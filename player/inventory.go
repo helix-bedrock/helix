@@ -383,7 +383,7 @@ func (s *Host) callView(view func(e *InventoryViewEvent), e *InventoryViewEvent)
 // slotPacket is one slot as the client gets it; own says the slot is the player's own,
 // whose books keep their pages.
 func slotPacket(reg *registry.Registry, window uint32, slot int, s ItemStack, own bool) packet.Packet {
-	return &packet.InventorySlot{WindowID: window, Slot: uint32(slot), NewItem: s.networkAs(reg, own)} //nolint:gosec // slots are small
+	return &packet.InventorySlot{WindowID: byte(window), Slot: uint32(slot), NewItem: s.networkAs(reg, own)} //nolint:gosec // slots are small
 }
 
 // contentPacket is a whole window's slots as the client gets them.
