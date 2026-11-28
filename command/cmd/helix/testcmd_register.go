@@ -1,9 +1,10 @@
 package main
 
 import (
-	"github.com/helix-bedrock/helix/daytime"
 	"strings"
 	"sync/atomic"
+
+	"github.com/helix-bedrock/helix/daytime"
 
 	"github.com/helix-bedrock/helix"
 	"github.com/helix-bedrock/helix/command"
