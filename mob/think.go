@@ -298,6 +298,7 @@ type Snapshot struct {
 	id            behavior.ID
 	typ           string
 	pos, eyes     behavior.Vec3
+	head          behavior.Vec3 // head attach point
 	box           behavior.Box
 	alive         bool
 	flags         path.ActorFlags
@@ -367,6 +368,7 @@ func (m *Mob) snapshot() {
 	s.mob = m
 	s.id, s.typ = m.id, m.typ
 	s.pos, s.eyes, s.box = m.body.Pos, m.Eyes(), m.body.Box
+	s.head = m.AttachPos(attachHead)
 	if m.onBox != nil {
 		m.onBox(s.box)
 	}
@@ -429,7 +431,12 @@ func (s *Snapshot) HijacksMount() bool                { return false }
 func (s *Snapshot) LastHurtByMob() behavior.ID        { return s.lastHurtBy }
 func (s *Snapshot) LastHurtMob() (behavior.ID, int32) { return s.lastHurtMob, s.lastHurtStamp }
 func (s *Snapshot) BlocksSpace() bool                 { return false }
-func (s *Snapshot) AttachPos(int) behavior.Vec3       { return s.eyes }
+func (s *Snapshot) AttachPos(loc int) behavior.Vec3 {
+	if loc == attachHead {
+		return s.head
+	}
+	return s.eyes
+}
 
 // Families is the mob's type_family list.
 func (s *Snapshot) Families() []string { return s.families }

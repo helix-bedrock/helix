@@ -45,7 +45,34 @@ func (m *Mob) LastHurtByMob() behavior.ID         { return m.lastHurtBy }
 func (m *Mob) LastHurtByPlayer() behavior.ID      { return m.lastHurtByPlayer }
 func (m *Mob) LastHurtMob() (behavior.ID, int32)  { return m.lastHurtMob, m.lastHurtStamp }
 func (m *Mob) BlocksSpace() bool                  { return false }
-func (m *Mob) AttachPos(int) behavior.Vec3        { return m.Eyes() }
+
+// BDS's actor locations (ActorLocation) that differ for mobs; attachWeapon (charge.go) and
+// attachHead (ram.go) are declared where they were first used.
+const (
+	attachFeet      = 0
+	attachBody      = 1
+	attachBreathing = 7
+)
+
+// AttachPos matches BDS's attach point for a location: feet at the position (mobs have no
+// height offset), body and weapon at the box centre, head and breathing at their offsets
+// (the feet when the mob's class sets none), the rest at the eyes.
+func (m *Mob) AttachPos(loc int) behavior.Vec3 {
+	switch loc {
+	case attachFeet:
+		return m.body.Pos
+	case attachBody, attachWeapon:
+		b := m.body.Box
+		return behavior.Vec3{X: (b.Max.X-b.Min.X)*0.5 + b.Min.X, Y: (b.Max.Y-b.Min.Y)*0.5 + b.Min.Y, Z: (b.Max.Z-b.Min.Z)*0.5 + b.Min.Z}
+	case attachHead:
+		x, y, z := m.headPos()
+		return behavior.Vec3{X: x, Y: y, Z: z}
+	case attachBreathing:
+		x, y, z := m.breathingPos()
+		return behavior.Vec3{X: x, Y: y, Z: z}
+	}
+	return m.Eyes()
+}
 
 // Dimension is the ID of the mob's dimension.
 func (m *Mob) Dimension() int {
