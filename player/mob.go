@@ -462,15 +462,19 @@ func (m *Mob) Attack(_ *mob.Mob, target behavior.ID) (hit, killed bool) {
 	if !ok || p.entity == nil || p.dead() {
 		return false, false
 	}
-	h := NewHit(p, m.meleeDamage(p), DamageSource{Cause: DamageEntityAttack, Mob: m.m.Type()})
+	damage := m.meleeDamage(p)
+	h := NewHit(p, damage, DamageSource{Cause: DamageEntityAttack, Mob: m.m.Type()})
 	if !p.s.game.sys.TakeHit(h) {
 		return false, false
 	}
 	p.hurtByMob(m.m.ID())
 	if !p.dead() {
-		away := p.feet().Sub(m.entity.Position())
+		feet := p.feet()
+		away := feet.Sub(m.entity.Position())
 		resist := max(1-p.attributes.get(attrKnockbackResistance), 0) * p.Tuning(TuneKnockbackTakenScale)
-		vel := p.knockbackStep(p.move.velocity, away[0], away[2], p.Tuning(TuneKnockbackPush)*resist, p.Tuning(TuneKnockbackLift)*resist)
+		def := hitPush{push: p.Tuning(TuneKnockbackPush), lift: p.Tuning(TuneKnockbackLift), liftCap: p.Tuning(TuneKnockbackCap), retain: p.Tuning(TuneKnockbackRetain)}
+		k := m.hitKnockback(r, behavior.ID(p.entity.UniqueID()), feet, playerHeight, damage, def)
+		vel := knockbackOf(p.move.velocity, away[0], away[2], k.push*resist, k.lift*resist, k.retain, p.Tuning(TuneKnockbackLiftScale), k.liftCap)
 		vel = m.pushPlayerExtra(p, vel, resist)
 		p.move.velocity = vel
 		p.send(&packet.SetActorMotion{EntityRuntimeID: p.runtimeID, Velocity: vel, Tick: p.entity.Tick()})
@@ -495,8 +499,10 @@ func (m *Mob) attackMob(o *Mob) (hit, killed bool) {
 	if !o.Dead() {
 		s := m.s
 		away := o.entity.Position().Sub(m.entity.Position())
-		v := knockbackOf(mglVec(o.m.Body().Vel), away[0], away[2], s.Tuning(TuneKnockbackPush), s.Tuning(TuneKnockbackLift),
-			s.Tuning(TuneKnockbackRetain), s.Tuning(TuneKnockbackLiftScale), s.Tuning(TuneKnockbackCap))
+		b := o.m.Box()
+		def := hitPush{push: s.Tuning(TuneKnockbackPush), lift: s.Tuning(TuneKnockbackLift), liftCap: s.Tuning(TuneKnockbackCap), retain: s.Tuning(TuneKnockbackRetain)}
+		k := m.hitKnockback(r, o.m.ID(), mgl32.Vec3{o.entity.Position()[0], b.Min.Y, o.entity.Position()[2]}, b.Max.Y-b.Min.Y, dealt, def)
+		v := knockbackOf(mglVec(o.m.Body().Vel), away[0], away[2], k.push, k.lift, k.retain, s.Tuning(TuneKnockbackLiftScale), k.liftCap)
 		o.m.Knock(vec(v))
 		o.entity.Send(&packet.SetActorMotion{EntityRuntimeID: o.entity.RuntimeID(), Velocity: v, Tick: o.entity.Tick()})
 		o.pushExtra(m.yawOf(), m.knockbackExtra())
