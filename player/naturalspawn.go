@@ -155,7 +155,7 @@ func (rs *regionSpawn) done() {
 func (s *Host) fillSpawnLevel(r *world.Region, lv *spawn.Level) {
 	*lv = spawn.Level{
 		MobSpawning: s.level.DoMobSpawning,
-		Difficulty:  uint8(min(max(s.level.Difficulty, 0), 3)), //nolint:gosec // clamped
+		Difficulty:  uint8(min(max(s.Difficulty(), 0), 3)), //nolint:gosec // clamped
 		Time:        r.CurrentTick(),
 		SkyDarken:   uint8(min(max(s.SkyDarken(r), 0), 15)), //nolint:gosec // clamped
 		Rain:        s.Rain(r), Thunder: s.Thunder(r),

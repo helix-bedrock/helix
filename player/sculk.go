@@ -517,7 +517,7 @@ func (s *Host) canRespond(r *world.Region, pos cube.Pos) bool {
 		return false
 	}
 	v, _ := s.reg.Blocks.States(b)[stateCanSummon].(uint8)
-	return v != 0 && s.level.Difficulty != difficultyPeaceful
+	return v != 0 && s.Difficulty() != difficultyPeaceful
 }
 
 // warn is BDS's _tryWarn: no warden within the box around the shrieker; the players within 16

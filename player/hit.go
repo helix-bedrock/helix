@@ -334,7 +334,7 @@ func vanillaHitParts(h *Hit) {
 	p, cause := h.Target, h.Source.Cause
 	g := p.s.game
 	if difficultyScaled(h.Source) {
-		h.Reductions = append(h.Reductions, part(PartDifficulty, float32(p.s.level.Difficulty)))
+		h.Reductions = append(h.Reductions, part(PartDifficulty, float32(p.s.Difficulty())))
 	}
 	h.Reductions = append(h.Reductions, part(PartTakenScale, p.Tuning(TuneDamageTakenScale)))
 	if !armorBypassed(cause) {

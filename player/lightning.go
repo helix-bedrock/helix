@@ -148,7 +148,7 @@ func (b *LightningBolt) tick(e *world.Entity) {
 // setsFire is BDS's check: not visual only, normal difficulty or harder, and dofiretick.
 func (b *LightningBolt) setsFire() bool {
 	f := b.s.fire
-	return !b.VisualOnly && f != nil && b.s.level.Difficulty >= boltFireDifficulty && f.Rules().DoFireTick
+	return !b.VisualOnly && f != nil && b.s.Difficulty() >= boltFireDifficulty && f.Rules().DoFireTick
 }
 
 // fire puts fire at pos if it is air there and fire may stay.

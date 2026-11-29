@@ -790,8 +790,8 @@ func (s *Host) DimensionID(d *world.Dimension) int32 { return s.dimensionID(d) }
 // DefaultGameMode is the level's game mode.
 func (s *Host) DefaultGameMode() int { return int(s.level.GameMode) }
 
-// Difficulty is the level's difficulty.
-func (s *Host) Difficulty() int32 { return s.level.Difficulty }
+// Difficulty is the level's difficulty, 0 peaceful to 3 hard. Safe from any goroutine.
+func (s *Host) Difficulty() int32 { return s.difficulty.Load() }
 
 // MobGriefing is the mobgriefing game rule.
 func (s *Host) MobGriefing() bool { return s.level.MobGriefing }

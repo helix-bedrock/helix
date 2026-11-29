@@ -40,6 +40,7 @@ type Level struct {
 	Name       string
 	Seed       int64
 	GameMode   int32
+	// Difficulty is the difficulty the world opened with; Host.Difficulty is the live one.
 	Difficulty int32
 	Spawn      [3]int32
 	Generator  int32
@@ -161,6 +162,8 @@ type Host struct {
 	falling *fall.Table
 	// fire is fire's ticker, which lightning asks where fire may go; nil sets none.
 	fire *fire.Ticker
+	// difficulty is the level's difficulty, 0 peaceful to 3 hard; /difficulty changes it.
+	difficulty atomic.Int32
 	// chests holds which blocks are chests and what lets them open.
 	chests *chestTable
 	// furnaces are BDS's fuel, experience and cook times.
@@ -261,6 +264,7 @@ func NewHost(conf HostConfig, setup *Setup) (*Host, error) {
 	h.setUpCommands()
 	h.setUpMobs()
 	h.itemLifetime.Store(g.sys.ItemLifetime)
+	h.difficulty.Store(conf.Level.Difficulty)
 	h.ClearAllTuning()
 	h.hookDimensions()
 	h.global.run(func() { h.global.tick = h.globalTick })

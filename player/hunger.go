@@ -61,7 +61,7 @@ func vanillaExhaust(p *Player, amount float32) {
 		case p.invulnerable():
 		case f.Saturation > 0:
 			f.Saturation = max(f.Saturation-p.Tuning(TuneBurnSaturation), 0)
-		case p.s.level.Difficulty != difficultyPeaceful:
+		case p.s.Difficulty() != difficultyPeaceful:
 			f.Hunger = max(f.Hunger-p.Tuning(TuneBurnHunger), 0)
 		}
 	}
@@ -110,7 +110,7 @@ func vanillaFoodTick(p *Player) {
 	st.count++
 	health, hunger := p.Health(), p.attributes.get(attrHunger)
 	maxHealth := p.attributes.maximum(attrHealth)
-	peaceful := lv.Difficulty == difficultyPeaceful
+	peaceful := p.s.Difficulty() == difficultyPeaceful
 	if peaceful && everyTicks(st.count, p.Tuning(TunePeacefulHungerEvery)) {
 		p.setAttributes(attrHunger, hunger+p.Tuning(TunePeacefulHungerAmount))
 	}
@@ -130,7 +130,7 @@ func vanillaFoodTick(p *Player) {
 		st.timer++
 		if timerDone(st.timer, p.Tuning(TuneStarveEvery)) {
 			st.timer = 0
-			if lv.Difficulty == difficultyHard || health > p.Tuning(TuneStarveFloorEasy) || lv.Difficulty == difficultyNormal && health >= p.Tuning(TuneStarveFloorNormal) {
+			if p.s.Difficulty() == difficultyHard || health > p.Tuning(TuneStarveFloorEasy) || p.s.Difficulty() == difficultyNormal && health >= p.Tuning(TuneStarveFloorNormal) {
 				sys.Hurt(p, p.Tuning(TuneStarveDamage), DamageSource{Cause: DamageStarve})
 			}
 		}

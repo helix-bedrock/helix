@@ -26,6 +26,7 @@ var all = []command.Spec{
 	effectSpec,
 	kill,
 	msgSpec,
+	difficultySpec,
 }
 
 // Register puts every built-in command on a Setup.

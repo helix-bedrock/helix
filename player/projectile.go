@@ -546,7 +546,7 @@ func flightRotation(vel mgl32.Vec3) world.Rotation {
 // SpawnProjectile adds spec's projectile at pos, flying along dir at speed. owner is who
 // shot it, or nil.
 func (s *Host) SpawnProjectile(d *world.Dimension, spec ProjectileSpec, pos, dir mgl32.Vec3, speed float32, owner *Player) *Projectile {
-	uncertainty := max(spec.UncertaintyBase-spec.UncertaintyPerDifficulty*float32(s.level.Difficulty), 0)
+	uncertainty := max(spec.UncertaintyBase-spec.UncertaintyPerDifficulty*float32(s.Difficulty()), 0)
 	t := &Projectile{s: s, spec: spec, owner: owner, vel: aim(dir, speed, uncertainty), separated: owner == nil, waiting: true}
 	t.rot = flightRotation(t.vel)
 	t.entity = d.AddEntity(t.config(itemUniqueIDBase|rand.Int64N(itemUniqueIDBase), s.runtimeIDs.Add(1), pos, t.rot)) //nolint:gosec // an ID, not a secret

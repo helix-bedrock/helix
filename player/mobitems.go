@@ -125,7 +125,7 @@ func (s *Host) Items(r *world.Region, dst []behavior.Actor, b behavior.Box) []be
 
 // SpecialMultiplier is the level's special multiplier.
 func (s *Host) SpecialMultiplier(r *world.Region) float32 {
-	return loot.SpecialMultiplier(s.level.Difficulty, max(r.CurrentTick(), 0), int64(s.DayTime()))
+	return loot.SpecialMultiplier(s.Difficulty(), max(r.CurrentTick(), 0), int64(s.DayTime()))
 }
 
 // itemActorByID is the item entity with the unique ID in r, nil when there is none.

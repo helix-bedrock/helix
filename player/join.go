@@ -103,7 +103,7 @@ func (p *Player) startGame(spawn mgl32.Vec3, worldSpawn protocol.BlockPos, rot w
 		Time:           dayTime,
 		EntityUniqueID: p.uniqueID, EntityRuntimeID: p.runtimeID, PlayerGameMode: p.gameMode, PlayerPosition: spawn, Dimension: s.dimensionID(p.dim),
 		Pitch: rot.Pitch, Yaw: rot.Yaw,
-		WorldSeed: lv.Seed, Generator: lv.Generator, WorldGameMode: lv.GameMode, Difficulty: lv.Difficulty, WorldSpawn: worldSpawn,
+		WorldSeed: lv.Seed, Generator: lv.Generator, WorldGameMode: lv.GameMode, Difficulty: s.Difficulty(), WorldSpawn: worldSpawn,
 		AchievementsDisabled: true, MultiPlayerGame: true, LANBroadcastEnabled: true, CommandsEnabled: true,
 		PlayerPermissions: packet.PermissionLevelMember, BaseGameVersion: baseGameVersion,
 		WorldName: lv.Name, PlayerMovementSettings: protocol.PlayerMovementSettings{RewindHistorySize: 40, ServerAuthoritativeBlockBreaking: true},
@@ -122,7 +122,7 @@ func (p *Player) sendWorldState(worldSpawn protocol.BlockPos) {
 		p.send(s.clockRegistry())
 	}
 	p.sendWeather()
-	p.send(&packet.SetDifficulty{Difficulty: uint32(s.level.Difficulty)}, //nolint:gosec // difficulties are small
+	p.send(&packet.SetDifficulty{Difficulty: uint32(s.Difficulty())}, //nolint:gosec // difficulties are small
 		&packet.SetCommandsEnabled{Enabled: true})
 }
 

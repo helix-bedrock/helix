@@ -61,7 +61,7 @@ func (c *Chest) rollLoot(table string, seed int32) {
 		seed = rand.Int32() //nolint:gosec // gameplay randomness, as BDS draws a seed
 	}
 	rnd := containerLootRandom{wgrand.NewMT(uint32(seed))} //nolint:gosec // the seed's bits as saved
-	ctx := &loot.EntityContext{Random: rnd, Difficulty: s.level.Difficulty}
+	ctx := &loot.EntityContext{Random: rnd, Difficulty: s.Difficulty()}
 	var stacks []ItemStack
 	for _, d := range s.entityLoot.Roll(table, ctx, nil) {
 		stacks = append(stacks, s.lootStacks(d)...)

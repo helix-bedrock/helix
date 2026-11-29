@@ -81,7 +81,7 @@ func (l lootRandom) Float() float32 {
 // lootContext is what the mob's loot rolls depend on.
 func (m *Mob) lootContext(r *world.Region) *loot.EntityContext {
 	s := m.s
-	diff := int32(s.level.Difficulty)
+	diff := s.Difficulty()
 	day := int64(s.DayTime())
 	c := &loot.EntityContext{
 		Random: lootRandom{m.m.Rand()}, Difficulty: diff,

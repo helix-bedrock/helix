@@ -158,7 +158,7 @@ func (b *Brushable) unpack(r *world.Region, pos cube.Pos) {
 	if table == "" || s.entityLoot == nil || !s.entityLoot.Has(table) {
 		return
 	}
-	c := &loot.EntityContext{Random: lootRandom{}, Difficulty: s.level.Difficulty}
+	c := &loot.EntityContext{Random: lootRandom{}, Difficulty: s.Difficulty()}
 	for _, d := range s.entityLoot.Roll(table, c, nil) {
 		if stacks := s.lootStacks(d); len(stacks) > 0 {
 			b.item = s.freshStack(stacks[0])

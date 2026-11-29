@@ -418,6 +418,9 @@ func (s *Server) closeWorld() error {
 		// level.dat keeps the world's tick, which saved tick times count in.
 		if s.db != nil {
 			s.db.LevelDat().CurrentTick = s.ticker.CurrentTick()
+	if h := s.players.Load(); h != nil {
+		s.db.LevelDat().Difficulty = h.Difficulty()
+	}
 			errs = append(errs, s.saveClock())
 		}
 		s.ticker.Close()

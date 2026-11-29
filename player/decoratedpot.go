@@ -295,7 +295,7 @@ func (dp *DecoratedPot) unpack(r *world.Region, pos cube.Pos) {
 	if s.entityLoot == nil || !s.entityLoot.Has(table) {
 		return
 	}
-	c := &loot.EntityContext{Random: lootRandom{}, Difficulty: s.level.Difficulty}
+	c := &loot.EntityContext{Random: lootRandom{}, Difficulty: s.Difficulty()}
 	for _, d := range s.entityLoot.Roll(table, c, nil) {
 		if stacks := s.lootStacks(d); len(stacks) > 0 {
 			dp.SetItem(r, pos, s.freshStack(stacks[0]))

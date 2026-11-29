@@ -316,7 +316,7 @@ func vanillaUseItem(p *Player, held ItemStack) bool {
 // mayEat is BDS's food use rule: creative, peaceful, not full, or a food that can
 // always be eaten.
 func (p *Player) mayEat(food FoodItem) bool {
-	return p.creative() || p.s.level.Difficulty == difficultyPeaceful || food.CanAlwaysEat ||
+	return p.creative() || p.s.Difficulty() == difficultyPeaceful || food.CanAlwaysEat ||
 		p.attributes.get(attrHunger) < p.attributes.maximum(attrHunger)
 }
 

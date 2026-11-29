@@ -785,7 +785,7 @@ func (h *FishingHook) catch(r *world.Region) bool {
 		return false
 	}
 	luck := float32(heldEnchant(p.inventory.Held(), enchantLuckOfTheSea)) + p.attributes.get(attrLuck)
-	c := &loot.EntityContext{Random: lootRandom{}, Difficulty: s.level.Difficulty, Luck: luck}
+	c := &loot.EntityContext{Random: lootRandom{}, Difficulty: s.Difficulty(), Luck: luck}
 	ev := FishCatchEvent{Player: p, Hook: h}
 	for _, d := range s.entityLoot.Roll(h.table, c, nil) {
 		for _, it := range s.lootStacks(d) {
