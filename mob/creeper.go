@@ -71,3 +71,13 @@ func (a stateActions) TNTExplodes() bool { return a.m.rt.Env.TNTExplodes() }
 // whose families and components minecraft:entity_transformed tests (a cured villager keeps
 // its profession). Call it before the mob is first ticked. Runs: owner.
 func (m *Mob) SetInitOther(a behavior.Actor) { m.initOther = a }
+
+// SetTransformTimer sets the ticks left of the mob's minecraft:transformation, such as a
+// zombie villager's cure; false without one. Runs: owner, outside think.
+func (m *Mob) SetTransformTimer(ticks int32) bool {
+	if m.states == nil || m.states.Transformation == nil {
+		return false
+	}
+	m.states.Transformation.SetTimer(ticks)
+	return true
+}

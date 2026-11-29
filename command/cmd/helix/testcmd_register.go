@@ -210,6 +210,12 @@ func registerTestCommands(setup *player.Setup, srv *atomic.Pointer[helix.Server]
 			}
 			return mobGroup(p, args)
 		}},
+		{transformFastCommand, "Hurries the transforming mobs near you, such as a zombie villager being cured: [seconds left, default 5] [radius].", nil, func(p *player.Player, args []string) string {
+			if !registry() {
+				return ""
+			}
+			return transformFast(p, args)
+		}},
 		{tpsCommand, "Shows the server's, your region's and your client's ticks per second: [live] keeps them on screen.", nil, func(p *player.Player, args []string) string {
 			if !registry() {
 				return ""
