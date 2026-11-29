@@ -66,6 +66,8 @@ const (
 // Vanilla enchantment and effect IDs a hit reads (BDS 1.26.60).
 const (
 	EnchantSharpness int16 = 9
+	EnchantSmite     int16 = 10
+	EnchantBane      int16 = 11
 	EnchantKnockback int16 = 12
 )
 
@@ -175,7 +177,7 @@ func vanillaAttack(p, target *Player) bool {
 				target.entity.Send(&packet.Animate{ActionType: packet.AnimateActionCriticalHit, EntityRuntimeID: target.runtimeID, Data: critEventData})
 			}
 			p.maceSmash(r, target.entity)
-			h.attackerAfter()
+			h.attackerAfter(target)
 		}
 	}
 	// The attacker's client has played the sound already.
@@ -193,7 +195,7 @@ func (g *gameplay) hitWear(item string) int32 {
 }
 
 // sharpnessDamage is BDS's Sharpness.
-func sharpnessDamage(_ *Player, level int16, _ *Player) float32 {
+func sharpnessDamage(_ *Player, level int16, _ Living) float32 {
 	return float32(level) * sharpnessPerLevel
 }
 

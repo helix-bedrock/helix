@@ -35,6 +35,9 @@ type DamageSource struct {
 	// IgnoreHurtTime turns the hit's hurt time part off, as BDS's hurt cooldown bypass
 	// does for a guardian's magic hit.
 	IgnoreHurtTime bool
+	// Mob is the type of the mob behind it (minecraft:zombie), empty for none. A mob's
+	// hurt of a player scales with the difficulty.
+	Mob string
 }
 
 // fallBigDamage is the damage from which BDS plays the big fall sound; fallFree is

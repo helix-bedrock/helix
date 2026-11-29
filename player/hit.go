@@ -95,6 +95,14 @@ const (
 	// PartCustom is a plugin's own part: Value is added as a bonus or taken off as a
 	// reduction, at its place in the list, times Scale. It does nothing in After.
 	PartCustom
+	// PartDifficulty is the difficulty's change to a mob's hit on a player (Value is the
+	// difficulty: Peaceful none, Easy half plus one above 2, Hard half again). Scale scales
+	// the change it makes.
+	PartDifficulty
+	// PartAfterAttack is an enchantment on the attacker's held item that acts on the target
+	// after a melee hit that hurt, such as Fire Aspect or Bane of Arthropods (ID, Level).
+	// Only Off is read.
+	PartAfterAttack
 )
 
 // Part is one piece of a Hit.
@@ -219,6 +227,8 @@ func (h *Hit) reduce(v float32) float32 {
 			continue
 		}
 		switch r.Kind {
+		case PartDifficulty:
+			v += (difficultyDamage(int32(r.Value), v) - v) * s
 		case PartTakenScale, PartHelmet:
 			v *= 1 + (r.Value-1)*s
 		case PartArmor:
@@ -308,9 +318,10 @@ type TakeHitFunc func(h *Hit) bool
 // what follows the hurt. The attacker's parts are already in h.
 type HitPartsFunc func(h *Hit)
 
-// AttackPartsFunc builds a melee hit of p on target: its base and bonuses and what
-// follows a hit from the attacker's side.
-type AttackPartsFunc func(p, target *Player) *Hit
+// AttackPartsFunc builds a melee hit of p on target, a player or a mob: its base and
+// bonuses and what follows a hit from the attacker's side. For a mob the Hit's Target is
+// nil.
+type AttackPartsFunc func(p *Player, target Living) *Hit
 
 // NewHit is a hit of damage on p from src with no parts yet.
 func NewHit(p *Player, damage float32, src DamageSource) *Hit {
@@ -322,6 +333,9 @@ func NewHit(p *Player, damage float32, src DamageSource) *Hit {
 func vanillaHitParts(h *Hit) {
 	p, cause := h.Target, h.Source.Cause
 	g := p.s.game
+	if difficultyScaled(h.Source) {
+		h.Reductions = append(h.Reductions, part(PartDifficulty, float32(p.s.level.Difficulty)))
+	}
 	h.Reductions = append(h.Reductions, part(PartTakenScale, p.Tuning(TuneDamageTakenScale)))
 	if !armorBypassed(cause) {
 		inv := &p.inventory
@@ -401,10 +415,13 @@ func vanillaHitParts(h *Hit) {
 
 // vanillaAttackParts is BDS's melee damage: the attack damage attribute
 // and the weapon, each melee enchantment, the attack effects in order, a critical hit,
-// the attacker's scale; then the knockback, weapon wear and attack exhaustion.
-func vanillaAttackParts(p, target *Player) *Hit {
+// the attacker's scale; then the knockback, the weapon's after-attack enchantments, weapon
+// wear and attack exhaustion. target is a player or a mob; the Hit's Target is nil for a
+// mob.
+func vanillaAttackParts(p *Player, target Living) *Hit {
 	g, held := p.s.game, p.inventory.Held()
-	h := NewHit(target, p.attributes.get(attrAttackDamage)+p.Tuning(TuneAttackDamage), DamageSource{Cause: DamageEntityAttack, Attacker: p, Knockback: true})
+	tp, _ := target.(*Player)
+	h := NewHit(tp, p.attributes.get(attrAttackDamage)+p.Tuning(TuneAttackDamage), DamageSource{Cause: DamageEntityAttack, Attacker: p, Knockback: true})
 	if !held.Empty() {
 		h.Base += float32(g.combat.damage[held.Name])
 	}
@@ -415,6 +432,9 @@ func vanillaAttackParts(p, target *Player) *Hit {
 	enchantLevels(held, func(id, level int16) {
 		if e, ok := p.hitEnchant(id); ok && e.Melee != nil {
 			h.Bonuses = append(h.Bonuses, Part{Kind: PartMelee, ID: int32(id), Level: int32(level), Slot: -1, Value: e.Melee(p, level, target), Scale: 1})
+		}
+		if e, ok := p.hitEnchant(id); ok && e.AfterAttack != nil {
+			h.After = append(h.After, Part{Kind: PartAfterAttack, ID: int32(id), Level: int32(level), Slot: -1, Scale: 1})
 		}
 	})
 	for _, id := range [...]int32{EffectStrength, EffectWeakness} {
@@ -522,9 +542,9 @@ func (h *Hit) afterHurt(raw float32) {
 	}
 }
 
-// attackerAfter runs the attacker's after parts of a hit that hurt: weapon wear and
-// exhaustion.
-func (h *Hit) attackerAfter() {
+// attackerAfter runs the attacker's after parts of a hit on target that hurt: the
+// weapon's after-attack enchantments, weapon wear and exhaustion.
+func (h *Hit) attackerAfter(target Living) {
 	a := h.Source.Attacker
 	if a == nil {
 		return
@@ -536,6 +556,10 @@ func (h *Hit) attackerAfter() {
 			continue
 		}
 		switch x.Kind {
+		case PartAfterAttack:
+			if e, ok := a.hitEnchant(int16(x.ID)); ok && e.AfterAttack != nil && target != nil { //nolint:gosec // enchantment IDs fit int16
+				e.AfterAttack(target, int16(x.Level)) //nolint:gosec // levels fit int16
+			}
 		case PartWeaponWear:
 			a.hurtHeld(int32(x.Value * s))
 		case PartAttackerExhaust:
@@ -593,4 +617,37 @@ func (p *Player) OwnEnchantments() []int16 {
 	}
 	slices.Sort(ids)
 	return ids
+}
+
+// The difficulty's change to a mob's hurt of a player, as BDS's player hurt does it.
+const (
+	// easyFrom is the damage above which Easy halves a hit and adds easyAdd.
+	easyFrom = 2
+	easyAdd  = 1
+	// hardScale is what Hard multiplies a hit by.
+	hardScale = 1.5
+	// evokerType is the mob whose hurts BDS leaves unscaled.
+	evokerType = "minecraft:evocation_illager"
+)
+
+// difficultyScaled reports a hurt the difficulty changes: one from a mob, not a projectile,
+// not from an evoker.
+func difficultyScaled(src DamageSource) bool {
+	return src.Mob != "" && src.Attacker == nil && src.Cause != causeProjectile && src.Mob != evokerType
+}
+
+// difficultyDamage is v at the difficulty: Peaceful none, Easy half plus one above 2,
+// Normal as it is, Hard half again.
+func difficultyDamage(difficulty int32, v float32) float32 {
+	switch difficulty {
+	case difficultyPeaceful:
+		return 0
+	case difficultyEasy:
+		if v > easyFrom {
+			return v*0.5 + easyAdd
+		}
+	case difficultyHard:
+		return v * hardScale
+	}
+	return v
 }

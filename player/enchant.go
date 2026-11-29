@@ -2,9 +2,11 @@ package player
 
 import (
 	"maps"
+	"math/rand/v2"
 	"slices"
 
 	"github.com/helix-bedrock/helix-data/data"
+	"github.com/helix-bedrock/helix/effect"
 	"github.com/helix-bedrock/helix/registry"
 	"github.com/helix-bedrock/protocol/packet"
 )
@@ -32,6 +34,14 @@ const (
 	thornsFixedBase = 10
 	thornsRandom    = 4
 	smiteLikeDamage = 2.5
+	// fireAspectSeconds is how long Fire Aspect sets the target on fire, per level.
+	fireAspectSeconds = 4
+	// baneSlowTicks and baneSlowPerLevel make up Bane of Arthropods' Slowness: 20 ticks
+	// plus a random part under 10 per level, at amplifier 0.
+	baneSlowTicks    = 20
+	baneSlowPerLevel = 10
+	// familyArthropod is the mob family Bane of Arthropods acts on (Smite's is familyUndead).
+	familyArthropod = "arthropod"
 	densityPerFall  = 0.5
 	damageThorns    = DamageCause(18)
 	// The frequencies an enchantment can have, with what each is worth to a table's
@@ -98,8 +108,8 @@ type Enchantment struct {
 	// takes it.
 	DamageChance func(level int16) int32
 	// Melee is the damage the enchantment adds to attacker's hit on target. Nil adds none.
-	// attacker is nil for a mob's hit and target nil for a hit on a mob.
-	Melee func(attacker *Player, level int16, target *Player) float32
+	// attacker is nil for a mob's hit; target is the player or mob hit.
+	Melee func(attacker *Player, level int16, target Living) float32
 	// Protection is what the enchantment, on worn armour, counts for against
 	// damage of cause. Nil counts for nothing.
 	Protection func(level int16, cause DamageCause) int32
@@ -108,6 +118,9 @@ type Enchantment struct {
 	Breach func(level int16, share float32) float32
 	// AfterHurt runs for each worn piece with the enchantment when attacker hits wearer.
 	AfterHurt func(wearer, attacker *Player, level int16)
+	// AfterAttack runs on target after a melee hit by an item with the enchantment hurt it,
+	// whether a player or a mob held the item (Fire Aspect, Bane of Arthropods).
+	AfterAttack func(target Living, level int16)
 	// Mends lets an item with it drink experience as it is picked up.
 	Mends bool
 	// Knockback makes its level count toward a hit's extra knockback.
@@ -455,6 +468,13 @@ func vanillaEnchantHooks(e *Enchantment) {
 		e.Underwater = true
 	case EnchantSharpness:
 		e.Melee = sharpnessDamage
+	case EnchantSmite:
+		e.Melee = familyDamage(familyUndead)
+	case EnchantBane:
+		e.Melee = familyDamage(familyArthropod)
+		e.AfterAttack = baneAfterAttack
+	case enchantFireAspect:
+		e.AfterAttack = fireAspectAfterAttack
 	case EnchantEfficiency:
 		e.ToolSpeed = efficiencySpeed
 	case EnchantUnbreaking:
@@ -496,7 +516,7 @@ func excludes(id int16) func(self, other *Enchantment) bool {
 }
 
 // impalingDamage is BDS's Impaling on a target in water or rain.
-func impalingDamage(_ *Player, level int16, target *Player) float32 {
+func impalingDamage(_ *Player, level int16, target Living) float32 {
 	if target == nil || !target.Wet() {
 		return 0
 	}
@@ -504,11 +524,48 @@ func impalingDamage(_ *Player, level int16, target *Player) float32 {
 }
 
 // densityDamage is BDS's Density: more the further the attacker has fallen.
-func densityDamage(attacker *Player, level int16, _ *Player) float32 {
+func densityDamage(attacker *Player, level int16, _ Living) float32 {
 	if attacker == nil {
 		return 0
 	}
 	return float32(level) * attacker.FallDistance() * densityPerFall
+}
+
+// familyDamage is BDS's Smite and Bane of Arthropods: 2.5 a level against a mob of the
+// family, nothing against anything else.
+func familyDamage(family string) func(*Player, int16, Living) float32 {
+	return func(_ *Player, level int16, target Living) float32 {
+		if !hasFamily(target, family) {
+			return 0
+		}
+		return float32(level) * smiteLikeDamage
+	}
+}
+
+// hasFamily reports target a mob of the family; players are in none of the ones asked.
+func hasFamily(target Living, family string) bool {
+	m, ok := target.(*Mob)
+	return ok && m != nil && slices.Contains(m.m.Families(), family)
+}
+
+// baneAfterAttack is BDS's Bane of Arthropods after a hit: an arthropod gets Slowness at
+// amplifier 0 for 20 ticks plus a random part under 10 a level.
+func baneAfterAttack(target Living, level int16) {
+	m, ok := target.(*Mob)
+	if !ok || m == nil || level <= 0 || !hasFamily(target, familyArthropod) {
+		return
+	}
+	d := baneSlowTicks + rand.Int32N(baneSlowPerLevel*int32(level)) //nolint:gosec // gameplay randomness
+	m.giveEffect(effect.Instance{ID: EffectSlowness, Duration: d})
+}
+
+// fireAspectAfterAttack is BDS's Fire Aspect after a hit: the target burns for 4 seconds a
+// level (its own cuts, such as Fire Protection, apply). A player in creative does not.
+func fireAspectAfterAttack(target Living, level int16) {
+	if p, ok := target.(*Player); ok && (p == nil || p.creative()) {
+		return
+	}
+	target.SetOnFire(int32(level) * fireAspectSeconds)
 }
 
 // breachShare is BDS's Breach: armour's share falls by its level.

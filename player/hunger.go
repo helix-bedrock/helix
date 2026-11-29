@@ -71,6 +71,7 @@ func vanillaExhaust(p *Player, amount float32) {
 // level.dat's difficulties.
 const (
 	difficultyPeaceful = 0
+	difficultyEasy     = 1
 	difficultyNormal   = 2
 	difficultyHard     = 3
 )

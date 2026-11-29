@@ -39,7 +39,7 @@ func (m *Mob) HurtBy(_ *mob.Mob, target behavior.ID, cause int, damage float32, 
 		}
 	case *Player:
 		if e.entity != nil && !e.dead() {
-			e.s.game.sys.TakeHit(NewHit(e, damage, DamageSource{Cause: DamageCause(cause), IgnoreHurtTime: ignoreCooldown}))
+			e.s.game.sys.TakeHit(NewHit(e, damage, DamageSource{Cause: DamageCause(cause), IgnoreHurtTime: ignoreCooldown, Mob: m.m.Type()}))
 		}
 	}
 }

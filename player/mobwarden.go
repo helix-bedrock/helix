@@ -41,7 +41,7 @@ func (m *Mob) SonicHit(_ *mob.Mob, target behavior.ID, damage float32) {
 		}
 	case *Player:
 		if e.entity != nil && !e.dead() {
-			e.s.game.sys.TakeHit(NewHit(e, damage, DamageSource{Cause: DamageSonicBoom}))
+			e.s.game.sys.TakeHit(NewHit(e, damage, DamageSource{Cause: DamageSonicBoom, Mob: m.m.Type()}))
 		}
 	}
 }

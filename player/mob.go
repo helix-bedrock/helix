@@ -439,9 +439,9 @@ func (p *Player) feet() mgl32.Vec3 {
 
 // --- mob.Hooks ---
 
-// Attack is the mob's melee hit: on a player its attack damage through the TakeHit system,
-// then a push away from the mob; on another mob, attackMob. BDS's difficulty scaling of
-// mob damage is not built yet.
+// Attack is the mob's melee hit: on a player its attack damage through the TakeHit system
+// (scaled by the difficulty there), then a push away from the mob and its weapon's extra
+// knockback and after-attack enchantments; on another mob, attackMob.
 func (m *Mob) Attack(_ *mob.Mob, target behavior.ID) (hit, killed bool) {
 	// BDS's code swings and broadcasts ActorEvent 4 before it
 	// looks at the target.
@@ -457,7 +457,7 @@ func (m *Mob) Attack(_ *mob.Mob, target behavior.ID) (hit, killed bool) {
 	if !ok || p.entity == nil || p.dead() {
 		return false, false
 	}
-	h := NewHit(p, m.meleeDamage(p), DamageSource{Cause: DamageEntityAttack})
+	h := NewHit(p, m.meleeDamage(p), DamageSource{Cause: DamageEntityAttack, Mob: m.m.Type()})
 	if !p.s.game.sys.TakeHit(h) {
 		return false, false
 	}
@@ -466,22 +466,24 @@ func (m *Mob) Attack(_ *mob.Mob, target behavior.ID) (hit, killed bool) {
 		away := p.feet().Sub(m.entity.Position())
 		resist := max(1-p.attributes.get(attrKnockbackResistance), 0) * p.Tuning(TuneKnockbackTakenScale)
 		vel := p.knockbackStep(p.move.velocity, away[0], away[2], p.Tuning(TuneKnockbackPush)*resist, p.Tuning(TuneKnockbackLift)*resist)
+		vel = m.pushPlayerExtra(p, vel, resist)
 		p.move.velocity = vel
 		p.send(&packet.SetActorMotion{EntityRuntimeID: p.runtimeID, Velocity: vel, Tick: p.entity.Tick()})
 		p.flush()
 	}
+	m.afterAttack(p)
 	return true, p.dead()
 }
 
 // attackMob is the mob's melee hit on another mob (a zombie on a villager): its attack
 // damage as an entity attack from the mob, with the server's knockback tuning, as a
-// player's hit on a mob pushes it. Mob difficulty scaling is not built.
+// player's hit on a mob pushes it; difficulty scales only hits on players.
 func (m *Mob) attackMob(o *Mob) (hit, killed bool) {
 	r := m.entity.Region()
 	if o == m || o.entity == nil || o.Dead() || o.stand != nil || r == nil {
 		return false, false
 	}
-	dealt := o.hurtBy(m.meleeDamage(nil), behavior.ID(m.entity.UniqueID()), DamageEntityAttack)
+	dealt := o.hurtBy(m.meleeDamage(o), behavior.ID(m.entity.UniqueID()), DamageEntityAttack)
 	if dealt <= 0 {
 		return false, false
 	}
@@ -492,7 +494,9 @@ func (m *Mob) attackMob(o *Mob) (hit, killed bool) {
 			s.Tuning(TuneKnockbackRetain), s.Tuning(TuneKnockbackLiftScale), s.Tuning(TuneKnockbackCap))
 		o.m.Knock(vec(v))
 		o.entity.Send(&packet.SetActorMotion{EntityRuntimeID: o.entity.RuntimeID(), Velocity: v, Tick: o.entity.Tick()})
+		o.pushExtra(m.yawOf(), m.knockbackExtra())
 	}
+	m.afterAttack(o)
 	return true, o.Dead()
 }
 
@@ -612,7 +616,7 @@ func (p *Player) attackMob(o *Mob) {
 		return
 	}
 	pos := p.entity.Position()
-	h := p.s.game.sys.AttackParts(p, nil)
+	h := p.s.game.sys.AttackParts(p, o)
 	sound := packet.SoundEventAttackNoDamage
 	if h != nil {
 		critical := h.Critical()
@@ -622,8 +626,11 @@ func (p *Player) attackMob(o *Mob) {
 				sound = packet.SoundEventAttackCritical
 				o.entity.Send(&packet.Animate{ActionType: packet.AnimateActionCriticalHit, EntityRuntimeID: o.entity.RuntimeID(), Data: critEventData})
 			}
+			if k := h.Part(PartKnockback, 0); k != nil && !k.Off {
+				o.pushExtra(p.entity.Rotation().Yaw, k.Value*k.Scale)
+			}
 			p.maceSmash(r, o.entity)
-			h.attackerAfter()
+			h.attackerAfter(o)
 		}
 	}
 	playSound(r, p.blockPos(), soundEvent{name: sound, pos: pos, extra: -1, entity: "minecraft:player"}, p.viewer)
