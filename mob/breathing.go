@@ -4,11 +4,23 @@ import "math"
 
 // breathRatio is where a mob's breathing point sits, as parts of its collision box: up
 // is times the height, forward times the width. BDS's look control aims from this point.
-type breathRatio struct{ up, forward float32 }
+// base is set for mobs with the base mob's points, whose head sits lower than their breath.
+type breathRatio struct {
+	up, forward float32
+	base        bool
+}
 
-// breathRatioOf gives BDS 1.26.60's breathing point for a mob type. BDS sets it in the
-// constructors of some actor classes (every Animal, villagers, creepers, witches,
-// guardians and a few more); every other mob has none, so it looks from its feet.
+// mobBreath and mobHead are the breathing and head points BDS's base mob constructor gives
+// every mob (zombies, skeletons, spiders, fish...): nine and eight and a half tenths of the
+// height up. The classes in breathRatioOf set their own.
+const (
+	mobBreathUp = 0.9
+	mobHeadUp   = 0.85
+)
+
+// breathRatioOf gives BDS 1.26.60's breathing point for a mob type. Some actor classes
+// (every Animal, villagers, creepers, witches, guardians and a few more) set their own in
+// their constructors; every other mob keeps the base mob's, mobBreathUp.
 func breathRatioOf(typ string) breathRatio {
 	switch typ {
 	case "minecraft:cow", "minecraft:chicken", "minecraft:pig", "minecraft:sheep", "minecraft:wolf",
@@ -39,7 +51,7 @@ func breathRatioOf(typ string) breathRatio {
 	case "minecraft:nautilus":
 		return breathRatio{up: 0.2, forward: -0.5}
 	}
-	return breathRatio{}
+	return breathRatio{up: mobBreathUp, base: true}
 }
 
 // breathingPos is the mob's breathing point: its position plus the offset, turned by the
@@ -52,14 +64,18 @@ func (m *Mob) breathingPos() (x, y, z float32) {
 }
 
 // headPos is the mob's head attach point, which BDS's swimming move controls aim the look
-// from. BDS sets it in the same class constructors as the breathing point and to the same
-// ratio, except pufferfish and guardians, whose head stays at the feet while they breathe
-// higher; every other mob has none, so its head is its feet.
+// from. The classes that set their own breathing point set the head to the same ratio,
+// except pufferfish and guardians, whose head stays at the feet while they breathe higher;
+// every other mob keeps the base mob's head, mobHeadUp.
 func (m *Mob) headPos() (x, y, z float32) {
 	switch m.typ {
 	case "minecraft:pufferfish", "minecraft:guardian", "minecraft:elder_guardian":
 		p := m.body.Pos
 		return p.X, p.Y, p.Z
+	}
+	if m.breath.base {
+		p := m.body.Pos
+		return p.X, p.Y + mobHeadUp*m.body.Height, p.Z
 	}
 	return m.breathingPos()
 }

@@ -56,7 +56,7 @@ const (
 
 // AttachPos matches BDS's attach point for a location: feet at the position (mobs have no
 // height offset), body and weapon at the box centre, head and breathing at their offsets
-// (the feet when the mob's class sets none), the rest at the eyes.
+// (the base mob's when the mob's class sets none), the rest at the eyes.
 func (m *Mob) AttachPos(loc int) behavior.Vec3 {
 	switch loc {
 	case attachFeet:

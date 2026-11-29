@@ -204,6 +204,12 @@ func registerTestCommands(setup *player.Setup, srv *atomic.Pointer[helix.Server]
 			}
 			return ""
 		}},
+		{mobGroupCommand, "Adds a component group to the mobs near you: <group> [radius], e.g. minecraft:can_break_doors.", nil, func(p *player.Player, args []string) string {
+			if !registry() {
+				return ""
+			}
+			return mobGroup(p, args)
+		}},
 		{tpsCommand, "Shows the server's, your region's and your client's ticks per second: [live] keeps them on screen.", nil, func(p *player.Player, args []string) string {
 			if !registry() {
 				return ""
