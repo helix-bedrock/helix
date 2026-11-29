@@ -568,10 +568,7 @@ func (s *Host) IsArrow(e *world.Entity) bool {
 // Runs: owner of the entity's region.
 func (s *Host) PistonPush(r *world.Region, e *world.Entity, by mgl32.Vec3) {
 	if m, ok := e.Owner().(*Mob); ok {
-		// The mob's body is where it is; the entity follows it at the mob's next Apply.
-		if !m.gone && e.Apply(world.Movement{Pos: e.Position().Add(by), Rot: e.Rotation(), OnGround: e.OnGround(), Tick: e.Tick()}) {
-			m.m.SetPos(vec(e.Position()))
-		}
+		m.pistonPush(r, e, by)
 		return
 	}
 	if t, ok := e.Owner().(*Projectile); ok && t.stuck && !t.gone {
@@ -586,22 +583,44 @@ func (s *Host) PistonPush(r *world.Region, e *world.Entity, by mgl32.Vec3) {
 	p.pistonPush(r, by)
 }
 
+// pistonPush moves the mob, stopped by blocks as BDS's actor move is. The mob's body is where
+// it is; the entity follows it at the mob's next Apply.
+func (m *Mob) pistonPush(r *world.Region, e *world.Entity, by mgl32.Vec3) {
+	if m.gone {
+		return
+	}
+	moved, ok := m.s.clipBoxMove(r, e, by)
+	if !ok {
+		return
+	}
+	if e.Apply(world.Movement{Pos: e.Position().Add(moved), Rot: e.Rotation(), OnGround: e.OnGround(), Tick: e.Tick()}) {
+		m.m.SetPos(vec(e.Position()))
+	}
+}
+
+// clipBoxMove is how far an entity's box gets along by before blocks stop it, axis by axis;
+// false when it does not move.
+func (s *Host) clipBoxMove(r *world.Region, e *world.Entity, by mgl32.Vec3) (mgl32.Vec3, bool) {
+	lo, hi, _, ok := s.EntityBox(e)
+	if !ok {
+		return mgl32.Vec3{}, false
+	}
+	var moved mgl32.Vec3
+	for axis := range 3 {
+		moved[axis] = s.clipSweep(r, lo, hi, axis, by[axis])
+		lo[axis] += moved[axis]
+		hi[axis] += moved[axis]
+	}
+	return moved, moved != (mgl32.Vec3{})
+}
+
 // pistonPush moves the player and tells its client where it now is.
 func (p *Player) pistonPush(r *world.Region, by mgl32.Vec3) {
 	if p.entity == nil || p.dead() || p.gameMode == GameModeSpectator {
 		return
 	}
-	lo, hi, _, ok := p.s.EntityBox(p.entity)
+	moved, ok := p.s.clipBoxMove(r, p.entity, by)
 	if !ok {
-		return
-	}
-	var moved mgl32.Vec3
-	for axis := range 3 {
-		moved[axis] = p.s.clipSweep(r, lo, hi, axis, by[axis])
-		lo[axis] += moved[axis]
-		hi[axis] += moved[axis]
-	}
-	if moved == (mgl32.Vec3{}) {
 		return
 	}
 	rot, onGround, tick := p.entity.Rotation(), p.entity.OnGround(), p.entity.Tick()
