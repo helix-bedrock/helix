@@ -194,13 +194,32 @@ func (o *Mob) saveMobState(data map[string]any) {
 
 // saveEquipment writes the mob's hands and armour in BDS's lists.
 func (o *Mob) saveEquipment(data map[string]any) {
-	data[mobKeyMainhand] = []any{o.items.stacks[mob.EquipMainhand].nbt(0, false)}
-	data[mobKeyOffhand] = []any{o.items.stacks[mob.EquipOffhand].nbt(0, false)}
+	data[mobKeyMainhand] = []any{o.slotNBT(mob.EquipMainhand)}
+	data[mobKeyOffhand] = []any{o.slotNBT(mob.EquipOffhand)}
 	armour := make([]any, 0, 5)
 	for _, slot := range []int{mob.EquipHead, mob.EquipChest, mob.EquipLegs, mob.EquipFeet, mob.EquipBody} {
-		armour = append(armour, o.items.stacks[slot].nbt(0, false))
+		armour = append(armour, o.slotNBT(slot))
 	}
 	data[mobKeyArmor] = armour
+}
+
+// itemKeyPickedUp is the saved item's flag for an item a mob picked up. BDS keeps it on
+// the stack itself, so a picked-up item still always drops after a reload.
+const itemKeyPickedUp = "WasPickedUp"
+
+// slotNBT is a slot's item as saved, its WasPickedUp set from the slot's picked flag.
+func (o *Mob) slotNBT(slot int) map[string]any {
+	m := o.items.stacks[slot].nbt(0, false)
+	if !o.items.stacks[slot].Empty() {
+		m[itemKeyPickedUp] = boolByte(o.items.picked[slot])
+	}
+	return m
+}
+
+// loadedPicked reads a saved item's WasPickedUp.
+func loadedPicked(m map[string]any) bool {
+	v, _ := m[itemKeyPickedUp].(uint8)
+	return v != 0
 }
 
 // dataValue is one of the mob's actor data values for its save, 0 when its components wrote
@@ -325,21 +344,23 @@ func (s *Host) loadMob(r *world.Region, at mcdb.ChunkPos, saved chunk.Entity, ty
 
 // loadEquipment puts back the saved hands and armour.
 func (o *Mob) loadEquipment(data map[string]any) {
-	first := func(key string) ItemStack {
+	first := func(key string) (ItemStack, bool) {
 		l, _ := data[key].([]any)
 		if len(l) == 0 {
-			return ItemStack{}
+			return ItemStack{}, false
 		}
 		m, _ := l[0].(map[string]any)
 		it := itemFromNBT(m)
 		o.s.offload(it)
-		return it
+		return it, loadedPicked(m)
 	}
-	if it := first(mobKeyMainhand); !it.Empty() {
+	if it, picked := first(mobKeyMainhand); !it.Empty() {
 		o.setItem(mob.EquipMainhand, it)
+		o.items.picked[mob.EquipMainhand] = picked
 	}
-	if it := first(mobKeyOffhand); !it.Empty() {
+	if it, picked := first(mobKeyOffhand); !it.Empty() {
 		o.setItem(mob.EquipOffhand, it)
+		o.items.picked[mob.EquipOffhand] = picked
 	}
 	armour, _ := data[mobKeyArmor].([]any)
 	for i, slot := range []int{mob.EquipHead, mob.EquipChest, mob.EquipLegs, mob.EquipFeet, mob.EquipBody} {
@@ -350,6 +371,7 @@ func (o *Mob) loadEquipment(data map[string]any) {
 		if it := itemFromNBT(m); !it.Empty() {
 			o.s.offload(it)
 			o.setItem(slot, it)
+			o.items.picked[slot] = loadedPicked(m)
 		}
 	}
 }

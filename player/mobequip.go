@@ -48,7 +48,7 @@ const lootingDropBonus = 0.01
 const gameRuleMobLoot = "domobloot"
 
 // mobItems is a mob's real equipment: the stacks, each slot's drop chance, and whether it
-// picked the item up (always dropped; the pick-up goals do not set it yet).
+// picked the item up (always dropped; saved as the item's WasPickedUp, as BDS).
 type mobItems struct {
 	stacks [mob.EquipSlots]ItemStack
 	drop   [mob.EquipSlots]float32

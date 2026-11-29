@@ -128,6 +128,7 @@ func (m *Mob) passEquipment(n *Mob) {
 		if !it.Empty() {
 			n.setItem(slot, it)
 			n.items.drop[slot] = m.items.drop[slot]
+			n.items.picked[slot] = m.items.picked[slot]
 		}
 	}
 }
