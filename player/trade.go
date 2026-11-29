@@ -219,6 +219,9 @@ func (s *Host) compileTradeFilters(t *tradeTable) {
 // (a reroll), generated when it appears or its table changes, restocked when
 // trade_resupply appears, and a level up's reward after its wait. Runs: the mob's apply.
 func (o *Mob) tickTrades(r *world.Region) {
+	if o.cured {
+		o.cureDiscounts()
+	}
 	cfg := o.m.TradeTable()
 	if cfg == nil {
 		if o.trades != nil {
@@ -227,6 +230,9 @@ func (o *Mob) tickTrades(r *world.Region) {
 			o.m.SetTradeWants(nil)
 		}
 		return
+	}
+	if o.trades == nil && o.persisting != nil {
+		o.adoptPersisting()
 	}
 	if o.trades == nil || o.trades.path != cfg.Table && len(o.trades.offers) == 0 {
 		o.generateTrades(cfg.Table)
@@ -544,15 +550,15 @@ func (o *Mob) resupplyTrades() {
 	}
 }
 
-// price is an offer's buyA count for the player: demand, the cured discounts
-// (none yet: curing is not built) and Hero of the Village, at least 1 and at most a stack.
+// price is an offer's buyA count for the player: demand, the cured discounts and Hero of
+// the Village, at least 1 and at most a stack.
 func (o *Mob) price(p *Player, off *tradeOffer) uint8 {
 	base := float32(off.baseA)
 	hero := int32(0)
 	if amp, ok := p.Effect(heroEffect); ok {
 		hero = -max(1, int32(math.Floor(float64(base*(heroBase+heroPerLevel*float32(amp))))))
 	}
-	price := max(0, int32(math.Floor(float64(base*float32(off.dem)*off.multA)))) + off.baseA + hero
+	price := max(0, int32(math.Floor(float64(base*float32(off.dem)*off.multA)))) + off.baseA + o.curedPrice(off) + hero
 	return uint8(min(max(price, 1), int32(off.buyA.maxStack(o.s.reg)))) //nolint:gosec // bounded
 }
 
@@ -609,8 +615,10 @@ func (p *Player) sendTrade(o *Mob) {
 }
 
 // offersTag is MerchantRecipeList's tag: the recipes and each tier's experience.
-func (o *Mob) offersTag(network bool) map[string]any {
-	t := o.trades
+func (o *Mob) offersTag(network bool) map[string]any { return offersTagOf(o.trades, network) }
+
+// offersTagOf is offersTag for any offer list.
+func offersTagOf(t *villagerTrades, network bool) map[string]any {
 	recipes := make([]any, 0, len(t.offers))
 	for _, off := range t.offers {
 		m := map[string]any{
@@ -800,9 +808,14 @@ func (o *Mob) saveTrades(data map[string]any) {
 		data[tradeKeyTier] = tier
 		data[tradeKeyExp] = o.m.TradeExperience()
 	}
+	if p := o.persisting; p != nil {
+		data[tradeKeyPersisting] = offersTagOf(p, false)
+		data[tradeKeyPersistRich] = p.riches
+	}
 	if o.trades == nil {
 		return
 	}
+	o.saveCured(data)
 	data[tradeKeyOffers] = o.offersTag(false)
 	data[tradeKeyRiches] = o.trades.riches
 	data[tradeKeyTablePath] = o.trades.path
@@ -816,13 +829,25 @@ func (o *Mob) loadTrades(data map[string]any) {
 	if v, ok := data[tradeKeyExp].(int32); ok {
 		o.m.SetTradeExperience(v)
 	}
+	if tag, ok := data[tradeKeyPersisting].(map[string]any); ok {
+		o.persisting = o.readOffers(tag)
+		o.persisting.riches, _ = data[tradeKeyPersistRich].(int32)
+	}
 	tag, ok := data[tradeKeyOffers].(map[string]any)
 	if !ok {
 		return
 	}
-	t := &villagerTrades{levelPlayer: behavior.NoID}
+	t := o.readOffers(tag)
 	t.riches, _ = data[tradeKeyRiches].(int32)
 	t.path, _ = data[tradeKeyTablePath].(string)
+	o.trades = t
+	o.loadCured(data)
+	o.syncTradeWants()
+}
+
+// readOffers reads a MerchantRecipeList tag.
+func (o *Mob) readOffers(tag map[string]any) *villagerTrades {
+	t := &villagerTrades{levelPlayer: behavior.NoID}
 	recipes, _ := tag[tradeKeyRecipes].([]any)
 	for _, raw := range recipes {
 		m, ok := raw.(map[string]any)
@@ -859,8 +884,7 @@ func (o *Mob) loadTrades(data map[string]any) {
 			t.tierExp = append(t.tierExp, v)
 		}
 	}
-	o.trades = t
-	o.syncTradeWants()
+	return t
 }
 
 func asMap(v any) map[string]any {

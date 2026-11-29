@@ -455,8 +455,13 @@ File-by-file map of the engine. Not loaded into agent context; search it for the
   window (UpdateTrade, the trade slots in the UI, CraftRecipe and CraftRecipeAuto by offer net
   ID), notifyTrade (uses, experience, tiers, riches, orbs), the daily restock on
   trade_resupply, saved as BDS's Offers/Riches/TradeTier/TradeExperience. Offers go with the
-  economy_trade_table component, so a reroll is the component's removal. Not built: curing
-  discounts, the level-up Regeneration, random_dye, exploration maps, item pick-up and sharing.
+  economy_trade_table component, so a reroll is the component's removal. `player/cure.go`:
+  what a transformation carries (keep_level's tier data 101-103; the offers, kept on a zombie
+  villager as persistingOffers/persistingRiches; the cured discount data 114-117) and the
+  cure's discounts (the cured villager's, then the nearby one for villager_v2 within 16
+  blocks), in the price as BDS (low + 5 x high, times the price multiplier) and saved as
+  Low/HighTierCuredDiscount, NearbyCuredDiscount(TimeStamp). Not built: the legacy nearby
+  discount running out, the level-up Regeneration, random_dye, exploration maps, item pick-up and sharing.
 - `player/pushout.go`: BDS's push out of blocks, which only items and experience orbs run; `Properties.PushesOut` and `Stairs` are the block facts it reads.
 - `ride`: riding for anything rideable: seats, seat offset, who may get on, links, where a rider lands. It knows nothing of carts or players: a vehicle keeps a `ride.Vehicle`, a rider implements `ride.Rider`, and `player/riding.go` is the player's side of it (the `vehicle` interface, `mount`, `letOff`).
 - `connect`: the arms of fences, panes, bars and trip wire, kept in their block states since 1.26, from helix-data's rules, and stair corners (`stairs.go`, BDS's corner rule).

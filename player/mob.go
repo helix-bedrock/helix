@@ -100,6 +100,11 @@ type Mob struct {
 	absorption, absorbed float32
 	// trades are a villager's offers (trade.go), nil without a trade table.
 	trades *villagerTrades
+	// persisting are offers kept on the actor through a transformation into a mob without a
+	// trade table (a villager turned zombie), and cured is set on a cured villager until its
+	// trade table appears to take the cured discount (cure.go).
+	persisting *villagerTrades
+	cured      bool
 	// horseInv and horseView are the window slots of a horse container and who has them
 	// open (mobhorse.go).
 	horseInv  *Inventory

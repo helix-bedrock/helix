@@ -17,19 +17,24 @@ import (
 //
 //   - drop_equipment throws out everything the mob holds and wears (Mob);
 //     drop_inventory has nothing to drop, mobs have no inventory yet;
+//
 //   - the new entity is made where the old one stands, with its rotation, init method
 //     transformed (or the event of an "id<event>" into), its name tag copied, and the old one
 //     removed without dying;
+//
 //   - preserve_equipment puts both hands and the five armour slots on the new mob where the
 //     old one had an item;
+//
 //   - a persistent mob stays persistent; each transformation_sound plays at the old mob's
 //     body (a name that is not a level sound event, such as the pig's "mob.pig.death",
 //     plays nothing); a leashed mob's leash moves to the new one;
+//
 //   - add's component groups go on the new mob.
 //
-// Not done: keep_level (villager trade tiers), keep_owner (mobs have no owners yet), the
-// villager cure's gossip, health is not carried (BDS does not either). With
-// preserve_equipment the new mob does not roll its own equipment table.
+//   - the trade level (keep_level), the offers and the cured discounts go on (cure.go).
+//
+// Not done: keep_owner (mobs have no owners yet); health is not carried (BDS does not
+// either). With preserve_equipment the new mob does not roll its own equipment table.
 func (m *Mob) Transform(_ *mob.Mob, c state.TransformationConfig) {
 	r := m.entity.Region()
 	if r == nil || m.gone || c.Into == "" {
@@ -70,6 +75,7 @@ func (m *Mob) Transform(_ *mob.Mob, c state.TransformationConfig) {
 	for _, g := range c.Add {
 		n.m.AddGroup(g)
 	}
+	m.passTrades(n, c)
 	body := m.bodyCentre()
 	for _, s := range c.TransformationSound {
 		if !mob.SoundKnown(s) {

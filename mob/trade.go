@@ -19,6 +19,13 @@ const (
 	DataTradeTier       = 101
 	DataMaxTradeTier    = 102
 	DataTradeExperience = 103
+	// DataLowCuredDiscount and DataHighCuredDiscount are the cured discounts on the low and
+	// high tier price (114, 115), DataNearbyCuredDiscount the legacy formula's nearby one
+	// (116) and DataNearbyCuredStamp the tick it runs out (117).
+	DataLowCuredDiscount    = 114
+	DataHighCuredDiscount   = 115
+	DataNearbyCuredDiscount = 116
+	DataNearbyCuredStamp    = 117
 	// markerTradeResupply is minecraft:trade_resupply.
 	markerTradeResupply = "minecraft:trade_resupply"
 )
@@ -81,6 +88,21 @@ func (m *Mob) MaxTradeTier() int32 { return m.intData(DataMaxTradeTier) }
 func (m *Mob) SetTradeTier(v int32)       { m.setData(DataTradeTier, v) }
 func (m *Mob) SetTradeExperience(v int32) { m.setData(DataTradeExperience, v) }
 func (m *Mob) SetMaxTradeTier(v int32)    { m.setData(DataMaxTradeTier, v) }
+
+// IntData is an int actor data value the mob holds, false when it has none.
+// Runs: the mob's region, outside its think.
+func (m *Mob) IntData(key int) (int32, bool) {
+	for _, d := range m.data {
+		if d.Key == key {
+			v, ok := d.Value.(int32)
+			return v, ok
+		}
+	}
+	return 0, false
+}
+
+// SetIntData writes an int actor data value. Runs: the mob's region, outside its think.
+func (m *Mob) SetIntData(key int, v int32) { m.setData(key, v) }
 
 // SetTradingPlayer sets the player in the trade window (NoID for none) and its actor data,
 // which trade_with_player and look_at_trading_player read.
