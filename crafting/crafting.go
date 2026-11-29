@@ -191,6 +191,9 @@ type Table struct {
 	smelt, smeltTags map[string]map[string][]*Recipe
 	// brewing is the brewing stand's recipes, indexed on first use.
 	brewing atomic.Pointer[brewing]
+	// made is the crafting table's recipes by the network ID of their first output, in
+	// packet order (shaped, then shapeless).
+	made map[int32][]*Recipe
 }
 
 // smeltBlocks are the blocks whose recipes take one item, looked up by that item.
@@ -203,6 +206,7 @@ func NewTable(pk *packet.CraftingData) *Table {
 		source: pk, recipes: make(map[uint32]*Recipe, len(pk.ShapedRecipes)+len(pk.ShapelessRecipes)),
 		smithing: make(map[uint32]*SmithingRecipe, len(pk.SmithingTransformRecipes)),
 		special:  make(map[uint32]uuid.UUID, len(pk.MultiRecipes)),
+		made:     make(map[int32][]*Recipe),
 	}
 	for _, r := range pk.MultiRecipes {
 		t.special[r.RecipeNetworkID] = r.UUID
@@ -225,6 +229,7 @@ func NewTable(pk *packet.CraftingData) *Table {
 			Width: int(r.Width), Height: int(r.Height), Mirrored: r.AssumeSymmetry,
 			Input: ingredients(r.Input), Output: r.Output,
 		}
+		t.addMade(t.recipes[r.RecipeNetworkID])
 	}
 	for _, r := range pk.ShapelessRecipes {
 		rec := &Recipe{
@@ -232,11 +237,50 @@ func NewTable(pk *packet.CraftingData) *Table {
 			Input: ingredients(r.Input), Output: r.Output,
 		}
 		t.recipes[r.RecipeNetworkID] = rec
+		t.addMade(rec)
 		if smeltBlocks[r.Block] && len(rec.Input) == 1 && !rec.Input[0].Empty() && len(rec.Output) != 0 {
 			t.addSmelt(rec)
 		}
 	}
 	return t
+}
+
+// addMade files a crafting table recipe under its first output.
+func (t *Table) addMade(r *Recipe) {
+	if r.Block != craftingTable || len(r.Output) == 0 {
+		return
+	}
+	id := r.Output[0].NetworkID
+	t.made[id] = append(t.made[id], r)
+}
+
+// craftingTable is the block tag of the crafting table's recipes.
+const craftingTable = "crafting_table"
+
+// InputPer is how many of the item one of the output (by network ID) takes: the first
+// crafting table recipe making it whose every ingredient is that item, its ingredients
+// over the output's count. False without one, or when the output count is above the
+// ingredients. Mobs' shareables craft_into reads it (a villager's wheat into bread).
+func (t *Table) InputPer(out int32, in Item) (int32, bool) {
+	for _, r := range t.made[out] {
+		n := int32(0)
+		all := true
+		for _, ing := range r.Input {
+			if ing.Empty() {
+				continue
+			}
+			if !ing.Matches(in) {
+				all = false
+				break
+			}
+			n++
+		}
+		c := int32(max(r.Output[0].Count, 1))
+		if all && n >= c {
+			return n / c, true
+		}
+	}
+	return 0, false
 }
 
 // addSmelt files a one-item recipe under its block and input.

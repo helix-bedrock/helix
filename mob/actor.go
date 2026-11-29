@@ -56,7 +56,8 @@ const (
 
 // AttachPos matches BDS's attach point for a location: feet at the position (mobs have no
 // height offset), body and weapon at the box centre, head and breathing at their offsets
-// (the base mob's when the mob's class sets none), the rest at the eyes.
+// (the base mob's when the mob's class sets none), drop ahead of and below the head
+// (share.go), the rest at the eyes.
 func (m *Mob) AttachPos(loc int) behavior.Vec3 {
 	switch loc {
 	case attachFeet:
@@ -70,6 +71,8 @@ func (m *Mob) AttachPos(loc int) behavior.Vec3 {
 	case attachBreathing:
 		x, y, z := m.breathingPos()
 		return behavior.Vec3{X: x, Y: y, Z: z}
+	case attachDrop:
+		return m.dropPos()
 	}
 	return m.Eyes()
 }

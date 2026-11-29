@@ -217,6 +217,19 @@ func (m *Mob) TakeItem(_ *mob.Mob, id behavior.ID) {
 	}
 }
 
+// ThrowItem throws a shared stack: a mob's 10 tick pick-up delay and the 40 tick throw
+// time BDS gives it.
+func (m *Mob) ThrowItem(_ *mob.Mob, it behavior.Item, at, vel behavior.Vec3) {
+	r := m.region()
+	if r == nil || it.Empty() {
+		return
+	}
+	m.s.spawnItem(r.Dimension(), m.s.freshStack(realStack(it)), mglVec(at), mglVec(vel), world.Rotation{}, mobDropDelay, shareThrowTime)
+}
+
+// shareThrowTime is the throw time of a shared item.
+const shareThrowTime = 40
+
 // region is the region holding the mob, nil when it is not in one.
 func (m *Mob) region() *world.Region {
 	if m.entity == nil {
@@ -401,8 +414,16 @@ func (r itemRules) Variant(it behavior.Item) (int32, bool) {
 	return 0, false
 }
 
-// Recipe is not answered yet (shareables' craft_into, villagers turning wheat into bread).
-func (r itemRules) Recipe(behavior.Item, behavior.Item) (int32, bool) { return 0, false }
+// Recipe is how many of input one output takes, from the crafting table recipe that makes
+// it from input alone (shareables' craft_into: a villager's 3 wheat to a bread). Helix's
+// reading of the recipe data; BDS's own lookup was not traced.
+func (r itemRules) Recipe(output, input behavior.Item) (int32, bool) {
+	t, ok := r.s.reg.Items.ByName(output.Name)
+	if !ok || input.Empty() {
+		return 0, false
+	}
+	return r.s.Recipes().InputPer(int32(t.ID), r.s.craftItem(realStack(input)))
+}
 
 // BaseGameAtLeast is true: Helix runs the current base game version.
 func (r itemRules) BaseGameAtLeast(int, int, int) bool { return true }

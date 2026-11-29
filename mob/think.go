@@ -78,6 +78,7 @@ const (
 	opSpawnEntry
 	opGameEvent
 	opPlaceBlock
+	opThrowItem
 )
 
 // ShowHooks is what an engine that shows a mob's hand item for trade_interest implements on
@@ -102,7 +103,7 @@ type op struct {
 	item behavior.Item
 	// knock is the push of opKnockback.
 	knock behavior.Knockback
-	// dir is the aim of opSpawnProjectile.
+	// dir is the aim of opSpawnProjectile and the velocity of opThrowItem.
 	dir behavior.Vec3
 	// mingle is the MingleComponent of opSetMingle.
 	mingle behavior.MingleState
@@ -257,7 +258,7 @@ func (m *Mob) run(o op) {
 		env.SetDoorOpen(r, o.pos, o.n != 0)
 	case opDoorEvent:
 		env.LevelEventData(r, o.n, o.at, int32(o.amount))
-	case opSetSlot, opDropItem, opPickUp:
+	case opSetSlot, opDropItem, opPickUp, opThrowItem:
 		m.runItemOp(r, &o)
 	case opSonicHit, opKnockback, opLevelEventXYZ:
 		m.runWardenOp(&o)
@@ -347,6 +348,11 @@ type Snapshot struct {
 	seatCount    int
 	rideMaxWidth float32
 	rideFamilies []string
+	// shares is the mob's shareables and inventory as share_items reads them from other
+	// mobs (share.go), with inv a copy of the inventory; hasShares is set with shareables.
+	shares    behavior.Items
+	inv       inventory
+	hasShares bool
 }
 
 // SetBoxListener has fn told the mob's box each time its snapshot is taken, and once now, so
@@ -394,6 +400,7 @@ func (m *Mob) snapshot() {
 	s.rideable = m.ride.seats != nil
 	s.seatCount, s.rideMaxWidth = m.ride.rules.SeatCount, m.ride.rules.MaxWidth
 	s.rideFamilies = append(s.rideFamilies[:0], m.ride.rules.Families...)
+	m.snapshotShares(s)
 }
 
 func (s *Snapshot) ID() behavior.ID                    { return s.id }

@@ -42,6 +42,9 @@ type ItemHooks interface {
 	SetItemCount(m *Mob, item behavior.ID, n int32)
 	// TakeItem shows the mob taking the item entity (TakeItemActor).
 	TakeItem(m *Mob, item behavior.ID)
+	// ThrowItem spawns the stack as an item entity at at, moving at vel, as a mob throws
+	// what it shares: a 10 tick pick-up delay and a 40 tick throw time.
+	ThrowItem(m *Mob, it behavior.Item, at, vel behavior.Vec3)
 }
 
 // pickUpChance is what BDS's code multiplies the special multiplier by for the spawn
@@ -280,9 +283,26 @@ const (
 
 // --- behavior.ItemBody ---
 
-// CanPickUpItem is Mob's own pick-up test (true). Zombie's
-// override (no pick-up of one item while riding a chicken) is not ported.
-func (m *Mob) CanPickUpItem(behavior.Item) bool { return true }
+// CanPickUpItem is the mob's own pick-up test: true, except that a zombie riding a chicken
+// (a chicken jockey) never picks up an egg, as BDS's zombie class does.
+func (m *Mob) CanPickUpItem(it behavior.Item) bool {
+	if it.Name != itemEgg || !zombieClass(m.typ) || m.ride.vehicle == behavior.NoID || m.v.r == nil {
+		return true
+	}
+	v := m.rt.Env.Actor(m.v.r, m.ride.vehicle)
+	return v == nil || v.Type() != chickenID
+}
+
+// The items and mobs of the chicken jockey's rule.
+const (
+	itemEgg   = "minecraft:egg"
+	chickenID = "minecraft:chicken"
+)
+
+// zombieClass reports the actor types of BDS's zombie class (and those built on it).
+func zombieClass(typ string) bool {
+	return typ != "minecraft:iron_golem" && fireChasers[typ]
+}
 
 // DropItem spawns the stack at the mob, at Apply while it thinks.
 func (m *Mob) DropItem(it behavior.Item) {
@@ -329,9 +349,6 @@ func (m *Mob) SendTakeItem(a behavior.Actor) {
 	}
 }
 
-// ItemsOf is another mob's item components, which share_items reads; not given yet.
-func (m *Mob) ItemsOf(behavior.Actor) *behavior.Items { return nil }
-
 // Inventory is the mob's minecraft:inventory slots, nil without the component.
 func (m *Mob) Inventory() []behavior.Item {
 	if m.items.Inventory == nil {
@@ -359,6 +376,10 @@ func (m *Mob) runItemOp(r *world.Region, o *op) {
 		}
 	case opPickUp:
 		m.pickUp(r, o.id, o.n)
+	case opThrowItem:
+		if h, ok := m.hooks.(ItemHooks); ok {
+			h.ThrowItem(m, o.item, o.at, o.dir)
+		}
 	}
 }
 
