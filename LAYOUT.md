@@ -444,6 +444,10 @@ File-by-file map of the engine. Not loaded into agent context; search it for the
   saved every 600 ticks and on close), and dwellers save DwellingUniqueID and
   PreferredProfession. `mob/dweller.go` is the mob side (Dweller, Sleeper, Worker,
   Indoorer, Hider, DoorUser, PlayerTrader), `player/village.go` the Host's glue.
+  `mob/breakdoor.go`: minecraft:annotation.break_door (zombies, husks, drowned, zombie
+  villagers, vindicators) through entity's nav.DoorBreaking, run after the open_door system:
+  actor flag 79 while the mob has it, flag 80 while it cracks a door; the break sets the door to
+  air with no drops and sends 1012 and 2021. `DoorBreakHooks` can refuse a break.
   `player/trade.go`: villager trading as BDS's EconomyTradeableComponent: offers generated from
   the trade tables (all tiers at once, num_to_select per group, filters, enchanted books priced by
   enchant_book_for_trading), priced when the window opens (demand, Hero of the Village), the

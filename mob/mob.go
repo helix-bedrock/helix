@@ -222,6 +222,9 @@ type Mob struct {
 	panicking bool
 	// doors is minecraft:annotation.open_door's state, nil without the component.
 	doors *nav.OpenDoors
+	// breaking is minecraft:annotation.break_door's state, breakCfg its settings.
+	breaking *nav.DoorBreaking
+	breakCfg nav.BreakDoors
 	// teleported is set by Teleport until the engine sends the move (TakeTeleport).
 	teleported bool
 
@@ -653,6 +656,7 @@ func (m *Mob) think() {
 			m.nv.Tick(pathWorld{&m.v}, &nm)
 		}
 		m.openDoorsTick(&nm)
+		m.breakDoorsTick(&nm)
 		m.traceWanted()
 	}
 	if !m.stillTick {
@@ -686,6 +690,7 @@ func (m *Mob) rebuild(comps definition.Group) {
 	m.readPathSettings()
 	m.readDynamicJump()
 	m.readOpenDoors()
+	m.readBreakDoors()
 	m.scale = 1
 	if m.states != nil && m.states.Scale != nil {
 		m.scale = m.states.Scale.Value
@@ -849,6 +854,7 @@ func (m *Mob) navMob() nav.Mob {
 		HorizontalCollision: m.body.HorizontalCollision[0] || m.body.HorizontalCollision[1],
 		Actor:               flagActor{m}, Difficulty: m.rt.Env.Difficulty(), MobGriefing: m.rt.Env.MobGriefing(), Trace: m.trace,
 		FireImmune: m.flags.Has(behavior.FlagFireImmune), OpensDoors: m.flags.Has(behavior.FlagDoorOpener),
+		BreakDoors: m.breakDoorsOf(),
 	}
 	if m.hasMove {
 		nm.MoveControl = &m.ctl
