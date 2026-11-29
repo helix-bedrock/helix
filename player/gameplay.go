@@ -2,6 +2,7 @@ package player
 
 import (
 	"github.com/helix-bedrock/entity/state"
+	"github.com/helix-bedrock/helix/mob"
 	"maps"
 	"slices"
 	"sync/atomic"
@@ -188,6 +189,8 @@ type gameplay struct {
 	useEv     listeners[BlockUseEvent]
 	// combat is helix-data's bds/item_combat.json.
 	combat *combatTable
+	// kinetic is each item's minecraft:kinetic_weapon (kinetic.go).
+	kinetic map[string]mob.KineticWeapon
 	// tuning is the default of every Tune, which clearing goes back to.
 	tuning tuneTable
 	// breathable is every player's minecraft:breathable.
@@ -532,6 +535,10 @@ func (s *Setup) freezeGameplay() (*gameplay, error) {
 	if err != nil {
 		return nil, err
 	}
+	kinetic, err := loadKinetic()
+	if err != nil {
+		return nil, err
+	}
 	combat, err := loadCombat()
 	if err != nil {
 		return nil, err
@@ -552,6 +559,7 @@ func (s *Setup) freezeGameplay() (*gameplay, error) {
 		tuning:           gs.tuning,
 		breathable:       gs.breathable,
 		combat:           combat,
+		kinetic:          kinetic,
 		sys:              gs.sys,
 		effects:          maps.Clone(gs.effects),
 		potions:          maps.Clone(gs.potions),

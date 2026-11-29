@@ -324,6 +324,9 @@ func (m *Mob) apply(e *world.Entity) {
 		m.tickArmorStand(e.Region())
 	}
 	m.tickTrades(e.Region())
+	if m.m.Kinetic() != nil {
+		m.tickKinetic(e.Region())
+	}
 	b := m.m.Body()
 	pitch, yaw, head, _ := m.m.Rotation()
 	if !e.Apply(world.Movement{Pos: mglVec(b.Pos), Rot: world.Rotation{Pitch: pitch, Yaw: yaw, HeadYaw: head}, OnGround: b.OnGround, Tick: e.Tick()}) {
@@ -462,13 +465,22 @@ func (m *Mob) Attack(_ *mob.Mob, target behavior.ID) (hit, killed bool) {
 	if !ok || p.entity == nil || p.dead() {
 		return false, false
 	}
-	damage := m.meleeDamage(p)
-	h := NewHit(p, damage, DamageSource{Cause: DamageEntityAttack, Mob: m.m.Type()})
-	if !p.s.game.sys.TakeHit(h) {
+	if !m.hitPlayer(r, p, m.meleeDamage(p), true) {
 		return false, false
 	}
+	m.afterAttack(p)
+	return true, p.dead()
+}
+
+// hitPlayer hurts p by damage through the TakeHit system, then, when knock is set, pushes it
+// away from the mob with the weapon's extra knockback. False if the hit did nothing.
+func (m *Mob) hitPlayer(r *world.Region, p *Player, damage float32, knock bool) bool {
+	h := NewHit(p, damage, DamageSource{Cause: DamageEntityAttack, Mob: m.m.Type()})
+	if !p.s.game.sys.TakeHit(h) {
+		return false
+	}
 	p.hurtByMob(m.m.ID())
-	if !p.dead() {
+	if knock && !p.dead() {
 		feet := p.feet()
 		away := feet.Sub(m.entity.Position())
 		resist := max(1-p.attributes.get(attrKnockbackResistance), 0) * p.Tuning(TuneKnockbackTakenScale)
@@ -480,8 +492,7 @@ func (m *Mob) Attack(_ *mob.Mob, target behavior.ID) (hit, killed bool) {
 		p.send(&packet.SetActorMotion{EntityRuntimeID: p.runtimeID, Velocity: vel, Tick: p.entity.Tick()})
 		p.flush()
 	}
-	m.afterAttack(p)
-	return true, p.dead()
+	return true
 }
 
 // attackMob is the mob's melee hit on another mob (a zombie on a villager): its attack
@@ -492,11 +503,21 @@ func (m *Mob) attackMob(o *Mob) (hit, killed bool) {
 	if o == m || o.entity == nil || o.Dead() || o.stand != nil || r == nil {
 		return false, false
 	}
-	dealt := o.hurtBy(m.meleeDamage(o), behavior.ID(m.entity.UniqueID()), DamageEntityAttack)
-	if dealt <= 0 {
+	if !m.hitMob(r, o, m.meleeDamage(o), true) {
 		return false, false
 	}
-	if !o.Dead() {
+	m.afterAttack(o)
+	return true, o.Dead()
+}
+
+// hitMob hurts o by damage as an entity attack from the mob, then, when knock is set, pushes
+// it with the server's knockback tuning. False if the hit did nothing.
+func (m *Mob) hitMob(r *world.Region, o *Mob, damage float32, knock bool) bool {
+	dealt := o.hurtBy(damage, behavior.ID(m.entity.UniqueID()), DamageEntityAttack)
+	if dealt <= 0 {
+		return false
+	}
+	if knock && !o.Dead() {
 		s := m.s
 		away := o.entity.Position().Sub(m.entity.Position())
 		b := o.m.Box()
@@ -507,8 +528,7 @@ func (m *Mob) attackMob(o *Mob) (hit, killed bool) {
 		o.entity.Send(&packet.SetActorMotion{EntityRuntimeID: o.entity.RuntimeID(), Velocity: v, Tick: o.entity.Tick()})
 		o.pushExtra(m.yawOf(), m.knockbackExtra())
 	}
-	m.afterAttack(o)
-	return true, o.Dead()
+	return true
 }
 
 // Ignite is a melee hit's can_spread_on_fire: the target, a player or a mob, burns for at

@@ -409,8 +409,10 @@ type Mob struct {
 	scale float32
 	// dw is the DwellerComponent's state and the trade window's player (dweller.go);
 	// trade the trade components' state (trade.go); pathNodes scratch for PathNodes.
-	dw        dweller
-	trade     tradeState
+	dw    dweller
+	trade tradeState
+	// kinetic is the running use_kinetic_weapon charge (kinetic.go).
+	kinetic   KineticCharge
 	pathNodes []behavior.Pos
 	// moveSpeed is the speed the move control last chose, kept between ticks so walking
 	// speeds up a tenth at a time; a move control with nowhere to go sets it to 0.
