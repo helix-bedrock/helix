@@ -53,6 +53,7 @@ func (m *Mob) Transform(_ *mob.Mob, c state.TransformationConfig) {
 		return
 	}
 	n.m.SetRotation(yaw, pitch)
+	n.m.SetInitOther(m.m.Snapshot())
 	if name := m.m.NameTag(); name != "" {
 		n.m.SetNameTag(name)
 		n.m.SetNameVisible(m.m.Flag(mob.FlagAlwaysShowName))

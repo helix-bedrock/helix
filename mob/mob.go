@@ -96,6 +96,16 @@ func SoundName(n int) string {
 	return soundEvents[n]
 }
 
+// soundID is the level sound event number of name.
+func soundID(name string) (int, bool) {
+	for i, s := range soundEvents {
+		if s == name && s != "" {
+			return i, true
+		}
+	}
+	return 0, false
+}
+
 // SoundKnown reports whether name is a level sound event. BDS reads a definition's sound
 // names into these numbers, so a name that is not one plays nothing.
 func SoundKnown(name string) bool {
@@ -418,6 +428,9 @@ type Mob struct {
 	flagsDirty bool
 	ops        []op
 	snap       Snapshot
+	// initOther is the "other" of the mob's init event, such as the mob it transformed from;
+	// nil after the first refresh.
+	initOther behavior.Actor
 	// tickAI is set by TickPhysics when Publish and Tick should run this tick; noAITick and
 	// stillTick are what TickPhysics found for Tick (no_ai set, and not moving by itself).
 	tickAI, noAITick, stillTick bool
@@ -670,7 +683,8 @@ func (m *Mob) think() {
 // refresh rebuilds the mob from its definition's components, as BDS's reload: goals,
 // navigation, movement, attributes and size.
 func (m *Mob) refresh() {
-	m.inst.Refresh(m.tester(nil), m.rebuild)
+	m.inst.Refresh(m.tester(m.initOther), m.rebuild)
+	m.initOther = nil
 	// A saved colour counts only for the components the mob loaded with.
 	m.hasSavedColor = false
 	m.flagsChanged()

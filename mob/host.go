@@ -172,6 +172,9 @@ func (t tester) Test(test *definition.Test) (pass, resolved bool) {
 		v := rawString(test.Value)
 		return definition.CompareBool(test.Operator, slices.Contains(families(a), v), true), true
 	case "has_component":
+		if name, ok := strings.CutPrefix(ns(rawString(test.Value)), effectComponent); ok && m != nil {
+			return definition.CompareBool(test.Operator, m.hasEffectNamed(name), rawBool(test.Value, true)), true
+		}
 		var comps definition.Group
 		switch {
 		case m != nil:

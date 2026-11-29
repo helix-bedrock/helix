@@ -266,3 +266,18 @@ func (m *Mob) meleeEffect(target behavior.ID) {
 	}
 	h.MeleeEffect(m, target, effect.Instance{ID: id, Amplifier: a.amplifier, Duration: a.ticks})
 }
+
+// effectComponent is the prefix of the component names an active effect gives a mob for
+// has_component filters, such as "minecraft:effect.weakness": vanilla's zombie villager cure
+// tests it, so BDS counts a mob's effects as components.
+const effectComponent = "minecraft:effect."
+
+// hasEffectNamed reports whether the mob has the effect with the name.
+func (m *Mob) hasEffectNamed(name string) bool {
+	h, ok := m.effectHooks()
+	if !ok {
+		return false
+	}
+	id, ok := h.EffectID(name)
+	return ok && m.HasEffect(int(id))
+}

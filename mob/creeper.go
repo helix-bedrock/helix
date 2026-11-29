@@ -66,3 +66,8 @@ func (a stateActions) Explode(at behavior.Vec3, e state.Explosion) {
 
 // TNTExplodes is the tntexplodes game rule.
 func (a stateActions) TNTExplodes() bool { return a.m.rt.Env.TNTExplodes() }
+
+// SetInitOther makes a the "other" of the mob's init event: the mob it transformed from,
+// whose families and components minecraft:entity_transformed tests (a cured villager keeps
+// its profession). Call it before the mob is first ticked. Runs: owner.
+func (m *Mob) SetInitOther(a behavior.Actor) { m.initOther = a }

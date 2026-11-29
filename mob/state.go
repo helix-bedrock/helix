@@ -35,11 +35,13 @@ func (m *Mob) readStates(c component.Context, comps definition.Group) {
 			Trace:        m.trace,
 		}
 	}
+	prev := m.states
 	s, errs := component.States(c, &m.stateEnv, m.states, m.stateComps, comps)
 	for _, err := range errs {
 		m.rt.Log.Debug("mob state", "type", m.typ, "err", err)
 	}
 	m.states = s
+	m.beginTransform(prev)
 	m.stateComps = maps.Clone(comps)
 	m.buildItems()
 	m.applySaved()
@@ -328,4 +330,19 @@ func (s stateMob) CanAttack(a behavior.Actor, forced bool) bool {
 		return a != nil && a.Alive() && a.ID() != s.id
 	}
 	return s.Mob.CanAttack(a)
+}
+
+// beginTransform plays begin_transform_sound when minecraft:transformation was just added
+// (a zombie villager's "remedy" as its cure starts). The data names the sound for the
+// transformation's start; the moment BDS plays it was not read.
+func (m *Mob) beginTransform(prev *state.Set) {
+	t := m.states.Transformation
+	if t == nil || prev != nil && prev.Transformation == t {
+		return
+	}
+	for _, name := range t.Config().BeginTransformSound {
+		if n, ok := soundID(name); ok {
+			m.PlaySound(n)
+		}
+	}
 }
