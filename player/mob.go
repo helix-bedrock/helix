@@ -24,7 +24,7 @@ import (
 //
 // Mobs are saved with their chunk in BDS's actor format (mobsave.go); natural spawning is
 // in naturalspawn.go, monster spawners in spawner.go, despawning in mob/despawn.go. Mobs are
-// still hurt outside the Hit pipeline (no armour, no HitEvent).
+// still hurt outside the Hit pipeline (no HitEvent); their armour is in mobarmor.go.
 
 // topSupport is canProvideSupport on a block's top face, which a teleporting mob stands
 // on: the attach table's answer, or blocking motion before it is loaded.
@@ -457,7 +457,7 @@ func (m *Mob) Attack(_ *mob.Mob, target behavior.ID) (hit, killed bool) {
 	if !ok || p.entity == nil || p.dead() {
 		return false, false
 	}
-	h := NewHit(p, m.meleeDamage(), DamageSource{Cause: DamageEntityAttack})
+	h := NewHit(p, m.meleeDamage(p), DamageSource{Cause: DamageEntityAttack})
 	if !p.s.game.sys.TakeHit(h) {
 		return false, false
 	}
@@ -481,7 +481,7 @@ func (m *Mob) attackMob(o *Mob) (hit, killed bool) {
 	if o == m || o.entity == nil || o.Dead() || o.stand != nil || r == nil {
 		return false, false
 	}
-	dealt := o.hurtBy(m.meleeDamage(), behavior.ID(m.entity.UniqueID()), DamageEntityAttack)
+	dealt := o.hurtBy(m.meleeDamage(nil), behavior.ID(m.entity.UniqueID()), DamageEntityAttack)
 	if dealt <= 0 {
 		return false, false
 	}

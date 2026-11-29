@@ -1,6 +1,7 @@
 package player
 
 import (
+	"math"
 	"math/rand/v2"
 	"slices"
 
@@ -506,10 +507,24 @@ func (o *Mob) effectResist(v float32, c DamageCause) float32 {
 	return v
 }
 
-// meleeDamage is the mob's attack damage with its effects' Attack hooks (Strength,
-// Weakness), as they change a player's.
-func (o *Mob) meleeDamage() float32 {
+// meleeDamage is the mob's hit on target (nil for a mob), as BDS works out a mob's
+// attack damage: its attack damage, the held item's attack damage, the held item's melee
+// enchantments summed and rounded down, then its effects' Attack hooks (Strength,
+// Weakness), as they change a player's. BDS does not wear the held item when a mob hits:
+// it wears a copy and keeps the item as it was.
+func (o *Mob) meleeDamage(target *Player) float32 {
 	v := o.m.MeleeDamage()
+	if held := o.items.stacks[mob.EquipMainhand]; !held.Empty() && o.s.game != nil {
+		g := o.s.game
+		v += float32(g.combat.damage[held.Name])
+		var melee float32
+		enchantLevels(held, func(id, level int16) {
+			if e, ok := g.enchant(id); ok && e.Melee != nil {
+				melee += e.Melee(nil, level, target)
+			}
+		})
+		v += float32(math.Floor(float64(melee)))
+	}
 	for _, e := range *o.m.Effects() {
 		if def, ok := o.effectDef(e.ID); ok && def.Attack != nil {
 			v = def.Attack(e.Amplifier, v)

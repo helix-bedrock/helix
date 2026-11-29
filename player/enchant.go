@@ -98,6 +98,7 @@ type Enchantment struct {
 	// takes it.
 	DamageChance func(level int16) int32
 	// Melee is the damage the enchantment adds to attacker's hit on target. Nil adds none.
+	// attacker is nil for a mob's hit and target nil for a hit on a mob.
 	Melee func(attacker *Player, level int16, target *Player) float32
 	// Protection is what the enchantment, on worn armour, counts for against
 	// damage of cause. Nil counts for nothing.
@@ -504,6 +505,9 @@ func impalingDamage(_ *Player, level int16, target *Player) float32 {
 
 // densityDamage is BDS's Density: more the further the attacker has fallen.
 func densityDamage(attacker *Player, level int16, _ *Player) float32 {
+	if attacker == nil {
+		return 0
+	}
 	return float32(level) * attacker.FallDistance() * densityPerFall
 }
 
