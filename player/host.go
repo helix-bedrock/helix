@@ -37,9 +37,9 @@ import (
 // Level holds the level.dat values players need, copied once when the
 // world opens so player goroutines never touch the world's level.dat.
 type Level struct {
-	Name       string
-	Seed       int64
-	GameMode   int32
+	Name     string
+	Seed     int64
+	GameMode int32
 	// Difficulty is the difficulty the world opened with; Host.Difficulty is the live one.
 	Difficulty int32
 	Spawn      [3]int32
