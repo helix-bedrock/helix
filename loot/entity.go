@@ -96,7 +96,7 @@ type EntityTables struct {
 }
 
 // NewEntityTables reads BDS 1.26.60's entity loot tables from helix-data, and its
-// container tables (loot_tables/chests/...), which generated chests, barrels and pots
+// container tables (loot_tables/chests, barrels, pots, dispensers), which generated chests, barrels and pots
 // roll when first opened.
 func NewEntityTables() (*EntityTables, error) {
 	raw, err := data.EntityLoot()
@@ -117,14 +117,27 @@ func NewEntityTables() (*EntityTables, error) {
 	return t, nil
 }
 
-// containerTables is where helix-data keeps BDS's container loot tables, under the
-// path a container names after "loot_tables/".
-const containerTables = "vanilla/loot_tables/chests"
-
 // readContainerTables adds every container table, keyed as worldgen saves them
-// ("loot_tables/chests/village/village_plains_house.json").
+// ("loot_tables/chests/village/village_plains_house.json"). helix-data keeps BDS's
+// container tables under the path a container names after "loot_tables/": chests,
+// barrels (abandoned camps), decorated pots and dispensers (trial chambers).
 func (t *EntityTables) readContainerTables() error {
-	return fs.WalkDir(files.Files(), containerTables, func(path string, d fs.DirEntry, err error) error {
+	for _, dir := range [...]string{
+		"vanilla/loot_tables/chests",
+		"vanilla/loot_tables/barrels",
+		"vanilla/loot_tables/pots",
+		"vanilla/loot_tables/dispensers",
+	} {
+		if err := t.readContainerDir(dir); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// readContainerDir adds the container tables under one folder.
+func (t *EntityTables) readContainerDir(dir string) error {
+	return fs.WalkDir(files.Files(), dir, func(path string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() || !strings.HasSuffix(path, ".json") {
 			return err
 		}
