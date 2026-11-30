@@ -292,6 +292,7 @@ func (m *Mob) apply(e *world.Entity) {
 		return
 	}
 	m.m.Apply()
+	m.syncHands()
 	m.syncAttrs()
 	if m.m.Seats() != nil {
 		settleRiders(m)

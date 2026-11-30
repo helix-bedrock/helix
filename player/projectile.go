@@ -546,9 +546,18 @@ func flightRotation(vel mgl32.Vec3) world.Rotation {
 // SpawnProjectile adds spec's projectile at pos, flying along dir at speed. owner is who
 // shot it, or nil.
 func (s *Host) SpawnProjectile(d *world.Dimension, spec ProjectileSpec, pos, dir mgl32.Vec3, speed float32, owner *Player) *Projectile {
+	return s.spawnProjectile(d, spec, pos, dir, speed, owner, nil)
+}
+
+// spawnProjectile is SpawnProjectile with set run before the projectile enters the world, so
+// its first AddActor already carries what set gives it (a thrown potion's type, its shooter).
+func (s *Host) spawnProjectile(d *world.Dimension, spec ProjectileSpec, pos, dir mgl32.Vec3, speed float32, owner *Player, set func(*Projectile)) *Projectile {
 	uncertainty := max(spec.UncertaintyBase-spec.UncertaintyPerDifficulty*float32(s.Difficulty()), 0)
 	t := &Projectile{s: s, spec: spec, owner: owner, vel: aim(dir, speed, uncertainty), separated: owner == nil, waiting: true}
 	t.rot = flightRotation(t.vel)
+	if set != nil {
+		set(t)
+	}
 	t.entity = d.AddEntity(t.config(itemUniqueIDBase|rand.Int64N(itemUniqueIDBase), s.runtimeIDs.Add(1), pos, t.rot)) //nolint:gosec // an ID, not a secret
 	return t
 }

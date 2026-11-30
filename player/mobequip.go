@@ -222,6 +222,22 @@ func (m *Mob) setInventorySlot(k int, it behavior.Item) {
 	}
 }
 
+// syncHands shows those who see the mob what its goals put in or took from its hands (a
+// witch's potion while it drinks, a fox's pick-up), as BDS broadcasts MobEquipment on every
+// hand change, and keeps the stack the engine drops on death in step.
+func (m *Mob) syncHands() {
+	for _, slot := range [...]int{mob.EquipMainhand, mob.EquipOffhand} {
+		now, had := m.m.Equipment(slot), m.items.stacks[slot]
+		if now.Name == had.Name && now.Aux == had.Meta && now.Count == int32(had.Count) || now.Empty() && had.Empty() {
+			continue
+		}
+		m.items.stacks[slot] = realStack(now)
+		if m.entity != nil && m.entity.Region() != nil {
+			m.entity.Send(m.handPacket(slot))
+		}
+	}
+}
+
 // sendEquipment shows those who see the mob all it holds and wears, as BDS broadcasts a new
 // mob's: main hand, offhand, then armour, even when empty.
 func (m *Mob) sendEquipment() {
@@ -511,7 +527,7 @@ func (m *Mob) Shoot(_ *mob.Mob, target behavior.ID, def string, aux int32, power
 		p, y := pitch*math.Pi/180, yawDeg*math.Pi/180
 		dir = mgl32.Vec3{float32(-math.Sin(y) * math.Cos(p)), float32(-math.Sin(p)), float32(math.Cos(y) * math.Cos(p))}
 	}
-	if pr := m.s.SpawnProjectile(r.Dimension(), spec, start, dir, speed, nil); pr != nil {
+	m.s.spawnProjectile(r.Dimension(), spec, start, dir, speed, nil, func(pr *Projectile) {
 		pr.shooter, pr.separated = m, false
 		if def == nameArrow && aux > 0 && aux <= math.MaxUint8 {
 			pr.aux = uint8(aux)
@@ -519,7 +535,7 @@ func (m *Mob) Shoot(_ *mob.Mob, target behavior.ID, def string, aux int32, power
 		if pr.isPotion() && aux >= 0 && aux <= math.MaxInt16 {
 			pr.potion = int16(aux)
 		}
-	}
+	})
 	if sound != behavior.NoSound {
 		m.Sound(m.m, sound, m.m.AttachPos(int(AttachWeapon)))
 	}

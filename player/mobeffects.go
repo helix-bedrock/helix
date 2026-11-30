@@ -11,7 +11,6 @@ import (
 	"github.com/helix-bedrock/helix/mob"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
-	"github.com/helix-bedrock/protocol/packet"
 )
 
 // Mob effects. The list is the mob's (mob.Mob.Effects); this file gives, ticks and shows
@@ -551,7 +550,7 @@ func (o *Mob) UseDuration(_ *mob.Mob, it behavior.Item) int32 {
 }
 
 // DrinkPotion implements mob.PotionHooks: every effect of the potion at its full duration,
-// as a player's drink, then ActorEvent 29 (drink potion), as BDS's drink_potion goal sends.
+// as a player's drink (the goal itself sends ActorEvent 29).
 func (o *Mob) DrinkPotion(_ *mob.Mob, aux int16) {
 	pot, ok := o.s.Potion(int32(aux))
 	if !ok {
@@ -562,7 +561,6 @@ func (o *Mob) DrinkPotion(_ *mob.Mob, aux int16) {
 			o.giveEffect(effect.Instance{ID: e.ID, Amplifier: e.Amplifier, Duration: e.Duration})
 		}
 	}
-	o.actorEvent(packet.ActorEventDrinkPotion)
 }
 
 var (
