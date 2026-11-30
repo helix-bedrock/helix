@@ -28,10 +28,15 @@ func (m *Mob) Restore(stack []definition.StackEntry, health, maxHealth float32) 
 	m.inst.SetStack(stack)
 	m.savedHealth = health
 	if health > 0 && maxHealth >= health {
+		m.baseMaxHealth = maxHealth - m.healthBoost
 		m.maxHealth = maxHealth
 		m.health = health
 	}
 }
+
+// Read reports whether the mob's components were read (its first tick ran). Before that its
+// health and attributes are the defaults, not its own.
+func (m *Mob) Read() bool { return m.inst.Components() != nil }
 
 // SetNameTag names the mob as BDS's code does: the name actor data and the can
 // show name flag; "" takes the name away. A name never makes the mob persistent by itself:

@@ -249,6 +249,11 @@ func (o *Mob) dataValue(key uint32, asByte bool) any {
 // saveAttributes writes health, movement and absorption over the saved attribute list,
 // keeping the others it holds.
 func (o *Mob) saveAttributes(prev any) []any {
+	if l, ok := prev.([]any); ok && !o.m.Read() {
+		// A mob saved before its first tick (loaded, but outside every simulation zone) still
+		// has the default health of 10: its saved attributes are kept as they were.
+		return l
+	}
 	health := map[string]any{
 		"Name": attrHealthName, "Base": o.m.MaxHealth(), "Current": o.m.HealthValue(), "Max": o.m.MaxHealth(),
 		"Min": float32(0), "DefaultMax": o.m.MaxHealth(), "DefaultMin": float32(0),
