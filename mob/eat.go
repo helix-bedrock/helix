@@ -14,12 +14,31 @@ const dataEatCounter = 91
 // attachMouth is the mouth attach point the eat game event is posted at.
 const attachMouth = 8
 
+// soundBurp is the burp level sound, played at the head when the food is eaten.
+const soundBurp = 89
+
+// Food is what eating an item does to a mob: its minecraft:food component.
+type Food struct {
+	// Becomes is the item eating it leaves (using_converts_to), empty for none.
+	Becomes string
+	// RemoveEffects are the effect IDs it takes away.
+	RemoveEffects []int32
+	// Effects are the effects it may give.
+	Effects []FoodEffect
+}
+
+// FoodEffect is one effect a food may give.
+type FoodEffect struct {
+	ID, Amplifier, Duration int32
+	// Chance is 0 to 1.
+	Chance float32
+}
+
 // FoodEnv is what an engine whose mobs eat food implements on its Env. An Env without it
-// gives mobs no food. Runs: any core, read only.
+// gives mobs no food. Runs: any core, read only; the slices are shared, never changed.
 type FoodEnv interface {
-	// FoodOf reports an item with a food component and the item eating it leaves, empty
-	// for none.
-	FoodOf(it behavior.Item) (becomes string, ok bool)
+	// FoodOf reports an item with a food component and what eating it does.
+	FoodOf(it behavior.Item) (Food, bool)
 }
 
 // FeedHooks is what an engine that shows mobs eating implements on its Hooks. Runs: Apply.
@@ -36,10 +55,10 @@ func (m *Mob) Food(it behavior.Item) bool {
 	return ok
 }
 
-func (m *Mob) foodOf(it behavior.Item) (string, bool) {
+func (m *Mob) foodOf(it behavior.Item) (Food, bool) {
 	e, ok := m.rt.Env.(FoodEnv)
 	if !ok || it.Empty() {
-		return "", false
+		return Food{}, false
 	}
 	return e.FoodOf(it)
 }
@@ -64,19 +83,31 @@ func (m *Mob) EatEffect(it behavior.Item) {
 	m.EatGameEvent(m.AttachPos(attachMouth))
 }
 
-// Eat implements behavior.FoodEater: one of the stack is eaten.
+// Eat implements behavior.FoodEater: one of the stack is eaten. As BDS's food use, its
+// effects land on the mob and it burps at its head; on_use_action (chorus fruit's teleport)
+// is not run for mobs yet.
 func (m *Mob) Eat(it behavior.Item) (rest, leftover behavior.Item, ok bool) {
-	becomes, ok := m.foodOf(it)
+	f, ok := m.foodOf(it)
 	if !ok {
 		return it, leftover, false
 	}
+	for _, e := range f.Effects {
+		if m.rnd.NextFloat() < e.Chance {
+			m.AddEffect(int(e.ID), e.Duration, e.Amplifier)
+		}
+	}
+	for _, id := range f.RemoveEffects {
+		m.do(op{kind: opRemoveEffect, id: m.id, n: id})
+	}
+	m.PlaySoundAt(soundBurp, m.Eyes())
+	becomes := f.Becomes
 	rest = it
 	rest.Count--
 	if rest.Count <= 0 {
 		rest = behavior.Item{}
 	}
 	if becomes != "" {
-		leftover = behavior.Item{Name: becomes, Count: 1}
+		leftover = behavior.Item{Name: "minecraft:" + becomes, Count: 1}
 	}
 	return rest, leftover, true
 }

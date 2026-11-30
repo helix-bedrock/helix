@@ -176,6 +176,8 @@ type Host struct {
 	entityLoot *loot.EntityTables
 	// foods holds what each item does when eaten, from the items' own data.
 	foods map[string]FoodItem
+	// mobFoods are the foods as mobs eat them (mob.FoodEnv).
+	mobFoods map[string]mob.Food
 	// runtimeIDs numbers players' entities; stackIDs numbers item stacks
 	// for the network, as BDS does with one counter for the whole server.
 	runtimeIDs atomic.Uint64
@@ -256,6 +258,7 @@ func NewHost(conf HostConfig, setup *Setup) (*Host, error) {
 		entityLoot:   t.entityLoot,
 		foods:        foodTable(conf.Registry.Items),
 	}
+	h.mobFoods = mobFoodTable(h.foods)
 	if h.mapPalette, err = loadMapPalette(conf.Registry); err != nil {
 		return nil, err
 	}

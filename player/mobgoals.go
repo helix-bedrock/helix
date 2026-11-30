@@ -124,9 +124,9 @@ func (s *Host) TimeOfDay() float32 {
 }
 
 // FoodOf implements mob.FoodEnv: the item's food component from its item data.
-func (s *Host) FoodOf(it behavior.Item) (string, bool) {
-	f, ok := s.foods[it.Name]
-	return f.Becomes, ok
+func (s *Host) FoodOf(it behavior.Item) (mob.Food, bool) {
+	f, ok := s.mobFoods[it.Name]
+	return f, ok
 }
 
 // Feed implements mob.FeedHooks: actor event 57 with the item's ID and aux, matching BDS.
@@ -143,3 +143,19 @@ var (
 	_ mob.FoodEnv   = (*Host)(nil)
 	_ mob.FeedHooks = (*Mob)(nil)
 )
+
+// mobFoodTable is the food table as mob.FoodEnv gives it.
+func mobFoodTable(foods map[string]FoodItem) map[string]mob.Food {
+	out := make(map[string]mob.Food, len(foods))
+	for name, f := range foods {
+		m := mob.Food{Becomes: f.Becomes}
+		for _, id := range f.RemoveEffects {
+			m.RemoveEffects = append(m.RemoveEffects, id)
+		}
+		for _, e := range f.Effects {
+			m.Effects = append(m.Effects, mob.FoodEffect{ID: e.ID, Amplifier: e.Amplifier, Duration: e.Duration, Chance: e.Chance})
+		}
+		out[name] = m
+	}
+	return out
+}

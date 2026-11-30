@@ -104,7 +104,9 @@ func (m *Mob) runEffectOp(o *op) {
 		}
 		h.GiveEffect(m, o.id, e)
 	case opRemoveEffect:
-		if id, ok := h.EffectID(o.name); ok {
+		if o.name == "" {
+			h.RemoveEffect(m, o.id, o.n)
+		} else if id, ok := h.EffectID(o.name); ok {
 			h.RemoveEffect(m, o.id, id)
 		}
 	case opClearEffects:
