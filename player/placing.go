@@ -269,7 +269,11 @@ func (p *Player) placeHeld(r *world.Region, clicked cube.Pos, face int32, click 
 		return false
 	}
 	pl.Block = state
-	return sys.Place(pl)
+	if !sys.Place(pl) {
+		return false
+	}
+	p.s.buildGolem(r, pl.Pos)
+	return true
 }
 
 // plantedBlocks is the block of each item named differently from what it places.
