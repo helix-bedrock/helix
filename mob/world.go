@@ -72,6 +72,14 @@ type Env interface {
 	// Mob is the mob with the unique ID in r, nil when there is none. It is only called
 	// outside the think phase.
 	Mob(r *world.Region, id behavior.ID) *Mob
+	// OwnerBed is the bed the player owner sleeps in and the bed's other half; false when
+	// owner is not a player asleep in a bed in r.
+	OwnerBed(r *world.Region, owner behavior.ID) (bed, other behavior.Pos, ok bool)
+	// OwnerSleeping reports the player owner asleep.
+	OwnerSleeping(r *world.Region, owner behavior.ID) bool
+	// ClaimBed gives the bed's block entity the pet; false when another pet has it. Safe
+	// in the think phase.
+	ClaimBed(r *world.Region, bed behavior.Pos, pet behavior.ID) bool
 }
 
 // view is one region seen by the mob runtime. It is filled for each mob tick and never kept.

@@ -358,7 +358,7 @@ func (e chestEntities) New(block uint32) world.BlockEntity {
 		return e.s.newSpawner()
 	}
 	if e.s.reg.Blocks.Name(block) == blockuse.Bed {
-		return &bedEntity{}
+		return newBedEntity()
 	}
 	if isBannerBlock(e.s.reg.Blocks.Name(block)) {
 		return &bannerEntity{}

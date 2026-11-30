@@ -5,6 +5,8 @@ import (
 	"math"
 	"sync/atomic"
 
+	"github.com/helix-bedrock/entity/behavior"
+
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/blockuse"
 	"github.com/helix-bedrock/helix/daytime"
@@ -99,6 +101,16 @@ var (
 type bedEntity struct {
 	saved map[string]any
 	color uint8
+	// pet is the pet that claimed the bed to sleep on (petsleep.go), NoID for none. Pets
+	// claim it in the think phase, so it is atomic. BDS does not save it.
+	pet atomic.Int64
+}
+
+// newBedEntity is a bed's block entity with no pet on it.
+func newBedEntity() *bedEntity {
+	e := &bedEntity{}
+	e.pet.Store(int64(behavior.NoID))
+	return e
 }
 
 // SaveData is what BDS saves of a bed.
@@ -118,7 +130,8 @@ func (e *bedEntity) NetworkData(pos cube.Pos) map[string]any { return e.SaveData
 
 // loadBed brings back a saved bed.
 func loadBed(saved map[string]any) *bedEntity {
-	e := &bedEntity{saved: maps.Clone(saved)}
+	e := newBedEntity()
+	e.saved = maps.Clone(saved)
 	e.color, _ = saved[bedColorTag].(uint8)
 	delete(e.saved, bedColorTag)
 	return e
@@ -428,6 +441,7 @@ func (p *Player) lieDown(r *world.Region, head cube.Pos) {
 		height = strawSleepHeight
 	}
 	p.sleep.asleep, p.sleep.bed, p.sleep.counter = true, head, 0
+	clearBedPet(r, head)
 	facing := blockuse.BedFacing(blocks, b)
 	rot := p.entity.Rotation()
 	rot.Yaw = bedYaw[facing]
@@ -457,8 +471,12 @@ func (p *Player) showSleep() {
 }
 
 // StopSleeping gets the player out of bed, as BDS's stopSleepInBed: the bed is free again,
-// the player stands up beside it and a straw bed is used up. Runs: owner of its region.
-func (p *Player) StopSleeping() {
+// the player stands up beside it and a straw bed is used up. It is a forced wake: a pet on
+// the bed gives no gift. Runs: owner of its region.
+func (p *Player) StopSleeping() { p.stopSleep(true) }
+
+// stopSleep is StopSleeping; forced is false only for the wake after a slept-through night.
+func (p *Player) stopSleep(forced bool) {
 	if !p.sleep.asleep || p.entity == nil {
 		return
 	}
@@ -470,6 +488,7 @@ func (p *Player) StopSleeping() {
 		blocks := p.s.reg.Blocks
 		b, _ := r.Block(head, 0)
 		if blockuse.IsBed(blocks, b) {
+			p.wakePet(r, head, forced)
 			p.setOccupied(r, head, false)
 			pos := p.entity.Position()
 			at, ok := p.s.standUpSpot(r, head, &pos)
@@ -669,7 +688,7 @@ func (s *Host) sleepTick() {
 			continue
 		}
 		p.sleep.info.Store(p.sleep.info.Load() &^ (sleepAsleep | sleepRested))
-		p.runOnRegion(func() { p.StopSleeping() })
+		p.runOnRegion(func() { p.stopSleep(false) })
 	}
 }
 
