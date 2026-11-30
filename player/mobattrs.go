@@ -11,17 +11,18 @@ import (
 const attrJumpStrengthName = "minecraft:horse.jump_strength"
 
 // mobAttrs are the mob attributes clients act on: the speed and jump strength a rider's
-// client steers a horse by, and the max health. A mob's components can be read after it
+// client steers a horse by, and the health and max health (an iron golem's cracks are drawn
+// from its health, so every change is sent). A mob's components can be read after it
 // was first shown (a mob loaded with its chunk is sent before its first tick), so a change
 // is sent on, as BDS sends an actor's dirty attributes with UpdateAttributes.
 type mobAttrs struct {
-	speed, maxHealth, jump, jumpMax float32
+	speed, health, maxHealth, jump, jumpMax float32
 	hasJump                         bool
 }
 
 // currentAttrs reads the mob's attributes now.
 func (m *Mob) currentAttrs() mobAttrs {
-	a := mobAttrs{speed: m.m.MovementSpeed(), maxHealth: m.m.MaxHealth()}
+	a := mobAttrs{speed: m.m.MovementSpeed(), health: m.m.HealthValue(), maxHealth: m.m.MaxHealth()}
 	a.jump, a.jumpMax, a.hasJump = m.m.JumpStrength()
 	return a
 }
@@ -45,7 +46,7 @@ func (m *Mob) syncAttrs() {
 	if a.speed != was.speed {
 		attrs = append(attrs, mobAttribute(attrMovementName, a.speed, math.MaxFloat32))
 	}
-	if a.maxHealth != was.maxHealth {
+	if a.health != was.health || a.maxHealth != was.maxHealth {
 		attrs = append(attrs, mobAttribute(attrHealthName, m.m.HealthValue(), a.maxHealth))
 	}
 	if a.hasJump && (a.jump != was.jump || a.jumpMax != was.jumpMax || !was.hasJump) {
