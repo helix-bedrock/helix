@@ -107,14 +107,20 @@ func (m *Mob) firingPos() behavior.Vec3 {
 // endermanType is the enderman's identifier.
 const endermanType = "minecraft:enderman"
 
-// typeDropChances is each equipment slot's drop chance before any equipment table: 0, but
-// the enderman's constructor matches BDS by setting every slot to the largest float, so whatever it
-// holds (its carried block) always drops, unworn.
+// defaultDropChance is the drop chance of a slot that minecraft:equipment's slot_drop_chance
+// does not list, as BDS's slot drop chances default: a quarter, before Looting.
+const defaultDropChance = 0.25
+
+// typeDropChances is each equipment slot's drop chance before any equipment table:
+// defaultDropChance, but the enderman's constructor matches BDS by setting every slot to the
+// largest float, so whatever it holds (its carried block) always drops, unworn.
 func typeDropChances(typ string) (c [mob.EquipSlots]float32) {
+	v := float32(defaultDropChance)
 	if typ == endermanType {
-		for i := range c {
-			c[i] = math.MaxFloat32
-		}
+		v = math.MaxFloat32
+	}
+	for i := range c {
+		c[i] = v
 	}
 	return c
 }
