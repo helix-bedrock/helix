@@ -15,8 +15,9 @@ import (
 //	###
 //	~#~
 //
-// with ^ the pumpkin, # iron blocks and ~ air, standing upright with its arms along
-// X or Z. A match spawns an iron golem with its minecraft:from_player event (so it
+// with ^ the pumpkin and # iron blocks, standing upright with its arms along X or Z.
+// The ~ corners are not checked: a golem builds with snow or other blocks there, as
+// in BDS (seen in game). A match spawns an iron golem with its minecraft:from_player event (so it
 // never turns on players) at the bottom block's centre, then breaks the pattern's
 // blocks with their break particles. Not built yet: the snow and copper golems
 // (same check, other patterns), and patterns lying on their side.
@@ -46,10 +47,6 @@ func (s *Host) buildGolem(r *world.Region, head cube.Pos) {
 	for _, arm := range [2][2]cube.Face{{cube.FaceWest, cube.FaceEast}, {cube.FaceNorth, cube.FaceSouth}} {
 		a, b := body.Side(arm[0]), body.Side(arm[1])
 		if name(a) != nameIronBlock || name(b) != nameIronBlock {
-			continue
-		}
-		air := s.reg.Blocks.Name(s.reg.Blocks.Air())
-		if name(head.Side(arm[0])) != air || name(head.Side(arm[1])) != air || name(feet.Side(arm[0])) != air || name(feet.Side(arm[1])) != air {
 			continue
 		}
 		pos := mgl32.Vec3{float32(feet[0]) + 0.5, float32(feet[1]), float32(feet[2]) + 0.5}
