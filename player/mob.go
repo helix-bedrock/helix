@@ -201,6 +201,11 @@ func (m *Mob) metadata() protocol.EntityMetadata {
 		protocol.EntityDataKeyAirSupply: air, protocol.EntityDataKeyAirSupplyMax: maxAir,
 		protocol.EntityDataKeyTarget:            targetData(m.m.Target()),
 		protocol.EntityDataKeyVisibleMobEffects: m.visibleEffects(),
+		// The ambient sound timing every BDS actor sends (actorDefaults); the client plays
+		// the mob's ambient sound from it. minecraft:ambient_sound_interval overrides it below.
+		protocol.EntityDataKeyAmbientSoundInterval:      float32(8),
+		protocol.EntityDataKeyAmbientSoundIntervalRange: float32(16),
+		protocol.EntityDataKeyAmbientSoundEventName:     "ambient",
 	}
 	for _, d := range m.m.ActorData() {
 		md[uint32(d.Key)] = dataWireValue(uint32(d.Key), d.Value) //nolint:gosec // actor data keys are small
@@ -970,8 +975,15 @@ func (a playerActor) Vehicle() behavior.ID {
 	}
 	return behavior.NoID
 }
-func (a playerActor) Invulnerable() bool                { return a.p.invulnerable() }
-func (a playerActor) HasHealth() bool                   { return true }
+func (a playerActor) Invulnerable() bool { return a.p.invulnerable() }
+func (a playerActor) HasHealth() bool    { return true }
+
+// Health and HasEffect are for the mobs' actor_health and has_mob_effect tests.
+func (a playerActor) Health() float32 { return a.p.Health() }
+func (a playerActor) HasEffect(id int32) bool {
+	_, ok := a.p.Effect(id)
+	return ok
+}
 func (a playerActor) Targetable() bool                  { return true }
 func (a playerActor) Monster() bool                     { return false }
 func (a playerActor) ArmourCoverage() float32           { return 0 }

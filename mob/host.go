@@ -218,6 +218,9 @@ func (t tester) Test(test *definition.Test) (pass, resolved bool) {
 		case s != nil:
 			return definition.Compare(test.Operator, s.health, rawFloat(test.Value)), true
 		}
+		if h, ok := a.(healthActor); ok {
+			return definition.Compare(test.Operator, h.Health(), rawFloat(test.Value)), true
+		}
 		return false, true
 	case "bool_property", "enum_property", "int_property", "float_property":
 		// Another mob's properties are not in its snapshot yet: those tests fail.

@@ -110,11 +110,13 @@ func (t tester) more(test *definition.Test, a behavior.Actor, m *Mob, s *Snapsho
 	case "has_damaged_equipment":
 		return definition.CompareBool(op, t.damagedEquipment(test, mobEquip(m, s)), true), true
 	case "is_riding_self", "is_vehicle_family", "is_controlling_passenger_family", "in_caravan", "is_leashed_to",
-		"has_nametag", "has_mob_effect", "is_avoiding_mobs",
+		"has_nametag", "is_avoiding_mobs",
 		"has_same_equipment_in_slot_as", "has_trade_supply", "has_container_open":
 		// Nothing a mob or player can have yet: riding, leashes, owners, effects, name tags,
 		// and trades are not hooked up.
 		return definition.CompareBool(op, false, rawBool(test.Value, true)), true
+	case "has_mob_effect":
+		return definition.CompareBool(op, t.hasMobEffect(a, m, s, rawString(test.Value)), true), true
 	case "trusts":
 		return definition.CompareBool(op, trusts(t.self, a.ID()), rawBool(test.Value, true)), true
 	case "is_variant", "is_mark_variant", "is_skin_id", "is_color":
@@ -377,6 +379,44 @@ func (t tester) damagedEquipment(test *definition.Test, eq *[EquipSlots]behavior
 		if it := eq[k]; !it.Empty() && it.Name == want && h.ItemDamaged(it) {
 			return true
 		}
+	}
+	return false
+}
+
+// healthActor is a non-mob subject that knows its health: a player.
+type healthActor interface{ Health() float32 }
+
+// effectActor is a non-mob subject that knows its effects: a player.
+type effectActor interface{ HasEffect(id int32) bool }
+
+// hasMobEffect is has_mob_effect: the subject has the named effect, or with no name any
+// effect, as BDS's test (an empty value asks whether it has any effect at all).
+func (t tester) hasMobEffect(a behavior.Actor, m *Mob, s *Snapshot, name string) bool {
+	if name == "" {
+		switch {
+		case m != nil:
+			return len(m.effects) > 0
+		case s != nil:
+			return len(s.effects) > 0
+		}
+		return false
+	}
+	h, ok := t.m.effectHooks()
+	if !ok {
+		return false
+	}
+	id, ok := h.EffectID(strings.TrimPrefix(name, "minecraft:"))
+	if !ok {
+		return false
+	}
+	switch {
+	case m != nil:
+		return m.HasEffect(int(id))
+	case s != nil:
+		return slices.Contains(s.effects, id)
+	}
+	if e, ok := a.(effectActor); ok {
+		return e.HasEffect(id)
 	}
 	return false
 }

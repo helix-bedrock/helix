@@ -316,10 +316,12 @@ type Snapshot struct {
 	families      []string
 	comps         definition.Group
 	health        float32
-	inWater       bool
-	underWater    bool
-	inLava        bool
-	onGround      bool
+	// effects are the IDs of its effects, for other mobs' has_mob_effect tests.
+	effects    []int32
+	inWater    bool
+	underWater bool
+	inLava     bool
+	onGround   bool
 	// breedReady is minecraft:breedable present and not cooling down, for other mobs'
 	// CanMate.
 	breedReady bool
@@ -389,6 +391,10 @@ func (m *Mob) snapshot() {
 	s.families = append(s.families[:0], m.families...)
 	s.comps = m.inst.Components()
 	s.health = m.health
+	s.effects = s.effects[:0]
+	for _, e := range m.effects {
+		s.effects = append(s.effects, e.ID)
+	}
 	s.inWater, s.underWater, s.inLava, s.onGround = m.InWater(), m.UnderWater(), m.InLava(), m.OnGround()
 	s.equip = m.equip
 	s.lovePartner, s.loveLeader, s.willing = m.love.partner, m.love.leader, m.love.willing
