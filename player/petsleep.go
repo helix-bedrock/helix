@@ -13,9 +13,9 @@ import (
 // Pets sleeping on their owner's bed, as BDS 1.26.60's bed block entity: it holds the one
 // pet that claimed the bed. The claim is cleared when the owner lies down; when the owner
 // gets up without being forced (the night was slept through), the pet's
-// minecraft:on_wake_with_owner runs, and the claim is cleared either way. Whether BDS treats
-// a player leaving the bed by hand as forced was not traced: Helix counts only the
-// night-skip wake as unforced.
+// minecraft:on_wake_with_owner runs, and the claim is cleared either way. BDS forces every
+// wake but the morning wake of all sleepers: leaving by hand, hurt, death, teleport and a
+// broken bed give no gift.
 
 // ownerPlayer is the player with the unique ID in r, nil if there is none.
 func (s *Host) ownerPlayer(r *world.Region, owner behavior.ID) *Player {
