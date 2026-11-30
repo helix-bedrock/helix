@@ -208,7 +208,11 @@ func (m *Mob) BlastBox() (lo, hi mgl32.Vec3, ok bool) {
 }
 
 // BlastHit hurts the mob.
-func (m *Mob) BlastHit(damage float32, src DamageSource) { m.TakeDamage(damage, src) }
+func (m *Mob) BlastHit(damage float32, src DamageSource) {
+	m.chargedBlast = src.Mob == creeperType && src.MobPowered
+	m.TakeDamage(damage, src)
+	m.chargedBlast = false
+}
 
 // BlastPush adds to the mob's speed and shows it.
 func (m *Mob) BlastPush(push mgl32.Vec3) {

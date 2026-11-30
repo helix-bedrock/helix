@@ -1237,7 +1237,15 @@ func (t *Projectile) hitMob(target *Mob) {
 	if r := target.entity.Region(); r != nil && damage > 0 {
 		damage += t.tridentHit(r, target, target.entity.Position())
 	}
-	hurt := damage > 0 && target.TakeDamage(damage, DamageSource{Cause: causeProjectile, Attacker: t.owner})
+	var hurt bool
+	switch {
+	case damage <= 0:
+	case t.owner == nil && t.shooter != nil && !t.shooter.gone:
+		// A mob's projectile hurts as that mob, so the kill is its (a creeper's music disc).
+		hurt = target.hurtBy(damage, t.shooter.m.ID(), causeProjectile) > 0
+	default:
+		hurt = target.TakeDamage(damage, DamageSource{Cause: causeProjectile, Attacker: t.owner})
+	}
 	if hurt && t.spec.StopOnHurt {
 		t.tridentHurt()
 	}

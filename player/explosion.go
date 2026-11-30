@@ -463,6 +463,7 @@ func (s *Host) blastEntity(r *world.Region, e *Explosion, o *world.Entity, targe
 			// A creeper's blast is a mob's hurt, which the difficulty scales.
 			if m, ok := e.Source.Owner().(*Mob); ok {
 				src.Mob = m.m.Type()
+				src.MobPowered = m.m.Flag(flagPowered)
 			}
 		}
 		target.BlastHit(damage, src)

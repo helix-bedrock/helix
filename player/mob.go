@@ -87,6 +87,8 @@ type Mob struct {
 	items      mobItems
 	needEquip  bool
 	lastPlayer *Player
+	// chargedBlast is set while a charged creeper's blast hurts the mob, so its death drops its head.
+	chargedBlast bool
 	// saved is the data the mob was loaded from: fields Helix does not run yet are written
 	// back unchanged (mobsave.go).
 	saved map[string]any

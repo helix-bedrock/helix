@@ -38,6 +38,9 @@ type DamageSource struct {
 	// Mob is the type of the mob behind it (minecraft:zombie), empty for none. A mob's
 	// hurt of a player scales with the difficulty.
 	Mob string
+	// MobPowered is that the mob behind it has the powered flag: a charged creeper, whose
+	// kills drop the victim's head.
+	MobPowered bool
 }
 
 // fallBigDamage is the damage from which BDS plays the big fall sound; fallFree is

@@ -314,6 +314,45 @@ func (m *Mob) killer() *Player {
 	return m.lastPlayer
 }
 
+// creeperType is the creeper, whose charged blast takes heads.
+const creeperType = "minecraft:creeper"
+
+// flagPowered is the actor flag a charged creeper shows.
+const flagPowered = 9
+
+// headDrops are the heads BDS drops for a mob a charged creeper's blast kills: only these
+// exact types (a husk or stray drops none).
+var headDrops = map[string]string{
+	"minecraft:creeper":         "minecraft:creeper_head",
+	"minecraft:zombie":          "minecraft:zombie_head",
+	"minecraft:skeleton":        "minecraft:skeleton_skull",
+	"minecraft:wither_skeleton": "minecraft:wither_skeleton_skull",
+	"minecraft:piglin":          "minecraft:piglin_head",
+}
+
+// headDropUp is how far above the mob's feet the head appears.
+const headDropUp = 1
+
+// dropHead drops the mob's head when a charged creeper's blast killed it, as BDS's mob death.
+func (m *Mob) dropHead(r *world.Region, at mgl32.Vec3) {
+	if !m.chargedBlast {
+		return
+	}
+	if name, ok := headDrops[m.m.Type()]; ok {
+		m.s.spawnMobDrop(r, ItemStack{Name: name, Count: 1}, at.Add(mgl32.Vec3{0, headDropUp, 0}))
+	}
+}
+
+// killerMob is the mob that last hurt this one while that still counts, for killed_by_entity
+// (a skeleton's arrow killing a creeper drops a music disc).
+func (m *Mob) killerMob(r *world.Region) *mob.Mob {
+	id, _ := m.m.LastHurtBy()
+	if id == behavior.NoID {
+		return nil
+	}
+	return m.s.Mob(r, id)
+}
+
 // dropOnDeath drops the mob's equipment and loot as it dies. Runs: the mob's region.
 func (m *Mob) dropOnDeath(r *world.Region) {
 	if !m.s.mobLoot() {
@@ -322,6 +361,7 @@ func (m *Mob) dropOnDeath(r *world.Region) {
 	killer := m.killer()
 	at := m.entity.Position()
 	m.dropEquipment(r, at, killer)
+	m.dropHead(r, at)
 	table := m.m.LootTable()
 	if table == "" || m.s.entityLoot == nil {
 		return
@@ -331,6 +371,9 @@ func (m *Mob) dropOnDeath(r *world.Region) {
 	c.Looting = m.s.lootingOf(killer)
 	if killer != nil {
 		c.Killer = "minecraft:player"
+		c.Damager = c.Killer
+	} else if o := m.killerMob(r); o != nil {
+		c.Killer = o.Type()
 		c.Damager = c.Killer
 	}
 	for _, d := range m.s.entityLoot.Roll(table, c, nil) {
