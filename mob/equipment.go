@@ -213,20 +213,22 @@ func (m *Mob) RangedAttack(behavior.Actor, float32) {}
 
 var _ behavior.Ranged = (*Mob)(nil)
 
-// Variant and Color are minecraft:variant and minecraft:color's values, 0 without them.
-func (m *Mob) Variant() int32 {
-	v, _ := intComponent(m.inst.Components(), "minecraft:variant")
-	return v
+// Variant, MarkVariant and Color are the mob's variant, mark variant and colour: the actor
+// data, as BDS keeps them (an inherited coat, a dyed collar), else minecraft:variant,
+// mark_variant and color's values, 0 without them.
+func (m *Mob) Variant() int32 { return m.intValue(state.DataVariant, "minecraft:variant") }
+
+func (m *Mob) MarkVariant() int32 {
+	return m.intValue(state.DataMarkVariant, "minecraft:mark_variant")
 }
 
-func (m *Mob) Color() int32 {
-	// A dyed colour lives in the actor data, as BDS keeps it.
-	for _, d := range m.data {
-		if v, ok := d.Value.(int32); ok && d.Key == state.DataColor {
-			return v
-		}
+func (m *Mob) Color() int32 { return m.intValue(state.DataColor, "minecraft:color") }
+
+func (m *Mob) intValue(key int, component string) int32 {
+	if v, ok := m.lookupInt(key); ok {
+		return v
 	}
-	v, _ := intComponent(m.inst.Components(), "minecraft:color")
+	v, _ := intComponent(m.inst.Components(), component)
 	return v
 }
 
@@ -239,10 +241,7 @@ func (m *Mob) SetColor(c int32) { m.setData(state.DataColor, c) }
 
 // RestoreColor is the colour a save holds: it wins over minecraft:color's value when the
 // loaded mob's components are first read, as BDS loads the saved actor data.
-func (m *Mob) RestoreColor(c int32) {
-	m.savedColor, m.hasSavedColor = c, true
-	m.setData(state.DataColor, c)
-}
+func (m *Mob) RestoreColor(c int32) { m.RestoreIntData(state.DataColor, c) }
 
 // BoolProperty is a bool property's value; ok is false without the property.
 func (m *Mob) BoolProperty(name string) (v, ok bool) {

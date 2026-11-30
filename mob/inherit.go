@@ -5,16 +5,22 @@ import (
 	"sort"
 
 	"github.com/helix-bedrock/entity/definition"
+	"github.com/helix-bedrock/entity/state"
 )
 
 // What a baby takes from its parents, by the mother's (the mob that mated) minecraft:offspring:
 //
-//   - property_inheritance: each named property is copied from one parent, picked at random;
-//   - combine_parent_colors: the parents' colours (actor data 3) mixed as vanilla's two-dye
-//     crafting recipes mix them, else one parent's colour, picked at random.
+//   - property_inheritance: each named property is copied from one parent, picked at random
+//     (not confirmed against BDS's code);
+//   - then, as BDS 1.26.60's mating: the variant, mark variant and colour each come from a
+//     parent picked by a coin flip unless mutation_factor's chance for it hits. A hit on the
+//     variant or mark variant draws from mutation_strategy "random"'s interval [min, max)
+//     instead, else keeps the baby's own. The colour is the parents' mix
+//     (combine_parent_colors, by vanilla's two-dye recipes) or the coin flip's parent;
+//   - deny_parents_variant: when both parents share a variant, its chance gives the baby
+//     another one from [min_variant, max_variant].
 //
-// Neither rule is confirmed against BDS's code yet: the parent pick and the mix are written
-// from the component's fields and vanilla's recipes (helix-data vanilla/recipes).
+// Not done: BDS also passes a parent's strength on (+1 at a 3% chance, llamas).
 
 const componentOffspring = "minecraft:offspring"
 
@@ -22,6 +28,42 @@ const componentOffspring = "minecraft:offspring"
 type offspringRules struct {
 	Inherit       map[string]json.RawMessage `json:"property_inheritance"`
 	CombineColors bool                       `json:"combine_parent_colors"`
+	Mutation      struct {
+		Variant      float32 `json:"variant"`
+		ExtraVariant float32 `json:"extra_variant"`
+		Color        float32 `json:"color"`
+	} `json:"mutation_factor"`
+	Strategy     string   `json:"mutation_strategy"`
+	VariantRange [2]int32 `json:"random_variant_mutation_interval"`
+	ExtraRange   [2]int32 `json:"random_extra_variant_mutation_interval"`
+	Deny         *struct {
+		Chance float32 `json:"chance"`
+		Min    int32   `json:"min_variant"`
+		Max    int32   `json:"max_variant"`
+	} `json:"deny_parents_variant"`
+}
+
+// mutationRandom is mutation_strategy's value that draws a mutated variant from its interval.
+const mutationRandom = "random"
+
+// keeps is BDS's chance test for "no mutation": never at 1 or more, always below 0 (no
+// draw), else a draw above the chance.
+func keeps(r *Random, chance float32) bool {
+	if chance >= 1 {
+		return false
+	}
+	if chance <= -1.0/(1<<23) {
+		return true
+	}
+	return r.NextFloat() > chance
+}
+
+// fromInterval is a draw in [lo, hi): lo when the interval holds one value or none.
+func fromInterval(r *Random, lo, hi int32) int32 {
+	if lo < hi-1 {
+		lo += r.NextInt(hi - lo)
+	}
+	return lo
 }
 
 // colorMix is a pair of colours (white 0 to black 15) and what vanilla's crafting makes of
@@ -41,14 +83,17 @@ var colorMixes = [...]colorMix{
 	{11, 14, 10}, // blue + red = purple
 }
 
-// mixColors is two parents' colours mixed: the recipe's colour, else one of them at random.
-func mixColors(a, b int32, pickA bool) int32 {
-	for _, m := range colorMixes {
-		if m.a == a && m.b == b || m.a == b && m.b == a {
-			return m.out
+// mixColors is the baby's colour from the mob's (a) and its partner's (b): with combine, the
+// recipe's colour when there is one; else a on a coin flip, b otherwise.
+func mixColors(a, b int32, combine bool, r *Random) int32 {
+	if combine {
+		for _, m := range colorMixes {
+			if m.a == a && m.b == b || m.a == b && m.b == a {
+				return m.out
+			}
 		}
 	}
-	if a == b || pickA {
+	if r.NextBool() {
 		return a
 	}
 	return b
@@ -89,7 +134,48 @@ func (m *Mob) inherit(partner, baby *Mob) {
 			baby.SetProperty(name, v)
 		}
 	}
-	if o.CombineColors {
-		baby.RestoreColor(mixColors(m.Color(), partner.Color(), m.NextFloat() < 0.5))
+	r := m.v.rnd
+	if r == nil {
+		return
 	}
+	random := o.Strategy == mutationRandom
+	if keeps(r, o.Mutation.Variant) {
+		baby.RestoreIntData(state.DataVariant, m.pick(r, partner).Variant())
+	} else if random {
+		baby.RestoreIntData(state.DataVariant, fromInterval(r, o.VariantRange[0], o.VariantRange[1]))
+	}
+	if keeps(r, o.Mutation.ExtraVariant) {
+		baby.RestoreIntData(state.DataMarkVariant, m.pick(r, partner).MarkVariant())
+	} else if random {
+		baby.RestoreIntData(state.DataMarkVariant, fromInterval(r, o.ExtraRange[0], o.ExtraRange[1]))
+	}
+	if keeps(r, o.Mutation.Color) {
+		baby.RestoreColor(mixColors(m.Color()&0xf, partner.Color()&0xf, o.CombineColors, r))
+	}
+	if d := o.Deny; d != nil && m.Variant() == partner.Variant() && r.NextFloat() < d.Chance {
+		baby.denyVariant(r, m.Variant(), d.Min, d.Max)
+	}
+}
+
+// pick is the mob or its partner by a coin flip, the mob on heads.
+func (m *Mob) pick(r *Random, partner *Mob) *Mob {
+	if r.NextBool() {
+		return m
+	}
+	return partner
+}
+
+// denyVariant gives the baby a variant in [lo, hi] other than the parents' own.
+func (m *Mob) denyVariant(r *Random, parents, lo, hi int32) {
+	var buf [16]int32
+	others := buf[:0]
+	for v := lo; v <= hi; v++ {
+		if v != parents {
+			others = append(others, v)
+		}
+	}
+	if len(others) == 0 {
+		return
+	}
+	m.RestoreIntData(state.DataVariant, others[r.NextInt(int32(len(others)))]) //nolint:gosec // a short list
 }

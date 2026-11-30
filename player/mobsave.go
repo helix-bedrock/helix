@@ -325,6 +325,13 @@ func (s *Host) loadMob(r *world.Region, at mcdb.ChunkPos, saved chunk.Entity, ty
 	if c, has := saved.Data["Color"].(uint8); has {
 		o.m.RestoreColor(int32(c))
 	}
+	// An inherited coat differs from the definition's, so the saved one wins.
+	if v, has := saved.Data["Variant"].(int32); has {
+		o.m.RestoreIntData(protocol.EntityDataKeyVariant, v)
+	}
+	if v, has := saved.Data["MarkVariant"].(int32); has {
+		o.m.RestoreIntData(protocol.EntityDataKeyMarkVariant, v)
+	}
 	if id, has := saved.Data[mobKeyOwner].(int64); has && behavior.ID(id) != behavior.NoID {
 		o.m.SetOwner(behavior.ID(id))
 	}

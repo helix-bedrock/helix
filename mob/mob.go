@@ -347,10 +347,9 @@ type Mob struct {
 	// standTime is the horse's HorseStandCounterComponent: 1 when it rears up, counted
 	// on until the stand ends.
 	standTime int32
-	// savedColor is a loaded mob's saved colour, used once when its minecraft:color is
-	// first applied (RestoreColor).
-	savedColor    int32
-	hasSavedColor bool
+	// savedInts are a loaded or newborn mob's colour, variant and mark variant, each used
+	// once when its component is first applied (RestoreIntData).
+	savedInts []DataValue
 	// wolf is a wolf's wet and shake state (wolf.go).
 	wolf wolfShake
 	// strength and strengthMax are minecraft:strength's (horse.go).
@@ -700,8 +699,8 @@ func (m *Mob) think() {
 func (m *Mob) refresh() {
 	m.inst.Refresh(m.tester(m.initOther), m.rebuild)
 	m.initOther = nil
-	// A saved colour counts only for the components the mob loaded with.
-	m.hasSavedColor = false
+	// Saved values count only for the components the mob loaded with.
+	m.savedInts = m.savedInts[:0]
 	m.flagsChanged()
 }
 

@@ -25,6 +25,16 @@ func (s *Host) BiomeTags(r *world.Region, pos cube.Pos) ([]string, bool) {
 	return b.Tags, ok
 }
 
+// SnowCovered implements mob.SnowEnv: the biome at pos has snow cover, as BDS's
+// is_snow_covered reads it (the least snow that settles there is above 0).
+func (s *Host) SnowCovered(r *world.Region, pos cube.Pos) (covered, ok bool) {
+	id, ok := r.Biome(pos)
+	if !ok || s.spawning == nil {
+		return false, ok
+	}
+	return s.spawning.snowy[id], true
+}
+
 // BiomeName is the name of the biome at pos.
 func (s *Host) BiomeName(r *world.Region, pos cube.Pos) (string, bool) {
 	id, ok := r.Biome(pos)

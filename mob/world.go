@@ -504,3 +504,11 @@ func (r *Random) NextGaussian() float32 {
 		}
 	}
 }
+
+// SnowEnv is what an engine that knows biome snow cover implements on its Env, for the
+// is_snow_covered filter; without it the test fails. Runs: any core, read only.
+type SnowEnv interface {
+	// SnowCovered reports the biome at pos has snow cover; ok is false where the chunk is
+	// not loaded.
+	SnowCovered(r *world.Region, pos cube.Pos) (covered, ok bool)
+}
