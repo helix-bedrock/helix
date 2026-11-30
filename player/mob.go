@@ -299,6 +299,9 @@ func (m *Mob) apply(e *world.Entity) {
 	if !m.m.Dead() && len(*m.m.Effects()) > 0 {
 		m.tickEffects()
 	}
+	if !m.m.Dead() {
+		m.tickWitch()
+	}
 	if m.m.Dead() && m.m.LeashHolder() != behavior.NoID {
 		m.dropLeashOnDeath(e.Region())
 	}
