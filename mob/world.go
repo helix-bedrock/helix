@@ -80,6 +80,8 @@ type Env interface {
 	// ClaimBed gives the bed's block entity the pet; false when another pet has it. Safe
 	// in the think phase.
 	ClaimBed(r *world.Region, bed behavior.Pos, pet behavior.ID) bool
+	// PetSleeps tells the player owner that pet lies down on its bed. Runs: Apply.
+	PetSleeps(r *world.Region, owner behavior.ID, pet *Mob)
 }
 
 // view is one region seen by the mob runtime. It is filled for each mob tick and never kept.

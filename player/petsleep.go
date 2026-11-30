@@ -3,7 +3,10 @@ package player
 import (
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/helix/blockuse"
+	"github.com/helix-bedrock/helix/mob"
 	"github.com/helix-bedrock/helix/world"
+	"github.com/helix-bedrock/protocol"
+	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
 )
 
@@ -93,4 +96,29 @@ func (p *Player) wakePet(r *world.Region, head cube.Pos, forced bool) {
 // toBehaviorPos is a block position as the entity library has it.
 func toBehaviorPos(p cube.Pos) behavior.Pos {
 	return behavior.Pos{X: int32(p[0]), Y: int32(p[1]), Z: int32(p[2])} //nolint:gosec // block coordinates fit int32
+}
+
+// petSleepInteraction is the EntityInteract event's interaction type for a pet lying down
+// on its owner's bed.
+const petSleepInteraction = 14
+
+// PetSleeps implements mob.Env: as BDS 1.26.60, the owner alone gets an EntityInteract
+// event naming the pet, its type, its variant and its colour. Runs: Apply.
+func (s *Host) PetSleeps(r *world.Region, owner behavior.ID, pet *mob.Mob) {
+	p := s.ownerPlayer(r, owner)
+	if p == nil {
+		return
+	}
+	t, _ := s.reg.EntityTypes.ByName(pet.Type())
+	p.send(&packet.Event{
+		EntityRuntimeID: p.entity.UniqueID(),
+		UsePlayerID:     true,
+		Event: &protocol.EntityInteractEvent{
+			InteractedEntityID:    int64(pet.ID()),
+			InteractionType:       petSleepInteraction,
+			InteractionEntityType: t.RuntimeID & 0xff,
+			EntityVariant:         pet.Variant(),
+			EntityColour:          uint8(pet.Color() & 0xf), //nolint:gosec // masked to a colour
+		},
+	})
 }

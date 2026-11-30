@@ -31,9 +31,8 @@ func (m *Mob) ClaimBed(bed behavior.Pos) bool {
 	return m.v.r != nil && m.rt.Env.ClaimBed(m.v.r, bed, m.ID())
 }
 
-// TellOwner implements behavior.PetSleeper. BDS sends the owner an event packet that only
-// feeds the client's own statistics; Helix sends none of those yet.
-func (m *Mob) TellOwner() {}
+// TellOwner implements behavior.PetSleeper: the owner is told at Apply (Env.PetSleeps).
+func (m *Mob) TellOwner() { m.do(op{kind: opTellOwner}) }
 
 // SetExactPathEnd implements behavior.PetSleeper: the path's last node counts as reached
 // only within the squared distance reach2.

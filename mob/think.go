@@ -78,6 +78,7 @@ const (
 	opSpawnEntry
 	opGameEvent
 	opPlaceBlock
+	opTellOwner
 	opThrowItem
 	opSlimeSplit
 	opHurtOther
@@ -283,6 +284,8 @@ func (m *Mob) run(o op) {
 		m.runRideOp(&o)
 	case opTeleport, opSpawnEntry, opGameEvent, opPlaceBlock:
 		m.runActionOp(&o)
+	case opTellOwner:
+		env.PetSleeps(r, m.owner, m)
 	case opSlimeSplit:
 		m.slimeSplit()
 	case opHurtOther:
