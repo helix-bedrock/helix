@@ -114,7 +114,7 @@ func (p *Player) interactMob(o *Mob, d *protocol.UseItemOnEntityTransactionData)
 // sittable, trading, giveable, then the open inventory. The first that applies wins.
 func (p *Player) mobInteractions(r *world.Region, o *Mob) {
 	_ = p.dyeMob(o) || p.bucketMob(r, o) || p.tameMob(o) || p.trustMob(o) || p.feedMob(o) || p.bribeMob(o) ||
-		p.leashMob(o) || p.nameMob(o) || p.eggOnMob(o) || p.feedMount(o) || p.mountMob(o) || p.sitMob(o) ||
+		p.leashMob(o) || p.leashToMob(o) || p.nameMob(o) || p.eggOnMob(o) || p.feedMount(o) || p.mountMob(o) || p.sitMob(o) ||
 		p.openTrade(r, o) || p.giveMob(o) || p.mayOpenMob(o)
 }
 

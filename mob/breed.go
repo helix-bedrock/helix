@@ -386,3 +386,11 @@ var (
 	_ state.Hand        = HeldItem{}
 	_ state.LeashChunks = despawnChunks{}
 )
+
+// LeashableTo is minecraft:leashable_to: other mobs' leashes can be tied to this one.
+func (m *Mob) LeashableTo() (state.LeashableToConfig, bool) {
+	if m.states == nil || m.states.LeashableTo == nil {
+		return state.LeashableToConfig{}, false
+	}
+	return *m.states.LeashableTo, true
+}
