@@ -140,10 +140,25 @@ func (p *Player) dropLeashes(r *world.Region) {
 // in the world takes the partner's collar colour. The owner is looked for in the parent's
 // region only.
 func (m *Mob) wolfBorn(r *world.Region, baby *Mob, b state.Birth) {
-	if owner := baby.m.Owner(); baby.m.Type() != typeWolf || owner == behavior.NoID || m.s.entityByID(r, owner) == nil {
+	if owner := baby.m.Owner(); baby.m.Type() != typeWolf || !m.s.ownerLoaded(r, owner) {
 		return
 	}
 	if partner := m.s.Mob(r, b.Partner); partner != nil && partner.Type() == typeWolf {
 		baby.m.SetColor(partner.Color())
 	}
+}
+
+// ownerLoaded reports whether an owner is in the world: an online player in any dimension,
+// or another entity in r. BDS finds any loaded entity; a non-player owner in another region
+// is not found.
+func (s *Host) ownerLoaded(r *world.Region, id behavior.ID) bool {
+	if id == behavior.NoID {
+		return false
+	}
+	for _, p := range s.Online() {
+		if p.entity != nil && behavior.ID(p.entity.UniqueID()) == id {
+			return true
+		}
+	}
+	return s.entityByID(r, id) != nil
 }
