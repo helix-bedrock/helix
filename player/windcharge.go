@@ -91,11 +91,15 @@ func (s *Host) windToggle(r *world.Region, pos cube.Pos) {
 // definition's particle, once a particle, as level event 2009 at the projectile, which BDS
 // has moved to where it hit by then. Runs: owner of the region.
 func (t *Projectile) hitParticles(r *world.Region, pos mgl32.Vec3, kind projectileHitKind) {
-	p, ok := particleType(t.spec.Particle)
-	if !ok {
+	if kind == projectileHitEntity && !t.spec.ParticleOnEntity || kind != projectileHitEntity && !t.spec.ParticleOnOther {
 		return
 	}
-	if kind == projectileHitEntity && !t.spec.ParticleOnEntity || kind != projectileHitEntity && !t.spec.ParticleOnOther {
+	if t.spec.Particle == particleNameIconCrack {
+		t.crackParticles(r, pos)
+		return
+	}
+	p, ok := particleType(t.spec.Particle)
+	if !ok {
 		return
 	}
 	for range t.spec.ParticleCount {

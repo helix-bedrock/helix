@@ -170,6 +170,10 @@ type ProjectileSpec struct {
 	// ArrowEffect gives what it hits the effects of its potion, the arrow's aux value less
 	// one (arrow_effect); ArrowEffectOnBlocking also when a shield stops it.
 	ArrowEffect, ArrowEffectOnBlocking bool
+	// Hatch is its spawn_chance (an egg's chicks), nil for none.
+	Hatch *SpawnChanceSpec
+	// ParticleItems pick the item of its iconcrack particles (particle_item_name).
+	ParticleItems []EnumEvent
 }
 
 // ExplodeSpec is a definition's minecraft:explode component.
@@ -276,12 +280,14 @@ type projectileComponent struct {
 		Arrow     *struct {
 			OnBlocking bool `json:"apply_effect_to_blocking_targets"`
 		} `json:"arrow_effect"`
-		GrantXP  json.RawMessage `json:"grant_xp"`
-		Particle *struct {
-			Type     string `json:"particle_type"`
-			Count    int32  `json:"num_particles"`
-			OnEntity bool   `json:"on_entity_hit"`
-			OnOther  bool   `json:"on_other_hit"`
+		GrantXP     json.RawMessage       `json:"grant_xp"`
+		SpawnChance *spawnChanceComponent `json:"spawn_chance"`
+		Particle    *struct {
+			Type     string                  `json:"particle_type"`
+			Items    map[string]enumProperty `json:"particle_item_name"`
+			Count    int32                   `json:"num_particles"`
+			OnEntity bool                    `json:"on_entity_hit"`
+			OnOther  bool                    `json:"on_other_hit"`
 		} `json:"particle_on_hit"`
 	} `json:"on_hit"`
 }
@@ -390,6 +396,10 @@ func parseProjectileSpec(id, group string, definition []byte) (ProjectileSpec, e
 	s.ReflectTicks = int32(math.Floor(float64(c.ReflectImmunity * reflectTicksPerSecond)))
 	if p := c.OnHit.Particle; p != nil {
 		s.Particle, s.ParticleCount, s.ParticleOnEntity, s.ParticleOnOther = p.Type, p.Count, p.OnEntity, p.OnOther
+		s.ParticleItems = particleItems(p.Items)
+	}
+	if h := c.OnHit.SpawnChance; h != nil {
+		s.Hatch = h.spec()
 	}
 	if len(c.OnHit.GrantXP) > 0 {
 		lo, hi, err := parseGrantXP(c.OnHit.GrantXP)
@@ -487,6 +497,8 @@ type Projectile struct {
 	pierced []*world.Entity
 	// trident is set for a thrown trident.
 	trident *tridentState
+	// climate is a thrown egg's climate variant, empty for temperate.
+	climate string
 	// potion is a thrown potion's ID, the item's meta.
 	potion int16
 	// aux is an arrow's aux value, the arrow item's meta: its potion's ID plus one, 0 for a
@@ -1022,6 +1034,7 @@ func (t *Projectile) apply(r *world.Region, e *world.Entity, hit projectileHit, 
 			return
 		}
 	}
+	t.hatch(r, hit.pos)
 	t.hitParticles(r, hit.pos, kind)
 	if t.isPotion() {
 		t.potionHit(r, e, hit, kind)
@@ -1408,6 +1421,8 @@ func throwable(item string) string {
 	switch item {
 	case nameSnowball, nameEgg, nameEnderPearl:
 		return item
+	case nameBrownEgg, nameBlueEgg:
+		return nameEgg
 	case nameWindCharge:
 		return nameWindChargeProjectile
 	case nameXPBottleItem:
@@ -1455,6 +1470,7 @@ func (p *Player) throwItem(held ItemStack) bool {
 	eyes, rot := p.entity.Position(), p.entity.Rotation()
 	t := p.s.SpawnProjectile(r.Dimension(), spec, projectileEyes(spec, eyes, rot), lookDirection(aimRotation(rot, spec.AngleOffset)), spec.Power, p)
 	t.potion = held.Meta
+	t.climate = eggClimate(held.Name)
 	// BDS's throwable items (the like) play it at the drop attach point.
 	playSound(r, p.blockPos(), soundEvent{name: packet.SoundEventThrow, pos: p.AttachPos(AttachDrop), extra: -1, entity: "minecraft:player"}, nil)
 	if !p.creative() {
@@ -1601,6 +1617,7 @@ func (s *Host) dispenseProjectile(r *world.Region, pos cube.Pos, at, dir mgl32.V
 	if id == nameArrow {
 		t.aux = arrowAux(it)
 	}
+	t.climate = eggClimate(item)
 	levelEvent(r, pos, at, packet.LevelEventSoundLaunch, dispenseProjectilePitch)
 	return true
 }
