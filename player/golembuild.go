@@ -53,7 +53,7 @@ func (s *Host) buildGolem(r *world.Region, head cube.Pos) {
 			continue
 		}
 		pos := mgl32.Vec3{float32(feet[0]) + 0.5, float32(feet[1]), float32(feet[2]) + 0.5}
-		o, ok := s.newMob(typeIronGolem, pos, 0, definition.InitSpawned, eventFromPlayer)
+		o, ok := s.newMob(typeIronGolem, pos, 0, definition.InitEvent, eventFromPlayer)
 		if !ok {
 			return
 		}
