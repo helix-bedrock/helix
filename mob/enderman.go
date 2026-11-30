@@ -12,6 +12,9 @@ import "github.com/helix-bedrock/entity/behavior"
 //   - hurtEffects, which BDS's code calls once the damage is dealt, teleports it
 //     at random again when it lived through the hit.
 //
+// BDS also clears an enderman's jumping flag before each AI step; Helix clears every mob's
+// after handing it to physics each tick, so the enderman matches without code of its own.
+//
 // The random teleports are minecraft:teleport's (BDS's code),
 // so a riding enderman, which has no teleport component, stays.
 const (

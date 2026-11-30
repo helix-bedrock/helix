@@ -323,6 +323,7 @@ func (s *Host) loadMob(r *world.Region, at mcdb.ChunkPos, saved chunk.Entity, ty
 	}
 	o.loadLinks(saved.Data)
 	o.loadEquipment(saved.Data)
+	o.loadCarriedBlock(saved.Data)
 	o.loadMobItems(saved.Data)
 	o.loadEffects(saved.Data)
 	o.absorption = savedAbsorption(saved.Data["Attributes"])
@@ -374,6 +375,29 @@ func (o *Mob) loadEquipment(data map[string]any) {
 			o.items.picked[slot] = loadedPicked(m)
 		}
 	}
+}
+
+// mobKeyCarriedBlock is the old enderman save's carried block, a block compound.
+const mobKeyCarriedBlock = "carriedBlock"
+
+// loadCarriedBlock matches BDS: an enderman saved with the old carriedBlock compound
+// holds that block as its main hand item, replacing what was there, and the key is not written
+// again. The older numeric carried/carriedData pair (worlds before 1.13) is not read: Helix
+// has no numeric block ID table, as it cannot load those worlds' chunks either.
+func (o *Mob) loadCarriedBlock(data map[string]any) {
+	b, ok := data[mobKeyCarriedBlock].(map[string]any)
+	if !ok || o.m.Type() != endermanType {
+		return
+	}
+	delete(o.saved, mobKeyCarriedBlock)
+	name, _ := b["name"].(string)
+	states, _ := b["states"].(map[string]any)
+	id, ok := o.s.reg.Blocks.StateID(name, states)
+	if !ok || id == o.s.reg.Blocks.Air() {
+		return
+	}
+	it := o.s.BlockItem(behavior.Block{Name: o.s.reg.Blocks.Name(id), Data: id})
+	o.setItem(mob.EquipMainhand, realStack(it))
 }
 
 // The age, breeding and leash fields BDS saves: AgeableComponent's Age (never above 0) and
