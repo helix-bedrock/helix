@@ -180,6 +180,10 @@ func (t tester) more(test *definition.Test, a behavior.Actor, m *Mob, s *Snapsho
 	case "is_biome":
 		name, ok := env.BiomeName(r, at)
 		return ok && definition.CompareBool(op, strings.TrimPrefix(name, "minecraft:") == strings.TrimPrefix(rawString(test.Value), "minecraft:"), true), true
+	case "is_temperature_value":
+		// BDS reads the biome's temperature at the mob's block; false where none is known.
+		v, ok := env.Temperature(r, at)
+		return ok && definition.Compare(op, v, rawFloat(test.Value)), true
 	case "hourly_clock_time":
 		return definition.Compare(op, env.DayTime()%dayTicks, rawInt(test.Value)), true
 	case "is_game_rule":

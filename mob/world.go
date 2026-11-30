@@ -53,6 +53,9 @@ type Env interface {
 	// is not loaded.
 	BiomeTags(r *world.Region, pos cube.Pos) ([]string, bool)
 	BiomeName(r *world.Region, pos cube.Pos) (string, bool)
+	// Temperature is the biome's temperature at pos, lowered with height as BDS's; false
+	// where the chunk is not loaded.
+	Temperature(r *world.Region, pos cube.Pos) (float32, bool)
 	// DayTime is the overworld clock's time.
 	DayTime() int32
 	// GameRule is a boolean game rule by its lower case name; false if there is none.
