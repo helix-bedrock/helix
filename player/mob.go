@@ -938,7 +938,8 @@ func (s *Host) SetBlock(r *world.Region, p behavior.Pos, b behavior.PlacedBlock,
 	}
 	id, ok := s.reg.Blocks.StateID(b.Name, states)
 	if !ok {
-		if id, ok = s.reg.Blocks.StateID(b.Name, nil); !ok {
+		// A block named without its state (a trail's snow_layer) is its default state.
+		if id, ok = s.reg.Blocks.Block(b.Name); !ok {
 			return
 		}
 	}
