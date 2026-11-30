@@ -1,0 +1,115 @@
+package mob
+
+import (
+	"math"
+
+	"github.com/helix-bedrock/entity/path"
+	"github.com/helix-bedrock/entity/state"
+)
+
+// A mob freezing in powder snow, as BDS 1.26.60's freezing system (the same one as the
+// player's, player/freeze.go): while any block its box touches (shrunk by 0.001 on each side)
+// is powder snow, or it has the Freezing effect, the freeze strength climbs by 1/140 a tick to
+// 1, else it falls by 2/140 to 0. minecraft:freezing_immune stops it climbing (and with the
+// effect it only falls); so does being dead. At full strength the mob shakes (actor flag 40)
+// and every 40 ticks takes freezing damage: 1, 1.5 with the effect, times 5 with
+// minecraft:freezing_vulnerable. While frozen at all the movement attribute carries the
+// "Freeze effect" modifier, strength times -0.05. Leather armour counts for players only.
+
+const (
+	markerFreezeImmune     = "minecraft:freezing_immune"
+	markerFreezeVulnerable = "minecraft:freezing_vulnerable"
+	// freezeModifier is the movement modifier's name.
+	freezeModifier = "Freeze effect"
+	// freezeSlow is the modifier per unit of strength.
+	freezeSlow = -0.05
+	// effectFreezing is the Freezing effect's ID.
+	effectFreezing = 38
+	// damageFreezing is the damage cause of freezing.
+	damageFreezing = 27
+	// freezeRise and freezeFall are how much the strength moves each tick.
+	freezeRise = float32(1.0 / 140)
+	freezeFall = float32(2.0 / 140)
+	// freezeHurtEvery is how often a fully frozen mob is hurt, in ticks.
+	freezeHurtEvery = 40
+	// freezeDamage and freezeEffectDamage are that hurt, without and with the Freezing effect.
+	freezeDamage       = 1
+	freezeEffectDamage = 1.5
+	// freezeVulnerable multiplies the hurt for minecraft:freezing_vulnerable.
+	freezeVulnerable = 5
+	// freezeEpsilon is BDS's float compare for 0 and 1.
+	freezeEpsilon = 1.1920929e-07
+	// freezeInset shrinks the box before looking for powder snow.
+	freezeInset = 0.001
+)
+
+// FreezeStrength is how frozen the mob is, 0 to 1.
+func (m *Mob) FreezeStrength() float32 { return m.freeze }
+
+// freezeTick is the freezing system's tick for the mob. Runs: move.
+func (m *Mob) freezeTick() {
+	if m.v.r == nil {
+		return
+	}
+	effect := m.HasEffect(effectFreezing)
+	immune := m.marker(markerFreezeImmune)
+	rising := false
+	switch {
+	case immune || m.Dead():
+	case effect:
+		rising = true
+	default:
+		rising = m.inPowderSnow()
+	}
+	if m.freeze == 0 && !rising {
+		return
+	}
+	if rising {
+		m.freeze = min(m.freeze+freezeRise, 1)
+	} else {
+		m.freeze = max(m.freeze-freezeFall, 0)
+	}
+	if math.Abs(float64(m.freeze)) <= freezeEpsilon {
+		m.freeze = 0
+		m.removeSpeedModifier(freezeModifier)
+	} else {
+		m.removeSpeedModifier(freezeModifier)
+		m.addSpeedModifier(attrModifier{id: freezeModifier, op: modAdd, amount: m.freeze * freezeSlow})
+	}
+	full := math.Abs(float64(m.freeze-1)) <= freezeEpsilon
+	if full && m.ticks%freezeHurtEvery == 0 {
+		damage := float32(freezeDamage)
+		if effect && !immune {
+			damage = freezeEffectDamage
+		}
+		if m.marker(markerFreezeVulnerable) {
+			damage *= freezeVulnerable
+		}
+		m.do(op{kind: opHurt, n: damageFreezing, amount: damage})
+	}
+	m.SetFlag(state.FlagShaking, full || m.shakingComponent())
+}
+
+// marker reports a marker component on the mob.
+func (m *Mob) marker(name string) bool { return m.states != nil && m.states.Markers[name] }
+
+// shakingComponent reports minecraft:is_shaking, which keeps the flag on by itself.
+func (m *Mob) shakingComponent() bool {
+	_, ok := m.inst.Components()["minecraft:is_shaking"]
+	return ok
+}
+
+// inPowderSnow reports powder snow in any block the mob's box touches.
+func (m *Mob) inPowderSnow() bool {
+	box := m.body.Box
+	for x := floor32(box.Min.X + freezeInset); x <= floor32(box.Max.X-freezeInset); x++ {
+		for y := floor32(box.Min.Y + freezeInset); y <= floor32(box.Max.Y-freezeInset); y++ {
+			for z := floor32(box.Min.Z + freezeInset); z <= floor32(box.Max.Z-freezeInset); z++ {
+				if m.rt.Blocks.reg.Name(m.v.block(path.Pos{X: x, Y: y, Z: z}, 0)) == namePowderSnow {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}

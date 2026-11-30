@@ -361,7 +361,9 @@ type Mob struct {
 	despawned  bool
 	// fireTicks is how long the mob still burns (the engine counts it down and burns it, as
 	// it does a player); air and maxAir its air supply.
-	fireTicks   int32
+	fireTicks int32
+	// freeze is the freeze strength, 0 to 1 (freeze.go).
+	freeze      float32
 	air, maxAir int16
 	// sensors are the definition's sensors and event components (sensors.go), sensorEnv what
 	// they run with, sensorComps the components they were read from.
@@ -645,6 +647,7 @@ func (m *Mob) move() (remove bool) {
 	m.standTick()
 	m.wolfTick()
 	m.sensorTick()
+	m.freezeTick()
 	m.dwellerTick()
 	m.prevPitch, m.prevYaw = m.pitch, m.yaw
 	m.lookSet = false
