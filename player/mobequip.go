@@ -467,7 +467,8 @@ func (m *Mob) dropExperience(r *world.Region) {
 // An arrow takes the shooter's aux_val (a stray's slowness arrow, a bogged's poison), a
 // thrown potion takes it as its potion (a witch's). The mob is the
 // arrow's owner (passed through until the arrow leaves its box, shown to clients) but not
-// yet its attacker: no kill credit or death message.
+// yet its attacker: no kill credit or death message. The shot's sound plays at the
+// mob's weapon attach point, as BDS's shot.
 func (m *Mob) Shoot(_ *mob.Mob, target behavior.ID, def string, aux int32, power float32, sound int) {
 	r := m.entity.Region()
 	if r == nil || m.gone {
@@ -520,7 +521,7 @@ func (m *Mob) Shoot(_ *mob.Mob, target behavior.ID, def string, aux int32, power
 		}
 	}
 	if sound != behavior.NoSound {
-		m.Sound(m.m, sound, m.m.Eyes())
+		m.Sound(m.m, sound, m.m.AttachPos(int(AttachWeapon)))
 	}
 }
 

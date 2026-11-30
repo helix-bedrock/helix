@@ -175,7 +175,8 @@ func (m *Mob) ChargeAmount() int8 { return m.chargeAmount }
 func (m *Mob) SetChargeAmount(v int8) { m.chargeAmount = v }
 
 // Shoot matches BDS: the projectile its minecraft:shooter picks for the
-// target, fired at Apply by the engine. Nothing without the component or a target.
+// target, fired at Apply by the engine; an entry with lose_target drops the target after
+// (a witch healing a raider). Nothing without the component or a target.
 func (m *Mob) Shoot() {
 	if m.states == nil || m.states.Shooter == nil || m.target == behavior.NoID {
 		return
@@ -185,11 +186,18 @@ func (m *Mob) Shoot() {
 		return
 	}
 	cfg := m.states.Shooter
-	def, aux, _ := cfg.Pick(&m.stateEnv, t)
+	var rnd behavior.Random
+	if m.v.rnd != nil {
+		rnd = m.v.rnd
+	}
+	def, aux, loseTarget := cfg.Pick(&m.stateEnv, t, rnd)
 	if def == "" {
 		return
 	}
 	m.do(op{kind: opShoot, id: m.target, name: def, n: aux, amount: cfg.Power, other: behavior.ID(cfg.Sound)})
+	if loseTarget {
+		m.SetTarget(behavior.NoID)
+	}
 }
 
 // RestartAngry restarts minecraft:angry's timer.
