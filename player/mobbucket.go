@@ -199,7 +199,7 @@ func (o *Mob) bucketData() map[string]any {
 
 // restoreBucketData reads what bucketData wrote: the group stack after the base and the
 // health, 0 for none.
-func restoreBucketData(tag map[string]any) ([]definition.StackEntry, float32) {
+func restoreBucketData(tag map[string]any) ([]definition.StackEntry, float32, float32) {
 	var stack []definition.StackEntry
 	if defs, ok := tag[bucketDefinitions].([]any); ok {
 		for i, d := range defs {
@@ -210,15 +210,15 @@ func restoreBucketData(tag map[string]any) ([]definition.StackEntry, float32) {
 			stack = append(stack, definition.StackEntry{Group: s[1:], Added: s[0] == '+'})
 		}
 	}
-	var health float32
+	var health, maxHealth float32
 	if attrs, ok := tag[bucketAttributes].([]any); ok {
 		for _, a := range attrs {
 			if m, ok := a.(map[string]any); ok && m["Name"] == attrHealthName {
-				health = nbtFloat(m["Current"])
+				health, maxHealth = nbtFloat(m["Current"]), nbtFloat(m["Max"])
 			}
 		}
 	}
-	return stack, health
+	return stack, health, maxHealth
 }
 
 // pourMobBucket empties a mob bucket: the mob comes out at the middle of the block's floor,

@@ -20,10 +20,17 @@ const (
 func (m *Mob) Stack() []definition.StackEntry { return m.inst.Stack() }
 
 // Restore puts back what a save holds before the mob's first tick: its group stack and its
-// health (0 keeps the definition's). Runs: before the mob is in the world.
-func (m *Mob) Restore(stack []definition.StackEntry, health float32) {
+// health and its maximum (0 keeps the definition's). The saved values are the mob's health
+// at once, so viewers shown it before its components are read (a mob in view but outside
+// every simulation zone is not ticked) see its real health, not 0; the first read of its
+// components then sets them again. Runs: before the mob is in the world.
+func (m *Mob) Restore(stack []definition.StackEntry, health, maxHealth float32) {
 	m.inst.SetStack(stack)
 	m.savedHealth = health
+	if health > 0 && maxHealth >= health {
+		m.maxHealth = maxHealth
+		m.health = health
+	}
 }
 
 // SetNameTag names the mob as BDS's code does: the name actor data and the can
