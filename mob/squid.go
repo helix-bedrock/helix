@@ -178,6 +178,19 @@ func (m *Mob) hopMove(b *move.Body) {
 		}
 	}
 	move.Hop(b, &m.ctl, &m.dyn, &m.hopper, active, next)
+	m.hopSpeedToNav()
+}
+
+// hopSpeedToNav passes a speed the hop control set to navigation, as BDS: the path is then
+// followed at the hop's speed, not at the goal's (a tempted rabbit hops, it does not run).
+func (m *Mob) hopSpeedToNav() {
+	if !m.hopper.SpeedSet {
+		return
+	}
+	m.hopper.SpeedSet = false
+	if m.nv != nil {
+		m.nv.SetSpeed(m.hopper.SpeedModifier)
+	}
 }
 
 // jumpControl is BDS 1.26.60's jump control system after the move control. The plain control
@@ -189,5 +202,6 @@ func (m *Mob) jumpControl() {
 	}
 	b := move.Body{Jump: &m.jump}
 	move.TickJump(&b, &m.ctl, &m.dyn, &m.hopper)
+	m.hopSpeedToNav()
 	m.jump.Jumping = true
 }
