@@ -462,6 +462,9 @@ func (m *Mob) hurtWith(amount float32, by behavior.ID, cause DamageCause, ignore
 		m.removeEffect(EffectAbsorption)
 	}
 	m.entity.Send(actorEvent(m.entity.RuntimeID(), packet.ActorEventHurt))
+	if m.isGolem() {
+		m.golemCracked(dealt)
+	}
 	m.effectsHurt(cause)
 	if m.m.Dead() && !m.died {
 		m.died = true
@@ -490,8 +493,15 @@ func (m *Mob) Attack(_ *mob.Mob, target behavior.ID) (hit, killed bool) {
 	if r == nil {
 		return false, false
 	}
+	if m.isGolem() {
+		defer m.golemSound(soundGolemThrow)
+	}
 	if o, ok := m.s.entityByID(r, target).(*Mob); ok {
-		return m.attackMob(o)
+		hit, killed = m.attackMob(o)
+		if hit && m.isGolem() {
+			m.golemThrowMob(o)
+		}
+		return hit, killed
 	}
 	p, ok := m.s.entityByID(r, target).(*Player)
 	if !ok || p.entity == nil || p.dead() {
@@ -499,6 +509,9 @@ func (m *Mob) Attack(_ *mob.Mob, target behavior.ID) (hit, killed bool) {
 	}
 	if !m.hitPlayer(r, p, m.meleeDamage(p), true) {
 		return false, false
+	}
+	if m.isGolem() {
+		m.golemThrowPlayer(p)
 	}
 	m.afterAttack(p)
 	return true, p.dead()
