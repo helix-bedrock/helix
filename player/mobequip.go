@@ -92,6 +92,18 @@ func (m *Mob) lootContext(r *world.Region) *loot.EntityContext {
 	return c
 }
 
+// witchType is the witch's identifier.
+const witchType = "minecraft:witch"
+
+// firingPos is where the mob's shots start before the projectile's offset: its eyes, the
+// witch's drop attach point (matches BDS, whose witch fires from there).
+func (m *Mob) firingPos() behavior.Vec3 {
+	if m.m.Type() == witchType {
+		return m.m.AttachPos(int(AttachDrop))
+	}
+	return m.m.Eyes()
+}
+
 // endermanType is the enderman's identifier.
 const endermanType = "minecraft:enderman"
 
@@ -452,7 +464,8 @@ func (m *Mob) dropExperience(r *world.Region) {
 // eyes with the projectile's offset, toward the middle of the target's box, starting a
 // block out toward it; with gravity the pitch is the lower of the two that reach it at
 // that speed (45 degrees up when none does). power above 0 replaces the projectile's own.
-// An arrow takes the shooter's aux_val (a stray's slowness arrow, a bogged's poison). The mob is the
+// An arrow takes the shooter's aux_val (a stray's slowness arrow, a bogged's poison), a
+// thrown potion takes it as its potion (a witch's). The mob is the
 // arrow's owner (passed through until the arrow leaves its box, shown to clients) but not
 // yet its attacker: no kill credit or death message.
 func (m *Mob) Shoot(_ *mob.Mob, target behavior.ID, def string, aux int32, power float32, sound int) {
@@ -468,7 +481,7 @@ func (m *Mob) Shoot(_ *mob.Mob, target behavior.ID, def string, aux int32, power
 	if t == nil {
 		return
 	}
-	eyes := mglVec(m.m.Eyes())
+	eyes := mglVec(m.firingPos())
 	_, yaw, head, _ := m.m.Rotation()
 	from := projectileEyes(spec, eyes, world.Rotation{Yaw: yaw, HeadYaw: head})
 	tp, box := t.Pos(), t.Box()
@@ -501,6 +514,9 @@ func (m *Mob) Shoot(_ *mob.Mob, target behavior.ID, def string, aux int32, power
 		pr.shooter, pr.separated = m, false
 		if def == nameArrow && aux > 0 && aux <= math.MaxUint8 {
 			pr.aux = uint8(aux)
+		}
+		if pr.isPotion() && aux >= 0 && aux <= math.MaxInt16 {
+			pr.potion = int16(aux)
 		}
 	}
 	if sound != behavior.NoSound {

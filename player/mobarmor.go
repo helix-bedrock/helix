@@ -1,6 +1,7 @@
 package player
 
 import (
+	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/helix/mob"
 	"github.com/helix-bedrock/protocol/packet"
 )
@@ -16,14 +17,16 @@ var mobArmourSlots = [...]int{mob.EquipHead, mob.EquipChest, mob.EquipLegs, mob.
 // wear by the damage before armour, as the health change's BDS's code does.
 // Resistance and the absorption attribute come last, as the health delegate
 // takes them.
-func (m *Mob) AfterArmor(_ *mob.Mob, v float32, cause int) float32 {
+func (m *Mob) AfterArmor(_ *mob.Mob, v float32, cause int, by behavior.ID) float32 {
 	c := DamageCause(cause)
 	if !armorBypassed(c) {
 		raw := v
 		v = m.armourShare(v, c)
 		m.wearArmour(raw, c)
 	}
-	if c != causeEnchantsSkip {
+	if m.m.Type() == witchType {
+		v = m.witchReduction(v, c, by)
+	} else if c != causeEnchantsSkip {
 		v = m.protectionShare(v, c)
 	}
 	return m.absorb(m.effectResist(v, c), c)
@@ -103,4 +106,23 @@ func (m *Mob) wearArmour(damage float32, c DamageCause) {
 		playSound(r, feetBlock(at), soundEvent{name: packet.SoundEventBreak, pos: at, extra: -1, entity: m.m.Type(), actor: m.entity.UniqueID()}, nil)
 	}
 	m.entity.Send(m.armourPacket())
+}
+
+// witchMagicShare is the part of magic damage a witch takes.
+const witchMagicShare = 0.15
+
+// witchReduction is the witch's step in place of the protection enchantments, matching
+// BDS: damage from itself does nothing (self-destruct aside), magic is cut to
+// witchMagicShare after Resistance, and the rest passes untouched.
+func (m *Mob) witchReduction(v float32, c DamageCause, by behavior.ID) float32 {
+	if by == m.m.ID() && c != DamageSelfDestruct {
+		return 0
+	}
+	if c != DamageMagic {
+		return v
+	}
+	if amp, ok := m.m.EffectAmplifier(int(EffectResistance)); ok && resisted(c) {
+		v = resistanceDamage(amp, v)
+	}
+	return v * witchMagicShare
 }

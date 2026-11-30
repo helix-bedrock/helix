@@ -135,10 +135,10 @@ func (rt *Runtime) Parse(typ string, raw json.RawMessage) error {
 func (rt *Runtime) Has(typ string) bool { _, ok := rt.defs[typ]; return ok }
 
 // ArmorHooks is what an engine that knows the mob's armour implements on its Hooks: what
-// the armour leaves of damage amount of cause, as BDS's Mob hurt (armour, protection
+// the armour leaves of damage amount of cause from by, as BDS's Mob hurt (armour, protection
 // enchantments, Resistance, then absorption), after the hurt time has taken its part.
 type ArmorHooks interface {
-	AfterArmor(m *Mob, amount float32, cause int) float32
+	AfterArmor(m *Mob, amount float32, cause int, by behavior.ID) float32
 }
 
 // DamageHooks answer whether an item has taken damage: the engine keeps item damage in the
@@ -1093,7 +1093,7 @@ func (m *Mob) hurt(amount float32, by behavior.ID, cause int, tick uint64, ignor
 	m.hurtThisTick, m.hurtAt = true, tick
 	m.lastHurtAmount = amount
 	if h, ok := m.hooks.(ArmorHooks); ok {
-		dealt = h.AfterArmor(m, dealt, cause)
+		dealt = h.AfterArmor(m, dealt, cause, by)
 	}
 	m.traceHurt("hurt", dealt, cause)
 	m.health = max(m.health-dealt, 0)
