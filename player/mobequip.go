@@ -535,14 +535,19 @@ func (m *Mob) Shoot(_ *mob.Mob, target behavior.ID, def string, aux int32, power
 		if pr.isPotion() && aux >= 0 && aux <= math.MaxInt16 {
 			pr.potion = int16(aux)
 		}
+		if def == nameThrownTrident {
+			// A mob's trident carries no item; BDS's pickup item is then a plain
+			// trident, and it stops when it hurts, as a player's does.
+			pr.item = ItemStack{Name: nameTrident, Count: 1}
+			pr.trident = &tridentState{}
+		}
 	})
 	if sound != behavior.NoSound {
 		m.Sound(m.m, sound, m.m.AttachPos(int(AttachWeapon)))
 	}
 }
 
-// Explode is minecraft:explode going off (1.21.3 0x1405AFFF0):
-// BDS's code with the mob as the source, so it is not hurt and distances are measured
+// Explode is minecraft:explode going off, matching BDS's code with the mob as the source, so it is not hurt and distances are measured
 // from it. Damage is an entity explosion; the creeper is not credited as the attacker yet
 // (Explosion has players only). An empty particle or sound effect keeps the default.
 func (m *Mob) Explode(_ *mob.Mob, at behavior.Vec3, e state.Explosion) {
