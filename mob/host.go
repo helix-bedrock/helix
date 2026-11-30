@@ -187,7 +187,7 @@ func (t tester) Test(test *definition.Test) (pass, resolved bool) {
 		_, has := comps[ns(rawString(test.Value))]
 		return definition.CompareBool(test.Operator, has, rawBool(test.Value, true)), true
 	case "in_water":
-		v := m != nil && m.InWater() || s != nil && s.inWater
+		v := m != nil && m.InWater() || s != nil && s.inWater || playerInWater(a, m, s)
 		return definition.CompareBool(test.Operator, v, rawBool(test.Value, true)), true
 	case "in_water_or_rain":
 		// BDS's code.
@@ -200,7 +200,7 @@ func (t tester) Test(test *definition.Test) (pass, resolved bool) {
 		v := m != nil && m.InLava() || s != nil && s.inLava
 		return definition.CompareBool(test.Operator, v, rawBool(test.Value, true)), true
 	case "on_ground":
-		v := m != nil && m.OnGround() || s != nil && s.onGround
+		v := m != nil && m.OnGround() || s != nil && s.onGround || playerOnGround(a, m, s)
 		return definition.CompareBool(test.Operator, v, rawBool(test.Value, true)), true
 	case "has_target":
 		return definition.CompareBool(test.Operator, a.Target() != behavior.NoID, rawBool(test.Value, true)), true

@@ -999,6 +999,11 @@ func (a playerActor) HasEffect(id int32) bool {
 	_, ok := a.p.Effect(id)
 	return ok
 }
+
+// InWater and OnGround are for the mobs' in_water and on_ground tests: a drowned hunts a
+// player by day only in water.
+func (a playerActor) InWater() bool                     { return a.p.move.inWater }
+func (a playerActor) OnGround() bool                    { return a.p.move.onGround }
 func (a playerActor) Targetable() bool                  { return true }
 func (a playerActor) Monster() bool                     { return false }
 func (a playerActor) ArmourCoverage() float32           { return 0 }

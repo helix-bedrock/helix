@@ -386,6 +386,25 @@ func (t tester) damagedEquipment(test *definition.Test, eq *[EquipSlots]behavior
 // healthActor is a non-mob subject that knows its health: a player.
 type healthActor interface{ Health() float32 }
 
+// moveActor is a non-mob subject that knows where it is standing: a player, whose
+// in_water decides whether a drowned hunts it by day.
+type moveActor interface {
+	InWater() bool
+	OnGround() bool
+}
+
+// playerInWater is in_water for a subject that is not a mob.
+func playerInWater(a behavior.Actor, m *Mob, s *Snapshot) bool {
+	p, ok := a.(moveActor)
+	return ok && m == nil && s == nil && p.InWater()
+}
+
+// playerOnGround is on_ground for a subject that is not a mob.
+func playerOnGround(a behavior.Actor, m *Mob, s *Snapshot) bool {
+	p, ok := a.(moveActor)
+	return ok && m == nil && s == nil && p.OnGround()
+}
+
 // effectActor is a non-mob subject that knows its effects: a player.
 type effectActor interface{ HasEffect(id int32) bool }
 
