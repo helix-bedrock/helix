@@ -68,6 +68,10 @@ func handleInventoryTransaction(p *Player, pk *packet.InventoryTransaction) {
 			p.handleClickBlock(d)
 		case protocol.UseItemActionClickAir:
 			p.handleUseAir(d)
+		case protocol.UseItemActionUseAsAttack:
+			if p.selectUsed(d) {
+				p.jab()
+			}
 		}
 	}
 }

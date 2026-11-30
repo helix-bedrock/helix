@@ -164,6 +164,8 @@ type Player struct {
 	using       usingState
 	// cooldowns are the item cooldowns running: the tick each category ends.
 	cooldowns map[string]int64
+	// charge is the spear charge the player runs (spear.go).
+	charge playerCharge
 	// pearlReady is the tick the player may throw an ender pearl again.
 	pearlReady int64
 	// thrownAt is the tick the player last threw something.

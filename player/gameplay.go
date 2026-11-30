@@ -189,8 +189,13 @@ type gameplay struct {
 	useEv     listeners[BlockUseEvent]
 	// combat is helix-data's bds/item_combat.json.
 	combat *combatTable
-	// kinetic is each item's minecraft:kinetic_weapon (kinetic.go).
-	kinetic map[string]mob.KineticWeapon
+	// kinetic is each item's minecraft:kinetic_weapon, piercing its minecraft:piercing_weapon,
+	// swing its minecraft:swing_sounds and attackCooldown its attack minecraft:cooldown
+	// (kinetic.go, spear.go).
+	kinetic        map[string]mob.KineticWeapon
+	piercing       map[string]piercingWeapon
+	swing          map[string]swingSounds
+	attackCooldown map[string]attackCooldown
 	// tuning is the default of every Tune, which clearing goes back to.
 	tuning tuneTable
 	// breathable is every player's minecraft:breathable.
@@ -535,7 +540,7 @@ func (s *Setup) freezeGameplay() (*gameplay, error) {
 	if err != nil {
 		return nil, err
 	}
-	kinetic, err := loadKinetic()
+	spears, err := loadKinetic()
 	if err != nil {
 		return nil, err
 	}
@@ -559,7 +564,10 @@ func (s *Setup) freezeGameplay() (*gameplay, error) {
 		tuning:           gs.tuning,
 		breathable:       gs.breathable,
 		combat:           combat,
-		kinetic:          kinetic,
+		kinetic:          spears.kinetic,
+		piercing:         spears.piercing,
+		swing:            spears.swing,
+		attackCooldown:   spears.cooldown,
 		sys:              gs.sys,
 		effects:          maps.Clone(gs.effects),
 		potions:          maps.Clone(gs.potions),

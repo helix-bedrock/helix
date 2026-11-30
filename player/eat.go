@@ -61,6 +61,8 @@ type usingState struct {
 	milk, potion, ominous bool
 	// crossbow is a crossbow being loaded: it loads when the draw is done or let go after.
 	crossbow bool
+	// spear is a spear's charge (spear.go), held until let go.
+	spear bool
 }
 
 // ItemUseEvent fires before a player starts using the item it holds in the air.
@@ -290,6 +292,10 @@ func vanillaUseItem(p *Player, held ItemStack) bool {
 		p.startTrident(held)
 		return true
 	}
+	if w, ok := g.kinetic[held.Name]; ok {
+		p.startSpear(held, w)
+		return true
+	}
 	if held.Name == nameCrossbow {
 		return p.useCrossbow(held)
 	}
@@ -380,6 +386,7 @@ func (p *Player) stopUsing() {
 		return
 	}
 	p.using = usingState{}
+	p.stopSpear()
 	p.sendActorFlags()
 }
 
@@ -404,7 +411,7 @@ func (p *Player) tickUsing() {
 		u.left = max(u.left, 0)
 		return
 	}
-	if u.bow {
+	if u.bow || u.spear {
 		if u.left <= 0 {
 			p.stopUsing()
 		}
