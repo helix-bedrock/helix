@@ -137,6 +137,21 @@ func (s *Host) SpawnMob(d *world.Dimension, typ string, pos mgl32.Vec3, yaw floa
 	return o, true
 }
 
+// SpawnMobEvent is SpawnMob with event run in place of minecraft:entity_spawned, as
+// /summon's spawn event does (minecraft:as_ranged_adult gives a drowned its trident). An
+// empty event is SpawnMob. Runs: anywhere.
+func (s *Host) SpawnMobEvent(d *world.Dimension, typ string, pos mgl32.Vec3, yaw float32, event string) (*Mob, bool) {
+	if event == "" {
+		return s.SpawnMob(d, typ, pos, yaw)
+	}
+	o, ok := s.newMob(typ, pos, yaw, definition.InitEvent, event)
+	if !ok {
+		return nil, false
+	}
+	o.add(d)
+	return o, true
+}
+
 // newMob makes a mob that is not in the world yet: its definition runs once add puts it
 // there. initEvent is the event to start with when method is definition.InitEvent.
 func (s *Host) newMob(typ string, pos mgl32.Vec3, yaw float32, method definition.InitMethod, initEvent string) (*Mob, bool) {
