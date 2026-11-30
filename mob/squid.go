@@ -197,6 +197,7 @@ func (m *Mob) hopSpeedToNav() {
 // passes the jump request to the next move unchanged; the dynamic one (jump.dynamic) turns
 // it into a take-off jump and still makes the mob jump.
 func (m *Mob) jumpControl() {
+	defer m.setJumpPower()
 	if !m.hasDyn || !m.jump.Jumping {
 		return
 	}
@@ -204,4 +205,22 @@ func (m *Mob) jumpControl() {
 	move.TickJump(&b, &m.ctl, &m.dyn, &m.hopper)
 	m.hopSpeedToNav()
 	m.jump.Jumping = true
+}
+
+// setJumpPower gives the body its jump control's jump power for the ground jump, as BDS:
+// jump.static's jump_power, or the height of the dynamic control's current jump kind.
+func (m *Mob) setJumpPower() {
+	b := &m.body
+	b.JumpControl = m.jumpCtl
+	switch {
+	case !m.jumpCtl:
+	case m.hasDyn:
+		if t := m.dyn.Type; t >= 0 && int(t) < len(m.dyn.Infos) {
+			b.JumpPower = m.dyn.Infos[t].Height
+		}
+	case m.states != nil && m.states.JumpStatic != nil:
+		b.JumpPower = m.states.JumpStatic.JumpPower
+	default:
+		b.JumpPower = state.DefaultJumpStatic().JumpPower
+	}
 }
