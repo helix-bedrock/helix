@@ -513,12 +513,20 @@ const (
 	typeElderGuardian = "minecraft:elder_guardian"
 )
 
+// mobKeySpawnedByNight is the enderman's saved surface-mob flag.
+const mobKeySpawnedByNight = "SpawnedByNight"
+
 // saveCaptainAndElder writes the follow_target_captain leader and a guardian's elder flag.
 func (o *Mob) saveCaptainAndElder(data map[string]any) {
 	if id := o.m.TargetLeader(); id != behavior.NoID {
 		data[mobKeyCaptain] = int64(id)
 	} else {
 		delete(data, mobKeyCaptain)
+	}
+	if _, ok := data[mobKeySpawnedByNight]; !ok && o.m.Type() == endermanType {
+		// BDS's enderman always writes its surface-mob flag, false from its constructor;
+		// a loaded one keeps the value it came with.
+		data[mobKeySpawnedByNight] = uint8(0)
 	}
 	if t := o.m.Type(); t == typeGuardian || t == typeElderGuardian {
 		var elder uint8
