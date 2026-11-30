@@ -150,6 +150,7 @@ func (s *Host) newMobID(uid int64, typ string, pos mgl32.Vec3, yaw float32, meth
 		return nil, false
 	}
 	o := &Mob{s: s, needEquip: method != definition.InitLoaded}
+	o.items.drop = typeDropChances(typ)
 	rid := s.runtimeIDs.Add(1)
 	m, err := s.mobs.NewWithEvent(typ, uid, rid, vec(pos), yaw, o, method, initEvent)
 	if err != nil {
@@ -883,6 +884,12 @@ func (s *Host) BreakBlock(r *world.Region, p behavior.Pos, _ behavior.ID) {
 
 // SetBlock places the block a goal chose (an enderman's held block, a sheep's grass).
 func (s *Host) SetBlock(r *world.Region, p behavior.Pos, b behavior.PlacedBlock, _ behavior.ID) {
+	if id, ok := b.Data.(uint32); ok && s.reg.Blocks.Name(id) == b.Name {
+		at := cube.Pos{int(p.X), int(p.Y), int(p.Z)}
+		r.SetBlock(at, 0, id)
+		r.UpdateNeighbours(at)
+		return
+	}
 	states := map[string]any(nil)
 	if b.State != "" {
 		states = map[string]any{b.State: b.Value}

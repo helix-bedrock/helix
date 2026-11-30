@@ -9,8 +9,11 @@ import (
 // BlockEnv is what an engine whose mobs carry and place blocks (take_block, place_block)
 // implements on its Env.
 type BlockEnv interface {
-	// ItemBlock is the block an item places; ok is false for an item that places none.
-	ItemBlock(it behavior.Item) (block string, ok bool)
+	// ItemBlock is the block an item places, with its state; ok is false for an item that
+	// places none.
+	ItemBlock(it behavior.Item) (b behavior.PlacedBlock, ok bool)
+	// BlockItem is one of the block as an item, its state kept.
+	BlockItem(b behavior.Block) behavior.Item
 	// MayPlace is the block's mayPlace at p.
 	MayPlace(r *world.Region, p behavior.Pos, block string) bool
 }
@@ -18,18 +21,21 @@ type BlockEnv interface {
 // attachCarry is the attach point CanSeeBlock looks from.
 const attachCarry = 3
 
-// BlockItem implements behavior.BlockCarrier: one of the block, ItemStack(block, 1). The
-// item takes the block's name; its state is not kept, so a placed block takes its default.
+// BlockItem implements behavior.BlockCarrier: one of the block, ItemStack(block, 1), its
+// state kept as BDS's take_block keeps it.
 func (m *Mob) BlockItem(b behavior.Block) behavior.Item {
+	if e, ok := m.rt.Env.(BlockEnv); ok {
+		return e.BlockItem(b)
+	}
 	return behavior.Item{Name: b.Name, Count: 1}
 }
 
 // CarriedBlock implements behavior.BlockCarrier: the block the main hand item places.
-func (m *Mob) CarriedBlock() (string, bool) {
+func (m *Mob) CarriedBlock() (behavior.PlacedBlock, bool) {
 	e, ok := m.rt.Env.(BlockEnv)
 	it := m.Slot(behavior.SlotMainhand)
 	if !ok || it.Empty() {
-		return "", false
+		return behavior.PlacedBlock{}, false
 	}
 	return e.ItemBlock(it)
 }

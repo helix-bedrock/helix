@@ -8,13 +8,28 @@ import (
 
 // --- mob.BlockEnv ---
 
-// ItemBlock is the block a mob's carried item places, as a player's placing finds it.
-func (s *Host) ItemBlock(it behavior.Item) (string, bool) {
+// ItemBlock is the block a mob's carried item places, as a player's placing finds it: the
+// item's own saved state, its Data the state ID.
+func (s *Host) ItemBlock(it behavior.Item) (behavior.PlacedBlock, bool) {
 	id, ok := s.itemBlock(realStack(it))
 	if !ok {
-		return "", false
+		return behavior.PlacedBlock{}, false
 	}
-	return s.reg.Blocks.Name(id), true
+	return behavior.PlacedBlock{Name: s.reg.Blocks.Name(id), Data: id}, true
+}
+
+// BlockItem is one of the block as an item, ItemStack(block, 1): the block's state kept on
+// the stack, as BDS's take_block makes it, so the block put down again is the one taken.
+func (s *Host) BlockItem(b behavior.Block) behavior.Item {
+	blocks := s.reg.Blocks
+	id, ok := b.Data.(uint32)
+	if !ok {
+		if id, ok = blocks.Block(b.Name); !ok {
+			return behavior.Item{Name: b.Name, Count: 1}
+		}
+	}
+	st := ItemStack{Name: blocks.Name(id), Count: 1, Block: map[string]any{"name": blocks.Name(id), "states": blocks.States(id), "version": blocks.Version(id)}}
+	return behavior.Item{Name: st.Name, Count: 1, Data: st}
 }
 
 // MayPlace is a block's mayPlace at pos for a mob putting it down on the block below: what

@@ -110,7 +110,7 @@ func (b *Blocks) fill(id uint32) {
 	}
 
 	b.goals[id] = behavior.Block{
-		Name: b.reg.Name(id), Material: mat,
+		Name: b.reg.Name(id), Data: id, Material: mat,
 		Ground: groundOf(props),
 		Solid:  solid, Liquid: liquid,
 		HasCollision: len(props.Collision) > 0, BlocksMotion: blocksMotion,

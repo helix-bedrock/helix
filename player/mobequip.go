@@ -92,6 +92,21 @@ func (m *Mob) lootContext(r *world.Region) *loot.EntityContext {
 	return c
 }
 
+// endermanType is the enderman's identifier.
+const endermanType = "minecraft:enderman"
+
+// typeDropChances is each equipment slot's drop chance before any equipment table: 0, but
+// the enderman's constructor matches BDS by setting every slot to the largest float, so whatever it
+// holds (its carried block) always drops, unworn.
+func typeDropChances(typ string) (c [mob.EquipSlots]float32) {
+	if typ == endermanType {
+		for i := range c {
+			c[i] = math.MaxFloat32
+		}
+	}
+	return c
+}
+
 // equipFromTable rolls the definition's equipment table once the mob has read its
 // components. Runs: the mob's Apply.
 func (m *Mob) equipFromTable(r *world.Region) {
