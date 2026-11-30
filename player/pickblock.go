@@ -162,6 +162,12 @@ func handleBlockPick(p *Player, pk *packet.BlockPickRequest) {
 	}
 	stack = p.s.freshStack(stack)
 	inv := &p.inventory
+	if inv.findPicked(stack) == int(inv.held) {
+		// Already in hand: nothing changes, and a GUIDataPickItem without a name shows an
+		// empty name tag on the client.
+		return
+	}
+	heldBefore := inv.held
 	if !inv.pick(stack, creative) {
 		return
 	}
@@ -170,7 +176,13 @@ func handleBlockPick(p *Player, pk *packet.BlockPickRequest) {
 	// localised hover name, which Helix does not have: only a custom name is sent.
 	display, _ := inv.main[inv.held].Tag["display"].(map[string]any)
 	name, _ := display["Name"].(string)
-	p.send(&packet.GUIDataPickItem{ItemName: name, HotBarSlot: int32(inv.held)})
+
+	if name != "" || inv.held == heldBefore {
+		// With no name it is sent only when the held slot's item changed in place, which the
+		// HUD needs; a new slot is shown by PlayerHotBar, and an empty name shows as an
+		// empty name tag.
+		p.send(&packet.GUIDataPickItem{ItemName: name, HotBarSlot: int32(inv.held)})
+	}
 	p.Inventory().sendAll(p, false)
 	p.send(&packet.PlayerHotBar{SelectedHotBarSlot: uint32(inv.held), WindowID: protocol.WindowIDInventory, SelectHotBarSlot: true})
 	p.sendEquipment()
