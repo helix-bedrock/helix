@@ -122,3 +122,24 @@ func (s *Host) TimeOfDay() float32 {
 	}
 	return daytime.SunAngle(s.clock.Time(), s.clock.Cycle())
 }
+
+// FoodOf implements mob.FoodEnv: the item's food component from its item data.
+func (s *Host) FoodOf(it behavior.Item) (string, bool) {
+	f, ok := s.foods[it.Name]
+	return f.Becomes, ok
+}
+
+// Feed implements mob.FeedHooks: actor event 57 with the item's ID and aux, matching BDS.
+func (m *Mob) Feed(_ *mob.Mob, it behavior.Item) {
+	if m.entity == nil || m.entity.Region() == nil {
+		return
+	}
+	if t, ok := m.s.reg.Items.ByName(it.Name); ok {
+		m.entity.Send(actorEventData(m.entity.RuntimeID(), packet.ActorEventFeed, int32(t.ID)<<16|int32(uint16(it.Aux))))
+	}
+}
+
+var (
+	_ mob.FoodEnv   = (*Host)(nil)
+	_ mob.FeedHooks = (*Mob)(nil)
+)
