@@ -2,11 +2,13 @@ package player
 
 import (
 	"math/rand/v2"
+	"slices"
 	"strings"
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/definition"
 	"github.com/helix-bedrock/helix/world"
+	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
 )
 
@@ -190,4 +192,29 @@ func (t *Projectile) crackParticles(r *world.Region, pos mgl32.Vec3) {
 	for range t.spec.ParticleCount {
 		levelEvent(r, floorPos(pos), pos, packet.LevelEventParticleGenericSpawn, int32(it.ID)<<16|particleIconCrack)
 	}
+}
+
+// entityProperties are the projectile's client_sync properties for its AddActor: an egg's
+// climate variant shows the brown or blue egg; others keep their defaults.
+func (t *Projectile) entityProperties() protocol.EntityProperties {
+	var out protocol.EntityProperties
+	def, ok := t.s.mobs.Definition(t.spec.ID)
+	if !ok {
+		return out
+	}
+	var i uint32
+	for _, p := range def.Description.Properties {
+		if !p.ClientSync {
+			continue
+		}
+		if p.Type == definition.PropertyEnum {
+			v := t.property(p.Name)
+			if v == "" {
+				v = p.Default.String
+			}
+			out.IntegerProperties = append(out.IntegerProperties, protocol.IntegerEntityProperty{Index: i, Value: int32(max(slices.Index(p.Values, v), 0))}) //nolint:gosec // few values
+		}
+		i++
+	}
+	return out
 }

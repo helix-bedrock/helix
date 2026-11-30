@@ -601,7 +601,7 @@ func (t *Projectile) spawnPackets(e *world.Entity) []packet.Packet {
 	return []packet.Packet{&packet.AddActor{
 		EntityUniqueID: e.UniqueID(), EntityRuntimeID: e.RuntimeID(), EntityType: t.spec.ID,
 		Position: e.Position(), Velocity: t.vel, Pitch: t.rot.Pitch, Yaw: t.rot.Yaw, HeadYaw: t.rot.HeadYaw,
-		EntityMetadata: meta,
+		EntityMetadata: meta, EntityProperties: t.entityProperties(),
 	}}
 }
 
@@ -1353,6 +1353,9 @@ func (t *Projectile) saveEntity(e *world.Entity) (chunk.Entity, bool) {
 	} else if t.spec.ID == nameArrow {
 		data[projectileKeyAux] = t.aux
 	}
+	if t.climate != "" {
+		data[mobKeyProperties] = map[string]any{propClimate: t.climate}
+	}
 	data[projectileKeyStuckAt] = []int32{int32(t.stuckAt[0]), int32(t.stuckAt[1]), int32(t.stuckAt[2])} //nolint:gosec // block positions fit
 	return chunk.Entity{ID: e.UniqueID(), Data: data}, true
 }
@@ -1405,6 +1408,9 @@ func (s *Host) loadProjectile(r *world.Region, at mcdb.ChunkPos, saved chunk.Ent
 	}
 	if v, isByte := saved.Data[projectileKeyAux].(uint8); isByte {
 		t.aux = v
+	}
+	if props, isMap := saved.Data[mobKeyProperties].(map[string]any); isMap {
+		t.climate, _ = props[propClimate].(string)
 	}
 	t.entity = r.AddLoadedEntity(at, t.config(saved.ID, s.runtimeIDs.Add(1), mgl32.Vec3{pos[0], pos[1], pos[2]}, t.rot))
 	return true

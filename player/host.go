@@ -187,6 +187,9 @@ type Host struct {
 	itemLifetime atomic.Int32
 	// mobs runs every mob from its entity definition.
 	mobs *mob.Runtime
+	// propertySync is a SyncActorProperty for each mob type with client-synced properties,
+	// sent on join (mobprops.go).
+	propertySync []packet.Packet
 	// villages runs the villages of every dimension (village.go).
 	villages *villages
 	// tradeTables are the trade tables by path; tradeIDs numbers trade offers for the

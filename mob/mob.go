@@ -131,6 +131,12 @@ func (rt *Runtime) Parse(typ string, raw json.RawMessage) error {
 	return nil
 }
 
+// Definition is typ's parsed definition.
+func (rt *Runtime) Definition(typ string) (*definition.Definition, bool) {
+	d, ok := rt.defs[typ]
+	return d, ok
+}
+
 // Has reports a parsed definition for typ.
 func (rt *Runtime) Has(typ string) bool { _, ok := rt.defs[typ]; return ok }
 

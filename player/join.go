@@ -76,6 +76,7 @@ func (p *Player) sendJoin(spawn mgl32.Vec3, worldSpawn protocol.BlockPos, rot wo
 	s := p.s
 	p.send(s.reg.JigsawStructures, s.reg.VoxelShapes, p.startGame(spawn, worldSpawn, rot))
 	p.send(s.reg.Items.RegistryPacket())
+	p.send(s.propertySync...)
 	p.sendWorldState(worldSpawn)
 	p.sendSessionData()
 	p.sendOwnItems()

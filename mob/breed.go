@@ -122,6 +122,10 @@ func (m *Mob) mate(id behavior.ID) {
 	for _, birth := range m.births {
 		if baby := m.hooks.Born(m, birth); baby != nil {
 			b.Born(&m.stateEnv, birth, baby)
+			// The engine's baby is its new mob's snapshot.
+			if s, ok := baby.(*Snapshot); ok && s.mob != nil {
+				m.inherit(pm, s.mob)
+			}
 		}
 		if xp := m.BredExperience(); xp > 0 {
 			m.hooks.Experience(m, xp)

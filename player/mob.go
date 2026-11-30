@@ -49,6 +49,7 @@ func (s *Host) setUpMobs() {
 			s.log.Debug("entity definition not read", "type", t.Name, "err", err)
 		}
 	}
+	s.propertySync = s.propertySyncPackets()
 	s.setUpVillages(village.Vanilla())
 	if err := s.loadTradeTables(); err != nil {
 		s.log.Error("trade tables not read", "err", err)
@@ -77,6 +78,8 @@ type Mob struct {
 	sentAttrs mobAttrs
 	// sentBody is the body armour viewers were last sent (mobattrs.go).
 	sentBody ItemStack
+	// sentProps are the property values viewers were last sent (mobprops.go).
+	sentProps []definition.Value
 	// died is set once the death event went out.
 	died bool
 	gone bool
@@ -258,6 +261,7 @@ func (m *Mob) spawnPackets(e *world.Entity) []packet.Packet {
 		Position: e.Position(), Velocity: mglVec(m.m.Body().Vel),
 		Pitch: pitch, Yaw: yaw, HeadYaw: head, BodyYaw: body,
 		Attributes: attrs, EntityMetadata: m.metadata(), EntityLinks: m.rideLinks(e),
+		EntityProperties: m.spawnProperties(),
 	}})
 }
 
@@ -314,6 +318,7 @@ func (m *Mob) apply(e *world.Entity) {
 	m.m.Apply()
 	m.syncHands()
 	m.syncAttrs()
+	m.syncProperties()
 	if m.m.Seats() != nil {
 		settleRiders(m)
 	}

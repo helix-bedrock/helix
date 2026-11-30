@@ -190,6 +190,7 @@ func (o *Mob) saveMobState(data map[string]any) {
 	data["TargetID"] = int64(o.m.Target())
 	data[mobKeyOwner] = int64(o.m.Owner())
 	o.saveEffects(data)
+	o.saveProperties(data)
 }
 
 // saveEquipment writes the mob's hands and armour in BDS's lists.
@@ -294,6 +295,7 @@ func (s *Host) loadMob(r *world.Region, at mcdb.ChunkPos, saved chunk.Entity, ty
 	}
 	o.saved = maps.Clone(saved.Data)
 	o.m.Restore(restoreBucketData(saved.Data))
+	o.loadProperties(saved.Data)
 	o.m.SetRotation(yaw, pitch)
 	if v, isList := floats(saved.Data["Motion"]); isList && len(v) == 3 {
 		o.m.SetVelocity(behavior.Vec3{X: v[0], Y: v[1], Z: v[2]})
