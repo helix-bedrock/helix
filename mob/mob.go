@@ -634,7 +634,11 @@ func (m *Mob) move() (remove bool) {
 	}
 	if m.Dead() {
 		m.deathTime++
-		return m.deathTime >= deathTicks
+		if m.deathTime >= deathTicks {
+			m.queueSlimeSplit()
+			return true
+		}
+		return false
 	}
 	m.creeperTick()
 	m.endermanTick()
@@ -980,6 +984,7 @@ func (m *Mob) physicsTick() {
 	m.liquidPush()
 	m.wasOnGround = m.body.OnGround
 	m.body.Tick(physWorld{&m.v})
+	m.slimeSounds()
 	if !m.customBox {
 		m.body.Box = boxAt(m.body.Pos, m.body.Width, m.body.Height)
 	}

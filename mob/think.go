@@ -79,6 +79,7 @@ const (
 	opGameEvent
 	opPlaceBlock
 	opThrowItem
+	opSlimeSplit
 )
 
 // ShowHooks is what an engine that shows a mob's hand item for trade_interest implements on
@@ -281,6 +282,8 @@ func (m *Mob) run(o op) {
 		m.runRideOp(&o)
 	case opTeleport, opSpawnEntry, opGameEvent, opPlaceBlock:
 		m.runActionOp(&o)
+	case opSlimeSplit:
+		m.slimeSplit()
 	case opMobEvent:
 		if t := env.Mob(r, o.id); t != nil {
 			t.v.r = r
