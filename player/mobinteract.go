@@ -23,9 +23,9 @@ import (
 // as a bucket fills (takeFilled); how BDS's interaction hands it over was not read.
 //
 // Done of the item work: hurt_item, use_item, transform_to_item, spawn_items, play_sounds,
-// swing, equip_item_slot and drop_item_slot (an inventory slot number or an equipment
+// swing, health_amount, equip_item_slot and drop_item_slot (an inventory slot number or an equipment
 // slot such as "slot.armor.body", where wolf armour goes) and repair_entity_item. Not done: add_items,
-// health_amount, particles, vibration (game events) and interact_text.
+// particles, vibration (game events) and interact_text.
 //
 // Spawned items are BDS 1.26.60's (the interact runtime): each item of the table
 // appears y_offset above the mob's feet, with the item's own spawn speed (ItemActor's
@@ -36,6 +36,8 @@ import (
 // interaction is the item work of one minecraft:interact interaction.
 type interaction struct {
 	UseItem bool `json:"use_item"`
+	// HealthAmount heals the mob (an iron ingot repairs an iron golem by 25).
+	HealthAmount float32 `json:"health_amount"`
 	// TransformToItem is what the used item becomes, as "name:aux".
 	TransformToItem string          `json:"transform_to_item"`
 	HurtItem        int32           `json:"hurt_item"`
@@ -123,6 +125,9 @@ func (p *Player) runInteraction(r *world.Region, o *Mob, it interaction) {
 	p.spawnInteractItems(r, o, it)
 	p.dropInteractSlot(r, o, it)
 	p.repairInteractSlot(o, it)
+	if it.HealthAmount != 0 && !o.m.Dead() {
+		o.m.SetHealth(o.m.HealthValue() + it.HealthAmount)
+	}
 	for _, name := range it.sounds() {
 		playSound(r, feetBlock(at), soundEvent{name: name, pos: at, extra: -1, entity: o.m.Type(), actor: o.entity.UniqueID()}, nil)
 	}
