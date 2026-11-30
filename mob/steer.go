@@ -147,7 +147,9 @@ func (m *Mob) Boost(it behavior.Item) (state.BoostItem, bool) {
 		m.boost = boosting{on: true, total: b.Duration}
 		m.PlaySound(soundBoost)
 		mod := boostModifier
-		mod.amount = b.SpeedMultiplier
+		// speed_multiplier is the boosted speed over the base; the modifier adds the
+		// part above 1 (1.35 adds 0.35 of the base).
+		mod.amount = b.SpeedMultiplier - 1
 		m.addSpeedModifier(mod)
 		return bi, true
 	}
