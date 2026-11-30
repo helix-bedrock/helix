@@ -583,10 +583,10 @@ func (s *Host) PistonPush(r *world.Region, e *world.Entity, by mgl32.Vec3) {
 	p.pistonPush(r, by)
 }
 
-// pistonPush moves the mob, stopped by blocks as BDS's actor move is. The mob's body is where
+// pistonPush moves the mob, only one with pushable_by_block as BDS, stopped by blocks as BDS's actor move is. The mob's body is where
 // it is; the entity follows it at the mob's next Apply.
 func (m *Mob) pistonPush(r *world.Region, e *world.Entity, by mgl32.Vec3) {
-	if m.gone {
+	if m.gone || !m.m.PushableByBlock() {
 		return
 	}
 	moved, ok := m.s.clipBoxMove(r, e, by)

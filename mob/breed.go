@@ -394,3 +394,7 @@ func (m *Mob) LeashableTo() (state.LeashableToConfig, bool) {
 	}
 	return *m.states.LeashableTo, true
 }
+
+// PushableByBlock reports minecraft:pushable_by_block (or the old pushable's
+// is_pushable_by_piston): pistons move the mob only with it.
+func (m *Mob) PushableByBlock() bool { return m.states != nil && m.states.PushableByBlock }
