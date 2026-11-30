@@ -48,14 +48,27 @@ func (m *Mob) creeperTick() {
 
 // stateActions are the state components' hands (state.Actions). What they do to anything
 // but the mob is queued for Apply. Teleports, trail blocks and spawn_entity are in
-// actions.go; hurting others is not built yet.
+// actions.go.
 type stateActions struct{ m *Mob }
 
-// Hurt hurts the mob itself; other targets are not hurt yet.
-func (a stateActions) Hurt(target behavior.Actor, _ behavior.ID, cause int, amount float32) {
-	if target != nil && target.ID() == a.m.id {
-		a.m.do(op{kind: opHurt, n: int32(cause), amount: amount}) //nolint:gosec // causes are small
+// Hurt hurts the target: the mob itself at once in its queue, anything else (area_attack)
+// through the engine's HurtHooks in Apply.
+func (a stateActions) Hurt(target behavior.Actor, by behavior.ID, cause int, amount float32) {
+	if target == nil {
+		return
 	}
+	if target.ID() == a.m.id {
+		a.m.do(op{kind: opHurt, n: int32(cause), amount: amount}) //nolint:gosec // causes are small
+		return
+	}
+	a.m.do(op{kind: opHurtOther, id: target.ID(), other: by, n: int32(cause), amount: amount}) //nolint:gosec // causes are small
+}
+
+// HurtHooks is what an engine that lets mobs hurt others outside melee (area_attack)
+// implements on its Hooks: hurt the entity with the ID by amount with the BDS damage cause,
+// from by (NoID for no attacker). It runs in the mob's Apply.
+type HurtHooks interface {
+	HurtOther(m *Mob, target, by behavior.ID, cause int, amount float32)
 }
 
 // Explode queues the explosion for Apply. A mob explodes at most once (it despawns).

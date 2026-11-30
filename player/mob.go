@@ -1018,3 +1018,40 @@ func dataWireValue(key uint32, v any) any {
 	}
 	return v
 }
+
+// HurtOther implements mob.HurtHooks (area_attack): an entity attack from the mob hits as its
+// melee does, knockback included, as BDS's hurt with the mob as the source; any other cause
+// only hurts.
+func (m *Mob) HurtOther(_ *mob.Mob, target, by behavior.ID, cause int, amount float32) {
+	r := m.entity.Region()
+	if r == nil {
+		return
+	}
+	fromSelf := by == behavior.ID(m.entity.UniqueID())
+	switch o := m.s.entityByID(r, target).(type) {
+	case *Mob:
+		if o == m || o.entity == nil || o.Dead() || o.stand != nil {
+			return
+		}
+		if fromSelf && DamageCause(cause) == DamageEntityAttack {
+			m.hitMob(r, o, amount, true)
+			return
+		}
+		o.hurtBy(amount, by, DamageCause(cause))
+	case *Player:
+		if o.entity == nil || o.dead() {
+			return
+		}
+		if fromSelf && DamageCause(cause) == DamageEntityAttack {
+			m.hitPlayer(r, o, amount, true)
+			return
+		}
+		src := DamageSource{Cause: DamageCause(cause)}
+		if fromSelf {
+			src.Mob = m.m.Type()
+		}
+		o.s.game.sys.TakeHit(NewHit(o, amount, src))
+	}
+}
+
+var _ mob.HurtHooks = (*Mob)(nil)
