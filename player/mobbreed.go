@@ -18,9 +18,11 @@ const leadItem = "minecraft:lead"
 // flagTamed is BDS's tamed actor flag, which a born baby takes from a tame parent.
 const flagTamed = 28
 
+// typeWolf is the wolf, whose pups take a collar colour (wolfBorn).
+const typeWolf = "minecraft:wolf"
+
 // Born makes a baby beside its parent with minecraft:entity_born, persistent as
-// createBornActor makes every baby, and tame when the birth says so.
-// Its owner is not set: mob owners are not hooked up yet.
+// createBornActor makes every baby, and tame with the parent's owner when the birth says so.
 func (m *Mob) Born(_ *mob.Mob, b state.Birth) behavior.Actor {
 	r := m.entity.Region()
 	if r == nil || b.Baby == "" {
@@ -34,7 +36,9 @@ func (m *Mob) Born(_ *mob.Mob, b state.Birth) behavior.Actor {
 	baby.m.SetPersistent()
 	if b.Tame {
 		baby.m.SetFlag(flagTamed, true)
+		baby.m.SetOwner(b.Owner)
 	}
+	m.wolfBorn(r, baby, b)
 	// createBornActor adds the parents' player love causes to the baby's
 	// trust set after its born event.
 	baby.m.Trust(b.Trusted[0], b.Trusted[1])
@@ -129,5 +133,17 @@ func (p *Player) dropLeashes(r *world.Region) {
 	}
 	for _, o := range p.s.leashedTo(r, behavior.ID(p.uniqueID)) {
 		o.m.Unleash(true)
+	}
+}
+
+// wolfBorn is the wolf's own birth step (matches BDS): a pup with a partner wolf and an owner
+// in the world takes the partner's collar colour. The owner is looked for in the parent's
+// region only.
+func (m *Mob) wolfBorn(r *world.Region, baby *Mob, b state.Birth) {
+	if owner := baby.m.Owner(); baby.m.Type() != typeWolf || owner == behavior.NoID || m.s.entityByID(r, owner) == nil {
+		return
+	}
+	if partner := m.s.Mob(r, b.Partner); partner != nil && partner.Type() == typeWolf {
+		baby.m.SetColor(partner.Color())
 	}
 }

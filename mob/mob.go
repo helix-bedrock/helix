@@ -1124,6 +1124,7 @@ func (m *Mob) hurt(amount float32, by behavior.ID, cause int, tick uint64, ignor
 	if m.Dead() {
 		m.fire(onDeath, attacker)
 	}
+	m.wolfHurt(attacker, dealt)
 	m.snapshot()
 	return dealt
 }

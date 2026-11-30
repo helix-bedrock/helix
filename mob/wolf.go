@@ -1,5 +1,7 @@
 package mob
 
+import "github.com/helix-bedrock/entity/behavior"
+
 // A wolf shaking off water, as BDS 1.26.60's Wolf. Its normal tick marks it wet
 // while it is in water or rain, and a shake that is running stops there (ActorEvent 79). Its
 // newServerAiStep starts a shake once the wet wolf is out
@@ -65,4 +67,21 @@ func (m *Mob) wolfStartShake(wetNow bool) {
 	}
 	s.shaking, s.anim = true, 0
 	m.do(op{kind: opActorEvent, n: eventShakeWetness})
+}
+
+// wolfHurt is the wolf's own part of a hit that landed, after the mob's (matches BDS): a
+// wild wolf hurt by an entity restarts its minecraft:angry timer, and a tame wolf hit by an
+// entity with the same owner (another of its owner's pets) forgets who hurt it, so it does
+// not turn on it.
+func (m *Mob) wolfHurt(attacker behavior.Actor, dealt float32) {
+	if m.typ != wolfType || attacker == nil {
+		return
+	}
+	tamed := m.Flag(behavior.FlagTamed)
+	switch {
+	case dealt > 0 && !tamed:
+		m.RestartAngry()
+	case tamed && attacker.Owner() == m.owner:
+		m.lastHurtBy, m.lastHurtByTime = behavior.NoID, 0
+	}
 }
