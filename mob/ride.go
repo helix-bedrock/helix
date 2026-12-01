@@ -66,8 +66,9 @@ type riding struct {
 	seats *ride.Vehicle
 	// riders are the IDs of who sits in the seats, kept with them.
 	riders []behavior.ID
-	// vehicle is what the mob rides, NoID for nothing.
-	vehicle behavior.ID
+	// vehicle is what the mob rides, NoID for nothing; onPlayer is set when it is a player.
+	vehicle  behavior.ID
+	onPlayer bool
 	// ridersQueued is minecraft:addrider waiting for the mob's first think.
 	ridersQueued bool
 	// mountPath is find_mount's path to its mount.
@@ -149,7 +150,10 @@ func rideRules(c state.RideableConfig, r *ride.Rules) {
 		seat := ride.Seat{
 			Position:  mgl32.Vec3{s.Position.X, s.Position.Y, s.Position.Z},
 			MinRiders: int(s.MinRiderCount), MaxRiders: int(s.MaxRiderCount),
-			LockRotation: s.LockRiderRotation != 0, LockDegrees: s.LockRiderRotation,
+			LockRotation: s.LockRiderRotation != state.NoRotationLock,
+		}
+		if seat.LockRotation {
+			seat.LockDegrees = s.LockRiderRotation
 		}
 		// rotate_rider_by may be Molang; only a number is read so far.
 		var by float32
@@ -371,9 +375,9 @@ func (m *Mob) stopRiding(land bool) {
 	}
 	id := m.ride.vehicle
 	v := m.rt.Env.Mob(m.v.r, id)
-	m.ride.vehicle = behavior.NoID
+	m.ride.vehicle, m.ride.onPlayer = behavior.NoID, false
 	m.SetFlag(flagRiding, false)
-	m.SetSeatOffset(mgl32.Vec3{})
+	m.SetSeat(ride.SeatData{})
 	if v == nil {
 		if h, ok := m.hooks.(PlayerMountHooks); ok {
 			h.DismountPlayer(m, id)
@@ -398,7 +402,7 @@ func (m *Mob) startRidingPlayer(player behavior.ID) bool {
 	if !ok || m.ride.vehicle != behavior.NoID || m.Dead() || !h.MountPlayer(m, player) {
 		return false
 	}
-	m.ride.vehicle = player
+	m.ride.vehicle, m.ride.onPlayer = player, true
 	m.SetFlag(flagRiding, true)
 	m.body.Vel = behavior.Vec3{}
 	m.body.FallDistance = 0
@@ -422,6 +426,11 @@ func (m *Mob) StopRiding() { m.stopRiding(false) }
 // positionPassenger does after its move. Runs: the region's goroutine, outside the think
 // phase.
 func (m *Mob) Seated(pos behavior.Vec3, yaw float32) {
+	// As BDS: a shoulder rider's head faces where the player faces, its body yaw stays, and it
+	// is moving while the player moves it (a client stops a parrot's dance then).
+	dx, dz := pos.X-m.body.Pos.X, pos.Z-m.body.Pos.Z
+	m.SetFlag(flagMoving, dx*dx+dz*dz > seatMovingSq)
+	m.headYaw, m.pitch = yaw, 0
 	m.body.PrevPos = m.body.Pos
 	m.body.Pos = pos
 	m.body.Box = boxAt(pos, m.body.Width, m.body.Height)
@@ -513,9 +522,9 @@ func (m *Mob) placeRiders() {
 		if !ok {
 			continue
 		}
-		off := m.ride.seats.SeatOffset(r)
-		r.SetSeatOffset(off)
-		p := ride.Position(at, m.yaw, off)
+		seat := m.ride.seats.Data(r)
+		r.SetSeat(seat)
+		p := ride.Position(at, m.yaw, seat.Offset)
 		r.body.PrevPos = r.body.Pos
 		r.body.Pos = behavior.Vec3{X: p[0], Y: p[1], Z: p[2]}
 		r.body.Box = boxAt(r.body.Pos, r.body.Width, r.body.Height)
@@ -527,10 +536,38 @@ func (m *Mob) placeRiders() {
 	}
 }
 
-// dataSeatOffset is the actor data key of a rider's seat offset.
-const dataSeatOffset = 56
+// flagMoving is the actor flag of a moving mob.
+const flagMoving = 34
 
-// SetSeatOffset is the rider's seat offset as actor data, which BDS's server seat system
-// writes for every rider: the client puts the rider there from its vehicle. Runs: the
-// region's goroutine, outside the think phase.
-func (m *Mob) SetSeatOffset(off mgl32.Vec3) { m.setData(dataSeatOffset, off) }
+// seatMovingSq is the square of how far a mob must move in a tick (a seat carrying it
+// included) to count as moving. Helix's own threshold: the capture of BDS showed the flag follow the
+// player's steps but not where BDS draws the line.
+const seatMovingSq = 0.01 * 0.01
+
+// The actor data keys of a rider's seat.
+const (
+	dataSeatOffset      = 56
+	dataSeatLock        = 57
+	dataSeatLockDegrees = 58
+	dataSeatRotates     = 59
+	dataSeatRotateBy    = 60
+)
+
+// SetSeat is the rider's seat as actor data, which BDS's server seat system writes for
+// every rider: the client puts the rider there from its vehicle. Runs: the region's
+// goroutine, outside the think phase.
+func (m *Mob) SetSeat(s ride.SeatData) {
+	m.setData(dataSeatOffset, s.Offset)
+	m.setData(dataSeatLock, flagByte(s.Lock))
+	m.setData(dataSeatLockDegrees, s.LockDegrees)
+	m.setData(dataSeatRotates, flagByte(s.Rotates))
+	m.setData(dataSeatRotateBy, s.RotateBy)
+}
+
+// flagByte is a flag as actor data writes it.
+func flagByte(on bool) uint8 {
+	if on {
+		return 1
+	}
+	return 0
+}

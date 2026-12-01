@@ -50,6 +50,11 @@ func turnToward(from, target, limit float32) float32 {
 // at, or to the rotation a control asked for, else back to level and to the body 10 degrees
 // a tick; the head then stays within 75 degrees of the body.
 func (m *Mob) lookControl() {
+	if m.ride.onPlayer {
+		// The player's seat turns the head (Seated).
+		m.look.Has, m.look.HasYaw = false, false
+		return
+	}
 	switch {
 	case m.look.Has:
 		m.look.Has = false

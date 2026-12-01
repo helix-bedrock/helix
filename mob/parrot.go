@@ -4,15 +4,13 @@ import (
 	"github.com/helix-bedrock/entity/behavior"
 )
 
-// The parrot's own rules, as BDS 1.26.60's Parrot class: it imitates monsters, dances to a
-// jukebox, sits down only on the ground, is not pulled into a vehicle while it sits, and
-// takes no damage but the void's while it rides (a player's shoulder).
+// The parrot's own rules, as BDS 1.26.60's Parrot class: it imitates monsters, sits down
+// only on the ground, is not pulled into a vehicle while it sits, and takes no damage but the
+// void's while it rides (a player's shoulder). Its dance to a jukebox is the client's own: BDS
+// sends no dance flag or anything else for it, so Helix sends nothing either.
 
 // typeParrot is the parrot's identifier.
 const typeParrot = "minecraft:parrot"
-
-// flagDancing is the actor flag of a dancing mob.
-const flagDancing = 51
 
 // damageVoid is the void's damage cause, the only one that hurts a riding parrot.
 const damageVoid = 12
@@ -26,9 +24,6 @@ const (
 	imitateRandomOdds = 1000
 	// imitateReach is how far past its box it looks for a monster.
 	imitateReach = 20
-	// danceReach is how far from a jukebox a parrot dances, and how far it may go before it
-	// stops.
-	danceReach = 10
 )
 
 // parrotImitations are the sounds a parrot imitates each mob with, in the order BDS keeps
@@ -81,14 +76,6 @@ func imitation(typ string) (int, bool) {
 	return 0, false
 }
 
-// dancing is a parrot's jukebox: where it plays and which song, while active.
-type dancing struct {
-	at     behavior.Vec3
-	source uint64
-	active bool
-	has    bool
-}
-
 // isParrot reports that the mob is a parrot, which has the Parrot class's rules.
 func (m *Mob) isParrot() bool { return m.typ == typeParrot }
 
@@ -136,34 +123,6 @@ func (m *Mob) imitateNearby() bool {
 	}
 	m.PlaySoundAt(sound, m.AttachPos(attachAmbient))
 	return true
-}
-
-// DanceStart is a jukebox starting a song at centre: a parrot within 10 blocks of it
-// dances until the song stops or it goes too far. Runs: the region's goroutine, outside the
-// think phase.
-func (m *Mob) DanceStart(centre behavior.Vec3, source uint64) {
-	if !m.isParrot() || m.Dead() || dist(m.body.Pos, centre) > danceReach {
-		return
-	}
-	m.SetFlag(flagDancing, true)
-	m.dance = dancing{at: centre, source: source, active: true, has: true}
-}
-
-// DanceStop is the jukebox's song stopping: the parrot it set dancing stops. Runs: the
-// region's goroutine, outside the think phase.
-func (m *Mob) DanceStop(source uint64) {
-	if !m.dance.active || m.dance.source != source {
-		return
-	}
-	m.dance.active = false
-	m.SetFlag(flagDancing, false)
-}
-
-// danceTick stops a parrot dancing once it is more than 10 blocks from the jukebox.
-func (m *Mob) danceTick() {
-	if m.dance.has && !m.Removed() && dist(m.body.Pos, m.dance.at) > danceReach {
-		m.SetFlag(flagDancing, false)
-	}
 }
 
 // parrotShielded reports that a riding parrot takes no damage of the cause: all but the

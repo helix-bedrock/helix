@@ -236,12 +236,14 @@ type Mob struct {
 	ride riding
 	// steer is a rider's steering and the dash (steer.go).
 	steer steering
-	// dance is a parrot's jukebox; imitateNear scratch space for the monsters it imitates.
-	dance       dancing
+	// imitateNear is a parrot's scratch space for the monsters it imitates.
 	imitateNear []behavior.Actor
 	// boost is minecraft:boostable's state.
 	boost boosting
 	flags path.ActorFlags
+	// ctlMoving is the move controls' moving, which the next physics move reads; flags holds
+	// the moving flag clients see.
+	ctlMoving bool
 	// panicking is BDS's IsPanickingFlagComponent: set while the panic
 	// goal runs, read by the is_panicking filter, never sent.
 	panicking bool
@@ -664,7 +666,6 @@ func (m *Mob) move() (remove bool) {
 	m.madTick()
 	m.standTick()
 	m.camelTick()
-	m.danceTick()
 	m.wolfTick()
 	m.sensorTick()
 	m.freezeTick()
@@ -680,6 +681,7 @@ func (m *Mob) move() (remove bool) {
 	if !m.stillTick {
 		m.physicsTick()
 		m.squidStep()
+		m.movedTick()
 	}
 	m.tickAI = true
 	return false
@@ -962,11 +964,25 @@ func (m *Mob) moveControl() {
 		// Basic, and dolphin, whose control no vanilla mob uses.
 		move.Basic(&b, &m.ctl)
 	}
-	m.yaw, m.bodyYaw, m.pitch = b.Yaw, b.BodyYaw, b.Pitch
+	// A mob on a player's shoulder keeps its yaw, as BDS, which never sends a shoulder
+	// parrot's yaw: the client turns it with the player.
+	if !m.ride.onPlayer {
+		m.yaw, m.bodyYaw = b.Yaw, b.BodyYaw
+	}
+	// The controls' moving drives the next move (ctlMoving); the moving flag clients see is
+	// whether the mob really moved (movedTick, Seated).
+	m.ctlMoving = b.Flags.Has(flagMoving)
+	b.Flags.Set(flagMoving, m.flags.Has(flagMoving))
+	m.pitch = b.Pitch
 	m.speedSetting, m.moveSpeed = b.Speed, b.MoveSpeed
 	m.body.Input = b.LocalMove
 	m.body.Vel = b.Vel
-	m.flags = b.Flags
+	// The controls set flags such as moving, which BDS sends: a client stops a parrot's
+	// dance when it moves.
+	if m.flags != b.Flags {
+		m.flags = b.Flags
+		m.flagsChanged()
+	}
 }
 
 // travelSpeed is the speed the ground and water travel move a mob by. BDS reads the mob's
@@ -985,6 +1001,7 @@ func (m *Mob) physicsTick() {
 	m.body.PrevPos = m.body.Pos
 	m.body.Yaw = m.yaw
 	m.body.Flags = m.flags
+	m.body.Flags.Set(flagMoving, m.ctlMoving)
 	m.body.MovementSpeed = m.travelSpeed()
 	air, steered := m.steerMove()
 	m.body.Attrs.Underwater, m.body.Attrs.Lava = &m.underwaterSpeed, &m.lavaSpeed
@@ -1017,6 +1034,13 @@ func (m *Mob) physicsTick() {
 	m.body.HeadInWater = m.headInWater()
 	m.blockSlowdown()
 	m.traceBlocks()
+}
+
+// movedTick sets the moving flag clients see: on while the mob's position changes, by its
+// own steps, a fall or a push, as the captures of BDS show (a parrot's dance stops on it).
+func (m *Mob) movedTick() {
+	dx, dy, dz := m.body.Pos.X-m.body.PrevPos.X, m.body.Pos.Y-m.body.PrevPos.Y, m.body.Pos.Z-m.body.PrevPos.Z
+	m.SetFlag(flagMoving, dx*dx+dy*dy+dz*dz > seatMovingSq)
 }
 
 // liquidPush is BDS 1.26.60's LiquidPhysicsSystem push before the mob moves: the

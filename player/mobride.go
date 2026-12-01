@@ -110,11 +110,24 @@ func (m *Mob) Linked(v *mob.Mob, rider behavior.ID, on bool) {
 	if !ok {
 		return
 	}
-	kind := byte(protocol.EntityLinkRider)
-	if !on {
-		kind = protocol.EntityLinkRemove
+	kind := byte(protocol.EntityLinkRemove)
+	if on {
+		kind = riderLinkKind(v, rider)
 	}
 	o.entity.Send(&packet.SetActorLink{EntityLink: ride.Link(o.entity.UniqueID(), int64(rider), kind)})
+}
+
+// riderLinkKind is the link of a rider on v by its place among v's riders: the first rides,
+// the others are passengers.
+func riderLinkKind(v *mob.Mob, rider behavior.ID) byte {
+	if seats := v.Seats(); seats != nil {
+		for i, r := range seats.Riders() {
+			if r.RideID() == int64(rider) {
+				return ride.LinkKind(i)
+			}
+		}
+	}
+	return protocol.EntityLinkRider
 }
 
 // Landed implements mob.RideHooks: the rider lands where ExitVehicleSystem puts it.

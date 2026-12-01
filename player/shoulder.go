@@ -123,7 +123,7 @@ func (m *Mob) MountPlayer(rider *mob.Mob, player behavior.ID) bool {
 	if p == nil || !p.mayCarry(rider) || !p.shoulderSeats().Add(rider) {
 		return false
 	}
-	p.showShoulderLink(rider, true)
+	p.showShoulderLinks()
 	p.placeShoulderRiders()
 	return true
 }
@@ -135,17 +135,23 @@ func (m *Mob) DismountPlayer(rider *mob.Mob, player behavior.ID) {
 		return
 	}
 	if p := m.s.ownerPlayer(r, player); p != nil && p.shoulder.seats != nil && p.shoulder.seats.Remove(rider) {
-		p.showShoulderLink(rider, false)
+		p.hideShoulderLink(rider)
 	}
 }
 
-// showShoulderLink tells the player and those who see it that the rider got on or off.
-func (p *Player) showShoulderLink(rider *mob.Mob, on bool) {
-	kind := byte(protocol.EntityLinkRider)
-	if !on {
-		kind = protocol.EntityLinkRemove
+// showShoulderLinks tells the player and those who see it who rides it, after a rider got
+// on: as BDS, every rider's link again, the first as the rider and the second as a passenger.
+func (p *Player) showShoulderLinks() {
+	for i, r := range p.shoulder.seats.Riders() {
+		pk := &packet.SetActorLink{EntityLink: ride.Link(p.uniqueID, r.RideID(), ride.LinkKind(i))}
+		p.entity.Send(pk)
+		p.send(pk)
 	}
-	pk := &packet.SetActorLink{EntityLink: ride.Link(p.uniqueID, rider.RideID(), kind)}
+}
+
+// hideShoulderLink tells the player and those who see it that the rider got off.
+func (p *Player) hideShoulderLink(rider *mob.Mob) {
+	pk := &packet.SetActorLink{EntityLink: ride.Link(p.uniqueID, rider.RideID(), protocol.EntityLinkRemove)}
 	p.entity.Send(pk)
 	p.send(pk)
 }
@@ -175,7 +181,7 @@ func (p *Player) tickShoulders(jumped, onGround bool) {
 		}
 		if o, isMob := p.s.entityByID(r, rm.ID()).(*Mob); !isMob || o.gone || rm.Dead() {
 			p.shoulder.seats.Remove(rm)
-			p.showShoulderLink(rm, false)
+			p.hideShoulderLink(rm)
 			if isMob && !o.gone {
 				rm.StopRiding()
 			}
@@ -214,9 +220,9 @@ func (p *Player) placeShoulderRiders() {
 	at, yaw := p.entity.Position(), p.entity.Rotation().Yaw
 	for _, rr := range p.shoulder.seats.Riders() {
 		if rm, ok := rr.(*mob.Mob); ok {
-			off := p.shoulder.seats.SeatOffset(rm)
-			rm.SetSeatOffset(off)
-			pos := ride.Position(at, yaw, off)
+			seat := p.shoulder.seats.Data(rm)
+			rm.SetSeat(seat)
+			pos := ride.Position(at, yaw, seat.Offset)
 			rm.Seated(vec(pos), yaw)
 		}
 	}

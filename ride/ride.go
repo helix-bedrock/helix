@@ -216,18 +216,35 @@ func Position(pos mgl32.Vec3, yaw float32, seatOffset mgl32.Vec3) mgl32.Vec3 {
 	}
 }
 
+// SeatData is a rider's seat as its actor data: what BDS's server seat system writes for
+// every rider, from which the client places it on its vehicle.
+type SeatData struct {
+	Offset      mgl32.Vec3
+	Lock        bool
+	LockDegrees float32
+	Rotates     bool
+	RotateBy    float32
+}
+
+// Data is the seat data of a rider.
+func (v *Vehicle) Data(r Rider) SeatData {
+	s := v.Seat(r)
+	return SeatData{Offset: v.SeatOffset(r), Lock: s.LockRotation, LockDegrees: s.LockDegrees, Rotates: s.Rotates, RotateBy: s.RotateBy}
+}
+
 // Metadata is the seat data of a rider, the keys BDS's setValuesToSynchedActorData writes.
 func (v *Vehicle) Metadata(r Rider) protocol.EntityMetadata {
-	s := v.Seat(r)
+	d := v.Data(r)
 	return protocol.EntityMetadata{
-		protocol.EntityDataKeySeatOffset:                       v.SeatOffset(r),
-		protocol.EntityDataKeySeatLockPassengerRotation:        boolByte(s.LockRotation),
-		protocol.EntityDataKeySeatLockPassengerRotationDegrees: s.LockDegrees,
-		protocol.EntityDataKeySeatRotationOffset:               boolByte(s.Rotates),
-		protocol.EntityDataKeySeatRotationOffsetDegrees:        s.RotateBy,
+		protocol.EntityDataKeySeatOffset:                       d.Offset,
+		protocol.EntityDataKeySeatLockPassengerRotation:        boolByte(d.Lock),
+		protocol.EntityDataKeySeatLockPassengerRotationDegrees: d.LockDegrees,
+		protocol.EntityDataKeySeatRotationOffset:               boolByte(d.Rotates),
+		protocol.EntityDataKeySeatRotationOffsetDegrees:        d.RotateBy,
 	}
 }
 
+// boolByte is a flag as actor data writes it.
 func boolByte(b bool) uint8 {
 	if b {
 		return 1
@@ -243,10 +260,19 @@ func Link(vehicleID, riderID int64, kind byte) protocol.EntityLink {
 // Links are the links of all its riders, for showing the vehicle to someone.
 func (v *Vehicle) Links(vehicleID int64) []protocol.EntityLink {
 	links := make([]protocol.EntityLink, 0, len(v.riders))
-	for _, r := range v.riders {
-		links = append(links, Link(vehicleID, r.RideID(), protocol.EntityLinkRider))
+	for i, r := range v.riders {
+		links = append(links, Link(vehicleID, r.RideID(), LinkKind(i)))
 	}
 	return links
+}
+
+// LinkKind is the link of the rider at index: the first rides, as BDS, and the others are
+// passengers.
+func LinkKind(index int) byte {
+	if index == 0 {
+		return protocol.EntityLinkRider
+	}
+	return protocol.EntityLinkPassenger
 }
 
 // Blocks is what the search for a place to land asks of the world.
