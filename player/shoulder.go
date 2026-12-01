@@ -214,7 +214,9 @@ func (p *Player) placeShoulderRiders() {
 	at, yaw := p.entity.Position(), p.entity.Rotation().Yaw
 	for _, rr := range p.shoulder.seats.Riders() {
 		if rm, ok := rr.(*mob.Mob); ok {
-			pos := ride.Position(at, yaw, p.shoulder.seats.SeatOffset(rm))
+			off := p.shoulder.seats.SeatOffset(rm)
+			rm.SetSeatOffset(off)
+			pos := ride.Position(at, yaw, off)
 			rm.Seated(vec(pos), yaw)
 		}
 	}

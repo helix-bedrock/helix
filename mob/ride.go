@@ -373,6 +373,7 @@ func (m *Mob) stopRiding(land bool) {
 	v := m.rt.Env.Mob(m.v.r, id)
 	m.ride.vehicle = behavior.NoID
 	m.SetFlag(flagRiding, false)
+	m.SetSeatOffset(mgl32.Vec3{})
 	if v == nil {
 		if h, ok := m.hooks.(PlayerMountHooks); ok {
 			h.DismountPlayer(m, id)
@@ -512,7 +513,9 @@ func (m *Mob) placeRiders() {
 		if !ok {
 			continue
 		}
-		p := ride.Position(at, m.yaw, m.ride.seats.SeatOffset(r))
+		off := m.ride.seats.SeatOffset(r)
+		r.SetSeatOffset(off)
+		p := ride.Position(at, m.yaw, off)
 		r.body.PrevPos = r.body.Pos
 		r.body.Pos = behavior.Vec3{X: p[0], Y: p[1], Z: p[2]}
 		r.body.Box = boxAt(r.body.Pos, r.body.Width, r.body.Height)
@@ -523,3 +526,11 @@ func (m *Mob) placeRiders() {
 		}
 	}
 }
+
+// dataSeatOffset is the actor data key of a rider's seat offset.
+const dataSeatOffset = 56
+
+// SetSeatOffset is the rider's seat offset as actor data, which BDS's server seat system
+// writes for every rider: the client puts the rider there from its vehicle. Runs: the
+// region's goroutine, outside the think phase.
+func (m *Mob) SetSeatOffset(off mgl32.Vec3) { m.setData(dataSeatOffset, off) }
