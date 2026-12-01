@@ -1,9 +1,12 @@
 package player
 
 import (
+	"math"
+
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/definition"
+	"github.com/helix-bedrock/entity/state"
 	"github.com/helix-bedrock/helix/mob"
 	"github.com/helix-bedrock/helix/ride"
 	"github.com/helix-bedrock/helix/world"
@@ -94,12 +97,7 @@ func (o *Mob) driveMob(p *Player, pos mgl32.Vec3, yaw float32, predicted bool) {
 // clientDriven reports that p's client predicts the mob: a horse, tamed and saddled, with
 // p in its controlling seat.
 func (o *Mob) clientDriven(p *Player) bool {
-	seats := o.m.Seats()
-	if seats == nil || !horseTypes[o.m.Type()] || !o.m.Flag(flagTamed) || !o.m.Flag(flagSaddled) {
-		return false
-	}
-	all, c := seats.Riders(), seats.Rules().ControllingSeat
-	return c >= 0 && c < len(all) && all[c] == ride.Rider(p)
+	return horseTypes[o.m.Type()] && o.m.Flag(flagTamed) && o.m.Flag(flagSaddled) && o.controlledBy(p)
 }
 
 // Linked implements mob.RideHooks.
@@ -208,4 +206,69 @@ func (p *Player) boostMount(held ItemStack) bool {
 		p.flush()
 	}
 	return true
+}
+
+// rideCharge is a rider's jump charge on a mob the server moves, matching BDS 1.26.60's
+// riding jump: each tick the jump is held the scale grows by a tenth up to 0.9 at the ninth
+// tick, then eases back towards 0.8; letting go sends the strength (the scale × 100) once
+// and the scale clears 10 ticks later. Nothing charges while the mob's dash cools down.
+type rideCharge struct {
+	counter int32
+	scale   float32
+	held    bool
+}
+
+// rideChargeReset is the counter after a release: the ticks until the scale clears.
+const rideChargeReset = -10
+
+// tick runs one input tick; it returns the strength let go of, -1 for none.
+func (c *rideCharge) tick(jump, cooling bool) int32 {
+	if cooling {
+		return -1
+	}
+	if jump {
+		n := max(c.counter, 0)
+		c.counter = n + 1
+		if n <= 8 {
+			c.scale = float32(n+1) * 0.1
+		} else {
+			c.scale = 0.8 + 0.1*2/float32(n-8)
+		}
+		c.held = true
+		return -1
+	}
+	if c.held {
+		c.held = false
+		c.counter = rideChargeReset
+		return int32(math.Floor(float64(c.scale) * 100))
+	}
+	if c.counter < 0 {
+		c.counter++
+		if c.counter == 0 {
+			c.scale = 0
+		}
+	}
+	return -1
+}
+
+// steerMob gives a mob the server moves for its rider (input_ground_controlled, not
+// client-predicted: the camel) the player's input when the player has its controlling
+// seat: look, stick, sprint and the jump charge. Region tick of the rider.
+func (o *Mob) steerMob(p *Player, pk *packet.PlayerAuthInput) {
+	if o.clientDriven(p) || !o.m.Flag(state.FlagWASDControlled) || !o.controlledBy(p) {
+		p.rideJump = rideCharge{}
+		return
+	}
+	strength := p.rideJump.tick(pk.InputData.Load(packet.InputFlagJumpDown), o.m.DashCooling())
+	o.m.Steer(pk.Pitch, pk.Yaw, pk.MoveVector[0], pk.MoveVector[1], p.Moving(MoveSprinting), strength)
+}
+
+// controlledBy reports that p sits in the mob's controlling seat.
+func (o *Mob) controlledBy(p *Player) bool {
+	seats := o.m.Seats()
+	if seats == nil {
+		return false
+	}
+	all, c := seats.Riders(), seats.Rules().ControllingSeat
+	return c >= 0 && c < len(all) && all[c] == ride.Rider(p)
 }

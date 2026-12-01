@@ -234,6 +234,8 @@ type Mob struct {
 	body       physics.Body
 	// ride is the mob's riding (ride.go).
 	ride riding
+	// steer is a rider's steering and the dash (steer.go).
+	steer steering
 	// boost is minecraft:boostable's state.
 	boost boosting
 	flags path.ActorFlags
@@ -658,6 +660,7 @@ func (m *Mob) move() (remove bool) {
 	m.boostTick()
 	m.madTick()
 	m.standTick()
+	m.camelTick()
 	m.wolfTick()
 	m.sensorTick()
 	m.freezeTick()
@@ -975,6 +978,7 @@ func (m *Mob) physicsTick() {
 	m.body.Yaw = m.yaw
 	m.body.Flags = m.flags
 	m.body.MovementSpeed = m.travelSpeed()
+	air, steered := m.steerMove()
 	m.body.Attrs.Underwater, m.body.Attrs.Lava = &m.underwaterSpeed, &m.lavaSpeed
 	m.body.Jumping = m.jump.Jumping
 	m.jump.Jumping = false
@@ -994,6 +998,9 @@ func (m *Mob) physicsTick() {
 	m.liquidPush()
 	m.wasOnGround = m.body.OnGround
 	m.body.Tick(physWorld{&m.v})
+	if steered {
+		m.body.AirSpeed = air
+	}
 	m.slimeSounds()
 	if !m.customBox {
 		m.body.Box = boxAt(m.body.Pos, m.body.Width, m.body.Height)

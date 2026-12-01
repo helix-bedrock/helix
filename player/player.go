@@ -151,7 +151,9 @@ type Player struct {
 	death lastDeath
 	// vehicle is what the player sits on, riding whether others see it so.
 	vehicle vehicle
-	riding  bool
+	// rideJump is the jump the player charges on a mob the server moves (mobride.go).
+	rideJump rideCharge
+	riding   bool
 	// leftVehicle is the vehicle the player last got off while it still touches it: BDS's
 	// previous vehicle, which neither pushes the other until they part.
 	leftVehicle *world.Entity

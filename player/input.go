@@ -283,6 +283,7 @@ func handlePlayerAuthInput(p *Player, pk *packet.PlayerAuthInput) {
 		}
 		id, has := pk.ClientPredictedVehicle.Value()
 		o.driveMob(p, pk.Position, yaw, has && id == o.entity.UniqueID())
+		o.steerMob(p, pk)
 	}
 	if p.vehicle != nil {
 		pos = p.seatPosition()
