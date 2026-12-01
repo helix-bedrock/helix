@@ -297,6 +297,7 @@ func handlePlayerAuthInput(p *Player, pk *packet.PlayerAuthInput) {
 	}
 	if !p.dead() {
 		p.afterMove(from, collided)
+		p.tickShoulders(pk.InputData.Load(packet.InputFlagStartJumping), p.move.onGround)
 		if p.Gliding() && pk.InputData.Load(packet.InputFlagHorizontalCollision) && p.entity != nil {
 			sys.GlideCrash(p, before, flatSpeed(p.entity.Position().Sub(from)))
 		}

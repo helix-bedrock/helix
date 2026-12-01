@@ -61,6 +61,7 @@ func (p *Player) stopOnDeath() {
 	p.Extinguish()
 	p.leaveChest(p.entity.Region(), true)
 	p.dropLeashes(p.entity.Region())
+	p.dropShoulderRiders()
 }
 
 // announceDeath shows those who see the player its death, and sends the player its

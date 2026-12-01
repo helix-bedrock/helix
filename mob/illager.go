@@ -27,6 +27,15 @@ func (m *Mob) HasLookControl() bool { return true }
 // AmbientSound implements behavior.Holder. The other sounds BDS's code picks
 // (12, 492) for components Helix's mobs do not have yet are not chosen.
 func (m *Mob) AmbientSound() {
+	if m.isParrot() {
+		m.parrotAmbient()
+		return
+	}
+	m.ambientSound()
+}
+
+// ambientSound is Actor's ambient sound.
+func (m *Mob) ambientSound() {
 	name, _ := m.stringData(state.DataAmbientEvent)
 	n, ok := m.rt.sounds[name]
 	if !ok {

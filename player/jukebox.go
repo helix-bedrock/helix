@@ -120,6 +120,7 @@ func (e *jukeboxEntity) insert(r *world.Region, pos cube.Pos, disc ItemStack) {
 	e.handle = e.s.soundHandles.Add(1)
 	e.hearing = make(map[*Player]struct{})
 	e.updateHearing(r, pos)
+	e.s.danceStart(r, pos, e.handle)
 }
 
 // updateHearing is BDS's sound range: a player who came into reach is sent the song
@@ -183,6 +184,7 @@ func (e *jukeboxEntity) stopPacket() *packet.ClientboundUpdateSoundData {
 
 // stopSong stops the song for everyone sent it (sent out by).
 func (e *jukeboxEntity) stopSong(r *world.Region) {
+	e.s.danceStop(r, e.handle)
 	for p := range e.hearing {
 		if p.entity != nil && p.entity.Region() == r {
 			p.send(e.stopPacket())
@@ -300,3 +302,36 @@ func (p *Player) useJukebox(r *world.Region, u *BlockUse) bool {
 	p.flush()
 	return true
 }
+
+// danceStart tells the parrots near a jukebox that started a song, as BDS's jukebox
+// event: each within 10 blocks of its centre dances.
+func (s *Host) danceStart(r *world.Region, pos cube.Pos, song uint64) {
+	centre := blockVec(pos).Add(mgl32.Vec3{0.5, 0.5, 0.5})
+	reach := mgl32.Vec3{danceReach, danceReach, danceReach}
+	sc := s.scratch()
+	defer sc.done()
+	sc.list = r.AppendActorsTouching(sc.list, centre.Sub(reach), centre.Add(reach), 2)
+	for _, e := range sc.list {
+		if o, ok := e.Owner().(*Mob); ok && !o.gone {
+			o.m.DanceStart(vec(centre), song)
+		}
+	}
+}
+
+// danceStop tells the parrots dancing to the song that it stopped.
+func (s *Host) danceStop(r *world.Region, song uint64) {
+	if r == nil {
+		return
+	}
+	sc := s.scratch()
+	defer sc.done()
+	sc.list = r.AppendEntities(sc.list)
+	for _, e := range sc.list {
+		if o, ok := e.Owner().(*Mob); ok && !o.gone {
+			o.m.DanceStop(song)
+		}
+	}
+}
+
+// danceReach is how far from a jukebox parrots dance.
+const danceReach = 10

@@ -236,6 +236,9 @@ type Mob struct {
 	ride riding
 	// steer is a rider's steering and the dash (steer.go).
 	steer steering
+	// dance is a parrot's jukebox; imitateNear scratch space for the monsters it imitates.
+	dance       dancing
+	imitateNear []behavior.Actor
 	// boost is minecraft:boostable's state.
 	boost boosting
 	flags path.ActorFlags
@@ -661,6 +664,7 @@ func (m *Mob) move() (remove bool) {
 	m.madTick()
 	m.standTick()
 	m.camelTick()
+	m.danceTick()
 	m.wolfTick()
 	m.sensorTick()
 	m.freezeTick()
@@ -1096,7 +1100,7 @@ func (m *Mob) HurtIgnoringCooldown(amount float32, by behavior.ID, cause int, ti
 }
 
 func (m *Mob) hurt(amount float32, by behavior.ID, cause int, tick uint64, ignoreCooldown bool) float32 {
-	if m.Dead() || amount <= 0 {
+	if m.Dead() || amount <= 0 || m.parrotShielded(cause) {
 		return 0
 	}
 	attacker := m.actor(by)

@@ -44,6 +44,21 @@ type RideHooks interface {
 	SpawnRider(vehicle *Mob, typ, event string) *Mob
 }
 
+// PlayerMountHooks is what an engine whose players carry mobs (parrots on their shoulders)
+// implements on its Hooks. A player keeps those seats itself, as the ride package's
+// Vehicle, and places its riders after its own move.
+type PlayerMountHooks interface {
+	// AcceptsPlayerRider is the player's canAddPassenger for the mob. Runs: the think phase
+	// too, so it only reads.
+	AcceptsPlayerRider(rider *Mob, player behavior.ID) bool
+	// MountPlayer seats the mob on the player and shows the link; false when it could not.
+	// Runs: Apply.
+	MountPlayer(rider *Mob, player behavior.ID) bool
+	// DismountPlayer takes the mob out of the player's seats and shows the link gone. Runs:
+	// Apply, or the region's goroutine.
+	DismountPlayer(rider *Mob, player behavior.ID)
+}
+
 // riding is a mob's riding state.
 type riding struct {
 	// rules and seats are the mob's own vehicle, nil seats without minecraft:rideable.
@@ -111,6 +126,10 @@ func (m *Mob) readRideable() {
 		m.do(op{kind: opAddRiders})
 	}
 }
+
+// RideRules turns minecraft:rideable into the ride package's rules, for a vehicle the
+// engine keeps itself (a player's shoulders).
+func RideRules(c state.RideableConfig, r *ride.Rules) { rideRules(c, r) }
 
 // rideRules turns minecraft:rideable into the ride package's rules.
 func rideRules(c state.RideableConfig, r *ride.Rules) {
@@ -222,7 +241,8 @@ func (m *Mob) DismountPassengers() { m.do(op{kind: opEjectRiders}) }
 func (m *Mob) AcceptsRider(mount behavior.ID) bool {
 	v := m.rt.Env.Mob(m.v.r, mount)
 	if v == nil {
-		return false
+		h, ok := m.hooks.(PlayerMountHooks)
+		return ok && h.AcceptsPlayerRider(m, mount)
 	}
 	s := v.Snapshot()
 	if !s.alive || !s.rideable || s.id == m.id || len(s.riders) >= s.seatCount || slices.Contains(s.riders, m.id) {
@@ -245,7 +265,11 @@ func (m *Mob) CanRide(mount behavior.ID) bool {
 	if !m.AcceptsRider(mount) {
 		return false
 	}
-	s := m.rt.Env.Mob(m.v.r, mount).Snapshot()
+	v := m.rt.Env.Mob(m.v.r, mount)
+	if v == nil {
+		return true
+	}
+	s := v.Snapshot()
 	return s.rideMaxWidth == 0 || s.rideMaxWidth > m.body.Width
 }
 
@@ -291,7 +315,11 @@ func (m *Mob) runRideOp(o *op) {
 	}
 	switch o.kind {
 	case opStartRiding:
-		m.startRiding(m.rt.Env.Mob(m.v.r, o.id))
+		if v := m.rt.Env.Mob(m.v.r, o.id); v != nil {
+			m.startRiding(v)
+		} else {
+			m.startRidingPlayer(o.id)
+		}
 	case opStopRiding:
 		m.stopRiding(true)
 	case opEjectRiders:
@@ -341,10 +369,14 @@ func (m *Mob) stopRiding(land bool) {
 	if m.ride.vehicle == behavior.NoID {
 		return
 	}
-	v := m.rt.Env.Mob(m.v.r, m.ride.vehicle)
+	id := m.ride.vehicle
+	v := m.rt.Env.Mob(m.v.r, id)
 	m.ride.vehicle = behavior.NoID
 	m.SetFlag(flagRiding, false)
 	if v == nil {
+		if h, ok := m.hooks.(PlayerMountHooks); ok {
+			h.DismountPlayer(m, id)
+		}
 		return
 	}
 	v.RemoveRider(m)
@@ -355,6 +387,47 @@ func (m *Mob) stopRiding(land bool) {
 	h.Linked(v, m.id, false)
 	if land {
 		h.Landed(v, m)
+	}
+}
+
+// startRidingPlayer puts the mob on the player with the ID, as the player's
+// canAddPassenger allows.
+func (m *Mob) startRidingPlayer(player behavior.ID) bool {
+	h, ok := m.hooks.(PlayerMountHooks)
+	if !ok || m.ride.vehicle != behavior.NoID || m.Dead() || !h.MountPlayer(m, player) {
+		return false
+	}
+	m.ride.vehicle = player
+	m.SetFlag(flagRiding, true)
+	m.body.Vel = behavior.Vec3{}
+	m.body.FallDistance = 0
+	if m.nv != nil {
+		nm := m.navMob()
+		m.nv.Stop(&nm)
+	}
+	return true
+}
+
+// RidePlayer puts the mob on the player with the ID (a parrot coming back to the shoulder
+// a save named), as the player's canAddPassenger allows. Runs: the region's goroutine,
+// outside the think phase.
+func (m *Mob) RidePlayer(player behavior.ID) bool { return m.startRidingPlayer(player) }
+
+// StopRiding takes the mob off what it rides, where it is. Runs: the region's goroutine,
+// outside the think phase.
+func (m *Mob) StopRiding() { m.stopRiding(false) }
+
+// Seated puts a mob that rides a player in its seat, at pos facing yaw, as the player's
+// positionPassenger does after its move. Runs: the region's goroutine, outside the think
+// phase.
+func (m *Mob) Seated(pos behavior.Vec3, yaw float32) {
+	m.body.PrevPos = m.body.Pos
+	m.body.Pos = pos
+	m.body.Box = boxAt(pos, m.body.Width, m.body.Height)
+	m.body.Vel = behavior.Vec3{}
+	m.body.FallDistance = 0
+	if m.flags.Has(flagRotationLockedToVehicle) {
+		m.yaw, m.bodyYaw = yaw, yaw
 	}
 }
 

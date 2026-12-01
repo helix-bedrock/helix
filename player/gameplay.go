@@ -3,6 +3,7 @@ package player
 import (
 	"github.com/helix-bedrock/entity/state"
 	"github.com/helix-bedrock/helix/mob"
+	"github.com/helix-bedrock/helix/ride"
 	"maps"
 	"slices"
 	"sync/atomic"
@@ -200,6 +201,8 @@ type gameplay struct {
 	tuning tuneTable
 	// breathable is every player's minecraft:breathable.
 	breathable state.BreathableConfig
+	// shoulderRules are every player's minecraft:rideable: the shoulder seats.
+	shoulderRules ride.Rules
 	// The events of using items, hitting and being hurt.
 	itemUseEv listeners[ItemUseEvent]
 	itemEatEv listeners[ItemEatEvent]
@@ -317,6 +320,8 @@ type gameState struct {
 	tuning tuneTable
 	// breathable is every player's minecraft:breathable.
 	breathable state.BreathableConfig
+	// shoulderRules are every player's minecraft:rideable.
+	shoulderRules ride.Rules
 	// out is the gameplay freeze fills; vanilla's steps read its tables,
 	// so they can be wrapped before the freeze.
 	out *gameplay
@@ -523,6 +528,9 @@ func vanillaGameplay(s *Setup) error {
 	if s.h.game.breathable, err = vanillaBreathable(); err != nil {
 		return err
 	}
+	if s.h.game.shoulderRules, err = vanillaShoulderRules(); err != nil {
+		return err
+	}
 	return nil
 }
 
@@ -563,6 +571,7 @@ func (s *Setup) freezeGameplay() (*gameplay, error) {
 	*g = gameplay{
 		tuning:           gs.tuning,
 		breathable:       gs.breathable,
+		shoulderRules:    gs.shoulderRules,
 		combat:           combat,
 		kinetic:          spears.kinetic,
 		piercing:         spears.piercing,

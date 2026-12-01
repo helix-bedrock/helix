@@ -153,6 +153,8 @@ type Player struct {
 	vehicle vehicle
 	// rideJump is the jump the player charges on a mob the server moves (mobride.go).
 	rideJump rideCharge
+	// shoulder is the player as a vehicle: the parrots on its shoulders.
+	shoulder shoulders
 	riding   bool
 	// leftVehicle is the vehicle the player last got off while it still touches it: BDS's
 	// previous vehicle, which neither pushes the other until they part.
