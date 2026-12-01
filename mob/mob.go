@@ -318,6 +318,8 @@ type Mob struct {
 	standBoxes []path.Box
 	lastCause  int
 	deathTime  int32
+	// horseDead is set once the horse class's death ran (tame.go).
+	horseDead  bool
 	persistent bool
 	// nameTag is the mob's name (BDS's setNameTag), "" for none.
 	nameTag string
@@ -656,6 +658,8 @@ func (m *Mob) move() (remove bool) {
 		m.playerHitTime--
 	}
 	if m.Dead() {
+		// A death that skipped Hurt (health set to 0) runs the class's death here.
+		m.horseDied()
 		m.deathTime++
 		if m.deathTime >= deathTicks {
 			m.queueSlimeSplit()
@@ -1173,6 +1177,7 @@ func (m *Mob) hurt(amount float32, by behavior.ID, cause int, tick uint64, ignor
 		m.fire(onHurtByPlayer, attacker)
 	}
 	if m.Dead() {
+		m.horseDied()
 		m.fire(onDeath, attacker)
 	}
 	m.wolfHurt(attacker, dealt)

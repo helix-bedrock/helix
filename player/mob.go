@@ -114,6 +114,8 @@ type Mob struct {
 	// open (mobhorse.go).
 	horseInv  *Inventory
 	horseView *horseHolder
+	// inventoryDropped is set once the death drop of minecraft:inventory ran (mobhorse.go).
+	inventoryDropped bool
 }
 
 // Entity returns the mob's entity.
@@ -332,6 +334,7 @@ func (m *Mob) apply(e *world.Entity) {
 		m.dropLeashOnDeath(e.Region())
 	}
 	if m.m.Dead() {
+		// A death that skipped hurt (health set to 0) drops the inventory here; it runs once.
 		m.dropInventoryOnDeath(e.Region())
 	}
 	if m.ended {
@@ -470,6 +473,8 @@ func (m *Mob) hurtWith(amount float32, by behavior.ID, cause DamageCause, ignore
 		m.died = true
 		m.effectsDied()
 		m.entity.Send(actorEvent(m.entity.RuntimeID(), packet.ActorEventDeath))
+		// BDS 1.26.60's death drops the inventory first, then the equipment and loot.
+		m.dropInventoryOnDeath(r)
 		m.dropOnDeath(r)
 	}
 	return dealt

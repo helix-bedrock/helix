@@ -66,6 +66,12 @@ func (m *Mob) HorseInventory() bool {
 	return m.states != nil && m.states.Inventory != nil && m.states.Inventory.ContainerType == containerTypeHorseName
 }
 
+// InventoryPrivate reports minecraft:inventory's private: BDS keeps a private inventory
+// on death unless the mob is chested.
+func (m *Mob) InventoryPrivate() bool {
+	return m.states != nil && m.states.Inventory != nil && m.states.Inventory.Private
+}
+
 // EquipSlots are minecraft:equippable's slots, nil without it.
 func (m *Mob) EquipSlots() []state.EquipSlot {
 	if m.states == nil || m.states.Equippable == nil {

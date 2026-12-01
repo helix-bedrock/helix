@@ -1,6 +1,8 @@
 package player
 
 import (
+	"github.com/go-gl/mathgl/mgl32"
+
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
@@ -135,7 +137,7 @@ func descriptorTag(d string) map[string]any {
 
 // horseSlot resolves a horse window's slot to the flat slots: HorseEquip's slot is an
 // equip slot's number (UpdateEquip's slotNumber, the llama's carpet is 1), whose place in
-// the equip list is its flat slot; LevelEntity's come after the equip slots.
+// the equip list is its flat slot; LevelEntity's are already flat slots, after the equip slots.
 func (p *Player) horseSlot(container, slot byte) (int, bool) {
 	o := p.window.horse
 	if o == nil || p.window.kind != ContainerHorse {
@@ -153,7 +155,11 @@ func (p *Player) horseSlot(container, slot byte) (int, bool) {
 		}
 		return 0, false
 	case containerLevelEntity:
-		k += equip
+		// The chest's slots are the container's own numbers, after the equip slots: the
+		// client adds the equip count itself.
+		if k < equip {
+			return 0, false
+		}
 	default:
 		return 0, false
 	}
@@ -196,19 +202,34 @@ func (o *Mob) leaveHorse(p *Player) {
 	}
 }
 
-// dropInventoryOnDeath drops every stack of the mob's minecraft:inventory where it died,
-// as BDS (the container drop) does, and empties the slots.
+// The death drop of a chested mob, as BDS 1.26.60's Mob::die: after the inventory, one
+// chest a block above the mob.
+const (
+	itemChest   = "minecraft:chest"
+	chestDropUp = 1
+)
+
+// dropInventoryOnDeath drops the mob's minecraft:inventory where it died, once, as BDS
+// 1.26.60's death does: every stack unless the inventory is private (a panda's or a
+// villager's stays), and a chested mob (a donkey or mule with its chest) drops all of it
+// and then its chest.
 func (o *Mob) dropInventoryOnDeath(r *world.Region) {
-	inv := o.m.Inventory()
-	if r == nil || len(inv) == 0 {
+	if r == nil || o.inventoryDropped {
 		return
 	}
+	o.inventoryDropped = true
+	chested := o.m.Flag(protocol.EntityDataFlagChested)
 	at := o.entity.Position()
-	for k, it := range inv {
-		if it.Empty() {
-			continue
+	if !o.m.InventoryPrivate() || chested {
+		for k, it := range o.m.Inventory() {
+			if it.Empty() {
+				continue
+			}
+			o.s.spawnMobDrop(r, realStack(it), at)
+			o.setInventorySlot(k, behavior.Item{})
 		}
-		o.s.spawnMobDrop(r, realStack(it), at)
-		o.setInventorySlot(k, behavior.Item{})
+	}
+	if chested {
+		o.s.spawnMobDrop(r, ItemStack{Name: itemChest, Count: 1}, at.Add(mgl32.Vec3{0, chestDropUp, 0}))
 	}
 }

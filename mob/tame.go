@@ -118,6 +118,18 @@ func (s stateMob) MakeMad() {
 	s.do(op{kind: opSound, n: soundMad, at: s.AttachPos(attachHead)})
 }
 
+// horseDied is the horse class's death before the mob's, as BDS 1.26.60: the mad flag
+// goes on and its count starts, without the rear-up or the sound of MakeMad. It runs once,
+// from Hurt or, for a death that skipped it, from the first dead tick.
+func (m *Mob) horseDied() {
+	if m.horseDead || !horseClass[m.typ] {
+		return
+	}
+	m.horseDead = true
+	m.madTime = 1
+	m.setHorseFlags(horseFlagMad, true)
+}
+
 // madTick counts the rear-up down. Runs: think.
 func (m *Mob) madTick() {
 	if m.madTime <= 0 {
