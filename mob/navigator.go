@@ -4,6 +4,7 @@ import (
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/nav"
 	"github.com/helix-bedrock/entity/path"
+	"github.com/helix-bedrock/entity/physics"
 )
 
 // navigator is the goals' Navigator over the mob's navigation component.
@@ -27,7 +28,7 @@ func (p pathfinder) settings() *path.Settings {
 		Box: m.body.Box, Width: m.body.Width, Height: m.body.Height, Pos: m.body.Pos,
 		MinY: float32(pathWorld{&m.v}.MinY()), StepHeight: max(1.2, m.body.MaxAutoStep),
 		Swim: m.flags.Has(nav.ActorCanSwim), Fly: m.flags.Has(nav.ActorCanFly), Walk: m.flags.Has(nav.ActorCanWalk),
-		InWater: m.body.WasInWater, MobGriefing: m.rt.Env.MobGriefing(),
+		InWater: m.body.WasInWater, InLava: m.body.Travel() == physics.TravelLava, MobGriefing: m.rt.Env.MobGriefing(),
 		DoorOpener: m.flags.Has(behavior.FlagDoorOpener), DoorBreaker: m.flags.Has(behavior.FlagDoorBreaker),
 		// BDS's lava walker test is the actor's fire immunity.
 		LavaWalker:             m.flags.Has(behavior.FlagFireImmune),

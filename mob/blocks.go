@@ -92,6 +92,7 @@ func (b *Blocks) fill(id uint32) {
 	info := path.BlockInfo{
 		Kind: kindOf(name), Props: path.Props(props.TypeFlags), Material: mat,
 		Solid: props.BlockSolid, SolidBlocking: solidBlocking(props.MaterialFlags),
+		MaterialSolid: solid,
 		Open:         stateTrue(states, "open_bit"),
 		Extinguished: stateTrue(states, "extinguished"),
 		Arms:         armsOf(states),
