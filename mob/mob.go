@@ -1107,6 +1107,7 @@ func (m *Mob) hurt(amount float32, by behavior.ID, cause int, tick uint64, ignor
 	}
 	m.traceHurt("hurt", dealt, cause)
 	m.health = max(m.health-dealt, 0)
+	m.damageDealt(cause, attacker)
 	m.endermanHurtEffects(dealt)
 	m.lastCause = cause
 	if by != behavior.NoID {

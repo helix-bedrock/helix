@@ -61,6 +61,14 @@ func (m *Mob) damageSensed(amount float32, cause int, other behavior.Actor) (flo
 	return amount, m.sensors.Damage.Damage(&m.sensorEnv, cause, amount, m.health, ctx, false) == sensor.DealsYes
 }
 
+// damageDealt fires the damage sensor's trigger for damage now dealt.
+func (m *Mob) damageDealt(cause int, other behavior.Actor) {
+	if m.sensors == nil || m.sensors.Damage == nil {
+		return
+	}
+	m.sensors.Damage.Dealt(&m.sensorEnv, cause, m.tester(other))
+}
+
 // SetTarget changes the mob's target and fires on_target_acquired or on_target_escape.
 func (m *Mob) SetTarget(id behavior.ID) {
 	if id == behavior.NoID {
