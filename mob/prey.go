@@ -82,6 +82,8 @@ func (m *Mob) runOtherOp(o *op) {
 		t.despawned = true
 	case opMakeJump:
 		t.Jump()
+	case opAlertFriend:
+		t.alerted(o.other, m.Snapshot())
 	case opSetMingle:
 		t.mingle, t.hasMingle = o.mingle, true
 	}

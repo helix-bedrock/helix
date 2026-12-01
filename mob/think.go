@@ -35,6 +35,7 @@ const (
 	opSetSlot
 	opDropItem
 	opPickUp
+	opTakeOne
 	opActorEvent
 	opHurt
 	opShoot
@@ -63,6 +64,7 @@ const (
 	opSetVelocityOf
 	opRemoveActor
 	opMakeJump
+	opAlertFriend
 	opLevelEventData
 	opSetMingle
 	opDropHorn
@@ -264,7 +266,7 @@ func (m *Mob) run(o op) {
 		env.SetDoorOpen(r, o.pos, o.n != 0)
 	case opDoorEvent:
 		env.LevelEventData(r, o.n, o.at, int32(o.amount))
-	case opSetSlot, opDropItem, opPickUp, opThrowItem:
+	case opSetSlot, opDropItem, opPickUp, opTakeOne, opThrowItem:
 		m.runItemOp(r, &o)
 	case opSonicHit, opKnockback, opLevelEventXYZ:
 		m.runWardenOp(&o)
@@ -286,7 +288,7 @@ func (m *Mob) run(o op) {
 		if e, ok := env.(GardenEnv); ok {
 			e.RaidBlock(r, o.pos, m.id)
 		}
-	case opSpawnProjectile, opDropLoot, opSetVelocityOf, opRemoveActor, opMakeJump, opLevelEventData,
+	case opSpawnProjectile, opDropLoot, opSetVelocityOf, opRemoveActor, opMakeJump, opAlertFriend, opLevelEventData,
 		opSetMingle, opDropHorn:
 		m.runOtherOp(&o)
 	case opGiveEffect, opRemoveEffect, opClearEffects, opDrinkPotion:

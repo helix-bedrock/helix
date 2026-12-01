@@ -33,6 +33,7 @@ func (m *Mob) readStates(c component.Context, comps definition.Group) {
 			HasFamily:    func(a behavior.Actor, f string) bool { return slices.Contains(families(a), f) },
 			BlockMatches: m.blockMatches,
 			Crops:        crops{m},
+			Alert:        m.alertFriend,
 			Trace:        m.trace,
 		}
 	}

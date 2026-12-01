@@ -21,6 +21,7 @@ const (
 	onDeath          = "minecraft:on_death"
 	onTargetAcquired = "minecraft:on_target_acquired"
 	onTargetEscape   = "minecraft:on_target_escape"
+	onFriendlyAnger  = "minecraft:on_friendly_anger"
 )
 
 // readSensors builds the sensors from the definition's components. A sensor whose JSON did not
@@ -116,3 +117,25 @@ func (m *Mob) StruckByLightning(bolt behavior.Actor) (stopped bool) {
 	}
 	return m.sensors.Damage.Damage(&m.sensorEnv, causeEntityAttack, 0, m.health, m.tester(bolt), true) != sensor.DealsYes
 }
+
+// alertFriend is minecraft:angry alerting a friend (state.Env.Alert): the friend is only a
+// snapshot while this mob thinks, so it is angered at Apply.
+func (m *Mob) alertFriend(friend behavior.Actor, target behavior.ID) {
+	m.do(op{kind: opAlertFriend, id: friend.ID(), other: target})
+}
+
+// alerted is the friend's side of alertFriend, at the angry mob's Apply: it takes the target
+// unless it found one since it was seen (as BDS's alert loop skips a friend with a target),
+// then fires its on_friendly_anger. The forced attack check that the snapshot could not
+// answer runs here.
+func (m *Mob) alerted(target behavior.ID, by behavior.Actor) {
+	if m.target != behavior.NoID || m.Dead() || !(stateMob{m}).CanAttack(m.actor(target), true) {
+		return
+	}
+	m.SetTarget(target)
+	m.FriendlyAnger(by)
+}
+
+// FriendlyAnger implements state.Alerted: the mob's minecraft:on_friendly_anger, with the
+// angry mob as the other subject.
+func (m *Mob) FriendlyAnger(angry behavior.Actor) { m.fire(onFriendlyAnger, angry) }

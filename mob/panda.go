@@ -3,9 +3,11 @@ package mob
 import (
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/nav"
+	"github.com/helix-bedrock/helix/world"
 )
 
-// The panda's roll (behavior.Roller) and sneeze (behavior.Sneezer). BDS 1.26.60's Panda
+// The panda's roll (behavior.Roller), sneeze (behavior.Sneezer) and the item parts of
+// snacking (behavior.Snacker). BDS 1.26.60's Panda
 // constructor is the only one that adds RollCounterComponent; the panda's tick
 // counts it up while it rolls (actor flag 67) and resets it otherwise.
 
@@ -47,3 +49,40 @@ func (m *Mob) LevelEventData(id int32, p behavior.Vec3, data int32) {
 func (m *Mob) DropOwnLoot(table string) {
 	m.do(op{kind: opDropLoot, name: table, at: m.Pos(), id: behavior.NoID, n: -1})
 }
+
+// HasInventory implements behavior.Snacker: the mob has minecraft:inventory.
+func (m *Mob) HasInventory() bool { return m.hasItems && m.items.Inventory != nil }
+
+// TakeOne implements behavior.Snacker: one item comes off the item entity's stack, at Apply,
+// where the item entity is read again.
+func (m *Mob) TakeOne(a behavior.Actor) {
+	if a != nil {
+		m.do(op{kind: opTakeOne, id: a.ID()})
+	}
+}
+
+// takeOne runs a queued TakeOne: the stack loses one, and the item entity goes with its last.
+func (m *Mob) takeOne(r *world.Region, id behavior.ID) {
+	h, ok := m.hooks.(ItemHooks)
+	if !ok {
+		return
+	}
+	a := m.rt.Env.Actor(r, id)
+	if it, ok := m.ItemOf(a); ok && !it.Empty() {
+		h.SetItemCount(m, id, it.Count-1)
+	}
+}
+
+// DropInventory implements behavior.Snacker: every stack in minecraft:inventory drops at the
+// mob and the slots empty.
+func (m *Mob) DropInventory() {
+	if !m.HasInventory() {
+		return
+	}
+	for i, it := range m.inv.slots {
+		m.DropItem(it)
+		m.inv.slots[i] = behavior.Item{}
+	}
+}
+
+var _ behavior.Snacker = (*Mob)(nil)

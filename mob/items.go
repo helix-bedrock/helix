@@ -376,6 +376,8 @@ func (m *Mob) runItemOp(r *world.Region, o *op) {
 		}
 	case opPickUp:
 		m.pickUp(r, o.id, o.n)
+	case opTakeOne:
+		m.takeOne(r, o.id)
 	case opThrowItem:
 		if h, ok := m.hooks.(ItemHooks); ok {
 			h.ThrowItem(m, o.item, o.at, o.dir)
