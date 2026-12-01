@@ -33,6 +33,9 @@ const (
 	flagDashCooldown = 108
 )
 
+// steerKeep is how many moves one input of the rider steers.
+const steerKeep = 2
+
 // soundDashReady is the dash_ready sound event.
 const soundDashReady = 444
 
@@ -57,8 +60,13 @@ const gameEventSitChange = "entity_act"
 
 // steering is what the controlling rider asked of the mob this tick, and the dash state.
 type steering struct {
-	// set is true when a rider steered the mob since its last move.
-	set          bool
+	// fresh counts the moves the rider's last input still steers: it is kept one extra
+	// move, so a tick where the mob moves before its rider's input comes does not drop it.
+	fresh int8
+	// driving is true while a rider steers the mob: its own move, look and body controls
+	// then leave its yaw and move input alone, as BDS runs no move control on a vehicle its
+	// rider steers.
+	driving      bool
 	pitch, yaw   float32
 	strafe, fwd  float32
 	sprint       bool
@@ -81,7 +89,7 @@ func (m *Mob) Steer(pitch, yaw, strafe, forward float32, sprint bool, jumpStreng
 		return
 	}
 	s := &m.steer
-	s.set = true
+	s.fresh = steerKeep
 	s.pitch, s.yaw, s.strafe, s.fwd, s.sprint = pitch, yaw, strafe, forward, sprint
 	if jumpStrength >= 0 {
 		s.jumped, s.jumpStrength = true, jumpStrength
@@ -95,11 +103,12 @@ func (m *Mob) DashCooling() bool { return m.flags.Has(flagDashCooldown) }
 // moves; it returns the air speed to put back after.
 func (m *Mob) steerMove() (air float32, steered bool) {
 	s := &m.steer
-	if !s.set {
-		s.pending, s.jumped = 0, false
+	if s.fresh <= 0 {
+		s.pending, s.jumped, s.driving = 0, false, false
 		return 0, false
 	}
-	s.set = false
+	s.fresh--
+	s.driving = true
 	diff := wrapDegrees(s.yaw - m.yaw)
 	turn := max(0.18, (45-min(45, absf(diff)))/90) * 0.7
 	m.yaw = wrapDegrees(m.yaw + diff*turn)

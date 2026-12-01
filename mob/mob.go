@@ -693,10 +693,14 @@ func (m *Mob) think() {
 		m.breakDoorsTick(&nm)
 		m.traceWanted()
 	}
-	if !m.stillTick {
+	if !m.stillTick && !m.steer.driving {
 		m.moveControl()
 	}
 	m.jumpControl()
+	if m.steer.driving {
+		// The rider's steering owns the facing (camel.go).
+		return
+	}
 	m.lookControl()
 	m.bodyControl()
 }
