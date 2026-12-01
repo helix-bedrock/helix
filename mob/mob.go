@@ -202,14 +202,18 @@ type Mob struct {
 	geneEvents bool
 	// savedHealth is a restored health the first rebuild puts in place of the default, 0 for none.
 	savedHealth float32
-	families    []string
-	sel         goal.Selector
-	nv          *nav.Navigation
-	navigate    navigator
-	finder      *path.Finder
-	movement    component.Movement
-	hasMove     bool
-	ctl         move.Control
+	// rolled are the attributes rolled from their components (attrroll.go).
+	rolled [rollCount]rolledAttr
+	// blends are the parents' attributes a baby blends into its first roll.
+	blends   [rollCount]attrBlend
+	families []string
+	sel      goal.Selector
+	nv       *nav.Navigation
+	navigate navigator
+	finder   *path.Finder
+	movement component.Movement
+	hasMove  bool
+	ctl      move.Control
 	// trace records what the mob does each tick while someone watches it (trace.go);
 	// tracePathAt is the path length and node last recorded.
 	trace       *trace.Log
@@ -774,19 +778,17 @@ func (m *Mob) readJump(comps definition.Group) {
 
 // readAttributes reads the attribute components the minimal hookup uses.
 func (m *Mob) readAttributes(comps definition.Group) {
-	if v, mx, ok := attribute(comps["minecraft:health"]); ok {
-		if m.baseMaxHealth != mx || m.inst.Components() == nil {
-			m.health = v
-		}
-		m.baseMaxHealth = mx
-		m.maxHealth = mx + m.healthBoost
+	if v, ok := m.roll(rollHealth, comps[attrHealth]); ok {
+		m.health = v
+		m.baseMaxHealth = v
+		m.maxHealth = v + m.healthBoost
 	}
 	if m.savedHealth > 0 {
 		// A save's health replaces the definition's once its components are read.
 		m.health = min(m.savedHealth, m.maxHealth)
 		m.savedHealth = 0
 	}
-	if v, _, ok := attribute(comps["minecraft:movement"]); ok {
+	if v, ok := m.roll(rollMovement, comps[attrMovement]); ok {
 		m.speedBase = v
 		m.applySpeed()
 	}
@@ -803,7 +805,10 @@ func (m *Mob) readAttributes(comps definition.Group) {
 	if v, _, ok := attribute(comps["minecraft:follow_range"]); ok {
 		m.followRange = v
 	}
-	m.jumpStrength, m.jumpStrengthMax, m.hasJumpStrength = attribute(comps["minecraft:horse.jump_strength"])
+	_, m.jumpStrengthMax, m.hasJumpStrength = attribute(comps[attrJump])
+	if v, ok := m.roll(rollJump, comps[attrJump]); ok {
+		m.jumpStrength = v
+	}
 	m.attackMin, m.attackDamage = 0, 0
 	m.attackEffect = attackEffect{}
 	raw, hasAttack := comps["minecraft:attack"]

@@ -258,9 +258,8 @@ func (o *Mob) saveAttributes(prev any) []any {
 		"Name": attrHealthName, "Base": o.m.MaxHealth(), "Current": o.m.HealthValue(), "Max": o.m.MaxHealth(),
 		"Min": float32(0), "DefaultMax": o.m.MaxHealth(), "DefaultMin": float32(0),
 	}
-	speed := o.m.MovementSpeed()
 	movement := map[string]any{
-		"Name": "minecraft:movement", "Base": speed, "Current": speed, "Max": float32(math.MaxFloat32),
+		"Name": attrMovementName, "Base": o.m.BaseSpeed(), "Current": o.m.MovementSpeed(), "Max": float32(math.MaxFloat32),
 		"Min": float32(0), "DefaultMax": float32(math.MaxFloat32), "DefaultMin": float32(0),
 	}
 	absorption := map[string]any{
@@ -268,9 +267,15 @@ func (o *Mob) saveAttributes(prev any) []any {
 		"Min": float32(0), "DefaultMax": float32(mobAbsorptionMax), "DefaultMin": float32(0),
 	}
 	out := []any{health, movement, absorption}
+	if v, mx, ok := o.m.JumpStrength(); ok {
+		out = append(out, map[string]any{
+			"Name": attrJumpName, "Base": v, "Current": v, "Max": mx,
+			"Min": float32(0), "DefaultMax": mx, "DefaultMin": float32(0),
+		})
+	}
 	if l, ok := prev.([]any); ok {
 		for _, a := range l {
-			if m, ok := a.(map[string]any); ok && m["Name"] != attrHealthName && m["Name"] != "minecraft:movement" && m["Name"] != attrAbsorptionName {
+			if m, ok := a.(map[string]any); ok && !ownAttribute(m["Name"]) {
 				out = append(out, a)
 			}
 		}
@@ -349,6 +354,7 @@ func (s *Host) loadMob(r *world.Region, at mcdb.ChunkPos, saved chunk.Entity, ty
 	o.loadMobItems(saved.Data)
 	o.loadEffects(saved.Data)
 	o.absorption = savedAbsorption(saved.Data["Attributes"])
+	o.loadRolled(saved.Data["Attributes"])
 	if o.stand != nil {
 		o.loadArmorStand(saved.Data)
 	}
@@ -681,6 +687,30 @@ func (o *Mob) loadTrust(data map[string]any) {
 const attrAbsorptionName = "minecraft:absorption"
 
 // savedAbsorption is the current absorption in a saved attribute list, 0 for none.
+// The attribute names a mob's save writes itself.
+const attrJumpName = "minecraft:horse.jump_strength"
+
+// ownAttribute reports an attribute saveAttributes writes itself.
+func ownAttribute(name any) bool {
+	return name == attrHealthName || name == attrMovementName || name == attrAbsorptionName || name == attrJumpName
+}
+
+// loadRolled puts back the saved base movement speed and horse jump strength, so a loaded
+// mob keeps what it rolled when it spawned.
+func (o *Mob) loadRolled(list any) {
+	l, _ := list.([]any)
+	for _, a := range l {
+		m, ok := a.(map[string]any)
+		if !ok || m["Name"] != attrMovementName && m["Name"] != attrJumpName {
+			continue
+		}
+		if v, ok := m["Base"].(float32); ok && v >= 0 {
+			name, _ := m["Name"].(string)
+			o.m.RestoreAttribute(name, v)
+		}
+	}
+}
+
 func savedAbsorption(list any) float32 {
 	l, _ := list.([]any)
 	for _, a := range l {

@@ -2,6 +2,7 @@ package mob
 
 import (
 	"encoding/json"
+	"slices"
 	"sort"
 
 	"github.com/helix-bedrock/entity/definition"
@@ -20,7 +21,8 @@ import (
 //   - deny_parents_variant: when both parents share a variant, its chance gives the baby
 //     another one from [min_variant, max_variant].
 //
-// Then, with minecraft:strength, the baby's strength comes from a parent (inheritStrength).
+// Then, with minecraft:strength, the baby's strength comes from a parent (inheritStrength),
+// and its rolled attributes blend its parents' (inheritAttributes).
 
 const componentOffspring = "minecraft:offspring"
 
@@ -114,6 +116,31 @@ func (m *Mob) SetProperty(name string, v definition.Value) bool { return m.inst.
 func (m *Mob) inherit(partner, baby *Mob) {
 	m.inheritOffspring(partner, baby)
 	m.inheritStrength(partner, baby)
+	m.inheritAttributes(partner, baby)
+}
+
+// inheritAttributes queues BDS 1.26.60's attribute blend on the baby when the mob's
+// breeding blends attributes (blend_attributes, on by default): each rolled attribute takes
+// the parents' values, parent-centric when minecraft:offspring lists it
+// (parent_centric_attribute_blending), and blends them into its first roll.
+func (m *Mob) inheritAttributes(partner, baby *Mob) {
+	if m.states == nil || m.states.Breedable == nil || !m.states.Breedable.Config().BlendAttributes {
+		return
+	}
+	var o struct {
+		Blend []string `json:"parent_centric_attribute_blending"`
+	}
+	if raw, ok := m.inst.Components()[componentOffspring]; ok {
+		_ = json.Unmarshal(raw, &o) // a bad list blends nothing parent-centric
+	}
+	for k := range rollCount {
+		a, hasA := m.attrValue(k)
+		b, hasB := partner.attrValue(k)
+		if !hasA && !hasB {
+			continue
+		}
+		baby.blends[k] = attrBlend{on: true, ranged: slices.Contains(o.Blend, rollName(k)), a: a, b: b, hasA: hasA, hasB: hasB}
+	}
 }
 
 // strengthMutation is the chance a baby gets one more strength than its parent.

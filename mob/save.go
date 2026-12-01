@@ -31,6 +31,7 @@ func (m *Mob) Restore(stack []definition.StackEntry, health, maxHealth float32) 
 		m.baseMaxHealth = maxHealth - m.healthBoost
 		m.maxHealth = maxHealth
 		m.health = health
+		m.rolled[rollHealth] = rolledAttr{pending: m.baseMaxHealth, has: true}
 	}
 }
 
