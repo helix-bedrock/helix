@@ -3,6 +3,7 @@ package mob
 import (
 	"encoding/json"
 	"math"
+	"slices"
 	"strings"
 
 	"github.com/helix-bedrock/entity/behavior"
@@ -237,11 +238,29 @@ func (h HeldItem) Matches(desc string) bool {
 		return false
 	}
 	name = strings.ToLower(name)
+	if strings.TrimPrefix(name, "minecraft:") == oldCarpet {
+		return DyedCarpet(h.Name)
+	}
 	if alias, found := oldItemNames[strings.TrimPrefix(name, "minecraft:")]; found {
 		name = alias
 	}
 	return ns(name) == h.Name
 }
+
+// oldCarpet is the carpet's name from before each colour became its own item, still used
+// by the llama's equippable. BDS keeps it as an alias with the colour as data, so with no
+// data it takes all sixteen dyed carpets (not moss carpets).
+const oldCarpet = "carpet"
+
+// DyedCarpet reports one of the sixteen dyed carpets, which a llama wears.
+func DyedCarpet(name string) bool {
+	c, ok := strings.CutSuffix(strings.TrimPrefix(name, "minecraft:"), "_carpet")
+	return ok && slices.Contains(dyeColors[:], c)
+}
+
+// dyeColors are the sixteen colours' names, white first.
+var dyeColors = [...]string{"white", "orange", "magenta", "light_blue", "yellow", "lime", "pink", "gray",
+	"light_gray", "cyan", "purple", "blue", "brown", "green", "red", "black"}
 
 // oldItemNames are the old item names vanilla's entity files still use, by their current
 // names (BDS's item aliases).

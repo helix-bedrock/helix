@@ -211,7 +211,7 @@ func (m *Mob) bodyItem() ItemStack {
 		if inv[k].Empty() {
 			continue
 		}
-		if t, ok := m.s.reg.Items.ByName(inv[k].Name); ok && t.BodyArmor {
+		if t, ok := m.s.reg.Items.ByName(inv[k].Name); ok && (t.BodyArmor || mob.DyedCarpet(inv[k].Name)) {
 			return realStack(inv[k])
 		}
 	}
