@@ -103,6 +103,11 @@ const (
 
 // MakeMad is the mount throwing its rider (state.Mob).
 func (s stateMob) MakeMad() {
+	if llamaClass[s.typ] {
+		// BDS 1.26.60's llama only plays the mad sound at its head when taming fails.
+		s.do(op{kind: opSound, n: soundMad, at: s.AttachPos(attachHead)})
+		return
+	}
 	if !horseClass[s.typ] {
 		return
 	}
@@ -110,7 +115,7 @@ func (s stateMob) MakeMad() {
 	s.standTime = 1
 	s.madTime = 1
 	s.setHorseFlags(horseFlagMad, true)
-	s.do(op{kind: opSound, n: soundMad, at: s.Eyes()})
+	s.do(op{kind: opSound, n: soundMad, at: s.AttachPos(attachHead)})
 }
 
 // madTick counts the rear-up down. Runs: think.
@@ -168,6 +173,9 @@ func (m *Mob) setHorseFlags(bits int32, on bool) {
 
 // horseClass are the mobs BDS writes as its Horse class, whose makeMad rears them up; other
 // mounts with minecraft:tamemount (camels, llamas) do not.
+// llamaClass are the mobs BDS writes as its Llama class.
+var llamaClass = map[string]bool{"minecraft:llama": true, "minecraft:trader_llama": true}
+
 var horseClass = map[string]bool{
 	"minecraft:horse": true, "minecraft:donkey": true, "minecraft:mule": true,
 	"minecraft:skeleton_horse": true, "minecraft:zombie_horse": true,

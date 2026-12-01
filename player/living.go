@@ -245,7 +245,11 @@ func (m *Mob) tickHazards(r *world.Region) {
 		m.s.standOnDripleaf(r, mglVec(b.Pos))
 	}
 	if b.Landed && !m.Dead() {
-		m.s.landed(r, m, mglVec(b.Pos), b.LandedFall, m.m.Type())
+		if llamaClass[m.m.Type()] {
+			m.s.llamaLanded(r, m, mglVec(b.Pos), b.LandedFall, m.m.Type())
+		} else {
+			m.s.landed(r, m, mglVec(b.Pos), b.LandedFall, m.m.Type())
+		}
 	}
 }
 

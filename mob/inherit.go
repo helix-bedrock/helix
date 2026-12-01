@@ -20,7 +20,7 @@ import (
 //   - deny_parents_variant: when both parents share a variant, its chance gives the baby
 //     another one from [min_variant, max_variant].
 //
-// Not done: BDS also passes a parent's strength on (+1 at a 3% chance, llamas).
+// Then, with minecraft:strength, the baby's strength comes from a parent (inheritStrength).
 
 const componentOffspring = "minecraft:offspring"
 
@@ -112,6 +112,36 @@ func (m *Mob) SetProperty(name string, v definition.Value) bool { return m.inst.
 
 // inherit gives baby what it takes from the mob and its partner.
 func (m *Mob) inherit(partner, baby *Mob) {
+	m.inheritOffspring(partner, baby)
+	m.inheritStrength(partner, baby)
+}
+
+// strengthMutation is the chance a baby gets one more strength than its parent.
+const strengthMutation = 0.03
+
+// inheritStrength is BDS 1.26.60's mating step for minecraft:strength (llamas): a coin flip
+// picks the mob or its partner, the baby takes its maximum, then its strength plus one at a
+// 3% chance, capped at that maximum. Parents without the strength actor data pass none on.
+func (m *Mob) inheritStrength(partner, baby *Mob) {
+	r := m.v.rnd
+	if r == nil {
+		return
+	}
+	if _, ok := m.IntData(dataStrengthMax); !ok {
+		return
+	}
+	from := m.pick(r, partner)
+	hi := from.intData(dataStrengthMax)
+	baby.RestoreIntData(dataStrengthMax, hi)
+	s := from.intData(dataStrength)
+	if r.NextFloat() < strengthMutation {
+		s++
+	}
+	baby.RestoreIntData(dataStrength, min(s, hi))
+}
+
+// inheritOffspring is minecraft:offspring's part of inherit.
+func (m *Mob) inheritOffspring(partner, baby *Mob) {
 	raw, ok := m.inst.Components()[componentOffspring]
 	if !ok {
 		return

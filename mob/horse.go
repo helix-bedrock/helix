@@ -36,14 +36,20 @@ const (
 	flagChested = 36
 )
 
-// readStrength reads minecraft:strength: its value and maximum, shown as actor data 75 and
-// 76. Runs: rebuild.
+// readStrength reads minecraft:strength: its value and maximum go to actor data 75 and 76
+// when the component is added (or changed), as BDS sets them then. The actor data is the
+// strength from then on: a bred llama has no component, only the strength it inherited,
+// and losing the component keeps it. A saved value wins (SetIntData). Runs: rebuild.
 func (m *Mob) readStrength(comps definition.Group) {
 	raw, ok := comps["minecraft:strength"]
-	m.strength, m.strengthMax = 0, 0
 	if !ok {
+		m.strengthDef = nil
 		return
 	}
+	if string(raw) == string(m.strengthDef) {
+		return
+	}
+	m.strengthDef = raw
 	var s struct {
 		Value int32 `json:"value"`
 		Max   int32 `json:"max"`
@@ -51,9 +57,8 @@ func (m *Mob) readStrength(comps definition.Group) {
 	if json.Unmarshal(raw, &s) != nil {
 		return
 	}
-	m.strength, m.strengthMax = s.Value, s.Max
-	m.setData(dataStrength, s.Value)
-	m.setData(dataStrengthMax, s.Max)
+	stateMob{m}.SetIntData(dataStrength, s.Value)
+	stateMob{m}.SetIntData(dataStrengthMax, s.Max)
 }
 
 // HorseInventory reports a horse container: minecraft:inventory with container_type horse.
@@ -86,8 +91,8 @@ func (m *Mob) chestSlots(equip int) int {
 		return 0
 	}
 	inv := m.states.Inventory
-	if m.strength > 0 {
-		return int(max(inv.AdditionalSlotsPerStrength*m.strength, 0))
+	if st := m.intData(dataStrength); st > 0 {
+		return int(max(inv.AdditionalSlotsPerStrength*st, 0))
 	}
 	return max(int(inv.Size)-equip, 0)
 }

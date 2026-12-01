@@ -352,8 +352,8 @@ type Mob struct {
 	savedInts []DataValue
 	// wolf is a wolf's wet and shake state (wolf.go).
 	wolf wolfShake
-	// strength and strengthMax are minecraft:strength's (horse.go).
-	strength, strengthMax int32
+	// strengthDef is the minecraft:strength last read, nil without one (horse.go).
+	strengthDef json.RawMessage
 	// saved is the age and breeding state a save holds, put back once the components are
 	// built; births is scratch space for a mating's babies.
 	saved  *SavedState

@@ -332,6 +332,14 @@ func (s *Host) loadMob(r *world.Region, at mcdb.ChunkPos, saved chunk.Entity, ty
 	if v, has := saved.Data["MarkVariant"].(int32); has {
 		o.m.RestoreIntData(protocol.EntityDataKeyMarkVariant, v)
 	}
+	for _, k := range [...]struct {
+		key  string
+		data int
+	}{{"Strength", protocol.EntityDataKeyStrength}, {"StrengthMax", protocol.EntityDataKeyStrengthMax}} {
+		if v, has := saved.Data[k.key].(int32); has {
+			o.m.RestoreIntData(k.data, v)
+		}
+	}
 	if id, has := saved.Data[mobKeyOwner].(int64); has && behavior.ID(id) != behavior.NoID {
 		o.m.SetOwner(behavior.ID(id))
 	}
