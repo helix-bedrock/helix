@@ -98,7 +98,8 @@ func (s *Host) checkVoid(e *world.Entity) {
 }
 
 // OutOfWorld hurts the player with the void each tick (BDS's code): fall distance
-// cleared, then TuneVoidDamage. Creative and spectator players are hurt too, as in BDS.
+// cleared, then TuneVoidDamage. A player with the invulnerable ability (creative and
+// spectator) takes none, as in BDS.
 func (p *Player) OutOfWorld(*Host, *world.Entity) { p.voidHurt(p.Tuning(TuneVoidDamage)) }
 
 func (p *Player) voidHurt(damage float32) {

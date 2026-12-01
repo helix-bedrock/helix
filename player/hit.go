@@ -463,8 +463,9 @@ func vanillaAttackParts(p *Player, target Living) *Hit {
 // the Die system runs, unless a totem saves the player. Damage sensors are not built
 // yet.
 func vanillaTakeHit(h *Hit) bool {
+	// A player with the invulnerable ability takes nothing, the void included (BDS 1.26.60).
 	p, src := h.Target, h.Source
-	if p == nil || p.dead() || p.invulnerable() && src.Cause != DamageVoid {
+	if p == nil || p.dead() || p.abilities.Flag(AbilityInvulnerable) {
 		return false
 	}
 	g := p.s.game

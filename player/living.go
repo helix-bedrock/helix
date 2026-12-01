@@ -133,8 +133,8 @@ func (p *Player) TakeDamage(damage float32, src DamageSource) bool {
 // Dead reports the player out of health.
 func (p *Player) Dead() bool { return p.dead() }
 
-// FireImmune is BDS's isFireImmune for a player: creative and spectator, whom nothing but the
-// void hurts. Assumed from the game modes, not read.
+// FireImmune is BDS's isFireImmune for a player: creative and spectator, whom nothing (not
+// even the void) hurts. Assumed from the game modes, not read.
 func (p *Player) FireImmune() bool { return p.fireImmune() }
 
 // SetFireTicks sets how long the player burns. Runs: the player's region.
