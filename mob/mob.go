@@ -339,6 +339,8 @@ type Mob struct {
 	pushedBy              behavior.ID
 	hasPushedBy           bool
 	rollCount             int32
+	// sitSettled is set the tick the panda's sitting transition ends (panda.go).
+	sitSettled bool
 	// customBox is set while a goal's BDS's code box stands in for the mob's size;
 	// hurtAt is the tick of the last hurt that landed;
 	// fallImmune is CurrentlyImmuneToFallDamageComponent; ramHorn is the ram's horn dropper

@@ -119,7 +119,7 @@ func (m *Mob) mate(id behavior.ID) {
 	if !b.CanMate(m, pm, pm.states.Breedable) {
 		return
 	}
-	m.births = b.Mate(&m.stateEnv, pm, pm.states.Breedable, m.births[:0])
+	m.births = b.Mate(&m.stateEnv, pm, pm.states.Breedable, m.environmentMet(b.Config().Environment), m.births[:0])
 	for _, birth := range m.births {
 		if baby := m.hooks.Born(m, birth); baby != nil {
 			b.Born(&m.stateEnv, birth, baby)
@@ -172,7 +172,7 @@ func (m *Mob) Feed(player behavior.Actor, h state.Hand) (result string, ok bool)
 		return "", true
 	}
 	if b := m.states.Breedable; b != nil {
-		if i := b.Feed(&m.stateEnv, player, h, m.environmentMet(b.Config().Environment)); i >= 0 {
+		if i := b.Feed(&m.stateEnv, player, h); i >= 0 {
 			return orResult(b.Config().BreedItems[i].Result, b.Config().TransformToItem), true
 		}
 	}
