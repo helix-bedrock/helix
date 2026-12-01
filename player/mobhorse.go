@@ -133,20 +133,25 @@ func descriptorTag(d string) map[string]any {
 	return map[string]any{itemKeyName: itemName(d), itemKeyAux: anyAux}
 }
 
-// horseSlot resolves a horse window's slot to the flat slots: HorseEquip's are the equip
-// slots, LevelEntity's come after them.
+// horseSlot resolves a horse window's slot to the flat slots: HorseEquip's slot is an
+// equip slot's number (UpdateEquip's slotNumber, the llama's carpet is 1), whose place in
+// the equip list is its flat slot; LevelEntity's come after the equip slots.
 func (p *Player) horseSlot(container, slot byte) (int, bool) {
 	o := p.window.horse
 	if o == nil || p.window.kind != ContainerHorse {
 		return 0, false
 	}
-	equip := len(o.m.EquipSlots())
+	slots := o.m.EquipSlots()
+	equip := len(slots)
 	k := int(slot)
 	switch container {
 	case protocol.ContainerHorseEquip:
-		if k >= equip {
-			return 0, false
+		for i, sl := range slots {
+			if int(sl.Slot) == k {
+				return i, true
+			}
 		}
+		return 0, false
 	case containerLevelEntity:
 		k += equip
 	default:
