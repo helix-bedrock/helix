@@ -764,6 +764,7 @@ func (s *Host) dispenseSpecial(d dispense) bool {
 		click = true
 	case it.Name == nameBoneMeal:
 		s.dispenseBoneMeal(r, c, d.slot, d.front, d.at)
+	case s.dispenseHive(d):
 	case s.dispenseArmour(d):
 	case s.dispenseFirework(r, d.pos, d.face, d.at, it), s.dispenseProjectile(r, d.pos, d.at, d.dir, it):
 		d.takeOne()

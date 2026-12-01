@@ -369,6 +369,11 @@ type Mob struct {
 	// built; births is scratch space for a mating's babies.
 	saved  *SavedState
 	births []state.Birth
+	// pendingHome is a home set before the components were built (a loaded mob, a bee a
+	// hive lets out), put on minecraft:home once they are (hive.go).
+	pendingHome    behavior.Pos
+	pendingHomeDim int
+	hasPendingHome bool
 	// states are the definition's state components (state.go), stateEnv what they run with,
 	// stateComps the components they were read from. despawned is set when the mob despawned.
 	states     *state.Set

@@ -72,6 +72,13 @@ type ColdBlockEntity interface {
 	Warm(pos cube.Pos)
 }
 
+// GeneratedBlockEntity is a block entity that world generation's blocks get when their chunk
+// joins, as BDS's setBlock makes one: a generated bee nest gets its hive and its bees.
+type GeneratedBlockEntity interface {
+	BlockEntity
+	GeneratedBlockEntity()
+}
+
 // RawBlockEntities is a BlockEntities that loads a block entity from its stored bytes,
 // decoding only what it needs: a chest that starts cold reads its slot counts and leaves
 // the rest on disk. False falls back to Load. Runs: on a chunk load worker.
@@ -155,7 +162,10 @@ func (d *Dimension) SetBlockEntities(b BlockEntities) {
 	d.blockEntities.Store(&b)
 	listens := make([]bool, d.conf.Blocks.Count())
 	for id := range listens {
-		_, listens[id] = b.New(uint32(id)).(GameEventListener) //nolint:gosec // state IDs fit
+		switch b.New(uint32(id)).(type) { //nolint:gosec // state IDs fit
+		case GameEventListener, GeneratedBlockEntity:
+			listens[id] = true
+		}
 	}
 	d.listenerStates.Store(&listens)
 }
@@ -303,9 +313,9 @@ func (r *Region) loadBlockEntities(c *Chunk, loaded []loadedBlockEntity) {
 	}
 }
 
-// addListeners gives every block of the chunk whose block entity hears game events one, if it
-// has none: generation places sculk sensors and shriekers without them, where BDS's setBlock
-// makes one. Only sub chunks whose palette holds such a state are walked.
+// addListeners gives every block of the chunk whose block entity hears game events, or is a
+// GeneratedBlockEntity, one if it has none: generation places sculk sensors, shriekers and bee
+// nests without them, where BDS's setBlock makes one. Only sub chunks whose palette holds such a state are walked.
 func (r *Region) addListeners(c *Chunk) {
 	m, l := r.d.blockEntities.Load(), r.d.listenerStates.Load()
 	if m == nil || l == nil {

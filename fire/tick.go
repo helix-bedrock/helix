@@ -179,6 +179,9 @@ func (t *Ticker) burn(r *world.Region, pos cube.Pos, odds, age int, rng *rand.Ra
 		return
 	}
 	camp, explosive := t.is(b, isCampfire), t.is(b, isTNT)
+	if !camp && !explosive && t.burned != nil {
+		t.burned(r, pos, b)
+	}
 	if rng.IntN(age+keepFire) > keepMax || t.raining(r, pos) {
 		switch {
 		case camp:

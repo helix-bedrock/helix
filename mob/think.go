@@ -83,6 +83,8 @@ const (
 	opSlimeSplit
 	opHurtOther
 	opFeed
+	opBlockEvent
+	opGrowCrop
 )
 
 // ShowHooks is what an engine that shows a mob's hand item for trade_interest implements on
@@ -271,6 +273,14 @@ func (m *Mob) run(o op) {
 	case opHurtBy:
 		if h, ok := m.hooks.(GuardianHooks); ok && !m.Dead() {
 			h.HurtBy(m, o.id, int(o.n), o.amount, o.other != 0)
+		}
+	case opBlockEvent:
+		if e, ok := env.(BlockEventEnv); ok && !m.Dead() {
+			e.BlockEvent(r, o.pos, o.name, m)
+		}
+	case opGrowCrop:
+		if e, ok := env.(CropEnv); ok && !m.Dead() {
+			e.GrowCrop(r, o.pos, m)
 		}
 	case opRaidBlock:
 		if e, ok := env.(GardenEnv); ok {

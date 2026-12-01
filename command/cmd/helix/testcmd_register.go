@@ -189,6 +189,12 @@ func registerTestCommands(setup *player.Setup, srv *atomic.Pointer[helix.Server]
 			}
 			return borderBlocks(srv.Load(), args)
 		}},
+		{hiveCommand, "Speeds up bee tests near you: honey <0-5>, or rush (bees inside leave now).", nil, func(p *player.Player, args []string) string {
+			if !registry() {
+				return ""
+			}
+			return hive(p, args)
+		}},
 		{lightningCommand, "Strikes you with lightning, or sets the odds: odds <n> (BDS: 100000), reset.", nil, func(p *player.Player, args []string) string {
 			if !registry() {
 				return ""

@@ -112,6 +112,7 @@ func (p *Player) blockDrops(r *world.Region, pos cube.Pos, block uint32) ([]Bloc
 			var items []ItemStack
 			items, xp = g.sys.Drops(p.s, block, p.breakContext(r, pos))
 			items = p.s.blockEntityDrops(r, pos, items)
+			items = p.hiveSilkDrops(r, pos, block, items)
 			drops = make([]BlockDrop, 0, len(items))
 			for _, it := range items {
 				drops = append(drops, NewBlockDrop(pos, it))
@@ -124,6 +125,9 @@ func (p *Player) blockDrops(r *world.Region, pos cube.Pos, block uint32) ([]Bloc
 		for _, it := range p.s.shulkerDrops(r, pos, items) {
 			drops = append(drops, NewBlockDrop(pos, it))
 		}
+	}
+	if d, ok := p.hiveCreativeDrop(r, pos, block); ok {
+		drops = append(drops, d)
 	}
 	if g.dropsEv.Has() {
 		e := BlockDropsEvent{Player: p, Region: r, Pos: pos, Block: block, Item: p.inventory.Held(), Harvest: harvest, Drops: drops, XP: xp}

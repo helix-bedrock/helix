@@ -114,6 +114,8 @@ type Ticker struct {
 	prime   PrimeFunc
 	// campfireWet throws out the food of a campfire that water reached; nil for none.
 	campfireWet CampfireWetFunc
+	// burned is told of blocks fire burns away; nil for none.
+	burned BurnFunc
 	rules       atomic.Pointer[Rules]
 	// rain says where it rains; nil for never.
 	rain atomic.Pointer[weather.Ticker]

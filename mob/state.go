@@ -32,6 +32,7 @@ func (m *Mob) readStates(c component.Context, comps definition.Group) {
 			},
 			HasFamily:    func(a behavior.Actor, f string) bool { return slices.Contains(families(a), f) },
 			BlockMatches: m.blockMatches,
+			Crops:        crops{m},
 			Trace:        m.trace,
 		}
 	}
@@ -45,6 +46,7 @@ func (m *Mob) readStates(c component.Context, comps definition.Group) {
 	m.stateComps = maps.Clone(comps)
 	m.buildItems()
 	m.applySaved()
+	m.applyPendingHome()
 }
 
 // stateTick runs the state components and burning, and reports whether the mob despawned.

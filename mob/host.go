@@ -35,10 +35,16 @@ func (m *Mob) Respond(r definition.Response, _ definition.Tester) {
 	m.rt.Log.Debug("mob event response not run", "type", m.typ, "response", r.Name)
 }
 
-// Trigger runs an event on another subject. Only self is hooked up so far.
+// Trigger runs an event on another subject: self, and the block subject (the engine runs it
+// on the block at Apply, BlockEventEnv). The other subjects are not hooked up yet.
 func (m *Mob) Trigger(t *definition.Trigger, ctx definition.Tester, g *definition.Guard) {
-	if t.Target == definition.SubjectSelf {
+	switch t.Target {
+	case definition.SubjectSelf:
 		m.inst.Trigger(t.Event, ctx, g)
+	case definition.SubjectBlock:
+		if c, ok := ctx.(tester); ok && c.hasPos {
+			m.do(op{kind: opBlockEvent, pos: c.pos, name: t.Event})
+		}
 	}
 }
 

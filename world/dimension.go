@@ -185,7 +185,7 @@ type Dimension struct {
 	// entityLoader turns saved entities into live ones.
 	entityLoader atomic.Pointer[EntityLoader]
 	// blockEntities makes block entities; listenerStates marks the states whose block entity
-	// hears game events, made with it.
+	// hears game events or is a GeneratedBlockEntity, made with it.
 	blockEntities  atomic.Pointer[BlockEntities]
 	listenerStates atomic.Pointer[[]bool]
 	// tickObserver is SetTickObserver's function.

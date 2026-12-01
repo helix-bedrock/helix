@@ -101,6 +101,7 @@ func (o *Mob) saveEntity(e *world.Entity) (chunk.Entity, bool) {
 	o.saveBreeding(data)
 	o.saveTrades(data)
 	o.saveDweller(data)
+	o.saveHome(data)
 	if o.stand != nil {
 		o.saveArmorStand(data)
 	}
@@ -286,13 +287,25 @@ func (o *Mob) saveAttributes(prev any) []any {
 // loadMob brings back a saved mob of a type the mob runtime runs. False leaves the data in
 // the chunk for a later run that knows the type.
 func (s *Host) loadMob(r *world.Region, at mcdb.ChunkPos, saved chunk.Entity, typ string) bool {
-	pos, ok := floats(saved.Data["Pos"])
-	if !ok || len(pos) != 3 {
-		return false
-	}
 	if dead, _ := saved.Data[mobKeyDead].(uint8); dead != 0 {
 		// BDS drops a dead actor's save: nothing comes back.
 		return true
+	}
+	o, feet, rot, ok := s.restoreMob(saved, typ)
+	if !ok {
+		return false
+	}
+	o.entity = r.AddLoadedEntity(at, o.config(feet, rot))
+	return true
+}
+
+// restoreMob makes a saved mob of a type the mob runtime runs, not yet in the world, with
+// where its feet are and how it faces. False when the save has no position or the type is
+// unknown.
+func (s *Host) restoreMob(saved chunk.Entity, typ string) (*Mob, mgl32.Vec3, world.Rotation, bool) {
+	pos, ok := floats(saved.Data["Pos"])
+	if !ok || len(pos) != 3 {
+		return nil, mgl32.Vec3{}, world.Rotation{}, false
 	}
 	var yaw, pitch float32
 	if v, isList := floats(saved.Data["Rotation"]); isList && len(v) == 2 {
@@ -301,7 +314,7 @@ func (s *Host) loadMob(r *world.Region, at mcdb.ChunkPos, saved chunk.Entity, ty
 	feet := mgl32.Vec3{pos[0], pos[1], pos[2]}
 	o, ok := s.newMobID(saved.ID, typ, feet, yaw, definition.InitLoaded, "")
 	if !ok {
-		return false
+		return nil, mgl32.Vec3{}, world.Rotation{}, false
 	}
 	o.saved = maps.Clone(saved.Data)
 	o.m.Restore(restoreBucketData(saved.Data))
@@ -367,8 +380,8 @@ func (s *Host) loadMob(r *world.Region, at mcdb.ChunkPos, saved chunk.Entity, ty
 	rot := world.Rotation{Yaw: yaw, Pitch: pitch, HeadYaw: yaw}
 	o.moves.start(feet, rot, actorMoveDropped, actorMoveFar)
 	o.moves.head = true
-	o.entity = r.AddLoadedEntity(at, o.config(feet, rot))
-	return true
+	o.loadHome(saved.Data)
+	return o, feet, rot, true
 }
 
 // loadEquipment puts back the saved hands and armour.
@@ -720,4 +733,33 @@ func savedAbsorption(list any) float32 {
 		}
 	}
 	return 0
+}
+
+// The minecraft:home save keys: HomePos, three floats read back floored, and HomeDimensionId.
+const (
+	mobKeyHomePos = "HomePos"
+	mobKeyHomeDim = "HomeDimensionId"
+)
+
+// saveHome writes the mob's home, as BDS saves minecraft:home: a bee keeps its hive.
+func (o *Mob) saveHome(data map[string]any) {
+	p, dim, ok := o.m.HomeAt()
+	if !ok {
+		delete(data, mobKeyHomePos)
+		delete(data, mobKeyHomeDim)
+		return
+	}
+	data[mobKeyHomePos] = []float32{float32(p.X), float32(p.Y), float32(p.Z)}
+	data[mobKeyHomeDim] = int32(dim) //nolint:gosec // dimension IDs are small
+}
+
+// loadHome reads the home back, the position floored as BDS reads it.
+func (o *Mob) loadHome(data map[string]any) {
+	v, ok := floats(data[mobKeyHomePos])
+	if !ok || len(v) != 3 {
+		return
+	}
+	dim, _ := data[mobKeyHomeDim].(int32)
+	floor := func(f float32) int32 { return int32(math.Floor(float64(f))) }
+	o.m.SetHomeAt(behavior.Pos{X: floor(v[0]), Y: floor(v[1]), Z: floor(v[2])}, int(dim))
 }

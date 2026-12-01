@@ -267,6 +267,7 @@ func (s *Server) vanillaTicker(doFireTick bool) (*circuit.Ticker, error) {
 	rules := fire.Rules{DoFireTick: doFireTick, TNTExplodes: s.level.TNTExplodes, Difficulty: s.level.Difficulty}
 	s.fire = fire.NewTicker(s.reg, attached, rules, s.primeTNT, s.farm)
 	s.fire.SetCampfireWet(s.campfireWet)
+	s.fire.SetBurn(s.blockBurned)
 	s.falling = falls
 
 	dripping := drip.NewTicker(s.reg.Blocks, serverCauldrons{s}, serverDripstone{s: s, attached: attached}, s.fire)
@@ -452,6 +453,13 @@ func (s *Server) PlayerStore() mcdb.PlayerStore { return s.playerStore }
 func (s *Server) primeTNT(r *world.Region, pos cube.Pos) {
 	if host := s.players.Load(); host != nil {
 		host.PrimeBlock(r, pos, nil)
+	}
+}
+
+// blockBurned lets the bees out of a hive fire is burning.
+func (s *Server) blockBurned(r *world.Region, pos cube.Pos, block uint32) {
+	if host := s.players.Load(); host != nil {
+		host.BlockBurning(r, pos, block)
 	}
 }
 

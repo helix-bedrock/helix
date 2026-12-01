@@ -219,11 +219,18 @@ func (t tester) blockTest(test *definition.Test) (pass, resolved bool) {
 	if !t.hasPos || r == nil {
 		return false, false
 	}
-	if test.Name != "is_block" {
-		return false, true
+	at := cube.Pos{int(t.pos.X), int(t.pos.Y), int(t.pos.Z)}
+	switch test.Name {
+	case "is_block":
+		id, _ := r.Block(at, 0)
+		return definition.CompareBool(test.Operator, t.m.rt.Blocks.reg.Name(id) == ns(rawString(test.Value)), true), true
+	case "is_waterlogged":
+		// Water in the block's second layer, as BDS's.
+		id, ok := r.Block(at, 1)
+		wet := ok && t.m.rt.Blocks.reg.Properties(id).Material == materialWater
+		return definition.CompareBool(test.Operator, wet, rawBool(test.Value, true)), true
 	}
-	id, _ := r.Block(cube.Pos{int(t.pos.X), int(t.pos.Y), int(t.pos.Z)}, 0)
-	return definition.CompareBool(test.Operator, t.m.rt.Blocks.reg.Name(id) == ns(rawString(test.Value)), true), true
+	return false, true
 }
 
 // equipped is has_equipment and has_equipment_tag: an item (or an item with the tag) in the

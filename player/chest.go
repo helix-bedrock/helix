@@ -313,128 +313,103 @@ type chestEntities struct {
 	s *Host
 }
 
-// New returns a new chest for a chest block.
+// New returns a new block entity for the block, nil for a block without one.
 func (e chestEntities) New(block uint32) world.BlockEntity {
-	if e.s.reg.Blocks.Name(block) == jukeboxBlock {
+	name := e.s.reg.Blocks.Name(block)
+	switch name {
+	case jukeboxBlock:
 		return &jukeboxEntity{s: e.s}
-	}
-	if isCampfireName(e.s.reg.Blocks.Name(block)) {
-		return &Campfire{s: e.s}
-	}
-	if isShelfBlock(e.s.reg.Blocks.Name(block)) {
-		return &Shelf{s: e.s}
-	}
-	if e.s.reg.Blocks.Name(block) == nameChiseledBookshelf {
+	case nameChiseledBookshelf:
 		return &Bookshelf{s: e.s}
-	}
-	if e.s.reg.Blocks.Name(block) == lecternBlock {
+	case lecternBlock:
 		return &Lectern{s: e.s}
-	}
-	if e.s.reg.Blocks.Name(block) == nameBeacon {
+	case nameBeacon:
 		return &Beacon{s: e.s}
-	}
-	if e.s.reg.Blocks.Name(block) == nameCauldron {
+	case nameCauldron:
 		return e.s.newCauldron()
-	}
-	switch e.s.reg.Blocks.Name(block) {
 	case flowerPotBlock:
 		return &FlowerPot{s: e.s}
 	case decoratedPotBlock:
 		return e.s.newDecoratedPot()
-	}
-	if isBrushable(e.s.reg.Blocks.Name(block)) {
-		return e.s.newBrushable()
-	}
-	switch e.s.reg.Blocks.Name(block) {
 	case sculkSensorBlock, calibratedBlock:
-		return e.s.newSculkSensor(e.s.reg.Blocks.Name(block) == calibratedBlock)
+		return e.s.newSculkSensor(name == calibratedBlock)
 	case sculkShriekerBlock:
 		return &SculkShrieker{s: e.s, l: vibrationListener{rng: shriekerRange}}
-	}
-	if e.s.reg.Blocks.Name(block) == enchantingTable {
+	case enchantingTable:
 		return &enchantTableEntity{}
-	}
-	if e.s.reg.Blocks.Name(block) == mobSpawnerBlock {
+	case mobSpawnerBlock:
 		return e.s.newSpawner()
-	}
-	if e.s.reg.Blocks.Name(block) == blockuse.Bed {
+	case blockuse.Bed:
 		return newBedEntity()
 	}
-	if isBannerBlock(e.s.reg.Blocks.Name(block)) {
+	switch {
+	case isCampfireName(name):
+		return &Campfire{s: e.s}
+	case isHiveName(name):
+		return &Beehive{s: e.s, spawnBees: true}
+	case isShelfBlock(name):
+		return &Shelf{s: e.s}
+	case isBrushable(name):
+		return e.s.newBrushable()
+	case isBannerBlock(name):
 		return &bannerEntity{}
-	}
-	if name := e.s.reg.Blocks.Name(block); isFrameBlock(name) {
+	case isFrameBlock(name):
 		return e.s.newFrame(name == glowFrameBlock)
-	}
-	if name := e.s.reg.Blocks.Name(block); isSignBlock(name) {
+	case isSignBlock(name):
 		return newSignEntity(isHangingSignName(name))
 	}
 	t := e.s.chests
 	if int(block) >= len(t.kind) || t.kind[block] == chestNone {
 		return nil
 	}
-	if spec := machineSpecs[e.s.reg.Blocks.Name(block)]; spec != nil {
+	if spec := machineSpecs[name]; spec != nil {
 		return e.s.newMachine(cube.Pos{}, spec)
 	}
 	return &Chest{s: e.s, lead: true, ender: t.kind[block] == chestEnder, shulker: t.kind[block] == chestShulker, facing: shulkerDefaultFacing}
 }
 
-// Load brings back a chest as BDS loads one. A follower waits for its lead's tick
-// to link them; only the lead reads the partner's position.
+// Load brings back a saved block entity by its id; a chest as BDS loads one. A follower
+// waits for its lead's tick to link them; only the lead reads the partner's position.
 func (e chestEntities) Load(pos cube.Pos, saved map[string]any) (world.BlockEntity, bool) {
 	id, _ := saved["id"].(string)
-	if id == jukeboxEntityID {
-		return e.s.loadJukebox(saved), true
-	}
-	if id == bedEntityID {
-		return loadBed(saved), true
-	}
-	if id == spawnerEntityID {
-		return e.s.loadSpawner(saved), true
-	}
-	if id == campfireEntityID {
-		return e.s.loadCampfire(saved), true
-	}
-	if id == shelfEntityID {
-		return e.s.loadShelf(saved), true
-	}
-	if id == bookshelfEntityID {
-		return e.s.loadBookshelf(saved), true
-	}
-	if id == lecternEntityID {
-		return e.s.loadLectern(saved), true
-	}
-	if id == beaconEntityID {
-		return e.s.loadBeacon(saved), true
-	}
-	if id == cauldronEntityID {
-		return e.s.loadCauldron(saved), true
-	}
 	switch id {
+	case jukeboxEntityID:
+		return e.s.loadJukebox(saved), true
+	case bedEntityID:
+		return loadBed(saved), true
+	case spawnerEntityID:
+		return e.s.loadSpawner(saved), true
+	case campfireEntityID:
+		return e.s.loadCampfire(saved), true
+	case beehiveEntityID:
+		return e.s.loadBeehive(saved), true
+	case shelfEntityID:
+		return e.s.loadShelf(saved), true
+	case bookshelfEntityID:
+		return e.s.loadBookshelf(saved), true
+	case lecternEntityID:
+		return e.s.loadLectern(saved), true
+	case beaconEntityID:
+		return e.s.loadBeacon(saved), true
+	case cauldronEntityID:
+		return e.s.loadCauldron(saved), true
 	case flowerPotEntityID:
 		return e.s.loadFlowerPot(saved), true
 	case decoratedPotEntityID:
 		return e.s.loadDecoratedPot(saved), true
-	}
-	if id == brushableEntityID {
+	case brushableEntityID:
 		return e.s.loadBrushable(saved), true
-	}
-	switch id {
 	case sculkSensorID, calibratedSensorID:
 		return e.s.loadSculkSensor(saved, id == calibratedSensorID), true
 	case sculkShriekerID:
 		return e.s.loadShrieker(saved), true
-	}
-	if id == bannerEntityID {
+	case bannerEntityID:
 		return e.s.loadBanner(saved), true
-	}
-	if id == frameEntityID || id == glowFrameEntityID {
+	case frameEntityID, glowFrameEntityID:
 		return e.s.loadFrame(saved, id == glowFrameEntityID), true
-	}
-	if id == signEntityID || id == hangingSignEntityID {
+	case signEntityID, hangingSignEntityID:
 		return loadSign(saved), true
-	}
-	if id == enchantTableEntityID {
+	case enchantTableEntityID:
 		return &enchantTableEntity{saved: maps.Clone(saved)}, true
 	}
 	if spec := machineByID(id); spec != nil {
