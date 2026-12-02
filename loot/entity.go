@@ -241,6 +241,7 @@ func (t *EntityTables) entry(e *entry, c *EntityContext, dst []Drop, depth int) 
 		for i := range e.Functions {
 			e.Functions[i].apply(&d, c)
 		}
+		d.rename()
 		if d.Count > 0 {
 			dst = append(dst, d)
 			gave = true
