@@ -40,10 +40,11 @@ tick on many cores at once, so large servers stay smooth.
 ## Quick Start
 
 ```bash
-go run ./cmd/helix
+go run ./command/cmd/helix
 ```
 
-The server opens the world in `worlds/Bedrock level` (BDS's layout). Add `-testcmds` for stand-in
+Settings are in `server.properties`, written with the defaults if missing. The server opens the world
+in `worlds/Bedrock level`. Add `-testcmds` for stand-in
 commands while real ones are built: `/gamemode`, `/damageitem` (wear the held item, to try repairs),
 `/enchanttest`, `/tune` and more.
 
