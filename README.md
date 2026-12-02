@@ -59,7 +59,7 @@ commands while real ones are built: `/gamemode`, `/damageitem` (wear the held it
 - **The server decides:** items, inventories and craft results are held and worked out by the server.
   What a client sends is checked against that and never kept.
 - **Multi-core:** regions tick in parallel and merge and split as players move.
-- **BDS worlds:** opens and saves worlds in BDS's own format, so they move between Helix and BDS.
+- **BDS worlds:** converted on start (the original is kept) and exported back with `-export-bds`.
 
 ## Roadmap
 
@@ -70,6 +70,8 @@ Helix is **in early development and not ready for real servers yet**. The road t
 3. ⬜ Plugin API and custom content (2027 to 2028).
 4. ⬜ Testing on real servers, then a stable release (around 2028).
 
+Our **main focus right now** is adding every entity in the game and a fully working entity AI system.
+
 As a rough estimate, Helix is **about 60% of the way to a stable release**.
 
 These lists only cover what we know about: there are surely mechanics we have not found yet that still need to be added.
@@ -78,7 +80,7 @@ We are **actively looking for contributors**. If you know Go or Minecraft's mech
 [Contributing](#contributing).
 
 Live progress, by feature: [helixbedrock.com/progress](https://helixbedrock.com/progress/). Engine
-notes with API names: [STATUS.md](STATUS.md). Updated 2026-11-18.
+notes with API names: [STATUS.md](STATUS.md). Updated 2026-12-02.
 
 | Part | State |
 |---|---|
@@ -91,11 +93,11 @@ notes with API names: [STATUS.md](STATUS.md). Updated 2026-11-18.
 | Inventory, containers, crafting, smithing, enchanting, anvils | ✅ works in game |
 | Redstone ([redstone](https://github.com/helix-bedrock/redstone)), pistons, observers, TNT, rails and minecarts | ✅ works in game |
 | Farming, plants, falling blocks, fire, fishing, bundles, fireworks | ✅ works in game |
-| Mobs ([entity](https://github.com/helix-bedrock/entity)): spawning, fighting, equipment, drops | 🟡 works in game; behaviour still being checked against BDS |
-| Potions, effects, brewing, crossbows, tridents, mace, breeding, leads, spawners, armour stands | 🧪 built, being tested in game |
-| Villages and trading, riding and taming, mob effects, maps, beacons, cauldrons, sculk sensors | 🧪 built, being tested in game |
-| Command system, selectors, `/give`, `/summon`, `/teleport`, `/kill`, `/effect` | 🟡 works; most vanilla commands still to add |
-| Raids, Ender Dragon, Wither, structure loot | ⬜ not started |
+| Mobs ([entity](https://github.com/helix-bedrock/entity)): spawning, fighting, equipment, drops | 🟡 works in game; **main focus now**, checked against BDS one mob at a time |
+| Potions, tipped arrows, effects, brewing, crossbows, tridents, mace, spears, breeding, leads, spawners, armour stands | 🧪 built, being tested in game |
+| Villages and trading, riding and taming, mob effects, maps, beacons, cauldrons, sculk sensors, beehives, curing villagers, golem building, structure loot | 🧪 built, being tested in game |
+| Command system, selectors, `/give`, `/summon`, `/teleport`, `/kill`, `/effect`, `/difficulty`, `/msg` | 🟡 works; most vanilla commands still to add |
+| Raids, Ender Dragon, Wither | ⬜ not started |
 | Load testing (400 players in one region, heavy redstone, mass entities) | 🟡 test harness and scenarios built; bot players next |
 | Plugin API (WASM plugins, sandbox, custom content) | ⬜ not started |
 
