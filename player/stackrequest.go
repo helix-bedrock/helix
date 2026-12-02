@@ -51,6 +51,8 @@ type requestState struct {
 		slots map[[2]byte]int32
 	}
 	next int
+	// legacy are the slots' names from legacy transactions.
+	legacy legacySlots
 	// current is the running request's ID.
 	current int32
 	// drops are what the running request dropped, spawned only if all of it
@@ -499,7 +501,11 @@ func (p *Player) validate(info protocol.StackRequestSlotInfo, needItem bool) (sl
 	}
 	if want < 0 {
 		var found bool
-		want, found = p.requests.assigned(want, info.Container.ContainerID, info.Slot)
+		if isLegacyRequest(want) {
+			want, found = p.requests.legacy.resolve(want, r.kind, r.slot)
+		} else {
+			want, found = p.requests.assigned(want, info.Container.ContainerID, info.Slot)
+		}
 		if !found {
 			return r, false
 		}

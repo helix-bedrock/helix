@@ -52,6 +52,7 @@ type PlaceFunc func(pl *Placement) bool
 // handleInventoryTransaction handles the legacy drop, item use on a block or in
 // the air, using an item on an entity and letting an item go.
 func handleInventoryTransaction(p *Player, pk *packet.InventoryTransaction) {
+	defer p.keepLegacySlots(pk)
 	switch d := pk.TransactionData.(type) {
 	case *protocol.NormalTransactionData:
 		p.handleNormalTransaction(pk.Actions)

@@ -38,6 +38,8 @@ type windowState struct {
 	horse  *Mob
 	// openTicks is how many server ticks the window has been open, up to takeOpenTicks.
 	openTicks int32
+	// window is the open window's ContainerOpen type, for has_container_open.
+	window byte
 }
 
 // nextID moves to the next window ID.
@@ -133,7 +135,7 @@ func (p *Player) showWindowThen(r *world.Region, o *windowOpening, after func())
 	w := &p.window
 	w.nextID()
 	w.open, w.kind, w.inv, w.pos, w.cart, w.boat = true, o.kind, o.inv, o.pos, o.cart, o.boat
-	w.openTicks = 0
+	w.openTicks, w.window = 0, o.window
 	if r != nil {
 		w.dim = r.Dimension()
 	}

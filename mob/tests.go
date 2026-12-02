@@ -25,6 +25,9 @@ type PlayerInfo interface {
 	Sneaking() bool
 	// Sprinting reports the player sprinting.
 	Sprinting() bool
+	// ContainerOpen reports that the player has a plain container window (a chest's
+	// type) open, for has_container_open.
+	ContainerOpen() bool
 	// HasAbility reports one of the player's abilities by its filter name (instabuild,
 	// invulnerable, flying, mayfly and the rest).
 	HasAbility(name string) bool
@@ -60,6 +63,9 @@ func (t tester) more(test *definition.Test, a behavior.Actor, m *Mob, s *Snapsho
 	p, _ := a.(PlayerInfo)
 	env, r := t.m.rt.Env, t.m.v.r
 	switch test.Name {
+	case "has_container_open":
+		// BDS 1.26.60: only a player can have one open.
+		return definition.CompareBool(op, p != nil && p.ContainerOpen(), rawBool(test.Value, true)), true
 	case "has_equipment":
 		if m != nil && domainOr(test, "any") == domainInventory {
 			return definition.CompareBool(op, m.inventoryHas(rawString(test.Value), false), true), true
@@ -111,7 +117,7 @@ func (t tester) more(test *definition.Test, a behavior.Actor, m *Mob, s *Snapsho
 		return definition.CompareBool(op, t.damagedEquipment(test, mobEquip(m, s)), true), true
 	case "is_riding_self", "is_vehicle_family", "is_controlling_passenger_family", "in_caravan", "is_leashed_to",
 		"has_nametag", "is_avoiding_mobs",
-		"has_same_equipment_in_slot_as", "has_trade_supply", "has_container_open":
+		"has_same_equipment_in_slot_as", "has_trade_supply":
 		// Nothing a mob or player can have yet: riding, leashes, owners, effects, name tags,
 		// and trades are not hooked up.
 		return definition.CompareBool(op, false, rawBool(test.Value, true)), true

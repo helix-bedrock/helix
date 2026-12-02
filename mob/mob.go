@@ -307,8 +307,13 @@ type Mob struct {
 	hasItems bool
 	inv      inventory
 	// love is the make_love state (love.go).
-	love                    love
-	equipState              behavior.EquipState
+	love       love
+	equipState behavior.EquipState
+	// admireState and barterState are minecraft:admire_item's and minecraft:barter's
+	// state (barter.go); barterLoot is the one item BarterLoot gives.
+	admireState             behavior.AdmireState
+	barterState             behavior.BarterState
+	barterLoot              [1]behavior.Item
 	canPickUp, canPickUpSet bool
 	charged                 bool
 	chargeAmount            int8
@@ -636,8 +641,22 @@ func (m *Mob) Tick() {
 	}
 	m.tickAI = false
 	m.thinking = true
+	m.angryTick()
 	m.think()
 	m.thinking = false
+}
+
+// angryTick runs minecraft:angry after the goals, where BDS 1.26.60's angry system runs: a
+// target a goal just picked (on_target_acquired adding the angry group) that angry's filters
+// reject is dropped in the same tick, so the clients never see it. The group a goal's event
+// added is built first.
+func (m *Mob) angryTick() {
+	if m.inst.Changed() {
+		m.refresh()
+	}
+	if m.states != nil {
+		m.states.TickAngry(&m.stateEnv)
+	}
 }
 
 // move is TickPhysics' work; it leaves tickAI set when the AI half should run.
@@ -741,7 +760,7 @@ func (m *Mob) rebuild(comps definition.Group) {
 	m.readNavigation(order, comps)
 	m.readMovement(order, comps)
 	m.readJump(comps)
-	ctx := component.Context{World: goalWorld{&m.v}, Mob: m, Resolver: resolver{m}}
+	ctx := component.Context{World: goalWorld{&m.v}, Mob: m, Resolver: resolver{m}, Readded: m.inst.Readded}
 	m.readStates(ctx, comps)
 	m.readPathSettings()
 	m.readDynamicJump()

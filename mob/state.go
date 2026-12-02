@@ -22,7 +22,8 @@ import (
 // (FireTicks, SetFireTicks).
 
 // readStates builds the state components from the definition. A component whose JSON did not
-// change keeps its state.
+// change keeps its state, unless an event added its group again (c.Readded), which starts it
+// afresh as BDS does.
 func (m *Mob) readStates(c component.Context, comps definition.Group) {
 	if m.stateEnv.Self == nil {
 		m.stateEnv = state.Env{
@@ -64,7 +65,7 @@ func (m *Mob) stateTick() bool {
 		m.states.Genetics.FireEvents(&m.stateEnv)
 	}
 	if m.states != nil {
-		if m.states.Tick(&m.stateEnv, state.TickInput{Chunks: despawnChunks{m}, LeashChunks: despawnChunks{m}, Actions: stateActions{m}}) && !m.transforming {
+		if m.states.Tick(&m.stateEnv, state.TickInput{Chunks: despawnChunks{m}, LeashChunks: despawnChunks{m}, Actions: stateActions{m}, CelebrationSound: true, AngryAfterGoals: true}) && !m.transforming {
 			// Making the new entity is the engine's (TransformHooks), at Apply. Asked once:
 			// the engine removes the mob, or leaves it if it cannot make the new one.
 			m.transforming = true

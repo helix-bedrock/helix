@@ -23,7 +23,7 @@ import (
 // as a bucket fills (takeFilled); how BDS's interaction hands it over was not read.
 //
 // Done of the item work: hurt_item, use_item, transform_to_item, spawn_items, play_sounds,
-// swing, health_amount, equip_item_slot and drop_item_slot (an inventory slot number or an equipment
+// swing, health_amount, admire, barter, equip_item_slot and drop_item_slot (an inventory slot number or an equipment
 // slot such as "slot.armor.body", where wolf armour goes) and repair_entity_item. Not done: add_items,
 // particles, vibration (game events) and interact_text.
 //
@@ -36,6 +36,10 @@ import (
 // interaction is the item work of one minecraft:interact interaction.
 type interaction struct {
 	UseItem bool `json:"use_item"`
+	// Admire and Barter hand the held item to the mob's admire_item and barter
+	// (barter.go).
+	Admire bool `json:"admire"`
+	Barter bool `json:"barter"`
 	// HealthAmount heals the mob (an iron ingot repairs an iron golem by 25).
 	HealthAmount float32 `json:"health_amount"`
 	// TransformToItem is what the used item becomes, as "name:aux".
@@ -112,10 +116,19 @@ func (p *Player) interactMob(o *Mob, d *protocol.UseItemOnEntityTransactionData)
 // (mobdye.go): bucketable, tameable, trusting,
 // ageable, healable and breedable, bribeable, leashable, nameable, spawn egg, tamemount, rideable,
 // sittable, trading, giveable, then the open inventory. The first that applies wins.
+// Piglins and piglin brutes, as BDS, offer only the components' interactions: no dye
+// before them and no open inventory after them, though their inventory is not private.
 func (p *Player) mobInteractions(r *world.Region, o *Mob) {
-	_ = p.dyeMob(o) || p.bucketMob(r, o) || p.tameMob(o) || p.trustMob(o) || p.feedMob(o) || p.bribeMob(o) ||
+	piglin := componentsOnly(o.m.Type())
+	_ = (!piglin && p.dyeMob(o)) || p.bucketMob(r, o) || p.tameMob(o) || p.trustMob(o) || p.feedMob(o) || p.bribeMob(o) ||
 		p.leashMob(o) || p.leashToMob(o) || p.nameMob(o) || p.eggOnMob(o) || p.feedMount(o) || p.mountMob(o) || p.sitMob(o) ||
-		p.openTrade(r, o) || p.giveMob(o) || p.mayOpenMob(o)
+		p.openTrade(r, o) || p.giveMob(o) || (!piglin && p.mayOpenMob(o))
+}
+
+// componentsOnly reports the mob types whose right-click offers nothing but the
+// components' interactions, matching BDS: piglins and piglin brutes.
+func componentsOnly(typ string) bool {
+	return typ == "minecraft:piglin" || typ == "minecraft:piglin_brute"
 }
 
 // runInteraction does the item work of a minecraft:interact that applied: spawn_items,
@@ -134,6 +147,7 @@ func (p *Player) runInteraction(r *world.Region, o *Mob, it interaction) {
 	if it.HurtItem > 0 && !p.creative() {
 		p.hurtHeld(it.HurtItem)
 	}
+	p.handOver(o, it)
 	switch name, ok := itemByAux(it.TransformToItem); {
 	case p.equipInteractSlot(o, it):
 	case it.TransformToItem != "" && ok:

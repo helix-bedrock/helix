@@ -77,6 +77,7 @@ func (m *Mob) buildItems() {
 	if s.EquipItem != nil {
 		m.items.Equip = &m.equipState
 	}
+	m.buildBarter()
 }
 
 // rollPickUp matches BDS's spawn roll: once in the mob's life,
@@ -152,7 +153,7 @@ func (m *Mob) HasShareables() bool { return m.hasItems && m.items.HasShareables(
 // CanStoreHand reports an inventory with room for the item in the hand.
 func (m *Mob) CanStoreHand() bool { return m.hasItems && m.items.CanStoreHand() }
 
-// Admiring is minecraft:admire_item's admiring flag; Helix has no admire_item yet.
+// Admiring is minecraft:admire_item's admiring flag.
 func (m *Mob) Admiring() bool { return m.hasItems && m.items.Admiring() }
 
 // PickupWanted is pickup_items' test of one item entity.

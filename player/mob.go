@@ -476,6 +476,9 @@ func (m *Mob) hurtWith(amount float32, by behavior.ID, cause DamageCause, ignore
 		// BDS 1.26.60's death drops the inventory first, then the equipment and loot.
 		m.dropInventoryOnDeath(r)
 		m.dropOnDeath(r)
+		if k := m.killerMob(r); k != nil {
+			k.CelebrateKill(r, m.m)
+		}
 	}
 	return dealt
 }

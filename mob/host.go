@@ -187,9 +187,9 @@ func (t tester) Test(test *definition.Test) (pass, resolved bool) {
 			comps = m.inst.Components()
 		case s != nil:
 			comps = s.comps
-		default:
-			return false, true
 		}
+		// An actor with no mob definition here (a player) has none of these components: nil
+		// map, so "not" passes. Matters for piglins, whose angry filters test the target.
 		_, has := comps[ns(rawString(test.Value))]
 		return definition.CompareBool(test.Operator, has, rawBool(test.Value, true)), true
 	case "in_water":

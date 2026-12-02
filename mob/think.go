@@ -87,6 +87,8 @@ const (
 	opFeed
 	opBlockEvent
 	opGrowCrop
+	opBarterLoot
+	opBarterDone
 )
 
 // ShowHooks is what an engine that shows a mob's hand item for trade_interest implements on
@@ -268,6 +270,8 @@ func (m *Mob) run(o op) {
 		env.LevelEventData(r, o.n, o.at, int32(o.amount))
 	case opSetSlot, opDropItem, opPickUp, opTakeOne, opThrowItem:
 		m.runItemOp(r, &o)
+	case opBarterLoot, opBarterDone:
+		m.runBarterOp(&o)
 	case opSonicHit, opKnockback, opLevelEventXYZ:
 		m.runWardenOp(&o)
 	case opJoinCaravan, opLeaveCaravan:

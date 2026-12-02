@@ -3,6 +3,8 @@ package player
 import (
 	"strings"
 
+	"github.com/helix-bedrock/protocol"
+
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 )
@@ -92,6 +94,14 @@ func (s *Host) GameRule(name string) (value, ok bool) {
 
 func (a playerActor) Sneaking() bool  { return a.p.Moving(MoveSneaking) }
 func (a playerActor) Sprinting() bool { return a.p.Moving(MoveSprinting) }
+
+// ContainerOpen answers has_container_open as BDS 1.26.60: a window of the plain
+// container type (chests, barrels, shulker boxes, ender chests, chest carts and boats) is
+// open.
+func (a playerActor) ContainerOpen() bool {
+	w := &a.p.window
+	return w.open && w.window == byte(protocol.ContainerTypeContainer)
+}
 
 // HasAbility answers the ability names BDS's has_ability test takes.
 func (a playerActor) HasAbility(name string) bool {
