@@ -318,12 +318,17 @@ func (inv *Inventory) sendSlots(p *Player, slots []int, now bool) {
 		return
 	}
 	items := make([]ItemStack, len(slots))
+	storage := false
 	for i, slot := range slots {
+		storage = inv.numberStorage(slot) || storage
 		items[i] = inv.Item(slot)
 	}
 	items = inv.viewFor(p, slots, items)
 	for i, slot := range slots {
 		p.send(slotPacket(inv.s.reg, window, slot, items[i], inv.kind.own()))
+	}
+	if storage && !inv.kind.own() {
+		p.syncStorage()
 	}
 	if now {
 		p.flushNow()
@@ -336,6 +341,10 @@ func (inv *Inventory) sendAll(p *Player, now bool) {
 	if !ok {
 		return
 	}
+	storage := false
+	for i := range inv.Size() {
+		storage = inv.numberStorage(i) || storage
+	}
 	items := inv.Items()
 	if inv.viewed() {
 		slots := make([]int, len(items))
@@ -345,6 +354,9 @@ func (inv *Inventory) sendAll(p *Player, now bool) {
 		items = inv.viewFor(p, slots, items)
 	}
 	p.send(contentPacket(inv.s.reg, window, items, inv.kind.own()))
+	if storage && !inv.kind.own() {
+		p.syncStorage()
+	}
 	if now {
 		p.flushNow()
 	}

@@ -19,7 +19,8 @@ import (
 //
 // What one holds lives in its stack (ItemStack.stored), so it moves, drops, saves and is
 // worked on by requests with the stack. The client names one by its dynamic container ID
-// (BDS's "bundle_id" tag), which the server gives it once it is in a player's slots.
+// (BDS's "bundle_id" tag), which the server gives it once it is in a player's slots or in a
+// container a player opens.
 const (
 	// storedContentTag and storedWeightTag are how BDS saves what a storage item holds
 	// and its weight in the item's tag; storageIDTag is the ID tag the client gets
@@ -374,7 +375,60 @@ func (p *Player) storageStack(r slotRef) ItemStack {
 	return owner.stored[r.slot]
 }
 
-// syncStorage gives storage items in the player's own slots their dynamic container IDs
+// storageItem reports whether s is a storage item.
+func (s *Host) storageItem(st ItemStack) bool {
+	if st.Empty() {
+		return false
+	}
+	t, ok := s.reg.Items.ByName(st.Name)
+	return ok && t.Storage != nil
+}
+
+// numberStorage gives a storage item its dynamic container ID, and what it holds (loaded
+// without one) stack IDs, as the client can only move stacks it can name. It reports
+// whether the item had no container ID yet.
+func (s *Host) numberStorage(st *ItemStack) bool {
+	if !s.storageItem(*st) {
+		return false
+	}
+	if slices.ContainsFunc(st.stored, func(it ItemStack) bool { return !it.Empty() && it.netID == 0 }) {
+		// A new slice: stored is never changed in place.
+		st.stored = slices.Clone(st.stored)
+		for i := range st.stored {
+			if it := &st.stored[i]; !it.Empty() && it.netID == 0 {
+				it.netID = s.nextStackID()
+			}
+		}
+	}
+	if st.storageID != 0 {
+		return false
+	}
+	st.storageID = s.storageIDs.Add(1)
+	return true
+}
+
+// numberStorage numbers the storage item in a slot about to be sent, and reports whether
+// there is one.
+func (inv *Inventory) numberStorage(slot int) bool {
+	s := inv.at(slot)
+	if s == nil || !inv.s.storageItem(*s) {
+		return false
+	}
+	inv.s.numberStorage(s)
+	return true
+}
+
+// sameHolding reports whether two states of a slot are the same stack, unchanged, what a
+// storage item holds included: filling a bundle changes neither its ID nor its count.
+// Contents are never changed in place, so the same slice is the same contents.
+func sameHolding(a, b ItemStack) bool {
+	if a.netID != b.netID || a.Count != b.Count || len(a.stored) != len(b.stored) {
+		return false
+	}
+	return len(a.stored) == 0 || &a.stored[0] == &b.stored[0]
+}
+
+// syncStorage gives storage items in the player's own slots and its open window their dynamic container IDs
 // and sends the client what they hold, as BDS's per-player DynamicContainerTracker: all
 // slots once (InventoryContent in window 125), then each slot that changes
 // (InventorySlot), each naming the container (63 and the ID) and the storage item.
@@ -382,7 +436,7 @@ func (p *Player) syncStorage() {
 	reg := p.s.reg
 	invs := p.inventories()
 	var seen []int32
-	for _, inv := range []*Inventory{invs.main, invs.armour, invs.offhand, invs.ui} {
+	for _, inv := range []*Inventory{invs.main, invs.armour, invs.offhand, invs.ui, p.window.inv} {
 		for i := range inv.Size() {
 			s := inv.at(i)
 			if s == nil || s.Empty() {
@@ -392,9 +446,10 @@ func (p *Player) syncStorage() {
 			if !ok || t.Storage == nil {
 				continue
 			}
-			if s.storageID == 0 {
-				s.storageID = p.s.storageIDs.Add(1)
-				inv.sendSlot(p, i, false)
+			if p.s.numberStorage(s) {
+				for _, v := range inv.Viewers() {
+					inv.sendSlot(v, i, v != p)
+				}
 			}
 			id := s.storageID - 1
 			seen = append(seen, id)
@@ -411,16 +466,10 @@ func (p *Player) syncStorage() {
 // syncStorageIDs gives storage items in the player's own slots their dynamic container
 // IDs, without sending anything.
 func (p *Player) syncStorageIDs() {
-	reg := p.s.reg
 	inv := &p.inventory
 	for _, l := range [][]ItemStack{inv.main[:], inv.armor[:], inv.offhand[:], inv.ui[:]} {
 		for i := range l {
-			if l[i].Empty() || l[i].storageID != 0 {
-				continue
-			}
-			if t, ok := reg.Items.ByName(l[i].Name); ok && t.Storage != nil {
-				l[i].storageID = p.s.storageIDs.Add(1)
-			}
+			p.s.numberStorage(&l[i])
 		}
 	}
 }

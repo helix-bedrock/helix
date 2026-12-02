@@ -1124,7 +1124,7 @@ func (p *Player) commitChestWork() {
 		if cur == nil {
 			break
 		}
-		if cur.netID == s.netID && cur.Count == s.Count {
+		if sameHolding(*cur, s) {
 			continue
 		}
 		if c := p.windowChest(r); c != nil && c.furnace != nil && i == furnaceResult && !cur.Empty() && (s.Empty() || cur.stacksWith(s) && s.Count < cur.Count) {

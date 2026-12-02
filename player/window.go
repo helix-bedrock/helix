@@ -372,7 +372,7 @@ func (p *Player) fireChestItems() bool {
 	changed := p.changedMainSlots()
 	for i := range work {
 		old := inv.Item(i)
-		if old.netID == work[i].netID && old.Count == work[i].Count {
+		if sameHolding(old, work[i]) {
 			continue
 		}
 		e := ContainerItemEvent{
@@ -401,7 +401,7 @@ func (p *Player) changedMainSlots() []int {
 	work := &p.requests.work
 	var changed []int
 	for i := range work.main {
-		if s, o := &work.main[i], &p.inventory.main[i]; s.netID != o.netID || s.Count != o.Count {
+		if !sameHolding(work.main[i], p.inventory.main[i]) {
 			changed = append(changed, i)
 		}
 	}
@@ -420,12 +420,13 @@ func (e *ContainerItemEvent) setHolder(c *Chest) {
 	}
 }
 
-// chestChange says what going from old to next does to a slot.
+// chestChange says what going from old to next does to a slot. A storage item whose
+// contents changed is replaced.
 func chestChange(old, next ItemStack) ItemChange {
 	switch {
 	case next.Empty(), old.stacksWith(next) && next.Count < old.Count:
 		return ItemRemoved
-	case old.Empty(), old.stacksWith(next):
+	case old.Empty(), old.stacksWith(next) && next.Count > old.Count:
 		return ItemAdded
 	}
 	return ItemReplaced
