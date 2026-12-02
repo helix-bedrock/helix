@@ -29,6 +29,7 @@ func (p *Player) eggOnMob(o *Mob) bool {
 	if name := held.CustomName(); name != "" {
 		baby.m.SetNameTag(name)
 	}
+	o.m.InheritAlone(baby.m)
 	baby.add(r.Dimension())
 	if t, ok := p.s.reg.EntityTypes.ByName(typ); ok {
 		p.entity.Send(actorEventData(p.runtimeID, packet.ActorEventPlayerSpawnedMob, int32(uint8(t.RuntimeID))<<16|1))

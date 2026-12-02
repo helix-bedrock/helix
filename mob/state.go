@@ -60,10 +60,15 @@ func (m *Mob) stateTick() bool {
 	}
 	m.rollPickUp()
 	if m.geneEvents && m.states != nil && m.states.Genetics != nil {
-		// GeneticsComponent's initialize: a new mob's random genes run their variants' birth
-		// events (a goat's born_default adds its milking interaction).
+		// A new mob's genes, random or its parents', run their variants' birth events (a
+		// goat's born_default adds its milking interaction).
 		m.geneEvents = false
-		m.states.Genetics.FireEvents(&m.stateEnv)
+		if p := m.parents; p != nil {
+			m.parents = nil
+			m.states.Genetics.FromParents(&m.stateEnv, p[0], p[1])
+		} else {
+			m.states.Genetics.FireEvents(&m.stateEnv)
+		}
 	}
 	if m.states != nil {
 		if m.states.Tick(&m.stateEnv, state.TickInput{Chunks: despawnChunks{m}, LeashChunks: despawnChunks{m}, Actions: stateActions{m}, CelebrationSound: true, AngryAfterGoals: true}) && !m.transforming {

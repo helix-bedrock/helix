@@ -992,8 +992,16 @@ func (a playerActor) HasFamily(f string) bool { return f == "player" || f == "mo
 func (a playerActor) IsMob() bool             { return true }
 func (a playerActor) IsPlayer() bool          { return true }
 
-// Flag answers no actor flag yet; goals read only baby, sitting and the like from players.
-func (a playerActor) Flag(int) bool         { return false }
+// Flag is one of the player's actor flags, as other players see them.
+func (a playerActor) Flag(n int) bool {
+	switch {
+	case n < 0:
+		return false
+	case n < flagsPerSet:
+		return uint64(a.p.actorFlags())>>n&1 != 0 //nolint:gosec // a bit set
+	}
+	return uint64(a.p.actorFlagsTwo())>>(n-flagsPerSet)&1 != 0 //nolint:gosec // a bit set
+}
 func (a playerActor) Type() string          { return registry.Player }
 func (a playerActor) GameMode() int         { return int(a.p.gameMode) }
 func (a playerActor) Riders() []behavior.ID { return nil }
@@ -1029,18 +1037,30 @@ func (a playerActor) HasEffect(id int32) bool {
 
 // InWater and OnGround are for the mobs' in_water and on_ground tests: a drowned hunts a
 // player by day only in water.
-func (a playerActor) InWater() bool                     { return a.p.move.inWater }
-func (a playerActor) OnGround() bool                    { return a.p.move.onGround }
-func (a playerActor) Targetable() bool                  { return true }
-func (a playerActor) Monster() bool                     { return false }
-func (a playerActor) ArmourCoverage() float32           { return 0 }
+func (a playerActor) InWater() bool    { return a.p.move.inWater }
+func (a playerActor) OnGround() bool   { return a.p.move.onGround }
+func (a playerActor) Targetable() bool { return true }
+func (a playerActor) Monster() bool    { return false }
+
+// ArmourCoverage is the share of the armour slots that hold something.
+func (a playerActor) ArmourCoverage() float32 {
+	worn := 0
+	for i := range a.p.inventory.armor {
+		if !a.p.inventory.armor[i].Empty() {
+			worn++
+		}
+	}
+	return float32(worn) / float32(len(a.p.inventory.armor))
+}
 func (a playerActor) WearsHeadOf(string) bool           { return false }
 func (a playerActor) Target() behavior.ID               { return behavior.NoID }
 func (a playerActor) HijacksMount() bool                { return false }
 func (a playerActor) LastHurtByMob() behavior.ID        { return a.p.hurts.by }
 func (a playerActor) LastHurtMob() (behavior.ID, int32) { return a.p.hurts.mob, a.p.hurts.stamp }
 func (a playerActor) BlocksSpace() bool                 { return false }
-func (a playerActor) AttachPos(int) behavior.Vec3       { return a.Eyes() }
+func (a playerActor) AttachPos(loc int) behavior.Vec3 {
+	return vec(a.p.AttachPos(AttachPoint(loc))) //nolint:gosec // BDS's actor locations
+}
 
 // PosDelta implements mob.MovingActor: the player's last movement, as BDS sets posDelta from
 // the client's input.

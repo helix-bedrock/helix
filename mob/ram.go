@@ -8,11 +8,10 @@ import (
 )
 
 // The hooks of ram_attack (behavior.Rammer, the goat) and stalk_and_pounce_on_target
-// (behavior.Pouncer, the fox). BDS 1.26.60's RamAttackGoal hurts the rammed mob through
-// BDS's code with damage cause 30, and keeps a RamGoalItemDropperImpl (goats)
-// whose checkForHornDropOnCollision notes whether the block past the target is one
-// that breaks a horn off, tryDropHorn drops the horn when the ram ends against it,
-// and dontDropHorn forgets it. BDS's code turns the mob itself, not
+// (behavior.Pouncer, the fox). As in BDS 1.26.60 the rammed
+// mob is hurt with damage cause 30. At the start of the charge the goat notes whether the
+// block past the target breaks horns (goat.go); reaching it drops one, hitting someone
+// forgets it. BDS's code turns the mob itself, not
 // its look control; BDS's code posts LevelEvent 9810 with the honey
 // block's runtime ID at the mob's x and z and its box bottom.
 
@@ -27,8 +26,6 @@ const (
 
 // HornHooks is what an engine that breaks goat horns off implements on its Hooks.
 type HornHooks interface {
-	// HornBlock reports that the block at p breaks a horn off a goat that rams it.
-	HornBlock(m *Mob, p behavior.Vec3) bool
 	// DropHorn drops one of the goat's horns at p, if it has one left.
 	DropHorn(m *Mob, p behavior.Vec3)
 }
@@ -45,8 +42,8 @@ func (m *Mob) RamHit(a behavior.Actor) {
 
 // RamBlockAhead implements behavior.Rammer (checkForHornDropOnCollision).
 func (m *Mob) RamBlockAhead(p behavior.Vec3) {
-	h, ok := m.hooks.(HornHooks)
-	m.ramHorn = ok && h.HornBlock(m, p)
+	_, ok := m.hooks.(HornHooks)
+	m.ramHorn = ok && m.typ == typeGoat && hornBlocks[m.rt.Blocks.reg.Name(m.v.block(blockOf(p), 0))]
 }
 
 // RamImpact implements behavior.Rammer (tryDropHorn): the horn drops at Apply.

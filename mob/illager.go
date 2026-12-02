@@ -37,6 +37,9 @@ func (m *Mob) AmbientSound() {
 // ambientSound is Actor's ambient sound.
 func (m *Mob) ambientSound() {
 	name, _ := m.stringData(state.DataAmbientEvent)
+	if m.screamer() {
+		name = "ambient.screamer"
+	}
 	n, ok := m.rt.sounds[name]
 	if !ok {
 		return

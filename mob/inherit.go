@@ -112,11 +112,24 @@ func (m *Mob) Properties() ([]definition.Property, []definition.Value) {
 // set_property does. False if the mob has no such property or the value does not fit it.
 func (m *Mob) SetProperty(name string, v definition.Value) bool { return m.inst.SetProperty(name, v) }
 
+// InheritAlone gives a spawn egg's baby what it takes from the mob, its only parent. Runs: the
+// mob's region, outside its think.
+func (m *Mob) InheritAlone(baby *Mob) { m.inherit(m, baby) }
+
 // inherit gives baby what it takes from the mob and its partner.
 func (m *Mob) inherit(partner, baby *Mob) {
 	m.inheritOffspring(partner, baby)
 	m.inheritStrength(partner, baby)
 	m.inheritAttributes(partner, baby)
+	baby.parents = &[2]*state.Genetics{m.genetics().Clone(), partner.genetics().Clone()}
+}
+
+// genetics is minecraft:genetics, nil without it.
+func (m *Mob) genetics() *state.Genetics {
+	if m.states == nil {
+		return nil
+	}
+	return m.states.Genetics
 }
 
 // inheritAttributes queues BDS 1.26.60's attribute blend on the baby when the mob's

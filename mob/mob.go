@@ -200,6 +200,8 @@ type Mob struct {
 	inst *definition.Instance
 	// geneEvents is set until a new (not loaded) mob's genetics have run their birth events.
 	geneEvents bool
+	// parents are a baby's parents' genes, until it takes its own from them.
+	parents *[2]*state.Genetics
 	// savedHealth is a restored health the first rebuild puts in place of the default, 0 for none.
 	savedHealth float32
 	// rolled are the attributes rolled from their components (attrroll.go).
@@ -512,6 +514,7 @@ func (rt *Runtime) NewWithEvent(typ string, uniqueID int64, runtimeID uint64, po
 	m.ride.addRiders = method != definition.InitLoaded
 	m.setSize(0.6, 1.8)
 	m.markElder()
+	m.startHorns()
 	m.snapshot()
 	return m, nil
 }
@@ -774,6 +777,7 @@ func (m *Mob) rebuild(comps definition.Group) {
 	}
 	m.readRideable()
 	m.readSensors(ctx, comps)
+	m.rollHorns()
 	goals, warnings := m.rt.Goals.Build(ctx, order, comps)
 	for _, w := range warnings {
 		m.rt.Log.Debug("mob goal", "type", m.typ, "warning", w)

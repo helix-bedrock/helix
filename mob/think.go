@@ -477,7 +477,12 @@ func (s *Snapshot) LastHurtByMob() behavior.ID        { return s.lastHurtBy }
 func (s *Snapshot) LastHurtMob() (behavior.ID, int32) { return s.lastHurtMob, s.lastHurtStamp }
 func (s *Snapshot) BlocksSpace() bool                 { return false }
 func (s *Snapshot) AttachPos(loc int) behavior.Vec3 {
-	if loc == attachHead {
+	switch loc {
+	case attachFeet:
+		return s.pos
+	case attachBody, attachWeapon:
+		return behavior.Vec3{X: (s.box.Min.X + s.box.Max.X) * 0.5, Y: (s.box.Min.Y + s.box.Max.Y) * 0.5, Z: (s.box.Min.Z + s.box.Max.Z) * 0.5}
+	case attachHead:
 		return s.head
 	}
 	return s.eyes

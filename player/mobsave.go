@@ -79,6 +79,9 @@ var mobDataKeys = []struct {
 	{"SkinID", protocol.EntityDataKeySkinID, false},
 }
 
+// mobKeyHorns is a goat's horns, saved for goats only.
+const mobKeyHorns = "GoatHornCount"
+
 // saveEntity is the mob as BDS saves it with its chunk. A dead or removed mob is not saved.
 func (o *Mob) saveEntity(e *world.Entity) (chunk.Entity, bool) {
 	if o.gone || o.m.Dead() {
@@ -180,6 +183,9 @@ func (o *Mob) saveMobState(data map[string]any) {
 	}
 	for _, k := range mobDataKeys {
 		data[k.key] = o.dataValue(k.data, k.asByt)
+	}
+	if n, ok := o.m.IntData(protocol.EntityDataKeyGoatHornCount); ok {
+		data[mobKeyHorns] = n
 	}
 	data[mobKeyPersistent] = boolByte(o.m.Persistent())
 	data[mobKeyFire] = int16(min(o.m.FireTicks(), math.MaxInt16)) //nolint:gosec // clamped
@@ -358,6 +364,9 @@ func (s *Host) restoreMob(saved chunk.Entity, typ string) (*Mob, mgl32.Vec3, wor
 			o.m.RestoreIntData(k.data, v)
 		}
 	}
+	if n, has := saved.Data[mobKeyHorns].(int32); has {
+		o.m.RestoreIntData(protocol.EntityDataKeyGoatHornCount, n)
+	}
 	if id, has := saved.Data[mobKeyOwner].(int64); has && behavior.ID(id) != behavior.NoID {
 		o.m.SetOwner(behavior.ID(id))
 	}
@@ -452,6 +461,10 @@ const (
 	mobKeyLoveCause    = "LoveCause"
 	mobKeyBreedCool    = "BreedCooldown"
 	mobKeyLeasher      = "LeasherID"
+	// GeneticsComponent's genes, in the definition's order.
+	mobKeyGenes        = "GeneArray"
+	mobKeyMainAllele   = "MainAllele"
+	mobKeyHiddenAllele = "HiddenAllele"
 )
 
 func (o *Mob) saveBreeding(data map[string]any) {
@@ -476,6 +489,7 @@ func (o *Mob) saveBreeding(data map[string]any) {
 	}
 	data[mobKeyLeasher] = int64(o.m.LeashHolder())
 	saveAnger(data, st)
+	saveGenes(data, st)
 	o.saveTrust(data)
 	o.saveCaptainAndElder(data)
 }
@@ -492,6 +506,7 @@ func (o *Mob) loadBreeding(data map[string]any) {
 		st.LoveCause = int64(behavior.NoID)
 	}
 	st.Nuisances, st.HasAnger = loadAnger(data)
+	st.Genes = loadGenes(data)
 	o.m.RestoreState(st)
 	o.loadTrust(data)
 	o.loadCaptainAndElder(data)
@@ -646,6 +661,30 @@ func loadAnger(data map[string]any) ([]state.Nuisance, bool) {
 		out = append(out, state.Nuisance{ID: behavior.ID(id), Anger: anger, Priority: prio != 0})
 	}
 	return out, true
+}
+
+// saveGenes writes the alleles while the mob has genetics.
+func saveGenes(data map[string]any, st mob.SavedState) {
+	if !st.HasGenes {
+		delete(data, mobKeyGenes)
+		return
+	}
+	list := make([]any, 0, len(st.Genes))
+	for _, g := range st.Genes {
+		list = append(list, map[string]any{mobKeyMainAllele: g.Main, mobKeyHiddenAllele: g.Hidden})
+	}
+	data[mobKeyGenes] = list
+}
+
+// loadGenes reads the alleles; a missing one is 0, as BDS's load.
+func loadGenes(data map[string]any) []state.Alleles {
+	var out []state.Alleles
+	for _, e := range compoundList(data[mobKeyGenes]) {
+		hidden, _ := e[mobKeyHiddenAllele].(int32)
+		main, _ := e[mobKeyMainAllele].(int32)
+		out = append(out, state.Alleles{Main: main, Hidden: hidden})
+	}
+	return out
 }
 
 // compoundList is an NBT list of compounds as the decoder gives it.

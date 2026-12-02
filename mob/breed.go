@@ -39,6 +39,9 @@ type SavedState struct {
 	// them (AngerLevelComponent "Nuisances", save, load).
 	HasAnger  bool
 	Nuisances []state.Nuisance
+	// HasGenes is set when genetics was there; Genes are its alleles, gene by gene.
+	HasGenes bool
+	Genes    []state.Alleles
 }
 
 // SaveState is what the mob's age and breeding components hold now.
@@ -58,6 +61,9 @@ func (m *Mob) SaveState() SavedState {
 	}
 	if a := m.states.AngerLevel; a != nil {
 		s.HasAnger, s.Nuisances = true, a.Nuisances()
+	}
+	if g := m.states.Genetics; g != nil {
+		s.HasGenes, s.Genes = true, g.Genes()
 	}
 	return s
 }
@@ -82,6 +88,9 @@ func (m *Mob) applySaved() {
 	}
 	if a := m.states.AngerLevel; a != nil && s.HasAnger {
 		a.Load(s.Nuisances)
+	}
+	if g := m.states.Genetics; g != nil && len(s.Genes) > 0 {
+		g.SetGenes(s.Genes)
 	}
 }
 
