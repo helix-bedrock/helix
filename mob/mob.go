@@ -686,6 +686,7 @@ func (m *Mob) move() (remove bool) {
 		}
 		return false
 	}
+	m.dropInvalidTarget()
 	m.creeperTick()
 	m.endermanTick()
 	m.rollTick()

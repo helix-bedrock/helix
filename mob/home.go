@@ -4,6 +4,7 @@ import (
 	"math"
 
 	"github.com/helix-bedrock/entity/behavior"
+	"github.com/helix-bedrock/entity/definition"
 	"github.com/helix-bedrock/entity/state"
 )
 
@@ -34,6 +35,14 @@ func (m *Mob) setHome() {
 	h.SetHome(behavior.Pos{
 		X: int32(math.Floor(float64(p.X))), Y: int32(math.Floor(float64(p.Y))), Z: int32(math.Floor(float64(p.Z))),
 	}, m.Dimension())
+}
+
+// homeFromSpawn matches BDS's first build of an actor: one spawned or born takes where it is
+// as its home. One loaded or transformed does not. Called while the components are built.
+func (m *Mob) homeFromSpawn() {
+	if in := m.inst.Init(); in == definition.InitSpawned || in == definition.InitBorn {
+		m.setHome()
+	}
 }
 
 // Home implements behavior.Mob: the home when it is in the mob's dimension, with the

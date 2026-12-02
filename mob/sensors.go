@@ -94,6 +94,20 @@ func (m *Mob) SetTarget(id behavior.ID) {
 	}
 }
 
+// dropInvalidTarget drops a target that is gone, dead or a player who cannot be hurt, each tick
+// whatever the mob's goals do, as BDS 1.26.60's mob tick does. Without it a mob whose target
+// no goal or minecraft:angry looks after (a zombified piglin without its groups, alerted by
+// its friends) keeps chasing a player who went to creative. Runs: think.
+func (m *Mob) dropInvalidTarget() {
+	if m.target == behavior.NoID {
+		return
+	}
+	t := m.actor(m.target)
+	if t == nil || !t.Alive() || t.IsPlayer() && t.Invulnerable() {
+		m.SetTarget(behavior.NoID)
+	}
+}
+
 // actor is the entity with the ID as the mob sees it, nil when gone.
 func (m *Mob) actor(id behavior.ID) behavior.Actor {
 	if id == behavior.NoID || m.v.r == nil {

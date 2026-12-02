@@ -365,6 +365,7 @@ func (b *Boat) Break(r *world.Region, drops bool) {
 		size := b.chest.halfSize()
 		b.s.spillSlots(r, b.chest.items[:size], pos, false, boatDropDelay)
 		clear(b.chest.items[:size])
+		b.s.importantBlockDestroyed(r, pos)
 	}
 	if drops && b.s.level.DoEntityDrops {
 		item := ItemStack{Name: boatItemName(b.wood, b.chest != nil), Count: 1}

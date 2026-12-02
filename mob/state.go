@@ -48,6 +48,7 @@ func (m *Mob) readStates(c component.Context, comps definition.Group) {
 	m.stateComps = maps.Clone(comps)
 	m.buildItems()
 	m.applySaved()
+	m.homeFromSpawn()
 	m.applyPendingHome()
 }
 

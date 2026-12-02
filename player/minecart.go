@@ -991,6 +991,9 @@ func (m *Minecart) Break(r *world.Region, drops bool) {
 		}
 		m.s.spawnItem(r.Dimension(), ItemStack{Name: nameMinecart, Count: 1}, pos, mgl32.Vec3{}, world.Rotation{}, cartDropDelay, 0)
 	}
+	if m.spec.id == nameChestMinecart {
+		m.s.importantBlockDestroyed(r, pos)
+	}
 	m.remove(r)
 }
 
