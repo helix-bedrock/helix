@@ -425,6 +425,9 @@ func vanillaBreakFinish(p *Player, pos cube.Pos) bool {
 	}
 	p.hurtHeld(wear)
 	drops, xp := p.blockDrops(r, pos, b.Block)
+	if left, ok := p.eggBroken(r, pos, b.Block); ok && becomes == p.s.reg.Blocks.Air() {
+		becomes = left
+	}
 	if !r.SetBlock(pos, 0, becomes) {
 		return false
 	}

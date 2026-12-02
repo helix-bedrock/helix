@@ -118,6 +118,7 @@ func vanillaFallDamage(p *Player, distance float32) {
 		damage = 0
 	}
 	p.trample(r, feet, distance)
+	p.s.landOnEggs(r, feet, playerVolume, "minecraft:player", p.abilities.Flag(AbilityMine))
 	if damage > 0 && !p.invulnerable() {
 		sound := packet.SoundEventFallSmall
 		if damage >= fallBigDamage {

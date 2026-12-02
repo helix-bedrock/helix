@@ -413,6 +413,8 @@ type Mob struct {
 	// ticks is the mob's age in ticks since it was loaded, which sets where in its sway a
 	// swimming mob is.
 	ticks int32
+	// dolphin is movement.dolphin's state.
+	dolphin move.Dolphin
 	// sway is movement.sway's settings, read with the movement component.
 	sway move.Sway
 	// prefPath is minecraft:preferred_path for the pathfinder, nil for BDS's default;
@@ -711,6 +713,7 @@ func (m *Mob) move() (remove bool) {
 
 	m.noAITick = m.flags.Has(FlagNoAI)
 	m.squidPreStep()
+	m.fishPreStep()
 	m.stillTick = m.ridingStill()
 	if !m.stillTick {
 		m.physicsTick()
@@ -816,6 +819,10 @@ func (m *Mob) readNavigation(order []string, prev, comps definition.Group) {
 // readMovement reads the mob's movement component; none leaves it unable to move.
 func (m *Mob) readMovement(order []string, comps definition.Group) {
 	mv, ok, err := component.ReadMovement(order, comps)
+	if !ok && m.typ == typeDolphin {
+		// BDS's dolphin has its control from its class: its definition names none.
+		mv, ok = component.Movement{Name: movementDolphin, MaxTurn: defaultMaxTurn}, true
+	}
 	if !ok {
 		m.hasMove = false
 		return
@@ -948,9 +955,13 @@ func (m *Mob) navMob() nav.Mob {
 		Actor:               flagActor{m}, Difficulty: m.rt.Env.Difficulty(), MobGriefing: m.rt.Env.MobGriefing(), Trace: m.trace,
 		FireImmune: m.flags.Has(behavior.FlagFireImmune), OpensDoors: m.flags.Has(behavior.FlagDoorOpener),
 		BreakDoors: m.breakDoorsOf(),
+		Amphibious: m.hasMove && m.movement.Name == movementAmphibious,
 	}
 	if m.hasMove {
 		nm.MoveControl = &m.ctl
+		if m.movement.Name == movementDolphin {
+			nm.MoveControl = dolphinControl{m}
+		}
 	}
 	return nm
 }
@@ -999,7 +1010,7 @@ func (m *Mob) moveControl() {
 		m.slimeMove(&b)
 	case "minecraft:movement.sway":
 		m.swayMove(&b)
-	case "minecraft:movement.amphibious":
+	case movementAmphibious:
 		move.Amphibious(&b, &m.ctl, m.nv != nil && !m.nv.Done(), m.underwaterSpeed, m.body.Height)
 	case "minecraft:movement.skip":
 		m.hopMove(&b)
@@ -1007,8 +1018,9 @@ func (m *Mob) moveControl() {
 		if g := m.movement.Glider; g != nil {
 			move.Glide(&b, &m.ctl, g, m.body.HorizontalCollision[0] || m.body.HorizontalCollision[1])
 		}
+	case movementDolphin:
+		m.dolphinMove(&b)
 	default:
-		// Basic, and dolphin, whose control no vanilla mob uses.
 		move.Basic(&b, &m.ctl)
 	}
 	// A mob on a player's shoulder keeps its yaw, as BDS, which never sends a shoulder

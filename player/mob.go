@@ -476,6 +476,10 @@ func (m *Mob) hurtWith(amount float32, by behavior.ID, cause DamageCause, ignore
 		// BDS 1.26.60's death drops the inventory first, then the equipment and loot.
 		m.dropInventoryOnDeath(r)
 		m.dropOnDeath(r)
+		if cause == DamageLightning && m.m.Type() == typeTurtle {
+			// BDS drops a struck turtle's bowl whatever the mob loot rule says.
+			m.s.spawnMobDrop(r, ItemStack{Name: nameBowl, Count: 1}, m.entity.Position())
+		}
 		if k := m.killerMob(r); k != nil {
 			k.CelebrateKill(r, m.m)
 		}
@@ -950,6 +954,9 @@ func (s *Host) SetBlock(r *world.Region, p behavior.Pos, b behavior.PlacedBlock,
 		if id, ok = s.reg.Blocks.Block(b.Name); !ok {
 			return
 		}
+	}
+	if b.State == stateEggCount && b.Value >= 0 && int(b.Value) < len(eggCounts) {
+		id = s.withState(id, stateEggCount, eggCounts[b.Value])
 	}
 	at := cube.Pos{int(p.X), int(p.Y), int(p.Z)}
 	r.SetBlock(at, 0, id)

@@ -109,6 +109,8 @@ func vanillaUseBlock(u *BlockUse) bool {
 		return p.useCauldron(r, u)
 	case nameBeehive, nameBeeNest:
 		return p.useBeehive(r, u)
+	case nameTurtleEgg:
+		return p.useTurtleEgg(r, u)
 	case nameCake:
 		return p.useCake(r, u)
 	case anvilBlock, anvilChipped, anvilDamaged, anvilDeprecated:

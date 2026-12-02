@@ -301,10 +301,16 @@ func (w physWorld) CollisionBoxes(dst []path.Box, b path.Box) []path.Box {
 	return dst
 }
 
+// ContainsMaterial matches BDS: water is looked for in the block's liquid, so kelp, seagrass
+// and other waterlogged blocks hold water; anything else in the block itself.
 func (w physWorld) ContainsMaterial(b path.Box, m path.Material) bool {
 	found := false
 	cells(b, func(p path.Pos) bool {
-		found = w.MaterialAt(p) == m
+		id := w.block(p, 0)
+		if m == path.MaterialWater {
+			id = w.liquid(p)
+		}
+		found = w.blocks.Path(id).Material == m
 		return !found
 	})
 	return found

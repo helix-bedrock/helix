@@ -23,6 +23,7 @@ import (
 	"github.com/helix-bedrock/helix/player"
 	"github.com/helix-bedrock/helix/portal"
 	"github.com/helix-bedrock/helix/weather"
+	"github.com/helix-bedrock/helix/turtleegg"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/nbt"
 	"github.com/helix-bedrock/world/cube"
@@ -270,7 +271,8 @@ func (s *Server) vanillaTicker(doFireTick bool) (*circuit.Ticker, error) {
 	s.fire.SetBurn(s.blockBurned)
 	s.falling = falls
 
-	dripping := drip.NewTicker(s.reg.Blocks, serverCauldrons{s}, serverDripstone{s: s, attached: attached}, s.fire)
+	eggs := turtleegg.NewTicker(s.reg.Blocks, serverEggs{s}, s.fire)
+	dripping := drip.NewTicker(s.reg.Blocks, serverCauldrons{s}, serverDripstone{s: s, attached: attached}, eggs)
 	portals := portal.NewTicker(s.portals, s.dimensionOf, dripping)
 	connections := connect.NewTicker(table, portals)
 	uses := blockuse.NewTicker(s.reg.Blocks, connections)
@@ -520,6 +522,15 @@ func (d serverDripstone) FallStalactite(r *world.Region, pos cube.Pos, block uin
 
 func (d serverDripstone) Break(r *world.Region, pos cube.Pos, block uint32) {
 	d.s.fallBlock(r, pos, block)
+}
+
+// serverEggs hands turtle eggs to the players' host once it exists.
+type serverEggs struct{ s *Server }
+
+func (e serverEggs) TickEgg(r *world.Region, pos cube.Pos, block uint32) {
+	if host := e.s.players.Load(); host != nil {
+		host.TickEgg(r, pos, block)
+	}
 }
 
 // precipitation is rain or snow reaching the block at pos: cauldrons fill.

@@ -63,6 +63,7 @@ var mobFlagKeys = []struct {
 	{"IsAngry", protocol.EntityDataFlagAngry}, {"Saddled", protocol.EntityDataFlagSaddled},
 	{"Chested", protocol.EntityDataFlagChested}, {"ShowBottom", protocol.EntityDataFlagShowBottom},
 	{"IsGliding", protocol.EntityDataFlagGliding}, {"IsSwimming", protocol.EntityDataFlagSwimming},
+	{"IsPregnant", behavior.FlagHasEgg},
 	{"IsEating", protocol.EntityDataFlagEating}, {"IsScared", protocol.EntityDataFlagScared},
 }
 

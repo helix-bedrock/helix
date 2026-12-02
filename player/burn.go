@@ -202,6 +202,9 @@ func (p *Player) tickBurning() {
 	p.s.tickHazardsFrom(r, p, lo, hi, moved, c)
 	// Every tick, so a player who joins or stands still on a leaf tips it too.
 	p.s.standOnDripleaf(r, lo)
+	if p.entity.OnGround() && p.gameMode != GameModeSpectator {
+		p.s.standOnEggs(r, p.feet(), playerVolume, "minecraft:player", p.abilities.Flag(AbilityMine))
+	}
 }
 
 // showBurning tells everyone, the player too, when the fire flag changes.

@@ -1,6 +1,8 @@
 package mob
 
 import (
+	"strings"
+
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/state"
 	"github.com/helix-bedrock/protocol"
@@ -199,6 +201,9 @@ func (s stateMob) DropItem(item string) bool {
 	name := ns(item)
 	if name == "" {
 		return false
+	}
+	if now, old := oldItemNames[strings.TrimPrefix(name, "minecraft:")]; old {
+		name = now
 	}
 	s.Mob.DropItem(behavior.Item{Name: name, Count: 1})
 	return true

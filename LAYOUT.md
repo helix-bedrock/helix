@@ -504,3 +504,4 @@ File-by-file map of the engine. Not loaded into agent context; search it for the
   `player/xporb.go`: experience orbs (`XPOrb`, BDS's sizes, merging, pull and touch; saved with the chunk) and
   levels (`AddExperience`, `OnExperience`). `-testcmds` adds /chesttest to try the container events in game (`price`, `noopen`, `nobang`, `playersonly` too).
 
+- `turtleegg` + `player/turtleegg.go`: turtle eggs as BDS 1.26.60: the block's random-queue ticks (`turtleegg.Ticker`), cracking and hatching on sand, stacking to four, breaking one of a pile at a time, trampling by entities standing or landing on them.
