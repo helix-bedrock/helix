@@ -755,9 +755,10 @@ func (m *Mob) refresh() {
 // navigation, movement, states, sensors and goals.
 func (m *Mob) rebuild(comps definition.Group) {
 	order := m.inst.Order()
+	prev := m.stateComps
 	m.readAttributes(comps)
 	m.readStrength(comps)
-	m.readNavigation(order, comps)
+	m.readNavigation(order, prev, comps)
 	m.readMovement(order, comps)
 	m.readJump(comps)
 	ctx := component.Context{World: goalWorld{&m.v}, Mob: m, Resolver: resolver{m}, Readded: m.inst.Readded}
@@ -776,19 +777,30 @@ func (m *Mob) rebuild(comps definition.Group) {
 	for _, w := range warnings {
 		m.rt.Log.Debug("mob goal", "type", m.typ, "warning", w)
 	}
-	goals.Apply(&m.sel)
+	goals.Update(&m.sel, func(name string) bool { return m.unchanged(name, prev, comps) })
+}
+
+// unchanged reports a component the mob already had with the same settings in prev and that no
+// event added again: BDS's reload leaves it alone.
+func (m *Mob) unchanged(name string, prev, comps definition.Group) bool {
+	old, had := prev[name]
+	now, has := comps[name]
+	return had && has && string(old) == string(now) && !m.inst.Readded(name)
 }
 
 // readNavigation sets up the mob's navigation from its components; none leaves it
-// without.
-func (m *Mob) readNavigation(order []string, comps definition.Group) {
-	n, _, ok, err := component.Navigation(order, comps)
+// without. One that did not change keeps its path.
+func (m *Mob) readNavigation(order []string, prev, comps definition.Group) {
+	n, name, ok, err := component.Navigation(order, comps)
 	if !ok {
 		m.nv, m.avoid = nil, nil
 		return
 	}
 	if err != nil {
 		m.rt.Log.Debug("mob navigation", "type", m.typ, "err", err)
+	}
+	if m.nv != nil && m.nv.Kind == n.Kind && m.unchanged(name, prev, comps) {
+		return
 	}
 	m.nv = n
 	m.avoid = m.rt.Blocks.descriptorMatcher(n.BlocksToAvoid)
