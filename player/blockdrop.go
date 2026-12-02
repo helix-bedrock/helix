@@ -176,6 +176,15 @@ func blockStateNumber(states map[string]any, name string) (int32, bool) {
 	return 0, false
 }
 
+// blockItem is one of the block's item, with the block's default state as a mined or
+// crafted one carries, so the two stack.
+func (s *Host) blockItem(name string) ItemStack {
+	if it, ok := s.dropStack(0, loot.Stack{Name: name, Count: 1}); ok {
+		return it
+	}
+	return ItemStack{Name: name, Count: 1}
+}
+
 // dropStack turns a dropped stack into an item. A block item carries its block's
 // state, and an item the registry does not know does not drop.
 func (s *Host) dropStack(block uint32, d loot.Stack) (ItemStack, bool) {

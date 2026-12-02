@@ -987,7 +987,7 @@ func (m *Minecart) Break(r *world.Region, drops bool) {
 			if m.spec.tnt {
 				at[1]++
 			}
-			m.s.spawnItem(r.Dimension(), ItemStack{Name: m.spec.block, Count: 1}, at, mgl32.Vec3{}, world.Rotation{}, cartDropDelay, 0)
+			m.s.spawnItem(r.Dimension(), m.s.blockItem(m.spec.block), at, mgl32.Vec3{}, world.Rotation{}, cartDropDelay, 0)
 		}
 		m.s.spawnItem(r.Dimension(), ItemStack{Name: nameMinecart, Count: 1}, pos, mgl32.Vec3{}, world.Rotation{}, cartDropDelay, 0)
 	}
