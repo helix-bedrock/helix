@@ -225,6 +225,9 @@ func (t *Ticker) Fertilize(r *world.Region, pos cube.Pos, creative, rapid bool) 
 	case k.short, k.fern:
 		return t.growTall(r, pos, b)
 	}
+	if _, ok := t.seabedKit.floors[b]; ok {
+		return t.fertilizeSeabed(r, pos)
+	}
 	s := t.state(b)
 	switch s.kind {
 	case kindCrop:
@@ -293,7 +296,7 @@ func (t *Ticker) Fertilizable(block uint32) bool {
 		// BDS's canBeFertilized reads the world (room above the column); Fertilize answers.
 		return true
 	}
-	return t.isPickle(block)
+	return t.isPickle(block) || s.kind == kindFoliage && foliageRule(s.crop) == ruleSeagrass
 }
 
 // RaidCrop is a crop's minecraft:on_raided: its growth goes down one

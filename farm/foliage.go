@@ -23,8 +23,8 @@ import (
 //   - double plants: the upper half needs its own block under it and soil two
 //     down; the lower half its own block above and soil under it. So breaking either half
 //     takes the other a tick later.
-//   - flower beds (leaf litter, pink petals, wildflowers): no water or lava in the
-//     block and a block tagged dirt under it.
+//   - flower beds (pink petals, wildflowers): no water or lava in the block and a block tagged
+//     dirt under it. Leaf litter: no liquid in the block and a block whose top holds things.
 //
 //   - mushrooms: no liquid in the block and a block under it whose top
 //     holds things (canProvideSupport, taken as the attach table's top face). Light only
@@ -37,6 +37,10 @@ import (
 //   - coral fans: a block under them whose top holds things.
 //   - wall coral fans and shelf mushrooms: the block behind them must
 //     hold things on the face they point out of.
+//
+//   - seagrass: water in the block. Short seagrass needs a water source and a block whose top
+//     holds things, not magma, soul sand or a fence; tall seagrass needs its other half, and the lower
+//     half a block whose top holds things under it. It goes 2 ticks later, not 1.
 //
 // Not ported: coral blocks' and fans' dying out of water and coral plants (one tick with both).
 // Small dripleaf is in dripleaf.go.
@@ -61,6 +65,7 @@ const (
 	ruleCoralFan
 	ruleWallFan
 	ruleShelf
+	ruleSeagrass
 )
 
 // foliageRules are the foliage blocks by their rule.
@@ -81,13 +86,14 @@ var foliageRules = map[string]foliageRule{
 	"minecraft:sunflower": ruleDouble, "minecraft:lilac": ruleDouble, "minecraft:rose_bush": ruleDouble,
 	"minecraft:peony": ruleDouble, "minecraft:tall_grass": ruleDouble, "minecraft:large_fern": ruleDouble,
 	"minecraft:pitcher_plant": ruleDouble,
-	"minecraft:leaf_litter":   ruleBed, "minecraft:pink_petals": ruleBed, "minecraft:wildflowers": ruleBed,
+	"minecraft:leaf_litter":   ruleMushroom, "minecraft:pink_petals": ruleBed, "minecraft:wildflowers": ruleBed,
 	"minecraft:brown_mushroom": ruleMushroom, "minecraft:red_mushroom": ruleMushroom,
 	"minecraft:waterlily":          ruleLily,
 	"minecraft:mangrove_propagule": rulePropagule,
 	"minecraft:sea_pickle":         rulePickle,
 	"minecraft:cactus_flower":      ruleCactusFlower,
 	"minecraft:shelf_mushroom":     ruleShelf,
+	seagrass:                       ruleSeagrass,
 }
 
 // coralColours are the coral kinds, each with a fan, a wall fan and their dead forms.
@@ -107,6 +113,26 @@ const (
 
 // stateUpperBit is a double plant's half.
 const stateUpperBit = "upper_block_bit"
+
+// stateSeagrass is seagrass's type; seagrassTypes gives each its stateInfo facing.
+const (
+	seagrass      = "minecraft:seagrass"
+	stateSeagrass = "sea_grass_type"
+)
+
+const (
+	seagrassShort int8 = iota
+	seagrassTop
+	seagrassBottom
+)
+
+var seagrassTypes = map[string]int8{"default": seagrassShort, "double_top": seagrassTop, "double_bot": seagrassBottom}
+
+// seagrassDelay is how many ticks after a neighbour changed seagrass that cannot stay goes.
+const seagrassDelay = 2
+
+// fallingDepth is the liquid_depth falling water starts at.
+const fallingDepth = 8
 
 // foliageKit holds the blocks foliage rules name besides the soils.
 type foliageKit struct {
@@ -154,6 +180,10 @@ func (t *Ticker) newFoliageKit() *foliageKit {
 		upper := int8(0)
 		if v, _ := b.States(id)[stateUpperBit].(uint8); v != 0 {
 			upper = 1
+		}
+		if rule == ruleSeagrass {
+			v, _ := b.States(id)[stateSeagrass].(string)
+			upper = seagrassTypes[v]
 		}
 		t.info[id].kind, t.info[id].crop, t.info[id].facing = kindFoliage, uint8(rule), upper
 		if rule == ruleDouble && upper == 0 {
@@ -223,10 +253,49 @@ func (t *Ticker) foliageSurvives(r *world.Region, pos cube.Pos, block, below uin
 		d, _ := t.blocks.States(block)["minecraft:cardinal_direction"].(string)
 		f, ok := shelfFace[d]
 		return !ok || t.heldFrom(r, pos, f)
+	case ruleSeagrass:
+		return t.seagrassSurvives(r, pos, below, s)
 	case ruleCactusFlower:
 		return soils[below] || t.blocks.Properties(below).Material == materialCactus || t.topHolds(below)
 	}
 	return soils[below]
+}
+
+// seagrassSurvives is seagrass's canSurvive at pos; below is the block under it.
+func (t *Ticker) seagrassSurvives(r *world.Region, pos cube.Pos, below uint32, s stateInfo) bool {
+	// Before seagrass is placed the water is the block itself; after, it is in the second layer.
+	w, ok := r.Block(pos, 1)
+	if ok && w == t.blocks.Air() {
+		w, ok = r.Block(pos, 0)
+	}
+	if !ok || t.blocks.Properties(w).Material != materialWater {
+		return false
+	}
+	switch s.facing {
+	case seagrassTop:
+		return t.isSeagrass(below, seagrassBottom)
+	case seagrassBottom:
+		above, ok := r.Block(pos.Side(cube.FaceUp), 0)
+		return (!ok || t.isSeagrass(above, seagrassTop)) && t.topHolds(below)
+	}
+	if d, _ := t.blocks.States(w)[stateDepth].(int32); d > 0 && d < fallingDepth {
+		return false
+	}
+	return !t.seabedKit.fences[below] && below != t.bambooKit.magma && below != t.bambooKit.soul && t.topHolds(below)
+}
+
+// isSeagrass reports whether block is seagrass of type half.
+func (t *Ticker) isSeagrass(block uint32, half int8) bool {
+	s := t.state(block)
+	return s.kind == kindFoliage && foliageRule(s.crop) == ruleSeagrass && s.facing == half
+}
+
+// foliageDelay is how long after a neighbour changed a plant that cannot stay goes.
+func foliageDelay(s stateInfo) int32 {
+	if s.kind == kindFoliage && foliageRule(s.crop) == ruleSeagrass {
+		return seagrassDelay
+	}
+	return surviveDelay
 }
 
 // liquidAt reports whether water or lava is in the block at pos.

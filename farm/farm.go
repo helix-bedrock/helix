@@ -223,6 +223,7 @@ type Ticker struct {
 	vineKit   *vineKit
 	leafKit   *leafKit
 	pickleKit *pickleKit
+	seabedKit *seabedKit
 	// chorusKit holds chorus plants and flowers.
 	chorusKit *chorusKit
 	// support says which block faces hold things; nil for none.
@@ -314,6 +315,7 @@ func NewTicker(reg *registry.Registry, fall FallFunc, next world.BlockTicker) *T
 	t.vineKit = t.newVineKit()
 	t.leafKit = t.newLeafKit()
 	t.pickleKit = t.newPickleKit()
+	t.seabedKit = t.newSeabedKit()
 	t.chorusKit = t.newChorusKit()
 	return t
 }
@@ -489,7 +491,7 @@ func (t *Ticker) NeighbourChanged(r *world.Region, pos, from cube.Pos, block uin
 				t.joinChorus(r, pos)
 			}
 			if s.kind.plant() && !t.plantSurvives(r, pos, s) {
-				r.ScheduleTick(pos, block, surviveDelay, 0)
+				r.ScheduleTick(pos, block, foliageDelay(s), 0)
 			}
 		}
 	}
