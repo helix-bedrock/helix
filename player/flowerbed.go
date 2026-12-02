@@ -7,9 +7,9 @@ import (
 	"github.com/helix-bedrock/helix/registry"
 )
 
-// Flower beds (wildflowers, pink petals, leaf litter), BDS 1.26.60's FlowerBedBlock (;
-// leaf litter's LeafLitterBlock keeps the same two rules). A bed is built
-// over only by its own block while its growth is below 3 (canBeBuiltOver), and
+// Flower beds (wildflowers, pink petals, leaf litter), as in BDS 1.26.60. A bed whose type
+// has the replaceable component (leaf litter) is built over by any block, its own included
+// (a full one then stays as it is); any other bed (wildflowers, pink petals) only by its own block while its growth is below 3 (canBeBuiltOver), and
 // placing it there adds one to the growth and keeps the bed's facing (getPlacementBlock),
 // so one block holds up to four. A new bed faces by BDS's placement_direction trait,
 // cardinal with a 180 degree offset (the block registrations). A
@@ -35,7 +35,7 @@ const (
 	flowerBedFacingOffset = 180
 )
 
-// flowerBedBuiltOver is canBeBuiltOver: the same bed placed on a bed that is not full.
+// flowerBedBuiltOver is canBeBuiltOver of a bed that is not replaceable: the same bed placed on a bed that is not full.
 func flowerBedBuiltOver(blocks *registry.Blocks, b, placed uint32) bool {
 	if blocks.Name(b) != blocks.Name(placed) {
 		return false
@@ -54,6 +54,10 @@ func flowerBedState(pl *Placement) (uint32, bool) {
 		if b, ok := r.Block(pl.Pos, 0); ok && blocks.Name(b) == name {
 			states := maps.Clone(blocks.States(b))
 			g, _ := states[flowerBedGrowth].(int32)
+			if g >= flowerBedMaxGrowth {
+				// BDS places the same state again, which changes nothing.
+				return 0, false
+			}
 			states[flowerBedGrowth] = g + 1
 			return blocks.StateID(name, states)
 		}

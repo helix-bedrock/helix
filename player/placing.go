@@ -335,7 +335,7 @@ func (g *gameplay) replaceableIn(s *Host, r *world.Region, pos cube.Pos, b, bloc
 	if rb, ok := g.blocks[name].(Replaceable); ok {
 		return rb.Replaceable(b)
 	}
-	if flowerBeds[name] {
+	if flowerBeds[name] && !g.replaceables[name] {
 		return flowerBedBuiltOver(blocks, b, block)
 	}
 	if name == nameSeaPickle {
