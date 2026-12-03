@@ -232,6 +232,7 @@ type gameplay struct {
 	explosionStartEv listeners[ExplosionStartEvent]
 	explosionHitEv   listeners[ExplosionHitEvent]
 	voidEv           listeners[VoidEvent]
+	teleportEv       listeners[TeleportEvent]
 	flyEv            listeners[FlyEvent]
 	jumpEv           listeners[JumpEvent]
 	moveFlagEv       listeners[MoveFlagEvent]
@@ -299,6 +300,7 @@ type gameState struct {
 	explosionStartEv listeners[ExplosionStartEvent]
 	explosionHitEv   listeners[ExplosionHitEvent]
 	voidEv           listeners[VoidEvent]
+	teleportEv       listeners[TeleportEvent]
 	flyEv            listeners[FlyEvent]
 	jumpEv           listeners[JumpEvent]
 	moveFlagEv       listeners[MoveFlagEvent]
@@ -624,6 +626,7 @@ func (s *Setup) freezeGameplay() (*gameplay, error) {
 		explosionStartEv: gs.explosionStartEv,
 		explosionHitEv:   gs.explosionHitEv,
 		voidEv:           gs.voidEv,
+		teleportEv:       gs.teleportEv,
 		flyEv:            gs.flyEv,
 		jumpEv:           gs.jumpEv,
 		moveFlagEv:       gs.moveFlagEv,
@@ -688,6 +691,7 @@ func (g *gameplay) freezeEvents() {
 	g.explosionStartEv.freeze(&g.events)
 	g.explosionHitEv.freeze(&g.events)
 	g.voidEv.freeze(&g.events)
+	g.teleportEv.freeze(&g.events)
 	g.flyEv.freeze(&g.events)
 	g.jumpEv.freeze(&g.events)
 	g.moveFlagEv.freeze(&g.events)

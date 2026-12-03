@@ -14,6 +14,15 @@ func (p *Player) Teleport(dim *world.Dimension, feet mgl32.Vec3, rot world.Rotat
 	if p.entity == nil || p.moving != nil {
 		return false
 	}
+	if ev := &p.s.game.teleportEv; ev.Has() {
+		e := TeleportEvent{Player: p, From: p.entity.Position().Sub(mgl32.Vec3{0, eyeHeight, 0}), Dimension: dim, To: feet, Rotation: rot}
+		ev.fire(&e)
+		// A listener may have moved the player itself.
+		if e.Cancelled() || p.entity == nil || p.moving != nil {
+			return false
+		}
+		dim, feet, rot = e.Dimension, e.To, e.Rotation
+	}
 	if p.vehicle != nil {
 		letOff(p.vehicle, p)
 	}

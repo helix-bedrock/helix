@@ -148,3 +148,23 @@ func (p *Player) askFlying(on bool) {
 	}
 	p.abilities.SetFlag(AbilityLayerBase, AbilityFlying, on)
 }
+
+// TeleportEvent is a player about to be teleported (Player.Teleport: /tp, plugins). Listeners
+// may change where to. Portals, respawns and moves put back do not fire it. Runs: the player's
+// region.
+type TeleportEvent struct {
+	Cancellable
+	Player *Player
+	// From is where its feet are, in the dimension it is in.
+	From mgl32.Vec3
+	// Dimension is where it goes, nil for the dimension it is in, and To where its feet will
+	// be there.
+	Dimension *world.Dimension
+	To        mgl32.Vec3
+	Rotation  world.Rotation
+}
+
+// OnTeleport listens to players being teleported.
+func OnTeleport(s *Setup, fn func(e *TeleportEvent), p Priority) error {
+	return addListener(s, &s.h.game.teleportEv, fn, p)
+}
