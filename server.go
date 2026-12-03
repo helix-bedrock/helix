@@ -17,6 +17,8 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/helix-bedrock/helix/plugin"
+
 	"github.com/helix-bedrock/helix/liquid"
 
 	"github.com/google/uuid"
@@ -686,9 +688,9 @@ func (s *Server) Players() []*player.Player {
 // without its own lifetime, also those already in the world. Vanilla's is 6000;
 // player.ItemLifetimeForever keeps them. Does nothing until Run started: to set
 // it from the start, use player.Systems' ItemLifetime in Config.Setup.
-func (s *Server) SetItemLifetime(ticks int32) {
+func (s *Server) SetItemLifetime(by *plugin.Owner, ticks int32) {
 	if host := s.players.Load(); host != nil {
-		host.SetItemLifetime(ticks)
+		host.SetItemLifetime(by, ticks)
 	}
 }
 

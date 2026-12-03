@@ -194,8 +194,6 @@ type Host struct {
 	// storageIDs numbers storage items (bundles) for the network, BDS's dynamic
 	// container IDs: one counter for the level, the first being 0.
 	storageIDs atomic.Int32
-	// itemLifetime is the live age items vanish at; 0 is vanilla's.
-	itemLifetime atomic.Int32
 	// mobs runs every mob from its entity definition.
 	mobs *mob.Runtime
 	// propertySync is a SyncActorProperty for each mob type with client-synced properties,
@@ -280,9 +278,11 @@ func NewHost(conf HostConfig, setup *Setup) (*Host, error) {
 	}
 	h.global = newGlobal(h.panicked)
 	h.setUpCommands()
-	setup.h.owners.OnChange(g.refreshEvents)
+	for _, c := range g.changes() {
+		c.Run()
+	}
+	setup.h.owners.OnChange(g.refreshPlugins)
 	h.setUpMobs()
-	h.itemLifetime.Store(g.sys.ItemLifetime)
 	h.difficulty.Store(conf.Level.Difficulty)
 	h.ClearAllTuning()
 	h.hookDimensions()

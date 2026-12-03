@@ -5,6 +5,8 @@ import (
 	"math"
 	"math/rand/v2"
 
+	"github.com/helix-bedrock/helix/plugin"
+
 	"github.com/helix-bedrock/entity/behavior"
 
 	"github.com/go-gl/mathgl/mgl32"
@@ -270,7 +272,10 @@ func (i *ItemActor) lifetimeTicks() int32 {
 	if i.lifetime != 0 {
 		return i.lifetime
 	}
-	if v := i.s.itemLifetime.Load(); v != 0 {
+	if i.s.game == nil {
+		return itemLifetime
+	}
+	if v := i.s.game.itemLifetime.Get(); v != 0 {
 		return v
 	}
 	return itemLifetime
@@ -278,8 +283,11 @@ func (i *ItemActor) lifetimeTicks() int32 {
 
 // SetItemLifetime changes how many ticks old items vanish at, for every item
 // without its own lifetime, also those already in the world. Vanilla's is
-// 6000; ItemLifetimeForever keeps them. Runs: anywhere.
-func (s *Host) SetItemLifetime(ticks int32) { s.itemLifetime.Store(ticks) }
+// 6000; ItemLifetimeForever keeps them. by is the plugin that asks, nil for the
+// server: a plugin's change goes when it is disabled. Runs: anywhere.
+func (s *Host) SetItemLifetime(by *plugin.Owner, ticks int32) {
+	s.game.itemLifetime.Set(by, "lifetime", func(v *int32) { *v = ticks })
+}
 
 // movePacket moves the item for the players who see it.
 func (i *ItemActor) movePacket(e *world.Entity) packet.Packet {

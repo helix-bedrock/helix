@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix/plugin"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/mcdb"
@@ -127,12 +128,13 @@ func TestItemHiddenFromOthers(t *testing.T) {
 // wins over vanilla's.
 func TestItemLifetime(t *testing.T) {
 	p := testPlayer(t)
+	p.s.game = &gameplay{itemLifetime: plugin.Value[int32](itemLifetime)}
 	i := p.s.newItem(ItemStack{Name: "minecraft:emerald", Count: 1}, mgl32.Vec3{}, 0, 0)
 	i.age = 100
 	if got := i.TicksLeft(); got != itemLifetime-100 {
 		t.Fatalf("vanilla: %d", got)
 	}
-	p.s.SetItemLifetime(200)
+	p.s.SetItemLifetime(nil, 200)
 	if got := i.TicksLeft(); got != 100 {
 		t.Fatalf("server: %d", got)
 	}

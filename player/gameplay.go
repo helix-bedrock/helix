@@ -11,6 +11,7 @@ import (
 
 	"github.com/helix-bedrock/helix-data/data"
 	"github.com/helix-bedrock/helix/loot"
+	"github.com/helix-bedrock/helix/plugin"
 	"github.com/helix-bedrock/helix/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
@@ -170,6 +171,8 @@ type gameplay struct {
 	// events are the events something listens to.
 	events []refresher
 	sys    Systems
+	// itemLifetime is how many ticks old items vanish at.
+	itemLifetime *plugin.Changes[int32]
 	// enchants is swapped whole when a plugin changes an enchantment while running.
 	enchants atomic.Pointer[enchantTable]
 	// enchantRules is what enchanting reads about items and blocks, swapped whole too.
@@ -265,8 +268,12 @@ type gameplay struct {
 
 // gameState is the gameplay part of the Setup while it is open.
 type gameState struct {
-	sys      Systems
-	enchants map[int16]*Enchantment
+	sys Systems
+	// draft is the Systems of the owner setting up now.
+	draft *systemsDraft
+	// itemLifetime is how many ticks old items vanish at.
+	itemLifetime *plugin.Changes[int32]
+	enchants     map[int16]*Enchantment
 	// enchanting is what enchanting reads about items and blocks.
 	enchanting *enchanting
 	// The events of enchanting tables, anvils and grindstones.
@@ -341,16 +348,7 @@ type gameState struct {
 }
 
 func newGameState() *gameState {
-	return &gameState{enchanting: newEnchanting(), enchants: map[int16]*Enchantment{}, effects: map[int32]*Effect{}, potions: map[int32]*Potion{}, blocks: map[string]BlockBehaviour{nameTNT: tntBlock{}, nameRespawnAnchor: &respawnAnchorBlock{}}, dropRules: map[string]loot.Rule{}, tuning: vanillaTuning(exhaustionValues{}), motives: slices.Clone(vanillaMotives[:]), out: &gameplay{}}
-}
-
-// Systems returns the breaking and placing steps to replace or wrap. Not
-// usable after the Setup froze.
-func (s *Setup) Systems() *Systems {
-	if s.h.frozen {
-		return &Systems{}
-	}
-	return &s.h.game.sys
+	return &gameState{itemLifetime: plugin.Value[int32](itemLifetime), enchanting: newEnchanting(), enchants: map[int16]*Enchantment{}, effects: map[int32]*Effect{}, potions: map[int32]*Potion{}, blocks: map[string]BlockBehaviour{nameTNT: tntBlock{}, nameRespawnAnchor: &respawnAnchorBlock{}}, dropRules: map[string]loot.Rule{}, tuning: vanillaTuning(exhaustionValues{}), motives: slices.Clone(vanillaMotives[:]), out: &gameplay{}}
 }
 
 // RegisterEnchantment adds an enchantment or replaces the one with its ID.
@@ -444,6 +442,25 @@ func OnItemLoad(s *Setup, fn func(e *ItemLoadEvent), p Priority) error {
 	}
 	s.h.game.itemLoadEv.add(s.ownerState(), p, fn)
 	return nil
+}
+
+// refreshPlugins makes everything plugins change what the ones enabled now make it.
+func (g *gameplay) refreshPlugins() {
+	g.refreshEvents()
+	for _, c := range g.changes() {
+		c.Refresh()
+	}
+}
+
+// changes are the values plugins change. Each must be in here.
+func (g *gameplay) changes() []interface {
+	Run()
+	Refresh()
+} {
+	return []interface {
+		Run()
+		Refresh()
+	}{g.itemLifetime}
 }
 
 // refreshEvents makes every event call the plugins enabled now.
@@ -581,6 +598,7 @@ func (s *Setup) freezeGameplay() (*gameplay, error) {
 		return nil, err
 	}
 	gs := s.h.game
+	gs.commitSystems()
 	if gs.banners == nil {
 		if gs.banners, err = vanillaBanners(); err != nil {
 			return nil, err
@@ -598,6 +616,7 @@ func (s *Setup) freezeGameplay() (*gameplay, error) {
 		swing:            spears.swing,
 		attackCooldown:   spears.cooldown,
 		sys:              gs.sys,
+		itemLifetime:     gs.itemLifetime,
 		effects:          maps.Clone(gs.effects),
 		potions:          maps.Clone(gs.potions),
 		blocks:           maps.Clone(gs.blocks),

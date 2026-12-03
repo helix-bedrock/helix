@@ -94,6 +94,7 @@ func newPlugins(s *Server, owners *plugin.Owners) (*Plugins, error) {
 		e.owner = owners.Get(e.info.Name)
 		base := e.plugin.plugin()
 		base.info, base.server, base.log = e.info, s, s.log.With("plugin", e.info.Name)
+		base.owner = e.owner
 		base.tasks = ps.scheduler.For(e.owner)
 	}
 	return ps, nil

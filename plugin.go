@@ -8,6 +8,7 @@ import (
 	"unicode"
 
 	"github.com/helix-bedrock/helix/player"
+	"github.com/helix-bedrock/helix/plugin"
 	"github.com/helix-bedrock/helix/task"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
@@ -56,6 +57,7 @@ type Plugin struct {
 	server *Server
 	log    *slog.Logger
 	tasks  *task.Tasks
+	owner  *plugin.Owner
 }
 
 // Setup registers nothing.
@@ -69,6 +71,10 @@ func (*Plugin) Disable() {}
 
 // Server is the server the plugin is on.
 func (p *Plugin) Server() *Server { return p.server }
+
+// Owner is the plugin as the engine knows it. Whatever it gives to a change made while the
+// server runs (an item's view, an edited enchantment) is undone when the plugin is disabled.
+func (p *Plugin) Owner() *plugin.Owner { return p.owner }
 
 // Log is the server's log, with the plugin's name on each line.
 func (p *Plugin) Log() *slog.Logger { return p.log }

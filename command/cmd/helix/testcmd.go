@@ -508,7 +508,7 @@ func itemTest(drops *itemTestDrops, srv *atomic.Pointer[helix.Server], args []st
 			return "Your new drops last: " + args[1]
 		}
 		if s := srv.Load(); s != nil {
-			s.SetItemLifetime(ticks)
+			s.SetItemLifetime(nil, ticks)
 		}
 		return "All items without their own lifetime last: " + args[1]
 	}
