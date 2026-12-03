@@ -178,10 +178,10 @@ func (c *Chest) tickFed(r *world.Region, pos, front cube.Pos, depth int) {
 			fed[2] = c.hopperAt(r, mate.pos.Side(cube.FaceDown))
 		}
 	}
-	if rand.IntN(2) == 0 {
+	if rand.IntN(2) == 0 { //nolint:gosec // gameplay randomness
 		fed[0], fed[1] = fed[1], fed[0]
 	}
-	if i := rand.IntN(3); i != 2 {
+	if i := rand.IntN(3); i != 2 { //nolint:gosec // gameplay randomness
 		fed[i], fed[2] = fed[2], fed[i]
 	}
 	for _, h := range fed {
@@ -208,7 +208,7 @@ func (c *Chest) moveItems(r *world.Region, pos, front cube.Pos, conf *circuit.Ho
 	size := c.halfSize()
 	result := hopperIdle
 	for range conf.ItemsPerMove {
-		if c.emptySlots(size) || !c.pushTo(r, front) && !(front == pos.Side(cube.FaceDown) && c.compostOne(r, front)) {
+		if c.emptySlots(size) || !c.pushTo(r, front) && (front != pos.Side(cube.FaceDown) || !c.compostOne(r, front)) {
 			break
 		}
 		result = hopperMoved
@@ -787,7 +787,7 @@ func (c *Chest) randomFullSlot() int {
 			continue
 		}
 		seen++
-		if rand.IntN(seen) == 0 {
+		if rand.IntN(seen) == 0 { //nolint:gosec // gameplay randomness
 			slot = i
 		}
 	}
@@ -819,20 +819,20 @@ func (s *Host) eject(r *world.Region, stack ItemStack, pos cube.Pos, dir, at mgl
 		at[1] = float32(pos[1]) + ejectLow
 	}
 	eject := &s.redstone.Get().Dispenser
-	speed := eject.Speed + rand.Float32()*eject.SpeedExtra
+	speed := eject.Speed + rand.Float32()*eject.SpeedExtra //nolint:gosec // gameplay randomness
 	vel := mgl32.Vec3{dir[0] * speed, ejectUp, dir[2] * speed}
 	if dir[1] != 0 {
 		vel[1] = dir[1] * speed
 	}
 	for n := range 3 {
-		vel[n] += float32(rand.NormFloat64()) * eject.Spread
+		vel[n] += float32(rand.NormFloat64()) * eject.Spread //nolint:gosec // gameplay randomness
 	}
 	if dir[1] == 0 {
 		at[1] += ejectDropSide
 	} else {
 		at[1] += ejectDropVertical
 	}
-	s.spawnItem(r.Dimension(), stack, at, vel, world.Rotation{}, chestPickupDelay, 0)
+	s.spawnItem(r.Dimension(), stack, at, vel, chestPickupDelay, 0)
 }
 
 // useBucket is BDS's bucket in a dispenser: a filled one pours at front and an empty one
@@ -843,8 +843,8 @@ func (c *Chest) useBucket(r *world.Region, front cube.Pos, slot int, at mgl32.Ve
 	it := c.items[slot]
 	var next string
 	extra := int32(machineBucketPour)
-	switch {
-	case it.Name == emptyBucket:
+	switch it.Name {
+	case emptyBucket:
 		fill, ok := s.takeLiquid(r, front)
 		if !ok {
 			return false

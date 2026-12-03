@@ -329,7 +329,7 @@ func (tntBlock) Exploded(s *Host, r *world.Region, pos cube.Pos, block uint32, e
 		return
 	}
 	conf := &s.redstone.Get().TNT
-	fuse := conf.BlastFuseMin + rand.Int32N(conf.BlastFuseMax-conf.BlastFuseMin+1)
+	fuse := conf.BlastFuseMin + rand.Int32N(conf.BlastFuseMax-conf.BlastFuseMin+1) //nolint:gosec // gameplay randomness
 	s.SpawnTNT(r.Dimension(), tntFeet(pos), fuse, e.Attacker).litFrom(pos, block)
 }
 

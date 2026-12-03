@@ -25,7 +25,7 @@ func readFrequency() int64 {
 	if proc.Find() != nil {
 		return 0
 	}
-	_, _, _ = syscall.SyscallN(proc.Addr(), uintptr(unsafe.Pointer(&f)))
+	_, _, _ = syscall.SyscallN(proc.Addr(), uintptr(unsafe.Pointer(&f))) //nolint:gosec // the call writes one int64
 	return f
 }
 
@@ -36,7 +36,7 @@ func fineClock() int64 {
 		return coarseClock()
 	}
 	var c int64
-	_, _, _ = syscall.SyscallN(queryCounter.Addr(), uintptr(unsafe.Pointer(&c)))
+	_, _, _ = syscall.SyscallN(queryCounter.Addr(), uintptr(unsafe.Pointer(&c))) //nolint:gosec // the call writes one int64
 	// Split so the count times a billion never overflows.
 	return c/f*nanosPerSecond + c%f*nanosPerSecond/f
 }

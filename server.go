@@ -10,13 +10,14 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
-	"github.com/helix-bedrock/helix/liquid"
 	"log/slog"
 	"net"
 	"runtime/debug"
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/helix-bedrock/helix/liquid"
 
 	"github.com/google/uuid"
 	"github.com/helix-bedrock/helix/circuit"

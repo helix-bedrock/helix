@@ -14,7 +14,7 @@ const nameSoulFire = "minecraft:soul_fire"
 // soul sand or soul soil by itself). Either way the item wears by one, as BDS's code does.
 // Fire lit inside an empty obsidian frame makes a nether portal instead (trySpawnPortal,
 // which FlintAndSteelItem calls itself before the fire's own onPlace).
-func (p *Player) lightFire(r *world.Region, clicked cube.Pos, face int32, held ItemStack) bool {
+func (p *Player) lightFire(r *world.Region, clicked cube.Pos, face int32) bool {
 	if face < 0 || face > int32(cube.FaceEast) || !p.inReach(clicked) {
 		return false
 	}

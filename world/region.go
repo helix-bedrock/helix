@@ -1,11 +1,12 @@
 package world
 
 import (
-	"github.com/helix-bedrock/protocol/packet"
 	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/helix-bedrock/protocol/packet"
 
 	"github.com/helix-bedrock/helix/direction"
 	"github.com/helix-bedrock/helix/registry"

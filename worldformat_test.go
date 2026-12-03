@@ -119,12 +119,12 @@ func TestBDSWorldStart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer db.Close()
+	defer func() { _ = db.Close() }()
 	orig, err := lsm.Open(filepath.Join(dir+bdsSuffix, "db"), lsm.Options{ReadOnly: true})
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer orig.Close()
+	defer func() { _ = orig.Close() }()
 	var ms runtime.MemStats
 	runtime.ReadMemStats(&ms)
 	t.Logf("keys: BDS world %d, exported %d; heap from the OS %d MB", countKeys(t, orig), countKeys(t, db), ms.HeapSys>>20)
@@ -175,7 +175,7 @@ func viewWalk(t *testing.T, dir string, blocks chunk.BlockRegistry) (c struct{ c
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer db.Close()
+	defer func() { _ = db.Close() }()
 	hidden := func(name string) bool {
 		return name == "Items" || name == "Findable" || name == "LootTable" || name == "LootTableSeed"
 	}

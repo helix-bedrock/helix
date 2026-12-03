@@ -263,7 +263,7 @@ func (p *Player) SetLastWhisperFrom(src *Player) {
 const eyeHeight = 1.62
 
 // newPlayer builds the session of a connection that finished the login.
-func (s *Host) newPlayer(c *network.Conn, id uuid.UUID) (*Player, error) {
+func (s *Host) newPlayer(c *network.Conn, id uuid.UUID) *Player {
 	ident := c.Identity()
 	p := &Player{
 		s: s, conn: c, uuid: id, name: ident.DisplayName, xuid: ident.XUID,
@@ -274,7 +274,7 @@ func (s *Host) newPlayer(c *network.Conn, id uuid.UUID) (*Player, error) {
 	skin := c.Skin()
 	p.skin.Store(&skin)
 	p.uniqueID = int64(p.runtimeID) //nolint:gosec // runtime IDs are small
-	return p, nil
+	return p
 }
 
 // Name returns the player's display name. Runs: anywhere.

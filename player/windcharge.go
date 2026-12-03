@@ -110,8 +110,7 @@ func (t *Projectile) hitParticles(r *world.Region, pos mgl32.Vec3, kind projecti
 // particleType is a definition's particle_type name as BDS's ParticleType. Only the names
 // vanilla projectiles use with no item are known so far.
 func particleType(name string) (int32, bool) {
-	switch name {
-	case "snowballpoof":
+	if name == "snowballpoof" {
 		return packet.ParticleTypeSnowballPoof, true
 	}
 	return 0, false

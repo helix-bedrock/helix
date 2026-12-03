@@ -188,7 +188,7 @@ func (s *Host) spawnInteractDrop(r *world.Region, it ItemStack, from mgl32.Vec3)
 		dropUp + rand.Float32()*spawnPushUp,                         //nolint:gosec // an item's scatter, not a secret
 		dropDrift() + (rand.Float32()-rand.Float32())*spawnPushSide, //nolint:gosec // an item's scatter, not a secret
 	}
-	s.spawnItem(r.Dimension(), s.freshStack(it), from, vel, world.Rotation{}, mobDropDelay, 0)
+	s.spawnItem(r.Dimension(), s.freshStack(it), from, vel, mobDropDelay, 0)
 }
 
 // feetBlock is the block a position is in.

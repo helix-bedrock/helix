@@ -37,30 +37,33 @@ const statePowered = "powered_bit"
 // false if plates do not see it at all. Runs: owner of the entity's region.
 type EntityBoxFunc func(e *world.Entity) (lo, hi mgl32.Vec3, mob, ok bool)
 
-// SetEntityBox sets how plates see entities. Call it before any player joins. Without
-// it plates stay up.
-func (t *Ticker) SetEntityBox(fn EntityBoxFunc) { t.entityBox = fn }
+// SetEntityBox sets how plates see entities, at any time. Without it plates stay up.
+func (t *Ticker) SetEntityBox(fn EntityBoxFunc) { t.entityBox.set(fn) }
 
 // SetPlateBox sets how plates and buttons see entities where it differs from SetEntityBox, and
-// isArrow what presses wood buttons. Call it before any player joins.
+// isArrow what presses wood buttons, at any time.
 func (t *Ticker) SetPlateBox(fn EntityBoxFunc, isArrow func(e *world.Entity) bool) {
-	t.plateBox, t.isArrow = fn, isArrow
+	t.plateBox.set(fn)
+	t.isArrow.set(isArrow)
 }
 
 // boxOf is what plates and buttons see of an entity.
 func (t *Ticker) boxOf(e *world.Entity) (lo, hi mgl32.Vec3, mob, ok bool) {
-	if t.plateBox != nil {
-		return t.plateBox(e)
+	if box := t.plateBox.get(); box != nil {
+		return box(e)
 	}
-	return t.entityBox(e)
+	if box := t.entityBox.get(); box != nil {
+		return box(e)
+	}
+	return lo, hi, false, false
 }
 
 // EntityPushFunc moves an entity a piston runs into. Runs: owner of the entity's region.
 type EntityPushFunc func(r *world.Region, e *world.Entity, by mgl32.Vec3)
 
-// SetEntityPush sets how pistons move entities. Call it before any player joins. Without
+// SetEntityPush sets how pistons move entities, at any time. Without
 // it pistons only change the entity's position.
-func (t *Ticker) SetEntityPush(fn EntityPushFunc) { t.entityPush = fn }
+func (t *Ticker) SetEntityPush(fn EntityPushFunc) { t.entityPush.set(fn) }
 
 // StuckInFunc returns the block an entity is stuck in (an arrow or trident in a block), and
 // false if it is not stuck in one. Runs: owner of the entity's region.
@@ -68,7 +71,7 @@ type StuckInFunc func(e *world.Entity) (cube.Pos, bool)
 
 // SetStuckIn sets how pistons find entities stuck in the blocks they move, which go along
 // with their block. Call it before any player joins.
-func (t *Ticker) SetStuckIn(fn StuckInFunc) { t.stuckIn = fn }
+func (t *Ticker) SetStuckIn(fn StuckInFunc) { t.stuckIn.set(fn) }
 
 // observerFace is the way an observer looks.
 func observerFace(states map[string]any) redstone.Face {
@@ -192,7 +195,7 @@ func (t *Ticker) plateState(block uint32) int32 {
 
 // plateSignal is the power a plate should give for what stands on it now.
 func (t *Ticker) plateSignal(c *regionCircuit, pos cube.Pos, rule plateRule) int32 {
-	if t.entityBox == nil {
+	if t.entityBox.get() == nil {
 		return 0
 	}
 	x, y, z := float32(pos[0]), float32(pos[1]), float32(pos[2])
@@ -270,7 +273,7 @@ func (t *Ticker) stepOn(c *regionCircuit, pos cube.Pos, block uint32) {
 
 // entitiesOnPlates finds the plates and tripwires entities touch. Runs: owner of the region.
 func (t *Ticker) entitiesOnPlates(c *regionCircuit) {
-	if t.entityBox == nil {
+	if t.entityBox.get() == nil {
 		return
 	}
 	c.moving = c.r.AppendEntities(c.moving[:0])

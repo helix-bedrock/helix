@@ -116,7 +116,7 @@ type Ticker struct {
 	campfireWet CampfireWetFunc
 	// burned is told of blocks fire burns away; nil for none.
 	burned BurnFunc
-	rules       atomic.Pointer[Rules]
+	rules  atomic.Pointer[Rules]
 	// rain says where it rains; nil for never.
 	rain atomic.Pointer[weather.Ticker]
 	info []info

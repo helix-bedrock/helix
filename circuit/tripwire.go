@@ -212,13 +212,14 @@ func (t *Ticker) wireUpdate(c *regionCircuit, pos cube.Pos, block uint32) {
 
 // wireTouched reports whether anything touches the wire at pos.
 func (t *Ticker) wireTouched(c *regionCircuit, pos cube.Pos) bool {
-	if t.entityBox == nil {
+	box := t.entityBox.get()
+	if box == nil {
 		return false
 	}
 	x, y, z := float32(pos[0]), float32(pos[1]), float32(pos[2])
 	c.found = c.r.AppendEntitiesIn(c.found[:0], x-plateReach, z-plateReach, x+1+plateReach, z+1+plateReach)
 	for _, e := range c.found {
-		lo, hi, _, ok := t.entityBox(e)
+		lo, hi, _, ok := box(e)
 		if ok && hi[0] > x && lo[0] < x+1 && hi[1] > y && lo[1] < y+tripHeight && hi[2] > z && lo[2] < z+1 {
 			return true
 		}

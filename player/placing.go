@@ -182,10 +182,11 @@ func (p *Player) useHeldOn(r *world.Region, clicked cube.Pos, face int32, click 
 // if held has no such use; used is whether it did something.
 func (p *Player) useSpecialOn(r *world.Region, clicked cube.Pos, face int32, click mgl32.Vec3, held ItemStack) (used, ok bool) {
 	if held.Name == nameFlintSteel {
-		return p.lightFire(r, clicked, face, held), true
+		return p.lightFire(r, clicked, face), true
 	}
 	if held.Name == nameFireworkRocket {
-		return p.useFireworkOn(r, clicked, click, held), true
+		p.useFireworkOn(r, clicked, click, held)
+		return true, true
 	}
 	if held.Name == brushItem {
 		return p.useBrushOn(r, clicked, face), true

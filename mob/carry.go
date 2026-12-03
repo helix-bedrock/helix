@@ -54,6 +54,6 @@ func (m *Mob) CanSeeBlock(p behavior.Pos) bool {
 	}
 	from := m.AttachPos(attachCarry)
 	to := path.Vec3{X: float32(p.X) + 0.5, Y: float32(p.Y) + 0.5, Z: float32(p.Z) + 0.5}
-	hit, ok := m.v.clip(path.Vec3{X: from.X, Y: from.Y, Z: from.Z}, to)
+	hit, ok := m.v.clip(from, to)
 	return !ok || floor32(hit.X) == p.X && floor32(hit.Y) == p.Y && floor32(hit.Z) == p.Z
 }

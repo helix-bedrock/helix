@@ -175,7 +175,7 @@ func NetherNet(conf NetherNetConfig) (Transport, error) {
 		return nil, fmt.Errorf("network: nethernet listener: %w", err)
 	}
 	go func() {
-		if err := handler.ServeListener(tcp); err != nil && !errors.Is(err, net.ErrClosed) {
+		if err := handler.ServeListener(tcp); !errors.Is(err, net.ErrClosed) {
 			conf.Log.Error("nethernet signaling stopped", "err", err)
 		}
 	}()

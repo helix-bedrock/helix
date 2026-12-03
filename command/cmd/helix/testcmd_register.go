@@ -124,7 +124,7 @@ func registerTestCommands(setup *player.Setup, srv *atomic.Pointer[helix.Server]
 		{"gamemode", "Sets your game mode (test stand-in).", testModeArg(""), gameMode},
 		{"gm", "Sets your game mode (test stand-in).", testModeArg(""), gameMode},
 		{itemTestCommand, "Tests the item API: private, life, server, timer, off.", itemTestArg(""), func(p *player.Player, args []string) string {
-			return itemTest(p, settings(p), srv, args)
+			return itemTest(settings(p), srv, args)
 		}},
 		{chestTestCommand, "Tests the container and explosion API.", chestTestArg(""), func(p *player.Player, args []string) string {
 			msg := chest(p, args)

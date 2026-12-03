@@ -83,11 +83,14 @@ func (m *Mob) TradeExperience() int32 { return m.intData(DataTradeExperience) }
 // MaxTradeTier is the table's last tier (actor data 102).
 func (m *Mob) MaxTradeTier() int32 { return m.intData(DataMaxTradeTier) }
 
-// SetTradeTier, SetTradeExperience and SetMaxTradeTier write the trade actor data. Runs: the
-// mob's region, outside its think.
-func (m *Mob) SetTradeTier(v int32)       { m.setData(DataTradeTier, v) }
+// SetTradeTier writes the trade tier. Runs: the mob's region, outside its think.
+func (m *Mob) SetTradeTier(v int32) { m.setData(DataTradeTier, v) }
+
+// SetTradeExperience writes the trade experience. Runs: as SetTradeTier.
 func (m *Mob) SetTradeExperience(v int32) { m.setData(DataTradeExperience, v) }
-func (m *Mob) SetMaxTradeTier(v int32)    { m.setData(DataMaxTradeTier, v) }
+
+// SetMaxTradeTier writes the highest trade tier. Runs: as SetTradeTier.
+func (m *Mob) SetMaxTradeTier(v int32) { m.setData(DataMaxTradeTier, v) }
 
 // IntData is an int actor data value the mob holds, false when it has none.
 // Runs: the mob's region, outside its think.

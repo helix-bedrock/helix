@@ -123,7 +123,7 @@ func (p *Player) saveCopy(pos mgl32.Vec3, rot world.Rotation) map[string]any {
 func (p *Player) fillSaveData(data map[string]any, pos mgl32.Vec3, rot world.Rotation) {
 	data["Pos"] = []float32{pos[0], pos[1], pos[2]}
 	data["Rotation"] = []float32{rot.Yaw, rot.Pitch}
-	data["DimensionId"] = int32(p.s.dimensionID(p.dim))
+	data["DimensionId"] = p.s.dimensionID(p.dim)
 	data["UniqueID"] = p.uniqueID
 	data["PlayerGameMode"] = p.gameMode
 	p.abilities.save(data)

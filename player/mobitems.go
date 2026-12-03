@@ -224,7 +224,7 @@ func (m *Mob) ThrowItem(_ *mob.Mob, it behavior.Item, at, vel behavior.Vec3) {
 	if r == nil || it.Empty() {
 		return
 	}
-	m.s.spawnItem(r.Dimension(), m.s.freshStack(realStack(it)), mglVec(at), mglVec(vel), world.Rotation{}, mobDropDelay, shareThrowTime)
+	m.s.spawnItem(r.Dimension(), m.s.freshStack(realStack(it)), mglVec(at), mglVec(vel), mobDropDelay, shareThrowTime)
 }
 
 // shareThrowTime is the throw time of a shared item.
@@ -363,7 +363,7 @@ func (r itemRules) MaxStack(it behavior.Item) int32 {
 
 // Stackable reports a maximum stack of two or more and not a damaged damageable item.
 func (r itemRules) Stackable(it behavior.Item) bool {
-	return r.MaxStack(it) >= 2 && !(r.s.maxDamage(it.Name) > 0 && r.Damage(it) > 0)
+	return r.MaxStack(it) >= 2 && (r.s.maxDamage(it.Name) <= 0 || r.Damage(it) <= 0)
 }
 
 // Stacks reports the same item, aux, block and user data.

@@ -197,7 +197,7 @@ func (p *pool) run() {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	for {
-		for p.ready.Len() == 0 && !(p.closed && p.idleLocked()) {
+		for p.ready.Len() == 0 && (!p.closed || !p.idleLocked()) {
 			p.cond.Wait()
 		}
 		if p.ready.Len() == 0 {

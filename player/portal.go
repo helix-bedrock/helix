@@ -345,7 +345,7 @@ func (p *Player) arrive(mv *dimMove) {
 }
 
 // finishArrival tells the client the dimension change is done, once the player is
-// placed in the new dimension, as BDS's transferer sends PlayerAction 14 last.
+// placed in the new dimension, as BDS sends PlayerAction 14 last when it transfers a player.
 func (p *Player) finishArrival() {
 	p.send(&packet.PlayerAction{EntityRuntimeID: p.runtimeID, ActionType: protocol.PlayerActionDimensionChangeDone})
 	p.flush()

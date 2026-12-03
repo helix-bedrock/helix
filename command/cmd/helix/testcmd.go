@@ -482,7 +482,7 @@ type itemTestDrops struct {
 // by it, life sets their lifetime, server sets every item's, timer toggles the
 // player seeing the timer, off undoes the player's own settings and hides the
 // timer. Rules last until the item's chunk reloads.
-func itemTest(p *player.Player, drops *itemTestDrops, srv *atomic.Pointer[helix.Server], args []string) string {
+func itemTest(drops *itemTestDrops, srv *atomic.Pointer[helix.Server], args []string) string {
 	if len(args) == 0 {
 		return "/itemtest private | life <seconds|forever|default> | server <seconds|forever|default> | timer | off"
 	}

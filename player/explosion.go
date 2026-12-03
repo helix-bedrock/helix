@@ -381,7 +381,7 @@ func (s *Host) blastRay(r *world.Region, e *Explosion, dir mgl32.Vec3, seen map[
 		props := blocks.Properties(b)
 		add := e.Fire
 		liquid := props.Material == registry.MaterialWater || props.Material == registry.MaterialLava
-		if b != blocks.Air() && !(e.AllowUnderwater && liquid) {
+		if b != blocks.Air() && (!e.AllowUnderwater || !liquid) {
 			var resistance float32
 			if !e.IgnoreResistance {
 				resistance = props.ExplosionResistance
@@ -638,7 +638,7 @@ func (s *Host) takeBlocks(r *world.Region, e *Explosion, blocks []cube.Pos) []cu
 		d := r.Dimension()
 		for _, drop := range drops {
 			thrown := NewBlockDrop(drop.pos, drop.stack)
-			s.spawnItem(d, thrown.Stack, thrown.Pos, thrown.Velocity, world.Rotation{}, thrown.PickupDelay, 0)
+			s.spawnItem(d, thrown.Stack, thrown.Pos, thrown.Velocity, thrown.PickupDelay, 0)
 		}
 	}
 	return smoke

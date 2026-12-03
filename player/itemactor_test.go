@@ -49,7 +49,7 @@ func TestItemFallsAndIsTouched(t *testing.T) {
 		UniqueID: 1, RuntimeID: p.s.runtimeIDs.Add(1), Pos: pos, Viewer: p.viewer,
 		Input: func(*world.Entity) { p.tickPickup() },
 	})
-	it := p.s.spawnItem(d, ItemStack{Name: "minecraft:emerald", Count: 3}, mgl32.Vec3{8.5, feetY + 1.12, 8.5}, mgl32.Vec3{}, world.Rotation{}, dropPickupDelay, dropThrowTime)
+	it := p.s.spawnItem(d, ItemStack{Name: "minecraft:emerald", Count: 3}, mgl32.Vec3{8.5, feetY + 1.12, 8.5}, mgl32.Vec3{}, dropPickupDelay, dropThrowTime)
 
 	deadline := time.Now().Add(15 * time.Second)
 	for touched.Load() == nil {
@@ -137,8 +137,8 @@ func TestItemsMergeInRegion(t *testing.T) {
 	v.Move(world.ChunkPos(8, 8), 2)
 
 	at := mgl32.Vec3{8.5, -59.875, 8.5}
-	a := p.s.spawnItem(d, ItemStack{Name: "minecraft:coal", Count: 30}, at, mgl32.Vec3{}, world.Rotation{}, chestPickupDelay, 0)
-	b := p.s.spawnItem(d, ItemStack{Name: "minecraft:coal", Count: 33}, at.Add(mgl32.Vec3{0.6, 0, 0.6}), mgl32.Vec3{}, world.Rotation{}, chestPickupDelay, 0)
+	a := p.s.spawnItem(d, ItemStack{Name: "minecraft:coal", Count: 30}, at, mgl32.Vec3{}, chestPickupDelay, 0)
+	b := p.s.spawnItem(d, ItemStack{Name: "minecraft:coal", Count: 33}, at.Add(mgl32.Vec3{0.6, 0, 0.6}), mgl32.Vec3{}, chestPickupDelay, 0)
 	var done atomic.Bool
 	d.RunAt(world.ChunkPos(8, 8), func(*world.Region) { a.SetView(func(*Player, *ItemView) {}) })
 	deadline := time.Now().Add(10 * time.Second)

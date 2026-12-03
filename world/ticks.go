@@ -2,11 +2,12 @@ package world
 
 import (
 	"cmp"
+	"math"
+	"slices"
+
 	"github.com/helix-bedrock/world/chunk"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
-	"math"
-	"slices"
 )
 
 // Block ticks, as BDS 1.26.60 runs them (API_DESIGN.md, "Regions and
@@ -605,7 +606,6 @@ func (r *Region) randomTicks(c *Chunk, speed int32) {
 	}
 }
 
-// subEmpty reports whether every layer of sub is all air.
 // EachChunk calls fn for each chunk the region holds, in a repeatable order.
 // Runs: owner.
 func (r *Region) EachChunk(fn func(pos mcdb.ChunkPos)) {
@@ -669,6 +669,7 @@ func (r *Region) FindBlocks(pos mcdb.ChunkPos, want func(block uint32) bool, fn 
 	}
 }
 
+// subEmpty reports whether every layer of sub is all air.
 func subEmpty(sub *chunk.SubChunk, air uint32) bool {
 	if sub == nil {
 		return true

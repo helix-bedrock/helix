@@ -29,7 +29,7 @@ import (
 func main() {
 	if err := run(); err != nil {
 		fmt.Fprintln(os.Stderr, "sim:", err)
-		os.Exit(1)
+		os.Exit(1) //nolint:forbidigo // scripts read the tool's exit status, and run has cleaned up
 	}
 }
 
@@ -105,7 +105,7 @@ func run() error {
 
 // startCPUProfile starts a CPU profile into path; the func it returns ends it.
 func startCPUProfile(path string) (func(), error) {
-	f, err := os.Create(path)
+	f, err := os.Create(path) //nolint:gosec // the person running the tool picks the file
 	if err != nil {
 		return nil, err
 	}

@@ -38,8 +38,8 @@ func IsRail(name string) bool {
 // (-1 if it holds no items).
 type CartBoxFunc func(e *world.Entity) (signal int32, ok bool)
 
-// SetCartBox sets how detector rails see carts. Call it before any player joins.
-func (t *Ticker) SetCartBox(fn CartBoxFunc) { t.cartBox = fn }
+// SetCartBox sets how detector rails see carts, at any time.
+func (t *Ticker) SetCartBox(fn CartBoxFunc) { t.cartBox.set(fn) }
 
 // railAt is BDS's Rail: a rail and the places it wants to connect to.
 type railAt struct {
@@ -449,7 +449,8 @@ func (t *Ticker) CartOnRail(r *world.Region, pos cube.Pos) {
 
 // detectorCarts lists the carts in the detector rail's box.
 func (t *Ticker) detectorCarts(c *regionCircuit, pos cube.Pos, fn func(e *world.Entity, signal int32)) {
-	if t.cartBox == nil || t.entityBox == nil {
+	cartBox, box := t.cartBox.get(), t.entityBox.get()
+	if cartBox == nil || box == nil {
 		return
 	}
 	x, y, z := float32(pos[0]), float32(pos[1]), float32(pos[2])
@@ -457,11 +458,11 @@ func (t *Ticker) detectorCarts(c *regionCircuit, pos cube.Pos, fn func(e *world.
 	hi := mgl32.Vec3{x + 1 - railDetectorInset, y + 1 - railDetectorInset, z + 1 - railDetectorInset}
 	c.found = c.r.AppendEntitiesIn(c.found[:0], x-1, z-1, x+2, z+2)
 	for _, e := range c.found {
-		signal, isCart := t.cartBox(e)
+		signal, isCart := cartBox(e)
 		if !isCart {
 			continue
 		}
-		bLo, bHi, _, ok := t.entityBox(e)
+		bLo, bHi, _, ok := box(e)
 		if ok && bHi[0] > lo[0] && bLo[0] < hi[0] && bHi[1] > lo[1] && bLo[1] < hi[1] && bHi[2] > lo[2] && bLo[2] < hi[2] {
 			fn(e, signal)
 		}

@@ -253,21 +253,21 @@ type Ticker struct {
 	signals []signal
 	// noteAbove and noteBelow are what each state plays on and under a note block.
 	noteAbove, noteBelow []uint8
-	// entityBox is how plates see entities. Set before any player joins.
-	entityBox EntityBoxFunc
-	cartBox   CartBoxFunc
+	// entityBox is how plates see entities.
+	entityBox hook[EntityBoxFunc]
+	cartBox   hook[CartBoxFunc]
 	// plateBox is how plates and buttons see entities, if it differs from entityBox. isArrow
-	// picks out what presses wood buttons. Set before any player joins.
-	plateBox EntityBoxFunc
-	isArrow  func(e *world.Entity) bool
+	// picks out what presses wood buttons.
+	plateBox hook[EntityBoxFunc]
+	isArrow  hook[func(e *world.Entity) bool]
 	// clock is what daylight sensors read. Set before any player joins.
 	clock *daytime.Clock
 	// weather dims the sky daylight sensors read. Set before any player joins.
 	weather *weather.Weather
-	// entityPush is how pistons move entities. Set before any player joins.
-	entityPush EntityPushFunc
-	// stuckIn finds entities stuck in a moving block. Set before any player joins.
-	stuckIn StuckInFunc
+	// entityPush is how pistons move entities.
+	entityPush hook[EntityPushFunc]
+	// stuckIn finds entities stuck in a moving block.
+	stuckIn hook[StuckInFunc]
 	// powerTNT is what power reaching a TNT block does.
 	powerTNT func(r *world.Region, pos cube.Pos)
 	// powerDripleaf is what power reaching a big dripleaf does.

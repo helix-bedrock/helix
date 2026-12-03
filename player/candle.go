@@ -127,7 +127,7 @@ func (p *Player) useCandleCake(r *world.Region, u *BlockUse) bool {
 	if p.s.level.DoTileDrops {
 		candle := strings.TrimSuffix(blocks.Name(u.Block), candleCakeTail)
 		d := NewBlockDrop(u.Pos, ItemStack{Name: candle, Count: 1})
-		p.s.spawnItem(r.Dimension(), d.Stack, d.Pos, d.Velocity, world.Rotation{}, d.PickupDelay, 0)
+		p.s.spawnItem(r.Dimension(), d.Stack, d.Pos, d.Velocity, d.PickupDelay, 0)
 	}
 	if cake, ok := blocks.Block(nameCake); ok {
 		p.eatCake(r, u.Pos, cake)

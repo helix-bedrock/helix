@@ -93,11 +93,11 @@ func (b *Blocks) fill(id uint32) {
 		Kind: kindOf(name), Props: path.Props(props.TypeFlags), Material: mat,
 		Solid: props.BlockSolid, SolidBlocking: solidBlocking(props.MaterialFlags),
 		MaterialSolid: solid,
-		Open:         stateTrue(states, "open_bit"),
-		Extinguished: stateTrue(states, "extinguished"),
-		Arms:         armsOf(states),
-		Flowing:      name == "flowing_water",
-		VisualTop:    visualTop(name, states, top),
+		Open:          stateTrue(states, "open_bit"),
+		Extinguished:  stateTrue(states, "extinguished"),
+		Arms:          armsOf(states),
+		Flowing:       name == "flowing_water",
+		VisualTop:     visualTop(name, states, top),
 	}
 	b.path[id] = info
 

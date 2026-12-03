@@ -250,7 +250,7 @@ func (e *pistonEntity) step() {
 // rides on a block moving sideways. Runs: owner of its chunk.
 func (e *pistonEntity) pushEntities(r *world.Region, pos cube.Pos, dir pistonFacing) {
 	expanding := e.state == pistonExpanding
-	if e.t.entityBox == nil || (!expanding && e.state != pistonRetracting) {
+	if e.t.entityBox.get() == nil || (!expanding && e.state != pistonRetracting) {
 		return
 	}
 	front := pos.Side(pistonFaces[dir])
@@ -272,6 +272,10 @@ func (e *pistonEntity) pushEntities(r *world.Region, pos cube.Pos, dir pistonFac
 // along travel, moved of it this tick. A block, unlike the arm, also takes along what rides
 // on it and what is stuck in it.
 func (e *pistonEntity) pushOutOf(c *regionCircuit, base cube.Pos, travel mgl32.Vec3, gone, moved float32, carries bool) {
+	box := e.t.entityBox.get()
+	if box == nil {
+		return
+	}
 	lo := mgl32.Vec3{float32(base[0]), float32(base[1]), float32(base[2])}.Add(travel.Mul(gone))
 	hi := lo.Add(mgl32.Vec3{1, 1, 1})
 	c.found = c.r.AppendEntitiesIn(c.found[:0], lo[0]-plateReach, lo[2]-plateReach, hi[0]+plateReach, hi[2]+plateReach)
@@ -279,7 +283,7 @@ func (e *pistonEntity) pushOutOf(c *regionCircuit, base cube.Pos, travel mgl32.V
 		if carries && e.carriesStuck(c.r, o, base, travel.Mul(moved)) {
 			continue
 		}
-		eLo, eHi, _, ok := e.t.entityBox(o)
+		eLo, eHi, _, ok := box(o)
 		if !ok {
 			continue
 		}
@@ -310,10 +314,11 @@ func (e *pistonEntity) pushOutOf(c *regionCircuit, base cube.Pos, travel mgl32.V
 // BDS's moving block moves every actor in its box: an arrow or trident in a pushed or
 // pulled block goes with it instead of falling. True if o was stuck in that block.
 func (e *pistonEntity) carriesStuck(r *world.Region, o *world.Entity, base cube.Pos, by mgl32.Vec3) bool {
-	if e.t.stuckIn == nil {
+	stuckIn := e.t.stuckIn.get()
+	if stuckIn == nil {
 		return false
 	}
-	at, stuck := e.t.stuckIn(o)
+	at, stuck := stuckIn(o)
 	if !stuck || at != base {
 		return false
 	}
@@ -325,7 +330,7 @@ func (e *pistonEntity) carriesStuck(r *world.Region, o *world.Entity, base cube.
 
 // moveEntity moves an entity through the engine's hook, which knows how each kind moves.
 func (e *pistonEntity) moveEntity(r *world.Region, o *world.Entity, by mgl32.Vec3) {
-	if push := e.t.entityPush; push != nil {
+	if push := e.t.entityPush.get(); push != nil {
 		push(r, o, by)
 		return
 	}

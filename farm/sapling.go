@@ -192,18 +192,19 @@ func (t *Ticker) saplingSquare(r *world.Region, pos cube.Pos, s stateInfo) (cube
 }
 
 // growSapling grows the sapling at pos into its tree.
-func (t *Ticker) growSapling(r *world.Region, pos cube.Pos, s stateInfo, rng *rand.Rand) bool {
+func (t *Ticker) growSapling(r *world.Region, pos cube.Pos, s stateInfo, rng *rand.Rand) {
 	tree := t.saplingKit.trees.Load()[s.crop]
 	if corner, ok := t.saplingSquare(r, pos, s); ok && tree.Mega != "" {
-		return t.placeTree(r, corner, true, tree.Mega, rng)
+		t.placeTree(r, corner, true, tree.Mega, rng)
+		return
 	}
 	if tree.Beehive != "" && rng.Float32() < beehiveChance && t.flowerNear(r, pos) {
-		return t.placeTree(r, pos, false, tree.Beehive, rng)
+		t.placeTree(r, pos, false, tree.Beehive, rng)
+		return
 	}
 	if tree.Tree != "" {
-		return t.placeTree(r, pos, false, tree.Tree, rng)
+		t.placeTree(r, pos, false, tree.Tree, rng)
 	}
-	return false
 }
 
 // flowerNear reports whether a flower is within 2 blocks of pos on x and z, at its level.
@@ -220,10 +221,10 @@ func (t *Ticker) flowerNear(r *world.Region, pos cube.Pos) bool {
 
 // placeTree clears the sapling at at (the 2x2 from it when square), places feature there and
 // puts the saplings back if it fails.
-func (t *Ticker) placeTree(r *world.Region, at cube.Pos, square bool, feature string, rng *rand.Rand) bool {
+func (t *Ticker) placeTree(r *world.Region, at cube.Pos, square bool, feature string, rng *rand.Rand) {
 	g := t.saplingKit.grower.Load()
 	if g == nil {
-		return false
+		return
 	}
 	cells := []cube.Pos{at}
 	if square {
@@ -231,19 +232,18 @@ func (t *Ticker) placeTree(r *world.Region, at cube.Pos, square bool, feature st
 	}
 	old, ok := r.Block(at, 0)
 	if !ok {
-		return false
+		return
 	}
 	air := t.blocks.Air()
 	for _, c := range cells {
 		r.SetBlock(c, 0, air)
 	}
 	if g.g.GrowFeature(r, feature, at, rng.Uint32()) {
-		return true
+		return
 	}
 	for _, c := range cells {
 		r.SetBlock(c, 0, old)
 	}
-	return false
 }
 
 // fertilizeSapling is bone meal on a sapling. True if the bone meal is used.

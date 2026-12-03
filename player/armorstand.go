@@ -66,9 +66,6 @@ type armorStand struct {
 	hurtDir int32
 }
 
-// isArmorStand reports the mob to be an armour stand.
-func (m *Mob) isArmorStand() bool { return m.stand != nil }
-
 // standSlot is the mob equipment slot of BDS's slot number.
 func standSlot(n int) int {
 	switch n {

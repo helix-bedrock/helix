@@ -4,7 +4,6 @@ import (
 	"math"
 
 	"github.com/helix-bedrock/entity/behavior"
-	"github.com/helix-bedrock/entity/path"
 	"github.com/helix-bedrock/entity/state"
 )
 
@@ -98,7 +97,7 @@ func (m *Mob) MoveRelativeSpeed() float32 { return m.body.RelativeSpeed(physWorl
 // is stairs, not upside down, that the mob comes at from its low side, so it walks up
 // without jumping.
 func (m *Mob) WalkThrough(p behavior.Pos) bool {
-	st := m.rt.Blocks.reg.States(m.v.block(path.Pos(p), 0))
+	st := m.rt.Blocks.reg.States(m.v.block(p, 0))
 	dir, ok := st[stateStairsDirection].(int32)
 	if !ok || stateSet(st[stateUpsideDown]) || dir < 0 || dir >= stairsDirections {
 		return false

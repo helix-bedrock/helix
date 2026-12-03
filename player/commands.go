@@ -132,7 +132,7 @@ func (h *Host) appendSelectedEntities(list []selected, self *Player, at mgl32.Ve
 // filter (m, l, lm) leaves it out.
 func matchesEntity(t EntityTarget, dist float32, sel command.Selector) bool {
 	for _, a := range sel.Args {
-		ok := true
+		var ok bool
 		switch a.Key {
 		case "name":
 			ok = strings.EqualFold(t.Name(), a.Value)
@@ -220,7 +220,7 @@ func orderSelected(list []selected, sel command.Selector) []selected {
 		count = 1
 	}
 	if sel.Kind == "r" {
-		rand.Shuffle(len(list), func(i, j int) { list[i], list[j] = list[j], list[i] })
+		rand.Shuffle(len(list), func(i, j int) { list[i], list[j] = list[j], list[i] }) //nolint:gosec // gameplay randomness
 	} else {
 		slices.SortStableFunc(list, func(a, b selected) int { return cmp.Compare(a.dist, b.dist) })
 	}
@@ -239,7 +239,7 @@ func matchesSelector(p *Player, at mgl32.Vec3, sel command.Selector) bool {
 	st := p.State()
 	dist := st.Position.Sub(at).Len()
 	for _, a := range sel.Args {
-		ok := true
+		var ok bool
 		switch a.Key {
 		case "name":
 			ok = strings.EqualFold(p.name, a.Value)
@@ -304,8 +304,9 @@ func (h *Host) setUpCommands() {
 		entities = append(entities, e.Name)
 	}
 	m.SetEnumOptions(command.EnumEntityType, entities)
-	var biomes []string
-	for _, b := range h.reg.Biomes.All() {
+	allBiomes := h.reg.Biomes.All()
+	biomes := make([]string, 0, len(allBiomes))
+	for _, b := range allBiomes {
 		biomes = append(biomes, b.Name)
 	}
 	m.SetEnumOptions(command.EnumBiome, biomes)

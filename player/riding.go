@@ -52,24 +52,23 @@ func (p *Player) seatPosition() mgl32.Vec3 {
 	return ride.Position(e.Position(), e.Rotation().Yaw, p.vehicle.riders().SeatOffset(p))
 }
 
-// mount seats a player, as RideableComponent's interaction does, and says whether it could.
-func mount(v vehicle, p *Player) bool {
+// mount seats a player, as RideableComponent's interaction does, if it can.
+func mount(v vehicle, p *Player) {
 	seats := v.riders()
 	if p.entity == nil || p.vehicle != nil {
-		return false
+		return
 	}
 	if seats.Rules().CrouchingSkipInteract && p.Moving(MoveSneaking) {
-		return false
+		return
 	}
 	if !seats.Add(p) {
-		return false
+		return
 	}
 	p.vehicle = v
 	p.move.fall = 0
 	e := v.rideEntity()
 	e.Send(&packet.SetActorLink{EntityLink: ride.Link(e.UniqueID(), p.uniqueID, protocol.EntityLinkRider)})
 	p.showSeat(true)
-	return true
 }
 
 // letOff takes a player off and lands it where ExitVehicleSystem does.

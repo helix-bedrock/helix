@@ -109,8 +109,8 @@ func TestBlastDestroysItemsButNotNetherStars(t *testing.T) {
 	var star, dirt *ItemActor
 	onRegion(d, func(r *world.Region) {
 		y := float32(surface(r, air, 8, 8))
-		star = p.s.spawnItem(d, ItemStack{Name: netherStar, Count: 1}, mgl32.Vec3{9, y + 0.2, 8.5}, mgl32.Vec3{}, world.Rotation{}, 0, 0)
-		dirt = p.s.spawnItem(d, ItemStack{Name: "minecraft:dirt", Count: 1}, mgl32.Vec3{8, y + 0.2, 8.5}, mgl32.Vec3{}, world.Rotation{}, 0, 0)
+		star = p.s.spawnItem(d, ItemStack{Name: netherStar, Count: 1}, mgl32.Vec3{9, y + 0.2, 8.5}, mgl32.Vec3{}, 0, 0)
+		dirt = p.s.spawnItem(d, ItemStack{Name: "minecraft:dirt", Count: 1}, mgl32.Vec3{8, y + 0.2, 8.5}, mgl32.Vec3{}, 0, 0)
 	})
 	onRegion(d, func(r *world.Region) {
 		x := NewExplosion(star.entity.Position().Sub(mgl32.Vec3{0.5, 0, 0}), p.s.redstone.Get().TNT.Power)
@@ -174,7 +174,7 @@ func TestExplosionHitAndCause(t *testing.T) {
 		y := surface(r, air, 8, 8)
 		keep[1] = y
 		r.SetBlock(keep, 0, stone)
-		dirt = p.s.spawnItem(d, ItemStack{Name: "minecraft:dirt", Count: 1}, mgl32.Vec3{8, float32(y) + 1.2, 8.5}, mgl32.Vec3{}, world.Rotation{}, 0, 0)
+		dirt = p.s.spawnItem(d, ItemStack{Name: "minecraft:dirt", Count: 1}, mgl32.Vec3{8, float32(y) + 1.2, 8.5}, mgl32.Vec3{}, 0, 0)
 		p.s.Explode(r, NewExplosion(mgl32.Vec3{8.5, float32(y) + 1, 8.5}, p.s.redstone.Get().TNT.Power))
 	})
 	var x *Explosion

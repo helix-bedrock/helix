@@ -279,7 +279,7 @@ func (f *FallingBlock) breakApart(r *world.Region, e *world.Entity, at cube.Pos)
 	}
 	pos := e.Position()
 	for _, it := range items {
-		s.spawnItem(r.Dimension(), it, pos, mgl32.Vec3{}, world.Rotation{}, fallingPickupDelay, 0)
+		s.spawnItem(r.Dimension(), it, pos, mgl32.Vec3{}, fallingPickupDelay, 0)
 	}
 	levelEvent(r, at, pos, packet.LevelEventParticlesDestroyBlock, int32(s.reg.Blocks.Hash(f.block))) //nolint:gosec // hashes are sent as int32
 	f.remove(e)

@@ -23,7 +23,7 @@ func (p *Player) leashToMob(o *Mob) bool {
 	}
 	self, target := behavior.ID(p.uniqueID), behavior.ID(o.entity.UniqueID())
 	led := p.s.leashedTo(r, self)
-	if len(led) > 0 && !(len(led) == 1 && led[0] == o) {
+	if len(led) > 0 && (len(led) != 1 || led[0] != o) {
 		return p.moveLeashes(led, o, actorOf(o.entity), target)
 	}
 	if cfg.CanRetrieveFrom {

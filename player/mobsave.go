@@ -140,7 +140,7 @@ func (o *Mob) saveActor(e *world.Entity, data map[string]any) {
 		data["FallDistance"] = float32(0)
 	}
 	if r := e.Region(); r != nil {
-		data["LastDimensionId"] = int32(o.s.dimensionID(r.Dimension()))
+		data["LastDimensionId"] = o.s.dimensionID(r.Dimension())
 	}
 }
 
@@ -702,8 +702,9 @@ func saveGenes(data map[string]any, st mob.SavedState) {
 
 // loadGenes reads the alleles; a missing one is 0, as BDS's load.
 func loadGenes(data map[string]any) []state.Alleles {
-	var out []state.Alleles
-	for _, e := range compoundList(data[mobKeyGenes]) {
+	genes := compoundList(data[mobKeyGenes])
+	out := make([]state.Alleles, 0, len(genes))
+	for _, e := range genes {
 		hidden, _ := e[mobKeyHiddenAllele].(int32)
 		main, _ := e[mobKeyMainAllele].(int32)
 		out = append(out, state.Alleles{Main: main, Hidden: hidden})

@@ -363,12 +363,12 @@ func (m *Mob) spawnRiders() {
 }
 
 // startRiding puts the mob in a seat of v, as canAddPassenger allows.
-func (m *Mob) startRiding(v *Mob) bool {
+func (m *Mob) startRiding(v *Mob) {
 	if v == nil || v == m || m.ride.vehicle != behavior.NoID || m.Dead() || v.Dead() {
-		return false
+		return
 	}
 	if !v.AddRider(m, m) {
-		return false
+		return
 	}
 	m.ride.vehicle = v.id
 	m.SetFlag(flagRiding, true)
@@ -382,7 +382,6 @@ func (m *Mob) startRiding(v *Mob) bool {
 		h.Linked(v, m.id, true)
 	}
 	v.placeRiders()
-	return true
 }
 
 // stopRiding takes the mob off what it rides; land puts it where riders get off.

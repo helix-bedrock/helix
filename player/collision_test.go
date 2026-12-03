@@ -83,7 +83,7 @@ func TestItemStopsAtClosedDoor(t *testing.T) {
 	onRegion(d, func(r *world.Region) {
 		blockuse.PlaceDoor(blocks, r, at, door)
 		i = p.s.spawnItem(r.Dimension(), ItemStack{Name: "minecraft:emerald", Count: 1},
-			mgl32.Vec3{4.5, float32(y) + 0.6, 3.5}, mgl32.Vec3{0, 0.1, 0.6}, world.Rotation{}, 0, 0)
+			mgl32.Vec3{4.5, float32(y) + 0.6, 3.5}, mgl32.Vec3{0, 0.1, 0.6}, 0, 0)
 	})
 	waitRegion(t, d, func(*world.Region) bool { return i.entity.Region() != nil && i.onGround })
 	onRegion(d, func(*world.Region) {

@@ -59,7 +59,7 @@ type spawnGrid struct {
 // (2 for small squares).
 func newSpawnGrid(r uint32) spawnGrid {
 	n := (2*r + 1) * (2*r + 1)
-	return spawnGrid{r: r, n: n, step: largestPrimeUpTo(2 * r), start: rand.Uint32N(n)}
+	return spawnGrid{r: r, n: n, step: largestPrimeUpTo(2 * r), start: rand.Uint32N(n)} //nolint:gosec // gameplay randomness
 }
 
 // largestPrimeUpTo is the step rule of.

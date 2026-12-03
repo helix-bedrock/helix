@@ -1,9 +1,10 @@
 package player
 
 import (
-	"github.com/helix-bedrock/world/hx"
 	"maps"
 	"slices"
+
+	"github.com/helix-bedrock/world/hx"
 
 	"github.com/helix-bedrock/helix/registry"
 	"github.com/helix-bedrock/helix/world"

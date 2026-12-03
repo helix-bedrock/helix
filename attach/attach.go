@@ -536,7 +536,9 @@ const flowerPot = "minecraft:flower_pot"
 // CandleCakeBlock canSurvive need a solid material below; both
 // mayPlace and neighborChanged ask it. BDS breaks the block on a tick it schedules then
 // (one tick); Helix breaks it at once.
-func isCake(name string) bool { return name == "minecraft:cake" || strings.HasSuffix(name, "candle_cake") }
+func isCake(name string) bool {
+	return name == "minecraft:cake" || strings.HasSuffix(name, "candle_cake")
+}
 
 // isFrame reports whether name is an item frame or a glow item frame.
 func isFrame(name string) bool { return name == "minecraft:frame" || name == "minecraft:glow_frame" }

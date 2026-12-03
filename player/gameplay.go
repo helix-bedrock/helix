@@ -1,12 +1,13 @@
 package player
 
 import (
-	"github.com/helix-bedrock/entity/state"
-	"github.com/helix-bedrock/helix/mob"
-	"github.com/helix-bedrock/helix/ride"
 	"maps"
 	"slices"
 	"sync/atomic"
+
+	"github.com/helix-bedrock/entity/state"
+	"github.com/helix-bedrock/helix/mob"
+	"github.com/helix-bedrock/helix/ride"
 
 	"github.com/helix-bedrock/helix-data/data"
 	"github.com/helix-bedrock/helix/loot"

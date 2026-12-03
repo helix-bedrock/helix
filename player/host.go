@@ -3,13 +3,14 @@ package player
 import (
 	"errors"
 	"fmt"
-	"github.com/helix-bedrock/helix/command"
 	"log/slog"
 	"net"
 	"os"
 	"runtime/debug"
 	"sync"
 	"sync/atomic"
+
+	"github.com/helix-bedrock/helix/command"
 
 	"github.com/google/uuid"
 	"github.com/helix-bedrock/helix-data/data"
@@ -345,12 +346,7 @@ func (h *Host) Admit(c *network.Conn, changed func()) {
 		go h.refuse(c, packet.DisconnectReasonNotAuthenticated)
 		return
 	}
-	p, err := h.newPlayer(c, id)
-	if err != nil {
-		h.log.Info("player refused", "name", c.Identity().DisplayName, "err", err)
-		go h.refuse(c, packet.DisconnectReasonInvalidPlayer)
-		return
-	}
+	p := h.newPlayer(c, id)
 	var dup, full bool
 	h.global.call(func() { dup, full = h.admit(p) })
 	switch {
@@ -469,14 +465,6 @@ func (h *Host) Kick(reason int32) {
 		wg.Go(func() { h.refuse(p.conn, reason) })
 	}
 	wg.Wait()
-}
-
-// recovered is deferred in the player goroutines: it recovers a panic and passes it on, so
-// the server can tell every player before it stops.
-func (h *Host) recovered() {
-	if v := recover(); v != nil {
-		h.panicked(v, debug.Stack())
-	}
 }
 
 // panicked passes a recovered panic to OnPanic, or logs it.

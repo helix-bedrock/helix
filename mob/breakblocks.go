@@ -38,7 +38,7 @@ func (m *Mob) breakBlocksTick() {
 				}
 				for _, o := range m.v.outlines(p, id) {
 					if outlineHits(b.Min, b.Max, p, o) {
-						m.do(op{kind: opTrample, pos: behavior.Pos(p)})
+						m.do(op{kind: opTrample, pos: p})
 						break
 					}
 				}
@@ -49,7 +49,7 @@ func (m *Mob) breakBlocksTick() {
 
 // trample breaks the block at p unless an earlier mob already did.
 func (m *Mob) trample(r *world.Region, p behavior.Pos) {
-	if e, ok := m.rt.Env.(BlockBreaker); ok && m.breakable != nil && m.breakable(path.Block(m.v.block(path.Pos(p), 0))) {
+	if e, ok := m.rt.Env.(BlockBreaker); ok && m.breakable != nil && m.breakable(path.Block(m.v.block(p, 0))) {
 		e.MobDestroyBlock(r, p, m)
 	}
 }

@@ -17,7 +17,7 @@ const attrJumpStrengthName = "minecraft:horse.jump_strength"
 // is sent on, as BDS sends an actor's dirty attributes with UpdateAttributes.
 type mobAttrs struct {
 	speed, health, maxHealth, jump, jumpMax float32
-	hasJump                         bool
+	hasJump                                 bool
 }
 
 // currentAttrs reads the mob's attributes now.

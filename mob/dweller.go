@@ -430,18 +430,18 @@ func (m *Mob) PathNodes() ([]behavior.Pos, int, bool) {
 	}
 	m.pathNodes = m.pathNodes[:0]
 	for _, pt := range p.Points {
-		m.pathNodes = append(m.pathNodes, behavior.Pos(pt.Pos))
+		m.pathNodes = append(m.pathNodes, pt.Pos)
 	}
 	return m.pathNodes, i, true
 }
 
 // Door is the door at p.
 func (m *Mob) Door(p behavior.Pos) (behavior.DoorState, bool) {
-	info := m.rt.Blocks.Path(m.v.block(path.Pos(p), 0))
+	info := m.rt.Blocks.Path(m.v.block(p, 0))
 	if info == nil || info.Props&path.PropDoor == 0 || info.Kind == path.KindIronDoor {
 		return behavior.DoorState{}, false
 	}
-	dir, open, hinge := m.v.door(path.Pos(p))
+	dir, open, hinge := m.v.door(p)
 	return behavior.DoorState{Direction: dir, Open: open, Hinge: hinge}, true
 }
 

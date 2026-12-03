@@ -58,6 +58,10 @@ func TestLeverStillWorksDoor(t *testing.T) {
 			blockuse.Use(blocks, r, lever, b, 0)
 		})
 	}
+	// A new door ignores its first power report, so let that pass before the lever moves.
+	var placed int64
+	w.run(func(r *world.Region) { placed = r.CurrentTick() })
+	w.wait(t, func(r *world.Region) bool { return r.CurrentTick() >= placed+10 })
 	flip()
 	w.wait(t, isOpen)
 	flip()

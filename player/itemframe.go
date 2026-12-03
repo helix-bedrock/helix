@@ -173,7 +173,7 @@ func (f *ItemFrame) Take(r *world.Region, pos cube.Pos, drop, sound bool) {
 	f.item, f.rotation = ItemStack{}, 0
 	if drop && f.dropChance > 0 && f.dropChance >= rand.Float32() { //nolint:gosec // a drop, not a secret
 		at := blockVec(pos).Add(mgl32.Vec3{frameDropFromCorner, frameDropFromCorner, frameDropFromCorner})
-		f.s.spawnItem(r.Dimension(), item, at, mgl32.Vec3{}, world.Rotation{}, frameDropDelay, 0)
+		f.s.spawnItem(r.Dimension(), item, at, mgl32.Vec3{}, frameDropDelay, 0)
 	}
 	f.setMapBit(r, pos)
 	if sound {
@@ -192,7 +192,7 @@ func (f *ItemFrame) BlockEntityRemoved(r *world.Region, pos cube.Pos) {
 	f.item = ItemStack{}
 	if f.dropChance > 0 && f.dropChance >= rand.Float32() { //nolint:gosec // a drop, not a secret
 		at := blockVec(pos).Add(mgl32.Vec3{frameDropFromCorner, frameDropFromCorner, frameDropFromCorner})
-		f.s.spawnItem(r.Dimension(), item, at, mgl32.Vec3{}, world.Rotation{}, frameDropDelay, 0)
+		f.s.spawnItem(r.Dimension(), item, at, mgl32.Vec3{}, frameDropDelay, 0)
 	}
 }
 

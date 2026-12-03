@@ -222,7 +222,7 @@ func TestItemPushedOutOfBlockPlacedOnIt(t *testing.T) {
 	var i *ItemActor
 	onRegion(d, func(r *world.Region) {
 		i = p.s.spawnItem(r.Dimension(), ItemStack{Name: "minecraft:emerald", Count: 1},
-			mgl32.Vec3{4.3, float32(y) + itemHalfSize, 4.5}, mgl32.Vec3{}, world.Rotation{}, 0, 0)
+			mgl32.Vec3{4.3, float32(y) + itemHalfSize, 4.5}, mgl32.Vec3{}, 0, 0)
 	})
 	waitRegion(t, d, func(*world.Region) bool { return i.entity.Region() != nil })
 	at := cube.Pos{4, y, 4}
@@ -246,7 +246,7 @@ func TestItemWalledInRisesOut(t *testing.T) {
 			r.SetBlock(at.Side(f), 0, stone)
 		}
 		i = p.s.spawnItem(r.Dimension(), ItemStack{Name: "minecraft:emerald", Count: 1},
-			mgl32.Vec3{4.5, float32(at[1]) + 0.5, 4.5}, mgl32.Vec3{}, world.Rotation{}, 0, 0)
+			mgl32.Vec3{4.5, float32(at[1]) + 0.5, 4.5}, mgl32.Vec3{}, 0, 0)
 	})
 	waitRegion(t, d, func(*world.Region) bool { return i.entity.Region() != nil })
 	onRegion(d, func(r *world.Region) { r.SetBlock(at, 0, stone) })

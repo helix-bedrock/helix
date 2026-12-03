@@ -19,9 +19,6 @@ const (
 	timeWordQuery = "query"
 )
 
-// timeNames are the moments /time set takes, as BDS's command lists them.
-var timeNames = []string{"day", "noon", "sunrise", "sunset", "night", "midnight"}
-
 // timeRun runs /time: set <name or number>, add <number>, query.
 func timeRun(s *helix.Server, args []string) string {
 	clock := s.Clock()

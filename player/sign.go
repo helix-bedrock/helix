@@ -273,7 +273,7 @@ func (p *Player) placeSign(r *world.Region, clicked cube.Pos, face int32, held I
 	if !ok {
 		return false
 	}
-	return p.putSign(r, pos, state, f, held)
+	return p.putSign(r, pos, state, f)
 }
 
 // placeHangingSign is HangingSignItem's useOn: under a block it hangs from the block, turned
@@ -307,7 +307,7 @@ func (p *Player) placeHangingSign(r *world.Region, clicked cube.Pos, face int32,
 	if !ok {
 		return false
 	}
-	return p.putSign(r, pos, state, f, held)
+	return p.putSign(r, pos, state, f)
 }
 
 // hangingSideFacing is the facing of a sign hung from a side: the first of the directions the
@@ -331,7 +331,7 @@ func hangingSideFacing(yaw float32, f cube.Face) cube.Face {
 
 // putSign is SignItem's placing once the state is chosen: BDS's checks, the block, the
 // sound, the item used up, then the editor opened on the front.
-func (p *Player) putSign(r *world.Region, pos cube.Pos, state uint32, f cube.Face, held ItemStack) bool {
+func (p *Player) putSign(r *world.Region, pos cube.Pos, state uint32, f cube.Face) bool {
 	if b, okAt := r.Block(pos, 0); !okAt || !p.s.game.replaceable(p, r, pos, b, state) || !p.s.attach.MayPlace(r, pos, state, f) || p.inside(pos, state) {
 		return false
 	}
@@ -464,19 +464,19 @@ func (p *Player) useSign(r *world.Region, u *BlockUse) bool {
 	}
 	back := p.signBackFaces(u.Pos, u.Block)
 	side := e.side(back)
-	switch held := u.Item.Name; {
-	case held == honeycombItem:
+	switch held := u.Item.Name; held {
+	case honeycombItem:
 		e.Waxed = true
 		p.signItemUsed(r, u.Pos, packet.LevelEventWaxOn, blockCenter(u.Pos))
 		return true
-	case held == glowInkSacItem:
+	case glowInkSacItem:
 		if side.Glowing || side.Text == "" {
 			break
 		}
 		side.Glowing, side.HideGlowOutline = true, false
 		p.signItemUsed(r, u.Pos, packet.LevelEventSoundInkSacUsed, blockVec(u.Pos))
 		return true
-	case held == inkSacItem:
+	case inkSacItem:
 		if !side.Glowing || side.Text == "" {
 			break
 		}

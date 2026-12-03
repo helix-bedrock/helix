@@ -84,7 +84,7 @@ func (s *Host) dropHoneycomb(r *world.Region, pos cube.Pos) {
 
 // throwBlockDrop spawns a block drop as an item.
 func (s *Host) throwBlockDrop(r *world.Region, d BlockDrop) {
-	s.spawnItem(r.Dimension(), d.Stack, d.Pos, d.Velocity, world.Rotation{}, d.PickupDelay, 0)
+	s.spawnItem(r.Dimension(), d.Stack, d.Pos, d.Velocity, d.PickupDelay, 0)
 }
 
 // bottleHoney swaps one glass bottle for a honey bottle (creative keeps the bottle).

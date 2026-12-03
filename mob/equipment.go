@@ -172,6 +172,7 @@ func (m *Mob) UnchargeCrossbow() { m.charged = false }
 // loaded by charge_held_item's LoadCharge, not by the amount. Not sent to clients yet.
 func (m *Mob) ChargeAmount() int8 { return m.chargeAmount }
 
+// SetChargeAmount sets the charge amount actor data (item 22), 0 to 127.
 func (m *Mob) SetChargeAmount(v int8) { m.chargeAmount = v }
 
 // Shoot matches BDS: the projectile its minecraft:shooter picks for the
@@ -213,15 +214,16 @@ func (m *Mob) RangedAttack(behavior.Actor, float32) {}
 
 var _ behavior.Ranged = (*Mob)(nil)
 
-// Variant, MarkVariant and Color are the mob's variant, mark variant and colour: the actor
-// data, as BDS keeps them (an inherited coat, a dyed collar), else minecraft:variant,
-// mark_variant and color's values, 0 without them.
+// Variant is the mob's variant: the actor data, as BDS keeps it (an inherited coat), else
+// the minecraft:variant component's value, 0 without it.
 func (m *Mob) Variant() int32 { return m.intValue(state.DataVariant, "minecraft:variant") }
 
+// MarkVariant is the mob's mark variant, found as Variant is.
 func (m *Mob) MarkVariant() int32 {
 	return m.intValue(state.DataMarkVariant, "minecraft:mark_variant")
 }
 
+// Color is the mob's colour, found as Variant is.
 func (m *Mob) Color() int32 { return m.intValue(state.DataColor, "minecraft:color") }
 
 func (m *Mob) intValue(key int, component string) int32 {

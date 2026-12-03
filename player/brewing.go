@@ -299,7 +299,7 @@ func (b *BrewingStand) brew(info BrewInfo, resultFn BrewResultFunc) {
 	e := BrewEvent{Region: info.Region, Pos: info.Pos, Stand: b, Ingredient: in, Consume: true}
 	for i := range e.Results {
 		bottle := c.items[brewBottleA+i]
-		if out, ok := resultFn(info, in, bottle); ok && !(out.Name == bottle.Name && out.Meta == bottle.Meta) {
+		if out, ok := resultFn(info, in, bottle); ok && (out.Name != bottle.Name || out.Meta != bottle.Meta) {
 			e.Results[i] = out
 		}
 	}

@@ -189,7 +189,7 @@ func (s *Host) spearTargets(r *world.Region, w spearWielder, reach behavior.Rang
 	found := r.AppendEntitiesIn(buf[:0], lo[0], lo[2], hi[0], hi[2])
 	grow := mgl32.Vec3{margin * 0.5, margin * 0.5, margin * 0.5}
 	for _, e := range found {
-		t, ok := s.spearCandidate(r, w, e)
+		t, ok := s.spearCandidate(w, e)
 		if !ok {
 			continue
 		}
@@ -208,7 +208,7 @@ func (s *Host) spearTargets(r *world.Region, w spearWielder, reach behavior.Rang
 
 // spearCandidate is e as a target: a living player or mob that is not the wielder, its
 // vehicle, its rider or on its vehicle; a player wielder must be allowed to attack it.
-func (s *Host) spearCandidate(r *world.Region, w spearWielder, e *world.Entity) (kineticTarget, bool) {
+func (s *Host) spearCandidate(w spearWielder, e *world.Entity) (kineticTarget, bool) {
 	if e == w.e {
 		return kineticTarget{}, false
 	}
@@ -233,7 +233,7 @@ func (s *Host) spearCandidate(r *world.Region, w spearWielder, e *world.Entity) 
 	default:
 		return t, false
 	}
-	mine, theirs := s.vehicleOf(r, w.e), s.vehicleOf(r, e)
+	mine, theirs := s.vehicleOf(w.e), s.vehicleOf(e)
 	if theirs == w.e.UniqueID() || mine == e.UniqueID() || mine != 0 && mine == theirs {
 		return t, false
 	}
@@ -406,7 +406,7 @@ func segmentBox(o, d, lo, hi mgl32.Vec3, t0, t1 float32) (float32, bool) {
 }
 
 // vehicleOf is the unique ID of what e rides, 0 for nothing.
-func (s *Host) vehicleOf(r *world.Region, e *world.Entity) int64 {
+func (s *Host) vehicleOf(e *world.Entity) int64 {
 	switch v := e.Owner().(type) {
 	case *Player:
 		if v.vehicle != nil {

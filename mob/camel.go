@@ -149,7 +149,7 @@ func (m *Mob) tryDash(d *state.DashActionConfig, speed float32) {
 	if s.pending <= 0 || !m.flags.Has(flagCanDash) || m.flags.Has(flagDashCooldown) {
 		return
 	}
-	if !m.body.OnGround && !(d.CanDashUnderwater && m.body.WasInWater) {
+	if !m.body.OnGround && (!d.CanDashUnderwater || !m.body.WasInWater) {
 		return
 	}
 	f := float32(1)

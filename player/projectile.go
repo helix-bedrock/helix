@@ -97,8 +97,8 @@ const (
 type arrowPickup uint8
 
 const (
-	// arrowPickupAll gives an arrow to whoever touches it.
-	arrowPickupAll arrowPickup = iota
+	// The zero value gives an arrow to whoever touches it.
+	_ arrowPickup = iota
 	// arrowPickupCreative only lets players in creative clear it, for nothing.
 	arrowPickupCreative
 )

@@ -493,21 +493,20 @@ func (e *SculkShrieker) TickBlockEntity(r *world.Region, pos cube.Pos) {
 // tryShriek matches BDS: when it can summon, the warning level of the
 // most warned player nearby goes up (none while any nearby is on cooldown or a warden is near,
 // and then no shriek either) and is queued; then it shrieks.
-func (e *SculkShrieker) tryShriek(r *world.Region, pos cube.Pos, p *Player) bool {
+func (e *SculkShrieker) tryShriek(r *world.Region, pos cube.Pos, p *Player) {
 	if e.shrieking(r, pos) {
-		return false
+		return
 	}
 	e.hasQueued = false
 	if e.s.canRespond(r, pos) {
 		level, ok := e.s.warn(r, pos, p)
 		if !ok {
-			return false
+			return
 		}
 		e.queued, e.hasQueued = level, true
 	}
 	e.s.shriek(r, pos, p)
 	e.chunk.Changed()
-	return true
 }
 
 // canRespond is BDS's _canRespond: the can_summon state, and a difficulty other than peaceful.

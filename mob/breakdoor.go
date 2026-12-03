@@ -77,12 +77,12 @@ func (h doorBreakHost) Collided() bool { return h.m.Collided() }
 func (h doorBreakHost) RandomInt(n int32) int32 { return goalWorld{&h.m.v}.IRandom().NextInt(n) }
 
 func (h doorBreakHost) LevelEvent(id int32, p path.Vec3, data int32) {
-	h.m.DoorEvent(id, behavior.Vec3(p), data)
+	h.m.DoorEvent(id, p, data)
 }
 
 func (h doorBreakHost) MayBreakDoor(p path.Pos) bool {
 	if k, ok := h.m.hooks.(DoorBreakHooks); ok {
-		return k.MayBreakDoor(h.m, behavior.Pos(p))
+		return k.MayBreakDoor(h.m, p)
 	}
 	return true
 }
@@ -91,8 +91,8 @@ func (h doorBreakHost) MayBreakDoor(p path.Pos) bool {
 // update), then sends the break and destroy events.
 func (h doorBreakHost) BreakDoor(p path.Pos, centre path.Vec3) {
 	w := goalWorld{&h.m.v}
-	door := w.Block(behavior.Pos(p))
-	w.SetBlock(behavior.Pos(p), behavior.PlacedBlock{Name: "minecraft:air"}, h.m.ID())
-	h.m.DoorEvent(eventDoorBreak, behavior.Vec3(centre), 0)
-	w.LevelEvent(eventDestroyBlock, behavior.Vec3(centre), door.Name)
+	door := w.Block(p)
+	w.SetBlock(p, behavior.PlacedBlock{Name: "minecraft:air"}, h.m.ID())
+	h.m.DoorEvent(eventDoorBreak, centre, 0)
+	w.LevelEvent(eventDestroyBlock, centre, door.Name)
 }

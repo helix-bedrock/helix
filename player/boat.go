@@ -372,7 +372,7 @@ func (b *Boat) Break(r *world.Region, drops bool) {
 		if b.name != "" {
 			item = item.WithName(b.name)
 		}
-		b.s.spawnItem(r.Dimension(), item, pos, mgl32.Vec3{}, world.Rotation{}, boatDropDelay, 0)
+		b.s.spawnItem(r.Dimension(), item, pos, mgl32.Vec3{}, boatDropDelay, 0)
 	}
 	b.remove(r)
 }

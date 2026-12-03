@@ -134,9 +134,9 @@ func setPerUnit(reps []Report) {
 // WriteTable writes reports as a table: one row per run, then each run's slowest phases.
 func WriteTable(out io.Writer, reps []Report) error {
 	tw := tabwriter.NewWriter(out, 0, 0, 2, ' ', tabwriter.AlignRight)
-	fmt.Fprintln(tw, "scenario\tn\tcores\tregions\ttps\tmedian\tp99\tworst\tlate\tmean\tper unit\tcpu/tick\tentities\tallocs/tick\tKB/tick\tgc%\theap MB\t")
+	_, _ = fmt.Fprintln(tw, "scenario\tn\tcores\tregions\ttps\tmedian\tp99\tworst\tlate\tmean\tper unit\tcpu/tick\tentities\tallocs/tick\tKB/tick\tgc%\theap MB\t")
 	for _, r := range reps {
-		fmt.Fprintf(tw, "%s\t%d\t%d\t%d\t%.1f\t%s\t%s\t%s\t%d\t%s\t%s\t%s\t%d\t%.0f\t%.1f\t%.1f\t%.1f\t\n",
+		_, _ = fmt.Fprintf(tw, "%s\t%d\t%d\t%d\t%.1f\t%s\t%s\t%s\t%d\t%s\t%s\t%s\t%d\t%.0f\t%.1f\t%.1f\t%.1f\t\n",
 			r.Scenario, r.N, r.Cores, r.Regions, r.TPS, ms(r.Median), ms(r.P99), ms(r.Worst), r.Late,
 			ms(r.Mean), us(r.PerUnit), ms(r.TickCPU), r.Entities, r.AllocsPerTick, r.BytesPerTick/1024,
 			r.GCShare*100, float64(r.HeapBytes)/(1<<20))

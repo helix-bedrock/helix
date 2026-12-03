@@ -8,7 +8,7 @@ require (
 	github.com/google/uuid v1.6.0
 	github.com/helix-bedrock/entity v0.0.0-20261203012847-30630c6dd197
 	github.com/helix-bedrock/helix-data v0.0.0-20261126001837-aa7c803b5f95
-	github.com/helix-bedrock/nethernet v0.0.0-20261203182158-b46853db6752
+	github.com/helix-bedrock/nethernet v0.0.0-20261203184225-46645bc40b03
 	github.com/helix-bedrock/protocol v0.0.0-20261203182154-650f772c8ca1
 	github.com/helix-bedrock/raknet v0.0.0-20261203182339-d64fcf11ab50
 	github.com/helix-bedrock/redstone v0.0.0-20261119172818-9e09f6a2273d

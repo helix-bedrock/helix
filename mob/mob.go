@@ -266,7 +266,7 @@ type Mob struct {
 	lastHeadYaw float32
 	// wasResting is a bat's resting flag of the tick before.
 	// life is the ticks left of a limited lifetime, 0 without one (summon.go).
-	life int32
+	life       int32
 	wasResting bool
 	// breath is where the look control aims from (breathing.go).
 	breath breathRatio
@@ -1276,5 +1276,5 @@ func (m *Mob) Ready(r *world.Region) {
 	m.snapshot()
 }
 
-// Event runs a definition event on the mob.
+// RunEvent runs a definition event on the mob.
 func (m *Mob) RunEvent(name string) { m.inst.Execute(name, m.tester(nil)) }

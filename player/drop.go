@@ -1,8 +1,9 @@
 package player
 
 import (
-	"github.com/helix-bedrock/entity/behavior"
 	"math"
+
+	"github.com/helix-bedrock/entity/behavior"
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/direction"

@@ -22,8 +22,8 @@ import (
 	"github.com/helix-bedrock/helix/liquid"
 	"github.com/helix-bedrock/helix/player"
 	"github.com/helix-bedrock/helix/portal"
-	"github.com/helix-bedrock/helix/weather"
 	"github.com/helix-bedrock/helix/turtleegg"
+	"github.com/helix-bedrock/helix/weather"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/nbt"
 	"github.com/helix-bedrock/world/cube"
@@ -421,9 +421,9 @@ func (s *Server) closeWorld() error {
 		// level.dat keeps the world's tick, which saved tick times count in.
 		if s.db != nil {
 			s.db.LevelDat().CurrentTick = s.ticker.CurrentTick()
-	if h := s.players.Load(); h != nil {
-		s.db.LevelDat().Difficulty = h.Difficulty()
-	}
+			if h := s.players.Load(); h != nil {
+				s.db.LevelDat().Difficulty = h.Difficulty()
+			}
 			errs = append(errs, s.saveClock())
 		}
 		s.ticker.Close()

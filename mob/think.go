@@ -130,7 +130,7 @@ type op struct {
 // do runs o now, or queues it for Apply while the mob thinks. While the goals run one mob
 // at a time, an op that changes another mob's AI state runs now, as in BDS.
 func (m *Mob) do(o op) {
-	if m.thinking && !(m.serial && landsAtOnce(o.kind)) {
+	if m.thinking && (!m.serial || !landsAtOnce(o.kind)) {
 		m.ops = append(m.ops, o)
 		return
 	}
@@ -447,41 +447,104 @@ func (m *Mob) snapshot() {
 	m.snapshotShares(s)
 }
 
-func (s *Snapshot) ID() behavior.ID                    { return s.id }
-func (s *Snapshot) Pos() behavior.Vec3                 { return s.pos }
-func (s *Snapshot) Box() behavior.Box                  { return s.box }
-func (s *Snapshot) Eyes() behavior.Vec3                { return s.eyes }
-func (s *Snapshot) Alive() bool                        { return s.alive }
-func (s *Snapshot) Removed() bool                      { return false }
-func (s *Snapshot) Pickable() bool                     { return s.alive }
-func (s *Snapshot) Interacts() bool                    { return true }
-func (s *Snapshot) IsMob() bool                        { return true }
-func (s *Snapshot) IsPlayer() bool                     { return false }
-func (s *Snapshot) Flag(n int) bool                    { return s.flags.Has(n) }
-func (s *Snapshot) Type() string                       { return s.typ }
-func (s *Snapshot) GameMode() int                      { return -1 }
-func (s *Snapshot) Riders() []behavior.ID              { return s.riders }
-func (s *Snapshot) Vehicle() behavior.ID               { return s.vehicle }
-func (s *Snapshot) Owner() behavior.ID                 { return behavior.NoID }
-func (s *Snapshot) Team() int                          { return 0 }
-func (s *Snapshot) Dimension() int                     { return s.dimension }
+// ID is the entity's unique ID.
+func (s *Snapshot) ID() behavior.ID { return s.id }
+
+// Pos is the entity's position.
+func (s *Snapshot) Pos() behavior.Vec3 { return s.pos }
+
+// Box is the entity's collision box.
+func (s *Snapshot) Box() behavior.Box { return s.box }
+
+// Eyes is the entity's eye position.
+func (s *Snapshot) Eyes() behavior.Vec3 { return s.eyes }
+
+// Alive reports that the entity is not removed and has health left.
+func (s *Snapshot) Alive() bool { return s.alive }
+
+// Removed reports that the entity is being removed.
+func (s *Snapshot) Removed() bool { return false }
+
+// Pickable is false for entities goals must skip.
+func (s *Snapshot) Pickable() bool { return s.alive }
+
+// Interacts reports that the entity can be interacted with: true for every mob, dead or not.
+func (s *Snapshot) Interacts() bool { return true }
+
+// IsMob reports that the entity is a mob (player or AI mob).
+func (s *Snapshot) IsMob() bool { return true }
+
+// IsPlayer reports that the entity is a player.
+func (s *Snapshot) IsPlayer() bool { return false }
+
+// Flag reports whether the entity has an actor flag.
+func (s *Snapshot) Flag(n int) bool { return s.flags.Has(n) }
+
+// Type is the entity's identifier, for the same-type checks.
+func (s *Snapshot) Type() string { return s.typ }
+
+// GameMode is the player's game mode, or -1 for other entities.
+func (s *Snapshot) GameMode() int { return -1 }
+
+// Riders are the entities riding this one.
+func (s *Snapshot) Riders() []behavior.ID { return s.riders }
+
+// Vehicle is the entity this one rides, or NoID.
+func (s *Snapshot) Vehicle() behavior.ID { return s.vehicle }
+
+// Owner is the entity's owner, or NoID.
+func (s *Snapshot) Owner() behavior.ID { return behavior.NoID }
+
+// Team is the entity's team, 0 for none.
+func (s *Snapshot) Team() int { return 0 }
+
+// Dimension is the entity's dimension ID.
+func (s *Snapshot) Dimension() int { return s.dimension }
+
+// HeadRotation is the head pitch and yaw in degrees.
 func (s *Snapshot) HeadRotation() (pitch, yaw float32) { return s.headPitch, s.headYaw }
-func (s *Snapshot) BodyYaw() float32                   { return s.bodyYaw }
+
+// BodyYaw is the body rotation in degrees.
+func (s *Snapshot) BodyYaw() float32 { return s.bodyYaw }
 
 // Yaw is the mob's ActorRotationComponent yaw, as entity's goals read it
 // from other actors.
-func (s *Snapshot) Yaw() float32                      { return s.yaw }
-func (s *Snapshot) Invulnerable() bool                { return false }
-func (s *Snapshot) HasHealth() bool                   { return true }
-func (s *Snapshot) Targetable() bool                  { return !s.flags.Has(behavior.FlagCannotTarget) }
-func (s *Snapshot) Monster() bool                     { return s.monster }
-func (s *Snapshot) ArmourCoverage() float32           { return 0 }
-func (s *Snapshot) WearsHeadOf(string) bool           { return false }
-func (s *Snapshot) Target() behavior.ID               { return s.target }
-func (s *Snapshot) HijacksMount() bool                { return false }
-func (s *Snapshot) LastHurtByMob() behavior.ID        { return s.lastHurtBy }
+func (s *Snapshot) Yaw() float32 { return s.yaw }
+
+// Invulnerable reports the creative invulnerable ability.
+func (s *Snapshot) Invulnerable() bool { return false }
+
+// HasHealth reports that the entity has a health attribute.
+func (s *Snapshot) HasHealth() bool { return true }
+
+// Targetable is false for entities that cannot be targeted.
+func (s *Snapshot) Targetable() bool { return !s.flags.Has(behavior.FlagCannotTarget) }
+
+// Monster reports the hostile-kind component that peaceful removes.
+func (s *Snapshot) Monster() bool { return s.monster }
+
+// ArmourCoverage is the share of armour slots that are filled, 0 to 1.
+func (s *Snapshot) ArmourCoverage() float32 { return 0 }
+
+// WearsHeadOf reports a player wearing the head of the mob type.
+func (s *Snapshot) WearsHeadOf(string) bool { return false }
+
+// Target is the entity's target, NoID for none.
+func (s *Snapshot) Target() behavior.ID { return s.target }
+
+// HijacksMount reports a rider that steers its mount itself.
+func (s *Snapshot) HijacksMount() bool { return false }
+
+// LastHurtByMob is the mob that last hurt this entity, NoID for none.
+func (s *Snapshot) LastHurtByMob() behavior.ID { return s.lastHurtBy }
+
+// LastHurtMob is the mob this entity last hurt and the time stamp of that hit, which changes with every hit.
 func (s *Snapshot) LastHurtMob() (behavior.ID, int32) { return s.lastHurtMob, s.lastHurtStamp }
-func (s *Snapshot) BlocksSpace() bool                 { return false }
+
+// BlocksSpace reports that nothing can teleport into the entity (boats, shulkers).
+func (s *Snapshot) BlocksSpace() bool { return false }
+
+// AttachPos is the position of an actor location.
 func (s *Snapshot) AttachPos(loc int) behavior.Vec3 {
 	switch loc {
 	case attachFeet:

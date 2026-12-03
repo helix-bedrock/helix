@@ -110,7 +110,7 @@ func (m *Mob) DropLoot(_ *mob.Mob, table string, at behavior.Vec3, killed behavi
 				m.s.spawnMobDrop(r, it, pos)
 				continue
 			}
-			m.s.spawnItem(r.Dimension(), m.s.freshStack(it), pos, mgl32.Vec3{dropDrift(), dropUp, dropDrift()}, world.Rotation{}, pickupDelay, 0)
+			m.s.spawnItem(r.Dimension(), m.s.freshStack(it), pos, mgl32.Vec3{dropDrift(), dropUp, dropDrift()}, pickupDelay, 0)
 		}
 	}
 }
@@ -149,9 +149,7 @@ func mobFoodTable(foods map[string]FoodItem) map[string]mob.Food {
 	out := make(map[string]mob.Food, len(foods))
 	for name, f := range foods {
 		m := mob.Food{Becomes: f.Becomes}
-		for _, id := range f.RemoveEffects {
-			m.RemoveEffects = append(m.RemoveEffects, id)
-		}
+		m.RemoveEffects = append(m.RemoveEffects, f.RemoveEffects...)
 		for _, e := range f.Effects {
 			m.Effects = append(m.Effects, mob.FoodEffect{ID: e.ID, Amplifier: e.Amplifier, Duration: e.Duration, Chance: e.Chance})
 		}

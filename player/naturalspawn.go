@@ -132,8 +132,8 @@ func (s *Host) regionSpawnState(r *world.Region) *regionSpawn {
 		return nil
 	}
 	rs, ok := r.Local(regionSpawnKey{}, func() any {
-		seed := uint64(s.level.Seed) ^ r.ID() //nolint:gosec // seed bits
-		return &regionSpawn{st: sg.sp.NewState(), rnd: spawnRand{rand.New(rand.NewPCG(seed, r.ID()))}, tick: -1}
+		seed := uint64(s.level.Seed) ^ r.ID()                                                                    //nolint:gosec // seed bits
+		return &regionSpawn{st: sg.sp.NewState(), rnd: spawnRand{rand.New(rand.NewPCG(seed, r.ID()))}, tick: -1} //nolint:gosec // gameplay randomness
 	}).(*regionSpawn)
 	if !ok {
 		return nil

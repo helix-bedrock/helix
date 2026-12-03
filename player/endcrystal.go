@@ -31,11 +31,6 @@ const (
 	// crystalClearHeight is how many blocks above the clicked one must be air, and how high
 	// the box that must hold no entity reaches from the clicked block's floor.
 	crystalClearHeight = 2
-
-	// The tags BDS saves a crystal's beam target with (only while it has one).
-	crystalTargetX = "BlockTargetX"
-	crystalTargetY = "BlockTargetY"
-	crystalTargetZ = "BlockTargetZ"
 )
 
 // EndCrystal is an end crystal. Any damage sets it off: it explodes on its next tick, as its

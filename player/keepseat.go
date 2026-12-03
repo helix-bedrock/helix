@@ -100,11 +100,12 @@ func (p *Player) reseat() {
 
 // saveLinks writes a vehicle's riders and held seats into its saved data as BDS's LinksTag.
 func saveLinks(data map[string]any, v seatKeeper) {
-	links := []any{}
-	for i, r := range v.riders().Riders() {
+	riders, away := v.riders().Riders(), *v.away()
+	links := make([]any, 0, len(riders)+len(away))
+	for i, r := range riders {
 		links = append(links, map[string]any{linkEntityTag: r.RideID(), linkIDTag: int32(i)}) //nolint:gosec // few seats
 	}
-	for _, id := range *v.away() {
+	for _, id := range away {
 		links = append(links, map[string]any{linkEntityTag: id, linkIDTag: int32(len(links))}) //nolint:gosec // few seats
 	}
 	if len(links) > 0 {

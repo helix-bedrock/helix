@@ -36,7 +36,7 @@ func buttonBox(facing int) (lo, hi mgl32.Vec3) {
 
 // arrowTouches says the arrow e is in the box of the button at pos.
 func (t *Ticker) arrowTouches(e *world.Entity, pos cube.Pos, block uint32) bool {
-	if t.isArrow == nil || !t.isArrow(e) {
+	if isArrow := t.isArrow.get(); isArrow == nil || !isArrow(e) {
 		return false
 	}
 	eLo, eHi, _, ok := t.boxOf(e)

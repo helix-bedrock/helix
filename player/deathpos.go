@@ -40,7 +40,7 @@ func (p *Player) SetLastDeath(pos cube.Pos, dimension int32) {
 
 // recordDeath keeps where the player is dying.
 func (p *Player) recordDeath() {
-	p.SetLastDeath(p.blockPos(), int32(p.s.dimensionID(p.dim)))
+	p.SetLastDeath(p.blockPos(), p.s.dimensionID(p.dim))
 }
 
 // deathMetadata is the death position as synched actor data.

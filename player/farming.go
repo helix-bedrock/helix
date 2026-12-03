@@ -52,7 +52,7 @@ func (p *Player) tillWithHoe(r *world.Region, u *BlockUse) bool {
 	}
 	if k.Drop != "" {
 		d := NewBlockDrop(u.Pos, ItemStack{Name: k.Drop, Count: 1})
-		p.s.spawnItem(r.Dimension(), d.Stack, d.Pos, d.Velocity, world.Rotation{}, d.PickupDelay, 0)
+		p.s.spawnItem(r.Dimension(), d.Stack, d.Pos, d.Velocity, d.PickupDelay, 0)
 	}
 	if k.ToolUsed {
 		playSound(r, u.Pos, p.s.blockSound(packet.SoundEventItemUseOn, blockCenter(u.Pos), k.Block), nil)
@@ -139,7 +139,7 @@ func (s *Host) dropPicked(r *world.Region, pos cube.Pos, block uint32, sound str
 	items, _ := s.game.sys.Drops(s, block, &loot.Context{})
 	for _, it := range items {
 		d := NewBlockDrop(pos, it)
-		s.spawnItem(r.Dimension(), d.Stack, d.Pos, d.Velocity, world.Rotation{}, d.PickupDelay, 0)
+		s.spawnItem(r.Dimension(), d.Stack, d.Pos, d.Velocity, d.PickupDelay, 0)
 	}
 	playSound(r, pos, soundEvent{name: sound, pos: blockCenter(pos), extra: -1}, nil)
 }
@@ -220,7 +220,7 @@ const (
 // as a block's drop).
 func (s *Host) dropComposterBoneMeal(r *world.Region, pos cube.Pos) {
 	d := NewBlockDrop(pos, ItemStack{Name: nameBoneMeal, Count: 1})
-	s.spawnItem(r.Dimension(), d.Stack, d.Pos, d.Velocity, world.Rotation{}, d.PickupDelay, 0)
+	s.spawnItem(r.Dimension(), d.Stack, d.Pos, d.Velocity, d.PickupDelay, 0)
 }
 
 // composterDrops adds a full composter's bone meal to what breaking it drops (BDS's

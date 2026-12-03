@@ -179,7 +179,7 @@ func (t tester) Test(test *definition.Test) (pass, resolved bool) {
 		return definition.CompareBool(test.Operator, slices.Contains(families(a), v), true), true
 	case "has_component":
 		if name, ok := strings.CutPrefix(ns(rawString(test.Value)), effectComponent); ok && m != nil {
-			return definition.CompareBool(test.Operator, m.hasEffectNamed(name), rawBool(test.Value, true)), true
+			return definition.CompareBool(test.Operator, m.hasEffectNamed(name), rawBool(test.Value)), true
 		}
 		var comps definition.Group
 		switch {
@@ -191,29 +191,29 @@ func (t tester) Test(test *definition.Test) (pass, resolved bool) {
 		// An actor with no mob definition here (a player) has none of these components: nil
 		// map, so "not" passes. Matters for piglins, whose angry filters test the target.
 		_, has := comps[ns(rawString(test.Value))]
-		return definition.CompareBool(test.Operator, has, rawBool(test.Value, true)), true
+		return definition.CompareBool(test.Operator, has, rawBool(test.Value)), true
 	case "in_water":
 		v := m != nil && m.InWater() || s != nil && s.inWater || playerInWater(a, m, s)
-		return definition.CompareBool(test.Operator, v, rawBool(test.Value, true)), true
+		return definition.CompareBool(test.Operator, v, rawBool(test.Value)), true
 	case "in_water_or_rain":
 		// BDS's code.
 		v := m != nil && m.Wet() || s != nil && s.inWater
-		return definition.CompareBool(test.Operator, v, rawBool(test.Value, true)), true
+		return definition.CompareBool(test.Operator, v, rawBool(test.Value)), true
 	case "is_underwater":
 		v := m != nil && m.UnderWater() || s != nil && s.underWater
-		return definition.CompareBool(test.Operator, v, rawBool(test.Value, true)), true
+		return definition.CompareBool(test.Operator, v, rawBool(test.Value)), true
 	case "in_lava":
 		v := m != nil && m.InLava() || s != nil && s.inLava
-		return definition.CompareBool(test.Operator, v, rawBool(test.Value, true)), true
+		return definition.CompareBool(test.Operator, v, rawBool(test.Value)), true
 	case "on_ground":
 		v := m != nil && m.OnGround() || s != nil && s.onGround || playerOnGround(a, m, s)
-		return definition.CompareBool(test.Operator, v, rawBool(test.Value, true)), true
+		return definition.CompareBool(test.Operator, v, rawBool(test.Value)), true
 	case "has_target":
-		return definition.CompareBool(test.Operator, a.Target() != behavior.NoID, rawBool(test.Value, true)), true
+		return definition.CompareBool(test.Operator, a.Target() != behavior.NoID, rawBool(test.Value)), true
 	case "is_baby":
-		return definition.CompareBool(test.Operator, a.Flag(behavior.FlagBaby), rawBool(test.Value, true)), true
+		return definition.CompareBool(test.Operator, a.Flag(behavior.FlagBaby), rawBool(test.Value)), true
 	case "is_daytime":
-		return definition.CompareBool(test.Operator, t.m.v.r != nil && t.m.rt.Env.SkyDarken(t.m.v.r) < 4, rawBool(test.Value, true)), true
+		return definition.CompareBool(test.Operator, t.m.v.r != nil && t.m.rt.Env.SkyDarken(t.m.v.r) < 4, rawBool(test.Value)), true
 	case "is_difficulty":
 		want, ok := difficulties[rawString(test.Value)]
 		return ok && definition.Compare(test.Operator, t.m.rt.Env.Difficulty(), want), true
@@ -245,7 +245,7 @@ func (t tester) property(test *definition.Test, m *Mob) (bool, bool) {
 	}
 	switch test.Name {
 	case "bool_property":
-		return definition.CompareBool(test.Operator, v.Number != 0, rawBool(test.Value, true)), true
+		return definition.CompareBool(test.Operator, v.Number != 0, rawBool(test.Value)), true
 	case "enum_property":
 		eq := v.String == rawString(test.Value)
 		return definition.CompareBool(test.Operator, eq, true), true
@@ -291,15 +291,16 @@ func rawString(raw json.RawMessage) string {
 	return s
 }
 
-func rawBool(raw json.RawMessage, def bool) bool {
+// rawBool is a test's value, true when it has none.
+func rawBool(raw json.RawMessage) bool {
 	if raw == nil {
-		return def
+		return true
 	}
 	var b bool
 	if json.Unmarshal(raw, &b) == nil {
 		return b
 	}
-	return def
+	return true
 }
 
 func rawFloat(raw json.RawMessage) float32 {

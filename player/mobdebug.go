@@ -269,7 +269,7 @@ func (p *Player) mobDebugDump(r *world.Region) string {
 	if len(d.watched) == 0 {
 		return "No mobs watched."
 	}
-	if err := os.MkdirAll(mobDebugDir, 0o755); err != nil {
+	if err := os.MkdirAll(mobDebugDir, 0o750); err != nil {
 		return "Could not make the dump folder: " + err.Error()
 	}
 	var names []string
@@ -290,11 +290,11 @@ func writeMobDump(name string, o *Mob) error {
 		return err
 	}
 	at := o.entity.Position()
-	fmt.Fprintf(f, "%s at (%.3f %.3f %.3f) health %.2f, %d records, detail level %d\n", mobLabel(o), at[0], at[1], at[2], o.Health(), o.m.Trace().Len(), o.m.Trace().Level)
+	_, _ = fmt.Fprintf(f, "%s at (%.3f %.3f %.3f) health %.2f, %d records, detail level %d\n", mobLabel(o), at[0], at[1], at[2], o.Health(), o.m.Trace().Len(), o.m.Trace().Level)
 	for _, line := range o.m.TraceHeader() {
-		fmt.Fprintln(f, line)
+		_, _ = fmt.Fprintln(f, line)
 	}
-	fmt.Fprintln(f, "---")
+	_, _ = fmt.Fprintln(f, "---")
 	if _, err := o.m.Trace().WriteTo(f); err != nil {
 		_ = f.Close()
 		return err

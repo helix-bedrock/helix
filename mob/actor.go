@@ -13,38 +13,90 @@ import (
 // minimal hookup does not have yet (riding, leashes, homes, effects, items) answer as a mob
 // without them.
 
-func (m *Mob) ID() behavior.ID     { return m.id }
-func (m *Mob) RuntimeID() uint64   { return m.rid }
-func (m *Mob) Pos() behavior.Vec3  { return m.body.Pos }
-func (m *Mob) Box() behavior.Box   { return m.body.Box }
+// ID is the entity's unique ID.
+func (m *Mob) ID() behavior.ID { return m.id }
+
+// RuntimeID is the ID clients know the mob by.
+func (m *Mob) RuntimeID() uint64 { return m.rid }
+
+// Pos is the entity's position.
+func (m *Mob) Pos() behavior.Vec3 { return m.body.Pos }
+
+// Box is the entity's collision box.
+func (m *Mob) Box() behavior.Box { return m.body.Box }
+
+// Eyes is the entity's eye position.
 func (m *Mob) Eyes() behavior.Vec3 { p := m.body.Pos; p.Y += m.eyeHeight(); return p }
-func (m *Mob) Alive() bool         { return !m.Dead() }
-func (m *Mob) Removed() bool       { return m.despawned }
-func (m *Mob) Pickable() bool      { return !m.Dead() }
+
+// Alive reports that the entity is not removed and has health left.
+func (m *Mob) Alive() bool { return !m.Dead() }
+
+// Removed reports that the entity is being removed.
+func (m *Mob) Removed() bool { return m.despawned }
+
+// Pickable is false for entities goals must skip.
+func (m *Mob) Pickable() bool { return !m.Dead() }
 
 // Interacts matches BDS, true for every
 // mob, dead or not.
 func (m *Mob) Interacts() bool { return true }
-func (m *Mob) IsMob() bool     { return true }
-func (m *Mob) IsPlayer() bool  { return false }
-func (m *Mob) Flag(n int) bool { return m.flags.Has(n) }
-func (m *Mob) GameMode() int   { return -1 }
 
-func (m *Mob) Team() int                          { return 0 }
+// IsMob reports that the entity is a mob (player or AI mob).
+func (m *Mob) IsMob() bool { return true }
+
+// IsPlayer reports that the entity is a player.
+func (m *Mob) IsPlayer() bool { return false }
+
+// Flag reports whether the entity has an actor flag.
+func (m *Mob) Flag(n int) bool { return m.flags.Has(n) }
+
+// GameMode is the player's game mode, or -1 for other entities.
+func (m *Mob) GameMode() int { return -1 }
+
+// Team is the entity's team, 0 for none.
+func (m *Mob) Team() int { return 0 }
+
+// HeadRotation is the head pitch and yaw in degrees.
 func (m *Mob) HeadRotation() (pitch, yaw float32) { return m.pitch, m.headYaw }
-func (m *Mob) BodyYaw() float32                   { return m.bodyYaw }
-func (m *Mob) Invulnerable() bool                 { return false }
-func (m *Mob) HasHealth() bool                    { return true }
-func (m *Mob) Targetable() bool                   { return !m.flags.Has(behavior.FlagCannotTarget) }
-func (m *Mob) Monster() bool                      { return slices.Contains(m.families, "monster") }
-func (m *Mob) ArmourCoverage() float32            { return 0 }
-func (m *Mob) WearsHeadOf(string) bool            { return false }
-func (m *Mob) Target() behavior.ID                { return m.target }
-func (m *Mob) HijacksMount() bool                 { return false }
-func (m *Mob) LastHurtByMob() behavior.ID         { return m.lastHurtBy }
-func (m *Mob) LastHurtByPlayer() behavior.ID      { return m.lastHurtByPlayer }
-func (m *Mob) LastHurtMob() (behavior.ID, int32)  { return m.lastHurtMob, m.lastHurtStamp }
-func (m *Mob) BlocksSpace() bool                  { return false }
+
+// BodyYaw is the body rotation in degrees.
+func (m *Mob) BodyYaw() float32 { return m.bodyYaw }
+
+// Invulnerable reports the creative invulnerable ability.
+func (m *Mob) Invulnerable() bool { return false }
+
+// HasHealth reports that the entity has a health attribute.
+func (m *Mob) HasHealth() bool { return true }
+
+// Targetable is false for entities that cannot be targeted.
+func (m *Mob) Targetable() bool { return !m.flags.Has(behavior.FlagCannotTarget) }
+
+// Monster reports the hostile-kind component that peaceful removes.
+func (m *Mob) Monster() bool { return slices.Contains(m.families, "monster") }
+
+// ArmourCoverage is the share of armour slots that are filled, 0 to 1.
+func (m *Mob) ArmourCoverage() float32 { return 0 }
+
+// WearsHeadOf reports a player wearing the head of the mob type.
+func (m *Mob) WearsHeadOf(string) bool { return false }
+
+// Target is the entity's target, NoID for none.
+func (m *Mob) Target() behavior.ID { return m.target }
+
+// HijacksMount reports a rider that steers its mount itself.
+func (m *Mob) HijacksMount() bool { return false }
+
+// LastHurtByMob is the mob that last hurt this entity, NoID for none.
+func (m *Mob) LastHurtByMob() behavior.ID { return m.lastHurtBy }
+
+// LastHurtByPlayer is the player that last hurt the mob, NoID for none.
+func (m *Mob) LastHurtByPlayer() behavior.ID { return m.lastHurtByPlayer }
+
+// LastHurtMob is the mob this entity last hurt and the time stamp of that hit, which changes with every hit.
+func (m *Mob) LastHurtMob() (behavior.ID, int32) { return m.lastHurtMob, m.lastHurtStamp }
+
+// BlocksSpace reports that nothing can teleport into the entity (boats, shulkers).
+func (m *Mob) BlocksSpace() bool { return false }
 
 // BDS's actor locations (ActorLocation) that differ for mobs; attachWeapon (charge.go) and
 // attachHead (ram.go) are declared where they were first used.
@@ -121,11 +173,20 @@ func (m *Mob) LookAt(p behavior.Vec3, yawMax, pitchMax float32) {
 	m.look.Has, m.look.Pos, m.look.YawSpeed, m.look.PitchSpeed = true, p, yawMax, pitchMax
 }
 
-func (m *Mob) LookBusy() bool                    { return m.lookSet }
-func (m *Mob) MaxHeadXRot() float32              { return 40 }
+// LookBusy reports a look request made earlier this tick.
+func (m *Mob) LookBusy() bool { return m.lookSet }
+
+// MaxHeadXRot is how far the head turns up or down, in degrees.
+func (m *Mob) MaxHeadXRot() float32 { return 40 }
+
+// LastHurtBy is the entity that last hurt the mob and the tick it did.
 func (m *Mob) LastHurtBy() (behavior.ID, uint64) { return m.lastHurtBy, m.lastHurtTick }
-func (m *Mob) ClearLastHurtBy()                  { m.lastHurtBy = behavior.NoID }
-func (m *Mob) LastDamageCause() int              { return m.lastCause }
+
+// ClearLastHurtBy forgets the entity that last hurt the mob.
+func (m *Mob) ClearLastHurtBy() { m.lastHurtBy = behavior.NoID }
+
+// LastDamageCause is the cause of the last damage, -1 for none.
+func (m *Mob) LastDamageCause() int { return m.lastCause }
 
 // PlaySound plays a sound at the mob's eyes.
 func (m *Mob) PlaySound(sound int) {
@@ -150,37 +211,84 @@ func (m *Mob) Event(name string, other behavior.ID) {
 	m.inst.Execute(name, m.tester(o))
 }
 
+// Dwelling is the village dwelling the mob is bound to and whether the mob is inside its restriction, when it has one.
 func (m *Mob) Dwelling() (behavior.Pos, bool, bool) { return behavior.Pos{}, false, false }
-func (m *Mob) InLava() bool                         { return m.body.Travel() == physics.TravelLava }
-func (m *Mob) InWater() bool                        { return m.body.WasInWater }
-func (m *Mob) UnderWater() bool                     { return m.body.HeadInWater }
-func (m *Mob) FloatJump()                           { m.jump.Jumping = true }
-func (m *Mob) WeakenNextJump()                      { m.body.Jump.Pending = true }
+
+// InLava reports that the mob moves through lava, which stops stroll from snapping to the ground.
+func (m *Mob) InLava() bool { return m.body.Travel() == physics.TravelLava }
+
+// InWater reports that the mob was in water in its last move.
+func (m *Mob) InWater() bool { return m.body.WasInWater }
+
+// UnderWater reports the head under water (the float goal's dismount).
+func (m *Mob) UnderWater() bool { return m.body.HeadInWater }
+
+// FloatJump asks the jump control for a float jump this tick.
+func (m *Mob) FloatJump() { m.jump.Jumping = true }
+
+// WeakenNextJump makes the mob's next liquid jump the weaker one.
+func (m *Mob) WeakenNextJump() { m.body.Jump.Pending = true }
 
 // ClientPredictedVehicle is false: the engine takes a client-predicted horse's place
 // itself (player/mobride.go).
-func (m *Mob) ClientPredictedVehicle() bool   { return false }
+func (m *Mob) ClientPredictedVehicle() bool { return false }
+
+// HeardVibration reports the tick of the last vibration the mob heard, when it heard one.
 func (m *Mob) HeardVibration() (uint64, bool) { return 0, false }
-func (m *Mob) SetPersistent()                 { m.persistent = true }
-func (m *Mob) OnGround() bool                 { return m.body.OnGround }
-func (m *Mob) OnFire() bool                   { return m.fireTicks > 0 }
-func (m *Mob) Velocity() behavior.Vec3        { return m.body.Vel }
+
+// SetPersistent stops the mob from despawning.
+func (m *Mob) SetPersistent() { m.persistent = true }
+
+// OnGround reports that the mob stands on the ground.
+func (m *Mob) OnGround() bool { return m.body.OnGround }
+
+// OnFire reports that the mob burns.
+func (m *Mob) OnFire() bool { return m.fireTicks > 0 }
+
+// Velocity is the mob's motion in blocks per tick.
+func (m *Mob) Velocity() behavior.Vec3 { return m.body.Vel }
+
+// SetVelocity sets the mob's motion in blocks per tick.
 func (m *Mob) SetVelocity(v behavior.Vec3) {
 	m.traceVel("set", v)
 	m.body.Vel = v
 }
-func (m *Mob) NoActionTime() int32                { return m.noActionTime }
-func (m *Mob) HelmetEmpty() bool                  { return true }
-func (m *Mob) Speed() float32                     { return m.speed }
-func (m *Mob) UnderwaterSpeed() float32           { return m.underwaterSpeed }
-func (m *Mob) FollowRange() float32               { return m.followRange }
+
+// NoActionTime is how many ticks ago the mob last did something.
+func (m *Mob) NoActionTime() int32 { return m.noActionTime }
+
+// HelmetEmpty reports that nothing is worn in the head slot.
+func (m *Mob) HelmetEmpty() bool { return true }
+
+// Speed is the mob's movement speed.
+func (m *Mob) Speed() float32 { return m.speed }
+
+// UnderwaterSpeed is the mob's movement speed under water.
+func (m *Mob) UnderwaterSpeed() float32 { return m.underwaterSpeed }
+
+// FollowRange is the follow_range attribute.
+func (m *Mob) FollowRange() float32 { return m.followRange }
+
+// PrevRotation is the mob's pitch and yaw of the last tick.
 func (m *Mob) PrevRotation() (pitch, yaw float32) { return m.prevPitch, m.prevYaw }
-func (m *Mob) Yaw() float32                       { return m.yaw }
-func (m *Mob) SetYaw(yaw float32)                 { m.yaw = yaw }
-func (m *Mob) Breathable() bool                   { return true }
-func (m *Mob) AirSupply() int16                   { return 300 }
-func (m *Mob) VerticalCollision() bool            { return m.body.VerticalCollision }
-func (m *Mob) Persistent() bool                   { return m.persistent }
+
+// Yaw is the mob's yaw, the one swim steering turns.
+func (m *Mob) Yaw() float32 { return m.yaw }
+
+// SetYaw sets the mob's yaw.
+func (m *Mob) SetYaw(yaw float32) { m.yaw = yaw }
+
+// Breathable reports that the mob breathes.
+func (m *Mob) Breathable() bool { return true }
+
+// AirSupply is the mob's air supply, in ticks.
+func (m *Mob) AirSupply() int16 { return 300 }
+
+// VerticalCollision reports that the mob's last move hit something above or below.
+func (m *Mob) VerticalCollision() bool { return m.body.VerticalCollision }
+
+// Persistent reports that the mob does not despawn.
+func (m *Mob) Persistent() bool { return m.persistent }
 
 // OverWater is in water, or water is the first non-air block below.
 func (m *Mob) OverWater() bool {
@@ -212,12 +320,14 @@ func (m *Mob) Move(v behavior.Vec3) {
 // MoveWanted reports the move control's wanted position.
 func (m *Mob) MoveWanted() (wanted, ok bool) { return m.ctl.HasWanted, m.hasMove }
 
+// SetMoveWanted gives the move control a wanted position and speed; without a move control it does nothing.
 func (m *Mob) SetMoveWanted(p behavior.Vec3, speed float32) {
 	if m.hasMove {
 		m.ctl.SetWantedPosition(p, speed)
 	}
 }
 
+// ClearMoveWanted drops the move control's wanted position.
 func (m *Mob) ClearMoveWanted() {
 	if m.hasMove {
 		m.ctl.ClearWanted()
@@ -250,11 +360,11 @@ func (m *Mob) CanAttack(a behavior.Actor) bool {
 	return true
 }
 
+// PlayersTargetable is the level rule that lets mobs target players.
 func (m *Mob) PlayersTargetable() bool { return true }
 
 // --- Attacker ---
 
-// Swing swings the mob's arm.
 // HasAttack reports the minecraft:attack component, which melee goals need.
 func (m *Mob) HasAttack() bool { return m.hasAttack }
 
@@ -265,6 +375,7 @@ func (m *Mob) Ignite(id behavior.ID, seconds int32) {
 	}
 }
 
+// Swing swings the mob's arm.
 func (m *Mob) Swing() { m.do(op{kind: opSwing}) }
 
 // Attack hits a with the mob's attack, in Apply when the mob is thinking; then hears the
@@ -307,7 +418,10 @@ func (m *Mob) StandingOn() behavior.Pos {
 
 // --- Creeper ---
 
-func (m *Mob) SwellDir() int32     { return m.swellDir }
+// SwellDir is which way the mob swells.
+func (m *Mob) SwellDir() int32 { return m.swellDir }
+
+// SetSwellDir sets which way the mob swells.
 func (m *Mob) SetSwellDir(d int32) { m.swellDir = d }
 
 // The parts of a mob the goals ask for at runtime; a missing method would silently drop

@@ -43,13 +43,15 @@ func (s *Host) pickedItem(block uint32) (ItemStack, bool) {
 		return ItemStack{}, false
 	}
 	item := name
-	if as, ok := pickedAs[name]; ok {
+	as, picked := pickedAs[name]
+	switch {
+	case picked:
 		item = as
-	} else if isSignBlock(name) {
+	case isSignBlock(name):
 		item = signItemOf(name)
-	} else if strings.Contains(name, "double_") && strings.HasSuffix(name, "_slab") {
+	case strings.Contains(name, "double_") && strings.HasSuffix(name, "_slab"):
 		item = strings.Replace(name, "double_", "", 1)
-	} else {
+	default:
 		for planted, placed := range plantedBlocks {
 			if placed == name {
 				item = planted

@@ -76,7 +76,7 @@ func (c *Chest) coldSlotOf(s ItemStack) coldSlot {
 	}
 	maxStack := uint8(0)
 	if t, ok := c.s.reg.Items.ByName(s.Name); ok {
-		maxStack = uint8(min(t.MaxStack, 255)) //nolint:gosec // capped
+		maxStack = min(t.MaxStack, 255) //nolint:gosec // capped
 	}
 	return coldSlot{count: s.Count, maxStack: maxStack}
 }

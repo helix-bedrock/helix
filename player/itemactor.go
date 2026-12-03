@@ -1,10 +1,11 @@
 package player
 
 import (
-	"github.com/helix-bedrock/entity/behavior"
 	"maps"
 	"math"
 	"math/rand/v2"
+
+	"github.com/helix-bedrock/entity/behavior"
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/registry"
@@ -106,13 +107,13 @@ func (i *ItemActor) Entity() *world.Entity { return i.entity }
 // SpawnItem adds stack to the dimension as an item lying at pos, moving at vel blocks per
 // tick, which may be picked up after the drop delay a player's drop has. Runs: anywhere.
 func (s *Host) SpawnItem(d *world.Dimension, stack ItemStack, pos, vel mgl32.Vec3) *ItemActor {
-	return s.spawnItem(d, stack, pos, vel, world.Rotation{}, dropPickupDelay, 0)
+	return s.spawnItem(d, stack, pos, vel, dropPickupDelay, 0)
 }
 
 // spawnItem adds an item to the dimension.
-func (s *Host) spawnItem(d *world.Dimension, stack ItemStack, pos, vel mgl32.Vec3, rot world.Rotation, pickupDelay, throwTime int32) *ItemActor {
+func (s *Host) spawnItem(d *world.Dimension, stack ItemStack, pos, vel mgl32.Vec3, pickupDelay, throwTime int32) *ItemActor {
 	i := s.newItem(stack, vel, pickupDelay, throwTime)
-	i.addTo(d, pos, rot)
+	i.addTo(d, pos, world.Rotation{})
 	return i
 }
 
@@ -466,13 +467,6 @@ func (i *ItemActor) sendNoClip(e *world.Entity) {
 	if i.entity == e && i.view == nil {
 		i.sendFlags(e)
 	}
-}
-
-// moveAndDrag moves the item by its velocity through the blocks' collision
-// boxes, then slows it by the air, or the block under it on the ground.
-func (i *ItemActor) moveAndDrag(r *world.Region, e *world.Entity) {
-	pos, hitY := i.collide(r, e.Position())
-	i.place(r, e, pos, hitY)
 }
 
 // place puts the item where its move took it and applies the drag.

@@ -3,9 +3,10 @@ package registry
 import (
 	"bytes"
 	"errors"
-	"github.com/helix-bedrock/helix/crafting"
 	"strings"
 	"testing"
+
+	"github.com/helix-bedrock/helix/crafting"
 
 	"github.com/helix-bedrock/helix-data/data"
 	"github.com/helix-bedrock/protocol"

@@ -384,15 +384,14 @@ func (p *Player) useFirework(held ItemStack) bool {
 
 // useFireworkOn is BDS's code: not while gliding; a rocket
 // flying up from where the block was clicked, one item used up outside creative.
-func (p *Player) useFireworkOn(r *world.Region, clicked cube.Pos, click mgl32.Vec3, held ItemStack) bool {
+func (p *Player) useFireworkOn(r *world.Region, clicked cube.Pos, click mgl32.Vec3, held ItemStack) {
 	if p.Gliding() {
-		return true
+		return
 	}
 	at := blockVec(clicked).Add(click)
 	p.s.LaunchFirework(r.Dimension(), at, mgl32.Vec3{0, fireworkUseRise, 0}, held, nil)
 	p.useUpHeld()
 	p.flush()
-	return true
 }
 
 // useUpHeld takes one of the held item outside creative.

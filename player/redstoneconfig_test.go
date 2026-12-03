@@ -51,7 +51,7 @@ func TestHopperCooldownsFromConfig(t *testing.T) {
 	onRegion(d, func(r *world.Region) {
 		c.Inventory(r).SetItem(0, ItemStack{})
 		c.cooldown = 0
-		p.s.spawnItem(d, ItemStack{Name: "minecraft:emerald", Count: 1}, mgl32.Vec3{3.5, float32(at[1]) + 1.2, 8.5}, mgl32.Vec3{}, world.Rotation{}, 0, 0)
+		p.s.spawnItem(d, ItemStack{Name: "minecraft:emerald", Count: 1}, mgl32.Vec3{3.5, float32(at[1]) + 1.2, 8.5}, mgl32.Vec3{}, 0, 0)
 	})
 	waitRegion(t, d, func(*world.Region) bool { return c.cooldown > 300 })
 }

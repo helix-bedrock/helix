@@ -3,7 +3,6 @@ package player
 import (
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/helix/mob"
-	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
 )
@@ -26,7 +25,7 @@ func (m *Mob) SpawnBarterLoot(_ *mob.Mob, table string, at, vel behavior.Vec3) {
 	pos, v := mglVec(at), mglVec(vel)
 	for _, d := range m.s.entityLoot.Roll(table, c, nil) {
 		for _, it := range m.s.lootStacks(d) {
-			m.s.spawnItem(r.Dimension(), m.s.freshStack(it), pos, v, world.Rotation{}, 0, barterThrowTime)
+			m.s.spawnItem(r.Dimension(), m.s.freshStack(it), pos, v, 0, barterThrowTime)
 		}
 	}
 }

@@ -93,10 +93,10 @@ func (i *ItemActor) pushOut(r *world.Region, e *world.Entity, pos, centre mgl32.
 		speed = pushSpeedStairs
 	}
 	dir := pushDirection(at, pos, &closed)
-	switch {
-	case dir == pushNowhere:
+	switch dir {
+	case pushNowhere:
 		dir = pushUp
-	case dir == pushUp:
+	case pushUp:
 		// Rising from a lower shape only needs to clear its top, so it goes slower near it.
 		height, hit := topBoxHeight(props.CollisionAt(at[0], at[2]), origin, lo, hi)
 		if !hit {

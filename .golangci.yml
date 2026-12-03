@@ -30,6 +30,8 @@ linters:
     revive:
       rules:
         - name: exported
+          arguments:
+            - disableStutteringCheck # player.PlayerRecipes beside mob recipes: the prefix says whose
         - name: package-comments
   exclusions:
     rules:

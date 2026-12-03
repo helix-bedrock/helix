@@ -230,11 +230,11 @@ func (s *placeState) rule(rule string) {
 	case "lever":
 		s.lever(face, look)
 	case "lantern":
-		s.set("hanging", b2i(s.pl.Player.s.attach.LanternHangs(s.r, s.pl.Pos, cube.Face(face))))
+		s.set("hanging", b2i(s.pl.Player.s.attach.LanternHangs(s.r, s.pl.Pos, face)))
 	case "torch":
-		s.states["torch_facing_direction"] = attach.TorchState(s.pl.Player.s.attach.TorchFace(s.r, s.pl.Pos, cube.Face(face)))
+		s.states["torch_facing_direction"] = attach.TorchState(s.pl.Player.s.attach.TorchFace(s.r, s.pl.Pos, face))
 	case "ladder":
-		if f, ok := s.pl.Player.s.attach.LadderFace(s.r, s.pl.Pos, cube.Face(face)); ok {
+		if f, ok := s.pl.Player.s.attach.LadderFace(s.r, s.pl.Pos, face); ok {
 			s.set("facing_direction", int(f))
 		}
 	case "end_rod":

@@ -51,7 +51,7 @@ func main() {
 			slog.Error("cannot open the log file", "err", err)
 			return
 		}
-		defer f.Close()
+		defer func() { _ = f.Close() }()
 		out = io.MultiWriter(os.Stderr, f)
 	}
 	log := slog.New(slog.NewTextHandler(out, &slog.HandlerOptions{Level: level}))

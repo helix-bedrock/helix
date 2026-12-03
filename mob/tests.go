@@ -65,18 +65,18 @@ func (t tester) more(test *definition.Test, a behavior.Actor, m *Mob, s *Snapsho
 	switch test.Name {
 	case "has_container_open":
 		// BDS 1.26.60: only a player can have one open.
-		return definition.CompareBool(op, p != nil && p.ContainerOpen(), rawBool(test.Value, true)), true
+		return definition.CompareBool(op, p != nil && p.ContainerOpen(), rawBool(test.Value)), true
 	case "has_equipment":
-		if m != nil && domainOr(test, "any") == domainInventory {
+		if m != nil && domainOf(test) == domainInventory {
 			return definition.CompareBool(op, m.inventoryHas(rawString(test.Value), false), true), true
 		}
 		if eq := mobEquip(m, s); eq != nil {
-			has := slices.Contains(equipmentNames(eq, domainOr(test, "any"), nil), ns(rawString(test.Value)))
+			has := slices.Contains(equipmentNames(eq, domainOf(test), nil), ns(rawString(test.Value)))
 			return definition.CompareBool(op, has, true), true
 		}
 		return definition.CompareBool(op, t.equipped(p, test, false), true), true
 	case "has_equipment_tag":
-		if m != nil && domainOr(test, "any") == domainInventory {
+		if m != nil && domainOf(test) == domainInventory {
 			return definition.CompareBool(op, m.inventoryHas(rawString(test.Value), true), true), true
 		}
 		// Item tags of a mob's worn equipment are not looked up yet: only players answer.
@@ -84,21 +84,21 @@ func (t tester) more(test *definition.Test, a behavior.Actor, m *Mob, s *Snapsho
 	case "all_slots_empty":
 		var empty bool
 		if eq := mobEquip(m, s); eq != nil {
-			empty = len(equipmentNames(eq, domainOr(test, "any"), nil)) == 0
+			empty = len(equipmentNames(eq, domainOf(test), nil)) == 0
 		} else {
-			empty = p == nil || len(p.Equipment(domainOr(test, "any"), nil)) == 0
+			empty = p == nil || len(p.Equipment(domainOf(test), nil)) == 0
 		}
-		return definition.CompareBool(op, empty, rawBool(test.Value, true)), true
+		return definition.CompareBool(op, empty, rawBool(test.Value)), true
 	case "is_sneak_held", "is_sneaking":
-		return definition.CompareBool(op, p != nil && p.Sneaking(), rawBool(test.Value, true)), true
+		return definition.CompareBool(op, p != nil && p.Sneaking(), rawBool(test.Value)), true
 	case "is_sprinting":
-		return definition.CompareBool(op, p != nil && p.Sprinting(), rawBool(test.Value, true)), true
+		return definition.CompareBool(op, p != nil && p.Sprinting(), rawBool(test.Value)), true
 	case "has_ability":
 		return definition.CompareBool(op, p != nil && p.HasAbility(rawString(test.Value)), true), true
 	case "rider_count":
 		return definition.Compare(op, int32(len(a.Riders())), rawInt(test.Value)), true //nolint:gosec // a rider count
 	case "is_riding":
-		return definition.CompareBool(op, a.Vehicle() != behavior.NoID, rawBool(test.Value, true)), true
+		return definition.CompareBool(op, a.Vehicle() != behavior.NoID, rawBool(test.Value)), true
 	case "has_ranged_weapon":
 		// BDS's code (1.21.3 names): a bow or crossbow in the main hand.
 		var hand []string
@@ -108,11 +108,11 @@ func (t tester) more(test *definition.Test, a behavior.Actor, m *Mob, s *Snapsho
 			hand = p.Equipment("hand", nil)
 		}
 		ranged := slices.ContainsFunc(hand, func(n string) bool { return n == itemBow || n == itemCrossbow })
-		return definition.CompareBool(op, ranged, rawBool(test.Value, true)), true
+		return definition.CompareBool(op, ranged, rawBool(test.Value)), true
 	case "is_owner":
 		// The subject owns the mob running the filter.
 		owns := t.self != nil && a.ID() != behavior.NoID && t.self.Owner() == a.ID()
-		return definition.CompareBool(op, owns, rawBool(test.Value, true)), true
+		return definition.CompareBool(op, owns, rawBool(test.Value)), true
 	case "has_damaged_equipment":
 		return definition.CompareBool(op, t.damagedEquipment(test, mobEquip(m, s)), true), true
 	case "is_riding_self", "is_vehicle_family", "is_controlling_passenger_family", "in_caravan", "is_leashed_to",
@@ -120,11 +120,11 @@ func (t tester) more(test *definition.Test, a behavior.Actor, m *Mob, s *Snapsho
 		"has_same_equipment_in_slot_as", "has_trade_supply":
 		// Nothing a mob or player can have yet: riding, leashes, owners, effects, name tags,
 		// and trades are not hooked up.
-		return definition.CompareBool(op, false, rawBool(test.Value, true)), true
+		return definition.CompareBool(op, false, rawBool(test.Value)), true
 	case "has_mob_effect":
 		return definition.CompareBool(op, t.hasMobEffect(a, m, s, rawString(test.Value)), true), true
 	case "trusts":
-		return definition.CompareBool(op, trusts(t.self, a.ID()), rawBool(test.Value, true)), true
+		return definition.CompareBool(op, trusts(t.self, a.ID()), rawBool(test.Value)), true
 	case "is_variant", "is_mark_variant", "is_skin_id", "is_color":
 		v, ok := intComponent(comps(m, s), variantComponents[test.Name])
 		return ok && definition.Compare(op, v, rawInt(test.Value)), true
@@ -133,34 +133,34 @@ func (t tester) more(test *definition.Test, a behavior.Actor, m *Mob, s *Snapsho
 		return definition.Compare(op, yaw, rawFloat(test.Value)), true
 	case "is_moving":
 		moving := m != nil && m.moving()
-		return definition.CompareBool(op, moving, rawBool(test.Value, true)), true
+		return definition.CompareBool(op, moving, rawBool(test.Value)), true
 	case "on_fire":
-		return definition.CompareBool(op, a.Flag(flagOnFire), rawBool(test.Value, true)), true
+		return definition.CompareBool(op, a.Flag(flagOnFire), rawBool(test.Value)), true
 	case "is_panicking":
-		return definition.CompareBool(op, m != nil && m.panicking, rawBool(test.Value, true)), true
+		return definition.CompareBool(op, m != nil && m.panicking, rawBool(test.Value)), true
 	case "is_sitting":
-		return definition.CompareBool(op, a.Flag(behavior.FlagSitting), rawBool(test.Value, true)), true
+		return definition.CompareBool(op, a.Flag(behavior.FlagSitting), rawBool(test.Value)), true
 	case "is_sleeping":
-		return definition.CompareBool(op, a.Flag(flagSleeping), rawBool(test.Value, true)), true
+		return definition.CompareBool(op, a.Flag(flagSleeping), rawBool(test.Value)), true
 	case "is_leashed":
-		return definition.CompareBool(op, a.Flag(behavior.FlagLeashed), rawBool(test.Value, true)), true
+		return definition.CompareBool(op, a.Flag(behavior.FlagLeashed), rawBool(test.Value)), true
 	case "is_tamed":
-		return definition.CompareBool(op, a.Flag(behavior.FlagTamed), rawBool(test.Value, true)), true
+		return definition.CompareBool(op, a.Flag(behavior.FlagTamed), rawBool(test.Value)), true
 	case "is_persistent":
-		return definition.CompareBool(op, m != nil && m.persistent, rawBool(test.Value, true)), true
+		return definition.CompareBool(op, m != nil && m.persistent, rawBool(test.Value)), true
 	case "is_missing_health":
 		missing := m != nil && m.health < m.maxHealth
-		return definition.CompareBool(op, missing, rawBool(test.Value, true)), true
+		return definition.CompareBool(op, missing, rawBool(test.Value)), true
 	case "in_contact_with_water":
 		// BDS's code: isInWaterOrRain, or a water bottle's
 		// splash (not tracked yet). Another mob's snapshot knows only water.
 		wet := m != nil && m.Wet() || s != nil && s.inWater
-		return definition.CompareBool(op, wet, rawBool(test.Value, true)), true
+		return definition.CompareBool(op, wet, rawBool(test.Value)), true
 	case "in_nether":
-		return definition.CompareBool(op, a.Dimension() == 1, rawBool(test.Value, true)), true
+		return definition.CompareBool(op, a.Dimension() == 1, rawBool(test.Value)), true
 	case "was_last_hurt_by":
 		by := t.other != nil && t.other.ID() == a.LastHurtByMob()
-		return definition.CompareBool(op, by, rawBool(test.Value, true)), true
+		return definition.CompareBool(op, by, rawBool(test.Value)), true
 	case "random_chance":
 		n := max(rawInt(test.Value), 1)
 		return definition.CompareBool(op, t.m.rnd.NextInt(n) == 0, true), true
@@ -193,7 +193,7 @@ func (t tester) more(test *definition.Test, a behavior.Actor, m *Mob, s *Snapsho
 			return false, true
 		}
 		snowy, ok := se.SnowCovered(r, at)
-		return ok && definition.CompareBool(op, snowy, rawBool(test.Value, true)), true
+		return ok && definition.CompareBool(op, snowy, rawBool(test.Value)), true
 	case "is_temperature_value":
 		// BDS reads the biome's temperature at the mob's block; false where none is known.
 		v, ok := env.Temperature(r, at)
@@ -202,11 +202,11 @@ func (t tester) more(test *definition.Test, a behavior.Actor, m *Mob, s *Snapsho
 		return definition.Compare(op, env.DayTime()%dayTicks, rawInt(test.Value)), true
 	case "is_game_rule":
 		v, ok := env.GameRule(strings.ToLower(rawString(test.Domain)))
-		return ok && definition.CompareBool(op, v, rawBool(test.Value, true)), true
+		return ok && definition.CompareBool(op, v, rawBool(test.Value)), true
 	case "is_underground":
 		// BDS's canSeeSky reads the height map: below the highest block is underground.
 		h, ok := r.Height(at[0], at[2])
-		return ok && definition.CompareBool(op, at[1]+1 < h, rawBool(test.Value, true)), true
+		return ok && definition.CompareBool(op, at[1]+1 < h, rawBool(test.Value)), true
 	case "is_brightness":
 		b := float32(r.Brightness(at.Add(cube.Pos{0, 1, 0}), uint8(min(max(env.SkyDarken(r), 0), 15)))) / 15 //nolint:gosec // clamped
 		return definition.Compare(op, b, rawFloat(test.Value)), true
@@ -234,7 +234,7 @@ func (t tester) blockTest(test *definition.Test) (pass, resolved bool) {
 		// Water in the block's second layer, as BDS's.
 		id, ok := r.Block(at, 1)
 		wet := ok && t.m.rt.Blocks.reg.Properties(id).Material == materialWater
-		return definition.CompareBool(test.Operator, wet, rawBool(test.Value, true)), true
+		return definition.CompareBool(test.Operator, wet, rawBool(test.Value)), true
 	}
 	return false, true
 }
@@ -253,7 +253,7 @@ func (t tester) equipped(p PlayerInfo, test *definition.Test, tag bool) bool {
 		}
 		want = ns(name)
 	}
-	for _, item := range p.Equipment(domainOr(test, "any"), nil) {
+	for _, item := range p.Equipment(domainOf(test), nil) {
 		if !tag && item == want || tag && slices.Contains(p.ItemTags(item), want) {
 			return true
 		}
@@ -347,11 +347,12 @@ func weatherIs(v string, rain, thunder float32) bool {
 	return false
 }
 
-func domainOr(test *definition.Test, def string) string {
+// domainOf is the equipment a test looks at, any when it does not say.
+func domainOf(test *definition.Test) string {
 	if d := rawString(test.Domain); d != "" {
 		return d
 	}
-	return def
+	return "any"
 }
 
 func dist(a, b behavior.Vec3) float32 {
@@ -400,7 +401,7 @@ func (t tester) damagedEquipment(test *definition.Test, eq *[EquipSlots]behavior
 	}
 	want := ns(rawString(test.Value))
 	var buf [EquipSlots]int
-	for _, k := range equipmentSlots(domainOr(test, "any"), buf[:0]) {
+	for _, k := range equipmentSlots(domainOf(test), buf[:0]) {
 		if it := eq[k]; !it.Empty() && it.Name == want && h.ItemDamaged(it) {
 			return true
 		}

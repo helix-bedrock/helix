@@ -204,8 +204,9 @@ func (t *Ticker) chorusFlowerTick(r *world.Region, pos cube.Pos, s stateInfo) {
 		branches++
 	}
 	grew := false
+	faces := chorusBranchFaces()
 	for range branches {
-		f := chorusBranchFaces()[rng.IntN(len(chorusBranchFaces()))]
+		f := faces[rng.IntN(len(faces))]
 		side := pos.Side(f)
 		if t.isAir(r, side) && t.isAir(r, side.Side(cube.FaceDown)) && t.chorusSidesAir(r, side, f.Opposite()) {
 			t.growChorusFlower(r, side, s.age+1)

@@ -1,6 +1,8 @@
 package player
 
 import (
+	"slices"
+
 	"github.com/go-gl/mathgl/mgl32"
 
 	"github.com/helix-bedrock/entity/behavior"
@@ -109,8 +111,9 @@ func (o *Mob) syncHorseInv() {
 // updateEquip is the UpdateEquip packet for the window: each equip slot's number, the item
 // it shows and the items it takes.
 func (o *Mob) updateEquip(window byte) *packet.UpdateEquip {
-	var slots []any
-	for _, sl := range o.m.EquipSlots() {
+	equip := o.m.EquipSlots()
+	slots := make([]any, 0, len(equip))
+	for _, sl := range equip {
 		accepted := make([]any, 0, len(sl.AcceptedItems))
 		for _, d := range sl.AcceptedItems {
 			accepted = append(accepted, map[string]any{equipKeySlotItem: descriptorTag(d)})
@@ -196,7 +199,7 @@ func (o *Mob) leaveHorse(p *Player) {
 	v := o.horseView.viewers
 	for i := range v {
 		if v[i] == p {
-			o.horseView.viewers = append(v[:i], v[i+1:]...)
+			o.horseView.viewers = slices.Delete(v, i, i+1)
 			return
 		}
 	}
