@@ -109,3 +109,14 @@ func (p *Player) askMoving(f MoveFlag, on bool) {
 	}
 	p.SetMoving(f, on)
 }
+
+// JumpEvent is a player that jumped. Its client jumps on its own, so it cannot be cancelled:
+// refuse the move instead (OnMove). Runs: the player's region.
+type JumpEvent struct {
+	Player *Player
+}
+
+// OnJump listens to players jumping.
+func OnJump(s *Setup, fn func(e *JumpEvent), p Priority) error {
+	return addListener(s, &s.h.game.jumpEv, fn, p)
+}

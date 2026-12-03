@@ -243,6 +243,9 @@ func handlePlayerAuthInput(p *Player, pk *packet.PlayerAuthInput) {
 		}
 		sys.MoveFlags(p, pk.InputData)
 		if pk.InputData.Load(packet.InputFlagStartJumping) {
+			if ev := &p.s.game.jumpEv; ev.Has() {
+				ev.fire(&JumpEvent{Player: p})
+			}
 			sys.Jump(p)
 		}
 	}
