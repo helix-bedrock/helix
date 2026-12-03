@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -15,6 +16,7 @@ import (
 	"github.com/helix-bedrock/helix/command"
 	"github.com/helix-bedrock/helix/network"
 	"github.com/helix-bedrock/helix/player"
+	"github.com/helix-bedrock/helix/plugin"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/mcdb"
 )
@@ -279,5 +281,47 @@ func TestPluginPanicLimit(t *testing.T) {
 			t.Errorf("no limit: Bad is %v after %d panics", st.State, st.Panics)
 		}
 		stop()
+	}
+}
+
+// greedyPlugin allocates when it hears of an explosion.
+type greedyPlugin struct {
+	Plugin
+	kept []byte
+}
+
+func (*greedyPlugin) Info() Info { return Info{Name: "Greedy", Description: "Allocates."} }
+
+func (p *greedyPlugin) Setup(s *Setup) error {
+	return player.OnExplosionStart(s.Player, func(e *player.ExplosionStartEvent) {
+		for range 64 {
+			p.kept = make([]byte, 1<<20)
+		}
+		e.Cancel()
+	}, player.Normal)
+}
+
+// What a plugin allocates and the time it takes are known, and nobody else's.
+func TestPluginCosts(t *testing.T) {
+	other := newTestPlugin(&calls{}, "Other")
+	s, _ := runServer(t, testConfig(t, &greedyPlugin{}, other))
+	for range 8 * plugin.SampleEvery {
+		explode(t, s)
+		if st, _ := s.Plugins().Status("Greedy"); st.Time > 0 {
+			break
+		}
+	}
+	// The profile has what was allocated before the last collections.
+	runtime.GC()
+	runtime.GC()
+	allocs := s.Plugins().Allocs()
+	if got := allocs["Greedy"].Bytes; got < 32<<20 {
+		t.Errorf("Greedy allocated %d bytes, want 64 MB or more", got)
+	}
+	if got := allocs["Other"].Bytes; got > 8<<20 {
+		t.Errorf("Other allocated %d bytes, want next to none", got)
+	}
+	if st, _ := s.Plugins().Status("Greedy"); st.Time <= 0 || st.Calls <= 0 {
+		t.Errorf("Greedy took %v in %d calls", st.Time, st.Calls)
 	}
 }
