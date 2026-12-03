@@ -2,6 +2,7 @@ package sim
 
 import (
 	"context"
+	"errors"
 	"strconv"
 	"sync/atomic"
 	"testing"
@@ -11,6 +12,7 @@ import (
 	"github.com/helix-bedrock/helix"
 	"github.com/helix-bedrock/helix/player"
 	"github.com/helix-bedrock/helix/world"
+	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
 )
@@ -186,4 +188,101 @@ func TestMoveEvent(t *testing.T) {
 	p.far.Store(true)
 	p.refuse.Store(false)
 	eventually(t, "the player to be moved up", func() bool { return at()[1] > held[1]+4 })
+}
+
+// statePlugin hears of players' movement states.
+type statePlugin struct {
+	helix.Plugin
+	refuse                          atomic.Bool
+	sneaks, jumps, flies, teleports atomic.Int64
+}
+
+func (*statePlugin) Info() helix.Info {
+	return helix.Info{Name: "States", Description: "Decides how players move."}
+}
+
+func (p *statePlugin) Setup(s *helix.Setup) error {
+	return errors.Join(
+		player.OnMoveFlag(s.Player, func(e *player.MoveFlagEvent) {
+			if e.Flag == player.MoveSneaking && e.Start {
+				p.sneaks.Add(1)
+				if p.refuse.Load() {
+					e.Cancel()
+				}
+			}
+		}, player.Normal),
+		player.OnJump(s.Player, func(*player.JumpEvent) { p.jumps.Add(1) }, player.Normal),
+		player.OnFly(s.Player, func(e *player.FlyEvent) {
+			p.flies.Add(1)
+			if p.refuse.Load() {
+				e.Cancel()
+			}
+		}, player.Normal),
+		player.OnTeleport(s.Player, func(e *player.TeleportEvent) {
+			p.teleports.Add(1)
+			if p.refuse.Load() {
+				e.Cancel()
+			}
+			e.To[1]++
+		}, player.Normal),
+	)
+}
+
+// A plugin hears of a player sneaking, jumping, flying and being teleported, and can refuse
+// all but the jump.
+func TestMovementStateEvents(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	p := &statePlugin{}
+	w, err := Start(ctx, Config{Plugins: []helix.AnyPlugin{p}}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := w.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
+	bots, err := w.joinBots(ctx, 1, player.GameModeCreative)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer bots.close()
+	pl := w.Server.Players()[0]
+	p.refuse.Store(true)
+	// The bot starts everything on one tick and stops it on the next.
+	bots.drive(w, func(_ *World, b *Bot, _, tick int) []protocol.PlayerBlockAction {
+		b.input.InputData = protocol.NewInputFlags(packet.InputFlagCount)
+		if tick%2 == 0 {
+			b.input.InputData.Set(packet.InputFlagStartSneaking)
+			b.input.InputData.Set(packet.InputFlagStartJumping)
+			b.input.InputData.Set(packet.InputFlagStartFlying)
+		} else if !p.refuse.Load() {
+			b.input.InputData.Set(packet.InputFlagStopSneaking)
+		}
+		return nil
+	})
+	on := func(read func(pl *player.Player) bool) bool {
+		got := make(chan bool, 1)
+		pl.Run(func(pl *player.Player) { got <- read(pl) })
+		return <-got
+	}
+	flies := (*player.Player).Flying
+	eventually(t, "the events", func() bool { return p.sneaks.Load() > 2 && p.jumps.Load() > 2 && p.flies.Load() > 2 })
+	if on(func(pl *player.Player) bool { return pl.Moving(player.MoveSneaking) || flies(pl) }) {
+		t.Error("the player sneaks or flies though it was refused")
+	}
+	to := mgl32.Vec3{8, 100, 8}
+	if on(func(pl *player.Player) bool { return pl.Teleport(nil, to, world.Rotation{}) }) {
+		t.Error("teleported though it was refused")
+	}
+	p.refuse.Store(false)
+	eventually(t, "the player to fly", func() bool { return on(flies) })
+	high := func(pl *player.Player) bool {
+		return pl.Teleport(nil, to, world.Rotation{}) && pl.State().Position[1] >= 0
+	}
+	if !on(high) || p.teleports.Load() != 2 {
+		t.Errorf("not teleported, after %d events", p.teleports.Load())
+	}
+	eventually(t, "the changed teleport", func() bool { return pl.State().Position[1] > to[1]+0.5 })
 }

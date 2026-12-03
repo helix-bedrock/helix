@@ -315,3 +315,6 @@ func (p *Player) flyInput(start, stop bool) {
 		p.send(&packet.UpdateAbilities{AbilityData: p.abilities.Data(p.uniqueID)})
 	}
 }
+
+// Flying reports whether the player is flying as in creative. Runs: the player's region.
+func (p *Player) Flying() bool { return p.abilities.Flag(AbilityFlying) }
