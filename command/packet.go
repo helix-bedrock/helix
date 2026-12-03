@@ -1,6 +1,9 @@
 package command
 
 import (
+	"strconv"
+	"strings"
+
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
 )
@@ -11,6 +14,8 @@ type listBuilder struct {
 	valueIndex map[string]uint32
 	enumIndex  map[string]uint32
 	softIndex  map[string]uint32
+	// names are the names of the enums so far.
+	names map[string]bool
 }
 
 // value is the index of an enum value, added once.
@@ -26,17 +31,29 @@ func (b *listBuilder) value(v string) uint32 {
 
 // enum is the index of an enum, added the first time its type is seen.
 func (b *listBuilder) enum(enumType string, values []string) uint32 {
-	if i, ok := b.enumIndex[enumType]; ok {
+	key := enumType + "\x00" + strings.Join(values, "\x00")
+	if i, ok := b.enumIndex[key]; ok {
 		return i
 	}
-	e := protocol.CommandEnum{Type: enumType}
+	e := protocol.CommandEnum{Type: b.freeName(enumType)}
 	for _, v := range values {
 		e.ValueIndices = append(e.ValueIndices, b.value(v))
 	}
 	i := uint32(len(b.pk.Enums)) //nolint:gosec // few enums
 	b.pk.Enums = append(b.pk.Enums, e)
-	b.enumIndex[enumType] = i
+	b.enumIndex[key] = i
 	return i
+}
+
+// freeName is the list name, or it with a number once another list has it: a command's word
+// "set" and a plugin's list "set" are not the same, and a client keeps one list per name.
+func (b *listBuilder) freeName(name string) string {
+	free := name
+	for n := 2; b.names[free]; n++ {
+		free = name + strconv.Itoa(n)
+	}
+	b.names[free] = true
+	return free
 }
 
 // soft is the index of a soft enum.
@@ -44,6 +61,7 @@ func (b *listBuilder) soft(enumType string, values []string) uint32 {
 	if i, ok := b.softIndex[enumType]; ok {
 		return i
 	}
+	b.names[enumType] = true
 	i := uint32(len(b.pk.DynamicEnums)) //nolint:gosec // few enums
 	b.pk.DynamicEnums = append(b.pk.DynamicEnums, protocol.DynamicEnum{Type: enumType, Values: values})
 	b.softIndex[enumType] = i
@@ -88,7 +106,7 @@ func Visible(c *Command, src Source) bool {
 // enum options it would be offered.
 func (m *Manager) Packet(src Source) *packet.AvailableCommands {
 	t := m.state.Load()
-	b := &listBuilder{pk: &packet.AvailableCommands{}, valueIndex: map[string]uint32{}, enumIndex: map[string]uint32{}, softIndex: map[string]uint32{}}
+	b := &listBuilder{pk: &packet.AvailableCommands{}, valueIndex: map[string]uint32{}, enumIndex: map[string]uint32{}, softIndex: map[string]uint32{}, names: map[string]bool{}}
 	for _, c := range t.commands {
 		if !Visible(c, src) {
 			continue

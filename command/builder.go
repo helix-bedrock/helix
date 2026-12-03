@@ -3,6 +3,7 @@ package command
 import (
 	"fmt"
 	"reflect"
+	"slices"
 )
 
 // Builder makes a command in code, for commands only known while running: ones a server
@@ -27,6 +28,7 @@ type Arg struct {
 	example  any
 	optional bool
 	literal  bool
+	choice   Enum
 }
 
 // Param is a required argument; example is a value of its type (0, "", Position{},
@@ -38,6 +40,41 @@ func Opt(name string, example any) Arg { return Arg{name: name, example: example
 
 // Lit is a fixed word, such as "set".
 func Lit(word string) Arg { return Arg{name: word, literal: true} }
+
+// Choice is a required word from a list, which the client suggests:
+// Choice("mode", "on", "off"). Read it with Args.String.
+func Choice(name string, options ...string) Arg {
+	list := slices.Clone(options)
+	return Arg{name: name, choice: &choice{options: func(Source) []string { return list }}}
+}
+
+// ChoiceFunc is a Choice whose options are asked for each source when the command list is
+// sent to it and when it runs the command, such as a player's own homes. Send the list
+// again with Manager.Refresh after they change.
+func ChoiceFunc(name string, options func(src Source) []string) Arg {
+	if options == nil {
+		return Choice(name)
+	}
+	return Arg{name: name, choice: &choice{options: options}}
+}
+
+// AsOptional is the argument as one that may be left out.
+func (a Arg) AsOptional() Arg {
+	a.optional = true
+	return a
+}
+
+// choice is the list of a Choice. Its type is the command's and argument's name.
+type choice struct {
+	name    string
+	options func(src Source) []string
+}
+
+// Type names the list.
+func (c *choice) Type() string { return c.name }
+
+// Options are the words of the list.
+func (c *choice) Options(src Source) []string { return c.options(src) }
 
 // Args are a Builder overload's values by name. A left out optional argument is missing.
 type Args map[string]any
@@ -126,6 +163,11 @@ func (b *Builder) Build() (*Command, error) {
 		}
 		params := make([]param, len(bo.args))
 		for j, a := range bo.args {
+			if ch, ok := a.choice.(*choice); ok {
+				named := &choice{name: b.name + "_" + a.name, options: ch.options}
+				params[j] = param{name: a.name, kind: kindEnum, enum: named, optional: a.optional, typ: reflect.TypeFor[string]()}
+				continue
+			}
 			t, literal := typeLiteral, a.name
 			if !a.literal {
 				if a.example == nil {
