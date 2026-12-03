@@ -284,3 +284,51 @@ func TestMovementStateEvents(t *testing.T) {
 	}
 	eventually(t, "the changed teleport", func() bool { return pl.State().Position[1] > to[1]+0.5 })
 }
+
+// A player's /time changes the time, for an operator only.
+func TestTimeCommand(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	w, err := Start(ctx, Config{}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := w.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
+	bots, err := w.joinBots(ctx, 1, player.GameModeSurvival)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer bots.close()
+	run := func(line string) {
+		t.Helper()
+		// A player earns a command every 4 ticks.
+		time.Sleep(500 * time.Millisecond)
+		if err := bots.list[0].send(&packet.CommandRequest{CommandLine: line}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	near := func(tick int32) func() bool {
+		return func() bool { d := w.Server.Clock().Time()%24000 - tick; return d >= 0 && d < 400 }
+	}
+	w.Server.SetTime(0)
+	run("/time set 9000")
+	time.Sleep(500 * time.Millisecond)
+	if near(9000)() {
+		t.Error("a player that is no operator changed the time")
+	}
+	pl := w.Server.Players()[0]
+	done := make(chan struct{})
+	pl.Run(func(pl *player.Player) { pl.SetPermission(player.PermissionOperator); close(done) })
+	<-done
+	for _, c := range []struct {
+		line string
+		time int32
+	}{{"/time set 9000", 9000}, {"/time add 1000", 10000}, {"/time set midnight", 18000}, {"/time set noon", 6000}} {
+		run(c.line)
+		eventually(t, c.line, near(c.time))
+	}
+}

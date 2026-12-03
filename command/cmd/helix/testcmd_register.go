@@ -22,7 +22,6 @@ type (
 	chestTestArg  string
 	smithTestArg  string
 	recipeTestArg string
-	timeTestArg   string
 )
 
 func (testModeArg) Type() string                    { return "TestGameMode" }
@@ -40,10 +39,6 @@ func (smithTestArg) Options(command.Source) []string {
 func (recipeTestArg) Type() string { return "RecipeTestAction" }
 func (recipeTestArg) Options(command.Source) []string {
 	return recipeTestActions
-}
-func (timeTestArg) Type() string { return "TestTimeAction" }
-func (timeTestArg) Options(command.Source) []string {
-	return []string{timeWordSet, timeWordAdd, timeWordQuery}
 }
 
 // testRun is a test command's body: the player and the words after the command.
@@ -239,12 +234,6 @@ func registerTestCommands(setup *player.Setup, srv *atomic.Pointer[helix.Server]
 				return ""
 			}
 			return cloudBomb(p, args)
-		}},
-		{timeCommand, "Changes or shows the time: set day, set 6000, add 1000, query.", timeTestArg(""), func(_ *player.Player, args []string) string {
-			if !registry() {
-				return ""
-			}
-			return timeRun(srv.Load(), args)
 		}},
 	}
 	for _, e := range entries {

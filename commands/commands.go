@@ -27,6 +27,7 @@ var all = []command.Spec{
 	kill,
 	msgSpec,
 	difficultySpec,
+	timeSpec,
 }
 
 // Register puts every built-in command on a Setup.
