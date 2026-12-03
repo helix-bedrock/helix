@@ -77,3 +77,35 @@ func (p *Player) putBack(feet mgl32.Vec3, rot world.Rotation) {
 	p.move.velocity, p.move.moved = mgl32.Vec3{}, mgl32.Vec3{}
 	p.teleportFeet(feet, rot)
 }
+
+// MoveFlagEvent is a player about to start or stop sneaking, sprinting, swimming or crawling,
+// as its client asks (gliding has GlideEvent). Cancelled, the player stays as it was: its
+// client is told, and others never see the change. Runs: the player's region.
+type MoveFlagEvent struct {
+	Cancellable
+	Player *Player
+	Flag   MoveFlag
+	Start  bool
+}
+
+// OnMoveFlag listens to players starting and stopping sneaking, sprinting, swimming and
+// crawling.
+func OnMoveFlag(s *Setup, fn func(e *MoveFlagEvent), p Priority) error {
+	return addListener(s, &s.h.game.moveFlagEv, fn, p)
+}
+
+// askMoving puts the player in or out of movement state f if its listeners let it.
+func (p *Player) askMoving(f MoveFlag, on bool) {
+	if p.Moving(f) == on {
+		return
+	}
+	if ev := &p.s.game.moveFlagEv; ev.Has() {
+		e := MoveFlagEvent{Player: p, Flag: f, Start: on}
+		ev.fire(&e)
+		if e.Cancelled() {
+			p.sendOwnFlags()
+			return
+		}
+	}
+	p.SetMoving(f, on)
+}

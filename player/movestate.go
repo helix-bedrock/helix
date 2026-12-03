@@ -173,9 +173,9 @@ func vanillaMoveFlags(p *Player, in protocol.InputFlags) {
 		}
 		switch {
 		case in.Load(fl.stop):
-			p.SetMoving(MoveFlag(f), false)
+			p.askMoving(MoveFlag(f), false)
 		case in.Load(fl.start):
-			p.SetMoving(MoveFlag(f), true)
+			p.askMoving(MoveFlag(f), true)
 		}
 	}
 }
