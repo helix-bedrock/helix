@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"strings"
+	"unicode"
 
 	"github.com/helix-bedrock/helix/player"
 	"github.com/helix-bedrock/helix/task"
@@ -15,7 +16,8 @@ import (
 
 // Info says who a plugin is.
 type Info struct {
-	// Name is the plugin's name, unique on the server. Required.
+	// Name is the plugin's name, unique on the server: one word of letters, digits, _, - and .,
+	// as it is typed in commands. Required.
 	Name string
 	// Description says in a sentence what the plugin does. Required.
 	Description string
@@ -116,10 +118,17 @@ func (i Info) check() error {
 		return errors.New("no Name")
 	case strings.EqualFold(i.Name, "minecraft") || strings.EqualFold(i.Name, "server"):
 		return errors.New("the name is the engine's own")
+	case strings.ContainsFunc(i.Name, notInName):
+		return errors.New("the name has characters other than letters, digits, dots, - and _")
 	case i.Description == "":
 		return errors.New("no Description")
 	}
 	return nil
+}
+
+// notInName reports a character a plugin's name may not have.
+func notInName(r rune) bool {
+	return !strings.ContainsRune("_-.", r) && (r > unicode.MaxASCII || !unicode.IsLetter(r) && !unicode.IsDigit(r))
 }
 
 // orderPlugins checks the plugins and puts each after those it depends on, otherwise in the

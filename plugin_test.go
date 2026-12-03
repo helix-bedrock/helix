@@ -241,6 +241,7 @@ func TestPluginErrors(t *testing.T) {
 		`"Shop" needs plugin "Economy"`: {newTestPlugin(did, "Shop", "Economy")},
 		"depends on itself":             {newTestPlugin(did, "A", "B"), newTestPlugin(did, "B", "A")},
 		"two plugins":                   {newTestPlugin(did, "A"), newTestPlugin(did, "a")},
+		"has characters":                {newTestPlugin(did, "Two Words")},
 		"no Name":                       {newTestPlugin(did, "")},
 		"no Description":                {noInfo},
 		"the engine's own":              {newTestPlugin(did, "Minecraft")},
@@ -379,7 +380,7 @@ func (consoleSource) Targets(command.Selector) []command.Target { return nil }
 
 // /plugins lists the plugins and turns them on and off.
 func TestPluginsCommand(t *testing.T) {
-	s, _ := runServer(t, testConfig(t, newTestPlugin(&calls{}, "Shop"), newTestPlugin(&calls{}, "Big Shop")))
+	s, _ := runServer(t, testConfig(t, newTestPlugin(&calls{}, "Shop"), newTestPlugin(&calls{}, "BigShop")))
 	run := func(line, want string) {
 		t.Helper()
 		out := s.Host().Commands().Execute(consoleSource{}, line)
@@ -391,10 +392,20 @@ func TestPluginsCommand(t *testing.T) {
 		return func() bool { st, _ := s.Plugins().Status(name); return st.State == want }
 	}
 	run("plugins", "Shop 1.0.0 (on): 0.0")
-	run("plugins disable big shop", "Big Shop is being disabled")
-	waitFor(t, "Big Shop to be off", is("Big Shop", PluginOff))
-	run("plugins", "Big Shop 1.0.0 (off)")
-	run("plugins enable Big Shop", "Big Shop is being enabled")
-	waitFor(t, "Big Shop to be on", is("Big Shop", PluginOn))
-	run("plugins disable Nothing", "no plugin Nothing")
+	run("plugins disable bigshop", "BigShop is being disabled")
+	waitFor(t, "BigShop to be off", is("BigShop", PluginOff))
+	run("plugins", "BigShop 1.0.0 (off)")
+	run("plugins enable BigShop", "BigShop is being enabled")
+	waitFor(t, "BigShop to be on", is("BigShop", PluginOn))
+	run("plugins disable Nothing", "syntax")
+	pk := s.Host().Commands().Packet(consoleSource{})
+	offered := false
+	for _, e := range pk.Enums {
+		if e.Type == "plugins_plugin" {
+			offered = len(e.ValueIndices) == 2 && pk.EnumValues[e.ValueIndices[0]] == "Shop"
+		}
+	}
+	if !offered {
+		t.Error("/plugins does not offer the plugins' names")
+	}
 }

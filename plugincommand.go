@@ -16,15 +16,27 @@ import (
 // turning one on or off.
 func (s *Server) pluginsCommand() (*command.Command, error) {
 	return command.NewBuilder("plugins", "Lists the server's plugins, or turns one on or off").
-		Permission(command.Admin).
+		Permission(command.GameDirectors).
 		Overload(func(_ command.Source, _ command.Args, out *command.Output) { out.Print(s.plugins.report()) }).
 		Overload(func(src command.Source, args command.Args, out *command.Output) {
 			s.switchPlugin(src, args.String("plugin"), "enabled", s.plugins.Enable, out)
-		}, command.Lit("enable"), command.Param("plugin", command.Text(""))).
+		}, command.Lit("enable"), command.ChoiceFunc("plugin", s.pluginNames)).
 		Overload(func(src command.Source, args command.Args, out *command.Output) {
 			s.switchPlugin(src, args.String("plugin"), "disabled", s.plugins.Disable, out)
-		}, command.Lit("disable"), command.Param("plugin", command.Text(""))).
+		}, command.Lit("disable"), command.ChoiceFunc("plugin", s.pluginNames)).
 		Build()
+}
+
+// pluginNames are the names /plugins suggests.
+func (s *Server) pluginNames(command.Source) []string {
+	if s.plugins == nil {
+		return nil
+	}
+	out := make([]string, 0, len(s.plugins.entries))
+	for _, e := range s.plugins.entries {
+		out = append(out, e.info.Name)
+	}
+	return out
 }
 
 // registerPluginsCommand adds /plugins as a built-in command.
@@ -40,7 +52,6 @@ func (s *Server) registerPluginsCommand(ps *player.Setup) error {
 // switchPlugin turns a plugin on or off and tells the source once it is done. The plugin's own
 // code may open files or connect somewhere, which a tick must not wait for.
 func (s *Server) switchPlugin(src command.Source, name, done string, change func(name string) error, out *command.Output) {
-	name = strings.Trim(strings.TrimSpace(name), `"`)
 	st, ok := s.plugins.Status(name)
 	if !ok {
 		out.Error("There is no plugin " + name)
