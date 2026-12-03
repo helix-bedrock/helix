@@ -306,6 +306,17 @@ File-by-file map of the engine. Not loaded into agent context; search it for the
   allocation without listeners, panics recovered per plugin). Block
   changes, and any packet given to `Region.Broadcast`, reach every
   player whose client has the chunk, in other regions too.
+- `plugin.go` (`AnyPlugin`, the embedded `Plugin`, `Info`, dependency order),
+  `plugins.go` (`Plugins`: set up, enable, disable, `PanicLimit`),
+  `pluginallocs.go` (what each allocates), `plugincommand.go` (`/plugins`).
+  Plugins come in through `Config.Plugins`.
+- `plugin`: an `Owner` per plugin ("minecraft" and "server" too): on or off,
+  panics, sampled time; `MeasureAllocs` credits Go's heap profile to plugins.
+  `player/event.go` calls only enabled plugins' listeners and allocates nothing
+  (`BenchmarkEventFire`: 50 plugins with 50 listeners each); `player/hook.go`
+  does the same for packet, movement and think handlers.
+- `task`: the plugins' scheduler (`Plugin.Tasks`, `ForPlayer`, `ForRegion`),
+  run by the global owner's tick.
 - `sim`: the load test harness (PRIORITIES item L). `Start` runs a real `helix.Server`
   (flat world by default, temporary folder, offline) with a square held loaded and ticking
   by a ticket; a `Scenario` adds one kind of load (`Start` once, `Tick` every 50 ms for

@@ -46,6 +46,8 @@ file you touch before changing it, and update its entry when behaviour changes.
   `blockuse`, `portal`, `circuit` (redstone, rails, bells, targets).
 - Game systems: `mob`, `ride`, `attach`, `effect`, `loot`, `crafting`,
   `village`, `weather`, `daytime`, `direction`, `generator`.
+- `plugin` (who registered what), `task` (scheduler); the plugin system itself
+  is `plugin.go` and `plugins.go` in the root.
 - `command` (system) and `commands` (built-ins, one file each).
 - `sim` (load tests), `mobdebug`, `cmd/helix` (server program), `cmd/sim`.
 
