@@ -107,6 +107,9 @@ type Config struct {
 	// Plugins are the plugins compiled into the server. They are set up after Setup ran, each
 	// after those it depends on, and enabled when Run starts. Later: [Server.Plugins].
 	Plugins []AnyPlugin
+	// PluginPanics is how often a plugin may panic before it is turned off; by default any
+	// number of times.
+	PluginPanics PanicLimit
 	// Redstone is every number redstone runs by: hopper timing, delays, signal reach and
 	// the rest. Its zero value means [circuit.DefaultConfig], BDS's numbers. Change it
 	// while running with [Server.SetRedstone].

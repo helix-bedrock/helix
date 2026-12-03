@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/helix-bedrock/helix/plugin"
 )
@@ -56,7 +57,11 @@ type Plugins struct {
 	// open is true from the server's start to its stop: only then are plugins on.
 	open bool
 	// started is closed once every plugin was enabled at the start.
-	started chan struct{}
+	started   chan struct{}
+	startOnce sync.Once
+
+	// limit is when a plugin that panics is turned off.
+	limit PanicLimit
 }
 
 // entry is one plugin. State is guarded by Plugins.mu.
@@ -67,6 +72,8 @@ type entry struct {
 	needs    []*entry
 	neededBy []*entry
 	state    PluginState
+	// panics are the last panics' times, one per panic the limit allows.
+	panics []time.Time
 }
 
 // newPlugins checks conf's plugins and gives them the server.
@@ -75,7 +82,8 @@ func newPlugins(s *Server, owners *plugin.Owners) (*Plugins, error) {
 	if err != nil {
 		return nil, err
 	}
-	ps := &Plugins{log: s.log, owners: owners, entries: entries, started: make(chan struct{})}
+	ps := &Plugins{log: s.log, owners: owners, entries: entries, started: make(chan struct{}), limit: s.conf.PluginPanics}
+	owners.OnPanic(ps.panicked)
 	for _, e := range entries {
 		e.owner = owners.Get(e.info.Name)
 		base := e.plugin.plugin()
@@ -118,7 +126,7 @@ func (ps *Plugins) start() {
 			ps.log.Error("Plugin not enabled", "plugin", e.info.Name, "err", err)
 		}
 	}
-	close(ps.started)
+	ps.startOnce.Do(func() { close(ps.started) })
 }
 
 // stop disables every plugin for good, the last enabled first.
@@ -245,6 +253,53 @@ func (ps *Plugins) disable(e *entry) error {
 
 // errDone says a plugin already is what it was to become.
 var errDone = errors.New("helix: nothing to do")
+
+// PanicLimit is how often a plugin may panic before it is turned off. The zero value never
+// turns one off: each panic is recovered and logged, and the plugin goes on.
+type PanicLimit struct {
+	// Count is how many panics Within that time turn the plugin off. 0 means never.
+	Count int
+	// Within is the time they must come in. 0 means a minute.
+	Within time.Duration
+}
+
+// panicked counts a plugin's panic and turns it off when there were too many. Runs: where the
+// panic happened, so the turning off has its own goroutine.
+func (ps *Plugins) panicked(o *plugin.Owner) {
+	if ps.limit.Count <= 0 {
+		return
+	}
+	e, ok := ps.find(o.Name())
+	if !ok || !ps.overLimit(e, time.Now()) {
+		return
+	}
+	go func() {
+		ps.log.Error("Plugin panicked too often; disabling it", "plugin", e.info.Name, "panics", ps.limit.Count)
+		if err := ps.disable(e); err != nil {
+			ps.log.Error("Plugin not disabled", "plugin", e.info.Name, "err", err)
+		}
+	}()
+}
+
+// overLimit adds a panic and reports whether it is one too many. The count starts again then.
+func (ps *Plugins) overLimit(e *entry, now time.Time) bool {
+	within := ps.limit.Within
+	if within <= 0 {
+		within = time.Minute
+	}
+	ps.mu.Lock()
+	defer ps.mu.Unlock()
+	if e.state != PluginOn {
+		return false
+	}
+	e.panics = slices.DeleteFunc(e.panics, func(t time.Time) bool { return now.Sub(t) > within })
+	e.panics = append(e.panics, now)
+	if len(e.panics) < ps.limit.Count {
+		return false
+	}
+	e.panics = e.panics[:0]
+	return true
+}
 
 // begin starts a plugin's change from one state to another.
 func (ps *Plugins) begin(e *entry, from, to PluginState) error {

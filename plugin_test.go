@@ -118,6 +118,15 @@ func runServer(t *testing.T, conf Config) (s *Server, stop func()) {
 	return s, stop
 }
 
+func waitFor(t *testing.T, what string, ok func() bool) {
+	t.Helper()
+	for end := time.Now().Add(time.Minute); !ok(); time.Sleep(5 * time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatalf("waited too long for %s", what)
+		}
+	}
+}
+
 // explode sets off an explosion and waits for its listeners.
 func explode(t *testing.T, s *Server) {
 	t.Helper()
@@ -239,5 +248,36 @@ func TestPluginErrors(t *testing.T) {
 		if _, err := New(testConfig(t, plugins...)); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("error %v, want one with %q", err, want)
 		}
+	}
+}
+
+// A plugin that panics too often is turned off with those that need it. Without a limit it
+// goes on.
+func TestPluginPanicLimit(t *testing.T) {
+	for _, limit := range []int{0, 3} {
+		did := &calls{}
+		bad, needs := newTestPlugin(did, "Bad"), newTestPlugin(did, "Needs", "Bad")
+		bad.setup = func(s *Setup) error {
+			return player.OnExplosionStart(s.Player, func(*player.ExplosionStartEvent) { panic("boom") }, player.Last)
+		}
+		conf := testConfig(t, bad, needs)
+		conf.PluginPanics = PanicLimit{Count: limit}
+		s, stop := runServer(t, conf)
+		explode(t, s)
+		explode(t, s)
+		if st, _ := s.Plugins().Status("Bad"); st.State != PluginOn || st.Panics != 2 {
+			t.Errorf("limit %d: Bad is %v after %d panics", limit, st.State, st.Panics)
+		}
+		explode(t, s)
+		if limit > 0 {
+			waitFor(t, "both plugins to be off", func() bool {
+				a, _ := s.Plugins().Status("Bad")
+				b, _ := s.Plugins().Status("Needs")
+				return a.State == PluginOff && b.State == PluginOff
+			})
+		} else if st, _ := s.Plugins().Status("Bad"); st.State != PluginOn || st.Panics != 3 {
+			t.Errorf("no limit: Bad is %v after %d panics", st.State, st.Panics)
+		}
+		stop()
 	}
 }
