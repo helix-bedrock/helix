@@ -63,6 +63,8 @@ type Config struct {
 	// Dir is the folder the world is made in. Empty means a new temporary folder, removed
 	// when the world closes.
 	Dir string
+	// Plugins are the server's plugins.
+	Plugins []helix.AnyPlugin
 	// HeapProfile, when set, runs at the end of each measurement, before the server stops,
 	// to write a heap profile (cmd/sim's -memprofile).
 	HeapProfile func(sc Scenario, n int) error
@@ -155,6 +157,7 @@ func serverConfig(conf Config, dir string, memory *network.Memory) helix.Config 
 	c.NetherNet.Enabled = false
 	c.Transports = []network.Transport{memory}
 	c.MaxPlayers = maxBots
+	c.Plugins = conf.Plugins
 	return c
 }
 
