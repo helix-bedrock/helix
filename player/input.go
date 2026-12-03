@@ -286,10 +286,14 @@ func handlePlayerAuthInput(p *Player, pk *packet.PlayerAuthInput) {
 	if p.vehicle != nil {
 		pos = p.seatPosition()
 	}
-	p.s.handlers.movement(p, world.Movement{
+	m := world.Movement{
 		Pos: pos, Rot: world.Rotation{Pitch: pk.Pitch, Yaw: pk.Yaw, HeadYaw: pk.HeadYaw},
 		OnGround: collided, Tick: pk.Tick,
-	})
+	}
+	if !p.fireMove(&m) {
+		return
+	}
+	p.s.handlers.movement(p, m)
 	if p.entity != nil {
 		p.move.moved = p.entity.Position().Sub(from)
 	}

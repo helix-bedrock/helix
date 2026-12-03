@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix"
 	"github.com/helix-bedrock/helix/player"
 	"github.com/helix-bedrock/helix/world"
@@ -125,4 +126,64 @@ func eventually(t *testing.T, what string, ok func() bool) {
 			t.Fatalf("waited too long for %s", what)
 		}
 	}
+}
+
+// movePlugin refuses moves while told to.
+type movePlugin struct {
+	helix.Plugin
+	refuse, far atomic.Bool
+	moves       atomic.Int64
+}
+
+func (*movePlugin) Info() helix.Info {
+	return helix.Info{Name: "Mover", Description: "Decides where players go."}
+}
+
+func (p *movePlugin) Setup(s *helix.Setup) error {
+	return player.OnMove(s.Player, func(e *player.MoveEvent) {
+		p.moves.Add(1)
+		if p.refuse.Load() && e.Moved() {
+			e.Cancel()
+		}
+		if p.far.Swap(false) {
+			e.To = e.From.Add(mgl32.Vec3{0, 5, 0})
+		}
+	}, player.Normal)
+}
+
+// A plugin hears of a player's moves, and can refuse them or send the player elsewhere.
+func TestMoveEvent(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	p := &movePlugin{}
+	w, err := Start(ctx, Config{Plugins: []helix.AnyPlugin{p}}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := w.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
+	bots, err := w.joinBots(ctx, 1, player.GameModeSurvival)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer bots.close()
+	pl := w.Server.Players()[0]
+	bots.drive(w, walker)
+	at := func() mgl32.Vec3 { return pl.State().Position }
+	start := at()
+	eventually(t, "a move", func() bool { return p.moves.Load() > 0 && at() != start })
+	p.refuse.Store(true)
+	time.Sleep(500 * time.Millisecond)
+	held, heard := at(), p.moves.Load()
+	// Bots do not answer teleports, so their moves come through again only after a while.
+	eventually(t, "a refused move", func() bool { return p.moves.Load() > heard })
+	if got := at(); got != held {
+		t.Errorf("the player went from %v to %v though its moves are refused", held, got)
+	}
+	p.far.Store(true)
+	p.refuse.Store(false)
+	eventually(t, "the player to be moved up", func() bool { return at()[1] > held[1]+4 })
 }

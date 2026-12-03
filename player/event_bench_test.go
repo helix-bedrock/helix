@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"testing"
 
+	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/plugin"
 )
 
@@ -58,4 +59,30 @@ func TestEventFireAllocs(t *testing.T) {
 	if n := testing.AllocsPerRun(1000, func() { fireBench(l) }); n != 0 {
 		t.Fatalf("%v allocations per event, want 0", n)
 	}
+}
+
+// BenchmarkMoveEvent is one player's movement told to 50 plugins with 50 listeners each, built
+// as fireMove builds it: 0 allocs/op.
+func BenchmarkMoveEvent(b *testing.B) {
+	owners := plugin.NewOwners(nil)
+	var l listeners[MoveEvent]
+	for i := range 2500 {
+		l.add(owners.Get(strconv.Itoa(i%50)), Normal, func(e *MoveEvent) {
+			if e.ChangesBlock() {
+				e.Cancel()
+			}
+		})
+	}
+	l.freeze(new([]refresher))
+	b.ReportAllocs()
+	b.RunParallel(func(pb *testing.PB) {
+		p := &Player{}
+		for pb.Next() {
+			e := MoveEvent{Player: p, To: mgl32.Vec3{0.1, 0, 0}}
+			l.fire(&e)
+			if e.Cancelled() {
+				b.Error("cancelled")
+			}
+		}
+	})
 }
