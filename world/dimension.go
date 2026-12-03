@@ -485,6 +485,13 @@ func (d *Dimension) wanted(pos mcdb.ChunkPos) bool {
 	return false
 }
 
+// waitedFor reports whether a player waits for the chunk at pos.
+func (d *Dimension) waitedFor(pos mcdb.ChunkPos) bool {
+	d.loadMu.Lock()
+	defer d.loadMu.Unlock()
+	return len(d.waiters[pos]) > 0
+}
+
 // publish caches an encoded chunk and gives it to the players waiting.
 func (d *Dimension) publish(pos mcdb.ChunkPos, nc *NetChunk) {
 	d.cache.put(pos, nc)
@@ -566,7 +573,17 @@ func (d *Dimension) load(pos mcdb.ChunkPos) {
 	nc := encodeNetChunk(pos, d.conf.Dim, col.Chunk, d.netBorderOf(col.Extra[borderTag]), entities, d.light)
 	d.publish(pos, nc)
 	light := d.lightColumn(col.Chunk)
-	d.postArrival(pos, func(o *Region) { o.arrive(pos, col, nc, discard, light, settle, live) })
+	arrived := d.postArrival(pos, func(o *Region) {
+		o.arrive(pos, col, nc, discard, light, settle, live)
+		// A player who asked after the publish above and before this found the chunk still
+		// loading, and nothing else would send it to them.
+		if d.waitedFor(pos) {
+			o.produce(pos, prioView)
+		}
+	})
+	if !arrived && d.waitedFor(pos) {
+		d.poolLoad(pos, prioView, false)
+	}
 }
 
 // tickSafely is runTick with a panic recovered and passed to the scheduler's handler.
