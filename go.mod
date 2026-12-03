@@ -1,15 +1,16 @@
 module github.com/helix-bedrock/helix
 
-go 1.26.0
+go 1.26.5
 
 require (
+	github.com/THEBOSS9345/bedrock-skin-go v0.2.7
 	github.com/go-gl/mathgl v1.2.0
 	github.com/google/uuid v1.6.0
 	github.com/helix-bedrock/entity v0.0.0-20261203012847-30630c6dd197
 	github.com/helix-bedrock/helix-data v0.0.0-20261126001837-aa7c803b5f95
-	github.com/helix-bedrock/nethernet v0.0.0-20261109175854-3c60f0396e41
-	github.com/helix-bedrock/protocol v0.0.0-20261123213602-264a9fe7efcb
-	github.com/helix-bedrock/raknet v0.0.0-20261012015205-6845f0982a24
+	github.com/helix-bedrock/nethernet v0.0.0-20261203182158-b46853db6752
+	github.com/helix-bedrock/protocol v0.0.0-20261203182154-650f772c8ca1
+	github.com/helix-bedrock/raknet v0.0.0-20261203182339-d64fcf11ab50
 	github.com/helix-bedrock/redstone v0.0.0-20261119172818-9e09f6a2273d
 	github.com/helix-bedrock/world v0.0.0-20261114213802-2d626cb278db
 	github.com/helix-bedrock/worldgen v0.0.0-20261202174852-41e592bc0846
@@ -20,7 +21,9 @@ require (
 
 require (
 	github.com/andreburgaud/crypt2go v1.8.0 // indirect
-	github.com/go-jose/go-jose/v4 v4.1.8 // indirect
+	github.com/fogleman/fauxgl v0.0.0-20250110135958-abf826acbbbd // indirect
+	github.com/fogleman/simplify v0.0.0-20170216171241-d32f302d5046 // indirect
+	github.com/go-jose/go-jose/v4 v4.1.9 // indirect
 	github.com/golang/snappy v1.0.0 // indirect
 	github.com/klauspost/compress v1.20.3 // indirect
 	github.com/pion/datachannel v1.6.4 // indirect
@@ -40,6 +43,7 @@ require (
 	github.com/wlynxg/anet v0.0.5 // indirect
 	golang.org/x/crypto v0.59.0 // indirect
 	golang.org/x/exp v0.0.0-20261011100332-faecfb24eb49 // indirect
+	golang.org/x/image v0.44.0 // indirect
 	golang.org/x/sys v0.50.0 // indirect
 	golang.org/x/text v0.44.0 // indirect
 	golang.org/x/time v0.14.0 // indirect

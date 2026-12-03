@@ -9,6 +9,7 @@ import (
 	"net"
 	"time"
 
+	"github.com/helix-bedrock/helix/skin"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/auth"
 	"github.com/helix-bedrock/protocol/conn"
@@ -31,12 +32,21 @@ type Login struct {
 	Identity login.IdentityData
 	// Client is what the client says about itself, such as its skin.
 	Client login.ClientData
+	// Skin is the skin to show the player with, set by StepSkin.
+	Skin protocol.Skin
 	// Authenticated reports whether Xbox Live vouched for Identity.
 	Authenticated bool
 	// ClientKey is the client's public key, from the login token.
 	ClientKey *ecdsa.PublicKey
 	// CacheEnabled reports whether the client caches chunk blobs.
 	CacheEnabled bool
+
+	// deadline ends the login when it fires, whichever step it is in.
+	deadline *time.Timer
+	// held is whether the login has a place among MaxLogins.
+	held bool
+	// slow turns ReadTimeout off: the player may be looking at a question.
+	slow bool
 }
 
 // Conn is the packet connection. Steps write to it directly when they need
@@ -51,8 +61,9 @@ func (lg *Login) Read(ctx context.Context) (packet.Packet, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	if d := lg.l.conf.ReadTimeout; d > 0 {
-		_ = lg.c.Transport().SetReadDeadline(time.Now().Add(d))
+	if d := lg.l.conf.ReadTimeout; d > 0 && !lg.slow {
+		t := time.AfterFunc(d, func() { _ = lg.c.Transport().Close() })
+		defer t.Stop()
 	}
 	return lg.c.ReadPacket()
 }
@@ -129,6 +140,7 @@ const (
 	StepNetworkSettings = "network_settings"
 	StepLogin           = "login"
 	StepEncryption      = "encryption"
+	StepSkin            = "skin"
 	StepLoginSuccess    = "login_success"
 	StepResourcePacks   = "resource_packs"
 )
@@ -142,6 +154,7 @@ func DefaultSteps() Steps {
 		{StepNetworkSettings, networkSettings},
 		{StepLogin, readLogin},
 		{StepEncryption, encryption},
+		{StepSkin, checkSkin},
 		{StepLoginSuccess, loginSuccess},
 		{StepResourcePacks, resourcePacks},
 	}
@@ -229,6 +242,10 @@ func networkSettings(ctx context.Context, lg *Login) error {
 	if err != nil {
 		return err
 	}
+	// Only now: a connection that says nothing must not take a place.
+	if err := lg.hold(ctx); err != nil {
+		return err
+	}
 	lg.Protocol = req.ClientProtocol
 	if err := checkProtocol(lg, req.ClientProtocol); err != nil {
 		return err
@@ -247,6 +264,9 @@ func networkSettings(ctx context.Context, lg *Login) error {
 // readLogin reads and verifies the Login packet, in BDS's order: protocol,
 // a connection request at all, a token at all, then the token itself.
 func readLogin(ctx context.Context, lg *Login) error {
+	if err := lg.hold(ctx); err != nil {
+		return err
+	}
 	pk, err := Expect[*packet.Login](ctx, lg)
 	if err != nil {
 		return err
@@ -270,6 +290,9 @@ func readLogin(ctx context.Context, lg *Login) error {
 	}
 	lg.Identity, lg.Client, lg.Authenticated, lg.ClientKey = id, cd, res.XBOXLiveAuthenticated, res.PublicKey
 	lg.c.SetLoginData(id, cd)
+	if lg.Authenticated {
+		lg.l.replaceLogin(lg)
+	}
 	lg.log = lg.log.With("name", id.DisplayName, "xuid", id.XUID)
 	return nil
 }
@@ -299,6 +322,33 @@ func encryption(ctx context.Context, lg *Login) error {
 	lg.c.EnableEncryption(key)
 	_, err = Expect[*packet.ClientToServerHandshake](ctx, lg)
 	return err
+}
+
+// checkSkin decides the skin the player is shown with (Config.Skins). Helix's own step, beyond
+// BDS: after the encryption, so only a client that holds the key of its login gets this far.
+func checkSkin(_ context.Context, lg *Login) error {
+	s, err := lg.Client.Skin()
+	if err != nil {
+		// Not even readable, so there is none to allow.
+		if lg.l.conf.Skins.Action == skin.Kick {
+			return Refuse(packet.DisconnectReasonSkinIssue, "", err)
+		}
+		s = protocol.Skin{}
+		if lg.l.conf.Skins.Action == skin.Allow {
+			s = skin.Plain()
+		}
+	}
+	out, refuse, bad := lg.l.conf.Skins.Apply(s)
+	if refuse {
+		return Refuse(packet.DisconnectReasonSkinIssue, "", bad)
+	}
+	if bad != nil {
+		lg.log.Info("skin replaced", "err", bad)
+	}
+	lg.Skin = out
+	// The expensive part of the login is over.
+	lg.release()
+	return nil
 }
 
 // loginSuccess tells the client its login is accepted.

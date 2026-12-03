@@ -5,6 +5,8 @@ import (
 	"net"
 	"time"
 
+	"github.com/helix-bedrock/helix/skin"
+	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/conn"
 	"github.com/helix-bedrock/protocol/login"
 	"github.com/helix-bedrock/protocol/packet"
@@ -15,6 +17,8 @@ import (
 type Conn struct {
 	c     *conn.Conn
 	login *Login
+	// limiter counts the player's packets; nil without limits. Used by the reading goroutine.
+	limiter *packetLimiter
 }
 
 // Identity is who the player is, from the login token.
@@ -32,8 +36,43 @@ func (c *Conn) Protocol() int32 { return c.login.Protocol }
 // CacheEnabled reports whether the client caches chunk blobs.
 func (c *Conn) CacheEnabled() bool { return c.login.CacheEnabled }
 
-// ReadPacket returns the next packet from the client.
-func (c *Conn) ReadPacket() (packet.Packet, error) { return c.c.ReadPacket() }
+// Skin is the skin the player joined with, as StepSkin decided it, or as it was sent when that
+// step was removed.
+func (c *Conn) Skin() protocol.Skin {
+	if c.login.Skin.SkinID != "" {
+		return c.login.Skin
+	}
+	s, err := c.login.Client.Skin()
+	if err != nil {
+		return skin.Plain()
+	}
+	return s
+}
+
+// Skins is what skins are allowed, for one changed while playing.
+func (c *Conn) Skins() *skin.Policy { return &c.login.l.conf.Skins }
+
+// ReadPacket returns the next packet from the client that is within Config.PacketLimits, or
+// ErrFlood.
+func (c *Conn) ReadPacket() (packet.Packet, error) {
+	for {
+		pk, err := c.c.ReadPacket()
+		if err != nil || c.limiter == nil {
+			return pk, err
+		}
+		v := c.limiter.count(pk.ID(), time.Since(c.limiter.start).Milliseconds())
+		if v.report > 0 {
+			c.login.log.Info("packets over the limit", "packet", pk.ID(), "count", v.report, "dropped", c.limiter.enforces())
+		}
+		if !v.over || !c.limiter.enforces() {
+			return pk, nil
+		}
+		if v.flood {
+			return nil, ErrFlood
+		}
+		c.c.Release(pk)
+	}
+}
 
 // WritePacket queues a packet; it is sent at the next flush.
 func (c *Conn) WritePacket(pk packet.Packet) error { return c.c.WritePacket(pk) }

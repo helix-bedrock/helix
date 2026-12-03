@@ -240,7 +240,7 @@ func TestStepsEdits(t *testing.T) {
 	for _, st := range s {
 		names = append(names, st.Name)
 	}
-	want := "network_settings login a encryption b login_success"
+	want := "network_settings login a encryption b skin login_success"
 	if got := strings.Join(names, " "); got != want {
 		t.Fatalf("steps %q, want %q", got, want)
 	}

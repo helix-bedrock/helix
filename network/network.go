@@ -18,10 +18,12 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
+	"runtime/debug"
 	"slices"
 	"sync"
 	"time"
 
+	"github.com/helix-bedrock/helix/skin"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/conn"
 	"github.com/helix-bedrock/protocol/login"
@@ -73,9 +75,21 @@ type Config struct {
 	// ReadTimeout is how long the login waits for each packet from the
 	// client before giving up. 0 waits forever.
 	ReadTimeout time.Duration
-	// MaxLogins is how many logins may run at once; more wait. It bounds
-	// the CPU and memory a flood of connections can take. 0 means no limit.
+	// LoginTimeout is how long the whole login may take, its wait for a place included. The
+	// resource pack step goes by PackTimeout instead. 0 is no limit.
+	LoginTimeout time.Duration
+	// PackTimeout is how long the resource pack step waits for each packet: the player may be
+	// asked whether to download packs. 0 leaves what is left of LoginTimeout.
+	PackTimeout time.Duration
+	// MaxLogins is how many logins may run at once, from their first packet to the skin step; more
+	// wait. It bounds the CPU and memory a flood of logins can take. 0 means no limit.
 	MaxLogins int
+	// Guard limits logins in progress, in all and from each address.
+	Guard GuardConfig
+	// PacketLimits limits what players may send after the login.
+	PacketLimits PacketLimits
+	// Skins is what skins are allowed; see the skin package.
+	Skins skin.Policy
 	// FlushInterval sends queued packets this often. 0 sends only on Flush.
 	FlushInterval time.Duration
 	// Hooks run for every connection: packet logging and metrics attach
@@ -97,7 +111,12 @@ func DefaultConfig() Config {
 		CompressionThreshold: 1,
 		MaxBatchSize:         10 << 20,
 		ReadTimeout:          30 * time.Second,
+		LoginTimeout:         time.Minute,
+		PackTimeout:          5 * time.Minute,
 		MaxLogins:            128,
+		Guard:                DefaultGuard(),
+		PacketLimits:         DefaultPacketLimits(),
+		Skins:                skin.DefaultPolicy(),
 		FlushInterval:        50 * time.Millisecond,
 	}
 }
@@ -110,6 +129,9 @@ type Listener struct {
 	log   *slog.Logger
 	steps Steps
 	sem   chan struct{}
+	guard *guard
+	// limits is nil when packets are not limited.
+	limits *limitTable
 
 	incoming chan *Conn
 	closed   chan struct{}
@@ -118,6 +140,10 @@ type Listener struct {
 	cancel context.CancelFunc
 	once   sync.Once
 	wg     sync.WaitGroup
+
+	// pendingMu guards pending: the login in progress of each verified player.
+	pendingMu sync.Mutex
+	pending   map[string]*Login
 
 	mu         sync.Mutex
 	transports []Transport
@@ -148,12 +174,13 @@ func New(conf Config) (*Listener, error) {
 	// changes nothing.
 	conf.Packs = slices.Clone(conf.Packs)
 	conf.Experiments = slices.Clone(conf.Experiments)
+	conf.Log = LimitLogs(conf.Log, logBurst, logWindow)
 	steps := conf.Steps
 	if steps == nil {
 		steps = DefaultSteps()
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	l := &Listener{conf: conf, log: conf.Log, steps: steps, incoming: make(chan *Conn), closed: make(chan struct{}), ctx: ctx, cancel: cancel}
+	l := &Listener{conf: conf, log: conf.Log, steps: steps, incoming: make(chan *Conn), closed: make(chan struct{}), ctx: ctx, cancel: cancel, pending: map[string]*Login{}, guard: newGuard(conf.Guard), limits: newLimitTable(conf.PacketLimits)}
 	if conf.MaxLogins > 0 {
 		l.sem = make(chan struct{}, conf.MaxLogins)
 	}
@@ -248,24 +275,91 @@ func (l *Listener) accept(t Transport) {
 			_ = nc.Close()
 			continue
 		}
+		done, ok := l.guard.enter(nc.RemoteAddr(), time.Now())
+		if !ok {
+			l.log.Info("connection refused: too many logins", "addr", nc.RemoteAddr())
+			// A NetherNet close waits for the client, and this goroutine takes every connection.
+			go func() { _ = nc.Close() }()
+			continue
+		}
 		l.wg.Add(1)
-		go l.login(ct)
+		go func() {
+			defer done()
+			l.login(ct)
+		}()
+	}
+}
+
+// replaceLogin makes lg its player's login in progress and ends an earlier one: one account holds
+// one place at most, and a player who lost a connection is not kept out by it. Only for players
+// whose identity was verified.
+func (l *Listener) replaceLogin(lg *Login) {
+	l.pendingMu.Lock()
+	old := l.pending[lg.Identity.XUID]
+	l.pending[lg.Identity.XUID] = lg
+	l.pendingMu.Unlock()
+	if old != nil && old != lg {
+		go func() { _ = old.c.Transport().Close() }()
+	}
+}
+
+// endLogin forgets lg as its player's login in progress.
+func (l *Listener) endLogin(lg *Login) {
+	l.pendingMu.Lock()
+	if l.pending[lg.Identity.XUID] == lg {
+		delete(l.pending, lg.Identity.XUID)
+	}
+	l.pendingMu.Unlock()
+}
+
+// extend starts the login's time limit again, unless it has run out.
+func (lg *Login) extend(d time.Duration) {
+	if lg.deadline != nil && d > 0 && lg.deadline.Stop() {
+		lg.deadline.Reset(d)
+	}
+}
+
+// hold takes the login's place among MaxLogins, waiting for one.
+func (lg *Login) hold(ctx context.Context) error {
+	if lg.held || lg.l.sem == nil {
+		return nil
+	}
+	select {
+	case lg.l.sem <- struct{}{}:
+		lg.held = true
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-lg.l.closed:
+		return net.ErrClosed
+	}
+}
+
+// release gives back the login's place among MaxLogins. Safe to call again.
+func (lg *Login) release() {
+	if lg.held {
+		lg.held = false
+		<-lg.l.sem
 	}
 }
 
 // login runs the steps for one connection and hands it over.
 func (l *Listener) login(t conn.Transport) {
 	defer l.wg.Done()
-	if l.sem != nil {
-		select {
-		case l.sem <- struct{}{}:
-			defer func() { <-l.sem }()
-		case <-l.closed:
-			_ = t.Close()
-			return
-		}
-	}
 	log := l.log.With("addr", t.RemoteAddr())
+	// A login is all untrusted input: whatever goes wrong in one ends only its own connection.
+	defer func() {
+		if v := recover(); v != nil {
+			log.Error("login panicked", "panic", v, "stack", string(debug.Stack()))
+			_ = t.Close()
+		}
+	}()
+	// NetherNet and RakNet have no read deadlines, so closing is what ends a blocked read.
+	var deadline *time.Timer
+	if d := l.conf.LoginTimeout; d > 0 {
+		deadline = time.AfterFunc(d, func() { _ = t.Close() })
+		defer deadline.Stop()
+	}
 	c := conn.New(t, conn.Config{
 		Log: log, FlushInterval: l.conf.FlushInterval, Shared: l.conf.Hooks, MaxBatchSize: l.conf.MaxBatchSize, ShieldID: l.conf.ShieldID,
 		// Every player sends one 20 times a second: read into the same few packets, released
@@ -273,19 +367,34 @@ func (l *Listener) login(t conn.Transport) {
 		ReusePackets: []uint32{packet.IDPlayerAuthInput},
 	})
 	// Closing the Listener stops a read the login is blocked in.
-	stop := context.AfterFunc(l.ctx, func() { _ = t.SetReadDeadline(time.Now()) })
+	stop := context.AfterFunc(l.ctx, func() {
+		if t.SetReadDeadline(time.Now()) != nil {
+			_ = t.Close()
+		}
+	})
 	defer stop()
 
-	lg := &Login{l: l, c: c, log: log}
+	lg := &Login{l: l, c: c, log: log, deadline: deadline}
+	defer lg.release()
+	defer l.endLogin(lg)
 	for _, st := range l.steps {
 		if err := st.Run(l.ctx, lg); err != nil {
 			lg.fail(st.Name, err)
+			// A close may wait for the client to acknowledge it: not in a login's place.
+			lg.release()
 			_ = c.Close()
 			return
 		}
 	}
-	_ = c.Transport().SetReadDeadline(time.Time{})
+	if deadline != nil && !deadline.Stop() {
+		lg.release()
+		_ = c.Close()
+		return
+	}
 	pc := &Conn{c: c, login: lg}
+	if l.limits != nil {
+		pc.limiter = newPacketLimiter(l.limits)
+	}
 	select {
 	case l.incoming <- pc:
 	case <-l.closed:

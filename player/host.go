@@ -104,6 +104,9 @@ type HostConfig struct {
 	// OnPanic is told of a panic in a player's or the global goroutine, recovered so the
 	// server can tell everyone and stop. Nil only logs it.
 	OnPanic func(v any, stack []byte)
+	// OnPlayerPanic, if not nil, is told of a panic in one player's own work; true stops the server
+	// as OnPanic does, instead of only disconnecting the player.
+	OnPlayerPanic func(p *Player, v any, stack []byte) (stop bool)
 	// Items stores big contents of items (shulker boxes of books) on their own, so items
 	// keep only a reference (helditems.go). Nil keeps them in the items.
 	Items ItemContents
@@ -122,14 +125,16 @@ type Host struct {
 	soundHandles atomic.Uint64
 	log          *slog.Logger
 	onPanic      func(v any, stack []byte)
-	reg          *registry.Registry
-	recipes      crafting.Book
-	overworld    *world.Dimension
-	nether, end  *world.Dimension
-	portals      *portal.Portals
-	farm         *farm.Ticker
-	onEnterEnd   func()
-	playerStore  mcdb.PlayerStore
+	// onPlayerPanic is HostConfig.OnPlayerPanic.
+	onPlayerPanic func(p *Player, v any, stack []byte) bool
+	reg           *registry.Registry
+	recipes       crafting.Book
+	overworld     *world.Dimension
+	nether, end   *world.Dimension
+	portals       *portal.Portals
+	farm          *farm.Ticker
+	onEnterEnd    func()
+	playerStore   mcdb.PlayerStore
 	// held moves big contents of items to disk; nil without HostConfig.Items.
 	held         *heldWriter
 	level        Level
@@ -230,33 +235,35 @@ func NewHost(conf HostConfig, setup *Setup) (*Host, error) {
 		conf.Redstone = circuit.NewSettings(circuit.DefaultConfig())
 	}
 	h := &Host{
-		log:          conf.Log,
-		trace:        newPacketTrace(conf.TracePackets),
-		onPanic:      conf.OnPanic,
-		reg:          conf.Registry,
-		overworld:    conf.Overworld,
-		nether:       conf.Nether,
-		end:          conf.End,
-		portals:      conf.Portals,
-		onEnterEnd:   conf.OnEnterEnd,
-		playerStore:  conf.Store,
-		level:        conf.Level,
-		viewDistance: conf.ViewDistance,
-		maxPlayers:   conf.MaxPlayers,
-		redstone:     conf.Redstone,
-		farm:         conf.Farm,
-		fire:         conf.Fire,
-		handlers:     setup.freeze(),
-		commands:     setup.h.commands,
-		game:         g,
-		connections:  t.connections,
-		attach:       t.attach,
-		chests:       t.chests,
-		furnaces:     t.furnaces,
-		discs:        t.discs,
-		drops:        t.drops,
-		entityLoot:   t.entityLoot,
-		foods:        foodTable(conf.Registry.Items),
+		log:     conf.Log,
+		trace:   newPacketTrace(conf.TracePackets),
+		onPanic: conf.OnPanic,
+
+		onPlayerPanic: conf.OnPlayerPanic,
+		reg:           conf.Registry,
+		overworld:     conf.Overworld,
+		nether:        conf.Nether,
+		end:           conf.End,
+		portals:       conf.Portals,
+		onEnterEnd:    conf.OnEnterEnd,
+		playerStore:   conf.Store,
+		level:         conf.Level,
+		viewDistance:  conf.ViewDistance,
+		maxPlayers:    conf.MaxPlayers,
+		redstone:      conf.Redstone,
+		farm:          conf.Farm,
+		fire:          conf.Fire,
+		handlers:      setup.freeze(),
+		commands:      setup.h.commands,
+		game:          g,
+		connections:   t.connections,
+		attach:        t.attach,
+		chests:        t.chests,
+		furnaces:      t.furnaces,
+		discs:         t.discs,
+		drops:         t.drops,
+		entityLoot:    t.entityLoot,
+		foods:         foodTable(conf.Registry.Items),
 	}
 	h.mobFoods = mobFoodTable(h.foods)
 	if h.mapPalette, err = loadMapPalette(conf.Registry); err != nil {
@@ -333,23 +340,25 @@ func (h *Host) hookDimensions() {
 func (h *Host) Admit(c *network.Conn, changed func()) {
 	id, err := uuid.Parse(c.Identity().Identity)
 	if err != nil {
-		h.refuse(c, packet.DisconnectReasonNotAuthenticated)
+		// A NetherNet close waits for the client to acknowledge it, and this is the one
+		// goroutine every join goes through.
+		go h.refuse(c, packet.DisconnectReasonNotAuthenticated)
 		return
 	}
 	p, err := h.newPlayer(c, id)
 	if err != nil {
 		h.log.Info("player refused", "name", c.Identity().DisplayName, "err", err)
-		h.refuse(c, packet.DisconnectReasonInvalidPlayer)
+		go h.refuse(c, packet.DisconnectReasonInvalidPlayer)
 		return
 	}
 	var dup, full bool
 	h.global.call(func() { dup, full = h.admit(p) })
 	switch {
 	case dup:
-		h.refuse(c, packet.DisconnectReasonServerIdConflict)
+		go h.refuse(c, packet.DisconnectReasonServerIdConflict)
 		return
 	case full:
-		h.refuse(c, packet.DisconnectReasonServerFull)
+		go h.refuse(c, packet.DisconnectReasonServerFull)
 		return
 	}
 	h.log.Info("Player connected", "name", p.name, "xuid", p.xuid, "addr", c.RemoteAddr())
@@ -362,13 +371,43 @@ func (h *Host) Admit(c *network.Conn, changed func()) {
 // closes its connection. It is the player's goroutine.
 func (h *Host) run(p *Player, changed func()) {
 	defer h.playerDone()
-	p.play()
+	h.playOne(p)
 	h.global.call(func() { h.global.leave(p) })
 	if err := p.conn.Close(); err != nil && !isClosed(err) {
 		h.log.Debug("close connection", "name", p.name, "err", err)
 	}
 	h.log.Info("Player disconnected", "name", p.name, "xuid", p.xuid)
 	changed()
+}
+
+// playOne plays p. A panic in it ends only p's stay.
+func (h *Host) playOne(p *Player) {
+	defer p.guard()
+	p.play()
+}
+
+// guard is deferred around what runs for one player only: a panic there disconnects that player
+// and nobody else, so a packet that finds a mistake cannot stop the server. Panics in what players
+// share still stop it.
+func (p *Player) guard() {
+	v := recover()
+	if v == nil {
+		return
+	}
+	stack := debug.Stack()
+	if p.s.onPlayerPanic != nil && p.s.onPlayerPanic(p, v, stack) {
+		p.s.panicked(v, stack)
+		return
+	}
+	if p.broken.Swap(true) {
+		p.s.log.Error("Player panicked again while leaving", "name", p.name, "panic", v, "stack", string(stack))
+		return
+	}
+	p.s.log.Error("Player panicked; disconnecting them", "name", p.name, "xuid", p.xuid, "panic", v, "stack", string(stack))
+	if p.conn != nil {
+		// A close may wait for the client, and this may be a region's tick.
+		go p.s.refuse(p.conn, packet.DisconnectReasonUnrecoverableError)
+	}
 }
 
 // playerDone is deferred by a player's goroutine: it recovers a panic and marks the

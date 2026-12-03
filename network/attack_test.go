@@ -1,0 +1,60 @@
+package network
+
+import (
+	"testing"
+	"time"
+
+	"github.com/helix-bedrock/helix/skin"
+	"github.com/helix-bedrock/protocol"
+	"github.com/helix-bedrock/protocol/packet"
+)
+
+// TestSilentClients checks that clients that connect and say nothing do not keep players out, with
+// and without more of them than logins may be pending.
+func TestSilentClients(t *testing.T) {
+	conf := DefaultConfig()
+	conf.MaxLogins = 4
+	conf.Guard.Pending = 32
+	l, tr := listen(t, conf)
+	for range 64 {
+		if _, err := tr.Dial(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	deadline := time.Now().Add(30 * time.Second)
+	for time.Now().Before(deadline) {
+		l.guard.mu.Lock()
+		n := l.guard.pending
+		l.guard.mu.Unlock()
+		if n > conf.Guard.Pending {
+			t.Fatalf("%d logins pending", n)
+		}
+		if n == 0 {
+			break
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	cl := newClient(t, dialMemory(t, tr))
+	cl.requestSettings(protocol.CurrentProtocol)
+	cl.login()
+	cl.encrypt()
+	read[*packet.PlayStatus](cl)
+	cl.packs()
+	if c := accept(t, l); c.Skin().SkinID != skin.Plain().SkinID {
+		t.Fatalf("a skin with no image was kept: %q", c.Skin().SkinID)
+	}
+}
+
+// TestKickSkin checks that a bad skin is refused when the server says so.
+func TestKickSkin(t *testing.T) {
+	conf := DefaultConfig()
+	conf.Skins.Action = skin.Kick
+	_, tr := listen(t, conf)
+	cl := newClient(t, dialMemory(t, tr))
+	cl.requestSettings(protocol.CurrentProtocol)
+	cl.login()
+	cl.encrypt()
+	if d := read[*packet.Disconnect](cl); d.Reason != packet.DisconnectReasonSkinIssue {
+		t.Fatalf("reason %d", d.Reason)
+	}
+}

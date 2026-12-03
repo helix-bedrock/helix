@@ -8,6 +8,7 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/google/uuid"
+	"github.com/helix-bedrock/helix/network"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/conn"
@@ -158,7 +159,7 @@ func (p *Player) sendJoinActorData() {
 func (p *Player) startFlusher(done <-chan struct{}) {
 	kick := make(chan struct{}, 1)
 	go func() {
-		defer p.s.recovered()
+		defer p.guard()
 		for {
 			select {
 			case <-done:
@@ -221,17 +222,24 @@ func (p *Player) entityConfig(pos mgl32.Vec3, rot world.Rotation) world.EntityCo
 // what the player held there, then finishes a move to another dimension or, when the
 // player leaves, hands back where it was.
 func (p *Player) entityRemoved(e *world.Entity) {
-	p.StopSleeping()
-	p.leaveChest(nil, false)
-	p.dropLeashes(e.Region())
-	p.dropShoulderRiders()
-	p.mobDebugStop(e.Region())
+	p.leaveEntity(e)
 	if mv := p.moving; mv != nil {
 		p.moving = nil
 		p.arrive(mv)
 		return
 	}
 	p.removed <- lastPlace{e.Position(), e.Rotation()}
+}
+
+// leaveEntity lets go of what the player held where its entity was. A player whose state broke must
+// still leave, so a panic here ends nothing else.
+func (p *Player) leaveEntity(e *world.Entity) {
+	defer p.guard()
+	p.StopSleeping()
+	p.leaveChest(nil, false)
+	p.dropLeashes(e.Region())
+	p.dropShoulderRiders()
+	p.mobDebugStop(e.Region())
 }
 
 // currentViewer is the player's viewer; it changes when the player changes
@@ -292,6 +300,8 @@ func (p *Player) readLoop(done <-chan struct{}) {
 			} else {
 				s.log.Debug("Sub chunk request ignored", "name", p.name, "offsets", len(pk.Offsets))
 			}
+		case *packet.PlayerSkin:
+			p.changeSkin(pk)
 		case *packet.SetLocalPlayerAsInitialised:
 			p.initialised.Store(true)
 			s.log.Info("Player spawned", "name", p.name)
@@ -302,7 +312,7 @@ func (p *Player) readLoop(done <-chan struct{}) {
 // spawnWhenReady sends PlayStatus PlayerSpawn once the chunks around the
 // player are sent, as BDS lets the client in.
 func (p *Player) spawnWhenReady(done <-chan struct{}) {
-	defer p.s.recovered()
+	defer p.guard()
 	select {
 	case <-p.currentViewer().Ready():
 		p.send(&packet.PlayStatus{Status: packet.PlayStatusPlayerSpawn})
@@ -320,6 +330,13 @@ const unreadableDump = 4096
 // player's network goroutine.
 func (p *Player) readFailed(err error) {
 	if isClosed(err) {
+		return
+	}
+	if errors.Is(err, network.ErrFlood) {
+		p.s.log.Info("packet flood, disconnected", "name", p.name)
+		if err := p.conn.Disconnect(packet.DisconnectReasonBadPacket, ""); err != nil && !isClosed(err) {
+			p.s.log.Debug("disconnect after packet flood", "name", p.name, "err", err)
+		}
 		return
 	}
 	var bad *conn.DecodeError

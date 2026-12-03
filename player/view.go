@@ -14,7 +14,7 @@ import (
 func (p *Player) listEntry() protocol.PlayerListEntry {
 	return protocol.PlayerListEntry{
 		ActionType: protocol.PlayerListActionAdd, UUID: p.uuid, EntityUniqueID: p.uniqueID, Username: p.name, XUID: p.xuid,
-		PlayFabID: p.conn.Client().PlayFabID, BuildPlatform: int32(p.conn.Client().DeviceOS), Skin: p.skin,
+		PlayFabID: p.conn.Client().PlayFabID, BuildPlatform: int32(p.conn.Client().DeviceOS), Skin: *p.skin.Load(),
 	}
 }
 

@@ -51,6 +51,9 @@ func (q *inputQueue) take() []packet.Packet {
 // and runs the Setup's think steps on them, maybe on another core while other players and
 // mobs think too.
 func (p *Player) think(*world.Entity) {
+	if p.broken.Load() {
+		return
+	}
 	p.batch = p.input.take()
 	p.thought = true
 	for _, t := range p.s.handlers.think {
@@ -88,6 +91,10 @@ func (p *Player) Local(key any, newFn func() any) any {
 // handleInput runs the player's queued world packets through the frozen
 // handlers, in order, on its region's tick (world.EntityConfig.Input).
 func (p *Player) handleInput(*world.Entity) {
+	if p.broken.Load() {
+		return
+	}
+	defer p.guard()
 	p.tickMaxes()
 	p.tickEffects()
 	p.tickHurt()

@@ -161,6 +161,9 @@ type NetherNetConfig struct {
 	// network reach the server on, for a server behind a router. Empty offers
 	// only the machine's own addresses.
 	PublicIP string
+	// LateIdentityCheck leaves checking who signed a client's identity to the login, as BDS does.
+	// By default, online mode refuses a fake one before setting up a connection.
+	LateIdentityCheck bool
 	// AllowAnonymous accepts clients that send no NetherNet identity. BDS
 	// 1.26.60 refuses them (signaling error 37, IdentityNotAllowed) even
 	// with online mode off, so it is off by default; turn it on only for
@@ -482,7 +485,7 @@ func (s *Server) openTransports() error {
 		t, err := network.NetherNet(network.NetherNetConfig{
 			Address: s.conf.NetherNet.Address, IdentityKey: key, UDPPort: s.conf.NetherNet.UDPPort, UDPPorts: s.conf.NetherNet.UDPPorts, PortMappings: s.conf.NetherNet.PortMappings, LAN: s.conf.NetherNet.LAN, PublicIP: s.conf.NetherNet.PublicIP,
 			SignInID: s.conf.NetherNet.SignInID, ApplicationID: s.conf.NetherNet.ApplicationID, ApplicationTenantID: s.conf.NetherNet.ApplicationTenantID,
-			AllowAnonymous: s.conf.NetherNet.AllowAnonymous, Log: s.log.With("part", "nethernet"),
+			AllowAnonymous: s.conf.NetherNet.AllowAnonymous, VerifyToken: s.earlyTokenCheck(), Log: s.log.With("part", "nethernet"),
 		})
 		if err != nil {
 			return err
@@ -502,6 +505,21 @@ func (s *Server) openTransports() error {
 		s.listener.Serve(t)
 	}
 	return nil
+}
+
+// earlyTokenCheck is the check of the tokens NetherNet offers carry, in online mode: whether the
+// same service vouched for them as for logins. Helix's own rule, beyond BDS, which checks at the
+// login only. Without keys yet it lets offers through, and the login says why it cannot.
+func (s *Server) earlyTokenCheck() func(string) error {
+	if s.auth == nil || s.conf.NetherNet.LateIdentityCheck {
+		return nil
+	}
+	return func(token string) error {
+		if err := s.auth.VerifySignature(token); err != nil && !errors.Is(err, auth.ErrNoKeys) {
+			return err
+		}
+		return nil
+	}
 }
 
 // identityKey loads the server identity key, or makes one as BDS does.

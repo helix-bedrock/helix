@@ -60,8 +60,12 @@ type Player struct {
 	uuid uuid.UUID
 	name string
 	xuid string
-	skin protocol.Skin
-	ids  mcdb.PlayerIDs
+	// skin is what others see; it changes on the global owner (skin.go). pendingSkin is one waiting.
+	skin        atomic.Pointer[protocol.Skin]
+	pendingSkin skinChange
+	// broken is set once something of the player's panicked: it is being disconnected.
+	broken atomic.Bool
+	ids    mcdb.PlayerIDs
 	// linkChunks are the chunks of containers whose items a request changed this tick, saved
 	// with the player at the end of it (linksave.go).
 	linkChunks []mcdb.ChunkPos
@@ -260,17 +264,15 @@ const eyeHeight = 1.62
 
 // newPlayer builds the session of a connection that finished the login.
 func (s *Host) newPlayer(c *network.Conn, id uuid.UUID) (*Player, error) {
-	skin, err := c.Client().Skin()
-	if err != nil {
-		return nil, fmt.Errorf("skin: %w", err)
-	}
 	ident := c.Identity()
 	p := &Player{
-		s: s, conn: c, uuid: id, name: ident.DisplayName, xuid: ident.XUID, skin: skin,
+		s: s, conn: c, uuid: id, name: ident.DisplayName, xuid: ident.XUID,
 		ids: playerIDs(ident.Identity, c.Client().SelfSignedID, ident.XUID), runtimeID: s.runtimeIDs.Add(1),
 		gameMode: s.level.GameMode, abilities: DefaultAbilities(), attributes: DefaultAttributes(),
 		breakSpeed: 1, reachScale: 1, rng: rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64())), //nolint:gosec // gameplay randomness
 	}
+	skin := c.Skin()
+	p.skin.Store(&skin)
 	p.uniqueID = int64(p.runtimeID) //nolint:gosec // runtime IDs are small
 	return p, nil
 }
