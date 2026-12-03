@@ -104,6 +104,9 @@ type Config struct {
 	// and entity types, and replace or wrap packet handlers here. Nil means
 	// vanilla only.
 	Setup func(s *Setup) error
+	// Plugins are the plugins compiled into the server. They are set up after Setup ran, each
+	// after those it depends on, and enabled when Run starts. Later: [Server.Plugins].
+	Plugins []AnyPlugin
 	// Redstone is every number redstone runs by: hopper timing, delays, signal reach and
 	// the rest. Its zero value means [circuit.DefaultConfig], BDS's numbers. Change it
 	// while running with [Server.SetRedstone].
@@ -251,6 +254,7 @@ type Server struct {
 	// setup is the frozen-at-Run player setup; players runs them once the
 	// world is open.
 	setup   *player.Setup
+	plugins *Plugins
 	players atomic.Pointer[player.Host]
 	// crash is set by the first recovered panic: Run stops and returns it.
 	crash     atomic.Pointer[crashError]
@@ -342,6 +346,8 @@ func (s *Server) Run(ctx context.Context) (err error) {
 	defer host.Close(packet.DisconnectReasonShutdown)
 	stopPeriodic := s.startPeriodic(host)
 	defer stopPeriodic()
+	s.plugins.start()
+	defer s.plugins.stop()
 	if err := s.openTransports(); err != nil {
 		_ = s.listener.Close()
 		return err
@@ -581,7 +587,7 @@ func (s *Server) online(identity string) bool {
 }
 
 // buildRegistry registers vanilla (the registry and the player setup),
-// runs Config.Setup and freezes the registry. The player setup is frozen
+// runs Config.Setup and the plugins' Setup, and freezes the registry. The player setup is frozen
 // when Run starts the players. It runs once, in New, before any transport
 // can open.
 func (s *Server) buildRegistry() error {
@@ -601,6 +607,12 @@ func (s *Server) buildRegistry() error {
 		if err := s.conf.Setup(setup.As("server")); err != nil {
 			return fmt.Errorf("helix: setup: %w", err)
 		}
+	}
+	if s.plugins, err = newPlugins(s, ps.Owners()); err != nil {
+		return err
+	}
+	if err := s.plugins.setup(setup); err != nil {
+		return err
 	}
 	r, err := reg.Freeze()
 	if err != nil {

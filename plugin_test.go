@@ -1,0 +1,243 @@
+package helix
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"slices"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix/command"
+	"github.com/helix-bedrock/helix/network"
+	"github.com/helix-bedrock/helix/player"
+	"github.com/helix-bedrock/helix/world"
+	"github.com/helix-bedrock/world/mcdb"
+)
+
+// calls collects what plugins did, in order.
+type calls struct {
+	mu   sync.Mutex
+	list []string
+}
+
+func (c *calls) add(s string) {
+	c.mu.Lock()
+	c.list = append(c.list, s)
+	c.mu.Unlock()
+}
+
+// take returns what was done since the last take.
+func (c *calls) take() []string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	out := c.list
+	c.list = nil
+	return out
+}
+
+// testPlugin is a plugin as a server owner would write one.
+type testPlugin struct {
+	Plugin
+	info     Info
+	did      *calls
+	setup    func(s *Setup) error
+	onEnable func() error
+	// explosions counts the explosions the plugin was told of.
+	explosions atomic.Int32
+}
+
+func (p *testPlugin) Info() Info { return p.info }
+
+func (p *testPlugin) Setup(s *Setup) error {
+	p.did.add("setup " + p.info.Name)
+	err := player.OnExplosionStart(s.Player, func(e *player.ExplosionStartEvent) {
+		p.explosions.Add(1)
+		e.Cancel()
+	}, player.Normal)
+	if err != nil || p.setup == nil {
+		return err
+	}
+	return p.setup(s)
+}
+
+func (p *testPlugin) Enable() error {
+	p.did.add("enable " + p.info.Name)
+	if p.onEnable != nil {
+		return p.onEnable()
+	}
+	return nil
+}
+
+func (p *testPlugin) Disable() { p.did.add("disable " + p.info.Name) }
+
+func newTestPlugin(did *calls, name string, needs ...string) *testPlugin {
+	return &testPlugin{info: Info{Name: name, Description: "A test.", Version: "1.0.0", Dependencies: needs}, did: did}
+}
+
+func testConfig(t *testing.T, plugins ...AnyPlugin) Config {
+	t.Helper()
+	conf := DefaultConfig()
+	conf.WorldsDir, conf.Log, conf.Plugins = t.TempDir(), slog.New(slog.DiscardHandler), plugins
+	conf.WorldType, conf.OnlineMode, conf.NetherNet.Enabled = "flat", false, false
+	conf.Transports = []network.Transport{network.NewMemory()}
+	return conf
+}
+
+// runServer starts a server and returns it once its plugins were enabled, and what stops it.
+func runServer(t *testing.T, conf Config) (s *Server, stop func()) {
+	t.Helper()
+	s, err := New(conf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- s.Run(ctx) }()
+	stop = sync.OnceFunc(func() {
+		cancel()
+		select {
+		case err := <-done:
+			if err != nil {
+				t.Error(err)
+			}
+		case <-time.After(time.Minute):
+			t.Error("the server did not stop")
+		}
+	})
+	t.Cleanup(stop)
+	select {
+	case <-s.plugins.started:
+	case <-time.After(time.Minute):
+		t.Fatal("the server did not start")
+	}
+	return s, stop
+}
+
+// explode sets off an explosion and waits for its listeners.
+func explode(t *testing.T, s *Server) {
+	t.Helper()
+	done := make(chan struct{})
+	s.overworld.RunAt(mcdb.ChunkPos{}, func(r *world.Region) {
+		defer close(done)
+		s.Host().Explode(r, &player.Explosion{Pos: mgl32.Vec3{8, 200, 8}})
+	})
+	select {
+	case <-done:
+	case <-time.After(time.Minute):
+		t.Fatal("the region did not run")
+	}
+}
+
+// Plugins are set up and enabled after what they depend on, turned off and on again while the
+// server runs, and turned off when it stops. A plugin that is off gets no events and has no
+// commands.
+func TestPlugins(t *testing.T) {
+	did := &calls{}
+	econ, shop := newTestPlugin(did, "Economy"), newTestPlugin(did, "Shop", "economy")
+	spec := command.Spec{Name: "shop", Description: "Opens the shop.", Overloads: []command.Runnable{noRun{}}}
+	shop.setup = func(s *Setup) error { return player.RegisterCommand(s.Player, spec) }
+	s, stop := runServer(t, testConfig(t, shop, econ))
+	ps := s.Plugins()
+	want := func(what string, list ...string) {
+		t.Helper()
+		if got := did.take(); !slices.Equal(got, list) {
+			t.Errorf("%s: plugins did %q, want %q", what, got, list)
+		}
+	}
+	heard := func(what string, e, sh int32) {
+		t.Helper()
+		explode(t, s)
+		if a, b := econ.explosions.Swap(0), shop.explosions.Swap(0); a != e || b != sh {
+			t.Errorf("%s: Economy and Shop heard %d and %d explosions, want %d and %d", what, a, b, e, sh)
+		}
+		if _, ok := s.Host().Commands().Command("shop"); ok != (sh > 0) {
+			t.Errorf("%s: /shop there: %v", what, ok)
+		}
+	}
+	want("start", "setup Economy", "setup Shop", "enable Economy", "enable Shop")
+	heard("start", 1, 1)
+
+	if err := ps.Disable("Shop"); err != nil {
+		t.Fatal(err)
+	}
+	want("Shop off", "disable Shop")
+	heard("Shop off", 1, 0)
+	if err := ps.Enable("shop"); err != nil {
+		t.Fatal(err)
+	}
+	want("Shop on", "enable Shop")
+	heard("Shop on", 1, 1)
+
+	if err := ps.Disable("Economy"); err != nil {
+		t.Fatal(err)
+	}
+	want("Economy off", "disable Shop", "disable Economy")
+	heard("Economy off", 0, 0)
+	if err := ps.Enable("Shop"); !errors.Is(err, ErrPluginNeeds) {
+		t.Errorf("enabled Shop without Economy: %v", err)
+	}
+	if err := errors.Join(ps.Enable("Economy"), ps.Enable("Shop"), ps.Enable("Shop")); err != nil {
+		t.Fatal(err)
+	}
+	want("both on", "enable Economy", "enable Shop")
+	heard("both on", 1, 1)
+
+	if err := ps.Enable("Nothing"); !errors.Is(err, ErrNoPlugin) {
+		t.Errorf("enabled a plugin there is not: %v", err)
+	}
+	if pl, ok := ps.Find("SHOP"); !ok || pl != AnyPlugin(shop) || shop.Server() != s || shop.Name() != "Shop" || shop.Log() == nil {
+		t.Error("Find did not give the plugin back with its server")
+	}
+	stop()
+	want("stop", "disable Shop", "disable Economy")
+}
+
+type noRun struct{}
+
+func (noRun) Run(command.Source, *command.Output) {}
+
+// A plugin whose Enable fails or panics is off, as are those that need it; the rest run.
+func TestPluginEnableFails(t *testing.T) {
+	did := &calls{}
+	bad, panics, needs, good := newTestPlugin(did, "Bad"), newTestPlugin(did, "Panics"), newTestPlugin(did, "Needs", "Bad"), newTestPlugin(did, "Good")
+	bad.onEnable = func() error { return errors.New("no database") }
+	panics.onEnable = func() error { panic("boom") }
+	s, _ := runServer(t, testConfig(t, good, bad, panics, needs))
+	explode(t, s)
+	for _, p := range []*testPlugin{good, bad, panics, needs} {
+		st, _ := s.Plugins().Status(p.info.Name)
+		if on := p == good; (st.State == PluginOn) != on || (p.explosions.Load() > 0) != on {
+			t.Errorf("%s is %v and heard %d explosions", p.info.Name, st.State, p.explosions.Load())
+		}
+	}
+}
+
+// Plugins that cannot work stop the server from being made, and the error says why.
+func TestPluginErrors(t *testing.T) {
+	did := &calls{}
+	noInfo := newTestPlugin(did, "NoInfo")
+	noInfo.info.Description = ""
+	setupPanics := newTestPlugin(did, "SetupPanics")
+	setupPanics.setup = func(*Setup) error { panic("boom") }
+	var null *testPlugin
+	for want, plugins := range map[string][]AnyPlugin{
+		`"Shop" needs plugin "Economy"`: {newTestPlugin(did, "Shop", "Economy")},
+		"depends on itself":             {newTestPlugin(did, "A", "B"), newTestPlugin(did, "B", "A")},
+		"two plugins":                   {newTestPlugin(did, "A"), newTestPlugin(did, "a")},
+		"no Name":                       {newTestPlugin(did, "")},
+		"no Description":                {noInfo},
+		"the engine's own":              {newTestPlugin(did, "Minecraft")},
+		"is nil":                        {nil},
+		"Info panicked":                 {null},
+		"Setup panicked":                {setupPanics},
+	} {
+		if _, err := New(testConfig(t, plugins...)); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("error %v, want one with %q", err, want)
+		}
+	}
+}

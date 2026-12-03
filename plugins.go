@@ -1,0 +1,287 @@
+package helix
+
+import (
+	"errors"
+	"fmt"
+	"log/slog"
+	"slices"
+	"strings"
+	"sync"
+
+	"github.com/helix-bedrock/helix/plugin"
+)
+
+// The errors of turning plugins on and off.
+var (
+	// ErrNoPlugin is returned for a name no plugin has.
+	ErrNoPlugin = errors.New("helix: no such plugin")
+	// ErrPluginBusy is returned while the plugin, or one it depends on or that depends on
+	// it, is being turned on or off.
+	ErrPluginBusy = errors.New("helix: plugin is being enabled or disabled")
+	// ErrPluginNeeds is returned for enabling a plugin while one it depends on is off.
+	ErrPluginNeeds = errors.New("helix: a plugin it depends on is off")
+)
+
+// PluginState is whether a plugin is on.
+type PluginState uint8
+
+// The plugin states.
+const (
+	PluginOff PluginState = iota
+	PluginStarting
+	PluginOn
+	PluginStopping
+)
+
+// String is the state in words.
+func (s PluginState) String() string {
+	return [...]string{"off", "starting", "on", "stopping"}[s&3]
+}
+
+// PluginStatus is what is known of a plugin now.
+type PluginStatus struct {
+	Info
+	State PluginState
+	// Stats are the plugin's calls, time and panics since the server started.
+	plugin.Stats
+}
+
+// Plugins are the plugins of a server (Server.Plugins). Safe from any goroutine.
+type Plugins struct {
+	log    *slog.Logger
+	owners *plugin.Owners
+
+	mu      sync.Mutex
+	entries []*entry // each after those it depends on
+	// open is true from the server's start to its stop: only then are plugins on.
+	open bool
+	// started is closed once every plugin was enabled at the start.
+	started chan struct{}
+}
+
+// entry is one plugin. State is guarded by Plugins.mu.
+type entry struct {
+	plugin   AnyPlugin
+	info     Info
+	owner    *plugin.Owner
+	needs    []*entry
+	neededBy []*entry
+	state    PluginState
+}
+
+// newPlugins checks conf's plugins and gives them the server.
+func newPlugins(s *Server, owners *plugin.Owners) (*Plugins, error) {
+	entries, err := orderPlugins(s.conf.Plugins)
+	if err != nil {
+		return nil, err
+	}
+	ps := &Plugins{log: s.log, owners: owners, entries: entries, started: make(chan struct{})}
+	for _, e := range entries {
+		e.owner = owners.Get(e.info.Name)
+		base := e.plugin.plugin()
+		base.info, base.server, base.log = e.info, s, s.log.With("plugin", e.info.Name)
+	}
+	return ps, nil
+}
+
+// setup runs every plugin's Setup, each acting as itself.
+func (ps *Plugins) setup(s *Setup) error {
+	for _, e := range ps.entries {
+		// Off until its Enable: nothing of it is called before.
+		ps.owners.SetEnabled(e.info.Name, false)
+		if err := e.call("Setup", func() error { return e.plugin.Setup(s.As(e.info.Name)) }); err != nil {
+			return fmt.Errorf("helix: plugin %q: setup: %w", e.info.Name, err)
+		}
+	}
+	return nil
+}
+
+// call runs a plugin's own method, turning a panic into an error.
+func (e *entry) call(what string, fn func() error) (err error) {
+	defer func() {
+		if v := recover(); v != nil {
+			e.owner.Panicked(what, v)
+			err = fmt.Errorf("%s panicked: %v", what, v)
+		}
+	}()
+	return fn()
+}
+
+// start enables every plugin. One that fails is logged and stays off, as do those that
+// depend on it.
+func (ps *Plugins) start() {
+	ps.mu.Lock()
+	ps.open = true
+	ps.mu.Unlock()
+	for _, e := range ps.entries {
+		if err := ps.enable(e); err != nil {
+			ps.log.Error("Plugin not enabled", "plugin", e.info.Name, "err", err)
+		}
+	}
+	close(ps.started)
+}
+
+// stop disables every plugin for good, the last enabled first.
+func (ps *Plugins) stop() {
+	ps.mu.Lock()
+	ps.open = false
+	ps.mu.Unlock()
+	for _, e := range slices.Backward(ps.entries) {
+		if err := ps.disable(e); err != nil {
+			ps.log.Error("Plugin not disabled", "plugin", e.info.Name, "err", err)
+		}
+	}
+}
+
+// List is every plugin, in the order they were enabled at the start.
+func (ps *Plugins) List() []PluginStatus {
+	ps.mu.Lock()
+	defer ps.mu.Unlock()
+	out := make([]PluginStatus, 0, len(ps.entries))
+	for _, e := range ps.entries {
+		out = append(out, e.status())
+	}
+	return out
+}
+
+func (e *entry) status() PluginStatus {
+	info := e.info
+	info.Dependencies = slices.Clone(info.Dependencies)
+	return PluginStatus{Info: info, State: e.state, Stats: e.owner.Stats()}
+}
+
+// Status is a plugin's status, by name in any case.
+func (ps *Plugins) Status(name string) (PluginStatus, bool) {
+	e, ok := ps.find(name)
+	if !ok {
+		return PluginStatus{}, false
+	}
+	ps.mu.Lock()
+	defer ps.mu.Unlock()
+	return e.status(), true
+}
+
+// Find is a plugin by name in any case, so that another may use it:
+//
+//	economy, ok := p.Server().Plugins().Find("Economy")
+//	e, ok := economy.(*economy.Plugin)
+func (ps *Plugins) Find(name string) (AnyPlugin, bool) {
+	e, ok := ps.find(name)
+	if !ok {
+		return nil, false
+	}
+	return e.plugin, true
+}
+
+func (ps *Plugins) find(name string) (*entry, bool) {
+	// The list never changes once the server is made.
+	i := slices.IndexFunc(ps.entries, func(e *entry) bool { return strings.EqualFold(e.info.Name, name) })
+	if i < 0 {
+		return nil, false
+	}
+	return ps.entries[i], true
+}
+
+// Enable turns a plugin on: what it registered works again, then its Enable runs. Setup does
+// not run again. Enabling a plugin that is on does nothing.
+func (ps *Plugins) Enable(name string) error {
+	e, ok := ps.find(name)
+	if !ok {
+		return fmt.Errorf("%w: %q", ErrNoPlugin, name)
+	}
+	return ps.enable(e)
+}
+
+// Disable turns a plugin off, after those that depend on it: its Disable runs, then its
+// listeners, packet, movement and think handlers stop being called, its commands are gone and
+// what they and its handlers replaced works again. Its blocks and items stay, so worlds with
+// them keep loading. Disabling a plugin that is off does nothing.
+func (ps *Plugins) Disable(name string) error {
+	e, ok := ps.find(name)
+	if !ok {
+		return fmt.Errorf("%w: %q", ErrNoPlugin, name)
+	}
+	return ps.disable(e)
+}
+
+// enable is Enable. The plugin's own code runs without the lock, so it may use Plugins.
+func (ps *Plugins) enable(e *entry) error {
+	switch err := ps.begin(e, PluginOff, PluginStarting); {
+	case errors.Is(err, errDone):
+		return nil
+	case err != nil:
+		return err
+	}
+	ps.owners.SetEnabled(e.info.Name, true)
+	if err := e.call("Enable", e.plugin.Enable); err != nil {
+		ps.owners.SetEnabled(e.info.Name, false)
+		ps.end(e, PluginOff)
+		return fmt.Errorf("helix: plugin %q: enable: %w", e.info.Name, err)
+	}
+	ps.end(e, PluginOn)
+	ps.log.Info("Plugin enabled", "plugin", e.info.Name, "version", e.info.Version)
+	return nil
+}
+
+func (ps *Plugins) disable(e *entry) error {
+	for _, dep := range slices.Backward(e.neededBy) {
+		if err := ps.disable(dep); err != nil {
+			return err
+		}
+	}
+	switch err := ps.begin(e, PluginOn, PluginStopping); {
+	case errors.Is(err, errDone):
+		return nil
+	case err != nil:
+		return err
+	}
+	// A panic in Disable is logged; the plugin is off either way.
+	_ = e.call("Disable", func() error { e.plugin.Disable(); return nil })
+	ps.owners.SetEnabled(e.info.Name, false)
+	ps.end(e, PluginOff)
+	ps.log.Info("Plugin disabled", "plugin", e.info.Name)
+	return nil
+}
+
+// errDone says a plugin already is what it was to become.
+var errDone = errors.New("helix: nothing to do")
+
+// begin starts a plugin's change from one state to another.
+func (ps *Plugins) begin(e *entry, from, to PluginState) error {
+	ps.mu.Lock()
+	defer ps.mu.Unlock()
+	switch {
+	case e.state == PluginStarting || e.state == PluginStopping:
+		return fmt.Errorf("%w: %q", ErrPluginBusy, e.info.Name)
+	case e.state != from:
+		return errDone
+	}
+	if to == PluginStarting {
+		if !ps.open {
+			return errors.New("helix: plugins are only enabled while the server runs")
+		}
+		for _, dep := range e.needs {
+			if dep.state != PluginOn {
+				return fmt.Errorf("%w: %q needs %q", ErrPluginNeeds, e.info.Name, dep.info.Name)
+			}
+		}
+	}
+	if to == PluginStopping {
+		for _, dep := range e.neededBy {
+			if dep.state != PluginOff {
+				return fmt.Errorf("%w: %q needs %q", ErrPluginBusy, dep.info.Name, e.info.Name)
+			}
+		}
+	}
+	e.state = to
+	return nil
+}
+
+func (ps *Plugins) end(e *entry, state PluginState) {
+	ps.mu.Lock()
+	e.state = state
+	ps.mu.Unlock()
+}
+
+// Plugins are the server's plugins.
+func (s *Server) Plugins() *Plugins { return s.plugins }
