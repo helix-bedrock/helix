@@ -104,6 +104,7 @@ type Player struct {
 	batch   []packet.Packet
 	thought bool
 	locals  map[any]any
+	hook    hookState
 	// flush sends what was queued for the client. Runs: anywhere.
 	flush func()
 	zone  zoneState

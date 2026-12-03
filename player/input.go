@@ -56,20 +56,11 @@ func (p *Player) think(*world.Entity) {
 	}
 	p.batch = p.input.take()
 	p.thought = true
-	for _, t := range p.s.handlers.think {
-		p.runThink(t, p.batch)
-	}
-}
-
-// runThink runs one think step; a panic in it is plugin code failing, logged with its owner,
-// and the player goes on.
-func (p *Player) runThink(t thinkEntry, input []packet.Packet) {
-	defer func() {
-		if v := recover(); v != nil {
-			p.s.log.Error("player think step panicked", "owner", t.owner, "player", p.name, "panic", v)
+	for i := range p.s.handlers.think {
+		if t := &p.s.handlers.think[i]; t.owner.Enabled() {
+			callHook(&t.hook, p, p.batch, t.fn)
 		}
-	}()
-	t.fn(p, input)
+	}
 }
 
 // Local returns the value kept on the player under key, made with newFn the first time: state

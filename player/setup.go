@@ -60,8 +60,8 @@ type movementEntry struct {
 type ThinkHandler func(p *Player, input []packet.Packet)
 
 type thinkEntry struct {
-	owner string
-	fn    ThinkHandler
+	hook
+	fn ThinkHandler
 }
 
 // Think adds a think step that runs on every player each tick (ThinkHandler). Steps run in
@@ -72,7 +72,7 @@ func (s *Setup) Think(fn ThinkHandler) error {
 		return registry.ErrFrozen
 	}
 	if fn != nil {
-		s.h.think = append(s.h.think, thinkEntry{owner: s.owner, fn: fn})
+		s.h.think = append(s.h.think, thinkEntry{hook: hook{owner: s.ownerState(), what: "think"}, fn: fn})
 	}
 	return nil
 }
@@ -87,6 +87,9 @@ func NewSetup(log *slog.Logger) (*Setup, error) {
 }
 
 func newSetup(log *slog.Logger) *Setup {
+	if log == nil {
+		log = slog.New(slog.DiscardHandler)
+	}
 	return &Setup{owner: "minecraft", h: &handlerState{log: log, packets: map[uint32]handlerEntry{}, game: newGameState(), commands: command.NewManager(log), owners: plugin.NewOwners(log)}}
 }
 
@@ -117,11 +120,12 @@ func Handle[T packet.Packet](s *Setup, fn PacketHandler[T]) error {
 	if old, ok := s.h.packets[id]; ok && old.owner != s.owner {
 		s.h.log.Info("packet handler replaced", "packet", fmt.Sprintf("%T", zero), "by", s.owner, "was", old.owner)
 	}
-	s.h.packets[id] = handlerEntry{owner: s.owner, fn: func(p *Player, pk packet.Packet) {
+	handler := replaceHook(s.ownerState(), fmt.Sprintf("%T", zero), func(p *Player, pk packet.Packet) {
 		if v, ok := pk.(T); ok {
 			fn(p, v)
 		}
-	}}
+	}, s.h.packets[id].fn)
+	s.h.packets[id] = handlerEntry{owner: s.owner, fn: handler}
 	return nil
 }
 
@@ -135,16 +139,13 @@ func WrapHandle[T packet.Packet](s *Setup, fn func(p *Player, pk T, next PacketH
 	var zero T
 	id := zero.ID()
 	inner := s.h.packets[id].fn
-	next := func(p *Player, pk T) {
-		if inner != nil {
-			inner(p, pk)
-		}
-	}
-	s.h.packets[id] = handlerEntry{owner: s.owner, fn: func(p *Player, pk packet.Packet) {
+	next := func(p *Player, pk T) { callNext[packet.Packet](p, pk, inner) }
+	handler := replaceHook(s.ownerState(), fmt.Sprintf("%T", zero), func(p *Player, pk packet.Packet) {
 		if v, ok := pk.(T); ok {
 			fn(p, v, next)
 		}
-	}}
+	}, inner)
+	s.h.packets[id] = handlerEntry{owner: s.owner, fn: handler}
 	return nil
 }
 
@@ -157,7 +158,7 @@ func (s *Setup) Movement(fn MovementHandler) error {
 	if old := s.h.movement; old.fn != nil && old.owner != s.owner {
 		s.h.log.Info("movement replaced", "by", s.owner, "was", old.owner)
 	}
-	s.h.movement = movementEntry{owner: s.owner, fn: fn}
+	s.h.movement = movementEntry{owner: s.owner, fn: replaceHook(s.ownerState(), "movement", fn, s.h.movement.fn)}
 	return nil
 }
 
@@ -167,12 +168,9 @@ func (s *Setup) WrapMovement(fn func(p *Player, m world.Movement, next MovementH
 		return registry.ErrFrozen
 	}
 	inner := s.h.movement.fn
-	next := func(p *Player, m world.Movement) {
-		if inner != nil {
-			inner(p, m)
-		}
-	}
-	s.h.movement = movementEntry{owner: s.owner, fn: func(p *Player, m world.Movement) { fn(p, m, next) }}
+	next := func(p *Player, m world.Movement) { callNext(p, m, inner) }
+	handler := func(p *Player, m world.Movement) { fn(p, m, next) }
+	s.h.movement = movementEntry{owner: s.owner, fn: replaceHook(s.ownerState(), "movement", handler, inner)}
 	return nil
 }
 
