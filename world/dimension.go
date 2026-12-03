@@ -379,7 +379,7 @@ func (d *Dimension) RunAt(pos mcdb.ChunkPos, fn func(*Region)) {
 		o = d.newRegion(time.Now())
 		d.schedule(o)
 	}
-	o.post(entry{fn: func(r *Region) { r.runAt(pos, fn) }, pos: pos, at: true})
+	o.post(entry{fn: fn, pos: pos, at: true, load: true})
 }
 
 // Regions describes the dimension's regions, ordered by ID. Runs: anywhere.

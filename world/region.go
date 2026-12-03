@@ -169,7 +169,9 @@ type entry struct {
 	fn  func(*Region)
 	pos mcdb.ChunkPos
 	at  bool
-	v   *Viewer
+	// load runs fn once the chunk at pos is loaded (RunAt), loading it if needed.
+	load bool
+	v    *Viewer
 	// every goes to each region a split makes, as well as staying.
 	every bool
 	// arrival is a loaded chunk joining the region, which drain spreads over ticks.
@@ -464,7 +466,11 @@ func (r *Region) drain() {
 			late = append(late, e)
 			continue
 		}
-		e.fn(r)
+		if e.load {
+			r.runAt(e.pos, e.fn)
+		} else {
+			e.fn(r)
+		}
 	}
 	r.late = late[:0]
 	if len(late) == 0 {
