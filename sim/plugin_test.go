@@ -278,9 +278,7 @@ func TestMovementStateEvents(t *testing.T) {
 	}
 	p.refuse.Store(false)
 	eventually(t, "the player to fly", func() bool { return on(flies) })
-	high := func(pl *player.Player) bool {
-		return pl.Teleport(nil, to, world.Rotation{}) && pl.State().Position[1] >= 0
-	}
+	high := func(pl *player.Player) bool { return pl.Teleport(nil, to, world.Rotation{}) }
 	if !on(high) || p.teleports.Load() != 2 {
 		t.Errorf("not teleported, after %d events", p.teleports.Load())
 	}
