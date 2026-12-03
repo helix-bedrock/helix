@@ -58,6 +58,12 @@ func ChoiceFunc(name string, options func(src Source) []string) Arg {
 	return Arg{name: name, choice: &choice{options: options}}
 }
 
+// Name is the argument's name, or a fixed word itself.
+func (a Arg) Name() string { return a.name }
+
+// IsLiteral reports whether the argument is a fixed word (Lit).
+func (a Arg) IsLiteral() bool { return a.literal }
+
 // AsOptional is the argument as one that may be left out.
 func (a Arg) AsOptional() Arg {
 	a.optional = true

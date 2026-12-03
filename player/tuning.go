@@ -252,6 +252,15 @@ func (t Tune) String() string {
 	return tuneSpecs[t].name
 }
 
+// TuneNames are the names of every Tune.
+func TuneNames() []string {
+	out := make([]string, len(tuneSpecs))
+	for i := range tuneSpecs {
+		out[i] = tuneSpecs[i].name
+	}
+	return out
+}
+
 // TuneByName finds a Tune by its name.
 func TuneByName(name string) (Tune, bool) {
 	for i := range tuneSpecs {

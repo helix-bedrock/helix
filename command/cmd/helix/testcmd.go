@@ -466,9 +466,6 @@ func chestTest(mode int32, e *player.ContainerItemEvent) {
 // itemTestCommand is the command that tries the item API.
 const itemTestCommand = "itemtest"
 
-// itemTestActions are what itemTestCommand takes.
-var itemTestActions = []string{"private", "life", "server", "timer", "off"}
-
 // itemTestDrops is how a player's drops are set up, and whether it sees the
 // timer. private and lifetime are owned by the player's region; timerOff is read
 // by the regions of the items the player sees.
