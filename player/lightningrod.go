@@ -114,7 +114,7 @@ func (t *Projectile) tridentOnRod(r *world.Region, pos cube.Pos) bool {
 		}
 		pos = pos.Side(cube.FaceUp)
 	}
-	if t.s.chunkWeather == nil || !t.s.chunkWeather.RainingAt(r, pos.Side(cube.FaceUp)) || !t.s.skyOpen(r, blockVec(pos)) {
+	if c := t.s.chunkWeather.Load(); c == nil || !c.RainingAt(r, pos.Side(cube.FaceUp)) || !t.s.skyOpen(r, blockVec(pos)) {
 		return true
 	}
 	t.s.Strike(r, mgl32.Vec3{float32(pos[0]) + 0.5, float32(pos[1]), float32(pos[2]) + 0.5})

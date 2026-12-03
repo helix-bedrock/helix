@@ -111,7 +111,7 @@ func (p *Player) startGame(spawn mgl32.Vec3, worldSpawn protocol.BlockPos, rot w
 		WorldName: lv.Name, PlayerMovementSettings: protocol.PlayerMovementSettings{RewindHistorySize: 40, ServerAuthoritativeBlockBreaking: true},
 		MultiPlayerCorrelationID: uuid.NewString(), ServerAuthoritativeInventory: true, GameVersion: protocol.CurrentVersion,
 		UseBlockNetworkIDHashes: true, ChatRestrictionLevel: 0, Blocks: s.reg.Blocks.Definitions(),
-		RainLevel: s.weather.Rain(), LightningLevel: s.weather.Thunder(),
+		RainLevel: s.Rain(nil), LightningLevel: s.Thunder(nil),
 	}
 }
 
@@ -185,7 +185,10 @@ func (p *Player) enterWorld(spawn mgl32.Vec3, rot world.Rotation) {
 	p.removed = make(chan lastPlace, 1)
 	// Until its first tick, others see where it spawns.
 	p.seen.store(PlayerState{Position: spawn.Sub(mgl32.Vec3{0, eyeHeight, 0}), Rotation: rot, GameMode: p.gameMode, Level: p.Level()})
-	p.entity = p.dim.AddEntity(p.entityConfig(spawn, rot))
+	// The entity is kept before its region is told of it: no tick of its region can
+	// read what the player has not set yet.
+	p.entity = p.dim.NewEntity(p.entityConfig(spawn, rot))
+	p.dim.Add(p.entity)
 }
 
 // leaveWorld takes the player's entity and viewer out of the world and saves the player

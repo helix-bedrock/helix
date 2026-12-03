@@ -87,7 +87,8 @@ func TestItemHiddenFromOthers(t *testing.T) {
 		p.viewer = d.AddViewer(l.add, func() {})
 		defer p.viewer.Close()
 		p.viewer.Move(world.ChunkPos(8, 8), 2)
-		p.entity = d.AddEntity(world.EntityConfig{UniqueID: int64(p.s.runtimeIDs.Add(1)), RuntimeID: p.s.runtimeIDs.Add(1), Pos: pos, Viewer: p.viewer, Owner: p})
+		p.entity = d.NewEntity(world.EntityConfig{UniqueID: int64(p.s.runtimeIDs.Add(1)), RuntimeID: p.s.runtimeIDs.Add(1), Pos: pos, Viewer: p.viewer, Owner: p})
+		d.Add(p.entity)
 	}
 
 	it := seer.s.newItem(ItemStack{Name: "minecraft:emerald", Count: 3}, mgl32.Vec3{0, 0.2, 0}, dropPickupDelay, dropThrowTime)

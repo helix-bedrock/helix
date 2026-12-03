@@ -99,7 +99,8 @@ func TestJukeboxReachesPlayer(t *testing.T) {
 	}
 	at := cube.Pos{3, 0, 3}
 	p.flush = func() {}
-	p.entity = d.AddEntity(world.EntityConfig{UniqueID: 2, RuntimeID: p.s.runtimeIDs.Add(1), Pos: mgl32.Vec3{4, 0, 5}, Owner: p})
+	p.entity = d.NewEntity(world.EntityConfig{UniqueID: 2, RuntimeID: p.s.runtimeIDs.Add(1), Pos: mgl32.Vec3{4, 0, 5}, Owner: p})
+	d.Add(p.entity)
 	waitRegion(t, d, func(*world.Region) bool { return p.entity.Region() != nil })
 	onRegion(d, func(r *world.Region) {
 		e := &jukeboxEntity{s: p.s}

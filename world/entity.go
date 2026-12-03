@@ -301,18 +301,33 @@ func (r *Region) entitiesToSave(c *Chunk) ([]chunk.Entity, bool) {
 	return all, live
 }
 
-// AddEntity adds an entity, in its viewer's region for a player, else in
-// the region that owns its chunk, on that region's next tick. An entity
-// that is not a player's is unloaded at once (see EntityConfig.Unloaded)
-// if nothing else keeps its chunk loaded. Runs: anywhere.
-func (d *Dimension) AddEntity(conf EntityConfig) *Entity {
+// NewEntity makes an entity of conf in no region yet: Add puts it in. The caller that
+// keeps it, as a player does, sets it before Add: its region sees the entity only once
+// told of it, so no tick of that region reads what the caller has not set. Runs: anywhere.
+func (d *Dimension) NewEntity(conf EntityConfig) *Entity {
 	e := &Entity{d: d, conf: conf, pos: conf.Pos, rot: conf.Rot, chunk: chunkOf(conf.Pos)}
 	if conf.Viewer != nil {
 		e.known = map[*Entity]known{}
-		d.postViewer(conf.Viewer, func(r *Region) { r.addEntity(e) })
-		return e
+	}
+	return e
+}
+
+// Add puts an entity made by NewEntity in its viewer's region for a player, else in
+// the region that owns its chunk, on that region's next tick. An entity that is not
+// a player's is unloaded at once (see EntityConfig.Unloaded) if nothing else keeps its
+// chunk loaded. Runs: anywhere.
+func (d *Dimension) Add(e *Entity) {
+	if e.conf.Viewer != nil {
+		d.postViewer(e.conf.Viewer, func(r *Region) { r.addEntity(e) })
+		return
 	}
 	d.RunAt(e.chunk, func(r *Region) { r.addEntity(e) })
+}
+
+// AddEntity makes an entity of conf and adds it, as NewEntity then Add do. Runs: anywhere.
+func (d *Dimension) AddEntity(conf EntityConfig) *Entity {
+	e := d.NewEntity(conf)
+	d.Add(e)
 	return e
 }
 

@@ -45,9 +45,9 @@ func TestItemFallsAndIsTouched(t *testing.T) {
 	p.viewer = d.AddViewer(func(packet.Packet) {}, func() {})
 	defer p.viewer.Close()
 	p.viewer.Move(world.ChunkPos(8, 8), 2)
-	// The entity ticks as soon as it is added, before p.entity is set.
+	// The entity ticks as soon as it is added; p.entity is set before the region is told of it.
 	var ready atomic.Bool
-	p.entity = d.AddEntity(world.EntityConfig{
+	p.entity = d.NewEntity(world.EntityConfig{
 		UniqueID: 1, RuntimeID: p.s.runtimeIDs.Add(1), Pos: pos, Viewer: p.viewer,
 		Input: func(*world.Entity) {
 			if ready.Load() {
@@ -55,6 +55,7 @@ func TestItemFallsAndIsTouched(t *testing.T) {
 			}
 		},
 	})
+	d.Add(p.entity)
 	ready.Store(true)
 	it := p.s.spawnItem(d, ItemStack{Name: "minecraft:emerald", Count: 3}, mgl32.Vec3{8.5, feetY + 1.12, 8.5}, mgl32.Vec3{}, dropPickupDelay, dropThrowTime)
 

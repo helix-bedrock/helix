@@ -50,8 +50,8 @@ func (s *Host) BiomeName(r *world.Region, pos cube.Pos) (string, bool) {
 // Temperature is the biome's temperature at pos as the weather reads it, lowered with
 // height; without the chunk weather, the biome's own temperature.
 func (s *Host) Temperature(r *world.Region, pos cube.Pos) (float32, bool) {
-	if s.chunkWeather != nil {
-		return s.chunkWeather.Temperature(r, pos)
+	if c := s.chunkWeather.Load(); c != nil {
+		return c.Temperature(r, pos)
 	}
 	id, ok := r.Biome(pos)
 	if !ok {

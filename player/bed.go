@@ -405,7 +405,7 @@ func (p *Player) startSleep(r *world.Region, head cube.Pos, setSpawn bool) int {
 		p.tell("tile.bed.respawnSet")
 	}
 	if p.s.clock != nil {
-		if daytime.SkyDarken(p.s.clock.Time(), p.s.clock.Cycle(), p.s.weather.Rain(), p.s.weather.Thunder()) < minSkyDarken {
+		if daytime.SkyDarken(p.s.clock.Time(), p.s.clock.Cycle(), p.s.Rain(nil), p.s.Thunder(nil)) < minSkyDarken {
 			return sleepNotNow
 		}
 	}
@@ -680,8 +680,8 @@ func (s *Host) sleepTick() {
 		s.clock.Set(dayTicks * ((t + dayTicks) / dayTicks))
 		s.SyncClocks()
 	}
-	if s.weather != nil {
-		s.weather.Stop()
+	if w := s.weather.Load(); w != nil {
+		w.Stop()
 	}
 	for _, p := range g.order {
 		if p.sleep.info.Load()&sleepAsleep == 0 {

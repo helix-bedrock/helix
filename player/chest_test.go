@@ -248,7 +248,8 @@ func apiWorld(t *testing.T, register func(*Setup)) (*Player, *world.Dimension) {
 	d.SetBlockEntities(chestEntities{s: p.s})
 	ticket := d.KeepLoaded(world.Chunks(mcdb.ChunkPos{}), true)
 	t.Cleanup(ticket.Release)
-	p.entity = d.AddEntity(world.EntityConfig{UniqueID: 1, RuntimeID: 1, Pos: mgl32.Vec3{4, 0, 5}})
+	p.entity = d.NewEntity(world.EntityConfig{UniqueID: 1, RuntimeID: 1, Pos: mgl32.Vec3{4, 0, 5}})
+	d.Add(p.entity)
 	// An entity joins its region on that region's tick.
 	for deadline := time.Now().Add(10 * time.Second); p.entity.Region() == nil; time.Sleep(10 * time.Millisecond) {
 		if time.Now().After(deadline) {

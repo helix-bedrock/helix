@@ -18,7 +18,8 @@ func cartViewers(t *testing.T, id string) (p, q *Player, m *Minecart, d *world.D
 	at := mgl32.Vec3{10.5, float32(y) + 0.5, 10.5}
 	m = p.s.SpawnMinecart(d, id, at)
 	q = &Player{s: p.s, gameMode: GameModeSurvival}
-	q.entity = d.AddEntity(world.EntityConfig{UniqueID: 2, RuntimeID: 2, Pos: at})
+	q.entity = d.NewEntity(world.EntityConfig{UniqueID: 2, RuntimeID: 2, Pos: at})
+	d.Add(q.entity)
 	p.gameMode = GameModeSurvival
 	waitRegion(t, d, func(*world.Region) bool {
 		return m.entity.Region() != nil && q.entity.Region() != nil && p.entity.Region() != nil

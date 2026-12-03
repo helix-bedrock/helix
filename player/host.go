@@ -165,8 +165,9 @@ type Host struct {
 	// clock is the world's time. Set before any player joins.
 	clock *daytime.Clock
 	// weather is the world's weather and chunkWeather what says where it rains; nil for none.
-	weather      *weather.Weather
-	chunkWeather *weather.Ticker
+	// They are atomic: SetWeather sets them while the regions read them.
+	weather      atomic.Pointer[weather.Weather]
+	chunkWeather atomic.Pointer[weather.Ticker]
 	// falling is how falling blocks land; nil lands nothing. Set before any player joins.
 	falling *fall.Table
 	// fire is fire's ticker, which lightning asks where fire may go; nil sets none.

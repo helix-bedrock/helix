@@ -912,18 +912,20 @@ func (s *Host) SkyDarken(r *world.Region) int32 {
 
 // Rain is the overworld's rain level; other dimensions have none.
 func (s *Host) Rain(r *world.Region) float32 {
-	if s.weather == nil || r.Dimension() != s.overworld {
+	w := s.weather.Load()
+	if w == nil || r != nil && r.Dimension() != s.overworld {
 		return 0
 	}
-	return s.weather.Rain()
+	return w.Rain()
 }
 
 // Thunder is the overworld's thunder level.
 func (s *Host) Thunder(r *world.Region) float32 {
-	if s.weather == nil || r.Dimension() != s.overworld {
+	w := s.weather.Load()
+	if w == nil || r != nil && r.Dimension() != s.overworld {
 		return 0
 	}
-	return s.weather.Thunder()
+	return w.Thunder()
 }
 
 // LevelEvent sends a level event with the block's network hash as data.

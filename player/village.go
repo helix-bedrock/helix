@@ -188,10 +188,11 @@ func (e villageEnv) Sound(r *world.Region, name string, p behavior.Vec3) {
 
 // RainingAt reports rain falling on pos.
 func (s *Host) RainingAt(r *world.Region, pos cube.Pos) bool {
-	if s.chunkWeather == nil || r.Dimension() != s.overworld {
+	c := s.chunkWeather.Load()
+	if c == nil || r.Dimension() != s.overworld {
 		return false
 	}
-	return s.chunkWeather.RainingAt(r, pos)
+	return c.RainingAt(r, pos)
 }
 
 // SetDoorOpen opens or closes a door as a villager does, with the door's sound.
