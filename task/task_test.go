@@ -82,7 +82,7 @@ func TestStop(t *testing.T) {
 // did not run yet is not sent again.
 func TestPlaces(t *testing.T) {
 	s, tasks, _ := newTasks("a")
-	answer, sent, ran := Full, 0, 0
+	answer, gone, sent, ran := Full, false, 0, 0
 	var calls []func(int)
 	place := To(tasks, func(call func(int)) Sent {
 		sent++
@@ -90,7 +90,7 @@ func TestPlaces(t *testing.T) {
 			calls = append(calls, call)
 		}
 		return answer
-	})
+	}).Until(func() bool { return gone })
 	place.Run(func(v int) { ran += v })
 	s.Tick()
 	s.Tick()
@@ -108,7 +108,8 @@ func TestPlaces(t *testing.T) {
 		t.Errorf("sent %d times before it ran, want 1", sent)
 	}
 	calls[0](1)
-	answer = Gone
+	s.Tick() // Sent, but the place goes before it runs.
+	gone = true
 	s.Tick()
 	if !again.Over() || s.Len() != 0 {
 		t.Error("the task goes on though its place is gone")

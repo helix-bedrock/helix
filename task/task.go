@@ -80,8 +80,9 @@ type Task struct {
 	s     *Scheduler
 	tasks *Tasks
 	run   *run
-	// send hands the task to where it runs.
+	// send hands the task to where it runs, and gone, if set, says that place is no more.
 	send func() Sent
+	gone func() bool
 
 	cancelled atomic.Bool
 	finished  atomic.Bool
@@ -110,12 +111,16 @@ func (t *Task) Cancel() {
 // Over reports whether the task will not run again: it was cancelled or done, its plugin was
 // turned off, or what it was for is gone.
 func (t *Task) Over() bool {
-	return t == nil || t.cancelled.Load() || t.finished.Load() || t.run.over.Load()
+	return t == nil || t.cancelled.Load() || t.finished.Load() || t.run.over.Load() || t.gone != nil && t.gone()
 }
 
 // start hands a due task over.
 func (t *Task) start() {
-	if t.Over() || !t.waiting.CompareAndSwap(false, true) {
+	if t.Over() {
+		t.Cancel()
+		return
+	}
+	if !t.waiting.CompareAndSwap(false, true) {
 		return
 	}
 	switch t.send() {
@@ -247,12 +252,20 @@ func (t *Tasks) Async() On[context.Context] {
 type On[V any] struct {
 	tasks *Tasks
 	send  func(r *run, call func(V)) Sent
+	gone  func() bool
 }
 
 // To is a place of your own: send hands over call, which must be called with a V there, once
 // or never. It is called on the server's tick and must not wait.
 func To[V any](t *Tasks, send func(call func(V)) Sent) On[V] {
 	return On[V]{tasks: t, send: func(_ *run, call func(V)) Sent { return send(call) }}
+}
+
+// Until is the same place, whose tasks end once gone says so: a task handed over to a place
+// that is no more may never run there. gone is called from any goroutine.
+func (o On[V]) Until(gone func() bool) On[V] {
+	o.gone = gone
+	return o
 }
 
 // Run runs fn there as soon as it can: at the next server tick, then the place's own.
@@ -275,7 +288,7 @@ func ticks(d time.Duration) int64 {
 
 // add queues a task. Of a plugin that is off it is over at once.
 func (o On[V]) add(delay, every int64, fn func(V)) *Task {
-	t := &Task{s: o.tasks.s, tasks: o.tasks, run: o.tasks.run.Load(), every: every, index: -1}
+	t := &Task{s: o.tasks.s, tasks: o.tasks, run: o.tasks.run.Load(), every: every, gone: o.gone, index: -1}
 	if fn == nil {
 		t.cancelled.Store(true)
 		return t
