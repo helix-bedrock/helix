@@ -5,6 +5,7 @@ import (
 	"log/slog"
 
 	"github.com/helix-bedrock/helix/command"
+	"github.com/helix-bedrock/helix/plugin"
 	"github.com/helix-bedrock/helix/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
@@ -28,6 +29,7 @@ type handlerState struct {
 	think    []thinkEntry
 	game     *gameState
 	commands *command.Manager
+	owners   *plugin.Owners
 }
 
 // PacketHandler handles a packet from a player on the player's region
@@ -85,11 +87,20 @@ func NewSetup(log *slog.Logger) (*Setup, error) {
 }
 
 func newSetup(log *slog.Logger) *Setup {
-	return &Setup{owner: "minecraft", h: &handlerState{log: log, packets: map[uint32]handlerEntry{}, game: newGameState(), commands: command.NewManager(log)}}
+	return &Setup{owner: "minecraft", h: &handlerState{log: log, packets: map[uint32]handlerEntry{}, game: newGameState(), commands: command.NewManager(log), owners: plugin.NewOwners(log)}}
 }
 
 // As returns the same Setup acting for owner, a plugin's name in the log.
 func (s *Setup) As(owner string) *Setup { return &Setup{owner: owner, h: s.h} }
+
+// Owner is the plugin this Setup acts for.
+func (s *Setup) Owner() string { return s.owner }
+
+// Owners are everyone who registered something: vanilla, the server and its plugins.
+func (s *Setup) Owners() *plugin.Owners { return s.h.owners }
+
+// ownerState is the state of the plugin this Setup acts for.
+func (s *Setup) ownerState() *plugin.Owner { return s.h.owners.Get(s.owner) }
 
 // Handle sets the handler of the packet type T, replacing vanilla's or an
 // earlier one; the log says who replaced whom. Without a handler a packet

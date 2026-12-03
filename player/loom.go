@@ -126,7 +126,7 @@ func (p *Player) craftLoom(a *protocol.CraftLoomRecipeStackRequestAction) (uint8
 	}
 	if g.loomEv.Has() {
 		e := LoomEvent{Player: p, In: in, Result: result}
-		g.loomEv.fire(p.s.log, &e)
+		g.loomEv.fire(&e)
 		if e.Cancelled() {
 			return protocol.ItemStackResponseStatusInvalidCraftRequest, nil
 		}

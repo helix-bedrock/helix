@@ -270,7 +270,7 @@ func vanillaShieldBlock(p *Player, damage float32, src DamageSource) bool {
 	g := p.s.game
 	if g.blockEv.Has() {
 		e := PlayerBlockEvent{Player: p, Damage: damage, Source: src}
-		g.blockEv.fire(p.s.log, &e)
+		g.blockEv.fire(&e)
 		if e.Cancelled() {
 			return false
 		}

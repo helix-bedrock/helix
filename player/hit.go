@@ -476,7 +476,7 @@ func vanillaTakeHit(h *Hit) bool {
 	g.sys.HitParts(h)
 	if g.hitEv.Has() {
 		e := HitEvent{Hit: h}
-		g.hitEv.fire(p.s.log, &e)
+		g.hitEv.fire(&e)
 		if e.Cancelled() {
 			return false
 		}

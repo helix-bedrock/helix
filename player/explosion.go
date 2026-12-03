@@ -233,7 +233,7 @@ func (s *Host) Explode(r *world.Region, e *Explosion) bool {
 	}
 	if s.game.explosionStartEv.Has() {
 		ev := ExplosionStartEvent{Region: r, Explosion: e}
-		s.game.explosionStartEv.fire(s.log, &ev)
+		s.game.explosionStartEv.fire(&ev)
 		if ev.Cancelled() {
 			return false
 		}
@@ -256,7 +256,7 @@ func vanillaExplode(s *Host, r *world.Region, e *Explosion) bool {
 	}
 	if s.game.explosionEv.Has() {
 		ev := ExplosionEvent{Region: r, Explosion: e, Blocks: blocks}
-		s.game.explosionEv.fire(s.log, &ev)
+		s.game.explosionEv.fire(&ev)
 		if ev.Cancelled() {
 			return false
 		}
@@ -449,7 +449,7 @@ func (s *Host) blastEntity(r *world.Region, e *Explosion, o *world.Entity, targe
 	if s.game.explosionHitEv.Has() {
 		p, _ := o.Owner().(*Player)
 		ev := ExplosionHitEvent{Region: r, Explosion: e, Entity: o, Player: p, Hurts: hurts, Damage: damage, Push: push}
-		s.game.explosionHitEv.fire(s.log, &ev)
+		s.game.explosionHitEv.fire(&ev)
 		if ev.Cancelled() {
 			return
 		}

@@ -304,7 +304,7 @@ func vanillaFirework(r *world.Region, f *FireworkRocket) {
 		ev.Damage = fireworkDamageBase + fireworkDamagePerStar*float32(n)
 	}
 	if g := f.s.game; g.fireworkEv.Has() {
-		g.fireworkEv.fire(f.s.log, &ev)
+		g.fireworkEv.fire(&ev)
 		if ev.Cancelled() {
 			return
 		}

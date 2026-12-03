@@ -118,7 +118,7 @@ type windowOpening struct {
 func (p *Player) mayOpen(r *world.Region, o *windowOpening) bool {
 	if g := p.s.game; g.containerOpenEv.Has() {
 		e := ContainerOpenEvent{Player: p, Region: r, Kind: o.kind, Pos: o.pos, Inventory: o.inv, Chest: o.chest, Cart: o.cart, Boat: o.boat, Blocked: o.blocked}
-		g.containerOpenEv.fire(p.s.log, &e)
+		g.containerOpenEv.fire(&e)
 		o.blocked = e.Blocked || e.Cancelled()
 	}
 	return !o.blocked
@@ -170,7 +170,7 @@ func (p *Player) closeWindow(r *world.Region, serverSide bool) {
 	}
 	if g := p.s.game; was.open && g.containerCloseEv.Has() {
 		e := ContainerCloseEvent{Player: p, Region: r, Kind: was.kind, Pos: was.pos, Inventory: was.inv}
-		g.containerCloseEv.fire(p.s.log, &e)
+		g.containerCloseEv.fire(&e)
 	}
 }
 
@@ -380,7 +380,7 @@ func (p *Player) fireChestItems() bool {
 			Old: old, New: work[i], Cursor: st.work.ui[cursorSlot], InventorySlots: changed,
 		}
 		e.setHolder(c)
-		g.containerItemEv.fire(p.s.log, &e)
+		g.containerItemEv.fire(&e)
 		if e.Cancelled() {
 			return false
 		}

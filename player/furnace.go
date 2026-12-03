@@ -455,7 +455,7 @@ func (f *Furnace) lightFuel(info FurnaceInfo, fuelFn FurnaceFuelFunc) bool {
 	consume := true
 	if g := c.s.game; g != nil && g.furnaceBurnEv.Has() && !fuel.Empty() {
 		e := FurnaceBurnEvent{Region: info.Region, Pos: info.Pos, Furnace: f, Fuel: fuel, BurnTime: ticks, Consume: true}
-		g.furnaceBurnEv.fire(c.s.log, &e)
+		g.furnaceBurnEv.fire(&e)
 		if e.Cancelled() {
 			return false
 		}
@@ -487,7 +487,7 @@ func (f *Furnace) smelt(info FurnaceInfo, out ItemStack) {
 		one := in
 		one.Count = 1
 		e := FurnaceSmeltEvent{Region: info.Region, Pos: info.Pos, Furnace: f, Input: one, Result: out, Consume: true}
-		g.furnaceSmeltEv.fire(c.s.log, &e)
+		g.furnaceSmeltEv.fire(&e)
 		if e.Cancelled() {
 			return
 		}

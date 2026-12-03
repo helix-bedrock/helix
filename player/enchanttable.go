@@ -312,7 +312,7 @@ func (p *Player) refreshEnchantOptions() {
 	}
 	if g := p.s.game; g.enchantOptionsEv.Has() {
 		e := EnchantOptionsEvent{Player: p, Item: item, Options: opts}
-		g.enchantOptionsEv.fire(p.s.log, &e)
+		g.enchantOptionsEv.fire(&e)
 		opts = e.Options
 	}
 	p.enchant.options = opts
@@ -602,7 +602,7 @@ func (p *Player) enchantResult(option EnchantOption, item ItemStack, req Enchant
 		return result, levels, lapis, true
 	}
 	e := EnchantEvent{Player: p, Option: option, Item: item, Result: result, Levels: levels, Lapis: lapis}
-	g.enchantEv.fire(p.s.log, &e)
+	g.enchantEv.fire(&e)
 	if e.Cancelled() {
 		return result, levels, lapis, false
 	}

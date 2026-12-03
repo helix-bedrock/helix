@@ -409,7 +409,7 @@ func vanillaBreakFinish(p *Player, pos cube.Pos) bool {
 	becomes := p.s.reg.Blocks.Air()
 	if g.breakEv.Has() {
 		e := BlockBreakEvent{Player: p, Pos: pos, Block: b.Block, Becomes: becomes, Wear: wear}
-		g.breakEv.fire(p.s.log, &e)
+		g.breakEv.fire(&e)
 		if e.Cancelled() {
 			return false
 		}

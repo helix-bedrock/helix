@@ -794,7 +794,7 @@ func (h *FishingHook) catch(r *world.Region) bool {
 		}
 	}
 	if g := s.game; g.fishCatchEv.Has() {
-		g.fishCatchEv.fire(s.log, &ev)
+		g.fishCatchEv.fire(&ev)
 		if ev.Cancelled() {
 			return true
 		}

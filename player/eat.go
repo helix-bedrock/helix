@@ -252,7 +252,7 @@ func vanillaUseItem(p *Player, held ItemStack) bool {
 	g := p.s.game
 	if g.itemUseEv.Has() {
 		e := ItemUseEvent{Player: p, Item: held}
-		g.itemUseEv.fire(p.s.log, &e)
+		g.itemUseEv.fire(&e)
 		if e.Cancelled() {
 			return false
 		}
@@ -455,7 +455,7 @@ func vanillaEat(p *Player, held ItemStack, food FoodItem) {
 	g := p.s.game
 	if g.itemEatEv.Has() {
 		e := ItemEatEvent{Player: p, Item: held, Food: food}
-		g.itemEatEv.fire(p.s.log, &e)
+		g.itemEatEv.fire(&e)
 		if e.Cancelled() {
 			p.sendHeld()
 			p.flush()

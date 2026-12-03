@@ -369,7 +369,7 @@ func (inv *Inventory) viewFor(p *Player, slots []int, items []ItemStack) []ItemS
 	}
 	e := InventoryViewEvent{Player: p, Inventory: inv, Slots: slots, Items: items}
 	if g := inv.s.game; g != nil {
-		g.inventoryViewEv.fire(inv.s.log, &e)
+		g.inventoryViewEv.fire(&e)
 	}
 	if inv.view != nil {
 		inv.s.callView(inv.view, &e)

@@ -116,7 +116,7 @@ func (p *Player) useTurtleEgg(r *world.Region, u *BlockUse) bool {
 	}
 	if g := s.game; g.placeEv.Has() {
 		e := BlockPlaceEvent{Player: p, Pos: u.Pos, Block: next}
-		g.placeEv.fire(s.log, &e)
+		g.placeEv.fire(&e)
 		if e.Cancelled() {
 			return true
 		}

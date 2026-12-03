@@ -80,7 +80,7 @@ func OnBlockDrops(s *Setup, fn func(e *BlockDropsEvent), p Priority) error {
 	if s.h.frozen {
 		return registry.ErrFrozen
 	}
-	s.h.game.dropsEv.add(s.owner, p, fn)
+	s.h.game.dropsEv.add(s.ownerState(), p, fn)
 	return nil
 }
 
@@ -131,7 +131,7 @@ func (p *Player) blockDrops(r *world.Region, pos cube.Pos, block uint32) ([]Bloc
 	}
 	if g.dropsEv.Has() {
 		e := BlockDropsEvent{Player: p, Region: r, Pos: pos, Block: block, Item: p.inventory.Held(), Harvest: harvest, Drops: drops, XP: xp}
-		g.dropsEv.fire(p.s.log, &e)
+		g.dropsEv.fire(&e)
 		if e.Cancelled() {
 			return nil, 0
 		}

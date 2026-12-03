@@ -467,7 +467,7 @@ func (p *Player) craftAnvil(a *protocol.CraftRecipeOptionalStackRequestAction) (
 	}
 	if g.anvilEv.Has() {
 		e := AnvilEvent{Player: p, First: first, Second: second, Name: name, Out: out}
-		g.anvilEv.fire(p.s.log, &e)
+		g.anvilEv.fire(&e)
 		if e.Cancelled() {
 			return protocol.ItemStackResponseStatusInvalidCraftRequest, nil
 		}
@@ -652,7 +652,7 @@ func (p *Player) craftGrindstone(a *protocol.CraftGrindstoneRecipeStackRequestAc
 	}
 	if g.grindstoneEv.Has() {
 		e := GrindstoneEvent{Player: p, First: first, Second: second, Out: out}
-		g.grindstoneEv.fire(p.s.log, &e)
+		g.grindstoneEv.fire(&e)
 		if e.Cancelled() {
 			return protocol.ItemStackResponseStatusInvalidCraftRequest, nil
 		}

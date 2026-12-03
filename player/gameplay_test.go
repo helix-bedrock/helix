@@ -1,10 +1,10 @@
 package player
 
 import (
-	"log/slog"
 	"testing"
 
 	"github.com/helix-bedrock/helix-data/data"
+	"github.com/helix-bedrock/helix/plugin"
 )
 
 // TestToolSpeed checks the digger rules against BDS 1.26.60's mining table.
@@ -71,17 +71,41 @@ func TestHasteConduit(t *testing.T) {
 // TestEventOrder checks listeners run by priority, then registration
 // order, and a panicking one does not stop the rest.
 func TestEventOrder(t *testing.T) {
+	owners := plugin.NewOwners(nil)
+	var events []refresher
 	var l listeners[BlockBreakEvent]
 	var order []int
-	l.add("a", Late, func(*BlockBreakEvent) { order = append(order, 3) })
-	l.add("b", First, func(*BlockBreakEvent) { order = append(order, 1) })
-	l.add("c", First, func(*BlockBreakEvent) { panic("boom") })
-	l.add("d", Normal, func(e *BlockBreakEvent) { order = append(order, 2); e.Cancel() })
-	l.freeze()
+	l.add(owners.Get("a"), Late, func(*BlockBreakEvent) { order = append(order, 3) })
+	l.add(owners.Get("b"), First, func(*BlockBreakEvent) { order = append(order, 1) })
+	l.add(owners.Get("c"), First, func(*BlockBreakEvent) { panic("boom") })
+	l.add(owners.Get("d"), Normal, func(e *BlockBreakEvent) { order = append(order, 2); e.Cancel() })
+	l.freeze(&events)
 	e := BlockBreakEvent{}
-	l.fire(slog.New(slog.DiscardHandler), &e)
+	l.fire(&e)
 	if len(order) != 3 || order[0] != 1 || order[1] != 2 || order[2] != 3 || !e.Cancelled() {
 		t.Errorf("order %v cancelled %v", order, e.Cancelled())
+	}
+	if n := owners.Get("c").Stats().Panics; n != 1 {
+		t.Errorf("%d panics counted, want 1", n)
+	}
+
+	// A disabled plugin's listeners are not called, and nobody left means no event at all.
+	owners.OnChange(events[0].refresh)
+	order = nil
+	owners.SetEnabled("b", false)
+	l.fire(&BlockBreakEvent{})
+	if len(order) != 2 || order[0] != 2 || order[1] != 3 {
+		t.Errorf("order %v without b, want [2 3]", order)
+	}
+	for _, o := range owners.All() {
+		owners.SetEnabled(o.Name(), false)
+	}
+	if l.Has() {
+		t.Error("listeners left with every plugin disabled")
+	}
+	owners.SetEnabled("b", true)
+	if !l.Has() {
+		t.Error("no listener after enabling b")
 	}
 }
 

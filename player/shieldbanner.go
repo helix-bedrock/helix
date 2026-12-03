@@ -104,7 +104,7 @@ func (p *Player) shieldBannerResult(grid []ItemStack) (ItemStack, uint8) {
 	}
 	shield, banner, _ := shieldAndBanner(grid)
 	e := ShieldBannerEvent{Player: p, Shield: shield, Banner: banner, Result: result}
-	g.shieldBannerEv.fire(p.s.log, &e)
+	g.shieldBannerEv.fire(&e)
 	return specialEventResult(e.Cancelled(), e.Result)
 }
 

@@ -38,7 +38,7 @@ func vanillaEquipArmor(p *Player, held ItemStack) bool {
 	}
 	if g.armorEquipEv.Has() {
 		e := ArmorEquipEvent{Player: p, Item: held, Worn: worn}
-		g.armorEquipEv.fire(p.s.log, &e)
+		g.armorEquipEv.fire(&e)
 		if e.Cancelled() {
 			return false
 		}

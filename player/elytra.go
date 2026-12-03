@@ -80,7 +80,7 @@ func (p *Player) SetGliding(on bool) {
 	}
 	if p.s.game.glideEv.Has() {
 		e := GlideEvent{Player: p, Start: on}
-		p.s.game.glideEv.fire(p.s.log, &e)
+		p.s.game.glideEv.fire(&e)
 		if e.Cancelled() {
 			p.sendOwnFlags()
 			return

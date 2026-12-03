@@ -242,7 +242,7 @@ func (c *Campfire) cook(r *world.Region, pos cube.Pos, slot int) {
 	out, _ := c.result(r, pos, c.items[slot])
 	if g := c.s.game; g != nil && g.campfireCookEv.Has() {
 		e := CampfireCookEvent{Region: r, Pos: pos, Campfire: c, Slot: slot, Input: c.items[slot], Result: out}
-		g.campfireCookEv.fire(c.s.log, &e)
+		g.campfireCookEv.fire(&e)
 		if e.Cancelled() {
 			c.times[slot] = 0
 			return

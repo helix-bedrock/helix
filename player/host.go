@@ -276,6 +276,7 @@ func NewHost(conf HostConfig, setup *Setup) (*Host, error) {
 	}
 	h.global = newGlobal(h.panicked)
 	h.setUpCommands()
+	setup.h.owners.OnChange(g.refreshEvents)
 	h.setUpMobs()
 	h.itemLifetime.Store(g.sys.ItemLifetime)
 	h.difficulty.Store(conf.Level.Difficulty)

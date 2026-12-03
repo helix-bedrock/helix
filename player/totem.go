@@ -68,7 +68,7 @@ func vanillaTotem(p *Player, src DamageSource) bool {
 	health, effects := p.Tuning(TuneTotemHealth), totemEffects()
 	if g := p.s.game; g.totemEv.Has() {
 		e := PlayerTotemEvent{Player: p, Source: src, Health: health, Effects: effects}
-		g.totemEv.fire(p.s.log, &e)
+		g.totemEv.fire(&e)
 		if e.Cancelled() {
 			return false
 		}

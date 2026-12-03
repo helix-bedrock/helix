@@ -337,7 +337,7 @@ func (p *Player) putSign(r *world.Region, pos cube.Pos, state uint32, f cube.Fac
 	}
 	if g := p.s.game; g.placeEv.Has() {
 		e := BlockPlaceEvent{Player: p, Pos: pos, Block: state}
-		g.placeEv.fire(p.s.log, &e)
+		g.placeEv.fire(&e)
 		if e.Cancelled() {
 			return false
 		}

@@ -50,7 +50,7 @@ func vanillaDropItem(p *Player, s ItemStack, randomly bool) bool {
 	i.thrower = behavior.ID(p.uniqueID)
 	if g := p.s.game; g.itemDropEv.Has() {
 		e := ItemDropEvent{Player: p, Item: i}
-		g.itemDropEv.fire(p.s.log, &e)
+		g.itemDropEv.fire(&e)
 		if e.Cancelled() {
 			return false
 		}

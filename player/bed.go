@@ -204,7 +204,7 @@ func (p *Player) tryBed(r *world.Region, clicked, foot cube.Pos, block uint32, h
 	}
 	if g := p.s.game; g.placeEv.Has() {
 		e := BlockPlaceEvent{Player: p, Pos: foot, Block: footState}
-		g.placeEv.fire(p.s.log, &e)
+		g.placeEv.fire(&e)
 		if e.Cancelled() {
 			return false
 		}

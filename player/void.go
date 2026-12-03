@@ -59,7 +59,7 @@ func vanillaVoid(s *Host, e *world.Entity) {
 		if p != nil {
 			ev.Damage = p.Tuning(TuneVoidDamage)
 		}
-		s.game.voidEv.fire(s.log, &ev)
+		s.game.voidEv.fire(&ev)
 		if ev.Cancelled() {
 			return
 		}

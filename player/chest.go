@@ -555,7 +555,7 @@ func (c *Chest) tryPair(r *world.Region, pos cube.Pos) {
 	}
 	if g := c.s.game; g.chestPairEv.Has() {
 		e := ChestPairEvent{Region: r, Chest: c, Other: o}
-		g.chestPairEv.fire(c.s.log, &e)
+		g.chestPairEv.fire(&e)
 		if e.Cancelled() {
 			return
 		}
@@ -661,7 +661,7 @@ func (c *Chest) BlockEntityRemoved(r *world.Region, pos cube.Pos) {
 	items := c.items[:]
 	if g := c.s.game; !c.ender && g.chestSpillEv.Has() {
 		e := ChestSpillEvent{Region: r, Chest: c, Pos: pos, Items: slices.Clone(items)}
-		g.chestSpillEv.fire(c.s.log, &e)
+		g.chestSpillEv.fire(&e)
 		items = e.Items
 		if e.Cancelled() {
 			items = nil
@@ -1168,7 +1168,7 @@ func OnChestPair(s *Setup, fn func(e *ChestPairEvent), p Priority) error {
 	if s.h.frozen {
 		return registry.ErrFrozen
 	}
-	s.h.game.chestPairEv.add(s.owner, p, fn)
+	s.h.game.chestPairEv.add(s.ownerState(), p, fn)
 	return nil
 }
 
@@ -1177,7 +1177,7 @@ func OnChestSpill(s *Setup, fn func(e *ChestSpillEvent), p Priority) error {
 	if s.h.frozen {
 		return registry.ErrFrozen
 	}
-	s.h.game.chestSpillEv.add(s.owner, p, fn)
+	s.h.game.chestSpillEv.add(s.ownerState(), p, fn)
 	return nil
 }
 

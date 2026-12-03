@@ -121,6 +121,6 @@ func (p *Player) craftRepairResult(grid []ItemStack) (ItemStack, uint8) {
 	}
 	first, second, _ := p.repairPair(grid)
 	e := CraftRepairEvent{Player: p, First: first, Second: second, Result: result}
-	g.craftRepairEv.fire(p.s.log, &e)
+	g.craftRepairEv.fire(&e)
 	return specialEventResult(e.Cancelled(), e.Result)
 }

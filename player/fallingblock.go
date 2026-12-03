@@ -113,7 +113,7 @@ func (s *Host) StartFalling(r *world.Region, pos cube.Pos, block uint32) bool {
 func (s *Host) startFallingBlock(r *world.Region, pos cube.Pos, block uint32) (*FallingBlock, bool) {
 	if s.game != nil && s.game.blockFallEv.Has() {
 		e := BlockFallEvent{Region: r, Pos: pos, Block: block}
-		s.game.blockFallEv.fire(s.log, &e)
+		s.game.blockFallEv.fire(&e)
 		if e.Cancelled() {
 			return nil, false
 		}

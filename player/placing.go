@@ -128,7 +128,7 @@ func (p *Player) useItemOn(clicked cube.Pos, face int32, click mgl32.Vec3, first
 	g, held := p.s.game, p.inventory.Held()
 	if g.useEv.Has() {
 		e := BlockUseEvent{Player: p, Pos: clicked, Block: target}
-		g.useEv.fire(p.s.log, &e)
+		g.useEv.fire(&e)
 		if e.Cancelled() {
 			return false
 		}
@@ -484,7 +484,7 @@ func vanillaPlace(pl *Placement) bool {
 	g := p.s.game
 	if g.placeEv.Has() {
 		e := BlockPlaceEvent{Player: p, Pos: pl.Pos, Block: pl.Block}
-		g.placeEv.fire(p.s.log, &e)
+		g.placeEv.fire(&e)
 		if e.Cancelled() {
 			return false
 		}

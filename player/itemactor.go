@@ -237,7 +237,7 @@ func (s *Host) loadItem(r *world.Region, at mcdb.ChunkPos, saved chunk.Entity) b
 	i.onGround = onGround != 0
 	i.entity = r.AddLoadedEntity(at, i.config(saved.ID, s.runtimeIDs.Add(1), mgl32.Vec3{pos[0], pos[1], pos[2]}, rot))
 	if s.game != nil && s.game.itemLoadEv.Has() {
-		s.game.itemLoadEv.fire(s.log, &ItemLoadEvent{Item: i})
+		s.game.itemLoadEv.fire(&ItemLoadEvent{Item: i})
 	}
 	return true
 }

@@ -167,7 +167,9 @@ type Replaceable interface {
 
 // gameplay is the frozen gameplay setup.
 type gameplay struct {
-	sys Systems
+	// events are the events something listens to.
+	events []refresher
+	sys    Systems
 	// enchants is swapped whole when a plugin changes an enchantment while running.
 	enchants atomic.Pointer[enchantTable]
 	// enchantRules is what enchanting reads about items and blocks, swapped whole too.
@@ -394,7 +396,7 @@ func OnBlockBreak(s *Setup, fn func(e *BlockBreakEvent), p Priority) error {
 	if s.h.frozen {
 		return registry.ErrFrozen
 	}
-	s.h.game.breakEv.add(s.owner, p, fn)
+	s.h.game.breakEv.add(s.ownerState(), p, fn)
 	return nil
 }
 
@@ -403,7 +405,7 @@ func OnBlockPlace(s *Setup, fn func(e *BlockPlaceEvent), p Priority) error {
 	if s.h.frozen {
 		return registry.ErrFrozen
 	}
-	s.h.game.placeEv.add(s.owner, p, fn)
+	s.h.game.placeEv.add(s.ownerState(), p, fn)
 	return nil
 }
 
@@ -412,7 +414,7 @@ func OnBlockUse(s *Setup, fn func(e *BlockUseEvent), p Priority) error {
 	if s.h.frozen {
 		return registry.ErrFrozen
 	}
-	s.h.game.useEv.add(s.owner, p, fn)
+	s.h.game.useEv.add(s.ownerState(), p, fn)
 	return nil
 }
 
@@ -421,7 +423,7 @@ func OnItemDrop(s *Setup, fn func(e *ItemDropEvent), p Priority) error {
 	if s.h.frozen {
 		return registry.ErrFrozen
 	}
-	s.h.game.itemDropEv.add(s.owner, p, fn)
+	s.h.game.itemDropEv.add(s.ownerState(), p, fn)
 	return nil
 }
 
@@ -430,8 +432,15 @@ func OnItemLoad(s *Setup, fn func(e *ItemLoadEvent), p Priority) error {
 	if s.h.frozen {
 		return registry.ErrFrozen
 	}
-	s.h.game.itemLoadEv.add(s.owner, p, fn)
+	s.h.game.itemLoadEv.add(s.ownerState(), p, fn)
 	return nil
+}
+
+// refreshEvents makes every event call the plugins enabled now.
+func (g *gameplay) refreshEvents() {
+	for _, ev := range g.events {
+		ev.refresh()
+	}
 }
 
 // addListener adds fn to one of the Setup's event lists.
@@ -439,7 +448,7 @@ func addListener[E any](s *Setup, l *listeners[E], fn func(e *E), p Priority) er
 	if s.h.frozen {
 		return registry.ErrFrozen
 	}
-	l.add(s.owner, p, fn)
+	l.add(s.ownerState(), p, fn)
 	return nil
 }
 
@@ -644,45 +653,45 @@ func (s *Setup) freezeGameplay() (*gameplay, error) {
 
 // freezeEvents puts every event's listeners in priority order, once registration ends.
 func (g *gameplay) freezeEvents() {
-	g.enchantOptionsEv.freeze()
-	g.enchantEv.freeze()
-	g.anvilEv.freeze()
-	g.grindstoneEv.freeze()
-	g.itemUseEv.freeze()
-	g.itemEatEv.freeze()
-	g.hitEv.freeze()
-	g.explosionEv.freeze()
-	g.blockEv.freeze()
-	g.totemEv.freeze()
-	g.armorEquipEv.freeze()
-	g.breakEv.freeze()
-	g.placeEv.freeze()
-	g.useEv.freeze()
-	g.itemDropEv.freeze()
-	g.itemLoadEv.freeze()
-	g.containerOpenEv.freeze()
-	g.containerCloseEv.freeze()
-	g.containerItemEv.freeze()
-	g.inventoryViewEv.freeze()
-	g.explosionStartEv.freeze()
-	g.explosionHitEv.freeze()
-	g.voidEv.freeze()
-	g.furnaceBurnEv.freeze()
-	g.furnaceSmeltEv.freeze()
-	g.campfireCookEv.freeze()
-	g.brewEv.freeze()
-	g.tntPrimeEv.freeze()
-	g.glideEv.freeze()
-	g.fireworkEv.freeze()
-	g.fishCatchEv.freeze()
-	g.craftEv.freeze()
-	g.smithEv.freeze()
-	g.loomEv.freeze()
-	g.shieldBannerEv.freeze()
-	g.craftRepairEv.freeze()
-	g.blockFallEv.freeze()
-	g.chestPairEv.freeze()
-	g.chestSpillEv.freeze()
-	g.dropsEv.freeze()
-	g.xpEv.freeze()
+	g.enchantOptionsEv.freeze(&g.events)
+	g.enchantEv.freeze(&g.events)
+	g.anvilEv.freeze(&g.events)
+	g.grindstoneEv.freeze(&g.events)
+	g.itemUseEv.freeze(&g.events)
+	g.itemEatEv.freeze(&g.events)
+	g.hitEv.freeze(&g.events)
+	g.explosionEv.freeze(&g.events)
+	g.blockEv.freeze(&g.events)
+	g.totemEv.freeze(&g.events)
+	g.armorEquipEv.freeze(&g.events)
+	g.breakEv.freeze(&g.events)
+	g.placeEv.freeze(&g.events)
+	g.useEv.freeze(&g.events)
+	g.itemDropEv.freeze(&g.events)
+	g.itemLoadEv.freeze(&g.events)
+	g.containerOpenEv.freeze(&g.events)
+	g.containerCloseEv.freeze(&g.events)
+	g.containerItemEv.freeze(&g.events)
+	g.inventoryViewEv.freeze(&g.events)
+	g.explosionStartEv.freeze(&g.events)
+	g.explosionHitEv.freeze(&g.events)
+	g.voidEv.freeze(&g.events)
+	g.furnaceBurnEv.freeze(&g.events)
+	g.furnaceSmeltEv.freeze(&g.events)
+	g.campfireCookEv.freeze(&g.events)
+	g.brewEv.freeze(&g.events)
+	g.tntPrimeEv.freeze(&g.events)
+	g.glideEv.freeze(&g.events)
+	g.fireworkEv.freeze(&g.events)
+	g.fishCatchEv.freeze(&g.events)
+	g.craftEv.freeze(&g.events)
+	g.smithEv.freeze(&g.events)
+	g.loomEv.freeze(&g.events)
+	g.shieldBannerEv.freeze(&g.events)
+	g.craftRepairEv.freeze(&g.events)
+	g.blockFallEv.freeze(&g.events)
+	g.chestPairEv.freeze(&g.events)
+	g.chestSpillEv.freeze(&g.events)
+	g.dropsEv.freeze(&g.events)
+	g.xpEv.freeze(&g.events)
 }

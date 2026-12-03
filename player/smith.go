@@ -40,7 +40,7 @@ func OnSmith(s *Setup, fn func(e *SmithEvent), p Priority) error {
 	if s.h.frozen {
 		return registry.ErrFrozen
 	}
-	s.h.game.smithEv.add(s.owner, p, fn)
+	s.h.game.smithEv.add(s.ownerState(), p, fn)
 	return nil
 }
 
@@ -118,7 +118,7 @@ func (p *Player) craftSmithing(a *protocol.CraftRecipeStackRequestAction) (uint8
 	}
 	if g := p.s.game; g.smithEv.Has() {
 		e := SmithEvent{Player: p, Recipe: r, Template: template, Base: base, Addition: addition, Result: result}
-		g.smithEv.fire(p.s.log, &e)
+		g.smithEv.fire(&e)
 		if e.Cancelled() {
 			return protocol.ItemStackResponseStatusInvalidCraftRequest, nil
 		}

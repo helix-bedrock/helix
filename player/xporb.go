@@ -387,7 +387,7 @@ func OnExperience(s *Setup, fn func(e *ExperienceEvent), p Priority) error {
 	if s.h.frozen {
 		return registry.ErrFrozen
 	}
-	s.h.game.xpEv.add(s.owner, p, fn)
+	s.h.game.xpEv.add(s.ownerState(), p, fn)
 	return nil
 }
 
@@ -419,7 +419,7 @@ func (p *Player) SetLevel(level int32, progress float32) {
 func (p *Player) AddExperience(amount int32) {
 	if g := p.s.game; g.xpEv.Has() {
 		e := ExperienceEvent{Player: p, Amount: amount}
-		g.xpEv.fire(p.s.log, &e)
+		g.xpEv.fire(&e)
 		if e.Cancelled() {
 			return
 		}

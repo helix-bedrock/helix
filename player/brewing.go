@@ -304,7 +304,7 @@ func (b *BrewingStand) brew(info BrewInfo, resultFn BrewResultFunc) {
 		}
 	}
 	if g := c.s.game; g != nil && g.brewEv.Has() {
-		g.brewEv.fire(c.s.log, &e)
+		g.brewEv.fire(&e)
 		if e.Cancelled() {
 			return
 		}

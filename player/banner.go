@@ -327,7 +327,7 @@ func (p *Player) placeBanner(r *world.Region, clicked cube.Pos, face int32, held
 	}
 	if g := p.s.game; g.placeEv.Has() {
 		e := BlockPlaceEvent{Player: p, Pos: pos, Block: state}
-		g.placeEv.fire(p.s.log, &e)
+		g.placeEv.fire(&e)
 		if e.Cancelled() {
 			return false
 		}

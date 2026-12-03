@@ -90,7 +90,7 @@ func OnCraft(s *Setup, fn func(e *CraftEvent), p Priority) error {
 	if s.h.frozen {
 		return registry.ErrFrozen
 	}
-	s.h.game.craftEv.add(s.owner, p, fn)
+	s.h.game.craftEv.add(s.ownerState(), p, fn)
 	return nil
 }
 
@@ -265,7 +265,7 @@ func (p *Player) startResults(r *crafting.Recipe, auto bool) uint8 {
 	if g := p.s.game; g.craftEv.Has() {
 		before := slices.Clone(results)
 		e := CraftEvent{Player: p, Recipe: r, Times: c.times, Auto: auto, Results: results}
-		g.craftEv.fire(p.s.log, &e)
+		g.craftEv.fire(&e)
 		if e.Cancelled() {
 			return protocol.ItemStackResponseStatusInvalidCraftRequest
 		}

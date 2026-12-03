@@ -42,7 +42,7 @@ func (p *Player) mayPlaceFire(pos cube.Pos, fire uint32) bool {
 		return true
 	}
 	e := BlockPlaceEvent{Player: p, Pos: pos, Block: fire}
-	g.placeEv.fire(p.s.log, &e)
+	g.placeEv.fire(&e)
 	return !e.Cancelled()
 }
 

@@ -319,7 +319,7 @@ func (s *Host) mayPrime(r *world.Region, pos cube.Pos, p *Player, x *Explosion) 
 		return true
 	}
 	e := TNTPrimeEvent{Region: r, Pos: pos, Player: p, Explosion: x}
-	s.game.tntPrimeEv.fire(s.log, &e)
+	s.game.tntPrimeEv.fire(&e)
 	return !e.Cancelled()
 }
 
