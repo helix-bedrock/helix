@@ -90,7 +90,11 @@ func newSetup(log *slog.Logger) *Setup {
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)
 	}
-	return &Setup{owner: "minecraft", h: &handlerState{log: log, packets: map[uint32]handlerEntry{}, game: newGameState(), commands: command.NewManager(log), owners: plugin.NewOwners(log)}}
+	owners, commands := plugin.NewOwners(log), command.NewManager(log)
+	commands.SetEnabled(func(owner string) bool { return owners.Get(owner).Enabled() })
+	commands.OnPanic(func(owner string, v any) { owners.Get(owner).Panicked("command", v) })
+	owners.OnChange(commands.Refresh)
+	return &Setup{owner: vanillaOwner, h: &handlerState{log: log, packets: map[uint32]handlerEntry{}, game: newGameState(), commands: commands, owners: owners}}
 }
 
 // As returns the same Setup acting for owner, a plugin's name in the log.

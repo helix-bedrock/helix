@@ -21,6 +21,9 @@ func Commands(s *Setup) *command.Manager { return s.h.commands }
 // RegisterCommand defines and registers a command for the Setup's owner.
 func RegisterCommand(s *Setup, spec command.Spec) error { return s.h.commands.Add(s.owner, spec) }
 
+// WrapCommands runs mw around every command, for the Setup's owner.
+func WrapCommands(s *Setup, mw command.Middleware) { s.h.commands.Wrap(s.owner, mw) }
+
 // Commands is the server's command manager. Commands may be added, replaced and removed
 // while running; online players get the new list at once. Runs: anywhere.
 func (h *Host) Commands() *command.Manager { return h.commands }

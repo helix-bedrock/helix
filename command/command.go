@@ -13,6 +13,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"slices"
 	"strings"
 	"sync"
@@ -192,15 +193,31 @@ type Manager struct {
 	state atomic.Pointer[table]
 	// changed is told when commands change, enum when an enum's options do.
 	changed atomic.Pointer[func()]
+	// onPanic is told when a command or middleware panics.
+	onPanic atomic.Pointer[func(owner string, v any)]
+	// enabled says whether an owner is on; nil means all are.
+	enabled atomic.Pointer[func(owner string) bool]
 	enum    atomic.Pointer[func(enumType string)]
 }
 
 // table is one version of the commands, never changed once published.
 type table struct {
+	// all is every command registered, also those of owners that are off and those another
+	// owner's replaced: they come back when that owner is off. wraps is all the middleware.
+	all   []*Command
+	wraps []ownedMiddleware
+
+	// The rest is what all and wraps come to with the owners that are on.
 	byName     map[string]*Command
 	commands   []*Command
-	middleware []Middleware
+	middleware []ownedMiddleware
 	options    map[string][]string
+}
+
+// ownedMiddleware is middleware and who added it.
+type ownedMiddleware struct {
+	owner string
+	fn    Middleware
 }
 
 // NewManager returns an empty Manager. log may be nil.
@@ -224,20 +241,66 @@ func (m *Manager) OnChange(fn func()) { m.changed.Store(&fn) }
 // the new options to online players.
 func (m *Manager) OnEnumChange(fn func(enumType string)) { m.enum.Store(&fn) }
 
-// edit publishes a changed copy of the table.
+// OnPanic sets what is told when a command's or middleware's code panics, with its owner.
+func (m *Manager) OnPanic(fn func(owner string, v any)) { m.onPanic.Store(&fn) }
+
+// SetEnabled sets what says whether an owner is on: the commands and middleware of one that
+// is off are neither shown nor run. Call Refresh when its answers change.
+func (m *Manager) SetEnabled(fn func(owner string) bool) {
+	m.enabled.Store(&fn)
+	m.Refresh()
+}
+
+// Refresh asks again which owners are on, and tells online players the commands they have now.
+func (m *Manager) Refresh() {
+	m.edit(func(*table) {})
+	m.notify()
+}
+
+// edit publishes a changed copy of the table: fn changes all, wraps or options, and the rest
+// follows from them.
 func (m *Manager) edit(fn func(t *table)) {
 	m.mu.Lock()
+	defer m.mu.Unlock()
 	old := m.state.Load()
-	t := &table{byName: make(map[string]*Command, len(old.byName)), commands: slices.Clone(old.commands), middleware: slices.Clone(old.middleware), options: make(map[string][]string, len(old.options))}
-	for k, v := range old.byName {
-		t.byName[k] = v
-	}
-	for k, v := range old.options {
-		t.options[k] = v
-	}
+	t := &table{all: slices.Clone(old.all), wraps: slices.Clone(old.wraps), byName: make(map[string]*Command, len(old.byName)), options: maps.Clone(old.options)}
 	fn(t)
+	on := func(string) bool { return true }
+	if fn := m.enabled.Load(); fn != nil {
+		on = *fn
+	}
+	for _, c := range t.all {
+		if on(c.owner) {
+			t.put(c)
+		}
+	}
+	for _, w := range t.wraps {
+		if on(w.owner) {
+			t.middleware = append(t.middleware, w)
+		}
+	}
 	m.state.Store(t)
-	m.mu.Unlock()
+}
+
+// put makes c usable, instead of any command with one of its names.
+func (t *table) put(c *Command) {
+	for _, name := range c.names() {
+		if old, ok := t.byName[name]; ok {
+			removeFrom(t, old)
+		}
+	}
+	t.commands = append(t.commands, c)
+	for _, name := range c.names() {
+		t.byName[name] = c
+	}
+}
+
+// names are the command's name and aliases.
+func (c *Command) names() []string { return append([]string{c.name}, c.aliases...) }
+
+// sharesName reports whether two commands have a name or alias in common.
+func sharesName(a, b *Command) bool {
+	return slices.ContainsFunc(a.names(), func(n string) bool { return slices.Contains(b.names(), n) })
 }
 
 // notify tells the engine the commands changed.
@@ -248,7 +311,8 @@ func (m *Manager) notify() {
 }
 
 // Register adds a command for owner. A command of the same name, or one of its aliases,
-// is replaced, and the log says which owner replaced which.
+// is replaced, and the log says which owner replaced which. Another owner's comes back if this
+// one is turned off.
 func (m *Manager) Register(owner string, c *Command) {
 	if c == nil {
 		return
@@ -256,16 +320,13 @@ func (m *Manager) Register(owner string, c *Command) {
 	cp := *c
 	cp.owner = owner
 	m.edit(func(t *table) {
-		for _, name := range append([]string{cp.name}, cp.aliases...) {
-			if old, ok := t.byName[name]; ok {
-				m.log.Info("command replaced", "command", name, "by", owner, "was", old.owner)
-				removeFrom(t, old)
+		for _, old := range t.all {
+			if sharesName(old, &cp) {
+				m.log.Info("command replaced", "command", old.name, "by", owner, "was", old.owner)
 			}
 		}
-		t.commands = append(t.commands, &cp)
-		for _, name := range append([]string{cp.name}, cp.aliases...) {
-			t.byName[name] = &cp
-		}
+		t.all = slices.DeleteFunc(t.all, func(old *Command) bool { return old.owner == owner && sharesName(old, &cp) })
+		t.all = append(t.all, &cp)
 	})
 	m.notify()
 }
@@ -290,18 +351,15 @@ func removeFrom(t *table, c *Command) {
 	}
 }
 
-// Remove takes away the command a name or alias belongs to.
+// Remove takes away the command a name or alias belongs to, and any it replaced.
 func (m *Manager) Remove(name string) error {
-	found := false
-	m.edit(func(t *table) {
-		if c, ok := t.byName[strings.ToLower(name)]; ok {
-			removeFrom(t, c)
-			found = true
-		}
-	})
-	if !found {
+	c, ok := m.Command(name)
+	if !ok {
 		return ErrNotFound
 	}
+	m.edit(func(t *table) {
+		t.all = slices.DeleteFunc(t.all, func(old *Command) bool { return old == c || sharesName(old, c) })
+	})
 	m.notify()
 	return nil
 }
@@ -315,12 +373,12 @@ func (m *Manager) Command(name string) (*Command, bool) {
 // Commands are all registered commands, in the order registered.
 func (m *Manager) Commands() []*Command { return slices.Clone(m.state.Load().commands) }
 
-// Wrap adds middleware around every command; the last added runs first.
-func (m *Manager) Wrap(mw Middleware) {
+// Wrap adds middleware around every command for owner; the last added runs first.
+func (m *Manager) Wrap(owner string, mw Middleware) {
 	if mw == nil {
 		return
 	}
-	m.edit(func(t *table) { t.middleware = append(t.middleware, mw) })
+	m.edit(func(t *table) { t.wraps = append(t.wraps, ownedMiddleware{owner: owner, fn: mw}) })
 }
 
 // SetEnumOptions sets the options of an enum type for everyone, for enums whose type
@@ -397,20 +455,24 @@ func (m *Manager) Execute(src Source, line string) *Output {
 		return out
 	}
 	call := &Call{Command: c, Source: src, Line: line, Output: out}
-	next := func() { m.safeRun(c, func() { run(src, out) }, out) }
+	next := func() { m.safeRun(c, c.owner, func() { run(src, out) }, out) }
 	for _, mw := range t.middleware {
 		inner, mw := next, mw
-		next = func() { m.safeRun(c, func() { mw(call, inner) }, out) }
+		next = func() { m.safeRun(c, mw.owner, func() { mw.fn(call, inner) }, out) }
 	}
 	next()
 	return out
 }
 
-// safeRun runs fn, turning a panic into a logged error.
-func (m *Manager) safeRun(c *Command, fn func(), out *Output) {
+// safeRun runs fn, owner's code, turning a panic into a logged error.
+func (m *Manager) safeRun(c *Command, owner string, fn func(), out *Output) {
 	defer func() {
 		if r := recover(); r != nil {
-			m.log.Error("command panicked", "command", c.name, "owner", c.owner, "panic", r)
+			if fn := m.onPanic.Load(); fn != nil {
+				(*fn)(owner, r)
+			} else {
+				m.log.Error("command panicked", "command", c.name, "owner", owner, "panic", r)
+			}
 			out.Fail(keyException)
 		}
 	}()
