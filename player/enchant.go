@@ -7,6 +7,7 @@ import (
 
 	"github.com/helix-bedrock/helix-data/data"
 	"github.com/helix-bedrock/helix/effect"
+	"github.com/helix-bedrock/helix/plugin"
 	"github.com/helix-bedrock/helix/registry"
 	"github.com/helix-bedrock/protocol/packet"
 )
@@ -148,19 +149,11 @@ func (e *Enchantment) compatibleWith(other *Enchantment) bool {
 // groupCompatible is BDS's base rule: no group, or not the same one.
 func groupCompatible(e, other *Enchantment) bool { return e.Group == 0 || e.Group != other.Group }
 
-// enchantTable is the registered enchantments: by ID, and in ID order for a draw.
-type enchantTable struct {
-	byID  map[int16]*Enchantment
-	order []*Enchantment
-}
-
-func newEnchantTable(all map[int16]*Enchantment) *enchantTable {
-	t := &enchantTable{byID: maps.Clone(all), order: make([]*Enchantment, 0, len(all))}
-	for _, e := range all {
-		t.order = append(t.order, e)
-	}
-	slices.SortFunc(t.order, func(a, b *Enchantment) int { return int(a.ID) - int(b.ID) })
-	return t
+// enchantOrder is the enchantments in ID order, for a draw.
+func enchantOrder(all map[int16]*Enchantment) []*Enchantment {
+	out := slices.Collect(maps.Values(all))
+	slices.SortFunc(out, func(a, b *Enchantment) int { return int(a.ID) - int(b.ID) })
+	return out
 }
 
 // itemHas reports whether an enchantment on s is registered and passes want. A removed
@@ -177,19 +170,15 @@ func (g *gameplay) itemHas(s ItemStack, want func(e *Enchantment) bool) bool {
 
 // rules is what enchanting reads about items and blocks. Runs: anywhere.
 func (g *gameplay) rules() *enchanting {
-	if r := g.enchantRules.Load(); r != nil {
-		return r
+	if g.enchantRules == nil {
+		return newEnchanting()
 	}
-	return newEnchanting()
+	return g.enchantRules.Load()
 }
 
 // enchant returns the enchantment with id. Runs: anywhere.
 func (g *gameplay) enchant(id int16) (*Enchantment, bool) {
-	t := g.enchants.Load()
-	if t == nil {
-		return nil, false
-	}
-	e, ok := t.byID[id]
+	e, ok := g.enchants.Get()[id]
 	return e, ok
 }
 
@@ -204,58 +193,31 @@ func (s *Host) Enchantment(id int16) (Enchantment, bool) {
 
 // Enchantments returns a copy of every registered enchantment, in ID order. Runs: anywhere.
 func (s *Host) Enchantments() []Enchantment {
-	t := s.game.enchants.Load()
-	out := make([]Enchantment, len(t.order))
-	for i, e := range t.order {
+	order := enchantOrder(s.game.enchants.Get())
+	out := make([]Enchantment, len(order))
+	for i, e := range order {
 		out[i] = *e
 	}
 	return out
 }
 
 // EditEnchantment changes the enchantment with id while the server runs. fn gets a
-// copy, and may run more than once if others edit at the same time. Runs: anywhere.
-func (s *Host) EditEnchantment(id int16, fn func(e *Enchantment)) bool {
-	for {
-		old := s.game.enchants.Load()
-		cur, ok := old.byID[id]
-		if !ok {
-			return false
-		}
-		e := *cur
-		fn(&e)
-		e.ID = id
-		next := maps.Clone(old.byID)
-		next[id] = &e
-		if s.game.enchants.CompareAndSwap(old, newEnchantTable(next)) {
-			return true
-		}
-	}
+// copy, and may run more than once if others edit at the same time. by is the plugin that
+// asks, nil for the server: a plugin's changes go when it is disabled. Runs: anywhere.
+func (s *Host) EditEnchantment(by *plugin.Owner, id int16, fn func(e *Enchantment)) bool {
+	return editEntry(s.game.enchants, by, id, func(e *Enchantment) { fn(e); e.ID = id }, enchantOver)
 }
 
 // SetEnchantment adds an enchantment or replaces the one with its ID while the server
-// runs. Runs: anywhere.
-func (s *Host) SetEnchantment(e Enchantment) {
-	for {
-		old := s.game.enchants.Load()
-		next := maps.Clone(old.byID)
-		next[e.ID] = &e
-		if s.game.enchants.CompareAndSwap(old, newEnchantTable(next)) {
-			return
-		}
-	}
+// runs. by is as for EditEnchantment. Runs: anywhere.
+func (s *Host) SetEnchantment(by *plugin.Owner, e Enchantment) {
+	setEntry(s.game.enchants, by, e.ID, e)
 }
 
 // RemoveEnchantment takes the enchantment with id out while the server runs. Items
-// keep it saved, where nothing reads it. Runs: anywhere.
-func (s *Host) RemoveEnchantment(id int16) {
-	for {
-		old := s.game.enchants.Load()
-		next := maps.Clone(old.byID)
-		delete(next, id)
-		if s.game.enchants.CompareAndSwap(old, newEnchantTable(next)) {
-			return
-		}
-	}
+// keep it saved, where nothing reads it. by is as for EditEnchantment. Runs: anywhere.
+func (s *Host) RemoveEnchantment(by *plugin.Owner, id int16) {
+	removeEntry(s.game.enchants, by, id)
 }
 
 // enchanting is what enchanting reads about items and blocks, set up at boot.
@@ -283,6 +245,11 @@ func (r *enchanting) clone() *enchanting {
 	return &c
 }
 
+// rulesChanges are the rules plugins change.
+func rulesChanges(r *enchanting) *plugin.Changes[enchanting] {
+	return plugin.NewChanges(r, (*enchanting).clone)
+}
+
 // setItem, setRepair, setPath are one rule's change, for boot and while running.
 func (r *enchanting) setItem(item string, slot uint32, value int32) {
 	if slot == 0 && value == 0 {
@@ -308,41 +275,39 @@ func (r *enchanting) setPath(block string, passes bool) {
 	}
 }
 
-// editRules swaps in changed rules. Runs: anywhere.
-func (s *Host) editRules(fn func(r *enchanting)) {
-	for {
-		old := s.game.enchantRules.Load()
-		next := old.clone()
-		fn(next)
-		if s.game.enchantRules.CompareAndSwap(old, next) {
-			return
-		}
-	}
-}
+// The rules a plugin can change, for what a change replaces.
+type (
+	itemRule  string
+	mendRule  string
+	pathRule  string
+	shelfRule struct{}
+	lapisRule struct{}
+)
 
-// SetItemEnchantable is Setup.SetItemEnchantable while running. Runs: anywhere.
-func (s *Host) SetItemEnchantable(item string, slot uint32, value int32) {
-	s.editRules(func(r *enchanting) { r.setItem(item, slot, value) })
+// SetItemEnchantable is Setup.SetItemEnchantable while running. by is the plugin that asks,
+// nil for the server, here and below. Runs: anywhere.
+func (s *Host) SetItemEnchantable(by *plugin.Owner, item string, slot uint32, value int32) {
+	s.game.enchantRules.Set(by, itemRule(item), func(r *enchanting) { r.setItem(item, slot, value) })
 }
 
 // SetItemRepair is Setup.SetItemRepair while running. Runs: anywhere.
-func (s *Host) SetItemRepair(item string, materials ...string) {
-	s.editRules(func(r *enchanting) { r.setRepair(item, materials) })
+func (s *Host) SetItemRepair(by *plugin.Owner, item string, materials ...string) {
+	s.game.enchantRules.Set(by, mendRule(item), func(r *enchanting) { r.setRepair(item, materials) })
 }
 
 // SetEnchantPathBlock is Setup.SetEnchantPathBlock while running. Runs: anywhere.
-func (s *Host) SetEnchantPathBlock(block string, passes bool) {
-	s.editRules(func(r *enchanting) { r.setPath(block, passes) })
+func (s *Host) SetEnchantPathBlock(by *plugin.Owner, block string, passes bool) {
+	s.game.enchantRules.Set(by, pathRule(block), func(r *enchanting) { r.setPath(block, passes) })
 }
 
 // SetEnchantBookshelf is Setup.SetEnchantBookshelf while running. Runs: anywhere.
-func (s *Host) SetEnchantBookshelf(block string) {
-	s.editRules(func(r *enchanting) { r.bookshelf = block })
+func (s *Host) SetEnchantBookshelf(by *plugin.Owner, block string) {
+	s.game.enchantRules.Set(by, shelfRule{}, func(r *enchanting) { r.bookshelf = block })
 }
 
 // SetEnchantMaterial is Setup.SetEnchantMaterial while running. Runs: anywhere.
-func (s *Host) SetEnchantMaterial(item string) {
-	s.editRules(func(r *enchanting) { r.material = item })
+func (s *Host) SetEnchantMaterial(by *plugin.Owner, item string) {
+	s.game.enchantRules.Set(by, lapisRule{}, func(r *enchanting) { r.material = item })
 }
 
 // RemoveEnchantment takes a registered enchantment out, vanilla's too: no table offers
@@ -351,57 +316,46 @@ func (s *Setup) RemoveEnchantment(id int16) error {
 	if s.h.frozen {
 		return registry.ErrFrozen
 	}
-	delete(s.h.game.enchants, id)
+	removeEntry(s.h.game.enchants, s.by(), id)
 	return nil
 }
 
 // SetEnchantBookshelf sets the block that powers an enchanting table. Not usable after
 // the Setup froze.
 func (s *Setup) SetEnchantBookshelf(block string) error {
-	if s.h.frozen {
-		return registry.ErrFrozen
-	}
-	s.h.game.enchanting.bookshelf = block
-	return nil
+	return s.editRules(shelfRule{}, func(r *enchanting) { r.bookshelf = block })
 }
 
 // SetEnchantMaterial sets the item a table's lapis slot takes; "" takes anything. Not
 // usable after the Setup froze.
 func (s *Setup) SetEnchantMaterial(item string) error {
-	if s.h.frozen {
-		return registry.ErrFrozen
-	}
-	s.h.game.enchanting.material = item
-	return nil
+	return s.editRules(lapisRule{}, func(r *enchanting) { r.material = item })
 }
 
 // SetItemEnchantable sets which enchantments an item takes (a bit set of slots) and how
 // well (a table's power rises with value). Zero for both takes it off tables. Not
 // usable after the Setup froze.
 func (s *Setup) SetItemEnchantable(item string, slot uint32, value int32) error {
-	if s.h.frozen {
-		return registry.ErrFrozen
-	}
-	s.h.game.enchanting.setItem(item, slot, value)
-	return nil
+	return s.editRules(itemRule(item), func(r *enchanting) { r.setItem(item, slot, value) })
 }
 
 // SetItemRepair sets what repairs an item on an anvil. Not usable after the Setup froze.
 func (s *Setup) SetItemRepair(item string, materials ...string) error {
-	if s.h.frozen {
-		return registry.ErrFrozen
-	}
-	s.h.game.enchanting.setRepair(item, materials)
-	return nil
+	return s.editRules(mendRule(item), func(r *enchanting) { r.setRepair(item, materials) })
 }
 
 // SetEnchantPathBlock sets whether bookshelf power passes through a block on its way to
 // an enchanting table. Not usable after the Setup froze.
 func (s *Setup) SetEnchantPathBlock(block string, passes bool) error {
+	return s.editRules(pathRule(block), func(r *enchanting) { r.setPath(block, passes) })
+}
+
+// editRules changes one rule of enchanting.
+func (s *Setup) editRules(key any, fn func(r *enchanting)) error {
 	if s.h.frozen {
 		return registry.ErrFrozen
 	}
-	s.h.game.enchanting.setPath(block, passes)
+	s.h.game.enchantRules.Set(s.by(), key, fn)
 	return nil
 }
 
@@ -419,9 +373,9 @@ func vanillaEnchanting(s *Setup) error {
 	if err != nil {
 		return err
 	}
-	s.h.game.enchanting = &enchanting{
+	s.h.game.enchantRules = rulesChanges(&enchanting{
 		items: d.Items, repair: rep, transmit: set(d.Transmit), bookshelf: d.Bookshelf, words: d.OptionWords, repairable: rules, material: itemLapis,
-	}
+	})
 	for _, v := range d.Enchantments {
 		e := enchantmentFromData(v)
 		vanillaEnchantHooks(&e)

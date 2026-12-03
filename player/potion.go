@@ -52,22 +52,34 @@ func (s *Setup) RegisterPotion(p Potion) error {
 	if s.h.frozen {
 		return registry.ErrFrozen
 	}
-	if old, ok := s.h.game.potions[p.ID]; ok {
+	if old, ok := s.Potion(p.ID); ok {
 		s.h.log.Info("potion replaced", "name", p.Name, "was", old.Name, "by", s.owner)
 	}
-	s.h.game.potions[p.ID] = &p
+	setEntry(s.h.game.potions, s.by(), p.ID, p)
 	return nil
 }
 
-// Potion returns the registered potion with id, to change its fields in place.
-func (s *Setup) Potion(id int32) (*Potion, bool) {
-	p, ok := s.h.game.potions[id]
-	return p, ok && !s.h.frozen
+// Potion returns the registered potion with id as it is so far.
+func (s *Setup) Potion(id int32) (Potion, bool) {
+	p, ok := s.h.game.potions.Get()[id]
+	if !ok {
+		return Potion{}, false
+	}
+	return *p, true
+}
+
+// EditPotion changes the registered potion with id, false if there is none. fn gets a copy to
+// change.
+func (s *Setup) EditPotion(id int32, fn func(p *Potion)) bool {
+	if s.h.frozen {
+		return false
+	}
+	return editEntry(s.h.game.potions, s.by(), id, func(p *Potion) { fn(p); p.ID = id }, nil)
 }
 
 // Potion returns the potion with id, false if there is none.
 func (s *Host) Potion(id int32) (Potion, bool) {
-	p, ok := s.game.potions[id]
+	p, ok := s.game.potions.Get()[id]
 	if !ok {
 		return Potion{}, false
 	}
@@ -155,7 +167,7 @@ func (s *Host) potionColour(effects []ActiveEffect) uint32 {
 	}
 	var r, g, b, n float64
 	for _, e := range effects {
-		def, ok := s.game.effects[e.ID]
+		def, ok := s.game.effects.Get()[e.ID]
 		if !ok || e.Hidden || def.NoParticles || e.Amplifier < 0 {
 			continue
 		}
@@ -290,7 +302,7 @@ func (t *Projectile) splash(r *world.Region, e *world.Entity, hit projectileHit)
 func (t *Projectile) splashOn(target effectTaker, effects []ActiveEffect, scale float32) {
 	g := t.s.game
 	for _, eff := range effects {
-		def, known := g.effects[eff.ID]
+		def, known := g.effects.Get()[eff.ID]
 		if !known {
 			continue
 		}

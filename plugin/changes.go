@@ -199,6 +199,15 @@ func (c *Changes[T]) refresh() (old, next *T) {
 	return old, c.cur.Load()
 }
 
+// Table is the value now, nil for a nil Changes: it differs from an earlier one only if the
+// value was changed. Do not change it.
+func (c *Changes[T]) Table() *T {
+	if c == nil {
+		return nil
+	}
+	return c.cur.Load()
+}
+
 // Get is the value now, the zero value of a nil Changes. Do not change what it holds.
 func (c *Changes[T]) Get() T {
 	if c == nil {

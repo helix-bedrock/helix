@@ -148,7 +148,7 @@ func (s *Host) anchorWater(r *world.Region, pos cube.Pos) int {
 
 // anchorBlock returns the respawn anchor's behaviour, nil if a plugin replaced it.
 func (s *Host) anchorBlock() *respawnAnchorBlock {
-	a, _ := s.game.blocks[nameRespawnAnchor].(*respawnAnchorBlock)
+	a, _ := s.game.blocks.Get()[nameRespawnAnchor].(*respawnAnchorBlock)
 	return a
 }
 

@@ -22,7 +22,7 @@ import (
 
 // effectDef is the registered effect with the ID.
 func (o *Mob) effectDef(id int32) (*Effect, bool) {
-	def, ok := o.s.game.effects[id]
+	def, ok := o.s.game.effects.Get()[id]
 	return def, ok
 }
 
@@ -166,9 +166,37 @@ func (o *Mob) removeEffect(id int32) {
 	o.effectsChanged()
 }
 
+// effectsRedefined is Player.effectsRedefined for the mob.
+func (o *Mob) effectsRedefined(old, now *map[int32]*Effect) {
+	o.effectTable = now
+	if old == nil || len(*o.m.Effects()) == 0 {
+		return
+	}
+	for _, e := range o.m.Effects().Clone() {
+		was, is := (*old)[e.ID], (*now)[e.ID]
+		if was == nil || sameEntry(was, is) {
+			continue
+		}
+		if was.MobRemoved != nil {
+			was.MobRemoved(o)
+		}
+		if hasSpeedModifier(was) {
+			o.m.SetEffectSpeed(was.Name, 0)
+		}
+		if is == nil {
+			o.removeEffect(e.ID)
+			continue
+		}
+		o.effectAdded(e, is, true)
+	}
+}
+
 // tickEffects runs each of the mob's effects' MobTick and counts it down, as the player's
 // tickEffects. Runs: the mob's apply.
 func (o *Mob) tickEffects() {
+	if now := o.s.game.effects.Table(); now != o.effectTable {
+		o.effectsRedefined(o.effectTable, now)
+	}
 	l := o.m.Effects()
 	for i := 0; i < len(*l); {
 		e := &(*l)[i]
@@ -197,13 +225,13 @@ func (o *Mob) tickEffects() {
 // shows its particles to those who see it.
 func (o *Mob) effectsChanged() {
 	l := *o.m.Effects()
-	for _, def := range o.s.game.effects {
+	for _, def := range o.s.game.effects.Get() {
 		amount := mobSpeedModifier(def, l)
 		if amount != 0 || hasSpeedModifier(def) {
 			o.m.SetEffectSpeed(def.Name, amount)
 		}
 	}
-	o.m.SetHealthBoost(mobHealthBoost(o.s.game.effects, l))
+	o.m.SetHealthBoost(mobHealthBoost(o.s.game.effects.Get(), l))
 	_, invisible := l.Get(EffectInvisibility)
 	o.m.SetFlag(protocol.EntityDataFlagInvisible, invisible)
 	o.FlagsChanged(o.m)
@@ -261,12 +289,12 @@ func (o *Mob) saveEffects(data map[string]any) { o.m.Effects().Save(data) }
 func (o *Mob) loadEffects(data map[string]any) {
 	*o.m.Effects() = effect.Load(data)
 	l := *o.m.Effects()
-	for _, def := range o.s.game.effects {
+	for _, def := range o.s.game.effects.Get() {
 		if amount := mobSpeedModifier(def, l); amount != 0 {
 			o.m.SetEffectSpeed(def.Name, amount)
 		}
 	}
-	o.m.SetHealthBoost(mobHealthBoost(o.s.game.effects, l))
+	o.m.SetHealthBoost(mobHealthBoost(o.s.game.effects.Get(), l))
 	if _, ok := l.Get(EffectInvisibility); ok {
 		o.m.SetFlag(protocol.EntityDataFlagInvisible, true)
 	}

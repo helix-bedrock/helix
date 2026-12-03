@@ -109,7 +109,7 @@ func borderAt(r *world.Region, pos cube.Pos) bool {
 // builtOver reports whether b is a block placing goes into rather than next to (BDS's
 // canBeBuiltOver as the permission check asks it, with no block being placed).
 func (g *gameplay) builtOver(name string, b uint32) bool {
-	if rb, ok := g.blocks[name].(Replaceable); ok {
+	if rb, ok := g.blocks.Get()[name].(Replaceable); ok {
 		return rb.Replaceable(b)
 	}
 	return g.replaceables[name]

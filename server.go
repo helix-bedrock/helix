@@ -697,29 +697,29 @@ func (s *Server) SetItemLifetime(by *plugin.Owner, ticks int32) {
 // SetTuning changes a player.Tune for every player without its own value, false if
 // it could not. Does nothing until Run started: to set a default from the start, use
 // player.Setup's SetTuning in Config.Setup.
-func (s *Server) SetTuning(t player.Tune, v float32) bool {
+func (s *Server) SetTuning(by *plugin.Owner, t player.Tune, v float32) bool {
 	host := s.players.Load()
-	return host != nil && host.SetTuning(t, v)
+	return host != nil && host.SetTuning(by, t, v)
 }
 
 // EditEnchantment changes a registered enchantment while the server runs. fn gets a
 // copy, and may run more than once.
-func (s *Server) EditEnchantment(id int16, fn func(e *player.Enchantment)) bool {
+func (s *Server) EditEnchantment(by *plugin.Owner, id int16, fn func(e *player.Enchantment)) bool {
 	host := s.players.Load()
-	return host != nil && host.EditEnchantment(id, fn)
+	return host != nil && host.EditEnchantment(by, id, fn)
 }
 
 // ClearTuning puts a player.Tune back to its default.
-func (s *Server) ClearTuning(t player.Tune) {
+func (s *Server) ClearTuning(by *plugin.Owner, t player.Tune) {
 	if host := s.players.Load(); host != nil {
-		host.ClearTuning(t)
+		host.ClearTuning(by, t)
 	}
 }
 
 // ClearAllTuning puts every player.Tune back to its default.
-func (s *Server) ClearAllTuning() {
+func (s *Server) ClearAllTuning(by *plugin.Owner) {
 	if host := s.players.Load(); host != nil {
-		host.ClearAllTuning()
+		host.ClearAllTuning(by)
 	}
 }
 

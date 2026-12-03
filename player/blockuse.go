@@ -64,7 +64,7 @@ func vanillaUseBlock(u *BlockUse) bool {
 	}
 	blocks := p.s.reg.Blocks
 	name := blocks.Name(u.Block)
-	if b, ok := p.s.game.blocks[name].(Usable); ok {
+	if b, ok := p.s.game.blocks.Get()[name].(Usable); ok {
 		return b.Use(u)
 	}
 	if p.tillWithHoe(r, u) || p.stripWithAxe(r, u) || p.pickBerries(r, u) || p.pickGlowBerries(r, u) || p.shearPlantTip(r, u) || p.useComposter(r, u) || p.tieToFence(r, u) {

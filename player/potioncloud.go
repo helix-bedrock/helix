@@ -145,7 +145,7 @@ func (s *Host) SpawnCloud(d *world.Dimension, pos mgl32.Vec3, potion int16, spec
 		c.owner = owner.entity.UniqueID()
 	}
 	if len(pot.Effects) > 0 {
-		if def, ok := s.game.effects[pot.Effects[0].ID]; ok && def.Instant {
+		if def, ok := s.game.effects.Get()[pot.Effects[0].ID]; ok && def.Instant {
 			c.reapplication = 0
 		}
 	}
@@ -280,7 +280,7 @@ func (c *AreaEffectCloud) touchFound(e *world.Entity, lo, hi, pos mgl32.Vec3, ra
 func (c *AreaEffectCloud) affect(target effectTaker) {
 	g := c.s.game
 	for _, eff := range c.effects {
-		def, known := g.effects[eff.ID]
+		def, known := g.effects.Get()[eff.ID]
 		if !known {
 			continue
 		}

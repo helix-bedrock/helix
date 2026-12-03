@@ -139,7 +139,7 @@ func (p *Player) kineticDamage(target Living, base float32) float32 {
 	v += float32(math.Floor(float64(melee)))
 	for _, id := range [...]int32{EffectStrength, EffectWeakness} {
 		if amp, ok := p.Effect(id); ok {
-			if e, ok := g.effects[id]; ok && e.Attack != nil {
+			if e, ok := g.effects.Get()[id]; ok && e.Attack != nil {
 				v = e.Attack(amp, v)
 			}
 		}

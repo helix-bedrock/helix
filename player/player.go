@@ -123,6 +123,8 @@ type Player struct {
 	invs       playerInventories
 	requests   requestState
 	effects    effect.List
+	// effectTable is the effects the player's were last matched with (effectsRedefined).
+	effectTable *map[int32]*Effect
 	// effectValued and effectMaxed mark the attributes whose value and maximum effect
 	// modifiers changed, so they go back when the effects go.
 	effectValued, effectMaxed uint32

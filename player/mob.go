@@ -69,6 +69,8 @@ type Mob struct {
 	entity *world.Entity
 	m      *mob.Mob
 	moves  actorMoves
+	// effectTable is the effects the mob's were last matched with (effectsRedefined).
+	effectTable *map[int32]*Effect
 	// hazards are the hazard blocks its box touched when it thought (thinkHazards).
 	hazards thoughtHazards
 	// surface is set for a mob the natural spawner put on the surface; the spawner counts

@@ -131,7 +131,7 @@ func vanillaPlaceState(pl *Placement) (uint32, bool) {
 			return sapling, true
 		}
 	}
-	if s, ok := p.s.game.blocks[name].(PlacementStater); ok {
+	if s, ok := p.s.game.blocks.Get()[name].(PlacementStater); ok {
 		return s.PlacementState(pl)
 	}
 	if flowerBeds[name] {

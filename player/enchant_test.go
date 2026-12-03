@@ -192,7 +192,7 @@ func TestAddRules(t *testing.T) {
 // TestEditEnchantment changes a default while running.
 func TestEditEnchantment(t *testing.T) {
 	p := enchantPlayer(t)
-	if !p.s.EditEnchantment(EnchantSharpness, func(e *Enchantment) { e.MaxLevel = 9 }) {
+	if !p.s.EditEnchantment(nil, EnchantSharpness, func(e *Enchantment) { e.MaxLevel = 9 }) {
 		t.Fatal("not found")
 	}
 	if e, _ := p.s.Enchantment(EnchantSharpness); e.MaxLevel != 9 {
@@ -503,11 +503,11 @@ func TestRemoved(t *testing.T) {
 	if !g.itemHas(cursed, worn) {
 		t.Fatal("binding does nothing")
 	}
-	p.s.RemoveEnchantment(enchantBinding)
+	p.s.RemoveEnchantment(nil, enchantBinding)
 	if g.itemHas(cursed, worn) {
 		t.Fatal("removed binding still counts")
 	}
-	p.s.RemoveEnchantment(EnchantSharpness)
+	p.s.RemoveEnchantment(nil, EnchantSharpness)
 	for seed := range uint32(100) {
 		l := g.drawEnchants(newMT(seed), "minecraft:diamond_sword", 30, 0, false)
 		for _, list := range l.lists {
@@ -570,14 +570,14 @@ func TestRequire(t *testing.T) {
 func TestLiveRules(t *testing.T) {
 	p := enchantPlayer(t)
 	g := p.s.game
-	p.s.SetItemEnchantable("minecraft:stick", 16, 10)
+	p.s.SetItemEnchantable(nil, "minecraft:stick", 16, 10)
 	if g.rules().items["minecraft:stick"].Value != 10 {
 		t.Fatal("not set")
 	}
 	if l := g.drawEnchants(newMT(1), "minecraft:stick", 30, 0, false); len(l.lists[0])+len(l.lists[1])+len(l.lists[2]) == 0 {
 		t.Fatal("a stick draws nothing")
 	}
-	p.s.SetEnchantMaterial("minecraft:emerald")
+	p.s.SetEnchantMaterial(nil, "minecraft:emerald")
 	if !p.mayPlace(slotRef{kind: protocol.ContainerEnchantingMaterial}, ItemStack{Name: "minecraft:emerald", Count: 1}) {
 		t.Fatal("emerald refused")
 	}

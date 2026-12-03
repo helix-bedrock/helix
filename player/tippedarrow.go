@@ -58,7 +58,7 @@ func (t *Projectile) arrowEffectsOn(target effectTaker, effects []ActiveEffect) 
 	g := t.s.game
 	_, player := target.(*Player)
 	for _, eff := range effects {
-		def, known := g.effects[eff.ID]
+		def, known := g.effects.Get()[eff.ID]
 		if !known {
 			continue
 		}

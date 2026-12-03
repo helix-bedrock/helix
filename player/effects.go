@@ -36,7 +36,7 @@ func (p *Player) AddEffect(id, amplifier, duration int32) {
 // Effects are kept in ID order, as BDS keeps them in a vector by ID. Runs: the player's
 // region.
 func (p *Player) GiveEffect(e ActiveEffect) {
-	def, ok := p.s.game.effects[e.ID]
+	def, ok := p.s.game.effects.Get()[e.ID]
 	if ok && def.Instant {
 		if def.Apply != nil {
 			def.Apply(p, e.Amplifier, 1)
@@ -74,7 +74,7 @@ func (p *Player) effectChanged(e ActiveEffect, op byte, def *Effect, known bool)
 // potion right on the player), without giving the effect. False if id is not an instant
 // effect. Runs: the player's region.
 func (p *Player) ApplyInstantEffect(id, amplifier int32, scale float32) bool {
-	def, ok := p.s.game.effects[id]
+	def, ok := p.s.game.effects.Get()[id]
 	if !ok || !def.Instant || def.Apply == nil {
 		return false
 	}
@@ -103,7 +103,7 @@ func (p *Player) ClearEffects() {
 // Removed hook.
 func (p *Player) effectGone(id int32) {
 	p.send(&packet.MobEffect{EntityRuntimeID: p.runtimeID, Operation: packet.MobEffectRemove, EffectType: id, Tick: p.tick()})
-	if e, ok := p.s.game.effects[id]; ok && e.Removed != nil {
+	if e, ok := p.s.game.effects.Get()[id]; ok && e.Removed != nil {
 		e.Removed(p)
 	}
 	p.applyEffectModifiers()
@@ -117,10 +117,13 @@ func (p *Player) effectGone(id int32) {
 // of a kept effect coming back only when its level differs, as BDS's effect system.
 // Runs: the player's region, once per tick.
 func (p *Player) tickEffects() {
+	if now := p.s.game.effects.Table(); now != p.effectTable {
+		p.effectsRedefined(p.effectTable, now)
+	}
 	for i := 0; i < len(p.effects); {
 		id := p.effects[i].ID
 		left := p.effects[i].Left()
-		if def, ok := p.s.game.effects[id]; ok && def.Tick != nil {
+		if def, ok := p.s.game.effects.Get()[id]; ok && def.Tick != nil {
 			def.Tick(p, p.effects[i].Amplifier, left)
 		}
 		// A Tick may have killed the player and cleared its effects.
@@ -132,10 +135,34 @@ func (p *Player) tickEffects() {
 			p.RemoveEffect(id)
 			continue
 		case effect.Restored:
-			def, ok := p.s.game.effects[id]
+			def, ok := p.s.game.effects.Get()[id]
 			p.effectChanged(p.effects[i], packet.MobEffectModify, def, ok)
 		}
 		i++
+	}
+}
+
+// effectsRedefined makes the player's effects what they are now, after a plugin that changed
+// some was turned on or off: one that changed is taken off as it was and put on as it is, and
+// one that is no more goes. Runs: the player's region.
+func (p *Player) effectsRedefined(old, now *map[int32]*Effect) {
+	p.effectTable = now
+	if old == nil || len(p.effects) == 0 {
+		return
+	}
+	for _, e := range p.Effects() {
+		was, is := (*old)[e.ID], (*now)[e.ID]
+		if was == nil || sameEntry(was, is) {
+			continue
+		}
+		if was.Removed != nil {
+			was.Removed(p)
+		}
+		if is == nil {
+			p.RemoveEffect(e.ID)
+			continue
+		}
+		p.effectChanged(e, packet.MobEffectModify, is, true)
 	}
 }
 
@@ -143,7 +170,7 @@ func (p *Player) tickEffects() {
 // BDS's code), before death takes them away.
 func (p *Player) effectsDied() {
 	for _, e := range p.Effects() {
-		if def, ok := p.s.game.effects[e.ID]; ok && def.Died != nil {
+		if def, ok := p.s.game.effects.Get()[e.ID]; ok && def.Died != nil {
 			def.Died(p, e.Amplifier)
 		}
 	}
@@ -153,7 +180,7 @@ func (p *Player) effectsDied() {
 // BDS's code).
 func (p *Player) effectsHurt(src DamageSource) {
 	for _, e := range p.Effects() {
-		if def, ok := p.s.game.effects[e.ID]; ok && def.Hurt != nil {
+		if def, ok := p.s.game.effects.Get()[e.ID]; ok && def.Hurt != nil {
 			def.Hurt(p, e.Amplifier, src)
 		}
 	}
@@ -212,7 +239,7 @@ func (p *Player) sumEffectModifiers() modifierSums {
 		m.mulTotal[i], m.maxMulTotal[i] = 1, 1
 	}
 	for _, e := range p.effects {
-		def, ok := p.s.game.effects[e.ID]
+		def, ok := p.s.game.effects.Get()[e.ID]
 		if !ok {
 			continue
 		}
@@ -315,7 +342,7 @@ func (p *Player) sendEffects() {
 // "minecraft:" prefix. Runs: anywhere.
 func (s *Host) EffectNamed(name string) (Effect, bool) {
 	name = strings.TrimPrefix(name, "minecraft:")
-	for _, e := range s.game.effects {
+	for _, e := range s.game.effects.Get() {
 		if e.Name == name {
 			return *e, true
 		}

@@ -446,7 +446,7 @@ func (g *gameplay) drawEnchants(m *mt19937, item string, cost, bonus int32, trea
 // enchantPool is what a draw can pick from at power.
 func (g *gameplay) enchantPool(slot uint32, power int32, treasure bool) []drawEntry {
 	var pool []drawEntry
-	for _, e := range g.enchants.Load().order {
+	for _, e := range enchantOrder(g.enchants.Get()) {
 		if e.Disabled || slot != allSlots && slot&e.Slots == 0 && slot&e.SecondarySlots == 0 {
 			continue
 		}

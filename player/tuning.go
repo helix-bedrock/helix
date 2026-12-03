@@ -2,7 +2,10 @@ package player
 
 import (
 	"math"
+	"sync"
+	"sync/atomic"
 
+	"github.com/helix-bedrock/helix/plugin"
 	"github.com/helix-bedrock/helix/registry"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
@@ -286,7 +289,7 @@ func (s *Setup) SetTuning(t Tune, v float32) error {
 		return registry.ErrFrozen
 	}
 	if tunable(t, v) {
-		s.h.game.tuning[t] = v
+		s.h.game.tuning.Set(s.by(), t, func(table *tuneTable) { table[t] = v })
 	}
 	return nil
 }
@@ -296,7 +299,45 @@ func (s *Setup) Tuning(t Tune) float32 {
 	if !t.valid() {
 		return 0
 	}
-	return s.h.game.tuning[t]
+	return s.h.game.tuning.Load()[t]
+}
+
+// serverTuning is the values the server has over the defaults.
+type serverTuning struct {
+	set    [tuneCount]bool
+	values tuneTable
+}
+
+// tuningOver makes what players without their own values use: the server's values over the
+// defaults, made again whenever one of the two changes.
+type tuningOver struct {
+	defaults *plugin.Changes[tuneTable]
+	server   *plugin.Changes[serverTuning]
+	mu       sync.Mutex
+	now      atomic.Pointer[tuneTable]
+}
+
+// newTuningOver returns the values to use; changes to either table reach it.
+func newTuningOver(defaults *plugin.Changes[tuneTable]) *tuningOver {
+	o := &tuningOver{defaults: defaults, server: plugin.Value(serverTuning{})}
+	o.defaults.OnSwap(func(_, _ *tuneTable) { o.update() })
+	o.server.OnSwap(func(_, _ *serverTuning) { o.update() })
+	o.server.Run()
+	o.update()
+	return o
+}
+
+// update makes the values again. The lock keeps the last one made the newest.
+func (o *tuningOver) update() {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	next, server := o.defaults.Get(), o.server.Load()
+	for t, set := range server.set {
+		if set {
+			next[t] = server.values[t]
+		}
+	}
+	o.now.Store(&next)
 }
 
 // Tuning returns the server's value of t, what players without their own use. Runs:
@@ -305,48 +346,40 @@ func (s *Host) Tuning(t Tune) float32 {
 	if !t.valid() {
 		return 0
 	}
-	if live := s.tuning.Load(); live != nil {
-		return live[t]
+	if s.tuning != nil {
+		return s.tuning.now.Load()[t]
 	}
 	return tuneSpecs[t].vanilla
 }
 
 // SetTuning changes t for every player without its own value, at once; false if t is
-// not a Tune or v is not a finite number. Runs: anywhere.
-func (s *Host) SetTuning(t Tune, v float32) bool {
+// not a Tune or v is not a finite number. by is the plugin that asks, nil for the server: a
+// plugin's values go when it is disabled. Runs: anywhere.
+func (s *Host) SetTuning(by *plugin.Owner, t Tune, v float32) bool {
 	if !tunable(t, v) {
 		return false
 	}
-	s.swapTuning(func(table *tuneTable) { table[t] = v })
-	return true
+	return s.tuning.server.Change(by, func(*serverTuning) []plugin.Edit[serverTuning] {
+		return []plugin.Edit[serverTuning]{{Key: t, Apply: func(o *serverTuning) { o.set[t], o.values[t] = true, v }}}
+	})
 }
 
-// ClearTuning puts t back to its default. Runs: anywhere.
-func (s *Host) ClearTuning(t Tune) {
+// ClearTuning puts t back to its default. by is as for SetTuning. Runs: anywhere.
+func (s *Host) ClearTuning(by *plugin.Owner, t Tune) {
 	if t.valid() {
-		s.swapTuning(func(table *tuneTable) { table[t] = s.game.tuning[t] })
+		s.tuning.server.Set(by, t, func(o *serverTuning) { o.set[t] = false })
 	}
 }
 
-// ClearAllTuning puts every Tune back to its default. Runs: anywhere.
-func (s *Host) ClearAllTuning() {
-	s.swapTuning(func(table *tuneTable) { *table = s.game.tuning })
-}
-
-// swapTuning publishes a changed copy of the live table, so every player's read in
-// a tick is one load and no lock.
-func (s *Host) swapTuning(change func(*tuneTable)) {
-	for {
-		old := s.tuning.Load()
-		next := s.game.tuning
-		if old != nil {
-			next = *old
+// ClearAllTuning puts every Tune back to its default. by is as for SetTuning. Runs: anywhere.
+func (s *Host) ClearAllTuning(by *plugin.Owner) {
+	s.tuning.server.Change(by, func(*serverTuning) []plugin.Edit[serverTuning] {
+		edits := make([]plugin.Edit[serverTuning], tuneCount)
+		for t := range tuneCount {
+			edits[t] = plugin.Edit[serverTuning]{Key: t, Apply: func(o *serverTuning) { o.set[t] = false }}
 		}
-		change(&next)
-		if s.tuning.CompareAndSwap(old, &next) {
-			return
-		}
-	}
+		return edits
+	})
 }
 
 // playerTuning is the values a player has of its own.

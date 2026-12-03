@@ -215,7 +215,7 @@ type Host struct {
 	// globalTicks counts the global owner's ticks, for saving maps.
 	globalTicks uint64
 	// tuning is the live value of every Tune.
-	tuning atomic.Pointer[tuneTable]
+	tuning *tuningOver
 	wg     sync.WaitGroup
 }
 
@@ -229,9 +229,6 @@ func NewHost(conf HostConfig, setup *Setup) (*Host, error) {
 	t, err := loadHostTables(conf.Registry)
 	if err != nil {
 		return nil, err
-	}
-	for name, rule := range g.dropRules {
-		t.drops.Set(name, rule)
 	}
 	if conf.Redstone == nil {
 		conf.Redstone = circuit.NewSettings(circuit.DefaultConfig())
@@ -284,7 +281,8 @@ func NewHost(conf HostConfig, setup *Setup) (*Host, error) {
 	setup.h.owners.OnChange(g.refreshPlugins)
 	h.setUpMobs()
 	h.difficulty.Store(conf.Level.Difficulty)
-	h.ClearAllTuning()
+	h.tuning = newTuningOver(g.tuning)
+	setup.h.owners.OnChange(h.tuning.server.Refresh)
 	h.hookDimensions()
 	h.global.run(func() { h.global.tick = h.globalTick })
 	return h, nil

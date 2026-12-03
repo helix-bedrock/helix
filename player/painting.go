@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix/plugin"
 	"github.com/helix-bedrock/helix/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
@@ -78,28 +79,33 @@ var vanillaMotives = [...]Motive{
 	{"tides", 48, 48, true}, {"sunflowers", 48, 48, true}, {"dennis", 48, 48, true},
 }
 
+// motiveList is the motives paintings can show.
+type motiveList struct{ List []Motive }
+
 // SetMotives replaces the motives paintings can show, in the order placing draws from. Saved
 // paintings with a motive no longer listed show the first one.
 func (s *Setup) SetMotives(motives []Motive) error {
 	if s.h.frozen {
 		return registry.ErrFrozen
 	}
-	s.h.game.motives = slices.Clone(motives)
+	s.h.game.motives.Change(s.by(), func(cur *motiveList) []plugin.Edit[motiveList] {
+		return plugin.Diff("motives", cur, &motiveList{List: motives})
+	})
 	return nil
 }
 
 // Motives returns the motives paintings can show.
-func (s *Host) Motives() []Motive { return slices.Clone(s.game.motives) }
+func (s *Host) Motives() []Motive { return slices.Clone(s.game.motives.Get().List) }
 
 // motive finds a motive by name, else the first (BDS falls back to Kebab).
 func (s *Host) motive(name string) Motive {
-	for _, m := range s.game.motives {
+	for _, m := range s.game.motives.Get().List {
 		if m.Name == name {
 			return m
 		}
 	}
-	if len(s.game.motives) > 0 {
-		return s.game.motives[0]
+	if list := s.game.motives.Get().List; len(list) > 0 {
+		return list[0]
 	}
 	return vanillaMotives[0]
 }
@@ -280,7 +286,7 @@ func (s *Host) paintingFits(r *world.Region, wall cube.Pos, pos mgl32.Vec3, dir 
 func (s *Host) pickMotive(r *world.Region, wall cube.Pos, dir int32, near *[]*world.Entity) (Motive, bool) {
 	var fit []Motive
 	best := int32(0)
-	for _, m := range s.game.motives {
+	for _, m := range s.game.motives.Get().List {
 		if !m.Placeable {
 			continue
 		}

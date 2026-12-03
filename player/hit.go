@@ -204,7 +204,7 @@ func (h *Hit) addBonuses(v float32) float32 {
 		switch b.Kind {
 		case PartAttackEffect:
 			if a := h.Source.Attacker; a != nil {
-				if e, ok := a.s.game.effects[b.ID]; ok && e.Attack != nil {
+				if e, ok := a.s.game.effects.Get()[b.ID]; ok && e.Attack != nil {
 					v += (e.Attack(b.Level, v) - v) * s
 				}
 			}
@@ -239,7 +239,7 @@ func (h *Hit) reduce(v float32) float32 {
 				v = h.afterProtection(v)
 			}
 		case PartResistEffect:
-			if e, ok := h.Target.s.game.effects[r.ID]; ok && e.Resist != nil {
+			if e, ok := h.Target.s.game.effects.Get()[r.ID]; ok && e.Resist != nil {
 				v += (e.Resist(r.Level, v) - v) * s
 			}
 		case PartCustom:
@@ -379,7 +379,7 @@ func vanillaHitParts(h *Hit) {
 	}
 	if resisted(cause) {
 		for _, a := range p.effects {
-			if e, ok := g.effects[a.ID]; ok && e.Resist != nil {
+			if e, ok := g.effects.Get()[a.ID]; ok && e.Resist != nil {
 				h.Reductions = append(h.Reductions, Part{Kind: PartResistEffect, ID: a.ID, Level: a.Amplifier, Slot: -1, Scale: 1})
 			}
 		}
@@ -439,7 +439,7 @@ func vanillaAttackParts(p *Player, target Living) *Hit {
 	})
 	for _, id := range [...]int32{EffectStrength, EffectWeakness} {
 		if amp, ok := p.Effect(id); ok {
-			if e, ok := g.effects[id]; ok && e.Attack != nil {
+			if e, ok := g.effects.Get()[id]; ok && e.Attack != nil {
 				h.Bonuses = append(h.Bonuses, Part{Kind: PartAttackEffect, ID: id, Level: amp, Slot: -1, Scale: 1})
 			}
 		}

@@ -3,6 +3,8 @@ package player
 import (
 	"math"
 	"testing"
+
+	"github.com/helix-bedrock/helix/plugin"
 )
 
 // tunedPlayer is a test player on a Host with vanilla's defaults, where one was set
@@ -10,9 +12,9 @@ import (
 func tunedPlayer(t *testing.T) *Player {
 	t.Helper()
 	p := testPlayer(t)
-	p.s.game = &gameplay{tuning: vanillaTuning(exhaustionValues{Jump: 0.2})}
-	p.s.game.tuning[TuneArmor] = 5
-	p.s.ClearAllTuning()
+	table := vanillaTuning(exhaustionValues{Jump: 0.2})
+	table[TuneArmor] = 5
+	p.s.tuning = newTuningOver(plugin.Value(table))
 	return p
 }
 
@@ -23,7 +25,7 @@ func TestTuningLevels(t *testing.T) {
 	if got := p.Tuning(TuneArmor); got != 5 {
 		t.Fatalf("default = %v", got)
 	}
-	p.s.SetTuning(TuneArmor, 7)
+	p.s.SetTuning(nil, TuneArmor, 7)
 	if got := p.Tuning(TuneArmor); got != 7 {
 		t.Errorf("server = %v", got)
 	}
@@ -36,7 +38,7 @@ func TestTuningLevels(t *testing.T) {
 	if got := p.Tuning(TuneArmor); got != 7 || p.HasTuning(TuneArmor) {
 		t.Errorf("player cleared = %v", got)
 	}
-	p.s.ClearTuning(TuneArmor)
+	p.s.ClearTuning(nil, TuneArmor)
 	if got := p.Tuning(TuneArmor); got != 5 {
 		t.Errorf("server cleared = %v", got)
 	}
@@ -46,8 +48,8 @@ func TestTuningLevels(t *testing.T) {
 	if p.Tuning(TuneArmor) != 5 || p.Tuning(TuneHurtTicks) != hurtTicks {
 		t.Error("clear all kept a value")
 	}
-	p.s.SetTuning(TuneExhaustJump, 9)
-	p.s.ClearAllTuning()
+	p.s.SetTuning(nil, TuneExhaustJump, 9)
+	p.s.ClearAllTuning(nil)
 	if got := p.Tuning(TuneExhaustJump); got != 0.2 {
 		t.Errorf("exhaustion from the player definition = %v", got)
 	}
@@ -57,7 +59,7 @@ func TestTuningLevels(t *testing.T) {
 func TestTuningRefused(t *testing.T) {
 	p := tunedPlayer(t)
 	for _, v := range []float32{float32(math.NaN()), float32(math.Inf(1))} {
-		if p.SetTuning(TuneArmor, v) || p.s.SetTuning(TuneArmor, v) {
+		if p.SetTuning(TuneArmor, v) || p.s.SetTuning(nil, TuneArmor, v) {
 			t.Errorf("%v was taken", v)
 		}
 	}
@@ -65,15 +67,15 @@ func TestTuningRefused(t *testing.T) {
 		t.Error("an unknown Tune was taken")
 	}
 	p.ClearTuning(tuneCount)
-	p.s.ClearTuning(-1)
+	p.s.ClearTuning(nil, -1)
 }
 
 // TestTuningChangesDamage checks armour numbers reach the sum, and that the player's
 // own takes away what it wears.
 func TestTuningChangesDamage(t *testing.T) {
 	p := testPlayer(t)
-	p.s.game = &gameplay{tuning: vanillaTuning(exhaustionValues{}), combat: &combatTable{}}
-	p.s.ClearAllTuning()
+	p.s.game = &gameplay{combat: &combatTable{}}
+	p.s.tuning = newTuningOver(plugin.Value(vanillaTuning(exhaustionValues{})))
 	afterArmor := func() float32 {
 		h := NewHit(p, 10, DamageSource{Cause: DamageEntityAttack})
 		vanillaHitParts(h)

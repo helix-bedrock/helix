@@ -1,9 +1,7 @@
 package player
 
 import (
-	"maps"
 	"slices"
-	"sync/atomic"
 
 	"github.com/helix-bedrock/entity/state"
 	"github.com/helix-bedrock/helix/mob"
@@ -173,13 +171,12 @@ type gameplay struct {
 	sys    Systems
 	// itemLifetime is how many ticks old items vanish at.
 	itemLifetime *plugin.Changes[int32]
-	// enchants is swapped whole when a plugin changes an enchantment while running.
-	enchants atomic.Pointer[enchantTable]
-	// enchantRules is what enchanting reads about items and blocks, swapped whole too.
-	enchantRules atomic.Pointer[enchanting]
-	effects      map[int32]*Effect
-	potions      map[int32]*Potion
-	blocks       map[string]BlockBehaviour
+	enchants     *tableChanges[int16, Enchantment]
+	// enchantRules is what enchanting reads about items and blocks.
+	enchantRules *plugin.Changes[enchanting]
+	effects      *tableChanges[int32, Effect]
+	potions      *tableChanges[int32, Potion]
+	blocks       *plugin.Changes[map[string]BlockBehaviour]
 	mining       *mining
 	// durability, replaceables and notReplacedBy are helix-data's
 	// bds/break_place.json.
@@ -204,9 +201,9 @@ type gameplay struct {
 	swing          map[string]swingSounds
 	attackCooldown map[string]attackCooldown
 	// tuning is the default of every Tune, which clearing goes back to.
-	tuning tuneTable
+	tuning *plugin.Changes[tuneTable]
 	// breathable is every player's minecraft:breathable.
-	breathable state.BreathableConfig
+	breathable *plugin.Changes[state.BreathableConfig]
 	// shoulderRules are every player's minecraft:rideable: the shoulder seats.
 	shoulderRules ride.Rules
 	// The events of using items, hitting and being hurt.
@@ -255,15 +252,15 @@ type gameplay struct {
 	craftRepairEv    listeners[CraftRepairEvent]
 	blockFallEv      listeners[BlockFallEvent]
 	// banners is what banners and looms read.
-	banners *BannerTable
+	banners *plugin.Changes[BannerTable]
 	// motives are the paintings there are, in BDS's order.
-	motives      []Motive
+	motives      *plugin.Changes[motiveList]
 	chestPairEv  listeners[ChestPairEvent]
 	chestSpillEv listeners[ChestSpillEvent]
 	dropsEv      listeners[BlockDropsEvent]
 	xpEv         listeners[ExperienceEvent]
 	// dropRules replace blocks' drop rules; a nil rule drops nothing.
-	dropRules map[string]loot.Rule
+	dropRules *plugin.Changes[map[string]loot.Rule]
 }
 
 // gameState is the gameplay part of the Setup while it is open.
@@ -273,17 +270,17 @@ type gameState struct {
 	draft *systemsDraft
 	// itemLifetime is how many ticks old items vanish at.
 	itemLifetime *plugin.Changes[int32]
-	enchants     map[int16]*Enchantment
-	// enchanting is what enchanting reads about items and blocks.
-	enchanting *enchanting
+	enchants     *tableChanges[int16, Enchantment]
+	// enchantRules is what enchanting reads about items and blocks.
+	enchantRules *plugin.Changes[enchanting]
 	// The events of enchanting tables, anvils and grindstones.
 	enchantOptionsEv listeners[EnchantOptionsEvent]
 	enchantEv        listeners[EnchantEvent]
 	anvilEv          listeners[AnvilEvent]
 	grindstoneEv     listeners[GrindstoneEvent]
-	effects          map[int32]*Effect
-	potions          map[int32]*Potion
-	blocks           map[string]BlockBehaviour
+	effects          *tableChanges[int32, Effect]
+	potions          *tableChanges[int32, Potion]
+	blocks           *plugin.Changes[map[string]BlockBehaviour]
 	breakEv          listeners[BlockBreakEvent]
 	placeEv          listeners[BlockPlaceEvent]
 	useEv            listeners[BlockUseEvent]
@@ -327,19 +324,19 @@ type gameState struct {
 	craftRepairEv    listeners[CraftRepairEvent]
 	blockFallEv      listeners[BlockFallEvent]
 	// banners is what banners and looms read.
-	banners *BannerTable
+	banners *plugin.Changes[BannerTable]
 	// motives are the paintings there are, in BDS's order.
-	motives      []Motive
+	motives      *plugin.Changes[motiveList]
 	chestPairEv  listeners[ChestPairEvent]
 	chestSpillEv listeners[ChestSpillEvent]
 	dropsEv      listeners[BlockDropsEvent]
 	xpEv         listeners[ExperienceEvent]
 	// dropRules replace blocks' drop rules; a nil rule drops nothing.
-	dropRules map[string]loot.Rule
+	dropRules *plugin.Changes[map[string]loot.Rule]
 	// tuning is the default of every Tune.
-	tuning tuneTable
+	tuning *plugin.Changes[tuneTable]
 	// breathable is every player's minecraft:breathable.
-	breathable state.BreathableConfig
+	breathable *plugin.Changes[state.BreathableConfig]
 	// shoulderRules are every player's minecraft:rideable.
 	shoulderRules ride.Rules
 	// out is the gameplay freeze fills; vanilla's steps read its tables,
@@ -348,7 +345,7 @@ type gameState struct {
 }
 
 func newGameState() *gameState {
-	return &gameState{itemLifetime: plugin.Value[int32](itemLifetime), enchanting: newEnchanting(), enchants: map[int16]*Enchantment{}, effects: map[int32]*Effect{}, potions: map[int32]*Potion{}, blocks: map[string]BlockBehaviour{nameTNT: tntBlock{}, nameRespawnAnchor: &respawnAnchorBlock{}}, dropRules: map[string]loot.Rule{}, tuning: vanillaTuning(exhaustionValues{}), motives: slices.Clone(vanillaMotives[:]), out: &gameplay{}}
+	return &gameState{itemLifetime: plugin.Value[int32](itemLifetime), enchantRules: rulesChanges(newEnchanting()), enchants: plugin.Map[int16, *Enchantment](nil), effects: plugin.Map[int32, *Effect](nil), potions: plugin.Map[int32, *Potion](nil), blocks: plugin.Map(map[string]BlockBehaviour{nameTNT: tntBlock{}, nameRespawnAnchor: &respawnAnchorBlock{}}), dropRules: plugin.Map[string, loot.Rule](nil), breathable: plugin.Value(state.BreathableConfig{}), tuning: plugin.Value(vanillaTuning(exhaustionValues{})), motives: plugin.Value(motiveList{List: slices.Clone(vanillaMotives[:])}), out: &gameplay{}}
 }
 
 // RegisterEnchantment adds an enchantment or replaces the one with its ID.
@@ -356,18 +353,29 @@ func (s *Setup) RegisterEnchantment(e Enchantment) error {
 	if s.h.frozen {
 		return registry.ErrFrozen
 	}
-	if old, ok := s.h.game.enchants[e.ID]; ok {
+	if old, ok := s.Enchantment(e.ID); ok {
 		s.h.log.Info("enchantment replaced", "name", e.Name, "was", old.Name, "by", s.owner)
 	}
-	s.h.game.enchants[e.ID] = &e
+	setEntry(s.h.game.enchants, s.by(), e.ID, e)
 	return nil
 }
 
-// Enchantment returns the registered enchantment with id, to change its
-// fields in place.
-func (s *Setup) Enchantment(id int16) (*Enchantment, bool) {
-	e, ok := s.h.game.enchants[id]
-	return e, ok && !s.h.frozen
+// Enchantment returns the registered enchantment with id as it is so far.
+func (s *Setup) Enchantment(id int16) (Enchantment, bool) {
+	e, ok := s.h.game.enchants.Get()[id]
+	if !ok {
+		return Enchantment{}, false
+	}
+	return *e, true
+}
+
+// EditEnchantment changes the registered enchantment with id, false if there is none. fn gets
+// a copy to change, whose functions it may wrap.
+func (s *Setup) EditEnchantment(id int16, fn func(e *Enchantment)) bool {
+	if s.h.frozen {
+		return false
+	}
+	return editEntry(s.h.game.enchants, s.by(), id, func(e *Enchantment) { fn(e); e.ID = id }, enchantOver)
 }
 
 // RegisterEffect adds an effect or replaces the one with its ID.
@@ -375,18 +383,29 @@ func (s *Setup) RegisterEffect(e Effect) error {
 	if s.h.frozen {
 		return registry.ErrFrozen
 	}
-	if old, ok := s.h.game.effects[e.ID]; ok {
+	if old, ok := s.Effect(e.ID); ok {
 		s.h.log.Info("effect replaced", "name", e.Name, "was", old.Name, "by", s.owner)
 	}
-	s.h.game.effects[e.ID] = &e
+	setEntry(s.h.game.effects, s.by(), e.ID, e)
 	return nil
 }
 
-// Effect returns the registered effect with id, to change its fields in
-// place.
-func (s *Setup) Effect(id int32) (*Effect, bool) {
-	e, ok := s.h.game.effects[id]
-	return e, ok && !s.h.frozen
+// Effect returns the registered effect with id as it is so far.
+func (s *Setup) Effect(id int32) (Effect, bool) {
+	e, ok := s.h.game.effects.Get()[id]
+	if !ok {
+		return Effect{}, false
+	}
+	return *e, true
+}
+
+// EditEffect changes the registered effect with id, false if there is none. fn gets a copy to
+// change, whose functions it may wrap.
+func (s *Setup) EditEffect(id int32, fn func(e *Effect)) bool {
+	if s.h.frozen {
+		return false
+	}
+	return editEntry(s.h.game.effects, s.by(), id, func(e *Effect) { fn(e); e.ID = id }, effectOver)
 }
 
 // SetBlockBehaviour sets what the block type name does, replacing its
@@ -395,7 +414,7 @@ func (s *Setup) SetBlockBehaviour(name string, b BlockBehaviour) error {
 	if s.h.frozen {
 		return registry.ErrFrozen
 	}
-	s.h.game.blocks[name] = b
+	s.h.game.blocks.Set(s.by(), name, func(m *map[string]BlockBehaviour) { (*m)[name] = b })
 	return nil
 }
 
@@ -460,7 +479,7 @@ func (g *gameplay) changes() []interface {
 	return []interface {
 		Run()
 		Refresh()
-	}{g.itemLifetime}
+	}{g.itemLifetime, g.tuning, g.enchants, g.enchantRules, g.effects, g.potions, g.blocks, g.dropRules, g.breathable, g.banners, g.motives}
 }
 
 // refreshEvents makes every event call the plugins enabled now.
@@ -561,8 +580,12 @@ func vanillaGameplay(s *Setup) error {
 	if err != nil {
 		return err
 	}
-	s.h.game.tuning = vanillaTuning(ex)
-	if s.h.game.breathable, err = vanillaBreathable(); err != nil {
+	s.h.game.tuning = plugin.Value(vanillaTuning(ex))
+	breathable, err := vanillaBreathable()
+	if err != nil {
+		return err
+	}
+	if err := s.SetBreathable(breathable); err != nil {
 		return err
 	}
 	if s.h.game.shoulderRules, err = vanillaShoulderRules(); err != nil {
@@ -599,12 +622,9 @@ func (s *Setup) freezeGameplay() (*gameplay, error) {
 	}
 	gs := s.h.game
 	gs.commitSystems()
-	if gs.banners == nil {
-		if gs.banners, err = vanillaBanners(); err != nil {
-			return nil, err
-		}
+	if err := gs.loadBanners(); err != nil {
+		return nil, err
 	}
-	gs.banners.index()
 	g := gs.out
 	*g = gameplay{
 		tuning:           gs.tuning,
@@ -617,9 +637,11 @@ func (s *Setup) freezeGameplay() (*gameplay, error) {
 		attackCooldown:   spears.cooldown,
 		sys:              gs.sys,
 		itemLifetime:     gs.itemLifetime,
-		effects:          maps.Clone(gs.effects),
-		potions:          maps.Clone(gs.potions),
-		blocks:           maps.Clone(gs.blocks),
+		enchants:         gs.enchants,
+		enchantRules:     gs.enchantRules,
+		effects:          gs.effects,
+		potions:          gs.potions,
+		blocks:           gs.blocks,
 		mining:           m,
 		durability:       durabilityTable(bp),
 		fireResistant:    set(flags.FireResistant),
@@ -627,8 +649,8 @@ func (s *Setup) freezeGameplay() (*gameplay, error) {
 		notReplacedBy:    map[string]map[string]bool{},
 		placement:        placement,
 		banners:          gs.banners,
-		motives:          slices.Clone(gs.motives),
-		dropRules:        maps.Clone(gs.dropRules),
+		motives:          gs.motives,
+		dropRules:        gs.dropRules,
 		itemUseEv:        gs.itemUseEv,
 		itemEatEv:        gs.itemEatEv,
 		hitEv:            gs.hitEv,
@@ -676,8 +698,6 @@ func (s *Setup) freezeGameplay() (*gameplay, error) {
 		anvilEv:          gs.anvilEv,
 		grindstoneEv:     gs.grindstoneEv,
 	}
-	g.enchants.Store(newEnchantTable(gs.enchants))
-	g.enchantRules.Store(gs.enchanting)
 	for name, by := range bp.NotReplacedBy {
 		g.notReplacedBy[name] = set(by)
 	}

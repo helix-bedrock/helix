@@ -5,6 +5,8 @@ import (
 	"math"
 
 	"github.com/helix-bedrock/helix-data/data"
+	"github.com/helix-bedrock/helix/plugin"
+	"github.com/helix-bedrock/helix/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
@@ -64,8 +66,7 @@ type BannerPattern struct {
 
 // BannerTable is what banners and looms read: BDS 1.26.60's patterns in its order, how
 // many patterns one banner holds, the dyes with their colour and the banner pattern
-// items with their type. Change it in Setup through [Setup.Banners]; it is shared once
-// the Host runs, so it must not change after.
+// items with their type. Change it in Setup through [Setup.EditBanners].
 type BannerTable struct {
 	MaxPatterns  int
 	Patterns     []BannerPattern
@@ -109,17 +110,47 @@ func (t *BannerTable) Pattern(id string) (BannerPattern, bool) {
 	return t.Patterns[i], true
 }
 
-// Banners returns the banner table to change before the Host is made. Runs: Setup only.
+// Banners returns the banner table as it is so far. Runs: Setup only.
 func (s *Setup) Banners() (*BannerTable, error) {
-	g := s.h.game
-	if g.banners == nil {
-		t, err := vanillaBanners()
-		if err != nil {
-			return nil, err
-		}
-		g.banners = t
+	if err := s.h.game.loadBanners(); err != nil {
+		return nil, err
 	}
-	return g.banners, nil
+	t := plugin.Copy(*s.h.game.banners.Load())
+	return &t, nil
+}
+
+// EditBanners changes the banner table: fn gets a copy to change. Runs: Setup only.
+func (s *Setup) EditBanners(fn func(t *BannerTable)) error {
+	if s.h.frozen {
+		return registry.ErrFrozen
+	}
+	if err := s.h.game.loadBanners(); err != nil {
+		return err
+	}
+	s.h.game.banners.Change(s.by(), func(cur *BannerTable) []plugin.Edit[BannerTable] {
+		next := plugin.Copy(*cur)
+		fn(&next)
+		edits := plugin.Diff("banners", cur, &next)
+		for i, e := range edits {
+			edits[i].Apply = func(t *BannerTable) { e.Apply(t); t.index() }
+		}
+		return edits
+	})
+	return nil
+}
+
+// loadBanners reads vanilla's table the first time it is asked for.
+func (g *gameState) loadBanners() error {
+	if g.banners != nil {
+		return nil
+	}
+	t, err := vanillaBanners()
+	if err != nil {
+		return err
+	}
+	t.index()
+	g.banners = plugin.Value(*t)
+	return nil
 }
 
 // bannerEntity is a banner's block entity (type 28 in BDS).
@@ -269,7 +300,7 @@ func (s *Host) banners() *BannerTable {
 	if s.game == nil || s.game.banners == nil {
 		return noBanners
 	}
-	return s.game.banners
+	return s.game.banners.Load()
 }
 
 // bannerDrops gives a dropped banner what its block entity holds.

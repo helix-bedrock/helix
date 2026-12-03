@@ -1,6 +1,10 @@
 package player
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/helix-bedrock/helix/plugin"
+)
 
 // TestDropSlots checks what a death takes: vanishing items go without a drop,
 // items kept on death stay, the rest is thrown.
@@ -8,7 +12,7 @@ func TestDropSlots(t *testing.T) {
 	p := testPlayer(t)
 	var thrown []string
 	p.s.game = &gameplay{}
-	p.s.game.enchants.Store(newEnchantTable(map[int16]*Enchantment{enchantVanishing: {ID: enchantVanishing, VanishesOnDeath: true}}))
+	p.s.game.enchants = plugin.Map(map[int16]*Enchantment{enchantVanishing: {ID: enchantVanishing, VanishesOnDeath: true}})
 	p.s.game.sys.DropItem = func(_ *Player, s ItemStack, randomly bool) bool {
 		if !randomly {
 			t.Error("a death throws at random")

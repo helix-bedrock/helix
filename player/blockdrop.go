@@ -89,7 +89,7 @@ func (s *Setup) SetBlockDrops(block string, rule loot.Rule) error {
 	if s.h.frozen {
 		return registry.ErrFrozen
 	}
-	s.h.game.dropRules[block] = rule
+	s.h.game.dropRules.Set(s.by(), block, func(m *map[string]loot.Rule) { (*m)[block] = rule })
 	return nil
 }
 
@@ -140,10 +140,22 @@ func (p *Player) blockDrops(r *world.Region, pos cube.Pos, block uint32) ([]Bloc
 	return drops, xp
 }
 
+// rollDrops rolls what a block drops: by a plugin's rule, or else BDS's.
+func (s *Host) rollDrops(block string, c *loot.Context) loot.Result {
+	rule, ok := s.game.dropRules.Get()[block]
+	switch {
+	case !ok:
+		return s.drops.Roll(block, c)
+	case rule == nil:
+		return loot.Result{}
+	}
+	return rule(c)
+}
+
 // vanillaDrops is BDS's getResourceDrops, through its drop rule.
 func vanillaDrops(s *Host, block uint32, c *loot.Context) ([]ItemStack, int32) {
 	c.State = func(name string) (int32, bool) { return blockStateNumber(s.reg.Blocks.States(block), name) }
-	res := s.drops.Roll(s.reg.Blocks.Name(block), c)
+	res := s.rollDrops(s.reg.Blocks.Name(block), c)
 	items := make([]ItemStack, 0, len(res.Stacks))
 	for _, d := range res.Stacks {
 		if it, ok := s.dropStack(block, d); ok {

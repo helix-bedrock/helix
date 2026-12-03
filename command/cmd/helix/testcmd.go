@@ -170,7 +170,7 @@ func enchantTest(p *player.Player, args []string) string {
 		if errID != nil || errLevel != nil {
 			return "Use: max <enchantment id> <level>"
 		}
-		if !p.Host().EditEnchantment(int16(id), func(e *player.Enchantment) { e.MaxLevel = int32(level) }) { //nolint:gosec // a test command
+		if !p.Host().EditEnchantment(nil, int16(id), func(e *player.Enchantment) { e.MaxLevel = int32(level) }) { //nolint:gosec // a test command
 			return "No enchantment " + args[1]
 		}
 		return fmt.Sprintf("Enchantment %d now goes to level %d.", id, level)
@@ -188,7 +188,7 @@ func tuneTest(p *player.Player, args []string) string {
 		return "Your numbers cleared."
 	}
 	if len(args) == 1 && args[0] == "serverclear" {
-		host.ClearAllTuning()
+		host.ClearAllTuning(nil)
 		return "Server numbers cleared."
 	}
 	if len(args) == 2 && (args[0] == "clear" || args[0] == "serverclear") {
@@ -199,7 +199,7 @@ func tuneTest(p *player.Player, args []string) string {
 		if args[0] == "clear" {
 			p.ClearTuning(t)
 		} else {
-			host.ClearTuning(t)
+			host.ClearTuning(nil, t)
 		}
 		return fmt.Sprintf("%s is now %v.", t, p.Tuning(t))
 	}
@@ -219,7 +219,7 @@ func tuneTest(p *player.Player, args []string) string {
 		return "Not a number: " + args[1]
 	}
 	if server {
-		ok = host.SetTuning(t, float32(v))
+		ok = host.SetTuning(nil, t, float32(v))
 	} else {
 		ok = p.SetTuning(t, float32(v))
 	}

@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/helix-bedrock/helix-data/data"
+	"github.com/helix-bedrock/helix/plugin"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/world/cube"
@@ -128,7 +129,7 @@ func TestOffhandShown(t *testing.T) {
 // enough, not while swinging or on cooldown, and starts over when it comes down.
 func TestShieldRaise(t *testing.T) {
 	p := testPlayer(t)
-	p.s.game = &gameplay{tuning: vanillaTuning(exhaustionValues{})}
+	p.s.game = &gameplay{tuning: plugin.Value(vanillaTuning(exhaustionValues{}))}
 	p.s.game.sys.ShieldUp = vanillaShieldUp
 	p.attributes = DefaultAttributes()
 	p.inventory.offhand[0] = ItemStack{Name: itemShield, Count: 1, netID: 3}
@@ -192,7 +193,7 @@ func TestEquipRefused(t *testing.T) {
 	if vanillaEquipArmor(p, ItemStack{Name: "minecraft:skull", Count: 1}) {
 		t.Error("a head went on")
 	}
-	p.s.game.enchants.Store(newEnchantTable(map[int16]*Enchantment{enchantBinding: {ID: enchantBinding, StaysWorn: true}}))
+	p.s.game.enchants = plugin.Map(map[int16]*Enchantment{enchantBinding: {ID: enchantBinding, StaysWorn: true}})
 	cursed := ItemStack{Name: "minecraft:iron_helmet", Count: 1, Tag: map[string]any{"ench": []any{map[string]any{"id": enchantBinding, "lvl": int16(1)}}}}
 	p.inventory.armor[0] = cursed
 	if vanillaEquipArmor(p, ItemStack{Name: "minecraft:iron_helmet", Count: 1}) {

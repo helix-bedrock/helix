@@ -333,7 +333,7 @@ func (g *gameplay) replaceable(p *Player, r *world.Region, pos cube.Pos, b, bloc
 func (g *gameplay) replaceableIn(s *Host, r *world.Region, pos cube.Pos, b, block uint32) bool {
 	blocks := s.reg.Blocks
 	name := blocks.Name(b)
-	if rb, ok := g.blocks[name].(Replaceable); ok {
+	if rb, ok := g.blocks.Get()[name].(Replaceable); ok {
 		return rb.Replaceable(b)
 	}
 	if flowerBeds[name] && !g.replaceables[name] {

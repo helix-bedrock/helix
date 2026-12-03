@@ -5,12 +5,14 @@ import (
 	"fmt"
 	"math"
 	"math/rand/v2"
+	"reflect"
 	"strings"
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/state"
 	"github.com/helix-bedrock/helix-data/data"
+	"github.com/helix-bedrock/helix/plugin"
 	"github.com/helix-bedrock/helix/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
@@ -36,7 +38,9 @@ type breathState struct {
 	b *state.Breathable
 	// air and maxAir are the air data sent; flag is the breathing flag shown.
 	air, maxAir int16
-	flag        bool
+	// rules are the rules b was made with, which a plugin turned on or off may change.
+	rules *state.BreathableConfig
+	flag  bool
 	// loaded is the saved air, applied when the component is made.
 	loaded    int16
 	hasLoaded bool
@@ -46,8 +50,17 @@ type breathState struct {
 // and its settings (Config, SetConfig, kept until the player leaves). Runs: the player's
 // region.
 func (p *Player) Breathable() *state.Breathable {
+	rules := p.s.game.breathable.Table()
+	if p.breath.b != nil && p.breath.rules != rules {
+		// A player given settings of its own keeps them.
+		if p.breath.rules == nil || reflect.DeepEqual(p.breath.b.Config(), *p.breath.rules) {
+			p.breath.b.SetConfig(p.s.game.breathable.Get())
+		}
+		p.breath.rules = rules
+	}
 	if p.breath.b == nil {
-		p.breath.b = state.NewBreathable(p.s.game.breathable, nil)
+		p.breath.rules = rules
+		p.breath.b = state.NewBreathable(p.s.game.breathable.Get(), nil)
 		p.breath.air, p.breath.maxAir, p.breath.flag = p.breath.b.Air(), p.breath.b.MaxAir(), true
 		if p.breath.hasLoaded {
 			p.breath.b.SetAir(p.breath.loaded)
@@ -61,7 +74,9 @@ func (s *Setup) SetBreathable(c state.BreathableConfig) error {
 	if s.h.frozen {
 		return registry.ErrFrozen
 	}
-	s.h.game.breathable = c
+	s.h.game.breathable.Change(s.by(), func(cur *state.BreathableConfig) []plugin.Edit[state.BreathableConfig] {
+		return plugin.Diff("breathable", cur, &c)
+	})
 	return nil
 }
 

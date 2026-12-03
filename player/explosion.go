@@ -628,7 +628,7 @@ func (s *Host) takeBlocks(r *world.Region, e *Explosion, blocks []cube.Pos) []cu
 			drops = s.blastDrops(r, extra, radius, pos, drops)
 			r.SetBlock(pos, 1, air)
 		}
-		if hit, isHit := s.game.blocks[reg.Name(b)].(Exploded); isHit {
+		if hit, isHit := s.game.blocks.Get()[reg.Name(b)].(Exploded); isHit {
 			hit.Exploded(s, r, pos, b, e)
 		}
 		r.SetBlock(pos, 0, air)

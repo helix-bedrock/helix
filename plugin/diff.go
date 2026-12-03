@@ -44,52 +44,106 @@ func copyInside(v reflect.Value) {
 	}
 }
 
-// Diff is what turns the struct before into after: a change for each field that differs,
-// looking into structs. So two plugins that change different fields of one thing do not undo
-// each other. Keys hold id and the field.
+// Diff is what turns the struct before into after: a change for each exported field that
+// differs, looking into structs, each changed key of a map, and what was added at the end of a
+// list. So two plugins that change different parts of one thing do not undo each other. Keys
+// hold id and the field.
 func Diff[T any](id any, before, after *T) []Edit[T] {
-	var out []Edit[T]
-	diff(reflect.ValueOf(before).Elem(), reflect.ValueOf(after).Elem(), nil, func(path []int, v reflect.Value) {
-		out = append(out, Edit[T]{Key: fieldKey{id: id, path: fmt.Sprint(path)}, Apply: func(t *T) {
-			f := reflect.ValueOf(t).Elem()
-			for _, i := range path {
-				f = f.Field(i)
-			}
-			f.Set(v)
-		}})
-	})
-	return out
+	d := differ[T]{id: id}
+	d.value(reflect.ValueOf(before).Elem(), reflect.ValueOf(after).Elem(), nil)
+	return d.out
 }
 
 type fieldKey struct {
 	id   any
 	path string
+	// key is the key of a map.
+	key any
 }
 
-func diff(a, b reflect.Value, path []int, found func(path []int, v reflect.Value)) {
-	if a.Kind() == reflect.Struct && open(a.Type()) {
+type differ[T any] struct {
+	id  any
+	out []Edit[T]
+}
+
+// edit adds a change of the field at path. Without a key it replaces no earlier one.
+func (d *differ[T]) edit(path []int, key any, keyed bool, apply func(f reflect.Value)) {
+	e := Edit[T]{Apply: func(t *T) {
+		f := reflect.ValueOf(t).Elem()
+		for _, i := range path {
+			f = f.Field(i)
+		}
+		apply(f)
+	}}
+	if keyed {
+		e.Key = fieldKey{id: d.id, path: fmt.Sprint(path), key: key}
+	}
+	d.out = append(d.out, e)
+}
+
+func (d *differ[T]) value(a, b reflect.Value, path []int) {
+	switch {
+	case a.Kind() == reflect.Struct && exported(a.Type()):
 		for i := range a.NumField() {
-			diff(a.Field(i), b.Field(i), append(path[:len(path):len(path)], i), found)
+			if a.Type().Field(i).IsExported() {
+				d.value(a.Field(i), b.Field(i), append(path[:len(path):len(path)], i))
+			}
 		}
-		return
+	case same(a, b):
+	case a.Kind() == reflect.Map && !a.IsNil() && !b.IsNil():
+		d.mapped(a, b, path)
+	case a.Kind() == reflect.Slice && b.Len() > a.Len() && same(a, b.Slice(0, a.Len())):
+		added := hold(b.Slice(a.Len(), b.Len()))
+		d.edit(path, nil, false, func(f reflect.Value) {
+			out := reflect.MakeSlice(f.Type(), 0, f.Len()+added.Len())
+			f.Set(reflect.AppendSlice(reflect.AppendSlice(out, f), added))
+		})
+	default:
+		v := hold(b)
+		d.edit(path, nil, true, func(f reflect.Value) { f.Set(v) })
 	}
-	if same(a, b) {
-		return
-	}
-	v := reflect.New(b.Type()).Elem()
-	v.Set(b)
-	copyInside(v)
-	found(path, v)
 }
 
-// open reports whether every field of a struct may be set from here.
-func open(t reflect.Type) bool {
-	for i := range t.NumField() {
-		if !t.Field(i).IsExported() {
-			return false
+// mapped adds a change for each key of a map that differs.
+func (d *differ[T]) mapped(a, b reflect.Value, path []int) {
+	set := func(k, v reflect.Value) {
+		d.edit(path, k.Interface(), true, func(f reflect.Value) {
+			out := reflect.MakeMap(f.Type())
+			for it := f.MapRange(); it.Next(); {
+				out.SetMapIndex(it.Key(), it.Value())
+			}
+			out.SetMapIndex(k, v)
+			f.Set(out)
+		})
+	}
+	for it := b.MapRange(); it.Next(); {
+		if old := a.MapIndex(it.Key()); !old.IsValid() || !same(old, it.Value()) {
+			set(it.Key(), it.Value())
 		}
 	}
-	return t.NumField() > 0
+	for it := a.MapRange(); it.Next(); {
+		if !b.MapIndex(it.Key()).IsValid() {
+			set(it.Key(), reflect.Value{})
+		}
+	}
+}
+
+// hold is a copy of v that later changes to it do not reach.
+func hold(v reflect.Value) reflect.Value {
+	out := reflect.New(v.Type()).Elem()
+	out.Set(v)
+	copyInside(out)
+	return out
+}
+
+// exported reports whether a struct has fields that may be set from here.
+func exported(t reflect.Type) bool {
+	for i := range t.NumField() {
+		if t.Field(i).IsExported() {
+			return true
+		}
+	}
+	return false
 }
 
 // same reports whether two fields hold the same. Functions are the same only if they are one

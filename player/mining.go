@@ -229,7 +229,7 @@ func (g *gameplay) vanillaBreakTime(b *BreakInfo) float32 {
 			}
 		})
 		for _, a := range p.effects {
-			if e, ok := g.effects[a.ID]; ok && e.BreakSpeed != nil {
+			if e, ok := g.effects.Get()[a.ID]; ok && e.BreakSpeed != nil {
 				speed = e.BreakSpeed(b, a.Amplifier, speed)
 			}
 		}
@@ -247,7 +247,7 @@ func (g *gameplay) vanillaBreakTime(b *BreakInfo) float32 {
 		rate = speed / b.DestroyTime / div
 	}
 	for _, a := range p.effects {
-		if e, ok := g.effects[a.ID]; ok && e.BreakRate != nil {
+		if e, ok := g.effects.Get()[a.ID]; ok && e.BreakRate != nil {
 			rate = e.BreakRate(b, a.Amplifier, rate)
 		}
 	}
