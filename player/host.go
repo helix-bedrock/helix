@@ -105,6 +105,8 @@ type HostConfig struct {
 	// OnPanic is told of a panic in a player's or the global goroutine, recovered so the
 	// server can tell everyone and stop. Nil only logs it.
 	OnPanic func(v any, stack []byte)
+	// OnTick runs every server tick on the global goroutine, and must be quick.
+	OnTick func()
 	// OnPlayerPanic, if not nil, is told of a panic in one player's own work; true stops the server
 	// as OnPanic does, instead of only disconnecting the player.
 	OnPlayerPanic func(p *Player, v any, stack []byte) (stop bool)
@@ -126,6 +128,7 @@ type Host struct {
 	soundHandles atomic.Uint64
 	log          *slog.Logger
 	onPanic      func(v any, stack []byte)
+	onTick       func()
 	// onPlayerPanic is HostConfig.OnPlayerPanic.
 	onPlayerPanic func(p *Player, v any, stack []byte) bool
 	reg           *registry.Registry
@@ -239,6 +242,7 @@ func NewHost(conf HostConfig, setup *Setup) (*Host, error) {
 		log:     conf.Log,
 		trace:   newPacketTrace(conf.TracePackets),
 		onPanic: conf.OnPanic,
+		onTick:  conf.OnTick,
 
 		onPlayerPanic: conf.OnPlayerPanic,
 		reg:           conf.Registry,
@@ -369,6 +373,7 @@ func (h *Host) Admit(c *network.Conn, changed func()) {
 func (h *Host) run(p *Player, changed func()) {
 	defer h.playerDone()
 	h.playOne(p)
+	p.left.Store(true)
 	h.global.call(func() { h.global.leave(p) })
 	if err := p.conn.Close(); err != nil && !isClosed(err) {
 		h.log.Debug("close connection", "name", p.name, "err", err)

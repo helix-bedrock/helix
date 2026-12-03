@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/helix-bedrock/helix/plugin"
+	"github.com/helix-bedrock/helix/task"
 )
 
 // The errors of turning plugins on and off.
@@ -49,8 +50,9 @@ type PluginStatus struct {
 
 // Plugins are the plugins of a server (Server.Plugins). Safe from any goroutine.
 type Plugins struct {
-	log    *slog.Logger
-	owners *plugin.Owners
+	log       *slog.Logger
+	owners    *plugin.Owners
+	scheduler *task.Scheduler
 
 	mu      sync.Mutex
 	entries []*entry // each after those it depends on
@@ -74,6 +76,8 @@ type entry struct {
 	state    PluginState
 	// panics are the last panics' times, one per panic the limit allows.
 	panics []time.Time
+	// stopped waits for the background tasks of the plugin, once it was turned off.
+	stopped func()
 }
 
 // newPlugins checks conf's plugins and gives them the server.
@@ -82,12 +86,13 @@ func newPlugins(s *Server, owners *plugin.Owners) (*Plugins, error) {
 	if err != nil {
 		return nil, err
 	}
-	ps := &Plugins{log: s.log, owners: owners, entries: entries, started: make(chan struct{}), limit: s.conf.PluginPanics}
+	ps := &Plugins{log: s.log, owners: owners, entries: entries, scheduler: task.New(), started: make(chan struct{}), limit: s.conf.PluginPanics}
 	owners.OnPanic(ps.panicked)
 	for _, e := range entries {
 		e.owner = owners.Get(e.info.Name)
 		base := e.plugin.plugin()
 		base.info, base.server, base.log = e.info, s, s.log.With("plugin", e.info.Name)
+		base.tasks = ps.scheduler.For(e.owner)
 	}
 	return ps, nil
 }
@@ -138,6 +143,27 @@ func (ps *Plugins) stop() {
 		if err := ps.disable(e); err != nil {
 			ps.log.Error("Plugin not disabled", "plugin", e.info.Name, "err", err)
 		}
+		ps.waitTasks(e)
+	}
+}
+
+// stopWait is how long the server waits, as it stops, for plugins' background tasks.
+const stopWait = 5 * time.Second
+
+// waitTasks waits for a stopped plugin's background tasks, so they end before the world closes.
+func (ps *Plugins) waitTasks(e *entry) {
+	ps.mu.Lock()
+	stopped := e.stopped
+	ps.mu.Unlock()
+	if stopped == nil {
+		return
+	}
+	done := make(chan struct{})
+	go func() { defer close(done); stopped() }()
+	select {
+	case <-done:
+	case <-time.After(stopWait):
+		ps.log.Warn("Plugin has background tasks still running", "plugin", e.info.Name)
 	}
 }
 
@@ -221,8 +247,11 @@ func (ps *Plugins) enable(e *entry) error {
 		return err
 	}
 	ps.owners.SetEnabled(e.info.Name, true)
+	tasks := e.plugin.plugin().tasks
+	tasks.Start()
 	if err := e.call("Enable", e.plugin.Enable); err != nil {
 		ps.owners.SetEnabled(e.info.Name, false)
+		tasks.Stop()
 		ps.end(e, PluginOff)
 		return fmt.Errorf("helix: plugin %q: enable: %w", e.info.Name, err)
 	}
@@ -246,6 +275,10 @@ func (ps *Plugins) disable(e *entry) error {
 	// A panic in Disable is logged; the plugin is off either way.
 	_ = e.call("Disable", func() error { e.plugin.Disable(); return nil })
 	ps.owners.SetEnabled(e.info.Name, false)
+	stopped := e.plugin.plugin().tasks.Stop()
+	ps.mu.Lock()
+	e.stopped = stopped
+	ps.mu.Unlock()
 	ps.end(e, PluginOff)
 	ps.log.Info("Plugin disabled", "plugin", e.info.Name)
 	return nil

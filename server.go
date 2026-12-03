@@ -421,6 +421,7 @@ func (s *Server) newHost() (*player.Host, error) {
 		Farm:         s.farm,
 		Fire:         s.fire,
 		OnPanic:      s.panicked,
+		OnTick:       s.plugins.scheduler.Tick,
 		Items:        s.itemContents(),
 		TracePackets: s.conf.TracePackets,
 	}, s.setup)

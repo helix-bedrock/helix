@@ -113,6 +113,10 @@ func (p *Player) Run(fn func(p *Player)) bool {
 	return true
 }
 
+// Left reports whether the player left the server, after which Run runs nothing. Runs:
+// anywhere.
+func (p *Player) Left() bool { return p.left.Load() }
+
 // runQueued runs what Run queued. Runs: the player's region tick.
 func (p *Player) runQueued() {
 	q := &p.runs

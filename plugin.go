@@ -5,6 +5,12 @@ import (
 	"fmt"
 	"log/slog"
 	"strings"
+
+	"github.com/helix-bedrock/helix/player"
+	"github.com/helix-bedrock/helix/task"
+	"github.com/helix-bedrock/helix/world"
+	"github.com/helix-bedrock/world/cube"
+	"github.com/helix-bedrock/world/mcdb"
 )
 
 // Info says who a plugin is.
@@ -47,6 +53,7 @@ type Plugin struct {
 	info   Info
 	server *Server
 	log    *slog.Logger
+	tasks  *task.Tasks
 }
 
 // Setup registers nothing.
@@ -63,6 +70,39 @@ func (p *Plugin) Server() *Server { return p.server }
 
 // Log is the server's log, with the plugin's name on each line.
 func (p *Plugin) Log() *slog.Logger { return p.log }
+
+// Tasks runs the plugin's work later or again and again: on the server's tick, or with
+// Async in the background. ForPlayer and ForRegion run it where a player or a place is. Every
+// task ends when the plugin is turned off, so a plugin adds them in Enable or later.
+func (p *Plugin) Tasks() *task.Tasks { return p.tasks }
+
+// ForPlayer are tasks that run on a player's region tick, where fn may read and change
+// everything about the player. They end when the player leaves.
+//
+//	s.ForPlayer(p).After(5*time.Second, func(p *player.Player) { ... })
+func (p *Plugin) ForPlayer(pl *player.Player) task.On[*player.Player] {
+	gone := func() bool { return pl == nil || pl.Left() }
+	return task.To(p.tasks, func(call func(*player.Player)) task.Sent {
+		if !pl.Run(call) {
+			return task.Full
+		}
+		return task.Accepted
+	}).Until(gone)
+}
+
+// ForRegion are tasks that run on the tick of the region with a block position, where fn may
+// read and change the world around it. The chunk is loaded if it is not.
+func (p *Plugin) ForRegion(d *world.Dimension, pos cube.Pos) task.On[*world.Region] {
+	const chunkBits = 4
+	at := mcdb.ChunkPos{int32(pos[0] >> chunkBits), int32(pos[2] >> chunkBits)} //nolint:gosec // block positions are 32 bits
+	return task.To(p.tasks, func(call func(*world.Region)) task.Sent {
+		if d == nil {
+			return task.Gone
+		}
+		d.RunAt(at, call)
+		return task.Accepted
+	})
+}
 
 // Name is the plugin's name.
 func (p *Plugin) Name() string { return p.info.Name }

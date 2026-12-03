@@ -325,3 +325,44 @@ func TestPluginCosts(t *testing.T) {
 		t.Errorf("Greedy took %v in %d calls", st.Time, st.Calls)
 	}
 }
+
+// A plugin's tasks run on the server's tick and in the background, end with it, and are
+// waited for when the server stops.
+func TestPluginTasks(t *testing.T) {
+	p := newTestPlugin(&calls{}, "Tasks")
+	var ticks atomic.Int32
+	var ended atomic.Bool
+	started := make(chan struct{}, 2)
+	p.onEnable = func() error {
+		p.Tasks().Every(world.TickDuration, func() { ticks.Add(1) })
+		p.Tasks().Async().Run(func(ctx context.Context) {
+			started <- struct{}{}
+			<-ctx.Done()
+			ended.Store(true)
+		})
+		return nil
+	}
+	s, stop := runServer(t, testConfig(t, p))
+	waitFor(t, "ticks", func() bool { return ticks.Load() > 2 })
+	<-started
+	if err := s.Plugins().Disable("Tasks"); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "the background task to end", ended.Load)
+	time.Sleep(2 * world.TickDuration)
+	n := ticks.Load()
+	time.Sleep(4 * world.TickDuration)
+	if got := ticks.Load(); got != n {
+		t.Errorf("%d ticks while off", got-n)
+	}
+	ended.Store(false)
+	if err := s.Plugins().Enable("Tasks"); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "ticks again", func() bool { return ticks.Load() > n })
+	<-started
+	stop()
+	if !ended.Load() {
+		t.Error("the server stopped without waiting for the background task")
+	}
+}

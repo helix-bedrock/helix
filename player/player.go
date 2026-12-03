@@ -105,6 +105,8 @@ type Player struct {
 	thought bool
 	locals  map[any]any
 	hook    hookState
+	// left says the player is gone: what Run queues never runs.
+	left atomic.Bool
 	// flush sends what was queued for the client. Runs: anywhere.
 	flush func()
 	zone  zoneState

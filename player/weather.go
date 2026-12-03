@@ -43,6 +43,9 @@ func (s *Host) globalTick() {
 		s.saveVillages()
 	}
 	s.sleepTick()
+	if s.onTick != nil {
+		s.onTick()
+	}
 	if s.weather != nil {
 		s.weather.Tick()
 	}
