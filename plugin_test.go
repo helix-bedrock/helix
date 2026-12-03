@@ -3,6 +3,7 @@ package helix
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"runtime"
 	"slices"
@@ -365,4 +366,35 @@ func TestPluginTasks(t *testing.T) {
 	if !ended.Load() {
 		t.Error("the server stopped without waiting for the background task")
 	}
+}
+
+// consoleSource runs commands as the server's owner.
+type consoleSource struct{}
+
+func (consoleSource) Name() string                              { return "Console" }
+func (consoleSource) Permission() command.Permission            { return command.Owner }
+func (consoleSource) Position() mgl32.Vec3                      { return mgl32.Vec3{} }
+func (consoleSource) Rotation() (yaw, pitch float32)            { return 0, 0 }
+func (consoleSource) Targets(command.Selector) []command.Target { return nil }
+
+// /plugins lists the plugins and turns them on and off.
+func TestPluginsCommand(t *testing.T) {
+	s, _ := runServer(t, testConfig(t, newTestPlugin(&calls{}, "Shop"), newTestPlugin(&calls{}, "Big Shop")))
+	run := func(line, want string) {
+		t.Helper()
+		out := s.Host().Commands().Execute(consoleSource{}, line)
+		if len(out.Messages()) == 0 || !strings.Contains(fmt.Sprint(out.Messages()), want) {
+			t.Errorf("/%s: %+v, want %q", line, out.Messages(), want)
+		}
+	}
+	is := func(name string, want PluginState) func() bool {
+		return func() bool { st, _ := s.Plugins().Status(name); return st.State == want }
+	}
+	run("plugins", "Shop 1.0.0 (on): 0.0")
+	run("plugins disable big shop", "Big Shop is being disabled")
+	waitFor(t, "Big Shop to be off", is("Big Shop", PluginOff))
+	run("plugins", "Big Shop 1.0.0 (off)")
+	run("plugins enable Big Shop", "Big Shop is being enabled")
+	waitFor(t, "Big Shop to be on", is("Big Shop", PluginOn))
+	run("plugins disable Nothing", "no plugin Nothing")
 }

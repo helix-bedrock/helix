@@ -58,6 +58,8 @@ type Plugins struct {
 	entries []*entry // each after those it depends on
 	// open is true from the server's start to its stop: only then are plugins on.
 	open bool
+	// since is when the server started them.
+	since time.Time
 	// started is closed once every plugin was enabled at the start.
 	started   chan struct{}
 	startOnce sync.Once
@@ -124,7 +126,7 @@ func (e *entry) call(what string, fn func() error) (err error) {
 // depend on it.
 func (ps *Plugins) start() {
 	ps.mu.Lock()
-	ps.open = true
+	ps.open, ps.since = true, time.Now()
 	ps.mu.Unlock()
 	for _, e := range ps.entries {
 		if err := ps.enable(e); err != nil {

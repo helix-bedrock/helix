@@ -606,6 +606,9 @@ func (s *Server) buildRegistry() error {
 	if err := commands.Register(ps); err != nil {
 		return fmt.Errorf("helix: commands: %w", err)
 	}
+	if err := s.registerPluginsCommand(ps); err != nil {
+		return err
+	}
 	setup := &Setup{Setup: reg, Player: ps}
 	if s.conf.Setup != nil {
 		if err := s.conf.Setup(setup.As("server")); err != nil {
