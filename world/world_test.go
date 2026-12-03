@@ -362,6 +362,14 @@ func TestEntityHandOff(t *testing.T) {
 	recB, vb := player(2, 100)
 	defer va.Close()
 	waitFor(t, "two regions", func() bool { return len(d.Regions()) == 2 })
+	// The mob moves into b's chunks only once b has them.
+	for _, v := range []*Viewer{va, vb} {
+		select {
+		case <-v.Ready():
+		case <-time.After(10 * time.Second):
+			t.Fatal("zone never loaded")
+		}
+	}
 	sees := func(rec *recorder, id uint64) func() bool {
 		return func() bool {
 			return rec.has(func(p packet.Packet) bool { pk, ok := p.(*packet.AddPlayer); return ok && pk.EntityRuntimeID == id })

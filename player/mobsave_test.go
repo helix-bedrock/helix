@@ -14,7 +14,8 @@ import (
 func TestMobSavesAndLoads(t *testing.T) {
 	p, d, y := cartWorld(t, "minecraft:stone", nil)
 	p.s.setUpMobs()
-	o, ok := p.s.SpawnMob(d, "minecraft:cow", mgl32.Vec3{10.5, float32(y) + 1, 10.5}, 30)
+	// An adult: a spawned cow is sometimes a baby, which grows on wheat instead of falling in love.
+	o, ok := p.s.SpawnMobEvent(d, "minecraft:cow", mgl32.Vec3{10.5, float32(y) + 1, 10.5}, 30, "minecraft:spawn_adult")
 	if !ok {
 		t.Skip("no cow definition")
 	}
