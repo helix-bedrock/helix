@@ -564,14 +564,18 @@ func (r *Region) handOff() {
 	r.leaving = r.leaving[:0]
 }
 
-// arriveEntity takes an entity handed over by another region. One whose
-// chunk is not loaded here is unloaded.
+// arriveEntity takes an entity handed over by another region. The region it left cannot see
+// whether the chunk is loaded here, and no chunk holds the entity meanwhile, so one that comes
+// before its chunk waits for it: unloading it would lose it from the saved world.
 func (r *Region) arriveEntity(e *Entity) {
-	if _, ok := r.chunks[e.chunk]; !ok || !r.owns(e.chunk) {
-		unload(e)
+	if !r.owns(e.chunk) {
+		// The section went to another region on the way.
+		if !r.d.postAt(e.chunk, func(o *Region) { o.arriveEntity(e) }) {
+			unload(e)
+		}
 		return
 	}
-	r.addEntity(e)
+	r.runAt(e.chunk, func(o *Region) { o.addEntity(e) })
 }
 
 // unloadChunkEntities unloads the entities of a chunk that unloads, except
