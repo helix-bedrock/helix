@@ -227,6 +227,9 @@ func (m *Mob) metadata() protocol.EntityMetadata {
 		protocol.EntityDataKeyAmbientSoundIntervalRange: float32(16),
 		protocol.EntityDataKeyAmbientSoundEventName:     "ambient",
 	}
+	if v, ok := mob.FlierAmbientInterval(m.m.Type()); ok {
+		md[protocol.EntityDataKeyAmbientSoundInterval] = v
+	}
 	for _, d := range m.m.ActorData() {
 		md[uint32(d.Key)] = dataWireValue(uint32(d.Key), d.Value) //nolint:gosec // actor data keys are small
 	}
@@ -532,7 +535,12 @@ func (m *Mob) Attack(_ *mob.Mob, target behavior.ID) (hit, killed bool) {
 // hitPlayer hurts p by damage through the TakeHit system, then, when knock is set, pushes it
 // away from the mob with the weapon's extra knockback. False if the hit did nothing.
 func (m *Mob) hitPlayer(r *world.Region, p *Player, damage float32, knock bool) bool {
-	h := NewHit(p, damage, DamageSource{Cause: DamageEntityAttack, Mob: m.m.Type()})
+	return m.hitPlayerCause(r, p, damage, DamageEntityAttack, knock)
+}
+
+// hitPlayerCause is hitPlayer with another cause than an entity attack (an evoker's fangs).
+func (m *Mob) hitPlayerCause(r *world.Region, p *Player, damage float32, cause DamageCause, knock bool) bool {
+	h := NewHit(p, damage, DamageSource{Cause: cause, Mob: m.m.Type(), By: m, Name: m.displayName()})
 	if !p.s.game.sys.TakeHit(h) {
 		return false
 	}
@@ -570,7 +578,12 @@ func (m *Mob) attackMob(o *Mob) (hit, killed bool) {
 // hitMob hurts o by damage as an entity attack from the mob, then, when knock is set, pushes
 // it with the server's knockback tuning. False if the hit did nothing.
 func (m *Mob) hitMob(r *world.Region, o *Mob, damage float32, knock bool) bool {
-	dealt := o.hurtBy(damage, behavior.ID(m.entity.UniqueID()), DamageEntityAttack)
+	return m.hitMobCause(r, o, damage, DamageEntityAttack, knock)
+}
+
+// hitMobCause is hitMob with another cause than an entity attack (an evoker's fangs).
+func (m *Mob) hitMobCause(r *world.Region, o *Mob, damage float32, cause DamageCause, knock bool) bool {
+	dealt := o.hurtBy(damage, behavior.ID(m.entity.UniqueID()), cause)
 	if dealt <= 0 {
 		return false
 	}
@@ -936,6 +949,19 @@ func (s *Host) BreakBlock(r *world.Region, p behavior.Pos, _ behavior.ID) {
 	levelEvent(r, at, blockCenter(at), packet.LevelEventParticlesDestroyBlock, int32(s.reg.Blocks.Hash(b))) //nolint:gosec // hashes are sent as int32
 }
 
+// MobDestroyBlock breaks the block the mob walked into, with its drops (mob.BlockBreaker).
+func (s *Host) MobDestroyBlock(r *world.Region, p behavior.Pos, by *mob.Mob) {
+	at := cube.Pos{int(p.X), int(p.Y), int(p.Z)}
+	b, ok := r.Block(at, 0)
+	if !ok || b == s.reg.Blocks.Air() {
+		return
+	}
+	s.FallBlock(r, at, b)
+	if m, ok := s.entityByID(r, by.ID()).(*Mob); ok && !s.vibrationIgnored(r, gameEventBlockDestroy, nil, b, true) {
+		r.PostGameEvent(world.GameEvent{ID: gameEventBlockDestroy, Pos: blockCenter(at), Source: m})
+	}
+}
+
 // SetBlock places the block a goal chose (an enderman's held block, a sheep's grass).
 func (s *Host) SetBlock(r *world.Region, p behavior.Pos, b behavior.PlacedBlock, _ behavior.ID) {
 	if id, ok := b.Data.(uint32); ok && s.reg.Blocks.Name(id) == b.Name {
@@ -1122,7 +1148,7 @@ func (m *Mob) HurtOther(_ *mob.Mob, target, by behavior.ID, cause int, amount fl
 		}
 		src := DamageSource{Cause: DamageCause(cause)}
 		if fromSelf {
-			src.Mob = m.m.Type()
+			src.Mob, src.By = m.m.Type(), m
 		}
 		o.s.game.sys.TakeHit(NewHit(o, amount, src))
 	}

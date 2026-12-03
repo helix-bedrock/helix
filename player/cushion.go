@@ -190,7 +190,8 @@ func (c *Cushion) resting(r *world.Region) bool {
 	lo, hi := cushionBox(below)
 	held := false
 	base := blockVec(at)
-	for _, box := range c.s.reg.Blocks.Properties(b).Collision {
+	props := c.s.reg.Blocks.Properties(b)
+	for _, box := range props.CollisionAt(at[0], at[2]) {
 		bLo := base.Add(mgl32.Vec3{box[0], box[1], box[2]})
 		bHi := base.Add(mgl32.Vec3{box[3], box[4], box[5]})
 		if overlaps(lo, hi, bLo, bHi) {

@@ -65,6 +65,7 @@ var mobFlagKeys = []struct {
 	{"IsGliding", protocol.EntityDataFlagGliding}, {"IsSwimming", protocol.EntityDataFlagSwimming},
 	{"IsPregnant", behavior.FlagHasEgg},
 	{"IsEating", protocol.EntityDataFlagEating}, {"IsScared", protocol.EntityDataFlagScared},
+	{"IsStunned", protocol.EntityDataFlagStunned}, {"IsRoaring", protocol.EntityDataFlagRoaring},
 }
 
 // mobDataKeys are the saved values BDS's code writes from actor data; Color and
@@ -82,6 +83,12 @@ var mobDataKeys = []struct {
 
 // mobKeyHorns is a goat's horns, saved for goats only.
 const mobKeyHorns = "GoatHornCount"
+
+// mobKeyBat is a bat's resting flag, saved for bats only.
+const (
+	mobKeyBat = "BatFlags"
+	typeBat   = "minecraft:bat"
+)
 
 // saveEntity is the mob as BDS saves it with its chunk. A dead or removed mob is not saved.
 func (o *Mob) saveEntity(e *world.Entity) (chunk.Entity, bool) {
@@ -106,6 +113,7 @@ func (o *Mob) saveEntity(e *world.Entity) (chunk.Entity, bool) {
 	o.saveTrades(data)
 	o.saveDweller(data)
 	o.saveHome(data)
+	saveLimitedLife(data, o.m.Lifespan())
 	if o.stand != nil {
 		o.saveArmorStand(data)
 	}
@@ -187,6 +195,16 @@ func (o *Mob) saveMobState(data map[string]any) {
 	}
 	if n, ok := o.m.IntData(protocol.EntityDataKeyGoatHornCount); ok {
 		data[mobKeyHorns] = n
+	}
+	if o.m.Type() == typeBat {
+		data[mobKeyBat] = boolByte(f.Has(behavior.FlagResting))
+	}
+	if o.m.Type() == typeVex {
+		data["SpawnedByNight"] = boolByte(o.surface)
+		delete(data, "ItemInHand")
+		if !o.items.stacks[mob.EquipMainhand].Empty() {
+			data["ItemInHand"] = o.slotNBT(mob.EquipMainhand)
+		}
 	}
 	data[mobKeyPersistent] = boolByte(o.m.Persistent())
 	data[mobKeyFire] = int16(min(o.m.FireTicks(), math.MaxInt16)) //nolint:gosec // clamped
@@ -365,6 +383,10 @@ func (s *Host) restoreMob(saved chunk.Entity, typ string) (*Mob, mgl32.Vec3, wor
 			o.m.RestoreIntData(k.data, v)
 		}
 	}
+	if o.m.Type() == typeBat {
+		v, _ := saved.Data[mobKeyBat].(uint8)
+		o.m.SetFlag(behavior.FlagResting, v != 0)
+	}
 	if n, has := saved.Data[mobKeyHorns].(int32); has {
 		o.m.RestoreIntData(protocol.EntityDataKeyGoatHornCount, n)
 	}
@@ -391,6 +413,7 @@ func (s *Host) restoreMob(saved chunk.Entity, typ string) (*Mob, mgl32.Vec3, wor
 	o.moves.start(feet, rot, actorMoveDropped, actorMoveFar)
 	o.moves.head = true
 	o.loadHome(saved.Data)
+	o.m.SetLifespan(loadLimitedLife(saved.Data))
 	return o, feet, rot, true
 }
 

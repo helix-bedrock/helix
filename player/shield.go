@@ -5,7 +5,9 @@ import (
 	"slices"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/helix/direction"
+	"github.com/helix-bedrock/helix/mob"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
 )
@@ -232,6 +234,10 @@ func (p *Player) lowerShield() {
 // it stops, and what caused the hit is in front of the player, by where it looks on
 // the flat. A cause with no actor behind it is always stopped.
 func (p *Player) blocks(src DamageSource) bool {
+	if src.By != nil && src.By.entity != nil {
+		at := src.By.entity.Position()
+		return p.blocksFrom(src.Cause, &at)
+	}
 	if src.Attacker == nil || src.Attacker.entity == nil {
 		return p.blocksFrom(src.Cause, nil)
 	}
@@ -282,6 +288,13 @@ func vanillaShieldBlock(p *Player, damage float32, src DamageSource) bool {
 			p.SetShieldCooldown(int32(p.Tuning(TuneShieldCooldown)))
 		}
 	}
+	if m := src.By; m != nil && m.entity != nil && src.Cause == DamageEntityAttack {
+		m.blockedByShield(p)
+		if m.disablesShield() {
+			playSound(r, at, soundEvent{name: packet.SoundEventBreak, pos: pos, extra: -1}, nil)
+			p.SetShieldCooldown(int32(p.Tuning(TuneShieldCooldown)))
+		}
+	}
 	p.shield.blocked = true
 	if s := p.heldShield(); s != nil && !p.creative() {
 		offhand := s == &p.inventory.offhand[0]
@@ -305,12 +318,52 @@ func vanillaShieldBlock(p *Player, damage float32, src DamageSource) bool {
 
 // holdsAxe reports whether the player's held item is an axe.
 func (p *Player) holdsAxe() bool {
-	held := p.inventory.Held()
-	if held.Empty() {
+	return p.s.axe(p.inventory.Held().Name)
+}
+
+// axe reports whether the item named is an axe.
+func (s *Host) axe(name string) bool {
+	if name == "" {
 		return false
 	}
-	t, ok := p.s.reg.Items.ByName(held.Name)
+	t, ok := s.reg.Items.ByName(name)
 	return ok && slices.Contains(t.Tags, tagAxe)
+}
+
+// disablesShield reports whether a hit of the mob puts a shield on cooldown: an axe in its
+// hand, or a warden's.
+func (m *Mob) disablesShield() bool {
+	return m.m.Type() == "minecraft:warden" || m.s.axe(m.m.Equipment(mob.EquipMainhand).Name)
+}
+
+// blockedByShield is what a blocked melee hit does to the mob: it is pushed away from the
+// blocker, or, with minecraft:ravager_blocked, reacts and pushes the blocker instead.
+func (m *Mob) blockedByShield(p *Player) {
+	if p.entity == nil {
+		return
+	}
+	var blocker behavior.Actor
+	if r := m.entity.Region(); r != nil {
+		blocker = m.s.Actor(r, behavior.ID(p.entity.UniqueID()))
+	}
+	strength, ok := m.m.Blocked(blocker)
+	if !ok {
+		s := m.s
+		away := m.entity.Position().Sub(p.entity.Position())
+		resist := max(1-m.m.KnockbackResistance(), 0)
+		v := knockbackOf(mglVec(m.m.Body().Vel), away[0], away[2], s.Tuning(TuneShieldPush)*resist, s.Tuning(TuneShieldLift)*resist,
+			s.Tuning(TuneKnockbackRetain), s.Tuning(TuneKnockbackLiftScale), s.Tuning(TuneKnockbackCap))
+		m.m.Knock(vec(v))
+		m.entity.Send(&packet.SetActorMotion{EntityRuntimeID: m.entity.RuntimeID(), Velocity: v, Tick: m.entity.Tick()})
+		return
+	}
+	away := p.entity.Position().Sub(m.entity.Position())
+	resist := max(1-p.attributes.get(attrKnockbackResistance), 0) * p.Tuning(TuneKnockbackTakenScale)
+	vel := knockbackOf(p.move.velocity, away[0], away[2], p.Tuning(TuneKnockbackPush)*strength*resist, p.Tuning(TuneKnockbackLift)*strength*resist,
+		p.Tuning(TuneKnockbackRetain), p.Tuning(TuneKnockbackLiftScale), p.Tuning(TuneKnockbackCap))
+	p.move.velocity = vel
+	p.send(&packet.SetActorMotion{EntityRuntimeID: p.runtimeID, Velocity: vel, Tick: p.entity.Tick()})
+	p.flush()
 }
 
 // pushOffShield is BDS's push on an attacker whose hit was blocked: away from the

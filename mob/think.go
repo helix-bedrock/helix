@@ -80,6 +80,7 @@ const (
 	opSpawnEntry
 	opGameEvent
 	opPlaceBlock
+	opSummon
 	opTellOwner
 	opThrowItem
 	opSlimeSplit
@@ -89,6 +90,7 @@ const (
 	opGrowCrop
 	opBarterLoot
 	opBarterDone
+	opTrample
 )
 
 // ShowHooks is what an engine that shows a mob's hand item for trade_interest implements on
@@ -119,6 +121,8 @@ type op struct {
 	mingle behavior.MingleState
 	// effect is the effect of opGiveEffect, its ID in n or by its name.
 	effect effect.Instance
+	// summon is the entity of opSummon.
+	summon *behavior.Summon
 	// spawn is the minecraft:spawn_entity entry of opSpawnEntry.
 	spawn *state.SpawnEntry
 }
@@ -215,6 +219,8 @@ func (m *Mob) run(o op) {
 		}
 	case opLevelEvent:
 		env.LevelEvent(r, o.n, o.at, o.name)
+	case opTrample:
+		m.trample(r, o.pos)
 	case opBreakBlock:
 		env.BreakBlock(r, o.pos, o.id)
 	case opSetBlock:
@@ -299,7 +305,7 @@ func (m *Mob) run(o op) {
 		m.runEffectOp(&o)
 	case opStartRiding, opStopRiding, opEjectRiders, opAddRiders:
 		m.runRideOp(&o)
-	case opTeleport, opSpawnEntry, opGameEvent, opPlaceBlock:
+	case opTeleport, opSpawnEntry, opGameEvent, opPlaceBlock, opSummon:
 		m.runActionOp(&o)
 	case opFeed:
 		if h, ok := m.hooks.(FeedHooks); ok {

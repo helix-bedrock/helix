@@ -10,7 +10,7 @@ import (
 // BDS 1.26.60's /summon: summon <entityType> [spawnPos], and
 // summon <entityType> <spawnPos> <yRot> <xRot> <spawnEvent>, which runs the event in place of
 // minecraft:entity_spawned. The name tag and facing overloads come later. Only
-// mobs with a definition the mob runtime runs can be summoned; a player has to run it,
+// mobs with a definition the mob runtime runs, and the evoker's fang, can be summoned; a player has to run it,
 // since the console has no dimension yet.
 
 var summon = command.Spec{
@@ -35,7 +35,7 @@ func (c summonOverload) Run(src command.Source, out *command.Output) {
 	if !strings.Contains(typ, ":") {
 		typ = "minecraft:" + typ
 	}
-	if !p.Host().CanSpawnMob(typ) {
+	if !p.Host().CanSummon(typ) {
 		out.Fail("commands.summon.failed")
 		return
 	}
@@ -46,7 +46,7 @@ func (c summonOverload) Run(src command.Source, out *command.Output) {
 	yaw, _ := src.Rotation()
 	p.Run(func(p *player.Player) {
 		if d := p.Dimension(); d != nil {
-			p.Host().SpawnMob(d, typ, pos, yaw)
+			p.Host().Summon(d, typ, pos, yaw, "")
 		}
 	})
 	out.Success("commands.summon.success")
@@ -73,14 +73,14 @@ func (c summonEventOverload) Run(src command.Source, out *command.Output) {
 	if !strings.Contains(typ, ":") {
 		typ = "minecraft:" + typ
 	}
-	if !p.Host().CanSpawnMob(typ) {
+	if !p.Host().CanSummon(typ) {
 		out.Fail("commands.summon.failed")
 		return
 	}
 	pos, yaw, event := c.SpawnPos.Resolve(src), c.YRot, c.SpawnEvent
 	p.Run(func(p *player.Player) {
 		if d := p.Dimension(); d != nil {
-			p.Host().SpawnMobEvent(d, typ, pos, yaw, event)
+			p.Host().Summon(d, typ, pos, yaw, event)
 		}
 	})
 	out.Success("commands.summon.success")

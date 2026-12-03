@@ -55,6 +55,9 @@ type Properties struct {
 	// stores them; none means nothing collides with it. Shared between
 	// states: never change the slice, replace it.
 	Collision []Box
+	// Shifted is Collision at each random offset of the block (bamboo, pointed dripstone), nil
+	// for a block that has none. CollisionAt picks from it.
+	Shifted *ShiftedBoxes
 	// CollisionComputed is set when the state's shape depends on more than
 	// its own state (doors need their other half) or BDS's rule for it is
 	// not ported yet; Collision is then empty. Shapes BDS computes from

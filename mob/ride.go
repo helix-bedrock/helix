@@ -93,7 +93,24 @@ func (m *Mob) RideID() int64 { return int64(m.id) }
 
 // RideBody implements ride.Rider: a mob's position is its feet.
 func (m *Mob) RideBody() ride.Body {
-	return ride.Body{Width: m.body.Width, Height: m.body.Height, Families: m.families}
+	b := ride.Body{Width: m.body.Width, Height: m.body.Height, Families: m.families}
+	if adultLowSeat[m.typ] && !m.flags.Has(behavior.FlagBaby) {
+		b.RidingOffset = adultSeatOffset
+	}
+	return b
+}
+
+// adultSeatOffset is how much lower than its seat an adult of these types sits: the zombies,
+// skeletons, piglins and illagers that BDS's code gives the offset.
+const adultSeatOffset = -0.5
+
+var adultLowSeat = map[string]bool{
+	"minecraft:zombie": true, "minecraft:husk": true, "minecraft:drowned": true,
+	"minecraft:zombie_villager": true, "minecraft:zombie_villager_v2": true, "minecraft:zombie_pigman": true,
+	"minecraft:skeleton": true, "minecraft:stray": true, "minecraft:wither_skeleton": true,
+	"minecraft:bogged": true, "minecraft:parched": true,
+	"minecraft:piglin": true, "minecraft:piglin_brute": true,
+	"minecraft:pillager": true, "minecraft:vindicator": true, "minecraft:evocation_illager": true,
 }
 
 // Riders implements behavior.Actor.

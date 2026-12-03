@@ -420,7 +420,8 @@ type BuildBlocker interface {
 // obstructed reports whether an entity that blocks building is inside a collision box block
 // would have at pos, as BDS's mayPlace checks before it places. Runs: owner of the region.
 func (s *Host) obstructed(r *world.Region, pos cube.Pos, block uint32) bool {
-	boxes := s.reg.Blocks.Properties(block).Collision
+	props := s.reg.Blocks.Properties(block)
+	boxes := props.CollisionAt(pos[0], pos[2])
 	if len(boxes) == 0 {
 		return false
 	}
@@ -459,7 +460,8 @@ func (p *Player) inside(pos cube.Pos, block uint32) bool {
 	maxY := minY + playerHeight
 	minZ, maxZ := e[2]-playerHalfWidth, e[2]+playerHalfWidth
 	bx, by, bz := float32(pos[0]), float32(pos[1]), float32(pos[2])
-	for _, b := range p.s.reg.Blocks.Properties(block).Collision {
+	props := p.s.reg.Blocks.Properties(block)
+	for _, b := range props.CollisionAt(pos[0], pos[2]) {
 		if maxX > bx+b[0] && minX < bx+b[3] && maxY > by+b[1] && minY < by+b[4] && maxZ > bz+b[2] && minZ < bz+b[5] {
 			return true
 		}

@@ -305,12 +305,39 @@ func (b *Blocks) pathRule(id uint32) pathRule {
 	return pathRule{}
 }
 
+// flattened are the old block names the definitions still use for what are now several blocks.
+var flattened = map[string][]string{
+	"minecraft:leaves":  {"minecraft:oak_leaves", "minecraft:spruce_leaves", "minecraft:birch_leaves", "minecraft:jungle_leaves"},
+	"minecraft:leaves2": {"minecraft:acacia_leaves", "minecraft:dark_oak_leaves"},
+	"minecraft:sapling": {
+		"minecraft:oak_sapling", "minecraft:spruce_sapling", "minecraft:birch_sapling",
+		"minecraft:jungle_sapling", "minecraft:acacia_sapling", "minecraft:dark_oak_sapling",
+	},
+	"minecraft:tallgrass": {"minecraft:short_grass", "minecraft:fern"},
+	"minecraft:double_plant": {
+		"minecraft:sunflower", "minecraft:lilac", "minecraft:tall_grass",
+		"minecraft:large_fern", "minecraft:rose_bush", "minecraft:peony",
+	},
+	"minecraft:red_flower": {
+		"minecraft:poppy", "minecraft:blue_orchid", "minecraft:allium", "minecraft:azure_bluet",
+		"minecraft:red_tulip", "minecraft:orange_tulip", "minecraft:white_tulip", "minecraft:pink_tulip",
+		"minecraft:oxeye_daisy", "minecraft:cornflower", "minecraft:lily_of_the_valley",
+	},
+}
+
 // nameMatcher turns a list of block names (with or without minecraft:) into a test of a
 // block state, by its block name.
 func (b *Blocks) nameMatcher(names []string) func(path.Block) bool {
 	set := make(map[string]bool, len(names))
 	for _, n := range names {
-		set[ns(n)] = true
+		n = ns(n)
+		if old, ok := flattened[n]; ok {
+			for _, o := range old {
+				set[o] = true
+			}
+			continue
+		}
+		set[n] = true
 	}
 	return func(blk path.Block) bool { return set[b.reg.Name(uint32(blk))] }
 }

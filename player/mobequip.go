@@ -122,6 +122,10 @@ func typeDropChances(typ string) (c [mob.EquipSlots]float32) {
 	for i := range c {
 		c[i] = v
 	}
+	if typ == typeVex {
+		// BDS's vex never drops what it spawned holding.
+		c[mob.EquipMainhand], c[mob.EquipOffhand] = 0, 0
+	}
 	return c
 }
 

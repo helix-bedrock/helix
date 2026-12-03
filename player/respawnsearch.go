@@ -308,7 +308,8 @@ func (q *respawnSearch) shapeTop(lo, hi mgl32.Vec3) (int, bool) {
 				if !ok {
 					continue
 				}
-				for _, box := range q.s.reg.Blocks.Properties(b).Collision {
+				props := q.s.reg.Blocks.Properties(b)
+				for _, box := range props.CollisionAt(int(x), int(z)) {
 					if !boxOverlaps(box, x, y, z, lo, hi) {
 						continue
 					}

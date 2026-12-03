@@ -192,6 +192,8 @@ func (s *Host) loadEntity(r *world.Region, at mcdb.ChunkPos, saved chunk.Entity)
 		return s.loadProjectile(r, at, saved, id)
 	case id == nameEnderCrystal:
 		return s.loadEndCrystal(r, at, saved)
+	case id == nameEvokerFang:
+		return s.loadFang(r, at, saved)
 	case id == nameAreaEffectCloud:
 		return s.loadCloud(r, at, saved)
 	case s.CanSpawnMob(id):

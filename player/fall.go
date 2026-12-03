@@ -38,6 +38,12 @@ type DamageSource struct {
 	// Mob is the type of the mob behind it (minecraft:zombie), empty for none. A mob's
 	// hurt of a player scales with the difficulty.
 	Mob string
+	// By is the mob itself, nil when there is none: a shield stops its hit only from in front,
+	// and is told it was blocked.
+	By *Mob
+	// Name is what the death message calls the mob or other actor behind it: its name tag, or
+	// its type's name as a "%entity.evocation_illager.name" translation.
+	Name string
 	// MobPowered is that the mob behind it has the powered flag: a charged creeper, whose
 	// kills drop the victim's head.
 	MobPowered bool

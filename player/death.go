@@ -1,6 +1,8 @@
 package player
 
 import (
+	"strings"
+
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
@@ -77,6 +79,8 @@ func (p *Player) announceDeath(src DamageSource) {
 	params := []string{p.name}
 	if src.Attacker != nil {
 		params = append(params, src.Attacker.name)
+	} else if src.Name != "" {
+		params = append(params, src.Name)
 	}
 	p.send(&packet.DeathInfo{Cause: key, Messages: params})
 	if p.s.level.ShowDeathMessages {
@@ -94,7 +98,14 @@ func deathMessage(src DamageSource) string {
 	case DamageFall:
 		return "death.attack.fall"
 	case DamageEntityAttack:
+		if src.Attacker == nil && src.Name != "" {
+			return "death.attack.mob"
+		}
 		return "death.attack.player"
+	case DamageMagic:
+		if src.Name != "" {
+			return "death.attack.indirectMagic"
+		}
 	case DamageStarve:
 		return "death.attack.starve"
 	case DamageFire:
@@ -110,6 +121,19 @@ func deathMessage(src DamageSource) string {
 		return "death.attack.cactus"
 	}
 	return ""
+}
+
+// actorLocName is how BDS names an actor of typ in a death message: a translation of its type.
+func actorLocName(typ string) string {
+	return "%entity." + strings.TrimPrefix(typ, "minecraft:") + ".name"
+}
+
+// displayName is the mob's name in a death message.
+func (m *Mob) displayName() string {
+	if n := m.m.NameTag(); n != "" {
+		return n
+	}
+	return actorLocName(m.m.Type())
 }
 
 // dropAllOnDeath empties the player's containers in BDS's order and sends

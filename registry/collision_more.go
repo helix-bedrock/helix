@@ -214,7 +214,7 @@ func anvilShape(_ string, s map[string]any) []Box {
 }
 
 // dripstoneShape is a column, thinner toward the tip; a tip is shorter.
-// BDS also moves it by the block's random offset, which is not ported.
+// The block's random offset moves it (ShiftedBoxes).
 func dripstoneShape(_ string, s map[string]any) []Box {
 	switch enum(s, "dripstone_thickness", dripOrder) {
 	case 0:
@@ -256,8 +256,7 @@ func pitcherCropShape(_ string, s map[string]any) []Box {
 	return []Box{{0.1875, -0.0625, 0.1875, 0.8125, 0.3125, 0.8125}}
 }
 
-// bambooShape is the stalk. BDS also moves it by the block's random
-// offset, which is not ported.
+// bambooShape is the stalk, which the block's random offset moves (ShiftedBoxes).
 func bambooShape(_ string, s map[string]any) []Box {
 	if s["bamboo_stalk_thickness"] == "thick" {
 		return []Box{{0.5, 0, 0.5, 0.6875, 1, 0.6875}}

@@ -124,6 +124,7 @@ func (rt *Runtime) Parse(typ string, raw json.RawMessage) error {
 	if err != nil {
 		return fmt.Errorf("mob: parse %s: %w", typ, err)
 	}
+	addVexGoals(typ, def)
 	for _, w := range warnings {
 		rt.Log.Debug("entity definition", "type", typ, "warning", w)
 	}
@@ -263,6 +264,10 @@ type Mob struct {
 	// within 15 degrees of lastHeadYaw (control.go).
 	stillTicks  int32
 	lastHeadYaw float32
+	// wasResting is a bat's resting flag of the tick before.
+	// life is the ticks left of a limited lifetime, 0 without one (summon.go).
+	life int32
+	wasResting bool
 	// breath is where the look control aims from (breathing.go).
 	breath breathRatio
 
@@ -428,6 +433,8 @@ type Mob struct {
 	wasOnGround bool
 	prefPath    *path.PreferredPath
 	breakable   func(path.Block) bool
+	// outlineBuf is the outline of the block breakBlocksTick looks at.
+	outlineBuf [1]outline
 	// avoid is the navigation's blocks_to_avoid for the pathfinder, nil without any.
 	avoid func(path.Block) bool
 	// onHotBlock is BDS's on-hot-block flag (SetOnHotBlock).
@@ -506,7 +513,7 @@ func (rt *Runtime) NewWithEvent(typ string, uniqueID int64, runtimeID uint64, po
 	m.rnd = NewRandom(uint64(uniqueID)) //nolint:gosec // the bits of the ID seed the random
 	m.v = view{blocks: rt.Blocks, env: rt.Env, rnd: m.rnd, m: m}
 	m.navigate.m = m
-	m.body = physics.Body{Pos: pos, PrevPos: pos, Yaw: yaw, SwimSpeed: 1, MaxAutoStep: defaultMaxAutoStep, AirSpeed: defaultAirSpeed, HasPhysics: true, JumpBoost: -1, Levitation: -1, WingFlapDrag: typ == "minecraft:chicken" || typ == "minecraft:parrot"}
+	m.body = physics.Body{Pos: pos, PrevPos: pos, Yaw: yaw, SwimSpeed: 1, MaxAutoStep: defaultMaxAutoStep, AirSpeed: defaultAirSpeed, HasPhysics: true, Vex: typ == typeVex, JumpBoost: -1, Levitation: -1, WingFlapDrag: typ == "minecraft:chicken" || typ == "minecraft:parrot"}
 	m.flags.Set(FlagHasGravity, true)
 	m.flags.Set(FlagCollision, true)
 	m.flags.Set(FlagBreathing, true)
@@ -517,6 +524,7 @@ func (rt *Runtime) NewWithEvent(typ string, uniqueID int64, runtimeID uint64, po
 	m.setSize(0.6, 1.8)
 	m.markElder()
 	m.startHorns()
+	m.startBat()
 	m.snapshot()
 	return m, nil
 }
@@ -695,7 +703,7 @@ func (m *Mob) move() (remove bool) {
 	m.creeperTick()
 	m.endermanTick()
 	m.rollTick()
-	if m.stateTick() {
+	if m.stateTick() || m.lifeTick() {
 		return true
 	}
 	m.boostTick()
@@ -703,6 +711,7 @@ func (m *Mob) move() (remove bool) {
 	m.standTick()
 	m.camelTick()
 	m.wolfTick()
+	m.batTick()
 	m.sensorTick()
 	m.freezeTick()
 	m.dwellerTick()
@@ -720,6 +729,7 @@ func (m *Mob) move() (remove bool) {
 		m.squidStep()
 		m.movedTick()
 	}
+	m.breakBlocksTick()
 	m.tickAI = true
 	return false
 }
@@ -736,6 +746,7 @@ func (m *Mob) think() {
 		m.breakDoorsTick(&nm)
 		m.traceWanted()
 	}
+	m.batThink()
 	if !m.stillTick && !m.steer.driving {
 		m.moveControl()
 	}
@@ -1061,6 +1072,7 @@ func (m *Mob) physicsTick() {
 	m.body.Yaw = m.yaw
 	m.body.Flags = m.flags
 	m.body.Flags.Set(flagMoving, m.ctlMoving)
+	m.body.NoBlockCollision = !m.flags.Has(FlagCollision)
 	m.body.MovementSpeed = m.travelSpeed()
 	air, steered := m.steerMove()
 	m.body.Attrs.Underwater, m.body.Attrs.Lava = &m.underwaterSpeed, &m.lavaSpeed
@@ -1068,6 +1080,9 @@ func (m *Mob) physicsTick() {
 	m.jump.Jumping = false
 	m.body.Nav = physics.Nav{Present: m.nv != nil, Following: m.nv != nil && !m.nv.Done()}
 	if m.nv != nil {
+		if m.nv.Kind == nav.KindFloat {
+			m.body.Nav.Travel = physics.NavTravelFloat
+		}
 		m.body.Nav.CanSink = m.nv.Flags&nav.FlagCanSink != 0
 		m.body.Nav.CanWalkInLava = m.nv.Flags&nav.FlagCanWalkInLava != 0
 	}
@@ -1193,6 +1208,7 @@ func (m *Mob) hurt(amount float32, by behavior.ID, cause int, tick uint64, ignor
 		return 0
 	}
 	m.endermanHurt(amount, attacker)
+	m.batHurt()
 	dealt := amount
 	if m.hurtTime > 0 && !ignoreCooldown {
 		if amount <= m.lastHurtAmount {

@@ -220,6 +220,10 @@ func (m *Mob) runActionOp(o *op) {
 		if o.spawn != nil {
 			m.spawnEntry(o.spawn)
 		}
+	case opSummon:
+		if h, ok := m.hooks.(SummonHooks); ok && o.summon != nil {
+			h.Summon(m, *o.summon)
+		}
 	case opGameEvent:
 		if h, ok := m.hooks.(GameEventHooks); ok {
 			h.GameEvent(m, o.name, o.at)

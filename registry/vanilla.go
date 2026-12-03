@@ -322,6 +322,7 @@ func vanillaBlocks(s *Setup) error {
 			return err
 		}
 		t.States[i].Properties.Collision, t.States[i].Properties.CollisionComputed = boxes, computed
+		t.States[i].Properties.Shifted = shiftBoxes(st.Name, boxes)
 	}
 	return flush()
 }

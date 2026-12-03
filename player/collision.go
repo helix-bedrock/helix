@@ -61,7 +61,7 @@ func (s *Host) boxesAsked(r *world.Region, pos cube.Pos, b uint32, a *shapeAsker
 	blocks := s.reg.Blocks
 	props := blocks.Properties(b)
 	if !props.CollisionComputed {
-		return props.Collision
+		return props.CollisionAt(pos[0], pos[2])
 	}
 	switch name := blocks.Name(b); {
 	case blockuse.IsDoor(blocks, b):

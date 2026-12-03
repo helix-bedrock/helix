@@ -76,7 +76,7 @@ func (i *ItemActor) pushOut(r *world.Region, e *world.Entity, pos, centre mgl32.
 	lo := centre.Sub(mgl32.Vec3{itemHalfSize, itemHalfSize, itemHalfSize})
 	hi := centre.Add(mgl32.Vec3{itemHalfSize, itemHalfSize, itemHalfSize})
 	origin := blockVec(at)
-	if !props.PushesOut || !boxesHit(props.Collision, origin, lo, hi) {
+	if !props.PushesOut || !boxesHit(props.CollisionAt(at[0], at[2]), origin, lo, hi) {
 		i.setNoClip(e, false)
 		return
 	}
@@ -98,7 +98,7 @@ func (i *ItemActor) pushOut(r *world.Region, e *world.Entity, pos, centre mgl32.
 		dir = pushUp
 	case dir == pushUp:
 		// Rising from a lower shape only needs to clear its top, so it goes slower near it.
-		height, hit := topBoxHeight(props.Collision, origin, lo, hi)
+		height, hit := topBoxHeight(props.CollisionAt(at[0], at[2]), origin, lo, hi)
 		if !hit {
 			if len(props.Collision) > 1 {
 				return
