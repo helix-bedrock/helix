@@ -308,9 +308,9 @@ func (a *Abilities) save(data map[string]any) {
 func (p *Player) flyInput(start, stop bool) {
 	switch {
 	case stop:
-		p.abilities.SetFlag(AbilityLayerBase, AbilityFlying, false)
+		p.askFlying(false)
 	case start && p.abilities.Flag(AbilityMayFly):
-		p.abilities.SetFlag(AbilityLayerBase, AbilityFlying, true)
+		p.askFlying(true)
 	case start:
 		p.send(&packet.UpdateAbilities{AbilityData: p.abilities.Data(p.uniqueID)})
 	}

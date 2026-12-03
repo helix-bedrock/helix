@@ -3,6 +3,7 @@ package player
 import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/world"
+	"github.com/helix-bedrock/protocol/packet"
 )
 
 // MoveEvent is a player about to move or look elsewhere as its client says: up to 20 times a
@@ -119,4 +120,31 @@ type JumpEvent struct {
 // OnJump listens to players jumping.
 func OnJump(s *Setup, fn func(e *JumpEvent), p Priority) error {
 	return addListener(s, &s.h.game.jumpEv, fn, p)
+}
+
+// FlyEvent is a player about to start or stop flying as in creative, as its client asks and
+// is allowed to. Cancelled, it stays as it was and its client is told. Runs: the player's
+// region.
+type FlyEvent struct {
+	Cancellable
+	Player *Player
+	Start  bool
+}
+
+// OnFly listens to players starting and stopping flying.
+func OnFly(s *Setup, fn func(e *FlyEvent), p Priority) error {
+	return addListener(s, &s.h.game.flyEv, fn, p)
+}
+
+// askFlying starts or stops the player's flying if its listeners let it.
+func (p *Player) askFlying(on bool) {
+	if ev := &p.s.game.flyEv; ev.Has() && p.abilities.Flag(AbilityFlying) != on {
+		e := FlyEvent{Player: p, Start: on}
+		ev.fire(&e)
+		if e.Cancelled() {
+			p.send(&packet.UpdateAbilities{AbilityData: p.abilities.Data(p.uniqueID)})
+			return
+		}
+	}
+	p.abilities.SetFlag(AbilityLayerBase, AbilityFlying, on)
 }
