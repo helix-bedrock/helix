@@ -516,6 +516,11 @@ func (rt *Runtime) NewWithEvent(typ string, uniqueID int64, runtimeID uint64, po
 	m.flags.Set(FlagCollision, true)
 	m.flags.Set(FlagBreathing, true)
 	m.flags.Set(FlagCanClimb, true)
+	// BDS's skeleton class gives each kind its own variant before the definition runs; the
+	// wither skeleton's 1 keeps it from the wither effect.
+	if v, ok := skeletonVariants[typ]; ok {
+		m.setData(state.DataVariant, v)
+	}
 	m.inst = definition.New(def, m, method, initEvent)
 	m.geneEvents = method != definition.InitLoaded
 	m.ride.addRiders = method != definition.InitLoaded
@@ -1289,3 +1294,9 @@ func (m *Mob) Ready(r *world.Region) {
 
 // RunEvent runs a definition event on the mob.
 func (m *Mob) RunEvent(name string) { m.inst.Execute(name, m.tester(nil)) }
+
+// skeletonVariants are the variants BDS's skeleton class sets for each kind.
+var skeletonVariants = map[string]int32{
+	"minecraft:skeleton": 0, "minecraft:wither_skeleton": 1, "minecraft:stray": 2,
+	"minecraft:bogged": 3, "minecraft:parched": 4,
+}
