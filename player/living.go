@@ -189,6 +189,12 @@ func (m *Mob) SetOnFire(seconds int32) {
 	if seconds <= 0 || m.Dead() || m.FireImmune() {
 		return
 	}
+	if r := m.entity.Region(); r != nil {
+		var ok bool
+		if seconds, ok = m.s.combustAllowed(r, m.entity.Position(), m, seconds); !ok || seconds <= 0 {
+			return
+		}
+	}
 	m.m.SetFireTicks(max(m.m.FireTicks(), seconds*ticksPerSec))
 }
 

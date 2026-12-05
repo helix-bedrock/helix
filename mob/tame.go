@@ -24,6 +24,12 @@ func (m *Mob) SetOwner(id behavior.ID) {
 	m.setData(protocol.EntityDataKeyOwner, int64(id))
 }
 
+// TameHooks lets the engine or a plugin refuse a tame once the roll took: refused, the try
+// fails as a lost roll does. Hooks that do not implement it allow every tame.
+type TameHooks interface {
+	MayTame(m *Mob, player behavior.Actor) bool
+}
+
 // Tame is a player trying to tame the mob with the item in hand, as BDS 1.26.60's
 // TameableComponent (getInteraction, its callback): a mob that is not
 // tame yet takes one of tame_items, then tames with the probability or sends the failed
@@ -34,6 +40,10 @@ func (m *Mob) Tame(player behavior.Actor, h state.Hand) (result string, ok bool)
 		return "", false
 	}
 	t := m.states.Tameable
+	if k, ok := m.hooks.(TameHooks); ok {
+		m.stateEnv.CanTame = func(p behavior.Actor) bool { return k.MayTame(m, p) }
+		defer func() { m.stateEnv.CanTame = nil }()
+	}
 	i := t.Feed(&m.stateEnv, player, h)
 	if i < 0 {
 		return "", false

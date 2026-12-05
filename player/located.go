@@ -76,6 +76,25 @@ func (e *BedEnterEvent) Where() (*world.Dimension, cube.Pos) { return dimOf(e.Pl
 // Where is the bed's head.
 func (e *BedLeaveEvent) Where() (*world.Dimension, cube.Pos) { return dimOf(e.Player), e.Bed }
 
+// Where is the place of the player taming the mob.
+func (e *TameEvent) Where() (*world.Dimension, cube.Pos) { return playerAt(e.Player) }
+
+// Where is the place of the player getting off.
+func (e *DismountEvent) Where() (*world.Dimension, cube.Pos) { return playerAt(e.Player) }
+
+// Where is the place of the player trading.
+func (e *TradeEvent) Where() (*world.Dimension, cube.Pos) { return playerAt(e.Player) }
+
+// Where is the block the parent is in.
+func (e *BreedEvent) Where() (*world.Dimension, cube.Pos) {
+	return inRegion(e.Region, world.BlockAt(e.Pos))
+}
+
+// Where is the block the burning entity is in.
+func (e *CombustEvent) Where() (*world.Dimension, cube.Pos) {
+	return inRegion(e.Region, world.BlockAt(e.Pos))
+}
+
 // Where is the place of the player hanging the painting.
 func (e *HangingPlaceEvent) Where() (*world.Dimension, cube.Pos) { return playerAt(e.Player) }
 

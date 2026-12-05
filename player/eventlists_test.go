@@ -37,6 +37,7 @@ func TestEveryEventFires(t *testing.T) {
 	must("OnBlockSpread", OnBlockSpread(ps, func(*BlockSpreadEvent) { ran["OnBlockSpread"]++ }, Normal))
 	must("OnBlockUse", OnBlockUse(ps, func(*BlockUseEvent) { ran["OnBlockUse"]++ }, Normal))
 	must("OnBookEdit", OnBookEdit(ps, func(*BookEditEvent) { ran["OnBookEdit"]++ }, Normal))
+	must("OnBreed", OnBreed(ps, func(*BreedEvent) { ran["OnBreed"]++ }, Normal))
 	must("OnBrew", OnBrew(ps, func(*BrewEvent) { ran["OnBrew"]++ }, Normal))
 	must("OnBucketEmpty", OnBucketEmpty(ps, func(*BucketEmptyEvent) { ran["OnBucketEmpty"]++ }, Normal))
 	must("OnBucketEntity", OnBucketEntity(ps, func(*BucketEntityEvent) { ran["OnBucketEntity"]++ }, Normal))
@@ -46,6 +47,7 @@ func TestEveryEventFires(t *testing.T) {
 	must("OnChestSpill", OnChestSpill(ps, func(*ChestSpillEvent) { ran["OnChestSpill"]++ }, Normal))
 	must("OnChunkLoad", OnChunkLoad(ps, func(*ChunkLoadEvent) { ran["OnChunkLoad"]++ }, Normal))
 	must("OnChunkUnload", OnChunkUnload(ps, func(*ChunkUnloadEvent) { ran["OnChunkUnload"]++ }, Normal))
+	must("OnCombust", OnCombust(ps, func(*CombustEvent) { ran["OnCombust"]++ }, Normal))
 	must("OnCommand", OnCommand(ps, func(*CommandEvent) { ran["OnCommand"]++ }, Normal))
 	must("OnContainerClose", OnContainerClose(ps, func(*ContainerCloseEvent) { ran["OnContainerClose"]++ }, Normal))
 	must("OnContainerItem", OnContainerItem(ps, func(*ContainerItemEvent) { ran["OnContainerItem"]++ }, Normal))
@@ -54,6 +56,7 @@ func TestEveryEventFires(t *testing.T) {
 	must("OnCraftRepair", OnCraftRepair(ps, func(*CraftRepairEvent) { ran["OnCraftRepair"]++ }, Normal))
 	must("OnDeath", OnDeath(ps, func(*DeathEvent) { ran["OnDeath"]++ }, Normal))
 	must("OnDimensionChange", OnDimensionChange(ps, func(*DimensionChangeEvent) { ran["OnDimensionChange"]++ }, Normal))
+	must("OnDismount", OnDismount(ps, func(*DismountEvent) { ran["OnDismount"]++ }, Normal))
 	must("OnEffect", OnEffect(ps, func(*EffectEvent) { ran["OnEffect"]++ }, Normal))
 	must("OnEmote", OnEmote(ps, func(*EmoteEvent) { ran["OnEmote"]++ }, Normal))
 	must("OnEnchant", OnEnchant(ps, func(*EnchantEvent) { ran["OnEnchant"]++ }, Normal))
@@ -120,9 +123,11 @@ func TestEveryEventFires(t *testing.T) {
 	must("OnStructureGrow", OnStructureGrow(ps, func(*StructureGrowEvent) { ran["OnStructureGrow"]++ }, Normal))
 	must("OnSwing", OnSwing(ps, func(*SwingEvent) { ran["OnSwing"]++ }, Normal))
 	must("OnTNTPrime", OnTNTPrime(ps, func(*TNTPrimeEvent) { ran["OnTNTPrime"]++ }, Normal))
+	must("OnTame", OnTame(ps, func(*TameEvent) { ran["OnTame"]++ }, Normal))
 	must("OnTeleport", OnTeleport(ps, func(*TeleportEvent) { ran["OnTeleport"]++ }, Normal))
 	must("OnThunderChange", OnThunderChange(ps, func(*ThunderChangeEvent) { ran["OnThunderChange"]++ }, Normal))
 	must("OnTimeSkip", OnTimeSkip(ps, func(*TimeSkipEvent) { ran["OnTimeSkip"]++ }, Normal))
+	must("OnTrade", OnTrade(ps, func(*TradeEvent) { ran["OnTrade"]++ }, Normal))
 	must("OnUnleash", OnUnleash(ps, func(*UnleashEvent) { ran["OnUnleash"]++ }, Normal))
 	must("OnVehicleDamage", OnVehicleDamage(ps, func(*VehicleDamageEvent) { ran["OnVehicleDamage"]++ }, Normal))
 	must("OnVehicleDestroy", OnVehicleDestroy(ps, func(*VehicleDestroyEvent) { ran["OnVehicleDestroy"]++ }, Normal))
@@ -245,18 +250,23 @@ func TestEveryEventFires(t *testing.T) {
 		g.vehicleDestroyEv.fire(&VehicleDestroyEvent{})
 		g.hangingBreakEv.fire(&HangingBreakEvent{})
 		g.hangingPlaceEv.fire(&HangingPlaceEvent{})
+		g.tameEv.fire(&TameEvent{})
+		g.breedEv.fire(&BreedEvent{})
+		g.dismountEv.fire(&DismountEvent{})
+		g.tradeEv.fire(&TradeEvent{})
+		g.combustEv.fire(&CombustEvent{})
 	}
 	fire()
-	if len(ran) != 111 {
-		t.Errorf("%d events fired, want 111", len(ran))
+	if len(ran) != 116 {
+		t.Errorf("%d events fired, want 116", len(ran))
 	}
 	for name, n := range ran {
 		if n != 1 {
 			t.Errorf("%s: listener ran %d times, want 1", name, n)
 		}
 	}
-	if len(g.events) != 111 {
-		t.Errorf("%d event lists frozen, want 111", len(g.events))
+	if len(g.events) != 116 {
+		t.Errorf("%d event lists frozen, want 116", len(g.events))
 	}
 	s.h.owners.SetEnabled("test", false)
 	fire()
@@ -290,6 +300,7 @@ var _ = []Located{
 	(*BlockSpreadEvent)(nil),
 	(*BlockUseEvent)(nil),
 	(*BookEditEvent)(nil),
+	(*BreedEvent)(nil),
 	(*BrewEvent)(nil),
 	(*BucketEmptyEvent)(nil),
 	(*BucketEntityEvent)(nil),
@@ -299,6 +310,7 @@ var _ = []Located{
 	(*ChestSpillEvent)(nil),
 	(*ChunkLoadEvent)(nil),
 	(*ChunkUnloadEvent)(nil),
+	(*CombustEvent)(nil),
 	(*CommandEvent)(nil),
 	(*ContainerCloseEvent)(nil),
 	(*ContainerItemEvent)(nil),
@@ -307,6 +319,7 @@ var _ = []Located{
 	(*CraftRepairEvent)(nil),
 	(*DeathEvent)(nil),
 	(*DimensionChangeEvent)(nil),
+	(*DismountEvent)(nil),
 	(*EffectEvent)(nil),
 	(*EmoteEvent)(nil),
 	(*EnchantEvent)(nil),
@@ -372,7 +385,9 @@ var _ = []Located{
 	(*StructureGrowEvent)(nil),
 	(*SwingEvent)(nil),
 	(*TNTPrimeEvent)(nil),
+	(*TameEvent)(nil),
 	(*TeleportEvent)(nil),
+	(*TradeEvent)(nil),
 	(*UnleashEvent)(nil),
 	(*VehicleDamageEvent)(nil),
 	(*VehicleDestroyEvent)(nil),

@@ -42,7 +42,7 @@ func (m *Mob) Born(_ *mob.Mob, b state.Birth) behavior.Actor {
 	// createBornActor adds the parents' player love causes to the baby's
 	// trust set after its born event.
 	baby.m.Trust(b.Trusted[0], b.Trusted[1])
-	if !baby.spawn(r, SpawnBreeding) {
+	if !m.breedAllowed(r, baby, b.Partner, b.LoveCause) || !baby.spawn(r, SpawnBreeding) {
 		return nil
 	}
 	return baby.m.Snapshot()

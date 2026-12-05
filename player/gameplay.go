@@ -235,9 +235,15 @@ type eventLists struct {
 	bucketEmptyEv  listeners[BucketEmptyEvent]
 	bucketEntityEv listeners[BucketEntityEvent]
 	// Rides and leads.
-	mountEv   listeners[MountEvent]
-	leashEv   listeners[LeashEvent]
-	unleashEv listeners[UnleashEvent]
+	mountEv    listeners[MountEvent]
+	leashEv    listeners[LeashEvent]
+	unleashEv  listeners[UnleashEvent]
+	dismountEv listeners[DismountEvent]
+	// Animals, trades and burning.
+	tameEv    listeners[TameEvent]
+	breedEv   listeners[BreedEvent]
+	tradeEv   listeners[TradeEvent]
+	combustEv listeners[CombustEvent]
 	// Chunks.
 	chunkLoadEv   listeners[ChunkLoadEvent]
 	chunkUnloadEv listeners[ChunkUnloadEvent]

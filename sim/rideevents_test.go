@@ -79,6 +79,13 @@ func (rp *ridePlugin) Setup(s *helix.Setup) error {
 	}, player.Normal); err != nil {
 		return err
 	}
+	if err := player.OnDismount(s.Player, func(e *player.DismountEvent) {
+		if rp.hear(rideHeard{kind: "dismount", player: e.Player.Name(), vehicle: e.Vehicle}) {
+			e.Cancel()
+		}
+	}, player.Normal); err != nil {
+		return err
+	}
 	return player.OnUnleash(s.Player, func(e *player.UnleashEvent) {
 		if rp.hear(rideHeard{kind: "unleash", player: e.Player.Name(), mob: e.Mob}) {
 			e.Cancel()
@@ -173,6 +180,33 @@ func TestMountAndLeashEvents(t *testing.T) {
 	rp.set("mount", false)
 	use(boat.Entity().RuntimeID())
 	eventually(t, "alpha in the boat", func() bool { return driver() != nil })
+	// Getting off refused, by the leave button and by sneaking: alpha stays in, told so.
+	rp.set("dismount", true)
+	links := len(alpha.Received(packet.IDSetActorLink))
+	leave(boat.Entity().RuntimeID())
+	eventually(t, "the boat's dismount heard", heardMore("dismount", 0))
+	if h := rp.of("dismount")[0]; h.player != "alpha" || h.vehicle != any(boat) {
+		t.Errorf("the boat's dismount heard as %+v", h)
+	}
+	alpha.input.InputData.Set(packet.InputFlagStartSneaking)
+	if err := alpha.Input(alpha.pos, nil); err != nil {
+		t.Fatal(err)
+	}
+	alpha.input.InputData.Unset(packet.InputFlagStartSneaking)
+	alpha.input.InputData.Set(packet.InputFlagStopSneaking)
+	if err := alpha.Input(alpha.pos, nil); err != nil {
+		t.Fatal(err)
+	}
+	alpha.input.InputData.Unset(packet.InputFlagStopSneaking)
+	eventually(t, "the sneak's dismount heard", heardMore("dismount", 1))
+	time.Sleep(300 * time.Millisecond)
+	if driver() == nil {
+		t.Error("refused, alpha got out")
+	}
+	if n := len(alpha.Received(packet.IDSetActorLink)); n < links+2 {
+		t.Errorf("%d seat links sent again for two refused dismounts", n-links)
+	}
+	rp.set("dismount", false)
 	leave(boat.Entity().RuntimeID())
 	eventually(t, "alpha out of the boat", func() bool { return driver() == nil })
 

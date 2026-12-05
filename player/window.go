@@ -223,7 +223,7 @@ func (p *Player) leaveWindow(r *world.Region, serverSide bool) {
 // and is closed here, instead of the player never opening anything again.
 func handleInteract(p *Player, pk *packet.Interact) {
 	if pk.ActionType == packet.InteractActionLeaveVehicle && p.vehicle != nil {
-		letOff(p.vehicle, p)
+		p.getOff()
 		return
 	}
 	if pk.ActionType != packet.InteractActionOpenInventory || p.entity == nil {

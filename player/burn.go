@@ -145,6 +145,13 @@ func (p *Player) SetOnFire(seconds int32) {
 		return
 	}
 	ticks := seconds * ticksPerSec
+	if p.entity != nil && p.entity.Region() != nil {
+		var ok bool
+		if seconds, ok = p.s.combustAllowed(p.entity.Region(), p.entity.Position(), p, seconds); !ok || seconds <= 0 {
+			return
+		}
+		ticks = seconds * ticksPerSec
+	}
 	if prot := p.fireProtection(); prot > 0 {
 		share := min(max(1-float64(prot)*fireProtectionCut, 0), 1)
 		ticks = int32(math.Round(float64(ticks) * share))

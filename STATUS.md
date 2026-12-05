@@ -382,6 +382,18 @@ commits.
   changes pass the player by until `ResetPersonalTime` or `ResetPersonalWeather`;
   `PersonalTime`, `SeenTime` and `PersonalWeather` read them. A clock standing still is sent
   paused in SyncWorldClocks, which was not checked with a client (`sim/personal_test.go`).
+- **Dismount, tame, breed, trade and burn events (tested with bots and in package tests, not in
+  game):** `OnDismount` hears a player about to get off what it rides, by sneaking or the leave
+  button; refused, it stays seated and its client is told so. `OnTame` hears a player about to
+  tame a mob once the roll took; refused, the try fails as a lost roll does. `OnBreed` hears two
+  mobs about to have a baby, made but not yet in the world, with the player who fed them;
+  refused, no baby comes. `OnTrade` hears a player about to trade with a villager or a wandering
+  trader; refused, the trade is refused. `OnCombust` hears a player or a mob about to be set on
+  fire (fire, lava, a campfire, Fire Aspect, lightning, a burning hit), for seconds a listener
+  may change; a mob's own definition lighting it, as a zombie in the sun, is not asked.
+  Shearing goes through `OnEntityInteract`. Not done: an event for a mob choosing its target, as
+  mobs choose while thinking, where plugins may not run (`sim/rideevents_test.go`,
+  `player/animalevents_test.go`).
 - **Inventory:** items are loaded from and saved in BDS's format. Pick block works as BDS does (not yet tested in game; a block's data on the item is not built). Every inventory change the client
   asks for is checked as BDS checks it (stack network IDs, counts, stack sizes, armour slots and
   offhand items as BDS lists them, creative-only destroy and creative items) before it happens.

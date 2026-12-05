@@ -700,6 +700,9 @@ func (p *Player) craftTrade(netID uint32, times uint8, auto bool) uint8 {
 	if off.tier > o.m.TradeTier() || off.uses+int32(times) > off.maxUses {
 		return protocol.ItemStackResponseStatusInvalidCraftRequest
 	}
+	if !p.tradeAllowed(o, off, times) {
+		return protocol.ItemStackResponseStatusInvalidCraftRequest
+	}
 	tc := &tradeCraft{index: idx, auto: auto}
 	tc.want[0], tc.left[0] = off.buyA, int32(off.buyA.Count)*int32(times)
 	if !off.buyB.Empty() {

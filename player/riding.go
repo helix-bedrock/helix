@@ -71,6 +71,19 @@ func mount(v vehicle, p *Player) {
 	p.showSeat(true)
 }
 
+// getOff is the player asking to get off what it rides, by sneaking or the leave button. A
+// listener may refuse it: the client, which got off by itself, is told it still rides.
+func (p *Player) getOff() {
+	v := p.vehicle
+	if p.dismountAllowed(v) {
+		letOff(v, p)
+		return
+	}
+	e := v.rideEntity()
+	p.send(&packet.SetActorLink{EntityLink: ride.Link(e.UniqueID(), p.uniqueID, protocol.EntityLinkRider)})
+	p.showSeat(true)
+}
+
 // letOff takes a player off and lands it where ExitVehicleSystem does.
 func letOff(v vehicle, p *Player) {
 	seats := v.riders()

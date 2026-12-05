@@ -72,3 +72,28 @@ func (p *Player) leashAllowed(o *Mob, tie bool) bool {
 	g.unleashEv.fire(&e)
 	return !e.Cancelled()
 }
+
+// DismountEvent is a player about to get off Vehicle, by sneaking or the leave button: a *Boat, a *Minecart, a
+// *Cushion or a *Mob. Cancel it and the player stays seated. Runs: the player's region.
+type DismountEvent struct {
+	Cancellable
+	Player  *Player
+	Vehicle any
+}
+
+// OnDismount listens to players getting off what they ride.
+func OnDismount(s *Setup, fn func(e *DismountEvent), p Priority, opts ...ListenOption) error {
+	return addListener(s, &s.h.game.dismountEv, fn, p, opts...)
+}
+
+// dismountAllowed fires the DismountEvent of the player getting off v: false if a listener
+// refused it.
+func (p *Player) dismountAllowed(v any) bool {
+	ev := &p.s.game.dismountEv
+	if !ev.Has() {
+		return true
+	}
+	e := DismountEvent{Player: p, Vehicle: v}
+	ev.fire(&e)
+	return !e.Cancelled()
+}

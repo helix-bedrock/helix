@@ -1,6 +1,8 @@
 package player
 
 import (
+	"github.com/go-gl/mathgl/mgl32"
+
 	"github.com/helix-bedrock/helix/fire"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
@@ -93,4 +95,33 @@ func (s *Host) igniteAllowed(r *world.Region, pos cube.Pos, cause IgniteCause, s
 	e := BlockIgniteEvent{Region: r, Pos: pos, Cause: cause, Source: source, Player: p}
 	s.game.igniteEv.fire(&e)
 	return !e.Cancelled()
+}
+
+// CombustEvent is a player or a mob (Entity, a *Player or a *Mob) about to be set on fire
+// for Seconds, which a listener may change: by fire or lava, a campfire, Fire Aspect,
+// lightning or a mob's burning hit. Cancel it and it does not burn. A mob's own definition
+// lighting it (as a zombie in the sun) is not asked. Runs: the entity's region.
+type CombustEvent struct {
+	Cancellable
+	Region  *world.Region
+	Pos     mgl32.Vec3
+	Entity  any
+	Seconds int32
+}
+
+// OnCombust listens to players and mobs being set on fire.
+func OnCombust(s *Setup, fn func(e *CombustEvent), p Priority, opts ...ListenOption) error {
+	return addListener(s, &s.h.game.combustEv, fn, p, opts...)
+}
+
+// combustAllowed fires the CombustEvent of who, at pos in r, burning for seconds: the seconds
+// it burns for and false if a listener refused it.
+func (s *Host) combustAllowed(r *world.Region, pos mgl32.Vec3, who any, seconds int32) (int32, bool) {
+	ev := &s.game.combustEv
+	if !ev.Has() {
+		return seconds, true
+	}
+	e := CombustEvent{Region: r, Pos: pos, Entity: who, Seconds: seconds}
+	ev.fire(&e)
+	return e.Seconds, !e.Cancelled()
 }
