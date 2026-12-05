@@ -3,6 +3,8 @@ package player
 import (
 	"testing"
 
+	"github.com/helix-bedrock/entity/behavior"
+
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/chunk"
@@ -58,8 +60,10 @@ func TestShulker(t *testing.T) {
 		return false
 	})
 
+	var face uint8
+	var pos behavior.Pos
 	onRegion(d, func(r *world.Region) {
-		face, pos, _, _, _ := o.m.ShulkerSave()
+		face, pos, _, _, _ = o.m.ShulkerSave()
 		saved, ok := o.saveEntity(o.entity)
 		if !ok || saved.Data["AttachFace"] != face || saved.Data["Peek"] != uint8(0) {
 			t.Fatalf("saved %v %v", saved.Data["AttachFace"], saved.Data["Peek"])
@@ -69,12 +73,13 @@ func TestShulker(t *testing.T) {
 		}
 		// A save read back gives a list of ints as []any.
 		saved.Data["AttachPos"] = []any{pos.X, pos.Y, pos.Z}
+		// The first one leaves: two shulkers in one block make one teleport away.
+		o.Remove()
 		if !p.s.loadEntity(r, mcdb.ChunkPos{}, chunk.Entity{ID: 77, Data: saved.Data}) {
 			t.Fatal("did not load")
 		}
 	})
 	waitRegion(t, d, func(r *world.Region) bool {
-		face, pos, _, _, _ := o.m.ShulkerSave()
 		for _, e := range r.AppendEntitiesIn(nil, -32, -32, 48, 48) {
 			if m, ok := e.Owner().(*Mob); ok && e.UniqueID() == 77 {
 				f2, p2, attached, _, _ := m.m.ShulkerSave()

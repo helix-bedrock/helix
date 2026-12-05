@@ -71,6 +71,8 @@ type Mob struct {
 
 	s      *Host
 	entity *world.Entity
+	// portal is the mob's portal cooldown and arrival (mobportal.go).
+	portal mobPortal
 	m      *mob.Mob
 	moves  actorMoves
 	// effectTable is the effects the mob's were last matched with (effectsRedefined).
@@ -370,6 +372,9 @@ func (m *Mob) apply(e *world.Entity) {
 		return
 	}
 	if m.tickHazards(e.Region()); m.gone || e.Region() == nil {
+		return
+	}
+	if m.tickPortal(e.Region()); m.gone || e.Region() == nil {
 		return
 	}
 	if m.stand != nil {

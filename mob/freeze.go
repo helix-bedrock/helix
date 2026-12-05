@@ -113,3 +113,6 @@ func (m *Mob) inPowderSnow() bool {
 	}
 	return false
 }
+
+// DimensionBound reports minecraft:dimension_bound: no portal takes the mob.
+func (m *Mob) DimensionBound() bool { return m.marker("minecraft:dimension_bound") }

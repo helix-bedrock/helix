@@ -228,15 +228,7 @@ func (p *Player) arriveAtPortal(r *world.Region, dim mcdb.Dimension, target mgl3
 }
 
 // areaLoaded reports whether the portal search area around at is loaded in r.
-func (p *Player) areaLoaded(r *world.Region, at cube.Pos) bool {
-	const reach = 16
-	for _, d := range [...]cube.Pos{{0, 0, 0}, {-reach, 0, -reach}, {reach, 0, -reach}, {-reach, 0, reach}, {reach, 0, reach}} {
-		if _, ok := r.Block(at.Add(d), 0); !ok {
-			return false
-		}
-	}
-	return true
-}
+func (p *Player) areaLoaded(r *world.Region, at cube.Pos) bool { return portalAreaLoaded(r, at) }
 
 // portalRand is the player's random source for building portals.
 func (p *Player) portalRand() *rand.Rand {
