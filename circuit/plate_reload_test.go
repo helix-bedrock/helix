@@ -48,10 +48,12 @@ func TestPlateComesUpAfterReload(t *testing.T) {
 	w.leave.Close()
 	time.Sleep(500 * time.Millisecond)
 
-	// The player comes back, with what stands on the plate still there.
+	// The player comes back, with what stands on the plate still there. The viewer holds the
+	// chunk before the entity goes in: a chunk loaded for the entity alone may go again before
+	// the viewer asks for it (as on a slow machine), and this world does not save entities.
+	v.Move(mcdb.ChunkPos{}, 4)
 	second := spawn(901)
 	t.Cleanup(second.Remove)
-	v.Move(mcdb.ChunkPos{}, 4)
 	select {
 	case <-v.Ready():
 	case <-time.After(time.Minute):
