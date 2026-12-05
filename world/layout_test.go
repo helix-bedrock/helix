@@ -32,10 +32,9 @@ func TestMergeRunsWorkForLoadedChunk(t *testing.T) {
 	case <-time.After(10 * time.Second):
 		t.Fatal("the work waiting for a chunk the merge brought in loaded never ran")
 	}
-	waitFor(t, "one region", func() bool { return len(d.Regions()) == 1 })
-	if n := loadedChunks(d); n != 1 {
-		t.Errorf("%d chunks loaded, want the ticket's one", n)
-	}
+	// A region's count is published at the end of its tick, so the merged region shows the
+	// ticket's chunk once it has ticked.
+	waitFor(t, "one region with the ticket's chunk", func() bool { return len(d.Regions()) == 1 && loadedChunks(d) == 1 })
 	held.Release()
 	waitFor(t, "the chunk to unload once the ticket goes", func() bool { return loadedChunks(d) == 0 })
 }

@@ -99,7 +99,8 @@ func (w *testWorld) run(fn func(r *world.Region)) {
 // wait polls until cond holds on the region, or fails the test.
 func (w *testWorld) wait(t *testing.T, cond func(r *world.Region) bool) {
 	t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
+	// Generous for slow race runners: a condition met returns at once.
+	deadline := time.Now().Add(20 * time.Second)
 	for time.Now().Before(deadline) {
 		var ok bool
 		w.run(func(r *world.Region) { ok = cond(r) })
