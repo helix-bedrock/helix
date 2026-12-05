@@ -67,6 +67,10 @@ type Level struct {
 	ProjectilesCanBreakBlocks bool
 	// DoMobSpawning is whether mobs spawn on their own.
 	DoMobSpawning bool
+	// BlockMobSpawning is the world's own domobspawning rule, which blocks that spawn mobs
+	// (a creaking heart) follow as monster spawners work: the server's mob-spawning setting
+	// turns only the spawning of mobs on their own off.
+	BlockMobSpawning bool
 	// DoEntityDrops is whether broken entities such as cushions leave their item.
 	DoEntityDrops             bool
 	PlayersSleepingPercentage int32

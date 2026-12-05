@@ -254,7 +254,7 @@ func (h *CreakingHeart) particles(r *world.Region, pos cube.Pos, body mgl32.Vec3
 // spawn puts a creaking near the heart when mobs may spawn and a player is near.
 func (h *CreakingHeart) spawn(r *world.Region, pos cube.Pos) {
 	s := h.s
-	if on, ok := s.GameRule("domobspawning"); ok && !on {
+	if !s.level.BlockMobSpawning {
 		return
 	}
 	if h.playerNear(r, pos) {

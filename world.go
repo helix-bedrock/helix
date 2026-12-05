@@ -153,6 +153,7 @@ func levelOf(ldat *leveldat.Data) player.Level {
 		DoEntityDrops:             ldat.DoEntityDrops,
 		MobGriefing:               ldat.MobGriefing,
 		DoMobSpawning:             ldat.DoMobSpawning,
+		BlockMobSpawning:          ldat.DoMobSpawning,
 		PlayersSleepingPercentage: ldat.PlayersSleepingPercentage,
 		SpawnRadius:               ldat.SpawnRadius,
 		GameRules:                 gameRules(ldat),
