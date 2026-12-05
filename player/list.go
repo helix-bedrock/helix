@@ -129,7 +129,7 @@ func (g *global) remove(p *Player) {
 func (g *global) join(p *Player) {
 	pk := &packet.PlayerList{Entries: []protocol.PlayerListEntry{p.listEntry()}}
 	for _, o := range g.order {
-		if o != p {
+		if o != p && !o.unlists(p.uuid) {
 			o.sendNow(pk)
 		}
 	}

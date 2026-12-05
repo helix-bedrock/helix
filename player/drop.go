@@ -244,7 +244,7 @@ func (p *Player) tickPickup() {
 	for i, e := range p.touching {
 		p.touching[i] = nil
 		it, ok := e.Owner().(*ItemActor)
-		if !ok || it.taken || it.pickupDelay != 0 || it.throwTime != 0 || !it.CanSee(p) {
+		if !ok || it.taken || it.pickupDelay != 0 || it.throwTime != 0 || !it.CanSee(p) || !p.entity.MaySee(e) {
 			continue
 		}
 		ip := e.Position()

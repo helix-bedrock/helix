@@ -57,10 +57,12 @@ type Bot struct {
 	RuntimeID uint64
 	UniqueID  int64
 
-	c    *conn.Conn
-	key  *ecdsa.PrivateKey
-	id   login.IdentityData
-	kept map[uint32]bool
+	c   *conn.Conn
+	key *ecdsa.PrivateKey
+	id  login.IdentityData
+	// selfSigned is the client's self-signed ID, which offline players' data is kept by.
+	selfSigned string
+	kept       map[uint32]bool
 	// events gets the decoded packets the reader keeps.
 	events chan packet.Packet
 	// readErr is why the reader stopped.
@@ -117,6 +119,13 @@ func (b *Bot) Received(id uint32) []packet.Packet {
 // newBot dials the memory transport and logs in, returning once the bot is in the world.
 // The bot also decodes and keeps the packets with the IDs in record, for Received.
 func newBot(ctx context.Context, tr *network.Memory, name string, seed uint64, lat *latencies, record ...uint32) (*Bot, error) {
+	return joinAs(ctx, tr, login.IdentityData{Identity: uuid.NewString(), DisplayName: name}, uuid.NewString(), seed, lat, record...)
+}
+
+// joinAs is newBot with the identity id and the client's self-signed ID, which offline
+// players' data is kept by: a bot that left joins again as the same player with both of its.
+func joinAs(ctx context.Context, tr *network.Memory, id login.IdentityData, selfSigned string, seed uint64, lat *latencies, record ...uint32) (*Bot, error) {
+	name := id.DisplayName
 	mc, err := tr.Dial()
 	if err != nil {
 		return nil, fmt.Errorf("sim: dial: %w", err)
@@ -127,8 +136,8 @@ func newBot(ctx context.Context, tr *network.Memory, name string, seed uint64, l
 	}
 	b := &Bot{
 		Name: name, key: key, kept: keptPackets(), lat: lat, Rand: mrand.New(mrand.NewPCG(seed, 3)), //nolint:gosec // a scenario's choices
-		c:      conn.New(mc, conn.Config{Pool: version.Latest.Packets(false), FromServer: true}),
-		id:     login.IdentityData{Identity: uuid.NewString(), DisplayName: name},
+		c:  conn.New(mc, conn.Config{Pool: version.Latest.Packets(false), FromServer: true}),
+		id: id, selfSigned: selfSigned,
 		events: make(chan packet.Packet, 64), breaks: map[protocol.BlockPos]time.Time{},
 		record: make(map[uint32]bool, len(record)),
 	}
@@ -277,7 +286,7 @@ func (b *Bot) settings(ctx context.Context) error {
 // login sends an offline login.
 func (b *Bot) login(context.Context) error {
 	cd := login.ClientData{
-		DeviceOS: 7, GameVersion: protocol.CurrentVersion, LanguageCode: "en_US", ServerAddress: "127.0.0.1:19132", SkinID: "steve", SelfSignedID: uuid.NewString(),
+		DeviceOS: 7, GameVersion: protocol.CurrentVersion, LanguageCode: "en_US", ServerAddress: "127.0.0.1:19132", SkinID: "steve", SelfSignedID: b.selfSigned,
 		SkinResourcePatch: base64.StdEncoding.EncodeToString([]byte(`{"geometry":{"default":"geometry.humanoid.custom"}}`)),
 	}
 	return b.send(&packet.Login{ClientProtocol: protocol.CurrentProtocol, ConnectionRequest: login.EncodeOffline(b.id, cd, b.key, false)})

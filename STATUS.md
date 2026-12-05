@@ -212,6 +212,14 @@ commits.
   <effect> [position]` is BDS's: game directors, any name, answered with BDS's
   commands.spawnParticleEmitter.success (`sim/particle_test.go`). Jukebox and note block particles
   now name their dimension, so they show in the nether and the end too.
+- **Entity visibility (tested with bots, not in game):** `Player.HideEntity` hides any entity
+  (players, mobs, items, projectiles...) from one player for a plugin, `ShowEntity` shows it
+  again, and `CanSee` asks. The client is told the entity is gone, a hidden player leaves that
+  player's list and is listed again before it is shown, a hidden item cannot be picked up, and it
+  holds by unique ID, so a player who comes back or a mob that loads again stays hidden. An entity
+  is hidden while any plugin that hid it is on: turning the plugin off shows it, on hides it again.
+  `world.Entity.SetVisibleByDefault(false)` hides an entity from everyone but the players shown it
+  (`sim/visibility_test.go`, `world/visibility_test.go`).
 - **Inventory:** items are loaded from and saved in BDS's format. Pick block works as BDS does (not yet tested in game; a block's data on the item is not built). Every inventory change the client
   asks for is checked as BDS checks it (stack network IDs, counts, stack sizes, armour slots and
   offhand items as BDS lists them, creative-only destroy and creative items) before it happens.

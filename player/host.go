@@ -287,6 +287,7 @@ func NewHost(conf HostConfig, setup *Setup) (*Host, error) {
 	h.difficulty.Store(conf.Level.Difficulty)
 	h.tuning = newTuningOver(g.tuning)
 	setup.h.owners.OnChange(h.tuning.server.Refresh)
+	setup.h.owners.OnChange(h.refreshVisibility)
 	h.hookDimensions()
 	h.global.run(func() { h.global.tick = h.globalTick })
 	return h, nil

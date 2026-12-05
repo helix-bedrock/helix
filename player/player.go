@@ -82,6 +82,12 @@ type Player struct {
 	// Entity: the player's body in the world.
 	entity *world.Entity
 	viewer *world.Viewer
+	// visibility are the plugins that made the player see an entity, by unique ID, the other
+	// way from its default (visibility.go). Owned by the player's region.
+	visibility map[int64]*visibilityEntry
+	// unlisted are the players this player hid, kept off its player list. Written by its
+	// region, read by the global owner when a player joins.
+	unlisted atomic.Pointer[map[uuid.UUID]struct{}]
 	// mobDebugState is the mobs the player watches with /mobdebug (mobdebug.go).
 	mobDebugState mobDebug
 	// tpsShow is the live tick rate readout of /tps live (tps.go).

@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"slices"
 	"sync"
+	"sync/atomic"
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/protocol/packet"
@@ -53,6 +54,12 @@ type Entity struct {
 	// known are the entities this player was shown, and whether the last
 	// scan saw them. Players only.
 	known map[*Entity]known
+	// inverted are the entities, by unique ID, this player sees the other way from their
+	// default (InvertVisibility). Players only.
+	inverted map[int64]struct{}
+	// hidden hides the entity from every player whose own exceptions do not show it
+	// (SetVisibleByDefault). Set from anywhere; players read it while they see in parallel.
+	hidden atomic.Bool
 	// spawn caches the spawn packets for the tick they were built in. spawnMu guards it:
 	// players see entities in parallel (updateVisibility).
 	spawnMu   sync.Mutex
@@ -775,7 +782,7 @@ func (r *Region) visibility(i int) {
 				continue
 			}
 			for _, o := range r.byChunk[mcdb.ChunkPos{p.chunk[0] + dx, p.chunk[1] + dz}] {
-				if o == p || o.conf.VisibleTo != nil && !o.conf.VisibleTo(p) {
+				if o == p || !p.MaySee(o) || o.conf.VisibleTo != nil && !o.conf.VisibleTo(p) {
 					continue
 				}
 				if k, ok := p.known[o]; ok {
@@ -792,7 +799,7 @@ func (r *Region) visibility(i int) {
 	}
 	for o, k := range p.known {
 		if !k.seen {
-			if o.conf.StaySeen != nil && o.region == r && o.conf.StaySeen(p) {
+			if o.conf.StaySeen != nil && o.region == r && p.MaySee(o) && o.conf.StaySeen(p) {
 				continue
 			}
 			delete(p.known, o)
