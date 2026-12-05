@@ -360,6 +360,30 @@ func (p *Player) earnCommand() {
 	}
 }
 
+// ExecuteCommand runs line as a command the player typed (its slash may be left out), with
+// the player's permission, and shows the player its output as chat, failures in red. No
+// CommandEvent fires and no command credit is spent. Runs: the player's region.
+func (p *Player) ExecuteCommand(line string) *command.Output {
+	out := p.s.commands.Execute(&CommandSource{p: p}, line)
+	for _, m := range out.Messages() {
+		colour := ""
+		if !m.Success {
+			colour = "§c"
+		}
+		if !m.Translate {
+			p.send(&packet.Text{TextType: packet.TextTypeRaw, Message: colour + m.Text})
+			continue
+		}
+		key := m.Text
+		if colour != "" {
+			key = colour + "%" + key
+		}
+		p.send(&packet.Text{TextType: packet.TextTypeTranslation, NeedsTranslation: true, Message: key, Parameters: m.Params})
+	}
+	p.flush()
+	return out
+}
+
 // handleCommandRequest runs a command a player typed and sends what it said back as BDS
 // does, in a CommandOutput.
 func handleCommandRequest(p *Player, pk *packet.CommandRequest) {

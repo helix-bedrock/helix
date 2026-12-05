@@ -245,6 +245,13 @@ commits.
   forms wait for a player, and `CloseForms` closes them (`sim/screen_test.go`, `form/form_test.go`).
   `ShowBossBar` and `HideBossBar` give a player a boss bar of its own (title, progress, colour);
   `ShowSidebar` and `HideSidebar` a sidebar of lines, in order (`sim/bars_test.go`).
+- **How a player looks and what it sees (tested with bots, not in game):** `SetNameTag` and
+  `SetScoreTag` show another name and a line under it over a player's head, to those who see it and
+  to those who come to see it later; `SendBlock` shows one player a block the world does not have,
+  until `ResetBlock`; `HideHUD` and `ShowHUD` hide and show parts of its HUD; `ShakeCamera` and
+  `StopCameraShake` shake its view; `ExecuteCommand` runs a command as the player and tells it what
+  the command said; `OpenSign` opens a sign's editor, and `OnSignEdit` may change or refuse what is
+  written; `SetCanPickUp` stops a player picking up items (`sim/looks_test.go`).
 - **Inventory:** items are loaded from and saved in BDS's format. Pick block works as BDS does (not yet tested in game; a block's data on the item is not built). Every inventory change the client
   asks for is checked as BDS checks it (stack network IDs, counts, stack sizes, armour slots and
   offhand items as BDS lists them, creative-only destroy and creative items) before it happens.

@@ -76,6 +76,9 @@ func (e *BedEnterEvent) Where() (*world.Dimension, cube.Pos) { return dimOf(e.Pl
 // Where is the bed's head.
 func (e *BedLeaveEvent) Where() (*world.Dimension, cube.Pos) { return dimOf(e.Player), e.Bed }
 
+// Where is the sign.
+func (e *SignEditEvent) Where() (*world.Dimension, cube.Pos) { return dimOf(e.Player), e.Pos }
+
 // Where is the place the player died.
 func (e *DeathEvent) Where() (*world.Dimension, cube.Pos) { return playerAt(e.Player) }
 

@@ -26,7 +26,7 @@ func (p *Player) spawnPackets(e *world.Entity) []packet.Packet {
 	meta := protocol.EntityMetadata{
 		protocol.EntityDataKeyFlags:       p.actorFlags(),
 		protocol.EntityDataKeyFlagsTwo:    p.actorFlagsTwo(),
-		protocol.EntityDataKeyName:        p.name,
+		protocol.EntityDataKeyName:        p.NameTag(),
 		protocol.EntityDataKeyPlayerIndex: p.index,
 		// A player's always show name tag data is 1, as in BDS's own data for it (join).
 		protocol.EntityDataKeyAlwaysShowNameTag: uint8(1),
@@ -35,6 +35,9 @@ func (p *Player) spawnPackets(e *world.Entity) []packet.Packet {
 		protocol.EntityDataKeyScale:             float32(1),
 
 		protocol.EntityDataKeyVisibleMobEffects: p.visibleEffects(),
+	}
+	if p.scoreTag != "" {
+		meta[protocol.EntityDataKeyScore] = p.scoreTag
 	}
 	var links []protocol.EntityLink
 	if p.vehicle != nil {
@@ -101,7 +104,7 @@ func (p *Player) ownMetadata() protocol.EntityMetadata {
 		protocol.EntityDataKeyStructuralIntegrity:              int32(1),
 		protocol.EntityDataKeyVariant:                          int32(0),
 		protocol.EntityDataKeyColorIndex:                       uint8(0),
-		protocol.EntityDataKeyName:                             p.name,
+		protocol.EntityDataKeyName:                             p.NameTag(),
 		protocol.EntityDataKeyOwner:                            int64(-1),
 		protocol.EntityDataKeyTarget:                           int64(0),
 		protocol.EntityDataKeyAirSupply:                        b.Air(),
@@ -131,7 +134,7 @@ func (p *Player) ownMetadata() protocol.EntityMetadata {
 		protocol.EntityDataKeyDataLifetimeTicks:                int32(-1),
 		protocol.EntityDataKeyAlwaysShowNameTag:                uint8(1),
 		protocol.EntityDataKeyColorTwoIndex:                    uint8(0),
-		protocol.EntityDataKeyScore:                            "",
+		protocol.EntityDataKeyScore:                            p.scoreTag,
 		protocol.EntityDataKeyAgent:                            int64(-1),
 		protocol.EntityDataKeyEatingCounter:                    int32(0),
 		protocol.EntityDataKeyFlagsTwo:                         int64(ownFlagsTwo),

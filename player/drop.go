@@ -227,7 +227,7 @@ func (p *Player) sameAsClient(s ItemStack, c protocol.ItemInstance) bool {
 // box grown 1 block sideways and half a block up and down. Spectators never
 // pick up (Helix's choice until BDS's check is read). Region tick.
 func (p *Player) tickPickup() {
-	if p.entity == nil || p.Health() <= 0 || p.gameMode == GameModeSpectator {
+	if p.entity == nil || p.noPickup || p.Health() <= 0 || p.gameMode == GameModeSpectator {
 		return
 	}
 	r := p.entity.Region()
@@ -256,6 +256,13 @@ func (p *Player) tickPickup() {
 		p.s.game.sys.PickUp(p, it)
 	}
 }
+
+// CanPickUp reports whether the player picks up items it touches. Runs: the player's region.
+func (p *Player) CanPickUp() bool { return !p.noPickup }
+
+// SetCanPickUp sets whether the player picks up items it touches, as it does when it joins.
+// Runs: the player's region.
+func (p *Player) SetCanPickUp(on bool) { p.noPickup = !on }
 
 // How far past the player's box it picks up items.
 const (

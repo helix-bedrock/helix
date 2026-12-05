@@ -182,6 +182,7 @@ type eventLists struct {
 	swingEv    listeners[SwingEvent]
 	bedEnterEv listeners[BedEnterEvent]
 	bedLeaveEv listeners[BedLeaveEvent]
+	signEditEv listeners[SignEditEvent]
 	// Life: dying, respawning and the game mode.
 	deathEv    listeners[DeathEvent]
 	respawnEv  listeners[RespawnEvent]

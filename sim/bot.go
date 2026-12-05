@@ -180,7 +180,7 @@ func headerID(data []byte) uint32 {
 }
 
 // read decodes the kept packets until the connection closes: block updates answer the
-// bot's breaks here; the rest goes to the join.
+// bot's breaks here (and are kept when recorded); the rest goes to the join.
 func (b *Bot) read() {
 	defer close(b.events)
 	for {
@@ -191,7 +191,9 @@ func (b *Bot) read() {
 		}
 		if u, ok := pk.(*packet.UpdateBlock); ok {
 			b.answered(u.Position)
-			continue
+			if !b.record[packet.IDUpdateBlock] {
+				continue
+			}
 		}
 		if txt, ok := pk.(*packet.Text); ok {
 			b.mu.Lock()

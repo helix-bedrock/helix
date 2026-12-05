@@ -387,14 +387,16 @@ func SetSignAt(r *world.Region, pos cube.Pos, s Sign) bool {
 }
 
 // openSign is the player's openSign: the sign is locked to it, sent, then its editor opened.
-func (p *Player) openSign(r *world.Region, pos cube.Pos, front bool) {
+// False if there is no sign at pos or another player edits it.
+func (p *Player) openSign(r *world.Region, pos cube.Pos, front bool) bool {
 	e, ok := signAt(r, pos)
 	if !ok || e.editing() && e.editor != p {
-		return
+		return false
 	}
 	e.editor = p
 	r.SendBlockEntity(pos)
 	p.send(&packet.OpenSign{Position: blockPos(pos), FrontSide: front})
+	return true
 }
 
 // signYaw is the sign's Y rotation in degrees, as SignBlock and HangingSignBlock give it.
@@ -527,9 +529,21 @@ func handleBlockActorData(p *Player, pk *packet.BlockActorData) {
 	if !ok || !e.editing() || e.editor != p {
 		return
 	}
-	editSignSide(&e.Front, pk.NBTData[signFrontTag], p.XUID())
-	editSignSide(&e.Back, pk.NBTData[signBackTag], p.XUID())
+	front, back := e.Front, e.Back
+	editSignSide(&front, pk.NBTData[signFrontTag], p.XUID())
+	editSignSide(&back, pk.NBTData[signBackTag], p.XUID())
 	e.editor = nil
+	if ev := &p.s.game.signEditEv; ev.Has() {
+		se := SignEditEvent{Player: p, Pos: pos, Front: front, Back: back}
+		ev.fire(&se)
+		if se.Cancelled() {
+			// The client shows what it wrote until it is sent the sign as it is.
+			r.SendBlockEntity(pos)
+			return
+		}
+		front, back = se.Front, se.Back
+	}
+	e.Front, e.Back = front, back
 	r.SaveBlockEntity(pos)
 	r.SendBlockEntity(pos)
 }

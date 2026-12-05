@@ -73,6 +73,7 @@ func TestEveryEventFires(t *testing.T) {
 	must("OnQuit", OnQuit(ps, func(*QuitEvent) { ran["OnQuit"]++ }, Normal))
 	must("OnRespawn", OnRespawn(ps, func(*RespawnEvent) { ran["OnRespawn"]++ }, Normal))
 	must("OnShieldBanner", OnShieldBanner(ps, func(*ShieldBannerEvent) { ran["OnShieldBanner"]++ }, Normal))
+	must("OnSignEdit", OnSignEdit(ps, func(*SignEditEvent) { ran["OnSignEdit"]++ }, Normal))
 	must("OnSmith", OnSmith(ps, func(*SmithEvent) { ran["OnSmith"]++ }, Normal))
 	must("OnSwing", OnSwing(ps, func(*SwingEvent) { ran["OnSwing"]++ }, Normal))
 	must("OnTNTPrime", OnTNTPrime(ps, func(*TNTPrimeEvent) { ran["OnTNTPrime"]++ }, Normal))
@@ -145,18 +146,19 @@ func TestEveryEventFires(t *testing.T) {
 		g.swingEv.fire(&SwingEvent{})
 		g.bedEnterEv.fire(&BedEnterEvent{})
 		g.bedLeaveEv.fire(&BedLeaveEvent{})
+		g.signEditEv.fire(&SignEditEvent{})
 	}
 	fire()
-	if len(ran) != 61 {
-		t.Errorf("%d events fired, want 61", len(ran))
+	if len(ran) != 62 {
+		t.Errorf("%d events fired, want 62", len(ran))
 	}
 	for name, n := range ran {
 		if n != 1 {
 			t.Errorf("%s: listener ran %d times, want 1", name, n)
 		}
 	}
-	if len(g.events) != 61 {
-		t.Errorf("%d event lists frozen, want 61", len(g.events))
+	if len(g.events) != 62 {
+		t.Errorf("%d event lists frozen, want 62", len(g.events))
 	}
 	s.h.owners.SetEnabled("test", false)
 	fire()
@@ -225,6 +227,7 @@ var _ = []Located{
 	(*QuitEvent)(nil),
 	(*RespawnEvent)(nil),
 	(*ShieldBannerEvent)(nil),
+	(*SignEditEvent)(nil),
 	(*SmithEvent)(nil),
 	(*SwingEvent)(nil),
 	(*TNTPrimeEvent)(nil),
