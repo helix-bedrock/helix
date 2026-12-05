@@ -110,7 +110,9 @@ func (p *Player) setAnchorSpawn(pos cube.Pos) {
 	}
 	feet := p.entity.Position().Sub(mgl32.Vec3{0, playerEyeHeight, 0})
 	stand := cube.Pos{int(math.Floor(float64(feet[0]))), int(math.Ceil(float64(feet[1]))), int(math.Floor(float64(feet[2])))}
-	p.spawn = spawnPointState{set: true, pos: pos, stand: stand, dim: spawnNether}
+	if !p.spawnSet(spawnPointState{set: true, pos: pos, stand: stand, dim: spawnNether}) {
+		return
+	}
 	p.send(&packet.SetSpawnPosition{SpawnType: packet.SpawnTypePlayer, Position: blockPos(stand), Dimension: spawnNether, SpawnPosition: blockPos(pos)})
 	if r := p.entity.Region(); r != nil {
 		playSound(r, pos, soundEvent{name: packet.SoundEventRespawnAnchorSetSpawn, pos: blockCenter(pos), extra: -1}, nil)

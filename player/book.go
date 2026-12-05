@@ -29,6 +29,25 @@ const (
 	bookGenerationTag = "generation"
 )
 
+// BookEditEvent fires when a player edits or signs a book and quill, before the book in its slot
+// changes. Cancelled, the book stays as it was; Book may be changed. Runs: the player's region.
+type BookEditEvent struct {
+	Cancellable
+	Player *Player
+	// Slot is the book's inventory slot.
+	Slot int
+	// Was is the book before the edit, which must not be changed, and Book what the slot will
+	// hold: a written book once signed.
+	Was, Book ItemStack
+	// Signed marks the book signed.
+	Signed bool
+}
+
+// OnBookEdit listens to players editing and signing books.
+func OnBookEdit(s *Setup, fn func(e *BookEditEvent), p Priority, opts ...ListenOption) error {
+	return addListener(s, &s.h.game.bookEditEv, fn, p, opts...)
+}
+
 // handleBookEdit is the client editing or signing the book in one of its inventory slots.
 func handleBookEdit(p *Player, pk *packet.BookEdit) {
 	inv := &p.inventory
@@ -60,6 +79,17 @@ func handleBookEdit(p *Player, pk *packet.BookEdit) {
 		book = p.s.signBook(book, pk)
 	default:
 		return
+	}
+	if ev := &p.s.game.bookEditEv; ev.Has() {
+		e := BookEditEvent{Player: p, Slot: slot, Was: inv.main[slot], Book: book, Signed: pk.ActionType == packet.BookActionSign}
+		ev.fire(&e)
+		if e.Cancelled() {
+			// Its client shows the edit until it is sent the book as it is.
+			p.sendSlot(slot)
+			p.flush()
+			return
+		}
+		book = e.Book
 	}
 	inv.main[slot] = book
 	p.sendSlot(slot)

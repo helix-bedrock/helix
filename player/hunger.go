@@ -62,7 +62,7 @@ func vanillaExhaust(p *Player, amount float32) {
 		case f.Saturation > 0:
 			f.Saturation = max(f.Saturation-p.Tuning(TuneBurnSaturation), 0)
 		case p.s.Difficulty() != difficultyPeaceful:
-			f.Hunger = max(f.Hunger-p.Tuning(TuneBurnHunger), 0)
+			f.Hunger = p.hungerTo(f.Hunger, max(f.Hunger-p.Tuning(TuneBurnHunger), 0), FoodBurnt)
 		}
 	}
 	p.SetFood(f)
@@ -112,7 +112,8 @@ func vanillaFoodTick(p *Player) {
 	maxHealth := p.attributes.maximum(attrHealth)
 	peaceful := p.s.Difficulty() == difficultyPeaceful
 	if peaceful && everyTicks(st.count, p.Tuning(TunePeacefulHungerEvery)) {
-		p.setAttributes(attrHunger, hunger+p.Tuning(TunePeacefulHungerAmount))
+		to := min(hunger+p.Tuning(TunePeacefulHungerAmount), p.attributes.maximum(attrHunger))
+		p.setAttributes(attrHunger, p.hungerTo(hunger, to, FoodPeaceful))
 	}
 	if peaceful && lv.NaturalRegeneration && everyTicks(st.count, p.Tuning(TunePeacefulHealthEvery)) {
 		p.heal(p.Tuning(TunePeacefulHealthAmount), HealPeaceful)

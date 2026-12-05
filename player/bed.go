@@ -744,8 +744,12 @@ func (p *Player) setBedSpawn(head cube.Pos) bool {
 	same := p.spawn.set && p.spawn.dim == spawnOverworld && p.spawn.pos == head
 	feet := p.entity.Position().Sub(mgl32.Vec3{0, playerEyeHeight, 0})
 	stand := cube.Pos{int(math.Floor(float64(feet[0]))), int(math.Ceil(float64(feet[1]))), int(math.Floor(float64(feet[2])))}
-	p.spawn = spawnPointState{set: true, pos: head, stand: stand, dim: spawnOverworld}
-	return !same
+	next := spawnPointState{set: true, pos: head, stand: stand, dim: spawnOverworld}
+	if same {
+		p.spawn = next
+		return false
+	}
+	return p.spawnSet(next)
 }
 
 // The dimensions a respawn point is kept in (BDS's SpawnDimension).

@@ -77,6 +77,21 @@ func (e *BedEnterEvent) Where() (*world.Dimension, cube.Pos) { return dimOf(e.Pl
 func (e *BedLeaveEvent) Where() (*world.Dimension, cube.Pos) { return dimOf(e.Player), e.Bed }
 
 // Where is where the player is.
+func (e *FoodEvent) Where() (*world.Dimension, cube.Pos) { return playerAt(e.Player) }
+
+// Where is where the player is.
+func (e *PortalEvent) Where() (*world.Dimension, cube.Pos) { return playerAt(e.Player) }
+
+// Where is where the player is.
+func (e *SkinChangeEvent) Where() (*world.Dimension, cube.Pos) { return playerAt(e.Player) }
+
+// Where is the bed or anchor.
+func (e *SpawnSetEvent) Where() (*world.Dimension, cube.Pos) { return dimOf(e.Player), e.Spawn.Block }
+
+// Where is where the player is.
+func (e *BookEditEvent) Where() (*world.Dimension, cube.Pos) { return playerAt(e.Player) }
+
+// Where is where the player is.
 func (e *HealEvent) Where() (*world.Dimension, cube.Pos) { return playerAt(e.Player) }
 
 // Where is where the player is.
@@ -332,4 +347,12 @@ func copyExplosion(x *Explosion) *Explosion {
 	}
 	c := *x
 	return &c
+}
+
+// Where is where the player arrived.
+func (e *DimensionChangeEvent) Where() (*world.Dimension, cube.Pos) {
+	if e.Player == nil {
+		return e.To, cube.Pos{}
+	}
+	return e.To, world.BlockAt(e.Player.Position())
 }

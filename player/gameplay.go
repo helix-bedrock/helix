@@ -189,6 +189,13 @@ type eventLists struct {
 	effectEv     listeners[EffectEvent]
 	itemDamageEv listeners[ItemDamageEvent]
 	itemBreakEv  listeners[ItemBreakEvent]
+	// The player's own: hunger, portals and dimensions, skin, respawn point and books.
+	foodEv      listeners[FoodEvent]
+	portalEv    listeners[PortalEvent]
+	dimensionEv listeners[DimensionChangeEvent]
+	skinEv      listeners[SkinChangeEvent]
+	spawnSetEv  listeners[SpawnSetEvent]
+	bookEditEv  listeners[BookEditEvent]
 	// Life: dying, respawning and the game mode.
 	deathEv    listeners[DeathEvent]
 	respawnEv  listeners[RespawnEvent]

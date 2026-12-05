@@ -499,7 +499,7 @@ func vanillaEat(p *Player, held ItemStack, food FoodItem) {
 // goes up by twice the nutrition times the modifier.
 func (p *Player) feed(nutrition int32, modifier float32) {
 	f := p.Food()
-	f.Hunger = min(f.Hunger+float32(nutrition)*p.Tuning(TuneFoodNutritionScale), p.attributes.maximum(attrHunger))
+	f.Hunger = p.hungerTo(f.Hunger, min(f.Hunger+float32(nutrition)*p.Tuning(TuneFoodNutritionScale), p.attributes.maximum(attrHunger)), FoodEaten)
 	gain := modifier * float32(nutrition) * p.Tuning(TuneFoodSaturationScale)
 	f.Saturation = min(f.Saturation+gain+gain, f.Hunger)
 	p.SetFood(f)

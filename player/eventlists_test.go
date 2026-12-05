@@ -27,6 +27,7 @@ func TestEveryEventFires(t *testing.T) {
 	must("OnBlockFall", OnBlockFall(ps, func(*BlockFallEvent) { ran["OnBlockFall"]++ }, Normal))
 	must("OnBlockPlace", OnBlockPlace(ps, func(*BlockPlaceEvent) { ran["OnBlockPlace"]++ }, Normal))
 	must("OnBlockUse", OnBlockUse(ps, func(*BlockUseEvent) { ran["OnBlockUse"]++ }, Normal))
+	must("OnBookEdit", OnBookEdit(ps, func(*BookEditEvent) { ran["OnBookEdit"]++ }, Normal))
 	must("OnBrew", OnBrew(ps, func(*BrewEvent) { ran["OnBrew"]++ }, Normal))
 	must("OnCampfireCook", OnCampfireCook(ps, func(*CampfireCookEvent) { ran["OnCampfireCook"]++ }, Normal))
 	must("OnChestPair", OnChestPair(ps, func(*ChestPairEvent) { ran["OnChestPair"]++ }, Normal))
@@ -38,6 +39,7 @@ func TestEveryEventFires(t *testing.T) {
 	must("OnCraft", OnCraft(ps, func(*CraftEvent) { ran["OnCraft"]++ }, Normal))
 	must("OnCraftRepair", OnCraftRepair(ps, func(*CraftRepairEvent) { ran["OnCraftRepair"]++ }, Normal))
 	must("OnDeath", OnDeath(ps, func(*DeathEvent) { ran["OnDeath"]++ }, Normal))
+	must("OnDimensionChange", OnDimensionChange(ps, func(*DimensionChangeEvent) { ran["OnDimensionChange"]++ }, Normal))
 	must("OnEffect", OnEffect(ps, func(*EffectEvent) { ran["OnEffect"]++ }, Normal))
 	must("OnEmote", OnEmote(ps, func(*EmoteEvent) { ran["OnEmote"]++ }, Normal))
 	must("OnEnchant", OnEnchant(ps, func(*EnchantEvent) { ran["OnEnchant"]++ }, Normal))
@@ -50,6 +52,7 @@ func TestEveryEventFires(t *testing.T) {
 	must("OnFirework", OnFirework(ps, func(*FireworkEvent) { ran["OnFirework"]++ }, Normal))
 	must("OnFishCatch", OnFishCatch(ps, func(*FishCatchEvent) { ran["OnFishCatch"]++ }, Normal))
 	must("OnFly", OnFly(ps, func(*FlyEvent) { ran["OnFly"]++ }, Normal))
+	must("OnFood", OnFood(ps, func(*FoodEvent) { ran["OnFood"]++ }, Normal))
 	must("OnFurnaceBurn", OnFurnaceBurn(ps, func(*FurnaceBurnEvent) { ran["OnFurnaceBurn"]++ }, Normal))
 	must("OnFurnaceSmelt", OnFurnaceSmelt(ps, func(*FurnaceSmeltEvent) { ran["OnFurnaceSmelt"]++ }, Normal))
 	must("OnGameMode", OnGameMode(ps, func(*GameModeEvent) { ran["OnGameMode"]++ }, Normal))
@@ -75,11 +78,14 @@ func TestEveryEventFires(t *testing.T) {
 	must("OnMoveFlag", OnMoveFlag(ps, func(*MoveFlagEvent) { ran["OnMoveFlag"]++ }, Normal))
 	must("OnPlayerBlock", OnPlayerBlock(ps, func(*PlayerBlockEvent) { ran["OnPlayerBlock"]++ }, Normal))
 	must("OnPlayerTotem", OnPlayerTotem(ps, func(*PlayerTotemEvent) { ran["OnPlayerTotem"]++ }, Normal))
+	must("OnPortal", OnPortal(ps, func(*PortalEvent) { ran["OnPortal"]++ }, Normal))
 	must("OnQuit", OnQuit(ps, func(*QuitEvent) { ran["OnQuit"]++ }, Normal))
 	must("OnRespawn", OnRespawn(ps, func(*RespawnEvent) { ran["OnRespawn"]++ }, Normal))
 	must("OnShieldBanner", OnShieldBanner(ps, func(*ShieldBannerEvent) { ran["OnShieldBanner"]++ }, Normal))
 	must("OnSignEdit", OnSignEdit(ps, func(*SignEditEvent) { ran["OnSignEdit"]++ }, Normal))
+	must("OnSkinChange", OnSkinChange(ps, func(*SkinChangeEvent) { ran["OnSkinChange"]++ }, Normal))
 	must("OnSmith", OnSmith(ps, func(*SmithEvent) { ran["OnSmith"]++ }, Normal))
+	must("OnSpawnSet", OnSpawnSet(ps, func(*SpawnSetEvent) { ran["OnSpawnSet"]++ }, Normal))
 	must("OnSwing", OnSwing(ps, func(*SwingEvent) { ran["OnSwing"]++ }, Normal))
 	must("OnTNTPrime", OnTNTPrime(ps, func(*TNTPrimeEvent) { ran["OnTNTPrime"]++ }, Normal))
 	must("OnTeleport", OnTeleport(ps, func(*TeleportEvent) { ran["OnTeleport"]++ }, Normal))
@@ -157,18 +163,24 @@ func TestEveryEventFires(t *testing.T) {
 		g.effectEv.fire(&EffectEvent{})
 		g.itemDamageEv.fire(&ItemDamageEvent{})
 		g.itemBreakEv.fire(&ItemBreakEvent{})
+		g.foodEv.fire(&FoodEvent{})
+		g.portalEv.fire(&PortalEvent{})
+		g.dimensionEv.fire(&DimensionChangeEvent{})
+		g.skinEv.fire(&SkinChangeEvent{})
+		g.spawnSetEv.fire(&SpawnSetEvent{})
+		g.bookEditEv.fire(&BookEditEvent{})
 	}
 	fire()
-	if len(ran) != 67 {
-		t.Errorf("%d events fired, want 67", len(ran))
+	if len(ran) != 73 {
+		t.Errorf("%d events fired, want 73", len(ran))
 	}
 	for name, n := range ran {
 		if n != 1 {
 			t.Errorf("%s: listener ran %d times, want 1", name, n)
 		}
 	}
-	if len(g.events) != 67 {
-		t.Errorf("%d event lists frozen, want 67", len(g.events))
+	if len(g.events) != 73 {
+		t.Errorf("%d event lists frozen, want 73", len(g.events))
 	}
 	s.h.owners.SetEnabled("test", false)
 	fire()
@@ -192,6 +204,7 @@ var _ = []Located{
 	(*BlockFallEvent)(nil),
 	(*BlockPlaceEvent)(nil),
 	(*BlockUseEvent)(nil),
+	(*BookEditEvent)(nil),
 	(*BrewEvent)(nil),
 	(*CampfireCookEvent)(nil),
 	(*ChestPairEvent)(nil),
@@ -203,6 +216,7 @@ var _ = []Located{
 	(*CraftEvent)(nil),
 	(*CraftRepairEvent)(nil),
 	(*DeathEvent)(nil),
+	(*DimensionChangeEvent)(nil),
 	(*EffectEvent)(nil),
 	(*EmoteEvent)(nil),
 	(*EnchantEvent)(nil),
@@ -215,6 +229,7 @@ var _ = []Located{
 	(*FireworkEvent)(nil),
 	(*FishCatchEvent)(nil),
 	(*FlyEvent)(nil),
+	(*FoodEvent)(nil),
 	(*FurnaceBurnEvent)(nil),
 	(*FurnaceSmeltEvent)(nil),
 	(*GameModeEvent)(nil),
@@ -239,11 +254,14 @@ var _ = []Located{
 	(*MoveFlagEvent)(nil),
 	(*PlayerBlockEvent)(nil),
 	(*PlayerTotemEvent)(nil),
+	(*PortalEvent)(nil),
 	(*QuitEvent)(nil),
 	(*RespawnEvent)(nil),
 	(*ShieldBannerEvent)(nil),
 	(*SignEditEvent)(nil),
+	(*SkinChangeEvent)(nil),
 	(*SmithEvent)(nil),
+	(*SpawnSetEvent)(nil),
 	(*SwingEvent)(nil),
 	(*TNTPrimeEvent)(nil),
 	(*TeleportEvent)(nil),

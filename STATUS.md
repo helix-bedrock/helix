@@ -259,6 +259,15 @@ commits.
   `OnItemBreak` hears it break; `OnEmote` may keep a player's emote from the others. Emotes are
   shown to those who see the player, at most one every 10 ticks (Helix's own rule, not yet
   compared with BDS) (`sim/vitals_test.go`).
+- **Food, portals, skins, respawn points and books (tested with bots, not in game):** `OnFood` may
+  refuse or change hunger changing from food, exhaustion or the peaceful difficulty (`SetFood`
+  fires none), and `Exhaust` costs a player exhaustion; `OnPortal` may keep a player from going
+  through a nether or end portal, and `OnDimensionChange` hears it arrive in another dimension by a
+  portal, a teleport or a respawn; `OnSkinChange` may refuse or change the skin a player changes
+  to while playing, and `Skin` and `SetSkin` read and set it; `SpawnPoint`, `SetSpawnPoint` and
+  `ClearSpawnPoint` read, set and clear a player's own respawn point, and `OnSpawnSet` may refuse
+  a bed's or a respawn anchor's; `OnBookEdit` may refuse or change a book's edit or signing;
+  `Host.Dimension` finds a dimension by its number (`sim/selfevents_test.go`).
 - **Inventory:** items are loaded from and saved in BDS's format. Pick block works as BDS does (not yet tested in game; a block's data on the item is not built). Every inventory change the client
   asks for is checked as BDS checks it (stack network IDs, counts, stack sizes, armour slots and
   offhand items as BDS lists them, creative-only destroy and creative items) before it happens.

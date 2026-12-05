@@ -55,6 +55,8 @@ type portalState struct {
 	changing      bool
 	changingTicks int
 	rng           *rand.Rand
+	// from is the dimension the last change left, for its DimensionChangeEvent.
+	from *world.Dimension
 }
 
 // dimMove is a move to another dimension waiting for the old region to take the
@@ -184,7 +186,7 @@ func (p *Player) enterNetherPortal() {
 		to = mcdb.Overworld
 	}
 	dest := p.s.dimension(to)
-	if dest == nil {
+	if dest == nil || !p.portalAllowed(PortalNether, dest) {
 		return
 	}
 	eyes := p.entity.Position()
@@ -250,13 +252,13 @@ func (p *Player) portalRand() *rand.Rand {
 // BDS shows the credits on the way out; Helix does not yet.
 func (p *Player) enterEndPortal() {
 	if p.dim == p.s.end {
-		if p.s.overworld == nil {
+		if p.s.overworld == nil || !p.portalAllowed(PortalEnd, p.s.overworld) {
 			return
 		}
 		p.leaveEnd()
 		return
 	}
-	if p.s.end == nil {
+	if p.s.end == nil || !p.portalAllowed(PortalEnd, p.s.end) {
 		return
 	}
 	arrival := portal.EndArrival
@@ -328,7 +330,7 @@ func (p *Player) arrive(mv *dimMove) {
 	z := &p.zone
 	z.mu.Lock()
 	old := p.viewer
-	p.dim = mv.to
+	p.portal.from, p.dim = p.dim, mv.to
 	p.viewer = p.addViewer(mv.to)
 	z.pos, z.published = mv.eyes, false
 	z.mu.Unlock()
@@ -350,6 +352,9 @@ func (p *Player) arrive(mv *dimMove) {
 func (p *Player) finishArrival() {
 	p.send(&packet.PlayerAction{EntityRuntimeID: p.runtimeID, ActionType: protocol.PlayerActionDimensionChangeDone})
 	p.flush()
+	if ev := &p.s.game.dimensionEv; ev.Has() {
+		ev.fire(&DimensionChangeEvent{Player: p, From: p.portal.from, To: p.dim})
+	}
 }
 
 // teleportFeet moves the player to feet and tells its client, as a teleport.

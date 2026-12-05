@@ -55,17 +55,58 @@ func (p *Player) applySkin() {
 		p.s.log.Info("changed skin ignored", "name", p.name, "err", err)
 		return
 	}
+	if !p.s.game.skinEv.Has() {
+		p.showSkin(next, false)
+		return
+	}
+	p.Run(func(p *Player) {
+		e := SkinChangeEvent{Player: p, Skin: *next}
+		p.s.game.skinEv.fire(&e)
+		if e.Cancelled() {
+			// Its client shows the skin it changed to until it is sent the one kept.
+			p.sendNow(&packet.PlayerSkin{UUID: p.uuid, Skin: *p.skin.Load()})
+			return
+		}
+		p.showSkin(&e.Skin, false)
+	})
+}
+
+// showSkin makes skin the player's and shows it to the others, and to the player itself when
+// self.
+func (p *Player) showSkin(skin *protocol.Skin, self bool) {
 	g := p.s.global
 	g.run(func() {
 		if g.players[p.uuid] != p {
 			return
 		}
-		p.skin.Store(next)
-		pk := &packet.PlayerSkin{UUID: p.uuid, Skin: *next}
+		p.skin.Store(skin)
+		pk := &packet.PlayerSkin{UUID: p.uuid, Skin: *skin}
 		for _, o := range g.order {
-			if o != p {
+			if o != p || self {
 				o.sendNow(pk)
 			}
 		}
 	})
 }
+
+// SkinChangeEvent fires when a player changed its skin while playing and the server's skin
+// rules let it, before the others are shown it. Cancelled, they keep seeing the old one and the
+// player is shown it again; Skin may be changed. Runs: the player's region.
+type SkinChangeEvent struct {
+	Cancellable
+	Player *Player
+	// Skin is the skin it changed to. Its slices must not be changed.
+	Skin protocol.Skin
+}
+
+// OnSkinChange listens to players changing their skins.
+func OnSkinChange(s *Setup, fn func(e *SkinChangeEvent), p Priority, opts ...ListenOption) error {
+	return addListener(s, &s.h.game.skinEv, fn, p, opts...)
+}
+
+// Skin is the skin the player shows. Its slices must not be changed. Runs: anywhere.
+func (p *Player) Skin() protocol.Skin { return *p.skin.Load() }
+
+// SetSkin shows the player in skin, to the others and to itself, as if it changed to it: no
+// SkinChangeEvent fires, and the server's skin rules are not checked. Runs: anywhere.
+func (p *Player) SetSkin(skin protocol.Skin) { p.showSkin(&skin, true) }

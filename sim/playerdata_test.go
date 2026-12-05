@@ -13,15 +13,25 @@ import (
 	"github.com/helix-bedrock/protocol/packet"
 )
 
-// onPlayer runs fn with the bot's player on the player's region and waits for it.
+// onPlayer runs fn with the bot's player on the player's own region, in whichever dimension it
+// is, at its next tick, and waits for it.
 func onPlayer(ctx context.Context, t *testing.T, w *World, b *Bot, fn func(p *player.Player)) {
 	t.Helper()
 	p, ok := w.Host.FindName(b.Name)
 	if !ok {
 		t.Fatalf("%s is not online", b.Name)
 	}
-	if err := w.Do(ctx, chunkOf(p.State().Position), func(*world.Region) { fn(p) }); err != nil {
-		t.Fatal(err)
+	ran := make(chan struct{})
+	if !p.Run(func(p *player.Player) {
+		defer close(ran)
+		fn(p)
+	}) {
+		t.Fatalf("%s has too many calls queued", b.Name)
+	}
+	select {
+	case <-ran:
+	case <-ctx.Done():
+		t.Fatal(ctx.Err())
 	}
 }
 
