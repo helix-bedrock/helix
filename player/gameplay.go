@@ -225,6 +225,11 @@ type eventLists struct {
 	// Liquids.
 	fromToEv listeners[BlockFromToEvent]
 	formEv   listeners[BlockFormEvent]
+	// Circuits.
+	pistonExtendEv  listeners[PistonExtendEvent]
+	pistonRetractEv listeners[PistonRetractEvent]
+	notePlayEv      listeners[NotePlayEvent]
+	dispenseEv      listeners[BlockDispenseEvent]
 	// Life: dying, respawning and the game mode.
 	deathEv    listeners[DeathEvent]
 	respawnEv  listeners[RespawnEvent]

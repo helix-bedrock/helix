@@ -24,6 +24,7 @@ func TestEveryEventFires(t *testing.T) {
 	must("OnBedLeave", OnBedLeave(ps, func(*BedLeaveEvent) { ran["OnBedLeave"]++ }, Normal))
 	must("OnBlockBreak", OnBlockBreak(ps, func(*BlockBreakEvent) { ran["OnBlockBreak"]++ }, Normal))
 	must("OnBlockBurn", OnBlockBurn(ps, func(*BlockBurnEvent) { ran["OnBlockBurn"]++ }, Normal))
+	must("OnBlockDispense", OnBlockDispense(ps, func(*BlockDispenseEvent) { ran["OnBlockDispense"]++ }, Normal))
 	must("OnBlockDrops", OnBlockDrops(ps, func(*BlockDropsEvent) { ran["OnBlockDrops"]++ }, Normal))
 	must("OnBlockFade", OnBlockFade(ps, func(*BlockFadeEvent) { ran["OnBlockFade"]++ }, Normal))
 	must("OnBlockFall", OnBlockFall(ps, func(*BlockFallEvent) { ran["OnBlockFall"]++ }, Normal))
@@ -92,6 +93,9 @@ func TestEveryEventFires(t *testing.T) {
 	must("OnMoistureChange", OnMoistureChange(ps, func(*MoistureChangeEvent) { ran["OnMoistureChange"]++ }, Normal))
 	must("OnMove", OnMove(ps, func(*MoveEvent) { ran["OnMove"]++ }, Normal))
 	must("OnMoveFlag", OnMoveFlag(ps, func(*MoveFlagEvent) { ran["OnMoveFlag"]++ }, Normal))
+	must("OnNotePlay", OnNotePlay(ps, func(*NotePlayEvent) { ran["OnNotePlay"]++ }, Normal))
+	must("OnPistonExtend", OnPistonExtend(ps, func(*PistonExtendEvent) { ran["OnPistonExtend"]++ }, Normal))
+	must("OnPistonRetract", OnPistonRetract(ps, func(*PistonRetractEvent) { ran["OnPistonRetract"]++ }, Normal))
 	must("OnPlayerBlock", OnPlayerBlock(ps, func(*PlayerBlockEvent) { ran["OnPlayerBlock"]++ }, Normal))
 	must("OnPlayerTotem", OnPlayerTotem(ps, func(*PlayerTotemEvent) { ran["OnPlayerTotem"]++ }, Normal))
 	must("OnPortal", OnPortal(ps, func(*PortalEvent) { ran["OnPortal"]++ }, Normal))
@@ -213,18 +217,22 @@ func TestEveryEventFires(t *testing.T) {
 		g.burnEv.fire(&BlockBurnEvent{})
 		g.fromToEv.fire(&BlockFromToEvent{})
 		g.formEv.fire(&BlockFormEvent{})
+		g.pistonExtendEv.fire(&PistonExtendEvent{})
+		g.pistonRetractEv.fire(&PistonRetractEvent{})
+		g.notePlayEv.fire(&NotePlayEvent{})
+		g.dispenseEv.fire(&BlockDispenseEvent{})
 	}
 	fire()
-	if len(ran) != 95 {
-		t.Errorf("%d events fired, want 95", len(ran))
+	if len(ran) != 99 {
+		t.Errorf("%d events fired, want 99", len(ran))
 	}
 	for name, n := range ran {
 		if n != 1 {
 			t.Errorf("%s: listener ran %d times, want 1", name, n)
 		}
 	}
-	if len(g.events) != 95 {
-		t.Errorf("%d event lists frozen, want 95", len(g.events))
+	if len(g.events) != 99 {
+		t.Errorf("%d event lists frozen, want 99", len(g.events))
 	}
 	s.h.owners.SetEnabled("test", false)
 	fire()
@@ -245,6 +253,7 @@ var _ = []Located{
 	(*BedLeaveEvent)(nil),
 	(*BlockBreakEvent)(nil),
 	(*BlockBurnEvent)(nil),
+	(*BlockDispenseEvent)(nil),
 	(*BlockDropsEvent)(nil),
 	(*BlockFadeEvent)(nil),
 	(*BlockFallEvent)(nil),
@@ -312,6 +321,9 @@ var _ = []Located{
 	(*MoistureChangeEvent)(nil),
 	(*MoveEvent)(nil),
 	(*MoveFlagEvent)(nil),
+	(*NotePlayEvent)(nil),
+	(*PistonExtendEvent)(nil),
+	(*PistonRetractEvent)(nil),
 	(*PlayerBlockEvent)(nil),
 	(*PlayerTotemEvent)(nil),
 	(*PortalEvent)(nil),

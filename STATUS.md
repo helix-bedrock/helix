@@ -334,6 +334,15 @@ commits.
   refused: the liquid does not flow there, or the blocks stay as they are and are asked about
   again when they next change or tick. The liquid package asks through its `Guard`
   (`liquid.Change`) (`sim/liquidevents_test.go`).
+- **Circuit events (tested with bots, not in game):** `OnPistonExtend` hears a piston about to
+  push out, with the blocks that move and the ones in the way that break. `OnPistonRetract`
+  hears a piston about to pull its arm in, a sticky one with the blocks it pulls back.
+  `OnNotePlay` hears a note block about to play (used, hit or given power), and may change the
+  instrument and the note. `OnBlockDispense` hears a dispenser or dropper given power about to
+  fire one of the item in a slot. Each may be refused: a piston stays as it is and tries again
+  every redstone tick, a note block plays nothing (a use still tunes it), and a dispenser or
+  dropper keeps the item and clicks as an empty one does. The circuit package asks through its
+  `Guard` (`circuit.Change`) (`sim/circuitevents_test.go`, `circuit/guard_test.go`).
 - **Inventory:** items are loaded from and saved in BDS's format. Pick block works as BDS does (not yet tested in game; a block's data on the item is not built). Every inventory change the client
   asks for is checked as BDS checks it (stack network IDs, counts, stack sizes, armour slots and
   offhand items as BDS lists them, creative-only destroy and creative items) before it happens.

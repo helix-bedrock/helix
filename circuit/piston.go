@@ -344,7 +344,7 @@ func (e *pistonEntity) change(r *world.Region, pos cube.Pos, block uint32, dir p
 	switch e.newState {
 	case pistonExpanding:
 		e.state = pistonExpanding
-		if !e.collect(r, pos, front, dir) {
+		if !e.collect(r, pos, front, dir) || !e.ask(r, pos, Extend, dir) {
 			e.state = pistonRetracted
 			e.attached, e.breaks = e.attached[:0], e.breaks[:0]
 			return false
@@ -361,16 +361,23 @@ func (e *pistonEntity) change(r *world.Region, pos cube.Pos, block uint32, dir p
 		}
 	case pistonRetracting:
 		e.state = pistonRetracting
+		// What a sticky piston pulls is found with its arm still out, which the walk passes
+		// over, so the guard hears of it before anything changes.
+		back := dir.opposite()
+		pull := e.sticky && e.collect(r, pos, front.Side(pistonFaces[dir]), back)
+		if !pull {
+			e.attached, e.breaks = e.attached[:0], e.breaks[:0]
+		}
+		if !e.ask(r, pos, Retract, dir) {
+			e.state, e.newState = pistonExpanded, pistonExpanded
+			e.attached, e.breaks = e.attached[:0], e.breaks[:0]
+			return false
+		}
 		if b, ok := r.Block(front, 0); ok && t.isArm(b) && r.SetBlock(front, 0, t.blocks.Air()) {
 			r.UpdateNeighbours(front)
 		}
-		if e.sticky {
-			back := dir.opposite()
-			if e.collect(r, pos, front.Side(pistonFaces[dir]), back) {
-				e.spawnMoving(r, pos, back, false)
-			} else {
-				e.attached, e.breaks = e.attached[:0], e.breaks[:0]
-			}
+		if pull {
+			e.spawnMoving(r, pos, back, false)
 		}
 		r.SendBlockEntity(pos)
 	case pistonExpanded, pistonRetracted:
@@ -383,6 +390,12 @@ func (e *pistonEntity) change(r *world.Region, pos cube.Pos, block uint32, dir p
 		r.SendBlockEntity(pos)
 	}
 	return true
+}
+
+// ask asks the guard about the move of kind just collected, the piston pointing dir: false
+// keeps the piston as it is.
+func (e *pistonEntity) ask(r *world.Region, pos cube.Pos, kind ChangeKind, dir pistonFacing) bool {
+	return e.t.allowed(r, &Change{Kind: kind, Pos: pos, Facing: pistonFaces[dir], Sticky: e.sticky, Moves: e.attached, Breaks: e.breaks})
 }
 
 // collect is BDS's look at what moves, from at in direction move: false if the
@@ -409,12 +422,13 @@ func (e *pistonEntity) walk(r *world.Region, pos, at cube.Pos, reached, move pis
 	if !ok {
 		return false
 	}
-	if block == t.blocks.Air() {
+	pulling := e.state == pistonRetracting
+	// A pulling piston's own arm is still out as it looks: it is passed over like air.
+	if block == t.blocks.Air() || pulling && at == pos.Side(pistonFaces[move.opposite()]) && t.isArm(block) {
 		return true
 	}
 	name := t.blocks.Name(block)
 	rules := &t.pistons
-	pulling := e.state == pistonRetracting
 	switch {
 	case rules.breaks[name]:
 		if reached == move && !slices.Contains(e.breaks, at) {
@@ -464,7 +478,7 @@ func (e *pistonEntity) walk(r *world.Region, pos, at cube.Pos, reached, move pis
 func (e *pistonEntity) spawnMoving(r *world.Region, pos cube.Pos, move pistonFacing, expanding bool) {
 	t := e.t
 	for _, at := range e.breaks {
-		if b, ok := r.Block(at, 0); ok {
+		if b, ok := r.Block(at, 0); ok && b != t.blocks.Air() {
 			t.fall(r, at, b)
 		}
 	}

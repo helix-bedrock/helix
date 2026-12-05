@@ -272,6 +272,8 @@ type Ticker struct {
 	powerTNT func(r *world.Region, pos cube.Pos)
 	// powerDripleaf is what power reaching a big dripleaf does.
 	powerDripleaf func(r *world.Region, pos cube.Pos)
+	// guard allows or refuses the changes the circuits make on their own; none allows all.
+	guard hook[GuardFunc]
 }
 
 // localKey finds a region's circuit state on it.

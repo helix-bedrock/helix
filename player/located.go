@@ -76,6 +76,18 @@ func (e *BedEnterEvent) Where() (*world.Dimension, cube.Pos) { return dimOf(e.Pl
 // Where is the bed's head.
 func (e *BedLeaveEvent) Where() (*world.Dimension, cube.Pos) { return dimOf(e.Player), e.Bed }
 
+// Where is the piston.
+func (e *PistonExtendEvent) Where() (*world.Dimension, cube.Pos) { return inRegion(e.Region, e.Pos) }
+
+// Where is the piston.
+func (e *PistonRetractEvent) Where() (*world.Dimension, cube.Pos) { return inRegion(e.Region, e.Pos) }
+
+// Where is the note block.
+func (e *NotePlayEvent) Where() (*world.Dimension, cube.Pos) { return inRegion(e.Region, e.Pos) }
+
+// Where is the dispenser or dropper.
+func (e *BlockDispenseEvent) Where() (*world.Dimension, cube.Pos) { return inRegion(e.Region, e.Pos) }
+
 // Where is the block the liquid flows into.
 func (e *BlockFromToEvent) Where() (*world.Dimension, cube.Pos) { return inRegion(e.Region, e.To) }
 

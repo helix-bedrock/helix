@@ -697,6 +697,10 @@ func (s *Host) Dispense(r *world.Region, pos cube.Pos, block uint32) {
 		return
 	}
 	face, front := s.frontOf(block, pos)
+	if !s.dispenseAllowed(r, pos, c, slot, face) {
+		playSound(r, pos, soundEvent{name: packet.SoundEventBlockClickFail, pos: center, extra: -1}, nil)
+		return
+	}
 	if c.machine.dropper && c.pushOne(r, front, slot) {
 		return
 	}

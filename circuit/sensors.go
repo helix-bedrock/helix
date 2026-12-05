@@ -429,12 +429,18 @@ func (t *Ticker) ensureNote(r *world.Region, pos cube.Pos) *noteEntity {
 }
 
 // playNote sends what BDS sends for a note: the block event, the sound and the
-// particle. It sends no particle colour, whose format was not read.
+// particle. It sends no particle colour, whose format was not read. The guard is asked
+// first, and may change the instrument and the note.
 func (t *Ticker) playNote(r *world.Region, pos cube.Pos, note uint8) {
 	instrument, ok := t.instrument(r, pos)
 	if !ok {
 		return
 	}
+	c := Change{Kind: Note, Pos: pos, Instrument: instrument, Pitch: note}
+	if !t.allowed(r, &c) {
+		return
+	}
+	instrument, note = c.Instrument, min(c.Pitch, noteCount-1)
 	r.Broadcast(pos, &packet.BlockEvent{
 		Position:  protocol.BlockPos{int32(pos[0]), int32(pos[1]), int32(pos[2])}, //nolint:gosec // block coordinates fit int32
 		EventType: int32(instrument), EventData: int32(note),
