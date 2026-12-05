@@ -65,6 +65,10 @@ func (s *Host) CanSpawnMob(typ string) bool { return s.mobs != nil && s.mobs.Has
 // Mob is a mob in the world: its entity and the mob runtime's state. Runs: owner of its
 // entity.
 type Mob struct {
+	// shownOnce is set once the mob has been shown: a shulker shown again faces straight,
+	// as BDS shows it after a player comes back or the world loads.
+	shownOnce bool
+
 	s      *Host
 	entity *world.Entity
 	m      *mob.Mob
@@ -258,6 +262,10 @@ func targetData(id behavior.ID) int64 {
 // spawnPackets show the mob. Not yet compared with what BDS sends.
 func (m *Mob) spawnPackets(e *world.Entity) []packet.Packet {
 	pitch, yaw, head, body := m.m.Rotation()
+	if m.m.IsShulker() && m.shownOnce {
+		yaw, head, body = 0, 0, 0
+	}
+	m.shownOnce = true
 	a := m.currentAttrs()
 	m.sentAttrs, m.sentBody = a, m.bodyItem()
 	attrs := []protocol.AttributeValue{

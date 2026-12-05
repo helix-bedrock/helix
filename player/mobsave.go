@@ -326,6 +326,7 @@ func (s *Host) loadMob(r *world.Region, at mcdb.ChunkPos, saved chunk.Entity, ty
 	if !ok {
 		return false
 	}
+	o.shownOnce = true
 	o.entity = r.AddLoadedEntity(at, o.config(feet, rot))
 	return true
 }
