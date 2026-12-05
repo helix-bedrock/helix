@@ -12,8 +12,7 @@ import (
 // Chorus plants and flowers, from BDS 1.26.60 (the research note is private):
 //
 //   - ChorusPlantBlock: connections (each side joins a chorus plant or flower, the
-//     bottom also end stone; the same rule BDS's code
-//     runs), survival, neighbour change (a tick 1 later when it
+//     bottom also end stone), survival, neighbour change (a tick 1 later when it
 //     cannot stay), its tick (breaks with its drops when it still cannot stay).
 //   - ChorusFlowerBlock: survival (end stone or a chorus plant under it, or air
 //     under it and exactly one chorus plant beside it with air on the other sides), neighbour
@@ -308,7 +307,7 @@ func (t *Ticker) chorusFall(r *world.Region, pos cube.Pos, block uint32) {
 	}, nil)
 }
 
-// ProjectileHitChorus is a projectile hitting the block at pos (BDS's code): with
+// ProjectileHitChorus is a projectile hitting the block at pos (as in BDS): with
 // canBreak (the projectilescanbreakblocks game rule) a chorus flower breaks with its drops.
 // Runs: owner of the region.
 func (t *Ticker) ProjectileHitChorus(r *world.Region, pos cube.Pos, canBreak bool) {

@@ -719,9 +719,8 @@ func cartBox(pos mgl32.Vec3) (lo, hi mgl32.Vec3) {
 	return lo, mgl32.Vec3{pos[0] + cartHalfWidth, lo[1] + cartHeight, pos[2] + cartHalfWidth}
 }
 
-// pushes is what touches the cart: players walking into it push it (BDS's code
-// from the player's side), and it pushes other carts it runs into along its rail
-// (postNormalTick).
+// pushes is what touches the cart: players walking into it push it (as BDS, from the
+// player's side), and it pushes other carts it runs into along its rail.
 func (m *Minecart) pushes(r *world.Region, e *world.Entity, pos mgl32.Vec3) {
 	lo, hi := cartBox(pos)
 	along := m.pushAlong(r, pos)
@@ -947,7 +946,7 @@ func (m *Minecart) sendHurt(e *world.Entity) {
 	}))
 }
 
-// Hurt is BDS's code: the shake, and it breaks once its integrity is gone or at
+// Hurt matches BDS: the shake, and it breaks once its integrity is gone or at
 // once for a player in creative, who gets no drops. The plugins hear the hit and the
 // breaking first. True if it broke.
 func (m *Minecart) Hurt(r *world.Region, damage float32, by *Player) bool {
@@ -1189,7 +1188,7 @@ func (p *Player) useOnCart(d *protocol.UseItemOnEntityTransactionData) bool {
 	return true
 }
 
-// placeCart is BDS's code: on a rail with nothing else in the way, in the
+// placeCart matches BDS: on a rail with nothing else in the way, in the
 // middle of its block. The use counts either way.
 func (p *Player) placeCart(r *world.Region, clicked cube.Pos, id string) bool {
 	if !p.s.railBlock(r, clicked) || !p.inReach(clicked) {
@@ -1213,7 +1212,7 @@ func (p *Player) placeCart(r *world.Region, clicked cube.Pos, id string) bool {
 	return true
 }
 
-// dispenseCart is BDS's code: a rail in front, or a rail under an empty
+// dispenseCart matches BDS: a rail in front, or a rail under an empty
 // block in front. False throws the item out as any other.
 func (s *Host) dispenseCart(r *world.Region, front cube.Pos, dir mgl32.Vec3, id string) bool {
 	y := float32(front[1])

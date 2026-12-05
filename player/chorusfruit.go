@@ -11,8 +11,7 @@ import (
 )
 
 // Chorus fruit's teleport as BDS 1.26.60 runs a food's on_use_action "chorus_teleport"
-// (BDS's code calls after the food's
-// effects and before it is eaten; one try is). The research note is private.
+// (after the food's effects and before it is eaten). The research note is private.
 const (
 	// onUseChorusTeleport is the on_use_action that teleports.
 	onUseChorusTeleport = "chorus_teleport"

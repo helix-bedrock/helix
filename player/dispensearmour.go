@@ -11,8 +11,7 @@ import (
 
 // Dispensers putting armour on, as BDS 1.26.60 does it.
 //
-// Humanoid armour (BDS's code, through the equip helper)
-// goes on the first mob in the block in front whose armour slot for it is
+// Humanoid armour (through BDS's equip helper) goes on the first mob in the block in front whose armour slot for it is
 // empty and that may wear it (the filter): a mob whose class has both the
 // Monster and Humanoid categories, an armour stand, or a player who is not spectating.
 // One item goes on, it leaves the dispenser, and the click plays at the front block's

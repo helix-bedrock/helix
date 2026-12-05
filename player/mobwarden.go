@@ -9,7 +9,7 @@ import (
 )
 
 // The warden's sonic boom on the engine side (mob.WardenHooks, mob.WardenEnv): the hit,
-// BDS's code and the particle level events.
+// the push and the particle level events.
 
 // DamageSonicBoom is BDS's ActorDamageCause SonicBoom.
 const DamageSonicBoom DamageCause = 31

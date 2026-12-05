@@ -9,8 +9,8 @@ import (
 	"github.com/helix-bedrock/world/cube"
 )
 
-// BDS 1.26.60's effects, from BDS's code and the attribute
-// modifiers, buffs and amplifiers its static init makes. Every effect BDS
+// BDS 1.26.60's effects, with the attribute modifiers, buffs and amplifiers BDS gives
+// them at startup. Every effect BDS
 // has is registered, with its ID, name, harmfulness and colour; what each does is in its
 // hooks. Effects whose engine part Helix lacks (raids, trial spawners, the client's own
 // movement and screen effects) are registered with no hooks, so they can be given, saved,

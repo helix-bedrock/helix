@@ -76,8 +76,8 @@ func (o *Mob) EffectTicks(_ *mob.Mob, target behavior.ID, id int32) int32 {
 }
 
 // CanReceiveEffect implements mob.EffectHooks: a living player not in creative or
-// spectator, or a living mob. BDS's code and the
-// invulnerability check are not read from BDS yet.
+// spectator, or a living mob. BDS's other checks (invulnerability among them) are not
+// read yet.
 func (o *Mob) CanReceiveEffect(_ *mob.Mob, target, _ behavior.ID) bool {
 	switch t := o.effectTarget(target).(type) {
 	case *Player:
@@ -327,7 +327,7 @@ func mobHarm(o *Mob, amount float32) {
 	o.hurtBy(amount, behavior.NoID, DamageMagic)
 }
 
-// Actor types whose class overrides BDS's code, by runtime ID (the ActorType's low
+// Actor types whose class overrides BDS's effect check, by runtime ID (the actor type's low
 // byte), from BDS 1.26.60's actor factory.
 const (
 	typeSpider     = 35
@@ -340,8 +340,7 @@ const (
 	skeletonWitherVariant = 1
 )
 
-// canBeAffected is BDS's code, which BDS's code asks
-// first, with its class overrides: the wither takes only Instant Health and Instant Damage,
+// canBeAffected matches BDS's effect check, with its class overrides: the wither takes only Instant Health and Instant Damage,
 // the ender dragon, NPCs and agents nothing, spiders no Poison and
 // a Skeleton of variant 1 no Wither. Otherwise the mob must be alive, of a type
 // with the Mob bit, not undead by family for Regeneration and Poison, and not immune by
@@ -372,7 +371,7 @@ func (o *Mob) canBeAffected(id int32) bool {
 	return !ok || !o.m.EffectImmune(def.Name)
 }
 
-// familyUndead is the family BDS's code keeps from Regeneration and Poison.
+// familyUndead is the family BDS keeps from Regeneration and Poison.
 const familyUndead = "undead"
 
 // mobActorType reports whether the actor type with the runtime ID has BDS 1.26.60's Mob bit

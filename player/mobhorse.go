@@ -13,15 +13,15 @@ import (
 )
 
 // The horse window: the inventory of a mob with minecraft:inventory of container_type horse
-// (mob/horse.go has its slots). BDS 1.26.60 opens it from BDS's code
-// (other mounts take the generic ContainerComponent path) when the mob has no
+// (mob/horse.go has its slots). BDS 1.26.60 opens it from the horse's own interaction
+// (other mounts take the generic container path) when the mob has no
 // rider or the player is its rider: ContainerOpen of type 12 at the mob's floored position
 // with its unique ID, then UpdateEquip with the same window ID, which
 // tells the client the equip slots and what each takes. The window shows the equip slots
 // as container HorseEquip and the chest as LevelEntity, numbered after the equip slots.
-// A player's use on the mob opens it when nothing else applies (BDS's code
-// 's open-container interaction, checked by: alive, the player may open
-// containers, and a private inventory only for its owner); so does a rider asking for its
+// A player's use on the mob opens it when nothing else applies (BDS's open-container
+// interaction, checked by: alive, the player may open containers, and a private inventory
+// only for its owner); so does a rider asking for its
 // inventory, whose client opens the screen itself: a packet capture of BDS 1.26.60 shows
 // a rider's Interact OpenInventory answered with UpdateEquip and InventoryContent only.
 
@@ -39,7 +39,7 @@ const (
 	itemKeyAux       = "Aux"
 	// anyAux is an item descriptor's aux when it names none.
 	anyAux int16 = 0x7FFF
-	// flagContainerPrivate is the actor flag BDS's code checks before offering
+	// flagContainerPrivate is the actor flag BDS checks before offering
 	// the open-container interaction.
 	flagContainerPrivate = 54
 )

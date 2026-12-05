@@ -9,16 +9,15 @@ import (
 )
 
 // Taming, trusting, healing and sitting: the interactions a player's use on a mob runs, as
-// BDS 1.26.60's PlayerInteractionSystem (its list, built in
-// BDS's code, is tried in order by
-// BDS's code, and the first component that offers an interaction
-// wins). The engine calls these in that order and does the item work.
+// BDS 1.26.60 runs them (its list of interactions is tried in order, and the first
+// component that offers one wins). The engine calls these in that order and does the item
+// work.
 
 // Owner is the entity that tamed the mob, behavior.NoID for none.
 func (m *Mob) Owner() behavior.ID { return m.owner }
 
 // SetOwner makes an entity the mob's owner and shows it to those who see the mob, as
-// BDS's code. Loading a saved owner calls it too.
+// BDS does. Loading a saved owner calls it too.
 func (m *Mob) SetOwner(id behavior.ID) {
 	m.owner = id
 	m.setData(protocol.EntityDataKeyOwner, int64(id))
@@ -85,7 +84,7 @@ func (m *Mob) FeedMount(h state.Hand) (state.MountResult, bool) {
 	r, _ := m.states.Tamemount.Feed(&m.stateEnv, h)
 	if r == state.InteractReject {
 		// A packet capture of BDS 1.26.60 shows each use of an auto_reject_items item
-		// (a saddle on a wild horse) running BDS's code.
+		// (a saddle on a wild horse) running the refusal.
 		stateMob{m}.MakeMad()
 	}
 	return r, r != state.InteractNone
@@ -100,9 +99,9 @@ func (m *Mob) ToggleSit(player behavior.Actor) bool {
 	return state.Sit(&m.stateEnv, m.states.Sittable, player)
 }
 
-// The horse's refusal, as BDS 1.26.60's BDS's code: it stands up
-// (BDS's code: actor flag 39, and on the server HorseStandCounterComponent
-// set to 1, which HorsePostTravelSystem counts down and clears, see standTick), raises
+// The horse's refusal, as BDS 1.26.60 runs it: it stands up (actor flag 39, and on the
+// server a stand counter set to 1, which the horse's movement counts down and clears, see
+// standTick), raises
 // horse flag 128 for 30 ticks (counted down in the horse's tick) and
 // plays the mad sound (LevelSoundEvent 19) at its head.
 const (

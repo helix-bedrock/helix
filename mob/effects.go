@@ -33,7 +33,7 @@ type EffectHooks interface {
 	// ID and its not being invulnerable to an attack by the entity by. Runs: m's think.
 	CanReceiveEffect(m *Mob, target, by behavior.ID) bool
 	// MeleeEffect gives the entity with the ID m's attack effect after a melee goal's hit,
-	// unless it is not a mob or player or it blocks the hit (BDS's code: a
+	// unless it is not a mob or player or it blocks the hit (as in BDS: a
 	// raised shield). Runs: m's Apply.
 	MeleeEffect(m *Mob, target behavior.ID, e effect.Instance)
 }

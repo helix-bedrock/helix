@@ -5,11 +5,10 @@ import (
 	"github.com/helix-bedrock/protocol/packet"
 )
 
-// The goals that tie a mob to others of its kind: play's chase flag
-// (IsChasingDuringPlayFlagComponent), follow_target_captain's leader (BDS's code,
-// saved as TargetCaptainID by BDS's code, BDS 1.26.60) and follow_caravan's
-// head and tail. The other mob's half of a caravan link is written at
-// Apply, as BDS 1.26.60's joinCaravan and leaveCaravan do in place.
+// The goals that tie a mob to others of its kind: play's chase flag,
+// follow_target_captain's leader (saved as TargetCaptainID, as BDS 1.26.60 does) and
+// follow_caravan's head and tail. The other mob's half of a caravan link is written at
+// Apply, where BDS 1.26.60 writes it in place.
 
 // caravanWalkLimit bounds the walks along a caravan, so a looped one cannot hang the tick.
 const caravanWalkLimit = 4096
@@ -44,7 +43,7 @@ func (m *Mob) TargetLeader() behavior.ID { return m.targetLeader }
 // first tick when loaded.
 func (m *Mob) SetTargetLeader(id behavior.ID) { m.targetLeader = id }
 
-// InCaravan implements behavior.CaravanMember: the head still exists (BDS's code).
+// InCaravan implements behavior.CaravanMember: the head still exists (as in BDS).
 func (m *Mob) InCaravan() bool {
 	return m.caravanHead != behavior.NoID && m.v.r != nil && goalWorld{&m.v}.Actor(m.caravanHead) != nil
 }

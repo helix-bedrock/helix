@@ -60,8 +60,7 @@ const (
 	fallFree           = 3
 )
 
-// vanillaFall is BDS's fall distance (BDS's code, with the
-// resets of climbing, gliding and slow falling that BDS's movement does
+// vanillaFall is BDS's fall distance (with the resets of climbing, gliding and slow falling that BDS's movement does
 // before it): in water it is cleared; on landing the FallDamage system
 // runs with the distance fallen, then it is cleared; it grows while the
 // player moves down and is cleared when it does not.

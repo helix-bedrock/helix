@@ -49,7 +49,7 @@ var unsafeRespawnBlocks = map[string]bool{
 	"minecraft:magma": true, "minecraft:sweet_berry_bush": true, "minecraft:wither_rose": true,
 }
 
-// spawnGrid is BDS's code: the cells of a square of radius r visited once each in a
+// spawnGrid matches BDS: the cells of a square of radius r visited once each in a
 // random order, by a prime step from a random start.
 type spawnGrid struct {
 	r, n, step, start, next uint32

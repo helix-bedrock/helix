@@ -11,8 +11,7 @@ import (
 	"github.com/helix-bedrock/world/cube"
 )
 
-// Cauldrons as BDS 1.26.60 runs them: the cauldron's use (BDS's code in
-// 1.21.3's names), its level setter, its level event, the dye mix
+// Cauldrons as BDS 1.26.60 runs them: the cauldron's use, its level setter, its level event, the dye mix
 // and the block actor's save. The research note is private.
 //
 // The block holds the liquid and its level (fill_level 0 to 6, cauldron_liquid); the block

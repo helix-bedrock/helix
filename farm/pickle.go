@@ -58,7 +58,7 @@ func (t *Ticker) isPickle(block uint32) bool {
 	return ok
 }
 
-// pickleLive is BDS's code: dead_bit set by whether water is in the block.
+// pickleLive matches BDS: dead_bit set by whether water is in the block.
 func (t *Ticker) pickleLive(r *world.Region, pos cube.Pos, block uint32) {
 	k := t.pickleKit
 	of, ok := k.of[block]

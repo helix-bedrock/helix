@@ -1,6 +1,5 @@
-// Package weather is BDS 1.26.60's weather: rain and thunder coming and going (BDS's code and
-// its server tick), /weather's change (BDS's code,),
-// sleep clearing it, and on every ticking chunk lightning, ice and
+// Package weather is BDS 1.26.60's weather: rain and thunder coming and going on its server
+// tick, /weather's change, sleep clearing it, and on every ticking chunk lightning, ice and
 // snow. Only the overworld has weather.
 package weather
 
@@ -291,7 +290,7 @@ func level(on bool) float32 {
 	return 0
 }
 
-// Set is BDS's code, which /weather runs: the levels head for rain and thunder
+// Set matches BDS, which /weather runs: the levels head for rain and thunder
 // (0 to 1) and the timers are set. When a level changes everyone is told: rain and thunder
 // starting at their level, or stopping. A start or stop the guard refuses keeps that level.
 func (w *Weather) Set(rainTime, thunderTime int32, rain, thunder float32) {

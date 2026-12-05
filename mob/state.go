@@ -17,8 +17,8 @@ import (
 // Mob state: the definition's state components (ageable, breedable, angry, healable,
 // breathable, burns_in_daylight, hurt_on_condition, despawn and the rest), run by the entity
 // library's state package once per tick while the mob thinks. What they do to the mob itself
-// happens at once; hurting it waits for Apply. A despawned mob is removed as BDS's
-// BDS's code: no death, no drops. Burning down is the engine's, shared with players
+// happens at once; hurting it waits for Apply. A despawned mob is removed as in BDS:
+// no death, no drops. Burning down is the engine's, shared with players
 // (FireTicks, SetFireTicks).
 
 // readStates builds the state components from the definition. A component whose JSON did not
@@ -208,8 +208,8 @@ func (s stateMob) CanSeeDaylight() bool {
 	return s.v.r != nil && s.rt.Env.SkyDarken(s.v.r) < 4 && s.canSeeSky(s.Eyes())
 }
 
-// InWaterOrRain is BDS's code: in water, or rain falling on
-// the block at the top of the mob's box (BDS's code, which wants the biome's
+// InWaterOrRain matches BDS: in water, or rain falling on
+// the block at the top of the mob's box (BDS wants the biome's
 // precipitation warm enough to be rain).
 func (s stateMob) InWaterOrRain() bool {
 	if s.InWater() {

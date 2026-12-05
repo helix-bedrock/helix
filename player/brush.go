@@ -10,16 +10,16 @@ import (
 	"github.com/helix-bedrock/world/cube"
 )
 
-// Brushing suspicious sand and gravel, as BDS 1.26.60 does it (research note: memory
-// research-brushing.md):
+// Brushing suspicious sand and gravel, as BDS 1.26.60 does it (the research note is
+// private):
 //   - The brush's use on a block runs on every use the client
 //     sends while the button is held. On air it does nothing. On a brushable block (block actor
-//     type 52) it brushes it; when that finishes the block the brush wears 1 (hurtAndBreak,
-//     none in creative) and, if the brush broke, nothing more. Then on any block, at most once
-//     every 8 ticks per player (BrushEffectsCooldownComponent), the brush sound (LevelSoundEvent
+//     type 52) it brushes it; when that finishes the block the brush wears 1 (none in
+//     creative) and, if the brush broke, nothing more. Then on any block, at most once
+//     every 8 ticks per player, the brush sound (LevelSoundEvent
 //     462, "brush") plays at the block's centre with the default state of the block's type. The
 //     dust is the client's.
-//   - BDS's code: one stroke per 10 ticks (the next stroke is due 10
+//   - The brushable block: one stroke per 10 ticks (the next stroke is due 10
 //     ticks after the last was due, or after now on the first); the first stroke keeps the face
 //     brushed and unpacks the loot table into the one slot; the count goes up by one and at 10
 //     brushing completes; each stroke queues a block tick in 40 and marks it busy for 40 ticks.

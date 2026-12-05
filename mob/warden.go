@@ -12,7 +12,7 @@ import (
 // WardenHooks. The vibration_listener that also raises anger is not hooked yet
 // (HeardVibration answers none).
 
-// attrKnockbackResistance is the attribute component BDS's code scales by.
+// attrKnockbackResistance is the attribute BDS scales the sonic boom's push by.
 const attrKnockbackResistance = "minecraft:knockback_resistance"
 
 // WardenHooks is what an engine that runs the sonic boom implements on its Hooks. Both run
@@ -20,7 +20,7 @@ const attrKnockbackResistance = "minecraft:knockback_resistance"
 type WardenHooks interface {
 	// SonicHit hurts the entity with the sonic boom cause (31) and the mob as attacker.
 	SonicHit(m *Mob, target behavior.ID, damage float32)
-	// Knockback is BDS 1.26.60's BDS's code on the entity with the mob as
+	// Knockback matches BDS 1.26.60 on the entity with the mob as
 	// source.
 	Knockback(m *Mob, target behavior.ID, k behavior.Knockback)
 }
@@ -123,7 +123,7 @@ func (m *Mob) ClearSuspicion() { m.suspect.hasPos = false }
 // Named reports a name tag.
 func (m *Mob) Named() bool { return m.nameTag != "" }
 
-// InDaylight stands for BDS's code: day with the sky above
+// InDaylight stands for BDS's daylight check: day with the sky above
 // the eyes. BDS's brightness test (above 0.5 after the rain's darkening) is not ported.
 func (m *Mob) InDaylight() bool { return stateMob{m}.CanSeeDaylight() }
 

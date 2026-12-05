@@ -11,10 +11,8 @@ import (
 	"github.com/helix-bedrock/world/cube"
 )
 
-// Respawn anchors as BDS 1.26.60 (Linux, BDS): RespawnAnchorBlock's use listener,
-// the charge change, BDS's code, the respawn
-// with its spawn check, the charge taken (slot 97) and the place
-// search.
+// Respawn anchors as BDS 1.26.60 runs them: the anchor's use, the charge change, the
+// respawn with its spawn check, the charge taken and the place search.
 const (
 	nameRespawnAnchor  = "minecraft:respawn_anchor"
 	stateAnchorCharge  = "respawn_anchor_charge"

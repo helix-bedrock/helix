@@ -16,9 +16,8 @@ import (
 	"github.com/helix-bedrock/world/mcdb"
 )
 
-// Maps, from BDS 1.26.60: BDS's code, MapItem's inventory tick,
-// the map render, MapItemSavedData (save, origin,
-// decorations, update packets) and the map manager
+// Maps, from BDS 1.26.60: the map item's inventory tick, the map render, the saved map
+// data (save, origin, decorations, update packets) and the map manager
 // (create, expand, copy and lock). The research note is
 // private.
 const (
@@ -312,7 +311,7 @@ func (s *Host) mapDimension(d *world.Dimension) mcdb.Dimension {
 	return mcdb.Dimension(s.dimensionID(d))
 }
 
-// useEmptyMap is BDS's code: a filled map of the empty map's scale, centred on
+// useEmptyMap matches BDS: a filled map of the empty map's scale, centred on
 // the player, its name numbered by the player's maps, a locator if the empty map was one.
 func (p *Player) useEmptyMap(held ItemStack) bool {
 	if held.Name != itemEmptyMapName || p.entity == nil {

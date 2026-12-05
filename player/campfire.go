@@ -292,7 +292,7 @@ func (s *Host) DropCampfireItems(r *world.Region, pos cube.Pos) {
 	}
 }
 
-// useCampfire is BDS's code: flint and steel or a Fire Aspect item lights an unlit
+// useCampfire matches BDS: flint and steel or a Fire Aspect item lights an unlit
 // campfire, a shovel puts out a lit one (either wears the item by one), and food with a recipe
 // here goes in the first free slot, used up outside creative. Anything else, or nothing done,
 // leaves the click to the held item.
@@ -375,7 +375,7 @@ func (p *Player) frostWalking() bool {
 	return hasEnchant(p.inventory.armor[armorFeet], enchantFrostWalker)
 }
 
-// campfireHurt is BDS's code for a player or mob: something burning
+// campfireHurt matches BDS for a player or mob: something burning
 // lights an unlit campfire; a lit one deals its fire damage (1, a soul one 2) unless the
 // entity does not burn or wears Frost Walker boots, then sets it on fire for 8 seconds unless
 // it is wet. Dropped items are not hurt (BDS's category check).

@@ -175,8 +175,8 @@ func (p *Player) effectsRedefined(old, now *map[int32]*Effect) {
 	}
 }
 
-// effectsDied runs the Died hooks of the effects a dying player has (BDS's
-// BDS's code), before death takes them away.
+// effectsDied runs the Died hooks of the effects a dying player has (as BDS does), before
+// death takes them away.
 func (p *Player) effectsDied() {
 	for _, e := range p.Effects() {
 		if def, ok := p.s.game.effects.Get()[e.ID]; ok && def.Died != nil {
@@ -185,8 +185,7 @@ func (p *Player) effectsDied() {
 	}
 }
 
-// effectsHurt runs the Hurt hooks of the player's effects after it was hurt (BDS's
-// BDS's code).
+// effectsHurt runs the Hurt hooks of the player's effects after it was hurt, as BDS does.
 func (p *Player) effectsHurt(src DamageSource) {
 	for _, e := range p.Effects() {
 		if def, ok := p.s.game.effects.Get()[e.ID]; ok && def.Hurt != nil {

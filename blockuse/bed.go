@@ -25,7 +25,7 @@ func IsBed(blocks *registry.Blocks, block uint32) bool {
 	return n == Bed || n == StrawBed
 }
 
-// BedFacing is the way from a bed's foot to its head (BDS's code).
+// BedFacing is the way from a bed's foot to its head (as in BDS).
 func BedFacing(blocks *registry.Blocks, block uint32) direction.Cardinal {
 	states := blocks.States(block)
 	if v, ok := states[bedDirection].(int32); ok {
@@ -59,7 +59,7 @@ func BedIsOccupied(blocks *registry.Blocks, block uint32) bool {
 	return bit(blocks, block, BedOccupied)
 }
 
-// BedOther is where the other half of the bed at pos is (BDS's code): the head is
+// BedOther is where the other half of the bed at pos is (as in BDS): the head is
 // one step along its facing from the foot.
 func BedOther(blocks *registry.Blocks, pos cube.Pos, block uint32) cube.Pos {
 	f := BedFacing(blocks, block).Face()

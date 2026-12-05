@@ -134,7 +134,7 @@ func (a stateActions) Spawn(e state.SpawnEntry) {
 	a.m.do(op{kind: opSpawnEntry, spawn: &e})
 }
 
-// spawnEntry is the rest of BDS's code for one entry: the spawn sound at the
+// spawnEntry runs the rest of one entry, as BDS does: the spawn sound at the
 // mob's body, then num_to_spawn items or entities. An item that spawns runs
 // spawn_item_event on the mob; an entity is spawned by the entry's method with its event,
 // posts entity_place at the mob, takes the mob's leash when should_leash is set, and a

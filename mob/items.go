@@ -25,7 +25,7 @@ type ItemEnv interface {
 	ItemOwner(a behavior.Actor) behavior.ID
 	// Items appends the item entities whose boxes touch b.
 	Items(r *world.Region, dst []behavior.Actor, b behavior.Box) []behavior.Actor
-	// SpecialMultiplier is BDS's code for r's dimension.
+	// SpecialMultiplier matches BDS for r's dimension.
 	SpecialMultiplier(r *world.Region) float32
 }
 
@@ -47,7 +47,7 @@ type ItemHooks interface {
 	ThrowItem(m *Mob, it behavior.Item, at, vel behavior.Vec3)
 }
 
-// pickUpChance is what BDS's code multiplies the special multiplier by for the spawn
+// pickUpChance is what BDS multiplies the special multiplier by for the spawn
 // roll of canPickupItems.
 const pickUpChance = 0.55
 

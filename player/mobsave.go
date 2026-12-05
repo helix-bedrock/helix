@@ -17,7 +17,7 @@ import (
 )
 
 // Mobs saved with their chunk, in BDS 1.26.60's actor format, so a BDS world's mobs load
-// in Helix and Helix's in BDS. The field names and order are BDS's code:
+// in Helix and Helix's in BDS. The field names and order are BDS's:
 // UniqueID, Pos, Rotation, Motion, CustomName, CustomNameVisible,
 // FallDistance, OnGround, Invulnerable, PortalCooldown, IsGlobal, IsAutonomous,
 // LastDimensionId, LinksTag, LootDropped, Color, Color2, Strength, StrengthMax, Sheared,
@@ -52,7 +52,7 @@ const (
 	mobKeyOwner = "OwnerNew"
 )
 
-// mobFlagKeys are the saved bytes BDS's code writes from actor flags.
+// mobFlagKeys are the saved bytes BDS writes from actor flags.
 var mobFlagKeys = []struct {
 	key  string
 	flag int
@@ -68,7 +68,7 @@ var mobFlagKeys = []struct {
 	{"IsStunned", protocol.EntityDataFlagStunned}, {"IsRoaring", protocol.EntityDataFlagRoaring},
 }
 
-// mobDataKeys are the saved values BDS's code writes from actor data; Color and
+// mobDataKeys are the saved values BDS writes from actor data; Color and
 // Color2 are bytes, the rest ints.
 var mobDataKeys = []struct {
 	key   string
@@ -120,7 +120,7 @@ func (o *Mob) saveEntity(e *world.Entity) (chunk.Entity, bool) {
 	return chunk.Entity{ID: e.UniqueID(), Data: data}, true
 }
 
-// saveActor writes BDS's code's fields: ID, place, motion, name and dimension.
+// saveActor writes BDS's fields: ID, place, motion, name and dimension.
 func (o *Mob) saveActor(e *world.Entity, data map[string]any) {
 	pos := e.Position()
 	pitch, yaw, _, _ := o.m.Rotation()
@@ -144,8 +144,7 @@ func (o *Mob) saveActor(e *world.Entity, data map[string]any) {
 	}
 }
 
-// The rider links BDS saves on a vehicle (BDS's code, read back by
-// BDS's code): LinksTag, one compound per rider in seat order, with the
+// The rider links BDS saves on a vehicle and reads back on load: LinksTag, one compound per rider in seat order, with the
 // rider's unique ID and its seat index (0 is the driver); none when nobody rides.
 const (
 	mobKeyLinks    = "LinksTag"
@@ -605,8 +604,8 @@ const (
 	mobKeyNuisancePrio  = "Priority"
 	mobKeyTrustedAmount = "TrustedPlayersAmount"
 	mobKeyTrustedPrefix = "TrustedPlayer"
-	// mobKeyCaptain matches BDS, written only when set (BDS's code,
-	// 1.26.60); mobKeyElder is a guardian's elder flag (Guardian save).
+	// mobKeyCaptain matches BDS 1.26.60, written only when set; mobKeyElder is a
+	// guardian's elder flag.
 	mobKeyCaptain = "TargetCaptainID"
 	mobKeyElder   = "Elder"
 )

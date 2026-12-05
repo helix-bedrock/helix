@@ -196,7 +196,7 @@ func (s ItemStack) withStored(reg *registry.Registry, items []ItemStack) ItemSta
 	return s
 }
 
-// itemWeight is what a stack weighs in a storage item, as BDS's code: a storage
+// itemWeight is what a stack weighs in a storage item, as BDS does: a storage
 // item weighs its StorageWeight plus what it holds, any other item its count times
 // 64 / its stack size (whole numbers).
 func itemWeight(reg *registry.Registry, s ItemStack) int {

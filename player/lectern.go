@@ -209,7 +209,7 @@ func (p *Player) putLecternBook(r *world.Region, u *BlockUse, l *Lectern, held I
 	playSound(r, u.Pos, soundEvent{name: packet.SoundEventLecternBookPlace, pos: blockVec(u.Pos), extra: -1}, nil)
 }
 
-// openLectern opens the lectern's book screen as BDS's code: only when no
+// openLectern opens the lectern's book screen as BDS does: only when no
 // window is open, the next window ID and ContainerOpen type 25, but no window is kept open.
 // The client closes the book without a ContainerClose, so a window kept open here would stop
 // the player opening anything again. ContainerOpenEvent still runs and may stop it.

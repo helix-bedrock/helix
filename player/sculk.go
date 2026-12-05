@@ -163,7 +163,7 @@ func vibrationParticle(r *world.Region, from, to cube.Pos, secs float32) {
 	}
 }
 
-// vec3Source is a fixed position as BDS's code writes it.
+// vec3Source is a fixed position as BDS writes it.
 func vec3Source(v mgl32.Vec3) map[string]any {
 	return map[string]any{"type": "vec3", "x": v[0], "y": v[1], "z": v[2]}
 }
@@ -671,7 +671,7 @@ func (s *Host) wardenReply(r *world.Region, pos cube.Pos, level int32) {
 	playSound(r, pos, soundEvent{name: wardenReplies[level-1], pos: at, extra: -1, entity: wardenType}, nil)
 }
 
-// summonWarden is BDS's _trySummonWarden through BDS's code: up to 20 tries at a
+// summonWarden is BDS's warden summoning: up to 20 tries at a
 // random column within 5 blocks, each from 6 above down to 6 below for a free place on a solid
 // block; the warden emerges there (minecraft:spawn_emerging) with the agitated sound. False if
 // none was found.

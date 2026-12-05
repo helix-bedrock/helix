@@ -113,7 +113,7 @@ func (t *Table) ScaffoldMayPlace(r *world.Region, pos cube.Pos) bool {
 }
 
 // updateScaffold writes the stability a scaffolding at pos has now into its state, keeping
-// stability_check, and reports whether something holds it up (BDS's code).
+// stability_check, and reports whether something holds it up (as in BDS).
 func (t *Table) updateScaffold(r *world.Region, pos cube.Pos, block uint32) bool {
 	s := t.Stability(r, pos)
 	c := 0

@@ -16,10 +16,9 @@ import (
 	"github.com/helix-bedrock/world/cube"
 )
 
-// Fishing as BDS 1.26.60 does it: BDS's code casts and reels in, and the
-// FishingHook actor runs its tick (: floating, hooking entities,
-// the fish coming and biting), its retrieve (: what reeling in does) and its pull
-// ([PullVelocity]). 1.21.3 was read for names only.
+// Fishing as BDS 1.26.60 does it: the rod casts and reels in, and the hook runs its tick
+// (floating, hooking entities, the fish coming and biting), its retrieve (what reeling in
+// does) and its pull ([PullVelocity]).
 const (
 	nameFishingRod  = "minecraft:fishing_rod"
 	nameFishingHook = "minecraft:fishing_hook"

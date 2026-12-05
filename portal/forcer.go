@@ -45,7 +45,7 @@ type Portals struct {
 	Records *Records
 }
 
-// Light is BDS's code: fire lit at pos in a valid
+// Light matches BDS: fire lit at pos in a valid
 // empty obsidian frame (along X first, then Z) fills it with portal blocks and records
 // it. It reports whether a portal was made.
 func (p *Portals) Light(r *world.Region, dim mcdb.Dimension, pos cube.Pos) bool {

@@ -101,7 +101,7 @@ func (m *Mob) RideBody() ride.Body {
 }
 
 // adultSeatOffset is how much lower than its seat an adult of these types sits: the zombies,
-// skeletons, piglins and illagers that BDS's code gives the offset.
+// skeletons, piglins and illagers that BDS gives the offset.
 const adultSeatOffset = -0.5
 
 var adultLowSeat = map[string]bool{
@@ -353,7 +353,7 @@ func (m *Mob) runRideOp(o *op) {
 	}
 }
 
-// spawnRiders is minecraft:addrider (BDS's code): each rider
+// spawnRiders is minecraft:addrider (as in BDS): each rider
 // is spawned at the mob, with its event, and gets on.
 func (m *Mob) spawnRiders() {
 	h, ok := m.hooks.(RideHooks)

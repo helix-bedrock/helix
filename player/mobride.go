@@ -17,9 +17,7 @@ import (
 // Riding mobs, as BDS 1.26.60: a mob with minecraft:rideable is a vehicle like a minecart
 // (riding.go). Its seats live on the mob (mob/ride.go), which seats mob riders itself; the
 // engine seats players, shows the links and lands those who get off. A tamed, saddled horse
-// whose rider steers it is client-predicted, as BDS's
-// BDS's code: the rider's client
-// moves it and Helix takes its place, as for boats.
+// whose rider steers it is client-predicted, as in BDS: the rider's client moves it and Helix takes its place, as for boats.
 
 // flagSaddled is the actor flag of a saddled mob; a client-predicted horse needs it and
 // flagTamed.

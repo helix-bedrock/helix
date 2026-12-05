@@ -3,10 +3,9 @@ package mob
 import "github.com/helix-bedrock/entity/behavior"
 
 // Sneaking, sprinting and the movement attribute's modifiers (ocelotattack's Prowler).
-// BDS 1.26.60's BDS's code sets actor flag 1; BDS's code
-// sets flag 3 and adds or removes the "Sprinting speed boost" modifier
+// In BDS 1.26.60 sneaking sets actor flag 1; sprinting sets flag 3 and adds or removes the "Sprinting speed boost" modifier
 // (UUID D208FC00-42AA-4AAD-9276-D5446530DE43, 0.3, multiply total, on the current value) on
-// the movement attribute. The attribute's value is AttributeInstance's recalculation:
+// the movement attribute. The attribute's value is recalculated as BDS does:
 // additions, then multiply base on the sum, then each multiply total.
 
 // flagSneaking matches BDS's actor flag.

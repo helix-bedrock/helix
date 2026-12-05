@@ -11,7 +11,7 @@ const nameSoulFire = "minecraft:soul_fire"
 
 // lightFire is BDS's FlintAndSteelItem: always on the block beside the clicked face. If that
 // block is air it plays the ignite sound and sets fire there (the fire turns to soul fire on
-// soul sand or soul soil by itself). Either way the item wears by one, as BDS's code does.
+// soul sand or soul soil by itself). Either way the item wears by one, as BDS does.
 // Fire lit inside an empty obsidian frame makes a nether portal instead (trySpawnPortal,
 // which FlintAndSteelItem calls itself before the fire's own onPlace). A BlockIgniteEvent
 // refused does nothing, not even the wear, and is false.

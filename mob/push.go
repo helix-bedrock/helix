@@ -5,7 +5,7 @@ import (
 	"github.com/helix-bedrock/entity/state"
 )
 
-// Pushing: BDS's code (entity's state.PushActors) after each
+// Pushing, as BDS (entity's state.PushActors) after each
 // mob's movement, and players pushing the mobs they walk into. It changes other mobs'
 // velocity, so it runs in Apply, which runs one mob at a time in runtime-ID order. Only
 // mobs are pushed so far: items, boats and minecarts keep their own push code, and a mob

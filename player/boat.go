@@ -16,8 +16,8 @@ import (
 	"github.com/helix-bedrock/world/mcdb"
 )
 
-// Boats and chest boats as BDS 1.26.60 runs them: BDS's code places them,
-// BDS's code and destroy (ChestBoat) break them, the boat's
+// Boats and chest boats as BDS 1.26.60 runs them: the item places them, hits and
+// destroying break them, the boat's
 // normal tick brings its integrity back, and entities/boat.json and
 // chest_boat.json give their seats and sizes. A boat someone steers is predicted by that
 // player's client, as BDS's are, and Helix takes its place from the client as it takes the
@@ -32,7 +32,7 @@ const (
 	boatHeight = 0.455
 	// boatHeightOffset matches BDS's height offset: the
 	// boat's position, which BDS sends, saves and runs its physics on, is this far above
-	// the bottom of its box. BDS's code adds it to where a boat is put.
+	// the bottom of its box. BDS adds it to where a boat is put.
 	boatHeightOffset = 0.375
 	// boatIntegrity is what the boat starts with and comes back to, a point a tick.
 	boatIntegrity = 40
@@ -332,7 +332,7 @@ func (b *Boat) sendHurt(e *world.Entity) {
 	}))
 }
 
-// Hurt is BDS's code: the shake, damage times ten off its integrity, and it breaks
+// Hurt matches BDS: the shake, damage times ten off its integrity, and it breaks
 // once that is gone or at once for a player in creative, who gets no drops. The plugins
 // hear the hit and the breaking first. True if it broke.
 func (b *Boat) Hurt(r *world.Region, damage float32, by *Player) bool {
@@ -536,7 +536,7 @@ func (p *Player) useOnBoat(d *protocol.UseItemOnEntityTransactionData) bool {
 	return true
 }
 
-// placeBoat is BDS's code: only on the top of a block with air above, at the
+// placeBoat matches BDS: only on the top of a block with air above, at the
 // point clicked, turned to the player's yaw plus 90, and only where no entity but a dropped
 // item is in the box BDS checks. The boat takes the item's name. The use counts once a
 // boat is made; the item is used up outside creative.

@@ -11,11 +11,10 @@ import (
 // The horse inventory, as BDS 1.26.60 lays it out for a mob with minecraft:inventory of
 // container_type "horse" (horses, donkeys, mules, llamas, camels): the slots of
 // minecraft:equippable come first, in its list's order (the horse window's HorseEquip
-// container, BDS's code puts the window's chest
-// part after them), then the chest. The chest slots exist only while the mob is
+// container puts the window's chest part after them), then the chest. The chest slots exist only while the mob is
 // chested: strength times additional_slots_per_strength with minecraft:strength (llamas),
 // otherwise inventory_size less the equip slots (a donkey's 15). Changing an equip slot
-// (calling) runs the slot's on_equip when the new stack is one of its
+// runs the slot's on_equip when the new stack is one of its
 // accepted_items and on_unequip otherwise, so a saddle saddles a horse.
 
 // The container actor data: type, base size and slots per strength (InventoryComponent),

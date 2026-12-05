@@ -15,7 +15,7 @@ var mobArmourSlots = [...]int{mob.EquipHead, mob.EquipChest, mob.EquipLegs, mob.
 // takes the same steps for every mob as for players: a helmet against falling blocks, the
 // armour share from the worn pieces'
 // protection and toughness, then the protection enchantments. The worn pieces
-// wear by the damage before armour, as the health change's BDS's code does.
+// wear by the damage before armour, as the health change's BDS does.
 // Resistance and the absorption attribute come last, as the health delegate
 // takes them.
 func (m *Mob) AfterArmor(_ *mob.Mob, v float32, cause int, by behavior.ID) float32 {

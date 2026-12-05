@@ -7,8 +7,7 @@ import (
 	"github.com/helix-bedrock/protocol/packet"
 )
 
-// Axes stripping logs, as BDS 1.26.60's log block use (BDS's code in 1.21.3's
-// names). Every log, wood, stem, hyphae and the bamboo block is registered with the stripped
+// Axes stripping logs, as BDS 1.26.60's log block use. Every log, wood, stem, hyphae and the bamboo block is registered with the stripped
 // block it turns into (the block's); BDS's string table names one stripped_ block for
 // each, so Helix finds the pair by name: "minecraft:X" strips when "minecraft:stripped_X"
 // exists. Clicked with an item tagged minecraft:is_axe, the block becomes the

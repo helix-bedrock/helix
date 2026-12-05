@@ -11,14 +11,14 @@ import (
 // (behavior.Pouncer, the fox). As in BDS 1.26.60 the rammed
 // mob is hurt with damage cause 30. At the start of the charge the goat notes whether the
 // block past the target breaks horns (goat.go); reaching it drops one, hitting someone
-// forgets it. BDS's code turns the mob itself, not
-// its look control; BDS's code posts LevelEvent 9810 with the honey
+// forgets it. BDS turns the mob itself, not its look control; the pounce posts LevelEvent
+// 9810 with the honey
 // block's runtime ID at the mob's x and z and its box bottom.
 
 const (
 	// damageRam is the ram's damage cause.
 	damageRam = 30
-	// attachHead is the attach point BDS's code aims from and at.
+	// attachHead is the attach point BDS aims from and at.
 	attachHead = 3
 	// degrees turns radians into degrees as BDS does.
 	degrees = 57.295776
@@ -30,11 +30,11 @@ type HornHooks interface {
 	DropHorn(m *Mob, p behavior.Vec3)
 }
 
-// ResetLook implements behavior.Rammer: BDS's code drops the look target.
+// ResetLook implements behavior.Rammer: it drops the look target, as in BDS.
 func (m *Mob) ResetLook() { m.look.Has = false }
 
 // RamHit implements behavior.Rammer: the mob's attack damage with the ram's cause, at Apply.
-// BDS's code's own swing and knockback are not run: the goal knocks the mob back
+// BDS's own swing and knockback are not run: the goal knocks the mob back
 // itself.
 func (m *Mob) RamHit(a behavior.Actor) {
 	m.do(op{kind: opHurtBy, id: a.ID(), n: damageRam, amount: m.attackDamage})
@@ -56,7 +56,7 @@ func (m *Mob) RamImpact(p behavior.Vec3) {
 // RamReset implements behavior.Rammer (dontDropHorn).
 func (m *Mob) RamReset() { m.ramHorn = false }
 
-// FaceActor implements behavior.Pouncer: BDS's code. It aims from the mob's head at a mob's
+// FaceActor implements behavior.Pouncer. It aims from the mob's head at a mob's
 // head or another entity's box middle, and turns the pitch and yaw by at most pitchMax and
 // yawMax. The pitch comes out negated, as BDS writes it.
 func (m *Mob) FaceActor(a behavior.Actor, yawMax, pitchMax float32) {

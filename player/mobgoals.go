@@ -115,7 +115,7 @@ func (m *Mob) DropLoot(_ *mob.Mob, table string, at behavior.Vec3, killed behavi
 	}
 }
 
-// TimeOfDay is BDS's code: the sun angle of the overworld clock.
+// TimeOfDay matches BDS: the sun angle of the overworld clock.
 func (s *Host) TimeOfDay() float32 {
 	if s.clock == nil {
 		return 0

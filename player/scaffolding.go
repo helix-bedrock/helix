@@ -10,7 +10,7 @@ import (
 // scaffoldingItem is the scaffolding block's item.
 const scaffoldingItem = "minecraft:scaffolding"
 
-// placeScaffolding is BDS 1.26.60's BDS's code: using it on
+// placeScaffolding matches BDS 1.26.60: using it on
 // scaffolding builds the column up. If the block on the clicked side is scaffolding and the
 // top or bottom was clicked, or the clicked block itself is scaffolding, the item goes on
 // the first block above that column that is not scaffolding, inside the world's height;

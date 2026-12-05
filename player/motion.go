@@ -29,8 +29,7 @@ var (
 // pullLift is what each block of a pull's length, square rooted, adds upward.
 const pullLift = 0.08
 
-// PullVelocity is the speed BDS's code gives what it pulls
-// from from toward to: the way there times scale, plus the square root of that step's
+// PullVelocity is the speed BDS gives what it pulls from from toward to: the way there times scale, plus the square root of that step's
 // length times 0.08 upward, so a long pull arcs. The fishing rod uses scale 0.1, toward one
 // block above the angler's head.
 func PullVelocity(from, to mgl32.Vec3, scale float32) mgl32.Vec3 {

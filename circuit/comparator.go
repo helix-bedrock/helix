@@ -21,9 +21,8 @@ const (
 	// joinFacing connects where the block's facing points the way wire runs: an
 	// observer's back.
 	joinFacing
-	// joinNotFront connects on every side but the one the block points at, as BDS's
-	// BDS's code: a piston facing up or down
-	// takes wire on all four.
+	// joinNotFront connects on every side but the one the block points at, as in BDS:
+	// a piston facing up or down takes wire on all four.
 	joinNotFront
 )
 

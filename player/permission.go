@@ -5,9 +5,8 @@ import (
 	"github.com/helix-bedrock/world/cube"
 )
 
-// Allow and deny blocks decide where players may build, as BDS 1.26.60 checks it in
-// BDS's code (using an item on a block) and
-// checkBlockDestroyPermissions (breaking): the column under the block is walked
+// Allow and deny blocks decide where players may build, as BDS 1.26.60 checks it when
+// using an item on a block and when breaking one: the column under the block is walked
 // down from it, and the first allow block found lets the player build there, the first deny
 // block stops it; with neither, the game mode decides. A column holding a border block is
 // closed to everyone, and so is everything above the world's top. A creative operator skips
@@ -27,8 +26,8 @@ var worldBuilderBlocks = map[string]bool{allowBlockName: true, denyBlockName: tr
 // rules.
 type BlockPermissionFunc func(p *Player, pos cube.Pos, face int32, destroy bool) bool
 
-// vanillaBlockPermission is BDS's checkBlockPermissions and checkBlockDestroyPermissions,
-// without the deny particle: GameMode and BDS's code ask for none.
+// vanillaBlockPermission is BDS's block build and break permission check, without the
+// deny particle: BDS's game mode checks ask for none.
 func vanillaBlockPermission(p *Player, pos cube.Pos, face int32, destroy bool) bool {
 	r := p.entity.Region()
 	if r == nil {

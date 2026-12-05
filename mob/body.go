@@ -88,7 +88,7 @@ func (l liquids) LiquidHeight(p behavior.Pos) float32 {
 	return float32(p.Y) + 1 - float32(depth)/liquidLevels
 }
 
-// blockClimb is BDS 1.26.60's BDS's code for a mob with
+// blockClimb matches BDS 1.26.60 for a mob with
 // minecraft:block_climber: the in and over scaffolding flags, and the in-ascending and
 // over-descending flags for powder snow it can stand on (scaffolding counts there only for
 // players), from the blocks under the box at its feet and one below. A mob with any of them

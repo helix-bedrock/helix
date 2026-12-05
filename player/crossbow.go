@@ -69,7 +69,7 @@ func (inv *playerItems) crossbowAmmo() (ItemStack, int, bool) {
 	return ItemStack{}, 0, false
 }
 
-// useCrossbow is BDS's code: a loaded crossbow shoots, an empty one starts
+// useCrossbow matches BDS: a loaded crossbow shoots, an empty one starts
 // loading if there is something to load (anything in creative). False if nothing happened.
 func (p *Player) useCrossbow(held ItemStack) bool {
 	if !crossbowCharged(held).Empty() {

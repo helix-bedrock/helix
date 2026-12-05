@@ -334,7 +334,7 @@ func (t *Ticker) Temperature(r *world.Region, pos cube.Pos) (float32, bool) {
 	return b.Temperature + float32(pos[1]-limit)*coolingRate/coolingDivisor, true
 }
 
-// Precipitating is BDS's code: the biome has rain, the rain
+// Precipitating matches BDS: the biome has rain, the rain
 // level is above RainingLevel, and nothing above pos stops sunlight or rain. Runs: owner of
 // the region.
 func (t *Ticker) Precipitating(r *world.Region, pos cube.Pos) bool {
@@ -349,7 +349,7 @@ func (t *Ticker) Precipitating(r *world.Region, pos cube.Pos) bool {
 	return ok && pos[1] >= top
 }
 
-// RainingAt is BDS's code: precipitation that is warm enough to
+// RainingAt matches BDS: precipitation that is warm enough to
 // be rain. Runs: owner of the region.
 func (t *Ticker) RainingAt(r *world.Region, pos cube.Pos) bool {
 	if !t.Precipitating(r, pos) {
@@ -359,7 +359,7 @@ func (t *Ticker) RainingAt(r *world.Region, pos cube.Pos) bool {
 	return ok && temp > FreezeTemperature
 }
 
-// SnowingAt is BDS's code. Runs: owner of the region.
+// SnowingAt matches BDS. Runs: owner of the region.
 func (t *Ticker) SnowingAt(r *world.Region, pos cube.Pos) bool {
 	if !t.Precipitating(r, pos) {
 		return false
@@ -374,7 +374,7 @@ func inWorld(r *world.Region, y int) bool {
 	return y >= rg[0] && y <= rg[1]
 }
 
-// ShouldFreeze is BDS's code: source water cold enough, dark
+// ShouldFreeze matches BDS: source water cold enough, dark
 // enough by block light and, with sides, not walled in by water on all four sides. Runs: owner
 // of the region.
 func (t *Ticker) ShouldFreeze(r *world.Region, pos cube.Pos, sides bool) bool {
@@ -422,7 +422,7 @@ func (t *Ticker) layersAt(r *world.Region, pos cube.Pos, most int) int {
 	return n
 }
 
-// canSnow is BDS's code: whether snow may settle at pos, and
+// canSnow matches BDS: whether snow may settle at pos, and
 // the layer height it would be. fromRain checks the height of the world and what is below,
 // limit the biome's snow_accumulation.
 func (t *Ticker) canSnow(r *world.Region, pos cube.Pos, fromRain, limit bool) (int, bool) {
@@ -478,7 +478,7 @@ func (t *Ticker) canSnow(r *world.Region, pos cube.Pos, fromRain, limit bool) (i
 	return 1, true
 }
 
-// PlaceSnow is BDS's code: with doweathercycle, a layer of
+// PlaceSnow matches BDS: with doweathercycle, a layer of
 // snow settles at pos, or, with spread, in the column north or south of it that has less snow
 // and lies at its rain top. A snowlogged plant moves to the second layer under a covered snow
 // layer. Runs: owner of the region.

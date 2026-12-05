@@ -269,7 +269,7 @@ func (s *Host) loadTNT(r *world.Region, at mcdb.ChunkPos, saved chunk.Entity) bo
 type tntBlock struct{}
 
 // Use lights it with flint and steel, a fire charge or a Fire Aspect item, which wears
-// by one if it can wear. BDS's code does not use up the fire charge here.
+// by one if it can wear. BDS does not use up the fire charge here.
 func (tntBlock) Use(u *BlockUse) bool {
 	p := u.Player
 	r := p.entity.Region()

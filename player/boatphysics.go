@@ -46,7 +46,7 @@ const (
 
 	// The legacy_boat preset of entities/boat.json's pushable_by_entity: strength_multiplier
 	// 0.1, min_distance 0.55 and push_scale_self 0.5 (the player has no pushable_by_entity,
-	// so push_scale_other never pushes it back). boatPushReach is how far BDS's code
+	// so push_scale_other never pushes it back). boatPushReach is how far BDS
 	// grows the pusher's box on x and z; boatPushScan how far to look for pushers.
 	boatPushStrength = 0.1
 	boatPushMin      = 0.55
@@ -147,7 +147,7 @@ func (b *Boat) plan(r *world.Region, e *world.Entity) thought {
 	return thought{pos: pos, hitY: onGround, ok: true}
 }
 
-// pushedByPlayers is BDS 1.26.60's BDS's code from each player's side
+// pushedByPlayers matches BDS 1.26.60 from each player's side
 // against an empty boat: a player whose box, grown by 0.2 on x and z, touches the boat
 // pushes it away along the line between them with the legacy_boat push (),
 // min(1, 1/d) * 0.1 * 0.5 over the unit direction, d at least 0.55. A sneaking
@@ -246,7 +246,7 @@ func (s *Host) boatFriction(r *world.Region, at cube.Pos, inWater, onGround bool
 		case s.reg.Blocks.Properties(b).Material == registry.MaterialWater:
 			return boatWaterDrag
 		case onGround:
-			// BDS's code: the block's own friction,
+			// As BDS: the block's own friction,
 			// or the one below when it has no collision box.
 			if len(s.reg.Blocks.Properties(b).Collision) == 0 {
 				return s.frictionOf(r, below)

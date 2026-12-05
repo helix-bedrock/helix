@@ -38,7 +38,7 @@ func (p *Player) trustMob(o *Mob) bool {
 	return true
 }
 
-// bribeMob is minecraft:bribeable: BDS's code uses up the item (method 11), the mob
+// bribeMob is minecraft:bribeable: as BDS, it uses up the item, the mob
 // shows eating it and is bribed (callback).
 func (p *Player) bribeMob(o *Mob) bool {
 	held := p.inventory.Held()

@@ -12,9 +12,7 @@ import (
 )
 
 // Transform turns the mob into another one when its minecraft:transformation comes due:
-// BDS 1.26.60's BDS's code (from
-// TransformationSystem) with BDS's code.
-// In BDS's order:
+// as BDS 1.26.60's transformation does it, in BDS's order:
 //
 //   - drop_equipment throws out everything the mob holds and wears (Mob);
 //     drop_inventory has nothing to drop, mobs have no inventory yet;

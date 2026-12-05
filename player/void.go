@@ -10,7 +10,7 @@ import (
 // range, so a world built deeper moves the void down with it.
 const voidDepth = 16
 
-// voidDamage is what the void deals a player each tick it is in it (BDS's code).
+// voidDamage is what the void deals a player each tick it is in it (as in BDS).
 const voidDamage = 4
 
 // OutOfWorldFunc reports whether the entity is in the void. Runs: owner of the entity.
@@ -19,8 +19,8 @@ type OutOfWorldFunc func(s *Host, e *world.Entity) bool
 // VoidFunc is what the void does to an entity in it, once a tick. Runs: owner of the entity.
 type VoidFunc func(s *Host, e *world.Entity)
 
-// OutOfWorlder is an entity owner with its own answer to the void (BDS's code,
-// which each kind of actor overrides). An owner without one is removed.
+// OutOfWorlder is an entity owner with its own answer to the void (in BDS each kind of
+// actor overrides it). An owner without one is removed.
 type OutOfWorlder interface {
 	OutOfWorld(s *Host, e *world.Entity)
 }
@@ -55,7 +55,7 @@ func vanillaOutOfWorld(_ *Host, e *world.Entity) bool {
 }
 
 // vanillaVoid fires the event, then hands the entity to its owner's OutOfWorld; anything
-// else is removed, as BDS's code does.
+// else is removed, as BDS does.
 func vanillaVoid(s *Host, e *world.Entity) {
 	p, _ := e.Owner().(*Player)
 	if s.game != nil && s.game.voidEv.Has() {
@@ -101,7 +101,7 @@ func (s *Host) checkVoid(e *world.Entity) {
 	}
 }
 
-// OutOfWorld hurts the player with the void each tick (BDS's code): fall distance
+// OutOfWorld hurts the player with the void each tick (as in BDS): fall distance
 // cleared, then TuneVoidDamage. A player with the invulnerable ability (creative and
 // spectator) takes none, as in BDS.
 func (p *Player) OutOfWorld(*Host, *world.Entity) { p.voidHurt(p.Tuning(TuneVoidDamage)) }

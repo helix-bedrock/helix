@@ -184,7 +184,7 @@ func (a *railAt) slope(dir int32) int32 {
 	return dir
 }
 
-// place is BDS's code: work out the direction from the rails around, set it, and
+// place matches BDS: work out the direction from the rails around, set it, and
 // have the rails around connect back.
 func (a *railAt) place(strength int32, force bool) {
 	x, y, z := a.pos[0], a.pos[1], a.pos[2]
@@ -275,7 +275,7 @@ func powerCurve(dir, strength int32, n, s, w, e bool) int32 {
 	return dir
 }
 
-// connectTo is BDS's code: this rail gains a link and takes the shape that gives.
+// connectTo matches BDS: this rail gains a link and takes the shape that gives.
 func (a *railAt) connectTo(o *railAt) {
 	a.links = append(a.links, o.pos)
 	var n, s, w, e bool

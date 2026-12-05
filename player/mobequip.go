@@ -18,13 +18,11 @@ import (
 // Mob equipment and death drops, as BDS 1.26.60 does them.
 //
 // A mob created (not loaded) rolls its minecraft:equipment table once it has read its
-// components, and each item goes where BDS's
-// BDS's code puts it: something wearable in its armour slot, something the
+// components, and each item goes where BDS puts it: something wearable in its armour slot, something the
 // offhand takes in the offhand, anything else in the main hand. The table's slot drop
 // chances are kept for its death.
 //
-// On death (BDS's code, then the loot system's die event; read from the
-// 1.21.3 names, not compared with 1.26.60 line by line): each slot with a drop chance, or
+// On death (then the loot system's die event; not compared with 1.26.60 line by line): each slot with a drop chance, or
 // an item the mob picked up, may drop: always at a chance of 1 or more, else only when a
 // player killed it, at the slot's chance plus 1% per Looting level, worn down at random
 // unless it always drops. Then its minecraft:loot table drops, rolled with the killer
@@ -153,11 +151,10 @@ func (m *Mob) equipFromTable(r *world.Region) {
 	m.sendEquipment()
 }
 
-// equipSlotFor is where BDS's code puts an item: a wearable in its armour
-// slot; the illager banner in the chest slot, as a captain wears it (gives slot 1
-// for a banner whose Type is 1); an item the offhand takes in the offhand; anything else in
-// the main hand. Other banners stay on the head, as before (that test,, was not
-// read).
+// equipSlotFor is where BDS puts an item: a wearable in its armour
+// slot; the illager banner in the chest slot, as a captain wears it (a banner whose Type
+// is 1); an item the offhand takes in the offhand; anything else in
+// the main hand. Other banners stay on the head (BDS's test for them was not read).
 func (s *Host) equipSlotFor(it ItemStack) int {
 	t, ok := s.reg.Items.ByName(it.Name)
 	switch {
@@ -561,8 +558,8 @@ func (m *Mob) Shoot(_ *mob.Mob, target behavior.ID, def string, aux int32, power
 	}
 }
 
-// Explode is minecraft:explode going off, matching BDS's code with the mob as the source, so it is not hurt and distances are measured
-// from it. Damage is an entity explosion; the creeper is not credited as the attacker yet
+// Explode is minecraft:explode going off, matching BDS, with the mob as the source, so it is not hurt and distances
+// are measured from it. Damage is an entity explosion; the creeper is not credited as the attacker yet
 // (Explosion has players only). An empty particle or sound effect keeps the default.
 func (m *Mob) Explode(_ *mob.Mob, at behavior.Vec3, e state.Explosion) {
 	r := m.entity.Region()

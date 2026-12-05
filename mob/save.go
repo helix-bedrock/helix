@@ -5,9 +5,9 @@ import "github.com/helix-bedrock/entity/definition"
 // What a mob keeps when it leaves the world and comes back: with its chunk (the player
 // package's mobsave.go writes BDS's actor format from these) or in a bucket.
 
-// BDS's actor flag and data numbers for a name (ActorFlags, ActorDataIDs).
+// BDS's actor flag and data numbers for a name.
 const (
-	// FlagCanShowName is set by BDS's code.
+	// FlagCanShowName is set when a name tag names the mob.
 	FlagCanShowName = 14
 	// FlagAlwaysShowName is minecraft:nameable's always_show.
 	FlagAlwaysShowName = 15
@@ -39,7 +39,7 @@ func (m *Mob) Restore(stack []definition.StackEntry, health, maxHealth float32) 
 // health and attributes are the defaults, not its own.
 func (m *Mob) Read() bool { return m.inst.Components() != nil }
 
-// SetNameTag names the mob as BDS's code does: the name actor data and the can
+// SetNameTag names the mob as BDS does: the name actor data and the can
 // show name flag; "" takes the name away. A name never makes the mob persistent by itself:
 // naming with a name tag does that (Name). Runs: the mob's region, outside its think.
 func (m *Mob) SetNameTag(name string) {
@@ -52,15 +52,13 @@ func (m *Mob) SetNameTag(name string) {
 func (m *Mob) SetNameVisible(on bool) { m.SetFlag(FlagAlwaysShowName, on) }
 
 // Nameable reports whether a name tag may name the mob: it has minecraft:nameable and the
-// component allows renaming (BDS's code, 1.26.60, offers
-// nothing when the first field, allow_name_tag_renaming, is off).
+// component allows renaming (BDS 1.26.60 offers nothing when the first field, allow_name_tag_renaming, is off).
 func (m *Mob) Nameable() bool {
 	return m.states != nil && m.states.Nameable != nil && m.states.Nameable.CanRename()
 }
 
-// Name is a name tag used on the mob, BDS's code:
-// the name and its flag, the persistent marker (the component BDS's code also adds for
-// Persistent), always_show, then the name_actions event whose filter lists the name, else
+// Name is a name tag used on the mob, as in BDS: the name and its flag, the persistent
+// marker (BDS also adds the persistent component), always_show, then the name_actions event whose filter lists the name, else
 // default_trigger. False when the mob cannot be named. Runs: the mob's region, outside its
 // think.
 func (m *Mob) Name(name string) bool {

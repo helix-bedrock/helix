@@ -3,9 +3,7 @@ package mob
 import "github.com/helix-bedrock/entity/behavior"
 
 // The mob side of behavior.charge_held_item (pillagers and piglins loading crossbows), as BDS
-// 1.26.60 runs it: BDS's code, playSoundIncrementally
-// and BDS's code. The loaded
-// arrow is kept as the mob's charged flag, not in the engine's stack.
+// 1.26.60 runs it, its loading sounds included. The loaded arrow is kept as the mob's charged flag, not in the engine's stack.
 
 // The crossbow loading sounds (level sound events): start, middle and end, each 4 later with
 // Quick Charge.

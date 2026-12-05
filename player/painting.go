@@ -17,8 +17,7 @@ import (
 	"github.com/helix-bedrock/world/mcdb"
 )
 
-// Paintings as BDS 1.26.60 runs them: HangingActor and Painting, BDS's code. The
-// research note is private.
+// Paintings as BDS 1.26.60 runs them. The research note is private.
 const (
 	paintingID = "minecraft:painting"
 	// paintingOut is how far out from the middle of its wall block a painting hangs, and

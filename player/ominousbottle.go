@@ -7,7 +7,7 @@ import "github.com/helix-bedrock/protocol/packet"
 // kills it (loot_tables/entities/pillager_captain.json); its aux value is the amplifier.
 const (
 	nameOminousBottle = "minecraft:ominous_bottle"
-	// ominousUseTicks is the bottle's use duration (BDS's code(32)).
+	// ominousUseTicks is the bottle's use duration, as BDS.
 	ominousUseTicks = 32
 	// ominousDuration is how long the Bad Omen lasts: 100 minutes.
 	ominousDuration = 120000

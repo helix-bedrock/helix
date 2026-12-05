@@ -302,7 +302,7 @@ func TestCollision(t *testing.T) {
 	}
 }
 
-// TestShapeRules checks a few rules against BDS's code.
+// TestShapeRules checks a few rules against BDS.
 func TestShapeRules(t *testing.T) {
 	st := stairsShape("", map[string]any{"upside_down_bit": uint8(0), "weirdo_direction": int32(0), "minecraft:corner": "inner_left"})
 	want := []Box{{0, 0, 0, 1, 0.5, 1}, {0.5, 0.5, 0, 1, 1, 1}, {0, 0.5, 0, 0.5, 1, 0.5}}

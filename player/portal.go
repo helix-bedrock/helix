@@ -16,9 +16,8 @@ import (
 // nameEnderEye is the eye of ender, which fills end portal frames.
 const nameEnderEye = "minecraft:ender_eye"
 
-// BDS 1.26.60's portal timing for players (PortalCooldownDurationComponent, the actor
-// portal tick, Player, setPlayerGameType,
-// BDS's code).
+// BDS 1.26.60's portal timing for players (the portal cooldown, the actor portal tick and
+// the game mode's effect on it).
 const (
 	// playerPortalCooldown is the player's cooldown duration: standing in a portal
 	// keeps the cooldown one below it, and it runs down a tick at a time outside.
@@ -212,7 +211,7 @@ func clampWorld(v float32) float32 {
 	return float32(min(max(math.Trunc(float64(v)), -worldLimit), worldLimit))
 }
 
-// arriveAtPortal is BDS's code at the end of a nether portal trip, once
+// arriveAtPortal is what BDS does at the end of a nether portal trip, once
 // the chunks around the target are loaded (or the wait ran out): the nearest recorded
 // portal, else a new one.
 func (p *Player) arriveAtPortal(r *world.Region, dim mcdb.Dimension, target mgl32.Vec3, along float32) bool {
@@ -381,8 +380,8 @@ func (p *Player) teleportFeetCause(feet mgl32.Vec3, rot world.Rotation, cause in
 	p.flush()
 }
 
-// lightPortal is flint and steel's portal lighting (FlintAndSteelItem useOn calls
-// BDS's code before setting fire): true if the fire at pos made a
+// lightPortal is flint and steel's portal lighting (BDS tries it before setting fire):
+// true if the fire at pos made a
 // portal instead.
 func (p *Player) lightPortal(r *world.Region, pos cube.Pos) bool {
 	if p.s.portals == nil {

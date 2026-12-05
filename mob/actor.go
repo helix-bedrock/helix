@@ -433,7 +433,7 @@ var (
 	_ definition.Tester = tester{}
 )
 
-// Teleport moves the mob as BDS's code: viewers get the move as a teleport
+// Teleport moves the mob as BDS does: viewers get the move as a teleport
 // (TakeTeleport), so they snap the mob to its new place and rotation instead of walking it
 // there. A sleeping villager is laid in its bed this way.
 func (m *Mob) Teleport(p behavior.Vec3) {

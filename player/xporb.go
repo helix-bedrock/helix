@@ -175,7 +175,7 @@ func (o *XPOrb) config(uniqueID int64, runtimeID uint64, pos mgl32.Vec3, rot wor
 	}
 }
 
-// spawnPackets show the orb to a player. Its value is the one data entry BDS's code
+// spawnPackets show the orb to a player. Its value is the one data entry BDS
 // sets on it; the rest of what BDS sends is not compared yet.
 func (o *XPOrb) spawnPackets(e *world.Entity) []packet.Packet {
 	return []packet.Packet{&packet.AddActor{

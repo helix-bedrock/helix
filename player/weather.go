@@ -38,7 +38,7 @@ func (s *Host) BroadcastLevelEvent(event, data int32) {
 	}
 }
 
-// inRain is BDS's code: it rains on the block at top, the top of the entity's box.
+// inRain matches BDS: it rains on the block at top, the top of the entity's box.
 // Runs: owner of the region.
 func (s *Host) inRain(r *world.Region, top mgl32.Vec3) bool {
 	c := s.chunkWeather.Load()

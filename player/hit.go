@@ -494,7 +494,7 @@ func vanillaTakeHit(h *Hit) bool {
 	}
 	abs := h.Part(PartAbsorption, 0)
 	p.takeHealth(damage, src, abs != nil && !abs.Off)
-	// BDS's code takes Absorption away once its health is used up.
+	// BDS takes Absorption away once its health is used up.
 	if p.attributes.get(attrAbsorption) <= 0 {
 		p.RemoveEffect(EffectAbsorption)
 	}

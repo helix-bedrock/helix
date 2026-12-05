@@ -12,7 +12,7 @@ import (
 // What a baby takes from its parents, by the mother's (the mob that mated) minecraft:offspring:
 //
 //   - property_inheritance: each named property is copied from one parent, picked at random
-//     (not confirmed against BDS's code);
+//     (not confirmed against BDS);
 //   - then, as BDS 1.26.60's mating: the variant, mark variant and colour each come from a
 //     parent picked by a coin flip unless mutation_factor's chance for it hits. A hit on the
 //     variant or mark variant draws from mutation_strategy "random"'s interval [min, max)

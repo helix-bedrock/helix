@@ -157,7 +157,7 @@ func (t *Ticker) RandomTick(r *world.Region, pos cube.Pos, block uint32, layer u
 	t.dripFromBase(r, pos, lava)
 }
 
-// dripFromBase is BDS's code: only the base (no dripstone above it) drips; its tip, then
+// dripFromBase matches BDS: only the base (no dripstone above it) drips; its tip, then
 // the cauldron under it, then the drip particle and the cauldron's tick.
 func (t *Ticker) dripFromBase(r *world.Region, base cube.Pos, lava bool) {
 	if k := t.kind(r, base.Side(cube.FaceUp)); k == kindHanging || k == kindTip {
@@ -189,7 +189,7 @@ func (t *Ticker) tipBelow(r *world.Region, pos cube.Pos) (cube.Pos, bool) {
 	return t.lowestHanging(r, pos, reach)
 }
 
-// fluidAbove is BDS's code: from a hanging dripstone up past the stalactite to the block
+// fluidAbove matches BDS: from a hanging dripstone up past the stalactite to the block
 // it hangs from (within reach), then the source on top of that block, lava or water.
 func (t *Ticker) fluidAbove(r *world.Region, pos cube.Pos) (lava, ok bool) {
 	for range reach {
@@ -208,7 +208,7 @@ func (t *Ticker) fluidAbove(r *world.Region, pos cube.Pos) (lava, ok bool) {
 	return false, false
 }
 
-// cauldronBelow is BDS's code: the first block under the tip that is a cauldron taking
+// cauldronBelow matches BDS: the first block under the tip that is a cauldron taking
 // the fluid, through air only, within reach.
 func (t *Ticker) cauldronBelow(r *world.Region, tip cube.Pos, lava bool) (cube.Pos, bool) {
 	rg := r.Dimension().Range()

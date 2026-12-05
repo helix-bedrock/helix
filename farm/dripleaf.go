@@ -189,7 +189,7 @@ func (t *Ticker) bigLeafTick(r *world.Region, pos cube.Pos, block uint32, s stat
 	}
 }
 
-// setTilt is BDS's code: the head at tilt, its next tick, and tilt_down past unstable.
+// setTilt matches BDS: the head at tilt, its next tick, and tilt_down past unstable.
 func (t *Ticker) setTilt(r *world.Region, pos cube.Pos, s stateInfo, tilt int8) {
 	block := t.leafKit.big[leafHd][tilt][s.crop]
 	r.SetBlock(pos, 0, block)
@@ -204,7 +204,7 @@ func (t *Ticker) setTilt(r *world.Region, pos cube.Pos, s stateInfo, tilt int8) 
 	}
 }
 
-// resetTilt is BDS's code: level again, tilt_up unless it was unstable, and no tick left
+// resetTilt matches BDS: level again, tilt_up unless it was unstable, and no tick left
 // waiting.
 func (t *Ticker) resetTilt(r *world.Region, pos cube.Pos, s stateInfo) {
 	if s.age != tiltUnstable {
@@ -248,7 +248,7 @@ func (t *Ticker) StandOnDripleaf(r *world.Region, pos cube.Pos, feetY float32) {
 	}
 }
 
-// ProjectileHitDripleaf is a projectile hitting the block at pos (BDS's code): a big
+// ProjectileHitDripleaf is a projectile hitting the block at pos (as in BDS): a big
 // dripleaf head not fully tilted tilts fully at once. Runs: owner of the region.
 func (t *Ticker) ProjectileHitDripleaf(r *world.Region, pos cube.Pos) {
 	b, ok := r.Block(pos, 0)

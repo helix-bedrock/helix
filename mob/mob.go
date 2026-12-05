@@ -181,8 +181,8 @@ type Hooks interface {
 	ActorEvent(m *Mob, id int)
 	// Hurt hurts the mob through the engine's hurt (its packets included) with no attacker.
 	Hurt(m *Mob, amount float32, cause int)
-	// Born makes the baby of a mating beside the parent m (BDS's
-	// BDS's code) and returns it as the mob runtime sees it, nil when
+	// Born makes the baby of a mating beside the parent m (as BDS's breeding
+	// does) and returns it as the mob runtime sees it, nil when
 	// none was made. It runs in m's Apply.
 	Born(m *Mob, b state.Birth) behavior.Actor
 	// Experience drops experience orbs worth amount at the mob.
@@ -354,19 +354,19 @@ type Mob struct {
 	// and follow_caravan's state (pack.go).
 	chasing                                bool
 	targetLeader, caravanHead, caravanTail behavior.ID
-	// hurtThisTick and wasHurt are and (wasHurt is, copied from by
-	// BDS's code, 1.26.60); pushedBy is PushedByComponent; rollCount is the panda's
-	// RollCounterComponent (flyer.go, golem.go, panda.go).
+	// hurtThisTick and wasHurt are BDS 1.26.60's hurt flags (wasHurt is copied from
+	// hurtThisTick each tick); pushedBy is who last pushed the mob; rollCount is the panda's
+	// roll counter (flyer.go, golem.go, panda.go).
 	hurtThisTick, wasHurt bool
 	pushedBy              behavior.ID
 	hasPushedBy           bool
 	rollCount             int32
 	// sitSettled is set the tick the panda's sitting transition ends (panda.go).
 	sitSettled bool
-	// customBox is set while a goal's BDS's code box stands in for the mob's size;
+	// customBox is set while a goal's own box stands in for the mob's size;
 	// hurtAt is the tick of the last hurt that landed;
-	// fallImmune is CurrentlyImmuneToFallDamageComponent; ramHorn is the ram's horn dropper
-	// flag; mingle is MingleComponent, set when hasMingle is (jumper.go, ram.go, mingle.go).
+	// fallImmune is the mob's fall damage immunity; ramHorn is the ram's horn dropper
+	// flag; mingle is the mingle goal's state, set when hasMingle is (jumper.go, ram.go, mingle.go).
 	customBox, fallImmune, ramHorn bool
 	hurtAt                         uint64
 	mingle                         behavior.MingleState
@@ -1004,8 +1004,8 @@ func (m *Mob) moveControl() {
 		LocalMove: m.body.Input, Jump: &m.jump, Look: &m.look,
 	}
 	b.Eye.X, b.Eye.Y, b.Eye.Z = m.headPos()
-	// The walking controls speed up towards the end of the path the mob follows (BDS's
-	// BDS's code and the navigation's last node); without them the speed stays 0.
+	// The walking controls speed up towards the end of the path the mob follows (as
+	// BDS's move control does with the navigation's last node); without them the speed stays 0.
 	var end path.Pos
 	if m.nv != nil {
 		if p, _ := m.nv.Path(); p != nil && len(p.Points) > 0 {
@@ -1166,9 +1166,8 @@ const (
 	nameChestBoat = "minecraft:chest_boat"
 )
 
-// headInWater is BDS 1.26.60's BDS's code with water: the block at
-// the mob's eyes is water whose surface, by BDS's code, is
-// above them.
+// headInWater matches BDS 1.26.60 with water: the block at
+// the mob's eyes is water whose surface, by BDS's liquid height, is above them.
 func (m *Mob) headInWater() bool {
 	eyes := m.Eyes()
 	p := path.Pos{X: floor32(m.body.Pos.X), Y: floor32(eyes.Y), Z: floor32(m.body.Pos.Z)}

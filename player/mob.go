@@ -348,8 +348,7 @@ func (m *Mob) apply(e *world.Entity) {
 		m.dropInventoryOnDeath(e.Region())
 	}
 	if m.ended {
-		// A despawned mob (a creeper that blew up) leaves no experience, as BDS's
-		// BDS's code.
+		// A despawned mob (a creeper that blew up) leaves no experience, as in BDS.
 		if r := e.Region(); r != nil && m.m.Dead() {
 			m.dropExperience(r)
 		}
@@ -383,7 +382,7 @@ func (m *Mob) apply(e *world.Entity) {
 	}
 }
 
-// sendTeleport tells the mob's viewers it teleported, as BDS's code does with a
+// sendTeleport tells the mob's viewers it teleported, as BDS does with a
 // MoveActorAbsolute marked as a teleport: the client snaps it there with its rotation, body
 // included, instead of walking it over. The delta sync starts again from there. It is sent
 // only when the place or rotation changed, so a mob held in place (a sleeping villager is
@@ -474,7 +473,7 @@ func (m *Mob) hurtWith(amount float32, by behavior.ID, cause DamageCause, ignore
 	if dealt <= 0 {
 		return 0
 	}
-	// BDS's code takes Absorption away once its health is used up.
+	// BDS takes Absorption away once its health is used up.
 	if m.absorption <= 0 {
 		m.removeEffect(EffectAbsorption)
 	}
@@ -506,7 +505,7 @@ func (p *Player) feet() mgl32.Vec3 {
 // (scaled by the difficulty there), then a push away from the mob and its weapon's extra
 // knockback and after-attack enchantments; on another mob, attackMob.
 func (m *Mob) Attack(_ *mob.Mob, target behavior.ID) (hit, killed bool) {
-	// BDS's code swings and broadcasts ActorEvent 4 before it
+	// BDS swings and broadcasts ActorEvent 4 before it
 	// looks at the target.
 	m.swingEvent()
 	r := m.entity.Region()
@@ -622,8 +621,7 @@ func (m *Mob) Ignite(_ *mob.Mob, target behavior.ID, seconds int32) {
 }
 
 // Swing is the attack goals' swing. BDS's melee goal swings and sends ActorEvent 4 (data
-// 0) only while the mob holds an item (BDS's code,
-// in 1.26.60); the hit itself sends one more (swingEvent).
+// 0) only while the mob holds an item (1.26.60); the hit itself sends one more (swingEvent).
 func (m *Mob) Swing(*mob.Mob) {
 	if !m.m.Equipment(mob.EquipMainhand).Empty() {
 		m.swingEvent()
@@ -631,7 +629,7 @@ func (m *Mob) Swing(*mob.Mob) {
 }
 
 // swingEvent shows the mob's arm swing: ActorEvent 4 with data 0, which BDS broadcasts from
-// BDS's code's callers. Mobs ignore the player's Animate swing.
+// BDS's callers. Mobs ignore the player's Animate swing.
 func (m *Mob) swingEvent() {
 	if m.entity == nil || m.entity.Region() == nil {
 		return

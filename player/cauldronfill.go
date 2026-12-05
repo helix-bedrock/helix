@@ -54,7 +54,7 @@ func (s *Host) CauldronPrecipitation(r *world.Region, pos cube.Pos, downfall, te
 	s.postBlockGameEvent(r, gameEventBlockChange, pos, nil, 0, false)
 }
 
-// DripAccepts is BDS's code: a cauldron with its block entity, no potion, and empty or
+// DripAccepts matches BDS: a cauldron with its block entity, no potion, and empty or
 // holding water for a water drip.
 func (s *Host) DripAccepts(r *world.Region, pos cube.Pos, lava bool) bool {
 	c, ok := cauldronAt(r, pos)
@@ -69,7 +69,7 @@ func (s *Host) DripAccepts(r *world.Region, pos cube.Pos, lava bool) bool {
 	return c.potion < 0 && !lava && liquid == cauldronWater
 }
 
-// Drip fills a cauldron from a stalactite (BDS's code from the queued tick): lava fills
+// Drip fills a cauldron from a stalactite (as BDS, from the queued tick): lava fills
 // it, water adds two levels up to full; the drip sound at the block, the level event and the
 // block_change game event. A full water cauldron is left as it is, with no event.
 func (s *Host) Drip(r *world.Region, pos cube.Pos, lava bool) {

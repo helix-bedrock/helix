@@ -154,7 +154,7 @@ func (t *Ticker) vineHolds(r *world.Region, pos cube.Pos, f cube.Face) bool {
 	return h != nil && (*h)(b, f)
 }
 
-// vineAttached is BDS's code: the sides of the vine at pos that still hang on
+// vineAttached matches BDS: the sides of the vine at pos that still hang on
 // something, a block on that side or the vine above hanging on the same side.
 func (t *Ticker) vineAttached(r *world.Region, pos cube.Pos, bits int) int {
 	if bits <= 0 {
@@ -335,7 +335,7 @@ func (t *Ticker) netherVinePlaced(r *world.Region, pos cube.Pos, s stateInfo) {
 	t.netherVineGrowthTick(r, pos, block, s)
 }
 
-// netherVineGrowthTick is BDS's code: with air where it grows and no tick waiting, a
+// netherVineGrowthTick matches BDS: with air where it grows and no tick waiting, a
 // tick one more than a geometric draw.
 func (t *Ticker) netherVineGrowthTick(r *world.Region, pos cube.Pos, block uint32, s stateInfo) {
 	if s.age >= plantMaxAge || !t.isAir(r, pos.Side(netherVineDir(s))) || r.HasScheduledTick(pos, block) {

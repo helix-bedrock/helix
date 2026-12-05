@@ -145,7 +145,7 @@ func vanillaBrewFuel(_ BrewInfo, fuel ItemStack) int32 {
 	return 0
 }
 
-// vanillaBrewResult is BDS's code over the recipes now in force.
+// vanillaBrewResult matches BDS over the recipes now in force.
 func vanillaBrewResult(b BrewInfo, ingredient, bottle ItemStack) (ItemStack, bool) {
 	if b.Stand == nil || ingredient.Empty() || bottle.Empty() {
 		return ItemStack{}, false
@@ -191,7 +191,7 @@ func (s *Host) brewSystems() (BrewFuelFunc, BrewResultFunc) {
 	return fuel, result
 }
 
-// brewIngredient is BDS's code: the reagent of a mix, or pufferfish.
+// brewIngredient matches BDS: the reagent of a mix, or pufferfish.
 func (s *Host) brewIngredient(it ItemStack) bool {
 	if it.Empty() {
 		return false
@@ -203,7 +203,7 @@ func (s *Host) brewIngredient(it ItemStack) bool {
 	return ok && s.Recipes().BrewIngredient(b)
 }
 
-// brewBottle is BDS's code, what a player may put in a bottle
+// brewBottle matches BDS, what a player may put in a bottle
 // slot: a potion of any kind or a potion some mix starts from.
 func (s *Host) brewBottle(it ItemStack) bool {
 	if it.Empty() {

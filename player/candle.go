@@ -87,7 +87,7 @@ func candleState(pl *Placement) (uint32, bool) {
 }
 
 // ignitesCandle reports whether an item lights a candle: flint and steel, a fire charge, or
-// anything with Fire Aspect (BDS's code).
+// anything with Fire Aspect (as in BDS).
 func ignitesCandle(s ItemStack) bool { return s.Name == nameFireCharge || ignitesCampfire(s) }
 
 // lightCandleWith lights the candle or candle cake at pos with the held fire starter, wearing it

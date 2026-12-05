@@ -366,7 +366,7 @@ func (f *FireworkRocket) OutOfWorld(_ *Host, e *world.Entity) {
 	e.Remove()
 }
 
-// useFirework is BDS's code: only while gliding, a rocket
+// useFirework matches BDS: only while gliding, a rocket
 // attached to the player, one item used up outside creative, and the glide boost for the
 // rocket's lifetime sent to the player (MovementEffect), which its client flies by.
 func (p *Player) useFirework(held ItemStack) bool {
@@ -384,7 +384,7 @@ func (p *Player) useFirework(held ItemStack) bool {
 	return true
 }
 
-// useFireworkOn is BDS's code: not while gliding; a rocket
+// useFireworkOn matches BDS: not while gliding; a rocket
 // flying up from where the block was clicked, one item used up outside creative.
 func (p *Player) useFireworkOn(r *world.Region, clicked cube.Pos, click mgl32.Vec3, held ItemStack) {
 	if p.Gliding() {
@@ -410,7 +410,7 @@ func (p *Player) useUpHeld() {
 	p.sendHeld()
 }
 
-// dispenseFirework is BDS's code: a rocket flying out of
+// dispenseFirework matches BDS: a rocket flying out of
 // the face, just outside it, with the dispenser's click. False if the item is not a rocket.
 func (s *Host) dispenseFirework(r *world.Region, pos cube.Pos, face cube.Face, at mgl32.Vec3, item ItemStack) bool {
 	if item.Name != nameFireworkRocket {

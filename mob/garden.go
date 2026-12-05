@@ -7,7 +7,7 @@ import (
 )
 
 // raid_garden's and lay_egg's hooks (behavior.GardenRaider, behavior.EggLayer). BDS 1.26.60's
-// BDS's code fires the block event minecraft:on_raided on the block
+// raid_garden fires the block event minecraft:on_raided on the block
 // above the target as the mob, then posts the eat game event at the mob's attach point 8.
 // Only crops, sweet berry bushes and cave vines with berries answer it (GardenEnv).
 

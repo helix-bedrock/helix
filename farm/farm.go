@@ -1,7 +1,7 @@
 // Package farm is BDS 1.26.60's farming: farmland that stays wet near water and dries out,
 // crops and melon and pumpkin stems growing on random ticks, bone meal on them, hoes
-// tilling dirt, and farmland trampled back to dirt. Read from BDS's code (the research
-// note is private):
+// tilling dirt, and farmland trampled back to dirt. Read from BDS (the research note is
+// private):
 //
 //   - FarmBlock: its random tick, its tick, its survival,
 //     its fall-on and its turn to dirt.

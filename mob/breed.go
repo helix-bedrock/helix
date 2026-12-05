@@ -326,7 +326,7 @@ func (m *Mob) LeashInteract(player behavior.Actor, h state.Hand) (state.LeashAct
 }
 
 // LeashToHolder moves the mob's leash to another holder (a fence's knot), as
-// LeashFenceKnotActor's binding does with BDS's code.
+// BDS's leash knot does when it binds a mob.
 func (m *Mob) LeashToHolder(id behavior.ID) {
 	if m.leashHolder != behavior.NoID {
 		m.SetLeashHolder(id)

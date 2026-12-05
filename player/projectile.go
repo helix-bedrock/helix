@@ -1498,7 +1498,7 @@ func (p *Player) throwItem(held ItemStack) bool {
 	return true
 }
 
-// bowPull is how far a bow is drawn after ticks, BDS's code: 0 to 1.
+// bowPull is how far a bow is drawn after ticks, as BDS: 0 to 1.
 func bowPull(ticks int32) float32 {
 	s := float32(ticks) / bowPullSpan
 	return min((s*s+s+s)/3, 1)
@@ -1555,7 +1555,7 @@ func heldEnchant(s ItemStack, id int16) int32 {
 	return level
 }
 
-// releaseBow is letting go of a drawn bow, BDS's code: too short a draw does nothing;
+// releaseBow is letting go of a drawn bow, as BDS: too short a draw does nothing;
 // else the arrow takes the draw's speed and the bow's enchantments, the bow wears, and one
 // arrow goes, unless the shooter has Infinity or is in creative. An arrow a
 // ProjectileLaunchEvent listener refuses costs nothing.

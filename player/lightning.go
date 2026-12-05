@@ -12,8 +12,7 @@ import (
 	"github.com/helix-bedrock/world/mcdb"
 )
 
-// BDS 1.26.60's lightning bolt (LightningBolt: init, normalTick,
-// BDS's code).
+// BDS 1.26.60's lightning bolt (its start, tick and strike).
 const (
 	nameLightningBolt = "minecraft:lightning_bolt"
 	// boltLife is the ticks a strike lasts; a bolt flashes again 1 to boltFlashes times.

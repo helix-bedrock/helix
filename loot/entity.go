@@ -23,7 +23,7 @@ import (
 // pools run when it gave something. Conditions and functions are BDS's
 // loot conditions and functions; see each case.
 
-// Random is what a roll draws from: the mob's own random, as BDS's code.
+// Random is what a roll draws from: the mob's own random, as BDS does.
 type Random interface {
 	// Intn returns 0 to n-1; Float returns 0 to 1.
 	Intn(n int32) int32

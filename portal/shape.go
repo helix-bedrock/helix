@@ -204,7 +204,7 @@ rows:
 	return s
 }
 
-// edge is BDS's code: how far from pos along dir the floor of empty blocks on
+// edge matches BDS: how far from pos along dir the floor of empty blocks on
 // obsidian goes before an obsidian side, 0 if there is none within reach.
 func (b *Blocks) edge(at func(cube.Pos) uint32, pos, dir cube.Pos) int {
 	i := 0

@@ -55,7 +55,7 @@ func shelfSide(pos cube.Pos, dir, steps int) cube.Pos {
 	return pos.Add(cube.Pos{step[0] * steps, step[1] * steps, step[2] * steps})
 }
 
-// shelfJoins is BDS's code: the shelf at pos is powered and faces dir.
+// shelfJoins matches BDS: the shelf at pos is powered and faces dir.
 func (t *Ticker) shelfJoins(c *regionCircuit, pos cube.Pos, dir int) bool {
 	block, ok := c.r.Block(pos, 0)
 	if !ok || !isShelf(t.blocks.Name(block)) {
@@ -65,7 +65,7 @@ func (t *Ticker) shelfJoins(c *regionCircuit, pos cube.Pos, dir int) bool {
 	return bitState(states, statePowered) && shelfDirection(states) == dir
 }
 
-// shelfIs is BDS's code: the shelf at pos is powered with the row place typ.
+// shelfIs matches BDS: the shelf at pos is powered with the row place typ.
 func (t *Ticker) shelfIs(c *regionCircuit, pos cube.Pos, typ int32) bool {
 	block, ok := c.r.Block(pos, 0)
 	if !ok || !isShelf(t.blocks.Name(block)) {
@@ -75,7 +75,7 @@ func (t *Ticker) shelfIs(c *regionCircuit, pos cube.Pos, typ int32) bool {
 	return bitState(states, statePowered) && intState(states, stateShelfType) == typ
 }
 
-// setShelf is BDS's code: the shelf's power bit and row place.
+// setShelf matches BDS: the shelf's power bit and row place.
 func (t *Ticker) setShelf(c *regionCircuit, pos cube.Pos, powered bool, typ int32) {
 	block, ok := c.r.Block(pos, 0)
 	if !ok || !isShelf(t.blocks.Name(block)) {

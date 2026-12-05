@@ -13,7 +13,7 @@ import (
 	"github.com/helix-bedrock/world/mcdb"
 )
 
-// End crystals as BDS 1.26.60 runs them: the item's use on a block (BDS's code,),
+// End crystals as BDS 1.26.60 runs them: the item's use on a block ,
 // the EnderCrystal actor (normal tick, hurt,
 // load, save) and its behaviour pack definition (health 1,
 // on_hurt -> explode power 6, no fire, breaking blocks only with mobGriefing, fuse 0).
@@ -214,7 +214,7 @@ func (p *Player) useOnEndCrystal(d *protocol.UseItemOnEntityTransactionData) boo
 	return true
 }
 
-// placeEndCrystal is BDS's code: on obsidian or bedrock with two air blocks
+// placeEndCrystal matches BDS: on obsidian or bedrock with two air blocks
 // above and no entity in the two blocks from the clicked block's floor, a crystal on top of
 // the block, the entity_place game event, and one used up outside creative.
 func (p *Player) placeEndCrystal(r *world.Region, clicked cube.Pos) bool {

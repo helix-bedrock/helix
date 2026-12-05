@@ -76,7 +76,7 @@ func (m *Mob) squidPreStep() {
 	}
 }
 
-// squidStep is the server half of BDS's code: in water the
+// squidStep is the server half of BDS's squid movement: in water the
 // velocity eases toward the swim direction, out of it the squid stops and sinks; the body
 // then turns toward the movement. Levitation (effect 24) counts as out of water for the
 // velocity; mobs have no effects yet, so it never applies. The tentacle animation is the

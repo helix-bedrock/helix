@@ -18,9 +18,9 @@ import (
 	"github.com/helix-bedrock/world/cube"
 )
 
-// Beds and straw beds as BDS 1.26.60 runs them (BedBlock, StrawBed, BedItem, StrawBedItem,
-// BDS's code and stopSleepInBed, the sleep counter and ServerPlayerSleepManager).
-// The research note is private.
+// Beds and straw beds as BDS 1.26.60 runs them (the bed and straw bed blocks and items,
+// sleeping and getting up, the sleep counter and the server's sleep manager). The research
+// note is private.
 const (
 	bedEntityID = "Bed"
 	bedColorTag = "color"
@@ -330,7 +330,7 @@ func (p *Player) useBed(r *world.Region, u *BlockUse) bool {
 	return true
 }
 
-// trySleep is BDS's code: a bed someone else sleeps in is occupied; a stale occupied
+// trySleep matches BDS: a bed someone else sleeps in is occupied; a stale occupied
 // bit is cleared; then the player tries to sleep and is told why not.
 func (p *Player) trySleep(r *world.Region, head cube.Pos, setSpawn bool) {
 	blocks := p.s.reg.Blocks
@@ -383,7 +383,7 @@ func (p *Player) tell(key string) {
 	p.flush()
 }
 
-// startSleep is BDS's code as far as Helix has its parts:
+// startSleep matches BDS as far as Helix has its parts:
 // the bed under water, distance, a place to get up, the spawn point, the time of day, then
 // lying down. Monsters nearby are not looked for: Helix has none yet.
 func (p *Player) startSleep(r *world.Region, head cube.Pos, setSpawn bool) int {
@@ -537,7 +537,7 @@ func (s *Host) useUpStrawBed(r *world.Region, head cube.Pos, b uint32) {
 	playSound(r, head, s.blockSound(packet.SoundEventStrawBedBreakLeave, blockVec(head), b), nil)
 }
 
-// standUpSpot is BDS's code: the first of standUpSpots, turned for the bed, with
+// standUpSpot matches BDS: the first of standUpSpots, turned for the bed, with
 // something to stand on and room to stand, the safe ones first. from is where the sleeper
 // is, which picks the side to look on first; nil starts on the usual side.
 func (s *Host) standUpSpot(r *world.Region, head cube.Pos, from *mgl32.Vec3) (cube.Pos, bool) {

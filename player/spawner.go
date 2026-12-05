@@ -36,8 +36,7 @@ import (
 //   - After a spawn, or when the box was full, the delay resets (MinSpawnDelay plus
 //     randInt(MaxSpawnDelay-MinSpawnDelay)) and BlockEvent 1 tells clients.
 //
-// A spawn egg used on a spawner sets its mob (BDS's code ->
-// BDS's code) in any game mode, sends the block entity and uses up one
+// A spawn egg used on a spawner sets its mob in any game mode, sends the block entity and uses up one
 // egg outside creative. Elsewhere it spawns its mob on the clicked face, turned toward the
 // player.
 //

@@ -13,10 +13,8 @@ import (
 	"github.com/helix-bedrock/world/cube"
 )
 
-// Armour stands as BDS 1.26.60 runs them: ArmorStand, a mob of the
-// armor_stand definition with its own hurt (slot 134), interaction (slot 117,,
-// with the equip lambda and the pose lambda), tick (slot 25,)
-// and save (/ slot 136), and BDS's code.
+// Armour stands as BDS 1.26.60 runs them: a mob of the armor_stand definition with its
+// own hurt, interaction (equipping and changing the pose), tick and save.
 const (
 	armorStandID = "minecraft:armor_stand"
 	// armorStandPoses is how many poses it has; poses go round 0 to 12.

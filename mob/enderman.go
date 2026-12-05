@@ -5,17 +5,17 @@ import "github.com/helix-bedrock/entity/behavior"
 // The enderman: BDS 1.26.60 writes it as its own class (EnderMan). On top of its
 // components:
 //
-//   - newServerAiStep hurts it by 1 drowning damage every tick it is in water or
+//   - its AI step hurts it by 1 drowning damage every tick it is in water or
 //     rain, and lets go of a target a player made it angry at once that player is dead;
-//   - _hurt teleports it at random 9 times in 10 when a hit would not kill it,
+//   - its hurt teleports it at random 9 times in 10 when a hit would not kill it,
 //     before the hit lands (even one the hurt time then ignores), and marks a player's hit;
-//   - hurtEffects, which BDS's code calls once the damage is dealt, teleports it
-//     at random again when it lived through the hit.
+//   - once the damage is dealt, it teleports at random again when it lived through the
+//     hit.
 //
 // BDS also clears an enderman's jumping flag before each AI step; Helix clears every mob's
 // after handing it to physics each tick, so the enderman matches without code of its own.
 //
-// The random teleports are minecraft:teleport's (BDS's code),
+// The random teleports are minecraft:teleport's (as in BDS),
 // so a riding enderman, which has no teleport component, stays.
 const (
 	endermanType       = "minecraft:enderman"
@@ -79,10 +79,9 @@ func (m *Mob) randomTeleport() {
 // projectileTeleportTries is how many random spots TeleportComponent's projectile dodge tries.
 const projectileTeleportTries = 64
 
-// DodgeProjectile is TeleportComponent's dodge in BDS's code ():
-// a mob whose minecraft:teleport has teleports_on_projectile_hit tries up to 64
+// DodgeProjectile is minecraft:teleport's projectile dodge, as in BDS: a mob whose minecraft:teleport has teleports_on_projectile_hit tries up to 64
 // random teleports, and when one works the projectile's hit does nothing. The component's
-// filter at +8 is not read (vanilla writes none). Runs: the projectile's tick, owner of the
+// filter is not read (vanilla writes none). Runs: the projectile's tick, owner of the
 // region.
 func (m *Mob) DodgeProjectile() bool {
 	if m.Dead() || m.states == nil || m.states.Teleport == nil || m.stateEnv.Self == nil {
