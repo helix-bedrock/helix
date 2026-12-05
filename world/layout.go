@@ -256,12 +256,33 @@ func (d *Dimension) absorb(dst, src *Region) {
 	dst.inMu.Lock()
 	dst.in = append(dst.in, src.in...)
 	src.in = nil
+	dst.queueLoaded()
 	dst.inMu.Unlock()
 	src.inMu.Unlock()
 	if rt, ok := d.conf.Ticker.(RegionTicker); ok {
 		rt.RegionsMerged(dst, src)
 	}
 	d.kill(src)
+}
+
+// queueLoaded moves the work waiting for chunks r has loaded to its next tick: a merge can
+// bring a chunk and the work waiting for it together, and no arrival is left to run that
+// work. Under d.mu and r.inMu, with r not ticking.
+func (r *Region) queueLoaded() {
+	var ready []mcdb.ChunkPos
+	for pos := range r.awaiting {
+		if _, ok := r.chunks[pos]; ok {
+			ready = append(ready, pos)
+		}
+	}
+	slices.SortFunc(ready, func(a, b mcdb.ChunkPos) int { return cmp.Or(cmp.Compare(a[0], b[0]), cmp.Compare(a[1], b[1])) })
+	for _, pos := range ready {
+		for _, fn := range r.awaiting[pos] {
+			// The chunk is here, so runAt runs fn at once; the hold taken while it waited goes.
+			r.in = append(r.in, entry{fn: func(r *Region) { r.runAt(pos, fn); r.release(pos) }, pos: pos, at: true})
+		}
+		delete(r.awaiting, pos)
+	}
 }
 
 // wantedByParked reports whether a parked region waits to merge with r.
