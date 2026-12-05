@@ -298,6 +298,23 @@ func (w physWorld) CollisionBoxes(dst []path.Box, b path.Box) []path.Box {
 		dst = keep
 		return true
 	})
+	return w.shulkerBoxes(dst, b)
+}
+
+// shulkerBoxes adds the boxes of the shulkers touching b: a shulker is solid to mobs as a
+// block is.
+func (w physWorld) shulkerBoxes(dst []path.Box, b path.Box) []path.Box {
+	if w.r == nil || w.env == nil || w.m == nil {
+		return dst
+	}
+	var buf [8]behavior.Actor
+	for _, e := range w.env.Entities(w.r, buf[:0], w.m.id, b) {
+		if e.Type() == shulkerType {
+			if bx := e.Box(); overlap(bx, b) {
+				dst = append(dst, bx)
+			}
+		}
+	}
 	return dst
 }
 

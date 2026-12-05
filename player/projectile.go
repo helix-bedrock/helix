@@ -699,6 +699,7 @@ func (t *Projectile) fly(r *world.Region, e *world.Entity) {
 	}
 	t.age++
 	from := e.Position()
+	t.home(r, from)
 	to := from.Add(t.vel)
 	hit, kind := t.plan, t.planKind
 	if !t.planned {
@@ -1257,6 +1258,40 @@ func (t *Projectile) hitPlayer(target *Player) {
 	if (hurt || damage <= 0) && t.spec.Knockback {
 		target.projectileKnockback(t.vel, t.punch)
 	}
+}
+
+// Homing: a shulker bullet turns this much of the way towards its shooter's target each
+// tick, at its own speed.
+const homingTurn = 0.2
+
+// home steers a shulker bullet at its shooter's target, when it has one.
+func (t *Projectile) home(r *world.Region, from mgl32.Vec3) {
+	if t.spec.ID != shulkerBulletType || t.shooter == nil || t.shooter.gone {
+		return
+	}
+	var at mgl32.Vec3
+	switch o := t.s.entityByID(r, t.shooter.m.Target()).(type) {
+	case *Player:
+		if o.entity == nil || o.dead() {
+			return
+		}
+		at = o.feet().Add(mgl32.Vec3{0, playerEyeHeight / 2, 0})
+	case *Mob:
+		if o.gone || o.m.Dead() {
+			return
+		}
+		b := o.m.Box()
+		at = mglVec(b.Min).Add(mglVec(b.Max)).Mul(0.5)
+	default:
+		return
+	}
+	way := at.Sub(from)
+	speed := t.vel.Len()
+	if way.Len() < 1e-4 || speed < 1e-4 {
+		return
+	}
+	want := way.Normalize().Mul(speed)
+	t.vel = t.vel.Add(want.Sub(t.vel).Mul(homingTurn))
 }
 
 // shulkerBulletType is the projectile whose hits can make a shulker copy itself.
