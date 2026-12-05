@@ -291,6 +291,13 @@ commits.
   (through an entity, which it never hits again, or on into the block). A projectile's `Owner`,
   `Shooter`, `Position`, `Critical`, `SetCritical`, `Stuck` and `Remove`. `SpawnProjectile` fires
   no launch event (`sim/projectile_test.go`).
+- **Item events (tested with bots, not in game):** `OnItemSpawn` hears an item about to enter the
+  world (a block's, a mob's or an explosion's drops, and the other items the game throws out), and
+  may change its stack, speed and pickup delay or refuse it; a player's drop fires `OnItemDrop`
+  instead, and `SpawnItem` fires none. `OnItemDespawn` hears an item that has lain its lifetime;
+  kept, it lies for another. `OnItemMerge` hears an item about to join a stack near it; kept apart,
+  they try again on a later tick. An item's `Position`, `Velocity`, `SetVelocity`, `PickupDelay`,
+  `SetPickupDelay`, `Age` and `Remove` (`sim/itemevents_test.go`).
 - **Inventory:** items are loaded from and saved in BDS's format. Pick block works as BDS does (not yet tested in game; a block's data on the item is not built). Every inventory change the client
   asks for is checked as BDS checks it (stack network IDs, counts, stack sizes, armour slots and
   offhand items as BDS lists them, creative-only destroy and creative items) before it happens.

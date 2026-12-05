@@ -266,7 +266,7 @@ func (s *Host) FallBlock(r *world.Region, pos cube.Pos, block uint32) {
 	levelEvent(r, pos, blockCenter(pos), packet.LevelEventParticlesDestroyBlock, int32(s.reg.Blocks.Hash(block))) //nolint:gosec // hashes are sent as int32
 	for _, it := range items {
 		d := NewBlockDrop(pos, it)
-		s.spawnItem(r.Dimension(), d.Stack, d.Pos, d.Velocity, d.PickupDelay, 0)
+		s.spawnItemFor(r, d.Stack, d.Pos, d.Velocity, d.PickupDelay, 0)
 	}
 }
 
@@ -277,7 +277,7 @@ func (s *Host) PopBlock(r *world.Region, pos cube.Pos, block uint32) {
 	items, _ := s.game.sys.Drops(s, block, &loot.Context{})
 	for _, it := range items {
 		d := NewBlockDrop(pos, it)
-		s.spawnItem(r.Dimension(), d.Stack, d.Pos, d.Velocity, d.PickupDelay, 0)
+		s.spawnItemFor(r, d.Stack, d.Pos, d.Velocity, d.PickupDelay, 0)
 	}
 }
 
@@ -285,7 +285,7 @@ func (s *Host) PopBlock(r *world.Region, pos cube.Pos, block uint32) {
 func (s *Host) throwDrops(r *world.Region, drops []BlockDrop) {
 	for _, d := range drops {
 		if !d.Stack.Empty() {
-			s.spawnItem(r.Dimension(), d.Stack, d.Pos, d.Velocity, d.PickupDelay, 0)
+			s.spawnItemFor(r, d.Stack, d.Pos, d.Velocity, d.PickupDelay, 0)
 		}
 	}
 }

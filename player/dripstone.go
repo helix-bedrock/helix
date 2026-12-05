@@ -90,7 +90,7 @@ func (f *FallingBlock) shatter(r *world.Region, pos cube.Pos) {
 	hash := int32(s.reg.Blocks.Hash(f.block)) //nolint:gosec // hashes are sent as int32
 	if it, ok := s.pickedItem(f.block); ok {
 		d := NewBlockDrop(pos, it)
-		s.spawnItem(r.Dimension(), d.Stack, d.Pos, d.Velocity, d.PickupDelay, 0)
+		s.spawnItemFor(r, d.Stack, d.Pos, d.Velocity, d.PickupDelay, 0)
 	}
 	levelEvent(r, pos, blockVec(pos), packet.LevelEventParticlesDestroyBlockNoSound, hash)
 	if r.SetBlock(pos, 0, s.reg.Blocks.Air()) {

@@ -211,7 +211,7 @@ func (b *Brushable) complete(r *world.Region, pos cube.Pos) {
 		if b.dir < brushNoDirection {
 			out = pos.Side(cube.Face(b.dir))
 		}
-		s.spawnItem(r.Dimension(), s.freshStack(b.item), blockCenter(out), mgl32.Vec3{}, dropPickupDelay, brushThrowTime)
+		s.spawnItemFor(r, s.freshStack(b.item), blockCenter(out), mgl32.Vec3{}, dropPickupDelay, brushThrowTime)
 		b.item = ItemStack{}
 	}
 	block, ok := r.Block(pos, 0)

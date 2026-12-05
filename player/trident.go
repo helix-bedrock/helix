@@ -165,7 +165,7 @@ func (t *Projectile) tridentReturns(r *world.Region, e *world.Entity) bool {
 	if o.dead() {
 		if !t.item.Empty() && t.pickup != arrowPickupCreative {
 			d := e.Position()
-			t.s.spawnItem(r.Dimension(), t.s.freshStack(t.item), d, mgl32.Vec3{}, blockDropDelay, 0)
+			t.s.spawnItemFor(r, t.s.freshStack(t.item), d, mgl32.Vec3{}, blockDropDelay, 0)
 		}
 		t.remove(e)
 		return true

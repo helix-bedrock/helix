@@ -203,6 +203,10 @@ type eventLists struct {
 	// Projectiles.
 	projectileLaunchEv listeners[ProjectileLaunchEvent]
 	projectileHitEv    listeners[ProjectileHitEvent]
+	// Items lying in the world.
+	itemSpawnEv   listeners[ItemSpawnEvent]
+	itemDespawnEv listeners[ItemDespawnEvent]
+	itemMergeEv   listeners[ItemMergeEvent]
 	// Life: dying, respawning and the game mode.
 	deathEv    listeners[DeathEvent]
 	respawnEv  listeners[RespawnEvent]

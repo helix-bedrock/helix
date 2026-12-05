@@ -838,7 +838,7 @@ func (s *Host) eject(r *world.Region, stack ItemStack, pos cube.Pos, dir, at mgl
 	} else {
 		at[1] += ejectDropVertical
 	}
-	s.spawnItem(r.Dimension(), stack, at, vel, chestPickupDelay, 0)
+	s.spawnItemFor(r, stack, at, vel, chestPickupDelay, 0)
 }
 
 // useBucket is BDS's bucket in a dispenser: a filled one pours at front and an empty one

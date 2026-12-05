@@ -703,7 +703,7 @@ func (s *Host) spillSlots(r *world.Region, items []ItemStack, origin mgl32.Vec3,
 			at = origin.Add(mgl32.Vec3{chestThrowOffset(), chestThrowOffset(), chestThrowOffset()})
 			vel = mgl32.Vec3{chestThrowDrift(), chestThrowDrift() + chestThrowUp, chestThrowDrift()}
 		}
-		s.spawnItem(r.Dimension(), it, at, vel, pickupDelay, 0)
+		s.spawnItemFor(r, it, at, vel, pickupDelay, 0)
 	}
 }
 

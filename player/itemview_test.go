@@ -144,7 +144,7 @@ func TestItemLifetime(t *testing.T) {
 		t.Fatalf("own: %d", got)
 	}
 	o := p.s.newItem(ItemStack{Name: "minecraft:emerald", Count: 1}, mgl32.Vec3{}, 0, 0)
-	if i.merge(o) {
+	if i.merge(nil, o) {
 		t.Fatal("an item with its own lifetime merged")
 	}
 }
@@ -156,7 +156,7 @@ func TestItemsSetApartDoNotMerge(t *testing.T) {
 	a := p.s.newItem(stack, mgl32.Vec3{}, 0, 0)
 	b := p.s.newItem(stack, mgl32.Vec3{}, 0, 0)
 	b.SetVisibility(func(*Player) bool { return true })
-	if a.merge(b) || b.merge(a) {
+	if a.merge(nil, b) || b.merge(nil, a) {
 		t.Fatal("an item with a visibility rule merged")
 	}
 	c := p.s.newItem(stack, mgl32.Vec3{}, 0, 0)

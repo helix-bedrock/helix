@@ -76,6 +76,21 @@ func (e *BedEnterEvent) Where() (*world.Dimension, cube.Pos) { return dimOf(e.Pl
 // Where is the bed's head.
 func (e *BedLeaveEvent) Where() (*world.Dimension, cube.Pos) { return dimOf(e.Player), e.Bed }
 
+// Where is the block the item spawns in.
+func (e *ItemSpawnEvent) Where() (*world.Dimension, cube.Pos) {
+	return inRegion(e.Region, world.BlockAt(e.Pos))
+}
+
+// Where is the block the item lies in.
+func (e *ItemDespawnEvent) Where() (*world.Dimension, cube.Pos) {
+	return inRegion(e.Region, world.BlockAt(e.Pos))
+}
+
+// Where is the block the joined item lies in.
+func (e *ItemMergeEvent) Where() (*world.Dimension, cube.Pos) {
+	return inRegion(e.Region, world.BlockAt(e.Pos))
+}
+
 // Where is the block the projectile starts in.
 func (e *ProjectileLaunchEvent) Where() (*world.Dimension, cube.Pos) {
 	return inRegion(e.Region, world.BlockAt(e.Projectile.Position()))

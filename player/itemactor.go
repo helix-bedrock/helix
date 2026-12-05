@@ -95,6 +95,8 @@ type ItemActor struct {
 	// thrower is the player who dropped the item, NoID for none (not saved): admiring and
 	// bartering mobs read it.
 	thrower behavior.ID
+	// start is where it spawns, kept for its ItemSpawnEvent before it is in the world.
+	start mgl32.Vec3
 }
 
 // ItemLifetimeForever is a lifetime that never ends.
@@ -112,11 +114,22 @@ func (s *Host) SpawnItem(d *world.Dimension, stack ItemStack, pos, vel mgl32.Vec
 	return s.spawnItem(d, stack, pos, vel, dropPickupDelay, 0)
 }
 
-// spawnItem adds an item to the dimension.
+// spawnItem adds an item to the dimension. It fires no ItemSpawnEvent: see spawnItemFor.
 func (s *Host) spawnItem(d *world.Dimension, stack ItemStack, pos, vel mgl32.Vec3, pickupDelay, throwTime int32) *ItemActor {
 	i := s.newItem(stack, vel, pickupDelay, throwTime)
 	i.addTo(d, pos, world.Rotation{})
 	return i
+}
+
+// spawnItemFor is spawnItem in r's dimension with the item's ItemSpawnEvent: nothing spawns
+// if a listener refused it or left it empty.
+func (s *Host) spawnItemFor(r *world.Region, stack ItemStack, pos, vel mgl32.Vec3, pickupDelay, throwTime int32) {
+	i := s.newItem(stack, vel, pickupDelay, throwTime)
+	i.start = pos
+	if !i.spawnAllowed(r, pos) || i.stack.Empty() || i.taken {
+		return
+	}
+	i.addTo(r.Dimension(), pos, world.Rotation{})
 }
 
 // newItem builds an item that is not in the world yet.
@@ -342,6 +355,11 @@ func (i *ItemActor) tick(e *world.Entity) {
 	i.sendViews(e)
 	i.age++
 	if lifetime := i.lifetimeTicks(); lifetime != ItemLifetimeForever && i.age >= lifetime {
+		if !i.despawnAllowed(r) {
+			// Kept: another lifetime from now.
+			i.age = 0
+			return
+		}
 		i.taken = true
 		e.Remove()
 	}
@@ -395,7 +413,7 @@ func (i *ItemActor) mergeNearby(r *world.Region, pos mgl32.Vec3) {
 		if p := o.Position(); boxesApart(pos, p, reach) {
 			continue
 		}
-		if i.merge(other) && i.taken {
+		if i.merge(r, other) && i.taken {
 			return
 		}
 	}
@@ -414,16 +432,14 @@ func boxesApart(a, b mgl32.Vec3, d float32) bool {
 
 // merge joins two items as BDS does: the larger stack stays, the other on a
 // tie, if the stacks match and fit one slot. Items a plugin set apart never
-// merge (see setApart).
-func (i *ItemActor) merge(o *ItemActor) bool {
-	if i.setApart(o) || i.pickupDelay == itemNeverPickedUp || o.pickupDelay == itemNeverPickedUp || !o.stack.stacksWith(i.stack) {
+// merge (see setApart), nor do those an ItemMergeEvent listener keeps apart.
+func (i *ItemActor) merge(r *world.Region, o *ItemActor) bool {
+	keep, gone, ok := i.mergeable(o)
+	if !ok || !i.mergeAllowed(r, gone, keep) {
 		return false
 	}
-	keep, gone := o, i
-	if o.stack.Count < i.stack.Count {
-		keep, gone = i, o
-	}
-	if int(keep.stack.Count)+int(gone.stack.Count) > int(keep.stack.maxStack(i.s.reg)) {
+	// A listener may have changed either stack or taken either item away.
+	if keep, gone, ok = i.mergeable(o); !ok || keep.taken || gone.taken {
 		return false
 	}
 	keep.stack.Count += gone.stack.Count
@@ -437,6 +453,21 @@ func (i *ItemActor) merge(o *ItemActor) bool {
 	}
 	keep.showCount()
 	return true
+}
+
+// mergeable reports whether the item and o may join, and which of them stays.
+func (i *ItemActor) mergeable(o *ItemActor) (keep, gone *ItemActor, ok bool) {
+	if i.setApart(o) || i.pickupDelay == itemNeverPickedUp || o.pickupDelay == itemNeverPickedUp || !o.stack.stacksWith(i.stack) {
+		return nil, nil, false
+	}
+	keep, gone = o, i
+	if o.stack.Count < i.stack.Count {
+		keep, gone = i, o
+	}
+	if int(keep.stack.Count)+int(gone.stack.Count) > int(keep.stack.maxStack(i.s.reg)) {
+		return nil, nil, false
+	}
+	return keep, gone, true
 }
 
 // think works out the item's move from the blocks alone (see think.go): the liquid's pull,

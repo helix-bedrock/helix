@@ -183,7 +183,7 @@ func (y *EnderEye) finish(r *world.Region, e *world.Entity) {
 	y.gone = true
 	e.Remove()
 	if y.survives {
-		y.s.spawnItem(r.Dimension(), y.s.freshStack(ItemStack{Name: nameEnderEye, Count: 1}), pos, mgl32.Vec3{}, enderEyePickupDelay, 0)
+		y.s.spawnItemFor(r, y.s.freshStack(ItemStack{Name: nameEnderEye, Count: 1}), pos, mgl32.Vec3{}, enderEyePickupDelay, 0)
 		return
 	}
 	at := world.BlockAt(pos)

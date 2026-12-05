@@ -54,7 +54,7 @@ func (p *Player) useShearsOn(r *world.Region, clicked cube.Pos, face int32) bool
 	}
 	if seed, ok := p.s.NewItem(namePumpkinSeeds, 1, 0); ok {
 		d := NewBlockDrop(clicked, seed)
-		p.s.spawnItem(r.Dimension(), d.Stack, d.Pos, d.Velocity, d.PickupDelay, 0)
+		p.s.spawnItemFor(r, d.Stack, d.Pos, d.Velocity, d.PickupDelay, 0)
 	}
 	p.hurtHeld(1)
 	playSound(r, clicked, soundEvent{name: packet.SoundEventPumpkinCarve, pos: blockCenter(clicked), extra: -1}, nil)

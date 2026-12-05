@@ -255,7 +255,7 @@ func (c *Cushion) Break(r *world.Region, drops bool) {
 		if c.name != "" {
 			item = item.WithName(c.name)
 		}
-		c.s.spawnItem(r.Dimension(), item, c.entity.Position(), mgl32.Vec3{}, cushionDropDelay, 0)
+		c.s.spawnItemFor(r, item, c.entity.Position(), mgl32.Vec3{}, cushionDropDelay, 0)
 	}
 	c.entity.Remove()
 }

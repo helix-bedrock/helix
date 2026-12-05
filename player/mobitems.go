@@ -224,7 +224,7 @@ func (m *Mob) ThrowItem(_ *mob.Mob, it behavior.Item, at, vel behavior.Vec3) {
 	if r == nil || it.Empty() {
 		return
 	}
-	m.s.spawnItem(r.Dimension(), m.s.freshStack(realStack(it)), mglVec(at), mglVec(vel), mobDropDelay, shareThrowTime)
+	m.s.spawnItemFor(r, m.s.freshStack(realStack(it)), mglVec(at), mglVec(vel), mobDropDelay, shareThrowTime)
 }
 
 // shareThrowTime is the throw time of a shared item.

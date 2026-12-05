@@ -64,10 +64,13 @@ func TestEveryEventFires(t *testing.T) {
 	must("OnInventoryView", OnInventoryView(ps, func(*InventoryViewEvent) { ran["OnInventoryView"]++ }, Normal))
 	must("OnItemBreak", OnItemBreak(ps, func(*ItemBreakEvent) { ran["OnItemBreak"]++ }, Normal))
 	must("OnItemDamage", OnItemDamage(ps, func(*ItemDamageEvent) { ran["OnItemDamage"]++ }, Normal))
+	must("OnItemDespawn", OnItemDespawn(ps, func(*ItemDespawnEvent) { ran["OnItemDespawn"]++ }, Normal))
 	must("OnItemDrop", OnItemDrop(ps, func(*ItemDropEvent) { ran["OnItemDrop"]++ }, Normal))
 	must("OnItemEat", OnItemEat(ps, func(*ItemEatEvent) { ran["OnItemEat"]++ }, Normal))
 	must("OnItemLoad", OnItemLoad(ps, func(*ItemLoadEvent) { ran["OnItemLoad"]++ }, Normal))
+	must("OnItemMerge", OnItemMerge(ps, func(*ItemMergeEvent) { ran["OnItemMerge"]++ }, Normal))
 	must("OnItemPickup", OnItemPickup(ps, func(*ItemPickupEvent) { ran["OnItemPickup"]++ }, Normal))
+	must("OnItemSpawn", OnItemSpawn(ps, func(*ItemSpawnEvent) { ran["OnItemSpawn"]++ }, Normal))
 	must("OnItemUse", OnItemUse(ps, func(*ItemUseEvent) { ran["OnItemUse"]++ }, Normal))
 	must("OnJoin", OnJoin(ps, func(*JoinEvent) { ran["OnJoin"]++ }, Normal))
 	must("OnJump", OnJump(ps, func(*JumpEvent) { ran["OnJump"]++ }, Normal))
@@ -179,18 +182,21 @@ func TestEveryEventFires(t *testing.T) {
 		g.mobSpawnEv.fire(&MobSpawnEvent{})
 		g.projectileLaunchEv.fire(&ProjectileLaunchEvent{})
 		g.projectileHitEv.fire(&ProjectileHitEvent{})
+		g.itemSpawnEv.fire(&ItemSpawnEvent{})
+		g.itemDespawnEv.fire(&ItemDespawnEvent{})
+		g.itemMergeEv.fire(&ItemMergeEvent{})
 	}
 	fire()
-	if len(ran) != 78 {
-		t.Errorf("%d events fired, want 78", len(ran))
+	if len(ran) != 81 {
+		t.Errorf("%d events fired, want 81", len(ran))
 	}
 	for name, n := range ran {
 		if n != 1 {
 			t.Errorf("%s: listener ran %d times, want 1", name, n)
 		}
 	}
-	if len(g.events) != 78 {
-		t.Errorf("%d event lists frozen, want 78", len(g.events))
+	if len(g.events) != 81 {
+		t.Errorf("%d event lists frozen, want 81", len(g.events))
 	}
 	s.h.owners.SetEnabled("test", false)
 	fire()
@@ -251,10 +257,13 @@ var _ = []Located{
 	(*InventoryViewEvent)(nil),
 	(*ItemBreakEvent)(nil),
 	(*ItemDamageEvent)(nil),
+	(*ItemDespawnEvent)(nil),
 	(*ItemDropEvent)(nil),
 	(*ItemEatEvent)(nil),
 	(*ItemLoadEvent)(nil),
+	(*ItemMergeEvent)(nil),
 	(*ItemPickupEvent)(nil),
+	(*ItemSpawnEvent)(nil),
 	(*ItemUseEvent)(nil),
 	(*JoinEvent)(nil),
 	(*JumpEvent)(nil),

@@ -635,10 +635,9 @@ func (s *Host) takeBlocks(r *world.Region, e *Explosion, blocks []cube.Pos) []cu
 		r.UpdateNeighbours(pos)
 	}
 	if s.level.DoTileDrops {
-		d := r.Dimension()
 		for _, drop := range drops {
 			thrown := NewBlockDrop(drop.pos, drop.stack)
-			s.spawnItem(d, thrown.Stack, thrown.Pos, thrown.Velocity, thrown.PickupDelay, 0)
+			s.spawnItemFor(r, thrown.Stack, thrown.Pos, thrown.Velocity, thrown.PickupDelay, 0)
 		}
 	}
 	return smoke
