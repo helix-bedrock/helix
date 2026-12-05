@@ -153,7 +153,7 @@ func (b *LightningBolt) setsFire() bool {
 // fire puts fire at pos if it is air there and fire may stay.
 func (b *LightningBolt) fire(r *world.Region, pos cube.Pos) {
 	blocks := b.s.reg.Blocks
-	if old, ok := r.Block(pos, 0); !ok || old != blocks.Air() || !b.s.fire.MayPlace(r, pos) {
+	if old, ok := r.Block(pos, 0); !ok || old != blocks.Air() || !b.s.fire.MayPlace(r, pos) || !b.s.igniteAllowed(r, pos, IgniteLightning, pos, nil) {
 		return
 	}
 	if f, ok := blocks.Block(nameFire); ok && r.SetBlock(pos, 0, f) {

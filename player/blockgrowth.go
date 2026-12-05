@@ -118,10 +118,13 @@ func OnBlockFertilize(s *Setup, fn func(e *BlockFertilizeEvent), p Priority, opt
 // stateMoisture is farmland's moisture state.
 const stateMoisture = "moisturized_amount"
 
-// hookBlockChanges asks the plugins about the changes farming makes on its own.
+// hookBlockChanges asks the plugins about the changes farming and fire make on their own.
 func (s *Host) hookBlockChanges() {
 	if s.farm != nil {
 		s.farm.SetGuard(s.farmGuard)
+	}
+	if s.fire != nil {
+		s.fire.SetGuard(s.fireGuard)
 	}
 }
 

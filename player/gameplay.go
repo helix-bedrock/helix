@@ -219,6 +219,9 @@ type eventLists struct {
 	moistureEv      listeners[MoistureChangeEvent]
 	structureGrowEv listeners[StructureGrowEvent]
 	fertilizeEv     listeners[BlockFertilizeEvent]
+	// Fire.
+	igniteEv listeners[BlockIgniteEvent]
+	burnEv   listeners[BlockBurnEvent]
 	// Life: dying, respawning and the game mode.
 	deathEv    listeners[DeathEvent]
 	respawnEv  listeners[RespawnEvent]

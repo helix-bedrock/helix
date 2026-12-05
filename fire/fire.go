@@ -119,7 +119,9 @@ type Ticker struct {
 	rules  atomic.Pointer[Rules]
 	// rain says where it rains; nil for never.
 	rain atomic.Pointer[weather.Ticker]
-	info []info
+	// guard allows or refuses the changes fire makes on its own; nil allows them all.
+	guard atomic.Pointer[GuardFunc]
+	info  []info
 	// fire holds the default fire state (no connections) of each age, soulFire the soul fire
 	// block.
 	fire [maxAge + 1]uint32
@@ -291,7 +293,7 @@ func (t *Ticker) QueuedTick(r *world.Region, pos cube.Pos, block uint32) {
 		}
 	case t.is(block, isSoulFire):
 		if !t.soulSurvives(r, pos) {
-			t.remove(r, pos)
+			t.goOut(r, pos, block)
 		}
 	default:
 		// BDS's liquid tick tries lava's fire first, as its random tick does: lava sets fire

@@ -23,11 +23,13 @@ func TestEveryEventFires(t *testing.T) {
 	must("OnBedEnter", OnBedEnter(ps, func(*BedEnterEvent) { ran["OnBedEnter"]++ }, Normal))
 	must("OnBedLeave", OnBedLeave(ps, func(*BedLeaveEvent) { ran["OnBedLeave"]++ }, Normal))
 	must("OnBlockBreak", OnBlockBreak(ps, func(*BlockBreakEvent) { ran["OnBlockBreak"]++ }, Normal))
+	must("OnBlockBurn", OnBlockBurn(ps, func(*BlockBurnEvent) { ran["OnBlockBurn"]++ }, Normal))
 	must("OnBlockDrops", OnBlockDrops(ps, func(*BlockDropsEvent) { ran["OnBlockDrops"]++ }, Normal))
 	must("OnBlockFade", OnBlockFade(ps, func(*BlockFadeEvent) { ran["OnBlockFade"]++ }, Normal))
 	must("OnBlockFall", OnBlockFall(ps, func(*BlockFallEvent) { ran["OnBlockFall"]++ }, Normal))
 	must("OnBlockFertilize", OnBlockFertilize(ps, func(*BlockFertilizeEvent) { ran["OnBlockFertilize"]++ }, Normal))
 	must("OnBlockGrow", OnBlockGrow(ps, func(*BlockGrowEvent) { ran["OnBlockGrow"]++ }, Normal))
+	must("OnBlockIgnite", OnBlockIgnite(ps, func(*BlockIgniteEvent) { ran["OnBlockIgnite"]++ }, Normal))
 	must("OnBlockPlace", OnBlockPlace(ps, func(*BlockPlaceEvent) { ran["OnBlockPlace"]++ }, Normal))
 	must("OnBlockSpread", OnBlockSpread(ps, func(*BlockSpreadEvent) { ran["OnBlockSpread"]++ }, Normal))
 	must("OnBlockUse", OnBlockUse(ps, func(*BlockUseEvent) { ran["OnBlockUse"]++ }, Normal))
@@ -205,18 +207,20 @@ func TestEveryEventFires(t *testing.T) {
 		g.moistureEv.fire(&MoistureChangeEvent{})
 		g.structureGrowEv.fire(&StructureGrowEvent{})
 		g.fertilizeEv.fire(&BlockFertilizeEvent{})
+		g.igniteEv.fire(&BlockIgniteEvent{})
+		g.burnEv.fire(&BlockBurnEvent{})
 	}
 	fire()
-	if len(ran) != 91 {
-		t.Errorf("%d events fired, want 91", len(ran))
+	if len(ran) != 93 {
+		t.Errorf("%d events fired, want 93", len(ran))
 	}
 	for name, n := range ran {
 		if n != 1 {
 			t.Errorf("%s: listener ran %d times, want 1", name, n)
 		}
 	}
-	if len(g.events) != 91 {
-		t.Errorf("%d event lists frozen, want 91", len(g.events))
+	if len(g.events) != 93 {
+		t.Errorf("%d event lists frozen, want 93", len(g.events))
 	}
 	s.h.owners.SetEnabled("test", false)
 	fire()
@@ -236,11 +240,13 @@ var _ = []Located{
 	(*BedEnterEvent)(nil),
 	(*BedLeaveEvent)(nil),
 	(*BlockBreakEvent)(nil),
+	(*BlockBurnEvent)(nil),
 	(*BlockDropsEvent)(nil),
 	(*BlockFadeEvent)(nil),
 	(*BlockFallEvent)(nil),
 	(*BlockFertilizeEvent)(nil),
 	(*BlockGrowEvent)(nil),
+	(*BlockIgniteEvent)(nil),
 	(*BlockPlaceEvent)(nil),
 	(*BlockSpreadEvent)(nil),
 	(*BlockUseEvent)(nil),

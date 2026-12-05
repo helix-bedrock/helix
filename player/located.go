@@ -76,6 +76,12 @@ func (e *BedEnterEvent) Where() (*world.Dimension, cube.Pos) { return dimOf(e.Pl
 // Where is the bed's head.
 func (e *BedLeaveEvent) Where() (*world.Dimension, cube.Pos) { return dimOf(e.Player), e.Bed }
 
+// Where is the block that catches fire.
+func (e *BlockIgniteEvent) Where() (*world.Dimension, cube.Pos) { return inRegion(e.Region, e.Pos) }
+
+// Where is the block that burns.
+func (e *BlockBurnEvent) Where() (*world.Dimension, cube.Pos) { return inRegion(e.Region, e.Pos) }
+
 // Where is the block that grows.
 func (e *BlockGrowEvent) Where() (*world.Dimension, cube.Pos) { return inRegion(e.Region, e.Pos) }
 

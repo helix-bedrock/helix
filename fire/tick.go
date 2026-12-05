@@ -30,7 +30,9 @@ func (t *Ticker) tick(r *world.Region, pos cube.Pos, block uint32) {
 		return
 	}
 	if !t.survives(r, pos) {
-		t.remove(r, pos)
+		if !t.goOut(r, pos, block) {
+			t.again(r, pos, t.rng(r))
+		}
 		return
 	}
 	rules := t.Rules()
@@ -43,7 +45,9 @@ func (t *Ticker) tick(r *world.Region, pos cube.Pos, block uint32) {
 	below, _ := r.Block(belowPos, 0)
 	forever := t.is(below, infiniburn)
 	if !forever && t.rainedOn(r, pos) {
-		t.remove(r, pos)
+		if !t.goOut(r, pos, block) {
+			t.again(r, pos, rng)
+		}
 		return
 	}
 	age := t.age(block)
@@ -65,18 +69,18 @@ func (t *Ticker) tick(r *world.Region, pos cube.Pos, block uint32) {
 			if age < tntStayAge {
 				return
 			}
-			t.remove(r, pos)
+			t.goOut(r, pos, block)
 			return
 		case t.flammableAround(r, pos) && t.blocks.Properties(t.liquidAt(r, belowPos)).Material != materialWater:
 			if age == maxAge && belowProps.FlameOdds == 0 && rng.IntN(oldBurnOut) == 0 {
-				t.remove(r, pos)
+				t.goOut(r, pos, block)
 				return
 			}
 		default:
 			if age <= stayAge && t.support.Supports(below, cube.FaceUp) {
 				return
 			}
-			t.remove(r, pos)
+			t.goOut(r, pos, block)
 			return
 		}
 	}
@@ -113,7 +117,7 @@ func (t *Ticker) spread(r *world.Region, pos cube.Pos, block uint32, age int, ru
 		if f == cube.FaceDown || f == cube.FaceUp {
 			odds = verticalOdds - less
 		}
-		t.burn(r, pos.Side(f), odds, age, rng)
+		t.burn(r, pos, pos.Side(f), odds, age, rng)
 	}
 	difficulty := 0
 	if rules.Difficulty >= difficultyEasy && rules.Difficulty <= difficultyHard {
@@ -142,7 +146,7 @@ func (t *Ticker) spread(r *world.Region, pos cube.Pos, block uint32, age int, ru
 				if humid {
 					odds *= 0.5
 				}
-				if odds > 0 && odds >= against*rng.Float32() && !t.raining(r, p) {
+				if odds > 0 && odds >= against*rng.Float32() && !t.raining(r, p) && t.allowed(r, Change{Kind: Spread, Pos: p, Block: air, From: pos}) {
 					t.set(r, p, block)
 				}
 			}
@@ -171,14 +175,25 @@ func (t *Ticker) humid(r *world.Region, pos cube.Pos) bool {
 	return ok && b.Humid
 }
 
-// burn is fire burning the block at pos: it may burn away, often turning to fire itself.
-// Campfires light and TNT is primed instead.
-func (t *Ticker) burn(r *world.Region, pos cube.Pos, odds, age int, rng *rand.Rand) {
+// burn is the fire at from burning the block at pos: it may burn away, often turning to fire
+// itself. Campfires light and TNT is primed instead. The guard is asked first: a Spread for a
+// campfire not lit yet, else a Burn.
+func (t *Ticker) burn(r *world.Region, from, pos cube.Pos, odds, age int, rng *rand.Rand) {
 	b, ok := r.Block(pos, 0)
 	if !ok || rng.IntN(odds) >= int(t.blocks.Properties(b).BurnOdds) {
 		return
 	}
 	camp, explosive := t.is(b, isCampfire), t.is(b, isTNT)
+	kind := Burn
+	if camp {
+		if t.CampfireLit(b) {
+			return
+		}
+		kind = Spread
+	}
+	if !t.allowed(r, Change{Kind: kind, Pos: pos, Block: b, From: from}) {
+		return
+	}
 	if !camp && !explosive && t.burned != nil {
 		t.burned(r, pos, b)
 	}
@@ -247,7 +262,9 @@ func (t *Ticker) lavaTick(r *world.Region, pos cube.Pos) {
 		}
 		for _, f := range lavaFaces() {
 			if b, ok := r.Block(p.Side(f), 0); ok && b == air {
-				t.set(r, p.Side(f), t.fire[0])
+				if t.allowed(r, Change{Kind: Lava, Pos: p.Side(f), Block: air, From: pos}) {
+					t.set(r, p.Side(f), t.fire[0])
+				}
 				return
 			}
 		}

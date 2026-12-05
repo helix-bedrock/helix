@@ -319,6 +319,14 @@ commits.
   meal. What bone meal scatters around (grass, flowers, seagrass, coral, sea pickles) fires only
   `OnBlockFertilize`. The farm package asks through its `Guard` (`farm.Change`)
   (`sim/blockgrowth_test.go`).
+- **Fire events (tested with bots, not in game):** `OnBlockIgnite` hears a block about to catch
+  fire, with the cause: fire spreading into the air near it or lighting a campfire beside it,
+  lava setting fire near it, a player's flint and steel, or lightning. `OnBlockBurn` hears a
+  block about to burn in the fire beside it (burnt away, often to fire, or TNT lit). Fire going
+  out (rained on, with nothing to stand on or left to burn, or old; soul fire off soul sand or
+  soul soil) is an `OnBlockFade`. Each may be refused: nothing is lit, the block does not burn,
+  or the fire burns on and asks again on its next tick; refused flint and steel is not worn. The
+  fire package asks through its `Guard` (`fire.Change`) (`sim/fireevents_test.go`).
 - **Inventory:** items are loaded from and saved in BDS's format. Pick block works as BDS does (not yet tested in game; a block's data on the item is not built). Every inventory change the client
   asks for is checked as BDS checks it (stack network IDs, counts, stack sizes, armour slots and
   offhand items as BDS lists them, creative-only destroy and creative items) before it happens.

@@ -13,7 +13,8 @@ const nameSoulFire = "minecraft:soul_fire"
 // block is air it plays the ignite sound and sets fire there (the fire turns to soul fire on
 // soul sand or soul soil by itself). Either way the item wears by one, as BDS's code does.
 // Fire lit inside an empty obsidian frame makes a nether portal instead (trySpawnPortal,
-// which FlintAndSteelItem calls itself before the fire's own onPlace).
+// which FlintAndSteelItem calls itself before the fire's own onPlace). A BlockIgniteEvent
+// refused does nothing, not even the wear, and is false.
 func (p *Player) lightFire(r *world.Region, clicked cube.Pos, face int32) bool {
 	if face < 0 || face > int32(cube.FaceEast) || !p.inReach(clicked) {
 		return false
@@ -21,6 +22,9 @@ func (p *Player) lightFire(r *world.Region, clicked cube.Pos, face int32) bool {
 	pos := clicked.Side(cube.Face(face))
 	blocks := p.s.reg.Blocks
 	if b, ok := r.Block(pos, 0); ok && b == blocks.Air() {
+		if !p.s.igniteAllowed(r, pos, IgniteFlintAndSteel, pos, p) {
+			return false
+		}
 		playSound(r, pos, soundEvent{name: packet.SoundEventIgnite, pos: blockCenter(pos), extra: -1}, nil)
 		if !p.lightPortal(r, pos) {
 			if fire, ok := blocks.Block(nameFire); ok && p.mayPlaceFire(pos, fire) && r.SetBlock(pos, 0, fire) {
