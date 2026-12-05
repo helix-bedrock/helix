@@ -20,8 +20,8 @@ import (
 //     something (a full block on that side, the vine above hanging on that side),
 //     and with none left its tick breaks it.
 //   - Weeping and twisting vines, the same block growing down and up: placing (age 0
-//     takes a random age below 25), the growth tick (with air beyond its tip and no tick waiting, a tick one more than a
-//     geometric draw of p 0.000102539, kelp's), its tick (broken when it cannot stay,
+//     takes a random age below 25), the growth tick (with air beyond its tip and no tick
+//     waiting, a tick one more than a geometric draw of p 0.000102539, kelp's), its tick (broken when it cannot stay,
 //     else up to age 25 a vine one older beyond it), survival (no liquid in the block,
 //     and its own vine or a face that holds things where it hangs from), neighbour change
 //     (its growth tick again when the block it grows into changes), bone meal

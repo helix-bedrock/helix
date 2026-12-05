@@ -36,8 +36,8 @@ const (
 	// cloudTicksPerSecond turns spawn_aoe_cloud's duration, in seconds, into ticks.
 	cloudTicksPerSecond = 20
 	// cloudParticleDefault is spawn_aoe_cloud's particle when the definition gives none.
-	// Helix used to send 35 here, which is mobspellinstantaneous: the instant
-	// potion's square sparkles instead of the lingering swirl.
+	// Not 35 (mobspellinstantaneous), which shows the instant potion's square sparkles
+	// instead of the lingering swirl.
 	cloudParticleDefault = "mobspellambient"
 	// cloudChangeOnPickup is the constructor's radius change when a bottle takes from it.
 	cloudChangeOnPickup = -0.5
