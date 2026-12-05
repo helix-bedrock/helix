@@ -16,7 +16,7 @@ import (
 //     teleports. A shulker that rides sticks to the block below and does not move itself.
 //   - when it moves to another block (pushed), that block becomes its own and the shell
 //     closes;
-//   - a teleport tries up to 6 random blocks up to 8 away: an air block above the bottom
+//   - a teleport tries up to 5 random blocks up to 8 away: an air block above the bottom
 //     of the world, with no shulker in it, and a face to stick to. It plays the teleport
 //     sound and posts the teleport game event where it was, closes its shell and drops its
 //     target;
