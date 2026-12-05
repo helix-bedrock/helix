@@ -655,6 +655,12 @@ func (r *Region) tickEntities() {
 				if e.conf.Removed != nil {
 					e.conf.Removed(e)
 				}
+				// Whoever still holds the entity sees it in no region from here on: a check that
+				// it is in the region asking cannot let anything reach an entity whose owner has
+				// already let go of it (a player that left saves while this tick goes on).
+				r.d.mu.Lock()
+				e.region = nil
+				r.d.mu.Unlock()
 			}
 			return rem
 		})

@@ -329,14 +329,19 @@ func TestEntities(t *testing.T) {
 	}
 	waitFor(t, "a to see b in a wider disc", sees(recA, 2))
 
-	removed := make(chan struct{})
-	b.conf.Removed = func(*Entity) { close(removed) }
+	removed := make(chan *Region, 1)
+	b.conf.Removed = func(e *Entity) { removed <- e.Region() }
 	b.Remove()
 	select {
-	case <-removed:
+	case r := <-removed:
+		if r == nil {
+			t.Error("b had no region while its removal ran")
+		}
 	case <-time.After(10 * time.Second):
 		t.Fatal("b never removed")
 	}
+	// Once removed, b is in no region: nothing that still holds it finds it where it was.
+	waitFor(t, "b in no region", func() bool { return b.Region() == nil })
 	_ = a
 }
 
