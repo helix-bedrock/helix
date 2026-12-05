@@ -307,7 +307,12 @@ func (h *CreakingHeart) surface(r *world.Region, top cube.Pos) (cube.Pos, bool) 
 	s := h.s
 	free := func(p cube.Pos) bool {
 		b, ok := r.Block(p, 0)
-		return ok && b == s.reg.Blocks.Air()
+		if !ok || s.reg.Blocks.Properties(b).SolidMaterial {
+			return false
+		}
+		// Grass and flowers do not stop a creaking; water and lava do.
+		m, _ := liquidAt(s.reg, r, p)
+		return m == 0
 	}
 	for i := range heartSpawnDrop {
 		p := cube.Pos{top[0], top[1] - i, top[2]}

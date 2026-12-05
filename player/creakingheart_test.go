@@ -25,6 +25,15 @@ func TestCreakingHeart(t *testing.T) {
 		r.SetBlock(at.Side(cube.FaceDown), 0, log)
 		r.SetBlock(at.Side(cube.FaceUp), 0, log)
 		r.SetBlock(at, 0, heart)
+		if grass, ok := blocks.Block("minecraft:short_grass"); ok {
+			for x := -16; x <= 16; x++ {
+				for z := -16; z <= 16; z++ {
+					if x != 0 || z != 0 {
+						r.SetBlock(cube.Pos{8 + x, y, 8 + z}, 0, grass)
+					}
+				}
+			}
+		}
 	})
 	waitRegion(t, d, func(r *world.Region) bool {
 		b, _ := r.Block(at, 0)
