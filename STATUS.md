@@ -343,6 +343,13 @@ commits.
   every redstone tick, a note block plays nothing (a use still tunes it), and a dispenser or
   dropper keeps the item and clicks as an empty one does. The circuit package asks through its
   `Guard` (`circuit.Change`) (`sim/circuitevents_test.go`, `circuit/guard_test.go`).
+- **Bucket events (tested with bots, not in game):** `OnBucketFill` hears a player about to fill
+  an empty bucket from water, lava or powder snow, with the block and the bucket it becomes.
+  `OnBucketEmpty` hears a player about to empty a bucket of water, lava, powder snow or a mob,
+  with where it empties. `OnBucketEntity` hears a player about to catch a fish, an axolotl, a
+  tadpole or a sulfur cube in a bucket. Each may be refused: the block, the mob and the bucket
+  stay as they were, and a snow layer the bucket would empty into stays
+  (`sim/bucketevents_test.go`).
 - **Inventory:** items are loaded from and saved in BDS's format. Pick block works as BDS does (not yet tested in game; a block's data on the item is not built). Every inventory change the client
   asks for is checked as BDS checks it (stack network IDs, counts, stack sizes, armour slots and
   offhand items as BDS lists them, creative-only destroy and creative items) before it happens.

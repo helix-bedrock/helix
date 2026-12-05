@@ -35,31 +35,36 @@ var bucketFills = map[uint8]bucketFill{
 // bucketFill is what an empty bucket becomes and the sound of it.
 type bucketFill struct{ item, sound string }
 
-// takeLiquid removes the source at pos, the second layer first, and tells what bucket
-// it fills. False if there is none: a liquid that is not a source stays (powder snow
-// always is one).
-func (s *Host) takeLiquid(r *world.Region, pos cube.Pos) (bucketFill, bool) {
+// bucketSource is the source at pos a bucket takes, the second layer first: its layer and
+// block, and the bucket it fills. False if there is none: a liquid that is not a source
+// stays (powder snow always is one).
+func (s *Host) bucketSource(r *world.Region, pos cube.Pos) (layer uint8, b uint32, fill bucketFill, ok bool) {
 	blocks := s.reg.Blocks
-	layer := uint8(1)
-	b, ok := r.Block(pos, layer)
-	if !ok {
-		return bucketFill{}, false
+	layer = 1
+	if b, ok = r.Block(pos, layer); !ok {
+		return 0, 0, bucketFill{}, false
 	}
 	if b == blocks.Air() {
 		layer = 0
 		b, _ = r.Block(pos, layer)
 	}
 	material := blocks.Properties(b).Material
-	fill, ok := bucketFills[material]
-	if !ok {
-		return bucketFill{}, false
+	if fill, ok = bucketFills[material]; !ok {
+		return 0, 0, bucketFill{}, false
 	}
 	if material != registry.MaterialPowderSnow {
 		if depth, _ := blocks.States(b)["liquid_depth"].(int32); depth != 0 {
-			return bucketFill{}, false
+			return 0, 0, bucketFill{}, false
 		}
 	}
-	if !r.SetBlock(pos, layer, blocks.Air()) {
+	return layer, b, fill, true
+}
+
+// takeLiquid removes the source at pos (bucketSource) and tells what bucket it fills. False
+// if there is none.
+func (s *Host) takeLiquid(r *world.Region, pos cube.Pos) (bucketFill, bool) {
+	layer, _, fill, ok := s.bucketSource(r, pos)
+	if !ok || !r.SetBlock(pos, layer, s.reg.Blocks.Air()) {
 		return bucketFill{}, false
 	}
 	r.UpdateNeighbours(pos)
@@ -67,18 +72,20 @@ func (s *Host) takeLiquid(r *world.Region, pos cube.Pos) (bucketFill, bool) {
 }
 
 // fillBucket is BDS's empty bucket: the liquid at the clicked block, the second layer
-// first, must be a source (powder snow always is). It goes, the sound plays, and the
-// bucket becomes the filled one; a stack of buckets gives one up and the filled one
-// goes to the inventory, or the ground when full. False if nothing was taken.
+// first, must be a source (powder snow always is). The BucketFillEvent is asked; then it
+// goes, the sound plays, and the bucket becomes the filled one; a stack of buckets gives one
+// up and the filled one goes to the inventory, or the ground when full. False if nothing was
+// taken.
 func (p *Player) fillBucket(clicked cube.Pos) bool {
 	r := p.entity.Region()
 	if r == nil || !p.inReach(clicked) {
 		return false
 	}
-	fill, ok := p.s.takeLiquid(r, clicked)
-	if !ok {
+	layer, b, fill, ok := p.s.bucketSource(r, clicked)
+	if !ok || !p.bucketFillAllowed(clicked, b, fill.item) || !r.SetBlock(clicked, layer, p.s.reg.Blocks.Air()) {
 		return false
 	}
+	r.UpdateNeighbours(clicked)
 	playSound(r, clicked, soundEvent{name: fill.sound, pos: blockCenter(clicked), extra: -1}, nil)
 	if p.creative() {
 		return true
@@ -98,10 +105,9 @@ func (p *Player) fillBucket(clicked cube.Pos) bool {
 	return true
 }
 
-// pourBucket is BDS's bucket emptying for water and lava (BDS's code,):
-// pourLiquid, the empty sound, and an empty bucket outside creative. Water in
-// the Nether boils away instead, and the bucket is still emptied. False if nothing was
-// poured.
+// pourBucket is BDS's bucket emptying for water and lava: pourLiquid, the empty sound,
+// and an empty bucket outside creative. Water in the Nether boils away instead, and the
+// bucket is still emptied. False if nothing was poured.
 func (p *Player) pourBucket(clicked cube.Pos, face int32, held ItemStack) bool {
 	liq, ok := bucketLiquids[held.Name]
 	r := p.entity.Region()
@@ -112,7 +118,7 @@ func (p *Player) pourBucket(clicked cube.Pos, face int32, held ItemStack) bool {
 	if liq.kind == liquid.Water {
 		kind = pourWater
 	}
-	pos, boiled, ok := p.pourLiquid(r, clicked, face, liq, kind)
+	pos, boiled, ok := p.pourLiquid(r, clicked, face, liq, kind, held.Name)
 	if !ok {
 		return false
 	}
@@ -146,14 +152,14 @@ const (
 	pourLand
 )
 
-// bucketTarget is where BDS 1.26.60's BDS's code empties a bucket: the
-// neighbour on the clicked face, never the clicked block built over, except water clicked on
-// a block that can hold it and a water animal's bucket clicked on water or lava, which go in
-// the clicked block. A snow layer right under that spot is broken, with its particles and no
-// drops, and the bucket empties there instead (not for a land animal's bucket).
-func (p *Player) bucketTarget(r *world.Region, clicked cube.Pos, face int32, kind bucketPour) cube.Pos {
+// bucketTarget is where BDS 1.26.60 empties a bucket: the neighbour on the clicked face,
+// never the clicked block built over, except water clicked on a block that can hold it and a
+// water animal's bucket clicked on water or lava, which go in the clicked block. A snow layer
+// right under that spot is where the bucket empties instead (not for a land animal's
+// bucket): snow is set, and breakSnow breaks it once the bucket empties.
+func (p *Player) bucketTarget(r *world.Region, clicked cube.Pos, face int32, kind bucketPour) (pos cube.Pos, snow bool) {
 	blocks := p.s.reg.Blocks
-	pos := clicked.Side(cube.Face(face))
+	pos = clicked.Side(cube.Face(face))
 	if c, ok := r.Block(clicked, 0); ok {
 		props := blocks.Properties(c)
 		switch {
@@ -164,17 +170,24 @@ func (p *Player) bucketTarget(r *world.Region, clicked cube.Pos, face int32, kin
 		}
 	}
 	if kind == pourLand {
-		return pos
+		return pos, false
 	}
 	below := pos.Side(cube.FaceDown)
 	if b, ok := r.Block(below, 0); ok && blocks.Name(b) == nameSnowLayer {
-		levelEvent(r, below, blockVec(below), packet.LevelEventParticlesDestroyBlock, int32(blocks.Hash(b))) //nolint:gosec // hashes are sent as int32
-		if r.SetBlock(below, 0, blocks.Air()) {
-			r.UpdateNeighbours(below)
-		}
-		pos = below
+		return below, true
 	}
-	return pos
+	return pos, false
+}
+
+// breakSnow breaks the snow layer at pos a bucket empties into, with its particles and no
+// drops.
+func (p *Player) breakSnow(r *world.Region, pos cube.Pos) {
+	blocks := p.s.reg.Blocks
+	b, _ := r.Block(pos, 0)
+	levelEvent(r, pos, blockVec(pos), packet.LevelEventParticlesDestroyBlock, int32(blocks.Hash(b))) //nolint:gosec // hashes are sent as int32
+	if r.SetBlock(pos, 0, blocks.Air()) {
+		r.UpdateNeighbours(pos)
+	}
 }
 
 // pourLiquid puts a bucket's liquid in at bucketTarget: water goes in the second layer of a
@@ -183,28 +196,43 @@ func (p *Player) bucketTarget(r *world.Region, clicked cube.Pos, face int32, kin
 // Neighbours are told and the liquid is ticked after its delay. Water in the Nether boils
 // away instead (BDS checks the dimension's ultrawarm flag, which only the Nether has): the
 // fizz sound at the block's middle and the water_evaporation_bucket_emitter particle at its
-// corner, and boiled is set. False if nothing was poured.
-func (p *Player) pourLiquid(r *world.Region, clicked cube.Pos, face int32, liq bucketLiquid, kind bucketPour) (pos cube.Pos, boiled, ok bool) {
+// corner, and boiled is set. The BucketEmptyEvent of the bucket called bucket is asked
+// before anything changes. False if nothing was poured.
+func (p *Player) pourLiquid(r *world.Region, clicked cube.Pos, face int32, liq bucketLiquid, kind bucketPour, bucket string) (pos cube.Pos, boiled, ok bool) {
 	blocks := p.s.reg.Blocks
 	block, ok := blocks.Block(liq.block)
 	if !ok {
 		return cube.Pos{}, false, false
 	}
-	pos = p.bucketTarget(r, clicked, face, kind)
-	target, _ := r.Block(pos, 0)
-	tp := blocks.Properties(target)
-	if liq.kind == liquid.Water && r.Dimension() == p.s.nether {
-		playSound(r, pos, soundEvent{name: packet.SoundEventFizz, pos: blockCenter(pos), extra: -1}, nil)
-		r.SpawnParticle(particle.WaterEvaporationBucketEmitter, blockVec(pos))
-		return pos, true, true
+	pos, snow := p.bucketTarget(r, clicked, face, kind)
+	target := blocks.Air()
+	if !snow {
+		target, _ = r.Block(pos, 0)
 	}
-	layer := uint8(0)
+	tp := blocks.Properties(target)
+	boils := liq.kind == liquid.Water && r.Dimension() == p.s.nether
+	layer, pop := uint8(0), false
 	switch {
+	case boils:
 	case liq.kind == liquid.Water && target != blocks.Air() && tp.CanContainLiquid:
 		layer = 1
 	case target != blocks.Air() && tp.SolidMaterial:
 		return cube.Pos{}, false, false
 	case target != blocks.Air() && tp.LiquidReaction == registry.LiquidPopped:
+		pop = true
+	}
+	if !p.bucketEmptyAllowed(pos, bucket) {
+		return cube.Pos{}, false, false
+	}
+	if snow {
+		p.breakSnow(r, pos)
+	}
+	if boils {
+		playSound(r, pos, soundEvent{name: packet.SoundEventFizz, pos: blockCenter(pos), extra: -1}, nil)
+		r.SpawnParticle(particle.WaterEvaporationBucketEmitter, blockVec(pos))
+		return pos, true, true
+	}
+	if pop {
 		p.s.PopBlock(r, pos, target)
 	}
 	if !r.SetBlock(pos, layer, block) {

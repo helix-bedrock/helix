@@ -76,6 +76,15 @@ func (e *BedEnterEvent) Where() (*world.Dimension, cube.Pos) { return dimOf(e.Pl
 // Where is the bed's head.
 func (e *BedLeaveEvent) Where() (*world.Dimension, cube.Pos) { return dimOf(e.Player), e.Bed }
 
+// Where is the block the bucket takes.
+func (e *BucketFillEvent) Where() (*world.Dimension, cube.Pos) { return dimOf(e.Player), e.Pos }
+
+// Where is where the bucket empties.
+func (e *BucketEmptyEvent) Where() (*world.Dimension, cube.Pos) { return dimOf(e.Player), e.Pos }
+
+// Where is the place of the player catching the mob.
+func (e *BucketEntityEvent) Where() (*world.Dimension, cube.Pos) { return playerAt(e.Player) }
+
 // Where is the piston.
 func (e *PistonExtendEvent) Where() (*world.Dimension, cube.Pos) { return inRegion(e.Region, e.Pos) }
 

@@ -135,6 +135,10 @@ func (p *Player) bucketMob(r *world.Region, o *Mob) bool {
 	if held.Meta != 0 || b.water && held.Name != nameWaterBucket || !b.water && (held.Name != emptyBucket || o.m.Flag(behavior.FlagBaby)) {
 		return false
 	}
+	if !p.bucketEntityAllowed(o, b.item) {
+		p.sendHeld()
+		return true
+	}
 	full := ItemStack{Name: b.item, Count: 1, Tag: o.bucketData(), netID: p.s.stackIDs.Add(1)}
 	at := o.entity.Position()
 	o.remove(o.entity)
@@ -231,14 +235,14 @@ func (p *Player) pourMobBucket(clicked cube.Pos, face int32, held ItemStack, b m
 	var pos cube.Pos
 	sound := packet.SoundEventBucketEmptyFish
 	if b.water {
-		at, _, ok := p.pourLiquid(r, clicked, face, bucketLiquids[nameWaterBucket], pourFish)
+		at, _, ok := p.pourLiquid(r, clicked, face, bucketLiquids[nameWaterBucket], pourFish, held.Name)
 		if !ok {
 			return false
 		}
 		pos = at
 	} else {
 		at, ok := p.landTarget(r, clicked, face)
-		if !ok {
+		if !ok || !p.bucketEmptyAllowed(at, held.Name) {
 			return false
 		}
 		pos, sound = at, packet.SoundEventBucketEmptyLandAnimal
@@ -253,7 +257,7 @@ func (p *Player) pourMobBucket(clicked cube.Pos, face int32, held ItemStack, b m
 // or not of solid material.
 func (p *Player) landTarget(r *world.Region, clicked cube.Pos, face int32) (cube.Pos, bool) {
 	blocks := p.s.reg.Blocks
-	pos := p.bucketTarget(r, clicked, face, pourLand)
+	pos, _ := p.bucketTarget(r, clicked, face, pourLand)
 	if b, ok := r.Block(pos, 0); !ok || b != blocks.Air() && blocks.Properties(b).SolidMaterial {
 		return cube.Pos{}, false
 	}
@@ -295,10 +299,16 @@ func (p *Player) pourPowderSnow(clicked cube.Pos, face int32) bool {
 	if !ok {
 		return false
 	}
-	pos := p.bucketTarget(r, clicked, face, pourLiquid)
-	target, ok := r.Block(pos, 0)
-	if !ok || !p.s.game.replaceable(p, r, pos, target, snow) {
+	pos, onSnow := p.bucketTarget(r, clicked, face, pourLiquid)
+	target, ok := blocks.Air(), true
+	if !onSnow {
+		target, ok = r.Block(pos, 0)
+	}
+	if !ok || !p.s.game.replaceable(p, r, pos, target, snow) || !p.bucketEmptyAllowed(pos, namePowderSnowBucket) {
 		return false
+	}
+	if onSnow {
+		p.breakSnow(r, pos)
 	}
 	if target != blocks.Air() && blocks.Properties(target).LiquidReaction == registry.LiquidPopped {
 		p.s.PopBlock(r, pos, target)

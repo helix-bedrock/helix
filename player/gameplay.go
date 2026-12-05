@@ -230,6 +230,10 @@ type eventLists struct {
 	pistonRetractEv listeners[PistonRetractEvent]
 	notePlayEv      listeners[NotePlayEvent]
 	dispenseEv      listeners[BlockDispenseEvent]
+	// Buckets.
+	bucketFillEv   listeners[BucketFillEvent]
+	bucketEmptyEv  listeners[BucketEmptyEvent]
+	bucketEntityEv listeners[BucketEntityEvent]
 	// Life: dying, respawning and the game mode.
 	deathEv    listeners[DeathEvent]
 	respawnEv  listeners[RespawnEvent]

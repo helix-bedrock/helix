@@ -38,6 +38,9 @@ func TestEveryEventFires(t *testing.T) {
 	must("OnBlockUse", OnBlockUse(ps, func(*BlockUseEvent) { ran["OnBlockUse"]++ }, Normal))
 	must("OnBookEdit", OnBookEdit(ps, func(*BookEditEvent) { ran["OnBookEdit"]++ }, Normal))
 	must("OnBrew", OnBrew(ps, func(*BrewEvent) { ran["OnBrew"]++ }, Normal))
+	must("OnBucketEmpty", OnBucketEmpty(ps, func(*BucketEmptyEvent) { ran["OnBucketEmpty"]++ }, Normal))
+	must("OnBucketEntity", OnBucketEntity(ps, func(*BucketEntityEvent) { ran["OnBucketEntity"]++ }, Normal))
+	must("OnBucketFill", OnBucketFill(ps, func(*BucketFillEvent) { ran["OnBucketFill"]++ }, Normal))
 	must("OnCampfireCook", OnCampfireCook(ps, func(*CampfireCookEvent) { ran["OnCampfireCook"]++ }, Normal))
 	must("OnChestPair", OnChestPair(ps, func(*ChestPairEvent) { ran["OnChestPair"]++ }, Normal))
 	must("OnChestSpill", OnChestSpill(ps, func(*ChestSpillEvent) { ran["OnChestSpill"]++ }, Normal))
@@ -221,18 +224,21 @@ func TestEveryEventFires(t *testing.T) {
 		g.pistonRetractEv.fire(&PistonRetractEvent{})
 		g.notePlayEv.fire(&NotePlayEvent{})
 		g.dispenseEv.fire(&BlockDispenseEvent{})
+		g.bucketFillEv.fire(&BucketFillEvent{})
+		g.bucketEmptyEv.fire(&BucketEmptyEvent{})
+		g.bucketEntityEv.fire(&BucketEntityEvent{})
 	}
 	fire()
-	if len(ran) != 99 {
-		t.Errorf("%d events fired, want 99", len(ran))
+	if len(ran) != 102 {
+		t.Errorf("%d events fired, want 102", len(ran))
 	}
 	for name, n := range ran {
 		if n != 1 {
 			t.Errorf("%s: listener ran %d times, want 1", name, n)
 		}
 	}
-	if len(g.events) != 99 {
-		t.Errorf("%d event lists frozen, want 99", len(g.events))
+	if len(g.events) != 102 {
+		t.Errorf("%d event lists frozen, want 102", len(g.events))
 	}
 	s.h.owners.SetEnabled("test", false)
 	fire()
@@ -267,6 +273,9 @@ var _ = []Located{
 	(*BlockUseEvent)(nil),
 	(*BookEditEvent)(nil),
 	(*BrewEvent)(nil),
+	(*BucketEmptyEvent)(nil),
+	(*BucketEntityEvent)(nil),
+	(*BucketFillEvent)(nil),
 	(*CampfireCookEvent)(nil),
 	(*ChestPairEvent)(nil),
 	(*ChestSpillEvent)(nil),
