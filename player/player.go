@@ -249,6 +249,12 @@ type Player struct {
 	seen seenState
 	// lastWhisperFrom is the last player who sent a private message to this player (for /reply).
 	lastWhisperFrom *Player
+	// forms are the forms sent and not answered, by ID; formID is the last ID given
+	// (form.go).
+	forms  map[uint32]pendingForm
+	formID uint32
+	// bossBar and sidebar say the player is shown its own boss bar and sidebar.
+	bossBar, sidebar bool
 	// runs are what Run queued for the player's tick.
 	runs runQueue
 }

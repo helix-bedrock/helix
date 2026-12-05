@@ -139,7 +139,7 @@ it is not yet compared with BDS side by side, so timing, big circuits and edge c
 - 🧪 `/give` (in the `commands` package; plugins can remove or replace any built-in command)
 - 🧪 `/teleport` and `/tp` (BDS's ten overloads, selectors, ~ and ^, rotation and facing, other dimensions)
 - ⬜ The other vanilla commands (/gamemode and the rest; test stand-ins with `-testcmds`)
-- ⬜ Forms and other UI
+- 🧪 Forms, titles, the action bar, toasts, boss bars, sidebars and sounds (see below)
 
 [API_DESIGN.md](https://github.com/helix-bedrock/.github/blob/main/API_DESIGN.md) lists which
 topics are designed. **The API is not stable yet:** names and behaviour may still change between
@@ -227,6 +227,16 @@ commits.
   another, and `SetGameMode` reports a refusal. `/gamemode` is BDS's: a mode by name, letter or
   number (0, 1, 2, 5) for the runner or named players, answered with BDS's lines for the mode the
   player got (`sim/life_test.go`).
+- **Screen, sounds and forms (tested with bots, not in game):** `ShowTitle` (a title, its subtitle
+  and its times), `ClearTitle`, `ResetTitle`, `SendActionBar`, `SendPopup`, `SendTip` and
+  `SendToast` show a player text on its screen; `PlaySound`, `StopSound` and `StopAllSounds` play
+  and stop sounds for one player, `Region.PlaySound` for everyone near a place. `SendForm` shows a
+  player a form from the `form` package (`ActionForm`: buttons with pictures; `ModalForm`: yes or
+  no; `CustomForm`: labels, text inputs, toggles, sliders, step sliders and dropdowns) and hands
+  the plugin its answer, checked against the form: one that does not fit counts as closed. Up to 64
+  forms wait for a player, and `CloseForms` closes them (`sim/screen_test.go`, `form/form_test.go`).
+  `ShowBossBar` and `HideBossBar` give a player a boss bar of its own (title, progress, colour);
+  `ShowSidebar` and `HideSidebar` a sidebar of lines, in order (`sim/bars_test.go`).
 - **Inventory:** items are loaded from and saved in BDS's format. Pick block works as BDS does (not yet tested in game; a block's data on the item is not built). Every inventory change the client
   asks for is checked as BDS checks it (stack network IDs, counts, stack sizes, armour slots and
   offhand items as BDS lists them, creative-only destroy and creative items) before it happens.
