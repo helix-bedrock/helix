@@ -43,7 +43,7 @@ const (
 	shulkerArmor = 20
 	// shulkerTeleportTries are the random blocks a teleport tries, shulkerTeleportReach how
 	// far it reaches on each axis.
-	shulkerTeleportTries = 6
+	shulkerTeleportTries = 5
 	shulkerTeleportReach = 8
 	// shulkerHurtTeleport is the 1 in n chance a hit under half health teleports it.
 	shulkerHurtTeleport = 4
@@ -265,7 +265,7 @@ func (m *Mob) shulkerMoved() {
 	m.closeShulker()
 }
 
-// shulkerTeleport tries 6 random blocks around the shulker's own; it reports whether it moved.
+// shulkerTeleport tries 5 random blocks around the shulker's own; it reports whether it moved.
 // A dead shulker counts as moved. Its body follows on its next tick.
 func (m *Mob) shulkerTeleport() bool {
 	if m.Dead() {
