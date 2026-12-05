@@ -38,6 +38,8 @@ func TestEveryEventFires(t *testing.T) {
 	must("OnCraft", OnCraft(ps, func(*CraftEvent) { ran["OnCraft"]++ }, Normal))
 	must("OnCraftRepair", OnCraftRepair(ps, func(*CraftRepairEvent) { ran["OnCraftRepair"]++ }, Normal))
 	must("OnDeath", OnDeath(ps, func(*DeathEvent) { ran["OnDeath"]++ }, Normal))
+	must("OnEffect", OnEffect(ps, func(*EffectEvent) { ran["OnEffect"]++ }, Normal))
+	must("OnEmote", OnEmote(ps, func(*EmoteEvent) { ran["OnEmote"]++ }, Normal))
 	must("OnEnchant", OnEnchant(ps, func(*EnchantEvent) { ran["OnEnchant"]++ }, Normal))
 	must("OnEnchantOptions", OnEnchantOptions(ps, func(*EnchantOptionsEvent) { ran["OnEnchantOptions"]++ }, Normal))
 	must("OnEntityInteract", OnEntityInteract(ps, func(*EntityInteractEvent) { ran["OnEntityInteract"]++ }, Normal))
@@ -53,9 +55,12 @@ func TestEveryEventFires(t *testing.T) {
 	must("OnGameMode", OnGameMode(ps, func(*GameModeEvent) { ran["OnGameMode"]++ }, Normal))
 	must("OnGlide", OnGlide(ps, func(*GlideEvent) { ran["OnGlide"]++ }, Normal))
 	must("OnGrindstone", OnGrindstone(ps, func(*GrindstoneEvent) { ran["OnGrindstone"]++ }, Normal))
+	must("OnHeal", OnHeal(ps, func(*HealEvent) { ran["OnHeal"]++ }, Normal))
 	must("OnHeldSlot", OnHeldSlot(ps, func(*HeldSlotEvent) { ran["OnHeldSlot"]++ }, Normal))
 	must("OnHit", OnHit(ps, func(*HitEvent) { ran["OnHit"]++ }, Normal))
 	must("OnInventoryView", OnInventoryView(ps, func(*InventoryViewEvent) { ran["OnInventoryView"]++ }, Normal))
+	must("OnItemBreak", OnItemBreak(ps, func(*ItemBreakEvent) { ran["OnItemBreak"]++ }, Normal))
+	must("OnItemDamage", OnItemDamage(ps, func(*ItemDamageEvent) { ran["OnItemDamage"]++ }, Normal))
 	must("OnItemDrop", OnItemDrop(ps, func(*ItemDropEvent) { ran["OnItemDrop"]++ }, Normal))
 	must("OnItemEat", OnItemEat(ps, func(*ItemEatEvent) { ran["OnItemEat"]++ }, Normal))
 	must("OnItemLoad", OnItemLoad(ps, func(*ItemLoadEvent) { ran["OnItemLoad"]++ }, Normal))
@@ -147,18 +152,23 @@ func TestEveryEventFires(t *testing.T) {
 		g.bedEnterEv.fire(&BedEnterEvent{})
 		g.bedLeaveEv.fire(&BedLeaveEvent{})
 		g.signEditEv.fire(&SignEditEvent{})
+		g.emoteEv.fire(&EmoteEvent{})
+		g.healEv.fire(&HealEvent{})
+		g.effectEv.fire(&EffectEvent{})
+		g.itemDamageEv.fire(&ItemDamageEvent{})
+		g.itemBreakEv.fire(&ItemBreakEvent{})
 	}
 	fire()
-	if len(ran) != 62 {
-		t.Errorf("%d events fired, want 62", len(ran))
+	if len(ran) != 67 {
+		t.Errorf("%d events fired, want 67", len(ran))
 	}
 	for name, n := range ran {
 		if n != 1 {
 			t.Errorf("%s: listener ran %d times, want 1", name, n)
 		}
 	}
-	if len(g.events) != 62 {
-		t.Errorf("%d event lists frozen, want 62", len(g.events))
+	if len(g.events) != 67 {
+		t.Errorf("%d event lists frozen, want 67", len(g.events))
 	}
 	s.h.owners.SetEnabled("test", false)
 	fire()
@@ -193,6 +203,8 @@ var _ = []Located{
 	(*CraftEvent)(nil),
 	(*CraftRepairEvent)(nil),
 	(*DeathEvent)(nil),
+	(*EffectEvent)(nil),
+	(*EmoteEvent)(nil),
 	(*EnchantEvent)(nil),
 	(*EnchantOptionsEvent)(nil),
 	(*EntityInteractEvent)(nil),
@@ -208,9 +220,12 @@ var _ = []Located{
 	(*GameModeEvent)(nil),
 	(*GlideEvent)(nil),
 	(*GrindstoneEvent)(nil),
+	(*HealEvent)(nil),
 	(*HeldSlotEvent)(nil),
 	(*HitEvent)(nil),
 	(*InventoryViewEvent)(nil),
+	(*ItemBreakEvent)(nil),
+	(*ItemDamageEvent)(nil),
 	(*ItemDropEvent)(nil),
 	(*ItemEatEvent)(nil),
 	(*ItemLoadEvent)(nil),

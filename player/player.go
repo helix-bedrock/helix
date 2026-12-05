@@ -260,6 +260,9 @@ type Player struct {
 	nameTag, scoreTag string
 	// noPickup stops the player picking up items (SetCanPickUp).
 	noPickup bool
+	// lastEmote is the world tick of the last emote shown to the others, if emoted.
+	lastEmote int64
+	emoted    bool
 	// runs are what Run queued for the player's tick.
 	runs runQueue
 }

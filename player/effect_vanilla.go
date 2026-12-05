@@ -265,7 +265,7 @@ func spaced(base, amplifier, left int32) bool {
 // regenerationTick is BDS's Regeneration: a heal at each of its spaced ticks.
 func regenerationTick(p *Player, amplifier, left int32) {
 	if spaced(regenerationBase, amplifier, left) && !p.dead() {
-		p.SetHealth(p.Health() + effectHealthStep)
+		p.heal(effectHealthStep, HealRegeneration)
 	}
 }
 
@@ -302,7 +302,7 @@ func instantAmount(base, amplifier int32, scale float32) float32 {
 // instantHealth is BDS's Instant Health ("Heal" buff).
 func instantHealth(p *Player, amplifier int32, scale float32) {
 	if !p.dead() {
-		p.SetHealth(p.Health() + instantAmount(instantHealthBase, amplifier, scale))
+		p.heal(instantAmount(instantHealthBase, amplifier, scale), HealInstant)
 	}
 }
 

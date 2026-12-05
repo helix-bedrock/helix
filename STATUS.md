@@ -252,6 +252,13 @@ commits.
   `StopCameraShake` shake its view; `ExecuteCommand` runs a command as the player and tells it what
   the command said; `OpenSign` opens a sign's editor, and `OnSignEdit` may change or refuse what is
   written; `SetCanPickUp` stops a player picking up items (`sim/looks_test.go`).
+- **Health, effects, wear and emotes (tested with bots, not in game):** `OnHeal` may refuse or
+  change a heal (food, peaceful, Regeneration, Instant Health; a refused food heal costs no
+  exhaustion); `OnEffect` may refuse or change an effect given, or keep one taken away, and hears
+  effects run out; `OnItemDamage` may refuse or change the wear of a player's item, and
+  `OnItemBreak` hears it break; `OnEmote` may keep a player's emote from the others. Emotes are
+  shown to those who see the player, at most one every 10 ticks (Helix's own rule, not yet
+  compared with BDS) (`sim/vitals_test.go`).
 - **Inventory:** items are loaded from and saved in BDS's format. Pick block works as BDS does (not yet tested in game; a block's data on the item is not built). Every inventory change the client
   asks for is checked as BDS checks it (stack network IDs, counts, stack sizes, armour slots and
   offhand items as BDS lists them, creative-only destroy and creative items) before it happens.

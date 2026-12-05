@@ -76,6 +76,21 @@ func (e *BedEnterEvent) Where() (*world.Dimension, cube.Pos) { return dimOf(e.Pl
 // Where is the bed's head.
 func (e *BedLeaveEvent) Where() (*world.Dimension, cube.Pos) { return dimOf(e.Player), e.Bed }
 
+// Where is where the player is.
+func (e *HealEvent) Where() (*world.Dimension, cube.Pos) { return playerAt(e.Player) }
+
+// Where is where the player is.
+func (e *EffectEvent) Where() (*world.Dimension, cube.Pos) { return playerAt(e.Player) }
+
+// Where is where the player is.
+func (e *ItemDamageEvent) Where() (*world.Dimension, cube.Pos) { return playerAt(e.Player) }
+
+// Where is where the player is.
+func (e *ItemBreakEvent) Where() (*world.Dimension, cube.Pos) { return playerAt(e.Player) }
+
+// Where is where the player is.
+func (e *EmoteEvent) Where() (*world.Dimension, cube.Pos) { return playerAt(e.Player) }
+
 // Where is the sign.
 func (e *SignEditEvent) Where() (*world.Dimension, cube.Pos) { return dimOf(e.Player), e.Pos }
 

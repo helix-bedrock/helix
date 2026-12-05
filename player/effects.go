@@ -44,6 +44,9 @@ func (p *Player) GiveEffect(e ActiveEffect) {
 		p.flush()
 		return
 	}
+	if !p.effectGiven(&e) {
+		return
+	}
 	if ok && def.NoParticles {
 		e.Hidden = true
 	}
@@ -85,7 +88,13 @@ func (p *Player) ApplyInstantEffect(id, amplifier int32, scale float32) bool {
 
 // RemoveEffect takes effect id away from the player, with any weaker one stored behind
 // it. Runs: the player's region.
-func (p *Player) RemoveEffect(id int32) {
+func (p *Player) RemoveEffect(id int32) { p.removeEffect(id, EffectRemoved) }
+
+// removeEffect takes effect id away for action, unless an EffectEvent listener keeps it.
+func (p *Player) removeEffect(id int32, action EffectAction) {
+	if _, had := p.effects.Amplifier(id); !had || !p.effectTaken(id, action) {
+		return
+	}
 	if !p.effects.Remove(id) {
 		return
 	}
@@ -132,7 +141,7 @@ func (p *Player) tickEffects() {
 		}
 		switch p.effects[i].Countdown() {
 		case effect.Gone:
-			p.RemoveEffect(id)
+			p.removeEffect(id, EffectExpired)
 			continue
 		case effect.Restored:
 			def, ok := p.s.game.effects.Get()[id]

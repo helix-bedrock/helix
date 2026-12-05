@@ -1,6 +1,8 @@
 package player
 
 import (
+	"maps"
+
 	"github.com/helix-bedrock/helix-data/data"
 	"github.com/helix-bedrock/protocol/packet"
 )
@@ -76,9 +78,31 @@ func (p *Player) hurtStack(s *ItemStack, n int32) bool {
 }
 
 // wearStack damages a stack by n, without a sound; it reports whether the stack
-// changed, for the caller to tell the client, and whether an item broke.
+// changed, for the caller to tell the client, and whether an item broke. The
+// ItemDamageEvent fires after Unbreaking's rolls, the ItemBreakEvent once it broke.
 func (p *Player) wearStack(s *ItemStack, n int32) (changed, broke bool) {
-	return p.s.game.wearStack(s, n, p.rng)
+	g := p.s.game
+	if !g.itemDamageEv.Has() && !g.itemBreakEv.Has() {
+		return g.wearStack(s, n, p.rng)
+	}
+	if n = g.wearDamage(*s, n, p.rng); n <= 0 {
+		return false, false
+	}
+	if g.itemDamageEv.Has() {
+		e := ItemDamageEvent{Player: p, Item: *s, Damage: n}
+		g.itemDamageEv.fire(&e)
+		if e.Cancelled() || e.Damage <= 0 {
+			return false, false
+		}
+		n = e.Damage
+	}
+	before := *s
+	before.Tag = maps.Clone(s.Tag)
+	changed, broke = g.applyWear(s, n)
+	if broke && g.itemBreakEv.Has() {
+		g.itemBreakEv.fire(&ItemBreakEvent{Player: p, Item: before})
+	}
+	return changed, broke
 }
 
 // wearRoll is the random a wear's Unbreaking roll draws from.
@@ -88,23 +112,38 @@ type wearRoll interface{ Int32N(n int32) int32 }
 // items without durability or marked Unbreakable, each enchantment's DamageChance may skip
 // it, past the most damage the item breaks (one of the stack goes).
 func (g *gameplay) wearStack(s *ItemStack, n int32, rng wearRoll) (changed, broke bool) {
+	return g.applyWear(s, g.wearDamage(*s, n, rng))
+}
+
+// wearDamage is the damage a wear of n does to s: none for an item without durability or
+// marked Unbreakable, or when an enchantment's DamageChance skips it.
+func (g *gameplay) wearDamage(s ItemStack, n int32, rng wearRoll) int32 {
 	if n <= 0 {
-		return false, false
+		return 0
 	}
 	d, ok := g.durability[s.Name]
 	if s.Empty() || !ok || d.MaxDamage <= 0 {
-		return false, false
+		return 0
 	}
 	if u, _ := s.Tag["Unbreakable"].(uint8); u != 0 {
-		return false, false
+		return 0
 	}
 	skip := false
-	enchantLevels(*s, func(id, lvl int16) {
+	enchantLevels(s, func(id, lvl int16) {
 		if e, ok := g.enchant(id); ok && e.DamageChance != nil && lvl > 0 && rng.Int32N(100) >= e.DamageChance(lvl) {
 			skip = true
 		}
 	})
 	if skip {
+		return 0
+	}
+	return n
+}
+
+// applyWear puts n damage on s: past its most damage the item breaks (one of the stack goes).
+func (g *gameplay) applyWear(s *ItemStack, n int32) (changed, broke bool) {
+	d, ok := g.durability[s.Name]
+	if n <= 0 || s.Empty() || !ok {
 		return false, false
 	}
 	damage := itemDamage(*s) + n

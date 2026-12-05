@@ -115,7 +115,7 @@ func vanillaFoodTick(p *Player) {
 		p.setAttributes(attrHunger, hunger+p.Tuning(TunePeacefulHungerAmount))
 	}
 	if peaceful && lv.NaturalRegeneration && everyTicks(st.count, p.Tuning(TunePeacefulHealthEvery)) {
-		p.SetHealth(health + p.Tuning(TunePeacefulHealthAmount))
+		p.heal(p.Tuning(TunePeacefulHealthAmount), HealPeaceful)
 	}
 	sys := p.s.game.sys
 	switch {
@@ -123,8 +123,9 @@ func vanillaFoodTick(p *Player) {
 		st.timer++
 		if timerDone(st.timer, p.Tuning(TuneRegenEvery)) {
 			st.timer = 0
-			p.SetHealth(p.Health() + p.Tuning(TuneRegenAmount))
-			sys.Exhaust(p, p.Tuning(TuneExhaustHeal))
+			if p.heal(p.Tuning(TuneRegenAmount), HealFood) {
+				sys.Exhaust(p, p.Tuning(TuneExhaustHeal))
+			}
 		}
 	case hunger <= 0:
 		st.timer++

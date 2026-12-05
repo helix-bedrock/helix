@@ -183,6 +183,12 @@ type eventLists struct {
 	bedEnterEv listeners[BedEnterEvent]
 	bedLeaveEv listeners[BedLeaveEvent]
 	signEditEv listeners[SignEditEvent]
+	emoteEv    listeners[EmoteEvent]
+	// The player's state: health, effects and its items' wear.
+	healEv       listeners[HealEvent]
+	effectEv     listeners[EffectEvent]
+	itemDamageEv listeners[ItemDamageEvent]
+	itemBreakEv  listeners[ItemBreakEvent]
 	// Life: dying, respawning and the game mode.
 	deathEv    listeners[DeathEvent]
 	respawnEv  listeners[RespawnEvent]
