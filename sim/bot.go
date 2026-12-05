@@ -81,11 +81,16 @@ type Bot struct {
 	dug     int
 	mining  bool
 
-	// mu guards breaks: the block actions sent and not yet answered, with when; and texts,
-	// the Text packets received, for tests of what players are told.
+	// record are the packet IDs newBot was asked to keep for a test.
+	record map[uint32]bool
+
+	// mu guards breaks: the block actions sent and not yet answered, with when; texts,
+	// the Text packets received, for tests of what players are told; and got, the packets
+	// with an ID in record, oldest first.
 	mu     sync.Mutex
 	breaks map[protocol.BlockPos]time.Time
 	texts  []packet.Text
+	got    []packet.Packet
 }
 
 // Texts returns a copy of the Text packets the bot has received, oldest first.
@@ -95,8 +100,23 @@ func (b *Bot) Texts() []packet.Text {
 	return append([]packet.Text(nil), b.texts...)
 }
 
+// Received returns the packets with id the bot has received, oldest first, if newBot was
+// asked to record id; nil otherwise.
+func (b *Bot) Received(id uint32) []packet.Packet {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	var out []packet.Packet
+	for _, pk := range b.got {
+		if pk.ID() == id {
+			out = append(out, pk)
+		}
+	}
+	return out
+}
+
 // newBot dials the memory transport and logs in, returning once the bot is in the world.
-func newBot(ctx context.Context, tr *network.Memory, name string, seed uint64, lat *latencies) (*Bot, error) {
+// The bot also decodes and keeps the packets with the IDs in record, for Received.
+func newBot(ctx context.Context, tr *network.Memory, name string, seed uint64, lat *latencies, record ...uint32) (*Bot, error) {
 	mc, err := tr.Dial()
 	if err != nil {
 		return nil, fmt.Errorf("sim: dial: %w", err)
@@ -110,6 +130,10 @@ func newBot(ctx context.Context, tr *network.Memory, name string, seed uint64, l
 		c:      conn.New(mc, conn.Config{Pool: version.Latest.Packets(false), FromServer: true}),
 		id:     login.IdentityData{Identity: uuid.NewString(), DisplayName: name},
 		events: make(chan packet.Packet, 64), breaks: map[protocol.BlockPos]time.Time{},
+		record: make(map[uint32]bool, len(record)),
+	}
+	for _, id := range record {
+		b.kept[id], b.record[id] = true, true
 	}
 	b.c.Hooks().OnRawIn(b.filter)
 	go b.read()
@@ -165,6 +189,12 @@ func (b *Bot) read() {
 			b.texts = append(b.texts, *txt)
 			b.mu.Unlock()
 			continue
+		}
+		if b.record[pk.ID()] {
+			// The reader never releases what it decodes, so the packet stays the bot's.
+			b.mu.Lock()
+			b.got = append(b.got, pk)
+			b.mu.Unlock()
 		}
 		// Once in the world nothing waits for these; a full queue drops them rather than
 		// stop reading, which would back up the server's writes.

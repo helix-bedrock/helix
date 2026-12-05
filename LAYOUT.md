@@ -351,7 +351,8 @@ File-by-file map of the engine. Not loaded into agent context; search it for the
   loads that end by themselves) or bots (`Bot`, n bots each on its own 50 ms client tick).
   Bots (`bot.go`) log in like vanilla clients over `network.Memory` (the in-process
   transport, given to the server through `Config.Transports`), decode only the packets
-  they need, and time each block action until its block update arrives. `Run`/`Sweep`
+  they need (a test names more with `newBot`'s record IDs and reads them back with
+  `Bot.Received`), and time each block action until its block update arrives. `Run`/`Sweep`
   warm up, measure through the world's tick observer (`Dimension.SetTickObserver`,
   `TickStats`, the `Phase` constants) and runtime/metrics, and give a `Report` (region
   tick median/p99/worst, late ticks, time per phase, cost per unit, allocations per tick,
