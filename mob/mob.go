@@ -441,7 +441,8 @@ type Mob struct {
 	// aggroedByPlayer is EnderMan's mAggroedByPlayer: a player's hit made it angry.
 	aggroedByPlayer bool
 	// shulker is where a shulker sits (shulker.go).
-	shulker shulkerState
+	shulker   shulkerState
+	moveTrack moveTrack
 	// data is the actor data the components wrote (data.go).
 	data []DataValue
 	// scale is minecraft:scale's value, the size the client draws the mob at (a rabbit 0.6,
@@ -728,6 +729,7 @@ func (m *Mob) move() (remove bool) {
 		m.movedTick()
 	}
 	m.shulkerMoved()
+	m.trackMovement()
 	m.breakBlocksTick()
 	m.tickAI = true
 	return false
