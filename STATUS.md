@@ -197,6 +197,13 @@ commits.
   damage, and an entity owner can answer with its own `OutOfWorld`. Trident Loyalty is not built.
 - **Abilities:** permission levels, game mode and attributes follow BDS 1.26.60 (layered abilities,
   its per-game-mode rules, its saved format) and are sent at join in BDS's order.
+- **Player data for plugins (tested with bots, not in game):** a player's place (`Position`,
+  `EyePosition`, `Rotation`, `Location`, `BlockPos`, `Direction`, `Facing`; `State().Location()` from
+  any region), game mode, movement flags (on ground, in water, climbing, sneaking, sprinting, swimming,
+  crawling), turning it (`SetRotation`, `LookAt`, which keep its fall distance), flight
+  (`SetAllowFlight`, `SetFlying`, `SetFlySpeed`), movement speed (saved), maximum health, absorption,
+  total experience, what its client said at login (ping, language, device, version, protocol,
+  address), `Kick` with a message and `Transfer` to another server (`sim/playerdata_test.go`).
 - **Inventory:** items are loaded from and saved in BDS's format. Pick block works as BDS does (not yet tested in game; a block's data on the item is not built). Every inventory change the client
   asks for is checked as BDS checks it (stack network IDs, counts, stack sizes, armour slots and
   offhand items as BDS lists them, creative-only destroy and creative items) before it happens.

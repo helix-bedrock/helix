@@ -57,3 +57,32 @@ func TestBlockAt(t *testing.T) {
 		}
 	}
 }
+
+// A Location's block, direction, move and distance; two dimensions are infinitely far apart.
+func TestLocation(t *testing.T) {
+	a, b := &Dimension{}, &Dimension{}
+	l := Location{Dimension: a, Position: mgl32.Vec3{1.5, 64, -0.5}, Rotation: Rotation{Yaw: 90}}
+	if got := l.BlockPos(); got != (cube.Pos{1, 64, -1}) {
+		t.Errorf("BlockPos = %v", got)
+	}
+	if got := l.Direction(); got.Sub(mgl32.Vec3{-1, 0, 0}).Len() > 1e-6 {
+		t.Errorf("Direction = %v, want west", got)
+	}
+	m := l.Add(mgl32.Vec3{3, 4, 0})
+	if m.Position != (mgl32.Vec3{4.5, 68, -0.5}) || m.Rotation != l.Rotation || m.Dimension != a {
+		t.Errorf("Add = %+v", m)
+	}
+	if d := l.Distance(m); d != 5 {
+		t.Errorf("Distance = %v, want 5", d)
+	}
+	other := m
+	other.Dimension = b
+	if d := l.Distance(other); !math.IsInf(float64(d), 1) {
+		t.Errorf("Distance across dimensions = %v, want +Inf", d)
+	}
+	nowhere := m
+	nowhere.Dimension = nil
+	if d := l.Distance(nowhere); d != 5 {
+		t.Errorf("Distance to no dimension = %v, want 5", d)
+	}
+}

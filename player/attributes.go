@@ -159,8 +159,8 @@ func (a *Attributes) save(data map[string]any) {
 	data["Attributes"] = list
 }
 
-// update writes the current values into a saved list: "Current" when it
-// differs from the base, as a new list is written.
+// update writes the base and current values into a saved list: "Current" when it differs
+// from the base, as a new list is written.
 func (a *Attributes) update(list []any) {
 	for _, e := range list {
 		m, ok := e.(map[string]any)
@@ -172,6 +172,7 @@ func (a *Attributes) update(list []any) {
 			if d.name != name || !d.saved {
 				continue
 			}
+			m["Base"] = a[i].base
 			if a[i].current != a[i].base {
 				m["Current"] = a[i].current
 			} else {
