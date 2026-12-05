@@ -26,6 +26,7 @@ import (
 	"github.com/helix-bedrock/helix/effect"
 	"github.com/helix-bedrock/helix/liquid"
 	"github.com/helix-bedrock/helix/world"
+	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
 )
 
@@ -73,15 +74,15 @@ type Runtime struct {
 	// parser reads definitions; parsed definitions are cached by type.
 	parser *definition.Parser
 	defs   map[string]*definition.Definition
-	// sounds are the level sound events' numbers by name (soundevents_gen.go).
+	// sounds are the level sound events' numbers by name.
 	sounds map[string]int
 }
 
 // NewRuntime returns a runtime with vanilla's goals.
 func NewRuntime(b *Blocks, env Env, log *slog.Logger) *Runtime {
 	rt := &Runtime{Blocks: b, Env: env, Goals: component.Vanilla(), Walk: behavior.DefaultWalkBlocks(), Log: log, parser: definition.NewParser(), defs: map[string]*definition.Definition{}, sounds: map[string]int{}}
-	for n, name := range soundEvents {
-		if name != "" {
+	for n := range packet.SoundEventCount {
+		if name := packet.SoundEventName(n); name != "" {
 			rt.sounds[name] = n
 		}
 	}
@@ -90,31 +91,17 @@ func NewRuntime(b *Blocks, env Env, log *slog.Logger) *Runtime {
 
 // SoundName is the name of a level sound event number, "" for none.
 func SoundName(n int) string {
-	if n < 0 || n >= len(soundEvents) || n == behavior.NoSound {
+	if n == behavior.NoSound {
 		return ""
 	}
-	return soundEvents[n]
-}
-
-// soundID is the level sound event number of name.
-func soundID(name string) (int, bool) {
-	for i, s := range soundEvents {
-		if s == name && s != "" {
-			return i, true
-		}
-	}
-	return 0, false
+	return packet.SoundEventName(n)
 }
 
 // SoundKnown reports whether name is a level sound event. BDS reads a definition's sound
 // names into these numbers, so a name that is not one plays nothing.
 func SoundKnown(name string) bool {
-	for _, s := range soundEvents {
-		if s == name && s != "" {
-			return true
-		}
-	}
-	return false
+	_, ok := packet.SoundEventNumber(name)
+	return ok
 }
 
 // Parse reads and caches the definition of an entity type. Call it at boot for every type,

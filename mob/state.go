@@ -11,6 +11,7 @@ import (
 	"github.com/helix-bedrock/entity/definition"
 	"github.com/helix-bedrock/entity/state"
 	"github.com/helix-bedrock/helix/world"
+	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/mcdb"
 )
 
@@ -351,7 +352,7 @@ func (m *Mob) beginTransform(prev *state.Set) {
 		return
 	}
 	for _, name := range t.Config().BeginTransformSound {
-		if n, ok := soundID(name); ok {
+		if n, ok := packet.SoundEventNumber(name); ok {
 			m.PlaySound(n)
 		}
 	}
