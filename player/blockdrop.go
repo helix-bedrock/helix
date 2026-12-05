@@ -77,11 +77,7 @@ type BlockDropsEvent struct {
 
 // OnBlockDrops listens to what blocks broken by players are about to drop.
 func OnBlockDrops(s *Setup, fn func(e *BlockDropsEvent), p Priority, opts ...ListenOption) error {
-	if s.h.frozen {
-		return registry.ErrFrozen
-	}
-	s.h.game.dropsEv.add(s.ownerState(), p, fn, opts...)
-	return nil
+	return addListener(s, &s.h.game.dropsEv, fn, p, opts...)
 }
 
 // SetBlockDrops replaces what a block drops, by its name; a nil rule drops nothing.

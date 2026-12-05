@@ -107,15 +107,27 @@ func (l *listeners[E]) add(owner *plugin.Owner, p Priority, fn func(e *E), opts 
 // refresher is an event's listeners of any type.
 type refresher interface{ refresh() }
 
-// freeze sorts the listeners by priority, then registration order, and makes them ready to
-// fire. It adds them to out, for plugins turning on and off.
+// eventSet is an event's listeners of any type, as the Setup keeps them until it is frozen.
+type eventSet interface {
+	refresher
+	freeze()
+}
+
+// freeze makes the listeners ready to fire and adds them to out, for plugins turning on and
+// off.
 func (l *listeners[E]) freeze(out *[]refresher) {
 	if l.set == nil {
 		return
 	}
-	slices.SortStableFunc(l.set.all, func(a, b listener[E]) int { return cmp.Compare(a.priority, b.priority) })
-	l.set.refresh()
+	l.set.freeze()
 	*out = append(*out, l.set)
+}
+
+// freeze sorts the listeners by priority, then registration order, and makes them ready to
+// fire.
+func (s *listenerSet[E]) freeze() {
+	slices.SortStableFunc(s.all, func(a, b listener[E]) int { return cmp.Compare(a.priority, b.priority) })
+	s.refresh()
 }
 
 // refresh makes live the listeners of the plugins enabled now. Events being fired finish

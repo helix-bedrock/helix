@@ -1,0 +1,142 @@
+package player
+
+import "testing"
+
+// Every On function registers into the list the frozen gameplay fires, and turning the
+// plugin off silences each one: no event is left out when the Setup is frozen.
+func TestEveryEventFires(t *testing.T) {
+	s, err := NewSetup(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ps := s.As("test")
+	ran := map[string]int{}
+	must := func(name string, err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+	}
+	must("OnAnvil", OnAnvil(ps, func(*AnvilEvent) { ran["OnAnvil"]++ }, Normal))
+	must("OnArmorEquip", OnArmorEquip(ps, func(*ArmorEquipEvent) { ran["OnArmorEquip"]++ }, Normal))
+	must("OnBlockBreak", OnBlockBreak(ps, func(*BlockBreakEvent) { ran["OnBlockBreak"]++ }, Normal))
+	must("OnBlockDrops", OnBlockDrops(ps, func(*BlockDropsEvent) { ran["OnBlockDrops"]++ }, Normal))
+	must("OnBlockFall", OnBlockFall(ps, func(*BlockFallEvent) { ran["OnBlockFall"]++ }, Normal))
+	must("OnBlockPlace", OnBlockPlace(ps, func(*BlockPlaceEvent) { ran["OnBlockPlace"]++ }, Normal))
+	must("OnBlockUse", OnBlockUse(ps, func(*BlockUseEvent) { ran["OnBlockUse"]++ }, Normal))
+	must("OnBrew", OnBrew(ps, func(*BrewEvent) { ran["OnBrew"]++ }, Normal))
+	must("OnCampfireCook", OnCampfireCook(ps, func(*CampfireCookEvent) { ran["OnCampfireCook"]++ }, Normal))
+	must("OnChestPair", OnChestPair(ps, func(*ChestPairEvent) { ran["OnChestPair"]++ }, Normal))
+	must("OnChestSpill", OnChestSpill(ps, func(*ChestSpillEvent) { ran["OnChestSpill"]++ }, Normal))
+	must("OnContainerClose", OnContainerClose(ps, func(*ContainerCloseEvent) { ran["OnContainerClose"]++ }, Normal))
+	must("OnContainerItem", OnContainerItem(ps, func(*ContainerItemEvent) { ran["OnContainerItem"]++ }, Normal))
+	must("OnContainerOpen", OnContainerOpen(ps, func(*ContainerOpenEvent) { ran["OnContainerOpen"]++ }, Normal))
+	must("OnCraft", OnCraft(ps, func(*CraftEvent) { ran["OnCraft"]++ }, Normal))
+	must("OnCraftRepair", OnCraftRepair(ps, func(*CraftRepairEvent) { ran["OnCraftRepair"]++ }, Normal))
+	must("OnEnchant", OnEnchant(ps, func(*EnchantEvent) { ran["OnEnchant"]++ }, Normal))
+	must("OnEnchantOptions", OnEnchantOptions(ps, func(*EnchantOptionsEvent) { ran["OnEnchantOptions"]++ }, Normal))
+	must("OnExperience", OnExperience(ps, func(*ExperienceEvent) { ran["OnExperience"]++ }, Normal))
+	must("OnExplosion", OnExplosion(ps, func(*ExplosionEvent) { ran["OnExplosion"]++ }, Normal))
+	must("OnExplosionHit", OnExplosionHit(ps, func(*ExplosionHitEvent) { ran["OnExplosionHit"]++ }, Normal))
+	must("OnExplosionStart", OnExplosionStart(ps, func(*ExplosionStartEvent) { ran["OnExplosionStart"]++ }, Normal))
+	must("OnFirework", OnFirework(ps, func(*FireworkEvent) { ran["OnFirework"]++ }, Normal))
+	must("OnFishCatch", OnFishCatch(ps, func(*FishCatchEvent) { ran["OnFishCatch"]++ }, Normal))
+	must("OnFly", OnFly(ps, func(*FlyEvent) { ran["OnFly"]++ }, Normal))
+	must("OnFurnaceBurn", OnFurnaceBurn(ps, func(*FurnaceBurnEvent) { ran["OnFurnaceBurn"]++ }, Normal))
+	must("OnFurnaceSmelt", OnFurnaceSmelt(ps, func(*FurnaceSmeltEvent) { ran["OnFurnaceSmelt"]++ }, Normal))
+	must("OnGlide", OnGlide(ps, func(*GlideEvent) { ran["OnGlide"]++ }, Normal))
+	must("OnGrindstone", OnGrindstone(ps, func(*GrindstoneEvent) { ran["OnGrindstone"]++ }, Normal))
+	must("OnHit", OnHit(ps, func(*HitEvent) { ran["OnHit"]++ }, Normal))
+	must("OnInventoryView", OnInventoryView(ps, func(*InventoryViewEvent) { ran["OnInventoryView"]++ }, Normal))
+	must("OnItemDrop", OnItemDrop(ps, func(*ItemDropEvent) { ran["OnItemDrop"]++ }, Normal))
+	must("OnItemEat", OnItemEat(ps, func(*ItemEatEvent) { ran["OnItemEat"]++ }, Normal))
+	must("OnItemLoad", OnItemLoad(ps, func(*ItemLoadEvent) { ran["OnItemLoad"]++ }, Normal))
+	must("OnItemUse", OnItemUse(ps, func(*ItemUseEvent) { ran["OnItemUse"]++ }, Normal))
+	must("OnJoin", OnJoin(ps, func(*JoinEvent) { ran["OnJoin"]++ }, Normal))
+	must("OnJump", OnJump(ps, func(*JumpEvent) { ran["OnJump"]++ }, Normal))
+	must("OnLoom", OnLoom(ps, func(*LoomEvent) { ran["OnLoom"]++ }, Normal))
+	must("OnMove", OnMove(ps, func(*MoveEvent) { ran["OnMove"]++ }, Normal))
+	must("OnMoveFlag", OnMoveFlag(ps, func(*MoveFlagEvent) { ran["OnMoveFlag"]++ }, Normal))
+	must("OnPlayerBlock", OnPlayerBlock(ps, func(*PlayerBlockEvent) { ran["OnPlayerBlock"]++ }, Normal))
+	must("OnPlayerTotem", OnPlayerTotem(ps, func(*PlayerTotemEvent) { ran["OnPlayerTotem"]++ }, Normal))
+	must("OnQuit", OnQuit(ps, func(*QuitEvent) { ran["OnQuit"]++ }, Normal))
+	must("OnShieldBanner", OnShieldBanner(ps, func(*ShieldBannerEvent) { ran["OnShieldBanner"]++ }, Normal))
+	must("OnSmith", OnSmith(ps, func(*SmithEvent) { ran["OnSmith"]++ }, Normal))
+	must("OnTNTPrime", OnTNTPrime(ps, func(*TNTPrimeEvent) { ran["OnTNTPrime"]++ }, Normal))
+	must("OnTeleport", OnTeleport(ps, func(*TeleportEvent) { ran["OnTeleport"]++ }, Normal))
+	must("OnVoid", OnVoid(ps, func(*VoidEvent) { ran["OnVoid"]++ }, Normal))
+	g, err := s.freezeGameplay()
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.h.owners.OnChange(g.refreshPlugins)
+	fire := func() {
+		g.anvilEv.fire(&AnvilEvent{})
+		g.armorEquipEv.fire(&ArmorEquipEvent{})
+		g.breakEv.fire(&BlockBreakEvent{})
+		g.dropsEv.fire(&BlockDropsEvent{})
+		g.blockFallEv.fire(&BlockFallEvent{})
+		g.placeEv.fire(&BlockPlaceEvent{})
+		g.useEv.fire(&BlockUseEvent{})
+		g.brewEv.fire(&BrewEvent{})
+		g.campfireCookEv.fire(&CampfireCookEvent{})
+		g.chestPairEv.fire(&ChestPairEvent{})
+		g.chestSpillEv.fire(&ChestSpillEvent{})
+		g.containerCloseEv.fire(&ContainerCloseEvent{})
+		g.containerItemEv.fire(&ContainerItemEvent{})
+		g.containerOpenEv.fire(&ContainerOpenEvent{})
+		g.craftEv.fire(&CraftEvent{})
+		g.craftRepairEv.fire(&CraftRepairEvent{})
+		g.enchantEv.fire(&EnchantEvent{})
+		g.enchantOptionsEv.fire(&EnchantOptionsEvent{})
+		g.xpEv.fire(&ExperienceEvent{})
+		g.explosionEv.fire(&ExplosionEvent{})
+		g.explosionHitEv.fire(&ExplosionHitEvent{})
+		g.explosionStartEv.fire(&ExplosionStartEvent{})
+		g.fireworkEv.fire(&FireworkEvent{})
+		g.fishCatchEv.fire(&FishCatchEvent{})
+		g.flyEv.fire(&FlyEvent{})
+		g.furnaceBurnEv.fire(&FurnaceBurnEvent{})
+		g.furnaceSmeltEv.fire(&FurnaceSmeltEvent{})
+		g.glideEv.fire(&GlideEvent{})
+		g.grindstoneEv.fire(&GrindstoneEvent{})
+		g.hitEv.fire(&HitEvent{})
+		g.inventoryViewEv.fire(&InventoryViewEvent{})
+		g.itemDropEv.fire(&ItemDropEvent{})
+		g.itemEatEv.fire(&ItemEatEvent{})
+		g.itemLoadEv.fire(&ItemLoadEvent{})
+		g.itemUseEv.fire(&ItemUseEvent{})
+		g.joinEv.fire(&JoinEvent{})
+		g.jumpEv.fire(&JumpEvent{})
+		g.loomEv.fire(&LoomEvent{})
+		g.moveEv.fire(&MoveEvent{})
+		g.moveFlagEv.fire(&MoveFlagEvent{})
+		g.blockEv.fire(&PlayerBlockEvent{})
+		g.totemEv.fire(&PlayerTotemEvent{})
+		g.quitEv.fire(&QuitEvent{})
+		g.shieldBannerEv.fire(&ShieldBannerEvent{})
+		g.smithEv.fire(&SmithEvent{})
+		g.tntPrimeEv.fire(&TNTPrimeEvent{})
+		g.teleportEv.fire(&TeleportEvent{})
+		g.voidEv.fire(&VoidEvent{})
+	}
+	fire()
+	if len(ran) != 48 {
+		t.Errorf("%d events fired, want 48", len(ran))
+	}
+	for name, n := range ran {
+		if n != 1 {
+			t.Errorf("%s: listener ran %d times, want 1", name, n)
+		}
+	}
+	if len(g.events) != 48 {
+		t.Errorf("%d event lists frozen, want 48", len(g.events))
+	}
+	s.h.owners.SetEnabled("test", false)
+	fire()
+	for name, n := range ran {
+		if n != 1 {
+			t.Errorf("%s: listener of a disabled plugin ran", name)
+		}
+	}
+}

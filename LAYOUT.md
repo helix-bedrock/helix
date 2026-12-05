@@ -320,7 +320,11 @@ File-by-file map of the engine. Not loaded into agent context; search it for the
   (`BenchmarkEventFire`: 50 plugins with 50 listeners each). Every `On...`
   registration takes `ListenOption`s after the priority; `IgnoreCancelled()`
   skips a listener once an earlier one cancelled the event (checked at its
-  turn, so an uncancel brings it back; `player/listenoption_test.go`);
+  turn, so an uncancel brings it back; `player/listenoption_test.go`).
+  Every built-in event's list is declared once, in `gameplay.go`'s
+  `eventLists`, which the open Setup and the frozen gameplay share;
+  `addListener` records each list it starts, and the freeze sorts exactly
+  those (`player/eventlists_test.go` fires every `On...` once);
   `player/hook.go`
   does the same for packet, movement and think handlers.
 - `task`: the plugins' scheduler (`Plugin.Tasks`, `ForPlayer`, `ForRegion`),

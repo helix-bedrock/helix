@@ -1165,20 +1165,12 @@ type ChestSpillEvent struct {
 
 // OnChestPair listens to placed chests about to pair.
 func OnChestPair(s *Setup, fn func(e *ChestPairEvent), p Priority, opts ...ListenOption) error {
-	if s.h.frozen {
-		return registry.ErrFrozen
-	}
-	s.h.game.chestPairEv.add(s.ownerState(), p, fn, opts...)
-	return nil
+	return addListener(s, &s.h.game.chestPairEv, fn, p, opts...)
 }
 
 // OnChestSpill listens to chests about to throw out their items.
 func OnChestSpill(s *Setup, fn func(e *ChestSpillEvent), p Priority, opts ...ListenOption) error {
-	if s.h.frozen {
-		return registry.ErrFrozen
-	}
-	s.h.game.chestSpillEv.add(s.ownerState(), p, fn, opts...)
-	return nil
+	return addListener(s, &s.h.game.chestSpillEv, fn, p, opts...)
 }
 
 // ChestAt returns the chest, ender chest, shulker box, hopper, dispenser, dropper or

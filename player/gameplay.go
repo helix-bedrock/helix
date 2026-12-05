@@ -164,8 +164,69 @@ type Replaceable interface {
 	Replaceable(block uint32) bool
 }
 
+// eventLists are the listeners of every built-in event. The Setup fills them while it is open
+// and the frozen gameplay fires them; both hold the same lists.
+type eventLists struct {
+	// The player list.
+	joinEv listeners[JoinEvent]
+	quitEv listeners[QuitEvent]
+	// Moving.
+	moveEv     listeners[MoveEvent]
+	moveFlagEv listeners[MoveFlagEvent]
+	jumpEv     listeners[JumpEvent]
+	flyEv      listeners[FlyEvent]
+	glideEv    listeners[GlideEvent]
+	teleportEv listeners[TeleportEvent]
+	voidEv     listeners[VoidEvent]
+	// Blocks.
+	breakEv     listeners[BlockBreakEvent]
+	placeEv     listeners[BlockPlaceEvent]
+	useEv       listeners[BlockUseEvent]
+	dropsEv     listeners[BlockDropsEvent]
+	blockFallEv listeners[BlockFallEvent]
+	xpEv        listeners[ExperienceEvent]
+	// Items.
+	itemUseEv   listeners[ItemUseEvent]
+	itemEatEv   listeners[ItemEatEvent]
+	itemDropEv  listeners[ItemDropEvent]
+	itemLoadEv  listeners[ItemLoadEvent]
+	fishCatchEv listeners[FishCatchEvent]
+	fireworkEv  listeners[FireworkEvent]
+	// Combat: hits, shields, totems, armour and explosions.
+	hitEv            listeners[HitEvent]
+	blockEv          listeners[PlayerBlockEvent]
+	totemEv          listeners[PlayerTotemEvent]
+	armorEquipEv     listeners[ArmorEquipEvent]
+	explosionEv      listeners[ExplosionEvent]
+	explosionStartEv listeners[ExplosionStartEvent]
+	explosionHitEv   listeners[ExplosionHitEvent]
+	tntPrimeEv       listeners[TNTPrimeEvent]
+	// Containers and chests.
+	containerOpenEv  listeners[ContainerOpenEvent]
+	containerCloseEv listeners[ContainerCloseEvent]
+	containerItemEv  listeners[ContainerItemEvent]
+	inventoryViewEv  listeners[InventoryViewEvent]
+	chestPairEv      listeners[ChestPairEvent]
+	chestSpillEv     listeners[ChestSpillEvent]
+	// Crafting, enchanting and the other workstations.
+	craftEv          listeners[CraftEvent]
+	craftRepairEv    listeners[CraftRepairEvent]
+	smithEv          listeners[SmithEvent]
+	loomEv           listeners[LoomEvent]
+	shieldBannerEv   listeners[ShieldBannerEvent]
+	enchantOptionsEv listeners[EnchantOptionsEvent]
+	enchantEv        listeners[EnchantEvent]
+	anvilEv          listeners[AnvilEvent]
+	grindstoneEv     listeners[GrindstoneEvent]
+	furnaceBurnEv    listeners[FurnaceBurnEvent]
+	furnaceSmeltEv   listeners[FurnaceSmeltEvent]
+	campfireCookEv   listeners[CampfireCookEvent]
+	brewEv           listeners[BrewEvent]
+}
+
 // gameplay is the frozen gameplay setup.
 type gameplay struct {
+	eventLists
 	// events are the events something listens to.
 	events []refresher
 	sys    Systems
@@ -188,11 +249,6 @@ type gameplay struct {
 	notReplacedBy map[string]map[string]bool
 	// placement is helix-data's bds/placement.json.
 	placement map[string]data.Placement
-	breakEv   listeners[BlockBreakEvent]
-	joinEv    listeners[JoinEvent]
-	quitEv    listeners[QuitEvent]
-	placeEv   listeners[BlockPlaceEvent]
-	useEv     listeners[BlockUseEvent]
 	// combat is helix-data's bds/item_combat.json.
 	combat *combatTable
 	// kinetic is each item's minecraft:kinetic_weapon, piercing its minecraft:piercing_weapon,
@@ -208,66 +264,20 @@ type gameplay struct {
 	breathable *plugin.Changes[state.BreathableConfig]
 	// shoulderRules are every player's minecraft:rideable: the shoulder seats.
 	shoulderRules ride.Rules
-	// The events of using items, hitting and being hurt.
-	itemUseEv listeners[ItemUseEvent]
-	itemEatEv listeners[ItemEatEvent]
-	hitEv     listeners[HitEvent]
-	// explosionEv is explosions.
-	explosionEv listeners[ExplosionEvent]
-	// The events of shields, totems and armour.
-	blockEv      listeners[PlayerBlockEvent]
-	totemEv      listeners[PlayerTotemEvent]
-	armorEquipEv listeners[ArmorEquipEvent]
-	// The events of enchanting tables, anvils and grindstones.
-	enchantOptionsEv listeners[EnchantOptionsEvent]
-	enchantEv        listeners[EnchantEvent]
-	anvilEv          listeners[AnvilEvent]
-	grindstoneEv     listeners[GrindstoneEvent]
-	// itemDropEv and itemLoadEv are the item events.
-	itemDropEv listeners[ItemDropEvent]
-	itemLoadEv listeners[ItemLoadEvent]
-	// The chest events, and the event about what a broken block drops.
-	containerOpenEv  listeners[ContainerOpenEvent]
-	containerCloseEv listeners[ContainerCloseEvent]
-	containerItemEv  listeners[ContainerItemEvent]
-	inventoryViewEv  listeners[InventoryViewEvent]
-	explosionStartEv listeners[ExplosionStartEvent]
-	explosionHitEv   listeners[ExplosionHitEvent]
-	voidEv           listeners[VoidEvent]
-	teleportEv       listeners[TeleportEvent]
-	flyEv            listeners[FlyEvent]
-	jumpEv           listeners[JumpEvent]
-	moveFlagEv       listeners[MoveFlagEvent]
-	moveEv           listeners[MoveEvent]
-	furnaceBurnEv    listeners[FurnaceBurnEvent]
-	furnaceSmeltEv   listeners[FurnaceSmeltEvent]
-	campfireCookEv   listeners[CampfireCookEvent]
-	brewEv           listeners[BrewEvent]
-	tntPrimeEv       listeners[TNTPrimeEvent]
-	glideEv          listeners[GlideEvent]
-	fireworkEv       listeners[FireworkEvent]
-	fishCatchEv      listeners[FishCatchEvent]
-	craftEv          listeners[CraftEvent]
-	smithEv          listeners[SmithEvent]
-	loomEv           listeners[LoomEvent]
-	shieldBannerEv   listeners[ShieldBannerEvent]
-	craftRepairEv    listeners[CraftRepairEvent]
-	blockFallEv      listeners[BlockFallEvent]
 	// banners is what banners and looms read.
 	banners *plugin.Changes[BannerTable]
 	// motives are the paintings there are, in BDS's order.
-	motives      *plugin.Changes[motiveList]
-	chestPairEv  listeners[ChestPairEvent]
-	chestSpillEv listeners[ChestSpillEvent]
-	dropsEv      listeners[BlockDropsEvent]
-	xpEv         listeners[ExperienceEvent]
+	motives *plugin.Changes[motiveList]
 	// dropRules replace blocks' drop rules; a nil rule drops nothing.
 	dropRules *plugin.Changes[map[string]loot.Rule]
 }
 
 // gameState is the gameplay part of the Setup while it is open.
 type gameState struct {
-	sys Systems
+	eventLists
+	// sets are the events something listens to, frozen with the gameplay.
+	sets []eventSet
+	sys  Systems
 	// draft is the Systems of the owner setting up now.
 	draft *systemsDraft
 	// itemLifetime is how many ticks old items vanish at.
@@ -275,66 +285,13 @@ type gameState struct {
 	enchants     *tableChanges[int16, Enchantment]
 	// enchantRules is what enchanting reads about items and blocks.
 	enchantRules *plugin.Changes[enchanting]
-	// The events of enchanting tables, anvils and grindstones.
-	enchantOptionsEv listeners[EnchantOptionsEvent]
-	enchantEv        listeners[EnchantEvent]
-	anvilEv          listeners[AnvilEvent]
-	grindstoneEv     listeners[GrindstoneEvent]
-	effects          *tableChanges[int32, Effect]
-	potions          *tableChanges[int32, Potion]
-	blocks           *plugin.Changes[map[string]BlockBehaviour]
-	breakEv          listeners[BlockBreakEvent]
-	joinEv           listeners[JoinEvent]
-	quitEv           listeners[QuitEvent]
-	placeEv          listeners[BlockPlaceEvent]
-	useEv            listeners[BlockUseEvent]
-	// The events of using items, hitting and being hurt.
-	itemUseEv   listeners[ItemUseEvent]
-	itemEatEv   listeners[ItemEatEvent]
-	explosionEv listeners[ExplosionEvent]
-	hitEv       listeners[HitEvent]
-	// The events of shields, totems and armour.
-	blockEv      listeners[PlayerBlockEvent]
-	totemEv      listeners[PlayerTotemEvent]
-	armorEquipEv listeners[ArmorEquipEvent]
-	// itemDropEv and itemLoadEv are the item events.
-	itemDropEv listeners[ItemDropEvent]
-	itemLoadEv listeners[ItemLoadEvent]
-	// The chest events, and the event about what a broken block drops.
-	containerOpenEv  listeners[ContainerOpenEvent]
-	containerCloseEv listeners[ContainerCloseEvent]
-	containerItemEv  listeners[ContainerItemEvent]
-	inventoryViewEv  listeners[InventoryViewEvent]
-	explosionStartEv listeners[ExplosionStartEvent]
-	explosionHitEv   listeners[ExplosionHitEvent]
-	voidEv           listeners[VoidEvent]
-	teleportEv       listeners[TeleportEvent]
-	flyEv            listeners[FlyEvent]
-	jumpEv           listeners[JumpEvent]
-	moveFlagEv       listeners[MoveFlagEvent]
-	moveEv           listeners[MoveEvent]
-	furnaceBurnEv    listeners[FurnaceBurnEvent]
-	furnaceSmeltEv   listeners[FurnaceSmeltEvent]
-	campfireCookEv   listeners[CampfireCookEvent]
-	brewEv           listeners[BrewEvent]
-	tntPrimeEv       listeners[TNTPrimeEvent]
-	glideEv          listeners[GlideEvent]
-	fireworkEv       listeners[FireworkEvent]
-	fishCatchEv      listeners[FishCatchEvent]
-	craftEv          listeners[CraftEvent]
-	smithEv          listeners[SmithEvent]
-	loomEv           listeners[LoomEvent]
-	shieldBannerEv   listeners[ShieldBannerEvent]
-	craftRepairEv    listeners[CraftRepairEvent]
-	blockFallEv      listeners[BlockFallEvent]
+	effects      *tableChanges[int32, Effect]
+	potions      *tableChanges[int32, Potion]
+	blocks       *plugin.Changes[map[string]BlockBehaviour]
 	// banners is what banners and looms read.
 	banners *plugin.Changes[BannerTable]
 	// motives are the paintings there are, in BDS's order.
-	motives      *plugin.Changes[motiveList]
-	chestPairEv  listeners[ChestPairEvent]
-	chestSpillEv listeners[ChestSpillEvent]
-	dropsEv      listeners[BlockDropsEvent]
-	xpEv         listeners[ExperienceEvent]
+	motives *plugin.Changes[motiveList]
 	// dropRules replace blocks' drop rules; a nil rule drops nothing.
 	dropRules *plugin.Changes[map[string]loot.Rule]
 	// tuning is the default of every Tune.
@@ -424,47 +381,27 @@ func (s *Setup) SetBlockBehaviour(name string, b BlockBehaviour) error {
 
 // OnBlockBreak listens to players breaking blocks.
 func OnBlockBreak(s *Setup, fn func(e *BlockBreakEvent), p Priority, opts ...ListenOption) error {
-	if s.h.frozen {
-		return registry.ErrFrozen
-	}
-	s.h.game.breakEv.add(s.ownerState(), p, fn, opts...)
-	return nil
+	return addListener(s, &s.h.game.breakEv, fn, p, opts...)
 }
 
 // OnBlockPlace listens to players placing blocks.
 func OnBlockPlace(s *Setup, fn func(e *BlockPlaceEvent), p Priority, opts ...ListenOption) error {
-	if s.h.frozen {
-		return registry.ErrFrozen
-	}
-	s.h.game.placeEv.add(s.ownerState(), p, fn, opts...)
-	return nil
+	return addListener(s, &s.h.game.placeEv, fn, p, opts...)
 }
 
 // OnBlockUse listens to players clicking blocks.
 func OnBlockUse(s *Setup, fn func(e *BlockUseEvent), p Priority, opts ...ListenOption) error {
-	if s.h.frozen {
-		return registry.ErrFrozen
-	}
-	s.h.game.useEv.add(s.ownerState(), p, fn, opts...)
-	return nil
+	return addListener(s, &s.h.game.useEv, fn, p, opts...)
 }
 
 // OnItemDrop listens to players' items entering the world.
 func OnItemDrop(s *Setup, fn func(e *ItemDropEvent), p Priority, opts ...ListenOption) error {
-	if s.h.frozen {
-		return registry.ErrFrozen
-	}
-	s.h.game.itemDropEv.add(s.ownerState(), p, fn, opts...)
-	return nil
+	return addListener(s, &s.h.game.itemDropEv, fn, p, opts...)
 }
 
 // OnItemLoad listens to saved items coming back with their chunks.
 func OnItemLoad(s *Setup, fn func(e *ItemLoadEvent), p Priority, opts ...ListenOption) error {
-	if s.h.frozen {
-		return registry.ErrFrozen
-	}
-	s.h.game.itemLoadEv.add(s.ownerState(), p, fn, opts...)
-	return nil
+	return addListener(s, &s.h.game.itemLoadEv, fn, p, opts...)
 }
 
 // refreshPlugins makes everything plugins change what the ones enabled now make it.
@@ -498,7 +435,11 @@ func addListener[E any](s *Setup, l *listeners[E], fn func(e *E), p Priority, op
 	if s.h.frozen {
 		return registry.ErrFrozen
 	}
+	fresh := l.set == nil
 	l.add(s.ownerState(), p, fn, opts...)
+	if fresh {
+		s.h.game.sets = append(s.h.game.sets, l.set)
+	}
 	return nil
 }
 
@@ -631,134 +572,43 @@ func (s *Setup) freezeGameplay() (*gameplay, error) {
 	}
 	g := gs.out
 	*g = gameplay{
-		tuning:           gs.tuning,
-		breathable:       gs.breathable,
-		shoulderRules:    gs.shoulderRules,
-		combat:           combat,
-		kinetic:          spears.kinetic,
-		piercing:         spears.piercing,
-		swing:            spears.swing,
-		attackCooldown:   spears.cooldown,
-		sys:              gs.sys,
-		itemLifetime:     gs.itemLifetime,
-		enchants:         gs.enchants,
-		enchantRules:     gs.enchantRules,
-		effects:          gs.effects,
-		potions:          gs.potions,
-		blocks:           gs.blocks,
-		mining:           m,
-		durability:       durabilityTable(bp),
-		fireResistant:    set(flags.FireResistant),
-		replaceables:     set(bp.Replaceable),
-		notReplacedBy:    map[string]map[string]bool{},
-		placement:        placement,
-		banners:          gs.banners,
-		motives:          gs.motives,
-		dropRules:        gs.dropRules,
-		itemUseEv:        gs.itemUseEv,
-		itemEatEv:        gs.itemEatEv,
-		hitEv:            gs.hitEv,
-		explosionEv:      gs.explosionEv,
-		breakEv:          gs.breakEv,
-		joinEv:           gs.joinEv,
-		quitEv:           gs.quitEv,
-		placeEv:          gs.placeEv,
-		itemDropEv:       gs.itemDropEv,
-		itemLoadEv:       gs.itemLoadEv,
-		useEv:            gs.useEv,
-		containerOpenEv:  gs.containerOpenEv,
-		containerCloseEv: gs.containerCloseEv,
-		containerItemEv:  gs.containerItemEv,
-		inventoryViewEv:  gs.inventoryViewEv,
-		explosionStartEv: gs.explosionStartEv,
-		explosionHitEv:   gs.explosionHitEv,
-		voidEv:           gs.voidEv,
-		teleportEv:       gs.teleportEv,
-		flyEv:            gs.flyEv,
-		jumpEv:           gs.jumpEv,
-		moveFlagEv:       gs.moveFlagEv,
-		moveEv:           gs.moveEv,
-		furnaceBurnEv:    gs.furnaceBurnEv,
-		furnaceSmeltEv:   gs.furnaceSmeltEv,
-		campfireCookEv:   gs.campfireCookEv,
-		brewEv:           gs.brewEv,
-		tntPrimeEv:       gs.tntPrimeEv,
-		glideEv:          gs.glideEv,
-		fireworkEv:       gs.fireworkEv,
-		fishCatchEv:      gs.fishCatchEv,
-		craftEv:          gs.craftEv,
-		smithEv:          gs.smithEv,
-		loomEv:           gs.loomEv,
-		shieldBannerEv:   gs.shieldBannerEv,
-		craftRepairEv:    gs.craftRepairEv,
-		blockFallEv:      gs.blockFallEv,
-		chestPairEv:      gs.chestPairEv,
-		chestSpillEv:     gs.chestSpillEv,
-		dropsEv:          gs.dropsEv,
-		xpEv:             gs.xpEv,
-		blockEv:          gs.blockEv,
-		totemEv:          gs.totemEv,
-		armorEquipEv:     gs.armorEquipEv,
-		enchantOptionsEv: gs.enchantOptionsEv,
-		enchantEv:        gs.enchantEv,
-		anvilEv:          gs.anvilEv,
-		grindstoneEv:     gs.grindstoneEv,
+		eventLists:     gs.eventLists,
+		tuning:         gs.tuning,
+		breathable:     gs.breathable,
+		shoulderRules:  gs.shoulderRules,
+		combat:         combat,
+		kinetic:        spears.kinetic,
+		piercing:       spears.piercing,
+		swing:          spears.swing,
+		attackCooldown: spears.cooldown,
+		sys:            gs.sys,
+		itemLifetime:   gs.itemLifetime,
+		enchants:       gs.enchants,
+		enchantRules:   gs.enchantRules,
+		effects:        gs.effects,
+		potions:        gs.potions,
+		blocks:         gs.blocks,
+		mining:         m,
+		durability:     durabilityTable(bp),
+		fireResistant:  set(flags.FireResistant),
+		replaceables:   set(bp.Replaceable),
+		notReplacedBy:  map[string]map[string]bool{},
+		placement:      placement,
+		banners:        gs.banners,
+		motives:        gs.motives,
+		dropRules:      gs.dropRules,
 	}
 	for name, by := range bp.NotReplacedBy {
 		g.notReplacedBy[name] = set(by)
 	}
-	g.freezeEvents()
+	g.freezeEvents(gs.sets)
 	return g, nil
 }
 
-// freezeEvents puts every event's listeners in priority order, once registration ends.
-func (g *gameplay) freezeEvents() {
-	g.enchantOptionsEv.freeze(&g.events)
-	g.enchantEv.freeze(&g.events)
-	g.anvilEv.freeze(&g.events)
-	g.grindstoneEv.freeze(&g.events)
-	g.itemUseEv.freeze(&g.events)
-	g.itemEatEv.freeze(&g.events)
-	g.hitEv.freeze(&g.events)
-	g.explosionEv.freeze(&g.events)
-	g.blockEv.freeze(&g.events)
-	g.totemEv.freeze(&g.events)
-	g.armorEquipEv.freeze(&g.events)
-	g.breakEv.freeze(&g.events)
-	g.joinEv.freeze(&g.events)
-	g.quitEv.freeze(&g.events)
-	g.placeEv.freeze(&g.events)
-	g.useEv.freeze(&g.events)
-	g.itemDropEv.freeze(&g.events)
-	g.itemLoadEv.freeze(&g.events)
-	g.containerOpenEv.freeze(&g.events)
-	g.containerCloseEv.freeze(&g.events)
-	g.containerItemEv.freeze(&g.events)
-	g.inventoryViewEv.freeze(&g.events)
-	g.explosionStartEv.freeze(&g.events)
-	g.explosionHitEv.freeze(&g.events)
-	g.voidEv.freeze(&g.events)
-	g.teleportEv.freeze(&g.events)
-	g.flyEv.freeze(&g.events)
-	g.jumpEv.freeze(&g.events)
-	g.moveFlagEv.freeze(&g.events)
-	g.moveEv.freeze(&g.events)
-	g.furnaceBurnEv.freeze(&g.events)
-	g.furnaceSmeltEv.freeze(&g.events)
-	g.campfireCookEv.freeze(&g.events)
-	g.brewEv.freeze(&g.events)
-	g.tntPrimeEv.freeze(&g.events)
-	g.glideEv.freeze(&g.events)
-	g.fireworkEv.freeze(&g.events)
-	g.fishCatchEv.freeze(&g.events)
-	g.craftEv.freeze(&g.events)
-	g.smithEv.freeze(&g.events)
-	g.loomEv.freeze(&g.events)
-	g.shieldBannerEv.freeze(&g.events)
-	g.craftRepairEv.freeze(&g.events)
-	g.blockFallEv.freeze(&g.events)
-	g.chestPairEv.freeze(&g.events)
-	g.chestSpillEv.freeze(&g.events)
-	g.dropsEv.freeze(&g.events)
-	g.xpEv.freeze(&g.events)
+// freezeEvents puts every event's listeners in the order they run, once registration ends.
+func (g *gameplay) freezeEvents(sets []eventSet) {
+	for _, set := range sets {
+		set.freeze()
+		g.events = append(g.events, set)
+	}
 }

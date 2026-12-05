@@ -384,11 +384,7 @@ type ExperienceEvent struct {
 
 // OnExperience listens to players gaining experience.
 func OnExperience(s *Setup, fn func(e *ExperienceEvent), p Priority, opts ...ListenOption) error {
-	if s.h.frozen {
-		return registry.ErrFrozen
-	}
-	s.h.game.xpEv.add(s.ownerState(), p, fn, opts...)
-	return nil
+	return addListener(s, &s.h.game.xpEv, fn, p, opts...)
 }
 
 // xpForLevel is the experience BDS asks for the next level.

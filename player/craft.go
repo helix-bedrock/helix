@@ -4,7 +4,6 @@ import (
 	"slices"
 
 	"github.com/helix-bedrock/helix/crafting"
-	"github.com/helix-bedrock/helix/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 )
@@ -87,11 +86,7 @@ type CraftEvent struct {
 
 // OnCraft listens to crafts before they use any items.
 func OnCraft(s *Setup, fn func(e *CraftEvent), p Priority, opts ...ListenOption) error {
-	if s.h.frozen {
-		return registry.ErrFrozen
-	}
-	s.h.game.craftEv.add(s.ownerState(), p, fn, opts...)
-	return nil
+	return addListener(s, &s.h.game.craftEv, fn, p, opts...)
 }
 
 // Recipes returns the recipes now in force. Use Registry.Crafting to change them.

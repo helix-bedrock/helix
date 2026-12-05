@@ -5,7 +5,6 @@ import (
 	"slices"
 
 	"github.com/helix-bedrock/helix/crafting"
-	"github.com/helix-bedrock/helix/registry"
 	"github.com/helix-bedrock/protocol"
 )
 
@@ -37,11 +36,7 @@ type SmithEvent struct {
 
 // OnSmith listens to smithing before it uses any items.
 func OnSmith(s *Setup, fn func(e *SmithEvent), p Priority, opts ...ListenOption) error {
-	if s.h.frozen {
-		return registry.ErrFrozen
-	}
-	s.h.game.smithEv.add(s.ownerState(), p, fn, opts...)
-	return nil
+	return addListener(s, &s.h.game.smithEv, fn, p, opts...)
 }
 
 // smithSlot is which slot of a smithing table a container is.
