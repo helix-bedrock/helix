@@ -1,6 +1,7 @@
 package mob
 
 import (
+	"encoding/json"
 	"math"
 
 	"github.com/helix-bedrock/entity/behavior"
@@ -14,6 +15,8 @@ const (
 	homeAllMovement    = "all_movement"
 	// responseSetHome is the event response that sets the mob's home.
 	responseSetHome = "set_home_position"
+	// responseHomeBlockEvent is the event response that runs an event on the mob's home block.
+	responseHomeBlockEvent = "execute_event_on_home_block"
 )
 
 // homeState is the mob's minecraft:home, nil without one.
@@ -74,3 +77,24 @@ func (m *Mob) SetOnHotBlock(on bool) { m.onHotBlock = on }
 
 // HasHomeComponent implements behavior.HomeHolder: whether the mob has minecraft:home.
 func (m *Mob) HasHomeComponent() bool { return m.homeState() != nil }
+
+// homeBlockEvent matches BDS's execute_event_on_home_block: the named event runs on the block
+// the mob's home is, as a creaking tells its heart it was hit or is crumbling. A mob without a
+// home in its dimension does nothing.
+func (m *Mob) homeBlockEvent(data json.RawMessage) {
+	var j struct {
+		Event string `json:"event"`
+	}
+	if json.Unmarshal(data, &j) != nil || j.Event == "" {
+		return
+	}
+	h := m.homeState()
+	if h == nil {
+		return
+	}
+	p, dim, ok := h.Get()
+	if !ok || dim != m.Dimension() {
+		return
+	}
+	m.do(op{kind: opBlockEvent, pos: p, name: j.Event})
+}

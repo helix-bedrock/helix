@@ -378,10 +378,15 @@ func (h *Beehive) evictAll(r *world.Region, pos cube.Pos, angry bool) {
 // BlockEvent implements mob.BlockEventEnv: a bee's minecraft:bee_returned_to_hive on a hive
 // lets it in, and a full hive sends it minecraft:hive_full.
 func (s *Host) BlockEvent(r *world.Region, p behavior.Pos, event string, by *mob.Mob) {
-	if event != eventBeeReturned {
+	pos := cube.Pos{int(p.X), int(p.Y), int(p.Z)}
+	switch event {
+	case eventBeeReturned:
+	case eventCreakingCrumbling, eventCreakingDamaged:
+		s.creakingEvent(r, pos, event, by)
+		return
+	default:
 		return
 	}
-	pos := cube.Pos{int(p.X), int(p.Y), int(p.Z)}
 	h, ok := BeehiveAt(r, pos)
 	if !ok {
 		return
