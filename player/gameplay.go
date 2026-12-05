@@ -419,47 +419,47 @@ func (s *Setup) SetBlockBehaviour(name string, b BlockBehaviour) error {
 }
 
 // OnBlockBreak listens to players breaking blocks.
-func OnBlockBreak(s *Setup, fn func(e *BlockBreakEvent), p Priority) error {
+func OnBlockBreak(s *Setup, fn func(e *BlockBreakEvent), p Priority, opts ...ListenOption) error {
 	if s.h.frozen {
 		return registry.ErrFrozen
 	}
-	s.h.game.breakEv.add(s.ownerState(), p, fn)
+	s.h.game.breakEv.add(s.ownerState(), p, fn, opts...)
 	return nil
 }
 
 // OnBlockPlace listens to players placing blocks.
-func OnBlockPlace(s *Setup, fn func(e *BlockPlaceEvent), p Priority) error {
+func OnBlockPlace(s *Setup, fn func(e *BlockPlaceEvent), p Priority, opts ...ListenOption) error {
 	if s.h.frozen {
 		return registry.ErrFrozen
 	}
-	s.h.game.placeEv.add(s.ownerState(), p, fn)
+	s.h.game.placeEv.add(s.ownerState(), p, fn, opts...)
 	return nil
 }
 
 // OnBlockUse listens to players clicking blocks.
-func OnBlockUse(s *Setup, fn func(e *BlockUseEvent), p Priority) error {
+func OnBlockUse(s *Setup, fn func(e *BlockUseEvent), p Priority, opts ...ListenOption) error {
 	if s.h.frozen {
 		return registry.ErrFrozen
 	}
-	s.h.game.useEv.add(s.ownerState(), p, fn)
+	s.h.game.useEv.add(s.ownerState(), p, fn, opts...)
 	return nil
 }
 
 // OnItemDrop listens to players' items entering the world.
-func OnItemDrop(s *Setup, fn func(e *ItemDropEvent), p Priority) error {
+func OnItemDrop(s *Setup, fn func(e *ItemDropEvent), p Priority, opts ...ListenOption) error {
 	if s.h.frozen {
 		return registry.ErrFrozen
 	}
-	s.h.game.itemDropEv.add(s.ownerState(), p, fn)
+	s.h.game.itemDropEv.add(s.ownerState(), p, fn, opts...)
 	return nil
 }
 
 // OnItemLoad listens to saved items coming back with their chunks.
-func OnItemLoad(s *Setup, fn func(e *ItemLoadEvent), p Priority) error {
+func OnItemLoad(s *Setup, fn func(e *ItemLoadEvent), p Priority, opts ...ListenOption) error {
 	if s.h.frozen {
 		return registry.ErrFrozen
 	}
-	s.h.game.itemLoadEv.add(s.ownerState(), p, fn)
+	s.h.game.itemLoadEv.add(s.ownerState(), p, fn, opts...)
 	return nil
 }
 
@@ -490,11 +490,11 @@ func (g *gameplay) refreshEvents() {
 }
 
 // addListener adds fn to one of the Setup's event lists.
-func addListener[E any](s *Setup, l *listeners[E], fn func(e *E), p Priority) error {
+func addListener[E any](s *Setup, l *listeners[E], fn func(e *E), p Priority, opts ...ListenOption) error {
 	if s.h.frozen {
 		return registry.ErrFrozen
 	}
-	l.add(s.ownerState(), p, fn)
+	l.add(s.ownerState(), p, fn, opts...)
 	return nil
 }
 

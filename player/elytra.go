@@ -62,8 +62,8 @@ type GlideEvent struct {
 }
 
 // OnGlide listens to players starting and stopping gliding.
-func OnGlide(s *Setup, fn func(e *GlideEvent), p Priority) error {
-	return addListener(s, &s.h.game.glideEv, fn, p)
+func OnGlide(s *Setup, fn func(e *GlideEvent), p Priority, opts ...ListenOption) error {
+	return addListener(s, &s.h.game.glideEv, fn, p, opts...)
 }
 
 // Gliding reports whether the player is gliding. Runs: the player's region.

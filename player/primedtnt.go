@@ -309,8 +309,8 @@ type TNTPrimeEvent struct {
 }
 
 // OnTNTPrime listens to TNT blocks being lit.
-func OnTNTPrime(s *Setup, fn func(e *TNTPrimeEvent), p Priority) error {
-	return addListener(s, &s.h.game.tntPrimeEv, fn, p)
+func OnTNTPrime(s *Setup, fn func(e *TNTPrimeEvent), p Priority, opts ...ListenOption) error {
+	return addListener(s, &s.h.game.tntPrimeEv, fn, p, opts...)
 }
 
 // mayPrime runs TNTPrimeEvent, false if a listener stopped it.

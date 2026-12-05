@@ -36,11 +36,11 @@ type SmithEvent struct {
 }
 
 // OnSmith listens to smithing before it uses any items.
-func OnSmith(s *Setup, fn func(e *SmithEvent), p Priority) error {
+func OnSmith(s *Setup, fn func(e *SmithEvent), p Priority, opts ...ListenOption) error {
 	if s.h.frozen {
 		return registry.ErrFrozen
 	}
-	s.h.game.smithEv.add(s.ownerState(), p, fn)
+	s.h.game.smithEv.add(s.ownerState(), p, fn, opts...)
 	return nil
 }
 

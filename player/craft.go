@@ -86,11 +86,11 @@ type CraftEvent struct {
 }
 
 // OnCraft listens to crafts before they use any items.
-func OnCraft(s *Setup, fn func(e *CraftEvent), p Priority) error {
+func OnCraft(s *Setup, fn func(e *CraftEvent), p Priority, opts ...ListenOption) error {
 	if s.h.frozen {
 		return registry.ErrFrozen
 	}
-	s.h.game.craftEv.add(s.ownerState(), p, fn)
+	s.h.game.craftEv.add(s.ownerState(), p, fn, opts...)
 	return nil
 }
 

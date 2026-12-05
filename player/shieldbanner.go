@@ -36,8 +36,8 @@ type ShieldBannerEvent struct {
 }
 
 // OnShieldBanner listens to players putting banners on shields.
-func OnShieldBanner(s *Setup, fn func(e *ShieldBannerEvent), p Priority) error {
-	return addListener(s, &s.h.game.shieldBannerEv, fn, p)
+func OnShieldBanner(s *Setup, fn func(e *ShieldBannerEvent), p Priority, opts ...ListenOption) error {
+	return addListener(s, &s.h.game.shieldBannerEv, fn, p, opts...)
 }
 
 // shieldAndBanner finds the one shield and one banner of a grid as BDS's matches does:

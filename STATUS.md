@@ -218,7 +218,8 @@ commits.
   need the world or the colliding entity and are only marked so far), 2,080 items, 89 biomes with BDS's numeric IDs and 138 entity types with their
   definitions, plus the creative inventory and recipes, which can change while running. Joining
   players get the registry packets; untouched, each is byte for byte BDS's.
-- **Plugins:** can add, replace and delete any registry entry in `Config.Setup`. World packets go
+- **Plugins:** every event registration takes options after the priority; `player.IgnoreCancelled()`
+  skips a listener when an earlier one cancelled the event. Plugins can add, replace and delete any registry entry in `Config.Setup`. World packets go
   through a handler table plugins can replace or wrap, per packet or per system (movement so far),
   on the player's region tick. Every set of item slots is an `Inventory` (a player's inventory, armour,
   offhand, UI slots and ender chest, chests, shulker boxes, hoppers, dispensers, droppers, crafters and

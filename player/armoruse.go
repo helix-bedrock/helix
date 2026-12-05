@@ -10,8 +10,8 @@ type ArmorEquipEvent struct {
 }
 
 // OnArmorEquip listens to players putting armour on by using it.
-func OnArmorEquip(s *Setup, fn func(e *ArmorEquipEvent), p Priority) error {
-	return addListener(s, &s.h.game.armorEquipEv, fn, p)
+func OnArmorEquip(s *Setup, fn func(e *ArmorEquipEvent), p Priority, opts ...ListenOption) error {
+	return addListener(s, &s.h.game.armorEquipEv, fn, p, opts...)
 }
 
 // EquipArmorFunc puts on the armour the player holds; false if held is not armour, or

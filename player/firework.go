@@ -144,8 +144,8 @@ type FireworkEvent struct {
 }
 
 // OnFirework listens to firework rockets exploding.
-func OnFirework(s *Setup, fn func(e *FireworkEvent), p Priority) error {
-	return addListener(s, &s.h.game.fireworkEv, fn, p)
+func OnFirework(s *Setup, fn func(e *FireworkEvent), p Priority, opts ...ListenOption) error {
+	return addListener(s, &s.h.game.fireworkEv, fn, p, opts...)
 }
 
 // fireworksTag is the Fireworks compound of an item's tag.

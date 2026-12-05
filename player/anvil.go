@@ -161,8 +161,8 @@ type AnvilEvent struct {
 }
 
 // OnAnvil listens to players using anvils.
-func OnAnvil(s *Setup, fn func(e *AnvilEvent), p Priority) error {
-	return addListener(s, &s.h.game.anvilEv, fn, p)
+func OnAnvil(s *Setup, fn func(e *AnvilEvent), p Priority, opts ...ListenOption) error {
+	return addListener(s, &s.h.game.anvilEv, fn, p, opts...)
 }
 
 // GrindstoneResult is what a grindstone makes.
@@ -183,8 +183,8 @@ type GrindstoneEvent struct {
 }
 
 // OnGrindstone listens to players using grindstones.
-func OnGrindstone(s *Setup, fn func(e *GrindstoneEvent), p Priority) error {
-	return addListener(s, &s.h.game.grindstoneEv, fn, p)
+func OnGrindstone(s *Setup, fn func(e *GrindstoneEvent), p Priority, opts ...ListenOption) error {
+	return addListener(s, &s.h.game.grindstoneEv, fn, p, opts...)
 }
 
 // useAnvil is what clicking an anvil does.

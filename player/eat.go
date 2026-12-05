@@ -82,13 +82,13 @@ type ItemEatEvent struct {
 }
 
 // OnItemUse listens to players using items in the air.
-func OnItemUse(s *Setup, fn func(e *ItemUseEvent), p Priority) error {
-	return addListener(s, &s.h.game.itemUseEv, fn, p)
+func OnItemUse(s *Setup, fn func(e *ItemUseEvent), p Priority, opts ...ListenOption) error {
+	return addListener(s, &s.h.game.itemUseEv, fn, p, opts...)
 }
 
 // OnItemEat listens to players finishing a food.
-func OnItemEat(s *Setup, fn func(e *ItemEatEvent), p Priority) error {
-	return addListener(s, &s.h.game.itemEatEv, fn, p)
+func OnItemEat(s *Setup, fn func(e *ItemEatEvent), p Priority, opts ...ListenOption) error {
+	return addListener(s, &s.h.game.itemEatEv, fn, p, opts...)
 }
 
 // UseItemFunc is the player clicking the air with held; false if nothing happened.

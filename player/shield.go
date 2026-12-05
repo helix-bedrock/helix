@@ -60,8 +60,8 @@ type PlayerBlockEvent struct {
 }
 
 // OnPlayerBlock listens to players blocking with a shield.
-func OnPlayerBlock(s *Setup, fn func(e *PlayerBlockEvent), p Priority) error {
-	return addListener(s, &s.h.game.blockEv, fn, p)
+func OnPlayerBlock(s *Setup, fn func(e *PlayerBlockEvent), p Priority, opts ...ListenOption) error {
+	return addListener(s, &s.h.game.blockEv, fn, p, opts...)
 }
 
 // ShieldUpFunc reports whether the player is holding its shield up.

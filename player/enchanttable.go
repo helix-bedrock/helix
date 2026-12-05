@@ -141,8 +141,8 @@ type EnchantOptionsEvent struct {
 }
 
 // OnEnchantOptions listens to a table's options being worked out.
-func OnEnchantOptions(s *Setup, fn func(e *EnchantOptionsEvent), p Priority) error {
-	return addListener(s, &s.h.game.enchantOptionsEv, fn, p)
+func OnEnchantOptions(s *Setup, fn func(e *EnchantOptionsEvent), p Priority, opts ...ListenOption) error {
+	return addListener(s, &s.h.game.enchantOptionsEv, fn, p, opts...)
 }
 
 // EnchantEvent fires when a player picks an option that passed BDS's checks. Cancel
@@ -159,8 +159,8 @@ type EnchantEvent struct {
 }
 
 // OnEnchant listens to players enchanting.
-func OnEnchant(s *Setup, fn func(e *EnchantEvent), p Priority) error {
-	return addListener(s, &s.h.game.enchantEv, fn, p)
+func OnEnchant(s *Setup, fn func(e *EnchantEvent), p Priority, opts ...ListenOption) error {
+	return addListener(s, &s.h.game.enchantEv, fn, p, opts...)
 }
 
 // enchantState is the player's enchanting table: BDS's seed, which the options come from

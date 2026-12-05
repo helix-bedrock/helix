@@ -339,13 +339,13 @@ type FurnaceSmeltEvent struct {
 }
 
 // OnFurnaceBurn listens to furnaces burning fuel.
-func OnFurnaceBurn(s *Setup, fn func(e *FurnaceBurnEvent), p Priority) error {
-	return addListener(s, &s.h.game.furnaceBurnEv, fn, p)
+func OnFurnaceBurn(s *Setup, fn func(e *FurnaceBurnEvent), p Priority, opts ...ListenOption) error {
+	return addListener(s, &s.h.game.furnaceBurnEv, fn, p, opts...)
 }
 
 // OnFurnaceSmelt listens to furnaces smelting items.
-func OnFurnaceSmelt(s *Setup, fn func(e *FurnaceSmeltEvent), p Priority) error {
-	return addListener(s, &s.h.game.furnaceSmeltEv, fn, p)
+func OnFurnaceSmelt(s *Setup, fn func(e *FurnaceSmeltEvent), p Priority, opts ...ListenOption) error {
+	return addListener(s, &s.h.game.furnaceSmeltEv, fn, p, opts...)
 }
 
 // furnaceSystems returns the furnace systems, BDS's where none are set.

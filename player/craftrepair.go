@@ -33,8 +33,8 @@ type CraftRepairEvent struct {
 }
 
 // OnCraftRepair listens to players repairing items in a crafting grid.
-func OnCraftRepair(s *Setup, fn func(e *CraftRepairEvent), p Priority) error {
-	return addListener(s, &s.h.game.craftRepairEv, fn, p)
+func OnCraftRepair(s *Setup, fn func(e *CraftRepairEvent), p Priority, opts ...ListenOption) error {
+	return addListener(s, &s.h.game.craftRepairEv, fn, p, opts...)
 }
 
 // repairPair finds the two items of a grid as BDS's matches does: exactly two, of one

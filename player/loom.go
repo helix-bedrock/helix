@@ -39,8 +39,8 @@ type LoomEvent struct {
 }
 
 // OnLoom listens to players using looms.
-func OnLoom(s *Setup, fn func(e *LoomEvent), p Priority) error {
-	return addListener(s, &s.h.game.loomEv, fn, p)
+func OnLoom(s *Setup, fn func(e *LoomEvent), p Priority, opts ...ListenOption) error {
+	return addListener(s, &s.h.game.loomEv, fn, p, opts...)
 }
 
 // useLoom is what clicking a loom does.

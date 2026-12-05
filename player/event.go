@@ -38,11 +38,36 @@ func (c *Cancellable) Uncancel() { c.cancelled = false }
 // Cancelled reports whether the event was cancelled.
 func (c *Cancellable) Cancelled() bool { return c.cancelled }
 
+// ListenOption changes how a listener is called. Options are given when the listener is
+// registered (player.OnBlockBreak(s, fn, player.Normal, player.IgnoreCancelled())), so new
+// ones can be added later without changing any registration.
+type ListenOption func(o *listenOptions)
+
+// listenOptions are what the options of one listener set.
+type listenOptions struct {
+	ignoreCancelled bool
+}
+
+// IgnoreCancelled skips the listener when an earlier one cancelled the event, so it need
+// not check. It does nothing for events that cannot be cancelled. A later listener that
+// uncancels the event is still called.
+func IgnoreCancelled() ListenOption {
+	return func(o *listenOptions) { o.ignoreCancelled = true }
+}
+
 // listener is one registered listener of an event of type E.
 type listener[E any] struct {
 	owner    *plugin.Owner
 	priority Priority
 	fn       func(e *E)
+	listenOptions
+}
+
+// cancelled reports whether e is a cancellable event that was cancelled. A pointer goes
+// into the interface, so the check allocates nothing.
+func cancelled[E any](e *E) bool {
+	c, ok := any(e).(interface{ Cancelled() bool })
+	return ok && c.Cancelled()
 }
 
 // listeners are an event's listeners. Firing runs on the caller's goroutine
@@ -65,12 +90,18 @@ type listenerSet[E any] struct {
 }
 
 // add registers fn.
-func (l *listeners[E]) add(owner *plugin.Owner, p Priority, fn func(e *E)) {
+func (l *listeners[E]) add(owner *plugin.Owner, p Priority, fn func(e *E), opts ...ListenOption) {
 	if l.set == nil {
 		l.set = &listenerSet[E]{}
 		l.set.boxes.New = func() any { return new(E) }
 	}
-	l.set.all = append(l.set.all, listener[E]{owner: owner, priority: p, fn: fn})
+	li := listener[E]{owner: owner, priority: p, fn: fn}
+	for _, o := range opts {
+		if o != nil {
+			o(&li.listenOptions)
+		}
+	}
+	l.set.all = append(l.set.all, li)
 }
 
 // refresher is an event's listeners of any type.
@@ -155,6 +186,9 @@ func runListeners[E any](live []listener[E], first int, e *E) (next int) {
 		}
 	}()
 	for next = first; next < len(live); next++ {
+		if live[next].ignoreCancelled && cancelled(e) {
+			continue
+		}
 		live[next].fn(e)
 	}
 	return next
@@ -170,6 +204,9 @@ func runTimed[E any](live []listener[E], first int, e *E) (next int) {
 	}()
 	start := time.Now()
 	for next = first; next < len(live); next++ {
+		if live[next].ignoreCancelled && cancelled(e) {
+			continue
+		}
 		live[next].fn(e)
 		end := time.Now()
 		live[next].owner.Spent(end.Sub(start), plugin.SampleEvery)

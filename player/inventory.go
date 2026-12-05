@@ -113,8 +113,8 @@ type InventoryViewEvent struct {
 }
 
 // OnInventoryView listens to items being shown to players, every inventory's.
-func OnInventoryView(s *Setup, fn func(e *InventoryViewEvent), p Priority) error {
-	return addListener(s, &s.h.game.inventoryViewEv, fn, p)
+func OnInventoryView(s *Setup, fn func(e *InventoryViewEvent), p Priority, opts ...ListenOption) error {
+	return addListener(s, &s.h.game.inventoryViewEv, fn, p, opts...)
 }
 
 // Kind returns what the inventory belongs to.

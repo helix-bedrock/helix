@@ -97,8 +97,8 @@ type BlockFallEvent struct {
 }
 
 // OnBlockFall listens to blocks starting to fall.
-func OnBlockFall(s *Setup, fn func(e *BlockFallEvent), p Priority) error {
-	return addListener(s, &s.h.game.blockFallEv, fn, p)
+func OnBlockFall(s *Setup, fn func(e *BlockFallEvent), p Priority, opts ...ListenOption) error {
+	return addListener(s, &s.h.game.blockFallEv, fn, p, opts...)
 }
 
 // StartFalling turns block at pos into a falling block, as BDS's startFalling: the entity in

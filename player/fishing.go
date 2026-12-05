@@ -183,8 +183,8 @@ type FishCatchEvent struct {
 }
 
 // OnFishCatch adds a listener for catches.
-func OnFishCatch(s *Setup, fn func(e *FishCatchEvent), p Priority) error {
-	return addListener(s, &s.h.game.fishCatchEv, fn, p)
+func OnFishCatch(s *Setup, fn func(e *FishCatchEvent), p Priority, opts ...ListenOption) error {
+	return addListener(s, &s.h.game.fishCatchEv, fn, p, opts...)
 }
 
 // useFishingRod matches BDS: with a hook out it reels in and the rod wears by

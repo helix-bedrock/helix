@@ -230,8 +230,8 @@ type BrewEvent struct {
 }
 
 // OnBrew listens to brewing stands finishing brews.
-func OnBrew(s *Setup, fn func(e *BrewEvent), p Priority) error {
-	return addListener(s, &s.h.game.brewEv, fn, p)
+func OnBrew(s *Setup, fn func(e *BrewEvent), p Priority, opts ...ListenOption) error {
+	return addListener(s, &s.h.game.brewEv, fn, p, opts...)
 }
 
 // canBrew is BDS's canBrew: an ingredient, fuel left, and a bottle with a mix for it.

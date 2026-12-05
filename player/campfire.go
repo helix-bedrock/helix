@@ -232,8 +232,8 @@ type CampfireCookEvent struct {
 }
 
 // OnCampfireCook listens to campfires cooking items.
-func OnCampfireCook(s *Setup, fn func(e *CampfireCookEvent), p Priority) error {
-	return addListener(s, &s.h.game.campfireCookEv, fn, p)
+func OnCampfireCook(s *Setup, fn func(e *CampfireCookEvent), p Priority, opts ...ListenOption) error {
+	return addListener(s, &s.h.game.campfireCookEv, fn, p, opts...)
 }
 
 // cook is BDS's cooking of one slot: the result drops at the middle of the block, unmoving,

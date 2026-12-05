@@ -33,8 +33,8 @@ type PlayerTotemEvent struct {
 }
 
 // OnPlayerTotem listens to totems saving players.
-func OnPlayerTotem(s *Setup, fn func(e *PlayerTotemEvent), p Priority) error {
-	return addListener(s, &s.h.game.totemEv, fn, p)
+func OnPlayerTotem(s *Setup, fn func(e *PlayerTotemEvent), p Priority, opts ...ListenOption) error {
+	return addListener(s, &s.h.game.totemEv, fn, p, opts...)
 }
 
 // TotemFunc saves a player a hit would kill; false if it dies. The player's health is

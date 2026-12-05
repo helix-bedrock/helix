@@ -86,13 +86,13 @@ type ContainerCloseEvent struct {
 }
 
 // OnContainerOpen listens to players opening containers.
-func OnContainerOpen(s *Setup, fn func(e *ContainerOpenEvent), p Priority) error {
-	return addListener(s, &s.h.game.containerOpenEv, fn, p)
+func OnContainerOpen(s *Setup, fn func(e *ContainerOpenEvent), p Priority, opts ...ListenOption) error {
+	return addListener(s, &s.h.game.containerOpenEv, fn, p, opts...)
 }
 
 // OnContainerClose listens to players' windows closing.
-func OnContainerClose(s *Setup, fn func(e *ContainerCloseEvent), p Priority) error {
-	return addListener(s, &s.h.game.containerCloseEv, fn, p)
+func OnContainerClose(s *Setup, fn func(e *ContainerCloseEvent), p Priority, opts ...ListenOption) error {
+	return addListener(s, &s.h.game.containerCloseEv, fn, p, opts...)
 }
 
 // windowOpening is a window about to open.
@@ -331,8 +331,8 @@ func (e *ContainerItemEvent) SetInventoryItem(slot int, s ItemStack) bool {
 }
 
 // OnContainerItem listens to players' requests before they change a container's slots.
-func OnContainerItem(s *Setup, fn func(e *ContainerItemEvent), p Priority) error {
-	return addListener(s, &s.h.game.containerItemEv, fn, p)
+func OnContainerItem(s *Setup, fn func(e *ContainerItemEvent), p Priority, opts ...ListenOption) error {
+	return addListener(s, &s.h.game.containerItemEv, fn, p, opts...)
 }
 
 // OpenContainer opens the window of a chest, ender chest, shulker box, hopper,

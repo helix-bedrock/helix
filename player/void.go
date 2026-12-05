@@ -36,8 +36,8 @@ type VoidEvent struct {
 }
 
 // OnVoid listens to entities in the void.
-func OnVoid(s *Setup, fn func(e *VoidEvent), p Priority) error {
-	return addListener(s, &s.h.game.voidEv, fn, p)
+func OnVoid(s *Setup, fn func(e *VoidEvent), p Priority, opts ...ListenOption) error {
+	return addListener(s, &s.h.game.voidEv, fn, p, opts...)
 }
 
 // vanillaOutOfWorld is BDS's check: the entity's position (a player's eyes, as BDS keeps it)

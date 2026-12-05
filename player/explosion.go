@@ -186,8 +186,8 @@ type ExplosionHitEvent struct {
 }
 
 // OnExplosionHit listens to explosions reaching entities.
-func OnExplosionHit(s *Setup, fn func(e *ExplosionHitEvent), p Priority) error {
-	return addListener(s, &s.h.game.explosionHitEv, fn, p)
+func OnExplosionHit(s *Setup, fn func(e *ExplosionHitEvent), p Priority, opts ...ListenOption) error {
+	return addListener(s, &s.h.game.explosionHitEv, fn, p, opts...)
 }
 
 // ExplosionStartEvent fires before an explosion does anything at all: before its rays,
@@ -201,13 +201,13 @@ type ExplosionStartEvent struct {
 }
 
 // OnExplosionStart listens to explosions about to start.
-func OnExplosionStart(s *Setup, fn func(e *ExplosionStartEvent), p Priority) error {
-	return addListener(s, &s.h.game.explosionStartEv, fn, p)
+func OnExplosionStart(s *Setup, fn func(e *ExplosionStartEvent), p Priority, opts ...ListenOption) error {
+	return addListener(s, &s.h.game.explosionStartEv, fn, p, opts...)
 }
 
 // OnExplosion listens to explosions.
-func OnExplosion(s *Setup, fn func(e *ExplosionEvent), p Priority) error {
-	return addListener(s, &s.h.game.explosionEv, fn, p)
+func OnExplosion(s *Setup, fn func(e *ExplosionEvent), p Priority, opts ...ListenOption) error {
+	return addListener(s, &s.h.game.explosionEv, fn, p, opts...)
 }
 
 // Exploded is a block type's answer to an explosion taking it (BDS's onExploded), called

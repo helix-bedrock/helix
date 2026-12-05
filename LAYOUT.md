@@ -313,7 +313,11 @@ File-by-file map of the engine. Not loaded into agent context; search it for the
 - `plugin`: an `Owner` per plugin ("minecraft" and "server" too): on or off,
   panics, sampled time; `MeasureAllocs` credits Go's heap profile to plugins.
   `player/event.go` calls only enabled plugins' listeners and allocates nothing
-  (`BenchmarkEventFire`: 50 plugins with 50 listeners each); `player/hook.go`
+  (`BenchmarkEventFire`: 50 plugins with 50 listeners each). Every `On...`
+  registration takes `ListenOption`s after the priority; `IgnoreCancelled()`
+  skips a listener once an earlier one cancelled the event (checked at its
+  turn, so an uncancel brings it back; `player/listenoption_test.go`);
+  `player/hook.go`
   does the same for packet, movement and think handlers.
 - `task`: the plugins' scheduler (`Plugin.Tasks`, `ForPlayer`, `ForRegion`),
   run by the global owner's tick.

@@ -307,8 +307,8 @@ type HitEvent struct {
 }
 
 // OnHit listens to every hit on a player.
-func OnHit(s *Setup, fn func(e *HitEvent), p Priority) error {
-	return addListener(s, &s.h.game.hitEv, fn, p)
+func OnHit(s *Setup, fn func(e *HitEvent), p Priority, opts ...ListenOption) error {
+	return addListener(s, &s.h.game.hitEv, fn, p, opts...)
 }
 
 // TakeHitFunc hurts the player with h; false if it was not hurt.

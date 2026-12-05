@@ -31,8 +31,8 @@ func (e *MoveEvent) Moved() bool { return e.From != e.To }
 func (e *MoveEvent) ChangesBlock() bool { return vecPos(e.From) != vecPos(e.To) }
 
 // OnMove listens to players moving and looking around.
-func OnMove(s *Setup, fn func(e *MoveEvent), p Priority) error {
-	return addListener(s, &s.h.game.moveEv, fn, p)
+func OnMove(s *Setup, fn func(e *MoveEvent), p Priority, opts ...ListenOption) error {
+	return addListener(s, &s.h.game.moveEv, fn, p, opts...)
 }
 
 // fireMove tells the listeners of a movement the client made, which it changes as they say.
@@ -91,8 +91,8 @@ type MoveFlagEvent struct {
 
 // OnMoveFlag listens to players starting and stopping sneaking, sprinting, swimming and
 // crawling.
-func OnMoveFlag(s *Setup, fn func(e *MoveFlagEvent), p Priority) error {
-	return addListener(s, &s.h.game.moveFlagEv, fn, p)
+func OnMoveFlag(s *Setup, fn func(e *MoveFlagEvent), p Priority, opts ...ListenOption) error {
+	return addListener(s, &s.h.game.moveFlagEv, fn, p, opts...)
 }
 
 // askMoving puts the player in or out of movement state f if its listeners let it.
@@ -118,8 +118,8 @@ type JumpEvent struct {
 }
 
 // OnJump listens to players jumping.
-func OnJump(s *Setup, fn func(e *JumpEvent), p Priority) error {
-	return addListener(s, &s.h.game.jumpEv, fn, p)
+func OnJump(s *Setup, fn func(e *JumpEvent), p Priority, opts ...ListenOption) error {
+	return addListener(s, &s.h.game.jumpEv, fn, p, opts...)
 }
 
 // FlyEvent is a player about to start or stop flying as in creative, as its client asks and
@@ -132,8 +132,8 @@ type FlyEvent struct {
 }
 
 // OnFly listens to players starting and stopping flying.
-func OnFly(s *Setup, fn func(e *FlyEvent), p Priority) error {
-	return addListener(s, &s.h.game.flyEv, fn, p)
+func OnFly(s *Setup, fn func(e *FlyEvent), p Priority, opts ...ListenOption) error {
+	return addListener(s, &s.h.game.flyEv, fn, p, opts...)
 }
 
 // askFlying starts or stops the player's flying if its listeners let it.
@@ -165,6 +165,6 @@ type TeleportEvent struct {
 }
 
 // OnTeleport listens to players being teleported.
-func OnTeleport(s *Setup, fn func(e *TeleportEvent), p Priority) error {
-	return addListener(s, &s.h.game.teleportEv, fn, p)
+func OnTeleport(s *Setup, fn func(e *TeleportEvent), p Priority, opts ...ListenOption) error {
+	return addListener(s, &s.h.game.teleportEv, fn, p, opts...)
 }
