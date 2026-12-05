@@ -73,8 +73,10 @@ type Mob struct {
 	entity *world.Entity
 	// portal is the mob's portal cooldown and arrival (mobportal.go).
 	portal mobPortal
-	m      *mob.Mob
-	moves  actorMoves
+	// holdRemoval is the ticks a despawn still waits for the client to see a property change.
+	holdRemoval int
+	m           *mob.Mob
+	moves       actorMoves
 	// effectTable is the effects the mob's were last matched with (effectsRedefined).
 	effectTable *map[int32]*Effect
 	// hazards are the hazard blocks its box touched when it thought (thinkHazards).
@@ -356,6 +358,11 @@ func (m *Mob) apply(e *world.Entity) {
 	if m.m.Dead() {
 		// A death that skipped hurt (health set to 0) drops the inventory here; it runs once.
 		m.dropInventoryOnDeath(e.Region())
+	}
+	if m.holdRemoval > 0 {
+		if m.holdRemoval--; m.ended && !m.m.Dead() {
+			return
+		}
 	}
 	if m.ended {
 		// A despawned mob (a creeper that blew up) leaves no experience, as in BDS.

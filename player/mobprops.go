@@ -108,6 +108,9 @@ func (m *Mob) spawnProperties() protocol.EntityProperties {
 	return m.entityProperties()
 }
 
+// propertyHoldTicks is how long a despawning mob stays after a property change was sent.
+const propertyHoldTicks = 3
+
 // syncProperties sends the mob's property values when any changed. Runs: the mob's apply,
 // each tick; it allocates only when something changed.
 func (m *Mob) syncProperties() {
@@ -116,6 +119,9 @@ func (m *Mob) syncProperties() {
 		return
 	}
 	m.sentProps = append(m.sentProps[:0], vals...)
+	// A mob that leaves right after a property changed (a creaking set to crumbling, then
+	// despawned) stays a moment, so the client sees the change and plays what it shows for it.
+	m.holdRemoval = propertyHoldTicks
 	m.entity.Send(&packet.SetActorData{EntityRuntimeID: m.entity.RuntimeID(), EntityMetadata: protocol.EntityMetadata{}, EntityProperties: m.entityProperties()})
 }
 
