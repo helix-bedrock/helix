@@ -316,3 +316,26 @@ func (p *Player) Kick(message string) {
 func (p *Player) Transfer(address string, port uint16) bool {
 	return p.sendNow(&packet.Transfer{Address: address, Port: port})
 }
+
+// SpawnParticle shows the particle effect name (a particle package name, or a resource
+// pack's) at pos to this player alone. Runs: anywhere.
+func (p *Player) SpawnParticle(name string, pos mgl32.Vec3) {
+	p.send(world.ParticlePacket(p.particleDim(), name, pos))
+}
+
+// SpawnParticles shows this player alone count of the particle effect name around pos, each
+// moved by up to spread on every axis, either way, by chance. Runs: anywhere.
+func (p *Player) SpawnParticles(name string, pos mgl32.Vec3, count int, spread mgl32.Vec3) {
+	d := p.particleDim()
+	for range count {
+		p.send(world.ParticlePacket(d, name, pos.Add(world.SpreadOffset(spread))))
+	}
+}
+
+// particleDim is the dimension the player was in at the end of its last tick.
+func (p *Player) particleDim() *world.Dimension {
+	if r := p.State().Region; r != nil {
+		return r.Dimension()
+	}
+	return nil
+}

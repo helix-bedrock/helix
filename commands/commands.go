@@ -28,6 +28,7 @@ var all = []command.Spec{
 	msgSpec,
 	difficultySpec,
 	timeSpec,
+	particleCmd,
 }
 
 // Register puts every built-in command on a Setup.

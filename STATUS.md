@@ -123,6 +123,7 @@ Redstone basically fully works in game, but it was written from BDS's code and i
 it is not yet compared with BDS side by side, so timing, big circuits and edge cases are unproven.
 
 ## Commands
+- 🧪 `/particle`: BDS's syntax and answer
 
 - 🧪 Command system (`command` package): commands as Go structs or built in code, no namespace prefix
 - 🧪 Suggestions as the client shows BDS's: enums, live (soft) enums, per-player lists, items and blocks
@@ -204,6 +205,13 @@ commits.
   (`SetAllowFlight`, `SetFlying`, `SetFlySpeed`), movement speed (saved), maximum health, absorption,
   total experience, what its client said at login (ping, language, device, version, protocol,
   address), `Kick` with a message and `Transfer` to another server (`sim/playerdata_test.go`).
+- **Particles (tested with bots, not in game):** `Region.SpawnParticle` shows a particle effect to
+  every player whose client has the chunk, `SpawnParticles` a burst of them within a spread, and
+  `Player.SpawnParticle` and `SpawnParticles` show them to one player alone. The `particle` package
+  names the 192 vanilla effects, generated from Mojang's bedrock-samples 1.26.60.5. `/particle
+  <effect> [position]` is BDS's: game directors, any name, answered with BDS's
+  commands.spawnParticleEmitter.success (`sim/particle_test.go`). Jukebox and note block particles
+  now name their dimension, so they show in the nether and the end too.
 - **Inventory:** items are loaded from and saved in BDS's format. Pick block works as BDS does (not yet tested in game; a block's data on the item is not built). Every inventory change the client
   asks for is checked as BDS checks it (stack network IDs, counts, stack sizes, armour slots and
   offhand items as BDS lists them, creative-only destroy and creative items) before it happens.

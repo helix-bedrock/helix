@@ -995,8 +995,7 @@ func (s *Host) SetBlock(r *world.Region, p behavior.Pos, b behavior.PlacedBlock,
 
 // Particle spawns a named particle effect for the players near it.
 func (s *Host) Particle(r *world.Region, name string, p behavior.Vec3) {
-	pos := mglVec(p)
-	r.Broadcast(world.BlockAt(pos), &packet.SpawnParticleEffect{Dimension: byte(s.dimensionID(r.Dimension())), EntityUniqueID: -1, Position: pos, ParticleName: name}, nil) //nolint:gosec // dimension IDs fit a byte
+	r.SpawnParticle(name, mglVec(p))
 }
 
 // --- players as the mob runtime sees them ---

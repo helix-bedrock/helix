@@ -7,6 +7,7 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix-data/data"
+	"github.com/helix-bedrock/helix/particle"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
@@ -339,11 +340,8 @@ const (
 	noteFixed      = 9
 )
 
-// What a note block shows, and how far up the block.
-const (
-	noteParticle       = "minecraft:note_particle"
-	noteParticleHeight = 1.2
-)
+// noteParticleHeight is how far up the block a note block's particle shows.
+const noteParticleHeight = 1.2
 
 // instrumentNone says a block lets no note block play under it.
 const instrumentNone = 0xff
@@ -451,11 +449,7 @@ func (t *Ticker) playNote(r *world.Region, pos cube.Pos, note uint8) {
 		ExtraData: int32(instrument)<<8 | pitch,
 	}, nil)
 	if instrument <= noteMaxPitched {
-		r.Broadcast(pos, &packet.SpawnParticleEffect{
-			EntityUniqueID: -1,
-			Position:       mgl32.Vec3{float32(pos[0]) + 0.5, float32(pos[1]) + noteParticleHeight, float32(pos[2]) + 0.5},
-			ParticleName:   noteParticle,
-		}, nil)
+		r.SpawnParticle(particle.Note, mgl32.Vec3{float32(pos[0]) + 0.5, float32(pos[1]) + noteParticleHeight, float32(pos[2]) + 0.5})
 	}
 }
 

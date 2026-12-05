@@ -2,6 +2,7 @@ package player
 
 import (
 	"github.com/helix-bedrock/helix/liquid"
+	"github.com/helix-bedrock/helix/particle"
 	"github.com/helix-bedrock/helix/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
@@ -194,7 +195,7 @@ func (p *Player) pourLiquid(r *world.Region, clicked cube.Pos, face int32, liq b
 	tp := blocks.Properties(target)
 	if liq.kind == liquid.Water && r.Dimension() == p.s.nether {
 		playSound(r, pos, soundEvent{name: packet.SoundEventFizz, pos: blockCenter(pos), extra: -1}, nil)
-		p.s.Particle(r, waterBoilParticle, vec(blockVec(pos)))
+		r.SpawnParticle(particle.WaterEvaporationBucketEmitter, blockVec(pos))
 		return pos, true, true
 	}
 	layer := uint8(0)
@@ -213,6 +214,3 @@ func (p *Player) pourLiquid(r *world.Region, clicked cube.Pos, face int32, liq b
 	r.ScheduleTick(pos, block, liquid.TickDelay(liq.kind, false), 0)
 	return pos, false, true
 }
-
-// waterBoilParticle is what water poured in the Nether shows.
-const waterBoilParticle = "minecraft:water_evaporation_bucket_emitter"

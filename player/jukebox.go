@@ -7,6 +7,7 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix-data/data"
+	"github.com/helix-bedrock/helix/particle"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
@@ -30,7 +31,6 @@ const (
 	jukeboxNoteTicks     = 20
 	jukeboxSecondsInTick = 0.05
 	jukeboxNoteHeight    = 1.2
-	jukeboxNoteParticle  = "minecraft:note_particle"
 	// jukeboxExtraReach is added to a player's view radius in blocks to get how far off,
 	// along the ground, BDS lets them hear a song.
 	jukeboxExtraReach = 46
@@ -257,11 +257,7 @@ func (e *jukeboxEntity) TickBlockEntity(r *world.Region, pos cube.Pos) {
 	}
 	if float64(disc.Seconds) >= float64(e.ticks)*jukeboxSecondsInTick {
 		e.updateHearing(r, pos)
-		r.Broadcast(pos, &packet.SpawnParticleEffect{
-			EntityUniqueID: -1,
-			Position:       blockVec(pos).Add(mgl32.Vec3{0.5, jukeboxNoteHeight, 0.5}),
-			ParticleName:   jukeboxNoteParticle,
-		}, nil)
+		r.SpawnParticle(particle.Note, blockVec(pos).Add(mgl32.Vec3{0.5, jukeboxNoteHeight, 0.5}))
 		return
 	}
 	e.finished = true
