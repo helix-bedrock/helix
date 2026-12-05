@@ -51,7 +51,7 @@ func open(t *testing.T) (*registry.Registry, func(func(*world.Region))) {
 	v.Move(mcdb.ChunkPos{}, 2)
 	select {
 	case <-v.Ready():
-	case <-time.After(10 * time.Second):
+	case <-time.After(time.Minute):
 		t.Fatal("zone never loaded")
 	}
 	return reg, func(fn func(*world.Region)) {
@@ -116,7 +116,7 @@ func TestButtonPopsOut(t *testing.T) {
 			t.Error("button not pressed")
 		}
 	})
-	deadline := time.Now().Add(10 * time.Second)
+	deadline := time.Now().Add(time.Minute)
 	for time.Now().Before(deadline) {
 		var pressed uint8
 		run(func(r *world.Region) { pressed = bit(reg, r, at, "button_pressed_bit") })

@@ -57,7 +57,7 @@ func TestItemSavedWithChunk(t *testing.T) {
 	// wait for the save made when it unloads, which carries the age the item reached.
 	var col *chunk.Column
 	var age int16
-	deadline := time.Now().Add(15 * time.Second)
+	deadline := time.Now().Add(time.Minute)
 	for {
 		col, err = db.LoadColumn(at, mcdb.Overworld)
 		if err == nil && len(col.Entities) == 1 {

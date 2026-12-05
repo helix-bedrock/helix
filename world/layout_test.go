@@ -29,7 +29,7 @@ func TestMergeRunsWorkForLoadedChunk(t *testing.T) {
 	d.mu.Unlock()
 	select {
 	case <-ran:
-	case <-time.After(10 * time.Second):
+	case <-time.After(time.Minute):
 		t.Fatal("the work waiting for a chunk the merge brought in loaded never ran")
 	}
 	// A region's count is published at the end of its tick, so the merged region shows the

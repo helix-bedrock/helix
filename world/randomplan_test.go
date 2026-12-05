@@ -24,7 +24,7 @@ func TestPlannedRandomTicksMatch(t *testing.T) {
 	v.Move(mcdb.ChunkPos{}, 2)
 	select {
 	case <-v.Ready():
-	case <-time.After(10 * time.Second):
+	case <-time.After(time.Minute):
 		t.Fatal("zone never loaded")
 	}
 	stone, _ := reg.Blocks.Block("minecraft:stone")

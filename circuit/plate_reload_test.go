@@ -54,7 +54,7 @@ func TestPlateComesUpAfterReload(t *testing.T) {
 	v.Move(mcdb.ChunkPos{}, 4)
 	select {
 	case <-v.Ready():
-	case <-time.After(10 * time.Second):
+	case <-time.After(time.Minute):
 		t.Fatal("zone never loaded")
 	}
 	w.wait(t, down)

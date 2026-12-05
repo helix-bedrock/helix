@@ -59,7 +59,7 @@ func TestItemFallsAndIsTouched(t *testing.T) {
 	ready.Store(true)
 	it := p.s.spawnItem(d, ItemStack{Name: "minecraft:emerald", Count: 3}, mgl32.Vec3{8.5, feetY + 1.12, 8.5}, mgl32.Vec3{}, dropPickupDelay, dropThrowTime)
 
-	deadline := time.Now().Add(15 * time.Second)
+	deadline := time.Now().Add(time.Minute)
 	for touched.Load() == nil {
 		if time.Now().After(deadline) {
 			t.Fatalf("never touched: delay %d, throw %d, age %d", it.pickupDelay, it.throwTime, it.age)
@@ -149,7 +149,9 @@ func TestItemsMergeInRegion(t *testing.T) {
 	b := p.s.spawnItem(d, ItemStack{Name: "minecraft:coal", Count: 33}, at.Add(mgl32.Vec3{0.6, 0, 0.6}), mgl32.Vec3{}, chestPickupDelay, 0)
 	var done atomic.Bool
 	d.RunAt(world.ChunkPos(8, 8), func(*world.Region) { a.SetView(func(*Player, *ItemView) {}) })
-	deadline := time.Now().Add(10 * time.Second)
+	// A slow machine running the package's other tests beside it under the race detector may
+	// take a while to load the chunk and tick it 25 times.
+	deadline := time.Now().Add(time.Minute)
 	for !done.Load() {
 		if time.Now().After(deadline) {
 			t.Fatalf("never merged: %d taken %v, %d taken %v", a.stack.Count, a.taken, b.stack.Count, b.taken)

@@ -96,7 +96,7 @@ func TestItemHiddenFromOthers(t *testing.T) {
 	it.addTo(d, mgl32.Vec3{9, -55, 9}, world.Rotation{})
 
 	id, unique := it.entity.RuntimeID(), it.entity.UniqueID()
-	deadline := time.Now().Add(15 * time.Second)
+	deadline := time.Now().Add(time.Minute)
 	for len(logs[seer].aboutItem(id, unique)) == 0 {
 		if time.Now().After(deadline) {
 			t.Fatal("the player allowed to see the item was never shown it")

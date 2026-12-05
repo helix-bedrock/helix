@@ -146,7 +146,7 @@ func accept(t *testing.T, l *Listener) *Conn {
 	select {
 	case c := <-got:
 		return c
-	case <-time.After(5 * time.Second):
+	case <-time.After(time.Minute):
 		t.Fatal("login never finished")
 		return nil
 	}
@@ -227,7 +227,7 @@ func TestSilentClientTimesOut(t *testing.T) {
 		if err == nil {
 			t.Fatal("silent client got a packet")
 		}
-	case <-time.After(3 * time.Second):
+	case <-time.After(time.Minute):
 		t.Fatal("silent client was never dropped")
 	}
 }

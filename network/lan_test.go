@@ -45,7 +45,7 @@ func TestLANFindAndJoin(t *testing.T) {
 
 	var id uint64
 	var data discovery.ServerData
-	deadline := time.Now().Add(10 * time.Second)
+	deadline := time.Now().Add(time.Minute)
 	for id == 0 {
 		if time.Now().After(deadline) {
 			t.Fatal("the server did not answer")

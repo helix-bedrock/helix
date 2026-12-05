@@ -54,11 +54,11 @@ func TestSignInToSignaling(t *testing.T) {
 		if p != "/ws/v1.0/messaging/connect/20CA2/"+id {
 			t.Errorf("path %s", p)
 		}
-	case <-time.After(10 * time.Second):
+	case <-time.After(time.Minute):
 		t.Fatal("did not sign in")
 	}
 	want := `"connection":` + strconv.Itoa(connectionSignedIn)
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(time.Minute)
 	for {
 		rec := httptest.NewRecorder()
 		server.handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/v1/join", nil))

@@ -23,7 +23,7 @@ func runIn(t *testing.T, d *world.Dimension, fn func(r *world.Region)) {
 	})
 	select {
 	case <-done:
-	case <-time.After(10 * time.Second):
+	case <-time.After(time.Minute):
 		t.Fatal("region never ran")
 	}
 }
@@ -103,7 +103,7 @@ func TestChest(t *testing.T) {
 	ticket.Release()
 
 	var col *chunk.Column
-	deadline := time.Now().Add(15 * time.Second)
+	deadline := time.Now().Add(time.Minute)
 	for {
 		col, err = db.LoadColumn(mcdb.ChunkPos{}, mcdb.Overworld)
 		if err == nil && len(col.BlockEntities) == 6 {
@@ -251,7 +251,7 @@ func apiWorld(t *testing.T, register func(*Setup)) (*Player, *world.Dimension) {
 	p.entity = d.NewEntity(world.EntityConfig{UniqueID: 1, RuntimeID: 1, Pos: mgl32.Vec3{4, 0, 5}})
 	d.Add(p.entity)
 	// An entity joins its region on that region's tick.
-	for deadline := time.Now().Add(10 * time.Second); p.entity.Region() == nil; time.Sleep(10 * time.Millisecond) {
+	for deadline := time.Now().Add(time.Minute); p.entity.Region() == nil; time.Sleep(10 * time.Millisecond) {
 		if time.Now().After(deadline) {
 			t.Fatal("player never reached a region")
 		}

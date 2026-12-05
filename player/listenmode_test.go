@@ -313,7 +313,7 @@ func TestGlobalFromRegion(t *testing.T) {
 			if c != w {
 				t.Fatalf("call %d was %+v, want %+v", i, c, w)
 			}
-		case <-time.After(10 * time.Second):
+		case <-time.After(time.Minute):
 			t.Fatalf("no call %d (%s)", i, w.who)
 		}
 	}

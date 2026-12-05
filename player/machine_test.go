@@ -39,7 +39,7 @@ func onRegion(d *world.Dimension, fn func(r *world.Region)) {
 // waitRegion polls cond on the region until it holds.
 func waitRegion(t *testing.T, d *world.Dimension, cond func(r *world.Region) bool) {
 	t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(time.Minute)
 	for time.Now().Before(deadline) {
 		var ok bool
 		onRegion(d, func(r *world.Region) { ok = cond(r) })

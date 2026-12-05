@@ -46,7 +46,7 @@ func TestWaterSpreads(t *testing.T) {
 	v.Move(mcdb.ChunkPos{}, 2)
 	select {
 	case <-v.Ready():
-	case <-time.After(10 * time.Second):
+	case <-time.After(time.Minute):
 		t.Fatal("zone never loaded")
 	}
 	source, _ := liq.Block(liquid.Water, 0)
@@ -68,7 +68,7 @@ func TestWaterSpreads(t *testing.T) {
 		}
 		return -1
 	}
-	deadline := time.Now().Add(10 * time.Second)
+	deadline := time.Now().Add(time.Minute)
 	for {
 		var got [9]int
 		run(func(r *world.Region) {

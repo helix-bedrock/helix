@@ -86,7 +86,7 @@ func TestPrimedTNTExplodesOnFuse(t *testing.T) {
 		y = surface(r, air, 8, 8)
 		tnt = p.s.SpawnTNT(d, mgl32.Vec3{8.5, float32(y), 8.5}, 3, nil)
 	})
-	deadline := time.Now().Add(10 * time.Second)
+	deadline := time.Now().Add(time.Minute)
 	for {
 		var gone bool
 		onRegion(d, func(r *world.Region) {

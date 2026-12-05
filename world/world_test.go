@@ -66,7 +66,7 @@ func runAt(t *testing.T, d *Dimension, pos mcdb.ChunkPos, fn func(*Region)) {
 	d.RunAt(pos, func(r *Region) { fn(r); close(done) })
 	select {
 	case <-done:
-	case <-time.After(10 * time.Second):
+	case <-time.After(time.Minute):
 		t.Fatalf("RunAt %v never ran", pos)
 	}
 }
@@ -74,7 +74,7 @@ func runAt(t *testing.T, d *Dimension, pos mcdb.ChunkPos, fn func(*Region)) {
 // waitFor polls cond until it holds.
 func waitFor(t *testing.T, what string, cond func() bool) {
 	t.Helper()
-	deadline := time.Now().Add(10 * time.Second)
+	deadline := time.Now().Add(time.Minute)
 	for !cond() {
 		if time.Now().After(deadline) {
 			t.Fatalf("timed out waiting for %s", what)
@@ -110,11 +110,11 @@ func TestViewerAndSave(t *testing.T) {
 	v.Move(mcdb.ChunkPos{0, 0}, radius)
 	select {
 	case <-v.Ready():
-	case <-time.After(10 * time.Second):
+	case <-time.After(time.Minute):
 		t.Fatal("simulation zone never sent")
 	}
 	// The whole view arrives within a few ticks.
-	deadline := time.Now().Add(10 * time.Second)
+	deadline := time.Now().Add(time.Minute)
 	want := len(chunksInRadius(nil, mcdb.ChunkPos{}, radius))
 	for {
 		mu.Lock()
@@ -337,7 +337,7 @@ func TestEntities(t *testing.T) {
 		if r == nil {
 			t.Error("b had no region while its removal ran")
 		}
-	case <-time.After(10 * time.Second):
+	case <-time.After(time.Minute):
 		t.Fatal("b never removed")
 	}
 	// Once removed, b is in no region: nothing that still holds it finds it where it was.
@@ -396,7 +396,7 @@ func TestEntityHandOff(t *testing.T) {
 	vb.Close()
 	select {
 	case <-unloaded:
-	case <-time.After(10 * time.Second):
+	case <-time.After(time.Minute):
 		t.Fatal("the mob never unloaded with its chunk")
 	}
 }

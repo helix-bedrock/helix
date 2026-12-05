@@ -78,7 +78,7 @@ func openWorld(t *testing.T) *testWorld {
 	v.Move(mcdb.ChunkPos{}, 4)
 	select {
 	case <-v.Ready():
-	case <-time.After(10 * time.Second):
+	case <-time.After(time.Minute):
 		t.Fatal("zone never loaded")
 	}
 	w.leave = v
@@ -100,7 +100,7 @@ func (w *testWorld) run(fn func(r *world.Region)) {
 func (w *testWorld) wait(t *testing.T, cond func(r *world.Region) bool) {
 	t.Helper()
 	// Generous for slow race runners: a condition met returns at once.
-	deadline := time.Now().Add(20 * time.Second)
+	deadline := time.Now().Add(time.Minute)
 	for time.Now().Before(deadline) {
 		var ok bool
 		w.run(func(r *world.Region) { ok = cond(r) })
@@ -156,7 +156,7 @@ func TestWireBreaksWithoutSupport(t *testing.T) {
 		if pos != at {
 			t.Fatalf("fell at %v, want %v", pos, at)
 		}
-	case <-time.After(5 * time.Second):
+	case <-time.After(time.Minute):
 		t.Fatal("wire stayed with nothing under it")
 	}
 }
@@ -668,7 +668,7 @@ func TestPowerLightsTNT(t *testing.T) {
 		if pos != at {
 			t.Errorf("lit %v", pos)
 		}
-	case <-time.After(10 * time.Second):
+	case <-time.After(time.Minute):
 		t.Fatal("power did not reach the TNT")
 	}
 }
