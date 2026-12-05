@@ -138,7 +138,7 @@ func (m *Minecart) OutOfWorld(_ *Host, e *world.Entity) {
 }
 
 // OutOfWorld removes the projectile, except a trident with Loyalty, which starts back to its
-// owner as BDS's.
+// owner, as in BDS.
 func (t *Projectile) OutOfWorld(_ *Host, e *world.Entity) {
 	if tr := t.trident; tr != nil && tr.loyalty > 0 && t.owner != nil && !t.owner.dead() {
 		if r := e.Region(); r != nil && t.owner.entity != nil && t.owner.entity.Region() == r {

@@ -6,10 +6,10 @@ import (
 	"github.com/helix-bedrock/world/cube"
 )
 
-// Shears on blocks, from BDS 1.26.60's ShearsItem. Mining speed and wear are mining.go's and
-// durability.go's, cutting trip wire circuit's. The item's use on a block ()
+// Shears on blocks, from BDS 1.26.60. Mining speed and wear are mining.go's and
+// durability.go's, cutting trip wire circuit's. The item's use on a block
 // carves pumpkins. Not done: honeycomb from beehives and bee nests, dispensers
-// shearing (slot 86), and shearing mobs (their minecraft:interact).
+// shearing, and shearing mobs (their minecraft:interact).
 
 // The names and numbers of carving a pumpkin.
 const (

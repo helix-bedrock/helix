@@ -17,10 +17,10 @@ import (
 
 // Monster spawners and spawn eggs, as BDS 1.26.60.
 //
-// The spawner is BDS's BaseMobSpawner (; constructor, tick,
+// The spawner is BDS's BaseMobSpawner (constructor, tick,
 // load, save, delay). Each tick of its chunk:
 //
-//   - Nothing happens unless a player who is not in creative or spectator (Player slot 37,)
+//   - Nothing happens unless a player who is not in creative or spectator
 //     is within RequiredPlayerRange of the block's centre (a negative range
 //     reaches everywhere), measured to the player's position (its eyes, as BDS keeps it),
 //     and the spawner has a mob (EntityIdentifier not empty).
@@ -43,7 +43,7 @@ import (
 // Not done: SpawnPotentials and SpawnData's properties are kept in the save but not used
 // (the spawner always makes EntityIdentifier), the client's spinning (Spin is the client's
 // to draw), the half-block raise on fences, a check BDS makes through a Level shared pointer
-// (ServerLevel slot 118) whose meaning is unknown, and the spot's block test, which BDS
+// whose meaning is unknown, and the spot's block test, which BDS
 // makes from two BlockType property bits Helix does not have: here a spot is free unless
 // its block is solid-blocking.
 

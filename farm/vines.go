@@ -11,25 +11,24 @@ import (
 // Vines, weeping and twisting vines and cave vines, from BDS 1.26.60 (the research note is
 // private):
 //
-//   - VineBlock (vt): its random tick (one in 4; a random face: up grows a
+//   - Vines: the random tick (one in 4; a random face: up grows a
 //     vine above with a random share of its sides that have something to hang on, if fewer
 //     than 5 vines are within 4 blocks across and 1 up or down; a side it does not hang on
 //     spreads there, round a corner or onto the block, with the same count; down, and every
 //     other case, grows or adds sides to the vine below), up, sideways,
 //     down. Its neighbour change keeps only the sides that still hang on
-//     something (: a full block on that side, the vine above hanging on that side),
-//     and with none left its tick breaks it (canSurvive).
-//   - WeepingVinesBlock (vt) and TwistingVinesBlock (vt), the same block
-//     growing down and up: onPlace (age 0 takes a random age below 25), the growth
-//     tick (with air beyond its tip and no tick waiting, a tick one more than a
+//     something (a full block on that side, the vine above hanging on that side),
+//     and with none left its tick breaks it.
+//   - Weeping and twisting vines, the same block growing down and up: placing (age 0
+//     takes a random age below 25), the growth tick (with air beyond its tip and no tick waiting, a tick one more than a
 //     geometric draw of p 0.000102539, kelp's), its tick (broken when it cannot stay,
 //     else up to age 25 a vine one older beyond it), survival (no liquid in the block,
 //     and its own vine or a face that holds things where it hangs from), neighbour change
 //     (its growth tick again when the block it grows into changes), bone meal
 //     (from the tip, one vine and then each next at 0.826 times the odds, while there
 //     is air).
-//   - CaveVinesBlock (vt; cave_vines, cave_vines_body_with_berries,
-//     cave_vines_head_with_berries): onPlace (age 0 takes a random age below 25 plus
+//   - Cave vines (cave_vines, cave_vines_body_with_berries,
+//     cave_vines_head_with_berries): placing (age 0 takes a random age below 25 plus
 //     one below 12, at most 25), its random tick (a vine with berries turns to the
 //     body or head form by whether a cave vine is under it; the tip grows down at odds 0.1 up
 //     to age 25, the new tip with berries at 0.11), bone meal (berries on one without:
@@ -37,7 +36,7 @@ import (
 //   - Shears on the tip of weeping, twisting or cave vines stop it growing: age 25, with the
 //     shear sound (LevelSoundEvent 45; the use handlers).
 //
-// Not ported: VineBlock's last sideways case (a vine with no side, which BDS does not keep),
+// Not ported: the vine's last sideways case (a vine with no side, which BDS does not keep),
 // and cave vines' liquid rule (not read).
 
 // Blocks and states of the vines.

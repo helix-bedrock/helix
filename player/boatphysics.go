@@ -149,7 +149,7 @@ func (b *Boat) plan(r *world.Region, e *world.Entity) thought {
 
 // pushedByPlayers matches BDS 1.26.60 from each player's side
 // against an empty boat: a player whose box, grown by 0.2 on x and z, touches the boat
-// pushes it away along the line between them with the legacy_boat push (),
+// pushes it away along the line between them with the legacy_boat push,
 // min(1, 1/d) * 0.1 * 0.5 over the unit direction, d at least 0.55. A sneaking
 // player does not push, nor one riding, nor the one who just got off it until they part.
 // The push is added to the boat's speed before its own movement; where

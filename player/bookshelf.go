@@ -10,10 +10,9 @@ import (
 	"github.com/helix-bedrock/world/cube"
 )
 
-// Chiseled bookshelves as BDS 1.26.60 (Linux, BDS): ChiseledBookshelfBlock
-// with its use listener, the comparator signal (slot 93,: the last slot used)
-// and the drop on remove (slot 116); ChiseledBookshelfBlockActor (type 51,,
-// saved as "ChiseledBookshelf") with its load, setItem (only items
+// Chiseled bookshelves as BDS 1.26.60 runs them: the block's use, the comparator signal
+// (the last slot used) and the drop on remove; its block entity (type 51, saved as
+// "ChiseledBookshelf") with its load, setting an item (only items
 // tagged minecraft:bookshelf_books, LastInteractedSlot = slot + 1) and the books_stored update
 // (bit i for a book in slot i).
 const (

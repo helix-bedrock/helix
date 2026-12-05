@@ -518,7 +518,7 @@ func (p *Player) Armour() *Inventory { return p.inventories().armour }
 // Offhand returns the player's offhand, one slot.
 func (p *Player) Offhand() *Inventory { return p.inventories().offhand }
 
-// UI returns the player's UI slots: the cursor (slot 0), crafting grids and the inputs of
+// UI returns the player's UI slots: the cursor, crafting grids and the inputs of
 // screens such as an anvil's.
 func (p *Player) UI() *Inventory { return p.inventories().ui }
 

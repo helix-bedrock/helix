@@ -63,7 +63,7 @@ func burstParticle(name string) int32 {
 	return packet.LevelEventParticlesExplosion
 }
 
-// windToggle is a wind burst reaching the block at pos (BDS's BlockType slot 132): doors,
+// windToggle is a wind burst reaching the block at pos, as in BDS: doors,
 // trapdoors, gates, levers and buttons through blockuse (powered doors, trapdoors and
 // gates left alone), bells rung, lit candles and candle cakes put out. Runs: owner of the
 // region.

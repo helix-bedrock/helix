@@ -8,12 +8,11 @@ import (
 	"github.com/helix-bedrock/world/cube"
 )
 
-// Flowers, grass and the other foliage, from BDS 1.26.60's FoliageBlock (vt): when a
-// neighbour changes and the block can no longer stay (canSurvive, slot 976), a tick 1 later
-// destroys it with its drops. What each may stand on (mayPlaceOn, slot
-// 552), read from the code and its lists at runtime:
+// Flowers, grass and the other foliage, from BDS 1.26.60: when a neighbour changes and the
+// block can no longer stay, a tick 1 later destroys it with its drops. What each may stand
+// on, read from the code and its lists at runtime:
 //
-//   - soil: BDS's plant soil list (; dirt, grass, podzol, coarse dirt, mycelium,
+//   - soil: BDS's plant soil list (dirt, grass, podzol, coarse dirt, mycelium,
 //     rooted dirt, moss, pale moss, mud, muddy mangrove roots, farmland). Flowers
 //     too; crimson and warped roots also on soul soil and nylium.
 //   - wither rose: a flower's, or netherrack or soul sand.

@@ -5,10 +5,10 @@ import (
 	"github.com/helix-bedrock/world/cube"
 )
 
-// Sea pickles, from BDS 1.26.60's SeaPickle (vt; the research note is private). Their
+// Sea pickles, from BDS 1.26.60 (the research note is private). Their
 // footing is foliage.go's rule. Their tick (after any neighbour change)
 // breaks them when they cannot stay, else sets dead_bit by whether water is in the
-// block, as onPlace does. Bone meal (canBeFertilized, onFertilized) works
+// block, as placing does. Bone meal works
 // on pickles in water on a coral block: across a diamond 5 wide and from one below to their
 // level, each water block over a coral block gets, one time in 3, 1 to 3 pickles, and the
 // pickles fertilized become 4.

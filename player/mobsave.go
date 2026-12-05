@@ -473,10 +473,9 @@ func (o *Mob) loadCarriedBlock(data map[string]any) {
 	o.setItem(mob.EquipMainhand, realStack(it))
 }
 
-// The age, breeding and leash fields BDS saves: AgeableComponent's Age (never above 0) and
-// GrowthPaused, BreedableComponent's InLove, LoveCause and BreedCooldown,
-// written while the mob has the component, and Actor's LeasherID (read at),
-// the holder's unique ID, -1 for none.
+// The age, breeding and leash fields BDS saves: minecraft:ageable's Age (never above 0) and
+// GrowthPaused, minecraft:breedable's InLove, LoveCause and BreedCooldown, written while the
+// mob has the component, and the actor's LeasherID, the holder's unique ID, -1 for none.
 const (
 	mobKeyAge          = "Age"
 	mobKeyGrowthPaused = "GrowthPaused"

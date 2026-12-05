@@ -152,7 +152,7 @@ func (m *Mob) DeathExperience() int32 {
 }
 
 // LastHitByPlayer reports a player hurt the mob in the last 100 ticks (BDS's
-// lastHurtByPlayerTime), which death loot and experience ask.
+// last-hurt-by-player time), which death loot and experience ask.
 func (m *Mob) LastHitByPlayer() bool { return m.playerHitTime > 0 }
 
 // Rand is the mob's own random, which its loot and equipment rolls draw from.

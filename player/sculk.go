@@ -14,14 +14,13 @@ import (
 	"github.com/helix-bedrock/world/cube"
 )
 
-// Sculk sensors, calibrated sculk sensors and sculk shriekers as BDS 1.26.60 (research note
-// memory/research-sculk.md): each block actor holds a VibrationListener (hearing, its
-// tick moving the chosen vibration through the air) and a config: the sensor's (: hears
-// every vibration but its own block's break or place, and sculk_touch only on itself, while
-// inactive; activates with power by distance), the calibrated one's (: also only the
-// frequency its back input gives, if any; range 16) and the shrieker's (: hears only a
-// sensor's tendrils clicking set off by a player, and shrieks: tryShriek, shriek,
-// response). Players carry BDS's WardenSpawnTrackerComponent. The sensor's
+// Sculk sensors, calibrated sculk sensors and sculk shriekers as BDS 1.26.60 (the research
+// note is private): each block entity holds a vibration listener (hearing, its tick moving
+// the chosen vibration through the air) and a config: the sensor's (hears every vibration
+// but its own block's break or place, and sculk_touch only on itself, while inactive;
+// activates with power by distance), the calibrated one's (also only the frequency its back
+// input gives, if any; range 16) and the shrieker's (hears only a sensor's tendrils
+// clicking set off by a player, and shrieks). Players carry BDS's warden spawn tracker. The sensor's
 // block and power are circuit/sculk.go.
 const (
 	sculkSensorBlock     = "minecraft:sculk_sensor"

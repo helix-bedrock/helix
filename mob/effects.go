@@ -218,7 +218,7 @@ const attackEffectDefault = 1
 
 // parseAttackEffect reads effect_name, effect_duration and effect_amplifier. The duration is
 // seconds, "infinite", or 0 when negative, turned into ticks as BDS's duration reader
-// (: (int)(seconds * 20), at least 0).
+// does (seconds * 20, truncated, at least 0).
 func parseAttackEffect(raw json.RawMessage) attackEffect {
 	var a struct {
 		Name      string          `json:"effect_name"`

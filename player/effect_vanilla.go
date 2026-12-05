@@ -55,7 +55,7 @@ type Effect struct {
 	// for a splash further away).
 	Apply func(p *Player, amplifier int32, scale float32)
 	// Died runs when a player with the effect dies (BDS's MobEffect slot 5), Hurt when
-	// it is hurt (slot 6).
+	// it is hurt.
 	Died func(p *Player, amplifier int32)
 	Hurt func(p *Player, amplifier int32, src DamageSource)
 	// MobTick, MobApply, MobAdded, MobRemoved, MobDied and MobHurt are those hooks on a mob
@@ -169,23 +169,22 @@ const (
 
 // Numbers of the effects that act when a player dies or is hurt (BDS 1.26.60).
 const (
-	// windChargedRadius + rand * windChargedSpread is the death burst's power
-	// (WindChargedMobEffect slot 5); windChargedKnockback its knockback.
+	// windChargedRadius + rand * windChargedSpread is the death burst's power;
+	// windChargedKnockback its knockback.
 	windChargedRadius    = 3
 	windChargedSpread    = 2
 	windChargedKnockback = 1
-	// weavingMin + rand(weavingExtra) cobwebs, in at most weavingTries spots
-	// (WeavingMobEffect slot 5).
+	// weavingMin + rand(weavingExtra) cobwebs, in at most weavingTries spots.
 	weavingMin   = 2
 	weavingExtra = 2
 	weavingTries = 15
-	// oozingSlimes medium slimes come out of the dead (OozingMobEffect slot 5),
+	// oozingSlimes medium slimes come out of the dead,
 	// oozingLift above the feet.
 	oozingSlimes = 2
 	oozingLift   = 0.5
 	oozingEvent  = "minecraft:slime_medium"
-	// infestedChance is the odds a hurt lets out 1 + rand(infestedExtra) silverfish
-	// (InfestedMobEffect slot 6), thrown at infestedSpeed along the player's
+	// infestedChance is the odds a hurt lets out 1 + rand(infestedExtra) silverfish,
+	// thrown at infestedSpeed along the player's
 	// view, turned by up to a quarter turn either way, infestedLift times faster upward.
 	infestedChance = 0.1
 	infestedExtra  = 2

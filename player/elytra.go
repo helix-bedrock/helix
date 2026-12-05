@@ -125,9 +125,8 @@ func vanillaStartGlide(p *Player) bool {
 	return p.chestElytra()
 }
 
-// vanillaGlideTick is BDS's gliding time (FallFlyTicks), the elytra's wear
-// (: one damage every 20 gliding ticks, through hurtAndBreak so Unbreaking
-// counts) and its stop intent for what Helix knows: no elytra that flies, riding, in
+// vanillaGlideTick is BDS's gliding time, the elytra's wear (one damage every 20 gliding
+// ticks, as item wear so Unbreaking counts) and its stop intent for what Helix knows: no elytra that flies, riding, in
 // water or on the ground ends gliding. The client stops on its own for the rest (jumping
 // again, landing in powder snow).
 func vanillaGlideTick(p *Player) {

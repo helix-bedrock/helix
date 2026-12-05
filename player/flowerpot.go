@@ -8,11 +8,10 @@ import (
 	"github.com/helix-bedrock/world/cube"
 )
 
-// Flower pots as BDS 1.26.60: FlowerPotBlockActor (type 7, saved as "FlowerPot") with its
+// Flower pots as BDS 1.26.60: the block entity (type 7, saved as "FlowerPot") with its
 // save (the plant as a block state compound, "PlantBlock") and load.
-// The block's use, place, take, removal and creative break follow FlowerPotBlock's
-// use/_tryPlaceFlower/_tryTakeFlower/onRemove/playerWillDestroy, read in the 1.21.3 names
-// build; onChanged sets update_bit while a plant is in.
+// The block's use, place, take, removal and creative break follow BDS's (read in 1.21.3);
+// a change sets update_bit while a plant is in.
 //
 // Not built: the legacy "item"/"mData" save keys (worlds from before PlantBlock).
 const (

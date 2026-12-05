@@ -6,10 +6,10 @@ import (
 	"github.com/helix-bedrock/world/cube"
 )
 
-// Sculk sensors and shriekers as BDS 1.26.60: SculkSensorBlock and
-// CalibratedSculkSensorBlock with their producer (setupRedstoneComponent: all sides,
-// attachments, power up; the calibrated one gives none out of its back, where its input comes
-// from), activation (: active phase, strength from the vibration, a tick after the
+// Sculk sensors and shriekers as BDS 1.26.60: the sculk sensor and calibrated sculk sensor
+// blocks with their producer (all sides, attachments, power up; the calibrated one gives
+// none out of its back, where its input comes from), activation (active phase, strength
+// from the vibration, a tick after the
 // block's active ticks, 30 or 10) and the tick listener (active -> cooldown at 0 for 10
 // ticks -> inactive with the power off sound). Hearing vibrations is the player package's
 // (player/sculk.go); this is only the block and its power. The shrieker's tick is handed to

@@ -152,8 +152,7 @@ type ExhaustFunc func(p *Player, amount float32)
 // default applies to the rest.
 type BlockBehaviour any
 
-// PlacementStater picks the state a block is placed in (BDS's
-// getPlacementBlock): facing, half, axis and so on.
+// PlacementStater picks the state a block is placed in, as BDS does: facing, half, axis and so on.
 type PlacementStater interface {
 	PlacementState(pl *Placement) (uint32, bool)
 }

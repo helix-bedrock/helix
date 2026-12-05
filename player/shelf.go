@@ -9,8 +9,8 @@ import (
 	"github.com/helix-bedrock/world/cube"
 )
 
-// Shelves as BDS 1.26.60 (Linux, BDS): ShelfBlock's use listener and its single
-// slot swap, ShelfBlockActor (type 59, saved as "Shelf") with its save
+// Shelves as BDS 1.26.60 runs them: the block's use and its single slot swap, the block
+// entity (type 59, saved as "Shelf") with its save
 // and load, and the drop on destroy.
 //
 // Built: a shelf that is not powered swaps the held item with the slot clicked on its front;

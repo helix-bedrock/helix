@@ -436,7 +436,7 @@ func (o *Mob) absorb(v float32, c DamageCause) float32 {
 	return v - used
 }
 
-// effectsHurt runs the Hurt hooks of the mob's effects after a hurt landed (MobEffect slot 6).
+// effectsHurt runs the Hurt hooks of the mob's effects after a hurt landed.
 func (o *Mob) effectsHurt(c DamageCause) {
 	for _, e := range *o.m.Effects() {
 		if def, ok := o.effectDef(e.ID); ok && def.MobHurt != nil {
@@ -445,7 +445,7 @@ func (o *Mob) effectsHurt(c DamageCause) {
 	}
 }
 
-// effectsDied runs the Died hooks of the effects a dying mob has (MobEffect slot 5).
+// effectsDied runs the Died hooks of the effects a dying mob has.
 func (o *Mob) effectsDied() {
 	for _, e := range *o.m.Effects() {
 		if def, ok := o.effectDef(e.ID); ok && def.MobDied != nil {

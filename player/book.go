@@ -4,13 +4,11 @@ import (
 	"github.com/helix-bedrock/protocol/packet"
 )
 
-// Books and quills as BDS 1.26.60 (Linux, BDS): the BookEdit handler (ServerNetworkHandler
-// slot 180, with text filtering off going to) takes the item in the
-// packet's inventory slot, edits a copy and puts it back in that slot. Each edit only works on
+// Books and quills as BDS 1.26.60: the BookEdit handler (with text filtering off) takes
+// the item in the packet's inventory slot, edits a copy and puts it back in that slot. Each edit only works on
 // a book and quill with user data: replace a page, add one (inserting),
 // delete one and swap two, each page a compound of "text" and
-// "photoname" in the "pages" list, at most 50 pages; signing (->)
-// writes author, xuid, title and generation 0 and turns it into one written book.
+// "photoname" in the "pages" list, at most 50 pages; signing writes author, xuid, title and generation 0 and turns it into one written book.
 // Anything else in the slot becomes nothing, which BDS then does not put back.
 //
 // BDS takes text of any length, so one client can grow a book by megabytes a page. Helix's own

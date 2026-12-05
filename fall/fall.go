@@ -5,12 +5,10 @@
 // This package decides when a block falls and how it settles; the falling block itself is
 // an entity, made by the StartFunc the Ticker is given (the engine's player package).
 //
-// Read from BDS 1.26.60 (Linux, BDS): FallingBlock's onPlace listener,
-// neighborChanged, tick listener, isFreeToFall,
-// startFalling, tickBlocksAround2D, tryToPlace;
-// TopSnowBlock's tick listener, neighborChanged,
-// isFreeToFall, its support check, startFalling,
-// shouldStopFalling, tryToPlace.
+// Read from BDS 1.26.60: the falling block's placing, neighbour change, tick, free-to-fall
+// test, starting to fall, waking the blocks around and landing; the snow layer's tick,
+// neighbour change, free-to-fall test, support check, starting to fall, stopping and
+// landing.
 package fall
 
 import (
@@ -86,7 +84,7 @@ var fallingNames = map[string]bool{
 	"minecraft:damaged_anvil": true, "minecraft:deprecated_anvil": true,
 }
 
-// corals are the coral plants and fans a falling block falls into ('s five
+// corals are the coral plants and fans a falling block falls into (BDS's five
 // block lists): live and dead, plants, fans and wall fans.
 var corals = [...]string{"tube", "brain", "bubble", "fire", "horn"}
 

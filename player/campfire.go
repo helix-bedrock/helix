@@ -11,10 +11,9 @@ import (
 	"github.com/helix-bedrock/world/cube"
 )
 
-// Campfires and soul campfires, from BDS 1.26.60: the block entity's tick (
-// tick, cooking one slot, load, save), the block's use
-// (food goes on, flint and steel lights it, a shovel puts it out) and its entityInside (:
-// a lit campfire burns players and mobs). Going out and lighting are the fire package's.
+// Campfires and soul campfires, from BDS 1.26.60: the block entity (tick, cooking one slot,
+// load, save), the block's use (food goes on, flint and steel lights it, a shovel puts it
+// out) and what is inside it (a lit campfire burns players and mobs). Going out and lighting are the fire package's.
 //
 // Not sent: the smoke and the particles over cooking food, which BDS adds through the level's
 // particle call that a server does not send; clients draw campfire smoke themselves.

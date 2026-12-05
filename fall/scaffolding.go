@@ -5,9 +5,8 @@ import (
 	"github.com/helix-bedrock/world/cube"
 )
 
-// Scaffolding as BDS 1.26.60's ScaffoldingBlock (Linux, BDS): stability, its
-// update, onPlace listener, neighborChanged (slot 75),
-// tick listener, mayPlace (slot 68), getPlacementBlock.
+// Scaffolding as BDS 1.26.60 runs it: stability and its update, placing,
+// neighbour changes, the tick, where it may go and the state it is placed in.
 //
 // Each scaffolding keeps how far it is from something holding it up: 0 on a block that
 // holds things on top (or on the bottom of the world), the same as the scaffolding under it,
@@ -54,8 +53,8 @@ func (t *Table) findScaffolds() {
 	}
 }
 
-// Stability is the stability a scaffolding at pos has where it is, 0 to 7 (BDS's
-// getStability). Runs: owner of the region.
+// Stability is the stability a scaffolding at pos has where it is, 0 to 7, as BDS
+// works it out. Runs: owner of the region.
 func (t *Table) Stability(r *world.Region, pos cube.Pos) int {
 	below, ok := r.Block(pos.Side(cube.FaceDown), 0)
 	if !ok {

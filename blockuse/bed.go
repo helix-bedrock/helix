@@ -69,7 +69,7 @@ func BedOther(blocks *registry.Blocks, pos cube.Pos, block uint32) cube.Pos {
 	return pos.Side(f)
 }
 
-// BedHeadPos is the head of the bed at pos, false if its other half is missing (BDS's,
+// BedHeadPos is the head of the bed at pos, false if its other half is missing (as BDS,
 // which refuses when the other block is not the same kind of bed).
 func BedHeadPos(blocks *registry.Blocks, r *world.Region, pos cube.Pos, block uint32) (cube.Pos, bool) {
 	if BedIsHead(blocks, block) {

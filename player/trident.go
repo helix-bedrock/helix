@@ -219,7 +219,7 @@ func (t *Projectile) loadTrident(data map[string]any) {
 }
 
 // The Riptide spin attack, from BDS 1.26.60's spin attack systems (registered by).
-// The release sets the damage-nearby-mobs actor flag (StartSpinAttackActionSystem,,
+// The release sets the damage-nearby-mobs actor flag (StartSpinAttackActionSystem,
 // which also launches the player; Helix leaves the launch to the client). While it
 // is set, SpinAttackFetchNearbyMobsSystem finds every other mob or player whose
 // box touches the spinner's grown by 1, and DamageNearbyMobsServerSystem hits

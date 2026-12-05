@@ -9,15 +9,13 @@ import (
 	"github.com/helix-bedrock/world/cube"
 )
 
-// Lecterns as BDS 1.26.60 (Linux, BDS): LecternBlock with its use listener,
-// attack (slot 82) and playerWillDestroy (slot 77) dropping the
-// book, the comparator signal (slot 93); LecternBlockActor (type 37,,
-// saved as "Lectern": hasBook, page, totalPages, book, only while it holds one) with
-// setBook (page 0, totalPages from the book) and dropBook; the page the
-// client turns to comes in LecternUpdate (ServerNetworkHandler: any lectern the player's
-// dimension has there, setPageOnServer pulses redstone when the page changes, then
-// setTotalPages), and clicking a lectern with a book opens window type 25 (ServerPlayer slot
-// 192,, openBook: no container manager, so nothing stays open).
+// Lecterns as BDS 1.26.60 runs them: the block's use, hits and breaking dropping the
+// book, the comparator signal; its block entity (type 37, saved as "Lectern": hasBook,
+// page, totalPages, book, only while it holds one) setting a book (page 0, totalPages from
+// the book) and dropping it; the page the client turns to comes in LecternUpdate (any
+// lectern the player's dimension has there; a page change pulses redstone, then the total
+// is set), and clicking a lectern with a book opens window type 25 (no container manager,
+// so nothing stays open).
 const (
 	lecternBlock      = "minecraft:lectern"
 	lecternEntityID   = "Lectern"

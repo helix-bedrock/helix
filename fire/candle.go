@@ -17,8 +17,8 @@ import (
 // Clicks, placing and eating are the player package's.
 //
 // Not done: the smoke particles extinguish shows per candle and the cake's
-// particle when lit (LevelEvent through vfunc 2032), and a burning projectile lighting a candle
-// (slot 133); Helix's projectiles do not ask blocks yet.
+// particle when lit (LevelEvent 2032), and a burning projectile lighting a candle; Helix's
+// projectiles do not ask blocks yet.
 
 // candleLit is the lit state of a candle or candle cake.
 const candleLit = "lit"

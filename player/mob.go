@@ -98,7 +98,7 @@ type Mob struct {
 	// back unchanged (mobsave.go).
 	saved map[string]any
 	// naturalSpawn is set for a mob the natural spawner or a monster spawner made (BDS's
-	// NaturalSpawn).
+	// natural spawn flag).
 	naturalSpawn bool
 	// stand is an armour stand's own state, nil for any other mob (armorstand.go).
 	stand *armorStand

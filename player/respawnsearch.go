@@ -20,7 +20,7 @@ import (
 // Not ported: BDS waits for the chunks of the search to load; Helix skips columns whose
 // chunk the player's region does not have. BDS seeds its order from the clock, so no two
 // respawns pick in the same order there either. The "solid blocking" check at the feet
-// (: material solid and block property bit 18) is left to the collision fit,
+// (material solid and a block property bit) is left to the collision fit,
 // which raises the player out of the same blocks; the second, column-climbing search BDS
 // runs for a rejected column is not ported.
 

@@ -8,10 +8,9 @@ import (
 	"github.com/helix-bedrock/world/cube"
 )
 
-// Lightning rods as BDS 1.26.60's LightningRodBlock: the producer made on
-// place (slot 56,: the direction the rod points away from, powered to the block it
-// stands on, 15 while powered_bit is set), a strike (onLightningHit, slot 16) and the
-// tick that ends it (listener).
+// Lightning rods as BDS 1.26.60 runs them: the producer made on place (the
+// direction the rod points away from, powered to the block it stands on, 15
+// while powered_bit is set), a strike and the tick that ends it.
 const (
 	// rodPowerTicks is how long a struck rod gives power.
 	rodPowerTicks  = 8
@@ -32,7 +31,7 @@ func (t *Ticker) rodComponent(c *regionCircuit, p redstone.Pos, states map[strin
 	}
 }
 
-// StrikeRod is lightning striking the rod at pos (BDS's onLightningHit): it turns on, gives
+// StrikeRod is lightning striking the rod at pos, as in BDS: it turns on, gives
 // full power and turns off 8 ticks later; a second strike starts the wait again. False if the
 // block is not a rod. Runs: owner of the region.
 func (t *Ticker) StrikeRod(r *world.Region, pos cube.Pos) bool {

@@ -16,7 +16,7 @@ import (
 	"github.com/helix-bedrock/world/mcdb"
 )
 
-// Leash knots on fences and walls, BDS 1.26.60's LeashKnot (a HangingActor,).
+// Leash knots on fences and walls, BDS 1.26.60's LeashKnot (a HangingActor).
 // A player who uses a fence or wall while holding leashed mobs ties every one of them within its leash preset's
 // max distance of the fence's centre to the fence's knot, made if there is none
 // (LeashFenceKnotActor's bind, the fence's use; any item, and the use

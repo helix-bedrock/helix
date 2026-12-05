@@ -16,11 +16,11 @@ import (
 // save (sherds when not all bricks, item, animation), its tick (the
 // animation ends after 10 ticks for a wobble, 7 for an insert) and tryAddItem; the
 // block's playerWillDestroy (break or shatter sound), its resource drops
-// (a shattered pot drops its four sherds,, else the pot item with them; the held
+// (a shattered pot drops its four sherds, else the pot item with them; the held
 // item shatters it by), onProjectileHit (shatters it under the
 // projectilescanbreakblocks game rule) and getComparatorSignal. The pot is a
 // one-slot container (size, at most 64) that hoppers, hopper minecarts
-// and droppers fill and empty like any other; it is not a container block (slot 23), so a
+// and droppers fill and empty like any other; it is not a container block, so a
 // hopper under it still picks up items. tryAddItem first unpacks its loot table.
 // The rest follows DecoratedPotBlock and DecoratedPotBlockActor in the 1.21.3
 // names build: use adds the held item, onRemove drops what is inside, the dropped pot item

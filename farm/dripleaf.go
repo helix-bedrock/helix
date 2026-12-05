@@ -9,7 +9,7 @@ import (
 
 // Big and small dripleaf, from BDS 1.26.60 (the research note is private):
 //
-//   - BigDripleafBlock (vt): onPlace (the dripleaf under a new one becomes
+//   - Big dripleaf: placing (the dripleaf under a new one becomes
 //     a stem), its tick (broken when it cannot stay; a head with power goes back up,
 //     else its tilt goes on: unstable to partial to full, full back up), the tilt
 //     (unstable and partial tick again in 10, full in 100; partial and full play tilt_down)
@@ -19,7 +19,7 @@ import (
 //     head, and what is under it is a dripleaf or its soil), neighbour change
 //     (from above or below), bone meal (the head grows one
 //     up into air or water).
-//   - SmallDripleafBlock (vt): its two halves (onPlace puts the upper one),
+//   - Small dripleaf: its two halves (placing puts the upper one),
 //     survival (each half on the other, the lower on clay or moss, or on dirt in
 //     water), bone meal (a big dripleaf 2 to 5 high where
 //     there is air, water or the small dripleaf).

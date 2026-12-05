@@ -14,8 +14,8 @@ import (
 	"github.com/helix-bedrock/world/mcdb"
 )
 
-// Area effect clouds, the lingering potion's cloud, BDS 1.26.60's AreaEffectCloud (,
-// constructor, tick, save, load). A cloud
+// Area effect clouds, the lingering potion's cloud, as BDS 1.26.60 runs them (start, tick,
+// save, load). A cloud
 // lasts its duration from its spawn tick and is gone sooner once its radius is below half a
 // block. Every fifth tick of its life it gives its effects to the players within its radius
 // of its centre that it has not touched for its reapplication delay, at a quarter of their

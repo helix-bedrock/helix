@@ -1078,8 +1078,8 @@ func (m *Minecart) settleRiders() {
 	}
 }
 
-// openCart opens the cart's slots for the player, as BDS's ContainerComponent ()
-// then its window: refused without the ability, for one who is dead or
+// openCart opens the cart's slots for the player, as BDS's container component opens
+// its window: refused without the ability, for one who is dead or
 // has a window open, and for a cart that is gone. The window names the block the cart is in
 // and the cart.
 func (p *Player) openCart(m *Minecart) {

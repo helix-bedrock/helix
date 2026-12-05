@@ -42,7 +42,7 @@ type BlockPlaceEvent struct {
 type PlaceStateFunc func(pl *Placement) (uint32, bool)
 
 // PlaceCheckFunc decides whether the block may go at pl.Pos (BDS's
-// mayPlace).
+// may-place test).
 type PlaceCheckFunc func(pl *Placement) bool
 
 // PlaceFunc places the block: the event, the block set, the sound and the

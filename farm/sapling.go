@@ -8,15 +8,15 @@ import (
 	"github.com/helix-bedrock/world/cube"
 )
 
-// Saplings growing into trees, from BDS 1.26.60's SaplingBlock:
+// Saplings growing into trees, from BDS 1.26.60:
 //
 //   - The random tick: with light 9 above, one in 7, a sapling whose age_bit is
 //     0 sets it, and one already set grows.
 //   - Growing: when the sapling has a 2x2 tree and stands in a 2x2
-//     of the same sapling (: the squares to +x+z, +x-z, -x+z, -x-z, in that order),
+//     of the same sapling (the squares to +x+z, +x-z, -x+z, -x-z, in that order),
 //     the four become air and the 2x2 tree is placed at the square's lowest corner; else, when
 //     it has a beehive tree, 5 in 100 with a flower within 2 blocks on x and z at its own
-//     level ('s list), that tree; else its one-block tree. A tree that fails puts the
+//     level (BDS's flower list), that tree; else its one-block tree. A tree that fails puts the
 //     saplings back.
 //   - Bone meal: a sapling with only a 2x2 tree takes no bone meal outside a
 //     2x2; a creative player's grows at once; otherwise 45 in 100 it takes the age_bit step

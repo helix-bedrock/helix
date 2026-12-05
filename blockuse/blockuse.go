@@ -116,7 +116,7 @@ func Use(blocks *registry.Blocks, r *world.Region, pos cube.Pos, block uint32, y
 	return true
 }
 
-// WindToggle is what a wind burst does to block at pos, BDS 1.26.60's BlockType slot 132
+// WindToggle is what a wind burst does to block at pos, as BDS 1.26.60's blocks answer it
 // overrides: doors (from the lower half only), trapdoors and gates
 // (keeping their direction) open or close, iron ones never; levers flip;
 // a button not pressed is pressed. Doors, trapdoors and gates
