@@ -44,6 +44,8 @@ func TestEveryEventFires(t *testing.T) {
 	must("OnCampfireCook", OnCampfireCook(ps, func(*CampfireCookEvent) { ran["OnCampfireCook"]++ }, Normal))
 	must("OnChestPair", OnChestPair(ps, func(*ChestPairEvent) { ran["OnChestPair"]++ }, Normal))
 	must("OnChestSpill", OnChestSpill(ps, func(*ChestSpillEvent) { ran["OnChestSpill"]++ }, Normal))
+	must("OnChunkLoad", OnChunkLoad(ps, func(*ChunkLoadEvent) { ran["OnChunkLoad"]++ }, Normal))
+	must("OnChunkUnload", OnChunkUnload(ps, func(*ChunkUnloadEvent) { ran["OnChunkUnload"]++ }, Normal))
 	must("OnCommand", OnCommand(ps, func(*CommandEvent) { ran["OnCommand"]++ }, Normal))
 	must("OnContainerClose", OnContainerClose(ps, func(*ContainerCloseEvent) { ran["OnContainerClose"]++ }, Normal))
 	must("OnContainerItem", OnContainerItem(ps, func(*ContainerItemEvent) { ran["OnContainerItem"]++ }, Normal))
@@ -87,6 +89,7 @@ func TestEveryEventFires(t *testing.T) {
 	must("OnJoin", OnJoin(ps, func(*JoinEvent) { ran["OnJoin"]++ }, Normal))
 	must("OnJump", OnJump(ps, func(*JumpEvent) { ran["OnJump"]++ }, Normal))
 	must("OnKick", OnKick(ps, func(*KickEvent) { ran["OnKick"]++ }, Normal))
+	must("OnLeash", OnLeash(ps, func(*LeashEvent) { ran["OnLeash"]++ }, Normal))
 	must("OnLightningStrike", OnLightningStrike(ps, func(*LightningStrikeEvent) { ran["OnLightningStrike"]++ }, Normal))
 	must("OnLogin", OnLogin(ps, func(*LoginEvent) { ran["OnLogin"]++ }, Normal))
 	must("OnLoom", OnLoom(ps, func(*LoomEvent) { ran["OnLoom"]++ }, Normal))
@@ -94,6 +97,7 @@ func TestEveryEventFires(t *testing.T) {
 	must("OnMobHurt", OnMobHurt(ps, func(*MobHurtEvent) { ran["OnMobHurt"]++ }, Normal))
 	must("OnMobSpawn", OnMobSpawn(ps, func(*MobSpawnEvent) { ran["OnMobSpawn"]++ }, Normal))
 	must("OnMoistureChange", OnMoistureChange(ps, func(*MoistureChangeEvent) { ran["OnMoistureChange"]++ }, Normal))
+	must("OnMount", OnMount(ps, func(*MountEvent) { ran["OnMount"]++ }, Normal))
 	must("OnMove", OnMove(ps, func(*MoveEvent) { ran["OnMove"]++ }, Normal))
 	must("OnMoveFlag", OnMoveFlag(ps, func(*MoveFlagEvent) { ran["OnMoveFlag"]++ }, Normal))
 	must("OnNotePlay", OnNotePlay(ps, func(*NotePlayEvent) { ran["OnNotePlay"]++ }, Normal))
@@ -117,6 +121,7 @@ func TestEveryEventFires(t *testing.T) {
 	must("OnTeleport", OnTeleport(ps, func(*TeleportEvent) { ran["OnTeleport"]++ }, Normal))
 	must("OnThunderChange", OnThunderChange(ps, func(*ThunderChangeEvent) { ran["OnThunderChange"]++ }, Normal))
 	must("OnTimeSkip", OnTimeSkip(ps, func(*TimeSkipEvent) { ran["OnTimeSkip"]++ }, Normal))
+	must("OnUnleash", OnUnleash(ps, func(*UnleashEvent) { ran["OnUnleash"]++ }, Normal))
 	must("OnVoid", OnVoid(ps, func(*VoidEvent) { ran["OnVoid"]++ }, Normal))
 	must("OnWeatherChange", OnWeatherChange(ps, func(*WeatherChangeEvent) { ran["OnWeatherChange"]++ }, Normal))
 	g, err := s.freezeGameplay()
@@ -227,18 +232,23 @@ func TestEveryEventFires(t *testing.T) {
 		g.bucketFillEv.fire(&BucketFillEvent{})
 		g.bucketEmptyEv.fire(&BucketEmptyEvent{})
 		g.bucketEntityEv.fire(&BucketEntityEvent{})
+		g.mountEv.fire(&MountEvent{})
+		g.leashEv.fire(&LeashEvent{})
+		g.unleashEv.fire(&UnleashEvent{})
+		g.chunkLoadEv.fire(&ChunkLoadEvent{})
+		g.chunkUnloadEv.fire(&ChunkUnloadEvent{})
 	}
 	fire()
-	if len(ran) != 102 {
-		t.Errorf("%d events fired, want 102", len(ran))
+	if len(ran) != 107 {
+		t.Errorf("%d events fired, want 107", len(ran))
 	}
 	for name, n := range ran {
 		if n != 1 {
 			t.Errorf("%s: listener ran %d times, want 1", name, n)
 		}
 	}
-	if len(g.events) != 102 {
-		t.Errorf("%d event lists frozen, want 102", len(g.events))
+	if len(g.events) != 107 {
+		t.Errorf("%d event lists frozen, want 107", len(g.events))
 	}
 	s.h.owners.SetEnabled("test", false)
 	fire()
@@ -279,6 +289,8 @@ var _ = []Located{
 	(*CampfireCookEvent)(nil),
 	(*ChestPairEvent)(nil),
 	(*ChestSpillEvent)(nil),
+	(*ChunkLoadEvent)(nil),
+	(*ChunkUnloadEvent)(nil),
 	(*CommandEvent)(nil),
 	(*ContainerCloseEvent)(nil),
 	(*ContainerItemEvent)(nil),
@@ -322,12 +334,14 @@ var _ = []Located{
 	(*JoinEvent)(nil),
 	(*JumpEvent)(nil),
 	(*KickEvent)(nil),
+	(*LeashEvent)(nil),
 	(*LightningStrikeEvent)(nil),
 	(*LoomEvent)(nil),
 	(*MobDeathEvent)(nil),
 	(*MobHurtEvent)(nil),
 	(*MobSpawnEvent)(nil),
 	(*MoistureChangeEvent)(nil),
+	(*MountEvent)(nil),
 	(*MoveEvent)(nil),
 	(*MoveFlagEvent)(nil),
 	(*NotePlayEvent)(nil),
@@ -349,5 +363,6 @@ var _ = []Located{
 	(*SwingEvent)(nil),
 	(*TNTPrimeEvent)(nil),
 	(*TeleportEvent)(nil),
+	(*UnleashEvent)(nil),
 	(*VoidEvent)(nil),
 }

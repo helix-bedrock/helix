@@ -529,6 +529,10 @@ func (r *Region) release(pos mcdb.ChunkPos) {
 		r.holds[pos] = n - 1
 		return
 	}
+	if _, ok := r.chunks[pos]; ok {
+		// Heard before it is saved, so what the hook changes is saved with it.
+		r.chunkUnloading(pos)
+	}
 	delete(r.holds, pos)
 	if c, ok := r.chunks[pos]; ok {
 		r.save(c, true, true)
@@ -568,13 +572,17 @@ func (r *Region) requestMissing() {
 	}
 }
 
+// chunkArrival is how a chunk a worker loaded came: discard keeps it out of the store, and
+// generated is a chunk made, not read from the store.
+type chunkArrival struct{ discard, generated bool }
+
 // arrive takes a chunk a worker loaded.
-func (r *Region) arrive(pos mcdb.ChunkPos, col *chunk.Column, nc *NetChunk, discard bool, light *chunkLight, settle []chunk.ScheduledBlockUpdate, live []loadedBlockEntity) {
+func (r *Region) arrive(pos mcdb.ChunkPos, col *chunk.Column, nc *NetChunk, how chunkArrival, light *chunkLight, settle []chunk.ScheduledBlockUpdate, live []loadedBlockEntity) {
 	delete(r.loading, pos)
 	if _, ok := r.chunks[pos]; ok || r.holds[pos] == 0 || !r.owns(pos) {
 		return
 	}
-	c := &Chunk{d: r.d, pos: pos, col: col, net: nc, discard: discard, tickedAt: neverTicked, plannedAt: -1, light: light, settle: settle}
+	c := &Chunk{d: r.d, pos: pos, col: col, net: nc, discard: how.discard, tickedAt: neverTicked, plannedAt: -1, light: light, settle: settle}
 	c.border = borderBits(col.Extra[borderTag])
 	r.loadTicks(c, col)
 	col.ScheduledBlocks, col.RandomTicks = nil, nil
@@ -582,15 +590,19 @@ func (r *Region) arrive(pos mcdb.ChunkPos, col *chunk.Column, nc *NetChunk, disc
 	r.joinLight(c)
 	c.savedLive = r.loadEntities(c)
 	r.loadBlockEntities(c, live)
-	if fns, ok := r.awaiting[pos]; ok {
-		delete(r.awaiting, pos)
-		for _, fn := range fns {
-			fn(r)
-			r.release(pos)
-		}
+	fns := r.awaiting[pos]
+	delete(r.awaiting, pos)
+	for _, fn := range fns {
+		fn(r)
 	}
 	if rt, ok := r.d.conf.Ticker.(RegionTicker); ok {
 		rt.ChunkArrived(r, pos)
+	}
+	r.chunkLoaded(pos, how.generated)
+	// The holds the waiting work took go last, so the chunk is set up and heard before
+	// they can unload it.
+	for range fns {
+		r.release(pos)
 	}
 }
 

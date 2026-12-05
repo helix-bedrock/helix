@@ -195,15 +195,20 @@ func (m *Mob) ridersChanged() {
 // AddRider seats a rider the engine puts on the mob (a player), as canAddPassenger allows.
 // Runs: the region's goroutine, outside the think phase.
 func (m *Mob) AddRider(r ride.Rider, a behavior.Actor) bool {
-	if m.ride.seats == nil || m.states == nil || m.states.Rideable == nil || m.stateEnv.Self == nil {
-		return false
-	}
-	if !m.states.Rideable.CanAddPassenger(&m.stateEnv, a) || !m.ride.seats.Add(r) {
+	if !m.CanAddRider(r, a) || !m.ride.seats.Add(r) {
 		return false
 	}
 	m.ridersChanged()
 	m.riderTrigger(m.states.Rideable.Config().OnRiderEnter)
 	return true
+}
+
+// CanAddRider reports whether AddRider would seat r, whose actor is a, now: the mob is
+// rideable, lets a on and has a seat r fits. Runs: the region's goroutine, outside the think
+// phase.
+func (m *Mob) CanAddRider(r ride.Rider, a behavior.Actor) bool {
+	return m.ride.seats != nil && m.states != nil && m.states.Rideable != nil && m.stateEnv.Self != nil &&
+		m.states.Rideable.CanAddPassenger(&m.stateEnv, a) && m.ride.seats.CanAdd(r)
 }
 
 // RemoveRider takes a rider the engine seated off. Runs: the region's goroutine, outside

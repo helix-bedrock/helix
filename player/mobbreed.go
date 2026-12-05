@@ -95,7 +95,22 @@ func (p *Player) useFed(result string) {
 // leash takes it off, and the lead drops.
 func (p *Player) leashMob(o *Mob) bool {
 	held := p.inventory.Held()
-	a, ok := o.m.LeashInteract(actorOf(p.entity), mob.HeldItem{Name: held.Name})
+	actor, hand := actorOf(p.entity), mob.HeldItem{Name: held.Name}
+	switch o.m.LeashInteraction(actor, hand) {
+	case state.LeashNone:
+		return false
+	case state.LeashAttach:
+		if !p.leashAllowed(o, true) {
+			// Refused, the use is over and the lead kept.
+			p.sendHeld()
+			return true
+		}
+	case state.LeashDetach:
+		if !p.leashAllowed(o, false) {
+			return true
+		}
+	}
+	a, ok := o.m.LeashInteract(actor, hand)
 	if !ok {
 		return false
 	}

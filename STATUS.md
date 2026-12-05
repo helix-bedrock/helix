@@ -350,6 +350,16 @@ commits.
   tadpole or a sulfur cube in a bucket. Each may be refused: the block, the mob and the bucket
   stay as they were, and a snow layer the bucket would empty into stays
   (`sim/bucketevents_test.go`).
+- **Mount and leash events (tested with bots, not in game):** `OnMount` hears a player about to
+  get on a boat, a minecart, a cushion or a mob it rides (a horse, a pig, a strider). `OnLeash`
+  hears a player about to tie a mob to itself with a lead, and `OnUnleash` one about to take its
+  lead off. Each may be refused: the player stays off, and the mob stays as it was, the lead
+  kept in the player's hand (`sim/rideevents_test.go`).
+- **Chunk events (tested with bots, not in game):** `OnChunkLoad` hears a chunk loaded whole into
+  the world (a player's simulation distance or a ticket holds it), read from the save or just
+  generated (`New`). `OnChunkUnload` hears a chunk about to unload, before it is saved, so what a
+  listener changes in it is saved with it. The world package runs them through
+  `Dimension.SetChunkHooks` (`sim/chunkevents_test.go`, `world/chunkhooks_test.go`).
 - **Inventory:** items are loaded from and saved in BDS's format. Pick block works as BDS does (not yet tested in game; a block's data on the item is not built). Every inventory change the client
   asks for is checked as BDS checks it (stack network IDs, counts, stack sizes, armour slots and
   offhand items as BDS lists them, creative-only destroy and creative items) before it happens.

@@ -234,6 +234,13 @@ type eventLists struct {
 	bucketFillEv   listeners[BucketFillEvent]
 	bucketEmptyEv  listeners[BucketEmptyEvent]
 	bucketEntityEv listeners[BucketEntityEvent]
+	// Rides and leads.
+	mountEv   listeners[MountEvent]
+	leashEv   listeners[LeashEvent]
+	unleashEv listeners[UnleashEvent]
+	// Chunks.
+	chunkLoadEv   listeners[ChunkLoadEvent]
+	chunkUnloadEv listeners[ChunkUnloadEvent]
 	// Life: dying, respawning and the game mode.
 	deathEv    listeners[DeathEvent]
 	respawnEv  listeners[RespawnEvent]

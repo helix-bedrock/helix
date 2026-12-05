@@ -302,19 +302,26 @@ func (m *Mob) SetLeashHolder(id behavior.ID) {
 	m.setData(protocol.EntityDataKeyLeashHolder, int64(id))
 }
 
-// LeashInteract is a player leashing the mob with a lead, or taking off a lead it holds (the
-// leashable component's interaction):
-// false when the mob cannot be leashed by that player now. Runs: outside the mob's think.
-func (m *Mob) LeashInteract(player behavior.Actor, h state.Hand) (state.LeashAction, bool) {
+// LeashInteraction is what a player's use with h would do to the mob's leash (the leashable
+// component's interaction), without doing it: state.LeashNone when nothing. Runs: outside
+// the mob's think.
+func (m *Mob) LeashInteraction(player behavior.Actor, h state.Hand) state.LeashAction {
 	if m.states == nil || m.states.Leashable == nil || m.stateEnv.Self == nil || player == nil || m.Dead() {
-		return state.LeashNone, false
+		return state.LeashNone
 	}
-	l := m.states.Leashable
-	a, _ := l.Interaction(&m.stateEnv, player, h)
+	a, _ := m.states.Leashable.Interaction(&m.stateEnv, player, h)
+	return a
+}
+
+// LeashInteract is a player leashing the mob with a lead, or taking off a lead it holds
+// (LeashInteraction, then done): false when the mob cannot be leashed by that player now.
+// Runs: outside the mob's think.
+func (m *Mob) LeashInteract(player behavior.Actor, h state.Hand) (state.LeashAction, bool) {
+	a := m.LeashInteraction(player, h)
 	if a == state.LeashNone {
 		return a, false
 	}
-	l.Run(&m.stateEnv, a, player)
+	m.states.Leashable.Run(&m.stateEnv, a, player)
 	return a, true
 }
 

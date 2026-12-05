@@ -184,6 +184,8 @@ type Dimension struct {
 	bordersOff atomic.Bool
 	// entityLoader turns saved entities into live ones.
 	entityLoader atomic.Pointer[EntityLoader]
+	// chunkHooks hears chunks load and unload.
+	chunkHooks atomic.Pointer[ChunkHooks]
 	// blockEntities makes block entities; listenerStates marks the states whose block entity
 	// hears game events or is a GeneratedBlockEntity, made with it.
 	blockEntities  atomic.Pointer[BlockEntities]
@@ -577,7 +579,7 @@ func (d *Dimension) load(pos mcdb.ChunkPos) {
 	d.publish(pos, nc)
 	light := d.lightColumn(col.Chunk)
 	arrived := d.postArrival(pos, func(o *Region) {
-		o.arrive(pos, col, nc, discard, light, settle, live)
+		o.arrive(pos, col, nc, chunkArrival{discard: discard, generated: err != nil}, light, settle, live)
 		// A player who asked after the publish above and before this found the chunk still
 		// loading, and nothing else would send it to them.
 		if d.waitedFor(pos) {

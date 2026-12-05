@@ -61,7 +61,15 @@ func (p *Player) mountMob(o *Mob) bool {
 	if seats.Rules().CrouchingSkipInteract && p.Moving(MoveSneaking) {
 		return false
 	}
-	if !o.m.AddRider(p, actorOf(p.entity)) {
+	a := actorOf(p.entity)
+	if !o.m.CanAddRider(p, a) {
+		return false
+	}
+	if !p.mountAllowed(o) {
+		// Refused, the use is over: nothing after riding in mobInteractions is tried.
+		return true
+	}
+	if !o.m.AddRider(p, a) {
 		return false
 	}
 	p.vehicle = o

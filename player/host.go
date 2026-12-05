@@ -343,6 +343,7 @@ func (h *Host) hookDimensions() {
 	for _, d := range []*world.Dimension{h.overworld, h.nether, h.end} {
 		if d != nil {
 			d.SetEntityLoader(h.loadEntity)
+			d.SetChunkHooks(h.chunkHooks())
 			d.SetBlockEntities(chestEntities{s: h})
 		}
 	}

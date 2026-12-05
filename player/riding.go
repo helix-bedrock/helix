@@ -61,7 +61,7 @@ func mount(v vehicle, p *Player) {
 	if seats.Rules().CrouchingSkipInteract && p.Moving(MoveSneaking) {
 		return
 	}
-	if !seats.Add(p) {
+	if !seats.CanAdd(p) || !p.mountAllowed(v) || !seats.Add(p) {
 		return
 	}
 	p.vehicle = v

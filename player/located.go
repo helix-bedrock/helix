@@ -76,6 +76,25 @@ func (e *BedEnterEvent) Where() (*world.Dimension, cube.Pos) { return dimOf(e.Pl
 // Where is the bed's head.
 func (e *BedLeaveEvent) Where() (*world.Dimension, cube.Pos) { return dimOf(e.Player), e.Bed }
 
+// Where is the chunk's north-west corner, at y 0.
+func (e *ChunkLoadEvent) Where() (*world.Dimension, cube.Pos) {
+	return inRegion(e.Region, chunkCorner(e.Pos))
+}
+
+// Where is the chunk's north-west corner, at y 0.
+func (e *ChunkUnloadEvent) Where() (*world.Dimension, cube.Pos) {
+	return inRegion(e.Region, chunkCorner(e.Pos))
+}
+
+// Where is the place of the player getting on.
+func (e *MountEvent) Where() (*world.Dimension, cube.Pos) { return playerAt(e.Player) }
+
+// Where is the place of the player tying the mob.
+func (e *LeashEvent) Where() (*world.Dimension, cube.Pos) { return playerAt(e.Player) }
+
+// Where is the place of the player untying the mob.
+func (e *UnleashEvent) Where() (*world.Dimension, cube.Pos) { return playerAt(e.Player) }
+
 // Where is the block the bucket takes.
 func (e *BucketFillEvent) Where() (*world.Dimension, cube.Pos) { return dimOf(e.Player), e.Pos }
 
