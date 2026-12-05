@@ -48,6 +48,9 @@ const (
 	heartNightStart, heartNightEnd = 12601, 23401
 	// heartCooldown and heartCooldownSpread are the ticks between two looks at its creaking.
 	heartCooldown, heartCooldownSpread = 20, 5
+	// heartMissingLooks is how many looks in a row must miss the creaking before the heart
+	// forgets it.
+	heartMissingLooks = 5
 	// heartCrumbledCooldown is the cooldown a crumbling creaking leaves.
 	heartCrumbledCooldown = 2
 	// heartTrail is the ticks a trail lasts; it shows particles above heartTrailParticles
@@ -92,6 +95,8 @@ type CreakingHeart struct {
 	// cooldown counts down to the next look at the creaking; trail is the ticks its trail
 	// still lasts.
 	cooldown, trail int32
+	// missing counts the looks in a row that did not find its creaking.
+	missing int
 }
 
 func (s *Host) newCreakingHeart() *CreakingHeart { return &CreakingHeart{s: s, creaking: -1} }
@@ -104,6 +109,11 @@ func (s *Host) loadCreakingHeart(saved map[string]any) *CreakingHeart {
 	}
 	delete(h.saved, heartCreakingTag)
 	return h
+}
+
+// KeepBlockEntity keeps the heart, and with it its creaking, through its changes of state.
+func (h *CreakingHeart) KeepBlockEntity(block uint32) bool {
+	return h.s.reg.Blocks.Name(block) == nameCreakingHeart
 }
 
 // SaveData is the heart as saved: its creaking.
@@ -208,11 +218,20 @@ func (h *CreakingHeart) TickBlockEntity(r *world.Region, pos cube.Pos) {
 	}
 	h.cooldown = heartCooldown + rand.Int32N(heartCooldownSpread) //nolint:gosec // gameplay randomness
 	if o := h.mob(r); o != nil {
+		h.missing = 0
 		if h.night(r) && heartDistSq(pos, o) <= heartKeepDistSq {
 			return
 		}
 		o.m.RunEvent(eventCreakingCrumble)
+	} else if h.creaking != -1 {
+		// A creaking not found may only not be loaded yet: its chunk comes back a moment
+		// after the heart's when a player returns. It is given a few looks before it is
+		// forgotten, or the heart would spawn a second one beside it.
+		if h.missing++; h.missing < heartMissingLooks {
+			return
+		}
 	}
+	h.missing = 0
 	if h.creaking != -1 {
 		h.creaking = -1
 		r.SaveBlockEntity(pos)
