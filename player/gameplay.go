@@ -229,6 +229,10 @@ type gameplay struct {
 	eventLists
 	// events are the events something listens to.
 	events []refresher
+	// toGlobal carries events to Global listeners; the Host starts it.
+	toGlobal *globalQueue
+	// custom are the listeners of the events declared with NewEvent, by their ids.
+	custom []any
 	sys    Systems
 	// itemLifetime is how many ticks old items vanish at.
 	itemLifetime *plugin.Changes[int32]
@@ -277,7 +281,9 @@ type gameState struct {
 	eventLists
 	// sets are the events something listens to, frozen with the gameplay.
 	sets []eventSet
-	sys  Systems
+	// custom are the listeners of the events declared with NewEvent, by their ids.
+	custom map[int]any
+	sys    Systems
 	// draft is the Systems of the owner setting up now.
 	draft *systemsDraft
 	// itemLifetime is how many ticks old items vanish at.
@@ -602,13 +608,16 @@ func (s *Setup) freezeGameplay() (*gameplay, error) {
 		g.notReplacedBy[name] = set(by)
 	}
 	g.freezeEvents(gs.sets)
+	g.freezeCustom(gs.custom)
 	return g, nil
 }
 
-// freezeEvents puts every event's listeners in the order they run, once registration ends.
+// freezeEvents puts every event's listeners in the order they run, once registration ends,
+// their Global listeners' copies going through one queue.
 func (g *gameplay) freezeEvents(sets []eventSet) {
+	g.toGlobal = newGlobalQueue()
 	for _, set := range sets {
-		set.freeze()
+		set.freeze(g.toGlobal)
 		g.events = append(g.events, set)
 	}
 }

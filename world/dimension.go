@@ -329,6 +329,9 @@ func (d *Dimension) SetRandomTickSpeed(speed int32) {
 // Runs: anywhere.
 func (d *Dimension) CurrentTick() int64 { return d.sched.CurrentTick() }
 
+// ID is which dimension this is: mcdb.Overworld, mcdb.Nether or mcdb.End. Runs: anywhere.
+func (d *Dimension) ID() mcdb.Dimension { return d.conf.Dim }
+
 // Range is the dimension's height range.
 func (d *Dimension) Range() cube.Range { return d.r }
 

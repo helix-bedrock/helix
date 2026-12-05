@@ -275,6 +275,9 @@ func NewHost(conf HostConfig, setup *Setup) (*Host, error) {
 		h.startHeldWriter(conf.Items)
 	}
 	h.global = newGlobal(h.panicked)
+	if g.toGlobal != nil {
+		g.toGlobal.start(h.global.run)
+	}
 	h.setUpCommands()
 	for _, c := range g.changes() {
 		c.Run()

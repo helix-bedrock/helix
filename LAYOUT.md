@@ -321,6 +321,15 @@ File-by-file map of the engine. Not loaded into agent context; search it for the
   registration takes `ListenOption`s after the priority; `IgnoreCancelled()`
   skips a listener once an earlier one cancelled the event (checked at its
   turn, so an uncancel brings it back; `player/listenoption_test.go`).
+  Listener modes (`event.go`, RFC 0005): default listeners run where the
+  event fires; scoped ones (`InDimension`, `InArea`) only for `Located`
+  events in their places (`located.go`: each built-in event's `Where`,
+  read only from what is safe anywhere, and the slices a Global copy gets
+  of its own); `Global()` ones on the global owner, through one
+  `globalQueue` per server that keeps the order across every kind of event
+  without allocating (two lists of copies per event, swapped each run).
+  `customevent.go`: `NewEvent`, `Listen`, `Event.Fire` and `Event.Has`,
+  events declared outside the package, kept per server by id.
   Every built-in event's list is declared once, in `gameplay.go`'s
   `eventLists`, which the open Setup and the frozen gameplay share;
   `addListener` records each list it starts, and the freeze sorts exactly

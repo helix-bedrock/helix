@@ -219,7 +219,17 @@ commits.
   definitions, plus the creative inventory and recipes, which can change while running. Joining
   players get the registry packets; untouched, each is byte for byte BDS's.
 - **Plugins:** every event registration takes options after the priority; `player.IgnoreCancelled()`
-  skips a listener when an earlier one cancelled the event. `player.OnJoin` and `player.OnQuit` hear players
+  skips a listener when an earlier one cancelled the event. Listener modes (RFC 0005): by default a
+  listener runs where the event happens, in that region, and may cancel or change it;
+  `player.InDimension` and `player.InArea` scope it to places (events elsewhere never call it), and
+  `player.Global()` runs it on the global owner instead, from a queue, with a copy of the event as the
+  region's listeners left it, one event at a time in the order they happened across every kind of
+  event, so its plugin needs no locks; the region never waits for it. Every built-in event says where
+  it happens (`Where`, the `Located` interface). Plugins (and Helix's own) declare events of their own
+  with `player.NewEvent`, listen with `player.Listen` in any mode and fire them with `Fire`; each
+  server keeps its own listeners. Tested with walking bots (`sim/listenmode_test.go`: region
+  listeners in the regions, Global ones on the global owner's goroutine, never two at once, every move
+  delivered). `player.OnJoin` and `player.OnQuit` hear players
   join and leave, and change or hide the yellow joined / left messages, which the other players now get
   as in BDS 1.26.60 (when BDS sends the joined message relative to the PlayerList entry, and the one
   disconnect path where it skips the left message, are not compared yet). Plugins can add, replace and delete any registry entry in `Config.Setup`. World packets go

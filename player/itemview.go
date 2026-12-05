@@ -3,6 +3,7 @@ package player
 import (
 	"maps"
 
+	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
@@ -32,6 +33,9 @@ type ItemDropEvent struct {
 // set again.
 type ItemLoadEvent struct {
 	Item *ItemActor
+	// Region is the region the item comes back in, and Pos where.
+	Region *world.Region
+	Pos    mgl32.Vec3
 }
 
 // SetVisibility decides which players see the item; nil is everyone in range.

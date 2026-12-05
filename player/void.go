@@ -1,6 +1,7 @@
 package player
 
 import (
+	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/world"
 )
 
@@ -32,6 +33,9 @@ type VoidEvent struct {
 	Entity *world.Entity
 	// Player is the entity's player, nil for anything else.
 	Player *Player
+	// Region is the entity's region, and Pos where the entity is.
+	Region *world.Region
+	Pos    mgl32.Vec3
 	Damage float32
 }
 
@@ -55,7 +59,7 @@ func vanillaOutOfWorld(_ *Host, e *world.Entity) bool {
 func vanillaVoid(s *Host, e *world.Entity) {
 	p, _ := e.Owner().(*Player)
 	if s.game != nil && s.game.voidEv.Has() {
-		ev := VoidEvent{Entity: e, Player: p}
+		ev := VoidEvent{Entity: e, Player: p, Region: e.Region(), Pos: e.Position()}
 		if p != nil {
 			ev.Damage = p.Tuning(TuneVoidDamage)
 		}

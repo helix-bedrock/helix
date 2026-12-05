@@ -137,8 +137,10 @@ type FireworkFunc func(r *world.Region, f *FireworkRocket)
 // Cancel it for neither. Runs: owner of the region.
 type FireworkEvent struct {
 	Cancellable
-	Region    *world.Region
-	Rocket    *FireworkRocket
+	Region *world.Region
+	Rocket *FireworkRocket
+	// Pos is where the rocket explodes.
+	Pos       mgl32.Vec3
 	Particles bool
 	Damage    float32
 }
@@ -299,7 +301,7 @@ func (f *FireworkRocket) move(r *world.Region, e *world.Entity) {
 // Spectators are left out. BDS's hurt does not push here.
 func vanillaFirework(r *world.Region, f *FireworkRocket) {
 	e := f.entity
-	ev := FireworkEvent{Region: r, Rocket: f, Particles: true}
+	ev := FireworkEvent{Region: r, Rocket: f, Pos: e.Position(), Particles: true}
 	if n := f.Explosions(); n > 0 {
 		ev.Damage = fireworkDamageBase + fireworkDamagePerStar*float32(n)
 	}
