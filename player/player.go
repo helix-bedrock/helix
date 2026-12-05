@@ -254,8 +254,9 @@ type Player struct {
 	rng *rand.Rand
 	// seen is State, for other regions.
 	seen seenState
-	// lastWhisperFrom is the last player who sent a private message to this player (for /reply).
-	lastWhisperFrom *Player
+	// lastWhisperFrom is the last player who sent a private message to this player (for
+	// /reply). Atomic: the sender's command sets it while the receiver may read it.
+	lastWhisperFrom atomic.Pointer[Player]
 	// forms are the forms sent and not answered, by ID; formID is the last ID given
 	// (form.go).
 	forms  map[uint32]pendingForm
@@ -283,15 +284,16 @@ func (p *Player) Send(pks ...packet.Packet) bool {
 // LastWhisperFrom returns the last player who sent a private message to this player,
 // or an error if no one has yet.
 func (p *Player) LastWhisperFrom() (*Player, error) {
-	if p.lastWhisperFrom == nil {
+	src := p.lastWhisperFrom.Load()
+	if src == nil {
 		return nil, fmt.Errorf("no last whisper sender")
 	}
-	return p.lastWhisperFrom, nil
+	return src, nil
 }
 
 // SetLastWhisperFrom sets the last player who sent a private message to this player.
 func (p *Player) SetLastWhisperFrom(src *Player) {
-	p.lastWhisperFrom = src
+	p.lastWhisperFrom.Store(src)
 }
 
 // eyeHeight is how far above its feet a player's position is: the client
