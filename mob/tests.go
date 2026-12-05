@@ -198,6 +198,8 @@ func (t tester) more(test *definition.Test, a behavior.Actor, m *Mob, s *Snapsho
 		// BDS reads the biome's temperature at the mob's block; false where none is known.
 		v, ok := env.Temperature(r, at)
 		return ok && definition.Compare(op, v, rawFloat(test.Value)), true
+	case "is_bound_to_creaking_heart":
+		return definition.CompareBool(op, m != nil && m.boundToHeart(), rawBool(test.Value)), true
 	case "hourly_clock_time":
 		return definition.Compare(op, env.DayTime()%dayTicks, rawInt(test.Value)), true
 	case "is_game_rule":

@@ -1,6 +1,7 @@
 package player
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/helix-bedrock/helix/daytime"
@@ -94,4 +95,31 @@ func TestCreakingHeart(t *testing.T) {
 			t.Error("no resin grew on the logs")
 		}
 	})
+	// Breaking the heart leaves the creaking unbound: it starts to crumble. (It is not gone
+	// in this small world: a despawn waits for the chunks around the mob.)
+	var before string
+	onRegion(d, func(r *world.Region) {
+		be, _ := r.BlockEntity(at)
+		before = creakingState(be.(*CreakingHeart).mob(r))
+		r.SetBlock(at, 0, blocks.Air())
+	})
+	waitRegion(t, d, func(r *world.Region) bool {
+		for _, e := range r.AppendEntities(nil) {
+			if o, ok := e.Owner().(*Mob); ok && e.UniqueID() == id {
+				return creakingState(o) != before
+			}
+		}
+		return true
+	})
+}
+
+// creakingState is the mob's minecraft:creaking_state as text.
+func creakingState(o *Mob) string {
+	defs, vals := o.m.Properties()
+	for i := range defs {
+		if defs[i].Name == "minecraft:creaking_state" && i < len(vals) {
+			return fmt.Sprint(vals[i])
+		}
+	}
+	return ""
 }

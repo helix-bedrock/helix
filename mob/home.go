@@ -7,6 +7,7 @@ import (
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/definition"
 	"github.com/helix-bedrock/entity/state"
+	"github.com/helix-bedrock/world/cube"
 )
 
 // The home component's restriction types BDS tells apart; any other value is "none".
@@ -97,4 +98,23 @@ func (m *Mob) homeBlockEvent(data json.RawMessage) {
 		return
 	}
 	m.do(op{kind: opBlockEvent, pos: p, name: j.Event})
+}
+
+// nameCreakingHeart is the block a creaking is bound to.
+const nameCreakingHeart = "minecraft:creaking_heart"
+
+// boundToHeart is the is_bound_to_creaking_heart test: the mob's home is a creaking heart. A
+// creaking whose heart was broken is not bound, and crumbles. A home in a chunk that is not
+// loaded still counts: the heart cannot have been broken there.
+func (m *Mob) boundToHeart() bool {
+	h := m.homeState()
+	if h == nil || m.v.r == nil {
+		return false
+	}
+	p, dim, ok := h.Get()
+	if !ok || dim != m.Dimension() {
+		return false
+	}
+	b, loaded := m.v.r.Block(cube.Pos{int(p.X), int(p.Y), int(p.Z)}, 0)
+	return !loaded || m.rt.Blocks.reg.Name(b) == nameCreakingHeart
 }
