@@ -133,6 +133,7 @@ func (g *global) join(p *Player) {
 			o.sendNow(pk)
 		}
 	}
+	g.joinMessage(p)
 }
 
 // leave takes p off the player list and tells everyone left. Global owner only.
@@ -142,6 +143,7 @@ func (g *global) leave(p *Player) {
 	for _, o := range g.order {
 		o.sendNow(pk)
 	}
+	g.quitMessage(p)
 }
 
 // listPacket is the whole player list as one PlayerList, for a player joining. Runs:

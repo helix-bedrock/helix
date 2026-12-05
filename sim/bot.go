@@ -44,7 +44,7 @@ func keptPackets() map[uint32]bool {
 	return map[uint32]bool{
 		packet.IDNetworkSettings: true, packet.IDServerToClientHandshake: true, packet.IDPlayStatus: true,
 		packet.IDResourcePacksInfo: true, packet.IDResourcePackStack: true, packet.IDStartGame: true,
-		packet.IDUpdateBlock: true, packet.IDDisconnect: true,
+		packet.IDUpdateBlock: true, packet.IDDisconnect: true, packet.IDText: true,
 	}
 }
 
@@ -81,9 +81,18 @@ type Bot struct {
 	dug     int
 	mining  bool
 
-	// mu guards breaks: the block actions sent and not yet answered, with when.
+	// mu guards breaks: the block actions sent and not yet answered, with when; and texts,
+	// the Text packets received, for tests of what players are told.
 	mu     sync.Mutex
 	breaks map[protocol.BlockPos]time.Time
+	texts  []packet.Text
+}
+
+// Texts returns a copy of the Text packets the bot has received, oldest first.
+func (b *Bot) Texts() []packet.Text {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return append([]packet.Text(nil), b.texts...)
 }
 
 // newBot dials the memory transport and logs in, returning once the bot is in the world.
@@ -149,6 +158,12 @@ func (b *Bot) read() {
 		}
 		if u, ok := pk.(*packet.UpdateBlock); ok {
 			b.answered(u.Position)
+			continue
+		}
+		if txt, ok := pk.(*packet.Text); ok {
+			b.mu.Lock()
+			b.texts = append(b.texts, *txt)
+			b.mu.Unlock()
 			continue
 		}
 		// Once in the world nothing waits for these; a full queue drops them rather than

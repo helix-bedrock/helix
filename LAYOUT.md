@@ -160,6 +160,10 @@ File-by-file map of the engine. Not loaded into agent context; search it for the
   finds and broadcasts to them, and disconnects and saves them on
   `Close`. `list.go`: the global owner (RFC 0002), one goroutine at 20
   TPS that owns the player list and publishes a copy for readers.
+  `joinevent.go`: `OnJoin` and `OnQuit` on the global owner, and the
+  messages BDS 1.26.60 sends: `JoinMessage` to everyone but the joining
+  player once it is on the list, `QuitMessage` to everyone left; listeners
+  change or hide them (`sim/joinquit_test.go` with real bots).
   `setup.go`: the packet handler table: `Handle[T]` replaces the handler
   of a packet type, `WrapHandle[T]` wraps it; system hooks (`Movement`,
   `WrapMovement`) swap one vanilla system without rewriting the packet;

@@ -219,7 +219,10 @@ commits.
   definitions, plus the creative inventory and recipes, which can change while running. Joining
   players get the registry packets; untouched, each is byte for byte BDS's.
 - **Plugins:** every event registration takes options after the priority; `player.IgnoreCancelled()`
-  skips a listener when an earlier one cancelled the event. Plugins can add, replace and delete any registry entry in `Config.Setup`. World packets go
+  skips a listener when an earlier one cancelled the event. `player.OnJoin` and `player.OnQuit` hear players
+  join and leave, and change or hide the yellow joined / left messages, which the other players now get
+  as in BDS 1.26.60 (when BDS sends the joined message relative to the PlayerList entry, and the one
+  disconnect path where it skips the left message, are not compared yet). Plugins can add, replace and delete any registry entry in `Config.Setup`. World packets go
   through a handler table plugins can replace or wrap, per packet or per system (movement so far),
   on the player's region tick. Every set of item slots is an `Inventory` (a player's inventory, armour,
   offhand, UI slots and ender chest, chests, shulker boxes, hoppers, dispensers, droppers, crafters and

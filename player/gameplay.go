@@ -189,6 +189,8 @@ type gameplay struct {
 	// placement is helix-data's bds/placement.json.
 	placement map[string]data.Placement
 	breakEv   listeners[BlockBreakEvent]
+	joinEv    listeners[JoinEvent]
+	quitEv    listeners[QuitEvent]
 	placeEv   listeners[BlockPlaceEvent]
 	useEv     listeners[BlockUseEvent]
 	// combat is helix-data's bds/item_combat.json.
@@ -282,6 +284,8 @@ type gameState struct {
 	potions          *tableChanges[int32, Potion]
 	blocks           *plugin.Changes[map[string]BlockBehaviour]
 	breakEv          listeners[BlockBreakEvent]
+	joinEv           listeners[JoinEvent]
+	quitEv           listeners[QuitEvent]
 	placeEv          listeners[BlockPlaceEvent]
 	useEv            listeners[BlockUseEvent]
 	// The events of using items, hitting and being hurt.
@@ -656,6 +660,8 @@ func (s *Setup) freezeGameplay() (*gameplay, error) {
 		hitEv:            gs.hitEv,
 		explosionEv:      gs.explosionEv,
 		breakEv:          gs.breakEv,
+		joinEv:           gs.joinEv,
+		quitEv:           gs.quitEv,
 		placeEv:          gs.placeEv,
 		itemDropEv:       gs.itemDropEv,
 		itemLoadEv:       gs.itemLoadEv,
@@ -719,6 +725,8 @@ func (g *gameplay) freezeEvents() {
 	g.totemEv.freeze(&g.events)
 	g.armorEquipEv.freeze(&g.events)
 	g.breakEv.freeze(&g.events)
+	g.joinEv.freeze(&g.events)
+	g.quitEv.freeze(&g.events)
 	g.placeEv.freeze(&g.events)
 	g.useEv.freeze(&g.events)
 	g.itemDropEv.freeze(&g.events)
