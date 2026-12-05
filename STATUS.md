@@ -268,6 +268,12 @@ commits.
   `ClearSpawnPoint` read, set and clear a player's own respawn point, and `OnSpawnSet` may refuse
   a bed's or a respawn anchor's; `OnBookEdit` may refuse or change a book's edit or signing;
   `Host.Dimension` finds a dimension by its number (`sim/selfevents_test.go`).
+- **Mob hurts, deaths and the mob API (tested with bots, not in game):** `OnMobHurt` may refuse
+  or change a mob's hurt once its damage sensors and hurt time let it through, and says which
+  player or mob hurt it; `OnMobDeath` may change what a dying mob drops and the experience it
+  leaves; a mob's `Position`, `Dimension`, `MaxHealth`, `SetHealth`, `Kill`, `Remove`, `NameTag`,
+  `SetNameTag`, `SetNameTagAlwaysShown`, `Persistent`, `SetPersistent`, `Baby`, `Target`,
+  `SetTarget` and `Teleport` read and change it (`sim/mobevents_test.go`).
 - **Inventory:** items are loaded from and saved in BDS's format. Pick block works as BDS does (not yet tested in game; a block's data on the item is not built). Every inventory change the client
   asks for is checked as BDS checks it (stack network IDs, counts, stack sizes, armour slots and
   offhand items as BDS lists them, creative-only destroy and creative items) before it happens.

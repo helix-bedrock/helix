@@ -392,7 +392,7 @@ func (m *Mob) dropHead(r *world.Region, at mgl32.Vec3) {
 		return
 	}
 	if name, ok := headDrops[m.m.Type()]; ok {
-		m.s.spawnMobDrop(r, ItemStack{Name: name, Count: 1}, at.Add(mgl32.Vec3{0, headDropUp, 0}))
+		m.deathItem(r, ItemStack{Name: name, Count: 1}, at.Add(mgl32.Vec3{0, headDropUp, 0}))
 	}
 }
 
@@ -431,7 +431,7 @@ func (m *Mob) dropOnDeath(r *world.Region) {
 	}
 	for _, d := range m.s.entityLoot.Roll(table, c, nil) {
 		for _, it := range m.s.lootStacks(d) {
-			m.s.spawnMobDrop(r, it, at.Add(mgl32.Vec3{0, lootDropBelow, 0}))
+			m.deathItem(r, it, at.Add(mgl32.Vec3{0, lootDropBelow, 0}))
 		}
 	}
 }
@@ -467,7 +467,7 @@ func (m *Mob) dropEquipment(r *world.Region, at mgl32.Vec3, killer *Player) {
 		}
 		m.items.stacks[slot] = ItemStack{}
 		m.m.SetEquipment(slot, behavior.Item{})
-		m.s.spawnMobDrop(r, it, at)
+		m.deathItem(r, it, at)
 	}
 }
 
@@ -479,15 +479,18 @@ func (s *Host) spawnMobDrop(r *world.Region, it ItemStack, at mgl32.Vec3) {
 
 // dropExperience drops the mob's death experience when its death has run its course.
 func (m *Mob) dropExperience(r *world.Region) {
-	if !m.s.mobLoot() {
-		return
+	xp := m.deathXP
+	if !m.deathXPSet {
+		if !m.s.mobLoot() {
+			return
+		}
+		xp = m.m.DeathExperience()
 	}
-	m.s.SpawnExperience(r, m.entity.Position(), m.m.DeathExperience())
+	m.s.SpawnExperience(r, m.entity.Position(), xp)
 }
 
-// Shoot is ShooterComponent's shot, fired from the mob at its target as BDS's
-// BDS's code aims at a target: from the shooter's
-// eyes with the projectile's offset, toward the middle of the target's box, starting a
+// Shoot is ShooterComponent's shot, fired from the mob at its target as BDS aims at a
+// target: from the shooter's eyes with the projectile's offset, toward the middle of the target's box, starting a
 // block out toward it; with gravity the pitch is the lower of the two that reach it at
 // that speed (45 degrees up when none does). power above 0 replaces the projectile's own.
 // An arrow takes the shooter's aux_val (a stray's slowness arrow, a bogged's poison), a

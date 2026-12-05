@@ -228,11 +228,11 @@ func (o *Mob) dropInventoryOnDeath(r *world.Region) {
 			if it.Empty() {
 				continue
 			}
-			o.s.spawnMobDrop(r, realStack(it), at)
+			o.deathItem(r, realStack(it), at)
 			o.setInventorySlot(k, behavior.Item{})
 		}
 	}
 	if chested {
-		o.s.spawnMobDrop(r, o.s.blockItem(itemChest), at.Add(mgl32.Vec3{0, chestDropUp, 0}))
+		o.deathItem(r, o.s.blockItem(itemChest), at.Add(mgl32.Vec3{0, chestDropUp, 0}))
 	}
 }

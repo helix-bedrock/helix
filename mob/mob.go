@@ -148,6 +148,14 @@ type ArmorHooks interface {
 	AfterArmor(m *Mob, amount float32, cause int, by behavior.ID) float32
 }
 
+// HurtingHooks is what an engine that lets others refuse or change a mob's hurts implements on
+// its Hooks: the damage amount of cause from by the mob takes once its damage sensors and its
+// hurt time let the hurt through, before the hurt time starts and the armour takes its share;
+// false for none.
+type HurtingHooks interface {
+	Hurting(m *Mob, amount float32, cause int, by behavior.ID) (float32, bool)
+}
+
 // DamageHooks answer whether an item has taken damage: the engine keeps item damage in the
 // stack's Data, which the mob never reads. has_damaged_equipment asks it.
 type DamageHooks interface {
@@ -1206,6 +1214,12 @@ func (m *Mob) hurt(amount float32, by behavior.ID, cause int, tick uint64, ignor
 	if !ok || amount <= 0 {
 		m.traceHurt("hurt stopped by damage sensor", amount, cause)
 		return 0
+	}
+	if h, ok := m.hooks.(HurtingHooks); ok && (m.hurtTime <= 0 || ignoreCooldown || amount > m.lastHurtAmount) {
+		if amount, ok = h.Hurting(m, amount, cause, by); !ok || amount <= 0 {
+			m.traceHurt("hurt refused by the engine", amount, cause)
+			return 0
+		}
 	}
 	m.endermanHurt(amount, attacker)
 	m.batHurt()

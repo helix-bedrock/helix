@@ -196,6 +196,9 @@ type eventLists struct {
 	skinEv      listeners[SkinChangeEvent]
 	spawnSetEv  listeners[SpawnSetEvent]
 	bookEditEv  listeners[BookEditEvent]
+	// Mobs.
+	mobHurtEv  listeners[MobHurtEvent]
+	mobDeathEv listeners[MobDeathEvent]
 	// Life: dying, respawning and the game mode.
 	deathEv    listeners[DeathEvent]
 	respawnEv  listeners[RespawnEvent]

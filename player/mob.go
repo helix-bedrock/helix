@@ -118,6 +118,11 @@ type Mob struct {
 	horseView *horseHolder
 	// inventoryDropped is set once the death drop of minecraft:inventory ran (mobhorse.go).
 	inventoryDropped bool
+	// deathDrops keeps what the mob drops as it dies for the MobDeathEvent; deathXP is the
+	// experience a listener set (deathXPSet).
+	deathDrops *[]deathDrop
+	deathXP    int32
+	deathXPSet bool
 }
 
 // Entity returns the mob's entity.
@@ -412,6 +417,10 @@ func (m *Mob) OutOfWorld(_ *Host, e *world.Entity) { m.remove(e) }
 // hurt takes damage from an attacker (nil for none), shows the hurt or death and pushes
 // the mob away from the attacker. It reports the damage taken.
 func (m *Mob) hurt(amount float32, by *Player, cause DamageCause) float32 {
+	if m.entity == nil {
+		// Not in the world yet: a plugin holding a mob its MobSpawnEvent was about.
+		return 0
+	}
 	r := m.entity.Region()
 	if r == nil || m.gone {
 		return 0
@@ -478,13 +487,7 @@ func (m *Mob) hurtWith(amount float32, by behavior.ID, cause DamageCause, ignore
 		m.died = true
 		m.effectsDied()
 		m.entity.Send(actorEvent(m.entity.RuntimeID(), packet.ActorEventDeath))
-		// BDS 1.26.60's death drops the inventory first, then the equipment and loot.
-		m.dropInventoryOnDeath(r)
-		m.dropOnDeath(r)
-		if cause == DamageLightning && m.m.Type() == typeTurtle {
-			// BDS drops a struck turtle's bowl whatever the mob loot rule says.
-			m.s.spawnMobDrop(r, ItemStack{Name: nameBowl, Count: 1}, m.entity.Position())
-		}
+		m.dropsOfDeath(r, cause)
 		if k := m.killerMob(r); k != nil {
 			k.CelebrateKill(r, m.m)
 		}

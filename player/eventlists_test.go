@@ -74,6 +74,8 @@ func TestEveryEventFires(t *testing.T) {
 	must("OnKick", OnKick(ps, func(*KickEvent) { ran["OnKick"]++ }, Normal))
 	must("OnLogin", OnLogin(ps, func(*LoginEvent) { ran["OnLogin"]++ }, Normal))
 	must("OnLoom", OnLoom(ps, func(*LoomEvent) { ran["OnLoom"]++ }, Normal))
+	must("OnMobDeath", OnMobDeath(ps, func(*MobDeathEvent) { ran["OnMobDeath"]++ }, Normal))
+	must("OnMobHurt", OnMobHurt(ps, func(*MobHurtEvent) { ran["OnMobHurt"]++ }, Normal))
 	must("OnMove", OnMove(ps, func(*MoveEvent) { ran["OnMove"]++ }, Normal))
 	must("OnMoveFlag", OnMoveFlag(ps, func(*MoveFlagEvent) { ran["OnMoveFlag"]++ }, Normal))
 	must("OnPlayerBlock", OnPlayerBlock(ps, func(*PlayerBlockEvent) { ran["OnPlayerBlock"]++ }, Normal))
@@ -169,18 +171,20 @@ func TestEveryEventFires(t *testing.T) {
 		g.skinEv.fire(&SkinChangeEvent{})
 		g.spawnSetEv.fire(&SpawnSetEvent{})
 		g.bookEditEv.fire(&BookEditEvent{})
+		g.mobHurtEv.fire(&MobHurtEvent{})
+		g.mobDeathEv.fire(&MobDeathEvent{})
 	}
 	fire()
-	if len(ran) != 73 {
-		t.Errorf("%d events fired, want 73", len(ran))
+	if len(ran) != 75 {
+		t.Errorf("%d events fired, want 75", len(ran))
 	}
 	for name, n := range ran {
 		if n != 1 {
 			t.Errorf("%s: listener ran %d times, want 1", name, n)
 		}
 	}
-	if len(g.events) != 73 {
-		t.Errorf("%d event lists frozen, want 73", len(g.events))
+	if len(g.events) != 75 {
+		t.Errorf("%d event lists frozen, want 75", len(g.events))
 	}
 	s.h.owners.SetEnabled("test", false)
 	fire()
@@ -250,6 +254,8 @@ var _ = []Located{
 	(*JumpEvent)(nil),
 	(*KickEvent)(nil),
 	(*LoomEvent)(nil),
+	(*MobDeathEvent)(nil),
+	(*MobHurtEvent)(nil),
 	(*MoveEvent)(nil),
 	(*MoveFlagEvent)(nil),
 	(*PlayerBlockEvent)(nil),

@@ -76,6 +76,16 @@ func (e *BedEnterEvent) Where() (*world.Dimension, cube.Pos) { return dimOf(e.Pl
 // Where is the bed's head.
 func (e *BedLeaveEvent) Where() (*world.Dimension, cube.Pos) { return dimOf(e.Player), e.Bed }
 
+// Where is the block the mob stands in.
+func (e *MobHurtEvent) Where() (*world.Dimension, cube.Pos) {
+	return inRegion(e.Region, world.BlockAt(e.Pos))
+}
+
+// Where is the block the mob died in.
+func (e *MobDeathEvent) Where() (*world.Dimension, cube.Pos) {
+	return inRegion(e.Region, world.BlockAt(e.Pos))
+}
+
 // Where is where the player is.
 func (e *FoodEvent) Where() (*world.Dimension, cube.Pos) { return playerAt(e.Player) }
 
