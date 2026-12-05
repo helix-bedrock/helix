@@ -113,6 +113,10 @@ func (d *Dimension) maintain(r *Region) {
 			return
 		}
 		d.absorbAll(r, near)
+	} else if r.contested {
+		// The regions it waited for let their sections go meanwhile, and neighbours claimed
+		// them: what it holds there was never asked for.
+		d.loadClaimed(r)
 	}
 	d.settle(r)
 }
@@ -194,6 +198,12 @@ func (d *Dimension) absorbAll(r *Region, near []*Region) {
 	for _, o := range near {
 		d.absorb(r, o)
 	}
+	d.loadClaimed(r)
+}
+
+// loadClaimed loads what r holds in the sections it gained, and leaves it contested while it
+// still holds chunks in a section another region owns. Under d.mu, with r not ticking.
+func (d *Dimension) loadClaimed(r *Region) {
 	r.contested = false
 	for s := range r.sectionHolds {
 		if _, own := r.sections[s]; !own {

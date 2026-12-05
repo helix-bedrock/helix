@@ -359,6 +359,9 @@ func (r *Region) moveViewer(v *Viewer, centre mcdb.ChunkPos) {
 		r.release(pos)
 	}
 	clear(v.held)
+	// It holds nothing now, so the new region zones it whatever its centre is then: back where
+	// it was zoned before the new region first sees it, it would otherwise look unmoved.
+	v.lastRadius = -1
 	var e *Entity
 	if i := slices.IndexFunc(r.entities, func(o *Entity) bool { return o.conf.Viewer == v }); i >= 0 {
 		e = r.entities[i]
