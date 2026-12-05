@@ -356,17 +356,22 @@ func (p *Painting) tick(e *world.Entity) {
 			}
 		}
 	}
-	if !p.s.paintingFits(r, paintingWall(pos, p.dir, p.motive), pos, p.dir, p.motive, p, &p.near) {
+	if !p.s.paintingFits(r, paintingWall(pos, p.dir, p.motive), pos, p.dir, p.motive, p, &p.near) && p.s.hangingBreakAllowed(r, p, nil, HangingNoWall) {
 		p.Break(r, false)
 	}
 }
 
-// Hurt is HangingActor's hurt: any hit takes it down. It leaves no item: BDS
-// 1.26.60's drop is gated by a check that, tested in game on
+// Hurt is HangingActor's hurt: any hit takes it down, by (nil for none) once the plugins
+// let it. It leaves no item: BDS 1.26.60's drop is gated by a check that, tested in game on
 // BDS by the lead (2026-11-10), lets no painting drop, even for a survival player. True if
 // it broke.
-func (p *Painting) Hurt(r *world.Region, _ *Player) bool {
-	if p.gone {
+func (p *Painting) Hurt(r *world.Region, by *Player) bool {
+	return p.hurt(r, by, HangingHit)
+}
+
+// hurt takes it down for cause, once the plugins let it.
+func (p *Painting) hurt(r *world.Region, by *Player, cause HangingCause) bool {
+	if p.gone || !p.s.hangingBreakAllowed(r, p, by, cause) {
 		return false
 	}
 	p.Break(r, false)
@@ -404,7 +409,7 @@ func (p *Painting) BlastBox() (lo, hi mgl32.Vec3, ok bool) {
 // BlastHit takes it down, as any hurt does.
 func (p *Painting) BlastHit(float32, DamageSource) {
 	if r := p.entity.Region(); r != nil {
-		p.Hurt(r, nil)
+		p.hurt(r, nil, HangingExplosion)
 	}
 }
 
@@ -420,6 +425,9 @@ func (p *Player) placePainting(r *world.Region, clicked cube.Pos, face int32) bo
 	}
 	m, ok := p.s.pickMotive(r, clicked, dir, &p.touching)
 	if !ok {
+		return false
+	}
+	if m, ok = p.hangingPlaceAllowed(clicked, dir, m); !ok {
 		return false
 	}
 	p.s.SpawnPainting(r, clicked, dir, m)

@@ -21,34 +21,41 @@ func (s *Host) SetTime(time int32) {
 	s.SyncClocks()
 }
 
-// clockRegistry is what BDS's join tells a player of its clocks: all of them, with their markers.
-func (s *Host) clockRegistry() *packet.SyncWorldClocks {
+// clockRegistry is what BDS's join tells p of its clocks: all of them, with their markers, the
+// overworld's showing the time p sees.
+func (s *Host) clockRegistry(p *Player) *packet.SyncWorldClocks {
 	markers := make([]protocol.TimeMarkerData, len(daytime.Markers))
 	for i, m := range daytime.Markers {
 		markers[i] = protocol.TimeMarkerData{ID: m.ID, Name: m.Name, Time: m.Time, Period: protocol.Option(int32(daytime.MarkerPeriod))}
 	}
+	time, paused := p.seenClock()
 	return &packet.SyncWorldClocks{
 		PayloadType: protocol.ClockPayloadTypeInitializeRegistry,
 		Clocks: []protocol.WorldClockData{{
-			ID: daytime.OverworldClockID, Name: daytime.OverworldClockName, Time: s.clock.Time(), TimeMarkers: markers,
+			ID: daytime.OverworldClockID, Name: daytime.OverworldClockName, Time: time, Paused: paused, TimeMarkers: markers,
 		}},
 	}
 }
 
-// SyncClocks tells everyone online the time, which BDS does every 256 ticks. Clients run their
-// clocks themselves between these. Waits for nothing. Runs: anywhere.
+// SyncClocks tells everyone online the time, which BDS does every 256 ticks, a player with a
+// time of its own that time. Clients run their clocks themselves between these. Waits for
+// nothing. Runs: anywhere.
 func (s *Host) SyncClocks() {
 	if s.clock == nil {
 		return
 	}
-	pk := &packet.SyncWorldClocks{
-		PayloadType: protocol.ClockPayloadTypeSyncState,
-		SyncStates:  []protocol.SyncWorldClockStateData{{ClockID: daytime.OverworldClockID, Time: s.clock.Time()}},
-	}
 	g := s.global
 	g.run(func() {
+		var world *packet.SyncWorldClocks
 		for _, p := range g.order {
-			p.sendNow(pk)
+			if p.personalTime.Load() != nil {
+				p.sendNow(clockSync(p.seenClock()))
+				continue
+			}
+			if world == nil {
+				world = clockSync(s.clock.Time(), false)
+			}
+			p.sendNow(world)
 		}
 	})
 }

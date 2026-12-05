@@ -360,6 +360,28 @@ commits.
   generated (`New`). `OnChunkUnload` hears a chunk about to unload, before it is saved, so what a
   listener changes in it is saved with it. The world package runs them through
   `Dimension.SetChunkHooks` (`sim/chunkevents_test.go`, `world/chunkhooks_test.go`).
+- **Vehicle and hanging events (tested with bots, not in game):** `OnVehicleDamage` hears a boat
+  or a minecart about to take a hit, with the damage, which a listener may change;
+  `OnVehicleDestroy` hears one about to break. `OnHangingBreak` hears a painting about to come
+  down (hit, an explosion, or its wall gone: `HangingCause`), and `OnHangingPlace` a player about
+  to hang one, with the picture, which a listener may swap for another that fits. Each may be
+  refused: the vehicle takes nothing or stays, worn out, and asks again on the next hit; the
+  painting stays up or stays in hand (`sim/vehicleevents_test.go`).
+- **Menus (tested with bots, not in game):** as Paper's custom inventories, `Host.NewMenu` makes a
+  chest, double chest, hopper or dispenser window no block holds, with a title, and
+  `Player.OpenMenu` shows it to one player. Its slots are a plain `Inventory` the plugin fills;
+  `ContainerItemEvent` hears each change the player asks for with `Menu` set (cancel it for a
+  button), and `ContainerCloseEvent` its closing. The client is shown named stand-in blocks above
+  the player's head, put back once the window closes; a double chest's window waits a few ticks
+  for the client to pair them (`player/menu_test.go`, `sim/menu_test.go`).
+- **Personal time and weather (tested with bots, not in game):** as Paper's player time and
+  weather, `Player.SetPersonalTime` gives a player a time of day of its own, standing still or
+  running a set number of ticks from the world's, and `Player.SetPersonalWeather` weather of its
+  own (clear, rain or thunder). Only what that player sees changes: the world's day, mobs,
+  daylight sensors, fires and lightning go by the world's. The world's time syncs and weather
+  changes pass the player by until `ResetPersonalTime` or `ResetPersonalWeather`;
+  `PersonalTime`, `SeenTime` and `PersonalWeather` read them. A clock standing still is sent
+  paused in SyncWorldClocks, which was not checked with a client (`sim/personal_test.go`).
 - **Inventory:** items are loaded from and saved in BDS's format. Pick block works as BDS does (not yet tested in game; a block's data on the item is not built). Every inventory change the client
   asks for is checked as BDS checks it (stack network IDs, counts, stack sizes, armour slots and
   offhand items as BDS lists them, creative-only destroy and creative items) before it happens.

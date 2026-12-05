@@ -40,6 +40,10 @@ type windowState struct {
 	openTicks int32
 	// window is the open window's ContainerOpen type, for has_container_open.
 	window byte
+	// menu is the menu whose window is open; menuOpenIn the ticks until a double chest's
+	// window opens on the client (tickMenu).
+	menu       *Menu
+	menuOpenIn int32
 }
 
 // nextID moves to the next window ID.
@@ -83,6 +87,8 @@ type ContainerCloseEvent struct {
 	Kind      ContainerKind
 	Pos       cube.Pos
 	Inventory *Inventory
+	// Menu is the menu whose window closed, nil for any other window.
+	Menu *Menu
 }
 
 // OnContainerOpen listens to players opening containers.
@@ -132,13 +138,8 @@ func (p *Player) showWindow(r *world.Region, o *windowOpening) {
 
 // showWindowThen is showWindow with more packets sent between ContainerOpen and the slots.
 func (p *Player) showWindowThen(r *world.Region, o *windowOpening, after func()) {
+	p.openWindowState(r, o)
 	w := &p.window
-	w.nextID()
-	w.open, w.kind, w.inv, w.pos, w.cart, w.boat = true, o.kind, o.inv, o.pos, o.cart, o.boat
-	w.openTicks, w.window = 0, o.window
-	if r != nil {
-		w.dim = r.Dimension()
-	}
 	if !o.screenOpen {
 		p.send(&packet.ContainerOpen{
 			WindowID: w.id, ContainerType: o.window,
@@ -154,6 +155,18 @@ func (p *Player) showWindowThen(r *world.Region, o *windowOpening, after func())
 	p.flush()
 }
 
+// openWindowState is the server's side of a window opening: the next window ID and what is
+// open, with nothing sent.
+func (p *Player) openWindowState(r *world.Region, o *windowOpening) {
+	w := &p.window
+	w.nextID()
+	w.open, w.kind, w.inv, w.pos, w.cart, w.boat = true, o.kind, o.inv, o.pos, o.cart, o.boat
+	w.openTicks, w.window = 0, o.window
+	if r != nil {
+		w.dim = r.Dimension()
+	}
+}
+
 // closeWindow forgets the player's window and fires ContainerCloseEvent. serverSide
 // tells the client, which otherwise closed it itself.
 func (p *Player) closeWindow(r *world.Region, serverSide bool) {
@@ -161,6 +174,10 @@ func (p *Player) closeWindow(r *world.Region, serverSide bool) {
 	was := *w
 	was.horse.leaveHorse(p)
 	w.open, w.kind, w.inv, w.cart, w.boat, w.trader, w.horse = false, ContainerNone, nil, nil, nil, nil, nil
+	w.menu, w.menuOpenIn = nil, 0
+	if was.menu != nil {
+		p.leaveMenu(r, was.menu)
+	}
 	if was.trader != nil && was.trader.trades != nil && was.trader.trades.player == p {
 		was.trader.endTrade()
 	}
@@ -169,7 +186,7 @@ func (p *Player) closeWindow(r *world.Region, serverSide bool) {
 		p.sendNow(&packet.ContainerClose{WindowID: w.id, ContainerType: containerTypeNone, ServerSide: true})
 	}
 	if g := p.s.game; was.open && g.containerCloseEv.Has() {
-		e := ContainerCloseEvent{Player: p, Region: r, Kind: was.kind, Pos: was.pos, Inventory: was.inv}
+		e := ContainerCloseEvent{Player: p, Region: r, Kind: was.kind, Pos: was.pos, Inventory: was.inv, Menu: was.menu}
 		g.containerCloseEv.fire(&e)
 	}
 }
@@ -292,10 +309,12 @@ type ContainerItemEvent struct {
 	Kind   ContainerKind
 	// Inventory is the container's slots: for an ender chest, the player's own.
 	Inventory *Inventory
-	// Chest is the block holding them, Cart the cart, Boat the chest boat; only one is set.
+	// Chest is the block holding them, Cart the cart, Boat the chest boat, Menu the menu;
+	// only one is set.
 	Chest *Chest
 	Cart  *Minecart
 	Boat  *Boat
+	Menu  *Menu
 	// Slot is the window's slot: on a double chest, 0 to 53, the lead's half first.
 	Slot   int
 	Change ItemChange
@@ -365,8 +384,8 @@ func (p *Player) fireChestItems() bool {
 		return true
 	}
 	c := p.windowChest(r)
-	inv := p.window.inv
-	if c == nil || inv == nil {
+	inv, menu := p.window.inv, p.window.menu
+	if (c == nil && menu == nil) || inv == nil {
 		return true
 	}
 	changed := p.changedMainSlots()
@@ -379,7 +398,11 @@ func (p *Player) fireChestItems() bool {
 			Player: p, Region: r, Kind: inv.kind, Inventory: inv, Slot: i, Change: chestChange(old, work[i]),
 			Old: old, New: work[i], Cursor: st.work.ui[cursorSlot], InventorySlots: changed,
 		}
-		e.setHolder(c)
+		if menu != nil {
+			e.Menu = menu
+		} else {
+			e.setHolder(c)
+		}
 		g.containerItemEv.fire(&e)
 		if e.Cancelled() {
 			return false
@@ -439,7 +462,7 @@ func (p *Player) refreshItems() {
 	if p.window.inv == nil || p.entity == nil {
 		return
 	}
-	if r := p.entity.Region(); r != nil && p.windowChest(r) != nil {
+	if r := p.entity.Region(); r != nil && (p.window.menu != nil || p.windowChest(r) != nil) {
 		p.window.inv.sendAll(p, false)
 	}
 }

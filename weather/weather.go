@@ -180,15 +180,15 @@ func (w *Weather) JoinEvent() (event, data int32, ok bool) {
 	l := w.Saved()
 	switch {
 	case l.Thunder != 0:
-		return packet.LevelEventStartThunderstorm, scaled(l.Thunder), true
+		return packet.LevelEventStartThunderstorm, EventData(l.Thunder), true
 	case l.Rain > 0:
-		return packet.LevelEventStartRaining, scaled(l.Rain), true
+		return packet.LevelEventStartRaining, EventData(l.Rain), true
 	}
 	return 0, 0, false
 }
 
-// scaled is a level as a level event's data.
-func scaled(level float32) int32 { return int32(math.Floor(float64(level * eventScale))) }
+// EventData is a level as the data of a level event starting rain or thunder.
+func EventData(level float32) int32 { return int32(math.Floor(float64(level * eventScale))) }
 
 // approach moves v a step towards target, kept within 0 and 1.
 func approach(v, target float32) float32 {
@@ -241,7 +241,7 @@ func (w *Weather) Tick() {
 	if !f.rainOn {
 		event = packet.LevelEventStopRaining
 	}
-	w.broadcast(event, scaled(float32(f.rainTime)))
+	w.broadcast(event, EventData(float32(f.rainTime)))
 }
 
 // flips are the changes a cycle tick wants: rain or thunder starting (On) or stopping, and the
@@ -323,14 +323,14 @@ func (w *Weather) Set(rainTime, thunderTime int32, rain, thunder float32) {
 	}
 	if rainChanged {
 		if rain > 0 {
-			w.broadcast(packet.LevelEventStartRaining, scaled(rain))
+			w.broadcast(packet.LevelEventStartRaining, EventData(rain))
 		} else {
 			w.broadcast(packet.LevelEventStopRaining, 0)
 		}
 	}
 	if thunderChanged {
 		if thunder > 0 {
-			w.broadcast(packet.LevelEventStartThunderstorm, scaled(thunder))
+			w.broadcast(packet.LevelEventStartThunderstorm, EventData(thunder))
 		} else {
 			w.broadcast(packet.LevelEventStopThunderstorm, 0)
 		}
@@ -409,7 +409,7 @@ func (w *Weather) Toggle() {
 		store(&w.rainTarget, 1)
 		w.mu.Unlock()
 		if w.broadcast != nil {
-			w.broadcast(packet.LevelEventStartRaining, scaled(1))
+			w.broadcast(packet.LevelEventStartRaining, EventData(1))
 		}
 		return
 	}

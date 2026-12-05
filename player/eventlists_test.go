@@ -72,6 +72,8 @@ func TestEveryEventFires(t *testing.T) {
 	must("OnGameMode", OnGameMode(ps, func(*GameModeEvent) { ran["OnGameMode"]++ }, Normal))
 	must("OnGlide", OnGlide(ps, func(*GlideEvent) { ran["OnGlide"]++ }, Normal))
 	must("OnGrindstone", OnGrindstone(ps, func(*GrindstoneEvent) { ran["OnGrindstone"]++ }, Normal))
+	must("OnHangingBreak", OnHangingBreak(ps, func(*HangingBreakEvent) { ran["OnHangingBreak"]++ }, Normal))
+	must("OnHangingPlace", OnHangingPlace(ps, func(*HangingPlaceEvent) { ran["OnHangingPlace"]++ }, Normal))
 	must("OnHeal", OnHeal(ps, func(*HealEvent) { ran["OnHeal"]++ }, Normal))
 	must("OnHeldSlot", OnHeldSlot(ps, func(*HeldSlotEvent) { ran["OnHeldSlot"]++ }, Normal))
 	must("OnHit", OnHit(ps, func(*HitEvent) { ran["OnHit"]++ }, Normal))
@@ -122,6 +124,8 @@ func TestEveryEventFires(t *testing.T) {
 	must("OnThunderChange", OnThunderChange(ps, func(*ThunderChangeEvent) { ran["OnThunderChange"]++ }, Normal))
 	must("OnTimeSkip", OnTimeSkip(ps, func(*TimeSkipEvent) { ran["OnTimeSkip"]++ }, Normal))
 	must("OnUnleash", OnUnleash(ps, func(*UnleashEvent) { ran["OnUnleash"]++ }, Normal))
+	must("OnVehicleDamage", OnVehicleDamage(ps, func(*VehicleDamageEvent) { ran["OnVehicleDamage"]++ }, Normal))
+	must("OnVehicleDestroy", OnVehicleDestroy(ps, func(*VehicleDestroyEvent) { ran["OnVehicleDestroy"]++ }, Normal))
 	must("OnVoid", OnVoid(ps, func(*VoidEvent) { ran["OnVoid"]++ }, Normal))
 	must("OnWeatherChange", OnWeatherChange(ps, func(*WeatherChangeEvent) { ran["OnWeatherChange"]++ }, Normal))
 	g, err := s.freezeGameplay()
@@ -237,18 +241,22 @@ func TestEveryEventFires(t *testing.T) {
 		g.unleashEv.fire(&UnleashEvent{})
 		g.chunkLoadEv.fire(&ChunkLoadEvent{})
 		g.chunkUnloadEv.fire(&ChunkUnloadEvent{})
+		g.vehicleDamageEv.fire(&VehicleDamageEvent{})
+		g.vehicleDestroyEv.fire(&VehicleDestroyEvent{})
+		g.hangingBreakEv.fire(&HangingBreakEvent{})
+		g.hangingPlaceEv.fire(&HangingPlaceEvent{})
 	}
 	fire()
-	if len(ran) != 107 {
-		t.Errorf("%d events fired, want 107", len(ran))
+	if len(ran) != 111 {
+		t.Errorf("%d events fired, want 111", len(ran))
 	}
 	for name, n := range ran {
 		if n != 1 {
 			t.Errorf("%s: listener ran %d times, want 1", name, n)
 		}
 	}
-	if len(g.events) != 107 {
-		t.Errorf("%d event lists frozen, want 107", len(g.events))
+	if len(g.events) != 111 {
+		t.Errorf("%d event lists frozen, want 111", len(g.events))
 	}
 	s.h.owners.SetEnabled("test", false)
 	fire()
@@ -317,6 +325,8 @@ var _ = []Located{
 	(*GameModeEvent)(nil),
 	(*GlideEvent)(nil),
 	(*GrindstoneEvent)(nil),
+	(*HangingBreakEvent)(nil),
+	(*HangingPlaceEvent)(nil),
 	(*HealEvent)(nil),
 	(*HeldSlotEvent)(nil),
 	(*HitEvent)(nil),
@@ -364,5 +374,7 @@ var _ = []Located{
 	(*TNTPrimeEvent)(nil),
 	(*TeleportEvent)(nil),
 	(*UnleashEvent)(nil),
+	(*VehicleDamageEvent)(nil),
+	(*VehicleDestroyEvent)(nil),
 	(*VoidEvent)(nil),
 }

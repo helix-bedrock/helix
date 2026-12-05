@@ -121,7 +121,7 @@ func (p *Player) sendWorldState(worldSpawn protocol.BlockPos) {
 	s := p.s
 	p.send(&packet.SetSpawnPosition{SpawnType: packet.SpawnTypeWorld, Position: worldSpawn, SpawnPosition: worldSpawn})
 	if s.clock != nil {
-		p.send(s.clockRegistry())
+		p.send(s.clockRegistry(p))
 	}
 	p.sendWeather()
 	p.send(&packet.SetDifficulty{Difficulty: uint32(s.Difficulty())}, //nolint:gosec // difficulties are small

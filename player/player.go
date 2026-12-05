@@ -44,6 +44,13 @@ type Player struct {
 	recipeRules atomic.Pointer[recipeRules]
 	recipeCache atomic.Pointer[recipeView]
 
+	// personalTime is the player's own time of day, nil for the world's (personal.go).
+	// personalWeather is its own weather as a weather.Kind plus one, 0 for the world's;
+	// weatherMu keeps its changes and the world's weather sends to it in order. Runs: anywhere.
+	personalTime    atomic.Pointer[personalTime]
+	personalWeather atomic.Int32
+	weatherMu       sync.Mutex
+
 	// initialised is set once the client says it finished joining
 	// (SetLocalPlayerAsInitialised). Portals wait for it: a dimension change
 	// in the middle of the join disconnects the client. Runs: anywhere.

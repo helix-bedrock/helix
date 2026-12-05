@@ -948,9 +948,14 @@ func (m *Minecart) sendHurt(e *world.Entity) {
 }
 
 // Hurt is BDS's code: the shake, and it breaks once its integrity is gone or at
-// once for a player in creative, who gets no drops. True if it broke.
+// once for a player in creative, who gets no drops. The plugins hear the hit and the
+// breaking first. True if it broke.
 func (m *Minecart) Hurt(r *world.Region, damage float32, by *Player) bool {
 	if m.gone {
+		return false
+	}
+	damage, ok := m.s.vehicleDamaged(r, m, m.entity.Position(), damage, by)
+	if !ok {
 		return false
 	}
 	m.hurtSide = -m.hurtSide
@@ -961,7 +966,7 @@ func (m *Minecart) Hurt(r *world.Region, damage float32, by *Player) bool {
 	m.integrity = int32(float32(m.integrity) - damage*cartHitScale)
 	m.sendHurt(m.entity)
 	creative := by != nil && by.creative()
-	if !creative && m.integrity > 0 {
+	if (!creative && m.integrity > 0) || !m.s.vehicleDestroyAllowed(r, m, m.entity.Position(), by) {
 		return false
 	}
 	m.Break(r, !creative)

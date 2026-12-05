@@ -76,6 +76,24 @@ func (e *BedEnterEvent) Where() (*world.Dimension, cube.Pos) { return dimOf(e.Pl
 // Where is the bed's head.
 func (e *BedLeaveEvent) Where() (*world.Dimension, cube.Pos) { return dimOf(e.Player), e.Bed }
 
+// Where is the place of the player hanging the painting.
+func (e *HangingPlaceEvent) Where() (*world.Dimension, cube.Pos) { return playerAt(e.Player) }
+
+// Where is the block the vehicle is in.
+func (e *VehicleDamageEvent) Where() (*world.Dimension, cube.Pos) {
+	return inRegion(e.Region, world.BlockAt(e.Pos))
+}
+
+// Where is the block the vehicle is in.
+func (e *VehicleDestroyEvent) Where() (*world.Dimension, cube.Pos) {
+	return inRegion(e.Region, world.BlockAt(e.Pos))
+}
+
+// Where is the block the painting is in.
+func (e *HangingBreakEvent) Where() (*world.Dimension, cube.Pos) {
+	return inRegion(e.Region, world.BlockAt(e.Pos))
+}
+
 // Where is the chunk's north-west corner, at y 0.
 func (e *ChunkLoadEvent) Where() (*world.Dimension, cube.Pos) {
 	return inRegion(e.Region, chunkCorner(e.Pos))

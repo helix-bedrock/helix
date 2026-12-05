@@ -21,9 +21,21 @@ func (s *Host) SetWeather(w *weather.Weather, chunks *weather.Ticker) {
 func (s *Host) Weather() *weather.Weather { return s.weather.Load() }
 
 // BroadcastLevelEvent sends a level event to every player online, as BDS's level-wide events
-// (weather) go. Safe from any goroutine.
+// (weather) go; the weather's pass by a player with weather of its own. Safe from any
+// goroutine.
 func (s *Host) BroadcastLevelEvent(event, data int32) {
-	s.Broadcast(&packet.LevelEvent{EventType: event, EventData: data})
+	pk := &packet.LevelEvent{EventType: event, EventData: data}
+	if !weatherEvent(event) {
+		s.Broadcast(pk)
+		return
+	}
+	for _, p := range s.global.online() {
+		p.weatherMu.Lock()
+		if p.personalWeather.Load() == 0 {
+			p.sendNow(pk)
+		}
+		p.weatherMu.Unlock()
+	}
 }
 
 // inRain is BDS's code: it rains on the block at top, the top of the entity's box.
@@ -61,6 +73,11 @@ func (p *Player) sendWeather() {
 	}
 	w := p.s.weather.Load()
 	if w == nil {
+		return
+	}
+	if k, own := p.PersonalWeather(); own {
+		// Given its own as it joined: it sees that.
+		p.send(weatherPackets(kindLevels(k))...)
 		return
 	}
 	if event, data, ok := w.JoinEvent(); ok {

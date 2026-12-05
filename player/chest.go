@@ -1012,6 +1012,10 @@ func (p *Player) leaveChest(r *world.Region, serverSide bool) {
 	if w.inv == nil {
 		return
 	}
+	if w.menu != nil {
+		p.closeWindow(r, serverSide)
+		return
+	}
 	pos, dim := w.pos, w.dim
 	cart, boat := w.cart, w.boat
 	p.closeWindow(r, serverSide)
@@ -1058,6 +1062,11 @@ func (p *Player) tickChest() {
 	if p.window.inv == nil {
 		return
 	}
+	// A menu has no block to be near.
+	if p.window.menu != nil {
+		p.tickMenu()
+		return
+	}
 	r := p.entity.Region()
 	if r == nil {
 		return
@@ -1089,6 +1098,12 @@ func (p *Player) tickChest() {
 	}
 }
 
+// windowLive reports whether the open window's slots are there to work on: a menu's, or its
+// chest's, cart's or boat's in this region, or its horse's.
+func (p *Player) windowLive(r *world.Region) bool {
+	return p.window.menu != nil || p.windowChest(r) != nil || p.horseLive(r)
+}
+
 // loadChestWork copies the open container's items for a request to work on; the
 // result stays nil with none open.
 func (p *Player) loadChestWork() []ItemStack {
@@ -1098,7 +1113,7 @@ func (p *Player) loadChestWork() []ItemStack {
 		return nil
 	}
 	r := p.entity.Region()
-	if r == nil || p.windowChest(r) == nil && !p.horseLive(r) {
+	if r == nil || !p.windowLive(r) {
 		return nil
 	}
 	inv := p.window.inv
@@ -1115,7 +1130,7 @@ func (p *Player) commitChestWork() {
 		return
 	}
 	r := p.entity.Region()
-	if r == nil || p.windowChest(r) == nil && !p.horseLive(r) {
+	if r == nil || !p.windowLive(r) {
 		return
 	}
 	inv := p.window.inv

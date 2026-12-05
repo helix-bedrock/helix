@@ -333,10 +333,14 @@ func (b *Boat) sendHurt(e *world.Entity) {
 }
 
 // Hurt is BDS's code: the shake, damage times ten off its integrity, and it breaks
-// once that is gone or at once for a player in creative, who gets no drops. True if it
-// broke.
+// once that is gone or at once for a player in creative, who gets no drops. The plugins
+// hear the hit and the breaking first. True if it broke.
 func (b *Boat) Hurt(r *world.Region, damage float32, by *Player) bool {
 	if b.gone {
+		return false
+	}
+	damage, ok := b.s.vehicleDamaged(r, b, b.entity.Position(), damage, by)
+	if !ok {
 		return false
 	}
 	b.hurtSide = -b.hurtSide
@@ -347,7 +351,7 @@ func (b *Boat) Hurt(r *world.Region, damage float32, by *Player) bool {
 	b.integrity = int32(float32(b.integrity) - damage*boatHitScale)
 	b.sendHurt(b.entity)
 	creative := by != nil && by.creative()
-	if !creative && b.integrity > 0 {
+	if (!creative && b.integrity > 0) || !b.s.vehicleDestroyAllowed(r, b, b.entity.Position(), by) {
 		return false
 	}
 	b.Break(r, !creative)

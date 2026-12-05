@@ -241,6 +241,11 @@ type eventLists struct {
 	// Chunks.
 	chunkLoadEv   listeners[ChunkLoadEvent]
 	chunkUnloadEv listeners[ChunkUnloadEvent]
+	// Vehicles and paintings.
+	vehicleDamageEv  listeners[VehicleDamageEvent]
+	vehicleDestroyEv listeners[VehicleDestroyEvent]
+	hangingBreakEv   listeners[HangingBreakEvent]
+	hangingPlaceEv   listeners[HangingPlaceEvent]
 	// Life: dying, respawning and the game mode.
 	deathEv    listeners[DeathEvent]
 	respawnEv  listeners[RespawnEvent]
