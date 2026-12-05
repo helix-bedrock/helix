@@ -234,6 +234,11 @@ func (t *Ticker) placeTree(r *world.Region, at cube.Pos, square bool, feature st
 	if !ok {
 		return
 	}
+	c := Change{Kind: Tree, Pos: at, Block: old, From: at, Feature: feature, Square: square}
+	if !t.allowed(r, &c) {
+		return
+	}
+	feature = c.Feature
 	air := t.blocks.Air()
 	for _, c := range cells {
 		r.SetBlock(c, 0, air)

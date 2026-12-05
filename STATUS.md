@@ -306,6 +306,19 @@ commits.
   `OnThunderChange` hear rain and thunder about to start or stop and why (the weather's cycle, a
   command, a night slept through) and may refuse it: the weather stays as it was, and a cycle's
   timer is drawn again (`sim/worldevents_test.go`, `weather/weather_test.go`).
+- **Block growth events (tested with bots, not in game):** `OnBlockGrow` hears a plant about to
+  grow on a random tick or from bone meal (crops, stems and their melons and pumpkins, nether
+  wart, cocoa, sweet berries, pitcher crops, sugar cane, cactus, bamboo, kelp, chorus flowers,
+  weeping, twisting and cave vines, big dripleaves), with the plant it grows from.
+  `OnBlockSpread` hears grass spreading onto dirt and vines onto the blocks around them.
+  `OnBlockFade` hears a smothered grass block or farmland turning to dirt (dried out, under a
+  solid block or trampled). `OnMoistureChange` hears farmland getting wetter or drier.
+  `OnStructureGrow` hears a sapling about to grow into a tree, and may change the tree it grows.
+  `OnBlockFertilize` hears bone meal about to be used by a player or a dispenser. Each may be
+  refused: the blocks stay as they are, and refused bone meal or growth from it uses no bone
+  meal. What bone meal scatters around (grass, flowers, seagrass, coral, sea pickles) fires only
+  `OnBlockFertilize`. The farm package asks through its `Guard` (`farm.Change`)
+  (`sim/blockgrowth_test.go`).
 - **Inventory:** items are loaded from and saved in BDS's format. Pick block works as BDS does (not yet tested in game; a block's data on the item is not built). Every inventory change the client
   asks for is checked as BDS checks it (stack network IDs, counts, stack sizes, armour slots and
   offhand items as BDS lists them, creative-only destroy and creative items) before it happens.

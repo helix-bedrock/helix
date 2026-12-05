@@ -76,6 +76,24 @@ func (e *BedEnterEvent) Where() (*world.Dimension, cube.Pos) { return dimOf(e.Pl
 // Where is the bed's head.
 func (e *BedLeaveEvent) Where() (*world.Dimension, cube.Pos) { return dimOf(e.Player), e.Bed }
 
+// Where is the block that grows.
+func (e *BlockGrowEvent) Where() (*world.Dimension, cube.Pos) { return inRegion(e.Region, e.Pos) }
+
+// Where is the block spread onto.
+func (e *BlockSpreadEvent) Where() (*world.Dimension, cube.Pos) { return inRegion(e.Region, e.Pos) }
+
+// Where is the block that wastes away.
+func (e *BlockFadeEvent) Where() (*world.Dimension, cube.Pos) { return inRegion(e.Region, e.Pos) }
+
+// Where is the farmland.
+func (e *MoistureChangeEvent) Where() (*world.Dimension, cube.Pos) { return inRegion(e.Region, e.Pos) }
+
+// Where is the sapling.
+func (e *StructureGrowEvent) Where() (*world.Dimension, cube.Pos) { return inRegion(e.Region, e.Pos) }
+
+// Where is the block the bone meal is used on.
+func (e *BlockFertilizeEvent) Where() (*world.Dimension, cube.Pos) { return inRegion(e.Region, e.Pos) }
+
 // Where is the block the lightning strikes.
 func (e *LightningStrikeEvent) Where() (*world.Dimension, cube.Pos) {
 	return inRegion(e.Region, world.BlockAt(e.Pos))

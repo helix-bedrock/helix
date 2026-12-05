@@ -13,12 +13,12 @@ import (
 func (t *Ticker) farmlandTick(r *world.Region, pos cube.Pos, s stateInfo) {
 	if t.nearWater(r, pos) || t.raining(r, pos.Side(cube.FaceUp)) {
 		if s.age != maxMoisture {
-			t.set(r, pos, t.moisture[maxMoisture])
+			t.change(r, Moisture, pos, pos, t.moisture[maxMoisture])
 		}
 		return
 	}
 	if s.age > 0 {
-		t.set(r, pos, t.moisture[s.age-1])
+		t.change(r, Moisture, pos, pos, t.moisture[s.age-1])
 		return
 	}
 	if above, ok := r.Block(pos.Side(cube.FaceUp), 0); ok && !t.state(above).keepsSoil {
@@ -57,9 +57,9 @@ func (t *Ticker) farmlandSurvives(r *world.Region, pos cube.Pos) bool {
 	return !ok || !t.blocks.Properties(above).SolidMaterial
 }
 
-// toDirt is FarmBlock's turn to dirt.
-func (t *Ticker) toDirt(r *world.Region, pos cube.Pos) {
-	t.set(r, pos, t.dirt)
+// toDirt is FarmBlock's turn to dirt, a fade the guard may refuse. True if it turned.
+func (t *Ticker) toDirt(r *world.Region, pos cube.Pos) bool {
+	return t.change(r, Fade, pos, pos, t.dirt)
 }
 
 // Trample is FarmBlock's fall-on for a player that fell distance onto the farmland at pos
@@ -74,8 +74,7 @@ func (t *Ticker) Trample(r *world.Region, pos cube.Pos, distance, volume float32
 	if distance-trampleSlack <= t.rng(r).Float32() || volume < trampleVolume {
 		return false
 	}
-	t.toDirt(r, pos)
-	return true
+	return t.toDirt(r, pos)
 }
 
 // survives is a crop's or stem's canSurvive: on farmland, and for a crop lit enough or under
@@ -102,7 +101,7 @@ func (t *Ticker) cropTick(r *world.Region, pos cube.Pos, block uint32, s stateIn
 	}
 	speed := t.growthSpeed(r, pos, block)
 	if t.rng(r).IntN(int(c.GrowthBase/speed)+1) == 0 {
-		t.setCrop(r, pos, s.crop, int(s.age)+1)
+		t.growCrop(r, pos, s.crop, int(s.age)+1)
 	}
 }
 
@@ -154,7 +153,7 @@ func (t *Ticker) stemTick(r *world.Region, pos cube.Pos, block uint32, s stateIn
 	}
 	k := &t.stems[s.crop]
 	if s.age < maxStemAge {
-		t.set(r, pos, k.stages[s.age+1][s.facing])
+		t.change(r, Grow, pos, pos, k.stages[s.age+1][s.facing])
 		return
 	}
 	if s.facing != 0 {
@@ -167,6 +166,9 @@ func (t *Ticker) stemTick(r *world.Region, pos cube.Pos, block uint32, s stateIn
 		return
 	}
 	if under, ok := r.Block(at.Side(cube.FaceDown), 0); !ok || !t.state(under).fruitSoil {
+		return
+	}
+	if !t.mayGrow(r, pos, at, k.fruit) {
 		return
 	}
 	t.set(r, at, k.fruit)
@@ -247,8 +249,7 @@ func (t *Ticker) Fertilize(r *world.Region, pos cube.Pos, creative, rapid bool) 
 		default:
 			age = min(age+c.BoneMealMin+t.rng(r).IntN(c.BoneMealMax-c.BoneMealMin+1), c.MaxAge)
 		}
-		t.setCrop(r, pos, s.crop, age)
-		return true
+		return t.growCrop(r, pos, s.crop, age)
 	case kindStem:
 		if s.age >= maxStemAge {
 			return false
@@ -257,8 +258,7 @@ func (t *Ticker) Fertilize(r *world.Region, pos cube.Pos, creative, rapid bool) 
 		if rapid {
 			age = maxStemAge
 		}
-		t.set(r, pos, t.stems[s.crop].stages[age][s.facing])
-		return true
+		return t.change(r, Grow, pos, pos, t.stems[s.crop].stages[age][s.facing])
 	}
 	if s.kind.plant() {
 		return t.fertilizePlant(r, pos, s, creative, rapid)
@@ -266,14 +266,23 @@ func (t *Ticker) Fertilize(r *world.Region, pos cube.Pos, creative, rapid bool) 
 	return false
 }
 
-// setCrop puts the crop of kind i at pos at age; the torchflower crop past age 6 becomes a
-// torchflower (TorchflowerCropBlock's stage for an age).
+// setCrop puts the crop of kind i at pos at age.
 func (t *Ticker) setCrop(r *world.Region, pos cube.Pos, i uint8, age int) {
+	t.set(r, pos, t.cropAt(i, age))
+}
+
+// growCrop grows the crop of kind i at pos to age, when the guard allows it. True if it grew.
+func (t *Ticker) growCrop(r *world.Region, pos cube.Pos, i uint8, age int) bool {
+	return t.change(r, Grow, pos, pos, t.cropAt(i, age))
+}
+
+// cropAt is the crop of kind i at age; the torchflower crop past age 6 is a torchflower
+// (TorchflowerCropBlock's stage for an age).
+func (t *Ticker) cropAt(i uint8, age int) uint32 {
 	if t.blocks.Name(t.crops[i].stages[0]) == torchflowerCro && age >= torchflowerGrownAge && t.plantKit.torch != math.MaxUint32 {
-		t.set(r, pos, t.plantKit.torch)
-		return
+		return t.plantKit.torch
 	}
-	t.set(r, pos, t.crops[i].stages[age])
+	return t.crops[i].stages[age]
 }
 
 // Fertilizable reports whether bone meal works on block at all (BDS's canBeFertilized).

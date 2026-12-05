@@ -97,7 +97,7 @@ func (t *Ticker) grassSurvives(r *world.Region, pos cube.Pos) bool {
 func (t *Ticker) grassTick(r *world.Region, pos cube.Pos) {
 	k := t.grassBlockKit
 	if !t.grassSurvives(r, pos) {
-		t.set(r, pos, k.dirt)
+		t.change(r, Fade, pos, pos, k.dirt)
 		return
 	}
 	if r.Brightness(pos.Side(cube.FaceUp), t.skyDarken()) < grassSpreadLight {
@@ -110,7 +110,7 @@ func (t *Ticker) grassTick(r *world.Region, pos cube.Pos) {
 		dx := rng.IntN(3) - 1
 		at := pos.Add(cube.Pos{dx, dy, dz})
 		if b, ok := r.Block(at, 0); ok && t.blocks.Name(b) == t.blocks.Name(k.dirt) && t.grassSurvives(r, at) {
-			t.set(r, at, k.grass)
+			t.change(r, Spread, pos, at, k.grass)
 		}
 	}
 }

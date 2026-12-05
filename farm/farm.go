@@ -230,6 +230,8 @@ type Ticker struct {
 	support atomic.Pointer[SupportFunc]
 	// power says whether redstone powers a block; nil for never.
 	power atomic.Pointer[PowerFunc]
+	// guard allows or refuses the changes farming makes on its own; nil allows them all.
+	guard atomic.Pointer[GuardFunc]
 }
 
 // The crops BDS builds with CropBlock, in the order their definitions are kept.

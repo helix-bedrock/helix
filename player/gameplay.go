@@ -212,6 +212,13 @@ type eventLists struct {
 	timeSkipEv  listeners[TimeSkipEvent]
 	weatherEv   listeners[WeatherChangeEvent]
 	thunderEv   listeners[ThunderChangeEvent]
+	// Blocks growing, spreading and wasting on their own, and bone meal.
+	blockGrowEv     listeners[BlockGrowEvent]
+	blockSpreadEv   listeners[BlockSpreadEvent]
+	blockFadeEv     listeners[BlockFadeEvent]
+	moistureEv      listeners[MoistureChangeEvent]
+	structureGrowEv listeners[StructureGrowEvent]
+	fertilizeEv     listeners[BlockFertilizeEvent]
 	// Life: dying, respawning and the game mode.
 	deathEv    listeners[DeathEvent]
 	respawnEv  listeners[RespawnEvent]

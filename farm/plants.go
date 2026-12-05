@@ -165,7 +165,7 @@ func (t *Ticker) plantTick(r *world.Region, pos cube.Pos, s stateInfo) {
 	switch s.kind {
 	case kindWart:
 		if s.age < wartMaxAge && rng.IntN(wartOdds) == 0 {
-			t.set(r, pos, k.wart[s.age+1])
+			t.change(r, Grow, pos, pos, k.wart[s.age+1])
 		}
 	case kindBerry:
 		if rng.IntN(berryOdds) == 0 {
@@ -173,7 +173,7 @@ func (t *Ticker) plantTick(r *world.Region, pos cube.Pos, s stateInfo) {
 		}
 	case kindCocoa:
 		if rng.IntN(cocoaOdds) == 0 && s.age < cocoaMaxAge {
-			t.set(r, pos, k.cocoa[s.age+1][s.facing])
+			t.change(r, Grow, pos, pos, k.cocoa[s.age+1][s.facing])
 		}
 	case kindCane:
 		if !t.plantSurvives(r, pos, s) {
@@ -220,8 +220,9 @@ func (t *Ticker) columnTick(r *world.Region, pos cube.Pos, s stateInfo, ages []u
 	}
 	switch {
 	case int(s.age) >= columnMaxAge && height < columnMaxHeight:
-		t.set(r, above, ages[0])
-		t.set(r, pos, ages[0])
+		if t.change(r, Grow, pos, above, ages[0]) {
+			t.set(r, pos, ages[0])
+		}
 		return
 	case int(s.age) >= columnMaxAge:
 		return
@@ -231,8 +232,9 @@ func (t *Ticker) columnTick(r *world.Region, pos cube.Pos, s stateInfo, ages []u
 			odds = cactusFlowerHigh
 		}
 		if t.rng(r).IntN(cactusFlowerOutOf) < odds && t.plantKit.flower != math.MaxUint32 {
-			t.set(r, above, t.plantKit.flower)
-			t.set(r, pos, ages[0])
+			if t.change(r, Grow, pos, above, t.plantKit.flower) {
+				t.set(r, pos, ages[0])
+			}
 			return
 		}
 	}
@@ -266,8 +268,7 @@ func (t *Ticker) growBerry(r *world.Region, pos cube.Pos, s stateInfo, full bool
 	if full {
 		age = berryMaxAge
 	}
-	t.set(r, pos, t.plantKit.berry[age])
-	return true
+	return t.change(r, Grow, pos, pos, t.plantKit.berry[age])
 }
 
 // growPitcher is the pitcher crop's growth from its lower half at pos: a stage, or to the end
@@ -285,7 +286,9 @@ func (t *Ticker) growPitcher(r *world.Region, pos cube.Pos, s stateInfo, full bo
 		return false
 	}
 	k := t.plantKit
-	t.set(r, pos, k.pitcher[age][pitcherLower])
+	if !t.change(r, Grow, pos, pos, k.pitcher[age][pitcherLower]) {
+		return false
+	}
 	if age >= pitcherTallAge {
 		t.set(r, above, k.pitcher[age][pitcherUpper])
 	}
@@ -410,8 +413,7 @@ func (t *Ticker) fertilizePlant(r *world.Region, pos cube.Pos, s stateInfo, crea
 		if rapid {
 			age = cocoaMaxAge
 		}
-		t.set(r, pos, k.cocoa[age][s.facing])
-		return true
+		return t.change(r, Grow, pos, pos, k.cocoa[age][s.facing])
 	case kindCane:
 		return t.fertilizeCane(r, pos)
 	case kindPitcher:
@@ -464,10 +466,9 @@ func (t *Ticker) fertilizeCane(r *world.Region, pos cube.Pos) bool {
 	missing := columnMaxHeight - (top[1] - bottom[1] + 1)
 	for i := 1; i <= missing; i++ {
 		at := cube.Pos{top[0], top[1] + i, top[2]}
-		if !t.isAir(r, at) {
+		if !t.isAir(r, at) || !t.change(r, Grow, at.Side(cube.FaceDown), at, t.plantKit.cane[0]) {
 			break
 		}
-		t.set(r, at, t.plantKit.cane[0])
 	}
 	return missing > 0
 }

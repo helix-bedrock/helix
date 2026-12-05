@@ -24,8 +24,12 @@ func TestEveryEventFires(t *testing.T) {
 	must("OnBedLeave", OnBedLeave(ps, func(*BedLeaveEvent) { ran["OnBedLeave"]++ }, Normal))
 	must("OnBlockBreak", OnBlockBreak(ps, func(*BlockBreakEvent) { ran["OnBlockBreak"]++ }, Normal))
 	must("OnBlockDrops", OnBlockDrops(ps, func(*BlockDropsEvent) { ran["OnBlockDrops"]++ }, Normal))
+	must("OnBlockFade", OnBlockFade(ps, func(*BlockFadeEvent) { ran["OnBlockFade"]++ }, Normal))
 	must("OnBlockFall", OnBlockFall(ps, func(*BlockFallEvent) { ran["OnBlockFall"]++ }, Normal))
+	must("OnBlockFertilize", OnBlockFertilize(ps, func(*BlockFertilizeEvent) { ran["OnBlockFertilize"]++ }, Normal))
+	must("OnBlockGrow", OnBlockGrow(ps, func(*BlockGrowEvent) { ran["OnBlockGrow"]++ }, Normal))
 	must("OnBlockPlace", OnBlockPlace(ps, func(*BlockPlaceEvent) { ran["OnBlockPlace"]++ }, Normal))
+	must("OnBlockSpread", OnBlockSpread(ps, func(*BlockSpreadEvent) { ran["OnBlockSpread"]++ }, Normal))
 	must("OnBlockUse", OnBlockUse(ps, func(*BlockUseEvent) { ran["OnBlockUse"]++ }, Normal))
 	must("OnBookEdit", OnBookEdit(ps, func(*BookEditEvent) { ran["OnBookEdit"]++ }, Normal))
 	must("OnBrew", OnBrew(ps, func(*BrewEvent) { ran["OnBrew"]++ }, Normal))
@@ -81,6 +85,7 @@ func TestEveryEventFires(t *testing.T) {
 	must("OnMobDeath", OnMobDeath(ps, func(*MobDeathEvent) { ran["OnMobDeath"]++ }, Normal))
 	must("OnMobHurt", OnMobHurt(ps, func(*MobHurtEvent) { ran["OnMobHurt"]++ }, Normal))
 	must("OnMobSpawn", OnMobSpawn(ps, func(*MobSpawnEvent) { ran["OnMobSpawn"]++ }, Normal))
+	must("OnMoistureChange", OnMoistureChange(ps, func(*MoistureChangeEvent) { ran["OnMoistureChange"]++ }, Normal))
 	must("OnMove", OnMove(ps, func(*MoveEvent) { ran["OnMove"]++ }, Normal))
 	must("OnMoveFlag", OnMoveFlag(ps, func(*MoveFlagEvent) { ran["OnMoveFlag"]++ }, Normal))
 	must("OnPlayerBlock", OnPlayerBlock(ps, func(*PlayerBlockEvent) { ran["OnPlayerBlock"]++ }, Normal))
@@ -95,6 +100,7 @@ func TestEveryEventFires(t *testing.T) {
 	must("OnSkinChange", OnSkinChange(ps, func(*SkinChangeEvent) { ran["OnSkinChange"]++ }, Normal))
 	must("OnSmith", OnSmith(ps, func(*SmithEvent) { ran["OnSmith"]++ }, Normal))
 	must("OnSpawnSet", OnSpawnSet(ps, func(*SpawnSetEvent) { ran["OnSpawnSet"]++ }, Normal))
+	must("OnStructureGrow", OnStructureGrow(ps, func(*StructureGrowEvent) { ran["OnStructureGrow"]++ }, Normal))
 	must("OnSwing", OnSwing(ps, func(*SwingEvent) { ran["OnSwing"]++ }, Normal))
 	must("OnTNTPrime", OnTNTPrime(ps, func(*TNTPrimeEvent) { ran["OnTNTPrime"]++ }, Normal))
 	must("OnTeleport", OnTeleport(ps, func(*TeleportEvent) { ran["OnTeleport"]++ }, Normal))
@@ -193,18 +199,24 @@ func TestEveryEventFires(t *testing.T) {
 		g.timeSkipEv.fire(&TimeSkipEvent{})
 		g.weatherEv.fire(&WeatherChangeEvent{})
 		g.thunderEv.fire(&ThunderChangeEvent{})
+		g.blockGrowEv.fire(&BlockGrowEvent{})
+		g.blockSpreadEv.fire(&BlockSpreadEvent{})
+		g.blockFadeEv.fire(&BlockFadeEvent{})
+		g.moistureEv.fire(&MoistureChangeEvent{})
+		g.structureGrowEv.fire(&StructureGrowEvent{})
+		g.fertilizeEv.fire(&BlockFertilizeEvent{})
 	}
 	fire()
-	if len(ran) != 85 {
-		t.Errorf("%d events fired, want 85", len(ran))
+	if len(ran) != 91 {
+		t.Errorf("%d events fired, want 91", len(ran))
 	}
 	for name, n := range ran {
 		if n != 1 {
 			t.Errorf("%s: listener ran %d times, want 1", name, n)
 		}
 	}
-	if len(g.events) != 85 {
-		t.Errorf("%d event lists frozen, want 85", len(g.events))
+	if len(g.events) != 91 {
+		t.Errorf("%d event lists frozen, want 91", len(g.events))
 	}
 	s.h.owners.SetEnabled("test", false)
 	fire()
@@ -225,8 +237,12 @@ var _ = []Located{
 	(*BedLeaveEvent)(nil),
 	(*BlockBreakEvent)(nil),
 	(*BlockDropsEvent)(nil),
+	(*BlockFadeEvent)(nil),
 	(*BlockFallEvent)(nil),
+	(*BlockFertilizeEvent)(nil),
+	(*BlockGrowEvent)(nil),
 	(*BlockPlaceEvent)(nil),
+	(*BlockSpreadEvent)(nil),
 	(*BlockUseEvent)(nil),
 	(*BookEditEvent)(nil),
 	(*BrewEvent)(nil),
@@ -281,6 +297,7 @@ var _ = []Located{
 	(*MobDeathEvent)(nil),
 	(*MobHurtEvent)(nil),
 	(*MobSpawnEvent)(nil),
+	(*MoistureChangeEvent)(nil),
 	(*MoveEvent)(nil),
 	(*MoveFlagEvent)(nil),
 	(*PlayerBlockEvent)(nil),
@@ -295,6 +312,7 @@ var _ = []Located{
 	(*SkinChangeEvent)(nil),
 	(*SmithEvent)(nil),
 	(*SpawnSetEvent)(nil),
+	(*StructureGrowEvent)(nil),
 	(*SwingEvent)(nil),
 	(*TNTPrimeEvent)(nil),
 	(*TeleportEvent)(nil),

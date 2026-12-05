@@ -195,6 +195,9 @@ func (t *Ticker) chorusFlowerTick(r *world.Region, pos cube.Pos, s stateInfo) {
 	rng := t.rng(r)
 	up, onEndStone := t.chorusGrowsUp(r, pos)
 	if up && t.chorusSidesAir(r, above, cube.FaceUp) {
+		if !t.mayGrowChorus(r, pos, above, s.age) {
+			return
+		}
 		t.set(r, pos, t.chorusKit.plants[0])
 		t.growChorusFlower(r, above, s.age)
 		return
@@ -208,7 +211,7 @@ func (t *Ticker) chorusFlowerTick(r *world.Region, pos cube.Pos, s stateInfo) {
 	for range branches {
 		f := faces[rng.IntN(len(faces))]
 		side := pos.Side(f)
-		if t.isAir(r, side) && t.isAir(r, side.Side(cube.FaceDown)) && t.chorusSidesAir(r, side, f.Opposite()) {
+		if t.isAir(r, side) && t.isAir(r, side.Side(cube.FaceDown)) && t.chorusSidesAir(r, side, f.Opposite()) && t.mayGrowChorus(r, pos, side, s.age+1) {
 			t.growChorusFlower(r, side, s.age+1)
 			grew = true
 		}
@@ -217,8 +220,18 @@ func (t *Ticker) chorusFlowerTick(r *world.Region, pos cube.Pos, s stateInfo) {
 		t.set(r, pos, t.chorusKit.plants[0])
 		return
 	}
-	t.set(r, pos, t.chorusKit.flowers[chorusDeadAge])
-	chorusSound(r, pos, packet.SoundEventChorusDeath)
+	if t.change(r, Grow, pos, pos, t.chorusKit.flowers[chorusDeadAge]) {
+		chorusSound(r, pos, packet.SoundEventChorusDeath)
+	}
+}
+
+// mayGrowChorus asks the guard whether a flower of age may grow at pos from the flower at
+// from. A flower with no state is not asked about: it does not grow anyway.
+func (t *Ticker) mayGrowChorus(r *world.Region, from, pos cube.Pos, age int8) bool {
+	if age < 0 || int(age) >= len(t.chorusKit.flowers) || t.chorusKit.flowers[age] == math.MaxUint32 {
+		return true
+	}
+	return t.mayGrow(r, from, pos, t.chorusKit.flowers[age])
 }
 
 // chorusGrowsUp decides whether a flower may grow straight up, and whether its stem stands

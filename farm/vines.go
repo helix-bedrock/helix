@@ -258,7 +258,7 @@ func (t *Ticker) vineGrowUp(r *world.Region, above cube.Pos, bits int) {
 		}
 	}
 	if bits != 0 {
-		t.set(r, above, t.vineKit.vine[bits])
+		t.change(r, Spread, above.Side(cube.FaceDown), above, t.vineKit.vine[bits])
 	}
 }
 
@@ -269,7 +269,7 @@ func (t *Ticker) vineSpread(r *world.Region, pos cube.Pos, bits int, face cube.F
 	target := pos.Side(face)
 	if !t.isAir(r, target) {
 		if t.vineHolds(r, target, face.Opposite()) {
-			t.set(r, pos, t.vineKit.vine[bits|1<<side])
+			t.change(r, Spread, pos, pos, t.vineKit.vine[bits|1<<side])
 		}
 		return
 	}
@@ -277,7 +277,7 @@ func (t *Ticker) vineSpread(r *world.Region, pos cube.Pos, bits int, face cube.F
 	for _, turn := range [2]int{cw, ccw} {
 		f := vineSideFace(turn)
 		if bits&(1<<turn) != 0 && t.vineHolds(r, target.Side(f), f.Opposite()) {
-			t.set(r, target, t.vineKit.vine[1<<turn])
+			t.change(r, Spread, pos, target, t.vineKit.vine[1<<turn])
 			return
 		}
 	}
@@ -286,7 +286,7 @@ func (t *Ticker) vineSpread(r *world.Region, pos cube.Pos, bits int, face cube.F
 		f := vineSideFace(turn)
 		corner := target.Side(f)
 		if bits&(1<<turn) != 0 && t.isAir(r, corner) && t.vineHolds(r, pos.Side(f), f.Opposite()) {
-			t.set(r, corner, t.vineKit.vine[back])
+			t.change(r, Spread, pos, corner, t.vineKit.vine[back])
 			return
 		}
 	}
@@ -305,13 +305,13 @@ func (t *Ticker) vineGrowDown(r *world.Region, pos cube.Pos, bits int) {
 	}
 	if b == t.blocks.Air() {
 		if grown := t.rng(r).IntN(vineAllSides+1) & bits; grown != 0 {
-			t.set(r, below, t.vineKit.vine[grown])
+			t.change(r, Spread, pos, below, t.vineKit.vine[grown])
 		}
 		return
 	}
 	if s := t.state(b); s.kind == kindVine {
 		if merged := int(s.age) | t.rng(r).IntN(vineAllSides+1)&bits; merged != int(s.age) {
-			t.set(r, below, t.vineKit.vine[merged])
+			t.change(r, Spread, pos, below, t.vineKit.vine[merged])
 		}
 	}
 }
@@ -359,7 +359,7 @@ func (t *Ticker) netherVineTick(r *world.Region, pos cube.Pos, block uint32, s s
 	if s.age >= plantMaxAge || !t.isAir(r, next) {
 		return
 	}
-	t.set(r, next, t.vineKit.nether[s.facing][s.age+1])
+	t.change(r, Grow, pos, next, t.vineKit.nether[s.facing][s.age+1])
 }
 
 // netherVineSurvives is their survival: no liquid in the block, and their own vine or a face
@@ -414,7 +414,9 @@ func (t *Ticker) fertilizeNetherVine(r *world.Region, pos cube.Pos, s stateInfo)
 			break
 		}
 		age++
-		t.set(r, next, t.vineKit.nether[s.facing][age])
+		if !t.change(r, Grow, next.Side(dir.Opposite()), next, t.vineKit.nether[s.facing][age]) {
+			break
+		}
 		next = next.Side(dir)
 		age = min(age, plantMaxAge-1)
 		odds *= netherVineBoneMealOdds
@@ -462,7 +464,7 @@ func (t *Ticker) caveVineTick(r *world.Region, pos cube.Pos, s stateInfo) {
 	if berries < caveVineBerryOdds {
 		form = caveVineHead
 	}
-	t.set(r, next, k.cave[form][s.age+1])
+	t.change(r, Grow, pos, next, k.cave[form][s.age+1])
 }
 
 // caveVineSurvives is their survival: a cave vine or a face that holds things above.
@@ -485,8 +487,7 @@ func (t *Ticker) fertilizeCaveVine(r *world.Region, pos cube.Pos, s stateInfo) b
 	if t.caveVineBelow(r, pos) {
 		form = caveVineBody
 	}
-	t.set(r, pos, t.vineKit.cave[form][s.age])
-	return true
+	return t.change(r, Grow, pos, pos, t.vineKit.cave[form][s.age])
 }
 
 // PickGlowBerries is using a cave vine with berries at pos: drop is called with the vine as it

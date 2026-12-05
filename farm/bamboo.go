@@ -126,7 +126,7 @@ func (t *Ticker) bambooTick(r *world.Region, pos cube.Pos, s stateInfo) {
 		return
 	}
 	if t.columnBelow(r, pos, kindBamboo)+1 < bambooHeight(pos) {
-		t.set(r, above, t.newBambooTop(r, above))
+		t.change(r, Grow, pos, above, t.newBambooTop(r, above))
 	}
 }
 
@@ -140,6 +140,9 @@ func bambooHeight(pos cube.Pos) int {
 // growBambooSapling turns the sapling at pos into bamboo with a small-leaved stalk above.
 func (t *Ticker) growBambooSapling(r *world.Region, pos cube.Pos) {
 	k := t.bambooKit
+	if !t.mayGrow(r, pos, pos.Side(cube.FaceUp), k.stalk[thin][leafSmall][0]) {
+		return
+	}
 	t.set(r, pos, k.stalk[thin][leafNone][0])
 	t.set(r, pos.Side(cube.FaceUp), k.stalk[thin][leafSmall][0])
 }
@@ -260,8 +263,7 @@ func (t *Ticker) fertilizeBamboo(r *world.Region, pos cube.Pos, s stateInfo) boo
 	if !t.isAir(r, at) {
 		return false
 	}
-	t.set(r, at, t.newBambooTop(r, at))
-	return true
+	return t.change(r, Grow, at.Side(cube.FaceDown), at, t.newBambooTop(r, at))
 }
 
 // kelpCanGrow is kelp's canGrow at pos: younger than 25 with a water source above.
@@ -315,7 +317,11 @@ func (t *Ticker) kelpTick(r *world.Region, pos cube.Pos, s stateInfo) {
 		return
 	}
 	above, grown := pos.Side(cube.FaceUp), t.bambooKit.kelp[s.age+1]
-	t.set(r, above, grown)
+	if !t.change(r, Grow, pos, above, grown) {
+		// Refused: it tries again on its next growth tick.
+		t.kelpGrowthTick(r, pos, t.bambooKit.kelp[s.age])
+		return
+	}
 	if t.kelpCanGrow(r, above, stateInfo{kind: kindKelp, age: s.age + 1}) {
 		t.kelpGrowthTick(r, above, grown)
 	}

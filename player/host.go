@@ -289,6 +289,7 @@ func NewHost(conf HostConfig, setup *Setup) (*Host, error) {
 	setup.h.owners.OnChange(h.tuning.server.Refresh)
 	setup.h.owners.OnChange(h.refreshVisibility)
 	h.hookDimensions()
+	h.hookBlockChanges()
 	h.global.run(func() { h.global.tick = h.globalTick })
 	return h, nil
 }

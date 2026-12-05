@@ -72,6 +72,10 @@ func (p *Player) useBoneMeal(r *world.Region, clicked cube.Pos, click mgl32.Vec3
 	if f == nil || held.Name != nameBoneMeal {
 		return false
 	}
+	if !p.s.fertilizeAllowed(r, p, clicked) {
+		p.sendHeld()
+		return true
+	}
 	if !f.Fertilize(r, clicked, p.creative(), false) {
 		b, ok := r.Block(clicked, 0)
 		return ok && f.Fertilizable(b)
@@ -88,7 +92,7 @@ func (p *Player) useBoneMeal(r *world.Region, clicked cube.Pos, click mgl32.Vec3
 // does when an item's dispense returns true, which bone meal's always does.
 func (s *Host) dispenseBoneMeal(r *world.Region, c *Chest, slot int, front cube.Pos, at mgl32.Vec3) {
 	f := s.farm
-	if f == nil || !f.Fertilize(r, front, false, false) {
+	if f == nil || !s.fertilizeAllowed(r, nil, front) || !f.Fertilize(r, front, false, false) {
 		playSound(r, front, soundEvent{name: packet.SoundEventBlockClickFail, pos: at, extra: dispenseBoneMealFail}, nil)
 		return
 	}

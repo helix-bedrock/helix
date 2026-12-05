@@ -293,6 +293,9 @@ func (t *Ticker) fertilizeBigLeaf(r *world.Region, pos cube.Pos) bool {
 	}
 	b, _ := r.Block(top, 0)
 	s := t.state(b)
+	if !t.mayGrow(r, top, above, t.leafKit.big[leafHd][tiltNone][s.crop]) {
+		return false
+	}
 	r.SetBlock(top, 0, t.leafKit.big[leafStem][tiltNone][s.crop])
 	t.set(r, above, t.leafKit.big[leafHd][tiltNone][s.crop])
 	return true
@@ -355,6 +358,9 @@ func (t *Ticker) fertilizeSmallLeaf(r *world.Region, pos cube.Pos, s stateInfo) 
 		lower = pos.Side(cube.FaceDown)
 	}
 	k := t.leafKit
+	if !t.mayGrow(r, lower, lower, k.big[leafHd][tiltNone][s.crop]) {
+		return false
+	}
 	r.SetBlock(lower.Side(cube.FaceUp), 0, t.blocks.Air())
 	want := smallToBigMin + t.rng(r).IntN(smallToBigSpread)
 	height := 0
