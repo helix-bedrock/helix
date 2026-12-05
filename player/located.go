@@ -49,6 +49,15 @@ func (e *JoinEvent) Where() (*world.Dimension, cube.Pos) { return playerAt(e.Pla
 // Where is the player's last place.
 func (e *QuitEvent) Where() (*world.Dimension, cube.Pos) { return playerAt(e.Player) }
 
+// Where is the place the player died.
+func (e *DeathEvent) Where() (*world.Dimension, cube.Pos) { return playerAt(e.Player) }
+
+// Where is the place the player died, before it comes back.
+func (e *RespawnEvent) Where() (*world.Dimension, cube.Pos) { return playerAt(e.Player) }
+
+// Where is the player's place.
+func (e *GameModeEvent) Where() (*world.Dimension, cube.Pos) { return playerAt(e.Player) }
+
 // Where is the block the player moves to.
 func (e *MoveEvent) Where() (*world.Dimension, cube.Pos) { return dimOf(e.Player), world.BlockAt(e.To) }
 

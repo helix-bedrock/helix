@@ -39,16 +39,18 @@ func (p *Player) dead() bool { return p.Health() <= 0 }
 // vanillaDie is BDS's player death: without keepinventory, vanishing items
 // go, then armour, offhand, the cursor and the inventory are thrown at random;
 // the death event, the death info and the death message follow, and the
-// respawn sequence starts. Experience is not dropped yet.
+// respawn sequence starts. What the DeathEvent changed of the message and the
+// items kept holds. Experience is not dropped yet.
 func vanillaDie(p *Player, src DamageSource) {
+	d := p.deathChoice(src)
 	p.stopOnDeath()
 	p.recordDeath()
-	if !p.s.level.KeepInventory {
+	if !d.keep {
 		p.dropAllOnDeath()
 	}
 	p.brk = breakState{}
 	p.move.fall = 0
-	p.announceDeath(src)
+	p.announceDeath(d)
 	p.respawn = respawnStart
 	p.flush()
 }
@@ -67,24 +69,17 @@ func (p *Player) stopOnDeath() {
 }
 
 // announceDeath shows those who see the player its death, and sends the player its
-// death screen and, with showdeathmessages, everyone the death message.
-func (p *Player) announceDeath(src DamageSource) {
+// death screen and, with showdeathmessages, everyone the death message of d.
+func (p *Player) announceDeath(d deathChoice) {
 	if r := p.entity.Region(); r != nil {
 		r.Broadcast(p.eyeBlock(), actorEvent(p.runtimeID, packet.ActorEventDeath), nil)
 	}
-	key := deathMessage(src)
-	if key == "" {
+	if d.message == "" {
 		return
 	}
-	params := []string{p.name}
-	if src.Attacker != nil {
-		params = append(params, src.Attacker.name)
-	} else if src.Name != "" {
-		params = append(params, src.Name)
-	}
-	p.send(&packet.DeathInfo{Cause: key, Messages: params})
+	p.send(&packet.DeathInfo{Cause: d.message, Messages: d.params})
 	if p.s.level.ShowDeathMessages {
-		text := &packet.Text{TextType: packet.TextTypeTranslation, NeedsTranslation: true, Message: key, Parameters: params}
+		text := &packet.Text{TextType: packet.TextTypeTranslation, NeedsTranslation: true, Message: d.message, Parameters: d.params}
 		p.send(text)
 		p.broadcast(text)
 	}
@@ -185,7 +180,7 @@ func (p *Player) tickRespawn() {
 		p.send(&packet.Respawn{Position: p.entity.Position(), State: packet.RespawnStateSearchingForSpawn})
 		p.respawn = respawnWaitClient
 	case respawnFind:
-		spawn := p.respawnShown()
+		spawn := p.decideRespawn(p.respawnShown())
 		p.moveZones(spawn)
 		p.send(&packet.Respawn{Position: spawn, State: packet.RespawnStateSearchingForSpawn},
 			&packet.Respawn{Position: spawn, State: packet.RespawnStateReadyToSpawn})
@@ -218,7 +213,7 @@ func handlePlayerAction(p *Player, pk *packet.PlayerAction) {
 	if pk.ActionType != protocol.PlayerActionRespawn || pk.EntityRuntimeID != p.runtimeID || p.respawn != respawnWaitAction || !p.dead() {
 		return
 	}
-	if p.respawnAtAnchor() {
+	if p.respawnSet() || p.respawnAtAnchor() {
 		return
 	}
 	if p.dim != p.s.overworld && p.s.overworld != nil {

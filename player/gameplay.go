@@ -170,6 +170,10 @@ type eventLists struct {
 	// The player list.
 	joinEv listeners[JoinEvent]
 	quitEv listeners[QuitEvent]
+	// Life: dying, respawning and the game mode.
+	deathEv    listeners[DeathEvent]
+	respawnEv  listeners[RespawnEvent]
+	gameModeEv listeners[GameModeEvent]
 	// Moving.
 	moveEv     listeners[MoveEvent]
 	moveFlagEv listeners[MoveFlagEvent]

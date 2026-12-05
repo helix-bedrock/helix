@@ -29,6 +29,7 @@ var all = []command.Spec{
 	difficultySpec,
 	timeSpec,
 	particleCmd,
+	gameModeSpec,
 }
 
 // Register puts every built-in command on a Setup.
@@ -52,4 +53,56 @@ func inRange(out *command.Output, v, lo, hi int32) bool {
 		return false
 	}
 	return true
+}
+
+// targetsOr is the targets given, or the runner when none were.
+func targetsOr(src command.Source, given command.Optional[command.Targets]) []command.Target {
+	if given.Set {
+		return given.Value.List
+	}
+	if p, ok := player.SourcePlayer(src); ok {
+		return []command.Target{p}
+	}
+	return nil
+}
+
+// players are the players among the targets.
+func players(targets []command.Target) []*player.Player {
+	var out []*player.Player
+	for _, t := range targets {
+		if p, ok := t.(*player.Player); ok {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+// onEach runs fn on every target, failing with BDS's line when there is none. One on the
+// runner's own region runs at once and is answered in the output; one elsewhere runs on its own
+// region's next tick, and a player who ran the command is told the line then (another source
+// gets none). fn gives the line, a success or not; an empty key gives no line.
+func onEach(src command.Source, out *command.Output, targets []*player.Player, fn func(p *player.Player) (key string, params []string, ok bool)) {
+	if len(targets) == 0 {
+		out.Fail("commands.generic.noTargetMatch")
+		return
+	}
+	runner, isPlayer := player.SourcePlayer(src)
+	here := isPlayer && runner.Entity() != nil
+	for _, p := range targets {
+		if here && p.State().Region == runner.Entity().Region() {
+			switch key, params, ok := fn(p); {
+			case key == "":
+			case ok:
+				out.Success(key, params...)
+			default:
+				out.Fail(key, params...)
+			}
+			continue
+		}
+		p.Run(func(p *player.Player) {
+			if key, params, _ := fn(p); key != "" && isPlayer {
+				runner.Run(func(r *player.Player) { r.MessageTranslated(key, params...) })
+			}
+		})
+	}
 }

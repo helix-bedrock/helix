@@ -211,6 +211,10 @@ type Player struct {
 	shield shieldState
 	// respawn is how far the respawn sequence got (respawnNone when alive).
 	respawn int
+	// dying is what the death being handled does, as its DeathEvent left it, and respawnAt
+	// where a RespawnEvent listener brings the player back (lifeevents.go).
+	dying     deathChoice
+	respawnAt world.Location
 	// brushSoundAt is the tick after which a brush may play its sound again
 	// (BDS's BrushEffectsCooldownComponent).
 	brushSoundAt int64
@@ -311,9 +315,18 @@ func (p *Player) Entity() *world.Entity { return p.entity }
 // SetGameMode changes the player's game mode and the abilities that come
 // with it, and tells the player and everyone online, as BDS's
 // setPlayerGameType: UpdatePlayerGameType to all (BDS never sends
-// SetPlayerGameType itself), then the abilities. Runs: owner of the player's
-// entity.
-func (p *Player) SetGameMode(mode int32) {
+// SetPlayerGameType itself), then the abilities. A GameModeEvent listener may
+// change the mode or refuse it: false says it was refused. Runs: owner of the
+// player's entity.
+func (p *Player) SetGameMode(mode int32) bool {
+	if g := p.s.game; g != nil && g.gameModeEv.Has() {
+		e := GameModeEvent{Player: p, Mode: mode}
+		g.gameModeEv.fire(&e)
+		if e.Cancelled() {
+			return false
+		}
+		mode = e.Mode
+	}
 	p.gameMode = mode
 	p.abilities.SetGameMode(mode, p.s.level.GameMode)
 	abilities := &packet.UpdateAbilities{AbilityData: p.abilities.Data(p.uniqueID)}
@@ -324,6 +337,7 @@ func (p *Player) SetGameMode(mode int32) {
 	p.send(update, abilities)
 	p.flush()
 	p.broadcast(update, abilities)
+	return true
 }
 
 // SetBreakSpeed sets the multiplier on the player's break speed (1 by

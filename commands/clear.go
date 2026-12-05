@@ -50,16 +50,7 @@ func (c clearOverload) Run(src command.Source, out *command.Output) {
 	if !inRange(out, rule.data, -1, giveMax) || !inRange(out, rule.max, -1, 1<<31-1) {
 		return
 	}
-	var targets []*player.Player
-	if c.Player.Set {
-		for _, t := range c.Player.Value.List {
-			if p, ok := t.(*player.Player); ok {
-				targets = append(targets, p)
-			}
-		}
-	} else if p, ok := player.SourcePlayer(src); ok {
-		targets = append(targets, p)
-	}
+	targets := players(targetsOr(src, c.Player))
 	if len(targets) == 0 {
 		out.Fail("commands.generic.noTargetMatch")
 		return
@@ -72,25 +63,10 @@ func (c clearOverload) Run(src command.Source, out *command.Output) {
 		}
 		rule.item = item.Name
 	}
-	runner, isPlayer := player.SourcePlayer(src)
-	here := isPlayer && runner.Entity() != nil
-	for _, p := range targets {
-		if here && p.State().Region == runner.Entity().Region() {
-			key, params := clearPlayer(p, rule)
-			if key == "commands.clear.failure.no.items" {
-				out.Fail(key, params...)
-			} else {
-				out.Success(key, params...)
-			}
-			continue
-		}
-		p.Run(func(p *player.Player) {
-			key, params := clearPlayer(p, rule)
-			if isPlayer {
-				runner.Run(func(r *player.Player) { r.MessageTranslated(key, params...) })
-			}
-		})
-	}
+	onEach(src, out, targets, func(p *player.Player) (string, []string, bool) {
+		key, params := clearPlayer(p, rule)
+		return key, params, key != "commands.clear.failure.no.items"
+	})
 }
 
 // clearPlayer takes what the rule matches from a player and returns the message for it.

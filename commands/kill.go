@@ -23,7 +23,7 @@ type killOverload struct {
 
 // Run kills the targets and names them.
 func (c killOverload) Run(src command.Source, out *command.Output) {
-	targets := killTargets(src, c.Target)
+	targets := targetsOr(src, c.Target)
 	var names []string
 	creative := false
 	for _, t := range targets {
@@ -44,15 +44,4 @@ func (c killOverload) Run(src command.Source, out *command.Output) {
 		return
 	}
 	out.Success("commands.kill.successful", strings.Join(names, ", "))
-}
-
-// killTargets is the targets given, or the runner.
-func killTargets(src command.Source, given command.Optional[command.Targets]) []command.Target {
-	if given.Set {
-		return given.Value.List
-	}
-	if p, ok := player.SourcePlayer(src); ok {
-		return []command.Target{p}
-	}
-	return nil
 }

@@ -63,7 +63,7 @@ func (c effectClear) Run(src command.Source, out *command.Output) {
 		}
 		id, desc = e.ID, "%"+e.Description
 	}
-	onEach(src, out, c.Player, func(p *player.Player) (string, []string, bool) {
+	onEach(src, out, players(c.Player.List), func(p *player.Player) (string, []string, bool) {
 		if id == 0 {
 			if len(p.Effects()) == 0 {
 				return "commands.effect.failure.notActive.all", []string{p.Name()}, false
@@ -112,7 +112,7 @@ func giveEffect(src command.Source, out *command.Output, targets command.Targets
 		return
 	}
 	desc, level := "%"+e.Description, strconv.Itoa(int(amp))
-	onEach(src, out, targets, func(p *player.Player) (string, []string, bool) {
+	onEach(src, out, players(targets.List), func(p *player.Player) (string, []string, bool) {
 		if ticks == 0 {
 			if _, ok := p.Effect(e.ID); !ok {
 				return "commands.effect.failure.notActive", []string{desc, p.Name()}, false
@@ -141,37 +141,4 @@ func effectOf(targets command.Targets, name string, out *command.Output) (player
 	}
 	out.Fail("commands.effect.notFound", name)
 	return player.Effect{}, false
-}
-
-// onEach runs fn on every target player, as /clear does: at once for one on the runner's
-// own region, answered in the output; on its own region otherwise, the runner told then.
-func onEach(src command.Source, out *command.Output, targets command.Targets, fn func(p *player.Player) (string, []string, bool)) {
-	runner, isPlayer := player.SourcePlayer(src)
-	here := isPlayer && runner.Entity() != nil
-	n := 0
-	for _, t := range targets.List {
-		p, ok := t.(*player.Player)
-		if !ok {
-			continue
-		}
-		n++
-		if here && p.State().Region == runner.Entity().Region() {
-			key, params, ok := fn(p)
-			if ok {
-				out.Success(key, params...)
-			} else {
-				out.Fail(key, params...)
-			}
-			continue
-		}
-		p.Run(func(p *player.Player) {
-			key, params, _ := fn(p)
-			if isPlayer {
-				runner.Run(func(r *player.Player) { r.MessageTranslated(key, params...) })
-			}
-		})
-	}
-	if n == 0 {
-		out.Fail("commands.generic.noTargetMatch")
-	}
 }

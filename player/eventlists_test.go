@@ -33,6 +33,7 @@ func TestEveryEventFires(t *testing.T) {
 	must("OnContainerOpen", OnContainerOpen(ps, func(*ContainerOpenEvent) { ran["OnContainerOpen"]++ }, Normal))
 	must("OnCraft", OnCraft(ps, func(*CraftEvent) { ran["OnCraft"]++ }, Normal))
 	must("OnCraftRepair", OnCraftRepair(ps, func(*CraftRepairEvent) { ran["OnCraftRepair"]++ }, Normal))
+	must("OnDeath", OnDeath(ps, func(*DeathEvent) { ran["OnDeath"]++ }, Normal))
 	must("OnEnchant", OnEnchant(ps, func(*EnchantEvent) { ran["OnEnchant"]++ }, Normal))
 	must("OnEnchantOptions", OnEnchantOptions(ps, func(*EnchantOptionsEvent) { ran["OnEnchantOptions"]++ }, Normal))
 	must("OnExperience", OnExperience(ps, func(*ExperienceEvent) { ran["OnExperience"]++ }, Normal))
@@ -44,6 +45,7 @@ func TestEveryEventFires(t *testing.T) {
 	must("OnFly", OnFly(ps, func(*FlyEvent) { ran["OnFly"]++ }, Normal))
 	must("OnFurnaceBurn", OnFurnaceBurn(ps, func(*FurnaceBurnEvent) { ran["OnFurnaceBurn"]++ }, Normal))
 	must("OnFurnaceSmelt", OnFurnaceSmelt(ps, func(*FurnaceSmeltEvent) { ran["OnFurnaceSmelt"]++ }, Normal))
+	must("OnGameMode", OnGameMode(ps, func(*GameModeEvent) { ran["OnGameMode"]++ }, Normal))
 	must("OnGlide", OnGlide(ps, func(*GlideEvent) { ran["OnGlide"]++ }, Normal))
 	must("OnGrindstone", OnGrindstone(ps, func(*GrindstoneEvent) { ran["OnGrindstone"]++ }, Normal))
 	must("OnHit", OnHit(ps, func(*HitEvent) { ran["OnHit"]++ }, Normal))
@@ -60,6 +62,7 @@ func TestEveryEventFires(t *testing.T) {
 	must("OnPlayerBlock", OnPlayerBlock(ps, func(*PlayerBlockEvent) { ran["OnPlayerBlock"]++ }, Normal))
 	must("OnPlayerTotem", OnPlayerTotem(ps, func(*PlayerTotemEvent) { ran["OnPlayerTotem"]++ }, Normal))
 	must("OnQuit", OnQuit(ps, func(*QuitEvent) { ran["OnQuit"]++ }, Normal))
+	must("OnRespawn", OnRespawn(ps, func(*RespawnEvent) { ran["OnRespawn"]++ }, Normal))
 	must("OnShieldBanner", OnShieldBanner(ps, func(*ShieldBannerEvent) { ran["OnShieldBanner"]++ }, Normal))
 	must("OnSmith", OnSmith(ps, func(*SmithEvent) { ran["OnSmith"]++ }, Normal))
 	must("OnTNTPrime", OnTNTPrime(ps, func(*TNTPrimeEvent) { ran["OnTNTPrime"]++ }, Normal))
@@ -87,6 +90,7 @@ func TestEveryEventFires(t *testing.T) {
 		g.containerOpenEv.fire(&ContainerOpenEvent{})
 		g.craftEv.fire(&CraftEvent{})
 		g.craftRepairEv.fire(&CraftRepairEvent{})
+		g.deathEv.fire(&DeathEvent{})
 		g.enchantEv.fire(&EnchantEvent{})
 		g.enchantOptionsEv.fire(&EnchantOptionsEvent{})
 		g.xpEv.fire(&ExperienceEvent{})
@@ -98,6 +102,7 @@ func TestEveryEventFires(t *testing.T) {
 		g.flyEv.fire(&FlyEvent{})
 		g.furnaceBurnEv.fire(&FurnaceBurnEvent{})
 		g.furnaceSmeltEv.fire(&FurnaceSmeltEvent{})
+		g.gameModeEv.fire(&GameModeEvent{})
 		g.glideEv.fire(&GlideEvent{})
 		g.grindstoneEv.fire(&GrindstoneEvent{})
 		g.hitEv.fire(&HitEvent{})
@@ -114,6 +119,7 @@ func TestEveryEventFires(t *testing.T) {
 		g.blockEv.fire(&PlayerBlockEvent{})
 		g.totemEv.fire(&PlayerTotemEvent{})
 		g.quitEv.fire(&QuitEvent{})
+		g.respawnEv.fire(&RespawnEvent{})
 		g.shieldBannerEv.fire(&ShieldBannerEvent{})
 		g.smithEv.fire(&SmithEvent{})
 		g.tntPrimeEv.fire(&TNTPrimeEvent{})
@@ -121,16 +127,16 @@ func TestEveryEventFires(t *testing.T) {
 		g.voidEv.fire(&VoidEvent{})
 	}
 	fire()
-	if len(ran) != 48 {
-		t.Errorf("%d events fired, want 48", len(ran))
+	if len(ran) != 51 {
+		t.Errorf("%d events fired, want 51", len(ran))
 	}
 	for name, n := range ran {
 		if n != 1 {
 			t.Errorf("%s: listener ran %d times, want 1", name, n)
 		}
 	}
-	if len(g.events) != 48 {
-		t.Errorf("%d event lists frozen, want 48", len(g.events))
+	if len(g.events) != 51 {
+		t.Errorf("%d event lists frozen, want 51", len(g.events))
 	}
 	s.h.owners.SetEnabled("test", false)
 	fire()
@@ -159,6 +165,7 @@ var _ = []Located{
 	(*ContainerOpenEvent)(nil),
 	(*CraftEvent)(nil),
 	(*CraftRepairEvent)(nil),
+	(*DeathEvent)(nil),
 	(*EnchantEvent)(nil),
 	(*EnchantOptionsEvent)(nil),
 	(*ExperienceEvent)(nil),
@@ -170,6 +177,7 @@ var _ = []Located{
 	(*FlyEvent)(nil),
 	(*FurnaceBurnEvent)(nil),
 	(*FurnaceSmeltEvent)(nil),
+	(*GameModeEvent)(nil),
 	(*GlideEvent)(nil),
 	(*GrindstoneEvent)(nil),
 	(*HitEvent)(nil),
@@ -186,6 +194,7 @@ var _ = []Located{
 	(*PlayerBlockEvent)(nil),
 	(*PlayerTotemEvent)(nil),
 	(*QuitEvent)(nil),
+	(*RespawnEvent)(nil),
 	(*ShieldBannerEvent)(nil),
 	(*SmithEvent)(nil),
 	(*TNTPrimeEvent)(nil),

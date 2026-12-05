@@ -220,6 +220,13 @@ commits.
   is hidden while any plugin that hid it is on: turning the plugin off shows it, on hides it again.
   `world.Entity.SetVisibleByDefault(false)` hides an entity from everyone but the players shown it
   (`sim/visibility_test.go`, `world/visibility_test.go`).
+- **Death, respawn and game mode events (tested with bots, not in game):** `OnDeath` may change the
+  death message and its parameters (none shows no message) and keep the player's items; `OnRespawn`
+  may bring the player back anywhere, facing a set way, in another dimension too, and the client is
+  shown the place when it presses respawn; `OnGameMode` may refuse a game mode change or give
+  another, and `SetGameMode` reports a refusal. `/gamemode` is BDS's: a mode by name, letter or
+  number (0, 1, 2, 5) for the runner or named players, answered with BDS's lines for the mode the
+  player got (`sim/life_test.go`).
 - **Inventory:** items are loaded from and saved in BDS's format. Pick block works as BDS does (not yet tested in game; a block's data on the item is not built). Every inventory change the client
   asks for is checked as BDS checks it (stack network IDs, counts, stack sizes, armour slots and
   offhand items as BDS lists them, creative-only destroy and creative items) before it happens.
