@@ -138,10 +138,10 @@ func notInName(r rune) bool {
 }
 
 // orderPlugins checks the plugins and puts each after those it depends on, otherwise in the
-// order given. The error names everything that is wrong.
-func orderPlugins(in []AnyPlugin) ([]*entry, error) {
-	entries := make([]*entry, 0, len(in))
-	byName := make(map[string]*entry, len(in))
+// order given, Helix's own (own) first. The error names everything that is wrong.
+func orderPlugins(in []AnyPlugin, own ...AnyPlugin) ([]*entry, error) {
+	entries := make([]*entry, 0, len(own)+len(in))
+	byName := make(map[string]*entry, len(own)+len(in))
 	var errs []error
 	for i, pl := range in {
 		e, err := newEntry(pl)
@@ -157,6 +157,23 @@ func orderPlugins(in []AnyPlugin) ([]*entry, error) {
 		byName[key] = e
 		entries = append(entries, e)
 	}
+	// Helix's own plugins come first, unless one of the server's has the same name and takes
+	// its place.
+	var first []*entry
+	for _, pl := range own {
+		e, err := newEntry(pl)
+		if err != nil {
+			errs = append(errs, fmt.Errorf("helix: own plugin: %w", err))
+			continue
+		}
+		key := strings.ToLower(e.info.Name)
+		if _, taken := byName[key]; taken {
+			continue
+		}
+		byName[key] = e
+		first = append(first, e)
+	}
+	entries = append(first, entries...)
 	o := pluginOrder{byName: byName, state: map[*entry]visit{}}
 	for _, e := range entries {
 		o.visit(e)

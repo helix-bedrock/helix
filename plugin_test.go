@@ -399,13 +399,37 @@ func TestPluginsCommand(t *testing.T) {
 	waitFor(t, "BigShop to be on", is("BigShop", PluginOn))
 	run("plugins disable Nothing", "syntax")
 	pk := s.Host().Commands().Packet(consoleSource{})
-	offered := false
+	var offered []string
 	for _, e := range pk.Enums {
 		if e.Type == "plugins_plugin" {
-			offered = len(e.ValueIndices) == 2 && pk.EnumValues[e.ValueIndices[0]] == "Shop"
+			for _, i := range e.ValueIndices {
+				offered = append(offered, pk.EnumValues[i])
+			}
 		}
 	}
-	if !offered {
-		t.Error("/plugins does not offer the plugins' names")
+	// Helix's own plugins come first.
+	if want := []string{"chat", "Shop", "BigShop"}; !slices.Equal(offered, want) {
+		t.Errorf("/plugins offers %v, want %v", offered, want)
+	}
+}
+
+// Helix's own plugins are on every server, listed and turned off like any other, and a
+// server's plugin of the same name takes their place.
+func TestBuiltinPlugins(t *testing.T) {
+	s, _ := runServer(t, testConfig(t, newTestPlugin(&calls{}, "Shop")))
+	st, ok := s.Plugins().Status("chat")
+	if !ok || st.State != PluginOn {
+		t.Fatalf("chat is %+v, want on", st)
+	}
+	if err := s.Plugins().Disable("chat"); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "chat to be off", func() bool { st, _ := s.Plugins().Status("chat"); return st.State == PluginOff })
+
+	own := newTestPlugin(&calls{}, "Chat")
+	s, _ = runServer(t, testConfig(t, own))
+	list := s.Plugins().List()
+	if len(list) != 1 || list[0].Name != "Chat" {
+		t.Fatalf("plugins are %+v, want only the server's Chat", list)
 	}
 }

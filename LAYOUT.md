@@ -310,7 +310,9 @@ File-by-file map of the engine. Not loaded into agent context; search it for the
   allocation without listeners, panics recovered per plugin). Block
   changes, and any packet given to `Region.Broadcast`, reach every
   player whose client has the chunk, in other regions too.
-- `plugin.go` (`AnyPlugin`, the embedded `Plugin`, `Info`, dependency order),
+- `plugin.go` (`AnyPlugin`, the embedded `Plugin`, `Info`, dependency order;
+  Helix's own plugins come first, and a server plugin of the same name takes
+  one's place), `builtin.go` (Helix's own plugins: so far "chat"),
   `plugins.go` (`Plugins`: set up, enable, disable, `PanicLimit`),
   `pluginallocs.go` (what each allocates), `plugincommand.go` (`/plugins`).
   Plugins come in through `Config.Plugins`.
@@ -338,6 +340,11 @@ File-by-file map of the engine. Not loaded into agent context; search it for the
   does the same for packet, movement and think handlers.
 - `task`: the plugins' scheduler (`Plugin.Tasks`, `ForPlayer`, `ForRegion`),
   run by the global owner's tick.
+- `chat`: Helix's chat, one of its own plugins on the public API only ("chat"
+  in `/plugins`, added by `builtin.go`): a player's chat message goes to the
+  global owner, where the `chat.Chat` event fires (`OnChat`; listeners change
+  `Message`, `Recipients` and `Format`, or cancel), then to its recipients.
+  `Send` sends one from a player. Tested by `sim/chat_test.go`.
 - `sim`: the load test harness (PRIORITIES item L). `Start` runs a real `helix.Server`
   (flat world by default, temporary folder, offline) with a square held loaded and ticking
   by a ticket; a `Scenario` adds one kind of load (`Start` once, `Tick` every 50 ms for

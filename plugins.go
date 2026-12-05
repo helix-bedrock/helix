@@ -84,7 +84,7 @@ type entry struct {
 
 // newPlugins checks conf's plugins and gives them the server.
 func newPlugins(s *Server, owners *plugin.Owners) (*Plugins, error) {
-	entries, err := orderPlugins(s.conf.Plugins)
+	entries, err := orderPlugins(s.conf.Plugins, builtins()...)
 	if err != nil {
 		return nil, err
 	}

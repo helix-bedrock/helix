@@ -229,7 +229,12 @@ commits.
   with `player.NewEvent`, listen with `player.Listen` in any mode and fire them with `Fire`; each
   server keeps its own listeners. Tested with walking bots (`sim/listenmode_test.go`: region
   listeners in the regions, Global ones on the global owner's goroutine, never two at once, every move
-  delivered). `player.OnJoin` and `player.OnQuit` hear players
+  delivered). Chat is one of Helix's own plugins ("chat" in `/plugins`, turned off and on like any
+  plugin; a server plugin named "chat" takes its place): a player's message goes to the global owner,
+  where `chat.Chat` fires (`chat.OnChat`), and listeners may cancel it, change it, choose who gets it
+  (`Recipients`) or give it a line of their own per recipient (`Format`: a rank, colours); the server,
+  not the client, says who spoke. `chat.Send` sends a message from a player. Tested with bots
+  (`sim/chat_test.go`). `player.OnJoin` and `player.OnQuit` hear players
   join and leave, and change or hide the yellow joined / left messages, which the other players now get
   as in BDS 1.26.60 (when BDS sends the joined message relative to the PlayerList entry, and the one
   disconnect path where it skips the left message, are not compared yet). Plugins can add, replace and delete any registry entry in `Config.Setup`. World packets go
