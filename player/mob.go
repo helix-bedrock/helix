@@ -73,10 +73,8 @@ type Mob struct {
 	entity *world.Entity
 	// portal is the mob's portal cooldown and arrival (mobportal.go).
 	portal mobPortal
-	// spawnPuff is the ticks left in which a viewer first shown the mob also sees its spawn puff.
-	spawnPuff int
-	m         *mob.Mob
-	moves     actorMoves
+	m      *mob.Mob
+	moves  actorMoves
 	// effectTable is the effects the mob's were last matched with (effectsRedefined).
 	effectTable *map[int32]*Effect
 	// hazards are the hazard blocks its box touched when it thought (thinkHazards).
@@ -287,11 +285,6 @@ func (m *Mob) spawnPackets(e *world.Entity) []packet.Packet {
 		Attributes: attrs, EntityMetadata: m.metadata(), EntityLinks: m.rideLinks(e),
 		EntityProperties: m.spawnProperties(),
 	}})
-	if m.spawnPuff > 0 {
-		// A mob that just came out of a block (a creaking from its heart) shows BDS's spawn
-		// puff, which the client plays on this event.
-		pks = append(pks, actorEvent(e.RuntimeID(), packet.ActorEventSpawnAlive))
-	}
 	return pks
 }
 
@@ -349,9 +342,6 @@ func (m *Mob) apply(e *world.Entity) {
 	m.syncHands()
 	m.syncAttrs()
 	m.syncProperties()
-	if m.spawnPuff > 0 {
-		m.spawnPuff--
-	}
 	if m.m.Seats() != nil {
 		settleRiders(m)
 	}
