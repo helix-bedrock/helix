@@ -538,9 +538,8 @@ func TestSelfEvents(t *testing.T) {
 	if d := heard(sp, &sp.dims)[2]; d.From != overworld || d.To != end {
 		t.Errorf("the trip to the End heard as %+v", d)
 	}
-	if n := len(alpha.Received(packet.IDChangeDimension)); n != 4 {
-		t.Errorf("%d dimension changes sent, want 4", n)
-	}
+	// The plugin hears the arrival on the server; the bot may read its packet later.
+	eventually(t, "4 dimension changes sent", func() bool { return len(alpha.Received(packet.IDChangeDimension)) == 4 })
 	if n := len(textsOf(alpha, "tile.respawn_anchor.respawnSet")); n != 1 {
 		t.Errorf("told of %d anchor respawn points, want 1", n)
 	}
