@@ -9,6 +9,7 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/helix/mob"
+	"github.com/helix-bedrock/helix/particle"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
@@ -65,6 +66,8 @@ const (
 	heartResinDepth = 2
 	// creakingHeight is the creaking's height; its middle is where trails start.
 	creakingHeight = 2.7
+	// particleCreakingCrumble is the particle type the creaking's crumble event names.
+	particleCreakingCrumble = "creakingcrumble"
 )
 
 // paleOakLogs are the blocks a heart needs on its ends and grows resin on.
@@ -280,6 +283,8 @@ func (h *CreakingHeart) spawnCreaking(r *world.Region, pos cube.Pos) {
 		home := behavior.Pos{X: int32(pos[0]), Y: int32(pos[1]), Z: int32(pos[2])} //nolint:gosec // block coordinates fit int32
 		o.m.SetHomeAt(home, int(s.dimensionID(r.Dimension())))
 		h.creaking = int64(o.m.ID())
+		// It comes out of the ground in the same burst it crumbles into.
+		s.ParticleType(r, particleCreakingCrumble, vec(feet.Add(mgl32.Vec3{0, creakingHeight / 2, 0})))
 		// The creaking's own spawn sound, and the heart's.
 		playSound(r, at, soundEvent{name: packet.SoundEventCreakingHeartSpawn, pos: feet, extra: -1}.by(creakingID), nil)
 		if hb, ok := r.Block(pos, 0); ok {
@@ -453,10 +458,17 @@ func (h *CreakingHeart) ComparatorSignal(r *world.Region, pos cube.Pos) int32 {
 // ParticleType implements mob.ParticleTypeEnv: one of BDS's particle types by name at p, as
 // the level event the client turns into the particle.
 func (s *Host) ParticleType(r *world.Region, name string, p behavior.Vec3) {
+	pos := mglVec(p)
+	if name == particleCreakingCrumble {
+		// The client draws nothing for this type's level event: its two particle effects
+		// (bark, and the glowing bits) are sent themselves, both from the creaking's middle.
+		r.SpawnParticle(particle.CreakingCrumbleBody, pos)
+		r.SpawnParticle(particle.CreakingCrumbleHead, pos)
+		return
+	}
 	id, ok := particleTypeID(name)
 	if !ok {
 		return
 	}
-	pos := mglVec(p)
 	levelEvent(r, world.BlockAt(pos), pos, packet.LevelEventParticleLegacyEvent|id, 0)
 }
