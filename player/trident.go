@@ -125,8 +125,7 @@ func (t *Projectile) tridentHit(r *world.Region, target Living, at mgl32.Vec3) f
 	if tr.impaling > 0 && target.Wet() {
 		extra = float32(tr.impaling) * smiteLikeDamage
 	}
-	if tr.channeling > 0 && t.s.Thunder(r) > 0 && t.s.skyOpen(r, at) {
-		t.s.Strike(r, at)
+	if tr.channeling > 0 && t.s.Thunder(r) > 0 && t.s.skyOpen(r, at) && t.s.StrikeFor(r, at, LightningTrident) != nil {
 		playSound(r, world.BlockAt(at), soundEvent{name: packet.SoundEventTridentThunder, pos: at, extra: -1, entity: nameThrownTrident}, nil)
 	}
 	return extra

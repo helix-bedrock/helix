@@ -10,6 +10,9 @@ import (
 // SetWeather sets the world's weather and what says where it rains. Call it before any player
 // joins; without it there is no weather.
 func (s *Host) SetWeather(w *weather.Weather, chunks *weather.Ticker) {
+	if w != nil {
+		w.SetGuard(s.weatherGuard)
+	}
 	s.weather.Store(w)
 	s.chunkWeather.Store(chunks)
 }

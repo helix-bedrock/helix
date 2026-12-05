@@ -117,7 +117,8 @@ func (t *Projectile) tridentOnRod(r *world.Region, pos cube.Pos) bool {
 	if c := t.s.chunkWeather.Load(); c == nil || !c.RainingAt(r, pos.Side(cube.FaceUp)) || !t.s.skyOpen(r, blockVec(pos)) {
 		return true
 	}
-	t.s.Strike(r, mgl32.Vec3{float32(pos[0]) + 0.5, float32(pos[1]), float32(pos[2]) + 0.5})
-	playSound(r, pos, soundEvent{name: packet.SoundEventTridentThunder, pos: blockVec(pos), extra: -1}, nil)
+	if t.s.StrikeFor(r, mgl32.Vec3{float32(pos[0]) + 0.5, float32(pos[1]), float32(pos[2]) + 0.5}, LightningTrident) != nil {
+		playSound(r, pos, soundEvent{name: packet.SoundEventTridentThunder, pos: blockVec(pos), extra: -1}, nil)
+	}
 	return true
 }

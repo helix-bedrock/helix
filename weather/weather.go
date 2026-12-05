@@ -56,7 +56,42 @@ type Weather struct {
 	// a change.
 	savedRain, savedThunder float32
 	cycle                   atomic.Bool
+	// guard decides the changes, nil for all; gen counts the changes Set, Stop and Toggle make,
+	// so the cycle's change, asked for with the lock let go, does not undo one.
+	guard Guard
+	gen   uint64
 }
+
+// Cause is what changes the weather.
+type Cause uint8
+
+// The causes.
+const (
+	// CauseCycle is rain and thunder coming and going on their own.
+	CauseCycle Cause = iota
+	// CauseCommand is /weather or /toggledownfall.
+	CauseCommand
+	// CauseSleep is a night slept through.
+	CauseSleep
+)
+
+// Change is rain or thunder about to start or stop.
+type Change struct {
+	// Thunder is a change of thunder, else of rain; On is whether it starts.
+	Thunder, On bool
+	Cause       Cause
+}
+
+// Guard decides whether a change happens: false keeps the weather as it was. It runs on the
+// goroutine changing the weather with no lock held, so it may read and change the weather.
+type Guard func(Change) bool
+
+// SetGuard sets what decides the changes; nil lets every change happen. Call it before the
+// weather ticks.
+func (w *Weather) SetGuard(g Guard) { w.guard = g }
+
+// allowed asks the guard about a change.
+func (w *Weather) allowed(c Change) bool { return w.guard == nil || w.guard(c) }
 
 // New makes the weather from level.dat's: it heads for the saved levels from none, as BDS's
 // does when the world loads. cycle is the doweathercycle game rule.
@@ -169,25 +204,62 @@ func approach(v, target float32) float32 {
 // targets, and with doweathercycle the timers count down and rain and thunder come and go.
 func (w *Weather) Tick() {
 	w.mu.Lock()
-	defer w.mu.Unlock()
 	store(&w.oldRain, load(&w.rain))
 	store(&w.oldThunder, load(&w.thunder))
 	store(&w.thunder, approach(load(&w.thunder), load(&w.thunderTarget)))
 	store(&w.rain, approach(load(&w.rain), load(&w.rainTarget)))
+	var f flips
 	if w.cycle.Load() {
-		w.cycleTick()
+		f = w.cycleTick()
 	}
 	w.savedRain, w.savedThunder = load(&w.rain), load(&w.thunder)
+	if !f.thunder && !f.rain {
+		w.mu.Unlock()
+		return
+	}
+	gen := w.gen
+	w.mu.Unlock()
+	f.thunder = f.thunder && w.allowed(Change{Thunder: true, On: f.thunderOn, Cause: CauseCycle})
+	f.rain = f.rain && w.allowed(Change{On: f.rainOn, Cause: CauseCycle})
+	w.mu.Lock()
+	if w.gen != gen {
+		// A command or sleep changed the weather meanwhile: it stands.
+		w.mu.Unlock()
+		return
+	}
+	if f.thunder {
+		store(&w.thunderTarget, level(f.thunderOn))
+	}
+	if f.rain {
+		store(&w.rainTarget, level(f.rainOn))
+	}
+	w.mu.Unlock()
+	if !f.rain || w.broadcast == nil {
+		return
+	}
+	event := int32(packet.LevelEventStartRaining)
+	if !f.rainOn {
+		event = packet.LevelEventStopRaining
+	}
+	w.broadcast(event, scaled(float32(f.rainTime)))
+}
+
+// flips are the changes a cycle tick wants: rain or thunder starting (On) or stopping, and the
+// rain time it drew.
+type flips struct {
+	rain, rainOn, thunder, thunderOn bool
+	rainTime                         int32
 }
 
 // cycleTick is Weather's server tick: both timers count down; when one runs out, rain or
-// thunder flips and a new time is drawn. A rain change is told to everyone with the new rain
-// time scaled as BDS does; a thunder change is told to no one until they join again.
-func (w *Weather) cycleTick() {
+// thunder flips and a new time is drawn. The flips are left to Tick, which asks the guard: a
+// rain change is told to everyone with the new rain time scaled as BDS does; a thunder change
+// is told to no one until they join again.
+func (w *Weather) cycleTick() flips {
 	if w.thunderTime >= 2 && w.rainTime >= 2 {
 		w.thunderTime--
 		w.rainTime--
-		return
+		return flips{}
 	}
 	raining, thundering := load(&w.rainTarget) > 0, load(&w.thunderTarget) > 0
 	thunder := thundering != (w.thunderTime < 2)
@@ -209,21 +281,7 @@ func (w *Weather) cycleTick() {
 		rainTime = int32(w.rng.IntN(span)) + minSpan
 	}
 	w.thunderTime, w.rainTime = thunderTime, rainTime
-	if thunder != thundering {
-		store(&w.thunderTarget, level(thunder))
-	}
-	if rain == raining {
-		return
-	}
-	store(&w.rainTarget, level(rain))
-	if w.broadcast == nil {
-		return
-	}
-	event := int32(packet.LevelEventStartRaining)
-	if !rain {
-		event = packet.LevelEventStopRaining
-	}
-	w.broadcast(event, scaled(float32(rainTime)))
+	return flips{rain: rain != raining, rainOn: rain, thunder: thunder != thundering, thunderOn: thunder, rainTime: rainTime}
 }
 
 func level(on bool) float32 {
@@ -235,9 +293,21 @@ func level(on bool) float32 {
 
 // Set is BDS's code, which /weather runs: the levels head for rain and thunder
 // (0 to 1) and the timers are set. When a level changes everyone is told: rain and thunder
-// starting at their level, or stopping.
+// starting at their level, or stopping. A start or stop the guard refuses keeps that level.
 func (w *Weather) Set(rainTime, thunderTime int32, rain, thunder float32) {
 	w.mu.Lock()
+	rainFlip, thunderFlip := (rain > 0) != (w.savedRain > 0), (thunder > 0) != (w.savedThunder > 0)
+	w.mu.Unlock()
+	keepRain := rainFlip && !w.allowed(Change{On: rain > 0, Cause: CauseCommand})
+	keepThunder := thunderFlip && !w.allowed(Change{Thunder: true, On: thunder > 0, Cause: CauseCommand})
+	w.mu.Lock()
+	w.gen++
+	if keepRain {
+		rain = w.savedRain
+	}
+	if keepThunder {
+		thunder = w.savedThunder
+	}
 	rainChanged, thunderChanged := w.savedRain != rain, w.savedThunder != thunder
 	w.rainTime, w.thunderTime = rainTime, thunderTime
 	if !rainChanged && !thunderChanged {
@@ -276,34 +346,59 @@ func (w *Weather) RandomTime() int32 {
 
 // Stop is the weather clearing after a night is slept through: with
 // doweathercycle, rain or thunder stops at once, both timers are drawn again and everyone is
-// told.
+// told. Rain or thunder the guard keeps goes on.
 func (w *Weather) Stop() {
 	if !w.cycle.Load() {
 		return
 	}
-	w.mu.Lock()
-	if load(&w.rain) == 0 && load(&w.thunder) == 0 {
-		w.mu.Unlock()
+	raining, thundering := load(&w.rain) != 0, load(&w.thunder) != 0
+	if !raining && !thundering {
 		return
 	}
-	for _, a := range []*atomic.Uint32{&w.rain, &w.oldRain, &w.rainTarget, &w.thunder, &w.oldThunder, &w.thunderTarget} {
-		store(a, 0)
+	stopRain := raining && w.allowed(Change{Cause: CauseSleep})
+	stopThunder := thundering && w.allowed(Change{Thunder: true, Cause: CauseSleep})
+	w.mu.Lock()
+	w.gen++
+	if stopRain {
+		for _, a := range []*atomic.Uint32{&w.rain, &w.oldRain, &w.rainTarget} {
+			store(a, 0)
+		}
+		w.savedRain = 0
 	}
-	w.savedRain, w.savedThunder = 0, 0
+	if stopThunder {
+		for _, a := range []*atomic.Uint32{&w.thunder, &w.oldThunder, &w.thunderTarget} {
+			store(a, 0)
+		}
+		w.savedThunder = 0
+	}
 	w.thunderTime = int32(w.rng.IntN(clearSpan)) + minSpan
 	w.rainTime = int32(w.rng.IntN(clearSpan)) + minSpan
 	w.mu.Unlock()
-	if w.broadcast != nil {
+	if w.broadcast == nil {
+		return
+	}
+	if stopRain {
 		w.broadcast(packet.LevelEventStopRaining, 0)
+	}
+	if stopThunder {
 		w.broadcast(packet.LevelEventStopThunderstorm, 0)
 	}
 }
 
 // Toggle is BDS's /toggledownfall: with no rain, rain starts for 12000 to 23999
-// ticks; with rain, rain and thunder stop and both timers are drawn again. Everyone is told.
+// ticks; with rain, rain and thunder stop and both timers are drawn again. Everyone is told. A
+// change the guard refuses does not happen: refused rain changes nothing, refused thunder
+// keeps thundering (and its timer) while the rain stops.
 func (w *Weather) Toggle() {
 	w.mu.Lock()
-	start := w.savedRain == 0
+	start, thundering := w.savedRain == 0, w.savedThunder != 0
+	w.mu.Unlock()
+	if !w.allowed(Change{On: start, Cause: CauseCommand}) {
+		return
+	}
+	keepThunder := !start && thundering && !w.allowed(Change{Thunder: true, Cause: CauseCommand})
+	w.mu.Lock()
+	w.gen++
 	span := clearSpan
 	if start {
 		span = stormSpan
@@ -318,13 +413,18 @@ func (w *Weather) Toggle() {
 		}
 		return
 	}
-	w.savedRain, w.savedThunder = 0, 0
+	w.savedRain = 0
 	store(&w.rainTarget, 0)
-	store(&w.thunderTarget, 0)
-	w.thunderTime = int32(w.rng.IntN(clearSpan)) + minSpan
+	if !keepThunder {
+		w.savedThunder = 0
+		store(&w.thunderTarget, 0)
+		w.thunderTime = int32(w.rng.IntN(clearSpan)) + minSpan
+	}
 	w.mu.Unlock()
 	if w.broadcast != nil {
 		w.broadcast(packet.LevelEventStopRaining, 0)
-		w.broadcast(packet.LevelEventStopThunderstorm, 0)
+		if !keepThunder {
+			w.broadcast(packet.LevelEventStopThunderstorm, 0)
+		}
 	}
 }

@@ -76,6 +76,11 @@ func (e *BedEnterEvent) Where() (*world.Dimension, cube.Pos) { return dimOf(e.Pl
 // Where is the bed's head.
 func (e *BedLeaveEvent) Where() (*world.Dimension, cube.Pos) { return dimOf(e.Player), e.Bed }
 
+// Where is the block the lightning strikes.
+func (e *LightningStrikeEvent) Where() (*world.Dimension, cube.Pos) {
+	return inRegion(e.Region, world.BlockAt(e.Pos))
+}
+
 // Where is the block the item spawns in.
 func (e *ItemSpawnEvent) Where() (*world.Dimension, cube.Pos) {
 	return inRegion(e.Region, world.BlockAt(e.Pos))

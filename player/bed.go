@@ -692,9 +692,7 @@ func (s *Host) sleepTick() {
 		return
 	}
 	if s.clock != nil && s.level.DoDayLightCycle {
-		t := s.clock.Time()
-		s.clock.Set(dayTicks * ((t + dayTicks) / dayTicks))
-		s.SyncClocks()
+		s.skipNight()
 	}
 	if w := s.weather.Load(); w != nil {
 		w.Stop()

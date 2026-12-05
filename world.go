@@ -612,10 +612,10 @@ func (s *Server) broadcastLevelEvent(event, data int32) {
 	}
 }
 
-// strike makes lightning, once players can join.
+// strike makes a thunderstorm's lightning, once players can join.
 func (s *Server) strike(r *world.Region, pos mgl32.Vec3) {
 	if h := s.players.Load(); h != nil {
-		h.Strike(r, pos)
+		h.StrikeFor(r, pos, player.LightningWeather)
 	}
 }
 

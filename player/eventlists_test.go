@@ -75,6 +75,7 @@ func TestEveryEventFires(t *testing.T) {
 	must("OnJoin", OnJoin(ps, func(*JoinEvent) { ran["OnJoin"]++ }, Normal))
 	must("OnJump", OnJump(ps, func(*JumpEvent) { ran["OnJump"]++ }, Normal))
 	must("OnKick", OnKick(ps, func(*KickEvent) { ran["OnKick"]++ }, Normal))
+	must("OnLightningStrike", OnLightningStrike(ps, func(*LightningStrikeEvent) { ran["OnLightningStrike"]++ }, Normal))
 	must("OnLogin", OnLogin(ps, func(*LoginEvent) { ran["OnLogin"]++ }, Normal))
 	must("OnLoom", OnLoom(ps, func(*LoomEvent) { ran["OnLoom"]++ }, Normal))
 	must("OnMobDeath", OnMobDeath(ps, func(*MobDeathEvent) { ran["OnMobDeath"]++ }, Normal))
@@ -97,7 +98,10 @@ func TestEveryEventFires(t *testing.T) {
 	must("OnSwing", OnSwing(ps, func(*SwingEvent) { ran["OnSwing"]++ }, Normal))
 	must("OnTNTPrime", OnTNTPrime(ps, func(*TNTPrimeEvent) { ran["OnTNTPrime"]++ }, Normal))
 	must("OnTeleport", OnTeleport(ps, func(*TeleportEvent) { ran["OnTeleport"]++ }, Normal))
+	must("OnThunderChange", OnThunderChange(ps, func(*ThunderChangeEvent) { ran["OnThunderChange"]++ }, Normal))
+	must("OnTimeSkip", OnTimeSkip(ps, func(*TimeSkipEvent) { ran["OnTimeSkip"]++ }, Normal))
 	must("OnVoid", OnVoid(ps, func(*VoidEvent) { ran["OnVoid"]++ }, Normal))
+	must("OnWeatherChange", OnWeatherChange(ps, func(*WeatherChangeEvent) { ran["OnWeatherChange"]++ }, Normal))
 	g, err := s.freezeGameplay()
 	if err != nil {
 		t.Fatal(err)
@@ -185,18 +189,22 @@ func TestEveryEventFires(t *testing.T) {
 		g.itemSpawnEv.fire(&ItemSpawnEvent{})
 		g.itemDespawnEv.fire(&ItemDespawnEvent{})
 		g.itemMergeEv.fire(&ItemMergeEvent{})
+		g.lightningEv.fire(&LightningStrikeEvent{})
+		g.timeSkipEv.fire(&TimeSkipEvent{})
+		g.weatherEv.fire(&WeatherChangeEvent{})
+		g.thunderEv.fire(&ThunderChangeEvent{})
 	}
 	fire()
-	if len(ran) != 81 {
-		t.Errorf("%d events fired, want 81", len(ran))
+	if len(ran) != 85 {
+		t.Errorf("%d events fired, want 85", len(ran))
 	}
 	for name, n := range ran {
 		if n != 1 {
 			t.Errorf("%s: listener ran %d times, want 1", name, n)
 		}
 	}
-	if len(g.events) != 81 {
-		t.Errorf("%d event lists frozen, want 81", len(g.events))
+	if len(g.events) != 85 {
+		t.Errorf("%d event lists frozen, want 85", len(g.events))
 	}
 	s.h.owners.SetEnabled("test", false)
 	fire()
@@ -268,6 +276,7 @@ var _ = []Located{
 	(*JoinEvent)(nil),
 	(*JumpEvent)(nil),
 	(*KickEvent)(nil),
+	(*LightningStrikeEvent)(nil),
 	(*LoomEvent)(nil),
 	(*MobDeathEvent)(nil),
 	(*MobHurtEvent)(nil),

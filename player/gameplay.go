@@ -207,6 +207,11 @@ type eventLists struct {
 	itemSpawnEv   listeners[ItemSpawnEvent]
 	itemDespawnEv listeners[ItemDespawnEvent]
 	itemMergeEv   listeners[ItemMergeEvent]
+	// The world: lightning, the night skipped, rain and thunder.
+	lightningEv listeners[LightningStrikeEvent]
+	timeSkipEv  listeners[TimeSkipEvent]
+	weatherEv   listeners[WeatherChangeEvent]
+	thunderEv   listeners[ThunderChangeEvent]
 	// Life: dying, respawning and the game mode.
 	deathEv    listeners[DeathEvent]
 	respawnEv  listeners[RespawnEvent]
