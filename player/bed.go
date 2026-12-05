@@ -393,6 +393,20 @@ func (p *Player) startSleep(r *world.Region, head cube.Pos, setSpawn bool) int {
 	if p.sleep.asleep || p.dead() || p.vehicle != nil {
 		return sleepOther
 	}
+	if res := p.bedEnter(head, p.sleepCheck(r, head, setSpawn)); res != sleepOK {
+		return res
+	}
+	if p.sleep.asleep || p.dead() || p.vehicle != nil || p.entity.Region() != r {
+		// A listener put the player elsewhere.
+		return sleepOther
+	}
+	p.lieDown(r, head)
+	return sleepOK
+}
+
+// sleepCheck is the rest of BDS's checks: distance, a place to get up, the spawn point, then
+// the time of day.
+func (p *Player) sleepCheck(r *world.Region, head cube.Pos, setSpawn bool) int {
 	feet := p.entity.Position()
 	feet[1] -= playerEyeHeight
 	if abs32(feet[0]-float32(head[0])) > bedReachSide || abs32(feet[1]-float32(head[1])) > bedReachUp || abs32(feet[2]-float32(head[2])) > bedReachSide {
@@ -409,7 +423,6 @@ func (p *Player) startSleep(r *world.Region, head cube.Pos, setSpawn bool) int {
 			return sleepNotNow
 		}
 	}
-	p.lieDown(r, head)
 	return sleepOK
 }
 
@@ -503,6 +516,9 @@ func (p *Player) stopSleep(forced bool) {
 		}
 	}
 	p.showSleep()
+	if ev := &p.s.game.bedLeaveEv; ev.Has() {
+		ev.fire(&BedLeaveEvent{Player: p, Bed: head, Morning: !forced})
+	}
 }
 
 // useUpStrawBed takes away a straw bed slept in: both halves, with BDS's break particles and

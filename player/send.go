@@ -131,7 +131,7 @@ func (p *Player) sendOwnItems() {
 	invs.armour.sendAll(p, false)
 	invs.ui.sendAll(p, false)
 	invs.offhand.sendAll(p, false)
-	p.send(&packet.PlayerHotBar{SelectedHotBarSlot: uint32(p.inventory.held), WindowID: protocol.WindowIDInventory, SelectHotBarSlot: true})
+	p.sendHotBar()
 	p.storageSent = nil
 	p.syncStorage()
 }

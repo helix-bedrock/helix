@@ -227,6 +227,14 @@ commits.
   another, and `SetGameMode` reports a refusal. `/gamemode` is BDS's: a mode by name, letter or
   number (0, 1, 2, 5) for the runner or named players, answered with BDS's lines for the mode the
   player got (`sim/life_test.go`).
+- **What players do (tested with bots, not in game):** `OnLogin` sees who logs in and what its
+  client says of itself, and may refuse it with a message; `OnKick` may keep a player kicked or
+  change the message; `OnCommand` may cancel a typed command or run another; `OnHeldSlot` may
+  refuse a hotbar slot, and `HeldSlot` and `SetHeldSlot` read and set it; `OnItemPickup`,
+  `OnAttack`, `OnEntityInteract` and `OnSwing` may refuse a pickup, an attack, a use of an entity
+  (riding, feeding...) or a swing shown to others; `OnBedEnter` sees vanilla's answer to a bed and
+  may refuse it or let the player sleep anyway (by day, from afar), and `OnBedLeave` hears players
+  getting up (`sim/actions_test.go`).
 - **Screen, sounds and forms (tested with bots, not in game):** `ShowTitle` (a title, its subtitle
   and its times), `ClearTitle`, `ResetTitle`, `SendActionBar`, `SendPopup`, `SendTip` and
   `SendToast` show a player text on its screen; `PlaySound`, `StopSound` and `StopAllSounds` play

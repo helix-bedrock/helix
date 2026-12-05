@@ -301,11 +301,20 @@ func (p *Player) Address() net.Addr {
 
 // Kick disconnects the player, showing it message (BDS's kicked screen when empty). The
 // player leaves as any player whose connection closes: it is saved and the others are told.
+// With KickEvent listeners, the kick waits for the player's next tick, where they hear it.
 // Runs: anywhere.
 func (p *Player) Kick(message string) {
 	if p.conn == nil {
 		return
 	}
+	if p.s.game.kickEv.Has() && p.Run(func(p *Player) { p.kick(message) }) {
+		return
+	}
+	p.disconnect(message)
+}
+
+// disconnect closes the player's connection, showing it message.
+func (p *Player) disconnect(message string) {
 	if err := p.conn.Disconnect(packet.DisconnectReasonKicked, message); err != nil && !isClosed(err) {
 		p.s.log.Debug("kick player", "name", p.name, "err", err)
 	}

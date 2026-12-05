@@ -3,7 +3,6 @@ package player
 import (
 	"strings"
 
-	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
 )
@@ -186,6 +185,6 @@ func handleBlockPick(p *Player, pk *packet.BlockPickRequest) {
 		p.send(&packet.GUIDataPickItem{ItemName: name, HotBarSlot: int32(inv.held)})
 	}
 	p.Inventory().sendAll(p, false)
-	p.send(&packet.PlayerHotBar{SelectedHotBarSlot: uint32(inv.held), WindowID: protocol.WindowIDInventory, SelectHotBarSlot: true})
+	p.sendHotBar()
 	p.sendEquipment()
 }

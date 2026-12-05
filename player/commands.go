@@ -367,7 +367,16 @@ func handleCommandRequest(p *Player, pk *packet.CommandRequest) {
 		return
 	}
 	p.commandCredits--
-	out := p.s.commands.Execute(&CommandSource{p: p}, pk.CommandLine)
+	line := pk.CommandLine
+	if ev := &p.s.game.commandEv; ev.Has() {
+		e := CommandEvent{Player: p, Line: line}
+		ev.fire(&e)
+		if e.Cancelled() {
+			return
+		}
+		line = e.Line
+	}
+	out := p.s.commands.Execute(&CommandSource{p: p}, line)
 	msgs := out.Messages()
 	if len(msgs) == 0 {
 		return

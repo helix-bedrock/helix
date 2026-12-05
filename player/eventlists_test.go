@@ -19,6 +19,9 @@ func TestEveryEventFires(t *testing.T) {
 	}
 	must("OnAnvil", OnAnvil(ps, func(*AnvilEvent) { ran["OnAnvil"]++ }, Normal))
 	must("OnArmorEquip", OnArmorEquip(ps, func(*ArmorEquipEvent) { ran["OnArmorEquip"]++ }, Normal))
+	must("OnAttack", OnAttack(ps, func(*AttackEvent) { ran["OnAttack"]++ }, Normal))
+	must("OnBedEnter", OnBedEnter(ps, func(*BedEnterEvent) { ran["OnBedEnter"]++ }, Normal))
+	must("OnBedLeave", OnBedLeave(ps, func(*BedLeaveEvent) { ran["OnBedLeave"]++ }, Normal))
 	must("OnBlockBreak", OnBlockBreak(ps, func(*BlockBreakEvent) { ran["OnBlockBreak"]++ }, Normal))
 	must("OnBlockDrops", OnBlockDrops(ps, func(*BlockDropsEvent) { ran["OnBlockDrops"]++ }, Normal))
 	must("OnBlockFall", OnBlockFall(ps, func(*BlockFallEvent) { ran["OnBlockFall"]++ }, Normal))
@@ -28,6 +31,7 @@ func TestEveryEventFires(t *testing.T) {
 	must("OnCampfireCook", OnCampfireCook(ps, func(*CampfireCookEvent) { ran["OnCampfireCook"]++ }, Normal))
 	must("OnChestPair", OnChestPair(ps, func(*ChestPairEvent) { ran["OnChestPair"]++ }, Normal))
 	must("OnChestSpill", OnChestSpill(ps, func(*ChestSpillEvent) { ran["OnChestSpill"]++ }, Normal))
+	must("OnCommand", OnCommand(ps, func(*CommandEvent) { ran["OnCommand"]++ }, Normal))
 	must("OnContainerClose", OnContainerClose(ps, func(*ContainerCloseEvent) { ran["OnContainerClose"]++ }, Normal))
 	must("OnContainerItem", OnContainerItem(ps, func(*ContainerItemEvent) { ran["OnContainerItem"]++ }, Normal))
 	must("OnContainerOpen", OnContainerOpen(ps, func(*ContainerOpenEvent) { ran["OnContainerOpen"]++ }, Normal))
@@ -36,6 +40,7 @@ func TestEveryEventFires(t *testing.T) {
 	must("OnDeath", OnDeath(ps, func(*DeathEvent) { ran["OnDeath"]++ }, Normal))
 	must("OnEnchant", OnEnchant(ps, func(*EnchantEvent) { ran["OnEnchant"]++ }, Normal))
 	must("OnEnchantOptions", OnEnchantOptions(ps, func(*EnchantOptionsEvent) { ran["OnEnchantOptions"]++ }, Normal))
+	must("OnEntityInteract", OnEntityInteract(ps, func(*EntityInteractEvent) { ran["OnEntityInteract"]++ }, Normal))
 	must("OnExperience", OnExperience(ps, func(*ExperienceEvent) { ran["OnExperience"]++ }, Normal))
 	must("OnExplosion", OnExplosion(ps, func(*ExplosionEvent) { ran["OnExplosion"]++ }, Normal))
 	must("OnExplosionHit", OnExplosionHit(ps, func(*ExplosionHitEvent) { ran["OnExplosionHit"]++ }, Normal))
@@ -48,14 +53,18 @@ func TestEveryEventFires(t *testing.T) {
 	must("OnGameMode", OnGameMode(ps, func(*GameModeEvent) { ran["OnGameMode"]++ }, Normal))
 	must("OnGlide", OnGlide(ps, func(*GlideEvent) { ran["OnGlide"]++ }, Normal))
 	must("OnGrindstone", OnGrindstone(ps, func(*GrindstoneEvent) { ran["OnGrindstone"]++ }, Normal))
+	must("OnHeldSlot", OnHeldSlot(ps, func(*HeldSlotEvent) { ran["OnHeldSlot"]++ }, Normal))
 	must("OnHit", OnHit(ps, func(*HitEvent) { ran["OnHit"]++ }, Normal))
 	must("OnInventoryView", OnInventoryView(ps, func(*InventoryViewEvent) { ran["OnInventoryView"]++ }, Normal))
 	must("OnItemDrop", OnItemDrop(ps, func(*ItemDropEvent) { ran["OnItemDrop"]++ }, Normal))
 	must("OnItemEat", OnItemEat(ps, func(*ItemEatEvent) { ran["OnItemEat"]++ }, Normal))
 	must("OnItemLoad", OnItemLoad(ps, func(*ItemLoadEvent) { ran["OnItemLoad"]++ }, Normal))
+	must("OnItemPickup", OnItemPickup(ps, func(*ItemPickupEvent) { ran["OnItemPickup"]++ }, Normal))
 	must("OnItemUse", OnItemUse(ps, func(*ItemUseEvent) { ran["OnItemUse"]++ }, Normal))
 	must("OnJoin", OnJoin(ps, func(*JoinEvent) { ran["OnJoin"]++ }, Normal))
 	must("OnJump", OnJump(ps, func(*JumpEvent) { ran["OnJump"]++ }, Normal))
+	must("OnKick", OnKick(ps, func(*KickEvent) { ran["OnKick"]++ }, Normal))
+	must("OnLogin", OnLogin(ps, func(*LoginEvent) { ran["OnLogin"]++ }, Normal))
 	must("OnLoom", OnLoom(ps, func(*LoomEvent) { ran["OnLoom"]++ }, Normal))
 	must("OnMove", OnMove(ps, func(*MoveEvent) { ran["OnMove"]++ }, Normal))
 	must("OnMoveFlag", OnMoveFlag(ps, func(*MoveFlagEvent) { ran["OnMoveFlag"]++ }, Normal))
@@ -65,6 +74,7 @@ func TestEveryEventFires(t *testing.T) {
 	must("OnRespawn", OnRespawn(ps, func(*RespawnEvent) { ran["OnRespawn"]++ }, Normal))
 	must("OnShieldBanner", OnShieldBanner(ps, func(*ShieldBannerEvent) { ran["OnShieldBanner"]++ }, Normal))
 	must("OnSmith", OnSmith(ps, func(*SmithEvent) { ran["OnSmith"]++ }, Normal))
+	must("OnSwing", OnSwing(ps, func(*SwingEvent) { ran["OnSwing"]++ }, Normal))
 	must("OnTNTPrime", OnTNTPrime(ps, func(*TNTPrimeEvent) { ran["OnTNTPrime"]++ }, Normal))
 	must("OnTeleport", OnTeleport(ps, func(*TeleportEvent) { ran["OnTeleport"]++ }, Normal))
 	must("OnVoid", OnVoid(ps, func(*VoidEvent) { ran["OnVoid"]++ }, Normal))
@@ -125,18 +135,28 @@ func TestEveryEventFires(t *testing.T) {
 		g.tntPrimeEv.fire(&TNTPrimeEvent{})
 		g.teleportEv.fire(&TeleportEvent{})
 		g.voidEv.fire(&VoidEvent{})
+		g.loginEv.fire(&LoginEvent{})
+		g.kickEv.fire(&KickEvent{})
+		g.commandEv.fire(&CommandEvent{})
+		g.heldSlotEv.fire(&HeldSlotEvent{})
+		g.pickupEv.fire(&ItemPickupEvent{})
+		g.attackEv.fire(&AttackEvent{})
+		g.interactEv.fire(&EntityInteractEvent{})
+		g.swingEv.fire(&SwingEvent{})
+		g.bedEnterEv.fire(&BedEnterEvent{})
+		g.bedLeaveEv.fire(&BedLeaveEvent{})
 	}
 	fire()
-	if len(ran) != 51 {
-		t.Errorf("%d events fired, want 51", len(ran))
+	if len(ran) != 61 {
+		t.Errorf("%d events fired, want 61", len(ran))
 	}
 	for name, n := range ran {
 		if n != 1 {
 			t.Errorf("%s: listener ran %d times, want 1", name, n)
 		}
 	}
-	if len(g.events) != 51 {
-		t.Errorf("%d event lists frozen, want 51", len(g.events))
+	if len(g.events) != 61 {
+		t.Errorf("%d event lists frozen, want 61", len(g.events))
 	}
 	s.h.owners.SetEnabled("test", false)
 	fire()
@@ -147,10 +167,14 @@ func TestEveryEventFires(t *testing.T) {
 	}
 }
 
-// Every built-in event happens somewhere, so every one can be scoped (InDimension, InArea).
+// Every built-in event but LoginEvent (a player logging in is nowhere yet) happens somewhere,
+// so every one can be scoped (InDimension, InArea).
 var _ = []Located{
 	(*AnvilEvent)(nil),
 	(*ArmorEquipEvent)(nil),
+	(*AttackEvent)(nil),
+	(*BedEnterEvent)(nil),
+	(*BedLeaveEvent)(nil),
 	(*BlockBreakEvent)(nil),
 	(*BlockDropsEvent)(nil),
 	(*BlockFallEvent)(nil),
@@ -160,6 +184,7 @@ var _ = []Located{
 	(*CampfireCookEvent)(nil),
 	(*ChestPairEvent)(nil),
 	(*ChestSpillEvent)(nil),
+	(*CommandEvent)(nil),
 	(*ContainerCloseEvent)(nil),
 	(*ContainerItemEvent)(nil),
 	(*ContainerOpenEvent)(nil),
@@ -168,6 +193,7 @@ var _ = []Located{
 	(*DeathEvent)(nil),
 	(*EnchantEvent)(nil),
 	(*EnchantOptionsEvent)(nil),
+	(*EntityInteractEvent)(nil),
 	(*ExperienceEvent)(nil),
 	(*ExplosionEvent)(nil),
 	(*ExplosionHitEvent)(nil),
@@ -180,14 +206,17 @@ var _ = []Located{
 	(*GameModeEvent)(nil),
 	(*GlideEvent)(nil),
 	(*GrindstoneEvent)(nil),
+	(*HeldSlotEvent)(nil),
 	(*HitEvent)(nil),
 	(*InventoryViewEvent)(nil),
 	(*ItemDropEvent)(nil),
 	(*ItemEatEvent)(nil),
 	(*ItemLoadEvent)(nil),
+	(*ItemPickupEvent)(nil),
 	(*ItemUseEvent)(nil),
 	(*JoinEvent)(nil),
 	(*JumpEvent)(nil),
+	(*KickEvent)(nil),
 	(*LoomEvent)(nil),
 	(*MoveEvent)(nil),
 	(*MoveFlagEvent)(nil),
@@ -197,6 +226,7 @@ var _ = []Located{
 	(*RespawnEvent)(nil),
 	(*ShieldBannerEvent)(nil),
 	(*SmithEvent)(nil),
+	(*SwingEvent)(nil),
 	(*TNTPrimeEvent)(nil),
 	(*TeleportEvent)(nil),
 	(*VoidEvent)(nil),

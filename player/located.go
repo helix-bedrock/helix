@@ -49,6 +49,33 @@ func (e *JoinEvent) Where() (*world.Dimension, cube.Pos) { return playerAt(e.Pla
 // Where is the player's last place.
 func (e *QuitEvent) Where() (*world.Dimension, cube.Pos) { return playerAt(e.Player) }
 
+// Where is the place of the player kicked.
+func (e *KickEvent) Where() (*world.Dimension, cube.Pos) { return playerAt(e.Player) }
+
+// Where is the place of the player sending the command.
+func (e *CommandEvent) Where() (*world.Dimension, cube.Pos) { return playerAt(e.Player) }
+
+// Where is the place of the player changing slots.
+func (e *HeldSlotEvent) Where() (*world.Dimension, cube.Pos) { return playerAt(e.Player) }
+
+// Where is the place of the player picking the item up.
+func (e *ItemPickupEvent) Where() (*world.Dimension, cube.Pos) { return playerAt(e.Player) }
+
+// Where is the place of the player attacking.
+func (e *AttackEvent) Where() (*world.Dimension, cube.Pos) { return playerAt(e.Player) }
+
+// Where is the place of the player using the entity.
+func (e *EntityInteractEvent) Where() (*world.Dimension, cube.Pos) { return playerAt(e.Player) }
+
+// Where is the place of the player swinging.
+func (e *SwingEvent) Where() (*world.Dimension, cube.Pos) { return playerAt(e.Player) }
+
+// Where is the bed's head.
+func (e *BedEnterEvent) Where() (*world.Dimension, cube.Pos) { return dimOf(e.Player), e.Bed }
+
+// Where is the bed's head.
+func (e *BedLeaveEvent) Where() (*world.Dimension, cube.Pos) { return dimOf(e.Player), e.Bed }
+
 // Where is the place the player died.
 func (e *DeathEvent) Where() (*world.Dimension, cube.Pos) { return playerAt(e.Player) }
 

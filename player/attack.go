@@ -105,6 +105,9 @@ func (p *Player) handleUseOnEntity(d *protocol.UseItemOnEntityTransactionData) {
 		}
 		p.attackCredits--
 	}
+	if !p.useOnEntityAllowed(d) {
+		return
+	}
 	if p.useOnCart(d) || p.useOnBoat(d) || p.useOnCushion(d) || p.useOnPainting(d) || p.useOnEndCrystal(d) || p.useOnKnot(d) || p.useOnMob(d) || p.useOnProjectile(d) {
 		return
 	}
@@ -324,6 +327,13 @@ func handleAnimate(p *Player, pk *packet.Animate) {
 		return
 	}
 	p.startSwing()
+	if ev := &p.s.game.swingEv; ev.Has() {
+		e := SwingEvent{Player: p}
+		ev.fire(&e)
+		if e.Cancelled() {
+			return
+		}
+	}
 	if r := p.entity.Region(); r != nil {
 		r.Broadcast(p.eyeBlock(), &packet.Animate{ActionType: pk.ActionType, EntityRuntimeID: p.runtimeID, SwingSource: pk.SwingSource}, p.viewer)
 	}

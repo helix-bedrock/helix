@@ -167,9 +167,21 @@ type Replaceable interface {
 // eventLists are the listeners of every built-in event. The Setup fills them while it is open
 // and the frozen gameplay fires them; both hold the same lists.
 type eventLists struct {
-	// The player list.
-	joinEv listeners[JoinEvent]
-	quitEv listeners[QuitEvent]
+	// The player list: logging in, joining, leaving and kicks.
+	loginEv listeners[LoginEvent]
+	joinEv  listeners[JoinEvent]
+	quitEv  listeners[QuitEvent]
+	kickEv  listeners[KickEvent]
+	// What players do: commands, the held slot, picking up, attacking, using entities,
+	// swinging and beds.
+	commandEv  listeners[CommandEvent]
+	heldSlotEv listeners[HeldSlotEvent]
+	pickupEv   listeners[ItemPickupEvent]
+	attackEv   listeners[AttackEvent]
+	interactEv listeners[EntityInteractEvent]
+	swingEv    listeners[SwingEvent]
+	bedEnterEv listeners[BedEnterEvent]
+	bedLeaveEv listeners[BedLeaveEvent]
 	// Life: dying, respawning and the game mode.
 	deathEv    listeners[DeathEvent]
 	respawnEv  listeners[RespawnEvent]

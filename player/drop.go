@@ -274,6 +274,13 @@ func vanillaPickUp(p *Player, i *ItemActor) {
 	if i.taken || i.entity.Region() == nil {
 		return
 	}
+	if ev := &p.s.game.pickupEv; ev.Has() {
+		e := ItemPickupEvent{Player: p, Item: i}
+		ev.fire(&e)
+		if e.Cancelled() || i.taken || i.entity.Region() == nil || i.stack.Empty() {
+			return
+		}
+	}
 	rest := p.Give(i.stack)
 	if !rest.Empty() && !p.creative() {
 		if rest.Count == i.stack.Count {

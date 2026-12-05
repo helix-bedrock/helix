@@ -567,8 +567,9 @@ func (p *Player) selectSlot(slot, networkID int32) bool {
 	if slot < 0 || slot >= hotbarSize {
 		return false
 	}
-	p.noteHeld(uint8(slot))        //nolint:gosec // checked above
-	p.inventory.held = uint8(slot) //nolint:gosec // checked above
+	if !p.chooseSlot(uint8(slot)) { //nolint:gosec // checked above
+		return false
+	}
 	p.sendEquipment()
 	held := p.inventory.Held()
 	if held.Empty() {

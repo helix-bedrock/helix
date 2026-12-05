@@ -310,7 +310,8 @@ func New(conf Config) (*Server, error) {
 	}
 	nc.Steps = steps.
 		After(network.StepLogin, network.Step{Name: "already_online", Run: s.checkAlreadyOnline}).
-		Before(network.StepLoginSuccess, network.Step{Name: "server_full", Run: s.checkServerFull})
+		Before(network.StepLoginSuccess, network.Step{Name: "server_full", Run: s.checkServerFull}).
+		Before(network.StepLoginSuccess, network.Step{Name: "plugins", Run: s.checkPlugins})
 	l, err := network.New(nc)
 	if err != nil {
 		return nil, err
@@ -575,6 +576,18 @@ func (s *Server) checkAlreadyOnline(_ context.Context, lg *network.Login) error 
 func (s *Server) checkServerFull(_ context.Context, _ *network.Login) error {
 	if s.PlayerCount() >= s.conf.MaxPlayers {
 		return network.Refuse(packet.DisconnectReasonServerFull, "", errors.New("server full"))
+	}
+	return nil
+}
+
+// checkPlugins fires the LoginEvent: a plugin may refuse the player.
+func (s *Server) checkPlugins(_ context.Context, lg *network.Login) error {
+	host := s.players.Load()
+	if host == nil {
+		return nil
+	}
+	if refused, message := host.Login(lg); refused {
+		return network.Refuse(packet.DisconnectReasonKicked, message, errors.New("refused by a plugin"))
 	}
 	return nil
 }
