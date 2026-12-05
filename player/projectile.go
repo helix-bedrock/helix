@@ -859,6 +859,8 @@ type projectileHit struct {
 	mob *Mob
 	// crystal is the end crystal hit, when one was.
 	crystal *EndCrystal
+	// bullet is the shulker bullet hit, when one shulker bullet hit another.
+	bullet *Projectile
 	// entity is the entity hit.
 	entity *world.Entity
 	// normal is the hit block face's outward direction, zero if not worked out.
@@ -912,10 +914,23 @@ func (t *Projectile) firstHit(r *world.Region, from, to mgl32.Vec3) (projectileH
 			hit.mob = target
 		case *EndCrystal:
 			hit.crystal = target
+		case *Projectile:
+			// Shulker bullets can hit each other, and both are destroyed.
+			if target == t || target.gone || t.spec.ID != shulkerBulletType || target.spec.ID != shulkerBulletType {
+				continue
+			}
+			hit.bullet = target
 		default:
 			continue
 		}
-		boxLo, boxHi, has := o.Owner().(Blastable).BlastBox()
+		var boxLo, boxHi mgl32.Vec3
+		has := true
+		if hit.bullet != nil {
+			c, hw := o.Position(), hit.bullet.spec.Width/2
+			boxLo, boxHi = c.Sub(mgl32.Vec3{hw, 0, hw}), c.Add(mgl32.Vec3{hw, hit.bullet.spec.Height, hw})
+		} else {
+			boxLo, boxHi, has = o.Owner().(Blastable).BlastBox()
+		}
 		if !has {
 			continue
 		}
@@ -1037,6 +1052,13 @@ func (t *Projectile) apply(r *world.Region, e *world.Entity, hit projectileHit, 
 		return true
 	}
 	t.hitSound(r, hit.pos)
+	if kind == projectileHitEntity && hit.bullet != nil {
+		if be := hit.bullet.entity; be != nil {
+			hit.bullet.remove(be)
+		}
+		t.remove(e)
+		return true
+	}
 	if kind == projectileHitEntity {
 		switch {
 		case hit.crystal != nil:
