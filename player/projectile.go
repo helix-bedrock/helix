@@ -458,6 +458,8 @@ type Projectile struct {
 	entity *world.Entity
 	vel    mgl32.Vec3
 	rot    world.Rotation
+	// start is where it starts, kept for its launch before it is in the world.
+	start mgl32.Vec3
 
 	// plan is what its think step found along this tick's flight, when planned.
 	plan     projectileHit
@@ -556,22 +558,27 @@ func flightRotation(vel mgl32.Vec3) world.Rotation {
 }
 
 // SpawnProjectile adds spec's projectile at pos, flying along dir at speed. owner is who
-// shot it, or nil.
+// shot it, or nil. It fires no ProjectileLaunchEvent.
 func (s *Host) SpawnProjectile(d *world.Dimension, spec ProjectileSpec, pos, dir mgl32.Vec3, speed float32, owner *Player) *Projectile {
-	return s.spawnProjectile(d, spec, pos, dir, speed, owner, nil)
+	t := s.newProjectile(spec, pos, dir, speed, owner)
+	t.add(d)
+	return t
 }
 
-// spawnProjectile is SpawnProjectile with set run before the projectile enters the world, so
-// its first AddActor already carries what set gives it (a thrown potion's type, its shooter).
-func (s *Host) spawnProjectile(d *world.Dimension, spec ProjectileSpec, pos, dir mgl32.Vec3, speed float32, owner *Player, set func(*Projectile)) *Projectile {
+// newProjectile is a projectile of spec at pos flying along dir at speed, shot by owner (nil
+// for none). It is not in the world yet: what is set on it before launch or add puts it there
+// reaches its first AddActor (a thrown potion's type, its shooter).
+func (s *Host) newProjectile(spec ProjectileSpec, pos, dir mgl32.Vec3, speed float32, owner *Player) *Projectile {
 	uncertainty := max(spec.UncertaintyBase-spec.UncertaintyPerDifficulty*float32(s.Difficulty()), 0)
-	t := &Projectile{s: s, spec: spec, owner: owner, vel: aim(dir, speed, uncertainty), separated: owner == nil, waiting: true}
+	t := &Projectile{s: s, spec: spec, owner: owner, vel: aim(dir, speed, uncertainty), separated: owner == nil, waiting: true, start: pos}
 	t.rot = flightRotation(t.vel)
-	if set != nil {
-		set(t)
-	}
-	t.entity = d.AddEntity(t.config(itemUniqueIDBase|rand.Int64N(itemUniqueIDBase), s.runtimeIDs.Add(1), pos, t.rot)) //nolint:gosec // an ID, not a secret
 	return t
+}
+
+// add puts the projectile from newProjectile in d, turned along its velocity.
+func (t *Projectile) add(d *world.Dimension) {
+	t.rot = flightRotation(t.vel)
+	t.entity = d.AddEntity(t.config(itemUniqueIDBase|rand.Int64N(itemUniqueIDBase), t.s.runtimeIDs.Add(1), t.start, t.rot)) //nolint:gosec // an ID, not a secret
 }
 
 func (t *Projectile) config(uniqueID int64, runtimeID uint64, pos mgl32.Vec3, rot world.Rotation) world.EntityConfig {
@@ -702,11 +709,12 @@ func (t *Projectile) fly(r *world.Region, e *world.Entity) {
 	pos := to
 	if kind != projectileHitNone {
 		pos = hit.pos
-		t.apply(r, e, hit, kind)
+		took := t.apply(r, e, hit, kind)
 		if t.gone || t.stuck {
 			return
 		}
-		if kind == projectileHitEntity && t.wasPierced(hit.entity) {
+		// A refused hit, or an entity it flew through, leaves the flight as it was.
+		if !took || kind == projectileHitEntity && t.wasPierced(hit.entity) {
 			pos = to
 		}
 	}
@@ -994,10 +1002,13 @@ func (s *Host) clipBlocks(r *world.Region, from, to mgl32.Vec3) (float64, cube.P
 }
 
 // apply is what a hit does, BDS's on hit subcomponents as far as built.
-func (t *Projectile) apply(r *world.Region, e *world.Entity, hit projectileHit, kind projectileHitKind) {
+func (t *Projectile) apply(r *world.Region, e *world.Entity, hit projectileHit, kind projectileHitKind) bool {
+	if !t.hitAllowed(r, hit, kind) {
+		return false
+	}
 	if kind == projectileHitEntity && hit.mob != nil && hit.mob.m.DodgeProjectile() {
 		// An enderman teleported away: BDS's onHit stops before any of the hit's effects.
-		return
+		return true
 	}
 	t.hitSound(r, hit.pos)
 	if kind == projectileHitEntity {
@@ -1015,7 +1026,7 @@ func (t *Projectile) apply(r *world.Region, e *world.Entity, hit projectileHit, 
 		if t.pierce > 0 {
 			t.pierce--
 			t.pierced = append(t.pierced, hit.entity)
-			return
+			return true
 		}
 		if t.spec.DestroyOnHit {
 			t.remove(e)
@@ -1031,7 +1042,7 @@ func (t *Projectile) apply(r *world.Region, e *world.Entity, hit projectileHit, 
 		t.s.ProjectileHitPot(r, hit.block)
 		if t.spec.Stick {
 			t.stickIn(e, hit)
-			return
+			return true
 		}
 	}
 	t.hatch(r, hit.pos)
@@ -1045,7 +1056,7 @@ func (t *Projectile) apply(r *world.Region, e *world.Entity, hit projectileHit, 
 	if t.spec.WindBurst {
 		t.windBurst(r, hit, kind)
 		t.remove(e)
-		return
+		return true
 	}
 	if t.spec.TeleportOwner {
 		t.teleportOwner(r, hit.pos)
@@ -1053,6 +1064,7 @@ func (t *Projectile) apply(r *world.Region, e *world.Entity, hit projectileHit, 
 	if t.spec.RemoveOnHit {
 		t.remove(e)
 	}
+	return true
 }
 
 // hitSound plays its sound of hitting something.
@@ -1434,8 +1446,9 @@ func throwable(item string) string {
 }
 
 // throwItem is throwing what is held: the projectile from the player's eyes, the sound and
-// one item gone unless in creative. The eggs' chicks wait for mobs. False if the item is
-// not one, or a pearl too soon after the last.
+// one item gone unless in creative. False if the item is not one, or a pearl too soon after
+// the last. A throw a ProjectileLaunchEvent listener refuses keeps the item and starts no
+// cooldown.
 func (p *Player) throwItem(held ItemStack) bool {
 	id := throwable(held.Name)
 	if id == "" || p.entity == nil {
@@ -1450,17 +1463,12 @@ func (p *Player) throwItem(held ItemStack) bool {
 	if now == p.thrownAt {
 		return true
 	}
-	if id == nameEnderPearl {
-		if now < p.pearlReady {
-			return false
-		}
-		p.pearlReady = now + pearlCooldown
+	if id == nameEnderPearl && now < p.pearlReady {
+		return false
 	}
-	if category, ticks, has := throwableCooldown(held.Name); has {
-		if p.Cooldown(category) > 0 {
-			return false
-		}
-		p.StartCooldown(category, ticks)
+	category, ticks, cools := throwableCooldown(held.Name)
+	if cools && p.Cooldown(category) > 0 {
+		return false
 	}
 	spec, ok := p.s.projectileSpec(id, "")
 	if !ok {
@@ -1468,9 +1476,20 @@ func (p *Player) throwItem(held ItemStack) bool {
 	}
 	p.thrownAt = now
 	eyes, rot := p.entity.Position(), p.entity.Rotation()
-	t := p.s.SpawnProjectile(r.Dimension(), spec, projectileEyes(spec, eyes, rot), aimRotation(rot, spec.AngleOffset).Direction(), spec.Power, p)
+	t := p.s.newProjectile(spec, projectileEyes(spec, eyes, rot), aimRotation(rot, spec.AngleOffset).Direction(), spec.Power, p)
 	t.potion = held.Meta
 	t.climate = eggClimate(held.Name)
+	if !t.launch(r) {
+		// The client took the item already.
+		p.sendHeld()
+		return true
+	}
+	if id == nameEnderPearl {
+		p.pearlReady = now + pearlCooldown
+	}
+	if cools {
+		p.StartCooldown(category, ticks)
+	}
 	// BDS's throwable items (the like) play it at the drop attach point.
 	playSound(r, p.eyeBlock(), soundEvent{name: packet.SoundEventThrow, pos: p.AttachPos(AttachDrop), extra: -1, entity: "minecraft:player"}, nil)
 	if !p.creative() {
@@ -1538,7 +1557,8 @@ func heldEnchant(s ItemStack, id int16) int32 {
 
 // releaseBow is letting go of a drawn bow, BDS's code: too short a draw does nothing;
 // else the arrow takes the draw's speed and the bow's enchantments, the bow wears, and one
-// arrow goes, unless the shooter has Infinity or is in creative.
+// arrow goes, unless the shooter has Infinity or is in creative. An arrow a
+// ProjectileLaunchEvent listener refuses costs nothing.
 func (p *Player) releaseBow(held ItemStack, pulled int32) {
 	pull := bowPull(pulled)
 	if pull < bowMinPull || p.entity == nil {
@@ -1559,7 +1579,7 @@ func (p *Player) releaseBow(held ItemStack, pulled int32) {
 		return
 	}
 	eyes, rot := p.entity.Position(), p.entity.Rotation()
-	t := p.s.SpawnProjectile(r.Dimension(), spec, projectileEyes(spec, eyes, rot), rot.Direction(), spec.Power*pull, p)
+	t := p.s.newProjectile(spec, projectileEyes(spec, eyes, rot), rot.Direction(), spec.Power*pull, p)
 	t.critical = pull == 1
 	if hasArrow {
 		t.aux = arrowAux(p.inventory.arrowAt(slot))
@@ -1568,6 +1588,10 @@ func (p *Player) releaseBow(held ItemStack, pulled int32) {
 	t.punch = float32(heldEnchant(held, enchantPunch)) * punchPerLevel
 	if infinity || creative {
 		t.pickup = arrowPickupCreative
+	}
+	if !t.launch(r) {
+		p.sendHeld()
+		return
 	}
 	// BDS's bow plays it at the weapon attach point.
 	playSound(r, p.eyeBlock(), soundEvent{name: packet.SoundEventBow, pos: p.AttachPos(AttachWeapon), extra: -1, entity: "minecraft:player"}, nil)
@@ -1596,28 +1620,37 @@ func (p *Player) releaseBow(held ItemStack, pulled int32) {
 	p.flush()
 }
 
-// dispenseProjectile is a dispenser shooting what a dispenser shoots,: from at,
-// along its face and a little up, with what the item's definition says. False if the item
-// is not one. Who shot it is no one, so an arrow may be picked up.
-func (s *Host) dispenseProjectile(r *world.Region, pos cube.Pos, at, dir mgl32.Vec3, it ItemStack) bool {
-	item := it.Name
+// dispensedProjectile is the projectile item a dispenser shoots, "" for an item it does not.
+func dispensedProjectile(item string) string {
 	id := throwable(item)
 	if item == nameArrow {
 		id = nameArrow
 	}
 	// Dispensed potions wait: this is not given the item's meta, the potion's ID.
-	if id == "" || id == nameEnderPearl || id == nameSplashPotion || id == nameLingeringPotion {
-		return false
+	if id == nameEnderPearl || id == nameSplashPotion || id == nameLingeringPotion {
+		return ""
 	}
+	return id
+}
+
+// dispenseProjectile is a dispenser shooting what a dispenser shoots: from at, along its
+// face and a little up, with what the item's definition says. Who shot it is no one, so an
+// arrow may be picked up. False if the item has no definition or a ProjectileLaunchEvent
+// listener refused it, and then the dispenser keeps it.
+func (s *Host) dispenseProjectile(r *world.Region, pos cube.Pos, at, dir mgl32.Vec3, it ItemStack) bool {
+	id := dispensedProjectile(it.Name)
 	spec, ok := s.projectileSpec(id, "")
 	if !ok {
 		return false
 	}
-	t := s.SpawnProjectile(r.Dimension(), spec, at, dir.Add(mgl32.Vec3{0, dispenseLift, 0}), spec.Power, nil)
+	t := s.newProjectile(spec, at, dir.Add(mgl32.Vec3{0, dispenseLift, 0}), spec.Power, nil)
 	if id == nameArrow {
 		t.aux = arrowAux(it)
 	}
-	t.climate = eggClimate(item)
+	t.climate = eggClimate(it.Name)
+	if !t.launch(r) {
+		return false
+	}
 	levelEvent(r, pos, at, packet.LevelEventSoundLaunch, dispenseProjectilePitch)
 	return true
 }

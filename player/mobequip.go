@@ -539,21 +539,23 @@ func (m *Mob) Shoot(_ *mob.Mob, target behavior.ID, def string, aux int32, power
 		yawDeg := math.Atan2(float64(dz), float64(dx))*180/math.Pi - 90
 		dir = world.LookVector(float32(yawDeg), float32(pitch))
 	}
-	m.s.spawnProjectile(r.Dimension(), spec, start, dir, speed, nil, func(pr *Projectile) {
-		pr.shooter, pr.separated = m, false
-		if def == nameArrow && aux > 0 && aux <= math.MaxUint8 {
-			pr.aux = uint8(aux)
-		}
-		if pr.isPotion() && aux >= 0 && aux <= math.MaxInt16 {
-			pr.potion = int16(aux)
-		}
-		if def == nameThrownTrident {
-			// A mob's trident carries no item; BDS's pickup item is then a plain
-			// trident, and it stops when it hurts, as a player's does.
-			pr.item = ItemStack{Name: nameTrident, Count: 1}
-			pr.trident = &tridentState{}
-		}
-	})
+	pr := m.s.newProjectile(spec, start, dir, speed, nil)
+	pr.shooter, pr.separated = m, false
+	if def == nameArrow && aux > 0 && aux <= math.MaxUint8 {
+		pr.aux = uint8(aux)
+	}
+	if pr.isPotion() && aux >= 0 && aux <= math.MaxInt16 {
+		pr.potion = int16(aux)
+	}
+	if def == nameThrownTrident {
+		// A mob's trident carries no item; BDS's pickup item is then a plain
+		// trident, and it stops when it hurts, as a player's does.
+		pr.item = ItemStack{Name: nameTrident, Count: 1}
+		pr.trident = &tridentState{}
+	}
+	if !pr.launch(r) {
+		return
+	}
 	if sound != behavior.NoSound {
 		m.Sound(m.m, sound, m.m.AttachPos(int(AttachWeapon)))
 	}

@@ -73,26 +73,36 @@ func (p *Player) releaseTrident(held ItemStack, used int32) {
 		}
 		return
 	}
-	playSound(r, p.eyeBlock(), soundEvent{name: packet.SoundEventTridentThrow, pos: p.AttachPos(AttachWeapon), extra: -1, entity: "minecraft:player"}, nil)
 	spec, ok := p.s.projectileSpec(nameThrownTrident, "")
 	if !ok {
+		playSound(r, p.eyeBlock(), soundEvent{name: packet.SoundEventTridentThrow, pos: p.AttachPos(AttachWeapon), extra: -1, entity: "minecraft:player"}, nil)
 		return
 	}
+	eyes, rot := p.entity.Position(), p.entity.Rotation()
+	t := p.s.newProjectile(spec, projectileEyes(spec, eyes, rot), rot.Direction(), spec.Power, p)
+	t.item = held
+	t.item.Count = 1
+	t.trident = &tridentState{
+		loyalty: heldEnchant(held, enchantLoyalty), impaling: heldEnchant(held, EnchantImpaling), channeling: heldEnchant(held, EnchantChanneling),
+	}
+	if p.creative() {
+		t.pickup = arrowPickupCreative
+	}
+	if !t.launchAllowed(r) {
+		p.sendHeld()
+		return
+	}
+	playSound(r, p.eyeBlock(), soundEvent{name: packet.SoundEventTridentThrow, pos: p.AttachPos(AttachWeapon), extra: -1, entity: "minecraft:player"}, nil)
 	p.hurtHeld(1)
 	thrown := p.inventory.Held()
 	if thrown.Name != nameTrident {
 		// It broke.
 		return
 	}
-	eyes, rot := p.entity.Position(), p.entity.Rotation()
-	t := p.s.SpawnProjectile(r.Dimension(), spec, projectileEyes(spec, eyes, rot), rot.Direction(), spec.Power, p)
 	t.item = thrown
 	t.item.Count = 1
-	t.trident = &tridentState{
-		loyalty: heldEnchant(thrown, enchantLoyalty), impaling: heldEnchant(thrown, EnchantImpaling), channeling: heldEnchant(thrown, EnchantChanneling),
-	}
+	t.add(r.Dimension())
 	if p.creative() {
-		t.pickup = arrowPickupCreative
 		return
 	}
 	inv := &p.inventory

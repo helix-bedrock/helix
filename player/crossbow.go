@@ -194,13 +194,14 @@ func (p *Player) shootCrossbowRocket(r *world.Region, loaded ItemStack, dir mgl3
 
 // shootCrossbowArrow shoots one critical arrow along dir with the crossbow's arrow
 // definition and Piercing; a side arrow of Multishot (side) cannot be picked up. False if
-// arrows have no definition.
+// arrows have no definition. One a ProjectileLaunchEvent listener refuses is not shot, and
+// the others still are.
 func (p *Player) shootCrossbowArrow(r *world.Region, held, loaded ItemStack, dir mgl32.Vec3, side bool) bool {
 	spec, ok := p.s.projectileSpec(nameArrow, arrowGroupCrossbow)
 	if !ok {
 		return false
 	}
-	t := p.s.SpawnProjectile(r.Dimension(), spec, projectileEyes(spec, p.entity.Position(), p.entity.Rotation()), dir, spec.Power, p)
+	t := p.s.newProjectile(spec, projectileEyes(spec, p.entity.Position(), p.entity.Rotation()), dir, spec.Power, p)
 	t.critical = true
 	t.pierce = heldEnchant(held, enchantPiercing)
 	// BDS gives the arrow the loaded arrow's aux, its potion.
@@ -208,6 +209,7 @@ func (p *Player) shootCrossbowArrow(r *world.Region, held, loaded ItemStack, dir
 	if p.creative() || side {
 		t.pickup = arrowPickupCreative
 	}
+	t.launch(r)
 	return true
 }
 

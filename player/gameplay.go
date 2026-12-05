@@ -200,6 +200,9 @@ type eventLists struct {
 	mobHurtEv  listeners[MobHurtEvent]
 	mobDeathEv listeners[MobDeathEvent]
 	mobSpawnEv listeners[MobSpawnEvent]
+	// Projectiles.
+	projectileLaunchEv listeners[ProjectileLaunchEvent]
+	projectileHitEv    listeners[ProjectileHitEvent]
 	// Life: dying, respawning and the game mode.
 	deathEv    listeners[DeathEvent]
 	respawnEv  listeners[RespawnEvent]

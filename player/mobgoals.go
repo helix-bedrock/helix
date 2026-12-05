@@ -86,9 +86,9 @@ func (m *Mob) ShootAlong(_ *mob.Mob, def string, from, dir behavior.Vec3) {
 	if d.Len() < 1e-7 {
 		return
 	}
-	if pr := m.s.SpawnProjectile(r.Dimension(), spec, mglVec(from), d.Normalize(), spec.Power, nil); pr != nil {
-		pr.shooter, pr.separated = m, false
-	}
+	pr := m.s.newProjectile(spec, mglVec(from), d.Normalize(), spec.Power, nil)
+	pr.shooter, pr.separated = m, false
+	pr.launch(r)
 }
 
 // DropLoot rolls the loot table for the mob, killed naming the entity_killed type, and drops

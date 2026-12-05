@@ -766,7 +766,13 @@ func (s *Host) dispenseSpecial(d dispense) bool {
 		s.dispenseBoneMeal(r, c, d.slot, d.front, d.at)
 	case s.dispenseHive(d):
 	case s.dispenseArmour(d):
-	case s.dispenseFirework(r, d.pos, d.face, d.at, it), s.dispenseProjectile(r, d.pos, d.at, d.dir, it):
+	case s.dispenseFirework(r, d.pos, d.face, d.at, it):
+		d.takeOne()
+	case dispensedProjectile(it.Name) != "":
+		if !s.dispenseProjectile(r, d.pos, d.at, d.dir, it) {
+			// Refused (or no definition): it stays, and nothing more happens.
+			return true
+		}
 		d.takeOne()
 	default:
 		return false

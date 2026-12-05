@@ -282,6 +282,15 @@ commits.
   health) and may set it up or refuse it: a refused spawn egg is kept, a refused golem leaves its
   blocks, a refused transformation leaves the mob as it was. `SpawnMob`, `SpawnMobEvent` and a
   saved mob loading with its chunk fire none (`sim/mobspawn_test.go`).
+- **Projectile events (tested with bots, not in game):** `OnProjectileLaunch` hears a player, a
+  mob or a dispenser launch a projectile (a throw, a bow or crossbow shot, a trident, a mob's shot)
+  before it enters the world, and may change it or refuse it: a refused launch costs the player
+  nothing (the item stays, no cooldown, no wear; a crossbow's charge is spent all the same) and a
+  dispenser keeps its item. `OnProjectileHit` hears a flying projectile hit a block, a player, a
+  mob or an end crystal before anything comes of it; refused, it flies on as if nothing were there
+  (through an entity, which it never hits again, or on into the block). A projectile's `Owner`,
+  `Shooter`, `Position`, `Critical`, `SetCritical`, `Stuck` and `Remove`. `SpawnProjectile` fires
+  no launch event (`sim/projectile_test.go`).
 - **Inventory:** items are loaded from and saved in BDS's format. Pick block works as BDS does (not yet tested in game; a block's data on the item is not built). Every inventory change the client
   asks for is checked as BDS checks it (stack network IDs, counts, stack sizes, armour slots and
   offhand items as BDS lists them, creative-only destroy and creative items) before it happens.

@@ -76,6 +76,16 @@ func (e *BedEnterEvent) Where() (*world.Dimension, cube.Pos) { return dimOf(e.Pl
 // Where is the bed's head.
 func (e *BedLeaveEvent) Where() (*world.Dimension, cube.Pos) { return dimOf(e.Player), e.Bed }
 
+// Where is the block the projectile starts in.
+func (e *ProjectileLaunchEvent) Where() (*world.Dimension, cube.Pos) {
+	return inRegion(e.Region, world.BlockAt(e.Projectile.Position()))
+}
+
+// Where is the block where the projectile hit.
+func (e *ProjectileHitEvent) Where() (*world.Dimension, cube.Pos) {
+	return inRegion(e.Region, world.BlockAt(e.Pos))
+}
+
 // Where is the block the mob spawns in.
 func (e *MobSpawnEvent) Where() (*world.Dimension, cube.Pos) {
 	return inRegion(e.Region, world.BlockAt(e.Pos))

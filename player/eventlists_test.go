@@ -82,6 +82,8 @@ func TestEveryEventFires(t *testing.T) {
 	must("OnPlayerBlock", OnPlayerBlock(ps, func(*PlayerBlockEvent) { ran["OnPlayerBlock"]++ }, Normal))
 	must("OnPlayerTotem", OnPlayerTotem(ps, func(*PlayerTotemEvent) { ran["OnPlayerTotem"]++ }, Normal))
 	must("OnPortal", OnPortal(ps, func(*PortalEvent) { ran["OnPortal"]++ }, Normal))
+	must("OnProjectileHit", OnProjectileHit(ps, func(*ProjectileHitEvent) { ran["OnProjectileHit"]++ }, Normal))
+	must("OnProjectileLaunch", OnProjectileLaunch(ps, func(*ProjectileLaunchEvent) { ran["OnProjectileLaunch"]++ }, Normal))
 	must("OnQuit", OnQuit(ps, func(*QuitEvent) { ran["OnQuit"]++ }, Normal))
 	must("OnRespawn", OnRespawn(ps, func(*RespawnEvent) { ran["OnRespawn"]++ }, Normal))
 	must("OnShieldBanner", OnShieldBanner(ps, func(*ShieldBannerEvent) { ran["OnShieldBanner"]++ }, Normal))
@@ -175,18 +177,20 @@ func TestEveryEventFires(t *testing.T) {
 		g.mobHurtEv.fire(&MobHurtEvent{})
 		g.mobDeathEv.fire(&MobDeathEvent{})
 		g.mobSpawnEv.fire(&MobSpawnEvent{})
+		g.projectileLaunchEv.fire(&ProjectileLaunchEvent{})
+		g.projectileHitEv.fire(&ProjectileHitEvent{})
 	}
 	fire()
-	if len(ran) != 76 {
-		t.Errorf("%d events fired, want 76", len(ran))
+	if len(ran) != 78 {
+		t.Errorf("%d events fired, want 78", len(ran))
 	}
 	for name, n := range ran {
 		if n != 1 {
 			t.Errorf("%s: listener ran %d times, want 1", name, n)
 		}
 	}
-	if len(g.events) != 76 {
-		t.Errorf("%d event lists frozen, want 76", len(g.events))
+	if len(g.events) != 78 {
+		t.Errorf("%d event lists frozen, want 78", len(g.events))
 	}
 	s.h.owners.SetEnabled("test", false)
 	fire()
@@ -264,6 +268,8 @@ var _ = []Located{
 	(*PlayerBlockEvent)(nil),
 	(*PlayerTotemEvent)(nil),
 	(*PortalEvent)(nil),
+	(*ProjectileHitEvent)(nil),
+	(*ProjectileLaunchEvent)(nil),
 	(*QuitEvent)(nil),
 	(*RespawnEvent)(nil),
 	(*ShieldBannerEvent)(nil),
