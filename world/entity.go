@@ -60,10 +60,13 @@ type Entity struct {
 	// hidden hides the entity from every player whose own exceptions do not show it
 	// (SetVisibleByDefault). Set from anywhere; players read it while they see in parallel.
 	hidden atomic.Bool
-	// spawn caches the spawn packets for the tick they were built in. spawnMu guards it:
-	// players see entities in parallel (updateVisibility).
+	// spawn caches the spawn packets for the region tick they were built in: regions count
+	// their own ticks, so an entity that moved on to another region at the same count must
+	// not show the old ones. spawnMu guards them: players see entities in parallel
+	// (updateVisibility).
 	spawnMu   sync.Mutex
 	spawn     []packet.Packet
+	spawnIn   *Region
 	spawnTick uint64
 }
 
@@ -230,7 +233,9 @@ func (e *Entity) Respawn() {
 	if r == nil {
 		return
 	}
+	e.spawnMu.Lock()
 	e.spawn = nil
+	e.spawnMu.Unlock()
 	gone := &packet.RemoveActor{EntityUniqueID: e.conf.UniqueID}
 	e.EachSeer(func(p *Entity) {
 		p.conf.Viewer.sendEntity(gone)
@@ -820,15 +825,15 @@ func (r *Region) spawnPacketsFor(o, p *Entity) []packet.Packet {
 	return r.spawnPackets(o)
 }
 
-// spawnPackets returns o's spawn packets, built once per tick.
+// spawnPackets returns o's spawn packets, built once per tick of the region.
 func (r *Region) spawnPackets(o *Entity) []packet.Packet {
 	if o.conf.Spawn == nil {
 		return nil
 	}
 	o.spawnMu.Lock()
 	defer o.spawnMu.Unlock()
-	if o.spawn == nil || o.spawnTick != r.ticks {
-		o.spawn, o.spawnTick = o.conf.Spawn(o), r.ticks
+	if o.spawn == nil || o.spawnIn != r || o.spawnTick != r.ticks {
+		o.spawn, o.spawnIn, o.spawnTick = o.conf.Spawn(o), r, r.ticks
 	}
 	return o.spawn
 }
