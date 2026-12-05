@@ -88,6 +88,8 @@ const (
 	opHurtOther
 	opFeed
 	opBlockEvent
+	// opParticleType shows a particle type by name (emit_particle).
+	opParticleType
 	opGrowCrop
 	opBarterLoot
 	opBarterDone
@@ -286,6 +288,10 @@ func (m *Mob) run(o op) {
 	case opHurtBy:
 		if h, ok := m.hooks.(GuardianHooks); ok && !m.Dead() {
 			h.HurtBy(m, o.id, int(o.n), o.amount, o.other != 0)
+		}
+	case opParticleType:
+		if e, ok := env.(ParticleTypeEnv); ok {
+			e.ParticleType(r, o.name, o.at)
 		}
 	case opBlockEvent:
 		if e, ok := env.(BlockEventEnv); ok && !m.Dead() {

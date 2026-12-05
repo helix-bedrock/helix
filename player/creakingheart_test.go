@@ -67,4 +67,31 @@ func TestCreakingHeart(t *testing.T) {
 		home, _, has := o.m.Home()
 		return has && int(home.X) == at[0] && int(home.Y) == at[1] && int(home.Z) == at[2]
 	})
+	// A player's hit starts the trail to the heart.
+	onRegion(d, func(r *world.Region) {
+		be, _ := r.BlockEntity(at)
+		// The test player is not an actor the mob can see, so the hit's event is run itself.
+		be.(*CreakingHeart).mob(r).m.RunEvent("minecraft:damaged_by_player")
+	})
+	waitRegion(t, d, func(r *world.Region) bool {
+		be, _ := r.BlockEntity(at)
+		h, ok := be.(*CreakingHeart)
+		return ok && h.trail > 0
+	})
+	onRegion(d, func(r *world.Region) {
+		n := 0
+		for x := -2; x <= 2; x++ {
+			for yy := -3; yy <= 3; yy++ {
+				for z := -2; z <= 2; z++ {
+					b, _ := r.Block(at.Add(cube.Pos{x, yy, z}), 0)
+					if blocks.Name(b) == nameResinClump {
+						n++
+					}
+				}
+			}
+		}
+		if n == 0 {
+			t.Error("no resin grew on the logs")
+		}
+	})
 }

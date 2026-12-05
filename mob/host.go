@@ -32,8 +32,12 @@ func (m *Mob) Respond(r definition.Response, _ definition.Tester) {
 		m.setHome()
 		return
 	}
-	if r.Name == responseHomeBlockEvent {
+	switch r.Name {
+	case responseHomeBlockEvent:
 		m.homeBlockEvent(r.Data)
+		return
+	case responsePlaySound, responseEmitVibration, responseEmitParticle:
+		m.respondEffect(r)
 		return
 	}
 	m.rt.Log.Debug("mob event response not run", "type", m.typ, "response", r.Name)

@@ -280,8 +280,11 @@ func (h *CreakingHeart) spawnCreaking(r *world.Region, pos cube.Pos) {
 		home := behavior.Pos{X: int32(pos[0]), Y: int32(pos[1]), Z: int32(pos[2])} //nolint:gosec // block coordinates fit int32
 		o.m.SetHomeAt(home, int(s.dimensionID(r.Dimension())))
 		h.creaking = int64(o.m.ID())
-		playSound(r, at, soundEvent{name: packet.SoundEventCreakingHeartSpawn, pos: feet, extra: -1}, nil)
-		playSound(r, pos, soundEvent{name: packet.SoundEventCreakingHeartSpawn, pos: blockCenter(pos), extra: -1}, nil)
+		// The creaking's own spawn sound, and the heart's.
+		playSound(r, at, soundEvent{name: packet.SoundEventCreakingHeartSpawn, pos: feet, extra: -1}.by(creakingID), nil)
+		if hb, ok := r.Block(pos, 0); ok {
+			playSound(r, pos, s.blockSound(packet.SoundEventCreakingHeartSpawn, blockCenter(pos), hb), nil)
+		}
 		r.SaveBlockEntity(pos)
 		return
 	}
@@ -445,4 +448,15 @@ func (h *CreakingHeart) ComparatorSignal(r *world.Region, pos cube.Pos) int32 {
 		return 0
 	}
 	return 15 - int32(d/heartPlayerRange*15)
+}
+
+// ParticleType implements mob.ParticleTypeEnv: one of BDS's particle types by name at p, as
+// the level event the client turns into the particle.
+func (s *Host) ParticleType(r *world.Region, name string, p behavior.Vec3) {
+	id, ok := particleTypeID(name)
+	if !ok {
+		return
+	}
+	pos := mglVec(p)
+	levelEvent(r, world.BlockAt(pos), pos, packet.LevelEventParticleLegacyEvent|id, 0)
 }
