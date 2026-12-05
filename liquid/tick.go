@@ -141,7 +141,7 @@ func (l *Liquids) lavaUnderWater(r *world.Region, pos cube.Pos) {
 		return
 	}
 	above, _ := r.Block(pos.Add(cube.Pos{0, 1, 0}), 0)
-	if l.material(above) == registry.MaterialWater && l.obsidian != noBlock {
+	if l.material(above) == registry.MaterialWater && l.obsidian != noBlock && l.allowed(r, Change{Kind: Form, Pos: pos, Block: l.obsidian, From: pos.Add(cube.Pos{0, 1, 0})}) {
 		r.SetBlock(pos, 0, l.obsidian)
 	}
 }
@@ -158,6 +158,9 @@ func (l *Liquids) flow(r *world.Region, pos cube.Pos, k Kind, depth, drop int) {
 				if k == Lava {
 					b0, _ := r.Block(below, 0)
 					if bm == registry.MaterialWater || l.material(b0) == registry.MaterialBubbleColumn {
+						if l.stone != noBlock && !l.allowed(r, Change{Kind: Form, Pos: below, Block: l.stone, From: pos}) {
+							return
+						}
 						if l.stone != noBlock {
 							l.set(r, below, 0, l.stone)
 						}
@@ -278,6 +281,10 @@ func (l *Liquids) spreadTo(r *world.Region, pos, from cube.Pos, k Kind, depth in
 	if m == registry.MaterialLava || m == l.liq[k].material || l.blocking(r, pos, from) {
 		return
 	}
+	b, ok := l.Block(k, depth)
+	if !ok || !l.allowed(r, Change{Kind: FlowInto, Pos: pos, Block: b, From: from}) {
+		return
+	}
 	layer := uint8(0)
 	if b0, _ := r.Block(pos, 0); b0 != l.blocks.Air() {
 		switch reaction := l.blocks.Properties(b0).LiquidReaction; {
@@ -292,8 +299,7 @@ func (l *Liquids) spreadTo(r *world.Region, pos, from cube.Pos, k Kind, depth in
 			l.pop(r, pos, b1)
 		}
 	}
-	b, ok := l.Block(k, depth)
-	if !ok || !l.set(r, pos, layer, b) {
+	if !l.set(r, pos, layer, b) {
 		return
 	}
 	r.ScheduleTick(pos, l.liq[k].states[0], l.TickDelay(k), 0)
@@ -357,7 +363,7 @@ func (l *Liquids) solidifyOnce(r *world.Region, pos, from cube.Pos) {
 			to = l.basalt
 		}
 	}
-	if to == noBlock {
+	if to == noBlock || !l.allowed(r, Change{Kind: Form, Pos: pos, Block: to, From: from}) {
 		return
 	}
 	if l.set(r, pos, 0, to) {

@@ -327,6 +327,13 @@ commits.
   soul soil) is an `OnBlockFade`. Each may be refused: nothing is lit, the block does not burn,
   or the fire burns on and asks again on its next tick; refused flint and steel is not worn. The
   fire package asks through its `Guard` (`fire.Change`) (`sim/fireevents_test.go`).
+- **Liquid events (tested with bots, not in game):** `OnBlockFromTo` hears water or lava about
+  to flow from one block into the next, with the liquid it would put there. `OnBlockForm` hears
+  lava about to turn to obsidian, cobblestone or basalt (water beside or above it, or blue ice
+  over soul soil), and water about to turn to stone with lava flowing down into it. Each may be
+  refused: the liquid does not flow there, or the blocks stay as they are and are asked about
+  again when they next change or tick. The liquid package asks through its `Guard`
+  (`liquid.Change`) (`sim/liquidevents_test.go`).
 - **Inventory:** items are loaded from and saved in BDS's format. Pick block works as BDS does (not yet tested in game; a block's data on the item is not built). Every inventory change the client
   asks for is checked as BDS checks it (stack network IDs, counts, stack sizes, armour slots and
   offhand items as BDS lists them, creative-only destroy and creative items) before it happens.

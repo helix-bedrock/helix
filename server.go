@@ -423,6 +423,7 @@ func (s *Server) newHost() (*player.Host, error) {
 		Redstone:     s.redstone,
 		Farm:         s.farm,
 		Fire:         s.fire,
+		Liquids:      s.liquids,
 		OnPanic:      s.panicked,
 		OnTick:       s.plugins.scheduler.Tick,
 		Items:        s.itemContents(),

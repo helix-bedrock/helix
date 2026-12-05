@@ -126,6 +126,9 @@ func (s *Host) hookBlockChanges() {
 	if s.fire != nil {
 		s.fire.SetGuard(s.fireGuard)
 	}
+	if s.liquids != nil {
+		s.liquids.SetGuard(s.liquidGuard)
+	}
 }
 
 // farmGuard fires the event for a change farming is about to make: false if a listener

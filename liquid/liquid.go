@@ -83,6 +83,8 @@ type Liquids struct {
 	stone, cobble, obsidian, basalt, blueIce, soulSoil uint32
 	// drops throws out the drops of a block a liquid pops; nil for none.
 	drops DropFunc
+	// guard allows or refuses the changes liquids make on their own.
+	guard guard
 }
 
 // DropFunc throws out the drops of block, which was at pos, without removing it.

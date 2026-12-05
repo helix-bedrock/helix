@@ -222,6 +222,9 @@ type eventLists struct {
 	// Fire.
 	igniteEv listeners[BlockIgniteEvent]
 	burnEv   listeners[BlockBurnEvent]
+	// Liquids.
+	fromToEv listeners[BlockFromToEvent]
+	formEv   listeners[BlockFormEvent]
 	// Life: dying, respawning and the game mode.
 	deathEv    listeners[DeathEvent]
 	respawnEv  listeners[RespawnEvent]

@@ -22,6 +22,7 @@ import (
 	"github.com/helix-bedrock/helix/fall"
 	"github.com/helix-bedrock/helix/farm"
 	"github.com/helix-bedrock/helix/fire"
+	"github.com/helix-bedrock/helix/liquid"
 	"github.com/helix-bedrock/helix/loot"
 	"github.com/helix-bedrock/helix/mob"
 	"github.com/helix-bedrock/helix/network"
@@ -102,6 +103,8 @@ type HostConfig struct {
 	Farm *farm.Ticker
 	// Fire is fire's ticker, which lightning asks where fire may go. Nil: lightning sets none.
 	Fire *fire.Ticker
+	// Liquids is water and lava, which the plugins hear flow and form. Nil: they hear none.
+	Liquids *liquid.Liquids
 	// OnPanic is told of a panic in a player's or the global goroutine, recovered so the
 	// server can tell everyone and stop. Nil only logs it.
 	OnPanic func(v any, stack []byte)
@@ -172,6 +175,8 @@ type Host struct {
 	falling *fall.Table
 	// fire is fire's ticker, which lightning asks where fire may go; nil sets none.
 	fire *fire.Ticker
+	// liquids is water and lava; nil for none.
+	liquids *liquid.Liquids
 	// difficulty is the level's difficulty, 0 peaceful to 3 hard; /difficulty changes it.
 	difficulty atomic.Int32
 	// chests holds which blocks are chests and what lets them open.
@@ -254,6 +259,7 @@ func NewHost(conf HostConfig, setup *Setup) (*Host, error) {
 		redstone:      conf.Redstone,
 		farm:          conf.Farm,
 		fire:          conf.Fire,
+		liquids:       conf.Liquids,
 		handlers:      setup.freeze(),
 		commands:      setup.h.commands,
 		game:          g,
