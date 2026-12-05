@@ -440,6 +440,8 @@ type Mob struct {
 	hijackable, persistSit bool
 	// aggroedByPlayer is EnderMan's mAggroedByPlayer: a player's hit made it angry.
 	aggroedByPlayer bool
+	// shulker is where a shulker sits (shulker.go).
+	shulker shulkerState
 	// data is the actor data the components wrote (data.go).
 	data []DataValue
 	// scale is minecraft:scale's value, the size the client draws the mob at (a rabbit 0.6,
@@ -697,6 +699,7 @@ func (m *Mob) move() (remove bool) {
 	m.dropInvalidTarget()
 	m.creeperTick()
 	m.endermanTick()
+	m.shulkerTick()
 	m.rollTick()
 	if m.stateTick() || m.lifeTick() {
 		return true
@@ -724,6 +727,7 @@ func (m *Mob) move() (remove bool) {
 		m.squidStep()
 		m.movedTick()
 	}
+	m.shulkerMoved()
 	m.breakBlocksTick()
 	m.tickAI = true
 	return false
@@ -1207,6 +1211,10 @@ func (m *Mob) hurt(amount float32, by behavior.ID, cause int, tick uint64, ignor
 			return 0
 		}
 	}
+	if m.shulkerHurt(cause) {
+		m.traceHurt("hurt stopped by the shulker", amount, cause)
+		return 0
+	}
 	m.endermanHurt(amount, attacker)
 	m.batHurt()
 	dealt := amount
@@ -1228,6 +1236,7 @@ func (m *Mob) hurt(amount float32, by behavior.ID, cause int, tick uint64, ignor
 	m.health = max(m.health-dealt, 0)
 	m.damageDealt(cause, attacker)
 	m.endermanHurtEffects(dealt)
+	m.shulkerHurtEffects()
 	m.lastCause = cause
 	if by != behavior.NoID {
 		m.lastHurtBy, m.lastHurtTick = by, tick

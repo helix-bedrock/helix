@@ -1259,6 +1259,9 @@ func (t *Projectile) hitPlayer(target *Player) {
 	}
 }
 
+// shulkerBulletType is the projectile whose hits can make a shulker copy itself.
+const shulkerBulletType = "minecraft:shulker_bullet"
+
 // hitMob hurts a mob as hitPlayer hurts a player: the projectile's damage (a definition that
 // damages only one family damages only mobs of that family), with its shooter as the
 // attacker, which also pushes the mob away from the shooter. BDS's knockback along the flight
@@ -1282,6 +1285,9 @@ func (t *Projectile) hitMob(target *Mob) {
 	}
 	if hurt && t.spec.StopOnHurt {
 		t.tridentHurt()
+	}
+	if hurt && t.spec.ID == shulkerBulletType {
+		target.m.ShulkerBulletHit()
 	}
 	if damage > 0 && !hurt && t.spec.Bounce {
 		t.vel = t.vel.Mul(projectileBounce)

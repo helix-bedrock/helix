@@ -324,3 +324,20 @@ func (m *spawnedMob) FireImmune() bool   { return m.o.m.Flags().Has(behavior.Fla
 func (m *spawnedMob) Add()               { m.o.spawn(m.r, SpawnNatural) }
 func (m *spawnedMob) Event(name string)  { m.o.m.RunEvent(name) }
 func (m *spawnedMob) Persist()           { m.o.m.SetPersistent() }
+
+// ShulkerBlocked reports another shulker in the block the mob stands in.
+func (m *spawnedMob) ShulkerBlocked() bool {
+	at := m.o.m.Pos()
+	x, y, z := math.Floor(float64(at.X)), math.Floor(float64(at.Y)), math.Floor(float64(at.Z))
+	for _, e := range m.r.AppendEntitiesIn(nil, float32(x)-1, float32(z)-1, float32(x)+2, float32(z)+2) {
+		o, ok := e.Owner().(*Mob)
+		if !ok || o == m.o || !o.m.IsShulker() {
+			continue
+		}
+		p := e.Position()
+		if math.Floor(float64(p[0])) == x && math.Floor(float64(p[1])) == y && math.Floor(float64(p[2])) == z {
+			return true
+		}
+	}
+	return false
+}

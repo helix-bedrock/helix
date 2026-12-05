@@ -57,6 +57,10 @@ func (m *Mob) armourShare(v float32, c DamageCause) float32 {
 	if m.m.Type() == evokerType {
 		armor = min(armor, evokerArmorCap) + evokerArmor
 	}
+	if a, ok := m.m.ShulkerArmor(); ok {
+		// A shulker's shell is its armour, whatever it wears.
+		armor, tough = a, 0
+	}
 	if armor <= 0 {
 		return v
 	}

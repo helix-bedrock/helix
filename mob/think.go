@@ -84,6 +84,7 @@ const (
 	opTellOwner
 	opThrowItem
 	opSlimeSplit
+	opShulkerCopy
 	opHurtOther
 	opFeed
 	opBlockEvent
@@ -315,6 +316,8 @@ func (m *Mob) run(o op) {
 		env.PetSleeps(r, m.owner, m)
 	case opSlimeSplit:
 		m.slimeSplit()
+	case opShulkerCopy:
+		m.shulkerCopy()
 	case opHurtOther:
 		if h, ok := m.hooks.(HurtHooks); ok && !m.Dead() {
 			h.HurtOther(m, o.id, o.other, int(o.n), o.amount)

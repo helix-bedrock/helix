@@ -205,6 +205,13 @@ func (o *Mob) saveMobState(data map[string]any) {
 			data["ItemInHand"] = o.slotNBT(mob.EquipMainhand)
 		}
 	}
+	if face, pos, attached, peek, ok := o.m.ShulkerSave(); ok {
+		data["AttachFace"] = face
+		data["Peek"] = uint8(peek) //nolint:gosec // peek is 0 to 100
+		if attached {
+			data["AttachPos"] = []int32{pos.X, pos.Y, pos.Z}
+		}
+	}
 	data[mobKeyPersistent] = boolByte(o.m.Persistent())
 	data[mobKeyFire] = int16(min(o.m.FireTicks(), math.MaxInt16)) //nolint:gosec // clamped
 	air, _ := o.m.Air()
@@ -373,6 +380,12 @@ func (s *Host) restoreMob(saved chunk.Entity, typ string) (*Mob, mgl32.Vec3, wor
 	}
 	if v, has := saved.Data["MarkVariant"].(int32); has {
 		o.m.RestoreIntData(protocol.EntityDataKeyMarkVariant, v)
+	}
+	if o.m.IsShulker() {
+		face, _ := saved.Data["AttachFace"].(uint8)
+		peek, _ := saved.Data["Peek"].(uint8)
+		pos, hasPos := savedBlockPos(saved.Data["AttachPos"])
+		o.m.RestoreShulker(face, pos, hasPos, int32(peek))
 	}
 	for _, k := range [...]struct {
 		key  string
@@ -824,4 +837,30 @@ func (o *Mob) loadHome(data map[string]any) {
 	dim, _ := data[mobKeyHomeDim].(int32)
 	floor := func(f float32) int32 { return int32(math.Floor(float64(f))) }
 	o.m.SetHomeAt(behavior.Pos{X: floor(v[0]), Y: floor(v[1]), Z: floor(v[2])}, int(dim))
+}
+
+// savedBlockPos reads a list of three ints, as a shulker's AttachPos is saved.
+func savedBlockPos(v any) (behavior.Pos, bool) {
+	var xyz [3]int32
+	switch l := v.(type) {
+	case []int32:
+		if len(l) != 3 {
+			return behavior.Pos{}, false
+		}
+		copy(xyz[:], l)
+	case []any:
+		if len(l) != 3 {
+			return behavior.Pos{}, false
+		}
+		for i, e := range l {
+			n, ok := e.(int32)
+			if !ok {
+				return behavior.Pos{}, false
+			}
+			xyz[i] = n
+		}
+	default:
+		return behavior.Pos{}, false
+	}
+	return behavior.Pos{X: xyz[0], Y: xyz[1], Z: xyz[2]}, true
 }
