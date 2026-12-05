@@ -66,6 +66,8 @@ const (
 	heartResinDepth = 2
 	// creakingHeight is the creaking's height; its middle is where trails start.
 	creakingHeight = 2.7
+	// spawnPuffTicks is how long after it spawned the creaking's white spawn puff is shown.
+	spawnPuffTicks = 10
 	// particleCreakingCrumble is the particle type the creaking's crumble event names.
 	particleCreakingCrumble = "creakingcrumble"
 )
@@ -283,8 +285,7 @@ func (h *CreakingHeart) spawnCreaking(r *world.Region, pos cube.Pos) {
 		home := behavior.Pos{X: int32(pos[0]), Y: int32(pos[1]), Z: int32(pos[2])} //nolint:gosec // block coordinates fit int32
 		o.m.SetHomeAt(home, int(s.dimensionID(r.Dimension())))
 		h.creaking = int64(o.m.ID())
-		// It comes out of the ground in the same burst it crumbles into.
-		s.ParticleType(r, particleCreakingCrumble, vec(feet.Add(mgl32.Vec3{0, creakingHeight / 2, 0})))
+		o.spawnPuff = spawnPuffTicks
 		// The creaking's own spawn sound, and the heart's.
 		playSound(r, at, soundEvent{name: packet.SoundEventCreakingHeartSpawn, pos: feet, extra: -1}.by(creakingID), nil)
 		if hb, ok := r.Block(pos, 0); ok {
