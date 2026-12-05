@@ -216,6 +216,10 @@ func (m *Mob) shulkerTick() {
 	if !s.sent {
 		m.shulkerSend()
 	}
+	// A shulker fills its block: BDS gives it a 1 by 1 box, not the default mob size.
+	if m.body.Width != 1 || m.body.Height != 1 {
+		m.setSize(1, 1)
+	}
 	if m.ride.vehicle != behavior.NoID {
 		if s.face != faceDown {
 			m.setShulkerFace(faceDown)

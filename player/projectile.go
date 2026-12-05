@@ -155,6 +155,8 @@ type ProjectileSpec struct {
 	Particle                          string
 	ParticleCount                     int32
 	ParticleOnEntity, ParticleOnOther bool
+	// HitEffects are the effects it gives what it hurts (mob_effect).
+	HitEffects []HitEffect
 	// AngleOffset turns its thrower's aim up (negative) or down, in degrees (angle_offset).
 	AngleOffset float32
 	// SplashPotion splashes its potion's effects within SplashRange where it hits
@@ -250,6 +252,15 @@ type projectileComponent struct {
 	Offset          []float32 `json:"offset"`
 	AngleOffset     float32   `json:"angle_offset"`
 	OnHit           struct {
+		MobEffect *struct {
+			Effects []struct {
+				Effect    string `json:"effect"`
+				Amplifier int32  `json:"amplifier"`
+				Easy      int32  `json:"durationeasy"`
+				Normal    int32  `json:"durationnormal"`
+				Hard      int32  `json:"durationhard"`
+			} `json:"effects"`
+		} `json:"mob_effect"`
 		Impact *struct {
 			Damage struct {
 				Min float32 `json:"min"`
@@ -362,6 +373,11 @@ func parseProjectileSpec(id, group string, definition []byte) (ProjectileSpec, e
 		RemoveOnHit: c.OnHit.Remove != nil, TeleportOwner: c.OnHit.Teleport != nil,
 		AngleOffset: c.AngleOffset, SplashPotion: c.OnHit.Thrown != nil, SplashRange: projectileSplashRange,
 		DouseFire: c.OnHit.Douse != nil,
+	}
+	if me := c.OnHit.MobEffect; me != nil {
+		for _, e := range me.Effects {
+			s.HitEffects = append(s.HitEffects, HitEffect{Name: e.Effect, Amplifier: e.Amplifier, Easy: e.Easy, Normal: e.Normal, Hard: e.Hard})
+		}
 	}
 	if a := c.OnHit.Cloud; a != nil {
 		cs := &CloudSpec{
@@ -486,6 +502,10 @@ type Projectile struct {
 	// carriedAt the stuckTicks of the last move; its block is moving until carried adds up.
 	carried   mgl32.Vec3
 	carriedAt int32
+
+	// homing is set for a homing bullet, homeState where it is heading.
+	homing    bool
+	homeState homingState
 
 	// critical, power, punch and pickup are from the bow that shot it.
 	critical bool
@@ -699,7 +719,7 @@ func (t *Projectile) fly(r *world.Region, e *world.Entity) {
 	}
 	t.age++
 	from := e.Position()
-	t.home(r, from)
+	t.homing = t.home(r, from)
 	to := from.Add(t.vel)
 	hit, kind := t.plan, t.planKind
 	if !t.planned {
@@ -730,6 +750,11 @@ func (t *Projectile) fly(r *world.Region, e *world.Entity) {
 	inertia := t.spec.Inertia
 	if t.s.inWater(r, pos) {
 		inertia = t.spec.LiquidInertia
+	}
+	if t.homing {
+		// A homing bullet keeps the speed and way its steering gave it.
+		t.homeAfter(r, pos)
+		return
 	}
 	t.vel = t.vel.Mul(inertia)
 	t.vel[1] -= t.spec.Gravity
@@ -1247,6 +1272,9 @@ func (t *Projectile) hitPlayer(target *Player) {
 	}
 	g := t.s.game
 	hurt := damage > 0 && g.sys.Hurt(target, damage, DamageSource{Cause: causeProjectile, Attacker: t.owner})
+	if hurt {
+		t.giveHitEffects(target.GiveEffect)
+	}
 	if hurt && t.spec.StopOnHurt {
 		t.tridentHurt()
 	}
@@ -1260,38 +1288,188 @@ func (t *Projectile) hitPlayer(target *Player) {
 	}
 }
 
-// Homing: a shulker bullet turns this much of the way towards its shooter's target each
-// tick, at its own speed.
-const homingTurn = 0.2
+// Homing, as BDS's projectile homing: the bullet flies at homingSpeed along one axis at a time
+// towards its target, easing homingTurn of the way to that each tick; it picks the next way
+// when the steps run out, it reaches the target's row on that axis, or the way is blocked.
+const (
+	homingTurn     = 0.2
+	homingSpeed    = 0.15
+	homingGrow     = 1.025
+	homingFall     = 0.04
+	homingNear     = 4
+	homingRetries  = 5
+	homingStepTick = 10
+	homingStepMax  = 5
+)
 
-// home steers a shulker bullet at its shooter's target, when it has one.
-func (t *Projectile) home(r *world.Region, from mgl32.Vec3) {
-	if t.spec.ID != shulkerBulletType || t.shooter == nil || t.shooter.gone {
+// homingState is where a homing bullet is heading.
+type homingState struct {
+	started bool
+	dir     mgl32.Vec3
+	steps   int32
+	axis    int32 // 0 x, 1 y, 2 z, -1 none
+}
+
+// homingFaces are the six faces as BDS numbers them: down, up, north, south, west, east.
+var homingFaces = [6]cube.Pos{{0, -1, 0}, {0, 1, 0}, {0, 0, -1}, {0, 0, 1}, {-1, 0, 0}, {1, 0, 0}}
+
+// homeTarget is the bullet's target: its shooter's target, nil if gone.
+func (t *Projectile) homeTarget(r *world.Region) (feet mgl32.Vec3, w, h float32, ok bool) {
+	if t.shooter == nil || t.shooter.gone {
 		return
 	}
-	var at mgl32.Vec3
 	switch o := t.s.entityByID(r, t.shooter.m.Target()).(type) {
 	case *Player:
-		if o.entity == nil || o.dead() {
+		if o.entity == nil || o.dead() || o.gameMode == GameModeSpectator {
 			return
 		}
-		at = o.feet().Add(mgl32.Vec3{0, playerEyeHeight / 2, 0})
+		return o.feet(), 0.6, 1.8, true
 	case *Mob:
 		if o.gone || o.m.Dead() {
 			return
 		}
-		b := o.m.Box()
-		at = mglVec(b.Min).Add(mglVec(b.Max)).Mul(0.5)
+		ww, hh := o.m.Size()
+		return mglVec(o.m.Pos()), ww, hh, true
+	}
+	return
+}
+
+// home is the homing bullet's velocity for this tick; it reports false for any other
+// projectile.
+func (t *Projectile) home(r *world.Region, from mgl32.Vec3) bool {
+	if t.spec.ID != shulkerBulletType {
+		return false
+	}
+	h := &t.homeState
+	if !h.started {
+		h.started, h.axis = true, -1
+		t.homeSelect(r, from, 1)
+	}
+	if _, _, _, ok := t.homeTarget(r); ok {
+		for i := range 3 {
+			h.dir[i] = min(max(h.dir[i]*homingGrow, -1), 1)
+			t.vel[i] += (h.dir[i] - t.vel[i]) * homingTurn
+		}
+	} else {
+		t.vel[1] -= homingFall
+	}
+	return true
+}
+
+// homeAfter picks the next way after the bullet moved to pos.
+func (t *Projectile) homeAfter(r *world.Region, pos mgl32.Vec3) {
+	h := &t.homeState
+	feet, _, _, ok := t.homeTarget(r)
+	if !ok {
+		return
+	}
+	if h.steps > 0 {
+		if h.steps--; h.steps == 0 {
+			t.homeSelect(r, pos, h.axis)
+		}
+	}
+	if h.axis < 0 {
+		return
+	}
+	bp := floorBlock(pos)
+	if t.s.solidAt(r, bp.Add(homingFaces[h.axis])) {
+		t.homeSelect(r, pos, h.axis)
+		return
+	}
+	if bp[h.axis] == floorBlock(feet)[h.axis] {
+		t.homeSelect(r, pos, h.axis)
+	}
+}
+
+// homingAxisFaces are the faces down and up each axis.
+var homingAxisFaces = [3][2]int{{4, 5}, {0, 1}, {2, 3}}
+
+// floorBlock is the block holding v.
+func floorBlock(v mgl32.Vec3) cube.Pos {
+	return cube.Pos{int(math.Floor(float64(v[0]))), int(math.Floor(float64(v[1]))), int(math.Floor(float64(v[2])))}
+}
+
+// homeHalf is BDS's aim height on a target of width w and height h.
+func homeHalf(w, h float32) float32 { return float32(math.Sqrt(float64(w*w+h*h))) * 0.5 }
+
+// homeSelect picks the bullet's next way, not along axis.
+func (t *Projectile) homeSelect(r *world.Region, pos mgl32.Vec3, axis int32) {
+	h := &t.homeState
+	half := float32(0.5)
+	var b cube.Pos
+	if feet, w, hh, ok := t.homeTarget(r); ok {
+		half = homeHalf(w, hh)
+		b = floorBlock(feet.Add(mgl32.Vec3{0, half, 0}))
+	} else {
+		b = floorBlock(pos).Sub(cube.Pos{0, 1, 0})
+	}
+	goal := mgl32.Vec3{float32(b[0]) + 0.5, float32(b[1]) + half, float32(b[2]) + 0.5}
+	face := rand.IntN(6) //nolint:gosec // gameplay randomness
+	c := mgl32.Vec3{float32(b[0]) + 0.5, float32(b[1]) + 0.5, float32(b[2]) + 0.5}.Sub(pos)
+	if c.Dot(c) >= homingNear {
+		cur := floorBlock(pos)
+		empty := func(p cube.Pos) bool { bl, ok := r.Block(p, 0); return ok && bl == t.s.reg.Blocks.Air() }
+		var faces []int
+		for ax := range 3 {
+			if int32(ax) == axis {
+				continue
+			}
+			lo, hi := homingAxisFaces[ax][0], homingAxisFaces[ax][1]
+			if cur[ax] < b[ax] && empty(cur.Add(homingFaces[hi])) {
+				faces = append(faces, hi)
+			}
+			if cur[ax] > b[ax] && empty(cur.Add(homingFaces[lo])) {
+				faces = append(faces, lo)
+			}
+		}
+		if len(faces) == 0 {
+			for i := homingRetries; i > 0 && !empty(cur.Add(homingFaces[face])); i-- {
+				face = rand.IntN(6) //nolint:gosec // gameplay randomness
+			}
+		} else {
+			face = faces[rand.IntN(len(faces))] //nolint:gosec // gameplay randomness
+		}
+		d := homingFaces[face]
+		goal = pos.Add(mgl32.Vec3{float32(d[0]), float32(d[1]), float32(d[2])})
+	}
+	switch {
+	case face >= 4:
+		h.axis = 0
+	case face < 2:
+		h.axis = 1
 	default:
-		return
+		h.axis = 2
 	}
-	way := at.Sub(from)
-	speed := t.vel.Len()
-	if way.Len() < 1e-4 || speed < 1e-4 {
-		return
+	h.dir = mgl32.Vec3{}
+	if way := goal.Sub(pos); way.Len() != 0 {
+		h.dir = way.Normalize().Mul(homingSpeed)
 	}
-	want := way.Normalize().Mul(speed)
-	t.vel = t.vel.Add(want.Sub(t.vel).Mul(homingTurn))
+	h.steps = homingStepTick * int32(rand.IntN(homingStepMax)+1) //nolint:gosec // gameplay randomness
+}
+
+// HitEffect is one effect a projectile gives what it hurts, its length in ticks by difficulty.
+type HitEffect struct {
+	Name               string
+	Amplifier          int32
+	Easy, Normal, Hard int32
+}
+
+// giveHitEffects gives target the projectile's hit effects.
+func (t *Projectile) giveHitEffects(give func(ActiveEffect)) {
+	for _, h := range t.spec.HitEffects {
+		e, ok := t.s.EffectNamed(h.Name)
+		if !ok {
+			continue
+		}
+		d := h.Normal
+		switch t.s.level.Difficulty {
+		case 1: // easy
+			d = h.Easy
+		case 3: // hard
+			d = h.Hard
+		}
+		give(ActiveEffect{ID: e.ID, Amplifier: h.Amplifier, Duration: d})
+	}
 }
 
 // shulkerBulletType is the projectile whose hits can make a shulker copy itself.
@@ -1320,6 +1498,9 @@ func (t *Projectile) hitMob(target *Mob) {
 	}
 	if hurt && t.spec.StopOnHurt {
 		t.tridentHurt()
+	}
+	if hurt {
+		t.giveHitEffects(target.giveEffect)
 	}
 	if hurt && t.spec.ID == shulkerBulletType {
 		target.m.ShulkerBulletHit()
