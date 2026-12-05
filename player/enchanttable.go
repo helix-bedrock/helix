@@ -679,6 +679,6 @@ func (p *Player) playSound(sound string) {
 	}
 	if r := p.entity.Region(); r != nil {
 		pos := p.entity.Position()
-		playSound(r, p.blockPos(), soundEvent{name: sound, pos: pos, extra: -1}, nil)
+		playSound(r, p.eyeBlock(), soundEvent{name: sound, pos: pos, extra: -1}, nil)
 	}
 }

@@ -58,7 +58,7 @@ func vanillaDropItem(p *Player, s ItemStack, randomly bool) bool {
 			return true
 		}
 	}
-	r.Broadcast(p.blockPos(), &packet.Animate{
+	r.Broadcast(p.eyeBlock(), &packet.Animate{
 		ActionType: packet.AnimateActionSwingArm, EntityRuntimeID: p.runtimeID, SwingSource: packet.AnimateSwingSourceDropItem,
 	}, p.viewer)
 	i.addTo(r.Dimension(), pos, rot)
@@ -344,7 +344,7 @@ func (p *Player) sendEquipment() {
 	if r == nil {
 		return
 	}
-	r.Broadcast(p.blockPos(), &packet.MobEquipment{
+	r.Broadcast(p.eyeBlock(), &packet.MobEquipment{
 		EntityRuntimeID: p.runtimeID, NewItem: held.networkShown(p.s.reg), InventorySlot: inv.held, HotBarSlot: inv.held, WindowID: protocol.WindowIDInventory,
 	}, p.viewer)
 }

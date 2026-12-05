@@ -154,7 +154,7 @@ func (p *Player) shootCrossbow(held ItemStack) {
 	}
 	loaded := crossbowCharged(held)
 	n := int(loaded.Count)
-	look := lookDirection(p.entity.Rotation())
+	look := p.entity.Rotation().Direction()
 	firework := loaded.Name == nameFireworkRocket
 	for i := range n {
 		dir := look
@@ -171,7 +171,7 @@ func (p *Player) shootCrossbow(held ItemStack) {
 			return
 		}
 	}
-	playSound(r, p.blockPos(), soundEvent{name: packet.SoundEventCrossbowShoot, pos: p.AttachPos(AttachWeapon), extra: -1, entity: "minecraft:player"}, nil)
+	playSound(r, p.eyeBlock(), soundEvent{name: packet.SoundEventCrossbowShoot, pos: p.AttachPos(AttachWeapon), extra: -1, entity: "minecraft:player"}, nil)
 	p.unloadCrossbow()
 	if !p.creative() {
 		wear := int32(crossbowWearArrow)

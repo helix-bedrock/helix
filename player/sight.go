@@ -110,8 +110,8 @@ func insetPoint(v mgl32.Vec3) mgl32.Vec3 {
 // the eyes are in, and stops at the block holding to or at target. False if a full cube is in
 // the way.
 func (p *Player) lineClear(r *world.Region, from, to mgl32.Vec3, target cube.Pos) bool {
-	cell := floorPos(from)
-	end := floorPos(to)
+	cell := world.BlockAt(from)
+	end := world.BlockAt(to)
 	var step [3]int
 	var tMax, tDelta [3]float64
 	for i := range 3 {

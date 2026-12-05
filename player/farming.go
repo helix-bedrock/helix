@@ -163,8 +163,8 @@ func (s *Host) standOnDripleaf(r *world.Region, feet mgl32.Vec3) {
 	if f == nil {
 		return
 	}
-	f.StandOnDripleaf(r, vecPos(feet), feet[1])
-	f.StandOnDripleaf(r, vecPos(feet.Sub(mgl32.Vec3{0, standBelow, 0})), feet[1])
+	f.StandOnDripleaf(r, world.BlockAt(feet), feet[1])
+	f.StandOnDripleaf(r, world.BlockAt(feet.Sub(mgl32.Vec3{0, standBelow, 0})), feet[1])
 }
 
 // standBelow is how far under the feet the block stood on is looked for.
@@ -177,7 +177,7 @@ func (p *Player) trample(r *world.Region, feet mgl32.Vec3, distance float32) {
 	if f == nil {
 		return
 	}
-	pos := vecPos(feet.Sub(mgl32.Vec3{0, trampleDrop, 0}))
+	pos := world.BlockAt(feet.Sub(mgl32.Vec3{0, trampleDrop, 0}))
 	f.Trample(r, pos, distance, playerVolume, p.abilities.Flag(AbilityMine))
 }
 

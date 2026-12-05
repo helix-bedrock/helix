@@ -8,7 +8,6 @@ import (
 	"github.com/helix-bedrock/helix/mob"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
-	"github.com/helix-bedrock/world/cube"
 )
 
 // The engine side of the mob actions in mob/actions.go: minecraft:teleport's trail and
@@ -55,7 +54,7 @@ func (m *Mob) Teleported(o *mob.Mob, from behavior.Vec3) {
 	}
 	to := mglVec(o.Pos())
 	start := mglVec(from)
-	end := cube.Pos{int(math.Floor(float64(to[0]))), int(math.Floor(float64(to[1]))), int(math.Floor(float64(to[2])))}
+	end := world.BlockAt(to)
 	w, h := o.Size()
 	if pk := levelEventGeneric(packet.LevelEventParticlesTeleportTrail, map[string]any{
 		"Startx": start[0], "Starty": start[1], "Startz": start[2],
@@ -64,7 +63,7 @@ func (m *Mob) Teleported(o *mob.Mob, from behavior.Vec3) {
 	}); pk != nil {
 		r.Broadcast(end, pk, nil)
 	}
-	levelEvent(r, vecPos(start), start, packet.LevelEventSoundEndermanTeleport, 0)
+	levelEvent(r, world.BlockAt(start), start, packet.LevelEventSoundEndermanTeleport, 0)
 	m.s.postMobGameEvent(r, gameEventTeleport, start, m)
 	if !o.Flag(behavior.FlagSilent) {
 		levelEvent(r, end, to, packet.LevelEventSoundEndermanTeleport, 0)

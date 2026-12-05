@@ -247,7 +247,7 @@ func vanillaExplode(s *Host, r *world.Region, e *Explosion) bool {
 		return false
 	}
 	underwater := s.explosionUnderwater(r, e)
-	if e.Source != nil && s.solidAt(r, floorPos(e.Pos)) {
+	if e.Source != nil && s.solidAt(r, world.BlockAt(e.Pos)) {
 		s.pullBack(r, e, &underwater)
 	}
 	var blocks []cube.Pos
@@ -263,7 +263,7 @@ func vanillaExplode(s *Host, r *world.Region, e *Explosion) bool {
 		blocks = ev.Blocks
 	}
 	s.blastEntities(r, e, underwater)
-	at := floorPos(e.Pos)
+	at := world.BlockAt(e.Pos)
 	if e.Radius > 0 {
 		playSound(r, at, soundEvent{name: e.Sound, pos: e.Pos, extra: -1}, nil)
 		levelEvent(r, at, e.Pos, e.Particle, int32(e.Radius))
@@ -296,7 +296,7 @@ func (s *Host) explosionUnderwater(r *world.Region, e *Explosion) bool {
 	if e.Source != nil {
 		at = e.Source.Position()
 	}
-	return s.waterAt(r, floorPos(at))
+	return s.waterAt(r, world.BlockAt(at))
 }
 
 // waterAt reports water in either layer of pos.
@@ -327,9 +327,9 @@ func (s *Host) pullBack(r *world.Region, e *Explosion, underwater *bool) {
 	at := e.Pos
 	for range steps {
 		at = at.Sub(dir)
-		if !s.solidAt(r, floorPos(at)) {
+		if !s.solidAt(r, world.BlockAt(at)) {
 			e.Pos = at
-			*underwater = s.waterAt(r, floorPos(at))
+			*underwater = s.waterAt(r, world.BlockAt(at))
 			return
 		}
 	}
@@ -368,7 +368,7 @@ func (s *Host) blastRay(r *world.Region, e *Explosion, dir mgl32.Vec3, seen map[
 	left := (rand.Float32()*explosionRandom + explosionBase) * e.Radius //nolint:gosec // an explosion, not a secret
 	at := e.Pos
 	for left > 0 {
-		pos := floorPos(at)
+		pos := world.BlockAt(at)
 		b, ok := r.Block(pos, 0)
 		if !ok {
 			break

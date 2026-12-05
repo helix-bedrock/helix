@@ -170,7 +170,7 @@ func (f *EvokerFang) bite(r *world.Region, e *world.Entity) {
 		f.hit(r, at, owner, l)
 	}
 	e.Send(actorEvent(e.RuntimeID(), packet.ActorEventStartAttacking))
-	pos := floorPos(at)
+	pos := world.BlockAt(at)
 	if owner != nil {
 		playSound(r, pos, soundEvent{name: packet.SoundEventThrow, pos: at.Add(mgl32.Vec3{0, fangHeight / 2.0, 0}), extra: -1}, nil)
 	}

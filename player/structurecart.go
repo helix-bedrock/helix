@@ -28,7 +28,7 @@ type StructureCartFunc func(s *Host, r *world.Region, m world.GeneratedMob) *Min
 // rail does, and the cart stands at the block's corner with its loot table still unrolled.
 func vanillaStructureCart(s *Host, r *world.Region, m world.GeneratedMob) *Minecart {
 	at := mgl32.Vec3{m.X, m.Y, m.Z}
-	pos := floorPos(at)
+	pos := world.BlockAt(at)
 	if !s.level.DoMobSpawning || !cartSpotChosen(m.OneIn, pos) || !s.cartSpotFree(r, pos) {
 		return nil
 	}

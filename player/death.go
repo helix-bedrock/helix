@@ -70,7 +70,7 @@ func (p *Player) stopOnDeath() {
 // death screen and, with showdeathmessages, everyone the death message.
 func (p *Player) announceDeath(src DamageSource) {
 	if r := p.entity.Region(); r != nil {
-		r.Broadcast(p.blockPos(), actorEvent(p.runtimeID, packet.ActorEventDeath), nil)
+		r.Broadcast(p.eyeBlock(), actorEvent(p.runtimeID, packet.ActorEventDeath), nil)
 	}
 	key := deathMessage(src)
 	if key == "" {
@@ -278,7 +278,7 @@ func vanillaRespawn(p *Player, pos mgl32.Vec3) {
 	p.entity.Respawn()
 	p.send(&packet.SetHealth{Health: int32(p.Health())})
 	if r := p.entity.Region(); r != nil {
-		r.Broadcast(p.blockPos(), actorEvent(p.runtimeID, packet.ActorEventSpawnAlive), nil)
+		r.Broadcast(p.eyeBlock(), actorEvent(p.runtimeID, packet.ActorEventSpawnAlive), nil)
 	}
 	p.flush()
 }

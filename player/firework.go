@@ -235,7 +235,7 @@ func (f *FireworkRocket) tick(e *world.Entity) {
 		return
 	}
 	if f.age == 0 {
-		playSound(r, vecPos(e.Position()), soundEvent{name: packet.SoundEventLaunch, pos: e.Position(), extra: -1}, nil)
+		playSound(r, world.BlockAt(e.Position()), soundEvent{name: packet.SoundEventLaunch, pos: e.Position(), extra: -1}, nil)
 	}
 	f.age++
 	if f.age > f.lifetime || f.struck {

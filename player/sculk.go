@@ -111,7 +111,7 @@ func (l *vibrationListener) consider(r *world.Region, pos cube.Pos, ev world.Gam
 	if l.hasCand && l.candTick != now {
 		return
 	}
-	from := floorPos(ev.Pos)
+	from := world.BlockAt(ev.Pos)
 	dx, dy, dz := int64(pos[0]-from[0]), int64(pos[1]-from[1]), int64(pos[2]-from[2])
 	dist := float32(math.Sqrt(float64(dx*dx + dy*dy + dz*dz)))
 	if l.hasCand {
@@ -230,7 +230,7 @@ func (e *SculkSensor) HearGameEvent(r *world.Region, pos cube.Pos, ev world.Game
 	if e.l.inFlight || gameEventFlags(ev.ID)&gameEventHeard == 0 || !e.listens(r, pos, ev) {
 		return
 	}
-	if e.s.vibrationOccluded(r, floorPos(ev.Pos), pos) {
+	if e.s.vibrationOccluded(r, world.BlockAt(ev.Pos), pos) {
 		return
 	}
 	e.l.consider(r, pos, ev)
@@ -240,7 +240,7 @@ func (e *SculkSensor) HearGameEvent(r *world.Region, pos cube.Pos, ev world.Game
 // only on itself, only while inactive, and for a calibrated one only the frequency its input
 // names.
 func (e *SculkSensor) listens(r *world.Region, pos cube.Pos, ev world.GameEvent) bool {
-	at := floorPos(ev.Pos)
+	at := world.BlockAt(ev.Pos)
 	if at == pos && (ev.ID == gameEventBlockDestroy || ev.ID == gameEventBlockPlace) {
 		return false
 	}
@@ -386,8 +386,8 @@ func (s *Host) vibrationOccluded(r *world.Region, from, to cube.Pos) bool {
 
 // lineHitsWool walks the blocks a line passes through, as a clip does, and reports wool on it.
 func (s *Host) lineHitsWool(r *world.Region, a, b mgl32.Vec3) bool {
-	cell := floorPos(a)
-	last := floorPos(b)
+	cell := world.BlockAt(a)
+	last := world.BlockAt(b)
 	d := b.Sub(a)
 	var step [3]int
 	var next, delta [3]float64
@@ -463,7 +463,7 @@ func (e *SculkShrieker) HearGameEvent(r *world.Region, pos cube.Pos, ev world.Ga
 	if _, ok := ev.Source.(*Player); !ok {
 		return
 	}
-	if e.s.vibrationOccluded(r, floorPos(ev.Pos), pos) {
+	if e.s.vibrationOccluded(r, world.BlockAt(ev.Pos), pos) {
 		return
 	}
 	e.l.consider(r, pos, ev)

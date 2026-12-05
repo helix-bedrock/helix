@@ -202,7 +202,7 @@ func (p *Player) mobDebugPrune(r *world.Region) {
 // lookedAtMob is the nearest mob whose box p's look line passes through.
 func (p *Player) lookedAtMob(r *world.Region) *Mob {
 	eye := p.entity.Position()
-	dir := lookDirection(p.entity.Rotation())
+	dir := p.entity.Rotation().Direction()
 	var best *Mob
 	bestT := float32(mobDebugReach)
 	for _, e := range r.AppendEntitiesIn(nil, eye[0]-mobDebugReach, eye[2]-mobDebugReach, eye[0]+mobDebugReach, eye[2]+mobDebugReach) {

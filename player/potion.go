@@ -211,7 +211,7 @@ func (p *Player) drinkPotion(held ItemStack) {
 		p.useHeld()
 	}
 	if r := p.entity.Region(); r != nil {
-		playSound(r, p.blockPos(), soundEvent{name: soundBottleEmpty, pos: p.AttachPos(AttachMouth), extra: -1, entity: "minecraft:player"}, nil)
+		playSound(r, p.eyeBlock(), soundEvent{name: soundBottleEmpty, pos: p.AttachPos(AttachMouth), extra: -1, entity: "minecraft:player"}, nil)
 	}
 	bottle := ItemStack{Name: nameGlassBottle, Count: 1, netID: p.s.stackIDs.Add(1)}
 	inv := &p.inventory
@@ -245,7 +245,7 @@ func (t *Projectile) splashReach() float32 {
 // splashShow is the splash's colour and item crack particles at the hit, BDS's LevelEvent
 // 2002 with the potion's colour and five of 2009 with the item.
 func (t *Projectile) splashShow(r *world.Region, at mgl32.Vec3, colour uint32, cracks bool) {
-	block := floorPos(at)
+	block := world.BlockAt(at)
 	levelEvent(r, block, at, packet.LevelEventParticlesPotionSplash, int32(colour)) //nolint:gosec // ARGB, as BDS sends it
 	if !cracks {
 		return

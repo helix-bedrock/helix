@@ -457,7 +457,7 @@ func (p *Player) openBoat(b *Boat) {
 		return
 	}
 	o := windowOpening{
-		kind: ContainerChestBoat, window: byte(protocol.ContainerTypeContainer), pos: floorPos(b.entity.Position()), entity: b.entity.UniqueID(),
+		kind: ContainerChestBoat, window: byte(protocol.ContainerTypeContainer), pos: world.BlockAt(b.entity.Position()), entity: b.entity.UniqueID(),
 		inv: b.chest.Inventory(r), boat: b,
 	}
 	if !p.mayOpen(r, &o) {

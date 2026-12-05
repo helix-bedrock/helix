@@ -80,7 +80,7 @@ func vanillaTotem(p *Player, src DamageSource) bool {
 		p.AddEffect(e.ID, e.Amplifier, e.Duration)
 	}
 	if r := p.entity.Region(); r != nil {
-		at, pos := p.blockPos(), p.entity.Position()
+		at, pos := p.eyeBlock(), p.entity.Position()
 		r.Broadcast(at, actorEvent(p.runtimeID, packet.ActorEventTalismanActivate), nil)
 		r.Broadcast(at, &packet.LevelEvent{EventType: packet.LevelEventSoundTotemUsed, Position: pos}, nil)
 	}

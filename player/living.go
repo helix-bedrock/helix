@@ -292,7 +292,7 @@ func (s *Host) landed(r *world.Region, l Living, feet mgl32.Vec3, distance float
 	if !s.fallHurts() {
 		damage = 0
 	}
-	pos := floorPos(feet)
+	pos := world.BlockAt(feet)
 	if damage > 0 {
 		sound := packet.SoundEventFallSmall
 		if damage >= fallBigDamage {

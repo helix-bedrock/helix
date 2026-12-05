@@ -175,13 +175,13 @@ func (e villageEnv) Dweller(r *world.Region, id behavior.ID) (village.Dweller, b
 // LevelEvent shows a level event with its data.
 func (e villageEnv) LevelEvent(r *world.Region, id, data int32, p behavior.Vec3) {
 	pos := mglVec(p)
-	levelEvent(r, vecPos(pos), pos, id, data)
+	levelEvent(r, world.BlockAt(pos), pos, id, data)
 }
 
 // Sound plays a level sound with no entity and no data, as the village's sounds are sent.
 func (e villageEnv) Sound(r *world.Region, name string, p behavior.Vec3) {
 	pos := mglVec(p)
-	playSound(r, vecPos(pos), soundEvent{name: name, pos: pos, extra: -1}, nil)
+	playSound(r, world.BlockAt(pos), soundEvent{name: name, pos: pos, extra: -1}, nil)
 }
 
 // --- the mob runtime's village and door questions (mob.Env) ---
@@ -206,7 +206,7 @@ func (s *Host) SetDoorOpen(r *world.Region, p behavior.Pos, open bool) {
 // LevelEventData sends a level event with a number as its data.
 func (s *Host) LevelEventData(r *world.Region, id int32, p behavior.Vec3, data int32) {
 	pos := mglVec(p)
-	levelEvent(r, vecPos(pos), pos, id, data)
+	levelEvent(r, world.BlockAt(pos), pos, id, data)
 }
 
 var _ mob.Villages = (*villages)(nil)

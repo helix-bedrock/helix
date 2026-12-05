@@ -334,7 +334,7 @@ func (p *Player) useEmptyMap(held ItemStack) bool {
 	p.mapIndex++
 	filled = withTag(filled, mapTagNameIndex, p.mapIndex)
 	scale, _ := tagInt(held.Tag, mapTagScale)
-	pos := p.blockPos()
+	pos := p.eyeBlock()
 	d := p.s.createMaps(p.s.mapDimension(p.dim), pos, uint8(min(max(scale, 0), mapMaxScale))) //nolint:gosec // clamped
 	filled = withTag(filled, mapTagUUID, d.id)
 	p.send(p.s.mapCreation(d))
@@ -385,7 +385,7 @@ func (p *Player) tickMap(st *ItemStack, held bool, resend func()) {
 			return
 		}
 		// A filled map with no data is made where the player is, as BDS does.
-		d = p.s.createMaps(dim, p.blockPos(), 0)
+		d = p.s.createMaps(dim, p.eyeBlock(), 0)
 		*st = withTag(*st, mapTagUUID, d.id)
 		resend()
 	}

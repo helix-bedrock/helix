@@ -153,7 +153,7 @@ func (c *Cushion) tick(e *world.Entity) {
 		return
 	}
 	keepSeats(c)
-	if b, ok := r.Block(floorPos(e.Position()), 0); ok && c.s.lavaBlock(b) {
+	if b, ok := r.Block(world.BlockAt(e.Position()), 0); ok && c.s.lavaBlock(b) {
 		c.Break(r, true)
 		return
 	}
@@ -182,7 +182,7 @@ func cushionBox(pos mgl32.Vec3) (lo, hi mgl32.Vec3) {
 func (c *Cushion) resting(r *world.Region) bool {
 	pos := c.entity.Position()
 	below := mgl32.Vec3{pos[0], pos[1] - cushionRest, pos[2]}
-	at := floorPos(below)
+	at := world.BlockAt(below)
 	b, ok := r.Block(at, 0)
 	if !ok {
 		return true
@@ -203,8 +203,8 @@ func (c *Cushion) resting(r *world.Region) bool {
 		return false
 	}
 	lo, hi = cushionBox(pos)
-	first, _ := r.Block(floorPos(lo), 0)
-	last, _ := r.Block(floorPos(hi), 0)
+	first, _ := r.Block(world.BlockAt(lo), 0)
+	last, _ := r.Block(world.BlockAt(hi), 0)
 	return !c.s.solidBlock(first) || !c.s.solidBlock(last)
 }
 

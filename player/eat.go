@@ -470,7 +470,7 @@ func vanillaEat(p *Player, held ItemStack, food FoodItem) {
 	}
 	p.feed(food.Nutrition, food.SaturationModifier)
 	if r := p.entity.Region(); r != nil {
-		playSound(r, p.blockPos(), soundEvent{name: packet.SoundEventBurp, pos: p.entity.Position(), extra: -1, entity: "minecraft:player"}, nil)
+		playSound(r, p.eyeBlock(), soundEvent{name: packet.SoundEventBurp, pos: p.entity.Position(), extra: -1, entity: "minecraft:player"}, nil)
 	}
 	if !p.creative() {
 		p.useHeld()

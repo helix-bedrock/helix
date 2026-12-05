@@ -66,7 +66,7 @@ func (s *Host) closedSide(r *world.Region, pos cube.Pos) bool {
 // side closed and a plain block, it rises through the blocks with its collision off until it
 // is out.
 func (i *ItemActor) pushOut(r *world.Region, e *world.Entity, pos, centre mgl32.Vec3) {
-	at := floorPos(pos)
+	at := world.BlockAt(pos)
 	b, ok := r.Block(at, 0)
 	if !ok {
 		i.setNoClip(e, false)

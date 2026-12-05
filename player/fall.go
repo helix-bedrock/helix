@@ -4,6 +4,7 @@ import (
 	"math"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
 )
@@ -112,7 +113,7 @@ func vanillaFallDamage(p *Player, distance float32) {
 		boost = float32(amp + 1)
 	}
 	feet := p.entity.Position().Sub(mgl32.Vec3{0, eyeHeight, 0})
-	pos := vecPos(feet)
+	pos := world.BlockAt(feet)
 	distance = p.s.fallOnDistance(r, feet, distance)
 	scale, cause := float32(1), DamageFall
 	if p.s.onStalagmiteTip(r, pos) {

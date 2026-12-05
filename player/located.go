@@ -1,10 +1,8 @@
 package player
 
 import (
-	"math"
 	"slices"
 
-	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 )
@@ -12,11 +10,6 @@ import (
 // Where each built-in event happens (Located), for scoped listeners and for plugins. Each
 // reads only what is safe from any goroutine: the event's own fields, a region's dimension
 // and a player's State.
-
-// blockAt is the block a position is in.
-func blockAt(v mgl32.Vec3) cube.Pos {
-	return cube.Pos{int(math.Floor(float64(v[0]))), int(math.Floor(float64(v[1]))), int(math.Floor(float64(v[2])))}
-}
 
 // inRegion is pos in r's dimension; nowhere without a region.
 func inRegion(r *world.Region, pos cube.Pos) (*world.Dimension, cube.Pos) {
@@ -47,7 +40,7 @@ func playerAt(p *Player) (*world.Dimension, cube.Pos) {
 	if st.Region == nil {
 		return nil, cube.Pos{}
 	}
-	return st.Region.Dimension(), blockAt(st.Position)
+	return st.Region.Dimension(), world.BlockAt(st.Position)
 }
 
 // Where is the player's place.
@@ -57,7 +50,7 @@ func (e *JoinEvent) Where() (*world.Dimension, cube.Pos) { return playerAt(e.Pla
 func (e *QuitEvent) Where() (*world.Dimension, cube.Pos) { return playerAt(e.Player) }
 
 // Where is the block the player moves to.
-func (e *MoveEvent) Where() (*world.Dimension, cube.Pos) { return dimOf(e.Player), blockAt(e.To) }
+func (e *MoveEvent) Where() (*world.Dimension, cube.Pos) { return dimOf(e.Player), world.BlockAt(e.To) }
 
 // Where is the player's place.
 func (e *MoveFlagEvent) Where() (*world.Dimension, cube.Pos) { return playerAt(e.Player) }
@@ -73,11 +66,13 @@ func (e *GlideEvent) Where() (*world.Dimension, cube.Pos) { return playerAt(e.Pl
 
 // Where is the block the player leaves from.
 func (e *TeleportEvent) Where() (*world.Dimension, cube.Pos) {
-	return dimOf(e.Player), blockAt(e.From)
+	return dimOf(e.Player), world.BlockAt(e.From)
 }
 
 // Where is the block the entity is in.
-func (e *VoidEvent) Where() (*world.Dimension, cube.Pos) { return inRegion(e.Region, blockAt(e.Pos)) }
+func (e *VoidEvent) Where() (*world.Dimension, cube.Pos) {
+	return inRegion(e.Region, world.BlockAt(e.Pos))
+}
 
 // Where is the block broken.
 func (e *BlockBreakEvent) Where() (*world.Dimension, cube.Pos) { return dimOf(e.Player), e.Pos }
@@ -108,7 +103,7 @@ func (e *ItemDropEvent) Where() (*world.Dimension, cube.Pos) { return playerAt(e
 
 // Where is the block the item is in.
 func (e *ItemLoadEvent) Where() (*world.Dimension, cube.Pos) {
-	return inRegion(e.Region, blockAt(e.Pos))
+	return inRegion(e.Region, world.BlockAt(e.Pos))
 }
 
 // Where is the place of the player fishing.
@@ -116,7 +111,7 @@ func (e *FishCatchEvent) Where() (*world.Dimension, cube.Pos) { return playerAt(
 
 // Where is the block the rocket explodes in.
 func (e *FireworkEvent) Where() (*world.Dimension, cube.Pos) {
-	return inRegion(e.Region, blockAt(e.Pos))
+	return inRegion(e.Region, world.BlockAt(e.Pos))
 }
 
 // Where is the place of the player hurt.
@@ -156,7 +151,7 @@ func explosionAt(r *world.Region, x *Explosion) (*world.Dimension, cube.Pos) {
 	if x == nil {
 		return nil, cube.Pos{}
 	}
-	return inRegion(r, blockAt(x.Pos))
+	return inRegion(r, world.BlockAt(x.Pos))
 }
 
 // Where is the TNT block.

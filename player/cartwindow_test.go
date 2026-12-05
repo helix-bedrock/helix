@@ -213,7 +213,7 @@ func TestPushDirection(t *testing.T) {
 // inStone reports whether the item's box is in the block at its bottom.
 func inStone(i *ItemActor, r *world.Region, stone uint32) bool {
 	pos := i.entity.Position()
-	b, ok := r.Block(floorPos(mgl32.Vec3{pos[0], pos[1] - itemHalfSize, pos[2]}), 0)
+	b, ok := r.Block(world.BlockAt(mgl32.Vec3{pos[0], pos[1] - itemHalfSize, pos[2]}), 0)
 	return ok && b == stone
 }
 
@@ -230,7 +230,7 @@ func TestItemPushedOutOfBlockPlacedOnIt(t *testing.T) {
 	onRegion(d, func(r *world.Region) { r.SetBlock(at, 0, stone) })
 	waitRegion(t, d, func(r *world.Region) bool { return !inStone(i, r, stone) })
 	onRegion(d, func(r *world.Region) {
-		if got := floorPos(i.entity.Position()); got == at {
+		if got := world.BlockAt(i.entity.Position()); got == at {
 			t.Errorf("still at %v", got)
 		}
 	})

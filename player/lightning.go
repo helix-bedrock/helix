@@ -1,7 +1,6 @@
 package player
 
 import (
-	"math"
 	"math/rand/v2"
 
 	"github.com/go-gl/mathgl/mgl32"
@@ -111,7 +110,7 @@ func (b *LightningBolt) tick(e *world.Entity) {
 		return
 	}
 	at := e.Position()
-	pos := cube.Pos{int(math.Floor(float64(at[0]))), int(math.Floor(float64(at[1]))), int(math.Floor(float64(at[2])))}
+	pos := world.BlockAt(at)
 	life := b.life
 	if life == boltLife {
 		for _, name := range [...]string{packet.SoundEventThunder, packet.SoundEventExplode} {

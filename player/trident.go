@@ -68,12 +68,12 @@ func (p *Player) releaseTrident(held ItemStack, used int32) {
 	if level := heldEnchant(held, EnchantRiptide); level > 0 {
 		if p.Wet() && p.vehicle == nil {
 			sound := riptideSounds[min(int(level), len(riptideSounds))-1]
-			playSound(r, p.blockPos(), soundEvent{name: sound, pos: p.AttachPos(AttachWeapon), extra: -1, entity: "minecraft:player"}, nil)
+			playSound(r, p.eyeBlock(), soundEvent{name: sound, pos: p.AttachPos(AttachWeapon), extra: -1, entity: "minecraft:player"}, nil)
 			p.startSpin()
 		}
 		return
 	}
-	playSound(r, p.blockPos(), soundEvent{name: packet.SoundEventTridentThrow, pos: p.AttachPos(AttachWeapon), extra: -1, entity: "minecraft:player"}, nil)
+	playSound(r, p.eyeBlock(), soundEvent{name: packet.SoundEventTridentThrow, pos: p.AttachPos(AttachWeapon), extra: -1, entity: "minecraft:player"}, nil)
 	spec, ok := p.s.projectileSpec(nameThrownTrident, "")
 	if !ok {
 		return
@@ -85,7 +85,7 @@ func (p *Player) releaseTrident(held ItemStack, used int32) {
 		return
 	}
 	eyes, rot := p.entity.Position(), p.entity.Rotation()
-	t := p.s.SpawnProjectile(r.Dimension(), spec, projectileEyes(spec, eyes, rot), lookDirection(rot), spec.Power, p)
+	t := p.s.SpawnProjectile(r.Dimension(), spec, projectileEyes(spec, eyes, rot), rot.Direction(), spec.Power, p)
 	t.item = thrown
 	t.item.Count = 1
 	t.trident = &tridentState{
@@ -117,7 +117,7 @@ func (t *Projectile) tridentHit(r *world.Region, target Living, at mgl32.Vec3) f
 	}
 	if tr.channeling > 0 && t.s.Thunder(r) > 0 && t.s.skyOpen(r, at) {
 		t.s.Strike(r, at)
-		playSound(r, floorPos(at), soundEvent{name: packet.SoundEventTridentThunder, pos: at, extra: -1, entity: nameThrownTrident}, nil)
+		playSound(r, world.BlockAt(at), soundEvent{name: packet.SoundEventTridentThunder, pos: at, extra: -1, entity: nameThrownTrident}, nil)
 	}
 	return extra
 }
@@ -179,7 +179,7 @@ func (t *Projectile) returnStep(r *world.Region, e *world.Entity, o *Player, lev
 	t.vel = t.vel.Mul(tridentKeep).Add(dir.Mul(tridentPull * level))
 	if !tr.returning {
 		tr.returning, t.stuck = true, false
-		playSound(r, o.blockPos(), soundEvent{name: packet.SoundEventTridentReturn, pos: target, extra: -1, entity: nameThrownTrident}, nil)
+		playSound(r, o.eyeBlock(), soundEvent{name: packet.SoundEventTridentReturn, pos: target, extra: -1, entity: nameThrownTrident}, nil)
 		e.Send(actorData(e.RuntimeID(), protocol.EntityMetadata{protocol.EntityDataKeyFlags: t.flags()}))
 	}
 	pos = pos.Add(t.vel)

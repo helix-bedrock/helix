@@ -69,7 +69,7 @@ func (i *ItemActor) standOnSlow(r *world.Region, pos mgl32.Vec3) {
 // insideHoney slows an item once for each honey block its box is in.
 func (i *ItemActor) insideHoney(r *world.Region, pos mgl32.Vec3) {
 	half := mgl32.Vec3{itemHalfSize - insideShrink, itemHalfSize - insideShrink, itemHalfSize - insideShrink}
-	from, to := floorPos(pos.Sub(half)), floorPos(pos.Add(half))
+	from, to := world.BlockAt(pos.Sub(half)), world.BlockAt(pos.Add(half))
 	for x := from[0]; x <= to[0]; x++ {
 		for y := from[1]; y <= to[1]; y++ {
 			for z := from[2]; z <= to[2]; z++ {

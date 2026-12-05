@@ -198,7 +198,7 @@ func (p *Player) equipArmorStand(r *world.Region, o *Mob, n int) {
 	p.sendEquipment()
 	p.flush()
 	at := o.entity.Position().Add(mgl32.Vec3{0.5, 0.5, 0.5})
-	playSound(r, floorPos(at), soundEvent{name: packet.SoundEventArmorPlace, pos: at, extra: -1}, nil)
+	playSound(r, world.BlockAt(at), soundEvent{name: packet.SoundEventArmorPlace, pos: at, extra: -1}, nil)
 }
 
 // setStandPose puts the stand in a pose and shows it.
@@ -219,7 +219,7 @@ func (o *Mob) standHurt(by *Player, cause DamageCause) float32 {
 	switch cause {
 	case DamageFall:
 		pos := o.entity.Position()
-		levelEvent(r, floorPos(pos), pos, levelEventArmorStandFall, 0)
+		levelEvent(r, world.BlockAt(pos), pos, levelEventArmorStandFall, 0)
 		return 0
 	case DamageFire:
 		if o.m.FireTicks() <= 0 {
@@ -247,7 +247,7 @@ func (o *Mob) standHurt(by *Player, cause DamageCause) float32 {
 		return 1
 	}
 	pos := o.entity.Position()
-	levelEvent(r, floorPos(pos), pos, levelEventArmorStandHit, 0)
+	levelEvent(r, world.BlockAt(pos), pos, levelEventArmorStandHit, 0)
 	now := r.CurrentTick()
 	if now-o.stand.lastHit > armorStandHitWindow {
 		o.stand.lastHit = now
@@ -291,7 +291,7 @@ func (o *Mob) standBreak(r *world.Region, drops bool) {
 		o.standDropEquipment(r)
 	}
 	_, h := o.m.Size()
-	at := floorPos(pos)
+	at := world.BlockAt(pos)
 	levelEvent(r, at, pos, packet.LevelEventParticlesDestroyArmorStand, int32(h))
 	levelEvent(r, at, pos, levelEventArmorStandBreak, 0)
 	o.remove(o.entity)
@@ -330,7 +330,7 @@ func (o *Mob) tickArmorStand(r *world.Region) {
 	if signal == nil {
 		return
 	}
-	at := floorPos(o.entity.Position())
+	at := world.BlockAt(o.entity.Position())
 	s := signal(r, at)
 	if s <= 0 {
 		s = signal(r, at.Side(cube.FaceDown))

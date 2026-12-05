@@ -217,7 +217,7 @@ func (m *MobSpawner) spot(r *world.Region, pos cube.Pos) (mgl32.Vec3, bool) {
 	y := float32(pos[1] + rand.IntN(3) - 1)                          //nolint:gosec // gameplay randomness
 	z := float32(pos[2]) + (rand.Float32()-rand.Float32())*rng + 0.5 //nolint:gosec // gameplay randomness
 	at := mgl32.Vec3{x, y, z}
-	b := feetBlock(at)
+	b := world.BlockAt(at)
 	if sg := m.s.spawning; sg != nil {
 		if id, ok := r.Block(b, 0); !ok || sg.blocks.Block(id).Flags&spawn.FlagSolidBlocking != 0 {
 			return at, false

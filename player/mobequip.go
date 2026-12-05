@@ -534,8 +534,7 @@ func (m *Mob) Shoot(_ *mob.Mob, target behavior.ID, def string, aux int32, power
 			pitch = -math.Min(math.Atan2(v2-sq, gh), math.Atan2(v2+sq, gh)) * 180 / math.Pi
 		}
 		yawDeg := math.Atan2(float64(dz), float64(dx))*180/math.Pi - 90
-		p, y := pitch*math.Pi/180, yawDeg*math.Pi/180
-		dir = mgl32.Vec3{float32(-math.Sin(y) * math.Cos(p)), float32(-math.Sin(p)), float32(math.Cos(y) * math.Cos(p))}
+		dir = world.LookVector(float32(yawDeg), float32(pitch))
 	}
 	m.s.spawnProjectile(r.Dimension(), spec, start, dir, speed, nil, func(pr *Projectile) {
 		pr.shooter, pr.separated = m, false

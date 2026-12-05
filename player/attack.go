@@ -181,7 +181,7 @@ func vanillaAttack(p, target *Player) bool {
 		}
 	}
 	// The attacker's client has played the sound already.
-	playSound(r, p.blockPos(), soundEvent{name: sound, pos: p.entity.Position(), extra: -1, entity: "minecraft:player"}, p.viewer)
+	playSound(r, p.eyeBlock(), soundEvent{name: sound, pos: p.entity.Position(), extra: -1, entity: "minecraft:player"}, p.viewer)
 	p.flush()
 	return true
 }
@@ -325,6 +325,6 @@ func handleAnimate(p *Player, pk *packet.Animate) {
 	}
 	p.startSwing()
 	if r := p.entity.Region(); r != nil {
-		r.Broadcast(p.blockPos(), &packet.Animate{ActionType: pk.ActionType, EntityRuntimeID: p.runtimeID, SwingSource: pk.SwingSource}, p.viewer)
+		r.Broadcast(p.eyeBlock(), &packet.Animate{ActionType: pk.ActionType, EntityRuntimeID: p.runtimeID, SwingSource: pk.SwingSource}, p.viewer)
 	}
 }

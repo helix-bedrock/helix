@@ -28,7 +28,7 @@ type MoveEvent struct {
 func (e *MoveEvent) Moved() bool { return e.From != e.To }
 
 // ChangesBlock reports whether the player's feet come into another block.
-func (e *MoveEvent) ChangesBlock() bool { return vecPos(e.From) != vecPos(e.To) }
+func (e *MoveEvent) ChangesBlock() bool { return world.BlockAt(e.From) != world.BlockAt(e.To) }
 
 // OnMove listens to players moving and looking around.
 func OnMove(s *Setup, fn func(e *MoveEvent), p Priority, opts ...ListenOption) error {

@@ -3,6 +3,7 @@ package player
 import (
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/helix/mob"
+	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 )
 
@@ -112,7 +113,7 @@ func (m *Mob) wearArmour(damage float32, c DamageCause) {
 	}
 	if r := m.entity.Region(); r != nil {
 		at := m.entity.Position()
-		playSound(r, feetBlock(at), soundEvent{name: packet.SoundEventBreak, pos: at, extra: -1, entity: m.m.Type(), actor: m.entity.UniqueID()}, nil)
+		playSound(r, world.BlockAt(at), soundEvent{name: packet.SoundEventBreak, pos: at, extra: -1, entity: m.m.Type(), actor: m.entity.UniqueID()}, nil)
 	}
 	m.entity.Send(m.armourPacket())
 }

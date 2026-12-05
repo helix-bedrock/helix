@@ -14,6 +14,7 @@ import (
 	"github.com/helix-bedrock/helix/crafting"
 	"github.com/helix-bedrock/helix/player"
 	"github.com/helix-bedrock/helix/registry"
+	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
 )
@@ -75,7 +76,7 @@ func targetTest(p *player.Player, args []string) string {
 	r := e.Region()
 	edge, arrow := slices.Contains(args, "edge"), slices.Contains(args, "arrow")
 	at := e.Position()
-	centre := cube.Pos{int(math.Floor(float64(at[0]))), int(math.Floor(float64(at[1]))), int(math.Floor(float64(at[2])))}
+	centre := world.BlockAt(at)
 	hits := 0
 	for x := -targetTestReach; x <= targetTestReach; x++ {
 		for y := -targetTestReach; y <= targetTestReach; y++ {
@@ -108,7 +109,7 @@ func lightTest(p *player.Player, skyDarken uint8) string {
 	}
 	r := e.Region()
 	at := e.Position()
-	pos := cube.Pos{int(math.Floor(float64(at[0]))), int(math.Floor(float64(at[1]))), int(math.Floor(float64(at[2])))}
+	pos := world.BlockAt(at)
 	sky, block, ok := r.Light(pos)
 	if !ok {
 		return "No light here: the chunk is not loaded."

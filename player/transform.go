@@ -8,6 +8,7 @@ import (
 	"github.com/helix-bedrock/entity/definition"
 	"github.com/helix-bedrock/entity/state"
 	"github.com/helix-bedrock/helix/mob"
+	"github.com/helix-bedrock/helix/world"
 )
 
 // Transform turns the mob into another one when its minecraft:transformation comes due:
@@ -81,7 +82,7 @@ func (m *Mob) Transform(_ *mob.Mob, c state.TransformationConfig) {
 		if !mob.SoundKnown(s) {
 			continue
 		}
-		playSound(r, floorPos(body), soundEvent{name: s, pos: body, extra: -1, entity: into}, nil)
+		playSound(r, world.BlockAt(body), soundEvent{name: s, pos: body, extra: -1, entity: into}, nil)
 	}
 	n.add(r.Dimension())
 	m.remove(m.entity)

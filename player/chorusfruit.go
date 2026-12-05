@@ -62,7 +62,7 @@ func (p *Player) chorusTeleport(reach [3]float32) bool {
 // lava), stands on top of its collision boxes, and needs the player's box there free of
 // block boxes and liquid. It returns the feet position.
 func (s *Host) chorusLanding(r *world.Region, to mgl32.Vec3) (mgl32.Vec3, bool) {
-	pos := cube.Pos{int(math.Floor(float64(to[0]))), int(math.Floor(float64(to[1]))), int(math.Floor(float64(to[2])))}
+	pos := world.BlockAt(to)
 	if _, ok := r.Block(pos, 0); !ok {
 		return mgl32.Vec3{}, false
 	}
@@ -168,11 +168,11 @@ func (p *Player) chorusArrive(r *world.Region, from, feet mgl32.Vec3) {
 		letOff(p.vehicle, p)
 	}
 	p.teleportFeetCause(feet, p.entity.Rotation(), packet.TeleportCauseChorusFruit)
-	at := cube.Pos{int(math.Floor(float64(from[0]))), int(math.Floor(float64(from[1]))), int(math.Floor(float64(from[2])))}
+	at := world.BlockAt(from)
 	playSound(r, at, soundEvent{name: packet.SoundEventTeleport, pos: from, extra: -1, entity: "minecraft:player"}, nil)
 	p.s.postGameEvent(r, gameEventTeleport, from, p, 0, false)
 	now := p.entity.Position()
 	if nr := p.entity.Region(); nr != nil {
-		playSound(nr, p.blockPos(), soundEvent{name: packet.SoundEventTeleport, pos: now, extra: -1, entity: "minecraft:player"}, nil)
+		playSound(nr, p.eyeBlock(), soundEvent{name: packet.SoundEventTeleport, pos: now, extra: -1, entity: "minecraft:player"}, nil)
 	}
 }

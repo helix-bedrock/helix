@@ -82,9 +82,9 @@ func (p *Player) showSmash(r *world.Region, target *world.Entity, fall float32) 
 			sound = packet.SoundEventMaceHeavySmashGround
 		}
 	}
-	playSound(r, p.blockPos(), soundEvent{name: sound, pos: p.entity.Position(), extra: -1, entity: "minecraft:player"}, nil)
+	playSound(r, p.eyeBlock(), soundEvent{name: sound, pos: p.entity.Position(), extra: -1, entity: "minecraft:player"}, nil)
 	if grounded || p.s.liquidAtFeet(r, feet) {
-		levelEvent(r, feetBlock(feet), feet, packet.LevelEventParticleSmashAttackGroundDust, 0)
+		levelEvent(r, world.BlockAt(feet), feet, packet.LevelEventParticleSmashAttackGroundDust, 0)
 	}
 }
 
@@ -141,7 +141,7 @@ const minPushDist = 0.0001
 
 // liquidAtFeet reports water or lava in the block at a position.
 func (s *Host) liquidAtFeet(r *world.Region, at mgl32.Vec3) bool {
-	liq, ok := s.liquidIn(r, feetBlock(at))
+	liq, ok := s.liquidIn(r, world.BlockAt(at))
 	if !ok {
 		return false
 	}

@@ -121,7 +121,7 @@ func (p *Player) inReach(pos cube.Pos) bool {
 // underWater reports whether the player's head is in water.
 func (p *Player) underWater() bool {
 	pos := p.entity.Position()
-	at := cube.Pos{int(math.Floor(float64(pos[0]))), int(math.Floor(float64(pos[1]))), int(math.Floor(float64(pos[2])))}
+	at := world.BlockAt(pos)
 	r := p.entity.Region()
 	if r == nil {
 		return false
@@ -137,11 +137,8 @@ func (p *Player) underWater() bool {
 	return false
 }
 
-// blockPos is the block the player's position is in.
-func (p *Player) blockPos() cube.Pos {
-	pos := p.entity.Position()
-	return cube.Pos{int(math.Floor(float64(pos[0]))), int(math.Floor(float64(pos[1]))), int(math.Floor(float64(pos[2])))}
-}
+// eyeBlock is the block the player's eyes are in.
+func (p *Player) eyeBlock() cube.Pos { return world.BlockAt(p.entity.Position()) }
 
 // breakInfo describes breaking the block at pos with the held item.
 func (p *Player) breakInfo(r *world.Region, pos cube.Pos) (BreakInfo, bool) {

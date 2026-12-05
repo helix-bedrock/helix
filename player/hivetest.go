@@ -1,8 +1,6 @@
 package player
 
 import (
-	"math"
-
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 )
@@ -21,7 +19,7 @@ func (s *Host) HiveTest(p *Player, honey int32, rush bool) bool {
 			return
 		}
 		at := p.entity.Position()
-		c := cube.Pos{int(math.Floor(float64(at[0]))), int(math.Floor(float64(at[1]))), int(math.Floor(float64(at[2])))}
+		c := world.BlockAt(at)
 		s.eachHiveNear(r, c, func(pos cube.Pos, h *Beehive) {
 			if honey >= 0 && honey <= hiveHoneyMax {
 				s.setHoneyLevel(r, pos, honey)

@@ -3,7 +3,6 @@ package player
 import (
 	"encoding/json"
 	"fmt"
-	"math"
 	"math/rand/v2"
 	"reflect"
 	"strings"
@@ -176,7 +175,7 @@ func (b breather) Alive() bool { return !b.p.dead() }
 func (b breather) Breath(breathe, nonBreathe []string) state.Medium {
 	s := b.p.s
 	at := b.p.AttachPos(AttachBreathing)
-	pos := cube.Pos{int(math.Floor(float64(at[0]))), int(math.Floor(float64(at[1]))), int(math.Floor(float64(at[2])))}
+	pos := world.BlockAt(at)
 	block, ok := b.r.Block(pos, 0)
 	if !ok {
 		return state.MediumAir
@@ -245,7 +244,7 @@ func (b breather) HasEffect(id int) bool {
 func (b breather) UnderWater() bool {
 	s := b.p.s
 	at := b.p.AttachPos(AttachBreathing)
-	pos := cube.Pos{int(math.Floor(float64(at[0]))), int(math.Floor(float64(at[1]))), int(math.Floor(float64(at[2])))}
+	pos := world.BlockAt(at)
 	liq, ok := s.liquidIn(b.r, pos)
 	if !ok || s.reg.Blocks.Properties(liq).Material != registry.MaterialWater {
 		return false
@@ -326,7 +325,7 @@ func (breathRandom) NextBool() bool { return rand.IntN(2) == 0 } //nolint:gosec 
 func (breathRandom) NextGaussian() float32 { return float32(rand.NormFloat64()) } //nolint:gosec // gameplay randomness
 
 func (w breathWorld) LevelEvent(id int32, at behavior.Vec3, _ string) {
-	levelEvent(w.r, w.p.blockPos(), mgl32.Vec3{at.X, at.Y, at.Z}, id, bubbleData)
+	levelEvent(w.r, w.p.eyeBlock(), mgl32.Vec3{at.X, at.Y, at.Z}, id, bubbleData)
 }
 
 // bubbleData is the data of BDS's bubble level event from the breathable tick.

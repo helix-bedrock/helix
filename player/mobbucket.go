@@ -142,8 +142,8 @@ func (p *Player) bucketMob(r *world.Region, o *Mob) bool {
 	if !b.water {
 		sound = packet.SoundEventBucketFillLandAnimal
 	}
-	playSound(r, feetBlock(at), soundEvent{name: sound, pos: blockVec(feetBlock(at)), extra: -1}, nil)
-	r.Broadcast(p.blockPos(), &packet.Animate{
+	playSound(r, world.BlockAt(at), soundEvent{name: sound, pos: blockVec(world.BlockAt(at)), extra: -1}, nil)
+	r.Broadcast(p.eyeBlock(), &packet.Animate{
 		ActionType: packet.AnimateActionSwingArm, EntityRuntimeID: p.runtimeID, SwingSource: packet.AnimateSwingSourceInteract,
 	}, p.viewer)
 	p.takeFilled(full)

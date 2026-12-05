@@ -1,13 +1,10 @@
 package player
 
 import (
-	"math"
-
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/weather"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
-	"github.com/helix-bedrock/world/cube"
 )
 
 // SetWeather sets the world's weather and what says where it rains. Call it before any player
@@ -33,7 +30,7 @@ func (s *Host) inRain(r *world.Region, top mgl32.Vec3) bool {
 	if c == nil {
 		return false
 	}
-	pos := cube.Pos{int(math.Floor(float64(top[0]))), int(math.Floor(float64(top[1]))), int(math.Floor(float64(top[2])))}
+	pos := world.BlockAt(top)
 	return c.RainingAt(r, pos)
 }
 

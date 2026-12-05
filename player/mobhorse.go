@@ -77,7 +77,7 @@ func (p *Player) openHorse(o *Mob, rider bool) bool {
 	}
 	o.syncHorseInv()
 	ow := windowOpening{
-		kind: ContainerHorse, window: byte(protocol.ContainerTypeHorse), pos: floorPos(o.entity.Position()),
+		kind: ContainerHorse, window: byte(protocol.ContainerTypeHorse), pos: world.BlockAt(o.entity.Position()),
 		entity: o.entity.UniqueID(), inv: o.horseInv, screenOpen: rider,
 	}
 	if !p.mayOpen(r, &ow) {

@@ -155,7 +155,7 @@ func (p *Player) sendShieldFlags() {
 		return
 	}
 	if r := p.entity.Region(); r != nil {
-		r.Broadcast(p.blockPos(), actorDataAt(p.runtimeID, protocol.EntityMetadata{protocol.EntityDataKeyFlagsTwo: p.actorFlagsTwo()}, p.entity.Tick()), nil)
+		r.Broadcast(p.eyeBlock(), actorDataAt(p.runtimeID, protocol.EntityMetadata{protocol.EntityDataKeyFlagsTwo: p.actorFlagsTwo()}, p.entity.Tick()), nil)
 	}
 }
 
@@ -279,7 +279,7 @@ func vanillaShieldBlock(p *Player, damage float32, src DamageSource) bool {
 	if r == nil {
 		return false
 	}
-	pos, at := p.entity.Position(), p.blockPos()
+	pos, at := p.entity.Position(), p.eyeBlock()
 	playSound(r, at, soundEvent{name: packet.SoundEventShieldBlock, pos: pos, extra: -1}, nil)
 	if a := src.Attacker; a != nil && src.Cause == DamageEntityAttack {
 		a.pushOffShield(p)

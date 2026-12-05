@@ -94,7 +94,7 @@ func (s *Host) loadKnot(r *world.Region, at mcdb.ChunkPos, saved chunk.Entity) b
 }
 
 // block is the fence the knot is on.
-func (k *LeashKnot) block() cube.Pos { return floorPos(k.entity.Position()) }
+func (k *LeashKnot) block() cube.Pos { return world.BlockAt(k.entity.Position()) }
 
 // tick takes the knot away once its fence is gone.
 func (k *LeashKnot) tick(e *world.Entity) {
@@ -170,7 +170,7 @@ func (s *Host) leashedTo(r *world.Region, holder behavior.ID) []*Mob {
 func (s *Host) knotAt(r *world.Region, pos cube.Pos) *LeashKnot {
 	c := blockCenter(pos)
 	for _, e := range r.AppendEntitiesIn(nil, c[0]-1, c[2]-1, c[0]+1, c[2]+1) {
-		if k, ok := e.Owner().(*LeashKnot); ok && !k.gone && floorPos(e.Position()) == pos {
+		if k, ok := e.Owner().(*LeashKnot); ok && !k.gone && world.BlockAt(e.Position()) == pos {
 			return k
 		}
 	}

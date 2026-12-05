@@ -54,7 +54,7 @@ func (p *Player) useGoatHorn(held ItemStack) bool {
 	}
 	call := min(max(int(held.Meta), 0), len(goatHornSounds)-1)
 	pos := p.entity.Position()
-	playSound(r, p.blockPos(), soundEvent{name: goatHornSounds[call], pos: pos, extra: -1}, nil)
+	playSound(r, p.eyeBlock(), soundEvent{name: goatHornSounds[call], pos: pos, extra: -1}, nil)
 	p.StartCooldown(goatHornCategory, goatHornCooldown)
 	return true
 }

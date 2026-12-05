@@ -141,7 +141,7 @@ func (s *Host) vibrationIgnored(r *world.Region, id int32, src *Player, block ui
 		return false
 	}
 	feet := src.feet()
-	for _, at := range [...]cube.Pos{standingOn(feet), vecPos(feet)} {
+	for _, at := range [...]cube.Pos{standingOn(feet), world.BlockAt(feet)} {
 		if b, ok := r.Block(at, 0); ok && s.dampsVibrations(b) {
 			return true
 		}
@@ -153,7 +153,7 @@ func (s *Host) vibrationIgnored(r *world.Region, id int32, src *Player, block ui
 // player standing on top of a block or on a lower one (a sensor, a slab): the block 0.2 under
 // the feet.
 func standingOn(feet mgl32.Vec3) cube.Pos {
-	return vecPos(feet.Sub(mgl32.Vec3{0, standProbe, 0}))
+	return world.BlockAt(feet.Sub(mgl32.Vec3{0, standProbe, 0}))
 }
 
 // standProbe is how far under the feet the block stood on is looked for.
@@ -213,7 +213,7 @@ func (p *Player) trackVibrations(r *world.Region, m *MoveInfo) {
 // heldInPlace reports the blocks BDS counts like ground for movement vibrations: scaffolding,
 // powder snow and cobwebs at the feet.
 func (p *Player) heldInPlace(r *world.Region, feet mgl32.Vec3) bool {
-	b, ok := r.Block(vecPos(feet), 0)
+	b, ok := r.Block(world.BlockAt(feet), 0)
 	if !ok {
 		return false
 	}

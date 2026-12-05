@@ -324,7 +324,7 @@ func (m *Minecart) tick(e *world.Entity) {
 	}
 	m.pushes(r, e, pos)
 	if h := m.s.circuits.CartOnRail; h != nil {
-		h(r, floorPos(pos))
+		h(r, world.BlockAt(pos))
 	}
 	m.railSensor(r, pos)
 	switch {
@@ -367,7 +367,7 @@ func (m *Minecart) preTick(e *world.Entity) {
 // prePhysics is the start of the cart's move: gravity and the slow down on rails.
 func (m *Minecart) prePhysics(r *world.Region, pos mgl32.Vec3) {
 	m.vel[1] -= cartGravity
-	at := floorPos(pos)
+	at := world.BlockAt(pos)
 	if !m.s.railBlock(r, at) && m.s.railBlock(r, at.Side(cube.FaceDown)) {
 		at = at.Side(cube.FaceDown)
 	}
@@ -405,7 +405,7 @@ func isRailName(name string) bool {
 // findRail is MinecartCanSnapOnRailSystem: the rail under the cart, looking as far down as
 // it will fall this tick, stopped by anything solid.
 func (m *Minecart) findRail(r *world.Region, pos mgl32.Vec3) (cube.Pos, uint32, bool) {
-	at := floorPos(pos)
+	at := world.BlockAt(pos)
 	n := int32(1)
 	if m.vel[1] < 0 {
 		n = int32(math.Ceil(float64(-m.vel[1])))
@@ -618,7 +618,7 @@ func cartFloor(v float32) int32 { return int32(math.Floor(float64(v))) }
 // railHeight is BDS's getPos: the height of the rail at a position, if there is one there
 // or one lower.
 func (s *Host) railHeight(r *world.Region, pos mgl32.Vec3) (float32, bool) {
-	at := floorPos(pos)
+	at := world.BlockAt(pos)
 	if s.railBlock(r, at.Side(cube.FaceDown)) {
 		at = at.Side(cube.FaceDown)
 	}
@@ -756,7 +756,7 @@ func (m *Minecart) pushes(r *world.Region, e *world.Entity, pos mgl32.Vec3) {
 // pushAlong is how far along its rail the cart pushes others: nothing on a curve or off
 // rails.
 func (m *Minecart) pushAlong(r *world.Region, pos mgl32.Vec3) mgl32.Vec3 {
-	at := floorPos(pos)
+	at := world.BlockAt(pos)
 	if !m.s.railBlock(r, at) && m.s.railBlock(r, at.Side(cube.FaceDown)) {
 		at = at.Side(cube.FaceDown)
 	}
@@ -822,7 +822,7 @@ func abs32(v float32) float32 {
 // throws out a rider, stops a hopper and lights TNT; a rail with no power starts a hopper
 // again. Other blocks do nothing: no vanilla cart sets check_block_types.
 func (m *Minecart) railSensor(r *world.Region, pos mgl32.Vec3) {
-	at := floorPos(pos)
+	at := world.BlockAt(pos)
 	if m.s.railBlock(r, at.Side(cube.FaceDown)) {
 		at = at.Side(cube.FaceDown)
 	}
@@ -857,7 +857,7 @@ func (m *Minecart) tickHopper(r *world.Region, pos mgl32.Vec3) {
 	}
 	m.hopperWait = m.s.redstone.Get().CartHopper.Every - 1
 	lo, hi := cartBox(pos)
-	centre := floorPos(mgl32.Vec3{pos[0], (lo[1] + hi[1]) / 2, pos[2]})
+	centre := world.BlockAt(mgl32.Vec3{pos[0], (lo[1] + hi[1]) / 2, pos[2]})
 	if !m.chest.fullSlots(m.chest.halfSize()) && m.chest.pullOrCollect(r, centre, &m.s.redstone.Get().Hopper) != hopperIdle {
 		return
 	}
@@ -903,7 +903,7 @@ func (m *Minecart) prime(fuse int32) {
 		protocol.EntityDataKeyFlags: int64(m.flags()), protocol.EntityDataKeyFuseTime: m.fuse,
 	}))
 	if r := e.Region(); r != nil {
-		levelEvent(r, floorPos(e.Position()), e.Position(), packet.LevelEventSoundFuse, 0)
+		levelEvent(r, world.BlockAt(e.Position()), e.Position(), packet.LevelEventSoundFuse, 0)
 	}
 }
 
@@ -1086,7 +1086,7 @@ func (p *Player) openCart(m *Minecart) {
 	}
 	m.unpackLoot()
 	o := windowOpening{
-		kind: m.chest.Kind(), window: m.spec.opens, pos: floorPos(m.entity.Position()), entity: m.entity.UniqueID(),
+		kind: m.chest.Kind(), window: m.spec.opens, pos: world.BlockAt(m.entity.Position()), entity: m.entity.UniqueID(),
 		inv: m.chest.Inventory(r), cart: m,
 	}
 	if !p.mayOpen(r, &o) {

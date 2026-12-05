@@ -160,7 +160,7 @@ func (p *Player) eggBroken(r *world.Region, pos cube.Pos, block uint32) (left ui
 // standOnEggs is an entity on the ground with its feet (the middle of its box's bottom) on
 // eggs. Runs: the region's owner, once a tick for each.
 func (s *Host) standOnEggs(r *world.Region, feet mgl32.Vec3, volume float32, typ string, may bool) {
-	pos := vecPos(feet)
+	pos := world.BlockAt(feet)
 	c := blockVec(pos).Add(mgl32.Vec3{0.5, eggStandBottom, 0.5})
 	if feet[1] < c[1] || abs32(feet[0]-c[0]) > eggStandSide || abs32(feet[2]-c[2]) > eggStandSide {
 		return
@@ -171,7 +171,7 @@ func (s *Host) standOnEggs(r *world.Region, feet mgl32.Vec3, volume float32, typ
 // landOnEggs is an entity landing with its feet on eggs.
 func (s *Host) landOnEggs(r *world.Region, feet mgl32.Vec3, volume float32, typ string, may bool) {
 	if !eggZombies[typ] {
-		s.trampleEggs(r, vecPos(feet.Sub(mgl32.Vec3{0, trampleDrop, 0})), volume, typ, may, eggFallOdds)
+		s.trampleEggs(r, world.BlockAt(feet.Sub(mgl32.Vec3{0, trampleDrop, 0})), volume, typ, may, eggFallOdds)
 	}
 }
 

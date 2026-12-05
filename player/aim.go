@@ -105,7 +105,7 @@ func (p *Player) lookAgrees(pk *packet.PlayerAuthInput) bool {
 	}
 	cam := pk.CameraOrientation
 	if l := cam.Len(); l > 0.5 && finite32(l) {
-		if absf(lookDirection(world.Rotation{Pitch: pk.Pitch, Yaw: pk.Yaw}).Dot(cam.Mul(1/l))) < aimCamera {
+		if absf(world.Rotation{Pitch: pk.Pitch, Yaw: pk.Yaw}.Direction().Dot(cam.Mul(1/l))) < aimCamera {
 			return false
 		}
 	}
@@ -134,7 +134,7 @@ func (p *Player) aimsAt(lo, hi mgl32.Vec3) bool {
 		if !p.aim.agrees[i] {
 			continue
 		}
-		dir := lookDirection(rot)
+		dir := rot.Direction()
 		if crosshair && rayHitsBox(eyes, dir, lo, hi) {
 			return true
 		}

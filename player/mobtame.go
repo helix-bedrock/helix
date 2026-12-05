@@ -92,7 +92,7 @@ func (p *Player) feedMount(o *Mob) bool {
 		p.flush()
 	case state.InteractReject:
 		if reg := p.entity.Region(); reg != nil {
-			reg.Broadcast(p.blockPos(), &packet.Animate{
+			reg.Broadcast(p.eyeBlock(), &packet.Animate{
 				ActionType: packet.AnimateActionSwingArm, EntityRuntimeID: p.runtimeID, SwingSource: packet.AnimateSwingSourceInteract,
 			}, nil)
 		}

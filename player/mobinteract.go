@@ -2,7 +2,6 @@ package player
 
 import (
 	"encoding/json"
-	"math"
 	"math/rand/v2"
 	"strconv"
 
@@ -12,7 +11,6 @@ import (
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
-	"github.com/helix-bedrock/world/cube"
 )
 
 // A player using an item on a mob: the mob's minecraft:interact (the entity library picks
@@ -142,7 +140,7 @@ func (p *Player) runInteraction(r *world.Region, o *Mob, it interaction) {
 		o.m.SetHealth(o.m.HealthValue() + it.HealthAmount)
 	}
 	for _, name := range it.sounds() {
-		playSound(r, feetBlock(at), soundEvent{name: name, pos: at, extra: -1, entity: o.m.Type(), actor: o.entity.UniqueID()}, nil)
+		playSound(r, world.BlockAt(at), soundEvent{name: name, pos: at, extra: -1, entity: o.m.Type(), actor: o.entity.UniqueID()}, nil)
 	}
 	if it.HurtItem > 0 && !p.creative() {
 		p.hurtHeld(it.HurtItem)
@@ -156,7 +154,7 @@ func (p *Player) runInteraction(r *world.Region, o *Mob, it interaction) {
 		p.useUpHeld()
 	}
 	if it.Swing {
-		r.Broadcast(p.blockPos(), &packet.Animate{
+		r.Broadcast(p.eyeBlock(), &packet.Animate{
 			ActionType: packet.AnimateActionSwingArm, EntityRuntimeID: p.runtimeID, SwingSource: packet.AnimateSwingSourceInteract,
 		}, p.viewer)
 	}
@@ -189,11 +187,6 @@ func (s *Host) spawnInteractDrop(r *world.Region, it ItemStack, from mgl32.Vec3)
 		dropDrift() + (rand.Float32()-rand.Float32())*spawnPushSide, //nolint:gosec // an item's scatter, not a secret
 	}
 	s.spawnItem(r.Dimension(), s.freshStack(it), from, vel, mobDropDelay, 0)
-}
-
-// feetBlock is the block a position is in.
-func feetBlock(v mgl32.Vec3) cube.Pos {
-	return cube.Pos{int(math.Floor(float64(v[0]))), int(math.Floor(float64(v[1]))), int(math.Floor(float64(v[2])))}
 }
 
 // nameTagItem is the name tag.

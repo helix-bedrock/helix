@@ -9,7 +9,6 @@
 package chat
 
 import (
-	"math"
 	"slices"
 
 	"github.com/helix-bedrock/helix/player"
@@ -50,7 +49,7 @@ func (e *Event) Where() (*world.Dimension, cube.Pos) {
 		return nil, cube.Pos{}
 	}
 	at := st.Position
-	return st.Region.Dimension(), cube.Pos{int(math.Floor(float64(at[0]))), int(math.Floor(float64(at[1]))), int(math.Floor(float64(at[2])))}
+	return st.Region.Dimension(), world.BlockAt(at)
 }
 
 // OnChat listens to chat messages.

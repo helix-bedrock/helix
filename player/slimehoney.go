@@ -51,7 +51,7 @@ func (s *Host) honeySlide(r *world.Region, pos, lo, hi mgl32.Vec3, width, dy flo
 		return cube.Pos{}, false
 	}
 	shrink := mgl32.Vec3{insideShrink, insideShrink, insideShrink}
-	from, to := floorPos(lo.Add(shrink)), floorPos(hi.Sub(shrink))
+	from, to := world.BlockAt(lo.Add(shrink)), world.BlockAt(hi.Sub(shrink))
 	reach := width*0.5 + honeySlideReach
 	for x := from[0]; x <= to[0]; x++ {
 		for y := from[1]; y <= to[1]; y++ {

@@ -350,7 +350,7 @@ func (i *ItemActor) tick(e *world.Entity) {
 // liquidForces applies water's and lava's pull to the velocity. It returns
 // whether gravity applies and whether the item is in water.
 func (i *ItemActor) liquidForces(r *world.Region, pos mgl32.Vec3) (gravity, inWater bool) {
-	at := floorPos(pos)
+	at := world.BlockAt(pos)
 	k, falling := liquidAt(i.s.reg, r, at)
 	if k == 0 || falling {
 		return true, k == registry.MaterialWater
@@ -596,7 +596,3 @@ func clipBox(lo, hi, origin mgl32.Vec3, box registry.Box, axis int, d float32) f
 }
 
 func itemFloor(f float32) int { return int(math.Floor(float64(f))) }
-
-func floorPos(p mgl32.Vec3) cube.Pos {
-	return cube.Pos{itemFloor(p[0]), itemFloor(p[1]), itemFloor(p[2])}
-}

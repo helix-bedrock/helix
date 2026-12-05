@@ -736,7 +736,7 @@ func (p *Player) attackMob(o *Mob) {
 			h.attackerAfter(o)
 		}
 	}
-	playSound(r, p.blockPos(), soundEvent{name: sound, pos: pos, extra: -1, entity: "minecraft:player"}, p.viewer)
+	playSound(r, p.eyeBlock(), soundEvent{name: sound, pos: pos, extra: -1, entity: "minecraft:player"}, p.viewer)
 	p.flush()
 }
 
@@ -937,7 +937,7 @@ func (s *Host) LevelEvent(r *world.Region, id int32, p behavior.Vec3, block stri
 		}
 	}
 	pos := mglVec(p)
-	levelEvent(r, vecPos(pos), pos, id, data)
+	levelEvent(r, world.BlockAt(pos), pos, id, data)
 }
 
 // BreakBlock breaks the block as a mob does (a zombie through a door): the block goes
@@ -996,7 +996,7 @@ func (s *Host) SetBlock(r *world.Region, p behavior.Pos, b behavior.PlacedBlock,
 // Particle spawns a named particle effect for the players near it.
 func (s *Host) Particle(r *world.Region, name string, p behavior.Vec3) {
 	pos := mglVec(p)
-	r.Broadcast(vecPos(pos), &packet.SpawnParticleEffect{Dimension: byte(s.dimensionID(r.Dimension())), EntityUniqueID: -1, Position: pos, ParticleName: name}, nil) //nolint:gosec // dimension IDs fit a byte
+	r.Broadcast(world.BlockAt(pos), &packet.SpawnParticleEffect{Dimension: byte(s.dimensionID(r.Dimension())), EntityUniqueID: -1, Position: pos, ParticleName: name}, nil) //nolint:gosec // dimension IDs fit a byte
 }
 
 // --- players as the mob runtime sees them ---

@@ -24,7 +24,7 @@ func (s *Host) LevelEventXYZ(r *world.Region, id int32, p behavior.Vec3) {
 		return
 	}
 	if pk := levelEventGeneric(id, map[string]any{"x": p.X, "y": p.Y, "z": p.Z}); pk != nil {
-		r.Broadcast(vecPos(mglVec(p)), pk, nil)
+		r.Broadcast(world.BlockAt(mglVec(p)), pk, nil)
 	}
 }
 

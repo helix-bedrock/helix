@@ -121,7 +121,7 @@ func (p *Player) tickSpear() {
 // spearWielder is the player as a spear's wielder: its head and look.
 func (p *Player) spearWielder() spearWielder {
 	rot := p.entity.Rotation()
-	return spearWielder{e: p.entity, p: p, origin: p.AttachPos(AttachHead), dir: lookVector(rot.HeadYaw, rot.Pitch)}
+	return spearWielder{e: p.entity, p: p, origin: p.AttachPos(AttachHead), dir: world.LookVector(rot.HeadYaw, rot.Pitch)}
 }
 
 // kineticDamage is the player's charge hit damage: base, its attack damage attribute, the
@@ -204,7 +204,7 @@ func (p *Player) jab() {
 		sound = sounds.Hit
 	}
 	if sound != "" {
-		playSound(r, p.blockPos(), soundEvent{name: sound, pos: p.AttachPos(AttachBody), extra: -1, entity: "minecraft:player"}, nil)
+		playSound(r, p.eyeBlock(), soundEvent{name: sound, pos: p.AttachPos(AttachBody), extra: -1, entity: "minecraft:player"}, nil)
 	}
 	if level := heldEnchant(p.inventory.Held(), enchantLunge); level > 0 {
 		p.lunge(r, level)
@@ -234,7 +234,7 @@ func (p *Player) lunge(r *world.Region, level int32) {
 		return
 	}
 	rot := p.entity.Rotation()
-	look := lookVector(rot.Yaw, rot.Pitch)
+	look := world.LookVector(rot.Yaw, rot.Pitch)
 	push := float32(level) * lungePush
 	v := p.move.velocity.Add(mgl32.Vec3{look[0] * push, 0, look[2] * push})
 	p.SetVelocity(v)
@@ -243,5 +243,5 @@ func (p *Player) lunge(r *world.Region, level int32) {
 		p.s.game.sys.Exhaust(p, float32(math.Floor(float64(float32(level)*p.Tuning(TuneExhaustLunge)))))
 	}
 	sound := lungeSounds[min(int(level), len(lungeSounds))-1]
-	playSound(r, p.blockPos(), soundEvent{name: sound, pos: p.AttachPos(AttachBody), extra: -1, entity: "minecraft:player"}, nil)
+	playSound(r, p.eyeBlock(), soundEvent{name: sound, pos: p.AttachPos(AttachBody), extra: -1, entity: "minecraft:player"}, nil)
 }

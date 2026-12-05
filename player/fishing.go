@@ -211,7 +211,7 @@ func (p *Player) useFishingRod() bool {
 		return true
 	}
 	p.fishHook = p.s.castHook(r, p)
-	playSound(r, p.blockPos(), soundEvent{name: packet.SoundEventThrow, pos: p.AttachPos(AttachDrop), extra: -1, entity: "minecraft:player"}, nil)
+	playSound(r, p.eyeBlock(), soundEvent{name: packet.SoundEventThrow, pos: p.AttachPos(AttachDrop), extra: -1, entity: "minecraft:player"}, nil)
 	return true
 }
 
@@ -222,7 +222,7 @@ func (p *Player) useFishingRod() bool {
 func (s *Host) castHook(r *world.Region, p *Player) *FishingHook {
 	rot := p.entity.Rotation()
 	start := p.AttachPos(AttachDrop).Add(p.move.velocity)
-	dir := lookDirection(rot).Mul(hookCastSpeed).Add(p.move.velocity)
+	dir := rot.Direction().Mul(hookCastSpeed).Add(p.move.velocity)
 	if dir.Len() > 0 {
 		dir = dir.Normalize()
 	}
@@ -255,7 +255,7 @@ func (s *Host) hookTable(r *world.Region, at mgl32.Vec3) string {
 		return ""
 	}
 	raw := d.Entity.Components["minecraft:loot"]
-	if s.biomeHasTag(r, floorPos(at), biomeTagJungle) {
+	if s.biomeHasTag(r, world.BlockAt(at), biomeTagJungle) {
 		if g, has := d.Entity.Groups[hookJungleGroup]["minecraft:loot"]; has {
 			raw = g
 		}
@@ -445,7 +445,7 @@ func (h *FishingHook) float(r *world.Region, pos mgl32.Vec3) bool {
 		drag = hookDragTouching
 	}
 	h.bob += hookBobStep
-	at := floorPos(pos)
+	at := world.BlockAt(pos)
 	here, _ := liquidAt(h.s.reg, r, at)
 	if here == registry.MaterialLava {
 		h.retrieve(r)
@@ -613,7 +613,7 @@ func (h *FishingHook) ownerHolds(r *world.Region, pos mgl32.Vec3) bool {
 // lureSpeedAt is how fast the fish come this tick: one, two by chance in an ocean or in
 // rain, one less by chance where the sky is not seen.
 func (h *FishingHook) lureSpeedAt(r *world.Region, pos mgl32.Vec3) int32 {
-	at := floorPos(pos)
+	at := world.BlockAt(pos)
 	speed := int32(1)
 	if rand.Float32() < hookOceanChance && h.s.biomeHasTag(r, at, biomeTagOcean) { //nolint:gosec // gameplay randomness
 		speed = 2
@@ -682,7 +682,7 @@ func (h *FishingHook) fishComing(r *world.Region, pos mgl32.Vec3) {
 	h.entity.Send(actorEvent(rid, packet.ActorEventFishhookHookTime))
 	// The event's own handling on the server: the hook dips and splashes.
 	h.vel[1] -= hookBiteDip
-	playSound(r, floorPos(pos), soundEvent{name: packet.SoundEventSplash, pos: pos, extra: -1, entity: nameFishingHook}, nil)
+	playSound(r, world.BlockAt(pos), soundEvent{name: packet.SoundEventSplash, pos: pos, extra: -1, entity: nameFishingHook}, nil)
 }
 
 // lureTease counts the lure time down, with teasing bubbles more likely as it runs out;
@@ -801,7 +801,7 @@ func (h *FishingHook) catch(r *world.Region) bool {
 	}
 	at := h.entity.Position()
 	to := h.pullPoint()
-	orbs := p.AttachPos(AttachBody).Add(lookDirection(p.entity.Rotation()).Mul(hookXPAhead))
+	orbs := p.AttachPos(AttachBody).Add(p.entity.Rotation().Direction().Mul(hookXPAhead))
 	for i, it := range ev.Items {
 		s.spawnItem(r.Dimension(), s.freshStack(it), at, PullVelocity(at, to, hookPullScale), hookCatchDelay, 0)
 		if i < len(ev.Experience) {

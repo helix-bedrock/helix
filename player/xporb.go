@@ -241,7 +241,7 @@ func (o *XPOrb) think(e *world.Entity) {
 	vel := &o.body.vel
 	vel[1] -= xpOrbGravity
 	st := thought{ok: true}
-	if m, _ := liquidAt(o.s.reg, r, floorPos(e.Position())); m == registry.MaterialLava {
+	if m, _ := liquidAt(o.s.reg, r, world.BlockAt(e.Position())); m == registry.MaterialLava {
 		vel[1] = xpOrbLavaUp
 		vel[0] = (rand.Float32() - rand.Float32()) * xpOrbLavaSide //nolint:gosec // an orb's path, not a secret
 		vel[2] = (rand.Float32() - rand.Float32()) * xpOrbLavaSide //nolint:gosec // an orb's path, not a secret
@@ -279,7 +279,7 @@ func (o *XPOrb) tick(e *world.Entity) {
 	o.body.flagsDirty = false
 	vel := &o.body.vel
 	if st.lava {
-		playSound(r, floorPos(e.Position()), soundEvent{name: packet.SoundEventFizz, pos: e.Position(), extra: 0}, nil)
+		playSound(r, world.BlockAt(e.Position()), soundEvent{name: packet.SoundEventFizz, pos: e.Position(), extra: 0}, nil)
 	}
 	pos, hitY := st.pos, st.hitY
 	onGround := hitY && vel[1] < 0
@@ -291,7 +291,7 @@ func (o *XPOrb) tick(e *world.Entity) {
 	}
 	drag := float32(xpOrbDrag)
 	if onGround {
-		if b, ok := r.Block(floorPos(pos).Side(cube.FaceDown), 0); ok && b != o.s.reg.Blocks.Air() {
+		if b, ok := r.Block(world.BlockAt(pos).Side(cube.FaceDown), 0); ok && b != o.s.reg.Blocks.Air() {
 			drag = o.s.reg.Blocks.Properties(b).Friction * xpOrbDrag
 		}
 	}
@@ -367,7 +367,7 @@ func (o *XPOrb) touch(r *world.Region, e *world.Entity, p *Player) {
 		return
 	}
 	e.Send(&packet.TakeItemActor{ItemEntityRuntimeID: e.RuntimeID(), TakerEntityRuntimeID: p.runtimeID})
-	levelEvent(r, floorPos(e.Position()), e.Position(), packet.LevelEventSoundExperienceOrbPickup, 0)
+	levelEvent(r, world.BlockAt(e.Position()), e.Position(), packet.LevelEventSoundExperienceOrbPickup, 0)
 	o.remove(e)
 	if rest := p.mend(o.value); rest > 0 {
 		p.AddExperience(rest)
@@ -456,5 +456,5 @@ func (p *Player) levelSound(level int32) {
 	if level < levelSoundLoudest {
 		data = int32(float32(level) * levelSoundScale)
 	}
-	playSound(r, p.blockPos(), soundEvent{name: packet.SoundEventLevelUp, pos: p.entity.Position(), extra: data}, nil)
+	playSound(r, p.eyeBlock(), soundEvent{name: packet.SoundEventLevelUp, pos: p.entity.Position(), extra: data}, nil)
 }

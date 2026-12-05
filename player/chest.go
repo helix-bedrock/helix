@@ -1072,13 +1072,13 @@ func (p *Player) tickChest() {
 	if !gone {
 		at := p.window.pos
 		if m := p.window.cart; m != nil {
-			at = floorPos(m.entity.Position())
+			at = world.BlockAt(m.entity.Position())
 		}
 		if o := p.window.horse; o != nil {
-			at = floorPos(o.entity.Position())
+			at = world.BlockAt(o.entity.Position())
 		}
 		if b := p.window.boat; b != nil {
-			at = floorPos(b.entity.Position())
+			at = world.BlockAt(b.entity.Position())
 		}
 		d := p.entity.Position().Sub(blockVec(at).Add(mgl32.Vec3{0.5, 0.5, 0.5}))
 		gone = d.Dot(d) > chestViewRange*chestViewRange

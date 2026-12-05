@@ -241,7 +241,7 @@ func handleInteract(p *Player, pk *packet.Interact) {
 // openInventory opens the player's own inventory as BDS does: the next
 // window ID, the position floored, no entity.
 func (p *Player) openInventory(r *world.Region) {
-	o := windowOpening{kind: ContainerInventory, window: containerTypeInventory, pos: floorPos(p.entity.Position()), entity: -1, inv: p.Inventory()}
+	o := windowOpening{kind: ContainerInventory, window: containerTypeInventory, pos: world.BlockAt(p.entity.Position()), entity: -1, inv: p.Inventory()}
 	if !p.mayOpen(r, &o) {
 		return
 	}

@@ -59,7 +59,7 @@ func handleLevelSoundEvent(p *Player, pk *packet.LevelSoundEvent) {
 		p.s.log.Debug("client sound dropped", "player", p.name, "sound", pk.SoundType)
 		return
 	}
-	playSound(r, p.blockPos(), s, nil)
+	playSound(r, p.eyeBlock(), s, nil)
 }
 
 // playSound plays s to every player near at, except the one given. Runs: owner of the

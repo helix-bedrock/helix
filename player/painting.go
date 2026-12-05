@@ -211,7 +211,7 @@ func paintingWall(pos mgl32.Vec3, dir int32, m Motive) cube.Pos {
 		pos[0] -= paintingOut
 		pos[2] += side
 	}
-	return floorPos(pos)
+	return world.BlockAt(pos)
 }
 
 // paintingBox is BDS's box of a painting at pos.
@@ -230,7 +230,7 @@ func paintingBox(pos mgl32.Vec3, dir int32, m Motive) (lo, hi mgl32.Vec3) {
 // behind it of solid material, and no other painting in its box. self is left out.
 func (s *Host) paintingFits(r *world.Region, wall cube.Pos, pos mgl32.Vec3, dir int32, m Motive, self *Painting, near *[]*world.Entity) bool {
 	lo, hi := paintingBox(pos, dir, m)
-	from, to := floorPos(lo), floorPos(hi)
+	from, to := world.BlockAt(lo), world.BlockAt(hi)
 	for x := from[0]; x <= to[0]; x++ {
 		for y := from[1]; y <= to[1]; y++ {
 			for z := from[2]; z <= to[2]; z++ {
@@ -348,7 +348,7 @@ func (p *Painting) tick(e *world.Entity) {
 	high := int32(math.Ceil(paintingCheck * (1 + paintingCheckSpread)))
 	p.check = low + rand.Int32N(high-low) //nolint:gosec // a delay, not a secret
 	pos := e.Position()
-	at := floorPos(pos)
+	at := world.BlockAt(pos)
 	for dx := -1; dx <= 1; dx++ {
 		for dz := -1; dz <= 1; dz++ {
 			if _, ok := r.Block(cube.Pos{at[0] + dx*blocksInChunk, at[1], at[2] + dz*blocksInChunk}, 0); !ok {
@@ -381,7 +381,7 @@ func (p *Painting) Break(r *world.Region, drops bool) {
 	}
 	p.gone = true
 	pos := p.entity.Position()
-	at := floorPos(pos)
+	at := world.BlockAt(pos)
 	levelEvent(r, at, pos, levelEventPaintingBreak, 0)
 	if planks, ok := p.s.reg.Blocks.Block(paintingBreakBlock); ok {
 		levelEvent(r, at, pos, packet.LevelEventParticlesDestroyBlockNoSound, int32(p.s.reg.Blocks.Hash(planks))) //nolint:gosec // hashes are sent as int32

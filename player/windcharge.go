@@ -103,7 +103,7 @@ func (t *Projectile) hitParticles(r *world.Region, pos mgl32.Vec3, kind projecti
 		return
 	}
 	for range t.spec.ParticleCount {
-		levelEvent(r, floorPos(pos), pos, packet.LevelEventParticleGenericSpawn, p)
+		levelEvent(r, world.BlockAt(pos), pos, packet.LevelEventParticleGenericSpawn, p)
 	}
 }
 
@@ -142,7 +142,7 @@ func (p *Player) useOnProjectile(d *protocol.UseItemOnEntityTransactionData) boo
 	if p.entity.Position().Sub(t.entity.Position()).Len() > attackRange {
 		return true
 	}
-	t.vel = lookDirection(p.entity.Rotation())
+	t.vel = p.entity.Rotation().Direction()
 	t.owner, t.separated = p, false
 	t.planned = false
 	return true

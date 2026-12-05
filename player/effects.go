@@ -314,7 +314,7 @@ func (p *Player) sendVisibleEffects() {
 	pk := actorDataAt(p.runtimeID, protocol.EntityMetadata{protocol.EntityDataKeyVisibleMobEffects: p.visibleEffects()}, p.entity.Tick())
 	p.send(pk)
 	if r := p.entity.Region(); r != nil {
-		r.Broadcast(p.blockPos(), pk, p.viewer)
+		r.Broadcast(p.eyeBlock(), pk, p.viewer)
 	}
 }
 

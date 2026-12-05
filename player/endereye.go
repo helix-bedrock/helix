@@ -84,7 +84,7 @@ func (p *Player) throwEnderEye(held ItemStack) bool {
 	if !ok {
 		return false
 	}
-	r.Broadcast(p.blockPos(), &packet.Animate{
+	r.Broadcast(p.eyeBlock(), &packet.Animate{
 		ActionType: packet.AnimateActionSwingArm, EntityRuntimeID: p.runtimeID, SwingSource: packet.AnimateSwingSourceUseItem,
 	}, p.viewer)
 	p.thrownAt = now
@@ -92,7 +92,7 @@ func (p *Player) throwEnderEye(held ItemStack) bool {
 	y := &EnderEye{s: p.s}
 	y.signalTo(at, mgl32.Vec3{float32(target[0]), float32(target[1]), float32(target[2])})
 	// The throw sound snowballs and pearls make, heard on BDS (not found).
-	playSound(r, p.blockPos(), soundEvent{name: packet.SoundEventThrow, pos: p.AttachPos(AttachDrop), extra: -1, entity: "minecraft:player"}, nil)
+	playSound(r, p.eyeBlock(), soundEvent{name: packet.SoundEventThrow, pos: p.AttachPos(AttachDrop), extra: -1, entity: "minecraft:player"}, nil)
 	y.entity = r.Dimension().AddEntity(y.config(itemUniqueIDBase|rand.Int64N(itemUniqueIDBase), p.s.runtimeIDs.Add(1), at)) //nolint:gosec // an entity ID, not a secret
 	if !p.creative() {
 		p.useHeld()
@@ -186,7 +186,7 @@ func (y *EnderEye) finish(r *world.Region, e *world.Entity) {
 		y.s.spawnItem(r.Dimension(), y.s.freshStack(ItemStack{Name: nameEnderEye, Count: 1}), pos, mgl32.Vec3{}, enderEyePickupDelay, 0)
 		return
 	}
-	at := vecPos(pos)
+	at := world.BlockAt(pos)
 	levelEvent(r, at, pos, packet.LevelEventParticlesEyeOfEnderDeath, enderEyeShatterData)
 	levelEvent(r, at, pos, packet.LevelEventSoundItemFrameBreak, 0)
 }

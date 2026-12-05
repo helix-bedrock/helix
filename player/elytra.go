@@ -164,7 +164,7 @@ func vanillaGlideCrash(p *Player, before, after float32) {
 		if damage > crashBigDamage {
 			sound = packet.SoundEventFallBig
 		}
-		playSound(r, p.blockPos(), soundEvent{name: sound, pos: p.entity.Position(), extra: -1, entity: "minecraft:player"}, nil)
+		playSound(r, p.eyeBlock(), soundEvent{name: sound, pos: p.entity.Position(), extra: -1, entity: "minecraft:player"}, nil)
 	}
 	p.s.game.sys.Hurt(p, damage, DamageSource{Cause: DamageFlyIntoWall})
 }

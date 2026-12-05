@@ -98,7 +98,7 @@ func (c *EndCrystal) tick(e *world.Entity) {
 		return
 	}
 	at := e.Position()
-	pos := floorPos(at)
+	pos := world.BlockAt(at)
 	blocks := c.s.reg.Blocks
 	below, _ := r.Block(pos.Side(cube.FaceDown), 0)
 	here, _ := r.Block(pos, 0)

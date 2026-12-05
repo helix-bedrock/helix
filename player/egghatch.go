@@ -144,7 +144,7 @@ func (t *Projectile) hatch(r *world.Region, pos mgl32.Vec3) {
 	if h.SecondChance >= rand.Float32() { //nolint:gosec // game randomness
 		n = h.SecondCount
 	}
-	at := floorPos(pos)
+	at := world.BlockAt(pos)
 	if b, ok := r.Block(at, 0); ok {
 		if lo, hi, has := boxBounds(t.s.boxesAt(r, at, b)); has && lo[1] < hi[1] {
 			pos[1] = float32(at[1]) + hi[1]
@@ -190,7 +190,7 @@ func (t *Projectile) crackParticles(r *world.Region, pos mgl32.Vec3) {
 		return
 	}
 	for range t.spec.ParticleCount {
-		levelEvent(r, floorPos(pos), pos, packet.LevelEventParticleGenericSpawn, int32(it.ID)<<16|particleIconCrack)
+		levelEvent(r, world.BlockAt(pos), pos, packet.LevelEventParticleGenericSpawn, int32(it.ID)<<16|particleIconCrack)
 	}
 }
 

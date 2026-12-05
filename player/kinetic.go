@@ -144,7 +144,7 @@ func (o *Mob) tickKinetic(r *world.Region) {
 	k := o.m.Kinetic()
 	if k.Ticks >= k.Weapon.Delay && !o.items.stacks[mob.EquipMainhand].Empty() {
 		pitch, _, head, _ := o.m.Rotation()
-		w := spearWielder{e: o.entity, m: o, origin: mglVec(o.m.AttachPos(kineticHead)), dir: lookVector(head, pitch)}
+		w := spearWielder{e: o.entity, m: o, origin: mglVec(o.m.AttachPos(kineticHead)), dir: world.LookVector(head, pitch)}
 		o.s.kineticHits(r, w, k, k.Weapon.Reach)
 	}
 	if k.Done() {
@@ -374,12 +374,6 @@ func (s *Host) kineticDamage(w spearWielder, t kineticTarget, base float32) floa
 		}
 	}
 	return v
-}
-
-// lookVector is the unit vector of a yaw and pitch in degrees.
-func lookVector(yaw, pitch float32) mgl32.Vec3 {
-	y, p := float64(yaw)*math.Pi/180, float64(pitch)*math.Pi/180
-	return mgl32.Vec3{float32(-math.Sin(y) * math.Cos(p)), float32(-math.Sin(p)), float32(math.Cos(y) * math.Cos(p))}
 }
 
 // segmentBox is where the line from o along unit d enters the box, if it meets it between

@@ -750,7 +750,7 @@ func (t *Projectile) turn() {
 
 // inWater reports whether the block at pos holds water.
 func (s *Host) inWater(r *world.Region, pos mgl32.Vec3) bool {
-	b, ok := r.Block(floorPos(pos), 0)
+	b, ok := r.Block(world.BlockAt(pos), 0)
 	return ok && (s.reg.Blocks.Name(b) == nameWater || s.reg.Blocks.Name(b) == nameFlowingWater)
 }
 
@@ -1058,7 +1058,7 @@ func (t *Projectile) apply(r *world.Region, e *world.Entity, hit projectileHit, 
 // hitSound plays its sound of hitting something.
 func (t *Projectile) hitSound(r *world.Region, at mgl32.Vec3) {
 	if t.spec.HitSound != "" {
-		playSound(r, floorPos(at), soundEvent{name: t.spec.HitSound, pos: at, extra: -1, entity: t.spec.ID}, nil)
+		playSound(r, world.BlockAt(at), soundEvent{name: t.spec.HitSound, pos: at, extra: -1, entity: t.spec.ID}, nil)
 	}
 }
 
@@ -1184,7 +1184,7 @@ func (t *Projectile) pickedUpBy(r *world.Region, e *world.Entity, p *Player) boo
 			return false
 		}
 		pitch := int32((((rand.Float32()-rand.Float32())*popPitchSpread + 1) * popPitchScale)) //nolint:gosec // a pitch, not a secret
-		levelEvent(r, floorPos(e.Position()), e.Position(), packet.LevelEventSoundInfinityArrowPickup, pitch)
+		levelEvent(r, world.BlockAt(e.Position()), e.Position(), packet.LevelEventSoundInfinityArrowPickup, pitch)
 	default:
 		item := t.item
 		if item.Empty() {
@@ -1318,9 +1318,9 @@ func (t *Projectile) teleportOwner(r *world.Region, at mgl32.Vec3) {
 	// the player left and where they arrived. Both go after the teleport, so the client hears
 	// the arrival where it now is; the player gets the arrival themselves, as the chunk they
 	// landed in may not be in their view yet.
-	levelEvent(r, vecPos(from), from, packet.LevelEventSoundTeleportEnderPearl, 0)
+	levelEvent(r, world.BlockAt(from), from, packet.LevelEventSoundTeleportEnderPearl, 0)
 	arrive := &packet.LevelEvent{EventType: packet.LevelEventSoundTeleportEnderPearl, Position: eyes}
-	r.Broadcast(vecPos(eyes), arrive, p.viewer)
+	r.Broadcast(world.BlockAt(eyes), arrive, p.viewer)
 	p.send(arrive)
 	p.flush()
 	if p.s.fallHurts() {
@@ -1416,12 +1416,6 @@ func (s *Host) loadProjectile(r *world.Region, at mcdb.ChunkPos, saved chunk.Ent
 	return true
 }
 
-// lookDirection is where a rotation looks.
-func lookDirection(rot world.Rotation) mgl32.Vec3 {
-	yaw, pitch := float64(rot.Yaw)*math.Pi/180, float64(rot.Pitch)*math.Pi/180
-	return mgl32.Vec3{float32(-math.Sin(yaw) * math.Cos(pitch)), float32(-math.Sin(pitch)), float32(math.Cos(yaw) * math.Cos(pitch))}
-}
-
 // throwable is the projectile a held item throws, empty if it is none.
 func throwable(item string) string {
 	switch item {
@@ -1474,11 +1468,11 @@ func (p *Player) throwItem(held ItemStack) bool {
 	}
 	p.thrownAt = now
 	eyes, rot := p.entity.Position(), p.entity.Rotation()
-	t := p.s.SpawnProjectile(r.Dimension(), spec, projectileEyes(spec, eyes, rot), lookDirection(aimRotation(rot, spec.AngleOffset)), spec.Power, p)
+	t := p.s.SpawnProjectile(r.Dimension(), spec, projectileEyes(spec, eyes, rot), aimRotation(rot, spec.AngleOffset).Direction(), spec.Power, p)
 	t.potion = held.Meta
 	t.climate = eggClimate(held.Name)
 	// BDS's throwable items (the like) play it at the drop attach point.
-	playSound(r, p.blockPos(), soundEvent{name: packet.SoundEventThrow, pos: p.AttachPos(AttachDrop), extra: -1, entity: "minecraft:player"}, nil)
+	playSound(r, p.eyeBlock(), soundEvent{name: packet.SoundEventThrow, pos: p.AttachPos(AttachDrop), extra: -1, entity: "minecraft:player"}, nil)
 	if !p.creative() {
 		p.useHeld()
 	}
@@ -1565,7 +1559,7 @@ func (p *Player) releaseBow(held ItemStack, pulled int32) {
 		return
 	}
 	eyes, rot := p.entity.Position(), p.entity.Rotation()
-	t := p.s.SpawnProjectile(r.Dimension(), spec, projectileEyes(spec, eyes, rot), lookDirection(rot), spec.Power*pull, p)
+	t := p.s.SpawnProjectile(r.Dimension(), spec, projectileEyes(spec, eyes, rot), rot.Direction(), spec.Power*pull, p)
 	t.critical = pull == 1
 	if hasArrow {
 		t.aux = arrowAux(p.inventory.arrowAt(slot))
@@ -1576,7 +1570,7 @@ func (p *Player) releaseBow(held ItemStack, pulled int32) {
 		t.pickup = arrowPickupCreative
 	}
 	// BDS's bow plays it at the weapon attach point.
-	playSound(r, p.blockPos(), soundEvent{name: packet.SoundEventBow, pos: p.AttachPos(AttachWeapon), extra: -1, entity: "minecraft:player"}, nil)
+	playSound(r, p.eyeBlock(), soundEvent{name: packet.SoundEventBow, pos: p.AttachPos(AttachWeapon), extra: -1, entity: "minecraft:player"}, nil)
 	if creative {
 		return
 	}

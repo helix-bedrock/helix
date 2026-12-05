@@ -156,8 +156,8 @@ func (p *Player) tickPortal() {
 // block.
 func (p *Player) portalBlocks(r *world.Region) (nether, end bool) {
 	feet := p.entity.Position().Sub(mgl32.Vec3{0, eyeHeight, 0})
-	lo := vecPos(feet.Sub(mgl32.Vec3{playerWidth / 2, 0, playerWidth / 2}))
-	hi := vecPos(feet.Add(mgl32.Vec3{playerWidth / 2, playerHeight, playerWidth / 2}))
+	lo := world.BlockAt(feet.Sub(mgl32.Vec3{playerWidth / 2, 0, playerWidth / 2}))
+	hi := world.BlockAt(feet.Add(mgl32.Vec3{playerWidth / 2, playerHeight, playerWidth / 2}))
 	for x := lo[0]; x <= hi[0]; x++ {
 		for y := lo[1]; y <= hi[1]; y++ {
 			for z := lo[2]; z <= hi[2]; z++ {
@@ -189,7 +189,7 @@ func (p *Player) enterNetherPortal() {
 	}
 	eyes := p.entity.Position()
 	feet := eyes.Sub(mgl32.Vec3{0, eyeHeight, 0})
-	along := p.s.portals.Along(mcdb.Dimension(from), vecPos(feet), feet)
+	along := p.s.portals.Along(mcdb.Dimension(from), world.BlockAt(feet), feet)
 	target := feet
 	switch {
 	case to == mcdb.Nether:
@@ -214,7 +214,7 @@ func clampWorld(v float32) float32 {
 // the chunks around the target are loaded (or the wait ran out): the nearest recorded
 // portal, else a new one.
 func (p *Player) arriveAtPortal(r *world.Region, dim mcdb.Dimension, target mgl32.Vec3, along float32) bool {
-	at := vecPos(target)
+	at := world.BlockAt(target)
 	if !p.areaLoaded(r, at) && p.portal.waited < arrivalWaitTicks {
 		return false
 	}

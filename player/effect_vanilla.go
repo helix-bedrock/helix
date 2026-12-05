@@ -391,7 +391,7 @@ func (at effectSite) weave() {
 	if !ok || !s.level.MobGriefing {
 		return
 	}
-	base := floorPos(at.feet)
+	base := world.BlockAt(at.feet)
 	want := weavingMin + at.rng.IntN(weavingExtra)
 	placed := 0
 	for range weavingTries {
@@ -463,11 +463,5 @@ func (at effectSite) infest() {
 // viewVector is the way the player looks, BDS's getViewVector.
 func (p *Player) viewVector() mgl32.Vec3 {
 	rot := p.entity.Rotation()
-	return viewOf(rot.Pitch, rot.Yaw)
-}
-
-// viewOf is the unit vector of a pitch and yaw in degrees.
-func viewOf(pitchDeg, yawDeg float32) mgl32.Vec3 {
-	yaw, pitch := float64(mgl32.DegToRad(yawDeg)), float64(mgl32.DegToRad(pitchDeg))
-	return mgl32.Vec3{float32(-math.Sin(yaw) * math.Cos(pitch)), float32(-math.Sin(pitch)), float32(math.Cos(yaw) * math.Cos(pitch))}
+	return world.LookVector(rot.Yaw, rot.Pitch)
 }

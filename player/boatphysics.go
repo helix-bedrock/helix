@@ -106,7 +106,7 @@ func (b *Boat) plan(r *world.Region, e *world.Entity) thought {
 	pos := e.Position()
 	b.pushedByPlayers(r, e, pos)
 	m.timer += float64((float32(math.Sqrt(float64(m.vel[0]*m.vel[0]+m.vel[2]*m.vel[2])))*boatTimerSpeed + 1) * b.bigWave() * boatTimerStep)
-	at := floorPos(pos)
+	at := world.BlockAt(pos)
 	floats, resurface := b.s.boatFloat(r, at, pos[1])
 	m.vel[1] = (m.vel[1] - boatGravity) * boatGravityDrag
 	if floats || resurface {

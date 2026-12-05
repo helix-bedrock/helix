@@ -40,7 +40,7 @@ func (p *Player) drinkOminousBottle(held ItemStack) {
 		p.useHeld()
 	}
 	if r := p.entity.Region(); r != nil {
-		playSound(r, p.blockPos(), soundEvent{name: packet.SoundEventOminousBottleEndUse, pos: p.AttachPos(AttachMouth), extra: -1, entity: "minecraft:player"}, nil)
+		playSound(r, p.eyeBlock(), soundEvent{name: packet.SoundEventOminousBottleEndUse, pos: p.AttachPos(AttachMouth), extra: -1, entity: "minecraft:player"}, nil)
 	}
 	p.flush()
 }

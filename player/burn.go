@@ -74,7 +74,7 @@ func (s *Host) touching(r *world.Region, lo, hi mgl32.Vec3) burnContact {
 	var c burnContact
 	shrink := mgl32.Vec3{insideShrink, insideShrink, insideShrink}
 	lo, hi = lo.Add(shrink), hi.Sub(shrink)
-	from, to := floorPos(lo), floorPos(hi)
+	from, to := world.BlockAt(lo), world.BlockAt(hi)
 	blocks := s.reg.Blocks
 	for x := from[0]; x <= to[0]; x++ {
 		for y := from[1]; y <= to[1]; y++ {
@@ -234,7 +234,7 @@ func (i *ItemActor) tickBurning(r *world.Region, e *world.Entity, inWater bool) 
 	// BDS's item tick fizzes in lava; the lead heard the same in fire on BDS, which the code read so
 	// far does not show.
 	if (c.lava || c.fire > 0) && !immune {
-		playSound(r, floorPos(at), soundEvent{name: packet.SoundEventFizz, pos: at}, nil)
+		playSound(r, world.BlockAt(at), soundEvent{name: packet.SoundEventFizz, pos: at}, nil)
 	}
 	if !immune && c.burning() {
 		if c.fire > 0 {
@@ -292,7 +292,7 @@ func (i *ItemActor) showBurning(e *world.Entity) {
 // at its middle and the fizz particles from its corner, sized by its width and height.
 func fizzOut(r *world.Region, lo, hi mgl32.Vec3) {
 	mid := lo.Add(hi).Mul(0.5)
-	at := floorPos(mid)
+	at := world.BlockAt(mid)
 	playSound(r, at, soundEvent{name: packet.SoundEventFizz, pos: mid, extra: -1}, nil)
 	size := hi.Sub(lo)
 	width := int32(math.Ceil(float64(size[0])))

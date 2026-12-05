@@ -468,7 +468,7 @@ func (o *Mob) siteOf() (effectSite, bool) {
 	}
 	_, h := o.m.Size()
 	pitch, yaw, _, _ := o.m.Rotation()
-	return effectSite{s: o.s, r: o.entity.Region(), feet: o.entity.Position(), height: h, view: viewOf(pitch, yaw), rng: mobRand{}, source: o.entity}, true
+	return effectSite{s: o.s, r: o.entity.Region(), feet: o.entity.Position(), height: h, view: world.LookVector(yaw, pitch), rng: mobRand{}, source: o.entity}, true
 }
 
 // mobDied runs a death effect's work at a dying mob.

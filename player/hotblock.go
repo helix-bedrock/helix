@@ -98,7 +98,7 @@ func (p *Player) standingOn(r *world.Region) cube.Pos {
 	lo, hi := playerBox(p.entity.Position())
 	y := lo[1] - hotProbe
 	cx, cz := (lo[0]+hi[0])/2, (lo[2]+hi[2])/2
-	best, found, at := float32(0), false, floorPos(feet)
+	best, found, at := float32(0), false, world.BlockAt(feet)
 	yb := hotFloor(y)
 	for x := hotFloor(lo[0]); x <= hotFloor(hi[0]); x++ {
 		for z := hotFloor(lo[2]); z <= hotFloor(hi[2]); z++ {

@@ -29,7 +29,7 @@ func (s *Host) llamaLanded(r *world.Region, l Living, feet mgl32.Vec3, distance 
 		return
 	}
 	if below, ok := r.Block(standingOn(feet), 0); ok && s.reg.Blocks.Name(below) != nameAir {
-		playSound(r, floorPos(feet), s.blockSound(packet.SoundEventStep, feet, below).by(typ), nil)
+		playSound(r, world.BlockAt(feet), s.blockSound(packet.SoundEventStep, feet, below).by(typ), nil)
 	}
 	if distance >= llamaFallHurt && s.fallHurts() {
 		l.TakeDamage(damage, DamageSource{Cause: DamageFall})

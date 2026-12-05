@@ -155,7 +155,7 @@ func (p *Player) sendActorFlags() {
 		return
 	}
 	if r := p.entity.Region(); r != nil {
-		r.Broadcast(p.blockPos(), actorDataAt(p.runtimeID, protocol.EntityMetadata{protocol.EntityDataKeyFlags: p.actorFlags(), protocol.EntityDataKeyFlagsTwo: p.actorFlagsTwo()}, p.entity.Tick()), p.viewer)
+		r.Broadcast(p.eyeBlock(), actorDataAt(p.runtimeID, protocol.EntityMetadata{protocol.EntityDataKeyFlags: p.actorFlags(), protocol.EntityDataKeyFlagsTwo: p.actorFlagsTwo()}, p.entity.Tick()), p.viewer)
 	}
 }
 
@@ -206,8 +206,8 @@ func (p *Player) afterMove(from mgl32.Vec3, collided bool) {
 	}
 	to := p.entity.Position()
 	m := MoveInfo{From: from, To: to, OnGround: collided && to[1] <= from[1] && p.groundUnder(r, to)}
-	feet := vecPos(to.Sub(mgl32.Vec3{0, eyeHeight, 0}))
-	eyes := vecPos(to)
+	feet := world.BlockAt(to.Sub(mgl32.Vec3{0, eyeHeight, 0}))
+	eyes := world.BlockAt(to)
 	m.HeadInWater = p.water(r, eyes)
 	m.InWater = m.HeadInWater || p.water(r, feet)
 	if b, ok := r.Block(feet, 0); ok {
@@ -235,11 +235,6 @@ func (p *Player) water(r *world.Region, pos cube.Pos) bool {
 		}
 	}
 	return false
-}
-
-// vecPos is the block a position is in.
-func vecPos(v mgl32.Vec3) cube.Pos {
-	return cube.Pos{int(math.Floor(float64(v[0]))), int(math.Floor(float64(v[1]))), int(math.Floor(float64(v[2])))}
 }
 
 // vanillaMoveCost is BDS's FoodExhaustionSystem: with the head in water
