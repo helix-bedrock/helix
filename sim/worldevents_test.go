@@ -22,9 +22,11 @@ import (
 // while told to.
 type worldPlugin struct {
 	helix.Plugin
-	mu       sync.Mutex
-	strikes  []strikeHeard
-	skips    [][2]int32
+	mu      sync.Mutex
+	strikes []strikeHeard
+	skips   [][2]int32
+	// skipped is when each skip was heard.
+	skipped  []time.Time
 	weathers []weatherHeard
 	// refuse* refuse each kind; moveTo moves strikes there; skipBy shortens skips to it.
 	refuseStrike, refuseSkip, refuseRain, refuseThunder atomic.Bool
@@ -65,6 +67,7 @@ func (wp *worldPlugin) Setup(s *helix.Setup) error {
 	if err := player.OnTimeSkip(s.Player, func(e *player.TimeSkipEvent) {
 		wp.mu.Lock()
 		wp.skips = append(wp.skips, [2]int32{e.From, e.Skip})
+		wp.skipped = append(wp.skipped, time.Now())
 		wp.mu.Unlock()
 		if wp.refuseSkip.Load() {
 			e.Cancel()
@@ -287,9 +290,13 @@ func TestWorldEvents(t *testing.T) {
 	eventually(t, "the second skip heard", func() bool { return skips() == 2 })
 	eventually(t, "awake again", func() bool { return !sleeping() })
 	var from int32
-	wp.heard(func() { from = wp.skips[1][0] })
-	if now := clock(); now < from+1000 || now > from+1000+100 {
-		t.Errorf("skipped from %d by 1000, it is %d", from, now)
+	var heard time.Time
+	wp.heard(func() { from, heard = wp.skips[1][0], wp.skipped[1] })
+	// The clock runs on while the test looks: a tick each 50ms since the skip, and some to
+	// spare for a slow machine catching up.
+	now := clock()
+	if late := int32(time.Since(heard)/(50*time.Millisecond)) + 40; now < from+1000 || now > from+1000+late {
+		t.Errorf("skipped from %d by 1000, it is %d, %d ticks at most after", from, now, late)
 	}
 	if q := wth.Query(); q != weather.Clear {
 		t.Errorf("the clearing let through, the weather is %v", q)
