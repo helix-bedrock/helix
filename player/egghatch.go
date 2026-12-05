@@ -156,10 +156,9 @@ func (t *Projectile) hatch(r *world.Region, pos mgl32.Vec3) {
 	}
 	for range n {
 		o, ok := t.s.newMob(h.Definition, pos, t.rot.Yaw, method, "")
-		if !ok {
+		if !ok || !o.spawn(r, SpawnHatch) {
 			continue
 		}
-		o.add(r.Dimension())
 		for _, e := range h.OnSpawn {
 			if t.property(e.Property) == e.Value {
 				o.m.RunEvent(e.Name)

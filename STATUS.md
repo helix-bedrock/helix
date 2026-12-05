@@ -274,6 +274,14 @@ commits.
   leaves; a mob's `Position`, `Dimension`, `MaxHealth`, `SetHealth`, `Kill`, `Remove`, `NameTag`,
   `SetNameTag`, `SetNameTagAlwaysShown`, `Persistent`, `SetPersistent`, `Baby`, `Target`,
   `SetTarget` and `Teleport` read and change it (`sim/mobevents_test.go`).
+- **Mob spawns (tested with bots, not in game):** `OnMobSpawn` hears a mob about to enter the
+  world and why (`SpawnReason`: the world's spawning, a spawner, a spawn egg, breeding, a hatched
+  egg, a beehive, a built golem, a bucket, a jockey's rider, a structure, a transformation, a
+  shrieker's warden, a definition's summons, a slime's split, Oozing or Infested, /summon). The
+  mob's definition has run when it fires, so the listener sees it as it spawns (a calf, its
+  health) and may set it up or refuse it: a refused spawn egg is kept, a refused golem leaves its
+  blocks, a refused transformation leaves the mob as it was. `SpawnMob`, `SpawnMobEvent` and a
+  saved mob loading with its chunk fire none (`sim/mobspawn_test.go`).
 - **Inventory:** items are loaded from and saved in BDS's format. Pick block works as BDS does (not yet tested in game; a block's data on the item is not built). Every inventory change the client
   asks for is checked as BDS checks it (stack network IDs, counts, stack sizes, armour slots and
   offhand items as BDS lists them, creative-only destroy and creative items) before it happens.

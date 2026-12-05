@@ -270,7 +270,7 @@ func (s *Host) spawnBucketMob(r *world.Region, b mobBucket, held ItemStack, pos 
 			return
 		}
 		o.m.Restore(restoreBucketData(held.Tag))
-		o.add(r.Dimension())
+		o.spawn(r, SpawnBucket)
 		return
 	}
 	method := definition.InitSpawned
@@ -278,7 +278,7 @@ func (s *Host) spawnBucketMob(r *world.Region, b mobBucket, held ItemStack, pos 
 		method = definition.InitEvent
 	}
 	if o, ok := s.newMob(b.mob, at, 0, method, b.event); ok {
-		o.add(r.Dimension())
+		o.spawn(r, SpawnBucket)
 	}
 }
 

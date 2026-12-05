@@ -302,7 +302,9 @@ func (h *Beehive) revive(r *world.Region, pos cube.Pos, b *hiveOccupant, face in
 		o = n
 	}
 	o.m.SetHomeAt(behavior.Pos{X: int32(pos[0]), Y: int32(pos[1]), Z: int32(pos[2])}, int(h.s.dimensionID(r.Dimension()))) //nolint:gosec // block coordinates fit int32
-	o.add(r.Dimension())
+	if !o.spawn(r, SpawnBeehive) {
+		return nil
+	}
 	return o
 }
 

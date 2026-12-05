@@ -426,7 +426,7 @@ func oozingDied(p *Player, _ int32) {
 func (at effectSite) ooze() {
 	from := at.feet.Add(mgl32.Vec3{0, oozingLift, 0})
 	for range oozingSlimes {
-		if m, ok := at.s.SpawnMob(at.r.Dimension(), nameSlime, from, at.rng.Float32()*360); ok {
+		if m, ok := at.s.spawnMobFor(at.r, nameSlime, from, at.rng.Float32()*360, SpawnEffect); ok {
 			m.m.RunEvent(oozingEvent)
 		}
 	}
@@ -450,7 +450,7 @@ func (at effectSite) infest() {
 	for range n {
 		yaw := at.rng.Float32() * 360
 		turn := float64(at.rng.Float32())*math.Pi - math.Pi/2
-		m, ok := at.s.SpawnMob(at.r.Dimension(), nameSilverfish, from, yaw)
+		m, ok := at.s.spawnMobFor(at.r, nameSilverfish, from, yaw, SpawnEffect)
 		if !ok {
 			continue
 		}

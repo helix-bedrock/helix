@@ -307,19 +307,20 @@ func (w *spawnWorld) NewMob(identifier string, pos path.Vec3, surface bool) spaw
 	}
 	o.surface, o.naturalSpawn = surface, true
 	o.m.Ready(w.r)
-	return &spawnedMob{o: o, d: w.d}
+	return &spawnedMob{o: o, r: w.r}
 }
 
-// spawnedMob is a mob the spawner made, not in the world until Add.
+// spawnedMob is a mob the spawner made, not in the world until Add. A MobSpawnEvent listener
+// refusing it leaves it out, though the spawner has counted it for the cycle.
 type spawnedMob struct {
 	o *Mob
-	d *world.Dimension
+	r *world.Region
 }
 
 func (m *spawnedMob) Box() path.Box      { return m.o.m.Box() }
 func (m *spawnedMob) Pos() path.Vec3     { return m.o.m.Pos() }
 func (m *spawnedMob) SetPos(p path.Vec3) { m.o.m.SetPos(p) }
 func (m *spawnedMob) FireImmune() bool   { return m.o.m.Flags().Has(behavior.FlagFireImmune) }
-func (m *spawnedMob) Add()               { m.o.add(m.d) }
+func (m *spawnedMob) Add()               { m.o.spawn(m.r, SpawnNatural) }
 func (m *spawnedMob) Event(name string)  { m.o.m.RunEvent(name) }
 func (m *spawnedMob) Persist()           { m.o.m.SetPersistent() }

@@ -690,7 +690,9 @@ func (s *Host) summonWarden(r *world.Region, pos cube.Pos) bool {
 				return false
 			}
 			o.m.Ready(r)
-			o.add(r.Dimension())
+			if !o.spawn(r, SpawnWarden) {
+				return false
+			}
 			playSound(r, at, soundEvent{name: packet.SoundEventWardenSlightlyAngry, pos: feet, extra: -1}, nil)
 			return true
 		}

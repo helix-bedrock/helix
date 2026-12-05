@@ -6,6 +6,7 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/behavior"
+	"github.com/helix-bedrock/entity/definition"
 	"github.com/helix-bedrock/helix/mob"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
@@ -107,14 +108,25 @@ func (s *Host) loadFang(r *world.Region, at mcdb.ChunkPos, saved chunk.Entity) b
 func (s *Host) CanSummon(typ string) bool { return typ == nameEvokerFang || s.CanSpawnMob(typ) }
 
 // Summon adds what /summon names at pos, with event run in place of minecraft:entity_spawned when
-// it is not empty (a fang has no events). False for a type it cannot make. Runs: anywhere.
+// it is not empty (a fang has no events). A mob is /summon's: its MobSpawnEvent (SpawnCommand)
+// fires on the region of its chunk once Summon has returned. False for a type it cannot make.
+// Runs: anywhere.
 func (s *Host) Summon(d *world.Dimension, typ string, pos mgl32.Vec3, yaw float32, event string) bool {
 	if typ == nameEvokerFang {
 		s.SpawnEvokerFang(d, pos, behavior.NoID, 0)
 		return true
 	}
-	_, ok := s.SpawnMobEvent(d, typ, pos, yaw, event)
-	return ok
+	method := definition.InitSpawned
+	if event != "" {
+		method = definition.InitEvent
+	}
+	o, ok := s.newMob(typ, pos, yaw, method, event)
+	if !ok {
+		return false
+	}
+	at := world.BlockAt(pos)
+	d.RunAt(chunkPosOf(at[0], at[2]), func(r *world.Region) { o.spawn(r, SpawnCommand) })
+	return true
 }
 
 func (f *EvokerFang) spawnPackets(e *world.Entity) []packet.Packet {
@@ -268,7 +280,9 @@ func (m *Mob) Summon(o *mob.Mob, s behavior.Summon) {
 		return
 	}
 	c.m.SetOwner(o.ID())
-	c.add(r.Dimension())
+	if !c.spawn(r, SpawnSummoned) {
+		return
+	}
 	c.m.SetLifespan(s.Lifespan)
 	m.s.postMobGameEvent(r, place, mglVec(o.Pos()), c)
 }

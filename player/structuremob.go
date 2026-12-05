@@ -31,7 +31,9 @@ func vanillaStructureMob(s *Host, r *world.Region, m world.GeneratedMob) *Mob {
 	if m.Persistent {
 		o.m.SetPersistent()
 	}
-	o.add(r.Dimension())
+	if !o.spawn(r, SpawnStructure) {
+		return nil
+	}
 	return o
 }
 

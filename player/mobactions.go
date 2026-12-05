@@ -131,7 +131,14 @@ func (m *Mob) SpawnEntity(o *mob.Mob, typ, event, method string) *mob.Mob {
 	if !ok {
 		return nil
 	}
-	c.add(r.Dimension())
+	reason := SpawnSummoned
+	if o.Dead() {
+		// Only a slime or a magma cube spawns as it dies: its split.
+		reason = SpawnSplit
+	}
+	if !c.spawn(r, reason) {
+		return nil
+	}
 	return c.m
 }
 

@@ -43,9 +43,6 @@ func (m *Mob) Transform(_ *mob.Mob, c state.TransformationConfig) {
 	}
 	at := m.entity.Position()
 	pitch, yaw, _, _ := m.m.Rotation()
-	if c.DropEquipment {
-		m.dropAllEquipment(at)
-	}
 	into, event := splitSpawnEvent(c.Into)
 	if to, ok := legacyEntityName(into); ok {
 		into = to
@@ -55,8 +52,11 @@ func (m *Mob) Transform(_ *mob.Mob, c state.TransformationConfig) {
 		method = definition.InitEvent
 	}
 	n, ok := m.s.newMob(into, at, yaw, method, event)
-	if !ok {
+	if !ok || !n.spawnAllowed(r, SpawnTransformed) {
 		return
+	}
+	if c.DropEquipment {
+		m.dropAllEquipment(at)
 	}
 	n.m.SetRotation(yaw, pitch)
 	n.m.SetInitOther(m.m.Snapshot())

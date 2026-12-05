@@ -160,7 +160,6 @@ func (m *Mob) SpawnRider(v *mob.Mob, typ, event string) *mob.Mob {
 	if r == nil {
 		return nil
 	}
-	d := r.Dimension()
 	method := definition.InitSpawned
 	if event != "" {
 		method = definition.InitEvent
@@ -172,7 +171,9 @@ func (m *Mob) SpawnRider(v *mob.Mob, typ, event string) *mob.Mob {
 	// Its components are read now, as the spawner's mobs are, so the vehicle's seats can
 	// test its families when it gets on.
 	o.m.Ready(r)
-	o.add(d)
+	if !o.spawn(r, SpawnJockey) {
+		return nil
+	}
 	return o.m
 }
 

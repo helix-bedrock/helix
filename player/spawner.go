@@ -272,12 +272,13 @@ func (m *MobSpawner) spawnAt(r *world.Region, pos cube.Pos, at mgl32.Vec3) bool 
 	if !spawn.CheckSpawnRules(&rs.w, &rs.lv, &rs.rnd, spawnerType(m.entity), sm) {
 		return false
 	}
-	sm.Add()
-	if o, ok := sm.(*spawnedMob); ok {
-		w, h := o.o.m.Size()
-		data := int32(math.Ceil(float64(w))) + int32(math.Ceil(float64(h)))<<8
-		levelEvent(r, pos, blockVec(pos), packet.LevelEventParticlesMobBlockSpawn, data)
+	o, ok := sm.(*spawnedMob)
+	if !ok || !o.o.spawn(r, SpawnSpawner) {
+		return false
 	}
+	w, h := o.o.m.Size()
+	data := int32(math.Ceil(float64(w))) + int32(math.Ceil(float64(h)))<<8
+	levelEvent(r, pos, blockVec(pos), packet.LevelEventParticlesMobBlockSpawn, data)
 	return true
 }
 
@@ -342,7 +343,9 @@ func (p *Player) useSpawnEgg(r *world.Region, clicked cube.Pos, face int32, held
 	if name := held.CustomName(); name != "" {
 		o.m.SetNameTag(name)
 	}
-	o.add(r.Dimension())
+	if !o.spawn(r, SpawnEgg) {
+		return false
+	}
 	p.useUpHeld()
 	return true
 }

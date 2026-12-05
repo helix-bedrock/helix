@@ -92,7 +92,7 @@ func (s *Host) hatchEggs(r *world.Region, pos cube.Pos, block uint32) {
 		baby.m.SetPersistent()
 		home := behavior.Pos{X: int32(pos[0]), Y: int32(pos[1]), Z: int32(pos[2])} //nolint:gosec // block positions fit
 		baby.m.SetHomeAt(home, int(s.dimensionID(r.Dimension())))
-		baby.add(r.Dimension())
+		baby.spawn(r, SpawnHatch)
 	}
 	if r.SetBlock(pos, 0, s.reg.Blocks.Air()) {
 		r.UpdateNeighbours(pos)

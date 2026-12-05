@@ -63,7 +63,7 @@ func (s *Host) buildGolem(r *world.Region, head cube.Pos) {
 		}
 		pos := mgl32.Vec3{float32(feet[0]) + 0.5, float32(feet[1]), float32(feet[2]) + 0.5}
 		o, ok := s.newMob(typeIronGolem, pos, 0, definition.InitEvent, eventFromPlayer)
-		if !ok {
+		if !ok || !o.spawnAllowed(r, SpawnBuilt) {
 			return
 		}
 		for _, p := range [5]cube.Pos{head, a, body, b, feet} {
@@ -78,7 +78,7 @@ func (s *Host) buildGolem(r *world.Region, head cube.Pos) {
 func (s *Host) buildSnowGolem(r *world.Region, head, body, feet cube.Pos) {
 	pos := mgl32.Vec3{float32(feet[0]) + 0.5, float32(feet[1]) + snowGolemLift, float32(feet[2]) + 0.5}
 	o, ok := s.newMob(typeSnowGolem, pos, 0, definition.InitSpawned, "")
-	if !ok {
+	if !ok || !o.spawnAllowed(r, SpawnBuilt) {
 		return
 	}
 	for _, p := range [3]cube.Pos{head, body, feet} {
