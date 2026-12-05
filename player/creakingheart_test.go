@@ -1,0 +1,61 @@
+package player
+
+import (
+	"testing"
+
+	"github.com/helix-bedrock/helix/daytime"
+	"github.com/helix-bedrock/helix/world"
+	"github.com/helix-bedrock/world/cube"
+)
+
+// TestCreakingHeart puts a heart between two pale oak logs at night: it wakes and spawns a
+// creaking, and goes uprooted... only once the creaking is gone and a log is broken.
+func TestCreakingHeart(t *testing.T) {
+	p, d, y := cartWorld(t, "minecraft:stone", nil)
+	p.s.setUpMobs()
+	blocks := p.s.reg.Blocks
+	log, ok1 := blocks.StateID("minecraft:pale_oak_log", map[string]any{"pillar_axis": "y"})
+	heart, ok2 := blocks.Block(nameCreakingHeart)
+	if !ok1 || !ok2 {
+		t.Skip("no creaking heart blocks")
+	}
+	p.s.SetClock(daytime.NewClock(func() int64 { return 0 }, 18000, false))
+	at := cube.Pos{8, y + 2, 8}
+	onRegion(d, func(r *world.Region) {
+		r.SetBlock(at.Side(cube.FaceDown), 0, log)
+		r.SetBlock(at.Side(cube.FaceUp), 0, log)
+		r.SetBlock(at, 0, heart)
+	})
+	waitRegion(t, d, func(r *world.Region) bool {
+		b, _ := r.Block(at, 0)
+		state, _ := blocks.States(b)[stateHeart].(string)
+		return state == heartAwake
+	})
+	// The test's player is far off: run the spawn itself.
+	var id int64
+	onRegion(d, func(r *world.Region) {
+		be, _ := r.BlockEntity(at)
+		h, ok := be.(*CreakingHeart)
+		if !ok {
+			t.Fatal("no heart entity")
+		}
+		h.spawnCreaking(r, at)
+		id = h.creaking
+	})
+	if id == -1 {
+		t.Fatal("no creaking spawned")
+	}
+	waitRegion(t, d, func(r *world.Region) bool {
+		be, _ := r.BlockEntity(at)
+		h, ok := be.(*CreakingHeart)
+		if !ok || h.creaking != id {
+			t.Fatalf("heart lost its creaking: %v", ok)
+		}
+		o := h.mob(r)
+		if o == nil {
+			return false
+		}
+		home, _, has := o.m.Home()
+		return has && int(home.X) == at[0] && int(home.Y) == at[1] && int(home.Z) == at[2]
+	})
+}

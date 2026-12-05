@@ -257,9 +257,14 @@ func (h *CreakingHeart) spawn(r *world.Region, pos cube.Pos) {
 	if on, ok := s.GameRule("domobspawning"); ok && !on {
 		return
 	}
-	if !h.playerNear(r, pos) {
-		return
+	if h.playerNear(r, pos) {
+		h.spawnCreaking(r, pos)
 	}
+}
+
+// spawnCreaking tries a few spots around the heart for its creaking.
+func (h *CreakingHeart) spawnCreaking(r *world.Region, pos cube.Pos) {
+	s := h.s
 	for range heartSpawnTries {
 		x := pos[0] + rand.IntN(2*heartSpawnSpread+1) - heartSpawnSpread //nolint:gosec // gameplay randomness
 		z := pos[2] + rand.IntN(2*heartSpawnSpread+1) - heartSpawnSpread //nolint:gosec // gameplay randomness
