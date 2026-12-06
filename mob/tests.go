@@ -115,7 +115,11 @@ func (t tester) more(test *definition.Test, a behavior.Actor, m *Mob, s *Snapsho
 		return definition.CompareBool(op, owns, rawBool(test.Value)), true
 	case "has_damaged_equipment":
 		return definition.CompareBool(op, t.damagedEquipment(test, mobEquip(m, s)), true), true
-	case "is_riding_self", "is_vehicle_family", "is_controlling_passenger_family", "in_caravan", "is_leashed_to",
+	case "is_riding_self":
+		// The subject rides the mob running the filter.
+		rides := t.self != nil && a.Vehicle() != behavior.NoID && a.Vehicle() == t.self.ID()
+		return definition.CompareBool(op, rides, rawBool(test.Value)), true
+	case "is_vehicle_family", "is_controlling_passenger_family", "in_caravan", "is_leashed_to",
 		"has_nametag", "is_avoiding_mobs",
 		"has_same_equipment_in_slot_as", "has_trade_supply":
 		// Nothing a mob or player can have yet: riding, leashes, owners, effects, name tags,
