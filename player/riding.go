@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix/mob"
 	"github.com/helix-bedrock/helix/registry"
 	"github.com/helix-bedrock/helix/ride"
 	"github.com/helix-bedrock/helix/world"
@@ -130,6 +131,13 @@ func letOffAll(v vehicle) {
 	for i := len(all) - 1; i >= 0; i-- {
 		if p, ok := all[i].(*Player); ok {
 			letOff(v, p)
+			continue
+		}
+		// A mob a boat or minecart pulled in gets off where it sits.
+		if rm, ok := all[i].(*mob.Mob); ok {
+			if _, isMob := v.(*Mob); !isMob {
+				rm.StopRiding()
+			}
 		}
 	}
 }

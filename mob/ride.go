@@ -439,6 +439,34 @@ func (m *Mob) startRidingPlayer(player behavior.ID) bool {
 // outside the think phase.
 func (m *Mob) RidePlayer(player behavior.ID) bool { return m.startRidingPlayer(player) }
 
+// RideVehicle marks the mob as riding a vehicle the engine keeps itself, a boat or a
+// minecart that pulled it in. The engine has already given it a seat, and places it each
+// tick with SeatedAt. Runs: the region's goroutine, outside the think phase.
+func (m *Mob) RideVehicle(id behavior.ID) bool {
+	if m.ride.vehicle != behavior.NoID || m.Dead() {
+		return false
+	}
+	m.ride.vehicle, m.ride.onPlayer = id, false
+	m.SetFlag(flagRiding, true)
+	m.body.Vel = behavior.Vec3{}
+	m.body.FallDistance = 0
+	if m.nv != nil {
+		nm := m.navMob()
+		m.nv.Stop(&nm)
+	}
+	return true
+}
+
+// SeatedAt puts a mob that rides an engine vehicle in its seat at pos. Runs: the region's
+// goroutine, outside the think phase.
+func (m *Mob) SeatedAt(pos behavior.Vec3) {
+	m.body.PrevPos = m.body.Pos
+	m.body.Pos = pos
+	m.body.Box = boxAt(pos, m.body.Width, m.body.Height)
+	m.body.Vel = behavior.Vec3{}
+	m.body.FallDistance = 0
+}
+
 // StopRiding takes the mob off what it rides, where it is. Runs: the region's goroutine,
 // outside the think phase.
 func (m *Mob) StopRiding() { m.stopRiding(false) }

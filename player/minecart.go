@@ -308,6 +308,8 @@ func (m *Minecart) tick(e *world.Entity) {
 		return
 	}
 	m.settleRiders()
+	lo, hi := cartBox(e.Position())
+	m.s.carryMobs(m, lo, hi, 0)
 	m.dropGoneViewers(r)
 	start := e.Position()
 	m.preTick(e)
