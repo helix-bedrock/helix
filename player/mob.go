@@ -339,6 +339,7 @@ func (m *Mob) apply(e *world.Entity) {
 		return
 	}
 	m.m.Apply()
+	m.elderCurse(e.Region())
 	m.syncHands()
 	m.syncAttrs()
 	m.syncProperties()
@@ -478,6 +479,7 @@ func (m *Mob) hurtWith(amount float32, by behavior.ID, cause DamageCause, ignore
 	if r == nil || m.gone {
 		return 0
 	}
+	m.spikes(r, by, cause)
 	tick := uint64(max(r.CurrentTick(), 0)) //nolint:gosec // clamped
 	var dealt float32
 	m.absorbed = 0

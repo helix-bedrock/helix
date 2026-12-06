@@ -731,6 +731,7 @@ func (m *Mob) move() (remove bool) {
 	m.noAITick = m.flags.Has(FlagNoAI)
 	m.squidPreStep()
 	m.fishPreStep()
+	m.guardianPreStep()
 	m.stillTick = m.ridingStill()
 	if !m.stillTick {
 		m.physicsTick()

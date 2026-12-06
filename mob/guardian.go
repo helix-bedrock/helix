@@ -46,3 +46,40 @@ func (m *Mob) EntityEvent(id int) { m.do(op{kind: opActorEvent, n: int32(id)}) }
 // ResetAttack implements behavior.GuardianAttacker. Helix keeps no attack timer of its own;
 // the beam the client draws follows the target, which the goal clears.
 func (m *Mob) ResetAttack() {}
+
+// A guardian out of water, as BDS's guardian step before its AI.
+const (
+	// guardianFlopUp is the share of its jump a guardian on dry ground throws itself up by,
+	// guardianFlopSide how far sideways at most.
+	guardianFlopUp   = 0.5
+	guardianFlopSide = 0.4
+)
+
+// isGuardian reports a guardian or an elder guardian.
+func (m *Mob) isGuardian() bool {
+	return m.typ == "minecraft:guardian" || m.typ == typeElderGuardian
+}
+
+// guardianPreStep is a guardian's step before its AI: with a target its body turns to where
+// its head looks; with none, on the ground and out of water, it flops up and to a random
+// side, facing a random way.
+func (m *Mob) guardianPreStep() {
+	if !m.isGuardian() || m.v.r == nil || m.Dead() {
+		return
+	}
+	if m.target != behavior.NoID {
+		m.yaw = m.headYaw
+		return
+	}
+	b := &m.body
+	if !b.OnGround || b.WasInWater {
+		return
+	}
+	r := m.v.rnd
+	b.Vel.Y += b.JumpMultiplier(physWorld{&m.v}) * guardianFlopUp
+	b.Vel.X += (r.NextFloat()*2 - 1) * guardianFlopSide
+	b.Vel.Z += (r.NextFloat()*2 - 1) * guardianFlopSide
+	m.yaw = r.NextFloat() * flopTurn
+	m.PlaySoundAt(flopSound, m.Pos())
+	b.OnGround = false
+}
