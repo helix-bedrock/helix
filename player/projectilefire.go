@@ -17,7 +17,8 @@ var burningProjectiles = map[string]bool{
 }
 
 // hitFire is the fire part of a hit (catch_fire): the entity hit is set alight, or fire is lit
-// in the air against the block face hit. A creative player and a fire immune mob stay unlit;
+// in the air against the block face hit. A creative player, a player whose shield stops
+// the hit and a fire immune mob stay unlit;
 // a mob's projectile lights no block while mobs may not change blocks, where its definition
 // says griefing counts.
 func (t *Projectile) hitFire(r *world.Region, hit projectileHit, kind projectileHitKind) {
@@ -30,7 +31,10 @@ func (t *Projectile) hitFire(r *world.Region, hit projectileHit, kind projectile
 		case hit.mob != nil:
 			hit.mob.SetOnFire(projectileFireSeconds)
 		case hit.player != nil && !hit.player.creative():
-			hit.player.SetOnFire(projectileFireSeconds)
+			// A shield that stops the hit stops the fire with it.
+			if from := hit.pos.Sub(t.vel); !hit.player.blocksFrom(causeProjectile, &from) {
+				hit.player.SetOnFire(projectileFireSeconds)
+			}
 		}
 		return
 	}
