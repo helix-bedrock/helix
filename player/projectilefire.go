@@ -1,0 +1,52 @@
+package player
+
+import (
+	"github.com/helix-bedrock/world/cube"
+
+	"github.com/helix-bedrock/helix/world"
+)
+
+// projectileFireSeconds is how long a burning projectile's hit leaves its target on fire.
+const projectileFireSeconds = 5
+
+// burningProjectiles are the fireballs that burn all the way: each tick they light themselves
+// for a second, so they show flames and their hit sets fire.
+var burningProjectiles = map[string]bool{
+	"minecraft:small_fireball": true,
+	"minecraft:fireball":       true,
+}
+
+// hitFire is the fire part of a hit (catch_fire): the entity hit is set alight, or fire is lit
+// in the air against the block face hit. A creative player and a fire immune mob stay unlit;
+// a mob's projectile lights no block while mobs may not change blocks, where its definition
+// says griefing counts.
+func (t *Projectile) hitFire(r *world.Region, hit projectileHit, kind projectileHitKind) {
+	burning := burningProjectiles[t.spec.ID] && t.spec.ImpactFire
+	if !t.spec.CatchFire && !burning {
+		return
+	}
+	if kind == projectileHitEntity {
+		switch {
+		case hit.mob != nil:
+			hit.mob.SetOnFire(projectileFireSeconds)
+		case hit.player != nil && !hit.player.creative():
+			hit.player.SetOnFire(projectileFireSeconds)
+		}
+		return
+	}
+	if !t.spec.CatchFire || (t.shooter != nil && t.spec.FireGriefing && !t.s.level.MobGriefing) {
+		return
+	}
+	n := hit.normal
+	pos := hit.block.Add(cube.Pos{int(n[0]), int(n[1]), int(n[2])})
+	blocks := t.s.reg.Blocks
+	if b, ok := r.Block(pos, 0); !ok || b != blocks.Air() || pos == hit.block {
+		return
+	}
+	if !t.s.igniteAllowed(r, pos, IgniteProjectile, hit.block, nil) {
+		return
+	}
+	if fire, ok := blocks.Block(nameFire); ok && r.SetBlock(pos, 0, fire) {
+		r.UpdateNeighbours(pos)
+	}
+}

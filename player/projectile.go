@@ -164,6 +164,10 @@ type ProjectileSpec struct {
 	SplashPotion bool
 	SplashRange  float32
 	Cloud        *CloudSpec
+	// CatchFire is the fire a hit sets (on_hit catch_fire), FireGriefing whether its block fire
+	// counts as a mob changing blocks; ImpactFire is impact_damage's catch_fire: a burning
+	// projectile's hit sets its target alight.
+	CatchFire, FireGriefing, ImpactFire bool
 	// DouseFire puts fires out where a water potion hits a block (douse_fire).
 	DouseFire bool
 	// GrantXP leaves experience worth XPMin up to XPMax less one where it hits (grant_xp).
@@ -271,7 +275,11 @@ type projectileComponent struct {
 			Ceil            bool    `json:"ceil_pre_critical_damage"`
 			Knockback       bool    `json:"knockback"`
 			Destroy         bool    `json:"destroy_on_hit"`
+			CatchFire       bool    `json:"catch_fire"`
 		} `json:"impact_damage"`
+		CatchFire *struct {
+			Griefing bool `json:"fire_affected_by_griefing"`
+		} `json:"catch_fire"`
 		Remove *struct{} `json:"remove_on_hit"`
 		Stick  *struct {
 			ShakeTime float32 `json:"shake_time"`
@@ -404,6 +412,10 @@ func parseProjectileSpec(id, group string, definition []byte) (ProjectileSpec, e
 	if i := c.OnHit.Impact; i != nil {
 		s.DamageMin, s.DamageMax, s.PowerMultiplier = i.Damage.Min, i.Damage.Max, i.PowerMultiplier
 		s.DamageOnly, s.CeilDamage, s.Knockback, s.DestroyOnHit = i.Filter, i.Ceil, i.Knockback, i.Destroy
+		s.ImpactFire = i.CatchFire
+	}
+	if f := c.OnHit.CatchFire; f != nil {
+		s.CatchFire, s.FireGriefing = true, f.Griefing
 	}
 	if st := c.OnHit.Stick; st != nil {
 		s.Stick, s.ShakeTicks = true, int32(st.ShakeTime*ticksPerShakeSecond)
@@ -644,6 +656,9 @@ func (t *Projectile) flags() int64 {
 	}
 	if t.trident != nil && t.trident.returning {
 		f |= 1 << protocol.EntityDataFlagReturnTrident
+	}
+	if burningProjectiles[t.spec.ID] {
+		f |= 1 << protocol.EntityDataFlagOnFire
 	}
 	if t.spec.ID == nameLingeringPotion {
 		f |= 1 << protocol.EntityDataFlagLingering
@@ -1068,6 +1083,7 @@ func (t *Projectile) apply(r *world.Region, e *world.Entity, hit projectileHit, 
 		default:
 			t.hitPlayer(hit.player)
 		}
+		t.hitFire(r, hit, kind)
 		t.arrowEffects(e, hit)
 		// BDS's Piercing (gives the arrow the level and level + 1 hits): it flies
 		// on through the entity.
@@ -1081,6 +1097,7 @@ func (t *Projectile) apply(r *world.Region, e *world.Entity, hit projectileHit, 
 		}
 	} else {
 		t.s.HitTarget(r, hit.block, hit.pos, t.spec.Stick)
+		t.hitFire(r, hit, kind)
 		if f := t.s.farm; f != nil {
 			f.ProjectileHitDripleaf(r, hit.block)
 			f.ProjectileHitChorus(r, hit.block, t.s.level.ProjectilesCanBreakBlocks)

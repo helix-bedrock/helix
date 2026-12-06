@@ -22,6 +22,8 @@ const (
 	IgniteFlintAndSteel
 	// IgniteLightning is lightning's fire, where it struck and around it.
 	IgniteLightning
+	// IgniteProjectile is a burning projectile's fire against the block at Source that it hit.
+	IgniteProjectile
 )
 
 // BlockIgniteEvent is a block about to catch fire: fire about to be lit in the air there, or
