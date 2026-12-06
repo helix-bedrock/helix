@@ -58,8 +58,11 @@ type FallingBlock struct {
 	noDrop bool
 	gone   bool
 	// next is the move its think step worked out.
-	next  thought
-	saved map[string]any
+	next thought
+	// inWeb says the block is in a cobweb, which slows its next move; stopAfter that the
+	// move worked out stops it.
+	inWeb, stopAfter bool
+	saved            map[string]any
 	// moves is what those who see it were last told of its movement.
 	moves actorMoves
 	// fallen is how far it has fallen, as an actor's fall distance.
@@ -198,6 +201,7 @@ func (f *FallingBlock) tick(e *world.Entity) {
 	onGround := f.move(r, e)
 	f.vel = f.vel.Mul(fallingDrag)
 	pos := e.Position()
+	f.inWeb = f.touchesWeb(r, pos)
 	if dy := pos[1] - fromY; dy < 0 {
 		f.fallen -= dy
 	}
@@ -243,8 +247,44 @@ func (f *FallingBlock) think(e *world.Entity) {
 		return
 	}
 	f.vel[1] -= fallingGravity
+	if f.inWeb {
+		// A cobweb scales the move and stops the block after it, as it does a mob.
+		step := mgl32.Vec3{f.vel[0] * webSlowSide, f.vel[1] * webSlowDown, f.vel[2] * webSlowSide}
+		pos, hitY := f.s.clipSteps(r, e.Position(), fallingHalf, &step)
+		f.next = thought{pos: pos, hitY: hitY, ok: true}
+		f.stopAfter = true
+		return
+	}
 	pos, hitY := f.s.clipSteps(r, e.Position(), fallingHalf, &f.vel)
 	f.next = thought{pos: pos, hitY: hitY, ok: true}
+}
+
+// The cobweb's slowdown of what is inside it, per axis, and how far the box is shrunk
+// before the blocks it is in are looked up (mob/body.go has the same for mobs).
+const (
+	webSlowSide  = 0.25
+	webSlowDown  = 0.05
+	webBoxShrink = 0.001
+)
+
+// touchesWeb reports that the falling block's box at pos is in a cobweb.
+func (f *FallingBlock) touchesWeb(r *world.Region, pos mgl32.Vec3) bool {
+	web, ok := f.s.reg.Blocks.Block(nameCobweb)
+	if !ok {
+		return false
+	}
+	h := float32(fallingHalf - webBoxShrink)
+	lo, hi := world.BlockAt(pos.Sub(mgl32.Vec3{h, h, h})), world.BlockAt(pos.Add(mgl32.Vec3{h, h, h}))
+	for x := lo[0]; x <= hi[0]; x++ {
+		for y := lo[1]; y <= hi[1]; y++ {
+			for z := lo[2]; z <= hi[2]; z++ {
+				if b, ok := r.Block(cube.Pos{x, y, z}, 0); ok && b == web {
+					return true
+				}
+			}
+		}
+	}
+	return false
 }
 
 func (f *FallingBlock) move(_ *world.Region, e *world.Entity) bool {
@@ -256,6 +296,9 @@ func (f *FallingBlock) move(_ *world.Region, e *world.Entity) bool {
 	onGround := hitY && f.vel[1] < 0
 	if hitY {
 		f.vel[1] = 0
+	}
+	if f.stopAfter {
+		f.stopAfter, f.vel = false, mgl32.Vec3{}
 	}
 	if !e.Apply(world.Movement{Pos: pos, Rot: e.Rotation(), OnGround: onGround, Tick: e.Tick()}) {
 		f.vel = mgl32.Vec3{}
