@@ -133,10 +133,9 @@ func (p *Player) useItemOn(clicked cube.Pos, face int32, click mgl32.Vec3, first
 			return false
 		}
 	}
-	// A player sneaking with something in hand uses the item, not the block, except a hoe:
-	// BDS lets an item tagged minecraft:is_hoe use the
-	// block while sneaking, so it tills.
-	if (held.Empty() || !p.Moving(MoveSneaking) || p.holdsHoe(held)) && p.lastUse != useItem {
+	// A player sneaking with something in hand uses the item, not the block, unless the
+	// item is one that works on blocks (usesBlockSneaking).
+	if (held.Empty() || !p.Moving(MoveSneaking) || p.usesBlockSneaking(held)) && p.lastUse != useItem {
 		u := &BlockUse{Player: p, Pos: clicked, Block: target, Face: face, ClickPos: click, Item: held}
 		if g.sys.UseBlock(u) {
 			if p.lastUse == useNothing {
@@ -158,6 +157,13 @@ func (p *Player) useItemOn(clicked cube.Pos, face int32, click mgl32.Vec3, first
 		p.lastUse = useItem
 	}
 	return true
+}
+
+// usesBlockSneaking reports whether held still uses the clicked block while the player
+// sneaks, as BDS has it: an item tagged as an axe or a hoe, shears and honeycomb. So a
+// sneaking player still strips a log, tills dirt, shears a hive and waxes copper.
+func (p *Player) usesBlockSneaking(held ItemStack) bool {
+	return held.Name == nameShears || held.Name == nameHoneycomb || p.s.axe(held.Name) || p.holdsHoe(held)
 }
 
 // useHeldOn is the held item's part of useItemOn: an item with a use of its own on
