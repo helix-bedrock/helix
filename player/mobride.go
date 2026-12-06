@@ -33,6 +33,12 @@ func (m *Mob) riders() *ride.Vehicle { return m.m.Seats() }
 
 func (m *Mob) rideEntity() *world.Entity { return m.entity }
 
+// away and keeperGone make a ridden mob a seatKeeper: a player who leaves the game on it
+// rides it again when back, as BDS keeps riders in the mob's LinksTag.
+func (m *Mob) away() *[]int64 { return &m.awayIDs }
+
+func (m *Mob) keeperGone() bool { return m.gone || m.m.Dead() }
+
 func (m *Mob) rideMoved() mgl32.Vec3 {
 	b := m.m.Body()
 	return mglVec(b.Pos).Sub(mglVec(b.PrevPos))

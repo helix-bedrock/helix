@@ -87,10 +87,15 @@ func (p *Player) reseat() {
 		}
 		*held = slices.Delete(*held, i, i+1)
 		p.reseatTicks = 0
-		if !v.riders().Add(p) {
+		if o, isMob := v.(*Mob); isMob {
+			if !o.m.AddRider(p, actorOf(p.entity)) {
+				return
+			}
+		} else if !v.riders().Add(p) {
 			return
 		}
 		p.vehicle = v
+		p.move.fall = 0
 		e.Send(&packet.SetActorLink{EntityLink: ride.Link(e.UniqueID(), p.uniqueID, protocol.EntityLinkRider)})
 		p.showSeat(true)
 		applyMovement(p, moveTo(p.seatPosition(), p.entity.Rotation(), p.entity.Tick()))

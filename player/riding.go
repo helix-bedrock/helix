@@ -2,6 +2,7 @@ package player
 
 import (
 	"maps"
+	"slices"
 	"strings"
 
 	"github.com/go-gl/mathgl/mgl32"
@@ -143,7 +144,7 @@ func letOffAll(v vehicle) {
 }
 
 // settleRiders lets go of riders who have left, died or gone away. They do not land: they
-// are not there.
+// are not there. A mob holds the seat of one who left the game.
 func settleRiders(v vehicle) {
 	seats := v.riders()
 	e := v.rideEntity()
@@ -155,6 +156,13 @@ func settleRiders(v vehicle) {
 		}
 		removeRider(v, p)
 		p.vehicle, p.riding = nil, false
+		if k, ok := v.(seatKeeper); ok && !p.dead() && (p.entity == nil || p.entity.Region() == nil) {
+			// It left the game: its seat waits for it.
+			if !slices.Contains(*k.away(), p.uniqueID) {
+				*k.away() = append(*k.away(), p.uniqueID)
+			}
+			continue
+		}
 		e.Send(&packet.SetActorLink{EntityLink: ride.Link(e.UniqueID(), p.uniqueID, protocol.EntityLinkRemove)})
 	}
 }

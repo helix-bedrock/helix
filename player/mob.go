@@ -107,6 +107,9 @@ type Mob struct {
 	// naturalSpawn is set for a mob the natural spawner or a monster spawner made (BDS's
 	// natural spawn flag).
 	naturalSpawn bool
+	// awayIDs are the riders out of the game whose seats on the mob wait for them
+	// (keepseat.go).
+	awayIDs []int64
 	// wither is a wither's own state, nil for any other mob (wither.go).
 	wither *witherBoss
 	// witherNew is set on a wither that just appeared until its first tick starts it.

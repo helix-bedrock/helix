@@ -3,6 +3,7 @@ package player
 import (
 	"maps"
 	"math"
+	"slices"
 	"strconv"
 
 	"github.com/go-gl/mathgl/mgl32"
@@ -157,7 +158,12 @@ const (
 
 // saveLinks writes the mob's riders.
 func (o *Mob) saveLinks(data map[string]any) {
-	riders := o.m.SavedRiders()
+	riders := slices.Clone(o.m.SavedRiders())
+	// Riders out of the game keep their link, after those riding now.
+	o.awayIDs = slices.DeleteFunc(o.awayIDs, func(id int64) bool { return slices.Contains(riders, behavior.ID(id)) })
+	for _, id := range o.awayIDs {
+		riders = append(riders, behavior.ID(id))
+	}
 	if len(riders) == 0 {
 		delete(data, mobKeyLinks)
 		return
@@ -180,6 +186,8 @@ func (o *Mob) loadLinks(data map[string]any) {
 		c, _ := l.(map[string]any)
 		if id, ok := c[mobKeyLinkID].(int64); ok {
 			ids = append(ids, behavior.ID(id))
+			// A player among them finds its seat when it joins.
+			o.awayIDs = append(o.awayIDs, id)
 		}
 	}
 	o.m.LoadRiders(ids)
