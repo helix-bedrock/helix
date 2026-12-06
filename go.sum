@@ -24,6 +24,8 @@ github.com/helix-bedrock/entity v0.0.0-20261205204856-81eadaeef9b5 h1:RSite/Lp/+
 github.com/helix-bedrock/entity v0.0.0-20261205204856-81eadaeef9b5/go.mod h1:Zxz4QozhoAwMg50MfJPuhAbeK8YeHNdYZLKgo2tMh1c=
 github.com/helix-bedrock/helix-data v0.0.0-20261126001837-aa7c803b5f95 h1:oFMz0WTQWMnVzW2zLR23RscIh6o8YCfHJqi41DZtfGY=
 github.com/helix-bedrock/helix-data v0.0.0-20261126001837-aa7c803b5f95/go.mod h1:xEZQQPFT0atBi9fHHalyH8/o5hnIh/QtasrJ8eeRhEs=
+github.com/helix-bedrock/helix-data v0.0.0-20261206023129-4d3862b11769 h1:tM6+64vA8s98UcU0D4OO/cwNwm8KTTepT1BnKeL8W/c=
+github.com/helix-bedrock/helix-data v0.0.0-20261206023129-4d3862b11769/go.mod h1:xEZQQPFT0atBi9fHHalyH8/o5hnIh/QtasrJ8eeRhEs=
 github.com/helix-bedrock/nethernet v0.0.0-20261203184225-46645bc40b03 h1:ep9o/pDKV11nGtLPLkKMvSHxbFXZE//LAu0k/edEHmA=
 github.com/helix-bedrock/nethernet v0.0.0-20261203184225-46645bc40b03/go.mod h1:J327ERGDLacc6afyvQ59yQ8QHnlTOR1zK7lRa8fvtb0=
 github.com/helix-bedrock/protocol v0.0.0-20261205174506-5b3b5ecf06d0 h1:hcQjmrFJN+DJghKSXjjyRZrLUlMoFvSozpA1jh5nLOw=
