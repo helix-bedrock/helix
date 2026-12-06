@@ -111,6 +111,8 @@ type Mob struct {
 	wither *witherBoss
 	// witherNew is set on a wither that just appeared until its first tick starts it.
 	witherNew bool
+	// struckBy is the projectile whose hit is being run on the mob, "" outside one.
+	struckBy string
 	// stand is an armour stand's own state, nil for any other mob (armorstand.go).
 	stand *armorStand
 	// absorption is the mob's absorption attribute (Absorption's extra health); absorbed is

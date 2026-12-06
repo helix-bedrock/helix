@@ -1582,6 +1582,8 @@ func (t *Projectile) hitMob(target *Mob) {
 		damage += t.tridentHit(r, target, target.entity.Position())
 	}
 	var hurt bool
+	target.struckBy = t.spec.ID
+	defer func() { target.struckBy = "" }()
 	switch {
 	case damage <= 0:
 	case t.owner == nil && t.shooter != nil && !t.shooter.gone:

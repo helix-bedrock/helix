@@ -169,7 +169,7 @@ func (m *Mob) witherHead(head int) mgl32.Vec3 {
 		return p.Add(mgl32.Vec3{0, 3, 0})
 	}
 	a := float64(m.m.BodyYaw()+float32(180*(head-1))) * math.Pi / 180
-	return p.Add(mgl32.Vec3{float32(math.Cos(a)) * 1.3, 2.2, float32(math.Sin(a)) * -1.3})
+	return p.Add(mgl32.Vec3{float32(math.Cos(a)) * 1.3, 2.2, float32(math.Sin(a)) * 1.3})
 }
 
 // witherBlast blows up at pos with the wither as the source; blocks break with mob griefing.
@@ -278,6 +278,7 @@ const (
 	witherTagPhase    = "Phase"
 	witherTagMark     = "lastHealthInterval"
 	witherTagInterval = "firerate"
+	witherTagDying    = "dyingFrames"
 )
 
 // witherSave writes the wither's state to its save.
@@ -293,6 +294,7 @@ func (m *Mob) witherSave(data map[string]any) {
 	data[witherTagSpawn], data[witherTagInvul] = w.spawn, w.spawn
 	data[witherTagAerial], data[witherTagPhase] = aerial, w.phases
 	data[witherTagMark], data[witherTagInterval] = int32(w.mark), w.interval
+	data[witherTagDying] = w.dying
 }
 
 // witherLoad reads a loaded wither's state from its save; without one it is past its
@@ -324,6 +326,11 @@ func (m *Mob) witherLoad() {
 	}
 	if v, ok := num(witherTagInterval); ok && v > 0 {
 		w.interval = v
+	}
+	if v, ok := num(witherTagDying); ok && v > 0 {
+		// Saved as it died: the death goes on from there.
+		w.dying, m.died = v, true
+		m.m.SetHealth(0)
 	}
 }
 
@@ -453,10 +460,12 @@ func (m *Mob) witherAttack(r *world.Region, target behavior.Actor) {
 			switch {
 			case w.aerial:
 				m.m.AskDash(true)
-			case target != nil:
-				d := mglVec(target.Pos()).Sub(mglVec(b.Pos))
-				if d.Len() > 1e-4 {
-					w.windup, w.dir = witherWindup, d.Normalize()
+			default:
+				w.windup = witherWindup
+				if target != nil {
+					if d := mglVec(target.Pos()).Sub(mglVec(b.Pos)); d.Len() > 1e-4 {
+						w.dir = d.Normalize()
+					}
 				}
 			}
 		}
@@ -595,11 +604,16 @@ func (m *Mob) witherRam(r *world.Region) {
 	}
 }
 
-// witherPlayersNear reports a living player within dist of the wither.
+// witherPlayersNear reports a player in the wither's box grown by dist every way.
 func (m *Mob) witherPlayersNear(r *world.Region, dist float32) bool {
-	pos := mglVec(m.m.Pos())
+	b := m.m.Box()
 	for _, e := range r.AppendEntities(nil) {
-		if p, ok := e.Owner().(*Player); ok && p.entity != nil && !p.dead() && p.feet().Sub(pos).Len() <= dist {
+		p, ok := e.Owner().(*Player)
+		if !ok || p.entity == nil {
+			continue
+		}
+		f := p.feet()
+		if f[0] >= b.Min.X-dist && f[0] <= b.Max.X+dist && f[1] >= b.Min.Y-dist && f[1] <= b.Max.Y+dist && f[2] >= b.Min.Z-dist && f[2] <= b.Max.Z+dist {
 			return true
 		}
 	}
@@ -608,7 +622,7 @@ func (m *Mob) witherPlayersNear(r *world.Region, dist float32) bool {
 
 // witherHurting is whether a hurt gets through to the wither: never falling or drowning,
 // another wither's, anything but the void and /kill while it charges up, anything once it
-// is dying, or a projectile in its armoured half.
+// is dying, or an arrow or trident in its armoured half. A black skull that hits it stuns it.
 func (m *Mob) witherHurting(cause DamageCause, by behavior.ID) bool {
 	w := m.wither
 	if w == nil {
@@ -617,17 +631,36 @@ func (m *Mob) witherHurting(cause DamageCause, by behavior.ID) bool {
 	if cause == DamageFall || cause == DamageDrowning || w.dying > 0 {
 		return false
 	}
+	r := m.entity.Region()
+	if r != nil && cause != DamageSelfDestruct {
+		if o, ok := m.s.entityByID(r, by).(*Mob); ok && o.isWither() {
+			return false
+		}
+	}
+	if w.spawn > 0 && cause == DamageEntityAttack && r != nil {
+		// A melee hit while it charges up throws the attacker back. BDS passes the height
+		// difference where the z difference belongs; that is kept.
+		if a := m.s.Actor(r, by); a != nil {
+			p, q := m.m.Pos(), a.Pos()
+			m.Knockback(m.m, by, behavior.Knockback{Power: witherPush, Height: witherPush, HeightCap: witherPush, Extra: 0.5, DirX: p.X - q.X, DirZ: p.Y - q.Y})
+		}
+	}
 	out := cause == DamageVoid || cause == DamageSelfDestruct
 	if w.spawn > 0 && !out {
 		return false
 	}
-	if r := m.entity.Region(); r != nil && cause != DamageSelfDestruct {
-		if o, ok := m.s.entityByID(r, by).(*Mob); ok && o != m && o.isWither() {
-			return false
-		}
+	if !w.aerial && cause == causeProjectile && (m.struckBy == nameArrow || m.struckBy == nameThrownTrident) {
+		return false
 	}
-	return w.aerial || cause != causeProjectile
+	if m.struckBy == witherSkull {
+		w.stun = witherStun
+	}
+	return true
 }
+
+// witherPush is the strength of the push a charging-up wither gives its attacker: the
+// usual knockback's, assumed.
+const witherPush = 0.4
 
 // witherHurt is what a hurt that landed does to the wither: the blocks around it break a
 // second later, its shots speed up with every sixth of its health lost (not on easy), at
