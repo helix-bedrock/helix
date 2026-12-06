@@ -2,6 +2,7 @@ package generator
 
 import (
 	"fmt"
+	"slices"
 	"sync"
 
 	"github.com/helix-bedrock/helix/registry"
@@ -102,9 +103,40 @@ type End struct {
 	cache *end.Cache
 	air   uint32
 	pool  sync.Pool
+	// mobs are the structure mobs of generated chunks (an End city's shulkers), until
+	// their first tick.
+	mobs mobStash
 }
 
-var _ world.ColumnGenerator = (*End)(nil)
+var (
+	_ world.ColumnGenerator = (*End)(nil)
+	_ world.MobGenerator    = (*End)(nil)
+	_ world.MobRestorer     = (*End)(nil)
+)
+
+// TakeMobs is world.MobGenerator's: the mobs the chunk's structures placed.
+func (e *End) TakeMobs(pos mcdb.ChunkPos) []world.GeneratedMob { return e.mobs.take(pos) }
+
+// RestoreMobs is world.MobRestorer's: it generates the chunk again for its mobs.
+func (e *End) RestoreMobs(pos mcdb.ChunkPos) {
+	if e.mobs.has(pos) {
+		return
+	}
+	wc, ok := e.pool.Get().(*end.Chunk)
+	if !ok {
+		wc = new(end.Chunk)
+	}
+	defer e.pool.Put(wc)
+	e.cache.Generate(pos[0], pos[1], wc)
+	e.mobs.put(pos, endMobs(wc.Entities))
+	wc.BlockEntities, wc.Entities = wc.BlockEntities[:0], wc.Entities[:0]
+}
+
+// endMobs keeps the mobs among the entities the End places: its End crystals are not
+// mobs and are not spawned yet.
+func endMobs(spawns []structure.EntitySpawn) []structure.EntitySpawn {
+	return slices.DeleteFunc(spawns, func(s structure.EntitySpawn) bool { return s.Source != "structure" })
+}
 
 // NewEnd builds the vanilla End for seed over the server's own blocks and biomes.
 func NewEnd(reg *registry.Registry, seed int64) (*End, error) {
@@ -147,6 +179,7 @@ func (e *End) fill(pos mcdb.ChunkPos, c *chunk.Chunk, col *chunk.Column) {
 	copyColumn(c, e.air, end.Height, wc.Block, wc.Biome)
 	if col != nil {
 		col.BlockEntities = appendBlockEntities(col.BlockEntities, wc.BlockEntities)
+		e.mobs.put(pos, endMobs(wc.Entities))
 	}
 	wc.BlockEntities, wc.Entities = wc.BlockEntities[:0], wc.Entities[:0]
 }
