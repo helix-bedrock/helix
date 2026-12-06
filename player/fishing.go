@@ -567,7 +567,7 @@ func (h *FishingHook) hitCheck(r *world.Region, from mgl32.Vec3) bool {
 	case best != nil:
 		// BDS flies the hook as a projectile, so the block of its hit is told of it, and a hit
 		// on an entity names no block, which leaves the one at 0 0 0: a bell there rings.
-		h.s.projectileHitBlock(r, cube.Pos{}, from.Add(h.vel.Mul(float32(limit))), false, false)
+		h.hitOrigin(r, from.Add(h.vel.Mul(float32(limit))))
 		h.target = best
 		h.setGravity(false)
 		h.entity.Send(actorData(h.entity.RuntimeID(), protocol.EntityMetadata{protocol.EntityDataKeyTarget: h.targetID()}))
@@ -578,6 +578,21 @@ func (h *FishingHook) hitCheck(r *world.Region, from mgl32.Vec3) bool {
 		return true
 	}
 	return false
+}
+
+// hitOrigin tells the block at 0 0 0 of the hook's hit on an entity. The hook may be far
+// from there, in another region: the block is told where it lives, if its chunk is loaded.
+func (h *FishingHook) hitOrigin(r *world.Region, at mgl32.Vec3) {
+	if _, ok := r.Block(cube.Pos{}, 0); ok {
+		h.s.projectileHitBlock(r, cube.Pos{}, at, false, false)
+		return
+	}
+	s := h.s
+	r.Dimension().RunIfLoaded(world.ChunkPos(0, 0), func(o *world.Region) {
+		if _, ok := o.Block(cube.Pos{}, 0); ok {
+			s.projectileHitBlock(o, cube.Pos{}, at, false, false)
+		}
+	})
 }
 
 // move matches BDS by its speed through the blocks' boxes, y then x then z; a blocked

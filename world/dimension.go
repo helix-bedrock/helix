@@ -407,6 +407,11 @@ func (d *Dimension) sectionOf(pos mcdb.ChunkPos) sectionPos {
 	return sectionPos{pos[0] >> d.conf.SectionShift, pos[1] >> d.conf.SectionShift}
 }
 
+// RunIfLoaded runs fn on the region that owns the section of pos, on its next tick; false,
+// and nothing runs, if no region does. Unlike RunAt it loads nothing: fn finds the chunk's
+// blocks missing if the chunk itself is not loaded. Runs: anywhere.
+func (d *Dimension) RunIfLoaded(pos mcdb.ChunkPos, fn func(*Region)) bool { return d.postAt(pos, fn) }
+
 // postAt queues fn for the region that owns the section of pos; false if
 // none does.
 func (d *Dimension) postAt(pos mcdb.ChunkPos, fn func(*Region)) bool {
