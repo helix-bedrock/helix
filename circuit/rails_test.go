@@ -2,6 +2,7 @@ package circuit_test
 
 import (
 	"testing"
+	"time"
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/world"
@@ -138,4 +139,42 @@ func TestDetectorRailPowersForCart(t *testing.T) {
 	w.wait(t, func(r *world.Region) bool { return w.railOn(r, at) })
 	w.run(func(*world.Region) { present = false })
 	w.wait(t, func(r *world.Region) bool { return !w.railOn(r, at) })
+}
+
+// One torch lights a rail directly and, over wire, the block beside the seventh rail. As in
+// BDS the second path does not start a new reach: the rails stop nine from the torch.
+func TestRailsTakeOneReachFromOneSource(t *testing.T) {
+	w := openWorld(t)
+	y := surfaceY
+	golden := w.state(t, "minecraft:golden_rail", map[string]any{"rail_direction": int32(1)})
+	glass, stone := w.state(t, "minecraft:glass", nil), w.state(t, "minecraft:stone", nil)
+	wire := w.state(t, "minecraft:redstone_wire", nil)
+	const rails = 12
+	w.run(func(r *world.Region) {
+		for x := range rails {
+			place(r, cube.Pos{x, y, 0}, golden)
+		}
+		for x := -1; x <= 6; x++ {
+			under := glass
+			if x == 6 {
+				under = stone
+			}
+			place(r, cube.Pos{x, y, 1}, under)
+			place(r, cube.Pos{x, y + 1, 1}, wire)
+		}
+		place(r, cube.Pos{-1, y + 1, 0}, stone)
+		place(r, cube.Pos{-1, y, 0}, w.state(t, "minecraft:redstone_torch", map[string]any{"torch_facing_direction": "top"}))
+	})
+	w.wait(t, func(r *world.Region) bool { return w.railOn(r, cube.Pos{8, y, 0}) })
+	time.Sleep(500 * time.Millisecond)
+	w.run(func(r *world.Region) {
+		for x := range rails {
+			if got, want := w.railOn(r, cube.Pos{x, y, 0}), x < 9; got != want {
+				t.Errorf("rail %d powered %v, want %v", x, got, want)
+			}
+		}
+		if b, _ := r.Block(cube.Pos{6, y + 1, 1}, 0); w.reg.Blocks.States(b)["redstone_signal"] == int32(0) {
+			t.Error("the wire over the block beside the rails has no power")
+		}
+	})
 }
