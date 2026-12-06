@@ -202,6 +202,12 @@ func registerTestCommands(setup *player.Setup, srv *atomic.Pointer[helix.Server]
 			}
 			return mobGroup(p, args)
 		}},
+		{mobEventCommand, "Runs an event of their own file on the mobs near you: <event> [radius], e.g. minecraft:oxidize_copper.", []testForm{form(word("event"), command.Opt("radius", float32(0)))}, func(p *player.Player, args []string) string {
+			if !registry() {
+				return ""
+			}
+			return mobEvent(p, args)
+		}},
 		{transformFastCommand, "Hurries the transforming mobs near you, such as a zombie villager being cured: [seconds left, default 5] [radius].", []testForm{form(command.Opt("seconds", float32(0)), command.Opt("radius", float32(0)))}, func(p *player.Player, args []string) string {
 			if !registry() {
 				return ""

@@ -13,6 +13,16 @@ func (s *Host) AddMobGroupNear(p *Player, group string, radius float32, done fun
 	}, done)
 }
 
+// RunMobEventNear runs the event of the mobs' own file on every mob within radius blocks
+// (flat) of p, for in-game tests: minecraft:oxidize_copper on a copper golem, which takes
+// hours to come by itself. It reports false when p's region could not be reached.
+func (s *Host) RunMobEventNear(p *Player, event string, radius float32, done func(n int)) bool {
+	return mobsNear(p, radius, func(m *Mob) bool {
+		m.m.RunEvent(event)
+		return true
+	}, done)
+}
+
 // SetTransformTimerNear sets the ticks left of every transforming mob within radius blocks
 // (flat) of p, such as a zombie villager being cured. It reports false when p's region could
 // not be reached; done gets the number of mobs changed.
