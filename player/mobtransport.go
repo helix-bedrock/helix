@@ -127,7 +127,8 @@ func (s *Host) transport(r *world.Region, p behavior.Pos, hand behavior.Item, ru
 		return hand, false
 	}
 	held := realStack(hand)
-	if held.Empty() {
+	if held.Empty() || c.shulker && isShulkerBox(held.Name) {
+		// A shulker box never goes into a shulker box.
 		return hand, false
 	}
 	matching, empty := false, true
