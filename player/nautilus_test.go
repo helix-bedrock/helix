@@ -1,11 +1,13 @@
 package player
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/go-gl/mathgl/mgl32"
 
 	"github.com/helix-bedrock/entity/state"
+	"github.com/helix-bedrock/helix/mob"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 )
@@ -71,5 +73,36 @@ func TestNautilusCameraSteer(t *testing.T) {
 	dy, _ = steer(-60, 20)
 	if dy < 0.4 {
 		t.Fatalf("looking up: rose %v", dy)
+	}
+}
+
+// TestNautilusFeed feeds a hurt tame zombie nautilus: a fish heals it, a fish bucket heals
+// it and leaves the water bucket.
+func TestNautilusFeed(t *testing.T) {
+	p, d, y := cartWorld(t, "minecraft:stone", nil)
+	p.s.setUpMobs()
+	var o *Mob
+	var ok bool
+	onRegion(d, func(*world.Region) {
+		o, ok = p.s.SpawnMobEvent(d, "minecraft:zombie_nautilus", mgl32.Vec3{7.5, float32(y + 1), 4.5}, 0, "minecraft:spawn_tame")
+	})
+	if !ok {
+		t.Skip("no zombie nautilus")
+	}
+	n := 0
+	waitRegion(t, d, func(*world.Region) bool { n++; return n > 5 })
+	var fail string
+	onRegion(d, func(*world.Region) {
+		o.m.SetHealth(5)
+		for _, c := range []struct{ item, result string }{{"minecraft:cod", ""}, {"minecraft:cod_bucket", "water_bucket:0"}, {"minecraft:cooked_salmon", ""}} {
+			before := o.m.HealthValue()
+			result, ok := o.m.Feed(o.m, mob.HeldItem{Name: c.item})
+			if !ok || result != c.result || o.m.HealthValue() <= before {
+				fail += fmt.Sprintf("%s: ok %v, result %q, health %v to %v; ", c.item, ok, result, before, o.m.HealthValue())
+			}
+		}
+	})
+	if fail != "" {
+		t.Fatal(fail)
 	}
 }

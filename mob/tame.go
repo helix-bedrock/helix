@@ -69,10 +69,20 @@ func (m *Mob) FeedTrust(h state.Hand) bool {
 // Heal is a player feeding a mob with minecraft:healable one of its items: it heals and may
 // get the item's effects. The engine uses up the item. Runs: the mob's region.
 func (m *Mob) Heal(h state.Hand) bool {
+	_, ok := m.healWith(h)
+	return ok
+}
+
+// healWith is Heal, and returns what the fed item turns into ("" to use it up).
+func (m *Mob) healWith(h state.Hand) (result string, ok bool) {
 	if m.states == nil || m.states.Healable == nil || m.stateEnv.Self == nil || m.Dead() {
-		return false
+		return "", false
 	}
-	return m.states.Healable.Feed(&m.stateEnv, h) >= 0
+	i := m.states.Healable.Feed(&m.stateEnv, h)
+	if i < 0 {
+		return "", false
+	}
+	return m.states.Healable.Config().Items[i].Result, true
 }
 
 // FeedMount is a player using an item on an unridden mob with minecraft:tamemount: a feed
