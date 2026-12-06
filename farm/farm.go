@@ -153,6 +153,9 @@ const (
 	// flower (age its age).
 	kindChorusPlant
 	kindChorusFlower
+	// kindMultiFace is a resin clump, glow lichen or sculk vein (age its face bits, crop
+	// its block).
+	kindMultiFace
 )
 
 // plant reports whether k is one of the plants in plants.go.
@@ -220,7 +223,9 @@ type Ticker struct {
 	// grassBlockKit holds what grass blocks need.
 	grassBlockKit *grassBlockKit
 	// vineKit holds the vines, leafKit the dripleaves, pickleKit the sea pickles.
-	vineKit   *vineKit
+	vineKit *vineKit
+	// multiFace is the multi-face blocks' states by block and face bits.
+	multiFace [len(multiFaceNames)][multiFaceAll + 1]uint32
 	leafKit   *leafKit
 	pickleKit *pickleKit
 	seabedKit *seabedKit
@@ -315,6 +320,7 @@ func NewTicker(reg *registry.Registry, fall FallFunc, next world.BlockTicker) *T
 	t.foliageKit = t.newFoliageKit()
 	t.grassBlockKit = t.newGrassBlockKit()
 	t.vineKit = t.newVineKit()
+	t.newMultiFaces()
 	t.leafKit = t.newLeafKit()
 	t.pickleKit = t.newPickleKit()
 	t.seabedKit = t.newSeabedKit()
@@ -478,6 +484,8 @@ func (t *Ticker) NeighbourChanged(r *world.Region, pos, from cube.Pos, block uin
 			t.letGoOfFruit(r, pos, from, s)
 		case kindVine:
 			t.vineNeighbourChanged(r, pos, block, s)
+		case kindMultiFace:
+			t.multiFaceNeighbourChanged(r, pos, block, s)
 		case kindNetherVine:
 			t.netherVineNeighbourChanged(r, pos, from, block, s)
 		case kindBigDripleaf:

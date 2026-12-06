@@ -304,6 +304,8 @@ func (t *Ticker) plantSurvives(r *world.Region, pos cube.Pos, s stateInfo) bool 
 		return t.kelpSurvives(r, pos)
 	case kindVine:
 		return t.vineSurvives(r, pos, s)
+	case kindMultiFace:
+		return s.age == 0 || t.multiFaceAttached(r, pos, int(s.age)) != 0
 	case kindNetherVine:
 		return t.netherVineSurvives(r, pos, s)
 	case kindCaveVine:
