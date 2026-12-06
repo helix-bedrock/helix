@@ -264,12 +264,13 @@ func (e *pistonEntity) pushEntities(r *world.Region, pos cube.Pos, dir pistonFac
 		travel, gone, moved = step.Mul(-1), 1-e.progress, e.last-e.progress
 	}
 	c := e.t.circuitOf(r)
-	if expanding {
-		lo := mgl32.Vec3{float32(pos[0]), float32(pos[1]), float32(pos[2])}.Add(travel.Mul(gone))
-		e.armPush(c, lo, travel, nil, 0)
-	}
 	for _, at := range e.attached {
 		e.blockPush(c, at, travel, gone, moved)
+	}
+	// The arm pushes outwards after the blocks, also while a sticky one draws back, as BDS.
+	if expanding || e.sticky {
+		lo := mgl32.Vec3{float32(pos[0]), float32(pos[1]), float32(pos[2])}.Add(step.Mul(e.progress))
+		e.armPush(c, lo, step, nil, 0)
 	}
 }
 

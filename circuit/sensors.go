@@ -64,7 +64,7 @@ type Push struct {
 	// By is how far it goes, before blocks stop it.
 	By mgl32.Vec3
 	// Arm is set when the piston's arm pushes it, and clear when a block the piston moves
-	// does: an arm moves only what is pushable by pistons, a block moves everything.
+	// does. Both move only what is pushable by pistons; only an arm's push is passed on.
 	Arm bool
 	// Launch is set when a moving slime block pushes it, which also throws it that way.
 	Launch bool

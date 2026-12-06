@@ -563,11 +563,15 @@ func (s *Host) IsArrow(e *world.Entity) bool {
 	return isProjectile && t.spec.ID == nameArrow
 }
 
-// PistonBox is what pistons see of an entity: EntityBox, and falling blocks. Runs: owner of
-// the entity's region.
+// PistonBox is what pistons see of an entity: EntityBox, falling blocks and experience
+// orbs. Runs: owner of the entity's region.
 func (s *Host) PistonBox(e *world.Entity) (lo, hi mgl32.Vec3, mob, ok bool) {
-	if f, isFalling := e.Owner().(*FallingBlock); isFalling {
-		lo, hi, ok = f.BuildBox()
+	switch o := e.Owner().(type) {
+	case *FallingBlock:
+		lo, hi, ok = o.BuildBox()
+		return lo, hi, false, ok
+	case *XPOrb:
+		lo, hi, ok = o.BlastBox()
 		return lo, hi, false, ok
 	}
 	return s.EntityBox(e)
@@ -592,15 +596,19 @@ func (s *Host) MovedShape(r *world.Region, pos cube.Pos, block uint32) (lo, hi m
 
 // PistonPush moves an entity a piston runs into, stopped by blocks as BDS's actor move is,
 // and throws it when slime pushed it. A player's position is the client's, so the server
-// moves it and corrects the client; its client throws it itself. True for a falling block
-// an arm pushed, which pushes on what is behind it. Runs: owner of the entity's region.
+// moves it and corrects the client. True for a falling block an arm pushed, which pushes on
+// what is behind it. Runs: owner of the entity's region.
 func (s *Host) PistonPush(r *world.Region, e *world.Entity, p circuit.Push) bool {
+	throw, thrown := mgl32.Vec3{}, p.Launch && p.By.Len() >= 1e-4
+	if thrown {
+		throw = p.By.Normalize()
+	}
 	switch o := e.Owner().(type) {
 	case *Mob:
-		o.pistonPush(r, e, p)
+		o.pistonPush(r, e, p.By, throw, thrown)
 		return false
 	case *Player:
-		o.pistonPush(r, p.By)
+		o.pistonPush(r, p.By, throw, thrown)
 		return false
 	case *Projectile:
 		if o.stuck && !o.gone {
@@ -612,39 +620,44 @@ func (s *Host) PistonPush(r *world.Region, e *world.Entity, p circuit.Push) bool
 	if ok {
 		e.Apply(world.Movement{Pos: e.Position().Add(moved), Rot: e.Rotation(), OnGround: e.OnGround(), Tick: e.Tick()})
 	}
-	throw := mgl32.Vec3{}
-	if p.Launch && p.By.Len() >= 1e-4 {
-		throw = p.By.Normalize()
-	}
 	switch o := e.Owner().(type) {
 	case *FallingBlock:
-		if p.Launch {
+		if thrown {
 			o.vel = throw
 		}
 		return p.Arm
 	case *ItemActor:
-		if p.Launch {
+		if thrown {
 			o.vel = throw
+			pushed(e, throw)
+		}
+	case *XPOrb:
+		if thrown {
+			o.body.vel = throw
+			pushed(e, throw)
 		}
 	case *PrimedTNT:
-		if p.Launch {
+		if thrown {
 			o.vel = throw
 		}
 	}
 	return false
 }
 
-// pistonPush moves the mob, stopped by blocks as BDS's actor move is. An arm moves only a
-// mob with pushable_by_block, a moved block moves any, as BDS, and slime throws it. The
-// mob's body is where it is; the entity follows it at the mob's next Apply.
-func (m *Mob) pistonPush(r *world.Region, e *world.Entity, p circuit.Push) {
-	if m.gone || (p.Arm && !m.m.PushableByBlock()) {
+// pistonPush moves the mob, stopped by blocks as BDS's actor move is, and only one with
+// pushable_by_block, as BDS, whether the arm or a moved block pushes it; slime throws any.
+// The mob's body is where it is; the entity follows it at the mob's next Apply.
+func (m *Mob) pistonPush(r *world.Region, e *world.Entity, by, throw mgl32.Vec3, thrown bool) {
+	if m.gone {
 		return
 	}
-	if p.Launch && p.By.Len() >= 1e-4 {
-		m.m.SetVelocity(vec(p.By.Normalize()))
+	if thrown {
+		m.m.SetVelocity(vec(throw))
 	}
-	moved, ok := m.s.clipBoxMove(r, e, p.By)
+	if !m.m.PushableByBlock() {
+		return
+	}
+	moved, ok := m.s.clipBoxMove(r, e, by)
 	if !ok {
 		return
 	}
@@ -669,10 +682,14 @@ func (s *Host) clipBoxMove(r *world.Region, e *world.Entity, by mgl32.Vec3) (mgl
 	return moved, moved != (mgl32.Vec3{})
 }
 
-// pistonPush moves the player and tells its client where it now is.
-func (p *Player) pistonPush(r *world.Region, by mgl32.Vec3) {
+// pistonPush moves the player and tells its client where it now is, and how fast it goes
+// when slime threw it.
+func (p *Player) pistonPush(r *world.Region, by, throw mgl32.Vec3, thrown bool) {
 	if p.entity == nil || p.dead() || p.gameMode == GameModeSpectator {
 		return
+	}
+	if thrown {
+		p.move.velocity = throw
 	}
 	moved, ok := p.s.clipBoxMove(r, p.entity, by)
 	if !ok {
