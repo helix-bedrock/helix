@@ -46,6 +46,10 @@ func (m *Mob) Respond(r definition.Response, _ definition.Tester) {
 // Trigger runs an event on another subject: self, and the block subject (the engine runs it
 // on the block at Apply, BlockEventEnv). The other subjects are not hooked up yet.
 func (m *Mob) Trigger(t *definition.Trigger, ctx definition.Tester, g *definition.Guard) {
+	if g == nil {
+		// A trigger that starts its own chain of events.
+		g = &definition.Guard{}
+	}
 	switch t.Target {
 	case definition.SubjectSelf:
 		m.inst.Trigger(t.Event, ctx, g)
