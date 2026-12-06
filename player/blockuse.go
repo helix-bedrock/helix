@@ -64,6 +64,9 @@ func vanillaUseBlock(u *BlockUse) bool {
 	}
 	blocks := p.s.reg.Blocks
 	name := blocks.Name(u.Block)
+	if p.useOnCopper(r, u) {
+		return true
+	}
 	if b, ok := p.s.game.blocks.Get()[name].(Usable); ok {
 		return b.Use(u)
 	}

@@ -13,6 +13,7 @@ import (
 	"github.com/helix-bedrock/helix/blockuse"
 	"github.com/helix-bedrock/helix/circuit"
 	"github.com/helix-bedrock/helix/connect"
+	"github.com/helix-bedrock/helix/copper"
 	"github.com/helix-bedrock/helix/daytime"
 	"github.com/helix-bedrock/helix/drip"
 	"github.com/helix-bedrock/helix/fall"
@@ -272,7 +273,8 @@ func (s *Server) vanillaTicker(doFireTick bool) (*circuit.Ticker, error) {
 	s.fire.SetBurn(s.blockBurned)
 	s.falling = falls
 
-	eggs := turtleegg.NewTicker(s.reg.Blocks, serverEggs{s}, s.fire)
+	coppers := copper.NewTicker(copper.NewTable(s.reg.Blocks), s.ageCopper, s.fire)
+	eggs := turtleegg.NewTicker(s.reg.Blocks, serverEggs{s}, coppers)
 	dripping := drip.NewTicker(s.reg.Blocks, serverCauldrons{s}, serverDripstone{s: s, attached: attached}, eggs)
 	portals := portal.NewTicker(s.portals, s.dimensionOf, dripping)
 	connections := connect.NewTicker(table, portals)
@@ -545,6 +547,14 @@ func (s *Server) precipitation(r *world.Region, pos cube.Pos, downfall, temperat
 func (s *Server) startFalling(r *world.Region, pos cube.Pos, block uint32) bool {
 	if host := s.players.Load(); host != nil {
 		return host.StartFalling(r, pos, block)
+	}
+	return false
+}
+
+// ageCopper turns a copper block into its next oxidation stage.
+func (s *Server) ageCopper(r *world.Region, pos cube.Pos, block uint32, to copper.Info) bool {
+	if host := s.players.Load(); host != nil {
+		return host.SetCopper(r, pos, block, to)
 	}
 	return false
 }

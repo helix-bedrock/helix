@@ -17,6 +17,7 @@ import (
 	"github.com/helix-bedrock/helix/attach"
 	"github.com/helix-bedrock/helix/circuit"
 	"github.com/helix-bedrock/helix/connect"
+	"github.com/helix-bedrock/helix/copper"
 	"github.com/helix-bedrock/helix/crafting"
 	"github.com/helix-bedrock/helix/daytime"
 	"github.com/helix-bedrock/helix/fall"
@@ -185,6 +186,8 @@ type Host struct {
 	difficulty atomic.Int32
 	// chests holds which blocks are chests and what lets them open.
 	chests *chestTable
+	// coppers knows the copper blocks' oxidation stages and wax.
+	coppers *copper.Table
 	// furnaces are BDS's fuel, experience and cook times.
 	furnaces *furnaceFacts
 	// discs is the music discs by item name.
@@ -270,6 +273,7 @@ func NewHost(conf HostConfig, setup *Setup) (*Host, error) {
 		connections:   t.connections,
 		attach:        t.attach,
 		chests:        t.chests,
+		coppers:       copper.NewTable(conf.Registry.Blocks),
 		furnaces:      t.furnaces,
 		discs:         t.discs,
 		drops:         t.drops,

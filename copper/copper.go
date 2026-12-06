@@ -1,0 +1,200 @@
+// Package copper ages copper blocks: every copper block has four oxidation stages and a
+// waxed twin of each, found by their names.
+//
+// The oxidation roll is the one documented for the game (a random tick acts with chance
+// 64/1125; copper within four blocks that is less oxidized stops it, copper that is more
+// oxidized speeds it up, and a fresh block is a quarter slower). It was not read from BDS.
+package copper
+
+import (
+	"math/rand/v2"
+	"strings"
+
+	"github.com/helix-bedrock/helix/registry"
+	"github.com/helix-bedrock/helix/world"
+	"github.com/helix-bedrock/world/cube"
+)
+
+// The parts of a copper block's name.
+const (
+	namespace  = "minecraft:"
+	waxedPart  = "waxed_"
+	blockName  = "copper_block" // the fresh full block; its other stages are "copper"
+	blockOther = "copper"
+	// LastStage is fully oxidized.
+	LastStage = 3
+)
+
+// stages are the name prefixes of stages 1 to 3.
+var stages = [...]string{"exposed_", "weathered_", "oxidized_"}
+
+// The oxidation roll.
+const (
+	tickChance  = 64.0 / 1125.0
+	scanReach   = 4
+	freshFactor = 0.75
+)
+
+// Info is what kind of copper a block is.
+type Info struct {
+	// Family is the block's name without its stage and wax.
+	Family string
+	Stage  int8
+	Waxed  bool
+}
+
+// Table knows every block state's copper kind. It does not change once built.
+type Table struct {
+	blocks *registry.Blocks
+	info   []Info
+	is     []bool
+}
+
+// NewTable finds the copper blocks.
+func NewTable(blocks *registry.Blocks) *Table {
+	n := blocks.Count()
+	t := &Table{blocks: blocks, info: make([]Info, n), is: make([]bool, n)}
+	byName := map[string]Info{}
+	known := map[string]bool{}
+	for id := range uint32(n) { //nolint:gosec // block counts fit
+		name := blocks.Name(id)
+		in, seen := byName[name]
+		if !seen {
+			in, known[name] = t.parse(name)
+			byName[name] = in
+		}
+		t.info[id], t.is[id] = in, known[name]
+	}
+	return t
+}
+
+// parse splits a block's name; ok is false for a block that is no ageing copper.
+func (t *Table) parse(name string) (Info, bool) {
+	base, ok := strings.CutPrefix(name, namespace)
+	if !ok {
+		return Info{}, false
+	}
+	var in Info
+	base, in.Waxed = strings.CutPrefix(base, waxedPart)
+	for i, p := range stages {
+		if rest, found := strings.CutPrefix(base, p); found {
+			base, in.Stage = rest, int8(i+1) //nolint:gosec // 1 to 3
+			break
+		}
+	}
+	if base == blockName {
+		base = blockOther
+	}
+	in.Family = base
+	if _, ok := t.blocks.Block(namespace + stages[LastStage-1] + base); !ok {
+		return Info{}, false
+	}
+	// The name must be the one this kind really has: "minecraft:copper" is no block.
+	return in, t.Name(in) == name
+}
+
+// Name is the name of the block of that kind.
+func (t *Table) Name(in Info) string {
+	base := in.Family
+	switch {
+	case in.Stage > 0:
+		base = stages[in.Stage-1] + base
+	case base == blockOther && !in.Waxed:
+		base = blockName
+	}
+	if in.Waxed {
+		base = waxedPart + base
+	}
+	return namespace + base
+}
+
+// Of is the copper kind of a block state.
+func (t *Table) Of(block uint32) (Info, bool) {
+	if t == nil || int(block) >= len(t.is) || !t.is[block] {
+		return Info{}, false
+	}
+	return t.info[block], true
+}
+
+// As is the state of the block as another kind of the same family, keeping its states.
+func (t *Table) As(block uint32, in Info) (uint32, bool) {
+	return t.blocks.StateID(t.Name(in), t.blocks.States(block))
+}
+
+// Ticker adds copper's ageing to another BlockTicker.
+type Ticker struct {
+	world.BlockTicker
+	t      *Table
+	change func(r *world.Region, pos cube.Pos, block uint32, to Info) bool
+}
+
+// NewTicker returns a Ticker that hands everything else to next. change turns the block at
+// pos into its kind to.
+func NewTicker(t *Table, change func(r *world.Region, pos cube.Pos, block uint32, to Info) bool, next world.BlockTicker) *Ticker {
+	return &Ticker{BlockTicker: next, t: t, change: change}
+}
+
+func (k *Ticker) ages(block uint32) bool {
+	in, ok := k.t.Of(block)
+	return ok && !in.Waxed && in.Stage < LastStage
+}
+
+// RandomTicks takes unwaxed copper that can still oxidize, and the next ticker's blocks.
+func (k *Ticker) RandomTicks(block uint32, layer uint8) bool {
+	return layer == 0 && k.ages(block) || k.BlockTicker.RandomTicks(block, layer)
+}
+
+// RandomTick rolls a copper block's oxidation, and hands other blocks on.
+func (k *Ticker) RandomTick(r *world.Region, pos cube.Pos, block uint32, layer uint8) {
+	if layer != 0 || !k.ages(block) {
+		k.BlockTicker.RandomTick(r, pos, block, layer)
+		return
+	}
+	if rand.Float32() >= tickChance { //nolint:gosec // game randomness
+		return
+	}
+	in, _ := k.t.Of(block)
+	same, more := 0, 0
+	for dx := -scanReach; dx <= scanReach; dx++ {
+		for dy := -scanReach; dy <= scanReach; dy++ {
+			for dz := -scanReach; dz <= scanReach; dz++ {
+				d := abs(dx) + abs(dy) + abs(dz)
+				if d == 0 || d > scanReach {
+					continue
+				}
+				b, ok := r.Block(cube.Pos{pos[0] + dx, pos[1] + dy, pos[2] + dz}, 0)
+				if !ok {
+					continue
+				}
+				o, ok := k.t.Of(b)
+				if !ok || o.Waxed {
+					continue
+				}
+				switch {
+				case o.Stage < in.Stage:
+					return
+				case o.Stage > in.Stage:
+					more++
+				default:
+					same++
+				}
+			}
+		}
+	}
+	chance := float32(more+1) / float32(more+same+1)
+	chance *= chance
+	if in.Stage == 0 {
+		chance *= freshFactor
+	}
+	if rand.Float32() < chance { //nolint:gosec // game randomness
+		in.Stage++
+		k.change(r, pos, block, in)
+	}
+}
+
+func abs(v int) int {
+	if v < 0 {
+		return -v
+	}
+	return v
+}

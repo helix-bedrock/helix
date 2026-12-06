@@ -253,8 +253,10 @@ func (f *Furnace) save(m map[string]any) {
 }
 
 // KeepBlockEntity keeps a furnace's block entity while it swaps between its lit and
-// unlit block, as BDS's flag does.
-func (c *Chest) KeepBlockEntity(uint32) bool { return c.furnace != nil && c.furnace.swapping }
+// unlit block, as BDS's flag does, and a copper chest's while its copper ages.
+func (c *Chest) KeepBlockEntity(uint32) bool {
+	return c.ageing || c.furnace != nil && c.furnace.swapping
+}
 
 // FurnaceFuelFunc returns how many ticks one fuel item burns for in a furnace, 0 for an
 // item that is no fuel.

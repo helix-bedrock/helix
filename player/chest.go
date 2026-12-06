@@ -210,6 +210,9 @@ type Chest struct {
 	changed bool
 	// viewers have this chest open, on the lead only.
 	viewers []*Player
+	// ageing is set while a copper chest's block changes its oxidation stage or wax, so
+	// the chest and what is in it stay.
+	ageing bool
 	// mobViewers counts the mobs holding this chest open, on the lead only.
 	mobViewers int32
 	// open is the lid's goal, lid how far it stands, resend the ticks since the

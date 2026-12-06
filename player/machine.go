@@ -511,7 +511,7 @@ func (c *Chest) viewersChanged(r *world.Region) {
 		return
 	}
 	lead, follower := c.halves(r)
-	n := int32(len(lead.viewers)) //nolint:gosec // few players
+	n := int32(len(lead.viewers)) + lead.mobViewers //nolint:gosec // few players
 	report(r, lead.pos, n)
 	if follower != nil {
 		report(r, follower.pos, n)
