@@ -832,9 +832,14 @@ func (t *Ticker) setup(c *regionCircuit, pos cube.Pos, block uint32, load bool) 
 			comp.SetAllowUp(true)
 		}
 	case kindDispenser:
+		// A dispenser, dropper or crafter is solid to the circuit as in BDS: wire does not
+		// run up past it, and wire reaching it counts as strong power, which a torch on
+		// its side hears and turns off for. Nothing else takes power from it.
 		if comp := c.sys.Create(p, redstone.KindConsumer, redstone.Down); comp != nil {
 			comp.SetStrength(onOff(bitState(states, stateTriggered)))
-			comp.SetAllowUp(true)
+			comp.SetSideInput(true)
+			comp.SetHalfPulse(true)
+			comp.SetFromCapacitor(false)
 		}
 	case kindPiston:
 		if comp := c.sys.Create(p, redstone.KindConsumer, redstone.Down); comp != nil {
