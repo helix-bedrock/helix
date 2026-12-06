@@ -280,6 +280,17 @@ func TestComparatorReadsBlocks(t *testing.T) {
 		b, _ := r.Block(at, 0)
 		return w.reg.Blocks.Name(b) == "minecraft:powered_comparator" && output(r) == int32(5)
 	})
+	// Through a chain as well, but not through glass.
+	for name, want := range map[string]int32{"minecraft:iron_chain": 5, "minecraft:glass": 0} {
+		w.run(func(r *world.Region) { place(r, cube.Pos{1, surfaceY, 2}, w.state(t, name, nil)) })
+		w.wait(t, func(r *world.Region) bool { return output(r) == want })
+		time.Sleep(300 * time.Millisecond)
+		w.run(func(r *world.Region) {
+			if got := output(r); got != want {
+				t.Errorf("through %s the comparator reads %v, want %d", name, got, want)
+			}
+		})
+	}
 	// Nothing to read turns it off.
 	w.run(func(r *world.Region) { place(r, cube.Pos{1, surfaceY, 1}, stone) })
 	w.wait(t, func(r *world.Region) bool {

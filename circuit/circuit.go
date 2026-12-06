@@ -249,6 +249,8 @@ type Ticker struct {
 	// that is no signal source, which keeps wire from stepping past it.
 	joins []join
 	stops []bool
+	// reads is whether a comparator reads the block past a state.
+	reads []bool
 	// signals is what a comparator reads from a state.
 	signals []signal
 	// noteAbove and noteBelow are what each state plays on and under a note block.
@@ -316,11 +318,17 @@ func NewTicker(reg *registry.Registry, attached *attach.Table, fall FallFunc, ne
 	}
 	t.power, t.kinds, t.stops = make([]redstone.Power, n), make([]kind, n), make([]bool, n)
 	t.joins, t.signals = make([]join, n), make([]signal, n)
+	flags, err := data.AllBlockTypeFlags()
+	if err != nil {
+		return nil, fmt.Errorf("circuit: %w", err)
+	}
+	t.reads = make([]bool, n)
 	for id := range uint32(n) { //nolint:gosec // states fit
 		name := blocks.Name(id)
 		t.kinds[id] = kindOf(name)
 		t.joins[id] = joinOf(name)
 		t.signals[id] = signalOf(name)
+		t.reads[id] = readsThrough(flags[name]) && !signalSource(name)
 		answer := table[name].Power
 		if c := table[name]; c.State != "" {
 			answer = c.Values[fmt.Sprint(blocks.States(id)[c.State])]

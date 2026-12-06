@@ -4,6 +4,7 @@ import (
 	"maps"
 	"strings"
 
+	"github.com/helix-bedrock/helix-data/data"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/redstone"
 	"github.com/helix-bedrock/world/cube"
@@ -204,7 +205,7 @@ type SignalEntity interface {
 }
 
 // readSignal is what a comparator at pos with direction dir reads: the block
-// behind it, or the one past that if the first is solid and no signal source. No
+// behind it, or the one past that if the first is one it reads through. No
 // signal at all is reported as false, which is not the same as 0.
 func (t *Ticker) readSignal(r *world.Region, pos cube.Pos, dir redstone.Face) (int32, bool) {
 	at := fromPos(toPos(pos).Side(dir))
@@ -215,7 +216,7 @@ func (t *Ticker) readSignal(r *world.Region, pos cube.Pos, dir redstone.Face) (i
 	if t.hasSignal(b) {
 		return t.facedSignal(r, at, b, dir), true
 	}
-	if !t.attach.Solid(b) || signalSource(t.blocks.Name(b)) {
+	if int(b) >= len(t.reads) || !t.reads[b] {
 		return 0, false
 	}
 	at = fromPos(toPos(at).Side(dir))
@@ -224,6 +225,20 @@ func (t *Ticker) readSignal(r *world.Region, pos cube.Pos, dir redstone.Face) (i
 		return 0, false
 	}
 	return t.facedSignal(r, at, b, dir), true
+}
+
+// propertyReadThrough is the BlockProperty bit BDS gives the blocks a comparator reads
+// past though they are no full cube: the chains and the honey block.
+const propertyReadThrough = 1 << 37
+
+// readsThrough is BDS's check for a block a comparator reads the block behind: a full cube
+// of a material that blocks movement and can be built on, or one with the bit above.
+func readsThrough(f data.BlockTypeFlags) bool {
+	if f.Properties&propertyReadThrough != 0 {
+		return true
+	}
+	solid := f.MaterialFlags&(data.MaterialNeverBuildable|data.MaterialBlocksMotion) == data.MaterialBlocksMotion
+	return solid && f.Properties&data.BlockPropertyCubeShaped != 0
 }
 
 // facedSignal is blockSignal, except that an item frame gives its signal only when it faces
