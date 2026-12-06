@@ -88,6 +88,8 @@ type witherBoss struct {
 	aerial bool
 	// sent is the actor data last sent, viewers who is shown its bar and barHealth the
 	// health they were last told.
+	// hold is where it stays while it charges up, is stunned or dies.
+	hold      *mgl32.Vec3
 	sent      [5]int64
 	viewers   map[*Player]struct{}
 	barHealth float32
@@ -195,10 +197,7 @@ func (m *Mob) tickWither(r *world.Region) {
 	if m.wither == nil {
 		// A loaded wither: no charge-up, and the half its health says.
 		m.wither = m.newWither()
-		m.setAerial(m.m.HealthValue() > m.wither.half)
-		if !m.wither.aerial {
-			m.wither.phases = 0
-		}
+		m.witherLoad()
 	}
 	w := m.wither
 	w.age++
@@ -224,12 +223,13 @@ func (m *Mob) witherStep(r *world.Region) {
 	}
 	if w.stun > 0 {
 		if w.stun--; w.stun > 0 {
-			b.Vel = behavior.Vec3{}
+			m.witherHold(false)
 			return
 		}
 	}
 	b.Vel.Y *= 0.6
 	if w.dying > 0 {
+		m.witherHold(true)
 		m.witherDying(r)
 		return
 	}
@@ -237,19 +237,100 @@ func (m *Mob) witherStep(r *world.Region) {
 		return
 	}
 	if w.spawn > 0 {
+		m.witherHold(true)
 		m.witherCharging(r)
 		return
 	}
+	w.hold = nil
 	target := m.s.Actor(r, m.m.Target())
 	m.witherFly(target)
 	m.witherAttack(r, target)
+}
+
+// witherHold keeps the wither where it was when the hold began, as BDS skips its movement
+// while it charges up, is stunned or dies; it still falls unless height is set.
+func (m *Mob) witherHold(height bool) {
+	w, b := m.wither, m.m.Body()
+	if w.hold == nil {
+		p := mglVec(b.Pos)
+		w.hold = &p
+	}
+	at := *w.hold
+	if !height {
+		at[1] = b.Pos.Y
+		w.hold[1] = at[1]
+	}
+	vy := b.Vel.Y
+	b.Vel = behavior.Vec3{}
+	if !height {
+		b.Vel.Y = vy
+	}
+	if mglVec(b.Pos) != at {
+		m.m.SetPos(vec(at))
+	}
+}
+
+// The wither's save tags, BDS's.
+const (
+	witherTagSpawn    = "SpawningFrames"
+	witherTagInvul    = "Invul"
+	witherTagAerial   = "AirAttack"
+	witherTagPhase    = "Phase"
+	witherTagMark     = "lastHealthInterval"
+	witherTagInterval = "firerate"
+)
+
+// witherSave writes the wither's state to its save.
+func (m *Mob) witherSave(data map[string]any) {
+	w := m.wither
+	if w == nil {
+		return
+	}
+	aerial := uint8(0)
+	if w.aerial {
+		aerial = 1
+	}
+	data[witherTagSpawn], data[witherTagInvul] = w.spawn, w.spawn
+	data[witherTagAerial], data[witherTagPhase] = aerial, w.phases
+	data[witherTagMark], data[witherTagInterval] = int32(w.mark), w.interval
+}
+
+// witherLoad reads a loaded wither's state from its save; without one it is past its
+// charge-up and in the half its health says.
+func (m *Mob) witherLoad() {
+	w := m.wither
+	num := func(k string) (int32, bool) {
+		switch v := m.saved[k].(type) {
+		case int32:
+			return v, true
+		case uint8:
+			return int32(v), true
+		}
+		return 0, false
+	}
+	aerial, ok := num(witherTagAerial)
+	if !ok {
+		m.setAerial(m.m.HealthValue() > w.half)
+		if !w.aerial {
+			w.phases = 0
+		}
+		return
+	}
+	m.setAerial(aerial != 0)
+	w.spawn, _ = num(witherTagSpawn)
+	w.phases, _ = num(witherTagPhase)
+	if v, ok := num(witherTagMark); ok && v > 0 {
+		w.mark = float32(v)
+	}
+	if v, ok := num(witherTagInterval); ok && v > 0 {
+		w.interval = v
+	}
 }
 
 // witherCharging is a tick of the charge-up: it holds still, fills its health and ends
 // with a blast.
 func (m *Mob) witherCharging(r *world.Region) {
 	w := m.wither
-	m.m.Body().Vel = behavior.Vec3{}
 	if w.spawn--; w.spawn == 0 {
 		m.setAerial(true)
 		m.witherBlast(r, m.witherCentre())
@@ -262,7 +343,6 @@ func (m *Mob) witherCharging(r *world.Region) {
 // up and leaves its drops.
 func (m *Mob) witherDying(r *world.Region) {
 	w := m.wither
-	m.m.Body().Vel = behavior.Vec3{}
 	if w.dying--; w.dying == 0 {
 		m.witherBlast(r, m.witherCentre())
 		m.entity.Send(actorEvent(m.entity.RuntimeID(), packet.ActorEventDeath))
@@ -559,7 +639,7 @@ func (m *Mob) witherHurt(r *world.Region, dealt float32, by behavior.ID) {
 		return
 	}
 	if p, ok := m.s.entityByID(r, by).(*Player); ok && p != nil {
-		m.m.AddDamage(by, int32(math.Ceil(float64(dealt))))
+		m.m.AddDamage(by, int32(dealt))
 	}
 	if w.breaking <= 0 {
 		w.breaking = witherBreakTicks
@@ -637,19 +717,24 @@ func (m *Mob) witherGone() {
 	m.wither.viewers = nil
 }
 
-// Building a wither: the last wither skeleton skull placed on a T of soul sand or soul
-// soil, upright with its arms along X or Z,
+// Building a wither, matching BDS: a wither skeleton skull placed completes the pattern
 //
 //	^^^
 //	###
 //	~#~
 //
-// with ^ the skulls, # the soul blocks and ~ air. The blocks go and the wither appears at
-// the bottom block.
+// with ^ the skulls, # soul sand or soul soil and ~ air, standing or lying any way round.
+// The blocks go, the wither appears just above the bottom block's floor in a puff of
+// particles, turned a quarter when its arms run north to south. Nothing is built on
+// peaceful.
 const (
 	nameWitherSkull = "minecraft:wither_skeleton_skull"
 	nameSoulSand    = "minecraft:soul_sand"
 	nameSoulSoil    = "minecraft:soul_soil"
+	// witherBuildLift is how far above the bottom block's floor it appears and
+	// witherBuildPuffs how many particles show it.
+	witherBuildLift  = 0.05
+	witherBuildPuffs = 120
 )
 
 // buildWither builds a wither if the skull placed at pos completes one.
@@ -661,34 +746,49 @@ func (s *Host) buildWither(r *world.Region, pos cube.Pos) {
 		}
 		return s.reg.Blocks.Name(b)
 	}
-	if name(pos) != nameWitherSkull {
+	if name(pos) != nameWitherSkull || s.Difficulty() == 0 {
 		return
 	}
 	soul := func(p cube.Pos) bool { n := name(p); return n == nameSoulSand || n == nameSoulSoil }
 	air := s.reg.Blocks.Name(s.reg.Blocks.Air())
-	for _, arm := range [2]cube.Face{cube.FaceEast, cube.FaceSouth} {
-		// The skull placed may be any of the three: try each as the middle one's neighbour.
-		for _, mid := range [3]cube.Pos{pos, pos.Side(arm), pos.Side(arm.Opposite())} {
-			a, b := mid.Side(arm), mid.Side(arm.Opposite())
-			if name(mid) != nameWitherSkull || name(a) != nameWitherSkull || name(b) != nameWitherSkull {
+	faces := [6]cube.Face{cube.FaceUp, cube.FaceDown, cube.FaceNorth, cube.FaceSouth, cube.FaceWest, cube.FaceEast}
+	for _, up := range faces {
+		down := up.Opposite()
+		for _, arm := range [3]cube.Face{cube.FaceEast, cube.FaceSouth, cube.FaceUp} {
+			if arm == up || arm == down {
 				continue
 			}
-			body := mid.Side(cube.FaceDown)
-			feet := body.Side(cube.FaceDown)
-			la, lb := body.Side(arm), body.Side(arm.Opposite())
-			if !soul(body) || !soul(feet) || !soul(la) || !soul(lb) || name(feet.Side(arm)) != air || name(feet.Side(arm.Opposite())) != air {
-				continue
-			}
-			at := mgl32.Vec3{float32(feet[0]) + 0.5, float32(feet[1]), float32(feet[2]) + 0.5}
-			o, ok := s.newMob(typeWitherName, at, 0, definition.InitSpawned, "")
-			if !ok || !o.spawnAllowed(r, SpawnBuilt) {
+			// The skull placed may be any of the three.
+			for _, mid := range [3]cube.Pos{pos, pos.Side(arm), pos.Side(arm.Opposite())} {
+				a, b := mid.Side(arm), mid.Side(arm.Opposite())
+				if name(mid) != nameWitherSkull || name(a) != nameWitherSkull || name(b) != nameWitherSkull {
+					continue
+				}
+				body := mid.Side(down)
+				feet := body.Side(down)
+				la, lb := body.Side(arm), body.Side(arm.Opposite())
+				if !soul(body) || !soul(feet) || !soul(la) || !soul(lb) || name(feet.Side(arm)) != air || name(feet.Side(arm.Opposite())) != air {
+					continue
+				}
+				yaw := float32(0)
+				if arm == cube.FaceSouth {
+					yaw = 90
+				}
+				at := mgl32.Vec3{float32(feet[0]) + 0.5, float32(feet[1]) + witherBuildLift, float32(feet[2]) + 0.5}
+				o, ok := s.newMob(typeWitherName, at, yaw, definition.InitSpawned, "")
+				if !ok || !o.spawnAllowed(r, SpawnBuilt) {
+					return
+				}
+				for _, p := range [7]cube.Pos{mid, a, b, body, la, lb, feet} {
+					s.breakForGolem(r, p)
+				}
+				o.add(r.Dimension())
+				for range witherBuildPuffs {
+					puff := at.Add(mgl32.Vec3{mobRand{}.Float32(), mobRand{}.Float32()*3.9 - 2, mobRand{}.Float32()})
+					levelEvent(r, feet, puff, packet.LevelEventParticleGenericSpawn, 15)
+				}
 				return
 			}
-			for _, p := range [7]cube.Pos{mid, a, b, body, la, lb, feet} {
-				s.breakForGolem(r, p)
-			}
-			o.add(r.Dimension())
-			return
 		}
 	}
 }
