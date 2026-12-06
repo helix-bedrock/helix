@@ -43,8 +43,8 @@ func touches(a, b behavior.Box, reach float32) bool {
 		a.Min.Z-reach < b.Max.Z && a.Max.Z+reach > b.Min.Z
 }
 
-// pushWorld is state.PushWorld for one mob's push. Riding is not hooked up, so nothing
-// shares a vehicle or pulls anyone in.
+// pushWorld is state.PushWorld for one mob's push. Of riding only pulling in is hooked up:
+// nothing shares a vehicle yet.
 type pushWorld struct{ m *Mob }
 
 // mobOf is the mob behind an actor: itself, or the mob a snapshot was taken of.
@@ -70,8 +70,32 @@ func (pushWorld) SameVehicle(_, _ behavior.Actor) bool   { return false }
 func (pushWorld) PrevVehicle(behavior.Actor) behavior.ID { return behavior.NoID }
 func (pushWorld) ClearPrevVehicle(behavior.Actor)        {}
 func (pushWorld) Controlled(behavior.Actor) bool         { return false }
-func (pushWorld) PullIn(_, _ behavior.Actor)             {}
-func (pushWorld) IsMinecart(behavior.Actor) bool         { return false }
+
+// PullIn lets a mob with pull_in_entities take the mob it touches as a rider, whichever of
+// the two is the vehicle. Players are never pulled in.
+func (pushWorld) PullIn(a, b behavior.Actor) {
+	x, y := mobOf(a), mobOf(b)
+	if x == nil || y == nil || x == y {
+		return
+	}
+	if !x.pullIn(y) {
+		y.pullIn(x)
+	}
+}
+
+// pullIn seats p on the mob when its rideable pulls entities in and lets p on.
+func (m *Mob) pullIn(p *Mob) bool {
+	if m.states == nil || m.states.Rideable == nil || m.stateEnv.Self == nil || m.Dead() || p.Dead() {
+		return false
+	}
+	if !m.states.Rideable.PullIn(&m.stateEnv, p, true) {
+		return false
+	}
+	p.startRiding(m)
+	return p.ride.vehicle == m.id
+}
+
+func (pushWorld) IsMinecart(behavior.Actor) bool { return false }
 
 func (pushWorld) OnGround(a behavior.Actor) bool {
 	if o := mobOf(a); o != nil {

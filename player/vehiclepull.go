@@ -24,9 +24,9 @@ const pullSearch = 2
 
 // carryMobs is a boat's or minecart's tick for mobs: those on it that are gone or dead
 // leave their seats, the rest are put in them, and a mob touching the vehicle's box lo..hi
-// is pulled in while a seat is free. held is how many seats are kept for players who are
-// away. Region tick of the vehicle.
-func (s *Host) carryMobs(v vehicle, lo, hi mgl32.Vec3, held int) {
+// is pulled in while a seat is free. away are the riders of the vehicle's save whose seats
+// are kept: a mob among them gets back on once it is there. Region tick of the vehicle.
+func (s *Host) carryMobs(v vehicle, lo, hi mgl32.Vec3, away *[]int64) {
 	seats := v.riders()
 	e := v.rideEntity()
 	if seats == nil || e == nil {
@@ -55,8 +55,16 @@ func (s *Host) carryMobs(v vehicle, lo, hi mgl32.Vec3, held int) {
 			}
 		}
 	}
+	for i := len(*away) - 1; i >= 0; i-- {
+		o, isMob := s.entityByID(r, behavior.ID((*away)[i])).(*Mob)
+		if !isMob || o.gone || o.m == nil || o.m.Dead() || o.m.Vehicle() != behavior.NoID {
+			continue
+		}
+		*away = append((*away)[:i], (*away)[i+1:]...)
+		s.seatMob(v, o.m)
+	}
 	rules := seats.Rules()
-	if rules.PullIn && len(seats.Riders())+held < rules.SeatCount {
+	if rules.PullIn && len(seats.Riders())+len(*away) < rules.SeatCount {
 		s.pullInMob(v, lo, hi)
 	}
 	at, yaw := e.Position(), e.Rotation().Yaw
@@ -88,16 +96,25 @@ func (s *Host) pullInMob(v vehicle, lo, hi mgl32.Vec3) {
 			b.Min.Z-pullReach >= hi[2] || b.Max.Z+pullReach <= lo[2] {
 			continue
 		}
-		if !seats.Add(rm) {
-			continue
+		if s.seatMob(v, rm) {
+			return
 		}
-		if !rm.RideVehicle(behavior.ID(e.UniqueID())) {
-			seats.Remove(rm)
-			continue
-		}
-		for i, rr := range seats.Riders() {
-			e.Send(&packet.SetActorLink{EntityLink: ride.Link(e.UniqueID(), rr.RideID(), ride.LinkKind(i))})
-		}
-		return
 	}
+}
+
+// seatMob gives the mob a seat on the vehicle and tells the clients who rides it.
+func (s *Host) seatMob(v vehicle, rm *mob.Mob) bool {
+	seats := v.riders()
+	e := v.rideEntity()
+	if !seats.Add(rm) {
+		return false
+	}
+	if !rm.RideVehicle(behavior.ID(e.UniqueID())) {
+		seats.Remove(rm)
+		return false
+	}
+	for i, rr := range seats.Riders() {
+		e.Send(&packet.SetActorLink{EntityLink: ride.Link(e.UniqueID(), rr.RideID(), ride.LinkKind(i))})
+	}
+	return true
 }

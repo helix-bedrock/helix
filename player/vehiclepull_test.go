@@ -50,4 +50,8 @@ func TestMinecartPullsMob(t *testing.T) {
 	if fail != "" {
 		t.Fatal(fail)
 	}
+	// A cart whose save names the pig as its rider takes it back without touching it.
+	far := p.s.SpawnMinecart(d, nameMinecart, mgl32.Vec3{3.5, float32(y) + 1.5, 3.5})
+	onRegion(d, func(*world.Region) { far.awayIDs, far.awayTicks = []int64{int64(o.m.ID())}, reseatTicks })
+	waitRegion(t, d, func(*world.Region) bool { return o.m.Vehicle() == behavior.ID(far.entity.UniqueID()) })
 }

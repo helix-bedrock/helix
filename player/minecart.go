@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix/mob"
 	"github.com/helix-bedrock/helix/ride"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
@@ -160,6 +161,11 @@ var cartSpecs = map[string]*cartSpec{
 // Minecart is any of the four minecarts. Its numbers are its own, so a plugin can change
 // them: see [Minecart.SetMaxSpeed]. Runs: owner of its entity.
 type Minecart struct {
+	// awayIDs are the mobs that rode the cart when it was saved, for awayTicks more ticks:
+	// each gets back on once it is loaded too.
+	awayIDs   []int64
+	awayTicks int32
+
 	s      *Host
 	spec   *cartSpec
 	entity *world.Entity
@@ -309,7 +315,13 @@ func (m *Minecart) tick(e *world.Entity) {
 	}
 	m.settleRiders()
 	lo, hi := cartBox(e.Position())
-	m.s.carryMobs(m, lo, hi, 0)
+	if len(m.awayIDs) != 0 {
+		// A saved rider that does not show up soon after the cart loads lost its seat.
+		if m.awayTicks--; m.awayTicks <= 0 {
+			m.awayIDs = nil
+		}
+	}
+	m.s.carryMobs(m, lo, hi, &m.awayIDs)
 	m.dropGoneViewers(r)
 	start := e.Position()
 	m.preTick(e)
@@ -1297,6 +1309,20 @@ func (m *Minecart) saveEntity(e *world.Entity) (chunk.Entity, bool) {
 		data[cartKeyFuse] = uint8(min(max(m.fuse, 0), math.MaxUint8)) //nolint:gosec // clamped
 		data[cartKeyLit] = boolByte(m.lit)
 	}
+	// The mobs on board, as BDS's LinksTag. A player's seat is not kept in a cart.
+	links := []any{}
+	if m.seats != nil {
+		for _, r := range m.seats.Riders() {
+			if _, isMob := r.(*mob.Mob); isMob {
+				links = append(links, map[string]any{linkEntityTag: r.RideID(), linkIDTag: int32(len(links))}) //nolint:gosec // few seats
+			}
+		}
+	}
+	if len(links) > 0 {
+		data[linksTag] = links
+	} else {
+		delete(data, linksTag)
+	}
 	return chunk.Entity{ID: e.UniqueID(), Data: data}, true
 }
 
@@ -1311,6 +1337,9 @@ func (s *Host) loadCart(r *world.Region, at mcdb.ChunkPos, saved chunk.Entity, i
 		return false
 	}
 	m.saved = maps.Clone(saved.Data)
+	if m.seats != nil {
+		m.awayIDs, m.awayTicks = loadLinks(saved.Data), reseatTicks
+	}
 	if v, isList := floats(saved.Data["Motion"]); isList && len(v) == 3 {
 		m.vel = mgl32.Vec3{v[0], v[1], v[2]}
 	}

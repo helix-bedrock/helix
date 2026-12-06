@@ -266,7 +266,7 @@ func (b *Boat) tick(e *world.Entity) {
 	}
 	keepSeats(b)
 	lo, hi := boatBox(e.Position())
-	b.s.carryMobs(b, lo, hi, len(*b.away()))
+	b.s.carryMobs(b, lo, hi, b.away())
 	b.dropGoneViewers(r)
 	if b.Driver() == nil {
 		if b.driven {
