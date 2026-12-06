@@ -27,6 +27,7 @@ const (
 	calibratedBlock      = "minecraft:calibrated_sculk_sensor"
 	sculkShriekerBlock   = "minecraft:sculk_shrieker"
 	amethystBlock        = "minecraft:amethyst_block"
+	buddingAmethystBlock = "minecraft:budding_amethyst"
 	sculkSensorID        = "SculkSensor"
 	calibratedSensorID   = "CalibratedSculkSensor"
 	sculkShriekerID      = "SculkShrieker"

@@ -150,6 +150,17 @@ func (t *Ticker) WindBell(r *world.Region, pos cube.Pos, block uint32) bool {
 	return true
 }
 
+// HitBell is a projectile hitting a bell, as in BDS: it rings the way its state faces,
+// also while it is already ringing. False if the block is not a bell. Runs: owner of the
+// region.
+func (t *Ticker) HitBell(r *world.Region, pos cube.Pos, block uint32) bool {
+	if t.kind(block) != kindBell {
+		return false
+	}
+	t.ensureBell(r, pos).ring(r, pos, block, intState(t.blocks.States(block), stateDirection))
+	return true
+}
+
 // lookOf is the way BDS's bell takes a player to look: the larger of the table's sine and
 // cosine of the yaw, the cosine on a tie.
 func lookOf(yaw float32) direction.Cardinal {

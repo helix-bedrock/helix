@@ -465,6 +465,7 @@ func (s *Server) hookCircuits(host *player.Host) {
 		JukeboxPower:  c.SetJukeboxPower,
 		RingBell:      c.RingBell,
 		WindBell:      c.WindBell,
+		HitBell:       c.HitBell,
 		Destroy:       c.DestroyBlock,
 		ChestViewers:  c.SetChestViewers,
 		CartOnRail:    c.CartOnRail,

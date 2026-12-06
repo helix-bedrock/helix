@@ -1060,12 +1060,33 @@ func (s *Host) clipBlocks(r *world.Region, from, to mgl32.Vec3) (float64, cube.P
 	return 0, cube.Pos{}, mgl32.Vec3{}, mgl32.Vec3{}, false
 }
 
+// hitBellOrAmethyst is a bell's and an amethyst block's onProjectileHit: the bell rings the
+// way it faces, and amethyst plays its hit sound and its chime, both at the block's corner as
+// BDS sends them.
+func (t *Projectile) hitBellOrAmethyst(r *world.Region, pos cube.Pos) {
+	b, ok := r.Block(pos, 0)
+	if !ok {
+		return
+	}
+	switch t.s.reg.Blocks.Name(b) {
+	case bellBlock:
+		if ring := t.s.circuits.HitBell; ring != nil {
+			ring(r, pos, b)
+		}
+	case amethystBlock, buddingAmethystBlock:
+		playSound(r, pos, t.s.blockSound(packet.SoundEventHit, blockVec(pos), b), nil)
+		playSound(r, pos, soundEvent{name: packet.SoundEventAmethystBlockChime, pos: blockVec(pos), extra: -1}, nil)
+	}
+}
+
 // hitBlockAt is what the block at pos does when a projectile hits it at at, BDS's
-// onProjectileHit: a target gives power, a big dripleaf tilts, a chorus flower
-// and a decorated pot break, a lightning rod takes a channeling trident, pointed dripstone
-// breaks under a trident. A block that is not loaded here does nothing.
+// onProjectileHit: a target gives power, a bell rings, amethyst chimes, a big dripleaf
+// tilts, a chorus flower and a decorated pot break, a lightning rod takes a channeling
+// trident, pointed dripstone breaks under a trident. A block that is not loaded here does
+// nothing.
 func (t *Projectile) hitBlockAt(r *world.Region, pos cube.Pos, at mgl32.Vec3) {
 	t.s.HitTarget(r, pos, at, t.spec.Stick)
+	t.hitBellOrAmethyst(r, pos)
 	if f := t.s.farm; f != nil {
 		f.ProjectileHitDripleaf(r, pos)
 		f.ProjectileHitChorus(r, pos, t.s.level.ProjectilesCanBreakBlocks)
@@ -1082,8 +1103,8 @@ func (t *Projectile) apply(r *world.Region, e *world.Entity, hit projectileHit, 
 	}
 	if kind == projectileHitEntity {
 		// BDS tells the block of every hit that a projectile hit it, and a hit on an entity
-		// names no block, which leaves the one at 0 0 0: a target there gives power and a
-		// pot there breaks whenever a projectile hits an entity, if that block is loaded here.
+		// names no block, which leaves the one at 0 0 0: a target there gives power, a bell
+		// there rings and a pot there breaks whenever a projectile hits an entity, if that block is loaded here.
 		t.hitBlockAt(r, cube.Pos{}, hit.pos)
 	}
 	if kind == projectileHitEntity && hit.mob != nil {
