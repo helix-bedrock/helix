@@ -416,7 +416,7 @@ func (e *pistonEntity) change(r *world.Region, pos cube.Pos, block uint32, dir p
 	switch e.newState {
 	case pistonExpanding:
 		e.state = pistonExpanding
-		if !e.collect(r, pos, front, dir) || !e.ask(r, pos, Extend, dir) {
+		if !e.collect(r, pos, front, dir, dir) || !e.ask(r, pos, Extend, dir) {
 			e.state = pistonRetracted
 			e.attached, e.breaks = e.attached[:0], e.breaks[:0]
 			return false
@@ -442,7 +442,7 @@ func (e *pistonEntity) change(r *world.Region, pos cube.Pos, block uint32, dir p
 		// What a sticky piston pulls is found with its arm still out, which the walk passes
 		// over, so the guard hears of it before anything changes.
 		back := dir.opposite()
-		pull := e.sticky && e.collect(r, pos, front.Side(pistonFaces[dir]), back)
+		pull := e.sticky && e.collect(r, pos, front.Side(pistonFaces[dir]), dir, back)
 		if !pull {
 			e.attached, e.breaks = e.attached[:0], e.breaks[:0]
 		}
@@ -478,10 +478,12 @@ func (e *pistonEntity) ask(r *world.Region, pos cube.Pos, kind ChangeKind, dir p
 }
 
 // collect is BDS's look at what moves, from at in direction move: false if the
-// piston is stopped or there are too many.
-func (e *pistonEntity) collect(r *world.Region, pos, at cube.Pos, move pistonFacing) bool {
+// piston is stopped or there are too many. The first block counts as reached the way
+// the piston points, so one that is pulled was not reached along the move: a block that
+// cannot move, or one that only moves when pushed straight, is then just left behind.
+func (e *pistonEntity) collect(r *world.Region, pos, at cube.Pos, reached, move pistonFacing) bool {
 	e.attached, e.breaks = e.attached[:0], e.breaks[:0]
-	if !e.walk(r, pos, at, move, move) {
+	if !e.walk(r, pos, at, reached, move) {
 		return false
 	}
 	return len(e.attached) <= e.t.settings.Get().Piston.PushLimit
@@ -514,8 +516,12 @@ func (e *pistonEntity) walk(r *world.Region, pos, at cube.Pos, reached, move pis
 			e.breaks = append(e.breaks, at)
 		}
 		return true
-	case rules.immovable[name], pulling && rules.noPull[name]:
-		return false
+	case rules.immovable[name]:
+		// Only one in the way of the move stops it; one beside a sticky block stays.
+		return reached != move
+	case rules.noPull[name] && reached != move:
+		// These only move when pushed straight on: nothing sticks to them.
+		return true
 	case t.kind(block) == kindPiston && at != pos:
 		// A piston that is out does not move, and one to the side is simply left.
 		if be, ok := r.BlockEntity(at); ok {
