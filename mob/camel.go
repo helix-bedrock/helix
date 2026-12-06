@@ -85,7 +85,7 @@ type steering struct {
 // of (-1 for none). Only a mob with input_ground_controlled takes it. Runs: the region's
 // goroutine, outside the think phase.
 func (m *Mob) Steer(pitch, yaw, strafe, forward float32, sprint bool, jumpStrength int32) {
-	if !m.flags.Has(state.FlagWASDControlled) {
+	if !m.flags.Has(state.FlagWASDControlled) && !m.cameraSteered() {
 		return
 	}
 	s := &m.steer
@@ -109,6 +109,9 @@ func (m *Mob) steerMove() (air float32, steered bool) {
 	}
 	s.fresh--
 	s.driving = true
+	if m.cameraSteered() {
+		return m.cameraMove()
+	}
 	diff := wrapDegrees(s.yaw - m.yaw)
 	turn := max(0.18, (45-min(45, absf(diff)))/90) * 0.7
 	m.yaw = wrapDegrees(m.yaw + diff*turn)
@@ -143,6 +146,40 @@ func (m *Mob) steerMove() (air float32, steered bool) {
 	return air, true
 }
 
+// cameraSteered reports that the mob's rider steers it with its camera
+// (free_camera_controlled): it swims where the rider looks.
+func (m *Mob) cameraSteered() bool {
+	return m.flags.Has(state.FlagWASDFreeCameraControlled) && m.states != nil && m.states.FreeCameraControlled != nil
+}
+
+// cameraMove is steerMove for a camera-steered mob: it faces the way its rider looks, and
+// the rider's forward input is split by the pitch into a level and an up or down part.
+func (m *Mob) cameraMove() (air float32, steered bool) {
+	s, c := &m.steer, m.states.FreeCameraControlled
+	m.yaw = wrapDegrees(s.yaw)
+	m.bodyYaw, m.headYaw = m.yaw, m.yaw
+	m.pitch = s.pitch
+	m.body.Yaw = m.yaw
+	fwd := s.fwd
+	if fwd < 0 {
+		fwd *= c.BackwardsMovementModifier
+	}
+	ps, pc := math.Sincos(float64(s.pitch) * math.Pi / 180)
+	m.body.Input = behavior.Vec3{X: s.strafe * c.StrafeSpeedModifier, Y: -float32(ps) * fwd, Z: float32(pc) * fwd}
+	if s.jumped {
+		s.jumped = false
+		if s.jumpStrength < jumpStrengthFull {
+			s.pending = jumpScaleMin + float32(s.jumpStrength)*jumpScaleMin/jumpStrengthFull
+		} else {
+			s.pending = 1
+		}
+	}
+	if d := m.states.DashAction; d != nil {
+		m.tryDash(d, m.speed)
+	}
+	return m.body.AirSpeed, true
+}
+
 // tryDash dashes when a jump is pending and the dash may run.
 func (m *Mob) tryDash(d *state.DashActionConfig, speed float32) {
 	s := &m.steer
@@ -161,6 +198,12 @@ func (m *Mob) tryDash(d *state.DashActionConfig, speed float32) {
 		vy = f + f*0.1*float32(a+1)
 	}
 	h := d.HorizontalMomentum * s.pending * speed
+	if m.cameraSteered() {
+		// A mount steered by its rider's camera dashes the way the rider looks, up and down too.
+		ps, pc := math.Sincos(float64(s.pitch) * math.Pi / 180)
+		m.body.Vel.Y += -float32(ps) * h
+		h *= float32(pc)
+	}
 	sin, cos := math.Sincos(float64(m.yaw) * math.Pi / 180)
 	m.body.Vel.X += -float32(sin) * h
 	m.body.Vel.Z += float32(cos) * h

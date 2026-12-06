@@ -301,7 +301,8 @@ func (c *rideCharge) tick(jump, cooling bool) int32 {
 // client-predicted: the camel) the player's input when the player has its controlling
 // seat: look, stick, sprint and the jump charge. Region tick of the rider.
 func (o *Mob) steerMob(p *Player, pk *packet.PlayerAuthInput) {
-	if o.clientDriven(p) || !o.m.Flag(state.FlagWASDControlled) || !o.controlledBy(p) {
+	steered := o.m.Flag(state.FlagWASDControlled) || o.m.Flag(state.FlagWASDFreeCameraControlled)
+	if o.clientDriven(p) || !steered || !o.controlledBy(p) {
 		p.rideJump = rideCharge{}
 		return
 	}

@@ -1,0 +1,75 @@
+package player
+
+import (
+	"testing"
+
+	"github.com/go-gl/mathgl/mgl32"
+
+	"github.com/helix-bedrock/entity/state"
+	"github.com/helix-bedrock/helix/world"
+	"github.com/helix-bedrock/world/cube"
+)
+
+// TestNautilusCameraSteer steers a saddled zombie nautilus in water the way its rider
+// does: level it swims forward without sinking, looking up it rises.
+func TestNautilusCameraSteer(t *testing.T) {
+	p, d, y := cartWorld(t, "minecraft:stone", nil)
+	p.s.setUpMobs()
+	water, ok := p.s.reg.Blocks.Block("minecraft:water")
+	if !ok {
+		t.Skip("no water")
+	}
+	var o *Mob
+	onRegion(d, func(r *world.Region) {
+		for x := 2; x <= 13; x++ {
+			for z := 2; z <= 13; z++ {
+				for dy := 1; dy <= 9; dy++ {
+					r.SetBlock(cube.Pos{x, y + dy, z}, 0, water)
+				}
+			}
+		}
+		o, ok = p.s.SpawnMobEvent(d, "minecraft:zombie_nautilus", mgl32.Vec3{7.5, float32(y + 4), 4.5}, 0, "minecraft:spawn_tame")
+	})
+	if !ok {
+		t.Skip("no zombie nautilus")
+	}
+	n := 0
+	waitRegion(t, d, func(*world.Region) bool { n++; return n > 5 })
+	onRegion(d, func(*world.Region) {
+		o.m.RunEvent("minecraft:on_saddled")
+		o.m.RunEvent("minecraft:switch_to_player_controlled")
+	})
+	n = 0
+	waitRegion(t, d, func(*world.Region) bool { n++; return n > 5 })
+	var fail string
+	steer := func(pitch float32, ticks int) (dy, dz float32) {
+		var from mgl32.Vec3
+		n := 0
+		waitRegion(t, d, func(*world.Region) bool {
+			if n == 0 {
+				if !o.m.Flag(state.FlagWASDFreeCameraControlled) {
+					fail = "no free camera flag"
+					return true
+				}
+				b := o.m.Pos()
+				from = mgl32.Vec3{b.X, b.Y, b.Z}
+			}
+			o.m.Steer(pitch, 0, 0, 1, false, -1)
+			n++
+			return n > ticks
+		})
+		b := o.m.Pos()
+		return b.Y - from[1], b.Z - from[2]
+	}
+	dy, dz := steer(0, 20)
+	if fail != "" {
+		t.Fatal(fail)
+	}
+	if dz < 0.5 || dy < -0.3 || dy > 0.3 {
+		t.Fatalf("level: moved %v forward, %v up", dz, dy)
+	}
+	dy, _ = steer(-60, 20)
+	if dy < 0.4 {
+		t.Fatalf("looking up: rose %v", dy)
+	}
+}
