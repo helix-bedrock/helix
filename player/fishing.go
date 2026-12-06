@@ -390,7 +390,7 @@ func (h *FishingHook) tick(e *world.Entity) {
 		}
 		// BDS hits its target again every tick it hangs on it, and each hit tells the block
 		// at 0 0 0: a bell there rings every tick.
-		h.s.projectileHitBlock(r, cube.Pos{}, pos, false, false)
+		h.hitOrigin(r, pos)
 	} else {
 		pos = h.flyOrFish(r, pos)
 	}
