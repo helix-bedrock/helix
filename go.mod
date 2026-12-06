@@ -6,7 +6,7 @@ require (
 	github.com/THEBOSS9345/bedrock-skin-go v0.2.7
 	github.com/go-gl/mathgl v1.2.0
 	github.com/google/uuid v1.6.0
-	github.com/helix-bedrock/entity v0.0.0-20261206031642-ef880f3dc0f1
+	github.com/helix-bedrock/entity v0.0.0-20261206040014-02f76fe103b5
 	github.com/helix-bedrock/helix-data v0.0.0-20261206023129-4d3862b11769
 	github.com/helix-bedrock/nethernet v0.0.0-20261203184225-46645bc40b03
 	github.com/helix-bedrock/protocol v0.0.0-20261205174506-5b3b5ecf06d0

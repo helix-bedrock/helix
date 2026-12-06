@@ -1,6 +1,7 @@
 package player
 
 import (
+	"encoding/json"
 	"math"
 	"math/rand/v2"
 	"sync"
@@ -1000,6 +1001,22 @@ func (s *Host) SetBlock(r *world.Region, p behavior.Pos, b behavior.PlacedBlock,
 		states = map[string]any{b.State: b.Value}
 	}
 	id, ok := s.reg.Blocks.StateID(b.Name, states)
+	if b.States != "" {
+		// States as an entity file writes them go on top of the block's default state.
+		var named map[string]any
+		if id, ok = s.reg.Blocks.Block(b.Name); ok && json.Unmarshal([]byte(b.States), &named) == nil {
+			for k, v := range named {
+				switch n := v.(type) {
+				case float64:
+					id = s.withState(id, k, int32(n))
+				case bool:
+					id = s.withState(id, k, boolByte(n))
+				default:
+					id = s.withState(id, k, v)
+				}
+			}
+		}
+	}
 	if !ok {
 		// A block named without its state (a trail's snow_layer) is its default state.
 		if id, ok = s.reg.Blocks.Block(b.Name); !ok {

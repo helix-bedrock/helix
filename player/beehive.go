@@ -384,6 +384,9 @@ func (s *Host) BlockEvent(r *world.Region, p behavior.Pos, event string, by *mob
 	case eventCreakingCrumbling, eventCreakingDamaged:
 		s.creakingEvent(r, pos, event, by)
 		return
+	case eventSerializeEntity:
+		s.serializeGolem(r, pos, by)
+		return
 	default:
 		return
 	}

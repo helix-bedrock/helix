@@ -321,6 +321,9 @@ type chestEntities struct {
 // New returns a new block entity for the block, nil for a block without one.
 func (e chestEntities) New(block uint32) world.BlockEntity {
 	name := e.s.reg.Blocks.Name(block)
+	if isGolemStatue(name) {
+		return &GolemStatue{s: e.s}
+	}
 	switch name {
 	case jukeboxBlock:
 		return &jukeboxEntity{s: e.s}
@@ -404,6 +407,8 @@ func (e chestEntities) Load(pos cube.Pos, saved map[string]any) (world.BlockEnti
 		return e.s.loadCauldron(saved), true
 	case flowerPotEntityID:
 		return e.s.loadFlowerPot(saved), true
+	case golemStatueEntityID:
+		return e.s.loadGolemStatue(saved), true
 	case decoratedPotEntityID:
 		return e.s.loadDecoratedPot(saved), true
 	case brushableEntityID:
