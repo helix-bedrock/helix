@@ -1060,10 +1060,31 @@ func (s *Host) clipBlocks(r *world.Region, from, to mgl32.Vec3) (float64, cube.P
 	return 0, cube.Pos{}, mgl32.Vec3{}, mgl32.Vec3{}, false
 }
 
+// hitBlockAt is what the block at pos does when a projectile hits it at at, BDS's
+// onProjectileHit: a target gives power, a big dripleaf tilts, a chorus flower
+// and a decorated pot break, a lightning rod takes a channeling trident, pointed dripstone
+// breaks under a trident. A block that is not loaded here does nothing.
+func (t *Projectile) hitBlockAt(r *world.Region, pos cube.Pos, at mgl32.Vec3) {
+	t.s.HitTarget(r, pos, at, t.spec.Stick)
+	if f := t.s.farm; f != nil {
+		f.ProjectileHitDripleaf(r, pos)
+		f.ProjectileHitChorus(r, pos, t.s.level.ProjectilesCanBreakBlocks)
+	}
+	t.tridentOnRod(r, pos)
+	t.tridentBreaksDripstone(r, pos)
+	t.s.ProjectileHitPot(r, pos)
+}
+
 // apply is what a hit does, BDS's on hit subcomponents as far as built.
 func (t *Projectile) apply(r *world.Region, e *world.Entity, hit projectileHit, kind projectileHitKind) bool {
 	if !t.hitAllowed(r, hit, kind) {
 		return false
+	}
+	if kind == projectileHitEntity {
+		// BDS tells the block of every hit that a projectile hit it, and a hit on an entity
+		// names no block, which leaves the one at 0 0 0: a target there gives power and a
+		// pot there breaks whenever a projectile hits an entity, if that block is loaded here.
+		t.hitBlockAt(r, cube.Pos{}, hit.pos)
 	}
 	if kind == projectileHitEntity && hit.mob != nil {
 		if t.reflector == hit.mob {
@@ -1107,15 +1128,8 @@ func (t *Projectile) apply(r *world.Region, e *world.Entity, hit projectileHit, 
 			t.remove(e)
 		}
 	} else {
-		t.s.HitTarget(r, hit.block, hit.pos, t.spec.Stick)
+		t.hitBlockAt(r, hit.block, hit.pos)
 		t.hitFire(r, hit, kind)
-		if f := t.s.farm; f != nil {
-			f.ProjectileHitDripleaf(r, hit.block)
-			f.ProjectileHitChorus(r, hit.block, t.s.level.ProjectilesCanBreakBlocks)
-		}
-		t.tridentOnRod(r, hit.block)
-		t.tridentBreaksDripstone(r, hit.block)
-		t.s.ProjectileHitPot(r, hit.block)
 		if t.spec.Stick {
 			t.stickIn(e, hit)
 			return true
