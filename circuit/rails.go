@@ -345,8 +345,11 @@ func (t *Ticker) railComponent(c *regionCircuit, pos cube.Pos, block uint32, loa
 	dir := intState(states, stateRailDirection)
 	switch t.blocks.Name(block) {
 	case nameGoldenRail, nameActivatorRail:
+		// BDS takes the old component out and makes a new one each time the rail is set, also
+		// when a rail joined beside it leaves its shape as it was. What the old one held is
+		// lost, and the sources recorded in it search again.
 		old := c.sys.Component(p, redstone.KindRail)
-		if old != nil && old.Direction() == railFace(dir) {
+		if load && old != nil && old.Direction() == railFace(dir) {
 			c.sys.Invalidate(p)
 			return
 		}
@@ -365,7 +368,11 @@ func (t *Ticker) railComponent(c *regionCircuit, pos cube.Pos, block uint32, loa
 		if bitState(states, stateRailData) {
 			comp.SetStrength(fullPower)
 		}
-		c.sys.Invalidate(p)
+		// A rail set anew by a rail joining beside it tells no paths: only a block of another
+		// kind taking a place does, and Placed does that.
+		if load {
+			c.sys.Invalidate(p)
+		}
 	case nameRail:
 		if dir < railFirstCurve {
 			if c.sys.At(p) != nil {

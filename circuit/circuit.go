@@ -463,10 +463,14 @@ func (t *Ticker) Placed(r *world.Region, pos cube.Pos, block uint32, layer uint8
 	if k != kindNone {
 		t.setup(c, pos, block, false)
 	}
+	// A rail joins the rails beside it before the paths here are told: BDS takes the
+	// components of those rails out as it sets them, and what is on its way out is not asked
+	// for its sources.
+	if isRailKind(k) {
+		t.railPlaced(c, pos)
+	}
 	c.sys.Invalidate(p)
 	switch {
-	case isRailKind(k):
-		t.railPlaced(c, pos)
 	case k == kindHook:
 		t.hookLook(c, pos, block, hookNoSource)
 		if !t.hookHeld(r, pos, block) {
