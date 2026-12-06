@@ -1060,20 +1060,31 @@ func (s *Host) clipBlocks(r *world.Region, from, to mgl32.Vec3) (float64, cube.P
 	return 0, cube.Pos{}, mgl32.Vec3{}, mgl32.Vec3{}, false
 }
 
-// hitBellOrAmethyst is a bell's and an amethyst block's onProjectileHit: the bell rings the
-// way it faces, and amethyst plays its hit sound and its chime, both at the block's corner as
-// BDS sends them.
+// amethystChimes are the blocks that chime when a projectile hits them.
+var amethystChimes = map[string]bool{
+	amethystBlock:                   true,
+	buddingAmethystBlock:            true,
+	"minecraft:amethyst_cluster":    true,
+	"minecraft:large_amethyst_bud":  true,
+	"minecraft:medium_amethyst_bud": true,
+	"minecraft:small_amethyst_bud":  true,
+}
+
+// hitBellOrAmethyst is a bell's and amethyst's onProjectileHit: the bell rings the way it
+// faces, unless a wind charge hit it, whose burst rings it instead; amethyst, its clusters
+// and buds play their hit sound and the chime, both at the block's corner as BDS sends them.
 func (t *Projectile) hitBellOrAmethyst(r *world.Region, pos cube.Pos) {
 	b, ok := r.Block(pos, 0)
 	if !ok {
 		return
 	}
-	switch t.s.reg.Blocks.Name(b) {
-	case bellBlock:
-		if ring := t.s.circuits.HitBell; ring != nil {
+	name := t.s.reg.Blocks.Name(b)
+	switch {
+	case name == bellBlock:
+		if ring := t.s.circuits.HitBell; ring != nil && !t.spec.WindBurst {
 			ring(r, pos, b)
 		}
-	case amethystBlock, buddingAmethystBlock:
+	case amethystChimes[name]:
 		playSound(r, pos, t.s.blockSound(packet.SoundEventHit, blockVec(pos), b), nil)
 		playSound(r, pos, soundEvent{name: packet.SoundEventAmethystBlockChime, pos: blockVec(pos), extra: -1}, nil)
 	}
