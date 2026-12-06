@@ -178,3 +178,36 @@ func TestRailsTakeOneReachFromOneSource(t *testing.T) {
 		}
 	})
 }
+
+// Powered rails pass their power up a slope and on along the top.
+func TestRailsCarryPowerUpASlope(t *testing.T) {
+	w := openWorld(t)
+	y := surfaceY
+	stone := w.state(t, "minecraft:stone", nil)
+	flat := w.state(t, "minecraft:golden_rail", map[string]any{"rail_direction": int32(1)})
+	// rail_direction 2 climbs towards the east.
+	slope := w.state(t, "minecraft:golden_rail", map[string]any{"rail_direction": int32(2)})
+	w.run(func(r *world.Region) {
+		place(r, cube.Pos{0, y, 0}, flat)
+		place(r, cube.Pos{1, y, 0}, slope)
+		for x := 2; x <= 5; x++ {
+			place(r, cube.Pos{x, y, 0}, stone)
+			place(r, cube.Pos{x, y + 1, 0}, flat)
+		}
+		place(r, cube.Pos{0, y, 1}, w.state(t, "minecraft:redstone_block", nil))
+	})
+	w.wait(t, func(r *world.Region) bool {
+		return w.railOn(r, cube.Pos{1, y, 0}) && w.railOn(r, cube.Pos{2, y + 1, 0}) && w.railOn(r, cube.Pos{5, y + 1, 0})
+	})
+	// And down again from the other end.
+	w.run(func(r *world.Region) {
+		place(r, cube.Pos{0, y, 1}, w.reg.Blocks.Air())
+	})
+	w.wait(t, func(r *world.Region) bool {
+		return !w.railOn(r, cube.Pos{0, y, 0}) && !w.railOn(r, cube.Pos{5, y + 1, 0})
+	})
+	w.run(func(r *world.Region) {
+		place(r, cube.Pos{5, y + 1, 1}, w.state(t, "minecraft:redstone_block", nil))
+	})
+	w.wait(t, func(r *world.Region) bool { return w.railOn(r, cube.Pos{1, y, 0}) && w.railOn(r, cube.Pos{0, y, 0}) })
+}
