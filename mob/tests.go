@@ -134,6 +134,9 @@ func (t tester) more(test *definition.Test, a behavior.Actor, m *Mob, s *Snapsho
 	case "is_moving":
 		moving := m != nil && m.moving()
 		return definition.CompareBool(op, moving, rawBool(test.Value)), true
+	case "is_navigating":
+		// True while the mob's navigation follows a path.
+		return definition.CompareBool(op, m != nil && m.body.Nav.Following, rawBool(test.Value)), true
 	case "on_fire":
 		return definition.CompareBool(op, a.Flag(flagOnFire), rawBool(test.Value)), true
 	case "is_panicking":
