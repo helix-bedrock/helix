@@ -479,6 +479,8 @@ type Mob struct {
 	tickAI, noAITick, stillTick bool
 	// blazeOffset is the height over its target's head a blaze hovers at, blazeTicks the
 	// ticks left until it picks another (blaze.go).
+	// healFed is set by a Feed that healed the mob, until the engine takes it.
+	healFed     bool
 	blazeOffset float32
 	blazeTicks  int32
 	// serial is set while the goals run one mob at a time (Goals): ops that change another

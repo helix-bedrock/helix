@@ -73,6 +73,14 @@ func (m *Mob) Heal(h state.Hand) bool {
 	return ok
 }
 
+// TakeHealFed reports, once, that the last Feed healed the mob with a healable item: the
+// engine then shows it eating.
+func (m *Mob) TakeHealFed() bool {
+	fed := m.healFed
+	m.healFed = false
+	return fed
+}
+
 // healWith is Heal, and returns what the fed item turns into ("" to use it up).
 func (m *Mob) healWith(h state.Hand) (result string, ok bool) {
 	if m.states == nil || m.states.Healable == nil || m.stateEnv.Self == nil || m.Dead() {
