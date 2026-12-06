@@ -355,8 +355,14 @@ func (e *pistonEntity) change(r *world.Region, pos cube.Pos, block uint32, dir p
 		// after the piston; Helix's go at once, so the piston goes first here.
 		r.SendBlockEntity(pos)
 		e.spawnMoving(r, pos, dir, true)
+		// BDS tells the piston's own neighbours as it starts to move, then the arm's as
+		// the arm is set, and the arm takes the place of water in its block.
+		r.UpdateNeighbours(pos)
 		arm := t.armOf(block)
 		if r.SetBlock(front, 0, arm) {
+			r.UpdateNeighbours(front)
+		}
+		if b, ok := r.Block(front, 1); ok && b != t.blocks.Air() && r.SetBlock(front, 1, t.blocks.Air()) {
 			r.UpdateNeighbours(front)
 		}
 	case pistonRetracting:
@@ -373,6 +379,7 @@ func (e *pistonEntity) change(r *world.Region, pos cube.Pos, block uint32, dir p
 			e.attached, e.breaks = e.attached[:0], e.breaks[:0]
 			return false
 		}
+		r.UpdateNeighbours(pos)
 		if b, ok := r.Block(front, 0); ok && t.isArm(b) && r.SetBlock(front, 0, t.blocks.Air()) {
 			r.UpdateNeighbours(front)
 		}
