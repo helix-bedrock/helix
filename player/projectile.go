@@ -486,6 +486,9 @@ type Projectile struct {
 	entity *world.Entity
 	vel    mgl32.Vec3
 	rot    world.Rotation
+	// reflector is the mob that last reflected it (reflect_projectiles), which it then passes
+	// through.
+	reflector *Mob
 	// start is where it starts, kept for its launch before it is in the world.
 	start mgl32.Vec3
 
@@ -1061,6 +1064,14 @@ func (s *Host) clipBlocks(r *world.Region, from, to mgl32.Vec3) (float64, cube.P
 func (t *Projectile) apply(r *world.Region, e *world.Entity, hit projectileHit, kind projectileHitKind) bool {
 	if !t.hitAllowed(r, hit, kind) {
 		return false
+	}
+	if kind == projectileHitEntity && hit.mob != nil {
+		if t.reflector == hit.mob {
+			return false
+		}
+		if t.reflectedBy(hit.mob) {
+			return true
+		}
 	}
 	if kind == projectileHitEntity && hit.mob != nil && hit.mob.m.DodgeProjectile() {
 		// An enderman teleported away: BDS's onHit stops before any of the hit's effects.
