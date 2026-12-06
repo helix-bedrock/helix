@@ -194,7 +194,9 @@ func (s *placeState) rule(rule string) {
 	case "glazed_terracotta":
 		s.set("facing_direction", int(look.Opposite().Face()))
 	case "skull":
-		s.set("facing_direction", int(direction.FromSteps(s.yaw*4/360+2.5).Opposite().Face()))
+		// The skull item sets the face clicked: up stands it on the block, turned by its
+		// block entity; a side hangs it there.
+		s.set("facing_direction", int(face))
 	case "face_facing":
 		s.set("facing_direction", int(face))
 	case "leaves":
