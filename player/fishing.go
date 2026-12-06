@@ -514,7 +514,8 @@ func (h *FishingHook) setGravity(on bool) {
 
 // hitCheck is the hook's look along this tick's flight: a block first, then the nearest
 // player or mob whose box, grown by hookTargetGrow, the flight enters before that block.
-// A hit entity becomes its target; a block leaves it in the ground. Either way it does not
+// A hit entity becomes its target; a block leaves it in the ground, and the block hit, or the
+// one at 0 0 0 for an entity, reacts as to any projectile. Either way it does not
 // move this tick. BDS also hurts the hooked entity for 0 through its hurt, which is not
 // done here, and skips the angler's vehicle and riders and a list of actor types, which
 // are not read yet. True if it hit something.
@@ -522,8 +523,9 @@ func (h *FishingHook) hitCheck(r *world.Region, from mgl32.Vec3) bool {
 	to := from.Add(h.vel)
 	limit := 2.0
 	hitBlock := false
-	if at, _, _, _, ok := h.s.clipBlocks(r, from, to); ok {
-		limit, hitBlock = at, true
+	var block cube.Pos
+	if at, pos, _, _, ok := h.s.clipBlocks(r, from, to); ok {
+		limit, hitBlock, block = at, true, pos
 	}
 	lo, hi := minVec(from, to), maxVec(from, to)
 	h.found = r.AppendEntitiesIn(h.found[:0], lo[0]-hookScanGrow, lo[2]-hookScanGrow, hi[0]+hookScanGrow, hi[2]+hookScanGrow)
@@ -563,11 +565,15 @@ func (h *FishingHook) hitCheck(r *world.Region, from mgl32.Vec3) bool {
 	}
 	switch {
 	case best != nil:
+		// BDS flies the hook as a projectile, so the block of its hit is told of it, and a hit
+		// on an entity names no block, which leaves the one at 0 0 0: a bell there rings.
+		h.s.projectileHitBlock(r, cube.Pos{}, from.Add(h.vel.Mul(float32(limit))), false, false)
 		h.target = best
 		h.setGravity(false)
 		h.entity.Send(actorData(h.entity.RuntimeID(), protocol.EntityMetadata{protocol.EntityDataKeyTarget: h.targetID()}))
 		return true
 	case hitBlock:
+		h.s.projectileHitBlock(r, block, from.Add(h.vel.Mul(float32(limit))), false, false)
 		h.inGround = true
 		return true
 	}

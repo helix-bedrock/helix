@@ -1070,41 +1070,39 @@ var amethystChimes = map[string]bool{
 	"minecraft:small_amethyst_bud":  true,
 }
 
-// hitBellOrAmethyst is a bell's and amethyst's onProjectileHit: the bell rings the way it
-// faces, unless a wind charge hit it, whose burst rings it instead; amethyst, its clusters
-// and buds play their hit sound and the chime, both at the block's corner as BDS sends them.
-func (t *Projectile) hitBellOrAmethyst(r *world.Region, pos cube.Pos) {
-	b, ok := r.Block(pos, 0)
-	if !ok {
-		return
-	}
-	name := t.s.reg.Blocks.Name(b)
-	switch {
-	case name == bellBlock:
-		if ring := t.s.circuits.HitBell; ring != nil && !t.spec.WindBurst {
-			ring(r, pos, b)
+// projectileHitBlock is what the block at pos does when anything BDS flies as a projectile
+// hits it at at, BDS's onProjectileHit: a target gives power, a bell rings the way it faces
+// (not for a wind charge, whose burst rings it), amethyst, its clusters and buds play their
+// hit sound and the chime at the block's corner, a big dripleaf tilts, a chorus flower and
+// a decorated pot break. arrow is set for what sticks in blocks. A block that is not loaded
+// here does nothing.
+func (s *Host) projectileHitBlock(r *world.Region, pos cube.Pos, at mgl32.Vec3, arrow, wind bool) {
+	s.HitTarget(r, pos, at, arrow)
+	if b, ok := r.Block(pos, 0); ok {
+		name := s.reg.Blocks.Name(b)
+		switch {
+		case name == bellBlock:
+			if ring := s.circuits.HitBell; ring != nil && !wind {
+				ring(r, pos, b)
+			}
+		case amethystChimes[name]:
+			playSound(r, pos, s.blockSound(packet.SoundEventHit, blockVec(pos), b), nil)
+			playSound(r, pos, soundEvent{name: packet.SoundEventAmethystBlockChime, pos: blockVec(pos), extra: -1}, nil)
 		}
-	case amethystChimes[name]:
-		playSound(r, pos, t.s.blockSound(packet.SoundEventHit, blockVec(pos), b), nil)
-		playSound(r, pos, soundEvent{name: packet.SoundEventAmethystBlockChime, pos: blockVec(pos), extra: -1}, nil)
 	}
+	if f := s.farm; f != nil {
+		f.ProjectileHitDripleaf(r, pos)
+		f.ProjectileHitChorus(r, pos, s.level.ProjectilesCanBreakBlocks)
+	}
+	s.ProjectileHitPot(r, pos)
 }
 
-// hitBlockAt is what the block at pos does when a projectile hits it at at, BDS's
-// onProjectileHit: a target gives power, a bell rings, amethyst chimes, a big dripleaf
-// tilts, a chorus flower and a decorated pot break, a lightning rod takes a channeling
-// trident, pointed dripstone breaks under a trident. A block that is not loaded here does
-// nothing.
+// hitBlockAt is projectileHitBlock for this projectile, and a trident's own: a lightning
+// rod takes a channeling one, pointed dripstone breaks under one.
 func (t *Projectile) hitBlockAt(r *world.Region, pos cube.Pos, at mgl32.Vec3) {
-	t.s.HitTarget(r, pos, at, t.spec.Stick)
-	t.hitBellOrAmethyst(r, pos)
-	if f := t.s.farm; f != nil {
-		f.ProjectileHitDripleaf(r, pos)
-		f.ProjectileHitChorus(r, pos, t.s.level.ProjectilesCanBreakBlocks)
-	}
+	t.s.projectileHitBlock(r, pos, at, t.spec.Stick, t.spec.WindBurst)
 	t.tridentOnRod(r, pos)
 	t.tridentBreaksDripstone(r, pos)
-	t.s.ProjectileHitPot(r, pos)
 }
 
 // apply is what a hit does, BDS's on hit subcomponents as far as built.
