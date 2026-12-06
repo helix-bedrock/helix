@@ -87,10 +87,11 @@ func removeRider(v vehicle, r ride.Rider) {
 }
 
 // driveMob moves the mob the player steers where its client put it, when BDS lets the
-// client predict it: a tamed, saddled horse whose controlling seat the player has.
+// client predict it: a tamed, saddled horse whose controlling seat the player has, or a
+// saddled nautilus the client says it predicts.
 // Otherwise the player only sits. Region tick of the rider.
 func (o *Mob) driveMob(p *Player, pos mgl32.Vec3, yaw float32, predicted bool) {
-	if !o.clientDriven(p) {
+	if driven := o.clientDriven(p) || predicted && o.cameraDriven(p); !driven {
 		return
 	}
 	if !predicted {
@@ -104,6 +105,16 @@ func (o *Mob) driveMob(p *Player, pos mgl32.Vec3, yaw float32, predicted bool) {
 // p in its controlling seat.
 func (o *Mob) clientDriven(p *Player) bool {
 	return horseTypes[o.m.Type()] && o.m.Flag(flagTamed) && o.m.Flag(flagSaddled) && o.controlledBy(p)
+}
+
+// cameraTypes are the mounts a rider steers by its camera in water
+// (minecraft:free_camera_controlled).
+var cameraTypes = map[string]bool{"minecraft:nautilus": true, "minecraft:zombie_nautilus": true}
+
+// cameraDriven reports a saddled nautilus with p in its controlling seat: where p's client
+// says it predicts the mob, the mob goes where that client put it, as a horse does.
+func (o *Mob) cameraDriven(p *Player) bool {
+	return cameraTypes[o.m.Type()] && o.m.Flag(flagSaddled) && o.controlledBy(p)
 }
 
 // Linked implements mob.RideHooks.

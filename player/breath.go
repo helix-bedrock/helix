@@ -137,7 +137,22 @@ func (p *Player) tickBreath() {
 	if r == nil {
 		return
 	}
-	p.Breathable().TickFor(breather{p: p, r: r}, breathWorld{p: p, r: r}, p.invulnerable())
+	b := breather{p: p, r: r}
+	if p.keepsAir() && b.UnderWater() {
+		// The air neither runs down nor fills up.
+		return
+	}
+	p.Breathable().TickFor(b, breathWorld{p: p, r: r}, p.invulnerable())
+}
+
+// keepsAir reports a player whose air does not run down under water: one riding a mob with
+// minecraft:underwater_mount_breathing, or with Breath of the Nautilus.
+func (p *Player) keepsAir() bool {
+	if _, ok := p.Effect(EffectBreathOfTheNautilus); ok {
+		return true
+	}
+	o, ok := p.vehicle.(*Mob)
+	return ok && !o.gone && o.m.UnderwaterMountBreathing()
 }
 
 // loadAir takes the saved air supply.
