@@ -477,6 +477,10 @@ type Mob struct {
 	// tickAI is set by TickPhysics when Publish and Tick should run this tick; noAITick and
 	// stillTick are what TickPhysics found for Tick (no_ai set, and not moving by itself).
 	tickAI, noAITick, stillTick bool
+	// blazeOffset is the height over its target's head a blaze hovers at, blazeTicks the
+	// ticks left until it picks another (blaze.go).
+	blazeOffset float32
+	blazeTicks  int32
 	// serial is set while the goals run one mob at a time (Goals): ops that change another
 	// mob's AI state then run at once instead of waiting for Apply.
 	serial bool
@@ -1101,6 +1105,7 @@ func (m *Mob) physicsTick() {
 	m.beforeMove()
 	m.applyBody()
 	m.liquidPush()
+	m.blazePreTravel()
 	m.wasOnGround = m.body.OnGround
 	m.body.Tick(physWorld{&m.v})
 	if steered {
