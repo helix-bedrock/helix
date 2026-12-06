@@ -110,6 +110,9 @@ type Explosion struct {
 	// measured from it. Attacker is the player behind it: who lit the TNT, say.
 	Source   *world.Entity
 	Attacker *Player
+	// Shooter is the mob whose projectile blew up, nil for none: the blast hurts as that
+	// mob's, and a wither's never hurts a wither.
+	Shooter *Mob
 	// Fire sets one in three air blocks in the blast on fire. BreaksBlocks breaks blocks.
 	Fire, BreaksBlocks bool
 	// AllowUnderwater lets it break blocks and hurt from under water, and lets rays pass
@@ -457,16 +460,21 @@ func (s *Host) blastEntity(r *world.Region, e *Explosion, o *world.Entity, targe
 	}
 	if hurts {
 		src := DamageSource{Cause: e.Cause}
-		if e.Attacker != nil {
+		switch {
+		case e.Attacker != nil:
 			src = DamageSource{Cause: DamageEntityExplosion, Attacker: e.Attacker}
-		} else if e.Source != nil {
+		case e.Source != nil:
 			// A creeper's blast is a mob's hurt, which the difficulty scales.
 			if m, ok := e.Source.Owner().(*Mob); ok {
 				src.Mob = m.m.Type()
 				src.MobPowered = m.m.Flag(flagPowered)
 			}
+		case e.Shooter != nil:
+			src.Mob = e.Shooter.m.Type()
 		}
-		target.BlastHit(damage, src)
+		if m, ok := o.Owner().(*Mob); !ok || e.Shooter == nil || !m.isWither() || !e.Shooter.isWither() {
+			target.BlastHit(damage, src)
+		}
 	}
 	if push != (mgl32.Vec3{}) {
 		target.BlastPush(push)

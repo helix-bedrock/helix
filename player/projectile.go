@@ -150,6 +150,11 @@ type ProjectileSpec struct {
 	WindBurst bool
 	// Burst is its minecraft:explode component.
 	Burst ExplodeSpec
+	// HitExplodes blows it up with Blast where it hits, then removes it: an on hit
+	// definition_event whose event adds a group with minecraft:explode (a wither skull, a
+	// fireball).
+	HitExplodes bool
+	Blast       ExplodeSpec
 	// Particle is the particle_on_hit particle, empty for none, shown when it hits an
 	// entity (ParticleOnEntity) or anything else (ParticleOnOther).
 	Particle                          string
@@ -188,6 +193,10 @@ type ExplodeSpec struct {
 	BreaksBlocks, CausesFire, AllowUnderwater bool
 	TogglesBlocks, NegatesFallDamage          bool
 	ParticleEffect, SoundEffect               string
+	// MaxResistance caps what a block takes from the blast, 0 for no cap. Griefing has
+	// blocks break only with mob griefing on.
+	MaxResistance float32
+	Griefing      bool
 }
 
 // explodeComponent is the minecraft:explode component, with BDS's defaults.
@@ -202,6 +211,8 @@ type explodeComponent struct {
 	NegatesFall     bool     `json:"negates_fall_damage"`
 	Particle        string   `json:"particle_effect"`
 	Sound           string   `json:"sound_effect"`
+	MaxResistance   float32  `json:"max_resistance"`
+	Griefing        bool     `json:"destroy_affected_by_griefing"`
 }
 
 // BDS's defaults of minecraft:explode where a definition does not say.
@@ -216,6 +227,7 @@ func (c explodeComponent) spec() ExplodeSpec {
 		Power: explodeDefaultPower, DamageScale: explodeDefaultScale, KnockbackScale: explodeDefaultScale, BreaksBlocks: true,
 		CausesFire: c.CausesFire, AllowUnderwater: c.AllowUnderwater, TogglesBlocks: c.TogglesBlocks,
 		NegatesFallDamage: c.NegatesFall, ParticleEffect: c.Particle, SoundEffect: c.Sound,
+		MaxResistance: c.MaxResistance, Griefing: c.Griefing,
 	}
 	if c.Power != nil {
 		s.Power = *c.Power
@@ -237,6 +249,11 @@ type projectileDefinition struct {
 	Entity struct {
 		Components map[string]json.RawMessage            `json:"components"`
 		Groups     map[string]map[string]json.RawMessage `json:"component_groups"`
+		Events     map[string]struct {
+			Add struct {
+				Groups []string `json:"component_groups"`
+			} `json:"add"`
+		} `json:"events"`
 	} `json:"minecraft:entity"`
 }
 
@@ -256,6 +273,11 @@ type projectileComponent struct {
 	Offset          []float32 `json:"offset"`
 	AngleOffset     float32   `json:"angle_offset"`
 	OnHit           struct {
+		Event *struct {
+			Trigger struct {
+				Event string `json:"event"`
+			} `json:"event_trigger"`
+		} `json:"definition_event"`
 		MobEffect *struct {
 			Effects []struct {
 				Effect    string `json:"effect"`
@@ -448,6 +470,19 @@ func parseProjectileSpec(id, group string, definition []byte) (ProjectileSpec, e
 			}
 		}
 		s.Burst = ex.spec()
+	}
+	if ev := c.OnHit.Event; ev != nil {
+		for _, g := range d.Entity.Events[ev.Trigger.Event].Add.Groups {
+			raw, has := d.Entity.Groups[g]["minecraft:explode"]
+			if !has {
+				continue
+			}
+			var ex explodeComponent
+			if err := json.Unmarshal(raw, &ex); err != nil {
+				return ProjectileSpec{}, fmt.Errorf("player: projectile %s: %w", id, err)
+			}
+			s.HitExplodes, s.Blast = true, ex.spec()
+		}
 	}
 	return s, nil
 }
@@ -1175,6 +1210,11 @@ func (t *Projectile) apply(r *world.Region, e *world.Entity, hit projectileHit, 
 	}
 	if t.spec.WindBurst {
 		t.windBurst(r, hit, kind)
+		t.remove(e)
+		return true
+	}
+	if t.spec.HitExplodes {
+		t.hitExplode(r, hit.pos)
 		t.remove(e)
 		return true
 	}
@@ -1981,4 +2021,24 @@ func (t *Projectile) wasPierced(o *world.Entity) bool {
 		}
 	}
 	return false
+}
+
+// hitExplode blows the projectile up where it hit, as the minecraft:explode its hit event
+// adds does: the blast is its shooter's.
+func (t *Projectile) hitExplode(r *world.Region, at mgl32.Vec3) {
+	b := t.spec.Blast
+	ex := &Explosion{
+		Pos: at, Radius: b.Power, Kind: ExplosionPlugin, Attacker: t.owner, Shooter: t.shooter,
+		Fire: b.CausesFire, BreaksBlocks: b.BreaksBlocks && (!b.Griefing || t.s.MobGriefing()), AllowUnderwater: b.AllowUnderwater,
+		MaxResistance: noResistance, DamageScale: b.DamageScale, KnockbackScale: b.KnockbackScale,
+		Cause: DamageEntityExplosion, Particle: burstParticle(b.ParticleEffect), Sound: b.SoundEffect,
+		ToggleBlocks: b.TogglesBlocks, NegatesFallDamage: b.NegatesFallDamage,
+	}
+	if b.MaxResistance > 0 {
+		ex.MaxResistance = b.MaxResistance
+	}
+	if ex.Sound == "" {
+		ex.Sound = packet.SoundEventExplode
+	}
+	t.s.Explode(r, ex)
 }

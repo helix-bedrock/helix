@@ -89,7 +89,9 @@ type witherBoss struct {
 	// sent is the actor data last sent, viewers who is shown its bar and barHealth the
 	// health they were last told.
 	// hold is where it stays while it charges up, is stunned or dies.
-	hold      *mgl32.Vec3
+	hold *mgl32.Vec3
+	// spin is how far it turns each tick as it charges up.
+	spin      float32
 	sent      [5]int64
 	viewers   map[*Player]struct{}
 	barHealth float32
@@ -103,7 +105,7 @@ func (m *Mob) isWither() bool { return m.m.Type() == typeWitherName }
 func (m *Mob) newWither() *witherBoss {
 	mx := m.m.MaxHealth()
 	w := &witherBoss{
-		interval: witherShotTicks, shot: witherShotTicks, flick: 15, phases: 1,
+		interval: witherShotTicks, shot: witherShotTicks, flick: 15, phases: 1, spin: 10,
 		half: float32(int(mx) / 2), step: float32(int(mx) / 6), mark: mx, aerial: true,
 		heads: [2]behavior.ID{behavior.NoID, behavior.NoID},
 	}
@@ -138,6 +140,7 @@ func (m *Mob) witherData(md protocol.EntityMetadata) {
 	md[protocol.EntityDataKeyTargetB] = d[2]
 	md[protocol.EntityDataKeyTargetC] = d[3]
 	md[protocol.EntityDataKeyAerialAttack] = int16(d[4]) //nolint:gosec // 0 or 1
+	md[protocol.EntityDataKeySpawningFrames] = w.spawn
 }
 
 // data is the wither's actor data: the ticks it cannot be hurt, its heads' targets (-1 for
@@ -338,6 +341,14 @@ func (m *Mob) witherLoad() {
 // with a blast.
 func (m *Mob) witherCharging(r *world.Region) {
 	w := m.wither
+	// It spins faster and faster, with its spawn sound each time it comes round.
+	w.spin += 0.2
+	was := m.m.BodyYaw()
+	yaw := wrapDegrees(was - w.spin)
+	m.m.SetRotation(yaw, 0)
+	if was < 0 && yaw >= 0 {
+		m.witherSound(soundWitherSpawn, mglVec(m.m.Pos()))
+	}
 	if w.spawn--; w.spawn == 0 {
 		m.setAerial(true)
 		m.witherBlast(r, m.witherCentre())
@@ -701,7 +712,7 @@ func (m *Mob) witherBar(r *world.Region) {
 	w := m.wither
 	uid := m.entity.UniqueID()
 	health := m.m.HealthValue() / max(m.m.MaxHealth(), 1)
-	if w.age%witherBarEvery == 1 {
+	if w.age%witherBarEvery == witherBarEvery-1 {
 		pos := mglVec(m.m.Pos())
 		seen := make(map[*Player]struct{}, len(w.viewers))
 		for _, e := range r.AppendEntities(nil) {
@@ -711,7 +722,7 @@ func (m *Mob) witherBar(r *world.Region) {
 			}
 			seen[p] = struct{}{}
 			if _, ok := w.viewers[p]; !ok {
-				p.send(&packet.BossEvent{
+				p.entity.SendTo(&packet.BossEvent{
 					BossEntityUniqueID: uid, EventType: packet.BossEventShow, BossBarTitle: m.displayName(),
 					HealthPercentage: health, Colour: packet.BossEventColourRebeccaPurple,
 				})
@@ -719,7 +730,7 @@ func (m *Mob) witherBar(r *world.Region) {
 		}
 		for p := range w.viewers {
 			if _, ok := seen[p]; !ok && p.entity != nil {
-				p.send(&packet.BossEvent{BossEntityUniqueID: uid, EventType: packet.BossEventHide})
+				p.entity.SendTo(&packet.BossEvent{BossEntityUniqueID: uid, EventType: packet.BossEventHide})
 			}
 		}
 		w.viewers = seen
@@ -728,7 +739,7 @@ func (m *Mob) witherBar(r *world.Region) {
 		w.barHealth = health
 		for p := range w.viewers {
 			if p.entity != nil {
-				p.send(&packet.BossEvent{BossEntityUniqueID: uid, EventType: packet.BossEventHealthPercentage, HealthPercentage: health})
+				p.entity.SendTo(&packet.BossEvent{BossEntityUniqueID: uid, EventType: packet.BossEventHealthPercentage, HealthPercentage: health})
 			}
 		}
 	}
@@ -744,7 +755,7 @@ func (m *Mob) witherGone() {
 	}
 	for p := range m.wither.viewers {
 		if p.entity != nil {
-			p.send(&packet.BossEvent{BossEntityUniqueID: m.entity.UniqueID(), EventType: packet.BossEventHide})
+			p.entity.SendTo(&packet.BossEvent{BossEntityUniqueID: m.entity.UniqueID(), EventType: packet.BossEventHide})
 		}
 	}
 	m.wither.viewers = nil
