@@ -91,7 +91,13 @@ func removeRider(v vehicle, r ride.Rider) {
 // saddled nautilus the client says it predicts.
 // Otherwise the player only sits. Region tick of the rider.
 func (o *Mob) driveMob(p *Player, pos mgl32.Vec3, yaw float32, predicted bool) {
-	if driven := o.clientDriven(p) || predicted && o.cameraDriven(p); !driven {
+	camera := o.cameraDriven(p)
+	if camera && p.ridePredicted != ridePredictedOf(predicted) {
+		// Told once per change: whether the rider's client moves the mount itself.
+		p.ridePredicted = ridePredictedOf(predicted)
+		p.s.log.Info("camera mount ridden", "name", p.name, "mob", o.m.Type(), "client_predicts", predicted)
+	}
+	if driven := o.clientDriven(p) || predicted && camera; !driven {
 		return
 	}
 	if !predicted {
@@ -105,6 +111,15 @@ func (o *Mob) driveMob(p *Player, pos mgl32.Vec3, yaw float32, predicted bool) {
 // p in its controlling seat.
 func (o *Mob) clientDriven(p *Player) bool {
 	return horseTypes[o.m.Type()] && o.m.Flag(flagTamed) && o.m.Flag(flagSaddled) && o.controlledBy(p)
+}
+
+// ridePredictedOf is what a player's ridePredicted holds for a client that does or does not
+// predict its camera mount; zero is not told yet.
+func ridePredictedOf(predicted bool) int8 {
+	if predicted {
+		return 1
+	}
+	return -1
 }
 
 // cameraTypes are the mounts a rider steers by its camera in water

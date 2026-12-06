@@ -175,6 +175,9 @@ type Player struct {
 	vehicle vehicle
 	// rideJump is the jump the player charges on a mob the server moves (mobride.go).
 	rideJump rideCharge
+	// ridePredicted is whether the client last said it predicts the camera mount ridden
+	// (ridePredictedOf), for telling the log once.
+	ridePredicted int8
 	// shoulder is the player as a vehicle: the parrots on its shoulders.
 	shoulder shoulders
 	riding   bool
