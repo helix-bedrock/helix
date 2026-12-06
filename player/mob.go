@@ -107,6 +107,10 @@ type Mob struct {
 	// naturalSpawn is set for a mob the natural spawner or a monster spawner made (BDS's
 	// natural spawn flag).
 	naturalSpawn bool
+	// wither is a wither's own state, nil for any other mob (wither.go).
+	wither *witherBoss
+	// witherNew is set on a wither that just appeared until its first tick starts it.
+	witherNew bool
 	// stand is an armour stand's own state, nil for any other mob (armorstand.go).
 	stand *armorStand
 	// absorption is the mob's absorption attribute (Absorption's extra health); absorbed is
@@ -191,6 +195,9 @@ func (s *Host) newMobID(uid int64, typ string, pos mgl32.Vec3, yaw float32, meth
 		return nil, false
 	}
 	o.m = m
+	if typ == typeWitherName && method != definition.InitLoaded {
+		o.witherNew = true
+	}
 	if typ == armorStandID {
 		o.stand = &armorStand{}
 	}
@@ -250,6 +257,7 @@ func (m *Mob) metadata() protocol.EntityMetadata {
 	if m.stand != nil {
 		md[protocol.EntityDataKeyPoseIndex] = m.stand.pose
 	}
+	m.witherData(md)
 	return md
 }
 
@@ -353,6 +361,9 @@ func (m *Mob) apply(e *world.Entity) {
 	if !m.m.Dead() {
 		m.tickWitch()
 	}
+	if m.tickWither(e.Region()); m.gone {
+		return
+	}
 	if m.m.Dead() && m.m.LeashHolder() != behavior.NoID {
 		m.dropLeashOnDeath(e.Region())
 	}
@@ -424,6 +435,7 @@ func (m *Mob) sendTeleport(e *world.Entity) {
 
 func (m *Mob) remove(e *world.Entity) {
 	m.closeTrade()
+	m.witherGone()
 	m.m.Unlink()
 	letOffAll(m)
 	m.gone = true
@@ -503,9 +515,13 @@ func (m *Mob) hurtWith(amount float32, by behavior.ID, cause DamageCause, ignore
 		m.golemCracked(dealt)
 	}
 	m.effectsHurt(cause)
+	m.witherHurt(r, dealt, by)
 	if m.m.Dead() && !m.died {
 		m.died = true
 		m.effectsDied()
+		if m.witherDied(cause) {
+			return dealt
+		}
 		m.entity.Send(actorEvent(m.entity.RuntimeID(), packet.ActorEventDeath))
 		m.dropsOfDeath(r, cause)
 		if k := m.killerMob(r); k != nil {

@@ -325,6 +325,8 @@ type Mob struct {
 	standBoxes []path.Box
 	lastCause  int
 	deathTime  int32
+	// wither is the state of the wither's goals (wither.go).
+	wither witherState
 	// horseDead is set once the horse class's death ran (tame.go).
 	horseDead  bool
 	persistent bool
@@ -704,7 +706,7 @@ func (m *Mob) move() (remove bool) {
 		// A death that skipped Hurt (health set to 0) runs the class's death here.
 		m.horseDied()
 		m.deathTime++
-		if m.deathTime >= deathTicks {
+		if m.deathTime >= max(deathTicks, m.wither.deathTicks) {
 			m.queueSlimeSplit()
 			return true
 		}

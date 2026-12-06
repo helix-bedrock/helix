@@ -281,6 +281,7 @@ func (p *Player) placeHeld(r *world.Region, clicked cube.Pos, face int32, click 
 		return false
 	}
 	p.s.buildGolem(r, pl.Pos)
+	p.s.buildWither(r, pl.Pos)
 	p.s.placedHive(r, pl)
 	return true
 }

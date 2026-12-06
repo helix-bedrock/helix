@@ -31,6 +31,9 @@ func OnMobHurt(s *Setup, fn func(e *MobHurtEvent), p Priority, opts ...ListenOpt
 
 // Hurting is the mob.HurtingHooks hook: the MobHurtEvent.
 func (m *Mob) Hurting(_ *mob.Mob, amount float32, cause int, by behavior.ID) (float32, bool) {
+	if m.entity != nil && !m.witherHurting(DamageCause(cause), by) {
+		return 0, false
+	}
 	ev := &m.s.game.mobHurtEv
 	if !ev.Has() || m.entity == nil {
 		return amount, true

@@ -1,0 +1,61 @@
+package player
+
+import (
+	"fmt"
+	"testing"
+
+	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/entity/behavior"
+	"github.com/helix-bedrock/helix/world"
+)
+
+// TestWitherLife walks a wither through its life: it cannot be hurt while it charges up
+// and fills its health, turns armoured at half health, and its death takes its time
+// before it leaves.
+func TestWitherLife(t *testing.T) {
+	p, d, y := cartWorld(t, "minecraft:stone", nil)
+	p.s.setUpMobs()
+	o, ok := p.s.SpawnMob(d, typeWitherName, mgl32.Vec3{8.5, float32(y + 6), 8.5}, 0)
+	if !ok {
+		t.Skip("no wither")
+	}
+	waitRegion(t, d, func(*world.Region) bool { return o.wither != nil })
+	w := o.wither
+	if w == nil || w.spawn <= 0 || o.m.HealthValue() >= o.m.MaxHealth()/2 {
+		t.Fatalf("a new wither is not charging up: %+v, health %v", w, o.m.HealthValue())
+	}
+	waitRegion(t, d, func(*world.Region) bool { return w.spawn < witherSpawnTicks-10 })
+	var fail string
+	onRegion(d, func(*world.Region) {
+		if o.hurtBy(50, behavior.NoID, DamageMagic) != 0 {
+			fail = "a charging wither was hurt"
+			return
+		}
+		// Skip the rest of the charge-up.
+		w.spawn = 0
+		o.m.SetHealth(o.m.MaxHealth())
+		switch {
+		case o.hurtBy(o.m.MaxHealth()/2+1, behavior.NoID, DamageMagic) <= 0:
+			fail = "the wither took no damage"
+		case w.aerial || !w.landing || !o.m.Flag(behavior.FlagPowered):
+			fail = fmt.Sprintf("the wither did not turn armoured at half health: health %v of %v", o.m.HealthValue(), o.m.MaxHealth())
+		case o.hurtBy(10, behavior.NoID, causeProjectile) != 0:
+			fail = "a projectile hurt the armoured wither"
+		}
+	})
+	if fail != "" {
+		t.Fatal(fail)
+	}
+	onRegion(d, func(*world.Region) {
+		o.hurtWith(o.m.MaxHealth(), behavior.NoID, DamageMagic, true)
+		if w.dying != witherDeathTicks || o.gone {
+			fail = "the wither's death did not start"
+			return
+		}
+		w.dying = 5
+	})
+	if fail != "" {
+		t.Fatal(fail)
+	}
+	waitRegion(t, d, func(*world.Region) bool { return o.gone })
+}
