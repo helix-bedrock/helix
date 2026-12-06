@@ -23,6 +23,7 @@ import (
 	"github.com/helix-bedrock/helix/liquid"
 	"github.com/helix-bedrock/helix/player"
 	"github.com/helix-bedrock/helix/portal"
+	"github.com/helix-bedrock/helix/snifferegg"
 	"github.com/helix-bedrock/helix/turtleegg"
 	"github.com/helix-bedrock/helix/weather"
 	"github.com/helix-bedrock/helix/world"
@@ -275,7 +276,8 @@ func (s *Server) vanillaTicker(doFireTick bool) (*circuit.Ticker, error) {
 
 	coppers := copper.NewTicker(copper.NewTable(s.reg.Blocks), s.ageCopper, s.fire)
 	eggs := turtleegg.NewTicker(s.reg.Blocks, serverEggs{s}, coppers)
-	dripping := drip.NewTicker(s.reg.Blocks, serverCauldrons{s}, serverDripstone{s: s, attached: attached}, eggs)
+	snifferEggs := snifferegg.NewTicker(s.reg.Blocks, serverEggs{s}, eggs)
+	dripping := drip.NewTicker(s.reg.Blocks, serverCauldrons{s}, serverDripstone{s: s, attached: attached}, snifferEggs)
 	portals := portal.NewTicker(s.portals, s.dimensionOf, dripping)
 	connections := connect.NewTicker(table, portals)
 	uses := blockuse.NewTicker(s.reg.Blocks, connections)
@@ -527,12 +529,18 @@ func (d serverDripstone) Break(r *world.Region, pos cube.Pos, block uint32) {
 	d.s.fallBlock(r, pos, block)
 }
 
-// serverEggs hands turtle eggs to the players' host once it exists.
+// serverEggs hands turtle and sniffer eggs to the players' host once it exists.
 type serverEggs struct{ s *Server }
 
 func (e serverEggs) TickEgg(r *world.Region, pos cube.Pos, block uint32) {
 	if host := e.s.players.Load(); host != nil {
 		host.TickEgg(r, pos, block)
+	}
+}
+
+func (e serverEggs) TickSnifferEgg(r *world.Region, pos cube.Pos, block uint32) {
+	if host := e.s.players.Load(); host != nil {
+		host.TickSnifferEgg(r, pos, block)
 	}
 }
 
