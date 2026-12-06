@@ -3,6 +3,7 @@ package player
 import (
 	"fmt"
 	"testing"
+	"time"
 
 	"github.com/helix-bedrock/helix/daytime"
 	"github.com/helix-bedrock/helix/world"
@@ -67,6 +68,18 @@ func TestCreakingHeart(t *testing.T) {
 		}
 		home, _, has := o.m.Home()
 		return has && int(home.X) == at[0] && int(home.Y) == at[1] && int(home.Z) == at[2]
+	})
+	// The creaking stays while its heart stands.
+	time.Sleep(3 * time.Second)
+	onRegion(d, func(r *world.Region) {
+		be, _ := r.BlockEntity(at)
+		o := be.(*CreakingHeart).mob(r)
+		if o == nil {
+			t.Fatal("creaking gone with its heart standing")
+		}
+		if st := creakingState(o); st == "crumbling" {
+			t.Fatalf("creaking crumbles with its heart standing")
+		}
 	})
 	// A player's hit starts the trail to the heart.
 	onRegion(d, func(r *world.Region) {
