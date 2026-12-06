@@ -1,9 +1,11 @@
 // Package copper ages copper blocks: every copper block has four oxidation stages and a
 // waxed twin of each, found by their names.
 //
-// The oxidation roll is the one documented for the game (a random tick acts with chance
-// 64/1125; copper within four blocks that is less oxidized stops it, copper that is more
-// oxidized speeds it up, and a fresh block is a quarter slower). It was not read from BDS.
+// The oxidation roll is BDS's (read in 1.21.3): a random tick draws two numbers; the first
+// must be under 0.06826667. Unwaxed copper within four blocks (taxicab, not the block itself)
+// that is less oxidized stops it; the rest counts as the same stage or more oxidized. The
+// second number must be under ((more+1)/(more+same+1)) squared, times 0.75 when nothing
+// near is more oxidized.
 package copper
 
 import (
@@ -30,9 +32,9 @@ var stages = [...]string{"exposed_", "weathered_", "oxidized_"}
 
 // The oxidation roll.
 const (
-	tickChance  = 64.0 / 1125.0
+	tickChance  = 0.06826667
 	scanReach   = 4
-	freshFactor = 0.75
+	aloneFactor = 0.75
 )
 
 // Info is what kind of copper a block is.
@@ -150,7 +152,8 @@ func (k *Ticker) RandomTick(r *world.Region, pos cube.Pos, block uint32, layer u
 		k.BlockTicker.RandomTick(r, pos, block, layer)
 		return
 	}
-	if rand.Float32() >= tickChance { //nolint:gosec // game randomness
+	first, second := rand.Float32(), rand.Float32() //nolint:gosec // game randomness
+	if first >= tickChance {
 		return
 	}
 	in, _ := k.t.Of(block)
@@ -183,10 +186,10 @@ func (k *Ticker) RandomTick(r *world.Region, pos cube.Pos, block uint32, layer u
 	}
 	chance := float32(more+1) / float32(more+same+1)
 	chance *= chance
-	if in.Stage == 0 {
-		chance *= freshFactor
+	if more == 0 {
+		chance *= aloneFactor
 	}
-	if rand.Float32() < chance { //nolint:gosec // game randomness
+	if second < chance {
 		in.Stage++
 		k.change(r, pos, block, in)
 	}

@@ -21,17 +21,21 @@ import (
 // again with minecraft:from_serialized_entity; any other click that is not waxing or
 // scraping turns the statue to its next pose.
 //
-// The events are the entity file's. The block entity's save keys and the number of poses
-// were not read from BDS.
+// The events are the entity file's; the save layout, the four poses, the refusal of a
+// second golem and the pose sound are BDS's.
 const (
 	golemStatueFamily   = "copper_golem_statue"
 	golemStatueEntityID = "CopperGolemStatue"
 	golemStatueActorTag = "Actor"
 	golemStatuePoseTag  = "Pose"
+	golemStatueIDTag    = "ActorIdentifier"
+	golemStatueDataTag  = "SaveData"
 	golemStatuePoses    = 4
+	soundStatuePose     = "activate"
 
 	eventSerializeEntity = "minecraft:serialize_entity"
 	eventSerializeDone   = "minecraft:serialize_entity_succeeded"
+	eventSerializeFailed = "minecraft:serialize_entity_failed"
 	eventFromSerialized  = "minecraft:from_serialized_entity"
 )
 
@@ -67,7 +71,12 @@ func (g *GolemStatue) KeepBlockEntity(block uint32) bool {
 
 func (s *Host) loadGolemStatue(saved map[string]any) *GolemStatue {
 	g := &GolemStatue{s: s, saved: maps.Clone(saved)}
-	g.actor, _ = saved[golemStatueActorTag].(map[string]any)
+	if in, ok := saved[golemStatueActorTag].(map[string]any); ok {
+		// A golem is kept only with both its type and its save.
+		if id, _ := in[golemStatueIDTag].(string); id != "" {
+			g.actor, _ = in[golemStatueDataTag].(map[string]any)
+		}
+	}
 	g.pose, _ = saved[golemStatuePoseTag].(int32)
 	delete(g.saved, golemStatueActorTag)
 	delete(g.saved, golemStatuePoseTag)
@@ -78,7 +87,7 @@ func (s *Host) loadGolemStatue(saved map[string]any) *GolemStatue {
 func (g *GolemStatue) SaveData(pos cube.Pos) map[string]any {
 	m := g.NetworkData(pos)
 	if g.actor != nil {
-		m[golemStatueActorTag] = g.actor
+		m[golemStatueActorTag] = map[string]any{golemStatueIDTag: typeCopperGolem, golemStatueDataTag: g.actor}
 	}
 	return m
 }
@@ -97,17 +106,25 @@ func (g *GolemStatue) NetworkData(pos cube.Pos) map[string]any {
 
 // setPose changes the pose and tells the clients.
 func (g *GolemStatue) setPose(r *world.Region, pos cube.Pos, pose int32) {
+	if g.pose == pose {
+		return
+	}
 	g.pose = pose
 	g.chunk.Changed()
 	r.SendBlockEntity(pos)
 }
 
 // serializeGolem is minecraft:serialize_entity on a statue: the statue takes the golem in
-// with a random pose, and the golem hears that it worked.
+// with a random pose, and the golem hears that it worked. A statue that already holds a
+// golem refuses, and the golem hears that instead.
 func (s *Host) serializeGolem(r *world.Region, pos cube.Pos, by *mob.Mob) {
 	g := s.golemStatueAt(r, pos)
 	o, ok := s.entityByID(r, by.ID()).(*Mob)
 	if g == nil || !ok || o.gone || o.entity == nil {
+		return
+	}
+	if g.actor != nil {
+		o.m.RunEvent(eventSerializeFailed)
 		return
 	}
 	saved, ok := o.saveEntity(o.entity)
@@ -115,6 +132,7 @@ func (s *Host) serializeGolem(r *world.Region, pos cube.Pos, by *mob.Mob) {
 		return
 	}
 	g.actor = saved.Data
+	g.chunk.Changed()
 	g.setPose(r, pos, rand.Int32N(golemStatuePoses)) //nolint:gosec // game randomness
 	o.m.RunEvent(eventSerializeDone)
 }
@@ -138,6 +156,7 @@ func (p *Player) useGolemStatue(r *world.Region, u *BlockUse) bool {
 	if !axe {
 		if g != nil {
 			g.setPose(r, u.Pos, (g.pose+1)%golemStatuePoses)
+			playSound(r, u.Pos, p.s.blockSound(soundStatuePose, blockVec(u.Pos), u.Block), nil)
 		}
 		return true
 	}

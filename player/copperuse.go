@@ -10,8 +10,9 @@ import (
 // Ageing copper by hand: honeycomb waxes a copper block, an axe takes the wax off a waxed
 // one or scrapes one oxidation stage off an unwaxed one. The client shows and sounds each
 // from its level event. A copper chest keeps what is in it, a door's halves and a double
-// chest's two chests change together. The rules are the game's documented ones, not read
-// from BDS.
+// chest's two chests change together. The hand rules are BDS's (read in 1.21.3): honeycomb
+// is used up and the axe worn by 1 outside creative, with level event 2030 for waxing, 2031
+// for taking wax off and 2032 for scraping, and the block_change game event.
 
 // SetCopper turns the copper block at pos into its kind to, keeping its states and, for a
 // chest, its block entity. A door's other half and a double chest's other chest follow.
