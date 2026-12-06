@@ -2,6 +2,7 @@ package world
 
 import (
 	"bytes"
+	"cmp"
 	"errors"
 	"maps"
 	"slices"
@@ -584,4 +585,35 @@ func sortedBlockEntities(l []chunk.BlockEntity) []chunk.BlockEntity {
 		return 0
 	})
 	return l
+}
+
+// BlockEntitiesIn calls fn for every block entity with lo <= pos <= hi in the chunks this
+// region has loaded, ordered by X, then Z, then Y. Runs: owner.
+func (r *Region) BlockEntitiesIn(lo, hi cube.Pos, fn func(pos cube.Pos, be BlockEntity)) {
+	if !r.ticking.Load() {
+		return
+	}
+	var found []cube.Pos
+	for cx := lo[0] >> 4; cx <= hi[0]>>4; cx++ {
+		for cz := lo[2] >> 4; cz <= hi[2]>>4; cz++ {
+			c, ok := r.chunks[mcdb.ChunkPos{int32(cx), int32(cz)}] //nolint:gosec // block X and Z fit int32 chunks
+			if !ok {
+				continue
+			}
+			found = found[:0]
+			for pos := range c.blockEntities {
+				if pos[0] >= lo[0] && pos[0] <= hi[0] && pos[1] >= lo[1] && pos[1] <= hi[1] && pos[2] >= lo[2] && pos[2] <= hi[2] {
+					found = append(found, pos)
+				}
+			}
+			slices.SortFunc(found, func(a, b cube.Pos) int {
+				return cmp.Or(cmp.Compare(a[0], b[0]), cmp.Compare(a[2], b[2]), cmp.Compare(a[1], b[1]))
+			})
+			for _, pos := range found {
+				if be, ok := c.blockEntities[pos]; ok {
+					fn(pos, be)
+				}
+			}
+		}
+	}
 }

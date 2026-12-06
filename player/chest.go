@@ -210,6 +210,8 @@ type Chest struct {
 	changed bool
 	// viewers have this chest open, on the lead only.
 	viewers []*Player
+	// mobViewers counts the mobs holding this chest open, on the lead only.
+	mobViewers int32
 	// open is the lid's goal, lid how far it stands, resend the ticks since the
 	// last BlockEvent.
 	open   bool
@@ -862,7 +864,7 @@ func (c *Chest) addViewer(r *world.Region, p *Player) {
 	c.viewers = append(c.viewers, p)
 	c.open = true
 	c.viewersChanged(r)
-	if len(c.viewers) == 1 {
+	if len(c.viewers) == 1 && c.mobViewers == 0 {
 		c.blockEvent(r)
 		c.barrelOpen(r, true)
 	}
@@ -876,7 +878,7 @@ func (c *Chest) removeViewer(r *world.Region, p *Player) {
 	}
 	c.viewers = slices.Delete(c.viewers, i, i+1)
 	c.viewersChanged(r)
-	if len(c.viewers) == 0 {
+	if len(c.viewers) == 0 && c.mobViewers == 0 {
 		c.open = false
 		c.blockEvent(r)
 		c.barrelOpen(r, false)

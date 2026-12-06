@@ -1,6 +1,9 @@
 package player
 
 import (
+	"maps"
+	"strings"
+
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/definition"
 	"github.com/helix-bedrock/helix/world"
@@ -49,6 +52,9 @@ func (s *Host) buildGolem(r *world.Region, head cube.Pos) {
 		s.buildSnowGolem(r, head, body, feet)
 		return
 	}
+	if s.buildCopperGolem(r, head, body, name(body)) {
+		return
+	}
 	if name(body) != nameIronBlock || name(feet) != nameIronBlock {
 		return
 	}
@@ -95,4 +101,86 @@ func (s *Host) breakForGolem(r *world.Region, pos cube.Pos) {
 	}
 	r.UpdateNeighbours(pos)
 	levelEvent(r, pos, blockCenter(pos), packet.LevelEventParticlesDestroyBlock, int32(s.reg.Blocks.Hash(b))) //nolint:gosec // hashes are sent as int32
+}
+
+// The copper golem: a pumpkin on one copper block of any oxidation stage, waxed or not. The
+// golem starts at the block's stage through its from_player event, the pumpkin breaks, and
+// the block becomes a copper chest of the same stage and wax, facing as the pumpkin did.
+// The pattern and events are the entity file's; that the golem itself never starts waxed
+// and where the chest faces are assumed, not read from BDS.
+const (
+	typeCopperGolem = "minecraft:copper_golem"
+	copperChestName = "copper_chest"
+)
+
+// copperGolemEvents are the golem's spawn events by oxidation stage.
+var copperGolemEvents = [...]string{
+	"minecraft:from_player_default", "minecraft:from_player_exposed",
+	"minecraft:from_player_weathered", "minecraft:from_player_oxidized",
+}
+
+// copperBlockStage is the stage of a full copper block and whether it is waxed; ok is false
+// for any other block.
+func copperBlockStage(name string) (stage int, waxed, ok bool) {
+	base, found := strings.CutPrefix(name, "minecraft:")
+	if !found {
+		return 0, false, false
+	}
+	base, waxed = strings.CutPrefix(base, "waxed_")
+	switch base {
+	case "copper_block", "copper":
+		return 0, waxed, true
+	case "exposed_copper":
+		return 1, waxed, true
+	case "weathered_copper":
+		return 2, waxed, true
+	case "oxidized_copper":
+		return 3, waxed, true
+	}
+	return 0, false, false
+}
+
+// buildCopperGolem builds a copper golem if body is a copper block under the pumpkin at head.
+func (s *Host) buildCopperGolem(r *world.Region, head, body cube.Pos, bodyName string) bool {
+	stage, waxed, ok := copperBlockStage(bodyName)
+	if !ok {
+		return false
+	}
+	blocks := s.reg.Blocks
+	chestName := copperChestName
+	if stage > 0 {
+		chestName = copperStages[stage-1] + chestName
+	}
+	if waxed {
+		chestName = "waxed_" + chestName
+	}
+	chest, ok := blocks.Block("minecraft:" + chestName)
+	if !ok {
+		return false
+	}
+	var yaw float32
+	if pumpkin, ok := r.Block(head, 0); ok {
+		if facing, ok := blocks.States(pumpkin)[stateCardinal].(string); ok {
+			states := maps.Clone(blocks.States(chest))
+			states[stateCardinal] = facing
+			if id, ok := blocks.StateID("minecraft:"+chestName, states); ok {
+				chest = id
+			}
+			yaw = map[string]float32{"south": 0, "west": 90, "north": 180, "east": -90}[facing]
+		}
+	}
+	pos := mgl32.Vec3{float32(body[0]) + 0.5, float32(body[1]), float32(body[2]) + 0.5}
+	o, ok := s.newMob(typeCopperGolem, pos, yaw, definition.InitEvent, copperGolemEvents[stage])
+	if !ok || !o.spawnAllowed(r, SpawnBuilt) {
+		return true
+	}
+	s.breakForGolem(r, head)
+	if b, ok := r.Block(body, 0); ok {
+		levelEvent(r, body, blockCenter(body), packet.LevelEventParticlesDestroyBlock, int32(blocks.Hash(b))) //nolint:gosec // hashes are sent as int32
+	}
+	if r.SetBlock(body, 0, chest) {
+		r.UpdateNeighbours(body)
+	}
+	o.add(r.Dimension())
+	return true
 }

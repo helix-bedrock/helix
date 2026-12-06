@@ -480,7 +480,9 @@ type Mob struct {
 	// blazeOffset is the height over its target's head a blaze hovers at, blazeTicks the
 	// ticks left until it picks another (blaze.go).
 	// healFed is set by a Feed that healed the mob, until the engine takes it.
-	healFed     bool
+	healFed bool
+	// transport is the transport_items and flower offer state.
+	transport   transporting
 	blazeOffset float32
 	blazeTicks  int32
 	// serial is set while the goals run one mob at a time (Goals): ops that change another
@@ -720,6 +722,7 @@ func (m *Mob) move() (remove bool) {
 	m.madTick()
 	m.standTick()
 	m.camelTick()
+	m.flowerTick()
 	m.wolfTick()
 	m.batTick()
 	m.sensorTick()

@@ -94,6 +94,11 @@ const (
 	opBarterLoot
 	opBarterDone
 	opTrample
+	// opHoldContainer opens (n 1) or lets go of the container at pos; opTransport is the
+	// container's side of a take or place (n 1); opStopOffer ends id's flower offer.
+	opHoldContainer
+	opTransport
+	opStopOffer
 )
 
 // ShowHooks is what an engine that shows a mob's hand item for trade_interest implements on
@@ -224,6 +229,20 @@ func (m *Mob) run(o op) {
 		env.LevelEvent(r, o.n, o.at, o.name)
 	case opTrample:
 		m.trample(r, o.pos)
+	case opHoldContainer:
+		if e, ok := env.(TransportEnv); ok {
+			e.HoldContainer(r, o.pos, o.n != 0)
+		}
+	case opTransport:
+		if e, ok := env.(TransportEnv); ok {
+			e.DoTransport(r, o.pos, o.item, m.transport.rules, o.n != 0)
+		}
+	case opStopOffer:
+		if o.id == m.id {
+			m.stopOffer(o.n)
+		} else if t := mobOf(env.Actor(r, o.id)); t != nil {
+			t.stopOffer(o.n)
+		}
 	case opBreakBlock:
 		env.BreakBlock(r, o.pos, o.id)
 	case opSetBlock:
@@ -364,8 +383,11 @@ type Snapshot struct {
 	comps         definition.Group
 	health        float32
 	// effects are the IDs of its effects, for other mobs' has_mob_effect tests.
-	effects    []int32
-	inWater    bool
+	effects []int32
+	inWater bool
+	// offering and offerTicks are its flower offer.
+	offering   bool
+	offerTicks int32
 	underWater bool
 	inLava     bool
 	onGround   bool
@@ -450,6 +472,7 @@ func (m *Mob) snapshot() {
 	s.trusted, s.hasTrust = m.trusted, m.hasTrust()
 	s.chasing, s.inCaravan, s.caravanHead, s.caravanTail = m.chasing, m.InCaravan(), m.caravanHead, m.caravanTail
 	s.riders, s.vehicle = append(s.riders[:0], m.ride.riders...), m.ride.vehicle
+	s.offering, s.offerTicks = m.transport.offering, m.transport.offerTicks
 	s.rideable = m.ride.seats != nil
 	s.seatCount, s.rideMaxWidth = m.ride.rules.SeatCount, m.ride.rules.MaxWidth
 	s.rideFamilies = append(s.rideFamilies[:0], m.ride.rules.Families...)

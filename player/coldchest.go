@@ -56,7 +56,7 @@ func (c *Chest) Cool(r *world.Region, _ cube.Pos) bool {
 // inUse reports whether someone has the chest open or it has a change still to send.
 func (c *Chest) inUse(r *world.Region) bool {
 	lead, _ := c.halves(r)
-	return c.changed || len(c.viewers) > 0 || lead != nil && len(lead.viewers) > 0
+	return c.changed || len(c.viewers) > 0 || c.mobViewers > 0 || lead != nil && (len(lead.viewers) > 0 || lead.mobViewers > 0)
 }
 
 // goCold keeps each slot's count and stack size and drops the items.
