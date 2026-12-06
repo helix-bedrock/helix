@@ -563,33 +563,88 @@ func (s *Host) IsArrow(e *world.Entity) bool {
 	return isProjectile && t.spec.ID == nameArrow
 }
 
-// PistonPush moves an entity a piston runs into. A player's position is the client's, so
-// the server moves it, stopped by blocks as BDS's actor move is, and corrects the client.
-// Runs: owner of the entity's region.
-func (s *Host) PistonPush(r *world.Region, e *world.Entity, by mgl32.Vec3) {
-	if m, ok := e.Owner().(*Mob); ok {
-		m.pistonPush(r, e, by)
-		return
+// PistonBox is what pistons see of an entity: EntityBox, and falling blocks. Runs: owner of
+// the entity's region.
+func (s *Host) PistonBox(e *world.Entity) (lo, hi mgl32.Vec3, mob, ok bool) {
+	if f, isFalling := e.Owner().(*FallingBlock); isFalling {
+		lo, hi, ok = f.BuildBox()
+		return lo, hi, false, ok
 	}
-	if t, ok := e.Owner().(*Projectile); ok && t.stuck && !t.gone {
-		t.pistonCarry(e, by)
-		return
-	}
-	p, isPlayer := e.Owner().(*Player)
-	if !isPlayer {
-		e.Apply(world.Movement{Pos: e.Position().Add(by), Rot: e.Rotation(), OnGround: e.OnGround(), Tick: e.Tick()})
-		return
-	}
-	p.pistonPush(r, by)
+	return s.EntityBox(e)
 }
 
-// pistonPush moves the mob, only one with pushable_by_block as BDS, stopped by blocks as BDS's actor move is. The mob's body is where
-// it is; the entity follows it at the mob's next Apply.
-func (m *Mob) pistonPush(r *world.Region, e *world.Entity, by mgl32.Vec3) {
-	if m.gone || !m.m.PushableByBlock() {
+// MovedShape is the box around the collision shape of a block a piston moves, in the
+// block's own space; false for a block with no shape, which pushes nothing. Runs: owner of
+// the block's region.
+func (s *Host) MovedShape(r *world.Region, pos cube.Pos, block uint32) (lo, hi mgl32.Vec3, ok bool) {
+	for i, b := range s.boxesAt(r, pos, block) {
+		bLo, bHi := mgl32.Vec3{b[0], b[1], b[2]}, mgl32.Vec3{b[3], b[4], b[5]}
+		if i == 0 {
+			lo, hi = bLo, bHi
+			continue
+		}
+		for a := range 3 {
+			lo[a], hi[a] = min(lo[a], bLo[a]), max(hi[a], bHi[a])
+		}
+	}
+	return lo, hi, lo != hi
+}
+
+// PistonPush moves an entity a piston runs into, stopped by blocks as BDS's actor move is,
+// and throws it when slime pushed it. A player's position is the client's, so the server
+// moves it and corrects the client; its client throws it itself. True for a falling block
+// an arm pushed, which pushes on what is behind it. Runs: owner of the entity's region.
+func (s *Host) PistonPush(r *world.Region, e *world.Entity, p circuit.Push) bool {
+	switch o := e.Owner().(type) {
+	case *Mob:
+		o.pistonPush(r, e, p)
+		return false
+	case *Player:
+		o.pistonPush(r, p.By)
+		return false
+	case *Projectile:
+		if o.stuck && !o.gone {
+			o.pistonCarry(e, p.By)
+		}
+		return false
+	}
+	moved, ok := s.clipBoxMove(r, e, p.By)
+	if ok {
+		e.Apply(world.Movement{Pos: e.Position().Add(moved), Rot: e.Rotation(), OnGround: e.OnGround(), Tick: e.Tick()})
+	}
+	throw := mgl32.Vec3{}
+	if p.Launch && p.By.Len() >= 1e-4 {
+		throw = p.By.Normalize()
+	}
+	switch o := e.Owner().(type) {
+	case *FallingBlock:
+		if p.Launch {
+			o.vel = throw
+		}
+		return p.Arm
+	case *ItemActor:
+		if p.Launch {
+			o.vel = throw
+		}
+	case *PrimedTNT:
+		if p.Launch {
+			o.vel = throw
+		}
+	}
+	return false
+}
+
+// pistonPush moves the mob, stopped by blocks as BDS's actor move is. An arm moves only a
+// mob with pushable_by_block, a moved block moves any, as BDS, and slime throws it. The
+// mob's body is where it is; the entity follows it at the mob's next Apply.
+func (m *Mob) pistonPush(r *world.Region, e *world.Entity, p circuit.Push) {
+	if m.gone || (p.Arm && !m.m.PushableByBlock()) {
 		return
 	}
-	moved, ok := m.s.clipBoxMove(r, e, by)
+	if p.Launch && p.By.Len() >= 1e-4 {
+		m.m.SetVelocity(vec(p.By.Normalize()))
+	}
+	moved, ok := m.s.clipBoxMove(r, e, p.By)
 	if !ok {
 		return
 	}
@@ -601,7 +656,7 @@ func (m *Mob) pistonPush(r *world.Region, e *world.Entity, by mgl32.Vec3) {
 // clipBoxMove is how far an entity's box gets along by before blocks stop it, axis by axis;
 // false when it does not move.
 func (s *Host) clipBoxMove(r *world.Region, e *world.Entity, by mgl32.Vec3) (mgl32.Vec3, bool) {
-	lo, hi, _, ok := s.EntityBox(e)
+	lo, hi, _, ok := s.PistonBox(e)
 	if !ok {
 		return mgl32.Vec3{}, false
 	}

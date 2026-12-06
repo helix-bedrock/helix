@@ -632,9 +632,10 @@ func TestPistonPushesPlayers(t *testing.T) {
 		return mgl32.Vec3{at[0] - 0.3, at[1], at[2] - 0.3}, mgl32.Vec3{at[0] + 0.3, at[1] + 1.8, at[2] + 0.3}, true, true
 	})
 	var pushed atomic.Bool
-	w.circuits.SetEntityPush(func(_ *world.Region, e *world.Entity, by mgl32.Vec3) {
+	w.circuits.SetEntityPush(func(_ *world.Region, e *world.Entity, p circuit.Push) bool {
 		pushed.Store(true)
-		e.Apply(world.Movement{Pos: e.Position().Add(by), Rot: e.Rotation(), OnGround: e.OnGround(), Tick: e.Tick()})
+		e.Apply(world.Movement{Pos: e.Position().Add(p.By), Rot: e.Rotation(), OnGround: e.OnGround(), Tick: e.Tick()})
+		return false
 	})
 	player := w.d.AddEntity(world.EntityConfig{UniqueID: 903, RuntimeID: 903, Pos: mgl32.Vec3{5.5, surfaceY, 4.5}})
 	t.Cleanup(player.Remove)

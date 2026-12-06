@@ -59,12 +59,37 @@ func (t *Ticker) boxOf(e *world.Entity) (lo, hi mgl32.Vec3, mob, ok bool) {
 	return lo, hi, false, false
 }
 
-// EntityPushFunc moves an entity a piston runs into. Runs: owner of the entity's region.
-type EntityPushFunc func(r *world.Region, e *world.Entity, by mgl32.Vec3)
+// Push is one move a piston gives an entity.
+type Push struct {
+	// By is how far it goes, before blocks stop it.
+	By mgl32.Vec3
+	// Arm is set when the piston's arm pushes it, and clear when a block the piston moves
+	// does: an arm moves only what is pushable by pistons, a block moves everything.
+	Arm bool
+	// Launch is set when a moving slime block pushes it, which also throws it that way.
+	Launch bool
+}
+
+// EntityPushFunc moves an entity a piston runs into. It returns true when an arm pushed
+// something that pushes on what is behind it, a falling block. Runs: owner of the entity's
+// region.
+type EntityPushFunc func(r *world.Region, e *world.Entity, p Push) bool
 
 // SetEntityPush sets how pistons move entities, at any time. Without
 // it pistons only change the entity's position.
 func (t *Ticker) SetEntityPush(fn EntityPushFunc) { t.entityPush.set(fn) }
+
+// SetPistonBox sets how pistons see entities where it differs from SetEntityBox, at any time.
+func (t *Ticker) SetPistonBox(fn EntityBoxFunc) { t.pistonBox.set(fn) }
+
+// MovedShapeFunc returns the box around the shape of a block a piston is moving, in the
+// block's own space, and false for one that pushes nothing: no shape, or an open gate.
+// Runs: owner of the block's region.
+type MovedShapeFunc func(r *world.Region, pos cube.Pos, block uint32) (lo, hi mgl32.Vec3, ok bool)
+
+// SetMovedShape sets the shape pistons push entities with for each moved block, at any
+// time. Without it every moved block pushes as a whole block.
+func (t *Ticker) SetMovedShape(fn MovedShapeFunc) { t.movedShape.set(fn) }
 
 // StuckInFunc returns the block an entity is stuck in (an arrow or trident in a block), and
 // false if it is not stuck in one. Runs: owner of the entity's region.

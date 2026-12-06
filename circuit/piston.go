@@ -19,6 +19,10 @@ const (
 	movingEntityID = "MovingBlock"
 	// pistonCarryHeight is how far above a moving block an entity still rides on it.
 	pistonCarryHeight = 0.05
+	// pistonChainDepth is how many blocks on an arm's push is passed along.
+	pistonChainDepth = 12
+	// nameSlime is the block that throws what it pushes.
+	nameSlime = "minecraft:slime"
 )
 
 // A piston's states as BDS saves them.
@@ -250,7 +254,7 @@ func (e *pistonEntity) step() {
 // rides on a block moving sideways. Runs: owner of its chunk.
 func (e *pistonEntity) pushEntities(r *world.Region, pos cube.Pos, dir pistonFacing) {
 	expanding := e.state == pistonExpanding
-	if e.t.entityBox.get() == nil || (!expanding && e.state != pistonRetracting) {
+	if e.pistonBox() == nil || (!expanding && e.state != pistonRetracting) {
 		return
 	}
 	front := pos.Side(pistonFaces[dir])
@@ -261,52 +265,118 @@ func (e *pistonEntity) pushEntities(r *world.Region, pos cube.Pos, dir pistonFac
 	}
 	c := e.t.circuitOf(r)
 	if expanding {
-		e.pushOutOf(c, pos, travel, gone, 0, false)
+		lo := mgl32.Vec3{float32(pos[0]), float32(pos[1]), float32(pos[2])}.Add(travel.Mul(gone))
+		e.armPush(c, lo, travel, nil, 0)
 	}
 	for _, at := range e.attached {
-		e.pushOutOf(c, at, travel, gone, moved, true)
+		e.blockPush(c, at, travel, gone, moved)
 	}
 }
 
-// pushOutOf moves entities out of a block that started at base and has gone this far
-// along travel, moved of it this tick. A block, unlike the arm, also takes along what rides
-// on it and what is stuck in it.
-func (e *pistonEntity) pushOutOf(c *regionCircuit, base cube.Pos, travel mgl32.Vec3, gone, moved float32, carries bool) {
-	box := e.t.entityBox.get()
-	if box == nil {
+// pistonBox is how the piston sees entities: the engine's own answer for pistons, else
+// what plates see.
+func (e *pistonEntity) pistonBox() EntityBoxFunc {
+	if box := e.t.pistonBox.get(); box != nil {
+		return box
+	}
+	return e.t.entityBox.get()
+}
+
+// pushOut is how far the entity box eLo..eHi goes along travel to be out of lo..hi, false
+// if it is not in it.
+func pushOut(lo, hi, eLo, eHi, travel mgl32.Vec3) (by mgl32.Vec3, ok bool) {
+	if eHi[0] <= lo[0] || eLo[0] >= hi[0] || eHi[1] <= lo[1] || eLo[1] >= hi[1] || eHi[2] <= lo[2] || eLo[2] >= hi[2] {
+		return by, false
+	}
+	for i := range 3 {
+		switch {
+		case travel[i] > 0:
+			by[i] = hi[i] - eLo[i]
+		case travel[i] < 0:
+			by[i] = lo[i] - eHi[i]
+		}
+	}
+	return by, true
+}
+
+// armPush moves entities out of the arm, a whole block with its low corner at lo. What the
+// engine says goes on pushing (a falling block) pushes what is in the next block too, not
+// itself again, up to pistonChainDepth blocks on, as BDS.
+func (e *pistonEntity) armPush(c *regionCircuit, lo, travel mgl32.Vec3, skip *world.Entity, depth int) {
+	box := e.pistonBox()
+	if box == nil || depth > pistonChainDepth {
 		return
 	}
-	lo := mgl32.Vec3{float32(base[0]), float32(base[1]), float32(base[2])}.Add(travel.Mul(gone))
 	hi := lo.Add(mgl32.Vec3{1, 1, 1})
 	c.found = c.r.AppendEntitiesIn(c.found[:0], lo[0]-plateReach, lo[2]-plateReach, hi[0]+plateReach, hi[2]+plateReach)
+	var chain []*world.Entity
 	for _, o := range c.found {
-		if carries && e.carriesStuck(c.r, o, base, travel.Mul(moved)) {
+		if o == skip {
 			continue
 		}
 		eLo, eHi, _, ok := box(o)
 		if !ok {
 			continue
 		}
-		if carries && travel[1] == 0 && eLo[1] >= hi[1] && eLo[1] < hi[1]+pistonCarryHeight {
+		if by, in := pushOut(lo, hi, eLo, eHi, travel); in && e.moveEntity(c.r, o, Push{By: by, Arm: true}) {
+			chain = append(chain, o)
+		}
+	}
+	for _, o := range chain {
+		e.armPush(c, lo.Add(travel), travel, o, depth+1)
+	}
+}
+
+// blockPush moves entities out of the block that started at base and has gone this far
+// along travel, moved of it this tick. Its box is the block's own shape, so a slab pushes
+// only what is in its half, and a block with no shape pushes nothing. A block also takes
+// along what rides on it and what is stuck in it, and slime throws what it pushes.
+func (e *pistonEntity) blockPush(c *regionCircuit, base cube.Pos, travel mgl32.Vec3, gone, moved float32) {
+	box := e.pistonBox()
+	if box == nil {
+		return
+	}
+	to := base
+	for i := range 3 {
+		switch {
+		case travel[i] > 0:
+			to[i]++
+		case travel[i] < 0:
+			to[i]--
+		}
+	}
+	sLo, sHi, launch := mgl32.Vec3{}, mgl32.Vec3{1, 1, 1}, false
+	if be, ok := c.r.BlockEntity(to); ok {
+		if m, isMoving := be.(*movingEntity); isMoving {
+			launch = e.t.blocks.Name(m.block) == nameSlime
+			if shape := e.t.movedShape.get(); shape != nil {
+				if sLo, sHi, ok = shape(c.r, to, m.block); !ok {
+					return
+				}
+			}
+		}
+	}
+	origin := mgl32.Vec3{float32(base[0]), float32(base[1]), float32(base[2])}.Add(travel.Mul(gone))
+	lo, hi := origin.Add(sLo), origin.Add(sHi)
+	c.found = c.r.AppendEntitiesIn(c.found[:0], lo[0]-plateReach, lo[2]-plateReach, hi[0]+plateReach, hi[2]+plateReach)
+	for _, o := range c.found {
+		if e.carriesStuck(c.r, o, base, travel.Mul(moved)) {
+			continue
+		}
+		eLo, eHi, _, ok := box(o)
+		if !ok {
+			continue
+		}
+		if travel[1] == 0 && eLo[1] >= hi[1] && eLo[1] < hi[1]+pistonCarryHeight {
 			x, z := (eLo[0]+eHi[0])/2, (eLo[2]+eHi[2])/2
 			if x >= lo[0] && x <= hi[0] && z >= lo[2] && z <= hi[2] {
-				e.moveEntity(c.r, o, travel.Mul(e.t.settings.Get().Piston.Step))
+				e.moveEntity(c.r, o, Push{By: travel.Mul(e.t.settings.Get().Piston.Step)})
 			}
 			continue
 		}
-		if eHi[0] <= lo[0] || eLo[0] >= hi[0] || eHi[1] <= lo[1] || eLo[1] >= hi[1] || eHi[2] <= lo[2] || eLo[2] >= hi[2] {
-			continue
+		if by, in := pushOut(lo, hi, eLo, eHi, travel); in {
+			e.moveEntity(c.r, o, Push{By: by, Launch: launch})
 		}
-		var by mgl32.Vec3
-		for i := range 3 {
-			switch {
-			case travel[i] > 0:
-				by[i] = hi[i] - eLo[i]
-			case travel[i] < 0:
-				by[i] = lo[i] - eHi[i]
-			}
-		}
-		e.moveEntity(c.r, o, by)
 	}
 }
 
@@ -323,18 +393,19 @@ func (e *pistonEntity) carriesStuck(r *world.Region, o *world.Entity, base cube.
 		return false
 	}
 	if by != (mgl32.Vec3{}) {
-		e.moveEntity(r, o, by)
+		e.moveEntity(r, o, Push{By: by})
 	}
 	return true
 }
 
-// moveEntity moves an entity through the engine's hook, which knows how each kind moves.
-func (e *pistonEntity) moveEntity(r *world.Region, o *world.Entity, by mgl32.Vec3) {
+// moveEntity moves an entity through the engine's hook, which knows how each kind moves;
+// true if what it ran into goes on pushing.
+func (e *pistonEntity) moveEntity(r *world.Region, o *world.Entity, p Push) bool {
 	if push := e.t.entityPush.get(); push != nil {
-		push(r, o, by)
-		return
+		return push(r, o, p)
 	}
-	o.Apply(world.Movement{Pos: o.Position().Add(by), Rot: o.Rotation(), OnGround: o.OnGround(), Tick: o.Tick()})
+	o.Apply(world.Movement{Pos: o.Position().Add(p.By), Rot: o.Rotation(), OnGround: o.OnGround(), Tick: o.Tick()})
+	return false
 }
 
 // change starts or ends a move; false if the piston cannot move now.

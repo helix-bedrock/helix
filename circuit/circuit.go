@@ -268,6 +268,10 @@ type Ticker struct {
 	weather *weather.Weather
 	// entityPush is how pistons move entities.
 	entityPush hook[EntityPushFunc]
+	// pistonBox is how pistons see entities, if it differs from entityBox.
+	pistonBox hook[EntityBoxFunc]
+	// movedShape is the shape a moved block pushes entities with.
+	movedShape hook[MovedShapeFunc]
 	// stuckIn finds entities stuck in a moving block.
 	stuckIn hook[StuckInFunc]
 	// powerTNT is what power reaching a TNT block does.

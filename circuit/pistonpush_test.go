@@ -1,0 +1,85 @@
+package circuit_test
+
+import (
+	"sync"
+	"testing"
+
+	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix/circuit"
+	"github.com/helix-bedrock/helix/world"
+	"github.com/helix-bedrock/world/cube"
+)
+
+// pushY is one above the ground, so that slime does not hold on to it.
+const pushY = surfaceY + 1
+
+// pushWorld is a world with a piston at x=4 facing +x, with front in front of it if not
+// empty, that records every push; power starts it.
+func pushWorld(t *testing.T, front string) (w *testWorld, got func(id int64) (circuit.Push, bool), power func()) {
+	w = openWorld(t)
+	var mu sync.Mutex
+	pushes := map[int64]circuit.Push{}
+	w.circuits.SetEntityBox(func(e *world.Entity) (lo, hi mgl32.Vec3, mob, ok bool) {
+		at := e.Position()
+		return mgl32.Vec3{at[0] - 0.1, at[1], at[2] - 0.1}, mgl32.Vec3{at[0] + 0.1, at[1] + 0.2, at[2] + 0.1}, false, true
+	})
+	w.circuits.SetEntityPush(func(_ *world.Region, e *world.Entity, p circuit.Push) bool {
+		mu.Lock()
+		pushes[e.UniqueID()] = p
+		mu.Unlock()
+		e.Apply(world.Movement{Pos: e.Position().Add(p.By), Rot: e.Rotation(), OnGround: e.OnGround(), Tick: e.Tick()})
+		return false
+	})
+	piston := w.state(t, "minecraft:piston", map[string]any{"facing_direction": int32(4)})
+	w.run(func(r *world.Region) {
+		place(r, cube.Pos{4, pushY, 4}, piston)
+		if front != "" {
+			place(r, cube.Pos{5, pushY, 4}, w.state(t, front, nil))
+		}
+	})
+	got = func(id int64) (circuit.Push, bool) {
+		mu.Lock()
+		defer mu.Unlock()
+		p, ok := pushes[id]
+		return p, ok
+	}
+	power = func() {
+		w.run(func(r *world.Region) { place(r, cube.Pos{3, pushY, 4}, w.state(t, "minecraft:redstone_block", nil)) })
+	}
+	return w, got, power
+}
+
+func addAt(t *testing.T, w *testWorld, id int64, pos mgl32.Vec3) {
+	e := w.d.AddEntity(world.EntityConfig{UniqueID: id, RuntimeID: uint64(id), Pos: pos})
+	t.Cleanup(e.Remove)
+}
+
+// The arm says it is the arm: the engine moves only what pistons may push with it.
+func TestPistonArmPushSaysArm(t *testing.T) {
+	w, got, power := pushWorld(t, "")
+	addAt(t, w, 911, mgl32.Vec3{5.5, pushY, 4.5})
+	power()
+	w.wait(t, func(*world.Region) bool {
+		p, ok := got(911)
+		return ok && p.Arm && !p.Launch
+	})
+}
+
+// A moved slime block throws what it pushes, and a moved block pushes only with its shape.
+func TestPistonMovedBlockPush(t *testing.T) {
+	w, got, power := pushWorld(t, "minecraft:slime")
+	// Every moved block is a bottom half.
+	w.circuits.SetMovedShape(func(*world.Region, cube.Pos, uint32) (lo, hi mgl32.Vec3, ok bool) {
+		return mgl32.Vec3{}, mgl32.Vec3{1, 0.5, 1}, true
+	})
+	addAt(t, w, 912, mgl32.Vec3{6.5, pushY + 0.1, 4.5})
+	addAt(t, w, 913, mgl32.Vec3{6.5, pushY + 0.7, 4.5})
+	power()
+	w.wait(t, func(*world.Region) bool {
+		p, ok := got(912)
+		return ok && p.Launch && !p.Arm
+	})
+	if _, pushed := got(913); pushed {
+		t.Fatal("a half block pushed what was above its shape")
+	}
+}
