@@ -113,6 +113,7 @@ func (o *Mob) saveEntity(e *world.Entity) (chunk.Entity, bool) {
 	o.saveTrades(data)
 	o.saveDweller(data)
 	o.saveHome(data)
+	o.savePortalArrival(data)
 	saveLimitedLife(data, o.m.Lifespan())
 	if o.stand != nil {
 		o.saveArmorStand(data)
@@ -351,6 +352,7 @@ func (s *Host) restoreMob(saved chunk.Entity, typ string) (*Mob, mgl32.Vec3, wor
 	o.saved = maps.Clone(saved.Data)
 	o.m.Restore(restoreBucketData(saved.Data))
 	o.loadProperties(saved.Data)
+	o.loadPortalArrival(saved.Data)
 	o.m.SetRotation(yaw, pitch)
 	if v, isList := floats(saved.Data["Motion"]); isList && len(v) == 3 {
 		o.m.SetVelocity(behavior.Vec3{X: v[0], Y: v[1], Z: v[2]})

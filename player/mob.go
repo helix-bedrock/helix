@@ -372,8 +372,12 @@ func (m *Mob) apply(e *world.Entity) {
 	if m.s.checkVoid(e); m.gone || e.Region() == nil || m.m.Dead() {
 		return
 	}
-	if m.tickHazards(e.Region()); m.gone || e.Region() == nil {
-		return
+	// A mob still arriving from a portal stands where the other side's numbers put it,
+	// often inside rock, so nothing there hurts it yet.
+	if m.portal.arrival == nil {
+		if m.tickHazards(e.Region()); m.gone || e.Region() == nil {
+			return
+		}
 	}
 	if m.tickPortal(e.Region()); m.gone || e.Region() == nil {
 		return

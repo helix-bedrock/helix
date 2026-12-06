@@ -26,20 +26,91 @@ const (
 // mobPortal is a mob's portal cooldown and its arrival.
 type mobPortal struct {
 	cooldown, time int32
-	// arrive runs on the mob's region each tick after a trip until it reports done;
-	// waited counts its ticks.
-	arrive func(m *Mob, r *world.Region) bool
-	waited int
+	// arrival is the last step of a trip still to do, nil for none; waited counts the
+	// ticks it has waited for the chunks around it.
+	arrival *portalArrival
+	waited  int
+}
+
+// portalArrival is what a mob that changed dimension still has to do: find or make the
+// portal near target, or stand on the End's platform. It is saved with the mob, since the
+// chunk it lands in unloads again when no player is near, and done when one loads it.
+type portalArrival struct {
+	end    bool
+	along  float32
+	target mgl32.Vec3
+}
+
+// mobKeyPortalArrival is the saved form of a portalArrival, Helix's own.
+const mobKeyPortalArrival = "HelixPortalArrival"
+
+// savePortalArrival writes the mob's arrival to data, or clears one saved before.
+func (m *Mob) savePortalArrival(data map[string]any) {
+	a := m.portal.arrival
+	if a == nil {
+		delete(data, mobKeyPortalArrival)
+		return
+	}
+	var end uint8
+	if a.end {
+		end = 1
+	}
+	data[mobKeyPortalArrival] = map[string]any{"End": end, "Along": a.along, "X": a.target[0], "Y": a.target[1], "Z": a.target[2]}
+}
+
+// loadPortalArrival reads the arrival savePortalArrival wrote.
+func (m *Mob) loadPortalArrival(data map[string]any) {
+	j, ok := data[mobKeyPortalArrival].(map[string]any)
+	if !ok {
+		return
+	}
+	end, _ := j["End"].(uint8)
+	along, _ := j["Along"].(float32)
+	x, _ := j["X"].(float32)
+	y, _ := j["Y"].(float32)
+	z, _ := j["Z"].(float32)
+	m.portal.arrival = &portalArrival{end: end != 0, along: along, target: mgl32.Vec3{x, y, z}}
+}
+
+// arrive does the mob's arrival on its region and reports whether it is done. Runs: the
+// mob's region.
+func (m *Mob) arrive(r *world.Region, a *portalArrival) bool {
+	s := m.s
+	if s.portals == nil {
+		return true
+	}
+	if a.end {
+		arrival := portal.EndArrival
+		if _, ok := r.Block(arrival, 0); !ok && m.portal.waited < arrivalWaitTicks {
+			return false
+		}
+		s.portals.EndPlatform(r)
+		m.Teleport(mgl32.Vec3{float32(arrival[0]) + 0.5, float32(arrival[1]), float32(arrival[2]) + 0.5})
+		return true
+	}
+	at := world.BlockAt(a.target)
+	if !portalAreaLoaded(r, at) {
+		// With no player near the chunks never come: the mob waits, saved with its
+		// arrival, until one loads them.
+		return false
+	}
+	to := mcdb.Dimension(s.dimensionID(r.Dimension()))
+	found, ok := s.portals.Find(r, to, at, a.along)
+	if !ok {
+		found = s.portals.Make(r, to, a.target, rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64()))) //nolint:gosec // gameplay randomness
+	}
+	m.Teleport(found.Pos)
+	return true
 }
 
 // tickPortal is the mob's part of BDS's actor portal tick and the portal blocks' check of
 // who is in them. Runs: the mob's region, each tick.
 func (m *Mob) tickPortal(r *world.Region) {
 	st := &m.portal
-	if st.arrive != nil {
+	if st.arrival != nil {
 		st.waited++
-		if st.arrive(m, r) {
-			st.arrive, st.waited = nil, 0
+		if m.arrive(r, st.arrival) {
+			st.arrival, st.waited = nil, 0
 		}
 		return
 	}
@@ -125,18 +196,7 @@ func (m *Mob) enterNetherPortal(r *world.Region) {
 	target[0], target[2] = clampWorld(target[0]), clampWorld(target[2])
 	rg := dest.Range()
 	target[1] = min(max(target[1], float32(rg[0])), float32(rg[1]))
-	m.changeDimension(dest, target, func(o *Mob, r *world.Region) bool {
-		at := world.BlockAt(target)
-		if !portalAreaLoaded(r, at) && o.portal.waited < arrivalWaitTicks {
-			return false
-		}
-		a, ok := s.portals.Find(r, to, at, along)
-		if !ok {
-			a = s.portals.Make(r, to, target, rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64()))) //nolint:gosec // gameplay randomness
-		}
-		o.Teleport(a.Pos)
-		return true
-	})
+	m.changeDimension(dest, target, &portalArrival{along: along, target: target})
 }
 
 // enterEndPortal sends the mob through an end portal: onto the End's arrival platform, or
@@ -163,20 +223,13 @@ func (m *Mob) enterEndPortal(r *world.Region) {
 	}
 	arrival := portal.EndArrival
 	feet := mgl32.Vec3{float32(arrival[0]) + 0.5, float32(arrival[1]), float32(arrival[2]) + 0.5}
-	m.changeDimension(s.end, feet, func(o *Mob, r *world.Region) bool {
-		if _, ok := r.Block(arrival, 0); !ok && o.portal.waited < arrivalWaitTicks {
-			return false
-		}
-		s.portals.EndPlatform(r)
-		o.Teleport(feet)
-		return true
-	})
+	m.changeDimension(s.end, feet, &portalArrival{end: true, target: feet})
 }
 
 // changeDimension moves the mob to feet in another dimension: it is saved, taken out of its
-// region and brought back from the save there, with arrive (nil for none) run on its new
-// region until it reports done. Runs: the mob's region.
-func (m *Mob) changeDimension(to *world.Dimension, feet mgl32.Vec3, arrive func(*Mob, *world.Region) bool) {
+// region and brought back from the save there, with arrival (nil for none) left for it to
+// do there. Runs: the mob's region.
+func (m *Mob) changeDimension(to *world.Dimension, feet mgl32.Vec3, arrival *portalArrival) {
 	e := m.entity
 	if e == nil || m.gone || to == nil || e.Region() == nil || e.Region().Dimension() == to {
 		return
@@ -195,7 +248,7 @@ func (m *Mob) changeDimension(to *world.Dimension, feet mgl32.Vec3, arrive func(
 		if !ok {
 			return
 		}
-		o.portal.cooldown, o.portal.arrive = cooldown, arrive
+		o.portal.cooldown, o.portal.arrival = cooldown, arrival
 		o.entity = r.AddLoadedEntity(at, o.config(pos, rot))
 	})
 }
