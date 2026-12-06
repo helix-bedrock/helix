@@ -57,6 +57,10 @@ func TestRailsSharedByTwoSources(t *testing.T) {
 		{"dust added to the torch's line", []block{at(-4, 0, 3, "redstone_wire", nil)}, "111111111011"},
 		{"that dust taken away", []block{at(-4, 0, 3, "air", nil)}, "111111111011"},
 		{"dust set beside the repeater", []block{at(-1, 0, -1, "redstone_wire", nil)}, "111111111111"},
+		{"that dust taken away", []block{at(-1, 0, -1, "air", nil)}, "111111111111"},
+		{"dust set at the end of the rails", []block{at(12, 0, 0, "redstone_wire", nil)}, "111111111011"},
+		{"that dust taken away", []block{at(12, 0, 0, "air", nil)}, "111111111011"},
+		{"dust added to the torch's line again", []block{at(-4, 0, 3, "redstone_wire", nil)}, "111111111011"},
 	}
 	read := func(r *world.Region) string {
 		out := make([]byte, 12)
