@@ -79,6 +79,12 @@ func (m *Mob) SetMaxHealth(v float32) {
 	m.health = min(m.health, m.maxHealth)
 }
 
+// SetBaseSpeed replaces the movement attribute's base value; its modifiers still apply.
+func (m *Mob) SetBaseSpeed(v float32) {
+	m.speedBase = v
+	m.applySpeed()
+}
+
 var (
 	_ behavior.Dasher        = (*Mob)(nil)
 	_ behavior.DamageTracker = (*Mob)(nil)
