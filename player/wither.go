@@ -101,6 +101,16 @@ type witherBoss struct {
 	age       int32
 }
 
+// loadedWither gives a wither loaded from its save its state, once: no charge-up unless the
+// save says so, and the half its health says. A wither that just appeared is left to its
+// first tick, which starts its charge-up.
+func (m *Mob) loadedWither() {
+	if m.wither == nil && !m.witherNew {
+		m.wither = m.newWither()
+		m.witherLoad()
+	}
+}
+
 // isWither reports a wither.
 func (m *Mob) isWither() bool { return m.m.Type() == typeWitherName }
 
@@ -133,6 +143,11 @@ func (m *Mob) witherSpawned() {
 
 // witherData adds the wither's actor data.
 func (m *Mob) witherData(md protocol.EntityMetadata) {
+	if m.isWither() {
+		// A wither loaded from its save is shown before its first tick: without its state
+		// here the viewer is told nothing of its charge-up and plays it again.
+		m.loadedWither()
+	}
 	w := m.wither
 	if w == nil {
 		return
@@ -200,11 +215,7 @@ func (m *Mob) tickWither(r *world.Region) {
 		m.witherNew = false
 		m.witherSpawned()
 	}
-	if m.wither == nil {
-		// A loaded wither: no charge-up, and the half its health says.
-		m.wither = m.newWither()
-		m.witherLoad()
-	}
+	m.loadedWither()
 	w := m.wither
 	w.age++
 	m.witherStep(r)
