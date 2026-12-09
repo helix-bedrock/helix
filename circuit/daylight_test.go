@@ -97,3 +97,42 @@ func TestButtonNeedsAHolder(t *testing.T) {
 	})
 	w.wait(t, func(r *world.Region) bool { return w.name(r, at) == "minecraft:air" })
 }
+
+func TestClusterNeedsAHolder(t *testing.T) {
+	w := openWorld(t)
+	held, err := attach.New(w.reg.Blocks)
+	if err != nil {
+		t.Fatal(err)
+	}
+	crystal := func(face string) uint32 {
+		return w.state(t, "minecraft:ice_crystal", map[string]any{"minecraft:block_face": face})
+	}
+	at := cube.Pos{5, surfaceY + 1, 4}
+	holder := cube.Pos{4, surfaceY + 1, 4}
+	w.run(func(r *world.Region) {
+		if held.MayPlace(r, at, crystal("east"), cube.FaceEast) {
+			t.Error("an ice crystal was allowed on air")
+		}
+		place(r, holder, w.state(t, "minecraft:oak_fence", nil))
+		if held.MayPlace(r, at, crystal("east"), cube.FaceEast) {
+			t.Error("an ice crystal was allowed on the side of a fence")
+		}
+		place(r, holder, w.state(t, "minecraft:stone", nil))
+		if !held.MayPlace(r, at, crystal("east"), cube.FaceEast) {
+			t.Error("an ice crystal was refused on stone")
+		}
+		place(r, at.Side(cube.FaceDown), w.state(t, "minecraft:grass_path", nil))
+		if held.MayPlace(r, at, crystal("east"), cube.FaceEast) {
+			t.Error("an ice crystal was allowed above a dirt path")
+		}
+		// Losing the block it grows from breaks it.
+		fell := false
+		ticker := attach.NewTicker(held, func(*world.Region, cube.Pos, uint32) { fell = true }, nil)
+		place(r, at, crystal("east"))
+		place(r, holder, w.state(t, "minecraft:air", nil))
+		ticker.NeighbourChanged(r, at, holder, crystal("east"), 0)
+		if !fell {
+			t.Error("an ice crystal stayed without its holder")
+		}
+	})
+}

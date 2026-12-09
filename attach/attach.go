@@ -255,6 +255,9 @@ func (t *Table) MayPlace(r *world.Region, pos cube.Pos, block uint32, clicked cu
 		// CandleBlockItem's useOn: the block below must hold it on its top.
 		return t.onFloor(r, pos)
 	}
+	if isCluster(name) {
+		return t.clusterMayPlace(r, pos, clicked)
+	}
 	if isFrame(name) {
 		// ItemFrameBlock's mayPlace reads the face clicked, not the state: the state handed
 		// in is still the item's default.
@@ -470,6 +473,15 @@ func (t *Table) survives(r *world.Region, pos, from cube.Pos, block uint32) bool
 		holder, ok := t.frameHolder(pos, block)
 		return !ok || from != holder || !loaded(r, holder) || t.solidMaterial(r, holder)
 	}
+	if isCluster(t.blocks.Name(block)) {
+		face, known := blockFace(stateString(states, "minecraft:block_face"))
+		holder := pos.Side(face.Opposite())
+		if !known || from != holder || !loaded(r, holder) {
+			return true
+		}
+		b, ok := r.Block(holder, 0)
+		return ok && t.Supports(b, face)
+	}
 	if isHangingSign(t.blocks.Name(block)) {
 		above := pos.Side(cube.FaceUp)
 		return from != above || !loaded(r, above) || t.hangingSignHeld(r, pos, block)
@@ -531,6 +543,41 @@ func (t *Ticker) NeighbourChanged(r *world.Region, pos, from cube.Pos, block uin
 // flowerPot is the flower pot, whose canSurvive needs the block below
 // to hold it on its top face; both mayPlace and neighborChanged ask it.
 const flowerPot = "minecraft:flower_pot"
+
+// clusters are the crystals that grow out of the face of a block: amethyst clusters and buds
+// and ice crystals all share one BDS block kind.
+var clusters = map[string]bool{
+	"minecraft:amethyst_cluster":    true,
+	"minecraft:large_amethyst_bud":  true,
+	"minecraft:medium_amethyst_bud": true,
+	"minecraft:small_amethyst_bud":  true,
+	"minecraft:ice_crystal":         true,
+}
+
+func isCluster(name string) bool { return clusters[name] }
+
+// blockFace reads a minecraft:block_face state: the face of the holder the block grows from.
+func blockFace(state string) (cube.Face, bool) {
+	for f, name := range [...]string{"down", "up", "north", "south", "west", "east"} {
+		if name == state {
+			return cube.Face(f), true
+		}
+	}
+	return 0, false
+}
+
+// clusterMayPlace is a cluster's mayPlace: the block behind the clicked face must hold it on that
+// face, and the block below pos must not be a dirt path. BDS asks for full support here (centre
+// and edge); Helix's support table has only the centre kind, which is also what a placed
+// cluster needs to stay.
+func (t *Table) clusterMayPlace(r *world.Region, pos cube.Pos, clicked cube.Face) bool {
+	b, ok := r.Block(pos.Side(clicked.Opposite()), 0)
+	if !ok || !t.Supports(b, clicked) {
+		return false
+	}
+	below, ok := r.Block(pos.Side(cube.FaceDown), 0)
+	return ok && t.blocks.Name(below) != "minecraft:grass_path"
+}
 
 // isCake reports whether name is a cake or a candle cake. BDS 1.26.60's CakeBlock and
 // CandleCakeBlock canSurvive need a solid material below; both
