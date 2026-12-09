@@ -173,8 +173,9 @@ func TestStickyPistonAsksTheGuard(t *testing.T) {
 	})
 }
 
-// A sticky piston that cannot pull its slime block back, held by the obsidian beside it, asks
-// to go in pulling nothing, and the slime block stays where it was pushed.
+// A sticky piston whose pushed block became obsidian, which cannot move, asks to go in
+// pulling nothing, and the obsidian stays. (Obsidian beside a slime block no longer holds it,
+// as in BDS: it is left behind and the slime block comes back.)
 func TestStickyPistonAsksToPullNothing(t *testing.T) {
 	w := openWorld(t)
 	g := &guardLog{refuse: map[circuit.ChangeKind]bool{}}
@@ -197,7 +198,7 @@ func TestStickyPistonAsksToPullNothing(t *testing.T) {
 		return w.name(r, first) == "minecraft:sticky_piston_arm_collision" && w.name(r, moved) == "minecraft:slime"
 	})
 	w.run(func(r *world.Region) {
-		place(r, moved.Side(cube.FaceEast), obsidian)
+		place(r, moved, obsidian)
 		place(r, power, w.reg.Blocks.Air())
 	})
 	w.wait(t, func(r *world.Region) bool { return w.name(r, first) == "minecraft:air" })
@@ -205,8 +206,8 @@ func TestStickyPistonAsksToPullNothing(t *testing.T) {
 		t.Errorf("asked %+v", c)
 	}
 	w.run(func(r *world.Region) {
-		if n := w.name(r, moved); n != "minecraft:slime" {
-			t.Errorf("the slime block became %s", n)
+		if n := w.name(r, moved); n != "minecraft:obsidian" {
+			t.Errorf("the obsidian became %s", n)
 		}
 	})
 }
