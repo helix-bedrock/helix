@@ -36,10 +36,14 @@ github.com/helix-bedrock/helix-data v0.0.0-20261209024214-741e77819b24 h1:Cfdjj7
 github.com/helix-bedrock/helix-data v0.0.0-20261209024214-741e77819b24/go.mod h1:1lguawGQOqzWkhxfJtzJ8VPAk47T8mrAlcT6kyFHzxo=
 github.com/helix-bedrock/nethernet v0.0.0-20261203184225-46645bc40b03 h1:ep9o/pDKV11nGtLPLkKMvSHxbFXZE//LAu0k/edEHmA=
 github.com/helix-bedrock/nethernet v0.0.0-20261203184225-46645bc40b03/go.mod h1:J327ERGDLacc6afyvQ59yQ8QHnlTOR1zK7lRa8fvtb0=
+github.com/helix-bedrock/nethernet v0.0.0-20261205175001-b6f1fcd9e047 h1:2Co9jYRyKpEvE2M4/VDuApW9d6e8tIJN+eSVA/ILYWU=
+github.com/helix-bedrock/nethernet v0.0.0-20261205175001-b6f1fcd9e047/go.mod h1:J327ERGDLacc6afyvQ59yQ8QHnlTOR1zK7lRa8fvtb0=
 github.com/helix-bedrock/protocol v0.0.0-20261208171207-0b6d209438c9 h1:v2ZBKXsi0ZW/cuOjxC+fifdXBQWoXbqXHpl0aSn71S8=
 github.com/helix-bedrock/protocol v0.0.0-20261208171207-0b6d209438c9/go.mod h1:HYQWtSizw4Alq6XuFyRd4jHm1OL8JjueHzXFHG+hO3M=
 github.com/helix-bedrock/protocol v0.0.0-20261208174218-443c370c8076 h1:x0tPcIpYdn+Nkj5+f1vwuwO4P7yIkZA1IqcbfPE5Sdw=
 github.com/helix-bedrock/protocol v0.0.0-20261208174218-443c370c8076/go.mod h1:HYQWtSizw4Alq6XuFyRd4jHm1OL8JjueHzXFHG+hO3M=
+github.com/helix-bedrock/protocol v0.0.0-20261209024142-643f1cc6d024 h1:td4C0eUzAZHrrYlsBoWNpERjtdeJeykVuyhMLDpQy0A=
+github.com/helix-bedrock/protocol v0.0.0-20261209024142-643f1cc6d024/go.mod h1:HYQWtSizw4Alq6XuFyRd4jHm1OL8JjueHzXFHG+hO3M=
 github.com/helix-bedrock/raknet v0.0.0-20261203184535-bc6f52a13018 h1:1viZX8G474l3DU+NR40BLUkHPGa+jxpgolDgGYX6rNY=
 github.com/helix-bedrock/raknet v0.0.0-20261203184535-bc6f52a13018/go.mod h1:yQ1PGHcnA4woFMDY+OWLn49Rwp81/oZzcceMTNYCRms=
 github.com/helix-bedrock/redstone v0.0.0-20261206064032-c796658630a4 h1:aC75d8UkzMqFy4fj4BZ1fnKmWbhkBye5sDGDtUkVQak=
