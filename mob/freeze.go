@@ -7,14 +7,16 @@ import (
 	"github.com/helix-bedrock/entity/state"
 )
 
-// A mob freezing in powder snow, as BDS 1.26.60's freezing system (the same one as the
+// A mob freezing in powder snow, as BDS 1.26.70's freezing system (the same one as the
 // player's, player/freeze.go): while any block its box touches (shrunk by 0.001 on each side)
 // is powder snow, or it has the Freezing effect, the freeze strength climbs by 1/140 a tick to
 // 1, else it falls by 2/140 to 0. minecraft:freezing_immune stops it climbing (and with the
-// effect it only falls); so does being dead. At full strength the mob shakes (actor flag 40)
-// and every 40 ticks takes freezing damage: 1, 1.5 with the effect, times 5 with
-// minecraft:freezing_vulnerable. While frozen at all the movement attribute carries the
-// "Freeze effect" modifier, strength times -0.05. Leather armour counts for players only.
+// effect it only falls); so does being on fire. At full strength the mob shakes (actor flag
+// 40) and every 40 ticks takes freezing damage: 1, 1.5 with the effect (whatever its
+// amplifier), times 5 with minecraft:freezing_vulnerable. While frozen at all the movement
+// attribute carries the "Freeze effect" modifier, strength times -0.05. A mob that is not
+// alive and not fully frozen drops to 0 at the end of the tick. Leather armour counts for
+// players only.
 
 const (
 	markerFreezeImmune     = "minecraft:freezing_immune"
@@ -53,14 +55,7 @@ func (m *Mob) freezeTick() {
 	}
 	effect := m.HasEffect(effectFreezing)
 	immune := m.marker(markerFreezeImmune)
-	rising := false
-	switch {
-	case immune || m.Dead():
-	case effect:
-		rising = true
-	default:
-		rising = m.inPowderSnow()
-	}
+	rising := freezeRises(effect, immune, m.OnFire(), m.inPowderSnow)
 	if m.freeze == 0 && !rising {
 		return
 	}
@@ -88,6 +83,23 @@ func (m *Mob) freezeTick() {
 		m.do(op{kind: opHurt, n: damageFreezing, amount: damage})
 	}
 	m.SetFlag(state.FlagShaking, full || m.shakingComponent())
+	if m.Dead() && !full {
+		m.freeze = 0
+		m.removeSpeedModifier(freezeModifier)
+	}
+}
+
+// freezeRises reports whether a mob's freeze strength climbs this tick, in BDS 1.26.70's
+// order: immune mobs thaw, then the Freezing effect or powder snow climbs unless the mob is
+// on fire. inSnow is only asked when the effect is missing, as BDS only looks then.
+func freezeRises(effect, immune, onFire bool, inSnow func() bool) bool {
+	if immune {
+		return false
+	}
+	if !effect && !inSnow() {
+		return false
+	}
+	return !onFire
 }
 
 // marker reports a marker component on the mob.

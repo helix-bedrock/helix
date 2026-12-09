@@ -7,12 +7,13 @@ import (
 	"github.com/helix-bedrock/world/cube"
 )
 
-// Freezing in powder snow, as BDS 1.26.60 runs it: while
-// any block the player's box touches is powder snow, the freeze strength climbs by 1/140 a
-// tick to 1, else it falls by 2/140 to 0. At full strength the player shakes (actor flag 40)
-// and every 40 ticks takes 1 freezing damage (1.5 with the Freezing effect). Leather armour
-// (any piece) stops it climbing, as do being
-// dead or a spectator. The strength is sent as actor data 120, which the client draws as the
+// Freezing in powder snow, as BDS 1.26.70 runs it: while any block the player's box touches
+// is powder snow, or the player has the Freezing effect, the freeze strength climbs by 1/140 a
+// tick to 1, else it falls by 2/140 to 0. A dead or spectating player always thaws, and so
+// does one wearing leather armour (any piece) or on fire. At full strength the player shakes
+// (actor flag 40) and every 40 ticks takes 1 freezing damage (1.5 with the Freezing effect,
+// whatever its amplifier). A player who is not alive and not fully frozen drops to 0 at the
+// end of the tick. The strength is sent as actor data 120, which the client draws as the
 // frost overlay. BDS also adds a "Freeze effect" movement modifier of strength * -0.05; a
 // player's movement is the client's own, so it is not sent.
 
@@ -61,15 +62,8 @@ func (p *Player) tickFreeze() {
 	f.ticks++
 	_, effect := p.Effect(EffectFreezing)
 	immune := p.freezeImmuneWorn()
-	rising := false
-	switch {
-	case effect && !immune:
-		rising = true
-	case effect || immune || p.dead() || p.spectating():
-	default:
-		rising = p.inPowderSnow()
-	}
-	if f.strength == 0 && !rising {
+	rising := freezeRises(p.dead() || p.spectating(), effect, immune, p.OnFire() > 0, p.inPowderSnow)
+	if f.strength == 0 && !rising && f.sent == 0 {
 		return
 	}
 	if rising {
@@ -101,6 +95,23 @@ func (p *Player) tickFreeze() {
 		p.entity.Send(pk)
 		p.send(pk)
 	}
+	if p.dead() && !full {
+		f.strength = 0
+	}
+}
+
+// freezeRises reports whether a player's freeze strength climbs this tick, in BDS 1.26.70's
+// order: a dead or spectating player (out) and leather armour (immune) thaw first, then the
+// Freezing effect or powder snow climbs unless the player is on fire. inSnow is only asked
+// when the effect is missing, as BDS only looks for powder snow then.
+func freezeRises(out, effect, immune, onFire bool, inSnow func() bool) bool {
+	if out || immune {
+		return false
+	}
+	if !effect && !inSnow() {
+		return false
+	}
+	return !onFire
 }
 
 // freezeImmuneWorn reports leather armour in any armour slot.
