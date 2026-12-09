@@ -297,20 +297,18 @@ func readLogin(ctx context.Context, lg *Login) error {
 	return nil
 }
 
-// encryption sends the server's handshake and encrypts the connection.
-// Transports that encrypt by themselves (NetherNet) skip it, as BDS does.
+// encryption sends the server's handshake and encrypts the connection. BDS 1.26.70
+// does this on every transport once the login passes, NetherNet included, even
+// though NetherNet is encrypted by itself.
 func encryption(ctx context.Context, lg *Login) error {
-	if d, ok := lg.c.Transport().(packet.EncryptionDisabler); ok && d.DisableEncryption() {
-		// NetherNet bound the connection to the key the client signed its
-		// WebRTC offer with but did not check that key's token; the login
-		// token did. They must name the same key, or the login was taken
-		// from another connection.
-		if k, ok := lg.c.Transport().(interface{ PublicKey() *ecdsa.PublicKey }); ok {
-			if pub := k.PublicKey(); pub != nil && !pub.Equal(lg.ClientKey) {
-				return Refuse(packet.DisconnectReasonNotAuthenticated, "", errors.New("login key differs from the NetherNet identity key"))
-			}
+	// NetherNet bound the connection to the key the client signed its WebRTC
+	// offer with but did not check that key's token; the login token did. They
+	// must name the same key, or the login was taken from another connection.
+	// BDS refuses this with the same reason.
+	if k, ok := lg.c.Transport().(interface{ PublicKey() *ecdsa.PublicKey }); ok {
+		if pub := k.PublicKey(); pub != nil && !pub.Equal(lg.ClientKey) {
+			return Refuse(packet.DisconnectReasonNotAuthenticated, "", errors.New("login key differs from the NetherNet identity key"))
 		}
-		return nil
 	}
 	token, key, err := login.ServerHandshake(lg.l.conf.HandshakeKey, lg.ClientKey)
 	if err != nil {
