@@ -202,7 +202,7 @@ func enchantLevels(s ItemStack, fn func(id, level int16)) {
 	}
 }
 
-// vanillaBreakTime is BDS 1.26.60's destroy rate: the progress a tick of
+// vanillaBreakTime is BDS 1.26.70's destroy rate: the progress a tick of
 // breaking adds, 1 meaning one tick. Every number comes from a hook: the
 // tool rule, each enchantment on the item, each effect on the player, and
 // the player's own multiplier.
@@ -224,7 +224,7 @@ func (g *gameplay) vanillaBreakTime(b *BreakInfo) float32 {
 				speed = e.BreakSpeed(b, a.Amplifier, speed)
 			}
 		}
-		if !p.entity.OnGround() && !p.abilities.Flag(AbilityFlying) {
+		if offGroundSlowdown(p.vehicle != nil, p.entity.OnGround(), p.abilities.Flag(AbilityFlying)) {
 			speed /= 5
 		}
 		if p.underWater() && !g.underwaterHelmet(p) {
@@ -243,6 +243,13 @@ func (g *gameplay) vanillaBreakTime(b *BreakInfo) float32 {
 		}
 	}
 	return rate
+}
+
+// offGroundSlowdown reports whether the break speed is cut to a fifth for a player
+// riding something, or neither on the ground nor flying. Riding cuts it even while
+// on the ground or flying, and the cut applies once, matching BDS 1.26.70.
+func offGroundSlowdown(riding, onGround, flying bool) bool {
+	return riding || !onGround && !flying
 }
 
 // underwaterHelmet reports whether the worn helmet has an enchantment that

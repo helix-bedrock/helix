@@ -185,3 +185,20 @@ func TestWear(t *testing.T) {
 		t.Error("unbreaking III must be 25%")
 	}
 }
+
+// TestOffGroundSlowdown checks the break speed is cut to a fifth while riding, even on the
+// ground or flying, and otherwise only off the ground without flying, matching BDS 1.26.70.
+func TestOffGroundSlowdown(t *testing.T) {
+	cases := []struct{ riding, onGround, flying, want bool }{
+		{false, true, false, false},
+		{false, false, false, true},
+		{false, false, true, false},
+		{true, true, false, true},
+		{true, false, true, true},
+	}
+	for _, c := range cases {
+		if got := offGroundSlowdown(c.riding, c.onGround, c.flying); got != c.want {
+			t.Errorf("riding %v on ground %v flying %v: %v, want %v", c.riding, c.onGround, c.flying, got, c.want)
+		}
+	}
+}
