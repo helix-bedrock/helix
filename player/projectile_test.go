@@ -5,7 +5,9 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/world"
+	"github.com/helix-bedrock/world/chunk"
 	"github.com/helix-bedrock/world/cube"
+	"github.com/helix-bedrock/world/mcdb"
 )
 
 // Every kind reads its numbers from its definition.
@@ -211,4 +213,58 @@ func TestProjectileHitStaysInBox(t *testing.T) {
 	if insideBox(mgl32.Vec3{10.5, 65.01, 30.5}, lo, hi) {
 		t.Error("a point above the block counts as inside")
 	}
+}
+
+// An ice ball is all definition: a snowball's flight, damage only from its speed (rounded
+// up), a push, its own particle and the land sound, and no effect on what it hits.
+func TestIceBallSpec(t *testing.T) {
+	p := testPlayer(t)
+	ice, ok := p.s.projectileSpec(nameIceBall, "")
+	if !ok || ice.Power != 1.5 || ice.Gravity != 0.03 || ice.DamageMin != 0 || ice.DamageMax != 0 || ice.PowerMultiplier != 1.3 ||
+		!ice.CeilDamage || !ice.Knockback || !ice.RemoveOnHit || ice.DamageOnly != "" || ice.Particle != "iceballbreak" ||
+		ice.ParticleCount != 6 || !ice.ParticleOnEntity || !ice.ParticleOnOther || ice.HitSound != "land" || len(ice.HitEffects) != 0 {
+		t.Errorf("ice ball %+v", ice)
+	}
+	if got := projectileDamage(ice, 1.5, 0, false); got != 2 {
+		t.Errorf("thrown at full speed %v, want 2", got)
+	}
+	if got := projectileDamage(ice, 0.5, 0, false); got != 1 {
+		t.Errorf("slow %v, want 1", got)
+	}
+}
+
+// The item throws itself, with no cooldown; a dispenser shoots it; a saved one comes back.
+func TestIceBallThrowable(t *testing.T) {
+	if throwable(nameIceBall) != nameIceBall || !isProjectile(nameIceBall) || dispensedProjectile(nameIceBall) != nameIceBall {
+		t.Error("the ice ball item is not thrown")
+	}
+	if _, _, cools := throwableCooldown(nameIceBall); cools {
+		t.Error("the ice ball has a cooldown")
+	}
+}
+
+func TestIceBallSavesAndLoads(t *testing.T) {
+	p, d := machineWorld(t)
+	spec, _ := p.s.projectileSpec(nameIceBall, "")
+	onRegion(d, func(r *world.Region) {
+		ball := p.s.SpawnProjectile(r.Dimension(), spec, mgl32.Vec3{3.5, 300, 4.5}, mgl32.Vec3{0, 0, 1}, spec.Power, nil)
+		saved, ok := ball.saveEntity(ball.entity)
+		if !ok || saved.Data["identifier"] != nameIceBall {
+			t.Fatalf("saved %v", saved)
+		}
+		saved.ID = 78
+		if !p.s.loadEntity(r, mcdb.ChunkPos{}, chunk.Entity{ID: saved.ID, Data: saved.Data}) {
+			t.Fatal("did not load")
+		}
+		var buf [16]*world.Entity
+		for _, e := range r.AppendEntitiesIn(buf[:0], 0, 0, 16, 16) {
+			if b, ok := e.Owner().(*Projectile); ok && e.UniqueID() == 78 {
+				if b.spec.ID != nameIceBall || b.vel[2] <= 0 {
+					t.Errorf("came back as %s flying %v", b.spec.ID, b.vel)
+				}
+				return
+			}
+		}
+		t.Error("the loaded ice ball is not there")
+	})
 }

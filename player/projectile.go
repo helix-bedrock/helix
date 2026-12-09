@@ -24,6 +24,9 @@ const (
 	nameEnderPearl = "minecraft:ender_pearl"
 	nameArrow      = "minecraft:arrow"
 	nameBow        = "minecraft:bow"
+	// nameIceBall is both the item and the projectile it throws. Everything it does comes from
+	// its definitions, as it does on BDS: no freezing, no family it hurts more, no cooldown.
+	nameIceBall = "minecraft:ice_ball"
 
 	nameWater        = "minecraft:water"
 	nameFlowingWater = "minecraft:flowing_water"
@@ -1733,7 +1736,7 @@ func (t *Projectile) saveEntity(e *world.Entity) (chunk.Entity, bool) {
 // isProjectile reports whether a saved entity's identifier is one this runs.
 func isProjectile(id string) bool {
 	return id == nameSnowball || id == nameEgg || id == nameEnderPearl || id == nameArrow || id == nameThrownTrident || id == nameWindChargeProjectile ||
-		id == nameSplashPotion || id == nameLingeringPotion || id == nameXPBottle
+		id == nameIceBall || id == nameSplashPotion || id == nameLingeringPotion || id == nameXPBottle
 }
 
 // isPotion reports a thrown potion.
@@ -1789,7 +1792,7 @@ func (s *Host) loadProjectile(r *world.Region, at mcdb.ChunkPos, saved chunk.Ent
 // throwable is the projectile a held item throws, empty if it is none.
 func throwable(item string) string {
 	switch item {
-	case nameSnowball, nameEgg, nameEnderPearl:
+	case nameSnowball, nameEgg, nameEnderPearl, nameIceBall:
 		return item
 	case nameBrownEgg, nameBlueEgg:
 		return nameEgg
