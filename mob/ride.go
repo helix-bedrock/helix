@@ -105,7 +105,7 @@ func (m *Mob) RideBody() ride.Body {
 const adultSeatOffset = -0.5
 
 var adultLowSeat = map[string]bool{
-	"minecraft:zombie": true, "minecraft:husk": true, "minecraft:drowned": true,
+	"minecraft:zombie": true, "minecraft:husk": true, "minecraft:drowned": true, "minecraft:frostbite": true,
 	"minecraft:zombie_villager": true, "minecraft:zombie_villager_v2": true, "minecraft:zombie_pigman": true,
 	"minecraft:skeleton": true, "minecraft:stray": true, "minecraft:wither_skeleton": true,
 	"minecraft:bogged": true, "minecraft:parched": true,

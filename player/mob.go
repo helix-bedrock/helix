@@ -256,6 +256,9 @@ func (m *Mob) metadata() protocol.EntityMetadata {
 	if v, ok := mob.FlierAmbientInterval(m.m.Type()); ok {
 		md[protocol.EntityDataKeyAmbientSoundInterval] = v
 	}
+	if v, ok := mob.ZombieAux(m.m.Type()); ok {
+		md[protocol.EntityDataKeyAuxValueData] = v
+	}
 	for _, d := range m.m.ActorData() {
 		md[uint32(d.Key)] = dataWireValue(uint32(d.Key), d.Value) //nolint:gosec // actor data keys are small
 	}

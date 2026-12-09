@@ -305,6 +305,24 @@ func zombieClass(typ string) bool {
 	return typ != "minecraft:iron_golem" && fireChasers[typ]
 }
 
+// ZombieAux is the aux value actor data (36) of the zombie class, as BDS's zombie class sets
+// it when the mob is made: 2 for a husk, 4 for a drowned, 5 for a frostbite, 0 for the
+// others built on it. False for a type outside the class, which has none.
+func ZombieAux(typ string) (int16, bool) {
+	if !zombieClass(typ) {
+		return 0, false
+	}
+	switch typ {
+	case "minecraft:husk":
+		return 2, true
+	case "minecraft:drowned":
+		return 4, true
+	case "minecraft:frostbite":
+		return 5, true
+	}
+	return 0, true
+}
+
 // DropItem spawns the stack at the mob, at Apply while it thinks.
 func (m *Mob) DropItem(it behavior.Item) {
 	if !it.Empty() {

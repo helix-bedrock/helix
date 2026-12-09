@@ -32,7 +32,7 @@ var parrotImitations = []struct {
 	typ   string
 	sound int
 }{
-	{"minecraft:camel_husk", 575}, {"minecraft:parched", 574}, {"minecraft:zombie_villager", 172},
+	{"minecraft:frostbite", 619}, {"minecraft:camel_husk", 575}, {"minecraft:parched", 574}, {"minecraft:zombie_villager", 172},
 	{"minecraft:zombie", 170}, {"minecraft:wolf", 169}, {"minecraft:wither_skeleton", 168},
 	{"minecraft:witch", 166}, {"minecraft:spider", 162}, {"minecraft:warden", 426},
 	{"minecraft:slime", 161}, {"minecraft:vex", 164}, {"minecraft:skeleton", 160},
@@ -64,6 +64,7 @@ var monsterTypes = map[string]bool{
 	"minecraft:zombie_villager_v2": true, "minecraft:elder_guardian_ghost": true,
 	"minecraft:zoglin": true, "minecraft:warden": true, "minecraft:breeze": true,
 	"minecraft:bogged": true, "minecraft:creaking": true, "minecraft:parched": true,
+	"minecraft:frostbite": true,
 }
 
 // imitation is the sound a parrot imitates the type with, false for none.

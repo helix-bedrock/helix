@@ -79,7 +79,9 @@ func (t tester) more(test *definition.Test, a behavior.Actor, m *Mob, s *Snapsho
 		if m != nil && domainOf(test) == domainInventory {
 			return definition.CompareBool(op, m.inventoryHas(rawString(test.Value), true), true), true
 		}
-		// Item tags of a mob's worn equipment are not looked up yet: only players answer.
+		if eq := mobEquip(m, s); eq != nil {
+			return definition.CompareBool(op, t.m.equipmentTagged(eq, domainOf(test), rawString(test.Value)), true), true
+		}
 		return definition.CompareBool(op, t.equipped(p, test, true), true), true
 	case "all_slots_empty":
 		var empty bool
@@ -220,12 +222,31 @@ func (t tester) more(test *definition.Test, a behavior.Actor, m *Mob, s *Snapsho
 		b := float32(r.Brightness(at.Add(cube.Pos{0, 1, 0}), uint8(min(max(env.SkyDarken(r), 0), 15)))) / 15 //nolint:gosec // clamped
 		return definition.Compare(op, b, rawFloat(test.Value)), true
 	case "in_block":
-		id, _ := r.Block(at, 0)
-		return definition.CompareBool(op, t.m.rt.Blocks.reg.Name(id) == ns(rawString(test.Value)), true), true
+		return definition.CompareBool(op, t.boxHasBlock(a.Box(), ns(rawString(test.Value))), true), true
 	case "weather", "weather_at_position":
 		return definition.CompareBool(op, weatherIs(rawString(test.Value), env.Rain(r), env.Thunder(r)), true), true
 	}
 	return false, true
+}
+
+// boxHasBlock is in_block for an actor, matching BDS: the named block in either layer of any
+// block the box covers, its corners floored and both ends included. Only the block's type is
+// compared, not its state.
+func (t tester) boxHasBlock(b behavior.Box, name string) bool {
+	r, reg := t.m.v.r, t.m.rt.Blocks.reg
+	for x := floor32(b.Min.X); x <= floor32(b.Max.X); x++ {
+		for y := floor32(b.Min.Y); y <= floor32(b.Max.Y); y++ {
+			for z := floor32(b.Min.Z); z <= floor32(b.Max.Z); z++ {
+				at := cube.Pos{int(x), int(y), int(z)}
+				for layer := range uint8(2) {
+					if id, ok := r.Block(at, layer); ok && reg.Name(id) == name {
+						return true
+					}
+				}
+			}
+		}
+	}
+	return false
 }
 
 // blockTest runs a test on the block subject.
@@ -249,7 +270,7 @@ func (t tester) blockTest(test *definition.Test) (pass, resolved bool) {
 }
 
 // equipped is has_equipment and has_equipment_tag: an item (or an item with the tag) in the
-// slots the domain names. Mobs carry nothing yet.
+// slots the domain names, for a player (a mob's own slots are read from its equipment).
 func (t tester) equipped(p PlayerInfo, test *definition.Test, tag bool) bool {
 	if p == nil {
 		return false
@@ -395,6 +416,30 @@ func (m *Mob) inventoryHas(want string, tag bool) bool {
 	}
 	for _, it := range m.inv.slots {
 		if !it.Empty() && (m.rt.ItemRules.Matches(d, it) || !tag && HeldItem{Name: it.Name}.Matches(want)) {
+			return true
+		}
+	}
+	return false
+}
+
+// equipmentTagged is has_equipment_tag on a mob: an item with the tag in a slot the domain
+// names, as a zombie in leather armour (minecraft:leather_tier) does not turn into a frostbite.
+func (m *Mob) equipmentTagged(eq *[EquipSlots]behavior.Item, domain, tag string) bool {
+	if m.rt.ItemRules == nil {
+		return false
+	}
+	var buf [EquipSlots]int
+	desc := ""
+	for _, k := range equipmentSlots(domain, buf[:0]) {
+		it := eq[k]
+		if it.Empty() {
+			continue
+		}
+		// Built only once something is worn, so a bare mob tests without allocating.
+		if desc == "" {
+			desc = `{"tags":"q.any_tag('` + tag + `')"}`
+		}
+		if m.rt.ItemRules.Matches(desc, it) {
 			return true
 		}
 	}

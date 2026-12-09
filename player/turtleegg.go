@@ -48,7 +48,7 @@ var (
 // eggZombies are the mobs BDS counts as zombies, whose landing leaves eggs alone.
 var eggZombies = map[string]bool{
 	"minecraft:zombie": true, "minecraft:husk": true, "minecraft:drowned": true,
-	"minecraft:zombie_villager": true, "minecraft:zombie_villager_v2": true,
+	"minecraft:zombie_villager": true, "minecraft:zombie_villager_v2": true, "minecraft:frostbite": true,
 }
 
 // eggState is the place of the egg's state in values.

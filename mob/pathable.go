@@ -203,7 +203,7 @@ func (v *view) fireImmune() bool {
 var fireChasers = map[string]bool{
 	"minecraft:zombie": true, "minecraft:husk": true, "minecraft:drowned": true,
 	"minecraft:zombie_villager": true, "minecraft:zombie_villager_v2": true,
-	"minecraft:zombie_pigman": true, "minecraft:iron_golem": true,
+	"minecraft:zombie_pigman": true, "minecraft:frostbite": true, "minecraft:iron_golem": true,
 }
 
 // chasesThroughFire matches BDS: a zombie or an iron golem paths through fire while its
