@@ -65,6 +65,8 @@ func hasteCounts(p *Player, id int32, amplifier int32) bool {
 	return amplifier > o
 }
 
+// hasteSpeed is Haste's or Conduit Power's break speed: (level*0.2 + 1) times, from the
+// higher of the two (matches BDS 1.26.70).
 func hasteSpeed(id int32) func(b *BreakInfo, amplifier int32, speed float32) float32 {
 	return func(b *BreakInfo, amplifier int32, speed float32) float32 {
 		if !hasteCounts(b.Player, id, amplifier) {
@@ -74,21 +76,10 @@ func hasteSpeed(id int32) func(b *BreakInfo, amplifier int32, speed float32) flo
 	}
 }
 
-func hasteRate(id int32) func(b *BreakInfo, amplifier int32, rate float32) float32 {
-	return func(b *BreakInfo, amplifier int32, rate float32) float32 {
-		if !hasteCounts(b.Player, id, amplifier) {
-			return rate
-		}
-		return float32(float64(rate) * math.Pow(1.2000000476837158, float64(amplifier+1)))
-	}
-}
-
+// fatigueSpeed is Mining Fatigue's break speed: 0.3 to the power of the level, with no
+// cap (matches BDS 1.26.70).
 func fatigueSpeed(_ *BreakInfo, amplifier int32, speed float32) float32 {
 	return float32(float64(speed) * math.Pow(0.30000001192092896, float64(amplifier+1)))
-}
-
-func fatigueRate(_ *BreakInfo, amplifier int32, rate float32) float32 {
-	return float32(float64(rate) * math.Pow(0.699999988079071, float64(amplifier+1)))
 }
 
 // mining is BDS's mining table (helix-data bds/mining.json) in the form

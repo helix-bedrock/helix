@@ -1,6 +1,7 @@
 package player
 
 import (
+	"math"
 	"testing"
 
 	"github.com/helix-bedrock/helix-data/data"
@@ -65,6 +66,53 @@ func TestHasteConduit(t *testing.T) {
 	p.effects[1].Amplifier = 0
 	if hasteCounts(p, EffectConduitPower, 0) || !hasteCounts(p, EffectHaste, 0) {
 		t.Error("tie: haste must count, conduit not")
+	}
+}
+
+// TestMiningEffects1_26_70 checks Haste, Conduit Power and Mining Fatigue change the break
+// speed only, as BDS 1.26.70: no second multiplier on the progress a tick, and fatigue is
+// 0.3 to the power of the level with no cap.
+func TestMiningEffects1_26_70(t *testing.T) {
+	for _, e := range vanillaEffects() {
+		switch e.ID {
+		case EffectHaste, EffectConduitPower, EffectMiningFatigue:
+			if e.BreakSpeed == nil || e.BreakRate != nil {
+				t.Errorf("effect %d: break speed set %v, break rate set %v; want speed only", e.ID, e.BreakSpeed != nil, e.BreakRate != nil)
+			}
+		}
+	}
+	b := &BreakInfo{Player: &Player{}}
+	if got := hasteSpeed(EffectHaste)(b, 1, 10); got != 14 {
+		t.Errorf("haste II: %v, want 14", got)
+	}
+	for amp, want := range []float32{0.3, 0.09, 0.027, 0.0081, 0.00243} {
+		if got := fatigueSpeed(b, int32(amp), 1); math.Abs(float64(got-want)) > 1e-6 {
+			t.Errorf("fatigue amplifier %d: %v, want %v", amp, got, want)
+		}
+	}
+}
+
+// TestDifficultyScaledFangs checks an evoker's fangs, dealt as the evoker's, scale with the
+// difficulty as other mob hurts do (BDS 1.26.70); projectiles and owner-less fangs do not.
+func TestDifficultyScaledFangs(t *testing.T) {
+	cases := []struct {
+		src  DamageSource
+		want bool
+	}{
+		{DamageSource{Cause: DamageMagic, Mob: evokerType}, true},
+		{DamageSource{Cause: DamageEntityAttack, Mob: "minecraft:zombie"}, true},
+		{DamageSource{Cause: causeProjectile, Mob: "minecraft:skeleton"}, false},
+		{DamageSource{Cause: DamageMagic, Name: "entity.evocation_fang.name"}, false},
+	}
+	for _, c := range cases {
+		if got := difficultyScaled(c.src); got != c.want {
+			t.Errorf("%+v: scaled %v, want %v", c.src, got, c.want)
+		}
+	}
+	for d, want := range []float32{0, 4, 6, 9} {
+		if got := difficultyDamage(int32(d), fangDamage); got != want {
+			t.Errorf("fang at difficulty %d: %v, want %v", d, got, want)
+		}
 	}
 }
 

@@ -38,8 +38,9 @@ type Effect struct {
 	// BreakSpeed changes the break speed while a player has the effect at
 	// amplifier (0 is level I).
 	BreakSpeed func(b *BreakInfo, amplifier int32, speed float32) float32
-	// BreakRate changes the progress a tick, applied after BreakSpeed. BDS
-	// applies Haste and Mining Fatigue at both stages.
+	// BreakRate changes the progress a tick, applied after BreakSpeed. No
+	// vanilla effect sets it: BDS 1.26.70 applies Haste, Conduit Power and
+	// Mining Fatigue to the break speed only.
 	BreakRate func(b *BreakInfo, amplifier int32, rate float32) float32
 	// Attack changes the damage of the player's hits.
 	Attack func(amplifier int32, damage float32) float32
@@ -212,8 +213,8 @@ func vanillaEffects() []Effect {
 	return []Effect{
 		{ID: EffectSpeed, Name: "speed", Description: "potion.moveSpeed", Color: 0x33EBFF, Modifiers: speed},
 		{ID: EffectSlowness, Name: "slowness", Description: "potion.moveSlowdown", Harmful: true, Color: 0x8BAFE0, Modifiers: slow},
-		{ID: EffectHaste, Name: "haste", Description: "potion.digSpeed", Color: 0xD9C043, BreakSpeed: hasteSpeed(EffectHaste), BreakRate: hasteRate(EffectHaste)},
-		{ID: EffectMiningFatigue, Name: "mining_fatigue", Description: "potion.digSlowDown", Harmful: true, Color: 0x4A4217, BreakSpeed: fatigueSpeed, BreakRate: fatigueRate},
+		{ID: EffectHaste, Name: "haste", Description: "potion.digSpeed", Color: 0xD9C043, BreakSpeed: hasteSpeed(EffectHaste)},
+		{ID: EffectMiningFatigue, Name: "mining_fatigue", Description: "potion.digSlowDown", Harmful: true, Color: 0x4A4217, BreakSpeed: fatigueSpeed},
 		{ID: EffectStrength, Name: "strength", Description: "potion.damageBoost", Color: 0xFFC700, Attack: strengthAttack},
 		{ID: EffectInstantHealth, Name: "instant_health", Description: "potion.heal", Color: 0xF82423, Instant: true, Apply: instantHealth, MobApply: mobInstantHealth},
 		{ID: EffectInstantDamage, Name: "instant_damage", Description: "potion.harm", Harmful: true, Color: 0xA9656A, Instant: true, Apply: instantDamage, MobApply: mobInstantDamage},
@@ -236,7 +237,7 @@ func vanillaEffects() []Effect {
 		{ID: EffectSaturation, Name: "saturation", Description: "potion.saturation", Color: 0xF82423, Instant: true, Apply: saturationApply},
 		{ID: EffectLevitation, Name: "levitation", Description: "potion.levitation", Harmful: true, Color: 0xCEFFFF},
 		{ID: EffectFatalPoison, Name: "fatal_poison", Description: "potion.poison", Harmful: true, Color: 0x4E9331, Tick: poisonTick(true), MobTick: mobPoisonTick(true)},
-		{ID: EffectConduitPower, Name: "conduit_power", Description: "potion.conduitPower", Color: 0x1DC2D1, BreakSpeed: hasteSpeed(EffectConduitPower), BreakRate: hasteRate(EffectConduitPower)},
+		{ID: EffectConduitPower, Name: "conduit_power", Description: "potion.conduitPower", Color: 0x1DC2D1, BreakSpeed: hasteSpeed(EffectConduitPower)},
 		{ID: EffectSlowFalling, Name: "slow_falling", Description: "potion.slowFalling", Color: 0xF3CFB9},
 		// The omens and Hero of the Village wait for raids, trial spawners and trading.
 		{ID: EffectBadOmen, Name: "bad_omen", Description: "effect.badOmen", Color: 0x0B6138},
