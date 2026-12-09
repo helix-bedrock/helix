@@ -38,6 +38,8 @@ github.com/helix-bedrock/helix-data v0.0.0-20261209024214-741e77819b24 h1:Cfdjj7
 github.com/helix-bedrock/helix-data v0.0.0-20261209024214-741e77819b24/go.mod h1:1lguawGQOqzWkhxfJtzJ8VPAk47T8mrAlcT6kyFHzxo=
 github.com/helix-bedrock/helix-data v0.0.0-20261209162305-4781da016fc9 h1:jnq50UZRSQErHrJJBgsUvvY6GjMcnmmI5wSvsh1h4nI=
 github.com/helix-bedrock/helix-data v0.0.0-20261209162305-4781da016fc9/go.mod h1:o4sa0SfKYv7oW2pBxd9nA3E10OCU/ZD5EQpV8ipH+kY=
+github.com/helix-bedrock/helix-data v0.0.0-20261209172512-e4fe1cd6f9ce h1:OgoFD8PVRK06FfFCnYh+H6blJUS/F7XVIGHZwL4RnaM=
+github.com/helix-bedrock/helix-data v0.0.0-20261209172512-e4fe1cd6f9ce/go.mod h1:o4sa0SfKYv7oW2pBxd9nA3E10OCU/ZD5EQpV8ipH+kY=
 github.com/helix-bedrock/nethernet v0.0.0-20261203184225-46645bc40b03 h1:ep9o/pDKV11nGtLPLkKMvSHxbFXZE//LAu0k/edEHmA=
 github.com/helix-bedrock/nethernet v0.0.0-20261203184225-46645bc40b03/go.mod h1:J327ERGDLacc6afyvQ59yQ8QHnlTOR1zK7lRa8fvtb0=
 github.com/helix-bedrock/nethernet v0.0.0-20261205175001-b6f1fcd9e047 h1:2Co9jYRyKpEvE2M4/VDuApW9d6e8tIJN+eSVA/ILYWU=
@@ -68,6 +70,8 @@ github.com/helix-bedrock/worldgen v0.0.0-20261209002644-58e9fde11132 h1:9Bqq1XOB
 github.com/helix-bedrock/worldgen v0.0.0-20261209002644-58e9fde11132/go.mod h1:nPaaofTrT/oIiHNIXeXfMh7Sjm9yVY3VrHY9MR38CJo=
 github.com/helix-bedrock/worldgen v0.0.0-20261209162302-ce6969773b5b h1:rk9OowO/92x99FidB4PhE3lrrAe+uM2ehVukMBDSuis=
 github.com/helix-bedrock/worldgen v0.0.0-20261209162302-ce6969773b5b/go.mod h1:NbJg8HGSR6L3yowKYeriitsYjkI13+daoPN+TrUxWCo=
+github.com/helix-bedrock/worldgen v0.0.0-20261209172751-74ffcc661402 h1:oKi4dMabVCoG1VDyirt7CazjqafPME6RZJYlcOW8s8E=
+github.com/helix-bedrock/worldgen v0.0.0-20261209172751-74ffcc661402/go.mod h1:umdpPbPwzDx7cfsJQKtIRqQUu2P12PRhWip+XX1hkxI=
 github.com/klauspost/compress v1.20.3 h1:zWNoFqq/lSuYQRim3dUXlXeA0IqwuZGicdG5ZTfY5j4=
 github.com/klauspost/compress v1.20.3/go.mod h1:LUdAzn7YLVvxLpc7y3V1m40wESHTgc1422pwwBSKYuI=
 github.com/nxadm/tail v1.4.8 h1:nPr65rt6Y5JFSKQO7qToXr7pePgD6Gwiw05lkbyAQTE=
