@@ -27,7 +27,7 @@ import (
 const (
 	nameBrittleIce = "minecraft:brittle_ice"
 	stateAge       = "age"
-	// brittleMaxAge is the last stage; one more crack breaks the ice.
+	// brittleMaxAge is the last stage of brittle and frosted ice; one more crack breaks it.
 	brittleMaxAge = 3
 	// brittleWait is the tick a crack queues, during which no entity cracks the block.
 	brittleWait = 24
@@ -37,8 +37,12 @@ const (
 var brittleCrackSides = [...]cube.Face{cube.FaceUp, cube.FaceDown, cube.FaceNorth, cube.FaceSouth, cube.FaceWest, cube.FaceEast}
 
 // brittleAge is the ice's stage, ok false when block is no brittle ice.
-func (s *Host) brittleAge(block uint32) (int32, bool) {
-	if s.reg.Blocks.Name(block) != nameBrittleIce {
+func (s *Host) brittleAge(block uint32) (int32, bool) { return s.iceAge(block, nameBrittleIce) }
+
+// iceAge is the stage of a cracking ice block (brittle or frosted ice), ok false when block
+// is not name.
+func (s *Host) iceAge(block uint32, name string) (int32, bool) {
+	if s.reg.Blocks.Name(block) != name {
 		return 0, false
 	}
 	age, _ := s.reg.Blocks.States(block)[stateAge].(int32)
@@ -77,6 +81,14 @@ func (s *Host) standOnBrittleIce(r *world.Region, feet mgl32.Vec3, riding, immun
 // crackBrittleIce moves the ice at pos one stage on, or breaks it at the last stage; a
 // break with spread set cracks the brittle ice around it too.
 func (s *Host) crackBrittleIce(r *world.Region, pos cube.Pos, block uint32, age int32, spread bool) {
+	s.crackIce(r, pos, block, age, spread, nameBrittleIce, s.reg.Blocks.Air())
+}
+
+// crackIce is the crack step brittle and frosted ice share, matching BDS: the ice named name
+// at pos moves one stage on, or at the last stage turns into replace (air for brittle ice,
+// water for frosted ice); a break with spread set cracks the same ice around it once. The
+// blocks around show breaking particles only when the ice turns into air.
+func (s *Host) crackIce(r *world.Region, pos cube.Pos, block uint32, age int32, spread bool, name string, replace uint32) {
 	if age < brittleMaxAge {
 		if r.SetBlock(pos, 0, s.withState(block, stateAge, age+1)) {
 			r.UpdateNeighbours(pos)
@@ -84,7 +96,7 @@ func (s *Host) crackBrittleIce(r *world.Region, pos cube.Pos, block uint32, age 
 		s.postBlockGameEvent(r, gameEventBlockChange, pos, nil, block, true)
 		return
 	}
-	if r.SetBlock(pos, 0, s.reg.Blocks.Air()) {
+	if r.SetBlock(pos, 0, replace) {
 		r.UpdateNeighbours(pos)
 	}
 	s.postBlockGameEvent(r, gameEventBlockDestroy, pos, nil, block, true)
@@ -97,13 +109,16 @@ func (s *Host) crackBrittleIce(r *world.Region, pos cube.Pos, block uint32, age 
 		if !ok {
 			continue
 		}
-		nage, ok := s.brittleAge(nb)
+		nage, ok := s.iceAge(nb, name)
 		if !ok {
 			continue
 		}
-		s.crackBrittleIce(r, at, nb, nage, false)
+		s.crackIce(r, at, nb, nage, false, name, replace)
+		if replace != s.reg.Blocks.Air() {
+			continue
+		}
 		after, _ := r.Block(at, 0)
-		if _, still := s.brittleAge(after); nage == 0 || !still {
+		if _, still := s.iceAge(after, name); nage == 0 || !still {
 			levelEvent(r, at, blockCenter(at), packet.LevelEventParticlesDestroyBlockNoSound, int32(s.reg.Blocks.Hash(s.reg.Blocks.Default(nb)))) //nolint:gosec // hashes are sent as int32
 		}
 	}

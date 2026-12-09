@@ -232,7 +232,9 @@ type Player struct {
 	lastUse int
 	// touching is the pick-up scan's buffer; shownHeld and shownSlot are what
 	// other players were last told it holds.
-	touching  []*world.Entity
+	touching []*world.Entity
+	// frost is its Frost Walker's last tick (frostwalk.go).
+	frost     frostWalk
 	shownHeld ItemStack
 	shownSlot uint8
 	// shownArmor is the stack IDs of the armour those who see the player were shown.

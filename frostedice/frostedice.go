@@ -1,0 +1,126 @@
+// Package frostedice is frosted ice's ticking, matching BDS: ice put down asks for a tick 20 to
+// 39 ticks on, and each tick may crack it one stage, then asks for the next while the ice is
+// still there. A crack at the last stage melts the ice into water. Frost Walker boots make the
+// ice (the player package); the cracking is the player package's too, reached through Ice.
+package frostedice
+
+import (
+	"math/rand/v2"
+
+	"github.com/helix-bedrock/helix/registry"
+	"github.com/helix-bedrock/helix/world"
+	"github.com/helix-bedrock/world/cube"
+)
+
+// Name is the frosted ice block.
+const Name = "minecraft:frosted_ice"
+
+const (
+	stateAge = "age"
+	// A tick waits minDelay ticks and up to extraDelay-1 more.
+	minDelay   = 20
+	extraDelay = 20
+	// meltLight is the brightness the ice must pass, less its age, to crack.
+	meltLight = 11
+	// crowded is how many frosted ice neighbours keep the ice from cracking, two times in
+	// three.
+	crowded = 2
+	// crowdedChance is the one-in chance the neighbours are not counted.
+	crowdedChance = 3
+)
+
+// sides are the six blocks around the ice whose frosted ice is counted.
+var sides = [...]cube.Face{cube.FaceUp, cube.FaceDown, cube.FaceNorth, cube.FaceSouth, cube.FaceWest, cube.FaceEast}
+
+// Ice is the engine side of the ice's tick. Runs: owner of the region.
+type Ice interface {
+	// CrackFrostedIce moves the frosted ice at pos one stage on, melting it into water at
+	// the last stage and cracking the frosted ice around it once.
+	CrackFrostedIce(r *world.Region, pos cube.Pos, block uint32)
+	// SkyDarken is how much the time of day and the weather take off sky light in r.
+	SkyDarken(r *world.Region) int32
+}
+
+// Ticker adds frosted ice to another BlockTicker.
+type Ticker struct {
+	world.BlockTicker
+	blocks *registry.Blocks
+	ice    Ice
+	// frosted marks the frosted ice states; age is each one's stage.
+	frosted []bool
+	age     []int32
+}
+
+// NewTicker returns a Ticker that hands everything else to next.
+func NewTicker(blocks *registry.Blocks, ice Ice, next world.BlockTicker) *Ticker {
+	n := blocks.Count()
+	t := &Ticker{BlockTicker: next, blocks: blocks, ice: ice, frosted: make([]bool, n), age: make([]int32, n)}
+	for id := range uint32(n) { //nolint:gosec // block counts fit
+		if blocks.Name(id) == Name {
+			t.frosted[id] = true
+			t.age[id], _ = blocks.States(id)[stateAge].(int32)
+		}
+	}
+	return t
+}
+
+// IsFrosted reports whether block is frosted ice, any stage.
+func (t *Ticker) IsFrosted(block uint32) bool { return int(block) < len(t.frosted) && t.frosted[block] }
+
+// schedule asks for the ice's next tick, with the default state as BDS queues it.
+func (t *Ticker) schedule(r *world.Region, pos cube.Pos, block uint32) {
+	r.ScheduleTick(pos, t.blocks.Default(block), minDelay+rand.Int32N(extraDelay), 0) //nolint:gosec // game randomness
+}
+
+// Placed asks for the first tick of ice put down.
+func (t *Ticker) Placed(r *world.Region, pos cube.Pos, block uint32, layer uint8) {
+	if layer == 0 && t.IsFrosted(block) {
+		t.schedule(r, pos, block)
+	}
+	if t.BlockTicker != nil {
+		t.BlockTicker.Placed(r, pos, block, layer)
+	}
+}
+
+// QueuedTick cracks the ice when its surroundings melt it, then asks for the next tick of
+// ice still there.
+func (t *Ticker) QueuedTick(r *world.Region, pos cube.Pos, block uint32) {
+	if !t.IsFrosted(block) {
+		if t.BlockTicker != nil {
+			t.BlockTicker.QueuedTick(r, pos, block)
+		}
+		return
+	}
+	now, ok := r.Block(pos, 0)
+	if !ok || !t.IsFrosted(now) {
+		return
+	}
+	if t.melts(r, pos, now) && t.ice != nil {
+		t.ice.CrackFrostedIce(r, pos, now)
+	}
+	if now, ok = r.Block(pos, 0); ok && t.IsFrosted(now) {
+		t.schedule(r, pos, now)
+	}
+}
+
+// melts reports whether the ice at pos cracks this tick, matching BDS: two times in three
+// it needs at most one frosted ice block among its six neighbours, and the brightness at
+// the ice must be more than 11 less its age.
+func (t *Ticker) melts(r *world.Region, pos cube.Pos, block uint32) bool {
+	if rand.IntN(crowdedChance) != 0 { //nolint:gosec // game randomness
+		n := 0
+		for _, f := range sides {
+			if b, ok := r.Block(pos.Side(f), 0); ok && t.IsFrosted(b) {
+				n++
+			}
+		}
+		if n >= crowded {
+			return false
+		}
+	}
+	var darken int32
+	if t.ice != nil {
+		darken = t.ice.SkyDarken(r)
+	}
+	return int32(r.Brightness(pos, uint8(min(max(darken, 0), world.MaxLight)))) > meltLight-t.age[block] //nolint:gosec // 0 to 15
+}

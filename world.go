@@ -19,6 +19,7 @@ import (
 	"github.com/helix-bedrock/helix/fall"
 	"github.com/helix-bedrock/helix/farm"
 	"github.com/helix-bedrock/helix/fire"
+	"github.com/helix-bedrock/helix/frostedice"
 	"github.com/helix-bedrock/helix/generator"
 	"github.com/helix-bedrock/helix/liquid"
 	"github.com/helix-bedrock/helix/player"
@@ -277,7 +278,8 @@ func (s *Server) vanillaTicker(doFireTick bool) (*circuit.Ticker, error) {
 	coppers := copper.NewTicker(copper.NewTable(s.reg.Blocks), s.ageCopper, s.fire)
 	eggs := turtleegg.NewTicker(s.reg.Blocks, serverEggs{s}, coppers)
 	snifferEggs := snifferegg.NewTicker(s.reg.Blocks, serverEggs{s}, eggs)
-	dripping := drip.NewTicker(s.reg.Blocks, serverCauldrons{s}, serverDripstone{s: s, attached: attached}, snifferEggs)
+	frosted := frostedice.NewTicker(s.reg.Blocks, serverIce{s}, snifferEggs)
+	dripping := drip.NewTicker(s.reg.Blocks, serverCauldrons{s}, serverDripstone{s: s, attached: attached}, frosted)
 	portals := portal.NewTicker(s.portals, s.dimensionOf, dripping)
 	connections := connect.NewTicker(table, portals)
 	uses := blockuse.NewTicker(s.reg.Blocks, connections)
@@ -542,6 +544,22 @@ func (e serverEggs) TickSnifferEgg(r *world.Region, pos cube.Pos, block uint32) 
 	if host := e.s.players.Load(); host != nil {
 		host.TickSnifferEgg(r, pos, block)
 	}
+}
+
+// serverIce is frosted ice's engine side: the player package's crack step and sky.
+type serverIce struct{ s *Server }
+
+func (e serverIce) CrackFrostedIce(r *world.Region, pos cube.Pos, block uint32) {
+	if host := e.s.players.Load(); host != nil {
+		host.CrackFrostedIce(r, pos, block)
+	}
+}
+
+func (e serverIce) SkyDarken(r *world.Region) int32 {
+	if host := e.s.players.Load(); host != nil {
+		return host.SkyDarken(r)
+	}
+	return 0
 }
 
 // precipitation is rain or snow reaching the block at pos: cauldrons fill.

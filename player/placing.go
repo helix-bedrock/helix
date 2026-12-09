@@ -429,13 +429,25 @@ type BuildBlocker interface {
 // obstructed reports whether an entity that blocks building is inside a collision box block
 // would have at pos, as BDS's mayPlace checks before it places. Runs: owner of the region.
 func (s *Host) obstructed(r *world.Region, pos cube.Pos, block uint32) bool {
+	return s.obstructedIn(r, pos, block, nil)
+}
+
+// obstructedIn is obstructed with buf, when not nil, kept as the scratch list of entities.
+func (s *Host) obstructedIn(r *world.Region, pos cube.Pos, block uint32, buf *[]*world.Entity) bool {
 	props := s.reg.Blocks.Properties(block)
 	boxes := props.CollisionAt(pos[0], pos[2])
 	if len(boxes) == 0 {
 		return false
 	}
 	bx, by, bz := float32(pos[0]), float32(pos[1]), float32(pos[2])
-	for _, e := range r.AppendEntitiesIn(nil, bx-1, bz-1, bx+2, bz+2) {
+	var near []*world.Entity
+	if buf != nil {
+		near = r.AppendEntitiesIn((*buf)[:0], bx-1, bz-1, bx+2, bz+2)
+		*buf = near
+	} else {
+		near = r.AppendEntitiesIn(nil, bx-1, bz-1, bx+2, bz+2)
+	}
+	for _, e := range near {
 		bb, ok := e.Owner().(BuildBlocker)
 		if !ok {
 			continue

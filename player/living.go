@@ -247,6 +247,7 @@ func (m *Mob) tickHazards(r *world.Region) {
 		m.s.tickHazards(r, m, lo, hi, moved)
 	}
 	m.hazards = thoughtHazards{}
+	m.tickFrostWalk(r, mglVec(b.Pos), b.OnGround)
 	if b.OnGround && !m.Dead() {
 		m.s.standOnDripleaf(r, mglVec(b.Pos))
 		m.tickEggs(r, mglVec(b.Pos), b.Landed)
