@@ -174,3 +174,47 @@ func TestFrostWalkSkipsSpectator(t *testing.T) {
 		t.Fatal("a default-spectator's Frost Walker noted its block")
 	}
 }
+
+// TestFrostedIceMinedLeavesWater checks what mined frosted ice leaves: water over a block
+// that blocks motion, air over air, air with Silk Touch (but water when the Silk Touch is
+// on an enchanted book), and air in creative.
+func TestFrostedIceMinedLeavesWater(t *testing.T) {
+	p, d, y := cartWorld(t, "minecraft:stone", nil)
+	blocks := p.s.reg.Blocks
+	ice, ok := blocks.Block(nameFrostedIce)
+	water, ok2 := blocks.Block(nameWater)
+	if !ok || !ok2 {
+		t.Skip("no frosted ice or water")
+	}
+	onStone, overAir := cube.Pos{10, y + 1, 4}, cube.Pos{10, y + 3, 6}
+	silk := stack("minecraft:diamond_pickaxe", 0, EnchantLevel{ID: enchantSilkTouch, Level: 1})
+	book := stack(nameEnchBook, 0, EnchantLevel{ID: enchantSilkTouch, Level: 1})
+	for _, c := range []struct {
+		name     string
+		pos      cube.Pos
+		held     ItemStack
+		creative bool
+		want     bool
+	}{
+		{"on stone", onStone, ItemStack{}, false, true},
+		{"over air", overAir, ItemStack{}, false, false},
+		{"silk touch", onStone, silk, false, false},
+		{"silk touch book", onStone, book, false, true},
+		{"creative", onStone, ItemStack{}, true, false},
+	} {
+		p.inventory.main[p.inventory.held] = c.held
+		p.gameMode = GameModeSurvival
+		if c.creative {
+			p.gameMode = GameModeCreative
+		}
+		var got uint32
+		var left bool
+		onRegion(d, func(r *world.Region) {
+			r.SetBlock(c.pos, 0, ice)
+			got, left = p.frostedIceLeft(r, c.pos, ice)
+		})
+		if left != c.want || left && got != water {
+			t.Errorf("%s: left water %v, want %v", c.name, left, c.want)
+		}
+	}
+}

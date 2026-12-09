@@ -5,6 +5,7 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/behavior"
+	"github.com/helix-bedrock/helix-data/data"
 	"github.com/helix-bedrock/helix/frostedice"
 	"github.com/helix-bedrock/helix/mob"
 	"github.com/helix-bedrock/helix/world"
@@ -136,6 +137,28 @@ func (s *Host) CrackFrostedIce(r *world.Region, pos cube.Pos, block uint32) {
 		return
 	}
 	s.crackIce(r, pos, block, age, true, nameFrostedIce, water)
+}
+
+// frostedIceLeft is frosted ice's playerWillDestroy, matching BDS 1.26.70: a player who is
+// not in creative mining it, without Silk Touch (Silk Touch on an enchanted book does not
+// count), outside the Nether, leaves water when the block under it is liquid or blocks
+// motion. ok is false when it leaves the usual air.
+func (p *Player) frostedIceLeft(r *world.Region, pos cube.Pos, block uint32) (water uint32, ok bool) {
+	blocks := p.s.reg.Blocks
+	if blocks.Name(block) != nameFrostedIce || p.creative() {
+		return 0, false
+	}
+	if held := p.inventory.main[p.inventory.held]; held.Name != nameEnchBook && hasEnchant(held, enchantSilkTouch) {
+		return 0, false
+	}
+	if r.Dimension() == p.s.nether {
+		return 0, false
+	}
+	below, ok := r.Block(pos.Side(cube.FaceDown), 0)
+	if !ok || blocks.Properties(below).MaterialFlags&(data.MaterialLiquid|data.MaterialBlocksMotion) == 0 {
+		return 0, false
+	}
+	return blocks.Block(nameWater)
 }
 
 // tickFrostWalk is a player's Frost Walker. A spectator (by its own or the default game
