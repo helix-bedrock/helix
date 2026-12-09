@@ -1,8 +1,6 @@
 package player
 
 import (
-	"strings"
-
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
@@ -15,6 +13,10 @@ const playlistPositionTag = "PlaylistPosition"
 // playlistWaitTicks is how long, matching BDS, a jukebox waits after playing its whole
 // playlist before it starts again, unless the chest's items change first.
 const playlistWaitTicks = 200
+
+// playlistReportCap is how many played discs, matching BDS, one player is told about at
+// the end of a round.
+const playlistReportCap = 28
 
 // playlist is a jukebox's playlist state, matching BDS 1.26.70: a jukebox with a
 // chest, trapped chest or copper chest on top plays the discs in it one after another.
@@ -29,16 +31,18 @@ type playlist struct {
 	// same the jukebox waits wait more ticks.
 	snapshot []ItemStack
 	wait     int32
+	// discs are the discs started since the last report, in order.
+	discs []ItemStack
 }
 
-// reset forgets the round and the wait, keeping the position.
+// reset forgets the round, the wait and the discs played, keeping the position.
 func (l *playlist) reset() {
-	l.played, l.total, l.snapshot, l.wait = 0, 0, nil, 0
+	l.played, l.total, l.snapshot, l.wait, l.discs = 0, 0, nil, 0, nil
 }
 
 // playlistSource returns the slots of the playlist chest on top of the jukebox at
 // pos, or nil. Chests, trapped chests and copper chests are BDS's vanilla playlist
-// sources; a double chest gives both halves, the lead's first.
+// sources. As in BDS, half of a double chest is not one: only a single chest is.
 func (e *jukeboxEntity) playlistSource(r *world.Region, pos cube.Pos) *Inventory {
 	above := pos.Add(cube.Pos{0, 1, 0})
 	b, ok := r.Block(above, 0)
@@ -51,7 +55,7 @@ func (e *jukeboxEntity) playlistSource(r *world.Region, pos cube.Pos) *Inventory
 		return nil
 	}
 	c := e.s.chestAt(r, above)
-	if c == nil {
+	if c == nil || c.paired {
 		return nil
 	}
 	return c.Inventory(r)
@@ -70,7 +74,9 @@ func (e *jukeboxEntity) isDisc(s ItemStack) bool {
 // the next disc in the chest on top, after the last one taken and wrapping round, is
 // swapped with the jukebox's own (the finished disc goes back into that slot) and
 // starts. With no disc in the chest, a finished disc in the jukebox plays again.
-// After a whole round the jukebox waits 10 seconds, or until the chest changes.
+// After a whole round the players near are told which discs played, and the jukebox
+// waits 10 seconds, or until the chest changes. BDS shows no "now playing" popup for
+// a disc the playlist starts: that is only for streamed discs, which Helix has none of.
 func (e *jukeboxEntity) playlistTick(r *world.Region, pos cube.Pos) {
 	inv := e.playlistSource(r, pos)
 	if inv == nil {
@@ -114,7 +120,9 @@ func (e *jukeboxEntity) playlistTick(r *world.Region, pos cube.Pos) {
 		disc = e.record
 		e.list.has = false
 	default:
+		// Nothing to play: BDS reports the discs played so far as it stops.
 		e.list.has = false
+		e.report(r, pos)
 		e.list.reset()
 		return
 	}
@@ -127,9 +135,10 @@ func (e *jukeboxEntity) playlistTick(r *world.Region, pos cube.Pos) {
 		}
 	}
 	e.insert(r, pos, disc)
-	e.announce()
 	e.list.played++
+	e.list.discs = append(e.list.discs, disc)
 	if e.list.played >= e.list.total {
+		e.report(r, pos)
 		e.list.played, e.list.total = 0, 0
 		e.list.wait = playlistWaitTicks
 		e.list.snapshot = inv.Items()
@@ -149,18 +158,42 @@ func (e *jukeboxEntity) sameAsSnapshot(inv *Inventory) bool {
 	return true
 }
 
-// announce shows "Now playing" to the players hearing the jukebox, as BDS does when a
-// playlist starts a disc.
-func (e *jukeboxEntity) announce() {
-	disc, ok := e.s.discs[e.record.Name]
-	if !ok {
+// report tells the players near the jukebox which discs it played since the last
+// report, as BDS does at the end of a round and when the playlist stops, and forgets
+// them. Each disc is listed with its playback state; Helix streams no music, so it is
+// the state BDS gives when it has no music service. BDS lists a disc by its
+// description in the player's language, falling back to the sound's name; Helix has no
+// translations, so it uses the sound's name.
+func (e *jukeboxEntity) report(r *world.Region, pos cube.Pos) {
+	pk := e.playlistReport()
+	e.list.discs = nil
+	if pk == nil {
 		return
 	}
-	for p := range e.hearing {
-		p.send(&packet.Text{
-			TextType: packet.TextTypeJukeboxPopup, NeedsTranslation: true, Message: nowPlaying,
-			Parameters: []string{"%item.record_" + strings.TrimPrefix(disc.Sound, discSoundPrefix) + ".desc"},
-		})
-		p.flush()
+	centre := blockCenter(pos)
+	reach := float32(e.s.viewDistance*blocksInChunk + jukeboxExtraReach)
+	e.near = r.AppendEntitiesIn(e.near[:0], centre[0]-reach, centre[2]-reach, centre[0]+reach, centre[2]+reach)
+	for _, o := range e.near {
+		if p, ok := o.Owner().(*Player); ok && p.hearsAt(centre) {
+			p.send(pk)
+			p.flush()
+		}
 	}
+	clear(e.near)
+}
+
+// playlistReport is the report of the discs played, or nil when there are none.
+func (e *jukeboxEntity) playlistReport() *packet.ClientboundMusicPlaybackFailure {
+	var pk packet.ClientboundMusicPlaybackFailure
+	for _, s := range e.list.discs {
+		disc, ok := e.s.discs[s.Name]
+		if !ok || len(pk.Failures) >= playlistReportCap {
+			continue
+		}
+		pk.Failures = append(pk.Failures, packet.MusicPlaybackFailure{State: packet.MusicPlaybackStatePending, Description: disc.Sound})
+	}
+	if len(pk.Failures) == 0 {
+		return nil
+	}
+	return &pk
 }

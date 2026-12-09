@@ -5,6 +5,7 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/world"
+	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
 )
 
@@ -162,8 +163,8 @@ func TestJukeboxPlaylist(t *testing.T) {
 			t.Errorf("second: record %q slot2 %q list %+v", e.record.Name, inv.Item(2).Name, e.list)
 			return
 		}
-		if e.list.wait != playlistWaitTicks || e.list.snapshot == nil {
-			t.Errorf("round over but no wait: %+v", e.list)
+		if e.list.wait != playlistWaitTicks || e.list.snapshot == nil || e.list.discs != nil {
+			t.Errorf("round over but no wait or report: %+v", e.list)
 			return
 		}
 		e.finished = true
@@ -185,6 +186,68 @@ func TestJukeboxPlaylist(t *testing.T) {
 		if l := p.s.loadJukebox(e.SaveData(at)); !l.list.has || l.list.position != 5 {
 			t.Errorf("loaded list %+v", l.list)
 			return
+		}
+	})
+}
+
+// The end of a round reports each disc played, at most 28, by its sound's name; half of
+// a double chest is no playlist; with nothing left to play the jukebox reports and stops.
+func TestJukeboxPlaylistReport(t *testing.T) {
+	p, d := machineWorld(t)
+	var err error
+	if p.s.discs, err = loadDiscs(); err != nil {
+		t.Fatal(err)
+	}
+	e := &jukeboxEntity{s: p.s}
+	if e.playlistReport() != nil {
+		t.Error("report with no discs played")
+	}
+	for range 30 {
+		e.list.discs = append(e.list.discs, ItemStack{Name: "minecraft:music_disc_cat", Count: 1})
+	}
+	pk := e.playlistReport()
+	if pk == nil || len(pk.Failures) != playlistReportCap {
+		t.Fatalf("report %+v", pk)
+	}
+	if f := pk.Failures[0]; f.State != packet.MusicPlaybackStatePending || f.Description != "record.cat" {
+		t.Errorf("entry %+v", f)
+	}
+
+	var y int
+	onRegion(d, func(r *world.Region) {
+		y = surface(r, p.s.reg.Blocks.Air(), 3, 3)
+		setNamed(t, p, r, cube.Pos{3, y, 3}, jukeboxBlock, nil)
+		setNamed(t, p, r, cube.Pos{3, y + 1, 3}, "minecraft:chest", nil)
+	})
+	at, top := cube.Pos{3, y, 3}, cube.Pos{3, y + 1, 3}
+	waitRegion(t, d, func(r *world.Region) bool {
+		be, ok := r.BlockEntity(at)
+		if ok {
+			e, ok = be.(*jukeboxEntity)
+		}
+		return ok && p.s.chestAt(r, top) != nil
+	})
+	onRegion(d, func(r *world.Region) {
+		c := p.s.chestAt(r, top)
+		c.Inventory(r).SetItem(0, ItemStack{Name: "minecraft:music_disc_cat", Count: 1})
+		c.paired = true
+		if e.playlistSource(r, at) != nil {
+			t.Error("half of a double chest used as a playlist")
+		}
+		c.paired = false
+		e.playlistTick(r, at)
+		if e.record.Name != "minecraft:music_disc_cat" || len(e.list.discs) != 0 {
+			t.Errorf("single disc round: record %q list %+v", e.record.Name, e.list)
+			return
+		}
+		// The round of one ended; empty the chest and the finished disc replays, a new
+		// round of one that is reported at once.
+		c.Inventory(r).SetItem(0, ItemStack{})
+		e.list.snapshot = nil
+		e.finished = true
+		e.playlistTick(r, at)
+		if e.record.Name != "minecraft:music_disc_cat" || e.finished || len(e.list.discs) != 0 || e.list.wait != playlistWaitTicks {
+			t.Errorf("replay: record %q finished %v list %+v", e.record.Name, e.finished, e.list)
 		}
 	})
 }
