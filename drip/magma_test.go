@@ -2,14 +2,9 @@ package drip
 
 import (
 	"testing"
-	"time"
 
-	"github.com/helix-bedrock/helix/liquid"
-	"github.com/helix-bedrock/helix/registry"
 	"github.com/helix-bedrock/helix/world"
-	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
-	"github.com/helix-bedrock/world/mcdb"
 )
 
 // recordFalls notes what the icicle melting asks of the player side.
@@ -26,42 +21,7 @@ func (f *recordFalls) Break(_ *world.Region, pos cube.Pos, _ uint32) { f.broke =
 // magma and water right above does not; ice melts into water, a snow layer loses a layer
 // and its last layer goes, a hanging icicle tip falls and a root piece stays.
 func TestMagmaMelts(t *testing.T) {
-	s := registry.NewSetup(nil, "minecraft")
-	if err := registry.Vanilla(s); err != nil {
-		t.Fatal(err)
-	}
-	reg, err := s.Freeze()
-	if err != nil {
-		t.Fatal(err)
-	}
-	db, err := mcdb.Config{Blocks: reg.Blocks}.Open(t.TempDir())
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = db.Close() }()
-	rng, _ := mcdb.Overworld.Range()
-	flat, err := world.ParseFlat("", reg.Blocks, reg.Biomes, rng)
-	if err != nil {
-		t.Fatal(err)
-	}
-	falls := &recordFalls{}
-	tk := NewTicker(reg.Blocks, nil, falls, liquid.New(reg.Blocks))
-	conf := world.DefaultConfig()
-	conf.Store, conf.Blocks, conf.Biomes, conf.Generator, conf.Ticker = db, reg.Blocks, reg.Biomes, flat, tk
-	d, err := world.New(conf)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = d.Close() }()
-	v := d.AddViewer(func(packet.Packet) {}, func() {})
-	defer v.Close()
-	v.Move(mcdb.ChunkPos{}, 2)
-	select {
-	case <-v.Ready():
-	case <-time.After(time.Minute):
-		t.Fatal("zone never loaded")
-	}
-	b := reg.Blocks
+	b, tk, falls := testWorld(t)
 	magma, _ := b.Block(nameMagma)
 	ice, _ := b.Block(nameIce)
 	water, _ := b.Block(nameWater)
@@ -81,14 +41,8 @@ func TestMagmaMelts(t *testing.T) {
 	}
 	const y = -59
 	var fail string
-	done := make(chan struct{})
-	d.RunAt(mcdb.ChunkPos{}, func(r *world.Region) {
-		defer close(done)
-		put := func(pos cube.Pos, block uint32) {
-			r.SetBlock(pos, 0, block)
-			r.UpdateNeighbours(pos)
-		}
-		at := func(pos cube.Pos) uint32 { got, _ := r.Block(pos, 0); return got }
+	tk.run(func(r *world.Region) {
+		put, at := putAt(r), blockAt(r)
 		// melt ticks the magma at pos until the block above changes.
 		melt := func(pos cube.Pos) uint32 {
 			before := at(pos.Side(cube.FaceUp))
@@ -149,7 +103,6 @@ func TestMagmaMelts(t *testing.T) {
 			fail = "a hanging icicle tip did not fall"
 		}
 	})
-	<-done
 	if fail != "" {
 		t.Fatal(fail)
 	}

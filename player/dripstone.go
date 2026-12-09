@@ -5,6 +5,7 @@ import (
 	"math"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix/drip"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
@@ -114,31 +115,27 @@ func (s *Host) isStalagmiteTip(block uint32) bool {
 	return hanging == 0 && thickness == "tip"
 }
 
-// dripstoneState is the state a placed pointed dripstone takes: hanging when put against the
-// bottom of a block, standing when put on top of one, and from the side the way the player
-// looks (looking up hangs it); when that way has nothing to hold it, the other way. The
-// thickness stays the item's (tip), as Helix does not work out neighbour states yet. The
-// side rule is assumed, not read from BDS. An icicle (name) also sets attached_bit when the
-// block holding it is not an icicle, matching BDS.
+// dripstoneState is the state a placed pointed dripstone or icicle (name) takes, matching
+// BDS 1.26.70: it hangs when nothing holds it from below, or when something holds it from
+// above and it was put against the bottom of a block; otherwise it stands. Its thickness is
+// worked out as the drip package does (drip.Thickness), asking to merge with an opposite tip
+// unless the player sneaks. An icicle also sets attached_bit when the block holding it is not
+// an icicle.
 func dripstoneState(pl *Placement, name string) (uint32, bool) {
 	p := pl.Player
 	r := p.entity.Region()
 	if r == nil {
 		return pl.Block, true
 	}
-	hang := cube.Face(pl.Face) == cube.FaceDown
-	if f := cube.Face(pl.Face); f != cube.FaceDown && f != cube.FaceUp {
-		hang = p.entity.Rotation().Pitch < 0
-	}
-	if !p.s.dripstoneHeld(r, pl.Pos, hang, name) && p.s.dripstoneHeld(r, pl.Pos, !hang, name) {
-		hang = !hang
-	}
+	above := p.s.dripstoneHeld(r, pl.Pos, true, name)
+	hang := !p.s.dripstoneHeld(r, pl.Pos, false, name) || above && cube.Face(pl.Face) == cube.FaceDown
 	blocks := p.s.reg.Blocks
 	states := maps.Clone(blocks.States(pl.Block))
 	states["hanging"] = uint8(0)
 	if hang {
 		states["hanging"] = uint8(1)
 	}
+	states["dripstone_thickness"] = drip.Thickness(r, blocks, pl.Pos, name, hang, !p.Sneaking())
 	if name == nameIcicle {
 		holder := pl.Pos.Side(cube.FaceDown)
 		if hang {

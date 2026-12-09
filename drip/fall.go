@@ -61,13 +61,17 @@ func hangingLike(a, b kind) bool { return isHanging(b) && sameBlock(a, b) }
 // standingLike reports whether b is a stalagmite piece of the same block as a.
 func standingLike(a, b kind) bool { return isSpeleothem(b) && !isHanging(b) && sameBlock(a, b) }
 
-// NeighbourChanged is neighborChanged: a dripstone whose block above or below changed and
-// that cannot stay asks for its tick; a stalactite asks it for every piece, tip first, so the
+// NeighbourChanged is neighborChanged: a dripstone whose block above or below changed works
+// out its thickness again when it can stay (thickness.go) and otherwise asks for its tick; a stalactite asks it for every piece, tip first, so the
 // tip falls with the pieces above it still in place.
 func (t *Ticker) NeighbourChanged(r *world.Region, pos, from cube.Pos, block uint32, layer uint8) {
 	if layer == 0 && t.falls != nil && isSpeleothem(t.kindOfID(block)) &&
-		(from == pos.Side(cube.FaceUp) || from == pos.Side(cube.FaceDown)) && !t.survives(r, pos, t.kindOfID(block)) {
-		t.askFall(r, pos, block, t.kindOfID(block))
+		(from == pos.Side(cube.FaceUp) || from == pos.Side(cube.FaceDown)) {
+		if t.survives(r, pos, t.kindOfID(block)) {
+			t.rethicken(r, pos, block)
+		} else {
+			t.askFall(r, pos, block, t.kindOfID(block))
+		}
 	}
 	if layer == 0 && int(block) < len(t.heat) && t.heat[block] == heatMagma {
 		t.magmaNeighbour(r, pos, from, block)
@@ -104,9 +108,8 @@ func (t *Ticker) fallTip(r *world.Region, pos cube.Pos) (cube.Pos, bool) {
 }
 
 // lowestHanging follows a stalactite down from pos to its lowest piece, within n blocks. BDS
-// finds the piece whose thickness is tip; Helix places pointed dripstone without working out
-// its thickness, so every placed piece says tip and the lowest piece is taken instead, which
-// is the tip for one with the right states.
+// finds the piece whose thickness is tip, which is the lowest piece unless it ends in a merge
+// (or holds pieces from before thickness was worked out).
 func (t *Ticker) lowestHanging(r *world.Region, pos cube.Pos, n int) (cube.Pos, bool) {
 	k := t.kind(r, pos)
 	if !isHanging(k) {
