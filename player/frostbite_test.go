@@ -105,3 +105,36 @@ func TestRangedFrostbiteHoldsIceBall(t *testing.T) {
 		}
 	})
 }
+
+// TestRangedFrostbiteSpawnOrder checks BDS's order for a fresh ranged frostbite: its spawn event
+// runs before its equipment table is rolled, so switch_to_ranged (which needs the ice ball in
+// hand) fails and it starts in neither ranged nor melee mode, holding the ice ball, with the
+// mode switcher to pick a mode once it has a target.
+func TestRangedFrostbiteSpawnOrder(t *testing.T) {
+	p, d, y := cartWorld(t, "minecraft:stone", nil)
+	p.s.setUpMobs()
+	var err error
+	if p.s.entityLoot, err = loot.NewEntityTables(); err != nil {
+		t.Fatal(err)
+	}
+	o, ok := p.s.SpawnMobEvent(d, "minecraft:frostbite", mgl32.Vec3{8.5, float32(y) + 1, 8.5}, 0, "minecraft:as_ranged_adult")
+	if !ok {
+		t.Skip("no frostbite definition")
+	}
+	waitRegion(t, d, func(*world.Region) bool {
+		return o.entity != nil && o.m.Equipment(mob.EquipMainhand).Name == nameIceBall
+	})
+	onRegion(d, func(*world.Region) {
+		groups := savedGroups(o)
+		for _, g := range []string{"minecraft:ranged_mode", "minecraft:melee_mode"} {
+			for _, s := range groups {
+				if s == "+"+g {
+					t.Errorf("fresh ranged frostbite has %s: %v", g, groups)
+				}
+			}
+		}
+		if !slices.Contains(groups, "+minecraft:mode_switcher") {
+			t.Errorf("no mode switcher: %v", groups)
+		}
+	})
+}
