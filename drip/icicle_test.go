@@ -4,6 +4,8 @@ import (
 	"testing"
 
 	"github.com/helix-bedrock/helix/registry"
+	"github.com/helix-bedrock/helix/world"
+	"github.com/helix-bedrock/world/cube"
 )
 
 func TestIcicleMelt(t *testing.T) {
@@ -66,5 +68,64 @@ func TestIcicleKindOf(t *testing.T) {
 				t.Errorf("%v attached %d: kind %d attached %v", k, a, tk.kinds[id], tk.attached[id])
 			}
 		}
+	}
+}
+
+// TestIcicleGrows checks an icicle growing in the dark, as BDS 1.26.70: only under packed
+// ice, a new tip at a time up to five pieces, the pieces above updating their thickness, and
+// a merge with a standing tip right under it.
+func TestIcicleGrows(t *testing.T) {
+	b, tk, _ := testWorld(t)
+	packed, _ := b.Block(namePackedIce)
+	stone, _ := b.Block("minecraft:stone")
+	icicle := func(hanging, attached uint8, th string) uint32 {
+		id, ok := b.StateID(nameIcicle, map[string]any{stateHanging: hanging, stateThickness: th, stateAttached: attached})
+		if !ok {
+			t.Fatal("no icicle state")
+		}
+		return id
+	}
+	dripTip, _ := b.StateID(nameDripstone, map[string]any{stateHanging: uint8(0), stateThickness: thicknessTip})
+	var fail []string
+	tk.run(func(r *world.Region) {
+		put, at := putAt(r), blockAt(r)
+		want := func(pos cube.Pos, block uint32, what string) {
+			if at(pos) != block {
+				fail = append(fail, what+" at "+pos.String()+": "+b.Name(at(pos)))
+			}
+		}
+		grow := func(top cube.Pos, n int) {
+			for range n {
+				tk.growIcicle(r, top, tk.kindOfID(at(top)))
+			}
+		}
+
+		top := cube.Pos{2, -51, 2}
+		put(top.Side(cube.FaceUp), packed)
+		put(top, icicle(1, 1, thicknessTip))
+		grow(top, 10)
+		want(top, icicle(1, 1, thicknessBase), "root base")
+		want(cube.Pos{2, -52, 2}, icicle(1, 0, thicknessMiddle), "middle")
+		want(cube.Pos{2, -53, 2}, icicle(1, 0, thicknessMiddle), "middle")
+		want(cube.Pos{2, -54, 2}, icicle(1, 0, thicknessFrustum), "frustum")
+		want(cube.Pos{2, -55, 2}, icicle(1, 0, thicknessTip), "tip")
+		want(cube.Pos{2, -56, 2}, b.Air(), "air past five pieces")
+
+		top = cube.Pos{5, -51, 5}
+		put(top.Side(cube.FaceUp), stone)
+		put(top, icicle(1, 1, thicknessTip))
+		grow(top, 3)
+		want(top.Side(cube.FaceDown), b.Air(), "growth under stone")
+
+		top = cube.Pos{8, -51, 8}
+		put(top.Side(cube.FaceUp), packed)
+		put(top, icicle(1, 1, thicknessTip))
+		put(top.Side(cube.FaceDown), dripTip)
+		grow(top, 1)
+		want(top, icicle(1, 1, thicknessMerge), "hanging merge")
+		want(top.Side(cube.FaceDown), icicle(0, 1, thicknessMerge), "standing merge")
+	})
+	for _, f := range fail {
+		t.Error(f)
 	}
 }
