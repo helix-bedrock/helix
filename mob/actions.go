@@ -267,6 +267,10 @@ func SpawnInit(method, event string) (definition.InitMethod, string, bool) {
 // CanSit implements behavior.Mob: the mob has minecraft:sittable.
 func (m *Mob) CanSit() bool { return m.states != nil && m.states.Sittable != nil }
 
+// CanStandOnBrittleIce reports minecraft:can_stand_on_brittle_ice: the mob does not crack
+// brittle ice it stands on.
+func (m *Mob) CanStandOnBrittleIce() bool { return m.states != nil && m.states.CanStandOnBrittleIce }
+
 // SetHijackable implements behavior.Mob: CanBeHijackedByPassengerComponent on or off.
 func (m *Mob) SetHijackable(on bool) { m.hijackable = on }
 

@@ -211,6 +211,7 @@ func (p *Player) tickBurning() {
 	p.s.standOnDripleaf(r, lo)
 	if p.entity.OnGround() && p.gameMode != GameModeSpectator {
 		p.s.standOnEggs(r, p.feet(), playerVolume, "minecraft:player", p.abilities.Flag(AbilityMine))
+		p.s.standOnBrittleIce(r, p.feet(), p.vehicle != nil, false)
 	}
 }
 

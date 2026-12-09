@@ -312,10 +312,10 @@ func (l *Liquids) pop(r *world.Region, pos cube.Pos, block uint32) {
 	}
 }
 
-// solidifyAround checks lava at pos against its neighbours to the south,
+// solidifyAround checks a liquid at pos against its neighbours to the south,
 // north, east, west and above, in BDS's order.
 func (l *Liquids) solidifyAround(r *world.Region, pos cube.Pos, k Kind) {
-	if k != Lava {
+	if k != Lava && (k != Water || l.brittleIce == noBlock) {
 		return
 	}
 	for _, d := range [5]cube.Face{cube.FaceSouth, cube.FaceNorth, cube.FaceEast, cube.FaceWest, cube.FaceUp} {
@@ -345,11 +345,25 @@ func (l *Liquids) solidify(r *world.Region, pos, from cube.Pos) {
 
 // solidifyOnce turns lava on layer 0 at pos into obsidian (a source) or
 // cobblestone when water is beside or above it at from, and into basalt
-// when from is blue ice and soul soil is under it.
+// when from is blue ice and soul soil is under it. Water on layer 0 at pos,
+// any depth, turns into brittle ice when from is blue ice beside it (not
+// above), with no fizz, matching BDS 1.26.70.
 func (l *Liquids) solidifyOnce(r *world.Region, pos, from cube.Pos) {
 	b, ok := r.Block(pos, 0)
 	i, isLiq := l.at(b)
-	if !ok || !isLiq || i.kind != Lava || from[1] < pos[1] {
+	if !ok || !isLiq || from[1] < pos[1] {
+		return
+	}
+	if i.kind == Water {
+		if f, _ := r.Block(from, 0); from[1] != pos[1] || f != l.blueIce || l.blueIce == noBlock || l.brittleIce == noBlock {
+			return
+		}
+		if l.allowed(r, Change{Kind: Form, Pos: pos, Block: l.brittleIce, From: from}) {
+			l.set(r, pos, 0, l.brittleIce)
+		}
+		return
+	}
+	if i.kind != Lava {
 		return
 	}
 	to := noBlock

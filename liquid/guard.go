@@ -14,7 +14,8 @@ const (
 	// FlowInto is a liquid flowing from From into Pos.
 	FlowInto ChangeKind = iota
 	// Form is lava meeting water (or blue ice) and turning to stone, cobblestone, obsidian or
-	// basalt; From is the water, the blue ice, or the lava flowing down into water.
+	// basalt, or water beside blue ice turning to brittle ice; From is the water, the blue
+	// ice, or the lava flowing down into water.
 	Form
 )
 

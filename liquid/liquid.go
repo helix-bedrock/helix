@@ -79,8 +79,8 @@ type Liquids struct {
 	liq    [kindCount]liquid
 	// UltraWarm is set for an ultra-warm dimension (the nether): lava
 	// spreads further and faster there.
-	UltraWarm                                          bool
-	stone, cobble, obsidian, basalt, blueIce, soulSoil uint32
+	UltraWarm                                                      bool
+	stone, cobble, obsidian, basalt, blueIce, soulSoil, brittleIce uint32
 	// drops throws out the drops of a block a liquid pops; nil for none.
 	drops DropFunc
 	// guard allows or refuses the changes liquids make on their own.
@@ -148,6 +148,7 @@ func New(blocks *registry.Blocks) *Liquids {
 	l.basalt = l.named("minecraft:basalt")
 	l.blueIce = l.named("minecraft:blue_ice")
 	l.soulSoil = l.named("minecraft:soul_soil")
+	l.brittleIce = l.named("minecraft:brittle_ice")
 	return l
 }
 

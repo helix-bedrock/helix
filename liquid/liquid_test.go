@@ -85,3 +85,69 @@ func TestWaterSpreads(t *testing.T) {
 		time.Sleep(100 * time.Millisecond)
 	}
 }
+
+// TestWaterBesideBlueIce puts water beside blue ice, which turns it into brittle ice, and
+// water under blue ice, which stays water.
+func TestWaterBesideBlueIce(t *testing.T) {
+	s := registry.NewSetup(nil, "minecraft")
+	if err := registry.Vanilla(s); err != nil {
+		t.Fatal(err)
+	}
+	reg, err := s.Freeze()
+	if err != nil {
+		t.Fatal(err)
+	}
+	blue, ok1 := reg.Blocks.Block("minecraft:blue_ice")
+	brittle, ok2 := reg.Blocks.Block("minecraft:brittle_ice")
+	if !ok1 || !ok2 {
+		t.Skip("no blue or brittle ice")
+	}
+	db, err := mcdb.Config{Blocks: reg.Blocks}.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = db.Close() }()
+	r, _ := mcdb.Overworld.Range()
+	flat, err := world.ParseFlat("", reg.Blocks, reg.Biomes, r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	liq := liquid.New(reg.Blocks)
+	conf := world.DefaultConfig()
+	conf.Store, conf.Blocks, conf.Biomes, conf.Generator, conf.Ticker = db, reg.Blocks, reg.Biomes, flat, liq
+	d, err := world.New(conf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = d.Close() }()
+	v := d.AddViewer(func(packet.Packet) {}, func() {})
+	defer v.Close()
+	v.Move(mcdb.ChunkPos{}, 2)
+	select {
+	case <-v.Ready():
+	case <-time.After(time.Minute):
+		t.Fatal("zone never loaded")
+	}
+	water, _ := liq.Block(liquid.Water, 3)
+	beside, under := cube.Pos{8, -60, 8}, cube.Pos{4, -60, 4}
+	var fail string
+	done := make(chan struct{})
+	d.RunAt(mcdb.ChunkPos{}, func(r *world.Region) {
+		defer close(done)
+		r.SetBlock(beside.Side(cube.FaceEast), 0, blue)
+		r.SetBlock(under.Side(cube.FaceUp), 0, blue)
+		for _, p := range []cube.Pos{beside, under} {
+			r.SetBlock(p, 0, water)
+			liq.Placed(r, p, water, 0)
+		}
+		if b, _ := r.Block(beside, 0); b != brittle {
+			fail = "water beside blue ice did not turn into brittle ice"
+		} else if b, _ := r.Block(under, 0); b != water {
+			fail = "water under blue ice changed"
+		}
+	})
+	<-done
+	if fail != "" {
+		t.Fatal(fail)
+	}
+}
