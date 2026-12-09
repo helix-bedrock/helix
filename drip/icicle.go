@@ -11,7 +11,7 @@ import (
 // the ceiling or floor) never melts; another hanging piece falls, hurting nothing, and
 // another standing piece breaks with its drops. Biome, weather and sky light play no
 // part. In the dark an icicle grows instead; that growth is not built yet (see the
-// research note icicle-1.26.70).
+// research note icicle-1.26.70). Magma melts an icicle on it the same way (magma.go).
 const meltLight = 5
 
 // icicleMelt is what a random tick does to an icicle.
@@ -45,7 +45,16 @@ func (t *Ticker) tickIcicle(r *world.Region, pos cube.Pos, block uint32) {
 	}
 	k := t.kindOfID(block)
 	ultraWarm := r.Dimension().ID() == mcdb.Nether
-	switch icicleMeltOf(r.BlockLight(pos), ultraWarm, t.attached[block], isHanging(k)) {
+	t.meltIcicle(r, pos, block, icicleMeltOf(r.BlockLight(pos), ultraWarm, t.attached[block], isHanging(k)))
+}
+
+// meltIcicle does what icicleMeltOf decided: a hanging piece falls, hurting nothing, a
+// standing one breaks with its drops.
+func (t *Ticker) meltIcicle(r *world.Region, pos cube.Pos, block uint32, m icicleMelt) {
+	if t.falls == nil {
+		return
+	}
+	switch m {
 	case icicleFalls:
 		t.falls.FallStalactite(r, pos, block, 0)
 	case icicleBreaks:

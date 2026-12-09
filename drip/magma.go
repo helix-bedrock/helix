@@ -1,0 +1,166 @@
+package drip
+
+import (
+	"maps"
+	"math/rand/v2"
+
+	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix/registry"
+	"github.com/helix-bedrock/helix/world"
+	"github.com/helix-bedrock/protocol/packet"
+	"github.com/helix-bedrock/world/cube"
+	"github.com/helix-bedrock/world/mcdb"
+)
+
+// Magma melting what sits on it, matching BDS 1.26.70:
+//
+//   - A magma block whose neighbour (any side) changes to water, flowing water, ice, an
+//     icicle or a snow layer queues its tick in 160 to 319 ticks, unless one is waiting.
+//     Water changing right above it is the bubble column's business instead (not built).
+//   - The tick, one time in eight, melts the block right above it: an icicle as its random
+//     tick melts one in the light (the root piece stays), ice into water (in the Nether into
+//     air, with the fizz sound and the water evaporating event), a snow layer one layer
+//     lower (the last layer gives way to what it covered). Then it queues the next tick the
+//     same way. When the roll fails, or nothing above melts, no tick follows.
+//
+// Lava and other heat sources do not melt icicles.
+const (
+	nameMagma        = "minecraft:magma"
+	nameIce          = "minecraft:ice"
+	nameFlowingWater = "minecraft:flowing_water"
+	nameSnowLayer    = "minecraft:snow_layer"
+	stateHeight      = "height"
+
+	// magmaDelay and magmaSpread give the magma's tick delay: magmaDelay plus a random
+	// number below magmaSpread.
+	magmaDelay  = 160
+	magmaSpread = 160
+	// magmaOdds is the one-in-n chance a magma tick melts anything.
+	magmaOdds = 8
+	// materialWater is BDS's water MaterialType.
+	materialWater = 5
+)
+
+// heat is what the magma melting reads of a block state.
+type heat uint8
+
+const (
+	heatNone heat = iota
+	heatMagma
+	// heatWater is water or flowing water: it only wakes the magma.
+	heatWater
+	heatIce
+	heatSnow
+	heatIcicle
+)
+
+// heatOf reads one state.
+func heatOf(blocks *registry.Blocks, id uint32) heat {
+	switch blocks.Name(id) {
+	case nameMagma:
+		return heatMagma
+	case nameWater, nameFlowingWater:
+		return heatWater
+	case nameIce:
+		return heatIce
+	case nameSnowLayer:
+		return heatSnow
+	case nameIcicle:
+		return heatIcicle
+	}
+	return heatNone
+}
+
+// heatAt is the heat kind of the block at pos on layer 0.
+func (t *Ticker) heatAt(r *world.Region, pos cube.Pos) (heat, uint32) {
+	b, ok := r.Block(pos, 0)
+	if !ok || int(b) >= len(t.heat) {
+		return heatNone, 0
+	}
+	return t.heat[b], b
+}
+
+// magmaNeighbour is magma's neighborChanged: a neighbour that may melt, or water, wakes it.
+// Water right above is the bubble column's, so it does not.
+func (t *Ticker) magmaNeighbour(r *world.Region, pos, from cube.Pos, block uint32) {
+	h, nb := t.heatAt(r, from)
+	if from == pos.Side(cube.FaceUp) && t.blocks.Properties(nb).Material == materialWater {
+		return
+	}
+	if h == heatNone || h == heatMagma {
+		return
+	}
+	t.queueMagma(r, pos, block)
+}
+
+// queueMagma queues the magma's tick unless one is already waiting.
+func (t *Ticker) queueMagma(r *world.Region, pos cube.Pos, block uint32) {
+	if r.HasScheduledTick(pos, block) {
+		return
+	}
+	r.ScheduleTick(pos, block, magmaDelay+rand.Int32N(magmaSpread), 0) //nolint:gosec // gameplay delay, not a secret
+}
+
+// tickMagma is magma's queued tick: by chance it melts the block above and queues again.
+func (t *Ticker) tickMagma(r *world.Region, pos cube.Pos, block uint32) {
+	if rand.IntN(magmaOdds) != 0 { //nolint:gosec // gameplay chance, not a secret
+		return
+	}
+	above := pos.Side(cube.FaceUp)
+	h, b := t.heatAt(r, above)
+	switch h {
+	case heatIcicle:
+		t.meltIcicle(r, above, b, icicleMeltOf(meltLight, false, t.attached[b], isHanging(t.kindOfID(b))))
+	case heatIce:
+		t.meltIce(r, above, b)
+	case heatSnow:
+		t.thinSnow(r, above, b)
+	default:
+		return
+	}
+	t.queueMagma(r, pos, block)
+}
+
+// meltIce turns ice into water, or in the Nether into air with the fizz.
+func (t *Ticker) meltIce(r *world.Region, pos cube.Pos, block uint32) {
+	into, ok := t.blocks.Block(nameWater)
+	if r.Dimension().ID() == mcdb.Nether {
+		into, ok = t.air, true
+		r.Broadcast(pos, &packet.LevelSoundEvent{
+			SoundType: packet.SoundEventFizz, ExtraData: -1,
+			Position: mgl32.Vec3{float32(pos[0]) + 0.5, float32(pos[1]) + 0.5, float32(pos[2]) + 0.5},
+		}, nil)
+		r.Broadcast(pos, &packet.LevelEvent{
+			EventType: packet.LevelEventParticlesEvaporateWater, EventData: int32(t.blocks.Hash(block)), //nolint:gosec // hashes are sent as int32
+			Position: mgl32.Vec3{float32(pos[0]), float32(pos[1]), float32(pos[2])},
+		}, nil)
+	}
+	if ok && r.SetBlock(pos, 0, into) {
+		r.UpdateNeighbours(pos)
+	}
+}
+
+// thinSnow takes a layer off a snow layer; the last one gives way to the block it covered
+// (the extra layer), or air.
+func (t *Ticker) thinSnow(r *world.Region, pos cube.Pos, block uint32) {
+	states := maps.Clone(t.blocks.States(block))
+	height, _ := states[stateHeight].(int32)
+	var into uint32
+	if height > 0 {
+		states[stateHeight] = height - 1
+		id, ok := t.blocks.StateID(nameSnowLayer, states)
+		if !ok {
+			return
+		}
+		into = id
+	} else {
+		into = t.air
+		if extra, ok := r.Block(pos, 1); ok && extra != t.air {
+			into = extra
+			r.SetBlock(pos, 1, t.air)
+		}
+	}
+	if r.SetBlock(pos, 0, into) {
+		r.UpdateNeighbours(pos)
+	}
+}

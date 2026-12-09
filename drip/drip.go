@@ -82,7 +82,10 @@ type Ticker struct {
 	air   uint32
 	kinds []kind
 	// attached marks icicle states with attached_bit set.
-	attached  []bool
+	attached []bool
+	// heat is what magma melting reads of each state.
+	heat      []heat
+	blocks    *registry.Blocks
 	cauldrons Cauldrons
 	falls     Falls
 }
@@ -90,9 +93,11 @@ type Ticker struct {
 // NewTicker returns a Ticker that hands everything else to next.
 func NewTicker(blocks *registry.Blocks, cauldrons Cauldrons, falls Falls, next world.BlockTicker) *Ticker {
 	t := &Ticker{BlockTicker: next, air: blocks.Air(), cauldrons: cauldrons, falls: falls,
-		kinds: make([]kind, blocks.Count()), attached: make([]bool, blocks.Count())}
+		kinds: make([]kind, blocks.Count()), attached: make([]bool, blocks.Count()),
+		heat: make([]heat, blocks.Count()), blocks: blocks}
 	for id := range uint32(blocks.Count()) { //nolint:gosec // block counts fit
 		t.kinds[id] = kindOf(blocks, id)
+		t.heat[id] = heatOf(blocks, id)
 		if t.kinds[id] >= kindIcicleHanging {
 			a, _ := blocks.States(id)[stateAttached].(uint8)
 			t.attached[id] = a != 0
@@ -270,6 +275,10 @@ func (t *Ticker) cauldronBelow(r *world.Region, tip cube.Pos, lava bool) (cube.P
 // through air, with a source above its base, fills the cauldron if it takes the fluid. A
 // pointed dripstone's own tick is in fall.go.
 func (t *Ticker) QueuedTick(r *world.Region, pos cube.Pos, block uint32) {
+	if int(block) < len(t.heat) && t.heat[block] == heatMagma {
+		t.tickMagma(r, pos, block)
+		return
+	}
 	if int(block) < len(t.kinds) && isSpeleothem(t.kinds[block]) {
 		t.tickDripstone(r, pos, block)
 		return

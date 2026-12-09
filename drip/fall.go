@@ -69,6 +69,9 @@ func (t *Ticker) NeighbourChanged(r *world.Region, pos, from cube.Pos, block uin
 		(from == pos.Side(cube.FaceUp) || from == pos.Side(cube.FaceDown)) && !t.survives(r, pos, t.kindOfID(block)) {
 		t.askFall(r, pos, block, t.kindOfID(block))
 	}
+	if layer == 0 && int(block) < len(t.heat) && t.heat[block] == heatMagma {
+		t.magmaNeighbour(r, pos, from, block)
+	}
 	if t.BlockTicker != nil {
 		t.BlockTicker.NeighbourChanged(r, pos, from, block, layer)
 	}
