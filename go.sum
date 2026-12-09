@@ -22,6 +22,8 @@ github.com/helix-bedrock/entity v0.0.0-20261209162308-0346cab05574 h1:aHwJ3zt65p
 github.com/helix-bedrock/entity v0.0.0-20261209162308-0346cab05574/go.mod h1:lbDQh63KPJh4pDDjkMKYAvGDv+99UVp9eACK1EQayxg=
 github.com/helix-bedrock/helix-data v0.0.0-20261209181230-6c9578395c0c h1:Mfv2iEdNd4S6wHlMDYbk3Tp9dnr2yuDp0wPQ/zxLY/4=
 github.com/helix-bedrock/helix-data v0.0.0-20261209181230-6c9578395c0c/go.mod h1:o4sa0SfKYv7oW2pBxd9nA3E10OCU/ZD5EQpV8ipH+kY=
+github.com/helix-bedrock/helix-data v0.0.0-20261209201338-0b8e8732ea6d h1:ovv9/YGYNKWZnYINi02WxOV6gCiAzC1va/zmWHp2zh4=
+github.com/helix-bedrock/helix-data v0.0.0-20261209201338-0b8e8732ea6d/go.mod h1:o4sa0SfKYv7oW2pBxd9nA3E10OCU/ZD5EQpV8ipH+kY=
 github.com/helix-bedrock/nethernet v0.0.0-20261205175001-b6f1fcd9e047 h1:2Co9jYRyKpEvE2M4/VDuApW9d6e8tIJN+eSVA/ILYWU=
 github.com/helix-bedrock/nethernet v0.0.0-20261205175001-b6f1fcd9e047/go.mod h1:J327ERGDLacc6afyvQ59yQ8QHnlTOR1zK7lRa8fvtb0=
 github.com/helix-bedrock/protocol v0.0.0-20261209024142-643f1cc6d024 h1:td4C0eUzAZHrrYlsBoWNpERjtdeJeykVuyhMLDpQy0A=
@@ -40,6 +42,8 @@ github.com/helix-bedrock/worldgen v0.0.0-20261209184245-9f312345d217 h1:cUZ3aO+F
 github.com/helix-bedrock/worldgen v0.0.0-20261209184245-9f312345d217/go.mod h1:qI4i1LXDioO+PTfOTXHpaOFnobYR8hN8mNFvPpLEB4U=
 github.com/helix-bedrock/worldgen v0.0.0-20261209190410-50632f31710d h1:ZiNkSuCLQe61JKWCPWzY1qjCl0Tf61h6FPthMEiYpS4=
 github.com/helix-bedrock/worldgen v0.0.0-20261209190410-50632f31710d/go.mod h1:qI4i1LXDioO+PTfOTXHpaOFnobYR8hN8mNFvPpLEB4U=
+github.com/helix-bedrock/worldgen v0.0.0-20261209201431-dbedabf059cd h1:kV0zp9VzDTLzVL3+75A7W4uxMadvqBGSCbcUlC43svk=
+github.com/helix-bedrock/worldgen v0.0.0-20261209201431-dbedabf059cd/go.mod h1:UV769SX/CPKT8MKX70ledg+qedcNI69QYvOWuOKV4Ks=
 github.com/klauspost/compress v1.20.3 h1:zWNoFqq/lSuYQRim3dUXlXeA0IqwuZGicdG5ZTfY5j4=
 github.com/klauspost/compress v1.20.3/go.mod h1:LUdAzn7YLVvxLpc7y3V1m40wESHTgc1422pwwBSKYuI=
 github.com/nxadm/tail v1.4.8 h1:nPr65rt6Y5JFSKQO7qToXr7pePgD6Gwiw05lkbyAQTE=
