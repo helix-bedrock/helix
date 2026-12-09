@@ -1,7 +1,7 @@
 # What Helix does
 
-Status as of 2026-11-09. Helix was **restarted from scratch with its own architecture.** Everything
-is written from BDS 1.26.60's code, so it should behave as vanilla does; the marks say how far each
+Status as of 2026-12-09. Helix follows **Minecraft 1.26.70** (protocol 2259). Helix was **restarted
+from scratch with its own architecture.** Everything is written from BDS 1.26.60's and 1.26.70's code, so it should behave as vanilla does; the marks say how far each
 part has been checked.
 
 | Mark | Means |

@@ -7,7 +7,7 @@
   BDS, but better: the same mechanics, with access to everything from the lowest level to the highest
 </p>
 
-[![Minecraft](https://img.shields.io/badge/minecraft-v1.26.60_(Bedrock)-black)](https://feedback.minecraft.net/hc/en-us/sections/360001186971-Release-Changelogs)
+[![Minecraft](https://img.shields.io/badge/minecraft-v1.26.70_(Bedrock)-black)](https://feedback.minecraft.net/hc/en-us/sections/360001186971-Release-Changelogs)
 [![Go](https://img.shields.io/badge/go-1.26-00ADD8?logo=go&logoColor=white)](https://go.dev/)
 [![License](https://img.shields.io/badge/license-noncommercial-orange)](LICENSE)
 [![Status](https://img.shields.io/badge/status-in_development-orange)](https://helixbedrock.com/progress/)
@@ -18,7 +18,8 @@
 
 ## How it is checked
 
-Behaviour comes from the decompiled Bedrock Dedicated Server (BDS) 1.26.60, compared with other
+Helix follows Minecraft 1.26.70 (protocol 2259). Behaviour comes from the decompiled Bedrock
+Dedicated Server (BDS), 1.26.60 and 1.26.70, compared with other
 servers (PocketMine-MP, PowerNukkitX, Allay) and checked against BDS itself: the packets a player is
 sent, the world files BDS writes and what happens in game. The decompiled code is **not** in this
 repo; it was only used to read how the game works.
@@ -51,7 +52,7 @@ commands while real ones are built: `/gamemode`, `/damageitem` (wear the held it
 ## Features
 
 - **Same as vanilla:** the login, the registry packets, the world format and the game rules follow
-  BDS 1.26.60.
+  BDS 1.26.70 (most systems were written from 1.26.60 and checked against 1.26.70's data).
 - **Everything replaceable:** registry entries and packet handlers can be added, replaced or wrapped
   by plugins, also while running.
 - **Data-driven:** blocks, items, biomes, entities, creative items and recipes are loaded from

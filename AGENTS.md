@@ -76,7 +76,7 @@ players (replaces `play.go`).
 
 ## Invariants: do not break these
 
-1. Vanilla behaviour is one-to-one with BDS 1.26.60 (redstone included,
+1. Vanilla behaviour is one-to-one with BDS 1.26.70 (redstone included,
    required). Extra checks beyond BDS are allowed only when they never refuse
    what BDS accepts, and are documented as such.
 2. Every login refusal uses BDS's disconnect reason for that case.
