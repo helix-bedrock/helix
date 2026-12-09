@@ -425,7 +425,7 @@ func vanillaBreakFinish(p *Player, pos cube.Pos) bool {
 	if left, ok := p.eggBroken(r, pos, b.Block); ok && becomes == p.s.reg.Blocks.Air() {
 		becomes = left
 	}
-	if left, ok := p.frostedIceLeft(r, pos, b.Block); ok && becomes == p.s.reg.Blocks.Air() {
+	if left, ok := p.iceLeft(r, pos, b.Block); ok && becomes == p.s.reg.Blocks.Air() {
 		becomes = left
 	}
 	if !r.SetBlock(pos, 0, becomes) {

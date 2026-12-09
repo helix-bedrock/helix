@@ -27,6 +27,7 @@ import (
 
 const (
 	nameFrostedIce = frostedice.Name
+	nameIce        = "minecraft:ice"
 	// frostWalkMaxRadius is the largest radius, whatever the level.
 	frostWalkMaxRadius = 16
 	// frostWalkBaseRadius is added to the level.
@@ -139,13 +140,13 @@ func (s *Host) CrackFrostedIce(r *world.Region, pos cube.Pos, block uint32) {
 	s.crackIce(r, pos, block, age, true, nameFrostedIce, water)
 }
 
-// frostedIceLeft is frosted ice's playerWillDestroy, matching BDS 1.26.70: a player who is
-// not in creative mining it, without Silk Touch (Silk Touch on an enchanted book does not
+// iceLeft is plain and frosted ice's shared playerWillDestroy, matching BDS 1.26.70: a player
+// who is not in creative mining it, without Silk Touch (Silk Touch on an enchanted book does not
 // count), outside the Nether, leaves water when the block under it is liquid or blocks
 // motion. ok is false when it leaves the usual air.
-func (p *Player) frostedIceLeft(r *world.Region, pos cube.Pos, block uint32) (water uint32, ok bool) {
+func (p *Player) iceLeft(r *world.Region, pos cube.Pos, block uint32) (water uint32, ok bool) {
 	blocks := p.s.reg.Blocks
-	if blocks.Name(block) != nameFrostedIce || p.creative() {
+	if name := blocks.Name(block); name != nameFrostedIce && name != nameIce || p.creative() {
 		return 0, false
 	}
 	if held := p.inventory.main[p.inventory.held]; held.Name != nameEnchBook && hasEnchant(held, enchantSilkTouch) {

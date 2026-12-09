@@ -178,13 +178,19 @@ func TestFrostWalkSkipsSpectator(t *testing.T) {
 // TestFrostedIceMinedLeavesWater checks what mined frosted ice leaves: water over a block
 // that blocks motion, air over air, air with Silk Touch (but water when the Silk Touch is
 // on an enchanted book), and air in creative.
-func TestFrostedIceMinedLeavesWater(t *testing.T) {
+func TestIceMinedLeavesWater(t *testing.T) {
+	for _, name := range []string{nameFrostedIce, nameIce} {
+		t.Run(name, func(t *testing.T) { testIceMinedLeavesWater(t, name) })
+	}
+}
+
+func testIceMinedLeavesWater(t *testing.T, name string) {
 	p, d, y := cartWorld(t, "minecraft:stone", nil)
 	blocks := p.s.reg.Blocks
-	ice, ok := blocks.Block(nameFrostedIce)
+	ice, ok := blocks.Block(name)
 	water, ok2 := blocks.Block(nameWater)
 	if !ok || !ok2 {
-		t.Skip("no frosted ice or water")
+		t.Skip("no ice or water")
 	}
 	onStone, overAir := cube.Pos{10, y + 1, 4}, cube.Pos{10, y + 3, 6}
 	silk := stack("minecraft:diamond_pickaxe", 0, EnchantLevel{ID: enchantSilkTouch, Level: 1})
@@ -211,7 +217,7 @@ func TestFrostedIceMinedLeavesWater(t *testing.T) {
 		var left bool
 		onRegion(d, func(r *world.Region) {
 			r.SetBlock(c.pos, 0, ice)
-			got, left = p.frostedIceLeft(r, c.pos, ice)
+			got, left = p.iceLeft(r, c.pos, ice)
 		})
 		if left != c.want || left && got != water {
 			t.Errorf("%s: left water %v, want %v", c.name, left, c.want)
