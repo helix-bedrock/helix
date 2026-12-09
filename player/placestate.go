@@ -143,8 +143,8 @@ func vanillaPlaceState(pl *Placement) (uint32, bool) {
 	if isCandleBlock(name) {
 		return candleState(pl)
 	}
-	if name == nameDripstone {
-		return dripstoneState(pl)
+	if name == nameDripstone || name == nameIcicle {
+		return dripstoneState(pl, name)
 	}
 	how, ok := p.s.game.placement[name]
 	r := p.entity.Region()

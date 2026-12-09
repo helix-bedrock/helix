@@ -94,6 +94,7 @@ func (p *Player) handleInput(*world.Entity) {
 	p.tickBreath()
 	p.warden.tick()
 	p.tickFreeze()
+	p.tickArmorVisibility()
 	p.tickSpin()
 	p.tickShield()
 	p.tickSleep()
@@ -169,6 +170,9 @@ func vanillaHandlers(s *Setup) error {
 		return err
 	}
 	if err := Handle(s, handleToggleCrafterSlot); err != nil {
+		return err
+	}
+	if err := Handle(s, handleToggleArmorVisibility); err != nil {
 		return err
 	}
 	if err := Handle(s, handleCommandRequest); err != nil {

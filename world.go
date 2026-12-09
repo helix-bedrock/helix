@@ -152,6 +152,7 @@ func levelOf(ldat *leveldat.Data) player.Level {
 		DoTileDrops:               ldat.DoTileDrops,
 		RespawnBlocksExplode:      ldat.RespawnBlocksExplode,
 		ProjectilesCanBreakBlocks: ldat.ProjectilesCanBreakBlocks,
+		InvisibleArmor:            ldat.InvisibleArmor,
 		DoDayLightCycle:           ldat.DoDayLightCycle,
 		DoEntityDrops:             ldat.DoEntityDrops,
 		MobGriefing:               ldat.MobGriefing,

@@ -32,6 +32,7 @@ func (p *Player) load() (pos mgl32.Vec3, rot world.Rotation, ok bool) {
 	p.abilities.load(data)
 	p.attributes.load(data)
 	p.loadEffects(data)
+	p.loadArmorVisibility(data)
 	// A player saved dead comes back on the death screen, its items long gone.
 	if p.dead() {
 		p.respawn = respawnStart
@@ -129,6 +130,7 @@ func (p *Player) fillSaveData(data map[string]any, pos mgl32.Vec3, rot world.Rot
 	p.abilities.save(data)
 	p.attributes.save(data)
 	p.saveEffects(data)
+	p.saveArmorVisibility(data)
 	p.inventory.save(data)
 	p.saveSpawn(data)
 	p.saveFogs(data)

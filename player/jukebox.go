@@ -62,6 +62,8 @@ type jukeboxEntity struct {
 	handle  uint64
 	hearing map[*Player]struct{}
 	near    []*world.Entity
+	// list is the playlist from a chest on top.
+	list playlist
 }
 
 // loadJukebox brings a jukebox back as BDS does: with its disc, not playing.
@@ -71,6 +73,10 @@ func (s *Host) loadJukebox(saved map[string]any) *jukeboxEntity {
 		e.record = s.loadedItem(item)
 	}
 	delete(e.saved, recordItemTag)
+	if at, ok := saved[playlistPositionTag].(int32); ok && at >= 0 {
+		e.list.position, e.list.has = at, true
+	}
+	delete(e.saved, playlistPositionTag)
 	return e
 }
 
@@ -84,6 +90,9 @@ func (e *jukeboxEntity) SaveData(pos cube.Pos) map[string]any {
 	m["x"], m["y"], m["z"] = int32(pos[0]), int32(pos[1]), int32(pos[2]) //nolint:gosec // block coordinates fit int32
 	if !e.record.Empty() {
 		m[recordItemTag] = e.record.nbt(0, false)
+	}
+	if e.list.has {
+		m[playlistPositionTag] = e.list.position
 	}
 	return m
 }
@@ -240,8 +249,17 @@ func (e *jukeboxEntity) BlockEntityRemoved(r *world.Region, pos cube.Pos) {
 }
 
 // TickBlockEntity is BDS's jukebox tick: every second, a note while the song lasts, and
-// when it is over the power goes and clients are told.
+// when it is over the power goes and clients are told. While no song plays, a chest on
+// top is a playlist ([jukeboxEntity.playlistTick]).
 func (e *jukeboxEntity) TickBlockEntity(r *world.Region, pos cube.Pos) {
+	e.songTick(r, pos)
+	if e.record.Empty() || e.finished {
+		e.playlistTick(r, pos)
+	}
+}
+
+// songTick is the part of the tick for a disc that is in.
+func (e *jukeboxEntity) songTick(r *world.Region, pos cube.Pos) {
 	if e.record.Empty() {
 		return
 	}

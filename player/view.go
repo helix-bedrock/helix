@@ -39,6 +39,9 @@ func (p *Player) spawnPackets(e *world.Entity) []packet.Packet {
 	if p.scoreTag != "" {
 		meta[protocol.EntityDataKeyScore] = p.scoreTag
 	}
+	if p.armor.hidden {
+		meta[actorDataKeyFlags3] = p.actorFlagsThree()
+	}
 	var links []protocol.EntityLink
 	if p.vehicle != nil {
 		maps.Copy(meta, p.vehicle.riders().Metadata(p))

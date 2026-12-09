@@ -216,6 +216,8 @@ type Player struct {
 	// breath is the player's air supply.
 	breath breathState
 	freeze freezeState
+	// armor is the hidden armour request and flag.
+	armor armorVisibility
 	// spin is the Riptide spin attack.
 	spin   spinState
 	shield shieldState

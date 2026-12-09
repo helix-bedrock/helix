@@ -19,12 +19,14 @@ import (
 
 const (
 	nameDripstone = "minecraft:pointed_dripstone"
+	nameIcicle    = "minecraft:icicle"
 	nameCauldron  = "minecraft:cauldron"
 	nameWater     = "minecraft:water"
 	nameLava      = "minecraft:lava"
 
 	stateHanging   = "hanging"
 	stateThickness = "dripstone_thickness"
+	stateAttached  = "attached_bit"
 	stateDepth     = "liquid_depth"
 	thicknessTip   = "tip"
 
@@ -57,6 +59,12 @@ const (
 	// kindStandingTip its tip.
 	kindStanding
 	kindStandingTip
+	// The same four for icicles, which share dripstone's support and falling (matches BDS)
+	// but never drip.
+	kindIcicleHanging
+	kindIcicleTip
+	kindIcicleStanding
+	kindIcicleStandingTip
 )
 
 // Cauldrons is the cauldron side. Runs: owner of the region.
@@ -71,37 +79,63 @@ type Cauldrons interface {
 // BlockTicker.
 type Ticker struct {
 	world.BlockTicker
-	air       uint32
-	kinds     []kind
+	air   uint32
+	kinds []kind
+	// attached marks icicle states with attached_bit set.
+	attached  []bool
 	cauldrons Cauldrons
 	falls     Falls
 }
 
 // NewTicker returns a Ticker that hands everything else to next.
 func NewTicker(blocks *registry.Blocks, cauldrons Cauldrons, falls Falls, next world.BlockTicker) *Ticker {
-	t := &Ticker{BlockTicker: next, air: blocks.Air(), cauldrons: cauldrons, falls: falls, kinds: make([]kind, blocks.Count())}
+	t := &Ticker{BlockTicker: next, air: blocks.Air(), cauldrons: cauldrons, falls: falls,
+		kinds: make([]kind, blocks.Count()), attached: make([]bool, blocks.Count())}
 	for id := range uint32(blocks.Count()) { //nolint:gosec // block counts fit
 		t.kinds[id] = kindOf(blocks, id)
+		if t.kinds[id] >= kindIcicleHanging {
+			a, _ := blocks.States(id)[stateAttached].(uint8)
+			t.attached[id] = a != 0
+		}
 	}
 	return t
+}
+
+// icicleKind maps a dripstone kind to the icicle's.
+func icicleKind(k kind) kind {
+	switch k {
+	case kindHanging:
+		return kindIcicleHanging
+	case kindTip:
+		return kindIcicleTip
+	case kindStanding:
+		return kindIcicleStanding
+	}
+	return kindIcicleStandingTip
 }
 
 // kindOf reads one state.
 func kindOf(blocks *registry.Blocks, id uint32) kind {
 	states := blocks.States(id)
 	switch blocks.Name(id) {
-	case nameDripstone:
+	case nameDripstone, nameIcicle:
+		var k kind
 		th, _ := states[stateThickness].(string)
-		if hanging, _ := states[stateHanging].(uint8); hanging == 0 {
-			if th == thicknessTip {
-				return kindStandingTip
-			}
-			return kindStanding
+		hanging, _ := states[stateHanging].(uint8)
+		switch {
+		case hanging == 0 && th == thicknessTip:
+			k = kindStandingTip
+		case hanging == 0:
+			k = kindStanding
+		case th == thicknessTip:
+			k = kindTip
+		default:
+			k = kindHanging
 		}
-		if th == thicknessTip {
-			return kindTip
+		if blocks.Name(id) == nameIcicle {
+			return icicleKind(k)
 		}
-		return kindHanging
+		return k
 	case nameCauldron:
 		return kindCauldron
 	case nameWater, nameLava:
@@ -124,10 +158,10 @@ func (t *Ticker) kind(r *world.Region, pos cube.Pos) kind {
 	return t.kinds[b]
 }
 
-// RandomTicks adds hanging pointed dripstone.
+// RandomTicks adds hanging pointed dripstone and every icicle.
 func (t *Ticker) RandomTicks(block uint32, layer uint8) bool {
 	if layer == 0 && int(block) < len(t.kinds) {
-		if k := t.kinds[block]; k == kindHanging || k == kindTip {
+		if k := t.kinds[block]; k == kindHanging || k == kindTip || isIcicle(k) {
 			return true
 		}
 	}
@@ -137,6 +171,10 @@ func (t *Ticker) RandomTicks(block uint32, layer uint8) bool {
 // RandomTick is BDS's pointed dripstone random tick, its cauldron part: the base of a
 // stalactite with a source above it, by chance, drips toward a cauldron that takes it.
 func (t *Ticker) RandomTick(r *world.Region, pos cube.Pos, block uint32, layer uint8) {
+	if layer == 0 && int(block) < len(t.kinds) && isIcicle(t.kinds[block]) {
+		t.tickIcicle(r, pos, block)
+		return
+	}
 	if layer != 0 || int(block) >= len(t.kinds) || (t.kinds[block] != kindHanging && t.kinds[block] != kindTip) {
 		if t.BlockTicker != nil {
 			t.BlockTicker.RandomTick(r, pos, block, layer)
@@ -232,7 +270,7 @@ func (t *Ticker) cauldronBelow(r *world.Region, tip cube.Pos, lava bool) (cube.P
 // through air, with a source above its base, fills the cauldron if it takes the fluid. A
 // pointed dripstone's own tick is in fall.go.
 func (t *Ticker) QueuedTick(r *world.Region, pos cube.Pos, block uint32) {
-	if int(block) < len(t.kinds) && isDripstone(t.kinds[block]) {
+	if int(block) < len(t.kinds) && isSpeleothem(t.kinds[block]) {
 		t.tickDripstone(r, pos, block)
 		return
 	}
@@ -261,7 +299,7 @@ func (t *Ticker) tipAbove(r *world.Region, pos cube.Pos) (cube.Pos, bool) {
 		if pos[1] > rg[1] {
 			return pos, false
 		}
-		if isHanging(t.kind(r, pos)) {
+		if k := t.kind(r, pos); k == kindHanging || k == kindTip {
 			return pos, true
 		}
 		if b, ok := r.Block(pos, 0); !ok || b != t.air {

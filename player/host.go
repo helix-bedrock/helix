@@ -66,6 +66,8 @@ type Level struct {
 	// ProjectilesCanBreakBlocks is whether projectiles shatter the blocks that break on a
 	// hit, such as decorated pots.
 	ProjectilesCanBreakBlocks bool
+	// InvisibleArmor is whether players may hide their armour.
+	InvisibleArmor bool
 	// DoMobSpawning is whether mobs spawn on their own.
 	DoMobSpawning bool
 	// BlockMobSpawning is the world's own domobspawning rule, which blocks that spawn mobs

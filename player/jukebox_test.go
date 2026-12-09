@@ -66,8 +66,11 @@ func TestDiscTable(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(discs) != 22 {
+	if len(discs) != 23 {
 		t.Fatalf("%d discs", len(discs))
+	}
+	if d := discs["minecraft:music_disc_flurry"]; d.Signal != 7 || d.Seconds != 154 {
+		t.Fatalf("flurry %+v", d)
 	}
 	if d := discs["minecraft:music_disc_5"]; d.Signal != 15 || d.Seconds != 178 {
 		t.Fatalf("disc 5 %+v", d)
@@ -116,6 +119,72 @@ func TestJukeboxReachesPlayer(t *testing.T) {
 		e.stopSong(r)
 		if e.hearing != nil {
 			t.Errorf("still hearing: %v", e.hearing)
+		}
+	})
+}
+
+// A chest on top is a playlist: discs are swapped in one after another, the finished one
+// going back into the slot the next came from, and after a round the jukebox waits.
+func TestJukeboxPlaylist(t *testing.T) {
+	p, d := machineWorld(t)
+	var err error
+	if p.s.discs, err = loadDiscs(); err != nil {
+		t.Fatal(err)
+	}
+	var y int
+	onRegion(d, func(r *world.Region) {
+		y = surface(r, p.s.reg.Blocks.Air(), 3, 3)
+		setNamed(t, p, r, cube.Pos{3, y, 3}, jukeboxBlock, nil)
+		setNamed(t, p, r, cube.Pos{3, y + 1, 3}, "minecraft:chest", nil)
+	})
+	at, top := cube.Pos{3, y, 3}, cube.Pos{3, y + 1, 3}
+	var e *jukeboxEntity
+	waitRegion(t, d, func(r *world.Region) bool {
+		be, ok := r.BlockEntity(at)
+		if ok {
+			e, ok = be.(*jukeboxEntity)
+		}
+		return ok && p.s.chestAt(r, top) != nil
+	})
+	cat, thirteen := ItemStack{Name: "minecraft:music_disc_cat", Count: 1}, ItemStack{Name: "minecraft:music_disc_13", Count: 1}
+	onRegion(d, func(r *world.Region) {
+		inv := p.s.chestAt(r, top).Inventory(r)
+		inv.SetItem(0, cat)
+		inv.SetItem(2, thirteen)
+		e.playlistTick(r, at)
+		if e.record.Name != cat.Name || !inv.Item(0).Empty() || e.list.position != 0 || e.list.total != 2 {
+			t.Errorf("first: record %q slot0 %q list %+v", e.record.Name, inv.Item(0).Name, e.list)
+			return
+		}
+		e.finished = true
+		e.playlistTick(r, at)
+		if e.record.Name != thirteen.Name || inv.Item(2).Name != cat.Name || e.list.position != 2 {
+			t.Errorf("second: record %q slot2 %q list %+v", e.record.Name, inv.Item(2).Name, e.list)
+			return
+		}
+		if e.list.wait != playlistWaitTicks || e.list.snapshot == nil {
+			t.Errorf("round over but no wait: %+v", e.list)
+			return
+		}
+		e.finished = true
+		e.playlistTick(r, at)
+		if e.record.Name != thirteen.Name || e.list.wait != playlistWaitTicks-1 {
+			t.Errorf("did not wait: record %q list %+v", e.record.Name, e.list)
+			return
+		}
+		inv.SetItem(5, ItemStack{Name: "minecraft:music_disc_far", Count: 1})
+		e.playlistTick(r, at)
+		if e.record.Name != "minecraft:music_disc_far" || inv.Item(5).Name != thirteen.Name {
+			t.Errorf("a changed chest should start at once: record %q", e.record.Name)
+			return
+		}
+		if got := e.SaveData(at)[playlistPositionTag]; got != int32(5) {
+			t.Errorf("saved position %v", got)
+			return
+		}
+		if l := p.s.loadJukebox(e.SaveData(at)); !l.list.has || l.list.position != 5 {
+			t.Errorf("loaded list %+v", l.list)
+			return
 		}
 	})
 }
