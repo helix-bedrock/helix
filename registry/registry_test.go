@@ -30,8 +30,8 @@ func TestVanilla(t *testing.T) {
 		t.Fatal(err)
 	}
 	b := r.Blocks
-	if b.Count() != 23960 || len(b.names) != 1480 {
-		t.Fatalf("%d states of %d blocks, want 23960 of 1480", b.Count(), len(b.names))
+	if b.Count() != 25047 || len(b.names) != 1507 {
+		t.Fatalf("%d states of %d blocks, want 25047 of 1507", b.Count(), len(b.names))
 	}
 	if b.Name(b.Air()) != Air || b.Name(b.Unknown()) != Unknown {
 		t.Fatal("air or unknown has the wrong ID")
@@ -144,8 +144,8 @@ func TestItems(t *testing.T) {
 		t.Fatal(err)
 	}
 	it := r.Items
-	if it.Count() != 2080 {
-		t.Fatalf("%d items, want 2080 (BDS's 2,080 less stick plus wand)", it.Count())
+	if it.Count() != 2109 {
+		t.Fatalf("%d items, want 2109 (BDS 1.26.70's 2,109 less stick plus wand)", it.Count())
 	}
 	if _, ok := it.ByName("minecraft:stick"); ok {
 		t.Fatal("deleted stick still registered")
@@ -223,8 +223,8 @@ func TestBiomesAndEntities(t *testing.T) {
 	if !ok || glow.ID < 0 || glow.ID == desert {
 		t.Fatalf("custom biome ID %d", glow.ID)
 	}
-	if n := len(r.Biomes.DefinitionPacket().BiomeDefinitions); n != 89 {
-		t.Fatalf("%d biome definitions, want 89", n)
+	if n := len(r.Biomes.DefinitionPacket().BiomeDefinitions); n != 90 {
+		t.Fatalf("%d biome definitions, want 90", n)
 	}
 	ghost, ok := r.EntityTypes.ByName("plugin:ghost")
 	if !ok || ghost.RuntimeID <= 0 {
