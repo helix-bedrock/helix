@@ -9,10 +9,11 @@ import (
 )
 
 // mobStash holds the mobs worldgen placed in generated chunks until the server
-// takes them on the chunk's first tick (world.MobGenerator). A chunk generated
-// but never ticked keeps its entry until it is ticked in this run; a chunk
-// saved before its first tick and loaded after a restart is generated again
-// for its mobs (world.MobRestorer). It is safe for use by many goroutines at once.
+// takes them on the chunk's first tick (world.MobGenerator). The world takes
+// and drops the entry of a chunk generated only to be shown, or unloaded before
+// its first tick; that chunk's next load generates it again for its mobs
+// (world.MobRestorer), as one saved before its first tick and loaded after a
+// restart is. It is safe for use by many goroutines at once.
 type mobStash struct{ m sync.Map }
 
 // put keeps the mobs of the chunk at pos, replacing what it had: a chunk

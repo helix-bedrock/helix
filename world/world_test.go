@@ -194,7 +194,7 @@ func TestViewerAndSave(t *testing.T) {
 		t.Fatalf("block at -61 is %s, want grass", reg.Blocks.Name(got))
 	}
 	// A chunk in the simulation zone ticked, which populates it (BDS's finalisation), so it
-	// is saved as done; one only in view never ticked and is not saved.
+	// is saved as done; one only in view is saved as generated, still to be populated.
 	ticked, err := db.LoadColumn(mcdb.ChunkPos{1, 0}, mcdb.Overworld)
 	if err != nil {
 		t.Fatalf("ticked chunk not saved: %v", err)
@@ -202,8 +202,15 @@ func TestViewerAndSave(t *testing.T) {
 	if ticked.Finalisation != chunk.FinalisationDone {
 		t.Fatalf("ticked chunk saved with finalisation %d, want done", ticked.Finalisation)
 	}
-	if _, err := db.LoadColumn(mcdb.ChunkPos{5, 0}, mcdb.Overworld); err == nil {
-		t.Fatal("a generated chunk that never ticked was saved")
+	seen, err := db.LoadColumn(mcdb.ChunkPos{5, 0}, mcdb.Overworld)
+	if err != nil {
+		t.Fatalf("chunk only in view not saved: %v", err)
+	}
+	if seen.Finalisation != chunk.FinalisationNeedsPopulation {
+		t.Fatalf("chunk only in view saved with finalisation %d, want needs population", seen.Finalisation)
+	}
+	if got := seen.Chunk.Block(0, -61, 0, 0); got != grass {
+		t.Fatalf("chunk only in view: block at -61 is %s, want grass", reg.Blocks.Name(got))
 	}
 }
 

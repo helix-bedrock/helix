@@ -42,9 +42,18 @@ func (d *Dimension) loadView(pos mcdb.ChunkPos) {
 			d.log.Error("load chunk", "pos", pos, "err", err)
 		}
 		col = &chunk.Column{Chunk: chunk.New(d.conf.Blocks, d.r), Finalisation: chunk.FinalisationNeedsPopulation}
-		if err := d.generate(pos, col); err != nil {
-			d.log.Error("generate chunk", "pos", pos, "err", err)
+		if genErr := d.generate(pos, col); genErr != nil {
+			d.log.Error("generate chunk", "pos", pos, "err", genErr)
+		} else if errors.Is(err, mcdb.ErrNotFound) && !d.conf.DiscardGenerated {
+			// Saved as made, as BDS saves every chunk it generates: coming back reads it
+			// instead of generating it again, and it stays as it was first seen.
+			if err := d.conf.Store.StoreColumn(pos, d.conf.Dim, col); err != nil {
+				d.log.Error("save chunk", "pos", pos, "err", err)
+			}
 		}
+		// Its structure mobs are left to the chunk's first full load, which works them
+		// out again (MobRestorer), so a chunk only seen keeps nothing in the generator.
+		d.GeneratedMobs(pos)
 	} else {
 		col.Chunk.ReplaceBiomes(d.resolveBiome)
 	}

@@ -540,6 +540,11 @@ func (r *Region) release(pos mcdb.ChunkPos) {
 		r.save(c, true, true)
 		r.unloadChunkEntities(pos)
 		delete(r.chunks, pos)
+		if c.col.Finalisation == chunk.FinalisationNeedsPopulation {
+			// Never ticked: its next load works its structure mobs out again, so the
+			// generator does not keep them meanwhile.
+			r.d.GeneratedMobs(pos)
+		}
 	}
 	s := r.d.sectionOf(pos)
 	if r.sectionHolds[s] > 1 {

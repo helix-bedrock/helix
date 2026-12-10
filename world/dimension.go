@@ -556,7 +556,10 @@ func (d *Dimension) load(pos mcdb.ChunkPos) {
 		// gives it its first mobs, then marks it done.
 		col = &chunk.Column{Chunk: chunk.New(d.conf.Blocks, d.r), Finalisation: chunk.FinalisationNeedsPopulation}
 		if err := d.generate(pos, col); err != nil {
+			// What the generator made before it failed is never saved: the chunk is
+			// generated again on its next load instead of keeping the hole for good.
 			d.log.Error("generate chunk", "pos", pos, "err", err)
+			discard = true
 		}
 	} else {
 		col.Chunk.ReplaceBiomes(d.resolveBiome)
