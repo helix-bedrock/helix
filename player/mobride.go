@@ -128,14 +128,23 @@ func ridePredictedOf(predicted bool) int8 {
 	return -1
 }
 
-// cameraTypes are the mounts a rider steers by its camera in water
-// (minecraft:free_camera_controlled).
-var cameraTypes = map[string]bool{"minecraft:nautilus": true, "minecraft:zombie_nautilus": true}
+// cameraTypes are the mounts a rider steers by its camera (minecraft:free_camera_controlled),
+// true for those that need a saddle: a nautilus in water, and a happy ghast in the air once
+// its harness gives it the component.
+var cameraTypes = map[string]bool{"minecraft:nautilus": true, "minecraft:zombie_nautilus": true, "minecraft:happy_ghast": false}
 
-// cameraDriven reports a saddled nautilus with p in its controlling seat: where p's client
-// says it predicts the mob, the mob goes where that client put it, as a horse does.
+// cameraDriven reports a camera mount ready to steer, with p in its controlling seat: where
+// p's client says it predicts the mob, the mob goes where that client put it, as a horse does.
 func (o *Mob) cameraDriven(p *Player) bool {
-	return cameraTypes[o.m.Type()] && o.m.Flag(flagSaddled) && o.controlledBy(p)
+	saddle, ok := cameraTypes[o.m.Type()]
+	if !ok {
+		return false
+	}
+	ready := o.m.Flag(state.FlagWASDFreeCameraControlled)
+	if saddle {
+		ready = o.m.Flag(flagSaddled)
+	}
+	return ready && o.controlledBy(p)
 }
 
 // Linked implements mob.RideHooks.
