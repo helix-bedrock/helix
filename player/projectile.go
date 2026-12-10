@@ -148,7 +148,9 @@ type ProjectileSpec struct {
 	// ReflectOnHurt turns it back along its attacker's view when hit, once it has flown
 	// ReflectTicks (reflect_on_hurt, reflect_immunity).
 	ReflectOnHurt bool
-	ReflectTicks  int32
+	// FromBody is anchor "middle": a mob shoots it from its body attach point, not its eyes.
+	FromBody     bool
+	ReflectTicks int32
 	// WindBurst explodes it with Burst where it hits, then removes it (wind_burst_on_hit).
 	WindBurst bool
 	// Burst is its minecraft:explode component.
@@ -272,6 +274,7 @@ type projectileComponent struct {
 	ShouldBounce    string    `json:"should_bounce"`
 	StopOnHurt      bool      `json:"stop_on_hurt"`
 	ReflectOnHurt   bool      `json:"reflect_on_hurt"`
+	Anchor          string    `json:"anchor"`
 	ReflectImmunity float32   `json:"reflect_immunity"`
 	Offset          []float32 `json:"offset"`
 	AngleOffset     float32   `json:"angle_offset"`
@@ -446,6 +449,7 @@ func parseProjectileSpec(id, group string, definition []byte) (ProjectileSpec, e
 		s.Stick, s.ShakeTicks = true, int32(st.ShakeTime*ticksPerShakeSecond)
 	}
 	s.ReflectOnHurt = c.ReflectOnHurt
+	s.FromBody = c.Anchor == "middle"
 	s.ReflectTicks = int32(math.Floor(float64(c.ReflectImmunity * reflectTicksPerSecond)))
 	if p := c.OnHit.Particle; p != nil {
 		s.Particle, s.ParticleCount, s.ParticleOnEntity, s.ParticleOnOther = p.Type, p.Count, p.OnEntity, p.OnOther
@@ -1408,7 +1412,12 @@ func (t *Projectile) hitPlayer(target *Player) {
 		damage += t.tridentHit(r, target, target.entity.Position())
 	}
 	g := t.s.game
-	hurt := damage > 0 && g.sys.Hurt(target, damage, DamageSource{Cause: causeProjectile, Attacker: t.owner})
+	src := DamageSource{Cause: causeProjectile, Attacker: t.owner}
+	if t.owner == nil && t.shooter != nil && !t.shooter.gone {
+		// A mob's projectile hurts as that mob: "fireballed by Ghast".
+		src.Mob, src.By, src.Name = t.shooter.m.Type(), t.shooter, t.shooter.displayName()
+	}
+	hurt := damage > 0 && g.sys.Hurt(target, damage, src)
 	if hurt {
 		t.giveHitEffects(target.GiveEffect)
 	}

@@ -1,0 +1,81 @@
+package player
+
+import (
+	"testing"
+
+	"github.com/go-gl/mathgl/mgl32"
+
+	"github.com/helix-bedrock/helix/world"
+)
+
+// TestGhastShoots: a ghast with a target charges and shoots a fireball that hurts it.
+func TestGhastShoots(t *testing.T) { ghastFireball(t, false) }
+
+// TestGhastFireballDeflected: a fireball hit back at its ghast hurts the ghast.
+func TestGhastFireballDeflected(t *testing.T) { ghastFireball(t, true) }
+
+func ghastFireball(t *testing.T, deflect bool) {
+	p, d, y := cartWorld(t, "minecraft:stone", nil)
+	p.s.setUpMobs()
+	var o, g *Mob
+	onRegion(d, func(*world.Region) {
+		o, _ = p.s.SpawnMobEvent(d, "minecraft:ghast", mgl32.Vec3{8.5, float32(y + 8), 2.5}, 0, "")
+		g, _ = p.s.SpawnMobEvent(d, "minecraft:iron_golem", mgl32.Vec3{8.5, float32(y + 1), 14.5}, 0, "")
+		if o != nil && g != nil {
+			o.m.SetTarget(g.m.ID())
+		}
+	})
+	if o == nil || g == nil {
+		t.Skip("no ghast or golem")
+	}
+	var ticks int
+	var shot bool
+	var list []*world.Entity
+	waitRegion(t, d, func(r *world.Region) bool {
+		ticks++
+		list = r.AppendEntities(list[:0])
+		for _, e := range list {
+			if pr, ok := e.Owner().(*Projectile); ok && pr.spec.ID == "minecraft:fireball" {
+				shot = true
+			}
+		}
+		return shot || ticks > 800
+	})
+	if !shot {
+		t.Fatalf("the ghast never shot (target %v)", o.m.Target())
+	}
+	full := g.Health()
+	if deflect {
+		full = o.Health()
+		var pr *Projectile
+		onRegion(d, func(r *world.Region) {
+			list = r.AppendEntities(list[:0])
+			for _, e := range list {
+				if q, ok := e.Owner().(*Projectile); ok && q.spec.ID == "minecraft:fireball" {
+					pr = q
+					q.deflect(o.entity.Position().Add(mgl32.Vec3{0, 2, 0}).Sub(e.Position()), p)
+				}
+			}
+		})
+		if pr == nil {
+			t.Fatal("no fireball to deflect")
+		}
+		g = o
+	}
+	var flying bool
+	ticks = 0
+	waitRegion(t, d, func(r *world.Region) bool {
+		ticks++
+		flying = false
+		list = r.AppendEntities(list[:0])
+		for _, e := range list {
+			if pr, ok := e.Owner().(*Projectile); ok && pr.spec.ID == "minecraft:fireball" {
+				flying = true
+			}
+		}
+		return g.Health() < full || g.Dead() || ticks > 200
+	})
+	if g.Health() >= full && !g.Dead() {
+		t.Fatalf("the fireball never hurt the golem (still flying %v) ghast %v hp %v dead %v", flying, o.entity.Position(), o.Health(), o.Dead())
+	}
+}

@@ -142,10 +142,21 @@ func (p *Player) useOnProjectile(d *protocol.UseItemOnEntityTransactionData) boo
 	if p.entity.Position().Sub(t.entity.Position()).Len() > attackRange {
 		return true
 	}
-	t.vel = p.entity.Rotation().Direction()
-	t.owner, t.separated = p, false
-	t.planned = false
+	t.deflect(p.entity.Rotation().Direction(), p)
 	return true
+}
+
+// deflect turns the projectile to fly along dir at speed 1 with by as its owner, matching BDS:
+// the mob that shot it is no longer its shooter, so its hit and blast are by's and may hurt
+// that mob.
+func (t *Projectile) deflect(dir mgl32.Vec3, by *Player) {
+	t.vel = dir.Normalize()
+	t.owner, t.shooter, t.separated = by, nil, false
+	t.planned = false
+	// Clients fly a projectile from the velocity they were given, so they need the new one.
+	if t.entity != nil {
+		t.entity.Send(&packet.SetActorMotion{EntityRuntimeID: t.entity.RuntimeID(), Velocity: t.vel, Tick: t.entity.Tick()})
+	}
 }
 
 // projectileNear finds a projectile near the player by its runtime ID, in its region.
