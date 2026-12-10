@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/helix-bedrock/helix"
+	"github.com/helix-bedrock/helix/internal/memwatch"
 	"github.com/helix-bedrock/world/convert"
 )
 
@@ -38,6 +39,7 @@ func main() {
 	cpuProfile := flag.String("cpuprofile", "", "write a CPU profile to this file until the server stops, to find what makes ticks slow")
 	pprofAddr := flag.String("pprof", "", "serve Go's profiler (goroutines, heap, CPU) on this address, such as localhost:6060, to see where a stuck server waits")
 	exportBDS := flag.String("export-bds", "", "write the world into a new BDS world in this folder, then exit without starting the server; the server must not be running")
+	memwatchDir := flag.String("memwatch-dir", "memwatch", "the memory watchdog warns in the log when the heap or goroutines keep growing and writes heap and goroutine profiles here; empty turns it off")
 	tickDistance := flag.Int("tick-distance", int(helix.DefaultConfig().TickDistance), "radius in chunks kept loaded and ticked around each player, BDS's tick-distance")
 	flag.Parse()
 	level := slog.LevelInfo
@@ -74,6 +76,10 @@ func main() {
 		<-ctx.Done()
 		stop()
 	}()
+
+	if *memwatchDir != "" {
+		go memwatch.Run(ctx, memwatch.Config{Log: log.With("part", "memwatch"), Dir: *memwatchDir})
+	}
 
 	conf := helix.DefaultConfig()
 	conf.Log = log

@@ -369,7 +369,7 @@ File-by-file map of the engine. Not loaded into agent context; search it for the
   same bytes; the others get the packet. PlayerAuthInput structs are reused: the
   connection reads into released ones, and the region tick releases each packet after
   its handler (`Player.releasePacket`), so a handler must not keep a packet.
-- `cmd/helix`: the server program. `-tick-distance` sets `Config.TickDistance`. `-trace Interact,ItemStackRequest` logs only those packets, whole, both ways, at info level (`Config.TracePackets`, `player/trace.go`), for in-game testing without `-debug`'s noise; PlayerAuthInput only when its input flags change. `-log-file` also writes the log to a file. `-testcmds` adds a stand-in /gamemode
+- `cmd/helix`: the server program. `-memwatch-dir` (default `memwatch`, empty turns it off) runs `internal/memwatch`: every 30 s it reads the live heap, heap objects, goroutines and GC cycles, logs each 5-minute window's floor (lowest value) at info, warns when the heap or goroutine floor rises 3 windows in a row, and writes heap and goroutine profiles into the folder then and whenever the live heap passes 1 GiB (doubling each time). `-tick-distance` sets `Config.TickDistance`. `-trace Interact,ItemStackRequest` logs only those packets, whole, both ways, at info level (`Config.TracePackets`, `player/trace.go`), for in-game testing without `-debug`'s noise; PlayerAuthInput only when its input flags change. `-log-file` also writes the log to a file. `-testcmds` adds a stand-in /gamemode
   (and /gm), listed to the client with an AvailableCommands packet on its
   first input, for in-game testing until commands are designed, a countdown
   name tag over dropped items through an item view, and /itemtest to try the
