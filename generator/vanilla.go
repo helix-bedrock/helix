@@ -27,7 +27,7 @@ const cacheChunks = 1024
 // table and seed), and springs their pending tick, so they flow. It is safe for use by many goroutines at once.
 type Vanilla struct {
 	gen   *overworld.Overworld
-	cache *overworld.TerrainCache
+	cache idleCache[overworld.TerrainCache]
 	// water is the source water state, kept in the second layer of blocks
 	// worldgen marks waterlogged.
 	water, air uint32
@@ -58,7 +58,7 @@ func (v *Vanilla) RestoreMobs(pos mcdb.ChunkPos) {
 		wc = new(overworld.Chunk)
 	}
 	defer v.pool.Put(wc)
-	v.cache.Generate(pos[0], pos[1], wc)
+	v.cache.get().Generate(pos[0], pos[1], wc)
 	v.mobs.put(pos, wc.Entities)
 	wc.BlockEntities, wc.Entities, wc.Ticks = wc.BlockEntities[:0], wc.Entities[:0], wc.Ticks[:0]
 }
@@ -85,7 +85,8 @@ func NewVanilla(reg *registry.Registry, seed int64, conf *overworld.Config) (*Va
 	if !ok {
 		return nil, fmt.Errorf("generator: vanilla: minecraft:water is not registered")
 	}
-	v := &Vanilla{gen: gen, cache: overworld.NewTerrainCache(gen, cacheChunks), water: water, air: reg.Blocks.Air()}
+	v := &Vanilla{gen: gen, water: water, air: reg.Blocks.Air()}
+	v.cache.make = func() *overworld.TerrainCache { return overworld.NewTerrainCache(gen, cacheChunks) }
 	v.pool.New = func() any { return new(overworld.Chunk) }
 	return v, nil
 }
@@ -152,7 +153,7 @@ func (v *Vanilla) fill(pos mcdb.ChunkPos, c *chunk.Chunk, col *chunk.Column) {
 		wc = new(overworld.Chunk)
 	}
 	defer v.pool.Put(wc)
-	v.cache.Generate(pos[0], pos[1], wc)
+	v.cache.get().Generate(pos[0], pos[1], wc)
 	r := c.Range()
 	lo, hi := max(overworld.MinY, r[0]), min(overworld.MaxY-1, r[1])
 	for y := lo; y <= hi; y++ {

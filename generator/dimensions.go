@@ -19,7 +19,7 @@ import (
 // features and structures (fortresses and bastions keep their chests' loot table
 // and seed). It is safe for use by many goroutines at once.
 type Nether struct {
-	cache *nether.Cache
+	cache idleCache[nether.Cache]
 	air   uint32
 	pool  sync.Pool
 	// mobs are the structure mobs of generated chunks, until their first tick.
@@ -45,7 +45,7 @@ func (n *Nether) RestoreMobs(pos mcdb.ChunkPos) {
 		wc = new(nether.Chunk)
 	}
 	defer n.pool.Put(wc)
-	n.cache.Generate(pos[0], pos[1], wc)
+	n.cache.get().Generate(pos[0], pos[1], wc)
 	n.mobs.put(pos, wc.Entities)
 	wc.BlockEntities, wc.Entities = wc.BlockEntities[:0], wc.Entities[:0]
 }
@@ -60,7 +60,8 @@ func NewNether(reg *registry.Registry, seed int64) (*Nether, error) {
 	if err != nil {
 		return nil, fmt.Errorf("generator: nether: %w", err)
 	}
-	n := &Nether{cache: nether.NewCache(gen, cacheChunks), air: reg.Blocks.Air()}
+	n := &Nether{air: reg.Blocks.Air()}
+	n.cache.make = func() *nether.Cache { return nether.NewCache(gen, cacheChunks) }
 	n.pool.New = func() any { return new(nether.Chunk) }
 	return n, nil
 }
@@ -83,7 +84,7 @@ func (n *Nether) fill(pos mcdb.ChunkPos, c *chunk.Chunk, col *chunk.Column) {
 		wc = new(nether.Chunk)
 	}
 	defer n.pool.Put(wc)
-	n.cache.Generate(pos[0], pos[1], wc)
+	n.cache.get().Generate(pos[0], pos[1], wc)
 	copyColumn(c, n.air, nether.Height, wc.Block, wc.Biome)
 	if col != nil {
 		col.BlockEntities = appendBlockEntities(col.BlockEntities, wc.BlockEntities)
@@ -100,7 +101,7 @@ func (n *Nether) fill(pos mcdb.ChunkPos, c *chunk.Chunk, col *chunk.Column) {
 // Helix has no End crystal entity.
 type End struct {
 	gen   *end.End
-	cache *end.Cache
+	cache idleCache[end.Cache]
 	air   uint32
 	pool  sync.Pool
 	// mobs are the structure mobs of generated chunks (an End city's shulkers), until
@@ -127,7 +128,7 @@ func (e *End) RestoreMobs(pos mcdb.ChunkPos) {
 		wc = new(end.Chunk)
 	}
 	defer e.pool.Put(wc)
-	e.cache.Generate(pos[0], pos[1], wc)
+	e.cache.get().Generate(pos[0], pos[1], wc)
 	e.mobs.put(pos, endMobs(wc.Entities))
 	wc.BlockEntities, wc.Entities = wc.BlockEntities[:0], wc.Entities[:0]
 }
@@ -148,7 +149,8 @@ func NewEnd(reg *registry.Registry, seed int64) (*End, error) {
 	if err != nil {
 		return nil, fmt.Errorf("generator: end: %w", err)
 	}
-	e := &End{gen: gen, cache: end.NewCache(gen, cacheChunks), air: reg.Blocks.Air()}
+	e := &End{gen: gen, air: reg.Blocks.Air()}
+	e.cache.make = func() *end.Cache { return end.NewCache(gen, cacheChunks) }
 	e.pool.New = func() any { return new(end.Chunk) }
 	return e, nil
 }
@@ -175,7 +177,7 @@ func (e *End) fill(pos mcdb.ChunkPos, c *chunk.Chunk, col *chunk.Column) {
 		wc = new(end.Chunk)
 	}
 	defer e.pool.Put(wc)
-	e.cache.Generate(pos[0], pos[1], wc)
+	e.cache.get().Generate(pos[0], pos[1], wc)
 	copyColumn(c, e.air, end.Height, wc.Block, wc.Biome)
 	if col != nil {
 		col.BlockEntities = appendBlockEntities(col.BlockEntities, wc.BlockEntities)
