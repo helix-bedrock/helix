@@ -67,6 +67,10 @@ var monsterTypes = map[string]bool{
 	"minecraft:frostbite": true,
 }
 
+// MonsterType reports the types BDS counts as monsters (its Monster actor type), the ones a
+// conduit attacks.
+func MonsterType(typ string) bool { return monsterTypes[typ] }
+
 // imitation is the sound a parrot imitates the type with, false for none.
 func imitation(typ string) (int, bool) {
 	for _, im := range parrotImitations {
