@@ -3,6 +3,7 @@ package player
 import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/blockuse"
+	"github.com/helix-bedrock/helix/circuit"
 	"github.com/helix-bedrock/helix/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
@@ -13,6 +14,7 @@ const (
 	nameEndGateway      = "minecraft:end_gateway"
 	namePistonArm       = "minecraft:piston_arm_collision"
 	nameStickyPistonArm = "minecraft:sticky_piston_arm_collision"
+	nameMovingBlock     = "minecraft:moving_block"
 	stateStability      = "stability"
 	stateUpperBit       = "upper_block_bit"
 	// scaffoldingLoose is the stability BDS gives no box at all.
@@ -74,8 +76,28 @@ func (s *Host) boxesAsked(r *world.Region, pos cube.Pos, b uint32, a *shapeAsker
 		return s.endGatewayBoxes(r, a)
 	case name == namePistonArm || name == nameStickyPistonArm:
 		return pistonArmBoxes(r, pos, blocks.States(b))
+	case name == nameMovingBlock:
+		return movingBlockBoxes(r, pos)
 	}
 	return nil
+}
+
+// movingBlockBoxes is a block on its way under a piston, as BDS's moving block: the box
+// of the block it carries over the whole blocks it was in at the start of the tick and is
+// in now, which may reach out of pos into the block it came from. None when its piston is
+// gone. Made only for moving blocks an entity's box meets, so it is not kept.
+func movingBlockBoxes(r *world.Region, pos cube.Pos) []registry.Box {
+	lo, hi, ok := circuit.MovingBlockBox(r, pos)
+	if !ok {
+		return nil
+	}
+	return []registry.Box{{lo[0], lo[1], lo[2], hi[0], hi[1], hi[2]}}
+}
+
+// isMovingBlock reports whether b is a moving block.
+func (s *Host) isMovingBlock(b uint32) bool {
+	blocks := s.reg.Blocks
+	return blocks.Properties(b).CollisionComputed && blocks.Name(b) == nameMovingBlock
 }
 
 // scaffoldingBoxes: BDS asks scaffolding with the entity: it has a box only for one wholly

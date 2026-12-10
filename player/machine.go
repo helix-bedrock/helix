@@ -699,7 +699,8 @@ func (s *Host) clipBoxMove(r *world.Region, e *world.Entity, by mgl32.Vec3) (mgl
 // pistonPushTail is how much of a long piston push still runs into blocks, as BDS.
 const pistonPushTail = 0.4
 
-// blockBoxIn reports whether a block's collision box overlaps the box lo..hi.
+// blockBoxIn reports whether a block's collision box overlaps the box lo..hi. As BDS's
+// check before a long piston push jumps, moving blocks do not count.
 func (s *Host) blockBoxIn(r *world.Region, lo, hi mgl32.Vec3) bool {
 	for x := itemFloor(lo[0]); x <= itemFloor(hi[0]); x++ {
 		for y := itemFloor(lo[1]); y <= itemFloor(hi[1]); y++ {
@@ -708,6 +709,9 @@ func (s *Host) blockBoxIn(r *world.Region, lo, hi mgl32.Vec3) bool {
 				b, ok := r.Block(pos, 0)
 				if !ok {
 					return true
+				}
+				if s.isMovingBlock(b) {
+					continue
 				}
 				for _, box := range s.boxesFor(r, pos, b, lo, hi) {
 					if boxesOverlap(lo, hi, pos, box) {

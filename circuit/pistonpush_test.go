@@ -83,3 +83,28 @@ func TestPistonMovedBlockPush(t *testing.T) {
 		t.Fatal("a half block pushed what was above its shape")
 	}
 }
+
+// A moving block's box for entities is its shape over the whole blocks it was in at the
+// start of the tick and is in now, as BDS: moving +x it is in the block it left on the
+// first step and over both on the second.
+func TestMovingBlockBox(t *testing.T) {
+	w, _, power := pushWorld(t, "minecraft:stone")
+	w.circuits.SetMovedShape(func(*world.Region, cube.Pos, uint32) (lo, hi mgl32.Vec3, ok bool) {
+		return mgl32.Vec3{}, mgl32.Vec3{1, 0.5, 1}, true
+	})
+	power()
+	var seen [][2]mgl32.Vec3
+	w.wait(t, func(r *world.Region) bool {
+		lo, hi, ok := circuit.MovingBlockBox(r, cube.Pos{6, pushY, 4})
+		if ok && (len(seen) == 0 || seen[len(seen)-1] != [2]mgl32.Vec3{lo, hi}) {
+			seen = append(seen, [2]mgl32.Vec3{lo, hi})
+		}
+		return len(seen) >= 2
+	})
+	want := [][2]mgl32.Vec3{{{-1, 0, 0}, {0, 0.5, 1}}, {{-1, 0, 0}, {1, 0.5, 1}}}
+	for i := range want {
+		if seen[i] != want[i] {
+			t.Fatalf("boxes %v, want %v", seen, want)
+		}
+	}
+}
