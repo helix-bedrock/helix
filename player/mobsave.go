@@ -519,9 +519,7 @@ func (o *Mob) saveBreeding(data map[string]any) {
 	st := o.m.SaveState()
 	if st.HasAge {
 		data[mobKeyAge] = st.Age
-		if _, ok := data[mobKeyGrowthPaused]; !ok {
-			data[mobKeyGrowthPaused] = uint8(0)
-		}
+		data[mobKeyGrowthPaused] = boolByte(st.GrowthPaused)
 	} else {
 		delete(data, mobKeyAge)
 		delete(data, mobKeyGrowthPaused)

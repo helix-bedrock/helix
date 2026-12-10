@@ -54,7 +54,7 @@ func (m *Mob) SaveState() SavedState {
 		return s
 	}
 	if a := m.states.Ageable; a != nil {
-		s.HasAge, s.Age = true, a.Age()
+		s.HasAge, s.Age, s.GrowthPaused = true, a.Age(), a.Paused()
 	}
 	if b := m.states.Breedable; b != nil {
 		s.HasBreed, s.InLove, s.Cooldown, s.LoveCause = true, b.Love(), b.Cooldown(), int64(b.LoveCause())
@@ -81,6 +81,7 @@ func (m *Mob) applySaved() {
 	m.saved = nil
 	if a := m.states.Ageable; a != nil && s.HasAge {
 		a.SetAge(s.Age)
+		a.SetPaused(s.GrowthPaused)
 		m.SetFlag(behavior.FlagBaby, a.Age() < 0)
 	}
 	if b := m.states.Breedable; b != nil && s.HasBreed {
@@ -168,13 +169,28 @@ func (m *Mob) Feed(player behavior.Actor, h state.Hand) (result string, ok bool)
 		return "", false
 	}
 	if a := m.states.Ageable; a != nil {
-		if i := a.Feed(&m.stateEnv, player, h); i >= 0 {
+		switch use, i := a.Feed(&m.stateEnv, player, h); use {
+		case state.GrowthFed:
 			// BDS's feed only moves the age and sends baby_eat, from
-			// which the client plays the eating sound and particles. The baby flag stays:
-			// the next ageable tick grows the mob up and fires grow_up, which takes off the
-			// baby component groups (scale included).
-			m.do(op{kind: opActorEvent, n: packet.ActorEventBabyEat})
+			// which the client plays the eating sound and particles, and not while growth is
+			// paused. The baby flag stays: the next ageable tick grows the mob up and fires
+			// grow_up, which takes off the baby component groups (scale included).
+			if !a.Paused() {
+				m.do(op{kind: opActorEvent, n: packet.ActorEventBabyEat})
+			}
 			return orResult(a.Config().FeedItems[i].Result, a.Config().TransformToItem), true
+		case state.GrowthPause, state.GrowthReset:
+			// BDS 1.26.60: the pause_growth or reset_growth sound, then level event 2009 at
+			// the mob's feet with 99 for a pause and 100 for a resume.
+			sound, data := soundPauseGrowth, int32(growthEventPause)
+			if use == state.GrowthReset {
+				sound, data = soundResetGrowth, growthEventReset
+			}
+			if n, ok := m.rt.sounds[sound]; ok {
+				m.PlaySoundAt(n, m.body.Pos)
+			}
+			m.LevelEventData(levelEventGrowth, m.body.Pos, data)
+			return a.Config().TransformToItem, true
 		}
 	}
 	if result, ok := m.healWith(h); ok {
@@ -188,6 +204,15 @@ func (m *Mob) Feed(player behavior.Actor, h state.Hand) (result string, ok bool)
 	}
 	return "", false
 }
+
+// The ageable pause and resume effects, as BDS 1.26.60 plays them.
+const (
+	soundPauseGrowth = "pause_growth"
+	soundResetGrowth = "reset_growth"
+	levelEventGrowth = 2009
+	growthEventPause = 99
+	growthEventReset = 100
+)
 
 func orResult(item, def string) string {
 	if item != "" {
