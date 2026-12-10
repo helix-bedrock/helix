@@ -216,6 +216,9 @@ func (t *Table) onFloor(r *world.Region, pos cube.Pos) bool {
 	return ok && t.Supports(b, cube.FaceUp)
 }
 
+// conduit is placed only on top of a block.
+const conduit = "minecraft:conduit"
+
 // tripwireHook hangs on the side of a block.
 const tripwireHook = "minecraft:tripwire_hook"
 
@@ -250,6 +253,11 @@ func (t *Table) MayPlace(r *world.Region, pos cube.Pos, block uint32, clicked cu
 	}
 	if name == flowerPot {
 		return t.onFloor(r, pos)
+	}
+	if name == conduit {
+		// Only on top of a block: one of solid material, or one that holds a block on its top.
+		// A conduit never breaks when that block goes.
+		return clicked == cube.FaceUp && (t.solidMaterial(r, pos.Side(cube.FaceDown)) || t.onFloor(r, pos))
 	}
 	if strings.HasSuffix(name, "candle") {
 		// CandleBlockItem's useOn: the block below must hold it on its top.

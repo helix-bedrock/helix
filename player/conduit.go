@@ -35,10 +35,6 @@ const (
 	conduitHuntReach = 8
 	// conduitDamage is the magic damage dealt to the target every check.
 	conduitDamage = 4
-	// conduitAmbientEvery is the game ticks between two ambient sounds.
-	conduitAmbientEvery = 80
-	// conduitShortBase and conduitShortSpread space the short ambient sounds.
-	conduitShortBase, conduitShortSpread = 60, 40
 	// conduitNoTarget is the saved Target when there is none.
 	conduitNoTarget = int64(-1)
 )
@@ -81,10 +77,9 @@ type Conduit struct {
 	active, hunting bool
 	reach           int32
 	// target is the unique ID of the hunted monster, -1 for none.
-	target    int64
-	timer     int32
-	nextShort int64
-	found     []*world.Entity
+	target int64
+	timer  int32
+	found  []*world.Entity
 }
 
 // loadConduit brings back a saved conduit.
@@ -119,18 +114,10 @@ func (c *Conduit) NetworkData(pos cube.Pos) map[string]any { return c.SaveData(p
 // Active reports whether the conduit was on at its last check.
 func (c *Conduit) Active() bool { return c.active }
 
-// TickBlockEntity plays the sounds of a conduit that is on, and checks it every 40 ticks.
+// TickBlockEntity checks the conduit every 40 ticks, the first time on its first tick.
+// The activate, deactivate and ambient sounds are the client's: it plays them from its own
+// tick of the block entity, and BDS sends none of them.
 func (c *Conduit) TickBlockEntity(r *world.Region, pos cube.Pos) {
-	tick := r.CurrentTick()
-	if c.active {
-		if tick%conduitAmbientEvery == 0 {
-			c.sound(r, pos, packet.SoundEventConduitAmbient)
-		}
-		if tick > c.nextShort {
-			c.sound(r, pos, packet.SoundEventConduitShort)
-			c.nextShort = tick + int64(rand.IntN(conduitShortSpread)) + conduitShortBase //nolint:gosec // gameplay randomness
-		}
-	}
 	c.timer--
 	if c.timer > 0 {
 		return
@@ -143,18 +130,14 @@ func (c *Conduit) TickBlockEntity(r *world.Region, pos cube.Pos) {
 	}
 }
 
-// check is BDS's frame check. A failed water test turns the conduit off with the deactivate
-// sound and, as in BDS, sends nothing to the client until the next change.
+// check is BDS's frame check. A failed water test turns the conduit off
+// and, as in BDS, sends nothing to the client until the next change.
 func (c *Conduit) check(r *world.Region, pos cube.Pos) {
-	was := c.active
 	c.active, c.hunting = false, false
 	for dx := -1; dx <= 1; dx++ {
 		for dy := -1; dy <= 1; dy++ {
 			for dz := -1; dz <= 1; dz++ {
 				if (dx != 0 || dy != 0 || dz != 0) && !c.s.waterAt(r, pos.Add(cube.Pos{dx, dy, dz})) {
-					if was {
-						c.sound(r, pos, packet.SoundEventConduitDeactivate)
-					}
 					return
 				}
 			}
@@ -169,9 +152,6 @@ func (c *Conduit) check(r *world.Region, pos cube.Pos) {
 	c.reach = conduitRangeBlock * (n / conduitRangeStep)
 	c.active = n >= conduitMinFrame
 	c.hunting = n >= conduitFullFrame
-	if c.active && !was {
-		c.sound(r, pos, packet.SoundEventConduitActivate)
-	}
 	r.SendBlockEntity(pos)
 }
 
@@ -227,6 +207,7 @@ func (c *Conduit) hunt(r *world.Region, pos cube.Pos) {
 				return
 			}
 			c.sound(r, pos, packet.SoundEventConduitAttack)
+			// Magic damage with no source entity: no knockback, as in BDS.
 			o.hurtBy(conduitDamage, behavior.NoID, DamageMagic)
 			return
 		}
@@ -258,7 +239,7 @@ func (c *Conduit) pickTarget(r *world.Region, at mgl32.Vec3) int64 {
 	return c.found[rand.IntN(n)].UniqueID() //nolint:gosec // gameplay randomness
 }
 
-// sound plays a conduit sound at the block's corner, as BDS does.
+// sound plays a conduit sound at the block's corner to the players near it, as BDS does.
 func (c *Conduit) sound(r *world.Region, pos cube.Pos, name string) {
 	playSound(r, pos, soundEvent{name: name, pos: blockVec(pos), extra: -1}, nil)
 }
