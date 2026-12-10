@@ -121,10 +121,28 @@ func (t tester) more(test *definition.Test, a behavior.Actor, m *Mob, s *Snapsho
 		// The subject rides the mob running the filter.
 		rides := t.self != nil && a.Vehicle() != behavior.NoID && a.Vehicle() == t.self.ID()
 		return definition.CompareBool(op, rides, rawBool(test.Value)), true
-	case "is_vehicle_family", "is_controlling_passenger_family", "in_caravan", "is_leashed_to",
+	case "is_vehicle_family":
+		// The subject rides an actor of the family (a player on a happy ghast).
+		var fam []string
+		if id := a.Vehicle(); id != behavior.NoID {
+			if v := env.Actor(r, id); v != nil {
+				fam = families(v)
+			}
+		}
+		return definition.CompareBool(op, slices.Contains(fam, rawString(test.Value)), true), true
+	case "is_controlling_passenger_family":
+		// The subject's first rider, who steers it, is of the family.
+		var fam []string
+		if riders := a.Riders(); len(riders) > 0 {
+			if c := env.Actor(r, riders[0]); c != nil {
+				fam = families(c)
+			}
+		}
+		return definition.CompareBool(op, slices.Contains(fam, rawString(test.Value)), true), true
+	case "in_caravan", "is_leashed_to",
 		"has_nametag", "is_avoiding_mobs",
 		"has_same_equipment_in_slot_as", "has_trade_supply":
-		// Nothing a mob or player can have yet: riding, leashes, owners, effects, name tags,
+		// Nothing a mob or player can have yet: caravans, leash targets, name tags, avoiding
 		// and trades are not hooked up.
 		return definition.CompareBool(op, false, rawBool(test.Value)), true
 	case "has_mob_effect":

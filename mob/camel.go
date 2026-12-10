@@ -72,6 +72,8 @@ type steering struct {
 	sprint       bool
 	jumped       bool
 	jumpStrength int32
+	// up is the rider holding jump on a mob with minecraft:vertical_movement_action.
+	up bool
 	// pending is the jump scale waiting to be used, 0 for none.
 	pending float32
 	// cooldown counts down the dash cooldown, 0 when none runs.
@@ -95,6 +97,11 @@ func (m *Mob) Steer(pitch, yaw, strafe, forward float32, sprint bool, jumpStreng
 		s.jumped, s.jumpStrength = true, jumpStrength
 	}
 }
+
+// SteerUp tells a camera-steered mob whether its controlling rider holds jump this tick:
+// with minecraft:vertical_movement_action the mob then rises by its vertical_velocity on
+// top of its look-driven input. Runs where Steer does.
+func (m *Mob) SteerUp(held bool) { m.steer.up = held }
 
 // DashCooling reports that the mob's dash is cooling down: its rider cannot charge a jump.
 func (m *Mob) DashCooling() bool { return m.flags.Has(flagDashCooldown) }
@@ -166,6 +173,9 @@ func (m *Mob) cameraMove() (air float32, steered bool) {
 	}
 	ps, pc := math.Sincos(float64(s.pitch) * math.Pi / 180)
 	m.body.Input = behavior.Vec3{X: s.strafe * c.StrafeSpeedModifier, Y: -float32(ps) * fwd, Z: float32(pc) * fwd}
+	if v := m.states.VerticalMovementAction; v != nil && s.up && m.flags.Has(state.FlagCanUseVerticalMovementAction) {
+		m.body.Input.Y += v.VerticalVelocity
+	}
 	if s.jumped {
 		s.jumped = false
 		if s.jumpStrength < jumpStrengthFull {

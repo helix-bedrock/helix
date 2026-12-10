@@ -148,14 +148,23 @@ func (v *Vehicle) CanAdd(r Rider) bool {
 	return false
 }
 
-// Add seats a rider and says whether it could.
+// Add seats a rider and says whether it could. As BDS's addPassenger, it goes behind the
+// others, except a player boarding while the first rider is not one: the player takes the
+// front seat, and with it control.
 func (v *Vehicle) Add(r Rider) bool {
 	if !v.CanAdd(r) {
 		return false
 	}
+	if len(v.riders) > 0 && isPlayer(r) && !isPlayer(v.riders[0]) {
+		v.riders = slices.Insert(v.riders, 0, r)
+		return true
+	}
 	v.riders = append(v.riders, r)
 	return true
 }
+
+// isPlayer reports a rider of the player family.
+func isPlayer(r Rider) bool { return slices.Contains(r.RideBody().Families, "player") }
 
 // Remove takes a rider off and says whether it was on. Those behind it move up a seat.
 func (v *Vehicle) Remove(r Rider) bool {

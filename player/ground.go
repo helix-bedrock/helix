@@ -21,6 +21,10 @@ const (
 	groundAbove = 0.05
 	// groundDepth is how many blocks under the feet are looked at: fences and walls reach 1.5.
 	groundDepth = 1
+	// groundEntityReach is how far past the player's box an entity's position may be and its
+	// box still be under the feet: half the widest box that is stood on (a happy ghast is 4
+	// wide), with room to spare.
+	groundEntityReach = 2.5
 )
 
 // groundUnder reports whether something solid holds the player whose eyes are at eyes.
@@ -55,9 +59,10 @@ func (p *Player) groundUnder(r *world.Region, eyes mgl32.Vec3) bool {
 	return p.entityUnder(r, feet, lo, hi)
 }
 
-// entityUnder reports an entity box (a boat, a cart) whose top is under the feet.
+// entityUnder reports an entity box (a boat, a cart, an immobile happy ghast) whose top is
+// under the feet.
 func (p *Player) entityUnder(r *world.Region, feet, lo, hi mgl32.Vec3) bool {
-	p.touching = r.AppendEntitiesIn(p.touching[:0], lo[0]-1, lo[2]-1, hi[0]+1, hi[2]+1)
+	p.touching = r.AppendEntitiesIn(p.touching[:0], lo[0]-groundEntityReach, lo[2]-groundEntityReach, hi[0]+groundEntityReach, hi[2]+groundEntityReach)
 	for _, e := range p.touching {
 		if e == p.entity {
 			continue

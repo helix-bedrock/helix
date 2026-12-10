@@ -222,9 +222,16 @@ func (p *Player) equipInteractSlot(o *Mob, it interaction) bool {
 	one := held
 	one.Count = 1
 	if slot, ok := mob.EquipSlotByName(it.EquipItemSlot); ok {
-		// An equipment slot (wolf armour on the body); the armour is shown by syncAttrs.
+		// An equipment slot (wolf armour or a harness on the body); the armour is shown by
+		// syncAttrs. What the slot held goes back to the player, as BDS swaps it.
+		worn := o.items.stacks[slot]
 		o.setItem(slot, one)
 		p.useUpHeld()
+		if !worn.Empty() {
+			if rest := p.Give(worn); !rest.Empty() {
+				p.s.game.sys.DropItem(p, rest, false)
+			}
+		}
 		return true
 	}
 	k, err := strconv.Atoi(it.EquipItemSlot)
