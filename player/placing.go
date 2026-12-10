@@ -266,7 +266,10 @@ func (p *Player) placeHeld(r *world.Region, clicked cube.Pos, face int32, click 
 	}
 	pl := &Placement{Player: p, Clicked: clicked, Face: face, ClickPos: click, Pos: clicked.Side(cube.Face(face)), Item: held, Block: block}
 	if b, ok := r.Block(clicked, 0); ok && p.s.game.replaceable(p, r, clicked, b, block) {
-		pl.Pos = clicked
+		// BDS builds over the clicked block as if its top were clicked: the check, the
+		// state and the event all see the face up, so a button in grass sits on the
+		// block below whichever side was clicked.
+		pl.Pos, pl.Face = clicked, int32(cube.FaceUp)
 	}
 	sys := p.s.game.sys
 	if !sys.PlaceCheck(pl) {
