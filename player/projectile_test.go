@@ -160,7 +160,7 @@ func TestProjectileWaitsItsFirstTick(t *testing.T) {
 	p, d := machineWorld(t)
 	spec, _ := p.s.projectileSpec(nameArrow, arrowGroupPlayer)
 	at := mgl32.Vec3{3.5, 200, 4.5}
-	arrow := &Projectile{s: p.s, spec: spec, vel: mgl32.Vec3{0, 0, 3}, waiting: true, separated: true}
+	arrow := &Projectile{s: p.s, spec: spec, vel: mgl32.Vec3{0, 0, 3}, waiting: true}
 	arrow.entity = d.AddEntity(arrow.config(990001, 990001, at, world.Rotation{}))
 	onRegion(d, func(*world.Region) {
 		if arrow.waiting && arrow.entity.Position() != at {

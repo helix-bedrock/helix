@@ -151,7 +151,7 @@ func (p *Player) useOnProjectile(d *protocol.UseItemOnEntityTransactionData) boo
 // that mob.
 func (t *Projectile) deflect(dir mgl32.Vec3, by *Player) {
 	t.vel = dir.Normalize()
-	t.owner, t.shooter, t.separated = by, nil, false
+	t.owner, t.shooter = by, nil
 	t.planned = false
 	// Clients fly a projectile from the velocity they were given, so they need the new one.
 	if t.entity != nil {

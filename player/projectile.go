@@ -542,12 +542,11 @@ type Projectile struct {
 	// waiting holds a new one still for its first tick. The players who see it are told
 	// after entities tick, so it would first show a whole tick's flight from where it started.
 	waiting bool
-	// owner is who shot it, if anyone. separated is that it has left its owner's box: until
-	// then it passes through its owner.
-	owner     *Player
-	separated bool
+	// owner is who shot it, if anyone. It passes through its owner for its first
+	// projectileOwnerGrace ticks of flight, as BDS does.
+	owner *Player
 	// shooter is the mob that shot it (a skeleton's arrow), nil for none. Like an owner,
-	// it is passed through until the projectile leaves its box. It is not an attacker yet.
+	// it is passed through for the first ticks of flight. It is not an attacker yet.
 	shooter *Mob
 
 	// age is how many ticks it has flown; stuckTicks how long it has been stuck.
@@ -647,7 +646,7 @@ func (s *Host) SpawnProjectile(d *world.Dimension, spec ProjectileSpec, pos, dir
 // reaches its first AddActor (a thrown potion's type, its shooter).
 func (s *Host) newProjectile(spec ProjectileSpec, pos, dir mgl32.Vec3, speed float32, owner *Player) *Projectile {
 	uncertainty := max(spec.UncertaintyBase-spec.UncertaintyPerDifficulty*float32(s.Difficulty()), 0)
-	t := &Projectile{s: s, spec: spec, owner: owner, vel: aim(dir, speed, uncertainty), separated: owner == nil, waiting: true, start: pos}
+	t := &Projectile{s: s, spec: spec, owner: owner, vel: aim(dir, speed, uncertainty), waiting: true, start: pos}
 	t.rot = flightRotation(t.vel)
 	return t
 }
@@ -783,7 +782,6 @@ func (t *Projectile) fly(r *world.Region, e *world.Entity) {
 	to := from.Add(t.vel)
 	hit, kind := t.plan, t.planKind
 	if !t.planned {
-		t.checkSeparated(r, from, to)
 		hit, kind = t.firstHit(r, from, to)
 	}
 	t.plan, t.planned = projectileHit{}, false
@@ -859,7 +857,6 @@ func (t *Projectile) think(e *world.Entity) {
 	}
 	from := e.Position()
 	to := from.Add(t.vel)
-	t.checkSeparated(r, from, to)
 	// Input counts the age up before the search, which reads it.
 	t.age++
 	t.plan, t.planKind = t.firstHit(r, from, to)
@@ -867,31 +864,13 @@ func (t *Projectile) think(e *world.Entity) {
 	t.planned = true
 }
 
-func (t *Projectile) checkSeparated(r *world.Region, from, to mgl32.Vec3) {
-	if t.separated {
-		return
-	}
-	var src Blastable
-	var e *world.Entity
-	switch {
-	case t.owner != nil:
-		src, e = t.owner, t.owner.entity
-	case t.shooter != nil:
-		src, e = t.shooter, t.shooter.entity
-	}
-	if src == nil || e == nil || e.Region() != r {
-		t.separated = true
-		return
-	}
-	lo, hi, ok := src.BlastBox()
-	if !ok {
-		t.separated = true
-		return
-	}
-	pathLo, pathHi := minVec(from, to), maxVec(from, to)
-	grow := mgl32.Vec3{1, 1, 1}
-	t.separated = !overlaps(pathLo.Sub(grow), pathHi.Add(grow), lo, hi)
-}
+// projectileOwnerGrace is how many ticks of flight a projectile passes through who shot
+// it (BDS 1.21.3's projectile component; not re-read in 1.26.60).
+const projectileOwnerGrace = 5
+
+// ownerGrace reports that the projectile is still in its first ticks of flight, when it
+// passes through its owner or shooter. The search runs with this tick already counted.
+func (t *Projectile) ownerGrace() bool { return t.age <= projectileOwnerGrace }
 
 func minVec(a, b mgl32.Vec3) mgl32.Vec3 {
 	return mgl32.Vec3{min(a[0], b[0]), min(a[1], b[1]), min(a[2], b[2])}
@@ -963,12 +942,12 @@ func (t *Projectile) firstHit(r *world.Region, from, to mgl32.Vec3) (projectileH
 		hit := projectileHit{entity: o}
 		switch target := o.Owner().(type) {
 		case *Player:
-			if target.dead() || target == t.owner && !t.separated || target.gameMode == GameModeSpectator {
+			if target.dead() || target == t.owner && t.ownerGrace() || target.gameMode == GameModeSpectator {
 				continue
 			}
 			hit.player = target
 		case *Mob:
-			if target.Dead() || target == t.shooter && !t.separated {
+			if target.Dead() || target == t.shooter && t.ownerGrace() {
 				continue
 			}
 			hit.mob = target
@@ -1768,7 +1747,7 @@ func (s *Host) loadProjectile(r *world.Region, at mcdb.ChunkPos, saved chunk.Ent
 	if !ok {
 		return false
 	}
-	t := &Projectile{s: s, spec: spec, saved: saved.Data, separated: true}
+	t := &Projectile{s: s, spec: spec, saved: saved.Data}
 	if v, isList := floats(saved.Data["Motion"]); isList && len(v) == 3 {
 		t.vel = mgl32.Vec3{v[0], v[1], v[2]}
 	}

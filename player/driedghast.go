@@ -6,6 +6,7 @@ import (
 
 	"github.com/helix-bedrock/helix/registry"
 	"github.com/helix-bedrock/helix/world"
+	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
 )
 
@@ -17,6 +18,9 @@ const (
 	stateRehydration   = "rehydration_level"
 	driedGhastMaxStage = 3
 	typeHappyGhast     = "minecraft:happy_ghast"
+	// particleDriedGhastHatch is the particle type BDS 1.26.60 shows at the block's centre
+	// when the ghastling hatches.
+	particleDriedGhastHatch = 53
 )
 
 // TickDriedGhast implements driedghast.Blocks. Runs: owner of the region.
@@ -31,6 +35,7 @@ func (s *Host) TickDriedGhast(r *world.Region, pos cube.Pos, block uint32) {
 		at := blockVec(pos)
 		if baby, ok := s.newMob(typeHappyGhast, mgl32.Vec3{at[0] + 0.5, at[1], at[2] + 0.5}, 0, definition.InitBorn, ""); ok {
 			baby.spawn(r, SpawnHatch)
+			levelEvent(r, pos, blockCenter(pos), packet.LevelEventParticleLegacyEvent|particleDriedGhastHatch, 0)
 		}
 		if r.SetBlock(pos, 0, s.reg.Blocks.Air()) {
 			r.UpdateNeighbours(pos)
@@ -45,5 +50,7 @@ func (s *Host) TickDriedGhast(r *world.Region, pos cube.Pos, block uint32) {
 func (s *Host) setDriedGhastStage(r *world.Region, pos cube.Pos, block uint32, level int32) {
 	if next := s.withState(block, stateRehydration, level); next != block && r.SetBlock(pos, 0, next) {
 		r.UpdateNeighbours(pos)
+		// BDS 1.26.60 plays state_change at the block's centre with the block as data.
+		playSound(r, pos, s.blockSound(packet.SoundEventStateChange, blockCenter(pos), next), nil)
 	}
 }

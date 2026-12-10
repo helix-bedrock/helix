@@ -540,7 +540,7 @@ func (m *Mob) Shoot(_ *mob.Mob, target behavior.ID, def string, aux int32, power
 		dir = world.LookVector(float32(yawDeg), float32(pitch))
 	}
 	pr := m.s.newProjectile(spec, start, dir, speed, nil)
-	pr.shooter, pr.separated = m, false
+	pr.shooter = m
 	if def == nameArrow && aux > 0 && aux <= math.MaxUint8 {
 		pr.aux = uint8(aux)
 	}
