@@ -676,12 +676,48 @@ func (s *Host) clipBoxMove(r *world.Region, e *world.Entity, by mgl32.Vec3) (mgl
 		return mgl32.Vec3{}, false
 	}
 	var moved mgl32.Vec3
+	// A long push, as BDS: the box jumps all but the last
+	// pistonPushTail of the way when nothing solid is where it lands, and only that tail
+	// runs into blocks. A push of up to about the entity's own size moves through blocks.
+	reach := max(hi[0]-lo[0], hi[1]-lo[1])*0.5 + 0.5
+	if n := by.Len(); n*n >= reach*reach {
+		jump := by.Mul((n - pistonPushTail) / n)
+		jLo, jHi := lo.Add(jump), hi.Add(jump)
+		if !s.blockBoxIn(r, jLo, jHi) {
+			moved, lo, hi, by = jump, jLo, jHi, by.Sub(jump)
+		}
+	}
 	for axis := range 3 {
-		moved[axis] = s.clipSweep(r, lo, hi, axis, by[axis])
-		lo[axis] += moved[axis]
-		hi[axis] += moved[axis]
+		d := s.clipSweep(r, lo, hi, axis, by[axis])
+		moved[axis] += d
+		lo[axis] += d
+		hi[axis] += d
 	}
 	return moved, moved != (mgl32.Vec3{})
+}
+
+// pistonPushTail is how much of a long piston push still runs into blocks, as BDS.
+const pistonPushTail = 0.4
+
+// blockBoxIn reports whether a block's collision box overlaps the box lo..hi.
+func (s *Host) blockBoxIn(r *world.Region, lo, hi mgl32.Vec3) bool {
+	for x := itemFloor(lo[0]); x <= itemFloor(hi[0]); x++ {
+		for y := itemFloor(lo[1]); y <= itemFloor(hi[1]); y++ {
+			for z := itemFloor(lo[2]); z <= itemFloor(hi[2]); z++ {
+				pos := cube.Pos{x, y, z}
+				b, ok := r.Block(pos, 0)
+				if !ok {
+					return true
+				}
+				for _, box := range s.boxesFor(r, pos, b, lo, hi) {
+					if boxesOverlap(lo, hi, pos, box) {
+						return true
+					}
+				}
+			}
+		}
+	}
+	return false
 }
 
 // pistonPush moves the player and tells its client where it now is, and how fast it goes
