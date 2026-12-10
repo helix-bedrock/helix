@@ -65,9 +65,13 @@ File-by-file map of the engine. Not loaded into agent context; search it for the
   an unloaded chunk, an entity that moved into another region's section
   is handed to it at the end of the tick, and one whose chunk unloads is
   unloaded with it (`EntityConfig.Unloaded`).
-  Regions tick only the phases that exist so far (queued work, player
-  input, chunk sending, block ticks, visibility, movement, one flush per
-  player, saving). Crowded regions spread their work over idle cores with
+  Regions tick in BDS's order (measured on BDS 1.26.70 with gdb): queued
+  work, the players (their think and the packets they queued: BDS handles
+  packets before its level tick), the view, the chunks (block ticks, then
+  block entities), every other entity (BDS ticks actors after its chunks,
+  so what a piston pushes moves on in the same tick), then the circuits
+  (`RegionTicker.AfterEntities`: BDS evaluates redstone last), then light,
+  chunk sending, visibility, movement, one flush per player, saving. Crowded regions spread their work over idle cores with
   `Region.Parallel` (`parallel.go`; `Config.ParallelMin`, `ParallelHelpers`,
   `Dimension.SetParallel`): every entity's `EntityConfig.Think` (mob AI,
   players' `Setup.Think` steps, the physics of items, orbs, TNT, falling

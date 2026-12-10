@@ -9,10 +9,11 @@ import (
 // the tick observer (Dimension.SetTickObserver).
 const (
 	PhaseDrain = iota
-	PhaseEntities
+	PhasePlayers
 	PhaseViewers
-	PhaseBeforeBlocks
 	PhaseBlocks
+	PhaseEntities
+	PhaseCircuits
 	PhaseLight
 	PhaseChunks
 	PhaseMovement
@@ -23,20 +24,22 @@ const (
 )
 
 // PhaseName names part p of a region tick, as the over-budget warning does: "drain",
-// "entities", "viewers", "before_blocks", "blocks", "light", "chunks", "movement", "flush",
+// "players", "viewers", "blocks", "entities", "circuits", "light", "chunks", "movement", "flush",
 // "save" or "hand_off". Empty for a number that is no part.
 func PhaseName(p int) string {
 	switch p {
 	case PhaseDrain:
 		return "drain"
-	case PhaseEntities:
-		return "entities"
+	case PhasePlayers:
+		return "players"
 	case PhaseViewers:
 		return "viewers"
-	case PhaseBeforeBlocks:
-		return "before_blocks"
 	case PhaseBlocks:
 		return "blocks"
+	case PhaseEntities:
+		return "entities"
+	case PhaseCircuits:
+		return "circuits"
 	case PhaseLight:
 		return "light"
 	case PhaseChunks:

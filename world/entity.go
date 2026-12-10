@@ -139,13 +139,14 @@ type EntityConfig struct {
 	// after another. Unlike Think it may change other entities' state directly, and the
 	// entities after it see that change. Mob goals run here.
 	Serial func(e *Entity)
-	// Think runs every tick just before the input phase, for every entity at once: a crowded
+	// Think runs every tick just before Input, for every entity at once: a crowded
 	// region spreads the calls over idle cores (Region.Parallel), so Think may only read the
 	// region and other entities and change the entity's own state. What it does to anything
 	// else it queues for Input, which applies it in runtime ID order. Mob AI thinks here.
 	Think func(e *Entity)
-	// Input runs every tick in the region's player input phase, entities
-	// in runtime ID order: a player handles the packets it queued here.
+	// Input runs every tick after Think, entities in runtime ID order: a player's before the
+	// chunks tick (it handles the packets it queued here), any other entity's after the
+	// chunks' block ticks and block entities, as BDS ticks actors after its chunks.
 	Input func(e *Entity)
 	// TickAnywhere runs Physics, Publish, Serial, Think and Input even while the entity's chunk is not ticking. Without
 	// it an entity that is not a player's stands still where no simulation zone or ticking
@@ -636,38 +637,24 @@ func unload(e *Entity) {
 	}
 }
 
-// tickEntities removes the entities removed since the last tick, then runs
-// the player input phase.
-func (r *Region) tickEntities() {
-	removed := false
-	for _, e := range r.entities {
-		e.inMu.Lock()
-		removed = removed || e.removed
-		e.inMu.Unlock()
-	}
-	if removed {
-		r.entities = slices.DeleteFunc(r.entities, func(e *Entity) bool {
-			e.inMu.Lock()
-			rem := e.removed
-			e.inMu.Unlock()
-			if rem {
-				r.removeEntity(e)
-				if e.conf.Removed != nil {
-					e.conf.Removed(e)
-				}
-				// Whoever still holds the entity sees it in no region from here on: a check that
-				// it is in the region asking cannot let anything reach an entity whose owner has
-				// already let go of it (a player that left saves while this tick goes on).
-				r.d.mu.Lock()
-				e.region = nil
-				r.d.mu.Unlock()
-			}
-			return rem
-		})
-		r.syncPlayers()
-	}
+// tickPlayers runs the players' ticks and the packets they queued, before the chunks tick,
+// as BDS handles packets before its level tick.
+func (r *Region) tickPlayers() { r.tickEntities(true) }
+
+// tickActors runs every other entity's tick after the chunks' block ticks and block
+// entities, as BDS ticks actors after its chunks: a piston's push this tick is seen by
+// what it pushed in the same tick.
+func (r *Region) tickActors() { r.tickEntities(false) }
+
+// tickEntities sweeps out removed entities, then runs the players' (players) or the
+// others' Physics, Publish, Serial and Think, then their Input in runtime ID order.
+func (r *Region) tickEntities(players bool) {
+	r.sweepRemoved()
 	r.thinkers = r.thinkers[:0]
 	for _, e := range r.entities {
+		if (e.conf.Viewer != nil) != players {
+			continue
+		}
 		e.frozen = !r.entityTicks(e)
 		if (e.conf.Physics != nil || e.conf.Publish != nil || e.conf.Serial != nil || e.conf.Think != nil) && !e.frozen {
 			r.thinkers = append(r.thinkers, e)
@@ -678,10 +665,42 @@ func (r *Region) tickEntities() {
 	}
 	// Input may move entities between chunks, never add or remove them.
 	for _, e := range r.entities {
-		if e.conf.Input != nil && !e.frozen {
+		if (e.conf.Viewer != nil) == players && e.conf.Input != nil && !e.frozen {
 			e.conf.Input(e)
 		}
 	}
+}
+
+// sweepRemoved drops the entities removed since it last ran.
+func (r *Region) sweepRemoved() {
+	removed := false
+	for _, e := range r.entities {
+		e.inMu.Lock()
+		removed = removed || e.removed
+		e.inMu.Unlock()
+	}
+	if !removed {
+		return
+	}
+	r.entities = slices.DeleteFunc(r.entities, func(e *Entity) bool {
+		e.inMu.Lock()
+		rem := e.removed
+		e.inMu.Unlock()
+		if rem {
+			r.removeEntity(e)
+			if e.conf.Removed != nil {
+				e.conf.Removed(e)
+			}
+			// Whoever still holds the entity sees it in no region from here on: a check that
+			// it is in the region asking cannot let anything reach an entity whose owner has
+			// already let go of it (a player that left saves while this tick goes on).
+			r.d.mu.Lock()
+			e.region = nil
+			r.d.mu.Unlock()
+		}
+		return rem
+	})
+	r.syncPlayers()
 }
 
 // entityTicks reports whether e ticks this tick: a player's entity always, any other while

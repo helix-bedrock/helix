@@ -259,11 +259,27 @@ func TestPistonBoltCarriesCart(t *testing.T) {
 		r.UpdateNeighbours(cube.Pos{19, oy + 3, 2})
 		tick = r.CurrentTick()
 	})
+	// Each tick's cart x and z as BDS logged them (BDS 1.26.70 with a gdb trace): a push
+	// and the snap onto the next rail come in the same tick, as BDS ticks actors after the
+	// pistons (block actors).
+	want := [][2]float32{{13.51, 2.25}, {12.3175, 2.8175}, {8.51, 2.8175}, {7.2838, 2.2162}, {3.51, 2.2162}, {2.885, 2.5}}
+	var got [][2]float32
+	start := cart.Position()
 	waitFor(t, "the bolt to run", func() bool {
 		var now int64
-		run(func(r *world.Region) { now = r.CurrentTick() })
+		run(func(r *world.Region) {
+			now = r.CurrentTick()
+			if p := cart.Position(); (len(got) > 0 || p != start) && len(got) < len(want) {
+				got = append(got, [2]float32{p[0], p[2]})
+			}
+		})
 		return now >= tick+60
 	})
+	for i, w := range want {
+		if i >= len(got) || math.Abs(float64(got[i][0]-w[0])) > 1e-3 || math.Abs(float64(got[i][1]-w[1])) > 1e-3 {
+			t.Fatalf("cart %d ticks after the first push at x, z %v, want %v", i, got, want)
+		}
+	}
 	var pos mgl32.Vec3
 	run(func(r *world.Region) { pos = cart.Position() })
 	if math.Abs(float64(pos[0]-2.885)) > 1e-3 || math.Abs(float64(pos[2]-2.5)) > 1e-3 {

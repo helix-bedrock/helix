@@ -40,8 +40,9 @@ type BlockTicker interface {
 // RegionTicker is a BlockTicker that also works per region and per chunk, for
 // systems such as circuits that span blocks. Runs: owner of the region.
 type RegionTicker interface {
-	// BeforeBlockTicks runs once per region tick, before its chunks tick.
-	BeforeBlockTicks(r *Region)
+	// AfterEntities runs once per region tick, after its chunks and then its entities
+	// ticked: where BDS evaluates redstone.
+	AfterEntities(r *Region)
 	// ChunkTicked runs after a chunk's block ticks.
 	ChunkTicked(r *Region, pos mcdb.ChunkPos)
 	// ChunkArrived runs when a chunk has loaded into the region.

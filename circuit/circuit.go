@@ -372,9 +372,10 @@ func (t *Ticker) circuitOf(r *world.Region) *regionCircuit {
 	return c
 }
 
-// BeforeBlockTicks seeds a new System, applies queued changes and, every
-// redstone tick, evaluates. Runs: owner of the region.
-func (t *Ticker) BeforeBlockTicks(r *world.Region) {
+// AfterEntities seeds a new System, applies queued changes and, every redstone
+// tick, evaluates: after the chunks and entities ticked, as BDS. Block entities read
+// what it worked out on the next tick. Runs: owner of the region.
+func (t *Ticker) AfterEntities(r *world.Region) {
 	c := t.circuitOf(r)
 	if !c.seeded {
 		c.seeded = true

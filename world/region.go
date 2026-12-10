@@ -405,29 +405,31 @@ func (r *Region) post(e entry) {
 	r.inMu.Unlock()
 }
 
-// tick runs one tick, in RFC 0002's order. Only the phases that exist so
-// far: queued work (finished loads, RunAt), player input, chunk sending,
-// block ticks, then what players see (BDS's order: entities entering and
-// leaving view,
-// then movement), one flush per player, saving, and handing the entities
-// that left to their new region.
+// tick runs one tick, in BDS's order where it decides a result: queued work and player
+// input (BDS handles packets before its level tick), the view and chunk sending, then the
+// chunks' block ticks and block entities, then the entities, then the circuits (BDS ticks
+// chunks, then actors, then evaluates redstone). Then what players see (BDS's order:
+// entities entering and leaving view, then movement), one flush per player, saving, and
+// handing the entities that left to their new region.
 func (r *Region) tick() {
 	t := &r.phases
 	t.start()
 	r.ticks++
 	r.drain()
 	t.mark(PhaseDrain)
-	r.tickEntities()
-	t.mark(PhaseEntities)
+	r.tickPlayers()
+	t.mark(PhasePlayers)
 	r.planViewers()
 	r.viewers = slices.DeleteFunc(r.viewers, func(v *Viewer) bool { return !r.updateViewer(v) })
 	t.mark(PhaseViewers)
-	if rt, ok := r.d.conf.Ticker.(RegionTicker); ok {
-		rt.BeforeBlockTicks(r)
-	}
-	t.mark(PhaseBeforeBlocks)
 	r.tickBlocks()
 	t.mark(PhaseBlocks)
+	r.tickActors()
+	t.mark(PhaseEntities)
+	if rt, ok := r.d.conf.Ticker.(RegionTicker); ok {
+		rt.AfterEntities(r)
+	}
+	t.mark(PhaseCircuits)
 	r.flushLight()
 	t.mark(PhaseLight)
 	r.sendChunkPackets()
