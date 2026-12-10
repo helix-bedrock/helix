@@ -120,15 +120,20 @@ func (s *Host) isStalagmiteTip(block uint32) bool {
 // above and it was put against the bottom of a block; otherwise it stands. Its thickness is
 // worked out as the drip package does (drip.Thickness), asking to merge with an opposite tip
 // unless the player sneaks. An icicle also sets attached_bit when the block holding it is not
-// an icicle.
+// an icicle. False where nothing would hold it, above or below.
 func dripstoneState(pl *Placement, name string) (uint32, bool) {
 	p := pl.Player
 	r := p.entity.Region()
 	if r == nil {
 		return pl.Block, true
 	}
-	above := p.s.dripstoneHeld(r, pl.Pos, true, name)
-	hang := !p.s.dripstoneHeld(r, pl.Pos, false, name) || above && cube.Face(pl.Face) == cube.FaceDown
+	above, below := p.s.dripstoneHeld(r, pl.Pos, true, name), p.s.dripstoneHeld(r, pl.Pos, false, name)
+	// BDS's mayPlace: it goes only where something holds it, above or below, whatever face
+	// was clicked.
+	if !above && !below {
+		return 0, false
+	}
+	hang := !below || above && cube.Face(pl.Face) == cube.FaceDown
 	blocks := p.s.reg.Blocks
 	states := maps.Clone(blocks.States(pl.Block))
 	states["hanging"] = uint8(0)
