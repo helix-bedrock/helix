@@ -157,15 +157,50 @@ func (p *Player) useItemOn(clicked cube.Pos, face int32, click mgl32.Vec3, first
 	if held.Empty() || !first && snaps && p.lastUse == useBlock {
 		return false
 	}
+	if !p.mayUseBlockItem(held) {
+		return false
+	}
+	if !g.sys.BlockPermission(p, clicked, face, false) {
+		return false
+	}
 	// BDS refuses every item's use on a block while the player's eyes are in powder snow.
 	if eyes, ok := r.Block(world.BlockAt(p.entity.Position()), 0); ok && p.s.reg.Blocks.Name(eyes) == namePowderSnow {
 		return false
 	}
-	if !g.sys.BlockPermission(p, clicked, face, false) || !p.useHeldOn(r, clicked, face, click, held) {
+	if !p.useHeldOn(r, clicked, face, click, held) {
 		return false
 	}
 	if snaps && p.lastUse == useNothing {
 		p.lastUse = usePlaced
+	}
+	return true
+}
+
+// BlockProperty bits of the blocks only some players may place from their items, BDS's
+// numbering: the command and structure blocks, and the world builder's allow, deny,
+// border and chalkboard blocks.
+const (
+	operatorBlockFlag     = 1 << 29
+	worldBuilderBlockFlag = 1 << 21
+)
+
+// mayUseBlockItem is BDS's check before an item is used on a block, for the block items
+// some players may not place: a command or structure block only by an operator who
+// builds instantly and may run commands, a world builder's block only by an operator in
+// creative, who is told otherwise.
+func (p *Player) mayUseBlockItem(held ItemStack) bool {
+	block, ok := p.itemBlock(held)
+	if !ok {
+		return true
+	}
+	flags := p.s.reg.Blocks.Properties(block).TypeFlags
+	a := &p.abilities
+	if flags&operatorBlockFlag != 0 && (!a.Flag(AbilityInstantBuild) || a.CommandPermission == CommandPermissionAny || !a.Flag(AbilityOperatorCommands)) {
+		return false
+	}
+	if flags&worldBuilderBlockFlag != 0 && (!a.Flag(AbilityOperatorCommands) || !p.creative()) {
+		p.MessageTranslated("item.worldbuilder.block.failed")
+		return false
 	}
 	return true
 }
@@ -192,7 +227,7 @@ func (p *Player) snapsWhenHeld(held ItemStack) bool {
 
 // snapFlags are BDS's BlockProperty bits of the blocks a held click keeps placing along:
 // stairs, half slabs, buttons and the world builder's blocks.
-const snapFlags = 1<<0 | 1<<1 | 1<<8 | 1<<21
+const snapFlags = 1<<0 | 1<<1 | 1<<8 | worldBuilderBlockFlag
 
 // usesBlockSneaking reports whether held still uses the clicked block while the player
 // sneaks, as BDS has it: an item tagged as an axe, a hoe or a shovel, shears and honeycomb.
