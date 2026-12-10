@@ -13,12 +13,12 @@ import (
 // bellBlock rings when clicked from the right side.
 const bellBlock = "minecraft:bell"
 
-// What a player's click did first, as BDS keeps it for the repeats of a held
-// click.
+// What the first click of a held use did, as BDS keeps it for the repeats: nothing yet, the
+// clicked block's own use, or a snapping block item placed (snapsWhenHeld).
 const (
 	useNothing = iota
 	useBlock
-	useItem
+	usePlaced
 )
 
 // BlockUse is a player clicking a block.

@@ -1,6 +1,8 @@
 package player
 
 import (
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/go-gl/mathgl/mgl32"
@@ -108,8 +110,11 @@ func (p *Player) handleClickBlock(d *protocol.UseItemTransactionData) {
 
 // useItemOn is BDS's GameMode useItemOn: the event, the clicked block's use,
 // then the held item. first is false for the repeats sent while the button is
-// held, which stay with whichever of the two the first click did, so a held
-// click does not flap a door. False if nothing happened.
+// held. BDS runs a repeat like a first click, so a held click flaps a door and
+// places a spawn egg's mob again, with two rules for items that place a snapping
+// block (snapsWhenHeld): once the first click placed one, repeats place again without
+// using the block clicked, and once it used the block, they place nothing. False if
+// nothing happened.
 func (p *Player) useItemOn(clicked cube.Pos, face int32, click mgl32.Vec3, first bool) bool {
 	if face < int32(cube.FaceDown) || face > int32(cube.FaceEast) {
 		return false
@@ -135,9 +140,12 @@ func (p *Player) useItemOn(clicked cube.Pos, face int32, click mgl32.Vec3, first
 			return false
 		}
 	}
+	snaps := p.snapsWhenHeld(held)
 	// A player sneaking with something in hand uses the item, not the block, unless the
-	// item is one that works on blocks (usesBlockSneaking).
-	if (held.Empty() || !p.Moving(MoveSneaking) || p.usesBlockSneaking(held)) && p.lastUse != useItem {
+	// item is one that works on blocks (usesBlockSneaking). BDS skips the block on a repeat
+	// only for an item whose first click placed its snapping block, and only when the block
+	// clicked is one with a use; a block without one does nothing here either.
+	if (held.Empty() || !p.Moving(MoveSneaking) || p.usesBlockSneaking(held)) && (first || p.lastUse != usePlaced || !snaps) {
 		u := &BlockUse{Player: p, Pos: clicked, Block: target, Face: face, ClickPos: click, Item: held}
 		if g.sys.UseBlock(u) {
 			if p.lastUse == useNothing {
@@ -146,26 +154,61 @@ func (p *Player) useItemOn(clicked cube.Pos, face int32, click mgl32.Vec3, first
 			return true
 		}
 	}
-	if p.lastUse == useBlock {
-		return true
-	}
-	if held.Empty() || !g.sys.BlockPermission(p, clicked, face, false) {
+	if held.Empty() || !first && snaps && p.lastUse == useBlock {
 		return false
 	}
-	if !p.useHeldOn(r, clicked, face, click, held) {
+	// BDS refuses every item's use on a block while the player's eyes are in powder snow.
+	if eyes, ok := r.Block(world.BlockAt(p.entity.Position()), 0); ok && p.s.reg.Blocks.Name(eyes) == namePowderSnow {
 		return false
 	}
-	if p.lastUse == useNothing {
-		p.lastUse = useItem
+	if !g.sys.BlockPermission(p, clicked, face, false) || !p.useHeldOn(r, clicked, face, click, held) {
+		return false
+	}
+	if snaps && p.lastUse == useNothing {
+		p.lastUse = usePlaced
 	}
 	return true
 }
 
+// snapsWhenHeld reports whether held places a block BDS lets a held click keep placing
+// along: stairs, slabs, buttons, fences, panes and bars, walls and the world builder's
+// allow, deny, border and chalkboard blocks (their block types' flags and kinds).
+func (p *Player) snapsWhenHeld(held ItemStack) bool {
+	if held.Empty() {
+		return false
+	}
+	block, ok := p.itemBlock(held)
+	if !ok {
+		return false
+	}
+	blocks := p.s.reg.Blocks
+	if blocks.Properties(block).TypeFlags&snapFlags != 0 {
+		return true
+	}
+	name := blocks.Name(block)
+	return strings.HasSuffix(name, "_fence") || strings.HasSuffix(name, "_pane") ||
+		strings.HasSuffix(name, "_bars") || strings.HasSuffix(name, "_wall")
+}
+
+// snapFlags are BDS's BlockProperty bits of the blocks a held click keeps placing along:
+// stairs, half slabs, buttons and the world builder's blocks.
+const snapFlags = 1<<0 | 1<<1 | 1<<8 | 1<<21
+
 // usesBlockSneaking reports whether held still uses the clicked block while the player
-// sneaks, as BDS has it: an item tagged as an axe or a hoe, shears and honeycomb. So a
-// sneaking player still strips a log, tills dirt, shears a hive and waxes copper.
+// sneaks, as BDS has it: an item tagged as an axe, a hoe or a shovel, shears and honeycomb.
+// So a sneaking player still strips a log, tills dirt, makes a path, shears a hive and
+// waxes copper.
 func (p *Player) usesBlockSneaking(held ItemStack) bool {
-	return held.Name == nameShears || held.Name == nameHoneycomb || p.s.axe(held.Name) || p.holdsHoe(held)
+	return held.Name == nameShears || held.Name == nameHoneycomb || p.s.axe(held.Name) || p.holdsHoe(held) || p.holdsTagged(held, tagShovel)
+}
+
+// holdsTagged reports whether s is an item with the tag.
+func (p *Player) holdsTagged(s ItemStack, tag string) bool {
+	if s.Empty() {
+		return false
+	}
+	t, ok := p.s.reg.Items.ByName(s.Name)
+	return ok && slices.Contains(t.Tags, tag)
 }
 
 // useHeldOn is the held item's part of useItemOn: an item with a use of its own on

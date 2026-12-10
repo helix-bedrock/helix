@@ -15,6 +15,8 @@ import (
 const (
 	// tagHoe is the item tag BDS's dirt blocks look for (minecraft:is_hoe).
 	tagHoe = "minecraft:is_hoe"
+	// tagShovel marks shovels, which still use the block clicked while sneaking.
+	tagShovel = "minecraft:is_shovel"
 	// nameBoneMeal is the bone meal item.
 	nameBoneMeal = "minecraft:bone_meal"
 	// hoeWear is the damage a hoe takes from tilling (on_tool_used's hurtAndBreak).
