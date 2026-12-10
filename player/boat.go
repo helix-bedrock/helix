@@ -566,7 +566,11 @@ func (p *Player) placeBoat(r *world.Region, clicked cube.Pos, face int32, click 
 			return false
 		}
 	}
+	if p.pendingIn(lo, hi, nil) {
+		return false
+	}
 	b := p.s.SpawnBoat(r.Dimension(), wood, chest, pos, p.entity.Rotation().Yaw+boatTurn)
+	p.spawned(b.entity)
 	if name := customName(held); name != "" {
 		b.name = name
 	}

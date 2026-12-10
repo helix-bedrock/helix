@@ -307,7 +307,11 @@ func (p *Player) placeCushion(r *world.Region, clicked cube.Pos, face int32, cli
 		}
 	}
 	yaw := cushionYaw(p.entity.Rotation().Yaw)
+	if p.pendingIn(lo, hi, pendingCushionBox) {
+		return false
+	}
 	c := p.s.SpawnCushion(r.Dimension(), pos, yaw, color)
+	p.spawned(c.entity)
 	if name := customName(held); name != "" {
 		c.name = name
 	}
@@ -404,4 +408,12 @@ func (s *Host) loadCushion(r *world.Region, at mcdb.ChunkPos, saved chunk.Entity
 	}
 	c.entity = r.AddLoadedEntity(at, c.config(saved.ID, s.runtimeIDs.Add(1), mgl32.Vec3{pos[0], pos[1], pos[2]}, rot))
 	return true
+}
+
+// pendingCushionBox is a cushion's box for pendingIn; other entities do not count.
+func pendingCushionBox(e *world.Entity) (lo, hi mgl32.Vec3, ok bool) {
+	if _, ok = e.Owner().(*Cushion); ok {
+		lo, hi = cushionBox(e.Position())
+	}
+	return lo, hi, ok
 }

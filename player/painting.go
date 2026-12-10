@@ -429,7 +429,10 @@ func (p *Player) placePainting(r *world.Region, clicked cube.Pos, face int32) bo
 	if m, ok = p.hangingPlaceAllowed(clicked, dir, m); !ok {
 		return false
 	}
-	p.s.SpawnPainting(r, clicked, dir, m)
+	if lo, hi := paintingBox(paintingPos(clicked, dir, m), dir, m); p.pendingIn(lo, hi, pendingPaintingBox) {
+		return false
+	}
+	p.spawned(p.s.SpawnPainting(r, clicked, dir, m).entity)
 	levelEvent(r, clicked, blockVec(clicked), levelEventPaintingPlace, 0)
 	if !p.creative() {
 		p.useHeld()
@@ -525,4 +528,13 @@ func (s *Host) loadPainting(r *world.Region, at mcdb.ChunkPos, saved chunk.Entit
 	yaw := paintingYaw(p.dir)
 	p.entity = r.AddLoadedEntity(at, p.config(saved.ID, s.runtimeIDs.Add(1), mgl32.Vec3{pos[0], pos[1], pos[2]}, world.Rotation{Yaw: yaw, HeadYaw: yaw}))
 	return true
+}
+
+// pendingPaintingBox is a painting's box for pendingIn; other entities do not count.
+func pendingPaintingBox(e *world.Entity) (lo, hi mgl32.Vec3, ok bool) {
+	o, ok := e.Owner().(*Painting)
+	if ok {
+		lo, hi = paintingBox(e.Position(), o.dir, o.motive)
+	}
+	return lo, hi, ok
 }

@@ -383,7 +383,7 @@ func (p *Player) placeArmorStand(r *world.Region, clicked cube.Pos, face int32) 
 			return false
 		}
 	}
-	if p.s.entityIn(r, blockVec(at), blockVec(at).Add(mgl32.Vec3{1, 2, 1})) {
+	if lo, hi := blockVec(at), blockVec(at).Add(mgl32.Vec3{1, 2, 1}); p.s.entityIn(r, lo, hi) || p.pendingIn(lo, hi, nil) {
 		return false
 	}
 	blocks := p.s.reg.Blocks
@@ -400,9 +400,11 @@ func (p *Player) placeArmorStand(r *world.Region, clicked cube.Pos, face int32) 
 	}
 	yaw = float32(math.Floor(float64((yaw-180+22.5)/45))) * 45
 	pos := blockVec(at).Add(mgl32.Vec3{0.5, 0, 0.5})
-	if _, ok := p.s.SpawnMob(r.Dimension(), armorStandID, pos, yaw); !ok {
+	m, ok := p.s.SpawnMob(r.Dimension(), armorStandID, pos, yaw)
+	if !ok {
 		return false
 	}
+	p.spawned(m.entity)
 	if !p.creative() {
 		p.useHeld()
 	}

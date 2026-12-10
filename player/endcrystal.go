@@ -230,7 +230,7 @@ func (p *Player) placeEndCrystal(r *world.Region, clicked cube.Pos) bool {
 	}
 	lo := mgl32.Vec3{float32(clicked[0]), float32(clicked[1]), float32(clicked[2])}
 	hi := lo.Add(mgl32.Vec3{1, crystalClearHeight, 1})
-	if p.entityIn(r, lo, hi) {
+	if p.entityIn(r, lo, hi) || p.pendingIn(lo, hi, nil) {
 		return false
 	}
 	feet := mgl32.Vec3{lo[0] + 0.5, lo[1] + 1, lo[2] + 0.5}
@@ -238,6 +238,7 @@ func (p *Player) placeEndCrystal(r *world.Region, clicked cube.Pos) bool {
 	if c.entity == nil {
 		return false
 	}
+	p.spawned(c.entity)
 	p.s.postGameEvent(r, gameEventEntityPlace, feet, p, 0, false)
 	p.useUpHeld()
 	p.flush()
