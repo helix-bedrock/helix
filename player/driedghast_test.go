@@ -1,0 +1,72 @@
+package player
+
+import (
+	"testing"
+
+	"github.com/helix-bedrock/entity/behavior"
+
+	"github.com/helix-bedrock/helix/world"
+	"github.com/helix-bedrock/world/cube"
+)
+
+// TestDriedGhastHatches: in water a dried ghast rehydrates a stage a tick and the tick at
+// stage 3 hatches a ghastling and removes the block; out of water it dries back.
+func TestDriedGhastHatches(t *testing.T) {
+	p, d, y := cartWorld(t, "minecraft:stone", nil)
+	p.s.setUpMobs()
+	pos := cube.Pos{10, y + 1, 5}
+	blocks := p.s.reg.Blocks
+	level := func(r *world.Region) int32 {
+		b, _ := r.Block(pos, 0)
+		if blocks.Name(b) != "minecraft:dried_ghast" {
+			return -1
+		}
+		v, _ := blocks.States(b)[stateRehydration].(int32)
+		return v
+	}
+	tick := func(r *world.Region) {
+		b, _ := r.Block(pos, 0)
+		p.s.TickDriedGhast(r, pos, b)
+	}
+	onRegion(d, func(r *world.Region) {
+		setNamed(t, p, r, pos, "minecraft:dried_ghast", nil)
+		tick(r)
+		if got := level(r); got != 0 {
+			t.Errorf("dry at 0: level %d, want 0", got)
+		}
+		water, _ := blocks.Block(nameWater)
+		r.SetBlock(pos, 1, water)
+		for want := int32(1); want <= 3; want++ {
+			tick(r)
+			if got := level(r); got != want {
+				t.Fatalf("in water: level %d, want %d", got, want)
+			}
+		}
+		r.SetBlock(pos, 1, blocks.Air())
+		tick(r)
+		if got := level(r); got != 2 {
+			t.Fatalf("dried: level %d, want 2", got)
+		}
+		r.SetBlock(pos, 1, water)
+		tick(r)
+		tick(r)
+		if got := level(r); got != -1 {
+			t.Fatalf("after hatching the block is still there at level %d", got)
+		}
+	})
+	var babies, ticks int
+	var list []*world.Entity
+	waitRegion(t, d, func(*world.Region) bool { ticks++; return ticks > 5 })
+	onRegion(d, func(r *world.Region) {
+		for _, e := range r.AppendEntities(list[:0]) {
+			if m, ok := e.Owner().(*Mob); ok && m.m.Type() == typeHappyGhast {
+				if m.m.Flag(behavior.FlagBaby) {
+					babies++
+				}
+			}
+		}
+	})
+	if babies != 1 {
+		t.Fatalf("%d ghastlings hatched, want 1", babies)
+	}
+}

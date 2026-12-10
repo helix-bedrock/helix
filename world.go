@@ -15,6 +15,7 @@ import (
 	"github.com/helix-bedrock/helix/connect"
 	"github.com/helix-bedrock/helix/copper"
 	"github.com/helix-bedrock/helix/daytime"
+	"github.com/helix-bedrock/helix/driedghast"
 	"github.com/helix-bedrock/helix/drip"
 	"github.com/helix-bedrock/helix/fall"
 	"github.com/helix-bedrock/helix/farm"
@@ -279,7 +280,8 @@ func (s *Server) vanillaTicker(doFireTick bool) (*circuit.Ticker, error) {
 	coppers := copper.NewTicker(copper.NewTable(s.reg.Blocks), s.ageCopper, s.fire)
 	eggs := turtleegg.NewTicker(s.reg.Blocks, serverEggs{s}, coppers)
 	snifferEggs := snifferegg.NewTicker(s.reg.Blocks, serverEggs{s}, eggs)
-	frosted := frostedice.NewTicker(s.reg.Blocks, serverIce{s}, snifferEggs)
+	driedGhasts := driedghast.NewTicker(s.reg.Blocks, serverEggs{s}, snifferEggs)
+	frosted := frostedice.NewTicker(s.reg.Blocks, serverIce{s}, driedGhasts)
 	dripping := drip.NewTicker(s.reg.Blocks, serverCauldrons{s}, serverDripstone{s: s, attached: attached}, frosted)
 	portals := portal.NewTicker(s.portals, s.dimensionOf, dripping)
 	connections := connect.NewTicker(table, portals)
@@ -538,6 +540,13 @@ type serverEggs struct{ s *Server }
 func (e serverEggs) TickEgg(r *world.Region, pos cube.Pos, block uint32) {
 	if host := e.s.players.Load(); host != nil {
 		host.TickEgg(r, pos, block)
+	}
+}
+
+// TickDriedGhast implements driedghast.Blocks.
+func (e serverEggs) TickDriedGhast(r *world.Region, pos cube.Pos, block uint32) {
+	if host := e.s.players.Load(); host != nil {
+		host.TickDriedGhast(r, pos, block)
 	}
 }
 
