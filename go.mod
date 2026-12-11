@@ -14,9 +14,9 @@ require (
 	github.com/helix-bedrock/redstone v0.0.0-20261211005139-dc32b1eccd5e
 	github.com/helix-bedrock/world v0.0.0-20261211230558-05f433b2e536
 	github.com/helix-bedrock/worldgen v0.0.0-20261211232338-c7494451c7ee
-	github.com/pion/ice/v4 v4.4.9
+	github.com/pion/ice/v4 v4.4.10
 	github.com/pion/webrtc/v4 v4.2.29
-	golang.org/x/net v0.63.0
+	golang.org/x/net v0.64.0
 )
 
 require (
@@ -41,7 +41,7 @@ require (
 	github.com/pion/transport/v5 v5.1.5 // indirect
 	github.com/pion/turn/v5 v5.1.3 // indirect
 	github.com/wlynxg/anet v0.0.5 // indirect
-	golang.org/x/crypto v0.59.0 // indirect
+	golang.org/x/crypto v0.60.0 // indirect
 	golang.org/x/exp v0.0.0-20261011100332-faecfb24eb49 // indirect
 	golang.org/x/image v0.44.0 // indirect
 	golang.org/x/sys v0.50.0 // indirect
