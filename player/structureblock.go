@@ -1,0 +1,349 @@
+package player
+
+import (
+	"maps"
+
+	"github.com/helix-bedrock/helix/world"
+	"github.com/helix-bedrock/protocol/packet"
+	"github.com/helix-bedrock/world/cube"
+)
+
+// Structure blocks as BDS 1.26.70: the "StructureBlock" block entity with its save, the
+// client's StructureBlockUpdate, the block's structure_block_type state following the mode,
+// and redstone running the mode on the rising edge of power. The client opens the editor on
+// its own; the server sends nothing on use, as BDS. Saving and placing structures are in
+// structure.go, the store and the template packets in structurestore.go.
+//
+// Not built: BDS's optional name hook on the update (it strips "mystructure:" and hands the
+// update elsewhere when enabled; what enables it is not known).
+const (
+	// structureBlockName is the structure block's block.
+	structureBlockName = "minecraft:structure_block"
+	// structureBlockEntityID is the block entity's saved id.
+	structureBlockEntityID = "StructureBlock"
+	// structureTypeState is the block state that shows the mode.
+	structureTypeState = "structure_block_type"
+)
+
+// Structure block modes, BDS's numbering, also the index into structureTypes.
+const (
+	StructureModeData int32 = iota
+	StructureModeSave
+	StructureModeLoad
+	StructureModeCorner
+	StructureModeInvalid
+	StructureModeExport
+)
+
+// structureTypes are the structure_block_type values by mode.
+var structureTypes = [...]string{"data", "save", "load", "corner", "invalid", "export"}
+
+// Reach for the editor's update, as BDS: from the player's position to the block's corner.
+const (
+	structureReachCreative = 14.0
+	structureReachOther    = 8.7
+)
+
+// StructureBlock is a structure block's block entity. Its fields are what BDS keeps; set
+// them only on the owner of the chunk, then call Changed. Get one with StructureBlockAt.
+type StructureBlock struct {
+	s     *Host
+	chunk world.ChunkHandle
+	// saved keeps the saved keys Helix does not read, written back as they were.
+	saved map[string]any
+	// Mode is the mode, a StructureMode constant.
+	Mode int32
+	// Name is the structure's name as typed; FilteredName the profanity-filtered one, empty
+	// when the client sent none.
+	Name, FilteredName string
+	// DataField is Data mode's text; nothing runs it, as in BDS.
+	DataField string
+	// Offset is where the structure's corner is from the block; Size its size.
+	Offset, Size [3]int32
+	// IgnoreEntities leaves entities out of saving and loading, IncludePlayers puts players
+	// in a save, RemoveBlocks leaves blocks out, KeepStructureVoid keeps structure voids as
+	// blocks on save.
+	IgnoreEntities, IncludePlayers, RemoveBlocks, KeepStructureVoid bool
+	// ShowBoundingBox draws the outline on clients (never in Corner mode).
+	ShowBoundingBox bool
+	// Rotation is quarter turns clockwise (0 to 3); Mirror 0 none, 1 x (flips north and
+	// south), 2 z (flips east and west), 3 both.
+	Rotation, Mirror uint8
+	// AnimationMode is 0 none, 1 layer by layer, 2 block by block; AnimationSeconds how long a
+	// load takes with one.
+	AnimationMode    uint8
+	AnimationSeconds float32
+	// Integrity is the percent (0 to 100) of blocks a load places, picked with Seed (0 random).
+	Integrity float32
+	Seed      int64
+	// RedstoneSaveMode is where a save run by redstone goes: 0 memory only, 1 the world.
+	RedstoneSaveMode int32
+	// LastTouched is the unique ID of the player who last edited it, -1 for none.
+	LastTouched int64
+	// Waterlogged is the last update's waterlogged setting: not saved, as BDS.
+	Waterlogged bool
+	// powered latches redstone, so only the rising edge runs the mode; saved as isPowered.
+	powered bool
+}
+
+// newStructureBlock is a fresh structure block as BDS constructs one.
+func (s *Host) newStructureBlock() *StructureBlock {
+	return &StructureBlock{
+		s: s, Mode: StructureModeSave, Offset: [3]int32{0, -1, 0}, Size: [3]int32{5, 5, 5},
+		ShowBoundingBox: true, Integrity: 100, LastTouched: -1,
+	}
+}
+
+// StructureBlockAt returns the structure block entity at pos. Runs: owner of the chunk.
+func StructureBlockAt(r *world.Region, pos cube.Pos) (*StructureBlock, bool) {
+	be, ok := r.BlockEntity(pos)
+	if !ok {
+		return nil, false
+	}
+	sb, ok := be.(*StructureBlock)
+	return sb, ok
+}
+
+// BindBlockEntity keeps the chunk the block is in.
+func (sb *StructureBlock) BindBlockEntity(h world.ChunkHandle) { sb.chunk = h }
+
+// BlockEntityPlaced sets the block's structure_block_type to the block entity's mode: BDS
+// makes a new structure block in Save mode whatever state was placed, and the state follows.
+func (sb *StructureBlock) BlockEntityPlaced(r *world.Region, pos cube.Pos) {
+	sb.s.setStructureType(r, pos, sb.Mode)
+}
+
+// KeepBlockEntity keeps the settings when only the mode state changes.
+func (sb *StructureBlock) KeepBlockEntity(block uint32) bool {
+	return sb.s.reg.Blocks.Name(block) == structureBlockName
+}
+
+// Changed saves the chunk, sets the mode's block state and tells clients. Runs: owner.
+func (sb *StructureBlock) Changed(r *world.Region, pos cube.Pos) {
+	sb.chunk.Changed()
+	sb.s.setStructureType(r, pos, sb.Mode)
+	r.SendBlockEntity(pos)
+}
+
+// setStructureType sets the block's structure_block_type to the mode's, as BDS does when the
+// mode changes.
+func (s *Host) setStructureType(r *world.Region, pos cube.Pos, mode int32) {
+	if mode < 0 || int(mode) >= len(structureTypes) {
+		return
+	}
+	blocks := s.reg.Blocks
+	b, ok := r.Block(pos, 0)
+	if !ok || blocks.Name(b) != structureBlockName {
+		return
+	}
+	states := maps.Clone(blocks.States(b))
+	states[structureTypeState] = structureTypes[mode]
+	if next, ok := blocks.StateID(structureBlockName, states); ok && next != b {
+		r.SetBlock(pos, 0, next)
+	}
+}
+
+// loadStructureBlock brings back a saved structure block as BDS reads one: keys it does not
+// find keep the fresh block's values, integrity is held to 0 to 100, and an old
+// animationTicks becomes seconds.
+func (s *Host) loadStructureBlock(saved map[string]any) *StructureBlock {
+	sb := s.newStructureBlock()
+	sb.saved = maps.Clone(saved)
+	sb.Mode, _ = saved["data"].(int32)
+	sb.RedstoneSaveMode, _ = saved["redstoneSaveMode"].(int32)
+	for i, axis := range [...]string{"x", "y", "z"} {
+		sb.Offset[i], _ = saved[axis+"StructureOffset"].(int32)
+		if v, ok := saved[axis+"StructureSize"].(int32); ok {
+			sb.Size[i] = v
+		}
+	}
+	sb.Name, _ = saved["structureName"].(string)
+	sb.FilteredName, _ = saved["filteredStructureName"].(string)
+	sb.DataField, _ = saved["dataField"].(string)
+	for key, field := range map[string]*bool{
+		"ignoreEntities": &sb.IgnoreEntities, "includePlayers": &sb.IncludePlayers,
+		"removeBlocks": &sb.RemoveBlocks, "keepStructureVoid": &sb.KeepStructureVoid,
+	} {
+		if v, ok := saved[key].(uint8); ok {
+			*field = v != 0
+		}
+	}
+	if v, ok := saved["lastTouchedPlayerId"].(int64); ok {
+		sb.LastTouched = v
+	}
+	if v, ok := saved["isPowered"].(uint8); ok {
+		sb.powered = v != 0
+	}
+	if v, ok := saved["showBoundingBox"].(uint8); ok {
+		sb.ShowBoundingBox = v != 0
+	}
+	sb.Rotation, _ = saved["rotation"].(uint8)
+	sb.Mirror, _ = saved["mirror"].(uint8)
+	sb.AnimationMode, _ = saved["animationMode"].(uint8)
+	if v, ok := saved["animationSeconds"].(float32); ok {
+		sb.AnimationSeconds = v
+	} else if t, ok := saved["animationTicks"].(int32); ok {
+		sb.AnimationSeconds = float32(t) / 20
+	}
+	if v, ok := saved["integrity"].(float32); ok {
+		sb.Integrity = min(max(v, 0), 100)
+	}
+	sb.Seed, _ = saved["seed"].(int64)
+	for _, k := range structureBlockKeys {
+		delete(sb.saved, k)
+	}
+	return sb
+}
+
+// structureBlockKeys are the keys the block entity reads and writes itself.
+var structureBlockKeys = [...]string{
+	"data", "redstoneSaveMode", "isPowered", "xStructureOffset", "yStructureOffset", "zStructureOffset",
+	"xStructureSize", "yStructureSize", "zStructureSize", "structureName", "filteredStructureName",
+	"dataField", "ignoreEntities", "includePlayers", "removeBlocks", "keepStructureVoid",
+	"lastTouchedPlayerId", "showBoundingBox", "rotation", "mirror", "animationMode",
+	"animationSeconds", "animationTicks", "integrity", "seed",
+}
+
+// SaveData is the block as BDS saves it, in its order; clients get the same.
+func (sb *StructureBlock) SaveData(pos cube.Pos) map[string]any {
+	m := maps.Clone(sb.saved)
+	if m == nil {
+		m = map[string]any{"isMovable": uint8(1)}
+	}
+	m["id"] = structureBlockEntityID
+	m["x"], m["y"], m["z"] = int32(pos[0]), int32(pos[1]), int32(pos[2]) //nolint:gosec // block coordinates fit int32
+	m["data"] = sb.Mode
+	m["redstoneSaveMode"] = sb.RedstoneSaveMode
+	m["isPowered"] = boolByte(sb.powered)
+	for i, axis := range [...]string{"x", "y", "z"} {
+		m[axis+"StructureOffset"] = sb.Offset[i]
+		m[axis+"StructureSize"] = sb.Size[i]
+	}
+	m["structureName"] = sb.Name
+	if sb.FilteredName != "" {
+		m["filteredStructureName"] = sb.FilteredName
+	}
+	m["dataField"] = sb.DataField
+	m["ignoreEntities"] = boolByte(sb.IgnoreEntities)
+	m["includePlayers"] = boolByte(sb.IncludePlayers)
+	m["removeBlocks"] = boolByte(sb.RemoveBlocks)
+	m["keepStructureVoid"] = boolByte(sb.KeepStructureVoid)
+	m["lastTouchedPlayerId"] = sb.LastTouched
+	m["showBoundingBox"] = boolByte(sb.ShowBoundingBox && sb.Mode != StructureModeCorner)
+	m["rotation"] = sb.Rotation
+	m["mirror"] = sb.Mirror
+	m["animationMode"] = sb.AnimationMode
+	m["animationSeconds"] = sb.AnimationSeconds
+	m["integrity"] = sb.Integrity
+	m["seed"] = sb.Seed
+	return m
+}
+
+// NetworkData is the save: BDS sends clients the same compound.
+func (sb *StructureBlock) NetworkData(pos cube.Pos) map[string]any { return sb.SaveData(pos) }
+
+// mayEditStructures is BDS's operator block check for the structure editor: a player who
+// builds instantly and has operator commands.
+func (p *Player) mayEditStructures() bool {
+	return p.abilities.Flag(AbilityInstantBuild) && p.abilities.Flag(AbilityOperatorCommands)
+}
+
+// inStructureReach is BDS's reach check for the editor: the block's corner within 14 blocks
+// of a creative player's position, 8.7 of anyone else's.
+func (p *Player) inStructureReach(pos cube.Pos) bool {
+	reach := float32(structureReachOther)
+	if p.creative() {
+		reach = structureReachCreative
+	}
+	return p.Position().Sub(blockVec(pos)).Len() <= reach
+}
+
+// handleStructureBlockUpdate is the editor's update, as BDS: a player who may edit, in
+// reach, at a structure block, sets its settings (size and offset held to the limits) and
+// runs Save or Load at once when asked. Anything else is ignored without a reply, as BDS.
+func handleStructureBlockUpdate(p *Player, pk *packet.StructureBlockUpdate) {
+	if p.entity == nil || !p.mayEditStructures() {
+		return
+	}
+	r := p.entity.Region()
+	if r == nil {
+		return
+	}
+	pos := toCube(pk.Position)
+	if !p.inStructureReach(pos) {
+		return
+	}
+	sb, ok := StructureBlockAt(r, pos)
+	if !ok {
+		return
+	}
+	st := pk.Settings
+	sb.Name, sb.DataField = pk.StructureName, pk.DataField
+	sb.FilteredName = ""
+	if v, ok := pk.FilteredStructureName.Value(); ok {
+		sb.FilteredName = v
+	}
+	sb.IncludePlayers, sb.ShowBoundingBox = pk.IncludePlayers, pk.ShowBoundingBox
+	sb.Mode = pk.StructureBlockType
+	sb.RedstoneSaveMode = int32(pk.RedstoneSaveMode)
+	sb.KeepStructureVoid, sb.Waterlogged = pk.KeepStructureVoid, pk.Waterlogged
+	sb.IgnoreEntities, sb.RemoveBlocks = st.IgnoreEntities, st.IgnoreBlocks
+	sb.Rotation, sb.Mirror = st.Rotation, st.Mirror
+	sb.AnimationMode, sb.AnimationSeconds = st.AnimationMode, st.AnimationDuration
+	sb.Integrity, sb.Seed = st.Integrity, int64(st.Seed)
+	sb.LastTouched = st.LastEditingPlayerUniqueID
+	sb.Offset = [3]int32{st.Offset[0], st.Offset[1], st.Offset[2]}
+	sb.Size = [3]int32{st.Size[0], st.Size[1], st.Size[2]}
+	p.s.clampStructureBox(r, pos, &sb.Offset, &sb.Size)
+	sb.Changed(r, pos)
+	if pk.ShouldTrigger {
+		sb.run(r, pos, true)
+		sb.powered = false
+	}
+}
+
+// clampStructureBox holds a structure block's box to BDS's limits: x and z sizes 1 to the
+// limit (64 unless changed with SetStructureLimits), the y offset inside the dimension's
+// heights and the y size to what fits above it. X and z offsets are free, as BDS.
+func (s *Host) clampStructureBox(r *world.Region, pos cube.Pos, offset, size *[3]int32) {
+	lo, hi := int32(r.Dimension().Range()[0]), int32(r.Dimension().Range()[1])+1 //nolint:gosec // heights fit int32
+	y := int32(pos[1])                                                           //nolint:gosec // heights fit int32
+	offset[1] = min(max(offset[1], lo-y), hi-1-y)
+	limit := s.StructureLimits().MaxSize
+	for _, i := range [...]int{0, 2} {
+		size[i] = max(size[i], 1)
+		if limit > 0 {
+			size[i] = min(size[i], limit)
+		}
+	}
+	size[1] = min(max(size[1], 1), hi-offset[1]-y, hi-lo)
+}
+
+// PowerStructureBlock is redstone reaching (on) or leaving a structure block: the rising
+// edge runs its mode, as BDS. Runs: owner of the region.
+func (s *Host) PowerStructureBlock(r *world.Region, pos cube.Pos, on bool) {
+	sb, ok := StructureBlockAt(r, pos)
+	if !ok {
+		return
+	}
+	if !on {
+		sb.powered = false
+		return
+	}
+	if sb.powered {
+		return
+	}
+	sb.powered = true
+	sb.run(r, pos, sb.RedstoneSaveMode == 1)
+}
+
+// run is the block's mode at work: Save stores the structure (in the world when disk, else
+// only in memory), Load places it; Data and Corner do nothing, as BDS.
+func (sb *StructureBlock) run(r *world.Region, pos cube.Pos, disk bool) {
+	switch sb.Mode {
+	case StructureModeSave:
+		sb.s.structureBlockSave(r, pos, sb, disk)
+	case StructureModeLoad:
+		sb.s.structureBlockLoad(r, pos, sb)
+	}
+}

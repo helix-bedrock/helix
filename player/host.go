@@ -225,7 +225,9 @@ type Host struct {
 	// mobScratch holds the mob runtime's entity scan buffers (mobScratch).
 	mobScratch sync.Pool
 	// maps is every loaded map; mapPalette what blocks and biomes draw on them.
-	maps       *mapStore
+	maps *mapStore
+	// structures are the saved structures structure blocks and /structure share.
+	structures *structureStore
 	mapPalette *mapPalette
 	// globalTicks counts the global owner's ticks, for saving maps.
 	globalTicks uint64
@@ -287,6 +289,7 @@ func NewHost(conf HostConfig, setup *Setup) (*Host, error) {
 		return nil, err
 	}
 	h.maps = newMapStore(conf.WorldStore)
+	h.structures = newStructureStore(conf.WorldStore)
 	if conf.Items != nil {
 		h.startHeldWriter(conf.Items)
 	}

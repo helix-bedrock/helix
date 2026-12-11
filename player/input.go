@@ -184,6 +184,12 @@ func vanillaHandlers(s *Setup) error {
 	if err := Handle(s, handleLecternUpdate); err != nil {
 		return err
 	}
+	if err := Handle(s, handleStructureBlockUpdate); err != nil {
+		return err
+	}
+	if err := Handle(s, handleStructureTemplateRequest); err != nil {
+		return err
+	}
 	if err := Handle(s, handleBookEdit); err != nil {
 		return err
 	}

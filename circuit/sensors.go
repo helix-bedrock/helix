@@ -487,12 +487,21 @@ func (t *Ticker) playNote(r *world.Region, pos cube.Pos, note uint8) {
 // nameTNT is the block redstone lights.
 const nameTNT = "minecraft:tnt"
 
+// nameStructure is the structure block, run by redstone as BDS: on the rising edge of power.
+const nameStructure = "minecraft:structure_block"
+
 // SetPowerDripleaf sets what power reaching a big dripleaf does (as in BDS: a tilted
 // head goes back up). Call it before the world ticks.
 func (t *Ticker) SetPowerDripleaf(fn func(r *world.Region, pos cube.Pos)) { t.powerDripleaf = fn }
 
 // Powered reports whether the circuit part at pos has power. Runs: owner of the region.
 func (t *Ticker) Powered(r *world.Region, pos cube.Pos) bool { return t.Signal(r, pos) > 0 }
+
+// SetPowerStructure sets what power reaching (on) or leaving (off) a structure block does.
+// Call it before the world ticks.
+func (t *Ticker) SetPowerStructure(fn func(r *world.Region, pos cube.Pos, on bool)) {
+	t.powerStructure = fn
+}
 
 // SetPowerTNT sets what power reaching a TNT block does. Call it before the world ticks.
 func (t *Ticker) SetPowerTNT(fn func(r *world.Region, pos cube.Pos)) { t.powerTNT = fn }
