@@ -3,6 +3,9 @@ package fall
 import (
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // Scaffolding as BDS 1.26.70 runs it: stability and bottom and their update, placing,
@@ -17,10 +20,7 @@ import (
 
 // Scaffolding's names and numbers.
 const (
-	nameScaffolding     = "minecraft:scaffolding"
-	stateStability      = "stability"
-	stateStabilityCheck = "stability_check"
-	stateBottom         = "bottom"
+	stateBottom = "bottom"
 	// scaffoldLoose is the stability of a scaffolding nothing holds up.
 	scaffoldLoose = 7
 	// BDS's tick delays: placed 2, a neighbour changed 1.
@@ -28,18 +28,10 @@ const (
 	delayScaffoldNeighbour = 1
 )
 
-// Names a placed scaffolding may not go into, and the ones a loose one may go over.
-const (
-	nameLava         = "minecraft:lava"
-	nameFlowingLava  = "minecraft:flowing_lava"
-	nameWater        = "minecraft:water"
-	nameFlowingWater = "minecraft:flowing_water"
-)
-
 // scaffoldStates reads a scaffolding state's stability, stability_check and bottom.
 func scaffoldStates(states map[string]any) (int8, bool, bool) {
-	s, _ := states[stateStability].(int32)
-	c, _ := states[stateStabilityCheck].(uint8)
+	s, _ := states[statename.Stability].(int32)
+	c, _ := states[statename.StabilityCheck].(uint8)
 	b, _ := states[stateBottom].(uint8)
 	return int8(min(max(s, 0), scaffoldLoose)), c != 0, b != 0 //nolint:gosec // clamped to 0..7
 }
@@ -49,7 +41,7 @@ func (t *Table) findScaffolds() {
 	for s := range int32(scaffoldLoose + 1) {
 		for c := range uint8(2) {
 			for b := range uint8(2) {
-				if id, ok := t.blocks.StateID(nameScaffolding, map[string]any{stateStability: s, stateStabilityCheck: c, stateBottom: b}); ok {
+				if id, ok := t.blocks.StateID(blockname.Scaffolding, map[string]any{statename.Stability: s, statename.StabilityCheck: c, stateBottom: b}); ok {
 					t.scaffold[s][c][b] = id
 				}
 			}
@@ -108,7 +100,7 @@ func (t *Table) ScaffoldState(r *world.Region, pos cube.Pos) uint32 {
 // scaffolding nothing would hold up only over air or water, where it falls at once.
 func (t *Table) ScaffoldMayPlace(r *world.Region, pos cube.Pos) bool {
 	if at, ok := r.Block(pos, 0); ok {
-		if n := t.blocks.Name(at); n == nameLava || n == nameFlowingLava {
+		if n := t.blocks.Name(at); n == blockname.Lava || n == blockname.FlowingLava {
 			return false
 		}
 	}
@@ -123,7 +115,7 @@ func (t *Table) ScaffoldMayPlace(r *world.Region, pos cube.Pos) bool {
 		return true
 	}
 	n := t.blocks.Name(below)
-	return below == t.air || n == nameWater || n == nameFlowingWater
+	return below == t.air || n == blockname.Water || n == blockname.FlowingWater
 }
 
 // updateScaffold writes the stability and bottom a scaffolding at pos has now into its

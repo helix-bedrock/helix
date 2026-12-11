@@ -7,6 +7,9 @@ import (
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // Chorus plants and flowers, from BDS 1.26.60 (the research note is private):
@@ -21,9 +24,7 @@ import (
 //     125, a dead one plays 126; the sides test is), and a projectile breaking it
 //     with its drops under projectilescanbreakblocks.
 const (
-	chorusPlant  = "minecraft:chorus_plant"
-	chorusFlower = "minecraft:chorus_flower"
-	endStone     = "minecraft:end_stone"
+	endStone = blockname.EndStone
 )
 
 // Numbers of chorus in BDS.
@@ -79,7 +80,7 @@ func (t *Ticker) newChorusKit() *chorusKit {
 		for i, side := range chorusSides() {
 			props["minecraft:connection_"+side.name] = mask>>i&1 == 1
 		}
-		id, ok := b.StateID(chorusPlant, props)
+		id, ok := b.StateID(blockname.ChorusPlant, props)
 		if !ok {
 			k.plants[mask] = math.MaxUint32
 			continue
@@ -88,7 +89,7 @@ func (t *Ticker) newChorusKit() *chorusKit {
 		t.info[id] = stateInfo{kind: kindChorusPlant, age: int8(mask)} //nolint:gosec // 6 bits
 	}
 	for age := range int32(chorusDeadAge + 1) {
-		id, ok := b.StateID(chorusFlower, map[string]any{stateAge: age})
+		id, ok := b.StateID(blockname.ChorusFlower, map[string]any{statename.Age: age})
 		if !ok {
 			k.flowers[age] = math.MaxUint32
 			continue

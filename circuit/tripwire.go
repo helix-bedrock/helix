@@ -6,19 +6,9 @@ import (
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/redstone"
 	"github.com/helix-bedrock/world/cube"
-)
 
-// The blocks of a tripwire.
-const (
-	nameHook     = "minecraft:tripwire_hook"
-	nameTripWire = "minecraft:trip_wire"
-)
-
-// Their states.
-const (
-	stateDirection = "direction"
-	stateAttached  = "attached_bit"
-	stateDisarmed  = "disarmed_bit"
+	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // BDS's numbers for a tripwire.
@@ -27,8 +17,6 @@ const (
 	hookNoSource = -1
 	// tripHeight is the height of the part of a wire's block that senses.
 	tripHeight = 0.15625
-	// nameShears is the item that cuts a wire without setting it off.
-	nameShears = "minecraft:shears"
 )
 
 // The hook directions a wire tells: the hook found going south has direction north,
@@ -50,7 +38,7 @@ func oppositeHook(d int32) int32 { return (d + 2) % int32(len(hookSteps)) }
 
 // hookDirection is a hook's direction, kept in range.
 func hookDirection(states map[string]any) int32 {
-	d := intState(states, stateDirection)
+	d := intState(states, statename.Direction)
 	if d < 0 || int(d) >= len(hookSteps) {
 		return 0
 	}
@@ -70,7 +58,7 @@ func (t *Ticker) hookLook(c *regionCircuit, pos cube.Pos, block uint32, source i
 	states := t.blocks.States(block)
 	d := hookDirection(states)
 	step := hookSteps[d]
-	wasAttached, wasPowered := bitState(states, stateAttached), bitState(states, statePowered)
+	wasAttached, wasPowered := bitState(states, statename.AttachedBit), bitState(states, statename.PoweredBit)
 	attached, pressed, other := true, false, 0
 	var seen [hookReachLimit]wireSeen
 	hookReach := t.settings.Get().Tripwire.HookReach
@@ -92,8 +80,8 @@ func (t *Ticker) hookLook(c *regionCircuit, pos cube.Pos, block uint32, source i
 			continue
 		}
 		s := t.blocks.States(b)
-		seen[i] = wireSeen{wire: true, disarmed: bitState(s, stateDisarmed)}
-		pressed = pressed || (!seen[i].disarmed && bitState(s, statePowered))
+		seen[i] = wireSeen{wire: true, disarmed: bitState(s, statename.DisarmedBit)}
+		pressed = pressed || (!seen[i].disarmed && bitState(s, statename.PoweredBit))
 		if i == source {
 			c.r.ScheduleTick(pos, block, t.settings.Get().Tripwire.Delay, 0)
 			attached = attached && !seen[i].disarmed
@@ -101,10 +89,10 @@ func (t *Ticker) hookLook(c *regionCircuit, pos cube.Pos, block uint32, source i
 	}
 	hooked := other >= 2 && attached
 	on := hooked && pressed
-	next := t.with(t.with(block, stateAttached, flag(hooked)), statePowered, flag(on))
+	next := t.with(t.with(block, statename.AttachedBit, flag(hooked)), statename.PoweredBit, flag(on))
 	if other > 0 {
 		at := cube.Pos{pos[0] + step[0]*other, pos[1], pos[2] + step[2]*other}
-		t.setHook(c, at, t.with(next, stateDirection, oppositeHook(d)), on)
+		t.setHook(c, at, t.with(next, statename.Direction, oppositeHook(d)), on)
 		t.hookSound(c.r, at, next, hooked, on, wasAttached, wasPowered)
 	}
 	t.hookSound(c.r, pos, next, hooked, on, wasAttached, wasPowered)
@@ -118,7 +106,7 @@ func (t *Ticker) hookLook(c *regionCircuit, pos cube.Pos, block uint32, source i
 		}
 		at := cube.Pos{pos[0] + step[0]*i, pos[1], pos[2] + step[2]*i}
 		if b, ok := c.r.Block(at, 0); ok && t.kind(b) == kindTripWire {
-			t.setByCircuit(c, at, t.with(b, stateAttached, flag(attached)))
+			t.setByCircuit(c, at, t.with(b, statename.AttachedBit, flag(attached)))
 		}
 	}
 }
@@ -200,8 +188,8 @@ func (t *Ticker) tellHook(c *regionCircuit, pos, step cube.Pos, facing int32) {
 // changed, and while it is pressed has it look again later.
 func (t *Ticker) wireUpdate(c *regionCircuit, pos cube.Pos, block uint32) {
 	pressed := t.wireTouched(c, pos)
-	if pressed != bitState(t.blocks.States(block), statePowered) {
-		t.setByCircuit(c, pos, t.with(block, statePowered, flag(pressed)))
+	if pressed != bitState(t.blocks.States(block), statename.PoweredBit) {
+		t.setByCircuit(c, pos, t.with(block, statename.PoweredBit, flag(pressed)))
 		t.tellHooks(c, pos)
 	}
 	if pressed {
@@ -235,6 +223,6 @@ func (t *Ticker) DestroyBlock(r *world.Region, pos cube.Pos, block uint32, item 
 		return
 	}
 	c := t.circuitOf(r)
-	t.setByCircuit(c, pos, t.with(block, statePowered, flag(item != nameShears)))
+	t.setByCircuit(c, pos, t.with(block, statename.PoweredBit, flag(item != itemname.Shears)))
 	t.tellHooks(c, pos)
 }

@@ -1,6 +1,7 @@
 package connect
 
 import (
+	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
@@ -24,9 +25,6 @@ const (
 )
 
 var cornerNames = [cornerCount]string{"none", "inner_left", "inner_right", "outer_left", "outer_right"}
-
-// cornerState is the stair corner's state name.
-const cornerState = "minecraft:corner"
 
 // The horizontal directions in the order BDS's stair code numbers them.
 const (
@@ -67,14 +65,14 @@ func stairsOf(blocks *registry.Blocks) (index []uint16, facts []stairFacts) {
 	for id := range index {
 		state := uint32(id) //nolint:gosec // state IDs fit uint32
 		s := blocks.States(state)
-		if _, ok := s[cornerState].(string); !ok {
+		if _, ok := s[statename.Corner].(string); !ok {
 			continue
 		}
-		w, ok := s["weirdo_direction"].(int32)
+		w, ok := s[statename.WeirdoDirection].(int32)
 		if !ok || w < 0 || w > 3 {
 			continue
 		}
-		up, _ := s["upside_down_bit"].(uint8)
+		up, _ := s[statename.UpsideDownBit].(uint8)
 		f := stairFacts{dir: weirdoDirs[w], top: up != 0}
 		name := blocks.Name(state)
 		next := make(map[string]any, len(s))
@@ -83,7 +81,7 @@ func stairsOf(blocks *registry.Blocks) (index []uint16, facts []stairFacts) {
 		}
 		complete := true
 		for c, cn := range cornerNames {
-			next[cornerState] = cn
+			next[statename.Corner] = cn
 			cid, ok := blocks.StateID(name, next)
 			if !ok {
 				complete = false

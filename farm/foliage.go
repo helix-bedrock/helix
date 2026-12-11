@@ -6,6 +6,9 @@ import (
 	"github.com/helix-bedrock/helix/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // Flowers, grass and the other foliage, from BDS 1.26.60: when a neighbour changes and the
@@ -69,30 +72,30 @@ const (
 
 // foliageRules are the foliage blocks by their rule.
 var foliageRules = map[string]foliageRule{
-	"minecraft:dandelion": ruleSoil, "minecraft:poppy": ruleSoil, "minecraft:blue_orchid": ruleSoil,
-	"minecraft:allium": ruleSoil, "minecraft:azure_bluet": ruleSoil, "minecraft:red_tulip": ruleSoil,
-	"minecraft:orange_tulip": ruleSoil, "minecraft:white_tulip": ruleSoil, "minecraft:pink_tulip": ruleSoil,
-	"minecraft:oxeye_daisy": ruleSoil, "minecraft:cornflower": ruleSoil, "minecraft:lily_of_the_valley": ruleSoil,
-	"minecraft:open_eyeblossom": ruleSoil, "minecraft:closed_eyeblossom": ruleSoil,
-	"minecraft:golden_dandelion": ruleSoil, "minecraft:torchflower": ruleSoil,
-	"minecraft:short_grass": ruleSoil, "minecraft:fern": ruleSoil, "minecraft:bush": ruleSoil,
-	"minecraft:red_shrub": ruleSoil, "minecraft:firefly_bush": ruleSoil,
-	"minecraft:crimson_roots": ruleNetherFlower, "minecraft:warped_roots": ruleNetherFlower,
-	"minecraft:wither_rose":     ruleWitherRose,
-	"minecraft:deadbush":        ruleDeadBush,
-	"minecraft:short_dry_grass": ruleDryGrass, "minecraft:tall_dry_grass": ruleDryGrass,
-	"minecraft:azalea": ruleAzalea, "minecraft:flowering_azalea": ruleAzalea,
-	"minecraft:sunflower": ruleDouble, "minecraft:lilac": ruleDouble, "minecraft:rose_bush": ruleDouble,
-	"minecraft:peony": ruleDouble, "minecraft:tall_grass": ruleDouble, "minecraft:large_fern": ruleDouble,
-	"minecraft:pitcher_plant": ruleDouble,
-	"minecraft:leaf_litter":   ruleMushroom, "minecraft:pink_petals": ruleBed, "minecraft:wildflowers": ruleBed,
-	"minecraft:brown_mushroom": ruleMushroom, "minecraft:red_mushroom": ruleMushroom,
-	"minecraft:waterlily":          ruleLily,
-	"minecraft:mangrove_propagule": rulePropagule,
-	"minecraft:sea_pickle":         rulePickle,
-	"minecraft:cactus_flower":      ruleCactusFlower,
-	"minecraft:shelf_mushroom":     ruleShelf,
-	seagrass:                       ruleSeagrass,
+	blockname.Dandelion: ruleSoil, blockname.Poppy: ruleSoil, blockname.BlueOrchid: ruleSoil,
+	blockname.Allium: ruleSoil, blockname.AzureBluet: ruleSoil, blockname.RedTulip: ruleSoil,
+	blockname.OrangeTulip: ruleSoil, blockname.WhiteTulip: ruleSoil, blockname.PinkTulip: ruleSoil,
+	blockname.OxeyeDaisy: ruleSoil, blockname.Cornflower: ruleSoil, blockname.LilyOfTheValley: ruleSoil,
+	blockname.OpenEyeblossom: ruleSoil, blockname.ClosedEyeblossom: ruleSoil,
+	blockname.GoldenDandelion: ruleSoil, blockname.Torchflower: ruleSoil,
+	blockname.ShortGrass: ruleSoil, blockname.Fern: ruleSoil, blockname.Bush: ruleSoil,
+	blockname.RedShrub: ruleSoil, blockname.FireflyBush: ruleSoil,
+	blockname.CrimsonRoots: ruleNetherFlower, blockname.WarpedRoots: ruleNetherFlower,
+	blockname.WitherRose:    ruleWitherRose,
+	blockname.Deadbush:      ruleDeadBush,
+	blockname.ShortDryGrass: ruleDryGrass, blockname.TallDryGrass: ruleDryGrass,
+	blockname.Azalea: ruleAzalea, blockname.FloweringAzalea: ruleAzalea,
+	blockname.Sunflower: ruleDouble, blockname.Lilac: ruleDouble, blockname.RoseBush: ruleDouble,
+	blockname.Peony: ruleDouble, blockname.TallGrass: ruleDouble, blockname.LargeFern: ruleDouble,
+	blockname.PitcherPlant: ruleDouble,
+	blockname.LeafLitter:   ruleMushroom, blockname.PinkPetals: ruleBed, blockname.Wildflowers: ruleBed,
+	blockname.BrownMushroom: ruleMushroom, blockname.RedMushroom: ruleMushroom,
+	blockname.Waterlily:         ruleLily,
+	blockname.MangrovePropagule: rulePropagule,
+	blockname.SeaPickle:         rulePickle,
+	blockname.CactusFlower:      ruleCactusFlower,
+	blockname.ShelfMushroom:     ruleShelf,
+	blockname.Seagrass:          ruleSeagrass,
 }
 
 // coralColours are the coral kinds, each with a fan, a wall fan and their dead forms.
@@ -108,15 +111,6 @@ var shelfFace = map[string]cube.Face{"south": cube.FaceSouth, "west": cube.FaceW
 const (
 	materialIce    = 13
 	materialCactus = 15
-)
-
-// stateUpperBit is a double plant's half.
-const stateUpperBit = "upper_block_bit"
-
-// stateSeagrass is seagrass's type; seagrassTypes gives each its stateInfo facing.
-const (
-	seagrass      = "minecraft:seagrass"
-	stateSeagrass = "sea_grass_type"
 )
 
 const (
@@ -152,18 +146,18 @@ func (t *Ticker) newFoliageKit() *foliageKit {
 			}
 		}
 	}
-	names(k.nether, "minecraft:soul_soil", "minecraft:warped_nylium", "minecraft:crimson_nylium")
-	names(k.wither, "minecraft:netherrack", "minecraft:soul_sand")
-	names(k.dry, "minecraft:sand", "minecraft:red_sand", "minecraft:suspicious_sand")
+	names(k.nether, blockname.SoulSoil, blockname.WarpedNylium, blockname.CrimsonNylium)
+	names(k.wither, blockname.Netherrack, blockname.SoulSand)
+	names(k.dry, blockname.Sand, blockname.RedSand, blockname.SuspiciousSand)
 	for _, c := range [...]string{"white", "orange", "magenta", "light_blue", "yellow", "lime", "pink", "gray",
 		"light_gray", "cyan", "purple", "blue", "brown", "green", "red", "black"} {
 		names(k.terracotta, "minecraft:"+c+"_terracotta")
 	}
-	k.hardenedClay, _ = b.Block("minecraft:hardened_clay")
-	k.clay, _ = b.Block("minecraft:clay")
-	k.pot, _ = b.Block("minecraft:decorated_pot")
-	k.leaves, _ = b.Block("minecraft:mangrove_leaves")
-	k.water, _ = b.Block("minecraft:water")
+	k.hardenedClay, _ = b.Block(blockname.HardenedClay)
+	k.clay, _ = b.Block(blockname.Clay)
+	k.pot, _ = b.Block(blockname.DecoratedPot)
+	k.leaves, _ = b.Block(blockname.MangroveLeaves)
+	k.water, _ = b.Block(blockname.Water)
 	rules := maps.Clone(foliageRules)
 	for _, c := range coralColours {
 		for _, dead := range [...]string{"", "dead_"} {
@@ -177,17 +171,17 @@ func (t *Ticker) newFoliageKit() *foliageKit {
 			continue
 		}
 		upper := int8(0)
-		if v, _ := b.States(id)[stateUpperBit].(uint8); v != 0 {
+		if v, _ := b.States(id)[statename.UpperBlockBit].(uint8); v != 0 {
 			upper = 1
 		}
 		if rule == ruleSeagrass {
-			v, _ := b.States(id)[stateSeagrass].(string)
+			v, _ := b.States(id)[statename.SeaGrassType].(string)
 			upper = seagrassTypes[v]
 		}
 		t.info[id].kind, t.info[id].crop, t.info[id].facing = kindFoliage, uint8(rule), upper
 		if rule == ruleDouble && upper == 0 {
 			states := maps.Clone(b.States(id))
-			states[stateUpperBit] = uint8(1)
+			states[statename.UpperBlockBit] = uint8(1)
 			if up, ok := b.StateID(b.Name(id), states); ok {
 				k.upper[id] = up
 			}
@@ -233,7 +227,7 @@ func (t *Ticker) foliageSurvives(r *world.Region, pos cube.Pos, block, below uin
 	case ruleLily:
 		return t.waterSourceAt(r, pos.Side(cube.FaceDown)) || t.blocks.Properties(below).Material == materialIce
 	case rulePropagule:
-		if v, _ := t.blocks.States(block)["hanging"].(uint8); v != 0 {
+		if v, _ := t.blocks.States(block)[statename.Hanging].(uint8); v != 0 {
 			above, ok := r.Block(pos.Side(cube.FaceUp), 0)
 			return !ok || t.blocks.Name(above) == t.blocks.Name(k.leaves)
 		}
@@ -243,13 +237,13 @@ func (t *Ticker) foliageSurvives(r *world.Region, pos cube.Pos, block, below uin
 	case ruleCoralFan:
 		return t.topHolds(below)
 	case ruleWallFan:
-		d, _ := t.blocks.States(block)["coral_direction"].(int32)
+		d, _ := t.blocks.States(block)[statename.CoralDirection].(int32)
 		if d < 0 || int(d) >= len(wallFanFace) {
 			return true
 		}
 		return t.heldFrom(r, pos, wallFanFace[d])
 	case ruleShelf:
-		d, _ := t.blocks.States(block)["minecraft:cardinal_direction"].(string)
+		d, _ := t.blocks.States(block)[statename.CardinalDirection].(string)
 		f, ok := shelfFace[d]
 		return !ok || t.heldFrom(r, pos, f)
 	case ruleSeagrass:
@@ -277,7 +271,7 @@ func (t *Ticker) seagrassSurvives(r *world.Region, pos cube.Pos, below uint32, s
 		above, ok := r.Block(pos.Side(cube.FaceUp), 0)
 		return (!ok || t.isSeagrass(above, seagrassTop)) && t.topHolds(below)
 	}
-	if d, _ := t.blocks.States(w)[stateDepth].(int32); d > 0 && d < fallingDepth {
+	if d, _ := t.blocks.States(w)[statename.LiquidDepth].(int32); d > 0 && d < fallingDepth {
 		return false
 	}
 	return !t.seabedKit.fences[below] && below != t.bambooKit.magma && below != t.bambooKit.soul && t.topHolds(below)
@@ -313,7 +307,7 @@ func (t *Ticker) liquidAt(r *world.Region, pos cube.Pos) bool {
 func (t *Ticker) waterSourceAt(r *world.Region, pos cube.Pos) bool {
 	for layer := range uint8(2) {
 		if b, ok := r.Block(pos, layer); ok && t.blocks.Name(b) == t.blocks.Name(t.foliageKit.water) {
-			if d, _ := t.blocks.States(b)["liquid_depth"].(int32); d == 0 {
+			if d, _ := t.blocks.States(b)[statename.LiquidDepth].(int32); d == 0 {
 				return true
 			}
 		}

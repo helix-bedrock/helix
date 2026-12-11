@@ -29,31 +29,16 @@ import (
 	"github.com/helix-bedrock/helix/weather"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // Blocks farming reads and places.
 const (
-	Farmland       = "minecraft:farmland"
-	dirt           = "minecraft:dirt"
-	coarseDirt     = "minecraft:coarse_dirt"
-	grassBlock     = "minecraft:grass_block"
-	grassPath      = "minecraft:grass_path"
-	rootedDirt     = "minecraft:dirt_with_roots"
-	torchflower    = "minecraft:torchflower"
-	torchflowerCro = "minecraft:torchflower_crop"
-	melonStem      = "minecraft:melon_stem"
-	pumpkinStem    = "minecraft:pumpkin_stem"
-	melon          = "minecraft:melon_block"
-	pumpkin        = "minecraft:pumpkin"
+	Farmland = blockname.Farmland
 	// HangingRoots is the item rooted dirt drops when tilled.
-	HangingRoots = "minecraft:hanging_roots"
-)
-
-// States farming reads.
-const (
-	stateGrowth   = "growth"
-	stateMoisture = "moisturized_amount"
-	stateFacing   = "facing_direction"
+	HangingRoots = blockname.HangingRoots
 )
 
 // Tags of BDS's blocks.
@@ -240,17 +225,17 @@ type Ticker struct {
 }
 
 // The crops BDS builds with CropBlock, in the order their definitions are kept.
-var cropNames = [...]string{"minecraft:wheat", "minecraft:carrots", "minecraft:potatoes", "minecraft:beetroot", torchflowerCro}
+var cropNames = [...]string{blockname.Wheat, blockname.Carrots, blockname.Potatoes, blockname.Beetroot, blockname.TorchflowerCrop}
 
 // NewTicker returns farming's ticker, with next for every other block. fall breaks crops and
 // stems that lose their footing.
 func NewTicker(reg *registry.Registry, fall FallFunc, next world.BlockTicker) *Ticker {
 	b := reg.Blocks
 	t := &Ticker{BlockTicker: next, blocks: b, fall: fall, info: make([]stateInfo, b.Count())}
-	t.dirt, _ = b.Block(dirt)
+	t.dirt, _ = b.Block(blockname.Dirt)
 	if _, ok := b.Block(Farmland); ok {
 		for m := range int32(maxMoisture + 1) {
-			if id, ok := b.StateID(Farmland, map[string]any{stateMoisture: m}); ok {
+			if id, ok := b.StateID(Farmland, map[string]any{statename.MoisturizedAmount: m}); ok {
 				t.moisture[m] = id
 				t.info[id] = stateInfo{kind: kindFarmland, age: int8(m)}
 			}
@@ -259,10 +244,10 @@ func NewTicker(reg *registry.Registry, fall FallFunc, next world.BlockTicker) *T
 	defs := make([]Crop, 0, len(cropNames))
 	for _, name := range cropNames {
 		def := DefaultCrop()
-		def.TwoStep = name == torchflowerCro
+		def.TwoStep = name == blockname.TorchflowerCrop
 		k := cropKind{def: def}
 		for age := range int32(def.MaxAge + 1) {
-			id, ok := b.StateID(name, map[string]any{stateGrowth: age})
+			id, ok := b.StateID(name, map[string]any{statename.Growth: age})
 			if !ok {
 				break
 			}
@@ -276,7 +261,7 @@ func NewTicker(reg *registry.Registry, fall FallFunc, next world.BlockTicker) *T
 		defs = append(defs, def)
 	}
 	t.defs.Store(&defs)
-	for _, s := range [...]struct{ stem, fruit string }{{melonStem, melon}, {pumpkinStem, pumpkin}} {
+	for _, s := range [...]struct{ stem, fruit string }{{blockname.MelonStem, blockname.MelonBlock}, {blockname.PumpkinStem, blockname.Pumpkin}} {
 		fruit, ok := b.Block(s.fruit)
 		if !ok {
 			continue
@@ -285,7 +270,7 @@ func NewTicker(reg *registry.Registry, fall FallFunc, next world.BlockTicker) *T
 		found := true
 		for age := range int32(maxStemAge + 1) {
 			for f := range int32(6) {
-				id, ok := b.StateID(s.stem, map[string]any{stateGrowth: age, stateFacing: f})
+				id, ok := b.StateID(s.stem, map[string]any{statename.Growth: age, statename.FacingDirection: f})
 				if !ok {
 					found = false
 					continue
@@ -307,7 +292,7 @@ func NewTicker(reg *registry.Registry, fall FallFunc, next world.BlockTicker) *T
 				t.info[id].fruitSoil = true
 			}
 		}
-		if b.Name(id) == torchflower {
+		if b.Name(id) == blockname.Torchflower {
 			t.info[id].keepsSoil = true
 		}
 	}

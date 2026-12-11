@@ -10,6 +10,9 @@ import (
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // BDS's numbers for the weather on a chunk.
@@ -54,18 +57,6 @@ const (
 	materialWater  = 5
 	materialLeaves = 7
 	materialIce    = 13
-)
-
-// The blocks weather sets.
-const (
-	nameIce       = "minecraft:ice"
-	nameSnowLayer = "minecraft:snow_layer"
-	nameSnow      = "minecraft:snow"
-	nameWater     = "minecraft:water"
-	nameFlowing   = "minecraft:flowing_water"
-	stateHeight   = "height"
-	stateCovered  = "covered_bit"
-	stateDepth    = "liquid_depth"
 )
 
 // Climate gives BDS's biome temperature at a block; a world generator that knows its
@@ -152,8 +143,8 @@ type regionKey struct{}
 func NewTicker(conf Config) *Ticker {
 	b := conf.Registry.Blocks
 	t := &Ticker{conf: conf, blocks: b, biomes: conf.Registry.Biomes, air: b.Air(), info: make([]blockInfo, b.Count())}
-	t.ice, _ = b.Block(nameIce)
-	t.snowBlk, _ = b.Block(nameSnow)
+	t.ice, _ = b.Block(blockname.Ice)
+	t.snowBlk, _ = b.Block(blockname.Snow)
 	t.rods = rodTable(b.Name, b.Count())
 	for id := range uint32(b.Count()) { //nolint:gosec // block counts fit
 		p := b.Properties(id)
@@ -161,14 +152,14 @@ func NewTicker(conf Config) *Ticker {
 	}
 	for h := range int32(maxSnowHeight + 1) {
 		for c, dst := range [2]*[maxSnowHeight + 1]uint32{&t.snow, &t.covered} {
-			if id, ok := b.StateID(nameSnowLayer, map[string]any{stateHeight: h, stateCovered: uint8(c)}); ok { //nolint:gosec // 0 or 1
+			if id, ok := b.StateID(blockname.SnowLayer, map[string]any{statename.Height: h, statename.CoveredBit: uint8(c)}); ok { //nolint:gosec // 0 or 1
 				dst[h] = id
 				t.info[id].snowHeight, t.info[id].covered = int8(h+1), c == 1 //nolint:gosec // 1 to 8
 			}
 		}
 	}
-	for _, n := range [...]string{nameWater, nameFlowing} {
-		if id, ok := b.StateID(n, map[string]any{stateDepth: int32(0)}); ok {
+	for _, n := range [...]string{blockname.Water, blockname.FlowingWater} {
+		if id, ok := b.StateID(n, map[string]any{statename.LiquidDepth: int32(0)}); ok {
 			t.info[id].still = true
 		}
 	}

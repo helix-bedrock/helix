@@ -18,6 +18,9 @@ import (
 	"github.com/helix-bedrock/helix/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // Kind is how a block state falls.
@@ -61,12 +64,6 @@ const (
 
 // Blocks the rules name.
 const (
-	nameSnowLayer   = "minecraft:snow_layer"
-	nameFire        = "minecraft:fire"
-	nameSoulFire    = "minecraft:soul_fire"
-	nameMovingBlock = "minecraft:moving_block"
-	stateHeight     = "height"
-	stateCovered    = "covered_bit"
 	// snowFull is the height state of a snow layer that fills its block; snowLayers how
 	// many layers that is.
 	snowFull   = 7
@@ -79,9 +76,9 @@ const (
 // own). Scaffolding, pointed dripstone and suspicious sand and gravel are FallingBlocks
 // too, but with their own tick: they are not here.
 var fallingNames = map[string]bool{
-	"minecraft:sand": true, "minecraft:red_sand": true, "minecraft:gravel": true,
-	"minecraft:dragon_egg": true, "minecraft:anvil": true, "minecraft:chipped_anvil": true,
-	"minecraft:damaged_anvil": true, "minecraft:deprecated_anvil": true,
+	blockname.Sand: true, blockname.RedSand: true, blockname.Gravel: true,
+	blockname.DragonEgg: true, blockname.Anvil: true, blockname.ChippedAnvil: true,
+	blockname.DamagedAnvil: true, blockname.DeprecatedAnvil: true,
 }
 
 // corals are the coral plants and fans a falling block falls into (BDS's five
@@ -140,7 +137,7 @@ func New(blocks *registry.Blocks, support SupportFunc) (*Table, error) {
 	for _, n := range bp.Replaceable {
 		replaceable[n] = true
 	}
-	free := map[string]bool{nameFire: true, nameSoulFire: true, nameSnowLayer: true}
+	free := map[string]bool{blockname.Fire: true, blockname.SoulFire: true, blockname.SnowLayer: true}
 	for _, c := range corals {
 		for _, dead := range [...]string{"", "dead_"} {
 			for _, part := range [...]string{"_coral", "_coral_fan", "_coral_wall_fan"} {
@@ -163,13 +160,13 @@ func New(blocks *registry.Blocks, support SupportFunc) (*Table, error) {
 		switch {
 		case fallingNames[name] || strings.HasSuffix(name, "_concrete_powder"):
 			in.kind = Block
-		case name == nameSnowLayer:
+		case name == blockname.SnowLayer:
 			in.kind = Snow
 			states := blocks.States(b)
-			h, _ := states[stateHeight].(int32)
-			c, _ := states[stateCovered].(uint8)
+			h, _ := states[statename.Height].(int32)
+			c, _ := states[statename.CoveredBit].(uint8)
 			in.snowHeight, in.covered = int8(min(max(h, 0), snowFull))+1, c != 0 //nolint:gosec // clamped
-		case name == nameScaffolding:
+		case name == blockname.Scaffolding:
 			in.kind = Scaffold
 			in.stability, in.checked, in.bottom = scaffoldStates(blocks.States(b))
 		}
@@ -178,7 +175,7 @@ func New(blocks *registry.Blocks, support SupportFunc) (*Table, error) {
 	t.findScaffolds()
 	for h := range snowLayers {
 		for c := range uint8(2) {
-			id, ok := blocks.StateID(nameSnowLayer, map[string]any{stateHeight: int32(h), stateCovered: c}) //nolint:gosec // h is at most 7
+			id, ok := blocks.StateID(blockname.SnowLayer, map[string]any{statename.Height: int32(h), statename.CoveredBit: c}) //nolint:gosec // h is at most 7
 			if !ok {
 				continue
 			}
@@ -257,7 +254,7 @@ func (t *Table) StopsFalling(r *world.Region, pos cube.Pos, block uint32, onGrou
 	}
 	for y := pos[1] - 1; y <= pos[1]+1; y++ {
 		b, ok := r.Block(cube.Pos{pos[0], y, pos[2]}, 0)
-		if ok && t.blocks.Name(b) == nameMovingBlock {
+		if ok && t.blocks.Name(b) == blockname.MovingBlock {
 			return false
 		}
 	}

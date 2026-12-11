@@ -5,6 +5,9 @@ import (
 
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // Bone meal under water, from BDS 1.26.60:
@@ -29,8 +32,8 @@ const (
 
 // seabedFloors are the blocks that take bone meal, and whether the walk goes over them.
 var seabedFloors = map[string]bool{
-	"minecraft:sand": true, "minecraft:red_sand": true, "minecraft:suspicious_sand": true, "minecraft:suspicious_gravel": false,
-	"minecraft:dirt": true, "minecraft:coarse_dirt": true, "minecraft:gravel": true, "minecraft:clay": true,
+	blockname.Sand: true, blockname.RedSand: true, blockname.SuspiciousSand: true, blockname.SuspiciousGravel: false,
+	blockname.Dirt: true, blockname.CoarseDirt: true, blockname.Gravel: true, blockname.Clay: true,
 }
 
 // seabedKit is the states bone meal grows under water, made once by NewTicker.
@@ -55,11 +58,11 @@ func (t *Ticker) newSeabedKit() *seabedKit {
 			k.floors[id] = walk
 		}
 	}
-	if id, ok := b.Block(seagrass); ok {
+	if id, ok := b.Block(blockname.Seagrass); ok {
 		for name, half := range seagrassTypes {
 			states := maps.Clone(b.States(id))
-			states[stateSeagrass] = name
-			if st, ok := b.StateID(seagrass, states); ok {
+			states[statename.SeaGrassType] = name
+			if st, ok := b.StateID(blockname.Seagrass, states); ok {
 				k.grass[half] = st
 				k.taken[st] = true
 			}

@@ -3,6 +3,9 @@ package farm
 import (
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // Sea pickles, from BDS 1.26.60 (the research note is private). Their
@@ -15,9 +18,6 @@ import (
 
 // Numbers and states of sea pickles in BDS.
 const (
-	seaPickle         = "minecraft:sea_pickle"
-	statePickles      = "cluster_count"
-	stateDead         = "dead_bit"
 	pickleMaxCluster  = 3
 	pickleSpreadOdds  = 3
 	pickleSpreadWidth = 5
@@ -38,7 +38,7 @@ func (t *Ticker) newPickleKit() *pickleKit {
 	k := &pickleKit{of: map[uint32][2]int{}, coral: map[uint32]bool{}}
 	for n := range int32(pickleMaxCluster + 1) {
 		for dead := range int32(2) {
-			if id, ok := b.StateID(seaPickle, map[string]any{statePickles: n, stateDead: uint8(dead)}); ok { //nolint:gosec // 0 or 1
+			if id, ok := b.StateID(blockname.SeaPickle, map[string]any{statename.ClusterCount: n, statename.DeadBit: uint8(dead)}); ok { //nolint:gosec // 0 or 1
 				k.pickle[n][dead] = id
 				k.of[id] = [2]int{int(n), int(dead)}
 			}

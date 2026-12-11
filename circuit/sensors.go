@@ -13,26 +13,10 @@ import (
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/redstone"
 	"github.com/helix-bedrock/world/cube"
-)
 
-// Blocks that sense something rather than take power.
-const (
-	nameObserver         = "minecraft:observer"
-	nameJukebox          = "minecraft:jukebox"
-	nameNote             = "minecraft:noteblock"
-	nameTarget           = "minecraft:target"
-	nameTrapped          = "minecraft:trapped_chest"
-	nameDripleaf         = "minecraft:big_dripleaf"
-	nameDaylight         = "minecraft:daylight_detector"
-	nameDaylightInverted = "minecraft:daylight_detector_inverted"
-	nameLightPlate       = "minecraft:light_weighted_pressure_plate"
-	nameHeavyPlate       = "minecraft:heavy_weighted_pressure_plate"
-	nameStonePlate       = "minecraft:stone_pressure_plate"
-	nameBlackstonePlate  = "minecraft:polished_blackstone_pressure_plate"
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
 )
-
-// statePowered is an observer's state.
-const statePowered = "powered_bit"
 
 // EntityBoxFunc returns what plates see of an entity: its box, whether it is a mob, and
 // false if plates do not see it at all. Runs: owner of the entity's region.
@@ -101,7 +85,7 @@ func (t *Ticker) SetStuckIn(fn StuckInFunc) { t.stuckIn.set(fn) }
 
 // observerFace is the way an observer looks.
 func observerFace(states map[string]any) redstone.Face {
-	v, _ := states[stateFacingNamed].(string)
+	v, _ := states[statename.MinecraftFacingDirection].(string)
 	switch v {
 	case "up":
 		return redstone.Up
@@ -120,7 +104,7 @@ func observerFace(states map[string]any) redstone.Face {
 // observerHeard has an observer react when the block it looks at changed.
 func (t *Ticker) observerHeard(r *world.Region, pos, from cube.Pos, block uint32) {
 	states := t.blocks.States(block)
-	if from != fromPos(toPos(pos).Side(observerFace(states))) || bitState(states, statePowered) {
+	if from != fromPos(toPos(pos).Side(observerFace(states))) || bitState(states, statename.PoweredBit) {
 		return
 	}
 	if t.circuitOf(r).sys.Component(toPos(pos), redstone.KindPulse) == nil || r.HasScheduledTick(pos, block) {
@@ -136,7 +120,7 @@ func (t *Ticker) observerTick(c *regionCircuit, pos cube.Pos, block uint32) {
 		c.r.ScheduleTick(pos, block, t.settings.Get().Observer.Retry, 0)
 		return
 	}
-	t.turnObserver(c, pos, block, !bitState(t.blocks.States(block), statePowered))
+	t.turnObserver(c, pos, block, !bitState(t.blocks.States(block), statename.PoweredBit))
 }
 
 // turnObserver sets an observer's state. Turning on gives one pulse and asks for the
@@ -146,7 +130,7 @@ func (t *Ticker) turnObserver(c *regionCircuit, pos cube.Pos, block uint32, on b
 	if comp == nil {
 		return
 	}
-	next := t.with(block, statePowered, flag(on))
+	next := t.with(block, statename.PoweredBit, flag(on))
 	t.setByCircuit(c, pos, next)
 	if !on {
 		return
@@ -188,11 +172,11 @@ type plateRule struct {
 func (t *Ticker) plateRuleOf(name string) plateRule {
 	conf := t.settings.Get()
 	switch name {
-	case nameLightPlate:
+	case blockname.LightWeightedPressurePlate:
 		return plateRule{weight: conf.Plate.LightWeight, wait: conf.Plate.WeightedDelay}
-	case nameHeavyPlate:
+	case blockname.HeavyWeightedPressurePlate:
 		return plateRule{weight: conf.Plate.HeavyWeight, wait: conf.Plate.WeightedDelay}
-	case nameStonePlate, nameBlackstonePlate:
+	case blockname.StonePressurePlate, blockname.PolishedBlackstonePressurePlate:
 		return plateRule{mobs: true, wait: conf.Plate.Delay}
 	}
 	return plateRule{wait: conf.Plate.Delay}
@@ -216,7 +200,7 @@ func (p plateRule) valueOf(power int32) int32 {
 
 // plateState is the power the plate in this state gives.
 func (t *Ticker) plateState(block uint32) int32 {
-	return t.plateRuleOf(t.blocks.Name(block)).signalOf(intState(t.blocks.States(block), stateSignal))
+	return t.plateRuleOf(t.blocks.Name(block)).signalOf(intState(t.blocks.States(block), statename.RedstoneSignal))
 }
 
 // plateSignal is the power a plate should give for what stands on it now.
@@ -247,7 +231,7 @@ func (t *Ticker) plateSignal(c *regionCircuit, pos cube.Pos, rule plateRule) int
 // updatePlate sets a plate's state, clicks if it went on or off, and while it gives
 // power has it look again later.
 func (t *Ticker) updatePlate(c *regionCircuit, pos cube.Pos, block uint32, rule plateRule, old, now int32) {
-	next := t.with(block, stateSignal, rule.valueOf(now))
+	next := t.with(block, statename.RedstoneSignal, rule.valueOf(now))
 	if next != block && c.r.SetBlock(pos, 0, next) {
 		c.r.UpdateNeighbours(pos)
 	}
@@ -291,7 +275,7 @@ func (t *Ticker) stepOn(c *regionCircuit, pos cube.Pos, block uint32) {
 		c.r.CancelTick(pos, block)
 		t.updatePlate(c, pos, block, rule, old, now)
 	default:
-		if c.r.SetBlock(pos, 0, t.with(block, stateSignal, rule.valueOf(now))) {
+		if c.r.SetBlock(pos, 0, t.with(block, statename.RedstoneSignal, rule.valueOf(now))) {
 			c.r.UpdateNeighbours(pos)
 		}
 	}
@@ -322,7 +306,7 @@ func (t *Ticker) entitiesOnPlates(c *regionCircuit) {
 					case kindButton:
 						t.arrowHitsButton(c, e, pos, b)
 					case kindTripWire:
-						if !bitState(t.blocks.States(b), statePowered) {
+						if !bitState(t.blocks.States(b), statename.PoweredBit) {
 							t.wireUpdate(c, pos, b)
 						}
 					}
@@ -487,9 +471,6 @@ func (t *Ticker) playNote(r *world.Region, pos cube.Pos, note uint8) {
 // nameTNT is the block redstone lights.
 const nameTNT = "minecraft:tnt"
 
-// nameStructure is the structure block, run by redstone as BDS: on the rising edge of power.
-const nameStructure = "minecraft:structure_block"
-
 // SetPowerDripleaf sets what power reaching a big dripleaf does (as in BDS: a tilted
 // head goes back up). Call it before the world ticks.
 func (t *Ticker) SetPowerDripleaf(fn func(r *world.Region, pos cube.Pos)) { t.powerDripleaf = fn }
@@ -530,7 +511,7 @@ func (t *Ticker) UseBlock(r *world.Region, pos cube.Pos, block uint32) bool {
 		t.playNote(r, pos, e.note)
 		return true
 	case kindDaylight:
-		next := choose(t.blocks.Name(block) == nameDaylight, nameDaylightInverted, nameDaylight)
+		next := choose(t.blocks.Name(block) == blockname.DaylightDetector, blockname.DaylightDetectorInverted, blockname.DaylightDetector)
 		if r.SetBlock(pos, 0, t.named(next, block)) {
 			r.UpdateNeighbours(pos)
 		}

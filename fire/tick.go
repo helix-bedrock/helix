@@ -3,6 +3,7 @@ package fire
 import (
 	"math/rand/v2"
 
+	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 )
@@ -227,14 +228,14 @@ func (t *Ticker) lightCampfire(r *world.Region, pos cube.Pos, block uint32) {
 		return
 	}
 	states := t.blocks.States(block)
-	if v, _ := states[extinguishedStat].(uint8); v == 0 {
+	if v, _ := states[statename.Extinguished].(uint8); v == 0 {
 		return
 	}
 	lit := make(map[string]any, len(states))
 	for k, v := range states {
 		lit[k] = v
 	}
-	lit[extinguishedStat] = uint8(0)
+	lit[statename.Extinguished] = uint8(0)
 	if id, ok := t.blocks.StateID(t.blocks.Name(block), lit); ok {
 		t.set(r, pos, id)
 	}

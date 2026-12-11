@@ -15,28 +15,16 @@ import (
 	"github.com/helix-bedrock/helix/weather"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // Blocks fire looks for.
 const (
-	FireName     = "minecraft:fire"
-	SoulFireName = "minecraft:soul_fire"
-	soulSand     = "minecraft:soul_sand"
-	soulSoil     = "minecraft:soul_soil"
-	campfire     = "minecraft:campfire"
-	soulCampfire = "minecraft:soul_campfire"
+	FireName     = blockname.Fire
+	SoulFireName = blockname.SoulFire
 	tnt          = "minecraft:tnt"
-	underwaterTN = "minecraft:underwater_tnt"
-	netherrack   = "minecraft:netherrack"
-	magma        = "minecraft:magma"
-	bedrock      = "minecraft:bedrock"
-)
-
-// States fire reads.
-const (
-	ageState         = "age"
-	infiniburnState  = "infiniburn_bit"
-	extinguishedStat = "extinguished"
 )
 
 // Numbers of BDS's fire.
@@ -162,8 +150,8 @@ func NewTicker(reg *registry.Registry, support *attach.Table, rules Rules, prime
 		t.fire, t.hasFire = t.agesOf(def).states, true
 	}
 	named := map[string]info{
-		netherrack: infiniburn, magma: infiniburn, soulSand: soulBase, soulSoil: soulBase,
-		campfire: isCampfire, soulCampfire: isCampfire, tnt: isTNT, underwaterTN: isTNT,
+		blockname.Netherrack: infiniburn, blockname.Magma: infiniburn, blockname.SoulSand: soulBase, blockname.SoulSoil: soulBase,
+		blockname.Campfire: isCampfire, blockname.SoulCampfire: isCampfire, tnt: isTNT, blockname.UnderwaterTnt: isTNT,
 	}
 	for id := range uint32(len(t.info)) { //nolint:gosec // the registry's block count fits uint32
 		name := b.Name(id)
@@ -174,8 +162,8 @@ func NewTicker(reg *registry.Registry, support *attach.Table, rules Rules, prime
 			t.ages[id] = t.agesOf(id)
 		case SoulFireName:
 			t.info[id] |= isSoulFire
-		case bedrock:
-			if v, _ := b.States(id)[infiniburnState].(uint8); v != 0 {
+		case blockname.Bedrock:
+			if v, _ := b.States(id)[statename.InfiniburnBit].(uint8); v != 0 {
 				t.info[id] |= infiniburn
 			}
 		}
@@ -234,7 +222,7 @@ type fireAges struct {
 func (t *Ticker) agesOf(block uint32) *fireAges {
 	states := t.blocks.States(block)
 	a := &fireAges{}
-	if v, ok := states[ageState].(int32); ok {
+	if v, ok := states[statename.Age].(int32); ok {
 		a.age = int(v)
 	}
 	with := make(map[string]any, len(states))
@@ -243,7 +231,7 @@ func (t *Ticker) agesOf(block uint32) *fireAges {
 	}
 	name := t.blocks.Name(block)
 	for age := range int32(maxAge + 1) {
-		with[ageState] = age
+		with[statename.Age] = age
 		id, ok := t.blocks.StateID(name, with)
 		if !ok {
 			id = block

@@ -3,6 +3,7 @@ package fire
 import (
 	"maps"
 
+	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 )
@@ -20,11 +21,11 @@ var connectionFaces = [...]struct {
 	state string
 	face  cube.Face
 }{
-	{"minecraft:connection_east", cube.FaceEast},
-	{"minecraft:connection_west", cube.FaceWest},
-	{"minecraft:connection_south", cube.FaceSouth},
-	{"minecraft:connection_north", cube.FaceNorth},
-	{"minecraft:connection_up", cube.FaceUp},
+	{statename.ConnectionEast, cube.FaceEast},
+	{statename.ConnectionWest, cube.FaceWest},
+	{statename.ConnectionSouth, cube.FaceSouth},
+	{statename.ConnectionNorth, cube.FaceNorth},
+	{statename.ConnectionUp, cube.FaceUp},
 }
 
 // connected is the fire state block with its connections set from the blocks around pos.

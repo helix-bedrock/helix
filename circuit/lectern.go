@@ -4,18 +4,14 @@ import (
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/redstone"
 	"github.com/helix-bedrock/world/cube"
-)
 
-// Lecterns as BDS 1.26.60's LecternBlock: the producer made on place (slot
-// 56,: direction down, attached, 15 while powered_bit is set) and the pulse a page turn
-// gives (emitRedstonePulse queues a tick; the tick listener turns it on on a redstone
-// tick and off on the next).
-const nameLectern = "minecraft:lectern"
+	"github.com/helix-bedrock/helix-data/statename"
+)
 
 // lecternComponent makes the lectern's producer.
 func (t *Ticker) lecternComponent(c *regionCircuit, p redstone.Pos, states map[string]any) {
 	if comp := c.sys.Create(p, redstone.KindProducer, redstone.Down); comp != nil {
-		comp.SetStrength(onOff(bitState(states, statePowered)))
+		comp.SetStrength(onOff(bitState(states, statename.PoweredBit)))
 		comp.SetAttach(true)
 	}
 }
@@ -38,11 +34,11 @@ func (t *Ticker) lecternTick(c *regionCircuit, pos cube.Pos, block uint32) {
 		c.r.ScheduleTick(pos, block, 1, 0)
 		return
 	}
-	on := !bitState(t.blocks.States(block), statePowered)
+	on := !bitState(t.blocks.States(block), statename.PoweredBit)
 	if comp := c.sys.Component(toPos(pos), redstone.KindProducer); comp != nil {
 		comp.SetStrength(onOff(on))
 	}
-	next := t.with(block, statePowered, flag(on))
+	next := t.with(block, statename.PoweredBit, flag(on))
 	t.setByCircuit(c, pos, next)
 	if on {
 		c.r.ScheduleTick(pos, next, 1, 0)

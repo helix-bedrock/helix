@@ -6,6 +6,11 @@ import (
 	"github.com/helix-bedrock/helix/direction"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+
+	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // Vines, weeping and twisting vines and cave vines, from BDS 1.26.60 (the research note is
@@ -38,20 +43,6 @@ import (
 //
 // Not ported: the vine's last sideways case (a vine with no side, which BDS does not keep),
 // and cave vines' liquid rule (not read).
-
-// Blocks and states of the vines.
-const (
-	vine              = "minecraft:vine"
-	weepingVines      = "minecraft:weeping_vines"
-	twistingVines     = "minecraft:twisting_vines"
-	caveVines         = "minecraft:cave_vines"
-	caveVinesBody     = "minecraft:cave_vines_body_with_berries"
-	caveVinesHead     = "minecraft:cave_vines_head_with_berries"
-	stateVineBits     = "vine_direction_bits"
-	stateWeepingAge   = "weeping_vines_age"
-	stateTwistingAge  = "twisting_vines_age"
-	stateCaveVinesAge = "growing_plant_age"
-)
 
 // Numbers of the vines in BDS.
 const (
@@ -102,14 +93,14 @@ type vineKit struct {
 // newVineKit fills the vine states into t.info and returns their kit.
 func (t *Ticker) newVineKit() *vineKit {
 	b := t.blocks
-	k := &vineKit{shears: "minecraft:shears"}
+	k := &vineKit{shears: itemname.Shears}
 	for bits := range int32(vineAllSides + 1) {
-		if id, ok := b.StateID(vine, map[string]any{stateVineBits: bits}); ok {
+		if id, ok := b.StateID(blockname.Vine, map[string]any{statename.VineDirectionBits: bits}); ok {
 			k.vine[bits] = id
 			t.info[id] = stateInfo{kind: kindVine, age: int8(bits)}
 		}
 	}
-	nether := [2]struct{ name, state string }{{weepingVines, stateWeepingAge}, {twistingVines, stateTwistingAge}}
+	nether := [2]struct{ name, state string }{{blockname.WeepingVines, statename.WeepingVinesAge}, {blockname.TwistingVines, statename.TwistingVinesAge}}
 	for i, n := range nether {
 		for age := range int32(plantMaxAge + 1) {
 			if id, ok := b.StateID(n.name, map[string]any{n.state: age}); ok {
@@ -118,9 +109,9 @@ func (t *Ticker) newVineKit() *vineKit {
 			}
 		}
 	}
-	for i, name := range [3]string{caveVines, caveVinesBody, caveVinesHead} {
+	for i, name := range [3]string{blockname.CaveVines, blockname.CaveVinesBodyWithBerries, blockname.CaveVinesHeadWithBerries} {
 		for age := range int32(plantMaxAge + 1) {
-			if id, ok := b.StateID(name, map[string]any{stateCaveVinesAge: age}); ok {
+			if id, ok := b.StateID(name, map[string]any{statename.GrowingPlantAge: age}); ok {
 				k.cave[i][age] = id
 				t.info[id] = stateInfo{kind: kindCaveVine, age: int8(age), facing: int8(i)} //nolint:gosec // 0 to 2
 			}

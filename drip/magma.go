@@ -10,6 +10,9 @@ import (
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // Magma melting what sits on it, matching BDS 1.26.70:
@@ -25,11 +28,6 @@ import (
 //
 // Lava and other heat sources do not melt icicles.
 const (
-	nameMagma        = "minecraft:magma"
-	nameIce          = "minecraft:ice"
-	nameFlowingWater = "minecraft:flowing_water"
-	nameSnowLayer    = "minecraft:snow_layer"
-	stateHeight      = "height"
 
 	// magmaDelay and magmaSpread give the magma's tick delay: magmaDelay plus a random
 	// number below magmaSpread.
@@ -57,15 +55,15 @@ const (
 // heatOf reads one state.
 func heatOf(blocks *registry.Blocks, id uint32) heat {
 	switch blocks.Name(id) {
-	case nameMagma:
+	case blockname.Magma:
 		return heatMagma
-	case nameWater, nameFlowingWater:
+	case blockname.Water, blockname.FlowingWater:
 		return heatWater
-	case nameIce:
+	case blockname.Ice:
 		return heatIce
-	case nameSnowLayer:
+	case blockname.SnowLayer:
 		return heatSnow
-	case nameIcicle:
+	case blockname.Icicle:
 		return heatIcicle
 	}
 	return heatNone
@@ -123,7 +121,7 @@ func (t *Ticker) tickMagma(r *world.Region, pos cube.Pos, block uint32) {
 
 // meltIce turns ice into water, or in the Nether into air with the fizz.
 func (t *Ticker) meltIce(r *world.Region, pos cube.Pos, block uint32) {
-	into, ok := t.blocks.Block(nameWater)
+	into, ok := t.blocks.Block(blockname.Water)
 	if r.Dimension().ID() == mcdb.Nether {
 		into, ok = t.air, true
 		r.Broadcast(pos, &packet.LevelSoundEvent{
@@ -144,11 +142,11 @@ func (t *Ticker) meltIce(r *world.Region, pos cube.Pos, block uint32) {
 // (the extra layer), or air.
 func (t *Ticker) thinSnow(r *world.Region, pos cube.Pos, block uint32) {
 	states := maps.Clone(t.blocks.States(block))
-	height, _ := states[stateHeight].(int32)
+	height, _ := states[statename.Height].(int32)
 	var into uint32
 	if height > 0 {
-		states[stateHeight] = height - 1
-		id, ok := t.blocks.StateID(nameSnowLayer, states)
+		states[statename.Height] = height - 1
+		id, ok := t.blocks.StateID(blockname.SnowLayer, states)
 		if !ok {
 			return
 		}

@@ -9,6 +9,9 @@ import (
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // The composter, from BDS 1.26.60's ComposterBlock:
@@ -24,15 +27,14 @@ import (
 //   - Emptying: level 0 and block.composter.empty; the caller gives the bone meal.
 
 // Composter is the composter block.
-const Composter = "minecraft:composter"
+const Composter = blockname.Composter
 
 // The composter's numbers.
 const (
-	stateComposterLevel = "composter_fill_level"
-	composterReady      = 7
-	composterFull       = 8
-	composterDelay      = 20
-	compostDraw         = 100
+	composterReady = 7
+	composterFull  = 8
+	composterDelay = 20
+	compostDraw    = 100
 )
 
 // composterKit holds the composter's states and the compost chances.
@@ -44,7 +46,7 @@ type composterKit struct {
 func (t *Ticker) newComposterKit() *composterKit {
 	k := &composterKit{}
 	for lvl := range int32(composterFull + 1) {
-		if id, ok := t.blocks.StateID(Composter, map[string]any{stateComposterLevel: lvl}); ok {
+		if id, ok := t.blocks.StateID(Composter, map[string]any{statename.ComposterFillLevel: lvl}); ok {
 			k.levels[lvl] = id
 			t.info[id] = stateInfo{kind: kindComposter, age: int8(lvl)}
 		}

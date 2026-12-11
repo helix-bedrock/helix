@@ -3,6 +3,8 @@ package drip
 import (
 	"maps"
 
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
@@ -45,12 +47,12 @@ func pieceAt(r *world.Region, blocks *registry.Blocks, pos cube.Pos) piece {
 		return piece{}
 	}
 	name := blocks.Name(b)
-	if name != nameDripstone && name != nameIcicle {
+	if name != blockname.PointedDripstone && name != blockname.Icicle {
 		return piece{}
 	}
 	states := blocks.States(b)
-	h, _ := states[stateHanging].(uint8)
-	th, _ := states[stateThickness].(string)
+	h, _ := states[statename.Hanging].(uint8)
+	th, _ := states[statename.DripstoneThickness].(string)
 	return piece{name: name, thickness: th, hanging: h == 1, ok: true}
 }
 
@@ -58,7 +60,9 @@ func pieceAt(r *world.Region, blocks *registry.Blocks, pos cube.Pos) piece {
 func (p piece) points(down bool) bool { return p.ok && p.hanging == down }
 
 // tipOrMerge reports whether p's thickness is tip or merge.
-func (p piece) tipOrMerge() bool { return p.thickness == thicknessTip || p.thickness == thicknessMerge }
+func (p piece) tipOrMerge() bool {
+	return p.thickness == statename.ValueTip || p.thickness == thicknessMerge
+}
 
 // aheadOf is the block a piece at pos points at, and behind the one it grows from.
 func aheadOf(pos cube.Pos, hanging bool) (ahead, behind cube.Pos) {
@@ -79,9 +83,9 @@ func Thickness(r *world.Region, blocks *registry.Blocks, pos cube.Pos, name stri
 		if merge || front.thickness == thicknessMerge {
 			return thicknessMerge
 		}
-		return thicknessTip
+		return statename.ValueTip
 	case !front.points(hanging):
-		return thicknessTip
+		return statename.ValueTip
 	case front.tipOrMerge():
 		return thicknessFrustum
 	case pieceAt(r, blocks, behind).points(hanging):
@@ -99,13 +103,13 @@ func (t *Ticker) rethicken(r *world.Region, pos cube.Pos, block uint32) {
 	}
 	ahead, _ := aheadOf(pos, own.hanging)
 	front := pieceAt(r, t.blocks, ahead)
-	merge := own.thickness == thicknessMerge || !front.points(!own.hanging) || front.thickness != thicknessTip
+	merge := own.thickness == thicknessMerge || !front.points(!own.hanging) || front.thickness != statename.ValueTip
 	th := Thickness(r, t.blocks, pos, own.name, own.hanging, merge)
 	if th == own.thickness {
 		return
 	}
 	states := maps.Clone(t.blocks.States(block))
-	states[stateThickness] = th
+	states[statename.DripstoneThickness] = th
 	if id, ok := t.blocks.StateID(own.name, states); ok && r.SetBlock(pos, 0, id) {
 		r.UpdateNeighbours(pos)
 	}

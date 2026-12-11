@@ -15,6 +15,9 @@ import (
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // Kind is a liquid.
@@ -25,15 +28,6 @@ const (
 	Water Kind = iota
 	Lava
 	kindCount
-)
-
-// Liquid block names.
-const (
-	waterName        = "minecraft:water"
-	lavaName         = "minecraft:lava"
-	flowingWaterName = "minecraft:flowing_water"
-	flowingLavaName  = "minecraft:flowing_lava"
-	depthState       = "liquid_depth"
 )
 
 const (
@@ -114,7 +108,7 @@ func New(blocks *registry.Blocks) *Liquids {
 	for i := range l.info {
 		l.info[i].kind = -1
 	}
-	for k, names := range [kindCount][2]string{Water: {waterName, flowingWaterName}, Lava: {lavaName, flowingLavaName}} {
+	for k, names := range [kindCount][2]string{Water: {blockname.Water, blockname.FlowingWater}, Lava: {blockname.Lava, blockname.FlowingLava}} {
 		lq := &l.liq[k]
 		for i := range lq.states {
 			lq.states[i] = noBlock
@@ -131,7 +125,7 @@ func New(blocks *registry.Blocks) *Liquids {
 				lq.flowType = typ
 			}
 			for d := range int32(maxDepth + 1) {
-				id, ok := blocks.StateID(name, map[string]any{depthState: d})
+				id, ok := blocks.StateID(name, map[string]any{statename.LiquidDepth: d})
 				if !ok || int(id) >= len(l.info) {
 					continue
 				}
@@ -142,13 +136,13 @@ func New(blocks *registry.Blocks) *Liquids {
 			}
 		}
 	}
-	l.stone = l.named("minecraft:stone")
-	l.cobble = l.named("minecraft:cobblestone")
-	l.obsidian = l.named("minecraft:obsidian")
-	l.basalt = l.named("minecraft:basalt")
-	l.blueIce = l.named("minecraft:blue_ice")
-	l.soulSoil = l.named("minecraft:soul_soil")
-	l.brittleIce = l.named("minecraft:brittle_ice")
+	l.stone = l.named(blockname.Stone)
+	l.cobble = l.named(blockname.Cobblestone)
+	l.obsidian = l.named(blockname.Obsidian)
+	l.basalt = l.named(blockname.Basalt)
+	l.blueIce = l.named(blockname.BlueIce)
+	l.soulSoil = l.named(blockname.SoulSoil)
+	l.brittleIce = l.named(blockname.BrittleIce)
 	return l
 }
 

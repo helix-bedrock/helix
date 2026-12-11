@@ -8,6 +8,9 @@ import (
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/redstone"
 	"github.com/helix-bedrock/world/cube"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // How wire connects to a block, from BDS's shouldConnectToRedstone.
@@ -31,17 +34,17 @@ const (
 // and the block of redstone connect through their producer component in BDS.
 func joinOf(name string) join {
 	switch name {
-	case nameWire, nameTorch, nameTorchOff, nameCompare, nameCompareOff, nameBlock, nameLever,
-		"minecraft:jukebox", "minecraft:lectern", "minecraft:daylight_detector",
-		"minecraft:daylight_detector_inverted", "minecraft:detector_rail", "minecraft:trapped_chest",
-		"minecraft:bell", "minecraft:tripwire_hook", "minecraft:target", "minecraft:sculk_sensor",
-		"minecraft:calibrated_sculk_sensor":
+	case blockname.RedstoneWire, blockname.RedstoneTorch, blockname.UnlitRedstoneTorch, blockname.PoweredComparator, blockname.UnpoweredComparator, blockname.RedstoneBlock, blockname.Lever,
+		blockname.Jukebox, blockname.Lectern, blockname.DaylightDetector,
+		blockname.DaylightDetectorInverted, blockname.DetectorRail, blockname.TrappedChest,
+		blockname.Bell, blockname.TripwireHook, blockname.Target, blockname.SculkSensor,
+		blockname.CalibratedSculkSensor:
 		return joinAll
-	case nameRepeater, nameRepeaterOff:
+	case blockname.PoweredRepeater, blockname.UnpoweredRepeater:
 		return joinLine
-	case "minecraft:observer":
+	case blockname.Observer:
 		return joinFacing
-	case "minecraft:piston", "minecraft:sticky_piston":
+	case blockname.Piston, blockname.StickyPiston:
 		return joinNotFront
 	}
 	switch {
@@ -56,7 +59,7 @@ func joinOf(name string) join {
 // stops nothing: wire steps past it.
 func signalSource(name string) bool {
 	switch name {
-	case "minecraft:bell", "minecraft:piston", "minecraft:sticky_piston":
+	case blockname.Bell, blockname.Piston, blockname.StickyPiston:
 		return false
 	}
 	return joinOf(name) != joinNone
@@ -88,9 +91,6 @@ const (
 	signalFrame
 )
 
-// nameBookshelf is the chiseled bookshelf, whose block entity gives its last used slot.
-const nameBookshelf = "minecraft:chiseled_bookshelf"
-
 // Sizes of the containers a comparator reads.
 const (
 	sizeHopper  = 5
@@ -107,26 +107,26 @@ func signalOf(name string) signal {
 		return signalContainer
 	}
 	switch name {
-	case "minecraft:composter":
+	case blockname.Composter:
 		return signalComposter
-	case "minecraft:cauldron":
+	case blockname.Cauldron:
 		return signalCauldron
-	case "minecraft:cake":
+	case blockname.Cake:
 		return signalCake
-	case "minecraft:end_portal_frame":
+	case blockname.EndPortalFrame:
 		return signalPortalFrame
-	case "minecraft:beehive", "minecraft:bee_nest":
+	case blockname.Beehive, blockname.BeeNest:
 		return signalHive
-	case "minecraft:respawn_anchor":
+	case blockname.RespawnAnchor:
 		return signalAnchor
-	case nameDetectorRail:
+	case blockname.DetectorRail:
 		return signalDetectorRail
-	case nameJukebox, nameCrafter, nameLectern, nameBookshelf, nameSculkSensor, nameCalibrated, "minecraft:creaking_heart":
+	case blockname.Jukebox, blockname.Crafter, blockname.Lectern, blockname.ChiseledBookshelf, blockname.SculkSensor, blockname.CalibratedSculkSensor, blockname.CreakingHeart:
 		return signalEntity
-	case "minecraft:frame", "minecraft:glow_frame":
+	case blockname.Frame, blockname.GlowFrame:
 		return signalFrame
-	case "minecraft:command_block", "minecraft:chain_command_block",
-		"minecraft:repeating_command_block":
+	case blockname.CommandBlock, blockname.ChainCommandBlock,
+		blockname.RepeatingCommandBlock:
 		return signalUnbuilt
 	}
 	switch {
@@ -144,18 +144,18 @@ func signalOf(name string) signal {
 // container a comparator reads. BDS divides by this whatever the slots hold.
 func containerSize(name string) int {
 	switch name {
-	case "minecraft:hopper":
+	case blockname.Hopper:
 		return sizeHopper
-	case "minecraft:furnace", "minecraft:lit_furnace", "minecraft:blast_furnace",
-		"minecraft:lit_blast_furnace", "minecraft:smoker", "minecraft:lit_smoker":
+	case blockname.Furnace, blockname.LitFurnace, blockname.BlastFurnace,
+		blockname.LitBlastFurnace, blockname.Smoker, blockname.LitSmoker:
 		return sizeFurnace
-	case "minecraft:brewing_stand":
+	case blockname.BrewingStand:
 		return sizeBrewing
-	case "minecraft:dispenser", "minecraft:dropper":
+	case blockname.Dispenser, blockname.Dropper:
 		return sizeDropper
-	case "minecraft:chest", "minecraft:trapped_chest", "minecraft:ender_chest", "minecraft:barrel":
+	case blockname.Chest, blockname.TrappedChest, blockname.EnderChest, blockname.Barrel:
 		return sizeChest
-	case "minecraft:decorated_pot":
+	case blockname.DecoratedPot:
 		return sizePot
 	}
 	if strings.HasSuffix(name, "shulker_box") || strings.HasSuffix(name, "copper_chest") {
@@ -338,14 +338,14 @@ func (t *Ticker) containerSignal(r *world.Region, pos cube.Pos, block uint32) in
 // updateComparator is the block's onRedstoneUpdate: it only swaps form when output
 // starts or stops, and keeps what it gives out for saving.
 func (t *Ticker) updateComparator(c *regionCircuit, pos cube.Pos, block uint32, strength, previous int16) {
-	if strength == previous && bitState(t.blocks.States(block), stateSubtract) {
+	if strength == previous && bitState(t.blocks.States(block), statename.OutputSubtractBit) {
 		return
 	}
 	switch {
 	case previous <= 0 && strength > 0:
-		t.setByCircuit(c, pos, t.with(t.named(nameCompare, block), stateLit, flag(true)))
+		t.setByCircuit(c, pos, t.with(t.named(blockname.PoweredComparator, block), statename.OutputLitBit, flag(true)))
 	case previous > 0 && strength == 0:
-		t.setByCircuit(c, pos, t.with(t.named(nameCompareOff, block), stateLit, flag(false)))
+		t.setByCircuit(c, pos, t.with(t.named(blockname.UnpoweredComparator, block), statename.OutputLitBit, flag(false)))
 	}
 	if e, ok := t.comparatorAt(c.r, pos); ok {
 		e.signal = min(int32(strength), fullPower)
@@ -451,7 +451,7 @@ func (e comparatorEntities) New(block uint32) world.BlockEntity {
 	case kindComparator:
 		return &comparatorEntity{t: e.t}
 	case kindPiston:
-		return &pistonEntity{t: e.t, sticky: e.t.blocks.Name(block) == nameStickyPiston}
+		return &pistonEntity{t: e.t, sticky: e.t.blocks.Name(block) == blockname.StickyPiston}
 	case kindNote:
 		return &noteEntity{}
 	case kindBell:

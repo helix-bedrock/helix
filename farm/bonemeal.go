@@ -11,6 +11,9 @@ import (
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/worldgen/noise"
 	wgrand "github.com/helix-bedrock/worldgen/rand"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // Bone meal on grass blocks, short grass and ferns, from BDS 1.26.60:
@@ -35,18 +38,6 @@ import (
 const (
 	grassTries        = 48
 	grassTryStep      = 16
-	shortGrass        = "minecraft:short_grass"
-	fern              = "minecraft:fern"
-	tallGrass         = "minecraft:tall_grass"
-	largeFern         = "minecraft:large_fern"
-	poppy             = "minecraft:poppy"
-	dandelion         = "minecraft:dandelion"
-	blueOrchid        = "minecraft:blue_orchid"
-	closedEye         = "minecraft:closed_eyeblossom"
-	lilyOfValley      = "minecraft:lily_of_the_valley"
-	cornflower        = "minecraft:cornflower"
-	wildflowers       = "minecraft:wildflowers"
-	stateUpper        = "upper_block_bit"
 	flowerOdds        = 8
 	fernOdds          = 7
 	tallOdds          = 10
@@ -82,20 +73,20 @@ const (
 
 // redFlowers is BDS's red flower list, which flower forests pick from.
 var redFlowers = [...]string{
-	poppy, blueOrchid, "minecraft:allium", "minecraft:azure_bluet", "minecraft:red_tulip", "minecraft:orange_tulip",
-	"minecraft:white_tulip", "minecraft:pink_tulip", "minecraft:oxeye_daisy", cornflower, lilyOfValley,
+	blockname.Poppy, blockname.BlueOrchid, blockname.Allium, blockname.AzureBluet, blockname.RedTulip, blockname.OrangeTulip,
+	blockname.WhiteTulip, blockname.PinkTulip, blockname.OxeyeDaisy, blockname.Cornflower, blockname.LilyOfTheValley,
 }
 
 // tulips are the plains' tulips, in BDS's order.
-var tulips = [...]string{"minecraft:red_tulip", "minecraft:orange_tulip", "minecraft:white_tulip", "minecraft:pink_tulip"}
+var tulips = [...]string{blockname.RedTulip, blockname.OrangeTulip, blockname.WhiteTulip, blockname.PinkTulip}
 
 // plainsFlowers are the plains' other flowers after a dandelion, in BDS's order.
-var plainsFlowers = [plainsKinds]string{poppy, "minecraft:azure_bluet", "minecraft:oxeye_daisy", cornflower}
+var plainsFlowers = [plainsKinds]string{blockname.Poppy, blockname.AzureBluet, blockname.OxeyeDaisy, blockname.Cornflower}
 
 // tallSoils are what short grass and ferns grow tall on (BDS's list).
 var tallSoils = [...]string{
-	dirt, grassBlock, "minecraft:podzol", coarseDirt, "minecraft:mycelium", rootedDirt, "minecraft:moss_block",
-	"minecraft:pale_moss_block", "minecraft:mud", "minecraft:muddy_mangrove_roots", Farmland,
+	blockname.Dirt, blockname.GrassBlock, blockname.Podzol, blockname.CoarseDirt, blockname.Mycelium, blockname.DirtWithRoots, blockname.MossBlock,
+	blockname.PaleMossBlock, blockname.Mud, blockname.MuddyMangroveRoots, Farmland,
 }
 
 // grassKit is what bone meal on grass needs, made once by NewTicker.
@@ -116,10 +107,10 @@ func newGrassKit(reg *registry.Registry) *grassKit {
 	k := &grassKit{biomes: reg.Biomes, tall: map[uint32][2]uint32{}, soils: map[uint32]bool{}}
 	k.solid, _ = attach.New(b)
 	k.noise = noise.NewSimplexOctaves(wgrand.NewMT(flowerNoiseSeed), 1, false)
-	k.grass, k.short, k.fern = blockOrNone(b, grassBlock), blockOrNone(b, shortGrass), blockOrNone(b, fern)
-	for from, to := range map[uint32]string{k.short: tallGrass, k.fern: largeFern} {
-		lo, okLo := b.StateID(to, map[string]any{stateUpper: uint8(0)})
-		hi, okHi := b.StateID(to, map[string]any{stateUpper: uint8(1)})
+	k.grass, k.short, k.fern = blockOrNone(b, blockname.GrassBlock), blockOrNone(b, blockname.ShortGrass), blockOrNone(b, blockname.Fern)
+	for from, to := range map[uint32]string{k.short: blockname.TallGrass, k.fern: blockname.LargeFern} {
+		lo, okLo := b.StateID(to, map[string]any{statename.UpperBlockBit: uint8(0)})
+		hi, okHi := b.StateID(to, map[string]any{statename.UpperBlockBit: uint8(1)})
 		if okLo && okHi {
 			k.tall[from] = [2]uint32{lo, hi}
 		}
@@ -246,8 +237,8 @@ func (t *Ticker) flower(r *world.Region, pos cube.Pos, rng *rand.Rand) uint32 {
 		v := (t.grassKit.noise.Sum2(float32(pos[0])/flowerForestScale, float32(pos[2])/flowerForestScale) + 1) * 0.5
 		v = min(max(v, 0), noiseTop)
 		name = redFlowers[int(v*float32(len(redFlowers)))]
-		if name == blueOrchid {
-			name = poppy
+		if name == blockname.BlueOrchid {
+			name = blockname.Poppy
 		}
 	case has(tagPlains):
 		v := t.grassKit.noise.Sum2(float32(pos[0])/plainsScale, float32(pos[2])/plainsScale)
@@ -255,32 +246,32 @@ func (t *Ticker) flower(r *world.Region, pos cube.Pos, rng *rand.Rand) uint32 {
 		case v < plainsTulipBelow:
 			name = tulips[rng.IntN(len(tulips))]
 		case rng.IntN(plainsDandelion) == 0:
-			name = dandelion
+			name = blockname.Dandelion
 		default:
 			name = plainsFlowers[rng.IntN(plainsKinds)]
 		}
 	case has(tagSwamp):
-		name = blueOrchid
+		name = blockname.BlueOrchid
 	case has(tagPaleGarden):
-		name = closedEye
+		name = blockname.ClosedEyeblossom
 	case !has(tagMeadow) && !has(tagBirch) || has(tagHills):
 		switch {
 		case (has(tagForest) || has(tagForestGen)) && !has(tagExtremeHills) && !has(tagTaiga):
-			name = dandelion
+			name = blockname.Dandelion
 			if rng.IntN(2) == 0 {
-				name = lilyOfValley
+				name = blockname.LilyOfTheValley
 			}
 		case rng.IntN(forestPoppyOdds) == 0:
-			name = dandelion
+			name = blockname.Dandelion
 		default:
-			name = poppy
+			name = blockname.Poppy
 		}
 	default:
 		growth := int32(rng.IntN(wildflowerKinds)) //nolint:gosec // 0 to 2
-		if id, ok := t.blocks.StateID(wildflowers, map[string]any{stateGrowth: growth}); ok {
+		if id, ok := t.blocks.StateID(blockname.Wildflowers, map[string]any{statename.Growth: growth}); ok {
 			return id
 		}
-		name = wildflowers
+		name = blockname.Wildflowers
 	}
 	id, _ := t.blocks.Block(name)
 	return id

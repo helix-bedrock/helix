@@ -6,6 +6,9 @@ import (
 
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // Saplings growing into trees, from BDS 1.26.60:
@@ -51,8 +54,8 @@ const (
 
 // saplingNames are the vanilla saplings, in the order their trees are kept.
 var saplingNames = [...]string{
-	"minecraft:oak_sapling", "minecraft:spruce_sapling", "minecraft:birch_sapling", "minecraft:jungle_sapling",
-	"minecraft:acacia_sapling", "minecraft:dark_oak_sapling", "minecraft:cherry_sapling", "minecraft:pale_oak_sapling",
+	blockname.OakSapling, blockname.SpruceSapling, blockname.BirchSapling, blockname.JungleSapling,
+	blockname.AcaciaSapling, blockname.DarkOakSapling, blockname.CherrySapling, blockname.PaleOakSapling,
 }
 
 // vanillaSaplings are BDS's trees per sapling, as its block registration gives them.
@@ -70,12 +73,12 @@ var vanillaSaplings = [len(saplingNames)]Sapling{
 // beeFlowers are the blocks a beehive tree looks for (BDS's list, the tulips by
 // its tulip list).
 var beeFlowers = [...]string{
-	"minecraft:cherry_leaves", "minecraft:pink_petals", "minecraft:poppy", "minecraft:blue_orchid", "minecraft:allium",
-	"minecraft:azure_bluet", "minecraft:red_tulip", "minecraft:orange_tulip", "minecraft:white_tulip", "minecraft:pink_tulip",
-	"minecraft:oxeye_daisy", "minecraft:cornflower", "minecraft:lily_of_the_valley", "minecraft:dandelion",
-	"minecraft:wither_rose", "minecraft:torchflower", "minecraft:open_eyeblossom", "minecraft:closed_eyeblossom",
-	"minecraft:sunflower", "minecraft:lilac", "minecraft:rose_bush", "minecraft:peony", "minecraft:pitcher_plant",
-	"minecraft:chorus_flower", "minecraft:spore_blossom",
+	blockname.CherryLeaves, blockname.PinkPetals, blockname.Poppy, blockname.BlueOrchid, blockname.Allium,
+	blockname.AzureBluet, blockname.RedTulip, blockname.OrangeTulip, blockname.WhiteTulip, blockname.PinkTulip,
+	blockname.OxeyeDaisy, blockname.Cornflower, blockname.LilyOfTheValley, blockname.Dandelion,
+	blockname.WitherRose, blockname.Torchflower, blockname.OpenEyeblossom, blockname.ClosedEyeblossom,
+	blockname.Sunflower, blockname.Lilac, blockname.RoseBush, blockname.Peony, blockname.PitcherPlant,
+	blockname.ChorusFlower, blockname.SporeBlossom,
 }
 
 // saplingKit holds the saplings' states and trees.
@@ -95,7 +98,7 @@ func (t *Ticker) newSaplingKit() *saplingKit {
 	k := &saplingKit{flowers: map[uint32]bool{}}
 	for i, name := range saplingNames {
 		for ab := range uint8(2) {
-			if id, ok := b.StateID(name, map[string]any{stateAgeBit: ab}); ok {
+			if id, ok := b.StateID(name, map[string]any{statename.AgeBit: ab}); ok {
 				k.states[i][ab] = id
 				t.info[id] = stateInfo{kind: kindSapling, age: int8(ab), crop: uint8(i)} //nolint:gosec // few saplings
 			}

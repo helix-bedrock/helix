@@ -5,18 +5,18 @@ import (
 	"github.com/helix-bedrock/helix/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // The beds, and the states BDS 1.26.60 keeps their halves in.
 const (
-	Bed      = "minecraft:bed"
-	StrawBed = "minecraft:straw_bed"
+	Bed      = blockname.Bed
+	StrawBed = blockname.StrawBed
 	// BedHead is set on the head half, BedOccupied while someone sleeps in it.
-	BedHead     = "head_piece_bit"
-	BedOccupied = "occupied_bit"
-	// bedDirection is the bed's facing, numbered as a Cardinal (BDS's direction state);
-	// a straw bed keeps it in the cardinal state instead.
-	bedDirection = "direction"
+	BedHead     = statename.HeadPieceBit
+	BedOccupied = statename.OccupiedBit
 )
 
 // IsBed reports whether block is a bed or a straw bed.
@@ -28,7 +28,7 @@ func IsBed(blocks *registry.Blocks, block uint32) bool {
 // BedFacing is the way from a bed's foot to its head (as in BDS).
 func BedFacing(blocks *registry.Blocks, block uint32) direction.Cardinal {
 	states := blocks.States(block)
-	if v, ok := states[bedDirection].(int32); ok {
+	if v, ok := states[statename.Direction].(int32); ok {
 		return direction.Cardinal(v & 3) //nolint:gosec // masked to a direction
 	}
 	if s, ok := states[stateCardinal].(string); ok {
@@ -40,8 +40,8 @@ func BedFacing(blocks *registry.Blocks, block uint32) direction.Cardinal {
 
 // BedWithFacing is block turned to face c, in whichever state its kind of bed keeps it.
 func BedWithFacing(blocks *registry.Blocks, block uint32, c direction.Cardinal) uint32 {
-	if _, ok := blocks.States(block)[bedDirection]; ok {
-		return with(blocks, block, bedDirection, int32(c))
+	if _, ok := blocks.States(block)[statename.Direction]; ok {
+		return with(blocks, block, statename.Direction, int32(c))
 	}
 	return with(blocks, block, stateCardinal, c.String())
 }

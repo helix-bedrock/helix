@@ -5,6 +5,9 @@ import (
 
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // Bamboo and kelp, from BDS 1.26.60 (the research note is private):
@@ -23,16 +26,7 @@ import (
 //     a geometric draw with BDS's p), canGrow, mayPlace, bone meal
 //     (the top kelp's tick brought to the next tick).
 const (
-	bamboo         = "minecraft:bamboo"
-	bambooSapling  = "minecraft:bamboo_sapling"
-	kelp           = "minecraft:kelp"
-	magma          = "minecraft:magma"
-	stateAgeBit    = "age_bit"
-	stateLeaves    = "bamboo_leaf_size"
-	stateThickness = "bamboo_stalk_thickness"
-	stateKelpAge   = "kelp_age"
-	stateDepth     = "liquid_depth"
-	tagGravel      = "gravel"
+	tagGravel = "gravel"
 )
 
 // Numbers of bamboo and kelp in BDS.
@@ -71,11 +65,11 @@ type bambooKit struct {
 func (t *Ticker) newBambooKit() *bambooKit {
 	b := t.blocks
 	k := &bambooKit{gravel: map[uint32]bool{}}
-	k.grass, k.magma, k.soul = blockOrNone(b, grassBlock), blockOrNone(b, magma), blockOrNone(b, soulSand)
+	k.grass, k.magma, k.soul = blockOrNone(b, blockname.GrassBlock), blockOrNone(b, blockname.Magma), blockOrNone(b, blockname.SoulSand)
 	for th := range 2 {
 		for lf := range 3 {
 			for ab := range uint8(2) {
-				id, ok := b.StateID(bamboo, map[string]any{stateThickness: thickNames[th], stateLeaves: leafNames[lf], stateAgeBit: ab})
+				id, ok := b.StateID(blockname.Bamboo, map[string]any{statename.BambooStalkThickness: thickNames[th], statename.BambooLeafSize: leafNames[lf], statename.AgeBit: ab})
 				if !ok {
 					continue
 				}
@@ -85,13 +79,13 @@ func (t *Ticker) newBambooKit() *bambooKit {
 		}
 	}
 	for ab := range uint8(2) {
-		if id, ok := b.StateID(bambooSapling, map[string]any{stateAgeBit: ab}); ok {
+		if id, ok := b.StateID(blockname.BambooSapling, map[string]any{statename.AgeBit: ab}); ok {
 			k.sapling[ab] = id
 			t.info[id] = stateInfo{kind: kindBambooSapling, age: int8(ab)} //nolint:gosec // 0 or 1
 		}
 	}
 	for age := range int32(kelpMaxAge + 1) {
-		if id, ok := b.StateID(kelp, map[string]any{stateKelpAge: age}); ok {
+		if id, ok := b.StateID(blockname.Kelp, map[string]any{statename.KelpAge: age}); ok {
 			k.kelp[age] = id
 			t.info[id] = stateInfo{kind: kindKelp, age: int8(age)}
 		}
@@ -275,7 +269,7 @@ func (t *Ticker) kelpCanGrow(r *world.Region, pos cube.Pos, s stateInfo) bool {
 	if !ok || t.blocks.Properties(above).Material != materialWater {
 		return false
 	}
-	d, _ := t.blocks.States(above)[stateDepth].(int32)
+	d, _ := t.blocks.States(above)[statename.LiquidDepth].(int32)
 	return d == 0
 }
 
@@ -338,7 +332,7 @@ func (t *Ticker) kelpSurvives(r *world.Region, pos cube.Pos) bool {
 	if !ok || t.blocks.Properties(w).Material != materialWater {
 		return false
 	}
-	if d, _ := t.blocks.States(w)[stateDepth].(int32); d != 0 {
+	if d, _ := t.blocks.States(w)[statename.LiquidDepth].(int32); d != 0 {
 		return false
 	}
 	below, ok := r.Block(pos.Side(cube.FaceDown), 0)

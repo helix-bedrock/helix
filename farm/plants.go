@@ -6,6 +6,9 @@ import (
 	"github.com/helix-bedrock/helix/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // The other farmable plants, from BDS 1.26.60 (the research note is private):
@@ -32,17 +35,6 @@ import (
 //     bone meal (one stage, to the end for rapid fertilizer, not on the upper half).
 //   - TorchflowerCropBlock: its stage for an age above 6 is a torchflower.
 const (
-	netherWart   = "minecraft:nether_wart"
-	soulSand     = "minecraft:soul_sand"
-	berryBush    = "minecraft:sweet_berry_bush"
-	cocoa        = "minecraft:cocoa"
-	sugarCane    = "minecraft:reeds"
-	cactus       = "minecraft:cactus"
-	cactusFlower = "minecraft:cactus_flower"
-	pitcherCrop  = "minecraft:pitcher_crop"
-	frostedIce   = "minecraft:frosted_ice"
-	stateAge     = "age"
-	stateDir     = "direction"
 	// tagSand is what sugar cane and cactus stand on besides their own kind.
 	tagSand = "sand"
 )
@@ -73,7 +65,7 @@ const (
 )
 
 // cocoaLogs are the blocks cocoa hangs on.
-var cocoaLogs = [...]string{"minecraft:jungle_log", "minecraft:jungle_wood", "minecraft:stripped_jungle_log", "minecraft:stripped_jungle_wood"}
+var cocoaLogs = [...]string{blockname.JungleLog, blockname.JungleWood, blockname.StrippedJungleLog, blockname.StrippedJungleWood}
 
 // cocoaOffset is the x and z of the block a cocoa pod of each direction hangs on (BDS's
 // direction tables).
@@ -99,8 +91,8 @@ type plantKit struct {
 func (t *Ticker) newPlantKit() *plantKit {
 	b := t.blocks
 	k := &plantKit{cocoaLogs: map[uint32]bool{}, sand: map[uint32]bool{}}
-	k.flower, k.soulSand = blockOrNone(b, cactusFlower), blockOrNone(b, soulSand)
-	k.frosted, k.torch = blockOrNone(b, frostedIce), blockOrNone(b, torchflower)
+	k.flower, k.soulSand = blockOrNone(b, blockname.CactusFlower), blockOrNone(b, blockname.SoulSand)
+	k.frosted, k.torch = blockOrNone(b, blockname.FrostedIce), blockOrNone(b, blockname.Torchflower)
 	ages := func(name, state string, kd kind, top int, out []uint32) {
 		for age := range int32(top + 1) {
 			id, ok := b.StateID(name, map[string]any{state: age})
@@ -111,11 +103,11 @@ func (t *Ticker) newPlantKit() *plantKit {
 			t.info[id] = stateInfo{kind: kd, age: int8(age)}
 		}
 	}
-	ages(netherWart, stateAge, kindWart, wartMaxAge, k.wart[:])
-	ages(sugarCane, stateAge, kindCane, columnMaxAge, k.cane[:])
-	ages(cactus, stateAge, kindCactus, columnMaxAge, k.cactus[:])
+	ages(blockname.NetherWart, statename.Age, kindWart, wartMaxAge, k.wart[:])
+	ages(blockname.Reeds, statename.Age, kindCane, columnMaxAge, k.cane[:])
+	ages(blockname.Cactus, statename.Age, kindCactus, columnMaxAge, k.cactus[:])
 	for g := range int32(8) {
-		if id, ok := b.StateID(berryBush, map[string]any{stateGrowth: g}); ok {
+		if id, ok := b.StateID(blockname.SweetBerryBush, map[string]any{statename.Growth: g}); ok {
 			if g <= berryMaxAge {
 				k.berry[g] = id
 			}
@@ -124,7 +116,7 @@ func (t *Ticker) newPlantKit() *plantKit {
 	}
 	for age := range int32(cocoaMaxAge + 1) {
 		for d := range int32(cocoaDirections) {
-			if id, ok := b.StateID(cocoa, map[string]any{stateAge: age, stateDir: d}); ok {
+			if id, ok := b.StateID(blockname.Cocoa, map[string]any{statename.Age: age, statename.Direction: d}); ok {
 				k.cocoa[age][d] = id
 				t.info[id] = stateInfo{kind: kindCocoa, age: int8(age), facing: int8(d)}
 			}
@@ -132,7 +124,7 @@ func (t *Ticker) newPlantKit() *plantKit {
 	}
 	for g := range int32(8) {
 		for half := range int8(pitcherHalves) {
-			id, ok := b.StateID(pitcherCrop, map[string]any{stateGrowth: g, stateUpper: uint8(half)}) //nolint:gosec // 0 or 1
+			id, ok := b.StateID(blockname.PitcherCrop, map[string]any{statename.Growth: g, statename.UpperBlockBit: uint8(half)}) //nolint:gosec // 0 or 1
 			if !ok {
 				continue
 			}

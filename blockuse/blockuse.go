@@ -13,17 +13,14 @@ import (
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // States used here.
 const (
-	stateOpen     = "open_bit"
-	stateUpper    = "upper_block_bit"
-	stateHinge    = "door_hinge_bit"
-	statePressed  = "button_pressed_bit"
 	stateCardinal = direction.CardinalState
-	stateDelay    = "repeater_delay"
-	stateSubtract = "output_subtract_bit"
 )
 
 // repeaterDelays is how many delay settings a repeater has.
@@ -58,7 +55,7 @@ func kindOf(name string) kind {
 		return kindTrapdoor
 	case strings.HasSuffix(name, "fence_gate"):
 		return kindGate
-	case name == "minecraft:lever":
+	case name == blockname.Lever:
 		return kindLever
 	case strings.HasSuffix(name, "_button"):
 		return kindButton
@@ -83,31 +80,31 @@ func Use(blocks *registry.Blocks, r *world.Region, pos cube.Pos, block uint32, y
 	name := blocks.Name(block)
 	switch kindOf(name) {
 	case kindDoor:
-		return name != "minecraft:iron_door" && useDoor(blocks, r, pos, block)
+		return name != blockname.IronDoor && useDoor(blocks, r, pos, block)
 	case kindTrapdoor:
-		if name == "minecraft:iron_trapdoor" {
+		if name == blockname.IronTrapdoor {
 			return false
 		}
-		open := bit(blocks, block, stateOpen)
-		next := with(blocks, block, stateOpen, flag(!open))
+		open := bit(blocks, block, statename.OpenBit)
+		next := with(blocks, block, statename.OpenBit, flag(!open))
 		setAndUpdate(r, pos, next)
 		sound(blocks, r, pos, choose(open, packet.SoundEventTrapdoorClose, packet.SoundEventTrapdoorOpen), block)
 	case kindGate:
 		useGate(blocks, r, pos, block, yaw)
 	case kindLever:
-		open := bit(blocks, block, stateOpen)
-		setAndUpdate(r, pos, with(blocks, block, stateOpen, flag(!open)))
+		open := bit(blocks, block, statename.OpenBit)
+		setAndUpdate(r, pos, with(blocks, block, statename.OpenBit, flag(!open)))
 		sound(blocks, r, pos, choose(open, packet.SoundEventButtonClickOff, packet.SoundEventButtonClickOn), block)
 	case kindButton:
-		if !bit(blocks, block, statePressed) {
+		if !bit(blocks, block, statename.ButtonPressedBit) {
 			PressButton(blocks, r, pos, block)
 		}
 	case kindRepeater:
-		delay, _ := blocks.States(block)[stateDelay].(int32)
-		setAndUpdate(r, pos, with(blocks, block, stateDelay, (delay+1)%repeaterDelays))
+		delay, _ := blocks.States(block)[statename.RepeaterDelay].(int32)
+		setAndUpdate(r, pos, with(blocks, block, statename.RepeaterDelay, (delay+1)%repeaterDelays))
 	case kindComparator:
-		subtract := bit(blocks, block, stateSubtract)
-		next := with(blocks, block, stateSubtract, flag(!subtract))
+		subtract := bit(blocks, block, statename.OutputSubtractBit)
+		next := with(blocks, block, statename.OutputSubtractBit, flag(!subtract))
 		sound(blocks, r, pos, choose(subtract, packet.SoundEventPowerOn, packet.SoundEventPowerOff), next)
 		setAndUpdate(r, pos, next)
 	default:
@@ -127,7 +124,7 @@ func WindToggle(blocks *registry.Blocks, r *world.Region, pos cube.Pos, block ui
 	name := blocks.Name(block)
 	switch kindOf(name) {
 	case kindDoor:
-		if name == "minecraft:iron_door" || bit(blocks, block, stateUpper) || powered(pos) {
+		if name == blockname.IronDoor || bit(blocks, block, statename.UpperBlockBit) || powered(pos) {
 			return false
 		}
 		return useDoor(blocks, r, pos, block)
@@ -142,8 +139,8 @@ func WindToggle(blocks *registry.Blocks, r *world.Region, pos cube.Pos, block ui
 		if powered(pos) {
 			return false
 		}
-		open := bit(blocks, block, stateOpen)
-		setAndUpdate(r, pos, with(blocks, block, stateOpen, flag(!open)))
+		open := bit(blocks, block, statename.OpenBit)
+		setAndUpdate(r, pos, with(blocks, block, statename.OpenBit, flag(!open)))
 		sound(blocks, r, pos, choose(open, packet.SoundEventFenceGateClose, packet.SoundEventFenceGateOpen), block)
 		return true
 	case kindButton:
@@ -155,7 +152,7 @@ func WindToggle(blocks *registry.Blocks, r *world.Region, pos cube.Pos, block ui
 // useGate opens or closes a gate. Opened from the side it would swing towards,
 // it turns to swing away from the user.
 func useGate(blocks *registry.Blocks, r *world.Region, pos cube.Pos, block uint32, yaw float32) {
-	open := bit(blocks, block, stateOpen)
+	open := bit(blocks, block, statename.OpenBit)
 	next := block
 	if !open {
 		d := direction.FromYaw(yaw)
@@ -163,7 +160,7 @@ func useGate(blocks *registry.Blocks, r *world.Region, pos cube.Pos, block uint3
 			next = with(blocks, next, stateCardinal, d.String())
 		}
 	}
-	setAndUpdate(r, pos, with(blocks, next, stateOpen, flag(!open)))
+	setAndUpdate(r, pos, with(blocks, next, statename.OpenBit, flag(!open)))
 	sound(blocks, r, pos, choose(open, packet.SoundEventFenceGateClose, packet.SoundEventFenceGateOpen), block)
 }
 
@@ -171,15 +168,15 @@ func useGate(blocks *registry.Blocks, r *world.Region, pos cube.Pos, block uint3
 // upper half again so clients draw it with the lower one's new state.
 func useDoor(blocks *registry.Blocks, r *world.Region, pos cube.Pos, block uint32) bool {
 	lower, lowerPos := block, pos
-	if bit(blocks, block, stateUpper) {
+	if bit(blocks, block, statename.UpperBlockBit) {
 		lowerPos = pos.Side(cube.FaceDown)
 		var ok bool
 		if lower, ok = r.Block(lowerPos, 0); !ok || blocks.Name(lower) != blocks.Name(block) {
 			return true
 		}
 	}
-	open := bit(blocks, lower, stateOpen)
-	setAndUpdate(r, lowerPos, with(blocks, lower, stateOpen, flag(!open)))
+	open := bit(blocks, lower, statename.OpenBit)
+	setAndUpdate(r, lowerPos, with(blocks, lower, statename.OpenBit, flag(!open)))
 	upperPos := lowerPos.Side(cube.FaceUp)
 	if upper, ok := r.Block(upperPos, 0); ok {
 		r.SetBlock(upperPos, 0, upper)
@@ -196,24 +193,24 @@ func SetPowered(blocks *registry.Blocks, r *world.Region, pos cube.Pos, block ui
 	switch kindOf(blocks.Name(block)) {
 	case kindDoor:
 		lower, lowerPos := block, pos
-		if bit(blocks, block, stateUpper) {
+		if bit(blocks, block, statename.UpperBlockBit) {
 			lowerPos = pos.Side(cube.FaceDown)
 			var ok bool
 			if lower, ok = r.Block(lowerPos, 0); !ok {
 				return
 			}
 		}
-		if bit(blocks, lower, stateOpen) != on {
+		if bit(blocks, lower, statename.OpenBit) != on {
 			useDoor(blocks, r, lowerPos, lower)
 		}
 	case kindTrapdoor:
-		if bit(blocks, block, stateOpen) != on {
-			setAndUpdate(r, pos, with(blocks, block, stateOpen, flag(on)))
+		if bit(blocks, block, statename.OpenBit) != on {
+			setAndUpdate(r, pos, with(blocks, block, statename.OpenBit, flag(on)))
 			sound(blocks, r, pos, choose(on, packet.SoundEventTrapdoorOpen, packet.SoundEventTrapdoorClose), block)
 		}
 	case kindGate:
-		if bit(blocks, block, stateOpen) != on {
-			setAndUpdate(r, pos, with(blocks, block, stateOpen, flag(on)))
+		if bit(blocks, block, statename.OpenBit) != on {
+			setAndUpdate(r, pos, with(blocks, block, statename.OpenBit, flag(on)))
 			sound(blocks, r, pos, choose(on, packet.SoundEventFenceGateOpen, packet.SoundEventFenceGateClose), block)
 		}
 	}
@@ -243,9 +240,9 @@ func PlaceDoor(blocks *registry.Blocks, r *world.Region, pos cube.Pos, block uin
 	if !r.SetBlock(pos, 0, block) {
 		return false
 	}
-	upper := with(blocks, block, stateUpper, flag(true))
+	upper := with(blocks, block, statename.UpperBlockBit, flag(true))
 	c, ok := cardinal(blocks, block)
-	upper = with(blocks, upper, stateHinge, flag(ok && hingeOnRight(blocks, r, pos, c)))
+	upper = with(blocks, upper, statename.DoorHingeBit, flag(ok && hingeOnRight(blocks, r, pos, c)))
 	upperPos := pos.Side(cube.FaceUp)
 	r.SetBlock(upperPos, 0, upper)
 	r.UpdateNeighbours(pos)
@@ -286,7 +283,7 @@ func holdsDoor(blocks *registry.Blocks, r *world.Region, pos cube.Pos) bool {
 // doorStands reports whether a door half at pos still has its other half and,
 // for a lower half, a block holding it up.
 func doorStands(blocks *registry.Blocks, r *world.Region, pos cube.Pos, block uint32) bool {
-	upper := bit(blocks, block, stateUpper)
+	upper := bit(blocks, block, statename.UpperBlockBit)
 	otherPos := pos.Side(cube.FaceUp)
 	if upper {
 		otherPos = pos.Side(cube.FaceDown)
@@ -298,12 +295,12 @@ func doorStands(blocks *registry.Blocks, r *world.Region, pos cube.Pos, block ui
 		// The other half's chunk is in another region; leave the door alone.
 		return true
 	}
-	return blocks.Name(other) == blocks.Name(block) && bit(blocks, other, stateUpper) != upper
+	return blocks.Name(other) == blocks.Name(block) && bit(blocks, other, statename.UpperBlockBit) != upper
 }
 
 // ButtonFeelsArrows says arrows press the button called name: wood ones, BDS's flag.
 func ButtonFeelsArrows(name string) bool {
-	return name != "minecraft:stone_button" && name != "minecraft:polished_blackstone_button"
+	return name != blockname.StoneButton && name != blockname.PolishedBlackstoneButton
 }
 
 // ButtonTicks is how long the button called name stays in.
@@ -317,7 +314,7 @@ func ButtonTicks(name string) int32 {
 // PressButton pushes in a button that is up: its state, its click, and the tick that pops it out.
 // Runs: owner of the region.
 func PressButton(blocks *registry.Blocks, r *world.Region, pos cube.Pos, block uint32) {
-	next := with(blocks, block, statePressed, flag(true))
+	next := with(blocks, block, statename.ButtonPressedBit, flag(true))
 	setAndUpdate(r, pos, next)
 	sound(blocks, r, pos, packet.SoundEventButtonClickOn, block)
 	r.ScheduleTick(pos, next, ButtonTicks(blocks.Name(block)), 0)
@@ -342,10 +339,10 @@ func (t *Ticker) QueuedTick(r *world.Region, pos cube.Pos, block uint32) {
 		return
 	}
 	now, ok := r.Block(pos, 0)
-	if !ok || kindOf(t.blocks.Name(now)) != kindButton || !bit(t.blocks, now, statePressed) {
+	if !ok || kindOf(t.blocks.Name(now)) != kindButton || !bit(t.blocks, now, statename.ButtonPressedBit) {
 		return
 	}
-	setAndUpdate(r, pos, with(t.blocks, now, statePressed, flag(false)))
+	setAndUpdate(r, pos, with(t.blocks, now, statename.ButtonPressedBit, flag(false)))
 	sound(t.blocks, r, pos, packet.SoundEventButtonClickOff, now)
 }
 

@@ -2,6 +2,7 @@ package circuit
 
 import (
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/blockuse"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
@@ -43,7 +44,7 @@ func (t *Ticker) arrowTouches(e *world.Entity, pos cube.Pos, block uint32) bool 
 	if !ok {
 		return false
 	}
-	lo, hi := buttonBox(int(intState(t.blocks.States(block), stateFacing)))
+	lo, hi := buttonBox(int(intState(t.blocks.States(block), statename.FacingDirection)))
 	base := mgl32.Vec3{float32(pos[0]), float32(pos[1]), float32(pos[2])}
 	lo, hi = lo.Add(base), hi.Add(base)
 	return eHi[0] > lo[0] && eLo[0] < hi[0] && eHi[1] > lo[1] && eLo[1] < hi[1] && eHi[2] > lo[2] && eLo[2] < hi[2]
@@ -64,7 +65,7 @@ func (t *Ticker) arrowOnButton(c *regionCircuit, pos cube.Pos, block uint32) boo
 // arrowHitsButton is an entity touching a button's block: an arrow presses a wood button
 // that is up, as BDS's entityInside.
 func (t *Ticker) arrowHitsButton(c *regionCircuit, e *world.Entity, pos cube.Pos, block uint32) {
-	if !blockuse.ButtonFeelsArrows(t.blocks.Name(block)) || bitState(t.blocks.States(block), statePressed) {
+	if !blockuse.ButtonFeelsArrows(t.blocks.Name(block)) || bitState(t.blocks.States(block), statename.ButtonPressedBit) {
 		return
 	}
 	if t.arrowTouches(e, pos, block) {
@@ -84,7 +85,7 @@ func (t *Ticker) buttonTick(r *world.Region, pos cube.Pos, block uint32) {
 		return
 	}
 	name := t.blocks.Name(now)
-	if blockuse.ButtonFeelsArrows(name) && bitState(t.blocks.States(now), statePressed) && t.arrowOnButton(t.circuitOf(r), pos, now) {
+	if blockuse.ButtonFeelsArrows(name) && bitState(t.blocks.States(now), statename.ButtonPressedBit) && t.arrowOnButton(t.circuitOf(r), pos, now) {
 		r.ScheduleTick(pos, now, blockuse.ButtonTicks(name), 0)
 		return
 	}

@@ -3,6 +3,8 @@ package drip
 import (
 	"testing"
 
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 )
@@ -22,18 +24,18 @@ func (f *recordFalls) Break(_ *world.Region, pos cube.Pos, _ uint32) { f.broke =
 // and its last layer goes, a hanging icicle tip falls and a root piece stays.
 func TestMagmaMelts(t *testing.T) {
 	b, tk, falls := testWorld(t)
-	magma, _ := b.Block(nameMagma)
-	ice, _ := b.Block(nameIce)
-	water, _ := b.Block(nameWater)
+	magma, _ := b.Block(blockname.Magma)
+	ice, _ := b.Block(blockname.Ice)
+	water, _ := b.Block(blockname.Water)
 	snow := func(h int32) uint32 {
-		id, ok := b.StateID(nameSnowLayer, map[string]any{stateHeight: h, "covered_bit": uint8(0)})
+		id, ok := b.StateID(blockname.SnowLayer, map[string]any{statename.Height: h, "covered_bit": uint8(0)})
 		if !ok {
 			t.Fatal("no snow layer state")
 		}
 		return id
 	}
 	icicle := func(hanging, attached uint8) uint32 {
-		id, ok := b.StateID(nameIcicle, map[string]any{stateHanging: hanging, stateThickness: thicknessTip, stateAttached: attached})
+		id, ok := b.StateID(blockname.Icicle, map[string]any{statename.Hanging: hanging, statename.DripstoneThickness: statename.ValueTip, statename.AttachedBit: attached})
 		if !ok {
 			t.Fatal("no icicle state")
 		}

@@ -3,6 +3,7 @@ package circuit
 import (
 	"strings"
 
+	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/blockuse"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
@@ -15,9 +16,6 @@ import (
 // its start toward the next side, the cardinal direction one turn on from the shelf's.
 // Not ported: BDS's repair of a row whose shelves changed without power changing
 const (
-	stateShelfType   = "powered_shelf_type"
-	stateShelfFacing = "minecraft:cardinal_direction"
-
 	shelfAlone  = 0
 	shelfStart  = 1
 	shelfMiddle = 2
@@ -37,7 +35,7 @@ func isShelf(name string) bool { return strings.HasSuffix(name, "_shelf") }
 // shelfDirection is a shelf state's cardinal direction in BDS's numbering.
 func shelfDirection(states map[string]any) int {
 	for i, c := range shelfCardinals {
-		if states[stateShelfFacing] == c {
+		if states[statename.CardinalDirection] == c {
 			return i
 		}
 	}
@@ -62,7 +60,7 @@ func (t *Ticker) shelfJoins(c *regionCircuit, pos cube.Pos, dir int) bool {
 		return false
 	}
 	states := t.blocks.States(block)
-	return bitState(states, statePowered) && shelfDirection(states) == dir
+	return bitState(states, statename.PoweredBit) && shelfDirection(states) == dir
 }
 
 // shelfIs matches BDS: the shelf at pos is powered with the row place typ.
@@ -72,7 +70,7 @@ func (t *Ticker) shelfIs(c *regionCircuit, pos cube.Pos, typ int32) bool {
 		return false
 	}
 	states := t.blocks.States(block)
-	return bitState(states, statePowered) && intState(states, stateShelfType) == typ
+	return bitState(states, statename.PoweredBit) && intState(states, statename.PoweredShelfType) == typ
 }
 
 // setShelf matches BDS: the shelf's power bit and row place.
@@ -81,13 +79,13 @@ func (t *Ticker) setShelf(c *regionCircuit, pos cube.Pos, powered bool, typ int3
 	if !ok || !isShelf(t.blocks.Name(block)) {
 		return
 	}
-	t.setByCircuit(c, pos, t.with(t.with(block, statePowered, flag(powered)), stateShelfType, typ))
+	t.setByCircuit(c, pos, t.with(t.with(block, statename.PoweredBit, flag(powered)), statename.PoweredShelfType, typ))
 }
 
 // shelfPower is a shelf's onRedstoneUpdate.
 func (t *Ticker) shelfPower(c *regionCircuit, pos cube.Pos, block uint32, on bool) {
 	states := t.blocks.States(block)
-	powered := bitState(states, statePowered)
+	powered := bitState(states, statename.PoweredBit)
 	dir := shelfDirection(states)
 	switch {
 	case on && !powered:

@@ -3,6 +3,8 @@ package drip
 import (
 	"testing"
 
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 )
@@ -22,8 +24,8 @@ func TestThickness(t *testing.T) {
 			if hanging {
 				h = 1
 			}
-			th := Thickness(r, b, pos, nameDripstone, hanging, merge)
-			id, ok := b.StateID(nameDripstone, map[string]any{stateHanging: h, stateThickness: th})
+			th := Thickness(r, b, pos, blockname.PointedDripstone, hanging, merge)
+			id, ok := b.StateID(blockname.PointedDripstone, map[string]any{statename.Hanging: h, statename.DripstoneThickness: th})
 			if !ok {
 				t.Fatal("no dripstone state")
 			}
@@ -39,7 +41,7 @@ func TestThickness(t *testing.T) {
 		for y := -51; y >= -54; y-- {
 			place(cube.Pos{2, y, 2}, true, true)
 		}
-		for y, want := range map[int]string{-51: thicknessBase, -52: thicknessMiddle, -53: thicknessFrustum, -54: thicknessTip} {
+		for y, want := range map[int]string{-51: thicknessBase, -52: thicknessMiddle, -53: thicknessFrustum, -54: statename.ValueTip} {
 			check(cube.Pos{2, y, 2}, want)
 		}
 		place(cube.Pos{2, -55, 2}, false, true)
@@ -50,15 +52,15 @@ func TestThickness(t *testing.T) {
 		put(cube.Pos{5, -50, 5}, stone)
 		place(cube.Pos{5, -51, 5}, true, true)
 		place(cube.Pos{5, -52, 5}, false, false)
-		check(cube.Pos{5, -51, 5}, thicknessTip)
-		check(cube.Pos{5, -52, 5}, thicknessTip)
+		check(cube.Pos{5, -51, 5}, statename.ValueTip)
+		check(cube.Pos{5, -52, 5}, statename.ValueTip)
 
 		for y := -59; y <= -57; y++ {
 			place(cube.Pos{8, y, 8}, false, true)
 		}
 		check(cube.Pos{8, -59, 8}, thicknessBase)
 		check(cube.Pos{8, -58, 8}, thicknessFrustum)
-		check(cube.Pos{8, -57, 8}, thicknessTip)
+		check(cube.Pos{8, -57, 8}, statename.ValueTip)
 	})
 	for _, f := range fail {
 		t.Error(f)

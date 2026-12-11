@@ -3,6 +3,8 @@ package drip
 import (
 	"testing"
 
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
@@ -60,7 +62,7 @@ func TestIcicleKindOf(t *testing.T) {
 	}
 	for k, w := range want {
 		for _, a := range []uint8{0, 1} {
-			id, ok := reg.Blocks.StateID(nameIcicle, map[string]any{stateHanging: k[0], stateThickness: k[1], stateAttached: a})
+			id, ok := reg.Blocks.StateID(blockname.Icicle, map[string]any{statename.Hanging: k[0], statename.DripstoneThickness: k[1], statename.AttachedBit: a})
 			if !ok {
 				t.Fatalf("no icicle state %v", k)
 			}
@@ -76,16 +78,16 @@ func TestIcicleKindOf(t *testing.T) {
 // a merge with a standing tip right under it.
 func TestIcicleGrows(t *testing.T) {
 	b, tk, _ := testWorld(t)
-	packed, _ := b.Block(namePackedIce)
+	packed, _ := b.Block(blockname.PackedIce)
 	stone, _ := b.Block("minecraft:stone")
 	icicle := func(hanging, attached uint8, th string) uint32 {
-		id, ok := b.StateID(nameIcicle, map[string]any{stateHanging: hanging, stateThickness: th, stateAttached: attached})
+		id, ok := b.StateID(blockname.Icicle, map[string]any{statename.Hanging: hanging, statename.DripstoneThickness: th, statename.AttachedBit: attached})
 		if !ok {
 			t.Fatal("no icicle state")
 		}
 		return id
 	}
-	dripTip, _ := b.StateID(nameDripstone, map[string]any{stateHanging: uint8(0), stateThickness: thicknessTip})
+	dripTip, _ := b.StateID(blockname.PointedDripstone, map[string]any{statename.Hanging: uint8(0), statename.DripstoneThickness: statename.ValueTip})
 	var fail []string
 	tk.run(func(r *world.Region) {
 		put, at := putAt(r), blockAt(r)
@@ -102,24 +104,24 @@ func TestIcicleGrows(t *testing.T) {
 
 		top := cube.Pos{2, -51, 2}
 		put(top.Side(cube.FaceUp), packed)
-		put(top, icicle(1, 1, thicknessTip))
+		put(top, icicle(1, 1, statename.ValueTip))
 		grow(top, 10)
 		want(top, icicle(1, 1, thicknessBase), "root base")
 		want(cube.Pos{2, -52, 2}, icicle(1, 0, thicknessMiddle), "middle")
 		want(cube.Pos{2, -53, 2}, icicle(1, 0, thicknessMiddle), "middle")
 		want(cube.Pos{2, -54, 2}, icicle(1, 0, thicknessFrustum), "frustum")
-		want(cube.Pos{2, -55, 2}, icicle(1, 0, thicknessTip), "tip")
+		want(cube.Pos{2, -55, 2}, icicle(1, 0, statename.ValueTip), "tip")
 		want(cube.Pos{2, -56, 2}, b.Air(), "air past five pieces")
 
 		top = cube.Pos{5, -51, 5}
 		put(top.Side(cube.FaceUp), stone)
-		put(top, icicle(1, 1, thicknessTip))
+		put(top, icicle(1, 1, statename.ValueTip))
 		grow(top, 3)
 		want(top.Side(cube.FaceDown), b.Air(), "growth under stone")
 
 		top = cube.Pos{8, -51, 8}
 		put(top.Side(cube.FaceUp), packed)
-		put(top, icicle(1, 1, thicknessTip))
+		put(top, icicle(1, 1, statename.ValueTip))
 		put(top.Side(cube.FaceDown), dripTip)
 		grow(top, 1)
 		want(top, icicle(1, 1, thicknessMerge), "hanging merge")

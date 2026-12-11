@@ -12,6 +12,9 @@ import (
 	"github.com/helix-bedrock/helix/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // The block kinds this package places, from BDS's placement rules.
@@ -19,28 +22,6 @@ const (
 	kindTorch   = "torch"
 	kindLantern = "lantern"
 	kindLadder  = "ladder"
-)
-
-// Blocks these rules name.
-const (
-	mobSpawner   = "minecraft:mob_spawner"
-	hopper       = "minecraft:hopper"
-	underwater   = "minecraft:underwater_torch"
-	water        = "minecraft:water"
-	flowingWater = "minecraft:flowing_water"
-	lava         = "minecraft:lava"
-	glowstone    = "minecraft:glowstone"
-	lamp         = "minecraft:redstone_lamp"
-	litLamp      = "minecraft:lit_redstone_lamp"
-	wire         = "minecraft:redstone_wire"
-	repeaterOff  = "minecraft:unpowered_repeater"
-	repeaterOn   = "minecraft:powered_repeater"
-	comparator   = "minecraft:unpowered_comparator"
-	comparatorOn = "minecraft:powered_comparator"
-	flowingLava  = "minecraft:flowing_lava"
-	// Banners stand on a solid block or hang on the side of one.
-	standingBanner = "minecraft:standing_banner"
-	wallBanner     = "minecraft:wall_banner"
 )
 
 // snowFull is the height state of a full block of snow layers.
@@ -106,7 +87,7 @@ func (t *Table) Supports(block uint32, face cube.Face) bool {
 	case "stairs":
 		return stairsHold(states, face)
 	case "slab":
-		top := stateString(states, "minecraft:vertical_half") == "top"
+		top := stateString(states, statename.VerticalHalf) == "top"
 		return top && face == cube.FaceUp || !top && face == cube.FaceDown
 	case "trapdoor":
 		return trapdoorHolds(states, face)
@@ -182,7 +163,7 @@ func stateInt(states map[string]any, key string) int {
 // spawner holds one on any face.
 func (t *Table) holdsTorch(r *world.Region, pos cube.Pos, face cube.Face) bool {
 	b, ok := r.Block(pos, 0)
-	return ok && (t.blocks.Name(b) == mobSpawner || t.Supports(b, face))
+	return ok && (t.blocks.Name(b) == blockname.MobSpawner || t.Supports(b, face))
 }
 
 // isSolid is the check a ladder makes of the block it leans on.
@@ -203,7 +184,7 @@ func (t *Table) canHang(r *world.Region, pos cube.Pos) bool {
 		return true
 	}
 	name := t.blocks.Name(b)
-	return t.hang[name] || name == hopper && stateInt(t.blocks.States(b), "facing_direction") == int(cube.FaceDown)
+	return t.hang[name] || name == blockname.Hopper && stateInt(t.blocks.States(b), "facing_direction") == int(cube.FaceDown)
 }
 
 // CanHang reports whether something can hang from the block above pos, as a lantern or a
@@ -216,33 +197,27 @@ func (t *Table) onFloor(r *world.Region, pos cube.Pos) bool {
 	return ok && t.Supports(b, cube.FaceUp)
 }
 
-// conduit is placed only on top of a block.
-const conduit = "minecraft:conduit"
-
-// tripwireHook hangs on the side of a block.
-const tripwireHook = "minecraft:tripwire_hook"
-
 // MayPlace is BDS's mayPlace for these blocks: something around pos must hold
 // the block, wherever the player clicked. True for every other block.
 func (t *Table) MayPlace(r *world.Region, pos cube.Pos, block uint32, clicked cube.Face) bool {
 	name := t.blocks.Name(block)
 	switch name {
-	case wire:
+	case blockname.RedstoneWire:
 		return t.WireSurvives(r, pos)
-	case repeaterOff, repeaterOn, comparator, comparatorOn:
+	case blockname.UnpoweredRepeater, blockname.PoweredRepeater, blockname.UnpoweredComparator, blockname.PoweredComparator:
 		return t.DiodeSurvives(r, pos)
 	}
 	if strings.HasSuffix(name, "_pressure_plate") {
 		return t.DiodeSurvives(r, pos)
 	}
-	if name == "minecraft:rail" || name == "minecraft:golden_rail" || name == "minecraft:detector_rail" || name == "minecraft:activator_rail" {
+	if name == blockname.Rail || name == blockname.GoldenRail || name == blockname.DetectorRail || name == blockname.ActivatorRail {
 		return t.onFloor(r, pos)
 	}
 	if strings.HasSuffix(name, "_button") {
 		b, ok := r.Block(pos.Side(clicked.Opposite()), 0)
 		return ok && t.Supports(b, clicked)
 	}
-	if name == standingBanner || name == wallBanner || isSign(name) {
+	if name == blockname.StandingBanner || name == blockname.WallBanner || isSign(name) {
 		return t.bannerHeld(r, pos, block)
 	}
 	if isHangingSign(name) {
@@ -251,10 +226,10 @@ func (t *Table) MayPlace(r *world.Region, pos cube.Pos, block uint32, clicked cu
 	if isCake(name) {
 		return t.solidMaterial(r, pos.Side(cube.FaceDown))
 	}
-	if name == flowerPot {
+	if name == blockname.FlowerPot {
 		return t.onFloor(r, pos)
 	}
-	if name == conduit {
+	if name == blockname.Conduit {
 		// Only on top of a block: one of solid material, or one that holds a block on its top.
 		// A conduit never breaks when that block goes.
 		return clicked == cube.FaceUp && (t.solidMaterial(r, pos.Side(cube.FaceDown)) || t.onFloor(r, pos))
@@ -271,7 +246,7 @@ func (t *Table) MayPlace(r *world.Region, pos cube.Pos, block uint32, clicked cu
 		// in is still the item's default.
 		return t.solidMaterial(r, pos.Side(clicked.Opposite()))
 	}
-	if name == tripwireHook {
+	if name == blockname.TripwireHook {
 		b, ok := r.Block(pos.Side(clicked.Opposite()), 0)
 		return ok && !direction.Vertical(clicked) && t.Supports(b, clicked)
 	}
@@ -298,7 +273,7 @@ func (t *Table) MayPlace(r *world.Region, pos cube.Pos, block uint32, clicked cu
 // below it a top face that holds things, glowstone or a lamp.
 func (t *Table) WireSurvives(r *world.Region, pos cube.Pos) bool {
 	if b, ok := r.Block(pos, 1); ok {
-		if n := t.blocks.Name(b); n == water || n == flowingWater {
+		if n := t.blocks.Name(b); n == blockname.Water || n == blockname.FlowingWater {
 			return false
 		}
 	}
@@ -310,7 +285,7 @@ func (t *Table) WireSurvives(r *world.Region, pos cube.Pos) bool {
 		return true
 	}
 	n := t.blocks.Name(b)
-	return n == glowstone || n == lamp || n == litLamp
+	return n == blockname.Glowstone || n == blockname.RedstoneLamp || n == blockname.LitRedstoneLamp
 }
 
 // ButtonHeld is BDS's canSurvive for buttons: the block behind holds things on the face the
@@ -367,10 +342,10 @@ func (t *Table) Solid(block uint32) bool { return t.solid[t.blocks.Name(block)] 
 func (t *Table) torchMayPlace(r *world.Region, pos cube.Pos, name string) bool {
 	if b, ok := r.Block(pos, 0); ok {
 		switch t.blocks.Name(b) {
-		case lava, flowingLava:
+		case blockname.Lava, blockname.FlowingLava:
 			return false
-		case water, flowingWater:
-			if name != underwater {
+		case blockname.Water, blockname.FlowingWater:
+			if name != blockname.UnderwaterTorch {
 				return false
 			}
 		}
@@ -439,7 +414,7 @@ func torchFaceOf(state string) cube.Face {
 // bannerHolder is the block a banner needs solid, as BannerBlock's canSurvive: below a
 // standing banner, behind a wall banner (the side away from its facing).
 func (t *Table) bannerHolder(pos cube.Pos, block uint32) (cube.Pos, bool) {
-	if n := t.blocks.Name(block); n == standingBanner || strings.HasSuffix(n, "standing_sign") {
+	if n := t.blocks.Name(block); n == blockname.StandingBanner || strings.HasSuffix(n, "standing_sign") {
 		return pos.Side(cube.FaceDown), true
 	}
 	f := stateInt(t.blocks.States(block), "facing_direction")
@@ -465,7 +440,7 @@ func (t *Table) solidMaterial(r *world.Region, pos cube.Pos) bool {
 // at from changed. A holder in a chunk that is not loaded counts as there.
 func (t *Table) survives(r *world.Region, pos, from cube.Pos, block uint32) bool {
 	states := t.blocks.States(block)
-	if n := t.blocks.Name(block); n == standingBanner || n == wallBanner || isSign(n) {
+	if n := t.blocks.Name(block); n == blockname.StandingBanner || n == blockname.WallBanner || isSign(n) {
 		holder, ok := t.bannerHolder(pos, block)
 		return from != holder || !loaded(r, holder) || (ok && t.solidMaterial(r, holder))
 	}
@@ -473,7 +448,7 @@ func (t *Table) survives(r *world.Region, pos, from cube.Pos, block uint32) bool
 		below := pos.Side(cube.FaceDown)
 		return from != below || !loaded(r, below) || t.solidMaterial(r, below)
 	}
-	if t.blocks.Name(block) == flowerPot {
+	if t.blocks.Name(block) == blockname.FlowerPot {
 		below := pos.Side(cube.FaceDown)
 		return from != below || !loaded(r, below) || t.onFloor(r, pos)
 	}
@@ -482,7 +457,7 @@ func (t *Table) survives(r *world.Region, pos, from cube.Pos, block uint32) bool
 		return !ok || from != holder || !loaded(r, holder) || t.solidMaterial(r, holder)
 	}
 	if isCluster(t.blocks.Name(block)) {
-		face, known := blockFace(stateString(states, "minecraft:block_face"))
+		face, known := blockFace(stateString(states, statename.BlockFace))
 		holder := pos.Side(face.Opposite())
 		if !known || from != holder || !loaded(r, holder) {
 			return true
@@ -548,18 +523,14 @@ func (t *Ticker) NeighbourChanged(r *world.Region, pos, from cube.Pos, block uin
 	t.BlockTicker.NeighbourChanged(r, pos, from, block, layer)
 }
 
-// flowerPot is the flower pot, whose canSurvive needs the block below
-// to hold it on its top face; both mayPlace and neighborChanged ask it.
-const flowerPot = "minecraft:flower_pot"
-
 // clusters are the crystals that grow out of the face of a block: amethyst clusters and buds
 // and ice crystals all share one BDS block kind.
 var clusters = map[string]bool{
-	"minecraft:amethyst_cluster":    true,
-	"minecraft:large_amethyst_bud":  true,
-	"minecraft:medium_amethyst_bud": true,
-	"minecraft:small_amethyst_bud":  true,
-	"minecraft:ice_crystal":         true,
+	blockname.AmethystCluster:   true,
+	blockname.LargeAmethystBud:  true,
+	blockname.MediumAmethystBud: true,
+	blockname.SmallAmethystBud:  true,
+	blockname.IceCrystal:        true,
 }
 
 func isCluster(name string) bool { return clusters[name] }
@@ -584,7 +555,7 @@ func (t *Table) clusterMayPlace(r *world.Region, pos cube.Pos, clicked cube.Face
 		return false
 	}
 	below, ok := r.Block(pos.Side(cube.FaceDown), 0)
-	return ok && t.blocks.Name(below) != "minecraft:grass_path"
+	return ok && t.blocks.Name(below) != blockname.GrassPath
 }
 
 // isCake reports whether name is a cake or a candle cake. BDS 1.26.60's CakeBlock and
@@ -592,11 +563,11 @@ func (t *Table) clusterMayPlace(r *world.Region, pos cube.Pos, clicked cube.Face
 // mayPlace and neighborChanged ask it. BDS breaks the block on a tick it schedules then
 // (one tick); Helix breaks it at once.
 func isCake(name string) bool {
-	return name == "minecraft:cake" || strings.HasSuffix(name, "candle_cake")
+	return name == blockname.Cake || strings.HasSuffix(name, "candle_cake")
 }
 
 // isFrame reports whether name is an item frame or a glow item frame.
-func isFrame(name string) bool { return name == "minecraft:frame" || name == "minecraft:glow_frame" }
+func isFrame(name string) bool { return name == blockname.Frame || name == blockname.GlowFrame }
 
 // frameHolder is the block an item frame hangs on, as ItemFrameBlock's mayPlace and
 // neighbourChanged find it: the one behind it, away from where it faces. It needs solid

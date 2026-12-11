@@ -5,6 +5,9 @@ import (
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // Big and small dripleaf, from BDS 1.26.60 (the research note is private):
@@ -30,13 +33,6 @@ import (
 
 // Blocks and states of the dripleaves.
 const (
-	bigDripleaf      = "minecraft:big_dripleaf"
-	smallDripleaf    = "minecraft:small_dripleaf_block"
-	stateLeafHead    = "big_dripleaf_head"
-	stateLeafTilt    = "big_dripleaf_tilt"
-	stateUpperHalf   = "upper_block_bit"
-	nameClay         = "minecraft:clay"
-	nameMossBlock    = "minecraft:moss_block"
 	leafStem, leafHd = 0, 1
 )
 
@@ -75,12 +71,12 @@ type leafKit struct {
 // newLeafKit fills the dripleaf states into t.info and returns their kit.
 func (t *Ticker) newLeafKit() *leafKit {
 	b := t.blocks
-	k := &leafKit{clay: blockOrNone(b, nameClay), moss: blockOrNone(b, nameMossBlock)}
+	k := &leafKit{clay: blockOrNone(b, blockname.Clay), moss: blockOrNone(b, blockname.MossBlock)}
 	names := direction.Names()
 	for head := range int8(2) {
 		for tilt := range tiltCount {
 			for d := range int8(directions) {
-				id, ok := b.StateID(bigDripleaf, map[string]any{stateLeafHead: uint8(head), stateLeafTilt: tiltNames[tilt], direction.CardinalState: names[d]}) //nolint:gosec // 0 or 1
+				id, ok := b.StateID(blockname.BigDripleaf, map[string]any{statename.BigDripleafHead: uint8(head), statename.BigDripleafTilt: tiltNames[tilt], direction.CardinalState: names[d]}) //nolint:gosec // 0 or 1
 				if !ok {
 					continue
 				}
@@ -91,7 +87,7 @@ func (t *Ticker) newLeafKit() *leafKit {
 	}
 	for upper := range int8(2) {
 		for d := range int8(directions) {
-			id, ok := b.StateID(smallDripleaf, map[string]any{stateUpperHalf: uint8(upper), direction.CardinalState: names[d]}) //nolint:gosec // 0 or 1
+			id, ok := b.StateID(blockname.SmallDripleafBlock, map[string]any{statename.UpperBlockBit: uint8(upper), direction.CardinalState: names[d]}) //nolint:gosec // 0 or 1
 			if !ok {
 				continue
 			}

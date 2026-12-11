@@ -2,6 +2,7 @@ package fire
 
 import (
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
@@ -27,7 +28,7 @@ func (t *Ticker) CampfireLit(block uint32) bool {
 	if !t.is(block, isCampfire) {
 		return false
 	}
-	v, _ := t.blocks.States(block)[extinguishedStat].(uint8)
+	v, _ := t.blocks.States(block)[statename.Extinguished].(uint8)
 	return v == 0
 }
 
@@ -63,9 +64,9 @@ func (t *Ticker) setCampfire(r *world.Region, pos cube.Pos, b uint32, out bool, 
 	for k, v := range states {
 		next[k] = v
 	}
-	next[extinguishedStat] = uint8(0)
+	next[statename.Extinguished] = uint8(0)
 	if out {
-		next[extinguishedStat] = uint8(1)
+		next[statename.Extinguished] = uint8(1)
 	}
 	id, ok := t.blocks.StateID(t.blocks.Name(b), next)
 	if !ok {

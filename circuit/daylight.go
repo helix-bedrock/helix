@@ -3,6 +3,8 @@ package circuit
 import (
 	"maps"
 
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/daytime"
 	"github.com/helix-bedrock/helix/weather"
 	"github.com/helix-bedrock/helix/world"
@@ -65,8 +67,8 @@ func (e *daylightEntity) TickBlockEntity(r *world.Region, pos cube.Pos) {
 		return
 	}
 	time, cycle := t.clock.Time(), t.clock.Cycle()
-	power := daytime.SensorSignal(r.SkyLight(pos), daytime.SunAngle(time, cycle), daytime.SkyDarken(time, cycle, t.weather.Rain(), t.weather.Thunder()), t.blocks.Name(block) == nameDaylightInverted)
-	if next := t.with(block, stateSignal, power); next != block && r.SetBlock(pos, 0, next) {
+	power := daytime.SensorSignal(r.SkyLight(pos), daytime.SunAngle(time, cycle), daytime.SkyDarken(time, cycle, t.weather.Rain(), t.weather.Thunder()), t.blocks.Name(block) == blockname.DaylightDetectorInverted)
+	if next := t.with(block, statename.RedstoneSignal, power); next != block && r.SetBlock(pos, 0, next) {
 		r.UpdateNeighbours(pos)
 	}
 	if comp := t.circuitOf(r).sys.Component(toPos(pos), redstone.KindProducer); comp != nil {

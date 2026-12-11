@@ -20,57 +20,9 @@ import (
 	"github.com/helix-bedrock/redstone"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
-)
 
-// States used here.
-const (
-	stateSignal   = "redstone_signal"
-	stateTorch    = "torch_facing_direction"
-	stateCardinal = "minecraft:cardinal_direction"
-	stateDelay    = "repeater_delay"
-	stateSubtract = "output_subtract_bit"
-	stateLit      = "output_lit_bit"
-	stateOpen     = "open_bit"
-	statePressed  = "button_pressed_bit"
-	stateFacing   = "facing_direction"
-	stateLever    = "lever_direction"
-	// stateFacingNamed is the facing state of observers.
-	stateFacingNamed = "minecraft:facing_direction"
-)
-
-// Blocks that come in a lit and an unlit form.
-const (
-	nameWire        = "minecraft:redstone_wire"
-	nameBlock       = "minecraft:redstone_block"
-	nameTorch       = "minecraft:redstone_torch"
-	nameTorchOff    = "minecraft:unlit_redstone_torch"
-	nameLamp        = "minecraft:redstone_lamp"
-	nameLampOn      = "minecraft:lit_redstone_lamp"
-	nameRepeater    = "minecraft:powered_repeater"
-	nameRepeaterOff = "minecraft:unpowered_repeater"
-	nameCompare     = "minecraft:powered_comparator"
-	nameCompareOff  = "minecraft:unpowered_comparator"
-	nameLever       = "minecraft:lever"
-)
-
-// Blocks that move or hold items when powered.
-const (
-	namePiston       = "minecraft:piston"
-	nameStickyPiston = "minecraft:sticky_piston"
-	nameArm          = "minecraft:piston_arm_collision"
-	nameStickyArm    = "minecraft:sticky_piston_arm_collision"
-	nameMoving       = "minecraft:moving_block"
-	nameHopper       = "minecraft:hopper"
-	nameDispenser    = "minecraft:dispenser"
-	nameCrafter      = "minecraft:crafter"
-	nameDropper      = "minecraft:dropper"
-)
-
-// States of those blocks.
-const (
-	stateToggle    = "toggle_bit"
-	stateTriggered = "triggered_bit"
-	stateLocked    = "locked"
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // fullPower is the strength of something simply on.
@@ -123,53 +75,53 @@ const (
 // kindOf returns the class of the block called name.
 func kindOf(name string) kind {
 	switch name {
-	case nameWire:
+	case blockname.RedstoneWire:
 		return kindWire
-	case nameTorch, nameTorchOff:
+	case blockname.RedstoneTorch, blockname.UnlitRedstoneTorch:
 		return kindTorch
-	case nameBlock:
+	case blockname.RedstoneBlock:
 		return kindBlock
-	case nameLamp, nameLampOn:
+	case blockname.RedstoneLamp, blockname.LitRedstoneLamp:
 		return kindLamp
-	case nameRepeater, nameRepeaterOff:
+	case blockname.PoweredRepeater, blockname.UnpoweredRepeater:
 		return kindRepeater
-	case nameCompare, nameCompareOff:
+	case blockname.PoweredComparator, blockname.UnpoweredComparator:
 		return kindComparator
-	case nameLever:
+	case blockname.Lever:
 		return kindLever
-	case namePiston, nameStickyPiston:
+	case blockname.Piston, blockname.StickyPiston:
 		return kindPiston
-	case nameHopper:
+	case blockname.Hopper:
 		return kindHopper
-	case nameDispenser, nameDropper, nameCrafter:
+	case blockname.Dispenser, blockname.Dropper, blockname.Crafter:
 		return kindDispenser
-	case nameBell:
+	case blockname.Bell:
 		return kindBell
-	case nameObserver:
+	case blockname.Observer:
 		return kindObserver
-	case nameNote:
+	case blockname.Noteblock:
 		return kindNote
-	case nameTarget:
+	case blockname.Target:
 		return kindTarget
-	case nameTrapped:
+	case blockname.TrappedChest:
 		return kindTrapped
-	case nameDripleaf:
+	case blockname.BigDripleaf:
 		return kindDripleaf
-	case nameDaylight, nameDaylightInverted:
+	case blockname.DaylightDetector, blockname.DaylightDetectorInverted:
 		return kindDaylight
-	case nameHook:
+	case blockname.TripwireHook:
 		return kindHook
-	case nameTripWire:
+	case blockname.TripWire:
 		return kindTripWire
 	case nameTNT:
 		return kindTNT
-	case nameStructure:
+	case blockname.StructureBlock:
 		return kindStructure
-	case nameJukebox:
+	case blockname.Jukebox:
 		return kindJukebox
-	case nameSculkSensor, nameCalibrated:
+	case blockname.SculkSensor, blockname.CalibratedSculkSensor:
 		return kindSculk
-	case nameShrieker:
+	case blockname.SculkShrieker:
 		return kindShrieker
 	}
 	if k, ok := railKind(name); ok {
@@ -190,7 +142,7 @@ func kindOf(name string) kind {
 		return kindShelf
 	case isRodName(name):
 		return kindRod
-	case name == nameLectern:
+	case name == blockname.Lectern:
 		return kindLectern
 	}
 	return kindNone
@@ -320,7 +272,7 @@ func NewTicker(reg *registry.Registry, attached *attach.Table, fall FallFunc, ne
 	if t.pistons, err = loadPistonRules(); err != nil {
 		return nil, fmt.Errorf("circuit: %w", err)
 	}
-	if id, ok := blocks.Block(nameMoving); ok {
+	if id, ok := blocks.Block(blockname.MovingBlock); ok {
 		t.moving = id
 	}
 	n := blocks.Count()
@@ -675,7 +627,7 @@ func (t *Ticker) joinsWire(block uint32, f redstone.Face) bool {
 		return f == d || f == d.Opposite()
 	case joinFacing:
 		states := t.blocks.States(block)
-		if v, ok := states[stateFacing].(int32); ok {
+		if v, ok := states[statename.FacingDirection].(int32); ok {
 			return faceFromIndex(v) == f
 		}
 		return observerFace(states) == f
@@ -701,8 +653,8 @@ func (t *Ticker) QueuedTick(r *world.Region, pos cube.Pos, block uint32) {
 		}
 	case kindLamp:
 		c := t.circuitOf(r)
-		if t.blocks.Name(block) == nameLampOn && c.sys.Strength(toPos(pos)) == 0 {
-			t.setByCircuit(c, pos, t.named(nameLamp, block))
+		if t.blocks.Name(block) == blockname.LitRedstoneLamp && c.sys.Strength(toPos(pos)) == 0 {
+			t.setByCircuit(c, pos, t.named(blockname.RedstoneLamp, block))
 		}
 	case kindDispenser:
 		if t.dispense != nil {
@@ -713,7 +665,7 @@ func (t *Ticker) QueuedTick(r *world.Region, pos cube.Pos, block uint32) {
 			t.fall(r, pos, block)
 			return
 		}
-		if t.kind(block) == kindDetectorRail && bitState(t.blocks.States(block), stateRailData) {
+		if t.kind(block) == kindDetectorRail && bitState(t.blocks.States(block), statename.RailDataBit) {
 			t.detectorCheck(t.circuitOf(r), pos, block)
 		}
 	case kindObserver:
@@ -736,7 +688,7 @@ func (t *Ticker) QueuedTick(r *world.Region, pos cube.Pos, block uint32) {
 			t.fall(r, pos, block)
 		}
 	case kindTripWire:
-		if bitState(t.blocks.States(block), statePowered) {
+		if bitState(t.blocks.States(block), statename.PoweredBit) {
 			t.wireUpdate(t.circuitOf(r), pos, block)
 		}
 	case kindRod:
@@ -765,8 +717,8 @@ func (t *Ticker) setup(c *regionCircuit, pos cube.Pos, block uint32, load bool) 
 	case kindWire:
 		// A new component starts at no power, and the block follows it.
 		if comp := c.sys.Create(p, redstone.KindWire, redstone.Down); comp != nil {
-			if int32(comp.Strength()) != intState(states, stateSignal) {
-				t.setByCircuit(c, pos, t.with(block, stateSignal, int32(comp.Strength())))
+			if int32(comp.Strength()) != intState(states, statename.RedstoneSignal) {
+				t.setByCircuit(c, pos, t.with(block, statename.RedstoneSignal, int32(comp.Strength())))
 			}
 		}
 	case kindTorch:
@@ -774,7 +726,7 @@ func (t *Ticker) setup(c *regionCircuit, pos cube.Pos, block uint32, load bool) 
 		if comp == nil {
 			comp = c.sys.Create(p, redstone.KindTorch, torchFace(states))
 			if comp != nil {
-				comp.SetTorchOn(name == nameTorch)
+				comp.SetTorchOn(name == blockname.RedstoneTorch)
 			}
 		}
 	case kindBlock:
@@ -789,8 +741,8 @@ func (t *Ticker) setup(c *regionCircuit, pos cube.Pos, block uint32, load bool) 
 	case kindRepeater:
 		if comp := c.sys.Create(p, redstone.KindRepeater, cardinalFace(states)); comp != nil {
 			comp.SetAttach(true)
-			comp.SetDelay(intState(states, stateDelay))
-			if name == nameRepeater {
+			comp.SetDelay(intState(states, statename.RepeaterDelay))
+			if name == blockname.PoweredRepeater {
 				comp.SetStrength(fullPower)
 			}
 		}
@@ -798,7 +750,7 @@ func (t *Ticker) setup(c *regionCircuit, pos cube.Pos, block uint32, load bool) 
 		created := c.sys.Component(p, redstone.KindComparator) == nil
 		if comp := c.sys.Create(p, redstone.KindComparator, cardinalFace(states)); comp != nil {
 			comp.SetAttach(true)
-			comp.SetSubtract(bitState(states, stateSubtract))
+			comp.SetSubtract(bitState(states, statename.OutputSubtractBit))
 			e := t.ensureComparator(c.r, pos)
 			if created && load {
 				comp.LoadSignal(e.signal)
@@ -806,14 +758,14 @@ func (t *Ticker) setup(c *regionCircuit, pos cube.Pos, block uint32, load bool) 
 		}
 	case kindLever:
 		if comp := c.sys.Create(p, redstone.KindProducer, leverFace(states)); comp != nil {
-			comp.SetStrength(onOff(bitState(states, stateOpen)))
+			comp.SetStrength(onOff(bitState(states, statename.OpenBit)))
 			comp.SetAttach(true)
 			comp.SetAllowUp(true)
 		}
 	case kindButton:
-		dir := faceFromIndex(intState(states, stateFacing)).Opposite()
+		dir := faceFromIndex(intState(states, statename.FacingDirection)).Opposite()
 		if comp := c.sys.Create(p, redstone.KindProducer, dir); comp != nil {
-			comp.SetStrength(onOff(bitState(states, statePressed)))
+			comp.SetStrength(onOff(bitState(states, statename.ButtonPressedBit)))
 			comp.SetAttach(true)
 			comp.SetAllowUp(true)
 		}
@@ -823,7 +775,7 @@ func (t *Ticker) setup(c *regionCircuit, pos cube.Pos, block uint32, load bool) 
 		created := c.sys.Component(p, redstone.KindConsumer) == nil
 		if comp := c.sys.Create(p, redstone.KindConsumer, redstone.Down); comp != nil {
 			if created {
-				comp.SetStrength(onOff(bitState(states, stateOpen)))
+				comp.SetStrength(onOff(bitState(states, statename.OpenBit)))
 			}
 			comp.SetHalfPulse(true)
 		}
@@ -831,7 +783,7 @@ func (t *Ticker) setup(c *regionCircuit, pos cube.Pos, block uint32, load bool) 
 		created := c.sys.Component(p, redstone.KindConsumer) == nil
 		if comp := c.sys.Create(p, redstone.KindConsumer, redstone.Down); comp != nil {
 			if created {
-				comp.SetStrength(onOff(bitState(states, stateOpen)))
+				comp.SetStrength(onOff(bitState(states, statename.OpenBit)))
 			}
 			comp.SetAllowUp(true)
 			comp.SetHalfPulse(true)
@@ -841,18 +793,18 @@ func (t *Ticker) setup(c *regionCircuit, pos cube.Pos, block uint32, load bool) 
 		created := c.sys.Component(p, redstone.KindConsumer) == nil
 		if comp := c.sys.Create(p, redstone.KindConsumer, redstone.Down); comp != nil {
 			if created {
-				comp.SetStrength(onOff(bitState(states, stateOpen)))
+				comp.SetStrength(onOff(bitState(states, statename.OpenBit)))
 			}
 			comp.SetAllowUp(true)
 		}
 	case kindHopper:
 		if comp := c.sys.Create(p, redstone.KindConsumer, redstone.Down); comp != nil {
-			comp.SetStrength(onOff(bitState(states, stateToggle)))
+			comp.SetStrength(onOff(bitState(states, statename.ToggleBit)))
 			comp.SetAllowUp(true)
 		}
 	case kindShelf:
 		if comp := c.sys.Create(p, redstone.KindConsumer, redstone.Down); comp != nil {
-			comp.SetStrength(onOff(bitState(states, statePowered)))
+			comp.SetStrength(onOff(bitState(states, statename.PoweredBit)))
 			comp.SetAllowUp(true)
 		}
 	case kindDispenser:
@@ -860,7 +812,7 @@ func (t *Ticker) setup(c *regionCircuit, pos cube.Pos, block uint32, load bool) 
 		// run up past it, and wire reaching it counts as strong power, which a torch on
 		// its side hears and turns off for. Nothing else takes power from it.
 		if comp := c.sys.Create(p, redstone.KindConsumer, redstone.Down); comp != nil {
-			comp.SetStrength(onOff(bitState(states, stateTriggered)))
+			comp.SetStrength(onOff(bitState(states, statename.TriggeredBit)))
 			comp.SetSideInput(true)
 			comp.SetHalfPulse(true)
 			comp.SetFromCapacitor(false)
@@ -875,13 +827,13 @@ func (t *Ticker) setup(c *regionCircuit, pos cube.Pos, block uint32, load bool) 
 		if comp := c.sys.Create(p, redstone.KindPulse, observerFace(states)); comp != nil {
 			comp.SetAttach(true)
 			comp.SetAllowUp(true)
-			powered := bitState(states, statePowered)
+			powered := bitState(states, statename.PoweredBit)
 			switch {
 			case powered && load:
 				comp.SetStrength(fullPower)
 			case powered:
 				// A new observer starts off, however it came to be set.
-				t.setByCircuit(c, pos, t.with(block, statePowered, flag(false)))
+				t.setByCircuit(c, pos, t.with(block, statename.PoweredBit, flag(false)))
 			}
 		}
 	case kindPlate:
@@ -892,7 +844,7 @@ func (t *Ticker) setup(c *regionCircuit, pos cube.Pos, block uint32, load bool) 
 		}
 	case kindDaylight:
 		if comp := c.sys.Create(p, redstone.KindProducer, redstone.Down); comp != nil {
-			comp.SetStrength(intState(states, stateSignal))
+			comp.SetStrength(intState(states, statename.RedstoneSignal))
 			comp.SetAllowUp(true)
 		}
 		t.ensureDaylight(c.r, pos)
@@ -906,7 +858,7 @@ func (t *Ticker) setup(c *regionCircuit, pos cube.Pos, block uint32, load bool) 
 	case kindHook:
 		f := hookHolders[hookDirection(states)]
 		if comp := c.sys.Create(p, redstone.KindProducer, f); comp != nil {
-			comp.SetStrength(onOff(bitState(states, statePowered)))
+			comp.SetStrength(onOff(bitState(states, statename.PoweredBit)))
 			comp.SetAttach(true)
 			comp.SetAllowUp(true)
 		}
@@ -971,27 +923,27 @@ func (c *regionCircuit) PowerChanged(p redstone.Pos, strength, previous int16, f
 	name := t.blocks.Name(block)
 	switch t.kind(block) {
 	case kindWire:
-		t.setByCircuit(c, pos, t.with(block, stateSignal, int32(strength)))
+		t.setByCircuit(c, pos, t.with(block, statename.RedstoneSignal, int32(strength)))
 	case kindTorch:
 		t.updateTorch(c, pos, block, name, on)
 	case kindLamp:
 		if on {
 			c.r.CancelTick(pos, block)
-			if name != nameLampOn {
-				t.setByCircuit(c, pos, t.named(nameLampOn, block))
+			if name != blockname.LitRedstoneLamp {
+				t.setByCircuit(c, pos, t.named(blockname.LitRedstoneLamp, block))
 			}
 		} else {
 			c.r.ScheduleTick(pos, block, t.settings.Get().Lamp.OffDelay, 0)
 		}
 	case kindRepeater:
 		next := block
-		if want := choose(on, nameRepeater, nameRepeaterOff); want != name {
+		if want := choose(on, blockname.PoweredRepeater, blockname.UnpoweredRepeater); want != name {
 			next = t.named(want, block)
 		}
 		// BDS 1.26.70 shows a side input's lock in the locked state; the swap above keeps it.
 		if comp := c.sys.Component(p, redstone.KindRepeater); comp != nil {
-			if locked := flag(comp.Locked()); t.blocks.States(next)[stateLocked] != locked {
-				next = t.with(next, stateLocked, locked)
+			if locked := flag(comp.Locked()); t.blocks.States(next)[statename.Locked] != locked {
+				next = t.with(next, statename.Locked, locked)
 			}
 		}
 		t.setByCircuit(c, pos, next)
@@ -1002,7 +954,7 @@ func (c *regionCircuit) PowerChanged(p redstone.Pos, strength, previous int16, f
 			t.updateDoor(c, pos, block, p, on)
 		}
 	case kindHopper:
-		t.setByCircuit(c, pos, t.with(block, stateToggle, flag(on)))
+		t.setByCircuit(c, pos, t.with(block, statename.ToggleBit, flag(on)))
 	case kindShelf:
 		t.shelfPower(c, pos, block, on)
 	case kindPoweredRail, kindPlainRail:
@@ -1024,13 +976,13 @@ func (c *regionCircuit) PowerChanged(p redstone.Pos, strength, previous int16, f
 			t.powerDripleaf(c.r, pos)
 		}
 	case kindDispenser:
-		triggered := bitState(t.blocks.States(block), stateTriggered)
+		triggered := bitState(t.blocks.States(block), statename.TriggeredBit)
 		switch {
 		case on && !triggered:
-			t.setByCircuit(c, pos, t.with(block, stateTriggered, flag(true)))
-			c.r.ScheduleTick(pos, t.with(block, stateTriggered, flag(true)), t.settings.Get().Dispenser.Delay, 0)
+			t.setByCircuit(c, pos, t.with(block, statename.TriggeredBit, flag(true)))
+			c.r.ScheduleTick(pos, t.with(block, statename.TriggeredBit, flag(true)), t.settings.Get().Dispenser.Delay, 0)
 		case !on && triggered:
-			t.setByCircuit(c, pos, t.with(block, stateTriggered, flag(false)))
+			t.setByCircuit(c, pos, t.with(block, statename.TriggeredBit, flag(false)))
 		}
 	case kindTrapdoor, kindGate:
 		if !first {
@@ -1044,18 +996,18 @@ func (c *regionCircuit) PowerChanged(p redstone.Pos, strength, previous int16, f
 // updateTorch swaps a torch's lit and unlit forms; burning out fizzes.
 func (t *Ticker) updateTorch(c *regionCircuit, pos cube.Pos, block uint32, name string, on bool) {
 	if on {
-		if name != nameTorch {
-			t.setByCircuit(c, pos, t.named(nameTorch, block))
+		if name != blockname.RedstoneTorch {
+			t.setByCircuit(c, pos, t.named(blockname.RedstoneTorch, block))
 		}
 		return
 	}
-	if name == nameTorchOff {
+	if name == blockname.UnlitRedstoneTorch {
 		return
 	}
 	if comp := c.sys.Component(toPos(pos), redstone.KindTorch); comp != nil && comp.BurntOut() {
 		blockuse.Sound(t.blocks, c.r, pos, packet.SoundEventFizz, block)
 	}
-	t.setByCircuit(c, pos, t.named(nameTorchOff, block))
+	t.setByCircuit(c, pos, t.named(blockname.UnlitRedstoneTorch, block))
 }
 
 // updateDoor opens a door when either half has power.
@@ -1114,7 +1066,7 @@ func fromPos(p redstone.Pos) cube.Pos { return cube.Pos{int(p.X), int(p.Y), int(
 // torchFace is BDS's component direction of a torch: the side its holder is on,
 // down for the floor.
 func torchFace(states map[string]any) redstone.Face {
-	v, _ := states[stateTorch].(string)
+	v, _ := states[statename.TorchFacingDirection].(string)
 	switch v {
 	case "west":
 		return redstone.West
@@ -1130,7 +1082,7 @@ func torchFace(states map[string]any) redstone.Face {
 
 // cardinalFace is the face of a cardinal direction state.
 func cardinalFace(states map[string]any) redstone.Face {
-	v, _ := states[stateCardinal].(string)
+	v, _ := states[statename.CardinalDirection].(string)
 	switch v {
 	case "south":
 		return redstone.South
@@ -1144,7 +1096,7 @@ func cardinalFace(states map[string]any) redstone.Face {
 
 // leverFace is the side a lever's holder is on.
 func leverFace(states map[string]any) redstone.Face {
-	v, _ := states[stateLever].(string)
+	v, _ := states[statename.LeverDirection].(string)
 	switch v {
 	case "east":
 		return redstone.West

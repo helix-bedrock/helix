@@ -12,6 +12,9 @@ import (
 	"github.com/helix-bedrock/helix/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // Groups a connecting block belongs to.
@@ -32,10 +35,10 @@ var arms = [...]struct {
 	side  cube.Face
 	touch cube.Face
 }{
-	{"minecraft:connection_north", cube.FaceNorth, cube.FaceSouth},
-	{"minecraft:connection_south", cube.FaceSouth, cube.FaceNorth},
-	{"minecraft:connection_west", cube.FaceWest, cube.FaceEast},
-	{"minecraft:connection_east", cube.FaceEast, cube.FaceWest},
+	{statename.ConnectionNorth, cube.FaceNorth, cube.FaceSouth},
+	{statename.ConnectionSouth, cube.FaceSouth, cube.FaceNorth},
+	{statename.ConnectionWest, cube.FaceWest, cube.FaceEast},
+	{statename.ConnectionEast, cube.FaceEast, cube.FaceWest},
 }
 
 // rule is what a state lets connect to it.
@@ -125,9 +128,9 @@ func groupOf(name string, states map[string]any) int8 {
 		return noGroup
 	}
 	switch {
-	case name == "minecraft:trip_wire":
+	case name == blockname.TripWire:
 		return groupTripWire
-	case name == "minecraft:nether_brick_fence":
+	case name == blockname.NetherBrickFence:
 		return groupNetherFence
 	case strings.HasSuffix(name, "_fence"):
 		return groupWoodFence

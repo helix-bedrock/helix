@@ -1,6 +1,7 @@
 package farm
 
 import (
+	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 )
@@ -31,11 +32,11 @@ func (t *Ticker) tillTable() map[uint32]Till {
 		}
 		m[f] = Till{Block: into, ToolUsed: toolUsed, Drop: drop}
 	}
-	add(dirt, Farmland, true, "")
-	add(grassBlock, Farmland, true, "")
-	add(grassPath, Farmland, true, "")
-	add(coarseDirt, dirt, true, "")
-	add(rootedDirt, dirt, false, HangingRoots)
+	add(blockname.Dirt, Farmland, true, "")
+	add(blockname.GrassBlock, Farmland, true, "")
+	add(blockname.GrassPath, Farmland, true, "")
+	add(blockname.CoarseDirt, blockname.Dirt, true, "")
+	add(blockname.DirtWithRoots, blockname.Dirt, false, HangingRoots)
 	return m
 }
 

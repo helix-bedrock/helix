@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
@@ -20,9 +21,6 @@ import (
 // particle when lit (LevelEvent 2032), and a burning projectile lighting a candle; Helix's
 // projectiles do not ask blocks yet.
 
-// candleLit is the lit state of a candle or candle cake.
-const candleLit = "lit"
-
 // IsCandle reports whether block is a candle or a candle cake, of any colour.
 func (t *Ticker) IsCandle(block uint32) bool { return t.is(block, isCandle) }
 
@@ -31,7 +29,7 @@ func (t *Ticker) CandleLit(block uint32) bool {
 	if !t.is(block, isCandle) {
 		return false
 	}
-	v, _ := t.blocks.States(block)[candleLit].(uint8)
+	v, _ := t.blocks.States(block)[statename.Lit].(uint8)
 	return v != 0
 }
 
@@ -75,7 +73,7 @@ func (t *Ticker) setCandle(r *world.Region, pos cube.Pos, b uint32, lit uint8, s
 	for k, v := range states {
 		next[k] = v
 	}
-	next[candleLit] = lit
+	next[statename.Lit] = lit
 	id, ok := t.blocks.StateID(t.blocks.Name(b), next)
 	if !ok {
 		return false

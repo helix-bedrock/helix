@@ -4,6 +4,9 @@ import (
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/redstone"
 	"github.com/helix-bedrock/world/cube"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // Sculk sensors and shriekers as BDS 1.26.60: the sculk sensor and calibrated sculk sensor
@@ -15,10 +18,6 @@ import (
 // (player/sculk.go); this is only the block and its power. The shrieker's tick is handed to
 // SculkHooks.ShriekerTick.
 const (
-	nameSculkSensor = "minecraft:sculk_sensor"
-	nameCalibrated  = "minecraft:calibrated_sculk_sensor"
-	nameShrieker    = "minecraft:sculk_shrieker"
-	statePhase      = "sculk_sensor_phase"
 	// The sensor's phases.
 	phaseInactive int32 = 0
 	phaseActive   int32 = 1
@@ -53,7 +52,7 @@ func (t *Ticker) sculkComponent(c *regionCircuit, p redstone.Pos, name string, s
 	}
 	comp.SetAttach(true)
 	comp.SetAllowUp(true)
-	if name == nameCalibrated {
+	if name == blockname.CalibratedSculkSensor {
 		comp.SetAllowedFaces(allFaces &^ (1 << calibratedBack(states)))
 	}
 }
@@ -69,18 +68,18 @@ func calibratedBack(states map[string]any) redstone.Face {
 // already active. Runs: owner of the region.
 func (t *Ticker) ActivateSculkSensor(r *world.Region, pos cube.Pos, power int32) bool {
 	block, ok := r.Block(pos, 0)
-	if !ok || t.kind(block) != kindSculk || intState(t.blocks.States(block), statePhase) == phaseActive {
+	if !ok || t.kind(block) != kindSculk || intState(t.blocks.States(block), statename.SculkSensorPhase) == phaseActive {
 		return false
 	}
 	r.CancelTick(pos, block)
 	c := t.circuitOf(r)
-	on := t.with(block, statePhase, phaseActive)
+	on := t.with(block, statename.SculkSensorPhase, phaseActive)
 	t.setByCircuit(c, pos, on)
 	if comp := c.sys.Component(toPos(pos), redstone.KindProducer); comp != nil {
 		comp.SetStrength(power)
 	}
 	ticks := int32(sensorActiveTicks)
-	if t.blocks.Name(block) == nameCalibrated {
+	if t.blocks.Name(block) == blockname.CalibratedSculkSensor {
 		ticks = calibratedActiveTicks
 	}
 	r.ScheduleTick(pos, on, ticks, 0)
@@ -91,7 +90,7 @@ func (t *Ticker) ActivateSculkSensor(r *world.Region, pos cube.Pos, power int32)
 // block. Runs: owner of the region.
 func (t *Ticker) SculkInput(r *world.Region, pos cube.Pos) int32 {
 	block, ok := r.Block(pos, 0)
-	if !ok || t.blocks.Name(block) != nameCalibrated {
+	if !ok || t.blocks.Name(block) != blockname.CalibratedSculkSensor {
 		return 0
 	}
 	back := calibratedBack(t.blocks.States(block))
@@ -112,10 +111,10 @@ func (t *Ticker) SculkInput(r *world.Region, pos cube.Pos) int32 {
 // sculkTick moves a sensor on from active to cooldown, and from cooldown to inactive.
 func (t *Ticker) sculkTick(r *world.Region, pos cube.Pos, block uint32) {
 	c := t.circuitOf(r)
-	switch intState(t.blocks.States(block), statePhase) {
+	switch intState(t.blocks.States(block), statename.SculkSensorPhase) {
 	case phaseActive:
 		r.CancelTick(pos, block)
-		next := t.with(block, statePhase, phaseCooldown)
+		next := t.with(block, statename.SculkSensorPhase, phaseCooldown)
 		t.setByCircuit(c, pos, next)
 		if comp := c.sys.Component(toPos(pos), redstone.KindProducer); comp != nil {
 			comp.SetStrength(0)
@@ -125,7 +124,7 @@ func (t *Ticker) sculkTick(r *world.Region, pos cube.Pos, block uint32) {
 		if t.sculk.SensorQuiet != nil {
 			t.sculk.SensorQuiet(r, pos)
 		}
-		t.setByCircuit(c, pos, t.with(block, statePhase, phaseInactive))
+		t.setByCircuit(c, pos, t.with(block, statename.SculkSensorPhase, phaseInactive))
 	}
 }
 

@@ -4,6 +4,7 @@ import (
 	"math"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/direction"
 	"github.com/helix-bedrock/helix/registry"
 	"github.com/helix-bedrock/world/cube"
@@ -43,7 +44,7 @@ func depthOf(blocks *registry.Blocks, r BlockReader, pos cube.Pos, material uint
 			continue
 		}
 		if blocks.Properties(b).Material == material {
-			depth, _ := blocks.States(b)["liquid_depth"].(int32)
+			depth, _ := blocks.States(b)[statename.LiquidDepth].(int32)
 			return depth, true
 		}
 	}

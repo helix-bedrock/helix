@@ -3,6 +3,7 @@ package circuit
 import (
 	"strings"
 
+	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/redstone"
 	"github.com/helix-bedrock/world/cube"
@@ -13,8 +14,7 @@ import (
 // while powered_bit is set), a strike and the tick that ends it.
 const (
 	// rodPowerTicks is how long a struck rod gives power.
-	rodPowerTicks  = 8
-	stateRodFacing = "facing_direction"
+	rodPowerTicks = 8
 )
 
 // isRodName reports whether name is a lightning rod: plain, any oxidation, waxed or not.
@@ -23,9 +23,9 @@ func isRodName(name string) bool { return strings.HasSuffix(name, "lightning_rod
 // rodComponent makes the rod's producer: attached to the block it stands on, wire may run up
 // past it, 15 while powered.
 func (t *Ticker) rodComponent(c *regionCircuit, p redstone.Pos, states map[string]any) {
-	dir := faceFromIndex(intState(states, stateRodFacing)).Opposite()
+	dir := faceFromIndex(intState(states, statename.FacingDirection)).Opposite()
 	if comp := c.sys.Create(p, redstone.KindProducer, dir); comp != nil {
-		comp.SetStrength(onOff(bitState(states, statePowered)))
+		comp.SetStrength(onOff(bitState(states, statename.PoweredBit)))
 		comp.SetAttach(true)
 		comp.SetAllowUp(true)
 	}
@@ -41,7 +41,7 @@ func (t *Ticker) StrikeRod(r *world.Region, pos cube.Pos) bool {
 	}
 	r.CancelTick(pos, block)
 	c := t.circuitOf(r)
-	on := t.with(block, statePowered, flag(true))
+	on := t.with(block, statename.PoweredBit, flag(true))
 	t.setByCircuit(c, pos, on)
 	if comp := c.sys.Component(toPos(pos), redstone.KindProducer); comp != nil {
 		comp.SetStrength(fullPower)
@@ -53,7 +53,7 @@ func (t *Ticker) StrikeRod(r *world.Region, pos cube.Pos) bool {
 // rodTick turns a struck rod off.
 func (t *Ticker) rodTick(r *world.Region, pos cube.Pos, block uint32) {
 	c := t.circuitOf(r)
-	t.setByCircuit(c, pos, t.with(block, statePowered, flag(false)))
+	t.setByCircuit(c, pos, t.with(block, statename.PoweredBit, flag(false)))
 	if comp := c.sys.Component(toPos(pos), redstone.KindProducer); comp != nil {
 		comp.SetStrength(0)
 	}
@@ -62,7 +62,7 @@ func (t *Ticker) rodTick(r *world.Region, pos cube.Pos, block uint32) {
 // RodSupport is the block a rod at pos with block's state stands on: the one behind where it
 // points, which BDS's strike cleans of oxidation.
 func RodSupport(states map[string]any, pos cube.Pos) cube.Pos {
-	f, _ := states[stateRodFacing].(int32)
+	f, _ := states[statename.FacingDirection].(int32)
 	if f < 0 || f > int32(cube.FaceEast) {
 		f = int32(cube.FaceUp)
 	}

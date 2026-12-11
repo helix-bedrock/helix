@@ -6,7 +6,9 @@ import (
 	"slices"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/data"
+	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
@@ -93,7 +95,7 @@ func nameSet(names []string) map[string]bool {
 
 // facingOf is the way a piston or arm block points.
 func (t *Ticker) facingOf(block uint32) pistonFacing {
-	f := intState(t.blocks.States(block), stateFacing)
+	f := intState(t.blocks.States(block), statename.FacingDirection)
 	if f < 0 || f >= int32(len(pistonFaces)) {
 		return 0
 	}
@@ -758,7 +760,7 @@ func (m *movingEntity) place(r *world.Region, pos cube.Pos) {
 	r.UpdateNeighbours(pos)
 	// An observer that was moved fires.
 	if m.t.kind(m.block) == kindObserver {
-		m.t.turnObserver(m.t.circuitOf(r), pos, m.t.with(m.block, statePowered, flag(false)), true)
+		m.t.turnObserver(m.t.circuitOf(r), pos, m.t.with(m.block, statename.PoweredBit, flag(false)), true)
 	}
 }
 
@@ -816,9 +818,9 @@ func (t *Ticker) loadMoving(saved map[string]any) *movingEntity {
 
 // armOf is the arm of a piston block, facing as it does.
 func (t *Ticker) armOf(piston uint32) uint32 {
-	name := nameArm
-	if t.blocks.Name(piston) == nameStickyPiston {
-		name = nameStickyArm
+	name := blockname.PistonArmCollision
+	if t.blocks.Name(piston) == blockname.StickyPiston {
+		name = blockname.StickyPistonArmCollision
 	}
 	return t.named(name, piston)
 }
@@ -826,7 +828,7 @@ func (t *Ticker) armOf(piston uint32) uint32 {
 // isArm reports whether block is a piston's arm.
 func (t *Ticker) isArm(block uint32) bool {
 	n := t.blocks.Name(block)
-	return n == nameArm || n == nameStickyArm
+	return n == blockname.PistonArmCollision || n == blockname.StickyPistonArmCollision
 }
 
 // armNeighbour removes an arm whose piston is gone and breaks a piston whose arm is

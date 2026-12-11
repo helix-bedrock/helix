@@ -3,6 +3,7 @@ package farm
 import (
 	"math"
 
+	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 )
@@ -279,7 +280,7 @@ func (t *Ticker) growCrop(r *world.Region, pos cube.Pos, i uint8, age int) bool 
 // cropAt is the crop of kind i at age; the torchflower crop past age 6 is a torchflower
 // (TorchflowerCropBlock's stage for an age).
 func (t *Ticker) cropAt(i uint8, age int) uint32 {
-	if t.blocks.Name(t.crops[i].stages[0]) == torchflowerCro && age >= torchflowerGrownAge && t.plantKit.torch != math.MaxUint32 {
+	if t.blocks.Name(t.crops[i].stages[0]) == blockname.TorchflowerCrop && age >= torchflowerGrownAge && t.plantKit.torch != math.MaxUint32 {
 		return t.plantKit.torch
 	}
 	return t.crops[i].stages[age]

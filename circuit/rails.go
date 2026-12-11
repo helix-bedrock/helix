@@ -5,18 +5,14 @@ import (
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/redstone"
 	"github.com/helix-bedrock/world/cube"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // Rails, from BDS 1.26.60's BaseRailBlock, PoweredRailBlock, ActivatorRailBlock and
 // DetectorRailBlock.
 const (
-	nameRail          = "minecraft:rail"
-	nameGoldenRail    = "minecraft:golden_rail"
-	nameDetectorRail  = "minecraft:detector_rail"
-	nameActivatorRail = "minecraft:activator_rail"
-
-	stateRailDirection = "rail_direction"
-	stateRailData      = "rail_data_bit"
 
 	// railNone is no direction worked out yet.
 	railNone int32 = -1
@@ -31,7 +27,7 @@ const (
 
 // IsRail reports whether the block called name is a rail: BDS's rail tag.
 func IsRail(name string) bool {
-	return name == nameRail || name == nameGoldenRail || name == nameDetectorRail || name == nameActivatorRail
+	return name == blockname.Rail || name == blockname.GoldenRail || name == blockname.DetectorRail || name == blockname.ActivatorRail
 }
 
 // CartBoxFunc says whether an entity is a minecart, and what a comparator reads of it
@@ -66,8 +62,8 @@ func (t *Ticker) newRail(c *regionCircuit, pos cube.Pos) *railAt {
 	if !IsRail(name) {
 		return nil
 	}
-	a := &railAt{t: t, c: c, pos: pos, block: b, straight: name != nameRail}
-	a.link(intState(t.blocks.States(b), stateRailDirection))
+	a := &railAt{t: t, c: c, pos: pos, block: b, straight: name != blockname.Rail}
+	a.link(intState(t.blocks.States(b), statename.RailDirection))
 	return a
 }
 
@@ -217,13 +213,13 @@ func (a *railAt) place(strength int32, force bool) {
 	}
 	dir = a.slope(dir)
 	if dir == railNone {
-		dir = intState(a.t.blocks.States(a.block), stateRailDirection)
+		dir = intState(a.t.blocks.States(a.block), statename.RailDirection)
 	}
 	a.link(dir)
-	block := a.t.with(a.block, stateRailDirection, dir)
+	block := a.t.with(a.block, statename.RailDirection, dir)
 	powered := a.straight && strength >= 1
 	if powered {
-		block = a.t.with(block, stateRailData, flag(true))
+		block = a.t.with(block, statename.RailDataBit, flag(true))
 	}
 	if !force && !powered {
 		return
@@ -308,7 +304,7 @@ func (a *railAt) connectTo(o *railAt) {
 		return
 	}
 	a.link(dir)
-	a.set(a.t.with(a.block, stateRailDirection, dir))
+	a.set(a.t.with(a.block, statename.RailDirection, dir))
 }
 
 // set writes the rail's state and makes its component, as BDS's _createCircuitComponent:
@@ -342,9 +338,9 @@ func railFace(dir int32) redstone.Face {
 func (t *Ticker) railComponent(c *regionCircuit, pos cube.Pos, block uint32, load bool) {
 	p := toPos(pos)
 	states := t.blocks.States(block)
-	dir := intState(states, stateRailDirection)
+	dir := intState(states, statename.RailDirection)
 	switch t.blocks.Name(block) {
-	case nameGoldenRail, nameActivatorRail:
+	case blockname.GoldenRail, blockname.ActivatorRail:
 		// BDS takes the old component out and makes a new one each time the rail is set, also
 		// when a rail joined beside it leaves its shape as it was. What the old one held is
 		// lost, and the sources recorded in it search again.
@@ -361,11 +357,11 @@ func (t *Ticker) railComponent(c *regionCircuit, pos cube.Pos, block uint32, loa
 			return
 		}
 		group := railGroupActivator
-		if t.blocks.Name(block) == nameGoldenRail {
+		if t.blocks.Name(block) == blockname.GoldenRail {
 			group = railGroupGolden
 		}
 		comp.SetRailGroup(group)
-		if bitState(states, stateRailData) {
+		if bitState(states, statename.RailDataBit) {
 			comp.SetStrength(fullPower)
 		}
 		// A rail set anew by a rail joining beside it tells no paths: only a block of another
@@ -373,7 +369,7 @@ func (t *Ticker) railComponent(c *regionCircuit, pos cube.Pos, block uint32, loa
 		if load {
 			c.sys.Invalidate(p)
 		}
-	case nameRail:
+	case blockname.Rail:
 		if dir < railFirstCurve {
 			if c.sys.At(p) != nil {
 				c.sys.Remove(p)
@@ -383,9 +379,9 @@ func (t *Ticker) railComponent(c *regionCircuit, pos cube.Pos, block uint32, loa
 		if comp := c.sys.Create(p, redstone.KindConsumer, redstone.Down); comp != nil && !load {
 			c.sys.Invalidate(p)
 		}
-	case nameDetectorRail:
+	case blockname.DetectorRail:
 		if comp := c.sys.Create(p, redstone.KindProducer, redstone.NoFace); comp != nil {
-			if bitState(states, stateRailData) {
+			if bitState(states, statename.RailDataBit) {
 				comp.SetStrength(fullPower)
 			}
 			comp.SetAttach(true)
@@ -403,7 +399,7 @@ func (t *Ticker) railSurvives(r *world.Region, pos cube.Pos, block uint32) bool 
 	if !holds(pos.Side(cube.FaceDown)) {
 		return false
 	}
-	switch intState(t.blocks.States(block), stateRailDirection) {
+	switch intState(t.blocks.States(block), statename.RailDirection) {
 	case 2:
 		return holds(pos.Side(cube.FaceEast))
 	case 3:
@@ -427,12 +423,12 @@ func (t *Ticker) railPlaced(c *regionCircuit, pos cube.Pos) {
 func (t *Ticker) railPower(c *regionCircuit, pos cube.Pos, block uint32, strength int16, first bool) {
 	states := t.blocks.States(block)
 	switch t.blocks.Name(block) {
-	case nameGoldenRail:
-		t.setByCircuit(c, pos, t.with(block, stateRailData, flag(strength > 0)))
-	case nameActivatorRail:
+	case blockname.GoldenRail:
+		t.setByCircuit(c, pos, t.with(block, statename.RailDataBit, flag(strength > 0)))
+	case blockname.ActivatorRail:
 		// BDS flips the bit and sets it if powered, so losing power turns it off.
-		t.setByCircuit(c, pos, t.with(block, stateRailData, flag(strength > 0 || !bitState(states, stateRailData))))
-	case nameRail:
+		t.setByCircuit(c, pos, t.with(block, statename.RailDataBit, flag(strength > 0 || !bitState(states, statename.RailDataBit))))
+	case blockname.Rail:
 		if !first {
 			if a := t.newRail(c, pos); a != nil {
 				locked := c.sys.Locked()
@@ -448,7 +444,7 @@ func (t *Ticker) railPower(c *regionCircuit, pos cube.Pos, block uint32, strengt
 // Runs: owner of the region.
 func (t *Ticker) CartOnRail(r *world.Region, pos cube.Pos) {
 	b, ok := r.Block(pos, 0)
-	if !ok || t.blocks.Name(b) != nameDetectorRail || bitState(t.blocks.States(b), stateRailData) {
+	if !ok || t.blocks.Name(b) != blockname.DetectorRail || bitState(t.blocks.States(b), statename.RailDataBit) {
 		return
 	}
 	t.detectorCheck(t.circuitOf(r), pos, b)
@@ -480,11 +476,11 @@ func (t *Ticker) detectorCarts(c *regionCircuit, pos cube.Pos, fn func(e *world.
 func (t *Ticker) detectorCheck(c *regionCircuit, pos cube.Pos, block uint32) {
 	pressed := false
 	t.detectorCarts(c, pos, func(*world.Entity, int32) { pressed = true })
-	was := bitState(t.blocks.States(block), stateRailData)
+	was := bitState(t.blocks.States(block), statename.RailDataBit)
 	if pressed {
 		now := block
 		if !was {
-			now = t.with(block, stateRailData, flag(true))
+			now = t.with(block, statename.RailDataBit, flag(true))
 			t.setByCircuit(c, pos, now)
 		}
 		c.r.ScheduleTick(pos, now, t.settings.Get().Rail.DetectorDelay, 0)
@@ -495,7 +491,7 @@ func (t *Ticker) detectorCheck(c *regionCircuit, pos cube.Pos, block uint32) {
 		if !was {
 			return
 		}
-		t.setByCircuit(c, pos, t.with(block, stateRailData, flag(false)))
+		t.setByCircuit(c, pos, t.with(block, statename.RailDataBit, flag(false)))
 	}
 	if comp := c.sys.Component(toPos(pos), redstone.KindProducer); comp != nil {
 		comp.SetStrength(onOff(pressed))
@@ -517,11 +513,11 @@ func (t *Ticker) detectorSignal(c *regionCircuit, pos cube.Pos) int32 {
 // railKind sorts the rail blocks.
 func railKind(name string) (kind, bool) {
 	switch name {
-	case nameGoldenRail, nameActivatorRail:
+	case blockname.GoldenRail, blockname.ActivatorRail:
 		return kindPoweredRail, true
-	case nameRail:
+	case blockname.Rail:
 		return kindPlainRail, true
-	case nameDetectorRail:
+	case blockname.DetectorRail:
 		return kindDetectorRail, true
 	}
 	return kindNone, false

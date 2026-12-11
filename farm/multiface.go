@@ -3,16 +3,16 @@ package farm
 import (
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
-)
 
-// stateMultiFace is the state of the faces a multi-face block clings to.
-const stateMultiFace = "multi_face_direction_bits"
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
+)
 
 // multiFaceAll is every face bit of a multi-face block.
 const multiFaceAll = 63
 
 // multiFaceNames are the blocks that cling to the faces around them (stateInfo.crop).
-var multiFaceNames = [...]string{"minecraft:resin_clump", "minecraft:glow_lichen", "minecraft:sculk_vein"}
+var multiFaceNames = [...]string{blockname.ResinClump, blockname.GlowLichen, blockname.SculkVein}
 
 // multiFaceFaces are the faces a multi-face block clings to, by bit.
 var multiFaceFaces = [6]cube.Face{cube.FaceDown, cube.FaceUp, cube.FaceSouth, cube.FaceWest, cube.FaceNorth, cube.FaceEast}
@@ -21,7 +21,7 @@ var multiFaceFaces = [6]cube.Face{cube.FaceDown, cube.FaceUp, cube.FaceSouth, cu
 func (t *Ticker) newMultiFaces() {
 	for i, name := range multiFaceNames {
 		for bits := range int32(multiFaceAll + 1) {
-			if id, ok := t.blocks.StateID(name, map[string]any{stateMultiFace: bits}); ok {
+			if id, ok := t.blocks.StateID(name, map[string]any{statename.MultiFaceDirectionBits: bits}); ok {
 				t.multiFace[i][bits] = id
 				t.info[id] = stateInfo{kind: kindMultiFace, age: int8(bits), crop: uint8(i)} //nolint:gosec // small
 			}

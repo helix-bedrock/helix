@@ -6,6 +6,9 @@ import (
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // Icicles, matching BDS 1.26.70: a random tick melts an icicle standing in block light
@@ -27,8 +30,6 @@ const (
 	meltLight = 5
 	growReach = 4
 	growOdds  = 0.0113778
-	// namePackedIce is the block an icicle grows under.
-	namePackedIce = "minecraft:packed_ice"
 )
 
 // icicleMelt is what a random tick does to an icicle.
@@ -93,7 +94,7 @@ func (t *Ticker) growIcicle(r *world.Region, pos cube.Pos, k kind) {
 		t.setIcicle(r, tip, true, thicknessMerge)
 		t.setIcicle(r, at, false, thicknessMerge)
 	case t.isAir(r, at):
-		t.setIcicle(r, at, true, thicknessTip)
+		t.setIcicle(r, at, true, statename.ValueTip)
 	}
 }
 
@@ -113,7 +114,7 @@ func (t *Ticker) underPackedIce(r *world.Region, pos cube.Pos) bool {
 			return false
 		}
 		if !isHanging(t.kindOfID(b)) {
-			return t.blocks.Name(b) == namePackedIce
+			return t.blocks.Name(b) == blockname.PackedIce
 		}
 	}
 	return false
@@ -145,7 +146,7 @@ func (t *Ticker) setIcicle(r *world.Region, pos cube.Pos, hanging bool, thicknes
 	if isIcicle(t.kind(r, holder)) {
 		attached = 0
 	}
-	id, ok := t.blocks.StateID(nameIcicle, map[string]any{stateHanging: h, stateThickness: thickness, stateAttached: attached})
+	id, ok := t.blocks.StateID(blockname.Icicle, map[string]any{statename.Hanging: h, statename.DripstoneThickness: thickness, statename.AttachedBit: attached})
 	if ok && r.SetBlock(pos, 0, id) {
 		r.UpdateNeighbours(pos)
 	}

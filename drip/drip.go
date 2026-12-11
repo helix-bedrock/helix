@@ -15,20 +15,12 @@ import (
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
 )
 
 const (
-	nameDripstone = "minecraft:pointed_dripstone"
-	nameIcicle    = "minecraft:icicle"
-	nameCauldron  = "minecraft:cauldron"
-	nameWater     = "minecraft:water"
-	nameLava      = "minecraft:lava"
-
-	stateHanging   = "hanging"
-	stateThickness = "dripstone_thickness"
-	stateAttached  = "attached_bit"
-	stateDepth     = "liquid_depth"
-	thicknessTip   = "tip"
 
 	// reach is how far BDS looks: from a tip up to its base, from a tip down to a cauldron,
 	// and from a cauldron up to a tip.
@@ -99,7 +91,7 @@ func NewTicker(blocks *registry.Blocks, cauldrons Cauldrons, falls Falls, next w
 		t.kinds[id] = kindOf(blocks, id)
 		t.heat[id] = heatOf(blocks, id)
 		if t.kinds[id] >= kindIcicleHanging {
-			a, _ := blocks.States(id)[stateAttached].(uint8)
+			a, _ := blocks.States(id)[statename.AttachedBit].(uint8)
 			t.attached[id] = a != 0
 		}
 	}
@@ -123,31 +115,31 @@ func icicleKind(k kind) kind {
 func kindOf(blocks *registry.Blocks, id uint32) kind {
 	states := blocks.States(id)
 	switch blocks.Name(id) {
-	case nameDripstone, nameIcicle:
+	case blockname.PointedDripstone, blockname.Icicle:
 		var k kind
-		th, _ := states[stateThickness].(string)
-		hanging, _ := states[stateHanging].(uint8)
+		th, _ := states[statename.DripstoneThickness].(string)
+		hanging, _ := states[statename.Hanging].(uint8)
 		switch {
-		case hanging == 0 && th == thicknessTip:
+		case hanging == 0 && th == statename.ValueTip:
 			k = kindStandingTip
 		case hanging == 0:
 			k = kindStanding
-		case th == thicknessTip:
+		case th == statename.ValueTip:
 			k = kindTip
 		default:
 			k = kindHanging
 		}
-		if blocks.Name(id) == nameIcicle {
+		if blocks.Name(id) == blockname.Icicle {
 			return icicleKind(k)
 		}
 		return k
-	case nameCauldron:
+	case blockname.Cauldron:
 		return kindCauldron
-	case nameWater, nameLava:
-		if depth, _ := states[stateDepth].(int32); depth != 0 {
+	case blockname.Water, blockname.Lava:
+		if depth, _ := states[statename.LiquidDepth].(int32); depth != 0 {
 			return kindOther
 		}
-		if blocks.Name(id) == nameLava {
+		if blocks.Name(id) == blockname.Lava {
 			return kindLava
 		}
 		return kindWater

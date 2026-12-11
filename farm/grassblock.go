@@ -1,7 +1,9 @@
 package farm
 
 import (
+	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/data"
+	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
@@ -38,7 +40,7 @@ func (t *Ticker) newGrassBlockKit() *grassBlockKit {
 	b := t.blocks
 	k := &grassBlockKit{smother: map[uint32]bool{}, darkDies: map[uint32]bool{}, stairs: map[uint32]bool{}, slabs: map[uint32]bool{}}
 	k.grass = t.grassKit.grass
-	k.dirt, _ = b.Block(dirt)
+	k.dirt, _ = b.Block(blockname.Dirt)
 	cover, err := data.GrassCovers()
 	if err != nil {
 		return k
@@ -54,7 +56,7 @@ func (t *Ticker) newGrassBlockKit() *grassBlockKit {
 			}
 		}
 	}
-	if id, ok := b.Block(grassBlock); ok {
+	if id, ok := b.Block(blockname.GrassBlock); ok {
 		for s := range uint32(len(t.info)) { //nolint:gosec // the registry's block count fits uint32
 			if b.Name(s) == b.Name(id) {
 				t.info[s].kind = kindGrassBlock
@@ -83,11 +85,11 @@ func (t *Ticker) grassSurvives(r *world.Region, pos cube.Pos) bool {
 	// (Helix's reading; BDS reads the state's own flag).
 	states := t.blocks.States(above)
 	if k.stairs[above] {
-		v, _ := states["upside_down_bit"].(uint8)
+		v, _ := states[statename.UpsideDownBit].(uint8)
 		return v != 0
 	}
 	if k.slabs[above] {
-		v, _ := states["minecraft:vertical_half"].(string)
+		v, _ := states[statename.VerticalHalf].(string)
 		return v != "bottom"
 	}
 	return !k.smother[above]
