@@ -106,9 +106,11 @@ type stateInfo struct {
 	// noSnow is ice and barrier material, which never hold snow.
 	noSnow   bool
 	material uint8
-	// stability and checked are a scaffolding state's stability and stability_check.
+	// stability, checked and bottom are a scaffolding state's stability, stability_check
+	// and bottom.
 	stability int8
 	checked   bool
+	bottom    bool
 }
 
 // SupportFunc reports whether block holds something on face, as BDS's
@@ -123,8 +125,8 @@ type Table struct {
 	support SupportFunc
 	// snow is the snow layer by height, and covered the same with covered_bit set.
 	snow, covered [snowLayers]uint32
-	// scaffold is the scaffolding state by stability and stability_check.
-	scaffold [scaffoldLoose + 1][2]uint32
+	// scaffold is the scaffolding state by stability, stability_check and bottom.
+	scaffold [scaffoldLoose + 1][2][2]uint32
 }
 
 // New reads the rules for every block state. support tells which blocks hold a snow layer
@@ -169,7 +171,7 @@ func New(blocks *registry.Blocks, support SupportFunc) (*Table, error) {
 			in.snowHeight, in.covered = int8(min(max(h, 0), snowFull))+1, c != 0 //nolint:gosec // clamped
 		case name == nameScaffolding:
 			in.kind = Scaffold
-			in.stability, in.checked = scaffoldStates(blocks.States(b))
+			in.stability, in.checked, in.bottom = scaffoldStates(blocks.States(b))
 		}
 		t.info[id] = in
 	}

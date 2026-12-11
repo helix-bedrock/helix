@@ -3,6 +3,8 @@ package player
 import (
 	"testing"
 
+	"github.com/helix-bedrock/helix/fall"
+
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/blockuse"
 	"github.com/helix-bedrock/helix/registry"
@@ -97,8 +99,8 @@ func TestItemStopsAtClosedDoor(t *testing.T) {
 func TestScaffoldingOnlyHoldsFromAbove(t *testing.T) {
 	p, d, y := cartWorld(t, "minecraft:air", nil)
 	blocks := p.s.reg.Blocks
-	held, _ := blocks.StateID(nameScaffolding, map[string]any{"stability": int32(0), "stability_check": uint8(0)})
-	loose, _ := blocks.StateID(nameScaffolding, map[string]any{"stability": int32(scaffoldingLoose), "stability_check": uint8(0)})
+	held, _ := blocks.StateID(nameScaffolding, map[string]any{"stability": int32(0), "stability_check": uint8(0), "bottom": uint8(0)})
+	loose, _ := blocks.StateID(nameScaffolding, map[string]any{"stability": int32(scaffoldingLoose), "stability_check": uint8(0), "bottom": uint8(0)})
 	at := cube.Pos{4, y, 4}
 	top := float32(y) + 1
 	onRegion(d, func(r *world.Region) {
@@ -128,5 +130,34 @@ func TestShulkerBoxIsSolid(t *testing.T) {
 	got := p.s.reg.Blocks.Properties(box)
 	if got.CollisionComputed || len(got.Collision) != 1 || got.Collision[0] != (registry.Box{0, 0, 0, 1, 1, 1}) {
 		t.Errorf("shulker box: %+v", got.Collision)
+	}
+}
+
+// A scaffolding placed on the ground or hanging off another gets a real state, with bottom
+// set only when nothing under it holds it up (BDS 1.26.70).
+func TestScaffoldingPlacementState(t *testing.T) {
+	p, d, y := cartWorld(t, "minecraft:air", nil)
+	blocks := p.s.reg.Blocks
+	// Everything holds scaffolding up in this test, but scaffolding itself.
+	f, err := fall.New(blocks, func(b uint32, _ cube.Face) bool { return blocks.Name(b) != nameScaffolding && b != blocks.Air() })
+	if err != nil {
+		t.Fatal(err)
+	}
+	var on, hang uint32
+	onRegion(d, func(r *world.Region) {
+		ground := cube.Pos{4, y, 4}
+		on = f.ScaffoldState(r, ground)
+		if blocks.Name(on) != nameScaffolding {
+			return
+		}
+		r.SetBlock(ground, 0, on)
+		r.SetBlock(ground.Side(cube.FaceUp), 0, on)
+		hang = f.ScaffoldState(r, cube.Pos{5, y + 1, 4})
+	})
+	if blocks.Name(on) != nameScaffolding || blocks.States(on)["bottom"] != uint8(0) {
+		t.Fatalf("on the ground: %s %v", blocks.Name(on), blocks.States(on))
+	}
+	if blocks.Name(hang) != nameScaffolding || blocks.States(hang)["bottom"] != uint8(1) || blocks.States(hang)["stability"] != int32(1) {
+		t.Fatalf("hanging: %s %v", blocks.Name(hang), blocks.States(hang))
 	}
 }

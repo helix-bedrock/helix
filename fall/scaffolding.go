@@ -5,7 +5,7 @@ import (
 	"github.com/helix-bedrock/world/cube"
 )
 
-// Scaffolding as BDS 1.26.60 runs it: stability and its update, placing,
+// Scaffolding as BDS 1.26.70 runs it: stability and bottom and their update, placing,
 // neighbour changes, the tick, where it may go and the state it is placed in.
 //
 // Each scaffolding keeps how far it is from something holding it up: 0 on a block that
@@ -20,6 +20,7 @@ const (
 	nameScaffolding     = "minecraft:scaffolding"
 	stateStability      = "stability"
 	stateStabilityCheck = "stability_check"
+	stateBottom         = "bottom"
 	// scaffoldLoose is the stability of a scaffolding nothing holds up.
 	scaffoldLoose = 7
 	// BDS's tick delays: placed 2, a neighbour changed 1.
@@ -35,22 +36,36 @@ const (
 	nameFlowingWater = "minecraft:flowing_water"
 )
 
-// scaffoldStates reads a scaffolding state's stability and stability_check.
-func scaffoldStates(states map[string]any) (int8, bool) {
+// scaffoldStates reads a scaffolding state's stability, stability_check and bottom.
+func scaffoldStates(states map[string]any) (int8, bool, bool) {
 	s, _ := states[stateStability].(int32)
 	c, _ := states[stateStabilityCheck].(uint8)
-	return int8(min(max(s, 0), scaffoldLoose)), c != 0 //nolint:gosec // clamped to 0..7
+	b, _ := states[stateBottom].(uint8)
+	return int8(min(max(s, 0), scaffoldLoose)), c != 0, b != 0 //nolint:gosec // clamped to 0..7
 }
 
-// findScaffolds fills the state of every stability and stability_check.
+// findScaffolds fills the state of every stability, stability_check and bottom.
 func (t *Table) findScaffolds() {
 	for s := range int32(scaffoldLoose + 1) {
 		for c := range uint8(2) {
-			if id, ok := t.blocks.StateID(nameScaffolding, map[string]any{stateStability: s, stateStabilityCheck: c}); ok {
-				t.scaffold[s][c] = id
+			for b := range uint8(2) {
+				if id, ok := t.blocks.StateID(nameScaffolding, map[string]any{stateStability: s, stateStabilityCheck: c, stateBottom: b}); ok {
+					t.scaffold[s][c][b] = id
+				}
 			}
 		}
 	}
+}
+
+// Bottom is the bottom state a scaffolding at pos has, as BDS 1.26.70: 1 when the block
+// under it is neither scaffolding nor one that holds scaffolding up, so it hangs from its
+// neighbours (the client draws its bottom frame). Runs: owner of the region.
+func (t *Table) Bottom(r *world.Region, pos cube.Pos) int {
+	below, ok := r.Block(pos.Side(cube.FaceDown), 0)
+	if !ok || t.state(below).kind == Scaffold || t.holdsScaffold(below) {
+		return 0
+	}
+	return 1
 }
 
 // Stability is the stability a scaffolding at pos has where it is, 0 to 7, as BDS
@@ -84,9 +99,9 @@ func (t *Table) holdsScaffold(below uint32) bool {
 }
 
 // ScaffoldState is the scaffolding state a scaffolding placed at pos gets: its stability
-// there, not yet settled (BDS's getPlacementBlock).
+// and bottom there, not yet settled (BDS's getPlacementBlock).
 func (t *Table) ScaffoldState(r *world.Region, pos cube.Pos) uint32 {
-	return t.scaffold[t.Stability(r, pos)][0]
+	return t.scaffold[t.Stability(r, pos)][0][t.Bottom(r, pos)]
 }
 
 // ScaffoldMayPlace is BDS's mayPlace for scaffolding at pos: never into lava, and a
@@ -111,15 +126,16 @@ func (t *Table) ScaffoldMayPlace(r *world.Region, pos cube.Pos) bool {
 	return below == t.air || n == nameWater || n == nameFlowingWater
 }
 
-// updateScaffold writes the stability a scaffolding at pos has now into its state, keeping
-// stability_check, and reports whether something holds it up (as in BDS).
+// updateScaffold writes the stability and bottom a scaffolding at pos has now into its
+// state in one write, keeping stability_check, and reports whether something holds it up
+// (as in BDS).
 func (t *Table) updateScaffold(r *world.Region, pos cube.Pos, block uint32) bool {
 	s := t.Stability(r, pos)
 	c := 0
 	if t.state(block).checked {
 		c = 1
 	}
-	if next := t.scaffold[s][c]; next != block && r.SetBlock(pos, 0, next) {
+	if next := t.scaffold[s][c][t.Bottom(r, pos)]; next != block && r.SetBlock(pos, 0, next) {
 		r.UpdateNeighbours(pos)
 	}
 	return s < scaffoldLoose
@@ -164,7 +180,11 @@ func (k *Ticker) tickScaffold(r *world.Region, pos cube.Pos, block uint32) {
 		return
 	}
 	if s := k.t.state(b); !s.checked {
-		if r.SetBlock(pos, 0, k.t.scaffold[s.stability][1]) {
+		bottom := 0
+		if s.bottom {
+			bottom = 1
+		}
+		if r.SetBlock(pos, 0, k.t.scaffold[s.stability][1][bottom]) {
 			r.UpdateNeighbours(pos)
 		}
 	}
