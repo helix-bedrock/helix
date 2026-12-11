@@ -106,6 +106,8 @@ func vanillaUseBlock(u *BlockUse) bool {
 		return p.useBookshelf(r, u)
 	case lecternBlock:
 		return p.useLectern(r, u)
+	case structureBlockName:
+		return p.useStructureBlock(r, u)
 	case nameBeacon:
 		return p.useBeacon(r, u)
 	case nameCauldron:

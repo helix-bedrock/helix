@@ -4,14 +4,15 @@ import (
 	"maps"
 
 	"github.com/helix-bedrock/helix/world"
+	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
 )
 
 // Structure blocks as BDS 1.26.70: the "StructureBlock" block entity with its save, the
 // client's StructureBlockUpdate, the block's structure_block_type state following the mode,
-// and redstone running the mode on the rising edge of power. The client opens the editor on
-// its own; the server sends nothing on use, as BDS. Saving and placing structures are in
+// and redstone running the mode on the rising edge of power. Using the block opens the editor
+// with ContainerOpen, as BDS 1.26.70 (seen in a packet capture). Saving and placing structures are in
 // structure.go, the store and the template packets in structurestore.go.
 //
 // Not built: BDS's optional name hook on the update (it strips "mystructure:" and hands the
@@ -34,6 +35,9 @@ const (
 	StructureModeInvalid
 	StructureModeExport
 )
+
+// ContainerStructureEditor is a structure block's editor screen, with no slots.
+const ContainerStructureEditor = ContainerHorse + 1
 
 // structureTypes are the structure_block_type values by mode.
 var structureTypes = [...]string{"data", "save", "load", "corner", "invalid", "export"}
@@ -243,9 +247,37 @@ func (sb *StructureBlock) SaveData(pos cube.Pos) map[string]any {
 func (sb *StructureBlock) NetworkData(pos cube.Pos) map[string]any { return sb.SaveData(pos) }
 
 // mayEditStructures is BDS's operator block check for the structure editor: a player who
-// builds instantly and has operator commands.
+// builds instantly, has a command permission level above any and has operator commands.
 func (p *Player) mayEditStructures() bool {
-	return p.abilities.Flag(AbilityInstantBuild) && p.abilities.Flag(AbilityOperatorCommands)
+	a := &p.abilities
+	return a.Flag(AbilityInstantBuild) && a.CommandPermission != CommandPermissionAny && a.Flag(AbilityOperatorCommands)
+}
+
+// useStructureBlock is the structure block's use, as BDS 1.26.70: the click is always taken,
+// so nothing is resent and the held item is not placed, and a player who may edit structures
+// gets the editor: the next window ID and ContainerOpen of the structure editor type at the
+// block. BDS opens it on every click, even over an open window, and keeps no window for it;
+// the client's ContainerClose is answered as for any window. ContainerOpenEvent may stop it.
+func (p *Player) useStructureBlock(r *world.Region, u *BlockUse) bool {
+	if _, ok := StructureBlockAt(r, u.Pos); !ok || !p.mayEditStructures() {
+		return true
+	}
+	o := windowOpening{kind: ContainerStructureEditor, window: byte(protocol.ContainerTypeStructureEditor), pos: u.Pos, entity: -1}
+	if !p.mayOpen(r, &o) {
+		return true
+	}
+	if p.window.open {
+		// The client has no screen up when it clicks a block: what the server still has
+		// open was closed without a ContainerClose.
+		p.leaveWindow(r, false)
+	}
+	p.window.nextID()
+	p.send(&packet.ContainerOpen{
+		WindowID: p.window.id, ContainerType: o.window,
+		ContainerPosition: blockPos(u.Pos), ContainerEntityUniqueID: o.entity,
+	})
+	p.flush()
+	return true
 }
 
 // inStructureReach is BDS's reach check for the editor: the block's corner within 14 blocks
