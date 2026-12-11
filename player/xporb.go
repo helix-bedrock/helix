@@ -14,11 +14,12 @@ import (
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
 	"github.com/helix-bedrock/world/nbtkey"
+
+	"github.com/helix-bedrock/helix-data/entityname"
 )
 
 // Experience orbs and levels as BDS 1.26.60 has them.
 const (
-	xpOrbIdentifier = "minecraft:xp_orb"
 	// xpOrbValueKey is the saved field holding an orb's value.
 	xpOrbValueKey = "experience value"
 	xpOrbLifetime = 6000
@@ -180,7 +181,7 @@ func (o *XPOrb) config(uniqueID int64, runtimeID uint64, pos mgl32.Vec3, rot wor
 // sets on it; the rest of what BDS sends is not compared yet.
 func (o *XPOrb) spawnPackets(e *world.Entity) []packet.Packet {
 	return []packet.Packet{&packet.AddActor{
-		EntityUniqueID: e.UniqueID(), EntityRuntimeID: e.RuntimeID(), EntityType: xpOrbIdentifier,
+		EntityUniqueID: e.UniqueID(), EntityRuntimeID: e.RuntimeID(), EntityType: entityname.XpOrb,
 		Position: e.Position(), Velocity: o.body.vel, EntityMetadata: protocol.EntityMetadata{protocol.EntityDataKeyValue: o.value},
 	}}
 }
@@ -195,7 +196,7 @@ func (o *XPOrb) saveEntity(e *world.Entity) (chunk.Entity, bool) {
 	}
 	pos, rot := e.Position(), e.Rotation()
 	vel := o.body.vel
-	data[nbtkey.Identifier] = xpOrbIdentifier
+	data[nbtkey.Identifier] = entityname.XpOrb
 	data[nbtkey.Pos] = []float32{pos[0], pos[1], pos[2]}
 	data[nbtkey.Motion] = []float32{vel[0], vel[1], vel[2]}
 	data[nbtkey.Rotation] = []float32{rot.Yaw, rot.Pitch}

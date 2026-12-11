@@ -16,11 +16,14 @@ import (
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
 	"github.com/helix-bedrock/world/nbtkey"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+
+	"github.com/helix-bedrock/helix-data/itemname"
 )
 
 // Paintings as BDS 1.26.60 runs them. The research note is private.
 const (
-	paintingID = "minecraft:painting"
 	// paintingOut is how far out from the middle of its wall block a painting hangs, and
 	// paintingThick half its thickness.
 	paintingOut   = 0.53125
@@ -38,8 +41,6 @@ const (
 	// how far above the painting it drops.
 	paintingDropDelay = 10
 	paintingDropUp    = 1
-	// paintingBreakBlock is the block whose particles a broken painting leaves.
-	paintingBreakBlock = "minecraft:oak_planks"
 	// The level events of a painting placed and broken, and its break particles.
 	levelEventPaintingPlace = 1040
 	levelEventPaintingBreak = 1041
@@ -388,11 +389,11 @@ func (p *Painting) Break(r *world.Region, drops bool) {
 	pos := p.entity.Position()
 	at := world.BlockAt(pos)
 	levelEvent(r, at, pos, levelEventPaintingBreak, 0)
-	if planks, ok := p.s.reg.Blocks.Block(paintingBreakBlock); ok {
+	if planks, ok := p.s.reg.Blocks.Block(blockname.OakPlanks); ok {
 		levelEvent(r, at, pos, packet.LevelEventParticlesDestroyBlockNoSound, int32(p.s.reg.Blocks.Hash(planks))) //nolint:gosec // hashes are sent as int32
 	}
 	if drops && p.s.level.DoEntityDrops {
-		p.s.spawnItemFor(r, ItemStack{Name: paintingID, Count: 1}, pos.Add(mgl32.Vec3{0, paintingDropUp, 0}), mgl32.Vec3{}, paintingDropDelay, 0)
+		p.s.spawnItemFor(r, ItemStack{Name: itemname.Painting, Count: 1}, pos.Add(mgl32.Vec3{0, paintingDropUp, 0}), mgl32.Vec3{}, paintingDropDelay, 0)
 	}
 	p.entity.Remove()
 }
@@ -489,7 +490,7 @@ func (p *Painting) saveEntity(e *world.Entity) (chunk.Entity, bool) {
 		data = map[string]any{}
 	}
 	pos, rot := e.Position(), e.Rotation()
-	data[nbtkey.Identifier] = paintingID
+	data[nbtkey.Identifier] = itemname.Painting
 	data[nbtkey.Pos] = []float32{pos[0], pos[1], pos[2]}
 	data[nbtkey.Rotation] = []float32{rot.Yaw, rot.Pitch}
 	data[paintingMotiveTag] = p.motive.Name

@@ -1,6 +1,7 @@
 package player
 
 import (
+	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
@@ -14,7 +15,6 @@ import (
 // shelf slot of the same place, unless both are empty or the hotbar item is locked. The
 // circuit package links the rows (powered_shelf_type).
 const (
-	stateShelfType = "powered_shelf_type"
 	// The row places of powered_shelf_type.
 	shelfAlone  = 0
 	shelfStart  = 1
@@ -34,7 +34,7 @@ var (
 // shelfDirection is a shelf state's cardinal direction in BDS's numbering.
 func shelfDirection(states map[string]any) int {
 	for i, c := range shelfCardinals {
-		if states[stateShelfFacing] == c {
+		if states[statename.CardinalDirection] == c {
 			return i
 		}
 	}
@@ -65,10 +65,10 @@ func (p *Player) rowShelf(r *world.Region, pos cube.Pos, dir int, typ int32) (*r
 		return nil, false
 	}
 	states := p.s.reg.Blocks.States(block)
-	if powered, _ := states[stateShelfPower].(uint8); powered == 0 || shelfDirection(states) != dir {
+	if powered, _ := states[statename.PoweredBit].(uint8); powered == 0 || shelfDirection(states) != dir {
 		return nil, false
 	}
-	if typ2, _ := states[stateShelfType].(int32); typ2 != typ {
+	if typ2, _ := states[statename.PoweredShelfType].(int32); typ2 != typ {
 		return nil, false
 	}
 	sh, ok := ShelfAt(r, pos)
@@ -83,7 +83,7 @@ func (p *Player) rowShelf(r *world.Region, pos cube.Pos, dir int, typ int32) (*r
 func (p *Player) shelfRow(r *world.Region, pos cube.Pos, states map[string]any) ([shelfRowSize]*rowPlace, bool) {
 	var row [shelfRowSize]*rowPlace
 	dir := shelfDirection(states)
-	typ, _ := states[stateShelfType].(int32)
+	typ, _ := states[statename.PoweredShelfType].(int32)
 	sh, ok := ShelfAt(r, pos)
 	if !ok {
 		return row, false

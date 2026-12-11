@@ -8,6 +8,7 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/behavior"
+	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
@@ -151,7 +152,7 @@ func (k *LeashKnot) Break(r *world.Region) {
 	for _, o := range k.s.leashedTo(r, id) {
 		// The lead drops at the knot, where it was tied, not at the mob.
 		o.m.Unleash(false)
-		k.s.spawnMobDrop(r, ItemStack{Name: leadItem, Count: 1}, pos)
+		k.s.spawnMobDrop(r, ItemStack{Name: itemname.Lead, Count: 1}, pos)
 	}
 	k.entity.Remove()
 }

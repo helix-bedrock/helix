@@ -10,27 +10,22 @@ import (
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/nbtkey"
+
+	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // Signs and hanging signs as BDS 1.26.60 runs them (SignBlockActor, HangingSignBlockActor,
 // SignBlock, HangingSignBlock, SignItem, HangingSignItem). The research note is private.
 const (
-	signTextTag       = "Text"
-	signFilteredTag   = "FilteredText"
-	signRotationState = "ground_sign_direction"
-	signFacingState   = "facing_direction"
-	signHangingState  = "hanging"
-	signAttachedState = "attached_bit"
+	signTextTag     = "Text"
+	signFilteredTag = "FilteredText"
 	// signRotations is how many ways a standing sign turns.
 	signRotations = 16
 	// signNoEditor is BDS's empty actor ID in LockedForEditingBy.
 	signNoEditor int64 = -1
 	// signBlack is the colour a new side's text has, opaque black as ARGB.
 	signBlack int32 = -0x1000000
-	// The items a sign takes, by what BDS's sign listener compares them with.
-	honeycombItem  = "minecraft:honeycomb"
-	glowInkSacItem = "minecraft:glow_ink_sac"
-	inkSacItem     = "minecraft:ink_sac"
 )
 
 // signDyeColors is BDS's dye colour table for sign text, RGB by dye colour index
@@ -255,9 +250,9 @@ func (p *Player) placeSign(r *world.Region, clicked cube.Pos, face int32, held I
 	var state uint32
 	var ok bool
 	if f == cube.FaceUp {
-		state, ok = blocks.StateID(standing, map[string]any{signRotationState: signRotation(p.entity.Rotation().Yaw)})
+		state, ok = blocks.StateID(standing, map[string]any{statename.GroundSignDirection: signRotation(p.entity.Rotation().Yaw)})
 	} else {
-		state, ok = blocks.StateID(wall, map[string]any{signFacingState: int32(f)})
+		state, ok = blocks.StateID(wall, map[string]any{statename.FacingDirection: int32(f)})
 	}
 	if !ok {
 		return false
@@ -279,18 +274,18 @@ func (p *Player) placeHangingSign(r *world.Region, clicked cube.Pos, face int32,
 		pos = clicked
 	}
 	yaw := p.entity.Rotation().Yaw
-	states := map[string]any{signHangingState: uint8(0), signAttachedState: uint8(0), signRotationState: int32(0), signFacingState: int32(0)}
+	states := map[string]any{statename.Hanging: uint8(0), statename.AttachedBit: uint8(0), statename.GroundSignDirection: int32(0), statename.FacingDirection: int32(0)}
 	if f == cube.FaceDown {
-		states[signHangingState] = uint8(1)
+		states[statename.Hanging] = uint8(1)
 		quarter := int(math.Floor(float64((yaw+180)*4/360+0.5))) & 3
-		states[signFacingState] = hangingFacings[quarter]
+		states[statename.FacingDirection] = hangingFacings[quarter]
 		above, ok := r.Block(pos.Side(cube.FaceUp), 0)
 		if p.Moving(MoveSneaking) || ok && !p.s.attach.Supports(above, cube.FaceDown) {
-			states[signAttachedState] = uint8(1)
-			states[signRotationState] = signRotation(yaw)
+			states[statename.AttachedBit] = uint8(1)
+			states[statename.GroundSignDirection] = signRotation(yaw)
 		}
 	} else {
-		states[signFacingState] = int32(hangingSideFacing(yaw, f))
+		states[statename.FacingDirection] = int32(hangingSideFacing(yaw, f))
 	}
 	state, ok := p.s.reg.Blocks.StateID(held.Name, states)
 	if !ok {
@@ -391,9 +386,9 @@ func (p *Player) openSign(r *world.Region, pos cube.Pos, front bool) bool {
 // signYaw is the sign's Y rotation in degrees, as SignBlock and HangingSignBlock give it.
 func (s *Host) signYaw(block uint32) float64 {
 	name, states := s.reg.Blocks.Name(block), s.reg.Blocks.States(block)
-	rotation, _ := states[signRotationState].(int32)
-	facing, _ := states[signFacingState].(int32)
-	attached, _ := states[signAttachedState].(uint8)
+	rotation, _ := states[statename.GroundSignDirection].(int32)
+	facing, _ := states[statename.FacingDirection].(int32)
+	attached, _ := states[statename.AttachedBit].(uint8)
 	switch {
 	case isHangingSignName(name) && attached == 0:
 		if facing < 2 || facing > 5 {
@@ -456,18 +451,18 @@ func (p *Player) useSign(r *world.Region, u *BlockUse) bool {
 	back := p.signBackFaces(u.Pos, u.Block)
 	side := e.side(back)
 	switch held := u.Item.Name; held {
-	case honeycombItem:
+	case itemname.Honeycomb:
 		e.Waxed = true
 		p.signItemUsed(r, u.Pos, packet.LevelEventWaxOn, blockCenter(u.Pos))
 		return true
-	case glowInkSacItem:
+	case itemname.GlowInkSac:
 		if side.Glowing || side.Text == "" {
 			break
 		}
 		side.Glowing, side.HideGlowOutline = true, false
 		p.signItemUsed(r, u.Pos, packet.LevelEventSoundInkSacUsed, blockVec(u.Pos))
 		return true
-	case inkSacItem:
+	case itemname.InkSac:
 		if !side.Glowing || side.Text == "" {
 			break
 		}

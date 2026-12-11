@@ -8,21 +8,9 @@ import (
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/nbtkey"
-)
 
-// Structure blocks as BDS 1.26.70: the "StructureBlock" block entity with its save, the
-// client's StructureBlockUpdate, the block's structure_block_type state following the mode,
-// and redstone running the mode on the rising edge of power. Using the block opens the editor
-// with ContainerOpen, as BDS 1.26.70 (seen in a packet capture). Saving and placing structures are in
-// structure.go, the store and the template packets in structurestore.go.
-//
-// Not built: BDS's optional name hook on the update (it strips "mystructure:" and hands the
-// update elsewhere when enabled; what enables it is not known).
-const (
-	// structureBlockName is the structure block's block.
-	structureBlockName = "minecraft:structure_block"
-	// structureTypeState is the block state that shows the mode.
-	structureTypeState = "structure_block_type"
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // Structure block modes, BDS's numbering, also the index into structureTypes.
@@ -118,7 +106,7 @@ func (sb *StructureBlock) BlockEntityPlaced(r *world.Region, pos cube.Pos) {
 
 // KeepBlockEntity keeps the settings when only the mode state changes.
 func (sb *StructureBlock) KeepBlockEntity(block uint32) bool {
-	return sb.s.reg.Blocks.Name(block) == structureBlockName
+	return sb.s.reg.Blocks.Name(block) == blockname.StructureBlock
 }
 
 // Changed saves the chunk, sets the mode's block state and tells clients. Runs: owner.
@@ -136,12 +124,12 @@ func (s *Host) setStructureType(r *world.Region, pos cube.Pos, mode int32) {
 	}
 	blocks := s.reg.Blocks
 	b, ok := r.Block(pos, 0)
-	if !ok || blocks.Name(b) != structureBlockName {
+	if !ok || blocks.Name(b) != blockname.StructureBlock {
 		return
 	}
 	states := maps.Clone(blocks.States(b))
-	states[structureTypeState] = structureTypes[mode]
-	if next, ok := blocks.StateID(structureBlockName, states); ok && next != b {
+	states[statename.StructureBlockType] = structureTypes[mode]
+	if next, ok := blocks.StateID(blockname.StructureBlock, states); ok && next != b {
 		r.SetBlock(pos, 0, next)
 	}
 }

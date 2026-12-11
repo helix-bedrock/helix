@@ -10,6 +10,10 @@ import (
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/nbtkey"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+
+	"github.com/helix-bedrock/helix-data/itemname"
 )
 
 // Beacons as BDS 1.26.60 runs them: BeaconBlockActor (tick,
@@ -21,7 +25,6 @@ import (
 // gives the players in range its effects. Effects are chosen in its screen: the client pays
 // one payment item in UI slot 27 with a BeaconPayment action and consumes it.
 const (
-	nameBeacon       = "minecraft:beacon"
 	beaconPrimaryTag = "primary"
 	beaconSecondTag  = "secondary"
 
@@ -44,14 +47,14 @@ const (
 
 // beaconBases are the blocks a pyramid is built of.
 var beaconBases = []string{
-	"minecraft:iron_block", "minecraft:gold_block", "minecraft:emerald_block",
-	"minecraft:diamond_block", "minecraft:netherite_block",
+	blockname.IronBlock, blockname.GoldBlock, blockname.EmeraldBlock,
+	blockname.DiamondBlock, blockname.NetheriteBlock,
 }
 
 // beaconPayments are the items the screen takes, BDS 1.26.60 isPaymentItem.
 var beaconPayments = []string{
-	"minecraft:iron_ingot", "minecraft:gold_ingot", "minecraft:emerald",
-	"minecraft:diamond", "minecraft:netherite_ingot",
+	itemname.IronIngot, itemname.GoldIngot, itemname.Emerald,
+	itemname.Diamond, itemname.NetheriteIngot,
 }
 
 // beaconTiers are the effects each layer count opens, BDS's lists built in the constructor:
@@ -169,7 +172,7 @@ func (s *Host) beamClear(r *world.Region, pos cube.Pos) bool {
 		if !ok {
 			return false
 		}
-		if s.reg.Blocks.Properties(id).LightDampening >= opaqueDampening && s.reg.Blocks.Name(id) != nameBedrock {
+		if s.reg.Blocks.Properties(id).LightDampening >= opaqueDampening && s.reg.Blocks.Name(id) != blockname.Bedrock {
 			return false
 		}
 	}

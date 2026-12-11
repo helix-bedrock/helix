@@ -3,6 +3,8 @@ package player
 import (
 	"maps"
 
+	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
@@ -19,7 +21,7 @@ const hiveHoneyTag = "HoneyLevel"
 // hiveItemTag is the item data of the hive at pos: its honey and its bees.
 func (s *Host) hiveItemTag(r *world.Region, pos cube.Pos, block uint32) map[string]any {
 	tag := map[string]any{}
-	if level, _ := s.reg.Blocks.States(block)[stateHoneyLevel].(int32); level > 0 {
+	if level, _ := s.reg.Blocks.States(block)[statename.HoneyLevel].(int32); level > 0 {
 		tag[hiveHoneyTag] = level
 	}
 	if h, ok := BeehiveAt(r, pos); ok {
@@ -95,24 +97,24 @@ func (s *Host) hiveFromItem(r *world.Region, pos cube.Pos, tag map[string]any) {
 // else, so the item is dispensed as usual.
 func (s *Host) dispenseHive(d dispense) bool {
 	it := d.c.items[d.slot]
-	if it.Name != nameShears && it.Name != nameGlassBottle {
+	if it.Name != itemname.Shears && it.Name != itemname.GlassBottle {
 		return false
 	}
 	block, ok := d.r.Block(d.front, 0)
 	if !ok || !isHiveName(s.reg.Blocks.Name(block)) {
 		return false
 	}
-	if level, _ := s.reg.Blocks.States(block)[stateHoneyLevel].(int32); level < hiveHoneyMax {
+	if level, _ := s.reg.Blocks.States(block)[statename.HoneyLevel].(int32); level < hiveHoneyMax {
 		return false
 	}
-	if it.Name == nameShears {
+	if it.Name == itemname.Shears {
 		s.dropHoneycomb(d.r, d.front)
 		s.setHoneyLevel(d.r, d.front, 0)
 		playSound(d.r, d.front, soundEvent{name: packet.SoundEventBeehiveShear, pos: d.at, extra: -1}, nil)
 		return true
 	}
 	d.takeOne()
-	if honey, ok := s.NewItem(nameHoneyBottle, 1, 0); ok {
+	if honey, ok := s.NewItem(itemname.HoneyBottle, 1, 0); ok {
 		if rest := d.c.Inventory(d.r).AddItem(honey); !rest.Empty() {
 			s.eject(d.r, rest, d.pos, d.dir, d.at)
 		}

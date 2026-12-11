@@ -5,6 +5,9 @@ import (
 
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // Barrels: a 27 slot container with no lid to block, saved as "Barrel" with its Items like a
@@ -19,9 +22,7 @@ import (
 
 // Barrel numbers and names.
 const (
-	barrelBlock   = "minecraft:barrel"
-	barrelSize    = 27
-	barrelOpenBit = "open_bit"
+	barrelSize = 27
 )
 
 // barrelOpen sets a barrel's open_bit, with its sound, when it opens or closes.
@@ -31,12 +32,12 @@ func (c *Chest) barrelOpen(r *world.Region, open bool) {
 	}
 	blocks := c.s.reg.Blocks
 	b, ok := r.Block(c.pos, 0)
-	if !ok || blocks.Name(b) != barrelBlock {
+	if !ok || blocks.Name(b) != blockname.Barrel {
 		return
 	}
 	states := maps.Clone(blocks.States(b))
-	states[barrelOpenBit] = boolByte(open)
-	id, ok := blocks.StateID(barrelBlock, states)
+	states[statename.OpenBit] = boolByte(open)
+	id, ok := blocks.StateID(blockname.Barrel, states)
 	if !ok {
 		return
 	}

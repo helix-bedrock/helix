@@ -5,10 +5,9 @@ import (
 	"github.com/helix-bedrock/helix/fall"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
-)
 
-// scaffoldingItem is the scaffolding block's item.
-const scaffoldingItem = "minecraft:scaffolding"
+	"github.com/helix-bedrock/helix-data/blockname"
+)
 
 // placeScaffolding matches BDS 1.26.60: using it on
 // scaffolding builds the column up. If the block on the clicked side is scaffolding and the
@@ -79,5 +78,5 @@ func (s *Host) climbableBlock(b uint32) bool {
 		return true
 	}
 	name := blocks.Name(b)
-	return name == nameScaffolding || name == namePowderSnow
+	return name == blockname.Scaffolding || name == blockname.PowderSnow
 }

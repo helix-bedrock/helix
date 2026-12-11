@@ -13,15 +13,15 @@ import (
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
 	"github.com/helix-bedrock/world/nbtkey"
+
+	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // BDS 1.26.60's primed TNT and its definition in the behaviour pack.
 const (
 	nameTNT           = "minecraft:tnt"
-	nameFlintSteel    = "minecraft:flint_and_steel"
-	nameFireCharge    = "minecraft:fire_charge"
 	enchantFireAspect = int16(13)
-	stateExplodeBit   = "explode_bit"
 
 	// tntHalfSize is half of its 0.98 box, tntBlastOffset how far above its feet it
 	// explodes.
@@ -285,7 +285,7 @@ func (tntBlock) Use(u *BlockUse) bool {
 
 // ignites reports whether an item lights TNT.
 func ignites(s ItemStack) bool {
-	if s.Name == nameFlintSteel || s.Name == nameFireCharge {
+	if s.Name == itemname.FlintAndSteel || s.Name == itemname.FireCharge {
 		return true
 	}
 	for _, e := range s.Enchants() {
@@ -381,7 +381,7 @@ func (s *Host) brokenTNT(r *world.Region, pos cube.Pos, block uint32, p *Player)
 	if blocks.Name(block) != nameTNT || !s.level.TNTExplodes {
 		return
 	}
-	if v, _ := blocks.States(block)[stateExplodeBit].(uint8); v != 0 && s.mayPrime(r, pos, p, nil) {
+	if v, _ := blocks.States(block)[statename.ExplodeBit].(uint8); v != 0 && s.mayPrime(r, pos, p, nil) {
 		s.lightTNT(r, pos, block, p)
 	}
 }

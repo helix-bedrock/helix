@@ -11,6 +11,8 @@ import (
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/nbtkey"
+
+	"github.com/helix-bedrock/helix-data/blockname"
 )
 
 // Conduits as BDS 1.26.70 runs them (the research note is private).
@@ -21,7 +23,6 @@ import (
 // for each full 7; all 42 make it hunt the monsters near it. On it gives Conduit Power to
 // the players in reach that are under water or in the rain.
 const (
-	nameConduit       = "minecraft:conduit"
 	conduitActiveTag  = "Active"
 	conduitTargetTag  = "Target"
 	conduitInterval   = 40
@@ -41,8 +42,8 @@ const (
 
 // conduitFrameBlocks are the blocks that count in a frame.
 var conduitFrameBlocks = map[string]bool{
-	"minecraft:prismarine": true, "minecraft:prismarine_bricks": true,
-	"minecraft:dark_prismarine": true, "minecraft:sea_lantern": true,
+	blockname.Prismarine: true, blockname.PrismarineBricks: true,
+	blockname.DarkPrismarine: true, blockname.SeaLantern: true,
 }
 
 // conduitFrame is the offsets of the frame: the outer rings of the 5x5 squares in the xy,

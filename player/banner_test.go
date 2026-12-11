@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/nbtkey"
@@ -32,7 +33,7 @@ func loomActions(p *Player, pattern string) []protocol.StackRequestAction {
 }
 
 var (
-	whiteBanner = ItemStack{Name: bannerItem, Meta: 15, Count: 1}
+	whiteBanner = ItemStack{Name: itemname.Banner, Meta: 15, Count: 1}
 	redDye      = ItemStack{Name: "minecraft:red_dye", Count: 2}
 )
 
@@ -43,7 +44,7 @@ func TestLoom(t *testing.T) {
 		t.Fatalf("refused: %d", r.Status)
 	}
 	got := p.inventory.main[1]
-	if got.Name != bannerItem || got.Meta != 15 || got.Count != 1 {
+	if got.Name != itemname.Banner || got.Meta != 15 || got.Count != 1 {
 		t.Fatalf("result %+v", got)
 	}
 	layers := p.s.banners().readPatterns(got.Tag[bannerPatternsTag], 6)
@@ -135,8 +136,8 @@ func TestShieldBanner(t *testing.T) {
 	p := testPlayer(t)
 	craftGame(t, p, nil)
 	p.window.open, p.window.kind = true, ContainerInventory
-	banner := withTag(ItemStack{Name: bannerItem, Meta: 1, Count: 1}, bannerPatternsTag, patternList([]BannerLayer{{"bo", 15}}))
-	p.inventory.ui[28] = p.s.freshStack(ItemStack{Name: shieldItem, Count: 1, Tag: map[string]any{"Damage": int32(3)}})
+	banner := withTag(ItemStack{Name: itemname.Banner, Meta: 1, Count: 1}, bannerPatternsTag, patternList([]BannerLayer{{"bo", 15}}))
+	p.inventory.ui[28] = p.s.freshStack(ItemStack{Name: itemname.Shield, Count: 1, Tag: map[string]any{"Damage": int32(3)}})
 	p.inventory.ui[30] = p.s.freshStack(banner)
 	req := protocol.ItemStackRequest{RequestID: 1, Actions: []protocol.StackRequestAction{
 		&protocol.CraftRecipeStackRequestAction{RecipeNetworkID: specialRecipeID(t, p, shieldBannerRecipe), NumberOfCrafts: 1},
@@ -148,7 +149,7 @@ func TestShieldBanner(t *testing.T) {
 		t.Fatalf("refused: %d", r.Status)
 	}
 	s := p.inventory.main[1]
-	if s.Name != shieldItem || s.Tag[nbtkey.Base] != int32(1) || s.Tag["Damage"] != int32(3) {
+	if s.Name != itemname.Shield || s.Tag[nbtkey.Base] != int32(1) || s.Tag["Damage"] != int32(3) {
 		t.Fatalf("result %+v", s)
 	}
 	if l := p.s.banners().readPatterns(s.Tag[bannerPatternsTag], 6); len(l) != 1 || l[0].Pattern != "bo" {
@@ -161,8 +162,8 @@ func TestShieldBanner(t *testing.T) {
 	if got := vanillaShieldBanner(p, []ItemStack{s, banner}); !got.Empty() {
 		t.Error("decorated shield took a banner")
 	}
-	ominous := withTag(ItemStack{Name: bannerItem, Meta: 15, Count: 1}, bannerTypeTag, BannerOminous)
-	got := vanillaShieldBanner(p, []ItemStack{{Name: shieldItem, Count: 1}, ominous})
+	ominous := withTag(ItemStack{Name: itemname.Banner, Meta: 15, Count: 1}, bannerTypeTag, BannerOminous)
+	got := vanillaShieldBanner(p, []ItemStack{{Name: itemname.Shield, Count: 1}, ominous})
 	if l, _ := got.Tag[bannerPatternsTag].([]any); len(l) != 1 || l[0].(map[string]any)[bannerPatternTag] != ominousPattern {
 		t.Errorf("ominous %+v", got.Tag)
 	}

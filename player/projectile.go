@@ -15,6 +15,12 @@ import (
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
 	"github.com/helix-bedrock/world/nbtkey"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+
+	"github.com/helix-bedrock/helix-data/entityname"
+
+	"github.com/helix-bedrock/helix-data/itemname"
 )
 
 // Projectiles, from BDS 1.26.60's ProjectileSystem, ProjectileComponent and the
@@ -24,13 +30,9 @@ const (
 	nameEgg        = "minecraft:egg"
 	nameEnderPearl = "minecraft:ender_pearl"
 	nameArrow      = "minecraft:arrow"
-	nameBow        = "minecraft:bow"
 	// nameIceBall is both the item and the projectile it throws. Everything it does comes from
 	// its definitions, as it does on BDS: no freezing, no family it hurts more, no cooldown.
 	nameIceBall = "minecraft:ice_ball"
-
-	nameWater        = "minecraft:water"
-	nameFlowingWater = "minecraft:flowing_water"
 
 	// arrowGroupPlayer is the part of the arrow's definition a player's bow gives it.
 	arrowGroupPlayer = "minecraft:player_arrow"
@@ -844,7 +846,7 @@ func (t *Projectile) turn() {
 // inWater reports whether the block at pos holds water.
 func (s *Host) inWater(r *world.Region, pos mgl32.Vec3) bool {
 	b, ok := r.Block(world.BlockAt(pos), 0)
-	return ok && (s.reg.Blocks.Name(b) == nameWater || s.reg.Blocks.Name(b) == nameFlowingWater)
+	return ok && (s.reg.Blocks.Name(b) == blockname.Water || s.reg.Blocks.Name(b) == blockname.FlowingWater)
 }
 
 // checkSeparated is BDS's look for its owner: once its path grown by a block holds no part
@@ -956,7 +958,7 @@ func (t *Projectile) firstHit(r *world.Region, from, to mgl32.Vec3) (projectileH
 			hit.crystal = target
 		case *Projectile:
 			// Shulker bullets can hit each other, and both are destroyed.
-			if target == t || target.gone || t.spec.ID != shulkerBulletType || target.spec.ID != shulkerBulletType {
+			if target == t || target.gone || t.spec.ID != entityname.ShulkerBullet || target.spec.ID != entityname.ShulkerBullet {
 				continue
 			}
 			hit.bullet = target
@@ -1084,12 +1086,12 @@ func (s *Host) clipBlocks(r *world.Region, from, to mgl32.Vec3) (float64, cube.P
 
 // amethystChimes are the blocks that chime when a projectile hits them.
 var amethystChimes = map[string]bool{
-	amethystBlock:                   true,
-	buddingAmethystBlock:            true,
-	"minecraft:amethyst_cluster":    true,
-	"minecraft:large_amethyst_bud":  true,
-	"minecraft:medium_amethyst_bud": true,
-	"minecraft:small_amethyst_bud":  true,
+	blockname.AmethystBlock:     true,
+	blockname.BuddingAmethyst:   true,
+	blockname.AmethystCluster:   true,
+	blockname.LargeAmethystBud:  true,
+	blockname.MediumAmethystBud: true,
+	blockname.SmallAmethystBud:  true,
 }
 
 // projectileHitBlock is what the block at pos does when anything BDS flies as a projectile
@@ -1103,7 +1105,7 @@ func (s *Host) projectileHitBlock(r *world.Region, pos cube.Pos, at mgl32.Vec3, 
 	if b, ok := r.Block(pos, 0); ok {
 		name := s.reg.Blocks.Name(b)
 		switch {
-		case name == bellBlock:
+		case name == blockname.Bell:
 			if ring := s.circuits.HitBell; ring != nil && !wind {
 				ring(r, pos, b)
 			}
@@ -1463,7 +1465,7 @@ func (t *Projectile) homeTarget(r *world.Region) (feet mgl32.Vec3, w, h float32,
 // home is the homing bullet's velocity for this tick; it reports false for any other
 // projectile.
 func (t *Projectile) home(r *world.Region, from mgl32.Vec3) bool {
-	if t.spec.ID != shulkerBulletType {
+	if t.spec.ID != entityname.ShulkerBullet {
 		return false
 	}
 	h := &t.homeState
@@ -1598,9 +1600,6 @@ func (t *Projectile) giveHitEffects(give func(ActiveEffect)) {
 	}
 }
 
-// shulkerBulletType is the projectile whose hits can make a shulker copy itself.
-const shulkerBulletType = "minecraft:shulker_bullet"
-
 // hitMob hurts a mob as hitPlayer hurts a player: the projectile's damage (a definition that
 // damages only one family damages only mobs of that family), with its shooter as the
 // attacker, which also pushes the mob away from the shooter. BDS's knockback along the flight
@@ -1630,7 +1629,7 @@ func (t *Projectile) hitMob(target *Mob) {
 	if hurt {
 		t.giveHitEffects(target.giveEffect)
 	}
-	if hurt && t.spec.ID == shulkerBulletType {
+	if hurt && t.spec.ID == entityname.ShulkerBullet {
 		target.m.ShulkerBulletHit()
 	}
 	if damage > 0 && !hurt && t.spec.Bounce {
@@ -1724,8 +1723,8 @@ func (t *Projectile) saveEntity(e *world.Entity) (chunk.Entity, bool) {
 
 // isProjectile reports whether a saved entity's identifier is one this runs.
 func isProjectile(id string) bool {
-	return id == nameSnowball || id == nameEgg || id == nameEnderPearl || id == nameArrow || id == nameThrownTrident || id == nameWindChargeProjectile ||
-		id == nameIceBall || id == nameSplashPotion || id == nameLingeringPotion || id == nameXPBottle
+	return id == nameSnowball || id == nameEgg || id == nameEnderPearl || id == nameArrow || id == entityname.ThrownTrident || id == entityname.WindChargeProjectile ||
+		id == nameIceBall || id == nameSplashPotion || id == nameLingeringPotion || id == entityname.XpBottle
 }
 
 // isPotion reports a thrown potion.
@@ -1783,12 +1782,12 @@ func throwable(item string) string {
 	switch item {
 	case nameSnowball, nameEgg, nameEnderPearl, nameIceBall:
 		return item
-	case nameBrownEgg, nameBlueEgg:
+	case itemname.BrownEgg, itemname.BlueEgg:
 		return nameEgg
-	case nameWindCharge:
-		return nameWindChargeProjectile
-	case nameXPBottleItem:
-		return nameXPBottle
+	case itemname.WindCharge:
+		return entityname.WindChargeProjectile
+	case itemname.ExperienceBottle:
+		return entityname.XpBottle
 	case nameSplashPotion, nameLingeringPotion:
 		return item
 	}
@@ -1841,7 +1840,7 @@ func (p *Player) throwItem(held ItemStack) bool {
 		p.StartCooldown(category, ticks)
 	}
 	// BDS's throwable items (the like) play it at the drop attach point.
-	playSound(r, p.eyeBlock(), soundEvent{name: packet.SoundEventThrow, pos: p.AttachPos(AttachDrop), extra: -1, entity: "minecraft:player"}, nil)
+	playSound(r, p.eyeBlock(), soundEvent{name: packet.SoundEventThrow, pos: p.AttachPos(AttachDrop), extra: -1, entity: entityname.Player}, nil)
 	if !p.creative() {
 		p.useHeld()
 	}
@@ -1944,7 +1943,7 @@ func (p *Player) releaseBow(held ItemStack, pulled int32) {
 		return
 	}
 	// BDS's bow plays it at the weapon attach point.
-	playSound(r, p.eyeBlock(), soundEvent{name: packet.SoundEventBow, pos: p.AttachPos(AttachWeapon), extra: -1, entity: "minecraft:player"}, nil)
+	playSound(r, p.eyeBlock(), soundEvent{name: packet.SoundEventBow, pos: p.AttachPos(AttachWeapon), extra: -1, entity: entityname.Player}, nil)
 	if creative {
 		return
 	}

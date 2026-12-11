@@ -12,6 +12,10 @@ import (
 	"github.com/helix-bedrock/protocol/nbt"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+
+	"github.com/helix-bedrock/helix-data/itemname"
 )
 
 // BDS 1.26.60's numbers for an explosion.
@@ -51,10 +55,6 @@ const (
 	dropStackEvery = 6
 	// noResistance is the default maximum resistance.
 	noResistance = math.MaxFloat32
-
-	nameFire = "minecraft:fire"
-	// netherStar is the only item BDS's item table does not let explosions destroy.
-	netherStar = "minecraft:nether_star"
 
 	blastTagRadius = "radius"
 	blastTagX      = "originX"
@@ -685,7 +685,7 @@ func (s *Host) blastDrops(r *world.Region, block uint32, radius float32, pos cub
 // lightBlast sets one in fireOdds of the air blocks in the blast on fire.
 func (s *Host) lightBlast(r *world.Region, blocks []cube.Pos) {
 	reg := s.reg.Blocks
-	fire, ok := reg.Block(nameFire)
+	fire, ok := reg.Block(blockname.Fire)
 	if !ok {
 		return
 	}
@@ -755,7 +755,7 @@ func (i *ItemActor) BlastBox() (lo, hi mgl32.Vec3, ok bool) {
 // BlastHit takes from the item's health, and it is gone at none left. An item that is
 // not explodable takes nothing.
 func (i *ItemActor) BlastHit(damage float32, _ DamageSource) {
-	if i.stack.Name == netherStar {
+	if i.stack.Name == itemname.NetherStar {
 		return
 	}
 	i.health -= int32(damage)

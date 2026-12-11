@@ -8,6 +8,8 @@ import (
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
+
+	"github.com/helix-bedrock/helix-data/blockname"
 )
 
 // BDS 1.26.60's reach for breaking and placing, in blocks, to the block's
@@ -129,7 +131,7 @@ func (p *Player) underWater() bool {
 	for layer := uint8(0); layer < 2; layer++ {
 		if b, ok := r.Block(at, layer); ok {
 			switch p.s.reg.Blocks.Name(b) {
-			case "minecraft:water", "minecraft:flowing_water":
+			case blockname.Water, blockname.FlowingWater:
 				return true
 			}
 		}

@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 )
@@ -14,7 +15,7 @@ import (
 func TestBrittleIceCracks(t *testing.T) {
 	p, d, y := cartWorld(t, "minecraft:stone", nil)
 	blocks := p.s.reg.Blocks
-	ice, ok := blocks.Block(nameBrittleIce)
+	ice, ok := blocks.Block(blockname.BrittleIce)
 	if !ok {
 		t.Skip("no brittle ice block")
 	}

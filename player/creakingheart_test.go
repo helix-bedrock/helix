@@ -5,6 +5,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/daytime"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
@@ -17,7 +19,7 @@ func TestCreakingHeart(t *testing.T) {
 	p.s.setUpMobs()
 	blocks := p.s.reg.Blocks
 	log, ok1 := blocks.StateID("minecraft:pale_oak_log", map[string]any{"pillar_axis": "y"})
-	heart, ok2 := blocks.Block(nameCreakingHeart)
+	heart, ok2 := blocks.Block(blockname.CreakingHeart)
 	if !ok1 || !ok2 {
 		t.Skip("no creaking heart blocks")
 	}
@@ -39,7 +41,7 @@ func TestCreakingHeart(t *testing.T) {
 	})
 	waitRegion(t, d, func(r *world.Region) bool {
 		b, _ := r.Block(at, 0)
-		state, _ := blocks.States(b)[stateHeart].(string)
+		state, _ := blocks.States(b)[statename.CreakingHeartState].(string)
 		return state == heartAwake
 	})
 	// The test's player is far off: run the spawn itself.
@@ -98,7 +100,7 @@ func TestCreakingHeart(t *testing.T) {
 			for yy := -3; yy <= 3; yy++ {
 				for z := -2; z <= 2; z++ {
 					b, _ := r.Block(at.Add(cube.Pos{x, yy, z}), 0)
-					if blocks.Name(b) == nameResinClump {
+					if blocks.Name(b) == blockname.ResinClump {
 						n++
 					}
 				}

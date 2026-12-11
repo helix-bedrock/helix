@@ -10,11 +10,14 @@ import (
 	"github.com/helix-bedrock/helix/mob"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
+
+	"github.com/helix-bedrock/helix-data/entityname"
+
+	"github.com/helix-bedrock/helix-data/itemname"
 )
 
 // Numbers of BDS 1.26.60's shield.
 const (
-	itemShield = "minecraft:shield"
 	// shieldCategory is the name of the shield's item cooldown.
 	shieldCategory = "shield"
 	// tagAxe marks the items whose hit puts a shield on cooldown.
@@ -92,10 +95,10 @@ func (p *Player) SetShieldCooldown(ticks int32) {
 // held item, as BDS looks for it.
 func (p *Player) heldShield() *ItemStack {
 	inv := &p.inventory
-	if inv.offhand[0].Name == itemShield {
+	if inv.offhand[0].Name == itemname.Shield {
 		return &inv.offhand[0]
 	}
-	if s := &inv.main[inv.held]; s.Name == itemShield {
+	if s := &inv.main[inv.held]; s.Name == itemname.Shield {
 		return s
 	}
 	return nil
@@ -333,7 +336,7 @@ func (s *Host) axe(name string) bool {
 // disablesShield reports whether a hit of the mob puts a shield on cooldown: an axe in its
 // hand, or a warden's.
 func (m *Mob) disablesShield() bool {
-	return m.m.Type() == "minecraft:warden" || m.s.axe(m.m.Equipment(mob.EquipMainhand).Name)
+	return m.m.Type() == entityname.Warden || m.s.axe(m.m.Equipment(mob.EquipMainhand).Name)
 }
 
 // blockedByShield is what a blocked melee hit does to the mob: it is pushed away from the

@@ -2,11 +2,12 @@ package player
 
 import (
 	"github.com/helix-bedrock/protocol/packet"
+
+	"github.com/helix-bedrock/helix-data/itemname"
 )
 
 // Numbers of BDS 1.26.60's totem.
 const (
-	itemTotem = "minecraft:totem_of_undying"
 	// totemHealth is the health a totem leaves.
 	totemHealth = 1
 )
@@ -45,10 +46,10 @@ type TotemFunc func(p *Player, src DamageSource) bool
 // item, as BDS looks for it.
 func (p *Player) heldTotem() *ItemStack {
 	inv := &p.inventory
-	if inv.offhand[0].Name == itemTotem {
+	if inv.offhand[0].Name == itemname.TotemOfUndying {
 		return &inv.offhand[0]
 	}
-	if s := &inv.main[inv.held]; s.Name == itemTotem {
+	if s := &inv.main[inv.held]; s.Name == itemname.TotemOfUndying {
 		return s
 	}
 	return nil

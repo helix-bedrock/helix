@@ -12,6 +12,10 @@ import (
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
 	"github.com/helix-bedrock/world/nbtkey"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+
+	"github.com/helix-bedrock/helix-data/entityname"
 )
 
 // End crystals as BDS 1.26.60 runs them: the item's use on a block ,
@@ -20,10 +24,6 @@ import (
 // on_hurt -> explode power 6, no fire, breaking blocks only with mobGriefing, fuse 0).
 // The research note is private.
 const (
-	nameEndCrystalItem = "minecraft:end_crystal"
-	nameEnderCrystal   = "minecraft:ender_crystal"
-	nameObsidian       = "minecraft:obsidian"
-	nameBedrock        = "minecraft:bedrock"
 
 	// crystalSize is its collision box's width and height.
 	crystalSize = 2
@@ -72,7 +72,7 @@ func (c *EndCrystal) spawnPackets(e *world.Entity) []packet.Packet {
 		protocol.EntityDataKeyScale:  float32(1),
 	}
 	return []packet.Packet{&packet.AddActor{
-		EntityUniqueID: e.UniqueID(), EntityRuntimeID: e.RuntimeID(), EntityType: nameEnderCrystal,
+		EntityUniqueID: e.UniqueID(), EntityRuntimeID: e.RuntimeID(), EntityType: entityname.EnderCrystal,
 		Position: e.Position(), EntityMetadata: meta,
 	}}
 }
@@ -106,7 +106,7 @@ func (c *EndCrystal) tick(e *world.Entity) {
 	if below == blocks.Air() || here != blocks.Air() {
 		return
 	}
-	if fire, ok := blocks.Block(nameFire); ok && r.SetBlock(pos, 0, fire) {
+	if fire, ok := blocks.Block(blockname.Fire); ok && r.SetBlock(pos, 0, fire) {
 		r.UpdateNeighbours(pos)
 	}
 }
@@ -155,7 +155,7 @@ func (c *EndCrystal) saveEntity(e *world.Entity) (chunk.Entity, bool) {
 		data = map[string]any{}
 	}
 	pos, rot := e.Position(), e.Rotation()
-	data[nbtkey.Identifier] = nameEnderCrystal
+	data[nbtkey.Identifier] = entityname.EnderCrystal
 	data[nbtkey.Pos] = []float32{pos[0], pos[1], pos[2]}
 	data[nbtkey.Motion] = []float32{0, 0, 0}
 	data[nbtkey.Rotation] = []float32{rot.Yaw, rot.Pitch}
@@ -221,7 +221,7 @@ func (p *Player) useOnEndCrystal(d *protocol.UseItemOnEntityTransactionData) boo
 func (p *Player) placeEndCrystal(r *world.Region, clicked cube.Pos) bool {
 	blocks := p.s.reg.Blocks
 	b, _ := r.Block(clicked, 0)
-	if name := blocks.Name(b); name != nameObsidian && name != nameBedrock {
+	if name := blocks.Name(b); name != blockname.Obsidian && name != blockname.Bedrock {
 		return false
 	}
 	for dy := 1; dy <= crystalClearHeight; dy++ {

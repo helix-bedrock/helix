@@ -17,6 +17,9 @@ import (
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
+
+	"github.com/helix-bedrock/helix-data/entityname"
+	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // The engine side of mobs: the Host answers the mob runtime's questions (mob.Env), and Mob
@@ -202,7 +205,7 @@ func (s *Host) newMobID(uid int64, typ string, pos mgl32.Vec3, yaw float32, meth
 		return nil, false
 	}
 	o.m = m
-	if typ == typeWitherName && method != definition.InitLoaded {
+	if typ == entityname.Wither && method != definition.InitLoaded {
 		o.witherNew = true
 	}
 	if typ == armorStandID {
@@ -784,7 +787,7 @@ func (p *Player) attackMob(o *Mob) {
 			h.attackerAfter(o)
 		}
 	}
-	playSound(r, p.eyeBlock(), soundEvent{name: sound, pos: pos, extra: -1, entity: "minecraft:player"}, p.viewer)
+	playSound(r, p.eyeBlock(), soundEvent{name: sound, pos: pos, extra: -1, entity: entityname.Player}, p.viewer)
 	p.flush()
 }
 
@@ -1049,8 +1052,8 @@ func (s *Host) SetBlock(r *world.Region, p behavior.Pos, b behavior.PlacedBlock,
 			return
 		}
 	}
-	if b.State == stateEggCount && b.Value >= 0 && int(b.Value) < len(eggCounts) {
-		id = s.withState(id, stateEggCount, eggCounts[b.Value])
+	if b.State == statename.TurtleEggCount && b.Value >= 0 && int(b.Value) < len(eggCounts) {
+		id = s.withState(id, statename.TurtleEggCount, eggCounts[b.Value])
 	}
 	at := cube.Pos{int(p.X), int(p.Y), int(p.Z)}
 	r.SetBlock(at, 0, id)

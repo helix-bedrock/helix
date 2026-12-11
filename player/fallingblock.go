@@ -6,6 +6,7 @@ import (
 	"math/rand/v2"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix/fall"
 	"github.com/helix-bedrock/helix/loot"
 	"github.com/helix-bedrock/helix/world"
@@ -270,7 +271,7 @@ const (
 
 // touchesWeb reports that the falling block's box at pos is in a cobweb.
 func (f *FallingBlock) touchesWeb(r *world.Region, pos mgl32.Vec3) bool {
-	web, ok := f.s.reg.Blocks.Block(nameCobweb)
+	web, ok := f.s.reg.Blocks.Block(blockname.Web)
 	if !ok {
 		return false
 	}

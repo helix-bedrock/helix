@@ -6,13 +6,16 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
+
+	"github.com/helix-bedrock/helix-data/entityname"
+
+	"github.com/helix-bedrock/helix-data/itemname"
 )
 
 // Crossbows, from BDS 1.26.60's CrossbowItem (constructor):
 // use starts loading or shoots what is loaded, releaseUsing loads once
 // fully drawn, useTimeDepleted lets go by itself when the draw is done.
 const (
-	nameCrossbow = "minecraft:crossbow"
 
 	// arrowGroupCrossbow is the part of the arrow's definition a player's crossbow gives it
 	// (its entity_spawned event: a player holding a crossbow).
@@ -58,7 +61,7 @@ func crossbowCharged(s ItemStack) ItemStack {
 // crossbowAmmo is what the crossbow would load and from where: the offhand's arrows or
 // rockets first, then arrows in the inventory (-1 for the offhand). False with none.
 func (inv *playerItems) crossbowAmmo() (ItemStack, int, bool) {
-	if o := inv.offhand[0]; o.Count > 0 && (o.Name == nameArrow || o.Name == nameFireworkRocket) {
+	if o := inv.offhand[0]; o.Count > 0 && (o.Name == nameArrow || o.Name == itemname.FireworkRocket) {
 		return o, -1, true
 	}
 	for i := range inv.main {
@@ -155,7 +158,7 @@ func (p *Player) shootCrossbow(held ItemStack) {
 	loaded := crossbowCharged(held)
 	n := int(loaded.Count)
 	look := p.entity.Rotation().Direction()
-	firework := loaded.Name == nameFireworkRocket
+	firework := loaded.Name == itemname.FireworkRocket
 	for i := range n {
 		dir := look
 		if n != 1 {
@@ -171,7 +174,7 @@ func (p *Player) shootCrossbow(held ItemStack) {
 			return
 		}
 	}
-	playSound(r, p.eyeBlock(), soundEvent{name: packet.SoundEventCrossbowShoot, pos: p.AttachPos(AttachWeapon), extra: -1, entity: "minecraft:player"}, nil)
+	playSound(r, p.eyeBlock(), soundEvent{name: packet.SoundEventCrossbowShoot, pos: p.AttachPos(AttachWeapon), extra: -1, entity: entityname.Player}, nil)
 	p.unloadCrossbow()
 	if !p.creative() {
 		wear := int32(crossbowWearArrow)

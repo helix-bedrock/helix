@@ -8,6 +8,8 @@ import (
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
+
+	"github.com/helix-bedrock/helix-data/itemname"
 )
 
 // The player's side of farming (the rules are in package farm): hoes tilling, bone meal and
@@ -17,8 +19,6 @@ const (
 	tagHoe = "minecraft:is_hoe"
 	// tagShovel marks shovels, which still use the block clicked while sneaking.
 	tagShovel = "minecraft:is_shovel"
-	// nameBoneMeal is the bone meal item.
-	nameBoneMeal = "minecraft:bone_meal"
 	// hoeWear is the damage a hoe takes from tilling (on_tool_used's hurtAndBreak).
 	hoeWear = 1
 	// trampleDrop is how far below the feet the farmland walked on is looked for: Helix's
@@ -71,7 +71,7 @@ func (p *Player) tillWithHoe(r *world.Region, u *BlockUse) bool {
 // on something that takes it, grown or not.
 func (p *Player) useBoneMeal(r *world.Region, clicked cube.Pos, click mgl32.Vec3, held ItemStack) bool {
 	f := p.s.farm
-	if f == nil || held.Name != nameBoneMeal {
+	if f == nil || held.Name != itemname.BoneMeal {
 		return false
 	}
 	if !p.s.fertilizeAllowed(r, p, clicked) {
@@ -118,7 +118,7 @@ func (p *Player) pickBerries(r *world.Region, u *BlockUse) bool {
 		return false
 	}
 	bush, grown := f.BerryBush(u.Block)
-	if !bush || u.Item.Name == nameBoneMeal && !grown {
+	if !bush || u.Item.Name == itemname.BoneMeal && !grown {
 		return false
 	}
 	return f.PickBerries(r, u.Pos, func(block uint32) {
@@ -225,7 +225,7 @@ const (
 // composter spawns it (0.15 to 0.85 into the block on each axis, picked up after 10 ticks,
 // as a block's drop).
 func (s *Host) dropComposterBoneMeal(r *world.Region, pos cube.Pos) {
-	d := NewBlockDrop(pos, ItemStack{Name: nameBoneMeal, Count: 1})
+	d := NewBlockDrop(pos, ItemStack{Name: itemname.BoneMeal, Count: 1})
 	s.spawnItemFor(r, d.Stack, d.Pos, d.Velocity, d.PickupDelay, 0)
 }
 
@@ -238,7 +238,7 @@ func (s *Host) composterDrops(r *world.Region, pos cube.Pos, items []ItemStack) 
 	}
 	if b, ok := r.Block(pos, 0); ok {
 		if lvl, ok := f.ComposterLevel(b); ok && lvl == composterFull {
-			items = append(items, ItemStack{Name: nameBoneMeal, Count: 1})
+			items = append(items, ItemStack{Name: itemname.BoneMeal, Count: 1})
 		}
 	}
 	return items

@@ -10,6 +10,11 @@ import (
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/nbtkey"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+
+	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // Cauldrons as BDS 1.26.60 runs them: the cauldron's use, its level setter, its level event, the dye mix
@@ -20,9 +25,6 @@ import (
 // colour mixed into water. Every click on a cauldron with something in hand is taken, as BDS's
 // use returns true on every path.
 const (
-	nameCauldron      = "minecraft:cauldron"
-	cauldronLevelKey  = "fill_level"
-	cauldronLiquidKey = "cauldron_liquid"
 	// The tags BDS saves a cauldron with.
 	cauldronPotionTag = "PotionId"
 	cauldronTypeTag   = "PotionType"
@@ -45,13 +47,9 @@ const (
 	// customColorTag is the item tag a dyed armour piece keeps its colour in.
 	customColorTag = "customColor"
 
-	nameLavaBucket       = "minecraft:lava_bucket"
-	nameUndyedShulkerBox = "minecraft:undyed_shulker_box"
-	nameWolfArmor        = "minecraft:wolf_armor"
-	nameLeatherHorse     = "minecraft:leather_horse_armor"
-	tagArmor             = "minecraft:is_armor"
-	tagHorseArmor        = "minecraft:horse_armor"
-	tagLeatherTier       = "minecraft:leather_tier"
+	tagArmor       = "minecraft:is_armor"
+	tagHorseArmor  = "minecraft:horse_armor"
+	tagLeatherTier = "minecraft:leather_tier"
 
 	// Game events a cauldron posts (BDS's GameEventRegistry fluid_pickup and fluid_place).
 	gameEventFluidPickup int32 = 29
@@ -73,7 +71,7 @@ var cauldronDyeColours = [16]uint32{
 }
 
 // potionItems are the potion items by the potion type a cauldron saves.
-var potionItemsByType = [...]string{namePotion, nameSplashPotion, nameLingeringPotion}
+var potionItemsByType = [...]string{itemname.Potion, nameSplashPotion, nameLingeringPotion}
 
 // Cauldron is a cauldron's block entity.
 type Cauldron struct {
@@ -113,7 +111,7 @@ func (c *Cauldron) BindBlockEntity(h world.ChunkHandle) { c.chunk = h }
 
 // KeepBlockEntity keeps the potion and the colour while the level changes.
 func (c *Cauldron) KeepBlockEntity(block uint32) bool {
-	return c.s.reg.Blocks.Name(block) == nameCauldron
+	return c.s.reg.Blocks.Name(block) == blockname.Cauldron
 }
 
 // SaveData is what BDS saves of a cauldron: the potion, its type and the colour when dyed.
@@ -197,8 +195,8 @@ func cauldronAt(r *world.Region, pos cube.Pos) (*Cauldron, bool) {
 // cauldronState is the cauldron's level and liquid.
 func (s *Host) cauldronState(block uint32) (int32, string) {
 	states := s.reg.Blocks.States(block)
-	level, _ := states[cauldronLevelKey].(int32)
-	liquid, _ := states[cauldronLiquidKey].(string)
+	level, _ := states[statename.FillLevel].(int32)
+	liquid, _ := states[statename.CauldronLiquid].(string)
 	return level, liquid
 }
 
@@ -206,7 +204,7 @@ func (s *Host) cauldronState(block uint32) (int32, string) {
 // neighbours told; an empty cauldron loses its potion.
 func (s *Host) setCauldronLevel(r *world.Region, pos cube.Pos, c *Cauldron, level int32, liquid string) {
 	level = min(max(level, 0), cauldronFull)
-	id, ok := s.reg.Blocks.StateID(nameCauldron, map[string]any{cauldronLevelKey: level, cauldronLiquidKey: liquid})
+	id, ok := s.reg.Blocks.StateID(blockname.Cauldron, map[string]any{statename.FillLevel: level, statename.CauldronLiquid: liquid})
 	if ok && r.SetBlock(pos, 0, id) {
 		r.UpdateNeighbours(pos)
 	}
@@ -259,15 +257,15 @@ func (p *Player) useCauldron(r *world.Region, u *BlockUse) bool {
 	cu.potion = level != 0 && c.potion >= 0
 	cu.water = level != 0 && liquid == cauldronWater && !cu.potion
 	switch held.Name {
-	case nameWaterBucket:
+	case itemname.WaterBucket:
 		cu.pour(cauldronWater, packet.LevelEventCauldronFillWater)
-	case nameLavaBucket:
+	case itemname.LavaBucket:
 		cu.pour(cauldronLava, packet.LevelEventCauldronFillLava)
-	case namePowderSnowBucket:
+	case itemname.PowderSnowBucket:
 		cu.pour(cauldronPowderSnow, packet.LevelEventCauldronFillPowderSnow)
-	case emptyBucket:
+	case itemname.Bucket:
 		cu.fillBucket()
-	case nameGlassBottle:
+	case itemname.GlassBottle:
 		if level >= cauldronBottle {
 			cu.fillBottle()
 		} else {
@@ -275,7 +273,7 @@ func (p *Player) useCauldron(r *world.Region, u *BlockUse) bool {
 		}
 	case nameArrow:
 		cu.tipArrows()
-	case namePotion, nameSplashPotion, nameLingeringPotion:
+	case itemname.Potion, nameSplashPotion, nameLingeringPotion:
 		cu.pourPotion()
 	default:
 		cu.dip()
@@ -337,7 +335,7 @@ func (cu *cauldronUse) matches(liquid string) bool {
 // or a potion empties it and the bucket is still poured.
 func (cu *cauldronUse) pour(liquid string, event int32) {
 	s := cu.p.s
-	empty := ItemStack{Name: emptyBucket, Count: 1}
+	empty := ItemStack{Name: itemname.Bucket, Count: 1}
 	switch {
 	case cu.matches(liquid) || cu.level == 0:
 		cu.give(empty, 1)
@@ -362,11 +360,11 @@ func (cu *cauldronUse) fillBucket() {
 	var event int32
 	switch cu.liquid {
 	case cauldronWater:
-		item, event = nameWaterBucket, packet.LevelEventCauldronTakeWater
+		item, event = itemname.WaterBucket, packet.LevelEventCauldronTakeWater
 	case cauldronLava:
-		item, event = nameLavaBucket, packet.LevelEventCauldronTakeLava
+		item, event = itemname.LavaBucket, packet.LevelEventCauldronTakeLava
 	case cauldronPowderSnow:
-		item, event = namePowderSnowBucket, packet.LevelEventCauldronTakePowderSnow
+		item, event = itemname.PowderSnowBucket, packet.LevelEventCauldronTakePowderSnow
 	default:
 		return
 	}
@@ -383,10 +381,10 @@ func (cu *cauldronUse) fillBottle() {
 	s := cu.p.s
 	switch {
 	case cu.water:
-		cu.give(ItemStack{Name: namePotion, Meta: potionWater, Count: 1}, 1)
+		cu.give(ItemStack{Name: itemname.Potion, Meta: potionWater, Count: 1}, 1)
 		s.cauldronEvent(cu.r, cu.pos, cu.c, packet.LevelEventCauldronTakeWater)
 	case cu.potion:
-		name := namePotion
+		name := itemname.Potion
 		if t := int(cu.c.potionType); t >= 0 && t < len(potionItemsByType) {
 			name = potionItemsByType[t]
 		}
@@ -430,7 +428,7 @@ func (cu *cauldronUse) tipArrows() {
 // potions do nothing.
 func (cu *cauldronUse) pourPotion() {
 	s := cu.p.s
-	bottle := ItemStack{Name: nameGlassBottle, Count: 1}
+	bottle := ItemStack{Name: itemname.GlassBottle, Count: 1}
 	id := int32(cu.held.Meta)
 	if id <= lastPlainPotion {
 		if id != potionWater {
@@ -486,14 +484,14 @@ func (cu *cauldronUse) dip() {
 	switch {
 	case cu.p.s.cauldronDyeable(held.Name):
 		cu.dyeArmour()
-	case isShulkerBox(held.Name) && held.Name != nameUndyedShulkerBox && !cu.c.dyed:
+	case isShulkerBox(held.Name) && held.Name != blockname.UndyedShulkerBox && !cu.c.dyed:
 		cu.washShulker()
 	default:
 		if dye, ok := cu.p.s.banners().Dyes[held.Name]; ok {
 			cu.addDye(dye)
 			return
 		}
-		if held.Name == bannerItem {
+		if held.Name == itemname.Banner {
 			cu.washBanner()
 		}
 	}
@@ -502,7 +500,7 @@ func (cu *cauldronUse) dip() {
 // cauldronDyeable is an item a cauldron dyes and washes: humanoid armour, horse armour and
 // wolf armour.
 func (s *Host) cauldronDyeable(name string) bool {
-	if name == nameWolfArmor {
+	if name == itemname.WolfArmor {
 		return true
 	}
 	t, ok := s.reg.Items.ByName(name)
@@ -531,7 +529,7 @@ func (s *Host) keepsColour(it ItemStack) bool {
 	if _, ok := it.Tag[customColorTag]; !ok {
 		return false
 	}
-	if it.Name == nameWolfArmor || it.Name == nameLeatherHorse {
+	if it.Name == itemname.WolfArmor || it.Name == itemname.LeatherHorseArmor {
 		return true
 	}
 	t, ok := s.reg.Items.ByName(it.Name)
@@ -574,12 +572,12 @@ func (cu *cauldronUse) dyeArmour() {
 func (cu *cauldronUse) washShulker() {
 	s := cu.p.s
 	blocks := s.reg.Blocks
-	id, ok := blocks.Block(nameUndyedShulkerBox)
+	id, ok := blocks.Block(blockname.UndyedShulkerBox)
 	if !ok {
 		return
 	}
-	box := ItemStack{Name: nameUndyedShulkerBox, Count: 1, Tag: cu.held.Tag}
-	box.Block = map[string]any{nbtkey.BlockName: nameUndyedShulkerBox, nbtkey.States: blocks.States(id), nbtkey.Version: blocks.Version(id)}
+	box := ItemStack{Name: blockname.UndyedShulkerBox, Count: 1, Tag: cu.held.Tag}
+	box.Block = map[string]any{nbtkey.BlockName: blockname.UndyedShulkerBox, nbtkey.States: blocks.States(id), nbtkey.Version: blocks.Version(id)}
 	cu.setHeld(box)
 	s.setCauldronLevel(cu.r, cu.pos, cu.c, cu.level-1, cauldronWater)
 	cu.post(gameEventFluidPickup)

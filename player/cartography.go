@@ -8,6 +8,10 @@ import (
 	"github.com/helix-bedrock/helix/crafting"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+
+	"github.com/helix-bedrock/helix-data/itemname"
 )
 
 // The cartography table and BDS 1.26.60's map recipes: MapExtendingRecipe (assemble,
@@ -15,15 +19,10 @@ import (
 // MapUpgradingRecipe, each with a crafting table and a cartography table UUID (locking only at
 // the cartography table). The research note is private.
 const (
-	cartographyBlock   = "minecraft:cartography_table"
 	cartographyRecipes = "cartography_table"
 	// The table's slots of the UI container: the map and what is added to it.
 	cartographyInputSlot      = 12
 	cartographyAdditionalSlot = 13
-
-	itemPaper     = "minecraft:paper"
-	itemCompass   = "minecraft:compass"
-	itemGlassPane = "minecraft:glass_pane"
 
 	// mapExtendPaper is the paper a crafting table's map extending takes, around the map in
 	// the middle slot.
@@ -74,7 +73,7 @@ func mapInputs(items []ItemStack) (m ItemStack, at int, rest []ItemStack, ok boo
 	for i, s := range items {
 		switch {
 		case s.Empty():
-		case s.Name == itemFilledMapName:
+		case s.Name == itemname.FilledMap:
 			if at >= 0 {
 				return ItemStack{}, -1, nil, false
 			}
@@ -108,7 +107,7 @@ func mapResult(m ItemStack) ItemStack {
 // table) becomes its parent map, centred on it the first time.
 func (p *Player) mapExtend(items []ItemStack, cartography bool) (ItemStack, uint8) {
 	m, at, rest, ok := mapInputs(items)
-	n, paper := onlyOf(rest, itemPaper)
+	n, paper := onlyOf(rest, itemname.Paper)
 	want := mapExtendPaper
 	if cartography {
 		want = 1
@@ -139,7 +138,7 @@ func (p *Player) mapExtend(items []ItemStack, cartography bool) (ItemStack, uint
 // mapClone is map cloning: a map and empty maps make that many more of the map.
 func (p *Player) mapClone(items []ItemStack) (ItemStack, uint8) {
 	m, _, rest, ok := mapInputs(items)
-	n, empty := onlyOf(rest, itemEmptyMapName)
+	n, empty := onlyOf(rest, itemname.EmptyMap)
 	if !ok || !empty || n == 0 || p.s.mapByID(mapID(m)) == nil {
 		return ItemStack{}, protocol.ItemStackResponseStatusMismatchedRecipeForInputGridItems
 	}
@@ -151,7 +150,7 @@ func (p *Player) mapClone(items []ItemStack) (ItemStack, uint8) {
 // mapUpgrade is map upgrading: a map that is not locked, with a compass, shows players.
 func (p *Player) mapUpgrade(items []ItemStack) (ItemStack, uint8) {
 	m, _, rest, ok := mapInputs(items)
-	n, compass := onlyOf(rest, itemCompass)
+	n, compass := onlyOf(rest, itemname.Compass)
 	if !ok || !compass || n != 1 || mapFlag(m, mapTagPlayers) {
 		return ItemStack{}, protocol.ItemStackResponseStatusMismatchedRecipeForInputGridItems
 	}
@@ -172,7 +171,7 @@ func (p *Player) mapUpgrade(items []ItemStack) (ItemStack, uint8) {
 // under a new random ID, as BDS's assemble draws one.
 func (p *Player) mapLock(items []ItemStack) (ItemStack, uint8) {
 	m, _, rest, ok := mapInputs(items)
-	n, pane := onlyOf(rest, itemGlassPane)
+	n, pane := onlyOf(rest, blockname.GlassPane)
 	if !ok || !pane || n != 1 {
 		return ItemStack{}, protocol.ItemStackResponseStatusMismatchedRecipeForInputGridItems
 	}
@@ -251,7 +250,7 @@ func (p *Player) cartographyCraft(id uint32, times byte, name string) uint8 {
 	var r *crafting.Recipe
 	var made ItemStack
 	switch {
-	case add.item.Empty() && (in.item.Name == itemFilledMapName || in.item.Name == itemEmptyMapName):
+	case add.item.Empty() && (in.item.Name == itemname.FilledMap || in.item.Name == itemname.EmptyMap):
 		made = mapResult(in.item)
 	default:
 		var status uint8

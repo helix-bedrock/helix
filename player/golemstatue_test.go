@@ -5,6 +5,7 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 
+	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 )
@@ -23,7 +24,7 @@ func TestGolemStatue(t *testing.T) {
 	var o *Mob
 	onRegion(d, func(r *world.Region) {
 		r.SetBlock(at, 0, statue)
-		o, ok = p.s.SpawnMobEvent(d, typeCopperGolem, mgl32.Vec3{10.5, float32(y + 1), 8.5}, 0, "minecraft:from_player_default")
+		o, ok = p.s.SpawnMobEvent(d, entityname.CopperGolem, mgl32.Vec3{10.5, float32(y + 1), 8.5}, 0, "minecraft:from_player_default")
 	})
 	if !ok {
 		t.Skip("no copper golem")
@@ -59,7 +60,7 @@ func TestGolemStatue(t *testing.T) {
 	})
 	golems := func(r *world.Region) (count int) {
 		for _, e := range r.AppendEntities(nil) {
-			if m, ok := e.Owner().(*Mob); ok && !m.gone && m.m.Type() == typeCopperGolem {
+			if m, ok := e.Owner().(*Mob); ok && !m.gone && m.m.Type() == entityname.CopperGolem {
 				count++
 			}
 		}

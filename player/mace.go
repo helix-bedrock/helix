@@ -5,6 +5,10 @@ import (
 	"github.com/helix-bedrock/helix/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
+
+	"github.com/helix-bedrock/helix-data/entityname"
+
+	"github.com/helix-bedrock/helix-data/itemname"
 )
 
 // The mace, from BDS 1.26.60's MaceItem: its attack bonus,
@@ -17,7 +21,6 @@ import (
 
 // The mace's numbers.
 const (
-	nameMace = "minecraft:mace"
 	// maceSmashFall is the fall a smash needs; maceHeavyFall the fall above which the
 	// landing sound is the heavy one.
 	maceSmashFall = 1.5
@@ -56,7 +59,7 @@ func MaceBonus(fall float32) float32 {
 // within 2.5 blocks of the target's box is pushed away from it. Runs: the region.
 func (p *Player) maceSmash(r *world.Region, target *world.Entity) {
 	fall := p.FallDistance()
-	if p.inventory.Held().Name != nameMace || fall <= maceSmashFall || p.Moving(MoveGliding) || target == nil {
+	if p.inventory.Held().Name != itemname.Mace || fall <= maceSmashFall || p.Moving(MoveGliding) || target == nil {
 		return
 	}
 	v := p.Velocity()
@@ -82,7 +85,7 @@ func (p *Player) showSmash(r *world.Region, target *world.Entity, fall float32) 
 			sound = packet.SoundEventMaceHeavySmashGround
 		}
 	}
-	playSound(r, p.eyeBlock(), soundEvent{name: sound, pos: p.entity.Position(), extra: -1, entity: "minecraft:player"}, nil)
+	playSound(r, p.eyeBlock(), soundEvent{name: sound, pos: p.entity.Position(), extra: -1, entity: entityname.Player}, nil)
 	if grounded || p.s.liquidAtFeet(r, feet) {
 		levelEvent(r, world.BlockAt(feet), feet, packet.LevelEventParticleSmashAttackGroundDust, 0)
 	}

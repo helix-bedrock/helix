@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/helix-bedrock/helix-data/data/files"
+	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/blockuse"
 	"github.com/helix-bedrock/helix/registry"
 	"github.com/helix-bedrock/helix/world"
@@ -299,7 +300,7 @@ func (s *Host) colourAt(r *world.Region, pos cube.Pos, state uint32) mapColour {
 	e := p.states[state]
 	switch {
 	case e.log:
-		if axis, _ := s.reg.Blocks.States(state)["pillar_axis"].(string); axis == "y" {
+		if axis, _ := s.reg.Blocks.States(state)[statename.PillarAxis].(string); axis == "y" {
 			return e.top
 		}
 		return e.side

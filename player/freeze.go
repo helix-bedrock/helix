@@ -5,6 +5,9 @@ import (
 
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/world/cube"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/itemname"
 )
 
 // Freezing in powder snow, as BDS 1.26.70 runs it: while any block the player's box touches
@@ -36,7 +39,7 @@ const (
 )
 
 // freezeImmuneWear is the armour that keeps a player from freezing.
-var freezeImmuneWear = [...]string{"minecraft:leather_helmet", "minecraft:leather_chestplate", "minecraft:leather_leggings", "minecraft:leather_boots"}
+var freezeImmuneWear = [...]string{itemname.LeatherHelmet, itemname.LeatherChestplate, itemname.LeatherLeggings, itemname.LeatherBoots}
 
 // freezeState is the player's freeze strength and what clients were last told.
 type freezeState struct {
@@ -140,7 +143,7 @@ func (p *Player) inPowderSnow() bool {
 	for x := minX; x <= maxX; x++ {
 		for y := minY; y <= maxY; y++ {
 			for z := minZ; z <= maxZ; z++ {
-				if b, ok := r.Block(cube.Pos{x, y, z}, 0); ok && blocks.Name(b) == namePowderSnow {
+				if b, ok := r.Block(cube.Pos{x, y, z}, 0); ok && blocks.Name(b) == blockname.PowderSnow {
 					return true
 				}
 			}

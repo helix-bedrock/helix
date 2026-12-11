@@ -4,6 +4,7 @@ import (
 	"maps"
 	"strings"
 
+	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
@@ -18,9 +19,7 @@ import (
 // a powered one swaps its whole row with the hotbar (shelfrow.go). Not built: the
 // comparator signal.
 const (
-	shelfSlots       = 3
-	stateShelfPower  = "powered_bit"
-	stateShelfFacing = "minecraft:cardinal_direction"
+	shelfSlots = 3
 	// The band of the front a click must land in, and the edges between the slots.
 	shelfLow, shelfHigh   = 0.25, 0.6875
 	shelfFirst, shelfLast = 0.3125, 0.6875
@@ -134,11 +133,11 @@ func (p *Player) useShelf(r *world.Region, u *BlockUse) bool {
 		return false
 	}
 	states := p.s.reg.Blocks.States(u.Block)
-	front, ok := cardinalFace(states[stateShelfFacing])
+	front, ok := cardinalFace(states[statename.CardinalDirection])
 	if !ok || cube.Face(u.Face) != front {
 		return false
 	}
-	if powered, _ := states[stateShelfPower].(uint8); powered != 0 {
+	if powered, _ := states[statename.PoweredBit].(uint8); powered != 0 {
 		return p.swapShelfRow(r, u.Pos, states)
 	}
 	slot, ok := shelfSlot(front, shelfClick(u))

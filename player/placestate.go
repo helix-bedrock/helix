@@ -9,6 +9,9 @@ import (
 	"github.com/helix-bedrock/helix/direction"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // The placement rules of BDS 1.26.60's getPlacementBlock: which rule and
@@ -20,13 +23,13 @@ var cardinalNames = direction.Names()
 
 // The value order BDS uses for the string states placement sets.
 var placeOrders = map[string][]string{
-	direction.CardinalState:      cardinalNames[:],
-	"minecraft:block_face":       {"down", "up", "north", "south", "west", "east"},
-	"minecraft:facing_direction": {"down", "up", "north", "south", "west", "east"},
-	"minecraft:vertical_half":    {"bottom", "top"},
-	"pillar_axis":                {"y", "x", "z"},
-	"attachment":                 {"standing", "hanging", "side", "multiple"},
-	"lever_direction":            {"down_east_west", "east", "west", "south", "north", "up_north_south", "up_east_west", "down_north_south"},
+	direction.CardinalState:            cardinalNames[:],
+	statename.BlockFace:                {"down", "up", "north", "south", "west", "east"},
+	statename.MinecraftFacingDirection: {"down", "up", "north", "south", "west", "east"},
+	statename.VerticalHalf:             {"bottom", "top"},
+	statename.PillarAxis:               {"y", "x", "z"},
+	statename.Attachment:               {"standing", "hanging", "side", "multiple"},
+	statename.LeverDirection:           {"down_east_west", "east", "west", "south", "north", "up_north_south", "up_east_west", "down_north_south"},
 }
 
 // Attachments of bells and grindstones.
@@ -117,16 +120,13 @@ func (s *placeState) top() int {
 	return 0
 }
 
-// bambooItem places a bamboo sapling where one may stand, else bamboo.
-const bambooItem = "minecraft:bamboo"
-
 // vanillaPlaceState is BDS's getPlacementBlock: a block behaviour's rule
 // first, else the block's rule and traits from BDS's table.
 func vanillaPlaceState(pl *Placement) (uint32, bool) {
 	p := pl.Player
 	blocks := p.s.reg.Blocks
 	name := blocks.Name(pl.Block)
-	if f, r := p.s.farm, p.entity.Region(); f != nil && r != nil && pl.Item.Name == bambooItem {
+	if f, r := p.s.farm, p.entity.Region(); f != nil && r != nil && pl.Item.Name == blockname.Bamboo {
 		if sapling, ok := f.BambooPlacement(r, pl.Pos); ok {
 			return sapling, true
 		}
@@ -137,13 +137,13 @@ func vanillaPlaceState(pl *Placement) (uint32, bool) {
 	if flowerBeds[name] {
 		return flowerBedState(pl)
 	}
-	if name == nameSeaPickle {
+	if name == blockname.SeaPickle {
 		return seaPickleState(pl)
 	}
 	if isCandleBlock(name) {
 		return candleState(pl)
 	}
-	if name == nameDripstone || name == nameIcicle {
+	if name == blockname.PointedDripstone || name == blockname.Icicle {
 		return dripstoneState(pl, name)
 	}
 	how, ok := p.s.game.placement[name]
@@ -169,11 +169,11 @@ func (s *placeState) trait(t data.PlacementTrait) {
 	case "cardinal":
 		s.set(direction.CardinalState, int(direction.FromSteps((s.yaw-t.Offset)/90+0.5)))
 	case "facing":
-		s.set("minecraft:facing_direction", int(s.lookFacing(direction.FromSteps((s.yaw-t.Offset)/90+0.5).Face(), true)))
+		s.set(statename.MinecraftFacingDirection, int(s.lookFacing(direction.FromSteps((s.yaw-t.Offset)/90+0.5).Face(), true)))
 	case "vertical_half":
-		s.set("minecraft:vertical_half", s.top())
+		s.set(statename.VerticalHalf, s.top())
 	case "block_face":
-		s.set("minecraft:block_face", int(s.pl.Face))
+		s.set(statename.BlockFace, int(s.pl.Face))
 	}
 }
 
@@ -184,71 +184,71 @@ func (s *placeState) rule(rule string) {
 	side, onSide := direction.Of(face)
 	switch rule {
 	case "stairs":
-		s.set("weirdo_direction", look.EastFirst())
-		s.set("upside_down_bit", s.top())
+		s.set(statename.WeirdoDirection, look.EastFirst())
+		s.set(statename.UpsideDownBit, s.top())
 	case "pillar":
-		s.set("pillar_axis", int(direction.AxisOf(face)))
+		s.set(statename.PillarAxis, int(direction.AxisOf(face)))
 	case "trapdoor":
-		s.set("direction", look.Opposite().EastFirst())
-		s.set("upside_down_bit", s.top())
+		s.set(statename.Direction, look.Opposite().EastFirst())
+		s.set(statename.UpsideDownBit, s.top())
 	case "glazed_terracotta":
-		s.set("facing_direction", int(look.Opposite().Face()))
+		s.set(statename.FacingDirection, int(look.Opposite().Face()))
 	case "skull":
 		// The skull item sets the face clicked: up stands it on the block, turned by its
 		// block entity; a side hangs it there.
-		s.set("facing_direction", int(face))
+		s.set(statename.FacingDirection, int(face))
 	case "face_facing":
-		s.set("facing_direction", int(face))
+		s.set(statename.FacingDirection, int(face))
 	case "leaves":
-		s.set("persistent_bit", 1)
+		s.set(statename.PersistentBit, 1)
 	case "look_facing":
-		s.set("facing_direction", int(s.lookFacing(look.Opposite().Face(), false)))
+		s.set(statename.FacingDirection, int(s.lookFacing(look.Opposite().Face(), false)))
 	case "piston":
-		s.set("facing_direction", int(s.lookFacing(direction.FromSteps((s.yaw-180)*4/360+0.5).Opposite().Face(), false)))
+		s.set(statename.FacingDirection, int(s.lookFacing(direction.FromSteps((s.yaw-180)*4/360+0.5).Opposite().Face(), false)))
 	case "yaw_direction":
-		s.set("direction", int(look))
+		s.set(statename.Direction, int(look))
 	case "yaw_direction_offset":
-		s.set("direction", int(look.Opposite()))
+		s.set(statename.Direction, int(look.Opposite()))
 	case "vault":
 		s.set(direction.CardinalState, int(look.Opposite()))
 	case "tripwire_hook":
 		if onSide {
-			s.set("direction", int(side))
+			s.set(statename.Direction, int(side))
 		}
 	case "cocoa":
 		// BDS treats the top and bottom as north.
 		if !onSide {
 			side = direction.North
 		}
-		s.set("direction", side.NorthFirst())
+		s.set(statename.Direction, side.NorthFirst())
 	case "hopper":
 		if face != cube.FaceDown {
-			s.set("facing_direction", int(face.Opposite()))
+			s.set(statename.FacingDirection, int(face.Opposite()))
 		}
 	case "vine":
 		if onSide {
-			s.set("vine_direction_bits", 1<<side.NorthFirst())
+			s.set(statename.VineDirectionBits, 1<<side.NorthFirst())
 		}
 	case "lever":
 		s.lever(face, look)
 	case "lantern":
-		s.set("hanging", b2i(s.pl.Player.s.attach.LanternHangs(s.r, s.pl.Pos, face)))
+		s.set(statename.Hanging, b2i(s.pl.Player.s.attach.LanternHangs(s.r, s.pl.Pos, face)))
 	case "torch":
-		s.states["torch_facing_direction"] = attach.TorchState(s.pl.Player.s.attach.TorchFace(s.r, s.pl.Pos, face))
+		s.states[statename.TorchFacingDirection] = attach.TorchState(s.pl.Player.s.attach.TorchFace(s.r, s.pl.Pos, face))
 	case "ladder":
 		if f, ok := s.pl.Player.s.attach.LadderFace(s.r, s.pl.Pos, face); ok {
-			s.set("facing_direction", int(f))
+			s.set(statename.FacingDirection, int(f))
 		}
 	case "end_rod":
 		s.endRod(face)
 	case "pending":
-		if s.name == crafterBlock {
+		if s.name == blockname.Crafter {
 			s.crafter()
 		}
-		if s.name == lecternBlock {
+		if s.name == blockname.Lectern {
 			s.set(direction.CardinalState, int(look.Opposite()))
 		}
-	case "bell", "grindstone":
+	case "bell", "blockname.Grindstone":
 		s.attached(face, look, rule == "bell")
 	}
 }
@@ -268,16 +268,16 @@ func (s *placeState) lever(face cube.Face, look direction.Cardinal) {
 	odd := !look.FacesZ()
 	switch {
 	case face == cube.FaceDown && odd:
-		s.set("lever_direction", leverDownNorthSouth)
+		s.set(statename.LeverDirection, leverDownNorthSouth)
 	case face == cube.FaceDown:
-		s.set("lever_direction", leverDownEastWest)
+		s.set(statename.LeverDirection, leverDownEastWest)
 	case face == cube.FaceUp && odd:
-		s.set("lever_direction", leverUpEastWest)
+		s.set(statename.LeverDirection, leverUpEastWest)
 	case face == cube.FaceUp:
-		s.set("lever_direction", leverUpNorthSouth)
+		s.set(statename.LeverDirection, leverUpNorthSouth)
 	case onSide:
 		// The sides come after down_east_west in the east-first numbering.
-		s.set("lever_direction", side.EastFirst()+1)
+		s.set(statename.LeverDirection, side.EastFirst()+1)
 	}
 }
 
@@ -286,10 +286,10 @@ func (s *placeState) lever(face cube.Face, look direction.Cardinal) {
 func (s *placeState) endRod(face cube.Face) {
 	behind, ok := s.r.Block(s.pl.Pos.Side(face.Opposite()), 0)
 	blocks := s.pl.Player.s.reg.Blocks
-	if ok && blocks.Name(behind) == s.name && s.get(blocks.States(behind), "facing_direction") == int(face) {
+	if ok && blocks.Name(behind) == s.name && s.get(blocks.States(behind), statename.FacingDirection) == int(face) {
 		face = face.Opposite()
 	}
-	s.set("facing_direction", int(face))
+	s.set(statename.FacingDirection, int(face))
 }
 
 // holds reports whether side of the block at pos holds what is attached to it.
@@ -298,25 +298,25 @@ func (s *placeState) holds(pos cube.Pos, side cube.Face) bool {
 	return ok && s.pl.Player.s.attach.Supports(b, side)
 }
 
-// attached is BDS's bell and grindstone: standing on a floor, hanging
+// attached is BDS's bell and blockname.Grindstone: standing on a floor, hanging
 // from a ceiling (both turned by the player's yaw) or on a side; a bell
 // between two blocks is "multiple".
 func (s *placeState) attached(face cube.Face, look direction.Cardinal, bell bool) {
 	switch face {
 	case cube.FaceDown:
-		s.set("attachment", attachHanging)
-		s.set("direction", int(look.Opposite()))
+		s.set(statename.Attachment, attachHanging)
+		s.set(statename.Direction, int(look.Opposite()))
 	case cube.FaceUp:
-		s.set("attachment", attachStanding)
-		s.set("direction", int(look.Opposite()))
+		s.set(statename.Attachment, attachStanding)
+		s.set(statename.Direction, int(look.Opposite()))
 	default:
 		a := attachSide
 		if bell && s.holds(s.pl.Pos.Side(face), face.Opposite()) {
 			a = attachMultiple
 		}
-		s.set("attachment", a)
+		s.set(statename.Attachment, a)
 		side, _ := direction.Of(face)
-		s.set("direction", int(side))
+		s.set(statename.Direction, int(side))
 	}
 }
 

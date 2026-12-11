@@ -4,6 +4,8 @@ import (
 	"testing"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix/frostedice"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
@@ -17,8 +19,8 @@ func TestFrostWalkFreezes(t *testing.T) {
 	p, d, y := cartWorld(t, "minecraft:stone", nil)
 	blocks := p.s.reg.Blocks
 	ice, ok := blocks.Block(nameFrostedIce)
-	water, ok2 := blocks.Block(nameWater)
-	flowing, ok3 := blocks.StateID(nameWater, map[string]any{"liquid_depth": int32(3)})
+	water, ok2 := blocks.Block(blockname.Water)
+	flowing, ok3 := blocks.StateID(blockname.Water, map[string]any{"liquid_depth": int32(3)})
 	stone, ok4 := blocks.Block("minecraft:stone")
 	if !ok || !ok2 || !ok3 || !ok4 {
 		t.Skip("no frosted ice or water")
@@ -85,7 +87,7 @@ func TestFrostedIceMelts(t *testing.T) {
 	p, d, y := cartWorld(t, "minecraft:stone", nil)
 	blocks := p.s.reg.Blocks
 	ice, ok := blocks.Block(nameFrostedIce)
-	water, ok2 := blocks.Block(nameWater)
+	water, ok2 := blocks.Block(blockname.Water)
 	if !ok || !ok2 {
 		t.Skip("no frosted ice or water")
 	}
@@ -125,7 +127,7 @@ func TestFrostedIceTicks(t *testing.T) {
 	p, d, y := cartWorld(t, "minecraft:stone", nil)
 	blocks := p.s.reg.Blocks
 	ice, ok := blocks.StateID(nameFrostedIce, map[string]any{"age": int32(3)})
-	water, ok2 := blocks.Block(nameWater)
+	water, ok2 := blocks.Block(blockname.Water)
 	if !ok || !ok2 {
 		t.Skip("no frosted ice or water")
 	}
@@ -179,7 +181,7 @@ func TestFrostWalkSkipsSpectator(t *testing.T) {
 // that blocks motion, air over air, air with Silk Touch (but water when the Silk Touch is
 // on an enchanted book), and air in creative.
 func TestIceMinedLeavesWater(t *testing.T) {
-	for _, name := range []string{nameFrostedIce, nameIce} {
+	for _, name := range []string{nameFrostedIce, blockname.Ice} {
 		t.Run(name, func(t *testing.T) { testIceMinedLeavesWater(t, name) })
 	}
 }
@@ -188,13 +190,13 @@ func testIceMinedLeavesWater(t *testing.T, name string) {
 	p, d, y := cartWorld(t, "minecraft:stone", nil)
 	blocks := p.s.reg.Blocks
 	ice, ok := blocks.Block(name)
-	water, ok2 := blocks.Block(nameWater)
+	water, ok2 := blocks.Block(blockname.Water)
 	if !ok || !ok2 {
 		t.Skip("no ice or water")
 	}
 	onStone, overAir := cube.Pos{10, y + 1, 4}, cube.Pos{10, y + 3, 6}
 	silk := stack("minecraft:diamond_pickaxe", 0, EnchantLevel{ID: enchantSilkTouch, Level: 1})
-	book := stack(nameEnchBook, 0, EnchantLevel{ID: enchantSilkTouch, Level: 1})
+	book := stack(itemname.EnchantedBook, 0, EnchantLevel{ID: enchantSilkTouch, Level: 1})
 	for _, c := range []struct {
 		name     string
 		pos      cube.Pos

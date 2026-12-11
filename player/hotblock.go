@@ -9,13 +9,14 @@ import (
 	"github.com/helix-bedrock/helix/mob"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
+
+	"github.com/helix-bedrock/helix-data/blockname"
 )
 
 // DamageMagma is BDS's ActorDamageCause for standing on a magma block.
 const DamageMagma DamageCause = 22
 
 const (
-	nameMagma = "minecraft:magma"
 	// hotProbe is how far under the box's bottom BDS centres its search for hurting blocks
 	// and looks for the block stood on.
 	hotProbe = 0.2
@@ -46,10 +47,10 @@ func (s *Host) hotBlockStep(r *world.Region, l hotStander, lo, hi mgl32.Vec3) (o
 		return false
 	}
 	b, ok := r.Block(l.standingOn(r), 0)
-	if !ok || s.reg.Blocks.Name(b) != nameMagma || l.magmaSafe() {
+	if !ok || s.reg.Blocks.Name(b) != blockname.Magma || l.magmaSafe() {
 		return false
 	}
-	l.TakeDamage(magmaDamage, DamageSource{Cause: DamageMagma, Block: nameMagma})
+	l.TakeDamage(magmaDamage, DamageSource{Cause: DamageMagma, Block: blockname.Magma})
 	return true
 }
 

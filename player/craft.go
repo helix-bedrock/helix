@@ -17,8 +17,6 @@ const (
 	largeGridStart = 32
 	largeGridSize  = 9
 	largeGridWidth = 3
-	// craftingTable is the block that opens the large grid.
-	craftingTable = "minecraft:crafting_table"
 	// craftingTableRecipes is the block tag of the recipes the grids make.
 	craftingTableRecipes = "crafting_table"
 )

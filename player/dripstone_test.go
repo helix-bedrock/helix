@@ -3,6 +3,7 @@ package player
 import (
 	"testing"
 
+	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 )
@@ -17,14 +18,14 @@ func TestStalagmiteTip(t *testing.T) {
 		thickness string
 		want      bool
 	}{
-		{nameDripstone, 0, "tip", true},
-		{nameIcicle, 0, "tip", true},
-		{nameIcicle, 1, "tip", false},
-		{nameIcicle, 0, "frustum", false},
-		{nameDripstone, 0, "base", false},
+		{blockname.PointedDripstone, 0, "tip", true},
+		{blockname.Icicle, 0, "tip", true},
+		{blockname.Icicle, 1, "tip", false},
+		{blockname.Icicle, 0, "frustum", false},
+		{blockname.PointedDripstone, 0, "base", false},
 	} {
 		states := map[string]any{"hanging": c.hanging, "dripstone_thickness": c.thickness}
-		if c.name == nameIcicle {
+		if c.name == blockname.Icicle {
 			states["attached_bit"] = uint8(0)
 		}
 		b, ok := s.reg.Blocks.StateID(c.name, states)
@@ -43,7 +44,7 @@ func TestStalagmiteTip(t *testing.T) {
 func TestDripstonePlacement(t *testing.T) {
 	p, d, y := cartWorld(t, "minecraft:stone", nil)
 	blocks := p.s.reg.Blocks
-	item, ok := blocks.Block(nameDripstone)
+	item, ok := blocks.Block(blockname.PointedDripstone)
 	if !ok {
 		t.Skip("no pointed dripstone")
 	}
@@ -72,14 +73,14 @@ func TestDripstonePlacement(t *testing.T) {
 			}
 			if c.tipAbove {
 				setNamed(t, p, r, c.pos.Side(cube.FaceUp).Side(cube.FaceUp), "minecraft:stone", nil)
-				setNamed(t, p, r, c.pos.Side(cube.FaceUp), nameDripstone,
+				setNamed(t, p, r, c.pos.Side(cube.FaceUp), blockname.PointedDripstone,
 					map[string]any{"hanging": uint8(1), "dripstone_thickness": "tip"})
 			}
 			p.move.flags = 0
 			if c.sneak {
 				p.move.flags = 1 << MoveSneaking
 			}
-			got, _ = dripstoneState(&Placement{Player: p, Face: c.face, Pos: c.pos, Block: item}, nameDripstone)
+			got, _ = dripstoneState(&Placement{Player: p, Face: c.face, Pos: c.pos, Block: item}, blockname.PointedDripstone)
 		})
 		states := blocks.States(got)
 		if h, _ := states["hanging"].(uint8); h != c.hanging || states["dripstone_thickness"] != c.thickness {

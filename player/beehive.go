@@ -15,6 +15,11 @@ import (
 	"github.com/helix-bedrock/world/chunk"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/nbtkey"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+
+	"github.com/helix-bedrock/helix-data/entityname"
+	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // Beehives and bee nests, matching BDS 1.26.60: the block entity (bees inside, their tick,
@@ -24,9 +29,6 @@ import (
 
 // BDS's names and numbers for a hive.
 const (
-	nameBeehive = "minecraft:beehive"
-	nameBeeNest = "minecraft:bee_nest"
-	beeID       = "minecraft:bee"
 	// hiveMaxBees is how many bees fit in one hive.
 	hiveMaxBees = 3
 	// hiveStayNectar and hiveStay are how long a bee stays in, with and without nectar.
@@ -47,8 +49,6 @@ const (
 	hiveHoneyMax = 5
 	// hiveHoneyBonusOdds is the 1 in n chance a delivery adds a second level.
 	hiveHoneyBonusOdds = 100
-	stateHoneyLevel    = "honey_level"
-	stateDirection     = "direction"
 	// The saved fields.
 	hiveOccupantsTag = "Occupants"
 	hiveSpawnTag     = "ShouldSpawnBees"
@@ -85,7 +85,7 @@ var hiveExitFaces = [...]int{faceSouth, faceWest, faceNorth, faceEast}
 var hiveEvictFaces = [...]int{faceNorth, faceEast, faceSouth, faceWest, faceUp, faceDown}
 
 // isHiveName reports a beehive or bee nest.
-func isHiveName(name string) bool { return name == nameBeehive || name == nameBeeNest }
+func isHiveName(name string) bool { return name == blockname.Beehive || name == blockname.BeeNest }
 
 // hiveOccupant is one bee inside a hive: its type, its saved actor (empty for a bee the nest
 // made) and how long it stays.
@@ -196,7 +196,7 @@ func (h *Beehive) TickBlockEntity(r *world.Region, pos cube.Pos) {
 		// BDS also checks a level setting here that was not identified.
 		if on, ok := h.s.GameRule("domobspawning"); !ok || on {
 			for range rand.IntN(2) + 2 { //nolint:gosec // gameplay randomness
-				h.bees = append(h.bees, hiveOccupant{id: beeID, ticks: hiveSpawnStay})
+				h.bees = append(h.bees, hiveOccupant{id: entityname.Bee, ticks: hiveSpawnStay})
 			}
 		}
 		h.spawnBees = false
@@ -234,7 +234,7 @@ func (h *Beehive) tickOccupant(r *world.Region, pos cube.Pos, b *hiveOccupant) b
 	}
 	face := faceSouth
 	if blk, ok := r.Block(pos, 0); ok {
-		if d, isInt := h.s.reg.Blocks.States(blk)[stateDirection].(int32); isInt && d >= 0 && int(d) < len(hiveExitFaces) {
+		if d, isInt := h.s.reg.Blocks.States(blk)[statename.Direction].(int32); isInt && d >= 0 && int(d) < len(hiveExitFaces) {
 			face = hiveExitFaces[d]
 		}
 	}
@@ -314,7 +314,7 @@ func actorType(id string) string {
 		id = id[:i]
 	}
 	if id == "" {
-		return beeID
+		return entityname.Bee
 	}
 	return id
 }
@@ -410,7 +410,7 @@ func (s *Host) deliverNectar(r *world.Region, pos cube.Pos) {
 	if !ok {
 		return
 	}
-	level, _ := s.reg.Blocks.States(b)[stateHoneyLevel].(int32)
+	level, _ := s.reg.Blocks.States(b)[statename.HoneyLevel].(int32)
 	if level >= hiveHoneyMax {
 		return
 	}
@@ -427,7 +427,7 @@ func (s *Host) setHoneyLevel(r *world.Region, pos cube.Pos, level int32) {
 	if !ok {
 		return
 	}
-	if now := s.withState(b, stateHoneyLevel, max(level, 0)); now != b && r.SetBlock(pos, 0, now) {
+	if now := s.withState(b, statename.HoneyLevel, max(level, 0)); now != b && r.SetBlock(pos, 0, now) {
 		r.UpdateNeighbours(pos)
 	}
 }

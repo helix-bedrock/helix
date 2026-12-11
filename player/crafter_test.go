@@ -3,6 +3,8 @@ package player
 import (
 	"testing"
 
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 )
@@ -15,7 +17,7 @@ func crafterAt(t *testing.T, p *Player, d *world.Dimension) (*Chest, *Chest, cub
 		y := surface(r, p.s.reg.Blocks.Air(), 3, 3)
 		at = cube.Pos{3, y + 1, 3}
 		setNamed(t, p, r, cube.Pos{3, y, 3}, "minecraft:chest", nil)
-		setNamed(t, p, r, at, crafterBlock, map[string]any{stateOrientation: "down_east"})
+		setNamed(t, p, r, at, blockname.Crafter, map[string]any{statename.Orientation: "down_east"})
 	})
 	var c, chest *Chest
 	waitRegion(t, d, func(r *world.Region) bool {
@@ -45,13 +47,13 @@ func TestCrafterMakesRecipeIntoChest(t *testing.T) {
 			t.Errorf("chest holds %+v", got)
 		}
 		block, _ = r.Block(at, 0)
-		if v, _ := p.s.reg.Blocks.States(block)[stateCrafting].(uint8); v != 1 || c.crafting != p.s.redstone.Get().Crafter.ShowTicks {
+		if v, _ := p.s.reg.Blocks.States(block)[statename.Crafting].(uint8); v != 1 || c.crafting != p.s.redstone.Get().Crafter.ShowTicks {
 			t.Errorf("crafting state %d, timer %d", v, c.crafting)
 		}
 	})
 	waitRegion(t, d, func(r *world.Region) bool {
 		block, _ := r.Block(at, 0)
-		v, _ := p.s.reg.Blocks.States(block)[stateCrafting].(uint8)
+		v, _ := p.s.reg.Blocks.States(block)[statename.Crafting].(uint8)
 		return v == 0 && c.crafting == 0
 	})
 }

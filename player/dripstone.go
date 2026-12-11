@@ -9,6 +9,9 @@ import (
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // Pointed dripstone hurting and breaking, as BDS 1.26.60 does it. When it is time to fall the
@@ -21,11 +24,6 @@ import (
 // jump boost))). A thrown trident faster than 0.6 breaks pointed dripstone it hits when
 // projectilescanbreakblocks is on (its onProjectileHit).
 const (
-	nameDripstone = "minecraft:pointed_dripstone"
-	// nameIcicle shares dripstone's placement, support, falling and trident break
-	// (matches BDS 1.26.70), with attached_bit on its root piece.
-	nameIcicle = "minecraft:icicle"
-
 	causeStalactite DamageCause = 28
 	causeStalagmite DamageCause = 29
 
@@ -106,12 +104,12 @@ func (f *FallingBlock) shatter(r *world.Region, pos cube.Pos) {
 // isStalagmiteTip reports whether block is the tip of a standing pointed dripstone or
 // icicle: landing on either hurts the same way, matching BDS 1.26.70.
 func (s *Host) isStalagmiteTip(block uint32) bool {
-	if n := s.reg.Blocks.Name(block); n != nameDripstone && n != nameIcicle {
+	if n := s.reg.Blocks.Name(block); n != blockname.PointedDripstone && n != blockname.Icicle {
 		return false
 	}
 	states := s.reg.Blocks.States(block)
-	hanging, _ := states["hanging"].(uint8)
-	thickness, _ := states["dripstone_thickness"].(string)
+	hanging, _ := states[statename.Hanging].(uint8)
+	thickness, _ := states[statename.DripstoneThickness].(string)
 	return hanging == 0 && thickness == "tip"
 }
 
@@ -136,19 +134,19 @@ func dripstoneState(pl *Placement, name string) (uint32, bool) {
 	hang := !below || above && cube.Face(pl.Face) == cube.FaceDown
 	blocks := p.s.reg.Blocks
 	states := maps.Clone(blocks.States(pl.Block))
-	states["hanging"] = uint8(0)
+	states[statename.Hanging] = uint8(0)
 	if hang {
-		states["hanging"] = uint8(1)
+		states[statename.Hanging] = uint8(1)
 	}
-	states["dripstone_thickness"] = drip.Thickness(r, blocks, pl.Pos, name, hang, !p.Sneaking())
-	if name == nameIcicle {
+	states[statename.DripstoneThickness] = drip.Thickness(r, blocks, pl.Pos, name, hang, !p.Sneaking())
+	if name == blockname.Icicle {
 		holder := pl.Pos.Side(cube.FaceDown)
 		if hang {
 			holder = pl.Pos.Side(cube.FaceUp)
 		}
-		states["attached_bit"] = uint8(1)
-		if b, ok := r.Block(holder, 0); ok && blocks.Name(b) == nameIcicle {
-			states["attached_bit"] = uint8(0)
+		states[statename.AttachedBit] = uint8(1)
+		if b, ok := r.Block(holder, 0); ok && blocks.Name(b) == blockname.Icicle {
+			states[statename.AttachedBit] = uint8(0)
 		}
 	}
 	if id, ok := blocks.StateID(name, states); ok {
@@ -170,7 +168,7 @@ func (s *Host) dripstoneHeld(r *world.Region, pos cube.Pos, hang bool, name stri
 		return false
 	}
 	if s.reg.Blocks.Name(b) == name {
-		h, _ := s.reg.Blocks.States(b)["hanging"].(uint8)
+		h, _ := s.reg.Blocks.States(b)[statename.Hanging].(uint8)
 		return (h == 1) == hang
 	}
 	return s.attach != nil && s.attach.Supports(b, face)
@@ -196,7 +194,7 @@ func (t *Projectile) tridentBreaksDripstone(r *world.Region, pos cube.Pos) {
 	if !ok {
 		return
 	}
-	if n := t.s.reg.Blocks.Name(b); n != nameDripstone && n != nameIcicle {
+	if n := t.s.reg.Blocks.Name(b); n != blockname.PointedDripstone && n != blockname.Icicle {
 		return
 	}
 	t.s.FallBlock(r, pos, b)

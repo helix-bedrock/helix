@@ -1,6 +1,7 @@
 package player
 
 import (
+	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/farm"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
@@ -115,9 +116,6 @@ func OnBlockFertilize(s *Setup, fn func(e *BlockFertilizeEvent), p Priority, opt
 	return addListener(s, &s.h.game.fertilizeEv, fn, p, opts...)
 }
 
-// stateMoisture is farmland's moisture state.
-const stateMoisture = "moisturized_amount"
-
 // hookBlockChanges asks the plugins about the changes farming and fire make on their own.
 func (s *Host) hookBlockChanges() {
 	if s.farm != nil {
@@ -159,7 +157,7 @@ func (s *Host) farmGuard(r *world.Region, c *farm.Change) bool {
 		}
 	case farm.Moisture:
 		if g.moistureEv.Has() {
-			m, _ := s.reg.Blocks.States(c.Block)[stateMoisture].(int32)
+			m, _ := s.reg.Blocks.States(c.Block)[statename.MoisturizedAmount].(int32)
 			e := MoistureChangeEvent{Region: r, Pos: c.Pos, Block: c.Block, Moisture: int(m)}
 			g.moistureEv.fire(&e)
 			return !e.Cancelled()

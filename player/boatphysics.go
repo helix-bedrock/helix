@@ -5,6 +5,7 @@ import (
 	"math/rand/v2"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
@@ -215,7 +216,7 @@ func (s *Host) boatFloat(r *world.Region, at cube.Pos, y float32) (floats, resur
 func (s *Host) liquidHeight(r *world.Region, pos cube.Pos) float32 {
 	depth := int32(0)
 	if b, ok := r.Block(pos, 0); ok {
-		depth, _ = s.reg.Blocks.States(b)["liquid_depth"].(int32)
+		depth, _ = s.reg.Blocks.States(b)[statename.LiquidDepth].(int32)
 	}
 	if depth >= liquidFalling {
 		depth = 0

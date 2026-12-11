@@ -8,6 +8,7 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/behavior"
+	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix/loot"
 	"github.com/helix-bedrock/helix/mob"
 	"github.com/helix-bedrock/helix/world"
@@ -39,7 +40,7 @@ func TestZombieInPowderSnowStartsFrostbite(t *testing.T) {
 	onRegion(d, func(r *world.Region) {
 		for _, x := range []int{4, 12} {
 			for dy := 1; dy <= 3; dy++ {
-				setNamed(t, p, r, cube.Pos{x, y + dy, 10}, namePowderSnow, nil)
+				setNamed(t, p, r, cube.Pos{x, y + dy, 10}, blockname.PowderSnow, nil)
 			}
 		}
 	})

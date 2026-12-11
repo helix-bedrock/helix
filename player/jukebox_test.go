@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
@@ -18,7 +19,7 @@ func TestJukeboxPlaysAndEjects(t *testing.T) {
 	var y int
 	onRegion(d, func(r *world.Region) {
 		y = surface(r, p.s.reg.Blocks.Air(), 3, 3)
-		setNamed(t, p, r, cube.Pos{3, y, 3}, jukeboxBlock, nil)
+		setNamed(t, p, r, cube.Pos{3, y, 3}, blockname.Jukebox, nil)
 	})
 	at := cube.Pos{3, y, 3}
 	var e *jukeboxEntity
@@ -135,7 +136,7 @@ func TestJukeboxPlaylist(t *testing.T) {
 	var y int
 	onRegion(d, func(r *world.Region) {
 		y = surface(r, p.s.reg.Blocks.Air(), 3, 3)
-		setNamed(t, p, r, cube.Pos{3, y, 3}, jukeboxBlock, nil)
+		setNamed(t, p, r, cube.Pos{3, y, 3}, blockname.Jukebox, nil)
 		setNamed(t, p, r, cube.Pos{3, y + 1, 3}, "minecraft:chest", nil)
 	})
 	at, top := cube.Pos{3, y, 3}, cube.Pos{3, y + 1, 3}
@@ -216,7 +217,7 @@ func TestJukeboxPlaylistReport(t *testing.T) {
 	var y int
 	onRegion(d, func(r *world.Region) {
 		y = surface(r, p.s.reg.Blocks.Air(), 3, 3)
-		setNamed(t, p, r, cube.Pos{3, y, 3}, jukeboxBlock, nil)
+		setNamed(t, p, r, cube.Pos{3, y, 3}, blockname.Jukebox, nil)
 		setNamed(t, p, r, cube.Pos{3, y + 1, 3}, "minecraft:chest", nil)
 	})
 	at, top := cube.Pos{3, y, 3}, cube.Pos{3, y + 1, 3}

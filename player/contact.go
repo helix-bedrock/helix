@@ -3,6 +3,9 @@ package player
 import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/world"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // Cactus and sweet berry bush damage, from BDS 1.26.60. Each tick BDS's EntityInside system
@@ -22,9 +25,6 @@ import (
 const DamageContact DamageCause = 1
 
 const (
-	nameCactus     = "minecraft:cactus"
-	nameBerryBush  = "minecraft:sweet_berry_bush"
-	stateGrowth    = "growth"
 	contactDamage  = 1
 	berryMoveLimit = 0.003
 )
@@ -42,10 +42,10 @@ const (
 // first stage.
 func (s *Host) contactOf(b uint32) contactBlock {
 	switch s.reg.Blocks.Name(b) {
-	case nameCactus:
+	case blockname.Cactus:
 		return contactCactus
-	case nameBerryBush:
-		if g, ok := s.reg.Blocks.States(b)[stateGrowth].(int32); ok && g > 0 {
+	case blockname.SweetBerryBush:
+		if g, ok := s.reg.Blocks.States(b)[statename.Growth].(int32); ok && g > 0 {
 			return contactBerry
 		}
 	}

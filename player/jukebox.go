@@ -17,7 +17,6 @@ import (
 
 // BDS's names for a jukebox.
 const (
-	jukeboxBlock    = "minecraft:jukebox"
 	recordItemTag   = "RecordItem"
 	finishedTag     = "FinishedRecording"
 	ticksPlayingTag = "TicksPlaying"

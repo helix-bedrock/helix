@@ -10,6 +10,9 @@ import (
 	"github.com/helix-bedrock/entity/behavior"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix-data/entityname"
+	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
@@ -189,7 +192,7 @@ func (s *Host) loadEntity(r *world.Region, at mcdb.ChunkPos, saved chunk.Entity)
 	switch {
 	case id == itemIdentifier:
 		return s.loadItem(r, at, saved)
-	case id == xpOrbIdentifier:
+	case id == entityname.XpOrb:
 		return s.loadOrb(r, at, saved)
 	case id == nameTNT:
 		return s.loadTNT(r, at, saved)
@@ -197,21 +200,21 @@ func (s *Host) loadEntity(r *world.Region, at mcdb.ChunkPos, saved chunk.Entity)
 		return s.loadFallingBlock(r, at, saved)
 	case IsCartItem(id):
 		return s.loadCart(r, at, saved, id)
-	case id == nameBoat || id == nameChestBoat:
+	case id == entityname.Boat || id == entityname.ChestBoat:
 		return s.loadBoat(r, at, saved, id)
-	case id == cushionID:
+	case id == entityname.Cushion:
 		return s.loadCushion(r, at, saved)
-	case id == paintingID:
+	case id == itemname.Painting:
 		return s.loadPainting(r, at, saved)
 	case id == leashKnotID:
 		return s.loadKnot(r, at, saved)
 	case isProjectile(id):
 		return s.loadProjectile(r, at, saved, id)
-	case id == nameEnderCrystal:
+	case id == entityname.EnderCrystal:
 		return s.loadEndCrystal(r, at, saved)
 	case id == nameEvokerFang:
 		return s.loadFang(r, at, saved)
-	case id == nameAreaEffectCloud:
+	case id == entityname.AreaEffectCloud:
 		return s.loadCloud(r, at, saved)
 	case s.CanSpawnMob(id):
 		return s.loadMob(r, at, saved, id)
@@ -393,7 +396,7 @@ func liquidAt(reg *registry.Registry, r *world.Region, pos cube.Pos) (material u
 		}
 		m := reg.Blocks.Properties(b).Material
 		if m == registry.MaterialWater || m == registry.MaterialLava {
-			depth, _ := reg.Blocks.States(b)["liquid_depth"].(int32)
+			depth, _ := reg.Blocks.States(b)[statename.LiquidDepth].(int32)
 			return m, depth&liquidFalling != 0
 		}
 	}

@@ -11,21 +11,20 @@ import (
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/nbtkey"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+
+	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // Banners as BDS 1.26.60 runs them (BannerBlockActor, BannerItem, BannerBlock). The research
 // note is private.
 const (
-	bannerItem        = "minecraft:banner"
-	standingBanner    = "minecraft:standing_banner"
-	wallBanner        = "minecraft:wall_banner"
 	bannerTypeTag     = "Type"
 	bannerPatternsTag = "Patterns"
 	bannerPatternTag  = "Pattern"
 	bannerColorTag    = "Color"
-	// The states of the two blocks.
-	bannerRotationState = "ground_sign_direction"
-	bannerFacingState   = "facing_direction"
 	// bannerRotations is how many ways a standing banner turns.
 	bannerRotations = 16
 	// colorMask keeps an aux value to a colour.
@@ -253,7 +252,7 @@ func bannerItemOf(e *bannerEntity, pos cube.Pos) ItemStack {
 	for _, k := range [...]string{nbtkey.X, nbtkey.Y, nbtkey.Z, nbtkey.ID, nbtkey.IsMovable, nbtkey.Base} {
 		delete(tag, k)
 	}
-	it := ItemStack{Name: bannerItem, Count: 1, Meta: int16(e.Base)}
+	it := ItemStack{Name: itemname.Banner, Count: 1, Meta: int16(e.Base)}
 	if len(tag) > 0 {
 		it.Tag = tag
 	}
@@ -312,7 +311,7 @@ func bannerDrops(r *world.Region, pos cube.Pos, items []ItemStack) []ItemStack {
 		return items
 	}
 	for i := range items {
-		if items[i].Name == bannerItem {
+		if items[i].Name == itemname.Banner {
 			n := items[i].Count
 			items[i] = bannerItemOf(e, pos)
 			items[i].Count = n
@@ -322,7 +321,9 @@ func bannerDrops(r *world.Region, pos cube.Pos, items []ItemStack) []ItemStack {
 }
 
 // isBannerBlock reports whether a block is a banner.
-func isBannerBlock(name string) bool { return name == standingBanner || name == wallBanner }
+func isBannerBlock(name string) bool {
+	return name == blockname.StandingBanner || name == blockname.WallBanner
+}
 
 // bannerRotation is the way a standing banner placed by someone looking along yaw faces.
 func bannerRotation(yaw float32) int32 {
@@ -344,9 +345,9 @@ func (p *Player) placeBanner(r *world.Region, clicked cube.Pos, face int32, held
 	pos := clicked.Side(f)
 	var state uint32
 	if f == cube.FaceUp {
-		state, ok = blocks.StateID(standingBanner, map[string]any{bannerRotationState: bannerRotation(p.entity.Rotation().Yaw)})
+		state, ok = blocks.StateID(blockname.StandingBanner, map[string]any{statename.GroundSignDirection: bannerRotation(p.entity.Rotation().Yaw)})
 	} else {
-		state, ok = blocks.StateID(wallBanner, map[string]any{bannerFacingState: face})
+		state, ok = blocks.StateID(blockname.WallBanner, map[string]any{statename.FacingDirection: face})
 	}
 	if !ok {
 		return false

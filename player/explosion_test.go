@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 )
@@ -109,7 +110,7 @@ func TestBlastDestroysItemsButNotNetherStars(t *testing.T) {
 	var star, dirt *ItemActor
 	onRegion(d, func(r *world.Region) {
 		y := float32(surface(r, air, 8, 8))
-		star = p.s.spawnItem(d, ItemStack{Name: netherStar, Count: 1}, mgl32.Vec3{9, y + 0.2, 8.5}, mgl32.Vec3{}, 0, 0)
+		star = p.s.spawnItem(d, ItemStack{Name: itemname.NetherStar, Count: 1}, mgl32.Vec3{9, y + 0.2, 8.5}, mgl32.Vec3{}, 0, 0)
 		dirt = p.s.spawnItem(d, ItemStack{Name: "minecraft:dirt", Count: 1}, mgl32.Vec3{8, y + 0.2, 8.5}, mgl32.Vec3{}, 0, 0)
 	})
 	onRegion(d, func(r *world.Region) {

@@ -9,7 +9,6 @@ import (
 // The stonecutter: a screen with one input slot, UI slot 3 (the offset pmmp's
 // StonecutterInventory uses for BDS's container), making the recipes tagged stonecutter.
 const (
-	stonecutterBlock   = "minecraft:stonecutter_block"
 	stonecutterRecipes = "stonecutter"
 	stonecutterSlot    = 3
 )

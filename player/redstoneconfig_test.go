@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 )
@@ -13,7 +14,7 @@ import (
 func TestInteractFindsCartInReach(t *testing.T) {
 	for _, kind := range []string{nameChestMinecart, nameHopperMinecart} {
 		t.Run(kind, func(t *testing.T) {
-			p, d, y := cartWorld(t, nameRail, railStates(0))
+			p, d, y := cartWorld(t, blockname.Rail, railStates(0))
 			far := p.s.SpawnMinecart(d, kind, mgl32.Vec3{3.5, float32(y) + 0.5, 8.5})
 			near := p.s.SpawnMinecart(d, kind, p.entity.Position().Add(mgl32.Vec3{1, 1, 0}))
 			waitRegion(t, d, func(*world.Region) bool {

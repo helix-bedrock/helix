@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix/attach"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
@@ -224,7 +225,7 @@ func TestDispenserPoursAndFillsBuckets(t *testing.T) {
 		if got := p.s.reg.Blocks.Name(b); got != "minecraft:water" {
 			t.Errorf("front is %s", got)
 		}
-		if got := c.Inventory(r).Item(0); got.Name != emptyBucket || got.Count != 1 {
+		if got := c.Inventory(r).Item(0); got.Name != itemname.Bucket || got.Count != 1 {
 			t.Errorf("after pouring the dispenser holds %+v", got)
 		}
 		p.s.Dispense(r, at, block)

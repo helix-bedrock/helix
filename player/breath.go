@@ -16,6 +16,9 @@ import (
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/world/cube"
+
+	"github.com/helix-bedrock/helix-data/entityname"
+	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // Breathing and drowning. A player runs the entity library's minecraft:breathable component,
@@ -102,7 +105,7 @@ func vanillaBreathable() (state.BreathableConfig, error) {
 			} `json:"components"`
 		} `json:"minecraft:entity"`
 	}
-	if err := json.Unmarshal(defs["minecraft:player"], &def); err != nil {
+	if err := json.Unmarshal(defs[entityname.Player], &def); err != nil {
 		return c, fmt.Errorf("player: breathable: %w", err)
 	}
 	b := def.Entity.Components.Breathable
@@ -363,7 +366,7 @@ func (s *Host) liquidIn(r *world.Region, pos cube.Pos) (uint32, bool) {
 
 // liquidHeightOf matches BDS of liquid block liq at pos.
 func (s *Host) liquidHeightOf(liq uint32, pos cube.Pos) float32 {
-	depth, _ := s.reg.Blocks.States(liq)["liquid_depth"].(int32)
+	depth, _ := s.reg.Blocks.States(liq)[statename.LiquidDepth].(int32)
 	if depth >= liquidFalling {
 		depth = 0
 	}

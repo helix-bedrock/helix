@@ -7,11 +7,9 @@ import (
 	"github.com/google/uuid"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/world/nbtkey"
-)
 
-// BDS 1.26.60's shield + banner recipe (ShieldRecipe: matches, assemble,
-// recipe ID shield_banner_recipeId). The research note is private.
-const shieldItem = "minecraft:shield"
+	"github.com/helix-bedrock/helix-data/itemname"
+)
 
 // shieldBannerRecipe is the UUID BDS sends the recipe under in CraftingData.
 var shieldBannerRecipe = uuid.UUID{15: 0xc8}
@@ -49,13 +47,13 @@ func shieldAndBanner(grid []ItemStack) (shield, banner ItemStack, ok bool) {
 	for _, s := range grid {
 		switch {
 		case s.Empty():
-		case s.Name == shieldItem:
+		case s.Name == itemname.Shield:
 			shields++
 			if _, has := s.Tag[nbtkey.Base]; has {
 				return ItemStack{}, ItemStack{}, false
 			}
 			shield = s
-		case s.Name == bannerItem:
+		case s.Name == itemname.Banner:
 			if l, _ := s.Tag[bannerPatternsTag].([]any); len(l) > shieldBannerPatterns {
 				return ItemStack{}, ItemStack{}, false
 			}

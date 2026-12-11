@@ -8,6 +8,10 @@ import (
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // Candles, candle cakes and cakes, from BDS 1.26.60.
@@ -37,10 +41,6 @@ import (
 
 // Candle and cake states and names.
 const (
-	candleCount    = "candles"
-	candleLitState = "lit"
-	cakeBite       = "bite_counter"
-	nameCake       = "minecraft:cake"
 	candleCakeTail = "_cake"
 )
 
@@ -66,7 +66,7 @@ func candleBuiltOver(blocks *registry.Blocks, b, placed uint32) bool {
 	if blocks.Name(b) != blocks.Name(placed) {
 		return false
 	}
-	n, _ := blocks.States(b)[candleCount].(int32)
+	n, _ := blocks.States(b)[statename.Candles].(int32)
 	return n < candleMax
 }
 
@@ -78,8 +78,8 @@ func candleState(pl *Placement) (uint32, bool) {
 	if r := pl.Player.entity.Region(); r != nil {
 		if b, ok := r.Block(pl.Pos, 0); ok && blocks.Name(b) == name {
 			states := maps.Clone(blocks.States(b))
-			n, _ := states[candleCount].(int32)
-			states[candleCount] = n + 1
+			n, _ := states[statename.Candles].(int32)
+			states[statename.Candles] = n + 1
 			return blocks.StateID(name, states)
 		}
 	}
@@ -88,7 +88,7 @@ func candleState(pl *Placement) (uint32, bool) {
 
 // ignitesCandle reports whether an item lights a candle: flint and steel, a fire charge, or
 // anything with Fire Aspect (as in BDS).
-func ignitesCandle(s ItemStack) bool { return s.Name == nameFireCharge || ignitesCampfire(s) }
+func ignitesCandle(s ItemStack) bool { return s.Name == itemname.FireCharge || ignitesCampfire(s) }
 
 // lightCandleWith lights the candle or candle cake at pos with the held fire starter, wearing it
 // by one outside creative when it lit.
@@ -129,7 +129,7 @@ func (p *Player) useCandleCake(r *world.Region, u *BlockUse) bool {
 		d := NewBlockDrop(u.Pos, ItemStack{Name: candle, Count: 1})
 		p.s.spawnItemFor(r, d.Stack, d.Pos, d.Velocity, d.PickupDelay, 0)
 	}
-	if cake, ok := blocks.Block(nameCake); ok {
+	if cake, ok := blocks.Block(blockname.Cake); ok {
 		p.eatCake(r, u.Pos, cake)
 	}
 	return true
@@ -138,7 +138,7 @@ func (p *Player) useCandleCake(r *world.Region, u *BlockUse) bool {
 // useCake is a click on a cake: a candle on a whole one, else a slice eaten.
 func (p *Player) useCake(r *world.Region, u *BlockUse) bool {
 	blocks := p.s.reg.Blocks
-	bite, _ := blocks.States(u.Block)[cakeBite].(int32)
+	bite, _ := blocks.States(u.Block)[statename.BiteCounter].(int32)
 	if bite == 0 && u.Item.Count > 0 && isCandleBlock(u.Item.Name) {
 		cc, ok := blocks.Block(u.Item.Name + candleCakeTail)
 		if !ok {
@@ -165,9 +165,9 @@ func (p *Player) eatCake(r *world.Region, pos cube.Pos, cake uint32) {
 	p.feed(cakeNutrition, cakeSaturation)
 	blocks := p.s.reg.Blocks
 	next := blocks.Air()
-	if bite, _ := blocks.States(cake)[cakeBite].(int32); bite < cakeLastBite {
+	if bite, _ := blocks.States(cake)[statename.BiteCounter].(int32); bite < cakeLastBite {
 		states := maps.Clone(blocks.States(cake))
-		states[cakeBite] = bite + 1
+		states[statename.BiteCounter] = bite + 1
 		if id, ok := blocks.StateID(blocks.Name(cake), states); ok {
 			next = id
 		}

@@ -10,6 +10,8 @@ import (
 	"github.com/helix-bedrock/helix/mob"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
+
+	"github.com/helix-bedrock/helix-data/itemname"
 )
 
 // Mob items: what the mob runtime's item components (mob/items.go) need from the engine.
@@ -246,7 +248,7 @@ var _ mob.ItemHooks = (*Mob)(nil)
 type itemRules struct{ s *Host }
 
 // The potion-like items whose aux is a variant.
-var variantItems = map[string]bool{"minecraft:potion": true, "minecraft:splash_potion": true, "minecraft:lingering_potion": true}
+var variantItems = map[string]bool{itemname.Potion: true, "minecraft:splash_potion": true, "minecraft:lingering_potion": true}
 
 // Matches reports the stack matching an item descriptor: a name ("minecraft:x", "x"), a
 // name with an aux ("minecraft:x:15"), or an object with item/name (and aux) or tags (a
@@ -294,11 +296,11 @@ func (r itemRules) nameMatches(d string, it behavior.Item) bool {
 // registry's alias table maps them; BDS looks names up in lower
 // case.
 var itemAliases = map[string]string{
-	"minecraft:carrotonastick":    "minecraft:carrot_on_a_stick",
-	"minecraft:horsearmorleather": "minecraft:leather_horse_armor",
-	"minecraft:horsearmoriron":    "minecraft:iron_horse_armor",
-	"minecraft:horsearmorgold":    "minecraft:golden_horse_armor",
-	"minecraft:horsearmordiamond": "minecraft:diamond_horse_armor",
+	"minecraft:carrotonastick":    itemname.CarrotOnAStick,
+	"minecraft:horsearmorleather": itemname.LeatherHorseArmor,
+	"minecraft:horsearmoriron":    itemname.IronHorseArmor,
+	"minecraft:horsearmorgold":    itemname.GoldenHorseArmor,
+	"minecraft:horsearmordiamond": itemname.DiamondHorseArmor,
 }
 
 // itemName is the item a descriptor's name means: namespaced, lower case and through

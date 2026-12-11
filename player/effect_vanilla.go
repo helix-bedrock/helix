@@ -7,6 +7,10 @@ import (
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+
+	"github.com/helix-bedrock/helix-data/entityname"
 )
 
 // BDS 1.26.60's effects, with the attribute modifiers, buffs and amplifiers BDS gives
@@ -192,9 +196,7 @@ const (
 	infestedSpeed  = 0.3
 	infestedLift   = 1.5
 
-	nameCobweb     = "minecraft:web"
-	nameSlime      = "minecraft:slime"
-	nameSilverfish = "minecraft:silverfish"
+	nameSlime = "minecraft:slime"
 )
 
 // Damage causes of the effects (BDS's ActorDamageCause, from its buff type table:
@@ -387,7 +389,7 @@ func weavingDied(p *Player, _ int32) {
 // weave is Weaving's cobwebs around the site.
 func (at effectSite) weave() {
 	s, r := at.s, at.r
-	web, ok := s.reg.Blocks.Block(nameCobweb)
+	web, ok := s.reg.Blocks.Block(blockname.Web)
 	if !ok || !s.level.MobGriefing {
 		return
 	}
@@ -450,7 +452,7 @@ func (at effectSite) infest() {
 	for range n {
 		yaw := at.rng.Float32() * 360
 		turn := float64(at.rng.Float32())*math.Pi - math.Pi/2
-		m, ok := at.s.spawnMobFor(at.r, nameSilverfish, from, yaw, SpawnEffect)
+		m, ok := at.s.spawnMobFor(at.r, entityname.Silverfish, from, yaw, SpawnEffect)
 		if !ok {
 			continue
 		}

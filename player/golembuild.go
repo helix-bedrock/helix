@@ -9,6 +9,11 @@ import (
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+
+	"github.com/helix-bedrock/helix-data/entityname"
+	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // Building an iron golem, matching BDS: placing a carved or lit pumpkin checks the
@@ -26,10 +31,6 @@ import (
 // block's centre. Not built yet: the copper golem and patterns lying on their side.
 
 const (
-	nameLitPumpkin = "minecraft:lit_pumpkin"
-	nameIronBlock  = "minecraft:iron_block"
-	nameSnowBlock  = "minecraft:snow"
-	typeSnowGolem  = "minecraft:snow_golem"
 	// snowGolemLift is how far above the bottom snow block the snow golem appears.
 	snowGolemLift   = 0.05
 	eventFromPlayer = "minecraft:from_player"
@@ -44,23 +45,23 @@ func (s *Host) buildGolem(r *world.Region, head cube.Pos) {
 		}
 		return s.reg.Blocks.Name(b)
 	}
-	if n := name(head); n != nameCarvedPumpkin && n != nameLitPumpkin {
+	if n := name(head); n != blockname.CarvedPumpkin && n != blockname.LitPumpkin {
 		return
 	}
 	body, feet := head.Side(cube.FaceDown), head.Side(cube.FaceDown).Side(cube.FaceDown)
-	if name(body) == nameSnowBlock && name(feet) == nameSnowBlock {
+	if name(body) == blockname.Snow && name(feet) == blockname.Snow {
 		s.buildSnowGolem(r, head, body, feet)
 		return
 	}
 	if s.buildCopperGolem(r, head, body, name(body)) {
 		return
 	}
-	if name(body) != nameIronBlock || name(feet) != nameIronBlock {
+	if name(body) != blockname.IronBlock || name(feet) != blockname.IronBlock {
 		return
 	}
 	for _, arm := range [2][2]cube.Face{{cube.FaceWest, cube.FaceEast}, {cube.FaceNorth, cube.FaceSouth}} {
 		a, b := body.Side(arm[0]), body.Side(arm[1])
-		if name(a) != nameIronBlock || name(b) != nameIronBlock {
+		if name(a) != blockname.IronBlock || name(b) != blockname.IronBlock {
 			continue
 		}
 		air := s.reg.Blocks.Name(s.reg.Blocks.Air())
@@ -68,7 +69,7 @@ func (s *Host) buildGolem(r *world.Region, head cube.Pos) {
 			continue
 		}
 		pos := mgl32.Vec3{float32(feet[0]) + 0.5, float32(feet[1]), float32(feet[2]) + 0.5}
-		o, ok := s.newMob(typeIronGolem, pos, 0, definition.InitEvent, eventFromPlayer)
+		o, ok := s.newMob(entityname.IronGolem, pos, 0, definition.InitEvent, eventFromPlayer)
 		if !ok || !o.spawnAllowed(r, SpawnBuilt) {
 			return
 		}
@@ -83,7 +84,7 @@ func (s *Host) buildGolem(r *world.Region, head cube.Pos) {
 // buildSnowGolem spawns a snow golem for the pattern and breaks its blocks.
 func (s *Host) buildSnowGolem(r *world.Region, head, body, feet cube.Pos) {
 	pos := mgl32.Vec3{float32(feet[0]) + 0.5, float32(feet[1]) + snowGolemLift, float32(feet[2]) + 0.5}
-	o, ok := s.newMob(typeSnowGolem, pos, 0, definition.InitSpawned, "")
+	o, ok := s.newMob(entityname.SnowGolem, pos, 0, definition.InitSpawned, "")
 	if !ok || !o.spawnAllowed(r, SpawnBuilt) {
 		return
 	}
@@ -109,7 +110,6 @@ func (s *Host) breakForGolem(r *world.Region, pos cube.Pos) {
 // The pattern and events are the entity file's; that the golem itself never starts waxed
 // and where the chest faces are assumed, not read from BDS.
 const (
-	typeCopperGolem = "minecraft:copper_golem"
 	copperChestName = "copper_chest"
 )
 
@@ -160,9 +160,9 @@ func (s *Host) buildCopperGolem(r *world.Region, head, body cube.Pos, bodyName s
 	}
 	var yaw float32
 	if pumpkin, ok := r.Block(head, 0); ok {
-		if facing, ok := blocks.States(pumpkin)[stateCardinal].(string); ok {
+		if facing, ok := blocks.States(pumpkin)[statename.CardinalDirection].(string); ok {
 			states := maps.Clone(blocks.States(chest))
-			states[stateCardinal] = facing
+			states[statename.CardinalDirection] = facing
 			if id, ok := blocks.StateID("minecraft:"+chestName, states); ok {
 				chest = id
 			}
@@ -170,7 +170,7 @@ func (s *Host) buildCopperGolem(r *world.Region, head, body cube.Pos, bodyName s
 		}
 	}
 	pos := mgl32.Vec3{float32(body[0]) + 0.5, float32(body[1]), float32(body[2]) + 0.5}
-	o, ok := s.newMob(typeCopperGolem, pos, yaw, definition.InitEvent, copperGolemEvents[stage])
+	o, ok := s.newMob(entityname.CopperGolem, pos, yaw, definition.InitEvent, copperGolemEvents[stage])
 	if !ok || !o.spawnAllowed(r, SpawnBuilt) {
 		return true
 	}

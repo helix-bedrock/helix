@@ -1,12 +1,15 @@
 package player
 
-import "github.com/helix-bedrock/protocol/packet"
+import (
+	"github.com/helix-bedrock/protocol/packet"
+
+	"github.com/helix-bedrock/helix-data/entityname"
+)
 
 // The ominous bottle as BDS 1.26.60 runs it (OminousBottleItem: constructor, use,
 // useTimeDepleted). A patrol or raid captain drops one when a player
 // kills it (loot_tables/entities/pillager_captain.json); its aux value is the amplifier.
 const (
-	nameOminousBottle = "minecraft:ominous_bottle"
 	// ominousUseTicks is the bottle's use duration, as BDS.
 	ominousUseTicks = 32
 	// ominousDuration is how long the Bad Omen lasts: 100 minutes.
@@ -40,7 +43,7 @@ func (p *Player) drinkOminousBottle(held ItemStack) {
 		p.useHeld()
 	}
 	if r := p.entity.Region(); r != nil {
-		playSound(r, p.eyeBlock(), soundEvent{name: packet.SoundEventOminousBottleEndUse, pos: p.AttachPos(AttachMouth), extra: -1, entity: "minecraft:player"}, nil)
+		playSound(r, p.eyeBlock(), soundEvent{name: packet.SoundEventOminousBottleEndUse, pos: p.AttachPos(AttachMouth), extra: -1, entity: entityname.Player}, nil)
 	}
 	p.flush()
 }

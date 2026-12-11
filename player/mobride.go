@@ -12,6 +12,8 @@ import (
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
+
+	"github.com/helix-bedrock/helix-data/entityname"
 )
 
 // Riding mobs, as BDS 1.26.60: a mob with minecraft:rideable is a vehicle like a minecart
@@ -25,8 +27,8 @@ const flagSaddled = 8
 
 // horseTypes are the mobs with BDS's HorseFlagComponent: the Horse actor class.
 var horseTypes = map[string]bool{
-	"minecraft:horse": true, "minecraft:donkey": true, "minecraft:mule": true,
-	"minecraft:skeleton_horse": true, "minecraft:zombie_horse": true,
+	entityname.Horse: true, entityname.Donkey: true, entityname.Mule: true,
+	entityname.SkeletonHorse: true, entityname.ZombieHorse: true,
 }
 
 func (m *Mob) riders() *ride.Vehicle { return m.m.Seats() }

@@ -11,6 +11,10 @@ import (
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
+
+	"github.com/helix-bedrock/helix-data/entityname"
+
+	"github.com/helix-bedrock/helix-data/itemname"
 )
 
 // A player using an item on a mob: the mob's minecraft:interact (the entity library picks
@@ -126,7 +130,7 @@ func (p *Player) mobInteractions(r *world.Region, o *Mob) {
 // componentsOnly reports the mob types whose right-click offers nothing but the
 // components' interactions, matching BDS: piglins and piglin brutes.
 func componentsOnly(typ string) bool {
-	return typ == "minecraft:piglin" || typ == "minecraft:piglin_brute"
+	return typ == entityname.Piglin || typ == entityname.PiglinBrute
 }
 
 // runInteraction does the item work of a minecraft:interact that applied: spawn_items,
@@ -189,9 +193,6 @@ func (s *Host) spawnInteractDrop(r *world.Region, it ItemStack, from mgl32.Vec3)
 	s.spawnItemFor(r, s.freshStack(it), from, vel, mobDropDelay, 0)
 }
 
-// nameTagItem is the name tag.
-const nameTagItem = "minecraft:name_tag"
-
 // nameMob is a renamed name tag used on a mob, NameableComponent's interaction (1.26.60
 // getInteraction, its callback): the mob takes the tag's custom name
 // (nameEntity: name, flag, persistent, name actions) and the player uses the item up
@@ -199,7 +200,7 @@ const nameTagItem = "minecraft:name_tag"
 // does a mob without minecraft:nameable. True if the mob was named.
 func (p *Player) nameMob(o *Mob) bool {
 	held := p.inventory.Held()
-	if held.Name != nameTagItem || o.gone || o.m.Dead() {
+	if held.Name != itemname.NameTag || o.gone || o.m.Dead() {
 		return false
 	}
 	name := held.CustomName()

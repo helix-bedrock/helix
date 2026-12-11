@@ -4,6 +4,9 @@ import (
 	"github.com/helix-bedrock/world/cube"
 
 	"github.com/helix-bedrock/helix/world"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/entityname"
 )
 
 // projectileFireSeconds is how long a burning projectile's hit leaves its target on fire.
@@ -12,8 +15,8 @@ const projectileFireSeconds = 5
 // burningProjectiles are the fireballs that burn all the way: each tick they light themselves
 // for a second, so they show flames and their hit sets fire.
 var burningProjectiles = map[string]bool{
-	"minecraft:small_fireball": true,
-	"minecraft:fireball":       true,
+	entityname.SmallFireball: true,
+	entityname.Fireball:      true,
 }
 
 // hitFire is the fire part of a hit (catch_fire): the entity hit is set alight, or fire is lit
@@ -50,7 +53,7 @@ func (t *Projectile) hitFire(r *world.Region, hit projectileHit, kind projectile
 	if !t.s.igniteAllowed(r, pos, IgniteProjectile, hit.block, nil) {
 		return
 	}
-	if fire, ok := blocks.Block(nameFire); ok && r.SetBlock(pos, 0, fire) {
+	if fire, ok := blocks.Block(blockname.Fire); ok && r.SetBlock(pos, 0, fire) {
 		r.UpdateNeighbours(pos)
 	}
 }

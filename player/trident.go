@@ -7,6 +7,10 @@ import (
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
+
+	"github.com/helix-bedrock/helix-data/entityname"
+
+	"github.com/helix-bedrock/helix-data/itemname"
 )
 
 // Tridents, from BDS 1.26.60: TridentItem's release throws a thrown_trident, or
@@ -21,8 +25,6 @@ import (
 
 // The trident's names and numbers.
 const (
-	nameTrident       = "minecraft:trident"
-	nameThrownTrident = "minecraft:thrown_trident"
 	// tridentMinUse is how long it must be held back before it throws or launches.
 	tridentMinUse  = 10
 	enchantLoyalty = int16(31)
@@ -68,14 +70,14 @@ func (p *Player) releaseTrident(held ItemStack, used int32) {
 	if level := heldEnchant(held, EnchantRiptide); level > 0 {
 		if p.Wet() && p.vehicle == nil {
 			sound := riptideSounds[min(int(level), len(riptideSounds))-1]
-			playSound(r, p.eyeBlock(), soundEvent{name: sound, pos: p.AttachPos(AttachWeapon), extra: -1, entity: "minecraft:player"}, nil)
+			playSound(r, p.eyeBlock(), soundEvent{name: sound, pos: p.AttachPos(AttachWeapon), extra: -1, entity: entityname.Player}, nil)
 			p.startSpin()
 		}
 		return
 	}
-	spec, ok := p.s.projectileSpec(nameThrownTrident, "")
+	spec, ok := p.s.projectileSpec(entityname.ThrownTrident, "")
 	if !ok {
-		playSound(r, p.eyeBlock(), soundEvent{name: packet.SoundEventTridentThrow, pos: p.AttachPos(AttachWeapon), extra: -1, entity: "minecraft:player"}, nil)
+		playSound(r, p.eyeBlock(), soundEvent{name: packet.SoundEventTridentThrow, pos: p.AttachPos(AttachWeapon), extra: -1, entity: entityname.Player}, nil)
 		return
 	}
 	eyes, rot := p.entity.Position(), p.entity.Rotation()
@@ -92,10 +94,10 @@ func (p *Player) releaseTrident(held ItemStack, used int32) {
 		p.sendHeld()
 		return
 	}
-	playSound(r, p.eyeBlock(), soundEvent{name: packet.SoundEventTridentThrow, pos: p.AttachPos(AttachWeapon), extra: -1, entity: "minecraft:player"}, nil)
+	playSound(r, p.eyeBlock(), soundEvent{name: packet.SoundEventTridentThrow, pos: p.AttachPos(AttachWeapon), extra: -1, entity: entityname.Player}, nil)
 	p.hurtHeld(1)
 	thrown := p.inventory.Held()
-	if thrown.Name != nameTrident {
+	if thrown.Name != itemname.Trident {
 		// It broke.
 		return
 	}
@@ -126,7 +128,7 @@ func (t *Projectile) tridentHit(r *world.Region, target Living, at mgl32.Vec3) f
 		extra = float32(tr.impaling) * smiteLikeDamage
 	}
 	if tr.channeling > 0 && t.s.Thunder(r) > 0 && t.s.skyOpen(r, at) && t.s.StrikeFor(r, at, LightningTrident) != nil {
-		playSound(r, world.BlockAt(at), soundEvent{name: packet.SoundEventTridentThunder, pos: at, extra: -1, entity: nameThrownTrident}, nil)
+		playSound(r, world.BlockAt(at), soundEvent{name: packet.SoundEventTridentThunder, pos: at, extra: -1, entity: entityname.ThrownTrident}, nil)
 	}
 	return extra
 }
@@ -188,7 +190,7 @@ func (t *Projectile) returnStep(r *world.Region, e *world.Entity, o *Player, lev
 	t.vel = t.vel.Mul(tridentKeep).Add(dir.Mul(tridentPull * level))
 	if !tr.returning {
 		tr.returning, t.stuck = true, false
-		playSound(r, o.eyeBlock(), soundEvent{name: packet.SoundEventTridentReturn, pos: target, extra: -1, entity: nameThrownTrident}, nil)
+		playSound(r, o.eyeBlock(), soundEvent{name: packet.SoundEventTridentReturn, pos: target, extra: -1, entity: entityname.ThrownTrident}, nil)
 		e.Send(actorData(e.RuntimeID(), protocol.EntityMetadata{protocol.EntityDataKeyFlags: t.flags()}))
 	}
 	pos = pos.Add(t.vel)
@@ -207,7 +209,7 @@ func (t *Projectile) saveTrident(data map[string]any) {
 }
 
 func (t *Projectile) loadTrident(data map[string]any) {
-	if t.spec.ID != nameThrownTrident {
+	if t.spec.ID != entityname.ThrownTrident {
 		return
 	}
 	if m, ok := data[tridentKey].(map[string]any); ok {

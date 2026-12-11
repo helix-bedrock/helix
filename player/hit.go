@@ -5,6 +5,8 @@ import (
 	"slices"
 
 	"github.com/helix-bedrock/protocol/packet"
+
+	"github.com/helix-bedrock/helix-data/itemname"
 )
 
 // A Hit is one hurt of a player as the engine works it out, from any source: a melee
@@ -425,7 +427,7 @@ func vanillaAttackParts(p *Player, target Living) *Hit {
 	if !held.Empty() {
 		h.Base += float32(g.combat.damage[held.Name])
 	}
-	if held.Name == nameMace {
+	if held.Name == itemname.Mace {
 		// BDS adds the item's attack bonus to the base damage.
 		h.Base += MaceBonus(p.FallDistance())
 	}
@@ -628,8 +630,6 @@ const (
 	easyAdd  = 1
 	// hardScale is what Hard multiplies a hit by.
 	hardScale = 1.5
-	// evokerType is the evoker's entity type.
-	evokerType = "minecraft:evocation_illager"
 )
 
 // difficultyScaled reports a hurt the difficulty changes: one from a mob, not a projectile.

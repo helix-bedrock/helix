@@ -7,6 +7,8 @@ import (
 	"github.com/helix-bedrock/helix-data/data"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/nbtkey"
+
+	"github.com/helix-bedrock/helix-data/blockname"
 )
 
 // BreakInfo is what the break speed of a block is worked out from. The
@@ -153,7 +155,7 @@ func (m *mining) toolSpeed(b *BreakInfo) float32 {
 		b.Harvest = b.Harvest || m.tierAllows(b.Name, it.Tier)
 		return it.Speed
 	case "sword":
-		b.Harvest = b.Harvest || b.Name == "minecraft:web" || m.hasTag(b.Name, m.sword.tag)
+		b.Harvest = b.Harvest || b.Name == blockname.Web || m.hasTag(b.Name, m.sword.tag)
 		switch {
 		case m.sword.speed15[b.Name]:
 			return 15

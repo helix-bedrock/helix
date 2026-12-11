@@ -10,6 +10,10 @@ import (
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+
+	"github.com/helix-bedrock/helix-data/entityname"
 )
 
 // The wither. Its definition only gives it goals and a boss bar; the boss itself is BDS's
@@ -18,10 +22,6 @@ import (
 // and a death that takes ten seconds and ends in a blast.
 
 const (
-	typeWitherName     = "minecraft:wither"
-	typeWitherSkeleton = "minecraft:wither_skeleton"
-	witherSkull        = "minecraft:wither_skull"
-	witherSkullBlue    = "minecraft:wither_skull_dangerous"
 
 	// witherSpawnTicks is how long a new wither charges up, and witherDeathTicks how long
 	// its death takes.
@@ -112,7 +112,7 @@ func (m *Mob) loadedWither() {
 }
 
 // isWither reports a wither.
-func (m *Mob) isWither() bool { return m.m.Type() == typeWitherName }
+func (m *Mob) isWither() bool { return m.m.Type() == entityname.Wither }
 
 // newWither is the state of a wither with its health as it is.
 func (m *Mob) newWither() *witherBoss {
@@ -454,7 +454,7 @@ func (m *Mob) witherAttack(r *world.Region, target behavior.Actor) {
 		w.landing, w.stun = false, witherStun
 		if m.s.Difficulty() != 1 {
 			for range 3 {
-				if o, ok := m.s.newMob(typeWitherSkeleton, mglVec(b.Pos), 0, definition.InitSpawned, ""); ok && o.spawnAllowed(r, SpawnSummoned) {
+				if o, ok := m.s.newMob(entityname.WitherSkeleton, mglVec(b.Pos), 0, definition.InitSpawned, ""); ok && o.spawnAllowed(r, SpawnSummoned) {
 					o.add(r.Dimension())
 				}
 			}
@@ -562,9 +562,9 @@ func (m *Mob) witherSideHead(r *world.Region, i int, tick int64, hard bool) {
 func (m *Mob) witherShoot(head int, at mgl32.Vec3, blue bool) {
 	from := m.witherHead(head)
 	m.witherSound(soundWitherShoot, mglVec(m.m.Pos()))
-	def := witherSkull
+	def := entityname.WitherSkull
 	if blue {
-		def = witherSkullBlue
+		def = entityname.WitherSkullDangerous
 	}
 	m.ShootAlong(m.m, def, vec(from), vec(at.Sub(from)))
 }
@@ -598,13 +598,13 @@ func (m *Mob) witherBreak(r *world.Region, grow int, obsidian bool) {
 
 // witherProof are the blocks a wither never breaks.
 var witherProof = map[string]struct{}{
-	"minecraft:bedrock": {}, "minecraft:end_portal": {}, "minecraft:end_portal_frame": {},
-	"minecraft:command_block": {}, "minecraft:repeating_command_block": {}, "minecraft:chain_command_block": {},
-	"minecraft:barrier": {}, "minecraft:invisible_bedrock": {}, "minecraft:border_block": {},
-	"minecraft:allow": {}, "minecraft:deny": {}, "minecraft:chalkboard": {}, "minecraft:camera": {},
-	"minecraft:structure_block": {}, "minecraft:structure_void": {}, "minecraft:reinforced_deepslate": {},
+	blockname.Bedrock: {}, blockname.EndPortal: {}, blockname.EndPortalFrame: {},
+	blockname.CommandBlock: {}, blockname.RepeatingCommandBlock: {}, blockname.ChainCommandBlock: {},
+	blockname.Barrier: {}, blockname.InvisibleBedrock: {}, blockname.BorderBlock: {},
+	blockname.Allow: {}, blockname.Deny: {}, blockname.Chalkboard: {}, blockname.Camera: {},
+	blockname.StructureBlock: {}, blockname.StructureVoid: {}, blockname.ReinforcedDeepslate: {},
 	// Liquids are left alone here.
-	"minecraft:water": {}, "minecraft:flowing_water": {}, "minecraft:lava": {}, "minecraft:flowing_lava": {},
+	blockname.Water: {}, blockname.FlowingWater: {}, blockname.Lava: {}, blockname.FlowingLava: {},
 }
 
 // witherBreaks reports whether a wither breaks the block; obsidian only when it is set.
@@ -612,7 +612,7 @@ func witherBreaks(name string, obsidian bool) bool {
 	if _, ok := witherProof[name]; ok {
 		return false
 	}
-	return obsidian || name != "minecraft:obsidian"
+	return obsidian || name != blockname.Obsidian
 }
 
 // witherRam hurts every other mob and player in the charging wither's way.
@@ -682,10 +682,10 @@ func (m *Mob) witherHurting(cause DamageCause, by behavior.ID) bool {
 	if w.spawn > 0 && !out {
 		return false
 	}
-	if !w.aerial && cause == causeProjectile && (m.struckBy == nameArrow || m.struckBy == nameThrownTrident) {
+	if !w.aerial && cause == causeProjectile && (m.struckBy == nameArrow || m.struckBy == entityname.ThrownTrident) {
 		return false
 	}
-	if m.struckBy == witherSkull {
+	if m.struckBy == entityname.WitherSkull {
 		w.stun = witherStun
 	}
 	return true
@@ -794,9 +794,6 @@ func (m *Mob) witherGone() {
 // particles, turned a quarter when its arms run north to south. Nothing is built on
 // peaceful.
 const (
-	nameWitherSkull = "minecraft:wither_skeleton_skull"
-	nameSoulSand    = "minecraft:soul_sand"
-	nameSoulSoil    = "minecraft:soul_soil"
 	// witherBuildLift is how far above the bottom block's floor it appears and
 	// witherBuildPuffs how many particles show it.
 	witherBuildLift  = 0.05
@@ -812,10 +809,10 @@ func (s *Host) buildWither(r *world.Region, pos cube.Pos) {
 		}
 		return s.reg.Blocks.Name(b)
 	}
-	if name(pos) != nameWitherSkull || s.Difficulty() == 0 {
+	if name(pos) != blockname.WitherSkeletonSkull || s.Difficulty() == 0 {
 		return
 	}
-	soul := func(p cube.Pos) bool { n := name(p); return n == nameSoulSand || n == nameSoulSoil }
+	soul := func(p cube.Pos) bool { n := name(p); return n == blockname.SoulSand || n == blockname.SoulSoil }
 	air := s.reg.Blocks.Name(s.reg.Blocks.Air())
 	faces := [6]cube.Face{cube.FaceUp, cube.FaceDown, cube.FaceNorth, cube.FaceSouth, cube.FaceWest, cube.FaceEast}
 	for _, up := range faces {
@@ -827,7 +824,7 @@ func (s *Host) buildWither(r *world.Region, pos cube.Pos) {
 			// The skull placed may be any of the three.
 			for _, mid := range [3]cube.Pos{pos, pos.Side(arm), pos.Side(arm.Opposite())} {
 				a, b := mid.Side(arm), mid.Side(arm.Opposite())
-				if name(mid) != nameWitherSkull || name(a) != nameWitherSkull || name(b) != nameWitherSkull {
+				if name(mid) != blockname.WitherSkeletonSkull || name(a) != blockname.WitherSkeletonSkull || name(b) != blockname.WitherSkeletonSkull {
 					continue
 				}
 				body := mid.Side(down)
@@ -841,7 +838,7 @@ func (s *Host) buildWither(r *world.Region, pos cube.Pos) {
 					yaw = 90
 				}
 				at := mgl32.Vec3{float32(feet[0]) + 0.5, float32(feet[1]) + witherBuildLift, float32(feet[2]) + 0.5}
-				o, ok := s.newMob(typeWitherName, at, yaw, definition.InitSpawned, "")
+				o, ok := s.newMob(entityname.Wither, at, yaw, definition.InitSpawned, "")
 				if !ok || !o.spawnAllowed(r, SpawnBuilt) {
 					return
 				}

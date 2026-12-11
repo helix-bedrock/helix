@@ -68,7 +68,7 @@ func TestInventoryAPI(t *testing.T) {
 		t.Error("a cancelled anvil opened")
 	}
 	if !p.openStation(nil, &BlockUse{Pos: cube.Pos{1, 2, 3}}, ContainerGrindstone, byte(protocol.ContainerTypeGrindstone)) || p.window.kind != ContainerGrindstone {
-		t.Error("a grindstone did not open")
+		t.Error("a blockname.Grindstone did not open")
 	}
 	if p.s.Explode(nil, NewExplosion(mgl32.Vec3{}, 4)) {
 		t.Error("a cancelled explosion went off")

@@ -10,6 +10,11 @@ import (
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/nbtkey"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+
+	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // Campfires and soul campfires, from BDS 1.26.60: the block entity (tick, cooking one slot,
@@ -21,8 +26,6 @@ import (
 
 // BDS's names and numbers for a campfire.
 const (
-	nameCampfire     = "minecraft:campfire"
-	nameSoulCampfire = "minecraft:soul_campfire"
 	// campfireSlots is how many items cook on one at once.
 	campfireSlots = 4
 	// campfireCookTicks is how long each item cooks.
@@ -39,18 +42,18 @@ const (
 	// armorFeet is the boots' armour slot.
 	armorFeet       = 3
 	campfireTimeTag = "ItemTime"
-	// stateExtinguished is set on a campfire that is out.
-	stateExtinguished = "extinguished"
 )
 
 // shovels are the items that put a campfire out (BDS's use lists the six).
 var shovels = map[string]bool{
-	"minecraft:wooden_shovel": true, "minecraft:stone_shovel": true, "minecraft:iron_shovel": true,
-	"minecraft:golden_shovel": true, "minecraft:diamond_shovel": true, "minecraft:netherite_shovel": true,
+	itemname.WoodenShovel: true, itemname.StoneShovel: true, itemname.IronShovel: true,
+	itemname.GoldenShovel: true, itemname.DiamondShovel: true, itemname.NetheriteShovel: true,
 }
 
 // isCampfireName reports whether name is a campfire or soul campfire.
-func isCampfireName(name string) bool { return name == nameCampfire || name == nameSoulCampfire }
+func isCampfireName(name string) bool {
+	return name == blockname.Campfire || name == blockname.SoulCampfire
+}
 
 // Campfire is a campfire's or soul campfire's block entity: the four items cooking on it and
 // how long each has cooked. Get it with [CampfireAt]. Runs: owner of its chunk.
@@ -166,7 +169,7 @@ func (c *Campfire) NetworkData(pos cube.Pos) map[string]any {
 
 // recipeBlock is the recipe tag the campfire at pos cooks by.
 func (c *Campfire) recipeBlock(r *world.Region, pos cube.Pos) string {
-	if b, ok := r.Block(pos, 0); ok && c.s.reg.Blocks.Name(b) == nameSoulCampfire {
+	if b, ok := r.Block(pos, 0); ok && c.s.reg.Blocks.Name(b) == blockname.SoulCampfire {
 		return "soul_campfire"
 	}
 	return "campfire"
@@ -194,7 +197,7 @@ func (c *Campfire) TickBlockEntity(r *world.Region, pos cube.Pos) {
 	if !ok {
 		return
 	}
-	if v, _ := c.s.reg.Blocks.States(b)[stateExtinguished].(uint8); v != 0 {
+	if v, _ := c.s.reg.Blocks.States(b)[statename.Extinguished].(uint8); v != 0 {
 		if c.times != [campfireSlots]int32{} {
 			c.times = [campfireSlots]int32{}
 			c.chunk.Changed()
@@ -347,7 +350,7 @@ func (p *Player) useCampfire(r *world.Region, u *BlockUse) bool {
 // ignitesCampfire reports whether an item lights a campfire: flint and steel, or anything with
 // Fire Aspect.
 func ignitesCampfire(s ItemStack) bool {
-	if s.Name == nameFlintSteel {
+	if s.Name == itemname.FlintAndSteel {
 		return true
 	}
 	for _, e := range s.Enchants() {
@@ -395,14 +398,14 @@ func (s *Host) campfireHurt(r *world.Region, l Living, c campfireTouch) {
 // touchCampfire notes the campfire b at pos in an entity's box: a lit one's damage, the
 // strongest when there are several, or the first unlit one.
 func (s *Host) touchCampfire(c *campfireTouch, pos cube.Pos, b uint32) {
-	if v, _ := s.reg.Blocks.States(b)[stateExtinguished].(uint8); v != 0 {
+	if v, _ := s.reg.Blocks.States(b)[statename.Extinguished].(uint8); v != 0 {
 		if !c.unlit {
 			c.unlit, c.unlitPos = true, pos
 		}
 		return
 	}
 	damage := float32(campfireDamage)
-	if s.reg.Blocks.Name(b) == nameSoulCampfire {
+	if s.reg.Blocks.Name(b) == blockname.SoulCampfire {
 		damage = soulCampfireDamage
 	}
 	c.damage = max(c.damage, damage)

@@ -5,6 +5,9 @@ import (
 
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // Copper's oxidation stages by name, as BDS 1.26.60's copper blocks hold them (CopperBlock's
@@ -16,12 +19,6 @@ const (
 	copperWeathered = "weathered_"
 	copperOxidized  = "oxidized_"
 	copperWaxed     = "minecraft:waxed_"
-	// copperBlockName and copperExposedBlock are the one pair that does not follow the prefix
-	// rule: the first stage of the plain block is copper_block, the next exposed_copper.
-	copperBlockName    = "minecraft:copper_block"
-	copperExposedBlock = "minecraft:exposed_copper"
-	// copperUpperBit marks a door's upper half, which changes with the lower.
-	copperUpperBit = "upper_block_bit"
 )
 
 // copperStages are the prefixes of oxidation stages 1 to 3.
@@ -42,7 +39,7 @@ func (s *Host) copperStage(name string) (int, bool) {
 			return i + 1, true
 		}
 	}
-	if name == copperBlockName {
+	if name == blockname.CopperBlock {
 		return 0, true
 	}
 	_, ok = s.reg.Blocks.Block("minecraft:" + copperExposed + base)
@@ -55,8 +52,8 @@ func (s *Host) lessOxidized(name string) string {
 	if !ok || stage == 0 {
 		return ""
 	}
-	if name == copperExposedBlock {
-		return copperBlockName
+	if name == blockname.ExposedCopper {
+		return blockname.CopperBlock
 	}
 	base := strings.TrimPrefix(name, "minecraft:")
 	base = strings.TrimPrefix(base, copperStages[stage-1])
@@ -84,7 +81,7 @@ func (s *Host) deoxidize(r *world.Region, pos cube.Pos) bool {
 	if !ok || !r.SetBlock(pos, 0, next) {
 		return false
 	}
-	if upper, isDoor := states[copperUpperBit].(uint8); isDoor {
+	if upper, isDoor := states[statename.UpperBlockBit].(uint8); isDoor {
 		other := pos.Side(cube.FaceUp)
 		if upper != 0 {
 			other = pos.Side(cube.FaceDown)

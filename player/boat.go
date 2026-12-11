@@ -15,6 +15,10 @@ import (
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
 	"github.com/helix-bedrock/world/nbtkey"
+
+	"github.com/helix-bedrock/helix-data/entityname"
+
+	"github.com/helix-bedrock/helix-data/itemname"
 )
 
 // Boats and chest boats as BDS 1.26.60 runs them: the item places them, hits and
@@ -25,8 +29,6 @@ import (
 // player's; one no one steers moves by itself (boatphysics.go). Not built yet: lava
 // damage, pulling mobs in, dispensers placing boats, and the paddles other players see.
 const (
-	nameBoat      = "minecraft:boat"
-	nameChestBoat = "minecraft:chest_boat"
 
 	// boatWidth and boatHeight are collision_box.
 	boatWidth  = 1.4
@@ -75,9 +77,9 @@ func boatItemName(wood int32, chest bool) string {
 	}
 	if wood == woodBamboo {
 		if chest {
-			return "minecraft:bamboo_chest_raft"
+			return itemname.BambooChestRaft
 		}
-		return "minecraft:bamboo_raft"
+		return itemname.BambooRaft
 	}
 	if chest {
 		return "minecraft:" + boatWoods[wood] + "_chest_boat"
@@ -204,9 +206,9 @@ func boatRideRules(wood int32, chest bool) *ride.Rules {
 
 func (b *Boat) id() string {
 	if b.chest != nil {
-		return nameChestBoat
+		return entityname.ChestBoat
 	}
-	return nameBoat
+	return entityname.Boat
 }
 
 func (b *Boat) config(uniqueID int64, runtimeID uint64, pos mgl32.Vec3, rot world.Rotation) world.EntityConfig {
@@ -616,7 +618,7 @@ func (s *Host) loadBoat(r *world.Region, at mcdb.ChunkPos, saved chunk.Entity, i
 		return false
 	}
 	wood, _ := saved.Data[nbtkey.Variant].(int32)
-	b := s.newBoat(wood, id == nameChestBoat)
+	b := s.newBoat(wood, id == entityname.ChestBoat)
 	b.saved = maps.Clone(saved.Data)
 	b.name, _ = saved.Data[nbtkey.CustomName].(string)
 	b.awayIDs = loadLinks(saved.Data)

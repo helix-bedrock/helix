@@ -1,6 +1,8 @@
 package player
 
 import (
+	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/copper"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
@@ -22,7 +24,7 @@ func (s *Host) SetCopper(r *world.Region, pos cube.Pos, block uint32, to copper.
 		return false
 	}
 	blocks := s.reg.Blocks
-	if upper, isDoor := blocks.States(block)[copperUpperBit].(uint8); isDoor {
+	if upper, isDoor := blocks.States(block)[statename.UpperBlockBit].(uint8); isDoor {
 		other := pos.Side(cube.FaceUp)
 		if upper != 0 {
 			other = pos.Side(cube.FaceDown)
@@ -70,7 +72,7 @@ func (p *Player) useOnCopper(r *world.Region, u *BlockUse) bool {
 	var event int32
 	axe := p.holdsAxe()
 	switch {
-	case p.inventory.Held().Name == nameHoneycomb && !in.Waxed:
+	case p.inventory.Held().Name == itemname.Honeycomb && !in.Waxed:
 		in.Waxed, event = true, packet.LevelEventWaxOn
 	case axe && in.Waxed:
 		in.Waxed, event = false, packet.LevelEventWaxOff

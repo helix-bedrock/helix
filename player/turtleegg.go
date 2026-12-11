@@ -10,6 +10,13 @@ import (
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+
+	"github.com/helix-bedrock/helix-data/entityname"
+
+	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // Turtle eggs, matching BDS 1.26.60: cracking and hatching, stacking up to four, breaking
@@ -23,11 +30,6 @@ import (
 
 const (
 	nameTurtleEgg = turtleegg.Name
-	typeTurtle    = "minecraft:turtle"
-	nameBowl      = "minecraft:bowl"
-
-	stateEggCount = "turtle_egg_count"
-	stateCracked  = "cracked_state"
 
 	eggSunFrom, eggSunTo = 0.65, 0.69
 	eggOtherOdds         = 500
@@ -47,8 +49,8 @@ var (
 
 // eggZombies are the mobs BDS counts as zombies, whose landing leaves eggs alone.
 var eggZombies = map[string]bool{
-	"minecraft:zombie": true, "minecraft:husk": true, "minecraft:drowned": true,
-	"minecraft:zombie_villager": true, "minecraft:zombie_villager_v2": true, "minecraft:frostbite": true,
+	entityname.Zombie: true, entityname.Husk: true, entityname.Drowned: true,
+	entityname.ZombieVillager: true, entityname.ZombieVillagerV2: true, entityname.Frostbite: true,
 }
 
 // eggState is the place of the egg's state in values.
@@ -68,9 +70,9 @@ func (s *Host) TickEgg(r *world.Region, pos cube.Pos, block uint32) {
 	if (sun <= eggSunFrom || sun >= eggSunTo) && rand.IntN(eggOtherOdds) != 0 { //nolint:gosec // game randomness
 		return
 	}
-	if c := s.eggState(block, stateCracked, eggCracks[:]); c+1 < len(eggCracks) {
+	if c := s.eggState(block, statename.CrackedState, eggCracks[:]); c+1 < len(eggCracks) {
 		playSound(r, pos, soundEvent{name: packet.SoundEventTurtleEggCrack, pos: blockVec(pos), extra: -1}, nil)
-		if r.SetBlock(pos, 0, s.withState(block, stateCracked, eggCracks[c+1])) {
+		if r.SetBlock(pos, 0, s.withState(block, statename.CrackedState, eggCracks[c+1])) {
 			r.UpdateNeighbours(pos)
 		}
 		s.postBlockGameEvent(r, gameEventBlockChange, pos, nil, 0, false)
@@ -83,9 +85,9 @@ func (s *Host) TickEgg(r *world.Region, pos cube.Pos, block uint32) {
 func (s *Host) hatchEggs(r *world.Region, pos cube.Pos, block uint32) {
 	at := blockVec(pos)
 	playSound(r, pos, soundEvent{name: packet.SoundEventTurtleEggHatched, pos: at, extra: -1}, nil)
-	for range s.eggState(block, stateEggCount, eggCounts[:]) + 1 {
+	for range s.eggState(block, statename.TurtleEggCount, eggCounts[:]) + 1 {
 		levelEvent(r, pos, at, packet.LevelEventParticlesDestroyBlock, int32(s.reg.Blocks.Hash(block))) //nolint:gosec // hashes are sent as int32
-		baby, ok := s.newMob(typeTurtle, at, 0, definition.InitBorn, "")
+		baby, ok := s.newMob(entityname.Turtle, at, 0, definition.InitBorn, "")
 		if !ok {
 			continue
 		}
@@ -103,14 +105,14 @@ func (s *Host) hatchEggs(r *world.Region, pos cube.Pos, block uint32) {
 // useTurtleEgg is a click on eggs with an egg in hand: one more on the pile, up to four.
 func (p *Player) useTurtleEgg(r *world.Region, u *BlockUse) bool {
 	s := p.s
-	n := s.eggState(u.Block, stateEggCount, eggCounts[:])
+	n := s.eggState(u.Block, statename.TurtleEggCount, eggCounts[:])
 	if u.Item.Name != nameTurtleEgg || u.Item.Empty() || n+1 >= len(eggCounts) {
 		return false
 	}
 	if !p.abilities.Flag(AbilityBuild) {
 		return true
 	}
-	next := s.withState(u.Block, stateEggCount, eggCounts[n+1])
+	next := s.withState(u.Block, statename.TurtleEggCount, eggCounts[n+1])
 	if next == u.Block || s.obstructed(r, u.Pos, u.Block) {
 		return true
 	}
@@ -129,7 +131,7 @@ func (p *Player) useTurtleEgg(r *world.Region, u *BlockUse) bool {
 	p.useUpHeld()
 	playSound(r, u.Pos, s.blockSound(packet.SoundEventPlace, blockCenter(u.Pos), next), nil)
 	s.postBlockGameEvent(r, gameEventBlockPlace, u.Pos, p, next, true)
-	if below, ok := r.Block(u.Pos.Side(cube.FaceDown), 0); ok && s.reg.Blocks.Name(below) == "minecraft:sand" {
+	if below, ok := r.Block(u.Pos.Side(cube.FaceDown), 0); ok && s.reg.Blocks.Name(below) == blockname.Sand {
 		levelEvent(r, u.Pos, blockVec(u.Pos), packet.LevelEventParticleCropGrowth, int32(s.reg.Blocks.Hash(next))) //nolint:gosec // hashes are sent as int32
 	}
 	return true
@@ -142,8 +144,8 @@ func (s *Host) eggsLeft(r *world.Region, pos cube.Pos, block uint32, sound strin
 		return 0, false
 	}
 	playSound(r, pos, soundEvent{name: sound, pos: blockVec(pos), extra: -1}, nil)
-	if n := s.eggState(block, stateEggCount, eggCounts[:]); n > 0 {
-		return s.withState(block, stateEggCount, eggCounts[n-1]), true
+	if n := s.eggState(block, statename.TurtleEggCount, eggCounts[:]); n > 0 {
+		return s.withState(block, statename.TurtleEggCount, eggCounts[n-1]), true
 	}
 	return s.reg.Blocks.Air(), true
 }
@@ -151,7 +153,7 @@ func (s *Host) eggsLeft(r *world.Region, pos cube.Pos, block uint32, sound strin
 // eggBroken is eggsLeft for a player's break: Silk Touch makes the crack sound.
 func (p *Player) eggBroken(r *world.Region, pos cube.Pos, block uint32) (left uint32, ok bool) {
 	sound := packet.SoundEventTurtleEggBreak
-	if held := p.inventory.main[p.inventory.held]; held.Name != nameEnchBook && hasEnchant(held, enchantSilkTouch) {
+	if held := p.inventory.main[p.inventory.held]; held.Name != itemname.EnchantedBook && hasEnchant(held, enchantSilkTouch) {
 		sound = packet.SoundEventTurtleEggCrack
 	}
 	return p.s.eggsLeft(r, pos, block, sound)
@@ -178,7 +180,7 @@ func (s *Host) landOnEggs(r *world.Region, feet mgl32.Vec3, volume float32, typ 
 // trampleEggs breaks one egg at pos 1 time in odds.
 func (s *Host) trampleEggs(r *world.Region, pos cube.Pos, volume float32, typ string, may bool, odds int) {
 	b, ok := r.Block(pos, 0)
-	if !ok || s.reg.Blocks.Name(b) != nameTurtleEgg || volume < eggTrampleVolume || !may || typ == typeTurtle {
+	if !ok || s.reg.Blocks.Name(b) != nameTurtleEgg || volume < eggTrampleVolume || !may || typ == entityname.Turtle {
 		return
 	}
 	if rand.IntN(odds) != 0 { //nolint:gosec // game randomness

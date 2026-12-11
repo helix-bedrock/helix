@@ -8,6 +8,10 @@ import (
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/nbtkey"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+
+	"github.com/helix-bedrock/helix-data/itemname"
 )
 
 // Lecterns as BDS 1.26.60 runs them: the block's use, hits and breaking dropping the
@@ -18,13 +22,10 @@ import (
 // is set), and clicking a lectern with a book opens window type 25 (no container manager,
 // so nothing stays open).
 const (
-	lecternBlock      = "minecraft:lectern"
 	lecternHasBookTag = "hasBook"
 	lecternBookTag    = "book"
 	lecternPageTag    = "page"
 	lecternPagesTag   = "totalPages"
-	nameWritableBook  = "minecraft:writable_book"
-	nameWrittenBook   = "minecraft:written_book"
 	// lecternSignalTop is the comparator signal's range above 1: the last page gives
 	// 1 + lecternSignalTop; lecternFewPages is the page count below which any page does.
 	lecternSignalTop = 14
@@ -118,7 +119,7 @@ func (l *Lectern) BindBlockEntity(h world.ChunkHandle) { l.chunk = h }
 
 // KeepBlockEntity keeps the book when only the block's state changes (powered_bit).
 func (l *Lectern) KeepBlockEntity(block uint32) bool {
-	return l.s.reg.Blocks.Name(block) == lecternBlock
+	return l.s.reg.Blocks.Name(block) == blockname.Lectern
 }
 
 // loadLectern brings back a saved lectern.
@@ -168,7 +169,7 @@ func (l *Lectern) NetworkData(pos cube.Pos) map[string]any {
 
 // isLecternBook reports whether a lectern takes the item: a book and quill or a written book.
 func isLecternBook(item ItemStack) bool {
-	return item.Name == nameWritableBook || item.Name == nameWrittenBook
+	return item.Name == itemname.WritableBook || item.Name == itemname.WrittenBook
 }
 
 // useLectern is the use listener: only a player who may open containers. A book held on an

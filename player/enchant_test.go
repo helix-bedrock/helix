@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/world/cube"
@@ -116,7 +118,7 @@ func TestAnvil(t *testing.T) {
 		t.Fatalf("merge: damage %d cost %d", itemDamage(out.Result), out.Cost)
 	}
 
-	book := stack(itemEnchantedBook, 0, EnchantLevel{ID: EnchantSharpness, Level: 3})
+	book := stack(itemname.EnchantedBook, 0, EnchantLevel{ID: EnchantSharpness, Level: 3})
 	out = vanillaAnvil(p, stack("minecraft:iron_sword", 0), book, "")
 	if !hasEnchant(out.Result, EnchantSharpness) || out.Cost != 3 {
 		t.Fatalf("book: cost %d", out.Cost)
@@ -153,8 +155,8 @@ func TestGrindstone(t *testing.T) {
 	if hasEnchant(out.Result, EnchantSharpness) || !hasEnchant(out.Result, enchantVanishing) || repairCost(out.Result) != 1 || out.Experience != 12 {
 		t.Fatalf("curse: %+v", out)
 	}
-	out = vanillaGrindstone(p, stack(itemEnchantedBook, 0, EnchantLevel{ID: EnchantSharpness, Level: 1}), ItemStack{})
-	if out.Result.Name != itemBook {
+	out = vanillaGrindstone(p, stack(itemname.EnchantedBook, 0, EnchantLevel{ID: EnchantSharpness, Level: 1}), ItemStack{})
+	if out.Result.Name != itemname.Book {
 		t.Fatalf("book: %s", out.Result.Name)
 	}
 	out = vanillaGrindstone(p, stack("minecraft:iron_sword", 200), stack("minecraft:iron_sword", 100))
@@ -208,7 +210,7 @@ func TestEnchantAction(t *testing.T) {
 	p.attributes.set(attrLevel, 30)
 	p.window.kind, p.window.open = ContainerEnchantingTable, true
 	sword := p.s.freshStack(stack("minecraft:iron_sword", 0))
-	lapis := p.s.freshStack(ItemStack{Name: itemLapis, Count: 5})
+	lapis := p.s.freshStack(ItemStack{Name: itemname.LapisLazuli, Count: 5})
 	p.inventory.ui[enchantInputSlot], p.inventory.ui[enchantLapisSlot] = sword, lapis
 	p.enchant.seeded = true
 	p.enchant.options, p.enchant.input = vanillaEnchantOptions(p, sword, 15), sword.netID
@@ -243,7 +245,7 @@ func TestEnchantSwappedItem(t *testing.T) {
 	p.window.kind, p.window.open = ContainerEnchantingTable, true
 	sword := p.s.freshStack(stack("minecraft:iron_sword", 0))
 	p.inventory.ui[enchantInputSlot] = sword
-	p.inventory.ui[enchantLapisSlot] = p.s.freshStack(ItemStack{Name: itemLapis, Count: 5})
+	p.inventory.ui[enchantLapisSlot] = p.s.freshStack(ItemStack{Name: itemname.LapisLazuli, Count: 5})
 	p.enchant.seeded = true
 	p.enchant.options, p.enchant.input = vanillaEnchantOptions(p, sword, 15), sword.netID
 	p.requests.work = p.inventory
@@ -309,17 +311,17 @@ func TestAnvilWear(t *testing.T) {
 			}
 		}
 		p.SetTuning(TuneAnvilWearChance, 2)
-		wear(at(anvilBlock), at(anvilChipped))
-		wear(at(anvilDeprecated), at(anvilChipped))
-		wear(at(anvilChipped), at(anvilDamaged))
-		wear(at(anvilDamaged), blocks.Air())
+		wear(at(blockname.Anvil), at(blockname.ChippedAnvil))
+		wear(at(blockname.DeprecatedAnvil), at(blockname.ChippedAnvil))
+		wear(at(blockname.ChippedAnvil), at(blockname.DamagedAnvil))
+		wear(at(blockname.DamagedAnvil), blocks.Air())
 		stone, _ := blocks.Block("minecraft:stone")
 		wear(stone, stone)
 		p.SetTuning(TuneAnvilWearChance, 0)
-		wear(at(anvilBlock), at(anvilBlock))
+		wear(at(blockname.Anvil), at(blockname.Anvil))
 		p.SetTuning(TuneAnvilWearChance, 2)
 		p.gameMode = GameModeCreative
-		wear(at(anvilBlock), at(anvilBlock))
+		wear(at(blockname.Anvil), at(blockname.Anvil))
 	})
 }
 
@@ -327,7 +329,7 @@ func TestAnvilWear(t *testing.T) {
 func TestEnchantTableEntity(t *testing.T) {
 	p, _ := apiWorld(t, func(*Setup) {})
 	made := chestEntities{s: p.s}
-	block, ok := p.s.reg.Blocks.StateID(enchantingTable, map[string]any{})
+	block, ok := p.s.reg.Blocks.StateID(blockname.EnchantingTable, map[string]any{})
 	if !ok {
 		t.Fatal("no table block")
 	}
@@ -352,7 +354,7 @@ func TestEnchantTableEntity(t *testing.T) {
 func TestEnchantResultSlot(t *testing.T) {
 	p, _ := apiWorld(t, func(*Setup) {})
 	p.window.kind, p.window.open = ContainerEnchantingTable, true
-	book := p.s.freshStack(ItemStack{Name: itemBook, Count: 1})
+	book := p.s.freshStack(ItemStack{Name: itemname.Book, Count: 1})
 	p.inventory.ui[enchantInputSlot] = book
 	st := &p.requests
 	st.work = p.inventory
@@ -433,24 +435,24 @@ func TestUIItemsAtLoad(t *testing.T) {
 	p, _ := apiWorld(t, func(*Setup) {})
 	ids := func() int32 { return p.s.stackIDs.Add(1) }
 	var inv playerItems
-	inv.ui[enchantInputSlot] = ItemStack{Name: itemBook, Count: 1}
-	inv.ui[enchantLapisSlot] = ItemStack{Name: itemLapis, Count: 5}
+	inv.ui[enchantInputSlot] = ItemStack{Name: itemname.Book, Count: 1}
+	inv.ui[enchantLapisSlot] = ItemStack{Name: itemname.LapisLazuli, Count: 5}
 	if inv.takeUIItems(p.s.reg, ids, true) || !inv.ui[enchantInputSlot].Empty() || !inv.ui[enchantLapisSlot].Empty() {
 		t.Fatalf("items stayed: %+v", inv.ui[enchantInputSlot])
 	}
-	if inv.main[0].Name != itemBook || inv.main[1].Name != itemLapis {
+	if inv.main[0].Name != itemname.Book || inv.main[1].Name != itemname.LapisLazuli {
 		t.Fatalf("inventory %+v %+v", inv.main[0], inv.main[1])
 	}
 	var full playerItems
 	for i := range full.main {
 		full.main[i] = ItemStack{Name: "minecraft:iron_sword", Count: 1}
 	}
-	full.ui[enchantInputSlot] = ItemStack{Name: itemBook, Count: 1}
+	full.ui[enchantInputSlot] = ItemStack{Name: itemname.Book, Count: 1}
 	if !full.takeUIItems(p.s.reg, ids, true) || full.ui[enchantInputSlot].Empty() {
 		t.Fatal("no room, but nothing left to drop")
 	}
 	var dead playerItems
-	dead.ui[enchantInputSlot] = ItemStack{Name: itemBook, Count: 1}
+	dead.ui[enchantInputSlot] = ItemStack{Name: itemname.Book, Count: 1}
 	if !dead.takeUIItems(p.s.reg, ids, false) || !dead.main[0].Empty() {
 		t.Fatal("a dead player's item went to the inventory")
 	}
@@ -462,9 +464,9 @@ func TestEnchantBook(t *testing.T) {
 	p.rng = rand.New(rand.NewPCG(1, 2))
 	p.attributes.set(attrLevel, 30)
 	p.window.kind, p.window.open = ContainerEnchantingTable, true
-	book := p.s.freshStack(ItemStack{Name: itemBook, Count: 1})
+	book := p.s.freshStack(ItemStack{Name: itemname.Book, Count: 1})
 	p.inventory.ui[enchantInputSlot] = book
-	p.inventory.ui[enchantLapisSlot] = p.s.freshStack(ItemStack{Name: itemLapis, Count: 5})
+	p.inventory.ui[enchantLapisSlot] = p.s.freshStack(ItemStack{Name: itemname.LapisLazuli, Count: 5})
 	p.enchant.seeded = true
 	p.enchant.options, p.enchant.input = vanillaEnchantOptions(p, book, 15), book.netID
 	p.requests.work = p.inventory
@@ -472,7 +474,7 @@ func TestEnchantBook(t *testing.T) {
 	if status != protocol.ItemStackResponseStatusOK || !p.requests.refresh {
 		t.Fatalf("status %d refresh %v", status, p.requests.refresh)
 	}
-	if res := p.requests.craft.results[0].stack; res.Name != itemEnchantedBook || res.Tag[nbtkey.Ench] == nil {
+	if res := p.requests.craft.results[0].stack; res.Name != itemname.EnchantedBook || res.Tag[nbtkey.Ench] == nil {
 		t.Fatalf("result %+v", res)
 	}
 }
@@ -552,7 +554,7 @@ func TestRequire(t *testing.T) {
 	}
 
 	p.requests.craft = craftState{}
-	p.inventory.ui[enchantLapisSlot] = p.s.freshStack(ItemStack{Name: itemLapis, Count: 5})
+	p.inventory.ui[enchantLapisSlot] = p.s.freshStack(ItemStack{Name: itemname.LapisLazuli, Count: 5})
 	p.requests.work = p.inventory
 	if status, _ := p.craftEnchant(action); status != protocol.ItemStackResponseStatusOK {
 		t.Fatalf("with lapis: status %d", status)

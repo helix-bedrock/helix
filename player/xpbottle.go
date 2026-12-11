@@ -12,8 +12,6 @@ import (
 // the xp_bottle entity's grant_xp shows a potion splash in the bottle's colour and
 // leaves experience orbs worth minXP plus a random number below maxXP - minXP.
 const (
-	nameXPBottleItem = "minecraft:experience_bottle"
-	nameXPBottle     = "minecraft:xp_bottle"
 	// xpBottleColour is the splash's colour, BDS's (0.2196, 0.3647, 0.7765, 1) as ARGB.
 	xpBottleColour uint32 = 0xff385dc6
 )

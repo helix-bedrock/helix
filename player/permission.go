@@ -3,23 +3,14 @@ package player
 import (
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
-)
 
-// Allow and deny blocks decide where players may build, as BDS 1.26.60 checks it when
-// using an item on a block and when breaking one: the column under the block is walked
-// down from it, and the first allow block found lets the player build there, the first deny
-// block stops it; with neither, the game mode decides. A column holding a border block is
-// closed to everyone, and so is everything above the world's top. A creative operator skips
-// all of it and only needs the build or mine ability.
-const (
-	allowBlockName = "minecraft:allow"
-	denyBlockName  = "minecraft:deny"
+	"github.com/helix-bedrock/helix-data/blockname"
 )
 
 // worldBuilderBlocks are the blocks with BDS's RequiresWorldBuilder property (BlockType
 // properties bit 21, set where allow, deny and border are
 // registered): only a creative operator breaks them.
-var worldBuilderBlocks = map[string]bool{allowBlockName: true, denyBlockName: true, "minecraft:border_block": true}
+var worldBuilderBlocks = map[string]bool{blockname.Allow: true, blockname.Deny: true, blockname.BorderBlock: true}
 
 // BlockPermissionFunc decides whether p may break the block at pos (destroy) or use what it
 // holds on the block at pos, clicked on face. Vanilla is BDS's allow, deny and border block
@@ -92,7 +83,7 @@ func (p *Player) adventureMay(name string, destroy bool) bool {
 // ignoresDestroyPermission is BDS's getIgnoresDestroyPermissions: only an item frame holding
 // an item (ItemFrameBlock), so hitting the item out of it is not stopped.
 func (s *Host) ignoresDestroyPermission(r *world.Region, pos cube.Pos, name string) bool {
-	if name != frameBlock && name != glowFrameBlock {
+	if name != blockname.Frame && name != blockname.GlowFrame {
 		return false
 	}
 	f, ok := FrameAt(r, pos)
@@ -134,9 +125,9 @@ func (s *Host) columnRule(r *world.Region, pos cube.Pos) columnRule {
 			continue
 		}
 		switch blocks.Name(b) {
-		case allowBlockName:
+		case blockname.Allow:
 			return ruleAllow
-		case denyBlockName:
+		case blockname.Deny:
 			return ruleDeny
 		}
 	}

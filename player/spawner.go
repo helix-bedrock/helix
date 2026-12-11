@@ -14,6 +14,12 @@ import (
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/nbtkey"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+
+	"github.com/helix-bedrock/helix-data/entityname"
+
+	"github.com/helix-bedrock/helix-data/itemname"
 )
 
 // Monster spawners and spawn eggs, as BDS 1.26.60.
@@ -61,8 +67,6 @@ const (
 	spawnerDisplayW     = 0.8
 	spawnerDisplayH     = 1.8
 	spawnerDisplayScale = 1
-	// mobSpawnerBlock is the spawner's block.
-	mobSpawnerBlock = "minecraft:mob_spawner"
 	// blockEventSpawnerDelay is the BlockEvent a delay reset sends.
 	blockEventSpawnerDelay = 1
 )
@@ -299,13 +303,13 @@ func spawnEggMob(item string) string {
 	}
 	switch name {
 	case "minecraft:evoker":
-		return "minecraft:evocation_illager"
-	case "minecraft:tropical_fish":
-		return "minecraft:tropicalfish"
-	case "minecraft:villager":
-		return "minecraft:villager_v2"
-	case "minecraft:zombie_villager":
-		return "minecraft:zombie_villager_v2"
+		return entityname.EvocationIllager
+	case itemname.TropicalFish:
+		return entityname.Tropicalfish
+	case entityname.Villager:
+		return entityname.VillagerV2
+	case entityname.ZombieVillager:
+		return entityname.ZombieVillagerV2
 	}
 	return name
 }
@@ -317,7 +321,7 @@ func (p *Player) useSpawnEgg(r *world.Region, clicked cube.Pos, face int32, held
 	if typ == "" || !p.s.CanSpawnMob(typ) {
 		return false
 	}
-	if b, ok := r.Block(clicked, 0); ok && p.s.reg.Blocks.Name(b) == mobSpawnerBlock {
+	if b, ok := r.Block(clicked, 0); ok && p.s.reg.Blocks.Name(b) == blockname.MobSpawner {
 		be, ok := r.BlockEntity(clicked)
 		sp, isSpawner := be.(*MobSpawner)
 		if !ok || !isSpawner {

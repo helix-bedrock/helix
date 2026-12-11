@@ -12,6 +12,12 @@ import (
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/nbtkey"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+
+	"github.com/helix-bedrock/helix-data/entityname"
+
+	"github.com/helix-bedrock/helix-data/itemname"
 )
 
 // Buckets that hold a mob, powder snow, and milk, from BDS 1.26.60's BucketItem.
@@ -48,29 +54,25 @@ type mobBucket struct {
 }
 
 var mobBuckets = [...]mobBucket{
-	{item: "minecraft:cod_bucket", mob: "minecraft:cod", water: true},
-	{item: "minecraft:salmon_bucket", mob: "minecraft:salmon", water: true},
-	{item: "minecraft:tropical_fish_bucket", mob: "minecraft:tropicalfish", water: true},
-	{item: "minecraft:pufferfish_bucket", mob: "minecraft:pufferfish", water: true},
-	{item: "minecraft:axolotl_bucket", mob: "minecraft:axolotl", water: true},
-	{item: "minecraft:tadpole_bucket", mob: "minecraft:tadpole", water: true},
-	{item: "minecraft:sulfur_cube_bucket", mob: "minecraft:sulfur_cube", event: "minecraft:spawn_medium"},
+	{item: itemname.CodBucket, mob: "minecraft:cod", water: true},
+	{item: itemname.SalmonBucket, mob: "minecraft:salmon", water: true},
+	{item: itemname.TropicalFishBucket, mob: entityname.Tropicalfish, water: true},
+	{item: itemname.PufferfishBucket, mob: "minecraft:pufferfish", water: true},
+	{item: itemname.AxolotlBucket, mob: entityname.Axolotl, water: true},
+	{item: itemname.TadpoleBucket, mob: entityname.Tadpole, water: true},
+	{item: itemname.SulfurCubeBucket, mob: entityname.SulfurCube, event: "minecraft:spawn_medium"},
 }
 
 // bucketByAux is BDS's BucketFillType, the aux value of the old bucket item, which
 // interactions still name ("bucket:1" is milk).
 var bucketByAux = map[int]string{
-	0: emptyBucket, 1: nameMilkBucket, 2: "minecraft:cod_bucket", 3: "minecraft:salmon_bucket",
-	4: "minecraft:tropical_fish_bucket", 5: "minecraft:pufferfish_bucket", 8: "minecraft:water_bucket",
-	10: "minecraft:lava_bucket", 11: namePowderSnowBucket, 12: "minecraft:axolotl_bucket",
-	13: "minecraft:tadpole_bucket", 14: "minecraft:sulfur_cube_bucket",
+	0: itemname.Bucket, 1: itemname.MilkBucket, 2: itemname.CodBucket, 3: itemname.SalmonBucket,
+	4: itemname.TropicalFishBucket, 5: itemname.PufferfishBucket, 8: itemname.WaterBucket,
+	10: itemname.LavaBucket, 11: itemname.PowderSnowBucket, 12: itemname.AxolotlBucket,
+	13: itemname.TadpoleBucket, 14: itemname.SulfurCubeBucket,
 }
 
 const (
-	nameMilkBucket       = "minecraft:milk_bucket"
-	namePowderSnowBucket = "minecraft:powder_snow_bucket"
-	namePowderSnow       = "minecraft:powder_snow"
-	nameWaterBucket      = "minecraft:water_bucket"
 	// bucketUseTicks is every bucket's use time; only milk is used.
 	bucketUseTicks = 32
 	// The keys of a mob's data in its bucket.
@@ -131,7 +133,7 @@ func (p *Player) bucketMob(r *world.Region, o *Mob) bool {
 		return false
 	}
 	held := p.inventory.Held()
-	if held.Meta != 0 || b.water && held.Name != nameWaterBucket || !b.water && (held.Name != emptyBucket || o.m.Flag(behavior.FlagBaby)) {
+	if held.Meta != 0 || b.water && held.Name != itemname.WaterBucket || !b.water && (held.Name != itemname.Bucket || o.m.Flag(behavior.FlagBaby)) {
 		return false
 	}
 	if !p.bucketEntityAllowed(o, b.item) {
@@ -234,7 +236,7 @@ func (p *Player) pourMobBucket(clicked cube.Pos, face int32, held ItemStack, b m
 	var pos cube.Pos
 	sound := packet.SoundEventBucketEmptyFish
 	if b.water {
-		at, _, ok := p.pourLiquid(r, clicked, face, bucketLiquids[nameWaterBucket], pourFish, held.Name)
+		at, _, ok := p.pourLiquid(r, clicked, face, bucketLiquids[itemname.WaterBucket], pourFish, held.Name)
 		if !ok {
 			return false
 		}
@@ -294,7 +296,7 @@ func (p *Player) pourPowderSnow(clicked cube.Pos, face int32) bool {
 		return false
 	}
 	blocks := p.s.reg.Blocks
-	snow, ok := blocks.Block(namePowderSnow)
+	snow, ok := blocks.Block(blockname.PowderSnow)
 	if !ok {
 		return false
 	}
@@ -303,7 +305,7 @@ func (p *Player) pourPowderSnow(clicked cube.Pos, face int32) bool {
 	if !onSnow {
 		target, ok = r.Block(pos, 0)
 	}
-	if !ok || !p.s.game.replaceable(p, r, pos, target, snow) || !p.bucketEmptyAllowed(pos, namePowderSnowBucket) {
+	if !ok || !p.s.game.replaceable(p, r, pos, target, snow) || !p.bucketEmptyAllowed(pos, itemname.PowderSnowBucket) {
 		return false
 	}
 	if onSnow {
@@ -327,7 +329,7 @@ func (p *Player) drinkMilk() {
 	p.ClearEffects()
 	if !p.creative() {
 		p.useHeld()
-		left := ItemStack{Name: emptyBucket, Count: 1, netID: p.s.stackIDs.Add(1)}
+		left := ItemStack{Name: itemname.Bucket, Count: 1, netID: p.s.stackIDs.Add(1)}
 		if rest := p.Give(left); !rest.Empty() {
 			p.s.game.sys.DropItem(p, rest, false)
 		}

@@ -9,6 +9,8 @@ import (
 	"github.com/helix-bedrock/entity/state"
 	"github.com/helix-bedrock/helix/mob"
 	"github.com/helix-bedrock/helix/world"
+
+	"github.com/helix-bedrock/helix-data/entityname"
 )
 
 // Transform turns the mob into another one when its minecraft:transformation comes due:
@@ -100,7 +102,7 @@ func splitSpawnEvent(id string) (typ, event string) {
 // beside "zombie_pigman"; its alias table was not traced).
 func legacyEntityName(id string) (string, bool) {
 	if id == "minecraft:pig_zombie" {
-		return "minecraft:zombie_pigman", true
+		return entityname.ZombiePigman, true
 	}
 	return "", false
 }

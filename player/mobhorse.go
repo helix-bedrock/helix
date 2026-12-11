@@ -11,6 +11,8 @@ import (
 	"github.com/helix-bedrock/protocol/nbt"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/nbtkey"
+
+	"github.com/helix-bedrock/helix-data/blockname"
 )
 
 // The horse window: the inventory of a mob with minecraft:inventory of container_type horse
@@ -208,7 +210,6 @@ func (o *Mob) leaveHorse(p *Player) {
 // The death drop of a chested mob, as BDS 1.26.60's Mob::die: after the inventory, one
 // chest a block above the mob.
 const (
-	itemChest   = "minecraft:chest"
 	chestDropUp = 1
 )
 
@@ -233,6 +234,6 @@ func (o *Mob) dropInventoryOnDeath(r *world.Region) {
 		}
 	}
 	if chested {
-		o.deathItem(r, o.s.blockItem(itemChest), at.Add(mgl32.Vec3{0, chestDropUp, 0}))
+		o.deathItem(r, o.s.blockItem(blockname.Chest), at.Add(mgl32.Vec3{0, chestDropUp, 0}))
 	}
 }

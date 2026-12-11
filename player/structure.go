@@ -16,15 +16,14 @@ import (
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
 	"github.com/helix-bedrock/world/nbtkey"
+
+	"github.com/helix-bedrock/helix-data/blockname"
 )
 
 // Saving and placing structures as BDS 1.26.70 does, for structure blocks and /structure.
 // A box can reach into chunks another region owns: each chunk's part runs on its owner
 // (through Dimension.RunAt when it is not the caller's), and the work finishes on the region
 // that ran the last part. When the caller's region holds every chunk, everything runs at once.
-
-// structureVoidName is the block a save leaves out: its cell keeps whatever a load finds.
-const structureVoidName = "minecraft:structure_void"
 
 // Errors a structure save or load reports, each one of BDS's /structure messages.
 var (
@@ -143,7 +142,7 @@ func (s *Host) captureStructure(r *world.Region, at cube.Pos, size [3]int32, o c
 func (s *Host) captureChunk(r *world.Region, c *structureCapture, lo, hi cube.Pos, cx, cz int32, o captureOptions) {
 	blocks := s.reg.Blocks
 	air := blocks.Air()
-	void, hasVoid := blocks.Block(structureVoidName)
+	void, hasVoid := blocks.Block(blockname.StructureVoid)
 	x0, x1 := max(lo[0], int(cx)<<4), min(hi[0], int(cx)<<4+15)
 	z0, z1 := max(lo[2], int(cz)<<4), min(hi[2], int(cz)<<4+15)
 	var ticks []int32

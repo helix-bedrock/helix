@@ -15,7 +15,6 @@ import (
 
 // BDS 1.26.60's enchanting table.
 const (
-	enchantingTable      = "minecraft:enchanting_table"
 	enchantTableRotation = "rott"
 	enchantInputSlot     = 14
 	enchantLapisSlot     = 15
@@ -126,7 +125,7 @@ type BookshelvesFunc func(p *Player, r *world.Region, pos cube.Pos) int32
 // ("" to leave off). A result with no item means it makes nothing.
 type AnvilFunc func(p *Player, first, second ItemStack, name string) AnvilResult
 
-// GrindstoneFunc works out what a grindstone makes of first and second. A result with no
+// GrindstoneFunc works out what a blockname.Grindstone makes of first and second. A result with no
 // item means it makes nothing.
 type GrindstoneFunc func(p *Player, first, second ItemStack) GrindstoneResult
 

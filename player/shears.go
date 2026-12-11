@@ -4,22 +4,17 @@ import (
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+
+	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // Shears on blocks, from BDS 1.26.60. Mining speed and wear are mining.go's and
 // durability.go's, cutting trip wire circuit's. The item's use on a block
 // carves pumpkins. Not done: honeycomb from beehives and bee nests, dispensers
 // shearing, and shearing mobs (their minecraft:interact).
-
-// The names and numbers of carving a pumpkin.
-const (
-	nameShears        = "minecraft:shears"
-	namePumpkin       = "minecraft:pumpkin"
-	nameCarvedPumpkin = "minecraft:carved_pumpkin"
-	namePumpkinSeeds  = "minecraft:pumpkin_seeds"
-	// stateCardinal is the carved pumpkin's facing.
-	stateCardinal = "minecraft:cardinal_direction"
-)
 
 // carvedFacing is BDS's table from the face clicked to the carved face: the
 // face carved looks out of the side clicked. The top and bottom have none, and BDS then
@@ -32,10 +27,10 @@ var carvedFacing = [...]string{cube.FaceNorth: "north", cube.FaceSouth: "south",
 func (p *Player) useShearsOn(r *world.Region, clicked cube.Pos, face int32) bool {
 	blocks := p.s.reg.Blocks
 	b, ok := r.Block(clicked, 0)
-	if !ok || blocks.Name(b) != namePumpkin {
+	if !ok || blocks.Name(b) != blockname.Pumpkin {
 		return false
 	}
-	carved, ok := blocks.Block(nameCarvedPumpkin)
+	carved, ok := blocks.Block(blockname.CarvedPumpkin)
 	if !ok {
 		return false
 	}
@@ -44,15 +39,15 @@ func (p *Player) useShearsOn(r *world.Region, clicked cube.Pos, face int32) bool
 		for k, v := range blocks.States(carved) {
 			states[k] = v
 		}
-		states[stateCardinal] = carvedFacing[f]
-		if id, ok := blocks.StateID(nameCarvedPumpkin, states); ok {
+		states[statename.CardinalDirection] = carvedFacing[f]
+		if id, ok := blocks.StateID(blockname.CarvedPumpkin, states); ok {
 			carved = id
 		}
 	}
 	if r.SetBlock(clicked, 0, carved) {
 		r.UpdateNeighbours(clicked)
 	}
-	if seed, ok := p.s.NewItem(namePumpkinSeeds, 1, 0); ok {
+	if seed, ok := p.s.NewItem(itemname.PumpkinSeeds, 1, 0); ok {
 		d := NewBlockDrop(clicked, seed)
 		p.s.spawnItemFor(r, d.Stack, d.Pos, d.Velocity, d.PickupDelay, 0)
 	}

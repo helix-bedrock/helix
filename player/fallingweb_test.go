@@ -5,6 +5,7 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 
+	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 )
@@ -14,7 +15,7 @@ import (
 func TestFallingBlockInCobweb(t *testing.T) {
 	p, d, y := cartWorld(t, "minecraft:stone", nil)
 	blocks := p.s.reg.Blocks
-	web, ok1 := blocks.Block(nameCobweb)
+	web, ok1 := blocks.Block(blockname.Web)
 	sand, ok2 := blocks.Block("minecraft:sand")
 	if !ok1 || !ok2 {
 		t.Skip("no blocks")

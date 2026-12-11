@@ -3,6 +3,8 @@ package player
 import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/behavior"
+	"github.com/helix-bedrock/helix-data/entityname"
+	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix/mob"
 	"github.com/helix-bedrock/helix/world"
 )
@@ -131,7 +133,7 @@ func (m *Mob) dropsOfDeath(r *world.Region, cause DamageCause) {
 func (m *Mob) deathItems(r *world.Region, cause DamageCause) {
 	m.dropInventoryOnDeath(r)
 	m.dropOnDeath(r)
-	if cause == DamageLightning && m.m.Type() == typeTurtle {
-		m.deathItem(r, ItemStack{Name: nameBowl, Count: 1}, m.entity.Position())
+	if cause == DamageLightning && m.m.Type() == entityname.Turtle {
+		m.deathItem(r, ItemStack{Name: itemname.Bowl, Count: 1}, m.entity.Position())
 	}
 }

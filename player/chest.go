@@ -18,6 +18,8 @@ import (
 	"github.com/helix-bedrock/world/hx"
 	"github.com/helix-bedrock/world/mcdb"
 	"github.com/helix-bedrock/world/nbtkey"
+
+	"github.com/helix-bedrock/helix-data/blockname"
 )
 
 // Chest rules from BDS 1.26.60.
@@ -100,13 +102,13 @@ func newChestTable(blocks *registry.Blocks) (*chestTable, error) {
 // chestKindOf is the kind of chest a block is.
 func chestKindOf(name string) int8 {
 	switch {
-	case name == "minecraft:chest":
+	case name == blockname.Chest:
 		return chestPlain
-	case name == "minecraft:trapped_chest":
+	case name == blockname.TrappedChest:
 		return chestTrapped
 	case strings.HasSuffix(name, "copper_chest"):
 		return chestCopper
-	case name == "minecraft:ender_chest":
+	case name == blockname.EnderChest:
 		return chestEnder
 	case machineSpecs[name] != nil:
 		return chestMachine
@@ -322,33 +324,33 @@ func (e chestEntities) New(block uint32) world.BlockEntity {
 		return &GolemStatue{s: e.s}
 	}
 	switch name {
-	case jukeboxBlock:
+	case blockname.Jukebox:
 		return &jukeboxEntity{s: e.s}
-	case nameChiseledBookshelf:
+	case blockname.ChiseledBookshelf:
 		return &Bookshelf{s: e.s}
-	case lecternBlock:
+	case blockname.Lectern:
 		return &Lectern{s: e.s}
-	case nameBeacon:
+	case blockname.Beacon:
 		return &Beacon{s: e.s}
-	case nameConduit:
+	case blockname.Conduit:
 		return &Conduit{s: e.s, target: conduitNoTarget}
-	case nameCreakingHeart:
+	case blockname.CreakingHeart:
 		return e.s.newCreakingHeart()
-	case nameCauldron:
+	case blockname.Cauldron:
 		return e.s.newCauldron()
-	case flowerPotBlock:
+	case blockname.FlowerPot:
 		return &FlowerPot{s: e.s}
-	case structureBlockName:
+	case blockname.StructureBlock:
 		return e.s.newStructureBlock()
-	case decoratedPotBlock:
+	case blockname.DecoratedPot:
 		return e.s.newDecoratedPot()
-	case sculkSensorBlock, calibratedBlock:
-		return e.s.newSculkSensor(name == calibratedBlock)
-	case sculkShriekerBlock:
+	case blockname.SculkSensor, blockname.CalibratedSculkSensor:
+		return e.s.newSculkSensor(name == blockname.CalibratedSculkSensor)
+	case blockname.SculkShrieker:
 		return &SculkShrieker{s: e.s, l: vibrationListener{rng: shriekerRange}}
-	case enchantingTable:
+	case blockname.EnchantingTable:
 		return &enchantTableEntity{}
-	case mobSpawnerBlock:
+	case blockname.MobSpawner:
 		return e.s.newSpawner()
 	case blockuse.Bed:
 		return newBedEntity()
@@ -365,7 +367,7 @@ func (e chestEntities) New(block uint32) world.BlockEntity {
 	case isBannerBlock(name):
 		return &bannerEntity{}
 	case isFrameBlock(name):
-		return e.s.newFrame(name == glowFrameBlock)
+		return e.s.newFrame(name == blockname.GlowFrame)
 	case isSignBlock(name):
 		return newSignEntity(isHangingSignName(name))
 	}

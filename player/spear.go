@@ -8,6 +8,8 @@ import (
 	"github.com/helix-bedrock/helix/mob"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
+
+	"github.com/helix-bedrock/helix-data/entityname"
 )
 
 // A player's spear, as BDS 1.26.60:
@@ -204,7 +206,7 @@ func (p *Player) jab() {
 		sound = sounds.Hit
 	}
 	if sound != "" {
-		playSound(r, p.eyeBlock(), soundEvent{name: sound, pos: p.AttachPos(AttachBody), extra: -1, entity: "minecraft:player"}, nil)
+		playSound(r, p.eyeBlock(), soundEvent{name: sound, pos: p.AttachPos(AttachBody), extra: -1, entity: entityname.Player}, nil)
 	}
 	if level := heldEnchant(p.inventory.Held(), enchantLunge); level > 0 {
 		p.lunge(r, level)
@@ -243,5 +245,5 @@ func (p *Player) lunge(r *world.Region, level int32) {
 		p.s.game.sys.Exhaust(p, float32(math.Floor(float64(float32(level)*p.Tuning(TuneExhaustLunge)))))
 	}
 	sound := lungeSounds[min(int(level), len(lungeSounds))-1]
-	playSound(r, p.eyeBlock(), soundEvent{name: sound, pos: p.AttachPos(AttachBody), extra: -1, entity: "minecraft:player"}, nil)
+	playSound(r, p.eyeBlock(), soundEvent{name: sound, pos: p.AttachPos(AttachBody), extra: -1, entity: entityname.Player}, nil)
 }

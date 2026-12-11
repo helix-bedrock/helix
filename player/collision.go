@@ -7,16 +7,12 @@ import (
 	"github.com/helix-bedrock/helix/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
 )
 
 const (
-	nameScaffolding     = "minecraft:scaffolding"
-	nameEndGateway      = "minecraft:end_gateway"
-	namePistonArm       = "minecraft:piston_arm_collision"
-	nameStickyPistonArm = "minecraft:sticky_piston_arm_collision"
-	nameMovingBlock     = "minecraft:moving_block"
-	stateStability      = "stability"
-	stateUpperBit       = "upper_block_bit"
 	// scaffoldingLoose is the stability BDS gives no box at all.
 	scaffoldingLoose = 7
 	// scaffoldingEpsilon is how far under its top BDS still counts a box as above it.
@@ -68,15 +64,15 @@ func (s *Host) boxesAsked(r *world.Region, pos cube.Pos, b uint32, a *shapeAsker
 	switch name := blocks.Name(b); {
 	case blockuse.IsDoor(blocks, b):
 		return s.doorBoxes(r, pos, b)
-	case name == nameScaffolding:
+	case name == blockname.Scaffolding:
 		return scaffoldingBoxes(blocks, pos, b, a)
-	case name == namePowderSnow:
+	case name == blockname.PowderSnow:
 		return powderSnowBoxes(pos, a)
-	case name == nameEndGateway:
+	case name == blockname.EndGateway:
 		return s.endGatewayBoxes(r, a)
-	case name == namePistonArm || name == nameStickyPistonArm:
+	case name == blockname.PistonArmCollision || name == blockname.StickyPistonArmCollision:
 		return pistonArmBoxes(r, pos, blocks.States(b))
-	case name == nameMovingBlock:
+	case name == blockname.MovingBlock:
 		return movingBlockBoxes(r, pos)
 	}
 	return nil
@@ -97,7 +93,7 @@ func movingBlockBoxes(r *world.Region, pos cube.Pos) []registry.Box {
 // isMovingBlock reports whether b is a moving block.
 func (s *Host) isMovingBlock(b uint32) bool {
 	blocks := s.reg.Blocks
-	return blocks.Properties(b).CollisionComputed && blocks.Name(b) == nameMovingBlock
+	return blocks.Properties(b).CollisionComputed && blocks.Name(b) == blockname.MovingBlock
 }
 
 // scaffoldingBoxes: BDS asks scaffolding with the entity: it has a box only for one wholly
@@ -106,7 +102,7 @@ func scaffoldingBoxes(blocks *registry.Blocks, pos cube.Pos, b uint32, a *shapeA
 	if a == nil {
 		return nil
 	}
-	if stability, _ := blocks.States(b)[stateStability].(int32); stability == scaffoldingLoose {
+	if stability, _ := blocks.States(b)[statename.Stability].(int32); stability == scaffoldingLoose {
 		return nil
 	}
 	x, y, z := float32(pos[0]), float32(pos[1]), float32(pos[2])
@@ -125,7 +121,7 @@ func (s *Host) doorBoxes(r *world.Region, pos cube.Pos, b uint32) []registry.Box
 	states := blocks.States(b)
 	otherAt := pos.Side(cube.FaceUp)
 	upperHalf := false
-	if v, _ := states[stateUpperBit].(uint8); v != 0 {
+	if v, _ := states[statename.UpperBlockBit].(uint8); v != 0 {
 		otherAt, upperHalf = pos.Side(cube.FaceDown), true
 	}
 	other, ok := r.Block(otherAt, 0)

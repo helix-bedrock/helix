@@ -5,6 +5,8 @@ import (
 	"fmt"
 
 	"github.com/helix-bedrock/helix-data/data"
+
+	"github.com/helix-bedrock/helix-data/entityname"
 )
 
 // exhaustionValues are how much exhaustion each action costs, as the
@@ -155,7 +157,7 @@ func vanillaExhaustionValues() (exhaustionValues, error) {
 			} `json:"components"`
 		} `json:"minecraft:entity"`
 	}
-	if err := json.Unmarshal(defs["minecraft:player"], &def); err != nil {
+	if err := json.Unmarshal(defs[entityname.Player], &def); err != nil {
 		return v, fmt.Errorf("player: exhaustion values: %w", err)
 	}
 	if def.Entity.Components.Values == nil {

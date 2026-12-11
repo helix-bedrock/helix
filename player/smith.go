@@ -13,8 +13,6 @@ const (
 	smithBaseSlot     = 51
 	smithAdditionSlot = 52
 	smithTemplateSlot = 53
-	// smithingTable is the block that opens the screen.
-	smithingTable = "minecraft:smithing_table"
 	// The tag BDS saves an armour trim in, and its two fields.
 	trimTag      = "Trim"
 	trimMaterial = "Material"

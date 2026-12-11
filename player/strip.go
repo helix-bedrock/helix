@@ -3,6 +3,7 @@ package player
 import (
 	"strings"
 
+	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 )
@@ -18,7 +19,6 @@ import (
 // do not strip (lets only hoes through).
 const (
 	strippedPrefix = "stripped_"
-	statePillar    = "pillar_axis"
 	// axeWear is the damage on_tool_used gives the axe.
 	axeWear = 1
 )
@@ -51,12 +51,12 @@ func (p *Player) stripWithAxe(r *world.Region, u *BlockUse) bool {
 	if !ok {
 		return false
 	}
-	if axis, has := blocks.States(u.Block)[statePillar]; has {
+	if axis, has := blocks.States(u.Block)[statename.PillarAxis]; has {
 		states := map[string]any{}
 		for k, v := range blocks.States(next) {
 			states[k] = v
 		}
-		states[statePillar] = axis
+		states[statename.PillarAxis] = axis
 		if id, ok := blocks.StateID(name, states); ok {
 			next = id
 		}

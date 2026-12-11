@@ -6,6 +6,7 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/behavior"
+	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix/world"
 )
 
@@ -15,7 +16,7 @@ import (
 func TestWitherLife(t *testing.T) {
 	p, d, y := cartWorld(t, "minecraft:stone", nil)
 	p.s.setUpMobs()
-	o, ok := p.s.SpawnMob(d, typeWitherName, mgl32.Vec3{8.5, float32(y + 6), 8.5}, 0)
+	o, ok := p.s.SpawnMob(d, entityname.Wither, mgl32.Vec3{8.5, float32(y + 6), 8.5}, 0)
 	if !ok {
 		t.Skip("no wither")
 	}

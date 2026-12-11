@@ -14,14 +14,16 @@ import (
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/chunk"
 	"github.com/helix-bedrock/world/cube"
+
+	"github.com/helix-bedrock/helix-data/entityname"
+
+	"github.com/helix-bedrock/helix-data/itemname"
 )
 
 // Fishing as BDS 1.26.60 does it: the rod casts and reels in, and the hook runs its tick
 // (floating, hooking entities, the fish coming and biting), its retrieve (what reeling in
 // does) and its pull ([PullVelocity]).
 const (
-	nameFishingRod  = "minecraft:fishing_rod"
-	nameFishingHook = "minecraft:fishing_hook"
 
 	// hookHalf and hookHeight are its box: reloadHardcoded sets 0.5 by 0.5,
 	// over the definition's 0.15.
@@ -127,8 +129,8 @@ const (
 // waterAnimals are BDS's WaterAnimal actor types (ActorType 0x2300) a crowd of which
 // shortens the lure time.
 var waterAnimals = []string{
-	"minecraft:cod", "minecraft:salmon", "minecraft:pufferfish", "minecraft:tropicalfish",
-	"minecraft:squid", "minecraft:glow_squid", "minecraft:dolphin",
+	"minecraft:cod", "minecraft:salmon", "minecraft:pufferfish", entityname.Tropicalfish,
+	entityname.Squid, entityname.GlowSquid, entityname.Dolphin,
 }
 
 // FishingHook is a cast fishing hook: BDS's FishingHook actor. It belongs to the player who
@@ -210,7 +212,7 @@ func (p *Player) useFishingRod() bool {
 		return true
 	}
 	p.fishHook = p.s.castHook(r, p)
-	playSound(r, p.eyeBlock(), soundEvent{name: packet.SoundEventThrow, pos: p.AttachPos(AttachDrop), extra: -1, entity: "minecraft:player"}, nil)
+	playSound(r, p.eyeBlock(), soundEvent{name: packet.SoundEventThrow, pos: p.AttachPos(AttachDrop), extra: -1, entity: entityname.Player}, nil)
 	return true
 }
 
@@ -245,7 +247,7 @@ type hookLoot struct {
 // hookTable is the hook's loot table from its definition: its own, or its jungle group's
 // when cast in a jungle biome, as its entity_spawned event adds.
 func (s *Host) hookTable(r *world.Region, at mgl32.Vec3) string {
-	t, ok := s.reg.EntityTypes.ByName(nameFishingHook)
+	t, ok := s.reg.EntityTypes.ByName(entityname.FishingHook)
 	if !ok {
 		return ""
 	}
@@ -279,7 +281,7 @@ func (s *Host) biomeHasTag(r *world.Region, pos cube.Pos, tag string) bool {
 }
 
 func (h *FishingHook) config(uniqueID int64, runtimeID uint64, pos mgl32.Vec3, rot world.Rotation) world.EntityConfig {
-	spec, _ := h.s.projectileSpec(nameFishingHook, "")
+	spec, _ := h.s.projectileSpec(entityname.FishingHook, "")
 	dropped, far := spec.MoveDroppedTicks, spec.MoveFarDistance
 	if dropped == 0 {
 		dropped, far = projectileMoveDropped, projectileMoveFar
@@ -324,7 +326,7 @@ func (h *FishingHook) spawnPackets(e *world.Entity) []packet.Packet {
 		meta[protocol.EntityDataKeyOwner] = h.owner.entity.UniqueID()
 	}
 	return []packet.Packet{&packet.AddActor{
-		EntityUniqueID: e.UniqueID(), EntityRuntimeID: e.RuntimeID(), EntityType: nameFishingHook,
+		EntityUniqueID: e.UniqueID(), EntityRuntimeID: e.RuntimeID(), EntityType: entityname.FishingHook,
 		Position: e.Position(), Velocity: h.vel, Pitch: h.rot.Pitch, Yaw: h.rot.Yaw, HeadYaw: h.rot.HeadYaw,
 		EntityMetadata: meta,
 	}}
@@ -625,7 +627,7 @@ func (h *FishingHook) ownerHolds(r *world.Region, pos mgl32.Vec3) bool {
 	if p == nil || p.entity == nil || p.dead() || p.entity.Region() != r || p.fishHook != h {
 		return false
 	}
-	if p.inventory.Held().Name != nameFishingRod {
+	if p.inventory.Held().Name != itemname.FishingRod {
 		return false
 	}
 	at := p.entity.Position()
@@ -705,7 +707,7 @@ func (h *FishingHook) fishComing(r *world.Region, pos mgl32.Vec3) {
 	h.entity.Send(actorEvent(rid, packet.ActorEventFishhookHookTime))
 	// The event's own handling on the server: the hook dips and splashes.
 	h.vel[1] -= hookBiteDip
-	playSound(r, world.BlockAt(pos), soundEvent{name: packet.SoundEventSplash, pos: pos, extra: -1, entity: nameFishingHook}, nil)
+	playSound(r, world.BlockAt(pos), soundEvent{name: packet.SoundEventSplash, pos: pos, extra: -1, entity: entityname.FishingHook}, nil)
 }
 
 // lureTease counts the lure time down, with teasing bubbles more likely as it runs out;

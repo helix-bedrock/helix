@@ -5,10 +5,11 @@ import (
 
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/helix/world"
+
+	"github.com/helix-bedrock/helix-data/entityname"
 )
 
 const (
-	typePiglin = "minecraft:piglin"
 	// eventImportantBlockDestroyed makes a piglin go for a player near it.
 	eventImportantBlockDestroyed = "important_block_destroyed_event"
 	// importantBlockReach is how far from the destroyed vehicle, on each axis, piglins notice.
@@ -26,7 +27,7 @@ func (s *Host) importantBlockDestroyed(r *world.Region, pos mgl32.Vec3) {
 	sc.list = r.AppendActorsTouching(sc.list, pos.Sub(mgl32.Vec3{n, n, n}), pos.Add(mgl32.Vec3{n, n, n}), 2)
 	for _, e := range sc.list {
 		o, ok := e.Owner().(*Mob)
-		if !ok || o.gone || o.m.Type() != typePiglin || o.m.Flag(behavior.FlagBaby) {
+		if !ok || o.gone || o.m.Type() != entityname.Piglin || o.m.Flag(behavior.FlagBaby) {
 			continue
 		}
 		o.m.RunEvent(eventImportantBlockDestroyed)

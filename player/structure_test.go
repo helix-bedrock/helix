@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/world/cube"
@@ -140,7 +141,7 @@ func TestStructureSaveLoad(t *testing.T) {
 	d.SetBlockEntities(chestEntities{s: p.s})
 	stone, _ := reg.Blocks.Block("minecraft:stone")
 	glass, _ := reg.Blocks.Block("minecraft:glass")
-	void, _ := reg.Blocks.Block(structureVoidName)
+	void, _ := reg.Blocks.Block(blockname.StructureVoid)
 	chest, ok := reg.Blocks.StateID("minecraft:chest", map[string]any{cardinalState: "west"})
 	if !ok {
 		t.Fatal("no west chest")

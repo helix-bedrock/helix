@@ -9,6 +9,10 @@ import (
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/entityname"
+	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // Burning, from BDS 1.26.60: fire and soul fire blocks and lava hurt what is inside them and
@@ -88,13 +92,13 @@ func (s *Host) touching(r *world.Region, lo, hi mgl32.Vec3) burnContact {
 					c.contact = k
 				}
 				switch blocks.Name(b) {
-				case nameCampfire, nameSoulCampfire:
+				case blockname.Campfire, blockname.SoulCampfire:
 					s.touchCampfire(&c.campfire, pos, b)
 					continue
-				case nameFire:
+				case blockname.Fire:
 					c.fire = max(c.fire, fireBlockDamage)
 					continue
-				case nameSoulFire:
+				case blockname.SoulFire:
 					c.fire = max(c.fire, soulFireDamage)
 					continue
 				}
@@ -116,7 +120,7 @@ func (s *Host) liquidTop(r *world.Region, pos cube.Pos) float32 {
 	depth := int32(0)
 	for layer := uint8(0); layer < 2; layer++ {
 		if b, ok := r.Block(pos, layer); ok {
-			if d, ok := s.reg.Blocks.States(b)["liquid_depth"].(int32); ok {
+			if d, ok := s.reg.Blocks.States(b)[statename.LiquidDepth].(int32); ok {
 				depth = d
 				break
 			}
@@ -211,7 +215,7 @@ func (p *Player) tickBurning() {
 	p.s.standOnDripleaf(r, lo)
 	p.tickFrostWalk(r)
 	if p.entity.OnGround() && p.gameMode != GameModeSpectator {
-		p.s.standOnEggs(r, p.feet(), playerVolume, "minecraft:player", p.abilities.Flag(AbilityMine))
+		p.s.standOnEggs(r, p.feet(), playerVolume, entityname.Player, p.abilities.Flag(AbilityMine))
 		p.s.standOnBrittleIce(r, p.feet(), p.vehicle != nil, false)
 	}
 }

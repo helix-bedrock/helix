@@ -16,6 +16,8 @@ import (
 	"github.com/helix-bedrock/world/chunk"
 	"github.com/helix-bedrock/world/mcdb"
 	"github.com/helix-bedrock/world/nbtkey"
+
+	"github.com/helix-bedrock/helix-data/entityname"
 )
 
 // Mobs saved with their chunk, in BDS 1.26.60's actor format, so a BDS world's mobs load
@@ -84,7 +86,6 @@ const mobKeyHorns = "GoatHornCount"
 // mobKeyBat is a bat's resting flag, saved for bats only.
 const (
 	mobKeyBat = "BatFlags"
-	typeBat   = "minecraft:bat"
 )
 
 // saveEntity is the mob as BDS saves it with its chunk. A dead or removed mob is not saved,
@@ -202,10 +203,10 @@ func (o *Mob) saveMobState(data map[string]any) {
 	if n, ok := o.m.IntData(protocol.EntityDataKeyGoatHornCount); ok {
 		data[mobKeyHorns] = n
 	}
-	if o.m.Type() == typeBat {
+	if o.m.Type() == entityname.Bat {
 		data[mobKeyBat] = boolByte(f.Has(behavior.FlagResting))
 	}
-	if o.m.Type() == typeVex {
+	if o.m.Type() == entityname.Vex {
 		data["SpawnedByNight"] = boolByte(o.surface)
 		delete(data, "ItemInHand")
 		if !o.items.stacks[mob.EquipMainhand].Empty() {
@@ -404,7 +405,7 @@ func (s *Host) restoreMob(saved chunk.Entity, typ string) (*Mob, mgl32.Vec3, wor
 			o.m.RestoreIntData(k.data, v)
 		}
 	}
-	if o.m.Type() == typeBat {
+	if o.m.Type() == entityname.Bat {
 		v, _ := saved.Data[mobKeyBat].(uint8)
 		o.m.SetFlag(behavior.FlagResting, v != 0)
 	}
@@ -481,7 +482,7 @@ const mobKeyCarriedBlock = "carriedBlock"
 // has no numeric block ID table, as it cannot load those worlds' chunks either.
 func (o *Mob) loadCarriedBlock(data map[string]any) {
 	b, ok := data[mobKeyCarriedBlock].(map[string]any)
-	if !ok || o.m.Type() != endermanType {
+	if !ok || o.m.Type() != entityname.Enderman {
 		return
 	}
 	delete(o.saved, mobKeyCarriedBlock)
@@ -628,12 +629,6 @@ const (
 	mobKeyElder   = "Elder"
 )
 
-// The types BDS makes Guardian actors, whose save writes Elder.
-const (
-	typeGuardian      = "minecraft:guardian"
-	typeElderGuardian = "minecraft:elder_guardian"
-)
-
 // mobKeySpawnedByNight is the enderman's saved surface-mob flag.
 const mobKeySpawnedByNight = "SpawnedByNight"
 
@@ -644,12 +639,12 @@ func (o *Mob) saveCaptainAndElder(data map[string]any) {
 	} else {
 		delete(data, mobKeyCaptain)
 	}
-	if _, ok := data[mobKeySpawnedByNight]; !ok && o.m.Type() == endermanType {
+	if _, ok := data[mobKeySpawnedByNight]; !ok && o.m.Type() == entityname.Enderman {
 		// BDS's enderman always writes its surface-mob flag, false from its constructor;
 		// a loaded one keeps the value it came with.
 		data[mobKeySpawnedByNight] = uint8(0)
 	}
-	if t := o.m.Type(); t == typeGuardian || t == typeElderGuardian {
+	if t := o.m.Type(); t == entityname.Guardian || t == entityname.ElderGuardian {
 		var elder uint8
 		if o.m.Flag(behavior.FlagElder) {
 			elder = 1

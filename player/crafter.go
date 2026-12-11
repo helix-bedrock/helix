@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/crafting"
 	"github.com/helix-bedrock/helix/direction"
 	"github.com/helix-bedrock/helix/world"
@@ -15,12 +16,9 @@ import (
 
 // BDS's names and numbers for a crafter.
 const (
-	crafterBlock       = "minecraft:crafter"
 	crafterSize        = 9
 	crafterGridWidth   = 3
 	disabledSlotsTag   = "disabled_slots"
-	stateOrientation   = "orientation"
-	stateCrafting      = "crafting"
 	allCrafterSlots    = 1<<crafterSize - 1
 	crafterEjectHeight = 0.3
 )
@@ -54,7 +52,7 @@ func (s *placeState) crafter() {
 			table = crafterDownOf
 		}
 	}
-	s.states[stateOrientation] = crafterOrientations[table[face]]
+	s.states[statename.Orientation] = crafterOrientations[table[face]]
 }
 
 func absInt(v int) int {
@@ -66,7 +64,7 @@ func absInt(v int) int {
 
 // crafterFace is the way a crafter faces, down if its state is not one of BDS's.
 func (s *Host) crafterFace(block uint32) cube.Face {
-	name, _ := s.reg.Blocks.States(block)[stateOrientation].(string)
+	name, _ := s.reg.Blocks.States(block)[statename.Orientation].(string)
 	first, _, _ := strings.Cut(name, "_")
 	switch first {
 	case "up":
@@ -149,7 +147,7 @@ func (c *Chest) tickCrafter(r *world.Region, pos cube.Pos) {
 	}
 	c.crafting--
 	if c.crafting == 0 {
-		c.setBlockState(r, pos, stateCrafting, uint8(0))
+		c.setBlockState(r, pos, statename.Crafting, uint8(0))
 	}
 }
 
@@ -200,7 +198,7 @@ func (c *Chest) craft(r *world.Region, pos cube.Pos, block uint32) {
 		}
 	}
 	c.crafting = c.s.redstone.Get().Crafter.ShowTicks
-	c.setBlockState(r, pos, stateCrafting, uint8(1))
+	c.setBlockState(r, pos, statename.Crafting, uint8(1))
 }
 
 // throwResults throws what a crafter made out of its front.

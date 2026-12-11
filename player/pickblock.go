@@ -6,6 +6,10 @@ import (
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/nbtkey"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+
+	"github.com/helix-bedrock/helix-data/itemname"
 )
 
 // How far from a block BDS lets a player pick it, measured to the block's corner.
@@ -16,24 +20,24 @@ const (
 
 // unpickable blocks answer no to BDS's pick check.
 var unpickable = map[string]bool{
-	"minecraft:air": true, "minecraft:fire": true, "minecraft:soul_fire": true,
+	blockname.Air: true, blockname.Fire: true, blockname.SoulFire: true,
 }
 
 // pickedAs is the item of each block that looks like another's: what is lit or powered gives
 // the plain item. BDS's block classes override their pick item for these; the names here are
 // read from Helix's block list, not from each override.
 var pickedAs = map[string]string{
-	standingBanner: bannerItem, wallBanner: bannerItem,
-	"minecraft:powered_repeater":           "minecraft:repeater",
-	"minecraft:powered_comparator":         "minecraft:comparator",
-	"minecraft:lit_furnace":                "minecraft:furnace",
-	"minecraft:lit_smoker":                 "minecraft:smoker",
-	"minecraft:lit_blast_furnace":          "minecraft:blast_furnace",
-	"minecraft:lit_redstone_lamp":          "minecraft:redstone_lamp",
-	"minecraft:lit_redstone_ore":           "minecraft:redstone_ore",
-	"minecraft:lit_deepslate_redstone_ore": "minecraft:deepslate_redstone_ore",
-	"minecraft:unlit_redstone_torch":       "minecraft:redstone_torch",
-	"minecraft:frosted_ice":                "minecraft:ice",
+	blockname.StandingBanner: itemname.Banner, blockname.WallBanner: itemname.Banner,
+	blockname.PoweredRepeater:         itemname.Repeater,
+	blockname.PoweredComparator:       itemname.Comparator,
+	blockname.LitFurnace:              blockname.Furnace,
+	blockname.LitSmoker:               blockname.Smoker,
+	blockname.LitBlastFurnace:         blockname.BlastFurnace,
+	blockname.LitRedstoneLamp:         blockname.RedstoneLamp,
+	blockname.LitRedstoneOre:          blockname.RedstoneOre,
+	blockname.LitDeepslateRedstoneOre: blockname.DeepslateRedstoneOre,
+	blockname.UnlitRedstoneTorch:      blockname.RedstoneTorch,
+	blockname.FrostedIce:              blockname.Ice,
 }
 
 // pickedItem is the item picking block gives: one, as BDS makes it.

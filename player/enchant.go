@@ -11,16 +11,14 @@ import (
 	"github.com/helix-bedrock/helix/registry"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/nbtkey"
+
+	"github.com/helix-bedrock/helix-data/itemname"
 )
 
 // BDS 1.26.60's enchantment numbers.
 const (
 	// enchantActivations is how many lists an item keeps its enchantments in.
 	enchantActivations = 3
-	// itemBook becomes itemEnchantedBook once it has an enchantment.
-	itemBook          = "minecraft:book"
-	itemEnchantedBook = "minecraft:enchanted_book"
-	itemLapis         = "minecraft:lapis_lazuli"
 	// allSlots is the slot of an item that takes any enchantment.
 	allSlots = 0xFFFFFFFF
 
@@ -129,7 +127,7 @@ type Enchantment struct {
 	StaysWorn bool
 	// VanishesOnDeath destroys an item with it when the player dies keeping its items.
 	VanishesOnDeath bool
-	// Curse stays on through a grindstone and pays nothing back.
+	// Curse stays on through a blockname.Grindstone and pays nothing back.
 	Curse bool
 }
 
@@ -369,7 +367,7 @@ func vanillaEnchanting(s *Setup) error {
 		return err
 	}
 	s.h.game.enchantRules = rulesChanges(&enchanting{
-		items: d.Items, repair: rep, transmit: set(d.Transmit), bookshelf: d.Bookshelf, words: d.OptionWords, repairable: rules, material: itemLapis,
+		items: d.Items, repair: rep, transmit: set(d.Transmit), bookshelf: d.Bookshelf, words: d.OptionWords, repairable: rules, material: itemname.LapisLazuli,
 	})
 	for _, v := range d.Enchantments {
 		e := enchantmentFromData(v)
@@ -664,8 +662,8 @@ func (g *gameplay) applyEnchants(s *ItemStack, from enchantList) {
 		}
 	}
 	if added > 0 {
-		if s.Name == itemBook {
-			s.Name = itemEnchantedBook
+		if s.Name == itemname.Book {
+			s.Name = itemname.EnchantedBook
 		}
 		writeEnchants(s, l)
 	}

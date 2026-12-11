@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/world/cube"
@@ -14,7 +15,7 @@ import (
 // openCart leaves them: the test players have no connection to be told on.
 func cartViewers(t *testing.T, id string) (p, q *Player, m *Minecart, d *world.Dimension) {
 	t.Helper()
-	p, d, y := cartWorld(t, nameRail, railStates(0))
+	p, d, y := cartWorld(t, blockname.Rail, railStates(0))
 	at := mgl32.Vec3{10.5, float32(y) + 0.5, 10.5}
 	m = p.s.SpawnMinecart(d, id, at)
 	q = &Player{s: p.s, gameMode: GameModeSurvival}
@@ -131,7 +132,7 @@ func TestBrokenCartWindowTakesNothing(t *testing.T) {
 // A cart in another region is another core's, and one unloaded may already be saved: its
 // slots in memory are out of reach, whatever window the player still has.
 func TestCartInOtherRegionTakesNothing(t *testing.T) {
-	p, d, y := cartWorld(t, nameRail, railStates(0))
+	p, d, y := cartWorld(t, blockname.Rail, railStates(0))
 	far := mcdb.ChunkPos{100, 100}
 	ticket := d.KeepLoaded(world.Chunks(far), true)
 	t.Cleanup(ticket.Release)

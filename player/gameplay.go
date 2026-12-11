@@ -7,6 +7,7 @@ import (
 	"github.com/helix-bedrock/helix/mob"
 	"github.com/helix-bedrock/helix/ride"
 
+	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/data"
 	"github.com/helix-bedrock/helix/loot"
 	"github.com/helix-bedrock/helix/plugin"
@@ -397,7 +398,7 @@ type gameState struct {
 }
 
 func newGameState() *gameState {
-	return &gameState{itemLifetime: plugin.Value[int32](itemLifetime), enchantRules: rulesChanges(newEnchanting()), enchants: plugin.Map[int16, *Enchantment](nil), effects: plugin.Map[int32, *Effect](nil), potions: plugin.Map[int32, *Potion](nil), blocks: plugin.Map(map[string]BlockBehaviour{nameTNT: tntBlock{}, nameRespawnAnchor: &respawnAnchorBlock{}}), dropRules: plugin.Map[string, loot.Rule](nil), breathable: plugin.Value(state.BreathableConfig{}), tuning: plugin.Value(vanillaTuning(exhaustionValues{})), motives: plugin.Value(motiveList{List: slices.Clone(vanillaMotives[:])}), out: &gameplay{}}
+	return &gameState{itemLifetime: plugin.Value[int32](itemLifetime), enchantRules: rulesChanges(newEnchanting()), enchants: plugin.Map[int16, *Enchantment](nil), effects: plugin.Map[int32, *Effect](nil), potions: plugin.Map[int32, *Potion](nil), blocks: plugin.Map(map[string]BlockBehaviour{nameTNT: tntBlock{}, blockname.RespawnAnchor: &respawnAnchorBlock{}}), dropRules: plugin.Map[string, loot.Rule](nil), breathable: plugin.Value(state.BreathableConfig{}), tuning: plugin.Value(vanillaTuning(exhaustionValues{})), motives: plugin.Value(motiveList{List: slices.Clone(vanillaMotives[:])}), out: &gameplay{}}
 }
 
 // RegisterEnchantment adds an enchantment or replaces the one with its ID.

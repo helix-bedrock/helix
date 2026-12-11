@@ -6,6 +6,9 @@ import (
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // Brittle ice, matching BDS 1.26.70: it cracks under mobs and players and never heals.
@@ -25,8 +28,6 @@ import (
 //     water. Water touching blue ice turns into it (the liquid package).
 
 const (
-	nameBrittleIce = "minecraft:brittle_ice"
-	stateAge       = "age"
 	// brittleMaxAge is the last stage of brittle and frosted ice; one more crack breaks it.
 	brittleMaxAge = 3
 	// brittleWait is the tick a crack queues, during which no entity cracks the block.
@@ -37,7 +38,7 @@ const (
 var brittleCrackSides = [...]cube.Face{cube.FaceUp, cube.FaceDown, cube.FaceNorth, cube.FaceSouth, cube.FaceWest, cube.FaceEast}
 
 // brittleAge is the ice's stage, ok false when block is no brittle ice.
-func (s *Host) brittleAge(block uint32) (int32, bool) { return s.iceAge(block, nameBrittleIce) }
+func (s *Host) brittleAge(block uint32) (int32, bool) { return s.iceAge(block, blockname.BrittleIce) }
 
 // iceAge is the stage of a cracking ice block (brittle or frosted ice), ok false when block
 // is not name.
@@ -45,7 +46,7 @@ func (s *Host) iceAge(block uint32, name string) (int32, bool) {
 	if s.reg.Blocks.Name(block) != name {
 		return 0, false
 	}
-	age, _ := s.reg.Blocks.States(block)[stateAge].(int32)
+	age, _ := s.reg.Blocks.States(block)[statename.Age].(int32)
 	return age, true
 }
 
@@ -81,7 +82,7 @@ func (s *Host) standOnBrittleIce(r *world.Region, feet mgl32.Vec3, riding, immun
 // crackBrittleIce moves the ice at pos one stage on, or breaks it at the last stage; a
 // break with spread set cracks the brittle ice around it too.
 func (s *Host) crackBrittleIce(r *world.Region, pos cube.Pos, block uint32, age int32, spread bool) {
-	s.crackIce(r, pos, block, age, spread, nameBrittleIce, s.reg.Blocks.Air())
+	s.crackIce(r, pos, block, age, spread, blockname.BrittleIce, s.reg.Blocks.Air())
 }
 
 // crackIce is the crack step brittle and frosted ice share, matching BDS: the ice named name
@@ -90,7 +91,7 @@ func (s *Host) crackBrittleIce(r *world.Region, pos cube.Pos, block uint32, age 
 // blocks around show breaking particles only when the ice turns into air.
 func (s *Host) crackIce(r *world.Region, pos cube.Pos, block uint32, age int32, spread bool, name string, replace uint32) {
 	if age < brittleMaxAge {
-		if r.SetBlock(pos, 0, s.withState(block, stateAge, age+1)) {
+		if r.SetBlock(pos, 0, s.withState(block, statename.Age, age+1)) {
 			r.UpdateNeighbours(pos)
 		}
 		s.postBlockGameEvent(r, gameEventBlockChange, pos, nil, block, true)

@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/helix-bedrock/helix-data/data"
+	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix/plugin"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
@@ -132,7 +133,7 @@ func TestShieldRaise(t *testing.T) {
 	p.s.game = &gameplay{tuning: plugin.Value(vanillaTuning(exhaustionValues{}))}
 	p.s.game.sys.ShieldUp = vanillaShieldUp
 	p.attributes = DefaultAttributes()
-	p.inventory.offhand[0] = ItemStack{Name: itemShield, Count: 1, netID: 3}
+	p.inventory.offhand[0] = ItemStack{Name: itemname.Shield, Count: 1, netID: 3}
 	p.move.flags = 1 << MoveSneaking
 	if got := p.blocksAfter(shieldRaiseTicks); got != shieldRaiseTicks+1 {
 		t.Errorf("raised after %d ticks", got)
@@ -155,7 +156,7 @@ func TestShieldRaise(t *testing.T) {
 		t.Error("up during a swing")
 	}
 	p.inventory.offhand[0] = ItemStack{}
-	p.inventory.main[p.inventory.held] = ItemStack{Name: itemShield, Count: 1, netID: 4}
+	p.inventory.main[p.inventory.held] = ItemStack{Name: itemname.Shield, Count: 1, netID: 4}
 	if p.heldShield() != &p.inventory.main[p.inventory.held] {
 		t.Error("a held shield is not found")
 	}

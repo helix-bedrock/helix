@@ -17,12 +17,13 @@ import (
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
 	"github.com/helix-bedrock/world/nbtkey"
+
+	"github.com/helix-bedrock/helix-data/entityname"
 )
 
 // Cushions as BDS 1.26.60 runs them (CushionItem, the Cushion actor, UpdateCushionSurvivalSystem,
 // entities/cushion.json). The research note is private.
 const (
-	cushionID         = "minecraft:cushion"
 	cushionItemSuffix = "_cushion"
 	// cushionWidth and cushionHeight are its collision box.
 	cushionWidth  = 0.999
@@ -130,7 +131,7 @@ func (c *Cushion) spawnPackets(e *world.Entity) []packet.Packet {
 	}
 	rot := e.Rotation()
 	return []packet.Packet{&packet.AddActor{
-		EntityUniqueID: e.UniqueID(), EntityRuntimeID: e.RuntimeID(), EntityType: cushionID,
+		EntityUniqueID: e.UniqueID(), EntityRuntimeID: e.RuntimeID(), EntityType: entityname.Cushion,
 		Position: e.Position(), Yaw: rot.Yaw, HeadYaw: rot.Yaw, BodyYaw: rot.Yaw, EntityMetadata: meta,
 		EntityLinks: c.seats.Links(e.UniqueID()),
 	}}
@@ -379,7 +380,7 @@ func (c *Cushion) saveEntity(e *world.Entity) (chunk.Entity, bool) {
 		data = map[string]any{}
 	}
 	pos, rot := e.Position(), e.Rotation()
-	data[nbtkey.Identifier] = cushionID
+	data[nbtkey.Identifier] = entityname.Cushion
 	data[nbtkey.Pos] = []float32{pos[0], pos[1], pos[2]}
 	data[nbtkey.Rotation] = []float32{rot.Yaw, rot.Pitch}
 	data[nbtkey.Variant] = int32(c.color)

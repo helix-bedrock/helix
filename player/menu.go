@@ -8,6 +8,8 @@ import (
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/nbtkey"
+
+	"github.com/helix-bedrock/helix-data/blockname"
 )
 
 // Menus are container windows no block holds, for plugins' shops, kits and settings. The
@@ -87,11 +89,11 @@ func (k MenuKind) window() byte {
 func (k MenuKind) stand() (block, entity string) {
 	switch k {
 	case MenuHopper:
-		return "minecraft:hopper", "Hopper"
+		return blockname.Hopper, "Hopper"
 	case MenuDispenser:
-		return "minecraft:dispenser", "Dispenser"
+		return blockname.Dispenser, "Dispenser"
 	}
-	return "minecraft:chest", nbtkey.BlockEntityChest
+	return blockname.Chest, nbtkey.BlockEntityChest
 }
 
 // Menu is a container window no block holds: slots a plugin fills, shown to one player at a

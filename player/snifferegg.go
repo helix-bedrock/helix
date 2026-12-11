@@ -7,20 +7,22 @@ import (
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
+
+	"github.com/helix-bedrock/helix-data/entityname"
+	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // The sniffer egg, as BDS does it: each of its ticks cracks it one step with a sound and
 // particles, and the tick after the last crack hatches a baby sniffer.
 const (
-	typeSniffer           = "minecraft:sniffer"
 	snifferEggCrackStates = 3
 )
 
 // TickSnifferEgg implements snifferegg.Eggs. Runs: owner of the region.
 func (s *Host) TickSnifferEgg(r *world.Region, pos cube.Pos, block uint32) {
 	at := blockVec(pos)
-	if c := s.eggState(block, stateCracked, eggCracks[:]); c+1 < snifferEggCrackStates {
-		next := s.withState(block, stateCracked, eggCracks[c+1])
+	if c := s.eggState(block, statename.CrackedState, eggCracks[:]); c+1 < snifferEggCrackStates {
+		next := s.withState(block, statename.CrackedState, eggCracks[c+1])
 		if r.SetBlock(pos, 0, next) {
 			r.UpdateNeighbours(pos)
 		}
@@ -29,7 +31,7 @@ func (s *Host) TickSnifferEgg(r *world.Region, pos cube.Pos, block uint32) {
 		return
 	}
 	centre := mgl32.Vec3{at[0] + 0.5, at[1], at[2] + 0.5}
-	if baby, ok := s.newMob(typeSniffer, centre, 0, definition.InitBorn, ""); ok {
+	if baby, ok := s.newMob(entityname.Sniffer, centre, 0, definition.InitBorn, ""); ok {
 		baby.spawn(r, SpawnHatch)
 	}
 	playSound(r, pos, soundEvent{name: packet.SoundEventSnifferEggHatched, pos: at, extra: -1}, nil)

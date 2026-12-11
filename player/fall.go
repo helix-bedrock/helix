@@ -7,6 +7,8 @@ import (
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
+
+	"github.com/helix-bedrock/helix-data/entityname"
 )
 
 // DamageCause is why a player is hurt, as BDS's ActorDamageCause numbers
@@ -124,13 +126,13 @@ func vanillaFallDamage(p *Player, distance float32) {
 		damage = 0
 	}
 	p.trample(r, feet, distance)
-	p.s.landOnEggs(r, feet, playerVolume, "minecraft:player", p.abilities.Flag(AbilityMine))
+	p.s.landOnEggs(r, feet, playerVolume, entityname.Player, p.abilities.Flag(AbilityMine))
 	if damage > 0 && !p.invulnerable() {
 		sound := packet.SoundEventFallSmall
 		if damage >= fallBigDamage {
 			sound = packet.SoundEventFallBig
 		}
-		playSound(r, pos, soundEvent{name: sound, pos: feet, extra: -1, entity: "minecraft:player"}, p.viewer)
+		playSound(r, pos, soundEvent{name: sound, pos: feet, extra: -1, entity: entityname.Player}, p.viewer)
 		p.s.game.sys.Hurt(p, damage, DamageSource{Cause: cause})
 	}
 	sound := packet.SoundEventLand
@@ -141,5 +143,5 @@ func vanillaFallDamage(p *Player, distance float32) {
 	if !ok {
 		return
 	}
-	playSound(r, pos, p.s.blockSound(sound, feet, below).by("minecraft:player"), p.viewer)
+	playSound(r, pos, p.s.blockSound(sound, feet, below).by(entityname.Player), p.viewer)
 }

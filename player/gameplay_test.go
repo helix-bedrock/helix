@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/helix-bedrock/helix-data/data"
+	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix/plugin"
 )
 
@@ -99,7 +100,7 @@ func TestDifficultyScaledFangs(t *testing.T) {
 		src  DamageSource
 		want bool
 	}{
-		{DamageSource{Cause: DamageMagic, Mob: evokerType}, true},
+		{DamageSource{Cause: DamageMagic, Mob: entityname.EvocationIllager}, true},
 		{DamageSource{Cause: DamageEntityAttack, Mob: "minecraft:zombie"}, true},
 		{DamageSource{Cause: causeProjectile, Mob: "minecraft:skeleton"}, false},
 		{DamageSource{Cause: DamageMagic, Name: "entity.evocation_fang.name"}, false},

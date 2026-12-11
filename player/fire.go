@@ -4,10 +4,9 @@ import (
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
-)
 
-// nameSoulFire is soul fire, which a player puts out like fire.
-const nameSoulFire = "minecraft:soul_fire"
+	"github.com/helix-bedrock/helix-data/blockname"
+)
 
 // lightFire is BDS's FlintAndSteelItem: always on the block beside the clicked face. If that
 // block is air it plays the ignite sound and sets fire there (the fire turns to soul fire on
@@ -27,7 +26,7 @@ func (p *Player) lightFire(r *world.Region, clicked cube.Pos, face int32) bool {
 		}
 		playSound(r, pos, soundEvent{name: packet.SoundEventIgnite, pos: blockCenter(pos), extra: -1}, nil)
 		if !p.lightPortal(r, pos) {
-			if fire, ok := blocks.Block(nameFire); ok && p.mayPlaceFire(pos, fire) && r.SetBlock(pos, 0, fire) {
+			if fire, ok := blocks.Block(blockname.Fire); ok && p.mayPlaceFire(pos, fire) && r.SetBlock(pos, 0, fire) {
 				r.UpdateNeighbours(pos)
 			}
 		}
@@ -62,7 +61,7 @@ func (p *Player) putOutFire(r *world.Region, clicked cube.Pos, face int32) bool 
 	if !ok {
 		return false
 	}
-	if name := p.s.reg.Blocks.Name(b); name != nameFire && name != nameSoulFire {
+	if name := p.s.reg.Blocks.Name(b); name != blockname.Fire && name != blockname.SoulFire {
 		return false
 	}
 	playSound(r, pos, soundEvent{name: packet.SoundEventExtinguishFire, pos: blockCenter(pos), extra: -1}, nil)

@@ -2,6 +2,7 @@ package player
 
 import (
 	"github.com/helix-bedrock/entity/behavior"
+	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix/mob"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
@@ -18,7 +19,7 @@ func (m *Mob) DropHorn(_ *mob.Mob, p behavior.Vec3) {
 	if !ok {
 		return
 	}
-	m.s.spawnMobDrop(r, ItemStack{Name: nameGoatHorn, Meta: int16(aux), Count: 1}, mglVec(p)) //nolint:gosec // below 8
+	m.s.spawnMobDrop(r, ItemStack{Name: itemname.GoatHorn, Meta: int16(aux), Count: 1}, mglVec(p)) //nolint:gosec // below 8
 	pos := m.entity.Position()
 	playSound(r, world.BlockAt(pos), soundEvent{name: packet.SoundEventHornBreak, pos: pos, extra: -1}, nil)
 }

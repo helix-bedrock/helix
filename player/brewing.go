@@ -6,6 +6,10 @@ import (
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+
+	"github.com/helix-bedrock/helix-data/itemname"
 )
 
 // Brewing stands, from BDS 1.26.60's BrewingStandBlockActor (tick,
@@ -30,10 +34,7 @@ const (
 	brewTicks = 400
 	// blazePowderBrews is how many brews one blaze powder gives.
 	blazePowderBrews = 20
-	nameBlazePowder  = "minecraft:blaze_powder"
 	namePufferfish   = "minecraft:pufferfish"
-	nameGlassBottle  = "minecraft:glass_bottle"
-	brewingStandName = "minecraft:brewing_stand"
 	// The saved fields, all shorts.
 	brewTimeTag  = "CookTime"
 	brewFuelTag  = "FuelAmount"
@@ -46,7 +47,7 @@ var bottleStates = [3]string{"brewing_stand_slot_a_bit", "brewing_stand_slot_b_b
 // potionItems are BDS's potion items, which hoppers put in the
 // bottle slots.
 var potionItems = map[string]bool{
-	"minecraft:potion": true, "minecraft:splash_potion": true, "minecraft:lingering_potion": true,
+	itemname.Potion: true, "minecraft:splash_potion": true, "minecraft:lingering_potion": true,
 }
 
 // brewingStandSpec is the brewing stand's machine spec.
@@ -139,7 +140,7 @@ type BrewResultFunc func(b BrewInfo, ingredient, bottle ItemStack) (ItemStack, b
 
 // vanillaBrewFuel is BDS's: blaze powder gives 20 brews.
 func vanillaBrewFuel(_ BrewInfo, fuel ItemStack) int32 {
-	if fuel.Name == nameBlazePowder {
+	if fuel.Name == itemname.BlazePowder {
 		return blazePowderBrews
 	}
 	return 0
@@ -333,7 +334,7 @@ func (c *Chest) showBottles(r *world.Region, pos cube.Pos) {
 		return
 	}
 	blocks := c.s.reg.Blocks
-	if blocks.Name(block) != brewingStandName {
+	if blocks.Name(block) != blockname.BrewingStand {
 		return
 	}
 	states := blocks.States(block)
@@ -354,7 +355,7 @@ func (c *Chest) showBottles(r *world.Region, pos cube.Pos) {
 	for i, name := range bottleStates {
 		next[name] = boolByte(!c.items[brewBottleA+i].Empty())
 	}
-	if id, ok := blocks.StateID(brewingStandName, next); ok && r.SetBlock(pos, 0, id) {
+	if id, ok := blocks.StateID(blockname.BrewingStand, next); ok && r.SetBlock(pos, 0, id) {
 		r.UpdateNeighbours(pos)
 	}
 }
@@ -409,7 +410,7 @@ func (c *Chest) brewTakeOne(r *world.Region, s ItemStack, fromAbove bool) bool {
 			return false
 		}
 		slots = []int{brewIngredient}
-	case potionItems[s.Name] || s.Name == nameGlassBottle:
+	case potionItems[s.Name] || s.Name == itemname.GlassBottle:
 		slots = []int{1, 2, 3}
 	case fuelFn(BrewInfo{Region: r, Pos: c.pos, Stand: c.brewing}, s) > 0:
 		slots = []int{brewFuel}

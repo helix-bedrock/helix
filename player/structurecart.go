@@ -6,6 +6,8 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/world/cube"
 
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/nbtkey"
 )
@@ -33,7 +35,7 @@ func vanillaStructureCart(s *Host, r *world.Region, m world.GeneratedMob) *Minec
 	if !s.level.DoMobSpawning || !cartSpotChosen(m.OneIn, pos) || !s.cartSpotFree(r, pos) {
 		return nil
 	}
-	rail, ok := s.reg.Blocks.StateID(nameRail, map[string]any{stateRailDirection: rand.Int32N(railDirections)}) //nolint:gosec // gameplay randomness
+	rail, ok := s.reg.Blocks.StateID(blockname.Rail, map[string]any{statename.RailDirection: rand.Int32N(railDirections)}) //nolint:gosec // gameplay randomness
 	if !ok || !r.SetBlock(pos, 0, rail) {
 		return nil
 	}

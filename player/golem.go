@@ -5,6 +5,8 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/protocol/packet"
+
+	"github.com/helix-bedrock/helix-data/entityname"
 )
 
 // The iron golem's own attack and hurt, matching BDS:
@@ -18,7 +20,6 @@ import (
 // The damage (7 to 21) is its minecraft:attack, as vanilla's data has it.
 
 const (
-	typeIronGolem   = "minecraft:iron_golem"
 	golemLift       = 0.4
 	soundGolemThrow = "throw"
 	soundGolemCrack = "irongolem.crack"
@@ -38,7 +39,7 @@ func golemCrackLevel(h int32) int32 {
 }
 
 // isGolem reports an iron golem.
-func (m *Mob) isGolem() bool { return m.m.Type() == typeIronGolem }
+func (m *Mob) isGolem() bool { return m.m.Type() == entityname.IronGolem }
 
 // golemSound plays one of the golem's sounds at it.
 func (m *Mob) golemSound(name string) {

@@ -11,6 +11,8 @@ import (
 	"github.com/helix-bedrock/helix/ride"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
+
+	"github.com/helix-bedrock/helix-data/entityname"
 )
 
 // Shoulders, as BDS 1.26.60: a player is a vehicle too. Its minecraft:rideable gives it two
@@ -19,9 +21,6 @@ import (
 // each of its moves. A parrot gets off when the player's jump ends no higher than it
 // began, when the player dies or leaves, and when it is no longer in the player's region.
 // The save keeps the parrots' IDs; the first comes back on the shoulder when it is near.
-
-// typeParrot is the parrot's identifier, which the player's canAddPassenger tests.
-const typeParrot = "minecraft:parrot"
 
 // The save keys of the shoulder riders. BDS writes the second rider under a key it does
 // not read back, so only the first returns; Helix writes and reads the same keys.
@@ -56,7 +55,7 @@ func vanillaShoulderRules() (ride.Rules, error) {
 			Components map[string]json.RawMessage `json:"components"`
 		} `json:"minecraft:entity"`
 	}
-	if err := json.Unmarshal(defs["minecraft:player"], &def); err != nil {
+	if err := json.Unmarshal(defs[entityname.Player], &def); err != nil {
 		return r, fmt.Errorf("player: rideable: %w", err)
 	}
 	raw, ok := def.Entity.Components["minecraft:rideable"]
@@ -85,7 +84,7 @@ func (p *Player) mayCarry(rider *mob.Mob) bool {
 	if p.entity == nil || p.dead() || p.gameMode == GameModeSpectator || rider.Dead() {
 		return false
 	}
-	if rider.Type() == typeParrot {
+	if rider.Type() == entityname.Parrot {
 		if owner := rider.Owner(); owner != behavior.NoID && behavior.ID(p.uniqueID) != owner {
 			for _, o := range p.s.Online() {
 				if behavior.ID(o.uniqueID) == owner {
@@ -216,7 +215,7 @@ func (p *Player) shoulderJump(jumped, onGround bool) {
 	}
 	all := p.shoulder.seats.Riders()
 	for i := len(all) - 1; i >= 0; i-- {
-		if rm, ok := all[i].(*mob.Mob); ok && rm.Type() == typeParrot {
+		if rm, ok := all[i].(*mob.Mob); ok && rm.Type() == entityname.Parrot {
 			rm.StopRiding()
 		}
 	}

@@ -3,6 +3,7 @@ package player
 import (
 	"github.com/helix-bedrock/entity/behavior"
 
+	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix/world"
 )
 
@@ -30,7 +31,7 @@ const (
 // isGuardian reports a guardian or an elder guardian.
 func (m *Mob) isGuardian() bool {
 	t := m.m.Type()
-	return t == typeGuardian || t == typeElderGuardian
+	return t == entityname.Guardian || t == entityname.ElderGuardian
 }
 
 // spikes hurts the mob or player that hit a guardian while its spikes are out: not while
@@ -56,7 +57,7 @@ func (m *Mob) spikes(r *world.Region, by behavior.ID, cause DamageCause) {
 
 // elderCurse is the elder guardian's curse. Runs: the mob's apply.
 func (m *Mob) elderCurse(r *world.Region) {
-	if m.m.Type() != typeElderGuardian || m.m.Dead() {
+	if m.m.Type() != entityname.ElderGuardian || m.m.Dead() {
 		return
 	}
 	id := m.entity.UniqueID() % curseEvery

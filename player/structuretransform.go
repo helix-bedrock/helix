@@ -6,6 +6,9 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/protocol"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // How a structure turns as it is placed, matching BDS 1.26.70 (measured on a running BDS):
@@ -102,7 +105,7 @@ func wrapYaw(yaw float32) float32 {
 // rotation. name is the block's name, for the few blocks whose states turn their own way.
 // States BDS does not turn stay as they are.
 func (t structureTurn) turnStates(name string, states map[string]any) {
-	door := strings.HasSuffix(name, "_door") || name == "minecraft:iron_door"
+	door := strings.HasSuffix(name, "_door") || name == blockname.IronDoor
 	trapdoor := strings.HasSuffix(name, "trapdoor")
 	for key, v := range states {
 		states[key] = t.turnState(key, v, door, trapdoor)
@@ -116,12 +119,12 @@ func (t structureTurn) turnState(key string, v any, door, trapdoor bool) any {
 		if n, ok := v.(int32); ok {
 			return t.turnInt(n, facingCycle, facingMirrorX, facingMirrorZ)
 		}
-	case "minecraft:cardinal_direction", "minecraft:block_face", "minecraft:facing_direction":
+	case statename.CardinalDirection, statename.BlockFace, statename.MinecraftFacingDirection:
 		s, ok := v.(string)
 		if !ok {
 			break
 		}
-		if door && key == "minecraft:cardinal_direction" {
+		if door && key == statename.CardinalDirection {
 			// A door's direction mirrors on the other axis (its hinge toggles in turnHinge).
 			return t.turnString(s, cardinalCycle, cardinalMirrorZ, cardinalMirrorX)
 		}

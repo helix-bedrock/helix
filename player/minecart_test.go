@@ -5,6 +5,8 @@ import (
 	"time"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/chunk"
 	"github.com/helix-bedrock/world/cube"
@@ -36,11 +38,11 @@ func cartWorld(t *testing.T, name string, states map[string]any) (*Player, *worl
 
 // railStates is a rail along z.
 func railStates(dir int32) map[string]any {
-	return map[string]any{stateRailDirection: dir}
+	return map[string]any{statename.RailDirection: dir}
 }
 
 func TestCartRollsAlongRailAndSlowsDown(t *testing.T) {
-	p, d, y := cartWorld(t, nameRail, railStates(0))
+	p, d, y := cartWorld(t, blockname.Rail, railStates(0))
 	m := p.s.SpawnMinecart(d, nameMinecart, mgl32.Vec3{10.5, float32(y) + 0.5, 5.5})
 	onRegion(d, func(*world.Region) { m.SetVelocity(mgl32.Vec3{0, 0, 0.3}) })
 	waitRegion(t, d, func(*world.Region) bool { return m.entity.Position()[2] > 7 })
@@ -62,32 +64,32 @@ func TestCartRollsAlongRailAndSlowsDown(t *testing.T) {
 }
 
 func TestPoweredRailSpeedsUpAndBrakes(t *testing.T) {
-	p, d, y := cartWorld(t, nameGoldenRail, map[string]any{stateRailDirection: int32(0), stateRailData: uint8(1)})
+	p, d, y := cartWorld(t, blockname.GoldenRail, map[string]any{statename.RailDirection: int32(0), statename.RailDataBit: uint8(1)})
 	m := p.s.SpawnMinecart(d, nameMinecart, mgl32.Vec3{10.5, float32(y) + 0.5, 2.5})
 	onRegion(d, func(*world.Region) { m.SetVelocity(mgl32.Vec3{0, 0, 0.1}) })
 	waitRegion(t, d, func(*world.Region) bool { return m.Velocity()[2] > 0.3 })
 	onRegion(d, func(r *world.Region) {
 		for z := 0; z < 16; z++ {
-			setNamed(t, p, r, cube.Pos{10, y, z}, nameGoldenRail, map[string]any{stateRailDirection: int32(0), stateRailData: uint8(0)})
+			setNamed(t, p, r, cube.Pos{10, y, z}, blockname.GoldenRail, map[string]any{statename.RailDirection: int32(0), statename.RailDataBit: uint8(0)})
 		}
 	})
 	waitRegion(t, d, func(*world.Region) bool { return m.Velocity().Len() == 0 })
 }
 
 func TestPoweredRailStartsCartAgainstBlock(t *testing.T) {
-	p, d, y := cartWorld(t, nameGoldenRail, map[string]any{stateRailDirection: int32(0), stateRailData: uint8(1)})
+	p, d, y := cartWorld(t, blockname.GoldenRail, map[string]any{statename.RailDirection: int32(0), statename.RailDataBit: uint8(1)})
 	onRegion(d, func(r *world.Region) { setNamed(t, p, r, cube.Pos{10, y, 4}, "minecraft:stone", nil) })
 	m := p.s.SpawnMinecart(d, nameMinecart, mgl32.Vec3{10.5, float32(y) + 0.5, 5.5})
 	waitRegion(t, d, func(*world.Region) bool { return m.Velocity()[2] > 0 && m.entity.Position()[2] > 6 })
 }
 
 func TestCartRollsDownSlope(t *testing.T) {
-	p, d, y := cartWorld(t, nameRail, railStates(0))
+	p, d, y := cartWorld(t, blockname.Rail, railStates(0))
 	onRegion(d, func(r *world.Region) {
 		// Up to the south: the slope stands in the low block.
-		setNamed(t, p, r, cube.Pos{10, y, 10}, nameRail, railStates(5))
+		setNamed(t, p, r, cube.Pos{10, y, 10}, blockname.Rail, railStates(5))
 		setNamed(t, p, r, cube.Pos{10, y, 11}, "minecraft:stone", nil)
-		setNamed(t, p, r, cube.Pos{10, y + 1, 11}, nameRail, railStates(0))
+		setNamed(t, p, r, cube.Pos{10, y + 1, 11}, blockname.Rail, railStates(0))
 	})
 	m := p.s.SpawnMinecart(d, nameMinecart, mgl32.Vec3{10.5, float32(y) + 0.5, 10.75})
 	waitRegion(t, d, func(*world.Region) bool { return m.entity.Position()[2] < 8 })
@@ -114,9 +116,9 @@ func hopperUnder(t *testing.T, p *Player, d *world.Dimension, y int) (*Chest, cu
 }
 
 func TestHopperTakesFromChestCartAbove(t *testing.T) {
-	p, d, y := cartWorld(t, nameRail, railStates(0))
+	p, d, y := cartWorld(t, blockname.Rail, railStates(0))
 	c, at := hopperUnder(t, p, d, y)
-	onRegion(d, func(r *world.Region) { setNamed(t, p, r, at.Side(cube.FaceUp), nameRail, railStates(0)) })
+	onRegion(d, func(r *world.Region) { setNamed(t, p, r, at.Side(cube.FaceUp), blockname.Rail, railStates(0)) })
 	m := p.s.SpawnMinecart(d, nameChestMinecart, mgl32.Vec3{3.5, float32(y) + 1.5, 8.5})
 	onRegion(d, func(r *world.Region) {
 		m.Chest().Inventory(r).SetItem(3, ItemStack{Name: "minecraft:emerald", Count: 2})
@@ -127,11 +129,11 @@ func TestHopperTakesFromChestCartAbove(t *testing.T) {
 }
 
 func TestHopperTakesFromMovingChestCart(t *testing.T) {
-	p, d, y := cartWorld(t, nameRail, railStates(0))
+	p, d, y := cartWorld(t, blockname.Rail, railStates(0))
 	c, at := hopperUnder(t, p, d, y)
 	onRegion(d, func(r *world.Region) {
 		for z := 2; z < 16; z++ {
-			setNamed(t, p, r, cube.Pos{at[0], y + 1, z}, nameRail, railStates(0))
+			setNamed(t, p, r, cube.Pos{at[0], y + 1, z}, blockname.Rail, railStates(0))
 			if z != at[2] {
 				setNamed(t, p, r, cube.Pos{at[0], y, z}, "minecraft:stone", nil)
 			}
@@ -146,11 +148,11 @@ func TestHopperTakesFromMovingChestCart(t *testing.T) {
 }
 
 func TestHopperDoesNotReachCartOnBlockAbove(t *testing.T) {
-	p, d, y := cartWorld(t, nameRail, railStates(0))
+	p, d, y := cartWorld(t, blockname.Rail, railStates(0))
 	c, at := hopperUnder(t, p, d, y)
 	onRegion(d, func(r *world.Region) {
 		setNamed(t, p, r, at.Side(cube.FaceUp), "minecraft:stone", nil)
-		setNamed(t, p, r, cube.Pos{at[0], at[1] + 2, at[2]}, nameRail, railStates(0))
+		setNamed(t, p, r, cube.Pos{at[0], at[1] + 2, at[2]}, blockname.Rail, railStates(0))
 	})
 	m := p.s.SpawnMinecart(d, nameChestMinecart, mgl32.Vec3{3.5, float32(y) + 2.5, 8.5})
 	onRegion(d, func(r *world.Region) {
@@ -168,11 +170,11 @@ func TestHopperDoesNotReachCartOnBlockAbove(t *testing.T) {
 }
 
 func TestHopperFillsCartBelow(t *testing.T) {
-	p, d, y := cartWorld(t, nameRail, railStates(0))
+	p, d, y := cartWorld(t, blockname.Rail, railStates(0))
 	at := cube.Pos{3, y + 1, 8}
 	var c *Chest
 	onRegion(d, func(r *world.Region) {
-		setNamed(t, p, r, cube.Pos{3, y, 8}, nameRail, railStates(0))
+		setNamed(t, p, r, cube.Pos{3, y, 8}, blockname.Rail, railStates(0))
 		setNamed(t, p, r, at, "minecraft:hopper", map[string]any{"facing_direction": int32(0)})
 		c = p.s.chestAt(r, at)
 		c.Inventory(r).SetItem(0, ItemStack{Name: "minecraft:emerald", Count: 1})
@@ -184,11 +186,11 @@ func TestHopperFillsCartBelow(t *testing.T) {
 }
 
 func TestHopperCartTakesFromChestAboveUntilStopped(t *testing.T) {
-	p, d, y := cartWorld(t, nameActivatorRail, map[string]any{stateRailDirection: int32(0), stateRailData: uint8(0)})
+	p, d, y := cartWorld(t, blockname.ActivatorRail, map[string]any{statename.RailDirection: int32(0), statename.RailDataBit: uint8(0)})
 	above := cube.Pos{3, y + 1, 8}
 	var c *Chest
 	onRegion(d, func(r *world.Region) {
-		setNamed(t, p, r, cube.Pos{3, y, 8}, nameActivatorRail, map[string]any{stateRailDirection: int32(0), stateRailData: uint8(1)})
+		setNamed(t, p, r, cube.Pos{3, y, 8}, blockname.ActivatorRail, map[string]any{statename.RailDirection: int32(0), statename.RailDataBit: uint8(1)})
 		setNamed(t, p, r, above, "minecraft:chest", nil)
 		c = p.s.chestAt(r, above)
 		c.Inventory(r).SetItem(0, ItemStack{Name: "minecraft:emerald", Count: 2})
@@ -199,13 +201,13 @@ func TestHopperCartTakesFromChestAboveUntilStopped(t *testing.T) {
 		if c.Inventory(r).Item(0).Count != 2 {
 			t.Error("a stopped hopper cart took items")
 		}
-		setNamed(t, p, r, cube.Pos{3, y, 8}, nameActivatorRail, map[string]any{stateRailDirection: int32(0), stateRailData: uint8(0)})
+		setNamed(t, p, r, cube.Pos{3, y, 8}, blockname.ActivatorRail, map[string]any{statename.RailDirection: int32(0), statename.RailDataBit: uint8(0)})
 	})
 	waitRegion(t, d, func(r *world.Region) bool { return m.Chest().Inventory(r).Item(0).Count > 0 })
 }
 
 func TestTNTCartLightsOnPoweredActivatorRail(t *testing.T) {
-	p, d, y := cartWorld(t, nameActivatorRail, map[string]any{stateRailDirection: int32(0), stateRailData: uint8(1)})
+	p, d, y := cartWorld(t, blockname.ActivatorRail, map[string]any{statename.RailDirection: int32(0), statename.RailDataBit: uint8(1)})
 	m := p.s.SpawnMinecart(d, nameTNTMinecart, mgl32.Vec3{10.5, float32(y) + 0.5, 10.5})
 	waitRegion(t, d, func(*world.Region) bool { return m.lit })
 	onRegion(d, func(*world.Region) { m.fuse = 1 })
@@ -213,7 +215,7 @@ func TestTNTCartLightsOnPoweredActivatorRail(t *testing.T) {
 }
 
 func TestActivatorRailThrowsOutRider(t *testing.T) {
-	p, d, y := cartWorld(t, nameRail, railStates(0))
+	p, d, y := cartWorld(t, blockname.Rail, railStates(0))
 	m := p.s.SpawnMinecart(d, nameMinecart, mgl32.Vec3{10.5, float32(y) + 0.5, 10.5})
 	onRegion(d, func(*world.Region) {
 		mount(m, p)
@@ -222,13 +224,13 @@ func TestActivatorRailThrowsOutRider(t *testing.T) {
 		}
 	})
 	onRegion(d, func(r *world.Region) {
-		setNamed(t, p, r, cube.Pos{10, y, 10}, nameActivatorRail, map[string]any{stateRailDirection: int32(0), stateRailData: uint8(1)})
+		setNamed(t, p, r, cube.Pos{10, y, 10}, blockname.ActivatorRail, map[string]any{statename.RailDirection: int32(0), statename.RailDataBit: uint8(1)})
 	})
 	waitRegion(t, d, func(*world.Region) bool { return m.Rider() == nil && p.vehicle == nil })
 }
 
 func TestCartBreaksAfterHitsAndDrops(t *testing.T) {
-	p, d, y := cartWorld(t, nameRail, railStates(0))
+	p, d, y := cartWorld(t, blockname.Rail, railStates(0))
 	m := p.s.SpawnMinecart(d, nameChestMinecart, mgl32.Vec3{10.5, float32(y) + 0.5, 10.5})
 	onRegion(d, func(r *world.Region) {
 		m.Chest().Inventory(r).SetItem(0, ItemStack{Name: "minecraft:emerald", Count: 2})
@@ -254,7 +256,7 @@ func TestCartBreaksAfterHitsAndDrops(t *testing.T) {
 }
 
 func TestCartSavesAndLoads(t *testing.T) {
-	p, d, y := cartWorld(t, nameRail, railStates(0))
+	p, d, y := cartWorld(t, blockname.Rail, railStates(0))
 	m := p.s.SpawnMinecart(d, nameHopperMinecart, mgl32.Vec3{10.5, float32(y) + 0.5, 10.5})
 	onRegion(d, func(r *world.Region) {
 		m.Chest().Inventory(r).SetItem(2, ItemStack{Name: "minecraft:emerald", Count: 3})
@@ -280,10 +282,10 @@ func TestCartSavesAndLoads(t *testing.T) {
 }
 
 func TestDispenserPutsCartOnRail(t *testing.T) {
-	p, d, y := cartWorld(t, nameRail, railStates(1))
+	p, d, y := cartWorld(t, blockname.Rail, railStates(1))
 	at := cube.Pos{10, y, 15}
 	onRegion(d, func(r *world.Region) {
-		setNamed(t, p, r, cube.Pos{10, y, 14}, nameRail, railStates(0))
+		setNamed(t, p, r, cube.Pos{10, y, 14}, blockname.Rail, railStates(0))
 		setNamed(t, p, r, at, "minecraft:dispenser", map[string]any{"facing_direction": int32(2)})
 		p.s.chestAt(r, at).Inventory(r).SetItem(0, ItemStack{Name: nameMinecart, Count: 2})
 		b, _ := r.Block(at, 0)
@@ -305,7 +307,7 @@ func TestDispenserPutsCartOnRail(t *testing.T) {
 }
 
 func TestRiderSitsInTheCartAndLandsBeside(t *testing.T) {
-	p, d, y := cartWorld(t, nameRail, railStates(0))
+	p, d, y := cartWorld(t, blockname.Rail, railStates(0))
 	m := p.s.SpawnMinecart(d, nameMinecart, mgl32.Vec3{10.5, float32(y) + 0.5, 8.5})
 	onRegion(d, func(*world.Region) {
 		mount(m, p)

@@ -9,17 +9,18 @@ import (
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/nbtkey"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+
+	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // Item frames and glow item frames as BDS 1.26.60 runs them: ItemFrameBlock and its block
 // actor. The research note is private.
 const (
-	frameBlock           = "minecraft:frame"
-	glowFrameBlock       = "minecraft:glow_frame"
 	frameRotationTag     = "ItemRotation"
 	frameDropChanceTag   = "ItemDropChance"
-	frameMapBitState     = "item_frame_map_bit"
-	frameFilledMap       = "minecraft:filled_map"
 	frameRotationStep    = 45
 	frameFullTurn        = 360
 	frameMaxSignal       = 14
@@ -34,7 +35,7 @@ const (
 )
 
 // isFrameBlock reports whether name is an item frame or a glow item frame.
-func isFrameBlock(name string) bool { return name == frameBlock || name == glowFrameBlock }
+func isFrameBlock(name string) bool { return name == blockname.Frame || name == blockname.GlowFrame }
 
 // ItemFrame is an item frame's block entity: the item shown, how far it is turned and the
 // chance it drops when it comes out. Runs: owner of its chunk.
@@ -131,13 +132,13 @@ func (f *ItemFrame) setMapBit(r *world.Region, pos cube.Pos) {
 	}
 	states := maps.Clone(blocks.States(b))
 	var bit uint8
-	if f.item.Name == frameFilledMap {
+	if f.item.Name == itemname.FilledMap {
 		bit = 1
 	}
-	if v, _ := states[frameMapBitState].(uint8); v == bit {
+	if v, _ := states[statename.ItemFrameMapBit].(uint8); v == bit {
 		return
 	}
-	states[frameMapBitState] = bit
+	states[statename.ItemFrameMapBit] = bit
 	if state, ok := blocks.StateID(blocks.Name(b), states); ok {
 		r.SetBlock(pos, 0, state)
 	}

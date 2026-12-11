@@ -6,20 +6,18 @@ import (
 	"github.com/helix-bedrock/entity/state"
 	"github.com/helix-bedrock/helix/mob"
 	"github.com/helix-bedrock/helix/world"
+
+	"github.com/helix-bedrock/helix-data/entityname"
+
+	"github.com/helix-bedrock/helix-data/itemname"
 )
 
 // Breeding, feeding and leashes on the engine side: the mob package decides (breed.go),
 // this makes the babies, drops the experience and the leads, and runs a player's feed and
 // lead clicks. Leash knots on fences are in leashknot.go.
 
-// leadItem is the lead.
-const leadItem = "minecraft:lead"
-
 // flagTamed is BDS's tamed actor flag, which a born baby takes from a tame parent.
 const flagTamed = 28
-
-// typeWolf is the wolf, whose pups take a collar colour (wolfBorn).
-const typeWolf = "minecraft:wolf"
 
 // Born makes a baby beside its parent with minecraft:entity_born, persistent as
 // createBornActor makes every baby, and tame with the parent's owner when the birth says so.
@@ -61,7 +59,7 @@ func (m *Mob) LeashDropped(_ *mob.Mob, dropLead bool) {
 	if r == nil || !dropLead {
 		return
 	}
-	m.s.spawnMobDrop(r, ItemStack{Name: leadItem, Count: 1}, m.entity.Position())
+	m.s.spawnMobDrop(r, ItemStack{Name: itemname.Lead, Count: 1}, m.entity.Position())
 }
 
 // feedMob is the ageable and breedable part of a player's use on a mob: the mob takes the
@@ -141,7 +139,7 @@ func (m *Mob) dropLeashOnDeath(r *world.Region) {
 		// Tied to a fence, the lead drops at the knot.
 		at = k.entity.Position()
 	}
-	m.s.spawnMobDrop(r, ItemStack{Name: leadItem, Count: 1}, at)
+	m.s.spawnMobDrop(r, ItemStack{Name: itemname.Lead, Count: 1}, at)
 	if k != nil {
 		k.removeIfEmpty(r)
 	}
@@ -162,10 +160,10 @@ func (p *Player) dropLeashes(r *world.Region) {
 // in the world takes the partner's collar colour. The owner is looked for in the parent's
 // region only.
 func (m *Mob) wolfBorn(r *world.Region, baby *Mob, b state.Birth) {
-	if owner := baby.m.Owner(); baby.m.Type() != typeWolf || !m.s.ownerLoaded(owner) {
+	if owner := baby.m.Owner(); baby.m.Type() != entityname.Wolf || !m.s.ownerLoaded(owner) {
 		return
 	}
-	if partner := m.s.Mob(r, b.Partner); partner != nil && partner.Type() == typeWolf {
+	if partner := m.s.Mob(r, b.Partner); partner != nil && partner.Type() == entityname.Wolf {
 		baby.m.SetColor(partner.Color())
 	}
 }

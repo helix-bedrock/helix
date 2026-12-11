@@ -8,6 +8,11 @@ import (
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
+
+	"github.com/helix-bedrock/helix-data/entityname"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/itemname"
 )
 
 // Potions, from BDS 1.26.60. The table is the one Potion's static setup builds and
@@ -18,7 +23,6 @@ import (
 // spawn_aoe_cloud and douse_fire.
 
 const (
-	namePotion          = "minecraft:potion"
 	nameSplashPotion    = "minecraft:splash_potion"
 	nameLingeringPotion = "minecraft:lingering_potion"
 
@@ -211,9 +215,9 @@ func (p *Player) drinkPotion(held ItemStack) {
 		p.useHeld()
 	}
 	if r := p.entity.Region(); r != nil {
-		playSound(r, p.eyeBlock(), soundEvent{name: soundBottleEmpty, pos: p.AttachPos(AttachMouth), extra: -1, entity: "minecraft:player"}, nil)
+		playSound(r, p.eyeBlock(), soundEvent{name: soundBottleEmpty, pos: p.AttachPos(AttachMouth), extra: -1, entity: entityname.Player}, nil)
 	}
-	bottle := ItemStack{Name: nameGlassBottle, Count: 1, netID: p.s.stackIDs.Add(1)}
+	bottle := ItemStack{Name: itemname.GlassBottle, Count: 1, netID: p.s.stackIDs.Add(1)}
 	inv := &p.inventory
 	if inv.main[inv.held].Empty() {
 		inv.main[inv.held] = bottle
@@ -342,7 +346,7 @@ func (t *Projectile) douseFire(r *world.Region, hit projectileHit) {
 			continue
 		}
 		switch name := t.s.reg.Blocks.Name(b); {
-		case name == nameFire || name == nameSoulFire:
+		case name == blockname.Fire || name == blockname.SoulFire:
 			if r.SetBlock(at, 0, t.s.reg.Blocks.Air()) {
 				r.UpdateNeighbours(at)
 			}

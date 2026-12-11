@@ -5,11 +5,12 @@ import (
 
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
+
+	"github.com/helix-bedrock/helix-data/itemname"
 )
 
 // BDS 1.26.60's loom (CraftHandlerLoom). The research note is private.
 const (
-	loomBlock = "minecraft:loom"
 	// The loom's slots of the UI container: the banner, the dye, the pattern item.
 	loomBannerSlot   = 9
 	loomDyeSlot      = 10
@@ -52,7 +53,7 @@ func (p *Player) useLoom(r *world.Region, u *BlockUse) bool {
 // defaultBanner is BDS's isDefaultBanner: a banner whose Type, if it is an int, is 0, so
 // an ominous banner takes no pattern.
 func defaultBanner(s ItemStack) bool {
-	if s.Name != bannerItem {
+	if s.Name != itemname.Banner {
 		return false
 	}
 	t, ok := tagInt(s.Tag, bannerTypeTag)

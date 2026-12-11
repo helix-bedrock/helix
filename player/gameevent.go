@@ -7,6 +7,8 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
+
+	"github.com/helix-bedrock/helix-data/blockname"
 )
 
 // Game events (vibrations) as BDS 1.26.60: the GameEvent table (initializer: an ID and
@@ -218,7 +220,7 @@ func (p *Player) heldInPlace(r *world.Region, feet mgl32.Vec3) bool {
 		return false
 	}
 	switch p.s.reg.Blocks.Name(b) {
-	case "minecraft:scaffolding", "minecraft:powder_snow", "minecraft:web":
+	case blockname.Scaffolding, blockname.PowderSnow, blockname.Web:
 		return true
 	}
 	return false

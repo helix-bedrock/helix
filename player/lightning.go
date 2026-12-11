@@ -10,11 +10,13 @@ import (
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/entityname"
 )
 
 // BDS 1.26.60's lightning bolt (its start, tick and strike).
 const (
-	nameLightningBolt = "minecraft:lightning_bolt"
 	// boltLife is the ticks a strike lasts; a bolt flashes again 1 to boltFlashes times.
 	boltLife    = 2
 	boltFlashes = 3
@@ -92,7 +94,7 @@ func (s *Host) MobsIn(r *world.Region, pos mcdb.ChunkPos, dst []mgl32.Vec3) []mg
 
 func (b *LightningBolt) spawnPackets(e *world.Entity) []packet.Packet {
 	return []packet.Packet{&packet.AddActor{
-		EntityUniqueID: e.UniqueID(), EntityRuntimeID: e.RuntimeID(), EntityType: nameLightningBolt,
+		EntityUniqueID: e.UniqueID(), EntityRuntimeID: e.RuntimeID(), EntityType: entityname.LightningBolt,
 		Position: e.Position(), EntityMetadata: protocol.EntityMetadata{protocol.EntityDataKeyScale: float32(1)},
 	}}
 }
@@ -113,7 +115,7 @@ func (b *LightningBolt) tick(e *world.Entity) {
 	life := b.life
 	if life == boltLife {
 		for _, name := range [...]string{packet.SoundEventThunder, packet.SoundEventExplode} {
-			playSound(r, pos, soundEvent{name: name, pos: at, extra: -1, entity: nameLightningBolt}, nil)
+			playSound(r, pos, soundEvent{name: name, pos: at, extra: -1, entity: entityname.LightningBolt}, nil)
 		}
 		b.s.boltHitBlocks(r, pos)
 		if b.setsFire() {
@@ -155,7 +157,7 @@ func (b *LightningBolt) fire(r *world.Region, pos cube.Pos) {
 	if old, ok := r.Block(pos, 0); !ok || old != blocks.Air() || !b.s.fire.MayPlace(r, pos) || !b.s.igniteAllowed(r, pos, IgniteLightning, pos, nil) {
 		return
 	}
-	if f, ok := blocks.Block(nameFire); ok && r.SetBlock(pos, 0, f) {
+	if f, ok := blocks.Block(blockname.Fire); ok && r.SetBlock(pos, 0, f) {
 		r.UpdateNeighbours(pos)
 	}
 }
@@ -193,7 +195,7 @@ func (b *LightningBolt) actor() behavior.Actor {
 // boltActor is a lightning bolt as the mob runtime sees it.
 type boltActor struct{ knotActor }
 
-func (boltActor) Type() string { return nameLightningBolt }
+func (boltActor) Type() string { return entityname.LightningBolt }
 
 // Families is the bolt's type_family.
 func (boltActor) Families() []string { return []string{"lightning"} }

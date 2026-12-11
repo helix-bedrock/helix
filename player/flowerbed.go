@@ -5,6 +5,9 @@ import (
 
 	"github.com/helix-bedrock/helix/direction"
 	"github.com/helix-bedrock/helix/registry"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // Flower beds (wildflowers, pink petals, leaf litter), as in BDS 1.26.60. A bed whose type
@@ -21,14 +24,12 @@ import (
 
 // flowerBeds are the blocks of FlowerBedBlock.
 var flowerBeds = map[string]bool{
-	"minecraft:wildflowers": true,
-	"minecraft:pink_petals": true,
-	"minecraft:leaf_litter": true,
+	blockname.Wildflowers: true,
+	blockname.PinkPetals:  true,
+	blockname.LeafLitter:  true,
 }
 
 const (
-	// flowerBedGrowth is the bed's growth state, one less than the flowers it holds.
-	flowerBedGrowth = "growth"
 	// flowerBedMaxGrowth is the growth a bed stops taking more at.
 	flowerBedMaxGrowth = 3
 	// flowerBedFacingOffset is the placement_direction trait's y rotation offset.
@@ -40,7 +41,7 @@ func flowerBedBuiltOver(blocks *registry.Blocks, b, placed uint32) bool {
 	if blocks.Name(b) != blocks.Name(placed) {
 		return false
 	}
-	g, _ := blocks.States(b)[flowerBedGrowth].(int32)
+	g, _ := blocks.States(b)[statename.Growth].(int32)
 	return g < flowerBedMaxGrowth
 }
 
@@ -53,12 +54,12 @@ func flowerBedState(pl *Placement) (uint32, bool) {
 	if r := p.entity.Region(); r != nil {
 		if b, ok := r.Block(pl.Pos, 0); ok && blocks.Name(b) == name {
 			states := maps.Clone(blocks.States(b))
-			g, _ := states[flowerBedGrowth].(int32)
+			g, _ := states[statename.Growth].(int32)
 			if g >= flowerBedMaxGrowth {
 				// BDS places the same state again, which changes nothing.
 				return 0, false
 			}
-			states[flowerBedGrowth] = g + 1
+			states[statename.Growth] = g + 1
 			return blocks.StateID(name, states)
 		}
 	}

@@ -8,6 +8,9 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/definition"
 
+	"github.com/helix-bedrock/helix-data/entityname"
+	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/mob"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
@@ -87,7 +90,7 @@ func (s *Host) loadGolemStatue(saved map[string]any) *GolemStatue {
 func (g *GolemStatue) SaveData(pos cube.Pos) map[string]any {
 	m := g.NetworkData(pos)
 	if g.actor != nil {
-		m[golemStatueActorTag] = map[string]any{golemStatueIDTag: typeCopperGolem, golemStatueDataTag: g.actor}
+		m[golemStatueActorTag] = map[string]any{golemStatueIDTag: entityname.CopperGolem, golemStatueDataTag: g.actor}
 	}
 	return m
 }
@@ -149,7 +152,7 @@ func (p *Player) useGolemStatue(r *world.Region, u *BlockUse) bool {
 		return false
 	}
 	axe := p.holdsAxe()
-	if axe && (in.Waxed || in.Stage > 0) || p.inventory.Held().Name == nameHoneycomb && !in.Waxed {
+	if axe && (in.Waxed || in.Stage > 0) || p.inventory.Held().Name == itemname.Honeycomb && !in.Waxed {
 		return false
 	}
 	g := p.s.golemStatueAt(r, u.Pos)
@@ -175,7 +178,7 @@ func (p *Player) useGolemStatue(r *world.Region, u *BlockUse) bool {
 func (s *Host) releaseGolem(r *world.Region, pos cube.Pos, block uint32) bool {
 	blocks := s.reg.Blocks
 	g := s.golemStatueAt(r, pos)
-	facing, _ := blocks.States(block)[stateCardinal].(string)
+	facing, _ := blocks.States(block)[statename.CardinalDirection].(string)
 	yaw := map[string]float32{"south": 0, "west": 90, "north": 180, "east": -90}[facing]
 	at := mgl32.Vec3{float32(pos[0]) + 0.5, float32(pos[1]), float32(pos[2]) + 0.5}
 	var o *Mob
@@ -184,11 +187,11 @@ func (s *Host) releaseGolem(r *world.Region, pos cube.Pos, block uint32) bool {
 		data[nbtkey.Pos] = []any{at[0], at[1], at[2]}
 		data[nbtkey.Rotation] = []any{yaw, float32(0)}
 		id := itemUniqueIDBase | rand.Int64N(itemUniqueIDBase) //nolint:gosec // an entity ID, not a secret
-		o, _, _, _ = s.restoreMob(chunk.Entity{ID: id, Data: data}, typeCopperGolem)
+		o, _, _, _ = s.restoreMob(chunk.Entity{ID: id, Data: data}, entityname.CopperGolem)
 	}
 	if o == nil {
 		var made bool
-		if o, made = s.newMob(typeCopperGolem, at, yaw, definition.InitSpawned, ""); !made {
+		if o, made = s.newMob(entityname.CopperGolem, at, yaw, definition.InitSpawned, ""); !made {
 			return false
 		}
 	}

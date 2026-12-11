@@ -16,6 +16,9 @@ import (
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
 	"github.com/helix-bedrock/world/nbtkey"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // Minecarts, from BDS 1.26.60's Minecart classes and movement systems, and their
@@ -25,13 +28,6 @@ const (
 	nameChestMinecart  = "minecraft:chest_minecart"
 	nameHopperMinecart = "minecraft:hopper_minecart"
 	nameTNTMinecart    = "minecraft:tnt_minecart"
-	nameRail           = "minecraft:rail"
-	nameGoldenRail     = "minecraft:golden_rail"
-	nameDetectorRail   = "minecraft:detector_rail"
-	nameActivatorRail  = "minecraft:activator_rail"
-
-	stateRailDirection = "rail_direction"
-	stateRailData      = "rail_data_bit"
 
 	// cartHalfWidth is half its 0.98 box, cartHeight its height, cartOffset how far above
 	// the bottom of its box its position is.
@@ -152,8 +148,8 @@ type cartSpec struct {
 
 var cartSpecs = map[string]*cartSpec{
 	nameMinecart:      {id: nameMinecart, rides: true},
-	nameChestMinecart: {id: nameChestMinecart, block: "minecraft:chest", opens: byte(protocol.ContainerTypeContainer), machine: &machineSpec{id: "Chest", size: chestSize, window: byte(protocol.ContainerTypeCartChest)}},
-	nameHopperMinecart: {id: nameHopperMinecart, block: "minecraft:hopper", hopper: true, opens: byte(protocol.ContainerTypeHopper),
+	nameChestMinecart: {id: nameChestMinecart, block: blockname.Chest, opens: byte(protocol.ContainerTypeContainer), machine: &machineSpec{id: "Chest", size: chestSize, window: byte(protocol.ContainerTypeCartChest)}},
+	nameHopperMinecart: {id: nameHopperMinecart, block: blockname.Hopper, hopper: true, opens: byte(protocol.ContainerTypeHopper),
 		machine: &machineSpec{id: "Hopper", size: 5, window: byte(protocol.ContainerTypeCartHopper)}},
 	nameTNTMinecart: {id: nameTNTMinecart, block: nameTNT, tnt: true},
 }
@@ -413,7 +409,7 @@ func (s *Host) railBlock(r *world.Region, pos cube.Pos) bool {
 }
 
 func isRailName(name string) bool {
-	return name == nameRail || name == nameGoldenRail || name == nameDetectorRail || name == nameActivatorRail
+	return name == blockname.Rail || name == blockname.GoldenRail || name == blockname.DetectorRail || name == blockname.ActivatorRail
 }
 
 // findRail is MinecartCanSnapOnRailSystem: the rail under the cart, looking as far down as
@@ -462,7 +458,7 @@ func (m *Minecart) move(r *world.Region, start mgl32.Vec3) mgl32.Vec3 {
 	states := blocks.States(block)
 	dir := railDir(states)
 	pos := railLine(rail, dir, start)
-	golden := blocks.Name(block) == nameGoldenRail
+	golden := blocks.Name(block) == blockname.GoldenRail
 	powered := golden && railBit(states)
 	brake := golden && !powered
 	step := m.railSpeed(dir, &brake)
@@ -476,7 +472,7 @@ func (m *Minecart) move(r *world.Region, start mgl32.Vec3) mgl32.Vec3 {
 
 // railDir is the direction of a rail state, held to the table.
 func railDir(states map[string]any) int {
-	v, _ := states[stateRailDirection].(int32)
+	v, _ := states[statename.RailDirection].(int32)
 	if v < 0 || int(v) >= len(railExits) {
 		return 0
 	}
@@ -485,7 +481,7 @@ func railDir(states map[string]any) int {
 
 // railBit is whether a rail state is on.
 func railBit(states map[string]any) bool {
-	v, _ := states[stateRailData].(uint8)
+	v, _ := states[statename.RailDataBit].(uint8)
 	return v != 0
 }
 
@@ -690,7 +686,7 @@ func (s *Host) railKickOff(r *world.Region, pos cube.Pos) bool {
 		return false
 	}
 	switch s.reg.Blocks.Name(b) {
-	case "minecraft:redstone_block", "minecraft:observer", "minecraft:target":
+	case blockname.RedstoneBlock, blockname.Observer, blockname.Target:
 		return false
 	}
 	return true
@@ -840,7 +836,7 @@ func (m *Minecart) railSensor(r *world.Region, pos mgl32.Vec3) {
 		at = at.Side(cube.FaceDown)
 	}
 	b, ok := r.Block(at, 0)
-	if !ok || m.s.reg.Blocks.Name(b) != nameActivatorRail {
+	if !ok || m.s.reg.Blocks.Name(b) != blockname.ActivatorRail {
 		return
 	}
 	on := railBit(m.s.reg.Blocks.States(b))

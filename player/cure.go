@@ -4,6 +4,8 @@ import (
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/state"
 	"github.com/helix-bedrock/helix/mob"
+
+	"github.com/helix-bedrock/helix-data/entityname"
 )
 
 // What a transformation carries for trading, as BDS 1.26.60's transformation does after
@@ -27,13 +29,6 @@ import (
 // cureNearbyRadius is the box around a cured villager whose villagers get the nearby
 // discount.
 const cureNearbyRadius = 16
-
-// The entities the cure reads.
-const (
-	zombieVillagerID   = "minecraft:zombie_villager"
-	zombieVillagerV2ID = "minecraft:zombie_villager_v2"
-	villagerV2ID       = "minecraft:villager_v2"
-)
 
 // The cured discounts' saved keys (EconomyTradeableComponent).
 const (
@@ -75,7 +70,7 @@ func (m *Mob) passTrades(n *Mob, c state.TransformationConfig) {
 	}
 	keys := cureData()
 	copyIntData(m.m, n.m, keys[:])
-	if typ := m.m.Type(); typ == zombieVillagerID || typ == zombieVillagerV2ID {
+	if typ := m.m.Type(); typ == entityname.ZombieVillager || typ == entityname.ZombieVillagerV2 {
 		n.cured = true
 	}
 }
@@ -117,7 +112,7 @@ func (o *Mob) cureDiscounts() {
 	at := o.entity.Position()
 	for _, e := range r.AppendEntitiesIn(nil, at[0]-cureNearbyRadius, at[2]-cureNearbyRadius, at[0]+cureNearbyRadius, at[2]+cureNearbyRadius) {
 		v, ok := e.Owner().(*Mob)
-		if !ok || v.gone || v.m.Type() != villagerV2ID {
+		if !ok || v.gone || v.m.Type() != entityname.VillagerV2 {
 			continue
 		}
 		if p := e.Position(); p[1] < at[1]-cureNearbyRadius || p[1] > at[1]+cureNearbyRadius {

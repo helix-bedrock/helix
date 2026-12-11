@@ -7,7 +7,6 @@ import (
 // Goat horns as BDS 1.26.60 runs them. The research note is
 // private.
 const (
-	nameGoatHorn = "minecraft:goat_horn"
 	// goatHornCategory and goatHornCooldown are its cooldown, in ticks.
 	goatHornCategory = "goat_horn"
 	goatHornCooldown = 140

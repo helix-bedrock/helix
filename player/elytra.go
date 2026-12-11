@@ -6,11 +6,14 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
+
+	"github.com/helix-bedrock/helix-data/entityname"
+
+	"github.com/helix-bedrock/helix-data/itemname"
 )
 
 // BDS 1.26.60's elytra.
 const (
-	nameElytra = "minecraft:elytra"
 	// armorChest is the chest piece's armour slot.
 	armorChest = 1
 
@@ -102,7 +105,7 @@ func (p *Player) sendOwnFlags() {
 // elytraFlies is BDS's isFlyEnabled: an elytra flies until its damage
 // reaches one below its max.
 func (p *Player) elytraFlies(s ItemStack) bool {
-	if s.Empty() || s.Name != nameElytra {
+	if s.Empty() || s.Name != itemname.Elytra {
 		return false
 	}
 	d, ok := p.s.game.durability[s.Name]
@@ -163,7 +166,7 @@ func vanillaGlideCrash(p *Player, before, after float32) {
 		if damage > crashBigDamage {
 			sound = packet.SoundEventFallBig
 		}
-		playSound(r, p.eyeBlock(), soundEvent{name: sound, pos: p.entity.Position(), extra: -1, entity: "minecraft:player"}, nil)
+		playSound(r, p.eyeBlock(), soundEvent{name: sound, pos: p.entity.Position(), extra: -1, entity: entityname.Player}, nil)
 	}
 	p.s.game.sys.Hurt(p, damage, DamageSource{Cause: DamageFlyIntoWall})
 }

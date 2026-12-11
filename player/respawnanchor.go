@@ -9,23 +9,21 @@ import (
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // Respawn anchors as BDS 1.26.60 runs them: the anchor's use, the charge change, the
 // respawn with its spawn check, the charge taken and the place search.
 const (
-	nameRespawnAnchor  = "minecraft:respawn_anchor"
-	stateAnchorCharge  = "respawn_anchor_charge"
-	nameGlowstone      = "minecraft:glowstone"
-	anchorMaxCharge    = 4
-	anchorBlast        = 5
-	anchorWaterToCalm  = 2
-	anchorSearchFrom   = -1
-	anchorSearchTo     = 2
-	msgAnchorSpawnSet  = "tile.respawn_anchor.respawnSet"
-	msgAnchorNotValid  = "tile.respawn_anchor.notValid"
-	nameWaterBlock     = "minecraft:water"
-	nameFlowingWaterBl = "minecraft:flowing_water"
+	anchorMaxCharge   = 4
+	anchorBlast       = 5
+	anchorWaterToCalm = 2
+	anchorSearchFrom  = -1
+	anchorSearchTo    = 2
+	msgAnchorSpawnSet = "tile.respawn_anchor.respawnSet"
+	msgAnchorNotValid = "tile.respawn_anchor.notValid"
 )
 
 // respawnAnchorBlock is the respawn anchor's behaviour. solid is helix-data's
@@ -53,7 +51,7 @@ func (a *respawnAnchorBlock) Use(u *BlockUse) bool {
 		return true
 	}
 	charge := anchorCharge(p, u.Block)
-	if u.Item.Name == nameGlowstone && charge < anchorMaxCharge {
+	if u.Item.Name == blockname.Glowstone && charge < anchorMaxCharge {
 		if !p.creative() {
 			p.useHeld()
 		}
@@ -75,7 +73,7 @@ func (a *respawnAnchorBlock) Use(u *BlockUse) bool {
 
 // anchorCharge is the charge of an anchor state, 0 to 4.
 func anchorCharge(p *Player, block uint32) int32 {
-	c, _ := p.s.reg.Blocks.States(block)[stateAnchorCharge].(int32)
+	c, _ := p.s.reg.Blocks.States(block)[statename.RespawnAnchorCharge].(int32)
 	return c
 }
 
@@ -83,9 +81,9 @@ func anchorCharge(p *Player, block uint32) int32 {
 // when it goes up and the deplete sound when it goes down.
 func (s *Host) setAnchorCharge(r *world.Region, pos cube.Pos, block uint32, charge int32) {
 	blocks := s.reg.Blocks
-	old, _ := blocks.States(block)[stateAnchorCharge].(int32)
+	old, _ := blocks.States(block)[statename.RespawnAnchorCharge].(int32)
 	charge = min(max(charge, 0), anchorMaxCharge)
-	next, ok := blocks.StateID(nameRespawnAnchor, map[string]any{stateAnchorCharge: charge})
+	next, ok := blocks.StateID(blockname.RespawnAnchor, map[string]any{statename.RespawnAnchorCharge: charge})
 	if !ok {
 		return
 	}
@@ -138,7 +136,7 @@ func (s *Host) anchorWater(r *world.Region, pos cube.Pos) int {
 	n := 0
 	for _, f := range [...]cube.Face{cube.FaceDown, cube.FaceUp, cube.FaceNorth, cube.FaceSouth, cube.FaceWest, cube.FaceEast} {
 		if b, ok := r.Block(pos.Side(f), 0); ok {
-			if name := s.reg.Blocks.Name(b); name == nameWaterBlock || name == nameFlowingWaterBl {
+			if name := s.reg.Blocks.Name(b); name == blockname.Water || name == blockname.FlowingWater {
 				n++
 			}
 		}
@@ -148,7 +146,7 @@ func (s *Host) anchorWater(r *world.Region, pos cube.Pos) int {
 
 // anchorBlock returns the respawn anchor's behaviour, nil if a plugin replaced it.
 func (s *Host) anchorBlock() *respawnAnchorBlock {
-	a, _ := s.game.blocks.Get()[nameRespawnAnchor].(*respawnAnchorBlock)
+	a, _ := s.game.blocks.Get()[blockname.RespawnAnchor].(*respawnAnchorBlock)
 	return a
 }
 
@@ -174,7 +172,7 @@ func (p *Player) anchorSpot(r *world.Region, take bool) (mgl32.Vec3, bool) {
 		return mgl32.Vec3{}, false
 	}
 	b, ok := r.Block(p.spawn.pos, 0)
-	if !ok || p.s.reg.Blocks.Name(b) != nameRespawnAnchor || anchorCharge(p, b) <= 0 {
+	if !ok || p.s.reg.Blocks.Name(b) != blockname.RespawnAnchor || anchorCharge(p, b) <= 0 {
 		return mgl32.Vec3{}, false
 	}
 	a := p.s.anchorBlock()

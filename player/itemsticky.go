@@ -2,6 +2,7 @@ package player
 
 import (
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 )
@@ -58,7 +59,7 @@ func (i *ItemActor) standOnSlow(r *world.Region, pos mgl32.Vec3) {
 	if !ok {
 		return
 	}
-	if name := i.s.reg.Blocks.Name(b); name != nameSlimeBlock && name != nameHoneyBlock {
+	if name := i.s.reg.Blocks.Name(b); name != nameSlimeBlock && name != blockname.HoneyBlock {
 		return
 	}
 	k := abs32(i.vel[1])*standOnKeepPerVY + standOnKeep
@@ -74,7 +75,7 @@ func (i *ItemActor) insideHoney(r *world.Region, pos mgl32.Vec3) {
 		for y := from[1]; y <= to[1]; y++ {
 			for z := from[2]; z <= to[2]; z++ {
 				b, ok := r.Block(cube.Pos{x, y, z}, 0)
-				if !ok || i.s.reg.Blocks.Name(b) != nameHoneyBlock {
+				if !ok || i.s.reg.Blocks.Name(b) != blockname.HoneyBlock {
 					continue
 				}
 				i.vel[0] *= honeyKeep

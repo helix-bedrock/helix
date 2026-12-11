@@ -4,6 +4,7 @@ import (
 	"math/rand/v2"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
@@ -31,7 +32,7 @@ func (s *Host) CauldronPrecipitation(r *world.Region, pos cube.Pos, downfall, te
 		return
 	}
 	b, ok := r.Block(pos, 0)
-	if !ok || s.reg.Blocks.Name(b) != nameCauldron {
+	if !ok || s.reg.Blocks.Name(b) != blockname.Cauldron {
 		return
 	}
 	c, ok := cauldronAt(r, pos)

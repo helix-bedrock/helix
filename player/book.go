@@ -1,6 +1,7 @@
 package player
 
 import (
+	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/nbtkey"
 )
@@ -55,7 +56,7 @@ func handleBookEdit(p *Player, pk *packet.BookEdit) {
 		return
 	}
 	book := inv.main[slot]
-	if book.Name != nameWritableBook {
+	if book.Name != itemname.WritableBook {
 		return
 	}
 	if !bookEditFits(pk) {
@@ -110,7 +111,7 @@ func (s *Host) signBook(book ItemStack, pk *packet.BookEdit) ItemStack {
 	tag[bookXUIDTag] = pk.XUID
 	tag[bookTitleTag] = pk.Title
 	tag[bookGenerationTag] = int32(0)
-	return s.freshStack(ItemStack{Name: nameWrittenBook, Count: 1, Tag: tag})
+	return s.freshStack(ItemStack{Name: itemname.WrittenBook, Count: 1, Tag: tag})
 }
 
 // bookPage is one page as BDS saves it.

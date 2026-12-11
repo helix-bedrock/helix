@@ -13,6 +13,8 @@ import (
 	"github.com/helix-bedrock/world/chunk"
 	"github.com/helix-bedrock/world/mcdb"
 	"github.com/helix-bedrock/world/nbtkey"
+
+	"github.com/helix-bedrock/helix-data/entityname"
 )
 
 // Area effect clouds, the lingering potion's cloud, as BDS 1.26.60 runs them (start, tick,
@@ -24,7 +26,6 @@ import (
 // on use amounts for each. It is saved with the chunk, so it stays through a restart.
 
 const (
-	nameAreaEffectCloud = "minecraft:area_effect_cloud"
 
 	// cloudMinRadius is the radius below which a cloud is gone.
 	cloudMinRadius = 0.5
@@ -185,7 +186,7 @@ func (c *AreaEffectCloud) metadata() protocol.EntityMetadata {
 
 func (c *AreaEffectCloud) spawnPackets(e *world.Entity) []packet.Packet {
 	return []packet.Packet{&packet.AddActor{
-		EntityUniqueID: e.UniqueID(), EntityRuntimeID: e.RuntimeID(), EntityType: nameAreaEffectCloud,
+		EntityUniqueID: e.UniqueID(), EntityRuntimeID: e.RuntimeID(), EntityType: entityname.AreaEffectCloud,
 		Position: e.Position(), EntityMetadata: c.metadata(),
 	}}
 }
@@ -330,7 +331,7 @@ func (c *AreaEffectCloud) saveEntity(e *world.Entity) (chunk.Entity, bool) {
 		data = map[string]any{}
 	}
 	pos := e.Position()
-	data[nbtkey.Identifier] = nameAreaEffectCloud
+	data[nbtkey.Identifier] = entityname.AreaEffectCloud
 	data[nbtkey.UniqueID] = e.UniqueID()
 	data[nbtkey.Pos] = []float32{pos[0], pos[1], pos[2]}
 	data[nbtkey.Rotation] = []float32{0, 0}

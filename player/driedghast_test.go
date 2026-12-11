@@ -5,6 +5,9 @@ import (
 
 	"github.com/helix-bedrock/entity/behavior"
 
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/entityname"
+	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 )
@@ -21,7 +24,7 @@ func TestDriedGhastHatches(t *testing.T) {
 		if blocks.Name(b) != "minecraft:dried_ghast" {
 			return -1
 		}
-		v, _ := blocks.States(b)[stateRehydration].(int32)
+		v, _ := blocks.States(b)[statename.RehydrationLevel].(int32)
 		return v
 	}
 	tick := func(r *world.Region) {
@@ -34,7 +37,7 @@ func TestDriedGhastHatches(t *testing.T) {
 		if got := level(r); got != 0 {
 			t.Errorf("dry at 0: level %d, want 0", got)
 		}
-		water, _ := blocks.Block(nameWater)
+		water, _ := blocks.Block(blockname.Water)
 		r.SetBlock(pos, 1, water)
 		for want := int32(1); want <= 3; want++ {
 			tick(r)
@@ -59,7 +62,7 @@ func TestDriedGhastHatches(t *testing.T) {
 	waitRegion(t, d, func(*world.Region) bool { ticks++; return ticks > 5 })
 	onRegion(d, func(r *world.Region) {
 		for _, e := range r.AppendEntities(list[:0]) {
-			if m, ok := e.Owner().(*Mob); ok && m.m.Type() == typeHappyGhast {
+			if m, ok := e.Owner().(*Mob); ok && m.m.Type() == entityname.HappyGhast {
 				if m.m.Flag(behavior.FlagBaby) {
 					babies++
 				}

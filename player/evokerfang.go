@@ -14,13 +14,14 @@ import (
 	"github.com/helix-bedrock/world/chunk"
 	"github.com/helix-bedrock/world/mcdb"
 	"github.com/helix-bedrock/world/nbtkey"
+
+	"github.com/helix-bedrock/helix-data/entityname"
 )
 
 // The evoker's summons: its fangs and vexes, matching BDS 1.26.60.
 
 const (
 	nameEvokerFang = "minecraft:evocation_fang"
-	typeVex        = "minecraft:vex"
 	familyIllager  = "illager"
 
 	fangWidth  = 1
@@ -239,15 +240,15 @@ func (f *EvokerFang) hitAlone(at mgl32.Vec3, l Living) {
 // alliedTo is who an evoker counts as its own: illagers, and a vex whose owner it does.
 // Other mobs have no allies.
 func (m *Mob) alliedTo(r *world.Region, o *Mob) bool {
-	if m.m.Type() != evokerType || o == nil || o.gone {
+	if m.m.Type() != entityname.EvocationIllager || o == nil || o.gone {
 		return false
 	}
 	if o == m {
 		return true
 	}
-	if o.m.Type() == typeVex {
+	if o.m.Type() == entityname.Vex {
 		v, _ := m.s.entityByID(r, o.m.Owner()).(*Mob)
-		return v != nil && v.m.Type() != typeVex && m.alliedTo(r, v)
+		return v != nil && v.m.Type() != entityname.Vex && m.alliedTo(r, v)
 	}
 	for _, f := range o.m.Families() {
 		if f == familyIllager {

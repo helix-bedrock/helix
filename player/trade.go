@@ -17,6 +17,8 @@ import (
 	"github.com/helix-bedrock/protocol/nbt"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/nbtkey"
+
+	"github.com/helix-bedrock/helix-data/itemname"
 )
 
 // Villager trading as BDS 1.26.60's EconomyTradeableComponent: offers made from the trade
@@ -50,8 +52,6 @@ const (
 	// tradeSlotA and tradeSlotB are the trade window's two ingredient slots in the UI.
 	tradeSlotA = 4
 	tradeSlotB = 5
-	// itemEmerald is what riches count.
-	itemEmerald = "minecraft:emerald"
 	// tradesPath is where the trade tables are in helix-data's vanilla pack.
 	tradesPath = "vanilla/trading"
 )
@@ -408,18 +408,18 @@ func (o *Mob) tradeStack(it tradeItem) (s ItemStack, mult float32, cost int32, o
 // tradeAliases are the old item names the vanilla trade tables still use, as BDS's item
 // registry aliases them: the name, or the name and aux value, to the item of today.
 var tradeAliases = map[string]string{
-	"minecraft:muttonraw":          "minecraft:mutton",
-	"minecraft:map":                "minecraft:filled_map",
-	"minecraft:turtle_shell_piece": "minecraft:turtle_scute",
-	"minecraft:speckled_melon":     "minecraft:glistering_melon_slice",
+	"minecraft:muttonraw":          itemname.Mutton,
+	"minecraft:map":                itemname.FilledMap,
+	"minecraft:turtle_shell_piece": itemname.TurtleScute,
+	"minecraft:speckled_melon":     itemname.GlisteringMelonSlice,
 	"minecraft:fish":               "minecraft:cod",
-	"minecraft:cooked_fish":        "minecraft:cooked_cod",
-	"minecraft:clownfish":          "minecraft:tropical_fish",
-	"minecraft:horsearmorleather":  "minecraft:leather_horse_armor",
-	"minecraft:dye:0":              "minecraft:ink_sac",
-	"minecraft:dye:4":              "minecraft:lapis_lazuli",
-	"minecraft:bucket:2":           "minecraft:milk_bucket",
-	"minecraft:bucket:10":          "minecraft:lava_bucket",
+	"minecraft:cooked_fish":        itemname.CookedCod,
+	"minecraft:clownfish":          itemname.TropicalFish,
+	"minecraft:horsearmorleather":  itemname.LeatherHorseArmor,
+	"minecraft:dye:0":              itemname.InkSac,
+	"minecraft:dye:4":              itemname.LapisLazuli,
+	"minecraft:bucket:2":           itemname.MilkBucket,
+	"minecraft:bucket:10":          itemname.LavaBucket,
 }
 
 // tradeItemName splits "minecraft:coal:0" into the item and its aux value, after the
@@ -514,8 +514,8 @@ func (o *Mob) enchantBookForTrading(st *ItemStack, f tradeFunction) int32 {
 	if e.Treasure {
 		cost = min(cost*2, int32(st.maxStack(o.s.reg)))
 	}
-	if st.Name == itemBook {
-		st.Name = itemEnchantedBook
+	if st.Name == itemname.Book {
+		st.Name = itemname.EnchantedBook
 	}
 	*st = st.WithEnchant(e.ID, int16(level)) //nolint:gosec // enchantment levels are small
 	return cost
@@ -780,7 +780,7 @@ func (p *Player) afterTrade(index int, times uint8) {
 				o.m.SetTradeTier(next)
 			}
 		}
-		if off.buyA.Name == itemEmerald {
+		if off.buyA.Name == itemname.Emerald {
 			t.riches += int32(off.buyA.Count)
 		}
 		if off.rewardExp {

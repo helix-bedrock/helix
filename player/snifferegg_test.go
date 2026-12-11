@@ -3,6 +3,8 @@ package player
 import (
 	"testing"
 
+	"github.com/helix-bedrock/helix-data/entityname"
+	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 )
@@ -25,7 +27,7 @@ func TestSnifferEggHatches(t *testing.T) {
 			b, _ := r.Block(at, 0)
 			p.s.TickSnifferEgg(r, at, b)
 			b, _ = r.Block(at, 0)
-			if got, _ := blocks.States(b)[stateCracked].(string); got != want {
+			if got, _ := blocks.States(b)[statename.CrackedState].(string); got != want {
 				fail = "after tick " + string(rune('1'+i)) + " the egg is " + got
 				return
 			}
@@ -44,7 +46,7 @@ func TestSnifferEggHatches(t *testing.T) {
 	waitRegion(t, d, func(*world.Region) bool { n++; return n > 3 })
 	onRegion(d, func(r *world.Region) {
 		for _, e := range r.AppendEntities(nil) {
-			if o, isMob := e.Owner().(*Mob); isMob && o.m.Type() == typeSniffer {
+			if o, isMob := e.Owner().(*Mob); isMob && o.m.Type() == entityname.Sniffer {
 				if !o.m.Baby() {
 					fail = "the hatched sniffer is not a baby"
 				}

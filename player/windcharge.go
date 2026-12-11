@@ -7,6 +7,8 @@ import (
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
+
+	"github.com/helix-bedrock/helix-data/itemname"
 )
 
 // Wind charges, from BDS 1.26.60: the item throws wind_charge_projectile (its throwable and
@@ -14,8 +16,6 @@ import (
 // wind_burst_on_hit (WindBurstOnHitSubcomponent) explodes it with its
 // minecraft:explode component (ExplodeComponent) where it hits, then removes it.
 const (
-	nameWindCharge           = "minecraft:wind_charge"
-	nameWindChargeProjectile = "minecraft:wind_charge_projectile"
 
 	// windChargeCooldown is the item's minecraft:cooldown: category and ticks (0.5 s).
 	windChargeCooldownCategory = "wind_charge"
@@ -118,7 +118,7 @@ func particleType(name string) (int32, bool) {
 
 // throwableCooldown is the use cooldown of a thrown item, if it has one.
 func throwableCooldown(item string) (string, int32, bool) {
-	if item == nameWindCharge {
+	if item == itemname.WindCharge {
 		return windChargeCooldownCategory, windChargeCooldownTicks, true
 	}
 	return "", 0, false

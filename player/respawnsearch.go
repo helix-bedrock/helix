@@ -8,6 +8,8 @@ import (
 	"github.com/helix-bedrock/helix/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
+
+	"github.com/helix-bedrock/helix-data/blockname"
 )
 
 // BDS 1.26.60's search for a place to respawn around the world spawn: the respawn state
@@ -46,7 +48,7 @@ const (
 // unsafeRespawnBlocks are the blocks refuses besides portals and lava: magma
 // (block property bit 22), sweet berry bushes (bits 22 and 27) and wither roses (by name).
 var unsafeRespawnBlocks = map[string]bool{
-	"minecraft:magma": true, "minecraft:sweet_berry_bush": true, "minecraft:wither_rose": true,
+	blockname.Magma: true, blockname.SweetBerryBush: true, blockname.WitherRose: true,
 }
 
 // spawnGrid matches BDS: the cells of a square of radius r visited once each in a

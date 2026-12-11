@@ -8,6 +8,9 @@ import (
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
+
+	"github.com/helix-bedrock/helix-data/entityname"
+	"github.com/helix-bedrock/helix-data/itemname"
 )
 
 // The eye of ender, as BDS 1.26.60 does it. Using one asks the
@@ -22,7 +25,6 @@ import (
 // found), the gameplay event and game event 40 it posts, its particles (drawn by clients), and
 // saving an eye in flight (it is gone when its chunk unloads).
 const (
-	nameEnderEyeSignal = "minecraft:eye_of_ender_signal"
 
 	// enderEyeHalf is half the signal's 0.25 box.
 	enderEyeHalf = 0.125
@@ -66,7 +68,7 @@ func (y *EnderEye) Entity() *world.Entity { return y.entity }
 // throwEnderEye matches BDS: false, and nothing happens, when the dimension has no
 // stronghold to point to.
 func (p *Player) throwEnderEye(held ItemStack) bool {
-	if held.Name != nameEnderEye || p.entity == nil {
+	if held.Name != itemname.EnderEye || p.entity == nil {
 		return false
 	}
 	r := p.entity.Region()
@@ -92,7 +94,7 @@ func (p *Player) throwEnderEye(held ItemStack) bool {
 	y := &EnderEye{s: p.s}
 	y.signalTo(at, mgl32.Vec3{float32(target[0]), float32(target[1]), float32(target[2])})
 	// The throw sound snowballs and pearls make, heard on BDS (not found).
-	playSound(r, p.eyeBlock(), soundEvent{name: packet.SoundEventThrow, pos: p.AttachPos(AttachDrop), extra: -1, entity: "minecraft:player"}, nil)
+	playSound(r, p.eyeBlock(), soundEvent{name: packet.SoundEventThrow, pos: p.AttachPos(AttachDrop), extra: -1, entity: entityname.Player}, nil)
 	y.entity = r.Dimension().AddEntity(y.config(itemUniqueIDBase|rand.Int64N(itemUniqueIDBase), p.s.runtimeIDs.Add(1), at)) //nolint:gosec // an entity ID, not a secret
 	if !p.creative() {
 		p.useHeld()
@@ -128,7 +130,7 @@ func (y *EnderEye) spawnPackets(e *world.Entity) []packet.Packet {
 		protocol.EntityDataKeyScale: float32(1),
 	}
 	return []packet.Packet{&packet.AddActor{
-		EntityUniqueID: e.UniqueID(), EntityRuntimeID: e.RuntimeID(), EntityType: nameEnderEyeSignal,
+		EntityUniqueID: e.UniqueID(), EntityRuntimeID: e.RuntimeID(), EntityType: entityname.EyeOfEnderSignal,
 		Position: e.Position(), Velocity: y.vel, EntityMetadata: meta,
 	}}
 }
@@ -183,7 +185,7 @@ func (y *EnderEye) finish(r *world.Region, e *world.Entity) {
 	y.gone = true
 	e.Remove()
 	if y.survives {
-		y.s.spawnItemFor(r, y.s.freshStack(ItemStack{Name: nameEnderEye, Count: 1}), pos, mgl32.Vec3{}, enderEyePickupDelay, 0)
+		y.s.spawnItemFor(r, y.s.freshStack(ItemStack{Name: itemname.EnderEye, Count: 1}), pos, mgl32.Vec3{}, enderEyePickupDelay, 0)
 		return
 	}
 	at := world.BlockAt(pos)

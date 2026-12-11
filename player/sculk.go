@@ -13,6 +13,11 @@ import (
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/nbtkey"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+
+	"github.com/helix-bedrock/helix-data/entityname"
+	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // Sculk sensors, calibrated sculk sensors and sculk shriekers as BDS 1.26.60 (the research
@@ -24,18 +29,10 @@ import (
 // clicking set off by a player, and shrieks). Players carry BDS's warden spawn tracker. The sensor's
 // block and power are circuit/sculk.go.
 const (
-	sculkSensorBlock     = "minecraft:sculk_sensor"
-	calibratedBlock      = "minecraft:calibrated_sculk_sensor"
-	sculkShriekerBlock   = "minecraft:sculk_shrieker"
-	amethystBlock        = "minecraft:amethyst_block"
-	buddingAmethystBlock = "minecraft:budding_amethyst"
 	vibrationListenerTag = "VibrationListener"
 	vibrationSelectorTag = "selector"
 	vibrationEventTag    = "event"
 	queuedThreatTag      = "QueuedResponseThreatLevel"
-	stateSculkPhase      = "sculk_sensor_phase"
-	stateShrieking       = "active"
-	stateCanSummon       = "can_summon"
 	sculkPhaseActive     = 1
 	sculkPhaseCooldown   = 2
 	// sensorRange and calibratedRange are how far each hears; shriekerRange the shrieker.
@@ -63,7 +60,6 @@ const (
 	summonHeight = 6
 	// replySpread is how far the warden's reply sound plays from the shrieker.
 	replySpread  = 10
-	wardenType   = "minecraft:warden"
 	wardenEmerge = "minecraft:spawn_emerging"
 	// wardenHeight is the cells a summoned warden needs free.
 	wardenHeight = 3
@@ -264,7 +260,7 @@ func (e *SculkSensor) phase(r *world.Region, pos cube.Pos) int32 {
 	if !ok {
 		return 0
 	}
-	v, _ := e.s.reg.Blocks.States(b)[stateSculkPhase].(int32)
+	v, _ := e.s.reg.Blocks.States(b)[statename.SculkSensorPhase].(int32)
 	return v
 }
 
@@ -299,7 +295,7 @@ func (s *Host) activateSensor(r *world.Region, pos cube.Pos, v vibration, power 
 	freq := gameEventFrequency(v.event)
 	for _, f := range sculkFaces {
 		at := pos.Side(f)
-		if b, ok := r.Block(at, 0); ok && s.reg.Blocks.Name(b) == amethystBlock {
+		if b, ok := r.Block(at, 0); ok && s.reg.Blocks.Name(b) == blockname.AmethystBlock {
 			s.resonate(r, at, v.src, freq)
 		}
 	}
@@ -473,7 +469,7 @@ func (e *SculkShrieker) shrieking(r *world.Region, pos cube.Pos) bool {
 	if !ok {
 		return false
 	}
-	v, _ := e.s.reg.Blocks.States(b)[stateShrieking].(uint8)
+	v, _ := e.s.reg.Blocks.States(b)[statename.Active].(uint8)
 	return v != 0
 }
 
@@ -513,7 +509,7 @@ func (s *Host) canRespond(r *world.Region, pos cube.Pos) bool {
 	if !ok {
 		return false
 	}
-	v, _ := s.reg.Blocks.States(b)[stateCanSummon].(uint8)
+	v, _ := s.reg.Blocks.States(b)[statename.CanSummon].(uint8)
 	return v != 0 && s.Difficulty() != difficultyPeaceful
 }
 
@@ -551,7 +547,7 @@ func (s *Host) wardenNear(r *world.Region, centre mgl32.Vec3) bool {
 	lo, hi := centre.Sub(mgl32.Vec3{wardenBox, wardenBox, wardenBox}), centre.Add(mgl32.Vec3{wardenBox, wardenBox, wardenBox})
 	for _, e := range r.AppendEntitiesIn(nil, lo[0], lo[2], hi[0], hi[2]) {
 		m, ok := e.Owner().(*Mob)
-		if !ok || m.Type() != wardenType {
+		if !ok || m.Type() != entityname.Warden {
 			continue
 		}
 		if p := e.Position(); p[0] >= lo[0] && p[0] <= hi[0] && p[1] >= lo[1] && p[1] <= hi[1] && p[2] >= lo[2] && p[2] <= hi[2] {
@@ -584,7 +580,7 @@ func (s *Host) shriek(r *world.Region, pos cube.Pos, p *Player) {
 	if !ok {
 		return
 	}
-	on := s.withState(b, stateShrieking, uint8(1))
+	on := s.withState(b, statename.Active, uint8(1))
 	r.ScheduleTick(pos, on, shriekTicks, 0)
 	r.SetBlock(pos, 0, on)
 	tags := map[string]any{"originX": int32(pos[0]), "originY": int32(pos[1]), "originZ": int32(pos[2])} //nolint:gosec // block coordinates fit int32
@@ -613,11 +609,11 @@ func (s *Host) withState(block uint32, key string, v any) uint32 {
 // ShriekerTick is the shrieker's tick: it stops shrieking and
 // responds. Runs: owner of the region.
 func (s *Host) ShriekerTick(r *world.Region, pos cube.Pos, block uint32) {
-	v, _ := s.reg.Blocks.States(block)[stateShrieking].(uint8)
+	v, _ := s.reg.Blocks.States(block)[statename.Active].(uint8)
 	if v == 0 {
 		return
 	}
-	if r.SetBlock(pos, 0, s.withState(block, stateShrieking, uint8(0))) {
+	if r.SetBlock(pos, 0, s.withState(block, statename.Active, uint8(0))) {
 		r.UpdateNeighbours(pos)
 	}
 	if be, ok := r.BlockEntity(pos); ok {
@@ -666,7 +662,7 @@ func (s *Host) wardenReply(r *world.Region, pos cube.Pos, level int32) {
 		float32(pos[1] + rand.IntN(2*replySpread+1) - replySpread), //nolint:gosec // a sound position, not a secret
 		float32(pos[2] + rand.IntN(2*replySpread+1) - replySpread), //nolint:gosec // a sound position, not a secret
 	}
-	playSound(r, pos, soundEvent{name: wardenReplies[level-1], pos: at, extra: -1, entity: wardenType}, nil)
+	playSound(r, pos, soundEvent{name: wardenReplies[level-1], pos: at, extra: -1, entity: entityname.Warden}, nil)
 }
 
 // summonWarden is BDS's warden summoning: up to 20 tries at a
@@ -683,7 +679,7 @@ func (s *Host) summonWarden(r *world.Region, pos cube.Pos) bool {
 				continue
 			}
 			feet := blockVec(at)
-			o, ok := s.newMob(wardenType, feet, 0, definition.InitEvent, wardenEmerge)
+			o, ok := s.newMob(entityname.Warden, feet, 0, definition.InitEvent, wardenEmerge)
 			if !ok {
 				return false
 			}
@@ -743,9 +739,9 @@ func (p *Player) standOnSculk(r *world.Region, at cube.Pos) {
 		return
 	}
 	switch p.s.reg.Blocks.Name(b) {
-	case sculkSensorBlock, calibratedBlock:
+	case blockname.SculkSensor, blockname.CalibratedSculkSensor:
 		p.s.postBlockGameEvent(r, gameEventSculkTouch, at, p, 0, false)
-	case sculkShriekerBlock:
+	case blockname.SculkShrieker:
 		if be, ok := r.BlockEntity(at); ok {
 			if e, ok := be.(*SculkShrieker); ok {
 				e.tryShriek(r, at, p)

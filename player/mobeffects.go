@@ -7,6 +7,7 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/behavior"
+	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix/effect"
 	"github.com/helix-bedrock/helix/mob"
 	"github.com/helix-bedrock/helix/world"
@@ -567,9 +568,9 @@ func (o *Mob) meleeDamage(target Living) float32 {
 // Other items' use durations are not known to mobs yet.
 func (o *Mob) UseDuration(_ *mob.Mob, it behavior.Item) int32 {
 	switch it.Name {
-	case namePotion:
+	case itemname.Potion:
 		return potionUseTicks
-	case nameCrossbow:
+	case itemname.Crossbow:
 		st, _ := it.Data.(ItemStack)
 		return crossbowLoadTime(st)
 	}

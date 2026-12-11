@@ -5,6 +5,7 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 
+	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix/world"
 )
 
@@ -16,7 +17,7 @@ func TestGuardianSpikes(t *testing.T) {
 	var o, by *Mob
 	onRegion(d, func(*world.Region) {
 		var ok, ok2 bool
-		o, ok = p.s.SpawnMobEvent(d, typeGuardian, mgl32.Vec3{8.5, float32(y + 1), 8.5}, 0, "")
+		o, ok = p.s.SpawnMobEvent(d, entityname.Guardian, mgl32.Vec3{8.5, float32(y + 1), 8.5}, 0, "")
 		by, ok2 = p.s.SpawnMobEvent(d, "minecraft:iron_golem", mgl32.Vec3{10.5, float32(y + 1), 8.5}, 0, "")
 		if !ok || !ok2 {
 			t.Skip("no guardian or golem")

@@ -7,6 +7,11 @@ import (
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+
+	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // bucketLiquid is what a bucket pours and the sound it makes.
@@ -17,19 +22,16 @@ type bucketLiquid struct {
 
 // bucketLiquids are the buckets that pour a liquid.
 var bucketLiquids = map[string]bucketLiquid{
-	"minecraft:water_bucket": {"minecraft:water", packet.SoundEventBucketEmptyWater, liquid.Water},
-	"minecraft:lava_bucket":  {"minecraft:lava", packet.SoundEventBucketEmptyLava, liquid.Lava},
+	itemname.WaterBucket: {blockname.Water, packet.SoundEventBucketEmptyWater, liquid.Water},
+	itemname.LavaBucket:  {blockname.Lava, packet.SoundEventBucketEmptyLava, liquid.Lava},
 }
-
-// emptyBucket is what a bucket becomes once poured outside creative.
-const emptyBucket = "minecraft:bucket"
 
 // bucketFills are what an empty bucket takes, by the material of the block, with the
 // bucket that makes and the sound.
 var bucketFills = map[uint8]bucketFill{
-	registry.MaterialWater:      {"minecraft:water_bucket", packet.SoundEventBucketFillWater},
-	registry.MaterialLava:       {"minecraft:lava_bucket", packet.SoundEventBucketFillLava},
-	registry.MaterialPowderSnow: {"minecraft:powder_snow_bucket", packet.SoundEventBucketFillPowderSnow},
+	registry.MaterialWater:      {itemname.WaterBucket, packet.SoundEventBucketFillWater},
+	registry.MaterialLava:       {itemname.LavaBucket, packet.SoundEventBucketFillLava},
+	registry.MaterialPowderSnow: {itemname.PowderSnowBucket, packet.SoundEventBucketFillPowderSnow},
 }
 
 // bucketFill is what an empty bucket becomes and the sound of it.
@@ -53,7 +55,7 @@ func (s *Host) bucketSource(r *world.Region, pos cube.Pos) (layer uint8, b uint3
 		return 0, 0, bucketFill{}, false
 	}
 	if material != registry.MaterialPowderSnow {
-		if depth, _ := blocks.States(b)["liquid_depth"].(int32); depth != 0 {
+		if depth, _ := blocks.States(b)[statename.LiquidDepth].(int32); depth != 0 {
 			return 0, 0, bucketFill{}, false
 		}
 	}
@@ -135,7 +137,7 @@ func (p *Player) emptyHeldBucket() {
 		return
 	}
 	inv := &p.inventory
-	inv.main[inv.held] = ItemStack{Name: emptyBucket, Count: 1, netID: p.s.stackIDs.Add(1)}
+	inv.main[inv.held] = ItemStack{Name: itemname.Bucket, Count: 1, netID: p.s.stackIDs.Add(1)}
 	p.sendHeld()
 }
 
@@ -173,7 +175,7 @@ func (p *Player) bucketTarget(r *world.Region, clicked cube.Pos, face int32, kin
 		return pos, false
 	}
 	below := pos.Side(cube.FaceDown)
-	if b, ok := r.Block(below, 0); ok && blocks.Name(b) == nameSnowLayer {
+	if b, ok := r.Block(below, 0); ok && blocks.Name(b) == blockname.SnowLayer {
 		return below, true
 	}
 	return pos, false

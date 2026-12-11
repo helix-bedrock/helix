@@ -3,6 +3,7 @@ package player
 import (
 	"testing"
 
+	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 )
@@ -14,7 +15,7 @@ func TestCopperGolem(t *testing.T) {
 	p.s.setUpMobs()
 	blocks := p.s.reg.Blocks
 	copper, ok1 := blocks.Block("minecraft:copper_block")
-	pumpkin, ok2 := blocks.Block(nameCarvedPumpkin)
+	pumpkin, ok2 := blocks.Block(blockname.CarvedPumpkin)
 	chest, ok3 := blocks.Block("minecraft:chest")
 	if !ok1 || !ok2 || !ok3 {
 		t.Skip("no blocks")

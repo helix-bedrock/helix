@@ -1,6 +1,9 @@
 package player
 
-import "github.com/helix-bedrock/helix/world"
+import (
+	"github.com/helix-bedrock/helix-data/entityname"
+	"github.com/helix-bedrock/helix/world"
+)
 
 // Tipped arrows, from BDS 1.26.60's arrow_effect on hit subcomponent. An arrow's aux value
 // is its potion's ID plus one; what it hits takes that potion's effects through the
@@ -39,7 +42,7 @@ func (t *Projectile) arrowEffects(e *world.Entity, hit projectileHit) {
 		}
 	}
 	if o, isMob := target.(*Mob); isMob {
-		if o.m.Type() == endermanType {
+		if o.m.Type() == entityname.Enderman {
 			// The enderman refuses every arrow effect (its canBeAffectedByArrow matches BDS).
 			return
 		}

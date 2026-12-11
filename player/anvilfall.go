@@ -4,6 +4,7 @@ import (
 	"math"
 	"math/rand/v2"
 
+	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
@@ -39,13 +40,13 @@ func (f *FallingBlock) setupHurt() {
 // other block.
 func anvilWear(name string) int {
 	switch name {
-	case anvilBlock:
+	case blockname.Anvil:
 		return 0
-	case anvilChipped:
+	case blockname.ChippedAnvil:
 		return 1
-	case anvilDamaged:
+	case blockname.DamagedAnvil:
 		return anvilWornOut
-	case anvilDeprecated:
+	case blockname.DeprecatedAnvil:
 		return anvilWornOut + 1
 	}
 	return -1
@@ -62,9 +63,9 @@ func (f *FallingBlock) wearAnvil(blocks float32) {
 		f.broken = true
 		return
 	}
-	next := anvilChipped
+	next := blockname.ChippedAnvil
 	if wear == 1 {
-		next = anvilDamaged
+		next = blockname.DamagedAnvil
 	}
 	if id, ok := f.s.reg.Blocks.StateID(next, f.s.reg.Blocks.States(f.block)); ok {
 		f.block = id

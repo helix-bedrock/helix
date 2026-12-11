@@ -6,6 +6,9 @@ import (
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
+
+	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // Harvesting and breaking hives, matching BDS 1.26.60's beehive block: shears take three
@@ -19,9 +22,6 @@ import (
 
 // The numbers of harvesting a hive.
 const (
-	nameHoneycomb   = "minecraft:honeycomb"
-	nameHoneyBottle = "minecraft:honey_bottle"
-	nameEnchBook    = "minecraft:enchanted_book"
 	// hiveCombs is how many honeycomb shears take.
 	hiveCombs = 3
 	// hiveSmokeDepth is how far below a hive a campfire smokes it.
@@ -40,10 +40,10 @@ var hiveSoundOffset = mgl32.Vec3{1, 1, 1}
 // else leaves the click to the held item.
 func (p *Player) useBeehive(r *world.Region, u *BlockUse) bool {
 	held := u.Item
-	if held.Name != nameShears && held.Name != nameGlassBottle {
+	if held.Name != itemname.Shears && held.Name != itemname.GlassBottle {
 		return false
 	}
-	level, _ := p.s.reg.Blocks.States(u.Block)[stateHoneyLevel].(int32)
+	level, _ := p.s.reg.Blocks.States(u.Block)[statename.HoneyLevel].(int32)
 	if level < hiveHoneyMax {
 		return false
 	}
@@ -53,7 +53,7 @@ func (p *Player) useBeehive(r *world.Region, u *BlockUse) bool {
 			h.evictAll(r, pos, true)
 		}
 	}
-	if held.Name == nameShears {
+	if held.Name == itemname.Shears {
 		p.shearHive(r, pos)
 	} else {
 		p.bottleHoney(r, pos)
@@ -75,7 +75,7 @@ func (s *Host) dropHoneycomb(r *world.Region, pos cube.Pos) {
 	if !s.level.DoTileDrops {
 		return
 	}
-	if comb, ok := s.NewItem(nameHoneycomb, 1, 0); ok {
+	if comb, ok := s.NewItem(itemname.Honeycomb, 1, 0); ok {
 		for range hiveCombs {
 			s.throwBlockDrop(r, NewBlockDrop(pos, comb))
 		}
@@ -90,7 +90,7 @@ func (s *Host) throwBlockDrop(r *world.Region, d BlockDrop) {
 // bottleHoney swaps one glass bottle for a honey bottle (creative keeps the bottle).
 func (p *Player) bottleHoney(r *world.Region, pos cube.Pos) {
 	playSound(r, pos, soundEvent{name: soundHoneyBottle, pos: blockVec(pos).Add(hiveSoundOffset), extra: -1}, nil)
-	if honey, ok := p.s.NewItem(nameHoneyBottle, 1, 0); ok {
+	if honey, ok := p.s.NewItem(itemname.HoneyBottle, 1, 0); ok {
 		(&cauldronUse{p: p}).give(honey, 1)
 	}
 	p.s.postBlockGameEvent(r, gameEventFluidPickup, pos, p, 0, false)
@@ -112,7 +112,7 @@ func (s *Host) hiveSmoked(r *world.Region, pos cube.Pos) bool {
 		if !isCampfireName(s.reg.Blocks.Name(b)) {
 			return false
 		}
-		out, _ := s.reg.Blocks.States(b)[stateExtinguished].(uint8)
+		out, _ := s.reg.Blocks.States(b)[statename.Extinguished].(uint8)
 		return out == 0
 	}
 	return false
@@ -125,7 +125,7 @@ func (p *Player) hiveWillDestroy(r *world.Region, pos cube.Pos, block uint32) {
 		return
 	}
 	held := p.inventory.main[p.inventory.held]
-	if held.Name != nameEnchBook && hasEnchant(held, enchantSilkTouch) {
+	if held.Name != itemname.EnchantedBook && hasEnchant(held, enchantSilkTouch) {
 		return
 	}
 	if h, ok := BeehiveAt(r, pos); ok {

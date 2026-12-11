@@ -12,24 +12,19 @@ import (
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/nbtkey"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+
+	"github.com/helix-bedrock/helix-data/itemname"
 )
 
-// BDS 1.26.60's anvil and grindstone.
+// BDS 1.26.60's anvil and blockname.Grindstone.
 const (
-	anvilBlock      = "minecraft:anvil"
-	anvilChipped    = "minecraft:chipped_anvil"
-	anvilDamaged    = "minecraft:damaged_anvil"
-	anvilDeprecated = "minecraft:deprecated_anvil"
-	grindstone      = "minecraft:grindstone"
-
 	anvilFirstSlot       = 1
 	anvilSecondSlot      = 2
 	grindstoneFirstSlot  = 16
 	grindstoneSecondSlot = 17
 
-	// Maps have a recipe of their own on an anvil, which comes with maps.
-	itemFilledMap = "minecraft:filled_map"
-	itemEmptyMap  = "minecraft:empty_map"
 	// itemGlowStick is never merged with another.
 	itemGlowStick = "minecraft:glow_stick"
 
@@ -53,9 +48,9 @@ const (
 	anvilMaterialShare   = 4
 	anvilMergeCost       = 2
 
-	// A grindstone gives a twentieth back on top of the sum of two items' durability.
+	// A blockname.Grindstone gives a twentieth back on top of the sum of two items' durability.
 	grindstoneBonusShare = 20
-	// A grindstone's result is priced by how many curses it keeps.
+	// A blockname.Grindstone's result is priced by how many curses it keeps.
 	grindstoneMaxCurses = 3
 
 	repairAmountOther   = "context.other->query.remaining_durability"
@@ -67,7 +62,7 @@ const (
 // grindstoneCurseCost is the result's RepairCost by how many curses it kept.
 var grindstoneCurseCost = [grindstoneMaxCurses + 1]int32{0, 1, 3}
 
-// The curses. BDS's grindstone names one more ID that no enchantment has.
+// The curses. BDS's blockname.Grindstone names one more ID that no enchantment has.
 const (
 	enchantBinding   int16 = 27
 	enchantVanishing int16 = 28
@@ -166,7 +161,7 @@ func OnAnvil(s *Setup, fn func(e *AnvilEvent), p Priority, opts ...ListenOption)
 	return addListener(s, &s.h.game.anvilEv, fn, p, opts...)
 }
 
-// GrindstoneResult is what a grindstone makes.
+// GrindstoneResult is what a blockname.Grindstone makes.
 type GrindstoneResult struct {
 	// Result is the item made; no item means nothing is made.
 	Result ItemStack
@@ -174,7 +169,7 @@ type GrindstoneResult struct {
 	Experience int32
 }
 
-// GrindstoneEvent fires when a grindstone's result has passed BDS's checks. Cancel
+// GrindstoneEvent fires when a blockname.Grindstone's result has passed BDS's checks. Cancel
 // refuses it. Runs: owner of the player's entity.
 type GrindstoneEvent struct {
 	Cancellable
@@ -194,7 +189,7 @@ func (p *Player) useAnvil(r *world.Region, u *BlockUse) bool {
 	return true
 }
 
-// useGrindstone is what clicking a grindstone does.
+// useGrindstone is what clicking a blockname.Grindstone does.
 func (p *Player) useGrindstone(r *world.Region, u *BlockUse) bool {
 	p.openStation(r, u, ContainerGrindstone, byte(protocol.ContainerTypeGrindstone))
 	return true
@@ -321,11 +316,11 @@ func vanillaAnvil(p *Player, first, second ItemStack, name string) AnvilResult {
 		return AnvilResult{}
 	}
 	result := first
-	book := second.Name == itemEnchantedBook && second.Tag[nbtkey.Ench] != nil
+	book := second.Name == itemname.EnchantedBook && second.Tag[nbtkey.Ench] != nil
 	prior := repairCost(first) + repairCost(second)
 	var cost, used int32
 	if !second.Empty() {
-		if first.Name == itemFilledMap || first.Name == itemEmptyMap {
+		if first.Name == itemname.FilledMap || first.Name == itemname.EmptyMap {
 			return AnvilResult{}
 		}
 		var ok bool
@@ -507,11 +502,11 @@ func vanillaAnvilWear(p *Player, r *world.Region, pos cube.Pos) {
 	var next string
 	p.s.log.Debug("anvil wear", "name", p.name, "pos", pos, "block", blocks.Name(b), "creative", p.creative(), "chance", p.Tuning(TuneAnvilWearChance))
 	switch blocks.Name(b) {
-	case anvilBlock, anvilDeprecated:
-		next = anvilChipped
-	case anvilChipped:
-		next = anvilDamaged
-	case anvilDamaged:
+	case blockname.Anvil, blockname.DeprecatedAnvil:
+		next = blockname.ChippedAnvil
+	case blockname.ChippedAnvil:
+		next = blockname.DamagedAnvil
+	case blockname.DamagedAnvil:
 	default:
 		return
 	}
@@ -552,7 +547,7 @@ func (g *gameplay) keepCurses(result ItemStack, inputs ...ItemStack) (out ItemSt
 	return withTag(result, nbtkey.RepairCost, grindstoneCurseCost[count]), kept, true
 }
 
-// grindstoneChanges reports whether a grindstone did anything to an item: its
+// grindstoneChanges reports whether a blockname.Grindstone did anything to an item: its
 // enchantments or price differ.
 func (g *gameplay) grindstoneChanges(input, result ItemStack) bool {
 	return repairCost(input) != repairCost(result) || !slices.EqualFunc(flatEnchants(input), flatEnchants(result), func(a, b EnchantLevel) bool { return a == b })
@@ -577,7 +572,7 @@ func (g *gameplay) grindstoneExperience(s ItemStack) int32 {
 	return sum
 }
 
-// vanillaGrindstone is BDS's grindstone. Each slot takes one item. Two of one damageable
+// vanillaGrindstone is BDS's blockname.Grindstone. Each slot takes one item. Two of one damageable
 // item merge their durability; either way enchantments come off but curses, a book with
 // none left goes back to a plain book, and a single item it would not change, or a
 // trimmed item alone in the first slot, makes nothing.
@@ -607,8 +602,8 @@ func vanillaGrindstone(p *Player, first, second ItemStack) GrindstoneResult {
 		if result, kept, ok = g.keepCurses(input, input); !ok || !g.grindstoneChanges(input, result) {
 			return GrindstoneResult{}
 		}
-		if result.Name == itemEnchantedBook && !kept {
-			result.Name = itemBook
+		if result.Name == itemname.EnchantedBook && !kept {
+			result.Name = itemname.Book
 		}
 	}
 	return GrindstoneResult{Result: result, Experience: g.grindstoneExperience(first) + g.grindstoneExperience(second)}
@@ -634,7 +629,7 @@ func (p *Player) grindstoneMerged(first, second ItemStack) ItemStack {
 	return withDamage(base, max(itemDamage(first)+itemDamage(second)-limit-limit/max(int32(p.Tuning(TuneGrindstoneBonusShare)), 1), 0))
 }
 
-// craftGrindstone is the grindstone's action. The client names the price it expects,
+// craftGrindstone is the blockname.Grindstone's action. The client names the price it expects,
 // which must be the result's, and both inputs must be used up.
 func (p *Player) craftGrindstone(a *protocol.CraftGrindstoneRecipeStackRequestAction) (uint8, []slotRef) {
 	st := &p.requests

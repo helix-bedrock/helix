@@ -10,6 +10,8 @@ import (
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
+
+	"github.com/helix-bedrock/helix-data/itemname"
 )
 
 // Eggs, as BDS 1.26.60:
@@ -28,9 +30,6 @@ import (
 
 // The colour eggs and their climate variants.
 const (
-	nameBrownEgg = "minecraft:brown_egg"
-	nameBlueEgg  = "minecraft:blue_egg"
-
 	climateTemperate = "temperate"
 	climateWarm      = "warm"
 	climateCold      = "cold"
@@ -49,9 +48,9 @@ func eggClimate(item string) string {
 	switch item {
 	case nameEgg:
 		return climateTemperate
-	case nameBrownEgg:
+	case itemname.BrownEgg:
 		return climateWarm
-	case nameBlueEgg:
+	case itemname.BlueEgg:
 		return climateCold
 	}
 	return ""

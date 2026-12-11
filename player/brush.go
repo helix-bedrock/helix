@@ -9,6 +9,9 @@ import (
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/nbtkey"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // Brushing suspicious sand and gravel, as BDS 1.26.60 does it (the research note is
@@ -40,12 +43,6 @@ import (
 // first tick after loading. Not built: suspicious blocks falling (BrushableBlock is a falling
 // block that breaks when it lands), other players seeing the brushing arm (startUsingItem).
 const (
-	brushItem             = "minecraft:brush"
-	nameSuspiciousSand    = "minecraft:suspicious_sand"
-	nameSuspiciousGravel  = "minecraft:suspicious_gravel"
-	nameSand              = "minecraft:sand"
-	nameGravel            = "minecraft:gravel"
-	stateBrushedProgress  = "brushed_progress"
 	brushTypeTag          = "type"
 	brushCountTag         = "brush_count"
 	brushDirectionTag     = "brush_direction"
@@ -65,7 +62,7 @@ const (
 )
 
 // brushedBlocks is what each suspicious block turns into once brushed.
-var brushedBlocks = map[string]string{nameSuspiciousSand: nameSand, nameSuspiciousGravel: nameGravel}
+var brushedBlocks = map[string]string{blockname.SuspiciousSand: blockname.Sand, blockname.SuspiciousGravel: blockname.Gravel}
 
 // isBrushable reports whether a block type is suspicious sand or gravel.
 func isBrushable(name string) bool { _, ok := brushedBlocks[name]; return ok }
@@ -235,11 +232,11 @@ func (b *Brushable) progressChanged(r *world.Region, pos cube.Pos) {
 	blocks := b.s.reg.Blocks
 	progress := brushedProgress(b.count)
 	states := blocks.States(block)
-	if have, _ := states[stateBrushedProgress].(int32); have == progress {
+	if have, _ := states[statename.BrushedProgress].(int32); have == progress {
 		return
 	}
 	next := maps.Clone(states)
-	next[stateBrushedProgress] = progress
+	next[statename.BrushedProgress] = progress
 	id, ok := blocks.StateID(blocks.Name(block), next)
 	if !ok || !r.SetBlock(pos, 0, id) {
 		return

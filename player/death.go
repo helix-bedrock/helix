@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/nbtkey"
@@ -108,7 +109,7 @@ func deathMessage(src DamageSource) string {
 	case DamageLava:
 		return "death.attack.lava"
 	case DamageContact:
-		if src.Block == nameBerryBush {
+		if src.Block == blockname.SweetBerryBush {
 			return "death.attack.sweetBerry"
 		}
 		return "death.attack.cactus"

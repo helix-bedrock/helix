@@ -9,6 +9,11 @@ import (
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+
+	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // Furnaces, blast furnaces and smokers, ported from BDS 1.26.60's furnace block actor:
@@ -42,10 +47,6 @@ const (
 	furnaceDurationTag = "BurnDuration"
 	furnaceXPTag       = "StoredXPInt"
 	furnaceOldXPTag    = "StoredXP"
-	// The items BDS's fuel and sponge rules name.
-	lavaBucket  = "minecraft:lava_bucket"
-	waterBucket = "minecraft:water_bucket"
-	wetSponge   = "minecraft:wet_sponge"
 )
 
 // furnaceKind is what tells a furnace, a blast furnace and a smoker apart.
@@ -64,15 +65,15 @@ type furnaceKind struct {
 // The kinds, by BDS's block actor constructors.
 var (
 	furnaceKindFurnace = &furnaceKind{
-		kind: ContainerFurnace, recipes: "furnace", unlit: "minecraft:furnace", lit: "minecraft:lit_furnace",
+		kind: ContainerFurnace, recipes: "furnace", unlit: blockname.Furnace, lit: blockname.LitFurnace,
 		sound: packet.SoundEventFurnaceUse, ingredient: protocol.ContainerFurnaceIngredient,
 	}
 	furnaceKindBlast = &furnaceKind{
-		kind: ContainerBlastFurnace, recipes: "blast_furnace", unlit: "minecraft:blast_furnace", lit: "minecraft:lit_blast_furnace",
+		kind: ContainerBlastFurnace, recipes: "blast_furnace", unlit: blockname.BlastFurnace, lit: blockname.LitBlastFurnace,
 		sound: packet.SoundEventBlastFurnaceUse, ingredient: protocol.ContainerBlastFurnaceIngredient,
 	}
 	furnaceKindSmoker = &furnaceKind{
-		kind: ContainerSmoker, recipes: "smoker", unlit: "minecraft:smoker", lit: "minecraft:lit_smoker",
+		kind: ContainerSmoker, recipes: "smoker", unlit: blockname.Smoker, lit: blockname.LitSmoker,
 		sound: packet.SoundEventSmokerUse, ingredient: protocol.ContainerSmokerIngredient,
 	}
 )
@@ -469,8 +470,8 @@ func (f *Furnace) lightFuel(info FurnaceInfo, fuelFn FurnaceFuelFunc) bool {
 	}
 	if consume && !fuel.Empty() {
 		next := fuel
-		if next.Count == 1 && next.Name == lavaBucket {
-			next = ItemStack{Name: emptyBucket, Count: 1}
+		if next.Count == 1 && next.Name == itemname.LavaBucket {
+			next = ItemStack{Name: itemname.Bucket, Count: 1}
 		} else {
 			next.Count--
 		}
@@ -508,8 +509,8 @@ func (f *Furnace) smelt(info FurnaceInfo, out ItemStack) {
 			inv.SetItem(furnaceResult, have)
 		}
 	}
-	if fuel := c.items[furnaceFuel]; in.Name == wetSponge && fuel.Name == emptyBucket && fuel.Meta == 0 {
-		inv.SetItem(furnaceFuel, ItemStack{Name: waterBucket, Count: 1})
+	if fuel := c.items[furnaceFuel]; in.Name == blockname.WetSponge && fuel.Name == itemname.Bucket && fuel.Meta == 0 {
+		inv.SetItem(furnaceFuel, ItemStack{Name: itemname.WaterBucket, Count: 1})
 	}
 	if consume {
 		in.Count--
@@ -619,7 +620,7 @@ func (c *Chest) furnaceTakeOne(r *world.Region, s ItemStack, fromAbove bool) boo
 func (c *Chest) furnaceGiveOne(r *world.Region, to *Chest) bool {
 	for _, slot := range [...]int{furnaceResult, furnaceFuel} {
 		s := c.items[slot]
-		if s.Empty() || slot == furnaceFuel && s.Name != emptyBucket || !to.takeOne(r, s) {
+		if s.Empty() || slot == furnaceFuel && s.Name != itemname.Bucket || !to.takeOne(r, s) {
 			continue
 		}
 		if slot == furnaceResult {
@@ -663,7 +664,7 @@ func (c *Chest) hopperBelowOn(r *world.Region) bool {
 	if !ok {
 		return false
 	}
-	off, _ := c.s.reg.Blocks.States(b)[stateHopperOff].(uint8)
+	off, _ := c.s.reg.Blocks.States(b)[statename.ToggleBit].(uint8)
 	return off == 0
 }
 

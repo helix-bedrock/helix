@@ -5,6 +5,10 @@ import (
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+
+	"github.com/helix-bedrock/helix-data/entityname"
 )
 
 // Slime and honey blocks, as BDS 1.26.60 does them. Landing on slime never hurts: its
@@ -15,7 +19,6 @@ import (
 // which the client runs for a player and entity physics for a mob.
 const (
 	nameSlimeBlock = "minecraft:slime"
-	nameHoneyBlock = "minecraft:honey_block"
 
 	// honeyFallShare is the part of the distance fallen that a landing on honey counts.
 	honeyFallShare = 0.5
@@ -38,7 +41,7 @@ func (s *Host) fallOnDistance(r *world.Region, feet mgl32.Vec3, distance float32
 	switch s.reg.Blocks.Name(b) {
 	case nameSlimeBlock:
 		return 0
-	case nameHoneyBlock:
+	case blockname.HoneyBlock:
 		return distance * honeyFallShare
 	}
 	return distance
@@ -58,7 +61,7 @@ func (s *Host) honeySlide(r *world.Region, pos, lo, hi mgl32.Vec3, width, dy flo
 			for z := from[2]; z <= to[2]; z++ {
 				at := cube.Pos{x, y, z}
 				b, ok := r.Block(at, 0)
-				if !ok || s.reg.Blocks.Name(b) != nameHoneyBlock || pos[1] > float32(y)+honeyTop {
+				if !ok || s.reg.Blocks.Name(b) != blockname.HoneyBlock || pos[1] > float32(y)+honeyTop {
 					continue
 				}
 				if abs32(float32(x)+0.5-pos[0]) > reach || abs32(float32(z)+0.5-pos[2]) > reach {
@@ -91,5 +94,5 @@ func (p *Player) honeySlidePlayer(m *MoveInfo) {
 		return
 	}
 	feet := m.To.Sub(mgl32.Vec3{0, eyeHeight, 0})
-	playSound(r, at, p.s.blockSound(packet.SoundEventLand, feet, b).by("minecraft:player"), p.viewer)
+	playSound(r, at, p.s.blockSound(packet.SoundEventLand, feet, b).by(entityname.Player), p.viewer)
 }

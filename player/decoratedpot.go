@@ -11,6 +11,10 @@ import (
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/nbtkey"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+
+	"github.com/helix-bedrock/helix-data/itemname"
 )
 
 // Decorated pots as BDS 1.26.60: DecoratedPotBlockActor (saved as "DecoratedPot") with its
@@ -27,12 +31,10 @@ import (
 // names build: use adds the held item, onRemove drops what is inside, the dropped pot item
 // keeps the sherds.
 const (
-	decoratedPotBlock     = "minecraft:decorated_pot"
 	decoratedPotSherdsTag = "sherds"
 	decoratedPotItemTag   = "item"
 	decoratedPotAnimTag   = "animation"
 	decoratedPotSherds    = 4
-	decoratedPotBrick     = "minecraft:brick"
 
 	// The animations: none, the wobble of a refused item, the insert of an added one.
 	potAnimNone   = 0
@@ -88,7 +90,7 @@ func DecoratedPotAt(r *world.Region, pos cube.Pos) (*DecoratedPot, bool) {
 func (s *Host) newDecoratedPot() *DecoratedPot {
 	dp := &DecoratedPot{s: s}
 	for i := range dp.sherds {
-		dp.sherds[i] = decoratedPotBrick
+		dp.sherds[i] = itemname.Brick
 	}
 	return dp
 }
@@ -155,7 +157,7 @@ func (dp *DecoratedPot) setSherds(tag map[string]any) {
 
 // defaultSherds reports whether every side is a brick.
 func (dp *DecoratedPot) defaultSherds() bool {
-	return !slices.ContainsFunc(dp.sherds[:], func(s string) bool { return s != decoratedPotBrick })
+	return !slices.ContainsFunc(dp.sherds[:], func(s string) bool { return s != itemname.Brick })
 }
 
 // sherdList is the sherds as BDS saves them.
@@ -223,7 +225,7 @@ func decoratedPotDrops(r *world.Region, pos cube.Pos, items []ItemStack) []ItemS
 		return items
 	}
 	for i, it := range items {
-		if it.Name == decoratedPotBlock {
+		if it.Name == blockname.DecoratedPot {
 			items[i] = withTag(it, decoratedPotSherdsTag, dp.sherdList())
 		}
 	}
@@ -307,13 +309,13 @@ func (dp *DecoratedPot) unpack(r *world.Region, pos cube.Pos) {
 func (dp *DecoratedPot) shards(items []ItemStack) []ItemStack {
 	out := make([]ItemStack, 0, len(items)+decoratedPotSherds)
 	for _, it := range items {
-		if it.Name != decoratedPotBlock {
+		if it.Name != blockname.DecoratedPot {
 			out = append(out, it)
 		}
 	}
 	for _, name := range dp.sherds {
 		if _, ok := dp.s.reg.Items.ByName(name); !ok {
-			name = decoratedPotBrick
+			name = itemname.Brick
 		}
 		out = append(out, ItemStack{Name: name, Count: 1})
 	}

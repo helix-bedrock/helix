@@ -8,6 +8,10 @@ import (
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+
+	"github.com/helix-bedrock/helix-data/entityname"
 )
 
 // Chorus fruit's teleport as BDS 1.26.60 runs a food's on_use_action "chorus_teleport"
@@ -25,7 +29,7 @@ const (
 
 // chorusGroundless are the blocks a teleport never stands on besides air: barrier and border
 // blocks (BDS compares their block types).
-var chorusGroundless = [...]string{"minecraft:barrier", "minecraft:border_block"}
+var chorusGroundless = [...]string{blockname.Barrier, blockname.BorderBlock}
 
 // chorusTeleport moves the player to a random free place within reach (x, y, z blocks each
 // way) of where it is, as BDS's random teleport: up to 16 places drawn from the level random,
@@ -168,10 +172,10 @@ func (p *Player) chorusArrive(r *world.Region, from, feet mgl32.Vec3) {
 	}
 	p.teleportFeetCause(feet, p.entity.Rotation(), packet.TeleportCauseChorusFruit)
 	at := world.BlockAt(from)
-	playSound(r, at, soundEvent{name: packet.SoundEventTeleport, pos: from, extra: -1, entity: "minecraft:player"}, nil)
+	playSound(r, at, soundEvent{name: packet.SoundEventTeleport, pos: from, extra: -1, entity: entityname.Player}, nil)
 	p.s.postGameEvent(r, gameEventTeleport, from, p, 0, false)
 	now := p.entity.Position()
 	if nr := p.entity.Region(); nr != nil {
-		playSound(nr, p.eyeBlock(), soundEvent{name: packet.SoundEventTeleport, pos: now, extra: -1, entity: "minecraft:player"}, nil)
+		playSound(nr, p.eyeBlock(), soundEvent{name: packet.SoundEventTeleport, pos: now, extra: -1, entity: entityname.Player}, nil)
 	}
 }
