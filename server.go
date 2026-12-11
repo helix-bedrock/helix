@@ -10,9 +10,12 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"net"
+	"os"
 	"runtime/debug"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -53,6 +56,12 @@ type Config struct {
 	LevelName string
 	// WorldsDir is the folder worlds are kept in, as BDS's worlds folder.
 	WorldsDir string
+	// StructuresDir is a folder of .mcstructure files that structure blocks and /structure
+	// load from, laid out as a behaviour pack's structures folder: <namespace>/<name>.mcstructure,
+	// and for the mystructure namespace also <name>.mcstructure. It is looked in after
+	// structures kept in memory and before the world. Helix's own addition (BDS reads them only
+	// from behaviour packs); empty reads no folder.
+	StructuresDir string
 	// TracePackets names packet types logged whole, both ways, at info level (such as
 	// "Interact", "ItemStackRequest"), for in-game testing. Empty logs none.
 	TracePackets []string
@@ -201,6 +210,7 @@ func DefaultConfig() Config {
 		Name:              "Dedicated Server",
 		LevelName:         "Bedrock level",
 		WorldsDir:         "worlds",
+		StructuresDir:     "structures",
 		MaxPlayers:        10,
 		ViewDistance:      32,
 		TickDistance:      world.DefaultConfig().SimulationDistance,
@@ -404,6 +414,19 @@ func (s *Server) itemContents() player.ItemContents {
 	return nil
 }
 
+// structureFolder is a folder of .mcstructure files seen as the root of a behaviour pack,
+// which holds them under "structures", the layout AddStructureSource reads.
+type structureFolder struct{ fs.FS }
+
+// Open opens a path under "structures" in the folder itself; any other path is not there.
+func (f structureFolder) Open(name string) (fs.File, error) {
+	rest, ok := strings.CutPrefix(name, "structures/")
+	if !ok {
+		return nil, &fs.PathError{Op: "open", Path: name, Err: fs.ErrNotExist}
+	}
+	return f.FS.Open(rest)
+}
+
 // newHost makes the player Host over the open world and hooks it to the server's
 // systems.
 func (s *Server) newHost() (*player.Host, error) {
@@ -431,6 +454,9 @@ func (s *Server) newHost() (*player.Host, error) {
 	}, s.setup)
 	if err != nil {
 		return nil, err
+	}
+	if dir := s.conf.StructuresDir; dir != "" {
+		host.AddStructureSource(structureFolder{os.DirFS(dir)})
 	}
 	host.SetClock(s.clock)
 	host.SetWeather(s.weather, s.chunkWeather)
