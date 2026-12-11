@@ -164,26 +164,15 @@ func handleBlockPick(p *Player, pk *packet.BlockPickRequest) {
 	stack = p.s.freshStack(stack)
 	inv := &p.inventory
 	if inv.findPicked(stack) == int(inv.held) {
-		// Already in hand: nothing changes, and a GUIDataPickItem without a name shows an
-		// empty name tag on the client.
+		// Already in hand: nothing changes.
 		return
 	}
-	heldBefore := inv.held
 	if !inv.pick(stack, creative) {
 		return
 	}
-	// BDS sends GuiDataPickItem before the inventory; without it the client's hotbar on the HUD can
-	// keep showing the old item after a survival pick swaps the held slot. BDS's name is the item's
-	// localised hover name, which Helix does not have: only a custom name is sent.
-	display, _ := inv.main[inv.held].Tag["display"].(map[string]any)
-	name, _ := display["Name"].(string)
-
-	if name != "" || inv.held == heldBefore {
-		// With no name it is sent only when the held slot's item changed in place, which the
-		// HUD needs; a new slot is shown by PlayerHotBar, and an empty name shows as an
-		// empty name tag.
-		p.send(&packet.GUIDataPickItem{ItemName: name, HotBarSlot: int32(inv.held)})
-	}
+	// BDS sends GuiDataPickItem with the item's localised name before the inventory. Helix
+	// has no localised names, so it sends none and leaves the name to the client, which shows
+	// it when the held item changes (as PowerNukkitX does).
 	p.Inventory().sendAll(p, false)
 	p.sendHotBar()
 	p.sendEquipment()
