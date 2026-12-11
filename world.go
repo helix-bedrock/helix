@@ -31,6 +31,7 @@ import (
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/nbt"
 	"github.com/helix-bedrock/world/cube"
+	"github.com/helix-bedrock/world/dbkey"
 	"github.com/helix-bedrock/world/hxdb"
 	"github.com/helix-bedrock/world/mcdb"
 	"github.com/helix-bedrock/world/mcdb/leveldat"
@@ -370,13 +371,13 @@ func (s *Server) openPortals() error {
 	if err != nil {
 		return err
 	}
-	value, err := s.worldStore.LoadLevel(mcdb.LevelKeyPortals)
+	value, err := s.worldStore.LoadLevel(dbkey.Portals)
 	if err != nil && !errors.Is(err, mcdb.ErrNotFound) {
 		return fmt.Errorf("helix: load portals: %w", err)
 	}
 	store := s.worldStore
 	records, err := portal.LoadRecords(value, func(v []byte) {
-		if err := store.StoreLevel(mcdb.LevelKeyPortals, v); err != nil {
+		if err := store.StoreLevel(dbkey.Portals, v); err != nil {
 			s.log.Error("save portal records", "err", err)
 		}
 	})
@@ -642,7 +643,7 @@ func (s *Server) saveClock() error {
 	if err != nil {
 		return fmt.Errorf("helix: encode world clocks: %w", err)
 	}
-	return s.db.StoreLevel(mcdb.LevelKeyWorldClocks, value)
+	return s.db.StoreLevel(dbkey.WorldClocks, value)
 }
 
 // Weather returns the world's weather. Valid once the world is open. Safe from any goroutine.

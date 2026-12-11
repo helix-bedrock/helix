@@ -13,6 +13,7 @@ import (
 	"github.com/helix-bedrock/protocol/nbt"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
+	"github.com/helix-bedrock/world/dbkey"
 	"github.com/helix-bedrock/world/mcdb"
 )
 
@@ -120,7 +121,7 @@ func newMapStore(store mcdb.WorldStore) *mapStore {
 }
 
 // mapKey is a map's level key.
-func mapKey(id int64) string { return mcdb.LevelPrefixMap + strconv.FormatInt(id, 10) }
+func mapKey(id int64) string { return dbkey.MapPrefix + strconv.FormatInt(id, 10) }
 
 // get returns the map with an ID, loading it from the world; nil if there is none.
 func (s *Host) mapByID(id int64) *mapData {

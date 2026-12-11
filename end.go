@@ -6,6 +6,7 @@ import (
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/nbt"
 	"github.com/helix-bedrock/world/cube"
+	"github.com/helix-bedrock/world/dbkey"
 	"github.com/helix-bedrock/world/mcdb"
 	"github.com/helix-bedrock/worldgen/end"
 )
@@ -64,7 +65,7 @@ func (s *Server) enterEnd() {
 	data[endKeyDragonFight] = fight
 	value, err := nbt.MarshalEncoding(map[string]any{endKeyData: data}, nbt.LittleEndian)
 	if err == nil {
-		err = s.worldStore.StoreLevel(mcdb.LevelKeyTheEnd, value)
+		err = s.worldStore.StoreLevel(dbkey.TheEnd, value)
 	}
 	if err != nil {
 		s.log.Error("save the End's dragon fight", "err", err)
@@ -75,7 +76,7 @@ func (s *Server) enterEnd() {
 // compound around it, empty when there is none.
 func (s *Server) dragonFight() (fight, data map[string]any) {
 	fight, data = map[string]any{}, map[string]any{}
-	value, err := s.worldStore.LoadLevel(mcdb.LevelKeyTheEnd)
+	value, err := s.worldStore.LoadLevel(dbkey.TheEnd)
 	if err != nil {
 		if !errors.Is(err, mcdb.ErrNotFound) {
 			s.log.Warn("read the End's level key", "err", err)

@@ -6,6 +6,7 @@ import (
 
 	"github.com/helix-bedrock/protocol/nbt"
 	"github.com/helix-bedrock/world/cube"
+	"github.com/helix-bedrock/world/dbkey"
 	"github.com/helix-bedrock/world/mcdb"
 )
 
@@ -55,7 +56,7 @@ func LoadRecords(value []byte, save func(value []byte)) (*Records, error) {
 	}
 	var m map[string]any
 	if err := nbt.UnmarshalEncoding(value, &m, nbt.LittleEndian); err != nil {
-		return rs, fmt.Errorf("portal: read %s: %w", mcdb.LevelKeyPortals, err)
+		return rs, fmt.Errorf("portal: read %s: %w", dbkey.Portals, err)
 	}
 	data, _ := m[keyData].(map[string]any)
 	list, _ := data[keyRecords].([]any)
