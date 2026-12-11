@@ -14,7 +14,7 @@ require (
 	github.com/helix-bedrock/redstone v0.0.0-20261211005139-dc32b1eccd5e
 	github.com/helix-bedrock/world v0.0.0-20261211044731-2d3aca53170f
 	github.com/helix-bedrock/worldgen v0.0.0-20261210050534-e177779b32f2
-	github.com/pion/ice/v4 v4.4.9
+	github.com/pion/ice/v4 v4.4.10
 	github.com/pion/webrtc/v4 v4.2.29
 	golang.org/x/net v0.63.0
 )
