@@ -183,8 +183,9 @@ func (d *Dimension) BlockEntityMaker() BlockEntities {
 // networkHidden are the saved fields the client never needs.
 var networkHidden = [...]string{"Items", "Findable", "LootTable", "LootTableSeed"}
 
-// savedNetworkData is the client's view of a saved compound.
-func savedNetworkData(saved map[string]any) map[string]any {
+// SavedNetworkData is the client's view of a saved compound: it without what the client
+// never needs.
+func SavedNetworkData(saved map[string]any) map[string]any {
 	out := maps.Clone(saved)
 	for _, k := range networkHidden {
 		delete(out, k)
@@ -230,7 +231,7 @@ func (s savedBlockEntity) NetworkData(cube.Pos) map[string]any {
 	if s.raw != nil {
 		return rawNetworkData(s.raw)
 	}
-	return savedNetworkData(s.data)
+	return SavedNetworkData(s.data)
 }
 
 // loadedBlockEntity is a block entity a load worker made, waiting to join its chunk.

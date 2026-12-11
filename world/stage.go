@@ -59,7 +59,7 @@ func (d *Dimension) loadView(pos mcdb.ChunkPos) {
 	}
 	entities := make([]chunk.BlockEntity, 0, len(col.BlockEntities))
 	for _, be := range col.BlockEntities {
-		entities = append(entities, chunk.BlockEntity{Pos: be.Pos, Data: savedNetworkData(be.Data)})
+		entities = append(entities, chunk.BlockEntity{Pos: be.Pos, Data: SavedNetworkData(be.Data)})
 	}
 	if err == nil {
 		if entities, err = d.viewBlockEntities(pos, entities); err != nil {

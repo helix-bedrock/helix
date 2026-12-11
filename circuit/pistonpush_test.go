@@ -108,3 +108,28 @@ func TestMovingBlockBox(t *testing.T) {
 		}
 	}
 }
+
+// A piston moved on slime goes to the client with its own block entity inside the moving
+// block, as BDS sends it: the client draws the piston's head from it while it travels.
+func TestPistonMovedPistonKeepsHead(t *testing.T) {
+	w, _, power := pushWorld(t, "minecraft:slime")
+	sticky := w.state(t, "minecraft:sticky_piston", map[string]any{"facing_direction": int32(1)})
+	w.run(func(r *world.Region) { place(r, cube.Pos{5, pushY + 1, 4}, sticky) })
+	power()
+	var carried map[string]any
+	w.wait(t, func(r *world.Region) bool {
+		be, ok := r.BlockEntity(cube.Pos{6, pushY + 1, 4})
+		if !ok {
+			return false
+		}
+		data := be.NetworkData(cube.Pos{6, pushY + 1, 4})
+		if data["id"] != "MovingBlock" {
+			return false
+		}
+		carried, _ = data["movingEntity"].(map[string]any)
+		return true
+	})
+	if carried["id"] != "PistonArm" || carried["Sticky"] != uint8(1) {
+		t.Fatalf("moving piston sent with %v, want its sticky piston block entity", carried)
+	}
+}

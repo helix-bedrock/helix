@@ -570,7 +570,7 @@ func (d *Dimension) load(pos mcdb.ChunkPos) {
 	settle := d.settleChunk(pos, col)
 	entities := make([]chunk.BlockEntity, 0, len(col.BlockEntities))
 	for _, be := range col.BlockEntities {
-		entities = append(entities, chunk.BlockEntity{Pos: be.Pos, Data: savedNetworkData(be.Data)})
+		entities = append(entities, chunk.BlockEntity{Pos: be.Pos, Data: SavedNetworkData(be.Data)})
 	}
 	live := d.makeBlockEntities(col.BlockEntities)
 	col.BlockEntities = nil

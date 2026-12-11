@@ -705,16 +705,29 @@ func (c carriedEntity) data(pos cube.Pos) map[string]any {
 
 // SaveData is the moving block as BDS saves it.
 func (m *movingEntity) SaveData(pos cube.Pos) map[string]any {
-	out := m.NetworkData(pos)
+	out := m.fields(pos)
 	if data := m.carried.data(pos); data != nil {
 		out[tagMovingEntity] = data
 	}
 	return out
 }
 
-// NetworkData is all of it but the carried block entity: the client draws the block
-// from it.
+// NetworkData is the moving block with the client's view of the block entity it carries,
+// as BDS sends it: the client draws a carried block's block entity part from it, such as
+// a piston's head, which is missing while the piston travels without it.
 func (m *movingEntity) NetworkData(pos cube.Pos) map[string]any {
+	out := m.fields(pos)
+	switch c := m.carried; {
+	case c.live != nil:
+		out[tagMovingEntity] = c.live.NetworkData(pos)
+	case c.saved != nil:
+		out[tagMovingEntity] = world.SavedNetworkData(c.saved)
+	}
+	return out
+}
+
+// fields is the moving block's own saved fields.
+func (m *movingEntity) fields(pos cube.Pos) map[string]any {
 	blocks := m.t.blocks
 	return map[string]any{
 		"id": movingEntityID, tagMovable: uint8(0), tagExpanding: flag(m.expanding),
