@@ -365,6 +365,26 @@ func (r *Region) HasScheduledTick(pos cube.Pos, block uint32) bool {
 	return ok && (c.ticks.has(r, pos, block) || c.randomTicks.has(r, pos, block))
 }
 
+// AppendTickDelays appends to dst how many ticks from now each tick waiting at pos on the
+// ticking queue runs, for the blocks on both layers there, as a saved structure keeps them.
+// Runs: owner.
+func (r *Region) AppendTickDelays(dst []int32, pos cube.Pos) []int32 {
+	c, ok := r.chunkAt(pos)
+	if !ok {
+		return dst
+	}
+	for layer := range uint8(2) {
+		b, ok := r.Block(pos, layer)
+		if !ok || (layer == 1 && b == r.d.conf.Blocks.Air()) {
+			continue
+		}
+		if t, _, ok := c.ticks.at(pos, r.blockType(b)); ok {
+			dst = append(dst, int32(max(t.time-c.ticks.clock, 0))) //nolint:gosec // a tick delay fits int32
+		}
+	}
+	return dst
+}
+
 // CurrentTick returns the world's tick. Runs: anywhere.
 func (r *Region) CurrentTick() int64 { return r.d.sched.CurrentTick() }
 

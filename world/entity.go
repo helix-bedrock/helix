@@ -344,6 +344,15 @@ func (d *Dimension) AddEntity(conf EntityConfig) *Entity {
 	return e
 }
 
+// Saved returns the entity's save, as its chunk would save it now; false for an entity that
+// is not saved (players, and entities added without EntityConfig.Save). Runs: owner.
+func (e *Entity) Saved() (chunk.Entity, bool) {
+	if e.conf.Save == nil {
+		return chunk.Entity{}, false
+	}
+	return e.conf.Save(e)
+}
+
 // UniqueID returns the entity's unique ID. Runs: anywhere.
 func (e *Entity) UniqueID() int64 { return e.conf.UniqueID }
 
@@ -358,6 +367,12 @@ func (e *Entity) Position() mgl32.Vec3 { return e.pos }
 
 // Chunk returns the chunk the entity is kept and saved in. Runs: owner.
 func (e *Entity) Chunk() mcdb.ChunkPos { return e.chunk }
+
+// ActorBox returns the box set with SetActorBox, min and max corners; false when none was
+// set. Runs: owner.
+func (e *Entity) ActorBox() (minimum, maximum mgl32.Vec3, ok bool) {
+	return e.box.lo, e.box.hi, e.box.set
+}
 
 // SetActorBox sets the box the entity's owner gives for it as an actor, min and max corners,
 // for AppendActorsTouching. The owner must set it again each time that box changes, or the
