@@ -30,6 +30,7 @@ var all = []command.Spec{
 	timeSpec,
 	particleCmd,
 	gameModeSpec,
+	structureSpec,
 }
 
 // Register puts every built-in command on a Setup.
