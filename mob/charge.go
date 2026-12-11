@@ -1,6 +1,9 @@
 package mob
 
-import "github.com/helix-bedrock/entity/behavior"
+import (
+	"github.com/helix-bedrock/entity/behavior"
+	"github.com/helix-bedrock/helix-data/itemname"
+)
 
 // The mob side of behavior.charge_held_item (pillagers and piglins loading crossbows), as BDS
 // 1.26.60 runs it, its loading sounds included. The loaded arrow is kept as the mob's charged flag, not in the engine's stack.
@@ -21,14 +24,14 @@ const (
 )
 
 // Chargeable implements behavior.Charger: only the crossbow can be charged.
-func (m *Mob) Chargeable(it behavior.Item) bool { return it.Name == itemCrossbow }
+func (m *Mob) Chargeable(it behavior.Item) bool { return it.Name == itemname.Crossbow }
 
 // Charged implements behavior.Charger: a crossbow the mob has loaded.
-func (m *Mob) Charged(it behavior.Item) bool { return it.Name == itemCrossbow && m.charged }
+func (m *Mob) Charged(it behavior.Item) bool { return it.Name == itemname.Crossbow && m.charged }
 
 // LoadCharge implements behavior.Charger: the crossbow is loaded with the ammo.
 func (m *Mob) LoadCharge(it, _ behavior.Item) behavior.Item {
-	if it.Name == itemCrossbow {
+	if it.Name == itemname.Crossbow {
 		m.charged = true
 	}
 	return it

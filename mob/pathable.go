@@ -8,6 +8,11 @@ import (
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/path"
 	"github.com/helix-bedrock/entity/sensor"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+
+	"github.com/helix-bedrock/helix-data/entityname"
+	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // pathRuleKind is which of BDS 1.26.60's per-block path-through checks a block type uses
@@ -66,7 +71,7 @@ func readPathRule(kind, name string, s map[string]any) pathRule {
 		r.val, _ = s["direction"].(int32)
 		r.flag = stateTrue(s, "open_bit")
 	case ruleSlab:
-		half, _ := s["minecraft:vertical_half"].(string)
+		half, _ := s[statename.VerticalHalf].(string)
 		r.flag = half == "top" || strings.Contains(name, "double")
 	case ruleTopSnow:
 		r.val, _ = s["height"].(int32)
@@ -75,10 +80,10 @@ func readPathRule(kind, name string, s map[string]any) pathRule {
 	case ruleCampfire:
 		r.flag = stateTrue(s, "extinguished")
 	case ruleBerryBush:
-		r.val, _ = s["growth"].(int32)
+		r.val, _ = s[statename.Growth].(int32)
 	case ruleBigDripleaf:
 		r.flag = stateTrue(s, "big_dripleaf_head")
-		r.val = tiltIndex(s["big_dripleaf_tilt"])
+		r.val = tiltIndex(s[statename.BigDripleafTilt])
 	case rulePitcherCrop:
 		r.flag = stateTrue(s, "upper_block_bit")
 	}
@@ -201,9 +206,9 @@ func (v *view) fireImmune() bool {
 // fireChasers are the actor types BDS lets path through fire while they have a target:
 // those of its zombie class (which carries the zombie monster categories) and the iron golem.
 var fireChasers = map[string]bool{
-	"minecraft:zombie": true, "minecraft:husk": true, "minecraft:drowned": true,
-	"minecraft:zombie_villager": true, "minecraft:zombie_villager_v2": true,
-	"minecraft:zombie_pigman": true, "minecraft:frostbite": true, "minecraft:iron_golem": true,
+	entityname.Zombie: true, entityname.Husk: true, entityname.Drowned: true,
+	entityname.ZombieVillager: true, entityname.ZombieVillagerV2: true,
+	entityname.ZombiePigman: true, entityname.Frostbite: true, entityname.IronGolem: true,
 }
 
 // chasesThroughFire matches BDS: a zombie or an iron golem paths through fire while its
@@ -307,21 +312,21 @@ func (b *Blocks) pathRule(id uint32) pathRule {
 
 // flattened are the old block names the definitions still use for what are now several blocks.
 var flattened = map[string][]string{
-	"minecraft:leaves":  {"minecraft:oak_leaves", "minecraft:spruce_leaves", "minecraft:birch_leaves", "minecraft:jungle_leaves"},
-	"minecraft:leaves2": {"minecraft:acacia_leaves", "minecraft:dark_oak_leaves"},
+	"minecraft:leaves":  {blockname.OakLeaves, blockname.SpruceLeaves, blockname.BirchLeaves, blockname.JungleLeaves},
+	"minecraft:leaves2": {blockname.AcaciaLeaves, blockname.DarkOakLeaves},
 	"minecraft:sapling": {
-		"minecraft:oak_sapling", "minecraft:spruce_sapling", "minecraft:birch_sapling",
-		"minecraft:jungle_sapling", "minecraft:acacia_sapling", "minecraft:dark_oak_sapling",
+		blockname.OakSapling, blockname.SpruceSapling, blockname.BirchSapling,
+		blockname.JungleSapling, blockname.AcaciaSapling, blockname.DarkOakSapling,
 	},
-	"minecraft:tallgrass": {"minecraft:short_grass", "minecraft:fern"},
+	"minecraft:tallgrass": {blockname.ShortGrass, blockname.Fern},
 	"minecraft:double_plant": {
-		"minecraft:sunflower", "minecraft:lilac", "minecraft:tall_grass",
-		"minecraft:large_fern", "minecraft:rose_bush", "minecraft:peony",
+		blockname.Sunflower, blockname.Lilac, blockname.TallGrass,
+		blockname.LargeFern, blockname.RoseBush, blockname.Peony,
 	},
 	"minecraft:red_flower": {
-		"minecraft:poppy", "minecraft:blue_orchid", "minecraft:allium", "minecraft:azure_bluet",
-		"minecraft:red_tulip", "minecraft:orange_tulip", "minecraft:white_tulip", "minecraft:pink_tulip",
-		"minecraft:oxeye_daisy", "minecraft:cornflower", "minecraft:lily_of_the_valley",
+		blockname.Poppy, blockname.BlueOrchid, blockname.Allium, blockname.AzureBluet,
+		blockname.RedTulip, blockname.OrangeTulip, blockname.WhiteTulip, blockname.PinkTulip,
+		blockname.OxeyeDaisy, blockname.Cornflower, blockname.LilyOfTheValley,
 	},
 }
 

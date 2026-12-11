@@ -5,17 +5,19 @@ import (
 
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/helix/world"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // The blocks minecraft:grows_crop grows, matching BDS 1.26.60: those tagged as crops, and cave
 // vines.
 const (
 	cropTag        = "minecraft:crop"
-	cropGrowth     = "growth"
 	cropGrowthLast = 6 // a crop past this growth is left alone and uses no charge
 )
 
-var caveVineNames = []string{"minecraft:cave_vines", "minecraft:cave_vines_body_with_berries", "minecraft:cave_vines_head_with_berries"}
+var caveVineNames = []string{blockname.CaveVines, blockname.CaveVinesBodyWithBerries, blockname.CaveVinesHeadWithBerries}
 
 // CropEnv is the engine's side of growing crops. Runs: Apply.
 type CropEnv interface {
@@ -47,7 +49,7 @@ func (c crops) GrowCrop(p behavior.Pos) bool {
 	b := m.v.block(p, 0)
 	reg := m.rt.Blocks.reg
 	if !slices.Contains(caveVineNames, reg.Name(b)) {
-		if g, _ := reg.States(b)[cropGrowth].(int32); g > cropGrowthLast {
+		if g, _ := reg.States(b)[statename.Growth].(int32); g > cropGrowthLast {
 			return false
 		}
 	}

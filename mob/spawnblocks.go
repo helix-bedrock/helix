@@ -9,6 +9,9 @@ import (
 	"github.com/helix-bedrock/entity/spawn"
 	files "github.com/helix-bedrock/helix-data/data/files"
 	"github.com/helix-bedrock/helix/registry"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // SpawnBlocks is what the natural spawner knows about every block state, built once from
@@ -76,12 +79,12 @@ func spawnBlock(reg *registry.Blocks, id uint32, mats *[256]materialFlags) spawn
 	}
 	if props.HalfSlab {
 		f |= spawn.FlagSlab
-		if half, _ := states["minecraft:vertical_half"].(string); half == "bottom" {
+		if half, _ := states[statename.VerticalHalf].(string); half == "bottom" {
 			f |= spawn.FlagBottom
 		}
 	}
 	if props.Material == materialWater || props.Material == materialLava {
-		if depth, _ := states["liquid_depth"].(int32); depth == 0 {
+		if depth, _ := states[statename.LiquidDepth].(int32); depth == 0 {
 			f |= spawn.FlagSource
 		}
 	}
@@ -103,7 +106,7 @@ func spawnBlock(reg *registry.Blocks, id uint32, mats *[256]materialFlags) spawn
 // Block returns the spawner's facts for a state.
 func (b *SpawnBlocks) Block(id uint32) spawn.Block {
 	if int(id) >= len(b.blocks) {
-		return spawn.Block{Name: "minecraft:air"}
+		return spawn.Block{Name: blockname.Air}
 	}
 	return b.blocks[id]
 }

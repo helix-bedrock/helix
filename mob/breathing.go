@@ -1,6 +1,10 @@
 package mob
 
-import "math"
+import (
+	"math"
+
+	"github.com/helix-bedrock/helix-data/entityname"
+)
 
 // breathRatio is where a mob's breathing point sits, as parts of its collision box: up
 // is times the height, forward times the width. BDS's look control aims from this point.
@@ -23,32 +27,32 @@ const (
 // their constructors; every other mob keeps the base mob's, mobBreathUp.
 func breathRatioOf(typ string) breathRatio {
 	switch typ {
-	case "minecraft:cow", "minecraft:chicken", "minecraft:pig", "minecraft:sheep", "minecraft:wolf",
-		"minecraft:rabbit", "minecraft:ocelot", "minecraft:cat", "minecraft:llama",
-		"minecraft:trader_llama", "minecraft:polar_bear", "minecraft:panda", "minecraft:bee",
-		"minecraft:goat", "minecraft:camel", "minecraft:camel_husk", "minecraft:sniffer",
-		"minecraft:horse", "minecraft:donkey", "minecraft:mule",
-		"minecraft:skeleton_horse", "minecraft:zombie_horse", "minecraft:fox", "minecraft:frog",
-		"minecraft:axolotl", "minecraft:mooshroom", "minecraft:strider",
-		"minecraft:parrot", "minecraft:turtle",
-		"minecraft:villager", "minecraft:villager_v2", "minecraft:creaking":
+	case entityname.Cow, "minecraft:chicken", entityname.Pig, entityname.Sheep, entityname.Wolf,
+		"minecraft:rabbit", entityname.Ocelot, entityname.Cat, entityname.Llama,
+		entityname.TraderLlama, entityname.PolarBear, entityname.Panda, entityname.Bee,
+		entityname.Goat, entityname.Camel, entityname.CamelHusk, entityname.Sniffer,
+		entityname.Horse, entityname.Donkey, entityname.Mule,
+		entityname.SkeletonHorse, entityname.ZombieHorse, entityname.Fox, entityname.Frog,
+		entityname.Axolotl, entityname.Mooshroom, entityname.Strider,
+		entityname.Parrot, entityname.Turtle,
+		entityname.Villager, entityname.VillagerV2, entityname.Creaking:
 		return breathRatio{up: 0.85}
-	case "minecraft:creeper", "minecraft:witch", "minecraft:guardian", "minecraft:elder_guardian",
-		"minecraft:shulker":
+	case entityname.Creeper, entityname.Witch, entityname.Guardian, entityname.ElderGuardian,
+		entityname.Shulker:
 		return breathRatio{up: 0.9}
-	case "minecraft:armadillo":
+	case entityname.Armadillo:
 		return breathRatio{up: 0.84}
-	case "minecraft:happy_ghast":
+	case entityname.HappyGhast:
 		return breathRatio{up: 0.2, forward: 0.45}
-	case "minecraft:breeze":
+	case entityname.Breeze:
 		return breathRatio{up: 0.76}
 	case "minecraft:pufferfish":
 		return breathRatio{up: 0.5}
-	case "minecraft:ender_dragon":
+	case entityname.EnderDragon:
 		return breathRatio{up: 0.25}
-	case "minecraft:ghast":
+	case entityname.Ghast:
 		return breathRatio{up: 0.2, forward: 0.5}
-	case "minecraft:nautilus":
+	case entityname.Nautilus:
 		return breathRatio{up: 0.2, forward: -0.5}
 	}
 	return breathRatio{up: mobBreathUp, base: true}
@@ -69,7 +73,7 @@ func (m *Mob) breathingPos() (x, y, z float32) {
 // every other mob keeps the base mob's head, mobHeadUp.
 func (m *Mob) headPos() (x, y, z float32) {
 	switch m.typ {
-	case "minecraft:pufferfish", "minecraft:guardian", "minecraft:elder_guardian":
+	case "minecraft:pufferfish", entityname.Guardian, entityname.ElderGuardian:
 		p := m.body.Pos
 		return p.X, p.Y, p.Z
 	}

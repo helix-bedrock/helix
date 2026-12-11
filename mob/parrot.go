@@ -2,15 +2,14 @@ package mob
 
 import (
 	"github.com/helix-bedrock/entity/behavior"
+
+	"github.com/helix-bedrock/helix-data/entityname"
 )
 
 // The parrot's own rules, as BDS 1.26.60's Parrot class: it imitates monsters, sits down
 // only on the ground, is not pulled into a vehicle while it sits, and takes no damage but the
 // void's while it rides (a player's shoulder). Its dance to a jukebox is the client's own: BDS
 // sends no dance flag or anything else for it, so Helix sends nothing either.
-
-// typeParrot is the parrot's identifier.
-const typeParrot = "minecraft:parrot"
 
 // damageVoid is the void's damage cause, the only one that hurts a riding parrot.
 const damageVoid = 12
@@ -32,39 +31,39 @@ var parrotImitations = []struct {
 	typ   string
 	sound int
 }{
-	{"minecraft:frostbite", 619}, {"minecraft:camel_husk", 575}, {"minecraft:parched", 574}, {"minecraft:zombie_villager", 172},
-	{"minecraft:zombie", 170}, {"minecraft:wolf", 169}, {"minecraft:wither_skeleton", 168},
-	{"minecraft:witch", 166}, {"minecraft:spider", 162}, {"minecraft:warden", 426},
-	{"minecraft:slime", 161}, {"minecraft:vex", 164}, {"minecraft:skeleton", 160},
-	{"minecraft:silverfish", 159}, {"minecraft:polar_bear", 157}, {"minecraft:magma_cube", 156},
-	{"minecraft:ravager", 549}, {"minecraft:shulker", 158}, {"minecraft:zombie_pigman", 171},
-	{"minecraft:husk", 154}, {"minecraft:guardian", 548}, {"minecraft:ghast", 153},
-	{"minecraft:vindicator", 165}, {"minecraft:evocation_illager", 152}, {"minecraft:enderman", 150},
-	{"minecraft:happy_ghast", 553}, {"minecraft:creeper", 147}, {"minecraft:pillager", 550},
-	{"minecraft:endermite", 151}, {"minecraft:wither", 167}, {"minecraft:stray", 163},
-	{"minecraft:drowned", 531}, {"minecraft:cave_spider", 146}, {"minecraft:ender_dragon", 149},
-	{"minecraft:zoglin", 547}, {"minecraft:elder_guardian", 148}, {"minecraft:blaze", 145},
-	{"minecraft:breeze", 494}, {"minecraft:creaking", 532}, {"minecraft:zombie_villager_v2", 172},
-	{"minecraft:phantom", 546}, {"minecraft:bogged", 510},
+	{entityname.Frostbite, 619}, {entityname.CamelHusk, 575}, {entityname.Parched, 574}, {entityname.ZombieVillager, 172},
+	{entityname.Zombie, 170}, {entityname.Wolf, 169}, {entityname.WitherSkeleton, 168},
+	{entityname.Witch, 166}, {entityname.Spider, 162}, {entityname.Warden, 426},
+	{"minecraft:slime", 161}, {entityname.Vex, 164}, {entityname.Skeleton, 160},
+	{entityname.Silverfish, 159}, {entityname.PolarBear, 157}, {entityname.MagmaCube, 156},
+	{entityname.Ravager, 549}, {entityname.Shulker, 158}, {entityname.ZombiePigman, 171},
+	{entityname.Husk, 154}, {entityname.Guardian, 548}, {entityname.Ghast, 153},
+	{entityname.Vindicator, 165}, {entityname.EvocationIllager, 152}, {entityname.Enderman, 150},
+	{entityname.HappyGhast, 553}, {entityname.Creeper, 147}, {entityname.Pillager, 550},
+	{entityname.Endermite, 151}, {entityname.Wither, 167}, {entityname.Stray, 163},
+	{entityname.Drowned, 531}, {entityname.CaveSpider, 146}, {entityname.EnderDragon, 149},
+	{entityname.Zoglin, 547}, {entityname.ElderGuardian, 148}, {entityname.Blaze, 145},
+	{entityname.Breeze, 494}, {entityname.Creaking, 532}, {entityname.ZombieVillagerV2, 172},
+	{entityname.Phantom, 546}, {entityname.Bogged, 510},
 }
 
 // monsterTypes are the types BDS counts as monsters, which a parrot looks among for one to
 // imitate.
 var monsterTypes = map[string]bool{
-	"minecraft:zombie": true, "minecraft:creeper": true, "minecraft:skeleton": true,
-	"minecraft:spider": true, "minecraft:zombie_pigman": true, "minecraft:slime": true,
-	"minecraft:enderman": true, "minecraft:silverfish": true, "minecraft:cave_spider": true,
-	"minecraft:ghast": true, "minecraft:magma_cube": true, "minecraft:blaze": true,
-	"minecraft:zombie_villager": true, "minecraft:witch": true, "minecraft:stray": true,
-	"minecraft:husk": true, "minecraft:wither_skeleton": true, "minecraft:guardian": true,
-	"minecraft:elder_guardian": true, "minecraft:wither": true, "minecraft:ender_dragon": true,
-	"minecraft:shulker": true, "minecraft:endermite": true, "minecraft:vindicator": true,
-	"minecraft:phantom": true, "minecraft:ravager": true, "minecraft:evocation_illager": true,
-	"minecraft:vex": true, "minecraft:drowned": true, "minecraft:pillager": true,
-	"minecraft:zombie_villager_v2": true, "minecraft:elder_guardian_ghost": true,
-	"minecraft:zoglin": true, "minecraft:warden": true, "minecraft:breeze": true,
-	"minecraft:bogged": true, "minecraft:creaking": true, "minecraft:parched": true,
-	"minecraft:frostbite": true,
+	entityname.Zombie: true, entityname.Creeper: true, entityname.Skeleton: true,
+	entityname.Spider: true, entityname.ZombiePigman: true, "minecraft:slime": true,
+	entityname.Enderman: true, entityname.Silverfish: true, entityname.CaveSpider: true,
+	entityname.Ghast: true, entityname.MagmaCube: true, entityname.Blaze: true,
+	entityname.ZombieVillager: true, entityname.Witch: true, entityname.Stray: true,
+	entityname.Husk: true, entityname.WitherSkeleton: true, entityname.Guardian: true,
+	entityname.ElderGuardian: true, entityname.Wither: true, entityname.EnderDragon: true,
+	entityname.Shulker: true, entityname.Endermite: true, entityname.Vindicator: true,
+	entityname.Phantom: true, entityname.Ravager: true, entityname.EvocationIllager: true,
+	entityname.Vex: true, entityname.Drowned: true, entityname.Pillager: true,
+	entityname.ZombieVillagerV2: true, "minecraft:elder_guardian_ghost": true,
+	entityname.Zoglin: true, entityname.Warden: true, entityname.Breeze: true,
+	entityname.Bogged: true, entityname.Creaking: true, entityname.Parched: true,
+	entityname.Frostbite: true,
 }
 
 // MonsterType reports the types BDS counts as monsters (its Monster actor type), the ones a
@@ -82,7 +81,7 @@ func imitation(typ string) (int, bool) {
 }
 
 // isParrot reports that the mob is a parrot, which has the Parrot class's rules.
-func (m *Mob) isParrot() bool { return m.typ == typeParrot }
+func (m *Mob) isParrot() bool { return m.typ == entityname.Parrot }
 
 // parrotAmbient is the parrot's ambient sound: none while silent, else a nearby monster
 // imitated now and then, else its ambient sound, which is now and then a random imitation.

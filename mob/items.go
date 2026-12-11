@@ -3,6 +3,9 @@ package mob
 import (
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/helix/world"
+
+	"github.com/helix-bedrock/helix-data/entityname"
+	"github.com/helix-bedrock/helix-data/itemname"
 )
 
 // Mob items: the item components (minecraft:shareables, minecraft:inventory,
@@ -127,7 +130,7 @@ func (m *Mob) setEquip(slot int, it behavior.Item) {
 		it = behavior.Item{}
 	}
 	m.equip[slot] = it
-	if slot == EquipMainhand && it.Name != itemCrossbow {
+	if slot == EquipMainhand && it.Name != itemname.Crossbow {
 		m.charged = false
 	}
 	m.do(op{kind: opSetSlot, n: int32(slot), item: it})
@@ -302,7 +305,7 @@ const (
 
 // zombieClass reports the actor types of BDS's zombie class (and those built on it).
 func zombieClass(typ string) bool {
-	return typ != "minecraft:iron_golem" && fireChasers[typ]
+	return typ != entityname.IronGolem && fireChasers[typ]
 }
 
 // ZombieAux is the aux value actor data (36) of the zombie class, as BDS's zombie class sets
@@ -313,11 +316,11 @@ func ZombieAux(typ string) (int16, bool) {
 		return 0, false
 	}
 	switch typ {
-	case "minecraft:husk":
+	case entityname.Husk:
 		return 2, true
-	case "minecraft:drowned":
+	case entityname.Drowned:
 		return 4, true
-	case "minecraft:frostbite":
+	case entityname.Frostbite:
 		return 5, true
 	}
 	return 0, true

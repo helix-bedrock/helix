@@ -4,6 +4,8 @@ import (
 	"slices"
 
 	"github.com/helix-bedrock/entity/behavior"
+
+	"github.com/helix-bedrock/helix-data/blockname"
 )
 
 // What random_search_and_dig needs of a mob (behavior.GroundDigger): the sniffer walks to
@@ -13,8 +15,8 @@ import (
 // is two dirt block tags and five more blocks, which were not read; this is the dirt
 // family. The sniffer names its own blocks, so nothing vanilla uses it.
 var defaultDigBlocks = []string{
-	"minecraft:dirt", "minecraft:coarse_dirt", "minecraft:grass_block", "minecraft:podzol",
-	"minecraft:dirt_with_roots", "minecraft:moss_block", "minecraft:mud", "minecraft:muddy_mangrove_roots",
+	blockname.Dirt, blockname.CoarseDirt, blockname.GrassBlock, blockname.Podzol,
+	blockname.DirtWithRoots, blockname.MossBlock, blockname.Mud, blockname.MuddyMangroveRoots,
 }
 
 // ActorRotation implements behavior.GroundDigger: the mob's pitch and yaw.

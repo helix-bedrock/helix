@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/helix-bedrock/entity/path"
+	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/registry"
 	"github.com/helix-bedrock/world/cube"
 )
@@ -106,7 +107,7 @@ func stateOutline(name string, s map[string]any) (outline, bool) {
 	case "vine":
 		return vineOutline(int(stateNum(s, "vine_direction_bits"))), true
 	case "bamboo":
-		if s["bamboo_stalk_thickness"] == "thick" {
+		if s[statename.BambooStalkThickness] == "thick" {
 			return outline{0.5, 0, 0.5, 0.6875, 1, 0.6875}, true
 		}
 		return outline{0.5, 0, 0.5, 0.625, 1, 0.625}, true
@@ -175,7 +176,7 @@ func dripleafOutline(s map[string]any) outline {
 	if stateNum(s, "big_dripleaf_head") != 0 {
 		return outline{0, 0, 0, 1, 0.9375, 1}
 	}
-	switch s["minecraft:cardinal_direction"] {
+	switch s[statename.CardinalDirection] {
 	case "south":
 		return outline{0.3125, 0, 0.125, 0.6875, 1, 0.5}
 	case "west":

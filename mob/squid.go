@@ -8,6 +8,8 @@ import (
 	"github.com/helix-bedrock/entity/component"
 	"github.com/helix-bedrock/entity/move"
 	"github.com/helix-bedrock/entity/state"
+
+	"github.com/helix-bedrock/helix-data/entityname"
 )
 
 // The squid motion numbers.
@@ -20,12 +22,6 @@ const (
 	squidParticle = 3 // random floats the move particle draws after its chance
 )
 
-// The mob types BDS gives SquidFlagComponent.
-const (
-	typeSquid     = "minecraft:squid"
-	typeGlowSquid = "minecraft:glow_squid"
-)
-
 // The jump components that give a mob BDS's JumpControlComponent.
 const (
 	jumpStatic  = "minecraft:jump.static"
@@ -33,7 +29,7 @@ const (
 )
 
 // isSquid reports whether a mob type moves as a squid.
-func isSquid(typ string) bool { return typ == typeSquid || typ == typeGlowSquid }
+func isSquid(typ string) bool { return typ == entityname.Squid || typ == entityname.GlowSquid }
 
 // SwimDir implements behavior.Squid: the swim direction the squid goals set.
 func (m *Mob) SwimDir() behavior.Vec3 { return m.swimDir }

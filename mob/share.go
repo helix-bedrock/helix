@@ -4,6 +4,8 @@ import (
 	"math"
 
 	"github.com/helix-bedrock/entity/behavior"
+
+	"github.com/helix-bedrock/helix-data/entityname"
 )
 
 // share_items (villagers handing each other food) on Helix's mobs, matching BDS
@@ -33,7 +35,7 @@ const (
 func (m *Mob) dropPos() behavior.Vec3 {
 	up, ahead := float32(0), float32(0)
 	switch {
-	case m.typ == "minecraft:pufferfish" || m.typ == "minecraft:guardian" || m.typ == "minecraft:elder_guardian":
+	case m.typ == "minecraft:pufferfish" || m.typ == entityname.Guardian || m.typ == entityname.ElderGuardian:
 	case m.breath.base:
 		up = mobHeadUp * m.body.Height
 	default:

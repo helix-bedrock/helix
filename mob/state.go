@@ -13,6 +13,8 @@ import (
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/mcdb"
+
+	"github.com/helix-bedrock/helix-data/blockname"
 )
 
 // Mob state: the definition's state components (ageable, breedable, angry, healable,
@@ -223,7 +225,7 @@ func (s stateMob) InWaterOrRain() bool {
 
 // InPowderSnow reports powder snow at the mob's feet.
 func (s stateMob) InPowderSnow() bool {
-	return s.v.r != nil && s.rt.Blocks.reg.Name(s.v.block(blockOf(s.body.Pos), 0)) == "minecraft:powder_snow"
+	return s.v.r != nil && s.rt.Blocks.reg.Name(s.v.block(blockOf(s.body.Pos), 0)) == blockname.PowderSnow
 }
 
 // Breath is what is at the mob's eyes, against the breathable component's block lists.

@@ -8,6 +8,9 @@ import (
 	"github.com/helix-bedrock/entity/physics"
 	"github.com/helix-bedrock/helix-data/data"
 	"github.com/helix-bedrock/helix/registry"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // Blocks is what the entity library knows about every block state, built once from the
@@ -73,7 +76,7 @@ func NewBlocks(reg *registry.Blocks) *Blocks {
 			b.rules[id] = readPathRule(kind, reg.Name(uint32(id)), reg.States(uint32(id))) //nolint:gosec // n is a state count
 		}
 	}
-	b.wall, _ = reg.Block("minecraft:barrier")
+	b.wall, _ = reg.Block(blockname.Barrier)
 	return b
 }
 
@@ -215,15 +218,15 @@ func armsOf(s map[string]any) uint8 {
 
 // armStates are the connection states in the order of the pathfinder's Arm bits.
 var armStates = [...]string{
-	"minecraft:connection_north", "minecraft:connection_east",
-	"minecraft:connection_south", "minecraft:connection_west",
+	statename.ConnectionNorth, statename.ConnectionEast,
+	statename.ConnectionSouth, statename.ConnectionWest,
 }
 
 // visualTop is how high the block looks inside its cell: water by its depth, otherwise the
 // top of its collision, or a whole block.
 func visualTop(name string, s map[string]any, top float32) float32 {
 	if name == "water" || name == "flowing_water" || name == "lava" || name == "flowing_lava" {
-		depth, _ := s["liquid_depth"].(int32)
+		depth, _ := s[statename.LiquidDepth].(int32)
 		if depth >= 8 {
 			depth = 0
 		}

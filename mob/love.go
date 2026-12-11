@@ -3,6 +3,10 @@ package mob
 import (
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/state"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+
+	"github.com/helix-bedrock/helix-data/itemname"
 )
 
 // The villager breeding food (BDS 1.26.60 finds the slot, eats it): a
@@ -10,13 +14,12 @@ import (
 // more. The three crop items are read as BDS item globals that are not named in the db;
 // they are taken as carrot, potato and beetroot.
 const (
-	itemBread  = "minecraft:bread"
 	breadBreed = 3
 	cropBreed  = 12
 )
 
 // breedCrops are the items of which cropBreed make a villager ready to breed.
-var breedCrops = [...]string{"minecraft:carrot", "minecraft:potato", "minecraft:beetroot"}
+var breedCrops = [...]string{itemname.Carrot, itemname.Potato, blockname.Beetroot}
 
 // love is the Villager's love state: its partner (set with the in-love flag by),
 // whether it started the pairing and its willing flag.
@@ -112,7 +115,7 @@ func (m *Mob) breedFoodSlot() int {
 		if it.Empty() {
 			continue
 		}
-		if it.Name == itemBread && it.Count >= breadBreed || isBreedCrop(it.Name) && it.Count >= cropBreed {
+		if it.Name == itemname.Bread && it.Count >= breadBreed || isBreedCrop(it.Name) && it.Count >= cropBreed {
 			return i
 		}
 	}
@@ -127,7 +130,7 @@ func (m *Mob) useBreedFood() {
 	}
 	it := &m.inv.slots[i]
 	switch {
-	case it.Name == itemBread:
+	case it.Name == itemname.Bread:
 		it.Count -= breadBreed
 	case isBreedCrop(it.Name):
 		it.Count -= cropBreed

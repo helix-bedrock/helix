@@ -1,6 +1,10 @@
 package mob
 
-import "github.com/helix-bedrock/entity/behavior"
+import (
+	"github.com/helix-bedrock/entity/behavior"
+
+	"github.com/helix-bedrock/helix-data/entityname"
+)
 
 // The enderman: BDS 1.26.60 writes it as its own class (EnderMan). On top of its
 // components:
@@ -18,7 +22,6 @@ import "github.com/helix-bedrock/entity/behavior"
 // The random teleports are minecraft:teleport's (as in BDS),
 // so a riding enderman, which has no teleport component, stays.
 const (
-	endermanType       = "minecraft:enderman"
 	damageDrowning     = 9
 	endermanWaterHurt  = 1
 	endermanHurtChance = 10
@@ -26,7 +29,7 @@ const (
 
 // endermanTick is the enderman's newServerAiStep. Runs: think.
 func (m *Mob) endermanTick() {
-	if m.typ != endermanType {
+	if m.typ != entityname.Enderman {
 		return
 	}
 	if m.aggroedByPlayer {
@@ -46,7 +49,7 @@ func (m *Mob) endermanTick() {
 // endermanHurt matches BDS before the damage: a player's hit marks it, and 9 times in
 // 10 a hit it would live through teleports it. Runs: whoever hurts the mob.
 func (m *Mob) endermanHurt(amount float32, attacker behavior.Actor) {
-	if m.typ != endermanType {
+	if m.typ != entityname.Enderman {
 		return
 	}
 	if attacker != nil && attacker.IsPlayer() {
@@ -63,7 +66,7 @@ func (m *Mob) endermanHurt(amount float32, attacker behavior.Actor) {
 // endermanHurtEffects matches BDS after damage was dealt: it teleports when it
 // lived through the hit. Runs: whoever hurts the mob.
 func (m *Mob) endermanHurtEffects(dealt float32) {
-	if m.typ == endermanType && dealt > 0 && float32(m.Health()) > dealt {
+	if m.typ == entityname.Enderman && dealt > 0 && float32(m.Health()) > dealt {
 		m.randomTeleport()
 	}
 }

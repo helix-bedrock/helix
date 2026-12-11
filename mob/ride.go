@@ -10,6 +10,8 @@ import (
 	"github.com/helix-bedrock/entity/path"
 	"github.com/helix-bedrock/entity/state"
 	"github.com/helix-bedrock/helix/ride"
+
+	"github.com/helix-bedrock/helix-data/entityname"
 )
 
 // Riding, as BDS 1.26.60. A mob with minecraft:rideable is a vehicle: Helix's ride package
@@ -105,12 +107,12 @@ func (m *Mob) RideBody() ride.Body {
 const adultSeatOffset = -0.5
 
 var adultLowSeat = map[string]bool{
-	"minecraft:zombie": true, "minecraft:husk": true, "minecraft:drowned": true, "minecraft:frostbite": true,
-	"minecraft:zombie_villager": true, "minecraft:zombie_villager_v2": true, "minecraft:zombie_pigman": true,
-	"minecraft:skeleton": true, "minecraft:stray": true, "minecraft:wither_skeleton": true,
-	"minecraft:bogged": true, "minecraft:parched": true,
-	"minecraft:piglin": true, "minecraft:piglin_brute": true,
-	"minecraft:pillager": true, "minecraft:vindicator": true, "minecraft:evocation_illager": true,
+	entityname.Zombie: true, entityname.Husk: true, entityname.Drowned: true, entityname.Frostbite: true,
+	entityname.ZombieVillager: true, entityname.ZombieVillagerV2: true, entityname.ZombiePigman: true,
+	entityname.Skeleton: true, entityname.Stray: true, entityname.WitherSkeleton: true,
+	entityname.Bogged: true, entityname.Parched: true,
+	entityname.Piglin: true, entityname.PiglinBrute: true,
+	entityname.Pillager: true, entityname.Vindicator: true, entityname.EvocationIllager: true,
 }
 
 // Riders implements behavior.Actor.

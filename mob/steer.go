@@ -5,6 +5,7 @@ import (
 
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/state"
+	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // Steering a ridden mob with an item, as BDS 1.26.60: controlled_by_player (entity's goal)
@@ -18,12 +19,6 @@ var _ behavior.PlayerControlled = (*Mob)(nil)
 // rideAirFriction is the friction controlled_by_player takes for an air block (BDS 1.26.60
 // qword).
 const rideAirFriction = 0.6
-
-// The stairs states WalkThrough reads.
-const (
-	stateStairsDirection = "weirdo_direction"
-	stateUpsideDown      = "upside_down_bit"
-)
 
 // The facings BDS 1.26.60 compares: the side of the stairs the mob is on, and a
 // stairs' facing, 5 minus its weirdo_direction.
@@ -98,8 +93,8 @@ func (m *Mob) MoveRelativeSpeed() float32 { return m.body.RelativeSpeed(physWorl
 // without jumping.
 func (m *Mob) WalkThrough(p behavior.Pos) bool {
 	st := m.rt.Blocks.reg.States(m.v.block(p, 0))
-	dir, ok := st[stateStairsDirection].(int32)
-	if !ok || stateSet(st[stateUpsideDown]) || dir < 0 || dir >= stairsDirections {
+	dir, ok := st[statename.WeirdoDirection].(int32)
+	if !ok || stateSet(st[statename.UpsideDownBit]) || dir < 0 || dir >= stairsDirections {
 		return false
 	}
 	dx := m.body.Pos.X - (float32(p.X) + 0.5)

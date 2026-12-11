@@ -28,6 +28,9 @@ import (
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
+
+	"github.com/helix-bedrock/helix-data/entityname"
+	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // BDS's actor flag numbers the runtime sets itself.
@@ -521,7 +524,7 @@ func (rt *Runtime) NewWithEvent(typ string, uniqueID int64, runtimeID uint64, po
 	m.rnd = NewRandom(uint64(uniqueID)) //nolint:gosec // the bits of the ID seed the random
 	m.v = view{blocks: rt.Blocks, env: rt.Env, rnd: m.rnd, m: m}
 	m.navigate.m = m
-	m.body = physics.Body{Pos: pos, PrevPos: pos, Yaw: yaw, SwimSpeed: 1, MaxAutoStep: defaultMaxAutoStep, AirSpeed: defaultAirSpeed, HasPhysics: true, Vex: typ == typeVex, JumpBoost: -1, Levitation: -1, WingFlapDrag: typ == "minecraft:chicken" || typ == "minecraft:parrot"}
+	m.body = physics.Body{Pos: pos, PrevPos: pos, Yaw: yaw, SwimSpeed: 1, MaxAutoStep: defaultMaxAutoStep, AirSpeed: defaultAirSpeed, HasPhysics: true, Vex: typ == entityname.Vex, JumpBoost: -1, Levitation: -1, WingFlapDrag: typ == "minecraft:chicken" || typ == entityname.Parrot}
 	m.flags.Set(FlagHasGravity, true)
 	m.flags.Set(FlagCollision, true)
 	m.flags.Set(FlagBreathing, true)
@@ -848,7 +851,7 @@ func (m *Mob) readNavigation(order []string, prev, comps definition.Group) {
 // readMovement reads the mob's movement component; none leaves it unable to move.
 func (m *Mob) readMovement(order []string, comps definition.Group) {
 	mv, ok, err := component.ReadMovement(order, comps)
-	if !ok && m.typ == typeDolphin {
+	if !ok && m.typ == entityname.Dolphin {
 		// BDS's dolphin has its control from its class: its definition names none.
 		mv, ok = component.Movement{Name: movementDolphin, MaxTurn: defaultMaxTurn}, true
 	}
@@ -1168,14 +1171,8 @@ func (m *Mob) ridingBoat() bool {
 		return false
 	}
 	t := a.Type()
-	return t == nameBoat || t == nameChestBoat
+	return t == entityname.Boat || t == entityname.ChestBoat
 }
-
-// The boats, whose riders are never in water.
-const (
-	nameBoat      = "minecraft:boat"
-	nameChestBoat = "minecraft:chest_boat"
-)
 
 // headInWater matches BDS 1.26.60 with water: the block at
 // the mob's eyes is water whose surface, by BDS's liquid height, is above them.
@@ -1186,7 +1183,7 @@ func (m *Mob) headInWater() bool {
 	if m.v.blocks.Path(b).Material != path.MaterialWater {
 		return false
 	}
-	depth, _ := m.v.blocks.reg.States(b)["liquid_depth"].(int32)
+	depth, _ := m.v.blocks.reg.States(b)[statename.LiquidDepth].(int32)
 	if depth >= liquidFalling {
 		depth = 0
 	}
@@ -1310,6 +1307,6 @@ func (m *Mob) RunEvent(name string) { m.inst.Execute(name, m.tester(nil)) }
 
 // skeletonVariants are the variants BDS's skeleton class sets for each kind.
 var skeletonVariants = map[string]int32{
-	"minecraft:skeleton": 0, "minecraft:wither_skeleton": 1, "minecraft:stray": 2,
-	"minecraft:bogged": 3, "minecraft:parched": 4,
+	entityname.Skeleton: 0, entityname.WitherSkeleton: 1, entityname.Stray: 2,
+	entityname.Bogged: 3, entityname.Parched: 4,
 }

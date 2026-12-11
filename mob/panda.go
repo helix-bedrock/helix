@@ -4,15 +4,14 @@ import (
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/nav"
 	"github.com/helix-bedrock/helix/world"
+
+	"github.com/helix-bedrock/helix-data/entityname"
 )
 
 // The panda's roll (behavior.Roller), sneeze (behavior.Sneezer) and the item parts of
 // snacking (behavior.Snacker). BDS 1.26.60's Panda
 // constructor is the only one that adds RollCounterComponent; the panda's tick
 // counts it up while it rolls (actor flag 67) and resets it otherwise.
-
-// typePanda is the type that has a roll counter.
-const typePanda = "minecraft:panda"
 
 // The panda's synched sit and lie amounts: how far into sitting down (or lying down) the
 // client draws it, 0 to 1, and last tick's value.
@@ -33,7 +32,7 @@ const (
 // rollTick is the panda's own tick, matching BDS: it moves the sitting transition along,
 // moves the lie amount and keeps the roll counter.
 func (m *Mob) rollTick() {
-	if m.typ != typePanda {
+	if m.typ != entityname.Panda {
 		return
 	}
 	m.sitTick()
@@ -101,7 +100,7 @@ func (m *Mob) floatData(key int) float32 {
 }
 
 // RollCounter implements behavior.Roller.
-func (m *Mob) RollCounter() (int32, bool) { return m.rollCount, m.typ == typePanda }
+func (m *Mob) RollCounter() (int32, bool) { return m.rollCount, m.typ == entityname.Panda }
 
 // WalkDirectly implements behavior.Roller: the walker's straight line test with the loose
 // block checks.

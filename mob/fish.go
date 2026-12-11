@@ -3,6 +3,8 @@ package mob
 import (
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/path"
+
+	"github.com/helix-bedrock/helix-data/entityname"
 )
 
 // The numbers of a water animal out of water.
@@ -21,9 +23,9 @@ const (
 // mobs BDS does not count as water animals (squids and guardians among them).
 func flopOf(typ string) (up, side float32, ok bool) {
 	switch typ {
-	case "minecraft:cod", "minecraft:salmon", "minecraft:tropicalfish", "minecraft:pufferfish", typeDolphin:
+	case "minecraft:cod", "minecraft:salmon", entityname.Tropicalfish, "minecraft:pufferfish", entityname.Dolphin:
 		return flopUp, flopSide, true
-	case "minecraft:tadpole":
+	case entityname.Tadpole:
 		return tadpoleUp, tadpoleSide, true
 	}
 	return 0, 0, false

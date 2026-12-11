@@ -1,6 +1,10 @@
 package mob
 
-import "github.com/helix-bedrock/entity/behavior"
+import (
+	"github.com/helix-bedrock/entity/behavior"
+
+	"github.com/helix-bedrock/helix-data/entityname"
+)
 
 // A wolf shaking off water, as BDS 1.26.60's Wolf. Its normal tick marks it wet
 // while it is in water or rain, and a shake that is running stops there (ActorEvent 79). Its
@@ -10,7 +14,6 @@ import "github.com/helix-bedrock/entity/behavior"
 // tick; its first tick sends the entity_act game event at the wolf's body, and once it was
 // 2 the wolf is dry again.
 const (
-	wolfType            = "minecraft:wolf"
 	eventShakeWetness   = 8
 	eventShakeStop      = 79
 	gameEventEntityAct  = "entity_act"
@@ -29,7 +32,7 @@ type wolfShake struct {
 // wolfTick runs the wolf's shake: its normal tick part, then its newServerAiStep part.
 // Runs: think.
 func (m *Mob) wolfTick() {
-	if m.typ != wolfType || m.Dead() {
+	if m.typ != entityname.Wolf || m.Dead() {
 		return
 	}
 	s := &m.wolf
@@ -74,7 +77,7 @@ func (m *Mob) wolfStartShake(wetNow bool) {
 // entity with the same owner (another of its owner's pets) forgets who hurt it, so it does
 // not turn on it.
 func (m *Mob) wolfHurt(attacker behavior.Actor, dealt float32) {
-	if m.typ != wolfType || attacker == nil {
+	if m.typ != entityname.Wolf || attacker == nil {
 		return
 	}
 	tamed := m.Flag(behavior.FlagTamed)

@@ -4,6 +4,11 @@ import (
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/state"
 	"github.com/helix-bedrock/protocol"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+
+	"github.com/helix-bedrock/helix-data/entityname"
+	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // The shulker: BDS 1.26.60 writes it as its own class. On top of its components:
@@ -30,7 +35,6 @@ import (
 //     other shulker after the first) leaves a new shulker of its colour where it was;
 //   - it cannot spawn in a block another shulker is in.
 const (
-	shulkerType = "minecraft:shulker"
 	// shulkerBulletType is the projectile that makes an open shulker teleport and copy.
 
 	// dataAttachFace, dataAttached and dataAttachPos are the face, the attached flag and the
@@ -62,11 +66,6 @@ const (
 	causeFire       = 6
 	causeLava       = 8
 
-	// The blocks the shulker treats apart.
-	blockMovingBlock  = "minecraft:moving_block"
-	blockPiston       = "minecraft:piston"
-	blockPistonArm    = "minecraft:piston_arm_collision"
-	stateFacing       = "facing_direction"
 	faceDown, faceTop = 0, 1
 )
 
@@ -92,7 +91,7 @@ func subPos(a, b behavior.Pos) behavior.Pos {
 }
 
 // IsShulker reports a shulker.
-func (m *Mob) IsShulker() bool { return m.typ == shulkerType }
+func (m *Mob) IsShulker() bool { return m.typ == entityname.Shulker }
 
 // shulkerSend writes the four actor data values a shulker always has.
 func (m *Mob) shulkerSend() {
@@ -138,7 +137,7 @@ func (m *Mob) closeShulker() {
 // ShulkerArmor is the armour BDS gives a shulker in place of what it wears: 20 closed, 0
 // open; ok is false for any other mob.
 func (m *Mob) ShulkerArmor() (armor float32, ok bool) {
-	if m.typ != shulkerType {
+	if m.typ != entityname.Shulker {
 		return 0, false
 	}
 	if m.ShulkerOpen() {
@@ -162,10 +161,10 @@ func (m *Mob) shulkerSolid(p behavior.Pos) bool {
 // moving block, or a solid blocking one (a piston below does not hold one).
 func (m *Mob) shulkerCanStick(p behavior.Pos, face uint8) bool {
 	name := m.shulkerBlockName(p)
-	if name == blockMovingBlock {
+	if name == blockname.MovingBlock {
 		return true
 	}
-	return m.shulkerSolid(p) && (face != faceDown || name != blockPiston)
+	return m.shulkerSolid(p) && (face != faceDown || name != blockname.Piston)
 }
 
 // shulkerAt reports another shulker standing in block p.
@@ -180,7 +179,7 @@ func (m *Mob) shulkerAt(p behavior.Pos) bool {
 	m.pushNear = m.rt.Env.Entities(m.v.r, m.pushNear[:0], m.id, b)
 	defer clear(m.pushNear)
 	for _, e := range m.pushNear {
-		if e.Type() == shulkerType && blockOf(e.Pos()) == p {
+		if e.Type() == entityname.Shulker && blockOf(e.Pos()) == p {
 			return true
 		}
 	}
@@ -209,7 +208,7 @@ func (m *Mob) shulkerFindFace(p behavior.Pos) bool {
 
 // shulkerTick is the shulker's own tick, before it moves. Runs: move.
 func (m *Mob) shulkerTick() {
-	if m.typ != shulkerType || m.v.r == nil {
+	if m.typ != entityname.Shulker || m.v.r == nil {
 		return
 	}
 	s := &m.shulker
@@ -254,7 +253,7 @@ func (m *Mob) shulkerTick() {
 // shulkerMoved makes the block the shulker moved into its own and closes its shell. Runs:
 // move, after the body moved.
 func (m *Mob) shulkerMoved() {
-	if m.typ != shulkerType {
+	if m.typ != entityname.Shulker {
 		return
 	}
 	p := blockOf(behavior.Vec3{X: m.body.Pos.X, Y: m.body.Pos.Y + 0.5, Z: m.body.Pos.Z})
@@ -305,7 +304,7 @@ func (m *Mob) shulkerTeleportTo(p behavior.Pos) bool {
 // projectiles do nothing to it closed, and a hit inside a piston or its arm moves it out;
 // each of these stops the damage. Runs: whoever hurts the mob.
 func (m *Mob) shulkerHurt(cause int) (stop bool) {
-	if m.typ != shulkerType || m.v.r == nil {
+	if m.typ != entityname.Shulker || m.v.r == nil {
 		return false
 	}
 	switch {
@@ -319,10 +318,10 @@ func (m *Mob) shulkerHurt(cause int) (stop bool) {
 		return false
 	}
 	id := m.v.block(m.shulker.pos, 0)
-	if name := m.rt.Blocks.reg.Name(id); name != blockPiston && name != blockPistonArm {
+	if name := m.rt.Blocks.reg.Name(id); name != blockname.Piston && name != blockname.PistonArmCollision {
 		return false
 	}
-	facing, _ := m.rt.Blocks.reg.States(id)[stateFacing].(int32)
+	facing, _ := m.rt.Blocks.reg.States(id)[statename.FacingDirection].(int32)
 	if facing < 0 || int(facing) >= len(shulkerFaces) {
 		return false
 	}
@@ -333,7 +332,7 @@ func (m *Mob) shulkerHurt(cause int) (stop bool) {
 // shulkerHurtEffects matches BDS after the damage was dealt: under half its health, a hit
 // teleports it 1 time in 4. Runs: whoever hurts the mob.
 func (m *Mob) shulkerHurtEffects() {
-	if m.typ != shulkerType || m.stateEnv.World == nil {
+	if m.typ != entityname.Shulker || m.stateEnv.World == nil {
 		return
 	}
 	health, most := float64(int32(m.health)), float64(int32(m.maxHealth))
@@ -346,7 +345,7 @@ func (m *Mob) shulkerHurtEffects() {
 // teleports and may leave a copy of itself, of its colour, where it was. Runs: the bullet's
 // tick, owner of the region.
 func (m *Mob) ShulkerBulletHit() {
-	if m.typ != shulkerType || m.Dead() || !m.ShulkerOpen() || m.stateEnv.World == nil || m.v.r == nil {
+	if m.typ != entityname.Shulker || m.Dead() || !m.ShulkerOpen() || m.stateEnv.World == nil || m.v.r == nil {
 		return
 	}
 	box := m.body.Box
@@ -365,7 +364,7 @@ func (m *Mob) ShulkerBulletHit() {
 	})
 	n := 0
 	for _, e := range near {
-		if e.Type() == shulkerType {
+		if e.Type() == entityname.Shulker {
 			n++
 		}
 	}
@@ -381,7 +380,7 @@ func (m *Mob) shulkerCopy() {
 	if !ok {
 		return
 	}
-	if c := h.SpawnEntity(m, shulkerType, "", spawnSpawned); c != nil {
+	if c := h.SpawnEntity(m, entityname.Shulker, "", spawnSpawned); c != nil {
 		c.RestoreIntData(state.DataVariant, m.Variant())
 	}
 }
@@ -389,7 +388,7 @@ func (m *Mob) shulkerCopy() {
 // ShulkerSave is what a shulker keeps in its save: its face, its block (when it has one)
 // and its peek; ok is false for any other mob.
 func (m *Mob) ShulkerSave() (face uint8, pos behavior.Pos, attached bool, peek int32, ok bool) {
-	if m.typ != shulkerType {
+	if m.typ != entityname.Shulker {
 		return 0, behavior.Pos{}, false, 0, false
 	}
 	peek, _ = m.lookupInt(state.DataPeek)

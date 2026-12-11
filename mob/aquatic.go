@@ -1,6 +1,9 @@
 package mob
 
-import "github.com/helix-bedrock/entity/behavior"
+import (
+	"github.com/helix-bedrock/entity/behavior"
+	"github.com/helix-bedrock/helix-data/entityname"
+)
 
 // The mob's side of aquatic_charge_attack (behavior.AquaticCharger).
 
@@ -21,7 +24,7 @@ func (m *Mob) InBoat(a behavior.Actor) bool {
 		return false
 	}
 	t := b.Type()
-	return t == nameBoat || t == nameChestBoat
+	return t == entityname.Boat || t == entityname.ChestBoat
 }
 
 // WasInWater implements behavior.AquaticCharger: a is in water.

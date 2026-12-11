@@ -7,6 +7,8 @@ import (
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/path"
 	"github.com/helix-bedrock/entity/physics"
+	"github.com/helix-bedrock/helix-data/entityname"
+	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
@@ -207,7 +209,7 @@ func (v *view) door(p path.Pos) (facing int32, open, hinge bool) {
 	s := v.blocks.reg.States(v.block(lower, 0))
 	if d, ok := s["direction"].(int32); ok {
 		facing = d
-	} else if d, ok := s["minecraft:cardinal_direction"].(string); ok {
+	} else if d, ok := s[statename.CardinalDirection].(string); ok {
 		facing = cardinalIndex(d)
 	}
 	return facing, stateTrue(s, "open_bit"), stateTrue(v.blocks.reg.States(v.block(upper, 0)), "door_hinge_bit")
@@ -309,7 +311,7 @@ func (w physWorld) shulkerBoxes(dst []path.Box, b path.Box) []path.Box {
 	}
 	var buf [8]behavior.Actor
 	for _, e := range w.env.Entities(w.r, buf[:0], w.m.id, b) {
-		if e.Type() == shulkerType {
+		if e.Type() == entityname.Shulker {
 			if bx := e.Box(); overlap(bx, b) {
 				dst = append(dst, bx)
 			}

@@ -11,6 +11,8 @@ import (
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/mcdb"
+
+	"github.com/helix-bedrock/helix-data/itemname"
 )
 
 // Breeding, growing up and leashes: the entity library's breedable, ageable and leashable
@@ -300,19 +302,19 @@ var dyeColors = [...]string{"white", "orange", "magenta", "light_blue", "yellow"
 // oldItemNames are the old item names vanilla's entity files still use, by their current
 // names (BDS's item aliases).
 var oldItemNames = map[string]string{
-	"muttonraw":      "minecraft:mutton",
-	"muttoncooked":   "minecraft:cooked_mutton",
-	"appleenchanted": "minecraft:enchanted_golden_apple",
+	"muttonraw":      itemname.Mutton,
+	"muttoncooked":   itemname.CookedMutton,
+	"appleenchanted": itemname.EnchantedGoldenApple,
 	"fish":           "minecraft:cod",
-	"clownfish":      "minecraft:tropical_fish",
-	"cooked_fish":    "minecraft:cooked_cod",
+	"clownfish":      itemname.TropicalFish,
+	"cooked_fish":    itemname.CookedCod,
 	// The horse armour, by BDS 1.26.60's item alias table.
-	"horsearmorleather":  "minecraft:leather_horse_armor",
-	"horsearmoriron":     "minecraft:iron_horse_armor",
-	"horsearmorgold":     "minecraft:golden_horse_armor",
-	"horsearmordiamond":  "minecraft:diamond_horse_armor",
-	"turtle_shell_piece": "minecraft:turtle_scute",
-	"carrotonastick":     "minecraft:carrot_on_a_stick",
+	"horsearmorleather":  itemname.LeatherHorseArmor,
+	"horsearmoriron":     itemname.IronHorseArmor,
+	"horsearmorgold":     itemname.GoldenHorseArmor,
+	"horsearmordiamond":  itemname.DiamondHorseArmor,
+	"turtle_shell_piece": itemname.TurtleScute,
+	"carrotonastick":     itemname.CarrotOnAStick,
 }
 
 // --- leashes ---

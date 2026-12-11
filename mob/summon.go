@@ -6,11 +6,11 @@ import (
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/definition"
 	"github.com/helix-bedrock/protocol"
+
+	"github.com/helix-bedrock/helix-data/entityname"
 )
 
 // The evoker's spells (summon_entity) and the vexes they bring, matching BDS 1.26.60.
-
-const typeVex = "minecraft:vex"
 
 // SummonHooks is what an engine that runs summon_entity implements on its Hooks: the mob
 // summoned an entity. It runs in the mob's Apply.
@@ -26,7 +26,7 @@ var (
 
 // addVexGoals gives a vex's definition the goals BDS adds in code; the definition's own win.
 func addVexGoals(typ string, def *definition.Definition) {
-	if typ != typeVex || def.Components == nil {
+	if typ != entityname.Vex || def.Components == nil {
 		return
 	}
 	for name, raw := range map[string]string{

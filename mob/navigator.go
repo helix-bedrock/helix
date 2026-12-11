@@ -5,6 +5,10 @@ import (
 	"github.com/helix-bedrock/entity/nav"
 	"github.com/helix-bedrock/entity/path"
 	"github.com/helix-bedrock/entity/physics"
+
+	"github.com/helix-bedrock/helix-data/entityname"
+
+	"github.com/helix-bedrock/helix-data/itemname"
 )
 
 // navigator is the goals' Navigator over the mob's navigation component.
@@ -32,7 +36,7 @@ func (p pathfinder) settings() *path.Settings {
 		DoorOpener: m.flags.Has(behavior.FlagDoorOpener), DoorBreaker: m.flags.Has(behavior.FlagDoorBreaker),
 		// BDS's lava walker test is the actor's fire immunity.
 		LavaWalker:             m.flags.Has(behavior.FlagFireImmune),
-		SpecialStartNeighbours: m.typ == typeBee || m.typ == typeAllay,
+		SpecialStartNeighbours: m.typ == entityname.Bee || m.typ == entityname.Allay,
 		Path:                   m.prefPath,
 		BreakBlocks:            m.breakable != nil, Breakable: m.breakable,
 		Avoid: m.avoid,
@@ -40,11 +44,9 @@ func (p pathfinder) settings() *path.Settings {
 		LavaComponent: m.onHotBlock,
 		// BDS binds the climb check to either powder snow component; the equipment one is
 		// what leather boots give.
-		ClimbPowderSnow: m.states != nil && m.states.CanStandOnPowderSnow || m.Equipment(EquipFeet).Name == leatherBoots,
+		ClimbPowderSnow: m.states != nil && m.states.CanStandOnPowderSnow || m.Equipment(EquipFeet).Name == itemname.LeatherBoots,
 	}
 }
-
-const leatherBoots = "minecraft:leather_boots"
 
 // homeRestriction matches BDS: a mob whose home restricts all movement keeps its search
 // within the radius around the home when the target is farther from the home's centre
@@ -68,12 +70,6 @@ func (m *Mob) homeRestriction(s *path.Settings, target path.Vec3) {
 	}
 	s.Restricted, s.Home, s.Radius2 = true, home, float32(cfg.RestrictionRadius*cfg.RestrictionRadius)
 }
-
-// The two actor types BDS's pathfinder starts with six neighbours for.
-const (
-	typeBee   = "minecraft:bee"
-	typeAllay = "minecraft:allay"
-)
 
 // readPathSettings builds the pathfinder's preferred_path and break_blocks from the mob's
 // state components, once per rebuild so searches allocate nothing for them.

@@ -9,6 +9,7 @@ import (
 
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/definition"
+	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/world/cube"
 )
 
@@ -109,7 +110,7 @@ func (t tester) more(test *definition.Test, a behavior.Actor, m *Mob, s *Snapsho
 		} else if p != nil {
 			hand = p.Equipment("hand", nil)
 		}
-		ranged := slices.ContainsFunc(hand, func(n string) bool { return n == itemBow || n == itemCrossbow })
+		ranged := slices.ContainsFunc(hand, func(n string) bool { return n == itemname.Bow || n == itemname.Crossbow })
 		return definition.CompareBool(op, ranged, rawBool(test.Value)), true
 	case "is_owner":
 		// The subject owns the mob running the filter.

@@ -6,7 +6,6 @@ import (
 )
 
 const (
-	typeDolphin        = "minecraft:dolphin"
 	movementDolphin    = "minecraft:movement.dolphin"
 	movementAmphibious = "minecraft:movement.amphibious"
 	// defaultMaxTurn is max_turn of a control that no definition sets.

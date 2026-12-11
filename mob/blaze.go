@@ -1,7 +1,6 @@
 package mob
 
-// typeBlaze is the blaze's identifier.
-const typeBlaze = "minecraft:blaze"
+import "github.com/helix-bedrock/helix-data/entityname"
 
 // The blaze's own step before it moves, as BDS's blaze has: it hovers towards a height
 // above or below its target's head that it picks anew every 100 ticks, and falls slowly
@@ -23,7 +22,7 @@ const (
 
 // blazePreTravel sets a blaze's vertical speed for this tick. Runs before the body moves.
 func (m *Mob) blazePreTravel() {
-	if m.typ != typeBlaze || m.Dead() {
+	if m.typ != entityname.Blaze || m.Dead() {
 		return
 	}
 	if m.blazeTicks--; m.blazeTicks <= 0 {

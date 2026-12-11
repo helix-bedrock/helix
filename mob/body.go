@@ -6,22 +6,17 @@ import (
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/path"
 	"github.com/helix-bedrock/entity/physics"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+
+	"github.com/helix-bedrock/helix-data/entityname"
+	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // The mob's body components, around its physics tick, as BDS 1.26.60's movement systems:
 // the physics-style components copied into the body (entity's Set.ApplyBody), buoyant
 // floating (Set.BeforeMove), block_climber's flags and the block slowdown of cobwebs,
 // sweet berry bushes and powder snow.
-
-// The blocks that slow a mob inside them.
-const (
-	nameWeb        = "minecraft:web"
-	nameBerryBush  = "minecraft:sweet_berry_bush"
-	namePowderSnow = "minecraft:powder_snow"
-	nameScaffold   = "minecraft:scaffolding"
-	nameWither     = "minecraft:wither"
-	nameMagmaCube  = "minecraft:magma_cube"
-)
 
 // effectWeaving is BDS's Weaving effect: a weaving mob is slowed less by cobwebs.
 const effectWeaving = 33
@@ -45,7 +40,7 @@ var (
 // when the mob has no variable_max_auto_step.
 func (m *Mob) applyBody() {
 	b := &m.body
-	b.LavaSlime = m.typ == nameMagmaCube
+	b.LavaSlime = m.typ == entityname.MagmaCube
 	if m.states == nil {
 		return
 	}
@@ -81,7 +76,7 @@ func (l liquids) LiquidHeight(p behavior.Pos) float32 {
 	default:
 		return float32(p.Y) - 1
 	}
-	depth, _ := l.v.blocks.reg.States(b)["liquid_depth"].(int32)
+	depth, _ := l.v.blocks.reg.States(b)[statename.LiquidDepth].(int32)
 	if depth >= liquidFalling {
 		depth = 0
 	}
@@ -99,10 +94,10 @@ func (m *Mob) blockClimb() {
 	}
 	box := m.body.Box
 	feet := floor32(box.Min.Y)
-	in := m.layerHas(box, feet, nameScaffold)
-	over := m.layerHas(box, feet-1, nameScaffold)
-	ascend := m.body.PowderSnowWalker && m.layerHas(box, feet, namePowderSnow)
-	descend := m.body.PowderSnowWalker && m.layerHas(box, feet-1, namePowderSnow)
+	in := m.layerHas(box, feet, blockname.Scaffolding)
+	over := m.layerHas(box, feet-1, blockname.Scaffolding)
+	ascend := m.body.PowderSnowWalker && m.layerHas(box, feet, blockname.PowderSnow)
+	descend := m.body.PowderSnowWalker && m.layerHas(box, feet-1, blockname.PowderSnow)
 	m.SetFlag(physics.FlagInScaffolding, in)
 	m.SetFlag(physics.FlagOverScaffolding, over)
 	m.SetFlag(physics.FlagInAscendingBlock, ascend)
@@ -141,13 +136,13 @@ func (m *Mob) blockSlowdown() {
 	box.Min = path.Vec3{X: box.Min.X + insideShrink, Y: box.Min.Y + insideShrink, Z: box.Min.Z + insideShrink}
 	box.Max = path.Vec3{X: box.Max.X - insideShrink, Y: box.Max.Y - insideShrink, Z: box.Max.Z - insideShrink}
 	var slow physics.Vec3
-	web := m.slowBy(&slow, box, nameWeb, slowWeb)
-	m.slowBy(&slow, box, nameBerryBush, slowBerryBush)
-	m.slowBy(&slow, box, namePowderSnow, slowPowderSnow)
+	web := m.slowBy(&slow, box, blockname.Web, slowWeb)
+	m.slowBy(&slow, box, blockname.SweetBerryBush, slowBerryBush)
+	m.slowBy(&slow, box, blockname.PowderSnow, slowPowderSnow)
 	if web && m.HasEffect(effectWeaving) {
 		slow = slowWeaving
 	}
-	if m.typ == nameWither {
+	if m.typ == entityname.Wither {
 		slow = physics.Vec3{}
 	}
 	m.body.Slowdown = slow

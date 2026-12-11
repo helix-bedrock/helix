@@ -5,6 +5,8 @@ import (
 
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/state"
+
+	"github.com/helix-bedrock/helix-data/entityname"
 )
 
 // Steering a mob the server moves for its rider (the camel), matching BDS 1.26.60. A mob
@@ -49,8 +51,6 @@ const (
 const (
 	eventStartSitting = "minecraft:start_sitting"
 	eventStopSitting  = "minecraft:stop_sitting"
-	typeCamel         = "minecraft:camel"
-	typeCamelHusk     = "minecraft:camel_husk"
 )
 
 // gameEventSitChange is the game event the camel posts when it sits or stands. Not
@@ -238,7 +238,7 @@ func (m *Mob) camelTick() {
 		// A loaded mob keeps the flag but not the timer.
 		m.SetFlag(flagDashCooldown, false)
 	}
-	if t := m.Type(); t != typeCamel && t != typeCamelHusk {
+	if t := m.Type(); t != entityname.Camel && t != entityname.CamelHusk {
 		return
 	}
 	var st int8

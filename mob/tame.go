@@ -6,6 +6,8 @@ import (
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/state"
 	"github.com/helix-bedrock/protocol"
+
+	"github.com/helix-bedrock/helix-data/entityname"
 )
 
 // Taming, trusting, healing and sitting: the interactions a player's use on a mob runs, as
@@ -215,11 +217,11 @@ func (m *Mob) setHorseFlags(bits int32, on bool) {
 // horseClass are the mobs BDS writes as its Horse class, whose makeMad rears them up; other
 // mounts with minecraft:tamemount (camels, llamas) do not.
 // llamaClass are the mobs BDS writes as its Llama class.
-var llamaClass = map[string]bool{"minecraft:llama": true, "minecraft:trader_llama": true}
+var llamaClass = map[string]bool{entityname.Llama: true, entityname.TraderLlama: true}
 
 var horseClass = map[string]bool{
-	"minecraft:horse": true, "minecraft:donkey": true, "minecraft:mule": true,
-	"minecraft:skeleton_horse": true, "minecraft:zombie_horse": true,
+	entityname.Horse: true, entityname.Donkey: true, entityname.Mule: true,
+	entityname.SkeletonHorse: true, entityname.ZombieHorse: true,
 }
 
 // DropItem spawns one of the item a descriptor names at the mob,

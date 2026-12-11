@@ -5,6 +5,9 @@ import (
 
 	"github.com/helix-bedrock/entity/path"
 	"github.com/helix-bedrock/entity/physics"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/entityname"
 )
 
 // Movement game events (minecraft:game_event_movement_tracking), as BDS 1.21.3 posts them
@@ -34,7 +37,7 @@ type moveTrack struct {
 // CanSeeInvisible reports a mob invisibility does not hide players from: BDS gives only
 // guardians and elder guardians this.
 func (m *Mob) CanSeeInvisible() bool {
-	return m.typ == "minecraft:guardian" || m.typ == "minecraft:elder_guardian"
+	return m.typ == entityname.Guardian || m.typ == entityname.ElderGuardian
 }
 
 // trackMovement posts the mob's movement game events. Runs: move, after the body moved.
@@ -52,7 +55,7 @@ func (m *Mob) trackMovement() {
 	feet := m.v.blocks.Physics(m.v.block(blockOf(pos), 0))
 	name := m.rt.Blocks.reg.Name(m.v.block(blockOf(pos), 0))
 	climb := feet.Climbable
-	sticky := name == namePowderSnow || name == nameWeb || name == nameScaffold
+	sticky := name == blockname.PowderSnow || name == blockname.Web || name == blockname.Scaffolding
 	if !m.body.OnGround && !liquid && !climb && !sticky {
 		if tick := m.ticks; tick >= t.nextFlap {
 			t.nextFlap = tick + moveTrackFlapTick

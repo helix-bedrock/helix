@@ -1,5 +1,7 @@
 package mob
 
+import "github.com/helix-bedrock/helix-data/entityname"
+
 // Slimes and magma cubes, as BDS 1.26.60's slime code, which their definitions do not carry:
 //
 //   - leaving the ground plays squish.big (size 2 and up) or squish.small at the feet when
@@ -28,7 +30,7 @@ func slimeLandSize(typ string) (int32, bool) {
 	switch typ {
 	case nameSlime:
 		return 2, true
-	case nameMagmaCube:
+	case entityname.MagmaCube:
 		return 0, true
 	}
 	return 0, false

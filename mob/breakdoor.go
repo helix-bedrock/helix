@@ -4,6 +4,8 @@ import (
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/nav"
 	"github.com/helix-bedrock/entity/path"
+
+	"github.com/helix-bedrock/helix-data/blockname"
 )
 
 // Door breaking: minecraft:annotation.break_door, run by entity's nav.DoorBreaking as BDS's
@@ -92,7 +94,7 @@ func (h doorBreakHost) MayBreakDoor(p path.Pos) bool {
 func (h doorBreakHost) BreakDoor(p path.Pos, centre path.Vec3) {
 	w := goalWorld{&h.m.v}
 	door := w.Block(p)
-	w.SetBlock(p, behavior.PlacedBlock{Name: "minecraft:air"}, h.m.ID())
+	w.SetBlock(p, behavior.PlacedBlock{Name: blockname.Air}, h.m.ID())
 	h.m.DoorEvent(eventDoorBreak, centre, 0)
 	w.LevelEvent(eventDestroyBlock, centre, door.Name)
 }

@@ -5,6 +5,7 @@ import (
 
 	"github.com/helix-bedrock/entity/path"
 	"github.com/helix-bedrock/entity/state"
+	"github.com/helix-bedrock/helix-data/blockname"
 )
 
 // A mob freezing in powder snow, as BDS 1.26.70's freezing system (the same one as the
@@ -117,7 +118,7 @@ func (m *Mob) inPowderSnow() bool {
 	for x := floor32(box.Min.X + freezeInset); x <= floor32(box.Max.X-freezeInset); x++ {
 		for y := floor32(box.Min.Y + freezeInset); y <= floor32(box.Max.Y-freezeInset); y++ {
 			for z := floor32(box.Min.Z + freezeInset); z <= floor32(box.Max.Z-freezeInset); z++ {
-				if m.rt.Blocks.reg.Name(m.v.block(path.Pos{X: x, Y: y, Z: z}, 0)) == namePowderSnow {
+				if m.rt.Blocks.reg.Name(m.v.block(path.Pos{X: x, Y: y, Z: z}, 0)) == blockname.PowderSnow {
 					return true
 				}
 			}
