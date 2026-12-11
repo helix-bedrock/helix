@@ -70,6 +70,7 @@ const (
 const (
 	stateToggle    = "toggle_bit"
 	stateTriggered = "triggered_bit"
+	stateLocked    = "locked"
 )
 
 // fullPower is the strength of something simply on.
@@ -977,9 +978,17 @@ func (c *regionCircuit) PowerChanged(p redstone.Pos, strength, previous int16, f
 			c.r.ScheduleTick(pos, block, t.settings.Get().Lamp.OffDelay, 0)
 		}
 	case kindRepeater:
+		next := block
 		if want := choose(on, nameRepeater, nameRepeaterOff); want != name {
-			t.setByCircuit(c, pos, t.named(want, block))
+			next = t.named(want, block)
 		}
+		// BDS 1.26.70 shows a side input's lock in the locked state; the swap above keeps it.
+		if comp := c.sys.Component(p, redstone.KindRepeater); comp != nil {
+			if locked := flag(comp.Locked()); t.blocks.States(next)[stateLocked] != locked {
+				next = t.with(next, stateLocked, locked)
+			}
+		}
+		t.setByCircuit(c, pos, next)
 	case kindComparator:
 		t.updateComparator(c, pos, block, strength, previous)
 	case kindDoor:
