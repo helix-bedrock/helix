@@ -69,8 +69,11 @@ func (s *Host) pickedItem(block uint32) (ItemStack, bool) {
 }
 
 // findPicked is where the inventory holds s: the held slot first, as BDS looks, then in order.
+// As BDS, the tag counts, so a block picked with its data is not one picked without.
 func (inv *playerItems) findPicked(s ItemStack) int {
-	matches := func(o ItemStack) bool { return !o.Empty() && o.Name == s.Name && o.Meta == s.Meta }
+	matches := func(o ItemStack) bool {
+		return !o.Empty() && o.Name == s.Name && o.Meta == s.Meta && tagsEqual(o.Tag, s.Tag)
+	}
 	if matches(inv.main[inv.held]) {
 		return int(inv.held)
 	}
@@ -129,9 +132,9 @@ func (inv *playerItems) pick(s ItemStack, creative bool) bool {
 	return true
 }
 
-// handleBlockPick is BDS's handler for picking a block. The hotbar slot and the request for the
-// block's data are not used: BDS reads the slot from the player, and a block's data on an item
-// is not built.
+// handleBlockPick is BDS's handler for picking a block. The hotbar slot is not used: BDS reads
+// it from the player. A pick with the block's data (Ctrl + pick block) puts the block
+// entity's data on the item (withBlockData).
 func handleBlockPick(p *Player, pk *packet.BlockPickRequest) {
 	if p.entity == nil || p.dead() {
 		return
@@ -151,6 +154,9 @@ func handleBlockPick(p *Player, pk *packet.BlockPickRequest) {
 	}
 	// A banner comes with its colour and patterns, as BDS's asItemInstance gives it.
 	stack = bannerDrops(r, pos, []ItemStack{stack})[0]
+	if pk.AddBlockNBT {
+		stack = withBlockData(r, pos, stack)
+	}
 	creative := p.creative()
 	reach := float32(pickReach)
 	if creative {

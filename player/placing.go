@@ -658,9 +658,10 @@ func vanillaPlace(pl *Placement) bool {
 		}
 		if c := p.s.chestAt(r, pl.Pos); c != nil && c.shulker {
 			c.placedFrom(r, pl)
-		}
-		if dp, ok := DecoratedPotAt(r, pl.Pos); ok {
+		} else if dp, ok := DecoratedPotAt(r, pl.Pos); ok {
 			dp.placedFrom(pl)
+		} else {
+			p.s.placeBlockData(r, pl)
 		}
 		r.UpdateNeighbours(pl.Pos)
 	}
