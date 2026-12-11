@@ -15,6 +15,7 @@ import (
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/world/chunk"
 	"github.com/helix-bedrock/world/mcdb"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // Mobs saved with their chunk, in BDS 1.26.60's actor format, so a BDS world's mobs load
@@ -39,12 +40,7 @@ import (
 
 // BDS's mob save keys that Helix reads back.
 const (
-	mobKeyCustomName        = "CustomName"
 	mobKeyCustomNameVisible = "CustomNameVisible"
-	mobKeyPersistent        = "Persistent"
-	mobKeyMainhand          = "Mainhand"
-	mobKeyOffhand           = "Offhand"
-	mobKeyArmor             = "Armor"
 	mobKeyFire              = "Fire"
 	mobKeySurface           = "Surface"
 	mobKeyNaturalSpawn      = "NaturalSpawn"
@@ -97,7 +93,7 @@ func (o *Mob) saveEntity(e *world.Entity) (chunk.Entity, bool) {
 	if o.gone || o.m.Dead() && (o.wither == nil || o.wither.dying <= 0) {
 		return chunk.Entity{}, false
 	}
-	prevAttrs := o.saved["Attributes"]
+	prevAttrs := o.saved[nbtkey.Attributes]
 	data := maps.Clone(o.saved)
 	if data == nil {
 		data = map[string]any{}
@@ -111,7 +107,7 @@ func (o *Mob) saveEntity(e *world.Entity) (chunk.Entity, bool) {
 	o.saveMobState(data)
 	o.saveEquipment(data)
 	o.saveMobItems(data)
-	data["Attributes"] = o.saveAttributes(prevAttrs)
+	data[nbtkey.Attributes] = o.saveAttributes(prevAttrs)
 	o.saveBreeding(data)
 	o.saveTrades(data)
 	o.saveDweller(data)
@@ -129,19 +125,19 @@ func (o *Mob) saveActor(e *world.Entity, data map[string]any) {
 	pos := e.Position()
 	pitch, yaw, _, _ := o.m.Rotation()
 	vel := o.m.Body().Vel
-	data["UniqueID"] = e.UniqueID()
-	data["Pos"] = []float32{pos[0], pos[1], pos[2]}
-	data["Rotation"] = []float32{yaw, pitch}
-	data["Motion"] = []float32{vel.X, vel.Y, vel.Z}
+	data[nbtkey.UniqueID] = e.UniqueID()
+	data[nbtkey.Pos] = []float32{pos[0], pos[1], pos[2]}
+	data[nbtkey.Rotation] = []float32{yaw, pitch}
+	data[nbtkey.Motion] = []float32{vel.X, vel.Y, vel.Z}
 	if name := o.m.NameTag(); name != "" {
-		data[mobKeyCustomName] = name
+		data[nbtkey.CustomName] = name
 	} else {
-		delete(data, mobKeyCustomName)
+		delete(data, nbtkey.CustomName)
 	}
 	data[mobKeyCustomNameVisible] = boolByte(o.m.Flags().Has(mob.FlagAlwaysShowName))
-	data["OnGround"] = boolByte(o.m.Body().OnGround)
-	if _, ok := data["FallDistance"]; !ok {
-		data["FallDistance"] = float32(0)
+	data[nbtkey.OnGround] = boolByte(o.m.Body().OnGround)
+	if _, ok := data[nbtkey.FallDistance]; !ok {
+		data[nbtkey.FallDistance] = float32(0)
 	}
 	if r := e.Region(); r != nil {
 		data["LastDimensionId"] = o.s.dimensionID(r.Dimension())
@@ -223,7 +219,7 @@ func (o *Mob) saveMobState(data map[string]any) {
 			data["AttachPos"] = []int32{pos.X, pos.Y, pos.Z}
 		}
 	}
-	data[mobKeyPersistent] = boolByte(o.m.Persistent())
+	data[nbtkey.Persistent] = boolByte(o.m.Persistent())
 	data[mobKeyFire] = int16(min(o.m.FireTicks(), math.MaxInt16)) //nolint:gosec // clamped
 	air, _ := o.m.Air()
 	data["Air"] = air
@@ -238,13 +234,13 @@ func (o *Mob) saveMobState(data map[string]any) {
 
 // saveEquipment writes the mob's hands and armour in BDS's lists.
 func (o *Mob) saveEquipment(data map[string]any) {
-	data[mobKeyMainhand] = []any{o.slotNBT(mob.EquipMainhand)}
-	data[mobKeyOffhand] = []any{o.slotNBT(mob.EquipOffhand)}
+	data[nbtkey.Mainhand] = []any{o.slotNBT(mob.EquipMainhand)}
+	data[nbtkey.Offhand] = []any{o.slotNBT(mob.EquipOffhand)}
 	armour := make([]any, 0, 5)
 	for _, slot := range []int{mob.EquipHead, mob.EquipChest, mob.EquipLegs, mob.EquipFeet, mob.EquipBody} {
 		armour = append(armour, o.slotNBT(slot))
 	}
-	data[mobKeyArmor] = armour
+	data[nbtkey.Armor] = armour
 }
 
 // itemKeyPickedUp is the saved item's flag for an item a mob picked up. BDS keeps it on
@@ -298,27 +294,27 @@ func (o *Mob) saveAttributes(prev any) []any {
 		return l
 	}
 	health := map[string]any{
-		"Name": attrHealthName, "Base": o.m.MaxHealth(), "Current": o.m.HealthValue(), "Max": o.m.MaxHealth(),
-		"Min": float32(0), "DefaultMax": o.m.MaxHealth(), "DefaultMin": float32(0),
+		nbtkey.Name: attrHealthName, nbtkey.Base: o.m.MaxHealth(), nbtkey.Current: o.m.HealthValue(), nbtkey.Max: o.m.MaxHealth(),
+		nbtkey.Min: float32(0), nbtkey.DefaultMax: o.m.MaxHealth(), nbtkey.DefaultMin: float32(0),
 	}
 	movement := map[string]any{
-		"Name": attrMovementName, "Base": o.m.BaseSpeed(), "Current": o.m.MovementSpeed(), "Max": float32(math.MaxFloat32),
-		"Min": float32(0), "DefaultMax": float32(math.MaxFloat32), "DefaultMin": float32(0),
+		nbtkey.Name: attrMovementName, nbtkey.Base: o.m.BaseSpeed(), nbtkey.Current: o.m.MovementSpeed(), nbtkey.Max: float32(math.MaxFloat32),
+		nbtkey.Min: float32(0), nbtkey.DefaultMax: float32(math.MaxFloat32), nbtkey.DefaultMin: float32(0),
 	}
 	absorption := map[string]any{
-		"Name": attrAbsorptionName, "Base": float32(0), "Current": o.absorption, "Max": float32(mobAbsorptionMax),
-		"Min": float32(0), "DefaultMax": float32(mobAbsorptionMax), "DefaultMin": float32(0),
+		nbtkey.Name: attrAbsorptionName, nbtkey.Base: float32(0), nbtkey.Current: o.absorption, nbtkey.Max: float32(mobAbsorptionMax),
+		nbtkey.Min: float32(0), nbtkey.DefaultMax: float32(mobAbsorptionMax), nbtkey.DefaultMin: float32(0),
 	}
 	out := []any{health, movement, absorption}
 	if v, mx, ok := o.m.JumpStrength(); ok {
 		out = append(out, map[string]any{
-			"Name": attrJumpName, "Base": v, "Current": v, "Max": mx,
-			"Min": float32(0), "DefaultMax": mx, "DefaultMin": float32(0),
+			nbtkey.Name: attrJumpName, nbtkey.Base: v, nbtkey.Current: v, nbtkey.Max: mx,
+			nbtkey.Min: float32(0), nbtkey.DefaultMax: mx, nbtkey.DefaultMin: float32(0),
 		})
 	}
 	if l, ok := prev.([]any); ok {
 		for _, a := range l {
-			if m, ok := a.(map[string]any); ok && !ownAttribute(m["Name"]) {
+			if m, ok := a.(map[string]any); ok && !ownAttribute(m[nbtkey.Name]) {
 				out = append(out, a)
 			}
 		}
@@ -346,12 +342,12 @@ func (s *Host) loadMob(r *world.Region, at mcdb.ChunkPos, saved chunk.Entity, ty
 // where its feet are and how it faces. False when the save has no position or the type is
 // unknown.
 func (s *Host) restoreMob(saved chunk.Entity, typ string) (*Mob, mgl32.Vec3, world.Rotation, bool) {
-	pos, ok := floats(saved.Data["Pos"])
+	pos, ok := floats(saved.Data[nbtkey.Pos])
 	if !ok || len(pos) != 3 {
 		return nil, mgl32.Vec3{}, world.Rotation{}, false
 	}
 	var yaw, pitch float32
-	if v, isList := floats(saved.Data["Rotation"]); isList && len(v) == 2 {
+	if v, isList := floats(saved.Data[nbtkey.Rotation]); isList && len(v) == 2 {
 		yaw, pitch = v[0], v[1]
 	}
 	feet := mgl32.Vec3{pos[0], pos[1], pos[2]}
@@ -364,16 +360,16 @@ func (s *Host) restoreMob(saved chunk.Entity, typ string) (*Mob, mgl32.Vec3, wor
 	o.loadProperties(saved.Data)
 	o.loadPortalArrival(saved.Data)
 	o.m.SetRotation(yaw, pitch)
-	if v, isList := floats(saved.Data["Motion"]); isList && len(v) == 3 {
+	if v, isList := floats(saved.Data[nbtkey.Motion]); isList && len(v) == 3 {
 		o.m.SetVelocity(behavior.Vec3{X: v[0], Y: v[1], Z: v[2]})
 	}
 	if fire, _ := saved.Data[mobKeyFire].(int16); fire > 0 {
 		o.m.SetFireTicks(int32(fire))
 	}
-	if p, _ := saved.Data[mobKeyPersistent].(uint8); p != 0 {
+	if p, _ := saved.Data[nbtkey.Persistent].(uint8); p != 0 {
 		o.m.SetPersistent()
 	}
-	if name, _ := saved.Data[mobKeyCustomName].(string); name != "" {
+	if name, _ := saved.Data[nbtkey.CustomName].(string); name != "" {
 		o.m.SetNameTag(name)
 	}
 	if v, _ := saved.Data[mobKeyCustomNameVisible].(uint8); v != 0 {
@@ -388,10 +384,10 @@ func (s *Host) restoreMob(saved chunk.Entity, typ string) (*Mob, mgl32.Vec3, wor
 		o.m.RestoreColor(int32(c))
 	}
 	// An inherited coat differs from the definition's, so the saved one wins.
-	if v, has := saved.Data["Variant"].(int32); has {
+	if v, has := saved.Data[nbtkey.Variant].(int32); has {
 		o.m.RestoreIntData(protocol.EntityDataKeyVariant, v)
 	}
-	if v, has := saved.Data["MarkVariant"].(int32); has {
+	if v, has := saved.Data[nbtkey.MarkVariant].(int32); has {
 		o.m.RestoreIntData(protocol.EntityDataKeyMarkVariant, v)
 	}
 	if o.m.IsShulker() {
@@ -423,8 +419,8 @@ func (s *Host) restoreMob(saved chunk.Entity, typ string) (*Mob, mgl32.Vec3, wor
 	o.loadCarriedBlock(saved.Data)
 	o.loadMobItems(saved.Data)
 	o.loadEffects(saved.Data)
-	o.absorption = savedAbsorption(saved.Data["Attributes"])
-	o.loadRolled(saved.Data["Attributes"])
+	o.absorption = savedAbsorption(saved.Data[nbtkey.Attributes])
+	o.loadRolled(saved.Data[nbtkey.Attributes])
 	if o.stand != nil {
 		o.loadArmorStand(saved.Data)
 	}
@@ -454,15 +450,15 @@ func (o *Mob) loadEquipment(data map[string]any) {
 		o.s.offload(it)
 		return it, loadedPicked(m)
 	}
-	if it, picked := first(mobKeyMainhand); !it.Empty() {
+	if it, picked := first(nbtkey.Mainhand); !it.Empty() {
 		o.setItem(mob.EquipMainhand, it)
 		o.items.picked[mob.EquipMainhand] = picked
 	}
-	if it, picked := first(mobKeyOffhand); !it.Empty() {
+	if it, picked := first(nbtkey.Offhand); !it.Empty() {
 		o.setItem(mob.EquipOffhand, it)
 		o.items.picked[mob.EquipOffhand] = picked
 	}
-	armour, _ := data[mobKeyArmor].([]any)
+	armour, _ := data[nbtkey.Armor].([]any)
 	for i, slot := range []int{mob.EquipHead, mob.EquipChest, mob.EquipLegs, mob.EquipFeet, mob.EquipBody} {
 		if i >= len(armour) {
 			break
@@ -489,8 +485,8 @@ func (o *Mob) loadCarriedBlock(data map[string]any) {
 		return
 	}
 	delete(o.saved, mobKeyCarriedBlock)
-	name, _ := b["name"].(string)
-	states, _ := b["states"].(map[string]any)
+	name, _ := b[nbtkey.BlockName].(string)
+	states, _ := b[nbtkey.States].(map[string]any)
 	id, ok := o.s.reg.Blocks.StateID(name, states)
 	if !ok || id == o.s.reg.Blocks.Air() {
 		return
@@ -503,7 +499,6 @@ func (o *Mob) loadCarriedBlock(data map[string]any) {
 // GrowthPaused, minecraft:breedable's InLove, LoveCause and BreedCooldown, written while the
 // mob has the component, and the actor's LeasherID, the holder's unique ID, -1 for none.
 const (
-	mobKeyAge          = "Age"
 	mobKeyGrowthPaused = "GrowthPaused"
 	mobKeyInLove       = "InLove"
 	mobKeyLoveCause    = "LoveCause"
@@ -518,10 +513,10 @@ const (
 func (o *Mob) saveBreeding(data map[string]any) {
 	st := o.m.SaveState()
 	if st.HasAge {
-		data[mobKeyAge] = st.Age
+		data[nbtkey.Age] = st.Age
 		data[mobKeyGrowthPaused] = boolByte(st.GrowthPaused)
 	} else {
-		delete(data, mobKeyAge)
+		delete(data, nbtkey.Age)
 		delete(data, mobKeyGrowthPaused)
 	}
 	if st.HasBreed {
@@ -542,7 +537,7 @@ func (o *Mob) saveBreeding(data map[string]any) {
 
 func (o *Mob) loadBreeding(data map[string]any) {
 	var st mob.SavedState
-	st.Age, st.HasAge = data[mobKeyAge].(int32)
+	st.Age, st.HasAge = data[nbtkey.Age].(int32)
 	paused, _ := data[mobKeyGrowthPaused].(uint8)
 	st.GrowthPaused = paused != 0
 	st.InLove, st.HasBreed = data[mobKeyInLove].(int32)
@@ -600,7 +595,7 @@ func (o *Mob) loadMobItems(data map[string]any) {
 	var slots []behavior.Item
 	for _, e := range list {
 		m, _ := e.(map[string]any)
-		slot, _ := m["Slot"].(uint8)
+		slot, _ := m[nbtkey.Slot].(uint8)
 		it := itemFromNBT(m)
 		if it.Empty() || int(slot) >= maxMobInventory {
 			continue
@@ -800,11 +795,11 @@ func (o *Mob) loadRolled(list any) {
 	l, _ := list.([]any)
 	for _, a := range l {
 		m, ok := a.(map[string]any)
-		if !ok || m["Name"] != attrMovementName && m["Name"] != attrJumpName {
+		if !ok || m[nbtkey.Name] != attrMovementName && m[nbtkey.Name] != attrJumpName {
 			continue
 		}
-		if v, ok := m["Base"].(float32); ok && v >= 0 {
-			name, _ := m["Name"].(string)
+		if v, ok := m[nbtkey.Base].(float32); ok && v >= 0 {
+			name, _ := m[nbtkey.Name].(string)
 			o.m.RestoreAttribute(name, v)
 		}
 	}
@@ -813,8 +808,8 @@ func (o *Mob) loadRolled(list any) {
 func savedAbsorption(list any) float32 {
 	l, _ := list.([]any)
 	for _, a := range l {
-		if m, ok := a.(map[string]any); ok && m["Name"] == attrAbsorptionName {
-			v, _ := m["Current"].(float32)
+		if m, ok := a.(map[string]any); ok && m[nbtkey.Name] == attrAbsorptionName {
+			v, _ := m[nbtkey.Current].(float32)
 			return min(max(v, 0), mobAbsorptionMax)
 		}
 	}

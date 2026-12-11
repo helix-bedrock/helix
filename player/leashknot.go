@@ -14,6 +14,7 @@ import (
 	"github.com/helix-bedrock/world/chunk"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // Leash knots on fences and walls, BDS 1.26.60's LeashKnot (a HangingActor).
@@ -75,16 +76,16 @@ func (k *LeashKnot) saveEntity(e *world.Entity) (chunk.Entity, bool) {
 		data = map[string]any{}
 	}
 	pos := e.Position()
-	data["identifier"] = leashKnotID
-	data["UniqueID"] = e.UniqueID()
-	data["Pos"] = []float32{pos[0], pos[1], pos[2]}
-	data["Rotation"] = []float32{0, 0}
+	data[nbtkey.Identifier] = leashKnotID
+	data[nbtkey.UniqueID] = e.UniqueID()
+	data[nbtkey.Pos] = []float32{pos[0], pos[1], pos[2]}
+	data[nbtkey.Rotation] = []float32{0, 0}
 	return chunk.Entity{ID: e.UniqueID(), Data: data}, true
 }
 
 // loadKnot brings a saved knot back.
 func (s *Host) loadKnot(r *world.Region, at mcdb.ChunkPos, saved chunk.Entity) bool {
-	pos, ok := floats(saved.Data["Pos"])
+	pos, ok := floats(saved.Data[nbtkey.Pos])
 	if !ok || len(pos) != 3 {
 		return false
 	}

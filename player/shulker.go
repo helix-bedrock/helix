@@ -6,14 +6,13 @@ import (
 	"github.com/helix-bedrock/helix/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // Shulker box rules from BDS 1.26.60. Its block actor is a chest's (ctor) with these
 // differences.
 const (
-	shulkerEntityID  = "ShulkerBox"
 	shulkerFacingTag = "facing"
-	shulkerItemsTag  = "Items"
 	// shulkerDefaultFacing is the side a new box opens to until it is placed: up.
 	shulkerDefaultFacing = uint8(cube.FaceUp)
 	// shulkerLidSpeed is how far the lid moves per tick, half a chest's.
@@ -80,17 +79,17 @@ func (c *Chest) placedFrom(r *world.Region, pl *Placement) {
 	if h := tagHolder(pl.Item.Tag); h != nil && h.stored.Load() {
 		c.holdFrom(h)
 	}
-	for _, item := range compounds(pl.Item.Tag[shulkerItemsTag]) {
-		if slot, ok := item["Slot"].(uint8); ok && int(slot) < chestSize {
+	for _, item := range compounds(pl.Item.Tag[nbtkey.Items]) {
+		if slot, ok := item[nbtkey.Slot].(uint8); ok && int(slot) < chestSize {
 			c.items[slot] = c.s.loadedItem(item)
 		}
 	}
-	if display, ok := pl.Item.Tag["display"].(map[string]any); ok {
-		if name, ok := display["Name"].(string); ok {
+	if display, ok := pl.Item.Tag[nbtkey.Display].(map[string]any); ok {
+		if name, ok := display[nbtkey.Name].(string); ok {
 			if c.saved == nil {
 				c.saved = map[string]any{}
 			}
-			c.saved["CustomName"] = name
+			c.saved[nbtkey.CustomName] = name
 		}
 	}
 	r.SaveBlockEntity(pl.Pos)
@@ -113,16 +112,16 @@ func (s *Host) shulkerDrops(r *world.Region, pos cube.Pos, items []ItemStack) []
 			held = append(held, it.nbt(i, true))
 		}
 	}
-	name, _ := c.saved["CustomName"].(string)
+	name, _ := c.saved[nbtkey.CustomName].(string)
 	for i := range items {
 		if !isShulkerBox(items[i].Name) {
 			continue
 		}
 		if len(held) > 0 {
-			items[i] = withTag(items[i], shulkerItemsTag, packedItems(held))
+			items[i] = withTag(items[i], nbtkey.Items, packedItems(held))
 		}
 		if name != "" {
-			items[i] = withTag(items[i], "display", map[string]any{"Name": name})
+			items[i] = withTag(items[i], nbtkey.Display, map[string]any{nbtkey.Name: name})
 		}
 	}
 	return items

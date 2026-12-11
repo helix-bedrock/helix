@@ -5,6 +5,7 @@ import (
 
 	"github.com/helix-bedrock/helix-data/data"
 	"github.com/helix-bedrock/protocol/packet"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // EnchantUnbreaking is BDS's Unbreaking enchantment ID.
@@ -50,7 +51,7 @@ func (g *gameplay) wear(b *BreakInfo) int32 {
 
 // itemDamage is the damage saved in an item's tag (BDS's int "Damage").
 func itemDamage(s ItemStack) int32 {
-	d, _ := s.Tag["Damage"].(int32)
+	d, _ := s.Tag[nbtkey.Damage].(int32)
 	return d
 }
 
@@ -125,7 +126,7 @@ func (g *gameplay) wearDamage(s ItemStack, n int32, rng wearRoll) int32 {
 	if s.Empty() || !ok || d.MaxDamage <= 0 {
 		return 0
 	}
-	if u, _ := s.Tag["Unbreakable"].(uint8); u != 0 {
+	if u, _ := s.Tag[nbtkey.Unbreakable].(uint8); u != 0 {
 		return 0
 	}
 	skip := false
@@ -150,14 +151,14 @@ func (g *gameplay) applyWear(s *ItemStack, n int32) (changed, broke bool) {
 	if s.Tag == nil {
 		s.Tag = map[string]any{}
 	}
-	s.Tag["Damage"] = damage
+	s.Tag[nbtkey.Damage] = damage
 	if damage > int32(d.MaxDamage) { //nolint:gosec // max damage is small
 		broke = true
 		s.Count--
 		if s.Count == 0 {
 			*s = ItemStack{}
 		} else {
-			delete(s.Tag, "Damage")
+			delete(s.Tag, nbtkey.Damage)
 		}
 	}
 	return true, broke

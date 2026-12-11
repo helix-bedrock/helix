@@ -10,14 +10,12 @@ import (
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // BDS 1.26.60's enchanting table.
 const (
-	enchantingTable = "minecraft:enchanting_table"
-	// enchantTableEntityID and enchantTableRotation are the saved block entity's ID and
-	// the field holding the book's turn.
-	enchantTableEntityID = "EnchantTable"
+	enchantingTable      = "minecraft:enchanting_table"
 	enchantTableRotation = "rott"
 	enchantInputSlot     = 14
 	enchantLapisSlot     = 15
@@ -235,10 +233,10 @@ type enchantTableEntity struct {
 func (e *enchantTableEntity) SaveData(pos cube.Pos) map[string]any {
 	m := maps.Clone(e.saved)
 	if m == nil {
-		m = map[string]any{"isMovable": uint8(1), enchantTableRotation: float32(0)}
+		m = map[string]any{nbtkey.IsMovable: uint8(1), enchantTableRotation: float32(0)}
 	}
-	m["id"] = enchantTableEntityID
-	m["x"], m["y"], m["z"] = int32(pos[0]), int32(pos[1]), int32(pos[2]) //nolint:gosec // block coordinates fit int32
+	m[nbtkey.ID] = nbtkey.BlockEntityEnchantTable
+	m[nbtkey.X], m[nbtkey.Y], m[nbtkey.Z] = int32(pos[0]), int32(pos[1]), int32(pos[2]) //nolint:gosec // block coordinates fit int32
 	return m
 }
 
@@ -386,7 +384,7 @@ func optionCosts(m *mt19937, shelves, limit int32) [enchantOptionCount]int32 {
 // the player's seed, so the same item shows the same options until the player enchants.
 func vanillaEnchantOptions(p *Player, item ItemStack, shelves int32) []EnchantOption {
 	g := p.s.game
-	if item.Empty() || item.Tag[enchantTag] != nil || g.rules().items[item.Name].Value <= 0 {
+	if item.Empty() || item.Tag[nbtkey.Ench] != nil || g.rules().items[item.Name].Value <= 0 {
 		return nil
 	}
 	m := newMT(uint32(p.enchant.seed)) //nolint:gosec // BDS seeds with the same bits

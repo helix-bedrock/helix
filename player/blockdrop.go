@@ -10,6 +10,7 @@ import (
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // BDS's numbers for items a broken block throws out, and the enchantments its drop
@@ -213,10 +214,10 @@ func (s *Host) dropStack(block uint32, d loot.Stack) (ItemStack, bool) {
 				id = kept
 			}
 		}
-		it.Block = map[string]any{"name": blocks.Name(id), "states": blocks.States(id), "version": blocks.Version(id)}
+		it.Block = map[string]any{nbtkey.BlockName: blocks.Name(id), nbtkey.States: blocks.States(id), nbtkey.Version: blocks.Version(id)}
 	}
 	if d.CustomName != "" {
-		it.Tag = map[string]any{"display": map[string]any{"Name": d.CustomName}}
+		it.Tag = map[string]any{nbtkey.Display: map[string]any{nbtkey.Name: d.CustomName}}
 	}
 	return it, true
 }
@@ -250,7 +251,7 @@ func customNameAt(r *world.Region, pos cube.Pos) string {
 	if !ok {
 		return ""
 	}
-	name, _ := be.SaveData(pos)["CustomName"].(string)
+	name, _ := be.SaveData(pos)[nbtkey.CustomName].(string)
 	return name
 }
 

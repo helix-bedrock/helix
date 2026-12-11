@@ -5,6 +5,7 @@ import (
 
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // pickDataLore is the lore BDS puts on a block picked with its data.
@@ -12,13 +13,13 @@ const pickDataLore = "(+DATA)"
 
 // pickDataDropped are the keys BDS leaves out of a block entity saved onto an item: where
 // it is and what it is, which the placed block gives anew.
-var pickDataDropped = [...]string{"id", "x", "y", "z", "isMovable"}
+var pickDataDropped = [...]string{nbtkey.ID, nbtkey.X, nbtkey.Y, nbtkey.Z, nbtkey.IsMovable}
 
 // itemOnlyTags are an item's own tags, never a block entity's, so a block item holding
 // only these carries no block data.
 var itemOnlyTags = map[string]bool{
-	"display": true, "RepairCost": true, "ench": true, "minecraft:item_lock": true,
-	"minecraft:keep_on_death": true, "CanPlaceOn": true, "CanDestroy": true, "Damage": true,
+	nbtkey.Display: true, nbtkey.RepairCost: true, nbtkey.Ench: true, nbtkey.ItemLock: true,
+	nbtkey.KeepOnDeath: true, nbtkey.CanPlaceOn: true, nbtkey.CanDestroy: true, nbtkey.Damage: true,
 }
 
 // withBlockData is a stack picked with the data of the block entity at pos, as BDS: the
@@ -37,15 +38,15 @@ func withBlockData(r *world.Region, pos cube.Pos, s ItemStack) ItemStack {
 	}
 	switch be.(type) {
 	case *Chest:
-		delete(tag, "pairx")
-		delete(tag, "pairz")
+		delete(tag, nbtkey.PairX)
+		delete(tag, nbtkey.PairZ)
 	case *bedEntity:
 		delete(tag, bedColorTag)
 	}
 	if len(tag) == 0 {
 		return s
 	}
-	tag["display"] = map[string]any{"Lore": []any{pickDataLore}}
+	tag[nbtkey.Display] = map[string]any{nbtkey.Lore: []any{pickDataLore}}
 	s.Tag = tag
 	return s
 }
@@ -64,7 +65,7 @@ func blockDataOf(tag map[string]any) map[string]any {
 		}
 		data[k] = v
 	}
-	if extra, ok := tag["BlockEntityTag"].(map[string]any); ok && len(extra) > 0 {
+	if extra, ok := tag[nbtkey.BlockEntityTag].(map[string]any); ok && len(extra) > 0 {
 		if data == nil {
 			data = map[string]any{}
 		}
@@ -89,16 +90,16 @@ func (s *Host) placeBlockData(r *world.Region, pl *Placement) {
 	}
 	if c, ok := be.(*Chest); ok {
 		c.Warm(pl.Pos)
-		for _, item := range compounds(data[shulkerItemsTag]) {
-			if slot, ok := item["Slot"].(uint8); ok && int(slot) < len(c.items) {
+		for _, item := range compounds(data[nbtkey.Items]) {
+			if slot, ok := item[nbtkey.Slot].(uint8); ok && int(slot) < len(c.items) {
 				c.items[slot] = s.loadedItem(item)
 			}
 		}
-		if name, ok := data["CustomName"].(string); ok {
+		if name, ok := data[nbtkey.CustomName].(string); ok {
 			if c.saved == nil {
 				c.saved = map[string]any{}
 			}
-			c.saved["CustomName"] = name
+			c.saved[nbtkey.CustomName] = name
 		}
 		c.changed = true
 		r.SaveBlockEntity(pl.Pos)

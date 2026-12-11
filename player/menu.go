@@ -7,6 +7,7 @@ import (
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // Menus are container windows no block holds, for plugins' shops, kits and settings. The
@@ -90,7 +91,7 @@ func (k MenuKind) stand() (block, entity string) {
 	case MenuDispenser:
 		return "minecraft:dispenser", "Dispenser"
 	}
-	return "minecraft:chest", chestEntityID
+	return "minecraft:chest", nbtkey.BlockEntityChest
 }
 
 // Menu is a container window no block holds: slots a plugin fills, shown to one player at a
@@ -197,15 +198,15 @@ func (p *Player) showStandIns(m *Menu) {
 	hash := p.s.reg.Blocks.Hash(block)
 	for i := range m.kind.halves() {
 		pos := m.at[i]
-		data := map[string]any{"id": id, "isMovable": uint8(0)}
-		data["x"], data["y"], data["z"] = int32(pos[0]), int32(pos[1]), int32(pos[2]) //nolint:gosec // block coordinates fit int32
+		data := map[string]any{nbtkey.ID: id, nbtkey.IsMovable: uint8(0)}
+		data[nbtkey.X], data[nbtkey.Y], data[nbtkey.Z] = int32(pos[0]), int32(pos[1]), int32(pos[2]) //nolint:gosec // block coordinates fit int32
 		if m.title != "" {
-			data["CustomName"] = m.title
+			data[nbtkey.CustomName] = m.title
 		}
 		if m.kind == MenuDoubleChest {
 			other := m.at[1-i]
-			data["pairlead"] = boolByte(i == 0)
-			data["pairx"], data["pairz"] = int32(other[0]), int32(other[2]) //nolint:gosec // block coordinates fit int32
+			data[nbtkey.PairLead] = boolByte(i == 0)
+			data[nbtkey.PairX], data[nbtkey.PairZ] = int32(other[0]), int32(other[2]) //nolint:gosec // block coordinates fit int32
 		}
 		p.send(&packet.UpdateBlock{Position: blockPos(pos), NewBlockRuntimeID: hash, Flags: world.UpdateBlockFlags},
 			&packet.BlockActorData{Position: blockPos(pos), NBTData: data})

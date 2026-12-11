@@ -16,6 +16,7 @@ import (
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/nbt"
 	"github.com/helix-bedrock/protocol/packet"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // Villager trading as BDS 1.26.60's EconomyTradeableComponent: offers made from the trade
@@ -450,7 +451,7 @@ func (s *Host) tradeItem(name string, aux int16, count int32) (ItemStack, bool) 
 	it := ItemStack{Name: name, Meta: aux, Count: uint8(min(count, 255))} //nolint:gosec // bounded
 	if id, ok := s.reg.Blocks.Block(name); ok {
 		blocks := s.reg.Blocks
-		it.Block = map[string]any{"name": blocks.Name(id), "states": blocks.States(id), "version": blocks.Version(id)}
+		it.Block = map[string]any{nbtkey.BlockName: blocks.Name(id), nbtkey.States: blocks.States(id), nbtkey.Version: blocks.Version(id)}
 	}
 	return it, true
 }

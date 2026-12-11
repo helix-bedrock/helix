@@ -9,6 +9,7 @@ import (
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // Beacons as BDS 1.26.60 runs them: BeaconBlockActor (tick,
@@ -21,7 +22,6 @@ import (
 // one payment item in UI slot 27 with a BeaconPayment action and consumes it.
 const (
 	nameBeacon       = "minecraft:beacon"
-	beaconEntityID   = "Beacon"
 	beaconPrimaryTag = "primary"
 	beaconSecondTag  = "secondary"
 
@@ -93,10 +93,10 @@ func (b *Beacon) BindBlockEntity(h world.ChunkHandle) { b.chunk = h }
 func (b *Beacon) SaveData(pos cube.Pos) map[string]any {
 	m := maps.Clone(b.saved)
 	if m == nil {
-		m = map[string]any{"isMovable": uint8(1)}
+		m = map[string]any{nbtkey.IsMovable: uint8(1)}
 	}
-	m["id"] = beaconEntityID
-	m["x"], m["y"], m["z"] = int32(pos[0]), int32(pos[1]), int32(pos[2]) //nolint:gosec // block coordinates fit int32
+	m[nbtkey.ID] = nbtkey.BlockEntityBeacon
+	m[nbtkey.X], m[nbtkey.Y], m[nbtkey.Z] = int32(pos[0]), int32(pos[1]), int32(pos[2]) //nolint:gosec // block coordinates fit int32
 	m[beaconPrimaryTag] = b.primary
 	m[beaconSecondTag] = b.secondary
 	return m

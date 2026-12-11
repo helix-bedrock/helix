@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/helix-bedrock/helix/plugin"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // TestDropSlots checks what a death takes: vanishing items go without a drop,
@@ -22,7 +23,7 @@ func TestDropSlots(t *testing.T) {
 	}
 	slots := []ItemStack{
 		{Name: "minecraft:stone", Count: 1},
-		{Name: "minecraft:dirt", Count: 1, Tag: map[string]any{keepOnDeathTag: uint8(1)}},
+		{Name: "minecraft:dirt", Count: 1, Tag: map[string]any{nbtkey.KeepOnDeath: uint8(1)}},
 		{Name: "minecraft:emerald", Count: 1, Tag: map[string]any{"ench": []any{map[string]any{"id": enchantVanishing}}}},
 	}
 	p.dropSlots(slots, true)

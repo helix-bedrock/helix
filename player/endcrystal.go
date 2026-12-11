@@ -11,6 +11,7 @@ import (
 	"github.com/helix-bedrock/world/chunk"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // End crystals as BDS 1.26.60 runs them: the item's use on a block ,
@@ -154,22 +155,22 @@ func (c *EndCrystal) saveEntity(e *world.Entity) (chunk.Entity, bool) {
 		data = map[string]any{}
 	}
 	pos, rot := e.Position(), e.Rotation()
-	data["identifier"] = nameEnderCrystal
-	data["Pos"] = []float32{pos[0], pos[1], pos[2]}
-	data["Motion"] = []float32{0, 0, 0}
-	data["Rotation"] = []float32{rot.Yaw, rot.Pitch}
+	data[nbtkey.Identifier] = nameEnderCrystal
+	data[nbtkey.Pos] = []float32{pos[0], pos[1], pos[2]}
+	data[nbtkey.Motion] = []float32{0, 0, 0}
+	data[nbtkey.Rotation] = []float32{rot.Yaw, rot.Pitch}
 	return chunk.Entity{ID: e.UniqueID(), Data: data}, true
 }
 
 // loadEndCrystal brings back a saved crystal; its beam target is kept as saved.
 func (s *Host) loadEndCrystal(r *world.Region, at mcdb.ChunkPos, saved chunk.Entity) bool {
-	pos, ok := floats(saved.Data["Pos"])
+	pos, ok := floats(saved.Data[nbtkey.Pos])
 	if !ok || len(pos) != 3 {
 		return false
 	}
 	c := &EndCrystal{s: s, saved: saved.Data}
 	var rot world.Rotation
-	if v, isList := floats(saved.Data["Rotation"]); isList && len(v) == 2 {
+	if v, isList := floats(saved.Data[nbtkey.Rotation]); isList && len(v) == 2 {
 		rot = world.Rotation{Yaw: v[0], Pitch: v[1], HeadYaw: v[0]}
 	}
 	c.entity = r.AddLoadedEntity(at, c.config(saved.ID, s.runtimeIDs.Add(1), mgl32.Vec3{pos[0], pos[1], pos[2]}, rot))

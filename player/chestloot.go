@@ -6,6 +6,7 @@ import (
 
 	"github.com/helix-bedrock/helix/loot"
 	"github.com/helix-bedrock/helix/world"
+	"github.com/helix-bedrock/world/nbtkey"
 	wgrand "github.com/helix-bedrock/worldgen/rand"
 )
 
@@ -16,11 +17,6 @@ import (
 // shuffled, stacks are split while there are more empty slots than stacks, the stacks are
 // shuffled and each goes into the next slot from the end of the shuffled list. Stacks with
 // no slot left are lost, as in BDS. The table is then forgotten.
-
-const (
-	lootTableTag     = "LootTable"
-	lootTableSeedTag = "LootTableSeed"
-)
 
 // containerLootRandom is the seeded random a container's loot is rolled and laid out with.
 type containerLootRandom struct{ mt *wgrand.MT }
@@ -40,13 +36,13 @@ func (l containerLootRandom) coin() bool { return l.mt.Uint32()>>31 != 0 }
 // unpackLoot rolls this half's loot table into its slots, if it still has one.
 // Runs: the region that owns the chest, with its items loaded.
 func (c *Chest) unpackLoot() {
-	table, _ := c.saved[lootTableTag].(string)
+	table, _ := c.saved[nbtkey.LootTable].(string)
 	if table == "" {
 		return
 	}
-	seed, _ := c.saved[lootTableSeedTag].(int32)
-	delete(c.saved, lootTableTag)
-	delete(c.saved, lootTableSeedTag)
+	seed, _ := c.saved[nbtkey.LootTableSeed].(int32)
+	delete(c.saved, nbtkey.LootTable)
+	delete(c.saved, nbtkey.LootTableSeed)
 	c.chunk.Changed()
 	c.rollLoot(table, seed)
 }

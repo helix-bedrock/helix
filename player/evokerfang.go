@@ -13,6 +13,7 @@ import (
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/chunk"
 	"github.com/helix-bedrock/world/mcdb"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // The evoker's summons: its fangs and vexes, matching BDS 1.26.60.
@@ -77,11 +78,11 @@ func (f *EvokerFang) saveEntity(e *world.Entity) (chunk.Entity, bool) {
 		data = map[string]any{}
 	}
 	pos := e.Position()
-	data["identifier"] = nameEvokerFang
-	data["UniqueID"] = e.UniqueID()
-	data["Pos"] = []float32{pos[0], pos[1], pos[2]}
-	data["Rotation"] = []float32{0, 0}
-	data["Motion"] = []float32{0, 0, 0}
+	data[nbtkey.Identifier] = nameEvokerFang
+	data[nbtkey.UniqueID] = e.UniqueID()
+	data[nbtkey.Pos] = []float32{pos[0], pos[1], pos[2]}
+	data[nbtkey.Rotation] = []float32{0, 0}
+	data[nbtkey.Motion] = []float32{0, 0, 0}
 	data[mobKeyOwner] = int64(f.owner)
 	saveLimitedLife(data, f.life)
 	return chunk.Entity{ID: e.UniqueID(), Data: data}, true
@@ -89,7 +90,7 @@ func (f *EvokerFang) saveEntity(e *world.Entity) (chunk.Entity, bool) {
 
 // loadFang brings a saved fang back with the life it had left.
 func (s *Host) loadFang(r *world.Region, at mcdb.ChunkPos, saved chunk.Entity) bool {
-	pos, ok := floats(saved.Data["Pos"])
+	pos, ok := floats(saved.Data[nbtkey.Pos])
 	if !ok || len(pos) != 3 {
 		return false
 	}

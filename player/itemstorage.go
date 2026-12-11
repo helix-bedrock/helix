@@ -11,6 +11,7 @@ import (
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/nbt"
 	"github.com/helix-bedrock/protocol/packet"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // Storage items are items that hold items, as a bundle does. Any item whose definition
@@ -23,12 +24,6 @@ import (
 // (BDS's "bundle_id" tag), which the server gives it once it is in a player's slots or in a
 // container a player opens.
 const (
-	// storedContentTag and storedWeightTag are how BDS saves what a storage item holds
-	// and its weight in the item's tag; storageIDTag is the ID tag the client gets
-	// instead.
-	storedContentTag = "storage_item_component_content"
-	storedWeightTag  = "bundle_weight"
-	storageIDTag     = "bundle_id"
 	// storageWindow is the window BDS sends storage items' slots in (the registry
 	// window).
 	storageWindow = 125
@@ -39,16 +34,16 @@ const (
 
 // readStored takes a loaded item's saved contents out of its tag.
 func (s *ItemStack) readStored() {
-	list, hasList := s.Tag[storedContentTag].([]any)
-	_, hasWeight := s.Tag[storedWeightTag]
-	_, hasID := s.Tag[storageIDTag]
+	list, hasList := s.Tag[nbtkey.StorageContent].([]any)
+	_, hasWeight := s.Tag[nbtkey.BundleWeight]
+	_, hasID := s.Tag[nbtkey.BundleID]
 	if !hasList && !hasWeight && !hasID {
 		return
 	}
 	tag := maps.Clone(s.Tag)
-	delete(tag, storedContentTag)
-	delete(tag, storedWeightTag)
-	delete(tag, storageIDTag)
+	delete(tag, nbtkey.StorageContent)
+	delete(tag, nbtkey.BundleWeight)
+	delete(tag, nbtkey.BundleID)
 	if len(tag) == 0 {
 		tag = nil
 	}
@@ -57,7 +52,7 @@ func (s *ItemStack) readStored() {
 		m, _ := e.(map[string]any)
 		it := itemFromNBT(m)
 		slot := i
-		if v, ok := m["Slot"].(uint8); ok {
+		if v, ok := m[nbtkey.Slot].(uint8); ok {
 			slot = int(v)
 		}
 		for len(s.stored) <= slot {
@@ -83,8 +78,8 @@ func (s ItemStack) savedTag() map[string]any {
 			list = append(list, it.nbt(i, true))
 		}
 	}
-	tag[storedContentTag] = list
-	tag[storedWeightTag] = s.storedWeight
+	tag[nbtkey.StorageContent] = list
+	tag[nbtkey.BundleWeight] = s.storedWeight
 	return tag
 }
 
@@ -103,12 +98,12 @@ func (s ItemStack) networkTag(own bool) map[string]any {
 		tag = map[string]any{}
 	}
 	if s.storageID != 0 {
-		tag[storageIDTag] = s.storageID - 1
+		tag[nbtkey.BundleID] = s.storageID - 1
 	}
 	if own {
 		tag = withPages(tag)
 	} else {
-		delete(tag, bookPagesTag)
+		delete(tag, nbtkey.Pages)
 	}
 	showHeld(tag)
 	return tag
@@ -116,7 +111,7 @@ func (s ItemStack) networkTag(own bool) map[string]any {
 
 // hasPages reports whether a tag holds book pages.
 func hasPages(tag map[string]any) bool {
-	_, ok := tag[bookPagesTag]
+	_, ok := tag[nbtkey.Pages]
 	_, ref := tag[hx.PagesRefTag]
 	return ok || ref
 }
@@ -134,7 +129,7 @@ func holdsItems(tag map[string]any) bool {
 }
 
 // heldItemTags are the tags saved items are held under.
-var heldItemTags = [...]string{shulkerItemsTag, storedContentTag}
+var heldItemTags = [...]string{nbtkey.Items, nbtkey.StorageContent}
 
 // showHeld replaces the saved items a tag holds with what the client gets of them
 // (shownItemsOf). The tag must be the caller's own copy.
@@ -162,16 +157,16 @@ func shownItems(list []any) []any {
 
 // shownCompound is one saved item without its book pages, the rest shared.
 func shownCompound(m map[string]any) map[string]any {
-	t, ok := m["tag"].(map[string]any)
+	t, ok := m[nbtkey.Tag].(map[string]any)
 	if !ok || !hasPages(t) && !holdsItems(t) {
 		return m
 	}
 	tag := maps.Clone(t)
-	delete(tag, bookPagesTag)
+	delete(tag, nbtkey.Pages)
 	delete(tag, hx.PagesRefTag)
 	showHeld(tag)
 	out := maps.Clone(m)
-	out["tag"] = tag
+	out[nbtkey.Tag] = tag
 	return out
 }
 

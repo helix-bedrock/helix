@@ -16,7 +16,6 @@ import (
 // BDS's names and numbers for a crafter.
 const (
 	crafterBlock       = "minecraft:crafter"
-	crafterEntityID    = "Crafter"
 	crafterSize        = 9
 	crafterGridWidth   = 3
 	disabledSlotsTag   = "disabled_slots"

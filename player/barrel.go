@@ -19,10 +19,9 @@ import (
 
 // Barrel numbers and names.
 const (
-	barrelBlock    = "minecraft:barrel"
-	barrelEntityID = "Barrel"
-	barrelSize     = 27
-	barrelOpenBit  = "open_bit"
+	barrelBlock   = "minecraft:barrel"
+	barrelSize    = 27
+	barrelOpenBit = "open_bit"
 )
 
 // barrelOpen sets a barrel's open_bit, with its sound, when it opens or closes.

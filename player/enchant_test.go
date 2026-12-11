@@ -8,6 +8,7 @@ import (
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/world/cube"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // enchantPlayer is a survival player on a host with vanilla's gameplay set up.
@@ -130,7 +131,7 @@ func TestAnvil(t *testing.T) {
 		t.Fatal("nothing to do made a result")
 	}
 
-	dear := withTag(stack("minecraft:iron_sword", 200), repairCostTag, int32(40))
+	dear := withTag(stack("minecraft:iron_sword", 200), nbtkey.RepairCost, int32(40))
 	if out = vanillaAnvil(p, dear, stack("minecraft:iron_sword", 200), ""); !out.TooExpensive {
 		t.Fatal("not too expensive")
 	}
@@ -223,7 +224,7 @@ func TestEnchantAction(t *testing.T) {
 	if len(c.slots) != 2 || c.slots[0].left != 1 || c.slots[1].left != 3 {
 		t.Fatalf("slots %+v", c.slots)
 	}
-	if res := c.results[0].stack; res.Name != "minecraft:iron_sword" || res.Tag[enchantTag] == nil {
+	if res := c.results[0].stack; res.Name != "minecraft:iron_sword" || res.Tag[nbtkey.Ench] == nil {
 		t.Fatalf("result %+v", res)
 	}
 	p.requests.craft = craftState{}
@@ -336,7 +337,7 @@ func TestEnchantTableEntity(t *testing.T) {
 	}
 	pos := cube.Pos{1, 2, 3}
 	saved := be.SaveData(pos)
-	if saved["id"] != enchantTableEntityID || saved[enchantTableRotation] != float32(0) || saved["y"] != int32(2) {
+	if saved["id"] != nbtkey.BlockEntityEnchantTable || saved[enchantTableRotation] != float32(0) || saved["y"] != int32(2) {
 		t.Fatalf("saved %v", saved)
 	}
 	saved["CustomName"] = "Mine"
@@ -471,7 +472,7 @@ func TestEnchantBook(t *testing.T) {
 	if status != protocol.ItemStackResponseStatusOK || !p.requests.refresh {
 		t.Fatalf("status %d refresh %v", status, p.requests.refresh)
 	}
-	if res := p.requests.craft.results[0].stack; res.Name != itemEnchantedBook || res.Tag[enchantTag] == nil {
+	if res := p.requests.craft.results[0].stack; res.Name != itemEnchantedBook || res.Tag[nbtkey.Ench] == nil {
 		t.Fatalf("result %+v", res)
 	}
 }

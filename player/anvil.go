@@ -11,6 +11,7 @@ import (
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // BDS 1.26.60's anvil and grindstone.
@@ -107,7 +108,7 @@ func loadRepairRules() (map[string]*repairRules, error) {
 			rule.amount, _ = m["repair_amount"].(string)
 			for _, x := range anyList(m["items"]) {
 				d, _ := x.(map[string]any)
-				if name, ok := d["name"].(string); ok {
+				if name, ok := d[nbtkey.BlockName].(string); ok {
 					rule.names = append(rule.names, name)
 				}
 				if tag, ok := d["tags"].(string); ok {
@@ -201,7 +202,7 @@ func (p *Player) useGrindstone(r *world.Region, u *BlockUse) bool {
 
 // repairCost is what anvils have added to an item's price.
 func repairCost(s ItemStack) int32 {
-	v, _ := s.Tag[repairCostTag].(int32)
+	v, _ := s.Tag[nbtkey.RepairCost].(int32)
 	return v
 }
 
@@ -225,14 +226,14 @@ func withTag(s ItemStack, key string, value any) ItemStack {
 }
 
 // withDamage is s with its damage set.
-func withDamage(s ItemStack, damage int32) ItemStack { return withTag(s, "Damage", damage) }
+func withDamage(s ItemStack, damage int32) ItemStack { return withTag(s, nbtkey.Damage, damage) }
 
 // damageable reports whether an item has durability and is not marked unbreakable.
 func (p *Player) damageable(s ItemStack) bool {
 	if s.Empty() || p.maxDamage(s.Name) <= 0 {
 		return false
 	}
-	u, _ := s.Tag["Unbreakable"].(uint8)
+	u, _ := s.Tag[nbtkey.Unbreakable].(uint8)
 	return u == 0
 }
 
@@ -297,7 +298,7 @@ func (p *Player) componentRepair(s ItemStack, rule *repairRule, other ItemStack)
 // item and what that adds to the cost. A book's price counts half, and a stack pays one
 // fixed price.
 func (p *Player) anvilMerge(first, second, result ItemStack, book bool) (ItemStack, int32) {
-	if second.Tag[enchantTag] == nil {
+	if second.Tag[nbtkey.Ench] == nil {
 		return result, 0
 	}
 	g := p.s.game
@@ -320,7 +321,7 @@ func vanillaAnvil(p *Player, first, second ItemStack, name string) AnvilResult {
 		return AnvilResult{}
 	}
 	result := first
-	book := second.Name == itemEnchantedBook && second.Tag[enchantTag] != nil
+	book := second.Name == itemEnchantedBook && second.Tag[nbtkey.Ench] != nil
 	prior := repairCost(first) + repairCost(second)
 	var cost, used int32
 	if !second.Empty() {
@@ -362,7 +363,7 @@ func vanillaAnvil(p *Player, first, second ItemStack, name string) AnvilResult {
 	if !nameOnly {
 		price = 2*price + 1
 	}
-	out := AnvilResult{Result: withTag(result, repairCostTag, price), Cost: total, SecondUsed: uint8(max(min(used, 255), 0)), MinLevel: total, TooExpensive: tooExpensive} //nolint:gosec // clamped
+	out := AnvilResult{Result: withTag(result, nbtkey.RepairCost, price), Cost: total, SecondUsed: uint8(max(min(used, 255), 0)), MinLevel: total, TooExpensive: tooExpensive} //nolint:gosec // clamped
 	if creative {
 		out.Cost, out.MinLevel = 0, 0
 	}
@@ -425,20 +426,20 @@ func (p *Player) anvilCombine(first, second ItemStack, book bool) (result ItemSt
 
 // withName is s with an anvil's name, or none.
 func withName(s ItemStack, name string) ItemStack {
-	display, _ := s.Tag["display"].(map[string]any)
+	display, _ := s.Tag[nbtkey.Display].(map[string]any)
 	display = maps.Clone(display)
 	if display == nil {
 		display = map[string]any{}
 	}
 	if name == "" {
-		delete(display, "Name")
+		delete(display, nbtkey.Name)
 	} else {
-		display["Name"] = name
+		display[nbtkey.Name] = name
 	}
 	if len(display) == 0 {
-		return withTag(s, "display", nil)
+		return withTag(s, nbtkey.Display, nil)
 	}
-	return withTag(s, "display", display)
+	return withTag(s, nbtkey.Display, display)
 }
 
 // craftAnvil is the anvil's action: the server works out the result by itself, and the
@@ -548,7 +549,7 @@ func (g *gameplay) keepCurses(result ItemStack, inputs ...ItemStack) (out ItemSt
 		return result, kept, false
 	}
 	writeEnchants(&result, l)
-	return withTag(result, repairCostTag, grindstoneCurseCost[count]), kept, true
+	return withTag(result, nbtkey.RepairCost, grindstoneCurseCost[count]), kept, true
 }
 
 // grindstoneChanges reports whether a grindstone did anything to an item: its

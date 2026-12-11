@@ -4,6 +4,7 @@ import (
 	"math"
 
 	"github.com/helix-bedrock/protocol"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // attributeDef is one of a player's attributes as BDS 1.26.60 defines it.
@@ -86,7 +87,7 @@ func DefaultAttributes() Attributes {
 // load reads the values BDS saved in the player's "Attributes" list. A
 // saved attribute without "Current" is at its base.
 func (a *Attributes) load(data map[string]any) {
-	list, ok := data["Attributes"].([]any)
+	list, ok := data[nbtkey.Attributes].([]any)
 	if !ok {
 		return
 	}
@@ -95,8 +96,8 @@ func (a *Attributes) load(data map[string]any) {
 		if !ok {
 			continue
 		}
-		name, _ := m["Name"].(string)
-		base, ok := m["Base"].(float32)
+		name, _ := m[nbtkey.Name].(string)
+		base, ok := m[nbtkey.Base].(float32)
 		if !ok {
 			continue
 		}
@@ -104,7 +105,7 @@ func (a *Attributes) load(data map[string]any) {
 			if d.name != name {
 				continue
 			}
-			cur, ok := m["Current"].(float32)
+			cur, ok := m[nbtkey.Current].(float32)
 			if !ok {
 				cur = base
 			}
@@ -141,7 +142,7 @@ func (a *Attributes) maximum(i int) float32 {
 // player's data. In a saved list only the current values are updated, so
 // the modifiers and fields Helix does not use yet are kept.
 func (a *Attributes) save(data map[string]any) {
-	if list, ok := data["Attributes"].([]any); ok {
+	if list, ok := data[nbtkey.Attributes].([]any); ok {
 		a.update(list)
 		return
 	}
@@ -150,13 +151,13 @@ func (a *Attributes) save(data map[string]any) {
 		if !d.saved {
 			continue
 		}
-		m := map[string]any{"Name": d.name, "Base": a[i].base, "DefaultMin": d.min, "DefaultMax": d.max}
+		m := map[string]any{nbtkey.Name: d.name, nbtkey.Base: a[i].base, nbtkey.DefaultMin: d.min, nbtkey.DefaultMax: d.max}
 		if a[i].current != a[i].base {
-			m["Current"] = a[i].current
+			m[nbtkey.Current] = a[i].current
 		}
 		list = append(list, m)
 	}
-	data["Attributes"] = list
+	data[nbtkey.Attributes] = list
 }
 
 // update writes the base and current values into a saved list: "Current" when it differs
@@ -167,16 +168,16 @@ func (a *Attributes) update(list []any) {
 		if !ok {
 			continue
 		}
-		name, _ := m["Name"].(string)
+		name, _ := m[nbtkey.Name].(string)
 		for i, d := range playerAttributes {
 			if d.name != name || !d.saved {
 				continue
 			}
-			m["Base"] = a[i].base
+			m[nbtkey.Base] = a[i].base
 			if a[i].current != a[i].base {
-				m["Current"] = a[i].current
+				m[nbtkey.Current] = a[i].current
 			} else {
-				delete(m, "Current")
+				delete(m, nbtkey.Current)
 			}
 		}
 	}

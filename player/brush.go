@@ -8,6 +8,7 @@ import (
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // Brushing suspicious sand and gravel, as BDS 1.26.60 does it (the research note is
@@ -40,7 +41,6 @@ import (
 // block that breaks when it lands), other players seeing the brushing arm (startUsingItem).
 const (
 	brushItem             = "minecraft:brush"
-	brushableEntityID     = "BrushableBlock"
 	nameSuspiciousSand    = "minecraft:suspicious_sand"
 	nameSuspiciousGravel  = "minecraft:suspicious_gravel"
 	nameSand              = "minecraft:sand"
@@ -50,8 +50,6 @@ const (
 	brushCountTag         = "brush_count"
 	brushDirectionTag     = "brush_direction"
 	brushItemTag          = "item"
-	brushLootTag          = "LootTable"
-	brushLootSeedTag      = "LootTableSeed"
 	brushStrokeTicks      = 10
 	brushStrokesToFinish  = 10
 	brushBusyTicks        = 40
@@ -120,10 +118,10 @@ func (b *Brushable) BindBlockEntity(h world.ChunkHandle) { b.chunk = h }
 func (b *Brushable) SaveData(pos cube.Pos) map[string]any {
 	m := maps.Clone(b.saved)
 	if m == nil {
-		m = map[string]any{"isMovable": uint8(1)}
+		m = map[string]any{nbtkey.IsMovable: uint8(1)}
 	}
-	m["id"] = brushableEntityID
-	m["x"], m["y"], m["z"] = int32(pos[0]), int32(pos[1]), int32(pos[2]) //nolint:gosec // block coordinates fit int32
+	m[nbtkey.ID] = nbtkey.BlockEntityBrushableBlock
+	m[nbtkey.X], m[nbtkey.Y], m[nbtkey.Z] = int32(pos[0]), int32(pos[1]), int32(pos[2]) //nolint:gosec // block coordinates fit int32
 	m[brushCountTag] = b.count
 	m[brushDirectionTag] = b.dir
 	if !b.item.Empty() {
@@ -151,9 +149,9 @@ func (b *Brushable) changed(r *world.Region, pos cube.Pos) {
 // unpack rolls the loot table into its slot, as RandomizableBlockActorContainer's unpack: the
 // table is used once and forgotten.
 func (b *Brushable) unpack(r *world.Region, pos cube.Pos) {
-	table, _ := b.saved[brushLootTag].(string)
-	delete(b.saved, brushLootTag)
-	delete(b.saved, brushLootSeedTag)
+	table, _ := b.saved[nbtkey.LootTable].(string)
+	delete(b.saved, nbtkey.LootTable)
+	delete(b.saved, nbtkey.LootTableSeed)
 	s := b.s
 	if table == "" || s.entityLoot == nil || !s.entityLoot.Has(table) {
 		return

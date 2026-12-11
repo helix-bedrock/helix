@@ -13,6 +13,7 @@ import (
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // Monster spawners and spawn eggs, as BDS 1.26.60.
@@ -60,8 +61,6 @@ const (
 	spawnerDisplayW     = 0.8
 	spawnerDisplayH     = 1.8
 	spawnerDisplayScale = 1
-	// spawnerEntityID is the block entity's saved id.
-	spawnerEntityID = "MobSpawner"
 	// mobSpawnerBlock is the spawner's block.
 	mobSpawnerBlock = "minecraft:mob_spawner"
 	// blockEventSpawnerDelay is the BlockEvent a delay reset sends.
@@ -133,10 +132,10 @@ func (m *MobSpawner) BindBlockEntity(h world.ChunkHandle) { m.chunk = h }
 func (m *MobSpawner) SaveData(pos cube.Pos) map[string]any {
 	data := maps.Clone(m.saved)
 	if data == nil {
-		data = map[string]any{"isMovable": uint8(1)}
+		data = map[string]any{nbtkey.IsMovable: uint8(1)}
 	}
-	data["id"] = spawnerEntityID
-	data["x"], data["y"], data["z"] = int32(pos[0]), int32(pos[1]), int32(pos[2]) //nolint:gosec // block coordinates fit int32
+	data[nbtkey.ID] = nbtkey.BlockEntityMobSpawner
+	data[nbtkey.X], data[nbtkey.Y], data[nbtkey.Z] = int32(pos[0]), int32(pos[1]), int32(pos[2]) //nolint:gosec // block coordinates fit int32
 	data["EntityIdentifier"] = m.entity
 	data["Delay"] = int16(m.delay)                     //nolint:gosec // BDS saves shorts
 	data["MinSpawnDelay"] = int16(m.minDelay)          //nolint:gosec // BDS saves shorts

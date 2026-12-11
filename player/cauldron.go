@@ -9,6 +9,7 @@ import (
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // Cauldrons as BDS 1.26.60 runs them: the cauldron's use, its level setter, its level event, the dye mix
@@ -20,14 +21,12 @@ import (
 // use returns true on every path.
 const (
 	nameCauldron      = "minecraft:cauldron"
-	cauldronEntityID  = "Cauldron"
 	cauldronLevelKey  = "fill_level"
 	cauldronLiquidKey = "cauldron_liquid"
 	// The tags BDS saves a cauldron with.
 	cauldronPotionTag = "PotionId"
 	cauldronTypeTag   = "PotionType"
 	cauldronColorTag  = "CustomColor"
-	cauldronItemsTag  = "Items"
 
 	cauldronFull = 6
 	// cauldronBottle is what a bottle takes or gives, in levels.
@@ -121,12 +120,12 @@ func (c *Cauldron) KeepBlockEntity(block uint32) bool {
 func (c *Cauldron) SaveData(pos cube.Pos) map[string]any {
 	m := maps.Clone(c.saved)
 	if m == nil {
-		m = map[string]any{"isMovable": uint8(1)}
+		m = map[string]any{nbtkey.IsMovable: uint8(1)}
 	}
-	m["id"] = cauldronEntityID
-	m["x"], m["y"], m["z"] = int32(pos[0]), int32(pos[1]), int32(pos[2]) //nolint:gosec // block coordinates fit int32
-	if _, ok := m[cauldronItemsTag]; !ok {
-		m[cauldronItemsTag] = []any{}
+	m[nbtkey.ID] = nbtkey.BlockEntityCauldron
+	m[nbtkey.X], m[nbtkey.Y], m[nbtkey.Z] = int32(pos[0]), int32(pos[1]), int32(pos[2]) //nolint:gosec // block coordinates fit int32
+	if _, ok := m[nbtkey.Items]; !ok {
+		m[nbtkey.Items] = []any{}
 	}
 	m[cauldronPotionTag] = int16(c.potion) //nolint:gosec // potion IDs fit
 	m[cauldronTypeTag] = c.potionType
@@ -580,7 +579,7 @@ func (cu *cauldronUse) washShulker() {
 		return
 	}
 	box := ItemStack{Name: nameUndyedShulkerBox, Count: 1, Tag: cu.held.Tag}
-	box.Block = map[string]any{"name": nameUndyedShulkerBox, "states": blocks.States(id), "version": blocks.Version(id)}
+	box.Block = map[string]any{nbtkey.BlockName: nameUndyedShulkerBox, nbtkey.States: blocks.States(id), nbtkey.Version: blocks.Version(id)}
 	cu.setHeld(box)
 	s.setCauldronLevel(cu.r, cu.pos, cu.c, cu.level-1, cauldronWater)
 	cu.post(gameEventFluidPickup)

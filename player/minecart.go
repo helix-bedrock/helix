@@ -15,6 +15,7 @@ import (
 	"github.com/helix-bedrock/world/chunk"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // Minecarts, from BDS 1.26.60's Minecart classes and movement systems, and their
@@ -116,9 +117,8 @@ const (
 
 	cartFlags = 1<<protocol.EntityDataFlagHasGravity | 1<<protocol.EntityDataFlagHasCollision | 1<<protocol.EntityDataFlagStackable
 
-	cartKeyItems = "Items"
-	cartKeyFuse  = "Fuse"
-	cartKeyLit   = "IsFuseLit"
+	cartKeyFuse = "Fuse"
+	cartKeyLit  = "IsFuseLit"
 )
 
 // railExits are BDS's rail table: for each direction, the two ends of a rail, as x, y, z.
@@ -1305,10 +1305,10 @@ func (m *Minecart) saveEntity(e *world.Entity) (chunk.Entity, bool) {
 		data = map[string]any{}
 	}
 	pos, rot := e.Position(), e.Rotation()
-	data["identifier"] = m.spec.id
-	data["Pos"] = []float32{pos[0], pos[1], pos[2]}
-	data["Motion"] = []float32{m.vel[0], m.vel[1], m.vel[2]}
-	data["Rotation"] = []float32{rot.Yaw, rot.Pitch}
+	data[nbtkey.Identifier] = m.spec.id
+	data[nbtkey.Pos] = []float32{pos[0], pos[1], pos[2]}
+	data[nbtkey.Motion] = []float32{m.vel[0], m.vel[1], m.vel[2]}
+	data[nbtkey.Rotation] = []float32{rot.Yaw, rot.Pitch}
 	if m.chest != nil {
 		items := []any{}
 		for i, s := range m.chest.items {
@@ -1316,7 +1316,7 @@ func (m *Minecart) saveEntity(e *world.Entity) (chunk.Entity, bool) {
 				items = append(items, s.nbt(i, true))
 			}
 		}
-		data[cartKeyItems] = items
+		data[nbtkey.Items] = items
 	}
 	if m.spec.tnt {
 		data[cartKeyFuse] = uint8(min(max(m.fuse, 0), math.MaxUint8)) //nolint:gosec // clamped
@@ -1341,7 +1341,7 @@ func (m *Minecart) saveEntity(e *world.Entity) (chunk.Entity, bool) {
 
 // loadCart brings back a saved minecart.
 func (s *Host) loadCart(r *world.Region, at mcdb.ChunkPos, saved chunk.Entity, id string) bool {
-	pos, ok := floats(saved.Data["Pos"])
+	pos, ok := floats(saved.Data[nbtkey.Pos])
 	if !ok || len(pos) != 3 {
 		return false
 	}
@@ -1353,21 +1353,21 @@ func (s *Host) loadCart(r *world.Region, at mcdb.ChunkPos, saved chunk.Entity, i
 	if m.seats != nil {
 		m.awayIDs, m.awayTicks = loadLinks(saved.Data), reseatTicks
 	}
-	if v, isList := floats(saved.Data["Motion"]); isList && len(v) == 3 {
+	if v, isList := floats(saved.Data[nbtkey.Motion]); isList && len(v) == 3 {
 		m.vel = mgl32.Vec3{v[0], v[1], v[2]}
 	}
 	var rot world.Rotation
-	if v, isList := floats(saved.Data["Rotation"]); isList && len(v) == 2 {
+	if v, isList := floats(saved.Data[nbtkey.Rotation]); isList && len(v) == 2 {
 		rot = world.Rotation{Yaw: v[0], Pitch: v[1], HeadYaw: v[0]}
 	}
 	if m.chest != nil {
-		for _, item := range compounds(saved.Data[cartKeyItems]) {
-			slot, _ := item["Slot"].(uint8)
+		for _, item := range compounds(saved.Data[nbtkey.Items]) {
+			slot, _ := item[nbtkey.Slot].(uint8)
 			if int(slot) < m.chest.halfSize() {
 				m.chest.items[slot] = s.loadedItem(item)
 			}
 		}
-		delete(m.saved, cartKeyItems)
+		delete(m.saved, nbtkey.Items)
 	}
 	if m.spec.tnt {
 		fuse, _ := saved.Data[cartKeyFuse].(uint8)

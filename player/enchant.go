@@ -10,18 +10,13 @@ import (
 	"github.com/helix-bedrock/helix/plugin"
 	"github.com/helix-bedrock/helix/registry"
 	"github.com/helix-bedrock/protocol/packet"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // BDS 1.26.60's enchantment numbers.
 const (
 	// enchantActivations is how many lists an item keeps its enchantments in.
 	enchantActivations = 3
-	// enchantTag, enchantID and enchantLevel are how an item saves them.
-	enchantTag   = "ench"
-	enchantID    = "id"
-	enchantLevel = "lvl"
-	// repairCostTag is what using an anvil has added to the item's price.
-	repairCostTag = "RepairCost"
 	// itemBook becomes itemEnchantedBook once it has an enchantment.
 	itemBook          = "minecraft:book"
 	itemEnchantedBook = "minecraft:enchanted_book"
@@ -646,13 +641,13 @@ func writeEnchants(s *ItemStack, l enchantList) {
 	var saved []any
 	for _, list := range l.lists {
 		for _, v := range list {
-			saved = append(saved, map[string]any{enchantID: v.ID, enchantLevel: v.Level})
+			saved = append(saved, map[string]any{nbtkey.ID: v.ID, nbtkey.EnchLevel: v.Level})
 		}
 	}
 	if len(saved) == 0 {
-		delete(tag, enchantTag)
+		delete(tag, nbtkey.Ench)
 	} else {
-		tag[enchantTag] = saved
+		tag[nbtkey.Ench] = saved
 	}
 	s.Tag = tag
 }
@@ -736,7 +731,7 @@ func (s ItemStack) WithoutEnchant(id int16) ItemStack {
 func (s ItemStack) RepairCost() int32 { return repairCost(s) }
 
 // WithRepairCost returns the item with that price.
-func (s ItemStack) WithRepairCost(cost int32) ItemStack { return withTag(s, repairCostTag, cost) }
+func (s ItemStack) WithRepairCost(cost int32) ItemStack { return withTag(s, nbtkey.RepairCost, cost) }
 
 // AddEnchant adds an enchantment by the rules a table's own go by, and reports whether
 // it went on. A book becomes an enchanted book. Runs: anywhere.

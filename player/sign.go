@@ -9,25 +9,14 @@ import (
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // Signs and hanging signs as BDS 1.26.60 runs them (SignBlockActor, HangingSignBlockActor,
 // SignBlock, HangingSignBlock, SignItem, HangingSignItem). The research note is private.
 const (
-	signEntityID        = "Sign"
-	hangingSignEntityID = "HangingSign"
-	// The tags BDS saves a sign in.
-	signFrontTag      = "FrontText"
-	signBackTag       = "BackText"
-	signWaxedTag      = "IsWaxed"
-	signLockedTag     = "LockedForEditingBy"
 	signTextTag       = "Text"
 	signFilteredTag   = "FilteredText"
-	signOwnerTag      = "TextOwner"
-	signColorTag      = "SignTextColor"
-	signGlowTag       = "IgnoreLighting"
-	signHideGlowTag   = "HideGlowOutline"
-	signPersistTag    = "PersistFormatting"
 	signRotationState = "ground_sign_direction"
 	signFacingState   = "facing_direction"
 	signHangingState  = "hanging"
@@ -97,23 +86,23 @@ func newSignEntity(hanging bool) *signEntity {
 func (e *signEntity) SaveData(pos cube.Pos) map[string]any {
 	m := maps.Clone(e.saved)
 	if m == nil {
-		m = map[string]any{"isMovable": uint8(1)}
+		m = map[string]any{nbtkey.IsMovable: uint8(1)}
 	}
-	m["id"] = signEntityID
+	m[nbtkey.ID] = nbtkey.BlockEntitySign
 	if e.hanging {
-		m["id"] = hangingSignEntityID
+		m[nbtkey.ID] = nbtkey.BlockEntityHangingSign
 	}
-	m["x"], m["y"], m["z"] = int32(pos[0]), int32(pos[1]), int32(pos[2]) //nolint:gosec // block coordinates fit int32
-	m[signFrontTag] = e.Front.save()
-	m[signBackTag] = e.Back.save()
-	m[signWaxedTag] = flagByte(e.Waxed)
+	m[nbtkey.X], m[nbtkey.Y], m[nbtkey.Z] = int32(pos[0]), int32(pos[1]), int32(pos[2]) //nolint:gosec // block coordinates fit int32
+	m[nbtkey.FrontText] = e.Front.save()
+	m[nbtkey.BackText] = e.Back.save()
+	m[nbtkey.IsWaxed] = flagByte(e.Waxed)
 	return m
 }
 
 // NetworkData is the save with who has it open, as BDS sends a sign.
 func (e *signEntity) NetworkData(pos cube.Pos) map[string]any {
 	m := e.SaveData(pos)
-	m[signLockedTag] = e.editorID()
+	m[nbtkey.LockedForEditingBy] = e.editorID()
 	return m
 }
 
@@ -137,9 +126,9 @@ func (e *signEntity) editing() bool {
 // save is a side as BDS saves one.
 func (s SignSide) save() map[string]any {
 	return map[string]any{
-		signGlowTag: flagByte(s.Glowing), signHideGlowTag: flagByte(s.HideGlowOutline),
-		signColorTag: s.Color, signPersistTag: flagByte(s.PersistFormatting),
-		signOwnerTag: s.Owner, signTextTag: s.Text, signFilteredTag: s.FilteredText,
+		nbtkey.IgnoreLighting: flagByte(s.Glowing), nbtkey.HideGlowOutline: flagByte(s.HideGlowOutline),
+		nbtkey.SignTextColor: s.Color, nbtkey.PersistFormatting: flagByte(s.PersistFormatting),
+		nbtkey.TextOwner: s.Owner, signTextTag: s.Text, signFilteredTag: s.FilteredText,
 	}
 }
 
@@ -151,19 +140,19 @@ func loadSignSide(v any) SignSide {
 	if !ok {
 		return s
 	}
-	if b, has := m[signGlowTag].(uint8); has {
+	if b, has := m[nbtkey.IgnoreLighting].(uint8); has {
 		s.Glowing = b != 0
 	}
-	if b, has := m[signHideGlowTag].(uint8); has {
+	if b, has := m[nbtkey.HideGlowOutline].(uint8); has {
 		s.HideGlowOutline = b != 0
 	}
-	if c, has := m[signColorTag].(int32); has {
+	if c, has := m[nbtkey.SignTextColor].(int32); has {
 		s.Color = c
 	}
-	if b, has := m[signPersistTag].(uint8); has {
+	if b, has := m[nbtkey.PersistFormatting].(uint8); has {
 		s.PersistFormatting = b != 0
 	}
-	s.Owner, _ = m[signOwnerTag].(string)
+	s.Owner, _ = m[nbtkey.TextOwner].(string)
 	s.Text, _ = m[signTextTag].(string)
 	s.FilteredText, _ = m[signFilteredTag].(string)
 	return s
@@ -172,15 +161,15 @@ func loadSignSide(v any) SignSide {
 // loadSign brings back a saved sign. Signs saved before 1.20's two sides (Text, Text1..4)
 // are not read.
 func loadSign(saved map[string]any) *signEntity {
-	id, _ := saved["id"].(string)
-	e := newSignEntity(id == hangingSignEntityID)
+	id, _ := saved[nbtkey.ID].(string)
+	e := newSignEntity(id == nbtkey.BlockEntityHangingSign)
 	e.saved = maps.Clone(saved)
-	e.Front = loadSignSide(saved[signFrontTag])
-	e.Back = loadSignSide(saved[signBackTag])
-	if b, ok := saved[signWaxedTag].(uint8); ok {
+	e.Front = loadSignSide(saved[nbtkey.FrontText])
+	e.Back = loadSignSide(saved[nbtkey.BackText])
+	if b, ok := saved[nbtkey.IsWaxed].(uint8); ok {
 		e.Waxed = b != 0
 	}
-	for _, k := range [...]string{signFrontTag, signBackTag, signWaxedTag, signLockedTag} {
+	for _, k := range [...]string{nbtkey.FrontText, nbtkey.BackText, nbtkey.IsWaxed, nbtkey.LockedForEditingBy} {
 		delete(e.saved, k)
 	}
 	return e
@@ -530,8 +519,8 @@ func handleBlockActorData(p *Player, pk *packet.BlockActorData) {
 		return
 	}
 	front, back := e.Front, e.Back
-	editSignSide(&front, pk.NBTData[signFrontTag], p.XUID())
-	editSignSide(&back, pk.NBTData[signBackTag], p.XUID())
+	editSignSide(&front, pk.NBTData[nbtkey.FrontText], p.XUID())
+	editSignSide(&back, pk.NBTData[nbtkey.BackText], p.XUID())
 	e.editor = nil
 	if ev := &p.s.game.signEditEv; ev.Has() {
 		se := SignEditEvent{Player: p, Pos: pos, Front: front, Back: back}

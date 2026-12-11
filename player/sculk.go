@@ -12,6 +12,7 @@ import (
 	"github.com/helix-bedrock/protocol/nbt"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // Sculk sensors, calibrated sculk sensors and sculk shriekers as BDS 1.26.60 (the research
@@ -28,9 +29,6 @@ const (
 	sculkShriekerBlock   = "minecraft:sculk_shrieker"
 	amethystBlock        = "minecraft:amethyst_block"
 	buddingAmethystBlock = "minecraft:budding_amethyst"
-	sculkSensorID        = "SculkSensor"
-	calibratedSensorID   = "CalibratedSculkSensor"
-	sculkShriekerID      = "SculkShrieker"
 	vibrationListenerTag = "VibrationListener"
 	vibrationSelectorTag = "selector"
 	vibrationEventTag    = "event"
@@ -348,13 +346,13 @@ func (e *SculkSensor) BindBlockEntity(h world.ChunkHandle) { e.chunk = h }
 func (e *SculkSensor) SaveData(pos cube.Pos) map[string]any {
 	m := maps.Clone(e.saved)
 	if m == nil {
-		m = map[string]any{"isMovable": uint8(1)}
+		m = map[string]any{nbtkey.IsMovable: uint8(1)}
 	}
-	m["id"] = sculkSensorID
+	m[nbtkey.ID] = nbtkey.BlockEntitySculkSensor
 	if e.calibrated {
-		m["id"] = calibratedSensorID
+		m[nbtkey.ID] = nbtkey.BlockEntityCalibratedSculkSensor
 	}
-	m["x"], m["y"], m["z"] = int32(pos[0]), int32(pos[1]), int32(pos[2]) //nolint:gosec // block coordinates fit int32
+	m[nbtkey.X], m[nbtkey.Y], m[nbtkey.Z] = int32(pos[0]), int32(pos[1]), int32(pos[2]) //nolint:gosec // block coordinates fit int32
 	m[vibrationListenerTag] = e.l.save()
 	return m
 }
@@ -723,10 +721,10 @@ func (e *SculkShrieker) BindBlockEntity(h world.ChunkHandle) { e.chunk = h }
 func (e *SculkShrieker) SaveData(pos cube.Pos) map[string]any {
 	m := maps.Clone(e.saved)
 	if m == nil {
-		m = map[string]any{"isMovable": uint8(1)}
+		m = map[string]any{nbtkey.IsMovable: uint8(1)}
 	}
-	m["id"] = sculkShriekerID
-	m["x"], m["y"], m["z"] = int32(pos[0]), int32(pos[1]), int32(pos[2]) //nolint:gosec // block coordinates fit int32
+	m[nbtkey.ID] = nbtkey.BlockEntitySculkShrieker
+	m[nbtkey.X], m[nbtkey.Y], m[nbtkey.Z] = int32(pos[0]), int32(pos[1]), int32(pos[2]) //nolint:gosec // block coordinates fit int32
 	if e.hasQueued {
 		m[queuedThreatTag] = e.queued
 	}

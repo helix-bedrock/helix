@@ -6,6 +6,7 @@ import (
 
 	"github.com/helix-bedrock/helix/registry"
 	"github.com/helix-bedrock/protocol"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // ItemStack is a stack of items the server holds. The client only ever
@@ -60,7 +61,7 @@ func tagsEqual(a, b map[string]any) bool {
 		return false
 	}
 	for k, v := range a {
-		if k == shulkerItemsTag && ha != nil || k == bookPagesTag && pa != nil {
+		if k == nbtkey.Items && ha != nil || k == nbtkey.Pages && pa != nil {
 			continue
 		}
 		if w, ok := b[k]; !ok || !reflect.DeepEqual(v, w) {
@@ -73,15 +74,15 @@ func tagsEqual(a, b map[string]any) bool {
 // itemFromNBT reads an item as BDS saves it. An empty compound or a zero
 // count is an empty slot.
 func itemFromNBT(m map[string]any) ItemStack {
-	name, _ := m["Name"].(string)
-	count, _ := m["Count"].(uint8)
+	name, _ := m[nbtkey.Name].(string)
+	count, _ := m[nbtkey.Count].(uint8)
 	if name == "" || count == 0 {
 		return ItemStack{}
 	}
 	s := ItemStack{Name: name, Count: count, saved: map[string]any{}}
-	s.Meta, _ = m["Damage"].(int16)
-	s.Block, _ = m["Block"].(map[string]any)
-	s.Tag, _ = m["tag"].(map[string]any)
+	s.Meta, _ = m[nbtkey.Damage].(int16)
+	s.Block, _ = m[nbtkey.Block].(map[string]any)
+	s.Tag, _ = m[nbtkey.Tag].(map[string]any)
 	s.Tag = packItems(s.Tag)
 	s.readStored()
 	for k, v := range m {
@@ -101,21 +102,21 @@ func (s ItemStack) nbt(slot int, withSlot bool) map[string]any {
 		if !withSlot {
 			return map[string]any{}
 		}
-		return map[string]any{"Count": uint8(0), "Damage": int16(0), "Name": "", "Slot": uint8(slot), "WasPickedUp": uint8(0)} //nolint:gosec // slots are small
+		return map[string]any{nbtkey.Count: uint8(0), nbtkey.Damage: int16(0), nbtkey.Name: "", nbtkey.Slot: uint8(slot), nbtkey.WasPickedUp: uint8(0)} //nolint:gosec // slots are small
 	}
 	m := maps.Clone(s.saved)
 	if m == nil {
-		m = map[string]any{"WasPickedUp": uint8(0)}
+		m = map[string]any{nbtkey.WasPickedUp: uint8(0)}
 	}
-	m["Name"], m["Count"], m["Damage"] = s.Name, s.Count, s.Meta
+	m[nbtkey.Name], m[nbtkey.Count], m[nbtkey.Damage] = s.Name, s.Count, s.Meta
 	if s.Block != nil {
-		m["Block"] = s.Block
+		m[nbtkey.Block] = s.Block
 	}
 	if tag := s.savedTag(); tag != nil {
-		m["tag"] = tag
+		m[nbtkey.Tag] = tag
 	}
 	if withSlot {
-		m["Slot"] = uint8(slot) //nolint:gosec // slots are small
+		m[nbtkey.Slot] = uint8(slot) //nolint:gosec // slots are small
 	}
 	return m
 }
@@ -131,7 +132,7 @@ func (s ItemStack) shownNBT() map[string]any {
 		return m
 	}
 	tag := maps.Clone(s.networkTag(false))
-	delete(tag, storageIDTag)
+	delete(tag, nbtkey.BundleID)
 	if !s.storedEmpty() {
 		if tag == nil {
 			tag = map[string]any{}
@@ -140,16 +141,16 @@ func (s ItemStack) shownNBT() map[string]any {
 		for i, it := range s.stored {
 			if !it.Empty() {
 				shown := it.shownNBT()
-				shown["Slot"] = uint8(i) //nolint:gosec // bundle slots are few
+				shown[nbtkey.Slot] = uint8(i) //nolint:gosec // bundle slots are few
 				list = append(list, shown)
 			}
 		}
-		tag[storedContentTag], tag[storedWeightTag] = list, s.storedWeight
+		tag[nbtkey.StorageContent], tag[nbtkey.BundleWeight] = list, s.storedWeight
 	}
 	if len(tag) == 0 {
-		delete(m, "tag")
+		delete(m, nbtkey.Tag)
 	} else {
-		m["tag"] = tag
+		m[nbtkey.Tag] = tag
 	}
 	return m
 }
@@ -182,8 +183,8 @@ func (s ItemStack) networkAs(reg *registry.Registry, own bool) protocol.ItemInst
 		CanBePlacedOn: s.CanPlaceOn(), CanBreak: s.CanDestroy(),
 	}
 	if s.Block != nil {
-		name, _ := s.Block["name"].(string)
-		states, _ := s.Block["states"].(map[string]any)
+		name, _ := s.Block[nbtkey.BlockName].(string)
+		states, _ := s.Block[nbtkey.States].(map[string]any)
 		if id, ok := reg.Blocks.StateID(name, states); ok {
 			st.BlockRuntimeID = int32(reg.Blocks.Hash(id)) //nolint:gosec // hashes are sent as int32
 		}
@@ -205,7 +206,7 @@ func itemFromNetwork(reg *registry.Registry, st protocol.ItemStack) ItemStack {
 	}
 	if st.BlockRuntimeID != 0 {
 		if id, ok := reg.Blocks.HashToRuntimeID(uint32(st.BlockRuntimeID)); ok { //nolint:gosec // hashes are sent as int32
-			s.Block = map[string]any{"name": reg.Blocks.Name(id), "states": reg.Blocks.States(id), "version": reg.Blocks.Version(id)}
+			s.Block = map[string]any{nbtkey.BlockName: reg.Blocks.Name(id), nbtkey.States: reg.Blocks.States(id), nbtkey.Version: reg.Blocks.Version(id)}
 		}
 	}
 	return s

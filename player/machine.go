@@ -13,6 +13,7 @@ import (
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // Hopper, dispenser and dropper rules from BDS 1.26.60.
@@ -58,7 +59,7 @@ var machineSpecs = map[string]*machineSpec{
 	"minecraft:hopper":            {id: "Hopper", size: 5, window: byte(protocol.ContainerTypeHopper), hopper: true},
 	"minecraft:dispenser":         {id: "Dispenser", size: 9, window: byte(protocol.ContainerTypeDispenser)},
 	"minecraft:dropper":           {id: "Dropper", size: 9, window: byte(protocol.ContainerTypeDropper), dropper: true},
-	crafterBlock:                  {id: crafterEntityID, size: crafterSize, window: byte(protocol.ContainerTypeCrafter), crafter: true},
+	crafterBlock:                  {id: nbtkey.BlockEntityCrafter, size: crafterSize, window: byte(protocol.ContainerTypeCrafter), crafter: true},
 	"minecraft:furnace":           furnaceSpec,
 	"minecraft:lit_furnace":       furnaceSpec,
 	"minecraft:blast_furnace":     blastFurnaceSpec,
@@ -66,7 +67,7 @@ var machineSpecs = map[string]*machineSpec{
 	"minecraft:smoker":            smokerSpec,
 	"minecraft:lit_smoker":        smokerSpec,
 	brewingStandName:              brewingStandSpec,
-	barrelBlock:                   {id: barrelEntityID, size: barrelSize, window: byte(protocol.ContainerTypeContainer), barrel: true},
+	barrelBlock:                   {id: nbtkey.BlockEntityBarrel, size: barrelSize, window: byte(protocol.ContainerTypeContainer), barrel: true},
 }
 
 // machineByID is the spec of a saved id, nil if it is no such block.
@@ -86,8 +87,8 @@ func (s *Host) loadMachine(pos cube.Pos, saved map[string]any, spec *machineSpec
 	if c.furnace != nil {
 		c.furnace.load(saved)
 	}
-	for _, item := range compounds(saved["Items"]) {
-		slot, _ := item["Slot"].(uint8)
+	for _, item := range compounds(saved[nbtkey.Items]) {
+		slot, _ := item[nbtkey.Slot].(uint8)
 		if int(slot) < spec.size {
 			c.items[slot] = s.loadedItem(item)
 		}
@@ -100,7 +101,7 @@ func (s *Host) loadMachine(pos cube.Pos, saved map[string]any, spec *machineSpec
 		c.brewing.load(saved)
 	}
 	delete(c.saved, disabledSlotsTag)
-	delete(c.saved, "Items")
+	delete(c.saved, nbtkey.Items)
 	delete(c.saved, transferCooldownTag)
 	return c
 }

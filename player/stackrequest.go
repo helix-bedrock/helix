@@ -6,6 +6,7 @@ import (
 
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // The container IDs a stack request names a player's slots by.
@@ -271,8 +272,8 @@ func containerIndex(l []protocol.StackResponseContainerInfo, name protocol.FullC
 // customName is the name an anvil gave the item, which the response
 // carries.
 func customName(s ItemStack) string {
-	display, _ := s.Tag["display"].(map[string]any)
-	name, _ := display["Name"].(string)
+	display, _ := s.Tag[nbtkey.Display].(map[string]any)
+	name, _ := display[nbtkey.Name].(string)
 	return name
 }
 
@@ -700,7 +701,7 @@ func (p *Player) mayRemove(r slotRef, s ItemStack) bool {
 	if !s.Empty() && !p.mayTake(r.kind) {
 		return false
 	}
-	if lock, _ := s.Tag["minecraft:item_lock"].(uint8); lock == itemLockInSlot {
+	if lock, _ := s.Tag[nbtkey.ItemLock].(uint8); lock == itemLockInSlot {
 		return false
 	}
 	return r.kind != containerArmor || p.creative() || !p.s.game.itemHas(s, func(e *Enchantment) bool { return e.StaysWorn })
@@ -713,7 +714,7 @@ func (p *Player) mayPlace(r slotRef, s ItemStack) bool {
 	if s.Empty() {
 		return true
 	}
-	if lock, _ := s.Tag["minecraft:item_lock"].(uint8); lock == itemLockInSlot {
+	if lock, _ := s.Tag[nbtkey.ItemLock].(uint8); lock == itemLockInSlot {
 		return false
 	}
 	// A locked item stays with the player: BDS 1.26.60's validation of every other container
@@ -766,8 +767,8 @@ func playerOwnSlot(kind byte) bool {
 // hasEnchant reports whether the item has an enchantment, read from the
 // "ench" list BDS saves.
 func hasEnchant(s ItemStack, id int16) bool {
-	for _, e := range compounds(s.Tag["ench"]) {
-		if v, _ := e["id"].(int16); v == id {
+	for _, e := range compounds(s.Tag[nbtkey.Ench]) {
+		if v, _ := e[nbtkey.ID].(int16); v == id {
 			return true
 		}
 	}

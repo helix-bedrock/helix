@@ -10,17 +10,15 @@ import (
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // Banners as BDS 1.26.60 runs them (BannerBlockActor, BannerItem, BannerBlock). The research
 // note is private.
 const (
-	bannerItem     = "minecraft:banner"
-	standingBanner = "minecraft:standing_banner"
-	wallBanner     = "minecraft:wall_banner"
-	bannerEntityID = "Banner"
-	// The tags BDS saves a banner in, on the block entity and on the item.
-	bannerBaseTag     = "Base"
+	bannerItem        = "minecraft:banner"
+	standingBanner    = "minecraft:standing_banner"
+	wallBanner        = "minecraft:wall_banner"
 	bannerTypeTag     = "Type"
 	bannerPatternsTag = "Patterns"
 	bannerPatternTag  = "Pattern"
@@ -163,11 +161,11 @@ type bannerEntity struct {
 func (e *bannerEntity) SaveData(pos cube.Pos) map[string]any {
 	m := maps.Clone(e.saved)
 	if m == nil {
-		m = map[string]any{"isMovable": uint8(1)}
+		m = map[string]any{nbtkey.IsMovable: uint8(1)}
 	}
-	m["id"] = bannerEntityID
-	m["x"], m["y"], m["z"] = int32(pos[0]), int32(pos[1]), int32(pos[2]) //nolint:gosec // block coordinates fit int32
-	m[bannerBaseTag] = int32(e.Base)
+	m[nbtkey.ID] = nbtkey.BlockEntityBanner
+	m[nbtkey.X], m[nbtkey.Y], m[nbtkey.Z] = int32(pos[0]), int32(pos[1]), int32(pos[2]) //nolint:gosec // block coordinates fit int32
+	m[nbtkey.Base] = int32(e.Base)
 	m[bannerTypeTag] = e.Type
 	delete(m, bannerPatternsTag)
 	if len(e.Patterns) > 0 {
@@ -224,11 +222,11 @@ func (t *BannerTable) readPatterns(v any, limit int) []BannerLayer {
 func (s *Host) loadBanner(saved map[string]any) *bannerEntity {
 	t := s.banners()
 	e := &bannerEntity{saved: maps.Clone(saved)}
-	base, _ := tagInt(saved, bannerBaseTag)
+	base, _ := tagInt(saved, nbtkey.Base)
 	e.Base = uint8(base) //nolint:gosec // BDS keeps the low byte
 	e.Type, _ = tagInt(saved, bannerTypeTag)
 	e.Patterns = t.readPatterns(saved[bannerPatternsTag], t.MaxPatterns)
-	for _, k := range [...]string{bannerBaseTag, bannerTypeTag, bannerPatternsTag} {
+	for _, k := range [...]string{nbtkey.Base, bannerTypeTag, bannerPatternsTag} {
 		delete(e.saved, k)
 	}
 	return e
@@ -239,7 +237,7 @@ func (s *Host) loadBanner(saved map[string]any) *bannerEntity {
 func (s *Host) bannerOf(item ItemStack) Banner {
 	t := s.banners()
 	b := Banner{Base: uint8(item.Meta) & colorMask} //nolint:gosec // masked to a colour
-	if base, ok := tagInt(item.Tag, bannerBaseTag); ok {
+	if base, ok := tagInt(item.Tag, nbtkey.Base); ok {
 		b.Base = uint8(base) //nolint:gosec // BDS keeps the low byte
 	}
 	b.Type, _ = tagInt(item.Tag, bannerTypeTag)
@@ -252,7 +250,7 @@ func (s *Host) bannerOf(item ItemStack) Banner {
 // isMovable and Base as its tag.
 func bannerItemOf(e *bannerEntity, pos cube.Pos) ItemStack {
 	tag := e.SaveData(pos)
-	for _, k := range [...]string{"x", "y", "z", "id", "isMovable", bannerBaseTag} {
+	for _, k := range [...]string{nbtkey.X, nbtkey.Y, nbtkey.Z, nbtkey.ID, nbtkey.IsMovable, nbtkey.Base} {
 		delete(tag, k)
 	}
 	it := ItemStack{Name: bannerItem, Count: 1, Meta: int16(e.Base)}

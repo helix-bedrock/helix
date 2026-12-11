@@ -3,31 +3,24 @@ package player
 import (
 	"slices"
 	"strings"
-)
 
-// Adventure mode's item lists, as BDS 1.26.60 keeps them on an item (ItemStackBase's
-// can_place_on and can_destroy block lists, set by /give's components and saved as the item's
-// CanPlaceOn and CanDestroy, lists of block names). An adventure player may use the item on a
-// block it lists and break a block it lists, unless an allow or deny block says otherwise.
-const (
-	canPlaceOnKey = "CanPlaceOn"
-	canDestroyKey = "CanDestroy"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // CanPlaceOn is the blocks an adventure player may use the item on.
-func (s ItemStack) CanPlaceOn() []string { return s.blockList(canPlaceOnKey) }
+func (s ItemStack) CanPlaceOn() []string { return s.blockList(nbtkey.CanPlaceOn) }
 
 // CanDestroy is the blocks an adventure player may break holding the item.
-func (s ItemStack) CanDestroy() []string { return s.blockList(canDestroyKey) }
+func (s ItemStack) CanDestroy() []string { return s.blockList(nbtkey.CanDestroy) }
 
 // WithCanPlaceOn returns the stack with its can_place_on list set to blocks; none removes it.
 func (s ItemStack) WithCanPlaceOn(blocks []string) ItemStack {
-	return s.withBlockList(canPlaceOnKey, blocks)
+	return s.withBlockList(nbtkey.CanPlaceOn, blocks)
 }
 
 // WithCanDestroy returns the stack with its can_destroy list set to blocks; none removes it.
 func (s ItemStack) WithCanDestroy(blocks []string) ItemStack {
-	return s.withBlockList(canDestroyKey, blocks)
+	return s.withBlockList(nbtkey.CanDestroy, blocks)
 }
 
 // blockList reads a saved list of block names.
@@ -92,12 +85,9 @@ const (
 	ItemLockedInInventory ItemLock = itemLockInInventory
 )
 
-// itemLockTag is the item tag that holds an ItemLock.
-const itemLockTag = "minecraft:item_lock"
-
 // Lock is how the item is locked.
 func (s ItemStack) Lock() ItemLock {
-	switch v := s.Tag[itemLockTag].(type) {
+	switch v := s.Tag[nbtkey.ItemLock].(type) {
 	case uint8:
 		return ItemLock(v)
 	case int32:
@@ -109,21 +99,21 @@ func (s ItemStack) Lock() ItemLock {
 // WithLock returns the stack locked as l; ItemUnlocked removes the lock.
 func (s ItemStack) WithLock(l ItemLock) ItemStack {
 	if l == ItemUnlocked {
-		return withTag(s, itemLockTag, nil)
+		return withTag(s, nbtkey.ItemLock, nil)
 	}
-	return withTag(s, itemLockTag, uint8(l))
+	return withTag(s, nbtkey.ItemLock, uint8(l))
 }
 
 // KeptOnDeath reports whether the item stays with a player who dies (BDS's keep_on_death).
 func (s ItemStack) KeptOnDeath() bool {
-	_, keep := s.Tag[keepOnDeathTag]
+	_, keep := s.Tag[nbtkey.KeepOnDeath]
 	return keep
 }
 
 // WithKeepOnDeath returns the stack kept on death or not.
 func (s ItemStack) WithKeepOnDeath(keep bool) ItemStack {
 	if !keep {
-		return withTag(s, keepOnDeathTag, nil)
+		return withTag(s, nbtkey.KeepOnDeath, nil)
 	}
-	return withTag(s, keepOnDeathTag, uint8(1))
+	return withTag(s, nbtkey.KeepOnDeath, uint8(1))
 }

@@ -14,6 +14,7 @@ import (
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // Creaking hearts as BDS 1.26.60 runs them. The research note is private.
@@ -24,13 +25,12 @@ import (
 // player hits it (a trail of particles, and resin on the logs around) and when it crumbles;
 // the heart crumbles a creaking that is too far or out by day.
 const (
-	nameCreakingHeart     = "minecraft:creaking_heart"
-	creakingHeartEntityID = "CreakingHeart"
-	creakingID            = "minecraft:creaking"
-	nameResinClump        = "minecraft:resin_clump"
-	stateHeart            = "creaking_heart_state"
-	stateMultiFace        = "multi_face_direction_bits"
-	statePillarAxis       = "pillar_axis"
+	nameCreakingHeart = "minecraft:creaking_heart"
+	creakingID        = "minecraft:creaking"
+	nameResinClump    = "minecraft:resin_clump"
+	stateHeart        = "creaking_heart_state"
+	stateMultiFace    = "multi_face_direction_bits"
+	statePillarAxis   = "pillar_axis"
 
 	heartUprooted = "uprooted"
 	heartDormant  = "dormant"
@@ -120,10 +120,10 @@ func (h *CreakingHeart) KeepBlockEntity(block uint32) bool {
 func (h *CreakingHeart) SaveData(pos cube.Pos) map[string]any {
 	m := maps.Clone(h.saved)
 	if m == nil {
-		m = map[string]any{"isMovable": uint8(1)}
+		m = map[string]any{nbtkey.IsMovable: uint8(1)}
 	}
-	m["id"] = creakingHeartEntityID
-	m["x"], m["y"], m["z"] = int32(pos[0]), int32(pos[1]), int32(pos[2]) //nolint:gosec // block coordinates fit int32
+	m[nbtkey.ID] = nbtkey.BlockEntityCreakingHeart
+	m[nbtkey.X], m[nbtkey.Y], m[nbtkey.Z] = int32(pos[0]), int32(pos[1]), int32(pos[2]) //nolint:gosec // block coordinates fit int32
 	m[heartCreakingTag] = h.creaking
 	return m
 }

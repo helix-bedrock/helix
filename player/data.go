@@ -6,6 +6,7 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/mcdb"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // load reads the player's saved data: where they were, and the unique ID
@@ -49,13 +50,13 @@ func (p *Player) load() (pos mgl32.Vec3, rot world.Rotation, ok bool) {
 	if seed, isInt := data[enchantSeedTag].(int32); isInt {
 		p.enchant.seed, p.enchant.seeded = seed, true
 	}
-	if id, isInt := data["UniqueID"].(int64); isInt {
+	if id, isInt := data[nbtkey.UniqueID].(int64); isInt {
 		p.uniqueID = id
 	}
-	if r, isList := floats(data["Rotation"]); isList && len(r) == 2 {
+	if r, isList := floats(data[nbtkey.Rotation]); isList && len(r) == 2 {
 		rot = world.Rotation{Yaw: r[0], Pitch: r[1], HeadYaw: r[0]}
 	}
-	if v, isList := floats(data["Pos"]); isList && len(v) == 3 {
+	if v, isList := floats(data[nbtkey.Pos]); isList && len(v) == 3 {
 		return mgl32.Vec3{v[0], v[1], v[2]}, rot, true
 	}
 	return pos, rot, false
@@ -122,10 +123,10 @@ func (p *Player) saveCopy(pos mgl32.Vec3, rot world.Rotation) map[string]any {
 
 // fillSaveData writes the player's state into data.
 func (p *Player) fillSaveData(data map[string]any, pos mgl32.Vec3, rot world.Rotation) {
-	data["Pos"] = []float32{pos[0], pos[1], pos[2]}
-	data["Rotation"] = []float32{rot.Yaw, rot.Pitch}
+	data[nbtkey.Pos] = []float32{pos[0], pos[1], pos[2]}
+	data[nbtkey.Rotation] = []float32{rot.Yaw, rot.Pitch}
 	data["DimensionId"] = p.s.dimensionID(p.dim)
-	data["UniqueID"] = p.uniqueID
+	data[nbtkey.UniqueID] = p.uniqueID
 	data["PlayerGameMode"] = p.gameMode
 	p.abilities.save(data)
 	p.attributes.save(data)

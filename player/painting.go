@@ -15,6 +15,7 @@ import (
 	"github.com/helix-bedrock/world/chunk"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // Paintings as BDS 1.26.60 runs them. The research note is private.
@@ -488,9 +489,9 @@ func (p *Painting) saveEntity(e *world.Entity) (chunk.Entity, bool) {
 		data = map[string]any{}
 	}
 	pos, rot := e.Position(), e.Rotation()
-	data["identifier"] = paintingID
-	data["Pos"] = []float32{pos[0], pos[1], pos[2]}
-	data["Rotation"] = []float32{rot.Yaw, rot.Pitch}
+	data[nbtkey.Identifier] = paintingID
+	data[nbtkey.Pos] = []float32{pos[0], pos[1], pos[2]}
+	data[nbtkey.Rotation] = []float32{rot.Yaw, rot.Pitch}
 	data[paintingMotiveTag] = p.motive.Name
 	data[paintingDirTag] = uint8(p.dir) //nolint:gosec // 0 to 3
 	data[paintingOldDirTag] = uint8(oldPaintingDir(p.dir))
@@ -511,7 +512,7 @@ func oldPaintingDir(dir int32) int32 {
 
 // loadPainting brings back a saved painting as BDS reads one.
 func (s *Host) loadPainting(r *world.Region, at mcdb.ChunkPos, saved chunk.Entity) bool {
-	pos, ok := floats(saved.Data["Pos"])
+	pos, ok := floats(saved.Data[nbtkey.Pos])
 	if !ok || len(pos) != 3 {
 		return false
 	}

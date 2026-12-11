@@ -10,6 +10,7 @@ import (
 	"github.com/helix-bedrock/helix/mob"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // Frost Walker, matching BDS 1.26.70: boots with it freeze still water under a mob or player
@@ -112,14 +113,14 @@ func (s *Host) stillWater(b uint32) bool {
 
 // firstEnchantLevel is the level of the first enchantment id on s, ok false without it.
 func firstEnchantLevel(s ItemStack, id int16) (int16, bool) {
-	l, _ := unpacked(s.Tag["ench"]).([]any)
+	l, _ := unpacked(s.Tag[nbtkey.Ench]).([]any)
 	for _, x := range l {
 		e, ok := x.(map[string]any)
 		if !ok {
 			continue
 		}
-		if v, _ := e["id"].(int16); v == id {
-			lvl, _ := e["lvl"].(int16)
+		if v, _ := e[nbtkey.ID].(int16); v == id {
+			lvl, _ := e[nbtkey.EnchLevel].(int16)
 			return lvl, true
 		}
 	}

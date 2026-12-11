@@ -10,6 +10,7 @@ import (
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/nbt"
 	"github.com/helix-bedrock/protocol/packet"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // The horse window: the inventory of a mob with minecraft:inventory of container_type horse
@@ -35,7 +36,6 @@ const (
 	equipKeyItem     = "item"
 	equipKeyAccepted = "acceptedItems"
 	equipKeySlotItem = "slotItem"
-	itemKeyName      = "Name"
 	itemKeyAux       = "Aux"
 	// anyAux is an item descriptor's aux when it names none.
 	anyAux int16 = 0x7FFF
@@ -135,7 +135,7 @@ func (o *Mob) updateEquip(window byte) *packet.UpdateEquip {
 
 // descriptorTag is an item descriptor as BDS writes it.
 func descriptorTag(d string) map[string]any {
-	return map[string]any{itemKeyName: itemName(d), itemKeyAux: anyAux}
+	return map[string]any{nbtkey.Name: itemName(d), itemKeyAux: anyAux}
 }
 
 // horseSlot resolves a horse window's slot to the flat slots: HorseEquip's slot is an

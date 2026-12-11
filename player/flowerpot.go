@@ -6,6 +6,7 @@ import (
 	"github.com/helix-bedrock/helix/loot"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // Flower pots as BDS 1.26.60: the block entity (type 7, saved as "FlowerPot") with its
@@ -16,7 +17,6 @@ import (
 // Not built: the legacy "item"/"mData" save keys (worlds from before PlantBlock).
 const (
 	flowerPotBlock    = "minecraft:flower_pot"
-	flowerPotEntityID = "FlowerPot"
 	flowerPotPlantTag = "PlantBlock"
 	stateUpdateBit    = "update_bit"
 )
@@ -101,8 +101,8 @@ func (fp *FlowerPot) KeepBlockEntity(block uint32) bool {
 func (s *Host) loadFlowerPot(saved map[string]any) *FlowerPot {
 	fp := &FlowerPot{s: s, saved: maps.Clone(saved)}
 	if m, ok := saved[flowerPotPlantTag].(map[string]any); ok {
-		name, _ := m["name"].(string)
-		states, _ := m["states"].(map[string]any)
+		name, _ := m[nbtkey.BlockName].(string)
+		states, _ := m[nbtkey.States].(map[string]any)
 		if id, ok := s.reg.Blocks.StateID(name, states); ok && id != s.reg.Blocks.Air() {
 			fp.plant, fp.has = id, true
 		}
@@ -115,13 +115,13 @@ func (s *Host) loadFlowerPot(saved map[string]any) *FlowerPot {
 func (fp *FlowerPot) SaveData(pos cube.Pos) map[string]any {
 	m := maps.Clone(fp.saved)
 	if m == nil {
-		m = map[string]any{"isMovable": uint8(1)}
+		m = map[string]any{nbtkey.IsMovable: uint8(1)}
 	}
-	m["id"] = flowerPotEntityID
-	m["x"], m["y"], m["z"] = int32(pos[0]), int32(pos[1]), int32(pos[2]) //nolint:gosec // block coordinates fit int32
+	m[nbtkey.ID] = nbtkey.BlockEntityFlowerPot
+	m[nbtkey.X], m[nbtkey.Y], m[nbtkey.Z] = int32(pos[0]), int32(pos[1]), int32(pos[2]) //nolint:gosec // block coordinates fit int32
 	if fp.has {
 		blocks := fp.s.reg.Blocks
-		m[flowerPotPlantTag] = map[string]any{"name": blocks.Name(fp.plant), "states": blocks.States(fp.plant), "version": blocks.Version(fp.plant)}
+		m[flowerPotPlantTag] = map[string]any{nbtkey.BlockName: blocks.Name(fp.plant), nbtkey.States: blocks.States(fp.plant), nbtkey.Version: blocks.Version(fp.plant)}
 	}
 	return m
 }
@@ -153,8 +153,8 @@ func (p *Player) heldPlant(held ItemStack) (uint32, bool) {
 	}
 	blocks := p.s.reg.Blocks
 	if held.Block != nil {
-		name, _ := held.Block["name"].(string)
-		states, _ := held.Block["states"].(map[string]any)
+		name, _ := held.Block[nbtkey.BlockName].(string)
+		states, _ := held.Block[nbtkey.States].(map[string]any)
 		if id, ok := blocks.StateID(name, states); ok && pottablePlants[name] {
 			return id, true
 		}

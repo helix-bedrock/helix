@@ -16,13 +16,13 @@ import (
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // Beds and straw beds as BDS 1.26.60 runs them (the bed and straw bed blocks and items,
 // sleeping and getting up, the sleep counter and the server's sleep manager). The research
 // note is private.
 const (
-	bedEntityID = "Bed"
 	bedColorTag = "color"
 	// endPortal and endPortalFrame keep a bed from going within bedPortalReach blocks above or
 	// below them.
@@ -117,10 +117,10 @@ func newBedEntity() *bedEntity {
 func (e *bedEntity) SaveData(pos cube.Pos) map[string]any {
 	m := maps.Clone(e.saved)
 	if m == nil {
-		m = map[string]any{"isMovable": uint8(1)}
+		m = map[string]any{nbtkey.IsMovable: uint8(1)}
 	}
-	m["id"] = bedEntityID
-	m["x"], m["y"], m["z"] = int32(pos[0]), int32(pos[1]), int32(pos[2]) //nolint:gosec // block coordinates fit int32
+	m[nbtkey.ID] = nbtkey.BlockEntityBed
+	m[nbtkey.X], m[nbtkey.Y], m[nbtkey.Z] = int32(pos[0]), int32(pos[1]), int32(pos[2]) //nolint:gosec // block coordinates fit int32
 	m[bedColorTag] = e.color
 	return m
 }

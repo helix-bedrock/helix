@@ -4,6 +4,7 @@ import (
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // --- mob.BlockEnv ---
@@ -28,7 +29,7 @@ func (s *Host) BlockItem(b behavior.Block) behavior.Item {
 			return behavior.Item{Name: b.Name, Count: 1}
 		}
 	}
-	st := ItemStack{Name: blocks.Name(id), Count: 1, Block: map[string]any{"name": blocks.Name(id), "states": blocks.States(id), "version": blocks.Version(id)}}
+	st := ItemStack{Name: blocks.Name(id), Count: 1, Block: map[string]any{nbtkey.BlockName: blocks.Name(id), nbtkey.States: blocks.States(id), nbtkey.Version: blocks.Version(id)}}
 	return behavior.Item{Name: st.Name, Count: 1, Data: st}
 }
 

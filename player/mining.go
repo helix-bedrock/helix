@@ -6,6 +6,7 @@ import (
 
 	"github.com/helix-bedrock/helix-data/data"
 	"github.com/helix-bedrock/world/cube"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // BreakInfo is what the break speed of a block is worked out from. The
@@ -195,9 +196,9 @@ func (m *mining) tierAllows(block string, tier int) bool {
 
 // enchantLevels calls fn for each enchantment saved on s.
 func enchantLevels(s ItemStack, fn func(id, level int16)) {
-	for _, e := range compounds(s.Tag["ench"]) {
-		id, _ := e["id"].(int16)
-		lvl, _ := e["lvl"].(int16)
+	for _, e := range compounds(s.Tag[nbtkey.Ench]) {
+		id, _ := e[nbtkey.ID].(int16)
+		lvl, _ := e[nbtkey.EnchLevel].(int16)
 		fn(id, lvl)
 	}
 }

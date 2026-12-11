@@ -12,6 +12,7 @@ import (
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/chunk"
 	"github.com/helix-bedrock/world/mcdb"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // Area effect clouds, the lingering potion's cloud, as BDS 1.26.60 runs them (start, tick,
@@ -329,11 +330,11 @@ func (c *AreaEffectCloud) saveEntity(e *world.Entity) (chunk.Entity, bool) {
 		data = map[string]any{}
 	}
 	pos := e.Position()
-	data["identifier"] = nameAreaEffectCloud
-	data["UniqueID"] = e.UniqueID()
-	data["Pos"] = []float32{pos[0], pos[1], pos[2]}
-	data["Rotation"] = []float32{0, 0}
-	data["Motion"] = []float32{0, 0, 0}
+	data[nbtkey.Identifier] = nameAreaEffectCloud
+	data[nbtkey.UniqueID] = e.UniqueID()
+	data[nbtkey.Pos] = []float32{pos[0], pos[1], pos[2]}
+	data[nbtkey.Rotation] = []float32{0, 0}
+	data[nbtkey.Motion] = []float32{0, 0, 0}
 	data[cloudTagDuration] = c.duration
 	data[cloudTagReapplication] = c.reapplication
 	data[cloudTagDurationOnUse] = c.durationOnUse
@@ -365,7 +366,7 @@ func (c *AreaEffectCloud) saveEntity(e *world.Entity) (chunk.Entity, bool) {
 // loadCloud brings a saved cloud back, with the time already passed in its life: its spawn
 // tick is the world's tick, which goes on across restarts.
 func (s *Host) loadCloud(r *world.Region, at mcdb.ChunkPos, saved chunk.Entity) bool {
-	pos, ok := floats(saved.Data["Pos"])
+	pos, ok := floats(saved.Data[nbtkey.Pos])
 	if !ok || len(pos) != 3 {
 		return false
 	}

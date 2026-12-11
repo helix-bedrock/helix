@@ -7,6 +7,7 @@ import (
 
 	"github.com/helix-bedrock/protocol/nbt"
 	"github.com/helix-bedrock/world/hx"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // A box of full books is about a megabyte of items held inside one item. Kept in the item,
@@ -128,9 +129,9 @@ func (h *heldItems) saved() (string, any) {
 // listTag is the tag the holder stands in for.
 func (h *heldItems) listTag() string {
 	if h.pages {
-		return bookPagesTag
+		return nbtkey.Pages
 	}
-	return shulkerItemsTag
+	return nbtkey.Items
 }
 
 // list is the held items, read from disk if they are there. Without a store, or on a read
@@ -179,13 +180,13 @@ func savedTagOf(tag map[string]any) map[string]any {
 
 // tagHolder is the holder of items a tag keeps, or nil.
 func tagHolder(tag map[string]any) *heldItems {
-	h, _ := tag[shulkerItemsTag].(*heldItems)
+	h, _ := tag[nbtkey.Items].(*heldItems)
 	return h
 }
 
 // pagesHolder is the holder of book pages a tag keeps, or nil.
 func pagesHolder(tag map[string]any) *heldItems {
-	h, _ := tag[bookPagesTag].(*heldItems)
+	h, _ := tag[nbtkey.Pages].(*heldItems)
 	return h
 }
 
@@ -206,7 +207,7 @@ func sameHeld(a, b *heldItems) bool {
 func pagesOf(tag map[string]any) (any, bool) {
 	h := pagesHolder(tag)
 	if h == nil {
-		return tag[bookPagesTag], true
+		return tag[nbtkey.Pages], true
 	}
 	r, ok := h.list(nil)
 	if !ok {
@@ -227,9 +228,9 @@ func withPages(tag map[string]any) map[string]any {
 	}
 	tag = maps.Clone(tag)
 	if v, ok := pagesOf(tag); ok {
-		tag[bookPagesTag] = v
+		tag[nbtkey.Pages] = v
 	} else {
-		delete(tag, bookPagesTag)
+		delete(tag, nbtkey.Pages)
 	}
 	return tag
 }

@@ -15,6 +15,7 @@ import (
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/dbkey"
 	"github.com/helix-bedrock/world/mcdb"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // Maps, from BDS 1.26.60: the map item's inventory tick, the map render, the saved map
@@ -326,8 +327,8 @@ func (p *Player) useEmptyMap(held ItemStack) bool {
 	if held.Meta == mapMetaLocator {
 		filled = withTag(filled, mapTagPlayers, uint8(1))
 	}
-	if display, ok := held.Tag["display"].(map[string]any); ok {
-		if name, ok := display["Name"].(string); ok {
+	if display, ok := held.Tag[nbtkey.Display].(map[string]any); ok {
+		if name, ok := display[nbtkey.Name].(string); ok {
 			filled = withName(filled, name)
 		}
 	}

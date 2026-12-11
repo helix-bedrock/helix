@@ -5,6 +5,7 @@ import (
 
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // How far from a block BDS lets a player pick it, measured to the block's corner.
@@ -63,7 +64,7 @@ func (s *Host) pickedItem(block uint32) (ItemStack, bool) {
 	}
 	stack := ItemStack{Name: item, Count: 1}
 	if id, ok := s.reg.Blocks.Block(item); ok {
-		stack.Block = map[string]any{"name": item, "states": s.reg.Blocks.States(id), "version": s.reg.Blocks.Version(id)}
+		stack.Block = map[string]any{nbtkey.BlockName: item, nbtkey.States: s.reg.Blocks.States(id), nbtkey.Version: s.reg.Blocks.Version(id)}
 	}
 	return stack, true
 }
@@ -87,7 +88,7 @@ func (inv *playerItems) findPicked(s ItemStack) int {
 
 // lockedInSlot says the stack may not leave its slot.
 func lockedInSlot(s ItemStack) bool {
-	lock, _ := s.Tag["minecraft:item_lock"].(uint8)
+	lock, _ := s.Tag[nbtkey.ItemLock].(uint8)
 	return lock == itemLockInSlot
 }
 

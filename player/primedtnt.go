@@ -12,6 +12,7 @@ import (
 	"github.com/helix-bedrock/world/chunk"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // BDS 1.26.60's primed TNT and its definition in the behaviour pack.
@@ -230,10 +231,10 @@ func (t *PrimedTNT) saveEntity(e *world.Entity) (chunk.Entity, bool) {
 		data = map[string]any{}
 	}
 	pos, rot := e.Position(), e.Rotation()
-	data["identifier"] = nameTNT
-	data["Pos"] = []float32{pos[0], pos[1], pos[2]}
-	data["Motion"] = []float32{t.vel[0], t.vel[1], t.vel[2]}
-	data["Rotation"] = []float32{rot.Yaw, rot.Pitch}
+	data[nbtkey.Identifier] = nameTNT
+	data[nbtkey.Pos] = []float32{pos[0], pos[1], pos[2]}
+	data[nbtkey.Motion] = []float32{t.vel[0], t.vel[1], t.vel[2]}
+	data[nbtkey.Rotation] = []float32{rot.Yaw, rot.Pitch}
 	data[tntKeyFuse] = uint8(min(max(t.fuse, 0), math.MaxUint8)) //nolint:gosec // clamped
 	var lit uint8
 	if t.lit {
@@ -245,16 +246,16 @@ func (t *PrimedTNT) saveEntity(e *world.Entity) (chunk.Entity, bool) {
 
 // loadTNT brings back saved TNT with the fields BDS's explode component reads.
 func (s *Host) loadTNT(r *world.Region, at mcdb.ChunkPos, saved chunk.Entity) bool {
-	pos, ok := floats(saved.Data["Pos"])
+	pos, ok := floats(saved.Data[nbtkey.Pos])
 	if !ok || len(pos) != 3 {
 		return false
 	}
 	t := &PrimedTNT{s: s, power: s.redstone.Get().TNT.Power, saved: saved.Data}
-	if v, isList := floats(saved.Data["Motion"]); isList && len(v) == 3 {
+	if v, isList := floats(saved.Data[nbtkey.Motion]); isList && len(v) == 3 {
 		t.vel = mgl32.Vec3{v[0], v[1], v[2]}
 	}
 	var rot world.Rotation
-	if v, isList := floats(saved.Data["Rotation"]); isList && len(v) == 2 {
+	if v, isList := floats(saved.Data[nbtkey.Rotation]); isList && len(v) == 2 {
 		rot = world.Rotation{Yaw: v[0], Pitch: v[1], HeadYaw: v[0]}
 	}
 	fuse, _ := saved.Data[tntKeyFuse].(uint8)

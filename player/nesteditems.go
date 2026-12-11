@@ -5,6 +5,7 @@ import (
 
 	"github.com/helix-bedrock/protocol/nbt"
 	"github.com/helix-bedrock/world/hx"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // Items inside an item (a shulker box item's "Items") are kept as one nbt.Raw, in the disk
@@ -34,10 +35,10 @@ func packPages(tag map[string]any) map[string]any {
 		h.pages = true
 		tag = maps.Clone(tag)
 		delete(tag, hx.PagesRefTag)
-		tag[bookPagesTag] = h
+		tag[nbtkey.Pages] = h
 		return tag
 	}
-	list, ok := tag[bookPagesTag].([]any)
+	list, ok := tag[nbtkey.Pages].([]any)
 	if !ok {
 		return tag
 	}
@@ -46,7 +47,7 @@ func packPages(tag map[string]any) map[string]any {
 		return tag
 	}
 	tag = maps.Clone(tag)
-	tag[bookPagesTag] = h
+	tag[nbtkey.Pages] = h
 	return tag
 }
 
@@ -59,15 +60,15 @@ func packContents(tag map[string]any) map[string]any {
 		}
 		tag = maps.Clone(tag)
 		delete(tag, hx.ItemsRefTag)
-		tag[shulkerItemsTag] = h
+		tag[nbtkey.Items] = h
 		return tag
 	}
-	list, ok := tag[shulkerItemsTag].([]any)
+	list, ok := tag[nbtkey.Items].([]any)
 	if !ok {
 		return tag
 	}
 	tag = maps.Clone(tag)
-	tag[shulkerItemsTag] = packedItems(list)
+	tag[nbtkey.Items] = packedItems(list)
 	return tag
 }
 
@@ -128,4 +129,4 @@ func shownItemsOf(v any) (any, bool) {
 }
 
 // isPagesTag reports whether a tag name is a book's pages.
-func isPagesTag(name string) bool { return name == bookPagesTag || name == hx.PagesRefTag }
+func isPagesTag(name string) bool { return name == nbtkey.Pages || name == hx.PagesRefTag }

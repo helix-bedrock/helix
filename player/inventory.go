@@ -6,6 +6,7 @@ import (
 	"github.com/helix-bedrock/helix/registry"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // ContainerKind is what a container or window is: a player's own slots, a block's or a
@@ -410,27 +411,27 @@ func contentPacket(reg *registry.Registry, window uint32, items []ItemStack, own
 // WithLore returns the stack with its lore set to lines, the rest of its data kept. It
 // copies the data, so the stack it was made from is unchanged.
 func (s ItemStack) WithLore(lines ...string) ItemStack {
-	return s.withDisplay("Lore", lines)
+	return s.withDisplay(nbtkey.Lore, lines)
 }
 
 // CustomName returns the stack's custom name (display Name), "" for none.
 func (s ItemStack) CustomName() string {
-	display, _ := s.Tag["display"].(map[string]any)
-	name, _ := display["Name"].(string)
+	display, _ := s.Tag[nbtkey.Display].(map[string]any)
+	name, _ := display[nbtkey.Name].(string)
 	return name
 }
 
 // WithName returns the stack with a custom name, or none for "". It copies the data.
 func (s ItemStack) WithName(name string) ItemStack {
 	if name == "" {
-		return s.withDisplay("Name", nil)
+		return s.withDisplay(nbtkey.Name, nil)
 	}
-	return s.withDisplay("Name", name)
+	return s.withDisplay(nbtkey.Name, name)
 }
 
 // withDisplay sets one field of the item's display compound, nil to remove it.
 func (s ItemStack) withDisplay(key string, value any) ItemStack {
-	display, _ := s.Tag["display"].(map[string]any)
+	display, _ := s.Tag[nbtkey.Display].(map[string]any)
 	next := make(map[string]any, len(display)+1)
 	for k, v := range display {
 		next[k] = v
@@ -448,15 +449,15 @@ func (s ItemStack) withDisplay(key string, value any) ItemStack {
 		next[key] = value
 	}
 	if len(next) == 0 {
-		return withTag(s, "display", nil)
+		return withTag(s, nbtkey.Display, nil)
 	}
-	return withTag(s, "display", next)
+	return withTag(s, nbtkey.Display, next)
 }
 
 // Lore returns the stack's lore lines.
 func (s ItemStack) Lore() []string {
-	display, _ := s.Tag["display"].(map[string]any)
-	l, _ := display["Lore"].([]any)
+	display, _ := s.Tag[nbtkey.Display].(map[string]any)
+	l, _ := display[nbtkey.Lore].([]any)
 	out := make([]string, 0, len(l))
 	for _, v := range l {
 		if line, ok := v.(string); ok {

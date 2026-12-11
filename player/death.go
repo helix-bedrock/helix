@@ -6,6 +6,7 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // DieFunc runs when the player's health reaches 0.
@@ -29,9 +30,6 @@ const (
 	// respawnWaitAction waits for the client's respawn PlayerAction.
 	respawnWaitAction
 )
-
-// keepOnDeathTag is the item tag that keeps an item on a dying player.
-const keepOnDeathTag = "minecraft:keep_on_death"
 
 // dead reports whether the player has no health left.
 func (p *Player) dead() bool { return p.Health() <= 0 }
@@ -155,7 +153,7 @@ func (p *Player) dropSlots(slots []ItemStack, vanishingOnly bool) {
 		if s.Empty() {
 			continue
 		}
-		if _, keep := s.Tag[keepOnDeathTag]; keep {
+		if _, keep := s.Tag[nbtkey.KeepOnDeath]; keep {
 			continue
 		}
 		if vanishingOnly {

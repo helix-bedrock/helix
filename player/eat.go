@@ -4,6 +4,7 @@ import (
 	"github.com/helix-bedrock/helix/registry"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // Numbers of BDS 1.26.60's item use.
@@ -136,7 +137,7 @@ func foodFromComponents(data map[string]any) (FoodItem, bool) {
 		for _, e := range list {
 			if em, ok := e.(map[string]any); ok {
 				f.Effects = append(f.Effects, FoodEffect{
-					ID: nbtInt(em["id"]), Amplifier: nbtInt(em["amplifier"]),
+					ID: nbtInt(em[nbtkey.ID]), Amplifier: nbtInt(em["amplifier"]),
 					Duration: nbtInt(em["duration"]) * foodEffectTicks, Chance: nbtFloat(em["chance"]),
 				})
 			}

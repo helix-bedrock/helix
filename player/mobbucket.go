@@ -11,6 +11,7 @@ import (
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // Buckets that hold a mob, powder snow, and milk, from BDS 1.26.60's BucketItem.
@@ -74,8 +75,6 @@ const (
 	bucketUseTicks = 32
 	// The keys of a mob's data in its bucket.
 	bucketDefinitions = "definitions"
-	bucketIdentifier  = "identifier"
-	bucketAttributes  = "Attributes"
 	attrHealthName    = "minecraft:health"
 )
 
@@ -193,10 +192,10 @@ func (o *Mob) bucketData() map[string]any {
 		defs = append(defs, sign+e.Group)
 	}
 	return map[string]any{
-		bucketIdentifier:  o.Type(),
+		nbtkey.Identifier: o.Type(),
 		bucketDefinitions: defs,
-		bucketAttributes: []any{map[string]any{
-			"Name": attrHealthName, "Current": o.m.HealthValue(), "Max": o.m.MaxHealth(),
+		nbtkey.Attributes: []any{map[string]any{
+			nbtkey.Name: attrHealthName, nbtkey.Current: o.m.HealthValue(), nbtkey.Max: o.m.MaxHealth(),
 		}},
 	}
 }
@@ -215,10 +214,10 @@ func restoreBucketData(tag map[string]any) ([]definition.StackEntry, float32, fl
 		}
 	}
 	var health, maxHealth float32
-	if attrs, ok := tag[bucketAttributes].([]any); ok {
+	if attrs, ok := tag[nbtkey.Attributes].([]any); ok {
 		for _, a := range attrs {
-			if m, ok := a.(map[string]any); ok && m["Name"] == attrHealthName {
-				health, maxHealth = nbtFloat(m["Current"]), nbtFloat(m["Max"])
+			if m, ok := a.(map[string]any); ok && m[nbtkey.Name] == attrHealthName {
+				health, maxHealth = nbtFloat(m[nbtkey.Current]), nbtFloat(m[nbtkey.Max])
 			}
 		}
 	}

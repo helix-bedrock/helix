@@ -1,5 +1,9 @@
 package player
 
+import (
+	"github.com/helix-bedrock/world/nbtkey"
+)
+
 // ArmorEquipEvent fires before a player puts on the armour it holds by using it. Cancel
 // leaves things as they are.
 type ArmorEquipEvent struct {
@@ -30,7 +34,7 @@ func vanillaEquipArmor(p *Player, held ItemStack) bool {
 	}
 	inv := &p.inventory
 	worn := inv.armor[t.ArmorSlot]
-	if lock, _ := held.Tag["minecraft:item_lock"].(uint8); lock == itemLockInSlot {
+	if lock, _ := held.Tag[nbtkey.ItemLock].(uint8); lock == itemLockInSlot {
 		return false
 	}
 	if !p.mayRemove(slotRef{kind: containerArmor, stack: &inv.armor[t.ArmorSlot]}, worn) {

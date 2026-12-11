@@ -7,6 +7,7 @@ import (
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // Structure blocks as BDS 1.26.70: the "StructureBlock" block entity with its save, the
@@ -20,8 +21,6 @@ import (
 const (
 	// structureBlockName is the structure block's block.
 	structureBlockName = "minecraft:structure_block"
-	// structureBlockEntityID is the block entity's saved id.
-	structureBlockEntityID = "StructureBlock"
 	// structureTypeState is the block state that shows the mode.
 	structureTypeState = "structure_block_type"
 )
@@ -155,7 +154,7 @@ func (s *Host) loadStructureBlock(saved map[string]any) *StructureBlock {
 	sb.saved = maps.Clone(saved)
 	sb.Mode, _ = saved["data"].(int32)
 	sb.RedstoneSaveMode, _ = saved["redstoneSaveMode"].(int32)
-	for i, axis := range [...]string{"x", "y", "z"} {
+	for i, axis := range [...]string{nbtkey.X, nbtkey.Y, nbtkey.Z} {
 		sb.Offset[i], _ = saved[axis+"StructureOffset"].(int32)
 		if v, ok := saved[axis+"StructureSize"].(int32); ok {
 			sb.Size[i] = v
@@ -212,14 +211,14 @@ var structureBlockKeys = [...]string{
 func (sb *StructureBlock) SaveData(pos cube.Pos) map[string]any {
 	m := maps.Clone(sb.saved)
 	if m == nil {
-		m = map[string]any{"isMovable": uint8(1)}
+		m = map[string]any{nbtkey.IsMovable: uint8(1)}
 	}
-	m["id"] = structureBlockEntityID
-	m["x"], m["y"], m["z"] = int32(pos[0]), int32(pos[1]), int32(pos[2]) //nolint:gosec // block coordinates fit int32
+	m[nbtkey.ID] = nbtkey.BlockEntityStructureBlock
+	m[nbtkey.X], m[nbtkey.Y], m[nbtkey.Z] = int32(pos[0]), int32(pos[1]), int32(pos[2]) //nolint:gosec // block coordinates fit int32
 	m["data"] = sb.Mode
 	m["redstoneSaveMode"] = sb.RedstoneSaveMode
 	m["isPowered"] = boolByte(sb.powered)
-	for i, axis := range [...]string{"x", "y", "z"} {
+	for i, axis := range [...]string{nbtkey.X, nbtkey.Y, nbtkey.Z} {
 		m[axis+"StructureOffset"] = sb.Offset[i]
 		m[axis+"StructureSize"] = sb.Size[i]
 	}

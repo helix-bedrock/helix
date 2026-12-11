@@ -13,6 +13,7 @@ import (
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // Mob equipment and death drops, as BDS 1.26.60 does them.
@@ -290,7 +291,7 @@ func (s *Host) lootStacks(d loot.Drop) []ItemStack {
 	}
 	if id, ok := s.reg.Blocks.Block(it.Name); ok && it.Block == nil {
 		blocks := s.reg.Blocks
-		it.Block = map[string]any{"name": blocks.Name(id), "states": blocks.States(id), "version": blocks.Version(id)}
+		it.Block = map[string]any{nbtkey.BlockName: blocks.Name(id), nbtkey.States: blocks.States(id), nbtkey.Version: blocks.Version(id)}
 	}
 	switch {
 	case d.Ominous >= 0:

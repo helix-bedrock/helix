@@ -7,6 +7,7 @@ import (
 	"github.com/helix-bedrock/world/cube"
 
 	"github.com/helix-bedrock/helix/world"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 const (
@@ -38,7 +39,7 @@ func vanillaStructureCart(s *Host, r *world.Region, m world.GeneratedMob) *Minec
 	}
 	cart := s.SpawnMinecart(r.Dimension(), m.Identifier, at)
 	if cart != nil && m.LootTable != "" {
-		cart.saved = map[string]any{lootTableTag: m.LootTable, lootTableSeedTag: rand.Int32()} //nolint:gosec // gameplay randomness
+		cart.saved = map[string]any{nbtkey.LootTable: m.LootTable, nbtkey.LootTableSeed: rand.Int32()} //nolint:gosec // gameplay randomness
 	}
 	return cart
 }
@@ -85,12 +86,12 @@ func (s *Host) cartSpotFree(r *world.Region, pos cube.Pos) bool {
 // unpackLoot rolls the cart's loot table into its slots, if it still has one.
 // Runs: owner of the cart's entity.
 func (m *Minecart) unpackLoot() {
-	table, _ := m.saved[lootTableTag].(string)
+	table, _ := m.saved[nbtkey.LootTable].(string)
 	if table == "" || m.chest == nil {
 		return
 	}
-	seed, _ := m.saved[lootTableSeedTag].(int32)
-	delete(m.saved, lootTableTag)
-	delete(m.saved, lootTableSeedTag)
+	seed, _ := m.saved[nbtkey.LootTableSeed].(int32)
+	delete(m.saved, nbtkey.LootTable)
+	delete(m.saved, nbtkey.LootTableSeed)
 	m.chest.rollLoot(table, seed)
 }

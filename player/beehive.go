@@ -14,6 +14,7 @@ import (
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/chunk"
 	"github.com/helix-bedrock/world/cube"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // Beehives and bee nests, matching BDS 1.26.60: the block entity (bees inside, their tick,
@@ -23,10 +24,9 @@ import (
 
 // BDS's names and numbers for a hive.
 const (
-	beehiveEntityID = "Beehive"
-	nameBeehive     = "minecraft:beehive"
-	nameBeeNest     = "minecraft:bee_nest"
-	beeID           = "minecraft:bee"
+	nameBeehive = "minecraft:beehive"
+	nameBeeNest = "minecraft:bee_nest"
+	beeID       = "minecraft:bee"
 	// hiveMaxBees is how many bees fit in one hive.
 	hiveMaxBees = 3
 	// hiveStayNectar and hiveStay are how long a bee stays in, with and without nectar.
@@ -177,10 +177,10 @@ func (h *Beehive) occupantList() []any {
 func (h *Beehive) SaveData(pos cube.Pos) map[string]any {
 	m := maps.Clone(h.saved)
 	if m == nil {
-		m = map[string]any{"isMovable": uint8(1)}
+		m = map[string]any{nbtkey.IsMovable: uint8(1)}
 	}
-	m["id"] = beehiveEntityID
-	m["x"], m["y"], m["z"] = int32(pos[0]), int32(pos[1]), int32(pos[2]) //nolint:gosec // block coordinates fit int32
+	m[nbtkey.ID] = nbtkey.BlockEntityBeehive
+	m[nbtkey.X], m[nbtkey.Y], m[nbtkey.Z] = int32(pos[0]), int32(pos[1]), int32(pos[2]) //nolint:gosec // block coordinates fit int32
 	m[hiveSpawnTag] = boolByte(h.spawnBees)
 	m[hiveOccupantsTag] = h.occupantList()
 	return m
@@ -291,10 +291,10 @@ func (h *Beehive) revive(r *world.Region, pos cube.Pos, b *hiveOccupant, face in
 		o.m.SetRotation(yaw, pitch)
 	} else {
 		data := maps.Clone(b.data)
-		data["Pos"] = []float32{feet[0], feet[1], feet[2]}
-		data["Rotation"] = []float32{yaw, pitch}
-		data["Motion"] = []float32{0, 0, 0}
-		uid, _ := data["UniqueID"].(int64)
+		data[nbtkey.Pos] = []float32{feet[0], feet[1], feet[2]}
+		data[nbtkey.Rotation] = []float32{yaw, pitch}
+		data[nbtkey.Motion] = []float32{0, 0, 0}
+		uid, _ := data[nbtkey.UniqueID].(int64)
 		n, _, _, ok := h.s.restoreMob(chunk.Entity{ID: uid, Data: data}, typ)
 		if !ok {
 			return nil

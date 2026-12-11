@@ -13,6 +13,7 @@ import (
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/chunk"
 	"github.com/helix-bedrock/world/cube"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // The copper golem statue. A fully oxidized copper golem places the statue block and sends
@@ -25,7 +26,6 @@ import (
 // second golem and the pose sound are BDS's.
 const (
 	golemStatueFamily   = "copper_golem_statue"
-	golemStatueEntityID = "CopperGolemStatue"
 	golemStatueActorTag = "Actor"
 	golemStatuePoseTag  = "Pose"
 	golemStatueIDTag    = "ActorIdentifier"
@@ -96,10 +96,10 @@ func (g *GolemStatue) SaveData(pos cube.Pos) map[string]any {
 func (g *GolemStatue) NetworkData(pos cube.Pos) map[string]any {
 	m := maps.Clone(g.saved)
 	if m == nil {
-		m = map[string]any{"isMovable": uint8(1)}
+		m = map[string]any{nbtkey.IsMovable: uint8(1)}
 	}
-	m["id"] = golemStatueEntityID
-	m["x"], m["y"], m["z"] = int32(pos[0]), int32(pos[1]), int32(pos[2]) //nolint:gosec // block coordinates fit int32
+	m[nbtkey.ID] = nbtkey.BlockEntityCopperGolemStatue
+	m[nbtkey.X], m[nbtkey.Y], m[nbtkey.Z] = int32(pos[0]), int32(pos[1]), int32(pos[2]) //nolint:gosec // block coordinates fit int32
 	m[golemStatuePoseTag] = g.pose
 	return m
 }
@@ -181,8 +181,8 @@ func (s *Host) releaseGolem(r *world.Region, pos cube.Pos, block uint32) bool {
 	var o *Mob
 	if g != nil && g.actor != nil {
 		data := maps.Clone(g.actor)
-		data["Pos"] = []any{at[0], at[1], at[2]}
-		data["Rotation"] = []any{yaw, float32(0)}
+		data[nbtkey.Pos] = []any{at[0], at[1], at[2]}
+		data[nbtkey.Rotation] = []any{yaw, float32(0)}
 		id := itemUniqueIDBase | rand.Int64N(itemUniqueIDBase) //nolint:gosec // an entity ID, not a secret
 		o, _, _, _ = s.restoreMob(chunk.Entity{ID: id, Data: data}, typeCopperGolem)
 	}

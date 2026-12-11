@@ -14,6 +14,7 @@ import (
 	"github.com/helix-bedrock/world/chunk"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // Projectiles, from BDS 1.26.60's ProjectileSystem, ProjectileComponent and the
@@ -1698,10 +1699,10 @@ func (t *Projectile) saveEntity(e *world.Entity) (chunk.Entity, bool) {
 		data = map[string]any{}
 	}
 	pos := e.Position()
-	data["identifier"] = t.spec.ID
-	data["Pos"] = []float32{pos[0], pos[1], pos[2]}
-	data["Motion"] = []float32{t.vel[0], t.vel[1], t.vel[2]}
-	data["Rotation"] = []float32{t.rot.Yaw, t.rot.Pitch}
+	data[nbtkey.Identifier] = t.spec.ID
+	data[nbtkey.Pos] = []float32{pos[0], pos[1], pos[2]}
+	data[nbtkey.Motion] = []float32{t.vel[0], t.vel[1], t.vel[2]}
+	data[nbtkey.Rotation] = []float32{t.rot.Yaw, t.rot.Pitch}
 	var stuck uint8
 	if t.stuck {
 		stuck = 1
@@ -1735,7 +1736,7 @@ func (t *Projectile) isPotion() bool {
 // loadProjectile brings back a saved one. Who shot it is not kept, so a bow's enchantments
 // and owner are gone, as they are for a pearl that lands after a restart.
 func (s *Host) loadProjectile(r *world.Region, at mcdb.ChunkPos, saved chunk.Entity, id string) bool {
-	pos, ok := floats(saved.Data["Pos"])
+	pos, ok := floats(saved.Data[nbtkey.Pos])
 	if !ok || len(pos) != 3 {
 		return false
 	}
@@ -1748,10 +1749,10 @@ func (s *Host) loadProjectile(r *world.Region, at mcdb.ChunkPos, saved chunk.Ent
 		return false
 	}
 	t := &Projectile{s: s, spec: spec, saved: saved.Data}
-	if v, isList := floats(saved.Data["Motion"]); isList && len(v) == 3 {
+	if v, isList := floats(saved.Data[nbtkey.Motion]); isList && len(v) == 3 {
 		t.vel = mgl32.Vec3{v[0], v[1], v[2]}
 	}
-	if v, isList := floats(saved.Data["Rotation"]); isList && len(v) == 2 {
+	if v, isList := floats(saved.Data[nbtkey.Rotation]); isList && len(v) == 2 {
 		t.rot = world.Rotation{Yaw: v[0], HeadYaw: v[0], Pitch: v[1]}
 	}
 	if v, isByte := saved.Data[projectileKeyInGround].(uint8); isByte {

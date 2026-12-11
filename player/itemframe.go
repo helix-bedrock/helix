@@ -8,6 +8,7 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // Item frames and glow item frames as BDS 1.26.60 runs them: ItemFrameBlock and its block
@@ -15,9 +16,6 @@ import (
 const (
 	frameBlock           = "minecraft:frame"
 	glowFrameBlock       = "minecraft:glow_frame"
-	frameEntityID        = "ItemFrame"
-	glowFrameEntityID    = "GlowItemFrame"
-	frameItemTag         = "Item"
 	frameRotationTag     = "ItemRotation"
 	frameDropChanceTag   = "ItemDropChance"
 	frameMapBitState     = "item_frame_map_bit"
@@ -70,7 +68,7 @@ func (f *ItemFrame) SetDropChance(c float32) { f.dropChance = c }
 func (s *Host) loadFrame(saved map[string]any, glow bool) *ItemFrame {
 	f := s.newFrame(glow)
 	f.saved = maps.Clone(saved)
-	if item, ok := saved[frameItemTag].(map[string]any); ok {
+	if item, ok := saved[nbtkey.Item].(map[string]any); ok {
 		f.item = s.loadedItem(item)
 	}
 	if v, ok := saved[frameRotationTag].(float32); ok {
@@ -79,7 +77,7 @@ func (s *Host) loadFrame(saved map[string]any, glow bool) *ItemFrame {
 	if v, ok := saved[frameDropChanceTag].(float32); ok {
 		f.dropChance = v
 	}
-	for _, k := range [...]string{frameItemTag, frameRotationTag, frameDropChanceTag} {
+	for _, k := range [...]string{nbtkey.Item, frameRotationTag, frameDropChanceTag} {
 		delete(f.saved, k)
 	}
 	return f
@@ -90,15 +88,15 @@ func (s *Host) loadFrame(saved map[string]any, glow bool) *ItemFrame {
 func (f *ItemFrame) SaveData(pos cube.Pos) map[string]any {
 	m := maps.Clone(f.saved)
 	if m == nil {
-		m = map[string]any{"isMovable": uint8(1)}
+		m = map[string]any{nbtkey.IsMovable: uint8(1)}
 	}
-	m["id"] = frameEntityID
+	m[nbtkey.ID] = nbtkey.BlockEntityItemFrame
 	if f.glow {
-		m["id"] = glowFrameEntityID
+		m[nbtkey.ID] = nbtkey.BlockEntityGlowItemFrame
 	}
-	m["x"], m["y"], m["z"] = int32(pos[0]), int32(pos[1]), int32(pos[2]) //nolint:gosec // block coordinates fit int32
+	m[nbtkey.X], m[nbtkey.Y], m[nbtkey.Z] = int32(pos[0]), int32(pos[1]), int32(pos[2]) //nolint:gosec // block coordinates fit int32
 	if !f.item.Empty() {
-		m[frameItemTag] = f.item.nbt(0, false)
+		m[nbtkey.Item] = f.item.nbt(0, false)
 		m[frameRotationTag] = f.rotation
 		m[frameDropChanceTag] = f.dropChance
 	}
@@ -109,7 +107,7 @@ func (f *ItemFrame) SaveData(pos cube.Pos) map[string]any {
 func (f *ItemFrame) NetworkData(pos cube.Pos) map[string]any {
 	m := f.SaveData(pos)
 	if !f.item.Empty() {
-		m[frameItemTag] = f.item.shownNBT()
+		m[nbtkey.Item] = f.item.shownNBT()
 	}
 	return m
 }

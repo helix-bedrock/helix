@@ -9,6 +9,7 @@ import (
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // Mobs in portals as BDS runs every actor in one: the same cooldown and time in the portal
@@ -238,7 +239,7 @@ func (m *Mob) changeDimension(to *world.Dimension, feet mgl32.Vec3, arrival *por
 	if !ok {
 		return
 	}
-	saved.Data["Pos"] = []float32{feet[0], feet[1], feet[2]}
+	saved.Data[nbtkey.Pos] = []float32{feet[0], feet[1], feet[2]}
 	s, typ, cooldown := m.s, m.Type(), m.portal.cooldown
 	m.remove(e)
 	block := world.BlockAt(feet)

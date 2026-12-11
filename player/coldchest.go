@@ -5,6 +5,7 @@ import (
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/nbt"
 	"github.com/helix-bedrock/world/cube"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // A chest, barrel or shulker box keeps its items on disk while nothing uses them: Helix's own
@@ -178,8 +179,8 @@ func (c *Chest) warm() { c.Warm(c.pos) }
 
 // fillItems puts the saved items in their slots.
 func (c *Chest) fillItems(saved map[string]any) {
-	for _, item := range compounds(saved["Items"]) {
-		slot, _ := item["Slot"].(uint8)
+	for _, item := range compounds(saved[nbtkey.Items]) {
+		slot, _ := item[nbtkey.Slot].(uint8)
 		if int(slot) < c.halfSize() {
 			c.items[slot] = c.s.loadedItem(item)
 		}
@@ -220,7 +221,7 @@ func LoadsCold(id string) bool { return coldEntityID(id) }
 
 // coldEntityID reports a saved ID of block entities that may load cold.
 func coldEntityID(id string) bool {
-	if id == chestEntityID || id == shulkerEntityID {
+	if id == nbtkey.BlockEntityChest || id == nbtkey.BlockEntityShulkerBox {
 		return true
 	}
 	spec := machineByID(id)
@@ -235,7 +236,7 @@ func (e chestEntities) LoadRaw(pos cube.Pos, raw []byte) (world.BlockEntity, boo
 	if err != nil {
 		return nil, false
 	}
-	if id, _ := head["id"].(string); !coldEntityID(id) {
+	if id, _ := head[nbtkey.ID].(string); !coldEntityID(id) {
 		return nil, false
 	}
 	light, err := nbt.DecodeWithout(raw, nbt.LittleEndian, isItemTagTag)

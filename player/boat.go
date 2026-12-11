@@ -14,6 +14,7 @@ import (
 	"github.com/helix-bedrock/world/chunk"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // Boats and chest boats as BDS 1.26.60 runs them: the item places them, hits and
@@ -61,9 +62,6 @@ const (
 	// boatTraceTicks is how long an empty boat's movement is logged at debug level after
 	// its driver gets out.
 	boatTraceTicks = 40
-
-	boatKeyVariant = "Variant"
-	boatKeyItems   = "Items"
 )
 
 // boatWoods are the boat items by their wood number, as BDS registers BoatItem and
@@ -589,14 +587,14 @@ func (b *Boat) saveEntity(e *world.Entity) (chunk.Entity, bool) {
 		data = map[string]any{}
 	}
 	pos, rot := e.Position(), e.Rotation()
-	data["identifier"] = b.id()
-	data["Pos"] = []float32{pos[0], pos[1], pos[2]}
-	data["Rotation"] = []float32{rot.Yaw, rot.Pitch}
-	data[boatKeyVariant] = b.wood
+	data[nbtkey.Identifier] = b.id()
+	data[nbtkey.Pos] = []float32{pos[0], pos[1], pos[2]}
+	data[nbtkey.Rotation] = []float32{rot.Yaw, rot.Pitch}
+	data[nbtkey.Variant] = b.wood
 	if b.name != "" {
-		data["CustomName"] = b.name
+		data[nbtkey.CustomName] = b.name
 	} else {
-		delete(data, "CustomName")
+		delete(data, nbtkey.CustomName)
 	}
 	if b.chest != nil {
 		items := []any{}
@@ -605,7 +603,7 @@ func (b *Boat) saveEntity(e *world.Entity) (chunk.Entity, bool) {
 				items = append(items, s.nbt(i, true))
 			}
 		}
-		data[boatKeyItems] = items
+		data[nbtkey.Items] = items
 	}
 	saveLinks(data, b)
 	return chunk.Entity{ID: e.UniqueID(), Data: data}, true
@@ -613,27 +611,27 @@ func (b *Boat) saveEntity(e *world.Entity) (chunk.Entity, bool) {
 
 // loadBoat brings back a saved boat or chest boat.
 func (s *Host) loadBoat(r *world.Region, at mcdb.ChunkPos, saved chunk.Entity, id string) bool {
-	pos, ok := floats(saved.Data["Pos"])
+	pos, ok := floats(saved.Data[nbtkey.Pos])
 	if !ok || len(pos) != 3 {
 		return false
 	}
-	wood, _ := saved.Data[boatKeyVariant].(int32)
+	wood, _ := saved.Data[nbtkey.Variant].(int32)
 	b := s.newBoat(wood, id == nameChestBoat)
 	b.saved = maps.Clone(saved.Data)
-	b.name, _ = saved.Data["CustomName"].(string)
+	b.name, _ = saved.Data[nbtkey.CustomName].(string)
 	b.awayIDs = loadLinks(saved.Data)
 	var rot world.Rotation
-	if v, isList := floats(saved.Data["Rotation"]); isList && len(v) == 2 {
+	if v, isList := floats(saved.Data[nbtkey.Rotation]); isList && len(v) == 2 {
 		rot = world.Rotation{Yaw: v[0], Pitch: v[1], HeadYaw: v[0]}
 	}
 	if b.chest != nil {
-		for _, item := range compounds(saved.Data[boatKeyItems]) {
-			slot, _ := item["Slot"].(uint8)
+		for _, item := range compounds(saved.Data[nbtkey.Items]) {
+			slot, _ := item[nbtkey.Slot].(uint8)
 			if int(slot) < b.chest.halfSize() {
 				b.chest.items[slot] = s.loadedItem(item)
 			}
 		}
-		delete(b.saved, boatKeyItems)
+		delete(b.saved, nbtkey.Items)
 	}
 	b.entity = r.AddLoadedEntity(at, b.config(saved.ID, s.runtimeIDs.Add(1), mgl32.Vec3{pos[0], pos[1], pos[2]}, rot))
 	return true

@@ -9,6 +9,7 @@ import (
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // Campfires and soul campfires, from BDS 1.26.60: the block entity (tick, cooking one slot,
@@ -20,7 +21,6 @@ import (
 
 // BDS's names and numbers for a campfire.
 const (
-	campfireEntityID = "Campfire"
 	nameCampfire     = "minecraft:campfire"
 	nameSoulCampfire = "minecraft:soul_campfire"
 	// campfireSlots is how many items cook on one at once.
@@ -37,9 +37,7 @@ const (
 	// enchantFrostWalker on boots stops a campfire hurting.
 	enchantFrostWalker = int16(25)
 	// armorFeet is the boots' armour slot.
-	armorFeet = 3
-	// The saved fields: Item1 to Item4 and ItemTime1 to ItemTime4.
-	campfireItemTag = "Item"
+	armorFeet       = 3
 	campfireTimeTag = "ItemTime"
 	// stateExtinguished is set on a campfire that is out.
 	stateExtinguished = "extinguished"
@@ -125,7 +123,7 @@ func (c *Campfire) BindBlockEntity(h world.ChunkHandle) { c.chunk = h }
 func (s *Host) loadCampfire(saved map[string]any) *Campfire {
 	c := &Campfire{s: s, saved: maps.Clone(saved)}
 	for i := range campfireSlots {
-		item, time := campfireItemTag+strconv.Itoa(i+1), campfireTimeTag+strconv.Itoa(i+1)
+		item, time := nbtkey.Item+strconv.Itoa(i+1), campfireTimeTag+strconv.Itoa(i+1)
 		if m, ok := saved[item].(map[string]any); ok {
 			c.items[i] = s.loadedItem(m)
 		}
@@ -140,15 +138,15 @@ func (s *Host) loadCampfire(saved map[string]any) *Campfire {
 func (c *Campfire) SaveData(pos cube.Pos) map[string]any {
 	m := maps.Clone(c.saved)
 	if m == nil {
-		m = map[string]any{"isMovable": uint8(1)}
+		m = map[string]any{nbtkey.IsMovable: uint8(1)}
 	}
-	m["id"] = campfireEntityID
-	m["x"], m["y"], m["z"] = int32(pos[0]), int32(pos[1]), int32(pos[2]) //nolint:gosec // block coordinates fit int32
+	m[nbtkey.ID] = nbtkey.BlockEntityCampfire
+	m[nbtkey.X], m[nbtkey.Y], m[nbtkey.Z] = int32(pos[0]), int32(pos[1]), int32(pos[2]) //nolint:gosec // block coordinates fit int32
 	for i := range campfireSlots {
 		n := strconv.Itoa(i + 1)
 		m[campfireTimeTag+n] = c.times[i]
 		if !c.items[i].Empty() {
-			m[campfireItemTag+n] = c.items[i].nbt(0, false)
+			m[nbtkey.Item+n] = c.items[i].nbt(0, false)
 		}
 	}
 	return m
@@ -160,7 +158,7 @@ func (c *Campfire) NetworkData(pos cube.Pos) map[string]any {
 	m := c.SaveData(pos)
 	for i := range campfireSlots {
 		if !c.items[i].Empty() {
-			m[campfireItemTag+strconv.Itoa(i+1)] = c.items[i].shownNBT()
+			m[nbtkey.Item+strconv.Itoa(i+1)] = c.items[i].shownNBT()
 		}
 	}
 	return m

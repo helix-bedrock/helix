@@ -6,6 +6,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/world/cube"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // loomPlayer has a loom open with a white banner, red dye and material in its slots.
@@ -95,7 +96,7 @@ func TestBannerRoundTrip(t *testing.T) {
 	e := &bannerEntity{Banner: b}
 	pos := cube.Pos{1, 2, 3}
 	saved := e.SaveData(pos)
-	if saved["id"] != bannerEntityID || saved[bannerBaseTag] != int32(4) || saved[bannerTypeTag] != int32(0) {
+	if saved["id"] != nbtkey.BlockEntityBanner || saved[nbtkey.Base] != int32(4) || saved[bannerTypeTag] != int32(0) {
 		t.Fatalf("saved %+v", saved)
 	}
 	back := p.s.loadBanner(saved)
@@ -103,7 +104,7 @@ func TestBannerRoundTrip(t *testing.T) {
 		t.Fatalf("loaded %+v", back.Banner)
 	}
 	item := bannerItemOf(back, pos)
-	if item.Meta != 4 || item.Tag[bannerBaseTag] != nil || item.Tag["x"] != nil {
+	if item.Meta != 4 || item.Tag[nbtkey.Base] != nil || item.Tag["x"] != nil {
 		t.Fatalf("item %+v", item)
 	}
 	if got := p.s.bannerOf(item); got.Base != 4 || len(got.Patterns) != 2 {
@@ -147,7 +148,7 @@ func TestShieldBanner(t *testing.T) {
 		t.Fatalf("refused: %d", r.Status)
 	}
 	s := p.inventory.main[1]
-	if s.Name != shieldItem || s.Tag[bannerBaseTag] != int32(1) || s.Tag["Damage"] != int32(3) {
+	if s.Name != shieldItem || s.Tag[nbtkey.Base] != int32(1) || s.Tag["Damage"] != int32(3) {
 		t.Fatalf("result %+v", s)
 	}
 	if l := p.s.banners().readPatterns(s.Tag[bannerPatternsTag], 6); len(l) != 1 || l[0].Pattern != "bo" {

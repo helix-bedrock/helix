@@ -8,6 +8,7 @@ import (
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // Chiseled bookshelves as BDS 1.26.60 runs them: the block's use, the comparator signal
@@ -17,10 +18,8 @@ import (
 // (bit i for a book in slot i).
 const (
 	nameChiseledBookshelf = "minecraft:chiseled_bookshelf"
-	bookshelfEntityID     = "ChiseledBookshelf"
 	bookshelfSlots        = 6
 	bookshelfLastTag      = "LastInteractedSlot"
-	bookshelfItemsTag     = "Items"
 	stateBooksStored      = "books_stored"
 	stateBookshelfFacing  = "direction"
 	bookshelfBookTag      = "minecraft:bookshelf_books"
@@ -122,7 +121,7 @@ func (b *Bookshelf) KeepBlockEntity(block uint32) bool {
 // included, and LastInteractedSlot.
 func (s *Host) loadBookshelf(saved map[string]any) *Bookshelf {
 	b := &Bookshelf{s: s, saved: maps.Clone(saved)}
-	list, _ := saved[bookshelfItemsTag].([]any)
+	list, _ := saved[nbtkey.Items].([]any)
 	for i, v := range list {
 		if i >= bookshelfSlots {
 			break
@@ -134,7 +133,7 @@ func (s *Host) loadBookshelf(saved map[string]any) *Bookshelf {
 		}
 	}
 	b.last, _ = saved[bookshelfLastTag].(int32)
-	delete(b.saved, bookshelfItemsTag)
+	delete(b.saved, nbtkey.Items)
 	delete(b.saved, bookshelfLastTag)
 	return b
 }
@@ -143,15 +142,15 @@ func (s *Host) loadBookshelf(saved map[string]any) *Bookshelf {
 func (b *Bookshelf) SaveData(pos cube.Pos) map[string]any {
 	m := maps.Clone(b.saved)
 	if m == nil {
-		m = map[string]any{"isMovable": uint8(1)}
+		m = map[string]any{nbtkey.IsMovable: uint8(1)}
 	}
-	m["id"] = bookshelfEntityID
-	m["x"], m["y"], m["z"] = int32(pos[0]), int32(pos[1]), int32(pos[2]) //nolint:gosec // block coordinates fit int32
+	m[nbtkey.ID] = nbtkey.BlockEntityChiseledBookshelf
+	m[nbtkey.X], m[nbtkey.Y], m[nbtkey.Z] = int32(pos[0]), int32(pos[1]), int32(pos[2]) //nolint:gosec // block coordinates fit int32
 	items := make([]any, bookshelfSlots)
 	for i, it := range b.items {
 		items[i] = it.nbt(0, false)
 	}
-	m[bookshelfItemsTag] = items
+	m[nbtkey.Items] = items
 	m[bookshelfLastTag] = b.last
 	return m
 }
@@ -159,7 +158,7 @@ func (b *Bookshelf) SaveData(pos cube.Pos) map[string]any {
 // NetworkData is the same, with the books as shown (shownNBT): their pages stay on the server.
 func (b *Bookshelf) NetworkData(pos cube.Pos) map[string]any {
 	m := b.SaveData(pos)
-	m[bookshelfItemsTag] = shownList(b.items[:])
+	m[nbtkey.Items] = shownList(b.items[:])
 	return m
 }
 

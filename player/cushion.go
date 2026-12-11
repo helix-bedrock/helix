@@ -16,6 +16,7 @@ import (
 	"github.com/helix-bedrock/world/chunk"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // Cushions as BDS 1.26.60 runs them (CushionItem, the Cushion actor, UpdateCushionSurvivalSystem,
@@ -38,8 +39,6 @@ const (
 	cushionRest        = 1.0 / 64
 	// cushionDropDelay is the pick-up delay of a broken cushion's item.
 	cushionDropDelay = 10
-	// The keys BDS saves a cushion's colour and riders under.
-	cushionVariantTag = "Variant"
 )
 
 // dyeColors are the colours in dye order (black first), the order a cushion's variant is
@@ -380,12 +379,12 @@ func (c *Cushion) saveEntity(e *world.Entity) (chunk.Entity, bool) {
 		data = map[string]any{}
 	}
 	pos, rot := e.Position(), e.Rotation()
-	data["identifier"] = cushionID
-	data["Pos"] = []float32{pos[0], pos[1], pos[2]}
-	data["Rotation"] = []float32{rot.Yaw, rot.Pitch}
-	data[cushionVariantTag] = int32(c.color)
+	data[nbtkey.Identifier] = cushionID
+	data[nbtkey.Pos] = []float32{pos[0], pos[1], pos[2]}
+	data[nbtkey.Rotation] = []float32{rot.Yaw, rot.Pitch}
+	data[nbtkey.Variant] = int32(c.color)
 	if c.name != "" {
-		data["CustomName"] = c.name
+		data[nbtkey.CustomName] = c.name
 	}
 	saveLinks(data, c)
 	return chunk.Entity{ID: e.UniqueID(), Data: data}, true
@@ -393,17 +392,17 @@ func (c *Cushion) saveEntity(e *world.Entity) (chunk.Entity, bool) {
 
 // loadCushion brings back a saved cushion; its riders wait for their seat until they join.
 func (s *Host) loadCushion(r *world.Region, at mcdb.ChunkPos, saved chunk.Entity) bool {
-	pos, ok := floats(saved.Data["Pos"])
+	pos, ok := floats(saved.Data[nbtkey.Pos])
 	if !ok || len(pos) != 3 {
 		return false
 	}
-	color, _ := saved.Data[cushionVariantTag].(int32)
+	color, _ := saved.Data[nbtkey.Variant].(int32)
 	c := s.newCushion(uint8(color & 0xf)) //nolint:gosec // masked to a colour
 	c.saved = maps.Clone(saved.Data)
-	c.name, _ = saved.Data["CustomName"].(string)
+	c.name, _ = saved.Data[nbtkey.CustomName].(string)
 	c.awayIDs = loadLinks(saved.Data)
 	var rot world.Rotation
-	if v, isList := floats(saved.Data["Rotation"]); isList && len(v) == 2 {
+	if v, isList := floats(saved.Data[nbtkey.Rotation]); isList && len(v) == 2 {
 		rot = world.Rotation{Yaw: v[0], Pitch: v[1], HeadYaw: v[0]}
 	}
 	c.entity = r.AddLoadedEntity(at, c.config(saved.ID, s.runtimeIDs.Add(1), mgl32.Vec3{pos[0], pos[1], pos[2]}, rot))

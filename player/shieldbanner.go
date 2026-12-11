@@ -6,6 +6,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/helix-bedrock/protocol"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // BDS 1.26.60's shield + banner recipe (ShieldRecipe: matches, assemble,
@@ -50,7 +51,7 @@ func shieldAndBanner(grid []ItemStack) (shield, banner ItemStack, ok bool) {
 		case s.Empty():
 		case s.Name == shieldItem:
 			shields++
-			if _, has := s.Tag[bannerBaseTag]; has {
+			if _, has := s.Tag[nbtkey.Base]; has {
 				return ItemStack{}, ItemStack{}, false
 			}
 			shield = s
@@ -87,7 +88,7 @@ func vanillaShieldBanner(_ *Player, grid []ItemStack) ItemStack {
 	} else {
 		maps.Copy(result.Tag, banner.Tag)
 	}
-	result.Tag[bannerBaseTag] = int32(banner.Meta)
+	result.Tag[nbtkey.Base] = int32(banner.Meta)
 	return result
 }
 

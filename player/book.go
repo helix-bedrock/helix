@@ -2,6 +2,7 @@ package player
 
 import (
 	"github.com/helix-bedrock/protocol/packet"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // Books and quills as BDS 1.26.60: the BookEdit handler (with text filtering off) takes
@@ -119,7 +120,7 @@ func bookPage(text, photo string) map[string]any {
 
 // pageList is the book's pages, made empty if there were none.
 func pageList(tag map[string]any) []any {
-	list, _ := tag[bookPagesTag].([]any)
+	list, _ := tag[nbtkey.Pages].([]any)
 	return list
 }
 
@@ -139,11 +140,11 @@ func replacePage(tag map[string]any, page int, text, photo string) {
 	}
 	list := pageList(tag)
 	if page >= len(list) {
-		tag[bookPagesTag] = padPages(list, page, text, photo)
+		tag[nbtkey.Pages] = padPages(list, page, text, photo)
 		return
 	}
 	list[page] = bookPage(text, photo)
-	tag[bookPagesTag] = list
+	tag[nbtkey.Pages] = list
 }
 
 // addPage inserts a page at page, moving the later ones on; a book of 50 pages takes none.
@@ -156,13 +157,13 @@ func addPage(tag map[string]any, page int, text, photo string) {
 		return
 	}
 	if page >= len(list) {
-		tag[bookPagesTag] = padPages(list, page, text, photo)
+		tag[nbtkey.Pages] = padPages(list, page, text, photo)
 		return
 	}
 	list = append(list, nil)
 	copy(list[page+1:], list[page:])
 	list[page] = bookPage(text, photo)
-	tag[bookPagesTag] = list
+	tag[nbtkey.Pages] = list
 }
 
 // deletePage takes page out, the later ones moving back.
@@ -171,7 +172,7 @@ func deletePage(tag map[string]any, page int) {
 	if page < 0 || page >= len(list) {
 		return
 	}
-	tag[bookPagesTag] = append(list[:page:page], list[page+1:]...)
+	tag[nbtkey.Pages] = append(list[:page:page], list[page+1:]...)
 }
 
 // swapPages swaps two pages that are both in the book.

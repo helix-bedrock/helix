@@ -6,13 +6,12 @@ import (
 
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // Skulls and heads, matching BDS's skull item: the block takes the face clicked, and one
 // stood on a block gets a block entity that turns it to one of sixteen directions, the way
 // the player looks.
-
-const skullEntityID = "Skull"
 
 // skullEntity is a skull's block entity: how far it is turned, in degrees.
 type skullEntity struct{ rotation float32 }
@@ -20,9 +19,9 @@ type skullEntity struct{ rotation float32 }
 // SaveData is the skull as BDS saves it.
 func (e skullEntity) SaveData(pos cube.Pos) map[string]any {
 	return map[string]any{
-		"id": skullEntityID, "isMovable": uint8(1),
-		"x": int32(pos[0]), "y": int32(pos[1]), "z": int32(pos[2]), //nolint:gosec // block coordinates fit int32
-		"Rotation": e.rotation, "SkullType": uint8(0), "MouthMoving": uint8(0), "MouthTickCount": int32(0), "DoingAnimation": uint8(0),
+		nbtkey.ID: nbtkey.BlockEntitySkull, nbtkey.IsMovable: uint8(1),
+		nbtkey.X: int32(pos[0]), nbtkey.Y: int32(pos[1]), nbtkey.Z: int32(pos[2]), //nolint:gosec // block coordinates fit int32
+		nbtkey.Rotation: e.rotation, "SkullType": uint8(0), "MouthMoving": uint8(0), "MouthTickCount": int32(0), "DoingAnimation": uint8(0),
 	}
 }
 

@@ -4,6 +4,7 @@ import (
 	"maps"
 
 	"github.com/helix-bedrock/world/cube"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // A shulker box placed from an item whose contents are stored (helditems.go) does not read
@@ -18,7 +19,7 @@ func (c *Chest) holdFrom(h *heldItems) {
 	c.coldSlots = [chestSize]coldSlot{}
 	if shown, ok := shownItemsOf(h); ok {
 		for _, item := range compounds(shown) {
-			if slot, isSlot := item["Slot"].(uint8); isSlot && int(slot) < chestSize {
+			if slot, isSlot := item[nbtkey.Slot].(uint8); isSlot && int(slot) < chestSize {
 				c.coldSlots[slot] = c.coldSlotOf(itemFromNBT(item))
 			}
 		}
@@ -39,7 +40,7 @@ func (c *Chest) warmFromHeld() bool {
 		return true
 	}
 	for _, item := range compounds(list) {
-		if slot, ok := item["Slot"].(uint8); ok && int(slot) < chestSize {
+		if slot, ok := item[nbtkey.Slot].(uint8); ok && int(slot) < chestSize {
 			c.items[slot] = c.s.loadedItem(item)
 		}
 	}
@@ -58,21 +59,21 @@ func (c *Chest) heldSaveData(pos cube.Pos) map[string]any {
 	if key, v := c.boxHeld.saved(); key != "" {
 		m[key] = v
 	}
-	m["Findable"] = boolByte(c.findable)
+	m[nbtkey.Findable] = boolByte(c.findable)
 	return m
 }
 
 // dropsHeld gives the box items dropped what a box cold on stored contents holds, unread,
 // and its name.
 func (c *Chest) dropsHeld(items []ItemStack) []ItemStack {
-	name, _ := c.saved["CustomName"].(string)
+	name, _ := c.saved[nbtkey.CustomName].(string)
 	for i := range items {
 		if !isShulkerBox(items[i].Name) {
 			continue
 		}
-		items[i] = withTag(items[i], shulkerItemsTag, c.boxHeld)
+		items[i] = withTag(items[i], nbtkey.Items, c.boxHeld)
 		if name != "" {
-			items[i] = withTag(items[i], "display", map[string]any{"Name": name})
+			items[i] = withTag(items[i], nbtkey.Display, map[string]any{nbtkey.Name: name})
 		}
 	}
 	return items

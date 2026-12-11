@@ -17,6 +17,7 @@ import (
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/hx"
 	"github.com/helix-bedrock/world/mcdb"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // Chest rules from BDS 1.26.60.
@@ -43,10 +44,6 @@ const (
 	chestThrowSpeed  = 0.05
 	chestThrowUp     = 0.2
 	chestPickupDelay = 10
-	// chestEntityID and enderChestEntityID are the saved IDs of their block
-	// entities.
-	chestEntityID      = "Chest"
-	enderChestEntityID = "EnderChest"
 )
 
 // Kinds of chest. Only chests of one kind pair.
@@ -385,81 +382,81 @@ func (e chestEntities) New(block uint32) world.BlockEntity {
 // Load brings back a saved block entity by its id; a chest as BDS loads one. A follower
 // waits for its lead's tick to link them; only the lead reads the partner's position.
 func (e chestEntities) Load(pos cube.Pos, saved map[string]any) (world.BlockEntity, bool) {
-	id, _ := saved["id"].(string)
+	id, _ := saved[nbtkey.ID].(string)
 	switch id {
-	case jukeboxEntityID:
+	case nbtkey.BlockEntityJukebox:
 		return e.s.loadJukebox(saved), true
-	case bedEntityID:
+	case nbtkey.BlockEntityBed:
 		return loadBed(saved), true
-	case spawnerEntityID:
+	case nbtkey.BlockEntityMobSpawner:
 		return e.s.loadSpawner(saved), true
-	case campfireEntityID:
+	case nbtkey.BlockEntityCampfire:
 		return e.s.loadCampfire(saved), true
-	case beehiveEntityID:
+	case nbtkey.BlockEntityBeehive:
 		return e.s.loadBeehive(saved), true
-	case shelfEntityID:
+	case nbtkey.BlockEntityShelf:
 		return e.s.loadShelf(saved), true
-	case bookshelfEntityID:
+	case nbtkey.BlockEntityChiseledBookshelf:
 		return e.s.loadBookshelf(saved), true
-	case lecternEntityID:
+	case nbtkey.BlockEntityLectern:
 		return e.s.loadLectern(saved), true
-	case beaconEntityID:
+	case nbtkey.BlockEntityBeacon:
 		return e.s.loadBeacon(saved), true
-	case conduitEntityID:
+	case nbtkey.BlockEntityConduit:
 		return e.s.loadConduit(saved), true
-	case creakingHeartEntityID:
+	case nbtkey.BlockEntityCreakingHeart:
 		return e.s.loadCreakingHeart(saved), true
-	case cauldronEntityID:
+	case nbtkey.BlockEntityCauldron:
 		return e.s.loadCauldron(saved), true
-	case flowerPotEntityID:
+	case nbtkey.BlockEntityFlowerPot:
 		return e.s.loadFlowerPot(saved), true
-	case structureBlockEntityID:
+	case nbtkey.BlockEntityStructureBlock:
 		return e.s.loadStructureBlock(saved), true
-	case golemStatueEntityID:
+	case nbtkey.BlockEntityCopperGolemStatue:
 		return e.s.loadGolemStatue(saved), true
-	case decoratedPotEntityID:
+	case nbtkey.BlockEntityDecoratedPot:
 		return e.s.loadDecoratedPot(saved), true
-	case brushableEntityID:
+	case nbtkey.BlockEntityBrushableBlock:
 		return e.s.loadBrushable(saved), true
-	case sculkSensorID, calibratedSensorID:
-		return e.s.loadSculkSensor(saved, id == calibratedSensorID), true
-	case sculkShriekerID:
+	case nbtkey.BlockEntitySculkSensor, nbtkey.BlockEntityCalibratedSculkSensor:
+		return e.s.loadSculkSensor(saved, id == nbtkey.BlockEntityCalibratedSculkSensor), true
+	case nbtkey.BlockEntitySculkShrieker:
 		return e.s.loadShrieker(saved), true
-	case bannerEntityID:
+	case nbtkey.BlockEntityBanner:
 		return e.s.loadBanner(saved), true
-	case frameEntityID, glowFrameEntityID:
-		return e.s.loadFrame(saved, id == glowFrameEntityID), true
-	case signEntityID, hangingSignEntityID:
+	case nbtkey.BlockEntityItemFrame, nbtkey.BlockEntityGlowItemFrame:
+		return e.s.loadFrame(saved, id == nbtkey.BlockEntityGlowItemFrame), true
+	case nbtkey.BlockEntitySign, nbtkey.BlockEntityHangingSign:
 		return loadSign(saved), true
-	case enchantTableEntityID:
+	case nbtkey.BlockEntityEnchantTable:
 		return &enchantTableEntity{saved: maps.Clone(saved)}, true
 	}
 	if spec := machineByID(id); spec != nil {
 		return e.s.loadMachine(pos, saved, spec), true
 	}
-	if id != chestEntityID && id != enderChestEntityID && id != shulkerEntityID {
+	if id != nbtkey.BlockEntityChest && id != nbtkey.BlockEntityEnderChest && id != nbtkey.BlockEntityShulkerBox {
 		return nil, false
 	}
-	c := &Chest{s: e.s, pos: pos, lead: true, ender: id == enderChestEntityID, shulker: id == shulkerEntityID, saved: maps.Clone(saved)}
+	c := &Chest{s: e.s, pos: pos, lead: true, ender: id == nbtkey.BlockEntityEnderChest, shulker: id == nbtkey.BlockEntityShulkerBox, saved: maps.Clone(saved)}
 	c.facing, _ = saved[shulkerFacingTag].(uint8)
-	for _, item := range compounds(saved["Items"]) {
-		slot, _ := item["Slot"].(uint8)
+	for _, item := range compounds(saved[nbtkey.Items]) {
+		slot, _ := item[nbtkey.Slot].(uint8)
 		if int(slot) < chestSize {
 			c.items[slot] = e.s.loadedItem(item)
 		}
 	}
-	if v, ok := saved["pairlead"].(uint8); ok {
+	if v, ok := saved[nbtkey.PairLead].(uint8); ok {
 		c.lead = v != 0
 	}
-	x, okX := saved["pairx"].(int32)
-	z, okZ := saved["pairz"].(int32)
+	x, okX := saved[nbtkey.PairX].(int32)
+	z, okZ := saved[nbtkey.PairZ].(int32)
 	if okX && okZ && c.lead {
 		c.pending, c.partner = true, cube.Pos{int(x), pos[1], int(z)}
 	}
-	if _, ok := saved["forceunpair"]; ok {
+	if _, ok := saved[nbtkey.ForceUnpair]; ok {
 		c.lead, c.paired = true, false
 	}
-	findable, _ := saved["Findable"].(uint8)
+	findable, _ := saved[nbtkey.Findable].(uint8)
 	c.findable = findable != 0
 	if ref, ok := saved[hx.ItemsRefTag].(map[string]any); ok && c.shulker {
 		if h := heldFromRef(ref); h != nil {
@@ -468,7 +465,7 @@ func (e chestEntities) Load(pos cube.Pos, saved map[string]any) (world.BlockEnti
 	}
 	// hx.LightMarker comes with items read light (counts only, hxdb): the chest reads them
 	// whole before it saves, so its saves must not carry the mark.
-	for _, k := range [...]string{"Items", "Findable", "pairlead", "pairx", "pairz", "forceunpair", hx.LightMarker, hx.ItemsRefTag} {
+	for _, k := range [...]string{nbtkey.Items, nbtkey.Findable, nbtkey.PairLead, nbtkey.PairX, nbtkey.PairZ, nbtkey.ForceUnpair, hx.LightMarker, hx.ItemsRefTag} {
 		delete(c.saved, k)
 	}
 	return c, true
@@ -479,32 +476,32 @@ func (s *Host) nextStackID() int32 { return s.stackIDs.Add(1) }
 
 // NetworkData is what the client gets of a chest: where it is and its partner.
 func (c *Chest) NetworkData(pos cube.Pos) map[string]any {
-	m := map[string]any{"isMovable": uint8(1)}
-	for _, k := range [...]string{"isMovable", "CustomName"} {
+	m := map[string]any{nbtkey.IsMovable: uint8(1)}
+	for _, k := range [...]string{nbtkey.IsMovable, nbtkey.CustomName} {
 		if v, ok := c.saved[k]; ok {
 			m[k] = v
 		}
 	}
-	m["id"] = chestEntityID
+	m[nbtkey.ID] = nbtkey.BlockEntityChest
 	if c.ender {
-		m["id"] = enderChestEntityID
+		m[nbtkey.ID] = nbtkey.BlockEntityEnderChest
 	}
 	if c.shulker {
-		m["id"], m[shulkerFacingTag] = shulkerEntityID, c.facing
+		m[nbtkey.ID], m[shulkerFacingTag] = nbtkey.BlockEntityShulkerBox, c.facing
 	}
 	if c.machine != nil {
-		m["id"] = c.machine.id
+		m[nbtkey.ID] = c.machine.id
 		if c.machine.crafter {
 			m[disabledSlotsTag] = int16(c.disabled) //nolint:gosec // nine bits
 		}
 	}
-	m["x"], m["y"], m["z"] = int32(pos[0]), int32(pos[1]), int32(pos[2]) //nolint:gosec // block coordinates fit int32
+	m[nbtkey.X], m[nbtkey.Y], m[nbtkey.Z] = int32(pos[0]), int32(pos[1]), int32(pos[2]) //nolint:gosec // block coordinates fit int32
 	switch {
 	case c.paired || c.pending:
-		m["pairlead"] = boolByte(c.lead)
-		m["pairx"], m["pairz"] = int32(c.partner[0]), int32(c.partner[2]) //nolint:gosec // block coordinates fit int32
+		m[nbtkey.PairLead] = boolByte(c.lead)
+		m[nbtkey.PairX], m[nbtkey.PairZ] = int32(c.partner[0]), int32(c.partner[2]) //nolint:gosec // block coordinates fit int32
 	case c.unpaired:
-		m["forceunpair"] = uint8(1)
+		m[nbtkey.ForceUnpair] = uint8(1)
 	}
 	return m
 }
@@ -526,9 +523,9 @@ func (c *Chest) SaveData(pos cube.Pos) map[string]any {
 			items = append(items, s.nbt(i, true))
 		}
 	}
-	m["Items"], m["Findable"] = items, boolByte(c.findable)
+	m[nbtkey.Items], m[nbtkey.Findable] = items, boolByte(c.findable)
 	if c.machine != nil {
-		delete(m, "Findable")
+		delete(m, nbtkey.Findable)
 		if c.machine.hopper {
 			m[transferCooldownTag] = c.cooldown
 		}
@@ -1254,7 +1251,7 @@ func (c *Chest) CloseViewers(r *world.Region) {
 
 // Name returns the chest's custom name, empty if it has none.
 func (c *Chest) Name() string {
-	name, _ := c.saved["CustomName"].(string)
+	name, _ := c.saved[nbtkey.CustomName].(string)
 	return name
 }
 
@@ -1270,9 +1267,9 @@ func (c *Chest) SetName(r *world.Region, name string) {
 			half.saved = map[string]any{}
 		}
 		if name == "" {
-			delete(half.saved, "CustomName")
+			delete(half.saved, nbtkey.CustomName)
 		} else {
-			half.saved["CustomName"] = name
+			half.saved[nbtkey.CustomName] = name
 		}
 		half.changed = false
 		r.SendBlockEntity(half.pos)

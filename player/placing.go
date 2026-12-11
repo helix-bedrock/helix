@@ -12,6 +12,7 @@ import (
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // Placement is a player placing a block: where it clicked, where the block
@@ -448,8 +449,8 @@ func (p *Player) itemBlock(s ItemStack) (uint32, bool) { return p.s.itemBlock(s)
 func (h *Host) itemBlock(s ItemStack) (uint32, bool) {
 	blocks := h.reg.Blocks
 	if s.Block != nil {
-		name, _ := s.Block["name"].(string)
-		states, _ := s.Block["states"].(map[string]any)
+		name, _ := s.Block[nbtkey.BlockName].(string)
+		states, _ := s.Block[nbtkey.States].(map[string]any)
 		if id, ok := blocks.StateID(name, states); ok {
 			return id, true
 		}

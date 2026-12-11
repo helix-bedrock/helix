@@ -14,6 +14,7 @@ import (
 	"github.com/helix-bedrock/world/chunk"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // BDS 1.26.60's falling block actor (FallingBlockActor; its tick is
@@ -357,34 +358,34 @@ func (f *FallingBlock) saveEntity(e *world.Entity) (chunk.Entity, bool) {
 	}
 	blocks := f.s.reg.Blocks
 	pos, rot := e.Position(), e.Rotation()
-	data["identifier"] = fallingBlockID
-	data["Pos"] = []float32{pos[0], pos[1], pos[2]}
-	data["Motion"] = []float32{f.vel[0], f.vel[1], f.vel[2]}
-	data["Rotation"] = []float32{rot.Yaw, rot.Pitch}
-	data[fallingKeyBlock] = map[string]any{"name": blocks.Name(f.block), "states": blocks.States(f.block), "version": blocks.Version(f.block)}
+	data[nbtkey.Identifier] = fallingBlockID
+	data[nbtkey.Pos] = []float32{pos[0], pos[1], pos[2]}
+	data[nbtkey.Motion] = []float32{f.vel[0], f.vel[1], f.vel[2]}
+	data[nbtkey.Rotation] = []float32{rot.Yaw, rot.Pitch}
+	data[fallingKeyBlock] = map[string]any{nbtkey.BlockName: blocks.Name(f.block), nbtkey.States: blocks.States(f.block), nbtkey.Version: blocks.Version(f.block)}
 	data[fallingKeyTime] = uint8(min(max(f.time, 0), math.MaxUint8)) //nolint:gosec // clamped, BDS saves a byte
 	return chunk.Entity{ID: e.UniqueID(), Data: data}, true
 }
 
 // loadFallingBlock brings back a saved falling block from its FallingBlock compound.
 func (s *Host) loadFallingBlock(r *world.Region, at mcdb.ChunkPos, saved chunk.Entity) bool {
-	pos, ok := floats(saved.Data["Pos"])
+	pos, ok := floats(saved.Data[nbtkey.Pos])
 	if !ok || len(pos) != 3 {
 		return false
 	}
 	nbt, _ := saved.Data[fallingKeyBlock].(map[string]any)
-	name, _ := nbt["name"].(string)
-	states, _ := nbt["states"].(map[string]any)
+	name, _ := nbt[nbtkey.BlockName].(string)
+	states, _ := nbt[nbtkey.States].(map[string]any)
 	block, ok := s.reg.Blocks.StateID(name, states)
 	if !ok {
 		return false
 	}
 	f := &FallingBlock{s: s, block: block, saved: saved.Data}
-	if v, isList := floats(saved.Data["Motion"]); isList && len(v) == 3 {
+	if v, isList := floats(saved.Data[nbtkey.Motion]); isList && len(v) == 3 {
 		f.vel = mgl32.Vec3{v[0], v[1], v[2]}
 	}
 	var rot world.Rotation
-	if v, isList := floats(saved.Data["Rotation"]); isList && len(v) == 2 {
+	if v, isList := floats(saved.Data[nbtkey.Rotation]); isList && len(v) == 2 {
 		rot = world.Rotation{Yaw: v[0], Pitch: v[1], HeadYaw: v[0]}
 	}
 	t, _ := saved.Data[fallingKeyTime].(uint8)

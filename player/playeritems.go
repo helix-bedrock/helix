@@ -4,6 +4,7 @@ import (
 	"github.com/helix-bedrock/helix/registry"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // The player's containers, sized as BDS 1.26.60 sends them at join.
@@ -63,25 +64,25 @@ func (inv *playerItems) offload(s *Host) {
 // Slot, Armor and Offhand in order. Each stack gets a network ID.
 func (inv *playerItems) load(data map[string]any, ids func() int32) {
 	for _, m := range compounds(data["Inventory"]) {
-		if slot, ok := m["Slot"].(uint8); ok && int(slot) < inventorySize {
+		if slot, ok := m[nbtkey.Slot].(uint8); ok && int(slot) < inventorySize {
 			inv.main[slot] = withID(itemFromNBT(m), ids)
 		}
 	}
-	for i, m := range compounds(data["Armor"]) {
+	for i, m := range compounds(data[nbtkey.Armor]) {
 		if i < armorSize {
 			inv.armor[i] = withID(itemFromNBT(m), ids)
 		}
 	}
-	if l := compounds(data["Offhand"]); len(l) > 0 {
+	if l := compounds(data[nbtkey.Offhand]); len(l) > 0 {
 		inv.offhand[0] = withID(itemFromNBT(l[0]), ids)
 	}
 	for _, m := range compounds(data["PlayerUIItems"]) {
-		if slot, ok := m["Slot"].(uint8); ok && int(slot) < uiSize {
+		if slot, ok := m[nbtkey.Slot].(uint8); ok && int(slot) < uiSize {
 			inv.ui[slot] = withID(itemFromNBT(m), ids)
 		}
 	}
 	for _, m := range compounds(data["EnderChestInventory"]) {
-		if slot, ok := m["Slot"].(uint8); ok && int(slot) < chestSize {
+		if slot, ok := m[nbtkey.Slot].(uint8); ok && int(slot) < chestSize {
 			inv.ender[slot] = withID(itemFromNBT(m), ids)
 		}
 	}
@@ -171,9 +172,9 @@ func (inv *playerItems) save(data map[string]any) {
 		}
 	}
 	data["EnderChestInventory"] = ender
-	data["Inventory"], data["Armor"], data["PlayerUIItems"] = main, armor, ui
-	data["Offhand"] = []any{inv.offhand[0].nbt(0, false)}
-	data["Mainhand"] = []any{inv.Held().nbt(0, false)}
+	data["Inventory"], data[nbtkey.Armor], data["PlayerUIItems"] = main, armor, ui
+	data[nbtkey.Offhand] = []any{inv.offhand[0].nbt(0, false)}
+	data[nbtkey.Mainhand] = []any{inv.Held().nbt(0, false)}
 	data["SelectedInventorySlot"] = int32(inv.held)
 }
 

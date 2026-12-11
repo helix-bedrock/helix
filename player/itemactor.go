@@ -17,6 +17,7 @@ import (
 	"github.com/helix-bedrock/world/chunk"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // An item actor's numbers, from BDS 1.26.60.
@@ -163,28 +164,28 @@ func (i *ItemActor) saveEntity(e *world.Entity) (chunk.Entity, bool) {
 	}
 	data := maps.Clone(i.saved)
 	if data == nil {
-		data = map[string]any{"Health": int16(itemHealth)}
+		data = map[string]any{nbtkey.Health: int16(itemHealth)}
 	}
 	pos, rot := e.Position(), e.Rotation()
 	var onGround uint8
 	if i.onGround {
 		onGround = 1
 	}
-	data["Health"] = int16(i.health) //nolint:gosec // at most what it was saved with
-	data["identifier"] = itemIdentifier
-	data["Pos"] = []float32{pos[0], pos[1], pos[2]}
-	data["Motion"] = []float32{i.vel[0], i.vel[1], i.vel[2]}
-	data["Rotation"] = []float32{rot.Yaw, rot.Pitch}
-	data["OnGround"] = onGround
-	data["Age"] = int16(min(i.age, math.MaxInt16)) //nolint:gosec // clamped: a plugin's lifetime can outlast the saved field
-	data["Item"] = i.stack.nbt(0, false)
+	data[nbtkey.Health] = int16(i.health) //nolint:gosec // at most what it was saved with
+	data[nbtkey.Identifier] = itemIdentifier
+	data[nbtkey.Pos] = []float32{pos[0], pos[1], pos[2]}
+	data[nbtkey.Motion] = []float32{i.vel[0], i.vel[1], i.vel[2]}
+	data[nbtkey.Rotation] = []float32{rot.Yaw, rot.Pitch}
+	data[nbtkey.OnGround] = onGround
+	data[nbtkey.Age] = int16(min(i.age, math.MaxInt16)) //nolint:gosec // clamped: a plugin's lifetime can outlast the saved field
+	data[nbtkey.Item] = i.stack.nbt(0, false)
 	return chunk.Entity{ID: e.UniqueID(), Data: data}, true
 }
 
 // loadEntity is the world's EntityLoader: it brings back every entity kind the engine
 // runs, each from its BDS save. Anything else stays saved until the engine runs it.
 func (s *Host) loadEntity(r *world.Region, at mcdb.ChunkPos, saved chunk.Entity) bool {
-	id, _ := saved.Data["identifier"].(string)
+	id, _ := saved.Data[nbtkey.Identifier].(string)
 	switch {
 	case id == itemIdentifier:
 		return s.loadItem(r, at, saved)
@@ -221,8 +222,8 @@ func (s *Host) loadEntity(r *world.Region, at mcdb.ChunkPos, saved chunk.Entity)
 // loadItem brings back an item entity, as BDS loads its Age and Item, with no pick-up
 // delays.
 func (s *Host) loadItem(r *world.Region, at mcdb.ChunkPos, saved chunk.Entity) bool {
-	item, ok := saved.Data["Item"].(map[string]any)
-	pos, okPos := floats(saved.Data["Pos"])
+	item, ok := saved.Data[nbtkey.Item].(map[string]any)
+	pos, okPos := floats(saved.Data[nbtkey.Pos])
 	if !ok || !okPos || len(pos) != 3 {
 		return false
 	}
@@ -233,22 +234,22 @@ func (s *Host) loadItem(r *world.Region, at mcdb.ChunkPos, saved chunk.Entity) b
 	// The stack holds the item now, packed; keeping the decoded copy too held every dropped
 	// shulker box of books twice, once as millions of map entries and strings. saveEntity
 	// writes Item from the stack again.
-	delete(saved.Data, "Item")
+	delete(saved.Data, nbtkey.Item)
 	s.offload(stack)
 	i := &ItemActor{s: s, stack: stack, saved: saved.Data, health: itemHealth}
-	if h, isShort := saved.Data["Health"].(int16); isShort {
+	if h, isShort := saved.Data[nbtkey.Health].(int16); isShort {
 		i.health = int32(h)
 	}
-	if v, isList := floats(saved.Data["Motion"]); isList && len(v) == 3 {
+	if v, isList := floats(saved.Data[nbtkey.Motion]); isList && len(v) == 3 {
 		i.vel = mgl32.Vec3{v[0], v[1], v[2]}
 	}
 	var rot world.Rotation
-	if v, isList := floats(saved.Data["Rotation"]); isList && len(v) == 2 {
+	if v, isList := floats(saved.Data[nbtkey.Rotation]); isList && len(v) == 2 {
 		rot = world.Rotation{Yaw: v[0], Pitch: v[1], HeadYaw: v[0]}
 	}
-	age, _ := saved.Data["Age"].(int16)
+	age, _ := saved.Data[nbtkey.Age].(int16)
 	i.age = int32(age)
-	onGround, _ := saved.Data["OnGround"].(uint8)
+	onGround, _ := saved.Data[nbtkey.OnGround].(uint8)
 	i.onGround = onGround != 0
 	i.entity = r.AddLoadedEntity(at, i.config(saved.ID, s.runtimeIDs.Add(1), mgl32.Vec3{pos[0], pos[1], pos[2]}, rot))
 	if s.game != nil && s.game.itemLoadEv.Has() {

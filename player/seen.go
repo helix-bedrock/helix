@@ -9,6 +9,7 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // PlayerState is what anything may read about a player from any region: where it is and
@@ -178,7 +179,7 @@ func (s *Host) NewItem(name string, count int, meta int16) (ItemStack, bool) {
 			continue
 		}
 		if id, ok := s.reg.Blocks.HashToRuntimeID(uint32(c.Item.BlockRuntimeID)); ok { //nolint:gosec // hashes are sent as int32
-			it.Block = map[string]any{"name": s.reg.Blocks.Name(id), "states": s.reg.Blocks.States(id), "version": s.reg.Blocks.Version(id)}
+			it.Block = map[string]any{nbtkey.BlockName: s.reg.Blocks.Name(id), nbtkey.States: s.reg.Blocks.States(id), nbtkey.Version: s.reg.Blocks.Version(id)}
 		}
 		break
 	}
