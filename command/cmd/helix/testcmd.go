@@ -17,6 +17,8 @@ import (
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
+
+	"github.com/helix-bedrock/helix-data/itemname"
 )
 
 // testModeNames are the names /gamemode takes, as BDS's command accepts
@@ -233,9 +235,6 @@ func tuneTest(p *player.Player, args []string) string {
 // smithTestCommand is the command that tries the smithing API.
 const smithTestCommand = "smithtest"
 
-// smithTestSword is the recipe smithTestCommand removes and changes.
-const smithTestSword = "minecraft:netherite_sword"
-
 // smithTestActions are what smithTestCommand takes: clear every recipe, remove the
 // netherite sword's, change it to make a golden sword, reset to what the server
 // started with.
@@ -256,11 +255,11 @@ func smithTest(reg *registry.Registry, start *packet.CraftingData, action string
 			s.Clear()
 			msg = "Smithing recipes cleared."
 		case "remove":
-			msg = fmt.Sprintf("Removed %d recipes for the netherite sword.", s.RemoveFor(smithTestSword))
+			msg = fmt.Sprintf("Removed %d recipes for the netherite sword.", s.RemoveFor(itemname.NetheriteSword))
 		case "change":
 			msg = "No netherite sword recipe to change."
-			for _, r := range s.For(smithTestSword) {
-				r.Result = "minecraft:golden_sword"
+			for _, r := range s.For(itemname.NetheriteSword) {
+				r.Result = itemname.GoldenSword
 				msg = "The netherite sword recipe now makes a golden sword."
 				if err := s.Set(r); err != nil {
 					return err
@@ -279,10 +278,6 @@ func smithTest(reg *registry.Registry, start *packet.CraftingData, action string
 
 // recipeTestCommand is the command that tries the recipe API.
 const recipeTestCommand = "recipetest"
-
-// recipeTestStick is the item recipeTestCommand changes, and removes when not told
-// another.
-const recipeTestStick = "minecraft:stick"
 
 // recipeTestActions are what recipeTestCommand takes: clear every recipe, table clears
 // the crafting table's, remove the recipes of an item, change the stick to make apples,
@@ -313,7 +308,7 @@ func recipeTestPlayer(p *player.Player, action, item string) (string, bool) {
 // recipeTestItem is the item a command names, with or without "minecraft:".
 func recipeTestItem(args []string) string {
 	if len(args) == 0 {
-		return recipeTestStick
+		return itemname.Stick
 	}
 	if strings.Contains(args[0], ":") {
 		return args[0]
@@ -350,7 +345,7 @@ func recipeTest(reg *registry.Registry, start *packet.CraftingData, action, item
 	if action == "remove" {
 		return recipeTestRemove(reg, item)
 	}
-	const stick = recipeTestStick
+	const stick = itemname.Stick
 	var msg string
 	err := reg.EditRecipes(func(s *registry.Recipes) error {
 		switch action {
@@ -365,14 +360,14 @@ func recipeTest(reg *registry.Registry, start *packet.CraftingData, action, item
 				msg = "No stick recipe to change."
 				return nil
 			}
-			r.Output = []registry.RecipeItem{{Name: "minecraft:apple", Count: 4}}
+			r.Output = []registry.RecipeItem{{Name: itemname.Apple, Count: 4}}
 			msg = "Two planks now make 4 apples."
 			return s.Set(r)
 		case "add":
 			msg = "A stick and an apple now make a diamond."
 			return s.Set(registry.Recipe{
-				ID: "test:diamond", Input: []crafting.Ingredient{crafting.AnyVariant(stick), crafting.AnyVariant("minecraft:apple")},
-				Output: []registry.RecipeItem{{Name: "minecraft:diamond"}},
+				ID: "test:diamond", Input: []crafting.Ingredient{crafting.AnyVariant(stick), crafting.AnyVariant(itemname.Apple)},
+				Output: []registry.RecipeItem{{Name: itemname.Diamond}},
 			})
 		default:
 			msg = "Use clear, table, remove, change, add or reset."
@@ -450,14 +445,14 @@ func chestTest(mode int32, e *player.ContainerItemEvent) {
 		e.Cancel()
 	case chestTestRewrite:
 		if !e.New.Empty() {
-			e.New.Name, e.New.Block = "minecraft:stick", nil
+			e.New.Name, e.New.Block = itemname.Stick, nil
 		}
 		if !e.Cursor.Empty() {
-			e.Cursor.Name, e.Cursor.Block = "minecraft:apple", nil
+			e.Cursor.Name, e.Cursor.Block = itemname.Apple, nil
 		}
 		for _, slot := range e.InventorySlots {
 			if s := e.InventoryItem(slot); !s.Empty() {
-				s.Name, s.Block = "minecraft:apple", nil
+				s.Name, s.Block = itemname.Apple, nil
 				e.SetInventoryItem(slot, s)
 			}
 		}

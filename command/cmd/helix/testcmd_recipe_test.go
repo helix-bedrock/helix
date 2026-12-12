@@ -4,6 +4,8 @@ import (
 	"testing"
 
 	"github.com/helix-bedrock/helix/registry"
+
+	"github.com/helix-bedrock/helix-data/itemname"
 )
 
 // TestRecipeTestRemove checks the command removes the item it names, crafting and
@@ -32,9 +34,9 @@ func TestRecipeTestRemove(t *testing.T) {
 		args []string
 		item string
 	}{
-		{nil, recipeTestStick},
-		{[]string{"iron_boots"}, "minecraft:iron_boots"},
-		{[]string{"minecraft:netherite_sword"}, "minecraft:netherite_sword"},
+		{nil, itemname.Stick},
+		{[]string{"iron_boots"}, itemname.IronBoots},
+		{[]string{"minecraft:netherite_sword"}, itemname.NetheriteSword},
 	} {
 		item := recipeTestItem(c.args)
 		if item != c.item {

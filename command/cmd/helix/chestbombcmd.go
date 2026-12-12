@@ -11,6 +11,12 @@ import (
 	"github.com/helix-bedrock/helix/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+
+	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/helix-data/statename"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // chestBombCommand builds the heaviest chests a player could make, to try a lag machine in
@@ -117,14 +123,14 @@ func chestBombArgs(args []string) (int, bool, error) {
 
 // chestBombBlocks looks up the chest and the east-facing sticky piston.
 func chestBombBlocks(b *registry.Blocks) (chestBombStates, error) {
-	chest, okC := b.Block("minecraft:chest")
-	def, okP := b.Block("minecraft:sticky_piston")
+	chest, okC := b.Block(blockname.Chest)
+	def, okP := b.Block(blockname.StickyPiston)
 	if !okC || !okP {
 		return chestBombStates{}, fmt.Errorf("chest or sticky piston missing")
 	}
 	states := maps.Clone(b.States(def))
-	states["facing_direction"] = chestBombPistonEast
-	piston, ok := b.StateID("minecraft:sticky_piston", states)
+	states[statename.FacingDirection] = chestBombPistonEast
+	piston, ok := b.StateID(blockname.StickyPiston, states)
 	if !ok {
 		return chestBombStates{}, fmt.Errorf("sticky piston facing east missing")
 	}
@@ -134,7 +140,7 @@ func chestBombBlocks(b *registry.Blocks) (chestBombStates, error) {
 // chestBombBox is a shulker box with a full book in every slot. Every slot and every chest
 // shares the same data, so memory stays small while saves still write all of it.
 func chestBombBox(h *player.Host) (player.ItemStack, error) {
-	box, ok := h.NewItem("minecraft:undyed_shulker_box", 1, 0)
+	box, ok := h.NewItem(blockname.UndyedShulkerBox, 1, 0)
 	if !ok {
 		return player.ItemStack{}, fmt.Errorf("undyed shulker box item missing")
 	}
@@ -142,10 +148,10 @@ func chestBombBox(h *player.Host) (player.ItemStack, error) {
 	items := make([]any, chestBombSlots)
 	for slot := range items {
 		item := maps.Clone(book)
-		item["Slot"] = uint8(slot) //nolint:gosec // 27 slots
+		item[nbtkey.Slot] = uint8(slot) //nolint:gosec // 27 slots
 		items[slot] = item
 	}
-	box.Tag = map[string]any{"Items": items}
+	box.Tag = map[string]any{nbtkey.Items: items}
 	return box, nil
 }
 
@@ -160,8 +166,8 @@ func chestBombBook() map[string]any {
 		pages[i] = map[string]any{"text": string(text), "photoname": ""}
 	}
 	return map[string]any{
-		"Name": "minecraft:written_book", "Count": uint8(1), "Damage": int16(0), "WasPickedUp": uint8(0),
-		"tag": map[string]any{"pages": pages, "author": "chestbomb", "title": "chestbomb", "xuid": "", "generation": int32(0)},
+		nbtkey.Name: itemname.WrittenBook, nbtkey.Count: uint8(1), nbtkey.Damage: int16(0), nbtkey.WasPickedUp: uint8(0),
+		nbtkey.Tag: map[string]any{nbtkey.Pages: pages, "author": "chestbomb", "title": "chestbomb", "xuid": "", "generation": int32(0)},
 	}
 }
 
