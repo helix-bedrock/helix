@@ -54,8 +54,8 @@ const (
 	witherLonely = 50
 	// witherIdleShots is how many idle looks a side head takes before the blue skull.
 	witherIdleShots = 15
-	// witherBarEvery is how often, in ticks, the boss bar is shown again to everyone in
-	// range.
+	// witherBarEvery is how often, in ticks, players who came in range and have no bar yet
+	// are shown it (BDS 1.21.3: once a second).
 	witherBarEvery = 20
 
 	soundWitherSpawn = "spawn"
@@ -66,8 +66,8 @@ const (
 
 // witherBoss is a wither's own state.
 type witherBoss struct {
-	// barHealth is the health, 0 to 1, the bar's viewers were last told.
-	barHealth float32
+	// barWhole is the health, rounded up to whole points, the bar's viewers were last told.
+	barWhole int32
 	// spawn is the charge-up left; dying the death left, cause what killed it and flick the
 	// pace its armour flickers at as it dies.
 	spawn, dying, flick int32
@@ -101,12 +101,13 @@ type witherBoss struct {
 	half, step, mark float32
 	// aerial is its first half: flying above its target.
 	aerial bool
-	// sent is the actor data last sent and viewers who is shown its bar.
 	// hold is where it stays while it charges up, is stunned or dies.
 	hold *mgl32.Vec3
 	// spin is how far it turns each tick as it charges up.
-	spin    float32
-	sent    [5]int64
+	spin float32
+	// sent is the actor data last sent.
+	sent [5]int64
+	// viewers are the players shown its bar, until they leave its range.
 	viewers map[*Player]struct{}
 	age     int32
 }
@@ -803,49 +804,57 @@ func (m *Mob) witherHurt(r *world.Region, dealt float32, by behavior.ID) {
 	}
 }
 
-// witherBar shows the wither's boss bar, with its health, to the players within its hud range
-// and takes it from those who left. As BDS 1.26.70, it sends the whole bar again about every
-// second and nothing in between: a client that was still loading, or that dropped the wither
-// as it respawned, gets its bar back with the next one.
+// witherBar keeps the wither's boss bar on the clients in its hud range, as BDS 1.21.3 does
+// (read from its boss code; the 1.26.70 copy is unnamed and not checked): a player who comes
+// in range is shown the bar once, at the next round of witherBarEvery ticks; the bar is taken
+// from one who leaves the range or the dimension on the tick it happens; and the health goes
+// to everyone with the bar on each tick its whole points change. An earlier capture showed
+// the bar sent again every second: the capture client never answered it, so BDS kept
+// offering it. A real client answers and is not sent it again.
 func (m *Mob) witherBar(r *world.Region) {
 	w := m.wither
 	uid, pos := m.entity.UniqueID(), mglVec(m.m.Pos())
-	if w.age%witherBarEvery != witherBarFirst {
-		// Between the rounds, a health change goes to who has the bar. BDS 1.26.70 was not
-		// recorded sending this (only the rounds), but without it the client's bar stays put
-		// (tested in game 2026-12-12); how BDS's own client bar moves is not found yet.
-		if health := m.m.HealthValue() / max(m.m.MaxHealth(), 1); health != w.barHealth && len(w.viewers) > 0 {
-			w.barHealth = health
-			for p := range w.viewers {
-				if p.entity != nil {
-					p.entity.SendTo(&packet.BossEvent{BossEntityUniqueID: uid, EventType: packet.BossEventHealthPercentage, HealthPercentage: health})
-				}
+	health := m.m.HealthValue() / max(m.m.MaxHealth(), 1)
+	for p := range w.viewers {
+		if p.entity == nil || p.feet().Sub(pos).Len() >= witherBarRange || !p.entity.Sees(m.entity) {
+			if p.entity != nil {
+				p.entity.SendTo(&packet.BossEvent{BossEntityUniqueID: uid, EventType: packet.BossEventHide})
 			}
+			delete(w.viewers, p)
 		}
+	}
+	if whole := int32(math.Ceil(float64(m.m.HealthValue()))); whole != w.barWhole {
+		w.barWhole = whole
+		for p := range w.viewers {
+			p.entity.SendTo(&packet.BossEvent{BossEntityUniqueID: uid, EventType: packet.BossEventHealthPercentage, HealthPercentage: health})
+		}
+	}
+	if w.age%witherBarEvery != witherBarFirst {
 		return
 	}
-	w.barHealth = m.m.HealthValue() / max(m.m.MaxHealth(), 1)
-	show := &packet.BossEvent{
-		BossEntityUniqueID: uid, EventType: packet.BossEventShow, BossBarTitle: strings.TrimPrefix(m.displayName(), "%"),
-		HealthPercentage: m.m.HealthValue() / max(m.m.MaxHealth(), 1), Colour: packet.BossEventColourRebeccaPurple,
-	}
-	seen := make(map[*Player]struct{}, len(w.viewers))
+	var show *packet.BossEvent
 	for _, e := range r.AppendEntities(nil) {
 		p, ok := e.Owner().(*Player)
 		// Only to who has been shown the wither: a bar that reaches the client before the
 		// wither is never moved as its health changes.
-		if !ok || p.entity == nil || p.feet().Sub(pos).Len() > witherBarRange || !p.entity.Sees(m.entity) {
+		if !ok || p.entity == nil || p.feet().Sub(pos).Len() >= witherBarRange || !p.entity.Sees(m.entity) {
 			continue
 		}
-		seen[p] = struct{}{}
+		if _, ok := w.viewers[p]; ok {
+			continue
+		}
+		if show == nil {
+			show = &packet.BossEvent{
+				BossEntityUniqueID: uid, EventType: packet.BossEventShow, BossBarTitle: strings.TrimPrefix(m.displayName(), "%"),
+				HealthPercentage: health, Colour: packet.BossEventColourRebeccaPurple,
+			}
+		}
+		if w.viewers == nil {
+			w.viewers = make(map[*Player]struct{})
+		}
+		w.viewers[p] = struct{}{}
 		p.entity.SendTo(show)
 	}
-	for p := range w.viewers {
-		if _, ok := seen[p]; !ok && p.entity != nil {
-			p.entity.SendTo(&packet.BossEvent{BossEntityUniqueID: uid, EventType: packet.BossEventHide})
-		}
-	}
-	w.viewers = seen
 }
 
 // witherBarFirst is the tick of its life, counted from 1, on which the wither first shows its

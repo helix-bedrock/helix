@@ -11,9 +11,8 @@ import (
 	"github.com/helix-bedrock/protocol/packet"
 )
 
-// TestWitherBarComesBack checks that the wither's boss bar is shown again and again, as BDS
-// 1.26.70 does about every second, to who saw it spawn and to who joins later: a client that
-// missed or dropped one gets the next.
+// TestWitherBarComesBack checks that the wither's boss bar is shown once, as BDS does, to who
+// saw it spawn and to who joins later, and that its health follows as it fills.
 func TestWitherBarComesBack(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
@@ -49,13 +48,25 @@ func TestWitherBarComesBack(t *testing.T) {
 		}
 		return n
 	}
-	eventually(t, "the bar shown again", func() bool { return shown(first) >= 3 })
+	health := func(b *Bot) (n int) {
+		for _, pk := range b.Received(packet.IDBossEvent) {
+			if e, ok := pk.(*packet.BossEvent); ok && e.EventType == packet.BossEventHealthPercentage {
+				n++
+			}
+		}
+		return n
+	}
+	eventually(t, "the bar shown", func() bool { return shown(first) == 1 && health(first) >= 3 })
 	later, err := newBot(ctx, w.memory, "later", 2, &lat, packet.IDBossEvent, packet.IDAddActor)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = later.Close() }()
-	eventually(t, "the bar shown again to who joined later", func() bool { return shown(later) >= 3 })
+	eventually(t, "the bar shown to who joined later", func() bool { return shown(later) == 1 })
+	time.Sleep(3 * time.Second)
+	if n, m := shown(first), shown(later); n != 1 || m != 1 {
+		t.Errorf("bar shown %d and %d times, want once each", n, m)
+	}
 	for _, pk := range later.Received(packet.IDAddActor) {
 		if a, ok := pk.(*packet.AddActor); ok && a.EntityType == entityname.Wither {
 			t.Logf("AddActor attrs %+v meta %v", a.Attributes, a.EntityMetadata)
