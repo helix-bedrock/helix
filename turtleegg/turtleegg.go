@@ -12,10 +12,12 @@ import (
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
+
+	"github.com/helix-bedrock/helix-data/blockname"
 )
 
 // Name is the turtle egg block.
-const Name = "minecraft:turtle_egg"
+const Name = blockname.TurtleEgg
 
 const (
 	// firstDelay is the wait of an egg just put down; later ticks wait nextDelay and up to
@@ -46,7 +48,7 @@ func NewTicker(blocks *registry.Blocks, eggs Eggs, next world.BlockTicker) *Tick
 		switch blocks.Name(id) {
 		case Name:
 			t.egg[id] = true
-		case "minecraft:sand", "minecraft:red_sand", "minecraft:suspicious_sand":
+		case blockname.Sand, blockname.RedSand, blockname.SuspiciousSand:
 			t.sand[id] = true
 		}
 	}

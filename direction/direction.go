@@ -14,11 +14,12 @@ package direction
 import (
 	"math"
 
+	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/world/cube"
 )
 
 // CardinalState is the block state most blocks keep a Cardinal in.
-const CardinalState = "minecraft:cardinal_direction"
+const CardinalState = statename.CardinalDirection
 
 // Cardinal is one of the four horizontal directions, numbered as BDS's
 // minecraft:cardinal_direction values and its yaw index are.

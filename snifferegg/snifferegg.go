@@ -12,17 +12,17 @@ import (
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
+
+	"github.com/helix-bedrock/helix-data/blockname"
 )
 
 // Name is the sniffer egg block.
-const Name = "minecraft:sniffer_egg"
+const Name = blockname.SnifferEgg
 
 const (
 	// An egg waits minDelay ticks and up to extraDelay-1 more for each step.
 	minDelay   = 7200
 	extraDelay = 1600
-	// mossBlock under the egg halves the wait.
-	mossBlock = "minecraft:moss_block"
 )
 
 // Eggs is the engine side of an egg's tick. Runs: owner of the region.
@@ -47,7 +47,7 @@ func NewTicker(blocks *registry.Blocks, eggs Eggs, next world.BlockTicker) *Tick
 		switch blocks.Name(id) {
 		case Name:
 			t.egg[id] = true
-		case mossBlock:
+		case blockname.MossBlock:
 			t.moss[id] = true
 		}
 	}

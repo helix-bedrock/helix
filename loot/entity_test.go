@@ -3,6 +3,8 @@ package loot
 import (
 	"math/rand/v2"
 	"testing"
+
+	"github.com/helix-bedrock/helix-data/itemname"
 )
 
 type testRandom struct{ r *rand.Rand }
@@ -19,7 +21,7 @@ func TestEntityTables(t *testing.T) {
 	bows := 0
 	for range 50 {
 		for _, d := range tb.Roll("loot_tables/entities/skeleton_gear.json", c, nil) {
-			if d.Name == "minecraft:bow" {
+			if d.Name == itemname.Bow {
 				bows++
 			}
 		}

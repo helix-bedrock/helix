@@ -8,10 +8,12 @@ import (
 	"github.com/helix-bedrock/helix/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
+
+	"github.com/helix-bedrock/helix-data/blockname"
 )
 
 // Name is the dried ghast block.
-const Name = "minecraft:dried_ghast"
+const Name = blockname.DriedGhast
 
 // Delay is the fixed wait between stages, in ticks.
 const Delay = 6000

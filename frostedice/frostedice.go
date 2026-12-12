@@ -10,13 +10,15 @@ import (
 	"github.com/helix-bedrock/helix/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // Name is the frosted ice block.
-const Name = "minecraft:frosted_ice"
+const Name = blockname.FrostedIce
 
 const (
-	stateAge = "age"
 	// A tick waits minDelay ticks and up to extraDelay-1 more.
 	minDelay   = 20
 	extraDelay = 20
@@ -58,7 +60,7 @@ func NewTicker(blocks *registry.Blocks, ice Ice, next world.BlockTicker) *Ticker
 	for id := range uint32(n) { //nolint:gosec // block counts fit
 		if blocks.Name(id) == Name {
 			t.frosted[id] = true
-			t.age[id], _ = blocks.States(id)[stateAge].(int32)
+			t.age[id], _ = blocks.States(id)[statename.Age].(int32)
 		}
 	}
 	return t

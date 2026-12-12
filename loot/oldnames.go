@@ -1,42 +1,48 @@
 package loot
 
-import "strings"
+import (
+	"strings"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+
+	"github.com/helix-bedrock/helix-data/itemname"
+)
 
 // oldNames are the old item names vanilla's loot tables still use, by their current names,
 // as BDS 1.26.60's item alias table maps them (looked up in lower case). minecraft:chain is
 // not in that table; it is the iron chain's name from before it was renamed.
 var oldNames = map[string]string{
 	"minecraft:fish":              "minecraft:cod",
-	"minecraft:cooked_fish":       "minecraft:cooked_cod",
-	"minecraft:clownfish":         "minecraft:tropical_fish",
-	"minecraft:muttonraw":         "minecraft:mutton",
-	"minecraft:muttoncooked":      "minecraft:cooked_mutton",
-	"minecraft:appleenchanted":    "minecraft:enchanted_golden_apple",
-	"minecraft:fireball":          "minecraft:fire_charge",
-	"minecraft:speckled_melon":    "minecraft:glistering_melon_slice",
-	"minecraft:netherstar":        "minecraft:nether_star",
-	"minecraft:totem":             "minecraft:totem_of_undying",
-	"minecraft:map":               "minecraft:filled_map",
-	"minecraft:sign":              "minecraft:oak_sign",
-	"minecraft:chain":             "minecraft:iron_chain",
-	"minecraft:horsearmorleather": "minecraft:leather_horse_armor",
-	"minecraft:horsearmoriron":    "minecraft:iron_horse_armor",
-	"minecraft:horsearmorgold":    "minecraft:golden_horse_armor",
-	"minecraft:horsearmordiamond": "minecraft:diamond_horse_armor",
-	"minecraft:record_11":         "minecraft:music_disc_11",
-	"minecraft:record_13":         "minecraft:music_disc_13",
-	"minecraft:record_blocks":     "minecraft:music_disc_blocks",
-	"minecraft:record_cat":        "minecraft:music_disc_cat",
-	"minecraft:record_chirp":      "minecraft:music_disc_chirp",
-	"minecraft:record_far":        "minecraft:music_disc_far",
-	"minecraft:record_mall":       "minecraft:music_disc_mall",
-	"minecraft:record_mellohi":    "minecraft:music_disc_mellohi",
-	"minecraft:record_otherside":  "minecraft:music_disc_otherside",
-	"minecraft:record_pigstep":    "minecraft:music_disc_pigstep",
-	"minecraft:record_stal":       "minecraft:music_disc_stal",
-	"minecraft:record_strad":      "minecraft:music_disc_strad",
-	"minecraft:record_wait":       "minecraft:music_disc_wait",
-	"minecraft:record_ward":       "minecraft:music_disc_ward",
+	"minecraft:cooked_fish":       itemname.CookedCod,
+	"minecraft:clownfish":         itemname.TropicalFish,
+	"minecraft:muttonraw":         itemname.Mutton,
+	"minecraft:muttoncooked":      itemname.CookedMutton,
+	"minecraft:appleenchanted":    itemname.EnchantedGoldenApple,
+	"minecraft:fireball":          itemname.FireCharge,
+	"minecraft:speckled_melon":    itemname.GlisteringMelonSlice,
+	"minecraft:netherstar":        itemname.NetherStar,
+	"minecraft:totem":             itemname.TotemOfUndying,
+	"minecraft:map":               itemname.FilledMap,
+	"minecraft:sign":              itemname.OakSign,
+	"minecraft:chain":             blockname.IronChain,
+	"minecraft:horsearmorleather": itemname.LeatherHorseArmor,
+	"minecraft:horsearmoriron":    itemname.IronHorseArmor,
+	"minecraft:horsearmorgold":    itemname.GoldenHorseArmor,
+	"minecraft:horsearmordiamond": itemname.DiamondHorseArmor,
+	"minecraft:record_11":         itemname.MusicDisc11,
+	"minecraft:record_13":         itemname.MusicDisc13,
+	"minecraft:record_blocks":     itemname.MusicDiscBlocks,
+	"minecraft:record_cat":        itemname.MusicDiscCat,
+	"minecraft:record_chirp":      itemname.MusicDiscChirp,
+	"minecraft:record_far":        itemname.MusicDiscFar,
+	"minecraft:record_mall":       itemname.MusicDiscMall,
+	"minecraft:record_mellohi":    itemname.MusicDiscMellohi,
+	"minecraft:record_otherside":  itemname.MusicDiscOtherside,
+	"minecraft:record_pigstep":    itemname.MusicDiscPigstep,
+	"minecraft:record_stal":       itemname.MusicDiscStal,
+	"minecraft:record_strad":      itemname.MusicDiscStrad,
+	"minecraft:record_wait":       itemname.MusicDiscWait,
+	"minecraft:record_ward":       itemname.MusicDiscWard,
 }
 
 // oldNamesByData are the old names that became one item per data value, in data order as

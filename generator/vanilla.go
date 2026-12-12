@@ -15,6 +15,8 @@ import (
 	"github.com/helix-bedrock/world/mcdb"
 	"github.com/helix-bedrock/worldgen/blocks"
 	"github.com/helix-bedrock/worldgen/overworld"
+
+	"github.com/helix-bedrock/helix-data/blockname"
 )
 
 // cacheChunks is how many chunks of undecorated terrain and structure
@@ -81,7 +83,7 @@ func NewVanilla(reg *registry.Registry, seed int64, conf *overworld.Config) (*Va
 	if err != nil {
 		return nil, fmt.Errorf("generator: vanilla: %w", err)
 	}
-	water, ok := reg.Blocks.Block("minecraft:water")
+	water, ok := reg.Blocks.Block(blockname.Water)
 	if !ok {
 		return nil, fmt.Errorf("generator: vanilla: minecraft:water is not registered")
 	}
