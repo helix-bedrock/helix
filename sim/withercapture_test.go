@@ -73,3 +73,62 @@ func TestWitherCapture(t *testing.T) {
 	time.Sleep(15 * time.Second)
 	done2()
 }
+
+// TestWitherSameRejoinCapture records the user's report "it charges up again and has no
+// boss bar after I leave and join back": one player sees the wither summoned, waits out the
+// charge-up, leaves (so the wither's chunks may unload and save it), and joins again as
+// the same player. Writes helix-r1.bin and helix-r2.bin; runs only with HELIX_WITHER_CAPTURE.
+func TestWitherSameRejoinCapture(t *testing.T) {
+	dir := os.Getenv("HELIX_WITHER_CAPTURE")
+	if dir == "" {
+		t.Skip("set HELIX_WITHER_CAPTURE to a folder to record the wither scene")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	defer cancel()
+	w, err := Start(ctx, Config{}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := w.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
+	var lat latencies
+	id, self := login.IdentityData{Identity: uuid.NewString(), DisplayName: "same"}, uuid.NewString()
+	join := func(name string) (*Bot, func()) {
+		f, err := os.Create(filepath.Join(dir, "helix-"+name+".bin"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := bufio.NewWriter(f)
+		b, err := joinCapturing(ctx, w.memory, id, self, 1, &lat, out)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return b, func() {
+			_ = b.Close()
+			time.Sleep(100 * time.Millisecond) // the reader's last write
+			if err := out.Flush(); err != nil {
+				t.Error(err)
+			}
+			if err := f.Close(); err != nil {
+				t.Error(err)
+			}
+		}
+	}
+	r1, done1 := join("r1")
+	time.Sleep(4 * time.Second)
+	onPlayer(ctx, t, w, r1, func(p *player.Player) {
+		p.SetGameMode(player.GameModeCreative)
+		if _, ok := p.Host().SpawnMob(p.Dimension(), entityname.Wither, p.Position().Add(mgl32.Vec3{0, 4, 10}), 0); !ok {
+			t.Error("no wither")
+		}
+	})
+	time.Sleep(16 * time.Second)
+	done1()
+	time.Sleep(8 * time.Second)
+	_, done2 := join("r2")
+	time.Sleep(10 * time.Second)
+	done2()
+}
