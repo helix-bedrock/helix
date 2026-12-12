@@ -807,7 +807,7 @@ func (m *Mob) witherHurt(r *world.Region, dealt float32, by behavior.ID) {
 // as it respawned, gets its bar back with the next one.
 func (m *Mob) witherBar(r *world.Region) {
 	w := m.wither
-	if w.age%witherBarEvery != 1 {
+	if w.age%witherBarEvery != witherBarFirst {
 		return
 	}
 	uid, pos := m.entity.UniqueID(), mglVec(m.m.Pos())
@@ -818,7 +818,9 @@ func (m *Mob) witherBar(r *world.Region) {
 	seen := make(map[*Player]struct{}, len(w.viewers))
 	for _, e := range r.AppendEntities(nil) {
 		p, ok := e.Owner().(*Player)
-		if !ok || p.entity == nil || p.feet().Sub(pos).Len() > witherBarRange {
+		// Only to who has been shown the wither: a bar that reaches the client before the
+		// wither is never moved as its health changes.
+		if !ok || p.entity == nil || p.feet().Sub(pos).Len() > witherBarRange || !p.entity.Sees(m.entity) {
 			continue
 		}
 		seen[p] = struct{}{}
@@ -831,6 +833,12 @@ func (m *Mob) witherBar(r *world.Region) {
 	}
 	w.viewers = seen
 }
+
+// witherBarFirst is the tick of its life, counted from 1, on which the wither first shows its
+// bar, and from then on every witherBarEvery ticks. BDS 1.26.70 sends the first bar on the
+// third tick, after the AddActor (recorded): a bar sent on the first tick reached the client
+// before the wither itself, and the client never moved it as the wither healed.
+const witherBarFirst = 3
 
 // witherBarRange is the wither's hud_range.
 const witherBarRange = 55
