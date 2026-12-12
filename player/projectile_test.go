@@ -1,13 +1,16 @@
 package player
 
 import (
+	"maps"
 	"testing"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/chunk"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // Every kind reads its numbers from its definition.
@@ -235,7 +238,7 @@ func TestIceBallSpec(t *testing.T) {
 
 // The item throws itself, with no cooldown; a dispenser shoots it; a saved one comes back.
 func TestIceBallThrowable(t *testing.T) {
-	if throwable(nameIceBall) != nameIceBall || !isProjectile(nameIceBall) || dispensedProjectile(nameIceBall) != nameIceBall {
+	if throwable(nameIceBall) != nameIceBall || dispensedProjectile(nameIceBall) != nameIceBall {
 		t.Error("the ice ball item is not thrown")
 	}
 	if _, _, cools := throwableCooldown(nameIceBall); cools {
@@ -266,5 +269,53 @@ func TestIceBallSavesAndLoads(t *testing.T) {
 			}
 		}
 		t.Error("the loaded ice ball is not there")
+	})
+}
+
+// TestProjectilesAreNeverMobs checks that a wither skull saved in flight comes back as a
+// projectile, that one an older Helix saved as a mob is dropped, and that no projectile type
+// can be made a mob, which a wither would take for a target.
+func TestProjectilesAreNeverMobs(t *testing.T) {
+	p, d := machineWorld(t)
+	p.s.setUpMobs()
+	for _, id := range []string{
+		entityname.WitherSkull, entityname.WitherSkullDangerous, entityname.SmallFireball, entityname.Fireball,
+		entityname.DragonFireball, entityname.ShulkerBullet, entityname.LlamaSpit, nameArrow,
+	} {
+		if !p.s.isProjectile(id) || p.s.CanSpawnMob(id) {
+			t.Errorf("%s can be a mob", id)
+		}
+		if _, ok := p.s.SpawnMob(d, id, mgl32.Vec3{3.5, 300, 4.5}, 0); ok {
+			t.Errorf("%s spawned as a mob", id)
+		}
+	}
+	if p.s.isProjectile(entityname.Wither) || !p.s.CanSpawnMob(entityname.Wither) {
+		t.Error("the wither is not a mob")
+	}
+	if p.s.CanSummon(entityname.WitherSkull) || !p.s.CanSummon(nameArrow) {
+		t.Error("/summon does not follow is_summonable for projectiles")
+	}
+	spec, _ := p.s.ProjectileSpec(entityname.WitherSkullDangerous)
+	onRegion(d, func(r *world.Region) {
+		skull := p.s.SpawnProjectile(d, spec, mgl32.Vec3{3.5, 300, 4.5}, mgl32.Vec3{0, 0, 1}, spec.Power, nil)
+		saved, _ := skull.saveEntity(skull.entity)
+		asMob := maps.Clone(saved.Data)
+		asMob[nbtkey.Attributes] = []any{map[string]any{nbtkey.Name: attrHealthName}}
+		if !p.s.loadEntity(r, mcdb.ChunkPos{}, chunk.Entity{ID: 78, Data: saved.Data}) || !p.s.loadEntity(r, mcdb.ChunkPos{}, chunk.Entity{ID: 79, Data: asMob}) {
+			t.Error("a saved skull was left in the chunk")
+		}
+		var buf [16]*world.Entity
+		back := false
+		for _, e := range r.AppendEntitiesIn(buf[:0], 0, 0, 16, 16) {
+			switch e.UniqueID() {
+			case 78:
+				_, back = e.Owner().(*Projectile)
+			case 79:
+				t.Error("a skull saved as a mob came back")
+			}
+		}
+		if !back {
+			t.Error("the saved skull did not come back as a projectile")
+		}
 	})
 }

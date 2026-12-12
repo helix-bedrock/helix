@@ -2,6 +2,7 @@ package player
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"math"
@@ -372,6 +373,10 @@ const ticksPerShakeSecond = 20
 // projectileBounceAlways names should_bounce's value that turns it back.
 const projectileBounceNoDamage = "if_no_damage_dealt"
 
+// errNoProjectile is parseProjectileSpec's error for a definition without the projectile
+// component: the type is something else, such as a mob.
+var errNoProjectile = errors.New("no projectile component")
+
 // parseProjectileSpec reads a spec from a definition. group is the component group that
 // holds the component, empty for the definition's own components.
 func parseProjectileSpec(id, group string, definition []byte) (ProjectileSpec, error) {
@@ -384,7 +389,7 @@ func parseProjectileSpec(id, group string, definition []byte) (ProjectileSpec, e
 		raw, ok = d.Entity.Groups[group]["minecraft:projectile"]
 	}
 	if !ok {
-		return ProjectileSpec{}, fmt.Errorf("player: projectile %s: no component in group %q", id, group)
+		return ProjectileSpec{}, fmt.Errorf("player: projectile %s: group %q: %w", id, group, errNoProjectile)
 	}
 	var c projectileComponent
 	if err := json.Unmarshal(raw, &c); err != nil {
@@ -516,6 +521,11 @@ func (s *Host) projectileSpec(id, group string) (ProjectileSpec, bool) {
 		return ProjectileSpec{}, false
 	}
 	spec, err := parseProjectileSpec(id, group, t.Definition)
+	if errors.Is(err, errNoProjectile) {
+		// Not a projectile: remembered too, as isProjectile asks for every mob that loads.
+		s.projectileSpecs.Store(key, nil)
+		return ProjectileSpec{}, false
+	}
 	if err != nil {
 		s.log.Warn("no projectile", "err", err)
 		return ProjectileSpec{}, false
@@ -1721,10 +1731,25 @@ func (t *Projectile) saveEntity(e *world.Entity) (chunk.Entity, bool) {
 	return chunk.Entity{ID: e.UniqueID(), Data: data}, true
 }
 
-// isProjectile reports whether a saved entity's identifier is one this runs.
-func isProjectile(id string) bool {
-	return id == nameSnowball || id == nameEgg || id == nameEnderPearl || id == nameArrow || id == entityname.ThrownTrident || id == entityname.WindChargeProjectile ||
-		id == nameIceBall || id == nameSplashPotion || id == nameLingeringPotion || id == entityname.XpBottle
+// isProjectile reports whether the entity type id is a projectile: its definition has the
+// projectile component. Such a type is never a mob, so nothing can target or hurt it as one.
+// Runs: anywhere.
+func (s *Host) isProjectile(id string) bool {
+	_, ok := s.projectileSpec(id, "")
+	return ok
+}
+
+// savedAsMob reports a projectile's save that has a health attribute, which only mobs have.
+// Helix used to load skulls, fireballs and other projectiles it did not list as mobs, and
+// saved them back as ones.
+func savedAsMob(data map[string]any) bool {
+	l, _ := data[nbtkey.Attributes].([]any)
+	for _, a := range l {
+		if m, ok := a.(map[string]any); ok && m[nbtkey.Name] == attrHealthName {
+			return true
+		}
+	}
+	return false
 }
 
 // isPotion reports a thrown potion.
@@ -1733,8 +1758,12 @@ func (t *Projectile) isPotion() bool {
 }
 
 // loadProjectile brings back a saved one. Who shot it is not kept, so a bow's enchantments
-// and owner are gone, as they are for a pearl that lands after a restart.
+// and owner are gone, as they are for a pearl that lands after a restart. One that was saved
+// as a mob is dropped: its flight is lost, and it would hang where it is or go off there.
 func (s *Host) loadProjectile(r *world.Region, at mcdb.ChunkPos, saved chunk.Entity, id string) bool {
+	if savedAsMob(saved.Data) {
+		return true
+	}
 	pos, ok := floats(saved.Data[nbtkey.Pos])
 	if !ok || len(pos) != 3 {
 		return false

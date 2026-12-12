@@ -63,8 +63,11 @@ func (s *Host) setUpMobs() {
 	}
 }
 
-// CanSpawnMob reports whether typ has a definition the mob runtime runs.
-func (s *Host) CanSpawnMob(typ string) bool { return s.mobs != nil && s.mobs.Has(typ) }
+// CanSpawnMob reports whether typ has a definition the mob runtime runs. A projectile's is
+// not one: SpawnProjectile makes those.
+func (s *Host) CanSpawnMob(typ string) bool {
+	return s.mobs != nil && s.mobs.Has(typ) && !s.isProjectile(typ)
+}
 
 // Mob is a mob in the world: its entity and the mob runtime's state. Runs: owner of its
 // entity.
@@ -194,7 +197,7 @@ func (s *Host) newMob(typ string, pos mgl32.Vec3, yaw float32, method definition
 
 // newMobID is newMob with the unique ID given, as a saved mob keeps its own.
 func (s *Host) newMobID(uid int64, typ string, pos mgl32.Vec3, yaw float32, method definition.InitMethod, initEvent string) (*Mob, bool) {
-	if s.mobs == nil {
+	if !s.CanSpawnMob(typ) {
 		return nil, false
 	}
 	o := &Mob{s: s, needEquip: method != definition.InitLoaded}

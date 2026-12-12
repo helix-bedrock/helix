@@ -208,7 +208,10 @@ func (s *Host) loadEntity(r *world.Region, at mcdb.ChunkPos, saved chunk.Entity)
 		return s.loadPainting(r, at, saved)
 	case id == leashKnotID:
 		return s.loadKnot(r, at, saved)
-	case isProjectile(id):
+	case id == entityname.FishingHook:
+		// Its definition is minecraft:transient: a saved one does not come back.
+		return true
+	case s.isProjectile(id):
 		return s.loadProjectile(r, at, saved, id)
 	case id == entityname.EnderCrystal:
 		return s.loadEndCrystal(r, at, saved)

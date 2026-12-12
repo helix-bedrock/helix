@@ -106,16 +106,30 @@ func (s *Host) loadFang(r *world.Region, at mcdb.ChunkPos, saved chunk.Entity) b
 	return f.entity != nil
 }
 
-// CanSummon reports a type Summon makes: every mob, and the evoker's fang.
-func (s *Host) CanSummon(typ string) bool { return typ == nameEvokerFang || s.CanSpawnMob(typ) }
+// CanSummon reports a type Summon makes: every mob, the evoker's fang, and the projectiles
+// whose definition is summonable (an arrow, not a wither skull).
+func (s *Host) CanSummon(typ string) bool {
+	if s.isProjectile(typ) {
+		t, ok := s.reg.EntityTypes.ByName(typ)
+		return ok && t.Summonable
+	}
+	return typ == nameEvokerFang || s.CanSpawnMob(typ)
+}
 
 // Summon adds what /summon names at pos, with event run in place of minecraft:entity_spawned when
-// it is not empty (a fang has no events). A mob is /summon's: its MobSpawnEvent (SpawnCommand)
+// it is not empty (a fang and a projectile have no events). A projectile starts at rest. A mob is /summon's: its MobSpawnEvent (SpawnCommand)
 // fires on the region of its chunk once Summon has returned. False for a type it cannot make.
 // Runs: anywhere.
 func (s *Host) Summon(d *world.Dimension, typ string, pos mgl32.Vec3, yaw float32, event string) bool {
 	if typ == nameEvokerFang {
 		s.SpawnEvokerFang(d, pos, behavior.NoID, 0)
+		return true
+	}
+	if spec, ok := s.projectileSpec(typ, ""); ok {
+		if !s.CanSummon(typ) {
+			return false
+		}
+		s.SpawnProjectile(d, spec, pos, mgl32.Vec3{}, 0, nil)
 		return true
 	}
 	method := definition.InitSpawned
