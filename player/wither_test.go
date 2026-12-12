@@ -6,6 +6,7 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/behavior"
+	"github.com/helix-bedrock/entity/nav"
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
@@ -90,6 +91,37 @@ func TestWitherTargetsLivestock(t *testing.T) {
 	waitRegion(t, d, func(r *world.Region) bool {
 		return boss.m.Target() == cow.m.ID()
 	})
+}
+
+// TestWitherSinksWithoutTarget checks that a wither with nothing to attack keeps its
+// gravity and sinks to the ground, as a live BDS 1.26.70 wither does: it falls at
+// (v-0.08)*0.588 per tick, a steady 0.1142 blocks per tick, and lands.
+func TestWitherSinksWithoutTarget(t *testing.T) {
+	p, d, y := cartWorld(t, "minecraft:stone", nil)
+	p.s.setUpMobs()
+	o, ok := p.s.SpawnMob(d, entityname.Wither, mgl32.Vec3{8.5, float32(y + 30), 8.5}, 0)
+	if !ok {
+		t.Skip("no wither")
+	}
+	waitRegion(t, d, func(*world.Region) bool { return o.wither != nil })
+	onRegion(d, func(*world.Region) { o.wither.spawn = 0 })
+	var fail string
+	waitRegion(t, d, func(*world.Region) bool {
+		b := o.m.Body()
+		switch {
+		case o.m.Target() != behavior.NoID:
+			fail = "the wither found a target"
+		case !o.m.Flag(nav.ActorHasGravity):
+			fail = "the wither lost its gravity"
+		case b.Vel.Y < -0.1145:
+			fail = fmt.Sprintf("the wither fell faster than BDS: %v blocks per tick", b.Vel.Y)
+		}
+		return fail != "" || b.Vel.Y < -0.114
+	})
+	if fail != "" {
+		t.Fatal(fail)
+	}
+	waitRegion(t, d, func(*world.Region) bool { return o.m.Body().OnGround })
 }
 
 // TestWitherFirstViewerAfterLoad checks the phase and countdown in the first
