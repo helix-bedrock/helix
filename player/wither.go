@@ -138,6 +138,9 @@ func (m *Mob) witherSpawned() {
 	m.wither = m.newWither()
 	m.wither.spawn = witherSpawnTicks
 	m.m.SetHealth(1)
+	// BDS sends movement 0 all through the charge-up, then 0.6 when it ends (recorded on
+	// 1.26.70); the definition's 0.25 is never seen.
+	m.m.SetBaseSpeed(0)
 }
 
 // witherData adds the wither's actor data.
@@ -152,7 +155,13 @@ func (m *Mob) witherData(md protocol.EntityMetadata) {
 	md[protocol.EntityDataKeyTargetB] = d[2]
 	md[protocol.EntityDataKeyTargetC] = d[3]
 	md[protocol.EntityDataKeyAerialAttack] = int16(d[4]) //nolint:gosec // 0 or 1
-	md[protocol.EntityDataKeySpawningFrames] = w.spawn
+	// Spawning frames: BDS shows 200 when it is summoned and 0 to who joins after the
+	// charge-up, and never sends a change of it (recorded on 1.26.70). 200 to who joins in
+	// the middle of the charge-up is a guess. FlagsChanged leaves the key out.
+	md[protocol.EntityDataKeySpawningFrames] = int32(0)
+	if w.spawn > 0 {
+		md[protocol.EntityDataKeySpawningFrames] = int32(witherSpawnTicks)
+	}
 }
 
 // data is the wither's actor data: the ticks it cannot be hurt, its heads' targets (-1 for
@@ -317,6 +326,8 @@ func (m *Mob) witherLoad() {
 		if w.spawn == 0 {
 			// Its charge-up is over, so it has the speed that ends it.
 			m.m.SetBaseSpeed(witherSpeed)
+		} else {
+			m.m.SetBaseSpeed(0)
 		}
 	}()
 	num := func(k string) (int32, bool) {

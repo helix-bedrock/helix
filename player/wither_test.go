@@ -143,7 +143,12 @@ func TestWitherFirstViewerAfterLoad(t *testing.T) {
 		if powered := flags&(1<<behavior.FlagPowered) != 0; powered != (aerial == 0) {
 			t.Errorf("frames %d: first viewer sees powered=%v", frames, powered)
 		}
-		if data[protocol.EntityDataKeySpawningFrames] != frames || data[protocol.EntityDataKeyInvulnerableTicks] != frames {
+		// Spawning frames is 200 during the charge-up and 0 after, as BDS shows it.
+		want := int32(0)
+		if frames > 0 {
+			want = witherSpawnTicks
+		}
+		if data[protocol.EntityDataKeySpawningFrames] != want || data[protocol.EntityDataKeyInvulnerableTicks] != frames {
 			t.Errorf("frames %d: first viewer sees incorrect countdowns", frames)
 		}
 	}

@@ -7,9 +7,11 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
+	"encoding/binary"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	mrand "math/rand/v2"
 	"strings"
 	"sync"
@@ -85,6 +87,9 @@ type Bot struct {
 
 	// record are the packet IDs newBot was asked to keep for a test.
 	record map[uint32]bool
+	// capture, when set, gets every packet the bot receives in the capture tool's format:
+	// a little-endian uint32 length, then the raw packet with its header. Set before join.
+	capture io.Writer
 
 	// mu guards breaks: the block actions sent and not yet answered, with when; texts,
 	// the Text packets received, for tests of what players are told; and got, the packets
@@ -125,6 +130,12 @@ func newBot(ctx context.Context, tr *network.Memory, name string, seed uint64, l
 // joinAs is newBot with the identity id and the client's self-signed ID, which offline
 // players' data is kept by: a bot that left joins again as the same player with both of its.
 func joinAs(ctx context.Context, tr *network.Memory, id login.IdentityData, selfSigned string, seed uint64, lat *latencies, record ...uint32) (*Bot, error) {
+	return joinCapturing(ctx, tr, id, selfSigned, seed, lat, nil, record...)
+}
+
+// joinCapturing is joinAs that also writes every packet received, from the first, to
+// capture (when not nil) in the capture tool's format, so its dump tools read Helix too.
+func joinCapturing(ctx context.Context, tr *network.Memory, id login.IdentityData, selfSigned string, seed uint64, lat *latencies, capture io.Writer, record ...uint32) (*Bot, error) {
 	name := id.DisplayName
 	mc, err := tr.Dial()
 	if err != nil {
@@ -139,7 +150,7 @@ func joinAs(ctx context.Context, tr *network.Memory, id login.IdentityData, self
 		c:  conn.New(mc, conn.Config{Pool: version.Latest.Packets(false), FromServer: true}),
 		id: id, selfSigned: selfSigned,
 		events: make(chan packet.Packet, 64), breaks: map[protocol.BlockPos]time.Time{},
-		record: make(map[uint32]bool, len(record)),
+		record: make(map[uint32]bool, len(record)), capture: capture,
 	}
 	for _, id := range record {
 		b.kept[id], b.record[id] = true, true
@@ -158,6 +169,12 @@ func joinAs(ctx context.Context, tr *network.Memory, id login.IdentityData, self
 // filter drops every packet the bot does not decode, counting movement of others.
 func (b *Bot) filter(e *conn.RawEvent) conn.Verdict {
 	id := headerID(e.Data)
+	if b.capture != nil {
+		var n [4]byte
+		binary.LittleEndian.PutUint32(n[:], uint32(len(e.Data))) //nolint:gosec // a packet is far below 4 GiB
+		_, _ = b.capture.Write(n[:])
+		_, _ = b.capture.Write(e.Data)
+	}
 	if id == packet.IDMovePlayer || id == packet.IDMoveActorDelta || id == packet.IDMoveActorAbsolute {
 		b.moves.Add(1)
 	}

@@ -2,8 +2,10 @@ package player
 
 import (
 	"encoding/json"
+	"maps"
 	"math"
 	"math/rand/v2"
+	"reflect"
 	"sync"
 
 	"github.com/go-gl/mathgl/mgl32"
@@ -97,6 +99,9 @@ type Mob struct {
 	sentBody ItemStack
 	// sentProps are the property values viewers were last sent (mobprops.go).
 	sentProps []definition.Value
+	// sentData is the actor data viewers were last sent, so FlagsChanged sends only the keys
+	// that changed, as BDS does.
+	sentData protocol.EntityMetadata
 	// died is set once the death event went out.
 	died bool
 	gone bool
@@ -307,7 +312,7 @@ func (m *Mob) spawnPackets(e *world.Entity) []packet.Packet {
 		EntityUniqueID: e.UniqueID(), EntityRuntimeID: e.RuntimeID(), EntityType: m.m.Type(),
 		Position: e.Position(), Velocity: mglVec(m.m.Body().Vel),
 		Pitch: pitch, Yaw: yaw, HeadYaw: head, BodyYaw: body,
-		Attributes: attrs, EntityMetadata: m.metadata(), EntityLinks: m.rideLinks(e),
+		Attributes: attrs, EntityMetadata: m.shownData(), EntityLinks: m.rideLinks(e),
 		EntityProperties: m.spawnProperties(),
 	}})
 	return pks
@@ -718,12 +723,48 @@ func (m *Mob) Hurt(_ *mob.Mob, amount float32, cause int) {
 	m.hurt(amount, nil, DamageCause(cause))
 }
 
-// FlagsChanged sends the mob's new actor data.
+// FlagsChanged sends the keys of the mob's actor data that changed since viewers were last
+// sent it, as BDS does (recorded on 1.26.70: after the AddActor, a wither's updates carry only
+// its flags and its charge-up count). Spawning frames is shown in the AddActor only.
 func (m *Mob) FlagsChanged(*mob.Mob) {
 	if m.entity == nil || m.entity.Region() == nil {
 		return
 	}
-	m.entity.Send(actorData(m.entity.RuntimeID(), m.metadata()))
+	md := m.metadata()
+	delete(md, protocol.EntityDataKeySpawningFrames)
+	if m.sentData == nil {
+		m.sentData = protocol.EntityMetadata{}
+	}
+	changed := protocol.EntityMetadata{}
+	for k, v := range md {
+		if old, ok := m.sentData[k]; !ok || !sameData(old, v) {
+			changed[k] = v
+			m.sentData[k] = v
+		}
+	}
+	if len(changed) > 0 {
+		m.entity.Send(actorData(m.entity.RuntimeID(), changed))
+	}
+}
+
+// shownData is the mob's whole actor data for an AddActor. The first one is also what later
+// changes are compared with; a later viewer's must not reset it, or earlier viewers would
+// miss a change made since the last update.
+func (m *Mob) shownData() protocol.EntityMetadata {
+	md := m.metadata()
+	if m.sentData == nil {
+		m.sentData = maps.Clone(md)
+	}
+	return md
+}
+
+// sameData reports whether two actor data values are equal; values that cannot be compared
+// with == (NBT maps, lists) are compared deeply.
+func sameData(a, b any) bool {
+	if a == nil || b == nil || !reflect.TypeOf(a).Comparable() || !reflect.TypeOf(b).Comparable() {
+		return reflect.DeepEqual(a, b)
+	}
+	return a == b
 }
 
 // --- player hits mob ---
