@@ -35,6 +35,9 @@ import (
 	"github.com/helix-bedrock/world/hxdb"
 	"github.com/helix-bedrock/world/mcdb"
 	"github.com/helix-bedrock/world/mcdb/leveldat"
+
+	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // StorageConfig replaces where the world and its players are kept. Every
@@ -201,7 +204,7 @@ func (s *Server) openOverworld(typeName string, gt generator.Type, seed int64, f
 	conf.Blocks, conf.Biomes, conf.SimulationDistance = s.reg.Blocks, s.reg.Biomes, s.conf.TickDistance
 	conf.EntityViewRadius2 = s.conf.EntityViewRadius2
 	conf.Scheduler, conf.RandomTickSpeed = s.ticker, randomTickSpeed
-	if shield, ok := s.reg.Items.ByName("minecraft:shield"); ok {
+	if shield, ok := s.reg.Items.ByName(itemname.Shield); ok {
 		conf.ShieldID = int32(shield.ID)
 	}
 	if err := s.openPortals(); err != nil {
@@ -638,7 +641,7 @@ func (s *Server) saveClock() error {
 	time := s.clock.Time()
 	s.db.LevelDat().Time = int64(time)
 	value, err := nbt.MarshalEncoding(map[string]any{"clocks": []any{map[string]any{
-		"IsPaused": uint8(0), "Name": daytime.OverworldClockName, "Time": time,
+		"IsPaused": uint8(0), nbtkey.Name: daytime.OverworldClockName, "Time": time,
 	}}}, nbt.LittleEndian)
 	if err != nil {
 		return fmt.Errorf("helix: encode world clocks: %w", err)

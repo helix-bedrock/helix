@@ -43,6 +43,8 @@ import (
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/hxdb"
 	"github.com/helix-bedrock/world/mcdb"
+
+	"github.com/helix-bedrock/helix-data/itemname"
 )
 
 // Config configures a Server. Start from [DefaultConfig].
@@ -307,7 +309,7 @@ func New(conf Config) (*Server, error) {
 
 	nc := conf.Network
 	nc.Log = conf.Log.With("part", "network")
-	if shield, ok := s.reg.Items.ByName("minecraft:shield"); ok {
+	if shield, ok := s.reg.Items.ByName(itemname.Shield); ok {
 		nc.ShieldID = int32(shield.ID)
 	}
 	if conf.OnlineMode {
