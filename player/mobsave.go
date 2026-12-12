@@ -436,6 +436,11 @@ func (s *Host) restoreMob(saved chunk.Entity, typ string) (*Mob, mgl32.Vec3, wor
 	o.moves.head = true
 	o.loadHome(saved.Data)
 	o.m.SetLifespan(loadLimitedLife(saved.Data))
+	if o.isWither() {
+		// Restore the phase before the first viewer snapshots flags and attributes.
+		o.wither = o.newWither()
+		o.witherLoad()
+	}
 	return o, feet, rot, true
 }
 

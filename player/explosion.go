@@ -121,8 +121,15 @@ type Explosion struct {
 	// Underwater says whether it counts as under water; nil works it out from Source or
 	// the liquid at Pos.
 	Underwater *bool
-	// MaxResistance caps what a block takes from a ray when there is a Source, at a fifth.
+	// MaxResistance caps what a block takes from a ray when there is a Source (or
+	// CapResistance is set), at a fifth.
 	MaxResistance float32
+	// CapResistance applies MaxResistance without a Source: a projectile's blast, whose
+	// source in BDS is the projectile itself.
+	CapResistance bool
+	// Spares, if set, names blocks the blast never breaks; they keep their full resistance,
+	// as BDS's block filter of a wither skull's blast.
+	Spares func(block string) bool
 	// DamageScale and KnockbackScale scale what entities get.
 	DamageScale, KnockbackScale float32
 	// FixedDamage, when HasFixedDamage is set, replaces the worked out damage.
@@ -389,11 +396,12 @@ func (s *Host) blastRay(r *world.Region, e *Explosion, dir mgl32.Vec3, seen map[
 			if !e.IgnoreResistance {
 				resistance = props.ExplosionResistance
 			}
-			if e.Source != nil {
+			spared := e.Spares != nil && e.Spares(blocks.Name(b))
+			if (e.Source != nil || e.CapResistance) && !spared {
 				resistance = min(resistance, e.MaxResistance/sourceCap)
 			}
 			left -= (resistance + resistanceAdd) * resistanceShare
-			add = left > 0
+			add = left > 0 && !spared
 		}
 		if _, dup := seen[pos]; add && !dup {
 			seen[pos] = struct{}{}

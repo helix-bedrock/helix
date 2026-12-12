@@ -339,6 +339,9 @@ func (m *Mob) goals(e *world.Entity) {
 	if e.Region() == nil || m.gone {
 		return
 	}
+	if w := m.wither; w != nil && w.spawn == 0 && w.dying == 0 && w.stun <= 1 && !m.m.Dead() {
+		m.witherFly(m.s.Actor(e.Region(), m.m.Target()))
+	}
 	m.m.Goals()
 }
 

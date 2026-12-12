@@ -79,6 +79,10 @@ func (m *Mob) SetMaxHealth(v float32) {
 	m.health = min(m.health, m.maxHealth)
 }
 
+// SetFollowRange replaces the follow_range attribute: how far a target may get before the
+// target goals drop it, in blocks.
+func (m *Mob) SetFollowRange(v float32) { m.followRange = v }
+
 // SetBaseSpeed replaces the movement attribute's base value; its modifiers still apply.
 func (m *Mob) SetBaseSpeed(v float32) {
 	m.speedBase = v

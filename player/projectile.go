@@ -2026,7 +2026,12 @@ func (t *Projectile) hitExplode(r *world.Region, at mgl32.Vec3) {
 		ToggleBlocks: b.TogglesBlocks, NegatesFallDamage: b.NegatesFallDamage,
 	}
 	if b.MaxResistance > 0 {
-		ex.MaxResistance = b.MaxResistance
+		// BDS's blast source is the projectile, so its cap applies.
+		ex.MaxResistance, ex.CapResistance = b.MaxResistance, true
+	}
+	if t.spec.ID == entityname.WitherSkull || t.spec.ID == entityname.WitherSkullDangerous {
+		// A wither skull's blast never breaks the blocks a wither never breaks.
+		ex.Spares = witherSpares
 	}
 	if ex.Sound == "" {
 		ex.Sound = packet.SoundEventExplode

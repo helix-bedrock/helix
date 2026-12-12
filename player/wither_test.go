@@ -8,6 +8,9 @@ import (
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix/world"
+	"github.com/helix-bedrock/protocol"
+	"github.com/helix-bedrock/world/chunk"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // TestWitherLife walks a wither through its life: it cannot be hurt while it charges up
@@ -66,4 +69,66 @@ func arrowHurt(o *Mob) float32 {
 	o.struckBy = nameArrow
 	defer func() { o.struckBy = "" }()
 	return o.hurtBy(10, behavior.NoID, causeProjectile)
+}
+
+// TestWitherTargetsLivestock checks that a visible cow is eligible for the middle head
+// through the vanilla definition and the running region's goal selector.
+func TestWitherTargetsLivestock(t *testing.T) {
+	p, d, y := cartWorld(t, "minecraft:stone", nil)
+	p.s.setUpMobs()
+	p.s.difficulty.Store(2)
+	pos := mgl32.Vec3{10.5, float32(y + 1), 6.5}
+	cow, ok := p.s.SpawnMob(d, entityname.Cow, pos, 0)
+	if !ok {
+		t.Fatal("could not spawn cow")
+	}
+	pos[2] += 4
+	boss, ok := p.s.SpawnMob(d, entityname.Wither, pos, 0)
+	if !ok {
+		t.Fatal("could not spawn wither")
+	}
+	waitRegion(t, d, func(r *world.Region) bool {
+		return boss.m.Target() == cow.m.ID()
+	})
+}
+
+// TestWitherFirstViewerAfterLoad checks the phase and countdown in the first
+// metadata a viewer receives, before the restored wither has ticked.
+func TestWitherFirstViewerAfterLoad(t *testing.T) {
+	p, _, _ := cartWorld(t, "minecraft:stone", nil)
+	p.s.setUpMobs()
+	for _, frames := range []int32{0, 73} {
+		aerial := boolByte(frames > 0)
+		saved := chunk.Entity{ID: 99, Data: map[string]any{
+			nbtkey.Pos: []float32{8, 72, 8}, witherTagAerial: aerial, witherTagSpawn: frames,
+		}}
+		boss, _, _, ok := p.s.restoreMob(saved, entityname.Wither)
+		if !ok {
+			t.Fatal("could not restore wither")
+		}
+		data := boss.metadata()
+		flags := data[protocol.EntityDataKeyFlags].(int64)
+		if powered := flags&(1<<behavior.FlagPowered) != 0; powered != (aerial == 0) {
+			t.Errorf("frames %d: first viewer sees powered=%v", frames, powered)
+		}
+		if data[protocol.EntityDataKeySpawningFrames] != frames || data[protocol.EntityDataKeyInvulnerableTicks] != frames {
+			t.Errorf("frames %d: first viewer sees incorrect countdowns", frames)
+		}
+	}
+}
+
+// TestWitherVolleys checks skull selection and the maneuver after successive armoured volleys.
+func TestWitherVolleys(t *testing.T) {
+	w := witherBoss{}
+	for shot := 1; shot <= 8; shot++ {
+		if blue := w.nextVolleyShot(); blue != (shot%4 == 0) {
+			t.Fatalf("shot %d: blue=%v", shot, blue)
+		}
+		if shot == 4 && (w.reach != 40 || w.cooldown != 0) {
+			t.Fatal("first volley did not schedule a maneuver")
+		}
+	}
+	if w.reach != 0 || w.cooldown != 60 {
+		t.Fatal("second volley did not pause firing")
+	}
 }
