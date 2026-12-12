@@ -14,6 +14,12 @@ import (
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+
+	"github.com/helix-bedrock/helix-data/entityname"
+
+	"github.com/helix-bedrock/helix-data/itemname"
 )
 
 // spawnPlugin hears mobs spawning, refuses them while told to, and names the rest.
@@ -147,10 +153,10 @@ func TestMobSpawnEvents(t *testing.T) {
 	}
 
 	// A spawn egg on the ground: refused, the egg is kept; then a named cow.
-	egg := hold("minecraft:cow_spawn_egg", 2)
+	egg := hold(itemname.CowSpawnEgg, 2)
 	sp.refuse.Store(true)
 	useOn(ground.Add(cube.Pos{2, 0, 0}), egg)
-	if e := wait(player.SpawnEgg, 1); !e.Cancelled() || e.Mob == nil || e.typ != "minecraft:cow" || e.Region == nil {
+	if e := wait(player.SpawnEgg, 1); !e.Cancelled() || e.Mob == nil || e.typ != entityname.Cow || e.Region == nil {
 		t.Errorf("the refused egg heard as %+v", e)
 	}
 	sp.refuse.Store(false)
@@ -163,7 +169,7 @@ func TestMobSpawnEvents(t *testing.T) {
 	if e.Cancelled() || cow == nil || e.Pos.Sub(mgl32.Vec3{float32(ground[0]) + 2.5, float32(ground[1] + 1), float32(ground[2]) + 0.5}).Len() > 0.01 {
 		t.Errorf("the egg heard as %+v", e)
 	}
-	eventually(t, "the cow shown", func() bool { return added("minecraft:cow") == 1 })
+	eventually(t, "the cow shown", func() bool { return added(entityname.Cow) == 1 })
 	on(func(*player.Player) {
 		if cow.NameTag() != "Spawned" || cow.Dimension() == nil {
 			t.Errorf("cow named %q in %v", cow.NameTag(), cow.Dimension())
@@ -175,19 +181,19 @@ func TestMobSpawnEvents(t *testing.T) {
 
 	// The egg on the cow: a calf.
 	interact(cow, egg)
-	if e := wait(player.SpawnEgg, 3); e.Cancelled() || e.Mob == nil || !e.baby || e.typ != "minecraft:cow" {
+	if e := wait(player.SpawnEgg, 3); e.Cancelled() || e.Mob == nil || !e.baby || e.typ != entityname.Cow {
 		t.Errorf("the calf heard as %+v", e)
 	}
 
 	// /summon's pig, struck by lightning: refused, it stays a pig; then a zombified piglin.
 	pigAt := stood.Add(mgl32.Vec3{0, 0, 8})
 	on(func(p *player.Player) {
-		if !p.Host().Summon(p.Dimension(), "minecraft:pig", pigAt, 0, "") {
+		if !p.Host().Summon(p.Dimension(), entityname.Pig, pigAt, 0, "") {
 			t.Error("no pig summoned")
 		}
 	})
 	pig := wait(player.SpawnCommand, 1).Mob
-	eventually(t, "the pig shown", func() bool { return added("minecraft:pig") == 1 })
+	eventually(t, "the pig shown", func() bool { return added(entityname.Pig) == 1 })
 	strike := func() {
 		t.Helper()
 		on(func(p *player.Player) { p.Host().Strike(p.Entity().Region(), pig.Position()) })
@@ -196,7 +202,7 @@ func TestMobSpawnEvents(t *testing.T) {
 	strike()
 	e = wait(player.SpawnTransformed, 1)
 	sp.refuse.Store(false)
-	if !e.Cancelled() || e.typ != "minecraft:zombie_pigman" {
+	if !e.Cancelled() || e.typ != entityname.ZombiePigman {
 		t.Errorf("the refused transformation heard as %+v", e)
 	}
 	on(func(*player.Player) {
@@ -208,22 +214,22 @@ func TestMobSpawnEvents(t *testing.T) {
 	if e := wait(player.SpawnTransformed, 2); e.Cancelled() {
 		t.Errorf("the transformation heard as %+v", e)
 	}
-	eventually(t, "the zombified piglin shown", func() bool { return added("minecraft:zombie_pigman") == 1 })
+	eventually(t, "the zombified piglin shown", func() bool { return added(entityname.ZombiePigman) == 1 })
 
 	// A snow golem: refused, its blocks stay; then built.
 	base := feet.Add(cube.Pos{-3, 0, 0})
-	snow, _ := blocks.Block("minecraft:snow")
+	snow, _ := blocks.Block(blockname.Snow)
 	on(func(p *player.Player) {
 		r := p.Entity().Region()
 		r.SetBlock(base, 0, snow)
 		r.SetBlock(base.Add(cube.Pos{0, 1, 0}), 0, snow)
 	})
-	pumpkin := hold("minecraft:carved_pumpkin", 2)
+	pumpkin := hold(blockname.CarvedPumpkin, 2)
 	sp.refuse.Store(true)
 	useOn(base.Add(cube.Pos{0, 1, 0}), pumpkin)
 	e = wait(player.SpawnBuilt, 1)
 	sp.refuse.Store(false)
-	if !e.Cancelled() || e.typ != "minecraft:snow_golem" {
+	if !e.Cancelled() || e.typ != entityname.SnowGolem {
 		t.Errorf("the refused golem heard as %+v", e)
 	}
 	on(func(p *player.Player) {
@@ -237,7 +243,7 @@ func TestMobSpawnEvents(t *testing.T) {
 	if e := wait(player.SpawnBuilt, 2); e.Cancelled() {
 		t.Errorf("the golem heard as %+v", e)
 	}
-	eventually(t, "the snow golem shown", func() bool { return added("minecraft:snow_golem") == 1 })
+	eventually(t, "the snow golem shown", func() bool { return added(entityname.SnowGolem) == 1 })
 	on(func(p *player.Player) {
 		// Its trail may already have left a snow layer where it stands.
 		r := p.Entity().Region()
@@ -250,7 +256,7 @@ func TestMobSpawnEvents(t *testing.T) {
 	})
 
 	// A bucket's cod.
-	cod := hold("minecraft:cod_bucket", 1)
+	cod := hold(itemname.CodBucket, 1)
 	useOn(ground.Add(cube.Pos{0, 0, -3}), cod)
 	if e := wait(player.SpawnBucket, 1); e.Cancelled() || e.typ != "minecraft:cod" {
 		t.Errorf("the bucket heard as %+v", e)
@@ -258,19 +264,19 @@ func TestMobSpawnEvents(t *testing.T) {
 
 	// A spawner set to pigs: its pigs.
 	spawnerAt := feet.Add(cube.Pos{4, 0, 4})
-	spawner := hold("minecraft:mob_spawner", 1)
+	spawner := hold(blockname.MobSpawner, 1)
 	useOn(spawnerAt.Add(cube.Pos{0, -1, 0}), spawner)
 	eventually(t, "the spawner placed", func() bool {
 		placed := false
 		on(func(p *player.Player) {
 			b, _ := p.Entity().Region().Block(spawnerAt, 0)
-			placed = blocks.Name(b) == "minecraft:mob_spawner"
+			placed = blocks.Name(b) == blockname.MobSpawner
 		})
 		return placed
 	})
-	pigEgg := hold("minecraft:pig_spawn_egg", 1)
+	pigEgg := hold(itemname.PigSpawnEgg, 1)
 	useOn(spawnerAt, pigEgg)
-	if e := wait(player.SpawnSpawner, 1); e.Cancelled() || e.typ != "minecraft:pig" {
+	if e := wait(player.SpawnSpawner, 1); e.Cancelled() || e.typ != entityname.Pig {
 		t.Errorf("the spawner's pig heard as %+v", e)
 	}
 
@@ -297,14 +303,14 @@ func TestMobSpawnEvents(t *testing.T) {
 	on(func(p *player.Player) {
 		h, d := p.Host(), p.Dimension()
 		// Adults: one in twenty cows spawns a calf, which wheat only grows.
-		mum, _ = h.SpawnMobEvent(d, "minecraft:cow", stood.Add(mgl32.Vec3{-1.5, 0, -1.5}), 0, "minecraft:spawn_adult")
-		dad, _ = h.SpawnMobEvent(d, "minecraft:cow", stood.Add(mgl32.Vec3{-1.5, 0, 1.5}), 0, "minecraft:spawn_adult")
+		mum, _ = h.SpawnMobEvent(d, entityname.Cow, stood.Add(mgl32.Vec3{-1.5, 0, -1.5}), 0, "minecraft:spawn_adult")
+		dad, _ = h.SpawnMobEvent(d, entityname.Cow, stood.Add(mgl32.Vec3{-1.5, 0, 1.5}), 0, "minecraft:spawn_adult")
 	})
 	if mum == nil || dad == nil {
 		t.Fatal("no parents")
 	}
-	eventually(t, "the parents shown", func() bool { return added("minecraft:cow") >= 3 })
-	wheat := hold("minecraft:wheat", 2)
+	eventually(t, "the parents shown", func() bool { return added(entityname.Cow) >= 3 })
+	wheat := hold(blockname.Wheat, 2)
 	interact(mum, wheat)
 	time.Sleep(200 * time.Millisecond)
 	interact(dad, wheat)

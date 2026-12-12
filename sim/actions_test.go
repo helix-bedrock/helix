@@ -17,6 +17,10 @@ import (
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+
+	"github.com/helix-bedrock/helix-data/itemname"
 )
 
 // rulesPlugin watches what players do and refuses what the test tells it to.
@@ -214,7 +218,7 @@ func TestActionEvents(t *testing.T) {
 	head := foot.Side(cube.FaceSouth)
 	on(alpha, func(p *player.Player) {
 		blocks := w.Server.Registry().Blocks
-		bed, ok := blocks.Block("minecraft:bed")
+		bed, ok := blocks.Block(blockname.Bed)
 		if !ok {
 			t.Fatal("no bed")
 		}
@@ -396,7 +400,7 @@ func TestActionEvents(t *testing.T) {
 	on(alpha, func(p *player.Player) {
 		// Where the boat let alpha off.
 		off = p.Position()
-		p.Host().SpawnItem(p.Dimension(), player.ItemStack{Name: "minecraft:stick", Count: 3}, off.Add(mgl32.Vec3{0, 0.2, 0}), mgl32.Vec3{})
+		p.Host().SpawnItem(p.Dimension(), player.ItemStack{Name: itemname.Stick, Count: 3}, off.Add(mgl32.Vec3{0, 0.2, 0}), mgl32.Vec3{})
 	})
 	alpha.MoveTo(off)
 	eventually(t, "pickups refused", func() bool { return rp.pickups.Load() >= 3 })
@@ -409,7 +413,7 @@ func TestActionEvents(t *testing.T) {
 		t.Errorf("the stick taken by %d, not alpha", tk.TakerEntityRuntimeID)
 	}
 	on(alpha, func(p *player.Player) {
-		if n := p.Inventory().RemoveItem("minecraft:stick", 64); n != 3 {
+		if n := p.Inventory().RemoveItem(itemname.Stick, 64); n != 3 {
 			t.Errorf("%d sticks picked up, want 3", n)
 		}
 	})

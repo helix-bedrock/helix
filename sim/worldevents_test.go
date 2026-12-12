@@ -16,6 +16,10 @@ import (
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+
+	"github.com/helix-bedrock/helix-data/entityname"
 )
 
 // worldPlugin hears lightning, the night skipped and the weather changing, and refuses each
@@ -139,7 +143,7 @@ func TestWorldEvents(t *testing.T) {
 	bolts := func() []mgl32.Vec3 {
 		var at []mgl32.Vec3
 		for _, pk := range alpha.Received(packet.IDAddActor) {
-			if a := pk.(*packet.AddActor); a.EntityType == "minecraft:lightning_bolt" {
+			if a := pk.(*packet.AddActor); a.EntityType == entityname.LightningBolt {
 				at = append(at, a.Position)
 			}
 		}
@@ -225,7 +229,7 @@ func TestWorldEvents(t *testing.T) {
 	head := foot.Side(cube.FaceSouth)
 	on(func(p *player.Player) {
 		blocks := w.Server.Registry().Blocks
-		bed, ok := blocks.Block("minecraft:bed")
+		bed, ok := blocks.Block(blockname.Bed)
 		if !ok {
 			t.Fatal("no bed")
 		}

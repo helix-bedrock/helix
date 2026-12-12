@@ -14,6 +14,11 @@ import (
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+
+	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // signPlugin shouts what players write on signs and refuses "nope".
@@ -129,7 +134,7 @@ func TestPlayerLooks(t *testing.T) {
 	// A block alpha alone sees, then the real one again.
 	at := world.BlockAt(alpha.Feet()).Add(cube.Pos{3, 1, 0})
 	blocks := w.Server.Registry().Blocks
-	gold, _ := blocks.Block("minecraft:gold_block")
+	gold, _ := blocks.Block(blockname.GoldBlock)
 	var real uint32
 	on(alpha, func(p *player.Player) {
 		real, _ = p.Entity().Region().Block(at, 0)
@@ -209,7 +214,7 @@ func TestPlayerLooks(t *testing.T) {
 
 	// A sign's editor, opened by the plugin; an edit shouted, then one refused.
 	sign := world.BlockAt(alpha.Feet()).Add(cube.Pos{1, 0, 2})
-	signBlock, ok := blocks.Block("minecraft:standing_sign")
+	signBlock, ok := blocks.Block(blockname.StandingSign)
 	if !ok {
 		t.Fatal("no sign")
 	}
@@ -235,7 +240,7 @@ func TestPlayerLooks(t *testing.T) {
 		t.Helper()
 		before := sp.edits.Load()
 		if err := alpha.send(&packet.BlockActorData{Position: protocol.BlockPos{int32(sign[0]), int32(sign[1]), int32(sign[2])}, NBTData: map[string]any{
-			"FrontText": map[string]any{"Text": text}, "BackText": map[string]any{"Text": ""},
+			nbtkey.FrontText: map[string]any{"Text": text}, nbtkey.BackText: map[string]any{"Text": ""},
 		}}); err != nil {
 			t.Fatal(err)
 		}
@@ -269,7 +274,7 @@ func TestPlayerLooks(t *testing.T) {
 		}
 		p.SetCanPickUp(false)
 		feet = p.Position()
-		p.Host().SpawnItem(p.Dimension(), player.ItemStack{Name: "minecraft:stick", Count: 1}, feet.Add(mgl32.Vec3{0, 0.2, 0}), mgl32.Vec3{})
+		p.Host().SpawnItem(p.Dimension(), player.ItemStack{Name: itemname.Stick, Count: 1}, feet.Add(mgl32.Vec3{0, 0.2, 0}), mgl32.Vec3{})
 	})
 	time.Sleep(time.Second)
 	if n := len(alpha.Received(packet.IDTakeItemActor)); n != 0 {

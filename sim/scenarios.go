@@ -9,6 +9,12 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/player"
 	"github.com/helix-bedrock/helix/world"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+
+	"github.com/helix-bedrock/helix-data/entityname"
+
+	"github.com/helix-bedrock/helix-data/itemname"
 )
 
 // How long the loads that end by themselves live, in ticks, so Tick replaces them at the
@@ -39,8 +45,8 @@ const (
 // do not merge: the scenario is about many items, not one big stack.
 func itemKinds() []string {
 	return []string{
-		"minecraft:dirt", "minecraft:cobblestone", "minecraft:oak_log", "minecraft:stone",
-		"minecraft:sand", "minecraft:apple", "minecraft:stick", "minecraft:iron_ingot",
+		blockname.Dirt, blockname.Cobblestone, blockname.OakLog, blockname.Stone,
+		blockname.Sand, itemname.Apple, itemname.Stick, itemname.IronIngot,
 	}
 }
 
@@ -112,7 +118,7 @@ func tickTNT(w *World, n, tick int) {
 
 // tickFalling drops sand from fallHeight over random spots.
 func tickFalling(w *World, n, tick int) {
-	sand, ok := w.Server.Registry().Blocks.Block("minecraft:sand")
+	sand, ok := w.Server.Registry().Blocks.Block(blockname.Sand)
 	if !ok {
 		return
 	}
@@ -124,7 +130,7 @@ func tickFalling(w *World, n, tick int) {
 // tickFireworks launches plain rockets straight up from random spots, on the owner of
 // each spot's chunk as LaunchFirework needs.
 func tickFireworks(w *World, n, tick int) {
-	rocket, err := w.Item("minecraft:firework_rocket", 1)
+	rocket, err := w.Item(itemname.FireworkRocket, 1)
 	if err != nil {
 		return
 	}
@@ -138,7 +144,7 @@ func tickFireworks(w *World, n, tick int) {
 // startMobs spawns n cows at random spots.
 func startMobs(_ context.Context, w *World, n int) error {
 	for range n {
-		if _, ok := w.Host.SpawnMob(w.Dim, "minecraft:cow", w.RandomSpot(0), w.Rand.Float32()*360); !ok {
+		if _, ok := w.Host.SpawnMob(w.Dim, entityname.Cow, w.RandomSpot(0), w.Rand.Float32()*360); !ok {
 			return errors.New("sim: cows cannot be spawned")
 		}
 	}
@@ -177,7 +183,7 @@ func startCloudBomb(_ context.Context, w *World, n int) error {
 		w.Host.SpawnCloud(w.Dim, pos, regenerationPotion, cloud, nil)
 	}
 	for range cloudBombCows {
-		if _, ok := w.Host.SpawnMob(w.Dim, "minecraft:cow", w.RandomSpot(0), w.Rand.Float32()*360); !ok {
+		if _, ok := w.Host.SpawnMob(w.Dim, entityname.Cow, w.RandomSpot(0), w.Rand.Float32()*360); !ok {
 			return errors.New("sim: cows cannot be spawned")
 		}
 	}

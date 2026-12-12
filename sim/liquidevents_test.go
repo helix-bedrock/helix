@@ -12,6 +12,8 @@ import (
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
+
+	"github.com/helix-bedrock/helix-data/blockname"
 )
 
 // liquidPlugin hears liquids flowing and blocks forming, and refuses each kind while told to.
@@ -142,7 +144,7 @@ func TestLiquidEvents(t *testing.T) {
 		}
 		return id
 	}
-	air, stone, water, lava := blocks.Air(), block("minecraft:stone"), block("minecraft:water"), block("minecraft:lava")
+	air, stone, water, lava := blocks.Air(), block(blockname.Stone), block(blockname.Water), block(blockname.Lava)
 	// put sets the blocks, then asks for the liquid's tick at the last.
 	put := func(b uint32, at ...cube.Pos) {
 		t.Helper()
@@ -161,7 +163,7 @@ func TestLiquidEvents(t *testing.T) {
 		return b
 	}
 	isWater := func(b uint32) bool {
-		return blocks.Name(b) == "minecraft:flowing_water" || blocks.Name(b) == "minecraft:water"
+		return blocks.Name(b) == blockname.FlowingWater || blocks.Name(b) == blockname.Water
 	}
 
 	// A water source on the ground flows to its sides: refused, it stays alone; then let
@@ -196,7 +198,7 @@ func TestLiquidEvents(t *testing.T) {
 	put(water, by)
 	put(lava, pool)
 	eventually(t, "the obsidian heard", func() bool { return len(lp.formsAt(pool)) >= 1 })
-	if f := lp.formsAt(pool)[0]; f.from != by || blocks.Name(f.block) != "minecraft:obsidian" {
+	if f := lp.formsAt(pool)[0]; f.from != by || blocks.Name(f.block) != blockname.Obsidian {
 		t.Errorf("the obsidian heard as %+v (%s)", f, blocks.Name(f.block))
 	}
 	if b := at(pool); b != lava {
@@ -206,7 +208,7 @@ func TestLiquidEvents(t *testing.T) {
 	// Placed again, it looks at the water beside it again.
 	put(air, pool)
 	put(lava, pool)
-	eventually(t, "the obsidian formed", func() bool { return blocks.Name(at(pool)) == "minecraft:obsidian" })
+	eventually(t, "the obsidian formed", func() bool { return blocks.Name(at(pool)) == blockname.Obsidian })
 
 	// Lava with water right above it turns to obsidian, asked when placed and again on its
 	// tick: refused both times, it stays lava; then let through.
@@ -217,7 +219,7 @@ func TestLiquidEvents(t *testing.T) {
 	put(lava, capped)
 	eventually(t, "the obsidian under water heard twice", func() bool { return len(lp.formsAt(capped)) >= 2 })
 	for _, f := range lp.formsAt(capped) {
-		if f.from != capped.Side(cube.FaceUp) || blocks.Name(f.block) != "minecraft:obsidian" {
+		if f.from != capped.Side(cube.FaceUp) || blocks.Name(f.block) != blockname.Obsidian {
 			t.Errorf("the obsidian under water heard as %+v (%s)", f, blocks.Name(f.block))
 		}
 	}
@@ -226,7 +228,7 @@ func TestLiquidEvents(t *testing.T) {
 	}
 	lp.set("form", false)
 	put(lava, capped)
-	eventually(t, "the obsidian under water formed", func() bool { return blocks.Name(at(capped)) == "minecraft:obsidian" })
+	eventually(t, "the obsidian under water formed", func() bool { return blocks.Name(at(capped)) == blockname.Obsidian })
 
 	// Lava flowing down into water turns it to stone: refused, then let through.
 	lp.set("form", true)

@@ -12,21 +12,9 @@ import (
 	"github.com/helix-bedrock/helix/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
-)
 
-// Block names.
-const (
-	nameObsidian   = "minecraft:obsidian"
-	nameNetherrack = "minecraft:netherrack"
-	namePortal     = "minecraft:portal"
-	nameFire       = "minecraft:fire"
-	nameSoulFire   = "minecraft:soul_fire"
-	nameEndPortal  = "minecraft:end_portal"
-	nameFrame      = "minecraft:end_portal_frame"
-
-	stateAxis      = "portal_axis"
-	stateEye       = "end_portal_eye_bit"
-	stateDirection = "minecraft:cardinal_direction"
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // BDS's PortalShape limits.
@@ -60,7 +48,7 @@ type Blocks struct {
 // NewBlocks resolves the portal blocks.
 func NewBlocks(reg *registry.Blocks) (*Blocks, error) {
 	b := &Blocks{reg: reg, air: reg.Air()}
-	for name, dst := range map[string]*uint32{nameObsidian: &b.obsidian, nameNetherrack: &b.netherrack, nameEndPortal: &b.endPortal} {
+	for name, dst := range map[string]*uint32{blockname.Obsidian: &b.obsidian, blockname.Netherrack: &b.netherrack, blockname.EndPortal: &b.endPortal} {
 		id, ok := reg.Block(name)
 		if !ok {
 			return nil, fmt.Errorf("portal: %s is not registered", name)
@@ -68,15 +56,15 @@ func NewBlocks(reg *registry.Blocks) (*Blocks, error) {
 		*dst = id
 	}
 	var ok bool
-	if b.portalX, ok = reg.StateID(namePortal, map[string]any{stateAxis: "x"}); !ok {
-		return nil, fmt.Errorf("portal: %s has no x axis", namePortal)
+	if b.portalX, ok = reg.StateID(blockname.Portal, map[string]any{statename.PortalAxis: "x"}); !ok {
+		return nil, fmt.Errorf("portal: %s has no x axis", blockname.Portal)
 	}
-	if b.portalZ, ok = reg.StateID(namePortal, map[string]any{stateAxis: "z"}); !ok {
-		return nil, fmt.Errorf("portal: %s has no z axis", namePortal)
+	if b.portalZ, ok = reg.StateID(blockname.Portal, map[string]any{statename.PortalAxis: "z"}); !ok {
+		return nil, fmt.Errorf("portal: %s has no z axis", blockname.Portal)
 	}
 	b.portalType = b.typeOf(b.portalX)
 	b.obsidianType, b.endPortalType = b.typeOf(b.obsidian), b.typeOf(b.endPortal)
-	for name, dst := range map[string]*uint32{nameFire: &b.fireType, nameSoulFire: &b.soulFireType, nameFrame: &b.frameTy} {
+	for name, dst := range map[string]*uint32{blockname.Fire: &b.fireType, blockname.SoulFire: &b.soulFireType, blockname.EndPortalFrame: &b.frameTy} {
 		id, ok := reg.Block(name)
 		if !ok {
 			return nil, fmt.Errorf("portal: %s is not registered", name)
@@ -110,7 +98,7 @@ func (b *Blocks) portalFor(a Axis) uint32 {
 
 // axisOf is a portal block's axis: X unless it says z.
 func (b *Blocks) axisOf(block uint32) Axis {
-	if v, _ := b.reg.States(block)[stateAxis].(string); v == "z" {
+	if v, _ := b.reg.States(block)[statename.PortalAxis].(string); v == "z" {
 		return AxisZ
 	}
 	return AxisX

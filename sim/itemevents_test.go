@@ -13,6 +13,12 @@ import (
 	"github.com/helix-bedrock/helix/player"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+
+	"github.com/helix-bedrock/helix-data/entityname"
+
+	"github.com/helix-bedrock/helix-data/itemname"
 )
 
 // itemPlugin hears items spawning, vanishing and joining, and refuses each while told to.
@@ -106,7 +112,7 @@ func TestItemEvents(t *testing.T) {
 	items := func() int { return len(alpha.Received(packet.IDAddItemActor)) }
 
 	// A block's drop (a log a liquid washed away) refused, then let through.
-	log, _ := w.Server.Registry().Blocks.Block("minecraft:oak_log")
+	log, _ := w.Server.Registry().Blocks.Block(blockname.OakLog)
 	popAt := cube.Pos{int(math.Floor(float64(stood[0]))), int(math.Floor(float64(stood[1]))), int(math.Floor(float64(stood[2]))) + 2}
 	pop := func() {
 		t.Helper()
@@ -127,7 +133,7 @@ func TestItemEvents(t *testing.T) {
 		t.Helper()
 		var m *player.Mob
 		on(func(p *player.Player) {
-			m, _ = p.Host().SpawnMobEvent(p.Dimension(), "minecraft:cow", stood.Add(mgl32.Vec3{2.5, 0, 0}), 0, "minecraft:spawn_adult")
+			m, _ = p.Host().SpawnMobEvent(p.Dimension(), entityname.Cow, stood.Add(mgl32.Vec3{2.5, 0, 0}), 0, "minecraft:spawn_adult")
 		})
 		if m == nil {
 			t.Fatal("no cow")
@@ -159,8 +165,8 @@ func TestItemEvents(t *testing.T) {
 	at := stood.Add(mgl32.Vec3{-2.5, 0.2, 0})
 	on(func(p *player.Player) {
 		h, d := p.Host(), p.Dimension()
-		a = h.SpawnItem(d, player.ItemStack{Name: "minecraft:coal", Count: 30}, at, mgl32.Vec3{})
-		b = h.SpawnItem(d, player.ItemStack{Name: "minecraft:coal", Count: 33}, at.Add(mgl32.Vec3{0.4, 0, 0.4}), mgl32.Vec3{})
+		a = h.SpawnItem(d, player.ItemStack{Name: itemname.Coal, Count: 30}, at, mgl32.Vec3{})
+		b = h.SpawnItem(d, player.ItemStack{Name: itemname.Coal, Count: 33}, at.Add(mgl32.Vec3{0.4, 0, 0.4}), mgl32.Vec3{})
 	})
 	eventually(t, "a merge heard", func() bool { return ip.count(&ip.merges) >= 1 })
 	time.Sleep(500 * time.Millisecond)
@@ -185,8 +191,8 @@ func TestItemEvents(t *testing.T) {
 	flintAt := stood.Add(mgl32.Vec3{2.5, 0.2, 2.5})
 	on(func(p *player.Player) {
 		h, dim := p.Host(), p.Dimension()
-		c = h.SpawnItem(dim, player.ItemStack{Name: "minecraft:flint", Count: 5}, flintAt, mgl32.Vec3{})
-		d = h.SpawnItem(dim, player.ItemStack{Name: "minecraft:flint", Count: 6}, flintAt.Add(mgl32.Vec3{0.4, 0, 0.4}), mgl32.Vec3{})
+		c = h.SpawnItem(dim, player.ItemStack{Name: itemname.Flint, Count: 5}, flintAt, mgl32.Vec3{})
+		d = h.SpawnItem(dim, player.ItemStack{Name: itemname.Flint, Count: 6}, flintAt.Add(mgl32.Vec3{0.4, 0, 0.4}), mgl32.Vec3{})
 	})
 	eventually(t, "the flint merge heard", func() bool { return ip.count(&ip.merges) > merges })
 	time.Sleep(500 * time.Millisecond)
@@ -201,7 +207,7 @@ func TestItemEvents(t *testing.T) {
 	ip.keepItems.Store(true)
 	var gem *player.ItemActor
 	on(func(p *player.Player) {
-		gem = p.Host().SpawnItem(p.Dimension(), player.ItemStack{Name: "minecraft:diamond", Count: 1}, stood.Add(mgl32.Vec3{0, 0.2, -2.5}), mgl32.Vec3{})
+		gem = p.Host().SpawnItem(p.Dimension(), player.ItemStack{Name: itemname.Diamond, Count: 1}, stood.Add(mgl32.Vec3{0, 0.2, -2.5}), mgl32.Vec3{})
 		gem.SetLifetime(20)
 	})
 	eventually(t, "the diamond kept twice", func() bool { return ip.count(&ip.despawns) >= 2 })

@@ -1,6 +1,8 @@
 package portal
 
 import (
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 )
@@ -33,7 +35,7 @@ func (p *Portals) IsFrame(block uint32) (frame, eye bool) {
 	if p.typeOf(block) != p.frameTy {
 		return false, false
 	}
-	switch v := p.reg.States(block)[stateEye].(type) {
+	switch v := p.reg.States(block)[statename.EndPortalEyeBit].(type) {
 	case uint8:
 		return true, v != 0
 	case bool:
@@ -49,8 +51,8 @@ func (p *Portals) WithEye(block uint32) (uint32, bool) {
 	for k, v := range states {
 		next[k] = v
 	}
-	next[stateEye] = uint8(1)
-	return p.reg.StateID(nameFrame, next)
+	next[statename.EndPortalEyeBit] = uint8(1)
+	return p.reg.StateID(blockname.EndPortalFrame, next)
 }
 
 // OpenEndPortal is the end portal frame's pattern check (BDS on a 5 by 5
@@ -86,7 +88,7 @@ func (p *Portals) ringDone(r *world.Region, mid cube.Pos) bool {
 		if frame, eye := p.IsFrame(b); !frame || !eye {
 			return false
 		}
-		if facing, _ := p.reg.States(b)[stateDirection].(string); facing != f.facing {
+		if facing, _ := p.reg.States(b)[statename.CardinalDirection].(string); facing != f.facing {
 			return false
 		}
 	}

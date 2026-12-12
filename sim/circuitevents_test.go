@@ -14,6 +14,9 @@ import (
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // circuitPlugin hears pistons and note blocks, refusing each kind while told to, and plays
@@ -176,8 +179,8 @@ func TestCircuitEvents(t *testing.T) {
 	heardMore := func(kind string, than int) func() bool {
 		return func() bool { return len(cp.of(kind)) > than }
 	}
-	air, stone, power := blocks.Air(), state("minecraft:stone", nil), state("minecraft:redstone_block", nil)
-	north := map[string]any{"facing_direction": int32(3)}
+	air, stone, power := blocks.Air(), state(blockname.Stone, nil), state(blockname.RedstoneBlock, nil)
+	north := map[string]any{statename.FacingDirection: int32(3)}
 
 	// A piston pushing a stone: refused it stays in, then pushes; pulling in: refused its arm
 	// stays out, then goes in.
@@ -186,19 +189,19 @@ func TestCircuitEvents(t *testing.T) {
 	cp.set("extend", true)
 	place(air, moved)
 	place(stone, first)
-	place(state("minecraft:piston", north), at)
+	place(state(blockname.Piston, north), at)
 	place(power, wire)
 	eventually(t, "the push heard", heardMore("extend", 0))
 	if h := cp.of("extend")[0]; h.pos != at || h.facing != cube.FaceNorth || h.sticky || !slices.Equal(h.blocks, []cube.Pos{first}) || len(h.breaks) != 0 {
 		t.Errorf("the push heard as %+v", h)
 	}
 	time.Sleep(300 * time.Millisecond)
-	if n := name(first); n != "minecraft:stone" {
+	if n := name(first); n != blockname.Stone {
 		t.Errorf("refused, the piston pushed: %s", n)
 	}
 	cp.set("extend", false)
 	eventually(t, "the push", func() bool {
-		return name(moved) == "minecraft:stone" && name(first) == "minecraft:piston_arm_collision"
+		return name(moved) == blockname.Stone && name(first) == blockname.PistonArmCollision
 	})
 	cp.set("retract", true)
 	place(air, wire)
@@ -207,20 +210,20 @@ func TestCircuitEvents(t *testing.T) {
 		t.Errorf("the pull heard as %+v", h)
 	}
 	time.Sleep(300 * time.Millisecond)
-	if n := name(first); n != "minecraft:piston_arm_collision" {
+	if n := name(first); n != blockname.PistonArmCollision {
 		t.Errorf("refused, the arm went in: %s", n)
 	}
 	cp.set("retract", false)
-	eventually(t, "the arm in", func() bool { return name(first) == "minecraft:air" })
+	eventually(t, "the arm in", func() bool { return name(first) == blockname.Air })
 
 	// A sticky piston pulling its stone back: refused, both stay out; then it comes back.
 	sat := feet.Add(cube.Pos{-4, 0, 0})
 	sfirst, smoved, swire := sat.Side(cube.FaceNorth), sat.Side(cube.FaceNorth).Side(cube.FaceNorth), sat.Side(cube.FaceSouth)
 	place(air, smoved)
 	place(stone, sfirst)
-	place(state("minecraft:sticky_piston", north), sat)
+	place(state(blockname.StickyPiston, north), sat)
 	place(power, swire)
-	eventually(t, "the sticky push", func() bool { return name(smoved) == "minecraft:stone" })
+	eventually(t, "the sticky push", func() bool { return name(smoved) == blockname.Stone })
 	pulls := len(cp.of("retract"))
 	cp.set("retract", true)
 	place(air, swire)
@@ -229,18 +232,18 @@ func TestCircuitEvents(t *testing.T) {
 		t.Errorf("the sticky pull heard as %+v", h)
 	}
 	time.Sleep(300 * time.Millisecond)
-	if n := name(smoved); n != "minecraft:stone" {
+	if n := name(smoved); n != blockname.Stone {
 		t.Errorf("refused, the stone was pulled: %s", n)
 	}
 	cp.set("retract", false)
-	eventually(t, "the stone pulled", func() bool { return name(sfirst) == "minecraft:stone" && name(smoved) == "minecraft:air" })
+	eventually(t, "the stone pulled", func() bool { return name(sfirst) == blockname.Stone && name(smoved) == blockname.Air })
 
 	// A note block on stone used by the player: refused, it is tuned but silent; then played
 	// as the plugin says.
 	nat := feet.Add(cube.Pos{0, 0, 3})
 	place(stone, nat.Side(cube.FaceDown))
 	place(air, nat.Side(cube.FaceUp))
-	place(state("minecraft:noteblock", nil), nat)
+	place(state(blockname.Noteblock, nil), nat)
 	use := func() {
 		t.Helper()
 		if err := alpha.send(&packet.InventoryTransaction{TransactionData: &protocol.UseItemTransactionData{
@@ -284,8 +287,8 @@ func TestCircuitEvents(t *testing.T) {
 	}
 
 	// A dispenser's arrows and a dropper's stone: refused, they keep them; then one goes.
-	east := map[string]any{"facing_direction": int32(5)}
-	dispenser, dropper := state("minecraft:dispenser", east), state("minecraft:dropper", east)
+	east := map[string]any{statename.FacingDirection: int32(5)}
+	dispenser, dropper := state(blockname.Dispenser, east), state(blockname.Dropper, east)
 	disp, drop := feet.Add(cube.Pos{3, 0, -3}), feet.Add(cube.Pos{-3, 0, -3})
 	place(air, disp.Side(cube.FaceEast), drop.Side(cube.FaceEast))
 	on(func(p *player.Player) {
@@ -293,7 +296,7 @@ func TestCircuitEvents(t *testing.T) {
 		r.SetBlock(disp, 0, dispenser)
 		r.SetBlock(drop, 0, dropper)
 		p.Host().ChestAt(r, disp).Inventory(r).SetItem(0, player.ItemStack{Name: "minecraft:arrow", Count: 2})
-		p.Host().ChestAt(r, drop).Inventory(r).SetItem(0, player.ItemStack{Name: "minecraft:stone", Count: 2})
+		p.Host().ChestAt(r, drop).Inventory(r).SetItem(0, player.ItemStack{Name: blockname.Stone, Count: 2})
 	})
 	// fire fires the block at at, and says how many it holds after.
 	fire := func(at cube.Pos) uint8 {
@@ -318,7 +321,7 @@ func TestCircuitEvents(t *testing.T) {
 	if len(h) != 2 || h[0].pos != disp || h[0].dropper || h[0].facing != cube.FaceEast || h[0].slot != 0 || h[0].item.Name != "minecraft:arrow" || h[0].item.Count != 2 {
 		t.Errorf("the dispenser heard as %+v", h)
 	}
-	if len(h) == 2 && (h[1].pos != drop || !h[1].dropper || h[1].item.Name != "minecraft:stone") {
+	if len(h) == 2 && (h[1].pos != drop || !h[1].dropper || h[1].item.Name != blockname.Stone) {
 		t.Errorf("the dropper heard as %+v", h[1])
 	}
 	cp.set("dispense", false)

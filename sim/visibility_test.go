@@ -13,6 +13,8 @@ import (
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
+
+	"github.com/helix-bedrock/helix-data/entityname"
 )
 
 // vanishPlugin keeps its Setup, which the test hides and shows entities with.
@@ -84,7 +86,7 @@ func listings(b *Bot, id uuid.UUID) (added, removed int) {
 func pigs(b *Bot) []int64 {
 	var out []int64
 	for _, pk := range b.Received(packet.IDAddActor) {
-		if a, ok := pk.(*packet.AddActor); ok && a.EntityType == "minecraft:pig" {
+		if a, ok := pk.(*packet.AddActor); ok && a.EntityType == entityname.Pig {
 			out = append(out, a.EntityUniqueID)
 		}
 	}
@@ -132,7 +134,7 @@ func TestHideEntity(t *testing.T) {
 	// A pig between them, which both see.
 	at := alpha.Feet().Add(mgl32.Vec3{2, 0, 2})
 	onPlayer(ctx, t, w, alpha, func(p *player.Player) {
-		if !p.Host().Summon(p.Dimension(), "minecraft:pig", at, 0, "") {
+		if !p.Host().Summon(p.Dimension(), entityname.Pig, at, 0, "") {
 			t.Error("no pig summoned")
 		}
 	})

@@ -13,6 +13,10 @@ import (
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+
+	"github.com/helix-bedrock/helix-data/itemname"
 )
 
 // bucketPlugin hears buckets filled, emptied and catching mobs, refusing each kind while
@@ -175,7 +179,7 @@ func TestBucketEvents(t *testing.T) {
 	heardMore := func(kind string, than int) func() bool {
 		return func() bool { return len(bp.of(kind)) > than }
 	}
-	air, stone, water := blocks.Air(), block("minecraft:stone"), block("minecraft:water")
+	air, stone, water := blocks.Air(), block(blockname.Stone), block(blockname.Water)
 	// A pit of water beside the player, walled and floored with stone so it stays.
 	pit := feet.Add(cube.Pos{1, -1, 0})
 	floor := pit.Side(cube.FaceDown)
@@ -185,19 +189,19 @@ func TestBucketEvents(t *testing.T) {
 	// Filling a bucket from the pit: refused, the water and the empty bucket stay; then the
 	// pit is emptied into it.
 	bp.set("fill", true)
-	hold("minecraft:bucket")
+	hold(itemname.Bucket)
 	click(pit)
 	eventually(t, "the fill heard", heardMore("fill", 0))
-	if h := bp.of("fill")[0]; h.player != "alpha" || h.pos != pit || h.block != water || h.bucket != "minecraft:water_bucket" {
+	if h := bp.of("fill")[0]; h.player != "alpha" || h.pos != pit || h.block != water || h.bucket != itemname.WaterBucket {
 		t.Errorf("the fill heard as %+v", h)
 	}
 	time.Sleep(300 * time.Millisecond)
-	if b, it := at(pit), held(); b != water || it != "minecraft:bucket" {
+	if b, it := at(pit), held(); b != water || it != itemname.Bucket {
 		t.Errorf("refused, the pit holds %s and alpha %s", blocks.Name(b), it)
 	}
 	bp.set("fill", false)
 	click(pit)
-	eventually(t, "the bucket filled", func() bool { return held() == "minecraft:water_bucket" })
+	eventually(t, "the bucket filled", func() bool { return held() == itemname.WaterBucket })
 	if b := at(pit); b != air {
 		t.Errorf("filled, the pit holds %s", blocks.Name(b))
 	}
@@ -206,22 +210,22 @@ func TestBucketEvents(t *testing.T) {
 	bp.set("empty", true)
 	click(floor)
 	eventually(t, "the empty heard", heardMore("empty", 0))
-	if h := bp.of("empty")[0]; h.player != "alpha" || h.pos != pit || h.bucket != "minecraft:water_bucket" {
+	if h := bp.of("empty")[0]; h.player != "alpha" || h.pos != pit || h.bucket != itemname.WaterBucket {
 		t.Errorf("the empty heard as %+v", h)
 	}
 	time.Sleep(300 * time.Millisecond)
-	if b, it := at(pit), held(); b != air || it != "minecraft:water_bucket" {
+	if b, it := at(pit), held(); b != air || it != itemname.WaterBucket {
 		t.Errorf("refused, the pit holds %s and alpha %s", blocks.Name(b), it)
 	}
 	bp.set("empty", false)
 	click(floor)
-	eventually(t, "the bucket emptied", func() bool { return held() == "minecraft:bucket" })
+	eventually(t, "the bucket emptied", func() bool { return held() == itemname.Bucket })
 	if b := at(pit); b != water {
 		t.Errorf("poured, the pit holds %s", blocks.Name(b))
 	}
 
 	// A cod caught in a water bucket: refused, it swims on; then it is caught.
-	hold("minecraft:water_bucket")
+	hold(itemname.WaterBucket)
 	var cod *player.Mob
 	on(func(p *player.Player) {
 		var ok bool
@@ -251,13 +255,13 @@ func TestBucketEvents(t *testing.T) {
 	slots := len(alpha.Received(packet.IDInventorySlot))
 	catch()
 	eventually(t, "the catch heard", heardMore("entity", 0))
-	if h := bp.of("entity")[0]; h.player != "alpha" || h.mob != cod || h.bucket != "minecraft:cod_bucket" {
+	if h := bp.of("entity")[0]; h.player != "alpha" || h.mob != cod || h.bucket != itemname.CodBucket {
 		t.Errorf("the catch heard as %+v", h)
 	}
 	time.Sleep(300 * time.Millisecond)
 	alive := false
 	on(func(*player.Player) { alive = cod.Dimension() != nil })
-	if it := held(); !alive || it != "minecraft:water_bucket" {
+	if it := held(); !alive || it != itemname.WaterBucket {
 		t.Errorf("refused, the cod is there: %v, alpha holds %s", alive, it)
 	}
 	if len(alpha.Received(packet.IDInventorySlot)) == slots {
@@ -265,39 +269,39 @@ func TestBucketEvents(t *testing.T) {
 	}
 	bp.set("entity", false)
 	catch()
-	eventually(t, "the cod caught", func() bool { return held() == "minecraft:cod_bucket" })
+	eventually(t, "the cod caught", func() bool { return held() == itemname.CodBucket })
 
 	// Letting it out again refused: the bucket keeps it.
 	bp.set("empty", true)
 	emptied := len(bp.of("empty"))
 	click(floor)
 	eventually(t, "the cod bucket's empty heard", heardMore("empty", emptied))
-	if h := bp.of("empty")[emptied]; h.pos != pit || h.bucket != "minecraft:cod_bucket" {
+	if h := bp.of("empty")[emptied]; h.pos != pit || h.bucket != itemname.CodBucket {
 		t.Errorf("the cod bucket's empty heard as %+v", h)
 	}
 	time.Sleep(300 * time.Millisecond)
-	if it := held(); it != "minecraft:cod_bucket" {
+	if it := held(); it != itemname.CodBucket {
 		t.Errorf("refused, alpha holds %s", it)
 	}
 
 	// Water poured on a snow layer goes where the snow is, which breaks only once that is let
 	// through.
-	snow := block("minecraft:snow_layer")
+	snow := block(blockname.SnowLayer)
 	set(snow, pit)
-	hold("minecraft:water_bucket")
+	hold(itemname.WaterBucket)
 	emptied = len(bp.of("empty"))
 	click(pit)
 	eventually(t, "the empty on snow heard", heardMore("empty", emptied))
-	if h := bp.of("empty")[emptied]; h.pos != pit || h.bucket != "minecraft:water_bucket" {
+	if h := bp.of("empty")[emptied]; h.pos != pit || h.bucket != itemname.WaterBucket {
 		t.Errorf("the empty on snow heard as %+v", h)
 	}
 	time.Sleep(300 * time.Millisecond)
-	if b, it := at(pit), held(); b != snow || it != "minecraft:water_bucket" {
+	if b, it := at(pit), held(); b != snow || it != itemname.WaterBucket {
 		t.Errorf("refused, the pit holds %s and alpha %s", blocks.Name(b), it)
 	}
 	bp.set("empty", false)
 	click(pit)
-	eventually(t, "the bucket emptied on snow", func() bool { return held() == "minecraft:bucket" })
+	eventually(t, "the bucket emptied on snow", func() bool { return held() == itemname.Bucket })
 	if b := at(pit); b != water {
 		t.Errorf("poured on snow, the pit holds %s", blocks.Name(b))
 	}
@@ -305,8 +309,8 @@ func TestBucketEvents(t *testing.T) {
 	// Powder snow and a sulfur cube let out of their buckets: refused, nothing comes out and
 	// the bucket stays full; then it empties.
 	for _, c := range []struct{ bucket, block string }{
-		{"minecraft:powder_snow_bucket", "minecraft:powder_snow"},
-		{"minecraft:sulfur_cube_bucket", "minecraft:air"},
+		{itemname.PowderSnowBucket, blockname.PowderSnow},
+		{itemname.SulfurCubeBucket, blockname.Air},
 	} {
 		set(air, pit)
 		hold(c.bucket)
@@ -323,7 +327,7 @@ func TestBucketEvents(t *testing.T) {
 		}
 		bp.set("empty", false)
 		click(floor)
-		eventually(t, c.bucket+" emptied", func() bool { return held() == "minecraft:bucket" })
+		eventually(t, c.bucket+" emptied", func() bool { return held() == itemname.Bucket })
 		if b := at(pit); blocks.Name(b) != c.block {
 			t.Errorf("%s emptied, the pit holds %s", c.bucket, blocks.Name(b))
 		}

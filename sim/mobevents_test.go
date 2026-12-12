@@ -12,6 +12,10 @@ import (
 	"github.com/helix-bedrock/helix/player"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
+
+	"github.com/helix-bedrock/helix-data/entityname"
+
+	"github.com/helix-bedrock/helix-data/itemname"
 )
 
 // mobPlugin hears mobs hurt and dying, refuses hurts, makes them lethal, and changes what a
@@ -54,7 +58,7 @@ func (mp *mobPlugin) Setup(s *helix.Setup) error {
 			mp.mu.Unlock()
 			if e.Killer != nil {
 				// A player's kill leaves diamonds and no experience.
-				e.Drops = []player.ItemStack{{Name: "minecraft:diamond", Count: 3}}
+				e.Drops = []player.ItemStack{{Name: itemname.Diamond, Count: 3}}
 				e.Experience = 0
 			} else {
 				e.Experience = 50
@@ -124,7 +128,7 @@ func TestMobEvents(t *testing.T) {
 		return m
 	}
 	at := stood.Add(mgl32.Vec3{1.5, 0, 0})
-	cow := spawn("minecraft:cow", "minecraft:spawn_adult", at)
+	cow := spawn(entityname.Cow, "minecraft:spawn_adult", at)
 	id := cow.Entity().RuntimeID()
 
 	// The mob's own API.
@@ -188,7 +192,7 @@ func TestMobEvents(t *testing.T) {
 	}
 
 	// A wolf set on the cow: its bites are the wolf's, refused, so the cow keeps its health.
-	wolf := spawn("minecraft:wolf", "minecraft:spawn_wild_adult", at.Add(mgl32.Vec3{0.8, 0, 0}))
+	wolf := spawn(entityname.Wolf, "minecraft:spawn_wild_adult", at.Add(mgl32.Vec3{0.8, 0, 0}))
 	mp.refuseHurt.Store(true)
 	on(func(*player.Player) {
 		if !wolf.SetTarget(cow) || wolf.Target() != cow {
@@ -281,26 +285,26 @@ func TestMobEvents(t *testing.T) {
 	orbs := func() int {
 		n := 0
 		for _, pk := range alpha.Received(packet.IDAddActor) {
-			if pk.(*packet.AddActor).EntityType == "minecraft:xp_orb" {
+			if pk.(*packet.AddActor).EntityType == entityname.XpOrb {
 				n++
 			}
 		}
 		return n
 	}
-	eventually(t, "the plugin's diamonds", func() bool { return dropped("minecraft:diamond") == 3 })
+	eventually(t, "the plugin's diamonds", func() bool { return dropped(itemname.Diamond) == 3 })
 	time.Sleep(2 * time.Second) // the death has run its course: no experience
-	if n := dropped("minecraft:beef") + dropped("minecraft:leather"); n != 0 || orbs() != 0 {
+	if n := dropped(itemname.Beef) + dropped(itemname.Leather); n != 0 || orbs() != 0 {
 		t.Errorf("%d beef and leather, %d orbs after the plugin's drops", n, orbs())
 	}
 
 	// /kill's death keeps the cow's own drops and gets the plugin's experience.
-	second := spawn("minecraft:cow", "minecraft:spawn_adult", at)
+	second := spawn(entityname.Cow, "minecraft:spawn_adult", at)
 	on(func(*player.Player) { second.Kill() })
 	eventually(t, "the second death", func() bool { _, d := mp.heard(); return len(d) == 2 })
 	if _, deaths := mp.heard(); deaths[1].Mob != second || deaths[1].Killer != nil || deaths[1].Cause != player.DamageSelfDestruct || len(deaths[1].Drops) == 0 {
 		t.Errorf("the kill heard as %+v", deaths[1])
 	}
-	eventually(t, "the cow's beef", func() bool { return dropped("minecraft:beef") > 0 })
+	eventually(t, "the cow's beef", func() bool { return dropped(itemname.Beef) > 0 })
 	mp.mu.Lock()
 	if xp := mp.xpWas[1]; xp != 0 {
 		t.Errorf("a cow /kill-ed is worth %d experience, want 0", xp)
@@ -309,7 +313,7 @@ func TestMobEvents(t *testing.T) {
 	eventually(t, "the plugin's experience", func() bool { return orbs() > 0 })
 
 	// Removed by the plugin as it is hurt to death: gone, with no death.
-	fourth := spawn("minecraft:cow", "minecraft:spawn_adult", at)
+	fourth := spawn(entityname.Cow, "minecraft:spawn_adult", at)
 	fourthID := fourth.Entity().UniqueID()
 	on(func(*player.Player) {
 		mp.lethal.Store(true)
@@ -327,7 +331,7 @@ func TestMobEvents(t *testing.T) {
 	}
 
 	// Removed: gone with no death.
-	third := spawn("minecraft:cow", "minecraft:spawn_adult", at)
+	third := spawn(entityname.Cow, "minecraft:spawn_adult", at)
 	thirdID := third.Entity().UniqueID()
 	on(func(*player.Player) { third.Remove() })
 	eventually(t, "the third cow gone", func() bool { return removalsOf(alpha, thirdID) == 1 })

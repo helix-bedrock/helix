@@ -10,6 +10,8 @@ import (
 	"strings"
 
 	"github.com/helix-bedrock/entity/behavior"
+
+	"github.com/helix-bedrock/helix-data/blockname"
 )
 
 // Kind is a POI's type: BDS's POIType, in the order the goals number them.
@@ -64,23 +66,23 @@ func Vanilla() *Table {
 	armorer := jobSite("armorer", 5, "block.blastfurnace.fire_crackle", "minecraft:become_armorer")
 	butcher := jobSite("butcher", 5, "block.smoker.smoke", "minecraft:become_butcher")
 	t := &Table{byBlock: map[string]*Def{
-		"minecraft:bed":               bed,
-		"minecraft:bell":              bell,
-		"minecraft:composter":         jobSite("farmer", 1, "block.composter.fill", "minecraft:become_farmer"),
-		"minecraft:lectern":           jobSite("librarian", 8, "item.book.put", "minecraft:become_librarian"),
-		"minecraft:grindstone":        jobSite("weaponsmith", 5, "block.grindstone.use", "minecraft:become_weaponsmith"),
-		"minecraft:blast_furnace":     armorer,
-		"minecraft:lit_blast_furnace": armorer,
-		"minecraft:smoker":            butcher,
-		"minecraft:lit_smoker":        butcher,
-		"minecraft:fletching_table":   jobSite("fletcher", 5, "block.fletching_table.use", "minecraft:become_fletcher"),
-		"minecraft:cartography_table": jobSite("cartographer", 6, "block.cartography_table.use", "minecraft:become_cartographer"),
-		"minecraft:brewing_stand":     jobSite("cleric", 8, "potion.brewed", "minecraft:become_cleric"),
-		"minecraft:smithing_table":    jobSite("toolsmith", 5, "block.smithing_table.use", "minecraft:become_toolsmith"),
-		"minecraft:cauldron":          jobSite("leatherworker", 5, "bucket.fill.water", "minecraft:become_leatherworker"),
-		"minecraft:barrel":            jobSite("fisherman", 3, "block.barrel.open", "minecraft:become_fisherman"),
-		"minecraft:loom":              jobSite("shepherd", 3, "block.loom.use", "minecraft:become_sheperd"),
-		"minecraft:stonecutter_block": jobSite("mason", 3, "block.stonecutter.use", "minecraft:become_mason"),
+		blockname.Bed:              bed,
+		blockname.Bell:             bell,
+		blockname.Composter:        jobSite("farmer", 1, "block.composter.fill", "minecraft:become_farmer"),
+		blockname.Lectern:          jobSite("librarian", 8, "item.book.put", "minecraft:become_librarian"),
+		blockname.Grindstone:       jobSite("weaponsmith", 5, "block.grindstone.use", "minecraft:become_weaponsmith"),
+		blockname.BlastFurnace:     armorer,
+		blockname.LitBlastFurnace:  armorer,
+		blockname.Smoker:           butcher,
+		blockname.LitSmoker:        butcher,
+		blockname.FletchingTable:   jobSite("fletcher", 5, "block.fletching_table.use", "minecraft:become_fletcher"),
+		blockname.CartographyTable: jobSite("cartographer", 6, "block.cartography_table.use", "minecraft:become_cartographer"),
+		blockname.BrewingStand:     jobSite("cleric", 8, "potion.brewed", "minecraft:become_cleric"),
+		blockname.SmithingTable:    jobSite("toolsmith", 5, "block.smithing_table.use", "minecraft:become_toolsmith"),
+		blockname.Cauldron:         jobSite("leatherworker", 5, "bucket.fill.water", "minecraft:become_leatherworker"),
+		blockname.Barrel:           jobSite("fisherman", 3, "block.barrel.open", "minecraft:become_fisherman"),
+		blockname.Loom:             jobSite("shepherd", 3, "block.loom.use", "minecraft:become_sheperd"),
+		blockname.StonecutterBlock: jobSite("mason", 3, "block.stonecutter.use", "minecraft:become_mason"),
 	}}
 	return t
 }

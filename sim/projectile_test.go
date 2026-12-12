@@ -14,6 +14,11 @@ import (
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+
+	"github.com/helix-bedrock/helix-data/entityname"
+	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // projectilePlugin hears projectiles launched and hitting things, and refuses them while told
@@ -126,12 +131,12 @@ func TestProjectileEvents(t *testing.T) {
 	var cow *player.Mob
 	cowAt := stood.Add(mgl32.Vec3{0, 0, 2.5})
 	on(func(p *player.Player) {
-		cow, _ = p.Host().SpawnMobEvent(p.Dimension(), "minecraft:cow", cowAt, 0, "minecraft:spawn_adult")
+		cow, _ = p.Host().SpawnMobEvent(p.Dimension(), entityname.Cow, cowAt, 0, "minecraft:spawn_adult")
 	})
 	if cow == nil {
 		t.Fatal("no cow")
 	}
-	eventually(t, "the cow shown", func() bool { return added("minecraft:cow") == 1 })
+	eventually(t, "the cow shown", func() bool { return added(entityname.Cow) == 1 })
 	snowball, ok := items.ByName("minecraft:snowball")
 	if !ok {
 		t.Fatal("no snowball item")
@@ -188,7 +193,7 @@ func TestProjectileEvents(t *testing.T) {
 		return len(h) > 0 && h[len(h)-1].mob == ""
 	})
 	_, hits := pp.heard()
-	if len(hits) != 2 || hits[0] != (hitHeard{id: "minecraft:snowball", mob: "minecraft:cow", cancelled: true}) || hits[1].cancelled {
+	if len(hits) != 2 || hits[0] != (hitHeard{id: "minecraft:snowball", mob: entityname.Cow, cancelled: true}) || hits[1].cancelled {
 		t.Fatalf("hits heard %+v, want a refused one on the cow and one on the ground", hits)
 	}
 	if b := hits[1].block; float32(b[2]) <= cowAt[2] {
@@ -202,7 +207,7 @@ func TestProjectileEvents(t *testing.T) {
 	eventually(t, "the snowball on the cow", func() bool { _, h := pp.heard(); return len(h) >= 3 })
 	time.Sleep(time.Second)
 	_, hits = pp.heard()
-	if len(hits) != 3 || hits[2] != (hitHeard{id: "minecraft:snowball", mob: "minecraft:cow"}) {
+	if len(hits) != 3 || hits[2] != (hitHeard{id: "minecraft:snowball", mob: entityname.Cow}) {
 		t.Errorf("hits heard %+v, want a third on the cow alone", hits)
 	}
 
@@ -231,13 +236,13 @@ func TestProjectileEvents(t *testing.T) {
 	}
 	on(func(p *player.Player) {
 		r := p.Entity().Region()
-		id, ok := blocks.Block("minecraft:dispenser")
+		id, ok := blocks.Block(blockname.Dispenser)
 		if !ok {
 			t.Fatal("no dispenser")
 		}
 		states := blocks.States(id)
-		states["facing_direction"] = int32(5)
-		if id, ok = blocks.StateID("minecraft:dispenser", states); !ok {
+		states[statename.FacingDirection] = int32(5)
+		if id, ok = blocks.StateID(blockname.Dispenser, states); !ok {
 			t.Fatal("no dispenser facing east")
 		}
 		r.SetBlock(at, 0, id)

@@ -11,6 +11,9 @@ import (
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // A plugin's menu opened for a bot: the bot is shown a named chest above its head and the
@@ -55,7 +58,7 @@ func TestMenuWindows(t *testing.T) {
 		}
 		return block, data
 	}
-	chest, ok := blocks.Block("minecraft:chest")
+	chest, ok := blocks.Block(blockname.Chest)
 	if !ok {
 		t.Fatal("no chest")
 	}
@@ -71,7 +74,7 @@ func TestMenuWindows(t *testing.T) {
 	if o := alpha.Received(packet.IDContainerOpen)[0].(*packet.ContainerOpen); o.ContainerPosition != at(stand) || o.ContainerType != byte(protocol.ContainerTypeContainer) {
 		t.Errorf("opened %+v, want a chest at %v", o, stand)
 	}
-	if b, data := shown(stand); b != chestHash || data["CustomName"] != "Shop" || data["id"] != "Chest" {
+	if b, data := shown(stand); b != chestHash || data[nbtkey.CustomName] != "Shop" || data[nbtkey.ID] != "Chest" {
 		t.Errorf("shown %d with %v at %v", b, data, stand)
 	}
 	on(func(p *player.Player) { p.CloseWindow() })
@@ -86,10 +89,10 @@ func TestMenuWindows(t *testing.T) {
 	})
 	eventually(t, "the double chest's window opened", func() bool { return len(alpha.Received(packet.IDContainerOpen)) == 2 })
 	other := stand.Side(cube.FaceEast)
-	if b, data := shown(stand); b != chestHash || data["pairlead"] != uint8(1) || data["pairx"] != int32(other[0]) || data["pairz"] != int32(other[2]) || data["CustomName"] != "Bank" {
+	if b, data := shown(stand); b != chestHash || data[nbtkey.PairLead] != uint8(1) || data[nbtkey.PairX] != int32(other[0]) || data[nbtkey.PairZ] != int32(other[2]) || data[nbtkey.CustomName] != "Bank" {
 		t.Errorf("shown %d with %v at %v", b, data, stand)
 	}
-	if b, data := shown(other); b != chestHash || data["pairlead"] != uint8(0) || data["pairx"] != int32(stand[0]) {
+	if b, data := shown(other); b != chestHash || data[nbtkey.PairLead] != uint8(0) || data[nbtkey.PairX] != int32(stand[0]) {
 		t.Errorf("shown %d with %v at %v", b, data, other)
 	}
 	on(func(p *player.Player) { p.CloseWindow() })

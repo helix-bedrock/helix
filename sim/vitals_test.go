@@ -13,6 +13,8 @@ import (
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
+
+	"github.com/helix-bedrock/helix-data/itemname"
 )
 
 // effectSeen is an effect event a plugin heard.
@@ -267,14 +269,14 @@ func TestVitalsEvents(t *testing.T) {
 
 	// Item wear: a sword wears by the hit, then by the plugin's heavy hand, and breaks.
 	items := w.Server.Registry().Items
-	sword, ok := items.ByName("minecraft:diamond_sword")
+	sword, ok := items.ByName(itemname.DiamondSword)
 	if !ok {
 		t.Fatal("no sword")
 	}
 	var feet = alpha.Feet()
 	on(alpha, func(p *player.Player) {
 		feet = p.Position()
-		p.Inventory().SetItem(0, player.ItemStack{Name: "minecraft:diamond_sword", Count: 1})
+		p.Inventory().SetItem(0, player.ItemStack{Name: itemname.DiamondSword, Count: 1})
 	})
 	on(bravo, func(p *player.Player) {
 		p.SetGameMode(player.GameModeSurvival)
@@ -325,7 +327,7 @@ func TestVitalsEvents(t *testing.T) {
 		}
 	})
 	sp.seen(func() {
-		if sp.broken[0] != "minecraft:diamond_sword" || !slices.Equal(sp.wear, []int32{1, 1, 1}) {
+		if sp.broken[0] != itemname.DiamondSword || !slices.Equal(sp.wear, []int32{1, 1, 1}) {
 			t.Errorf("broke %v, wear heard %v", sp.broken, sp.wear)
 		}
 	})

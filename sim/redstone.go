@@ -9,6 +9,9 @@ import (
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
 )
 
 const (
@@ -20,8 +23,6 @@ const (
 	// gap), clockRow along Z (a gap, so lines of dust do not join).
 	clockColumn = clockDust + 4
 	clockRow    = 2
-	// observerFacing is the observer state naming the side it watches.
-	observerFacing = "minecraft:facing_direction"
 	// clockMargin keeps clocks off the area's edge: queued ticks wait while any chunk
 	// within 8 blocks is not loaded, as BDS's do, so a clock on the edge never runs.
 	clockMargin = 16
@@ -70,9 +71,9 @@ func startClocks(ctx context.Context, w *World, n int) error {
 
 // clockStates looks the clock's states up.
 func clockStates(b *registry.Blocks) (clockBlocks, error) {
-	east, okE := withState(b, "minecraft:observer", observerFacing, "east")
-	west, okW := withState(b, "minecraft:observer", observerFacing, "west")
-	dust, okD := b.Block("minecraft:redstone_wire")
+	east, okE := withState(b, blockname.Observer, statename.MinecraftFacingDirection, "east")
+	west, okW := withState(b, blockname.Observer, statename.MinecraftFacingDirection, "west")
+	dust, okD := b.Block(blockname.RedstoneWire)
 	if !okE || !okW || !okD {
 		return clockBlocks{}, fmt.Errorf("sim: observer or redstone states missing")
 	}

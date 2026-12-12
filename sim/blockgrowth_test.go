@@ -14,6 +14,11 @@ import (
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+
+	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // growthPlugin hears blocks growing, spreading, fading and getting wet, saplings growing and
@@ -220,19 +225,19 @@ func TestBlockGrowthEvents(t *testing.T) {
 		return h[len(h)-1]
 	}
 	growth := func(b uint32) int32 {
-		g, _ := blocks.States(b)["growth"].(int32)
+		g, _ := blocks.States(b)[statename.Growth].(int32)
 		return g
 	}
 	air := blocks.Air()
 
 	// Bone meal on wheat: refused, then its growth refused (no bone meal used either time), then
 	// both let through.
-	meal, ok := items.ByName("minecraft:bone_meal")
+	meal, ok := items.ByName(itemname.BoneMeal)
 	if !ok {
 		t.Fatal("no bone meal")
 	}
 	on(func(p *player.Player) {
-		p.Inventory().SetItem(0, player.ItemStack{Name: "minecraft:bone_meal", Count: 5})
+		p.Inventory().SetItem(0, player.ItemStack{Name: itemname.BoneMeal, Count: 5})
 	})
 	held := func() uint8 {
 		var n uint8
@@ -251,8 +256,8 @@ func TestBlockGrowthEvents(t *testing.T) {
 		}
 	}
 	wheatAt := feet.Add(cube.Pos{3, 0, 0})
-	wheat0 := state("minecraft:wheat", map[string]any{"growth": int32(0)})
-	set(state("minecraft:farmland", map[string]any{"moisturized_amount": int32(7)}), wheatAt.Side(cube.FaceDown))
+	wheat0 := state(blockname.Wheat, map[string]any{statename.Growth: int32(0)})
+	set(state(blockname.Farmland, map[string]any{statename.MoisturizedAmount: int32(7)}), wheatAt.Side(cube.FaceDown))
 	set(wheat0, wheatAt)
 	gp.set("fertilize", true)
 	useOn(wheatAt)
@@ -268,7 +273,7 @@ func TestBlockGrowthEvents(t *testing.T) {
 	gp.set("grow", true)
 	useOn(wheatAt)
 	eventually(t, "the wheat's growth heard", heardMore("grow", 0))
-	if h := last("grow"); h.pos != wheatAt || h.from != wheatAt || blocks.Name(h.block) != "minecraft:wheat" || growth(h.block) < 2 {
+	if h := last("grow"); h.pos != wheatAt || h.from != wheatAt || blocks.Name(h.block) != blockname.Wheat || growth(h.block) < 2 {
 		t.Errorf("the wheat's growth heard as %+v (growth %d)", h, growth(h.block))
 	}
 	time.Sleep(300 * time.Millisecond)
@@ -285,9 +290,9 @@ func TestBlockGrowthEvents(t *testing.T) {
 
 	// A full-grown cactus grows a block on top: refused, then let through.
 	cactusAt := feet.Add(cube.Pos{-3, 0, 0})
-	cactus15 := state("minecraft:cactus", map[string]any{"age": int32(15)})
-	cactus0 := state("minecraft:cactus", map[string]any{"age": int32(0)})
-	set(block("minecraft:sand"), cactusAt.Side(cube.FaceDown))
+	cactus15 := state(blockname.Cactus, map[string]any{statename.Age: int32(15)})
+	cactus0 := state(blockname.Cactus, map[string]any{statename.Age: int32(0)})
+	set(block(blockname.Sand), cactusAt.Side(cube.FaceDown))
 	set(cactus15, cactusAt)
 	set(air, cactusAt.Side(cube.FaceUp))
 	gp.set("grow", true)
@@ -308,11 +313,11 @@ func TestBlockGrowthEvents(t *testing.T) {
 	}
 
 	// Dry farmland by water gets wet: refused, then let through.
-	farmland := func(m int32) uint32 { return state("minecraft:farmland", map[string]any{"moisturized_amount": m}) }
+	farmland := func(m int32) uint32 { return state(blockname.Farmland, map[string]any{statename.MoisturizedAmount: m}) }
 	wetAt := feet.Add(cube.Pos{0, -1, 3})
 	set(farmland(0), wetAt)
 	set(air, wetAt.Side(cube.FaceUp))
-	set(block("minecraft:water"), wetAt.Add(cube.Pos{1, 0, 0}))
+	set(block(blockname.Water), wetAt.Add(cube.Pos{1, 0, 0}))
 	gp.set("moisture", true)
 	if !tick(wetAt, 1, heardMore("moisture", 0)) {
 		t.Fatal("the farmland's moisture not heard")
@@ -337,7 +342,7 @@ func TestBlockGrowthEvents(t *testing.T) {
 	if !tick(dryAt, 1, heardMore("fade", 0)) {
 		t.Fatal("the farmland's fade not heard")
 	}
-	if h := last("fade"); h.pos != dryAt || h.block != block("minecraft:dirt") {
+	if h := last("fade"); h.pos != dryAt || h.block != block(blockname.Dirt) {
 		t.Errorf("the farmland's fade heard as %+v", h)
 	}
 	if at(dryAt) != farmland(0) {
@@ -345,13 +350,13 @@ func TestBlockGrowthEvents(t *testing.T) {
 	}
 	gp.set("fade", false)
 	tick(dryAt, 1, func() bool { return true })
-	if at(dryAt) != block("minecraft:dirt") {
+	if at(dryAt) != block(blockname.Dirt) {
 		t.Errorf("the farmland is %s", blocks.Name(at(dryAt)))
 	}
 
 	// A grass block in a ring of dirt spreads: refused, the dirt stays; then let through.
 	grassAt := feet.Add(cube.Pos{3, -1, 3})
-	dirt, grass := block("minecraft:dirt"), block("minecraft:grass_block")
+	dirt, grass := block(blockname.Dirt), block(blockname.GrassBlock)
 	var ring []cube.Pos
 	for dx := -1; dx <= 1; dx++ {
 		for dz := -1; dz <= 1; dz++ {
@@ -388,7 +393,7 @@ func TestBlockGrowthEvents(t *testing.T) {
 
 	// A sapling grows: refused, it stays; then let through, made to grow a birch.
 	saplingAt := feet.Add(cube.Pos{-3, 0, -3})
-	sapling := state("minecraft:oak_sapling", map[string]any{"age_bit": uint8(1)})
+	sapling := state(blockname.OakSapling, map[string]any{statename.AgeBit: uint8(1)})
 	set(dirt, saplingAt.Side(cube.FaceDown))
 	set(sapling, saplingAt)
 	gp.set("tree", true)
@@ -406,6 +411,6 @@ func TestBlockGrowthEvents(t *testing.T) {
 	// The world builds what grows trees in the background: until it has, saplings stay.
 	eventually(t, "the sapling grown into a birch", func() bool {
 		tick(saplingAt, 50, heardMore("tree", len(gp.of("tree"))))
-		return blocks.Name(at(saplingAt)) == "minecraft:birch_log"
+		return blocks.Name(at(saplingAt)) == blockname.BirchLog
 	})
 }

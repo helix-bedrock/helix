@@ -13,6 +13,10 @@ import (
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+
+	"github.com/helix-bedrock/helix-data/itemname"
 )
 
 // firePlugin hears blocks catching fire and burning and fire going out, and refuses each kind
@@ -175,16 +179,16 @@ func TestFireEvents(t *testing.T) {
 	heardMore := func(kind string, than int) func() bool {
 		return func() bool { return len(fp.of(kind)) > than }
 	}
-	air, stone, planks, fire := blocks.Air(), block("minecraft:stone"), block("minecraft:oak_planks"), block("minecraft:fire")
-	isFire := func(b uint32) bool { return blocks.Name(b) == "minecraft:fire" }
+	air, stone, planks, fire := blocks.Air(), block(blockname.Stone), block(blockname.OakPlanks), block(blockname.Fire)
+	isFire := func(b uint32) bool { return blocks.Name(b) == blockname.Fire }
 
 	// Flint and steel on the ground: refused, no fire and no wear; then let through.
-	flint, ok := items.ByName("minecraft:flint_and_steel")
+	flint, ok := items.ByName(itemname.FlintAndSteel)
 	if !ok {
 		t.Fatal("no flint and steel")
 	}
 	on(func(p *player.Player) {
-		p.Inventory().SetItem(0, player.ItemStack{Name: "minecraft:flint_and_steel", Count: 1})
+		p.Inventory().SetItem(0, player.ItemStack{Name: itemname.FlintAndSteel, Count: 1})
 	})
 	worn := func() int32 {
 		var d int32
@@ -310,7 +314,7 @@ func TestFireEvents(t *testing.T) {
 	// Lava beside planks sets fire in the air by them: refused, then let through.
 	lava := feet.Add(cube.Pos{0, -1, -3})
 	near := lava.Add(cube.Pos{1, 1, 0})
-	set(block("minecraft:lava"), lava)
+	set(block(blockname.Lava), lava)
 	set(planks, near)
 	set(air, lava.Side(cube.FaceUp), near.Side(cube.FaceUp), near.Side(cube.FaceNorth), near.Side(cube.FaceSouth), near.Side(cube.FaceEast))
 	lit := func() []fireHeard {

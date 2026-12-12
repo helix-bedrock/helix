@@ -15,6 +15,10 @@ import (
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+
+	"github.com/helix-bedrock/helix-data/itemname"
 )
 
 // vehiclePlugin hears boats and minecarts hit and broken, and paintings hung and taken down,
@@ -256,7 +260,7 @@ func TestVehicleAndHangingEvents(t *testing.T) {
 	}
 
 	// A painting hung on a stone wall: refused, nothing hangs and it stays in hand; then hung.
-	stone, ok := blocks.Block("minecraft:stone")
+	stone, ok := blocks.Block(blockname.Stone)
 	if !ok {
 		t.Fatal("no stone")
 	}
@@ -274,9 +278,9 @@ func TestVehicleAndHangingEvents(t *testing.T) {
 		return n
 	}
 	on(func(p *player.Player) {
-		p.Inventory().SetItem(0, player.ItemStack{Name: "minecraft:painting", Count: 1})
+		p.Inventory().SetItem(0, player.ItemStack{Name: itemname.Painting, Count: 1})
 	})
-	paintingItem, ok := items.ByName("minecraft:painting")
+	paintingItem, ok := items.ByName(itemname.Painting)
 	if !ok {
 		t.Fatal("no painting item")
 	}
@@ -310,7 +314,7 @@ func TestVehicleAndHangingEvents(t *testing.T) {
 		t.Errorf("the hanging heard as %+v", h)
 	}
 	time.Sleep(300 * time.Millisecond)
-	if n, it := len(hung()), held(); n != 0 || it != "minecraft:painting" {
+	if n, it := len(hung()), held(); n != 0 || it != itemname.Painting {
 		t.Errorf("refused, %d paintings hang and alpha holds %q", n, it)
 	}
 	// Let through, with the picture changed to another that fits the one block of wall.

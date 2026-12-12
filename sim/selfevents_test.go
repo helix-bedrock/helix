@@ -18,6 +18,12 @@ import (
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+
+	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/helix-data/statename"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // selfPlugin hears and steers what happens to a player itself.
@@ -183,7 +189,7 @@ func TestSelfEvents(t *testing.T) {
 	cakeAt := feet.Add(cube.Pos{-2, 0, 0})
 	on(alpha, func(p *player.Player) {
 		p.SetFood(player.Food{Hunger: 10})
-		cake, ok := blocks.Block("minecraft:cake")
+		cake, ok := blocks.Block(blockname.Cake)
 		if !ok {
 			t.Fatal("no cake")
 		}
@@ -254,7 +260,7 @@ func TestSelfEvents(t *testing.T) {
 	foot := feet.Add(cube.Pos{2, 0, 0})
 	head := foot.Side(cube.FaceSouth)
 	on(alpha, func(p *player.Player) {
-		bed, ok := blocks.Block("minecraft:bed")
+		bed, ok := blocks.Block(blockname.Bed)
 		if !ok {
 			t.Fatal("no bed")
 		}
@@ -354,7 +360,7 @@ func TestSelfEvents(t *testing.T) {
 	// A book: a page written, an edit refused, then signed.
 	const bookSlot = 5
 	on(alpha, func(p *player.Player) {
-		p.Inventory().SetItem(bookSlot, player.ItemStack{Name: "minecraft:writable_book", Count: 1})
+		p.Inventory().SetItem(bookSlot, player.ItemStack{Name: itemname.WritableBook, Count: 1})
 	})
 	edit := func(pk *packet.BookEdit) {
 		t.Helper()
@@ -369,7 +375,7 @@ func TestSelfEvents(t *testing.T) {
 		on(alpha, func(p *player.Player) {
 			b := p.Inventory().Item(bookSlot)
 			name = b.Name
-			if pages, _ := b.Tag["pages"].([]any); len(pages) > 0 {
+			if pages, _ := b.Tag[nbtkey.Pages].([]any); len(pages) > 0 {
 				first, _ := pages[0].(map[string]any)
 				text, _ = first["text"].(string)
 			}
@@ -398,7 +404,7 @@ func TestSelfEvents(t *testing.T) {
 		t.Errorf("page says %q after a refused edit", text)
 	}
 	edit(&packet.BookEdit{ActionType: packet.BookActionSign, Title: "Tales", Author: "alpha"})
-	if _, name := page(); name != "minecraft:written_book" {
+	if _, name := page(); name != itemname.WrittenBook {
 		t.Errorf("signed book is %s", name)
 	}
 	on(alpha, func(p *player.Player) {
@@ -407,8 +413,8 @@ func TestSelfEvents(t *testing.T) {
 		}
 	})
 	books := heard(sp, &sp.books)
-	if len(books) != 3 || books[0].Slot != bookSlot || books[0].Signed || books[0].Was.Name != "minecraft:writable_book" || books[0].Was.Tag["pages"] != nil ||
-		!books[1].Cancelled() || !books[2].Signed || books[2].Book.Name != "minecraft:written_book" {
+	if len(books) != 3 || books[0].Slot != bookSlot || books[0].Signed || books[0].Was.Name != itemname.WritableBook || books[0].Was.Tag[nbtkey.Pages] != nil ||
+		!books[1].Cancelled() || !books[2].Signed || books[2].Book.Name != itemname.WrittenBook {
 		t.Errorf("book edits heard as %+v", books)
 	}
 
@@ -426,7 +432,7 @@ func TestSelfEvents(t *testing.T) {
 		p.SetGameMode(player.GameModeCreative)
 	})
 	sp.refusePortal.Store(true)
-	endPortal, _ := blocks.Block("minecraft:end_portal")
+	endPortal, _ := blocks.Block(blockname.EndPortal)
 	on(alpha, func(p *player.Player) { p.Entity().Region().SetBlock(feet, 0, endPortal) })
 	eventually(t, "the end portal's event", func() bool { return len(heard(sp, &sp.portals)) > 0 })
 	on(alpha, func(p *player.Player) { p.Entity().Region().SetBlock(feet, 0, blocks.Air()) })
@@ -441,7 +447,7 @@ func TestSelfEvents(t *testing.T) {
 	})
 	time.Sleep(time.Second) // the portal's cooldown
 	n := len(heard(sp, &sp.portals))
-	portal, _ := blocks.Block("minecraft:portal")
+	portal, _ := blocks.Block(blockname.Portal)
 	on(alpha, func(p *player.Player) {
 		r := p.Entity().Region()
 		r.SetBlock(feet, 0, portal)
@@ -460,7 +466,7 @@ func TestSelfEvents(t *testing.T) {
 	alpha.MoveTo(there)
 	// The feet come back a hair under the block's top (eyes less eye height in float32).
 	anchorAt := world.BlockAt(there.Add(mgl32.Vec3{0, 0.5, 0})).Add(cube.Pos{0, -1, 0})
-	charged, ok := blocks.StateID("minecraft:respawn_anchor", map[string]any{"respawn_anchor_charge": int32(1)})
+	charged, ok := blocks.StateID(blockname.RespawnAnchor, map[string]any{statename.RespawnAnchorCharge: int32(1)})
 	if !ok {
 		t.Fatal("no charged anchor")
 	}

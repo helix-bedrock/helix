@@ -11,6 +11,10 @@ import (
 	"github.com/helix-bedrock/helix/player"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
+
+	"github.com/helix-bedrock/helix-data/entityname"
+
+	"github.com/helix-bedrock/helix-data/itemname"
 )
 
 // ridePlugin hears players getting on vehicles and leashing mobs, refusing each kind while
@@ -235,7 +239,7 @@ func TestMountAndLeashEvents(t *testing.T) {
 		t.Helper()
 		on(func(*player.Player) { m.Teleport(stood.Add(mgl32.Vec3{1.5, 0, 0})) })
 	}
-	horse := spawn("minecraft:horse")
+	horse := spawn(entityname.Horse)
 	rides := func() bool {
 		for _, pk := range alpha.Received(packet.IDSetActorLink) {
 			l := pk.(*packet.SetActorLink).EntityLink
@@ -266,9 +270,9 @@ func TestMountAndLeashEvents(t *testing.T) {
 
 	// A cow tied with a lead: refused, the lead stays in hand and the cow free; then tied, and
 	// the lead's taking off refused, then let through.
-	cow := spawn("minecraft:cow")
+	cow := spawn(entityname.Cow)
 	slots := len(alpha.Received(packet.IDInventorySlot))
-	on(func(p *player.Player) { p.Inventory().SetItem(0, player.ItemStack{Name: "minecraft:lead", Count: 1}) })
+	on(func(p *player.Player) { p.Inventory().SetItem(0, player.ItemStack{Name: itemname.Lead, Count: 1}) })
 	eventually(t, "the lead shown", func() bool { return len(alpha.Received(packet.IDInventorySlot)) > slots })
 	slots = len(alpha.Received(packet.IDInventorySlot))
 	rp.set("leash", true)
@@ -279,7 +283,7 @@ func TestMountAndLeashEvents(t *testing.T) {
 		t.Errorf("the leash heard as %+v", h)
 	}
 	time.Sleep(300 * time.Millisecond)
-	if it := held(); it.Name != "minecraft:lead" || it.Count != 1 {
+	if it := held(); it.Name != itemname.Lead || it.Count != 1 {
 		t.Errorf("refused, alpha holds %+v", it)
 	}
 	if len(alpha.Received(packet.IDInventorySlot)) == slots {

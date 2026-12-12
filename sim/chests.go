@@ -10,6 +10,10 @@ import (
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+
+	"github.com/helix-bedrock/helix-data/itemname"
 )
 
 const (
@@ -63,13 +67,13 @@ func startChests(ctx context.Context, w *World, n int) error {
 // chestStates looks the machine's states and item up.
 func chestStates(w *World) (chestMachine, error) {
 	b := w.Server.Registry().Blocks
-	piston, okP := withState(b, "minecraft:sticky_piston", "facing_direction", pistonEast)
-	chest, okC := b.Block("minecraft:chest")
-	power, okR := b.Block("minecraft:redstone_block")
+	piston, okP := withState(b, blockname.StickyPiston, "facing_direction", pistonEast)
+	chest, okC := b.Block(blockname.Chest)
+	power, okR := b.Block(blockname.RedstoneBlock)
 	if !okP || !okC || !okR {
 		return chestMachine{}, fmt.Errorf("sim: piston, chest or redstone block states missing")
 	}
-	it, err := w.Item("minecraft:paper", 1)
+	it, err := w.Item(itemname.Paper, 1)
 	if err != nil {
 		return chestMachine{}, err
 	}

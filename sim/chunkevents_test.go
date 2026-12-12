@@ -14,6 +14,8 @@ import (
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
+
+	"github.com/helix-bedrock/helix-data/blockname"
 )
 
 // chunkPlugin hears chunks load and unload, and sets a block in one as it unloads.
@@ -139,7 +141,7 @@ func TestChunkEvents(t *testing.T) {
 	}
 
 	// Home again, the far chunk unloads, and the plugin sets a gold block in it as it does.
-	gold, ok := blocks.Block("minecraft:gold_block")
+	gold, ok := blocks.Block(blockname.GoldBlock)
 	if !ok {
 		t.Fatal("no gold block")
 	}

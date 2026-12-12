@@ -10,6 +10,7 @@ import (
 	"github.com/helix-bedrock/protocol/nbt"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // Villages are saved as BDS 1.26.60 saves them: five level keys per village,
@@ -182,7 +183,7 @@ func poiTag(v *Village) map[string]any {
 func poiInstanceTag(p *POI) map[string]any {
 	return map[string]any{
 		"X": int32(p.Pos[0]), "Y": int32(p.Pos[1]), "Z": int32(p.Pos[2]), //nolint:gosec // world positions fit
-		"Name": p.Def.Name, "InitEvent": p.Def.InitEvent, "Type": int32(p.Def.Kind),
+		nbtkey.Name: p.Def.Name, "InitEvent": p.Def.InitEvent, "Type": int32(p.Def.Kind),
 		"UseAABB": boolByte(p.Def.UseBox), "Radius": p.Def.Radius,
 		"OwnerCount": int64(len(p.owners)), "Capacity": int64(p.Def.Capacity), "Weight": int64(p.Def.Weight),
 		"SoundEvent": p.Def.Sound, "Skip": uint8(0),
@@ -346,7 +347,7 @@ func (m *Manager) restoreClaims(v *Village, id behavior.ID, raw any) {
 // savedDef is the table's POI with a saved POI's name and type, else one made from what
 // was saved.
 func (m *Manager) savedDef(t map[string]any) *Def {
-	name, _ := t["Name"].(string)
+	name, _ := t[nbtkey.Name].(string)
 	kind := Kind(tagInt(t["Type"]))
 	if kind < 0 || int(kind) >= kinds {
 		return nil
