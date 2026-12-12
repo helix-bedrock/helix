@@ -14,6 +14,8 @@ import (
 	"github.com/helix-bedrock/world/chunk"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
+
+	"github.com/helix-bedrock/helix-data/blockname"
 )
 
 func vanillaRegistry(t testing.TB) *registry.Registry {
@@ -160,7 +162,7 @@ func TestViewerAndSave(t *testing.T) {
 		t.Errorf("height map type above the ground %d, want TooLow", e.HeightMapType)
 	}
 
-	stone, _ := reg.Blocks.Block("minecraft:stone")
+	stone, _ := reg.Blocks.Block(blockname.Stone)
 	runAt(t, d, mcdb.ChunkPos{0, 0}, func(r *Region) {
 		if !r.SetBlock(cube.Pos{1, 100, 1}, 0, stone) {
 			t.Error("chunk at the centre not loaded")
@@ -189,7 +191,7 @@ func TestViewerAndSave(t *testing.T) {
 	if got := col.Chunk.Block(1, 100, 1, 0); got != stone {
 		t.Fatalf("saved block %s, want stone", reg.Blocks.Name(got))
 	}
-	grass, _ := reg.Blocks.Block("minecraft:grass_block")
+	grass, _ := reg.Blocks.Block(blockname.GrassBlock)
 	if got := col.Chunk.Block(0, -61, 0, 0); got != grass {
 		t.Fatalf("block at -61 is %s, want grass", reg.Blocks.Name(got))
 	}
@@ -240,7 +242,7 @@ func TestRegions(t *testing.T) {
 	b.Move(mcdb.ChunkPos{1000, 0}, 2)
 	waitFor(t, "a split", count(2))
 
-	stone, _ := reg.Blocks.Block("minecraft:stone")
+	stone, _ := reg.Blocks.Block(blockname.Stone)
 	runAt(t, d, mcdb.ChunkPos{-500, 0}, func(r *Region) {
 		if !r.SetBlock(cube.Pos{-500 * 16, 0, 0}, 0, stone) {
 			t.Error("RunAt ran before its chunk was loaded")

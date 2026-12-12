@@ -3,6 +3,7 @@ package registry
 import (
 	"strings"
 
+	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/direction"
 )
 
@@ -19,12 +20,12 @@ const fenceHeight = 1.5
 // The value order BDS uses for its string block states: the index BDS's
 // shape code reads for each value.
 var (
-	cornerOrder = []string{"none", "inner_left", "inner_right", "outer_left", "outer_right"}
-	axisOrder   = []string{"y", "x", "z"}
-	faceOrder   = []string{"down", "up", "north", "south", "west", "east"}
-	attachOrder = []string{"standing", "hanging", "side", "multiple"}
-	dripOrder   = []string{"tip", "frustum", "middle", "base", "merge"}
-	tiltOrder   = []string{"none", "unstable", "partial_tilt", "full_tilt"}
+	cornerOrder = []string{statename.ValueNone, statename.ValueInnerLeft, statename.ValueInnerRight, statename.ValueOuterLeft, statename.ValueOuterRight}
+	axisOrder   = []string{statename.ValueY, statename.ValueX, statename.ValueZ}
+	faceOrder   = []string{statename.ValueDown, statename.ValueUp, statename.ValueNorth, statename.ValueSouth, statename.ValueWest, statename.ValueEast}
+	attachOrder = []string{statename.ValueStanding, statename.ValueHanging, statename.ValueSide, statename.ValueMultiple}
+	dripOrder   = []string{statename.ValueTip, statename.ValueFrustum, statename.ValueMiddle, statename.ValueBase, statename.ValueMerge}
+	tiltOrder   = []string{statename.ValueNone, statename.ValueUnstable, statename.ValuePartialTilt, statename.ValueFullTilt}
 )
 
 // The stair corners by index.
@@ -94,7 +95,7 @@ func slabShape(name string, s map[string]any) []Box {
 	if strings.HasSuffix(name, "double_slab") {
 		return []Box{{0, 0, 0, 1, 1, 1}}
 	}
-	if v, _ := s["minecraft:vertical_half"].(string); v == "top" {
+	if v, _ := s[statename.VerticalHalf].(string); v == "top" {
 		return []Box{{0, 0.5, 0, 1, 1, 1}}
 	}
 	return []Box{{0, 0, 0, 1, 0.5, 1}}
@@ -103,9 +104,9 @@ func slabShape(name string, s map[string]any) []Box {
 // stairsShape is BDS's three stair boxes: the half slab, the step and, for
 // inner corners, the extra quarter, in that order.
 func stairsShape(_ string, s map[string]any) []Box {
-	up := num(s, "upside_down_bit") != 0
-	dir := num(s, "weirdo_direction")
-	corner := enum(s, "minecraft:corner", cornerOrder)
+	up := num(s, statename.UpsideDownBit) != 0
+	dir := num(s, statename.WeirdoDirection)
+	corner := enum(s, statename.Corner, cornerOrder)
 	// The slab half and the step's height.
 	slab := Box{0, 0, 0, 1, 0.5, 1}
 	var y0, y1 float32 = 0.5, 1
@@ -163,10 +164,10 @@ func stairsShape(_ string, s map[string]any) []Box {
 // a wall without a post running straight north-south or east-west is
 // thinner.
 func wallShape(_ string, s map[string]any) []Box {
-	n := s["wall_connection_type_north"] != "none"
-	e := s["wall_connection_type_east"] != "none"
-	so := s["wall_connection_type_south"] != "none"
-	w := s["wall_connection_type_west"] != "none"
+	n := s[statename.WallConnectionTypeNorth] != statename.ValueNone
+	e := s[statename.WallConnectionTypeEast] != statename.ValueNone
+	so := s[statename.WallConnectionTypeSouth] != statename.ValueNone
+	w := s[statename.WallConnectionTypeWest] != statename.ValueNone
 	b := Box{0.25, 0, 0.25, 0.75, fenceHeight, 0.75}
 	if n {
 		b[2] = 0
@@ -180,7 +181,7 @@ func wallShape(_ string, s map[string]any) []Box {
 	if w {
 		b[0] = 0
 	}
-	if num(s, "wall_post_bit") == 0 {
+	if num(s, statename.WallPostBit) == 0 {
 		switch {
 		case n && so && !e && !w:
 			b[0], b[3] = 0.3125, 0.6875
@@ -195,16 +196,16 @@ func wallShape(_ string, s map[string]any) []Box {
 // side.
 func paneShape(_ string, s map[string]any) []Box {
 	b := Box{0.4375, 0, 0.4375, 0.5625, 1, 0.5625}
-	if num(s, "minecraft:connection_north") != 0 {
+	if num(s, statename.ConnectionNorth) != 0 {
 		b[2] = 0
 	}
-	if num(s, "minecraft:connection_east") != 0 {
+	if num(s, statename.ConnectionEast) != 0 {
 		b[3] = 1
 	}
-	if num(s, "minecraft:connection_south") != 0 {
+	if num(s, statename.ConnectionSouth) != 0 {
 		b[5] = 1
 	}
-	if num(s, "minecraft:connection_west") != 0 {
+	if num(s, statename.ConnectionWest) != 0 {
 		b[0] = 0
 	}
 	return []Box{b}
@@ -213,10 +214,10 @@ func paneShape(_ string, s map[string]any) []Box {
 // fenceShape is the north-south arm, then the east-west arm, each when it
 // connects, or the post alone; all 1.5 high.
 func fenceShape(_ string, s map[string]any) []Box {
-	n := num(s, "minecraft:connection_north") != 0
-	e := num(s, "minecraft:connection_east") != 0
-	so := num(s, "minecraft:connection_south") != 0
-	w := num(s, "minecraft:connection_west") != 0
+	n := num(s, statename.ConnectionNorth) != 0
+	e := num(s, statename.ConnectionEast) != 0
+	so := num(s, statename.ConnectionSouth) != 0
+	w := num(s, statename.ConnectionWest) != 0
 	var boxes []Box
 	if n || so {
 		b := Box{0.375, 0, 0.375, 0.625, fenceHeight, 0.625}
@@ -246,7 +247,7 @@ func fenceShape(_ string, s map[string]any) []Box {
 
 // fenceGateShape: nothing when open, else a bar across the gate's facing.
 func fenceGateShape(_ string, s map[string]any) []Box {
-	if num(s, "open_bit") != 0 {
+	if num(s, statename.OpenBit) != 0 {
 		return nil
 	}
 	if d := cardinalOf(s); d == 0 || d == 2 {
@@ -292,8 +293,8 @@ func DoorBoxes(lower, upper map[string]any) []Box {
 
 func doorPanel(lower, upper map[string]any) int {
 	dir := cardinalOf(lower)
-	hinge := num(upper, "door_hinge_bit")
-	if num(lower, "open_bit") == 0 {
+	hinge := num(upper, statename.DoorHingeBit)
+	if num(lower, statename.OpenBit) == 0 {
 		return (dir + 3) % 4
 	}
 	if dir >= 2 {

@@ -18,15 +18,17 @@ import (
 
 	"github.com/helix-bedrock/helix-data/data"
 	"github.com/helix-bedrock/protocol/packet"
+
+	"github.com/helix-bedrock/helix-data/blockname"
 )
 
 // Names of blocks the registry needs. Neither can be deleted.
 const (
 	// Air is the block of every empty position.
-	Air = "minecraft:air"
+	Air = blockname.Air
 	// Unknown replaces deleted blocks and saved states the registry does
 	// not know, as BDS does.
-	Unknown = "minecraft:unknown"
+	Unknown = blockname.Unknown
 )
 
 // Properties are the numbers BDS keeps for one block state.

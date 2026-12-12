@@ -8,6 +8,8 @@ import (
 
 	"github.com/helix-bedrock/protocol/nbt"
 	"github.com/helix-bedrock/protocol/packet"
+
+	"github.com/helix-bedrock/helix-data/entityname"
 )
 
 // EntityType is an entity type: what the client learns at join, and its
@@ -79,7 +81,7 @@ func (s *Setup) DeleteEntityType(name string) error {
 }
 
 // Player is the player's entity type.
-const Player = "minecraft:player"
+const Player = entityname.Player
 
 // EntityTypes is the frozen entity type table. Its methods are safe for
 // use by many goroutines at once.

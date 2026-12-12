@@ -11,6 +11,13 @@ import (
 	"github.com/helix-bedrock/helix-data/data"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+
+	"github.com/helix-bedrock/helix-data/entityname"
+
+	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/helix-data/statename"
 )
 
 func vanilla(t *testing.T) *Setup {
@@ -36,7 +43,7 @@ func TestVanilla(t *testing.T) {
 	if b.Name(b.Air()) != Air || b.Name(b.Unknown()) != Unknown {
 		t.Fatal("air or unknown has the wrong ID")
 	}
-	stone, _ := b.Block("minecraft:stone")
+	stone, _ := b.Block(blockname.Stone)
 	if p := b.Properties(stone); p.LightDampening != 15 || p.DestroyTime != 1.5 {
 		t.Fatalf("stone: %+v", p)
 	}
@@ -61,10 +68,10 @@ func TestDeleteAndReplace(t *testing.T) {
 		t.Fatal("air was deleted")
 	}
 	plugin := s.As("plugin")
-	if err := plugin.DeleteBlock("minecraft:diamond_ore", "minecraft:stone"); err != nil {
+	if err := plugin.DeleteBlock(blockname.DiamondOre, blockname.Stone); err != nil {
 		t.Fatal(err)
 	}
-	if err := plugin.DeleteBlock("minecraft:emerald_ore", ""); err != nil {
+	if err := plugin.DeleteBlock(blockname.EmeraldOre, ""); err != nil {
 		t.Fatal(err)
 	}
 	if err := plugin.RegisterBlock(BlockType{Name: "plugin:glow", States: []BlockState{{Properties: Properties{LightEmission: 15}}}}); err != nil {
@@ -78,11 +85,11 @@ func TestDeleteAndReplace(t *testing.T) {
 	if !errors.Is(s.RegisterBlock(BlockType{}), ErrFrozen) {
 		t.Fatal("register after freeze")
 	}
-	stone, _ := b.Block("minecraft:stone")
-	if id, _ := b.StateToRuntimeID("minecraft:diamond_ore", map[string]any{}); id != stone {
+	stone, _ := b.Block(blockname.Stone)
+	if id, _ := b.StateToRuntimeID(blockname.DiamondOre, map[string]any{}); id != stone {
 		t.Fatalf("deleted diamond ore loads as %s", b.Name(id))
 	}
-	if id, _ := b.StateToRuntimeID("minecraft:emerald_ore", map[string]any{}); id != b.Unknown() {
+	if id, _ := b.StateToRuntimeID(blockname.EmeraldOre, map[string]any{}); id != b.Unknown() {
 		t.Fatalf("deleted emerald ore loads as %s", b.Name(id))
 	}
 	glow, ok := b.Block("plugin:glow")
@@ -99,7 +106,7 @@ func TestUpdateProperties(t *testing.T) {
 		t.Fatal(err)
 	}
 	b := r.Blocks
-	stone, _ := b.Block("minecraft:stone")
+	stone, _ := b.Block(blockname.Stone)
 	before := b.PropertyTable()
 	b.UpdateProperties(func(table []Properties) { table[stone].Friction = 0.98 })
 	if b.Properties(stone).Friction != 0.98 || before[stone].Friction == 0.98 {
@@ -136,7 +143,7 @@ func TestItems(t *testing.T) {
 	if err := s.As("plugin").RegisterItem(ItemType{Name: "plugin:wand", MaxStack: 1}); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.DeleteItem("minecraft:stick"); err != nil {
+	if err := s.DeleteItem(itemname.Stick); err != nil {
 		t.Fatal(err)
 	}
 	r, err := s.Freeze()
@@ -147,10 +154,10 @@ func TestItems(t *testing.T) {
 	if it.Count() != 2109 {
 		t.Fatalf("%d items, want 2109 (BDS 1.26.70's 2,109 less stick plus wand)", it.Count())
 	}
-	if _, ok := it.ByName("minecraft:stick"); ok {
+	if _, ok := it.ByName(itemname.Stick); ok {
 		t.Fatal("deleted stick still registered")
 	}
-	boat, ok := it.ByName("minecraft:acacia_boat")
+	boat, ok := it.ByName(itemname.AcaciaBoat)
 	if !ok || boat.MaxStack != 1 {
 		t.Fatalf("acacia boat: %+v", boat)
 	}
@@ -230,7 +237,7 @@ func TestBiomesAndEntities(t *testing.T) {
 	if !ok || ghost.RuntimeID <= 0 {
 		t.Fatalf("custom entity runtime ID %d", ghost.RuntimeID)
 	}
-	if zombie, _ := r.EntityTypes.ByName("minecraft:zombie"); len(zombie.Definition) == 0 {
+	if zombie, _ := r.EntityTypes.ByName(entityname.Zombie); len(zombie.Definition) == 0 {
 		t.Fatal("zombie has no definition")
 	}
 }
@@ -285,8 +292,8 @@ func TestCollision(t *testing.T) {
 		t.Fatal(err)
 	}
 	b := r.Blocks
-	stone, _ := b.Block("minecraft:stone")
-	stairs, _ := b.Block("minecraft:oak_stairs")
+	stone, _ := b.Block(blockname.Stone)
+	stairs, _ := b.Block(blockname.OakStairs)
 	if p := b.Properties(stone); len(p.Collision) != 1 || p.Collision[0] != (Box{0, 0, 0, 1, 1, 1}) || p.CollisionComputed {
 		t.Fatalf("stone: %+v", p)
 	}
@@ -296,7 +303,7 @@ func TestCollision(t *testing.T) {
 	if p := b.Properties(stairs); p.CollisionComputed || len(p.Collision) != 2 {
 		t.Fatalf("stairs: %+v", p)
 	}
-	door, _ := b.Block("minecraft:wooden_door")
+	door, _ := b.Block(blockname.WoodenDoor)
 	if !b.Properties(door).CollisionComputed {
 		t.Fatal("door not marked computed")
 	}
@@ -304,16 +311,16 @@ func TestCollision(t *testing.T) {
 
 // TestShapeRules checks a few rules against BDS.
 func TestShapeRules(t *testing.T) {
-	st := stairsShape("", map[string]any{"upside_down_bit": uint8(0), "weirdo_direction": int32(0), "minecraft:corner": "inner_left"})
+	st := stairsShape("", map[string]any{statename.UpsideDownBit: uint8(0), statename.WeirdoDirection: int32(0), statename.Corner: statename.ValueInnerLeft})
 	want := []Box{{0, 0, 0, 1, 0.5, 1}, {0.5, 0.5, 0, 1, 1, 1}, {0, 0.5, 0, 0.5, 1, 0.5}}
 	if len(st) != 3 || st[0] != want[0] || st[1] != want[1] || st[2] != want[2] {
 		t.Fatalf("stairs: %v", st)
 	}
-	lower := map[string]any{"minecraft:cardinal_direction": "south", "open_bit": uint8(0)}
-	if d := Door(lower, map[string]any{"door_hinge_bit": uint8(0)}); d != (Box{0, 0, 0, 0.1825, 1, 1}) {
+	lower := map[string]any{statename.CardinalDirection: statename.ValueSouth, statename.OpenBit: uint8(0)}
+	if d := Door(lower, map[string]any{statename.DoorHingeBit: uint8(0)}); d != (Box{0, 0, 0, 0.1825, 1, 1}) {
 		t.Fatalf("door: %v", d)
 	}
-	if f := fenceShape("", map[string]any{"minecraft:connection_north": uint8(1)}); len(f) != 1 || f[0] != (Box{0.375, 0, 0, 0.625, 1.5, 0.625}) {
+	if f := fenceShape("", map[string]any{statename.ConnectionNorth: uint8(1)}); len(f) != 1 || f[0] != (Box{0.375, 0, 0, 0.625, 1.5, 0.625}) {
 		t.Fatalf("fence: %v", f)
 	}
 }
@@ -333,9 +340,9 @@ func TestCollisionComputed(t *testing.T) {
 	}
 	for n := range left {
 		door := strings.HasSuffix(n, "door") && !strings.HasSuffix(n, "trapdoor")
-		if !door && !strings.Contains(n, "shulker_box") && n != "minecraft:powder_snow" &&
-			n != "minecraft:end_gateway" && n != "minecraft:scaffolding" && !strings.Contains(n, "piston_arm") &&
-			n != "minecraft:moving_block" {
+		if !door && !strings.Contains(n, "shulker_box") && n != blockname.PowderSnow &&
+			n != blockname.EndGateway && n != blockname.Scaffolding && !strings.Contains(n, "piston_arm") &&
+			n != blockname.MovingBlock {
 			t.Errorf("%s left to compute", n)
 		}
 	}
@@ -393,13 +400,13 @@ func TestEditedRecipesEncode(t *testing.T) {
 		return s.Set(Recipe{
 			ID: "test:shaped", Shaped: true, Width: 2, Height: 1, Mirrored: true,
 			Input:  []crafting.Ingredient{crafting.Tagged("minecraft:planks"), {}},
-			Output: []RecipeItem{{Name: "minecraft:oak_planks", Count: 2}},
+			Output: []RecipeItem{{Name: blockname.OakPlanks, Count: 2}},
 		})
 	}); err != nil {
 		t.Fatal(err)
 	}
 	if err := r.EditSmithing(func(s *Smithing) error {
-		return s.Set(SmithingRecipe{ID: "test:smith", Base: crafting.AnyVariant("minecraft:stick"), Addition: crafting.AnyVariant("minecraft:apple"), Result: "minecraft:diamond"})
+		return s.Set(SmithingRecipe{ID: "test:smith", Base: crafting.AnyVariant(itemname.Stick), Addition: crafting.AnyVariant(itemname.Apple), Result: itemname.Diamond})
 	}); err != nil {
 		t.Fatal(err)
 	}

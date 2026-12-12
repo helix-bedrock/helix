@@ -5,6 +5,8 @@ import (
 
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
+
+	"github.com/helix-bedrock/helix-data/blockname"
 )
 
 // Border blocks wall off their whole column, as BDS 1.26.60 keeps it: each chunk has a map
@@ -19,8 +21,6 @@ import (
 const (
 	// borderTag is the chunk tag of the border map.
 	borderTag byte = 0x38
-	// borderBlockName is the block that walls its column off.
-	borderBlockName = "minecraft:border_block"
 	// columns is how many columns a chunk has.
 	columns = 256
 )
@@ -29,8 +29,8 @@ const (
 // the chunk to go to its viewers again when the map changed.
 func (r *Region) borderChanged(c *Chunk, pos cube.Pos, old, block uint32) {
 	blocks := r.d.conf.Blocks
-	placed := blocks.Name(block) == borderBlockName
-	if !placed && blocks.Name(old) != borderBlockName {
+	placed := blocks.Name(block) == blockname.BorderBlock
+	if !placed && blocks.Name(old) != blockname.BorderBlock {
 		return
 	}
 	col := byte(pos[2]&15)<<4 | byte(pos[0]&15) //nolint:gosec // masked
@@ -63,7 +63,7 @@ func (r *Region) columnHasBorder(pos cube.Pos) bool {
 	blocks := r.d.conf.Blocks
 	rng := r.d.Range()
 	for y := rng[0]; y <= rng[1]; y++ {
-		if b, ok := r.Block(cube.Pos{pos[0], y, pos[2]}, 0); ok && blocks.Name(b) == borderBlockName {
+		if b, ok := r.Block(cube.Pos{pos[0], y, pos[2]}, 0); ok && blocks.Name(b) == blockname.BorderBlock {
 			return true
 		}
 	}

@@ -9,6 +9,8 @@ import (
 	"github.com/helix-bedrock/world/chunk"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
+
+	"github.com/helix-bedrock/helix-data/blockname"
 )
 
 // testTicker records the ticks it is given; every block but air takes
@@ -86,8 +88,8 @@ func TestBlockTicks(t *testing.T) {
 	case <-time.After(time.Minute):
 		t.Fatal("zone never loaded")
 	}
-	stone, _ := reg.Blocks.Block("minecraft:stone")
-	dirt, _ := reg.Blocks.Block("minecraft:dirt")
+	stone, _ := reg.Blocks.Block(blockname.Stone)
+	dirt, _ := reg.Blocks.Block(blockname.Dirt)
 	a, b := cube.Pos{1, -55, 1}, cube.Pos{2, -55, 2}
 	runAt(t, d, mcdb.ChunkPos{}, func(r *Region) {
 		r.SetBlock(a, 0, stone)

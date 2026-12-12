@@ -8,6 +8,8 @@ import (
 
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
+
+	"github.com/helix-bedrock/helix-data/blockname"
 )
 
 // hookLog keeps what the chunk hooks heard, in order.
@@ -36,7 +38,7 @@ func TestChunkHooks(t *testing.T) {
 	d, db := openDim(t, reg, t.TempDir())
 	defer func() { _ = db.Close() }()
 	defer func() { _ = d.Close() }()
-	stone, _ := reg.Blocks.Block("minecraft:stone")
+	stone, _ := reg.Blocks.Block(blockname.Stone)
 	pos := mcdb.ChunkPos{20, 20}
 	corner := cube.Pos{320, -55, 320}
 	var log hookLog

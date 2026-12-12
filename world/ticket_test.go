@@ -7,6 +7,8 @@ import (
 
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
+
+	"github.com/helix-bedrock/helix-data/blockname"
 )
 
 func TestAreas(t *testing.T) {
@@ -37,7 +39,7 @@ func TestTickets(t *testing.T) {
 	frozen := d.KeepLoaded(Box(160, 160, 191, 191), false)
 	waitFor(t, "the tickets' chunks", func() bool { return loadedChunks(d) == 8 })
 
-	stone, _ := reg.Blocks.Block("minecraft:stone")
+	stone, _ := reg.Blocks.Block(blockname.Stone)
 	// Both in the middle of their ticket, so the chunks within 8 blocks
 	// are loaded.
 	a, b := cube.Pos{16, -55, 16}, cube.Pos{176, -55, 176}

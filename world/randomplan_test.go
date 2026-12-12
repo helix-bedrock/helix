@@ -8,6 +8,8 @@ import (
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
+
+	"github.com/helix-bedrock/helix-data/blockname"
 )
 
 // TestPlannedRandomTicksMatch checks that random ticks planned on several goroutines run the
@@ -27,7 +29,7 @@ func TestPlannedRandomTicksMatch(t *testing.T) {
 	case <-time.After(time.Minute):
 		t.Fatal("zone never loaded")
 	}
-	stone, _ := reg.Blocks.Block("minecraft:stone")
+	stone, _ := reg.Blocks.Block(blockname.Stone)
 	runAt(t, d, mcdb.ChunkPos{}, func(r *Region) {
 		// Taller chunks draw more positions, so the generator's jumps differ per chunk.
 		r.SetBlock(cube.Pos{3, 40, 3}, 0, stone)

@@ -13,6 +13,7 @@ import (
 	"github.com/helix-bedrock/world/chunk"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // BlockEntity is what a block keeps beyond its state, such as a chest's items
@@ -181,7 +182,7 @@ func (d *Dimension) BlockEntityMaker() BlockEntities {
 }
 
 // networkHidden are the saved fields the client never needs.
-var networkHidden = [...]string{"Items", "Findable", "LootTable", "LootTableSeed"}
+var networkHidden = [...]string{nbtkey.Items, nbtkey.Findable, nbtkey.LootTable, nbtkey.LootTableSeed}
 
 // SavedNetworkData is the client's view of a saved compound: it without what the client
 // never needs.

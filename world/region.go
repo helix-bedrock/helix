@@ -8,6 +8,7 @@ import (
 
 	"github.com/helix-bedrock/protocol/packet"
 
+	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/direction"
 	"github.com/helix-bedrock/helix/registry"
 	"github.com/helix-bedrock/world/chunk"
@@ -279,7 +280,7 @@ func (r *Region) holdsLiquid(block, liquid uint32) bool {
 	if !blocks.Properties(block).CanContainLiquid || blocks.Properties(liquid).Material != registry.MaterialWater {
 		return false
 	}
-	depth, _ := blocks.States(liquid)["liquid_depth"].(int32)
+	depth, _ := blocks.States(liquid)[statename.LiquidDepth].(int32)
 	return depth == 0
 }
 
