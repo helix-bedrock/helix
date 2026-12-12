@@ -10,10 +10,8 @@ import (
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/redstone"
 	"github.com/helix-bedrock/world/cube"
+	"github.com/helix-bedrock/world/nbtkey"
 )
-
-// BDS's name for a daylight sensor's block entity.
-const daylightEntityID = "DaylightDetector"
 
 // daylightInterval is how often in clock ticks a sensor reads the sky.
 const daylightInterval = 20
@@ -46,10 +44,10 @@ func (t *Ticker) ensureDaylight(r *world.Region, pos cube.Pos) {
 func (e *daylightEntity) SaveData(pos cube.Pos) map[string]any {
 	m := maps.Clone(e.saved)
 	if m == nil {
-		m = map[string]any{"isMovable": uint8(1)}
+		m = map[string]any{nbtkey.IsMovable: uint8(1)}
 	}
-	m["id"] = daylightEntityID
-	m["x"], m["y"], m["z"] = int32(pos[0]), int32(pos[1]), int32(pos[2]) //nolint:gosec // block coordinates fit int32
+	m[nbtkey.ID] = nbtkey.BlockEntityDaylightDetector
+	m[nbtkey.X], m[nbtkey.Y], m[nbtkey.Z] = int32(pos[0]), int32(pos[1]), int32(pos[2]) //nolint:gosec // block coordinates fit int32
 	return m
 }
 

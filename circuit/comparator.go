@@ -11,6 +11,7 @@ import (
 
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/statename"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // How wire connects to a block, from BDS's shouldConnectToRedstone.
@@ -317,15 +318,15 @@ func (t *Ticker) containerSignal(r *world.Region, pos cube.Pos, block uint32) in
 	if s, ok := be.(SignalEntity); ok {
 		return s.ComparatorSignal(r, pos)
 	}
-	list, _ := be.SaveData(pos)["Items"].([]any)
+	list, _ := be.SaveData(pos)[nbtkey.Items].([]any)
 	var sum ContainerSum
 	for _, v := range list {
 		item, ok := v.(map[string]any)
 		if !ok {
 			continue
 		}
-		name, _ := item["Name"].(string)
-		count, _ := item["Count"].(uint8)
+		name, _ := item[nbtkey.Name].(string)
+		count, _ := item[nbtkey.Count].(uint8)
 		maxStack := 0
 		if it, ok := t.items.ByName(name); ok {
 			maxStack = int(it.MaxStack)
@@ -376,8 +377,7 @@ func (t *Ticker) ensureComparator(r *world.Region, pos cube.Pos) *comparatorEnti
 
 // BDS's names for a comparator's block entity.
 const (
-	comparatorEntityID = "Comparator"
-	outputSignalTag    = "OutputSignal"
+	outputSignalTag = "OutputSignal"
 )
 
 // comparatorEntity is a comparator's block entity: it keeps the output and feeds
@@ -392,10 +392,10 @@ type comparatorEntity struct {
 func (e *comparatorEntity) SaveData(pos cube.Pos) map[string]any {
 	m := maps.Clone(e.saved)
 	if m == nil {
-		m = map[string]any{"isMovable": uint8(1)}
+		m = map[string]any{nbtkey.IsMovable: uint8(1)}
 	}
-	m["id"] = comparatorEntityID
-	m["x"], m["y"], m["z"] = int32(pos[0]), int32(pos[1]), int32(pos[2]) //nolint:gosec // block coordinates fit int32
+	m[nbtkey.ID] = nbtkey.BlockEntityComparator
+	m[nbtkey.X], m[nbtkey.Y], m[nbtkey.Z] = int32(pos[0]), int32(pos[1]), int32(pos[2]) //nolint:gosec // block coordinates fit int32
 	m[outputSignalTag] = e.signal
 	return m
 }
@@ -470,19 +470,19 @@ func (e comparatorEntities) New(block uint32) world.BlockEntity {
 
 // Load brings back a comparator's block entity, or asks next.
 func (e comparatorEntities) Load(pos cube.Pos, saved map[string]any) (world.BlockEntity, bool) {
-	switch id, _ := saved["id"].(string); id {
-	case pistonEntityID:
+	switch id, _ := saved[nbtkey.ID].(string); id {
+	case nbtkey.BlockEntityPistonArm:
 		return e.t.loadPiston(saved), true
-	case movingEntityID:
+	case nbtkey.BlockEntityMovingBlock:
 		return e.t.loadMoving(saved), true
-	case noteEntityID:
+	case nbtkey.BlockEntityMusic:
 		return loadNote(saved), true
-	case bellEntityID:
+	case nbtkey.BlockEntityBell:
 		return e.t.loadBell(saved), true
-	case daylightEntityID:
+	case nbtkey.BlockEntityDaylightDetector:
 		return &daylightEntity{t: e.t, saved: maps.Clone(saved)}, true
 	}
-	if id, _ := saved["id"].(string); id == comparatorEntityID {
+	if id, _ := saved[nbtkey.ID].(string); id == nbtkey.BlockEntityComparator {
 		v, _ := saved[outputSignalTag].(int32)
 		kept := maps.Clone(saved)
 		delete(kept, outputSignalTag)

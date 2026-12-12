@@ -8,6 +8,7 @@ import (
 	"github.com/helix-bedrock/helix/circuit"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // pushY is one above the ground, so that slime does not hold on to it.
@@ -123,13 +124,13 @@ func TestPistonMovedPistonKeepsHead(t *testing.T) {
 			return false
 		}
 		data := be.NetworkData(cube.Pos{6, pushY + 1, 4})
-		if data["id"] != "MovingBlock" {
+		if data[nbtkey.ID] != nbtkey.BlockEntityMovingBlock {
 			return false
 		}
 		carried, _ = data["movingEntity"].(map[string]any)
 		return true
 	})
-	if carried["id"] != "PistonArm" || carried["Sticky"] != uint8(1) {
+	if carried[nbtkey.ID] != nbtkey.BlockEntityPistonArm || carried["Sticky"] != uint8(1) {
 		t.Fatalf("moving piston sent with %v, want its sticky piston block entity", carried)
 	}
 }

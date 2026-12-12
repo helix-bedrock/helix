@@ -14,12 +14,11 @@ import (
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/redstone"
 	"github.com/helix-bedrock/world/cube"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // Piston rules from BDS 1.26.60.
 const (
-	pistonEntityID = "PistonArm"
-	movingEntityID = "MovingBlock"
 	// pistonCarryHeight is how far above a moving block an entity still rides on it.
 	pistonCarryHeight = 0.05
 	// pistonChainDepth is how many blocks on an arm's push is passed along.
@@ -45,7 +44,6 @@ const (
 	tagSticky       = "Sticky"
 	tagAttached     = "AttachedBlocks"
 	tagBreaks       = "BreakBlocks"
-	tagMovable      = "isMovable"
 	tagMovingBlock  = "movingBlock"
 	tagMovingExtra  = "movingBlockExtra"
 	tagMovingEntity = "movingEntity"
@@ -131,9 +129,9 @@ func (e *pistonEntity) SaveData(pos cube.Pos) map[string]any {
 	if m == nil {
 		m = map[string]any{}
 	}
-	m["id"] = pistonEntityID
-	m["x"], m["y"], m["z"] = int32(pos[0]), int32(pos[1]), int32(pos[2]) //nolint:gosec // block coordinates fit int32
-	m[tagMovable] = flag(e.state == pistonRetracted)
+	m[nbtkey.ID] = nbtkey.BlockEntityPistonArm
+	m[nbtkey.X], m[nbtkey.Y], m[nbtkey.Z] = int32(pos[0]), int32(pos[1]), int32(pos[2]) //nolint:gosec // block coordinates fit int32
+	m[nbtkey.IsMovable] = flag(e.state == pistonRetracted)
 	m[tagProgress], m[tagLastProgress] = e.progress, e.last
 	m[tagState], m[tagNewState] = e.state, e.newState
 	m[tagSticky] = flag(e.sticky)
@@ -732,8 +730,8 @@ func (m *movingEntity) NetworkData(pos cube.Pos) map[string]any {
 func (m *movingEntity) fields(pos cube.Pos) map[string]any {
 	blocks := m.t.blocks
 	return map[string]any{
-		"id": movingEntityID, tagMovable: uint8(0), tagExpanding: flag(m.expanding),
-		"x": int32(pos[0]), "y": int32(pos[1]), "z": int32(pos[2]), //nolint:gosec // block coordinates fit int32
+		nbtkey.ID: nbtkey.BlockEntityMovingBlock, nbtkey.IsMovable: uint8(0), tagExpanding: flag(m.expanding),
+		nbtkey.X: int32(pos[0]), nbtkey.Y: int32(pos[1]), nbtkey.Z: int32(pos[2]), //nolint:gosec // block coordinates fit int32
 		tagMovingBlock: blockCompound(blocks, m.block),
 		tagMovingExtra: blockCompound(blocks, blocks.Air()),
 		tagPistonX:     int32(m.piston[0]), tagPistonY: int32(m.piston[1]), tagPistonZ: int32(m.piston[2]), //nolint:gosec // block coordinates fit int32
@@ -782,7 +780,7 @@ func (m *movingEntity) setDown(r *world.Region, pos cube.Pos) {
 		return
 	}
 	restore := maps.Clone(c.saved)
-	restore["x"], restore["y"], restore["z"] = int32(pos[0]), int32(pos[1]), int32(pos[2]) //nolint:gosec // block coordinates fit int32
+	restore[nbtkey.X], restore[nbtkey.Y], restore[nbtkey.Z] = int32(pos[0]), int32(pos[1]), int32(pos[2]) //nolint:gosec // block coordinates fit int32
 	if maker := r.Dimension().BlockEntityMaker(); maker != nil {
 		if be, ok := maker.Load(pos, restore); ok {
 			r.SetBlockEntity(pos, be)
@@ -793,15 +791,15 @@ func (m *movingEntity) setDown(r *world.Region, pos cube.Pos) {
 
 // blockCompound is a block as BDS saves one inside another.
 func blockCompound(blocks *registry.Blocks, block uint32) map[string]any {
-	return map[string]any{"name": blocks.Name(block), "states": blocks.States(block), "version": blocks.Version(block)}
+	return map[string]any{nbtkey.BlockName: blocks.Name(block), nbtkey.States: blocks.States(block), nbtkey.Version: blocks.Version(block)}
 }
 
 // loadMoving brings back a saved moving block.
 func (t *Ticker) loadMoving(saved map[string]any) *movingEntity {
 	m := &movingEntity{t: t, block: t.blocks.Air()}
 	if c, ok := saved[tagMovingBlock].(map[string]any); ok {
-		name, _ := c["name"].(string)
-		states, _ := c["states"].(map[string]any)
+		name, _ := c[nbtkey.BlockName].(string)
+		states, _ := c[nbtkey.States].(map[string]any)
 		if id, ok := t.blocks.StateID(name, states); ok {
 			m.block = id
 		}

@@ -10,11 +10,11 @@ import (
 	"github.com/helix-bedrock/world/cube"
 
 	"github.com/helix-bedrock/helix-data/statename"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // BDS's names for a bell.
 const (
-	bellEntityID   = "Bell"
 	bellRingingTag = "Ringing"
 	bellTicksTag   = "Ticks"
 	bellDirTag     = "Direction"
@@ -51,10 +51,10 @@ func (t *Ticker) loadBell(saved map[string]any) *bellEntity {
 func (e *bellEntity) SaveData(pos cube.Pos) map[string]any {
 	m := maps.Clone(e.saved)
 	if m == nil {
-		m = map[string]any{"isMovable": uint8(1)}
+		m = map[string]any{nbtkey.IsMovable: uint8(1)}
 	}
-	m["id"] = bellEntityID
-	m["x"], m["y"], m["z"] = int32(pos[0]), int32(pos[1]), int32(pos[2]) //nolint:gosec // block coordinates fit int32
+	m[nbtkey.ID] = nbtkey.BlockEntityBell
+	m[nbtkey.X], m[nbtkey.Y], m[nbtkey.Z] = int32(pos[0]), int32(pos[1]), int32(pos[2]) //nolint:gosec // block coordinates fit int32
 	m[bellRingingTag] = flag(e.ringing)
 	m[bellTicksTag] = e.ticks
 	m[bellDirTag] = e.dir

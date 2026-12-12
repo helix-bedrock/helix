@@ -16,6 +16,7 @@ import (
 
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/statename"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // EntityBoxFunc returns what plates see of an entity: its box, whether it is a mob, and
@@ -336,8 +337,7 @@ func (t *Ticker) SetChestViewers(r *world.Region, pos cube.Pos, n int32) {
 
 // BDS's names in a note block's block entity.
 const (
-	noteEntityID = "Music"
-	noteTag      = "note"
+	noteTag = "note"
 )
 
 // BDS's numbers for a note block.
@@ -405,10 +405,10 @@ type noteEntity struct {
 func (e *noteEntity) SaveData(pos cube.Pos) map[string]any {
 	m := maps.Clone(e.saved)
 	if m == nil {
-		m = map[string]any{"isMovable": uint8(1)}
+		m = map[string]any{nbtkey.IsMovable: uint8(1)}
 	}
-	m["id"] = noteEntityID
-	m["x"], m["y"], m["z"] = int32(pos[0]), int32(pos[1]), int32(pos[2]) //nolint:gosec // block coordinates fit int32
+	m[nbtkey.ID] = nbtkey.BlockEntityMusic
+	m[nbtkey.X], m[nbtkey.Y], m[nbtkey.Z] = int32(pos[0]), int32(pos[1]), int32(pos[2]) //nolint:gosec // block coordinates fit int32
 	m[noteTag] = e.note
 	return m
 }
