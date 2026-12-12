@@ -10,27 +10,6 @@ import (
 	"github.com/helix-bedrock/world/cube"
 )
 
-// Thickness of pointed dripstone and icicles, matching BDS 1.26.70. Both blocks share it.
-// A piece is worked out from the block ahead of it (in the way its tip points) and the
-// block behind it:
-//   - ahead is a piece of the same block pointing back at it: merge when asked to merge or
-//     when that piece is already a merge, else tip;
-//   - ahead is not a piece (of either block) pointing the same way: tip;
-//   - ahead is a tip or merge: frustum;
-//   - else middle when behind is a piece pointing the same way, base when it is not.
-//
-// A placed piece hangs when nothing holds it from below, or when something holds it from
-// above and it was put against the bottom of a block; it asks to merge unless the player
-// sneaks. When the block right above or below a piece that can stay changes, the piece is
-// worked out again (asking to merge when it is a merge, or when ahead is not an opposite
-// tip) and, if that changed, set with its neighbours told.
-const (
-	thicknessFrustum = "frustum"
-	thicknessMiddle  = "middle"
-	thicknessBase    = "base"
-	thicknessMerge   = "merge"
-)
-
 // piece is what thickness reads of a block: a pointed dripstone or icicle (ok), which,
 // which way it points and its thickness.
 type piece struct {
@@ -61,7 +40,7 @@ func (p piece) points(down bool) bool { return p.ok && p.hanging == down }
 
 // tipOrMerge reports whether p's thickness is tip or merge.
 func (p piece) tipOrMerge() bool {
-	return p.thickness == statename.ValueTip || p.thickness == thicknessMerge
+	return p.thickness == statename.ValueTip || p.thickness == statename.ValueMerge
 }
 
 // aheadOf is the block a piece at pos points at, and behind the one it grows from.
@@ -80,18 +59,18 @@ func Thickness(r *world.Region, blocks *registry.Blocks, pos cube.Pos, name stri
 	front := pieceAt(r, blocks, ahead)
 	switch {
 	case front.points(!hanging) && front.name == name:
-		if merge || front.thickness == thicknessMerge {
-			return thicknessMerge
+		if merge || front.thickness == statename.ValueMerge {
+			return statename.ValueMerge
 		}
 		return statename.ValueTip
 	case !front.points(hanging):
 		return statename.ValueTip
 	case front.tipOrMerge():
-		return thicknessFrustum
+		return statename.ValueFrustum
 	case pieceAt(r, blocks, behind).points(hanging):
-		return thicknessMiddle
+		return statename.ValueMiddle
 	}
-	return thicknessBase
+	return statename.ValueBase
 }
 
 // rethicken is the thickness part of neighborChanged for a piece that can stay: worked out
@@ -103,7 +82,7 @@ func (t *Ticker) rethicken(r *world.Region, pos cube.Pos, block uint32) {
 	}
 	ahead, _ := aheadOf(pos, own.hanging)
 	front := pieceAt(r, t.blocks, ahead)
-	merge := own.thickness == thicknessMerge || !front.points(!own.hanging) || front.thickness != statename.ValueTip
+	merge := own.thickness == statename.ValueMerge || !front.points(!own.hanging) || front.thickness != statename.ValueTip
 	th := Thickness(r, t.blocks, pos, own.name, own.hanging, merge)
 	if th == own.thickness {
 		return

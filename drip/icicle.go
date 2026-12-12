@@ -91,8 +91,8 @@ func (t *Ticker) growIcicle(r *world.Region, pos cube.Pos, k kind) {
 	}
 	switch below := t.kind(r, at); {
 	case below == kindStandingTip || below == kindIcicleStandingTip:
-		t.setIcicle(r, tip, true, thicknessMerge)
-		t.setIcicle(r, at, false, thicknessMerge)
+		t.setIcicle(r, tip, true, statename.ValueMerge)
+		t.setIcicle(r, at, false, statename.ValueMerge)
 	case t.isAir(r, at):
 		t.setIcicle(r, at, true, statename.ValueTip)
 	}

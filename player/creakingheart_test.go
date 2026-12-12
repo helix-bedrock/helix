@@ -42,7 +42,7 @@ func TestCreakingHeart(t *testing.T) {
 	waitRegion(t, d, func(r *world.Region) bool {
 		b, _ := r.Block(at, 0)
 		state, _ := blocks.States(b)[statename.CreakingHeartState].(string)
-		return state == heartAwake
+		return state == statename.ValueAwake
 	})
 	// The test's player is far off: run the spawn itself.
 	var id int64

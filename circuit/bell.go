@@ -18,9 +18,6 @@ const (
 	bellRingingTag = "Ringing"
 	bellTicksTag   = "Ticks"
 	bellDirTag     = "Direction"
-	attachStanding = "standing"
-	attachSide     = "side"
-	attachMultiple = "multiple"
 )
 
 // bellEntity is a bell's block entity. BDS has it look at its power each tick and ring
@@ -119,11 +116,11 @@ func (t *Ticker) RingBell(r *world.Region, pos cube.Pos, block uint32, yaw float
 	lengthwise := look.FacesZ() == direction.Cardinal(intState(states, statename.Direction)).FacesZ()
 	switch states[statename.Attachment] {
 	case statename.ValueHanging:
-	case attachStanding:
+	case statename.ValueStanding:
 		if !lengthwise {
 			return false
 		}
-	case attachSide, attachMultiple:
+	case statename.ValueSide, statename.ValueMultiple:
 		if lengthwise {
 			return false
 		}
@@ -213,11 +210,11 @@ func (t *Ticker) bellNeighbour(r *world.Region, pos, from cube.Pos, block uint32
 		}
 		holds := t.attach.Supports(nb, f)
 		switch attachment := states[statename.Attachment]; {
-		case attachment == attachSide && facing == f.Opposite() && holds:
-			block = t.with(block, statename.Attachment, attachMultiple)
-		case attachment == attachMultiple && (facing == f || facing == f.Opposite()) && !holds:
+		case attachment == statename.ValueSide && facing == f.Opposite() && holds:
+			block = t.with(block, statename.Attachment, statename.ValueMultiple)
+		case attachment == statename.ValueMultiple && (facing == f || facing == f.Opposite()) && !holds:
 			if away, ok := direction.Of(f.Opposite()); ok {
-				block = t.with(t.with(block, statename.Attachment, attachSide), statename.Direction, int32(away))
+				block = t.with(t.with(block, statename.Attachment, statename.ValueSide), statename.Direction, int32(away))
 			}
 		}
 		break
@@ -239,9 +236,9 @@ func (t *Ticker) bellHeld(r *world.Region, pos cube.Pos, block uint32) bool {
 	switch states[statename.Attachment] {
 	case statename.ValueHanging:
 		return t.attach.CanHang(r, pos)
-	case attachSide:
+	case statename.ValueSide:
 		return holds(pos.Side(facing.Opposite()), facing)
-	case attachMultiple:
+	case statename.ValueMultiple:
 		return holds(pos.Side(facing.Opposite()), facing) || holds(pos.Side(facing), facing.Opposite())
 	}
 	return holds(pos.Side(cube.FaceDown), cube.FaceUp)

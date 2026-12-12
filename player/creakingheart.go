@@ -30,9 +30,6 @@ import (
 // player hits it (a trail of particles, and resin on the logs around) and when it crumbles;
 // the heart crumbles a creaking that is too far or out by day.
 const (
-	heartUprooted = "uprooted"
-	heartDormant  = "dormant"
-	heartAwake    = "awake"
 
 	// heartCreakingTag is the saved unique ID of the creaking it spawned, -1 for none.
 	heartCreakingTag = "SpawnedCreakingID"
@@ -165,11 +162,11 @@ func (h *CreakingHeart) rooted(r *world.Region, pos cube.Pos, block uint32) bool
 // the state.
 func (h *CreakingHeart) update(r *world.Region, pos cube.Pos, block uint32) string {
 	state, _ := h.s.reg.Blocks.States(block)[statename.CreakingHeartState].(string)
-	want := heartUprooted
+	want := statename.ValueUprooted
 	if h.creaking != -1 || h.rooted(r, pos, block) {
-		want = heartDormant
+		want = statename.ValueDormant
 		if h.night(r) {
-			want = heartAwake
+			want = statename.ValueAwake
 		}
 	}
 	if want != state {
@@ -200,7 +197,7 @@ func (h *CreakingHeart) TickBlockEntity(r *world.Region, pos cube.Pos) {
 		return
 	}
 	state := h.update(r, pos, block)
-	if state == heartUprooted {
+	if state == statename.ValueUprooted {
 		return
 	}
 	if h.trail != 0 {
@@ -235,7 +232,7 @@ func (h *CreakingHeart) TickBlockEntity(r *world.Region, pos cube.Pos) {
 		r.SaveBlockEntity(pos)
 		return
 	}
-	if state == heartAwake {
+	if state == statename.ValueAwake {
 		h.spawn(r, pos)
 	}
 }
@@ -368,7 +365,7 @@ func (s *Host) creakingEvent(r *world.Region, pos cube.Pos, event string, by *mo
 		return
 	}
 	state, _ := s.reg.Blocks.States(block)[statename.CreakingHeartState].(string)
-	if state == heartUprooted {
+	if state == statename.ValueUprooted {
 		return
 	}
 	if event == eventCreakingCrumbling {
@@ -381,7 +378,7 @@ func (s *Host) creakingEvent(r *world.Region, pos cube.Pos, event string, by *mo
 	h.trail = heartTrail
 	body := mglVec(by.Pos()).Add(mgl32.Vec3{0, creakingHeight / 2, 0})
 	h.particles(r, pos, body, 0, heartHitParticles)
-	if state == heartAwake {
+	if state == statename.ValueAwake {
 		h.growResin(r, pos)
 	}
 }
@@ -461,7 +458,7 @@ func (h *CreakingHeart) ComparatorSignal(r *world.Region, pos cube.Pos) int32 {
 	if !ok {
 		return 0
 	}
-	if state, _ := h.s.reg.Blocks.States(block)[statename.CreakingHeartState].(string); state == heartUprooted {
+	if state, _ := h.s.reg.Blocks.States(block)[statename.CreakingHeartState].(string); state == statename.ValueUprooted {
 		return 0
 	}
 	o := h.mob(r)

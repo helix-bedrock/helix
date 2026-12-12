@@ -56,13 +56,6 @@ const (
 	gameEventFluidPlace  int32 = 30
 )
 
-// The liquids a cauldron holds, as its cauldron_liquid state names them.
-const (
-	cauldronWater      = "water"
-	cauldronLava       = "lava"
-	cauldronPowderSnow = "powder_snow"
-)
-
 // cauldronDyeColours is BDS's dye colour table the cauldron mixes with, RGB by
 // dye colour (black 0 to white 15). Black is not the sign table's pure black.
 var cauldronDyeColours = [16]uint32{
@@ -225,7 +218,7 @@ func (s *Host) cauldronEvent(r *world.Region, pos cube.Pos, c *Cauldron, event i
 
 // explodeCauldron is BDS's _explodeCauldronContents: two liquids that do not mix empty it.
 func (s *Host) explodeCauldron(r *world.Region, pos cube.Pos, c *Cauldron) {
-	s.setCauldronLevel(r, pos, c, 0, cauldronWater)
+	s.setCauldronLevel(r, pos, c, 0, statename.ValueWater)
 	s.cauldronEvent(r, pos, c, packet.LevelEventCauldronExplode)
 }
 
@@ -255,14 +248,14 @@ func (p *Player) useCauldron(r *world.Region, u *BlockUse) bool {
 	level, liquid := p.s.cauldronState(u.Block)
 	cu := &cauldronUse{p: p, r: r, pos: u.Pos, c: c, held: held, level: level, liquid: liquid}
 	cu.potion = level != 0 && c.potion >= 0
-	cu.water = level != 0 && liquid == cauldronWater && !cu.potion
+	cu.water = level != 0 && liquid == statename.ValueWater && !cu.potion
 	switch held.Name {
 	case itemname.WaterBucket:
-		cu.pour(cauldronWater, packet.LevelEventCauldronFillWater)
+		cu.pour(statename.ValueWater, packet.LevelEventCauldronFillWater)
 	case itemname.LavaBucket:
-		cu.pour(cauldronLava, packet.LevelEventCauldronFillLava)
+		cu.pour(statename.ValueLava, packet.LevelEventCauldronFillLava)
 	case itemname.PowderSnowBucket:
-		cu.pour(cauldronPowderSnow, packet.LevelEventCauldronFillPowderSnow)
+		cu.pour(statename.ValuePowderSnow, packet.LevelEventCauldronFillPowderSnow)
 	case itemname.Bucket:
 		cu.fillBucket()
 	case itemname.GlassBottle:
@@ -325,7 +318,7 @@ func (cu *cauldronUse) bottleSound(name string) {
 
 // matches is whether the cauldron holds this liquid already (water with no potion).
 func (cu *cauldronUse) matches(liquid string) bool {
-	if liquid == cauldronWater {
+	if liquid == statename.ValueWater {
 		return cu.water
 	}
 	return cu.liquid == liquid
@@ -359,11 +352,11 @@ func (cu *cauldronUse) fillBucket() {
 	var item string
 	var event int32
 	switch cu.liquid {
-	case cauldronWater:
+	case statename.ValueWater:
 		item, event = itemname.WaterBucket, packet.LevelEventCauldronTakeWater
-	case cauldronLava:
+	case statename.ValueLava:
 		item, event = itemname.LavaBucket, packet.LevelEventCauldronTakeLava
-	case cauldronPowderSnow:
+	case statename.ValuePowderSnow:
 		item, event = itemname.PowderSnowBucket, packet.LevelEventCauldronTakePowderSnow
 	default:
 		return
@@ -371,7 +364,7 @@ func (cu *cauldronUse) fillBucket() {
 	cu.give(ItemStack{Name: item, Count: 1}, 1)
 	cu.p.s.cauldronEvent(cu.r, cu.pos, cu.c, event)
 	cu.c.clear()
-	cu.p.s.setCauldronLevel(cu.r, cu.pos, cu.c, 0, cauldronWater)
+	cu.p.s.setCauldronLevel(cu.r, cu.pos, cu.c, 0, statename.ValueWater)
 	cu.post(gameEventFluidPickup)
 }
 
@@ -397,7 +390,7 @@ func (cu *cauldronUse) fillBottle() {
 	if cu.level <= cauldronBottle {
 		cu.c.clear()
 	}
-	s.setCauldronLevel(cu.r, cu.pos, cu.c, cu.level-cauldronBottle, cauldronWater)
+	s.setCauldronLevel(cu.r, cu.pos, cu.c, cu.level-cauldronBottle, statename.ValueWater)
 	cu.post(gameEventFluidPickup)
 }
 
@@ -419,7 +412,7 @@ func (cu *cauldronUse) tipArrows() {
 		cu.c.potion = -1
 		left = 0
 	}
-	cu.p.s.setCauldronLevel(cu.r, cu.pos, cu.c, left, cauldronWater)
+	cu.p.s.setCauldronLevel(cu.r, cu.pos, cu.c, left, statename.ValueWater)
 	cu.post(gameEventFluidPickup)
 }
 
@@ -438,11 +431,11 @@ func (cu *cauldronUse) pourPotion() {
 		case cu.water || cu.level == 0:
 			cu.give(bottle, 1)
 			cu.c.clear()
-			s.setCauldronLevel(cu.r, cu.pos, cu.c, cu.level+cauldronBottle, cauldronWater)
+			s.setCauldronLevel(cu.r, cu.pos, cu.c, cu.level+cauldronBottle, statename.ValueWater)
 			cu.post(gameEventFluidPlace)
 			s.cauldronEvent(cu.r, cu.pos, cu.c, packet.LevelEventCauldronFillWater)
 			cu.bottleSound(packet.SoundEventBottleEmpty)
-		case cu.potion || cu.liquid != cauldronWater:
+		case cu.potion || cu.liquid != statename.ValueWater:
 			cu.give(bottle, 1)
 			s.explodeCauldron(cu.r, cu.pos, cu.c)
 			cu.post(gameEventFluidPlace)
@@ -454,7 +447,7 @@ func (cu *cauldronUse) pourPotion() {
 	case cu.level == 0 || same && cu.level < cauldronFull:
 		cu.c.potion = id
 		cu.c.potionType = potionTypeOf(cu.held.Name)
-		s.setCauldronLevel(cu.r, cu.pos, cu.c, cu.level+cauldronBottle, cauldronWater)
+		s.setCauldronLevel(cu.r, cu.pos, cu.c, cu.level+cauldronBottle, statename.ValueWater)
 		cu.give(bottle, 1)
 		cu.post(gameEventFluidPlace)
 		s.cauldronEvent(cu.r, cu.pos, cu.c, packet.LevelEventCauldronFillPotion)
@@ -559,7 +552,7 @@ func (cu *cauldronUse) dyeArmour() {
 		return
 	}
 	cu.setHeld(held)
-	s.setCauldronLevel(cu.r, cu.pos, cu.c, cu.level-1, cauldronWater)
+	s.setCauldronLevel(cu.r, cu.pos, cu.c, cu.level-1, statename.ValueWater)
 	cu.post(gameEventFluidPickup)
 	s.cauldronEvent(cu.r, cu.pos, cu.c, event)
 	if cu.level <= 1 {
@@ -579,7 +572,7 @@ func (cu *cauldronUse) washShulker() {
 	box := ItemStack{Name: blockname.UndyedShulkerBox, Count: 1, Tag: cu.held.Tag}
 	box.Block = map[string]any{nbtkey.BlockName: blockname.UndyedShulkerBox, nbtkey.States: blocks.States(id), nbtkey.Version: blocks.Version(id)}
 	cu.setHeld(box)
-	s.setCauldronLevel(cu.r, cu.pos, cu.c, cu.level-1, cauldronWater)
+	s.setCauldronLevel(cu.r, cu.pos, cu.c, cu.level-1, statename.ValueWater)
 	cu.post(gameEventFluidPickup)
 	s.cauldronEvent(cu.r, cu.pos, cu.c, packet.LevelEventCauldronCleanArmor)
 }
@@ -594,8 +587,8 @@ func (cu *cauldronUse) addDye(dye uint8) {
 		cu.p.useHeld()
 	}
 	cu.c.mixDye(dye)
-	s.setCauldronLevel(cu.r, cu.pos, cu.c, cu.level-1, cauldronWater)
-	s.setCauldronLevel(cu.r, cu.pos, cu.c, cu.level, cauldronWater)
+	s.setCauldronLevel(cu.r, cu.pos, cu.c, cu.level-1, statename.ValueWater)
+	s.setCauldronLevel(cu.r, cu.pos, cu.c, cu.level, statename.ValueWater)
 	cu.post(gameEventBlockChange)
 	s.cauldronEvent(cu.r, cu.pos, cu.c, packet.LevelEventCauldronAddDye)
 }
@@ -620,7 +613,7 @@ func (cu *cauldronUse) washBanner() {
 		washed.Tag = nil
 	}
 	cu.give(washed, 1)
-	s.setCauldronLevel(cu.r, cu.pos, cu.c, cu.level-1, cauldronWater)
+	s.setCauldronLevel(cu.r, cu.pos, cu.c, cu.level-1, statename.ValueWater)
 	cu.post(gameEventFluidPickup)
 	s.cauldronEvent(cu.r, cu.pos, cu.c, packet.LevelEventCauldronCleanBanner)
 }

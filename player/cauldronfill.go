@@ -5,6 +5,7 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
@@ -44,12 +45,12 @@ func (s *Host) CauldronPrecipitation(r *world.Region, pos cube.Pos, downfall, te
 	if level >= cauldronFull {
 		return
 	}
-	if level > 0 && (c.potion >= 0 || liquid == cauldronLava || c.dyed || (liquid == cauldronPowderSnow) != snow) {
+	if level > 0 && (c.potion >= 0 || liquid == statename.ValueLava || c.dyed || (liquid == statename.ValuePowderSnow) != snow) {
 		return
 	}
-	liquid = cauldronWater
+	liquid = statename.ValueWater
 	if snow {
-		liquid = cauldronPowderSnow
+		liquid = statename.ValuePowderSnow
 	}
 	s.setCauldronLevel(r, pos, c, level+1, liquid)
 	s.postBlockGameEvent(r, gameEventBlockChange, pos, nil, 0, false)
@@ -67,7 +68,7 @@ func (s *Host) DripAccepts(r *world.Region, pos cube.Pos, lava bool) bool {
 	if level == 0 {
 		return true
 	}
-	return c.potion < 0 && !lava && liquid == cauldronWater
+	return c.potion < 0 && !lava && liquid == statename.ValueWater
 }
 
 // Drip fills a cauldron from a stalactite (as BDS, from the queued tick): lava fills
@@ -80,13 +81,13 @@ func (s *Host) Drip(r *world.Region, pos cube.Pos, lava bool) {
 	}
 	b, _ := r.Block(pos, 0)
 	level, _ := s.cauldronState(b)
-	sound, event, liquid := packet.SoundEventPointedDripstoneCauldronDripLava, int32(packet.LevelEventCauldronFillLava), cauldronLava
+	sound, event, liquid := packet.SoundEventPointedDripstoneCauldronDripLava, int32(packet.LevelEventCauldronFillLava), statename.ValueLava
 	to := int32(cauldronFull)
 	if !lava {
 		if level >= cauldronFull {
 			return
 		}
-		sound, event, liquid = packet.SoundEventPointedDripstoneCauldronDripWater, packet.LevelEventCauldronFillWater, cauldronWater
+		sound, event, liquid = packet.SoundEventPointedDripstoneCauldronDripWater, packet.LevelEventCauldronFillWater, statename.ValueWater
 		to = min(level, cauldronDripWaterMost) + cauldronDripWater
 	}
 	playSound(r, pos, soundEvent{name: sound, pos: mgl32.Vec3{float32(pos[0]), float32(pos[1]), float32(pos[2])}, extra: -1}, nil)
