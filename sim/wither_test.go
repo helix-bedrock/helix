@@ -40,7 +40,7 @@ func TestWitherBarComesBack(t *testing.T) {
 	})
 	shown := func(b *Bot) (n int) {
 		for _, pk := range b.Received(packet.IDBossEvent) {
-			if e, ok := pk.(*packet.BossEvent); ok {
+			if e, ok := pk.(*packet.BossEvent); ok && e.EventType != packet.BossEventHealthPercentage {
 				if e.EventType != packet.BossEventShow || e.BossBarTitle != "entity.wither.name" {
 					t.Errorf("boss event %+v", e)
 				}

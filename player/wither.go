@@ -66,6 +66,8 @@ const (
 
 // witherBoss is a wither's own state.
 type witherBoss struct {
+	// barHealth is the health, 0 to 1, the bar's viewers were last told.
+	barHealth float32
 	// spawn is the charge-up left; dying the death left, cause what killed it and flick the
 	// pace its armour flickers at as it dies.
 	spawn, dying, flick int32
@@ -807,10 +809,22 @@ func (m *Mob) witherHurt(r *world.Region, dealt float32, by behavior.ID) {
 // as it respawned, gets its bar back with the next one.
 func (m *Mob) witherBar(r *world.Region) {
 	w := m.wither
+	uid, pos := m.entity.UniqueID(), mglVec(m.m.Pos())
 	if w.age%witherBarEvery != witherBarFirst {
+		// Between the rounds, a health change goes to who has the bar. BDS 1.26.70 was not
+		// recorded sending this (only the rounds), but without it the client's bar stays put
+		// (tested in game 2026-12-12); how BDS's own client bar moves is not found yet.
+		if health := m.m.HealthValue() / max(m.m.MaxHealth(), 1); health != w.barHealth && len(w.viewers) > 0 {
+			w.barHealth = health
+			for p := range w.viewers {
+				if p.entity != nil {
+					p.entity.SendTo(&packet.BossEvent{BossEntityUniqueID: uid, EventType: packet.BossEventHealthPercentage, HealthPercentage: health})
+				}
+			}
+		}
 		return
 	}
-	uid, pos := m.entity.UniqueID(), mglVec(m.m.Pos())
+	w.barHealth = m.m.HealthValue() / max(m.m.MaxHealth(), 1)
 	show := &packet.BossEvent{
 		BossEntityUniqueID: uid, EventType: packet.BossEventShow, BossBarTitle: strings.TrimPrefix(m.displayName(), "%"),
 		HealthPercentage: m.m.HealthValue() / max(m.m.MaxHealth(), 1), Colour: packet.BossEventColourRebeccaPurple,
