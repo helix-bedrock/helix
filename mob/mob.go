@@ -535,6 +535,7 @@ func (rt *Runtime) NewWithEvent(typ string, uniqueID int64, runtimeID uint64, po
 		m.setData(state.DataVariant, v)
 	}
 	m.inst = definition.New(def, m, method, initEvent)
+	m.presetHealth(def)
 	m.geneEvents = method != definition.InitLoaded
 	m.ride.addRiders = method != definition.InitLoaded
 	m.setSize(0.6, 1.8)
@@ -873,6 +874,19 @@ func (m *Mob) readJump(comps definition.Group) {
 	_, dynamic := comps[jumpDynamic]
 	m.jumpCtl = static || dynamic
 	m.body.Squid = isSquid(m.typ)
+}
+
+// presetHealth gives a new mob its definition's fixed health before its components are
+// first read on its first tick: BDS builds an actor's components as it is made, so its
+// health is its own from the start (a creeper reads 20, never the default 10). A rolled
+// range is left to that first read, which draws it once.
+func (m *Mob) presetHealth(def *definition.Definition) {
+	l, ok := limits(def.Components[attrHealth])
+	if !ok || l.lo != l.hi {
+		return
+	}
+	v := min(max(l.lo, l.min), l.max)
+	m.health, m.baseMaxHealth, m.maxHealth = v, v, v+m.healthBoost
 }
 
 // readAttributes reads the attribute components the minimal hookup uses.

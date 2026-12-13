@@ -59,6 +59,10 @@ func TestTridentKiller(t *testing.T) {
 			now = r.CurrentTick()
 			if cr == nil && now >= tick+20 {
 				cr, _ = s.Host().SpawnMob(d, "minecraft:creeper", mgl32.Vec3{ox + 2, oy + 1, ox + 2}, 0)
+				// BDS builds a mob's components as it is made: its health is its own at once.
+				if h := cr.Health(); h != 20 {
+					t.Errorf("new creeper's health %v, want 20", h)
+				}
 			}
 			if tr == nil {
 				for _, e := range r.AppendEntities(nil) {
