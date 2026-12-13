@@ -475,7 +475,13 @@ func (pl *structurePlacement) placeCell(r *world.Region, i int32, pos cube.Pos) 
 	if saved, ok := data[nbtkey.BlockEntityData].(map[string]any); ok {
 		saved = maps.Clone(saved)
 		saved[nbtkey.X], saved[nbtkey.Y], saved[nbtkey.Z] = int32(pos[0]), int32(pos[1]), int32(pos[2]) //nolint:gosec // block coordinates fit int32
-		if be, ok := (chestEntities{s: s}).Load(pos, saved); ok {
+		// The dimension's whole list, as a chunk load uses: circuit's block entities
+		// (pistons, moving blocks, comparators, ...) wrap the Host's own.
+		var maker world.BlockEntities = chestEntities{s: s}
+		if m := r.Dimension().BlockEntityMaker(); m != nil {
+			maker = m
+		}
+		if be, ok := maker.Load(pos, saved); ok {
 			r.SetBlockEntity(pos, be)
 			if sb, ok := be.(*StructureBlock); ok {
 				s.setStructureType(r, pos, sb.Mode)
