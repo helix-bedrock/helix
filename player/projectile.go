@@ -578,6 +578,10 @@ type Projectile struct {
 	stuck           bool
 	stuckAt         cube.Pos
 	shake           int32
+	// loose is set for the one tick a stuck one flies after a piston pushed it or knocked it
+	// loose: it hits what it is in, then lies down again where a block holds it, with no
+	// landing (no shake or sound), as BDS's move puts its on ground flag back.
+	loose bool
 	// carried is how far a piston has moved it with its block since it left stuckAt, and
 	// carriedAt the stuckTicks of the last move; its block is moving until carried adds up.
 	carried   mgl32.Vec3
@@ -840,6 +844,13 @@ func (t *Projectile) fly(r *world.Region, e *world.Entity) {
 	}
 	t.vel = t.vel.Mul(inertia)
 	t.vel[1] -= t.spec.Gravity
+	if t.loose {
+		t.loose = false
+		if at, held := t.holderAt(r, pos); held {
+			t.stuck, t.stuckAt, t.stuckTicks, t.vel = true, at, 0, mgl32.Vec3{}
+			e.Apply(world.Movement{Pos: pos, Rot: t.rot, OnGround: true, Tick: e.Tick()})
+		}
+	}
 }
 
 // sendFlags tells those who see it its flags.
@@ -1254,7 +1265,7 @@ func (t *Projectile) remove(e *world.Entity) {
 func (t *Projectile) stickIn(e *world.Entity, hit projectileHit) {
 	t.vel = mgl32.Vec3{}
 	t.stuck, t.stuckAt, t.stuckTicks, t.shake, t.critical = true, hit.block, 0, t.spec.ShakeTicks, false
-	t.carried = mgl32.Vec3{}
+	t.carried, t.loose = mgl32.Vec3{}, false
 	t.stuckMoveDue = true
 	// BDS's on ground flag is what stuck is; its moves carry it to the client.
 	e.Apply(world.Movement{Pos: hit.pos, Rot: t.rot, OnGround: true, Tick: e.Tick()})
@@ -1339,13 +1350,15 @@ func (t *Projectile) pistonPush(r *world.Region, e *world.Entity, by mgl32.Vec3)
 	}
 	pos := e.Position().Add(moved)
 	if t.stuck {
-		if at, held := t.holderAt(r, pos); held {
-			t.stuckAt = at
-		} else {
-			t.stuck, t.stuckTicks, t.carried = false, 0, mgl32.Vec3{}
-		}
+		// BDS's sideways move clears the on ground flag: it flies for a tick (see loose).
+		t.loosen()
 	}
-	e.Apply(world.Movement{Pos: pos, Rot: t.rot, OnGround: t.stuck, Tick: e.Tick()})
+	e.Apply(world.Movement{Pos: pos, Rot: t.rot, Tick: e.Tick()})
+}
+
+// loosen takes a stuck one off the ground for one tick of flight from rest (see loose).
+func (t *Projectile) loosen() {
+	t.stuck, t.stuckTicks, t.carried, t.vel, t.loose, t.planned = false, 0, mgl32.Vec3{}, mgl32.Vec3{}, true, false
 }
 
 // holderAt finds a block whose collision box holds pos (faces count), looking first at the
@@ -1390,7 +1403,7 @@ func (s *Host) PistonGround(r *world.Region, e *world.Entity, lo, hi mgl32.Vec3,
 		}
 		t.stuck, t.stuckAt, t.stuckTicks, t.vel, t.planned = true, at, 0, mgl32.Vec3{}, false
 	} else {
-		t.stuck, t.stuckTicks, t.carried = false, 0, mgl32.Vec3{}
+		t.loosen()
 	}
 	e.Apply(world.Movement{Pos: pos, Rot: t.rot, OnGround: onGround, Tick: e.Tick()})
 }
