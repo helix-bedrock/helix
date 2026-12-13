@@ -24,8 +24,9 @@ import (
 // file answers its questions about a region. The Host is the world.ChunkSpawner the server
 // gives every dimension, so each ticking chunk gets one spawner tick after its block ticks.
 //
-// Not done yet (the spawner skips or refuses these): structure spawn areas (witch huts,
-// monuments, fortresses, outposts) and ancient cities, villages (player_in_village_filter
+// Structure spawn areas come from the generator (world.SpawnAreaGenerator): outposts so far.
+//
+// Not done yet (the spawner skips or refuses these): ancient cities, villages (player_in_village_filter
 // never blocks), /mobevent (every mob event is on, BDS's default), custom spawn rules (only
 // vanilla's spawn_rules.json is read). Players in other regions are not
 // seen by the distance filter; regions are far enough apart that this rarely matters.
@@ -88,7 +89,15 @@ type regionSpawn struct {
 	lv  spawn.Level
 	// tick is the world tick lv was filled for.
 	tick int64
+	// areas caches each chunk's structure spawn areas, worked out from the generator the
+	// first time the chunk asks; nil for a chunk without any. Emptied once it holds
+	// spawnAreaCacheSize chunks.
+	areas map[mcdb.ChunkPos][]spawn.Area
 }
+
+// spawnAreaCacheSize is how many chunks' spawn areas a region keeps before it forgets them
+// all and works them out again as chunks ask.
+const spawnAreaCacheSize = 4096
 
 type regionSpawnKey struct{}
 
@@ -132,8 +141,8 @@ func (s *Host) regionSpawnState(r *world.Region) *regionSpawn {
 		return nil
 	}
 	rs, ok := r.Local(regionSpawnKey{}, func() any {
-		seed := uint64(s.level.Seed) ^ r.ID()                                                                    //nolint:gosec // seed bits
-		return &regionSpawn{st: sg.sp.NewState(), rnd: spawnRand{rand.New(rand.NewPCG(seed, r.ID()))}, tick: -1} //nolint:gosec // gameplay randomness
+		seed := uint64(s.level.Seed) ^ r.ID()                                                                                                             //nolint:gosec // seed bits
+		return &regionSpawn{st: sg.sp.NewState(), rnd: spawnRand{rand.New(rand.NewPCG(seed, r.ID()))}, tick: -1, areas: map[mcdb.ChunkPos][]spawn.Area{}} //nolint:gosec // gameplay randomness
 	}).(*regionSpawn)
 	if !ok {
 		return nil
@@ -144,7 +153,7 @@ func (s *Host) regionSpawnState(r *world.Region) *regionSpawn {
 		s.fillSpawnLevel(r, &rs.lv)
 	}
 	rg := r.Dimension().Range()
-	rs.w = spawnWorld{s: s, sg: sg, r: r, d: r.Dimension(), minY: int32(rg[0]), maxY: int32(rg[1]) + 1, rnd: &rs.rnd, list: rs.w.list}
+	rs.w = spawnWorld{s: s, sg: sg, r: r, d: r.Dimension(), minY: int32(rg[0]), maxY: int32(rg[1]) + 1, rnd: &rs.rnd, list: rs.w.list, areas: rs.areas}
 	return rs
 }
 
@@ -198,6 +207,8 @@ type spawnWorld struct {
 	minY, maxY int32
 	rnd        *spawnRand
 	list       []*world.Entity
+	// areas is the region's structure spawn area cache (regionSpawn.areas).
+	areas map[mcdb.ChunkPos][]spawn.Area
 }
 
 func cubePos(p path.Pos) cube.Pos { return cube.Pos{int(p.X), int(p.Y), int(p.Z)} }
@@ -257,7 +268,26 @@ func (w *spawnWorld) NearestPlayer(p path.Vec3, maxDist float32) (path.Vec3, boo
 
 func (w *spawnWorld) InAncientCity(path.Pos) bool   { return false }
 func (w *spawnWorld) StructureSpawns(path.Pos) bool { return false }
-func (w *spawnWorld) MobEvent(string) bool          { return true }
+
+// SpawnAreas implements spawn.World: the chunk's structure spawn areas from the generator,
+// cached per region.
+func (w *spawnWorld) SpawnAreas(cx, cz int32) []spawn.Area {
+	pos := mcdb.ChunkPos{cx, cz}
+	if a, ok := w.areas[pos]; ok {
+		return a
+	}
+	if len(w.areas) >= spawnAreaCacheSize {
+		clear(w.areas)
+	}
+	var out []spawn.Area
+	for _, a := range w.d.SpawnAreas(pos, nil) {
+		out = append(out, spawn.Area{MinX: a.MinX, MinY: a.MinY, MinZ: a.MinZ, MaxX: a.MaxX, MaxY: a.MaxY, MaxZ: a.MaxZ,
+			Type: spawn.AreaType(a.Type)})
+	}
+	w.areas[pos] = out
+	return out
+}
+func (w *spawnWorld) MobEvent(string) bool { return true }
 func (w *spawnWorld) PlayerInVillage(path.Pos, int32) bool {
 	return false
 }

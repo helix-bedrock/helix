@@ -50,6 +50,16 @@ var (
 // other mobs the chunk's structures placed.
 func (v *Vanilla) TakeMobs(pos mcdb.ChunkPos) []world.GeneratedMob { return v.mobs.take(pos) }
 
+// SpawnAreas implements world.SpawnAreaGenerator with worldgen's structure spawn areas.
+func (v *Vanilla) SpawnAreas(pos mcdb.ChunkPos, dst []chunk.SpawnArea) []chunk.SpawnArea {
+	for _, a := range v.gen.SpawnAreas(pos[0], pos[1], nil) {
+		b := a.Box
+		dst = append(dst, chunk.SpawnArea{MinX: b.X0, MinY: b.Y0, MinZ: b.Z0, MaxX: b.X1, MaxY: b.Y1, MaxZ: b.Z1,
+			Type: chunk.SpawnAreaType(a.Type)})
+	}
+	return dst
+}
+
 // RestoreMobs is world.MobRestorer's: it generates the chunk again for its mobs.
 func (v *Vanilla) RestoreMobs(pos mcdb.ChunkPos) {
 	if v.mobs.has(pos) {

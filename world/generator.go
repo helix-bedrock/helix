@@ -86,6 +86,23 @@ func (d *Dimension) GeneratedMobs(pos mcdb.ChunkPos) []GeneratedMob {
 	return nil
 }
 
+// SpawnAreaGenerator is a Generator whose structures keep spawning their mobs: SpawnAreas
+// appends to dst the structure spawn areas of the chunk at pos, clipped to it (fortresses,
+// swamp huts, monuments, outposts). They follow from the seed, so they are worked out again
+// rather than saved, as BDS 1.26.70 no longer saves them. It may be called from any goroutine.
+type SpawnAreaGenerator interface {
+	SpawnAreas(pos mcdb.ChunkPos, dst []chunk.SpawnArea) []chunk.SpawnArea
+}
+
+// SpawnAreas appends the structure spawn areas of the chunk at pos to dst (see
+// SpawnAreaGenerator); dst unchanged when the generator has none. Runs: anywhere.
+func (d *Dimension) SpawnAreas(pos mcdb.ChunkPos, dst []chunk.SpawnArea) []chunk.SpawnArea {
+	if g, ok := d.conf.Generator.(SpawnAreaGenerator); ok {
+		return g.SpawnAreas(pos, dst)
+	}
+	return dst
+}
+
 // EnderEyeTargeter is a Generator that places strongholds. EnderEyeTarget returns where an
 // eye of ender thrown at block (x, z) flies to, false when there is none. It may be called
 // from any goroutine.
