@@ -44,16 +44,8 @@ tick on many cores at once, so large servers stay smooth.
 go run ./command/cmd/helix
 ```
 
-> [!WARNING]
-> **Android (Termux):** the build fails with `link: github.com/wlynxg/anet: invalid reference to
-> net.zoneCache`. A network library Helix uses (through pion) reaches into Go's `net` package on
-> Android, which Go 1.23 and later block by default. Turn that check off when building:
->
-> ```bash
-> go run -ldflags=-checklinkname=0 ./command/cmd/helix
-> ```
->
-> or once per shell: `export GOFLAGS=-ldflags=-checklinkname=0`. Other systems are not affected.
+Building a program, the options, working on the libraries and platform notes (Android) are in
+[`BUILDING.md`](BUILDING.md).
 
 Settings are in `server.properties`, written with the defaults if missing. The server opens the world
 in `worlds/Bedrock level`. Add `-testcmds` for stand-in
