@@ -231,8 +231,8 @@ type Ticker struct {
 	movedShape hook[MovedShapeFunc]
 	// stuckIn finds entities stuck in a moving block.
 	stuckIn hook[StuckInFunc]
-	// loosen knocks stuck projectiles loose when a piston starts to retract.
-	loosen hook[LoosenFunc]
+	// ground sets projectiles in a piston arm's block on or off the ground.
+	ground hook[GroundFunc]
 	// powerTNT is what power reaching a TNT block does.
 	powerTNT func(r *world.Region, pos cube.Pos)
 	// powerStructure is what power reaching or leaving a structure block does; on says which.

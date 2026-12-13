@@ -196,6 +196,10 @@ func (e *pistonEntity) TickBlockEntity(r *world.Region, pos cube.Pos) {
 	if e.newState == pistonExpanding && e.state != pistonExpanding && strength == 0 {
 		e.newState = e.state
 	}
+	// As BDS, while it stays extended it keeps projectiles in its arm's block on the ground.
+	if e.state == pistonExpanded && e.lastState == pistonExpanded {
+		e.groundProjectiles(r, pos, dir, true)
+	}
 	if e.lastState != e.state {
 		e.moveSound(r, pos)
 		e.lastState = e.state
@@ -220,6 +224,25 @@ func (e *pistonEntity) TickBlockEntity(r *world.Region, pos cube.Pos) {
 	e.step()
 	if e.state == pistonExpanding || e.state == pistonRetracting {
 		e.pushEntities(r, pos, dir)
+	}
+}
+
+// groundProjectiles sets the projectiles touching the arm's block on or off the ground: the
+// whole block at the piston plus its facing times the progress, as BDS. Runs: owner of the
+// piston's region.
+func (e *pistonEntity) groundProjectiles(r *world.Region, pos cube.Pos, dir pistonFacing, on bool) {
+	ground := e.t.ground.get()
+	if ground == nil {
+		return
+	}
+	front := pos.Side(pistonFaces[dir])
+	lo := mgl32.Vec3{float32(pos[0]), float32(pos[1]), float32(pos[2])}
+	lo = lo.Add(mgl32.Vec3{float32(front[0] - pos[0]), float32(front[1] - pos[1]), float32(front[2] - pos[2])}.Mul(e.progress))
+	hi := lo.Add(mgl32.Vec3{1, 1, 1})
+	c := e.t.circuitOf(r)
+	c.found = r.AppendEntitiesIn(c.found[:0], lo[0]-plateReach, lo[2]-plateReach, hi[0]+plateReach, hi[2]+plateReach)
+	for _, o := range c.found {
+		ground(r, o, lo, hi, on)
 	}
 }
 
@@ -480,19 +503,9 @@ func (e *pistonEntity) change(r *world.Region, pos cube.Pos, block uint32, dir p
 		if b, ok := r.Block(front, 0); ok && t.isArm(b) && r.SetBlock(front, 0, t.blocks.Air()) {
 			r.UpdateNeighbours(front)
 		}
-		// As BDS, after the arm is gone, stuck projectiles in the piston's and the arm's
-		// blocks fly for a tick: one lying in a mob hits it.
-		if loosen := t.loosen.get(); loosen != nil {
-			var lo, hi mgl32.Vec3
-			for i := range 3 {
-				lo[i], hi[i] = float32(min(pos[i], front[i])), float32(max(pos[i], front[i])+1)
-			}
-			c := t.circuitOf(r)
-			c.found = r.AppendEntitiesIn(c.found[:0], lo[0]-plateReach, lo[2]-plateReach, hi[0]+plateReach, hi[2]+plateReach)
-			for _, o := range c.found {
-				loosen(r, o, lo, hi)
-			}
-		}
+		// As BDS, after the arm is gone, stuck projectiles in the arm's block fly for a
+		// tick: one lying in a mob hits it.
+		e.groundProjectiles(r, pos, dir, false)
 		if pull {
 			e.spawnMoving(r, pos, back, false)
 		}

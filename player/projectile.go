@@ -93,6 +93,14 @@ const (
 
 	projectileFlags = 1<<protocol.EntityDataFlagHasGravity | 1<<protocol.EntityDataFlagHasCollision
 
+	// projectileKeyStuckTo is the block a stuck one is in, as BDS saves it; only while stuck.
+	projectileKeyStuckTo = "StuckToBlockPos"
+	// projectileKeyPlayer is BDS's "a player shot it" byte; projectileKeyCreative its
+	// "only creative players may take it" byte.
+	projectileKeyPlayer   = "player"
+	projectileKeyCreative = "isCreative"
+	// projectileKeyInGround, projectileKeyPickup and projectileKeyStuckAt are what Helix
+	// saved before it wrote BDS's keys: still read, never written.
 	projectileKeyInGround = "inGround"
 	projectileKeyPickup   = "pickup"
 	projectileKeyStuckAt  = "stuckAt"
@@ -1359,20 +1367,32 @@ func (t *Projectile) holderAt(r *world.Region, pos mgl32.Vec3) (cube.Pos, bool) 
 // below (a projectile lying on the floor), then the sides and the one above.
 var holderOrder = [...]cube.Pos{{0, 0, 0}, {0, -1, 0}, {-1, 0, 0}, {1, 0, 0}, {0, 0, -1}, {0, 0, 1}, {0, 1, 0}}
 
-// Loosen knocks e loose if it is a stuck projectile whose box touches lo..hi (faces count):
-// as BDS's retracting piston clears its on ground flag, it flies this tick, and one lying in
-// a mob hits it. Runs: owner of the entity's region.
-func (s *Host) Loosen(_ *world.Region, e *world.Entity, lo, hi mgl32.Vec3) {
+// PistonGround sets e on or off the ground if it is a projectile whose box touches lo..hi
+// (faces count), as BDS's piston sets its on ground flag. Off (a piston starting to retract):
+// a stuck one flies this tick, so one lying in a mob hits it. On (a piston staying
+// extended): a flying one stops, stuck where a block holds it, else it falls again on its
+// next tick, as BDS's next ground check finds nothing under it. Runs: owner of the entity's
+// region.
+func (s *Host) PistonGround(r *world.Region, e *world.Entity, lo, hi mgl32.Vec3, onGround bool) {
 	t, ok := e.Owner().(*Projectile)
-	if !ok || t.gone || !t.stuck || t.carrying() {
+	if !ok || t.gone || t.stuck == onGround || t.carrying() {
 		return
 	}
 	eLo, eHi := t.box(e)
 	if eHi[0] < lo[0] || eLo[0] > hi[0] || eHi[1] < lo[1] || eLo[1] > hi[1] || eHi[2] < lo[2] || eLo[2] > hi[2] {
 		return
 	}
-	t.stuck, t.stuckTicks, t.carried = false, 0, mgl32.Vec3{}
-	e.Apply(world.Movement{Pos: e.Position(), Rot: t.rot, Tick: e.Tick()})
+	pos := e.Position()
+	if onGround {
+		at, held := t.holderAt(r, pos)
+		if !held {
+			at = world.BlockAt(pos)
+		}
+		t.stuck, t.stuckAt, t.stuckTicks, t.vel, t.planned = true, at, 0, mgl32.Vec3{}, false
+	} else {
+		t.stuck, t.stuckTicks, t.carried = false, 0, mgl32.Vec3{}
+	}
+	e.Apply(world.Movement{Pos: pos, Rot: t.rot, OnGround: onGround, Tick: e.Tick()})
 }
 
 // carrying reports whether a piston is still moving its block.
@@ -1785,12 +1805,19 @@ func (t *Projectile) saveEntity(e *world.Entity) (chunk.Entity, bool) {
 	data[nbtkey.Pos] = []float32{pos[0], pos[1], pos[2]}
 	data[nbtkey.Motion] = []float32{t.vel[0], t.vel[1], t.vel[2]}
 	data[nbtkey.Rotation] = []float32{t.rot.Yaw, t.rot.Pitch}
-	var stuck uint8
+	delete(data, projectileKeyInGround)
+	delete(data, projectileKeyPickup)
+	delete(data, projectileKeyStuckAt)
+	delete(data, projectileKeyStuckTo)
 	if t.stuck {
-		stuck = 1
+		data[projectileKeyStuckTo] = []int32{int32(t.stuckAt[0]), int32(t.stuckAt[1]), int32(t.stuckAt[2])} //nolint:gosec // block positions fit
 	}
-	data[projectileKeyInGround] = stuck
-	data[projectileKeyPickup] = uint8(t.pickup)
+	if t.owner != nil {
+		data[projectileKeyPlayer] = uint8(1)
+	} else if _, ok := data[projectileKeyPlayer]; !ok {
+		data[projectileKeyPlayer] = uint8(0)
+	}
+	data[projectileKeyCreative] = flagByte(t.pickup == arrowPickupCreative)
 	t.saveTrident(data)
 	if t.isPotion() {
 		data[projectileKeyPotion] = t.potion
@@ -1800,8 +1827,20 @@ func (t *Projectile) saveEntity(e *world.Entity) (chunk.Entity, bool) {
 	if t.climate != "" {
 		data[mobKeyProperties] = map[string]any{propClimate: t.climate}
 	}
-	data[projectileKeyStuckAt] = []int32{int32(t.stuckAt[0]), int32(t.stuckAt[1]), int32(t.stuckAt[2])} //nolint:gosec // block positions fit
 	return chunk.Entity{ID: e.UniqueID(), Data: data}, true
+}
+
+// savedCubePos reads a saved block position: a list of three ints, or an int array.
+func savedCubePos(v any) (cube.Pos, bool) {
+	switch l := v.(type) {
+	case []int32:
+		if len(l) == 3 {
+			return cube.Pos{int(l[0]), int(l[1]), int(l[2])}, true
+		}
+	case [3]int32:
+		return cube.Pos{int(l[0]), int(l[1]), int(l[2])}, true
+	}
+	return cube.Pos{}, false
 }
 
 // isProjectile reports whether the entity type id is a projectile: its definition has the
@@ -1856,14 +1895,22 @@ func (s *Host) loadProjectile(r *world.Region, at mcdb.ChunkPos, saved chunk.Ent
 	if v, isList := floats(saved.Data[nbtkey.Rotation]); isList && len(v) == 2 {
 		t.rot = world.Rotation{Yaw: v[0], HeadYaw: v[0], Pitch: v[1]}
 	}
+	// BDS's keys: the block it is stuck in, and who may take it.
+	if at, ok := savedCubePos(saved.Data[projectileKeyStuckTo]); ok {
+		t.stuck, t.stuckAt = true, at
+	}
+	if v, isByte := saved.Data[projectileKeyCreative].(uint8); isByte && v != 0 {
+		t.pickup = arrowPickupCreative
+	}
+	// What Helix saved before.
 	if v, isByte := saved.Data[projectileKeyInGround].(uint8); isByte {
 		t.stuck = v != 0
 	}
 	if v, isByte := saved.Data[projectileKeyPickup].(uint8); isByte {
 		t.pickup = arrowPickup(v)
 	}
-	if v, isList := saved.Data[projectileKeyStuckAt].([]int32); isList && len(v) == 3 {
-		t.stuckAt = cube.Pos{int(v[0]), int(v[1]), int(v[2])}
+	if at, ok := savedCubePos(saved.Data[projectileKeyStuckAt]); ok {
+		t.stuckAt = at
 	}
 	t.loadTrident(saved.Data)
 	if v, isShort := saved.Data[projectileKeyPotion].(int16); isShort {

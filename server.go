@@ -484,7 +484,7 @@ func (s *Server) hookCircuits(host *player.Host) {
 	c.SetPistonBox(host.PistonBox)
 	c.SetMovedShape(host.MovedShape)
 	c.SetStuckIn(host.StuckIn)
-	c.SetLoosen(host.Loosen)
+	c.SetGround(host.PistonGround)
 	c.SetCartBox(host.CartBox)
 	c.SetPowerTNT(host.PowerTNT)
 	c.SetPowerStructure(host.PowerStructureBlock)

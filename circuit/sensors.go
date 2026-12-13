@@ -87,14 +87,15 @@ type StuckInFunc func(e *world.Entity) (cube.Pos, bool)
 // with their block. Call it before any player joins.
 func (t *Ticker) SetStuckIn(fn StuckInFunc) { t.stuckIn.set(fn) }
 
-// LoosenFunc knocks e loose if it is a stuck projectile whose box touches lo..hi (faces
-// count), as BDS's retracting piston clears its on ground flag: for one tick it flies
-// again, and hits what it is in. Runs: owner of the entity's region.
-type LoosenFunc func(r *world.Region, e *world.Entity, lo, hi mgl32.Vec3)
+// GroundFunc sets the on ground state of e if it is a projectile whose box touches lo..hi
+// (faces count), as BDS's piston sets its flag: off as the piston starts to retract, so a
+// stuck one flies for a tick and hits what it is in; on every tick the piston stays
+// extended. Runs: owner of the entity's region.
+type GroundFunc func(r *world.Region, e *world.Entity, lo, hi mgl32.Vec3, onGround bool)
 
-// SetLoosen sets what a piston starting to retract does to the stuck projectiles in the
-// piston's and its arm's blocks, at any time. Without it they stay stuck.
-func (t *Ticker) SetLoosen(fn LoosenFunc) { t.loosen.set(fn) }
+// SetGround sets what pistons do to projectiles in their arm's block, at any time. Without
+// it they leave projectiles alone.
+func (t *Ticker) SetGround(fn GroundFunc) { t.ground.set(fn) }
 
 // observerFace is the way an observer looks.
 func observerFace(states map[string]any) redstone.Face {

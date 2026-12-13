@@ -319,3 +319,37 @@ func TestProjectilesAreNeverMobs(t *testing.T) {
 		}
 	})
 }
+
+// TestStuckArrowSavesAsBDS checks a stuck creative arrow saves BDS's keys (StuckToBlockPos,
+// isCreative; BDS's trident save holds these, not Helix's old inGround, stuckAt, pickup) and
+// comes back stuck in the same block, still only for creative players.
+func TestStuckArrowSavesAsBDS(t *testing.T) {
+	p, d := machineWorld(t)
+	spec, _ := p.s.projectileSpec(nameArrow, arrowGroupPlayer)
+	onRegion(d, func(r *world.Region) {
+		a := p.s.SpawnProjectile(r.Dimension(), spec, mgl32.Vec3{3.5, 300, 4.5}, mgl32.Vec3{0, 0, 1}, spec.Power, nil)
+		a.stuck, a.stuckAt, a.pickup = true, cube.Pos{3, 299, 4}, arrowPickupCreative
+		saved, _ := a.saveEntity(a.entity)
+		for _, k := range []string{projectileKeyInGround, projectileKeyStuckAt, projectileKeyPickup} {
+			if _, has := saved.Data[k]; has {
+				t.Errorf("saved Helix's old key %s", k)
+			}
+		}
+		if at, ok := savedCubePos(saved.Data[projectileKeyStuckTo]); !ok || at != (cube.Pos{3, 299, 4}) || saved.Data[projectileKeyCreative] != uint8(1) {
+			t.Fatalf("saved %v", saved.Data)
+		}
+		if !p.s.loadEntity(r, mcdb.ChunkPos{}, chunk.Entity{ID: 79, Data: saved.Data}) {
+			t.Fatal("did not load")
+		}
+		var buf [16]*world.Entity
+		for _, e := range r.AppendEntitiesIn(buf[:0], 0, 0, 16, 16) {
+			if b, ok := e.Owner().(*Projectile); ok && e.UniqueID() == 79 {
+				if !b.stuck || b.stuckAt != (cube.Pos{3, 299, 4}) || b.pickup != arrowPickupCreative {
+					t.Errorf("came back stuck %v at %v, pickup %v", b.stuck, b.stuckAt, b.pickup)
+				}
+				return
+			}
+		}
+		t.Error("the loaded arrow is not there")
+	})
+}
