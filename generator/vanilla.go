@@ -15,6 +15,7 @@ import (
 	"github.com/helix-bedrock/world/mcdb"
 	"github.com/helix-bedrock/worldgen/blocks"
 	"github.com/helix-bedrock/worldgen/overworld"
+	"github.com/helix-bedrock/worldgen/structure"
 
 	"github.com/helix-bedrock/helix-data/blockname"
 )
@@ -52,7 +53,12 @@ func (v *Vanilla) TakeMobs(pos mcdb.ChunkPos) []world.GeneratedMob { return v.mo
 
 // SpawnAreas implements world.SpawnAreaGenerator with worldgen's structure spawn areas.
 func (v *Vanilla) SpawnAreas(pos mcdb.ChunkPos, dst []chunk.SpawnArea) []chunk.SpawnArea {
-	for _, a := range v.gen.SpawnAreas(pos[0], pos[1], nil) {
+	return appendSpawnAreas(dst, v.gen.SpawnAreas(pos[0], pos[1], nil))
+}
+
+// appendSpawnAreas appends worldgen's spawn areas to dst as the world format's.
+func appendSpawnAreas(dst []chunk.SpawnArea, areas []structure.SpawnArea) []chunk.SpawnArea {
+	for _, a := range areas {
 		b := a.Box
 		dst = append(dst, chunk.SpawnArea{MinX: b.X0, MinY: b.Y0, MinZ: b.Z0, MaxX: b.X1, MaxY: b.Y1, MaxZ: b.Z1,
 			Type: chunk.SpawnAreaType(a.Type)})

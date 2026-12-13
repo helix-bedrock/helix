@@ -283,10 +283,11 @@ commits.
   blocks, a refused transformation leaves the mob as it was. `SpawnMob`, `SpawnMobEvent` and a
   saved mob loading with its chunk fire none (`sim/mobspawn_test.go`).
 - **Structure spawn areas (written from BDS 1.21.3's code, not tested in game):** pillager
-  outposts keep spawning pillagers and captains at their watchtower, as BDS: the generator gives
+  outposts (pillagers, captains), swamp huts (witches), ocean monuments (guardians) and nether
+  fortresses (blazes, wither skeletons, zombified piglins, magma cubes, skeletons) keep
+  spawning their mobs, as BDS: the generator gives
   each chunk's areas (`world.SpawnAreaGenerator`, rebuilt from the seed, not saved, as BDS
-  1.26.70), the entity library's spawner spawns there before the normal cluster. Swamp huts,
-  monuments and fortresses have their mob lists but no areas yet.
+  1.26.70), the entity library's spawner spawns there before the normal cluster.
 - **Mob persistence (written from BDS 1.21.3's code, not tested in game):** as BDS, a mob
   becomes persistent (never despawns) when it accepts any player interaction (fed, sheared,
   milked, leashed, named, ridden, traded with), when it follows a player's food (tempt), and

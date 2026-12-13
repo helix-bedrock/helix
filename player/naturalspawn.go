@@ -24,7 +24,8 @@ import (
 // file answers its questions about a region. The Host is the world.ChunkSpawner the server
 // gives every dimension, so each ticking chunk gets one spawner tick after its block ticks.
 //
-// Structure spawn areas come from the generator (world.SpawnAreaGenerator): outposts so far.
+// Structure spawn areas come from the generator (world.SpawnAreaGenerator): outposts, swamp
+// huts, ocean monuments and nether fortresses.
 //
 // Not done yet (the spawner skips or refuses these): ancient cities, villages (player_in_village_filter
 // never blocks), /mobevent (every mob event is on, BDS's default), custom spawn rules (only

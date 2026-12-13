@@ -24,6 +24,8 @@ type Nether struct {
 	pool  sync.Pool
 	// mobs are the structure mobs of generated chunks, until their first tick.
 	mobs mobStash
+	// gen is worldgen's Nether, for its fortresses' spawn areas.
+	gen *nether.Nether
 }
 
 var (
@@ -34,6 +36,11 @@ var (
 
 // TakeMobs is world.MobGenerator's: the mobs the chunk's structures placed.
 func (n *Nether) TakeMobs(pos mcdb.ChunkPos) []world.GeneratedMob { return n.mobs.take(pos) }
+
+// SpawnAreas implements world.SpawnAreaGenerator with the fortresses' spawn areas.
+func (n *Nether) SpawnAreas(pos mcdb.ChunkPos, dst []chunk.SpawnArea) []chunk.SpawnArea {
+	return appendSpawnAreas(dst, n.gen.SpawnAreas(pos[0], pos[1], nil))
+}
 
 // RestoreMobs is world.MobRestorer's: it generates the chunk again for its mobs.
 func (n *Nether) RestoreMobs(pos mcdb.ChunkPos) {
@@ -60,7 +67,7 @@ func NewNether(reg *registry.Registry, seed int64) (*Nether, error) {
 	if err != nil {
 		return nil, fmt.Errorf("generator: nether: %w", err)
 	}
-	n := &Nether{air: reg.Blocks.Air()}
+	n := &Nether{air: reg.Blocks.Air(), gen: gen}
 	n.cache.make = func() *nether.Cache { return nether.NewCache(gen, cacheChunks) }
 	n.pool.New = func() any { return new(nether.Chunk) }
 	return n, nil
