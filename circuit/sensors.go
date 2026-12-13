@@ -53,6 +53,9 @@ type Push struct {
 	Arm bool
 	// Launch is set when a moving slime block pushes it, which also throws it that way.
 	Launch bool
+	// Carry is set when it is stuck in the block the piston moves (an arrow or trident in
+	// it) and goes along with that block instead of being pushed out of it.
+	Carry bool
 }
 
 // EntityPushFunc moves an entity a piston runs into. It returns true when an arm pushed
@@ -83,6 +86,15 @@ type StuckInFunc func(e *world.Entity) (cube.Pos, bool)
 // SetStuckIn sets how pistons find entities stuck in the blocks they move, which go along
 // with their block. Call it before any player joins.
 func (t *Ticker) SetStuckIn(fn StuckInFunc) { t.stuckIn.set(fn) }
+
+// LoosenFunc knocks e loose if it is a stuck projectile whose box touches lo..hi (faces
+// count), as BDS's retracting piston clears its on ground flag: for one tick it flies
+// again, and hits what it is in. Runs: owner of the entity's region.
+type LoosenFunc func(r *world.Region, e *world.Entity, lo, hi mgl32.Vec3)
+
+// SetLoosen sets what a piston starting to retract does to the stuck projectiles in the
+// piston's and its arm's blocks, at any time. Without it they stay stuck.
+func (t *Ticker) SetLoosen(fn LoosenFunc) { t.loosen.set(fn) }
 
 // observerFace is the way an observer looks.
 func observerFace(states map[string]any) redstone.Face {

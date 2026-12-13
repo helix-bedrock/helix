@@ -117,6 +117,8 @@ type ProjectileSpec struct {
 	ID string
 	// Width and Height are its collision box.
 	Width, Height float32
+	// PushableByBlock is set when it has minecraft:pushable_by_block: pistons push it.
+	PushableByBlock bool
 	// Power is its speed when shot, in blocks a tick. Gravity is what it loses each tick;
 	// Inertia what is left of its speed each tick, LiquidInertia the same in water.
 	Power, Gravity, Inertia, LiquidInertia float32
@@ -418,6 +420,7 @@ func parseProjectileSpec(id, group string, definition []byte) (ProjectileSpec, e
 		AngleOffset: c.AngleOffset, SplashPotion: c.OnHit.Thrown != nil, SplashRange: projectileSplashRange,
 		DouseFire: c.OnHit.Douse != nil,
 	}
+	_, s.PushableByBlock = d.Entity.Components["minecraft:pushable_by_block"]
 	if me := c.OnHit.MobEffect; me != nil {
 		for _, e := range me.Effects {
 			s.HitEffects = append(s.HitEffects, HitEffect{Name: e.Effect, Amplifier: e.Amplifier, Easy: e.Easy, Normal: e.Normal, Hard: e.Hard})
@@ -1310,6 +1313,68 @@ func (t *Projectile) pistonCarry(e *world.Entity, by mgl32.Vec3) {
 	e.Apply(world.Movement{Pos: e.Position().Add(by), Rot: t.rot, OnGround: true, Tick: e.Tick()})
 }
 
+// box is its collision box as pistons move it: an actor's box, standing on its position, so
+// a trident lying on the floor slides along it (BDS moves one so).
+func (t *Projectile) box(e *world.Entity) (lo, hi mgl32.Vec3) {
+	at, half := e.Position(), t.spec.Width/2
+	return mgl32.Vec3{at[0] - half, at[1], at[2] - half}, mgl32.Vec3{at[0] + half, at[1] + t.spec.Height, at[2] + half}
+}
+
+// pistonPush moves it out of a piston's arm or a moved block, stopped by blocks, as BDS
+// moves any actor with minecraft:pushable_by_block. A stuck one stays stuck if a block
+// still holds it where it lands (a trident lying on the floor slides along it), else it
+// falls.
+func (t *Projectile) pistonPush(r *world.Region, e *world.Entity, by mgl32.Vec3) {
+	moved, ok := t.s.clipBoxMove(r, e, by)
+	if !ok {
+		return
+	}
+	pos := e.Position().Add(moved)
+	if t.stuck {
+		if at, held := t.holderAt(r, pos); held {
+			t.stuckAt = at
+		} else {
+			t.stuck, t.stuckTicks, t.carried = false, 0, mgl32.Vec3{}
+		}
+	}
+	e.Apply(world.Movement{Pos: pos, Rot: t.rot, OnGround: t.stuck, Tick: e.Tick()})
+}
+
+// holderAt finds a block whose collision box holds pos (faces count), looking first at the
+// block it is stuck in, then at the one pos is in and those around it.
+func (t *Projectile) holderAt(r *world.Region, pos mgl32.Vec3) (cube.Pos, bool) {
+	if t.heldIn(r, t.stuckAt, pos) {
+		return t.stuckAt, true
+	}
+	in := world.BlockAt(pos)
+	for _, d := range holderOrder {
+		if at := in.Add(d); t.heldIn(r, at, pos) {
+			return at, true
+		}
+	}
+	return cube.Pos{}, false
+}
+
+// holderOrder is where holderAt looks around the block a point is in: that block, the one
+// below (a projectile lying on the floor), then the sides and the one above.
+var holderOrder = [...]cube.Pos{{0, 0, 0}, {0, -1, 0}, {-1, 0, 0}, {1, 0, 0}, {0, 0, -1}, {0, 0, 1}, {0, 1, 0}}
+
+// Loosen knocks e loose if it is a stuck projectile whose box touches lo..hi (faces count):
+// as BDS's retracting piston clears its on ground flag, it flies this tick, and one lying in
+// a mob hits it. Runs: owner of the entity's region.
+func (s *Host) Loosen(_ *world.Region, e *world.Entity, lo, hi mgl32.Vec3) {
+	t, ok := e.Owner().(*Projectile)
+	if !ok || t.gone || !t.stuck || t.carrying() {
+		return
+	}
+	eLo, eHi := t.box(e)
+	if eHi[0] < lo[0] || eLo[0] > hi[0] || eHi[1] < lo[1] || eLo[1] > hi[1] || eHi[2] < lo[2] || eLo[2] > hi[2] {
+		return
+	}
+	t.stuck, t.stuckTicks, t.carried = false, 0, mgl32.Vec3{}
+	e.Apply(world.Movement{Pos: e.Position(), Rot: t.rot, Tick: e.Tick()})
+}
+
 // carrying reports whether a piston is still moving its block.
 func (t *Projectile) carrying() bool {
 	return t.carried != (mgl32.Vec3{}) && t.stuckTicks-t.carriedAt < carryWaitTicks
@@ -1332,12 +1397,20 @@ var arrowTouchReach = mgl32.Vec3{1, 0.5, 1}
 
 // heldBy reports whether its block still has a collision box where it sits.
 func (t *Projectile) heldBy(r *world.Region, pos mgl32.Vec3) bool {
-	b, ok := r.Block(t.stuckAt, 0)
-	if !ok {
+	if _, ok := r.Block(t.stuckAt, 0); !ok {
 		return true
 	}
-	for _, box := range t.s.boxesAt(r, t.stuckAt, b) {
-		at := t.stuckAt
+	return t.heldIn(r, t.stuckAt, pos)
+}
+
+// heldIn reports whether the block at at has a collision box holding pos; false when it is
+// not loaded.
+func (t *Projectile) heldIn(r *world.Region, at cube.Pos, pos mgl32.Vec3) bool {
+	b, ok := r.Block(at, 0)
+	if !ok {
+		return false
+	}
+	for _, box := range t.s.boxesAt(r, at, b) {
 		lo := mgl32.Vec3{float32(at[0]) + box[0], float32(at[1]) + box[1], float32(at[2]) + box[2]}
 		hi := mgl32.Vec3{float32(at[0]) + box[3], float32(at[1]) + box[4], float32(at[2]) + box[5]}
 		if insideBox(pos, lo, hi) {

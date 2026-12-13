@@ -1,0 +1,92 @@
+package helix
+
+import (
+	"os"
+	"testing"
+
+	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix/player"
+	"github.com/helix-bedrock/helix/world"
+	"github.com/helix-bedrock/world/cube"
+	"github.com/helix-bedrock/world/mcdb"
+)
+
+// TestTridentKiller loads a player-built trident killer, exported from BDS 1.26.70 (a
+// compressed .mcstructure): an observer clock drives four pistons around a 2x2 chamber with
+// a trident lying on its floor. As on BDS, the arms push the trident about the floor, and
+// each piston that starts to retract knocks it loose for a tick, so it hits a creeper in
+// the chamber for 8 at a time. On BDS the creeper died after three hits within about 90
+// ticks; the clock's phase decides the exact ticks.
+func TestTridentKiller(t *testing.T) {
+	raw, err := os.ReadFile("testdata/trident_killer.mcstructure")
+	if err != nil {
+		t.Fatal(err)
+	}
+	tpl, err := mcdb.DecodeStructureTemplate(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, _ := runServer(t, testConfig(t))
+	d := s.overworld
+	ticket := d.KeepLoaded(world.Radius(48, 8, 48), true)
+	defer ticket.Release()
+	// Away from chunk edges, so every scheduled tick of the clock has its neighbours loaded.
+	const oy, ox = 100, 24
+	run := func(fn func(r *world.Region)) {
+		done := make(chan struct{})
+		d.RunAt(mcdb.ChunkPos{}, func(r *world.Region) { fn(r); close(done) })
+		<-done
+	}
+	waitFor(t, "chunks", func() bool {
+		ok := false
+		run(func(r *world.Region) { _, ok = r.Block(cube.Pos{47, oy, 47}, 0) })
+		return ok
+	})
+	var tick int64
+	var tr *world.Entity
+	run(func(r *world.Region) {
+		s.Host().LoadStructureAt(r, tpl, cube.Pos{ox, oy, ox}, player.StructureLoad{IncludeEntities: true, IncludeBlocks: true, Integrity: 100})
+		tick = r.CurrentTick()
+	})
+	var cr *player.Mob
+	start := mgl32.Vec3{ox + 2.125, oy + 1, ox + 1.875}
+	moved, hits := false, 0
+	last := float32(-1)
+	waitFor(t, "the creeper to die", func() bool {
+		var now int64
+		dead := false
+		run(func(r *world.Region) {
+			now = r.CurrentTick()
+			if cr == nil && now >= tick+20 {
+				cr, _ = s.Host().SpawnMob(d, "minecraft:creeper", mgl32.Vec3{ox + 2, oy + 1, ox + 2}, 0)
+			}
+			if tr == nil {
+				for _, e := range r.AppendEntities(nil) {
+					if _, ok := e.Owner().(*player.Projectile); ok {
+						tr = e
+					}
+				}
+			}
+			if tr != nil && tr.Position().Sub(start).Len() > 0.1 {
+				moved = true
+			}
+			if cr != nil && now > tick+22 {
+				if h := cr.Health(); last >= 0 && h < last {
+					hits++
+				}
+				last = cr.Health()
+				dead = cr.Health() <= 0
+			}
+		})
+		if now > tick+400 {
+			t.Fatalf("creeper alive after 400 ticks: health %v, %d hits, trident moved %v", last, hits, moved)
+		}
+		return dead
+	})
+	if !moved {
+		t.Fatal("the pistons never moved the trident")
+	}
+	if hits < 2 {
+		t.Fatalf("creeper died after %d hits, want three of 8", hits)
+	}
+}

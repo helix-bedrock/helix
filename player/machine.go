@@ -576,6 +576,13 @@ func (s *Host) PistonBox(e *world.Entity) (lo, hi mgl32.Vec3, mob, ok bool) {
 	case *XPOrb:
 		lo, hi, ok = o.BlastBox()
 		return lo, hi, false, ok
+	case *Projectile:
+		// Those with minecraft:pushable_by_block, as BDS: all but shulker bullets.
+		if o.gone || !o.spec.PushableByBlock {
+			return lo, hi, false, false
+		}
+		lo, hi = o.box(e)
+		return lo, hi, false, true
 	}
 	return s.EntityBox(e)
 }
@@ -614,8 +621,14 @@ func (s *Host) PistonPush(r *world.Region, e *world.Entity, p circuit.Push) bool
 		o.pistonPush(r, p.By, throw, thrown)
 		return false
 	case *Projectile:
-		if o.stuck && !o.gone {
-			o.pistonCarry(e, p.By)
+		switch {
+		case o.gone:
+		case p.Carry:
+			if o.stuck {
+				o.pistonCarry(e, p.By)
+			}
+		default:
+			o.pistonPush(r, e, p.By)
 		}
 		return false
 	}

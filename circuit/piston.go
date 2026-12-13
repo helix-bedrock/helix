@@ -419,7 +419,7 @@ func (e *pistonEntity) carriesStuck(r *world.Region, o *world.Entity, base cube.
 		return false
 	}
 	if by != (mgl32.Vec3{}) {
-		e.moveEntity(r, o, Push{By: by})
+		e.moveEntity(r, o, Push{By: by, Carry: true})
 	}
 	return true
 }
@@ -479,6 +479,19 @@ func (e *pistonEntity) change(r *world.Region, pos cube.Pos, block uint32, dir p
 		r.UpdateNeighbours(pos)
 		if b, ok := r.Block(front, 0); ok && t.isArm(b) && r.SetBlock(front, 0, t.blocks.Air()) {
 			r.UpdateNeighbours(front)
+		}
+		// As BDS, after the arm is gone, stuck projectiles in the piston's and the arm's
+		// blocks fly for a tick: one lying in a mob hits it.
+		if loosen := t.loosen.get(); loosen != nil {
+			var lo, hi mgl32.Vec3
+			for i := range 3 {
+				lo[i], hi[i] = float32(min(pos[i], front[i])), float32(max(pos[i], front[i])+1)
+			}
+			c := t.circuitOf(r)
+			c.found = r.AppendEntitiesIn(c.found[:0], lo[0]-plateReach, lo[2]-plateReach, hi[0]+plateReach, hi[2]+plateReach)
+			for _, o := range c.found {
+				loosen(r, o, lo, hi)
+			}
 		}
 		if pull {
 			e.spawnMoving(r, pos, back, false)
