@@ -14,10 +14,10 @@ import (
 )
 
 // TestWitherWalkAwayAndBack walks a player out of a wither's chunks after its charge-up and
-// back: the wither, saved and loaded again as its chunks left and came back, must not start
-// its charge-up again (BDS restores its saved spawning frames, 0 once it is over).
+// back, from several distances: the client must be told again that its charge-up is over (the
+// AddActor and, as BDS, the whole actor data after it), or it plays the charge-up again.
 func TestWitherWalkAwayAndBack(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
 	defer cancel()
 	w, err := Start(ctx, Config{}, 0)
 	if err != nil {
@@ -52,28 +52,39 @@ func TestWitherWalkAwayAndBack(t *testing.T) {
 	}
 	eventually(t, "the wither shown", func() bool { n, _, _ := withers(); return n == 1 })
 	time.Sleep(13 * time.Second) // past the 200-tick charge-up
-	onPlayer(ctx, t, w, b, func(p *player.Player) {
-		p.Teleport(p.Dimension(), home.Add(mgl32.Vec3{3000, 0, 3000}), world.Rotation{})
-	})
-	time.Sleep(15 * time.Second)
-	before := len(b.Received(packet.IDSetActorData))
-	onPlayer(ctx, t, w, b, func(p *player.Player) { p.Teleport(p.Dimension(), home, world.Rotation{}) })
-	eventually(t, "the wither shown again", func() bool { n, _, _ := withers(); return n >= 2 })
-	n, rid, meta := withers()
-	t.Logf("AddActor #%d: key48=%v key105=%v", n, meta[protocol.EntityDataKeyInvulnerableTicks], meta[protocol.EntityDataKeySpawningFrames])
-	time.Sleep(5 * time.Second)
-	for _, pk := range b.Received(packet.IDSetActorData)[before:] {
-		if d, ok := pk.(*packet.SetActorData); ok && d.EntityRuntimeID == rid {
-			if v, ok := d.EntityMetadata[protocol.EntityDataKeyInvulnerableTicks]; ok {
-				t.Errorf("after coming back: invulnerable ticks %v (charge-up again)", v)
-				break
+	for i, away := range []float32{100, 200, 400, 3000} {
+		before := len(b.Received(packet.IDSetActorData))
+		onPlayer(ctx, t, w, b, func(p *player.Player) {
+			p.Teleport(p.Dimension(), home.Add(mgl32.Vec3{away, 0, 0}), world.Rotation{})
+		})
+		time.Sleep(8 * time.Second)
+		onPlayer(ctx, t, w, b, func(p *player.Player) { p.Teleport(p.Dimension(), home, world.Rotation{}) })
+		eventually(t, "the wither shown again", func() bool { n, _, _ := withers(); return n >= i+2 })
+		n, rid, meta := withers()
+		t.Logf("%v blocks away, AddActor #%d: key48=%v key105=%v", away, n, meta[protocol.EntityDataKeyInvulnerableTicks], meta[protocol.EntityDataKeySpawningFrames])
+		time.Sleep(3 * time.Second)
+		full := false
+		for _, pk := range b.Received(packet.IDSetActorData)[before:] {
+			d, ok := pk.(*packet.SetActorData)
+			if !ok || d.EntityRuntimeID != rid {
+				continue
+			}
+			if v, ok := d.EntityMetadata[protocol.EntityDataKeyInvulnerableTicks].(int32); ok && v > 0 {
+				t.Errorf("%v blocks away, after coming back: invulnerable ticks %v (charge-up again)", away, v)
+			}
+			// The whole actor data again after the AddActor, as BDS: it carries spawning frames.
+			if v, ok := d.EntityMetadata[protocol.EntityDataKeySpawningFrames].(int32); ok && v == 0 {
+				full = true
 			}
 		}
-	}
-	if v, ok := meta[protocol.EntityDataKeyInvulnerableTicks].(int32); ok && v > 0 {
-		t.Errorf("AddActor after coming back has invulnerable ticks %d", v)
-	}
-	if v, ok := meta[protocol.EntityDataKeySpawningFrames].(int32); ok && v > 0 {
-		t.Errorf("AddActor after coming back has spawning frames %d", v)
+		if !full {
+			t.Errorf("%v blocks away: no whole actor data after the AddActor", away)
+		}
+		if v, ok := meta[protocol.EntityDataKeyInvulnerableTicks].(int32); !ok || v > 0 {
+			t.Errorf("%v blocks away: AddActor invulnerable ticks %v, want 0", away, meta[protocol.EntityDataKeyInvulnerableTicks])
+		}
+		if v, ok := meta[protocol.EntityDataKeySpawningFrames].(int32); !ok || v > 0 {
+			t.Errorf("%v blocks away: AddActor spawning frames %v, want 0", away, meta[protocol.EntityDataKeySpawningFrames])
+		}
 	}
 }

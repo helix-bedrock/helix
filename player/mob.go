@@ -308,13 +308,22 @@ func (m *Mob) spawnPackets(e *world.Entity) []packet.Packet {
 	if a.hasJump {
 		attrs = append(attrs, protocol.AttributeValue{Name: attrJumpStrengthName, Value: a.jump, Max: max(a.jumpMax, a.jump)})
 	}
+	md := m.shownData()
 	pks := m.spawnEquipment([]packet.Packet{&packet.AddActor{
 		EntityUniqueID: e.UniqueID(), EntityRuntimeID: e.RuntimeID(), EntityType: m.m.Type(),
 		Position: e.Position(), Velocity: mglVec(m.m.Body().Vel),
 		Pitch: pitch, Yaw: yaw, HeadYaw: head, BodyYaw: body,
-		Attributes: attrs, EntityMetadata: m.shownData(), EntityLinks: m.rideLinks(e),
+		Attributes: attrs, EntityMetadata: md, EntityLinks: m.rideLinks(e),
 		EntityProperties: m.spawnProperties(),
 	}})
+	if m.wither != nil {
+		// BDS 1.26.70 follows a wither's AddActor with its whole actor data again (recorded).
+		// Without it a client that gets the wither back, after it left the client's range,
+		// plays the charge-up again (shield and spin, reported in game): the client starts
+		// a new wither charging and the spawning frames in the AddActor alone do not stop it.
+		// Whether BDS does this for every mob was not recorded.
+		pks = append(pks, &packet.SetActorData{EntityRuntimeID: e.RuntimeID(), EntityMetadata: md})
+	}
 	return pks
 }
 
