@@ -115,7 +115,7 @@ func (s *Host) placeBlockData(r *world.Region, pl *Placement) {
 			delete(saved, k)
 		}
 	}
-	fresh, ok := chestEntities{s: s}.Load(pl.Pos, saved)
+	fresh, ok := s.blockEntityMaker(r).Load(pl.Pos, saved)
 	if !ok || fresh == nil {
 		return
 	}
