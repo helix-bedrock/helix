@@ -109,6 +109,9 @@ func (p *Player) interactMob(o *Mob, d *protocol.UseItemOnEntityTransactionData)
 		p.s.log.Debug("mob interact", "err", err)
 		return
 	}
+	// As BDS: any interaction a mob accepts makes it persistent, so fed, sheared or
+	// milked farm animals never despawn.
+	o.m.SetPersistent()
 	p.runInteraction(r, o, it)
 	p.flush()
 }
@@ -117,14 +120,20 @@ func (p *Player) interactMob(o *Mob, d *protocol.UseItemOnEntityTransactionData)
 // 1.26.60's PlayerInteractionSystem order (mob/tame.go), after BDS's dye
 // (mobdye.go): bucketable, tameable, trusting,
 // ageable, healable and breedable, bribeable, leashable, nameable, spawn egg, tamemount, rideable,
-// sittable, trading, giveable, then the open inventory. The first that applies wins.
+// sittable, trading, giveable, then the open inventory. The first that applies wins, and makes
+// the mob persistent.
 // Piglins and piglin brutes, as BDS, offer only the components' interactions: no dye
 // before them and no open inventory after them, though their inventory is not private.
 func (p *Player) mobInteractions(r *world.Region, o *Mob) {
 	piglin := componentsOnly(o.m.Type())
-	_ = (!piglin && p.dyeMob(o)) || p.bucketMob(r, o) || p.tameMob(o) || p.trustMob(o) || p.feedMob(o) || p.bribeMob(o) ||
+	accepted := (!piglin && p.dyeMob(o)) || p.bucketMob(r, o) || p.tameMob(o) || p.trustMob(o) || p.feedMob(o) || p.bribeMob(o) ||
 		p.leashMob(o) || p.leashToMob(o) || p.nameMob(o) || p.eggOnMob(o) || p.feedMount(o) || p.mountMob(o) || p.sitMob(o) ||
 		p.openTrade(r, o) || p.giveMob(o) || (!piglin && p.mayOpenMob(o))
+	if accepted {
+		// As BDS: a mob that accepts a player's interaction (fed, leashed, named, ridden,
+		// traded with) becomes persistent and never despawns.
+		o.m.SetPersistent()
+	}
 }
 
 // componentsOnly reports the mob types whose right-click offers nothing but the

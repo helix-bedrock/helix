@@ -83,6 +83,9 @@ func (o *Mob) spawnAllowed(r *world.Region, reason SpawnReason) bool {
 // spawn puts the mob from newMob in r's dimension unless a MobSpawnEvent listener refuses it;
 // false if one did.
 func (o *Mob) spawn(r *world.Region, reason SpawnReason) bool {
+	if reason.persists() {
+		o.m.SetPersistent()
+	}
 	if !o.spawnAllowed(r, reason) {
 		return false
 	}
@@ -98,4 +101,17 @@ func (s *Host) spawnMobFor(r *world.Region, typ string, pos mgl32.Vec3, yaw floa
 		return nil, false
 	}
 	return o, true
+}
+
+// persists reports the spawn reasons whose mobs BDS makes persistent (never despawn) as they
+// spawn: spawn eggs, breeding, hatching, buckets, structures, transformations, slime splits
+// and /summon. Natural spawns persist only when their spawn rule says so; spawner, beehive,
+// built, jockey, warden, summoned and effect mobs do not. A MobSpawnEvent listener sees the
+// mark and may change it.
+func (r SpawnReason) persists() bool {
+	switch r {
+	case SpawnEgg, SpawnBreeding, SpawnHatch, SpawnBucket, SpawnStructure, SpawnTransformed, SpawnSplit, SpawnCommand:
+		return true
+	}
+	return false
 }

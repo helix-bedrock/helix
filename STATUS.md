@@ -1,6 +1,6 @@
 # What Helix does
 
-Status as of 2026-12-09. Helix follows **Minecraft 1.26.70** (protocol 2259). Helix was **restarted
+Status as of 2026-12-13. Helix follows **Minecraft 1.26.70** (protocol 2259). Helix was **restarted
 from scratch with its own architecture.** Everything is written from BDS 1.26.60's and 1.26.70's code, so it should behave as vanilla does; the marks say how far each
 part has been checked.
 
@@ -282,6 +282,13 @@ commits.
   health) and may set it up or refuse it: a refused spawn egg is kept, a refused golem leaves its
   blocks, a refused transformation leaves the mob as it was. `SpawnMob`, `SpawnMobEvent` and a
   saved mob loading with its chunk fire none (`sim/mobspawn_test.go`).
+- **Mob persistence (written from BDS 1.21.3's code, not tested in game):** as BDS, a mob
+  becomes persistent (never despawns) when it accepts any player interaction (fed, sheared,
+  milked, leashed, named, ridden, traded with), when it follows a player's food (tempt), and
+  when it spawns from a spawn egg, breeding, hatching, a bucket, a structure, a transformation,
+  a slime split or /summon. Natural spawns persist only when their spawn rule has
+  `minecraft:is_persistent`; spawner mobs never do. Assumed: every hatch counts (BDS lists
+  chicks and turtles; sniffers and happy ghasts not checked).
 - **Projectile events (tested with bots, not in game):** `OnProjectileLaunch` hears a player, a
   mob or a dispenser launch a projectile (a throw, a bow or crossbow shot, a trident, a mob's shot)
   before it enters the world, and may change it or refuse it: a refused launch costs the player
