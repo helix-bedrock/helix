@@ -229,7 +229,9 @@ func (o *Mob) add(d *world.Dimension) {
 	rot := world.Rotation{Yaw: yaw, HeadYaw: head}
 	o.moves.start(pos, rot, actorMoveDropped, actorMoveFar)
 	o.moves.head = true
-	o.entity = d.AddEntity(o.config(pos, rot))
+	// Set before the entity goes live: its region may tick it before Add returns.
+	o.entity = d.NewEntity(o.config(pos, rot))
+	d.Add(o.entity)
 	e := o.entity
 	o.m.SetBoxListener(func(b behavior.Box) { e.SetActorBox(mglVec(b.Min), mglVec(b.Max)) })
 }

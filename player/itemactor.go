@@ -147,7 +147,9 @@ func (s *Host) newItem(stack ItemStack, vel mgl32.Vec3, pickupDelay, throwTime i
 // addTo puts the item in the dimension.
 func (i *ItemActor) addTo(d *world.Dimension, pos mgl32.Vec3, rot world.Rotation) {
 	// Random, since items saved by an earlier run keep their IDs.
-	i.entity = d.AddEntity(i.config(itemUniqueIDBase|rand.Int64N(itemUniqueIDBase), i.s.runtimeIDs.Add(1), pos, rot)) //nolint:gosec // an entity ID, not a secret
+	// Set before the entity goes live: its region may tick it before Add returns.
+	i.entity = d.NewEntity(i.config(itemUniqueIDBase|rand.Int64N(itemUniqueIDBase), i.s.runtimeIDs.Add(1), pos, rot)) //nolint:gosec // an entity ID, not a secret
+	d.Add(i.entity)
 }
 
 // config is the item's entity.

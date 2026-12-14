@@ -145,7 +145,9 @@ func (s *Host) DestroySnow(r *world.Region, pos cube.Pos, block uint32) {
 // SpawnFallingBlock adds a falling block carrying block with its middle at pos.
 func (s *Host) SpawnFallingBlock(d *world.Dimension, pos mgl32.Vec3, block uint32) *FallingBlock {
 	f := &FallingBlock{s: s, block: block}
-	f.entity = d.AddEntity(f.config(itemUniqueIDBase|rand.Int64N(itemUniqueIDBase), s.runtimeIDs.Add(1), pos, world.Rotation{})) //nolint:gosec // an entity ID, not a secret
+	// Set before the entity goes live: its region may tick it before Add returns.
+	f.entity = d.NewEntity(f.config(itemUniqueIDBase|rand.Int64N(itemUniqueIDBase), s.runtimeIDs.Add(1), pos, world.Rotation{})) //nolint:gosec // an entity ID, not a secret
+	d.Add(f.entity)
 	return f
 }
 

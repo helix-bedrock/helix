@@ -107,7 +107,9 @@ func (s *Host) newCushion(color uint8) *Cushion {
 // SpawnCushion adds a cushion of the colour given, facing yaw. Runs: any goroutine.
 func (s *Host) SpawnCushion(d *world.Dimension, pos mgl32.Vec3, yaw float32, color uint8) *Cushion {
 	c := s.newCushion(color & 0xf)
-	c.entity = d.AddEntity(c.config(itemUniqueIDBase|rand.Int64N(itemUniqueIDBase), s.runtimeIDs.Add(1), pos, world.Rotation{Yaw: yaw, HeadYaw: yaw})) //nolint:gosec // an entity ID, not a secret
+	// Set before the entity goes live: its region may tick it before Add returns.
+	c.entity = d.NewEntity(c.config(itemUniqueIDBase|rand.Int64N(itemUniqueIDBase), s.runtimeIDs.Add(1), pos, world.Rotation{Yaw: yaw, HeadYaw: yaw})) //nolint:gosec // an entity ID, not a secret
+	d.Add(c.entity)
 	return c
 }
 

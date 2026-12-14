@@ -60,8 +60,9 @@ func TestNautilusCameraSteer(t *testing.T) {
 			n++
 			return n > ticks
 		})
-		b := o.m.Pos()
-		return b.Y - from[1], b.Z - from[2]
+		var to mgl32.Vec3
+		onRegion(d, func(*world.Region) { b := o.m.Pos(); to = mgl32.Vec3{b.X, b.Y, b.Z} })
+		return to[1] - from[1], to[2] - from[2]
 	}
 	dy, dz := steer(0, 20)
 	if fail != "" {

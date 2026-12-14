@@ -122,7 +122,8 @@ func TestPistonMovesStuckTrident(t *testing.T) {
 			if w == (mgl32.Vec3{}) {
 				continue
 			}
-			p := tridents[i].Position().Sub(mgl32.Vec3{ox, oy, float32(l.z)})
+			var p mgl32.Vec3
+			run(func(*world.Region) { p = tridents[i].Position().Sub(mgl32.Vec3{ox, oy, float32(l.z)}) })
 			// A trident pushed out of the side falls once nothing holds it: check x and z.
 			if math.Abs(float64(p[0]-w[0])) > 1e-3 || math.Abs(float64(p[2]-w[2])) > 1e-3 || (w[1] != 0 && math.Abs(float64(p[1]-w[1])) > 1e-3) {
 				t.Errorf("%s: lane z %d trident at %v, want %v\n%s", what, l.z, p, w, strings.Join(trace, "\n"))

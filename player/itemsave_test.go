@@ -84,8 +84,14 @@ func TestItemSavedWithChunk(t *testing.T) {
 		time.Sleep(20 * time.Millisecond)
 	}
 	got := back.Load()
-	if got.stack.Name != "minecraft:emerald" || got.stack.Count != 3 || got.age < int32(age) || got.pickupDelay != 0 || got.throwTime != 0 {
-		t.Fatalf("loaded %+v", got)
+	// Read on the region, which ticks the item.
+	var name string
+	var count, gotAge, delay, thrown int32
+	onRegion(d, func(*world.Region) {
+		name, count, gotAge, delay, thrown = got.stack.Name, int32(got.stack.Count), got.age, got.pickupDelay, got.throwTime
+	})
+	if name != "minecraft:emerald" || count != 3 || gotAge < int32(age) || delay != 0 || thrown != 0 {
+		t.Fatalf("loaded %s x%d, age %d, pickup delay %d, throw time %d", name, count, gotAge, delay, thrown)
 	}
 	if got.entity.UniqueID() != it.entity.UniqueID() {
 		t.Fatal("unique ID changed")

@@ -267,7 +267,8 @@ func TestPistonBoltCarriesCart(t *testing.T) {
 	// pistons (block actors).
 	want := [][2]float32{{13.51, 2.25}, {12.3175, 2.8175}, {8.51, 2.8175}, {7.2838, 2.2162}, {3.51, 2.2162}, {2.885, 2.5}}
 	var got [][2]float32
-	start := cart.Position()
+	var start mgl32.Vec3
+	run(func(*world.Region) { start = cart.Position() })
 	waitFor(t, "the bolt to run", func() bool {
 		var now int64
 		run(func(r *world.Region) {

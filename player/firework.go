@@ -185,11 +185,13 @@ func (s *Host) LaunchFirework(d *world.Dimension, pos, dir mgl32.Vec3, item Item
 	f := &FireworkRocket{s: s, dir: dir, item: item, attached: attached, lifetime: fireworkLifetime(item)}
 	jitter := mgl32.Vec3{float32(rand.NormFloat64()), float32(rand.NormFloat64()), float32(rand.NormFloat64())} //nolint:gosec // a flight, not a secret
 	f.vel = jitter.Mul(fireworkJitter).Add(dir.Mul(fireworkThrust))
-	f.entity = d.AddEntity(world.EntityConfig{
+	// Set before the entity goes live: its region may tick it before Add returns.
+	f.entity = d.NewEntity(world.EntityConfig{
 		UniqueID: itemUniqueIDBase | rand.Int64N(itemUniqueIDBase), RuntimeID: s.runtimeIDs.Add(1), //nolint:gosec // an ID, not a secret
 		Pos: pos, Rot: flightRotation(f.vel),
 		Owner: f, Spawn: f.spawnPackets, Move: f.movePacket, Think: f.think, Input: f.tick,
 	})
+	d.Add(f.entity)
 	return f
 }
 

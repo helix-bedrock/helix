@@ -155,7 +155,9 @@ func (s *Host) SpawnCloud(d *world.Dimension, pos mgl32.Vec3, potion int16, spec
 	if c.duration > 0 {
 		c.perTick = -c.radiusOnUse / float32(c.duration)
 	}
-	c.entity = d.AddEntity(c.config(itemUniqueIDBase|rand.Int64N(itemUniqueIDBase), s.runtimeIDs.Add(1), pos)) //nolint:gosec // an ID, not a secret
+	// Set before the entity goes live: its region may tick it before Add returns.
+	c.entity = d.NewEntity(c.config(itemUniqueIDBase|rand.Int64N(itemUniqueIDBase), s.runtimeIDs.Add(1), pos)) //nolint:gosec // an ID, not a secret
+	d.Add(c.entity)
 	return c
 }
 

@@ -61,7 +61,9 @@ func (s *Host) SpawnEvokerFang(d *world.Dimension, pos mgl32.Vec3, owner behavio
 	}
 	f := &EvokerFang{s: s, owner: owner, life: life}
 	uid := itemUniqueIDBase | rand.Int64N(itemUniqueIDBase) //nolint:gosec // an entity ID, not a secret
-	f.entity = d.AddEntity(f.config(uid, pos))
+	// Set before the entity goes live: its region may tick it before Add returns.
+	f.entity = d.NewEntity(f.config(uid, pos))
+	d.Add(f.entity)
 	return f
 }
 

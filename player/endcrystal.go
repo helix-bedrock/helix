@@ -52,7 +52,9 @@ func (c *EndCrystal) Entity() *world.Entity { return c.entity }
 // SpawnEndCrystal adds an end crystal with its feet at feet.
 func (s *Host) SpawnEndCrystal(d *world.Dimension, feet mgl32.Vec3) *EndCrystal {
 	c := &EndCrystal{s: s}
-	c.entity = d.AddEntity(c.config(itemUniqueIDBase|rand.Int64N(itemUniqueIDBase), s.runtimeIDs.Add(1), feet, world.Rotation{})) //nolint:gosec // an entity ID, not a secret
+	// Set before the entity goes live: its region may tick it before Add returns.
+	c.entity = d.NewEntity(c.config(itemUniqueIDBase|rand.Int64N(itemUniqueIDBase), s.runtimeIDs.Add(1), feet, world.Rotation{})) //nolint:gosec // an entity ID, not a secret
+	d.Add(c.entity)
 	return c
 }
 

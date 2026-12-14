@@ -158,7 +158,9 @@ func (b *Boat) Driver() *Player {
 func (s *Host) SpawnBoat(d *world.Dimension, wood int32, chest bool, feet mgl32.Vec3, yaw float32) *Boat {
 	b := s.newBoat(wood, chest)
 	pos := feet.Add(mgl32.Vec3{0, boatHeightOffset, 0})
-	b.entity = d.AddEntity(b.config(itemUniqueIDBase|rand.Int64N(itemUniqueIDBase), s.runtimeIDs.Add(1), pos, world.Rotation{Yaw: yaw, HeadYaw: yaw})) //nolint:gosec // an entity ID, not a secret
+	// Set before the entity goes live: its region may tick it before Add returns.
+	b.entity = d.NewEntity(b.config(itemUniqueIDBase|rand.Int64N(itemUniqueIDBase), s.runtimeIDs.Add(1), pos, world.Rotation{Yaw: yaw, HeadYaw: yaw})) //nolint:gosec // an entity ID, not a secret
+	d.Add(b.entity)
 	return b
 }
 

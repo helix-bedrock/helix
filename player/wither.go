@@ -816,10 +816,10 @@ func (m *Mob) witherBar(r *world.Region) {
 	uid, pos := m.entity.UniqueID(), mglVec(m.m.Pos())
 	health := m.m.HealthValue() / max(m.m.MaxHealth(), 1)
 	for p := range w.viewers {
-		if p.entity == nil || p.feet().Sub(pos).Len() >= witherBarRange || !p.entity.Sees(m.entity) {
-			if p.entity != nil {
-				p.entity.SendTo(&packet.BossEvent{BossEntityUniqueID: uid, EventType: packet.BossEventHide})
-			}
+		// One in another region is out of range: regions keep further apart than the bar
+		// reaches, and its position and sight belong to its own region's tick.
+		if p.entity == nil || p.entity.Region() != r || p.feet().Sub(pos).Len() >= witherBarRange || !p.entity.Sees(m.entity) {
+			witherSend(r, p, &packet.BossEvent{BossEntityUniqueID: uid, EventType: packet.BossEventHide})
 			delete(w.viewers, p)
 		}
 	}
@@ -871,12 +871,29 @@ func (m *Mob) witherGone() {
 	if m.wither == nil || m.entity == nil {
 		return
 	}
+	r := m.entity.Region()
 	for p := range m.wither.viewers {
-		if p.entity != nil {
-			p.entity.SendTo(&packet.BossEvent{BossEntityUniqueID: m.entity.UniqueID(), EventType: packet.BossEventHide})
-		}
+		witherSend(r, p, &packet.BossEvent{BossEntityUniqueID: m.entity.UniqueID(), EventType: packet.BossEventHide})
 	}
 	m.wither.viewers = nil
+}
+
+// witherSend sends pk to p: at once when p is in r, the wither's region, else through p's
+// own region at its next tick, as only that region may send to it.
+func witherSend(r *world.Region, p *Player, pk packet.Packet) {
+	e := p.entity
+	if e == nil {
+		return
+	}
+	if r != nil && e.Region() == r {
+		e.SendTo(pk)
+		return
+	}
+	p.Run(func(p *Player) {
+		if p.entity != nil {
+			p.entity.SendTo(pk)
+		}
+	})
 }
 
 // Building a wither, matching BDS: a wither skeleton skull placed completes the pattern
