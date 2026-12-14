@@ -365,7 +365,7 @@ func (e *pistonEntity) armPush(c *regionCircuit, lo, travel mgl32.Vec3, skip *wo
 // blockPush moves entities out of the block that started at base and has gone this far
 // along travel, moved of it this tick. Its box is the block's own shape, so a slab pushes
 // only what is in its half, and a block with no shape pushes nothing. A block also takes
-// along what rides on it and what is stuck in it, and slime throws what it pushes.
+// along what rides on it, and slime throws what it pushes.
 func (e *pistonEntity) blockPush(c *regionCircuit, base cube.Pos, travel mgl32.Vec3, gone, moved float32) {
 	box := e.pistonBox()
 	if box == nil {
@@ -402,18 +402,17 @@ func (e *pistonEntity) blockPush(c *regionCircuit, base cube.Pos, travel mgl32.V
 	}
 	c.found = c.r.AppendEntitiesIn(c.found[:0], lo[0]-plateReach, lo[2]-plateReach, hi[0]+plateReach, hi[2]+plateReach)
 	for _, o := range c.found {
-		if e.carriesStuck(c.r, o, base, travel.Mul(moved)) {
-			continue
-		}
 		eLo, eHi, _, ok := box(o)
 		if !ok {
 			continue
 		}
 		if travel[1] == 0 && eLo[1] >= hi[1] && eLo[1] < hi[1]+pistonCarryHeight {
-			// A rider steps with the block only on ticks the block moves, not on the push
-			// as a move starts, so it goes as far as the block does.
+			// As BDS, a rider steps half a block on each of the move's three pushes, the one
+			// as it starts too, while it stands over the block's whole block at the start of
+			// the tick (faces count): measured, a trident stuck in the middle of the top of
+			// pushed packed ice goes 1.5 blocks, one a quarter in from the side it leaves 1.
 			x, z := (eLo[0]+eHi[0])/2, (eLo[2]+eHi[2])/2
-			if top := at.Add(travel.Mul(gone)); moved != 0 && x >= top[0]+sLo[0] && x <= top[0]+sHi[0] && z >= top[2]+sLo[2] && z <= top[2]+sHi[2] {
+			if x >= was[0]+sLo[0] && x <= was[0]+sHi[0] && z >= was[2]+sLo[2] && z <= was[2]+sHi[2] {
 				e.moveEntity(c.r, o, Push{By: travel.Mul(e.t.settings.Get().Piston.Step)})
 			}
 			continue
@@ -427,24 +426,6 @@ func (e *pistonEntity) blockPush(c *regionCircuit, base cube.Pos, travel mgl32.V
 // wholeBlock is the corner of the block p is in.
 func wholeBlock(p mgl32.Vec3) mgl32.Vec3 {
 	return mgl32.Vec3{float32(math.Floor(float64(p[0]))), float32(math.Floor(float64(p[1]))), float32(math.Floor(float64(p[2])))}
-}
-
-// carriesStuck moves an entity stuck in the block that started at base along with it, as
-// BDS's moving block moves every actor in its box: an arrow or trident in a pushed or
-// pulled block goes with it instead of falling. True if o was stuck in that block.
-func (e *pistonEntity) carriesStuck(r *world.Region, o *world.Entity, base cube.Pos, by mgl32.Vec3) bool {
-	stuckIn := e.t.stuckIn.get()
-	if stuckIn == nil {
-		return false
-	}
-	at, stuck := stuckIn(o)
-	if !stuck || at != base {
-		return false
-	}
-	if by != (mgl32.Vec3{}) {
-		e.moveEntity(r, o, Push{By: by, Carry: true})
-	}
-	return true
 }
 
 // moveEntity moves an entity through the engine's hook, which knows how each kind moves;

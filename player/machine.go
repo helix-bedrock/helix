@@ -623,10 +623,6 @@ func (s *Host) PistonPush(r *world.Region, e *world.Entity, p circuit.Push) bool
 	case *Projectile:
 		switch {
 		case o.gone:
-		case p.Carry:
-			if o.stuck {
-				o.pistonCarry(e, p.By)
-			}
 		default:
 			o.pistonPush(r, e, p.By)
 		}

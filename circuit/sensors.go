@@ -53,9 +53,6 @@ type Push struct {
 	Arm bool
 	// Launch is set when a moving slime block pushes it, which also throws it that way.
 	Launch bool
-	// Carry is set when it is stuck in the block the piston moves (an arrow or trident in
-	// it) and goes along with that block instead of being pushed out of it.
-	Carry bool
 }
 
 // EntityPushFunc moves an entity a piston runs into. It returns true when an arm pushed
@@ -78,14 +75,6 @@ type MovedShapeFunc func(r *world.Region, pos cube.Pos, block uint32) (lo, hi mg
 // SetMovedShape sets the shape pistons push entities with for each moved block, at any
 // time. Without it every moved block pushes as a whole block.
 func (t *Ticker) SetMovedShape(fn MovedShapeFunc) { t.movedShape.set(fn) }
-
-// StuckInFunc returns the block an entity is stuck in (an arrow or trident in a block), and
-// false if it is not stuck in one. Runs: owner of the entity's region.
-type StuckInFunc func(e *world.Entity) (cube.Pos, bool)
-
-// SetStuckIn sets how pistons find entities stuck in the blocks they move, which go along
-// with their block. Call it before any player joins.
-func (t *Ticker) SetStuckIn(fn StuckInFunc) { t.stuckIn.set(fn) }
 
 // GroundFunc sets the on ground state of e if it is a projectile whose box touches lo..hi
 // (faces count), as BDS's piston sets its flag: off as the piston starts to retract, so a

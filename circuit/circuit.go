@@ -229,8 +229,6 @@ type Ticker struct {
 	pistonBox hook[EntityBoxFunc]
 	// movedShape is the shape a moved block pushes entities with.
 	movedShape hook[MovedShapeFunc]
-	// stuckIn finds entities stuck in a moving block.
-	stuckIn hook[StuckInFunc]
 	// ground sets projectiles in a piston arm's block on or off the ground.
 	ground hook[GroundFunc]
 	// powerTNT is what power reaching a TNT block does.
