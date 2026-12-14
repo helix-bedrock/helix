@@ -10,14 +10,14 @@ import (
 )
 
 // Hitbox view (a test tool, reached through -testcmds' /hitboxes): the player sees the
-// server's box of every entity near it, a line at its eye height and an arrow along where
+// server's box of every entity near it, a line at its eye height and a line along where
 // it looks, drawn with the client's debug shapes. Each entity's shapes are sent again only
 // when they change, and taken away when it leaves the range or the world.
 
 const (
 	// HitboxRange is the default range of the hitbox view, in blocks.
 	HitboxRange = 32
-	// hitboxLook is how long the look arrow is, in blocks.
+	// hitboxLook is how long the look line is, in blocks.
 	hitboxLook = 2
 	// hitboxShapeBase is the first debug shape ID the view uses, far from any other's.
 	hitboxShapeBase = 1 << 40
@@ -27,7 +27,7 @@ const (
 
 var (
 	// hitboxColour, hitboxEyeColour and hitboxLookColour are the box's, the eye line's
-	// and the look arrow's colours.
+	// and the look line's colours.
 	hitboxColour     = color.RGBA{R: 255, G: 255, B: 255, A: 255}
 	hitboxEyeColour  = color.RGBA{R: 255, A: 255}
 	hitboxLookColour = color.RGBA{B: 255, G: 80, A: 255}
@@ -50,7 +50,7 @@ type hitboxView struct {
 
 // hitboxShown is what the player was last sent for one entity.
 type hitboxShown struct {
-	// id is the first of its three shape IDs: box, eye line, look arrow.
+	// id is the first of its three shape IDs: box, eye line, look line.
 	id uint64
 	// lo and hi are its box's corners, eye its eyes, look the unit vector it looks along.
 	lo, hi, eye, look mgl32.Vec3
@@ -136,14 +136,14 @@ func (v *hitboxView) clear(p *Player) {
 	}
 }
 
-// appendShapes adds the entity's box, its eye line and its look arrow.
+// appendShapes adds the entity's box, its eye line and its look line.
 func (s *hitboxShown) appendShapes(dst []protocol.PrimitiveShape) []protocol.PrimitiveShape {
 	size, mid := s.hi.Sub(s.lo), s.lo.Add(s.hi).Mul(0.5)
 	return append(dst,
 		// The client draws a box centred on its location.
 		hitboxShape(s.id, protocol.PrimitiveShapeBox, mid, hitboxColour, &protocol.BoxShape{BoxBound: size}),
 		hitboxShape(s.id+1, protocol.PrimitiveShapeBox, mgl32.Vec3{mid[0], s.eye[1], mid[2]}, hitboxEyeColour, &protocol.BoxShape{BoxBound: mgl32.Vec3{size[0], 0, size[2]}}),
-		hitboxShape(s.id+2, protocol.PrimitiveShapeArrow, s.eye, hitboxLookColour, &protocol.ArrowShape{ArrowEndLocation: protocol.Option(s.eye.Add(s.look.Mul(hitboxLook)))}),
+		hitboxShape(s.id+2, protocol.PrimitiveShapeLine, s.eye, hitboxLookColour, &protocol.LineShape{LineEndLocation: s.eye.Add(s.look.Mul(hitboxLook))}),
 	)
 }
 

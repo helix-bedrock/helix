@@ -12,7 +12,7 @@ const hitboxesCommand = "hitboxes"
 
 // hitboxes turns p's hitbox view on (within the radius given, else player.HitboxRange) or
 // off: with off, or when it is on and no radius is given. The view draws every nearby
-// entity's box in white, its eye height in red and where it looks as a blue arrow.
+// entity's box in white, its eye height in red and where it looks as a blue line.
 func hitboxes(p *player.Player, args []string) string {
 	radius := float32(0)
 	switch {

@@ -138,7 +138,7 @@ File-by-file map of the engine. Not loaded into agent context; search it for the
   arrivals), `Player.RegionTPS` the player's region's. `-testcmds` adds /tps.
   Hitbox view (`player/hitboxes.go`): `Player.ShowHitboxes(radius)` draws every
   entity within radius with the client's debug shapes (PrimitiveShapes): its
-  server box in white, its eye height in red, a 2-block blue look arrow; shapes
+  server box in white, its eye height in red, a 2-block blue look line; shapes
   are resent only when they change and removed when the entity leaves the
   range. `-testcmds` adds /hitboxes [radius|off].
   Tick rate: `Scheduler.SetTickLength` (min `MinTickLength`, 1 ms) changes how
