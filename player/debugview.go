@@ -10,9 +10,9 @@ import (
 	"github.com/helix-bedrock/protocol/packet"
 )
 
-// Debug views (a test tool, reached through -testcmds' /debug): server-side remakes of the
-// world debug drawing of Bedrock's development builds, drawn with the client's debug shapes
-// (PrimitiveShapes) so any retail client sees them. Each player has one manager that owns
+// Debug views (Helix's own debug system, reached through -testcmds' /debug): world debug
+// drawing done on the server with the client's debug shapes (PrimitiveShapes), so any client
+// sees it. Each player has one manager that owns
 // every view; a view is off until turned on, and a player who never turns one on costs one
 // nil check a tick.
 //
@@ -46,21 +46,28 @@ type DebugViewInfo struct {
 	Name string
 	// Description says what the view draws, in a few words.
 	Description string
-	// DefaultRange is the range, in blocks, the view is turned on with when none is given;
+	// DefaultRange is the range, in Unit, the view is turned on with when none is given;
 	// MaxRange the largest range it takes.
 	DefaultRange, MaxRange float32
+	// Unit is what the range counts: "blocks" or "chunks".
+	Unit string
 	// Interval is how many ticks pass between the view's refreshes (1 is every tick).
 	Interval uint64
+	// OnChunk also refreshes the view at once when the player moves into another chunk or
+	// sub-chunk.
+	OnChunk bool
 }
 
 // debugViewCount is how many debug views there are; their order is DebugViews'.
-const debugViewCount = 2
+const debugViewCount = 4
 
 // DebugViews lists every debug view, in the order /debug shows them. Runs: anywhere.
 func DebugViews() []DebugViewInfo {
 	return []DebugViewInfo{
-		{Name: "hitboxes", Description: "entity boxes, eye heights and look lines", DefaultRange: 16, MaxRange: 64, Interval: 1},
-		{Name: "paths", Description: "mob paths and goals", DefaultRange: 16, MaxRange: 64, Interval: 1},
+		{Name: "hitboxes", Description: "entity boxes, eye heights and look lines", DefaultRange: 16, MaxRange: 64, Unit: "blocks", Interval: 1},
+		{Name: "paths", Description: "mob paths and goals", DefaultRange: 16, MaxRange: 64, Unit: "blocks", Interval: 1},
+		{Name: "chunks", Description: "chunk borders, sub-chunks, region borders, compass", DefaultRange: 2, MaxRange: 8, Unit: "chunks", Interval: 10, OnChunk: true},
+		{Name: "chunkinfo", Description: "chunk data and the state of nearby chunks", DefaultRange: 2, MaxRange: 6, Unit: "chunks", Interval: 10, OnChunk: true},
 	}
 }
 
@@ -88,10 +95,13 @@ type debugView interface {
 	live() int
 }
 
-// debugThing is one thing a view may show: for now, an entity.
+// debugThing is one thing a view may show: an entity, or one shape of a shape set
+// (debugshapes.go).
 type debugThing struct {
-	// e is the entity.
+	// e is the entity, nil for a shape.
 	e *world.Entity
+	// i is the shape's index in its set's wanted shapes.
+	i int
 	// dist is how far it is from the player, squared, in blocks².
 	dist float32
 }
@@ -118,13 +128,22 @@ type debugViews struct {
 	region *world.Region
 	// tick counts the manager's ticks while a view is on.
 	tick uint64
-	// self is the player's own entity, which no view shows; set each tick.
+	// self is the player's own entity, which no view shows; p is the player; both set each
+	// tick.
 	self *world.Entity
+	p    *Player
+	// chunk and sub are the chunk and sub-chunk the player stood in last tick, for the
+	// views refreshed on a chunk change; moved says they changed this tick.
+	chunk [2]int32
+	sub   int32
+	moved bool
 	// sendLeft is how many shapes may still be sent this tick.
 	sendLeft int
-	// hitboxes and paths are the views themselves.
-	hitboxes hitboxView
-	paths    pathView
+	// hitboxes, paths, chunks and chunkInfo are the views themselves.
+	hitboxes  hitboxView
+	paths     pathView
+	chunks    chunkView
+	chunkInfo chunkInfoView
 	// near, things and shapes are reused each tick.
 	near   []*world.Entity
 	things []debugThing
@@ -137,7 +156,9 @@ func (p *Player) debugManager() *debugViews {
 		m := &debugViews{}
 		m.hitboxes.base = 1 << debugShapeShift
 		m.paths.base = 2 << debugShapeShift
-		views := [debugViewCount]debugView{&m.hitboxes, &m.paths}
+		m.chunks.base = 3 << debugShapeShift
+		m.chunkInfo.base = 4 << debugShapeShift
+		views := [debugViewCount]debugView{&m.hitboxes, &m.paths, &m.chunks, &m.chunkInfo}
 		for i, info := range DebugViews() {
 			m.slots[i] = debugSlot{view: views[i], info: info}
 		}
@@ -265,12 +286,16 @@ func (p *Player) debugTick() {
 	m.tick++
 	m.sendLeft = debugSendPerTick
 	at := p.entity.Position()
-	m.self = p.entity
+	m.self, m.p = p.entity, p
+	feet := world.BlockAt(p.feet())
+	chunk, sub := [2]int32{int32(feet[0] >> 4), int32(feet[2] >> 4)}, int32(feet[1]>>4) //nolint:gosec // block coordinates fit int32 chunks
+	m.moved = chunk != m.chunk || sub != m.sub
+	m.chunk, m.sub = chunk, sub
 	// The first view to spend the tick's sends turns round, so no view waits on another.
 	first := int(m.tick % debugViewCount)
 	for n := range debugViewCount {
 		s := &m.slots[(first+n)%debugViewCount]
-		if s.radius == 0 || m.tick < s.due {
+		if s.radius == 0 || m.tick < s.due && (!m.moved || !s.info.OnChunk) {
 			continue
 		}
 		var cut bool

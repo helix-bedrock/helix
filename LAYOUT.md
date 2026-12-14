@@ -136,23 +136,36 @@ File-by-file map of the engine. Not loaded into agent context; search it for the
   `Dimension.TPS` (mean of its regions); `Server.TPS` is the mean of every
   region, `Player.TPS` the client's own tick rate (its PlayerAuthInput
   arrivals), `Player.RegionTPS` the player's region's. `-testcmds` adds /tps.
-  Debug views (`player/debugview.go`): server-side remakes of the dev
-  build's world debug drawing, drawn with the client's debug shapes
-  (PrimitiveShapes) so retail clients see them. A per-player manager (made
-  on first use, one nil check a tick otherwise) owns every view
-  (`DebugViews`, `Player.SetDebugView`/`StopDebugView`/`StopDebugViews`/
-  `DebugViewRange`): each view has a range (default 16, max 64 blocks), a
-  refresh interval in ticks, its own shape ID block ((i+1)<<40), sends only
+  Debug views (`player/debugview.go`): Helix's own debug system, drawn with
+  the client's debug shapes (PrimitiveShapes) so any client sees it. A
+  per-player manager (made on first use, one nil check a tick otherwise)
+  owns every view (`DebugViews`, `Player.SetDebugView`/`StopDebugView`/
+  `StopDebugViews`/`DebugViewRange`): each view has a range in blocks or
+  chunks, a refresh interval in ticks (chunk views also at once on entering
+  another chunk or sub-chunk), its own shape ID block ((i+1)<<40), sends only
   what changed and removes what left range; things go nearest first under a
   per-player cap of 1500 live shapes and 250 sent a tick (the rest wait a
-  tick); a region or dimension change clears everything. Views: `hitboxes`
-  (`hitboxes.go`: server box white, eye height red, 2-block blue look line;
-  every tick) and `paths` (`pathview.go`: path lines from the feet, end box,
-  line to the move target; every tick, a mob walking its same path resends
-  only its text, first line and wanted line; `pathgoals.go`: text of the
-  running goals by priority in green with a grey line of their definition's
-  scalar parameters, then the last 4 stopped goals in dark grey with their
-  age in 0.5 s steps for 10 s, at most 8 lines, § colour codes).
+  tick); a region or dimension change clears everything. Non-entity views
+  list keyed shapes each refresh in a shape set (`debugshapes.go`). Views:
+  `hitboxes` (`hitboxes.go`, 16/64 blocks: server box white, eye height
+  red, 2-block blue look line; every tick); `paths` (`pathview.go`, 16/64
+  blocks: path lines from the feet, end box, line to the move target; every
+  tick, a mob walking its same path resends only its text, first line and
+  wanted line; `pathgoals.go`: running goals by priority in green with a
+  line of their definition's scalar parameters, then the last 4 stopped
+  goals in gold with their age in 0.5 s steps for 10 s, at most 8 lines,
+  bright § colour codes, text raised by half its height); `chunks`
+  (`chunkview.go`, 2/8 chunks, every 10 ticks: the player's chunk's corner
+  edges, sub-chunk rings 2 above and below, a 2-block wall grid through its
+  sub-chunk and North/East/South/West labels on its walls; corner edges of
+  the chunks around; walls where neighbouring chunks belong to different
+  regions, from `Dimension.RegionIDAt`/`SectionChunks`); `chunkinfo`
+  (`chunkview.go`, 2/6 chunks, every 10 ticks: a text panel above the
+  chunk's middle with its position, sub-chunk, region ID/TPS/MSPT, state and
+  zone (`Region.ChunkTicked`, `Region.ViewerChunkZone`), biome, height-map
+  top, entity and block entity counts and light at the feet; a square per
+  chunk at the feet, green ticking, yellow loaded, magenta another region,
+  aqua sent only, red nothing).
   `-testcmds` adds /debug <view> [radius|off], /debug off, /debug list, and
   /debug alone opens a form with a toggle and range slider per view.
   Tick rate: `Scheduler.SetTickLength` (min `MinTickLength`, 1 ms) changes how

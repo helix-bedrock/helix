@@ -305,6 +305,16 @@ func (r *Region) rezone(v *Viewer, centre mcdb.ChunkPos, radius, sim int32) {
 	}
 }
 
+// ViewerChunkZone reports where the chunk at pos stands for the viewer: sent when its
+// client has it, sim when it is in the viewer's simulation zone (held loaded and ticked for
+// it). ok is false, and the rest too, when the viewer does not stand in r. Runs: owner of r.
+func (r *Region) ViewerChunkZone(v *Viewer, pos mcdb.ChunkPos) (sent, sim, ok bool) {
+	if v == nil || !slices.Contains(r.viewers, v) {
+		return false, false, false
+	}
+	return v.known[pos] && !v.waiting[pos], v.held[pos], true
+}
+
 // sendQueued sends the viewer up to chunksPerTick chunks from its queue that it does not
 // have: encoded ones at once, the rest asked for and sent when ready.
 func (r *Region) sendQueued(v *Viewer) {

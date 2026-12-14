@@ -406,6 +406,23 @@ func (d *Dimension) Regions() []RegionInfo {
 	return out
 }
 
+// RegionIDAt is the ID of the region that owns the chunk at pos, 0 when none does. Regions
+// own whole sections of SectionChunks by SectionChunks chunks, so the answer is the same
+// for every chunk of a section; it may change at any time as regions merge and split.
+// Runs: anywhere.
+func (d *Dimension) RegionIDAt(pos mcdb.ChunkPos) uint64 {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if o, ok := d.sections[d.sectionOf(pos)]; ok {
+		return o.id
+	}
+	return 0
+}
+
+// SectionChunks is how many chunks wide a section, the unit regions own, is. Runs:
+// anywhere.
+func (d *Dimension) SectionChunks() int32 { return 1 << d.conf.SectionShift }
+
 func (d *Dimension) sectionOf(pos mcdb.ChunkPos) sectionPos {
 	return sectionPos{pos[0] >> d.conf.SectionShift, pos[1] >> d.conf.SectionShift}
 }

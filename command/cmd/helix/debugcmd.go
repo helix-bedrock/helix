@@ -68,7 +68,7 @@ func debugRun(p *player.Player, args []string) string {
 				p.Message("Unknown debug view " + name + ".")
 				return
 			}
-			p.Message(fmt.Sprintf("Debug view %s on within %.0f blocks; /debug %s off turns it off.", name, set, name))
+			p.Message(fmt.Sprintf("Debug view %s on within %.0f %s; /debug %s off turns it off.", name, set, debugUnit(name), name))
 		}
 	}
 	if !p.Run(run) {
@@ -82,7 +82,7 @@ func debugList(p *player.Player) string {
 	var b strings.Builder
 	for _, v := range player.DebugViews() {
 		if r := p.DebugViewRange(v.Name); r > 0 {
-			fmt.Fprintf(&b, "\n%s: %.0f blocks", v.Name, r)
+			fmt.Fprintf(&b, "\n%s: %.0f %s", v.Name, r, v.Unit)
 		}
 	}
 	if b.Len() == 0 {
@@ -104,7 +104,7 @@ func debugMenu(p *player.Player) {
 		}
 		f.Elements = append(f.Elements,
 			uiform.Toggle{Text: v.Name + ": " + v.Description, Default: r > 0},
-			uiform.Slider{Text: v.Name + " range (blocks)", Min: 1, Max: float64(v.MaxRange), Step: 1, Default: float64(at)},
+			uiform.Slider{Text: v.Name + " range (" + v.Unit + ")", Min: 1, Max: float64(v.MaxRange), Step: 1, Default: float64(at)},
 		)
 	}
 	sent := p.SendForm(f, func(p *player.Player, r uiform.Response) {
@@ -129,4 +129,14 @@ func debugMenu(p *player.Player) {
 	if !sent {
 		p.Message("Could not open the debug menu.")
 	}
+}
+
+// debugUnit is what the named view's range counts, "blocks" or "chunks".
+func debugUnit(name string) string {
+	for _, v := range player.DebugViews() {
+		if v.Name == name {
+			return v.Unit
+		}
+	}
+	return "blocks"
 }
