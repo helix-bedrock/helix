@@ -77,11 +77,14 @@ func (d *Dimension) runTick(r *Region) {
 	r.state = stateReady
 	r.info = RegionInfo{Chunks: len(r.chunks), Viewers: len(r.viewers), LastTick: took}
 	r.meter.Add(start, took)
-	// A late region does not tick twice in a row to catch up.
-	if r.next.Before(start) {
+	// Ticks keep to a fixed schedule, so a tick that started a little late (timers wake up
+	// a millisecond or so after they were due) is made up by the next one starting a little
+	// sooner, and the rate stays at 20, as BDS's. A region a whole tick or more behind starts
+	// its schedule again from now: it never ticks twice in a row to catch up.
+	length := d.sched.TickLength()
+	if r.next.Add(length).Before(start) {
 		r.next = start
 	}
-	length := d.sched.TickLength()
 	r.next = r.next.Add(length)
 	if took > length && start.Sub(r.lastWarn) > overrunWarnEvery {
 		r.lastWarn = start
