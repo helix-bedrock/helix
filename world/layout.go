@@ -81,8 +81,9 @@ func (d *Dimension) runTick(r *Region) {
 	if r.next.Before(start) {
 		r.next = start
 	}
-	r.next = r.next.Add(TickDuration)
-	if took > TickDuration && start.Sub(r.lastWarn) > overrunWarnEvery {
+	length := d.sched.TickLength()
+	r.next = r.next.Add(length)
+	if took > length && start.Sub(r.lastWarn) > overrunWarnEvery {
 		r.lastWarn = start
 		d.log.Warn("region tick over budget", "region", r.id, "took", took, "chunks", len(r.chunks), "viewers", len(r.viewers), "entities", len(r.entities), "phases", r.phases.String())
 	}

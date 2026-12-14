@@ -35,6 +35,9 @@ type global struct {
 	// tick runs on the global goroutine every tick after the queued work, if set before the
 	// first player joins.
 	tick func()
+	// length is how long the world's tick is now, nil for world.TickDuration; the loop ticks
+	// at it. Set on the global goroutine.
+	length func() time.Duration
 }
 
 func newGlobal(panicked func(v any, stack []byte)) *global {
@@ -75,10 +78,18 @@ func (g *global) loop() {
 			g.panicked(v, debug.Stack())
 		}
 	}()
-	t := time.NewTicker(world.TickDuration)
+	length := world.TickDuration
+	t := time.NewTicker(length)
 	defer t.Stop()
 	var in []func()
 	for {
+		// The world's tick rate may change (Scheduler.SetTickLength): follow it.
+		if g.length != nil {
+			if l := g.length(); l != length && l > 0 {
+				length = l
+				t.Reset(length)
+			}
+		}
 		stopping := false
 		select {
 		case <-g.stop:

@@ -25,6 +25,8 @@ type Scheduler struct {
 	seq   atomic.Uint64
 	// clock is the world's tick clock: a tick count and when it was set.
 	clock atomic.Pointer[tickClock]
+	// length is a tick's length in nanoseconds, 0 for TickDuration (SetTickLength).
+	length atomic.Int64
 	// panicked is told of a panic in a tick or a chunk job (SetPanicHandler).
 	panicked atomic.Pointer[PanicHandler]
 	// help hands a region's parallel phase to idle helpers (Region.Parallel).
@@ -63,15 +65,43 @@ func (s *Scheduler) recovered(log *slog.Logger) {
 	log.Error("World goroutine panicked", "panic", v, "stack", string(stack))
 }
 
+// tickClock is the world's tick count: tick at start, one more every length since.
 type tickClock struct {
-	tick  int64
+	// tick is the world's tick at start.
+	tick int64
+	// start is when the clock was set.
 	start time.Time
+	// length is a tick's length: TickDuration unless SetTickLength changed it.
+	length time.Duration
 }
 
 // SetCurrentTick sets the world's tick, level.dat's currentTick, to tick
-// now; it then advances one every TickDuration. Safe from any goroutine.
+// now; it then advances one every tick length. Safe from any goroutine.
 func (s *Scheduler) SetCurrentTick(tick int64) {
-	s.clock.Store(&tickClock{tick: tick, start: time.Now()})
+	s.clock.Store(&tickClock{tick: tick, start: time.Now(), length: s.TickLength()})
+}
+
+// SetTickLength changes how long a tick is, TickDuration (20 ticks a second) by default: a
+// test and debugging tool to run the world faster or slower than BDS. Every region ticks
+// at the new rate from its next tick on, and the world's tick (CurrentTick, so scheduled
+// block ticks and the time of day) counts at it from now. Lengths below MinTickLength are
+// raised to it. Safe from any goroutine.
+func (s *Scheduler) SetTickLength(length time.Duration) {
+	length = max(length, MinTickLength)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	tick := s.CurrentTick()
+	s.length.Store(int64(length))
+	s.clock.Store(&tickClock{tick: tick, start: time.Now(), length: length})
+}
+
+// TickLength is how long a tick is: TickDuration unless SetTickLength changed it. Safe from
+// any goroutine.
+func (s *Scheduler) TickLength() time.Duration {
+	if l := s.length.Load(); l > 0 {
+		return time.Duration(l)
+	}
+	return TickDuration
 }
 
 // CurrentTick returns the world's tick: the one set plus the ticks since.
@@ -79,7 +109,7 @@ func (s *Scheduler) SetCurrentTick(tick int64) {
 // valid when chunks move between regions. Safe from any goroutine.
 func (s *Scheduler) CurrentTick() int64 {
 	c := s.clock.Load()
-	return c.tick + int64(time.Since(c.start)/TickDuration)
+	return c.tick + int64(time.Since(c.start)/c.length)
 }
 
 // NewScheduler starts a scheduler with n tick goroutines; 0 means one per

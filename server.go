@@ -723,6 +723,31 @@ func (s *Server) TPS() float64 {
 	return sum / float64(n)
 }
 
+// SetTickRate runs the world at tps ticks a second, from 1 to 1000 (outside that it is
+// clamped); world.MaxTPS (20, BDS's rate) is normal. A test and debugging tool: everything
+// that counts ticks (regions, scheduled block ticks, the time of day, weather, plugin
+// tasks) speeds up or slows down together, while clients still run at their own 20. Runs:
+// anywhere, after Run started.
+func (s *Server) SetTickRate(tps float64) {
+	if s.ticker == nil {
+		return
+	}
+	tps = min(max(tps, 1), float64(time.Second/world.MinTickLength))
+	s.ticker.SetTickLength(time.Duration(float64(time.Second) / tps))
+	if h := s.players.Load(); h != nil {
+		h.SyncClocks()
+	}
+}
+
+// TickRate is the tick rate the world aims for: world.MaxTPS unless SetTickRate changed it.
+// Runs: anywhere.
+func (s *Server) TickRate() float64 {
+	if s.ticker == nil {
+		return world.MaxTPS
+	}
+	return float64(time.Second) / float64(s.ticker.TickLength())
+}
+
 // Players returns the players online. Empty until Run started.
 func (s *Server) Players() []*player.Player {
 	if host := s.players.Load(); host != nil {

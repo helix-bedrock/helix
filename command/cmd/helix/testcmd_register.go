@@ -196,6 +196,12 @@ func registerTestCommands(setup *player.Setup, srv *atomic.Pointer[helix.Server]
 			}
 			return ""
 		}},
+		{tickRateCommand, "Speeds the world up or slows it down: <ticks a second, 1-1000>, reset (20), or nothing to see it.", []testForm{form(command.Opt("tps", float32(0))), form(command.Lit("reset"))}, func(_ *player.Player, args []string) string {
+			if !registry() {
+				return ""
+			}
+			return tickRate(srv.Load(), args)
+		}},
 		{hitboxesCommand, "Shows the boxes, eye heights and look directions of the entities near you: [radius], or off.", []testForm{form(command.Opt("radius", float32(0))), form(command.Lit("off"))}, func(p *player.Player, args []string) string {
 			if !registry() {
 				return ""

@@ -128,6 +128,9 @@ func DefaultConfig() Config {
 // TickDuration is the length of a tick: 20 ticks a second, as BDS.
 const TickDuration = 50 * time.Millisecond
 
+// MinTickLength is the shortest tick Scheduler.SetTickLength allows: 1000 ticks a second.
+const MinTickLength = time.Millisecond
+
 const (
 	// chunksPerTick is how many chunks a player may be sent or have asked
 	// for per tick.
@@ -396,7 +399,7 @@ func (d *Dimension) Regions() []RegionInfo {
 	for _, r := range d.regions {
 		info := r.info
 		info.ID, info.Sections = r.id, len(r.sections)
-		info.TPS, info.MSPT = r.meter.TPS(now), r.meter.MSPT()
+		info.TPS, info.MSPT = r.meter.RateTPS(now, d.sched.TickLength()), r.meter.MSPT()
 		out = append(out, info)
 	}
 	slices.SortFunc(out, func(a, b RegionInfo) int { return cmp.Compare(a.ID, b.ID) })

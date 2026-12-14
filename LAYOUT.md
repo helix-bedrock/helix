@@ -141,6 +141,11 @@ File-by-file map of the engine. Not loaded into agent context; search it for the
   server box in white, its eye height in red, a 2-block blue look arrow; shapes
   are resent only when they change and removed when the entity leaves the
   range. `-testcmds` adds /hitboxes [radius|off].
+  Tick rate: `Scheduler.SetTickLength` (min `MinTickLength`, 1 ms) changes how
+  long a tick is; regions, `CurrentTick` (so scheduled ticks and the time of
+  day) and the global loop (weather, sleeping, plugin tasks) follow it, and
+  region TPS is capped at that rate (`TickMeter.RateTPS`).
+  `Server.SetTickRate`/`TickRate`; `-testcmds` adds /tickrate [tps|reset].
   Generators: `Flat`
   (level.dat's layers), `Empty`, any `Generator`; a `ColumnGenerator` also
   hands over block entities, a `Spawner` answers the spawn height.

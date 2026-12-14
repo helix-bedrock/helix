@@ -309,7 +309,12 @@ func NewHost(conf HostConfig, setup *Setup) (*Host, error) {
 	setup.h.owners.OnChange(h.refreshVisibility)
 	h.hookDimensions()
 	h.hookBlockChanges()
-	h.global.run(func() { h.global.tick = h.globalTick })
+	h.global.run(func() {
+		h.global.tick = h.globalTick
+		if h.overworld != nil {
+			h.global.length = h.overworld.TickLength
+		}
+	})
 	return h, nil
 }
 

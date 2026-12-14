@@ -35,23 +35,29 @@ func (m *TickMeter) Add(start time.Time, took time.Duration) {
 // Reset forgets every tick.
 func (m *TickMeter) Reset() { *m = TickMeter{} }
 
-// TPS is the ticks per second over the remembered ticks, at most MaxTPS. A meter with
+// TPS is the ticks per second over the remembered ticks, at most MaxTPS (RateTPS for
+// another rate). A meter with
 // fewer than two ticks reads MaxTPS. If no tick came for longer than stallTicks tick
 // lengths before now, the rate is no more than one tick per that wait.
-func (m *TickMeter) TPS(now time.Time) float64 {
+func (m *TickMeter) TPS(now time.Time) float64 { return m.RateTPS(now, TickDuration) }
+
+// RateTPS is TPS for ticks meant to be length apart: at most one tick per length, and
+// that with fewer than two ticks.
+func (m *TickMeter) RateTPS(now time.Time, length time.Duration) float64 {
+	target := float64(time.Second) / float64(length)
 	if m.n < 2 {
-		return MaxTPS
+		return target
 	}
 	oldest := m.at[(m.next-m.n+tickWindow)%tickWindow]
 	newest := m.at[(m.next-1+tickWindow)%tickWindow]
-	tps := MaxTPS
+	tps := target
 	if span := newest - oldest; span > 0 {
 		tps = float64(m.n-1) * float64(time.Second) / float64(span)
 	}
-	if gap := now.UnixNano() - newest; gap > int64(stallTicks*TickDuration) {
+	if gap := now.UnixNano() - newest; gap > int64(stallTicks*length) {
 		tps = min(tps, float64(time.Second)/float64(gap))
 	}
-	return min(tps, MaxTPS)
+	return min(tps, target)
 }
 
 // MSPT is the mean time the remembered ticks ran for, 0 with none.
@@ -66,13 +72,13 @@ func (m *TickMeter) MSPT() time.Duration {
 	return sum / time.Duration(m.n)
 }
 
-// TPS is the region's ticks per second over its last 5 seconds, at most MaxTPS: below it
-// when its ticks run over TickDuration. A region made by a split starts at MaxTPS. Runs:
-// anywhere.
+// TPS is the region's ticks per second over its last 100 ticks, at most the scheduler's
+// rate (MaxTPS unless Scheduler.SetTickLength changed it): below it when its ticks run over
+// the tick length. A region made by a split starts at that rate. Runs: anywhere.
 func (r *Region) TPS() float64 {
 	r.d.mu.Lock()
 	defer r.d.mu.Unlock()
-	return r.meter.TPS(time.Now())
+	return r.meter.RateTPS(time.Now(), r.d.sched.TickLength())
 }
 
 // MSPT is the mean time the region's last ticks took. Runs: anywhere.
@@ -81,6 +87,10 @@ func (r *Region) MSPT() time.Duration {
 	defer r.d.mu.Unlock()
 	return r.meter.MSPT()
 }
+
+// TickLength is how long a tick of the dimension's scheduler is (Scheduler.SetTickLength).
+// Runs: anywhere.
+func (d *Dimension) TickLength() time.Duration { return d.sched.TickLength() }
 
 // TPS is the mean TPS of the dimension's regions, MaxTPS with none. Runs: anywhere.
 func (d *Dimension) TPS() float64 {
@@ -99,7 +109,7 @@ func (d *Dimension) SumTPS() (float64, int) {
 	now := time.Now()
 	sum := 0.0
 	for _, r := range d.regions {
-		sum += r.meter.TPS(now)
+		sum += r.meter.RateTPS(now, d.sched.TickLength())
 	}
 	return sum, len(d.regions)
 }
