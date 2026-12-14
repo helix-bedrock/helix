@@ -2,7 +2,6 @@ package player
 
 import (
 	"fmt"
-	"io/fs"
 	"math"
 	"math/rand/v2"
 	"strings"
@@ -13,6 +12,7 @@ import (
 	"github.com/helix-bedrock/entity/path"
 	"github.com/helix-bedrock/entity/spawn"
 	files "github.com/helix-bedrock/helix-data/data/files"
+	"github.com/helix-bedrock/helix-data/entitytable"
 	"github.com/helix-bedrock/helix/mob"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
@@ -29,7 +29,7 @@ import (
 //
 // Not done yet (the spawner skips or refuses these): ancient cities, villages (player_in_village_filter
 // never blocks), /mobevent (every mob event is on, BDS's default), custom spawn rules (only
-// vanilla's spawn_rules.json is read). Players in other regions are not
+// vanilla's spawn rules, from helix-data's entities.json, are read). Players in other regions are not
 // seen by the distance filter; regions are far enough apart that this rarely matters.
 
 // spawning is the spawner shared by every region, with the tables it reads.
@@ -47,7 +47,7 @@ type spawning struct {
 // setUpSpawning loads vanilla's spawn rules and biome tags. Without them mobs only come
 // from /summon.
 func (s *Host) setUpSpawning() error {
-	raw, err := fs.ReadFile(files.Files(), "spawn_rules.json")
+	raw, err := entitytable.Doc(entitytable.TableSpawnRules)
 	if err != nil {
 		return fmt.Errorf("player: read spawn rules: %w", err)
 	}
