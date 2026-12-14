@@ -1,0 +1,351 @@
+package player
+
+import (
+	"cmp"
+	"slices"
+
+	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix/world"
+	"github.com/helix-bedrock/protocol"
+	"github.com/helix-bedrock/protocol/packet"
+)
+
+// Debug views (a test tool, reached through -testcmds' /debug): server-side remakes of the
+// world debug drawing of Bedrock's development builds, drawn with the client's debug shapes
+// (PrimitiveShapes) so any retail client sees them. Each player has one manager that owns
+// every view; a view is off until turned on, and a player who never turns one on costs one
+// nil check a tick.
+//
+// The manager keeps the client from lagging, the same way for every view:
+//   - each view has a range (DebugViewInfo.DefaultRange unless set, clamped to MaxRange);
+//   - each view refreshes every DebugViewInfo.Interval ticks: moving things every tick,
+//     slow things less often;
+//   - a view sends only the shapes of things that changed, and takes away the shapes of
+//     things that left its range;
+//   - at most debugMaxLive shapes are on the client at once, over all views, and at most
+//     debugSendPerTick are sent a tick. Things are taken nearest first: those past the live
+//     cap are not shown, and changes past the send cap wait for the next tick (the view then
+//     refreshes again on the next tick, whatever its interval).
+
+const (
+	// debugMaxLive is how many debug shapes, over all views, a player's client has at most.
+	// The client draws each one every frame; 1500 keeps a weak client smooth.
+	debugMaxLive = 1500
+	// debugSendPerTick is how many debug shapes (new, changed or taken away for a changed
+	// thing) a player is sent at most each tick, so a burst never floods the connection.
+	debugSendPerTick = 250
+	// debugShapeShift places each view's debug shape IDs: view i uses the IDs from
+	// (i+1)<<debugShapeShift on, so views never share an ID and no other sender's shapes
+	// are near them.
+	debugShapeShift = 40
+)
+
+// DebugViewInfo describes one debug view.
+type DebugViewInfo struct {
+	// Name is what /debug calls the view, such as "hitboxes".
+	Name string
+	// Description says what the view draws, in a few words.
+	Description string
+	// DefaultRange is the range, in blocks, the view is turned on with when none is given;
+	// MaxRange the largest range it takes.
+	DefaultRange, MaxRange float32
+	// Interval is how many ticks pass between the view's refreshes (1 is every tick).
+	Interval uint64
+}
+
+// debugViewCount is how many debug views there are; their order is DebugViews'.
+const debugViewCount = 2
+
+// DebugViews lists every debug view, in the order /debug shows them. Runs: anywhere.
+func DebugViews() []DebugViewInfo {
+	return []DebugViewInfo{
+		{Name: "hitboxes", Description: "entity boxes, eye heights and look lines", DefaultRange: 16, MaxRange: 64, Interval: 1},
+		{Name: "paths", Description: "mob paths and goals", DefaultRange: 16, MaxRange: 64, Interval: 1},
+	}
+}
+
+// debugView is one debug view: what it shows for each thing near the player. The manager
+// gathers the things, sorts them nearest first and walks them with prepare and send, so the
+// shared limits apply to every view the same way.
+type debugView interface {
+	// gather appends the things the view may show within radius blocks of at.
+	gather(m *debugViews, r *world.Region, at mgl32.Vec3, radius float32, dst []debugThing) []debugThing
+	// prepare reads what the view would show for t into the view's scratch, and reports how
+	// many shapes it would have on the client (cost), whether they differ from what was
+	// sent (changed), and false when the view shows nothing for t.
+	prepare(t *debugThing) (cost int, changed, ok bool)
+	// keep marks the thing prepare just read as still shown in this refresh, unchanged.
+	keep(tick uint64)
+	// send appends the shapes that changed for the thing prepare just read, marking it shown
+	// in this refresh.
+	send(tick uint64, dst []protocol.PrimitiveShape) []protocol.PrimitiveShape
+	// sweep appends the removal of every thing not shown in the refresh of tick, and forgets
+	// it.
+	sweep(tick uint64, dst []protocol.PrimitiveShape) []protocol.PrimitiveShape
+	// clear appends the removal of everything shown and forgets it.
+	clear(dst []protocol.PrimitiveShape) []protocol.PrimitiveShape
+	// live is how many shapes of the view the client has.
+	live() int
+}
+
+// debugThing is one thing a view may show: for now, an entity.
+type debugThing struct {
+	// e is the entity.
+	e *world.Entity
+	// dist is how far it is from the player, squared, in blocks².
+	dist float32
+}
+
+// debugSlot is one view and its setting.
+type debugSlot struct {
+	// view is the view.
+	view debugView
+	// info is the view's DebugViewInfo.
+	info DebugViewInfo
+	// radius is the view's range in blocks; 0 is off.
+	radius float32
+	// due is the manager tick of the view's next refresh.
+	due uint64
+}
+
+// debugViews is a player's debug view manager, made the first time a view is turned on.
+type debugViews struct {
+	// slots are the views, in DebugViews' order.
+	slots [debugViewCount]debugSlot
+	// on is how many views are on.
+	on int
+	// region is the region the shown shapes were made in; a new one clears them.
+	region *world.Region
+	// tick counts the manager's ticks while a view is on.
+	tick uint64
+	// self is the player's own entity, which no view shows; set each tick.
+	self *world.Entity
+	// sendLeft is how many shapes may still be sent this tick.
+	sendLeft int
+	// hitboxes and paths are the views themselves.
+	hitboxes hitboxView
+	paths    pathView
+	// near, things and shapes are reused each tick.
+	near   []*world.Entity
+	things []debugThing
+	shapes []protocol.PrimitiveShape
+}
+
+// debugManager is the player's debug view manager, made on first use.
+func (p *Player) debugManager() *debugViews {
+	if p.debug == nil {
+		m := &debugViews{}
+		m.hitboxes.base = 1 << debugShapeShift
+		m.paths.base = 2 << debugShapeShift
+		views := [debugViewCount]debugView{&m.hitboxes, &m.paths}
+		for i, info := range DebugViews() {
+			m.slots[i] = debugSlot{view: views[i], info: info}
+		}
+		p.debug = m
+	}
+	return p.debug
+}
+
+// slot finds the view by name, nil for an unknown one.
+func (m *debugViews) slot(name string) *debugSlot {
+	for i := range m.slots {
+		if m.slots[i].info.Name == name {
+			return &m.slots[i]
+		}
+	}
+	return nil
+}
+
+// SetDebugView turns the named debug view on within radius blocks (clamped to its
+// MaxRange; 0 or less is its DefaultRange), and reports the range set, or false for an
+// unknown view. Runs: the player's region.
+func (p *Player) SetDebugView(name string, radius float32) (float32, bool) {
+	s := p.debugManager().slot(name)
+	if s == nil {
+		return 0, false
+	}
+	if radius <= 0 {
+		radius = s.info.DefaultRange
+	}
+	radius = min(radius, s.info.MaxRange)
+	if s.radius == 0 {
+		p.debug.on++
+	}
+	s.radius, s.due = radius, 0
+	return radius, true
+}
+
+// StopDebugView turns the named debug view off and takes its shapes away; false for an
+// unknown view. Runs: the player's region.
+func (p *Player) StopDebugView(name string) bool {
+	if p.debug == nil {
+		for _, info := range DebugViews() {
+			if info.Name == name {
+				return true
+			}
+		}
+		return false
+	}
+	s := p.debug.slot(name)
+	if s == nil {
+		return false
+	}
+	p.debug.stop(p, s)
+	return true
+}
+
+// StopDebugViews turns every debug view off and takes their shapes away. Runs: the player's
+// region.
+func (p *Player) StopDebugViews() {
+	if p.debug == nil {
+		return
+	}
+	for i := range p.debug.slots {
+		p.debug.stop(p, &p.debug.slots[i])
+	}
+}
+
+// DebugViewRange is the named debug view's range in blocks, 0 when it is off or unknown.
+// Runs: the player's region.
+func (p *Player) DebugViewRange(name string) float32 {
+	if p.debug == nil {
+		return 0
+	}
+	if s := p.debug.slot(name); s != nil {
+		return s.radius
+	}
+	return 0
+}
+
+// stop turns the view off and sends the removal of its shapes.
+func (m *debugViews) stop(p *Player, s *debugSlot) {
+	if s.radius == 0 {
+		return
+	}
+	s.radius = 0
+	m.on--
+	shapes := s.view.clear(m.shapes[:0])
+	m.flush(p, shapes)
+	if m.on == 0 {
+		m.region = nil
+	}
+}
+
+// flush sends shapes, if any, and keeps the buffer.
+func (m *debugViews) flush(p *Player, shapes []protocol.PrimitiveShape) {
+	if len(shapes) > 0 {
+		// Sent at once: the packet is encoded before the buffer is used again.
+		p.send(&packet.PrimitiveShapes{Shapes: shapes})
+	}
+	clear(shapes)
+	m.shapes = shapes[:0]
+}
+
+// debugTick refreshes the debug views that are due and sends what changed. Runs: the
+// player's region, each tick, after its mobs have thought.
+func (p *Player) debugTick() {
+	m := p.debug
+	if m == nil || m.on == 0 || p.entity == nil {
+		return
+	}
+	r := p.entity.Region()
+	shapes := m.shapes[:0]
+	if r != m.region {
+		// A new region or dimension: what the client was sent belongs to the old one.
+		for i := range m.slots {
+			shapes = m.slots[i].view.clear(shapes)
+			m.slots[i].due = 0
+		}
+		m.region = r
+	}
+	if r == nil {
+		m.flush(p, shapes)
+		return
+	}
+	m.tick++
+	m.sendLeft = debugSendPerTick
+	at := p.entity.Position()
+	m.self = p.entity
+	// The first view to spend the tick's sends turns round, so no view waits on another.
+	first := int(m.tick % debugViewCount)
+	for n := range debugViewCount {
+		s := &m.slots[(first+n)%debugViewCount]
+		if s.radius == 0 || m.tick < s.due {
+			continue
+		}
+		var cut bool
+		shapes, cut = m.refresh(s, r, at, shapes)
+		s.due = m.tick + max(s.info.Interval, 1)
+		if cut {
+			s.due = m.tick + 1
+		}
+	}
+	m.flush(p, shapes)
+}
+
+// refresh walks the view's things nearest first, sending what changed within the limits,
+// and takes away what it no longer shows. It reports whether changes were left for later.
+func (m *debugViews) refresh(s *debugSlot, r *world.Region, at mgl32.Vec3, shapes []protocol.PrimitiveShape) ([]protocol.PrimitiveShape, bool) {
+	v := s.view
+	// The view may hold what the client has of it, less what the other views hold.
+	allow := debugMaxLive - m.liveTotal() + v.live()
+	m.things = v.gather(m, r, at, s.radius, m.things[:0])
+	slices.SortFunc(m.things, debugNearer)
+	used, cut := 0, false
+	for i := range m.things {
+		cost, changed, ok := v.prepare(&m.things[i])
+		if !ok || used+cost > allow {
+			// Not shown: the sweep takes it away if it was.
+			continue
+		}
+		used += cost
+		switch {
+		case !changed:
+			v.keep(m.tick)
+		case cut || cost > m.sendLeft:
+			// Out of sends this tick: what the client has stays until the next refresh.
+			cut = true
+			v.keep(m.tick)
+		default:
+			n := len(shapes)
+			shapes = v.send(m.tick, shapes)
+			m.sendLeft -= len(shapes) - n
+		}
+	}
+	clear(m.things)
+	return v.sweep(m.tick, shapes), cut
+}
+
+// liveTotal is how many debug shapes the client has over all views.
+func (m *debugViews) liveTotal() int {
+	n := 0
+	for i := range m.slots {
+		n += m.slots[i].view.live()
+	}
+	return n
+}
+
+// debugNearer orders debug things nearest first.
+func debugNearer(a, b debugThing) int { return cmp.Compare(a.dist, b.dist) }
+
+// gatherEntities appends the entities other than the player's own within radius blocks of
+// at, with their squared distance.
+func (m *debugViews) gatherEntities(r *world.Region, at mgl32.Vec3, radius float32, dst []debugThing) []debugThing {
+	m.near = r.AppendEntitiesIn(m.near[:0], at[0]-radius, at[2]-radius, at[0]+radius, at[2]+radius)
+	for _, e := range m.near {
+		if e == m.self {
+			continue
+		}
+		d := e.Position().Sub(at)
+		if dist := d.Dot(d); dist <= radius*radius {
+			dst = append(dst, debugThing{e: e, dist: dist})
+		}
+	}
+	clear(m.near)
+	return dst
+}
+
+// debugRemove is the shape that takes the shape with the ID away: one sent with no type.
+func debugRemove(id uint64) protocol.PrimitiveShape {
+	return protocol.PrimitiveShape{NetworkID: id, ExtraShapeData: &protocol.LastShape{}}
+}

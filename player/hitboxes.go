@@ -6,21 +6,18 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
-	"github.com/helix-bedrock/protocol/packet"
 )
 
-// Hitbox view (a test tool, reached through -testcmds' /hitboxes): the player sees the
-// server's box of every entity near it, a line at its eye height and a line along where
-// it looks, drawn with the client's debug shapes. Each entity's shapes are sent again only
-// when they change, and taken away when it leaves the range or the world.
+// Hitbox view (the "hitboxes" debug view, debugview.go): the player sees the server's box of
+// every entity near it, a line at its eye height and a line along where it looks, drawn
+// with the client's debug shapes. Each entity's shapes are sent again only when they
+// change, and taken away when it leaves the range or the world.
 
 const (
-	// HitboxRange is the default range of the hitbox view, in blocks.
-	HitboxRange = 32
 	// hitboxLook is how long the look line is, in blocks.
 	hitboxLook = 2
-	// hitboxShapeBase is the first debug shape ID the view uses, far from any other's.
-	hitboxShapeBase = 1 << 40
+	// hitboxShapes is how many shapes each entity has: box, eye line, look line.
+	hitboxShapes = 3
 	// hitboxEyeShare is how high up its box an entity with no eyes of its own has them.
 	hitboxEyeShare = 0.85
 )
@@ -33,19 +30,19 @@ var (
 	hitboxLookColour = color.RGBA{B: 255, G: 80, A: 255}
 )
 
-// hitboxView is a player's hitbox view: on while radius is above 0.
+// hitboxView is the hitbox debug view of one player.
 type hitboxView struct {
-	// radius is how far from the player, in blocks, entities are shown; 0 is off.
-	radius float32
-	// region is the region the shown shapes were made in; a new one clears them.
-	region *world.Region
+	// base is the first debug shape ID the view uses, set by the manager.
+	base uint64
 	// shown is what was sent for each shown entity.
 	shown map[*world.Entity]*hitboxShown
-	// next is the ID the next entity's shapes start at; tick tells which were seen this tick.
-	next, tick uint64
-	// near and shapes are reused each tick.
-	near   []*world.Entity
-	shapes []protocol.PrimitiveShape
+	// next is the offset from base the next entity's shapes start at.
+	next uint64
+	// cur is the entity prepare read, curShown what it was sent (nil if nothing), and lo,
+	// hi, eye and look what it shows now.
+	cur               *world.Entity
+	curShown          *hitboxShown
+	lo, hi, eye, look mgl32.Vec3
 }
 
 // hitboxShown is what the player was last sent for one entity.
@@ -54,87 +51,73 @@ type hitboxShown struct {
 	id uint64
 	// lo and hi are its box's corners, eye its eyes, look the unit vector it looks along.
 	lo, hi, eye, look mgl32.Vec3
-	// tick is the view's tick it was last seen in range.
+	// tick is the manager tick of the refresh it was last shown in.
 	tick uint64
 }
 
-// ShowHitboxes turns the hitbox view on for entities within radius blocks, or off with 0.
-// Runs: owner of the player's region.
-func (p *Player) ShowHitboxes(radius float32) {
-	v := &p.hitboxes
-	v.clear(p)
-	v.radius = max(radius, 0)
+// gather is every entity in range.
+func (v *hitboxView) gather(m *debugViews, r *world.Region, at mgl32.Vec3, radius float32, dst []debugThing) []debugThing {
+	return m.gatherEntities(r, at, radius, dst)
 }
 
-// ShowingHitboxes reports whether the hitbox view is on. Runs: owner of the player's region.
-func (p *Player) ShowingHitboxes() bool { return p.hitboxes.radius > 0 }
+// prepare reads the entity's box, eyes and look.
+func (v *hitboxView) prepare(t *debugThing) (int, bool, bool) {
+	lo, hi, eye, look, ok := hitboxOf(t.e)
+	if !ok {
+		return 0, false, false
+	}
+	v.cur, v.lo, v.hi, v.eye, v.look = t.e, lo, hi, eye, look
+	s := v.shown[t.e]
+	v.curShown = s
+	changed := s == nil || s.lo != lo || s.hi != hi || s.eye != eye || s.look != look
+	return hitboxShapes, changed, true
+}
 
-// hitboxTick sends what changed in the hitbox view. Runs: the player's region, each tick.
-func (p *Player) hitboxTick() {
-	v := &p.hitboxes
-	if v.radius <= 0 || p.entity == nil {
-		return
+// keep marks the prepared entity as still shown.
+func (v *hitboxView) keep(tick uint64) {
+	if v.curShown != nil {
+		v.curShown.tick = tick
 	}
-	r := p.entity.Region()
-	if r != v.region {
-		v.clear(p)
-		v.region = r
-	}
-	if r == nil {
-		return
-	}
-	if v.shown == nil {
-		v.shown = map[*world.Entity]*hitboxShown{}
-	}
-	v.tick++
-	at, rad := p.entity.Position(), v.radius
-	shapes := v.shapes[:0]
-	v.near = r.AppendEntitiesIn(v.near[:0], at[0]-rad, at[2]-rad, at[0]+rad, at[2]+rad)
-	for _, e := range v.near {
-		if e == p.entity || e.Position().Sub(at).Len() > rad {
-			continue
+}
+
+// send sends the prepared entity's three shapes.
+func (v *hitboxView) send(tick uint64, dst []protocol.PrimitiveShape) []protocol.PrimitiveShape {
+	s := v.curShown
+	if s == nil {
+		if v.shown == nil {
+			v.shown = map[*world.Entity]*hitboxShown{}
 		}
-		lo, hi, eye, look, ok := hitboxOf(e)
-		if !ok {
-			continue
-		}
-		s := v.shown[e]
-		if s == nil {
-			s = &hitboxShown{id: hitboxShapeBase + v.next}
-			v.next += 3
-			v.shown[e] = s
-		} else if s.lo == lo && s.hi == hi && s.eye == eye && s.look == look {
-			s.tick = v.tick
-			continue
-		}
-		s.lo, s.hi, s.eye, s.look, s.tick = lo, hi, eye, look, v.tick
-		shapes = s.appendShapes(shapes)
+		s = &hitboxShown{id: v.base + v.next}
+		v.next += hitboxShapes
+		v.shown[v.cur] = s
 	}
+	s.lo, s.hi, s.eye, s.look, s.tick = v.lo, v.hi, v.eye, v.look, tick
+	return s.appendShapes(dst)
+}
+
+// sweep takes away the entities not shown in this refresh.
+func (v *hitboxView) sweep(tick uint64, dst []protocol.PrimitiveShape) []protocol.PrimitiveShape {
 	for e, s := range v.shown {
-		if s.tick != v.tick {
-			shapes = s.appendRemoves(shapes)
+		if s.tick != tick {
+			dst = s.appendRemoves(dst)
 			delete(v.shown, e)
 		}
 	}
-	clear(v.near)
-	if len(shapes) > 0 {
-		// Sent at once: the packet is encoded before the buffer is used again.
-		p.send(&packet.PrimitiveShapes{Shapes: shapes})
-	}
-	v.shapes = shapes[:0]
+	v.cur, v.curShown = nil, nil
+	return dst
 }
 
 // clear takes every shape of the view away.
-func (v *hitboxView) clear(p *Player) {
-	var shapes []protocol.PrimitiveShape
+func (v *hitboxView) clear(dst []protocol.PrimitiveShape) []protocol.PrimitiveShape {
 	for _, s := range v.shown {
-		shapes = s.appendRemoves(shapes)
+		dst = s.appendRemoves(dst)
 	}
-	v.shown, v.region = nil, nil
-	if len(shapes) > 0 {
-		p.send(&packet.PrimitiveShapes{Shapes: shapes})
-	}
+	v.shown, v.cur, v.curShown = nil, nil, nil
+	return dst
 }
+
+// live is three shapes for each shown entity.
+func (v *hitboxView) live() int { return len(v.shown) * hitboxShapes }
 
 // appendShapes adds the entity's box, its eye line and its look line.
 func (s *hitboxShown) appendShapes(dst []protocol.PrimitiveShape) []protocol.PrimitiveShape {
@@ -150,8 +133,8 @@ func (s *hitboxShown) appendShapes(dst []protocol.PrimitiveShape) []protocol.Pri
 // appendRemoves adds what takes the entity's shapes away: a shape sent with no type is
 // removed.
 func (s *hitboxShown) appendRemoves(dst []protocol.PrimitiveShape) []protocol.PrimitiveShape {
-	for i := range uint64(3) {
-		dst = append(dst, protocol.PrimitiveShape{NetworkID: s.id + i, ExtraShapeData: &protocol.LastShape{}})
+	for i := range uint64(hitboxShapes) {
+		dst = append(dst, debugRemove(s.id+i))
 	}
 	return dst
 }

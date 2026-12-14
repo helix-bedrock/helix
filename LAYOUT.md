@@ -136,11 +136,25 @@ File-by-file map of the engine. Not loaded into agent context; search it for the
   `Dimension.TPS` (mean of its regions); `Server.TPS` is the mean of every
   region, `Player.TPS` the client's own tick rate (its PlayerAuthInput
   arrivals), `Player.RegionTPS` the player's region's. `-testcmds` adds /tps.
-  Hitbox view (`player/hitboxes.go`): `Player.ShowHitboxes(radius)` draws every
-  entity within radius with the client's debug shapes (PrimitiveShapes): its
-  server box in white, its eye height in red, a 2-block blue look line; shapes
-  are resent only when they change and removed when the entity leaves the
-  range. `-testcmds` adds /hitboxes [radius|off].
+  Debug views (`player/debugview.go`): server-side remakes of the dev
+  build's world debug drawing, drawn with the client's debug shapes
+  (PrimitiveShapes) so retail clients see them. A per-player manager (made
+  on first use, one nil check a tick otherwise) owns every view
+  (`DebugViews`, `Player.SetDebugView`/`StopDebugView`/`StopDebugViews`/
+  `DebugViewRange`): each view has a range (default 16, max 64 blocks), a
+  refresh interval in ticks, its own shape ID block ((i+1)<<40), sends only
+  what changed and removes what left range; things go nearest first under a
+  per-player cap of 1500 live shapes and 250 sent a tick (the rest wait a
+  tick); a region or dimension change clears everything. Views: `hitboxes`
+  (`hitboxes.go`: server box white, eye height red, 2-block blue look line;
+  every tick) and `paths` (`pathview.go`: path lines from the feet, end box,
+  line to the move target; every tick, a mob walking its same path resends
+  only its text, first line and wanted line; `pathgoals.go`: text of the
+  running goals by priority in green with a grey line of their definition's
+  scalar parameters, then the last 4 stopped goals in dark grey with their
+  age in 0.5 s steps for 10 s, at most 8 lines, § colour codes).
+  `-testcmds` adds /debug <view> [radius|off], /debug off, /debug list, and
+  /debug alone opens a form with a toggle and range slider per view.
   Tick rate: `Scheduler.SetTickLength` (min `MinTickLength`, 1 ms) changes how
   long a tick is; regions, `CurrentTick` (so scheduled ticks and the time of
   day) and the global loop (weather, sleeping, plugin tasks) follow it, and

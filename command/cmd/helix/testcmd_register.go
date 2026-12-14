@@ -202,11 +202,11 @@ func registerTestCommands(setup *player.Setup, srv *atomic.Pointer[helix.Server]
 			}
 			return tickRate(srv.Load(), args)
 		}},
-		{hitboxesCommand, "Shows the boxes, eye heights and look directions of the entities near you: [radius], or off.", []testForm{form(command.Opt("radius", float32(0))), form(command.Lit("off"))}, func(p *player.Player, args []string) string {
+		{debugCommand, "Debug views drawn for you (test tool): <view> [radius|off], off, list, or nothing for the menu.", []testForm{form(), form(command.Lit("off")), form(command.Lit("list")), form(command.Choice("view", debugViewNames()...), command.Opt("radius", float32(0))), form(command.Choice("view", debugViewNames()...), command.Lit("off"))}, func(p *player.Player, args []string) string {
 			if !registry() {
 				return ""
 			}
-			return hitboxes(p, args)
+			return debugRun(p, args)
 		}},
 		{mobGroupCommand, "Adds a component group to the mobs near you: <group> [radius], e.g. minecraft:can_break_doors.", []testForm{form(word("group"), command.Opt("radius", float32(0)))}, func(p *player.Player, args []string) string {
 			if !registry() {

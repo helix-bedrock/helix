@@ -1,6 +1,7 @@
 package mob
 
 import (
+	"encoding/json"
 	"math"
 	"strings"
 
@@ -33,6 +34,20 @@ func (m *Mob) Trace() *trace.Log { return m.trace }
 func (m *Mob) RunningGoals(dst []string) []string {
 	m.sel.EachRunning(func(name string, _ int32) { dst = append(dst, name) })
 	return dst
+}
+
+// EachRunningGoal calls fn with the component name and priority of each running goal,
+// target goals first as they are listed. Runs: the mob's region.
+func (m *Mob) EachRunningGoal(fn func(name string, priority int32)) { m.sel.EachRunning(fn) }
+
+// GoalComponent is the raw JSON of the named goal component in the mob's current
+// definition (its parameters, as the entity file gives them), nil when it has none. The
+// bytes belong to the definition and must not be changed. Runs: the mob's region.
+func (m *Mob) GoalComponent(name string) json.RawMessage {
+	if m.inst == nil {
+		return nil
+	}
+	return m.inst.Components()[name]
 }
 
 // Wanted is the position the move control heads for, and whether it has one.

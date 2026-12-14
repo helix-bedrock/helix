@@ -99,8 +99,9 @@ type Player struct {
 	mobDebugState mobDebug
 	// tpsShow is the live tick rate readout of /tps live (tps.go).
 	tpsShow tpsLive
-	// hitboxes is the hitbox view of /hitboxes (hitboxes.go).
-	hitboxes hitboxView
+	// debug is the player's debug view manager (debugview.go), nil until a view is first
+	// turned on.
+	debug *debugViews
 	// dim is the dimension the player is in; moving is the move to another dimension
 	// waiting for the region to take the entity out, and removed hands its last place
 	// to leave.
