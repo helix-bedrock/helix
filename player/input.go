@@ -123,6 +123,7 @@ func (p *Player) handleInput(*world.Entity) {
 	p.runQueued()
 	p.mobDebugTick()
 	p.tpsLiveTick()
+	p.hitboxTick()
 	p.saveLinked()
 	if p.entity != nil {
 		p.tickPortal()

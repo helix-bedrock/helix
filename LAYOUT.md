@@ -136,6 +136,11 @@ File-by-file map of the engine. Not loaded into agent context; search it for the
   `Dimension.TPS` (mean of its regions); `Server.TPS` is the mean of every
   region, `Player.TPS` the client's own tick rate (its PlayerAuthInput
   arrivals), `Player.RegionTPS` the player's region's. `-testcmds` adds /tps.
+  Hitbox view (`player/hitboxes.go`): `Player.ShowHitboxes(radius)` draws every
+  entity within radius with the client's debug shapes (PrimitiveShapes): its
+  server box in white, its eye height in red, a 2-block blue look arrow; shapes
+  are resent only when they change and removed when the entity leaves the
+  range. `-testcmds` adds /hitboxes [radius|off].
   Generators: `Flat`
   (level.dat's layers), `Empty`, any `Generator`; a `ColumnGenerator` also
   hands over block entities, a `Spawner` answers the spawn height.

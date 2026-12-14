@@ -196,6 +196,12 @@ func registerTestCommands(setup *player.Setup, srv *atomic.Pointer[helix.Server]
 			}
 			return ""
 		}},
+		{hitboxesCommand, "Shows the boxes, eye heights and look directions of the entities near you: [radius], or off.", []testForm{form(command.Opt("radius", float32(0))), form(command.Lit("off"))}, func(p *player.Player, args []string) string {
+			if !registry() {
+				return ""
+			}
+			return hitboxes(p, args)
+		}},
 		{mobGroupCommand, "Adds a component group to the mobs near you: <group> [radius], e.g. minecraft:can_break_doors.", []testForm{form(word("group"), command.Opt("radius", float32(0)))}, func(p *player.Player, args []string) string {
 			if !registry() {
 				return ""
