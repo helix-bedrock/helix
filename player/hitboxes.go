@@ -138,10 +138,11 @@ func (v *hitboxView) clear(p *Player) {
 
 // appendShapes adds the entity's box, its eye line and its look arrow.
 func (s *hitboxShown) appendShapes(dst []protocol.PrimitiveShape) []protocol.PrimitiveShape {
-	size := s.hi.Sub(s.lo)
+	size, mid := s.hi.Sub(s.lo), s.lo.Add(s.hi).Mul(0.5)
 	return append(dst,
-		hitboxShape(s.id, protocol.PrimitiveShapeBox, s.lo, hitboxColour, &protocol.BoxShape{BoxBound: size}),
-		hitboxShape(s.id+1, protocol.PrimitiveShapeBox, mgl32.Vec3{s.lo[0], s.eye[1], s.lo[2]}, hitboxEyeColour, &protocol.BoxShape{BoxBound: mgl32.Vec3{size[0], 0, size[2]}}),
+		// The client draws a box centred on its location.
+		hitboxShape(s.id, protocol.PrimitiveShapeBox, mid, hitboxColour, &protocol.BoxShape{BoxBound: size}),
+		hitboxShape(s.id+1, protocol.PrimitiveShapeBox, mgl32.Vec3{mid[0], s.eye[1], mid[2]}, hitboxEyeColour, &protocol.BoxShape{BoxBound: mgl32.Vec3{size[0], 0, size[2]}}),
 		hitboxShape(s.id+2, protocol.PrimitiveShapeArrow, s.eye, hitboxLookColour, &protocol.ArrowShape{ArrowEndLocation: protocol.Option(s.eye.Add(s.look.Mul(hitboxLook)))}),
 	)
 }
