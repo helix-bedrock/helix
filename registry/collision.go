@@ -8,7 +8,7 @@ import (
 )
 
 // The shape rules of the blocks whose collision BDS 1.26.60 computes in code
-// (helix-data's bds/collision.json names each block's rule). Rules that
+// (helix-data's blocks.json (collision) names each block's rule). Rules that
 // read only the block's own state are applied once when the registry is
 // built; the others (doors, scaffolding) need the world and leave the state marked
 // CollisionComputed. Research notes are private.

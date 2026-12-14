@@ -49,7 +49,7 @@ const (
 	delayAround = 2
 )
 
-// Materials the rules read (BDS MaterialType, bds/block_materials.json).
+// Materials the rules read (BDS MaterialType, blocks.json (block_materials)).
 const (
 	materialAir           = 0
 	materialWater         = 5

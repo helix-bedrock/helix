@@ -1,13 +1,11 @@
 package mob
 
 import (
-	"encoding/json"
 	"fmt"
-	"io/fs"
 	"strings"
 
 	"github.com/helix-bedrock/entity/spawn"
-	files "github.com/helix-bedrock/helix-data/data/files"
+	"github.com/helix-bedrock/helix-data/data"
 	"github.com/helix-bedrock/helix/registry"
 
 	"github.com/helix-bedrock/helix-data/blockname"
@@ -20,15 +18,6 @@ type SpawnBlocks struct {
 	blocks []spawn.Block
 }
 
-// materialFlags are the flag bytes of one BDS MaterialType (helix-data's
-// bds/block_materials.json, read from BDS at runtime).
-type materialFlags struct {
-	Type         uint8 `json:"type"`
-	Translucent  bool  `json:"translucent"`
-	BlocksMotion bool  `json:"blocks_motion"`
-	Solid        bool  `json:"solid"`
-}
-
 // NewSpawnBlocks builds the table for every state in reg.
 //
 // FlagSolid and FlagSolidBlocking stand for BDS's per-block isSolid and BlockSource's
@@ -36,18 +25,14 @@ type materialFlags struct {
 // material's solid flag on a state whose collision is one whole block, as the mob tables
 // do; blocks whose own class changes isSolid are not compared with BDS.
 func NewSpawnBlocks(reg *registry.Blocks) (*SpawnBlocks, error) {
-	raw, err := fs.ReadFile(files.Files(), "bds/block_materials.json")
+	// BDS's material types with their flags (helix-data's block_materials
+	// table, read from BDS at runtime).
+	materials, err := data.Materials()
 	if err != nil {
 		return nil, fmt.Errorf("mob: read block materials: %w", err)
 	}
-	var doc struct {
-		Materials []materialFlags `json:"materials"`
-	}
-	if err := json.Unmarshal(raw, &doc); err != nil {
-		return nil, fmt.Errorf("mob: decode block materials: %w", err)
-	}
-	var mats [256]materialFlags
-	for _, m := range doc.Materials {
+	var mats [256]data.Material
+	for _, m := range materials {
 		mats[m.Type] = m
 	}
 	n := reg.Count()
@@ -58,7 +43,7 @@ func NewSpawnBlocks(reg *registry.Blocks) (*SpawnBlocks, error) {
 	return b, nil
 }
 
-func spawnBlock(reg *registry.Blocks, id uint32, mats *[256]materialFlags) spawn.Block {
+func spawnBlock(reg *registry.Blocks, id uint32, mats *[256]data.Material) spawn.Block {
 	props := reg.Properties(id)
 	full := reg.Name(id)
 	name := strings.TrimPrefix(full, "minecraft:")

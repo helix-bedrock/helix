@@ -15,7 +15,7 @@ import (
 //   - Grass survives when the light above it (with the sky's darkening) is under 4 and the
 //     block above is not one of dark_dies, or when that light is 4 or more and the block above
 //     is not water or lava, a stair that is not upside down, a bottom slab, or one of smother
-//     (helix-data's bds/grass_cover.json, read at runtime).
+//     (helix-data's blocks.json (grass_cover), read at runtime).
 //   - On its random tick grass that cannot survive turns to dirt. Grass that can, with light 9
 //     or more above it, tries 4 times to spread to a dirt block within 1 on x and z and from 3
 //     below to 1 above (BDS draws z, then y, then x), which must itself be able to survive.

@@ -27,7 +27,7 @@ const (
 )
 
 // respawnAnchorBlock is the respawn anchor's behaviour. solid is helix-data's
-// bds/block_solid.json (BDS's Block solid flag), read once: the place search stands players
+// blocks.json (block_solid) (BDS's Block solid flag), read once: the place search stands players
 // on these blocks.
 type respawnAnchorBlock struct {
 	once  sync.Once

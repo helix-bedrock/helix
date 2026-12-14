@@ -15,7 +15,7 @@ import (
 )
 
 // The placement rules of BDS 1.26.60's getPlacementBlock: which rule and
-// traits each block uses comes from helix-data's bds/placement.json; what
+// traits each block uses comes from helix-data's blocks.json (placement); what
 // each rule does is below. Research notes are private.
 
 // cardinalNames is direction's state values, for placeOrders.

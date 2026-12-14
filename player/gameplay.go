@@ -337,7 +337,7 @@ type gameplay struct {
 	fireResistant map[string]bool
 	replaceables  map[string]bool
 	notReplacedBy map[string]map[string]bool
-	// placement is helix-data's bds/placement.json.
+	// placement is helix-data's blocks.json (placement).
 	placement map[string]data.Placement
 	// combat is helix-data's bds/item_combat.json.
 	combat *combatTable

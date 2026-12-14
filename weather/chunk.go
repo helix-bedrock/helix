@@ -50,7 +50,7 @@ const (
 	seaLevel       = 63
 )
 
-// BDS's material types the snow rule reads (bds/block_materials.json).
+// BDS's material types the snow rule reads (blocks.json (block_materials)).
 const (
 	materialAir    = 0
 	materialDirt   = 1
