@@ -38,7 +38,7 @@ const (
 	// arrowGroupPlayer is the part of the arrow's definition a player's bow gives it.
 	arrowGroupPlayer = "minecraft:player_arrow"
 
-	// projectileLife is how many ticks one stuck in a block lasts.
+	// projectileLife is how many ticks one stuck in a block lasts; tridents stay.
 	projectileLife = 1200
 	// projectileSpread is what a gaussian on each axis counts for, times its uncertainty.
 	projectileSpread = 0.0075
@@ -1269,7 +1269,7 @@ func (t *Projectile) stickIn(e *world.Entity, hit projectileHit) {
 }
 
 // tickStuck is a stuck one's tick: it falls again when its block no longer holds it, is
-// gone after projectileLife, and a player touching it may pick it up.
+// gone after projectileLife (a trident never is), and a player touching it may pick it up.
 func (t *Projectile) tickStuck(r *world.Region, e *world.Entity) {
 	pos := e.Position()
 	if !t.heldBy(r, pos) {
@@ -1277,8 +1277,11 @@ func (t *Projectile) tickStuck(r *world.Region, e *world.Entity) {
 		e.Apply(world.Movement{Pos: pos, Rot: t.rot, Tick: e.Tick()})
 		return
 	}
-	t.stuckTicks++
-	if t.stuckTicks >= projectileLife {
+	if t.spec.ID == entityname.ThrownTrident {
+		// Measured on BDS 1.26.70: a stuck trident was still there after 1430 ticks, where an
+		// arrow goes after projectileLife. The count stops at the limit so it cannot wrap.
+		t.stuckTicks = min(t.stuckTicks+1, projectileLife)
+	} else if t.stuckTicks++; t.stuckTicks >= projectileLife {
 		t.remove(e)
 		return
 	}
