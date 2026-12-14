@@ -1315,11 +1315,15 @@ func (t *Projectile) pistonPush(r *world.Region, e *world.Entity, by mgl32.Vec3)
 		return
 	}
 	pos := e.Position().Add(moved)
-	if t.stuck {
+	wasStuck := t.stuck
+	if wasStuck {
 		// BDS's sideways move clears the on ground flag: it flies for a tick (see loose).
 		t.loosen()
 	}
-	e.Apply(world.Movement{Pos: pos, Rot: t.rot, Tick: e.Tick()})
+	// Clients still see a stuck one on the ground, as in BDS: told it left the ground, a
+	// client flies it from rest and it sinks into its block until the next move. If no
+	// block holds it after its tick, the moves that follow tell them it falls.
+	e.Apply(world.Movement{Pos: pos, Rot: t.rot, OnGround: wasStuck, Tick: e.Tick()})
 }
 
 // loosen takes a stuck one off the ground for one tick of flight from rest (see loose).
