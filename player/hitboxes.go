@@ -140,9 +140,9 @@ func (v *hitboxView) clear(p *Player) {
 func (s *hitboxShown) appendShapes(dst []protocol.PrimitiveShape) []protocol.PrimitiveShape {
 	size := s.hi.Sub(s.lo)
 	return append(dst,
-		hitboxShape(s.id, protocol.ShapeDataBox, s.lo, hitboxColour, &protocol.BoxShape{BoxBound: size}),
-		hitboxShape(s.id+1, protocol.ShapeDataBox, mgl32.Vec3{s.lo[0], s.eye[1], s.lo[2]}, hitboxEyeColour, &protocol.BoxShape{BoxBound: mgl32.Vec3{size[0], 0, size[2]}}),
-		hitboxShape(s.id+2, protocol.ShapeDataArrow, s.eye, hitboxLookColour, &protocol.ArrowShape{ArrowEndLocation: protocol.Option(s.eye.Add(s.look.Mul(hitboxLook)))}),
+		hitboxShape(s.id, protocol.PrimitiveShapeBox, s.lo, hitboxColour, &protocol.BoxShape{BoxBound: size}),
+		hitboxShape(s.id+1, protocol.PrimitiveShapeBox, mgl32.Vec3{s.lo[0], s.eye[1], s.lo[2]}, hitboxEyeColour, &protocol.BoxShape{BoxBound: mgl32.Vec3{size[0], 0, size[2]}}),
+		hitboxShape(s.id+2, protocol.PrimitiveShapeArrow, s.eye, hitboxLookColour, &protocol.ArrowShape{ArrowEndLocation: protocol.Option(s.eye.Add(s.look.Mul(hitboxLook)))}),
 	)
 }
 
