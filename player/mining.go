@@ -85,7 +85,7 @@ func fatigueSpeed(_ *BreakInfo, amplifier int32, speed float32) float32 {
 	return float32(float64(speed) * math.Pow(0.30000001192092896, float64(amplifier+1)))
 }
 
-// mining is BDS's mining table (helix-data bds/mining.json) in the form
+// mining is BDS's mining table (helix-data's mining table of items.json) in the form
 // the tool rule reads.
 type mining struct {
 	tierTags []string

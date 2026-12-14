@@ -81,7 +81,7 @@ type AttackFunc func(p, target *Player) bool
 // of the hit.
 type KnockbackFunc func(target, attacker *Player, extra float32)
 
-// combatTable is helix-data's bds/item_combat.json by item name.
+// combatTable is helix-data's item_combat table of items.json by item name.
 type combatTable struct {
 	damage  map[string]int32
 	armor   map[string]data.ArmorValue

@@ -17,7 +17,7 @@ import (
 // The composter, from BDS 1.26.60's ComposterBlock:
 //
 //   - Adding items: an item composts with its chance (the item's percent, BDS's
-//     table read at runtime, helix-data's bds/compost.json); a composter at 7 or 8 takes
+//     table read at runtime, helix-data's compost table of items.json); a composter at 7 or 8 takes
 //     nothing. Each item of the count is used: on an empty composter it always raises the
 //     level, otherwise when a draw below 100 is at most its chance. Reaching 7 stops there
 //     and queues the composter's tick in 20 ticks. If the level rose, the block is set and

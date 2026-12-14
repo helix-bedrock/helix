@@ -12,7 +12,7 @@ import (
 const EnchantUnbreaking int16 = 17
 
 // Durability rules BDS 1.26.60 wears held items by when they break a block
-// (helix-data bds/break_place.json).
+// (helix-data's break_place table of items.json).
 const (
 	wearWeapon = "weapon"
 	wearDigger = "digger"

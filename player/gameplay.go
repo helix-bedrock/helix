@@ -330,16 +330,16 @@ type gameplay struct {
 	blocks       *plugin.Changes[map[string]BlockBehaviour]
 	mining       *mining
 	// durability, replaceables and notReplacedBy are helix-data's
-	// bds/break_place.json.
+	// the break_place table of items.json.
 	durability map[string]data.Durability
 	// fireResistant are the items whose dropped item fire and lava do not hurt (helix-data's
-	// bds/item_flags.json).
+	// the item_flags table of items.json).
 	fireResistant map[string]bool
 	replaceables  map[string]bool
 	notReplacedBy map[string]map[string]bool
 	// placement is helix-data's blocks.json (placement).
 	placement map[string]data.Placement
-	// combat is helix-data's bds/item_combat.json.
+	// combat is helix-data's item_combat table of items.json.
 	combat *combatTable
 	// kinetic is each item's minecraft:kinetic_weapon, piercing its minecraft:piercing_weapon,
 	// swing its minecraft:swing_sounds and attackCooldown its attack minecraft:cooldown
