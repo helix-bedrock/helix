@@ -11,7 +11,7 @@ const (
 	// maxWindowID is where BDS's window ID counter wraps back to 1.
 	maxWindowID = 100
 	// containerTypeNone is the type BDS puts on the ContainerClose it
-	// answers with (-9).
+	// answers a client's close with (-9).
 	containerTypeNone byte = 0xF7
 	// containerTypeInventory is the player's own inventory (-1).
 	containerTypeInventory byte = 0xFF
@@ -44,6 +44,16 @@ type windowState struct {
 	// window opens on the client (tickMenu).
 	menu       *Menu
 	menuOpenIn int32
+}
+
+// closeType is the type a ContainerClose the server sends itself carries: the open window's
+// own ContainerOpen type, as BDS's server-side close takes it from the open container, since
+// the client leaves a window up when told to close one of another type. None with nothing open.
+func (w *windowState) closeType() byte {
+	if !w.open {
+		return containerTypeNone
+	}
+	return w.window
 }
 
 // nextID moves to the next window ID.
@@ -183,7 +193,7 @@ func (p *Player) closeWindow(r *world.Region, serverSide bool) {
 	}
 	p.inventory.open = nil
 	if serverSide {
-		p.sendNow(&packet.ContainerClose{WindowID: w.id, ContainerType: containerTypeNone, ServerSide: true})
+		p.sendNow(&packet.ContainerClose{WindowID: w.id, ContainerType: was.closeType(), ServerSide: true})
 	}
 	if g := p.s.game; was.open && g.containerCloseEv.Has() {
 		e := ContainerCloseEvent{Player: p, Region: r, Kind: was.kind, Pos: was.pos, Inventory: was.inv, Menu: was.menu}

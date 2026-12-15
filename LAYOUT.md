@@ -375,7 +375,10 @@ Folders:
   `zones.go`: the chunks published around the player. `window.go`:
   the player's window (BDS's window ID counter, `showWindow`, `closeWindow`), opening the inventory
   (Interact) and ContainerClose as BDS answers them, and the container events (`OnContainerOpen`,
-  `OnContainerClose`, `OnContainerItem`). Every window opens through `mayOpen` and `showWindow`.
+  `OnContainerClose`, `OnContainerItem`). Every window opens through `mayOpen` and `showWindow`. A close
+  the server sends itself carries the open window's own type (`closeType`), or the client leaves the
+  window up; a container pushed by a piston or broken closes its viewers' windows
+  (`debug/sim/pistoncontainer_test.go`).
   `player.go`: `Player` = session (connection, identity, skin) + entity +
   saved data. Joins in BDS's order as far as built (PlayerList broadcast,
   StartGame, registry packets, full PlayerList), shows players to each

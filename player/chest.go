@@ -1291,7 +1291,7 @@ func (c *Chest) SetName(r *world.Region, name string) {
 // reopenChest shows the window again, the player staying among the chest's viewers
 // so the lid stays up and no close event fires.
 func (p *Player) reopenChest(r *world.Region, c *Chest) {
-	p.sendNow(&packet.ContainerClose{WindowID: p.window.id, ContainerType: containerTypeNone, ServerSide: true})
+	p.sendNow(&packet.ContainerClose{WindowID: p.window.id, ContainerType: p.window.closeType(), ServerSide: true})
 	p.window.open = false
 	p.openChest(r, c, p.window.pos)
 }
