@@ -24,12 +24,12 @@ func TestAttributeBaseSaved(t *testing.T) {
 	a := DefaultAttributes()
 	data := map[string]any{}
 	a.save(data) // a fresh list
-	a[attrMovement].base, a[attrMovement].current = 0.25, 0.25
+	a[attrMovement].SetBase(0.25)
 	a.save(data) // the list now exists: updated in place
-	var b Attributes
+	b := DefaultAttributes()
 	b.load(data)
-	if b[attrMovement].base != 0.25 || b.get(attrMovement) != 0.25 {
-		t.Fatalf("movement after saving: base %v current %v, want 0.25", b[attrMovement].base, b.get(attrMovement))
+	if b[attrMovement].Base() != 0.25 || b.get(attrMovement) != 0.25 {
+		t.Fatalf("movement after saving: base %v current %v, want 0.25", b[attrMovement].Base(), b.get(attrMovement))
 	}
 }
 

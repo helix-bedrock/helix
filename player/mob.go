@@ -410,6 +410,8 @@ func (m *Mob) apply(e *world.Entity) {
 		// A despawned mob (a creeper that blew up) leaves no experience, as in BDS.
 		if r := e.Region(); r != nil && m.m.Dead() {
 			m.dropExperience(r)
+		} else if !m.m.Dead() {
+			m.s.entityRemoved(e, RemoveDespawned)
 		}
 		m.remove(e)
 		return

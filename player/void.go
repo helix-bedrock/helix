@@ -72,6 +72,10 @@ func vanillaVoid(s *Host, e *world.Entity) {
 			return
 		}
 	}
+	if p == nil && !e.Removed() {
+		// Fired once: an owner whose void removal is already under way is not told again.
+		s.entityRemoved(e, RemoveOutOfWorld)
+	}
 	if o, ok := e.Owner().(OutOfWorlder); ok {
 		o.OutOfWorld(s, e)
 		return

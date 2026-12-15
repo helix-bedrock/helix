@@ -188,7 +188,7 @@ func (c despawnChunks) UntickedNeighbour(p behavior.Pos, n int32) bool {
 type stateMob struct{ *Mob }
 
 func (s stateMob) Health() (health, maxHealth int32) {
-	return int32(math.Ceil(float64(s.health))), int32(math.Ceil(float64(s.maxHealth)))
+	return int32(math.Ceil(float64(s.hp.Value()))), int32(math.Ceil(float64(s.hp.Max())))
 }
 func (s stateMob) ResetNoActionTime() { s.noActionTime = 0 }
 
@@ -198,7 +198,7 @@ func (s stateMob) Despawn() { s.despawned = true }
 // Heal adds health up to the maximum.
 func (s stateMob) Heal(n int32) {
 	if n > 0 && !s.Dead() {
-		s.health = min(s.health+float32(n), s.maxHealth)
+		s.hp.SetValue(s.hp.Value() + float32(n))
 	}
 }
 

@@ -96,11 +96,11 @@ func (p pathfinder) flags() path.Flags {
 func (p pathfinder) PathToBlock(at path.Pos) *path.Path {
 	// BDS's target for a block is its centre, just above its floor.
 	target := path.Vec3{X: float32(at.X) + 0.5, Y: float32(at.Y) + 0.05, Z: float32(at.Z) + 0.5}
-	return p.m.finder.FindPathToBlock(pathWorld{&p.m.v}, p.settingsTo(target), p.flags(), at, p.m.followRange)
+	return p.m.finder.FindPathToBlock(pathWorld{&p.m.v}, p.settingsTo(target), p.flags(), at, p.m.followRange.Value())
 }
 
 func (p pathfinder) PathToMob(pos path.Vec3) *path.Path {
-	return p.m.finder.FindPath(pathWorld{&p.m.v}, p.settingsTo(pos), p.flags(), pos, p.m.followRange)
+	return p.m.finder.FindPath(pathWorld{&p.m.v}, p.settingsTo(pos), p.flags(), pos, p.m.followRange.Value())
 }
 
 func (n *navigator) MoveTo(p behavior.Vec3, speed float32) bool {

@@ -16,6 +16,10 @@ import (
 // testOwner is who the test commands are registered for.
 const testOwner = "testcmds"
 
+// testOpOnly reports whether only operators may see and run the named test command: /debug
+// and /nbt show server state (debug views, saved data) a member should not read.
+func testOpOnly(name string) bool { return name == debugCommand || name == nbtCommand }
+
 // testRun is a test command's body: the player and the words after the command.
 type testRun func(p *player.Player, args []string) string
 
@@ -30,9 +34,12 @@ func number(name string) command.Arg  { return command.Param(name, int32(0)) }
 func decimal(name string) command.Arg { return command.Param(name, float32(0)) }
 func word(name string) command.Arg    { return command.Param(name, "") }
 
-// testCommand is a stand-in command: run gets the words of whichever form was typed.
-func testCommand(name, description string, forms []testForm, run testRun) (*command.Command, error) {
-	b := command.NewBuilder(name, description)
+// testCommand is a stand-in command: run gets the words of whichever form was typed. perm is
+// the command level a player needs to see and run it (command.Any for everyone,
+// command.GameDirectors for operators only): the command manager leaves it out of the list a
+// player below it gets and answers it as an unknown command, as BDS does for its op commands.
+func testCommand(name, description string, perm command.Permission, forms []testForm, run testRun) (*command.Command, error) {
+	b := command.NewBuilder(name, description).Permission(perm)
 	if len(forms) == 0 {
 		forms = []testForm{nil}
 	}
@@ -62,6 +69,9 @@ func testCommand(name, description string, forms []testForm, run testRun) (*comm
 
 // registerTestCommands puts the stand-in commands on the command manager.
 func registerTestCommands(setup *player.Setup, srv *atomic.Pointer[helix.Server], settings func(*player.Player) *itemTestDrops, chestMode, chestNames *atomic.Int32, flags *chestTestFlags) error {
+	if err := registerRedstonePinClick(setup); err != nil {
+		return err
+	}
 	var smithStart atomic.Pointer[packet.CraftingData]
 	registry := func() bool { return srv.Load() != nil }
 	start := func() *packet.CraftingData {
@@ -101,6 +111,7 @@ func registerTestCommands(setup *player.Setup, srv *atomic.Pointer[helix.Server]
 		}
 		return "/chesttest " + args[0]
 	}
+	// entry is one test command: its name and description, its forms and its body.
 	type entry struct {
 		name, description string
 		forms             []testForm
@@ -202,11 +213,17 @@ func registerTestCommands(setup *player.Setup, srv *atomic.Pointer[helix.Server]
 			}
 			return tickRate(srv.Load(), args)
 		}},
-		{debugCommand, "Debug views drawn for you (test tool): <view> [radius|off], off, list, texttest, or nothing for the menu.", []testForm{form(), form(command.Lit("off")), form(command.Lit("list")), form(command.Lit("texttest")), form(command.Choice("view", debugViewNames()...), command.Opt("radius", float32(0))), form(command.Choice("view", debugViewNames()...), command.Lit("off"))}, func(p *player.Player, args []string) string {
+		{debugCommand, "Debug views drawn for you (test tool): <view> [radius|off], off, list, texttest, tab <tab> (mob info), colour <role> <colour>, pin, unpin [all], pins (redstone), or nothing for the menu.", []testForm{form(), form(command.Lit("off")), form(command.Lit("list")), form(command.Lit("texttest")), form(command.Lit("tab"), command.Choice("tab", player.MobInfoTabs()...)), debugRedstoneColourForm(), debugWordsForm("pin"), debugWordsForm("unpin"), debugWordsForm("unpin", "all"), debugWordsForm("pins"), form(command.Choice("view", debugViewNames()...), command.Opt("radius", float32(0))), form(command.Choice("view", debugViewNames()...), command.Lit("off"))}, func(p *player.Player, args []string) string {
 			if !registry() {
 				return ""
 			}
 			return debugRun(p, args)
+		}},
+		{nbtCommand, "Shows saved NBT, like /data get: [hand|block|self] [path] [copy]; nothing for what you look at.", nbtForms(), func(p *player.Player, args []string) string {
+			if !registry() {
+				return ""
+			}
+			return nbtRun(p, args)
 		}},
 		{mobGroupCommand, "Adds a component group to the mobs near you: <group> [radius], e.g. minecraft:can_break_doors.", []testForm{form(word("group"), command.Opt("radius", float32(0)))}, func(p *player.Player, args []string) string {
 			if !registry() {
@@ -246,11 +263,20 @@ func registerTestCommands(setup *player.Setup, srv *atomic.Pointer[helix.Server]
 		}},
 	}
 	for _, e := range entries {
-		c, err := testCommand(e.name, e.description, e.forms, e.run)
+		perm := command.Any
+		if testOpOnly(e.name) {
+			perm = command.GameDirectors
+		}
+		c, err := testCommand(e.name, e.description, perm, e.forms, e.run)
 		if err != nil {
 			return err
 		}
 		player.Commands(setup).Register(testOwner, c)
 	}
+	remove, err := command.Define(removeSpec())
+	if err != nil {
+		return fmt.Errorf("define /%s: %w", removeCommand, err)
+	}
+	player.Commands(setup).Register(testOwner, remove)
 	return nil
 }

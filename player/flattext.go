@@ -75,8 +75,19 @@ const (
 	yawEast  = 270
 )
 
-// wallYaw is the yaw of upright flat text that reads for a viewer looking along yaw.
-func wallYaw(yaw float32) float32 { return flatYaw(yaw) }
+// wallYaw is the yaw of upright flat text that reads for a viewer looking along yaw (snapped
+// to 90 degrees). The client turns upright text the other way round about the Z axis: a
+// text turned to 90 or 270 faces east or west as expected, but one turned to 0 or 180 shows
+// its back to a viewer looking north or south, who then sees nothing (front faces only). So
+// north and south walls take the opposite yaw. Seen in game: the chunk view's North and South
+// labels were missing while East and West showed.
+func wallYaw(yaw float32) float32 {
+	y := flatYaw(yaw)
+	if y == yawSouth || y == yawNorth {
+		y = float32(math.Mod(float64(y)+180, 360))
+	}
+	return y
+}
 
 // DebugTextTest lays flat test labels around the player for flatTestSeconds: "N", "E",
 // "S" and "W" on the floor flatTestDistance blocks that way, upright for where the player

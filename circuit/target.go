@@ -78,9 +78,15 @@ func (t *Ticker) targetTick(r *world.Region, pos cube.Pos) {
 }
 
 // targetConducts makes the target at p what BDS has while it is not hit: a block that
-// carries power on like any solid block, which wire joins from every side.
+// carries power on like any solid block, which wire joins from every side. Its role is a
+// consumer's (targetIdleRole), not a powered block's.
 func targetConducts(c *regionCircuit, p redstone.Pos) {
 	if comp := c.sys.Create(p, redstone.KindPowered, redstone.NoFace); comp != nil {
 		comp.SetAnyDirection(true)
+		comp.SetRole(targetIdleRole)
 	}
 }
+
+// targetIdleRole is the role of a target while no hit makes it give power: a block power
+// is put into, as redstone players describe it.
+const targetIdleRole = redstone.RoleConsumer

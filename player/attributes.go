@@ -3,60 +3,65 @@ package player
 import (
 	"math"
 
+	"github.com/helix-bedrock/entity/attribute"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // attributeDef is one of a player's attributes as BDS 1.26.60 defines it.
 type attributeDef struct {
-	name          string
+	// name is the attribute's name, such as "minecraft:health".
+	name string
+	// min, max and def are its range and default value, as BDS sends them at join.
 	min, max, def float32
-	saved         bool
+	// saved marks an attribute BDS keeps in the player's data.
+	saved bool
+	// free marks an attribute whose value changes by itself (health, hunger, experience):
+	// with no modifier on its value it keeps what it is (entity/attribute's Instance).
+	free bool
 }
 
-// playerAttributes are a player's attributes in the order BDS 1.26.60
-// sends them at join; saved marks the ones it keeps in the player's data.
+// playerAttributes are a player's attributes in the order BDS 1.26.60 sends them at join;
+// saved marks the ones it keeps in the player's data.
 var playerAttributes = [...]attributeDef{
-	{"minecraft:health", 0, 20, 20, true},
-	{"minecraft:follow_range", 0, 2048, 16, false},
-	{"minecraft:knockback_resistance", -2, 1, 0, false},
-	{"minecraft:movement", 0, math.MaxFloat32, 0.1, true},
-	{"minecraft:underwater_movement", 0, math.MaxFloat32, 0.02, false},
-	{"minecraft:lava_movement", 0, math.MaxFloat32, 0.02, false},
-	{"minecraft:attack_damage", 1, 1, 1, true},
-	{"minecraft:absorption", 0, 16, 0, false},
-	{"minecraft:luck", -1024, 1024, 0, false},
-	{"minecraft:friction_modifier", 0, 256, 1, false},
-	{"minecraft:bounciness", 0, 1, 0, false},
-	{"minecraft:air_drag_modifier", 0, 256, 1, false},
-	{"minecraft:player.hunger", 0, 20, 20, true},
-	{"minecraft:player.saturation", 0, 20, 5, true},
-	{"minecraft:player.exhaustion", 0, 20, 0, true},
-	{"minecraft:player.level", 0, 24791, 0, true},
-	{"minecraft:player.experience", 0, 1, 0, true},
+	{"minecraft:health", 0, 20, 20, true, true},
+	{"minecraft:follow_range", 0, 2048, 16, false, false},
+	{"minecraft:knockback_resistance", -2, 1, 0, false, false},
+	{"minecraft:movement", 0, math.MaxFloat32, 0.1, true, false},
+	{"minecraft:underwater_movement", 0, math.MaxFloat32, 0.02, false, false},
+	{"minecraft:lava_movement", 0, math.MaxFloat32, 0.02, false, false},
+	{"minecraft:attack_damage", 1, 1, 1, true, false},
+	{"minecraft:absorption", 0, 16, 0, false, true},
+	{"minecraft:luck", -1024, 1024, 0, false, false},
+	{"minecraft:friction_modifier", 0, 256, 1, false, false},
+	{"minecraft:bounciness", 0, 1, 0, false, false},
+	{"minecraft:air_drag_modifier", 0, 256, 1, false, false},
+	{"minecraft:player.hunger", 0, 20, 20, true, true},
+	{"minecraft:player.saturation", 0, 20, 5, true, true},
+	{"minecraft:player.exhaustion", 0, 20, 0, true, true},
+	{"minecraft:player.level", 0, 24791, 0, true, true},
+	{"minecraft:player.experience", 0, 1, 0, true, true},
 }
 
 // Indexes into playerAttributes of the attributes gameplay changes.
 const (
-	attrHealth              = 0
+	// attrHealth is minecraft:health.
+	attrHealth = 0
+	// attrKnockbackResistance is minecraft:knockback_resistance.
 	attrKnockbackResistance = 2
-	attrMovement            = 3
-	attrAttackDamage        = 6
-	attrAbsorption          = 7
-	attrLuck                = 8
-	attrHunger              = 12
-	attrSaturation          = 13
-	attrExhaustion          = 14
+	// attrMovement is minecraft:movement.
+	attrMovement = 3
+	// attrAttackDamage is minecraft:attack_damage.
+	attrAttackDamage = 6
+	// attrAbsorption is minecraft:absorption.
+	attrAbsorption = 7
+	// attrLuck is minecraft:luck: what the loot of a player's kills and catches counts.
+	attrLuck = 8
+	// attrHunger, attrSaturation and attrExhaustion are the food attributes.
+	attrHunger     = 12
+	attrSaturation = 13
+	attrExhaustion = 14
 )
-
-// attributeValue is an attribute's base and current value.
-type attributeValue struct {
-	base, current float32
-	// limit is the most it can be; 0 is its definition's maximum.
-	limit float32
-	// maxBonus is what effects add to the maximum (Health Boost).
-	maxBonus float32
-}
 
 // attrMovementName is the movement speed attribute's name.
 const attrMovementName = "minecraft:movement"
@@ -71,21 +76,24 @@ func attributeIndex(name string) (int, bool) {
 	return 0, false
 }
 
-// Attributes are a player's attribute values, in playerAttributes' order.
-// Runs: owner of the player's entity.
-type Attributes [len(playerAttributes)]attributeValue
+// Attributes are a player's attributes, in playerAttributes' order: each an attribute
+// instance with its base, range, modifiers (effects') and current value. Runs: owner of the
+// player's entity.
+type Attributes [len(playerAttributes)]attribute.Instance
 
 // DefaultAttributes returns BDS's attributes of a new player.
 func DefaultAttributes() Attributes {
 	var a Attributes
 	for i, d := range playerAttributes {
-		a[i] = attributeValue{base: d.def, current: d.def}
+		a[i] = attribute.New(d.name, d.min, d.def, d.max, d.free)
 	}
 	return a
 }
 
-// load reads the values BDS saved in the player's "Attributes" list. A
-// saved attribute without "Current" is at its base.
+// load reads the values BDS saved in the player's "Attributes" list, as BDS loads them
+// (entity/attribute's Restore): each key only when present, a saved maximum only lowering
+// the live one, the value cut to the maximum, the saved modifiers put back. An entry without
+// a Base is skipped.
 func (a *Attributes) load(data map[string]any) {
 	list, ok := data[nbtkey.Attributes].([]any)
 	if !ok {
@@ -97,50 +105,32 @@ func (a *Attributes) load(data map[string]any) {
 			continue
 		}
 		name, _ := m[nbtkey.Name].(string)
-		base, ok := m[nbtkey.Base].(float32)
+		i, ok := attributeIndex(name)
 		if !ok {
 			continue
 		}
-		for i, d := range playerAttributes {
-			if d.name != name {
-				continue
-			}
-			cur, ok := m[nbtkey.Current].(float32)
-			if !ok {
-				cur = base
-			}
-			// A value kept under a higher Tune fits again only once that is set.
-			a[i] = attributeValue{base: base, current: min(cur, d.max)}
+		s := savedAttribute(m)
+		if s.Has&attribute.HasBase == 0 {
+			continue
 		}
+		a[i].Restore(s)
 	}
 }
 
 // get returns attribute i's current value.
-func (a *Attributes) get(i int) float32 { return a[i].current }
+func (a *Attributes) get(i int) float32 { return a[i].Value() }
 
-// set sets attribute i's current value, clamped to its range as BDS clamps
-// it; false if that changed nothing.
-func (a *Attributes) set(i int, v float32) bool {
-	d := playerAttributes[i]
-	v = min(max(v, d.min), a.maximum(i))
-	if a[i].current == v {
-		return false
-	}
-	a[i].current = v
-	return true
-}
+// set sets attribute i's current value, clamped to its range as BDS clamps it; false if
+// that changed nothing.
+func (a *Attributes) set(i int, v float32) bool { return a[i].SetValue(v) }
 
-// maximum returns the most attribute i can be.
-func (a *Attributes) maximum(i int) float32 {
-	if l := a[i].limit; l != 0 {
-		return l + a[i].maxBonus
-	}
-	return playerAttributes[i].max + a[i].maxBonus
-}
+// maximum returns the most attribute i can be: its maximum before modifiers (the
+// definition's, or the Tune limit) with what modifiers (Health Boost) add.
+func (a *Attributes) maximum(i int) float32 { return a[i].Max() }
 
-// save writes the attributes BDS saves, as it writes them, into the
-// player's data. In a saved list only the current values are updated, so
-// the modifiers and fields Helix does not use yet are kept.
+// save writes the attributes BDS saves, as it writes them, into the player's data. Entries
+// already in a saved list are written over key by key, so keys Helix does not use yet
+// (TemporalBuffs) are kept.
 func (a *Attributes) save(data map[string]any) {
 	if list, ok := data[nbtkey.Attributes].([]any); ok {
 		a.update(list)
@@ -148,20 +138,14 @@ func (a *Attributes) save(data map[string]any) {
 	}
 	list := make([]any, 0, len(playerAttributes))
 	for i, d := range playerAttributes {
-		if !d.saved {
-			continue
+		if d.saved {
+			list = append(list, attributeEntry(&a[i]))
 		}
-		m := map[string]any{nbtkey.Name: d.name, nbtkey.Base: a[i].base, nbtkey.DefaultMin: d.min, nbtkey.DefaultMax: d.max}
-		if a[i].current != a[i].base {
-			m[nbtkey.Current] = a[i].current
-		}
-		list = append(list, m)
 	}
 	data[nbtkey.Attributes] = list
 }
 
-// update writes the base and current values into a saved list: "Current" when it differs
-// from the base, as a new list is written.
+// update writes the saved attributes into a list loaded with the player.
 func (a *Attributes) update(list []any) {
 	for _, e := range list {
 		m, ok := e.(map[string]any)
@@ -169,16 +153,13 @@ func (a *Attributes) update(list []any) {
 			continue
 		}
 		name, _ := m[nbtkey.Name].(string)
-		for i, d := range playerAttributes {
-			if d.name != name || !d.saved {
-				continue
-			}
-			m[nbtkey.Base] = a[i].base
-			if a[i].current != a[i].base {
-				m[nbtkey.Current] = a[i].current
-			} else {
-				delete(m, nbtkey.Current)
-			}
+		i, ok := attributeIndex(name)
+		if !ok || !playerAttributes[i].saved {
+			continue
+		}
+		delete(m, attrKeyModifiers)
+		for k, v := range attributeEntry(&a[i]) {
+			m[k] = v
 		}
 	}
 }
@@ -196,7 +177,7 @@ func (a *Attributes) list() []protocol.Attribute {
 func (a *Attributes) entry(i int) protocol.Attribute {
 	d := playerAttributes[i]
 	return protocol.Attribute{
-		AttributeValue: protocol.AttributeValue{Name: d.name, Value: a[i].current, Min: d.min, Max: a.maximum(i)},
+		AttributeValue: protocol.AttributeValue{Name: d.name, Value: a[i].Value(), Min: d.min, Max: a.maximum(i)},
 		DefaultMin:     d.min, DefaultMax: d.max, Default: d.def,
 	}
 }

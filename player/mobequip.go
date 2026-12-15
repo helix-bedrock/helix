@@ -419,6 +419,8 @@ func (m *Mob) dropOnDeath(r *world.Region) {
 	if killer != nil {
 		c.Killer = entityname.Player
 		c.Damager = c.Killer
+		// BDS's entity death loot counts the killer player's luck attribute.
+		c.Luck = killer.attributes.get(attrLuck)
 	} else if o := m.killerMob(r); o != nil {
 		c.Killer = o.Type()
 		c.Damager = c.Killer

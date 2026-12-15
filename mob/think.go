@@ -459,7 +459,7 @@ func (m *Mob) snapshot() {
 	s.dimension = m.Dimension()
 	s.families = append(s.families[:0], m.families...)
 	s.comps = m.inst.Components()
-	s.health = m.health
+	s.health = m.hp.Value()
 	s.effects = s.effects[:0]
 	for _, e := range m.effects {
 		s.effects = append(s.effects, e.ID)

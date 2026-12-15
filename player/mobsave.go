@@ -7,6 +7,7 @@ import (
 	"strconv"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/entity/attribute"
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/definition"
 	"github.com/helix-bedrock/entity/state"
@@ -286,27 +287,27 @@ func (o *Mob) dataValue(key uint32, asByte bool) any {
 	return n
 }
 
-// saveAttributes writes health, movement and absorption over the saved attribute list,
-// keeping the others it holds.
+// saveAttributes writes the mob's attributes over the saved attribute list, keeping the
+// others it holds: the attribute instances (luck, health, knockback resistance, movement,
+// follow range, with their saved modifiers) as BDS writes them, then absorption and horse
+// jump strength.
 func (o *Mob) saveAttributes(prev any) []any {
 	if l, ok := prev.([]any); ok && !o.m.Read() {
 		// A mob saved before its first tick (loaded, but outside every simulation zone) still
 		// has the default health of 10: its saved attributes are kept as they were.
 		return l
 	}
-	health := map[string]any{
-		nbtkey.Name: attrHealthName, nbtkey.Base: o.m.MaxHealth(), nbtkey.Current: o.m.HealthValue(), nbtkey.Max: o.m.MaxHealth(),
-		nbtkey.Min: float32(0), nbtkey.DefaultMax: o.m.MaxHealth(), nbtkey.DefaultMin: float32(0),
+	names := mob.InstanceNames()
+	out := make([]any, 0, len(names)+2)
+	for _, name := range names {
+		if a := o.m.AttributeInstance(name); a != nil {
+			out = append(out, attributeEntry(a))
+		}
 	}
-	movement := map[string]any{
-		nbtkey.Name: attrMovementName, nbtkey.Base: o.m.BaseSpeed(), nbtkey.Current: o.m.MovementSpeed(), nbtkey.Max: float32(math.MaxFloat32),
-		nbtkey.Min: float32(0), nbtkey.DefaultMax: float32(math.MaxFloat32), nbtkey.DefaultMin: float32(0),
-	}
-	absorption := map[string]any{
+	out = append(out, map[string]any{
 		nbtkey.Name: attrAbsorptionName, nbtkey.Base: float32(0), nbtkey.Current: o.absorption, nbtkey.Max: float32(mobAbsorptionMax),
 		nbtkey.Min: float32(0), nbtkey.DefaultMax: float32(mobAbsorptionMax), nbtkey.DefaultMin: float32(0),
-	}
-	out := []any{health, movement, absorption}
+	})
 	if v, mx, ok := o.m.JumpStrength(); ok {
 		out = append(out, map[string]any{
 			nbtkey.Name: attrJumpName, nbtkey.Base: v, nbtkey.Current: v, nbtkey.Max: mx,
@@ -422,6 +423,7 @@ func (s *Host) restoreMob(saved chunk.Entity, typ string) (*Mob, mgl32.Vec3, wor
 	o.loadEffects(saved.Data)
 	o.absorption = savedAbsorption(saved.Data[nbtkey.Attributes])
 	o.loadRolled(saved.Data[nbtkey.Attributes])
+	o.loadInstances(saved.Data[nbtkey.Attributes])
 	if o.stand != nil {
 		o.loadArmorStand(saved.Data)
 	}
@@ -786,7 +788,34 @@ const attrJumpName = "minecraft:horse.jump_strength"
 
 // ownAttribute reports an attribute saveAttributes writes itself.
 func ownAttribute(name any) bool {
-	return name == attrHealthName || name == attrMovementName || name == attrAbsorptionName || name == attrJumpName
+	if name == attrAbsorptionName || name == attrJumpName {
+		return true
+	}
+	s, _ := name.(string)
+	return slices.Contains(mob.InstanceNames(), s)
+}
+
+// loadInstances puts back the saved attribute instances: luck, follow range and knockback
+// resistance whole (their bases come again from the mob's components when it first reads
+// them), and the saved modifiers of health and movement, whose values Restore and the rolls
+// bring back.
+func (o *Mob) loadInstances(list any) {
+	for _, name := range mob.InstanceNames() {
+		a := o.m.AttributeInstance(name)
+		m, ok := savedEntry(list, name)
+		if a == nil || !ok {
+			continue
+		}
+		s := savedAttribute(m)
+		if name == attrHealthName || name == attrMovementName {
+			s = attribute.Saved{Modifiers: s.Modifiers}
+		}
+		if name == attrMovementName {
+			// Freezing and boosting come back from the mob's own state, not the save.
+			s.Modifiers = slices.DeleteFunc(s.Modifiers, func(m attribute.Modifier) bool { return mob.Rebuilt(m.ID) })
+		}
+		a.Restore(s)
+	}
 }
 
 // loadRolled puts back the saved base movement speed and horse jump strength, so a loaded

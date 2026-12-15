@@ -266,7 +266,7 @@ func (m *Mob) SetSleepCollider(w, h float32) {
 func (m *Mob) SetSleepYaw(yaw float32) { m.yaw, m.headYaw, m.bodyYaw = yaw, yaw, yaw }
 
 // HealOnWake heals what the mob is missing.
-func (m *Mob) HealOnWake() { m.health = m.maxHealth }
+func (m *Mob) HealOnWake() { m.hp.SetValue(m.hp.Max()) }
 
 // StandUpSpot is where the mob gets out of the bed at bed: the free spot next to either
 // half nearest to where it lay down from, with room for its feet and head on something

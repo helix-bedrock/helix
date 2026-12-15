@@ -66,13 +66,14 @@ type DebugViewInfo struct {
 }
 
 // debugViewCount is how many debug views there are; their order is DebugViews'.
-const debugViewCount = 5
+const debugViewCount = 6
 
 // DebugViews lists every debug view, in the order /debug shows them. Runs: anywhere.
 func DebugViews() []DebugViewInfo {
 	return []DebugViewInfo{
 		{Name: "hitboxes", Title: "Hitboxes", Category: "Entities", Icon: "textures/items/spyglass", Description: "entity boxes, eye heights and look lines", DefaultRange: 16, MaxRange: 64, Unit: "blocks", Interval: 1},
 		{Name: "paths", Title: "Paths & goals", Category: "Entities", Icon: "textures/items/compass_item", Description: "mob paths and goals", DefaultRange: 16, MaxRange: 64, Unit: "blocks", Interval: 1},
+		{Name: mobInfoName, Title: "Mob info", Category: "Entities", Icon: "textures/items/name_tag", Description: "a panel of live state over the mob you look at, by tab", DefaultRange: 16, MaxRange: 32, Unit: "blocks", Interval: 4},
 		{Name: "chunks", Title: "Chunk borders", Category: "World", Icon: "textures/items/map_filled", Description: "chunk borders, sub-chunks, region borders, compass", DefaultRange: 2, MaxRange: 8, Unit: "chunks", Interval: 10, OnChunk: true},
 		{Name: "redstone", Title: "Redstone", Category: "Redstone", Icon: "textures/items/redstone_dust", Description: "power levels, scheduled ticks and moving blocks", DefaultRange: 8, MaxRange: 24, Unit: "blocks", Interval: 2},
 		{Name: "chunkinfo", Title: "Chunk info", Category: "World", Icon: "textures/items/book_normal", Description: "chunk data and the state of nearby chunks", DefaultRange: 2, MaxRange: 6, Unit: "chunks", Interval: 10, OnChunk: true},
@@ -147,9 +148,10 @@ type debugViews struct {
 	moved bool
 	// sendLeft is how many shapes may still be sent this tick.
 	sendLeft int
-	// hitboxes, paths, chunks, chunkInfo and redstone are the views themselves.
+	// hitboxes, paths, mobInfo, chunks, chunkInfo and redstone are the views themselves.
 	hitboxes  hitboxView
 	paths     pathView
+	mobInfo   mobInfoView
 	chunks    chunkView
 	chunkInfo chunkInfoView
 	redstone  redstoneView
@@ -168,7 +170,8 @@ func (p *Player) debugManager() *debugViews {
 		m.chunks.base = 3 << debugShapeShift
 		m.chunkInfo.base = 4 << debugShapeShift
 		m.redstone.base = 5 << debugShapeShift
-		views := [debugViewCount]debugView{&m.hitboxes, &m.paths, &m.chunks, &m.redstone, &m.chunkInfo}
+		m.mobInfo.base = 6 << debugShapeShift
+		views := [debugViewCount]debugView{&m.hitboxes, &m.paths, &m.mobInfo, &m.chunks, &m.redstone, &m.chunkInfo}
 		for i, info := range DebugViews() {
 			m.slots[i] = debugSlot{view: views[i], info: info}
 		}

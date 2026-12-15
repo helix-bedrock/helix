@@ -457,6 +457,14 @@ func (e *Entity) Remove() {
 	e.inMu.Unlock()
 }
 
+// Removed reports whether Remove was called: the entity leaves on its region's next tick.
+// Runs: anywhere.
+func (e *Entity) Removed() bool {
+	e.inMu.Lock()
+	defer e.inMu.Unlock()
+	return e.removed
+}
+
 func chunkOf(pos mgl32.Vec3) mcdb.ChunkPos {
 	return ChunkPos(floor(pos[0]), floor(pos[2]))
 }

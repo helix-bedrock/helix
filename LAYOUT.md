@@ -26,6 +26,12 @@ Folders:
   property table swapped whole on live changes (collision boxes
   from helix-data's `blocks.json` (collision) included, plus BDS's shape rules
   that read only the state, in `collision.go` and `collision_more.go`;
+  `selection.go`: BDS's selection (outline) boxes of blocks without
+  collision, per state, in `Properties.Selection`: item frames, signs
+  (standing, wall, hanging), banners, buttons, levers, torches, the small
+  flowers, saplings and dead bush, sweet berry bushes, pressure plates,
+  rails, tripwire and hooks, carrots, potatoes and beetroot (the rest listed
+  in the file);
   `CollisionComputed` marks the states that need the world, a block
   entity or the colliding entity: doors (`Door`), shulker boxes,
   scaffolding, powder snow, end gateways, piston parts), BDS's climbable flag
@@ -170,7 +176,39 @@ Folders:
   wanted line; `pathgoals.go`: running goals by priority in green with a
   line of their definition's scalar parameters, then the last 4 stopped
   goals in gold with their age in 0.5 s steps for 10 s, at most 8 lines,
-  bright § colour codes, text raised by half its height); `chunks`
+  bright § colour codes, text raised by half its height); `mobinfo`
+  (`mobinfo.go`, 16/32 blocks, every 4 ticks: the entity whose server box
+  the player's look meets first, in front of the first block whose real
+  collision boxes it meets (`lookray.go`: `blockRay` walks every block a
+  ray crosses, `Host.lookBlock` stops at collision boxes, else at the
+  registry's selection boxes, else at a block with neither that has a block
+  entity, `Player.lookAt` adds the entities before it), gets a text panel over its head, text
+  scale 0.6, raised as the goal text is, at most 12 lines under its
+  header and a "+N more"; one tab at a time, `Player.SetMobInfoTab`/
+  `MobInfoTab`, `MobInfoTabs`: general (health, position and dimension,
+  velocity in blocks a tick, yaw/pitch/head yaw, ground, water, lava,
+  fire ticks, age from minecraft:ageable with its growth timer, air,
+  persistent), attributes (`mob.Mob.AppendAttributes`: value, base and
+  range of health, movement, underwater/lava/flying speed, follow range,
+  knockback resistance, the attack's damage range, jump strength,
+  strength, luck (the mob's real attribute instance) and the engine's
+  absorption, each attribute instance with a line per modifier (name,
+  operation, amount, operand); a player's tab lists all its attribute
+  instances with their base, range and modifiers), effects (amplifier, ticks left,
+  ambient; harmful in red), flags (the set actor flags by name,
+  `mobinfoflags.go`), links (target, leash holder, ride and riders,
+  owner, home, bed/meeting area/job site POIs; lines red to the target,
+  white to the leash holder, aqua to the ride), components (group stack
+  from `Mob.AppendStack` into a reused buffer, adds green and removes red,
+  property values, variant/mark variant/skin ID), equipment, inventory
+  (size, used, up to 8 entries) and boxes (collision size, scale, eye
+  height, corners; box and eye height line drawn as in `hitboxes.go`);
+  entities that are not mobs show only general and boxes, players also
+  attributes; when the look meets a block with a block entity first it
+  gets the panel: an item frame's item and count, rotation step 0-7, drop
+  chance, glow and facing, any other block's name, position and block
+  entity ID (read from its save once per block); the panel's
+  text is made a string only when it changed); `chunks`
   (`chunkview.go`, 2/8 chunks, every 10 ticks: the player's chunk's corner
   edges, sub-chunk rings 2 above and below, a 2-block wall grid through its
   sub-chunk and North/East/South/West labels laid flat on its walls facing out; corner edges of
@@ -192,19 +230,58 @@ Folders:
   (`Region.EachTickIn`); a magenta outline on blocks a piston is moving;
   reads only the box in range with `Region.FindBlocksIn`, which skips
   sub-chunks by palette; `redstonelinks.go`: the part looked at within 8
-  blocks gets a small panel (text scale 0.6, bottom half a block over the
-  block; header name/position/power first) listing "Powered by" and
-  "Powers" from the circuit graph (`Ticker.Links`, the redstone library's
+  blocks (the first non-air block along `blockRay`) and up to 8 pinned
+  parts within range each get a small panel (text scale 0.6, bottom half a
+  block over the block, or within 3 blocks of the player beside the block
+  on the player's side at eye height, `panelAt`; header name/position/power first, "§d[pinned]" on
+  pins) listing "Powered by" and "Powers" from the circuit graph
+  (`circuit/links.go`: `Ticker.Links`, the redstone library's
   `Component.EachSource`/`EachDest`, which link a source to everything its
-  signal reaches): links merged by position (highest strength, all faces),
-  parts first (4 each, +N more), wire as one count line; powered solid
-  blocks are left out; a part reaching itself shows once, under "Powered
-  by", as "(itself)" and only while that loop carries power; lines and 0.3
-  boxes to linked parts only (8 each, aqua in, gold out), nothing on wire). Flat text (`flattext.go`): text shapes with their own
+  signal reaches up to the next part, so each part lists only its direct
+  feeders and what it feeds directly, wire and powered blocks between
+  included; `circuit/directlinks_test.go`): links merged by position (highest strength, all faces,
+  fewest rails), parts first (4 each, +N more), wire as one count line;
+  powered solid blocks are left out; a part reaching itself shows once,
+  under "Powered by", as "(itself)" and only while that loop carries power.
+  Rail power inheritance is resolved with the library's own rail rule
+  (`System.EachRailAlong`, `Link.Carried`): a rail lists the real source
+  of the rail that takes power directly "via N rails", a source counts the
+  rails it reaches that way per rail kind ("Golden Rail xN via rails").
+  Each link to a part comes with its path (`Link.Path`): the wire the
+  signal takes (shortest by the graph's recorded loss, stepping with the
+  library's wire rule `System.EachWireStep`), then the rail line, or with
+  no wire the powered block between the two (`blockPath`); a link with no
+  path and not next to the part reads "(no path)" and gets no line; drawn as
+  segments 0.1 over each block's floor from source centre to fed centre
+  (256 per panel), with a 0.3 box on each linked part (8 per list; none on
+  wire or rails counted "via rails"). Text, paths and boxes take the
+  linked part's role colour (`redstone.Role`, `Component.Role`,
+  `Ticker.Role`: producers gold, consumers yellow, wire and powered blocks
+  white), settable per player for the session (`SetRedstoneColour`).
+  Pins (`PinRedstone`, `UnpinRedstone`, `UnpinAllRedstone`,
+  `RedstonePins`; a sneaking use with a stick toggles one,
+  `RedstonePinClick`, cancelled so nothing is placed or used) are dropped
+  when their block stops being a part and when the view turns off. Flat text (`flattext.go`): text shapes with their own
   rotation (degrees), no background, front only; lists stay facing text.
   `-testcmds` adds /debug <view> [radius|off], /debug off, /debug list,
-  /debug texttest (flat N E S W labels for 10 s), and /debug alone opens
-  the debug menu.
+  /debug texttest (flat N E S W labels for 10 s), /debug tab
+  <tab> (also a dropdown on the view's page), /debug colour
+  <producer|consumer|transporter> <colour> (also three dropdowns and pin
+  toggles on the Redstone page), /debug pin|unpin [all]|pins, and
+  /debug alone opens
+  the debug menu; /debug is for operators only (hidden from others and
+  answered as unknown), its menu answers are ignored once op is gone, and
+  `Player.SetPermission` below the operators' command level turns every
+  debug view off (`Player.CommandPermission`). `-testcmds` also adds the
+  operator-only /nbt (`command/cmd/helix/nbtcmd.go`, like /data get:
+  `Player.SavedNBT` in `player/savednbt.go` encodes what is looked at,
+  held (hand), the looked-at block entity (block) or the player (self)
+  exactly as the world saves it; printed as coloured SNBT, an optional
+  dot/index path, cut at 50 lines or 6000 characters, `copy` shows it whole
+  in a form) and /remove [selector] (`removecmd.go`,
+  `Player.RemoveEntity` in `player/remove.go`: each kind's own despawn
+  removal, no death, drops or experience; fires `EntityRemoveEvent` (command); riders, rides and
+  leashes let go with no lead dropped; players skipped).
   Tick rate: `Scheduler.SetTickLength` (min `MinTickLength`, 1 ms) changes how
   long a tick is; regions, `CurrentTick` (so scheduled ticks and the time of
   day) and the global loop (weather, sleeping, plugin tasks) follow it, and
@@ -271,7 +348,14 @@ Folders:
   `abilities.go`: BDS's layered abilities (base and spectator layers),
   permission levels and the per-game-mode rules, read from and saved in
   the player's BDS data; `attributes.go`: BDS's 17 player attributes in
-  its join order. `SetGameMode` sends what BDS sends: UpdatePlayerGameType to all, then the abilities.
+  its join order, each an `entity/attribute` instance (base, range,
+  modifiers, value worked out only when they change); `effects.go`
+  `applyEffectModifiers` puts each effect's modifiers on under its UUID
+  (BDS's for Speed, Slowness, Health Boost) and takes them off when it goes;
+  `attrsave.go`: BDS's "Attributes" entry for mobs and players (Name, Base,
+  DefaultMin, DefaultMax, Min, Max, Current, Modifiers with Name, Amount,
+  Operation, Operand, UUIDMost, UUIDLeast) and its load rules. The killer's
+  luck counts in a mob's death loot (`mobequip.go`) as in fishing. `SetGameMode` sends what BDS sends: UpdatePlayerGameType to all, then the abilities.
   `item.go`, `playeritems.go`, `stackrequest.go`: the server-held items
   (BDS's saved format) and BDS's checks on stack
   requests (take, place, swap, destroy, creative items), applied all or
@@ -557,6 +641,7 @@ Folders:
 - `player/mobevents.go`: `MobHurtEvent` (`Hurting`, the `mob.HurtingHooks` hook that `hurt` in `mob/mob.go` calls once the damage sensors and hurt time let a hurt through) and `MobDeathEvent` (`dropsOfDeath` in `hurtWith`: `deathItem` keeps the death's drops from `dropInventoryOnDeath`, `dropOnDeath` and its helpers for the event, and `dropExperience` gives the event's experience). `player/mobapi.go`: the mob API plugins use.
 - `player/mobspawn.go`: `MobSpawnEvent` and its `SpawnReason`s. A mob made with `newMob` goes into the world through `spawn` (or `spawnAllowed` first, where blocks or another mob must wait for the answer: golems, transformations), which fires the event on the mob's region once `mob.Mob.Ready` has run its definition; `spawnMobFor` is `SpawnMob` with the event.
 - `player/itemevents.go`: `ItemSpawnEvent`, `ItemDespawnEvent` and `ItemMergeEvent`, and the item API plugins use. The game's own items go into the world through `spawnItemFor` (`itemactor.go`), which asks first; `spawnItem` (and `SpawnItem`) does not. `merge` asks before two items join, then checks again that they still may.
+- `player/removeevents.go`: `EntityRemoveEvent` (`OnEntityRemove`) and `RemoveReason`: an entity other than a player leaving the world without dying, not cancellable. `Host.entityRemoved` is the one place it fires; each non-death removal path calls it once behind its kind's gone flag: a mob's despawn (`mob.go`, an ended mob that is not dead), `/remove` (`remove.go`), the plugin `Remove` methods of mobs, items and projectiles, the vanilla void (`void.go`, guarded by `world.Entity.Removed`), item, orb and stuck-arrow lifetimes, transformation, bucket capture, a bee entering its hive and a mob going through a portal. Deaths, pickups, merges, hits and explosions fire their own events instead; a chunk unload saves and fires nothing. `ItemDespawnEvent` still fires first for an item and can keep it.
 - `player/blockgrowth.go`: `BlockGrowEvent`, `BlockSpreadEvent`, `BlockFadeEvent`, `MoistureChangeEvent`, `StructureGrowEvent` and `BlockFertilizeEvent`. `hookBlockChanges` sets the farm package's guard (`block/farm/guard.go`: `Change`, `GuardFunc`, `change` and `mayGrow`, which the growth code calls before it sets blocks) to `farmGuard`, which fires the event for the change's kind.
 - `player/fireevents.go`: `BlockIgniteEvent` and `BlockBurnEvent`. `hookBlockChanges` sets the fire package's guard (`block/fire/guard.go`: `Change`, `GuardFunc`, and `goOut`, which all fire going out goes through) to `fireGuard`, which fires the event for the change's kind; flint and steel and lightning ask `igniteAllowed`.
 - `player/liquidevents.go`: `BlockFromToEvent` and `BlockFormEvent`. `hookBlockChanges` sets the liquid package's guard (`block/liquid/guard.go`: `Change`, `GuardFunc` and `allowed`, which `spreadTo`, `solidifyOnce`, `lavaUnderWater` and lava falling into water ask before they set blocks) to `liquidGuard`, which fires the event for the change's kind.
@@ -583,6 +668,7 @@ Folders:
 - `mob/items.go`, `mob/share.go`, `player/mobitems.go`: mob items as BDS 1.26.60 (pickup_items, equip_item, share_items). Item entities are shown to mobs, picking up runs at Apply, a zombie riding a chicken never picks up an egg. share_items reads other mobs' shareables and inventory from their snapshot (`Snapshot.shares`, a copy) and throws the stack from the drop attach point toward the target (10 tick pick-up delay, 40 tick throw time). craft_into (wheat into bread) reads the crafting table recipe that makes the item from that one input (`crafting.Table.InputPer`).
 - `mob/kinetic.go`, `player/kinetic.go`, `player/spear.go`: spears as BDS 1.26.60. A charge (`KineticCharge`) comes from the held item's minecraft:kinetic_weapon (helix-data item definitions): a mob's use_kinetic_weapon goal starts it, a player's item use starts it and letting go ends it. Each tick after the delay the engine hits players and mobs along the head look between the reach's ends (creative reach for creative players; box grown by half the hitbox margin, blocks in front stop it, 10 ticks between hits on one target, in the order the region finds them, as BDS which does not sort), with damage, knockback and dismount conditions on the speeds along the look; dismount takes players and mobs off what they ride; then the end, else the next tick (BDS's system order). A player wielder pays attack exhaustion, shows critical particles by speed, wears the spear and has its inventory sent. The jab is the client's use-as-attack with minecraft:piercing_weapon: the player's melee attack on each target along the look, the swing sound, Lunge (push along the look, spear wear, exhaustion, sound) and the attack cooldown. `hitPlayer`/`hitMob` in player/mob.go are shared with melee.
 - `mob/freeze.go`: mobs freezing in powder snow as BDS 1.26.70 (the players' freezing system, `player/freeze.go`): strength up 1/140 a tick in powder snow or with the Freezing effect, down 2/140 out; `minecraft:freezing_immune` and being on fire stop it climbing (dead players and spectators thaw too, leather armour for players); not alive and not fully frozen drops it to 0; at full strength the shaking flag and freezing damage every 40 ticks (1, 1.5 with the effect at any amplifier, 5 times with `minecraft:freezing_vulnerable`); the "Freeze effect" movement modifier (strength * -0.05) while frozen. A skeleton in powder snow turning into a stray is its JSON (environment_sensor, timer, transformation).
+- `mob/attributes.go`: a mob's health, movement, follow range, knockback resistance and luck as `entity/attribute` instances (`AttributeInstance`, `InstanceNames`), with BDS's ranges; modifiers: sprinting (`sprint.go`), Speed and Slowness (`SetEffectSpeed`), Health Boost on health's maximum, freezing (`freeze.go`), boosting (`steer.go`) and the witch's drinking penalty (`effects.go`); freezing and boosting carry BDS's UUIDs but are not saved, as the freeze strength and boost timer they come from are not (`mob.Rebuilt`). Movement's base before the mob's component is BDS's 0.7. `player/mobsave.go` saves every instance in BDS's format and loads luck, follow range and knockback resistance whole and the saved modifiers of health and movement, dropping a saved freeze or boost modifier.
 - `mob/attrroll.go`: rolled attributes as BDS 1.26.60: health, movement and horse jump strength are drawn from their component's range when it first appears or changes (health rounded and made the maximum), saved per mob (`player/mobsave.go`: movement base and horse jump strength in Attributes) and not rolled again on load; a baby blends its parents' (`mob/inherit.go` inheritAttributes: parent_centric_attribute_blending around the parents' mean within the range, else the mean of parents and own roll).
 - `mob/slime.go`: slimes and magma cubes as BDS 1.26.60's slime code: the jump squish (squish.big from size 2, squish.small below; none at size 0) and the land squish (only above size 2 for slimes, above 0 for magma cubes) at the feet; touch damage is minecraft:area_attack, whose hurt of players and mobs goes through `mob.HurtHooks` (`player/mob.go` `HurtOther`: an entity attack from the mob hits as its melee, knockback included); a dead one of size 2 or more splits when removed into 2 to 4 slimes of its type, born at the middle of its block, with half its size's component group (slime_small/medium/large) and its name. Land particles and the squish shape are the client's.
 - `mob/summon.go`, `player/evokerfang.go`: the evoker as BDS 1.26.60: `SummonHooks` runs summon_entity (fangs, vexes), `EvokerFang` (`Host.SpawnEvokerFang`) bites once for 6 magic damage credited to its evoker (on players scaled by the difficulty, as BDS 1.26.70) and spares illagers and its vexes; vexes get the two goals BDS adds in code, the target of their owner, a limited life (`Mob.SetLifespan`) and no block collision. Fangs and the life left are saved (`player/limitedlife.go`); `Host.Summon` makes what /summon names, fangs included. Adult zombies, skeletons, piglins and illagers sit 0.5 under their seat (`mob/ride.go`). Death messages name the mob (`DamageSource.Name`).

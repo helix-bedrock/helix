@@ -4,6 +4,7 @@ import (
 	"math"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/entity/attribute"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
@@ -83,6 +84,11 @@ type EffectModifier struct {
 	// instead of its value (BDS's operand).
 	Operation ModifierOperation
 	OnMax     bool
+	// ID is the modifier's UUID on the attribute, BDS's for vanilla's; the zero UUID gets one
+	// made from the effect's ID (effectModifierID). Name is BDS's label for it, saved with
+	// the attribute.
+	ID   attribute.UUID
+	Name string
 }
 
 // ModifierOperation is BDS's AttributeModifierOperation.
@@ -140,11 +146,21 @@ const (
 	EffectFreezing            int32 = 38
 )
 
+// The UUIDs of BDS's effect modifiers (helix-memory research note attributes-modifiers).
+var (
+	// speedModifierID is Speed's "MovementSpeed" on movement.
+	speedModifierID = attribute.MustUUID("91AEAA56-376B-4498-935B-2F7F68070635")
+	// slownessModifierID is Slowness's "MovementSlowdown" on movement.
+	slownessModifierID = attribute.MustUUID("7107DE5E-7CE8-4030-940E-514C1F160890")
+	// healthBoostModifierID is Health Boost's "HealthBoost" on health's maximum.
+	healthBoostModifierID = attribute.MustUUID("5D6F0BA2-1186-46AC-B896-C61C5CEE99CC")
+)
+
 // Numbers of BDS 1.26.60's effects.
 const (
-	// speedAmount and slownessAmount are the movement modifiers a level (0x91AEAA56 and
-	// 0x7107DE5E, multiply total). healthBoostAmount is Health Boost's added maximum
-	// health a level (0x5D6F0BA2, add, on the maximum).
+	// speedAmount and slownessAmount are the movement modifiers a level (multiply total).
+	// healthBoostAmount is Health Boost's added maximum health a level (add, on the
+	// maximum). Their UUIDs are speedModifierID and the rest.
 	speedAmount       = 0.2
 	slownessAmount    = -0.15
 	healthBoostAmount = 4
@@ -209,9 +225,9 @@ const (
 // vanillaEffects are BDS's effects. Haste and Conduit Power do not add up for breaking:
 // the higher one counts (Haste on a tie).
 func vanillaEffects() []Effect {
-	speed := []EffectModifier{{Attribute: attrMovementName, Amount: speedAmount, Operation: ModifierMultiplyTotal}}
-	slow := []EffectModifier{{Attribute: attrMovementName, Amount: slownessAmount, Operation: ModifierMultiplyTotal}}
-	boost := []EffectModifier{{Attribute: attrHealthName, Amount: healthBoostAmount, Operation: ModifierAdd, OnMax: true}}
+	speed := []EffectModifier{{Attribute: attrMovementName, Amount: speedAmount, Operation: ModifierMultiplyTotal, ID: speedModifierID, Name: "MovementSpeed"}}
+	slow := []EffectModifier{{Attribute: attrMovementName, Amount: slownessAmount, Operation: ModifierMultiplyTotal, ID: slownessModifierID, Name: "MovementSlowdown"}}
+	boost := []EffectModifier{{Attribute: attrHealthName, Amount: healthBoostAmount, Operation: ModifierAdd, OnMax: true, ID: healthBoostModifierID, Name: "HealthBoost"}}
 	return []Effect{
 		{ID: EffectSpeed, Name: "speed", Description: "potion.moveSpeed", Color: 0x33EBFF, Modifiers: speed},
 		{ID: EffectSlowness, Name: "slowness", Description: "potion.moveSlowdown", Harmful: true, Color: 0x8BAFE0, Modifiers: slow},

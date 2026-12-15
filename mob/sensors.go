@@ -59,7 +59,7 @@ func (m *Mob) damageSensed(amount float32, cause int, other behavior.Actor) (flo
 	}
 	ctx := m.tester(other)
 	amount = m.sensors.Damage.Adjust(cause, amount, ctx)
-	return amount, m.sensors.Damage.Damage(&m.sensorEnv, cause, amount, m.health, ctx, false) == sensor.DealsYes
+	return amount, m.sensors.Damage.Damage(&m.sensorEnv, cause, amount, m.hp.Value(), ctx, false) == sensor.DealsYes
 }
 
 // damageDealt fires the damage sensor's trigger for damage now dealt.
@@ -129,7 +129,7 @@ func (m *Mob) StruckByLightning(bolt behavior.Actor) (stopped bool) {
 	if m.sensors == nil || m.sensors.Damage == nil || m.Dead() {
 		return false
 	}
-	return m.sensors.Damage.Damage(&m.sensorEnv, causeEntityAttack, 0, m.health, m.tester(bolt), true) != sensor.DealsYes
+	return m.sensors.Damage.Damage(&m.sensorEnv, causeEntityAttack, 0, m.hp.Value(), m.tester(bolt), true) != sensor.DealsYes
 }
 
 // alertFriend is minecraft:angry alerting a friend (state.Env.Alert): the friend is only a

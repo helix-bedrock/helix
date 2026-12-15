@@ -5,6 +5,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/helix-bedrock/entity/attribute"
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/helix/effect"
 )
@@ -68,7 +69,7 @@ func (m *Mob) LastDamage() (stamp uint64, cause int, amount float32) {
 
 // Health implements behavior.PlayDeader: the health attribute rounded up, as the health
 // component's integer value.
-func (m *Mob) Health() int32 { return int32(math.Ceil(float64(m.health))) }
+func (m *Mob) Health() int32 { return int32(math.Ceil(float64(m.hp.Value()))) }
 
 // effectHooks are the mob's EffectHooks, false if its engine has none.
 func (m *Mob) effectHooks() (EffectHooks, bool) {
@@ -169,7 +170,7 @@ type PotionHooks interface {
 // drinkSpeedPenalty is DrinkPotionGoal's "Drinking speed penalty" modifier (UUID from BDS
 // 1.26.60's static init, made): an addition on the movement value,
 // its amount the goal's speed_modifier.
-const drinkSpeedPenalty = "5CD17E52-A79A-43D3-A529-90FDE04B181E"
+var drinkSpeedPenalty = attribute.MustUUID("5CD17E52-A79A-43D3-A529-90FDE04B181E")
 
 // UseDuration implements behavior.PotionDrinker.
 func (m *Mob) UseDuration(it behavior.Item) int32 {
@@ -185,19 +186,20 @@ func (m *Mob) DrinkPotion(aux int16) { m.do(op{kind: opDrinkPotion, n: int32(aux
 // SpeedModifier implements behavior.PotionDrinker.
 func (m *Mob) SpeedModifier(on bool, amount float32) {
 	if !on {
-		m.removeSpeedModifier(drinkSpeedPenalty)
+		m.speedAttr.RemoveModifier(drinkSpeedPenalty)
 		return
 	}
-	m.addSpeedModifier(attrModifier{id: drinkSpeedPenalty, op: modAdd, amount: amount})
+	m.speedAttr.AddModifier(attribute.Modifier{ID: drinkSpeedPenalty, Name: "Drinking speed penalty", Amount: amount, Operation: attribute.OperationAdd, Operand: attribute.OperandValue})
 }
 
 // SetEffectSpeed puts an effect's modifier on the movement attribute (multiply total, as
 // BDS's Speed and Slowness), or takes it off at amount 0. Runs: the region's goroutine.
-func (m *Mob) SetEffectSpeed(id string, amount float32) {
-	m.removeSpeedModifier(id)
-	if amount != 0 {
-		m.addSpeedModifier(attrModifier{id: id, op: modMultiplyTotal, amount: amount})
+func (m *Mob) SetEffectSpeed(id attribute.UUID, name string, amount float32) {
+	if amount == 0 {
+		m.speedAttr.RemoveModifier(id)
+		return
 	}
+	m.speedAttr.PutModifier(attribute.Modifier{ID: id, Name: name, Amount: amount, Operation: attribute.OperationMultiplyTotal, Operand: attribute.OperandValue})
 }
 
 // EffectImmune reports that minecraft:mob_effect_immunity keeps the named effect off the

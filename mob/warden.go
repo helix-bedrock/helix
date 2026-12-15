@@ -148,14 +148,6 @@ func (m *Mob) LevelEventXYZ(id int32, p behavior.Vec3) {
 	m.do(op{kind: opLevelEventXYZ, n: id, at: p})
 }
 
-// KnockbackResistance is the knockback_resistance attribute's value, 0 without one.
-func (m *Mob) KnockbackResistance() float32 {
-	if m.states == nil {
-		return 0
-	}
-	return m.states.Attributes[attrKnockbackResistance].Value.Min
-}
-
 // runWardenOp runs a sonic boom op at Apply.
 func (m *Mob) runWardenOp(o *op) {
 	switch o.kind {

@@ -259,6 +259,8 @@ type regionCircuit struct {
 	// run is r.Parallel, made once: separate circuits evaluate on idle cores in a crowded
 	// region, with the same result as one after another.
 	run redstone.Runner
+	// links is Links' scratch.
+	links linkScratch
 }
 
 // NewTicker returns a Ticker with BDS's conductivity.

@@ -370,6 +370,7 @@ func (i *ItemActor) tick(e *world.Entity) {
 			return
 		}
 		i.taken = true
+		i.s.entityRemoved(e, RemoveDespawned)
 		e.Remove()
 	}
 }

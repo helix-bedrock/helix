@@ -5,6 +5,8 @@ import (
 	"math/rand/v2"
 	"slices"
 
+	"github.com/helix-bedrock/entity/attribute"
+
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/helix-data/itemname"
@@ -181,8 +183,8 @@ func (o *Mob) effectsRedefined(old, now *map[int32]*Effect) {
 		if was.MobRemoved != nil {
 			was.MobRemoved(o)
 		}
-		if hasSpeedModifier(was) {
-			o.m.SetEffectSpeed(was.Name, 0)
+		if mod, ok := speedModifierOf(was); ok {
+			o.m.SetEffectSpeed(mod.ID, mod.Name, 0)
 		}
 		if is == nil {
 			o.removeEffect(e.ID)
@@ -227,9 +229,8 @@ func (o *Mob) tickEffects() {
 func (o *Mob) effectsChanged() {
 	l := *o.m.Effects()
 	for _, def := range o.s.game.effects.Get() {
-		amount := mobSpeedModifier(def, l)
-		if amount != 0 || hasSpeedModifier(def) {
-			o.m.SetEffectSpeed(def.Name, amount)
+		if mod, ok := speedModifierOf(def); ok {
+			o.m.SetEffectSpeed(mod.ID, mod.Name, mobSpeedModifier(def, l))
 		}
 	}
 	o.m.SetHealthBoost(mobHealthBoost(o.s.game.effects.Get(), l))
@@ -256,14 +257,29 @@ func mobHealthBoost(effects map[int32]*Effect, l effect.List) float32 {
 	return v
 }
 
-// hasSpeedModifier reports whether the effect changes movement.
-func hasSpeedModifier(def *Effect) bool {
-	for _, mod := range def.Modifiers {
+// speedModifierOf is the effect's first modifier on the movement value, with its ID made
+// when the effect gives none; false when the effect does not change movement.
+func speedModifierOf(def *Effect) (EffectModifier, bool) {
+	for i, mod := range def.Modifiers {
 		if mod.Attribute == attrMovementName && !mod.OnMax {
-			return true
+			mod.ID = effectModifierID(def, i)
+			return mod, true
 		}
 	}
-	return false
+	return EffectModifier{}, false
+}
+
+// effectModifierID is the UUID of def's i-th modifier: its own, else one made from the
+// effect's ID and i under Helix's prefix, so a plugin's effect gets a stable one per
+// modifier.
+func effectModifierID(def *Effect, i int) attribute.UUID {
+	if id := def.Modifiers[i].ID; id != (attribute.UUID{}) {
+		return id
+	}
+	id := attribute.MustUUID("48454C49-5800-4000-8001-000000000000")
+	id[10], id[11], id[12], id[13] = byte(def.ID>>24), byte(def.ID>>16), byte(def.ID>>8), byte(def.ID)
+	id[15] = byte(i)
+	return id
 }
 
 // mobSpeedModifier is the effect's multiply total movement modifier while the mob has
@@ -291,8 +307,10 @@ func (o *Mob) loadEffects(data map[string]any) {
 	*o.m.Effects() = effect.Load(data)
 	l := *o.m.Effects()
 	for _, def := range o.s.game.effects.Get() {
-		if amount := mobSpeedModifier(def, l); amount != 0 {
-			o.m.SetEffectSpeed(def.Name, amount)
+		if mod, ok := speedModifierOf(def); ok {
+			if amount := mobSpeedModifier(def, l); amount != 0 {
+				o.m.SetEffectSpeed(mod.ID, mod.Name, amount)
+			}
 		}
 	}
 	o.m.SetHealthBoost(mobHealthBoost(o.s.game.effects.Get(), l))

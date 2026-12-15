@@ -121,6 +121,7 @@ func (i *ItemActor) Age() int32 { return i.age }
 func (i *ItemActor) Remove() {
 	if i.entity != nil && !i.taken {
 		i.taken = true
+		i.s.entityRemoved(i.entity, RemoveCommand)
 		i.entity.Remove()
 	}
 }

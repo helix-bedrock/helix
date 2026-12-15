@@ -261,13 +261,13 @@ func (m *Mob) NoActionTime() int32 { return m.noActionTime }
 func (m *Mob) HelmetEmpty() bool { return true }
 
 // Speed is the mob's movement speed.
-func (m *Mob) Speed() float32 { return m.speed }
+func (m *Mob) Speed() float32 { return m.speedAttr.Value() }
 
 // UnderwaterSpeed is the mob's movement speed under water.
 func (m *Mob) UnderwaterSpeed() float32 { return m.underwaterSpeed }
 
 // FollowRange is the follow_range attribute.
-func (m *Mob) FollowRange() float32 { return m.followRange }
+func (m *Mob) FollowRange() float32 { return m.followRange.Value() }
 
 // PrevRotation is the mob's pitch and yaw of the last tick.
 func (m *Mob) PrevRotation() (pitch, yaw float32) { return m.prevPitch, m.prevYaw }

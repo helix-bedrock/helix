@@ -131,7 +131,7 @@ func (m *Mob) steerMove() (air float32, steered bool) {
 	}
 	m.body.Input = behavior.Vec3{X: s.strafe * 0.5, Z: fwd}
 	dash := m.states != nil && m.states.DashAction != nil
-	speed := m.speed
+	speed := m.speedAttr.Value()
 	if s.sprint && dash && !m.flags.Has(flagDashCooldown) {
 		speed += 0.1
 	}
@@ -185,7 +185,7 @@ func (m *Mob) cameraMove() (air float32, steered bool) {
 		}
 	}
 	if d := m.states.DashAction; d != nil {
-		m.tryDash(d, m.speed)
+		m.tryDash(d, m.speedAttr.Value())
 	}
 	return m.body.AirSpeed, true
 }

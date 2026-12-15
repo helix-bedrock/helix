@@ -73,20 +73,17 @@ func (m *Mob) SetDeathTicks(n int32) { m.wither.deathTicks = n }
 
 // SetMaxHealth replaces the health attribute's base maximum; health above it is cut to it.
 func (m *Mob) SetMaxHealth(v float32) {
-	m.baseMaxHealth = v
+	m.setHealthMax(v)
 	m.rolled[rollHealth] = rolledAttr{pending: v, has: true}
-	m.maxHealth = v + m.healthBoost
-	m.health = min(m.health, m.maxHealth)
 }
 
 // SetFollowRange replaces the follow_range attribute: how far a target may get before the
 // target goals drop it, in blocks.
-func (m *Mob) SetFollowRange(v float32) { m.followRange = v }
+func (m *Mob) SetFollowRange(v float32) { m.followRange.SetBase(v) }
 
 // SetBaseSpeed replaces the movement attribute's base value; its modifiers still apply.
 func (m *Mob) SetBaseSpeed(v float32) {
-	m.speedBase = v
-	m.applySpeed()
+	m.speedAttr.SetBase(v)
 }
 
 var (

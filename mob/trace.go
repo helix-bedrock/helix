@@ -62,7 +62,7 @@ func (m *Mob) traceTick() {
 	}
 	m.trace.SetTick(uint64(m.v.r.CurrentTick())) //nolint:gosec // ticks are positive
 	p := m.body.Pos
-	m.trace.Add(trace.Record{Kind: trace.KindTick, What: "tick", N: int64(m.target), V: [3]float32{p.X, p.Y, p.Z}, F: m.health})
+	m.trace.Add(trace.Record{Kind: trace.KindTick, What: "tick", N: int64(m.target), V: [3]float32{p.X, p.Y, p.Z}, F: m.hp.Value()})
 	m.traceLook()
 }
 

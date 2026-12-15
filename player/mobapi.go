@@ -48,6 +48,7 @@ func (m *Mob) Kill() {
 // Runs: the mob's region.
 func (m *Mob) Remove() {
 	if m.entity != nil && !m.gone {
+		m.s.entityRemoved(m.entity, RemoveCommand)
 		m.remove(m.entity)
 	}
 }

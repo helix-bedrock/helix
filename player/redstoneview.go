@@ -77,6 +77,37 @@ type redstoneView struct {
 	text []byte
 	// ins and outs are the looked-at part's links, reused (redstonelinks.go).
 	ins, outs []redstoneLink
+	// colours are the player's colours of the links panel's roles, in redstoneRoles' order:
+	// an index into redstonePaints plus one, 0 for the role's default (redstoneRoleDefaults).
+	// They are kept for the session.
+	colours [len(redstoneRoles)]uint8
+	// points are the paths of the panel's links, reused (redstoneLink.path).
+	points []cube.Pos
+	// segs is how many path segments the panel being built has drawn.
+	segs int
+	// radius is the refresh's range, in blocks; pinned parts beyond it are not drawn.
+	radius float32
+	// m is the view's manager, set by gather, for clear to see whether the view is off.
+	m *debugViews
+	// pins are the pinned parts, the first npins of them (redstonelinks.go). They are
+	// dropped when the view turns off.
+	pins  [redstonePinMax]cube.Pos
+	npins int
+	// pinClick and pinClickTick are the part and tick of the last pinning click, to tell a
+	// held click's repeats.
+	pinClick     cube.Pos
+	pinClickTick int64
+}
+
+// clear takes away every shape shown, and drops the pins when the view has turned off (not
+// when it only moved to another region).
+func (v *redstoneView) clear(dst []protocol.PrimitiveShape) []protocol.PrimitiveShape {
+	if v.m != nil {
+		if s := v.m.slot(redstoneName); s != nil && s.radius == 0 {
+			v.npins = 0
+		}
+	}
+	return v.debugShapeSet.clear(dst)
 }
 
 // gather wants a label for each redstone block within radius blocks, and outlines for
@@ -86,7 +117,7 @@ func (v *redstoneView) gather(m *debugViews, r *world.Region, at mgl32.Vec3, rad
 	feet := world.BlockAt(m.p.feet())
 	n := int(radius)
 	lo, hi := cube.Pos{feet[0] - n, feet[1] - n, feet[2] - n}, cube.Pos{feet[0] + n, feet[1] + n, feet[2] + n}
-	v.r, v.s, v.at, v.things = r, m.p.s, at, dst
+	v.r, v.s, v.at, v.things, v.radius, v.m = r, m.p.s, at, dst, radius, m
 	if v.ticks == nil {
 		v.ticks = map[cube.Pos]int64{}
 	}

@@ -16,7 +16,8 @@ func TestMovementAttribute(t *testing.T) {
 		{0.1, 0.15, 0.1}, {0, 0.15, 0.15}, {0, 0, defaultMovementAttribute},
 	} {
 		m := &Mob{}
-		m.underwaterSpeed, m.speed = c.water, c.land
+		m.underwaterSpeed, m.speedAttr = c.water, newMovement()
+		m.speedAttr.SetBase(c.land)
 		if got := m.MovementAttribute(); got != c.want {
 			t.Fatalf("water %v land %v: got %v, want %v", c.water, c.land, got, c.want)
 		}

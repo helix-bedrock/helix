@@ -231,7 +231,7 @@ func (t tester) Test(test *definition.Test) (pass, resolved bool) {
 	case "actor_health":
 		switch {
 		case m != nil:
-			return definition.Compare(test.Operator, m.health, rawFloat(test.Value)), true
+			return definition.Compare(test.Operator, m.hp.Value(), rawFloat(test.Value)), true
 		case s != nil:
 			return definition.Compare(test.Operator, s.health, rawFloat(test.Value)), true
 		}

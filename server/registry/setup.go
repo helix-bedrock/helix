@@ -60,6 +60,11 @@ type Properties struct {
 	// Shifted is Collision at each random offset of the block (bamboo, pointed dripstone), nil
 	// for a block that has none. CollisionAt picks from it.
 	Shifted *ShiftedBoxes
+	// Selection is the state's selection (outline) boxes inside its block, for a block with
+	// no collision box: what a player's look meets and the client outlines (item frames,
+	// signs, banners, buttons, levers, torches...; selection.go). Nil where none is known
+	// or the collision boxes are the shape. Shared between states: never change the slice.
+	Selection []Box
 	// CollisionComputed is set when the state's shape depends on more than
 	// its own state (doors need their other half) or BDS's rule for it is
 	// not ported yet; Collision is then empty. Shapes BDS computes from

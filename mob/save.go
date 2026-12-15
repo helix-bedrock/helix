@@ -28,10 +28,10 @@ func (m *Mob) Restore(stack []definition.StackEntry, health, maxHealth float32) 
 	m.inst.SetStack(stack)
 	m.savedHealth = health
 	if health > 0 && maxHealth >= health {
-		m.baseMaxHealth = maxHealth - m.healthBoost
-		m.maxHealth = maxHealth
-		m.health = health
-		m.rolled[rollHealth] = rolledAttr{pending: m.baseMaxHealth, has: true}
+		boost := m.hp.Max() - m.hp.DefaultMax()
+		m.hp.SetRange(0, maxHealth-boost, maxHealth-boost)
+		m.hp.SetValue(health)
+		m.rolled[rollHealth] = rolledAttr{pending: m.hp.DefaultMax(), has: true}
 	}
 }
 

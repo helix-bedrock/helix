@@ -1284,6 +1284,7 @@ func (t *Projectile) tickStuck(r *world.Region, e *world.Entity) {
 		// arrow goes after projectileLife. The count stops at the limit so it cannot wrap.
 		t.stuckTicks = min(t.stuckTicks+1, projectileLife)
 	} else if t.stuckTicks++; t.stuckTicks >= projectileLife {
+		t.s.entityRemoved(e, RemoveDespawned)
 		t.remove(e)
 		return
 	}

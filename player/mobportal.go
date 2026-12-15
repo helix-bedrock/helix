@@ -241,6 +241,7 @@ func (m *Mob) changeDimension(to *world.Dimension, feet mgl32.Vec3, arrival *por
 	}
 	saved.Data[nbtkey.Pos] = []float32{feet[0], feet[1], feet[2]}
 	s, typ, cooldown := m.s, m.Type(), m.portal.cooldown
+	s.entityRemoved(e, RemoveChangedDimension)
 	m.remove(e)
 	block := world.BlockAt(feet)
 	at := mcdb.ChunkPos{int32(block[0] >> 4), int32(block[2] >> 4)} //nolint:gosec // chunk coordinates fit int32

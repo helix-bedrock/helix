@@ -207,6 +207,9 @@ type eventLists struct {
 	itemSpawnEv   listeners[ItemSpawnEvent]
 	itemDespawnEv listeners[ItemDespawnEvent]
 	itemMergeEv   listeners[ItemMergeEvent]
+
+	// entityRemoveEv fires as an entity leaves the world without dying (removeevents.go).
+	entityRemoveEv listeners[EntityRemoveEvent]
 	// The world: lightning, the night skipped, rain and thunder.
 	lightningEv listeners[LightningStrikeEvent]
 	timeSkipEv  listeners[TimeSkipEvent]

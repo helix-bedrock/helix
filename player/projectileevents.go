@@ -125,6 +125,7 @@ func (t *Projectile) Stuck() (cube.Pos, bool) { return t.stuckAt, t.stuck }
 // Remove takes it out of the world. Runs: its region.
 func (t *Projectile) Remove() {
 	if t.entity != nil && !t.gone {
+		t.s.entityRemoved(t.entity, RemoveCommand)
 		t.remove(t.entity)
 	}
 }

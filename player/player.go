@@ -141,10 +141,10 @@ type Player struct {
 	effects    effect.List
 	// effectTable is the effects the player's were last matched with (effectsRedefined).
 	effectTable *map[int32]*Effect
-	// effectValued and effectMaxed mark the attributes whose value and maximum effect
-	// modifiers changed, so they go back when the effects go.
-	effectValued, effectMaxed uint32
-	brk                       breakState
+	// effectMods are the modifiers the player's effects put on its attributes, so they come
+	// off when the effects go; effectModsScratch is applyEffectModifiers' reused list.
+	effectMods, effectModsScratch []placedModifier
+	brk                           breakState
 	// attackCredits are the attacks the player may still make, one earned per server tick.
 	attackCredits int32
 	// lastInputTick is the highest input tick the client sent, badInputs how many of its

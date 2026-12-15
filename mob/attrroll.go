@@ -129,7 +129,7 @@ func (m *Mob) RestoreAttribute(name string, v float32) {
 }
 
 // BaseSpeed is the movement attribute before its modifiers, as saves keep it.
-func (m *Mob) BaseSpeed() float32 { return m.speedBase }
+func (m *Mob) BaseSpeed() float32 { return m.speedAttr.Base() }
 
 // attrValue is the mob's value of a rolled attribute, false when it has none.
 func (m *Mob) attrValue(k int) (float32, bool) {
@@ -141,9 +141,9 @@ func (m *Mob) attrValue(k int) (float32, bool) {
 	}
 	switch k {
 	case rollHealth:
-		return m.baseMaxHealth, true
+		return m.hp.DefaultMax(), true
 	case rollMovement:
-		return m.speedBase, true
+		return m.speedAttr.Base(), true
 	default:
 		return m.jumpStrength, true
 	}

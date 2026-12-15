@@ -450,9 +450,8 @@ func (p *Player) tickMaxes() {
 	if a.maximum(attrHealth) == h && a.maximum(attrHunger) == f {
 		return
 	}
-	a[attrHealth].limit, a[attrHunger].limit = h, f
-	a.set(attrHealth, a.get(attrHealth))
-	a.set(attrHunger, a.get(attrHunger))
+	a[attrHealth].SetDefaultMax(h)
+	a[attrHunger].SetDefaultMax(f)
 	// Sent even when the values fit: the client needs the new maximums.
 	p.send(&packet.UpdateAttributes{EntityRuntimeID: p.runtimeID, Attributes: []protocol.Attribute{a.entry(attrHealth), a.entry(attrHunger)}, Tick: p.entity.Tick()})
 	p.showHealth()

@@ -335,7 +335,7 @@ func (m *Mob) shulkerHurtEffects() {
 	if m.typ != entityname.Shulker || m.stateEnv.World == nil {
 		return
 	}
-	health, most := float64(int32(m.health)), float64(int32(m.maxHealth))
+	health, most := float64(int32(m.hp.Value())), float64(int32(m.hp.Max()))
 	if most*0.5 > health && m.stateEnv.World.Random().NextInt(shulkerHurtTeleport) == 0 {
 		m.shulkerTeleport()
 	}

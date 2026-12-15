@@ -3,6 +3,7 @@ package player
 import (
 	"strings"
 
+	"github.com/helix-bedrock/entity/attribute"
 	"github.com/helix-bedrock/helix/effect"
 
 	"github.com/helix-bedrock/protocol"
@@ -194,118 +195,77 @@ func (p *Player) effectsHurt(src DamageSource) {
 	}
 }
 
-// applyEffectModifiers works out the attributes the effects' modifiers change, as BDS's
-// AttributeInstance: the base plus additions, times one plus the base multipliers, times
-// each total multiplier; on a maximum the same from its definition's maximum. Value
-// modifiers apply to attributes whose value is their base (movement); an attribute that
-// had one goes back to its base when the last one goes. Max modifiers keep the value
-// within the new maximum.
+// applyEffectModifiers puts the modifiers of the player's effects on its attributes and takes
+// off those of effects it no longer has, as BDS adds an effect's modifiers when it is given
+// and removes them when it goes: each modifier's amount is its Amount times the level
+// (amplifier + 1), under its own UUID. The attribute instances work out their values; the
+// ones that changed are sent. Runs only when the effects change.
 func (p *Player) applyEffectModifiers() {
-	sums := p.sumEffectModifiers()
-	var changed []protocol.Attribute
-	health := false
-	for i := range playerAttributes {
-		bit := uint32(1) << i
-		if sums.maxed&bit != 0 || p.effectMaxed&bit != 0 {
-			if p.applyMaxModifier(i, &sums) {
-				changed = append(changed, p.attributes.entry(i))
-				health = health || i == attrHealth
-			}
-		}
-		if sums.valued&bit != 0 || p.effectValued&bit != 0 {
-			if p.applyValueModifier(i, &sums) {
-				changed = append(changed, p.attributes.entry(i))
-			}
-		}
-	}
-	p.effectValued, p.effectMaxed = sums.valued, sums.maxed
-	// While loading there is no entity yet; the join sends every attribute.
-	if p.entity == nil {
-		return
-	}
-	if len(changed) > 0 {
-		p.send(&packet.UpdateAttributes{EntityRuntimeID: p.runtimeID, Attributes: changed, Tick: p.entity.Tick()})
-	}
-	if health {
-		p.showHealth()
-	}
-}
-
-// modifierSums are the effects' attribute modifiers summed per attribute, for values and
-// for maximums, with a bit per attribute that has any.
-type modifierSums struct {
-	add, mulBase, mulTotal          [len(playerAttributes)]float32
-	maxAdd, maxMulBase, maxMulTotal [len(playerAttributes)]float32
-	valued, maxed                   uint32
-}
-
-// sumEffectModifiers adds up the modifiers of every effect the player has, each times
-// its amplifier plus one.
-func (p *Player) sumEffectModifiers() modifierSums {
-	var m modifierSums
-	for i := range m.mulTotal {
-		m.mulTotal[i], m.maxMulTotal[i] = 1, 1
-	}
+	want := p.effectModsScratch[:0]
+	defs := p.s.game.effects.Get()
 	for _, e := range p.effects {
-		def, ok := p.s.game.effects.Get()[e.ID]
+		def, ok := defs[e.ID]
 		if !ok {
 			continue
 		}
-		for _, mod := range def.Modifiers {
+		for k, mod := range def.Modifiers {
 			i, ok := attributeIndex(mod.Attribute)
 			if !ok {
 				continue
 			}
-			v := mod.Amount * float32(e.Amplifier+1)
-			a, mb, mt := &m.add[i], &m.mulBase[i], &m.mulTotal[i]
+			operand := attribute.OperandValue
 			if mod.OnMax {
-				a, mb, mt = &m.maxAdd[i], &m.maxMulBase[i], &m.maxMulTotal[i]
-				m.maxed |= 1 << i
-			} else {
-				m.valued |= 1 << i
+				operand = attribute.OperandMax
 			}
-			switch mod.Operation {
-			case ModifierAdd:
-				*a += v
-			case ModifierMultiplyBase:
-				*mb += v
-			case ModifierMultiplyTotal:
-				*mt *= 1 + v
-			}
+			want = append(want, placedModifier{attr: i, mod: attribute.Modifier{
+				ID: effectModifierID(def, k), Name: mod.Name, Amount: mod.Amount * float32(e.Amplifier+1),
+				Operation: attribute.Operation(mod.Operation), Operand: operand, //nolint:gosec // the three operations fit
+			}})
 		}
 	}
-	return m
+	var changed uint32
+	for _, was := range p.effectMods {
+		if !hasPlaced(want, was) && p.attributes[was.attr].RemoveModifier(was.mod.ID) {
+			changed |= 1 << was.attr
+		}
+	}
+	for _, w := range want {
+		if p.attributes[w.attr].PutModifier(w.mod) {
+			changed |= 1 << w.attr
+		}
+	}
+	p.effectMods, p.effectModsScratch = append(p.effectMods[:0], want...), want
+	// While loading there is no entity yet; the join sends every attribute.
+	if p.entity == nil || changed == 0 {
+		return
+	}
+	var out []protocol.Attribute
+	for i := range playerAttributes {
+		if changed&(1<<i) != 0 {
+			out = append(out, p.attributes.entry(i))
+		}
+	}
+	p.send(&packet.UpdateAttributes{EntityRuntimeID: p.runtimeID, Attributes: out, Tick: p.entity.Tick()})
+	if changed&(1<<attrHealth) != 0 {
+		p.showHealth()
+	}
 }
 
-// applyMaxModifier sets attribute i's maximum bonus from the sums, none if no effect
-// changes it any more. True if it changed.
-func (p *Player) applyMaxModifier(i int, m *modifierSums) bool {
-	a := &p.attributes[i]
-	top := playerAttributes[i].max
-	if a.limit != 0 {
-		top = a.limit
-	}
-	bonus := float32(0)
-	if m.maxed&(1<<i) != 0 {
-		bonus = (top+m.maxAdd[i])*(1+m.maxMulBase[i])*m.maxMulTotal[i] - top
-	}
-	if bonus == a.maxBonus {
-		return false
-	}
-	a.maxBonus = bonus
-	p.attributes.set(i, a.current)
-	return true
+// placedModifier is an effect's modifier on attribute attr (an index into playerAttributes).
+type placedModifier struct {
+	// attr is the attribute's index; mod the modifier on it.
+	attr int
+	mod  attribute.Modifier
 }
 
-// applyValueModifier sets attribute i's value from its base and the sums, the base alone
-// if no effect changes it any more. True if it changed.
-func (p *Player) applyValueModifier(i int, m *modifierSums) bool {
-	a := &p.attributes[i]
-	v := a.base
-	if m.valued&(1<<i) != 0 {
-		v = (a.base + m.add[i]) * (1 + m.mulBase[i]) * m.mulTotal[i]
+// hasPlaced reports a modifier with p's attribute and ID in list.
+func hasPlaced(list []placedModifier, p placedModifier) bool {
+	for _, l := range list {
+		if l.attr == p.attr && l.mod.ID == p.mod.ID {
+			return true
+		}
 	}
-	return p.attributes.set(i, v)
+	return false
 }
 
 // visibleEffects is the actor data those who see the player draw its effects' particles

@@ -195,12 +195,9 @@ func (p *Player) MovementSpeed() float32 { return p.attributes.get(attrMovement)
 // which effects still change; it is saved with the player. Runs: the player's region.
 func (p *Player) SetMovementSpeed(v float32) {
 	v = max(v, 0)
-	p.attributes[attrMovement].base = v
-	if p.effectValued&(1<<attrMovement) != 0 {
-		p.applyEffectModifiers()
-		return
+	if p.attributes[attrMovement].SetBase(v) && p.entity != nil {
+		p.send(&packet.UpdateAttributes{EntityRuntimeID: p.runtimeID, Attributes: []protocol.Attribute{p.attributes.entry(attrMovement)}, Tick: p.entity.Tick()})
 	}
-	p.setAttributes(attrMovement, v)
 }
 
 // MaxHealth is the most health the player can have: TuneMaxHealth (20 by default) and what

@@ -39,8 +39,8 @@ func (m *Mob) MovementAttribute() float32 {
 	switch {
 	case m.underwaterSpeed > 0:
 		return m.underwaterSpeed
-	case m.speed > 0:
-		return m.speed
+	case m.speedAttr.Value() > 0:
+		return m.speedAttr.Value()
 	}
 	return defaultMovementAttribute
 }

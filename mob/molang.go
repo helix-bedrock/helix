@@ -514,9 +514,9 @@ func (e *molangExpr) query(m *Mob) float32 {
 		}
 		return 0
 	case callHealth:
-		return m.health
+		return m.hp.Value()
 	case callMaxHealth:
-		return m.maxHealth
+		return m.hp.Max()
 	case callEquipmentCount:
 		return float32(m.equipmentCount())
 	}

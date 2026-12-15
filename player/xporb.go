@@ -267,6 +267,7 @@ func (o *XPOrb) tick(e *world.Entity) {
 	}
 	o.age++
 	if o.age >= xpOrbLifetime {
+		o.s.entityRemoved(e, RemoveDespawned)
 		o.remove(e)
 		return
 	}

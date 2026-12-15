@@ -177,7 +177,7 @@ func (t tester) more(test *definition.Test, a behavior.Actor, m *Mob, s *Snapsho
 	case "is_persistent":
 		return definition.CompareBool(op, m != nil && m.persistent, rawBool(test.Value)), true
 	case "is_missing_health":
-		missing := m != nil && m.health < m.maxHealth
+		missing := m != nil && m.hp.Value() < m.hp.Max()
 		return definition.CompareBool(op, missing, rawBool(test.Value)), true
 	case "in_contact_with_water":
 		// As BDS: in water or rain, or a water bottle's

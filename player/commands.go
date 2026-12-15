@@ -48,6 +48,12 @@ func (s *CommandSource) Permission() command.Permission {
 	return command.Permission(s.p.abilities.CommandPermission)
 }
 
+// CommandPermission is the player's command level, the one commands check:
+// command.GameDirectors for an operator, command.Any below. Runs: the player's region.
+func (p *Player) CommandPermission() command.Permission {
+	return command.Permission(p.abilities.CommandPermission)
+}
+
 // Position is the player's feet.
 func (s *CommandSource) Position() mgl32.Vec3 { return s.p.State().Position }
 
