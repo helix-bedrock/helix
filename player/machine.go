@@ -503,6 +503,10 @@ type CircuitHooks struct {
 	// feeds, false when pos has none (circuit.Ticker.Links), for the redstone debug view.
 	// Nil means no links are shown.
 	Links func(r *world.Region, pos cube.Pos, in, out circuit.LinkFn) bool
+	// Changes gives the circuit parts of r that changed in its last evaluation, in order,
+	// with a count of the evaluations recorded and the region tick of that one
+	// (circuit.Ticker.Changes), for the redstone ticks debug view. Nil means none is shown.
+	Changes func(r *world.Region) (changes []circuit.PartChange, round uint64, tick int64)
 }
 
 // SetCircuitHooks sets what redstone answers for. Call it before any player joins.

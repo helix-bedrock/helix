@@ -295,7 +295,24 @@ Folders:
   for 5 s per spawn, a red box with the spawner's reason (and the mob
   tried) for 3 s per refusal, the newest 20; `Player.SpawnStats` (spawns
   per pool over the last minute, mobs in the 9x9 chunks around the player
-  against the dimension's caps, top refusal reasons). Flat text (`flattext.go`): text shapes with their own
+  against the dimension's caps, top refusal reasons); `redstoneticks`
+  (`redstoneticks.go`, 8/24 blocks, every tick): above each circuit part
+  that changed in the region's last circuit evaluation its place in the
+  order the evaluation changed the parts and its new strength ("3 =15"),
+  gold for the producer phase, green for the phase of everything else,
+  light purple (a line higher, "lock") for a repeater's lock change; from
+  `circuit.Ticker.Changes` through `CircuitHooks.Changes`
+  (`circuit/record.go`: the redstone library's `System.Record`, at most 512
+  changes an evaluation, on only while asked in the last 40 region ticks,
+  the recorded evaluation then runs on one goroutine with the same result;
+  a source set between evaluations, such as a lever, is not listed, what it
+  feeds is). While the world runs the last evaluation that changed
+  something shows for 20 ticks; while the ticks are frozen only the very
+  last evaluation shows, bright when it ran in the tick the world stands
+  at and grey when that tick had none (circuits evaluate every other
+  tick), so /tick step shows each step's changes. Circuit blocks with a
+  block tick waiting get the aqua outline and "in N t" (`EachTickIn`).
+  Flat text (`flattext.go`): text shapes with their own
   rotation (degrees), no background, front only; lists stay facing text.
   The server program always registers (operators only, `registerToolCommands`) /debug <view> [radius|off], /debug off, /debug list,
   /debug texttest (flat N E S W labels for 10 s), /debug tab

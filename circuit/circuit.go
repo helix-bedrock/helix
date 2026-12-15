@@ -269,6 +269,9 @@ type regionCircuit struct {
 	run redstone.Runner
 	// links is Links' scratch.
 	links linkScratch
+	// recordUntil is the region tick up to which the change record stays on (record.go);
+	// recordTick the region tick of the last recorded evaluation.
+	recordUntil, recordTick int64
 }
 
 // NewTicker returns a Ticker with BDS's conductivity.
@@ -361,7 +364,9 @@ func (t *Ticker) AfterEntities(r *world.Region) {
 	}
 	t.entitiesOnPlates(c)
 	c.sys.UpdateDependencies(c)
-	if c.sys.Tick() {
+	evaluate := c.sys.Tick()
+	c.recordStep(evaluate)
+	if evaluate {
 		c.sys.EvaluateParallel(c, c.run)
 	}
 }

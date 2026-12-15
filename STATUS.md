@@ -134,6 +134,7 @@ it is not yet compared with BDS side by side, so timing, big circuits and edge c
 - 🧪 Operators: BDS's permissions.json (by XUID, or by a name bound to the first Xbox Live account that joins with it; nothing granted with online mode off), `/op`, `/deop`, `/permission reload|list`, the server console as owner, `Server.Operators()`, `OnPermission`
 - 🧪 Reaching any player from any region: `Player.State` to read, `Player.Run` to act, `Host.Find`, `FindName`, `FindXUID`
 - 🧪 `/tick` (Helix's own, operators; BDS has none): `query` (target rate, state, mean and P50/P95/P99 tick time), `rate <1-10000>`, `freeze`, `unfreeze`, `step [time|stop]`, `sprint <time|stop>`; players and what they ride are never frozen; `Server.FreezeTicks`/`StepTicks`/`SprintTicks`/`TickState`/`TickTimes`, cancellable `TickStateEvent`; also a page of the `/debug` menu
+- 🧪 `/debug redstoneticks [radius|off]` (Helix's own debug system, operators): a number above each circuit part that changed in the last circuit evaluation, its place in the evaluation's order, coloured by phase, with its new strength, and the ticks left on circuit blocks with a block tick waiting; with `/tick freeze` and `/tick step` it shows what each step changed. Not tried in game.
 
 ## Not started
 
