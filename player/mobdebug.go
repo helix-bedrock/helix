@@ -14,11 +14,11 @@ import (
 	"github.com/helix-bedrock/protocol/packet"
 )
 
-// Mob debugging (a test tool, reached through -testcmds' /mobdebug): a player picks mobs to
-// watch; each watched mob records its ticks in its own trace.Log (entity's goal selector,
-// navigation, movement pipeline, events, and the mob's flags and hurts). The player sees
-// a live summary of one of them above the hotbar, can pause and step them, and can dump
-// every watched mob's last ticks to a text file.
+// Mob debugging (part of Helix's own debug system, reached through /debug trace, for
+// operators): a player picks mobs to watch; each watched mob records its ticks in its own
+// trace.Log (entity's goal selector, navigation, movement pipeline, events, and the mob's
+// flags and hurts). The player sees a live summary of one of them above the hotbar, can
+// pause and step them, and can dump every watched mob's last ticks to a text file.
 
 const (
 	// mobDebugReach is how far the looked-at mob may be.
@@ -40,13 +40,13 @@ type mobDebug struct {
 	level uint8
 }
 
-// MobDebug runs /mobdebug for p and tells p the result. Runs: anywhere; the work runs on
+// MobDebug runs /debug trace for p and tells p the result. Runs: anywhere; the work runs on
 // p's region.
 func (p *Player) MobDebug(args []string) bool {
 	return p.Run(func(p *Player) { p.Message(p.mobDebugRun(args)) })
 }
 
-// mobDebugRun does one /mobdebug and returns what to tell the player.
+// mobDebugRun does one /debug trace and returns what to tell the player.
 func (p *Player) mobDebugRun(args []string) string {
 	r := p.entity.Region()
 	if r == nil {
@@ -62,7 +62,7 @@ func (p *Player) mobDebugRun(args []string) string {
 		return p.mobDebugAdd(r, "", radiusArg(args, 1, mobDebugNear))
 	case "type":
 		if len(args) < 2 {
-			return "Use: /mobdebug type <id> [radius]"
+			return "Use: /debug trace type <id> [radius]"
 		}
 		id := args[1]
 		if !strings.Contains(id, ":") {
@@ -90,7 +90,7 @@ func (p *Player) mobDebugRun(args []string) string {
 	case "level":
 		n := int(radiusArg(args, 1, 0))
 		if n < trace.LevelLow || n > trace.LevelHigh {
-			return "Use: /mobdebug level 1|2|3 (1 goals, targets, events, hurts, actions; 2 adds navigation, flags, state, velocity, sounds, goal reasons; 3 adds every movement step and the blocks touched)"
+			return "Use: /debug trace level 1|2|3 (1 goals, targets, events, hurts, actions; 2 adds navigation, flags, state, velocity, sounds, goal reasons; 3 adds every movement step and the blocks touched)"
 		}
 		d.level = uint8(n)
 		for _, o := range d.watched {
@@ -100,7 +100,7 @@ func (p *Player) mobDebugRun(args []string) string {
 	case "list":
 		return p.mobDebugList()
 	}
-	return "Use: /mobdebug (the mob you look at), near [radius], type <id> [radius], list, level 1|2|3, pause, resume, step [n], dump, off"
+	return "Use: /debug trace (the mob you look at), near [radius], type <id> [radius], list, level 1|2|3, pause, resume, step [n], dump, off"
 }
 
 // radiusArg reads args[i] as a number, def when missing or bad.
@@ -126,7 +126,7 @@ func (p *Player) mobDebugLook(r *world.Region) string {
 		return "Stopped watching " + mobLabel(o) + "."
 	}
 	p.mobDebugWatch(o)
-	return "Watching " + mobLabel(o) + ". /mobdebug dump writes its last ticks."
+	return "Watching " + mobLabel(o) + ". /debug trace dump writes its last ticks."
 }
 
 // mobDebugAdd watches every mob of type typ ("" for any) within radius of p.

@@ -190,22 +190,13 @@ func registerTestCommands(setup *player.Setup, srv *atomic.Pointer[helix.Server]
 			}
 			return lightning(srv.Load(), p, args)
 		}},
-		{"mobdebug", "Watches mobs: (look at one), near [r], type <id> [r], list, level 1-3, pause, resume, step [n], dump, off.", []testForm{form(command.Choice("action", "list", "pause", "resume", "dump", "off").AsOptional()), form(command.Choice("count", "near", "step"), command.Opt("amount", float32(0))), form(command.Lit("level"), number("level")), form(command.Lit("type"), command.Param("type", command.EntityType("")), command.Opt("radius", float32(0)))}, func(p *player.Player, args []string) string {
-			if !registry() {
-				return ""
-			}
-			if !p.MobDebug(args) {
-				return "Could not reach your region."
-			}
-			return ""
-		}},
 		{tickRateCommand, "Speeds the world up or slows it down: <ticks a second, 1-1000>, reset (20), or nothing to see it.", []testForm{form(command.Opt("tps", float32(0))), form(command.Lit("reset"))}, func(_ *player.Player, args []string) string {
 			if !registry() {
 				return ""
 			}
 			return tickRate(srv.Load(), args)
 		}},
-		{debugCommand, "Debug views drawn for you (test tool): <view> [radius|off], off, list, texttest, tab <tab> (mob info), colour <role> <colour>, pin, unpin [all], pins (redstone), light mode <mode>, spawns stats, or nothing for the menu.", []testForm{form(), form(command.Lit("off")), form(command.Lit("list")), form(command.Lit("texttest")), form(command.Lit(debugLight), command.Lit("mode"), command.Choice("mode", player.LightModes()...)), debugWordsForm(debugSpawns, "stats"), form(command.Lit("tab"), command.Choice("tab", player.MobInfoTabs()...)), debugRedstoneColourForm(), debugWordsForm("pin"), debugWordsForm("unpin"), debugWordsForm("unpin", "all"), debugWordsForm("pins"), form(command.Choice("view", debugViewNames()...), command.Opt("radius", float32(0))), form(command.Choice("view", debugViewNames()...), command.Lit("off"))}, func(p *player.Player, args []string) string {
+		{debugCommand, "Debug views drawn for you (test tool): <view> [radius|off], off, list, texttest, tab <tab> (mob info), colour <role> <colour>, pin, unpin [all], pins (redstone), light mode <mode>, spawns stats, group <group> [radius] (adds a component group to mobs near you), trace [action] (watches mobs: near [r], type <id> [r], list, level 1-3, pause, resume, step [n], dump, off), or nothing for the menu.", append([]testForm{form(), form(command.Lit("off")), form(command.Lit("list")), form(command.Lit("texttest")), form(command.Lit(debugLight), command.Lit("mode"), command.Choice("mode", player.LightModes()...)), debugWordsForm(debugSpawns, "stats"), form(command.Lit("tab"), command.Choice("tab", player.MobInfoTabs()...)), debugRedstoneColourForm(), debugWordsForm("pin"), debugWordsForm("unpin"), debugWordsForm("unpin", "all"), debugWordsForm("pins"), form(command.Choice("view", debugViewNames()...), command.Opt("radius", float32(0))), form(command.Choice("view", debugViewNames()...), command.Lit("off"))}, debugMobForms()...), func(p *player.Player, args []string) string {
 			if !registry() {
 				return ""
 			}
@@ -216,18 +207,6 @@ func registerTestCommands(setup *player.Setup, srv *atomic.Pointer[helix.Server]
 				return ""
 			}
 			return nbtRun(p, args)
-		}},
-		{mobGroupCommand, "Adds a component group to the mobs near you: <group> [radius], e.g. minecraft:can_break_doors.", []testForm{form(word("group"), command.Opt("radius", float32(0)))}, func(p *player.Player, args []string) string {
-			if !registry() {
-				return ""
-			}
-			return mobGroup(p, args)
-		}},
-		{mobEventCommand, "Runs an event of their own file on the mobs near you: <event> [radius], e.g. minecraft:oxidize_copper.", []testForm{form(word("event"), command.Opt("radius", float32(0)))}, func(p *player.Player, args []string) string {
-			if !registry() {
-				return ""
-			}
-			return mobEvent(p, args)
 		}},
 		{transformFastCommand, "Hurries the transforming mobs near you, such as a zombie villager being cured: [seconds left, default 5] [radius].", []testForm{form(command.Opt("seconds", float32(0)), command.Opt("radius", float32(0)))}, func(p *player.Player, args []string) string {
 			if !registry() {

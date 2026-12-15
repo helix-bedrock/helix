@@ -32,7 +32,9 @@ func debugViewNames() []string {
 // colour the redstone view's links panel shows a role in; "pin", "unpin [all]" and "pins"
 // pin, unpin and list the redstone parts whose links stay drawn; "light mode <mode>" picks
 // what the light view shows and turns it on; "spawns stats" prints the spawner's numbers for
-// the player's region. These words are not view names, so the client's suggestions never
+// the player's region; "group <group> [radius]" adds a component group to the mobs near the
+// player and "trace [action]" watches mobs tick by tick (debugmobscmd.go). These words are
+// not view names, so the client's suggestions never
 // list a view twice.
 func debugRun(p *player.Player, args []string) string {
 	var run func(p *player.Player)
@@ -82,6 +84,10 @@ func debugRun(p *player.Player, args []string) string {
 		run = debugLightMode(args[2])
 	case args[0] == debugSpawns && len(args) > 1 && args[1] == "stats":
 		run = func(p *player.Player) { p.Message(p.SpawnStats()) }
+	case args[0] == debugGroup:
+		return debugGroupRun(p, args)
+	case args[0] == debugTrace:
+		return debugTraceRun(p, args)
 	case args[0] == "texttest":
 		run = func(p *player.Player) {
 			p.DebugTextTest()
@@ -255,8 +261,9 @@ var debugRedstoneColourTitles = [...]string{"Producer colour", "Consumer colour"
 var debugCategories = []string{"Entities", "World", "Redstone"}
 
 // debugMenu shows the player the debug menu: one button per view, grouped by category, each
-// saying whether the view is on and at what range, and a last button that turns every view
-// off. A view's button opens debugViewMenu.
+// saying whether the view is on and at what range, then the mob trace and component group
+// pages (debugMenuExtras), and a last button that turns every view off. A view's button
+// opens debugViewMenu.
 func debugMenu(p *player.Player) {
 	var order []player.DebugViewInfo
 	for _, c := range debugCategories {
@@ -274,6 +281,7 @@ func debugMenu(p *player.Player) {
 		}
 		f.Buttons = append(f.Buttons, uiform.Button{Text: "§l" + v.Title + "§r\n" + v.Category + " · " + state, Image: v.Icon})
 	}
+	f.Buttons = append(f.Buttons, debugMenuExtras...)
 	f.Buttons = append(f.Buttons, uiform.Button{Text: "§lTurn all off§r\nclears every view", Image: "textures/ui/cancel"})
 	sent := p.SendForm(f, func(p *player.Player, r uiform.Response) {
 		switch {
@@ -286,6 +294,10 @@ func debugMenu(p *player.Player) {
 		case r.Closed:
 			return
 		case r.Button == len(order):
+			debugTraceMenu(p)
+		case r.Button == len(order)+1:
+			debugGroupMenu(p)
+		case r.Button == len(order)+len(debugMenuExtras):
 			p.StopDebugViews()
 			debugMenu(p)
 			return

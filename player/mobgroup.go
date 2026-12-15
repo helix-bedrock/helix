@@ -1,24 +1,14 @@
 package player
 
-// Test helpers that change the mobs near a player. Runs: any goroutine; the work runs on the
-// player's region and the count comes later through done.
+// Debug helpers that change the mobs near a player (/debug group, the transform test). Runs:
+// any goroutine; the work runs on the player's region and the count comes later through done.
 
 // AddMobGroupNear adds the component group to every mob within radius blocks (flat) of p, as
-// an event's add does, for in-game tests: a zombie with minecraft:can_break_doors, which BDS
+// an event's add does, for /debug group: a zombie with minecraft:can_break_doors, which BDS
 // gives only one spawn in ten. It reports false when p's region could not be reached.
 func (s *Host) AddMobGroupNear(p *Player, group string, radius float32, done func(n int)) bool {
 	return mobsNear(p, radius, func(m *Mob) bool {
 		m.m.AddGroup(group)
-		return true
-	}, done)
-}
-
-// RunMobEventNear runs the event of the mobs' own file on every mob within radius blocks
-// (flat) of p, for in-game tests: minecraft:oxidize_copper on a copper golem, which takes
-// hours to come by itself. It reports false when p's region could not be reached.
-func (s *Host) RunMobEventNear(p *Player, event string, radius float32, done func(n int)) bool {
-	return mobsNear(p, radius, func(m *Mob) bool {
-		m.m.RunEvent(event)
 		return true
 	}, done)
 }
