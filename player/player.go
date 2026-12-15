@@ -366,6 +366,10 @@ func (p *Player) SetGameMode(mode int32) bool {
 		mode = e.Mode
 	}
 	p.gameMode = mode
+	// Helix's own rule, beyond BDS: a crack never outlives the game mode it was started in.
+	if p.entity != nil {
+		p.stopCrack(p.entity.Region())
+	}
 	p.abilities.SetGameMode(mode, p.s.level.GameMode)
 	abilities := &packet.UpdateAbilities{AbilityData: p.abilities.Data(p.uniqueID)}
 	update := &packet.UpdatePlayerGameType{GameType: mode, PlayerUniqueID: p.uniqueID}

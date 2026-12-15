@@ -61,6 +61,14 @@ type breakState struct {
 	nextHit uint64
 	// crack is the speed the crack animation was last sent, as LevelEvent data.
 	crack int32
+	// crackPos is the block the player's crack animation was last started on: where
+	// clients show it while cracking is true. It is not pos, which may lag behind or
+	// never move (out of reach, a refused start, no tick credit), so the stop for the
+	// old block always goes where the crack really is.
+	crackPos cube.Pos
+	// cracking is true while a crack animation started by this player runs at crackPos
+	// on clients, until a stop is sent there.
+	cracking bool
 	// broken counts the blocks the player broke, so a tick can tell
 	// whether the BreakTick hook broke one.
 	broken uint64
@@ -168,10 +176,13 @@ func levelEvent(r *world.Region, at cube.Pos, pos mgl32.Vec3, event, data int32)
 	r.Broadcast(at, &packet.LevelEvent{EventType: event, Position: pos, EventData: data}, nil)
 }
 
+// blockVec is pos as a LevelEvent position: the block's lowest corner, as BDS
+// sends the crack events.
 func blockVec(pos cube.Pos) mgl32.Vec3 {
 	return mgl32.Vec3{float32(pos[0]), float32(pos[1]), float32(pos[2])}
 }
 
+// toCube is a packet's block position as a cube position.
 func toCube(pos protocol.BlockPos) cube.Pos { return cube.Pos{int(pos[0]), int(pos[1]), int(pos[2])} }
 
 // crackData is BDS's LevelEvent 3600 data: the rate scaled to 0-65535,
@@ -205,9 +216,9 @@ func (p *Player) handleBlockActions(actions []protocol.PlayerBlockAction) {
 			}
 		case protocol.PlayerActionAbortBreak:
 			p.stopBreak()
-			levelEvent(r, pos, blockVec(pos), levelEventStopCracking, 0)
+			p.stopCrackAt(r, pos)
 		case protocol.PlayerActionStopBreak:
-			levelEvent(r, cube.Pos{}, mgl32.Vec3{}, levelEventStopCracking, 0)
+			p.stopCrackAt(r, cube.Pos{})
 		case protocol.PlayerActionPredictDestroyBlock:
 			predicted, predictPos, predictFace = true, pos, a.Face
 			if hadContinue && creative && p.creativeDestroy(r, pos) {
@@ -215,7 +226,7 @@ func (p *Player) handleBlockActions(actions []protocol.PlayerBlockAction) {
 			}
 		case protocol.PlayerActionContinueDestroyBlock:
 			if !creative {
-				levelEvent(r, p.brk.pos, blockVec(p.brk.pos), levelEventStopCracking, 0)
+				p.stopCrack(r)
 				p.startCrack(r, pos)
 			}
 			hadContinue = true
@@ -298,9 +309,38 @@ func (p *Player) startBreak(r *world.Region, pos cube.Pos, face int32) bool {
 }
 
 // startCrack starts the crack animation at pos, at the speed of the rate now.
+// A crack still running on another block is stopped first. Helix's own rule,
+// beyond BDS: BDS stops only its stored breaking position, which does not
+// follow the cursor when breaking does not move (no start, out of reach), so a
+// fast sweep left cracks on blocks the player only passed over.
 func (p *Player) startCrack(r *world.Region, pos cube.Pos) {
+	if p.brk.cracking && p.brk.crackPos != pos {
+		p.stopCrack(r)
+	}
 	p.brk.crack = crackData(p.breakRate(r, pos))
+	p.brk.crackPos, p.brk.cracking = pos, true
 	levelEvent(r, pos, blockVec(pos), levelEventStartCracking, p.brk.crack)
+}
+
+// stopCrack stops the player's crack animation where it runs, if one does.
+// Runs: the player's region.
+func (p *Player) stopCrack(r *world.Region) {
+	if !p.brk.cracking || r == nil {
+		return
+	}
+	p.brk.cracking = false
+	levelEvent(r, p.brk.crackPos, blockVec(p.brk.crackPos), levelEventStopCracking, 0)
+}
+
+// stopCrackAt sends BDS's stop at pos (the aborted block, or zero for a
+// stop-break) after stopping the player's crack where it really runs, when
+// that is another block.
+func (p *Player) stopCrackAt(r *world.Region, pos cube.Pos) {
+	if p.brk.crackPos != pos {
+		p.stopCrack(r)
+	}
+	p.brk.cracking = false
+	levelEvent(r, pos, blockVec(pos), levelEventStopCracking, 0)
 }
 
 // updateCrack tells clients the crack's new speed when the rate has changed.
@@ -309,6 +349,9 @@ func (p *Player) startCrack(r *world.Region, pos cube.Pos) {
 // real progress. This event is an extra: from the code read so far, BDS sends
 // it only without server-authoritative breaking.
 func (p *Player) updateCrack(r *world.Region, rate float32) {
+	if !p.brk.cracking || p.brk.crackPos != p.brk.pos {
+		return
+	}
 	if data := crackData(rate); data != p.brk.crack {
 		p.brk.crack = data
 		levelEvent(r, p.brk.pos, blockVec(p.brk.pos), levelEventUpdateCracking, data)

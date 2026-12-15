@@ -47,6 +47,9 @@ func vanillaDie(p *Player, src DamageSource) {
 	if !d.keep {
 		p.dropAllOnDeath()
 	}
+	if p.entity != nil {
+		p.stopCrack(p.entity.Region())
+	}
 	p.brk = breakState{}
 	p.move.fall = 0
 	p.announceDeath(d)

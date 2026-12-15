@@ -244,6 +244,8 @@ func (p *Player) leaveEntity(e *world.Entity) {
 	p.dropLeashes(e.Region())
 	p.dropShoulderRiders()
 	p.mobDebugStop(e.Region())
+	// Helix's own rule, beyond BDS: a player leaving or changing dimension leaves no crack.
+	p.stopCrack(e.Region())
 }
 
 // currentViewer is the player's viewer; it changes when the player changes

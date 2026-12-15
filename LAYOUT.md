@@ -467,7 +467,10 @@ Folders:
   BDS's GameMode start does; after a block breaks, breaking stays on at that
   position, with a 250 ms cooldown before the next block makes progress; one
   extra beyond BDS as read so far: LevelEvent 3602 when the break rate changes,
-  so the crack keeps up after landing). Every step is a hook
+  so the crack keeps up after landing; and, beyond BDS, the crack is tracked on
+  the block it was last started on, so a start or continue on another block,
+  an abort, a stop, death, leaving, a dimension or game mode change stop it
+  there and a fast sweep leaves no cracks behind). Every step is a hook
   in `Setup.Systems()` (BreakStart, BreakTime, ToolSpeed, BreakTick,
   BreakFinish, PlaceState, PlaceCheck, Place) to replace or wrap. The
   break speed is assembled from parts that can each be changed:
