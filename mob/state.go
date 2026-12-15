@@ -283,12 +283,14 @@ func (s stateMob) InPowderSnow() bool {
 	return s.v.r != nil && s.rt.Blocks.reg.Name(s.v.block(blockOf(s.body.Pos), 0)) == blockname.PowderSnow
 }
 
-// Breath is what is at the mob's eyes, against the breathable component's block lists.
+// Breath is what is at the mob's breathing point (attach location 7), against the
+// breathable component's block lists, as BDS reads the medium there and not at the eyes.
 func (s stateMob) Breath(breathe, nonBreathe []string) state.Medium {
 	if s.v.r == nil {
 		return state.MediumAir
 	}
-	p := blockOf(s.Eyes())
+	x, y, z := s.breathingPos()
+	p := blockOf(behavior.Vec3{X: x, Y: y, Z: z})
 	id := s.v.block(p, 0)
 	name := s.rt.Blocks.reg.Name(id)
 	switch {

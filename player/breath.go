@@ -314,6 +314,11 @@ func (b breather) SetAirSupply(air, maxAir int16) {
 	p.send(pk)
 }
 
+// LevelEventData sends the breathable component's bubbles to those near the player.
+func (b breather) LevelEventData(id int32, at behavior.Vec3, data int32) {
+	levelEvent(b.r, b.p.eyeBlock(), mgl32.Vec3{at.X, at.Y, at.Z}, id, data)
+}
+
 // breathWorld is the world as the breathable component sees it from a player.
 type breathWorld struct {
 	p *Player
@@ -341,13 +346,6 @@ func (breathRandom) NextBool() bool { return rand.IntN(2) == 0 } //nolint:gosec 
 
 // NextGaussian returns a normally spread number.
 func (breathRandom) NextGaussian() float32 { return float32(rand.NormFloat64()) } //nolint:gosec // gameplay randomness
-
-func (w breathWorld) LevelEvent(id int32, at behavior.Vec3, _ string) {
-	levelEvent(w.r, w.p.eyeBlock(), mgl32.Vec3{at.X, at.Y, at.Z}, id, bubbleData)
-}
-
-// bubbleData is the data of BDS's bubble level event from the breathable tick.
-const bubbleData = 8
 
 // liquidIn returns the liquid at pos: the block itself, else its second layer.
 func (s *Host) liquidIn(r *world.Region, pos cube.Pos) (uint32, bool) {
