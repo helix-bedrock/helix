@@ -38,6 +38,8 @@ github.com/helix-bedrock/redstone v0.0.0-20261215000055-db2c7b5356f9 h1:37QitCqn
 github.com/helix-bedrock/redstone v0.0.0-20261215000055-db2c7b5356f9/go.mod h1:UdQL83vfle8JIWhik6ndKLW6+brtmXKELsFwkerAvRA=
 github.com/helix-bedrock/redstone v0.0.0-20261215025526-3af8a9b6289a h1:qnlO/h/QbK5w6u8OK206HO+vhBx+HTO6LNB2+z/InhM=
 github.com/helix-bedrock/redstone v0.0.0-20261215025526-3af8a9b6289a/go.mod h1:UdQL83vfle8JIWhik6ndKLW6+brtmXKELsFwkerAvRA=
+github.com/helix-bedrock/redstone v0.0.0-20261215033539-a7f8f318d199 h1:GvMEsnY/Qx7JhMT9Vmuvt7wSoT45w8cog3nxGO6MjNw=
+github.com/helix-bedrock/redstone v0.0.0-20261215033539-a7f8f318d199/go.mod h1:UdQL83vfle8JIWhik6ndKLW6+brtmXKELsFwkerAvRA=
 github.com/helix-bedrock/world v0.0.0-20261213213242-6eb3999b2d79 h1:PXepwkAKMaaEgcYgcRQPCMZ9lIV1aFJSRh8fN1AiWng=
 github.com/helix-bedrock/world v0.0.0-20261213213242-6eb3999b2d79/go.mod h1:wMzrj6t7pyu3FxD36EZ3uNZETOS6Xs3vVuTbMSsdZns=
 github.com/helix-bedrock/worldgen v0.0.0-20261214202639-e1bff5517376 h1:BqO9RyGxoBpJdYFGrtpMiveur/sTS5vq4NjSQGfkRmQ=
