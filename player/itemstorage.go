@@ -504,6 +504,44 @@ func (p *Player) sendStorage(owner ItemStack, id int32, slots int) {
 	p.storageSent[id] = items
 }
 
+// dropStored is BDS 1.26.70's use of a storage item (a bundle) in the air, read from a client
+// driving BDS: the stack in its last filled slot is thrown out as the player drops an item
+// (same place, speed and swing), one stack each use, the slot emptied and the client sent it
+// (InventorySlot in window 125). Sneaking does not matter, creative players lose the stack
+// too, and a click on a block never drops. False, with nothing changed, for any other item,
+// an empty one or a drop refused (ItemDropEvent), so the use goes on as one that did nothing.
+func (p *Player) dropStored(held ItemStack) bool {
+	reg := p.s.reg
+	t, ok := reg.Items.ByName(held.Name)
+	if !ok || t.Storage == nil {
+		return false
+	}
+	inv := &p.inventory
+	s := &inv.main[inv.held]
+	last := -1
+	for i, it := range s.stored {
+		if !it.Empty() {
+			last = i
+		}
+	}
+	if last < 0 {
+		return false
+	}
+	out := s.stored[last]
+	if !p.s.game.sys.DropItem(p, out, false) {
+		return false
+	}
+	// A drop listener may have changed the slot; what is left of it is emptied, never more.
+	if last < len(s.stored) {
+		items := slices.Clone(s.stored)
+		items[last] = ItemStack{}
+		*s = s.withStored(reg, items)
+	}
+	p.syncStorage()
+	p.flush()
+	return true
+}
+
 // spillStored drops what a storage item on the ground holds where it is, as BDS's item
 // actor does when one is destroyed. How BDS throws them is not read yet:
 // they land where the item was, still.

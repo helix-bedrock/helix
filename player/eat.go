@@ -249,7 +249,7 @@ func (p *Player) handleUseAir(d *protocol.UseItemTransactionData) {
 	}
 }
 
-// vanillaUseItem is BDS's useItem as far as built: armour goes on, snowballs, eggs and
+// vanillaUseItem is BDS's useItem as far as built: armour goes on, a bundle drops a stack, snowballs, eggs and
 // pearls are thrown, a fishing rod casts or reels in, a bow starts drawing, and foods start being eaten when the player may
 // eat. Potions are drunk as milk is.
 func vanillaUseItem(p *Player, held ItemStack) bool {
@@ -262,6 +262,9 @@ func vanillaUseItem(p *Player, held ItemStack) bool {
 		}
 	}
 	if g.sys.EquipArmor(p, held) {
+		return true
+	}
+	if p.dropStored(held) {
 		return true
 	}
 	if p.boostMount(held) {
