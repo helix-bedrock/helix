@@ -44,3 +44,6 @@ server.properties
 
 # Server operator list
 /permissions.json
+
+# Server structure files (local only)
+/structures/
