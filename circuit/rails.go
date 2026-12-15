@@ -380,7 +380,9 @@ func (t *Ticker) railComponent(c *regionCircuit, pos cube.Pos, block uint32, loa
 			c.sys.Invalidate(p)
 		}
 	case blockname.DetectorRail:
-		if comp := c.sys.Create(p, redstone.KindProducer, redstone.NoFace); comp != nil {
+		// Facing down, as BDS makes it: with attachments allowed it powers the block it stands
+		// on strongly.
+		if comp := c.sys.Create(p, redstone.KindProducer, redstone.Down); comp != nil {
 			if bitState(states, statename.RailDataBit) {
 				comp.SetStrength(fullPower)
 			}

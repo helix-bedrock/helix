@@ -846,6 +846,7 @@ func (m *Minecart) railSensor(r *world.Region, pos mgl32.Vec3) {
 	case m.spec.rides:
 		if on {
 			letOffAll(m)
+			m.activatorShake()
 		}
 	case m.spec.hopper:
 		m.hopperOff = on
@@ -854,6 +855,22 @@ func (m *Minecart) railSensor(r *world.Region, pos mgl32.Vec3) {
 			m.prime(cartTNTFuse)
 		}
 	}
+}
+
+// activatorShake is BDS's wobble of a rideable cart on a powered activator rail, after its
+// riders are let off: when it is not shaking already it shakes the other way for
+// cartHurtTime ticks, so it shakes again about every 10 ticks while the rail stays powered.
+// Its integrity is left alone (BDS writes a value there whose effect was not confirmed).
+func (m *Minecart) activatorShake() {
+	if m.hurtTime > 0 {
+		return
+	}
+	m.hurtSide = -m.hurtSide
+	if m.hurtSide == 0 {
+		m.hurtSide = 1
+	}
+	m.hurtTime = cartHurtTime
+	m.sendHurt(m.entity)
 }
 
 // tickHopper matches BDS, on HopperSystem's timer: the same pull as a

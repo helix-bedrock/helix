@@ -47,8 +47,12 @@ type Portals struct {
 
 // Light matches BDS: fire lit at pos in a valid
 // empty obsidian frame (along X first, then Z) fills it with portal blocks and records
-// it. It reports whether a portal was made.
+// it. It reports whether a portal was made. Only in the Overworld and the Nether, as BDS: in
+// the End (or any other dimension) the fire stays fire.
 func (p *Portals) Light(r *world.Region, dim mcdb.Dimension, pos cube.Pos) bool {
+	if dim != mcdb.Overworld && dim != mcdb.Nether {
+		return false
+	}
 	for _, a := range [...]Axis{AxisX, AxisZ} {
 		s := p.findShape(r, pos, a)
 		if !s.valid() || s.portals != 0 {
