@@ -16,7 +16,9 @@ import (
 // evaluation changed the parts (1 first), coloured by the phase it changed in, with its new
 // strength; a repeater whose lock changed gets a second number above the first. Each circuit
 // block with a block tick waiting (repeaters, comparators, torches, observers, pistons...)
-// gets an aqua outline and "in N t", the ticks left.
+// gets an aqua outline and "in N t", the ticks left. The numbers and "in N t" are sections of
+// the block's merged label (debuglabels.go), so they share one label with the other views'
+// text on that block.
 //
 // While the world runs, the numbers of the last evaluation that changed something stay for
 // redstoneTicksShow ticks. While the ticks are frozen (/tick freeze) only the very last
@@ -36,23 +38,15 @@ const (
 	// redstoneTicksMax is how many changes of one evaluation the view keeps; the circuits
 	// record no more.
 	redstoneTicksMax = 512
-	// redstoneTicksOrderAbove is how far above the block's top an order number's middle is:
-	// over the waiting tick's "in N t" line.
-	redstoneTicksOrderAbove = redstoneLabelAbove + pathTextLine*1.5
 	// redstoneTicksScale is the order numbers' text size.
 	redstoneTicksScale = 0.8
 )
 
 // Shape tags of the redstone ticks view (debugKey.tag).
 const (
-	// redstoneTicksTagOrder is a changed part's order number.
-	redstoneTicksTagOrder uint8 = iota + 1
-	// redstoneTicksTagLock is the order number of a repeater's lock change.
-	redstoneTicksTagLock
-	// redstoneTicksTagLabel is a waiting tick's "in N t".
-	redstoneTicksTagLabel
-	// redstoneTicksTagOutline is a waiting tick's outline.
-	redstoneTicksTagOutline
+	// redstoneTicksTagOutline is a waiting tick's outline. The order numbers and "in N t" are
+	// sections of the block's merged label (debuglabels.go), not shapes of their own.
+	redstoneTicksTagOutline uint8 = iota + 1
 )
 
 // redstoneTicksView is the redstone ticks debug view of one player.
@@ -61,6 +55,8 @@ type redstoneTicksView struct {
 	// s and at are the refresh's host and player position, for tickAt and the shapes.
 	s  *Host
 	at mgl32.Vec3
+	// m is the view's manager, set by gather, whose labels take the view's text.
+	m *debugViews
 	// things is the gather's list being filled.
 	things []debugThing
 	// text is reused to build labels.
@@ -120,7 +116,7 @@ func (v *redstoneTicksView) take(changes []circuit.PartChange, round uint64, tic
 // radius blocks.
 func (v *redstoneTicksView) gather(m *debugViews, r *world.Region, at mgl32.Vec3, radius float32, dst []debugThing) []debugThing {
 	v.reset()
-	v.s, v.at, v.things = m.p.s, at, dst
+	v.s, v.at, v.things, v.m = m.p.s, at, dst, m
 	feet := world.BlockAt(m.p.feet())
 	n := int(radius)
 	lo, hi := cube.Pos{feet[0] - n, feet[1] - n, feet[2] - n}, cube.Pos{feet[0] + n, feet[1] + n, feet[2] + n}
@@ -189,36 +185,26 @@ func redstoneTicksOrderText(b []byte, order int, c *circuit.PartChange, dim bool
 	return strconv.AppendInt(b, int64(c.Strength), 10)
 }
 
-// order wants the order number of change c, the order-th of its evaluation, above the block
-// at pos; a lock change's number goes a line higher, over the part's own.
+// order sets the order number of change c, the order-th of its evaluation, as a section of
+// the block at pos's merged label (debuglabels.go); a lock change's number has its own
+// section, drawn over the part's own.
 func (v *redstoneTicksView) order(pos cube.Pos, order int, c *circuit.PartChange, dim bool) {
 	v.text = redstoneTicksOrderText(v.text[:0], order, c, dim)
-	tag, y := redstoneTicksTagOrder, float32(pos[1])+1+redstoneTicksOrderAbove
+	sec := debugSecTicksOrder
 	if c.Phase == circuit.PhaseLock {
-		tag, y = redstoneTicksTagLock, y+pathTextLine
+		sec = debugSecTicksLock
 	}
-	v.label(debugKey{tag: tag, x: int32(pos[0]), y: int32(pos[1]), z: int32(pos[2])}, mgl32.Vec3{float32(pos[0]) + 0.5, y, float32(pos[2]) + 0.5}, redstoneTicksScale) //nolint:gosec // block coordinates fit int32
+	v.m.labels.set(debugBlockLabel(pos), sec, v.text, 1, redstoneTicksScale, mgl32.Vec3{}, v.m.tick)
 }
 
-// waiting wants the outline and "in N t" of a circuit block whose tick runs in left ticks.
+// waiting wants the outline of a circuit block whose tick runs in left ticks, and sets its
+// "in N t" as a section of the block's merged label.
 func (v *redstoneTicksView) waiting(pos cube.Pos, left int64) {
 	v.text = append(v.text[:0], "§bin "...)
 	v.text = strconv.AppendInt(v.text, left, 10)
 	v.text = append(v.text, " t"...)
+	v.m.labels.set(debugBlockLabel(pos), debugSecTicksWaiting, v.text, 1, 0, mgl32.Vec3{}, v.m.tick)
 	x, y, z := int32(pos[0]), int32(pos[1]), int32(pos[2]) //nolint:gosec // block coordinates fit int32
-	v.label(debugKey{tag: redstoneTicksTagLabel, x: x, y: y, z: z}, mgl32.Vec3{float32(pos[0]) + 0.5, float32(pos[1]) + 1 + redstoneLabelAbove + pathTextLine/2, float32(pos[2]) + 0.5}, 0)
 	mid := mgl32.Vec3{float32(pos[0]) + 0.5, float32(pos[1]) + 0.5, float32(pos[2]) + 0.5}
 	v.things = v.add(debugKey{tag: redstoneTicksTagOutline, x: x, y: y, z: z}, debugShape{kind: protocol.PrimitiveShapeBox, at: mid, size: mgl32.Vec3{redstoneOutline, redstoneOutline, redstoneOutline}, colour: redstoneTickColour}, v.at, v.things)
-}
-
-// label wants the text in v.text at at, facing the player, at the text size scale (0 for
-// the client's own). The text is made a string only when it changed.
-func (v *redstoneTicksView) label(key debugKey, at mgl32.Vec3, scale float32) {
-	text := ""
-	if s := v.shown[key]; s != nil && s.shape.text == string(v.text) {
-		text = s.shape.text
-	} else {
-		text = string(v.text)
-	}
-	v.things = v.add(key, debugShape{kind: protocol.PrimitiveShapeText, at: at, colour: hitboxColour, text: text, scale: scale}, v.at, v.things)
 }

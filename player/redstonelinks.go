@@ -73,7 +73,8 @@ const (
 // Shape tags of the links (debugKey.tag), after the redstone view's own: one run of
 // redstoneTagsPerPanel tags per panel, the looked-at part's first (panel 0), then each pin's.
 const (
-	// redstoneTagPanel is a panel's text (x, y, z: its part).
+	// redstoneTagPanel starts a panel's run of tags; the panel's text itself is drawn in its
+	// block's merged label (debuglabels.go), not under this tag.
 	redstoneTagPanel uint8 = redstoneTagFlat + 1 + iota
 	// redstoneTagInBox is the box on a feeding part (x, y, z: that part).
 	redstoneTagInBox
@@ -404,35 +405,28 @@ func (v *redstoneView) panel(pos cube.Pos, n int, pinned bool) {
 	b, lines = v.appendLinks(b, lines, pos, v.ins, "§fPowered by:", false)
 	b, lines = v.appendLinks(b, lines, pos, v.outs, "§fPowers:", true)
 	v.text = b
-	base := redstoneTagPanel + uint8(n)*redstoneTagsPerPanel                         //nolint:gosec // at most redstonePinMax + 1 panels
-	key := debugKey{tag: base, x: int32(pos[0]), y: int32(pos[1]), z: int32(pos[2])} //nolint:gosec // block coordinates fit int32
-	text := ""
-	if s := v.shown[key]; s != nil && s.shape.text == string(v.text) {
-		text = s.shape.text
-	} else {
-		text = string(v.text)
-	}
-	at := panelAt(pos, v.at, lines)
-	v.things = v.add(key, debugShape{kind: protocol.PrimitiveShapeText, at: at, colour: hitboxColour, text: text, scale: redstonePanelScale}, v.at, v.things)
+	base := redstoneTagPanel + uint8(n)*redstoneTagsPerPanel //nolint:gosec // at most redstonePinMax + 1 panels
+	// The panel's text goes into the block's merged label (debuglabels.go).
+	v.m.labels.set(debugBlockLabel(pos), debugSecLinks, v.text, lines, redstonePanelScale, mgl32.Vec3{}, v.m.tick)
 	v.segs = 0
 	v.linkShapes(pos, v.ins, base, false)
 	v.linkShapes(pos, v.outs, base, true)
 }
 
-// panelAt is where the panel of lines lines on the part at pos goes for a player whose eyes
-// are at eyes. Within redstonePanelNear blocks (level distance) it is beside the block, on
-// the player's side, at eye height, so a close player sees its header even next to a tall
-// block; further away it is above the block. The client centres the text on its location:
-// above the block it is raised by half its height, so the bottom line stays
+// panelAt is where a panel of lines lines at text size scale on the block at pos goes for a
+// player whose eyes are at eyes. Within redstonePanelNear blocks (level distance) it is
+// beside the block, on the player's side, at eye height, so a close player sees its header
+// even next to a tall block; further away it is above the block. The client centres the text
+// on its location: above the block it is raised by half its height, so the bottom line stays
 // redstonePanelAbove over the block and the header is on top.
-func panelAt(pos cube.Pos, eyes mgl32.Vec3, lines int) mgl32.Vec3 {
+func panelAt(pos cube.Pos, eyes mgl32.Vec3, lines int, scale float32) mgl32.Vec3 {
 	centre := blockCentre(pos)
 	d := mgl32.Vec2{eyes[0] - centre[0], eyes[2] - centre[2]}
 	if l := d.Len(); l <= redstonePanelNear && l > 0 {
 		d = d.Mul(redstonePanelBeside / l)
 		return mgl32.Vec3{centre[0] + d[0], eyes[1], centre[2] + d[1]}
 	}
-	return mgl32.Vec3{centre[0], float32(pos[1]) + 1 + redstonePanelAbove + float32(lines)*pathTextLine*redstonePanelScale/2, centre[2]}
+	return mgl32.Vec3{centre[0], float32(pos[1]) + 1 + redstonePanelAbove + float32(lines)*pathTextLine*scale/2, centre[2]}
 }
 
 // linkEnd is where a path and its box meet the part at pos: the block's centre, but for a low

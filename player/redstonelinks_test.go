@@ -63,11 +63,11 @@ func TestLinkHasPath(t *testing.T) {
 // and above it for a far one.
 func TestPanelAt(t *testing.T) {
 	pos := cube.Pos{0, 64, 0}
-	near := panelAt(pos, mgl32.Vec3{2.5, 65.62, 0.5}, 4)
+	near := panelAt(pos, mgl32.Vec3{2.5, 65.62, 0.5}, 4, redstonePanelScale)
 	if want := (mgl32.Vec3{0.5 + redstonePanelBeside, 65.62, 0.5}); !near.ApproxEqual(want) {
 		t.Errorf("near panel at %v, want %v", near, want)
 	}
-	far := panelAt(pos, mgl32.Vec3{6.5, 65.62, 0.5}, 4)
+	far := panelAt(pos, mgl32.Vec3{6.5, 65.62, 0.5}, 4, redstonePanelScale)
 	if far[0] != 0.5 || far[2] != 0.5 || far[1] <= 65 {
 		t.Errorf("far panel at %v, want above the block", far)
 	}

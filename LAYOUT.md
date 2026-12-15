@@ -176,22 +176,32 @@ Folders:
   what changed and removes what left range; things go nearest first under a
   per-player cap of 1500 live shapes and 250 sent a tick (the rest wait a
   tick); a region or dimension change clears everything. Non-entity views
-  list keyed shapes each refresh in a shape set (`debugshapes.go`). Views:
+  list keyed shapes each refresh in a shape set (`debugshapes.go`). Text that
+  views put on the same entity or block is one merged label
+  (`debuglabels.go`, IDs from 12<<40): each view sets its section (above a
+  mob: mob info, then goals; on a block: block info, redstone links, mob
+  info's block entity panel, redstone "in N t", redstone ticks lock/order/
+  "in N t"), a grey separator parts views, repeated text shows once; sections
+  a view's refresh did not set again, or of a view turned off, go; the label
+  is sent after the refreshes, nearest first under the same caps, only when
+  its text, size (largest section's) or place changes (above the head; a
+  block's panel spot when it has a panel, else just above the block), and
+  removed when empty. Views:
   `hitboxes` (`hitboxes.go`, 16/64 blocks: server box white, eye height
   red, 2-block blue look line; every tick); `paths` (`pathview.go`, 16/64
   blocks: path lines from the feet, end box, line to the move target; every
-  tick, a mob walking its same path resends only its text, first line and
-  wanted line; `pathgoals.go`: running goals by priority in green with a
+  tick, a mob walking its same path resends only its first line and wanted
+  line; its goal text is the mob's merged label's goals section; `pathgoals.go`: running goals by priority in green with a
   line of their definition's scalar parameters, then the last 4 stopped
   goals in gold with their age in 0.5 s steps for 10 s, at most 8 lines,
-  bright § colour codes, text raised by half its height); `mobinfo`
+  bright § colour codes); `mobinfo`
   (`mobinfo.go`, 16/32 blocks, every 4 ticks: the entity whose server box
   the player's look meets first, in front of the first block whose real
   collision boxes it meets (`lookray.go`: `blockRay` walks every block a
   ray crosses, `Host.lookBlock` stops at collision boxes, else at the
   registry's selection boxes (placed by their `SelectionRule`), else at a block with neither that has a block
-  entity, `Player.lookAt` adds the entities before it), gets a text panel over its head, text
-  scale 0.6, raised as the goal text is, at most 12 lines under its
+  entity, `Player.lookAt` adds the entities before it), gets a text panel over its head (the first
+  section of its merged label, `debuglabels.go`), text scale 0.6, at most 12 lines under its
   header and a "+N more"; one tab at a time, `Player.SetMobInfoTab`/
   `MobInfoTab`, `MobInfoTabs`: general (health, position and dimension,
   velocity in blocks a tick, yaw/pitch/head yaw, ground, water, lava,
@@ -213,7 +223,8 @@ Folders:
   height, corners; box and eye height line drawn as in `hitboxes.go`);
   entities that are not mobs show only general and boxes, players also
   attributes; when the look meets a block with a block entity first it
-  gets the panel: an item frame's item and count, rotation step 0-7, drop
+  gets the panel (a section of the block's merged label, at the panel
+  spot): an item frame's item and count, rotation step 0-7, drop
   chance, glow and facing, any other block's name, position and block
   entity ID (read from its save once per block); the panel's
   text is made a string only when it changed); `chunks`
@@ -234,12 +245,13 @@ Folders:
   comparators, fixed to read upright facing north (never turns), with its
   circuit strength (`Signal`; red 0, gold 1-7, yellow 8-14, green 15) and a
   short detail (repeater delay, comparator cmp/sub, piston ret/mov/ext); an
-  aqua outline and a facing "in N t" on blocks with a block tick waiting
-  (`Region.EachTickIn`); a magenta outline on blocks a piston is moving;
+  aqua outline and a facing "in N t" (merged label section) on blocks with
+  a block tick waiting (`Region.EachTickIn`); a magenta outline on blocks a piston is moving;
   reads only the box in range with `Region.FindBlocksIn`, which skips
   sub-chunks by palette; `redstonelinks.go`: the part looked at within 8
   blocks (the first non-air block along `blockRay`) and up to 8 pinned
-  parts within range each get a small panel (text scale 0.6, bottom half a
+  parts within range each get a small panel (a section of the block's
+  merged label after block info; text scale 0.6, bottom half a
   block over the block, or within 3 blocks of the player beside the block
   on the player's side at eye height, `panelAt`; header name/position/power first, "§d[pinned]" on
   pins) listing "Powered by" and "Powers" from the circuit graph
@@ -296,11 +308,12 @@ Folders:
   tried) for 3 s per refusal, the newest 20; `Player.SpawnStats` (spawns
   per pool over the last minute, mobs in the 9x9 chunks around the player
   against the dimension's caps, top refusal reasons); `redstoneticks`
-  (`redstoneticks.go`, 8/24 blocks, every tick): above each circuit part
+  (`redstoneticks.go`, 8/24 blocks, every tick; its text is sections of
+  the block's merged label): above each circuit part
   that changed in the region's last circuit evaluation its place in the
   order the evaluation changed the parts and its new strength ("3 =15"),
   gold for the producer phase, green for the phase of everything else,
-  light purple (a line higher, "lock") for a repeater's lock change; from
+  light purple (a line above, "lock") for a repeater's lock change; from
   `circuit.Ticker.Changes` through `CircuitHooks.Changes`
   (`circuit/record.go`: the redstone library's `System.Record`, at most 512
   changes an evaluation, on only while asked in the last 40 region ticks,
@@ -314,8 +327,8 @@ Folders:
   block tick waiting get the aqua outline and "in N t" (`EachTickIn`);
   `blockinfo` (`blockinfo.go`, 8/32 blocks of reach, every 4 ticks): the
   block looked at (`lookBlock`, else the first block along the look that
-  is not air, so liquids count) gets a white outline and a panel placed
-  by `panelAt`: name and position, every state and value by name (12 a
+  is not air, so liquids count) gets a white outline and a panel (the
+  first section of the block's merged label, placed by `panelAt`): name and position, every state and value by name (12 a
   layer, +N more), the second layer's block and states when it is not air
   (waterlogging), sky and block light in the block and in the one above,
   each waiting block tick with its ticks left (both queues, 4 at most; a

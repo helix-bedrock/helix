@@ -26,6 +26,8 @@ import (
 //     debugSendPerTick are sent a tick. Things are taken nearest first: those past the live
 //     cap are not shown, and changes past the send cap wait for the next tick (the view then
 //     refreshes again on the next tick, whatever its interval).
+//   - text two views put on the same entity or block is one merged label (debuglabels.go),
+//     sent after the views' refreshes under the same limits.
 
 const (
 	// debugMaxLive is how many debug shapes, over all views, a player's client has at most.
@@ -143,6 +145,8 @@ type debugSlot struct {
 	radius float32
 	// due is the manager tick of the view's next refresh.
 	due uint64
+	// index is the slot's place in DebugViews' order, as debugLabels counts sections by.
+	index int
 }
 
 // debugViews is a player's debug view manager, made the first time a view is turned on.
@@ -179,6 +183,8 @@ type debugViews struct {
 	redstoneTicks redstoneTicksView
 	blockInfo     blockInfoView
 	regions       regionView
+	// labels are the merged text labels the views put on entities and blocks.
+	labels debugLabels
 	// near, things and shapes are reused each tick.
 	near   []*world.Entity
 	things []debugThing
@@ -200,9 +206,10 @@ func (p *Player) debugManager() *debugViews {
 		m.redstoneTicks.base = 9 << debugShapeShift
 		m.blockInfo.base = 10 << debugShapeShift
 		m.regions.base = 11 << debugShapeShift
+		m.labels.base = debugLabelSlot << debugShapeShift
 		views := [debugViewCount]debugView{&m.hitboxes, &m.paths, &m.mobInfo, &m.chunks, &m.redstone, &m.chunkInfo, &m.light, &m.spawns, &m.redstoneTicks, &m.blockInfo, &m.regions}
 		for i, info := range DebugViews() {
-			m.slots[i] = debugSlot{view: views[i], info: info}
+			m.slots[i] = debugSlot{view: views[i], info: info, index: i}
 		}
 		p.debug = m
 	}
@@ -280,7 +287,8 @@ func (p *Player) DebugViewRange(name string) float32 {
 	return 0
 }
 
-// stop turns the view off and sends the removal of its shapes.
+// stop turns the view off and sends the removal of its shapes; the labels it had text in are
+// redrawn with the other views' text, or taken away.
 func (m *debugViews) stop(p *Player, s *debugSlot) {
 	if s.radius == 0 {
 		return
@@ -288,6 +296,15 @@ func (m *debugViews) stop(p *Player, s *debugSlot) {
 	s.radius = 0
 	m.on--
 	shapes := s.view.clear(m.shapes[:0])
+	m.labels.drop(s.index)
+	var eyes mgl32.Vec3
+	if p.entity != nil {
+		eyes = p.entity.Position()
+	}
+	// The labels left are redrawn at once, with a tick's worth of sends of their own: the
+	// player expects the view's text to go when it turns off; the rest wait for the next tick.
+	sends := debugSendPerTick
+	shapes = m.labels.flush(shapes, eyes, &sends, debugMaxLive-m.viewsLive())
 	m.flush(p, shapes)
 	if m.on == 0 {
 		m.region = nil
@@ -319,6 +336,7 @@ func (p *Player) debugTick() {
 			shapes = m.slots[i].view.clear(shapes)
 			m.slots[i].due = 0
 		}
+		shapes = m.labels.clear(shapes)
 		m.region = r
 	}
 	if r == nil {
@@ -342,11 +360,13 @@ func (p *Player) debugTick() {
 		}
 		var cut bool
 		shapes, cut = m.refresh(s, r, at, shapes)
+		m.labels.sweep(s.index, m.tick)
 		s.due = m.tick + max(s.info.Interval, 1)
 		if cut {
 			s.due = m.tick + 1
 		}
 	}
+	shapes = m.labels.flush(shapes, at, &m.sendLeft, debugMaxLive-m.viewsLive())
 	m.flush(p, shapes)
 }
 
@@ -383,8 +403,13 @@ func (m *debugViews) refresh(s *debugSlot, r *world.Region, at mgl32.Vec3, shape
 	return v.sweep(m.tick, shapes), cut
 }
 
-// liveTotal is how many debug shapes the client has over all views.
+// liveTotal is how many debug shapes the client has over all views and labels.
 func (m *debugViews) liveTotal() int {
+	return m.viewsLive() + m.labels.live()
+}
+
+// viewsLive is how many debug shapes the client has of the views' own, labels left out.
+func (m *debugViews) viewsLive() int {
 	n := 0
 	for i := range m.slots {
 		n += m.slots[i].view.live()

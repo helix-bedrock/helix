@@ -21,7 +21,8 @@ import (
 // the strength of its circuit part (coloured red at 0, gold 1-7, yellow 8-14, green at 15)
 // and, for some blocks, a short detail: a repeater's delay, a comparator's mode, a piston's
 // arm. A block with a block tick waiting gets an aqua outline and a facing "in N t" label
-// above it (the ticks left); a block a piston is
+// above it (the ticks left, a section of the block's merged label, debuglabels.go, so it
+// shares one label with the other views' text on that block); a block a piston is
 // moving gets a magenta outline where it is now. Only the box of blocks within range is
 // read, and sub-chunks holding no such block are skipped by their palette.
 
@@ -45,10 +46,8 @@ const (
 
 // Shape tags of the redstone view (debugKey.tag).
 const (
-	// redstoneTagLabel is a block's label.
-	redstoneTagLabel uint8 = iota + 1
 	// redstoneTagTick is a waiting tick's outline.
-	redstoneTagTick
+	redstoneTagTick uint8 = iota + 1
 	// redstoneTagMoving is a moving block's outline.
 	redstoneTagMoving
 	// redstoneTagFlat is a block's flat power label.
@@ -249,18 +248,10 @@ func (v *redstoneView) detail(b []byte, pos cube.Pos, block uint32) []byte {
 	return b
 }
 
-// label wants the text in v.text, of lines lines, just above the block at pos. The text is
-// made a string only when it changed.
+// label sets the text in v.text, of lines lines, as the redstone view's section of the block
+// at pos's merged label (debuglabels.go), drawn just above the block.
 func (v *redstoneView) label(pos cube.Pos, lines int) {
-	key := debugKey{tag: redstoneTagLabel, x: int32(pos[0]), y: int32(pos[1]), z: int32(pos[2])} //nolint:gosec // block coordinates fit int32
-	text := ""
-	if s := v.shown[key]; s != nil && s.shape.text == string(v.text) {
-		text = s.shape.text
-	} else {
-		text = string(v.text)
-	}
-	at := mgl32.Vec3{float32(pos[0]) + 0.5, float32(pos[1]) + 1 + redstoneLabelAbove + float32(lines)*pathTextLine/2, float32(pos[2]) + 0.5}
-	v.things = v.add(key, debugShape{kind: protocol.PrimitiveShapeText, at: at, colour: hitboxColour, text: text}, v.at, v.things)
+	v.m.labels.set(debugBlockLabel(pos), debugSecRedstone, v.text, lines, 0, mgl32.Vec3{}, v.m.tick)
 }
 
 // outline wants the aqua outline of a block with a tick waiting.

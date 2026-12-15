@@ -15,7 +15,8 @@ import (
 
 // Block info view (the "blockinfo" debug view, debugview.go, on a debug shape set): the block
 // the player looks at within the view's range gets a white outline and a panel beside it
-// (placed as the redstone links panel is, panelAt) with what the server holds for it: its
+// (the first section of the block's merged label, debuglabels.go, placed by panelAt, so the
+// redstone links panel and other text on the block join it) with what the server holds: its
 // name and position, every state with its value, the block on the second layer (the water of
 // a waterlogged block) with its states, the sky and block light in the block and in the one
 // above, each block tick waiting there with the ticks left, and a summary of its block
@@ -50,10 +51,9 @@ const (
 
 // Shape tags of the block info view (debugKey.tag).
 const (
-	// blockInfoTagPanel is the panel.
-	blockInfoTagPanel uint8 = iota + 1
-	// blockInfoTagOutline is the looked-at block's outline.
-	blockInfoTagOutline
+	// blockInfoTagOutline is the looked-at block's outline. The panel is a section of the
+	// block's merged label (debuglabels.go), not a shape of its own.
+	blockInfoTagOutline uint8 = iota + 1
 )
 
 // blockInfoTick is one block tick waiting on the looked-at block.
@@ -182,14 +182,8 @@ func (v *blockInfoView) gather(m *debugViews, r *world.Region, at mgl32.Vec3, ra
 	}
 	b, lines = append(b, v.entity...), lines+v.entityLines
 	v.text = b
-	key := debugKey{tag: blockInfoTagPanel}
-	text := ""
-	if s := v.shown[key]; s != nil && s.shape.text == string(b) {
-		text = s.shape.text
-	} else {
-		text = string(b)
-	}
-	dst = v.add(key, debugShape{kind: protocol.PrimitiveShapeText, at: panelAt(pos, at, lines), colour: hitboxColour, text: text, scale: redstonePanelScale}, at, dst)
+	// The panel is the first section of the block's merged label (debuglabels.go).
+	m.labels.set(debugBlockLabel(pos), debugSecBlockInfo, b, lines, redstonePanelScale, mgl32.Vec3{}, m.tick)
 	return v.add(debugKey{tag: blockInfoTagOutline}, debugShape{kind: protocol.PrimitiveShapeBox, at: blockCentre(pos), size: mgl32.Vec3{redstoneOutline, redstoneOutline, redstoneOutline}, colour: hitboxColour}, at, dst)
 }
 

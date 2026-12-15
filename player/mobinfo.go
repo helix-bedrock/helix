@@ -19,8 +19,9 @@ import (
 )
 
 // Mob info view (the "mobinfo" debug view, debugview.go, on a debug shape set): the mob or
-// entity the player looks at within range gets a text panel just above its head, raised by
-// half its height as the goal text is (pathgoals.go) so it never sits inside the mob. The look
+// entity the player looks at within range gets a text panel just above its head, the first
+// section of the entity's merged label (debuglabels.go; the goal text of the paths view goes
+// under it in the same label), raised by half its height so it never sits inside the mob. The look
 // (lookAt, lookray.go) stops at the first block whose real collision boxes it meets, so a mob
 // behind a wall is not picked but one seen over a slab or fence is. The
 // panel shows one tab of the entity's live server state, the same values its logic uses:
@@ -65,10 +66,9 @@ const (
 
 // Shape tags of the mob info view (debugKey.tag).
 const (
-	// mobInfoTagPanel is the text panel.
-	mobInfoTagPanel uint8 = iota + 1
-	// mobInfoTagBox is the boxes tab's box.
-	mobInfoTagBox
+	// mobInfoTagBox is the boxes tab's box. The text panel is a section of the entity's or
+	// block's merged label (debuglabels.go), not a shape of its own.
+	mobInfoTagBox uint8 = iota + 1
 	// mobInfoTagEye is the boxes tab's eye height line.
 	mobInfoTagEye
 	// mobInfoTagTarget is the links tab's line to the target.
@@ -299,6 +299,8 @@ type mobInfoView struct {
 	beBlock uint32
 	// things is the gather's list being filled.
 	things []debugThing
+	// m is the view's manager, set by gather, whose labels take the panel's text.
+	m *debugViews
 	// titles caches clean names ("Iron Helmet") by identifier ("minecraft:iron_helmet").
 	titles map[string]string
 }
@@ -309,6 +311,7 @@ type mobInfoView struct {
 // (blockPanel) whatever the tab.
 func (v *mobInfoView) gather(m *debugViews, r *world.Region, at mgl32.Vec3, radius float32, dst []debugThing) []debugThing {
 	v.reset()
+	v.m = m
 	var hit lookHit
 	hit, v.near = m.p.lookAt(r, radius, v.near)
 	if hit.isBlock {
@@ -361,7 +364,7 @@ func (v *mobInfoView) gather(m *debugViews, r *world.Region, at mgl32.Vec3, radi
 		v.inventory(o)
 	}
 	v.text.finish()
-	v.panel(centre, hi[1])
+	v.panel(debugEntityLabel(e), debugSecMobInfo, mgl32.Vec3{centre[0], hi[1], centre[2]})
 	dst, v.things, v.r = v.things, nil, nil
 	clear(v.all)
 	v.all = v.all[:0]
@@ -391,19 +394,11 @@ func rayBoxDistance(from, dir, lo, hi mgl32.Vec3, reach float32) (float32, bool)
 	return near, true
 }
 
-// panel wants the text panel over the entity whose box's top is top: raised by half its
-// height, as the goal text is, so its bottom line stays pathTextAbove over the head.
-func (v *mobInfoView) panel(centre mgl32.Vec3, top float32) {
-	key := debugKey{tag: mobInfoTagPanel}
-	text := ""
-	if s := v.shown[key]; s != nil && s.shape.text == string(v.text.b) {
-		// The same text as sent: no new string.
-		text = s.shape.text
-	} else {
-		text = string(v.text.b)
-	}
-	at := mgl32.Vec3{centre[0], top + pathTextAbove + float32(v.text.lines)*pathTextLine*mobInfoScale/2, centre[2]}
-	v.things = v.add(key, debugShape{kind: protocol.PrimitiveShapeText, at: at, colour: hitboxColour, text: text, scale: mobInfoScale}, v.at, v.things)
+// panel sets the panel's text as section sec of the merged label on key (debuglabels.go):
+// over an entity, whose box's top middle is base, the label's bottom line stays
+// pathTextAbove over the head, with the goal text under the panel.
+func (v *mobInfoView) panel(key debugLabelKey, sec debugSection, base mgl32.Vec3) {
+	v.m.labels.set(key, sec, v.text.b, v.text.lines, mobInfoScale, base, v.m.tick)
 }
 
 // title is the clean name of an identifier, "Iron Helmet" for "minecraft:iron_helmet",
@@ -1028,8 +1023,7 @@ func (v *mobInfoView) blockGather(s *Host, r *world.Region, at mgl32.Vec3, hit l
 		t.b = append(t.b, v.blockEntityID(be, hit)...)
 	}
 	t.finish()
-	centre := mgl32.Vec3{float32(hit.pos[0]) + 0.5, float32(hit.pos[1]) + 0.5, float32(hit.pos[2]) + 0.5}
-	v.panel(centre, float32(hit.pos[1]+1))
+	v.panel(debugBlockLabel(hit.pos), debugSecMobInfoBlock, mgl32.Vec3{})
 	dst, v.things = v.things, nil
 	return dst
 }
