@@ -75,6 +75,9 @@ const (
 	// kindHead is a mob head or skull: a consumer that takes a torch's half pulse, whose
 	// strength a dragon or piglin head's block entity reads to move its mouth.
 	kindHead
+	// kindBulb is a copper bulb of any oxidation, waxed or not: power changes queue a tick
+	// one game tick later, which sets powered_bit and flips lit on a rising edge.
+	kindBulb
 )
 
 // kindOf returns the class of the block called name.
@@ -152,6 +155,8 @@ func kindOf(name string) kind {
 		return kindShelf
 	case isRodName(name):
 		return kindRod
+	case strings.HasSuffix(name, "copper_bulb"):
+		return kindBulb
 	case name == blockname.Lectern:
 		return kindLectern
 	}
@@ -672,6 +677,8 @@ func (t *Ticker) QueuedTick(r *world.Region, pos cube.Pos, block uint32) {
 		if !t.attach.DiodeSurvives(r, pos) {
 			t.fall(r, pos, block)
 		}
+	case kindBulb:
+		t.bulbTick(t.circuitOf(r), pos, block)
 	case kindLamp:
 		c := t.circuitOf(r)
 		if t.blocks.Name(block) == blockname.LitRedstoneLamp && c.sys.Strength(toPos(pos)) == 0 {
@@ -909,7 +916,12 @@ func (t *Ticker) setup(c *regionCircuit, pos cube.Pos, block uint32, load bool) 
 		// read by the head's block entity each tick; the block itself never changes.
 		if comp := c.sys.Create(p, redstone.KindConsumer, redstone.Down); comp != nil {
 			comp.SetHalfPulse(true)
-			comp.SetAllowUp(true)
+		}
+	case kindBulb:
+		// As BDS's copper bulb: a consumer facing down that passes no power on from its
+		// side input and takes none from a capacitor's own side.
+		if comp := c.sys.Create(p, redstone.KindConsumer, redstone.Down); comp != nil {
+			comp.SetFromCapacitor(false)
 		}
 	case kindRod:
 		t.rodComponent(c, p, states)
@@ -1000,6 +1012,11 @@ func (c *regionCircuit) PowerChanged(p redstone.Pos, strength, previous int16, f
 	case kindNote:
 		if !first {
 			t.notePower(c.r, pos, on)
+		}
+	case kindBulb:
+		// BDS changes nothing yet: a tick one game tick later reads the power again.
+		if on != bitState(t.blocks.States(block), statename.PoweredBit) {
+			c.r.ScheduleTick(pos, block, bulbDelay, 0)
 		}
 	case kindTNT:
 		if on && t.powerTNT != nil {

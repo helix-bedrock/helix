@@ -111,7 +111,8 @@ The full notes for each part (API names, what is assumed, what differs from BDS)
 
 ## Redstone
 
-- ✅ Wire, repeaters, torches, lamps, copper bulbs, comparators
+- ✅ Wire, repeaters, torches, lamps, comparators
+- 🧪 Copper bulbs, every oxidation and waxed: toggle on power a game tick later, sounds, light by oxidation, comparator 15 when lit (BDS 1.26.70)
 - ✅ Pistons and sticky pistons
 - ✅ Observers, pressure plates, note blocks, daylight sensors, target blocks
 - ✅ Tripwire, bells, trapped chests
