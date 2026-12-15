@@ -327,7 +327,22 @@ Folders:
   stacks, M items", other lists as "[N]": nothing inside a compound or a
   list is ever sent, so a container's contents never reach the client
   (Helix's own rule). Name, states and layers are put into text only when
-  the block looked at changes.
+  the block looked at changes; `regions` (`regionview.go`, 4/8 chunks,
+  every 20 ticks and on entering another chunk): gold walls 32 blocks
+  tall wherever a chunk of the player's region meets one that is not
+  (`regionCache`), and a panel over the player's chunk, 5 blocks north of
+  its middle: region ID, chunks, players (viewers) and entities
+  (`Region.Size`), server TPS (`Host.meanTPS`, the mean of every region as
+  `Server.TPS`) and region TPS, the region's last and mean tick time in
+  ms, a row per part of the tick with last and mean (players; block
+  ticks, liquids; mobs, entities; redstone; light; chunk send; network
+  send = movement and flush; save; other), and the mean and P95 of every
+  region's ticks (`TickTimes`). The parts come from `Region.PhaseTimes`
+  (`world/phases.go`): the tick is timed by part already, and a region
+  keeps the last 100 ticks' parts (`phaseRecord`, sums kept as it goes,
+  no allocations) only while asked in its last 100 ticks, one nil check
+  a tick otherwise; liquids run as scheduled block ticks and are not
+  timed apart.
   Flat text (`flattext.go`): text shapes with their own
   rotation (degrees), no background, front only; lists stay facing text.
   The server program always registers (operators only, `registerToolCommands`) /debug <view> [radius|off], /debug off, /debug list,

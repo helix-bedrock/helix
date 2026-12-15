@@ -218,7 +218,7 @@ func (v *chunkView) gather(m *debugViews, r *world.Region, at mgl32.Vec3, radius
 				dst = v.add(debugKey{tag: chunkTagRegionX, x: x, z: z}, debugShape{kind: protocol.PrimitiveShapeBox, at: mgl32.Vec3{float32(x+1) * 16, y0 + 8, float32(z)*16 + 8}, size: mgl32.Vec3{0, 16, 16}, colour: chunkRegionColour}, at, dst)
 			}
 			if j < n && v.regions.at(x, z+1) != id {
-				dst = v.add(debugKey{tag: chunkTagRegionZ, x: x, z: z}, debugShape{kind: protocol.PrimitiveShapeBox, at: mgl32.Vec3{float32(x)*16 + 8, y0 + 8, float32(z+1) * 16}, size: mgl32.Vec3{16, 0, 0}, colour: chunkRegionColour}, at, dst)
+				dst = v.add(debugKey{tag: chunkTagRegionZ, x: x, z: z}, debugShape{kind: protocol.PrimitiveShapeBox, at: mgl32.Vec3{float32(x)*16 + 8, y0 + 8, float32(z+1) * 16}, size: mgl32.Vec3{16, 16, 0}, colour: chunkRegionColour}, at, dst)
 			}
 		}
 	}

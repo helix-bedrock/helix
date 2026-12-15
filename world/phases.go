@@ -138,3 +138,91 @@ func (t *tickPhases) String() string {
 	}
 	return b.String()
 }
+
+const (
+	// phaseWindow is how many of a region's last ticks PhaseTimes' means cover.
+	phaseWindow = 100
+	// phaseWatchTicks is how many region ticks a region keeps its phase record after
+	// PhaseTimes was last asked.
+	phaseWatchTicks = 100
+)
+
+// PhaseTimes are how long the parts of a region's ticks took: its last whole tick, and the
+// mean over its last ticks. The parts are indexed by the Phase constants.
+type PhaseTimes struct {
+	// Last is each part of the last whole tick and LastTotal that tick's length.
+	Last      [PhaseCount]time.Duration
+	LastTotal time.Duration
+	// Mean is each part's mean over the last Ticks ticks and MeanTotal the mean tick
+	// length; Ticks is at most 100 and 0 right after the record was turned on.
+	Mean      [PhaseCount]time.Duration
+	MeanTotal time.Duration
+	Ticks     int
+}
+
+// phaseRecord is a region's record of its last ticks' parts, kept only while PhaseTimes is
+// asked for.
+type phaseRecord struct {
+	// until is the region tick count (Region.ticks) after which the record is dropped.
+	until uint64
+	// ring holds the parts of the last n ticks, the next one going to ring[next]; sum is
+	// their total per part.
+	ring    [phaseWindow][PhaseCount]time.Duration
+	sum     [PhaseCount]time.Duration
+	n, next int
+	// last is the parts of the newest tick in ring.
+	last [PhaseCount]time.Duration
+}
+
+// add records the parts of one tick.
+func (p *phaseRecord) add(took *[PhaseCount]time.Duration) {
+	old := &p.ring[p.next]
+	for i, d := range took {
+		p.sum[i] += d - old[i]
+	}
+	*old, p.last = *took, *took
+	p.next = (p.next + 1) % phaseWindow
+	p.n = min(p.n+1, phaseWindow)
+}
+
+// times sums the record up.
+func (p *phaseRecord) times() PhaseTimes {
+	t := PhaseTimes{Last: p.last, Ticks: p.n}
+	for i, d := range p.last {
+		t.LastTotal += d
+		if p.n > 0 {
+			t.Mean[i] = p.sum[i] / time.Duration(p.n)
+			t.MeanTotal += t.Mean[i]
+		}
+	}
+	return t
+}
+
+// PhaseTimes returns how long the parts of the region's last whole tick took and their means
+// over its last ticks (up to 100). The region records them only while this is asked: the
+// first call starts the record (and returns zeros), and it is dropped once nobody asked for
+// 100 ticks, so a region nobody watches pays one nil check a tick. A region made by a merge
+// or split starts its record anew. Runs: owner.
+func (r *Region) PhaseTimes() PhaseTimes {
+	if r.phaseRec == nil {
+		r.phaseRec = &phaseRecord{}
+	}
+	r.phaseRec.until = r.ticks + phaseWatchTicks
+	return r.phaseRec.times()
+}
+
+// recordPhases adds the tick that just ended to the phase record, or drops a record nobody
+// asked for lately. Runs: owner, at the end of a tick, with a record on.
+func (r *Region) recordPhases() {
+	if r.ticks > r.phaseRec.until {
+		r.phaseRec = nil
+		return
+	}
+	r.phaseRec.add(&r.phases.took)
+}
+
+// Size is how many chunks the region holds loaded, how many viewers (players) it serves and
+// how many entities, players among them, are in it. Runs: owner.
+func (r *Region) Size() (chunks, viewers, entities int) {
+	return len(r.chunks), len(r.viewers), len(r.entities)
+}

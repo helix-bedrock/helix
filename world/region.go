@@ -111,6 +111,9 @@ type Region struct {
 	meter TickMeter
 	// phases is how long each part of the last tick took, for the over-budget warning.
 	phases tickPhases
+	// phaseRec is the record of the last ticks' parts, nil unless PhaseTimes was asked
+	// lately (phases.go).
+	phaseRec *phaseRecord
 	// late is drain's scratch list of the work it leaves for the next tick.
 	late []entry
 
@@ -473,6 +476,9 @@ func (r *Region) tick() {
 	r.flushLight()
 	r.handOff()
 	t.mark(PhaseHandOff)
+	if r.phaseRec != nil {
+		r.recordPhases()
+	}
 }
 
 // drain runs the work queued for this tick. It reuses its buffers.
