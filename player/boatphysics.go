@@ -109,12 +109,21 @@ func (b *Boat) plan(r *world.Region, e *world.Entity) thought {
 	m.timer += float64((float32(math.Sqrt(float64(m.vel[0]*m.vel[0]+m.vel[2]*m.vel[2])))*boatTimerSpeed + 1) * b.bigWave() * boatTimerStep)
 	at := world.BlockAt(pos)
 	floats, resurface := b.s.boatFloat(r, at, pos[1])
+	buoyant, waving := b.groups.buoyant()
+	if !buoyant {
+		// Sunk: no buoyant component, so nothing floats it. Its gravity is kept as the
+		// buoyant one's; what BDS pulls a boat without it down by is not read.
+		floats, resurface = false, false
+	}
 	m.vel[1] = (m.vel[1] - boatGravity) * boatGravityDrag
 	if floats || resurface {
 		sub, waves := float32(1), float32(0)
 		if floats {
 			sub = min(max((boatBuoyancy-(pos[1]-float32(math.Floor(float64(pos[1])))))*boatFloatScale+boatFloatLift, 0), 1)
-			waves = float32(math.Sin(m.timer)+1) * boatWaveHeight
+			if waving {
+				// movement_type waves; a column group's none floats it flat.
+				waves = float32(math.Sin(m.timer)+1) * boatWaveHeight
+			}
 		}
 		if sub != 0 {
 			m.vel[1] = min((sub-waves-boatFloatLift)*boatFloatRate, m.vel[1]*boatFloatKeep+boatFloatSpeed)

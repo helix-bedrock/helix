@@ -121,6 +121,8 @@ type Boat struct {
 	integrity          int32
 	// motion is its own movement while no one steers it (boatphysics.go).
 	motion boatMotion
+	// groups are its component groups the bubble columns change (boatbubble.go).
+	groups boatGroups
 	// near is scratch space for the players that push it.
 	near []*world.Entity
 	// lastEyes is the position the driver's client last sent; traceTicks counts down the
@@ -228,7 +230,12 @@ func (b *Boat) spawnPackets(e *world.Entity) []packet.Packet {
 		protocol.EntityDataKeyWidth:   float32(boatWidth), protocol.EntityDataKeyHeight: float32(boatHeight),
 		protocol.EntityDataKeyScale:               float32(1),
 		protocol.EntityDataKeyStructuralIntegrity: b.integrity,
-		protocol.EntityDataKeyBuoyancyData:        boatBuoyancyData,
+	}
+	if data, ok := b.buoyancyData(); ok {
+		meta[protocol.EntityDataKeyBuoyancyData] = data
+	}
+	if f := b.flagsTwo(); f != 0 {
+		meta[protocol.EntityDataKeyFlagsTwo] = f
 	}
 	if b.chest != nil {
 		meta[protocol.EntityDataKeyContainerType] = b.chest.machine.window
@@ -289,6 +296,10 @@ func (b *Boat) tick(e *world.Entity) {
 		// input) starts from where the boat was then: applied once they get out, it would
 		// put the boat back there.
 		b.next = thought{}
+	}
+	b.bubbleColumns(r, e)
+	if b.gone {
+		return
 	}
 	changed := false
 	if b.hurtTime > 0 {
@@ -449,7 +460,8 @@ func (b *Boat) use(p *Player) {
 		p.openBoat(b)
 		return
 	}
-	if seatsHeld(b) {
+	// Sunk in a down column, it has no rideable until it leaves the column.
+	if b.groups.noRide || seatsHeld(b) {
 		return
 	}
 	mount(b, p)
