@@ -247,6 +247,8 @@ type Host struct {
 	mobScratch sync.Pool
 	// maps is every loaded map; mapPalette what blocks and biomes draw on them.
 	maps *mapStore
+	// trackers are the lodestone tracking records compasses point by.
+	trackers *trackDB
 	// structures are the saved structures structure blocks and /structure share.
 	structures *structureStore
 	mapPalette *mapPalette
@@ -311,6 +313,7 @@ func NewHost(conf HostConfig, setup *Setup) (*Host, error) {
 		return nil, err
 	}
 	h.maps = newMapStore(conf.WorldStore)
+	h.trackers = newTrackDB(conf.WorldStore)
 	h.structures = newStructureStore(conf.WorldStore)
 	if conf.Items != nil {
 		h.startHeldWriter(conf.Items)

@@ -357,6 +357,9 @@ func (e chestEntities) New(block uint32) world.BlockEntity {
 	case blockuse.Bed:
 		return newBedEntity()
 	}
+	if name == blockname.Lodestone {
+		return &lodestoneEntity{s: e.s, handle: trackInvalid}
+	}
 	if kind, ok := skullTypes[name]; ok {
 		return &skullEntity{s: e.s, skullType: kind}
 	}
@@ -395,6 +398,8 @@ func (e chestEntities) Load(pos cube.Pos, saved map[string]any) (world.BlockEnti
 		return e.s.loadJukebox(saved), true
 	case nbtkey.BlockEntityBed:
 		return loadBed(saved), true
+	case blockEntityLodestone:
+		return e.s.loadLodestone(saved), true
 	case nbtkey.BlockEntitySkull:
 		return e.s.loadSkull(saved), true
 	case nbtkey.BlockEntityMobSpawner:
