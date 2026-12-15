@@ -717,6 +717,11 @@ func (r *Region) Height(x, z int) (int, bool) {
 	return int(c.light.height[x&15|(z&15)<<4]), true
 }
 
+// HasSkyLight reports whether the dimension has sky light at all (Config.Sky): by default
+// only the overworld. Without it no block sees the sky, as BDS's chunks are never sky-lit
+// there. Safe to call from any goroutine; it never changes after the dimension is made.
+func (d *Dimension) HasSkyLight() bool { return d.light.sky }
+
 // SkyLight returns the sky light at pos, 0 to 15, before the time of day takes
 // anything off; 0 where its chunk is not loaded in this region. Runs: owner.
 func (r *Region) SkyLight(pos cube.Pos) uint8 {

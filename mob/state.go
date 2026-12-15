@@ -113,13 +113,13 @@ func (m *Mob) blockMatches(p behavior.Pos, blocks []string) bool {
 	return slices.ContainsFunc(blocks, func(d string) bool { return ns(d) == name })
 }
 
-// canSeeSky matches BDS's sky test at a block: true at or above the top of the build
-// range and where the column's chunk is not loaded, false below the world, otherwise at
-// or above the column's height map. It reads the height map in every dimension, sky
-// light or not, so the open End sees the sky; burns_in_daylight is stopped there by its
-// brightness test instead.
+// canSeeSky matches BDS's sky test at a block: false in a dimension without sky light (the
+// Nether and the End), whose chunks are never sky-lit, so block light near a mob there never
+// lets it burn; otherwise true at or above the top of the build range and where the
+// column's chunk is not loaded, false below the world, and else at or above the column's
+// height map.
 func canSeeSky(r *world.Region, at cube.Pos) bool {
-	if r == nil {
+	if r == nil || !r.Dimension().HasSkyLight() {
 		return false
 	}
 	rg := r.Dimension().Range()
@@ -221,8 +221,8 @@ func (s stateMob) SetOnFire(seconds int32) {
 // CanSeeDaylight matches BDS's daylight test of burns_in_daylight: day in the mob's
 // dimension, then the brightness at two thirds of its height (the dimension's brightness
 // ramp, less the rain dimming) above half, then the sky seen from the block level with the
-// top of its box. The Nether and the End have no sky light, so the brightness test fails
-// there unless block light alone is bright enough.
+// top of its box. The Nether and the End have no sky light: no block there sees the sky, so
+// mobs never burn there, however bright the block light.
 func (s stateMob) CanSeeDaylight() bool {
 	r := s.v.r
 	if r == nil {
