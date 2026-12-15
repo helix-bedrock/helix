@@ -196,6 +196,27 @@ func (s *Host) destroyTracker(id int32) {
 	s.Broadcast(&packet.PositionTrackingDBServerBroadcast{BroadcastAction: packet.PositionTrackingDBBroadcastActionDestroy, TrackingID: id, Payload: payload})
 }
 
+// moveTracker points a valid record at a lodestone's new position, saves it and broadcasts
+// the update, so linked compasses follow a lodestone a piston moved. Not checked against
+// BDS: how BDS updates the record of a pushed lodestone was not read.
+func (s *Host) moveTracker(id, dim int32, pos cube.Pos) {
+	db := s.trackers
+	if id == trackInvalid || db == nil {
+		return
+	}
+	db.mu.Lock()
+	rec := db.lookup(s, id)
+	if rec == nil || rec.status != trackStatusValid || (rec.dim == dim && rec.pos == pos) {
+		db.mu.Unlock()
+		return
+	}
+	rec.dim, rec.pos = dim, pos
+	payload := rec.payload(id)
+	db.write(s, trackKey(id), payload)
+	db.mu.Unlock()
+	s.Broadcast(&packet.PositionTrackingDBServerBroadcast{BroadcastAction: packet.PositionTrackingDBBroadcastActionUpdate, TrackingID: id, Payload: payload})
+}
+
 // lookup returns a record, reading it from the store when it is not in memory; nil when
 // there is none. Holds mu.
 func (db *trackDB) lookup(s *Host, id int32) *trackRecord {
@@ -293,6 +314,17 @@ func (e *lodestoneEntity) BlockEntityRemoved(*world.Region, cube.Pos) {
 		e.s.destroyTracker(e.handle)
 	}
 	e.handle = trackInvalid
+}
+
+// BlockEntityMoving does nothing: the record keeps the old position while the lodestone
+// travels, so a compass keeps pointing where it was until it is set down.
+func (e *lodestoneEntity) BlockEntityMoving(*world.Region, cube.Pos) {}
+
+// BlockEntityMoved moves the lodestone's tracking record to where a piston set it down.
+func (e *lodestoneEntity) BlockEntityMoved(r *world.Region, to cube.Pos) {
+	if e.s != nil {
+		e.s.moveTracker(e.handle, int32(r.Dimension().ID()), to)
+	}
 }
 
 // trackingHandle is the tracking ID on an item, trackInvalid for none.
