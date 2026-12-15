@@ -109,7 +109,6 @@ func TestInvalidEntries(t *testing.T) {
 		{"permission":"operator","xuid":"not a number"},
 		{"permission":"king","name":"Alex"},
 		{"permission":"operator"},
-		{"name":"NoLevel","xuid":"5"},
 		"text",
 		{"permission":"operator","xuid":"77"},
 		{"permission":"member","xuid":"77"}
@@ -121,7 +120,7 @@ func TestInvalidEntries(t *testing.T) {
 		t.Fatal(err)
 	}
 	data, _ := os.ReadFile(path) //nolint:gosec // a test's own file
-	for _, kept := range []string{"not a number", "king", "NoLevel", `"text"`} {
+	for _, kept := range []string{"not a number", "king", `"text"`} {
 		if !strings.Contains(string(data), kept) {
 			t.Errorf("invalid entry %q lost on save:\n%s", kept, data)
 		}
@@ -289,5 +288,16 @@ func TestReloadUpdatesLevel(t *testing.T) {
 	l.ReloadIfChanged()
 	if changes.Load() != 2 || !l.IsOperator(p) {
 		t.Fatalf("own write reloaded or lost: %d changes", changes.Load())
+	}
+}
+
+// An entry with only a name has no permission written: it is an operator.
+func TestEntryWithoutPermission(t *testing.T) {
+	e, err := decodeEntry([]byte(`{"name": "Steve"}`))
+	if err != nil || e.Level != Operator || e.Name != "Steve" {
+		t.Fatalf("got %+v, %v", e, err)
+	}
+	if _, err := decodeEntry([]byte(`{"name": "Steve", "permission": "admin"}`)); err == nil {
+		t.Fatal("an unknown permission was taken")
 	}
 }

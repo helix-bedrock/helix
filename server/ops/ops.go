@@ -421,12 +421,18 @@ func (l *List) parse(data []byte) ([]Entry, []json.RawMessage, error) {
 	return entries, kept, nil
 }
 
-// decodeEntry reads one entry of the file.
+// decodeEntry reads one entry of the file. An entry with no permission is an operator: the file
+// is the operator list, so a bare {"name": ...} or {"xuid": ...} means "make this player an
+// operator" (Helix's own rule; BDS would read it as a visitor). The level is written out in full
+// on the next save.
 func decodeEntry(r json.RawMessage) (Entry, error) {
 	var fe fileEntry
 	dec := json.NewDecoder(bytes.NewReader(r))
 	if err := dec.Decode(&fe); err != nil {
 		return Entry{}, fmt.Errorf("not an entry: %w", err)
+	}
+	if strings.TrimSpace(fe.Permission) == "" {
+		fe.Permission = levelNames[Operator]
 	}
 	lv, ok := ParseLevel(fe.Permission)
 	if !ok {
