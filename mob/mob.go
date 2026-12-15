@@ -1328,8 +1328,15 @@ func (m *Mob) Ready(r *world.Region) {
 	m.snapshot()
 }
 
-// RunEvent runs a definition event on the mob.
-func (m *Mob) RunEvent(name string) { m.inst.Execute(name, m.tester(nil)) }
+// RunEvent runs a definition event on the mob. It reports false, as BDS's /event counts a
+// failure, when the mob's file has no such event, the event already runs on the mob (a loop)
+// or a listener vetoed it; an event whose own filter fails still ran.
+func (m *Mob) RunEvent(name string) bool {
+	if m.inst == nil {
+		return false
+	}
+	return m.inst.Execute(name, m.tester(nil))
+}
 
 // skeletonVariants are the variants BDS's skeleton class sets for each kind.
 var skeletonVariants = map[string]int32{

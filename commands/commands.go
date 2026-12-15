@@ -34,6 +34,7 @@ var all = []command.Spec{
 	opSpec,
 	deopSpec,
 	permissionSpec,
+	eventSpec,
 }
 
 // Register puts every built-in command on a Setup.
