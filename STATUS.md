@@ -69,6 +69,7 @@ The full notes for each part (API names, what is assumed, what differs from BDS)
 - 🧪 Placing blocks, facing and turning as BDS places them
 - 🧪 Block drops and experience, for all 1,480 blocks
 - 🧪 Water and lava flowing, making obsidian, cobblestone, stone and basalt
+- 🧪 Bubble columns: soul sand and magma under water sources, pushing players, mobs, items and boats (boats' sinking not yet)
 - 🧪 Doors, trapdoors, fence gates, levers, buttons
 - 🧪 Fences, panes, bars, stair corners
 - ⬜ Walls joining up

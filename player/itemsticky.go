@@ -40,7 +40,8 @@ func (s *Host) itemBounce(r *world.Region, feet mgl32.Vec3, fall float32) (float
 }
 
 // itemStickyBlocks slows an item by the slime or honey it rests on, then by the honey blocks
-// its box is in, after its move as BDS's stand-on and entity inside systems run.
+// its box is in, and lets the bubble columns it is in push it, after its move as BDS's
+// stand-on and entity inside systems run.
 func (i *ItemActor) itemStickyBlocks(r *world.Region, pos mgl32.Vec3, inWater bool) {
 	if i.onGround {
 		i.standOnSlow(r, pos)
@@ -48,6 +49,8 @@ func (i *ItemActor) itemStickyBlocks(r *world.Region, pos mgl32.Vec3, inWater bo
 	if !inWater {
 		i.insideHoney(r, pos)
 	}
+	half := mgl32.Vec3{itemHalfSize, itemHalfSize, itemHalfSize}
+	i.vel[1], _ = i.s.bubblePush(r, pos.Sub(half), pos.Add(half), i.vel[1])
 }
 
 // standOnSlow is slime's and honey's stand-on slowdown for an item resting on one.

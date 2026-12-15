@@ -299,6 +299,10 @@ func (s stateMob) Breath(breathe, nonBreathe []string) state.Medium {
 	case slices.ContainsFunc(nonBreathe, func(d string) bool { return ns(d) == name }):
 		return state.MediumNotBreathable
 	}
+	if s.rt.Blocks.reg.Properties(id).Material == materialBubbleColumn {
+		// BDS counts a bubble column as air before it looks at the water it holds.
+		return state.MediumAir
+	}
 	switch s.rt.Blocks.reg.Properties(s.v.liquid(p)).Material {
 	case materialWater:
 		return state.MediumWater

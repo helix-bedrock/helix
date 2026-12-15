@@ -11,6 +11,7 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/block/attach"
 	"github.com/helix-bedrock/helix/block/blockuse"
+	"github.com/helix-bedrock/helix/block/bubble"
 	"github.com/helix-bedrock/helix/block/connect"
 	"github.com/helix-bedrock/helix/block/copper"
 	"github.com/helix-bedrock/helix/block/drip"
@@ -255,8 +256,8 @@ func (s *Server) openOverworld(typeName string, gt generator.Type, seed int64, f
 }
 
 // vanillaTicker builds vanilla's chain of block tickers, each wrapping the next: redstone,
-// falling blocks, attached blocks, doors and buttons, connections, portals, fire, farming
-// and liquids. It keeps the systems the rest of the server reaches (farm, fire, falling,
+// falling blocks, attached blocks, doors and buttons, connections, portals, bubble columns,
+// fire, farming and liquids. It keeps the systems the rest of the server reaches (farm, fire, falling,
 // circuits) and returns the outermost.
 func (s *Server) vanillaTicker(doFireTick bool) (*circuit.Ticker, error) {
 	table, err := connect.New(s.reg.Blocks)
@@ -288,7 +289,8 @@ func (s *Server) vanillaTicker(doFireTick bool) (*circuit.Ticker, error) {
 	driedGhasts := egg.NewDriedGhastTicker(s.reg.Blocks, serverEggs{s}, snifferEggs)
 	frosted := frostedice.NewTicker(s.reg.Blocks, serverIce{s}, driedGhasts)
 	dripping := drip.NewTicker(s.reg.Blocks, serverCauldrons{s}, serverDripstone{s: s, attached: attached}, frosted)
-	portals := portal.NewTicker(s.portals, s.dimensionOf, dripping)
+	bubbles := bubble.NewTicker(s.reg.Blocks, dripping)
+	portals := portal.NewTicker(s.portals, s.dimensionOf, bubbles)
 	connections := connect.NewTicker(table, portals)
 	uses := blockuse.NewTicker(s.reg.Blocks, connections)
 	attachments := attach.NewTicker(attached, s.fallBlock, uses)

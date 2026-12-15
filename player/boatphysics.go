@@ -145,6 +145,9 @@ func (b *Boat) plan(r *world.Region, e *world.Entity) thought {
 	if hitY {
 		m.vel[1] = 0
 	}
+	// The entity inside system after the move: the bubble column cells under a column's
+	// top push the boat as they push anything else.
+	m.vel[1], _ = b.s.bubblePushCells(r, lo, hi, m.vel[1], true)
 	return thought{pos: pos, hitY: onGround, ok: true}
 }
 

@@ -19,7 +19,7 @@ import (
 //
 //   - A magma block whose neighbour (any side) changes to water, flowing water, ice, an
 //     icicle or a snow layer queues its tick in 160 to 319 ticks, unless one is waiting.
-//     Water changing right above it is the bubble column's business instead (not built).
+//     Water changing right above it is the bubble column's business instead (block/bubble).
 //   - The tick, one time in eight, melts the block right above it: an icicle as its random
 //     tick melts one in the light (the root piece stays), ice into water (in the Nether into
 //     air, with the fizz sound and the water evaporating event), a snow layer one layer

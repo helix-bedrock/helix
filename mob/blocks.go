@@ -50,10 +50,12 @@ func (b *Blocks) TopSupport(id uint32) bool {
 
 // The BDS material types the tables test (MaterialType numbers, as the registry keeps them).
 const (
-	materialAir    = 0
-	materialWater  = registry.MaterialWater
-	materialLava   = registry.MaterialLava
-	materialPortal = 16
+	materialAir   = 0
+	materialWater = registry.MaterialWater
+	materialLava  = registry.MaterialLava
+	// materialBubbleColumn is the bubble column's material: air to breathing.
+	materialBubbleColumn = registry.MaterialBubbleColumn
+	materialPortal       = 16
 )
 
 // NewBlocks builds the tables for every state in reg from BDS 1.26.60's own block facts, as the
@@ -111,6 +113,7 @@ func (b *Blocks) fill(id uint32) {
 		LowJump: name == "honey_block", Restitution: restitution(name),
 		// BDS's stand-on slowdown is slime's and honey's; the inside rules are honey's.
 		StandSlow: name == "slime" || name == "honey_block", Honey: name == "honey_block",
+		BubbleColumn: name == "bubble_column", DragDown: name == "bubble_column" && stateTrue(states, statename.DragDown),
 	}
 
 	b.goals[id] = behavior.Block{

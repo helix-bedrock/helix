@@ -186,7 +186,7 @@ type breather struct {
 func (b breather) Alive() bool { return !b.p.dead() }
 
 // Breath is BDS's medium at the player's breathing point: the definition's
-// block lists, then water or lava in either layer, then a block BDS's breathing check calls
+// block lists, then a bubble column as air, then water or lava in either layer, then a block BDS's breathing check calls
 // solid (registry Suffocates: not glass, ice, leaves or slabs) whose collision bounds, one box
 // around all of its boxes as BDS takes them, hold the point. A crawling or swimming player's
 // breathing point stays at standing eye height, as BDS's does.
@@ -204,6 +204,11 @@ func (b breather) Breath(breathe, nonBreathe []string) state.Medium {
 		return state.MediumBreathable
 	case descriptorsHave(nonBreathe, name):
 		return state.MediumNotBreathable
+	}
+	if _, column := s.bubbleColumn(block); column {
+		// BDS counts a bubble column as air before it looks at the water it holds:
+		// a column refills air.
+		return state.MediumAir
 	}
 	if liq, ok := s.liquidIn(b.r, pos); ok {
 		switch s.reg.Blocks.Properties(liq).Material {

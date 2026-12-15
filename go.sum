@@ -28,6 +28,8 @@ github.com/helix-bedrock/entity v0.0.0-20261215034317-b383b26ca299 h1:z8aZle2CAF
 github.com/helix-bedrock/entity v0.0.0-20261215034317-b383b26ca299/go.mod h1:43ogqttvpqiHx+52GOFYnPclc/G9Gm6zvcxlhcgD/Qc=
 github.com/helix-bedrock/entity v0.0.0-20261215044621-01b8713e774f h1:sMGLd+GkOVR10PPdmZqa0hfIh/G5NFKSotDKvhZrGYA=
 github.com/helix-bedrock/entity v0.0.0-20261215044621-01b8713e774f/go.mod h1:43ogqttvpqiHx+52GOFYnPclc/G9Gm6zvcxlhcgD/Qc=
+github.com/helix-bedrock/entity v0.0.0-20261215222219-6e1ffdfa2b06 h1:ivXbGSMaJ33VwTfKKROKh+bHgJPaXI4zGI8IBudFLoE=
+github.com/helix-bedrock/entity v0.0.0-20261215222219-6e1ffdfa2b06/go.mod h1:43ogqttvpqiHx+52GOFYnPclc/G9Gm6zvcxlhcgD/Qc=
 github.com/helix-bedrock/helix-data v0.0.0-20261214202452-edfd48a87d11 h1:AvGHw73va8ccsak0Vf2SWyhlLvhkJI8CWp27bbBFMkM=
 github.com/helix-bedrock/helix-data v0.0.0-20261214202452-edfd48a87d11/go.mod h1:Nd4A0g1qX4W+nVYEMaFk2atupQ9lcGonGNybHM/vy54=
 github.com/helix-bedrock/helix-data v0.0.0-20261215034327-04f5a60b5b65 h1:wFV4MZS8CB4u3K4adjtmjtKVzfHHAiCSjBe5hXfE3bw=
