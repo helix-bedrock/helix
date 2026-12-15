@@ -81,7 +81,16 @@ type Level struct {
 	// SpawnRadius is the spawnradius game rule: how far around the world spawn a player
 	// without a bed respawns.
 	SpawnRadius int32
-	GameRules   []protocol.GameRule
+	// CommandBlocksEnabled is the commandblocksenabled game rule: off, no command block runs
+	// its command (each one's success count goes to 0).
+	CommandBlocksEnabled bool
+	// CommandBlockOutput is the commandblockoutput game rule: on, a command block's
+	// successful output is shown to operators in chat; off, it is only kept in the block.
+	CommandBlockOutput bool
+	// MaxCommandChainLength is the maxcommandchainlength game rule: how many chain command
+	// blocks one run walks at most (BDS's default 65535).
+	MaxCommandChainLength int32
+	GameRules             []protocol.GameRule
 }
 
 // HostConfig is what the server gives the players.

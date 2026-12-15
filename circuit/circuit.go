@@ -60,6 +60,8 @@ const (
 	kindTNT
 	// kindStructure is a structure block, which runs its mode when power reaches it.
 	kindStructure
+	// kindCommand is an impulse, repeating or chain command block: power schedules its run.
+	kindCommand
 	kindPoweredRail
 	kindPlainRail
 	kindDetectorRail
@@ -117,6 +119,8 @@ func kindOf(name string) kind {
 		return kindTNT
 	case blockname.StructureBlock:
 		return kindStructure
+	case blockname.CommandBlock, blockname.RepeatingCommandBlock, blockname.ChainCommandBlock:
+		return kindCommand
 	case blockname.Jukebox:
 		return kindJukebox
 	case blockname.SculkSensor, blockname.CalibratedSculkSensor:
@@ -235,6 +239,10 @@ type Ticker struct {
 	powerTNT func(r *world.Region, pos cube.Pos)
 	// powerStructure is what power reaching or leaving a structure block does; on says which.
 	powerStructure func(r *world.Region, pos cube.Pos, on bool)
+	// powerCommand is what power reaching (on) or leaving (off) a command block does.
+	powerCommand func(r *world.Region, pos cube.Pos, on bool)
+	// tickCommand is a command block's scheduled tick, where its command runs.
+	tickCommand func(r *world.Region, pos cube.Pos, block uint32)
 	// powerDripleaf is what power reaching a big dripleaf does.
 	powerDripleaf func(r *world.Region, pos cube.Pos)
 	// guard allows or refuses the changes the circuits make on their own; none allows all.
@@ -701,6 +709,10 @@ func (t *Ticker) QueuedTick(r *world.Region, pos cube.Pos, block uint32) {
 		t.sculkTick(r, pos, block)
 	case kindShrieker:
 		t.shriekerTick(r, pos, block)
+	case kindCommand:
+		if t.tickCommand != nil {
+			t.tickCommand(r, pos, block)
+		}
 	default:
 		t.BlockTicker.QueuedTick(r, pos, block)
 	}
@@ -875,6 +887,12 @@ func (t *Ticker) setup(c *regionCircuit, pos cube.Pos, block uint32, load bool) 
 		if comp := c.sys.Create(p, redstone.KindConsumer, redstone.Down); comp != nil {
 			comp.SetAllowUp(true)
 		}
+	case kindCommand:
+		// As BDS, a consumer facing the block's facing_direction that is no source of power.
+		// Wire running up past it is set as for the structure block: not checked against BDS.
+		if comp := c.sys.Create(p, redstone.KindConsumer, faceFromIndex(intState(states, statename.FacingDirection))); comp != nil {
+			comp.SetAllowUp(true)
+		}
 	case kindRod:
 		t.rodComponent(c, p, states)
 	case kindLectern:
@@ -972,6 +990,10 @@ func (c *regionCircuit) PowerChanged(p redstone.Pos, strength, previous int16, f
 	case kindStructure:
 		if t.powerStructure != nil {
 			t.powerStructure(c.r, pos, on)
+		}
+	case kindCommand:
+		if t.powerCommand != nil {
+			t.powerCommand(c.r, pos, on)
 		}
 	case kindDripleaf:
 		if on && t.powerDripleaf != nil {

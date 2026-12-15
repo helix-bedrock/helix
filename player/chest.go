@@ -342,6 +342,8 @@ func (e chestEntities) New(block uint32) world.BlockEntity {
 		return &FlowerPot{s: e.s}
 	case blockname.StructureBlock:
 		return e.s.newStructureBlock()
+	case blockname.CommandBlock, blockname.RepeatingCommandBlock, blockname.ChainCommandBlock:
+		return e.s.newCommandBlock()
 	case blockname.DecoratedPot:
 		return e.s.newDecoratedPot()
 	case blockname.SculkSensor, blockname.CalibratedSculkSensor:
@@ -414,6 +416,8 @@ func (e chestEntities) Load(pos cube.Pos, saved map[string]any) (world.BlockEnti
 		return e.s.loadFlowerPot(saved), true
 	case nbtkey.BlockEntityStructureBlock:
 		return e.s.loadStructureBlock(saved), true
+	case blockEntityCommandBlock:
+		return e.s.loadCommandBlock(saved), true
 	case nbtkey.BlockEntityCopperGolemStatue:
 		return e.s.loadGolemStatue(saved), true
 	case nbtkey.BlockEntityDecoratedPot:

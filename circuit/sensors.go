@@ -486,6 +486,13 @@ func (t *Ticker) SetPowerStructure(fn func(r *world.Region, pos cube.Pos, on boo
 	t.powerStructure = fn
 }
 
+// SetCommandBlocks sets what power reaching (on) or leaving (off) a command block does and
+// what its scheduled tick does: the circuit only reports power and passes the tick on, the
+// block entity decides. Call it before the world ticks.
+func (t *Ticker) SetCommandBlocks(power func(r *world.Region, pos cube.Pos, on bool), tick func(r *world.Region, pos cube.Pos, block uint32)) {
+	t.powerCommand, t.tickCommand = power, tick
+}
+
 // SetPowerTNT sets what power reaching a TNT block does. Call it before the world ticks.
 func (t *Ticker) SetPowerTNT(fn func(r *world.Region, pos cube.Pos)) { t.powerTNT = fn }
 

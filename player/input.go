@@ -188,6 +188,9 @@ func vanillaHandlers(s *Setup) error {
 	if err := Handle(s, handleStructureBlockUpdate); err != nil {
 		return err
 	}
+	if err := Handle(s, handleCommandBlockUpdate); err != nil {
+		return err
+	}
 	if err := Handle(s, handleStructureTemplateRequest); err != nil {
 		return err
 	}

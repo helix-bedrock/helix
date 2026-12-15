@@ -107,6 +107,8 @@ func vanillaUseBlock(u *BlockUse) bool {
 		return p.useLectern(r, u)
 	case blockname.StructureBlock:
 		return p.useStructureBlock(r, u)
+	case blockname.CommandBlock, blockname.RepeatingCommandBlock, blockname.ChainCommandBlock:
+		return p.useCommandBlock(r, u)
 	case blockname.Beacon:
 		return p.useBeacon(r, u)
 	case blockname.Cauldron:

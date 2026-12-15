@@ -122,13 +122,11 @@ func signalOf(name string) signal {
 		return signalAnchor
 	case blockname.DetectorRail:
 		return signalDetectorRail
-	case blockname.Jukebox, blockname.Crafter, blockname.Lectern, blockname.ChiseledBookshelf, blockname.SculkSensor, blockname.CalibratedSculkSensor, blockname.CreakingHeart:
+	case blockname.Jukebox, blockname.Crafter, blockname.Lectern, blockname.ChiseledBookshelf, blockname.SculkSensor, blockname.CalibratedSculkSensor, blockname.CreakingHeart,
+		blockname.CommandBlock, blockname.ChainCommandBlock, blockname.RepeatingCommandBlock:
 		return signalEntity
 	case blockname.Frame, blockname.GlowFrame:
 		return signalFrame
-	case blockname.CommandBlock, blockname.ChainCommandBlock,
-		blockname.RepeatingCommandBlock:
-		return signalUnbuilt
 	}
 	switch {
 	case strings.HasSuffix(name, "candle_cake"):

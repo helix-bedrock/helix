@@ -103,6 +103,36 @@ func (s *placeState) lookFacing(side cube.Face, aboveIsUp bool) cube.Face {
 	return cube.FaceDown
 }
 
+// commandEyeAbove is how far above the block the placer's eye must be for a command block to
+// face up, as BDS.
+const commandEyeAbove = 2.0
+
+// commandFacing is BDS's command block placement: a placer within a block of the target in x
+// and z faces it up when their eye is more than 2 above the block and down when the block is
+// above their eye; otherwise it takes side, from the placer's yaw. Which way side turns
+// (toward or away from the placer) is as the dispenser's here, not checked against BDS.
+func (s *placeState) commandFacing(side cube.Face) cube.Face {
+	pos, at := s.pl.Player.entity.Position(), s.pl.Pos
+	near := abs(at[0]-int(math.Floor(float64(pos[0])))) <= 1 && abs(at[2]-int(math.Floor(float64(pos[2])))) <= 1
+	if !near {
+		return side
+	}
+	y := float32(at[1])
+	switch eye := pos[1]; {
+	case eye-y > commandEyeAbove:
+		return cube.FaceUp
+	case y > eye:
+		return cube.FaceDown
+	}
+	return side
+}
+
+// isCommandBlockName reports one of the three command block names.
+func isCommandBlockName(name string) bool {
+	return name == blockname.CommandBlock || name == blockname.RepeatingCommandBlock || name == blockname.ChainCommandBlock
+}
+
+// abs is v without its sign.
 func abs(v int) int {
 	if v < 0 {
 		return -v
@@ -202,6 +232,10 @@ func (s *placeState) rule(rule string) {
 	case "leaves":
 		s.set(statename.PersistentBit, 1)
 	case "look_facing":
+		if isCommandBlockName(s.name) {
+			s.set(statename.FacingDirection, int(s.commandFacing(look.Opposite().Face())))
+			break
+		}
 		s.set(statename.FacingDirection, int(s.lookFacing(look.Opposite().Face(), false)))
 	case "piston":
 		s.set(statename.FacingDirection, int(s.lookFacing(direction.FromSteps((s.yaw-180)*4/360+0.5).Opposite().Face(), false)))

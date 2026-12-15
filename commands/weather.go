@@ -39,12 +39,12 @@ type toggleDownfallRun struct{}
 
 // worldWeather is the weather of the world the command runs in.
 func worldWeather(src command.Source, out *command.Output) *weather.Weather {
-	p, ok := player.SourcePlayer(src)
-	if !ok || p.Host().Weather() == nil {
+	h, ok := player.SourceHost(src)
+	if !ok || h.Weather() == nil {
 		out.Fail("commands.generic.dimension.notFound")
 		return nil
 	}
-	return p.Host().Weather()
+	return h.Weather()
 }
 
 // Run sets the weather: rain and thunder head for on or off, both timers set to the duration.

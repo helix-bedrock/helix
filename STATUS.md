@@ -117,7 +117,8 @@ The full notes for each part (API names, what is assumed, what differs from BDS)
 - 🧪 TNT and explosions
 - ✅ Rails and minecarts (plain, chest, hopper, TNT)
 - 🧪 Boats and chest boats (every wood and the bamboo raft; an empty boat floats, falls and slides on its own)
-- ⬜ Command blocks and command block minecarts
+- 🧪 Command blocks (impulse, repeating, chain)
+- ⬜ Command block minecarts
 
 Redstone basically fully works in game, but it was written from BDS's code and is not fully tested:
 it is not yet compared with BDS side by side, so timing, big circuits and edge cases are unproven.

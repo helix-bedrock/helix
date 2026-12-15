@@ -163,6 +163,9 @@ func levelOf(ldat *leveldat.Data) player.Level {
 		BlockMobSpawning:          ldat.DoMobSpawning,
 		PlayersSleepingPercentage: ldat.PlayersSleepingPercentage,
 		SpawnRadius:               ldat.SpawnRadius,
+		CommandBlocksEnabled:      ldat.CommandBlocksEnabled,
+		CommandBlockOutput:        ldat.CommandBlockOutput,
+		MaxCommandChainLength:     ldat.MaxCommandChainLength,
 		GameRules:                 gameRules(ldat),
 	}
 }

@@ -515,6 +515,7 @@ func (s *Server) hookCircuits(host *player.Host) {
 	c.SetCartBox(host.CartBox)
 	c.SetPowerTNT(host.PowerTNT)
 	c.SetPowerStructure(host.PowerStructureBlock)
+	c.SetCommandBlocks(host.PowerCommandBlock, host.TickCommandBlock)
 	c.SetGuard(host.CircuitGuard)
 	host.SetCircuitHooks(player.CircuitHooks{
 		Use:           c.UseBlock,
