@@ -19,6 +19,9 @@ func TestDebugMobWords(t *testing.T) {
 	}
 	var srv atomic.Pointer[helix.Server]
 	var mode, names atomic.Int32
+	if err := registerToolCommands(s, &srv); err != nil {
+		t.Fatal(err)
+	}
 	if err := registerTestCommands(s, &srv, func(*player.Player) *itemTestDrops { return nil }, &mode, &names, &chestTestFlags{}); err != nil {
 		t.Fatal(err)
 	}

@@ -109,8 +109,14 @@ func main() {
 		}
 	})
 	var testServer atomic.Pointer[helix.Server]
-	if *testcmds {
-		conf.Setup = testCommands(&testServer)
+	conf.Setup = func(s *helix.Setup) error {
+		if err := registerToolCommands(s.As(toolOwner).Player, &testServer); err != nil {
+			return err
+		}
+		if *testcmds {
+			return setUpTestCommands(s, &testServer)
+		}
+		return nil
 	}
 	srv, err := helix.New(conf)
 	if err != nil {

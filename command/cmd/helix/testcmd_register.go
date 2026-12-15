@@ -16,10 +16,6 @@ import (
 // testOwner is who the test commands are registered for.
 const testOwner = "testcmds"
 
-// testOpOnly reports whether only operators may see and run the named test command: /debug
-// and /nbt show server state (debug views, saved data) a member should not read.
-func testOpOnly(name string) bool { return name == debugCommand || name == nbtCommand }
-
 // testRun is a test command's body: the player and the words after the command.
 type testRun func(p *player.Player, args []string) string
 
@@ -69,9 +65,6 @@ func testCommand(name, description string, perm command.Permission, forms []test
 
 // registerTestCommands puts the stand-in commands on the command manager.
 func registerTestCommands(setup *player.Setup, srv *atomic.Pointer[helix.Server], settings func(*player.Player) *itemTestDrops, chestMode, chestNames *atomic.Int32, flags *chestTestFlags) error {
-	if err := registerRedstonePinClick(setup); err != nil {
-		return err
-	}
 	var smithStart atomic.Pointer[packet.CraftingData]
 	registry := func() bool { return srv.Load() != nil }
 	start := func() *packet.CraftingData {
@@ -196,18 +189,6 @@ func registerTestCommands(setup *player.Setup, srv *atomic.Pointer[helix.Server]
 			}
 			return tickRate(srv.Load(), args)
 		}},
-		{debugCommand, "Debug views drawn for you (test tool): <view> [radius|off], off, list, texttest, tab <tab> (mob info), colour <role> <colour>, pin, unpin [all], pins (redstone), light mode <mode>, spawns stats, group <group> [radius] (adds a component group to mobs near you), trace [action] (watches mobs: near [r], type <id> [r], list, level 1-3, pause, resume, step [n], dump, off), or nothing for the menu.", append([]testForm{form(), form(command.Lit("off")), form(command.Lit("list")), form(command.Lit("texttest")), form(command.Lit(debugLight), command.Lit("mode"), command.Choice("mode", player.LightModes()...)), debugWordsForm(debugSpawns, "stats"), form(command.Lit("tab"), command.Choice("tab", player.MobInfoTabs()...)), debugRedstoneColourForm(), debugWordsForm("pin"), debugWordsForm("unpin"), debugWordsForm("unpin", "all"), debugWordsForm("pins"), form(command.Choice("view", debugViewNames()...), command.Opt("radius", float32(0))), form(command.Choice("view", debugViewNames()...), command.Lit("off"))}, debugMobForms()...), func(p *player.Player, args []string) string {
-			if !registry() {
-				return ""
-			}
-			return debugRun(p, args)
-		}},
-		{nbtCommand, "Shows saved NBT, like /data get: [hand|block|self] [path] [copy]; nothing for what you look at.", nbtForms(), func(p *player.Player, args []string) string {
-			if !registry() {
-				return ""
-			}
-			return nbtRun(p, args)
-		}},
 		{transformFastCommand, "Hurries the transforming mobs near you, such as a zombie villager being cured: [seconds left, default 5] [radius].", []testForm{form(command.Opt("seconds", float32(0)), command.Opt("radius", float32(0)))}, func(p *player.Player, args []string) string {
 			if !registry() {
 				return ""
@@ -234,20 +215,56 @@ func registerTestCommands(setup *player.Setup, srv *atomic.Pointer[helix.Server]
 		}},
 	}
 	for _, e := range entries {
-		perm := command.Any
-		if testOpOnly(e.name) {
-			perm = command.GameDirectors
-		}
-		c, err := testCommand(e.name, e.description, perm, e.forms, e.run)
+		c, err := testCommand(e.name, e.description, command.Any, e.forms, e.run)
 		if err != nil {
 			return err
 		}
 		player.Commands(setup).Register(testOwner, c)
 	}
+	return nil
+}
+
+// toolOwner is the owner Helix's own operator tools are registered for.
+const toolOwner = "helix"
+
+// registerToolCommands puts Helix's own operator tools on the command manager, whatever
+// the -testcmds flag says: /debug (debug views), /nbt (saved data) and /remove (takes an
+// entity out without a death), and the stick click that pins redstone panels. Only
+// operators see and run them. srv holds the server once it is built.
+func registerToolCommands(setup *player.Setup, srv *atomic.Pointer[helix.Server]) error {
+	if err := registerRedstonePinClick(setup); err != nil {
+		return err
+	}
+	registry := func() bool { return srv.Load() != nil }
+	entries := []struct {
+		name, description string
+		forms             []testForm
+		run               testRun
+	}{
+		{debugCommand, "Debug views drawn for you: <view> [radius|off], off, list, texttest, tab <tab> (mob info), colour <role> <colour>, pin, unpin [all], pins (redstone), light mode <mode>, spawns stats, group <group> [radius] (adds a component group to mobs near you), trace [action] (watches mobs: near [r], type <id> [r], list, level 1-3, pause, resume, step [n], dump, off), or nothing for the menu.", append([]testForm{form(), form(command.Lit("off")), form(command.Lit("list")), form(command.Lit("texttest")), form(command.Lit(debugLight), command.Lit("mode"), command.Choice("mode", player.LightModes()...)), debugWordsForm(debugSpawns, "stats"), form(command.Lit("tab"), command.Choice("tab", player.MobInfoTabs()...)), debugRedstoneColourForm(), debugWordsForm("pin"), debugWordsForm("unpin"), debugWordsForm("unpin", "all"), debugWordsForm("pins"), form(command.Choice("view", debugViewNames()...), command.Opt("radius", float32(0))), form(command.Choice("view", debugViewNames()...), command.Lit("off"))}, debugMobForms()...), func(p *player.Player, args []string) string {
+			if !registry() {
+				return ""
+			}
+			return debugRun(p, args)
+		}},
+		{nbtCommand, "Shows saved NBT, like /data get: [hand|block|self] [path] [copy]; nothing for what you look at.", nbtForms(), func(p *player.Player, args []string) string {
+			if !registry() {
+				return ""
+			}
+			return nbtRun(p, args)
+		}},
+	}
+	for _, e := range entries {
+		c, err := testCommand(e.name, e.description, command.GameDirectors, e.forms, e.run)
+		if err != nil {
+			return err
+		}
+		player.Commands(setup).Register(toolOwner, c)
+	}
 	remove, err := command.Define(removeSpec())
 	if err != nil {
 		return fmt.Errorf("define /%s: %w", removeCommand, err)
 	}
-	player.Commands(setup).Register(testOwner, remove)
+	player.Commands(setup).Register(toolOwner, remove)
 	return nil
 }

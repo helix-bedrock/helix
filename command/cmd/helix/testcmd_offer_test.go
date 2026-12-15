@@ -28,6 +28,10 @@ func TestTestCommandsOffer(t *testing.T) {
 	}
 	var srv atomic.Pointer[helix.Server]
 	var mode, names atomic.Int32
+	err = registerToolCommands(s, &srv)
+	if err != nil {
+		t.Fatal(err)
+	}
 	err = registerTestCommands(s, &srv, func(*player.Player) *itemTestDrops { return nil }, &mode, &names, &chestTestFlags{})
 	if err != nil {
 		t.Fatal(err)

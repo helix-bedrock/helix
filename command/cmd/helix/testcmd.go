@@ -526,15 +526,11 @@ func parseItemLifetime(s string) (int32, bool) {
 	return int32(seconds) * ticksPerSecond, true //nolint:gosec // checked above
 }
 
-// testCommands is a stand-in until commands are designed: /gamemode for
+// setUpTestCommands puts the stand-ins until commands are designed: /gamemode for
 // anyone, so break and place can be tested in game, /itemtest to try the item
 // API, and a countdown over dropped items. Only with -testcmds. The command
 // list goes to each player with its first input. srv holds the server once it
 // is built.
-func testCommands(srv *atomic.Pointer[helix.Server]) func(s *helix.Setup) error {
-	return func(s *helix.Setup) error { return setUpTestCommands(s, srv) }
-}
-
 func setUpTestCommands(s *helix.Setup, srv *atomic.Pointer[helix.Server]) error {
 	setup := s.As("testcmds").Player
 	var dropSettings sync.Map // *player.Player -> *itemTestDrops

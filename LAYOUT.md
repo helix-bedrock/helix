@@ -297,7 +297,7 @@ Folders:
   per pool over the last minute, mobs in the 9x9 chunks around the player
   against the dimension's caps, top refusal reasons). Flat text (`flattext.go`): text shapes with their own
   rotation (degrees), no background, front only; lists stay facing text.
-  `-testcmds` adds /debug <view> [radius|off], /debug off, /debug list,
+  The server program always registers (operators only, `registerToolCommands`) /debug <view> [radius|off], /debug off, /debug list,
   /debug texttest (flat N E S W labels for 10 s), /debug tab
   <tab> (also a dropdown on the view's page), /debug colour
   <producer|consumer|transporter> <colour> (also three dropdowns and pin
@@ -312,7 +312,7 @@ Folders:
   the debug menu; /debug is for operators only (hidden from others and
   answered as unknown), its menu answers are ignored once op is gone, and
   `Player.SetPermission` below the operators' command level turns every
-  debug view off (`Player.CommandPermission`). `-testcmds` also adds the
+  debug view off (`Player.CommandPermission`). The server program also always registers the
   operator-only /nbt (`command/cmd/helix/nbtcmd.go`, like /data get:
   `Player.SavedNBT` in `player/savednbt.go` encodes what is looked at,
   held (hand), the looked-at block entity (block) or the player (self)
