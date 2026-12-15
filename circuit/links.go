@@ -141,7 +141,11 @@ type linkScratch struct {
 // lists the sources of the rails along its line that take power directly, with Via the
 // rails in between, and a source lists every rail its power is carried on to from the
 // rails it powers directly. Each link to a part comes with the way its power takes
-// (Link.Path). Runs: owner of the region, between its circuit evaluations.
+// (Link.Path). An entry BDS handed on to another source along rails (redstone.Link.Entry)
+// is listed as the part that powers it now, its path running from that part to the place
+// the entry names and on along the wire from there (entryPath). A wire or powered block
+// lists as fed the parts its power reaches (eachThrough). Runs: owner of the region,
+// between its circuit evaluations.
 func (t *Ticker) Links(r *world.Region, pos cube.Pos, in, out LinkFn) bool {
 	rc := t.circuitOf(r)
 	sys, p := rc.sys, toPos(pos)
@@ -153,7 +157,7 @@ func (t *Ticker) Links(r *world.Region, pos cube.Pos, in, out LinkFn) bool {
 		// A source carried along the rails is listed from the rail that takes it directly.
 		c.EachSource(func(l redstone.Link) {
 			if !l.Carried {
-				rc.links.path = rc.wirePath(l.Pos, p, rc.links.path[:0])
+				rc.links.path = rc.entryPath(l, p, rc.links.path[:0])
 				in(rc.link(l.Pos, l, 0, rc.links.path))
 			}
 		})
@@ -163,7 +167,7 @@ func (t *Ticker) Links(r *world.Region, pos cube.Pos, in, out LinkFn) bool {
 				if l.Carried {
 					return
 				}
-				path := append(rc.wirePath(l.Pos, at, rc.links.path[:0]), fromPos(at))
+				path := append(rc.entryPath(l, at, rc.links.path[:0]), fromPos(at))
 				for k := steps - 1; k >= 1; k-- {
 					path = append(path, chain[k])
 				}
@@ -181,7 +185,10 @@ func (t *Ticker) Links(r *world.Region, pos cube.Pos, in, out LinkFn) bool {
 			d := sys.At(l.Pos)
 			path := rc.links.path[:0]
 			if d != nil && linkKind(d.Kind()) == LinkPart {
-				path = rc.wirePath(p, l.Pos, path)
+				dst := l.Pos
+				l.Pos = p
+				path = rc.entryPath(l, dst, path)
+				l.Pos = dst
 			}
 			rc.links.path = path
 			out(rc.link(l.Pos, l, 0, path))
@@ -197,8 +204,56 @@ func (t *Ticker) Links(r *world.Region, pos cube.Pos, in, out LinkFn) bool {
 				out(rc.link(at, l, steps, carried))
 			})
 		})
+		if linkKind(c.Kind()) != LinkPart {
+			rc.eachThrough(p, out)
+		}
 	}
 	return true
+}
+
+// eachThrough calls out for each part the power running through the wire or powered block
+// at p reaches: the parts the sources of p feed whose path (entryPath) passes p, each with
+// the rest of its path after p. The graph links a part to its source, not to the wire on
+// the way, so this is how a wire shows the lamp it lights.
+func (rc *regionCircuit) eachThrough(p redstone.Pos, out LinkFn) {
+	at := fromPos(p)
+	rc.sys.At(p).EachSource(func(sl redstone.Link) {
+		src := rc.sys.At(sl.Pos)
+		if sl.Carried || src == nil {
+			return
+		}
+		src.EachDest(func(l redstone.Link) {
+			d := rc.sys.At(l.Pos)
+			if l.Carried || l.Pos == p || d == nil || linkKind(d.Kind()) != LinkPart {
+				return
+			}
+			dst := l.Pos
+			l.Pos = sl.Pos
+			path := rc.entryPath(l, dst, rc.links.path[:0])
+			rc.links.path = path
+			for i, q := range path {
+				if q == at {
+					l.Pos = dst
+					out(rc.link(dst, l, 0, path[i+1:]))
+					return
+				}
+			}
+		})
+	})
+}
+
+// entryPath appends to buf the path of the source entry l of the part at dst (l.Pos is the
+// source's position): the wire from the source (wirePath). An entry BDS handed on to
+// another source as power was carried along rails names a place that is not the source's
+// (redstone.Link.Entry): its wire is traced from that place, which the path starts with.
+func (rc *regionCircuit) entryPath(l redstone.Link, dst redstone.Pos, buf []cube.Pos) []cube.Pos {
+	if l.Entry == l.Pos {
+		return rc.wirePath(l.Pos, dst, buf)
+	}
+	if l.Entry != dst {
+		buf = append(buf, fromPos(l.Entry))
+	}
+	return rc.wirePath(l.Entry, dst, buf)
 }
 
 // chainAt records the rail at, steps rails along the line being walked, and returns the
@@ -224,7 +279,8 @@ func (rc *regionCircuit) link(p redstone.Pos, l redstone.Link, via int32, path [
 
 // wirePath appends to buf the wire the power of the source at src runs along to the part
 // at dst, from src's end: the wire next to dst (or two away, past the block power passes
-// into) carrying src's power with the least loss, then back towards src always to the
+// into) carrying src's power, the one holding it at dst's own loss (the wire that
+// delivered it) first, then the nearest with the least loss, then back towards src always to the
 // wire the signal came from (redstone.System.EachWireStep) with less loss, the least first
 // and the first in EachWireStep's order on a tie, so the path is the shortest the signal
 // takes and stays the same between calls. Nothing is appended when src and dst are next to
@@ -237,7 +293,12 @@ func (rc *regionCircuit) wirePath(src, dst redstone.Pos, buf []cube.Pos) []cube.
 	}
 	var cur redstone.Pos
 	var curLoss, curNear int32
-	found := false
+	found, curExact := false, false
+	// The wire that delivered dst's power holds the source at dst's own loss.
+	dstLoss, hasDst := int32(0), false
+	if d := sys.At(dst); d != nil {
+		dstLoss, hasDst = d.SourceLoss(src)
+	}
 	for _, o := range linkNear {
 		n := redstone.Pos{X: dst.X + o.X, Y: dst.Y + o.Y, Z: dst.Z + o.Z}
 		w := sys.At(n)
@@ -246,8 +307,9 @@ func (rc *regionCircuit) wirePath(src, dst redstone.Pos, buf []cube.Pos) []cube.
 		}
 		loss, ok := w.SourceLoss(src)
 		near := absInt32(o.X) + absInt32(o.Y) + absInt32(o.Z)
-		if ok && (!found || near < curNear || near == curNear && loss < curLoss) {
-			cur, curLoss, curNear, found = n, loss, near, true
+		exact := hasDst && loss == dstLoss
+		if ok && (!found || exact && !curExact || exact == curExact && (near < curNear || near == curNear && loss < curLoss)) {
+			cur, curLoss, curNear, curExact, found = n, loss, near, exact, true
 		}
 	}
 	if !found {

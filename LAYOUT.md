@@ -247,7 +247,9 @@ Folders:
   `Component.EachSource`/`EachDest`, which link a source to everything its
   signal reaches up to the next part, so each part lists only its direct
   feeders and what it feeds directly, wire and powered blocks between
-  included; `circuit/directlinks_test.go`): links merged by position (highest strength, all faces,
+  included; wire and powered blocks list as "Powers" the parts whose path runs through them;
+  an entry the rails handed on to another source lists that source, its line through the place
+  the entry names; `circuit/directlinks_test.go`, `circuit/handedsource_test.go`): links merged by position (highest strength, all faces,
   fewest rails), parts first (4 each, +N more), wire as one count line;
   powered solid blocks are left out; a part reaching itself shows once,
   under "Powered by", as "(itself)" and only while that loop carries power.
