@@ -152,7 +152,8 @@ type fileStamp struct {
 	ok   bool
 }
 
-// New opens the list at c.Path. A missing file is an empty list, written on the first change; a
+// New opens the list at c.Path. A missing file is an empty list, written at once as an empty
+// file, as BDS's server ships one, so there is a file to edit; a
 // file that cannot be read is logged, the list starts empty and the file is not overwritten
 // until it reads. With online mode off and entries in the
 // file, a warning says they grant nothing.
@@ -165,6 +166,14 @@ func New(c Config) *List {
 		return l
 	}
 	if err := l.reload(); errors.Is(err, fs.ErrNotExist) {
+		l.mu.Lock()
+		err = l.save()
+		l.mu.Unlock()
+		if err != nil {
+			l.log.Error("Cannot create the operator list", "file", l.path, "err", err)
+		} else {
+			l.log.Info("Created an empty operator list", "file", l.path)
+		}
 		return l
 	} else if err != nil {
 		l.log.Error("Cannot read the operator list; it is empty until it reads", "file", l.path, "err", err)

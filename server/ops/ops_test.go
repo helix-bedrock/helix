@@ -81,14 +81,18 @@ func TestLoadAndSave(t *testing.T) {
 	}
 }
 
-// A missing file is an empty list and is written on the first change; no temporary files stay.
+// A missing file is an empty list, created at once as an empty file that reads back empty; no
+// temporary files stay.
 func TestMissingFile(t *testing.T) {
 	l, path := open(t, "", true)
 	if len(l.List()) != 0 {
 		t.Fatal("not empty")
 	}
-	if _, err := os.Stat(path); !os.IsNotExist(err) {
-		t.Fatalf("file written before any change: %v", err)
+	if _, err := os.Stat(path); err != nil {
+		t.Fatalf("empty file not created: %v", err)
+	}
+	if err := l.Reload(); err != nil || len(l.List()) != 0 {
+		t.Fatalf("created file reads back as %v, %v", l.List(), err)
 	}
 	if err := l.Add(Entry{XUID: "123", Level: Operator}); err != nil {
 		t.Fatal(err)
