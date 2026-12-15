@@ -357,6 +357,9 @@ func (e chestEntities) New(block uint32) world.BlockEntity {
 	case blockuse.Bed:
 		return newBedEntity()
 	}
+	if kind, ok := skullTypes[name]; ok {
+		return &skullEntity{s: e.s, skullType: kind}
+	}
 	switch {
 	case isCampfireName(name):
 		return &Campfire{s: e.s}
@@ -392,6 +395,8 @@ func (e chestEntities) Load(pos cube.Pos, saved map[string]any) (world.BlockEnti
 		return e.s.loadJukebox(saved), true
 	case nbtkey.BlockEntityBed:
 		return loadBed(saved), true
+	case nbtkey.BlockEntitySkull:
+		return e.s.loadSkull(saved), true
 	case nbtkey.BlockEntityMobSpawner:
 		return e.s.loadSpawner(saved), true
 	case nbtkey.BlockEntityCampfire:

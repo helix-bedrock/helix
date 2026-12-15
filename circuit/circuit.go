@@ -72,6 +72,9 @@ const (
 	kindLectern
 	kindSculk
 	kindShrieker
+	// kindHead is a mob head or skull: a consumer that takes a torch's half pulse, whose
+	// strength a dragon or piglin head's block entity reads to move its mouth.
+	kindHead
 )
 
 // kindOf returns the class of the block called name.
@@ -127,6 +130,9 @@ func kindOf(name string) kind {
 		return kindSculk
 	case blockname.SculkShrieker:
 		return kindShrieker
+	case blockname.SkeletonSkull, blockname.WitherSkeletonSkull, blockname.ZombieHead, blockname.PlayerHead,
+		blockname.CreeperHead, blockname.DragonHead, blockname.PiglinHead:
+		return kindHead
 	}
 	if k, ok := railKind(name); ok {
 		return k
@@ -896,6 +902,13 @@ func (t *Ticker) setup(c *regionCircuit, pos cube.Pos, block uint32, load bool) 
 		// As BDS, a consumer facing the block's facing_direction that is no source of power.
 		// Wire running up past it is set as for the structure block: not checked against BDS.
 		if comp := c.sys.Create(p, redstone.KindConsumer, faceFromIndex(intState(states, statename.FacingDirection))); comp != nil {
+			comp.SetAllowUp(true)
+		}
+	case kindHead:
+		// As BDS's skull: a consumer facing down that accepts a half pulse. Its strength is
+		// read by the head's block entity each tick; the block itself never changes.
+		if comp := c.sys.Create(p, redstone.KindConsumer, redstone.Down); comp != nil {
+			comp.SetHalfPulse(true)
 			comp.SetAllowUp(true)
 		}
 	case kindRod:

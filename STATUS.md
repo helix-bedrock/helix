@@ -115,6 +115,7 @@ The full notes for each part (API names, what is assumed, what differs from BDS)
 - ✅ Pistons and sticky pistons
 - ✅ Observers, pressure plates, note blocks, daylight sensors, target blocks
 - ✅ Tripwire, bells, trapped chests
+- 🧪 Dragon and piglin heads: the mouth moves while powered (BDS 1.26.70's skull block entity)
 - 🧪 TNT and explosions
 - ✅ Rails and minecarts (plain, chest, hopper, TNT)
 - 🧪 Boats and chest boats (every wood and the bamboo raft; an empty boat floats, falls and slides on its own)
