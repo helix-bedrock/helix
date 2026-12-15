@@ -66,7 +66,7 @@ type DebugViewInfo struct {
 }
 
 // debugViewCount is how many debug views there are; their order is DebugViews'.
-const debugViewCount = 9
+const debugViewCount = 10
 
 // DebugViews lists every debug view, in the order /debug shows them. Runs: anywhere.
 func DebugViews() []DebugViewInfo {
@@ -80,6 +80,7 @@ func DebugViews() []DebugViewInfo {
 		{Name: lightName, Title: "Light levels", Category: "World", Icon: "textures/blocks/torch_on", Description: "the light on every surface a mob could stand on, by mode", DefaultRange: 8, MaxRange: 24, Unit: "blocks", Interval: 10},
 		{Name: spawnsName, Title: "Spawn tracking", Category: "World", Icon: "textures/items/egg", Description: "the natural spawner's spawns and refused attempts, with reasons", DefaultRange: 2, MaxRange: 6, Unit: "chunks", Interval: 5},
 		{Name: redstoneTicksName, Title: "Redstone ticks", Category: "Redstone", Icon: "textures/items/repeater", Description: "the order circuit parts changed in the last evaluation, by phase, and the ticks waiting on circuit blocks", DefaultRange: 8, MaxRange: 24, Unit: "blocks", Interval: 1},
+		{Name: blockInfoName, Title: "Block info", Category: "World", Icon: "textures/blocks/command_block", Description: "a panel beside the block you look at: states, layers, light, waiting ticks and a summary of its block entity", DefaultRange: 8, MaxRange: 32, Unit: "blocks", Interval: 4},
 	}
 }
 
@@ -164,8 +165,8 @@ type debugViews struct {
 	moved bool
 	// sendLeft is how many shapes may still be sent this tick.
 	sendLeft int
-	// hitboxes, paths, mobInfo, chunks, chunkInfo, redstone, light, spawns and
-	// redstoneTicks are the views themselves.
+	// hitboxes, paths, mobInfo, chunks, chunkInfo, redstone, light, spawns,
+	// redstoneTicks and blockInfo are the views themselves.
 	hitboxes      hitboxView
 	paths         pathView
 	mobInfo       mobInfoView
@@ -175,6 +176,7 @@ type debugViews struct {
 	light         lightView
 	spawns        spawnView
 	redstoneTicks redstoneTicksView
+	blockInfo     blockInfoView
 	// near, things and shapes are reused each tick.
 	near   []*world.Entity
 	things []debugThing
@@ -194,7 +196,8 @@ func (p *Player) debugManager() *debugViews {
 		m.light.base = 7 << debugShapeShift
 		m.spawns.base = 8 << debugShapeShift
 		m.redstoneTicks.base = 9 << debugShapeShift
-		views := [debugViewCount]debugView{&m.hitboxes, &m.paths, &m.mobInfo, &m.chunks, &m.redstone, &m.chunkInfo, &m.light, &m.spawns, &m.redstoneTicks}
+		m.blockInfo.base = 10 << debugShapeShift
+		views := [debugViewCount]debugView{&m.hitboxes, &m.paths, &m.mobInfo, &m.chunks, &m.redstone, &m.chunkInfo, &m.light, &m.spawns, &m.redstoneTicks, &m.blockInfo}
 		for i, info := range DebugViews() {
 			m.slots[i] = debugSlot{view: views[i], info: info}
 		}

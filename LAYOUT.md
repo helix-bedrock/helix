@@ -311,7 +311,23 @@ Folders:
   last evaluation shows, bright when it ran in the tick the world stands
   at and grey when that tick had none (circuits evaluate every other
   tick), so /tick step shows each step's changes. Circuit blocks with a
-  block tick waiting get the aqua outline and "in N t" (`EachTickIn`).
+  block tick waiting get the aqua outline and "in N t" (`EachTickIn`);
+  `blockinfo` (`blockinfo.go`, 8/32 blocks of reach, every 4 ticks): the
+  block looked at (`lookBlock`, else the first block along the look that
+  is not air, so liquids count) gets a white outline and a panel placed
+  by `panelAt`: name and position, every state and value by name (12 a
+  layer, +N more), the second layer's block and states when it is not air
+  (waterlogging), sky and block light in the block and in the one above,
+  each waiting block tick with its ticks left (both queues, 4 at most; a
+  tick for another block than layer 0's names it) and the block entity's
+  save in short (`SaveData`, read once a second): its ID, then the
+  top-level keys in order without id/x/y/z (12, +N more) with numbers,
+  strings cut at 24 bytes with line breaks and § signs taken out, an item
+  as "item xN", other compounds as "{N keys}", a list of items as "N
+  stacks, M items", other lists as "[N]": nothing inside a compound or a
+  list is ever sent, so a container's contents never reach the client
+  (Helix's own rule). Name, states and layers are put into text only when
+  the block looked at changes.
   Flat text (`flattext.go`): text shapes with their own
   rotation (degrees), no background, front only; lists stay facing text.
   The server program always registers (operators only, `registerToolCommands`) /debug <view> [radius|off], /debug off, /debug list,

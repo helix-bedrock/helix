@@ -135,6 +135,7 @@ it is not yet compared with BDS side by side, so timing, big circuits and edge c
 - 🧪 Reaching any player from any region: `Player.State` to read, `Player.Run` to act, `Host.Find`, `FindName`, `FindXUID`
 - 🧪 `/tick` (Helix's own, operators; BDS has none): `query` (target rate, state, mean and P50/P95/P99 tick time), `rate <1-10000>`, `freeze`, `unfreeze`, `step [time|stop]`, `sprint <time|stop>`; players and what they ride are never frozen; `Server.FreezeTicks`/`StepTicks`/`SprintTicks`/`TickState`/`TickTimes`, cancellable `TickStateEvent`; also a page of the `/debug` menu
 - 🧪 `/debug redstoneticks [radius|off]` (Helix's own debug system, operators): a number above each circuit part that changed in the last circuit evaluation, its place in the evaluation's order, coloured by phase, with its new strength, and the ticks left on circuit blocks with a block tick waiting; with `/tick freeze` and `/tick step` it shows what each step changed. Not tried in game.
+- 🧪 `/debug blockinfo [radius|off]` (Helix's own debug system, operators): a panel beside the block you look at with its name, position, every state, the second layer (waterlogging), sky and block light, the block ticks waiting with ticks left, and its block entity's saved data in short (top-level keys; items and lists are counted, never listed, so a container's contents never reach the client). Not tried in game.
 
 ## Not started
 
