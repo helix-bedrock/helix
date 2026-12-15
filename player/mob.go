@@ -48,7 +48,11 @@ func (s *Host) setUpMobs() {
 	s.mobs = mob.NewRuntime(blocks, s, s.log)
 	s.mobs.ItemRules = itemRules{s}
 	for _, t := range s.reg.EntityTypes.All() {
-		if t.Name == registry.Player || len(t.Definition) == 0 {
+		if t.Name == registry.Player {
+			s.playerEvents = definitionEvents(t.Definition)
+			continue
+		}
+		if len(t.Definition) == 0 {
 			continue
 		}
 		if err := s.mobs.Parse(t.Name, t.Definition); err != nil {

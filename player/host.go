@@ -227,6 +227,9 @@ type Host struct {
 	storageIDs atomic.Int32
 	// mobs runs every mob from its entity definition.
 	mobs *mob.Runtime
+	// playerEvents is the events of the player's entity file (BDS's raid omen events), read
+	// at boot, which /event entity runs on a player. Read only after boot.
+	playerEvents map[string]struct{}
 	// propertySync is a SyncActorProperty for each mob type with client-synced properties,
 	// sent on join (mobprops.go).
 	propertySync []packet.Packet

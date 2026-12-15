@@ -47,3 +47,6 @@ server.properties
 
 # Server structure files (local only)
 /structures/
+
+# Written by the load test server
+/debug/sim/permissions.json

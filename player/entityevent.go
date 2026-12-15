@@ -1,6 +1,8 @@
 package player
 
 import (
+	"encoding/json"
+
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix/command"
 )
@@ -17,14 +19,16 @@ func (m *Mob) RunEvent(event string) bool {
 }
 
 // RunEntityEvent runs the event on a target as BDS's /event entity does and gives the
-// target's entity type, such as minecraft:cow, which the command's messages list. Only mobs
-// have an entity file with events in Helix, so players and other entities report false.
-// A player target is not touched; an EntityTarget must be on the caller's region, as
-// selectors hand them out.
+// target's entity type, such as minecraft:cow, which the command's messages list. Mobs run
+// their entity file's event. A player reports true for an event of the player's entity file
+// (its raid omen events) and is not changed, as Helix has no raids yet; other entities have
+// no events and report false. An EntityTarget must be on the caller's region, as selectors
+// hand them out.
 func RunEntityEvent(t command.Target, event string) (entityType string, ran bool) {
 	switch t := t.(type) {
 	case *Player:
-		return entityname.Player, false
+		_, ok := t.s.playerEvents[event]
+		return entityname.Player, ok
 	case EntityTarget:
 		if m, ok := t.e.Owner().(*Mob); ok {
 			return m.Type(), m.RunEvent(event)
@@ -32,4 +36,22 @@ func RunEntityEvent(t command.Target, event string) (entityType string, ran bool
 		return t.entityType(), false
 	}
 	return "", false
+}
+
+// definitionEvents reads the names of the events in an entity file, nil when it has none or
+// cannot be read.
+func definitionEvents(def json.RawMessage) map[string]struct{} {
+	var f struct {
+		Entity struct {
+			Events map[string]json.RawMessage `json:"events"`
+		} `json:"minecraft:entity"`
+	}
+	if len(def) == 0 || json.Unmarshal(def, &f) != nil || len(f.Entity.Events) == 0 {
+		return nil
+	}
+	events := make(map[string]struct{}, len(f.Entity.Events))
+	for name := range f.Entity.Events {
+		events[name] = struct{}{}
+	}
+	return events
 }

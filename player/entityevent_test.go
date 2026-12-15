@@ -49,5 +49,9 @@ func TestRunEntityEvent(t *testing.T) {
 		if typ, ok := RunEntityEvent(p, "minecraft:ageable_grow_up"); ok || typ != entityname.Player {
 			t.Errorf("player: %q %v", typ, ok)
 		}
+		// The player's own file has BDS's raid omen events.
+		if typ, ok := RunEntityEvent(p, "minecraft:gain_raid_omen"); !ok || typ != entityname.Player {
+			t.Errorf("player raid omen event: %q %v", typ, ok)
+		}
 	})
 }
