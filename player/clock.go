@@ -53,7 +53,7 @@ func (s *Host) SyncClocks() {
 				continue
 			}
 			if world == nil {
-				world = clockSync(s.clock.Time(), false)
+				world = clockSync(s.clock.Time(), s.clockPaused())
 			}
 			p.sendNow(world)
 		}

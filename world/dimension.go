@@ -128,8 +128,11 @@ func DefaultConfig() Config {
 // TickDuration is the length of a tick: 20 ticks a second, as BDS.
 const TickDuration = 50 * time.Millisecond
 
-// MinTickLength is the shortest tick Scheduler.SetTickLength allows: 1000 ticks a second.
-const MinTickLength = time.Millisecond
+// MinTickLength is the shortest tick Scheduler.SetTickLength allows: 10000 ticks a second.
+// The world's tick counts at that rate whatever the machine manages; regions tick as often
+// as the system's timers and their own work let them, which Scheduler.TickTimes and the
+// regions' TPS show.
+const MinTickLength = 100 * time.Microsecond
 
 const (
 	// chunksPerTick is how many chunks a player may be sent or have asked

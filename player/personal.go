@@ -62,9 +62,10 @@ func (p *Player) seenClock() (time int32, paused bool) {
 	t := p.personalTime.Load()
 	switch {
 	case t == nil:
-		return c.Time(), false
+		// Frozen ticks stop the time of day: the client's own clock must stop too.
+		return c.Time(), p.s.clockPaused()
 	case t.relative:
-		return int32(min(max(int64(c.Time())+int64(t.time), 0), math.MaxInt32)), false //nolint:gosec // kept in range
+		return int32(min(max(int64(c.Time())+int64(t.time), 0), math.MaxInt32)), p.s.clockPaused() //nolint:gosec // kept in range
 	}
 	return t.time, true
 }

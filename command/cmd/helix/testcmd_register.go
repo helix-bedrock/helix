@@ -183,12 +183,6 @@ func registerTestCommands(setup *player.Setup, srv *atomic.Pointer[helix.Server]
 			}
 			return lightning(srv.Load(), p, args)
 		}},
-		{tickRateCommand, "Speeds the world up or slows it down: <ticks a second, 1-1000>, reset (20), or nothing to see it.", []testForm{form(command.Opt("tps", float32(0))), form(command.Lit("reset"))}, func(_ *player.Player, args []string) string {
-			if !registry() {
-				return ""
-			}
-			return tickRate(srv.Load(), args)
-		}},
 		{transformFastCommand, "Hurries the transforming mobs near you, such as a zombie villager being cured: [seconds left, default 5] [radius].", []testForm{form(command.Opt("seconds", float32(0)), command.Opt("radius", float32(0)))}, func(p *player.Player, args []string) string {
 			if !registry() {
 				return ""
@@ -228,8 +222,8 @@ func registerTestCommands(setup *player.Setup, srv *atomic.Pointer[helix.Server]
 const toolOwner = "helix"
 
 // registerToolCommands puts Helix's own operator tools on the command manager, whatever
-// the -testcmds flag says: /debug (debug views), /nbt (saved data) and /remove (takes an
-// entity out without a death), and the stick click that pins redstone panels. Only
+// the -testcmds flag says: /debug (debug views), /tick (tick rate, freeze, step, sprint),
+// /nbt (saved data) and /remove (takes an entity out without a death), and the stick click that pins redstone panels. Only
 // operators see and run them. srv holds the server once it is built.
 func registerToolCommands(setup *player.Setup, srv *atomic.Pointer[helix.Server]) error {
 	if err := registerRedstonePinClick(setup); err != nil {
@@ -246,6 +240,12 @@ func registerToolCommands(setup *player.Setup, srv *atomic.Pointer[helix.Server]
 				return ""
 			}
 			return debugRun(p, args)
+		}},
+		{tickCommand, "The world's ticks: query, rate <1-10000>, freeze, unfreeze, step [time|stop], sprint <time|stop>; a time is ticks (20, 20t), seconds (5s) or days (1d).", tickForms(), func(p *player.Player, args []string) string {
+			if !registry() {
+				return ""
+			}
+			return tickRun(p, args)
 		}},
 		{nbtCommand, "Shows saved NBT, like /data get: [hand|block|self] [path] [copy]; nothing for what you look at.", nbtForms(), func(p *player.Player, args []string) string {
 			if !registry() {

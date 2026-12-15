@@ -340,7 +340,7 @@ func (r *Region) loadTicks(c *Chunk, col *chunk.Column) {
 		return false
 	}
 	c.ticks.load(col.ScheduledBlocks, col.Tick, r.blockType, present)
-	c.ticks.rebase(r.d.sched.CurrentTick())
+	c.ticks.rebase(r.CurrentTick())
 	c.randomTicks.load(col.RandomTicks, col.RandomTick, r.blockType, present)
 }
 
@@ -385,8 +385,14 @@ func (r *Region) AppendTickDelays(dst []int32, pos cube.Pos) []int32 {
 	return dst
 }
 
-// CurrentTick returns the world's tick. Runs: anywhere.
-func (r *Region) CurrentTick() int64 { return r.d.sched.CurrentTick() }
+// CurrentTick returns the world's tick as this region has it: the world's while it runs
+// normally, and while the ticks are frozen, stepped or sprinted the last tick this region
+// simulated. Runs: anywhere.
+func (r *Region) CurrentTick() int64 { return r.d.sched.TickOf(&r.gate) }
+
+// Simulating reports whether the region's current tick simulates the world: false while the
+// world's ticks are frozen (Scheduler.Freeze), when only its players are served. Runs: owner.
+func (r *Region) Simulating() bool { return r.simulating }
 
 // CancelTick removes every tick for block's type waiting at pos on the ticking
 // queue, as a lamp that gets power again does. Runs: owner.
@@ -497,7 +503,7 @@ func (r *Region) runQueue(c *Chunk, q *tickQueue, now int64) {
 // ticking ticket once, in the order of the players and their zones, then
 // of the tickets.
 func (r *Region) tickBlocks() {
-	now := r.d.sched.CurrentTick()
+	now := r.simTick
 	pass := int64(r.ticks) //nolint:gosec // a tick count
 	speed := r.d.randomTickSpeed.Load()
 	r.planRandomTicks(pass, speed)

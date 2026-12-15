@@ -322,11 +322,45 @@ Folders:
   `Player.RemoveEntity` in `player/remove.go`: each kind's own despawn
   removal, no death, drops or experience; fires `EntityRemoveEvent` (command); riders, rides and
   leashes let go with no lead dropped; players skipped).
-  Tick rate: `Scheduler.SetTickLength` (min `MinTickLength`, 1 ms) changes how
+  Tick rate: `Scheduler.SetTickLength` (min `MinTickLength`, 0.1 ms: 10000 ticks a
+  second) changes how
   long a tick is; regions, `CurrentTick` (so scheduled ticks and the time of
   day) and the global loop (weather, sleeping, plugin tasks) follow it, and
   region TPS is capped at that rate (`TickMeter.RateTPS`).
-  `Server.SetTickRate`/`TickRate`; `-testcmds` adds /tickrate [tps|reset].
+  `Server.SetTickRate`/`TickRate` (`Host.SetTickRate`, `MinTickRate`/`MaxTickRate`).
+  Tick freeze, step and sprint (`world/tickstate.go`, Helix's own; BDS has
+  none): the scheduler's clock is gated (`TickMode` running, frozen, stepping,
+  sprinting; `Scheduler.Freeze`/`Unfreeze`/`Step`/`StopStep`/`Sprint`/
+  `StopSprint`/`TickState`/`Frozen`/`Sprinting`), and each simulating part (a
+  region, the Host's global loop) owns a `SimGate` and asks
+  `Scheduler.Advance` once per tick of its own, which counts that part's
+  simulated ticks: a step or sprint of N runs every part exactly N times on
+  any number of cores, a part behind catching up one per tick; a new sprint
+  starts from the furthest part. Frozen, a region tick still drains its work,
+  ticks players, sends chunks and movement and saves, but skips block ticks
+  (random, scheduled, block entities, chunk weather, spawning), circuits and
+  every entity that is not a player unless `Region.KeepTicking` marked it this
+  tick (what a player rides and its riders, `Player.keepRideTicking`); when a
+  region's simulation stops its entities are sent zero motion so clients do
+  not let them drift (`stillEntities`). `CurrentTick` stands still (so the
+  time of day does; clients get the clock as paused), `Region.CurrentTick` is
+  the region's own simulated tick, `Region.Simulating`. A sprint schedules
+  regions back to back (`Scheduler.Pace`), ignores freeze while it runs
+  (freeze/unfreeze then set what it returns to), reports a `SprintResult`
+  (ticks ran, time, `TPS`, `PerTick`) and puts the world back at the tick the
+  furthest part reached. `Scheduler.TickTimes`: mean, P50, P95, P99 over a
+  lock-free ring of the last 100 simulated region tick times, no allocations.
+  `player/tickstate.go`: `Host.FreezeTicks`/`UnfreezeTicks`/`StepTicks`/
+  `StopStepTicks`/`SprintTicks`/`StopSprintTicks`/`TickState`/`TickTimes`
+  (the same on `Server`) fire the cancellable `TickStateEvent`
+  (`OnTickState`; `ErrTickStateCancelled`) first; frozen, the global loop skips
+  sleeping and the weather (plugin tasks run on); `Host.TellOperators`. Not
+  saved: a restart runs normally at 20. The server program always registers
+  the operator-only /tick (`command/cmd/helix/tickcmd.go`): query, rate
+  <1-10000>, freeze, unfreeze, step [time|stop], sprint <time|stop>, a time
+  being ticks (20, 20t), seconds (5s) or days (1d); every change is answered
+  to the runner and shown to the operators online; the debug menu's Ticks page
+  (`tickmenu.go`) runs the same code.
   Generators: `Flat`
   (level.dat's layers), `Empty`, any `Generator`; a `ColumnGenerator` also
   hands over block entities, a `Spawner` answers the spawn height.

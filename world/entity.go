@@ -51,6 +51,9 @@ type Entity struct {
 	// frozen is set for this tick when the entity's chunk is not ticking: it neither thinks
 	// nor takes input (tickEntities).
 	frozen bool
+	// keepTick is the region tick (Region.ticks) the entity ticks in although the world's
+	// ticks are frozen (Region.KeepTicking).
+	keepTick uint64
 	// known are the entities this player was shown, and whether the last
 	// scan saw them. Players only.
 	known map[*Entity]known
@@ -678,7 +681,9 @@ func (r *Region) tickEntities(players bool) {
 		if (e.conf.Viewer != nil) != players {
 			continue
 		}
-		e.frozen = !r.entityTicks(e)
+		// While the world's ticks are frozen only the entities kept ticking (what a player
+		// rides) run.
+		e.frozen = !r.entityTicks(e) || !players && !r.simulating && e.keepTick != r.ticks
 		if (e.conf.Physics != nil || e.conf.Publish != nil || e.conf.Serial != nil || e.conf.Think != nil) && !e.frozen {
 			r.thinkers = append(r.thinkers, e)
 		}
@@ -724,6 +729,27 @@ func (r *Region) sweepRemoved() {
 		return rem
 	})
 	r.syncPlayers()
+}
+
+// KeepTicking makes e tick in this region tick even though the world's ticks are frozen
+// (Scheduler.Freeze): for what a player rides, so vehicles stay usable. It lasts for this
+// tick only, and must be called before the entities tick: from a player's own tick. Runs:
+// owner.
+func (r *Region) KeepTicking(e *Entity) {
+	if e != nil {
+		e.keepTick = r.ticks
+	}
+}
+
+// stillEntities tells the viewers of every entity that stopped ticking with the world's
+// ticks that it has no motion, so clients do not let it drift on while it stands still.
+// Runs when a region's simulation stops, after its players ticked.
+func (r *Region) stillEntities() {
+	for _, e := range r.entities {
+		if e.conf.Viewer == nil && e.keepTick != r.ticks {
+			e.Send(&packet.SetActorMotion{EntityRuntimeID: e.RuntimeID(), Tick: e.tick})
+		}
+	}
 }
 
 // entityTicks reports whether e ticks this tick: a player's entity always, any other while

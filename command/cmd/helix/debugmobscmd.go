@@ -87,10 +87,11 @@ var debugTraceActionTitles = []string{
 }
 
 // debugMenuExtras are the buttons the debug menu shows after the views, in order: the mob
-// trace page and the component group page.
+// trace page, the component group page and the ticks page (tickmenu.go).
 var debugMenuExtras = []uiform.Button{
 	{Text: "§lMob trace§r\nEntities · watch mobs tick by tick", Image: "textures/items/clock_item"},
 	{Text: "§lComponent group§r\nEntities · add a group to mobs near you", Image: "textures/items/book_writable"},
+	{Text: "§lTicks§r\nWorld · rate, freeze, step, sprint", Image: "textures/ui/timer"},
 }
 
 // debugTraceMenu shows the player the mob trace page: an action, a mob type and a number

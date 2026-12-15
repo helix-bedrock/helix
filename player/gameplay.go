@@ -215,6 +215,8 @@ type eventLists struct {
 	timeSkipEv  listeners[TimeSkipEvent]
 	weatherEv   listeners[WeatherChangeEvent]
 	thunderEv   listeners[ThunderChangeEvent]
+	// tickStateEv fires before the world's ticks are frozen, stepped or sprinted (tickstate.go).
+	tickStateEv listeners[TickStateEvent]
 	// Blocks growing, spreading and wasting on their own, and bone meal.
 	blockGrowEv     listeners[BlockGrowEvent]
 	blockSpreadEv   listeners[BlockSpreadEvent]

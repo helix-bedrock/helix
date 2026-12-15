@@ -153,6 +153,8 @@ type Host struct {
 	log          *slog.Logger
 	onPanic      func(v any, stack []byte)
 	onTick       func()
+	// ticks is the Host's part in freezing and stepping the world's ticks (tickstate.go).
+	ticks tickGate
 	// onPlayerPanic is HostConfig.OnPlayerPanic.
 	onPlayerPanic func(p *Player, v any, stack []byte) bool
 	reg           *registry.Registry

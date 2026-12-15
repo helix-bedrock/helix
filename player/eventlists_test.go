@@ -128,6 +128,7 @@ func TestEveryEventFires(t *testing.T) {
 	must("OnTame", OnTame(ps, func(*TameEvent) { ran["OnTame"]++ }, Normal))
 	must("OnTeleport", OnTeleport(ps, func(*TeleportEvent) { ran["OnTeleport"]++ }, Normal))
 	must("OnThunderChange", OnThunderChange(ps, func(*ThunderChangeEvent) { ran["OnThunderChange"]++ }, Normal))
+	must("OnTickState", OnTickState(ps, func(*TickStateEvent) { ran["OnTickState"]++ }, Normal))
 	must("OnTimeSkip", OnTimeSkip(ps, func(*TimeSkipEvent) { ran["OnTimeSkip"]++ }, Normal))
 	must("OnTrade", OnTrade(ps, func(*TradeEvent) { ran["OnTrade"]++ }, Normal))
 	must("OnUnleash", OnUnleash(ps, func(*UnleashEvent) { ran["OnUnleash"]++ }, Normal))
@@ -226,6 +227,7 @@ func TestEveryEventFires(t *testing.T) {
 		g.itemMergeEv.fire(&ItemMergeEvent{})
 		g.lightningEv.fire(&LightningStrikeEvent{})
 		g.timeSkipEv.fire(&TimeSkipEvent{})
+		g.tickStateEv.fire(&TickStateEvent{})
 		g.weatherEv.fire(&WeatherChangeEvent{})
 		g.thunderEv.fire(&ThunderChangeEvent{})
 		g.blockGrowEv.fire(&BlockGrowEvent{})
@@ -261,16 +263,16 @@ func TestEveryEventFires(t *testing.T) {
 		g.combustEv.fire(&CombustEvent{})
 	}
 	fire()
-	if len(ran) != 118 {
-		t.Errorf("%d events fired, want 118", len(ran))
+	if len(ran) != 119 {
+		t.Errorf("%d events fired, want 119", len(ran))
 	}
 	for name, n := range ran {
 		if n != 1 {
 			t.Errorf("%s: listener ran %d times, want 1", name, n)
 		}
 	}
-	if len(g.events) != 118 {
-		t.Errorf("%d event lists frozen, want 118", len(g.events))
+	if len(g.events) != 119 {
+		t.Errorf("%d event lists frozen, want 119", len(g.events))
 	}
 	s.h.owners.SetEnabled("test", false)
 	fire()

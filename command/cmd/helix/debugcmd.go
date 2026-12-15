@@ -261,8 +261,8 @@ var debugRedstoneColourTitles = [...]string{"Producer colour", "Consumer colour"
 var debugCategories = []string{"Entities", "World", "Redstone"}
 
 // debugMenu shows the player the debug menu: one button per view, grouped by category, each
-// saying whether the view is on and at what range, then the mob trace and component group
-// pages (debugMenuExtras), and a last button that turns every view off. A view's button
+// saying whether the view is on and at what range, then the mob trace, component group
+// and ticks pages (debugMenuExtras), and a last button that turns every view off. A view's button
 // opens debugViewMenu.
 func debugMenu(p *player.Player) {
 	var order []player.DebugViewInfo
@@ -297,6 +297,8 @@ func debugMenu(p *player.Player) {
 			debugTraceMenu(p)
 		case r.Button == len(order)+1:
 			debugGroupMenu(p)
+		case r.Button == len(order)+2:
+			debugTickMenu(p)
 		case r.Button == len(order)+len(debugMenuExtras):
 			p.StopDebugViews()
 			debugMenu(p)

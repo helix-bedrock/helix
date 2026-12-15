@@ -92,6 +92,10 @@ func (r *Region) MSPT() time.Duration {
 // Runs: anywhere.
 func (d *Dimension) TickLength() time.Duration { return d.sched.TickLength() }
 
+// Pace is the tick length the dimension's regions are scheduled by right now: TickLength, or
+// next to nothing during a tick sprint (Scheduler.Sprint). Runs: anywhere.
+func (d *Dimension) Pace() time.Duration { return d.sched.Pace() }
+
 // TPS is the mean TPS of the dimension's regions, MaxTPS with none. Runs: anywhere.
 func (d *Dimension) TPS() float64 {
 	sum, n := d.SumTPS()

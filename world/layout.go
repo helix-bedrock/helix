@@ -28,6 +28,7 @@ func (d *Dimension) newRegion(next time.Time) *Region {
 		byChunk: map[mcdb.ChunkPos][]*Entity{}, actorsByChunk: map[mcdb.ChunkPos]*actorList{}, lcg: randomTickSeed, light: &lightWork{},
 	}
 	d.regions = append(d.regions, r)
+	d.sched.Register(&r.gate)
 	return r
 }
 
@@ -42,6 +43,7 @@ func (d *Dimension) schedule(r *Region) {
 // d.mu.
 func (d *Dimension) kill(r *Region) {
 	r.state = stateDead
+	d.sched.Unregister(&r.gate)
 	for s := range r.sections {
 		if d.sections[s] == r {
 			delete(d.sections, s)
@@ -77,16 +79,20 @@ func (d *Dimension) runTick(r *Region) {
 	r.state = stateReady
 	r.info = RegionInfo{Chunks: len(r.chunks), Viewers: len(r.viewers), LastTick: took}
 	r.meter.Add(start, took)
+	if r.simulating {
+		d.sched.times.add(took)
+	}
 	// Ticks keep to a fixed schedule, so a tick that started a little late (timers wake up
 	// a millisecond or so after they were due) is made up by the next one starting a little
 	// sooner, and the rate stays at 20, as BDS's. A region a whole tick or more behind starts
 	// its schedule again from now: it never ticks twice in a row to catch up.
-	length := d.sched.TickLength()
+	// Pace, not TickLength: during a sprint the next tick is due at once.
+	length := d.sched.Pace()
 	if r.next.Add(length).Before(start) {
 		r.next = start
 	}
 	r.next = r.next.Add(length)
-	if took > length && start.Sub(r.lastWarn) > overrunWarnEvery {
+	if took > length && length > sprintPace && start.Sub(r.lastWarn) > overrunWarnEvery {
 		r.lastWarn = start
 		d.log.Warn("region tick over budget", "region", r.id, "took", took, "chunks", len(r.chunks), "viewers", len(r.viewers), "entities", len(r.entities), "phases", r.phases.String())
 	}

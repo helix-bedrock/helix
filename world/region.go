@@ -42,6 +42,15 @@ type Region struct {
 	seq uint64
 	// ticking is set while the region's tick runs, for owner checks.
 	ticking atomic.Bool
+	// gate is the region's place in the world's ticks while they are frozen, stepped or
+	// sprinted (tickstate.go); simTick is the world tick this region tick simulates, and
+	// simulating whether it simulates at all (false while frozen). Both set at each tick's
+	// start.
+	gate       SimGate
+	simTick    int64
+	simulating bool
+	// simulated is simulating of the tick before, to tell when the simulation stops.
+	simulated bool
 	// parallel is set while a Parallel phase runs, when reads must not write; job is that
 	// phase, reused.
 	parallel atomic.Bool
@@ -411,11 +420,15 @@ func (r *Region) post(e entry) {
 // chunks' block ticks and block entities, then the entities, then the circuits (BDS ticks
 // chunks, then actors, then evaluates redstone). Then what players see (BDS's order:
 // entities entering and leaving view, then movement), one flush per player, saving, and
-// handing the entities that left to their new region.
+// handing the entities that left to their new region. While the world's ticks are frozen
+// (Scheduler.Freeze) the chunks, the entities that are not players and the circuits are left
+// out; everything else runs, so players still move, build and are sent what changes.
 func (r *Region) tick() {
 	t := &r.phases
 	t.start()
 	r.ticks++
+	// Frozen ticks simulate nothing: the region still ticks for its players.
+	r.simTick, r.simulating = r.d.sched.Advance(&r.gate)
 	r.drain()
 	t.mark(PhaseDrain)
 	r.tickPlayers()
@@ -423,11 +436,20 @@ func (r *Region) tick() {
 	r.planViewers()
 	r.viewers = slices.DeleteFunc(r.viewers, func(v *Viewer) bool { return !r.updateViewer(v) })
 	t.mark(PhaseViewers)
-	r.tickBlocks()
+	if r.simulating {
+		r.tickBlocks()
+	}
 	t.mark(PhaseBlocks)
+	if r.simulating != r.simulated {
+		r.simulated = r.simulating
+		if !r.simulating {
+			r.stillEntities()
+		}
+	}
+	// Frozen, only what a player rides ticks (KeepTicking); removed entities still go.
 	r.tickActors()
 	t.mark(PhaseEntities)
-	if rt, ok := r.d.conf.Ticker.(RegionTicker); ok {
+	if rt, ok := r.d.conf.Ticker.(RegionTicker); ok && r.simulating {
 		rt.AfterEntities(r)
 	}
 	t.mark(PhaseCircuits)

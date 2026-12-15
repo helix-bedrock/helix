@@ -33,6 +33,16 @@ type Scheduler struct {
 	help     chan *parallelJob
 	helpWG   sync.WaitGroup
 	helpOnce sync.Once
+	// gates are the simulating parts a sprint waits for (Register). Under mu.
+	gates []*SimGate
+	// sprint is the sprint in progress, nil for none. Under mu.
+	sprint *sprintRun
+	// sprinting is set while sprint is, read by Pace without the lock.
+	sprinting atomic.Bool
+	// sprintWG waits for the sprint's watcher when the scheduler closes.
+	sprintWG sync.WaitGroup
+	// times are the last simulated region tick times, for TickTimes.
+	times tickTimes
 }
 
 // PanicHandler is told of a panic the world recovered: what was panicked with and the stack.
@@ -73,6 +83,14 @@ type tickClock struct {
 	start time.Time
 	// length is a tick's length: TickDuration unless SetTickLength changed it.
 	length time.Duration
+	// gated says the simulation is frozen, stepping or sprinting (tickstate.go): the clock
+	// then advances at most limit ticks past tick, and a part simulates only up to it.
+	gated bool
+	// limit is how many ticks a gated clock may still advance: 0 frozen, the ticks of a step.
+	limit int64
+	// floor is the world tick the gating began at: a part that last simulated before it
+	// counts as being at it, so no part runs a tick the freeze already stopped.
+	floor int64
 }
 
 // SetCurrentTick sets the world's tick, level.dat's currentTick, to tick
@@ -90,9 +108,11 @@ func (s *Scheduler) SetTickLength(length time.Duration) {
 	length = max(length, MinTickLength)
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	tick := s.CurrentTick()
+	c, t := s.clock.Load(), time.Now()
+	tick := c.now(t)
 	s.length.Store(int64(length))
-	s.clock.Store(&tickClock{tick: tick, start: time.Now(), length: length})
+	// A frozen world stays frozen, and a step keeps the ticks it has left.
+	s.clock.Store(&tickClock{tick: tick, start: t, length: length, gated: c.gated, limit: max(c.tick+c.limit-tick, 0), floor: c.floor})
 }
 
 // TickLength is how long a tick is: TickDuration unless SetTickLength changed it. Safe from
@@ -104,12 +124,12 @@ func (s *Scheduler) TickLength() time.Duration {
 	return TickDuration
 }
 
-// CurrentTick returns the world's tick: the one set plus the ticks since.
+// CurrentTick returns the world's tick: the one set plus the ticks since. It stands still
+// while the ticks are frozen, and during a step or sprint it is the tick released so far.
 // Every region and dimension ticking on s shares it, so tick times stay
 // valid when chunks move between regions. Safe from any goroutine.
 func (s *Scheduler) CurrentTick() int64 {
-	c := s.clock.Load()
-	return c.tick + int64(time.Since(c.start)/c.length)
+	return s.clock.Load().now(time.Now())
 }
 
 // NewScheduler starts a scheduler with n tick goroutines; 0 means one per
@@ -139,6 +159,7 @@ func NewScheduler(n int) *Scheduler {
 func (s *Scheduler) Close() {
 	s.once.Do(func() { close(s.stop) })
 	s.wg.Wait()
+	s.sprintWG.Wait()
 	s.helpOnce.Do(s.stopHelpers)
 }
 
