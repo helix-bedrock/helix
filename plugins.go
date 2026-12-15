@@ -9,8 +9,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/helix-bedrock/helix/plugin"
-	"github.com/helix-bedrock/helix/task"
+	"github.com/helix-bedrock/helix/server/plugin"
+	"github.com/helix-bedrock/helix/server/task"
 )
 
 // The errors of turning plugins on and off.
@@ -376,3 +376,8 @@ func (ps *Plugins) end(e *entry, state PluginState) {
 
 // Plugins are the server's plugins.
 func (s *Server) Plugins() *Plugins { return s.plugins }
+
+// Started returns a channel that is closed once every plugin was enabled at the start of
+// Run, whether or not each one came on. Whole-server tests wait on it before they act.
+// Runs: anywhere.
+func (ps *Plugins) Started() <-chan struct{} { return ps.started }

@@ -9,9 +9,9 @@ import (
 
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/data"
-	"github.com/helix-bedrock/helix/loot"
-	"github.com/helix-bedrock/helix/plugin"
-	"github.com/helix-bedrock/helix/registry"
+	"github.com/helix-bedrock/helix/game/loot"
+	"github.com/helix-bedrock/helix/server/plugin"
+	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/world/cube"

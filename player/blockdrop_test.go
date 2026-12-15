@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"github.com/helix-bedrock/helix-data/data"
-	"github.com/helix-bedrock/helix/loot"
+	"github.com/helix-bedrock/helix/game/loot"
 )
 
 // TestBlockDrops checks a real drop through the registry, and that every item and

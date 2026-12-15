@@ -5,7 +5,7 @@ import (
 	"math"
 	"math/rand/v2"
 
-	"github.com/helix-bedrock/helix/plugin"
+	"github.com/helix-bedrock/helix/server/plugin"
 
 	"github.com/helix-bedrock/entity/behavior"
 
@@ -13,7 +13,7 @@ import (
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix-data/statename"
-	"github.com/helix-bedrock/helix/registry"
+	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"

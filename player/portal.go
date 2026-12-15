@@ -5,7 +5,7 @@ import (
 	"math/rand/v2"
 
 	"github.com/go-gl/mathgl/mgl32"
-	"github.com/helix-bedrock/helix/portal"
+	"github.com/helix-bedrock/helix/game/portal"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"

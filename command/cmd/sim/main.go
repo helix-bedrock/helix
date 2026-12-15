@@ -23,7 +23,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/helix-bedrock/helix/sim"
+	"github.com/helix-bedrock/helix/debug/sim"
 )
 
 func main() {

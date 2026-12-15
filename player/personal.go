@@ -4,8 +4,8 @@ import (
 	"math"
 	"slices"
 
-	"github.com/helix-bedrock/helix/daytime"
-	"github.com/helix-bedrock/helix/weather"
+	"github.com/helix-bedrock/helix/game/daytime"
+	"github.com/helix-bedrock/helix/game/weather"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
 )

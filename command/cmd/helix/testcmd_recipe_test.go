@@ -3,7 +3,7 @@ package main
 import (
 	"testing"
 
-	"github.com/helix-bedrock/helix/registry"
+	"github.com/helix-bedrock/helix/server/registry"
 
 	"github.com/helix-bedrock/helix-data/itemname"
 )

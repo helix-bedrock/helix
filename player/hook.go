@@ -3,7 +3,7 @@ package player
 import (
 	"time"
 
-	"github.com/helix-bedrock/helix/plugin"
+	"github.com/helix-bedrock/helix/server/plugin"
 )
 
 // vanillaOwner is who vanilla registers as. Its handlers are never off and are not guarded

@@ -1,7 +1,7 @@
 package player
 
 import (
-	"github.com/helix-bedrock/helix/crafting"
+	"github.com/helix-bedrock/helix/game/crafting"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"

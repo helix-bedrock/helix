@@ -4,7 +4,7 @@ import (
 	"math/rand/v2"
 	"slices"
 
-	"github.com/helix-bedrock/helix/loot"
+	"github.com/helix-bedrock/helix/game/loot"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/nbtkey"
 	wgrand "github.com/helix-bedrock/worldgen/rand"

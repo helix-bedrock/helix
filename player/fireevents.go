@@ -3,7 +3,7 @@ package player
 import (
 	"github.com/go-gl/mathgl/mgl32"
 
-	"github.com/helix-bedrock/helix/fire"
+	"github.com/helix-bedrock/helix/block/fire"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 )

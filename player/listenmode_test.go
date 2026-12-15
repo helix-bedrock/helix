@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/helix-bedrock/helix/plugin"
+	"github.com/helix-bedrock/helix/server/plugin"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"

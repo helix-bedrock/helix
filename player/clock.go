@@ -1,7 +1,7 @@
 package player
 
 import (
-	"github.com/helix-bedrock/helix/daytime"
+	"github.com/helix-bedrock/helix/game/daytime"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
 )

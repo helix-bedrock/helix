@@ -5,7 +5,7 @@ import (
 	"strings"
 	"sync/atomic"
 
-	"github.com/helix-bedrock/helix/daytime"
+	"github.com/helix-bedrock/helix/game/daytime"
 
 	"github.com/helix-bedrock/helix"
 	"github.com/helix-bedrock/helix/command"

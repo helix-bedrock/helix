@@ -5,7 +5,7 @@ import (
 
 	"github.com/helix-bedrock/entity/path"
 	"github.com/helix-bedrock/helix-data/statename"
-	"github.com/helix-bedrock/helix/registry"
+	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/world/cube"
 )
 

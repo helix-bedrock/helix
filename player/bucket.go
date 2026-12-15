@@ -1,9 +1,9 @@
 package player
 
 import (
-	"github.com/helix-bedrock/helix/liquid"
-	"github.com/helix-bedrock/helix/particle"
-	"github.com/helix-bedrock/helix/registry"
+	"github.com/helix-bedrock/helix/block/liquid"
+	"github.com/helix-bedrock/helix/server/particle"
+	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"

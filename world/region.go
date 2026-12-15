@@ -9,8 +9,8 @@ import (
 	"github.com/helix-bedrock/protocol/packet"
 
 	"github.com/helix-bedrock/helix-data/statename"
-	"github.com/helix-bedrock/helix/direction"
-	"github.com/helix-bedrock/helix/registry"
+	"github.com/helix-bedrock/helix/game/direction"
+	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/world/chunk"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"

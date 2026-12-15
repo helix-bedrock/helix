@@ -6,7 +6,7 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/definition"
-	"github.com/helix-bedrock/helix/turtleegg"
+	"github.com/helix-bedrock/helix/block/egg"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
@@ -29,7 +29,7 @@ import (
 //     than 0.512, nor mobs with mobgriefing off or players without the mine ability.
 
 const (
-	nameTurtleEgg = turtleegg.Name
+	nameTurtleEgg = egg.TurtleName
 
 	eggSunFrom, eggSunTo = 0.65, 0.69
 	eggOtherOdds         = 500
@@ -64,7 +64,7 @@ func (s *Host) eggState(block uint32, key string, values []string) int {
 	return 0
 }
 
-// TickEgg implements turtleegg.Eggs. Runs: owner of the region.
+// TickEgg implements egg.TurtleEggs. Runs: owner of the region.
 func (s *Host) TickEgg(r *world.Region, pos cube.Pos, block uint32) {
 	sun := s.TimeOfDay()
 	if (sun <= eggSunFrom || sun >= eggSunTo) && rand.IntN(eggOtherOdds) != 0 { //nolint:gosec // game randomness

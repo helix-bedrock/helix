@@ -3,8 +3,8 @@ package circuit_test
 import (
 	"testing"
 
-	"github.com/helix-bedrock/helix/attach"
-	"github.com/helix-bedrock/helix/daytime"
+	"github.com/helix-bedrock/helix/block/attach"
+	"github.com/helix-bedrock/helix/game/daytime"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 )

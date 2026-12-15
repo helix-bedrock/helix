@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/go-gl/mathgl/mgl32"
-	"github.com/helix-bedrock/helix/plugin"
+	"github.com/helix-bedrock/helix/server/plugin"
 )
 
 // benchEvent is the size of a typical hot event, fired the way the engine fires one.

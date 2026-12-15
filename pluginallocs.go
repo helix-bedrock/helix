@@ -4,7 +4,7 @@ import (
 	"reflect"
 	"strings"
 
-	"github.com/helix-bedrock/helix/plugin"
+	"github.com/helix-bedrock/helix/server/plugin"
 )
 
 // enginePackage is the engine's module: a plugin inside it is told from the engine by its type.

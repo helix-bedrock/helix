@@ -4,7 +4,7 @@ import (
 	"maps"
 	"slices"
 
-	"github.com/helix-bedrock/helix/crafting"
+	"github.com/helix-bedrock/helix/game/crafting"
 	"github.com/helix-bedrock/protocol"
 )
 

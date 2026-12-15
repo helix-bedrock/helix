@@ -18,7 +18,7 @@ const (
 	snifferEggCrackStates = 3
 )
 
-// TickSnifferEgg implements snifferegg.Eggs. Runs: owner of the region.
+// TickSnifferEgg implements egg.SnifferEggs. Runs: owner of the region.
 func (s *Host) TickSnifferEgg(r *world.Region, pos cube.Pos, block uint32) {
 	at := blockVec(pos)
 	if c := s.eggState(block, statename.CrackedState, eggCracks[:]); c+1 < snifferEggCrackStates {

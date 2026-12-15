@@ -1,7 +1,7 @@
 package player
 
 import (
-	"github.com/helix-bedrock/helix/liquid"
+	"github.com/helix-bedrock/helix/block/liquid"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 )

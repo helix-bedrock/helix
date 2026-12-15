@@ -6,7 +6,7 @@ import (
 
 	"github.com/helix-bedrock/entity/spawn"
 	"github.com/helix-bedrock/helix-data/data"
-	"github.com/helix-bedrock/helix/registry"
+	"github.com/helix-bedrock/helix/server/registry"
 
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/statename"

@@ -1,6 +1,6 @@
 package player
 
-import "github.com/helix-bedrock/helix/plugin"
+import "github.com/helix-bedrock/helix/server/plugin"
 
 // The functions below put one plugin's function over the one it replaced: the plugin's runs
 // while it is on, what is below while it is off. A plugin set up later may keep and call the

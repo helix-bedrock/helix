@@ -4,7 +4,7 @@ import (
 	"math"
 	"testing"
 
-	"github.com/helix-bedrock/helix/plugin"
+	"github.com/helix-bedrock/helix/server/plugin"
 )
 
 // tunedPlayer is a test player on a Host with vanilla's defaults, where one was set

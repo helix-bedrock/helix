@@ -8,7 +8,7 @@ import (
 
 	"github.com/helix-bedrock/helix"
 	"github.com/helix-bedrock/helix/player"
-	"github.com/helix-bedrock/helix/registry"
+	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 

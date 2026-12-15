@@ -4,7 +4,7 @@ import (
 	"strings"
 
 	"github.com/helix-bedrock/helix-data/statename"
-	"github.com/helix-bedrock/helix/blockuse"
+	"github.com/helix-bedrock/helix/block/blockuse"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
 )

@@ -5,8 +5,8 @@ import (
 	"strconv"
 	"strings"
 
-	uiform "github.com/helix-bedrock/helix/form"
 	"github.com/helix-bedrock/helix/player"
+	uiform "github.com/helix-bedrock/helix/server/form"
 )
 
 // debugCommand is the test command that turns the debug views (player/debugview.go) on and

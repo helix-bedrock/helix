@@ -3,7 +3,7 @@ package player
 import (
 	"testing"
 
-	"github.com/helix-bedrock/helix/copper"
+	"github.com/helix-bedrock/helix/block/copper"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 )

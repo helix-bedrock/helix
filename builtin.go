@@ -1,6 +1,6 @@
 package helix
 
-import "github.com/helix-bedrock/helix/chat"
+import "github.com/helix-bedrock/helix/server/chat"
 
 // builtin is one of Helix's own plugins: a feature built only on the public API, as any
 // plugin is, that every server has. It shows in /plugins and is turned off and on like any

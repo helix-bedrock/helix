@@ -8,8 +8,8 @@ import (
 	"unicode"
 
 	"github.com/helix-bedrock/helix/player"
-	"github.com/helix-bedrock/helix/plugin"
-	"github.com/helix-bedrock/helix/task"
+	"github.com/helix-bedrock/helix/server/plugin"
+	"github.com/helix-bedrock/helix/server/task"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"

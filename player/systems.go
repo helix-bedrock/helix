@@ -1,6 +1,6 @@
 package player
 
-import "github.com/helix-bedrock/helix/plugin"
+import "github.com/helix-bedrock/helix/server/plugin"
 
 // systemsDraft is one owner's view of the Systems while it sets up, so that what it replaced
 // is known once another's turn comes.

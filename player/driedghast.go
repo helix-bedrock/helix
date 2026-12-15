@@ -4,7 +4,7 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/definition"
 
-	"github.com/helix-bedrock/helix/registry"
+	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
@@ -24,7 +24,7 @@ const (
 	particleDriedGhastHatch = 53
 )
 
-// TickDriedGhast implements driedghast.Blocks. Runs: owner of the region.
+// TickDriedGhast implements egg.DriedGhastBlocks. Runs: owner of the region.
 func (s *Host) TickDriedGhast(r *world.Region, pos cube.Pos, block uint32) {
 	level, _ := s.reg.Blocks.States(block)[statename.RehydrationLevel].(int32)
 	wet := false

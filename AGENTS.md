@@ -35,21 +35,27 @@ Per-file detail is in [`LAYOUT.md`](LAYOUT.md): search it for the package or
 file you touch before changing it, and update its entry when behaviour changes.
 
 - root: `Server`, `Config`, `Setup` (boot builder), `world.go` + `worldformat.go`
-  (open the world, BDS conversion, `-export-bds`), `properties.go`.
-- `network`: NetherNet/RakNet transports, login steps in BDS order.
-- `registry`: boot `Setup`, frozen tables (blocks, collision, items, biomes,
-  entity types, creative, recipes), `Vanilla` loads helix-data.
+  (open the world, BDS conversion, `-export-bds`), `properties.go`; the plugin
+  system is `plugin.go` and `plugins.go`.
 - `world`: dimensions, regions, scheduler, chunks in memory, loading/saving.
 - `player`: everything a player does, one file per job (containers, block
   entities, items, mobs, projectiles, explosions, ...).
-- Block systems: `liquid`, `fall`, `fire`, `farm`, `drip`, `connect`,
-  `blockuse`, `portal`, `circuit` (redstone, rails, bells, targets).
-- Game systems: `mob`, `ride`, `attach`, `effect`, `loot`, `crafting`,
-  `village`, `weather`, `daytime`, `direction`, `generator`.
-- `plugin` (who registered what), `task` (scheduler); the plugin system itself
-  is `plugin.go` and `plugins.go` in the root.
-- `command` (system) and `commands` (built-ins, one file each).
-- `sim` (load tests), `mobdebug`, `cmd/helix` (server program), `cmd/sim`.
+- `block/`: each block family's own behaviour: `liquid`, `fall`, `fire`, `farm`,
+  `drip`, `connect`, `attach`, `blockuse`, `copper`, `frostedice`, `egg`
+  (turtle egg, sniffer egg, dried ghast).
+- `game/`: game-wide systems: `daytime`, `weather`, `village`, `loot`,
+  `crafting`, `portal`, `direction`.
+- `server/`: plumbing: `network` (NetherNet/RakNet transports, login steps in
+  BDS order), `registry` (boot `Setup`, frozen tables, `Vanilla` loads
+  helix-data), `plugin` (who registered what), `task` (scheduler), `chat`,
+  `form`, `skin`, `particle`.
+- Top level as well: `mob`, `ride`, `effect`, `circuit` (redstone, rails, bells,
+  targets), `generator`.
+- `command` (system) and `commands` (built-ins, one file each);
+  `command/cmd/helix` (server program), `command/cmd/sim`.
+- `debug/`: `sim` (load tests), `memwatch` (memory growth); the mob watcher is
+  `player/mobdebug.go`.
+- `test/`: whole-server tests through the exported API.
 
 ## Design
 

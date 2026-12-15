@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/helix-bedrock/helix/registry"
+	"github.com/helix-bedrock/helix/server/registry"
 )
 
 // TestOracleBlockFacts compares the goal block facts with BDS 1.26.60's, as

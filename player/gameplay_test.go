@@ -6,7 +6,7 @@ import (
 
 	"github.com/helix-bedrock/helix-data/data"
 	"github.com/helix-bedrock/helix-data/entityname"
-	"github.com/helix-bedrock/helix/plugin"
+	"github.com/helix-bedrock/helix/server/plugin"
 )
 
 // TestToolSpeed checks the digger rules against BDS 1.26.60's mining table.

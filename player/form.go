@@ -4,7 +4,7 @@ import (
 	"maps"
 	"slices"
 
-	"github.com/helix-bedrock/helix/form"
+	"github.com/helix-bedrock/helix/server/form"
 	"github.com/helix-bedrock/protocol/packet"
 )
 

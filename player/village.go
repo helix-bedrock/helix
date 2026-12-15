@@ -6,9 +6,9 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/helix-bedrock/entity/behavior"
-	"github.com/helix-bedrock/helix/blockuse"
+	"github.com/helix-bedrock/helix/block/blockuse"
+	"github.com/helix-bedrock/helix/game/village"
 	"github.com/helix-bedrock/helix/mob"
-	"github.com/helix-bedrock/helix/village"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"

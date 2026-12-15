@@ -3,8 +3,8 @@ package player
 import (
 	"testing"
 
-	"github.com/helix-bedrock/helix/crafting"
-	"github.com/helix-bedrock/helix/registry"
+	"github.com/helix-bedrock/helix/game/crafting"
+	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/protocol"
 )
 

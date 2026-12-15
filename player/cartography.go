@@ -5,7 +5,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/google/uuid"
-	"github.com/helix-bedrock/helix/crafting"
+	"github.com/helix-bedrock/helix/game/crafting"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 

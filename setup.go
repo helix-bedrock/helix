@@ -2,7 +2,7 @@ package helix
 
 import (
 	"github.com/helix-bedrock/helix/player"
-	"github.com/helix-bedrock/helix/registry"
+	"github.com/helix-bedrock/helix/server/registry"
 )
 
 // Setup is the one boot builder (API_DESIGN.md, "Registry"): the registry

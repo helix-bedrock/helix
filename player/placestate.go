@@ -5,8 +5,8 @@ import (
 	"math"
 
 	"github.com/helix-bedrock/helix-data/data"
-	"github.com/helix-bedrock/helix/attach"
-	"github.com/helix-bedrock/helix/direction"
+	"github.com/helix-bedrock/helix/block/attach"
+	"github.com/helix-bedrock/helix/game/direction"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 

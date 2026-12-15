@@ -3,7 +3,7 @@ package player
 import (
 	"reflect"
 
-	"github.com/helix-bedrock/helix/plugin"
+	"github.com/helix-bedrock/helix/server/plugin"
 )
 
 // by is who a change made through this Setup is kept for, nil for vanilla's own, which is

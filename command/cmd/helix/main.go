@@ -18,7 +18,7 @@ import (
 	"time"
 
 	"github.com/helix-bedrock/helix"
-	"github.com/helix-bedrock/helix/internal/memwatch"
+	"github.com/helix-bedrock/helix/debug/memwatch"
 	"github.com/helix-bedrock/world/convert"
 )
 

@@ -2,8 +2,8 @@ package commands
 
 import (
 	"github.com/helix-bedrock/helix/command"
+	"github.com/helix-bedrock/helix/game/weather"
 	"github.com/helix-bedrock/helix/player"
-	"github.com/helix-bedrock/helix/weather"
 )
 
 // BDS 1.26.60's /weather (WeatherCommand: setup, execute): weather

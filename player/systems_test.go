@@ -4,7 +4,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/helix-bedrock/helix/plugin"
+	"github.com/helix-bedrock/helix/server/plugin"
 )
 
 // fillSystems gives every step a function that adds to ran, and returns zero values.

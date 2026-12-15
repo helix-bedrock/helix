@@ -2,7 +2,7 @@ package player
 
 import (
 	"github.com/helix-bedrock/helix-data/statename"
-	"github.com/helix-bedrock/helix/farm"
+	"github.com/helix-bedrock/helix/block/farm"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 )

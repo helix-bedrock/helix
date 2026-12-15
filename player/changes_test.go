@@ -4,8 +4,8 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/helix-bedrock/helix/loot"
-	"github.com/helix-bedrock/helix/plugin"
+	"github.com/helix-bedrock/helix/game/loot"
+	"github.com/helix-bedrock/helix/server/plugin"
 )
 
 // pluginGame is vanilla's gameplay with the changes plugins "a" and "b" make, as a running
