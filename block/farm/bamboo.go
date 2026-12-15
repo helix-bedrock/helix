@@ -59,13 +59,17 @@ type bambooKit struct {
 	grass   uint32
 	magma   uint32
 	soul    uint32
-	gravel  map[uint32]bool
+	// water is a water source (flowing_water's default state, depth 0), what kelp puts in its
+	// second layer when placed.
+	water  uint32
+	gravel map[uint32]bool
 }
 
 func (t *Ticker) newBambooKit() *bambooKit {
 	b := t.blocks
 	k := &bambooKit{gravel: map[uint32]bool{}}
 	k.grass, k.magma, k.soul = blockOrNone(b, blockname.GrassBlock), blockOrNone(b, blockname.Magma), blockOrNone(b, blockname.SoulSand)
+	k.water = blockOrNone(b, blockname.FlowingWater)
 	for th := range 2 {
 		for lf := range 3 {
 			for ab := range uint8(2) {
@@ -281,9 +285,13 @@ func (t *Ticker) kelpGrowthTick(r *world.Region, pos cube.Pos, block uint32) {
 	r.ScheduleTick(pos, block, delay, 0)
 }
 
-// kelpPlaced is kelp's onPlace: on anything but kelp it takes a random age below 25 and,
-// where it can grow, its growth tick.
+// kelpPlaced is kelp's onPlace: its second layer becomes a water source whatever water was
+// there (falling water too, so breaking the kelp leaves a source, as on BDS); on anything but
+// kelp it takes a random age below 25 and, where it can grow, its growth tick.
 func (t *Ticker) kelpPlaced(r *world.Region, pos cube.Pos) {
+	if w, ok := r.Block(pos, 1); ok && !t.waterSource(w) && t.bambooKit.water != math.MaxUint32 {
+		r.SetBlock(pos, 1, t.bambooKit.water)
+	}
 	below, ok := r.Block(pos.Side(cube.FaceDown), 0)
 	if !ok || t.state(below).kind == kindKelp {
 		return
@@ -321,8 +329,18 @@ func (t *Ticker) kelpTick(r *world.Region, pos cube.Pos, s stateInfo) {
 	}
 }
 
-// kelpSurvives is kelp's mayPlace: a water source in the block's water layer, and on kelp or
-// on a solid block that is not magma or soul sand.
+// waterSource reports whether b is water of depth 0.
+func (t *Ticker) waterSource(b uint32) bool {
+	if t.blocks.Properties(b).Material != materialWater {
+		return false
+	}
+	d, _ := t.blocks.States(b)[statename.LiquidDepth].(int32)
+	return d == 0
+}
+
+// kelpSurvives is kelp's mayPlace: water in the block's water layer that is a source or
+// falling (depth 0, or 8 and over; water flowing sideways is refused, as on BDS), and on kelp
+// or on a solid block that is not magma or soul sand.
 func (t *Ticker) kelpSurvives(r *world.Region, pos cube.Pos) bool {
 	// Before kelp is placed the water is the block itself; after, it is in the second layer.
 	w, ok := r.Block(pos, 1)
@@ -332,7 +350,7 @@ func (t *Ticker) kelpSurvives(r *world.Region, pos cube.Pos) bool {
 	if !ok || t.blocks.Properties(w).Material != materialWater {
 		return false
 	}
-	if d, _ := t.blocks.States(w)[statename.LiquidDepth].(int32); d != 0 {
+	if d, _ := t.blocks.States(w)[statename.LiquidDepth].(int32); d > 0 && d < 8 {
 		return false
 	}
 	below, ok := r.Block(pos.Side(cube.FaceDown), 0)
