@@ -16,6 +16,22 @@ go run ./command/cmd/helix
 Settings are in `server.properties`, written with the defaults if missing. The world is
 `worlds/Bedrock level`.
 
+## Become an operator
+
+Nobody is an operator at first, so commands such as `/gamemode` are refused in game. Add yourself
+to `permissions.json` in the server folder (Helix creates it empty on the first run), then restart
+the server or type `permission reload` in its console:
+
+```json
+[
+  { "permission": "operator", "name": "YourGamertag" }
+]
+```
+
+The first player signed in to Xbox Live who joins with that name is bound to it by their XUID, so
+nobody else can take it later. With `online-mode=false` the list grants nothing. You can also type
+`op <player>` in the server's console.
+
 ## Build a program
 
 ```bash
