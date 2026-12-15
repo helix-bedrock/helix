@@ -65,6 +65,9 @@ type Properties struct {
 	// signs, banners, buttons, levers, torches...; selection.go). Nil where none is known
 	// or the collision boxes are the shape. Shared between states: never change the slice.
 	Selection []Box
+	// SelectionRule is how Selection is placed in the world: at the block (most), left at
+	// the origin (fire's BDS quirk), or worked out from the neighbours (a vine with no side).
+	SelectionRule SelectionRule
 	// CollisionComputed is set when the state's shape depends on more than
 	// its own state (doors need their other half) or BDS's rule for it is
 	// not ported yet; Collision is then empty. Shapes BDS computes from

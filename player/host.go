@@ -29,6 +29,7 @@ import (
 	"github.com/helix-bedrock/helix/game/weather"
 	"github.com/helix-bedrock/helix/mob"
 	"github.com/helix-bedrock/helix/server/network"
+	"github.com/helix-bedrock/helix/server/ops"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
@@ -126,6 +127,10 @@ type HostConfig struct {
 	// TracePackets names packet types logged whole, both ways, at info level, such as
 	// "Interact" (player/trace.go). Empty logs none.
 	TracePackets []string
+	// Operators is the server's operator list (permissions.json), which gives each joining
+	// player its permission level; online players get a new level when it changes. Nil leaves
+	// players at the level they were saved with.
+	Operators *ops.List
 }
 
 // Host runs the players of one server: it admits them, owns the player
@@ -172,6 +177,8 @@ type Host struct {
 	attach *attach.Table
 	// circuits is what redstone answers for. Set before any player joins.
 	circuits CircuitHooks
+	// operators is HostConfig.Operators: the operator list; nil for none.
+	operators *ops.List
 	// clock is the world's time. Set before any player joins.
 	clock *daytime.Clock
 	// weather is the world's weather and chunkWeather what says where it rains; nil for none.
@@ -283,6 +290,7 @@ func NewHost(conf HostConfig, setup *Setup) (*Host, error) {
 		drops:         t.drops,
 		entityLoot:    t.entityLoot,
 		foods:         foodTable(conf.Registry.Items),
+		operators:     conf.Operators,
 	}
 	h.mobFoods = mobFoodTable(h.foods)
 	if h.mapPalette, err = loadMapPalette(conf.Registry); err != nil {
@@ -298,6 +306,9 @@ func NewHost(conf HostConfig, setup *Setup) (*Host, error) {
 		g.toGlobal.start(h.global.run)
 	}
 	h.setUpCommands()
+	if h.operators != nil {
+		h.operators.OnChange(h.operatorsChanged)
+	}
 	for _, c := range g.changes() {
 		c.Run()
 	}

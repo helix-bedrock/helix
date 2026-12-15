@@ -66,6 +66,14 @@ const (
 // attrMovementName is the movement speed attribute's name.
 const attrMovementName = "minecraft:movement"
 
+// attrKnockbackResistanceName is the knockback resistance attribute's name, which armour
+// with knockback resistance puts its modifiers on.
+const attrKnockbackResistanceName = "minecraft:knockback_resistance"
+
+// attrAttackDamageName is the attack damage attribute's name, which Strength and Weakness
+// put their modifiers on.
+const attrAttackDamageName = "minecraft:attack_damage"
+
 // attributeIndex returns the index of the player attribute with the name.
 func attributeIndex(name string) (int, bool) {
 	for i, d := range playerAttributes {
@@ -123,6 +131,13 @@ func (a *Attributes) get(i int) float32 { return a[i].Value() }
 // set sets attribute i's current value, clamped to its range as BDS clamps it; false if
 // that changed nothing.
 func (a *Attributes) set(i int, v float32) bool { return a[i].SetValue(v) }
+
+// moved reports whether attribute i's value or maximum differs from v and mx, what they
+// were before a change: only then has the client anything new to be sent (Strength's
+// modifier on a player's attack damage, whose range is one value, moves nothing).
+func (a *Attributes) moved(i int, v, mx float32) bool {
+	return a[i].Value() != v || a[i].Max() != mx
+}
 
 // maximum returns the most attribute i can be: its maximum before modifiers (the
 // definition's, or the Tune limit) with what modifiers (Health Boost) add.

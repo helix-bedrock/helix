@@ -166,14 +166,6 @@ func registerTestCommands(setup *player.Setup, srv *atomic.Pointer[helix.Server]
 			}
 			return damageTest(p, args)
 		}},
-		{"optest", "Makes you an operator, or a member with off (test stand-in until there is an ops list).", []testForm{form(command.Choice("state", "off").AsOptional())}, func(p *player.Player, args []string) string {
-			if len(args) == 1 && args[0] == "off" {
-				p.SetPermission(player.PermissionMember)
-				return "You are a member now."
-			}
-			p.SetPermission(player.PermissionOperator)
-			return "You are an operator now."
-		}},
 		{tickSpeedCommand, "Sets the random tick speed until the server stops (BDS's default is 1).", []testForm{form(number("speed"))}, func(_ *player.Player, args []string) string {
 			if !registry() {
 				return ""
@@ -213,7 +205,7 @@ func registerTestCommands(setup *player.Setup, srv *atomic.Pointer[helix.Server]
 			}
 			return tickRate(srv.Load(), args)
 		}},
-		{debugCommand, "Debug views drawn for you (test tool): <view> [radius|off], off, list, texttest, tab <tab> (mob info), colour <role> <colour>, pin, unpin [all], pins (redstone), or nothing for the menu.", []testForm{form(), form(command.Lit("off")), form(command.Lit("list")), form(command.Lit("texttest")), form(command.Lit("tab"), command.Choice("tab", player.MobInfoTabs()...)), debugRedstoneColourForm(), debugWordsForm("pin"), debugWordsForm("unpin"), debugWordsForm("unpin", "all"), debugWordsForm("pins"), form(command.Choice("view", debugViewNames()...), command.Opt("radius", float32(0))), form(command.Choice("view", debugViewNames()...), command.Lit("off"))}, func(p *player.Player, args []string) string {
+		{debugCommand, "Debug views drawn for you (test tool): <view> [radius|off], off, list, texttest, tab <tab> (mob info), colour <role> <colour>, pin, unpin [all], pins (redstone), light mode <mode>, spawns stats, or nothing for the menu.", []testForm{form(), form(command.Lit("off")), form(command.Lit("list")), form(command.Lit("texttest")), form(command.Lit(debugLight), command.Lit("mode"), command.Choice("mode", player.LightModes()...)), debugWordsForm(debugSpawns, "stats"), form(command.Lit("tab"), command.Choice("tab", player.MobInfoTabs()...)), debugRedstoneColourForm(), debugWordsForm("pin"), debugWordsForm("unpin"), debugWordsForm("unpin", "all"), debugWordsForm("pins"), form(command.Choice("view", debugViewNames()...), command.Opt("radius", float32(0))), form(command.Choice("view", debugViewNames()...), command.Lit("off"))}, func(p *player.Player, args []string) string {
 			if !registry() {
 				return ""
 			}

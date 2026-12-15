@@ -279,6 +279,10 @@ type Mob struct {
 	// followRange and knockback are follow_range and knockback_resistance; luck is
 	// minecraft:luck, which every mob carries and nothing in vanilla reads (attributes.go).
 	followRange, knockback, luck attribute.Instance
+	// attack is minecraft:attack_damage, from the attack component's damage (its highest):
+	// its range is that one value, so the Strength and Weakness modifiers on it change
+	// nothing and the Attack hooks work the damage out (attributes.go).
+	attack attribute.Instance
 	// underwaterSpeed is minecraft:underwater_movement's value, in blocks a tick.
 	underwaterSpeed float32
 	// jumpStrength is minecraft:horse.jump_strength, which the client of a rider steering
@@ -286,9 +290,10 @@ type Mob struct {
 	jumpStrength, jumpStrengthMax float32
 	hasJumpStrength               bool
 	// lavaSpeed is minecraft:lava_movement's value, in blocks a tick.
-	lavaSpeed               float32
-	attackDamage, attackMin float32
-	hasAttack               bool
+	lavaSpeed float32
+	// attackMin is the attack component's lowest damage (guardians roll in the range).
+	attackMin float32
+	hasAttack bool
 	// attackEffect is minecraft:attack's effect_name, effect_duration (in ticks) and
 	// effect_amplifier, given by the melee goals' hit.
 	attackEffect attackEffect
@@ -523,7 +528,7 @@ func (rt *Runtime) NewWithEvent(typ string, uniqueID int64, runtimeID uint64, po
 		targetLeader: behavior.NoID, caravanHead: behavior.NoID, caravanTail: behavior.NoID, ride: riding{vehicle: behavior.NoID},
 		yaw: yaw, headYaw: yaw, bodyYaw: yaw, prevYaw: yaw,
 		finder: path.NewFinder(),
-		hp:     newHealth(defaultHealth), speedAttr: newMovement(), followRange: newFollowRange(), knockback: newKnockback(), luck: newLuck(),
+		hp:     newHealth(defaultHealth), speedAttr: newMovement(), followRange: newFollowRange(), knockback: newKnockback(), luck: newLuck(), attack: newAttack(),
 		underwaterSpeed: defaultLiquidSpeed, lavaSpeed: defaultLiquidSpeed,
 	}
 	m.rnd = NewRandom(uint64(uniqueID)) //nolint:gosec // the bits of the ID seed the random
@@ -927,7 +932,8 @@ func (m *Mob) readAttributes(comps definition.Group) {
 	if v, ok := m.roll(rollJump, comps[attrJump]); ok {
 		m.jumpStrength = v
 	}
-	m.attackMin, m.attackDamage = 0, 0
+	m.attackMin = 0
+	m.attack.SetRange(0, 0, 0)
 	m.attackEffect = attackEffect{}
 	raw, hasAttack := comps["minecraft:attack"]
 	m.hasAttack = hasAttack
@@ -938,7 +944,8 @@ func (m *Mob) readAttributes(comps definition.Group) {
 		if json.Unmarshal(raw, &a) == nil {
 			var rg behavior.Range[float32]
 			if rg.UnmarshalJSON(a.Damage) == nil {
-				m.attackMin, m.attackDamage = rg.Min, rg.Max
+				m.attackMin = rg.Min
+				m.attack.SetRange(rg.Max, rg.Max, rg.Max)
 			}
 		}
 		m.attackEffect = parseAttackEffect(raw)

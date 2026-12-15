@@ -66,7 +66,7 @@ type DebugViewInfo struct {
 }
 
 // debugViewCount is how many debug views there are; their order is DebugViews'.
-const debugViewCount = 6
+const debugViewCount = 8
 
 // DebugViews lists every debug view, in the order /debug shows them. Runs: anywhere.
 func DebugViews() []DebugViewInfo {
@@ -77,6 +77,8 @@ func DebugViews() []DebugViewInfo {
 		{Name: "chunks", Title: "Chunk borders", Category: "World", Icon: "textures/items/map_filled", Description: "chunk borders, sub-chunks, region borders, compass", DefaultRange: 2, MaxRange: 8, Unit: "chunks", Interval: 10, OnChunk: true},
 		{Name: "redstone", Title: "Redstone", Category: "Redstone", Icon: "textures/items/redstone_dust", Description: "power levels, scheduled ticks and moving blocks", DefaultRange: 8, MaxRange: 24, Unit: "blocks", Interval: 2},
 		{Name: "chunkinfo", Title: "Chunk info", Category: "World", Icon: "textures/items/book_normal", Description: "chunk data and the state of nearby chunks", DefaultRange: 2, MaxRange: 6, Unit: "chunks", Interval: 10, OnChunk: true},
+		{Name: lightName, Title: "Light levels", Category: "World", Icon: "textures/blocks/torch_on", Description: "the light on every surface a mob could stand on, by mode", DefaultRange: 8, MaxRange: 24, Unit: "blocks", Interval: 10},
+		{Name: spawnsName, Title: "Spawn tracking", Category: "World", Icon: "textures/items/egg", Description: "the natural spawner's spawns and refused attempts, with reasons", DefaultRange: 2, MaxRange: 6, Unit: "chunks", Interval: 5},
 	}
 }
 
@@ -102,6 +104,19 @@ type debugView interface {
 	clear(dst []protocol.PrimitiveShape) []protocol.PrimitiveShape
 	// live is how many shapes of the view the client has.
 	live() int
+}
+
+// debugEager is a view that can tell, cheaply, that what it shows changed before its
+// interval is up, so it refreshes at once.
+type debugEager interface {
+	// eager reports that the view should refresh now.
+	eager(r *world.Region) bool
+}
+
+// debugEagerNow reports whether v is a debugEager that wants a refresh now.
+func debugEagerNow(v debugView, r *world.Region) bool {
+	e, ok := v.(debugEager)
+	return ok && e.eager(r)
 }
 
 // debugThing is one thing a view may show: an entity, or one shape of a shape set
@@ -148,13 +163,16 @@ type debugViews struct {
 	moved bool
 	// sendLeft is how many shapes may still be sent this tick.
 	sendLeft int
-	// hitboxes, paths, mobInfo, chunks, chunkInfo and redstone are the views themselves.
+	// hitboxes, paths, mobInfo, chunks, chunkInfo, redstone, light and spawns are the views
+	// themselves.
 	hitboxes  hitboxView
 	paths     pathView
 	mobInfo   mobInfoView
 	chunks    chunkView
 	chunkInfo chunkInfoView
 	redstone  redstoneView
+	light     lightView
+	spawns    spawnView
 	// near, things and shapes are reused each tick.
 	near   []*world.Entity
 	things []debugThing
@@ -171,7 +189,9 @@ func (p *Player) debugManager() *debugViews {
 		m.chunkInfo.base = 4 << debugShapeShift
 		m.redstone.base = 5 << debugShapeShift
 		m.mobInfo.base = 6 << debugShapeShift
-		views := [debugViewCount]debugView{&m.hitboxes, &m.paths, &m.mobInfo, &m.chunks, &m.redstone, &m.chunkInfo}
+		m.light.base = 7 << debugShapeShift
+		m.spawns.base = 8 << debugShapeShift
+		views := [debugViewCount]debugView{&m.hitboxes, &m.paths, &m.mobInfo, &m.chunks, &m.redstone, &m.chunkInfo, &m.light, &m.spawns}
 		for i, info := range DebugViews() {
 			m.slots[i] = debugSlot{view: views[i], info: info}
 		}
@@ -308,7 +328,7 @@ func (p *Player) debugTick() {
 	first := int(m.tick % debugViewCount)
 	for n := range debugViewCount {
 		s := &m.slots[(first+n)%debugViewCount]
-		if s.radius == 0 || m.tick < s.due && (!m.moved || !s.info.OnChunk) {
+		if s.radius == 0 || m.tick < s.due && (!m.moved || !s.info.OnChunk) && !debugEagerNow(s.view, r) {
 			continue
 		}
 		var cut bool

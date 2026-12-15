@@ -255,10 +255,11 @@ type eventLists struct {
 	vehicleDestroyEv listeners[VehicleDestroyEvent]
 	hangingBreakEv   listeners[HangingBreakEvent]
 	hangingPlaceEv   listeners[HangingPlaceEvent]
-	// Life: dying, respawning and the game mode.
-	deathEv    listeners[DeathEvent]
-	respawnEv  listeners[RespawnEvent]
-	gameModeEv listeners[GameModeEvent]
+	// Life: dying, respawning, the game mode and the permission level.
+	deathEv      listeners[DeathEvent]
+	respawnEv    listeners[RespawnEvent]
+	gameModeEv   listeners[GameModeEvent]
+	permissionEv listeners[PermissionEvent]
 	// Moving.
 	moveEv     listeners[MoveEvent]
 	moveFlagEv listeners[MoveFlagEvent]

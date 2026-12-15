@@ -13,9 +13,9 @@ import (
 // attributes-modifiers-1.26.70). BDS gives every mob health, absorption, knockback
 // resistance, movement, underwater and lava movement, luck and follow range before its
 // components are read; the ones held here are health, movement, follow range, knockback
-// resistance and luck. Absorption is held by the engine's mob (player/mobsave.go);
-// underwater, lava and flying speed, attack damage and horse jump strength take no
-// modifiers in vanilla and stay plain values.
+// resistance, luck and attack damage (for a mob with the attack component). Absorption is
+// held by the engine's mob (player/mobsave.go); underwater, lava and flying speed and horse
+// jump strength take no modifiers in vanilla and stay plain values.
 
 // Attribute names held as instances.
 const (
@@ -23,6 +23,9 @@ const (
 	attrFollowRange = "minecraft:follow_range"
 	// attrLuckName is minecraft:luck.
 	attrLuckName = "minecraft:luck"
+	// AttrAttackDamage is minecraft:attack_damage, which Strength and Weakness put their
+	// modifiers on.
+	AttrAttackDamage = "minecraft:attack_damage"
 )
 
 // BDS's ranges and defaults for the attributes every mob carries (research note, section 3).
@@ -79,6 +82,14 @@ func newKnockback() attribute.Instance {
 	return attribute.New(attrKnockbackResistance, 0, 0, knockbackMax, false)
 }
 
+// newAttack is attack_damage before the attack component is read: 0, its range that one
+// value. BDS's player registers attack damage with its minimum, default and maximum the
+// same; a mob's range is taken to be its damage the same way (BDS reads the value and then
+// runs Strength and Weakness on it, so a wider range would apply them twice: not seen).
+func newAttack() attribute.Instance {
+	return attribute.New(AttrAttackDamage, 0, 0, 0, false)
+}
+
 // newLuck is luck at BDS's base of 0.
 func newLuck() attribute.Instance {
 	return attribute.New(attrLuckName, luckMin, 0, luckMax, false)
@@ -118,7 +129,7 @@ func (m *Mob) readKnockback(raw json.RawMessage) {
 
 // AttributeInstance is the mob's attribute with the name, for the engine's save, its debug
 // views and its own sources of modifiers: health, movement, follow range, knockback
-// resistance and luck. Nil for any other. The instance stays the mob's: change it only
+// resistance, luck and attack damage (only with the attack component). Nil for any other. The instance stays the mob's: change it only
 // from the mob's region, outside its think.
 func (m *Mob) AttributeInstance(name string) *attribute.Instance {
 	switch name {
@@ -132,14 +143,19 @@ func (m *Mob) AttributeInstance(name string) *attribute.Instance {
 		return &m.knockback
 	case attrLuckName:
 		return &m.luck
+	case AttrAttackDamage:
+		if m.hasAttack {
+			return &m.attack
+		}
 	}
 	return nil
 }
 
 // InstanceNames are the names AttributeInstance answers, in the order BDS lists a mob's
-// attributes in its save (luck first, as the bastion structure files hold them).
+// attributes in its save (luck first, as the bastion structure files hold them; where attack
+// damage goes in that order was not seen, it is written last).
 func InstanceNames() []string {
-	return []string{attrLuckName, attrHealth, attrKnockbackResistance, attrMovement, attrFollowRange}
+	return []string{attrLuckName, attrHealth, attrKnockbackResistance, attrMovement, attrFollowRange, AttrAttackDamage}
 }
 
 // Rebuilt reports a movement modifier the mob puts back from its own state each tick and

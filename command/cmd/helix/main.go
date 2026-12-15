@@ -118,6 +118,8 @@ func main() {
 		return
 	}
 	testServer.Store(srv)
+	// What is typed on the console runs as the server's owner.
+	go readConsole(ctx, log.With("part", "console"), srv, os.Stdin)
 	if err := srv.Run(ctx); err != nil {
 		log.Error("server stopped", "err", err)
 	}

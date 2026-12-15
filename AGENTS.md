@@ -48,7 +48,7 @@ file you touch before changing it, and update its entry when behaviour changes.
 - `server/`: plumbing: `network` (NetherNet/RakNet transports, login steps in
   BDS order), `registry` (boot `Setup`, frozen tables, `Vanilla` loads
   helix-data), `plugin` (who registered what), `task` (scheduler), `chat`,
-  `form`, `skin`, `particle`.
+  `form`, `skin`, `particle`, `ops` (operator list, permissions.json).
 - Top level as well: `mob`, `ride`, `effect`, `circuit` (redstone, rails, bells,
   targets), `generator`.
 - `command` (system) and `commands` (built-ins, one file each);

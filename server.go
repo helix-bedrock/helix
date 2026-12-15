@@ -29,6 +29,7 @@ import (
 	"github.com/helix-bedrock/helix/block/farm"
 	"github.com/helix-bedrock/helix/block/fire"
 	"github.com/helix-bedrock/helix/circuit"
+	"github.com/helix-bedrock/helix/command"
 	"github.com/helix-bedrock/helix/commands"
 	"github.com/helix-bedrock/helix/game/daytime"
 	"github.com/helix-bedrock/helix/game/portal"
@@ -36,6 +37,7 @@ import (
 	"github.com/helix-bedrock/helix/generator"
 	"github.com/helix-bedrock/helix/player"
 	"github.com/helix-bedrock/helix/server/network"
+	"github.com/helix-bedrock/helix/server/ops"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/nethernet"
@@ -129,8 +131,14 @@ type Config struct {
 	Redstone circuit.Config
 	// MaxPlayers is how many players may be online at once.
 	MaxPlayers int
-	// OnlineMode requires every player to be signed in to Xbox Live.
+	// OnlineMode requires every player to be signed in to Xbox Live. With it off, the
+	// operator list grants nothing, since any client may claim any name or XUID.
 	OnlineMode bool
+	// OperatorsFile is the operator list, BDS's permissions.json: the players who join as
+	// operators (or members or visitors), by XUID or by a name bound to the first
+	// Xbox Live account that joins with it (package ops). It is read again when it changes
+	// and on /permission reload. Empty keeps the list in memory only.
+	OperatorsFile string
 	// NetherNet configures the NetherNet transport, BDS's default.
 	NetherNet NetherNetConfig
 	// RakNet configures the RakNet transport.
@@ -218,6 +226,7 @@ func DefaultConfig() Config {
 		TickDistance:      world.DefaultConfig().SimulationDistance,
 		EntityViewRadius2: world.DefaultConfig().EntityViewRadius2,
 		OnlineMode:        true,
+		OperatorsFile:     ops.FileName,
 		NetherNet: NetherNetConfig{
 			Enabled:         true,
 			Address:         ":19132",
@@ -234,13 +243,15 @@ func DefaultConfig() Config {
 // Server is a Helix server. Its methods are safe for use by many goroutines
 // at once.
 type Server struct {
-	conf     Config
-	log      *slog.Logger
-	auth     *auth.Service
-	listener *network.Listener
-	serverID int64
-	reg      *registry.Registry
-	circuits *circuit.Ticker
+	conf Config
+	log  *slog.Logger
+	auth *auth.Service
+	// operators is the operator list (Config.OperatorsFile).
+	operators *ops.List
+	listener  *network.Listener
+	serverID  int64
+	reg       *registry.Registry
+	circuits  *circuit.Ticker
 	// fire is the vanilla fire ticker, nil when the config gave a BlockTicker.
 	fire *fire.Ticker
 	farm *farm.Ticker
@@ -303,6 +314,7 @@ func New(conf Config) (*Server, error) {
 		conf.Redstone = circuit.DefaultConfig()
 	}
 	s := &Server{conf: conf, log: conf.Log, serverID: int64(binary.LittleEndian.Uint64(id[:])), redstone: circuit.NewSettings(conf.Redstone)}
+	s.operators = ops.New(ops.Config{Path: conf.OperatorsFile, Log: conf.Log.With("part", "operators"), Trusted: conf.OnlineMode})
 	if err := s.buildRegistry(); err != nil {
 		return nil, err
 	}
@@ -330,6 +342,21 @@ func New(conf Config) (*Server, error) {
 	}
 	s.listener = l
 	return s, nil
+}
+
+// Operators is the operator list (permissions.json): who joins as an operator. Adding,
+// removing and reloading give online players their new level at once. Runs: anywhere.
+func (s *Server) Operators() *ops.List { return s.operators }
+
+// RunCommand runs a command line as the server console, the server's owner, and returns
+// what the console is told. Before Run has started the players there is nothing to run it
+// on, and it returns nil. Runs: anywhere.
+func (s *Server) RunCommand(line string) *command.Output {
+	h := s.Host()
+	if h == nil {
+		return nil
+	}
+	return h.RunConsole(line)
 }
 
 // Redstone returns the numbers redstone runs by now. Change a copy and give it to
@@ -453,6 +480,7 @@ func (s *Server) newHost() (*player.Host, error) {
 		OnTick:       s.plugins.scheduler.Tick,
 		Items:        s.itemContents(),
 		TracePackets: s.conf.TracePackets,
+		Operators:    s.operators,
 	}, s.setup)
 	if err != nil {
 		return nil, err
@@ -907,6 +935,7 @@ func (s *Server) periodic(host *player.Host, quit <-chan struct{}, done chan<- s
 			return
 		case <-clocks.C:
 			host.SyncClocks()
+			s.operators.ReloadIfChanged()
 		case <-saves.C:
 			if err := s.saveLevel(); err != nil {
 				s.log.Error("Save level.dat", "err", err)

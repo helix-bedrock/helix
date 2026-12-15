@@ -1,0 +1,137 @@
+package player
+
+import (
+	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix/command"
+	"github.com/helix-bedrock/helix/server/ops"
+)
+
+// Operators is the server's operator list (permissions.json), nil when the Host was made
+// without one. Runs: anywhere.
+func (h *Host) Operators() *ops.List { return h.operators }
+
+// Authenticated says Xbox Live vouched for the player's name and XUID at login. With online
+// mode off it is false, and the name and XUID are only what the client claimed. Runs: anywhere.
+func (p *Player) Authenticated() bool { return p.conn != nil && p.conn.Authenticated() }
+
+// commandLevelOf is the command level a permission level gives, as Abilities.SetPermission
+// sets it: game directors for an operator, any command below.
+func commandLevelOf(level uint8) uint8 {
+	if level == PermissionOperator {
+		return CommandPermissionGameDirectors
+	}
+	return CommandPermissionAny
+}
+
+// listPermission is the permission level the operator list gives p, whose level is now
+// current, and whether it changes it. A listed player gets its entry's level; a name entry is
+// bound to p on the way (ops.List.Bind). An operator the list does not name becomes a member:
+// always when joining (join), since a saved or claimed level is not trusted, and on a change
+// of the list only while the list is trusted, so an operator the console made with online mode
+// off keeps it until it leaves.
+func (p *Player) listPermission(current uint8, join bool) (uint8, bool) {
+	list := p.s.operators
+	if list == nil {
+		return current, false
+	}
+	if lv, ok := list.Bind(p); ok {
+		return uint8(lv), uint8(lv) != current
+	}
+	if current == PermissionOperator && (join || list.Trusted()) {
+		return PermissionMember, true
+	}
+	return current, false
+}
+
+// joinPermission settles a joining player's permission level from the operator list, after
+// its saved data was read, and keeps its command level no higher than that level gives, so a
+// saved command level never outranks the list. Runs: the player's goroutine, before it is
+// in the world.
+func (p *Player) joinPermission() {
+	a := &p.abilities
+	if lv, change := p.listPermission(a.Permission, true); change {
+		a.SetPermission(lv)
+	}
+	if a.Permission != PermissionCustom && a.CommandPermission > commandLevelOf(a.Permission) {
+		a.CommandPermission = commandLevelOf(a.Permission)
+	}
+}
+
+// refreshPermission gives an online player the level the operator list gives it now, after
+// the list changed. Runs: the player's region (Player.Run).
+func (p *Player) refreshPermission() {
+	if lv, change := p.listPermission(p.abilities.Permission, false); change {
+		p.SetPermission(lv)
+	}
+}
+
+// operatorsChanged gives every online player its level from the changed operator list, on
+// its own region. Runs: anywhere (the operator list's OnChange).
+func (h *Host) operatorsChanged() {
+	for _, p := range h.Online() {
+		if !p.Run((*Player).refreshPermission) {
+			h.log.Warn("Cannot update a player's permission level: its queue is full", "name", p.name)
+		}
+	}
+}
+
+// PermissionEvent fires after a player's permission level changed while it is online: by
+// SetPermission, /op, /deop or a change of the operator list. It cannot be cancelled; a
+// listener that wants another level calls SetPermission. Runs: the player's region.
+type PermissionEvent struct {
+	Player *Player
+	// Old and New are the levels before and after: PermissionVisitor, PermissionMember,
+	// PermissionOperator or PermissionCustom.
+	Old, New uint8
+}
+
+// OnPermission listens to players' permission levels changing.
+func OnPermission(s *Setup, fn func(e *PermissionEvent), p Priority, opts ...ListenOption) error {
+	return addListener(s, &s.h.game.permissionEv, fn, p, opts...)
+}
+
+// ConsoleSource is the server console running a command: the server's owner, at the
+// Owner command level, with no place in the world (selectors look from 0, 0, 0).
+type ConsoleSource struct{ h *Host }
+
+// Console is the console's command source. Runs: anywhere.
+func (h *Host) Console() *ConsoleSource { return &ConsoleSource{h: h} }
+
+// RunConsole runs a line typed on the server console, with or without the slash, as the
+// server's owner, and returns what the console is told. Runs: anywhere; commands that change
+// a player do it on the player's region.
+func (h *Host) RunConsole(line string) *command.Output {
+	return h.commands.Execute(h.Console(), line)
+}
+
+// Name is the console's name in messages, as BDS names it.
+func (c *ConsoleSource) Name() string { return "Server" }
+
+// Permission is the console's command level: the owner's.
+func (c *ConsoleSource) Permission() command.Permission { return command.Owner }
+
+// Position is the console's place: the world's origin.
+func (c *ConsoleSource) Position() mgl32.Vec3 { return mgl32.Vec3{} }
+
+// Rotation is where the console looks: nowhere in particular.
+func (c *ConsoleSource) Rotation() (yaw, pitch float32) { return 0, 0 }
+
+// Targets resolves a selector over every player online.
+func (c *ConsoleSource) Targets(sel command.Selector) []command.Target {
+	return c.h.selectPlayers(nil, mgl32.Vec3{}, sel)
+}
+
+// SourceHost is the Host behind a command's source: a player's or the console's.
+func SourceHost(src command.Source) (*Host, bool) {
+	switch s := src.(type) {
+	case *CommandSource:
+		if s.p != nil {
+			return s.p.s, true
+		}
+	case *ConsoleSource:
+		if s.h != nil {
+			return s.h, true
+		}
+	}
+	return nil, false
+}

@@ -43,6 +43,7 @@ func (p *Player) spawnPoint() (spawn mgl32.Vec3, worldSpawn protocol.BlockPos, r
 	if pos, r, ok := p.load(); ok {
 		spawn, rot = pos, r
 	}
+	p.joinPermission()
 	p.abilities.SetGameMode(p.gameMode, p.s.level.GameMode)
 	return spawn, worldSpawn, rot
 }
@@ -107,7 +108,7 @@ func (p *Player) startGame(spawn mgl32.Vec3, worldSpawn protocol.BlockPos, rot w
 		Pitch: rot.Pitch, Yaw: rot.Yaw,
 		WorldSeed: lv.Seed, Generator: lv.Generator, WorldGameMode: lv.GameMode, Difficulty: s.Difficulty(), WorldSpawn: worldSpawn,
 		AchievementsDisabled: true, MultiPlayerGame: true, LANBroadcastEnabled: true, CommandsEnabled: true,
-		PlayerPermissions: packet.PermissionLevelMember, BaseGameVersion: baseGameVersion,
+		PlayerPermissions: p.abilities.Permission, BaseGameVersion: baseGameVersion,
 		WorldName: lv.Name, PlayerMovementSettings: protocol.PlayerMovementSettings{RewindHistorySize: 40, ServerAuthoritativeBlockBreaking: true},
 		MultiPlayerCorrelationID: uuid.NewString(), ServerAuthoritativeInventory: true, GameVersion: protocol.CurrentVersion,
 		UseBlockNetworkIDHashes: true, ChatRestrictionLevel: 0, Blocks: s.reg.Blocks.Definitions(),

@@ -214,6 +214,8 @@ func (p *Player) tickBurning() {
 	// Every tick, so a player who joins or stands still on a leaf tips it too.
 	p.s.standOnDripleaf(r, lo)
 	p.tickFrostWalk(r)
+	p.tickSoulSpeed(r, p.move.moved != (mgl32.Vec3{}))
+	p.s.armorKnockbackStep(&p.armorKB, &p.attributes[attrKnockbackResistance], p.inventory.armor[:])
 	if p.entity.OnGround() && p.gameMode != GameModeSpectator {
 		p.s.standOnEggs(r, p.feet(), playerVolume, entityname.Player, p.abilities.Flag(AbilityMine))
 		p.s.standOnBrittleIce(r, p.feet(), p.vehicle != nil, false)

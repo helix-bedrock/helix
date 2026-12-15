@@ -30,8 +30,10 @@ func debugViewNames() []string {
 // <radius>" turns it on within radius blocks and "<view> off" turns it off; "tab <tab>"
 // picks the mob info view's tab and turns the view on; "colour <role> <colour>" sets the
 // colour the redstone view's links panel shows a role in; "pin", "unpin [all]" and "pins"
-// pin, unpin and list the redstone parts whose links stay drawn. These words are not view
-// names, so the client's suggestions never list a view twice.
+// pin, unpin and list the redstone parts whose links stay drawn; "light mode <mode>" picks
+// what the light view shows and turns it on; "spawns stats" prints the spawner's numbers for
+// the player's region. These words are not view names, so the client's suggestions never
+// list a view twice.
 func debugRun(p *player.Player, args []string) string {
 	var run func(p *player.Player)
 	switch {
@@ -73,6 +75,13 @@ func debugRun(p *player.Player, args []string) string {
 		}
 	case args[0] == "pin" || args[0] == "unpin" || args[0] == "pins":
 		run = debugRedstonePins(args)
+	case args[0] == debugLight && len(args) > 1 && args[1] == "mode":
+		if len(args) < 3 {
+			return "Use: /debug light mode <" + strings.Join(player.LightModes(), "|") + ">"
+		}
+		run = debugLightMode(args[2])
+	case args[0] == debugSpawns && len(args) > 1 && args[1] == "stats":
+		run = func(p *player.Player) { p.Message(p.SpawnStats()) }
 	case args[0] == "texttest":
 		run = func(p *player.Player) {
 			p.DebugTextTest()
@@ -136,6 +145,40 @@ const debugMobInfo = "mobinfo"
 
 // debugRedstone is the redstone view's name, whose page also sets the links panel's colours.
 const debugRedstone = "redstone"
+
+// debugLight is the light view's name, whose page also picks its mode.
+const debugLight = "light"
+
+// debugSpawns is the spawn tracking view's name, which also has /debug spawns stats.
+const debugSpawns = "spawns"
+
+// debugLightMode is /debug light mode <mode>: it sets the light view's mode and turns the
+// view on.
+func debugLightMode(mode string) func(p *player.Player) {
+	return func(p *player.Player) {
+		if !p.SetLightMode(mode) {
+			p.Message("Unknown mode " + mode + ". Modes: " + strings.Join(player.LightModes(), ", ") + ".")
+			return
+		}
+		if p.DebugViewRange(debugLight) == 0 {
+			p.SetDebugView(debugLight, 0)
+		}
+		p.Message("Light levels show " + debugLightModeSays(mode) + ".")
+	}
+}
+
+// debugLightModeSays is what a light mode's numbers are, for the chat message.
+func debugLightModeSays(mode string) string {
+	switch mode {
+	case "sky":
+		return "sky light as stored, before night and weather darken it"
+	case "max":
+		return "the brighter of block and sky light, before night and weather darken the sky"
+	case "spawn":
+		return "the brightness the spawner reads now (night and storms included): red where every hostile mob may spawn, yellow where only some may, green where none may"
+	}
+	return "block light"
+}
 
 // debugWordsForm is a form of /debug followed by the words.
 func debugWordsForm(words ...string) testForm {
@@ -297,6 +340,10 @@ func debugViewMenu(p *player.Player, v player.DebugViewInfo) {
 			uiform.Toggle{Text: fmt.Sprintf("Unpin all (%d pinned)", len(p.RedstonePins()))},
 		)
 	}
+	modes := player.LightModes()
+	if v.Name == debugLight {
+		f.Elements = append(f.Elements, uiform.Dropdown{Text: "Show", Options: player.LightModeTitles(), Default: slices.Index(modes, p.LightMode())})
+	}
 	sent := p.SendForm(f, func(p *player.Player, resp uiform.Response) {
 		switch {
 		case !debugAllowed(p):
@@ -307,6 +354,11 @@ func debugViewMenu(p *player.Player, v player.DebugViewInfo) {
 		case resp.Closed:
 			debugMenu(p)
 			return
+		}
+		if v.Name == debugLight {
+			if i := resp.Choice(3); i >= 0 && i < len(modes) {
+				p.SetLightMode(modes[i])
+			}
 		}
 		if v.Name == debugMobInfo {
 			if i := resp.Choice(3); i >= 0 && i < len(tabs) {

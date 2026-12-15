@@ -86,6 +86,11 @@ func (o *Mob) spawn(r *world.Region, reason SpawnReason) bool {
 	if reason.persists() {
 		o.m.SetPersistent()
 	}
+	if reason == SpawnNatural {
+		// BDS's zombie-family random spawn bonus (mob.AddSpawnBonus): given to the world's
+		// own spawns only, not to loaded, summoned or egg-spawned mobs.
+		o.m.AddSpawnBonus()
+	}
 	if !o.spawnAllowed(r, reason) {
 		return false
 	}

@@ -400,6 +400,8 @@ type lightWork struct {
 	// last is the chunk found last, so cells next to each other skip the map.
 	lastPos   mcdb.ChunkPos
 	lastChunk *Chunk
+	// edits counts the block changes that changed light, for LightEdits.
+	edits uint64
 }
 
 // lightChunk is the chunk holding pos in this region, for light.
@@ -465,7 +467,14 @@ func (r *Region) lightChanged(c *Chunk, pos cube.Pos, old, block uint32) {
 		return
 	}
 	r.light.dirty = append(r.light.dirty, pos)
+	r.light.edits++
 }
+
+// LightEdits counts the block changes in this region that changed light (a light source or
+// a block that dims or stops light placed, broken or changed), since the region was made. A
+// reader that saw a smaller count knows light may have changed; chunks loading in are not
+// counted. Runs: owner.
+func (r *Region) LightEdits() uint64 { return r.light.edits }
 
 // flushLight relights what the block changes since the last flush touched. Runs: owner.
 func (r *Region) flushLight() {

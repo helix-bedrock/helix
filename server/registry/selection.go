@@ -3,14 +3,25 @@ package registry
 import "strings"
 
 // Selection (outline) shapes: the box a player's look meets and the client outlines, for the
-// blocks that have no collision box. BDS's outline is the block's visual shape for its state,
-// with no random offset. Values matched against BDS (helix-memory research note
-// block-selection-shapes-1.26.70, read in BDS 1.21.3; the 1.26.70 constants are still to be
-// checked). Blocks not covered here have no selection shape in the registry yet: double
-// plants (their lower half's box and their own position offset were not read), wheat (its
-// height reads above a block at full growth), tall grass, ferns, mushrooms, roots, fungi,
-// wither roses, torchflowers, eyeblossoms, redstone wire, cobwebs, vines, glow lichen, coral,
-// sea pickles, small dripleaf, kelp, seagrass, fire, portals and nether wart.
+// blocks that have no collision box. BDS's outline is the block's visual shape for its state.
+// Values matched against BDS (helix-memory research note block-selection-shapes-1.26.70,
+// sections 1 to 9), read in BDS 1.21.3; the 1.26.70 constants are still to be checked for
+// all of them, and the crop formulas of potatoes, beetroot and carrots are the only ones also
+// seen in 1.26.70.
+//
+// Not verified even in 1.21.3 (taken from the nearest verified block): pitcher_plant (taken
+// to be a double plant), wildflowers (taken as pink_petals), copper_torch (the torch shape),
+// the flower boxes (the bush default; the flower class's own box was not read), wither_rose
+// (a flower) and the vine bit order (south 1, west 2, north 4, east 8).
+//
+// Random XZ offset: 1.21.3 shifts the outline of double plants, coral plants and standing
+// coral fans by a position hash; 1.26.70 no longer has those constants and moved offsets to
+// a data-driven component, so whether its outline is shifted is not known. No offset is
+// applied here (an in-game check: compare a tall grass's outline with Helix's look).
+//
+// Blocks with no selection shape here yet (not read): crimson and warped roots and fungi,
+// torchflower, eyeblossoms, bush, firefly_bush, short and tall dry grass, cactus_flower,
+// leaf_litter, resin_clump.
 
 // selectionOf is the selection shape of the named block in the state, nil for a block with
 // none known (its collision boxes, if any, are then what a look meets).
@@ -59,8 +70,202 @@ func selectionOf(name string, s map[string]any) []Box {
 		return cropSelection(float32(min(num(s, "growth"), 7)+1) * 0.1)
 	case short == "potatoes" || short == "beetroot":
 		return cropSelection(float32(min(num(s, "growth"), 7)+1) * 0.6 / 7)
+	case short == "wheat":
+		// BDS's base crop formula: a fully grown wheat's outline is taller than its block.
+		return cropSelection(float32(min(num(s, "growth"), 7)+1) * wheatStep)
+	case short == "torchflower_crop" || short == "wither_rose":
+		return []Box{bushSelection}
+	case short == "pitcher_crop":
+		return pitcherCropSelection(s)
+	case doublePlant(short):
+		if num(s, "upper_block_bit") != 0 {
+			return []Box{bushSelection}
+		}
+		return []Box{{0.3, 0, 0.3, 0.7, 1, 0.7}}
+	case short == "short_grass" || short == "fern" || short == "seagrass":
+		return []Box{{0.1, 0, 0.1, 0.9, 0.8, 0.9}}
+	case short == "brown_mushroom" || short == "red_mushroom":
+		return []Box{{0.3, 0, 0.3, 0.7, 0.4, 0.7}}
+	case short == "nether_sprouts":
+		return []Box{{0.15, 0, 0.15, 0.85, 0.3, 0.85}}
+	case short == "hanging_roots":
+		return []Box{{0.15, 0.7, 0.15, 0.85, 1, 0.85}}
+	case short == "pink_petals" || short == "wildflowers":
+		return []Box{{0, 0, 0, 1, 0.1875, 1}}
+	case short == "redstone_wire":
+		return []Box{{0, 0, 0, 1, 0.0625, 1}}
+	case short == "web" || short == "small_dripleaf_block" || short == "kelp" || short == "portal" ||
+		short == "fire" || short == "soul_fire":
+		// Full cubes: the portal's axis does not matter. Fire's is not moved to its block
+		// (selectionRuleOf).
+		return []Box{fullSelection}
+	case short == "sea_pickle":
+		return []Box{{0, 0, 0, 1, 0.5, 1}}
+	case short == "nether_wart":
+		return []Box{{0, 0, 0, 1, float32(num(s, "age")+1) * 0.25, 1}}
+	case short == "cactus":
+		return []Box{{0.0625, 0, 0.0625, 0.9375, 1, 0.9375}}
+	case strings.HasSuffix(short, "_coral_wall_fan"):
+		return coralWallFanSelection(s)
+	case strings.HasSuffix(short, "_coral_fan"):
+		return []Box{{0.2, 0, 0.2, 0.8, 0.4, 0.8}}
+	case coralPlant(short):
+		return []Box{{0.1, 0, 0.1, 0.9, 0.8, 0.9}}
+	case short == "vine":
+		return vineSelection(num(s, "vine_direction_bits"))
+	case short == "glow_lichen" || short == "sculk_vein":
+		return multiFaceSelection(num(s, "multi_face_direction_bits"))
 	}
 	return nil
+}
+
+// SelectionRule is how a state's Selection boxes are placed in the world.
+type SelectionRule uint8
+
+// The selection rules.
+const (
+	// SelectionAtBlock moves the boxes to the block's position, as every outline is.
+	SelectionAtBlock SelectionRule = iota
+	// SelectionUnmoved leaves the boxes where they are, at the world's origin: BDS's fire and
+	// soul fire outline is the unit cube without the block position added (a BDS quirk, kept),
+	// so a look meets a fire block only at the origin block.
+	SelectionUnmoved
+	// SelectionVine is a vine with no side bit: its outline depends on the blocks above and
+	// below (VineSelection); Selection holds the full cube it has when neither holds it.
+	SelectionVine
+)
+
+// selectionRuleOf is the selection rule of the named block in the state.
+func selectionRuleOf(name string, s map[string]any) SelectionRule {
+	switch strings.TrimPrefix(name, "minecraft:") {
+	case "fire", "soul_fire":
+		return SelectionUnmoved
+	case "vine":
+		if num(s, "vine_direction_bits") == 0 {
+			return SelectionVine
+		}
+	}
+	return SelectionAtBlock
+}
+
+// VineSelection is the outline of a vine with no side bit, as BDS works it out from its
+// neighbours: above says the block above can hold it, below the block below. Only the block
+// above gives the top 1/16 slab, only the block below the bottom one; both or neither give
+// the full cube.
+func VineSelection(above, below bool) Box {
+	const thin = 0.0625
+	switch {
+	case above && !below:
+		return Box{0, 1 - thin, 0, 1, 1, 1}
+	case below && !above:
+		return Box{0, 0, 0, 1, thin, 1}
+	}
+	return fullSelection
+}
+
+// wheatStep is the base crop class's height a growth stage: 1/7, as BDS stores it.
+const wheatStep = 0.14285715
+
+// fullSelection is the whole block as an outline.
+var fullSelection = Box{0, 0, 0, 1, 1, 1}
+
+// doublePlant reports the two-block plants of BDS's double plant class (and pitcher_plant,
+// taken to share it).
+func doublePlant(short string) bool {
+	switch short {
+	case "sunflower", "lilac", "tall_grass", "large_fern", "rose_bush", "peony", "pitcher_plant":
+		return true
+	}
+	return false
+}
+
+// coralPlant reports the coral plants, live and dead (not their blocks or fans).
+func coralPlant(short string) bool {
+	switch strings.TrimPrefix(short, "dead_") {
+	case "tube_coral", "brain_coral", "bubble_coral", "fire_coral", "horn_coral":
+		return true
+	}
+	return false
+}
+
+// pitcherCropSelection is a pitcher crop's by growth (0 to 4) and half (upper_block_bit).
+func pitcherCropSelection(s map[string]any) []Box {
+	g := num(s, "growth")
+	if num(s, "upper_block_bit") != 0 {
+		if g == 3 {
+			return []Box{{0.1875, 0, 0.1875, 0.8125, 0.6875, 0.8125}}
+		}
+		return []Box{{0.1875, 0, 0.1875, 0.8125, 0.9375, 0.8125}}
+	}
+	switch g {
+	case 0:
+		return []Box{{0.3125, -0.0625, 0.3125, 0.6875, 0.1875, 0.6875}}
+	case 1:
+		return []Box{{0.1875, -0.0625, 0.1875, 0.8125, 0.875, 0.8125}}
+	}
+	return []Box{{0.1875, -0.0625, 0.1875, 0.8125, 1, 0.8125}}
+}
+
+// coralWallFanSelection is a wall fan by coral_direction (0 to 3): the fan's box moved 0.2
+// toward the wall it hangs on.
+func coralWallFanSelection(s map[string]any) []Box {
+	switch num(s, "coral_direction") {
+	case 0:
+		return []Box{{0.4, 0.3, 0.2, 1, 0.7, 0.8}}
+	case 1:
+		return []Box{{0, 0.3, 0.2, 0.6, 0.7, 0.8}}
+	case 2:
+		return []Box{{0.2, 0.3, 0.4, 0.8, 0.7, 1}}
+	}
+	return []Box{{0.2, 0.3, 0, 0.8, 0.7, 0.6}}
+}
+
+// vineSelection is a vine's outline by vine_direction_bits (south 1, west 2, north 4,
+// east 8): a 1/16 slab against its one side, the full cube for two sides or more. With no
+// side bit it is the full cube here and its neighbours decide (VineSelection).
+func vineSelection(bits int) []Box {
+	const thin = 0.0625
+	switch bits & 15 {
+	case 1:
+		return []Box{{0, 0, 1 - thin, 1, 1, 1}}
+	case 2:
+		return []Box{{0, 0, 0, thin, 1, 1}}
+	case 4:
+		return []Box{{0, 0, 0, 1, 1, thin}}
+	case 8:
+		return []Box{{1 - thin, 0, 0, 1, 1, 1}}
+	}
+	return []Box{fullSelection}
+}
+
+// multiFaceFaceBoxes are the 1/16 slabs of a multi-face block (glow lichen, sculk vein) by
+// multi_face_direction_bits bit: down, up, south, west, north, east.
+var multiFaceFaceBoxes = [6]Box{
+	{0, 0, 0, 1, 0.0625, 1}, {0, 0.9375, 0, 1, 1, 1}, {0, 0, 0.9375, 1, 1, 1},
+	{0, 0, 0, 0.0625, 1, 1}, {0, 0, 0, 1, 1, 0.0625}, {0.9375, 0, 0, 1, 1, 1},
+}
+
+// multiFaceSelection is the box around the slabs of every face in bits; the full cube for
+// none.
+func multiFaceSelection(bits int) []Box {
+	var out Box
+	found := false
+	for i, f := range multiFaceFaceBoxes {
+		if bits&(1<<i) == 0 {
+			continue
+		}
+		if !found {
+			out, found = f, true
+			continue
+		}
+		for k := range 3 {
+			out[k], out[k+3] = min(out[k], f[k]), max(out[k+3], f[k+3])
+		}
+	}
+	if !found {
+		return []Box{fullSelection}
+	}
+	return []Box{out}
 }
 
 // bushSelection is BDS's default outline of the bush family (flowers, saplings, dead bush).

@@ -324,6 +324,7 @@ func vanillaBlocks(s *Setup) error {
 		t.States[i].Properties.Collision, t.States[i].Properties.CollisionComputed = boxes, computed
 		t.States[i].Properties.Shifted = shiftBoxes(st.Name, boxes)
 		t.States[i].Properties.Selection = selectionOf(st.Name, st.Properties)
+		t.States[i].Properties.SelectionRule = selectionRuleOf(st.Name, st.Properties)
 	}
 	return flush()
 }

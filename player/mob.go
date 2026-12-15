@@ -84,8 +84,10 @@ type Mob struct {
 	portal mobPortal
 	// frost is its Frost Walker's last tick (frostwalk.go).
 	frost frostWalk
-	m     *mob.Mob
-	moves actorMoves
+	// armorKB is what its armour has put on its knockback resistance (armormods.go).
+	armorKB armorKnockback
+	m       *mob.Mob
+	moves   actorMoves
 	// effectTable is the effects the mob's were last matched with (effectsRedefined).
 	effectTable *map[int32]*Effect
 	// hazards are the hazard blocks its box touched when it thought (thinkHazards).

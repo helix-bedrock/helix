@@ -94,6 +94,12 @@ type regionSpawn struct {
 	// first time the chunk asks; nil for a chunk without any. Emptied once it holds
 	// spawnAreaCacheSize chunks.
 	areas map[mcdb.ChunkPos][]spawn.Area
+	// log records the spawner's attempts for the spawns debug view and /debug spawns stats
+	// (spawntrack.go); nil until one asks. It is filled only while watched is not past.
+	log *spawnLog
+	// watched is the last world tick the log is filled in; a viewer moves it on each time
+	// it reads the log.
+	watched int64
 }
 
 // spawnAreaCacheSize is how many chunks' spawn areas a region keeps before it forgets them
@@ -152,6 +158,13 @@ func (s *Host) regionSpawnState(r *world.Region) *regionSpawn {
 	if rs.tick != now {
 		rs.tick = now
 		s.fillSpawnLevel(r, &rs.lv)
+		// Tracking costs nothing while no one watches: the spawner sees a nil Tracker.
+		if rs.log != nil && now <= rs.watched {
+			rs.log.at(now)
+			rs.st.Tracker = rs.log
+		} else {
+			rs.st.Tracker = nil
+		}
 	}
 	rg := r.Dimension().Range()
 	rs.w = spawnWorld{s: s, sg: sg, r: r, d: r.Dimension(), minY: int32(rg[0]), maxY: int32(rg[1]) + 1, rnd: &rs.rnd, list: rs.w.list, areas: rs.areas}

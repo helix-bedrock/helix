@@ -26,11 +26,11 @@ func (m *Mob) markElder() {
 
 // AttackDamage implements behavior.GuardianAttacker: the attack component's damage range.
 func (m *Mob) AttackDamage() (lo, hi float32, ok bool) {
-	return m.attackMin, m.attackDamage, m.hasAttack
+	return m.attackMin, m.attack.Value(), m.hasAttack
 }
 
 // MeleeDamage is the damage a melee hit deals: the top of the attack range.
-func (m *Mob) MeleeDamage() float32 { return m.attackDamage }
+func (m *Mob) MeleeDamage() float32 { return m.attack.Value() }
 
 // HurtBy implements behavior.GuardianAttacker: the hit lands at Apply.
 func (m *Mob) HurtBy(a behavior.Actor, cause int, damage float32, ignoreCooldown bool) {

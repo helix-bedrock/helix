@@ -68,7 +68,7 @@ func (m *Mob) AppendAttributes(dst []AttributeInfo) []AttributeInfo {
 	}
 	dst = append(dst, instanceInfo(&m.followRange, true), instanceInfo(&m.knockback, true))
 	if m.hasAttack {
-		dst = append(dst, AttributeInfo{Name: attrAttack, Value: m.attackDamage, Base: m.attackDamage, Min: m.attackMin, Max: m.attackDamage, HasMax: true})
+		dst = append(dst, AttributeInfo{Name: attrAttack, Value: m.attack.Value(), Base: m.attack.Base(), Min: m.attackMin, Max: m.attack.Max(), HasMax: true})
 	}
 	if m.hasJumpStrength {
 		dst = append(dst, AttributeInfo{Name: attrJump, Value: m.jumpStrength, Base: m.jumpStrength, Max: m.jumpStrengthMax, HasMax: m.jumpStrengthMax > 0})

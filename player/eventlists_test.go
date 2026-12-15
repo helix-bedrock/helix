@@ -94,6 +94,7 @@ func TestEveryEventFires(t *testing.T) {
 	must("OnItemUse", OnItemUse(ps, func(*ItemUseEvent) { ran["OnItemUse"]++ }, Normal))
 	must("OnJoin", OnJoin(ps, func(*JoinEvent) { ran["OnJoin"]++ }, Normal))
 	must("OnJump", OnJump(ps, func(*JumpEvent) { ran["OnJump"]++ }, Normal))
+	must("OnPermission", OnPermission(ps, func(*PermissionEvent) { ran["OnPermission"]++ }, Normal))
 	must("OnKick", OnKick(ps, func(*KickEvent) { ran["OnKick"]++ }, Normal))
 	must("OnLeash", OnLeash(ps, func(*LeashEvent) { ran["OnLeash"]++ }, Normal))
 	must("OnLightningStrike", OnLightningStrike(ps, func(*LightningStrikeEvent) { ran["OnLightningStrike"]++ }, Normal))
@@ -169,6 +170,7 @@ func TestEveryEventFires(t *testing.T) {
 		g.furnaceBurnEv.fire(&FurnaceBurnEvent{})
 		g.furnaceSmeltEv.fire(&FurnaceSmeltEvent{})
 		g.gameModeEv.fire(&GameModeEvent{})
+		g.permissionEv.fire(&PermissionEvent{})
 		g.glideEv.fire(&GlideEvent{})
 		g.grindstoneEv.fire(&GrindstoneEvent{})
 		g.hitEv.fire(&HitEvent{})
@@ -259,16 +261,16 @@ func TestEveryEventFires(t *testing.T) {
 		g.combustEv.fire(&CombustEvent{})
 	}
 	fire()
-	if len(ran) != 117 {
-		t.Errorf("%d events fired, want 117", len(ran))
+	if len(ran) != 118 {
+		t.Errorf("%d events fired, want 118", len(ran))
 	}
 	for name, n := range ran {
 		if n != 1 {
 			t.Errorf("%s: listener ran %d times, want 1", name, n)
 		}
 	}
-	if len(g.events) != 117 {
-		t.Errorf("%d event lists frozen, want 117", len(g.events))
+	if len(g.events) != 118 {
+		t.Errorf("%d event lists frozen, want 118", len(g.events))
 	}
 	s.h.owners.SetEnabled("test", false)
 	fire()

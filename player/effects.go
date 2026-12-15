@@ -213,24 +213,19 @@ func (p *Player) applyEffectModifiers() {
 			if !ok {
 				continue
 			}
-			operand := attribute.OperandValue
-			if mod.OnMax {
-				operand = attribute.OperandMax
-			}
-			want = append(want, placedModifier{attr: i, mod: attribute.Modifier{
-				ID: effectModifierID(def, k), Name: mod.Name, Amount: mod.Amount * float32(e.Amplifier+1),
-				Operation: attribute.Operation(mod.Operation), Operand: operand, //nolint:gosec // the three operations fit
-			}})
+			want = append(want, placedModifier{attr: i, mod: effectAttributeModifier(def, k, e.Amplifier)})
 		}
 	}
 	var changed uint32
 	for _, was := range p.effectMods {
-		if !hasPlaced(want, was) && p.attributes[was.attr].RemoveModifier(was.mod.ID) {
+		v, mx := p.attributes[was.attr].Value(), p.attributes[was.attr].Max()
+		if !hasPlaced(want, was) && p.attributes[was.attr].RemoveModifier(was.mod.ID) && p.attributes.moved(was.attr, v, mx) {
 			changed |= 1 << was.attr
 		}
 	}
 	for _, w := range want {
-		if p.attributes[w.attr].PutModifier(w.mod) {
+		v, mx := p.attributes[w.attr].Value(), p.attributes[w.attr].Max()
+		if p.attributes[w.attr].PutModifier(w.mod) && p.attributes.moved(w.attr, v, mx) {
 			changed |= 1 << w.attr
 		}
 	}
@@ -248,6 +243,21 @@ func (p *Player) applyEffectModifiers() {
 	p.send(&packet.UpdateAttributes{EntityRuntimeID: p.runtimeID, Attributes: out, Tick: p.entity.Tick()})
 	if changed&(1<<attrHealth) != 0 {
 		p.showHealth()
+	}
+}
+
+// effectAttributeModifier is def's k-th modifier as it goes on the attribute at amplifier
+// amp: its amount times the level (amplifier + 1), on the maximum or the value, under its
+// UUID (effectModifierID). Never saved: the effect puts it back.
+func effectAttributeModifier(def *Effect, k int, amp int32) attribute.Modifier {
+	mod := def.Modifiers[k]
+	operand := attribute.OperandValue
+	if mod.OnMax {
+		operand = attribute.OperandMax
+	}
+	return attribute.Modifier{
+		ID: effectModifierID(def, k), Name: mod.Name, Amount: mod.Amount * float32(amp+1),
+		Operation: attribute.Operation(mod.Operation), Operand: operand, //nolint:gosec // the three operations fit
 	}
 }
 

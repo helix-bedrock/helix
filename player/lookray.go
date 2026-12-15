@@ -107,7 +107,18 @@ func (s *Host) lookBlock(r *world.Region, from, dir mgl32.Vec3, reach float32) (
 		if d, ok := nearestBox(from, dir, base, boxes, reach); ok {
 			return pos, b, d, true
 		}
-		sel := s.reg.Blocks.Properties(b).Selection
+		props := s.reg.Blocks.Properties(b)
+		sel := props.Selection
+		switch props.SelectionRule {
+		case registry.SelectionUnmoved:
+			// BDS's fire outline is not moved to its block (registry.SelectionUnmoved).
+			base = mgl32.Vec3{}
+		case registry.SelectionVine:
+			// One box on the stack: nearestBox keeps no slice, so this does not allocate.
+			var one [1]registry.Box
+			one[0] = registry.VineSelection(s.vineHeld(r, pos, cube.FaceUp), s.vineHeld(r, pos, cube.FaceDown))
+			sel = one[:]
+		}
 		if d, ok := nearestBox(from, dir, base, sel, reach); ok {
 			return pos, b, d, true
 		}
@@ -174,4 +185,11 @@ func nearestBox(from, dir, base mgl32.Vec3, boxes []registry.Box, reach float32)
 		}
 	}
 	return best, hit
+}
+
+// vineHeld reports whether the block on side f of the vine at pos is one it can hang on: a
+// block whose face toward the vine holds things.
+func (s *Host) vineHeld(r *world.Region, pos cube.Pos, f cube.Face) bool {
+	b, ok := r.Block(pos.Side(f), 0)
+	return ok && b != s.reg.Blocks.Air() && s.attach != nil && s.attach.Supports(b, f.Opposite())
 }

@@ -154,6 +154,10 @@ var (
 	slownessModifierID = attribute.MustUUID("7107DE5E-7CE8-4030-940E-514C1F160890")
 	// healthBoostModifierID is Health Boost's "HealthBoost" on health's maximum.
 	healthBoostModifierID = attribute.MustUUID("5D6F0BA2-1186-46AC-B896-C61C5CEE99CC")
+	// strengthModifierID is Strength's "DamageBoost" on attack damage.
+	strengthModifierID = attribute.MustUUID("648D7064-6A60-4F59-8ABE-C2C23A6DD7A9")
+	// weaknessModifierID is Weakness's "Weakness" on attack damage.
+	weaknessModifierID = attribute.MustUUID("22653B89-116E-49DC-9B6B-9971489B5BE5")
 )
 
 // Numbers of BDS 1.26.60's effects.
@@ -164,6 +168,13 @@ const (
 	speedAmount       = 0.2
 	slownessAmount    = -0.15
 	healthBoostAmount = 4
+	// strengthModifierAmount is Strength's attack damage modifier a level (multiply total)
+	// and weaknessModifierAmount Weakness's (add). BDS puts both on attack damage while the
+	// effect lasts, but reads the damage through the Attack hooks (strengthAttack,
+	// weaknessAttack): attack damage's range is a single value on players and mobs, so the
+	// modifiers never change it.
+	strengthModifierAmount = 1.3
+	weaknessModifierAmount = -0.5
 	// regenerationBase, poisonBase and witherBase are shifted down by the level for the
 	// ticks between their health changes (BDS's spaced amplifiers 50, 25 and 40).
 	regenerationBase = 50
@@ -227,13 +238,15 @@ const (
 func vanillaEffects() []Effect {
 	speed := []EffectModifier{{Attribute: attrMovementName, Amount: speedAmount, Operation: ModifierMultiplyTotal, ID: speedModifierID, Name: "MovementSpeed"}}
 	slow := []EffectModifier{{Attribute: attrMovementName, Amount: slownessAmount, Operation: ModifierMultiplyTotal, ID: slownessModifierID, Name: "MovementSlowdown"}}
+	strength := []EffectModifier{{Attribute: attrAttackDamageName, Amount: strengthModifierAmount, Operation: ModifierMultiplyTotal, ID: strengthModifierID, Name: "DamageBoost"}}
+	weakness := []EffectModifier{{Attribute: attrAttackDamageName, Amount: weaknessModifierAmount, Operation: ModifierAdd, ID: weaknessModifierID, Name: "Weakness"}}
 	boost := []EffectModifier{{Attribute: attrHealthName, Amount: healthBoostAmount, Operation: ModifierAdd, OnMax: true, ID: healthBoostModifierID, Name: "HealthBoost"}}
 	return []Effect{
 		{ID: EffectSpeed, Name: "speed", Description: "potion.moveSpeed", Color: 0x33EBFF, Modifiers: speed},
 		{ID: EffectSlowness, Name: "slowness", Description: "potion.moveSlowdown", Harmful: true, Color: 0x8BAFE0, Modifiers: slow},
 		{ID: EffectHaste, Name: "haste", Description: "potion.digSpeed", Color: 0xD9C043, BreakSpeed: hasteSpeed(EffectHaste)},
 		{ID: EffectMiningFatigue, Name: "mining_fatigue", Description: "potion.digSlowDown", Harmful: true, Color: 0x4A4217, BreakSpeed: fatigueSpeed},
-		{ID: EffectStrength, Name: "strength", Description: "potion.damageBoost", Color: 0xFFC700, Attack: strengthAttack},
+		{ID: EffectStrength, Name: "strength", Description: "potion.damageBoost", Color: 0xFFC700, Attack: strengthAttack, Modifiers: strength},
 		{ID: EffectInstantHealth, Name: "instant_health", Description: "potion.heal", Color: 0xF82423, Instant: true, Apply: instantHealth, MobApply: mobInstantHealth},
 		{ID: EffectInstantDamage, Name: "instant_damage", Description: "potion.harm", Harmful: true, Color: 0xA9656A, Instant: true, Apply: instantDamage, MobApply: mobInstantDamage},
 		// Jump Boost and Levitation move the player on its own client; the fall reads Jump Boost.
@@ -247,7 +260,7 @@ func vanillaEffects() []Effect {
 		{ID: EffectBlindness, Name: "blindness", Description: "potion.blindness", Harmful: true, Color: 0x1F1F23},
 		{ID: EffectNightVision, Name: "night_vision", Description: "potion.nightVision", Color: 0xC2FF66},
 		{ID: EffectHunger, Name: "hunger", Description: "potion.hunger", Harmful: true, Color: 0x587653, Tick: hungerTick},
-		{ID: EffectWeakness, Name: "weakness", Description: "potion.weakness", Harmful: true, Color: 0x484D48, Attack: weaknessAttack},
+		{ID: EffectWeakness, Name: "weakness", Description: "potion.weakness", Harmful: true, Color: 0x484D48, Attack: weaknessAttack, Modifiers: weakness},
 		{ID: EffectPoison, Name: "poison", Description: "potion.poison", Harmful: true, Color: 0x87A363, Tick: poisonTick(false), MobTick: mobPoisonTick(false)},
 		{ID: EffectWither, Name: "wither", Description: "potion.wither", Harmful: true, Color: 0x736156, Tick: witherTick, MobTick: mobWitherTick},
 		{ID: EffectHealthBoost, Name: "health_boost", Description: "potion.healthBoost", Color: 0xF87D23, Modifiers: boost},

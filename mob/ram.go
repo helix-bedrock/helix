@@ -38,7 +38,7 @@ func (m *Mob) ResetLook() { m.look.Has = false }
 // BDS's own swing and knockback are not run: the goal knocks the mob back
 // itself.
 func (m *Mob) RamHit(a behavior.Actor) {
-	m.do(op{kind: opHurtBy, id: a.ID(), n: damageRam, amount: m.attackDamage})
+	m.do(op{kind: opHurtBy, id: a.ID(), n: damageRam, amount: m.attack.Value()})
 }
 
 // RamBlockAhead implements behavior.Rammer (checkForHornDropOnCollision).

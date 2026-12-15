@@ -242,7 +242,9 @@ type Player struct {
 	// other players were last told it holds.
 	touching []*world.Entity
 	// frost is its Frost Walker's last tick (frostwalk.go).
-	frost     frostWalk
+	frost frostWalk
+	// armorKB is what its armour has put on its knockback resistance (armormods.go).
+	armorKB   armorKnockback
 	shownHeld ItemStack
 	shownSlot uint8
 	// shownArmor is the stack IDs of the armour those who see the player were shown.
