@@ -505,6 +505,8 @@ func (s *Server) hookCircuits(host *player.Host) {
 		SculkInput:    c.SculkInput,
 		Signal:        c.Signal,
 		RedstoneTick:  c.RedstoneTick,
+		IsComponent:   c.IsComponent,
+		Links:         c.Links,
 	})
 	c.SetSculk(circuit.SculkHooks{SensorQuiet: host.SculkSensorQuiet, ShriekerTick: host.ShriekerTick})
 	for _, d := range []*world.Dimension{s.overworld, s.nether, s.end} {

@@ -44,6 +44,13 @@ const (
 type DebugViewInfo struct {
 	// Name is what /debug calls the view, such as "hitboxes".
 	Name string
+	// Title is the view's name in the debug menu, such as "Hitboxes".
+	Title string
+	// Category groups views in the debug menu: "Entities", "World" or "Redstone".
+	Category string
+	// Icon is the vanilla texture on the view's menu button, such as
+	// "textures/items/compass_item"; empty for none.
+	Icon string
 	// Description says what the view draws, in a few words.
 	Description string
 	// DefaultRange is the range, in Unit, the view is turned on with when none is given;
@@ -59,15 +66,16 @@ type DebugViewInfo struct {
 }
 
 // debugViewCount is how many debug views there are; their order is DebugViews'.
-const debugViewCount = 4
+const debugViewCount = 5
 
 // DebugViews lists every debug view, in the order /debug shows them. Runs: anywhere.
 func DebugViews() []DebugViewInfo {
 	return []DebugViewInfo{
-		{Name: "hitboxes", Description: "entity boxes, eye heights and look lines", DefaultRange: 16, MaxRange: 64, Unit: "blocks", Interval: 1},
-		{Name: "paths", Description: "mob paths and goals", DefaultRange: 16, MaxRange: 64, Unit: "blocks", Interval: 1},
-		{Name: "chunks", Description: "chunk borders, sub-chunks, region borders, compass", DefaultRange: 2, MaxRange: 8, Unit: "chunks", Interval: 10, OnChunk: true},
-		{Name: "chunkinfo", Description: "chunk data and the state of nearby chunks", DefaultRange: 2, MaxRange: 6, Unit: "chunks", Interval: 10, OnChunk: true},
+		{Name: "hitboxes", Title: "Hitboxes", Category: "Entities", Icon: "textures/items/spyglass", Description: "entity boxes, eye heights and look lines", DefaultRange: 16, MaxRange: 64, Unit: "blocks", Interval: 1},
+		{Name: "paths", Title: "Paths & goals", Category: "Entities", Icon: "textures/items/compass_item", Description: "mob paths and goals", DefaultRange: 16, MaxRange: 64, Unit: "blocks", Interval: 1},
+		{Name: "chunks", Title: "Chunk borders", Category: "World", Icon: "textures/items/map_filled", Description: "chunk borders, sub-chunks, region borders, compass", DefaultRange: 2, MaxRange: 8, Unit: "chunks", Interval: 10, OnChunk: true},
+		{Name: "redstone", Title: "Redstone", Category: "Redstone", Icon: "textures/items/redstone_dust", Description: "power levels, scheduled ticks and moving blocks", DefaultRange: 8, MaxRange: 24, Unit: "blocks", Interval: 2},
+		{Name: "chunkinfo", Title: "Chunk info", Category: "World", Icon: "textures/items/book_normal", Description: "chunk data and the state of nearby chunks", DefaultRange: 2, MaxRange: 6, Unit: "chunks", Interval: 10, OnChunk: true},
 	}
 }
 
@@ -139,11 +147,12 @@ type debugViews struct {
 	moved bool
 	// sendLeft is how many shapes may still be sent this tick.
 	sendLeft int
-	// hitboxes, paths, chunks and chunkInfo are the views themselves.
+	// hitboxes, paths, chunks, chunkInfo and redstone are the views themselves.
 	hitboxes  hitboxView
 	paths     pathView
 	chunks    chunkView
 	chunkInfo chunkInfoView
+	redstone  redstoneView
 	// near, things and shapes are reused each tick.
 	near   []*world.Entity
 	things []debugThing
@@ -158,7 +167,8 @@ func (p *Player) debugManager() *debugViews {
 		m.paths.base = 2 << debugShapeShift
 		m.chunks.base = 3 << debugShapeShift
 		m.chunkInfo.base = 4 << debugShapeShift
-		views := [debugViewCount]debugView{&m.hitboxes, &m.paths, &m.chunks, &m.chunkInfo}
+		m.redstone.base = 5 << debugShapeShift
+		views := [debugViewCount]debugView{&m.hitboxes, &m.paths, &m.chunks, &m.redstone, &m.chunkInfo}
 		for i, info := range DebugViews() {
 			m.slots[i] = debugSlot{view: views[i], info: info}
 		}

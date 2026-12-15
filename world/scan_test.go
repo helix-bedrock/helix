@@ -1,0 +1,45 @@
+package world
+
+import (
+	"testing"
+	"time"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/protocol/packet"
+	"github.com/helix-bedrock/world/cube"
+	"github.com/helix-bedrock/world/mcdb"
+)
+
+// TestFindBlocksInAndEachTickIn checks the box scans find only what is inside the box.
+func TestFindBlocksInAndEachTickIn(t *testing.T) {
+	reg := vanillaRegistry(t)
+	tt := &testTicker{air: reg.Blocks.Air()}
+	d, db := openDimWith(t, reg, t.TempDir(), func(c *Config) { c.Ticker = tt })
+	defer func() { _ = d.Close(); _ = db.Close() }()
+	v := d.AddViewer(func(packet.Packet) {}, func() {})
+	v.Move(mcdb.ChunkPos{}, 2)
+	select {
+	case <-v.Ready():
+	case <-time.After(time.Minute):
+		t.Fatal("zone never loaded")
+	}
+	gold, _ := reg.Blocks.Block(blockname.GoldBlock)
+	in, out := cube.Pos{3, 10, 3}, cube.Pos{20, 10, 3}
+	var found []cube.Pos
+	var ticks []int64
+	runAt(t, d, mcdb.ChunkPos{}, func(r *Region) {
+		r.SetBlock(in, 0, gold)
+		r.SetBlock(out, 0, gold)
+		r.ScheduleTick(in, gold, 1000, 0)
+		r.ScheduleTick(out, gold, 1000, 0)
+		lo, hi := cube.Pos{0, 5, 0}, cube.Pos{10, 15, 10}
+		r.FindBlocksIn(lo, hi, func(b uint32) bool { return b == gold }, func(p cube.Pos, _ uint32) { found = append(found, p) })
+		r.EachTickIn(lo, hi, func(_ cube.Pos, _ uint32, left int64) { ticks = append(ticks, left) })
+	})
+	if len(found) != 1 || found[0] != in {
+		t.Fatalf("found %v, want only %v", found, in)
+	}
+	if len(ticks) != 1 || ticks[0] <= 0 || ticks[0] > 1000 {
+		t.Fatalf("ticks %v, want one with 1-1000 left", ticks)
+	}
+}

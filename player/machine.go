@@ -496,6 +496,13 @@ type CircuitHooks struct {
 	// RedstoneTick reports whether this is the tick after r's circuits evaluated, the only
 	// tick BDS's hoppers act on. Nil means every tick.
 	RedstoneTick func(r *world.Region) bool
+	// IsComponent reports whether a block state is one redstone deals with, for the
+	// redstone debug view. Nil means none is.
+	IsComponent func(block uint32) bool
+	// Links calls in for each circuit part feeding the one at pos and out for each it
+	// feeds, false when pos has none (circuit.Ticker.Links), for the redstone debug view.
+	// Nil means no links are shown.
+	Links func(r *world.Region, pos cube.Pos, in, out circuit.LinkFn) bool
 }
 
 // SetCircuitHooks sets what redstone answers for. Call it before any player joins.

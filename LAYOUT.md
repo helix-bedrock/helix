@@ -157,7 +157,7 @@ File-by-file map of the engine. Not loaded into agent context; search it for the
   bright § colour codes, text raised by half its height); `chunks`
   (`chunkview.go`, 2/8 chunks, every 10 ticks: the player's chunk's corner
   edges, sub-chunk rings 2 above and below, a 2-block wall grid through its
-  sub-chunk and North/East/South/West labels on its walls; corner edges of
+  sub-chunk and North/East/South/West labels laid flat on its walls facing out; corner edges of
   the chunks around; walls where neighbouring chunks belong to different
   regions, from `Dimension.RegionIDAt`/`SectionChunks`); `chunkinfo`
   (`chunkview.go`, 2/6 chunks, every 10 ticks: a text panel above the
@@ -165,9 +165,30 @@ File-by-file map of the engine. Not loaded into agent context; search it for the
   zone (`Region.ChunkTicked`, `Region.ViewerChunkZone`), biome, height-map
   top, entity and block entity counts and light at the feet; a square per
   chunk at the feet, green ticking, yellow loaded, magenta another region,
-  aqua sent only, red nothing).
-  `-testcmds` adds /debug <view> [radius|off], /debug off, /debug list, and
-  /debug alone opens a form with a toggle and range slider per view.
+  aqua sent only, red nothing); `redstone` (`redstoneview.go`, 8/24
+  blocks, every 2 ticks: a label laid flat on each block redstone deals
+  with (`circuit.Ticker.IsComponent`, through `CircuitHooks.IsComponent`),
+  on the floor for wire and rails and on the slab for repeaters and
+  comparators, fixed to read upright facing north (never turns), with its
+  circuit strength (`Signal`; red 0, gold 1-7, yellow 8-14, green 15) and a
+  short detail (repeater delay, comparator cmp/sub, piston ret/mov/ext); an
+  aqua outline and a facing "in N t" on blocks with a block tick waiting
+  (`Region.EachTickIn`); a magenta outline on blocks a piston is moving;
+  reads only the box in range with `Region.FindBlocksIn`, which skips
+  sub-chunks by palette; `redstonelinks.go`: the part looked at within 8
+  blocks gets a small panel (text scale 0.6, bottom half a block over the
+  block; header name/position/power first) listing "Powered by" and
+  "Powers" from the circuit graph (`Ticker.Links`, the redstone library's
+  `Component.EachSource`/`EachDest`, which link a source to everything its
+  signal reaches): links merged by position (highest strength, all faces),
+  parts first (4 each, +N more), wire as one count line; powered solid
+  blocks are left out; a part reaching itself shows once, under "Powered
+  by", as "(itself)" and only while that loop carries power; lines and 0.3
+  boxes to linked parts only (8 each, aqua in, gold out), nothing on wire). Flat text (`flattext.go`): text shapes with their own
+  rotation (degrees), no background, front only; lists stay facing text.
+  `-testcmds` adds /debug <view> [radius|off], /debug off, /debug list,
+  /debug texttest (flat N E S W labels for 10 s), and /debug alone opens
+  the debug menu.
   Tick rate: `Scheduler.SetTickLength` (min `MinTickLength`, 1 ms) changes how
   long a tick is; regions, `CurrentTick` (so scheduled ticks and the time of
   day) and the global loop (weather, sleeping, plugin tasks) follow it, and

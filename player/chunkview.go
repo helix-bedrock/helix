@@ -81,16 +81,19 @@ var (
 		chunkSent:    {R: 85, G: 255, B: 255, A: 255},
 		chunkNone:    {R: 255, G: 85, B: 85, A: 255},
 	}
-	// chunkCompass are the compass labels: name and axis, and the wall's middle as an offset
-	// from the chunk's north-west corner (north is -Z, east +X).
+	// chunkCompass are the compass labels: name and axis, the wall's middle as an offset
+	// from the chunk's north-west corner (north is -Z, east +X), the wall's outward
+	// direction (ox, oz) and the yaw of someone outside looking at it (look); they lie flat
+	// on the wall facing out, read from outside the chunk.
 	chunkCompass = [...]struct {
-		text string
-		x, z float32
+		text         string
+		x, z, ox, oz float32
+		look         float32
 	}{
-		{"§eNorth §f(-Z)", 8, 0},
-		{"§eEast §f(+X)", 16, 8},
-		{"§eSouth §f(+Z)", 8, 16},
-		{"§eWest §f(-X)", 0, 8},
+		{"§eNorth §f(-Z)", 8, 0, 0, -1, yawSouth},
+		{"§eEast §f(+X)", 16, 8, 1, 0, yawWest},
+		{"§eSouth §f(+Z)", 8, 16, 0, 1, yawNorth},
+		{"§eWest §f(-X)", 0, 8, -1, 0, yawEast},
 	}
 )
 
@@ -224,7 +227,7 @@ func (v *chunkView) gather(m *debugViews, r *world.Region, at mgl32.Vec3, radius
 		v.labelChunk, v.labelY, v.labelSet = m.chunk, at[1], true
 	}
 	for i, c := range chunkCompass {
-		dst = v.add(debugKey{tag: chunkTagCompass, x: cx, y: int32(i), z: cz}, debugShape{kind: protocol.PrimitiveShapeText, at: mgl32.Vec3{x0 + c.x, v.labelY, z0 + c.z}, colour: hitboxColour, text: c.text}, at, dst) //nolint:gosec // four labels
+		dst = v.add(debugKey{tag: chunkTagCompass, x: cx, y: int32(i), z: cz}, debugShape{kind: protocol.PrimitiveShapeText, at: mgl32.Vec3{x0 + c.x + c.ox*flatWallOut, v.labelY, z0 + c.z + c.oz*flatWallOut}, colour: hitboxColour, text: c.text, flat: true, rot: mgl32.Vec3{0, wallYaw(c.look), 0}, scale: flatWallScale}, at, dst) //nolint:gosec // four labels
 	}
 	return dst
 }

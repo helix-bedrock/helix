@@ -542,3 +542,79 @@ func (t *Ticker) RedstoneTick(r *world.Region) bool {
 func (t *Ticker) Signal(r *world.Region, pos cube.Pos) int32 {
 	return int32(t.circuitOf(r).sys.Strength(toPos(pos)))
 }
+
+// IsComponent reports whether the block state is one redstone deals with: wire, torches,
+// repeaters, comparators, sources such as levers, buttons and plates, and the blocks power
+// works on such as lamps, pistons, doors, rails and note blocks. Runs: anywhere.
+func (t *Ticker) IsComponent(block uint32) bool { return t.isRedstone(block) }
+
+// LinkKind is what the other end of a link is.
+type LinkKind uint8
+
+const (
+	// LinkPart is a circuit part that is not wire: a lever, torch, repeater, comparator,
+	// lamp, piston, rail...
+	LinkPart LinkKind = iota
+	// LinkWire is redstone wire.
+	LinkWire
+	// LinkBlock is a solid block power passes into (a powered block), not a part itself.
+	LinkBlock
+)
+
+// LinkFn is given one link of a circuit part: the other part's position, the strength that
+// passes along the link, the name of the face the power enters the fed part by ("down",
+// "up", "north", "south", "west", "east" or "" for none), side for a side input of a
+// repeater or comparator, and what the other end is.
+type LinkFn func(pos cube.Pos, strength int32, face string, side bool, kind LinkKind)
+
+// linkFaces are the face names LinkFn gets, by redstone face.
+var linkFaces = [...]string{redstone.Down: "down", redstone.Up: "up", redstone.North: "north", redstone.South: "south", redstone.West: "west", redstone.East: "east", redstone.NoFace: ""}
+
+// linkFace is the name of a redstone face.
+func linkFace(f redstone.Face) string {
+	if int(f) < len(linkFaces) {
+		return linkFaces[f]
+	}
+	return ""
+}
+
+// Links calls in for each part feeding the circuit part at pos and out for each part it
+// feeds, as the circuit graph keeps them, and reports false when pos has no part. The graph
+// links a part to the parts power starts from (levers, torches, repeaters, comparators...),
+// not to the wire in between: a wire lists the sources that reach it and feeds nothing
+// itself, and a source lists everything its signal reaches, every wire and powered block
+// on the way included. The same part can come more than once, by different faces. Runs:
+// owner of the region, between its circuit evaluations.
+func (t *Ticker) Links(r *world.Region, pos cube.Pos, in, out LinkFn) bool {
+	sys := t.circuitOf(r).sys
+	c := sys.At(toPos(pos))
+	if c == nil {
+		return false
+	}
+	if in != nil {
+		c.EachSource(func(p redstone.Pos, strength int32, face redstone.Face, side bool) {
+			in(fromPos(p), strength, linkFace(face), side, linkKind(sys, p))
+		})
+	}
+	if out != nil {
+		c.EachDest(func(p redstone.Pos, strength int32, face redstone.Face, side bool) {
+			out(fromPos(p), strength, linkFace(face), side, linkKind(sys, p))
+		})
+	}
+	return true
+}
+
+// linkKind is what the component at p is, for LinkFn.
+func linkKind(sys *redstone.System, p redstone.Pos) LinkKind {
+	c := sys.At(p)
+	if c == nil {
+		return LinkPart
+	}
+	switch c.Kind() {
+	case redstone.KindWire:
+		return LinkWire
+	case redstone.KindPowered:
+		return LinkBlock
+	}
+	return LinkPart
+}

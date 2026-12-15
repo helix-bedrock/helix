@@ -33,20 +33,36 @@ type debugShape struct {
 	colour color.RGBA
 	// text is a text shape's text, with § colour codes.
 	text string
+	// flat lays the text in the world (flattext.go) with rot, its rotation in degrees;
+	// unused otherwise.
+	flat bool
+	// rot is flat text's rotation in degrees.
+	rot mgl32.Vec3
+	// scale is a text's size, flat or facing the player (0 for the client's default).
+	scale float32
 }
 
 // shapeData is the shape as the client takes it.
 func (s *debugShape) shapeData(id uint64) protocol.PrimitiveShape {
 	var data protocol.ShapeData
-	switch s.kind {
-	case protocol.PrimitiveShapeBox:
+	switch {
+	case s.kind == protocol.PrimitiveShapeBox:
 		data = &protocol.BoxShape{BoxBound: s.size}
-	case protocol.PrimitiveShapeLine:
+	case s.kind == protocol.PrimitiveShapeLine:
 		data = &protocol.LineShape{LineEndLocation: s.size}
+	case s.flat:
+		data = flatData(s.text)
 	default:
 		data = &protocol.TextShape{Text: s.text, DepthTest: true, ShowBackface: true, ShowBackfaceText: true}
 	}
-	return hitboxShape(id, s.kind, s.at, s.colour, data)
+	shape := hitboxShape(id, s.kind, s.at, s.colour, data)
+	if s.flat {
+		shape.Rotation = protocol.Option(s.rot)
+	}
+	if s.kind == protocol.PrimitiveShapeText && s.scale > 0 {
+		shape.Scale = protocol.Option(s.scale)
+	}
+	return shape
 }
 
 // debugShown is one shape the client has.
