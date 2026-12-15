@@ -41,3 +41,6 @@ server.properties
 
 # Memory watch dumps
 /memwatch/
+
+# Server operator list
+/permissions.json
