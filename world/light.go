@@ -83,10 +83,14 @@ const (
 
 // lightTable is the light facts of every block, packed, read on every light step.
 type lightTable struct {
-	rules  LightRules
+	// rules says how blocks give and take light.
+	rules LightRules
+	// blocks is the registry the block runtime IDs index.
 	blocks *registry.Blocks
-	info   []uint16
-	sky    bool
+	// info is each block runtime ID's packed dampening, emission and sky flags.
+	info []uint16
+	// sky is whether the dimension has sky light at all.
+	sky bool
 }
 
 func newLightTable(conf Config) *lightTable {

@@ -234,9 +234,9 @@ func (t tester) more(test *definition.Test, a behavior.Actor, m *Mob, s *Snapsho
 		v, ok := env.GameRule(strings.ToLower(rawString(test.Domain)))
 		return ok && definition.CompareBool(op, v, rawBool(test.Value)), true
 	case "is_underground":
-		// BDS's canSeeSky reads the height map: below the highest block is underground.
-		h, ok := r.Height(at[0], at[2])
-		return ok && definition.CompareBool(op, at[1]+1 < h, rawBool(test.Value)), true
+		// Matches BDS: not seeing the sky from the mob's own block, by the same height
+		// map test as burns_in_daylight, in every dimension.
+		return definition.CompareBool(op, !canSeeSky(r, at), rawBool(test.Value)), true
 	case "is_brightness":
 		b := float32(r.Brightness(at.Add(cube.Pos{0, 1, 0}), uint8(min(max(env.SkyDarken(r), 0), 15)))) / 15 //nolint:gosec // clamped
 		return definition.Compare(op, b, rawFloat(test.Value)), true

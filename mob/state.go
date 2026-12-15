@@ -12,6 +12,7 @@ import (
 	"github.com/helix-bedrock/entity/state"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
+	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
 
 	"github.com/helix-bedrock/helix-data/blockname"
@@ -112,13 +113,24 @@ func (m *Mob) blockMatches(p behavior.Pos, blocks []string) bool {
 	return slices.ContainsFunc(blocks, func(d string) bool { return ns(d) == name })
 }
 
-// canSeeSky is BDS's canSeeSky: at or above the height map.
-func (m *Mob) canSeeSky(p behavior.Vec3) bool {
-	if m.v.r == nil {
+// canSeeSky matches BDS's sky test at a block: true at or above the top of the build
+// range and where the column's chunk is not loaded, false below the world, otherwise at
+// or above the column's height map. It reads the height map in every dimension, sky
+// light or not, so the open End sees the sky; burns_in_daylight is stopped there by its
+// brightness test instead.
+func canSeeSky(r *world.Region, at cube.Pos) bool {
+	if r == nil {
 		return false
 	}
-	h, ok := m.v.r.Height(int(math.Floor(float64(p.X))), int(math.Floor(float64(p.Z))))
-	return ok && int(math.Floor(float64(p.Y))) >= h
+	rg := r.Dimension().Range()
+	switch {
+	case at[1] > rg[1]:
+		return true
+	case at[1] < rg[0]:
+		return false
+	}
+	h, ok := r.Height(at[0], at[2])
+	return !ok || at[1] >= h
 }
 
 // despawnChunks answers the despawn rules about the chunks around the mob.
@@ -206,10 +218,53 @@ func (s stateMob) SetOnFire(seconds int32) {
 	s.SetFireTicks(max(s.fireTicks, seconds*ticksPerSecond))
 }
 
-// CanSeeDaylight is day with the sky above the mob's eyes.
+// CanSeeDaylight matches BDS's daylight test of burns_in_daylight: day in the mob's
+// dimension, then the brightness at two thirds of its height (the dimension's brightness
+// ramp, less the rain dimming) above half, then the sky seen from the block level with the
+// top of its box. The Nether and the End have no sky light, so the brightness test fails
+// there unless block light alone is bright enough.
 func (s stateMob) CanSeeDaylight() bool {
-	return s.v.r != nil && s.rt.Env.SkyDarken(s.v.r) < 4 && s.canSeeSky(s.Eyes())
+	r := s.v.r
+	if r == nil {
+		return false
+	}
+	darken := s.rt.Env.SkyDarken(r)
+	if darken >= dayDarken {
+		return false
+	}
+	p := s.body.Pos
+	y := p.Y - s.body.YOffset + daylightProbeHeight*s.body.Height
+	at := cube.Pos{floorInt(p.X), floorInt(y), floorInt(p.Z)}
+	bright := goalWorld{&s.v}.Brightness(behavior.Pos{X: int32(at[0]), Y: int32(at[1]), Z: int32(at[2])}) //nolint:gosec // block coordinates fit int32
+	if s.rt.Env.Rain(r) > rainingAbove && s.rt.Env.BiomeRains(r, at) {
+		bright -= float32(darken) / maxLight
+	}
+	if bright <= daylightMinBrightness {
+		return false
+	}
+	top := int(math.Round(float64(s.body.Box.Max.Y)))
+	return canSeeSky(r, cube.Pos{at[0], top, at[2]})
 }
+
+// floorInt is v rounded down to a block coordinate.
+func floorInt(v float32) int { return int(math.Floor(float64(v))) }
+
+// Daylight test constants, matching BDS.
+const (
+	// dayDarken is the sky darkening (0 to 11) from which it is night: day is below it.
+	dayDarken = 4
+	// daylightProbeHeight is the share of the mob's height, above its box bottom, at
+	// which the daylight test reads the brightness.
+	daylightProbeHeight = 0.66
+	// daylightMinBrightness is the ramped brightness (0 to 1) the daylight test must
+	// exceed, strictly: in the overworld raw light 12 passes, 11 does not.
+	daylightMinBrightness = 0.5
+	// rainingAbove is the dimension's rain level (0 to 1) above which it counts as
+	// raining for the daylight test's rain dimming.
+	rainingAbove = 0.2
+	// maxLight is the highest light level; the rain dimming is the sky darkening over it.
+	maxLight = 15
+)
 
 // InWaterOrRain matches BDS: in water, or rain falling on
 // the block at the top of the mob's box (BDS wants the biome's

@@ -38,3 +38,6 @@ Thumbs.db
 server.properties
 # /mobdebug dumps
 /mobdebug/
+
+# Memory watch dumps
+/memwatch/
