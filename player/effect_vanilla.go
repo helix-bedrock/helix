@@ -17,7 +17,7 @@ import (
 // BDS 1.26.60's effects, with the attribute modifiers, buffs and amplifiers BDS gives
 // them at startup. Every effect BDS
 // has is registered, with its ID, name, harmfulness and colour; what each does is in its
-// hooks. Effects whose engine part Helix lacks (raids, trial spawners, the client's own
+// hooks. Effects whose engine part Helix lacks (raids, the client's own
 // movement and screen effects) are registered with no hooks, so they can be given, saved,
 // shown and cleared, and do what the client does with them.
 
@@ -270,7 +270,8 @@ func vanillaEffects() []Effect {
 		{ID: EffectFatalPoison, Name: "fatal_poison", Description: "potion.poison", Harmful: true, Color: 0x4E9331, Tick: poisonTick(true), MobTick: mobPoisonTick(true)},
 		{ID: EffectConduitPower, Name: "conduit_power", Description: "potion.conduitPower", Color: 0x1DC2D1, BreakSpeed: hasteSpeed(EffectConduitPower)},
 		{ID: EffectSlowFalling, Name: "slow_falling", Description: "potion.slowFalling", Color: 0xF3CFB9},
-		// The omens and Hero of the Village wait for raids, trial spawners and trading.
+		// Bad Omen and Trial Omen are read by trial spawners (trialspawner.go); the raid omens
+		// and Hero of the Village wait for raids and trading.
 		{ID: EffectBadOmen, Name: "bad_omen", Description: "effect.badOmen", Color: 0x0B6138},
 		{ID: EffectVillageHero, Name: "village_hero", Description: "effect.villageHero", Color: 0x44FF44},
 		{ID: EffectDarkness, Name: "darkness", Description: "effect.darkness", Harmful: true, Color: 0x44FF44, NoParticles: true},

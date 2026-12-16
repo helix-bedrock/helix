@@ -120,13 +120,17 @@ func NewEntityTables() (*EntityTables, error) {
 // readContainerTables adds every container table, keyed as worldgen saves them
 // ("loot_tables/chests/village/village_plains_house.json"). helix-data keeps BDS's
 // container tables under the path a container names after "loot_tables/": chests,
-// barrels (abandoned camps), decorated pots and dispensers (trial chambers).
+// barrels (abandoned camps), decorated pots and dispensers (trial chambers); the trial
+// spawners' reward and ominous drop tables (spawners) and the equipment tables their
+// ominous mobs wear (equipment) are read the same way.
 func (t *EntityTables) readContainerTables() error {
 	for _, dir := range [...]string{
 		"vanilla/loot_tables/chests",
 		"vanilla/loot_tables/barrels",
 		"vanilla/loot_tables/pots",
 		"vanilla/loot_tables/dispensers",
+		"vanilla/loot_tables/spawners",
+		"vanilla/loot_tables/equipment",
 	} {
 		if err := t.readContainerDir(dir); err != nil {
 			return err
