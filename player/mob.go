@@ -158,6 +158,9 @@ type Mob struct {
 	deathDrops *[]deathDrop
 	deathXP    int32
 	deathXPSet bool
+	// sculkTaken is set when a sculk catalyst took the mob's death: it drops no experience and
+	// no other catalyst takes it.
+	sculkTaken bool
 }
 
 // Entity returns the mob's entity.
@@ -567,6 +570,7 @@ func (m *Mob) hurtWith(amount float32, by behavior.ID, cause DamageCause, ignore
 		}
 		m.entity.Send(actorEvent(m.entity.RuntimeID(), packet.ActorEventDeath))
 		m.dropsOfDeath(r, cause)
+		m.postDeathEvent(r)
 		if k := m.killerMob(r); k != nil {
 			k.CelebrateKill(r, m.m)
 		}

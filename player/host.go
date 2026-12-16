@@ -186,6 +186,8 @@ type Host struct {
 	connections *connect.Table
 	// attach is what holds torches, lanterns and ladders.
 	attach *attach.Table
+	// sculk is the block states sculk catalysts' charge spreads with.
+	sculk *sculkBlocks
 	// circuits is what redstone answers for. Set before any player joins.
 	circuits CircuitHooks
 	// operators is HostConfig.Operators: the operator list; nil for none.
@@ -299,6 +301,7 @@ func NewHost(conf HostConfig, setup *Setup) (*Host, error) {
 		game:          g,
 		connections:   t.connections,
 		attach:        t.attach,
+		sculk:         newSculkBlocks(conf.Registry.Blocks),
 		chests:        t.chests,
 		coppers:       copper.NewTable(conf.Registry.Blocks),
 		furnaces:      t.furnaces,

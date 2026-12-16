@@ -38,6 +38,8 @@ type SculkHooks struct {
 	SensorQuiet func(r *world.Region, pos cube.Pos)
 	// ShriekerTick is the shrieker's queued tick: it stops shrieking and responds.
 	ShriekerTick func(r *world.Region, pos cube.Pos, block uint32)
+	// CatalystTick is the sculk catalyst's queued tick: its bloom ends.
+	CatalystTick func(r *world.Region, pos cube.Pos, block uint32)
 }
 
 // SetSculk sets what the player package does for sculk blocks. Call it before the world
@@ -132,5 +134,12 @@ func (t *Ticker) sculkTick(r *world.Region, pos cube.Pos, block uint32) {
 func (t *Ticker) shriekerTick(r *world.Region, pos cube.Pos, block uint32) {
 	if t.sculk.ShriekerTick != nil {
 		t.sculk.ShriekerTick(r, pos, block)
+	}
+}
+
+// catalystTick hands the sculk catalyst's tick to the player package.
+func (t *Ticker) catalystTick(r *world.Region, pos cube.Pos, block uint32) {
+	if t.sculk.CatalystTick != nil {
+		t.sculk.CatalystTick(r, pos, block)
 	}
 }

@@ -350,6 +350,8 @@ func (e chestEntities) New(block uint32) world.BlockEntity {
 		return e.s.newSculkSensor(name == blockname.CalibratedSculkSensor)
 	case blockname.SculkShrieker:
 		return &SculkShrieker{s: e.s, l: vibrationListener{rng: shriekerRange}}
+	case blockname.SculkCatalyst:
+		return e.s.newSculkCatalyst()
 	case blockname.EnchantingTable:
 		return &enchantTableEntity{}
 	case blockname.MobSpawner:
@@ -446,6 +448,8 @@ func (e chestEntities) Load(pos cube.Pos, saved map[string]any) (world.BlockEnti
 		return e.s.loadSculkSensor(saved, id == nbtkey.BlockEntityCalibratedSculkSensor), true
 	case nbtkey.BlockEntitySculkShrieker:
 		return e.s.loadShrieker(saved), true
+	case blockEntitySculkCatalyst:
+		return e.s.loadSculkCatalyst(saved), true
 	case nbtkey.BlockEntityBanner:
 		return e.s.loadBanner(saved), true
 	case nbtkey.BlockEntityItemFrame, nbtkey.BlockEntityGlowItemFrame:

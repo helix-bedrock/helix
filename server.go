@@ -539,7 +539,7 @@ func (s *Server) hookCircuits(host *player.Host) {
 		Links:         c.Links,
 		Changes:       c.Changes,
 	})
-	c.SetSculk(circuit.SculkHooks{SensorQuiet: host.SculkSensorQuiet, ShriekerTick: host.ShriekerTick})
+	c.SetSculk(circuit.SculkHooks{SensorQuiet: host.SculkSensorQuiet, ShriekerTick: host.ShriekerTick, CatalystTick: host.CatalystTick})
 	for _, d := range []*world.Dimension{s.overworld, s.nether, s.end} {
 		d.SetBlockEntities(c.Entities(d.BlockEntityMaker()))
 	}

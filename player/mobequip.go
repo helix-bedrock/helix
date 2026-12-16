@@ -474,7 +474,11 @@ func (s *Host) spawnMobDrop(r *world.Region, it ItemStack, at mgl32.Vec3) {
 }
 
 // dropExperience drops the mob's death experience when its death has run its course.
+// None after a sculk catalyst took the death.
 func (m *Mob) dropExperience(r *world.Region) {
+	if m.sculkTaken {
+		return
+	}
 	xp := m.deathXP
 	if !m.deathXPSet {
 		if !m.s.mobLoot() {

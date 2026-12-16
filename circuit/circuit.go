@@ -72,6 +72,8 @@ const (
 	kindLectern
 	kindSculk
 	kindShrieker
+	// kindCatalyst is a sculk catalyst: no power, only its queued tick ending its bloom.
+	kindCatalyst
 	// kindHead is a mob head or skull: a consumer that takes a torch's half pulse, whose
 	// strength a dragon or piglin head's block entity reads to move its mouth.
 	kindHead
@@ -133,6 +135,8 @@ func kindOf(name string) kind {
 		return kindSculk
 	case blockname.SculkShrieker:
 		return kindShrieker
+	case blockname.SculkCatalyst:
+		return kindCatalyst
 	case blockname.SkeletonSkull, blockname.WitherSkeletonSkull, blockname.ZombieHead, blockname.PlayerHead,
 		blockname.CreeperHead, blockname.DragonHead, blockname.PiglinHead:
 		return kindHead
@@ -727,6 +731,8 @@ func (t *Ticker) QueuedTick(r *world.Region, pos cube.Pos, block uint32) {
 		t.sculkTick(r, pos, block)
 	case kindShrieker:
 		t.shriekerTick(r, pos, block)
+	case kindCatalyst:
+		t.catalystTick(r, pos, block)
 	case kindCommand:
 		if t.tickCommand != nil {
 			t.tickCommand(r, pos, block)

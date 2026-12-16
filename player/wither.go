@@ -395,6 +395,7 @@ func (m *Mob) witherDying(r *world.Region) {
 		m.witherBlast(r, m.witherCentre())
 		m.entity.Send(actorEvent(m.entity.RuntimeID(), packet.ActorEventDeath))
 		m.dropsOfDeath(r, w.cause)
+		m.postDeathEvent(r)
 		m.dropExperience(r)
 		m.remove(m.entity)
 		return

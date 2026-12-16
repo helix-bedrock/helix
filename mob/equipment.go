@@ -146,6 +146,21 @@ func (m *Mob) DeathExperience() int32 {
 	return int32(max(sum, 0))
 }
 
+// sculkHitTicks is the last-hit-by-player time a sculk catalyst sets while it works out a
+// death's experience, as BDS: 400 ticks.
+const sculkHitTicks = 400
+
+// DeathExperienceAsPlayerKill is DeathExperience worked out as if a player had just hurt the
+// mob, whatever killed it: a sculk catalyst's charge, as BDS (the last-hit-by-player time set
+// to 400 for the reckoning, then put back).
+func (m *Mob) DeathExperienceAsPlayerKill() int32 {
+	saved := m.playerHitTime
+	m.playerHitTime = sculkHitTicks
+	xp := m.DeathExperience()
+	m.playerHitTime = saved
+	return xp
+}
+
 // LastHitByPlayer reports a player hurt the mob in the last 100 ticks (BDS's
 // last-hurt-by-player time), which death loot and experience ask.
 func (m *Mob) LastHitByPlayer() bool { return m.playerHitTime > 0 }
