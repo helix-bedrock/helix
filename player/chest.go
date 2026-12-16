@@ -356,6 +356,8 @@ func (e chestEntities) New(block uint32) world.BlockEntity {
 		return e.s.newSpawner()
 	case blockname.TrialSpawner:
 		return e.s.newTrialSpawner()
+	case blockname.Vault:
+		return e.s.newVault()
 	case blockuse.Bed:
 		return newBedEntity()
 	}
@@ -408,6 +410,8 @@ func (e chestEntities) Load(pos cube.Pos, saved map[string]any) (world.BlockEnti
 		return e.s.loadSpawner(saved), true
 	case nbtkey.BlockEntityTrialSpawner:
 		return e.s.loadTrialSpawner(saved), true
+	case nbtkey.BlockEntityVault:
+		return e.s.loadVault(saved), true
 	case nbtkey.BlockEntityCampfire:
 		return e.s.loadCampfire(saved), true
 	case nbtkey.BlockEntityBeehive:

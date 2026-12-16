@@ -59,6 +59,7 @@ The full notes for each part (API names, what is assumed, what differs from BDS)
 - 🧪 Buckets (water and lava)
 - 🧪 Lodestone compasses: linking, tracking records saved as BDS 1.26.70, compasses spin once the lodestone breaks and follow it when a piston moves it
 - 🧪 Trial spawners as BDS 1.26.70: detection, waves per player, Trial Omen and ominous runs, ominous item spawners, rewards per player, cooldown; trial chamber spawners get their mob configs
+- 🧪 Vaults as BDS: player detection, key use with per-player rewards, unlocking and item ejection, shown item; trial chamber vaults get their key and loot table
 - 🧪 Experience orbs and levels
 - ✅ Bows and arrows
 - 🟡 Snowballs, eggs, ender pearls: built, but not working in game yet

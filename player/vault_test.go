@@ -1,0 +1,84 @@
+package player
+
+import (
+	"testing"
+
+	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/world/cube"
+)
+
+// TestVaultKeyFits checks the key rules: same item and aux, at least the key's count.
+func TestVaultKeyFits(t *testing.T) {
+	v := (&Host{}).newVault()
+	v.key = ItemStack{Name: itemname.OminousTrialKey, Count: 2}
+	for _, tc := range []struct {
+		held ItemStack
+		want bool
+	}{
+		{ItemStack{Name: itemname.OminousTrialKey, Count: 2}, true},
+		{ItemStack{Name: itemname.OminousTrialKey, Count: 5}, true},
+		{ItemStack{Name: itemname.OminousTrialKey, Count: 1}, false},
+		{ItemStack{Name: itemname.TrialKey, Count: 2}, false},
+		{ItemStack{Name: itemname.OminousTrialKey, Meta: 1, Count: 2}, false},
+		{ItemStack{}, false},
+	} {
+		if got := v.keyFits(tc.held); got != tc.want {
+			t.Fatalf("%+v: %v, want %v", tc.held, got, tc.want)
+		}
+	}
+}
+
+// TestVaultOpen checks an open: an empty roll changes nothing; a roll sets the items, the
+// 14-tick unlock and the rewarded player, and items come out last first with the progress.
+func TestVaultOpen(t *testing.T) {
+	v := (&Host{}).newVault()
+	if v.open(9, 100, nil) || len(v.rewarded) != 0 || v.resumeAt != 0 {
+		t.Fatal("empty roll opened the vault")
+	}
+	roll := []ItemStack{{Name: "minecraft:arrow", Count: 4}, {Name: "minecraft:emerald", Count: 2}}
+	if !v.open(9, 100, roll) {
+		t.Fatal("roll did not open")
+	}
+	if v.resumeAt != 100+vaultUnlockTicks || v.totalEject != 2 || v.display.Name != "minecraft:emerald" || !v.wasRewarded(9) {
+		t.Fatalf("opened %+v", v)
+	}
+	it, p := v.popEject()
+	if it.Name != "minecraft:emerald" || p != 0.5 {
+		t.Fatalf("first eject %s %v", it.Name, p)
+	}
+	it, p = v.popEject()
+	if it.Name != "minecraft:arrow" || p != 1 || len(v.toEject) != 0 {
+		t.Fatalf("second eject %s %v", it.Name, p)
+	}
+}
+
+// TestVaultRewardedCap checks the rewarded list keeps the newest 128.
+func TestVaultRewardedCap(t *testing.T) {
+	v := (&Host{}).newVault()
+	for id := int64(1); id <= vaultMaxRewarded+3; id++ {
+		v.addRewarded(id)
+	}
+	if len(v.rewarded) != vaultMaxRewarded || v.rewarded[0] != 4 || v.rewarded[vaultMaxRewarded-1] != vaultMaxRewarded+3 || v.wasRewarded(3) {
+		t.Fatalf("rewarded %d, first %d", len(v.rewarded), v.rewarded[0])
+	}
+}
+
+// TestVaultSaveLoad checks a vault survives a save and load, and that a template's config
+// (as worldgen places it) gives its key and loot table.
+func TestVaultSaveLoad(t *testing.T) {
+	h := &Host{}
+	v := h.loadVault(map[string]any{"config": map[string]any{
+		"key_item":   map[string]any{"Name": itemname.OminousTrialKey, "Count": uint8(1), "Damage": int16(0)},
+		"loot_table": "loot_tables/chests/trial_chambers/reward_ominous.json",
+	}})
+	if v.key.Name != itemname.OminousTrialKey || v.lootTable != "loot_tables/chests/trial_chambers/reward_ominous.json" || v.activation != vaultActivationRange {
+		t.Fatalf("template config %+v", v)
+	}
+	v.open(7, 50, []ItemStack{{Name: "minecraft:diamond", Count: 1}})
+	v.connected = []int64{7, 8}
+	back := h.loadVault(v.SaveData(cube.Pos{1, 2, 3}))
+	if back.key.Name != itemname.OminousTrialKey || back.resumeAt != 50+vaultUnlockTicks || len(back.toEject) != 1 ||
+		back.totalEject != 1 || !back.wasRewarded(7) || len(back.connected) != 2 || back.display.Name != "minecraft:diamond" {
+		t.Fatalf("reloaded %+v", back)
+	}
+}

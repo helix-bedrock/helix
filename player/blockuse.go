@@ -125,6 +125,8 @@ func vanillaUseBlock(u *BlockUse) bool {
 		return p.useFlowerPot(r, u)
 	case blockname.DecoratedPot:
 		return p.useDecoratedPot(r, u)
+	case blockname.Vault:
+		return p.useVault(r, u)
 	}
 	if isSignBlock(name) {
 		return p.useSign(r, u)
