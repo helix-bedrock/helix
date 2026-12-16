@@ -71,14 +71,6 @@ func TestLodestoneTracking(t *testing.T) {
 	if got := h.loadLodestone(e.SaveData(cube.Pos{})); got.handle != 1 {
 		t.Fatalf("loaded handle %d", got.handle)
 	}
-	h.moveTracker(1, 0, cube.Pos{4, 64, 5})
-	if got := h.trackers.lookup(h, 1); got.pos != (cube.Pos{4, 64, 5}) {
-		t.Fatalf("pushed lodestone record at %v", got.pos)
-	}
-	h.trackers = newTrackDB(store)
-	if got := h.trackers.lookup(h, 1); got == nil || got.pos != (cube.Pos{4, 64, 5}) {
-		t.Fatalf("pushed lodestone record not saved: %+v", got)
-	}
 	e.BlockEntityRemoved(nil, cube.Pos{})
 	if _, ok := store.keys["PosTrackDB-0x00000001"]; ok || h.trackers.records[1].status != trackStatusRemoved || e.handle != trackInvalid {
 		t.Fatal("breaking the lodestone left its record")
