@@ -18,7 +18,7 @@ import (
 // play (the world-generation spreader in the worldgen library is the same machine with other
 // numbers): up to 32 charge cursors of at most 1000 charge each, moving over sculk and veins
 // every 2 ticks, spreading veins, turning blocks under veins into sculk and growing sensors and
-// shriekers on sculk. Not checked against BDS: which growth types the density check counts.
+// shriekers on sculk.
 const (
 	// sculkMaxCursors is the most cursors one spreader holds.
 	sculkMaxCursors = 32
@@ -173,8 +173,7 @@ type sculkLevel interface {
 	regrowable(b uint32) bool
 	// replaceable reports a block a vein turns into sculk.
 	replaceable(b uint32) bool
-	// growth reports a sculk sensor or shrieker in any state (the counted types are not
-	// checked against BDS).
+	// growth reports a sculk sensor or shrieker in any state; calibrated sensors do not count.
 	growth(b uint32) bool
 	// sound plays the named sound of block b at pos.
 	sound(pos cube.Pos, name string, b uint32)

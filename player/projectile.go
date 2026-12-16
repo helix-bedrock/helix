@@ -1063,6 +1063,13 @@ func insideBox(p, lo, hi mgl32.Vec3) bool {
 // clipBlocks walks the blocks from from to to, and says how far along it first enters a
 // block's collision box, which block and which box. A block not loaded stops it.
 func (s *Host) clipBlocks(r *world.Region, from, to mgl32.Vec3) (float64, cube.Pos, mgl32.Vec3, mgl32.Vec3, bool) {
+	return clipShapes(r, from, to, projectileClipLimit, s.boxesAt)
+}
+
+// clipShapes walks at most limit blocks from from to to, and says how far along it first
+// enters one of the boxes shapes gives, which block and which box. A block not loaded stops
+// it.
+func clipShapes(r *world.Region, from, to mgl32.Vec3, limit int, shapes blockShapes) (float64, cube.Pos, mgl32.Vec3, mgl32.Vec3, bool) {
 	var pos, end, step [3]int
 	var next, delta [3]float64
 	for n := range 3 {
@@ -1077,7 +1084,7 @@ func (s *Host) clipBlocks(r *world.Region, from, to mgl32.Vec3) (float64, cube.P
 			next[n] = math.Inf(1)
 		}
 	}
-	for range projectileClipLimit {
+	for range limit {
 		at := cube.Pos{pos[0], pos[1], pos[2]}
 		b, ok := r.Block(at, 0)
 		if !ok {
@@ -1085,7 +1092,7 @@ func (s *Host) clipBlocks(r *world.Region, from, to mgl32.Vec3) (float64, cube.P
 		}
 		best, found := 2.0, false
 		var bestLo, bestHi mgl32.Vec3
-		for _, box := range s.boxesAt(r, at, b) {
+		for _, box := range shapes(r, at, b) {
 			lo := mgl32.Vec3{float32(at[0]) + box[0], float32(at[1]) + box[1], float32(at[2]) + box[2]}
 			hi := mgl32.Vec3{float32(at[0]) + box[3], float32(at[1]) + box[4], float32(at[2]) + box[5]}
 			if v, hits := segmentEntersBox(from, to, lo, hi); hits && v < best {

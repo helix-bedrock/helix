@@ -39,9 +39,8 @@ import (
 //     out per registered player, then the cooldown runs out and the spawner waits again.
 //
 // Sight lines are a ray of camera shapes from the player's eyes (or the spawn spot) to the
-// spawner's centre whose first block hit must be the spawner. Helix takes the camera shape as
-// the collision shape (as BDS's is for the blocks Helix knows); the thin blocks BDS's ray
-// skips are not told apart here.
+// spawner's centre whose first block hit must be the spawner; glass, panes, iron bars and thin
+// blocks (carpets, redstone wire, rails, snow layers) let it through (camerashape.go).
 
 // Trial spawner values (BDS 1.26.70).
 const (
@@ -664,13 +663,6 @@ func (s *Host) trialSees(r *world.Region, pos cube.Pos, from mgl32.Vec3, reach f
 	}
 	_, at, _, _, hit := s.cameraClip(r, from, to)
 	return hit && at == pos
-}
-
-// cameraClip walks the blocks from from to to through their camera shapes, the shapes that
-// stop the camera: the collision shapes, so blocks with none (liquids, plants) are passed
-// through. It returns what clipBlocks does.
-func (s *Host) cameraClip(r *world.Region, from, to mgl32.Vec3) (float64, cube.Pos, mgl32.Vec3, mgl32.Vec3, bool) {
-	return s.clipBlocks(r, from, to)
 }
 
 // equipTrial dresses the mob in its spawn data's gear, with the data's drop chances, as a

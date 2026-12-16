@@ -30,13 +30,11 @@ import (
 //     and a random seeded from the world seed, the block and the player, so the same player
 //     always gets the same roll. A non-empty roll takes the key (not in creative), unlocks
 //     for 14 ticks, then one item is thrown out every 20 ticks, last first; 20 ticks after
-//     the last it looks for players again.
+//     the last it looks for players again. Thrown items can be picked up at once.
 //   - A wrong key or too few keys plays the fail sound, an already rewarded player the
 //     reject sound; either plays only 15 ticks past the stored time, which is then set 15
 //     ticks ahead, so once per 30 ticks. Up to 128 rewarded players are kept, the oldest
 //     dropped.
-//
-// Not checked against BDS: the thrown items' pick-up delay (an item drop's here).
 
 // Vault values (BDS).
 const (
@@ -524,7 +522,7 @@ func (v *Vault) ejectNext(r *world.Region, pos cube.Pos) {
 		(rnd.Float()-rnd.Float())*vaultEjectSpread + vaultEjectLift,
 		(rnd.Float() - rnd.Float()) * vaultEjectSpread,
 	}
-	v.s.spawnItemFor(r, it, at, vel, dropPickupDelay, 0)
+	v.s.spawnItemFor(r, it, at, vel, 0, 0)
 	v.sound(r, pos, blockVec(pos).Add(mgl32.Vec3{0.5, vaultEjectSoundUp, 0.5}), packet.SoundEventVaultEjectItem, int32(progress*vaultProgressScale))
 	next := ItemStack{}
 	if n := len(v.toEject); n > 0 {
@@ -551,28 +549,19 @@ func (v *Vault) popEject() (ItemStack, float32) {
 	return it, progress
 }
 
-// vaultLootSeed is the seed of a key's loot roll: the world seed, the text
-// "minecraft:vault_loot", the block and the player mixed by FNV-1a, so one player gets the
-// same roll from one vault every time.
+// vaultLootSeed is the seed of a key's loot roll, as BDS builds it: a Xoroshiro128++ from the
+// world seed forks a factory, the MD5 of "minecraft:vault_loot" picks a generator from it, its
+// next two outputs XORed with the player's unique ID seed a second generator, that one forks a
+// second factory, the block position picks a generator from that, and the low 32 bits of its
+// first output are the Mersenne Twister seed. One player always gets the same roll from one
+// vault.
 func vaultLootSeed(worldSeed int64, pos cube.Pos, player int64) uint32 {
-	const prime = 1099511628211
-	h := uint64(14695981039346656037)
-	mix := func(x uint64) {
-		for i := range 8 {
-			h ^= x >> (8 * i) & 0xff
-			h *= prime
-		}
-	}
-	mix(uint64(worldSeed)) //nolint:gosec // the seed's bits
-	for i := range len(vaultLootSalt) {
-		h ^= uint64(vaultLootSalt[i])
-		h *= prime
-	}
-	mix(uint64(int64(pos[0]))) //nolint:gosec // the coordinate's bits
-	mix(uint64(int64(pos[1]))) //nolint:gosec // the coordinate's bits
-	mix(uint64(int64(pos[2]))) //nolint:gosec // the coordinate's bits
-	mix(uint64(player))        //nolint:gosec // the ID's bits
-	return uint32(h ^ h>>32)   //nolint:gosec // folded to the generator's seed size
+	world := wgrand.NewXoroshiro(wgrand.Seed128(worldSeed))
+	named := world.Fork().FromHash(vaultLootSalt)
+	id := uint64(player) //nolint:gosec // the ID's bits
+	perPlayer := wgrand.NewXoroshiro(named.Uint64()^id, named.Uint64()^id)
+	at := perPlayer.Fork().At(int32(pos[0]), int32(pos[1]), int32(pos[2])) //nolint:gosec // block coordinates fit
+	return uint32(at.Uint64())                                             //nolint:gosec // truncated to the MT seed size
 }
 
 // keyFits reports held as the vault's key: the same item and aux, at least the key's count.

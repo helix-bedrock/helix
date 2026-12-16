@@ -17,15 +17,15 @@ import (
 
 // The ominous item spawner, as BDS 1.26.70 (helix-memory research note "trial spawner"):
 // the entity an ominous trial spawner puts over a player, holding one item of its drop table.
-// The item is sent as its NBT in a synced compound slot and the ticks left in a synced int
-// slot, so the client draws the item and its particles itself. Its lifetime is 60 to 120
-// ticks; at 35 left it plays about_to_spawn_item, at 0 it lets the item go and is removed: a
+// The item is sent as its NBT in synced slot 16 (a compound) and the ticks left in synced slot
+// 17 (an int), so the client draws the item and its particles itself; no actor flags are set
+// and it never despawns. Its lifetime is 60 to 120 ticks, and sound 521 (spawn_item_begin)
+// plays where it appears; at 35 left it plays about_to_spawn_item, at 0 it lets the item go and is removed: a
 // projectile item (an arrow, a thrown item, a charge) is shot straight down at its own power,
 // anything else drops as one item at rest with no pick-up delay, then spawn_item plays. It is
 // saved with ticks_before_removal and item.
 //
-// Not checked against BDS: which synced slots carry the item and the ticks (the firework's
-// item slot and the lifetime ticks here), and its width and height.
+// Not checked against BDS: its width and height.
 
 // Ominous item spawner values.
 const (
@@ -38,10 +38,10 @@ const (
 	ominousSpawnerSize = 0.25
 	// ominousKeyTicks is the saved ticks left before it lets the item go.
 	ominousKeyTicks = "ticks_before_removal"
-	// ominousDataItem is the synced slot holding the item's NBT.
-	ominousDataItem = protocol.EntityDataKeyDisplayFirework
-	// ominousDataTicks is the synced slot holding the ticks left.
-	ominousDataTicks = protocol.EntityDataKeyDataLifetimeTicks
+	// ominousDataItem is the synced slot holding the item's NBT, slot 16.
+	ominousDataItem = protocol.EntityDataKeyDisplayBlockState
+	// ominousDataTicks is the synced slot holding the ticks left, slot 17.
+	ominousDataTicks = protocol.EntityDataKeyDisplayOffset
 )
 
 // OminousItemSpawner is an ominous item spawner entity. Runs: owner of its entity.
