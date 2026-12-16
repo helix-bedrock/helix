@@ -18,12 +18,11 @@ import (
 // tinted, hard, stained, hard stained), glass panes of every kind and iron bars have none;
 // soul sand is the full block though it collides lower; a snow layer uses its visual shape,
 // the layer's height. A ray that skips thin blocks also passes through every block with a
-// thickness: carpets (wool and moss), redstone wire, the four rails and snow layers.
+// thickness: carpets (wool, moss and pale moss), redstone wire, the four rails and snow
+// layers; every other block has none (matches BDS, all block types checked).
 //
-// Not checked against BDS: thin blocks beyond the ones listed (candles, sea pickles,
-// lichen, sculk veins, levers, trapdoors, signs, lanterns and others were not read), the
-// pale moss carpet (not known to use the carpet type), camera overrides added after
-// 1.21.3, and the ray's render-layer filter.
+// Not checked against BDS: camera overrides added after 1.21.3 and the ray's render-layer
+// filter.
 
 // blockShapes gives the boxes, inside its block, a ray meets in block b at pos.
 type blockShapes func(r *world.Region, pos cube.Pos, b uint32) []registry.Box
@@ -66,8 +65,6 @@ func thinBlock(name string) bool {
 	case blockname.RedstoneWire, blockname.Rail, blockname.GoldenRail, blockname.DetectorRail,
 		blockname.ActivatorRail, blockname.SnowLayer, blockname.MossCarpet:
 		return true
-	case blockname.PaleMossCarpet:
-		return false
 	}
 	return strings.HasSuffix(name, "_carpet")
 }

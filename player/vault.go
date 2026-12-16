@@ -517,6 +517,9 @@ func (v *Vault) ejectNext(r *world.Region, pos cube.Pos) {
 	it, progress := v.popEject()
 	at := blockVec(pos).Add(mgl32.Vec3{0.5, vaultEjectUp, 0.5})
 	rnd := lootRandom{}
+	// BDS draws a speed first and multiplies it away on every axis; the draw is kept so the
+	// spread draws that follow come from the same point in the random stream.
+	_ = rnd.Float()
 	vel := mgl32.Vec3{
 		(rnd.Float() - rnd.Float()) * vaultEjectSpread,
 		(rnd.Float()-rnd.Float())*vaultEjectSpread + vaultEjectLift,
