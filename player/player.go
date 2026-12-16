@@ -233,6 +233,9 @@ type Player struct {
 	// where a RespawnEvent listener brings the player back (lifeevents.go).
 	dying     deathChoice
 	respawnAt world.Location
+	// sculkTaken is set when a sculk catalyst took the player's last death, so no other
+	// catalyst takes it too; cleared as each death's entity_die event is posted.
+	sculkTaken bool
 	// brushSoundAt is the tick after which a brush may play its sound again
 	// (BDS's BrushEffectsCooldownComponent).
 	brushSoundAt int64

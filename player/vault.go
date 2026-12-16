@@ -2,7 +2,7 @@ package player
 
 import (
 	"maps"
-	"math/rand/v2"
+	"slices"
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix-data/blockname"
@@ -13,29 +13,30 @@ import (
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/nbtkey"
+	wgrand "github.com/helix-bedrock/worldgen/rand"
 )
 
 // Vaults, as BDS (helix-memory research note "vault"). The block's vault_state runs
 // inactive, active, unlocking, ejecting; its ominous flag only picks the look and, through
 // the trial chamber template, the key and loot table. Each tick:
 //
-//   - Every 20 ticks while active the shown item is a random item of the loot table.
+//   - On game ticks divisible by 20 while active the shown item is re-rolled: one roll of
+//     the display table (or the loot table) with the level random, no luck and no player,
+//     one of its stacks picked at random.
 //   - Nothing more happens before the saved resume tick. Inactive and active look for
 //     players (not spectating, not yet rewarded, creative counts) within 4 (inactive) or
 //     4.5 (active) blocks of the centre every 20 ticks: any found makes it active.
-//   - A player using the right key on an active vault rolls the loot table: a non-empty
-//     roll takes the key (not in creative), unlocks for 14 ticks, then one item is thrown
-//     out every 20 ticks, last first; 20 ticks after the last it looks for players again.
-//   - A wrong key, too few keys or an already rewarded player plays the reject sound, at
-//     most once per 15 ticks. Up to 128 rewarded players are kept, the oldest dropped.
+//   - A player using the right key on an active vault rolls the loot table with their luck
+//     and a random seeded from the world seed, the block and the player, so the same player
+//     always gets the same roll. A non-empty roll takes the key (not in creative), unlocks
+//     for 14 ticks, then one item is thrown out every 20 ticks, last first; 20 ticks after
+//     the last it looks for players again.
+//   - A wrong key or too few keys plays the fail sound, an already rewarded player the
+//     reject sound; either plays only 15 ticks past the stored time, which is then set 15
+//     ticks ahead, so once per 30 ticks. Up to 128 rewarded players are kept, the oldest
+//     dropped.
 //
-// Not checked against BDS (the research note read these in an older build only): every
-// number above in 1.26.70, the outer saved tag names (config, shared_data, server_data),
-// the phase of the 20-tick display cycle (game tick divisible by 20 here), how a display
-// item is picked from the table (one random item of one roll here), the loot roll's luck,
-// the thrown item's velocity, the level event positions (the block's corner here), which
-// player position is measured (the feet here) and which fields clients get (config and
-// shared data here).
+// Not checked against BDS: the thrown items' pick-up delay (an item drop's here).
 
 // Vault values (BDS).
 const (
@@ -51,14 +52,26 @@ const (
 	vaultUnlockTicks = 14
 	// vaultDisplayInterval is the ticks between two shown items while active.
 	vaultDisplayInterval = 20
-	// vaultRejectInterval is the least ticks between two reject sounds.
-	vaultRejectInterval = 15
+	// vaultRejectDelay is how far ahead a reject sound stores its time, and how far past
+	// that time the next one may play.
+	vaultRejectDelay = 15
 	// vaultMaxRewarded is how many rewarded players a vault keeps; the oldest goes first.
 	vaultMaxRewarded = 128
 	// vaultDefaultLoot is the loot table a vault starts with.
 	vaultDefaultLoot = "loot_tables/chests/trial_chambers/reward.json"
 	// vaultEjectUp is the height above the block's bottom items are thrown out at.
-	vaultEjectUp = 1.2
+	vaultEjectUp = 1.075
+	// vaultEjectSoundUp is the height above the block's bottom the eject sound plays at.
+	vaultEjectSoundUp = 1.2
+	// vaultEjectSpread scales the difference of two random numbers into a thrown item's
+	// speed along each axis.
+	vaultEjectSpread = 0.034455
+	// vaultEjectLift is the upward speed added to a thrown item.
+	vaultEjectLift = 0.2
+	// vaultParticleRange is the connected particle range clients get.
+	vaultParticleRange float32 = 4.5
+	// vaultLootSalt is the text mixed into the seed of a key's loot roll.
+	vaultLootSalt = "minecraft:vault_loot"
 	// vaultProgressScale turns the ejection progress (0 to 1) into the eject sound's data.
 	vaultProgressScale = 1000
 )
@@ -84,21 +97,25 @@ func vaultStateName(state int32) string {
 	return statename.ValueInactive
 }
 
-// The saved keys of a vault.
+// The saved keys of a vault. shared_data and server_data are only read, from vaults an
+// older Helix saved.
 const (
-	vaultKeyConfig       = "config"
-	vaultKeyKeyItem      = "key_item"
-	vaultKeyLootTable    = "loot_table"
-	vaultKeyActivation   = "activation_range"
-	vaultKeyDeactivation = "deactivation_range"
-	vaultKeyShared       = "shared_data"
-	vaultKeyDisplayItem  = "display_item"
-	vaultKeyConnected    = "connected_players"
-	vaultKeyServer       = "server_data"
-	vaultKeyResumesAt    = "state_updating_resumes_at"
-	vaultKeyToEject      = "items_to_eject"
-	vaultKeyRewarded     = "rewarded_players"
-	vaultKeyTotalEject   = "total_ejections_needed"
+	vaultKeyConfig        = "config"
+	vaultKeyKeyItem       = "key_item"
+	vaultKeyLootTable     = "loot_table"
+	vaultKeyActivation    = "activation_range"
+	vaultKeyDeactivation  = "deactivation_range"
+	vaultKeyDisplayLoot   = "override_loot_table_to_display"
+	vaultKeyData          = "data"
+	vaultKeyShared        = "shared_data"
+	vaultKeyDisplayItem   = "display_item"
+	vaultKeyConnected     = "connected_players"
+	vaultKeyParticleRange = "connected_particle_range"
+	vaultKeyServer        = "server_data"
+	vaultKeyResumesAt     = "state_updating_resumes_at"
+	vaultKeyToEject       = "items_to_eject"
+	vaultKeyRewarded      = "rewarded_players"
+	vaultKeyTotalEject    = "total_ejections_needed"
 )
 
 // Vault is a vault's block entity (BDS's "Vault"). Runs: owner of its chunk.
@@ -109,6 +126,9 @@ type Vault struct {
 	key ItemStack
 	// lootTable is the reward table, a Bedrock path; "" for none.
 	lootTable string
+	// displayLoot is the table the shown item is rolled from, a Bedrock path; "" uses
+	// lootTable.
+	displayLoot string
 	// activation is the range, in blocks from the centre, that turns it active.
 	activation float32
 	// deactivation is the range, in blocks from the centre, that keeps it active.
@@ -126,9 +146,10 @@ type Vault struct {
 	// rewarded are the unique IDs of players who opened it, oldest first, at most 128.
 	rewarded []int64
 	// totalEject is how many items the open roll gave, for the eject sound's progress.
-	totalEject int32
-	// lastReject is the game tick of the last reject sound; not saved, as in BDS.
-	lastReject int64
+	totalEject int64
+	// rejectAt is the stored reject time: the tick of the last reject sound plus 15. Not
+	// saved, as in BDS.
+	rejectAt int64
 	// drops is the buffer loot rolls are made in.
 	drops []loot.Drop
 	// saved is the data it was loaded with, written back for the fields not run here.
@@ -143,14 +164,17 @@ func (s *Host) newVault() *Vault {
 		lootTable:    vaultDefaultLoot,
 		activation:   vaultActivationRange,
 		deactivation: vaultDeactivationRange,
-		lastReject:   -vaultRejectInterval,
+		rejectAt:     -2 * vaultRejectDelay,
 	}
 }
 
 // loadVault reads a saved vault; a trial chamber template's vault gives only its config.
+// The data of vaults an older Helix saved, under shared_data and server_data, loads too.
 func (s *Host) loadVault(saved map[string]any) *Vault {
 	v := s.newVault()
 	v.saved = maps.Clone(saved)
+	delete(v.saved, vaultKeyShared)
+	delete(v.saved, vaultKeyServer)
 	if c, ok := saved[vaultKeyConfig].(map[string]any); ok {
 		if m, ok := c[vaultKeyKeyItem].(map[string]any); ok {
 			v.key = itemFromNBT(m)
@@ -164,27 +188,49 @@ func (s *Host) loadVault(saved map[string]any) *Vault {
 		if f, ok := c[vaultKeyDeactivation].(float32); ok {
 			v.deactivation = f
 		}
+		if lt, ok := c[vaultKeyDisplayLoot].(string); ok {
+			v.displayLoot = trialLootPath(lt)
+		}
 	}
 	if sd, ok := saved[vaultKeyShared].(map[string]any); ok {
-		if m, ok := sd[vaultKeyDisplayItem].(map[string]any); ok {
-			v.display = s.loadedItem(m)
-		}
-		v.connected = readVaultIDs(sd[vaultKeyConnected])
+		v.loadData(sd)
 	}
 	if sv, ok := saved[vaultKeyServer].(map[string]any); ok {
-		v.resumeAt, _ = sv[vaultKeyResumesAt].(int64)
-		v.totalEject, _ = sv[vaultKeyTotalEject].(int32)
-		v.rewarded = readVaultIDs(sv[vaultKeyRewarded])
-		l, _ := sv[vaultKeyToEject].([]any)
+		v.loadData(sv)
+	}
+	if d, ok := saved[vaultKeyData].(map[string]any); ok {
+		v.loadData(d)
+	}
+	return v
+}
+
+// loadData reads the vault's data fields found in d.
+func (v *Vault) loadData(d map[string]any) {
+	if m, ok := d[vaultKeyDisplayItem].(map[string]any); ok {
+		v.display = v.s.loadedItem(m)
+	}
+	if t, ok := d[vaultKeyResumesAt].(int64); ok {
+		v.resumeAt = t
+	}
+	switch n := d[vaultKeyTotalEject].(type) {
+	case int64:
+		v.totalEject = n
+	case int32:
+		v.totalEject = int64(n)
+	}
+	if _, ok := d[vaultKeyRewarded]; ok {
+		v.rewarded = readVaultIDs(d[vaultKeyRewarded])
+	}
+	if l, ok := d[vaultKeyToEject].([]any); ok {
+		v.toEject = v.toEject[:0]
 		for _, e := range l {
 			if m, ok := e.(map[string]any); ok {
-				if it := s.loadedItem(m); !it.Empty() {
+				if it := v.s.loadedItem(m); !it.Empty() {
 					v.toEject = append(v.toEject, it)
 				}
 			}
 		}
 	}
-	return v
 }
 
 // readVaultIDs reads a list of unique IDs.
@@ -213,26 +259,42 @@ func (v *Vault) KeepBlockEntity(block uint32) bool {
 	return v.s.reg.Blocks.Name(block) == blockname.Vault
 }
 
-// configData is the vault's config as saved, keeping fields it does not run.
+// configData is the vault's config as BDS saves it: the key only when set.
 func (v *Vault) configData() map[string]any {
-	c, _ := v.saved[vaultKeyConfig].(map[string]any)
-	c = maps.Clone(c)
-	if c == nil {
-		c = map[string]any{}
+	c := map[string]any{
+		vaultKeyLootTable:    v.lootTable,
+		vaultKeyActivation:   v.activation,
+		vaultKeyDeactivation: v.deactivation,
+		vaultKeyDisplayLoot:  v.displayLoot,
 	}
-	c[vaultKeyKeyItem] = v.key.nbt(0, false)
-	c[vaultKeyLootTable] = v.lootTable
-	c[vaultKeyActivation] = v.activation
-	c[vaultKeyDeactivation] = v.deactivation
+	if !v.key.Empty() {
+		c[vaultKeyKeyItem] = v.key.nbt(0, false)
+	}
 	return c
 }
 
-// sharedData is the part clients get: the shown item and the connected players.
-func (v *Vault) sharedData(display map[string]any) map[string]any {
-	return map[string]any{vaultKeyDisplayItem: display, vaultKeyConnected: vaultIDList(v.connected)}
+// saveData is the vault's data as BDS saves it: the shown item only when there is one,
+// the ejection count only above 0; the connected players are not saved.
+func (v *Vault) saveData() map[string]any {
+	eject := make([]any, len(v.toEject))
+	for i, it := range v.toEject {
+		eject[i] = it.nbt(0, false)
+	}
+	d := map[string]any{
+		vaultKeyResumesAt: v.resumeAt,
+		vaultKeyToEject:   eject,
+		vaultKeyRewarded:  vaultIDList(v.rewarded),
+	}
+	if !v.display.Empty() {
+		d[vaultKeyDisplayItem] = v.display.nbt(0, false)
+	}
+	if v.totalEject > 0 {
+		d[vaultKeyTotalEject] = v.totalEject
+	}
+	return d
 }
 
-// SaveData is the vault as BDS saves it.
+// SaveData is the vault as BDS saves it: its config and data.
 func (v *Vault) SaveData(pos cube.Pos) map[string]any {
 	data := maps.Clone(v.saved)
 	if data == nil {
@@ -241,29 +303,24 @@ func (v *Vault) SaveData(pos cube.Pos) map[string]any {
 	data[nbtkey.ID] = nbtkey.BlockEntityVault
 	data[nbtkey.X], data[nbtkey.Y], data[nbtkey.Z] = int32(pos[0]), int32(pos[1]), int32(pos[2]) //nolint:gosec // block coordinates fit int32
 	data[vaultKeyConfig] = v.configData()
-	data[vaultKeyShared] = v.sharedData(v.display.nbt(0, false))
-	eject := make([]any, len(v.toEject))
-	for i, it := range v.toEject {
-		eject[i] = it.nbt(0, false)
-	}
-	data[vaultKeyServer] = map[string]any{
-		vaultKeyResumesAt:  v.resumeAt,
-		vaultKeyToEject:    eject,
-		vaultKeyRewarded:   vaultIDList(v.rewarded),
-		vaultKeyTotalEject: v.totalEject,
-	}
+	data[vaultKeyData] = v.saveData()
 	return data
 }
 
-// NetworkData is what clients get: the config and the shared data, the item as shown.
+// NetworkData is what clients get, as BDS sends it: the shown item (only when there is
+// one), the connected players and the connected particle range.
 func (v *Vault) NetworkData(pos cube.Pos) map[string]any {
-	return map[string]any{
+	data := map[string]any{
 		nbtkey.ID: nbtkey.BlockEntityVault,
 		nbtkey.X:  int32(pos[0]), nbtkey.Y: int32(pos[1]), nbtkey.Z: int32(pos[2]), //nolint:gosec // block coordinates fit int32
-		nbtkey.IsMovable: uint8(1),
-		vaultKeyConfig:   v.configData(),
-		vaultKeyShared:   v.sharedData(v.display.shownNBT()),
+		nbtkey.IsMovable:      uint8(1),
+		vaultKeyConnected:     vaultIDList(v.connected),
+		vaultKeyParticleRange: vaultParticleRange,
 	}
+	if !v.display.Empty() {
+		data[vaultKeyDisplayItem] = v.display.shownNBT()
+	}
+	return data
 }
 
 // vaultState is the vault block's vault_state as a number.
@@ -323,6 +380,7 @@ func (v *Vault) TickBlockEntity(r *world.Region, pos cube.Pos) {
 // active with any, else inactive. Clients are told when the list changes.
 func (v *Vault) checkPlayers(r *world.Region, pos cube.Pos, reach float32) int32 {
 	v.found = v.findPlayers(r, blockCenter(pos), reach, v.found[:0])
+	slices.Sort(v.found)
 	if !sameIDs(v.found, v.connected) {
 		v.connected, v.found = v.found, v.connected
 		r.SendBlockEntity(pos)
@@ -390,7 +448,7 @@ func (v *Vault) setState(r *world.Region, pos cube.Pos, block uint32, from, to i
 		r.SetBlock(pos, 0, next)
 	}
 	if from == vaultEjecting {
-		v.sound(r, pos, packet.SoundEventVaultCloseShutter, -1)
+		v.sound(r, pos, blockVec(pos), packet.SoundEventVaultCloseShutter, -1)
 	}
 	switch to {
 	case vaultInactive:
@@ -402,15 +460,15 @@ func (v *Vault) setState(r *world.Region, pos cube.Pos, block uint32, from, to i
 		}
 		levelEvent(r, pos, blockVec(pos), packet.LevelEventAnimationVaultActivate, 0)
 	case vaultUnlocking:
-		v.sound(r, pos, packet.SoundEventVaultInsertItem, -1)
+		v.sound(r, pos, blockVec(pos), packet.SoundEventVaultInsertItem, -1)
 	case vaultEjecting:
-		v.sound(r, pos, packet.SoundEventVaultOpenShutter, -1)
+		v.sound(r, pos, blockVec(pos), packet.SoundEventVaultOpenShutter, -1)
 	}
 }
 
-// sound plays a vault sound at the block's centre with data extra (-1 for none).
-func (v *Vault) sound(r *world.Region, pos cube.Pos, name string, extra int32) {
-	playSound(r, pos, soundEvent{name: name, pos: blockCenter(pos), extra: extra}, nil)
+// sound plays a vault sound at at, near the vault at pos, with data extra (-1 for none).
+func (v *Vault) sound(r *world.Region, pos cube.Pos, at mgl32.Vec3, name string, extra int32) {
+	playSound(r, pos, soundEvent{name: name, pos: at, extra: extra}, nil)
 }
 
 // setDisplay sets the shown item, telling clients when it changes.
@@ -422,28 +480,32 @@ func (v *Vault) setDisplay(r *world.Region, pos cube.Pos, it ItemStack) {
 	r.SendBlockEntity(pos)
 }
 
-// pickDisplay shows a random item of one roll of the loot table; none without a config or
-// with an empty roll.
+// pickDisplay shows one stack of a roll of the display table (the loot table when none is
+// set), with the level random, no luck and no player; none without a config or with an
+// empty roll.
 func (v *Vault) pickDisplay(r *world.Region, pos cube.Pos) {
 	var it ItemStack
 	if v.configured() {
-		if items := v.roll(nil); len(items) > 0 {
-			it = items[rand.IntN(len(items))] //nolint:gosec // gameplay randomness
+		table := v.displayLoot
+		if table == "" {
+			table = v.lootTable
+		}
+		rnd := lootRandom{}
+		c := &loot.EntityContext{Random: rnd, Difficulty: v.s.Difficulty()}
+		if items := v.roll(table, c); len(items) > 0 {
+			it = items[rnd.Intn(int32(len(items)))] //nolint:gosec // a loot roll's stacks
 		}
 	}
 	v.setDisplay(r, pos, it)
 }
 
-// roll is one roll of the loot table as stacks; nil without loot tables loaded.
-func (v *Vault) roll(c *loot.EntityContext) []ItemStack {
+// roll is one roll of table as stacks; nil without loot tables loaded.
+func (v *Vault) roll(table string, c *loot.EntityContext) []ItemStack {
 	s := v.s
-	if s.entityLoot == nil || !s.entityLoot.Has(v.lootTable) {
+	if s.entityLoot == nil || !s.entityLoot.Has(table) {
 		return nil
 	}
-	if c == nil {
-		c = &loot.EntityContext{Random: lootRandom{}, Difficulty: s.Difficulty()}
-	}
-	v.drops = s.entityLoot.Roll(v.lootTable, c, v.drops[:0])
+	v.drops = s.entityLoot.Roll(table, c, v.drops[:0])
 	var out []ItemStack
 	for _, d := range v.drops {
 		out = append(out, s.lootStacks(d)...)
@@ -456,9 +518,14 @@ func (v *Vault) roll(c *loot.EntityContext) []ItemStack {
 func (v *Vault) ejectNext(r *world.Region, pos cube.Pos) {
 	it, progress := v.popEject()
 	at := blockVec(pos).Add(mgl32.Vec3{0.5, vaultEjectUp, 0.5})
-	vel := mgl32.Vec3{rand.Float32()*0.2 - 0.1, 0.2, rand.Float32()*0.2 - 0.1} //nolint:gosec // gameplay randomness
+	rnd := lootRandom{}
+	vel := mgl32.Vec3{
+		(rnd.Float() - rnd.Float()) * vaultEjectSpread,
+		(rnd.Float()-rnd.Float())*vaultEjectSpread + vaultEjectLift,
+		(rnd.Float() - rnd.Float()) * vaultEjectSpread,
+	}
 	v.s.spawnItemFor(r, it, at, vel, dropPickupDelay, 0)
-	v.sound(r, pos, packet.SoundEventVaultEjectItem, int32(progress*vaultProgressScale))
+	v.sound(r, pos, blockVec(pos).Add(mgl32.Vec3{0.5, vaultEjectSoundUp, 0.5}), packet.SoundEventVaultEjectItem, int32(progress*vaultProgressScale))
 	next := ItemStack{}
 	if n := len(v.toEject); n > 0 {
 		next = v.toEject[n-1]
@@ -467,8 +534,9 @@ func (v *Vault) ejectNext(r *world.Region, pos cube.Pos) {
 	levelEvent(r, pos, blockVec(pos), packet.LevelEventAnimationVaultEjectItem, 0)
 }
 
-// popEject takes the last item to throw out and the progress after it: 1 less the share
-// of the open roll still left.
+// popEject takes the last item to throw out and the progress, from the count before the
+// take: 1 - (left - 1) / (total - 1), so 0 for the first item and 1 for the last (1 when
+// the roll gave one item).
 func (v *Vault) popEject() (ItemStack, float32) {
 	n := len(v.toEject)
 	if n == 0 {
@@ -477,10 +545,34 @@ func (v *Vault) popEject() (ItemStack, float32) {
 	it := v.toEject[n-1]
 	v.toEject = v.toEject[:n-1]
 	progress := float32(1)
-	if v.totalEject > 0 {
-		progress = 1 - float32(n-1)/float32(v.totalEject)
+	if v.totalEject > 1 {
+		progress = 1 - float32(n-1)/float32(v.totalEject-1)
 	}
 	return it, progress
+}
+
+// vaultLootSeed is the seed of a key's loot roll: the world seed, the text
+// "minecraft:vault_loot", the block and the player mixed by FNV-1a, so one player gets the
+// same roll from one vault every time.
+func vaultLootSeed(worldSeed int64, pos cube.Pos, player int64) uint32 {
+	const prime = 1099511628211
+	h := uint64(14695981039346656037)
+	mix := func(x uint64) {
+		for i := range 8 {
+			h ^= x >> (8 * i) & 0xff
+			h *= prime
+		}
+	}
+	mix(uint64(worldSeed)) //nolint:gosec // the seed's bits
+	for i := range len(vaultLootSalt) {
+		h ^= uint64(vaultLootSalt[i])
+		h *= prime
+	}
+	mix(uint64(int64(pos[0]))) //nolint:gosec // the coordinate's bits
+	mix(uint64(int64(pos[1]))) //nolint:gosec // the coordinate's bits
+	mix(uint64(int64(pos[2]))) //nolint:gosec // the coordinate's bits
+	mix(uint64(player))        //nolint:gosec // the ID's bits
+	return uint32(h ^ h>>32)   //nolint:gosec // folded to the generator's seed size
 }
 
 // keyFits reports held as the vault's key: the same item and aux, at least the key's count.
@@ -495,7 +587,7 @@ func (v *Vault) open(id, now int64, roll []ItemStack) bool {
 		return false
 	}
 	v.toEject = roll
-	v.totalEject = int32(len(roll)) //nolint:gosec // a loot roll's stacks
+	v.totalEject = int64(len(roll))
 	v.display = roll[len(roll)-1]
 	v.resumeAt = now + vaultUnlockTicks
 	v.addRewarded(id)
@@ -513,8 +605,8 @@ func VaultAt(r *world.Region, pos cube.Pos) (*Vault, bool) {
 }
 
 // useVault is a click on a vault: only an active vault and a held item take it. The right
-// key from a player not yet rewarded opens it when the roll gives something; anything else
-// plays the reject sound, at most once per 15 ticks.
+// key from a player not yet rewarded opens it when the roll gives something. A wrong key or
+// too few plays the fail sound, a rewarded player the reject sound, both throttled.
 func (p *Player) useVault(r *world.Region, u *BlockUse) bool {
 	held := p.inventory.Held()
 	if held.Empty() || p.s.vaultState(u.Block) != vaultActive {
@@ -526,15 +618,23 @@ func (p *Player) useVault(r *world.Region, u *BlockUse) bool {
 	}
 	now := r.CurrentTick()
 	id := p.entity.UniqueID()
-	if !v.keyFits(held) || v.wasRewarded(id) {
-		if now-v.lastReject >= vaultRejectInterval {
-			v.lastReject = now
-			v.sound(r, u.Pos, packet.SoundEventVaultInsertItemFail, -1)
+	if fits := v.keyFits(held); !fits || v.wasRewarded(id) {
+		name := packet.SoundEventVaultRejectRewardedPlayer
+		if !fits {
+			name = packet.SoundEventVaultInsertItemFail
+		}
+		if v.rejectAllowed(now) {
+			v.sound(r, u.Pos, blockVec(u.Pos), name, -1)
 		}
 		return true
 	}
-	c := &loot.EntityContext{Random: lootRandom{}, Difficulty: p.s.Difficulty()}
-	if !v.open(id, now, v.roll(c)) {
+	// The player is the roll's entity: their luck counts.
+	c := &loot.EntityContext{
+		Random:     containerLootRandom{wgrand.NewMT(vaultLootSeed(p.s.level.Seed, u.Pos, id))},
+		Difficulty: p.s.Difficulty(),
+		Luck:       p.attributes.get(attrLuck),
+	}
+	if !v.open(id, now, v.roll(v.lootTable, c)) {
 		return true
 	}
 	if !p.creative() {
@@ -542,6 +642,16 @@ func (p *Player) useVault(r *world.Region, u *BlockUse) bool {
 	}
 	v.setState(r, u.Pos, u.Block, vaultActive, vaultUnlocking)
 	r.SendBlockEntity(u.Pos)
+	return true
+}
+
+// rejectAllowed reports a reject sound may play at now: 15 ticks past the stored time,
+// which it then sets to now + 15.
+func (v *Vault) rejectAllowed(now int64) bool {
+	if now < v.rejectAt+vaultRejectDelay {
+		return false
+	}
+	v.rejectAt = now + vaultRejectDelay
 	return true
 }
 

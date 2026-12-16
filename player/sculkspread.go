@@ -1,6 +1,7 @@
 package player
 
 import (
+	"encoding/binary"
 	"math"
 	"math/rand/v2"
 
@@ -17,9 +18,7 @@ import (
 // play (the world-generation spreader in the worldgen library is the same machine with other
 // numbers): up to 32 charge cursors of at most 1000 charge each, moving over sculk and veins
 // every 2 ticks, spreading veins, turning blocks under veins into sculk and growing sensors and
-// shriekers on sculk. Not checked against BDS: the replaceable set (the world-generation list
-// is used), the client event payloads and the merge rule's exact cap (merged only while the sum
-// fits 1000).
+// shriekers on sculk. Not checked against BDS: which growth types the density check counts.
 const (
 	// sculkMaxCursors is the most cursors one spreader holds.
 	sculkMaxCursors = 32
@@ -66,18 +65,18 @@ var sculkNeighbours = [18]cube.Pos{
 	{0, 0, 1}, {1, 0, -1}, {1, 0, 0}, {1, 0, 1}, {-1, 1, 0}, {0, 1, -1}, {0, 1, 0}, {0, 1, 1}, {1, 1, 0},
 }
 
-// sculkReplaceable are the blocks a vein turns into sculk: the world-generation list, as the
-// in-play set was not read (not checked against BDS).
+// sculkReplaceable are the blocks a catalyst's vein turns into sculk, as BDS's in-play set: each
+// block's default state only (so basalt and deepslate only standing upright), a fixed list that
+// differs from the world-generation one.
 var sculkReplaceable = [...]string{
 	"stone", "granite", "diorite", "andesite", "tuff", "deepslate", "grass_block", "podzol", "dirt", "coarse_dirt",
-	"mycelium", "dirt_with_roots", "moss_block", "pale_moss_block", "hardened_clay", "white_terracotta",
+	"mycelium", "dirt_with_roots", "moss_block", "hardened_clay", "white_terracotta",
 	"orange_terracotta", "magenta_terracotta", "light_blue_terracotta", "yellow_terracotta", "lime_terracotta",
 	"pink_terracotta", "gray_terracotta", "light_gray_terracotta", "cyan_terracotta", "purple_terracotta",
 	"blue_terracotta", "brown_terracotta", "green_terracotta", "red_terracotta", "black_terracotta",
 	"crimson_nylium", "warped_nylium", "netherrack", "basalt", "blackstone", "sand", "red_sand", "gravel",
 	"soul_sand", "soul_soil", "calcite", "smooth_basalt", "clay", "dripstone_block", "end_stone", "sandstone",
-	"red_sandstone", "mud", "muddy_mangrove_roots", "deepslate_bricks", "deepslate_tiles", "cobbled_deepslate",
-	"cracked_deepslate_bricks", "cracked_deepslate_tiles", "polished_deepslate", "sulfur", "cinnabar",
+	"red_sandstone", "mud", "muddy_mangrove_roots",
 }
 
 // sculkBlocks are the block states the spreader places and tests, made once with the Host.
@@ -90,8 +89,9 @@ type sculkBlocks struct {
 	// state.
 	veins    [64]uint32
 	veinBits map[uint32]uint8
-	// replace is the set of block names a vein turns into sculk.
-	replace map[string]bool
+	// replace is the set of exact block states a vein turns into sculk (sculkReplaceable's
+	// default states).
+	replace map[uint32]struct{}
 }
 
 // newSculkBlocks looks the spreader's states up; nil when the registry has no sculk vein.
@@ -103,7 +103,7 @@ func newSculkBlocks(blocks *registry.Blocks) *sculkBlocks {
 	if !ok {
 		return nil
 	}
-	sb := &sculkBlocks{air: blocks.Air(), veinBits: make(map[uint32]uint8, 64), replace: make(map[string]bool, len(sculkReplaceable))}
+	sb := &sculkBlocks{air: blocks.Air(), veinBits: make(map[uint32]uint8, 64), replace: make(map[uint32]struct{}, len(sculkReplaceable))}
 	sb.sculk, _ = blocks.Block(blockname.Sculk)
 	sb.catalyst, _ = blocks.Block(blockname.SculkCatalyst)
 	sb.sensor, _ = blocks.Block(blockname.SculkSensor)
@@ -119,7 +119,9 @@ func newSculkBlocks(blocks *registry.Blocks) *sculkBlocks {
 		sb.veinBits[id] = uint8(bits) //nolint:gosec // 0 to 63
 	}
 	for _, n := range sculkReplaceable {
-		sb.replace["minecraft:"+n] = true
+		if id, ok := blocks.Block("minecraft:" + n); ok {
+			sb.replace[id] = struct{}{}
+		}
 	}
 	return sb
 }
@@ -176,8 +178,10 @@ type sculkLevel interface {
 	growth(b uint32) bool
 	// sound plays the named sound of block b at pos.
 	sound(pos cube.Pos, name string, b uint32)
-	// event sends level event id with data at pos.
-	event(pos cube.Pos, id, data int32)
+	// cursorEvent sends the cursor's client event: packet.LevelEventSculkCharge for a live
+	// cursor (its block, charge and faces), packet.LevelEventSculkChargePop for one that died
+	// (its block only).
+	cursorEvent(id int32, c sculkCursor)
 }
 
 // sculkCursor is one charge cursor.
@@ -188,8 +192,9 @@ type sculkCursor struct {
 	charge int32
 	// update is the ticks it waits before it acts again (1 after a move: every 2 ticks).
 	update int32
-	// decay is its decay delay: 1 on sculk or veins, counting down to 0 on other blocks, where
-	// at 0 the cursor dies.
+	// decay is its decay delay: 1 on sculk or veins, counting down to 0 on other blocks. It is
+	// saved and kept the lowest on a merge; a cursor on any other block (air where the mob died)
+	// keeps its charge and stays put however low it gets, as BDS.
 	decay int32
 	// faces is the vein face bits it last stood on, or cursorFacesNone or cursorFacesSculk.
 	faces int32
@@ -212,13 +217,12 @@ func (sp *sculkSpreader) addCursors(pos cube.Pos, charge int32) {
 }
 
 // keep puts a cursor still alive into the next tick's list, merging it into one already on
-// the same block when their charges together fit 1000 (charges add, the lower decay delay
-// stays).
+// the same block, as BDS: charges add up to at most 1000, the lower decay delay stays.
 func (sp *sculkSpreader) keep(c sculkCursor) {
 	for i := range sp.next {
 		n := &sp.next[i]
-		if n.pos == c.pos && n.charge+c.charge <= sculkMaxCharge {
-			n.charge += c.charge
+		if n.pos == c.pos {
+			n.charge = min(n.charge+c.charge, sculkMaxCharge)
 			n.decay = min(n.decay, c.decay)
 			return
 		}
@@ -227,8 +231,8 @@ func (sp *sculkSpreader) keep(c sculkCursor) {
 }
 
 // update is one tick of the spreader around the catalyst at origin, as BDS's: each cursor
-// acts (or waits), dies or moves; cursors meeting on a block merge; each live cursor sends
-// the charge event and each one that died the pop event.
+// acts (or waits), dies or moves; cursors meeting on a block merge; each one that died sends
+// the pop event and then each merged live cursor the charge event.
 func (sp *sculkSpreader) update(l sculkLevel, sb *sculkBlocks, origin cube.Pos, rnd *rand.Rand) {
 	if len(sp.cursors) == 0 {
 		return
@@ -251,13 +255,11 @@ func (sp *sculkSpreader) update(l sculkLevel, sb *sculkBlocks, origin cube.Pos, 
 			sp.keep(c)
 			continue
 		}
-		l.event(c.pos, packet.LevelEventSculkChargePop, cursorFaceBits(c.faces))
+		l.cursorEvent(packet.LevelEventSculkChargePop, c)
 	}
 	sp.cursors, sp.next = sp.next, sp.cursors
 	for _, c := range sp.cursors {
-		if c.faces != cursorFacesNone {
-			l.event(c.pos, packet.LevelEventSculkCharge, chargeEventData(c))
-		}
+		l.cursorEvent(packet.LevelEventSculkCharge, c)
 	}
 }
 
@@ -299,25 +301,6 @@ func (sp *sculkSpreader) step(l sculkLevel, sb *sculkBlocks, c *sculkCursor, b u
 		c.decay = 1
 	}
 	return true
-}
-
-// cursorFaceBits is the face bits a cursor's faces stand for: all six on sculk, none
-// before it has stood on anything.
-func cursorFaceBits(faces int32) int32 {
-	switch faces {
-	case cursorFacesSculk:
-		return 63
-	case cursorFacesNone:
-		return 0
-	}
-	return faces & 63
-}
-
-// chargeEventData is the charge event's data: a charge level from the cursor's charge in the
-// bits above 6 and the face bits below. Not checked against BDS.
-func chargeEventData(c sculkCursor) int32 {
-	level := int32(math.Log1p(float64(c.charge))/2.3) + 1
-	return level<<6 | cursorFaceBits(c.faces)
 }
 
 // move finds where a cursor at pos moves next among the shuffled reachable sculk and vein
@@ -520,7 +503,7 @@ func (sb *sculkBlocks) veinDischarged(l sculkLevel, pos cube.Pos) {
 }
 
 // useCharge is the cursor's block behaviour's charge use: sculk grows or decays, a vein
-// turns blocks into sculk, any other block keeps the charge while the decay delay lasts.
+// turns blocks into sculk, any other block (air too) keeps the charge, as BDS.
 func (sb *sculkBlocks) useCharge(l sculkLevel, kind sculkKind, c *sculkCursor, origin cube.Pos, rnd *rand.Rand) int32 {
 	switch kind {
 	case sculkKindSculk:
@@ -528,10 +511,7 @@ func (sb *sculkBlocks) useCharge(l sculkLevel, kind sculkKind, c *sculkCursor, o
 	case sculkKindVein:
 		return sb.veinUseCharge(l, c, rnd)
 	}
-	if c.decay > 0 {
-		return c.charge
-	}
-	return 0
+	return c.charge
 }
 
 // sculkUseCharge is sculk's charge use, on a 1 in 10 roll: outside the no-growth radius with
@@ -687,7 +667,8 @@ func (l *sculkRegion) regrowable(b uint32) bool {
 
 // replaceable is sculkLevel's.
 func (l *sculkRegion) replaceable(b uint32) bool {
-	return l.s.sculk.replace[l.s.reg.Blocks.Name(b)]
+	_, ok := l.s.sculk.replace[b]
+	return ok
 }
 
 // growth is sculkLevel's.
@@ -701,7 +682,48 @@ func (l *sculkRegion) sound(pos cube.Pos, name string, b uint32) {
 	playSound(l.r, pos, l.s.blockSound(name, blockCenter(pos), b), nil)
 }
 
-// event is sculkLevel's.
-func (l *sculkRegion) event(pos cube.Pos, id, data int32) {
-	levelEvent(l.r, pos, blockCenter(pos), id, data)
+// cursorEvent is sculkLevel's: a LevelEventGeneric to the players who have the cursor's chunk.
+func (l *sculkRegion) cursorEvent(id int32, c sculkCursor) {
+	l.r.Broadcast(c.pos, &packet.LevelEventGeneric{EventID: id, SerialisedEventData: cursorEventData(id, c)}, nil)
+}
+
+// cursorEventData is a cursor event's compound tag as BDS sends it (network NBT, the compound's
+// entries without its wrapper or end tag): x, y and z as ints, and for the charge event the
+// charge and the faces ("facing") as shorts. Written by hand into one exact buffer so a tick of
+// cursors does not build maps or run the NBT encoder.
+func cursorEventData(id int32, c sculkCursor) []byte {
+	b := make([]byte, 0, 48)
+	b = appendNBTInt(b, "x", int32(c.pos[0])) //nolint:gosec // block coordinates fit int32
+	b = appendNBTInt(b, "y", int32(c.pos[1])) //nolint:gosec // block coordinates fit int32
+	b = appendNBTInt(b, "z", int32(c.pos[2])) //nolint:gosec // block coordinates fit int32
+	if id == packet.LevelEventSculkCharge {
+		b = appendNBTShort(b, cursorChargeTag, int16(c.charge)) //nolint:gosec // charge is at most 1000
+		b = appendNBTShort(b, cursorFacingTag, int16(c.faces))  //nolint:gosec // faces are -2 to 63
+	}
+	return b
+}
+
+// NBT tag types used by the cursor events.
+const (
+	// nbtTagShort is a 16-bit integer tag.
+	nbtTagShort = 2
+	// nbtTagInt is a 32-bit integer tag.
+	nbtTagInt = 3
+)
+
+// appendNBTName appends a network NBT entry's type and name (varint length, then the bytes).
+func appendNBTName(b []byte, tag byte, name string) []byte {
+	b = append(b, tag)
+	b = binary.AppendUvarint(b, uint64(len(name)))
+	return append(b, name...)
+}
+
+// appendNBTInt appends a network NBT int entry: the value as a zigzag varint.
+func appendNBTInt(b []byte, name string, v int32) []byte {
+	return binary.AppendVarint(appendNBTName(b, nbtTagInt, name), int64(v))
+}
+
+// appendNBTShort appends a network NBT short entry: the value little endian.
+func appendNBTShort(b []byte, name string, v int16) []byte {
+	return binary.LittleEndian.AppendUint16(appendNBTName(b, nbtTagShort, name), uint16(v)) //nolint:gosec // two's complement bits
 }

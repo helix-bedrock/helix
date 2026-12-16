@@ -43,7 +43,7 @@ func TestVaultOpen(t *testing.T) {
 		t.Fatalf("opened %+v", v)
 	}
 	it, p := v.popEject()
-	if it.Name != "minecraft:emerald" || p != 0.5 {
+	if it.Name != "minecraft:emerald" || p != 0 {
 		t.Fatalf("first eject %s %v", it.Name, p)
 	}
 	it, p = v.popEject()
@@ -76,9 +76,56 @@ func TestVaultSaveLoad(t *testing.T) {
 	}
 	v.open(7, 50, []ItemStack{{Name: "minecraft:diamond", Count: 1}})
 	v.connected = []int64{7, 8}
-	back := h.loadVault(v.SaveData(cube.Pos{1, 2, 3}))
+	out := v.SaveData(cube.Pos{1, 2, 3})
+	data, _ := out["data"].(map[string]any)
+	if _, ok := data["connected_players"]; ok || out["shared_data"] != nil || out["server_data"] != nil {
+		t.Fatalf("saved layout %+v", out)
+	}
+	if n, ok := data["total_ejections_needed"].(int64); !ok || n != 1 {
+		t.Fatalf("total ejections %#v", data["total_ejections_needed"])
+	}
+	back := h.loadVault(out)
 	if back.key.Name != itemname.OminousTrialKey || back.resumeAt != 50+vaultUnlockTicks || len(back.toEject) != 1 ||
-		back.totalEject != 1 || !back.wasRewarded(7) || len(back.connected) != 2 || back.display.Name != "minecraft:diamond" {
+		back.totalEject != 1 || !back.wasRewarded(7) || len(back.connected) != 0 || back.display.Name != "minecraft:diamond" {
 		t.Fatalf("reloaded %+v", back)
+	}
+	// An older Helix's layout still loads.
+	old := h.loadVault(map[string]any{"server_data": map[string]any{
+		"state_updating_resumes_at": int64(9), "total_ejections_needed": int32(3), "rewarded_players": []any{int64(5)},
+	}})
+	if old.resumeAt != 9 || old.totalEject != 3 || !old.wasRewarded(5) {
+		t.Fatalf("old layout %+v", old)
+	}
+}
+
+// TestVaultNetworkData checks clients get only the shown item, the connected players and
+// the particle range.
+func TestVaultNetworkData(t *testing.T) {
+	v := (&Host{}).newVault()
+	v.connected = []int64{4}
+	d := v.NetworkData(cube.Pos{})
+	if _, ok := d["display_item"]; ok || d["config"] != nil || d["connected_particle_range"] != vaultParticleRange {
+		t.Fatalf("network data %+v", d)
+	}
+	if ids, _ := d["connected_players"].([]any); len(ids) != 1 || ids[0] != int64(4) {
+		t.Fatalf("connected %+v", d["connected_players"])
+	}
+}
+
+// TestVaultRejectThrottle checks a reject plays 15 ticks past the stored time, which moves
+// 15 ticks ahead: once per 30 ticks.
+func TestVaultRejectThrottle(t *testing.T) {
+	v := (&Host{}).newVault()
+	if !v.rejectAllowed(100) || v.rejectAllowed(129) || !v.rejectAllowed(130) {
+		t.Fatal("reject throttle")
+	}
+}
+
+// TestVaultLootSeed checks the key roll's seed is the same for one player and differs for
+// another player or vault.
+func TestVaultLootSeed(t *testing.T) {
+	a := vaultLootSeed(42, cube.Pos{1, 2, 3}, 7)
+	if a != vaultLootSeed(42, cube.Pos{1, 2, 3}, 7) || a == vaultLootSeed(42, cube.Pos{1, 2, 3}, 8) || a == vaultLootSeed(42, cube.Pos{1, 2, 4}, 7) {
+		t.Fatal("vault loot seed")
 	}
 }

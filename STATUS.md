@@ -60,7 +60,7 @@ The full notes for each part (API names, what is assumed, what differs from BDS)
 - 🧪 Lodestone compasses: linking, tracking records saved as BDS 1.26.70, compasses spin once the lodestone breaks, and keep pointing at the old cell when a piston moves it (as BDS)
 - 🧪 Trial spawners as BDS 1.26.70: detection, waves per player, Trial Omen and ominous runs, ominous item spawners, rewards per player, cooldown; trial chamber spawners get their mob configs
 - 🧪 Vaults as BDS: player detection, key use with per-player rewards, unlocking and item ejection, shown item; trial chamber vaults get their key and loot table
-- 🧪 Sculk catalysts as BDS 1.26.70: a mob's death near one becomes charge (its experience as a player kill, no orbs dropped), bloom, charge cursors spreading veins, sculk, sensors and shriekers that cannot summon; saved cursors. Player deaths, the hearing range and the replaceable set are not checked against BDS
+- 🧪 Sculk catalysts as BDS 1.26.70: a mob's death within 10 blocks becomes charge (its experience as a player kill, no orbs dropped), a player's death too with keepInventory off, bloom, charge cursors spreading veins, sculk, sensors and shriekers that cannot summon; cursor events as BDS's compound tags; saved cursors with BDS's keys. Not checked against BDS: whether players carry the mob category the trigger asks for, and which growths the density check counts
 - 🧪 Experience orbs and levels
 - ✅ Bows and arrows
 - 🟡 Snowballs, eggs, ender pearls: built, but not working in game yet

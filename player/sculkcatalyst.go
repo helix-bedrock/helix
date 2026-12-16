@@ -4,6 +4,8 @@ import (
 	"maps"
 	"math/rand/v2"
 
+	"github.com/go-gl/mathgl/mgl32"
+
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
@@ -12,25 +14,35 @@ import (
 	"github.com/helix-bedrock/helix-data/statename"
 )
 
-// Sculk catalysts as BDS 1.26.70: the block entity hears a mob's death (the entity_die game
-// event), the first catalyst to hear it takes the experience the mob would have dropped had a
-// player killed it as charge for its spreader (sculkspread.go) and the mob drops no
-// experience; the catalyst then blooms for 8 ticks. Not checked against BDS: the hearing
-// range (8), player deaths (not taken here), the bloom event's payload types and the saved
-// cursor keys.
+// Sculk catalysts as BDS 1.26.70: the block entity hears a mob's or player's death (the
+// entity_die game event) within 10 blocks; the first catalyst to hear it takes the experience
+// the mob would have dropped had a player killed it as charge for its spreader (sculkspread.go)
+// and the mob drops no experience; a player's death charges only with the keepInventory game
+// rule off. The catalyst blooms for 8 ticks either way. Not checked against BDS: whether
+// players carry the mob category the trigger asks for (BDS has a player branch, so they are
+// taken here) and that the bloom tick is what clears the bloom.
 const (
 	// blockEntitySculkCatalyst is the catalyst's block entity ID.
 	blockEntitySculkCatalyst = "SculkCatalyst"
 	// catalystRange is how far a catalyst hears a death, in blocks.
-	catalystRange = 8
+	catalystRange = 10
 	// catalystBloomTicks is how long the bloom state lasts.
 	catalystBloomTicks = 8
 	// gameEventEntityDie is the entity_die game event's ID.
 	gameEventEntityDie int32 = 18
-	// The saved spreader's keys: the cursor list and each cursor's fields.
+	// playerDeathXPPerLevel and playerDeathXPMax are a player's death experience, from the
+	// player entity's experience_reward on_death: Math.Min(query.player_level * 7, 100).
+	playerDeathXPPerLevel, playerDeathXPMax = 7, 100
+	// catalystCursorsTag is the saved cursor list, written only when there is a cursor.
 	catalystCursorsTag = "cursors"
-	cursorChargeTag    = "charge"
-	cursorFacingTag    = "facing"
+	// cursorChargeTag is a saved cursor's charge (short).
+	cursorChargeTag = "charge"
+	// cursorUpdateTag is a saved cursor's update delay in ticks (short).
+	cursorUpdateTag = "update"
+	// cursorDecayTag is a saved cursor's decay delay (short).
+	cursorDecayTag = "decay"
+	// cursorFacingTag is a saved cursor's faces (short; see sculkCursor.faces).
+	cursorFacingTag = "facing"
 )
 
 // SculkCatalyst is a sculk catalyst's block entity: its charge spreader. Runs: owner of its
@@ -58,17 +70,56 @@ func (s *Host) newSculkCatalyst() *SculkCatalyst {
 // GameEventRange is how far the catalyst hears.
 func (e *SculkCatalyst) GameEventRange() int32 { return catalystRange }
 
-// HearGameEvent takes a mob's death that no catalyst took yet.
+// HearGameEvent takes a mob's or player's death that no catalyst took yet.
 func (e *SculkCatalyst) HearGameEvent(r *world.Region, pos cube.Pos, ev world.GameEvent) {
 	if ev.ID != gameEventEntityDie {
 		return
 	}
-	m, ok := ev.Source.(*Mob)
-	if !ok || m.sculkTaken || m.m == nil {
-		return
+	switch src := ev.Source.(type) {
+	case *Mob:
+		if src.sculkTaken || src.m == nil {
+			return
+		}
+		e.take(r, pos, src.m.DeathExperienceAsPlayerKill(), src.sculkDeathPos())
+		src.sculkTaken = true
+	case *Player:
+		if src.sculkTaken || src.entity == nil {
+			return
+		}
+		e.take(r, pos, src.sculkCharge(e.s.level.KeepInventory), src.sculkDeathPos())
+		src.sculkTaken = true
 	}
-	e.take(r, pos, m.m.DeathExperienceAsPlayerKill(), m.sculkDeathPos())
-	m.sculkTaken = true
+}
+
+// sculkCharge is the charge a catalyst takes from the player's death: its death experience, 7
+// per level and at most 100, or none with the keepInventory game rule on (keep), where the
+// death still blooms the catalyst and is used up.
+func (p *Player) sculkCharge(keep bool) int32 {
+	if keep {
+		return 0
+	}
+	return min(p.Level()*playerDeathXPPerLevel, playerDeathXPMax)
+}
+
+// postDeathEvent posts the player's entity_die game event at its feet, which sculk catalysts
+// take and sensors hear, after making its death untaken. Runs: owner of the region.
+func (p *Player) postDeathEvent(r *world.Region) {
+	p.sculkTaken = false
+	if r != nil {
+		r.PostGameEvent(world.GameEvent{ID: gameEventEntityDie, Pos: p.feet(), Source: p})
+	}
+}
+
+// sculkDeathPos is the block a dead player's cursors start on, as a mob's: the lower of the
+// block above the one it stands on and the block at the middle of its body.
+func (p *Player) sculkDeathPos() cube.Pos {
+	feet := p.feet()
+	on := standingOn(feet).Side(cube.FaceUp)
+	body := world.BlockAt(feet.Add(mgl32.Vec3{0, playerHeight / 2, 0}))
+	if body[1] < on[1] {
+		return body
+	}
+	return on
 }
 
 // take is a death taken with xp the mob would drop, at the block its cursors start on: the
@@ -141,7 +192,8 @@ func (e *SculkCatalyst) TickBlockEntity(r *world.Region, pos cube.Pos) {
 // BindBlockEntity keeps the chunk the catalyst is in.
 func (e *SculkCatalyst) BindBlockEntity(h world.ChunkHandle) { e.chunk = h }
 
-// SaveData is what is saved of a catalyst: its cursors' blocks, charges and faces.
+// SaveData is what is saved of a catalyst, as BDS: the cursors list only when there is a live
+// cursor, each with its block, charge, update and decay delays and faces.
 func (e *SculkCatalyst) SaveData(pos cube.Pos) map[string]any {
 	m := maps.Clone(e.saved)
 	if m == nil {
@@ -151,20 +203,26 @@ func (e *SculkCatalyst) SaveData(pos cube.Pos) map[string]any {
 	m[nbtkey.X], m[nbtkey.Y], m[nbtkey.Z] = int32(pos[0]), int32(pos[1]), int32(pos[2]) //nolint:gosec // block coordinates fit int32
 	cursors := make([]any, 0, len(e.spread.cursors))
 	for _, c := range e.spread.cursors {
+		if c.charge <= 0 {
+			continue
+		}
 		cursors = append(cursors, map[string]any{
 			nbtkey.X: int32(c.pos[0]), nbtkey.Y: int32(c.pos[1]), nbtkey.Z: int32(c.pos[2]), //nolint:gosec // block coordinates fit int32
-			cursorChargeTag: int16(c.charge), cursorFacingTag: int16(c.faces), //nolint:gosec // charge is at most 1000, faces -2 to 63
+			cursorChargeTag: int16(c.charge), cursorUpdateTag: int16(c.update), cursorDecayTag: int16(c.decay), //nolint:gosec // charge is at most 1000, delays 0 or 1
+			cursorFacingTag: int16(c.faces), //nolint:gosec // faces -2 to 63
 		})
 	}
-	m[catalystCursorsTag] = cursors
+	if len(cursors) > 0 {
+		m[catalystCursorsTag] = cursors
+	}
 	return m
 }
 
 // NetworkData is the same.
 func (e *SculkCatalyst) NetworkData(pos cube.Pos) map[string]any { return e.SaveData(pos) }
 
-// loadSculkCatalyst brings back a saved catalyst and its cursors (each waiting 0 ticks with
-// decay delay 1, as those are not saved).
+// loadSculkCatalyst brings back a saved catalyst and its cursors; a cursor saved without delays
+// waits 0 ticks with decay delay 1, as a new one.
 func (s *Host) loadSculkCatalyst(saved map[string]any) *SculkCatalyst {
 	e := s.newSculkCatalyst()
 	e.saved = maps.Clone(saved)
@@ -195,8 +253,14 @@ func (s *Host) loadSculkCatalyst(saved map[string]any) *SculkCatalyst {
 		if charge <= 0 {
 			continue
 		}
+		update, _ := c[cursorUpdateTag].(int16)
+		decay, ok := c[cursorDecayTag].(int16)
+		if !ok {
+			decay = 1
+		}
 		e.spread.cursors = append(e.spread.cursors, sculkCursor{
-			pos: cube.Pos{int(x), int(y), int(z)}, charge: min(int32(charge), sculkMaxCharge), decay: 1, faces: int32(faces),
+			pos: cube.Pos{int(x), int(y), int(z)}, charge: min(int32(charge), sculkMaxCharge),
+			update: max(int32(update), 0), decay: max(int32(decay), 0), faces: int32(faces),
 		})
 	}
 	return e
