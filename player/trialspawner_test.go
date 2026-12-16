@@ -47,7 +47,8 @@ func TestTrialNamedConfigs(t *testing.T) {
 		t.Fatalf("ominous baby zombie %+v", zombie)
 	}
 	slime, ok := trialNamedConfig("minecraft:trial_chamber/small_melee/slime/normal")
-	if !ok || len(slime.mobs) != 2 || slime.mobs[0].event != "minecraft:spawn_small" || slime.mobs[0].weight != 3 {
+	if !ok || len(slime.mobs) != 2 || slime.mobs[0].event != "minecraft:spawn_medium" || slime.mobs[0].weight != 3 ||
+		slime.mobs[1].event != "minecraft:spawn_large" || slime.mobs[1].weight != 1 {
 		t.Fatalf("slime %+v", slime)
 	}
 	if _, ok := trialNamedConfig("minecraft:trial_chamber/melee/creeper/normal"); ok {
@@ -121,6 +122,17 @@ func TestTrialScanTick(t *testing.T) {
 		}
 		if n != 10 {
 			t.Fatalf("%v scanned %d times in 200 ticks", pos, n)
+		}
+	}
+}
+
+// TestTrialEjectVelocity checks a thrown reward's push is the same towards +x and +z and
+// the lift is 0.2, give or take the gaussian noise.
+func TestTrialEjectVelocity(t *testing.T) {
+	for range 1000 {
+		v := trialEjectVelocity()
+		if v[0] < -0.2 || v[0] > 0.3 || v[2] < -0.2 || v[2] > 0.3 || v[1] < -0.05 || v[1] > 0.45 {
+			t.Fatalf("eject velocity %v", v)
 		}
 	}
 }

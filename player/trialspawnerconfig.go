@@ -84,12 +84,6 @@ const (
 	trialKeyDropChance = "drop_chance"
 )
 
-// trialEquipSlots are the slot names an ominous mob's gear may not drop from.
-var trialEquipSlots = [...]string{
-	"slot.weapon.mainhand", "slot.weapon.offhand", "slot.armor.head", "slot.armor.chest",
-	"slot.armor.legs", "slot.armor.feet", "slot.armor.body",
-}
-
 // trialMob is one mob a config may spawn (a spawn potential), or the spawner's current mob.
 type trialMob struct {
 	// typ is the entity type, without a spawn event.
@@ -293,7 +287,8 @@ func (c *trialConfig) save() map[string]any {
 }
 
 // newTrialMob builds a mob entry of type id (which may carry a spawn event), a baby or not,
-// wearing gear from equipment ("" for none) that never drops.
+// wearing gear from equipment ("" for none). As BDS's trial chamber configs, the equipment
+// lists no drop chances, so none are set.
 func newTrialMob(id string, baby bool, equipment string, weight int32) trialMob {
 	ent := map[string]any{trialKeyEntityID: id}
 	if baby {
@@ -301,11 +296,7 @@ func newTrialMob(id string, baby bool, equipment string, weight int32) trialMob 
 	}
 	data := map[string]any{trialKeyEntity: ent}
 	if equipment != "" {
-		chances := make([]any, 0, len(trialEquipSlots))
-		for _, s := range trialEquipSlots {
-			chances = append(chances, map[string]any{trialKeySlot: s, trialKeyDropChance: float32(0)})
-		}
-		data[trialKeyEquipment] = map[string]any{trialKeyEquipTable: equipment, trialKeyDropChances: chances}
+		data[trialKeyEquipment] = map[string]any{trialKeyEquipTable: equipment, trialKeyDropChances: []any{}}
 	}
 	mb, _ := readTrialMob(data)
 	mb.weight = weight
@@ -323,9 +314,18 @@ type trialChamberMob struct {
 	gear string
 }
 
+// trialSlimeSizes are the spawn events a mob entry's slime size runs, by size (0 small,
+// 1 medium, 2 large), as BDS.
+var trialSlimeSizes = [...]string{"minecraft:spawn_small", "minecraft:spawn_medium", "minecraft:spawn_large"}
+
+// trialSlime is the type of a slime of size (0 to 2), with the spawn event of that size.
+func trialSlime(size int) string {
+	return entityname.Slime + "<" + trialSlimeSizes[size] + ">"
+}
+
 // trialChamberMobs is the mob of a trial chamber spawner kind by its name, false for an
-// unknown one. The slime's sizes go by its spawn events (size 1 weight 3, size 2 weight 1);
-// which events BDS uses for them is not checked against BDS.
+// unknown one. The slime config has sizes 1 (medium, weight 3) and 2 (large, weight 1), as
+// BDS; which weight goes with which size is not checked against BDS (Java's pairing here).
 func trialChamberMobs(name string) (trialChamberMob, bool) {
 	one := func(id string) []trialTable { return []trialTable{{name: id, weight: 1}} }
 	switch name {
@@ -341,8 +341,8 @@ func trialChamberMobs(name string) (trialChamberMob, bool) {
 		return trialChamberMob{ids: one(entityname.Silverfish)}, true
 	case "slime":
 		return trialChamberMob{ids: []trialTable{
-			{name: entityname.Slime + "<minecraft:spawn_small>", weight: 3},
-			{name: entityname.Slime + "<minecraft:spawn_medium>", weight: 1},
+			{name: trialSlime(1), weight: 3},
+			{name: trialSlime(2), weight: 1},
 		}}, true
 	case "skeleton":
 		return trialChamberMob{ids: one(entityname.Skeleton), gear: trialTableEquipRanged}, true
@@ -358,9 +358,7 @@ func trialChamberMobs(name string) (trialChamberMob, bool) {
 
 // trialNamedConfig is the config a trial chamber template names
 // ("minecraft:trial_chamber/<kind>/<mob>/<normal|ominous>", the breeze without a mob), built
-// from the values the trial chamber structures give. False for a name it does not know.
-// The per-player additions of the baby zombie and of the ominous breeze are not checked
-// against BDS (taken as the other spawners').
+// from BDS's config table. False for a name it does not know.
 func trialNamedConfig(name string) (trialConfig, bool) {
 	parts := strings.Split(strings.TrimPrefix(name, "minecraft:"), "/")
 	if len(parts) == 3 && parts[0] == "trial_chamber" && parts[1] == "breeze" {

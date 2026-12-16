@@ -221,6 +221,8 @@ func (s *Host) loadEntity(r *world.Region, at mcdb.ChunkPos, saved chunk.Entity)
 		return s.loadFang(r, at, saved)
 	case id == entityname.AreaEffectCloud:
 		return s.loadCloud(r, at, saved)
+	case id == entityname.OminousItemSpawner:
+		return s.loadOminousItemSpawner(r, at, saved)
 	case s.CanSpawnMob(id):
 		return s.loadMob(r, at, saved, id)
 	}

@@ -1,6 +1,7 @@
 package player
 
 import (
+	"maps"
 	"math/rand/v2"
 
 	"github.com/go-gl/mathgl/mgl32"
@@ -10,25 +11,37 @@ import (
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/chunk"
+	"github.com/helix-bedrock/world/mcdb"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
-// The ominous item spawner: the entity an ominous trial spawner puts over a player, holding
-// one item of its drop table. It waits its lifetime (60 to 120 ticks, BDS 1.26.70), then lets
-// the item go: a projectile item (an arrow, a lingering potion, a fire charge, a wind charge)
-// is shot straight down, anything else drops at rest. On creation it plays its spawn sound
-// and the trial spawner's spawning particles (data 1).
+// The ominous item spawner, as BDS 1.26.70 (helix-memory research note "trial spawner"):
+// the entity an ominous trial spawner puts over a player, holding one item of its drop table.
+// The item is sent as its NBT in a synced compound slot and the ticks left in a synced int
+// slot, so the client draws the item and its particles itself. Its lifetime is 60 to 120
+// ticks; at 35 left it plays about_to_spawn_item, at 0 it lets the item go and is removed: a
+// projectile item (an arrow, a thrown item, a charge) is shot straight down at its own power,
+// anything else drops as one item at rest with no pick-up delay, then spawn_item plays. It is
+// saved with ticks_before_removal and item.
 //
-// Not checked against BDS: how the client is shown the carried item, how the item is let go
-// (direction, speed, sound), and saving: it is not saved here, so one whose chunk unloads is
-// gone.
+// Not checked against BDS: which synced slots carry the item and the ticks (the firework's
+// item slot and the lifetime ticks here), and its width and height.
 
 // Ominous item spawner values.
 const (
 	// ominousSpawnerMinLife and ominousSpawnerLifeSpread give its lifetime: 60 plus up to 60 ticks.
 	ominousSpawnerMinLife    = 60
 	ominousSpawnerLifeSpread = 61
+	// ominousSpawnerWarnTicks is the ticks left when the about-to-release sound plays.
+	ominousSpawnerWarnTicks = 35
 	// ominousSpawnerSize is its width and height, in blocks. Not checked against BDS.
 	ominousSpawnerSize = 0.25
+	// ominousKeyTicks is the saved ticks left before it lets the item go.
+	ominousKeyTicks = "ticks_before_removal"
+	// ominousDataItem is the synced slot holding the item's NBT.
+	ominousDataItem = protocol.EntityDataKeyDisplayFirework
+	// ominousDataTicks is the synced slot holding the ticks left.
+	ominousDataTicks = protocol.EntityDataKeyDataLifetimeTicks
 )
 
 // OminousItemSpawner is an ominous item spawner entity. Runs: owner of its entity.
@@ -41,6 +54,8 @@ type OminousItemSpawner struct {
 	item ItemStack
 	// life is the ticks left until it lets go.
 	life int32
+	// saved is the data it was loaded with, written back for the fields not run here.
+	saved map[string]any
 }
 
 // Entity returns its entity.
@@ -50,25 +65,46 @@ func (o *OminousItemSpawner) Entity() *world.Entity { return o.entity }
 func (o *OminousItemSpawner) Item() ItemStack { return o.item }
 
 // spawnOminousItemSpawner adds an item spawner at pos carrying item, with its creation
-// sound and particles. Runs: owner of r.
+// sound. Runs: owner of r.
 func (s *Host) spawnOminousItemSpawner(r *world.Region, pos mgl32.Vec3, item ItemStack) {
 	o := &OminousItemSpawner{s: s, item: item, life: ominousSpawnerMinLife + rand.Int32N(ominousSpawnerLifeSpread)} //nolint:gosec // gameplay randomness
 	uid := itemUniqueIDBase | rand.Int64N(itemUniqueIDBase)                                                         //nolint:gosec // an entity ID, not a secret
-	o.entity = r.Dimension().NewEntity(world.EntityConfig{
-		UniqueID: uid, RuntimeID: s.runtimeIDs.Add(1), Pos: pos,
-		Owner: o, Spawn: o.spawnPackets, Move: o.movePacket, Input: o.tick, Save: o.save,
-	})
+	o.entity = r.Dimension().NewEntity(o.config(uid, pos))
 	r.Dimension().Add(o.entity)
-	at := world.BlockAt(pos)
-	playSound(r, at, soundEvent{name: packet.SoundEventOminousItemSpawnerSpawnItemBegin, pos: pos, extra: -1}, nil)
-	levelEvent(r, at, pos, packet.LevelEventParticlesTrialSpawnerSpawning, 1)
+	playSound(r, world.BlockAt(pos), soundEvent{name: packet.SoundEventOminousItemSpawnerSpawnItemBegin, pos: pos, extra: -1}, nil)
 }
 
-// spawnPackets show it to a player.
+// config is its entity.
+func (o *OminousItemSpawner) config(uid int64, pos mgl32.Vec3) world.EntityConfig {
+	return world.EntityConfig{
+		UniqueID: uid, RuntimeID: o.s.runtimeIDs.Add(1), Pos: pos,
+		Owner: o, Spawn: o.spawnPackets, Move: o.movePacket, Input: o.tick, Save: o.save,
+	}
+}
+
+// loadOminousItemSpawner brings a saved item spawner back with its item and ticks left.
+func (s *Host) loadOminousItemSpawner(r *world.Region, at mcdb.ChunkPos, saved chunk.Entity) bool {
+	pos, ok := floats(saved.Data[nbtkey.Pos])
+	item, okItem := saved.Data[nbtkey.Item].(map[string]any)
+	if !ok || !okItem || len(pos) != 3 {
+		return false
+	}
+	o := &OminousItemSpawner{s: s, item: itemFromNBT(item), saved: saved.Data}
+	o.life, _ = saved.Data[ominousKeyTicks].(int32)
+	if o.item.Empty() {
+		return false
+	}
+	o.entity = r.AddLoadedEntity(at, o.config(saved.ID, mgl32.Vec3{pos[0], pos[1], pos[2]}))
+	return o.entity != nil
+}
+
+// spawnPackets show it to a player, with its item and ticks left in its synced data.
 func (o *OminousItemSpawner) spawnPackets(e *world.Entity) []packet.Packet {
 	m := actorDefaults()
 	m[protocol.EntityDataKeyWidth] = float32(ominousSpawnerSize)
 	m[protocol.EntityDataKeyHeight] = float32(ominousSpawnerSize)
+	m[ominousDataItem] = o.item.nbt(0, false)
+	m[ominousDataTicks] = o.life
 	return []packet.Packet{&packet.AddActor{
 		EntityUniqueID: e.UniqueID(), EntityRuntimeID: e.RuntimeID(), EntityType: entityname.OminousItemSpawner,
 		Position: e.Position(), EntityMetadata: m,
@@ -80,23 +116,49 @@ func (o *OminousItemSpawner) movePacket(e *world.Entity) packet.Packet {
 	return &packet.MoveActorAbsolute{EntityRuntimeID: e.RuntimeID(), Position: e.Position()}
 }
 
-// save keeps it out of the save.
-func (o *OminousItemSpawner) save(*world.Entity) (chunk.Entity, bool) { return chunk.Entity{}, false }
+// save saves it as BDS does, a plain actor with its ticks left and its item.
+func (o *OminousItemSpawner) save(e *world.Entity) (chunk.Entity, bool) {
+	if o.item.Empty() {
+		return chunk.Entity{}, false
+	}
+	data := maps.Clone(o.saved)
+	if data == nil {
+		data = map[string]any{}
+	}
+	pos := e.Position()
+	data[nbtkey.Identifier] = entityname.OminousItemSpawner
+	data[nbtkey.UniqueID] = e.UniqueID()
+	data[nbtkey.Pos] = []float32{pos[0], pos[1], pos[2]}
+	data[nbtkey.Rotation] = []float32{0, 0}
+	data[nbtkey.Motion] = []float32{0, 0, 0}
+	data[ominousKeyTicks] = o.life
+	data[nbtkey.Item] = o.item.nbt(0, false)
+	return chunk.Entity{ID: e.UniqueID(), Data: data}, true
+}
 
-// tick counts its life down and lets the item go at the end.
+// tick counts its life down, warns at 35 ticks left and lets the item go at the end.
 func (o *OminousItemSpawner) tick(e *world.Entity) {
 	r := e.Region()
 	if r == nil {
 		return
 	}
-	if o.life--; o.life > 0 {
+	o.life--
+	e.Send(actorData(e.RuntimeID(), protocol.EntityMetadata{ominousDataTicks: o.life}))
+	pos := e.Position()
+	if o.life == ominousSpawnerWarnTicks {
+		playSound(r, world.BlockAt(pos), soundEvent{name: packet.SoundEventOminousItemSpawnerAboutToSpawnItem, pos: pos, extra: -1}, nil)
+	}
+	if o.life > 0 {
 		return
 	}
-	o.release(r, e.Position())
+	o.release(r, pos)
+	playSound(r, world.BlockAt(pos), soundEvent{name: packet.SoundEventOminiousItemSpawnerSpawnItem, pos: pos, extra: -1}, nil)
+	o.item = ItemStack{}
 	e.Remove()
 }
 
-// release lets the item go at pos: shot down when it is a projectile, else dropped.
+// release lets the item go at pos: one projectile shot straight down at its own power when
+// the item makes one, else one item at rest with no pick-up delay.
 func (o *OminousItemSpawner) release(r *world.Region, pos mgl32.Vec3) {
 	s := o.s
 	id := ""
@@ -119,5 +181,7 @@ func (o *OminousItemSpawner) release(r *world.Region, pos mgl32.Vec3) {
 			return
 		}
 	}
-	s.spawnItemFor(r, o.item, pos, mgl32.Vec3{}, dropPickupDelay, 0)
+	one := o.item
+	one.Count = 1
+	s.spawnItemFor(r, one, pos, mgl32.Vec3{}, 0, 0)
 }

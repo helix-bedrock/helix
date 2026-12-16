@@ -38,10 +38,10 @@ import (
 //   - 40 ticks later a reward table is picked; every 30 ticks after one roll of it is thrown
 //     out per registered player, then the cooldown runs out and the spawner waits again.
 //
-// Not checked against BDS: the hash that spreads the player scans over 20 ticks, which
-// blocks stop its sight lines (collision boxes here), whether a spawned mob runs its type's
-// spawn rules (it does not here), the spawned mob's facing, how rewards are thrown (they
-// drop at rest here), and the Trial Omen's amplifier (0 here).
+// Sight lines are a ray of camera shapes from the player's eyes (or the spawn spot) to the
+// spawner's centre whose first block hit must be the spawner. Helix takes the camera shape as
+// the collision shape (as BDS's is for the blocks Helix knows); the thin blocks BDS's ray
+// skips are not told apart here.
 
 // Trial spawner values (BDS 1.26.70).
 const (
@@ -65,6 +65,16 @@ const (
 	trialAmbientChance = 2
 	// trialSightRange is how far a spawn spot may be seen from the spawner.
 	trialSightRange = 200
+	// trialEjectHeight is how far above the block's corner rewards are thrown from.
+	trialEjectHeight = 0.875
+	// trialEjectSpeedMin and trialEjectSpeedSpread give a reward's push towards +x and +z,
+	// one random value for both: (min + random * spread) * 0.5.
+	trialEjectSpeedMin    = 0.1
+	trialEjectSpeedSpread = 0.05
+	// trialEjectLift is a reward's upward speed.
+	trialEjectLift = 0.2
+	// trialEjectNoise is the standard deviation of the gaussian noise on each axis.
+	trialEjectNoise = 0.045
 )
 
 // The trial spawner's states (its trial_spawner_state).
@@ -337,10 +347,11 @@ func (t *TrialSpawner) TickBlockEntity(r *world.Region, pos cube.Pos) {
 }
 
 // trialScanTick reports the tick a spawner at pos looks for players: one tick in 20, offset
-// by its position. The offset's hash is not checked against BDS.
+// by a hash of its position in wrapping 32-bit integers, as BDS.
 func trialScanTick(pos cube.Pos, now int64) bool {
-	h := int64(pos[0])*3129871 ^ int64(pos[2])*116129781 ^ int64(pos[1])
-	return (now+h)%trialScanInterval == 0
+	h := int32(pos[1]) ^ int32(pos[0])*3129871 ^ int32(pos[2])*116129781 //nolint:gosec // wraps as BDS's hash does
+	h *= h*42317861 + 11
+	return (now+int64(h))%trialScanInterval == 0
 }
 
 // trialPickDue reports the tick a finished run picks its reward: 40 ticks after it finished
@@ -549,7 +560,8 @@ func (t *TrialSpawner) spawnMob(r *world.Region, pos cube.Pos, now int64, cfg *t
 	case sd.event != "":
 		method, event = definition.InitEvent, sd.event
 	}
-	o, ok := s.newMob(sd.typ, at, rand.Float32()*360, method, event) //nolint:gosec // gameplay randomness
+	// Facing yaw 0 and pitch 0, as BDS: the spawner does not turn the mob.
+	o, ok := s.newMob(sd.typ, at, 0, method, event)
 	if !ok {
 		return
 	}
@@ -617,11 +629,11 @@ func pickTrialTable(l []trialTable) string {
 func (t *TrialSpawner) ejectReward(r *world.Region, pos cube.Pos, ominous bool) {
 	s := t.s
 	if t.selectedLoot != "" && s.entityLoot != nil {
-		at := blockVec(pos).Add(mgl32.Vec3{0.5, 1, 0.5})
+		at := blockVec(pos).Add(mgl32.Vec3{0.5, trialEjectHeight, 0.5})
 		c := &loot.EntityContext{Random: lootRandom{}, Difficulty: s.Difficulty()}
 		for _, d := range s.entityLoot.Roll(t.selectedLoot, c, nil) {
 			for _, it := range s.lootStacks(d) {
-				s.spawnItemFor(r, it, at, mgl32.Vec3{}, dropPickupDelay, 0)
+				s.spawnItemFor(r, it, at, trialEjectVelocity(), 0, 0)
 			}
 		}
 	}
@@ -631,21 +643,34 @@ func (t *TrialSpawner) ejectReward(r *world.Region, pos cube.Pos, ominous bool) 
 	r.SaveBlockEntity(pos)
 }
 
-// trialSees reports a clear line from the spawner's centre to to, no longer than reach. The
-// spawner's own block does not block it.
-func (s *Host) trialSees(r *world.Region, pos cube.Pos, to mgl32.Vec3, reach float32) bool {
-	from := blockCenter(pos)
-	d := to.Sub(from)
-	if d.Len() > reach {
+// trialEjectVelocity is a thrown reward's velocity, as BDS: the same push towards +x and +z,
+// a lift, and gaussian noise on each axis.
+func trialEjectVelocity() mgl32.Vec3 {
+	push := float32((trialEjectSpeedMin + rand.Float64()*trialEjectSpeedSpread) * 0.5) //nolint:gosec // gameplay randomness
+	return mgl32.Vec3{
+		push + float32(rand.NormFloat64()*trialEjectNoise),           //nolint:gosec // gameplay randomness
+		trialEjectLift + float32(rand.NormFloat64()*trialEjectNoise), //nolint:gosec // gameplay randomness
+		push + float32(rand.NormFloat64()*trialEjectNoise),           //nolint:gosec // gameplay randomness
+	}
+}
+
+// trialSees reports the spawner at pos seen from from, as BDS: from is at most reach from the
+// spawner's centre, and a ray from from to that centre through the blocks' camera shapes
+// (liquids have none) first hits the spawner's own block.
+func (s *Host) trialSees(r *world.Region, pos cube.Pos, from mgl32.Vec3, reach float32) bool {
+	to := blockCenter(pos)
+	if to.Sub(from).Len() > reach {
 		return false
 	}
-	m := max(abs32(d[0]), abs32(d[1]), abs32(d[2]))
-	if m <= 0.5 {
-		return true
-	}
-	start := from.Add(d.Mul(0.5/m + 1e-4))
-	_, _, _, _, hit := s.clipBlocks(r, start, to)
-	return !hit
+	_, at, _, _, hit := s.cameraClip(r, from, to)
+	return hit && at == pos
+}
+
+// cameraClip walks the blocks from from to to through their camera shapes, the shapes that
+// stop the camera: the collision shapes, so blocks with none (liquids, plants) are passed
+// through. It returns what clipBlocks does.
+func (s *Host) cameraClip(r *world.Region, from, to mgl32.Vec3) (float64, cube.Pos, mgl32.Vec3, mgl32.Vec3, bool) {
+	return s.clipBlocks(r, from, to)
 }
 
 // equipTrial dresses the mob in its spawn data's gear, with the data's drop chances, as a
@@ -713,6 +738,7 @@ func (t *TrialSpawner) dropOminousItem(r *world.Region, pos cube.Pos, cfg *trial
 		return
 	}
 	s.spawnOminousItemSpawner(r, at, item)
+	levelEvent(r, pos, corner, packet.LevelEventParticlesTrialSpawnerSpawning, 1)
 }
 
 // ominousSpot is where an ominous item spawner goes over a player at feet: 2 to 5 blocks up,
