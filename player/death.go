@@ -7,6 +7,7 @@ import (
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
+	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/nbtkey"
 )
 
@@ -175,15 +176,19 @@ func (p *Player) dropSlots(slots []ItemStack, vanishingOnly bool) {
 	}
 }
 
-// tickRespawn moves the respawn sequence on, once a tick. BDS looks for a
-// safe place within the spawn radius and waits for the chunks there; Helix
-// uses the world spawn itself so far.
+// tickRespawn moves the respawn sequence on, once a tick. With a bed or anchor in the player's
+// dimension it first waits, as BDS does, until that point's chunks are loaded in the player's
+// region (see spawnChunkWait); else it picks a safe place around the world spawn.
 func (p *Player) tickRespawn() {
 	switch p.respawn {
 	case respawnStart:
 		p.send(&packet.Respawn{Position: p.entity.Position(), State: packet.RespawnStateSearchingForSpawn})
 		p.respawn = respawnWaitClient
 	case respawnFind:
+		if at, wait := p.spawnChunkWait(); wait {
+			p.moveZones(at)
+			return
+		}
 		spawn := p.decideRespawn(p.respawnShown())
 		p.moveZones(spawn)
 		p.send(&packet.Respawn{Position: spawn, State: packet.RespawnStateSearchingForSpawn},
@@ -193,6 +198,48 @@ func (p *Player) tickRespawn() {
 		return
 	}
 	p.flush()
+}
+
+// spawnChunkWait reports whether the respawn must wait for chunks, and where to centre the
+// player's chunk zones meanwhile. BDS's respawn retries each tick, with no time limit and no
+// fallback, until the chunk at the saved stand position of the player's bed or anchor is
+// loaded, asking for it, and only then checks the bed; Helix also waits for the block's own
+// chunk, so an unloaded block is never taken for a missing one. A bed found gone is forgotten
+// here, with BDS's message, and the overworld respawn then waits for the world spawn's chunk
+// to search around it. A point in another region is reached by centring the zones on it: the
+// region that owns it takes the player over and loads it.
+func (p *Player) spawnChunkWait() (mgl32.Vec3, bool) {
+	if p.entity == nil {
+		return mgl32.Vec3{}, false
+	}
+	r := p.entity.Region()
+	loaded := func(pos cube.Pos) bool {
+		if r == nil {
+			return false
+		}
+		_, ok := r.Block(pos, 0)
+		return ok
+	}
+	sp := p.spawn
+	if sp.set && ((sp.dim == spawnOverworld && p.dim == p.s.overworld) || (sp.dim == spawnNether && p.s.nether != nil && p.dim == p.s.nether)) {
+		if !loaded(sp.stand) || !loaded(sp.pos) {
+			return mgl32.Vec3{float32(sp.stand[0]) + 0.5, float32(sp.stand[1]) + eyeHeight, float32(sp.stand[2]) + 0.5}, true
+		}
+		if sp.dim == spawnNether {
+			return mgl32.Vec3{}, false
+		}
+		if _, ok := p.bedRespawn(r); ok {
+			return mgl32.Vec3{}, false
+		}
+	}
+	if p.dim != p.s.overworld {
+		return mgl32.Vec3{}, false
+	}
+	eyes, at := p.worldSpawn()
+	if loaded(cube.Pos{int(at[0]), int(at[1]), int(at[2])}) {
+		return mgl32.Vec3{}, false
+	}
+	return eyes, true
 }
 
 // handleRespawn is vanilla's Respawn handler: the client saying it is ready
