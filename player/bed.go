@@ -724,11 +724,13 @@ func (p *Player) runOnRegion(fn func()) {
 
 // The keys BDS saves a player's respawn point under.
 const (
-	spawnX, spawnY, spawnZ         = "SpawnX", "SpawnY", "SpawnZ"
-	spawnBlockX, spawnBlockY       = "SpawnBlockPositionX", "SpawnBlockPositionY"
-	spawnBlockZ, spawnDimTag       = "SpawnBlockPositionZ", "SpawnDimension"
-	spawnForcedTag                 = "SpawnForced"
-	unsetSpawn               int32 = math.MinInt32
+	spawnX, spawnY, spawnZ   = "SpawnX", "SpawnY", "SpawnZ"
+	spawnBlockX, spawnBlockY = "SpawnBlockPositionX", "SpawnBlockPositionY"
+	spawnBlockZ, spawnDimTag = "SpawnBlockPositionZ", "SpawnDimension"
+	spawnForcedTag           = "SpawnForced"
+	// bedX, bedY and bedZ are the bed's keys in players saved before SpawnBlockPosition.
+	bedX, bedY, bedZ       = "BedPositionX", "BedPositionY", "BedPositionZ"
+	unsetSpawn       int32 = math.MinInt32
 )
 
 // setBedSpawn makes the bed with its head at head the player's respawn point. False if it
@@ -742,10 +744,18 @@ func (p *Player) setBedSpawn(head cube.Pos) bool {
 	stand := cube.Pos{int(math.Floor(float64(feet[0]))), int(math.Ceil(float64(feet[1]))), int(math.Floor(float64(feet[2])))}
 	next := spawnPointState{set: true, pos: head, stand: stand, dim: spawnOverworld}
 	if same {
+		moved := p.spawn != next
 		p.spawn = next
+		if moved {
+			p.sendSpawnPoint(true)
+		}
 		return false
 	}
-	return p.spawnSet(next)
+	if !p.spawnSet(next) {
+		return false
+	}
+	p.sendSpawnPoint(true)
+	return true
 }
 
 // The dimensions a respawn point is kept in (BDS's SpawnDimension).
@@ -763,11 +773,17 @@ type spawnPointState struct {
 	dim        int32
 }
 
-// loadSpawn reads the respawn point BDS saved.
+// loadSpawn reads the respawn point BDS saved. Like BDS, a player saved by an older version
+// with only BedPositionX/Y/Z has its bed in the overworld.
 func (p *Player) loadSpawn(data map[string]any) {
 	x, okX := data[spawnBlockX].(int32)
 	y, okY := data[spawnBlockY].(int32)
 	z, okZ := data[spawnBlockZ].(int32)
+	if !okX || !okY || !okZ {
+		x, okX = data[bedX].(int32)
+		y, okY = data[bedY].(int32)
+		z, okZ = data[bedZ].(int32)
+	}
 	if !okX || !okY || !okZ || x == unsetSpawn {
 		return
 	}
@@ -807,14 +823,17 @@ func (p *Player) bedRespawn(r *world.Region) (mgl32.Vec3, bool) {
 		return mgl32.Vec3{}, false
 	}
 	b, ok := r.Block(p.spawn.pos, 0)
-	if !ok || !blockuse.IsBed(p.s.reg.Blocks, b) {
-		if ok {
-			p.spawn.set = false
-		}
+	if !ok {
+		return mgl32.Vec3{}, false
+	}
+	if !blockuse.IsBed(p.s.reg.Blocks, b) {
+		p.forgetSpawn(msgBedNotValid)
 		return mgl32.Vec3{}, false
 	}
 	at, found := p.s.standUpSpot(r, p.spawn.pos, nil)
 	if !found {
+		// BDS forgets a bed with no room to get up beside it, as one that is gone.
+		p.forgetSpawn(msgBedNotValid)
 		return mgl32.Vec3{}, false
 	}
 	return mgl32.Vec3{float32(at[0]) + 0.5, float32(at[1]) + playerEyeHeight, float32(at[2]) + 0.5}, true

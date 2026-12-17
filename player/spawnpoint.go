@@ -1,6 +1,7 @@
 package player
 
 import (
+	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
 )
@@ -34,7 +35,7 @@ func (p *Player) SetSpawnPoint(sp SpawnPoint) {
 		dim = spawnNether
 	}
 	p.spawn = spawnPointState{set: true, pos: sp.Block, stand: sp.Stand, dim: dim}
-	p.send(&packet.SetSpawnPosition{SpawnType: packet.SpawnTypePlayer, Position: blockPos(sp.Stand), Dimension: dim, SpawnPosition: blockPos(sp.Block)})
+	p.sendSpawnPoint(true)
 	p.flush()
 }
 
@@ -68,4 +69,32 @@ func (p *Player) spawnSet(next spawnPointState) bool {
 	}
 	p.spawn = next
 	return true
+}
+
+// spawnUnsetDimension is the dimension BDS sends with no respawn point set.
+const spawnUnsetDimension int32 = -1
+
+// unsetSpawnPos is the position BDS sends for no respawn point, or no block behind it.
+var unsetSpawnPos = protocol.BlockPos{unsetSpawn, unsetSpawn, unsetSpawn}
+
+// sendSpawnPoint tells the client the player's own respawn point, as BDS's SetSpawnPosition of
+// the player type: where it stood, the dimension and, when withBlock, the bed or anchor (BDS's
+// join leaves it out). With none set, the unset position and dimension, as BDS sends them.
+func (p *Player) sendSpawnPoint(withBlock bool) {
+	pk := &packet.SetSpawnPosition{SpawnType: packet.SpawnTypePlayer, Position: unsetSpawnPos, Dimension: spawnUnsetDimension, SpawnPosition: unsetSpawnPos}
+	if p.spawn.set {
+		pk.Position, pk.Dimension = blockPos(p.spawn.stand), p.spawn.dim
+		if withBlock {
+			pk.SpawnPosition = blockPos(p.spawn.pos)
+		}
+	}
+	p.send(pk)
+}
+
+// forgetSpawn clears a respawn point whose bed or anchor no longer works, telling the player
+// with BDS's message key msg and sending the cleared point, as BDS does.
+func (p *Player) forgetSpawn(msg string) {
+	p.spawn = spawnPointState{}
+	p.tell(msg)
+	p.sendSpawnPoint(false)
 }

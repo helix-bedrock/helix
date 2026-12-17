@@ -24,6 +24,8 @@ const (
 	anchorSearchTo    = 2
 	msgAnchorSpawnSet = "tile.respawn_anchor.respawnSet"
 	msgAnchorNotValid = "tile.respawn_anchor.notValid"
+	// msgBedNotValid is BDS's message for a bed spawn that is gone or blocked at a respawn.
+	msgBedNotValid = "tile.bed.notValid"
 )
 
 // respawnAnchorBlock is the respawn anchor's behaviour. solid is helix-data's
@@ -109,7 +111,7 @@ func (p *Player) setAnchorSpawn(pos cube.Pos) {
 	if !p.spawnSet(spawnPointState{set: true, pos: pos, stand: stand, dim: spawnNether}) {
 		return
 	}
-	p.send(&packet.SetSpawnPosition{SpawnType: packet.SpawnTypePlayer, Position: blockPos(stand), Dimension: spawnNether, SpawnPosition: blockPos(pos)})
+	p.sendSpawnPoint(true)
 	if r := p.entity.Region(); r != nil {
 		playSound(r, pos, soundEvent{name: packet.SoundEventRespawnAnchorSetSpawn, pos: blockCenter(pos), extra: -1}, nil)
 	}
@@ -235,7 +237,4 @@ func (p *Player) respawnAtAnchor() bool {
 }
 
 // forgetAnchor clears a spawn whose anchor no longer works, with BDS's message.
-func (p *Player) forgetAnchor() {
-	p.spawn = spawnPointState{}
-	p.tell(msgAnchorNotValid)
-}
+func (p *Player) forgetAnchor() { p.forgetSpawn(msgAnchorNotValid) }

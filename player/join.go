@@ -79,7 +79,7 @@ func (p *Player) sendJoin(spawn mgl32.Vec3, worldSpawn protocol.BlockPos, rot wo
 	p.send(s.reg.JigsawStructures, s.reg.VoxelShapes, p.startGame(spawn, worldSpawn, rot))
 	p.send(s.reg.Items.RegistryPacket())
 	p.send(s.propertySync...)
-	p.sendWorldState(worldSpawn)
+	p.sendWorldState()
 	p.sendSessionData()
 	p.sendOwnItems()
 	p.sendEffects()
@@ -116,11 +116,13 @@ func (p *Player) startGame(spawn mgl32.Vec3, worldSpawn protocol.BlockPos, rot w
 	}
 }
 
-// sendWorldState sends the joining player the world's spawn, time, weather and
+// sendWorldState sends the joining player its respawn point, the time, weather and
 // difficulty.
-func (p *Player) sendWorldState(worldSpawn protocol.BlockPos) {
+func (p *Player) sendWorldState() {
 	s := p.s
-	p.send(&packet.SetSpawnPosition{SpawnType: packet.SpawnTypeWorld, Position: worldSpawn, SpawnPosition: worldSpawn})
+	// BDS sends the player's own respawn point here, not the world's spawn, which StartGame
+	// carries.
+	p.sendSpawnPoint(false)
 	if s.clock != nil {
 		p.send(s.clockRegistry(p))
 	}
