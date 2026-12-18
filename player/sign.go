@@ -532,16 +532,17 @@ func handleBlockActorData(p *Player, pk *packet.BlockActorData) {
 	r.SendBlockEntity(pos)
 }
 
-// editSignSide takes a side the client sent in place of side when its text changed, owned
-// by owner, as BDS does.
+// editSignSide takes the text of a side the client sent when it changed, owned by owner.
+// BDS takes the whole side, so a client could also set any colour and make the text glow
+// with no dye or glow ink. Helix's own rule, beyond BDS: only the text is taken; the colour
+// and glow stay what the server has, which only dyes and ink change.
 func editSignSide(side *SignSide, sent any, owner string) {
 	if _, ok := sent.(map[string]any); !ok {
 		return
 	}
-	next := loadSignSide(sent)
-	if next.Text == side.Text {
+	got := loadSignSide(sent)
+	if got.Text == side.Text {
 		return
 	}
-	next.Owner = owner
-	*side = next
+	side.Text, side.FilteredText, side.Owner = got.Text, got.FilteredText, owner
 }
