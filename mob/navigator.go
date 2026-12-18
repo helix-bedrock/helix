@@ -41,11 +41,15 @@ func (p pathfinder) settings() *path.Settings {
 		BreakBlocks:            m.breakable != nil, Breakable: m.breakable,
 		Avoid: m.avoid,
 		// BDS lets a mob a hot block is hurting search through hurting nodes, as a lava walker.
-		LavaComponent: m.onHotBlock,
-		// BDS binds the climb check to either powder snow component; the equipment one is
-		// what leather boots give.
-		ClimbPowderSnow: m.states != nil && m.states.CanStandOnPowderSnow || m.Equipment(EquipFeet).Name == itemname.LeatherBoots,
+		LavaComponent:   m.onHotBlock,
+		ClimbPowderSnow: m.climbsPowderSnow(),
 	}
+}
+
+// climbsPowderSnow is BDS's powder snow climb check: either powder snow component, the
+// equipment one being what leather boots give.
+func (m *Mob) climbsPowderSnow() bool {
+	return m.states != nil && m.states.CanStandOnPowderSnow || m.Equipment(EquipFeet).Name == itemname.LeatherBoots
 }
 
 // homeRestriction matches BDS: a mob whose home restricts all movement keeps its search

@@ -1014,6 +1014,13 @@ func (m *Mob) navMob() nav.Mob {
 		FireImmune: m.flags.Has(behavior.FlagFireImmune), OpensDoors: m.flags.Has(behavior.FlagDoorOpener),
 		BreakDoors: m.breakDoorsOf(),
 		Amphibious: m.hasMove && m.movement.Name == movementAmphibious,
+		NoNewPath:  m.flags.Has(behavior.FlagCannotTarget),
+		Riding:     m.ride.vehicle != behavior.NoID,
+		Wither:     m.typ == entityname.Wither, PreferredPath: m.prefPath != nil, OnHotBlock: m.onHotBlock,
+		ClimbPowderSnow: m.climbsPowderSnow(),
+	}
+	if nm.Riding {
+		nm.VehicleOnGround = actorOnGround(m.actor(m.ride.vehicle))
 	}
 	if m.hasMove {
 		nm.MoveControl = &m.ctl
@@ -1024,6 +1031,19 @@ func (m *Mob) navMob() nav.Mob {
 	return nm
 }
 
+// actorOnGround reports whether a is on the ground: from its snapshot for another mob, so
+// it reads nothing another mob's think may be writing. It is false for nil.
+func actorOnGround(a behavior.Actor) bool {
+	switch v := a.(type) {
+	case *Snapshot:
+		return v.onGround
+	case moveActor:
+		return v.OnGround()
+	}
+	return false
+}
+
+// flagActor is the navigation's view of the mob's actor flags.
 type flagActor struct{ m *Mob }
 
 func (a flagActor) Flag(n int) bool        { return a.m.flags.Has(n) }
