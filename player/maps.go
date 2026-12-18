@@ -468,7 +468,11 @@ func (s *Host) trackPlayers(d *mapData, now int64) {
 	for id, t := range d.tracked {
 		if t.round != d.trackRound {
 			t.shown = false
-			if t.changed {
+			// A holder not followed this pass (a spectator) is still sent its unsent pixels
+			// once; anyone else, gone or never holding it, is forgotten, else the entry of a
+			// player who left with pixels unsent would stay for good. A new entry starts with
+			// the whole map unsent, so nothing is lost.
+			if _, holds := d.carried[id]; t.changed && holds {
 				continue
 			}
 			delete(d.tracked, id)
