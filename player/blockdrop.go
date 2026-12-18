@@ -269,6 +269,7 @@ func (s *Host) FallBlock(r *world.Region, pos cube.Pos, block uint32) {
 		d := NewBlockDrop(pos, it)
 		s.spawnItemFor(r, d.Stack, d.Pos, d.Velocity, d.PickupDelay, 0)
 	}
+	s.releaseSilverfish(r, pos, block)
 }
 
 // PopBlock throws out the drops of block at pos without removing it, playing nothing: BDS's

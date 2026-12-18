@@ -630,7 +630,7 @@ func (s *Host) takeBlocks(r *world.Region, e *Explosion, blocks []cube.Pos) []cu
 		radius = e.DropRadius
 	}
 	var smoke []cube.Pos
-	var drops []blastDrop
+	var drops, released []blastDrop
 	for _, pos := range blocks {
 		if rand.IntN(smokeOdds) == 0 { //nolint:gosec // smoke, not a secret
 			smoke = append(smoke, pos)
@@ -649,6 +649,9 @@ func (s *Host) takeBlocks(r *world.Region, e *Explosion, blocks []cube.Pos) []cu
 		}
 		r.SetBlock(pos, 0, air)
 		r.UpdateNeighbours(pos)
+		if infestedBlock(reg.Name(b)) {
+			released = append(released, blastDrop{pos: pos, block: b})
+		}
 	}
 	if s.level.DoTileDrops {
 		for _, drop := range drops {
@@ -656,13 +659,18 @@ func (s *Host) takeBlocks(r *world.Region, e *Explosion, blocks []cube.Pos) []cu
 			s.spawnItemFor(r, thrown.Stack, thrown.Pos, thrown.Velocity, thrown.PickupDelay, 0)
 		}
 	}
+	for _, d := range released {
+		s.releaseSilverfish(r, d.pos, d.block)
+	}
 	return smoke
 }
 
-// blastDrop is a stack an explosion is about to drop, and the block it came from.
+// blastDrop is a stack an explosion is about to drop, and the position it came from; for an
+// infested block that lets out a silverfish, the block instead.
 type blastDrop struct {
 	stack ItemStack
 	pos   cube.Pos
+	block uint32
 }
 
 // blastDrops adds what a block leaves to the explosion's drops: equal items pile up, as

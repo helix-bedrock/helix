@@ -44,6 +44,8 @@ const (
 	SpawnEffect
 	// SpawnCommand is /summon's.
 	SpawnCommand
+	// SpawnInfested is a silverfish let out of a broken infested block.
+	SpawnInfested
 )
 
 // MobSpawnEvent fires when a mob is about to enter the world, before anyone sees it, once its
@@ -110,12 +112,12 @@ func (s *Host) spawnMobFor(r *world.Region, typ string, pos mgl32.Vec3, yaw floa
 
 // persists reports the spawn reasons whose mobs BDS makes persistent (never despawn) as they
 // spawn: spawn eggs, breeding, hatching, buckets, structures, transformations, slime splits
-// and /summon. Natural spawns persist only when their spawn rule says so; spawner, beehive,
+// /summon and a silverfish let out of an infested block. Natural spawns persist only when their spawn rule says so; spawner, beehive,
 // built, jockey, warden, summoned and effect mobs do not. A MobSpawnEvent listener sees the
 // mark and may change it.
 func (r SpawnReason) persists() bool {
 	switch r {
-	case SpawnEgg, SpawnBreeding, SpawnHatch, SpawnBucket, SpawnStructure, SpawnTransformed, SpawnSplit, SpawnCommand:
+	case SpawnEgg, SpawnBreeding, SpawnHatch, SpawnBucket, SpawnStructure, SpawnTransformed, SpawnSplit, SpawnCommand, SpawnInfested:
 		return true
 	}
 	return false

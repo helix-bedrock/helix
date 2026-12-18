@@ -486,6 +486,9 @@ func vanillaBreakFinish(p *Player, pos cube.Pos) bool {
 	p.s.blockBrokenNearMobs(r, pos, p)
 	p.s.throwDrops(r, drops)
 	p.s.SpawnExperience(r, blockVec(pos), xp)
+	if !p.creative() && !p.breakContext(r, pos).Silk {
+		p.s.releaseSilverfish(r, pos, b.Block)
+	}
 	p.brk.broken++
 	return true
 }
