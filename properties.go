@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"net"
 	"os"
 	"strconv"
 	"strings"
@@ -27,6 +28,10 @@ max-players=%d
 
 online-mode=%t
 # Players must be signed in to Xbox Live.
+
+server-port=%d
+# The port players join on (UDP), and the NetherNet signaling port (TCP). Each server on one
+# machine needs its own.
 
 view-distance=%d
 # The largest view distance in chunks a player gets.
@@ -61,7 +66,7 @@ level-type-options=
 func (c *Config) LoadProperties(path string) error {
 	data, err := os.ReadFile(path) //nolint:gosec // the path is the operator's own setting
 	if errors.Is(err, os.ErrNotExist) {
-		data = fmt.Appendf(nil, propertiesTemplate, c.Name, c.MaxPlayers, c.OnlineMode, c.ViewDistance, c.TickDistance, c.MobSpawning, c.LevelName)
+		data = fmt.Appendf(nil, propertiesTemplate, c.Name, c.MaxPlayers, c.OnlineMode, c.serverPort(), c.ViewDistance, c.TickDistance, c.MobSpawning, c.LevelName)
 		if err := os.WriteFile(path, data, 0o644); err != nil { //nolint:gosec // a settings file others may read
 			return fmt.Errorf("helix: write %s: %w", path, err)
 		}
@@ -98,6 +103,8 @@ func (c *Config) setProperty(key, value string) error {
 		c.MaxPlayers, err = strconv.Atoi(value)
 	case "online-mode":
 		c.OnlineMode, err = strconv.ParseBool(value)
+	case "server-port":
+		err = c.setServerPort(value)
 	case "view-distance":
 		c.ViewDistance, err = parseInt32(value)
 	case "tick-distance":
@@ -120,6 +127,48 @@ func (c *Config) setProperty(key, value string) error {
 		return fmt.Errorf("%s: %w", key, err)
 	}
 	return nil
+}
+
+// serverPort is the port in the RakNet listen address, for the settings file BDS's
+// server-port; DefaultConfig's 19132 when the address has none.
+func (c *Config) serverPort() int {
+	_, p, err := net.SplitHostPort(c.RakNet.Address)
+	if err != nil {
+		return defaultServerPort
+	}
+	n, err := strconv.Atoi(p)
+	if err != nil {
+		return defaultServerPort
+	}
+	return n
+}
+
+// defaultServerPort is BDS's server-port default, the UDP port Bedrock clients join on.
+const defaultServerPort = 19132
+
+// setServerPort applies BDS's server-port: the RakNet listen port and the NetherNet
+// signaling port, keeping each address's host.
+func (c *Config) setServerPort(value string) error {
+	n, err := strconv.Atoi(value)
+	if err != nil {
+		return err
+	}
+	if n < 1 || n > 65535 {
+		return fmt.Errorf("port %d is not between 1 and 65535", n)
+	}
+	c.RakNet.Address = withPort(c.RakNet.Address, value)
+	c.NetherNet.Address = withPort(c.NetherNet.Address, value)
+	return nil
+}
+
+// withPort returns addr with its port replaced by port; an address with no host listens
+// on every interface.
+func withPort(addr, port string) string {
+	host, _, err := net.SplitHostPort(addr)
+	if err != nil {
+		host = ""
+	}
+	return net.JoinHostPort(host, port)
 }
 
 func parseInt32(s string) (int32, error) {
