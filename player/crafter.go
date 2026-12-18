@@ -106,6 +106,20 @@ func (c *Chest) crafterTakes(slot int, s ItemStack) bool {
 	return true
 }
 
+// crafterSlotOff reports whether the player has a crafter open whose slot is turned off.
+// Runs: the player's region.
+func (p *Player) crafterSlotOff(slot byte) bool {
+	if p.window.kind != ContainerCrafter || p.entity == nil || slot >= crafterSize {
+		return false
+	}
+	r := p.entity.Region()
+	if r == nil {
+		return false
+	}
+	c := p.windowChest(r)
+	return c != nil && c.machine != nil && c.machine.crafter && c.slotDisabled(int(slot))
+}
+
 // slotDisabled says the crafter's slot is turned off.
 func (c *Chest) slotDisabled(slot int) bool { return c.disabled&(1<<slot) != 0 }
 

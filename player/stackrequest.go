@@ -738,6 +738,9 @@ func (p *Player) mayPlace(r slotRef, s ItemStack) bool {
 		return p.s.Recipes().SmithingAllows(slot, p.craftItem(s))
 	case protocol.ContainerFurnaceResult:
 		return false
+	case containerLevelEntity, protocol.ContainerCrafterLevelEntity:
+		// BDS's crafter validation: nothing goes into a slot turned off.
+		return !p.crafterSlotOff(r.slot)
 	case protocol.ContainerDynamic:
 		return p.storageAccepts(r, s)
 	case protocol.ContainerFurnaceFuel:

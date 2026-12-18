@@ -6,6 +6,7 @@ import (
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/world"
+	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/world/cube"
 )
 
@@ -97,6 +98,27 @@ func TestCrafterSpreadsItemsAndSkipsDisabledSlots(t *testing.T) {
 		}
 		if back := p.s.loadMachine(c.pos, saved, c.machine); back.disabled != 2 {
 			t.Errorf("loaded %d", back.disabled)
+		}
+	})
+}
+
+// TestCrafterRefusesDisabledSlot checks a player cannot put an item in a crafter slot that
+// is turned off, as BDS's crafter validation refuses it.
+func TestCrafterRefusesDisabledSlot(t *testing.T) {
+	p, d := machineWorld(t)
+	c, _, at := crafterAt(t, p, d)
+	onRegion(d, func(r *world.Region) {
+		if p.entity == nil || p.entity.Region() != r {
+			t.Skip("player not in the crafter's region")
+		}
+		c.disabled = 1 << 1
+		p.window.open, p.window.kind, p.window.pos = true, ContainerCrafter, at
+		iron := ItemStack{Name: "minecraft:iron_ingot", Count: 1}
+		if p.mayPlace(slotRef{kind: protocol.ContainerCrafterLevelEntity, slot: 1}, iron) {
+			t.Error("disabled slot took an item")
+		}
+		if !p.mayPlace(slotRef{kind: protocol.ContainerCrafterLevelEntity, slot: 0}, iron) {
+			t.Error("enabled slot refused an item")
 		}
 	})
 }
