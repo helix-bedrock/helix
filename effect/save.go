@@ -56,7 +56,9 @@ func boolByte(b bool) uint8 {
 	return 0
 }
 
-// Load reads the effects BDS saved, in ID order.
+// Load reads the effects BDS saved, in ID order. BDS adds each saved effect in turn, so a
+// second one with an ID already read merges into it as a given effect would (Merge)
+// instead of being loaded twice; the first keeps its own stored effects.
 func Load(data map[string]any) List {
 	list, ok := data[Tag].([]any)
 	if !ok {
@@ -68,11 +70,16 @@ func Load(data map[string]any) List {
 		if !ok {
 			continue
 		}
-		if e, ok := FromNBT(m); ok {
-			l = append(l, e)
+		e, ok := FromNBT(m)
+		if !ok {
+			continue
+		}
+		if i, found := l.index(e.ID); found {
+			Merge(&l[i], e)
+		} else {
+			l = slices.Insert(l, i, e)
 		}
 	}
-	slices.SortStableFunc(l, func(a, b Instance) int { return int(a.ID - b.ID) })
 	return l
 }
 
