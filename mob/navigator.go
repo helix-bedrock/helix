@@ -175,11 +175,7 @@ func (n *navigator) Stop() {
 func (n *navigator) Flags() uint32     { return uint32(n.m.nv.Flags) }
 func (n *navigator) SetFlags(f uint32) { n.m.nv.Flags = nav.Flags(f) }
 
-// SetSpeed changes the speed of the path being followed: the next follow takes it.
-func (n *navigator) SetSpeed(s float32) {
-	m := n.m
-	if p, _ := m.nv.Path(); p != nil {
-		nm := m.navMob()
-		m.nv.Follow(pathWorld{&m.v}, &nm, p, s)
-	}
-}
+// SetSpeed changes the speed of the path being followed, as BDS does: only the speed. It
+// must not re-follow the path, which would restart the stuck check every tick a goal sets
+// its speed and keep a stuck mob on its path for ever.
+func (n *navigator) SetSpeed(s float32) { n.m.nv.SetSpeed(s) }
