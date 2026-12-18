@@ -81,6 +81,11 @@ func (s *Server) openWorld() error {
 	}
 	ldat.Generator = gt.Level
 	s.useStores(db)
+	// BDS never saves a count of 0: it starts at -1 and goes down. A Helix world made before
+	// Helix kept the count has 0, and its players saved small IDs, which -1 stays clear of.
+	if ldat.WorldStartCount == 0 {
+		ldat.WorldStartCount = -1
+	}
 	s.level = levelOf(ldat)
 	// As BDS: this run's entity IDs take the count read, and the next run takes one less.
 	ldat.WorldStartCount--
