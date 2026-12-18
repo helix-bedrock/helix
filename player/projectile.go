@@ -155,6 +155,9 @@ type ProjectileSpec struct {
 	Bounce bool
 	// HitSound is the sound it makes on hitting something, empty for none.
 	HitSound string
+	// HitGroundSound is the sound it makes on hitting a block instead of HitSound, empty to
+	// play HitSound there too (hit_ground_sound: a trident's vibrates, its stab is for entities).
+	HitGroundSound string
 	// StopOnHurt stops it when it hurts what it hits (stop_on_hurt).
 	StopOnHurt bool
 	// Offset is how far from its shooter's eyes it starts, turned with the shooter.
@@ -285,6 +288,7 @@ type projectileComponent struct {
 	UncertaintyBase float32   `json:"uncertainty_base"`
 	UncertaintyMult float32   `json:"uncertainty_multiplier"`
 	HitSound        string    `json:"hit_sound"`
+	HitGroundSound  string    `json:"hit_ground_sound"`
 	ShouldBounce    string    `json:"should_bounce"`
 	StopOnHurt      bool      `json:"stop_on_hurt"`
 	ReflectOnHurt   bool      `json:"reflect_on_hurt"`
@@ -423,7 +427,7 @@ func parseProjectileSpec(id, group string, definition []byte) (ProjectileSpec, e
 		ID: id, Width: box.Width, Height: box.Height, Power: c.Power, Gravity: c.Gravity,
 		Inertia: projectileInertia, LiquidInertia: projectileLiquidInertia,
 		UncertaintyBase: c.UncertaintyBase, UncertaintyPerDifficulty: c.UncertaintyMult,
-		HitSound: c.HitSound, Bounce: c.ShouldBounce == projectileBounceNoDamage, StopOnHurt: c.StopOnHurt,
+		HitSound: c.HitSound, HitGroundSound: c.HitGroundSound, Bounce: c.ShouldBounce == projectileBounceNoDamage, StopOnHurt: c.StopOnHurt,
 		RemoveOnHit: c.OnHit.Remove != nil, TeleportOwner: c.OnHit.Teleport != nil,
 		AngleOffset: c.AngleOffset, SplashPotion: c.OnHit.Thrown != nil, SplashRange: projectileSplashRange,
 		DouseFire: c.OnHit.Douse != nil,
@@ -1189,7 +1193,7 @@ func (t *Projectile) apply(r *world.Region, e *world.Entity, hit projectileHit, 
 		// An enderman teleported away: BDS's onHit stops before any of the hit's effects.
 		return true
 	}
-	t.hitSound(r, hit.pos)
+	t.hitSound(r, hit.pos, kind)
 	if kind == projectileHitEntity && hit.bullet != nil {
 		if be := hit.bullet.entity; be != nil {
 			hit.bullet.remove(be)
@@ -1253,10 +1257,14 @@ func (t *Projectile) apply(r *world.Region, e *world.Entity, hit projectileHit, 
 	return true
 }
 
-// hitSound plays its sound of hitting something.
-func (t *Projectile) hitSound(r *world.Region, at mgl32.Vec3) {
-	if t.spec.HitSound != "" {
-		playSound(r, world.BlockAt(at), soundEvent{name: t.spec.HitSound, pos: at, extra: -1, entity: t.spec.ID}, nil)
+// hitSound plays its sound of hitting something: on a block its ground sound, if it has one.
+func (t *Projectile) hitSound(r *world.Region, at mgl32.Vec3, kind projectileHitKind) {
+	name := t.spec.HitSound
+	if kind != projectileHitEntity && t.spec.HitGroundSound != "" {
+		name = t.spec.HitGroundSound
+	}
+	if name != "" {
+		playSound(r, world.BlockAt(at), soundEvent{name: name, pos: at, extra: -1, entity: t.spec.ID}, nil)
 	}
 }
 
