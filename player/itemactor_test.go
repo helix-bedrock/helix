@@ -117,6 +117,33 @@ func TestLiquidFlow(t *testing.T) {
 	}
 }
 
+// TestLiquidFlowOverEdge checks water beside a drop flows towards the falling water
+// below that side, as BDS counts falling liquid there as depth 0.
+func TestLiquidFlowOverEdge(t *testing.T) {
+	p := testPlayer(t)
+	reg := p.s.reg
+	water := func(depth int32) uint32 {
+		id, ok := reg.Blocks.StateID("minecraft:water", map[string]any{"liquid_depth": depth})
+		if !ok {
+			t.Fatalf("no water of depth %d", depth)
+		}
+		return id
+	}
+	stone, _ := reg.Blocks.Block("minecraft:stone")
+	w := flowWorld{air: reg.Blocks.Air(), blocks: map[cube.Pos]uint32{}}
+	for x := -3; x <= 0; x++ {
+		for z := -3; z <= 3; z++ {
+			w.blocks[cube.Pos{x, 63, z}] = stone
+		}
+	}
+	w.blocks[cube.Pos{0, 64, 0}] = water(3)
+	w.blocks[cube.Pos{1, 63, 0}] = water(9)
+	f := liquid.Flow(reg.Blocks, w, cube.Pos{0, 64, 0}, 5)
+	if f[0] <= 0 {
+		t.Fatalf("flow %v, want towards the drop at +x", f)
+	}
+}
+
 // TestItemsMergeInRegion runs a real region: two coal items lying together,
 // one with a view, merge into one stack of 63 at their 25th tick.
 func TestItemsMergeInRegion(t *testing.T) {

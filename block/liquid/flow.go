@@ -85,8 +85,10 @@ func Flow(blocks *registry.Blocks, r BlockReader, pos cube.Pos, material uint8) 
 			step = flatDepth(n) - depth
 		} else if solidAt(blocks, r, side) {
 			continue
-		} else if n, below := depthOf(blocks, r, cube.Pos{side[0], side[1] - 1, side[2]}, material); below && n < fallingDepth {
-			step = n - depth + flowDepths
+		} else if n, below := depthOf(blocks, r, cube.Pos{side[0], side[1] - 1, side[2]}, material); below {
+			// Falling liquid below the side counts as depth 0, as BDS reads it: water runs
+			// towards a waterfall's edge.
+			step = flatDepth(n) - depth + flowDepths
 		} else {
 			continue
 		}
