@@ -62,18 +62,17 @@ const (
 	fallFree           = 3
 )
 
-// vanillaFall is BDS's fall distance (with the resets of climbing, gliding and slow falling that BDS's movement does
-// before it): in water it is cleared; on landing the FallDamage system
-// runs with the distance fallen, then it is cleared; it grows while the
-// player moves down and is cleared when it does not.
+// vanillaFall is BDS's fall distance (with the resets of climbing, gliding, slow falling and
+// flying that BDS's movement does before it): in water it is cleared; on landing the FallDamage
+// system runs with the distance fallen, then it is cleared; it grows while the player moves down
+// and is cleared when it does not.
 func vanillaFall(p *Player, m *MoveInfo) {
 	if p.vehicle != nil {
 		p.move.fall = 0
 		return
 	}
 	dy := m.To[1] - m.From[1]
-	_, slow := p.Effect(EffectSlowFalling)
-	if m.Climbing || p.Moving(MoveGliding) || slow && dy < 0 {
+	if p.fallCleared(m, dy) {
 		p.move.fall = 0
 	}
 	switch {
@@ -90,6 +89,15 @@ func vanillaFall(p *Player, m *MoveInfo) {
 		p.move.fall = 0
 	}
 	p.honeySlidePlayer(m)
+}
+
+// fallCleared reports whether a movement of dy blocks up clears the fall distance before it is
+// used: climbing, gliding, falling with Slow Falling, or flying. BDS's server player fall system
+// sets the distance to 0 every tick the player has the flying ability, so a flight down never
+// hurts on landing; the may-fly ability alone does not.
+func (p *Player) fallCleared(m *MoveInfo, dy float32) bool {
+	_, slow := p.Effect(EffectSlowFalling)
+	return m.Climbing || p.Moving(MoveGliding) || slow && dy < 0 || p.abilities.Flag(AbilityFlying)
 }
 
 // fallHurts reports whether the falldamage game rule lets falls hurt; a level without
