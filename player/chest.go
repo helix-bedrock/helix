@@ -219,6 +219,8 @@ type Chest struct {
 	open   bool
 	lid    float32
 	resend int32
+	// pushed is a shulker box's list of the entities near its lid, kept between ticks.
+	pushed []*world.Entity
 	// inv wraps this chest's slots; whole wraps both halves of a double chest, on the
 	// lead, made for wholeOf.
 	inv, whole *Inventory
@@ -810,6 +812,9 @@ func (c *Chest) TickBlockEntity(r *world.Region, pos cube.Pos) {
 		if c.lid < 0 {
 			c.lid = 0
 		}
+	}
+	if c.shulker && c.lid != 0 {
+		c.shulkerPush(r, pos, was)
 	}
 }
 

@@ -8,6 +8,7 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/chunk"
+	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
 )
 
@@ -88,4 +89,21 @@ func TestShulker(t *testing.T) {
 		}
 		return false
 	})
+}
+
+// TestShulkerBoxLidPushes opens a box facing up with an item on it: the lid lifts the item.
+func TestShulkerBoxLidPushes(t *testing.T) {
+	p, d, y := cartWorld(t, "minecraft:stone", nil)
+	pos := cube.Pos{8, y + 1, 8}
+	var c *Chest
+	onRegion(d, func(r *world.Region) {
+		setNamed(t, p, r, pos, "minecraft:undyed_shulker_box", nil)
+		c = p.s.chestAt(r, pos)
+	})
+	if c == nil {
+		t.Fatal("no shulker box block entity")
+	}
+	it := p.s.SpawnItem(d, ItemStack{Name: "minecraft:stone", Count: 1}, mgl32.Vec3{8.5, float32(pos[1]) + 1, 8.5}, mgl32.Vec3{})
+	onRegion(d, func(*world.Region) { c.facing, c.open = uint8(cube.FaceUp), true })
+	waitRegion(t, d, func(*world.Region) bool { return it.entity.Position()[1] > float32(pos[1])+1.4 })
 }

@@ -3,6 +3,9 @@ package player
 import (
 	"strings"
 
+	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix/circuit"
+
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
@@ -19,6 +22,9 @@ const (
 	shulkerLidSpeed = 0.05
 	// shulkerLidHeight is how high in the block it opens to the lid reaches.
 	shulkerLidHeight = 0.5
+	// shulkerPushShrink is how much the lid's box is shrunk on every side before looking for
+	// entities in it.
+	shulkerPushShrink = 1e-6
 )
 
 // isShulkerBox reports whether a block or item is a shulker box of any colour. These are what
@@ -62,6 +68,63 @@ func (c *Chest) shulkerCanOpen(r *world.Region, pos cube.Pos) bool {
 		}
 	}
 	return true
+}
+
+// shulkerPush is BDS's push of an open shulker box's lid, every tick the lid is not shut:
+// the block grown towards its facing by how far the lid stood before this tick's move,
+// 1 - (1 - lid)^3 of shulkerLidHeight, moves every entity a piston would push that is in it
+// out along the facing, by the actor move, so blocks stop it. Runs: owner of the box's chunk.
+func (c *Chest) shulkerPush(r *world.Region, pos cube.Pos, lid float32) {
+	face := cube.Face(c.facing)
+	if c.facing > uint8(cube.FaceEast) {
+		face = cube.FaceUp
+	}
+	shut := 1 - lid
+	ext := (1 - shut*shut*shut) * shulkerLidHeight
+	lo := blockVec(pos)
+	hi := lo.Add(mgl32.Vec3{1, 1, 1})
+	axis, sign := shulkerAxis(face)
+	if sign > 0 {
+		hi[axis] += ext
+	} else {
+		lo[axis] -= ext
+	}
+	// As BDS, entities only touching the box are left alone.
+	in := mgl32.Vec3{shulkerPushShrink, shulkerPushShrink, shulkerPushShrink}
+	qLo, qHi := lo.Add(in), hi.Sub(in)
+	c.pushed = r.AppendEntitiesIn(c.pushed[:0], qLo[0]-1, qLo[2]-1, qHi[0]+1, qHi[2]+1)
+	for _, e := range c.pushed {
+		eLo, eHi, _, ok := c.s.PistonBox(e)
+		if !ok || !overlaps(qLo, qHi, eLo, eHi) {
+			continue
+		}
+		var by mgl32.Vec3
+		if sign > 0 {
+			by[axis] = hi[axis] - eLo[axis]
+		} else {
+			by[axis] = lo[axis] - eHi[axis]
+		}
+		if by[axis] != 0 {
+			c.s.PistonPush(r, e, circuit.Push{By: by})
+		}
+	}
+}
+
+// shulkerAxis is the axis a face points along, and +1 or -1 for which way.
+func shulkerAxis(face cube.Face) (axis int, sign float32) {
+	switch face {
+	case cube.FaceDown:
+		return 1, -1
+	case cube.FaceUp:
+		return 1, 1
+	case cube.FaceNorth:
+		return 2, -1
+	case cube.FaceSouth:
+		return 2, 1
+	case cube.FaceWest:
+		return 0, -1
+	}
+	return 0, 1
 }
 
 // shulkerLidHits reports whether a box of a block x, y, z from the lid's block overlaps the lid.
