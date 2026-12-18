@@ -224,15 +224,17 @@ func (p *Player) Absorption() float32 { return p.attributes.get(attrAbsorption) 
 func (p *Player) SetAbsorption(v float32) { p.setAttributes(attrAbsorption, v) }
 
 // TotalExperience is all the experience the player's level and progress stand for, by the
-// experience each level asks. Runs: the player's region.
+// experience each level asks, at most math.MaxInt32: the levels past about 21,800 stand for
+// more than an int32 holds. Runs: the player's region.
 func (p *Player) TotalExperience() int32 {
 	level := p.Level()
-	var total int32
+	var total int64
 	for l := range level {
-		total += xpForLevel(l)
+		total += int64(xpForLevel(l))
 	}
 	// Rounded: progress is a float32 share of the level, so 9 of 21 reads back as 8.99999.
-	return total + int32(math.Round(float64(p.ExperienceProgress()*float32(xpForLevel(level)))))
+	total += int64(math.Round(float64(p.ExperienceProgress() * float32(xpForLevel(level)))))
+	return int32(min(total, math.MaxInt32))
 }
 
 // SetTotalExperience sets the player's level and progress to stand for total experience

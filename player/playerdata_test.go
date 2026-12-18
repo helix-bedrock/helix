@@ -1,6 +1,9 @@
 package player
 
-import "testing"
+import (
+	"math"
+	"testing"
+)
 
 // Any total experience comes back as it was set, through the level and progress it makes.
 func TestTotalExperience(t *testing.T) {
@@ -15,6 +18,11 @@ func TestTotalExperience(t *testing.T) {
 	p.SetTotalExperience(-5)
 	if p.Level() != 0 || p.TotalExperience() != 0 {
 		t.Errorf("negative experience: level %d total %d", p.Level(), p.TotalExperience())
+	}
+	// The top level stands for more than an int32 holds: the total stops at the most.
+	p.SetLevel(maxLevel, 0)
+	if got := p.TotalExperience(); got != math.MaxInt32 {
+		t.Errorf("level %d: total %d, want %d", maxLevel, got, math.MaxInt32)
 	}
 }
 
