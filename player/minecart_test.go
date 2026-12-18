@@ -329,3 +329,16 @@ func TestRiderSitsInTheCartAndLandsBeside(t *testing.T) {
 		}
 	})
 }
+
+func TestCartLandsOnCart(t *testing.T) {
+	// Off rails: a rail under them would pull the upper cart down on to it.
+	p, d, y := cartWorld(t, "minecraft:stone", nil)
+	low := p.s.SpawnMinecart(d, nameMinecart, mgl32.Vec3{10.5, float32(y) + 1 + cartOffset, 5.5})
+	high := p.s.SpawnMinecart(d, nameMinecart, mgl32.Vec3{10.5, float32(y) + 4, 5.5})
+	waitRegion(t, d, func(*world.Region) bool { return high.onGround && low.onGround })
+	onRegion(d, func(*world.Region) {
+		if got, want := high.entity.Position()[1]-low.entity.Position()[1], float32(cartHeight); got < want-0.01 || got > want+0.01 {
+			t.Errorf("upper cart %v above the lower, want %v (%v %v)", got, want, high.entity.Position(), low.entity.Position())
+		}
+	})
+}

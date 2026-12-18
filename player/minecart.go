@@ -9,6 +9,7 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/mob"
 	"github.com/helix-bedrock/helix/ride"
+	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
@@ -110,6 +111,9 @@ const (
 	cartReach = 12
 	// cartScan is how far to look for what touches a cart.
 	cartScan = 2
+	// cartStackScan is is_stackable's search: how far from a cart's box another
+	// stackable cart's box counts as a solid in its move.
+	cartStackScan = 2
 
 	cartFlags = 1<<protocol.EntityDataFlagHasGravity | 1<<protocol.EntityDataFlagHasCollision | 1<<protocol.EntityDataFlagStackable
 
@@ -189,8 +193,14 @@ type Minecart struct {
 	lit  bool
 	fuse int32
 
+	// saved is what a saved cart held that Helix does not read, written back unchanged.
 	saved map[string]any
-	near  []*world.Entity
+	// near is pushes' list of the entities around the cart, kept between ticks.
+	near []*world.Entity
+	// stacked is moveBy's list of the entities around the cart while it thinks, and
+	// stackedAt the lower corners of the other carts' boxes among them.
+	stacked   []*world.Entity
+	stackedAt []mgl32.Vec3
 }
 
 // Entity returns the cart's entity.
@@ -575,8 +585,12 @@ func (m *Minecart) moveBy(r *world.Region, pos, step mgl32.Vec3) mgl32.Vec3 {
 	lo := mgl32.Vec3{pos[0] - cartHalfWidth, pos[1] - cartOffset, pos[2] - cartHalfWidth}
 	hi := mgl32.Vec3{pos[0] + cartHalfWidth, lo[1] + cartHeight, pos[2] + cartHalfWidth}
 	hitY := false
+	m.findStacked(r, lo, hi)
 	for _, axis := range [...]int{1, 0, 2} {
 		d := m.s.clipSweep(r, lo, hi, axis, step[axis])
+		for _, at := range m.stackedAt {
+			d = clipBox(lo, hi, at, cartStackBox, axis, d)
+		}
 		if d != step[axis] {
 			m.vel[axis] = 0
 			if axis == 1 {
@@ -589,6 +603,30 @@ func (m *Minecart) moveBy(r *world.Region, pos, step mgl32.Vec3) mgl32.Vec3 {
 	}
 	m.onGround = hitY && step[1] < 0
 	return pos
+}
+
+// cartStackBox is a cart's box from its lower corner, as another cart's move meets it.
+var cartStackBox = registry.Box{0, 0, 0, 2 * cartHalfWidth, cartHeight, 2 * cartHalfWidth}
+
+// findStacked fills stackedAt with the boxes of the other carts near the box lo..hi.
+// is_stackable makes a cart's box a solid in the move of every other stackable entity
+// within cartStackScan of it, as a block's is: a cart dropped on another lands on top
+// and stays, one run into another stops against it. Minecarts are Helix's only
+// stackable entities. It runs while entities think, when no cart moves.
+func (m *Minecart) findStacked(r *world.Region, lo, hi mgl32.Vec3) {
+	m.stackedAt = m.stackedAt[:0]
+	grow := mgl32.Vec3{cartStackScan, cartStackScan, cartStackScan}
+	m.stacked = r.AppendEntitiesIn(m.stacked[:0], lo[0]-cartStackScan, lo[2]-cartStackScan, hi[0]+cartStackScan, hi[2]+cartStackScan)
+	for _, o := range m.stacked {
+		c, ok := o.Owner().(*Minecart)
+		if !ok || c == m || c.gone {
+			continue
+		}
+		oLo, oHi := cartBox(o.Position())
+		if overlaps(lo.Sub(grow), hi.Add(grow), oLo, oHi) {
+			m.stackedAt = append(m.stackedAt, oLo)
+		}
+	}
 }
 
 // clampAbs holds v to within limit of 0.

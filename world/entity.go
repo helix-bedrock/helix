@@ -1000,7 +1000,8 @@ func (r *Region) AppendPlayers(dst []*Entity) []*Entity { return append(dst, r.p
 
 // AppendEntitiesIn appends the entities in this region standing in the chunks
 // the area touches to dst, so a caller reusing dst allocates nothing. The
-// caller checks positions. Runs: owner.
+// caller checks positions. Runs: owner, or a phase that runs entities in parallel
+// (entities are added and change chunks only in serial phases).
 func (r *Region) AppendEntitiesIn(dst []*Entity, minX, minZ, maxX, maxZ float32) []*Entity {
 	lo, hi := chunkOf(mgl32.Vec3{minX, 0, minZ}), chunkOf(mgl32.Vec3{maxX, 0, maxZ})
 	for x := lo[0]; x <= hi[0]; x++ {
