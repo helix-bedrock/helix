@@ -120,6 +120,26 @@ func (t *Table) Supports(block uint32, face cube.Face) bool {
 	return false
 }
 
+// HoldsDoor reports whether the top face of block holds a door's lower half. BDS
+// asks there for a full-face hold, not the centre hold a torch needs: fences,
+// walls, panes, bars, border blocks, decorated pots, chains, rods, heads and
+// grindstones hold only a centre, while a composter's rim, which holds no torch,
+// does hold a door. Every other block answers as it does for a torch.
+func (t *Table) HoldsDoor(block uint32) bool {
+	name := t.blocks.Name(block)
+	switch t.rules[name] {
+	case "ends":
+		// Of the blocks with this rule, only these two use the plain block's
+		// rule, which holds anything on its top.
+		return name == blockname.SnifferEgg || name == blockname.StructureBlock
+	case "chain", "rod", "skull", "grindstone":
+		return false
+	case "not_top":
+		return true
+	}
+	return t.Supports(block, cube.FaceUp)
+}
+
 // stairsHold is a stair's full faces: its flat side, top or bottom, and its back.
 func stairsHold(states map[string]any, face cube.Face) bool {
 	upside := stateInt(states, "upside_down_bit") != 0

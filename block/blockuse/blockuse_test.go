@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/helix-bedrock/helix/block/attach"
 	"github.com/helix-bedrock/helix/block/blockuse"
 	"github.com/helix-bedrock/helix/block/liquid"
 	"github.com/helix-bedrock/helix/server/registry"
@@ -180,4 +181,32 @@ func TestButtonPopsOut(t *testing.T) {
 		time.Sleep(50 * time.Millisecond)
 	}
 	t.Error("button never popped out")
+}
+
+// TestDoorHold checks a door stands only where BDS gives a full-face hold on top:
+// on stone, a composter's rim and a grass path, not on a fence, wall or pane.
+func TestDoorHold(t *testing.T) {
+	reg, run := open(t)
+	table, err := attach.New(reg.Blocks)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pos := cube.Pos{8, surfaceY + 1, 8}
+	for name, want := range map[string]bool{
+		"minecraft:stone": true, "minecraft:composter": true, "minecraft:grass_path": true,
+		"minecraft:hopper": true, "minecraft:oak_fence": false, "minecraft:cobblestone_wall": false,
+		"minecraft:glass_pane": false, "minecraft:iron_chain": false, "minecraft:oak_leaves": false,
+	} {
+		below, ok := reg.Blocks.Block(name)
+		if !ok {
+			t.Fatalf("no block %s", name)
+		}
+		run(func(r *world.Region) {
+			r.SetBlock(pos.Side(cube.FaceDown), 0, below)
+			got := blockuse.DoorFits(reg.Blocks, r, pos, table.HoldsDoor, func(uint32) bool { return true })
+			if got != want {
+				t.Errorf("door on %s: fits %v, want %v", name, got, want)
+			}
+		})
+	}
 }

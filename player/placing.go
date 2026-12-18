@@ -532,7 +532,7 @@ func vanillaPlaceCheck(pl *Placement) bool {
 		return false
 	}
 	blocks := p.s.reg.Blocks
-	if blockuse.IsDoor(blocks, pl.Block) && !blockuse.DoorFits(blocks, r, pl.Pos, func(above uint32) bool {
+	if blockuse.IsDoor(blocks, pl.Block) && !blockuse.DoorFits(blocks, r, pl.Pos, p.s.attach.HoldsDoor, func(above uint32) bool {
 		return p.s.game.replaceable(p, r, pl.Pos.Side(cube.FaceUp), above, pl.Block)
 	}) {
 		return false

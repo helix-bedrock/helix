@@ -228,9 +228,9 @@ func IsDoor(blocks *registry.Blocks, block uint32) bool {
 
 // DoorFits reports whether a door may stand at pos: its upper half goes in the
 // block above, which replaceable must allow, on a block that holds it up.
-func DoorFits(blocks *registry.Blocks, r *world.Region, pos cube.Pos, replaceable func(block uint32) bool) bool {
+func DoorFits(blocks *registry.Blocks, r *world.Region, pos cube.Pos, holds DoorHold, replaceable func(block uint32) bool) bool {
 	above, ok := r.Block(pos.Side(cube.FaceUp), 0)
-	return ok && replaceable(above) && holdsDoor(blocks, r, pos)
+	return ok && replaceable(above) && holdsDoor(blocks, r, pos, holds)
 }
 
 // PlaceDoor sets both halves of the door with lower state block at pos. The
@@ -274,20 +274,34 @@ func hingeOnRight(blocks *registry.Blocks, r *world.Region, pos cube.Pos, d dire
 	return rightSolid > leftSolid
 }
 
-// holdsDoor reports whether the block under pos holds a door up.
-func holdsDoor(blocks *registry.Blocks, r *world.Region, pos cube.Pos) bool {
+// DoorHold reports whether the top face of block holds a door's lower half with
+// BDS's full-face hold (attach.Table.HoldsDoor). Any region may call it.
+type DoorHold func(block uint32) bool
+
+// holdsDoor reports whether the block under pos holds a door up: a full-face hold
+// on its top, or a grass path, as BDS. With no holds, a solid block holds it.
+func holdsDoor(blocks *registry.Blocks, r *world.Region, pos cube.Pos, holds DoorHold) bool {
 	b, ok := r.Block(pos.Side(cube.FaceDown), 0)
-	return ok && blocks.Properties(b).SolidMaterial
+	if !ok {
+		return false
+	}
+	if blocks.Name(b) == blockname.GrassPath {
+		return true
+	}
+	if holds == nil {
+		return blocks.Properties(b).SolidMaterial
+	}
+	return holds(b)
 }
 
 // doorStands reports whether a door half at pos still has its other half and,
 // for a lower half, a block holding it up.
-func doorStands(blocks *registry.Blocks, r *world.Region, pos cube.Pos, block uint32) bool {
+func doorStands(blocks *registry.Blocks, r *world.Region, pos cube.Pos, block uint32, holds DoorHold) bool {
 	upper := bit(blocks, block, statename.UpperBlockBit)
 	otherPos := pos.Side(cube.FaceUp)
 	if upper {
 		otherPos = pos.Side(cube.FaceDown)
-	} else if !holdsDoor(blocks, r, pos) {
+	} else if !holdsDoor(blocks, r, pos, holds) {
 		return false
 	}
 	other, ok := r.Block(otherPos, 0)
@@ -337,11 +351,16 @@ type Ticker struct {
 	// brk breaks a door half that lost its hold, with its drops; nil removes it with
 	// particles only.
 	brk BreakFunc
+	// doorHold says which blocks hold a door up; nil means any solid block.
+	doorHold DoorHold
 }
 
 // SetBreak sets what breaks a door half that lost its support or other half: as BDS, it
 // goes with its drops (the lower half's door item). Call it before the world runs.
 func (t *Ticker) SetBreak(fn BreakFunc) { t.brk = fn }
+
+// SetDoorHold sets which blocks hold a door's lower half up. Call it before the world runs.
+func (t *Ticker) SetDoorHold(fn DoorHold) { t.doorHold = fn }
 
 // NewTicker returns a Ticker that hands everything else to next.
 func NewTicker(blocks *registry.Blocks, next world.BlockTicker) *Ticker {
@@ -351,7 +370,7 @@ func NewTicker(blocks *registry.Blocks, next world.BlockTicker) *Ticker {
 // QueuedTick pops a pressed button out and breaks a door half that still has no hold.
 func (t *Ticker) QueuedTick(r *world.Region, pos cube.Pos, block uint32) {
 	if IsDoor(t.blocks, block) {
-		if now, ok := r.Block(pos, 0); ok && IsDoor(t.blocks, now) && !doorStands(t.blocks, r, pos, now) {
+		if now, ok := r.Block(pos, 0); ok && IsDoor(t.blocks, now) && !doorStands(t.blocks, r, pos, now, t.doorHold) {
 			t.breakDoor(r, pos, now)
 		}
 		return
@@ -379,7 +398,7 @@ func (t *Ticker) NeighbourChanged(r *world.Region, pos, from cube.Pos, block uin
 		t.BlockTicker.NeighbourChanged(r, pos, from, block, layer)
 		return
 	}
-	if layer != 0 || !IsDoor(t.blocks, block) || doorStands(t.blocks, r, pos, block) {
+	if layer != 0 || !IsDoor(t.blocks, block) || doorStands(t.blocks, r, pos, block, t.doorHold) {
 		t.BlockTicker.NeighbourChanged(r, pos, from, block, layer)
 		return
 	}
