@@ -586,7 +586,8 @@ func (s *Host) clipMove(r *world.Region, pos mgl32.Vec3, half float32, axis int,
 }
 
 // clipSweep returns how far of d the box from lo to hi can move along axis before it hits
-// a block. A block not loaded stops it.
+// a block. A block not loaded stops it. It looks one block lower than the box too: a
+// fence's, wall's or fence gate's box is 1.5 high and reaches into the block above it.
 func (s *Host) clipSweep(r *world.Region, lo, hi mgl32.Vec3, axis int, d float32) float32 {
 	sweepLo, sweepHi := lo, hi
 	if d < 0 {
@@ -595,7 +596,7 @@ func (s *Host) clipSweep(r *world.Region, lo, hi mgl32.Vec3, axis int, d float32
 		sweepHi[axis] += d
 	}
 	for x := itemFloor(sweepLo[0]); x <= itemFloor(sweepHi[0]); x++ {
-		for y := itemFloor(sweepLo[1]); y <= itemFloor(sweepHi[1]); y++ {
+		for y := itemFloor(sweepLo[1]) - 1; y <= itemFloor(sweepHi[1]); y++ {
 			for z := itemFloor(sweepLo[2]); z <= itemFloor(sweepHi[2]); z++ {
 				b, ok := r.Block(cube.Pos{x, y, z}, 0)
 				if !ok {
