@@ -3,6 +3,7 @@ package player
 import (
 	"maps"
 
+	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
@@ -239,10 +240,13 @@ func (p *Player) hitLectern(r *world.Region, pos cube.Pos) {
 }
 
 // handleLecternUpdate is the client turning a lectern's page: the lectern at the position in
-// the player's dimension opens at the page and takes the page count, as BDS does with no
-// other check.
+// the player's dimension opens at the page. BDS also takes the client's page count and asks
+// nothing else, so any player could turn any loaded lectern's page from afar and set the
+// comparator signal it gives. Helix's own rule, beyond BDS: the lectern must hold a book and
+// be within the range an open container is, and the page count stays the one the server
+// read from the book, which is what the client sends in legit play.
 func handleLecternUpdate(p *Player, pk *packet.LecternUpdate) {
-	if p.entity == nil {
+	if p.entity == nil || p.dead() {
 		return
 	}
 	r := p.entity.Region()
@@ -251,10 +255,12 @@ func handleLecternUpdate(p *Player, pk *packet.LecternUpdate) {
 	}
 	pos := toCube(pk.Position)
 	l, ok := LecternAt(r, pos)
-	if !ok {
+	if !ok || l.book.Empty() {
+		return
+	}
+	d := p.entity.Position().Sub(blockVec(pos).Add(mgl32.Vec3{0.5, 0.5, 0.5}))
+	if d.Dot(d) > chestViewRange*chestViewRange {
 		return
 	}
 	l.SetPage(r, pos, int32(pk.Page))
-	l.pages = int32(pk.PageCount)
-	l.chunk.Changed()
 }
