@@ -76,8 +76,8 @@ type Body struct {
 	// RidingOffset is BDS's offset added to HeightOffset in a seat, -0.4 for a player. A baby
 	// does not take it.
 	RidingOffset float32
-	// RidingHeight replaces HeightOffset in a seat when HasRidingHeight is set, as BDS's
-	// RidingHeightComponent does for a few mobs.
+	// RidingHeight replaces HeightOffset in a seat when HasRidingHeight is set, as BDS
+	// does for a few mobs.
 	RidingHeight    float32
 	HasRidingHeight bool
 	// Width and Height are its box.
@@ -127,7 +127,7 @@ func (v *Vehicle) Has(r Rider) bool { return slices.Contains(v.riders, r) }
 // Full says whether all its seats are taken.
 func (v *Vehicle) Full() bool { return len(v.riders) >= v.rules.SeatCount }
 
-// CanAdd is canAddPassenger: a seat free, and a rider of the right family that fits. It
+// CanAdd reports whether a rider may get on, matching BDS: a seat free, and a rider of the right family that fits. It
 // does not know whether the rider is on something else; the caller does.
 func (v *Vehicle) CanAdd(r Rider) bool {
 	if v.Full() || v.Has(r) {
@@ -148,7 +148,7 @@ func (v *Vehicle) CanAdd(r Rider) bool {
 	return false
 }
 
-// Add seats a rider and says whether it could. As BDS's addPassenger, it goes behind the
+// Add seats a rider and says whether it could. As in BDS, it goes behind the
 // others, except a player boarding while the first rider is not one: the player takes the
 // front seat, and with it control.
 func (v *Vehicle) Add(r Rider) bool {
@@ -176,7 +176,7 @@ func (v *Vehicle) Remove(r Rider) bool {
 	return true
 }
 
-// Seat is getSeatDescriptionOfPassenger: of the seats in use with this many riders, the
+// Seat is a rider's seat, matching BDS: of the seats in use with this many riders, the
 // one at the rider's place. A rider with no such seat gets the empty seat.
 func (v *Vehicle) Seat(r Rider) Seat {
 	i := slices.Index(v.riders, r)
@@ -213,7 +213,7 @@ func offset(s Seat, scale float32, body Body) mgl32.Vec3 {
 	return mgl32.Vec3{s.Position[0] * scale, s.Position[1]*scale + height, s.Position[2] * scale}
 }
 
-// Position is getNewPassengerPosition: where a seat offset puts a rider on a vehicle at pos
+// Position is where a seat offset puts a rider on a vehicle at pos
 // that has turned to yaw degrees.
 func Position(pos mgl32.Vec3, yaw float32, seatOffset mgl32.Vec3) mgl32.Vec3 {
 	sin, cos := math.Sincos(float64(yaw) * -math.Pi / 180)
@@ -241,7 +241,7 @@ func (v *Vehicle) Data(r Rider) SeatData {
 	return SeatData{Offset: v.SeatOffset(r), Lock: s.LockRotation, LockDegrees: s.LockDegrees, Rotates: s.Rotates, RotateBy: s.RotateBy}
 }
 
-// Metadata is the seat data of a rider, the keys BDS's setValuesToSynchedActorData writes.
+// Metadata is the seat data of a rider, the actor data keys BDS writes for it.
 func (v *Vehicle) Metadata(r Rider) protocol.EntityMetadata {
 	d := v.Data(r)
 	return protocol.EntityMetadata{
@@ -288,7 +288,7 @@ func LinkKind(index int) byte {
 type Blocks interface {
 	// Boxes returns the collision boxes of a block, from its corner.
 	Boxes(pos cube.Pos) []registry.Box
-	// PassThrough is ignoredExitCollisionBlock: a block a rider may land in.
+	// PassThrough reports a block a rider may land in.
 	PassThrough(pos cube.Pos) bool
 }
 
@@ -362,7 +362,7 @@ func room(b Blocks, lo, hi mgl32.Vec3) bool {
 	return true
 }
 
-// directions is calculateVehicleDirections: the way it moves along its main axis, and the
+// directions is, matching BDS, the way it moves along its main axis, and the
 // way to its side. A vehicle at rest counts as going west.
 func directions(moved mgl32.Vec3) (forward, right mgl32.Vec3) {
 	dx, dz := moved[0], moved[2]
@@ -413,7 +413,7 @@ func blocked(b Blocks, pos cube.Pos, lo, hi mgl32.Vec3) bool {
 	return !b.PassThrough(pos)
 }
 
-// floorHeight is calculateBlockFloorHeight: how far above the bottom of pos a rider would
+// floorHeight is, matching BDS, how far above the bottom of pos a rider would
 // stand, if on anything. A block that fills the height of pos is no floor unless it can be
 // landed in; then, as with air, the block below is what counts.
 func floorHeight(b Blocks, pos cube.Pos) (float32, bool) {
@@ -438,7 +438,7 @@ func floorHeight(b Blocks, pos cube.Pos) (float32, bool) {
 	return 0, false
 }
 
-// bounds is the one box around a block's boxes, which is what BDS's getCollisionShape gives.
+// bounds is the one box around a block's boxes, which is the collision shape BDS uses.
 func bounds(boxes []registry.Box) (lo, hi mgl32.Vec3, ok bool) {
 	for i, box := range boxes {
 		for n := range 3 {

@@ -13,7 +13,7 @@ import (
 	"github.com/helix-bedrock/world/mcdb"
 )
 
-// BDS 1.26.60's village numbers (VillageManager and Village, read in the 1.21.3 names).
+// BDS 1.26.60's village numbers.
 const (
 	// queryLimit is how many dwellers may wait for a POI scan.
 	queryLimit = 64
@@ -34,11 +34,11 @@ const (
 	nearRange     = 48
 	// deadTicks is how long a village without beds or dwellers lasts.
 	deadTicks = 120
-	// radiusScale is getApproximateRadius's factor on the half sizes.
+	// radiusScale is the village radius's factor on the half sizes.
 	radiusScale = 0.6
 	// particleEvent is the level event that spawns a particle of the type in its data
 	// (ParticleGenericSpawn). A claim shows happyCount happy villager particles over the
-	// dweller (_claimPOI); losing a POI shows lostCount angry ones and plays
+	// dweller; losing a POI shows lostCount angry ones and plays
 	// lostSound at its head. BDS's own particle numbers.
 	particleEvent = 2009
 	happyParticle = 41
@@ -78,7 +78,7 @@ type Dweller interface {
 	Role() string
 	// Nitwit reports the family job sites are kept from (BDS's family at village).
 	Nitwit() bool
-	// Profession is the preferred profession (DwellerComponent +8), "" for none.
+	// Profession is the preferred profession "" for none.
 	Profession() string
 	SetProfession(name string)
 	// Locked reports trades a player has used (trade experience or tier above 0): the
@@ -193,7 +193,7 @@ func (v *Village) centre() behavior.Vec3 {
 	return behavior.Vec3{X: float32(v.min[0]+v.max[0]+1) / 2, Y: float32(v.min[1]+v.max[1]+1) / 2, Z: float32(v.min[2]+v.max[2]+1) / 2}
 }
 
-// radius is getApproximateRadius: the half sizes of the POI box, scaled.
+// radius is the village's approximate radius, as BDS: the half sizes of the POI box, scaled.
 func (v *Village) radius() float32 {
 	return (float32(v.max[0]-v.min[0]+1)/2 + float32(v.max[2]-v.min[2]+1)/2) * radiusScale
 }
@@ -259,7 +259,7 @@ type query struct {
 	pos cube.Pos
 }
 
-// Manager is one dimension's villages (BDS's VillageManager). Its methods run on the
+// Manager is one dimension's villages as BDS keeps them. Its methods run on the
 // goroutine of the region they are given; a lock keeps regions that tick at once apart.
 type Manager struct {
 	env   Env
@@ -347,7 +347,7 @@ func (m *Manager) current() (query, bool) {
 	return query{}, false
 }
 
-// Submit queues a POI scan around a dweller (submitFindPOIQuery): at most 64 wait, one each.
+// Submit queues a POI scan around a dweller: at most 64 wait, one each.
 // Runs: the dweller's region.
 func (m *Manager) Submit(id behavior.ID, p behavior.Vec3) {
 	m.mu.Lock()
@@ -397,7 +397,7 @@ func (m *Manager) ChunkTick(r *world.Region, pos mcdb.ChunkPos) {
 	}
 }
 
-// scanStep reads up to 1024 blocks of the current scan (_addPOIWithinRadius).
+// scanStep reads up to 1024 blocks of the current scan, as BDS does.
 func (m *Manager) scanStep(r *world.Region) {
 	if !m.scanning {
 		m.scan, m.queue = m.queue[0], m.queue[1:]
@@ -422,8 +422,8 @@ func (m *Manager) scanStep(r *world.Region) {
 	m.reindex()
 }
 
-// found places a POI the scan found (tryCreatePOI, then _tryAssignPOIOrCreateVillage for
-// beds, _assignPOIOnly for the rest).
+// found places a POI the scan found: a bed joins a village or founds one, and the rest
+// only join one, matching BDS.
 func (m *Manager) found(r *world.Region, p cube.Pos, d *Def) {
 	poi := &POI{Pos: p, Def: d}
 	at := behavior.Vec3{X: float32(p[0]) + 0.5, Y: float32(p[1]), Z: float32(p[2]) + 0.5}
@@ -475,7 +475,7 @@ func (m *Manager) Nearest(p behavior.Vec3, limit float32) (*Village, bool) {
 	return v, v != nil
 }
 
-// DwellerTick is a dweller's periodic update (_tickDwellerComponent): it asks for a POI
+// DwellerTick is a dweller's periodic update, matching BDS: it asks for a POI
 // scan when it can find POIs, joins the nearest village when it has none, marks itself
 // near its village, and gets back its village and POIs (after a reload, or a job loss
 // that happened while it was away). Runs: the dweller's region, outside its think.
@@ -540,7 +540,7 @@ func (m *Manager) sync(r *world.Region, d Dweller, v *Village, now int64) {
 	_ = r
 }
 
-// lose is a claimed POI going, in _updateClaimedPOIs, for any kind of POI, beds
+// lose is a claimed POI going, in the claimed-POI update, for any kind of POI, beds
 // too: the dweller forgets it, drops its profession unless locked into it (running the POI's
 // end event, which beds have none of), and shows angry villager particles and the haggle.no
 // sound at its head.
@@ -671,8 +671,8 @@ func (m *Manager) removeVillage(r *world.Region, i int) {
 	m.removed = append(m.removed, v.ID)
 }
 
-// claim hands free POIs to the dwellers loaded in r (_claimUnclaimedPOIs, then
-// _findAvailablePOI and _claimPOI).
+// claim hands free POIs to the dwellers loaded in r, one of each kind a
+// dweller lacks, matching BDS.
 func (m *Manager) claim(r *world.Region, v *Village) bool {
 	changed := false
 	for _, mem := range v.members {
@@ -741,7 +741,7 @@ func (m *Manager) available(v *Village, d Dweller, k Kind) *POI {
 	return nil
 }
 
-// give is _claimPOI: the POI goes to the dweller, its init event runs, a job
+// give is a claim, as BDS makes it: the POI goes to the dweller, its init event runs, a job
 // site sets the preferred profession, and happy villager particles show at the head.
 func (m *Manager) give(r *world.Region, d Dweller, mem *member, p *POI) {
 	p.owners = append(p.owners, mem.id)
