@@ -15,9 +15,10 @@ const maxConsoleLine = 64 << 10
 
 // readConsole runs each line typed on the server console as a command of the server's owner
 // (the Owner command level: /op, /deop, /permission and every other command) and logs what
-// the command answers. It returns when in ends or ctx is done; a server with no console (in
+// the command answers. "stop", as on BDS's console, calls shutdown, which saves the worlds
+// and stops the server. It returns when in ends or ctx is done; a server with no console (in
 // closed) simply has none.
-func readConsole(ctx context.Context, log *slog.Logger, srv *helix.Server, in io.Reader) {
+func readConsole(ctx context.Context, log *slog.Logger, srv *helix.Server, in io.Reader, shutdown func()) {
 	sc := bufio.NewScanner(in)
 	sc.Buffer(make([]byte, 0, 4096), maxConsoleLine)
 	for sc.Scan() {
@@ -27,6 +28,11 @@ func readConsole(ctx context.Context, log *slog.Logger, srv *helix.Server, in io
 		line := strings.TrimSpace(sc.Text())
 		if line == "" {
 			continue
+		}
+		if line == "stop" {
+			log.Info("Stopping the server")
+			shutdown()
+			return
 		}
 		out := srv.RunCommand(line)
 		if out == nil {
