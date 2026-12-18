@@ -176,12 +176,19 @@ func (t *Ticker) humid(r *world.Region, pos cube.Pos) bool {
 	return ok && b.Humid
 }
 
-// burn is the fire at from burning the block at pos: it may burn away, often turning to fire
-// itself. Campfires light and TNT is primed instead. The guard is asked first: a Spread for a
-// campfire not lit yet, else a Burn.
+// burn is the fire at from burning the block at pos: BurnFunc is told first, then the block
+// may burn away, often turning to fire itself. Campfires light and TNT is primed instead.
+// The guard is asked before any change: a Spread for a campfire not lit yet, else a Burn.
 func (t *Ticker) burn(r *world.Region, from, pos cube.Pos, odds, age int, rng *rand.Rand) {
 	b, ok := r.Block(pos, 0)
-	if !ok || rng.IntN(odds) >= int(t.blocks.Properties(b).BurnOdds) {
+	if !ok {
+		return
+	}
+	// BDS's fire lets a beehive's bees out on every try, before the roll, caught or not.
+	if t.burned != nil {
+		t.burned(r, pos, b)
+	}
+	if rng.IntN(odds) >= int(t.blocks.Properties(b).BurnOdds) {
 		return
 	}
 	camp, explosive := t.is(b, isCampfire), t.is(b, isTNT)
@@ -194,9 +201,6 @@ func (t *Ticker) burn(r *world.Region, from, pos cube.Pos, odds, age int, rng *r
 	}
 	if !t.allowed(r, Change{Kind: kind, Pos: pos, Block: b, From: from}) {
 		return
-	}
-	if !camp && !explosive && t.burned != nil {
-		t.burned(r, pos, b)
 	}
 	if rng.IntN(age+keepFire) > keepMax || t.raining(r, pos) {
 		switch {

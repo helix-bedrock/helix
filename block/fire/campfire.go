@@ -103,9 +103,9 @@ func (t *Ticker) campfireAt(r *world.Region, pos cube.Pos) bool {
 	return ok && t.is(b, isCampfire)
 }
 
-// BurnFunc is told of a block fire is about to burn away at pos: a beehive lets its bees out
-// first, as BDS's fire does. Runs: owner of the region.
+// BurnFunc is told of each block at pos fire tries to burn, before the roll for whether it
+// catches: a beehive lets its bees out, as BDS's fire does. Runs: owner of the region.
 type BurnFunc func(r *world.Region, pos cube.Pos, block uint32)
 
-// SetBurn sets what is told of blocks fire burns away. Call it before any player joins.
+// SetBurn sets what is told of blocks fire tries to burn. Call it before any player joins.
 func (t *Ticker) SetBurn(fn BurnFunc) { t.burned = fn }
