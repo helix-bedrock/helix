@@ -1,6 +1,7 @@
 package command
 
 import (
+	"math"
 	"reflect"
 	"slices"
 	"strconv"
@@ -170,7 +171,7 @@ func (sc *scanner) coord() (Coord, int, bool) {
 	}
 	if num := sc.s[numStart:sc.i]; num != "" {
 		v, err := strconv.ParseFloat(num, 64)
-		if err != nil {
+		if err != nil || !finite32(v) {
 			sc.i = start
 			return Coord{}, start, false
 		}
@@ -183,6 +184,14 @@ func (sc *scanner) coord() (Coord, int, bool) {
 		return Coord{}, start, false
 	}
 	return c, start, true
+}
+
+// finite32 reports whether v is a number a 32-bit float holds. BDS reads every command
+// number as one and has no words for NaN or infinity; Go's parser takes "NaN", "Inf" and
+// numbers past the float's range, which would put a player or a structure at a position or
+// time that is not a number.
+func finite32(v float64) bool {
+	return !math.IsNaN(v) && math.Abs(v) <= math.MaxFloat32
 }
 
 // position reads three coordinates; ^ may not mix with the others.
@@ -312,7 +321,7 @@ func (m *matcher) read(sc *scanner, p param) (reflect.Value, *parseError) {
 		return reflect.ValueOf(v), nil
 	case kindFloat:
 		v, err := strconv.ParseFloat(w, 64)
-		if err != nil {
+		if err != nil || !finite32(v) {
 			return reflect.Value{}, sc.failAt(start, keyNum, w)
 		}
 		return reflect.ValueOf(v), nil

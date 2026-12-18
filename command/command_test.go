@@ -206,3 +206,27 @@ func TestPanicRecovered(t *testing.T) {
 }
 
 func slicesEqual(a, b []string) bool { return strings.Join(a, ",") == strings.Join(b, ",") }
+
+// scaleCmd takes one plain number.
+type scaleCmd struct{ By float32 }
+
+// Run prints the number.
+func (c scaleCmd) Run(_ Source, out *Output) { out.Printf("%v", c.By) }
+
+// TestNumbersFinite checks that NaN, infinity and numbers past a 32-bit float are refused,
+// as BDS reads command numbers as such floats, so no position or time becomes one.
+func TestNumbersFinite(t *testing.T) {
+	m := testManager(t)
+	if err := m.Add("test", Spec{Name: "scale", Overloads: []Runnable{scaleCmd{}}}); err != nil {
+		t.Fatal(err)
+	}
+	huge := "1" + strings.Repeat("0", 40)
+	for _, line := range []string{"scale NaN", "scale inf", "scale -Infinity", "scale " + huge, "tp " + huge + " 0 0", "tp ~" + huge + " 0 0"} {
+		if got := first(m.Execute(&testSource{perm: Owner}, line)); got.Success {
+			t.Errorf("%q ran: %+v", line, got)
+		}
+	}
+	if got := first(m.Execute(&testSource{perm: Owner}, "scale 2.5")); !got.Success || got.Text != "2.5" {
+		t.Errorf("scale 2.5: %+v", got)
+	}
+}
