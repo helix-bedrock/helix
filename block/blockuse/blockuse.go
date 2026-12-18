@@ -320,20 +320,42 @@ func PressButton(blocks *registry.Blocks, r *world.Region, pos cube.Pos, block u
 	r.ScheduleTick(pos, next, ButtonTicks(blocks.Name(block)), 0)
 }
 
+// BreakFunc removes the block at pos with its drops, particles included, as a block that
+// lost what held it. Runs: owner of the region.
+type BreakFunc func(r *world.Region, pos cube.Pos, block uint32)
+
+// doorBreakDelay is how many ticks after losing its support or other half a door half
+// breaks, as BDS queues it.
+const doorBreakDelay = 1
+
 // Ticker adds the blocks that react later to another BlockTicker: buttons pop
 // out, doors fall apart.
 type Ticker struct {
 	world.BlockTicker
+	// blocks is the block registry the states are read from.
 	blocks *registry.Blocks
+	// brk breaks a door half that lost its hold, with its drops; nil removes it with
+	// particles only.
+	brk BreakFunc
 }
+
+// SetBreak sets what breaks a door half that lost its support or other half: as BDS, it
+// goes with its drops (the lower half's door item). Call it before the world runs.
+func (t *Ticker) SetBreak(fn BreakFunc) { t.brk = fn }
 
 // NewTicker returns a Ticker that hands everything else to next.
 func NewTicker(blocks *registry.Blocks, next world.BlockTicker) *Ticker {
 	return &Ticker{BlockTicker: next, blocks: blocks}
 }
 
-// QueuedTick pops a pressed button out.
+// QueuedTick pops a pressed button out and breaks a door half that still has no hold.
 func (t *Ticker) QueuedTick(r *world.Region, pos cube.Pos, block uint32) {
+	if IsDoor(t.blocks, block) {
+		if now, ok := r.Block(pos, 0); ok && IsDoor(t.blocks, now) && !doorStands(t.blocks, r, pos, now) {
+			t.breakDoor(r, pos, now)
+		}
+		return
+	}
 	if kindOf(t.blocks.Name(block)) != kindButton {
 		t.BlockTicker.QueuedTick(r, pos, block)
 		return
@@ -346,7 +368,8 @@ func (t *Ticker) QueuedTick(r *world.Region, pos cube.Pos, block uint32) {
 	sound(t.blocks, r, pos, packet.SoundEventButtonClickOff, now)
 }
 
-// NeighbourChanged breaks a door that lost its other half or its support.
+// NeighbourChanged queues the break of a door half that lost its other half or its
+// support, one tick on as BDS does, unless one is queued already.
 func (t *Ticker) NeighbourChanged(r *world.Region, pos, from cube.Pos, block uint32, layer uint8) {
 	if layer == 0 && IsBed(t.blocks, block) {
 		if from == BedOther(t.blocks, pos, block) && !bedWhole(t.blocks, r, pos, block) {
@@ -358,6 +381,17 @@ func (t *Ticker) NeighbourChanged(r *world.Region, pos, from cube.Pos, block uin
 	}
 	if layer != 0 || !IsDoor(t.blocks, block) || doorStands(t.blocks, r, pos, block) {
 		t.BlockTicker.NeighbourChanged(r, pos, from, block, layer)
+		return
+	}
+	if !r.HasScheduledTick(pos, block) {
+		r.ScheduleTick(pos, block, doorBreakDelay, 0)
+	}
+}
+
+// breakDoor removes a door half that lost its hold, with its drops when a BreakFunc is set.
+func (t *Ticker) breakDoor(r *world.Region, pos cube.Pos, block uint32) {
+	if t.brk != nil {
+		t.brk(r, pos, block)
 		return
 	}
 	setAndUpdate(r, pos, t.blocks.Air())

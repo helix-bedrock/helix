@@ -293,6 +293,7 @@ func (s *Server) vanillaTicker(doFireTick bool) (*circuit.Ticker, error) {
 	portals := portal.NewTicker(s.portals, s.dimensionOf, bubbles)
 	connections := connect.NewTicker(table, portals)
 	uses := blockuse.NewTicker(s.reg.Blocks, connections)
+	uses.SetBreak(s.fallBlock)
 	attachments := attach.NewTicker(attached, s.fallBlock, uses)
 	falling := fall.NewTicker(falls, s.startFalling, s.destroySnow, attachments)
 	falling.SetBreak(s.fallBlock)
