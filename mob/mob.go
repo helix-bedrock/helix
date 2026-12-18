@@ -1141,6 +1141,10 @@ func (m *Mob) physicsTick() {
 	m.body.Flags.Set(flagMoving, m.ctlMoving)
 	m.body.NoBlockCollision = !m.flags.Has(FlagCollision)
 	m.body.MovementSpeed = m.travelSpeed()
+	// A rider-steered flyer without gravity (a harnessed happy ghast) loses its up and down
+	// speed as it loses its level speed, as BDS's float travel damps all three axes alike;
+	// otherwise a climb or a drift down it was given never stopped.
+	m.body.VerticalFriction = m.flags.Has(state.FlagWASDFreeCameraControlled) && !m.flags.Has(FlagHasGravity)
 	air, steered := m.steerMove()
 	m.body.Attrs.Underwater, m.body.Attrs.Lava = &m.underwaterSpeed, &m.lavaSpeed
 	m.body.Jumping = m.jump.Jumping

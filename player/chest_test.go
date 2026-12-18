@@ -257,6 +257,8 @@ func apiWorldOf(t *testing.T, register func(*Setup), owned bool) (*Player, *worl
 	ticket := d.KeepLoaded(world.Chunks(mcdb.ChunkPos{}), true)
 	t.Cleanup(ticket.Release)
 	pc := world.EntityConfig{UniqueID: 1, RuntimeID: 1, Pos: mgl32.Vec3{4, 0, 5}}
+	// The player takes unique ID 1, so the host hands out IDs after it.
+	p.s.uniqueIDs.Store(1)
 	if owned {
 		pc.Owner = p
 	}
