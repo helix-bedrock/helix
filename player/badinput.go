@@ -51,6 +51,8 @@ func impossibleInput(pk *packet.PlayerAuthInput, last uint64) string {
 		return "move stick"
 	case !finite32(pk.Pitch) || !finite32(pk.Yaw) || !finite32(pk.HeadYaw):
 		return "rotation"
+	case !vehicleRotationReal(pk):
+		return "vehicle rotation"
 	case pk.Tick == 0 && last > 0:
 		return "tick 0"
 	}
@@ -65,4 +67,11 @@ func vecWithin(v mgl32.Vec3, limit float32) bool {
 		}
 	}
 	return true
+}
+
+// vehicleRotationReal reports whether the vehicle rotation pk carries, if any, is made of real
+// numbers: a boat or mount the player steers takes its yaw as its own.
+func vehicleRotationReal(pk *packet.PlayerAuthInput) bool {
+	rot, ok := pk.VehicleRotation.Value()
+	return !ok || finite32(rot[0]) && finite32(rot[1])
 }
