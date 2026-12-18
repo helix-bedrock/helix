@@ -201,6 +201,8 @@ type Ticker struct {
 	bambooKit *bambooKit
 	// saplingKit holds the saplings and their trees.
 	saplingKit *saplingKit
+	// mossKit holds the moss blocks.
+	mossKit *mossKit
 	// composterKit holds the composter.
 	composterKit *composterKit
 	// foliageKit holds what flowers and grass stand on.
@@ -301,6 +303,7 @@ func NewTicker(reg *registry.Registry, fall FallFunc, next world.BlockTicker) *T
 	t.plantKit = t.newPlantKit()
 	t.bambooKit = t.newBambooKit()
 	t.saplingKit = t.newSaplingKit()
+	t.mossKit = t.newMossKit()
 	t.composterKit = t.newComposterKit()
 	t.foliageKit = t.newFoliageKit()
 	t.grassBlockKit = t.newGrassBlockKit()

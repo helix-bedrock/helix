@@ -231,6 +231,9 @@ func (t *Ticker) Fertilize(r *world.Region, pos cube.Pos, creative, rapid bool) 
 	if _, ok := t.seabedKit.floors[b]; ok {
 		return t.fertilizeSeabed(r, pos)
 	}
+	if feature, ok := t.mossKit.patches[b]; ok {
+		return t.fertilizeMoss(r, pos, feature)
+	}
 	s := t.state(b)
 	switch s.kind {
 	case kindCrop:
@@ -290,6 +293,9 @@ func (t *Ticker) cropAt(i uint8, age int) uint32 {
 func (t *Ticker) Fertilizable(block uint32) bool {
 	switch k := t.grassKit; block {
 	case k.grass, k.short, k.fern:
+		return true
+	}
+	if _, ok := t.mossKit.patches[block]; ok {
 		return true
 	}
 	s := t.state(block)
