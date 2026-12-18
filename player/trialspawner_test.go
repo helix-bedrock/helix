@@ -3,6 +3,7 @@ package player
 import (
 	"testing"
 
+	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix/game/loot"
 	"github.com/helix-bedrock/world/cube"
@@ -149,6 +150,25 @@ func TestTrialLootTables(t *testing.T) {
 	} {
 		if !tables.Has(name) {
 			t.Errorf("table %s missing", name)
+		}
+	}
+}
+
+// TestTrialDropInRange checks the ominous drop range is measured from the spawner's middle
+// to the player's feet, with the range itself just out.
+func TestTrialDropInRange(t *testing.T) {
+	pos := cube.Pos{10, 64, 10}
+	for _, c := range []struct {
+		feet mgl32.Vec3
+		want bool
+	}{
+		{mgl32.Vec3{10.5, 64.5, 24.4}, true},
+		{mgl32.Vec3{10.5, 64.5, 24.5}, false}, // exactly 14 from the middle
+		{mgl32.Vec3{10, 64, 24}, true},        // 14 from the corner but nearer the middle
+		{mgl32.Vec3{10.5, 50.4, 10.5}, false},
+	} {
+		if got := trialDropInRange(c.feet, pos, 14); got != c.want {
+			t.Errorf("feet %v: in range %v, want %v", c.feet, got, c.want)
 		}
 	}
 }

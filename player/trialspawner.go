@@ -685,28 +685,31 @@ func (m *Mob) equipTrial(r *world.Region, sd *trialMob) {
 	m.sendEquipment()
 }
 
-// dropOminousItem makes an ominous item spawner over a random registered player who is
-// alive, not in creative and in range, carrying one item of the ominous drop table.
+// dropOminousItem makes an ominous item spawner over the first registered player, in the
+// order they registered, who is alive, not in creative and in range, carrying one item of
+// the ominous drop table, as BDS does.
 func (t *TrialSpawner) dropOminousItem(r *world.Region, pos cube.Pos, cfg *trialConfig) {
 	s := t.s
 	if cfg.ominousDrops == "" || s.entityLoot == nil || len(t.registered) == 0 {
 		return
 	}
 	corner := blockVec(pos)
-	limit := float32(t.requiredRange) * float32(t.requiredRange)
 	sc := s.scratch()
 	defer sc.done()
 	sc.list = r.AppendPlayers(sc.list)
 	var target *Player
-	seen := 0
-	for _, e := range sc.list {
-		p, ok := e.Owner().(*Player)
-		if !ok || p.entity == nil || p.dead() || p.creative() || !t.isRegistered(e.UniqueID()) || e.Position().Sub(corner).LenSqr() > limit {
-			continue
+	for _, id := range t.registered {
+		for _, e := range sc.list {
+			if e.UniqueID() != id {
+				continue
+			}
+			if p, ok := e.Owner().(*Player); ok && p.entity != nil && !p.dead() && !p.creative() && trialDropInRange(p.Position(), pos, t.requiredRange) {
+				target = p
+			}
+			break
 		}
-		// Reservoir pick: each fitting player has the same chance.
-		if seen++; rand.IntN(seen) == 0 { //nolint:gosec // gameplay randomness
-			target = p
+		if target != nil {
+			break
 		}
 	}
 	if target == nil {
@@ -731,6 +734,13 @@ func (t *TrialSpawner) dropOminousItem(r *world.Region, pos cube.Pos, cfg *trial
 	}
 	s.spawnOminousItemSpawner(r, at, item)
 	levelEvent(r, pos, corner, packet.LevelEventParticlesTrialSpawnerSpawning, 1)
+}
+
+// trialDropInRange reports a player with its feet at feet close enough to the spawner at
+// pos for an ominous item drop: nearer the middle of the block than rng, as BDS measures it.
+func trialDropInRange(feet mgl32.Vec3, pos cube.Pos, rng int32) bool {
+	d := feet.Sub(blockVec(pos).Add(mgl32.Vec3{0.5, 0.5, 0.5}))
+	return d.LenSqr() < float32(rng*rng)
 }
 
 // ominousSpot is where an ominous item spawner goes over a player at feet: 2 to 5 blocks up,
