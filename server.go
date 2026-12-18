@@ -398,6 +398,9 @@ func (s *Server) Run(ctx context.Context) (err error) {
 		return err
 	}
 	s.updateStatus()
+	// Every listener is open: players can join. BDS logs the same line here, and tools
+	// that run Helix (the manager) wait for it.
+	s.log.Info("Server started")
 
 	// Players are told first: closing the listener closes the transports, and with them the
 	// sockets the players' connections run over, so a disconnect sent after it never arrives.
