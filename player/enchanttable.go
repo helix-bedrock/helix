@@ -252,6 +252,16 @@ func (p *Player) useEnchantingTable(r *world.Region, u *BlockUse) bool {
 	return true
 }
 
+// typedSlots reports whether the open window is a furnace, blast furnace, smoker or brewing
+// stand: a block whose slots each take only some items, named by their own container IDs.
+func (w *windowState) typedSlots() bool {
+	switch w.kind {
+	case ContainerFurnace, ContainerBlastFurnace, ContainerSmoker, ContainerBrewingStand:
+		return true
+	}
+	return false
+}
+
 // holds reports whether the open window has a container's slot.
 func (w *windowState) holds(container, slot byte) bool {
 	switch container {

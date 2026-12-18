@@ -559,3 +559,22 @@ func TestRecipeAPI(t *testing.T) {
 		t.Errorf("%d recipes left after clear", n)
 	}
 }
+
+// TestLevelEntitySlotsOnlyForTheirScreens checks a furnace or brewing stand's slots cannot
+// be reached under the generic block container IDs, which would skip their item rules.
+func TestLevelEntitySlotsOnlyForTheirScreens(t *testing.T) {
+	p := testPlayer(t)
+	p.requests.work.open = make([]ItemStack, 5)
+	for _, kind := range []ContainerKind{ContainerFurnace, ContainerBlastFurnace, ContainerSmoker, ContainerBrewingStand} {
+		p.window.open, p.window.kind = true, kind
+		for _, id := range []byte{containerLevelEntity, protocol.ContainerCrafterLevelEntity, protocol.ContainerShulkerBox} {
+			if _, ok := p.slot(&p.requests.work, id, 2); ok {
+				t.Errorf("window %d: container %d slot 2 resolved", kind, id)
+			}
+		}
+	}
+	p.window.kind = ContainerChest
+	if _, ok := p.slot(&p.requests.work, containerLevelEntity, 2); !ok {
+		t.Error("chest slot 2 refused")
+	}
+}

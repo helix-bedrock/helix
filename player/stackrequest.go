@@ -434,6 +434,11 @@ func (p *Player) slot(inv *playerItems, container, slot byte) (slotRef, bool) {
 		}
 		r.stack = &inv.open[k]
 	case containerLevelEntity, protocol.ContainerCrafterLevelEntity, protocol.ContainerShulkerBox:
+		if p.window.typedSlots() {
+			// A furnace's or brewing stand's slots are named only by their own container IDs,
+			// whose item rules (no item into a result, fuel only as fuel) mayPlace applies.
+			return r, false
+		}
 		if k, ok := p.horseSlot(container, slot); ok {
 			if k >= len(inv.open) {
 				return r, false
