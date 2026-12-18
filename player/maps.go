@@ -622,13 +622,16 @@ func handleMapInfoRequest(p *Player, pk *packet.MapInfoRequest) {
 }
 
 // handleMapCreateLockedCopy is a client locking a map at a cartography table under an ID of its
-// own: the player must carry the map; the copy is locked.
+// own: the player must carry the map, and is sent the locked copy to show. Helix's own rule,
+// beyond BDS: the copy is not kept. The craft makes the map the item gets under an ID of the
+// server's, so a kept copy was never used, and a client sending new IDs over and over filled
+// the world with maps.
 func handleMapCreateLockedCopy(p *Player, pk *packet.MapCreateLockedCopy) {
 	if !p.carriesMap(pk.OriginalMapID) || p.s.mapByID(pk.NewMapID) != nil {
 		return
 	}
-	if d := p.s.lockedCopy(pk.OriginalMapID, pk.NewMapID); d != nil {
-		p.sendFullMap(d)
+	if orig := p.s.mapByID(pk.OriginalMapID); orig != nil {
+		p.sendFullMap(lockedClone(orig, pk.NewMapID))
 	}
 }
 
@@ -652,15 +655,20 @@ func (s *Host) lockedCopy(from, to int64) *mapData {
 	if orig == nil || s.mapByID(to) != nil {
 		return nil
 	}
+	d := lockedClone(orig, to)
+	s.addMap(d)
+	return d
+}
+
+// lockedClone is a locked copy of orig under the ID to, not yet among the world's maps.
+func lockedClone(orig *mapData, to int64) *mapData {
 	orig.mu.Lock()
-	d := &mapData{
+	defer orig.mu.Unlock()
+	return &mapData{
 		id: to, parent: orig.parent, dim: orig.dim, x: orig.x, z: orig.z, scale: orig.scale,
 		unlimited: orig.unlimited, explored: orig.explored, pixels: orig.pixels, locked: true,
 		tracked: map[int64]*mapTracked{}, dirty: true,
 	}
-	orig.mu.Unlock()
-	s.addMap(d)
-	return d
 }
 
 // mapSample is one block a pixel is drawn from: its colour, the block's height and how deep
