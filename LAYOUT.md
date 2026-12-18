@@ -483,6 +483,11 @@ Folders:
   StartGame, registry packets, full PlayerList), shows players to each
   other with AddPlayer and MovePlayer, and saves Pos, Rotation,
   DimensionId and UniqueID back into the player's BDS data on leave.
+  Entity unique IDs come from one counter as BDS's level hands them out
+  (`Host.newUniqueID`): level.dat's worldStartCount in the high 32 bits (-1
+  for a new world, one less saved each start, `world.go`), a count of every
+  new entity in the low ones; a player without saved data gets one after
+  its data loads, saved entities keep theirs.
   `abilities.go`: BDS's layered abilities (base and spectator layers),
   permission levels and the per-game-mode rules, read from and saved in
   the player's BDS data; `attributes.go`: BDS's 17 player attributes in

@@ -540,7 +540,7 @@ func (pl *structurePlacement) placeEntities(r *world.Region) {
 		e, yaw := pl.turn.entity(pl.t.Size, mgl32.Vec3{pos[0], pos[1], pos[2]}.Sub(origin), yaw)
 		p := at.Add(e)
 		data := maps.Clone(saved)
-		id := itemUniqueIDBase | rand.Int64N(itemUniqueIDBase) //nolint:gosec // an entity ID, not a secret
+		id := pl.s.newUniqueID()
 		data[nbtkey.UniqueID] = id
 		data[nbtkey.Pos] = []float32{p[0], p[1], p[2]}
 		data[nbtkey.Rotation] = []float32{yaw, pitch}

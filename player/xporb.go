@@ -151,7 +151,7 @@ func (s *Host) spawnOrbOrMerge(r *world.Region, pos mgl32.Vec3, value int32) {
 	}
 	o := &XPOrb{s: s, value: value, health: itemHealth}
 	o.body.s = s
-	o.entity = r.Dimension().AddEntity(o.config(itemUniqueIDBase|rand.Int64N(itemUniqueIDBase), s.runtimeIDs.Add(1), pos, world.Rotation{})) //nolint:gosec // an entity ID, not a secret
+	o.entity = r.Dimension().AddEntity(o.config(s.newUniqueID(), s.runtimeIDs.Add(1), pos, world.Rotation{}))
 }
 
 // orbsNear returns the orbs in the block-sized space from pos, but not skip.

@@ -3,7 +3,6 @@ package player
 import (
 	"maps"
 	"math"
-	"math/rand/v2"
 	"slices"
 
 	"github.com/go-gl/mathgl/mgl32"
@@ -161,7 +160,7 @@ func (s *Host) SpawnBoat(d *world.Dimension, wood int32, chest bool, feet mgl32.
 	b := s.newBoat(wood, chest)
 	pos := feet.Add(mgl32.Vec3{0, boatHeightOffset, 0})
 	// Set before the entity goes live: its region may tick it before Add returns.
-	b.entity = d.NewEntity(b.config(itemUniqueIDBase|rand.Int64N(itemUniqueIDBase), s.runtimeIDs.Add(1), pos, world.Rotation{Yaw: yaw, HeadYaw: yaw})) //nolint:gosec // an entity ID, not a secret
+	b.entity = d.NewEntity(b.config(s.newUniqueID(), s.runtimeIDs.Add(1), pos, world.Rotation{Yaw: yaw, HeadYaw: yaw}))
 	d.Add(b.entity)
 	return b
 }

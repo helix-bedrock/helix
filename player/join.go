@@ -43,6 +43,10 @@ func (p *Player) spawnPoint() (spawn mgl32.Vec3, worldSpawn protocol.BlockPos, r
 	if pos, r, ok := p.load(); ok {
 		spawn, rot = pos, r
 	}
+	// As BDS, a player gets a new unique ID only after its saved data, which keeps its own.
+	if p.uniqueID == 0 {
+		p.uniqueID = p.s.newUniqueID()
+	}
 	p.joinPermission()
 	p.abilities.SetGameMode(p.gameMode, p.s.level.GameMode)
 	return spawn, worldSpawn, rot

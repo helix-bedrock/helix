@@ -683,7 +683,7 @@ func (s *Host) newProjectile(spec ProjectileSpec, pos, dir mgl32.Vec3, speed flo
 func (t *Projectile) add(d *world.Dimension) {
 	t.rot = flightRotation(t.vel)
 	// Set before the entity goes live: its region may tick it before Add returns.
-	t.entity = d.NewEntity(t.config(itemUniqueIDBase|rand.Int64N(itemUniqueIDBase), t.s.runtimeIDs.Add(1), t.start, t.rot)) //nolint:gosec // an ID, not a secret
+	t.entity = d.NewEntity(t.config(t.s.newUniqueID(), t.s.runtimeIDs.Add(1), t.start, t.rot))
 	d.Add(t.entity)
 }
 

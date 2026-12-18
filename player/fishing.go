@@ -232,7 +232,7 @@ func (s *Host) castHook(r *world.Region, p *Player) *FishingHook {
 	}
 	h := &FishingHook{s: s, owner: p, vel: dir.Mul(hookCastPower), gravity: true, waiting: true, table: s.hookTable(r, start)}
 	h.rot = flightRotation(h.vel)
-	h.entity = r.Dimension().AddEntity(h.config(itemUniqueIDBase|rand.Int64N(itemUniqueIDBase), s.runtimeIDs.Add(1), start, h.rot)) //nolint:gosec // an ID, not a secret
+	h.entity = r.Dimension().AddEntity(h.config(s.newUniqueID(), s.runtimeIDs.Add(1), start, h.rot))
 	return h
 }
 

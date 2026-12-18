@@ -186,7 +186,7 @@ func (s *Host) releaseGolem(r *world.Region, pos cube.Pos, block uint32) bool {
 		data := maps.Clone(g.actor)
 		data[nbtkey.Pos] = []any{at[0], at[1], at[2]}
 		data[nbtkey.Rotation] = []any{yaw, float32(0)}
-		id := itemUniqueIDBase | rand.Int64N(itemUniqueIDBase) //nolint:gosec // an entity ID, not a secret
+		id := s.newUniqueID()
 		o, _, _, _ = s.restoreMob(chunk.Entity{ID: id, Data: data}, entityname.CopperGolem)
 	}
 	if o == nil {

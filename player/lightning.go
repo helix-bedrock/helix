@@ -57,7 +57,7 @@ func (b *LightningBolt) Entity() *world.Entity { return b.entity }
 func (s *Host) Strike(r *world.Region, pos mgl32.Vec3) *LightningBolt {
 	b := &LightningBolt{s: s, life: boltLife, flashes: int32(rand.IntN(boltFlashes)) + 1} //nolint:gosec // weather, not a secret
 	b.entity = r.Dimension().AddEntity(world.EntityConfig{
-		UniqueID: itemUniqueIDBase | rand.Int64N(itemUniqueIDBase), RuntimeID: s.runtimeIDs.Add(1), Pos: pos, //nolint:gosec // an entity ID, not a secret
+		UniqueID: s.newUniqueID(), RuntimeID: s.runtimeIDs.Add(1), Pos: pos,
 		Owner: b, Spawn: b.spawnPackets, Move: b.movePacket, Input: b.tick,
 	})
 	return b

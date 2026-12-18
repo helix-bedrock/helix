@@ -308,7 +308,7 @@ func (s *Host) SpawnPainting(r *world.Region, wall cube.Pos, dir int32, m Motive
 	p := &Painting{s: s, motive: m, dir: dir & 3}
 	pos := paintingPos(wall, p.dir, m)
 	yaw := paintingYaw(p.dir)
-	p.entity = r.Dimension().AddEntity(p.config(itemUniqueIDBase|rand.Int64N(itemUniqueIDBase), s.runtimeIDs.Add(1), pos, world.Rotation{Yaw: yaw, HeadYaw: yaw})) //nolint:gosec // an entity ID, not a secret
+	p.entity = r.Dimension().AddEntity(p.config(s.newUniqueID(), s.runtimeIDs.Add(1), pos, world.Rotation{Yaw: yaw, HeadYaw: yaw}))
 	return p
 }
 

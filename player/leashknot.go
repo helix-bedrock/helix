@@ -200,7 +200,7 @@ func (p *Player) tieToFence(r *world.Region, u *BlockUse) bool {
 		if k == nil {
 			k = &LeashKnot{s: p.s}
 			pos := mgl32.Vec3{float32(u.Pos[0]) + 0.5, float32(u.Pos[1]) + leashKnotY, float32(u.Pos[2]) + 0.5}
-			uid := itemUniqueIDBase | rand.Int64N(itemUniqueIDBase) //nolint:gosec // an entity ID, not a secret
+			uid := p.s.newUniqueID()
 			k.entity = r.Dimension().AddEntity(k.config(uid, p.s.runtimeIDs.Add(1), pos))
 		}
 		o.m.LeashToHolder(behavior.ID(k.entity.UniqueID()))

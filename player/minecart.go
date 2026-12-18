@@ -241,7 +241,7 @@ func (s *Host) SpawnMinecart(d *world.Dimension, id string, pos mgl32.Vec3) *Min
 		return nil
 	}
 	// Set before the entity goes live: its region may tick it before Add returns.
-	m.entity = d.NewEntity(m.config(itemUniqueIDBase|rand.Int64N(itemUniqueIDBase), s.runtimeIDs.Add(1), pos, world.Rotation{})) //nolint:gosec // an entity ID, not a secret
+	m.entity = d.NewEntity(m.config(s.newUniqueID(), s.runtimeIDs.Add(1), pos, world.Rotation{}))
 	d.Add(m.entity)
 	return m
 }

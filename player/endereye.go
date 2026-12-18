@@ -95,7 +95,7 @@ func (p *Player) throwEnderEye(held ItemStack) bool {
 	y.signalTo(at, mgl32.Vec3{float32(target[0]), float32(target[1]), float32(target[2])})
 	// The throw sound snowballs and pearls make, heard on BDS (not found).
 	playSound(r, p.eyeBlock(), soundEvent{name: packet.SoundEventThrow, pos: p.AttachPos(AttachDrop), extra: -1, entity: entityname.Player}, nil)
-	y.entity = r.Dimension().AddEntity(y.config(itemUniqueIDBase|rand.Int64N(itemUniqueIDBase), p.s.runtimeIDs.Add(1), at)) //nolint:gosec // an entity ID, not a secret
+	y.entity = r.Dimension().AddEntity(y.config(p.s.newUniqueID(), p.s.runtimeIDs.Add(1), at))
 	if !p.creative() {
 		p.useHeld()
 	}

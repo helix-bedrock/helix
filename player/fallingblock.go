@@ -3,7 +3,6 @@ package player
 import (
 	"maps"
 	"math"
-	"math/rand/v2"
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix-data/blockname"
@@ -146,7 +145,7 @@ func (s *Host) DestroySnow(r *world.Region, pos cube.Pos, block uint32) {
 func (s *Host) SpawnFallingBlock(d *world.Dimension, pos mgl32.Vec3, block uint32) *FallingBlock {
 	f := &FallingBlock{s: s, block: block}
 	// Set before the entity goes live: its region may tick it before Add returns.
-	f.entity = d.NewEntity(f.config(itemUniqueIDBase|rand.Int64N(itemUniqueIDBase), s.runtimeIDs.Add(1), pos, world.Rotation{})) //nolint:gosec // an entity ID, not a secret
+	f.entity = d.NewEntity(f.config(s.newUniqueID(), s.runtimeIDs.Add(1), pos, world.Rotation{}))
 	d.Add(f.entity)
 	return f
 }

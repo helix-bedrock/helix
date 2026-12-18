@@ -3,7 +3,6 @@ package player
 import (
 	"maps"
 	"math"
-	"math/rand/v2"
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/effect"
@@ -156,7 +155,7 @@ func (s *Host) SpawnCloud(d *world.Dimension, pos mgl32.Vec3, potion int16, spec
 		c.perTick = -c.radiusOnUse / float32(c.duration)
 	}
 	// Set before the entity goes live: its region may tick it before Add returns.
-	c.entity = d.NewEntity(c.config(itemUniqueIDBase|rand.Int64N(itemUniqueIDBase), s.runtimeIDs.Add(1), pos)) //nolint:gosec // an ID, not a secret
+	c.entity = d.NewEntity(c.config(s.newUniqueID(), s.runtimeIDs.Add(1), pos))
 	d.Add(c.entity)
 	return c
 }

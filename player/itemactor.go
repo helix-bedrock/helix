@@ -3,7 +3,6 @@ package player
 import (
 	"maps"
 	"math"
-	"math/rand/v2"
 
 	"github.com/helix-bedrock/helix/server/plugin"
 
@@ -59,9 +58,6 @@ const (
 	itemIdentifier = "minecraft:item"
 	itemHealth     = 5
 
-	// itemUniqueIDBase keeps items' unique IDs apart from players', which
-	// come from saved data or small runtime IDs.
-	itemUniqueIDBase = int64(1) << 48
 	// liquidFalling is the bit of liquid_depth that marks a falling liquid.
 	liquidFalling = 8
 )
@@ -148,7 +144,7 @@ func (s *Host) newItem(stack ItemStack, vel mgl32.Vec3, pickupDelay, throwTime i
 func (i *ItemActor) addTo(d *world.Dimension, pos mgl32.Vec3, rot world.Rotation) {
 	// Random, since items saved by an earlier run keep their IDs.
 	// Set before the entity goes live: its region may tick it before Add returns.
-	i.entity = d.NewEntity(i.config(itemUniqueIDBase|rand.Int64N(itemUniqueIDBase), i.s.runtimeIDs.Add(1), pos, rot)) //nolint:gosec // an entity ID, not a secret
+	i.entity = d.NewEntity(i.config(i.s.newUniqueID(), i.s.runtimeIDs.Add(1), pos, rot))
 	d.Add(i.entity)
 }
 

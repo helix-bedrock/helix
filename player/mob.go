@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"maps"
 	"math"
-	"math/rand/v2"
 	"reflect"
 	"sync"
 
@@ -205,7 +204,7 @@ func (s *Host) SpawnMobEvent(d *world.Dimension, typ string, pos mgl32.Vec3, yaw
 // newMob makes a mob that is not in the world yet: its definition runs once add puts it
 // there. initEvent is the event to start with when method is definition.InitEvent.
 func (s *Host) newMob(typ string, pos mgl32.Vec3, yaw float32, method definition.InitMethod, initEvent string) (*Mob, bool) {
-	uid := itemUniqueIDBase | rand.Int64N(itemUniqueIDBase) //nolint:gosec // an entity ID, not a secret
+	uid := s.newUniqueID()
 	return s.newMobID(uid, typ, pos, yaw, method, initEvent)
 }
 

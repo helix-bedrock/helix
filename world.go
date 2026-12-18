@@ -82,6 +82,8 @@ func (s *Server) openWorld() error {
 	ldat.Generator = gt.Level
 	s.useStores(db)
 	s.level = levelOf(ldat)
+	// As BDS: this run's entity IDs take the count read, and the next run takes one less.
+	ldat.WorldStartCount--
 	if !s.conf.MobSpawning {
 		noMobSpawning(&s.level)
 	}
@@ -108,6 +110,8 @@ func (s *Server) openWorld() error {
 // first weather times.
 func (s *Server) newLevel(ldat *leveldat.Data) {
 	ldat.LevelName = s.conf.LevelName
+	// What BDS reads for a world it has never started.
+	ldat.WorldStartCount = -1
 	ldat.RandomSeed = randomSeed()
 	if s.conf.Seed != nil {
 		ldat.RandomSeed = *s.conf.Seed
@@ -143,6 +147,7 @@ func levelOf(ldat *leveldat.Data) player.Level {
 	return player.Level{
 		Name:                      ldat.LevelName,
 		Seed:                      ldat.RandomSeed,
+		StartCount:                ldat.WorldStartCount,
 		GameMode:                  ldat.GameType,
 		Difficulty:                ldat.Difficulty,
 		Spawn:                     [3]int32{ldat.SpawnX, ldat.SpawnY, ldat.SpawnZ},

@@ -96,7 +96,7 @@ func (s *Host) SpawnTNT(d *world.Dimension, feet mgl32.Vec3, fuse int32, owner *
 	}
 	pos := mgl32.Vec3{feet[0], feet[1] + tntHalfSize, feet[2]}
 	// Set before the entity goes live: its region may tick it before Add returns.
-	t.entity = d.NewEntity(t.config(itemUniqueIDBase|rand.Int64N(itemUniqueIDBase), s.runtimeIDs.Add(1), pos, world.Rotation{})) //nolint:gosec // an entity ID, not a secret
+	t.entity = d.NewEntity(t.config(s.newUniqueID(), s.runtimeIDs.Add(1), pos, world.Rotation{}))
 	d.Add(t.entity)
 	return t
 }

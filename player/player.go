@@ -329,7 +329,6 @@ func (s *Host) newPlayer(c *network.Conn, id uuid.UUID) *Player {
 	}
 	skin := c.Skin()
 	p.skin.Store(&skin)
-	p.uniqueID = int64(p.runtimeID) //nolint:gosec // runtime IDs are small
 	return p
 }
 
