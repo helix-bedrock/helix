@@ -36,6 +36,8 @@ github.com/helix-bedrock/world v0.0.0-20261218030045-e1aa3351c2b6 h1:3YTbsRj1WP5
 github.com/helix-bedrock/world v0.0.0-20261218030045-e1aa3351c2b6/go.mod h1:wMzrj6t7pyu3FxD36EZ3uNZETOS6Xs3vVuTbMSsdZns=
 github.com/helix-bedrock/world v0.0.0-20261219025039-de086bc4f462 h1:Hhi5U40mvoK2P+gYzC3X8fpJ8LGqTBNUhPPcDgQ3HLY=
 github.com/helix-bedrock/world v0.0.0-20261219025039-de086bc4f462/go.mod h1:wMzrj6t7pyu3FxD36EZ3uNZETOS6Xs3vVuTbMSsdZns=
+github.com/helix-bedrock/world v0.0.0-20261219050617-f7e2a6e22444 h1:GPkXtZWW2Ttsv5+w/50lawLGCqSfI+JSkBuSZu5DgH4=
+github.com/helix-bedrock/world v0.0.0-20261219050617-f7e2a6e22444/go.mod h1:wMzrj6t7pyu3FxD36EZ3uNZETOS6Xs3vVuTbMSsdZns=
 github.com/helix-bedrock/worldgen v0.0.0-20261218072522-ff72ed0d7b9c h1:0H88GHtfz0fjEnxX5QswunjBhhv+o4I6sfVyutCBbCg=
 github.com/helix-bedrock/worldgen v0.0.0-20261218072522-ff72ed0d7b9c/go.mod h1:4SoAOux131E9jc0dfQVNnq4s4G+fRdjDlCkV4taOMtQ=
 github.com/helix-bedrock/worldgen v0.0.0-20261219024507-cae4a468cb2c h1:YKXkEaE6jxJxPaXSX6BpTXmoj07AA2OYD1KInDV4l14=
