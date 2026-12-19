@@ -473,7 +473,8 @@ func (c sbPlayersList) Run(src command.Source, out *command.Output) {
 		out.Fail(keyNoBoard)
 		return
 	}
-	if !c.Holders.Set {
+	if !c.Holders.Set || c.Holders.Value.Wildcard {
+		// "*" lists the names on one line, as no name does in BDS.
 		ids := b.Identities()
 		if len(ids) == 0 {
 			out.Fail(keyListEmpty)
