@@ -210,6 +210,9 @@ type Host struct {
 	board *scoreboard.Board
 	// boards are the scoreboards watched for the players who see them.
 	boards boardViews
+	// belowName is the objective the world scoreboard's belowname slot shows, nil for
+	// none; kept from the board's changes, which come in order (scoreboard.go).
+	belowName atomic.Pointer[scoreboard.Objective]
 	// clock is the world's time. Set before any player joins.
 	clock *daytime.Clock
 	// weather is the world's weather and chunkWeather what says where it rains; nil for none.

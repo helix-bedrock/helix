@@ -12,6 +12,7 @@ import (
 	"cmp"
 	"errors"
 	"slices"
+	"strings"
 	"sync"
 )
 
@@ -52,6 +53,11 @@ func EntityKey(uniqueID int64) Key { return Key{Type: Entity, UniqueID: uniqueID
 // FakeKey is the key of a fake player with a name.
 func FakeKey(name string) Key { return Key{Type: FakePlayer, Name: name} }
 
+// Hidden reports whether the identity is left out of the sidebar and list slots: a fake
+// player whose name starts with "#", as BDS decides when the name is first used. Commands
+// and selectors still see it.
+func (k Key) Hidden() bool { return k.Type == FakePlayer && strings.HasPrefix(k.Name, "#") }
+
 // Identity is something that holds scores, with its number.
 type Identity struct {
 	// ID is its number.
@@ -76,8 +82,46 @@ const (
 	BelowName Slot = "belowname"
 )
 
-// Slots are the display slots, in the order BDS keeps them.
+// Slots are the display slots, in the order BDS keeps them. A world may also hold slots
+// of other names, which are kept and saved but show nothing.
 var Slots = [...]Slot{List, Sidebar, BelowName}
+
+// Shows reports whether the slot shows the scores of an identity, as BDS filters what it
+// sends for a slot: the sidebar shows all but hidden fake players, the list players and
+// fake players that are not hidden, belowname players only. A slot with an empty name
+// shows everyone and any other name no one.
+func (s Slot) Shows(k Key) bool {
+	switch s {
+	case Sidebar:
+		return !k.Hidden()
+	case List:
+		return k.Type == Player || k.Type == FakePlayer && !k.Hidden()
+	case BelowName:
+		return k.Type == Player
+	case "":
+		return true
+	}
+	return false
+}
+
+// slotsLocked are the slots in use in BDS's order: the built-in ones, then any other
+// slot a world file held, by name. Runs under mu.
+func (b *Board) slotsLocked() []Slot {
+	out := make([]Slot, 0, len(b.display))
+	for _, s := range Slots {
+		if _, ok := b.display[s]; ok {
+			out = append(out, s)
+		}
+	}
+	var extra []Slot
+	for s := range b.display {
+		if !slices.Contains(Slots[:], s) {
+			extra = append(extra, s)
+		}
+	}
+	slices.Sort(extra)
+	return append(out, extra...)
+}
 
 // SortOrder is how a display slot orders its scores.
 type SortOrder uint8
@@ -204,8 +248,8 @@ func (b *Board) RemoveObjective(name string) error {
 	for _, id := range ids {
 		b.resetLocked(o, id)
 	}
-	for _, s := range Slots {
-		if b.display[s].Objective == name {
+	for s, d := range b.display {
+		if d.Objective == name {
 			delete(b.display, s)
 		}
 	}
@@ -239,7 +283,8 @@ func (b *Board) Objectives() []Objective {
 }
 
 // SetDisplay shows an objective in a slot with a sort order, instead of what it showed.
-// Showing what the slot already shows, in the same order, changes nothing, as in BDS.
+// Showing what the slot already shows, in the same order, changes nothing, as in BDS;
+// anything else first clears the slot, even for the same objective in another order.
 func (b *Board) SetDisplay(slot Slot, name string, order SortOrder) error {
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -251,8 +296,7 @@ func (b *Board) SetDisplay(slot Slot, name string, order SortOrder) error {
 	if had && old == (Display{Objective: name, Order: order}) {
 		return nil
 	}
-	if had && old.Objective != name {
-		b.display[slot] = Display{}
+	if had {
 		delete(b.display, slot)
 		b.changed(Change{Kind: DisplayCleared, Slot: slot, Objective: b.byName[old.Objective].Objective})
 	}

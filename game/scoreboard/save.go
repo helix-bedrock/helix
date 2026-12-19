@@ -106,16 +106,13 @@ func Load(value []byte) (*Board, error) {
 	for _, d := range compounds(m[tagDisplayObjectives]) {
 		slot, _ := d[tagName].(string)
 		name, _ := d[tagObjectiveName].(string)
-		if !validSlot(Slot(slot)) || b.byName[name] == nil {
+		if b.byName[name] == nil {
 			continue
 		}
 		b.display[Slot(slot)] = Display{Objective: name, Order: SortOrder(num(d[tagSortOrder]))} //nolint:gosec // 0 or 1
 	}
 	return b, nil
 }
-
-// validSlot reports whether a slot name is one of the display slots.
-func validSlot(s Slot) bool { return s == Sidebar || s == List || s == BelowName }
 
 // Save is the board as the "scoreboard" level key's value, in BDS's layout. It clears the
 // unsaved mark; Dirty says whether there is anything new to save.
@@ -154,7 +151,7 @@ func (b *Board) encodeLocked() map[string]any {
 		})
 	}
 	displays := make([]any, 0, len(b.display))
-	for _, s := range Slots {
+	for _, s := range b.slotsLocked() {
 		if d, ok := b.display[s]; ok {
 			displays = append(displays, map[string]any{tagName: string(s), tagObjectiveName: d.Objective, tagSortOrder: uint8(d.Order)})
 		}

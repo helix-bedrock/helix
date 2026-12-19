@@ -288,9 +288,12 @@ type Player struct {
 	// board is the scoreboard a plugin showed the player instead of the world's; nil for
 	// the world's (SetScoreboard).
 	board atomic.Pointer[scoreboard.Board]
-	// nameTag and scoreTag are what a plugin shows over and under the player's head; an empty
-	// nameTag shows its name.
+	// nameTag and scoreTag are what a plugin, or the belowname slot, shows over and under
+	// the player's head; an empty nameTag shows its name.
 	nameTag, scoreTag string
+	// belowNameTag says scoreTag is the world scoreboard's belowname line, not a plugin's,
+	// so the scoreboard clears it when the slot stops showing the score.
+	belowNameTag bool
 	// noPickup stops the player picking up items (SetCanPickUp).
 	noPickup bool
 	// lastEmote is the world tick of the last emote shown to the others, if emoted.

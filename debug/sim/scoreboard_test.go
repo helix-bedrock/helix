@@ -229,3 +229,61 @@ func TestScoreboardPlugin(t *testing.T) {
 		t.Error("beta lost its board")
 	}
 }
+
+// The belowname slot writes "<score> <display name>" under the player's name tag and
+// clears it as BDS does; the sidebar and list leave out fake players named "#...", and
+// the list leaves out entities.
+func TestScoreboardBelowNameAndHidden(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	w, err := Start(ctx, Config{}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := w.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
+	var lat latencies
+	alpha, err := newBot(ctx, w.memory, "alpha", 1, &lat, packet.IDSetActorData, packet.IDSetScore)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = alpha.Close() }()
+	run := func(p *player.Player, line string) *command.Output {
+		t.Helper()
+		out := p.ExecuteCommand(line)
+		if out.Failed() {
+			t.Errorf("%s: %+v", line, out.Messages())
+		}
+		return out
+	}
+	score := func() any { v, _ := actorData(alpha, alpha.RuntimeID, protocol.EntityDataKeyScore); return v }
+	onPlayer(ctx, t, w, alpha, func(p *player.Player) {
+		p.SetPermission(player.PermissionOperator)
+		run(p, "scoreboard objectives add k dummy Kills")
+		run(p, "scoreboard players set alpha k 5")
+		run(p, "scoreboard players set #hidden k 1")
+		run(p, "scoreboard players set shown k 2")
+		run(p, "scoreboard objectives setdisplay belowname k")
+	})
+	eventually(t, "the belowname line", func() bool { return score() == "5 Kills" })
+	onPlayer(ctx, t, w, alpha, func(p *player.Player) { run(p, "scoreboard players add @s k 1") })
+	eventually(t, "the changed line", func() bool { return score() == "6 Kills" })
+	onPlayer(ctx, t, w, alpha, func(p *player.Player) {
+		if out := run(p, "scoreboard players list *"); len(out.Messages()) != 1 || out.Successes() != 1 {
+			t.Errorf("list * %+v", out.Messages())
+		}
+		run(p, "scoreboard players reset @s k")
+	})
+	eventually(t, "the line cleared", func() bool { return score() == "" })
+
+	before := len(alpha.Received(packet.IDSetScore))
+	onPlayer(ctx, t, w, alpha, func(p *player.Player) { run(p, "scoreboard objectives setdisplay sidebar k") })
+	eventually(t, "the sidebar scores", func() bool { return len(alpha.Received(packet.IDSetScore)) > before })
+	got := alpha.Received(packet.IDSetScore)[before].(*packet.SetScore)
+	if len(got.Entries) != 1 || got.Entries[0].DisplayName != "shown" {
+		t.Errorf("sidebar entries %+v, want only the fake player not named #...", got.Entries)
+	}
+}

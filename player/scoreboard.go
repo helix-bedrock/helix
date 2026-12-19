@@ -1,6 +1,7 @@
 package player
 
 import (
+	"strconv"
 	"sync"
 
 	"github.com/helix-bedrock/helix/game/scoreboard"
@@ -21,6 +22,11 @@ func (h *Host) setUpScoreboard(b *scoreboard.Board, dims ...*world.Dimension) {
 		b = scoreboard.New()
 	}
 	h.board = b
+	if d, ok := b.Display(scoreboard.BelowName); ok {
+		if o, ok := b.Objective(d.Objective); ok {
+			h.belowName.Store(&o)
+		}
+	}
 	h.boards.watched = map[*scoreboard.Board]*boardWatch{}
 	h.boards.watched[b] = &boardWatch{stop: b.Watch(func(c scoreboard.Change) { h.scoreboardChanged(b, c) })}
 	for _, d := range dims {
@@ -91,6 +97,9 @@ func (h *Host) unseeBoard(b *scoreboard.Board) {
 // scoreboardChanged sends a change of board b to every player who sees b and was sent
 // its state. Runs: under b's lock, wherever the change was made.
 func (h *Host) scoreboardChanged(b *scoreboard.Board, c scoreboard.Change) {
+	if b == h.board {
+		h.belowNameChanged(c)
+	}
 	pks := scoreboardPackets(c)
 	if len(pks) == 0 {
 		return
@@ -147,11 +156,14 @@ func (p *Player) SetScoreboard(b *scoreboard.Board) {
 func scoreboardPackets(c scoreboard.Change) []packet.Packet {
 	switch c.Kind {
 	case scoreboard.DisplaySet:
-		if c.Slot == scoreboard.BelowName {
-			// BDS sends belowname's scores only on join and as they change.
-			return displayPackets(c.Slot, c.Order, c.Objective, nil)
+		pks := displayPackets(c.Slot, c.Order, c.Objective, nil)
+		if c.Slot == scoreboard.BelowName || len(c.Scores) == 0 {
+			// BDS sends belowname's scores only on join and as they change (the name tags
+			// carry them), and no SetScore for an objective without scores.
+			return pks
 		}
-		return displayPackets(c.Slot, c.Order, c.Objective, c.Scores)
+		// Sent even when the slot shows none of the scores, as BDS does.
+		return append(pks, &packet.SetScore{Entries: scoreEntries(shownScores(c.Slot, c.Scores))})
 	case scoreboard.IdentityClaimed:
 		if c.Displayed {
 			return []packet.Packet{&packet.SetScoreboardIdentity{
@@ -179,15 +191,27 @@ func scoreboardPackets(c scoreboard.Change) []packet.Packet {
 	return nil
 }
 
-// displayPackets show an objective in a slot with all its scores.
+// displayPackets show an objective in a slot with the scores the slot shows of scores;
+// no SetScore when it shows none, as BDS sends a joining player.
 func displayPackets(slot scoreboard.Slot, order scoreboard.SortOrder, o scoreboard.Objective, scores []scoreboard.Score) []packet.Packet {
 	pks := []packet.Packet{&packet.SetDisplayObjective{
 		DisplaySlot: string(slot), ObjectiveName: o.Name, DisplayName: o.DisplayName, CriteriaName: o.Criteria, SortOrder: int32(order),
 	}}
-	if len(scores) > 0 {
-		pks = append(pks, &packet.SetScore{Entries: scoreEntries(scores)})
+	if shown := shownScores(slot, scores); len(shown) > 0 {
+		pks = append(pks, &packet.SetScore{Entries: scoreEntries(shown)})
 	}
 	return pks
+}
+
+// shownScores are the scores of scores a slot shows (scoreboard.Slot.Shows), in order.
+func shownScores(slot scoreboard.Slot, scores []scoreboard.Score) []scoreboard.Score {
+	out := make([]scoreboard.Score, 0, len(scores))
+	for _, sc := range scores {
+		if slot.Shows(sc.Identity.Key) {
+			out = append(out, sc)
+		}
+	}
+	return out
 }
 
 // scoreEntries are scores as the network sends them: players and entities by unique ID,
@@ -214,6 +238,91 @@ func scoreEntries(scores []scoreboard.Score) []protocol.ScoreboardEntry {
 func (p *Player) joinScoreboard() {
 	p.s.board.ClaimFake(p.name, scoreboard.PlayerKey(p.uniqueID))
 	p.sendScoreboard()
+	if o := p.s.belowName.Load(); o != nil {
+		if v, ok := p.s.board.Score(o.Name, scoreboard.PlayerKey(p.uniqueID)); ok {
+			text := belowNameText(v, *o)
+			p.Run(func(p *Player) { p.setBelowNameTag(text) })
+		}
+	}
+}
+
+// belowNameChanged keeps the line under each online player's name tag showing its score
+// in the objective of the world scoreboard's belowname slot, "<score> <display name>",
+// as BDS writes it into the player's actor data: set when the slot is set or the score
+// changes, cleared when the score is reset, the slot cleared or the objective removed.
+// Only the world's board writes it: the line is the same for everyone who sees the
+// player. Runs: under the board's lock.
+func (h *Host) belowNameChanged(c scoreboard.Change) {
+	shown := h.belowName.Load()
+	switch c.Kind {
+	case scoreboard.DisplaySet:
+		if c.Slot != scoreboard.BelowName {
+			return
+		}
+		o := c.Objective
+		h.belowName.Store(&o)
+		for _, sc := range c.Scores {
+			h.queueBelowName(sc.Identity.Key, belowNameText(sc.Value, o))
+		}
+	case scoreboard.DisplayCleared:
+		if c.Slot == scoreboard.BelowName {
+			h.clearBelowNames()
+		}
+	case scoreboard.ObjectiveRemoved:
+		if shown != nil && shown.Name == c.Objective.Name {
+			h.clearBelowNames()
+		}
+	case scoreboard.ScoreSet:
+		if shown != nil && shown.Name == c.Objective.Name {
+			for _, sc := range c.Scores {
+				h.queueBelowName(sc.Identity.Key, belowNameText(sc.Value, *shown))
+			}
+		}
+	case scoreboard.ScoreReset:
+		if shown != nil && shown.Name == c.Objective.Name {
+			h.queueBelowName(c.Identity.Key, "")
+		}
+	}
+}
+
+// clearBelowNames forgets the belowname objective and clears every online player's
+// belowname line. Runs: under the board's lock.
+func (h *Host) clearBelowNames() {
+	h.belowName.Store(nil)
+	for _, p := range h.global.online() {
+		p.Run(func(p *Player) { p.setBelowNameTag("") })
+	}
+}
+
+// queueBelowName sets the belowname line of the online player with key k, if k is a
+// player's, on its region. Runs: anywhere.
+func (h *Host) queueBelowName(k scoreboard.Key, text string) {
+	if k.Type != scoreboard.Player {
+		return
+	}
+	for _, p := range h.global.online() {
+		if p.uniqueID == k.UniqueID {
+			p.Run(func(p *Player) { p.setBelowNameTag(text) })
+			return
+		}
+	}
+}
+
+// belowNameText is the line the belowname slot puts under a player's name: the score,
+// a space and the objective's display name, as BDS writes it.
+func belowNameText(score int32, o scoreboard.Objective) string {
+	return strconv.FormatInt(int64(score), 10) + " " + o.DisplayName
+}
+
+// setBelowNameTag shows the belowname line under the player's name tag; "" clears it,
+// unless a plugin's line is shown, which the scoreboard leaves alone. Runs: the player's
+// region.
+func (p *Player) setBelowNameTag(text string) {
+	if text == "" && !p.belowNameTag {
+		return
+	}
+	p.belowNameTag = text != ""
+	p.showScoreTag(text)
 }
 
 // sendScoreboard sends a player every slot in use with its scores, then lets it hear

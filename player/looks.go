@@ -30,7 +30,15 @@ func (p *Player) ScoreTag() string { return p.scoreTag }
 
 // SetScoreTag shows text under the player's name tag to everyone who sees it, where a
 // scoreboard's belowname slot shows a score; "" shows none. Runs: the player's region.
+// The world scoreboard's belowname slot writes the same line when the player's score
+// changes, as BDS does.
 func (p *Player) SetScoreTag(text string) {
+	p.belowNameTag = false
+	p.showScoreTag(text)
+}
+
+// showScoreTag shows text under the player's name tag. Runs: the player's region.
+func (p *Player) showScoreTag(text string) {
 	p.scoreTag = text
 	p.showData(protocol.EntityMetadata{protocol.EntityDataKeyScore: text})
 }

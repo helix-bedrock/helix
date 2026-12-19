@@ -85,18 +85,17 @@ type Shown struct {
 	Scores []Score
 }
 
-// View runs fn once with every slot in use, with the board locked so no change is told
+// View runs fn once with every slot in use (BDS's order: list, sidebar, belowname, then
+// any other slot a world file held), with the board locked so no change is told
 // while fn runs: what a joining player is sent, so it neither misses a change nor gets one
 // before the state. fn must not call the board. Runs: anywhere.
 func (b *Board) View(fn func(shown []Shown)) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	var shown []Shown
-	for _, s := range Slots {
-		d, ok := b.display[s]
-		if !ok {
-			continue
-		}
+	slots := b.slotsLocked()
+	shown := make([]Shown, 0, len(slots))
+	for _, s := range slots {
+		d := b.display[s]
 		o := b.byName[d.Objective]
 		shown = append(shown, Shown{Slot: s, Order: d.Order, Objective: o.Objective, Scores: b.scoresLocked(o)})
 	}
