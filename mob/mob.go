@@ -139,6 +139,13 @@ type ArmorHooks interface {
 	AfterArmor(m *Mob, amount float32, cause int, by behavior.ID) float32
 }
 
+// DepthStriderHooks is what an engine whose mobs wear enchanted boots implements on its
+// Hooks: the Depth Strider level of the boots the mob wears, 0 for none. It is asked each
+// tick the mob was in water, before it moves.
+type DepthStriderHooks interface {
+	DepthStrider(m *Mob) int32
+}
+
 // HurtingHooks is what an engine that lets others refuse or change a mob's hurts implements on
 // its Hooks: the damage amount of cause from by the mob takes once its damage sensors and its
 // hurt time let the hurt through, before the hurt time starts and the armour takes its share;
@@ -1145,6 +1152,10 @@ func (m *Mob) physicsTick() {
 	// speed as it loses its level speed, as BDS's float travel damps all three axes alike;
 	// otherwise a climb or a drift down it was given never stopped.
 	m.body.VerticalFriction = m.flags.Has(state.FlagWASDFreeCameraControlled) && !m.flags.Has(FlagHasGravity)
+	m.body.DepthStrider = 0
+	if h, ok := m.hooks.(DepthStriderHooks); ok && m.body.WasInWater {
+		m.body.DepthStrider = h.DepthStrider(m)
+	}
 	air, steered := m.steerMove()
 	m.body.Attrs.Underwater, m.body.Attrs.Lava = &m.underwaterSpeed, &m.lavaSpeed
 	m.body.Jumping = m.jump.Jumping

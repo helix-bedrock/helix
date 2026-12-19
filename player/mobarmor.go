@@ -157,6 +157,15 @@ func (m *Mob) thornsHurt(r *world.Region, by behavior.ID, cause DamageCause) {
 	}
 }
 
+// enchantDepthStrider is Depth Strider's enchantment ID.
+const enchantDepthStrider = int16(7)
+
+// DepthStrider is the Depth Strider level of the boots the mob wears, which speeds it in
+// water as a player's does.
+func (m *Mob) DepthStrider(*mob.Mob) int32 {
+	return heldEnchant(m.items.stacks[mob.EquipFeet], enchantDepthStrider)
+}
+
 // witchMagicShare is the part of magic damage a witch takes.
 const witchMagicShare = 0.15
 

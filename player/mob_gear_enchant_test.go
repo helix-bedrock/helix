@@ -116,3 +116,20 @@ func TestMobKnockback(t *testing.T) {
 		t.Errorf("mob Knockback: none %v, I %v, V %v", none, one, five)
 	}
 }
+
+// TestMobDepthStrider: the mob's physics reads Depth Strider from the boots it wears only.
+func TestMobDepthStrider(t *testing.T) {
+	p, d := meleeScene(t)
+	o := spawnSettled(t, p, d, "minecraft:zombie")
+	var boots, chest int32
+	runIn(t, d, func(*world.Region) {
+		ds := ItemStack{Name: "minecraft:iron_boots", Count: 1}.WithEnchant(enchantDepthStrider, 3)
+		o.items.stacks[mob.EquipChest] = ds
+		chest = o.DepthStrider(o.m)
+		o.items.stacks[mob.EquipFeet] = ds
+		boots = o.DepthStrider(o.m)
+	})
+	if boots != 3 || chest != 0 {
+		t.Errorf("Depth Strider III: boots %d (want 3), chest only %d (want 0)", boots, chest)
+	}
+}
