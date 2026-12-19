@@ -88,7 +88,10 @@ func (m *actorMoves) sendNow(e *world.Entity) { m.sendMove(e, true) }
 func (m *actorMoves) sendMove(e *world.Entity, now bool) {
 	pos, rot := e.Position(), e.Rotation()
 	ground := e.OnGround()
-	pk := &packet.MoveActorDelta{EntityRuntimeID: e.RuntimeID(), OnGround: ground}
+	// The move is built here and copied to the heap only once a player is sent it: most
+	// moves of an actor nobody near sees go nowhere.
+	delta := packet.MoveActorDelta{EntityRuntimeID: e.RuntimeID(), OnGround: ground}
+	pk := &delta
 	if pos[0] != m.pos[0] {
 		pk.PositionX = protocol.Option(pos[0])
 	}
@@ -115,6 +118,7 @@ func (m *actorMoves) sendMove(e *world.Entity, now bool) {
 	}
 	tick := r.CurrentTick()
 	m.seers = m.seers[:0]
+	var shared *packet.MoveActorDelta
 	e.EachSeer(func(p *world.Entity) {
 		m.seers = append(m.seers, p)
 		var ticks int64
@@ -138,7 +142,11 @@ func (m *actorMoves) sendMove(e *world.Entity, now bool) {
 			out = m.fullMove(pk, pos, rot)
 		}
 		if ticks == 0 && out == pk {
-			p.SendTo(pk)
+			if shared == nil {
+				shared = new(packet.MoveActorDelta)
+				*shared = delta
+			}
+			p.SendTo(shared)
 			return
 		}
 		moved := *out
