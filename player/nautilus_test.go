@@ -23,14 +23,14 @@ func TestNautilusCameraSteer(t *testing.T) {
 	}
 	var o *Mob
 	onRegion(d, func(r *world.Region) {
-		for x := 2; x <= 13; x++ {
-			for z := 2; z <= 13; z++ {
+		for x := 0; x <= 15; x++ {
+			for z := 0; z <= 15; z++ {
 				for dy := 1; dy <= 9; dy++ {
 					r.SetBlock(cube.Pos{x, y + dy, z}, 0, water)
 				}
 			}
 		}
-		o, ok = p.s.SpawnMobEvent(d, "minecraft:zombie_nautilus", mgl32.Vec3{7.5, float32(y + 4), 4.5}, 0, "minecraft:spawn_tame")
+		o, ok = p.s.SpawnMobEvent(d, "minecraft:zombie_nautilus", mgl32.Vec3{7.5, float32(y + 4), 1.5}, 0, "minecraft:spawn_tame")
 	})
 	if !ok {
 		t.Skip("no zombie nautilus")
@@ -44,7 +44,7 @@ func TestNautilusCameraSteer(t *testing.T) {
 	n = 0
 	waitRegion(t, d, func(*world.Region) bool { n++; return n > 5 })
 	var fail string
-	steer := func(pitch float32, ticks int) (dy, dz float32) {
+	steer := func(pitch, yaw float32, ticks int) (dy, dz float32) {
 		var from mgl32.Vec3
 		n := 0
 		waitRegion(t, d, func(*world.Region) bool {
@@ -56,7 +56,7 @@ func TestNautilusCameraSteer(t *testing.T) {
 				b := o.m.Pos()
 				from = mgl32.Vec3{b.X, b.Y, b.Z}
 			}
-			o.m.Steer(pitch, 0, 0, 1, false, -1)
+			o.m.Steer(pitch, yaw, 0, 1, false, -1)
 			n++
 			return n > ticks
 		})
@@ -64,14 +64,15 @@ func TestNautilusCameraSteer(t *testing.T) {
 		onRegion(d, func(*world.Region) { b := o.m.Pos(); to = mgl32.Vec3{b.X, b.Y, b.Z} })
 		return to[1] - from[1], to[2] - from[2]
 	}
-	dy, dz := steer(0, 20)
+	dy, dz := steer(0, 0, 20)
 	if fail != "" {
 		t.Fatal(fail)
 	}
 	if dz < 0.5 || dy < -0.3 || dy > 0.3 {
 		t.Fatalf("level: moved %v forward, %v up", dz, dy)
 	}
-	dy, _ = steer(-60, 20)
+	// Back the way it came, so it stays in the pool.
+	dy, _ = steer(-60, 180, 20)
 	if dy < 0.4 {
 		t.Fatalf("looking up: rose %v", dy)
 	}
