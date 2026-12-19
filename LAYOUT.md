@@ -568,7 +568,7 @@ Folders:
   `player/smith.go`: the smithing table's action, upgrades and armour trims (`OnSmith`; registry `Trims`, helix-data's trim table of `items.json`); `server/registry/smithing.go`: `EditSmithing` and `Smithing`, the
   plugin API over the recipes (clear, remove, change, for an item), boot or live; `server/registry/recipes.go`: `EditRecipes` and
   `Recipes`, the same for shaped and shapeless recipes of every block. `block/attach/`: torches, lanterns and ladders: which faces of each block hold things (helix-data `blocks.json` (support)), where they may go, which way they face, and falling off when the holder goes. Crystal clusters (amethyst clusters and buds, ice crystals) need the face they grow from to hold things (and no dirt path below when placed) and break when it goes. `player/recipes.go`: `Player.EditRecipes`, rules taking recipes from one player, applied to its packet and checked on every craft. `-testcmds` adds /smithtest and /recipetest.
-  `breaking.go`, `placing.go`, `mining.go`, `gameplay.go`, `event.go`:
+  `slab.go`: a slab put onto a single slab of its kind (the clicked one's open half, or one on the side clicked) makes the double slab, as BDS. `breaking.go`, `placing.go`, `mining.go`, `gameplay.go`, `event.go`:
   block breaking and placing as BDS 1.26.60 does them (research notes are
   private). PlayerAuthInput's block actions run before movement, in BDS's
   order (server-authoritative breaking: crack LevelEvents, reach 6.7 / 12

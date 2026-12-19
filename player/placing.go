@@ -340,6 +340,9 @@ func (p *Player) useSpecialOn(r *world.Region, clicked cube.Pos, face int32, cli
 	if held.Name == blockname.Scaffolding {
 		return p.placeScaffolding(r, clicked, face, click, held), true
 	}
+	if used, ok := p.mergeSlab(r, clicked, face, held); ok {
+		return used, true
+	}
 	return false, false
 }
 
