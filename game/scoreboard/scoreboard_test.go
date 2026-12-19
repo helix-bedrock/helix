@@ -151,3 +151,49 @@ func must(t *testing.T, err error) {
 		t.Fatal(err)
 	}
 }
+
+// TestWorldCriteriaAndSlots checks criteria and display slots of other names a world file
+// holds are kept, an objective of an unknown criteria is dropped as BDS drops it, and the
+// slot filters follow BDS.
+func TestWorldCriteriaAndSlots(t *testing.T) {
+	b := New()
+	b.criteria = []Criterion{{Name: "custom", ReadOnly: true, RenderType: 1}}
+	must(t, b.AddObjective("ro", "", "custom"))
+	must(t, b.AddObjective("d", "", Criteria))
+	if err := b.AddObjective("x", "", "other"); !errors.Is(err, ErrCriteria) {
+		t.Error("unknown criteria taken")
+	}
+	b.display["extra"] = Display{Objective: "d"}
+	b.byName["gone"] = &objective{Objective: Objective{Name: "gone", Criteria: "lost"}, scores: map[ID]int32{}}
+	b.objectives = append(b.objectives, b.byName["gone"])
+	v, err := b.Save()
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := Load(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !got.ReadOnly("ro") || got.ReadOnly("d") || len(got.criteria) != 1 || got.criteria[0] != b.criteria[0] {
+		t.Errorf("criteria %+v", got.criteria)
+	}
+	if got.HasObjective("gone") {
+		t.Error("objective of an unknown criteria kept")
+	}
+	if d, ok := got.Display("extra"); !ok || d.Objective != "d" {
+		t.Errorf("extra slot %+v %v", d, ok)
+	}
+	for _, c := range []struct {
+		slot Slot
+		k    Key
+		want bool
+	}{
+		{Sidebar, FakeKey("#h"), false}, {Sidebar, EntityKey(1), true}, {List, EntityKey(1), false},
+		{List, FakeKey("f"), true}, {List, PlayerKey(1), true}, {BelowName, FakeKey("f"), false},
+		{"", FakeKey("#h"), true}, {"extra", PlayerKey(1), false},
+	} {
+		if c.slot.Shows(c.k) != c.want {
+			t.Errorf("%q shows %+v: %v", c.slot, c.k, !c.want)
+		}
+	}
+}

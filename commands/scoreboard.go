@@ -312,11 +312,15 @@ func identityName(src command.Source, k scoreboard.Key) string {
 }
 
 // writable is the objective a changing subcommand writes to, or false with BDS's error
-// told when there is none.
+// told when there is none or its criteria is read-only.
 func writable(src command.Source, out *command.Output, obj string) (*scoreboard.Board, bool) {
 	b := boardOf(src)
 	if b == nil || !b.HasObjective(obj) {
 		out.Fail(keyObjectiveNotFound, obj)
+		return nil, false
+	}
+	if b.ReadOnly(obj) {
+		out.Fail("commands.scoreboard.objectiveReadOnly", obj)
 		return nil, false
 	}
 	return b, true
@@ -626,6 +630,11 @@ func (c sbPlayersOperation) Run(src command.Source, out *command.Output) {
 	}
 	if !b.HasObjective(sobj) {
 		out.Fail(keyObjectiveNotFound, sobj)
+		return
+	}
+	if c.Operator == "><" && b.ReadOnly(sobj) {
+		// A swap writes the source too, so it must be writable as well.
+		out.Fail("commands.scoreboard.objectiveReadOnly", sobj)
 		return
 	}
 	if c.Targets.Wildcard && c.Sources.Wildcard {

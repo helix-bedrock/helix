@@ -39,9 +39,13 @@ const (
 	tagEntityID = "EntityID"
 	// tagFakePlayerName is a fake player identity's name.
 	tagFakePlayerName = "FakePlayerName"
-	// tagCriteriaList is the root list of criteria other than dummy, which Bedrock has
-	// none of: it is always written empty, as BDS writes it for a world with only dummy.
+	// tagCriteriaList is the root list of criteria other than dummy: empty unless the world
+	// file brought some, which are kept as BDS keeps them.
 	tagCriteriaList = "Criteria"
+	// tagReadOnly is a criteria's read-only flag.
+	tagReadOnly = "ReadOnly"
+	// tagRenderType is a criteria's render type.
+	tagRenderType = "RenderType"
 	// tagLastUniqueID is the last identity number given.
 	tagLastUniqueID = "LastUniqueID"
 )
@@ -78,6 +82,15 @@ func Load(value []byte) (*Board, error) {
 		b.byKey[k] = id
 		b.lastID = max(b.lastID, int64(id))
 	}
+	for _, c := range compounds(m[tagCriteriaList]) {
+		cr := Criterion{RenderType: uint8(num(c[tagRenderType]))} //nolint:gosec // a byte
+		cr.Name, _ = c[tagName].(string)
+		cr.ReadOnly = num(c[tagReadOnly]) != 0
+		if cr.Name == "" || cr.Name == Criteria || slices.ContainsFunc(b.criteria, func(x Criterion) bool { return x.Name == cr.Name }) {
+			continue
+		}
+		b.criteria = append(b.criteria, cr)
+	}
 	for _, c := range compounds(m[tagObjectives]) {
 		name, _ := c[tagName].(string)
 		if name == "" || b.byName[name] != nil {
@@ -89,6 +102,10 @@ func Load(value []byte) (*Board, error) {
 		o.Criteria, _ = c[tagCriteria].(string)
 		if o.Criteria == "" {
 			o.Criteria = Criteria
+		}
+		if _, known := b.criterionLocked(o.Criteria); !known {
+			// BDS drops an objective whose criteria it does not know.
+			continue
 		}
 		for _, s := range compounds(c[tagScores]) {
 			id := ID(num(s[tagScoreboardID]))
@@ -156,6 +173,10 @@ func (b *Board) encodeLocked() map[string]any {
 			displays = append(displays, map[string]any{tagName: string(s), tagObjectiveName: d.Objective, tagSortOrder: uint8(d.Order)})
 		}
 	}
+	criteria := make([]any, 0, len(b.criteria))
+	for _, c := range b.criteria {
+		criteria = append(criteria, map[string]any{tagName: c.Name, tagReadOnly: boolByte(c.ReadOnly), tagRenderType: c.RenderType})
+	}
 	entries := make([]any, 0, len(b.identities))
 	for _, id := range b.sortedIDsLocked() {
 		k := b.identities[id]
@@ -172,7 +193,7 @@ func (b *Board) encodeLocked() map[string]any {
 	}
 	return map[string]any{
 		tagObjectives: objectives, tagDisplayObjectives: displays, tagEntries: entries, tagLastUniqueID: b.lastID,
-		tagCriteriaList: []any{},
+		tagCriteriaList: criteria,
 	}
 }
 
@@ -214,6 +235,14 @@ func num(v any) int64 {
 		return int64(n)
 	case uint8:
 		return int64(n)
+	}
+	return 0
+}
+
+// boolByte is a flag as NBT writes it: 1 for true, 0 for false.
+func boolByte(v bool) uint8 {
+	if v {
+		return 1
 	}
 	return 0
 }

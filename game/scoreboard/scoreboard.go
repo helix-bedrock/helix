@@ -69,6 +69,17 @@ type Identity struct {
 // Criteria is the only objective criteria Bedrock has.
 const Criteria = "dummy"
 
+// Criterion is an objective criteria other than dummy, as a world file may hold one: BDS
+// keeps them, and an objective of a read-only one cannot be changed by commands.
+type Criterion struct {
+	// Name is what objectives name it by.
+	Name string
+	// ReadOnly says commands may not change the scores of its objectives.
+	ReadOnly bool
+	// RenderType is how clients draw its scores, BDS's number (0 integer).
+	RenderType uint8
+}
+
 // Slot is a place on screen an objective may be shown.
 type Slot string
 
@@ -148,7 +159,8 @@ var (
 	ErrExists = errors.New("scoreboard: objective already exists")
 	// ErrNoObjective is an objective name not used.
 	ErrNoObjective = errors.New("scoreboard: no such objective")
-	// ErrCriteria is a criteria other than dummy.
+	// ErrCriteria is a criteria the board does not know: not dummy, nor one a world file
+	// brought.
 	ErrCriteria = errors.New("scoreboard: unknown criteria")
 	// ErrNoScore is an identity without a score for the objective.
 	ErrNoScore = errors.New("scoreboard: no score")
@@ -202,6 +214,35 @@ type Board struct {
 	watchers []*watcher
 	// dirty says the board changed since it was last saved.
 	dirty bool
+	// criteria are the criteria other than dummy a world file brought, kept for saving.
+	criteria []Criterion
+}
+
+// criterionLocked is the criteria with a name: dummy, or one a world file brought. Runs
+// under mu.
+func (b *Board) criterionLocked(name string) (Criterion, bool) {
+	if name == Criteria {
+		return Criterion{Name: Criteria}, true
+	}
+	for _, c := range b.criteria {
+		if c.Name == name {
+			return c, true
+		}
+	}
+	return Criterion{}, false
+}
+
+// ReadOnly reports whether an objective's criteria is read-only, so commands may not
+// change its scores (BDS's objectiveReadOnly); false for dummy and for no objective.
+func (b *Board) ReadOnly(name string) bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	o, ok := b.byName[name]
+	if !ok {
+		return false
+	}
+	c, _ := b.criterionLocked(o.Criteria)
+	return c.ReadOnly
 }
 
 // New is an empty board.
@@ -209,18 +250,18 @@ func New() *Board {
 	return &Board{byName: map[string]*objective{}, identities: map[ID]Key{}, byKey: map[Key]ID{}, display: map[Slot]Display{}}
 }
 
-// AddObjective adds an objective. Its criteria must be dummy (ErrCriteria), its name not
-// used yet (ErrExists) and not empty (ErrName), checked in that order, as BDS does. An
-// empty display name is the name.
+// AddObjective adds an objective. Its criteria must be dummy or one the world file brought
+// (ErrCriteria), its name not used yet (ErrExists) and not empty (ErrName), checked in that
+// order, as BDS does. An empty display name is the name.
 func (b *Board) AddObjective(name, displayName, criteria string) error {
-	if criteria != Criteria {
-		return ErrCriteria
-	}
 	if displayName == "" {
 		displayName = name
 	}
 	b.mu.Lock()
 	defer b.mu.Unlock()
+	if _, ok := b.criterionLocked(criteria); !ok {
+		return ErrCriteria
+	}
 	if _, ok := b.byName[name]; ok {
 		return ErrExists
 	}
