@@ -1,6 +1,7 @@
 package world
 
 import (
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -115,6 +116,24 @@ func TestBlockTicks(t *testing.T) {
 		}
 		c.ticks = tickQueue{clock: c.ticks.clock}
 
+		// A block asking every tick for a tick 30 ticks away, as lava told of a change every
+		// tick does, ticks every tick once the first 30 have passed, as in BDS (helix#31).
+		tt.mu.Lock()
+		tt.queued = nil
+		tt.mu.Unlock()
+		lava := cube.Pos{3, r.d.r[0], 3}
+		floor, _ := r.Block(lava, 0)
+		for range 60 {
+			r.ScheduleTick(lava, floor, 30, 0)
+			r.runQueue(c, &c.ticks, c.ticks.clock+1)
+		}
+		tt.mu.Lock()
+		if n := len(tt.queued); n != 31 {
+			t.Errorf("%d ticks ran from the first delay on, want 31", n)
+		}
+		tt.mu.Unlock()
+		c.ticks = tickQueue{clock: c.ticks.clock}
+
 		// The flat world has blocks in its bottom sub chunk only: BDS
 		// rounds 1 * 2.5 down to 2 random ticks, times the speed 3.
 		tt.mu.Lock()
@@ -165,23 +184,38 @@ func TestTickQueueRebase(t *testing.T) {
 	}
 }
 
-// TestTickQueueMerge checks a queue keeps one tick per position and type, with the first and
-// the last time asked for, so asking again and again never grows it.
+// TestTickQueueMerge checks a queue keeps one entry per position and type that runs at every
+// distinct time asked for, as BDS runs every tick asked for (helix#31), and that asking again
+// and again never grows it past maxPendingTicks times.
 func TestTickQueueMerge(t *testing.T) {
 	var q tickQueue
 	for i := range 1000 {
-		q.push(cube.Pos{1, 2, 3}, 7, 7, int64(10+i%5), 0)
+		q.push(cube.Pos{1, 2, 3}, 7, 7, int64(14-i%5), 0)
 	}
 	q.push(cube.Pos{1, 2, 3}, 8, 9, 12, 0)
 	if len(q.ticks) != 2 || len(q.index) != 2 {
 		t.Fatalf("%d ticks, %d keys, want 2", len(q.ticks), len(q.index))
 	}
-	first := q.pop()
-	if first.typ != 7 || first.time != 10 || first.later != 14 {
-		t.Errorf("merged tick %+v, want type 7 at 10, later 14", first)
+	if got := q.save(); len(got) != 6 {
+		t.Errorf("saved %d ticks, want 6", len(got))
 	}
-	if got := q.save(); len(got) != 1 || got[0].Tick != 12 {
-		t.Errorf("saved %v, want the type 9 tick at 12", got)
+	var times []int64
+	for len(q.ticks) > 0 {
+		if n := q.next(); n.typ == 7 {
+			times = append(times, n.time)
+		}
+	}
+	if !slices.Equal(times, []int64{10, 11, 12, 13, 14}) {
+		t.Errorf("type 7 ticks ran at %v, want 10 to 14", times)
+	}
+	for i := range 1000 {
+		q.push(cube.Pos{1, 2, 3}, 7, 7, int64(i), 0)
+	}
+	if got := len(q.pending[q.ticks[0].slot]); got != maxPendingTicks {
+		t.Errorf("%d times waiting, want %d", got, maxPendingTicks)
+	}
+	if p := q.pending[q.ticks[0].slot]; p[len(p)-1] != 999 {
+		t.Errorf("last time waiting %d, want 999", p[len(p)-1])
 	}
 }
 
