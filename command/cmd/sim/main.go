@@ -15,6 +15,8 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net/http"
+	_ "net/http/pprof" //nolint:gosec // served only with -pprof, on the address given
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -22,6 +24,7 @@ import (
 	"runtime/pprof"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/helix-bedrock/helix/debug/sim"
 )
@@ -38,7 +41,7 @@ type options struct {
 	scenario, counts, jsonPath string
 	list                       bool
 	logLevel, memProfile       string
-	cpuProfile                 string
+	cpuProfile, pprofAddr      string
 	size                       int
 	conf                       sim.Config
 }
@@ -58,6 +61,7 @@ func parseFlags() options {
 	flag.StringVar(&o.logLevel, "log", "error", "server log level: debug, info, warn or error")
 	flag.StringVar(&o.cpuProfile, "cpuprofile", "", "write a CPU profile of the whole run (every count, server start included) to this path")
 	flag.StringVar(&o.memProfile, "memprofile", "", "write a heap profile at the end of each run to this path, with scenario and n added")
+	flag.StringVar(&o.pprofAddr, "pprof", "", "serve net/http/pprof on this address (such as localhost:6061) while running, for heap profiles mid-run")
 	flag.Parse()
 	if o.memProfile != "" {
 		o.conf.HeapProfile = heapProfile(o.memProfile)
@@ -73,6 +77,9 @@ func run() error {
 	o := parseFlags()
 	if o.list {
 		return listScenarios(os.Stdout)
+	}
+	if o.pprofAddr != "" {
+		go servePprof(o.pprofAddr)
 	}
 	scenarios, err := pick(o.scenario, o.size)
 	if err != nil {
@@ -197,4 +204,12 @@ func writeResults(reps []sim.Report, jsonPath string) error {
 		return err
 	}
 	return os.WriteFile(jsonPath, data, 0o600)
+}
+
+// servePprof serves net/http/pprof's handlers on addr until the process exits.
+func servePprof(addr string) {
+	srv := &http.Server{Addr: addr, ReadHeaderTimeout: time.Minute}
+	if err := srv.ListenAndServe(); err != nil {
+		fmt.Fprintln(os.Stderr, "sim: profiler stopped:", err)
+	}
 }
