@@ -72,6 +72,9 @@ const (
 	kindLectern
 	kindSculk
 	kindShrieker
+	// kindShulker is a shulker box of any colour: a consumer that does nothing with power, so
+	// the box acts in the circuit as a solid block that conducts, as BDS.
+	kindShulker
 	// kindCatalyst is a sculk catalyst: no power, only its queued tick ending its bloom.
 	kindCatalyst
 	// kindHead is a mob head or skull: a consumer that takes a torch's half pulse, whose
@@ -161,6 +164,8 @@ func kindOf(name string) kind {
 		return kindRod
 	case strings.HasSuffix(name, "copper_bulb"):
 		return kindBulb
+	case strings.HasSuffix(name, "shulker_box"):
+		return kindShulker
 	case name == blockname.Lectern:
 		return kindLectern
 	}
@@ -907,9 +912,22 @@ func (t *Ticker) setup(c *regionCircuit, pos cube.Pos, block uint32, load bool) 
 			comp.SetAllowUp(true)
 			comp.SetSideInput(true)
 		}
-	case kindTNT, kindBell, kindDripleaf, kindStructure:
+	case kindBell, kindDripleaf, kindStructure:
 		if comp := c.sys.Create(p, redstone.KindConsumer, redstone.Down); comp != nil {
 			comp.SetAllowUp(true)
+		}
+	case kindTNT, kindShrieker:
+		// Measured on a running BDS 1.26.70: a consumer that takes no power from a
+		// capacitor's own side and keeps every other default. Power does nothing to a
+		// shrieker; TNT reacts to it elsewhere.
+		if comp := c.sys.Create(p, redstone.KindConsumer, redstone.Down); comp != nil {
+			comp.SetFromCapacitor(false)
+		}
+	case kindShulker:
+		// Measured on a running BDS 1.26.70: set as the lamp is, and power does nothing to it.
+		if comp := c.sys.Create(p, redstone.KindConsumer, redstone.Down); comp != nil {
+			comp.SetSideInput(true)
+			comp.SetFromCapacitor(false)
 		}
 	case kindCommand:
 		// As BDS, a consumer facing the block's facing_direction that is no source of power.
