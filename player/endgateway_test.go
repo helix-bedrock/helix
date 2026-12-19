@@ -50,10 +50,10 @@ func TestEndGateway(t *testing.T) {
 
 	saved := g.SaveData(at)
 	back := p.s.loadEndGateway(saved)
-	if back.age != g.age || back.exit != exit || back.noExit {
-		t.Errorf("loaded age %d exit %v (none %v), want %d %v", back.age, back.exit, back.noExit, g.age, exit)
+	if back.age != g.age || back.exit != exit || back.findExit {
+		t.Errorf("loaded age %d exit %v (find %v), want %d %v", back.age, back.exit, back.findExit, g.age, exit)
 	}
-	if none := p.s.loadEndGateway(map[string]any{}); !none.noExit || none.age != 0 {
-		t.Errorf("empty gateway: age %d, no exit %v; want 0 and true", none.age, none.noExit)
+	if none := p.s.loadEndGateway(map[string]any{}); !none.findExit || none.age != 0 {
+		t.Errorf("empty gateway: age %d, no exit %v; want 0 and true", none.age, none.findExit)
 	}
 }

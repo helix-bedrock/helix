@@ -166,6 +166,10 @@ func NewEnd(reg *registry.Registry, seed int64) (*End, error) {
 // positions and the server's block IDs. The engine builds it: generation does not.
 func (e *End) ExitPortal(open bool) []end.PodiumBlock { return e.gen.ExitPortal(open) }
 
+// ChunkHasLand reports whether the terrain of chunk (chunkX, chunkZ) has any end stone,
+// without building the chunk. End gateways read it to find land for a new gateway.
+func (e *End) ChunkHasLand(chunkX, chunkZ int32) bool { return e.gen.ChunkHasLand(chunkX, chunkZ) }
+
 // Generate fills c with the chunk at pos, without block entities.
 func (e *End) Generate(pos mcdb.ChunkPos, c *chunk.Chunk) error {
 	e.fill(pos, c, nil)

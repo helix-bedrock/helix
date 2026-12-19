@@ -48,8 +48,10 @@ type EndGateway struct {
 	cooldown int32
 	// exit is the block above which those who go through land.
 	exit cube.Pos
-	// noExit says the exit is still 0, 0, 0: BDS then looks for one in the End.
-	noExit bool
+	// findExit is set when the gateway was loaded with its exit still 0, 0, 0: on its next
+	// tick in the End it finds and builds a partner (LinkEndGateway). As in BDS a gateway
+	// made with /setblock gets this only once its chunk was saved and loaded again.
+	findExit bool
 	// found is the scratch list of entities in the gateway's chunk area.
 	found []*world.Entity
 }
@@ -58,13 +60,21 @@ type EndGateway struct {
 func (s *Host) loadEndGateway(saved map[string]any) *EndGateway {
 	g := &EndGateway{s: s, saved: maps.Clone(saved)}
 	g.age, _ = saved[endGatewayAgeTag].(int32)
-	if l, ok := saved[endGatewayExitTag].([]any); ok && len(l) == 3 {
-		for i, v := range l {
-			n, _ := v.(int32)
-			g.exit[i] = int(n)
+	// A list of ints decodes from NBT as []int32; one built in memory is []any.
+	switch l := saved[endGatewayExitTag].(type) {
+	case []int32:
+		if len(l) == 3 {
+			g.exit = cube.Pos{int(l[0]), int(l[1]), int(l[2])}
+		}
+	case []any:
+		if len(l) == 3 {
+			for i, v := range l {
+				n, _ := v.(int32)
+				g.exit[i] = int(n)
+			}
 		}
 	}
-	g.noExit = g.exit == cube.Pos{}
+	g.findExit = g.exit == cube.Pos{}
 	delete(g.saved, endGatewayAgeTag)
 	delete(g.saved, endGatewayExitTag)
 	return g
@@ -91,7 +101,7 @@ func (g *EndGateway) Exit() cube.Pos { return g.exit }
 
 // SetExit sets the block above which those going through land.
 func (g *EndGateway) SetExit(r *world.Region, pos, exit cube.Pos) {
-	g.exit, g.noExit = exit, exit == cube.Pos{}
+	g.exit = exit
 	r.SaveBlockEntity(pos)
 }
 
@@ -106,7 +116,15 @@ func (g *EndGateway) TickBlockEntity(r *world.Region, pos cube.Pos) {
 	if spawning != (g.age < endGatewaySpawnTicks) || cooling != (g.cooldown > 0) {
 		r.SendBlockEntity(pos)
 	}
-	if r.Dimension() != g.s.end || g.cooldown > 0 || g.noExit {
+	if r.Dimension() != g.s.end {
+		return
+	}
+	if g.findExit {
+		g.findExit = false
+		g.s.LinkEndGateway(pos, false, nil)
+	}
+	// As in BDS a gateway with no exit yet sends those in it to 0, 0, 0.
+	if g.cooldown > 0 {
 		return
 	}
 	g.teleport(r, pos)

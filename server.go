@@ -470,6 +470,7 @@ func (s *Server) newHost() (*player.Host, error) {
 		End:          s.end,
 		Portals:      s.portals,
 		OnEnterEnd:   s.enterEnd,
+		EndLand:      s.endLand(),
 		Store:        s.playerStore,
 		WorldStore:   s.worldStore,
 		Level:        s.level,

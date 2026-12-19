@@ -25,6 +25,20 @@ type exitPortalSource interface {
 	ExitPortal(open bool) []end.PodiumBlock
 }
 
+// endLandSource is the End generator's land query.
+type endLandSource interface {
+	ChunkHasLand(chunkX, chunkZ int32) bool
+}
+
+// endLand is the End generator's land query, nil when the End has no such generator
+// (a void world).
+func (s *Server) endLand() func(chunkX, chunkZ int32) bool {
+	if src, ok := s.endGen.(endLandSource); ok {
+		return src.ChunkHasLand
+	}
+	return nil
+}
+
 // enterEnd builds the End's exit portal, closed, the first time a player arrives in the
 // End, as BDS's EndDragonFight spawns it when the fight starts rather than
 // in generation. With no dragon yet it stays closed. Runs: a player's region.

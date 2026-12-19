@@ -109,7 +109,11 @@ type HostConfig struct {
 	// OnEnterEnd runs when a player arrives in the End through a portal, on its
 	// region: the server builds the exit portal the first time.
 	OnEnterEnd func()
-	Store      mcdb.PlayerStore
+	// EndLand reports whether the End's generator puts land in chunk (chunkX, chunkZ),
+	// loaded or not: end gateways read it to find where a new gateway goes. Nil sees
+	// land nowhere, so new gateways go as far out as they can and on islands they build.
+	EndLand func(chunkX, chunkZ int32) bool
+	Store   mcdb.PlayerStore
 	// WorldStore holds the world's level keys, where maps are saved; nil keeps maps in
 	// memory only.
 	WorldStore mcdb.WorldStore
@@ -168,7 +172,9 @@ type Host struct {
 	portals       *portal.Portals
 	farm          *farm.Ticker
 	onEnterEnd    func()
-	playerStore   mcdb.PlayerStore
+	// endLand is HostConfig.EndLand.
+	endLand     func(chunkX, chunkZ int32) bool
+	playerStore mcdb.PlayerStore
 	// held moves big contents of items to disk; nil without HostConfig.Items.
 	held         *heldWriter
 	level        Level
@@ -300,6 +306,7 @@ func NewHost(conf HostConfig, setup *Setup) (*Host, error) {
 		end:           conf.End,
 		portals:       conf.Portals,
 		onEnterEnd:    conf.OnEnterEnd,
+		endLand:       conf.EndLand,
 		playerStore:   conf.Store,
 		level:         conf.Level,
 		viewDistance:  conf.ViewDistance,

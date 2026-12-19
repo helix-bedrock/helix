@@ -337,7 +337,7 @@ func (e chestEntities) New(block uint32) world.BlockEntity {
 	case blockname.Conduit:
 		return &Conduit{s: e.s, target: conduitNoTarget}
 	case blockname.EndGateway:
-		return &EndGateway{s: e.s, noExit: true}
+		return &EndGateway{s: e.s}
 	case blockname.CreakingHeart:
 		return e.s.newCreakingHeart()
 	case blockname.Cauldron:

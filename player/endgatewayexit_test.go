@@ -1,0 +1,119 @@
+package player
+
+import (
+	"testing"
+	"time"
+
+	"github.com/go-gl/mathgl/mgl32"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix/world"
+	"github.com/helix-bedrock/protocol/nbt"
+	"github.com/helix-bedrock/world/cube"
+)
+
+// TestGatewayOrigin walks the outer gateway search over fake land: in over land, out
+// over the void, 16 blocks a step and at most 16 steps each way.
+func TestGatewayOrigin(t *testing.T) {
+	from800 := func(cx, _ int32) bool { return cx >= 50 }
+	everywhere := func(int32, int32) bool { return true }
+	for _, c := range []struct {
+		name   string
+		x, z   int
+		land   func(int32, int32) bool
+		ox, oz int
+	}{
+		{"land from x 800", 96, 0, from800, 800, 0},
+		{"no land", 96, 0, nil, 1280, 0},
+		{"land everywhere", 96, 0, everywhere, 768, 0},
+		{"west", -96, 0, nil, -1280, 0},
+		{"no heading", 0, 0, everywhere, 0, 0},
+	} {
+		if ox, oz := gatewayOrigin(c.x, c.z, c.land); ox != c.ox || oz != c.oz {
+			t.Errorf("%s: origin %d, %d, want %d, %d", c.name, ox, oz, c.ox, c.oz)
+		}
+	}
+}
+
+// TestLinkEndGateway links a gateway with no land out on its heading: an island is made
+// 1280 blocks out at height 75, the outer gateway goes 10 above it with its exit by the
+// first gateway, the first gateway's exit is on the island under the outer frame, and a
+// player walking in lands there.
+func TestLinkEndGateway(t *testing.T) {
+	p, d := meleeScene(t)
+	p.s.end = d
+	at := cube.Pos{8, -1, 0}
+	var g *EndGateway
+	runIn(t, d, func(r *world.Region) {
+		setNamed(t, p, r, at, blockname.EndGateway, nil)
+		g = p.s.gatewayAt(r, at)
+	})
+	if g == nil {
+		t.Fatal("no gateway block entity")
+	}
+	done := make(chan cube.Pos, 1)
+	p.s.LinkEndGateway(at, false, func(outer cube.Pos, ok bool) {
+		if !ok {
+			t.Error("link failed")
+		}
+		done <- outer
+	})
+	var outer cube.Pos
+	select {
+	case outer = <-done:
+	case <-time.After(time.Minute):
+		t.Fatal("link never finished")
+	}
+	if want := (cube.Pos{1280, 85, 0}); outer != want {
+		t.Fatalf("outer gateway at %v, want %v", outer, want)
+	}
+	var outerGate *EndGateway
+	d.RunAt(chunkAt(outer), func(r *world.Region) {
+		defer close(done)
+		blocks := p.s.reg.Blocks
+		for dy, want := range map[int]string{0: blockname.EndGateway, 2: blockname.Bedrock, -2: blockname.Bedrock, -10: blockname.EndStone} {
+			if b, _ := r.Block(outer.Add(cube.Pos{0, dy, 0}), 0); blocks.Name(b) != want {
+				t.Errorf("%d above the outer gateway: %s, want %s", dy, blocks.Name(b), want)
+			}
+		}
+		outerGate = p.s.gatewayAt(r, outer)
+	})
+	<-done
+	if outerGate == nil || outerGate.Exit() != (cube.Pos{8, -2, 0}) {
+		t.Fatalf("outer gateway %v, want its exit on the stone by the first", outerGate)
+	}
+	if want := (cube.Pos{1280, 76, 0}); g.Exit() != want {
+		t.Fatalf("first gateway's exit %v, want %v", g.Exit(), want)
+	}
+	// A test player loads no chunks around itself: hold the landing chunk as a real
+	// player's view would.
+	hold := d.KeepLoaded(world.Chunks(chunkAt(g.Exit())), true)
+	defer hold.Release()
+	runIn(t, d, func(*world.Region) { p.teleportFeet(mgl32.Vec3{8.5, -1, 0.5}, p.entity.Rotation()) })
+	want := mgl32.Vec3{1280.5, 77, 0.5}
+	deadline := time.Now().Add(10 * time.Second)
+	for p.entity.Position().Sub(mgl32.Vec3{0, eyeHeight, 0}) != want {
+		if time.Now().After(deadline) {
+			t.Fatalf("player at %v, want feet at %v", p.entity.Position().Sub(mgl32.Vec3{0, eyeHeight, 0}), want)
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+}
+
+// TestEndGatewayNBT saves a gateway through NBT, as a chunk save does, and loads it back
+// with its exit: the exit list then comes back as []int32.
+func TestEndGatewayNBT(t *testing.T) {
+	p := testPlayer(t)
+	g := &EndGateway{s: p.s, age: 7, exit: cube.Pos{1280, 76, -3}}
+	b, err := nbt.MarshalEncoding(g.SaveData(cube.Pos{1, 2, 3}), nbt.LittleEndian)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var m map[string]any
+	if err := nbt.UnmarshalEncoding(b, &m, nbt.LittleEndian); err != nil {
+		t.Fatal(err)
+	}
+	if back := p.s.loadEndGateway(m); back.exit != g.exit || back.age != 7 || back.findExit {
+		t.Fatalf("loaded exit %v age %d find %v, want %v 7 false", back.exit, back.age, back.findExit, g.exit)
+	}
+}
