@@ -7,6 +7,7 @@ import (
 	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/game/direction"
 	"github.com/helix-bedrock/helix/server/registry"
+	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 )
 
@@ -32,14 +33,38 @@ type BlockReader interface {
 	Block(pos cube.Pos, layer uint8) (uint32, bool)
 }
 
+// reader reads blocks for one flow or push. A region is read through cc, so the many reads
+// close together skip the region's chunk map; other readers are read as they are.
+type reader struct {
+	br BlockReader
+	r  *world.Region
+	cc world.ChunkCache
+}
+
+// readerOf reads br, a region through a chunk cache.
+func readerOf(br BlockReader) reader {
+	if r, ok := br.(*world.Region); ok {
+		return reader{r: r}
+	}
+	return reader{br: br}
+}
+
+// block is the block at pos on layer, as the reader's Block answers.
+func (rd *reader) block(pos cube.Pos, layer uint8) (uint32, bool) {
+	if rd.r != nil {
+		return rd.r.CachedBlock(&rd.cc, pos, layer)
+	}
+	return rd.br.Block(pos, layer)
+}
+
 // Area is the blocks from Min to Max, both included.
 type Area struct{ Min, Max cube.Pos }
 
 // depthOf returns the depth of a liquid of the given material at pos, as saved, and false if
 // there is none. The second layer is read first, as BDS's liquid block lookup does.
-func depthOf(blocks *registry.Blocks, r BlockReader, pos cube.Pos, material uint8) (int32, bool) {
+func depthOf(blocks *registry.Blocks, r *reader, pos cube.Pos, material uint8) (int32, bool) {
 	for _, layer := range [...]uint8{1, 0} {
-		b, ok := r.Block(pos, layer)
+		b, ok := r.block(pos, layer)
 		if !ok || b == blocks.Air() {
 			continue
 		}
@@ -61,8 +86,8 @@ func flatDepth(depth int32) int32 {
 
 // solidAt reports whether layer 0 at pos has a solid material. BDS's "blocks motion" material
 // flag is not in helix-data yet, so solid stands in for it.
-func solidAt(blocks *registry.Blocks, r BlockReader, pos cube.Pos) bool {
-	b, ok := r.Block(pos, 0)
+func solidAt(blocks *registry.Blocks, r *reader, pos cube.Pos) bool {
+	b, ok := r.block(pos, 0)
 	return ok && blocks.Properties(b).SolidMaterial
 }
 
@@ -71,6 +96,12 @@ func solidAt(blocks *registry.Blocks, r BlockReader, pos cube.Pos) bool {
 // walls when it falls. It is a unit vector, or zero. Stairs and slabs letting liquid through
 // only on some sides are not ported.
 func Flow(blocks *registry.Blocks, r BlockReader, pos cube.Pos, material uint8) mgl32.Vec3 {
+	rd := readerOf(r)
+	return flow(blocks, &rd, pos, material)
+}
+
+// flow is Flow read through r.
+func flow(blocks *registry.Blocks, r *reader, pos cube.Pos, material uint8) mgl32.Vec3 {
 	own, ok := depthOf(blocks, r, pos, material)
 	depth := int32(-1)
 	if ok {
@@ -122,7 +153,9 @@ func unitOrZero(v mgl32.Vec3) mgl32.Vec3 {
 // block is in water, and only when one of those blocks, or a block beside them, is not a
 // source. The push follows the sum of their flows, at LavaPush or WaterPush. Zero for none.
 // Items look in their whole box for both; mobs in two shrunk boxes.
-func Push(blocks *registry.Blocks, r BlockReader, lava, water Area) mgl32.Vec3 {
+func Push(blocks *registry.Blocks, br BlockReader, lava, water Area) mgl32.Vec3 {
+	rd := readerOf(br)
+	r := &rd
 	for _, m := range [...]struct {
 		material uint8
 		strength float32
@@ -141,7 +174,7 @@ func Push(blocks *registry.Blocks, r BlockReader, lava, water Area) mgl32.Vec3 {
 					}
 					found = true
 					flowing = flowing || d > 0 || flowingBeside(blocks, r, at, m.material)
-					sum = sum.Add(Flow(blocks, r, at, m.material))
+					sum = sum.Add(flow(blocks, r, at, m.material))
 				}
 			}
 		}
@@ -157,7 +190,7 @@ func Push(blocks *registry.Blocks, r BlockReader, lava, water Area) mgl32.Vec3 {
 }
 
 // flowingBeside reports whether a block next to pos holds moving liquid.
-func flowingBeside(blocks *registry.Blocks, r BlockReader, pos cube.Pos, material uint8) bool {
+func flowingBeside(blocks *registry.Blocks, r *reader, pos cube.Pos, material uint8) bool {
 	for _, n := range [...]cube.Pos{
 		{pos[0], pos[1] - 1, pos[2]}, {pos[0], pos[1] + 1, pos[2]},
 		{pos[0] + 1, pos[1], pos[2]}, {pos[0] - 1, pos[1], pos[2]},
