@@ -818,8 +818,8 @@ func (p *Player) saveSpawn(data map[string]any) {
 
 // bedRespawn is where a dead player comes back at its bed: a place to get up beside it. False
 // if it has no bed or the bed is gone, which forgets it. A bed with no room to get up beside
-// it is kept, as BDS keeps it: the player comes back around the place above the bed instead
-// (see blockedBedRespawn).
+// it is kept, as BDS keeps it: the player comes back around the place above the bed instead.
+// Either place is then checked as BDS checks any respawn point (see bedSearch).
 func (p *Player) bedRespawn(r *world.Region) (mgl32.Vec3, bool) {
 	if !p.spawn.set || p.spawn.dim != spawnOverworld || r == nil {
 		return mgl32.Vec3{}, false
@@ -834,20 +834,22 @@ func (p *Player) bedRespawn(r *world.Region) (mgl32.Vec3, bool) {
 	}
 	at, found := p.s.standUpSpot(r, p.spawn.pos, nil)
 	if !found {
-		return p.blockedBedRespawn(r), true
+		// As BDS: a bed with no room to get up beside it is kept, and the block above it
+		// becomes the saved spawn position the search starts from.
+		at = p.spawn.pos.Add(cube.Pos{0, 1, 0})
+		p.spawn.stand = at
 	}
-	return mgl32.Vec3{float32(at[0]) + 0.5, float32(at[1]) + playerEyeHeight, float32(at[2]) + 0.5}, true
+	return p.bedSearch(r, at), true
 }
 
-// blockedBedRespawn is where BDS respawns a player whose bed has no room to get up beside it:
-// the block above the bed becomes the saved spawn position, its own column is tried first,
-// then the climbing search within 16 blocks of it, then that block as it is. The climbing
-// search keeps the height of the place it found (one block above the bed in open air) and
-// does not move the player down onto the ground under it, so over a block far below the
-// player falls. Eye position.
-func (p *Player) blockedBedRespawn(r *world.Region) mgl32.Vec3 {
-	base := p.spawn.pos.Add(cube.Pos{0, 1, 0})
-	p.spawn.stand = base
+// bedSearch is where BDS respawns a player whose bed gave base, the place to get up beside
+// it or, with no room there, the block above the bed. BDS checks base like any respawn
+// point: its own column first, then the climbing search within 16 blocks of it, then base
+// as it is. So a place to get up in leaves (BDS lets the spot above the bed be leaves) is
+// left for any column within 16 blocks that does not stand on leaves. The climbing search
+// keeps the height of the place it found and does not move the player down onto the ground
+// under it, so over a block far below the player falls. Eye position.
+func (p *Player) bedSearch(r *world.Region, base cube.Pos) mgl32.Vec3 {
 	q := respawnSearch{s: p.s, r: r, spawn: base,
 		raise: p.GameMode() == GameModeSurvival && !p.Flying() && p.s.level.SpawnRadius != 0}
 	if pos, ok := q.fallback(); ok {
