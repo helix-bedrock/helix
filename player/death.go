@@ -189,9 +189,17 @@ func (p *Player) tickRespawn() {
 			p.moveZones(at)
 			return
 		}
-		spawn := p.decideRespawn(p.respawnShown())
+		// As BDS: the search runs now, before ReadyToSpawn, and that packet carries its
+		// result. The client puts itself there and the respawn action keeps it there; BDS
+		// sends no move after it. The column top is only the Searching packet's area.
+		spawn := p.decideRespawn(p.respawnPoint())
+		shown := spawn
+		if p.respawnAt.Dimension == nil {
+			shown = p.respawnShown(spawn)
+		}
+		p.respawnPos = spawn
 		p.moveZones(spawn)
-		p.send(&packet.Respawn{Position: spawn, State: packet.RespawnStateSearchingForSpawn},
+		p.send(&packet.Respawn{Position: shown, State: packet.RespawnStateSearchingForSpawn},
 			&packet.Respawn{Position: spawn, State: packet.RespawnStateReadyToSpawn})
 		p.respawn = respawnWaitAction
 	default:
@@ -274,7 +282,7 @@ func handlePlayerAction(p *Player, pk *packet.PlayerAction) {
 		p.toOverworldSpawn(true)
 		return
 	}
-	p.s.game.sys.Respawn(p, p.respawnPoint())
+	p.s.game.sys.Respawn(p, p.respawnPos)
 }
 
 // respawnPoint is where a dead player comes back: beside its anchor when it is in the
@@ -291,22 +299,20 @@ func (p *Player) respawnPoint() mgl32.Vec3 {
 	return p.worldRespawn(p.entity.Region())
 }
 
-// respawnShown is where the respawn sequence first puts a player with a bed spawn, as BDS's
-// respawn state machine (state 7) does: the saved spawn position (SpawnX/Z)
-// raised to the top of its column, solid blocks, water and leaves counted, so a tower over
-// it (where the player stood when it slept) puts the player on its top until the respawn
-// action stands it beside the bed. Without a bed spawn, or with the column not loaded
-// here, it is the respawn point.
-func (p *Player) respawnShown() mgl32.Vec3 {
+// respawnShown is the area BDS's respawn sequence sends in its Searching packet for a bed
+// spawn, before the ReadyToSpawn one with the place found: the saved spawn position
+// (SpawnX/Z) raised to the top of its column, solid blocks, water and leaves counted.
+// Without a bed spawn, or with the column not loaded here, it is found, the place found.
+func (p *Player) respawnShown(found mgl32.Vec3) mgl32.Vec3 {
 	r := p.entity.Region()
 	if !p.spawn.set || p.spawn.dim != spawnOverworld || p.dim != p.s.overworld || r == nil {
-		return p.respawnPoint()
+		return found
 	}
 	q := respawnSearch{s: p.s, r: r}
 	stand := p.spawn.stand
 	top, ok := q.surface(stand[0], stand[2])
 	if !ok {
-		return p.respawnPoint()
+		return found
 	}
 	return mgl32.Vec3{float32(stand[0]) + 0.5, float32(top) + eyeHeight, float32(stand[2]) + 0.5}
 }

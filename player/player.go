@@ -234,6 +234,10 @@ type Player struct {
 	// where a RespawnEvent listener brings the player back (lifeevents.go).
 	dying     deathChoice
 	respawnAt world.Location
+	// respawnPos is the eye position the respawn sequence found and sent in ReadyToSpawn: as
+	// BDS, the respawn action brings the player back exactly there, where the client already
+	// put itself. Set while respawn is respawnWaitAction.
+	respawnPos mgl32.Vec3
 	// sculkTaken is set when a sculk catalyst took the player's last death, so no other
 	// catalyst takes it too; cleared as each death's entity_die event is posted.
 	sculkTaken bool
