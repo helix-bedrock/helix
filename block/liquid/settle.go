@@ -166,10 +166,22 @@ func (l *Liquids) opensInChunk(c *chunk.Chunk, k Kind, x uint8, y int16, z uint8
 // next chunk lets it move, and returns, in edge's array, the liquid whose
 // neighbour is not loaded yet. Runs: owner of the region.
 func (l *Liquids) SettleEdges(r *world.Region, edge []chunk.ScheduledBlockUpdate) []chunk.ScheduledBlockUpdate {
+	if len(edge) == 0 {
+		return edge
+	}
+	loaded := neighbourChunks(r, edge[0].Pos)
+	if loaded == 0 {
+		// Every side leads into a chunk that is not loaded: all stay unknown.
+		return edge
+	}
 	waiting := edge[:0]
 	for _, u := range edge {
 		i, ok := l.at(u.Block)
 		if !ok {
+			continue
+		}
+		if outwardChunks(u.Pos)&loaded == 0 {
+			waiting = append(waiting, u)
 			continue
 		}
 		switch l.opensOutward(r, u.Pos, i.kind) {
@@ -183,6 +195,52 @@ func (l *Liquids) SettleEdges(r *world.Region, edge []chunk.ScheduledBlockUpdate
 		}
 	}
 	return waiting
+}
+
+// Bits of the four chunks beside a chunk, for neighbourChunks and outwardChunks.
+const (
+	sideWest uint8 = 1 << iota
+	sideEast
+	sideNorth
+	sideSouth
+)
+
+// neighbourChunks returns the bits of the chunks beside pos's chunk that are loaded in r.
+func neighbourChunks(r *world.Region, pos cube.Pos) uint8 {
+	cx, cz := int32(pos[0]>>4), int32(pos[2]>>4) //nolint:gosec // block X and Z fit int32 chunks
+	var m uint8
+	if r.ChunkLoaded(mcdb.ChunkPos{cx - 1, cz}) {
+		m |= sideWest
+	}
+	if r.ChunkLoaded(mcdb.ChunkPos{cx + 1, cz}) {
+		m |= sideEast
+	}
+	if r.ChunkLoaded(mcdb.ChunkPos{cx, cz - 1}) {
+		m |= sideNorth
+	}
+	if r.ChunkLoaded(mcdb.ChunkPos{cx, cz + 1}) {
+		m |= sideSouth
+	}
+	return m
+}
+
+// outwardChunks returns the bits of the chunks pos's sides lead into, the ones
+// opensOutward reads.
+func outwardChunks(pos cube.Pos) uint8 {
+	var m uint8
+	switch pos[0] & 15 {
+	case 0:
+		m |= sideWest
+	case chunkEdge:
+		m |= sideEast
+	}
+	switch pos[2] & 15 {
+	case 0:
+		m |= sideNorth
+	case chunkEdge:
+		m |= sideSouth
+	}
+	return m
 }
 
 // outward is what a liquid's sides into the next chunk allow.

@@ -219,6 +219,16 @@ func (r *Region) Block(pos cube.Pos, layer uint8) (uint32, bool) {
 	return c.col.Chunk.Block(uint8(pos[0]&15), int16(pos[1]), uint8(pos[2]&15), layer), true //nolint:gosec // masked and range-checked
 }
 
+// ChunkLoaded reports whether Block finds the chunk at pos in this region: it is loaded here
+// and the region is ticking. Runs: owner.
+func (r *Region) ChunkLoaded(pos mcdb.ChunkPos) bool {
+	if !r.ticking.Load() {
+		return false
+	}
+	_, ok := r.chunks[pos]
+	return ok
+}
+
 // Biome returns the ID of the biome at pos, and false if its chunk is not loaded in this region.
 // Above and below the dimension's range it is the biome at the nearest height inside it. Runs:
 // owner.

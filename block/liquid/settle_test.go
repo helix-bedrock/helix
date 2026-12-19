@@ -1,10 +1,14 @@
 package liquid_test
 
 import (
+	"slices"
 	"testing"
+	"time"
 
 	"github.com/helix-bedrock/helix/block/liquid"
 	"github.com/helix-bedrock/helix/server/registry"
+	"github.com/helix-bedrock/helix/world"
+	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/chunk"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
@@ -84,4 +88,115 @@ func BenchmarkSettleSea(b *testing.B) {
 		col.ScheduledBlocks = saved[:len(saved):len(saved)]
 		edge = liq.Settle(mcdb.ChunkPos{2, -3}, col, edge[:0])
 	}
+}
+
+// settleWorld returns liquids and a flat world with the chunks within 2 of (0, 0) loaded,
+// and a function running fn on the region of chunk (0, 0).
+func settleWorld(tb testing.TB) (*liquid.Liquids, func(fn func(*world.Region))) {
+	tb.Helper()
+	s := registry.NewSetup(nil, "minecraft")
+	if err := registry.Vanilla(s); err != nil {
+		tb.Fatal(err)
+	}
+	reg, err := s.Freeze()
+	if err != nil {
+		tb.Fatal(err)
+	}
+	db, err := mcdb.Config{Blocks: reg.Blocks}.Open(tb.TempDir())
+	if err != nil {
+		tb.Fatal(err)
+	}
+	tb.Cleanup(func() { _ = db.Close() })
+	r, _ := mcdb.Overworld.Range()
+	flat, err := world.ParseFlat("", reg.Blocks, reg.Biomes, r)
+	if err != nil {
+		tb.Fatal(err)
+	}
+	liq := liquid.New(reg.Blocks)
+	conf := world.DefaultConfig()
+	conf.Store, conf.Blocks, conf.Biomes, conf.Generator, conf.Ticker = db, reg.Blocks, reg.Biomes, flat, liq
+	d, err := world.New(conf)
+	if err != nil {
+		tb.Fatal(err)
+	}
+	tb.Cleanup(func() { _ = d.Close() })
+	v := d.AddViewer(func(packet.Packet) {}, func() {})
+	tb.Cleanup(v.Close)
+	v.Move(mcdb.ChunkPos{}, 2)
+	select {
+	case <-v.Ready():
+	case <-time.After(time.Minute):
+		tb.Fatal("zone never loaded")
+	}
+	return liq, func(fn func(*world.Region)) {
+		done := make(chan struct{})
+		d.RunAt(mcdb.ChunkPos{}, func(r *world.Region) { fn(r); close(done) })
+		<-done
+	}
+}
+
+// edgeWater returns water on every side block of chunk (cx, cz) at y, as Settle returns it.
+func edgeWater(water uint32, cx, cz, y int) []chunk.ScheduledBlockUpdate {
+	var edge []chunk.ScheduledBlockUpdate
+	for x := range 16 {
+		for z := range 16 {
+			if x == 0 || x == 15 || z == 0 || z == 15 {
+				edge = append(edge, chunk.ScheduledBlockUpdate{Pos: cube.Pos{cx<<4 | x, y, cz<<4 | z}, Block: water, Tick: 5})
+			}
+		}
+	}
+	return edge
+}
+
+// TestSettleEdges checks that edge water whose next chunk is not loaded waits, in order,
+// and edge water beside loaded open air gets its tick.
+func TestSettleEdges(t *testing.T) {
+	liq, run := settleWorld(t)
+	water, _ := liq.Block(liquid.Water, 0)
+	run(func(r *world.Region) {
+		far := edgeWater(water, 1000, 1000, -60)
+		want := slices.Clone(far)
+		if got := liq.SettleEdges(r, far); !slices.Equal(got, want) {
+			t.Errorf("far chunk: %d of %d waiting, want all in order", len(got), len(want))
+		}
+		// Find a loaded chunk whose east neighbour is not loaded: its east side waits,
+		// its west side (open air in the next chunk) is queued.
+		cx := 0
+		for r.ChunkLoaded(mcdb.ChunkPos{int32(cx + 1), 0}) {
+			cx++
+		}
+		if !r.ChunkLoaded(mcdb.ChunkPos{int32(cx - 1), 0}) {
+			t.Skip("no loaded west neighbour")
+		}
+		edge := edgeWater(water, cx, 0, -60)
+		got := liq.SettleEdges(r, edge)
+		if p := (cube.Pos{cx<<4 | 15, -60, 5}); !slices.ContainsFunc(got, func(u chunk.ScheduledBlockUpdate) bool { return u.Pos == p }) {
+			t.Errorf("east side water at %v beside an unloaded chunk does not wait", p)
+		}
+		for _, u := range got {
+			if u.Pos[0]&15 == 0 && u.Pos[2]&15 != 0 && u.Pos[2]&15 != 15 {
+				t.Errorf("%v waits, but its west chunk is loaded", u.Pos)
+			}
+		}
+		if p := (cube.Pos{cx << 4, -60, 5}); !r.HasScheduledTick(p, water) {
+			t.Errorf("west side water at %v not queued", p)
+		}
+	})
+}
+
+// BenchmarkSettleEdgesUnloaded asks about the edge of a sea chunk whose neighbours are
+// not loaded, as a chunk on the edge of the loaded area does every tick.
+func BenchmarkSettleEdgesUnloaded(b *testing.B) {
+	liq, run := settleWorld(b)
+	water, _ := liq.Block(liquid.Water, 0)
+	var edge []chunk.ScheduledBlockUpdate
+	for y := 31; y <= 62; y++ {
+		edge = append(edge, edgeWater(water, 1000, 1000, y)...)
+	}
+	run(func(r *world.Region) {
+		b.ReportAllocs()
+		for b.Loop() {
+			edge = liq.SettleEdges(r, edge)
+		}
+	})
 }
