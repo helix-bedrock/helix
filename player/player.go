@@ -21,6 +21,7 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/google/uuid"
 	"github.com/helix-bedrock/helix/effect"
+	"github.com/helix-bedrock/helix/game/scoreboard"
 	"github.com/helix-bedrock/helix/server/network"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
@@ -284,6 +285,9 @@ type Player struct {
 	// scoreboardSent says the player was sent the scoreboard's state on joining, so it is
 	// sent each change from then on.
 	scoreboardSent atomic.Bool
+	// board is the scoreboard a plugin showed the player instead of the world's; nil for
+	// the world's (SetScoreboard).
+	board atomic.Pointer[scoreboard.Board]
 	// nameTag and scoreTag are what a plugin shows over and under the player's head; an empty
 	// nameTag shows its name.
 	nameTag, scoreTag string

@@ -115,3 +115,76 @@ func TestScoreboardCommands(t *testing.T) {
 		t.Error("the fake player kept after its only objective went")
 	}
 }
+
+// A plugin changes the world's scoreboard straight from code, then gives one player a
+// scoreboard of its own and takes it back; only that player sees its board.
+func TestScoreboardPlugin(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	w, err := Start(ctx, Config{}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := w.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
+	var lat latencies
+	ids := []uint32{packet.IDSetDisplayObjective, packet.IDSetScore, packet.IDRemoveObjective}
+	alpha, err := newBot(ctx, w.memory, "alpha", 1, &lat, ids...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = alpha.Close() }()
+	beta, err := newBot(ctx, w.memory, "beta", 2, &lat, ids...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = beta.Close() }()
+
+	world := w.Host.Scoreboard()
+	if err := world.AddObjective("coins", "Coins", scoreboard.Criteria); err != nil {
+		t.Fatal(err)
+	}
+	if err := world.SetDisplay(scoreboard.List, "coins", scoreboard.Descending); err != nil {
+		t.Fatal(err)
+	}
+	if err := world.SetScore("coins", scoreboard.PlayerKey(alpha.UniqueID), 12); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "the world's board on both", func() bool {
+		return len(alpha.Received(packet.IDSetScore)) == 1 && len(beta.Received(packet.IDSetScore)) == 1
+	})
+
+	own := scoreboard.New()
+	if err := own.AddObjective("quest", "Quest", scoreboard.Criteria); err != nil {
+		t.Fatal(err)
+	}
+	if err := own.SetDisplay(scoreboard.Sidebar, "quest", scoreboard.Ascending); err != nil {
+		t.Fatal(err)
+	}
+	onPlayer(ctx, t, w, alpha, func(p *player.Player) { p.SetScoreboard(own) })
+	if err := own.SetScore("quest", scoreboard.FakeKey("Step 1"), 1); err != nil {
+		t.Fatal(err)
+	}
+	if err := world.SetScore("coins", scoreboard.PlayerKey(alpha.UniqueID), 13); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "the world's change on beta", func() bool { return len(beta.Received(packet.IDSetScore)) == 2 })
+	eventually(t, "alpha's own board", func() bool { return len(alpha.Received(packet.IDSetScore)) == 2 })
+	if got := alpha.Received(packet.IDRemoveObjective); len(got) != 1 || got[0].(*packet.RemoveObjective).ObjectiveName != "coins" {
+		t.Errorf("alpha's world board taken off as %+v", got)
+	}
+	if e := alpha.Received(packet.IDSetScore)[1].(*packet.SetScore).Entries[0]; e.DisplayName != "Step 1" || e.ObjectiveName != "quest" {
+		t.Errorf("alpha got %+v, want its own quest line", e)
+	}
+	onPlayer(ctx, t, w, alpha, func(p *player.Player) { p.SetScoreboard(nil) })
+	eventually(t, "the world's board back", func() bool { return len(alpha.Received(packet.IDSetScore)) == 3 })
+	if e := alpha.Received(packet.IDSetScore)[2].(*packet.SetScore).Entries[0]; e.Score != 13 {
+		t.Errorf("back on the world's board with %+v, want 13", e)
+	}
+	if len(beta.Received(packet.IDRemoveObjective)) != 0 {
+		t.Error("beta lost its board")
+	}
+}

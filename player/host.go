@@ -208,6 +208,8 @@ type Host struct {
 	operators *ops.List
 	// board is the world's scoreboard; its changes are sent to the players (scoreboard.go).
 	board *scoreboard.Board
+	// boards are the scoreboards watched for the players who see them.
+	boards boardViews
 	// clock is the world's time. Set before any player joins.
 	clock *daytime.Clock
 	// weather is the world's weather and chunkWeather what says where it rains; nil for none.

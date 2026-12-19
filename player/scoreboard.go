@@ -1,37 +1,128 @@
 package player
 
 import (
+	"sync"
+
 	"github.com/helix-bedrock/helix/game/scoreboard"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
 )
 
 // Scoreboard is the world's scoreboard. Plugins may read and change it from anywhere;
-// every change is sent to the players as BDS sends it. Runs: anywhere.
+// every change is sent to the players who see it as BDS sends it. Runs: anywhere.
 func (h *Host) Scoreboard() *scoreboard.Board { return h.board }
 
 // setUpScoreboard keeps the world's scoreboard, an empty one for none, and sends its
-// changes to the players who were sent its state.
+// changes to the players who see it.
 func (h *Host) setUpScoreboard(b *scoreboard.Board) {
 	if b == nil {
 		b = scoreboard.New()
 	}
 	h.board = b
-	b.Watch(h.scoreboardChanged)
+	h.boards.watched = map[*scoreboard.Board]*boardWatch{}
+	h.boards.watched[b] = &boardWatch{stop: b.Watch(func(c scoreboard.Change) { h.scoreboardChanged(b, c) })}
 }
 
-// scoreboardChanged sends a scoreboard change to every player who has the scoreboard.
-// Runs: under the board's lock, wherever the change was made.
-func (h *Host) scoreboardChanged(c scoreboard.Change) {
+// boardViews are the scoreboards players see other than the world's, each watched while
+// someone sees it.
+type boardViews struct {
+	mu sync.Mutex
+	// watched are the boards watched, with how many players see each; the world's board
+	// is always watched.
+	watched map[*scoreboard.Board]*boardWatch
+}
+
+// boardWatch is one watched board.
+type boardWatch struct {
+	// viewers is how many players see the board (not counted for the world's).
+	viewers int
+	// stop stops watching it.
+	stop func()
+}
+
+// seeBoard starts watching a plugin's board for one more player.
+func (h *Host) seeBoard(b *scoreboard.Board) {
+	if b == h.board {
+		return
+	}
+	h.boards.mu.Lock()
+	defer h.boards.mu.Unlock()
+	w, ok := h.boards.watched[b]
+	if !ok {
+		w = &boardWatch{stop: b.Watch(func(c scoreboard.Change) { h.scoreboardChanged(b, c) })}
+		h.boards.watched[b] = w
+	}
+	w.viewers++
+}
+
+// unseeBoard is one player fewer seeing a plugin's board; the last stops its watch.
+func (h *Host) unseeBoard(b *scoreboard.Board) {
+	if b == nil || b == h.board {
+		return
+	}
+	h.boards.mu.Lock()
+	defer h.boards.mu.Unlock()
+	w, ok := h.boards.watched[b]
+	if !ok {
+		return
+	}
+	if w.viewers--; w.viewers <= 0 {
+		delete(h.boards.watched, b)
+		go w.stop() // Watch's stop takes the board's lock, which a change may hold now.
+	}
+}
+
+// scoreboardChanged sends a change of board b to every player who sees b and was sent
+// its state. Runs: under b's lock, wherever the change was made.
+func (h *Host) scoreboardChanged(b *scoreboard.Board, c scoreboard.Change) {
 	pks := scoreboardPackets(c)
 	if len(pks) == 0 {
 		return
 	}
 	for _, p := range h.global.online() {
-		if p.scoreboardSent.Load() {
+		if p.scoreboardSent.Load() && p.Scoreboard() == b {
 			p.sendNow(pks...)
 		}
 	}
+}
+
+// Scoreboard is the scoreboard the player sees: the world's, unless SetScoreboard gave it
+// another. Runs: anywhere.
+func (p *Player) Scoreboard() *scoreboard.Board {
+	if b := p.board.Load(); b != nil {
+		return b
+	}
+	return p.s.board
+}
+
+// SetScoreboard shows the player a scoreboard of its own instead of the world's, as
+// Paper's Player.setScoreboard does: what it shows is taken off the player's screen and
+// b's slots and scores are sent, and from then on b's changes. Nil goes back to the
+// world's. The board is a plugin's (scoreboard.New); it is not saved. Commands and
+// selectors still read the world's scoreboard. Runs: anywhere.
+func (p *Player) SetScoreboard(b *scoreboard.Board) {
+	if b == nil {
+		b = p.s.board
+	}
+	old := p.Scoreboard()
+	if old == b {
+		return
+	}
+	p.s.seeBoard(b)
+	old.View(func(shown []scoreboard.Shown) {
+		p.scoreboardSent.Store(false)
+		for _, s := range shown {
+			p.send(&packet.RemoveObjective{ObjectiveName: s.Objective.Name})
+		}
+		if b == p.s.board {
+			p.board.Store(nil)
+		} else {
+			p.board.Store(b)
+		}
+	})
+	p.s.unseeBoard(old)
+	p.sendScoreboard()
+	p.flushNow()
 }
 
 // scoreboardPackets are the packets that tell clients of a change. Clients only know the
@@ -91,7 +182,7 @@ func scoreEntries(scores []scoreboard.Score) []protocol.ScoreboardEntry {
 // sendScoreboard sends a joining player every slot in use with its scores, then lets it
 // hear changes. Done under the board's lock, so no change is missed or comes first.
 func (p *Player) sendScoreboard() {
-	p.s.board.View(func(shown []scoreboard.Shown) {
+	p.Scoreboard().View(func(shown []scoreboard.Shown) {
 		for _, s := range shown {
 			p.send(displayPackets(s.Slot, s.Order, s.Objective, s.Scores)...)
 		}

@@ -150,6 +150,9 @@ func (g *global) join(p *Player) {
 // leave takes p off the player list and tells everyone left. Global owner only.
 func (g *global) leave(p *Player) {
 	g.remove(p)
+	if b := p.board.Load(); b != nil {
+		p.s.unseeBoard(b)
+	}
 	pk := &packet.PlayerList{Entries: []protocol.PlayerListEntry{{ActionType: protocol.PlayerListActionRemove, UUID: p.uuid}}}
 	for _, o := range g.order {
 		o.sendNow(pk)
