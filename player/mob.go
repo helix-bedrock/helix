@@ -586,8 +586,8 @@ func (p *Player) feet() mgl32.Vec3 {
 // --- mob.Hooks ---
 
 // Attack is the mob's melee hit: on a player its attack damage through the TakeHit system
-// (scaled by the difficulty there), then a push away from the mob and its weapon's extra
-// knockback and after-attack enchantments; on another mob, attackMob.
+// (scaled by the difficulty there), after its weapon's after-attack enchantments, then a
+// push away from the mob and its weapon's extra knockback; on another mob, attackMob.
 func (m *Mob) Attack(_ *mob.Mob, target behavior.ID) (hit, killed bool) {
 	// BDS swings and broadcasts ActorEvent 4 before it
 	// looks at the target.
@@ -610,13 +610,15 @@ func (m *Mob) Attack(_ *mob.Mob, target behavior.ID) (hit, killed bool) {
 	if !ok || p.entity == nil || p.dead() {
 		return false, false
 	}
+	// BDS runs the weapon's after-attack enchantments (Fire Aspect, Bane) before the hurt, so
+	// they land even when the hurt is refused.
+	m.afterAttack(p)
 	if !m.hitPlayer(r, p, m.meleeDamage(p), true) {
 		return false, false
 	}
 	if m.isGolem() {
 		m.golemThrowPlayer(p)
 	}
-	m.afterAttack(p)
 	return true, p.dead()
 }
 
@@ -656,10 +658,10 @@ func (m *Mob) attackMob(o *Mob) (hit, killed bool) {
 	if o == m || o.entity == nil || o.Dead() || o.stand != nil || r == nil {
 		return false, false
 	}
+	m.afterAttack(o) // before the hurt, as for a player target
 	if !m.hitMob(r, o, m.meleeDamage(o), true) {
 		return false, false
 	}
-	m.afterAttack(o)
 	return true, o.Dead()
 }
 

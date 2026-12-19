@@ -31,8 +31,8 @@ func (o *Mob) heldEnchants(fn func(e *Enchantment, level int16)) {
 	})
 }
 
-// afterAttack runs the held item's after-attack enchantments on target, after a hit that
-// hurt it.
+// afterAttack runs the held item's after-attack enchantments on target. As BDS, the mob
+// runs them before the hurt, so they act even on a hit the target then refuses.
 func (o *Mob) afterAttack(target Living) {
 	o.heldEnchants(func(e *Enchantment, level int16) {
 		if e.AfterAttack != nil {
