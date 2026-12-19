@@ -337,6 +337,34 @@ func (t *Ticker) SetChestViewers(r *world.Region, pos cube.Pos, n int32) {
 	}
 }
 
+// SetShulkerOpen is a player opening (open) or closing the shulker box at pos. As in BDS,
+// each open takes the box out of the circuit and each close puts it back at once, before
+// the lid shuts: while it is out, nothing stands on the corner past it, so wire steps up
+// or down past an open box as it would past air. Runs: owner of the region.
+func (t *Ticker) SetShulkerOpen(r *world.Region, pos cube.Pos, open bool) {
+	block, ok := r.Block(pos, 0)
+	if !ok || t.kind(block) != kindShulker {
+		return
+	}
+	c, p := t.circuitOf(r), toPos(pos)
+	if open {
+		c.sys.Remove(p)
+	} else {
+		shulkerConsumer(c, p)
+	}
+	c.sys.Invalidate(p)
+}
+
+// shulkerConsumer makes the shulker box at p what BDS has while it is shut, measured on a
+// running BDS 1.26.70: a consumer set as the lamp is, which power does nothing to. A box
+// already in the circuit keeps its component.
+func shulkerConsumer(c *regionCircuit, p redstone.Pos) {
+	if comp := c.sys.Create(p, redstone.KindConsumer, redstone.Down); comp != nil {
+		comp.SetSideInput(true)
+		comp.SetFromCapacitor(false)
+	}
+}
+
 // BDS's names in a note block's block entity.
 const (
 	noteTag = "note"

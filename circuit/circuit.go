@@ -933,11 +933,7 @@ func (t *Ticker) setup(c *regionCircuit, pos cube.Pos, block uint32, load bool) 
 			comp.SetFromCapacitor(false)
 		}
 	case kindShulker:
-		// Measured on a running BDS 1.26.70: set as the lamp is, and power does nothing to it.
-		if comp := c.sys.Create(p, redstone.KindConsumer, redstone.Down); comp != nil {
-			comp.SetSideInput(true)
-			comp.SetFromCapacitor(false)
-		}
+		shulkerConsumer(c, p)
 	case kindCommand:
 		// As BDS 1.26.70 (measured): made by the same pass as the lamp's and set as the lamp
 		// is, whatever way the block faces; no source of power.

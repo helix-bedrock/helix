@@ -664,6 +664,36 @@ func TestTrappedChestPowersWhileOpen(t *testing.T) {
 	w.wait(t, func(r *world.Region) bool { return w.name(r, lamp) == "minecraft:redstone_lamp" })
 }
 
+// TestOpenShulkerLetsWireStep puts a shulker box on the corner wire climbs past onto a
+// stone block: shut, it cuts the step; open, the wire on the stone is powered, as in BDS.
+func TestOpenShulkerLetsWireStep(t *testing.T) {
+	w := openWorld(t)
+	low, box, high := cube.Pos{4, surfaceY, 4}, cube.Pos{4, surfaceY + 1, 4}, cube.Pos{5, surfaceY + 1, 4}
+	wire := w.state(t, "minecraft:redstone_wire", nil)
+	w.run(func(r *world.Region) {
+		place(r, box, w.state(t, "minecraft:undyed_shulker_box", nil))
+		place(r, cube.Pos{5, surfaceY, 4}, w.state(t, "minecraft:stone", nil))
+		place(r, high, wire)
+		place(r, low, wire)
+		place(r, cube.Pos{3, surfaceY, 4}, wire)
+		place(r, cube.Pos{2, surfaceY, 4}, w.state(t, "minecraft:redstone_torch", map[string]any{"torch_facing_direction": "top"}))
+	})
+	signal := func(r *world.Region, at cube.Pos) int32 {
+		s, _ := w.states(r, at)["redstone_signal"].(int32)
+		return s
+	}
+	w.wait(t, func(r *world.Region) bool { return signal(r, low) > 0 })
+	w.run(func(r *world.Region) {
+		if s := signal(r, high); s != 0 {
+			t.Errorf("shut box: wire on the stone has %d, want 0", s)
+		}
+	})
+	w.run(func(r *world.Region) { w.circuits.SetShulkerOpen(r, box, true) })
+	w.wait(t, func(r *world.Region) bool { return signal(r, high) > 0 })
+	w.run(func(r *world.Region) { w.circuits.SetShulkerOpen(r, box, false) })
+	w.wait(t, func(r *world.Region) bool { return signal(r, high) == 0 })
+}
+
 func TestPowerLightsTNT(t *testing.T) {
 	w := openWorld(t)
 	got := make(chan cube.Pos, 1)

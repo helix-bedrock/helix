@@ -530,6 +530,7 @@ func (s *Server) hookCircuits(host *player.Host) {
 		HitBell:       c.HitBell,
 		Destroy:       c.DestroyBlock,
 		ChestViewers:  c.SetChestViewers,
+		ShulkerOpen:   c.SetShulkerOpen,
 		CartOnRail:    c.CartOnRail,
 		HitTarget:     c.HitTarget,
 		StrikeRod:     c.StrikeRod,

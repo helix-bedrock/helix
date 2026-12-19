@@ -910,6 +910,7 @@ func (c *Chest) addViewer(r *world.Region, p *Player) {
 	c.viewers = append(c.viewers, p)
 	c.open = true
 	c.viewersChanged(r)
+	c.shulkerCircuit(r, true)
 	if len(c.viewers) == 1 && c.mobViewers == 0 {
 		c.blockEvent(r)
 		c.barrelOpen(r, true)
@@ -924,6 +925,7 @@ func (c *Chest) removeViewer(r *world.Region, p *Player) {
 	}
 	c.viewers = slices.Delete(c.viewers, i, i+1)
 	c.viewersChanged(r)
+	c.shulkerCircuit(r, false)
 	if len(c.viewers) == 0 && c.mobViewers == 0 {
 		c.open = false
 		c.blockEvent(r)

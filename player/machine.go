@@ -467,6 +467,9 @@ type CircuitHooks struct {
 	Destroy func(r *world.Region, pos cube.Pos, block uint32, item string)
 	// ChestViewers says how many have the trapped chest at pos open.
 	ChestViewers func(r *world.Region, pos cube.Pos, n int32)
+	// ShulkerOpen is a player opening (open) or closing the shulker box at pos, each time
+	// one does, which takes the box out of the circuit while it is open, as in BDS.
+	ShulkerOpen func(r *world.Region, pos cube.Pos, open bool)
 	// RingBell is a player with this yaw clicking the bell at pos, false if that does not
 	// ring it.
 	RingBell func(r *world.Region, pos cube.Pos, block uint32, yaw float32) bool
@@ -511,6 +514,15 @@ type CircuitHooks struct {
 
 // SetCircuitHooks sets what redstone answers for. Call it before any player joins.
 func (s *Host) SetCircuitHooks(h CircuitHooks) { s.circuits = h }
+
+// shulkerCircuit tells the circuit a player opened (open) or closed a shulker box. BDS does
+// it for every player, not only the first to open or the last to close: the first of two
+// viewers to close puts the box back while the lid is still up.
+func (c *Chest) shulkerCircuit(r *world.Region, open bool) {
+	if report := c.s.circuits.ShulkerOpen; report != nil && c.shulker && c.cart == nil && c.boat == nil {
+		report(r, c.pos, open)
+	}
+}
 
 // viewersChanged tells a trapped chest, both halves of a double one, who has it open.
 func (c *Chest) viewersChanged(r *world.Region) {
