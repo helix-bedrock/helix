@@ -221,6 +221,8 @@ type Ticker struct {
 	// wireStates holds, for each block state, the state wireState gives for each of
 	// its 81 sets of connections, filled the first time the state is asked about.
 	wireStates []atomic.Pointer[[wireCombos]uint32]
+	// withs holds, for each block state, the answers with gave for it so far.
+	withs []atomic.Pointer[[]withEntry]
 	// dispense fires dispensers and droppers. Set before any player joins.
 	dispense DispenseFunc
 	// sculk is what the player package does for sculk blocks.
@@ -307,6 +309,7 @@ func NewTicker(reg *registry.Registry, attached *attach.Table, fall FallFunc, ne
 	}
 	t := &Ticker{settings: NewSettings(DefaultConfig()), BlockTicker: next, blocks: blocks, items: reg.Items, attach: attached, fall: fall}
 	t.wireStates = make([]atomic.Pointer[[wireCombos]uint32], blocks.Count())
+	t.withs = make([]atomic.Pointer[[]withEntry], blocks.Count())
 	if t.pistons, err = loadPistonRules(); err != nil {
 		return nil, fmt.Errorf("circuit: %w", err)
 	}
@@ -1160,8 +1163,55 @@ func (t *Ticker) setByCircuit(c *regionCircuit, pos cube.Pos, block uint32) {
 	c.sys.Lock(false)
 }
 
-// with returns block with one state changed.
+// withEntry is one answer of with: block with key set to v is id.
+type withEntry struct {
+	key string
+	v   any
+	id  uint32
+}
+
+// maxWiths is how many answers with keeps for one block state: far more than any
+// block's circuit code asks for.
+const maxWiths = 32
+
+// with returns block with one state changed. The registry never changes, so each answer
+// is looked up once and kept with the block state; a value of any type but the ones block
+// states hold is looked up every time.
 func (t *Ticker) with(block uint32, key string, v any) uint32 {
+	switch v.(type) {
+	case uint8, int32, string, bool:
+	default:
+		return t.lookupWith(block, key, v)
+	}
+	if int(block) >= len(t.withs) {
+		return t.lookupWith(block, key, v)
+	}
+	slot := &t.withs[block]
+	old := slot.Load()
+	if old != nil {
+		for _, e := range *old {
+			if e.key == key && e.v == v {
+				return e.id
+			}
+		}
+	}
+	id := t.lookupWith(block, key, v)
+	for old == nil || len(*old) < maxWiths {
+		var next []withEntry
+		if old != nil {
+			next = append(next, *old...)
+		}
+		next = append(next, withEntry{key: key, v: v, id: id})
+		if slot.CompareAndSwap(old, &next) {
+			break
+		}
+		old = slot.Load()
+	}
+	return id
+}
+
+// lookupWith is with through the registry.
+func (t *Ticker) lookupWith(block uint32, key string, v any) uint32 {
 	states := t.blocks.States(block)
 	if _, ok := states[key]; !ok {
 		return block

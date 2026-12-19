@@ -1,6 +1,7 @@
 package circuit
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/helix-bedrock/helix/block/attach"
@@ -74,6 +75,67 @@ func BenchmarkWireState(b *testing.B) {
 		b.ReportAllocs()
 		for b.Loop() {
 			_ = tk.wireStateOf(wire, wireSide, wireNone, wireSide, wireUp)
+		}
+	})
+}
+
+// TestWithTable checks with against the registry lookup for every state of every block,
+// every state key and every value that key takes in the block's states, asked twice so
+// the second answer comes from what was kept.
+func TestWithTable(t *testing.T) {
+	tk := wireTicker(t)
+	values := map[string]map[string][]any{}     // block name -> key -> distinct values
+	for id := range uint32(tk.blocks.Count()) { //nolint:gosec // registry IDs fit
+		name := tk.blocks.Name(id)
+		if values[name] == nil {
+			values[name] = map[string][]any{}
+		}
+		for k, v := range tk.blocks.States(id) {
+			if !slices.Contains(values[name][k], v) {
+				values[name][k] = append(values[name][k], v)
+			}
+		}
+	}
+	checked := 0
+	for id := range uint32(tk.blocks.Count()) { //nolint:gosec // registry IDs fit
+		for k, vs := range values[tk.blocks.Name(id)] {
+			for range 2 {
+				for _, v := range vs {
+					if got, want := tk.with(id, k, v), tk.lookupWith(id, k, v); got != want {
+						t.Fatalf("block %d %s=%v: %d, registry says %d", id, k, v, got, want)
+					}
+					checked++
+				}
+			}
+		}
+		// A key the block does not have, and a value of another type.
+		if got := tk.with(id, "no_such_state", int32(1)); got != id {
+			t.Fatalf("block %d with an unknown key became %d", id, got)
+		}
+	}
+	t.Logf("%d answers checked", checked)
+}
+
+// BenchmarkWith is one state change of a block asked for again.
+func BenchmarkWith(b *testing.B) {
+	tk := wireTicker(b)
+	var wire uint32
+	for id := range uint32(tk.blocks.Count()) { //nolint:gosec // registry IDs fit
+		if _, ok := tk.blocks.States(id)[wireSides[0].state]; ok {
+			wire = id
+			break
+		}
+	}
+	b.Run("lookup", func(b *testing.B) {
+		b.ReportAllocs()
+		for b.Loop() {
+			_ = tk.lookupWith(wire, "redstone_signal", int32(7))
+		}
+	})
+	b.Run("kept", func(b *testing.B) {
+		b.ReportAllocs()
+		for b.Loop() {
+			_ = tk.with(wire, "redstone_signal", int32(7))
 		}
 	})
 }
