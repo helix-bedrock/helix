@@ -1,0 +1,96 @@
+package player
+
+import (
+	"testing"
+
+	"github.com/go-gl/mathgl/mgl32"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix/game/portal"
+	"github.com/helix-bedrock/helix/world"
+	"github.com/helix-bedrock/world/cube"
+)
+
+// TestPearlIntoEndGateway throws a pearl at an end gateway in the End: the pearl stops on
+// it, the thrower lands in it and the gateway sends them to its exit.
+func TestPearlIntoEndGateway(t *testing.T) {
+	p, d := meleeScene(t)
+	p.s.end = d
+	at, exit := cube.Pos{4, -1, 8}, cube.Pos{11, -2, 11}
+	var g *EndGateway
+	onRegion(d, func(r *world.Region) {
+		setNamed(t, p, r, at, blockname.EndGateway, nil)
+		be, _ := r.BlockEntity(at)
+		g, _ = be.(*EndGateway)
+	})
+	if g == nil {
+		t.Fatal("no gateway block entity")
+	}
+	spec, _ := p.s.projectileSpec(nameEnderPearl, "")
+	var pearl *Projectile
+	runIn(t, d, func(r *world.Region) {
+		g.SetExit(r, at, exit)
+		pearl = p.s.SpawnProjectile(r.Dimension(), spec, mgl32.Vec3{4.5, -0.5, 5.5}, mgl32.Vec3{0, 0, 1}, spec.Power, p)
+	})
+	want := mgl32.Vec3{11.5, -1, 11.5}
+	waitRegion(t, d, func(*world.Region) bool {
+		return pearl.gone && p.entity.Position().Sub(mgl32.Vec3{0, eyeHeight, 0}) == want
+	})
+}
+
+// TestItemThroughEndPortal drops an item into an end portal in the End: it comes out at
+// the overworld's spawn. The test's one dimension stands in for both, so the item only
+// moves to the spawn.
+func TestItemThroughEndPortal(t *testing.T) {
+	p, d := meleeScene(t)
+	p.s.end, p.s.overworld = d, d
+	blocks, err := portal.NewBlocks(p.s.reg.Blocks)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.s.portals = &portal.Portals{Blocks: blocks}
+	p.s.level.Spawn = [3]int32{10, -1, 10}
+	at := cube.Pos{4, -1, 4}
+	var item *ItemActor
+	onRegion(d, func(r *world.Region) {
+		setNamed(t, p, r, at, blockname.EndPortal, nil)
+		item = p.s.spawnItem(r.Dimension(), ItemStack{Name: "minecraft:emerald", Count: 1}, mgl32.Vec3{4.5, 0.5, 4.5}, mgl32.Vec3{}, 0, 0)
+	})
+	waitRegion(t, d, func(*world.Region) bool { return item.taken })
+	waitRegion(t, d, func(r *world.Region) bool {
+		for _, e := range r.AppendEntitiesIn(nil, 9, 9, 12, 12) {
+			if _, ok := e.Owner().(*ItemActor); ok {
+				return true
+			}
+		}
+		return false
+	})
+}
+
+// TestOrbSpread checks a new orb gets BDS's random speed: up to 0.2 either way across and up
+// to 0.4 upward.
+func TestOrbSpread(t *testing.T) {
+	p, d := meleeScene(t)
+	moved := false
+	onRegion(d, func(r *world.Region) {
+		for range 12 {
+			p.s.spawnOrbOrMerge(r, mgl32.Vec3{0.5, 10, 0.5}, 1)
+		}
+	})
+	runIn(t, d, func(r *world.Region) {
+		for _, e := range r.AppendEntitiesIn(nil, -4, -4, 5, 5) {
+			o, ok := e.Owner().(*XPOrb)
+			if !ok {
+				continue
+			}
+			v := o.body.vel
+			if v[0] < -0.2 || v[0] > 0.2 || v[2] < -0.2 || v[2] > 0.2 || v[1] < 0 || v[1] > 0.4 {
+				t.Errorf("orb speed %v out of range", v)
+			}
+			moved = moved || v.Len() > 0
+		}
+	})
+	if !moved {
+		t.Error("no orb got a speed")
+	}
+}

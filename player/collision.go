@@ -29,6 +29,22 @@ func (s *Host) boxesAt(r *world.Region, pos cube.Pos, b uint32) []registry.Box {
 	return s.boxesAsked(r, pos, b, nil)
 }
 
+// pearlBoxesAt is what a thrown ender pearl hits: the blocks' own boxes, and an end
+// gateway with its block entity as a whole block. A pearl thrown into a gateway on BDS
+// sends its thrower through it (seen in game; the gateway itself never takes the pearl),
+// so the pearl stops on the gateway, the thrower lands in it and the gateway sends them on.
+func (s *Host) pearlBoxesAt(r *world.Region, pos cube.Pos, b uint32) []registry.Box {
+	if s.reg.Blocks.Name(b) == blockname.EndGateway {
+		if be, ok := r.BlockEntity(pos); ok {
+			if _, gateway := be.(*EndGateway); gateway {
+				return endGatewayFull
+			}
+		}
+		return nil
+	}
+	return s.boxesAt(r, pos, b)
+}
+
 // boxesFor is boxesAt for an entity whose box is lo..hi and of which nothing else is known.
 func (s *Host) boxesFor(r *world.Region, pos cube.Pos, b uint32, lo, hi mgl32.Vec3) []registry.Box {
 	return s.boxesAsked(r, pos, b, &shapeAsker{lo: lo, hi: hi})

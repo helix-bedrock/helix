@@ -35,6 +35,10 @@ const (
 	xpOrbSplitAbove = 12000
 	xpOrbSplitParts = 12
 	xpOrbSplitBy    = 13
+	// xpOrbSpreadSide is the most a new orb's x and z speed can be either way, and
+	// xpOrbSpreadUp the most its upward speed can be, in blocks per tick.
+	xpOrbSpreadSide = 0.2
+	xpOrbSpreadUp   = 0.4
 	// xpOrbSeek2 is the squared distance within which an orb follows a player, and
 	// xpOrbSeekRetry how often, in ticks, it may look for a closer one.
 	xpOrbSeek2     = 64
@@ -151,7 +155,17 @@ func (s *Host) spawnOrbOrMerge(r *world.Region, pos mgl32.Vec3, value int32) {
 	}
 	o := &XPOrb{s: s, value: value, health: itemHealth}
 	o.body.s = s
-	o.entity = r.Dimension().AddEntity(o.config(s.newUniqueID(), s.runtimeIDs.Add(1), pos, world.Rotation{}))
+	// A new orb flies off as in BDS: each axis its own draw, up to xpOrbSpreadSide either
+	// way across and xpOrbSpreadUp upward, facing a random way. Orbs loaded from a save
+	// keep their saved motion instead.
+	o.body.vel = mgl32.Vec3{
+		(rand.Float32()*2 - 1) * xpOrbSpreadSide, //nolint:gosec // gameplay randomness
+		rand.Float32() * xpOrbSpreadUp,           //nolint:gosec // gameplay randomness
+		(rand.Float32()*2 - 1) * xpOrbSpreadSide, //nolint:gosec // gameplay randomness
+	}
+	rot := world.Rotation{Yaw: rand.Float32() * 360} //nolint:gosec // gameplay randomness
+	rot.HeadYaw = rot.Yaw
+	o.entity = r.Dimension().AddEntity(o.config(s.newUniqueID(), s.runtimeIDs.Add(1), pos, rot))
 }
 
 // orbsNear returns the orbs in the block-sized space from pos, but not skip.
@@ -291,6 +305,9 @@ func (o *XPOrb) tick(e *world.Entity) {
 	}
 	if !e.Apply(world.Movement{Pos: pos, Rot: e.Rotation(), OnGround: onGround, Tick: e.Tick()}) {
 		*vel = mgl32.Vec3{}
+	}
+	if o.orbEndPortal(r, e) {
+		return
 	}
 	drag := float32(xpOrbDrag)
 	if onGround {

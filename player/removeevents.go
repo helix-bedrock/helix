@@ -31,8 +31,9 @@ const (
 	// RemoveEnteredBlock is a mob that went into a block that keeps it: a bee into its hive or
 	// nest.
 	RemoveEnteredBlock
-	// RemoveChangedDimension is a mob that went through a portal: it is taken out here and made
-	// again from its saved data in the other dimension.
+	// RemoveChangedDimension is a mob, dropped item or experience orb that went through a
+	// portal: it is taken out here and made again from its saved data in the other
+	// dimension.
 	RemoveChangedDimension
 )
 

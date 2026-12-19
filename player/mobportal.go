@@ -208,15 +208,7 @@ func (m *Mob) enterEndPortal(r *world.Region) {
 		if s.overworld == nil {
 			return
 		}
-		lv := s.level
-		spawn := mgl32.Vec3{float32(lv.Spawn[0]) + 0.5, float32(lv.Spawn[1]), float32(lv.Spawn[2]) + 0.5}
-		if rg := s.overworld.Range(); int(lv.Spawn[1]) < rg[0] || int(lv.Spawn[1]) > rg[1] {
-			spawn[1] = 100
-			if lv.Surface != 0 {
-				spawn[1] = float32(lv.Surface)
-			}
-		}
-		m.changeDimension(s.overworld, spawn, nil)
+		m.changeDimension(s.overworld, s.endExitFeet(), nil)
 		return
 	}
 	if s.end == nil {
@@ -225,6 +217,21 @@ func (m *Mob) enterEndPortal(r *world.Region) {
 	arrival := portal.EndArrival
 	feet := mgl32.Vec3{float32(arrival[0]) + 0.5, float32(arrival[1]), float32(arrival[2]) + 0.5}
 	m.changeDimension(s.end, feet, &portalArrival{end: true, target: feet})
+}
+
+// endExitFeet is where anything but a player lands in the overworld out of an end portal:
+// the world spawn, at height 100 (or the world's surface) if the spawn's height is out of
+// the overworld. The overworld must exist.
+func (s *Host) endExitFeet() mgl32.Vec3 {
+	lv := s.level
+	spawn := mgl32.Vec3{float32(lv.Spawn[0]) + 0.5, float32(lv.Spawn[1]), float32(lv.Spawn[2]) + 0.5}
+	if rg := s.overworld.Range(); int(lv.Spawn[1]) < rg[0] || int(lv.Spawn[1]) > rg[1] {
+		spawn[1] = 100
+		if lv.Surface != 0 {
+			spawn[1] = float32(lv.Surface)
+		}
+	}
+	return spawn
 }
 
 // changeDimension moves the mob to feet in another dimension: it is saved, taken out of its

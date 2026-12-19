@@ -228,14 +228,21 @@ func (s *Host) loadEntity(r *world.Region, at mcdb.ChunkPos, saved chunk.Entity)
 // loadItem brings back an item entity, as BDS loads its Age and Item, with no pick-up
 // delays.
 func (s *Host) loadItem(r *world.Region, at mcdb.ChunkPos, saved chunk.Entity) bool {
+	_, ok := s.restoreItem(r, at, saved)
+	return ok
+}
+
+// restoreItem is loadItem returning the item it brought back, nil and false if the save
+// holds none.
+func (s *Host) restoreItem(r *world.Region, at mcdb.ChunkPos, saved chunk.Entity) (*ItemActor, bool) {
 	item, ok := saved.Data[nbtkey.Item].(map[string]any)
 	pos, okPos := floats(saved.Data[nbtkey.Pos])
 	if !ok || !okPos || len(pos) != 3 {
-		return false
+		return nil, false
 	}
 	stack := itemFromNBT(item)
 	if stack.Empty() {
-		return false
+		return nil, false
 	}
 	// The stack holds the item now, packed; keeping the decoded copy too held every dropped
 	// shulker box of books twice, once as millions of map entries and strings. saveEntity
@@ -261,7 +268,7 @@ func (s *Host) loadItem(r *world.Region, at mcdb.ChunkPos, saved chunk.Entity) b
 	if s.game != nil && s.game.itemLoadEv.Has() {
 		s.game.itemLoadEv.fire(&ItemLoadEvent{Item: i, Region: r, Pos: mgl32.Vec3{pos[0], pos[1], pos[2]}})
 	}
-	return true
+	return i, true
 }
 
 // spawnPackets show the item to a player. The data is a first pass, not yet
@@ -354,6 +361,10 @@ func (i *ItemActor) tick(e *world.Entity) {
 	if !st.rest {
 		i.place(r, e, st.pos, st.hitY)
 		i.itemStickyBlocks(r, e.Position(), st.inWater)
+		// An item at rest is on something solid, so only a moving one can fall into a portal.
+		if i.itemEndPortal(r, e) {
+			return
+		}
 	}
 	if i.onGround {
 		// An item on a big dripleaf tips it, moving or at rest, as any actor standing on one does.

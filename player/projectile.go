@@ -1044,7 +1044,11 @@ func faceNormal(pos, lo, hi, vel mgl32.Vec3) mgl32.Vec3 {
 func (t *Projectile) firstHit(r *world.Region, from, to mgl32.Vec3) (projectileHit, projectileHitKind) {
 	best, kind := projectileHit{}, projectileHitNone
 	limit := float64(2)
-	if at, block, lo, hi, ok := t.s.clipBlocks(r, from, to); ok {
+	shapes := t.s.boxesAt
+	if t.spec.ID == nameEnderPearl {
+		shapes = t.s.pearlBoxesAt
+	}
+	if at, block, lo, hi, ok := clipShapes(r, from, to, projectileClipLimit, shapes); ok {
 		pos := clampToBox(from.Add(to.Sub(from).Mul(float32(at))), lo, hi)
 		best, kind, limit = projectileHit{pos: pos, block: block, normal: faceNormal(pos, lo, hi, to.Sub(from))}, projectileHitBlock, at
 	}
