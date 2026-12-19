@@ -224,6 +224,10 @@ func (m *Mob) runActionOp(o *op) {
 		if h, ok := m.hooks.(SummonHooks); ok && o.summon != nil {
 			h.Summon(m, *o.summon)
 		}
+	case opSplash:
+		if h, ok := m.hooks.(SplashHooks); ok {
+			h.Splash(m, o.at, o.n)
+		}
 	case opGameEvent:
 		if h, ok := m.hooks.(GameEventHooks); ok {
 			h.GameEvent(m, o.name, o.at)

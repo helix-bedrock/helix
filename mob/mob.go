@@ -1191,7 +1191,9 @@ func (m *Mob) physicsTick() {
 	if !m.customBox {
 		m.body.Box = boxAt(m.body.Pos, m.body.Width, m.body.Height)
 	}
+	wasIn := m.body.WasInWater
 	m.body.UpdateLiquid(physWorld{&m.v}, m.ridingBoat())
+	m.waterSplash(wasIn)
 	m.body.HeadInWater = m.headInWater()
 	m.blockSlowdown()
 	m.traceBlocks()

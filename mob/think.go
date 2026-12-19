@@ -79,6 +79,8 @@ const (
 	opTeleport
 	opSpawnEntry
 	opGameEvent
+	// opSplash plays the splash sound at at with data n ([SplashHooks]).
+	opSplash
 	opPlaceBlock
 	opSummon
 	opTellOwner
@@ -331,7 +333,7 @@ func (m *Mob) run(o op) {
 		m.runEffectOp(&o)
 	case opStartRiding, opStopRiding, opEjectRiders, opAddRiders:
 		m.runRideOp(&o)
-	case opTeleport, opSpawnEntry, opGameEvent, opPlaceBlock, opSummon:
+	case opTeleport, opSpawnEntry, opGameEvent, opPlaceBlock, opSummon, opSplash:
 		m.runActionOp(&o)
 	case opFeed:
 		if h, ok := m.hooks.(FeedHooks); ok {

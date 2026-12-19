@@ -92,6 +92,9 @@ type moveState struct {
 	soundTick uint64
 	// climbing, inWater and onGround are what the last movement found.
 	climbing, inWater, onGround bool
+	// headInWater is whether the last movement found water at the player's eyes; the
+	// underwater enter and exit sounds play when it changes.
+	headInWater bool
 	// airTicks is how many movements in a row the server found the player off the ground,
 	// airFrom the height it left the ground at and airTop the highest it got since (canCrit).
 	airTicks        int32
@@ -213,7 +216,9 @@ func (p *Player) afterMove(from mgl32.Vec3, collided bool) {
 	if b, ok := r.Block(feet, 0); ok {
 		m.Climbing = p.s.climbableBlock(b)
 	}
+	p.waterSounds(r, p.move.inWater, m.InWater, p.move.headInWater, m.HeadInWater)
 	p.move.climbing, p.move.inWater, p.move.onGround = m.Climbing, m.InWater, m.OnGround
+	p.move.headInWater = m.HeadInWater
 	p.trackAir(to[1], m.OnGround || m.InWater || m.Climbing)
 	p.trackVibrations(r, &m)
 	sys := p.s.game.sys

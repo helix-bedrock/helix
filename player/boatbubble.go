@@ -35,8 +35,8 @@ const (
 	// 0.8 + 0.4 * a draw in [0, 1), cut to a whole number as the sound's data is.
 	boatSplashPitch       = 0.8
 	boatSplashPitchSpread = 0.4
-	// gameEventSplash is the splash game event's ID.
-	gameEventSplash int32 = 61
+	// gameEventSplash is the splash game event's ID (61 is single_item_swap).
+	gameEventSplash int32 = 62
 )
 
 // boatColumnBuoyancyData is the buoyant component of above_bubble_column_down and _up as BDS
