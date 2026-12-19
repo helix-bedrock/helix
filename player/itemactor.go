@@ -393,8 +393,14 @@ func (i *ItemActor) liquidForces(r *world.Region, pos mgl32.Vec3) (gravity, inWa
 // liquidAt returns the Material of the liquid at pos (0 for none) and
 // whether it is falling, in either block layer.
 func liquidAt(reg *registry.Registry, r *world.Region, pos cube.Pos) (material uint8, falling bool) {
+	var cc world.ChunkCache
+	return cachedLiquidAt(reg, r, &cc, pos)
+}
+
+// cachedLiquidAt is liquidAt, finding the chunk through cc first.
+func cachedLiquidAt(reg *registry.Registry, r *world.Region, cc *world.ChunkCache, pos cube.Pos) (material uint8, falling bool) {
 	for layer := uint8(0); layer < 2; layer++ {
-		b, ok := r.Block(pos, layer)
+		b, ok := r.CachedBlock(cc, pos, layer)
 		if !ok {
 			continue
 		}
