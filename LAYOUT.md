@@ -624,7 +624,7 @@ Folders:
   and `Server`), the default (vanilla's, or `Setup.SetTuning`). Vanilla's systems read `Player.Tuning` instead of constants; a new
   number of these systems gets a Tune too. `-testcmds` adds /tune. `death.go`: BDS's death (`Die`: items thrown unless
   `keepinventory`, death event and message) and its Respawn packet sequence
-  (`Respawn`), the search around the world spawn in `player/respawnsearch.go` (grid search over the spawnradius, then the 16-block climbing fallback and the spawn itself, as BDS); on respawn the player is spawned again for everyone who sees it (`world.Entity.Respawn`: RemoveActor and fresh spawn packets), since their clients still hold the dead body. Events: `OnBlockBreak`, `OnBlockPlace` (cancellable),
+  (`Respawn`), the search around the world spawn in `player/respawnsearch.go` (grid search over the spawnradius, then the 16-block climbing fallback and the spawn itself, as BDS; only a survival player not flying is moved down onto the ground there, others keep the Y); on respawn the player is spawned again for everyone who sees it (`world.Entity.Respawn`: RemoveActor and fresh spawn packets), since their clients still hold the dead body. Events: `OnBlockBreak`, `OnBlockPlace` (cancellable),
   on the minimal event core (named priorities, registration order, no
   allocation without listeners, panics recovered per plugin). Block
   changes, and any packet given to `Region.Broadcast`, reach every

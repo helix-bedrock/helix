@@ -39,3 +39,31 @@ func TestRespawnFallbackLeavesOverSpawn(t *testing.T) {
 		t.Fatalf("respawn %v is not on the ground within 16 blocks (ground top %d)", got, y)
 	}
 }
+
+// TestRespawnFallbackKeepsYOutsideSurvival is the same leaves over the spawn for a creative
+// player with the spawn 2 blocks above the ground: as BDS, the climbed column's Y is kept,
+// one block above the spawn, instead of moving down onto the ground.
+func TestRespawnFallbackKeepsYOutsideSurvival(t *testing.T) {
+	p, d, y := cartWorld(t, blockname.Stone, nil)
+	p.s.overworld = d
+	p.s.level.SpawnRadius = 0
+	p.s.level.Spawn = [3]int32{8, int32(y + 2), 8} //nolint:gosec // small test height
+	p.gameMode = GameModeCreative
+	leaves, ok := p.s.reg.Blocks.Block(blockname.OakLeaves)
+	if !ok {
+		t.Fatal("no oak leaves block")
+	}
+	var got mgl32.Vec3
+	onRegion(d, func(r *world.Region) {
+		if !r.SetBlock(cube.Pos{8, y, 8}, 0, leaves) {
+			t.Error("leaves could not be placed")
+		}
+		got = p.worldRespawn(r)
+	})
+	if int(got[0]) == 8 && int(got[2]) == 8 {
+		t.Fatalf("respawned in the spawn's leaves at %v", got)
+	}
+	if feet := got[1] - eyeHeight; floorInt(feet+0.01) != int32(y+3) { //nolint:gosec // small test height
+		t.Fatalf("respawn %v: feet not kept at the climbed Y %d", got, y+3)
+	}
+}

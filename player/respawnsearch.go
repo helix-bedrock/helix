@@ -25,7 +25,10 @@ import (
 // is outside the world (an unset spawn). With the spawnradius at 0, a flying player, or every
 // column failed, BDS falls back to the world spawn itself: the spawn's own column, then up to
 // 1089 random columns within 16 blocks of it, each climbed from the spawn's Y to its first
-// two blocks of air, and with none of them safe the world spawn as it is.
+// two blocks of air, and with none of them safe the world spawn as it is. Only a survival
+// player who is not flying is then moved down onto the ground under that place; any other
+// player keeps its Y (the spawn's, or the column's first air) and falls from there. Every
+// place is still walked down to find its ground and lifted out of blocks it is inside.
 //
 // Not ported: BDS waits for the chunks of the search to load; Helix skips columns whose
 // chunk the player's region does not have. BDS seeds its order from the clock, so no two
@@ -123,6 +126,11 @@ type respawnSearch struct {
 	onTop bool
 	// radius is the spawnradius game rule in blocks, capped; 0 skips the grid search.
 	radius int32
+	// raise is set when the fallback search may move a place down onto the ground under it, as
+	// BDS does only for a survival player who is not flying. Unset, a place keeps its own Y
+	// (the world spawn's, or the climbed column's first air) and is only lifted out of blocks.
+	// The grid search always moves down onto the ground.
+	raise bool
 	// leaf is the first place found standing on leaves, kept while hasLeaf: the grid search
 	// uses it once an outer cell's columns all failed.
 	leaf    cube.Pos
@@ -145,7 +153,8 @@ func (p *Player) worldRespawn(r *world.Region) mgl32.Vec3 {
 	rng := r.Dimension().Range()
 	q := respawnSearch{s: p.s, r: r, spawn: cube.Pos{int(spawn[0]), int(spawn[1]), int(spawn[2])},
 		onTop:  int(spawn[1]) < rng.Min() || int(spawn[1]) > rng.Max(),
-		radius: min(max(p.s.level.SpawnRadius, 0), spawnRadiusCap)}
+		radius: min(max(p.s.level.SpawnRadius, 0), spawnRadiusCap),
+		raise:  p.GameMode() == GameModeSurvival && !p.Flying()}
 	pos, ok := cube.Pos{}, false
 	if q.radius > 0 && !p.Flying() {
 		pos, ok = q.find()
@@ -223,7 +232,7 @@ func (q *respawnSearch) check(dx, dz int32) (cube.Pos, bool) {
 	if !ok {
 		return cube.Pos{}, false
 	}
-	feet, leafTop, ok := q.settle(at)
+	feet, leafTop, ok := q.settle(at, true)
 	if !ok {
 		return cube.Pos{}, false
 	}
@@ -247,12 +256,16 @@ func (q *respawnSearch) check(dx, dz int32) (cube.Pos, bool) {
 	return feet, true
 }
 
-// settle is BDS's fix of one place: walk down from at to the ground, then raise the
-// player's box out of leaves and block shapes. It also gives the column's leaf top.
-func (q *respawnSearch) settle(at cube.Pos) (feet cube.Pos, leafTop int, ok bool) {
+// settle is BDS's fix of one place: walk down from at to the ground, which must be found,
+// then lift the player's box out of leaves and block shapes. With down the feet start on that
+// ground; without it they start at at's own Y. It also gives the column's leaf top.
+func (q *respawnSearch) settle(at cube.Pos, down bool) (feet cube.Pos, leafTop int, ok bool) {
 	feet, leafTop, ok = q.ground(at)
 	if !ok {
 		return cube.Pos{}, leafTop, false
+	}
+	if !down {
+		feet = at
 	}
 	feet, ok = q.fit(feet)
 	return feet, leafTop, ok
@@ -286,9 +299,10 @@ func (q *respawnSearch) fallback() (cube.Pos, bool) {
 	}
 }
 
-// safe settles the player at at and reports whether it stands there clear of leaves.
+// safe settles the player at at, moved down onto the ground only when raise is set, and
+// reports whether it stands there clear of leaves.
 func (q *respawnSearch) safe(at cube.Pos) (cube.Pos, bool) {
-	feet, leafTop, ok := q.settle(at)
+	feet, leafTop, ok := q.settle(at, q.raise)
 	if !ok || q.onLeaves(feet, leafTop) {
 		return cube.Pos{}, false
 	}
