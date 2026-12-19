@@ -183,3 +183,75 @@ func TestGatewayUnloadedExit(t *testing.T) {
 		time.Sleep(50 * time.Millisecond)
 	}
 }
+
+// TestVerifyEndGateway checks exits as a load does: one on firm ground stays, one in the
+// air gets an island built at it and moves onto its top, and a near-origin exit never
+// checked moves out on the gateway's heading.
+func TestVerifyEndGateway(t *testing.T) {
+	p, d := meleeScene(t)
+	p.s.end = d
+	firm, air := cube.Pos{4, -1, 4}, cube.Pos{8, -1, 8}
+	var gFirm, gAir *EndGateway
+	runIn(t, d, func(r *world.Region) {
+		setNamed(t, p, r, firm, blockname.EndGateway, nil)
+		setNamed(t, p, r, air, blockname.EndGateway, nil)
+		gFirm, gAir = p.s.gatewayAt(r, firm), p.s.gatewayAt(r, air)
+		gFirm.SetExit(r, firm, cube.Pos{12, -1, 12})
+		gAir.SetExit(r, air, cube.Pos{40, 5, 40})
+	})
+	p.s.VerifyEndGateway(firm, cube.Pos{12, -1, 12}, false)
+	p.s.VerifyEndGateway(air, cube.Pos{40, 5, 40}, false)
+	deadline := time.Now().Add(20 * time.Second)
+	for {
+		var exit cube.Pos
+		runIn(t, d, func(*world.Region) { exit = gAir.exit })
+		if exit == (cube.Pos{40, 5, 40}) {
+			// Not moved yet, or moved onto the island's middle: the island tells.
+			var stone string
+			done := make(chan struct{})
+			d.RunAt(chunkAt(exit), func(r *world.Region) {
+				b, _ := r.Block(exit, 0)
+				stone = p.s.reg.Blocks.Name(b)
+				close(done)
+			})
+			<-done
+			if stone == blockname.EndStone {
+				break
+			}
+		} else {
+			t.Fatalf("air exit moved to %v, want the island's middle", exit)
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("no island at the air exit")
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	runIn(t, d, func(*world.Region) {
+		if gFirm.exit != (cube.Pos{12, -1, 12}) {
+			t.Errorf("firm exit moved to %v", gFirm.exit)
+		}
+	})
+
+	// With no land the heading walks out to 1280 blocks: 905, 905 on the diagonal.
+	p.s.VerifyEndGateway(firm, cube.Pos{12, -1, 12}, true)
+	for {
+		var exit cube.Pos
+		runIn(t, d, func(*world.Region) { exit = gFirm.exit })
+		if exit[0] >= 905-16 && exit[0] <= 905+16 && exit[2] >= 905-16 && exit[2] <= 905+16 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("bad exit at %v, want it by 905, 905", exit)
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+
+	saved := gAir.SaveData(air)
+	saved[endGatewayCheckedTag] = uint8(0)
+	if g := p.s.loadEndGateway(saved); !g.verify || g.checked {
+		t.Errorf("loaded verify %v checked %v, want true false", g.verify, g.checked)
+	}
+	if g := p.s.loadEndGateway(gAir.SaveData(air)); !g.checked {
+		t.Error("saved gateway not marked checked")
+	}
+}

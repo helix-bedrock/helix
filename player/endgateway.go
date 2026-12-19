@@ -23,6 +23,9 @@ const (
 	// endGatewayAgeTag is the saved age in ticks; endGatewayExitTag the exit block, x, y, z.
 	endGatewayAgeTag  = "Age"
 	endGatewayExitTag = "ExitPortal"
+	// endGatewayCheckedTag says the exit was checked for the near-origin exits old worlds
+	// saved; BDS always saves it as 1.
+	endGatewayCheckedTag = "EndGatewayBadPosChecked"
 	// endGatewaySpawnTicks is how long a new gateway shows its spawning beam.
 	endGatewaySpawnTicks = 200
 	// endGatewayCooldown is the wait after a trip before it takes anyone again, in ticks.
@@ -52,6 +55,10 @@ type EndGateway struct {
 	// tick in the End it finds and builds a partner (LinkEndGateway). As in BDS a gateway
 	// made with /setblock gets this only once its chunk was saved and loaded again.
 	findExit bool
+	// verify is set when the gateway was loaded with an exit: on its next tick in the End
+	// the exit, and its partner's, are checked and moved to firm ground if need be
+	// (VerifyEndGateway). checked is the saved endGatewayCheckedTag.
+	verify, checked bool
 	// found is the scratch list of entities in the gateway's chunk area.
 	found []*world.Entity
 	// trips are the mobs, items and projectiles sent to an exit chunk no region had loaded
@@ -100,6 +107,10 @@ func (s *Host) loadEndGateway(saved map[string]any) *EndGateway {
 		}
 	}
 	g.findExit = g.exit == cube.Pos{}
+	g.verify = !g.findExit
+	checked, _ := saved[endGatewayCheckedTag].(uint8)
+	g.checked = checked != 0
+	delete(g.saved, endGatewayCheckedTag)
 	delete(g.saved, endGatewayAgeTag)
 	delete(g.saved, endGatewayExitTag)
 	return g
@@ -115,6 +126,7 @@ func (g *EndGateway) SaveData(pos cube.Pos) map[string]any {
 	m[nbtkey.X], m[nbtkey.Y], m[nbtkey.Z] = int32(pos[0]), int32(pos[1]), int32(pos[2]) //nolint:gosec // block coordinates fit int32
 	m[endGatewayAgeTag] = g.age
 	m[endGatewayExitTag] = []any{int32(g.exit[0]), int32(g.exit[1]), int32(g.exit[2])} //nolint:gosec // block coordinates fit int32
+	m[endGatewayCheckedTag] = uint8(1)
 	return m
 }
 
@@ -147,6 +159,14 @@ func (g *EndGateway) TickBlockEntity(r *world.Region, pos cube.Pos) {
 	if g.findExit {
 		g.findExit = false
 		g.s.LinkEndGateway(pos, false, nil)
+	}
+	if g.verify {
+		g.verify = false
+		// Old worlds saved exits near the origin for gateways near it; BDS puts those
+		// out on the gateway's heading again.
+		bad := !g.checked && l1(g.exit) <= gatewayBadExit && l1(pos) <= gatewayBadGateway
+		g.checked = true
+		g.s.VerifyEndGateway(pos, g.exit, bad)
 	}
 	g.retryTrips(r, pos)
 	// As in BDS a gateway with no exit yet sends those in it to 0, 0, 0.

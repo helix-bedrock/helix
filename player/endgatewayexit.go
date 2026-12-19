@@ -418,3 +418,120 @@ func (s *Host) gatewayAt(r *world.Region, pos cube.Pos) *EndGateway {
 	g, _ := be.(*EndGateway)
 	return g
 }
+
+// The exit check BDS runs on a gateway loaded with an exit: a saved world's exit near the
+// origin, from a gateway near it, never checked before, is moved out on the gateway's
+// heading first.
+const (
+	// gatewayBadExit and gatewayBadGateway are the most blocks, x, y and z added, an exit
+	// and its gateway may be from the origin for the exit to be moved.
+	gatewayBadExit    = 99
+	gatewayBadGateway = 299
+	// gatewayPartnerReach is how far around the exit the gateway's partner is looked for.
+	gatewayPartnerReach = 32
+	// gatewayIslandReach is how far an island reaches from its centre, in blocks.
+	gatewayIslandReach = 7
+)
+
+// l1 is how far p is from the origin, x, y and z added.
+func l1(p cube.Pos) int { return abs(p[0]) + abs(p[1]) + abs(p[2]) }
+
+// gatewayExitFirm reports an exit one can arrive at: it and the block above are neither
+// solid nor liquid, and the block below is solid.
+func (s *Host) gatewayExitFirm(r *world.Region, e cube.Pos) bool {
+	for dy := 0; dy <= 1; dy++ {
+		b, ok := r.Block(e.Add(cube.Pos{0, dy, 0}), 0)
+		if !ok || s.gatewaySolid(b) || s.gatewayLiquid(b) {
+			return false
+		}
+	}
+	return s.gatewaySolidAt(r, e[0], e[1]-1, e[2])
+}
+
+// gatewayFirmExit is check unchanged if it is a firm exit, else the nearest end stone to
+// stand on around it, an island made at check first if there is none.
+func (s *Host) gatewayFirmExit(r *world.Region, check cube.Pos) cube.Pos {
+	if s.gatewayExitFirm(r, check) {
+		return check
+	}
+	if spot, ok := s.gatewaySpot(r, check, true, gatewaySpotChunks, false); ok {
+		return spot
+	}
+	s.gatewayIsland(r, check)
+	spot, _ := s.gatewaySpot(r, check, true, gatewaySpotChunks, true)
+	return spot
+}
+
+// VerifyEndGateway checks the exit of the gateway at at, as BDS does once for each gateway
+// loaded in the End with an exit, and moves it to firm ground if it is not: the nearest
+// end stone to stand on, on an island made there if need be. The gateway's partner, the
+// gateway nearest the exit, gets its exit by at checked the same way. With bad the exit
+// is first set out on the gateway's heading, as for a gateway with no exit. Each side runs
+// on its region once its chunks are loaded. Runs: anywhere.
+func (s *Host) VerifyEndGateway(at, exit cube.Pos, bad bool) {
+	d := s.end
+	if d == nil {
+		return
+	}
+	go func() {
+		if bad {
+			ox, oz := gatewayOrigin(at[0], at[2], s.endLand)
+			exit = cube.Pos{ox, 0, oz}
+			d.RunAt(chunkAt(at), func(r *world.Region) {
+				if g := s.gatewayAt(r, at); g != nil {
+					g.SetExit(r, at, exit)
+				}
+			})
+		}
+		whenLoaded(d, gatewayChunks(exit[0], exit[2], gatewayPartnerReach+gatewaySpotChunks*16), func(r *world.Region, ok bool) {
+			if !ok {
+				return
+			}
+			firm := s.gatewayFirmExit(r, exit)
+			partner, found := s.nearestGateway(r, exit)
+			d.RunAt(chunkAt(at), func(r *world.Region) {
+				if g := s.gatewayAt(r, at); g != nil && firm != exit {
+					g.SetExit(r, at, firm)
+				}
+				if found {
+					s.verifyPartner(d, at, partner)
+				}
+			})
+		})
+	}()
+}
+
+// verifyPartner checks the exit of partner, the gateway at the far end of the one at at:
+// the check is made at at itself, as BDS does, then the partner gets the result.
+func (s *Host) verifyPartner(d *world.Dimension, at, partner cube.Pos) {
+	whenLoaded(d, gatewayChunks(at[0], at[2], gatewaySpotChunks*16+gatewayIslandReach), func(r *world.Region, ok bool) {
+		if !ok {
+			return
+		}
+		firm := s.gatewayFirmExit(r, at)
+		d.RunAt(chunkAt(partner), func(r *world.Region) {
+			if g := s.gatewayAt(r, partner); g != nil && g.exit != firm {
+				g.SetExit(r, partner, firm)
+			}
+		})
+	})
+}
+
+// nearestGateway is the end gateway nearest e within gatewayPartnerReach every way.
+func (s *Host) nearestGateway(r *world.Region, e cube.Pos) (cube.Pos, bool) {
+	reach := cube.Pos{gatewayPartnerReach, gatewayPartnerReach, gatewayPartnerReach}
+	var best cube.Pos
+	bestD, found := 0, false
+	r.BlockEntitiesIn(e.Sub(reach), e.Add(reach), func(pos cube.Pos, be world.BlockEntity) {
+		if _, ok := be.(*EndGateway); !ok {
+			return
+		}
+		if d := sq(pos[0]-e[0]) + sq(pos[1]-e[1]) + sq(pos[2]-e[2]); !found || d < bestD {
+			best, bestD, found = pos, d, true
+		}
+	})
+	return best, found
+}
+
+// sq is n squared.
+func sq(n int) int { return n * n }
