@@ -164,6 +164,9 @@ func vanillaHandlers(s *Setup) error {
 	if err := Handle(s, handleBlockPick); err != nil {
 		return err
 	}
+	if err := Handle(s, handleActorPick); err != nil {
+		return err
+	}
 	if err := Handle(s, handleInventoryTransaction); err != nil {
 		return err
 	}
