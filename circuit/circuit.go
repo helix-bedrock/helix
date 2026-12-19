@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"maps"
 	"strings"
+	"sync/atomic"
 
 	"github.com/helix-bedrock/helix-data/data"
 	"github.com/helix-bedrock/helix/block/attach"
@@ -217,6 +218,9 @@ type Ticker struct {
 	// pistons is what pistons do with each block, moving the moving block's state.
 	pistons pistonRules
 	moving  uint32
+	// wireStates holds, for each block state, the state wireState gives for each of
+	// its 81 sets of connections, filled the first time the state is asked about.
+	wireStates []atomic.Pointer[[wireCombos]uint32]
 	// dispense fires dispensers and droppers. Set before any player joins.
 	dispense DispenseFunc
 	// sculk is what the player package does for sculk blocks.
@@ -302,6 +306,7 @@ func NewTicker(reg *registry.Registry, attached *attach.Table, fall FallFunc, ne
 		return nil, fmt.Errorf("circuit: %w", err)
 	}
 	t := &Ticker{settings: NewSettings(DefaultConfig()), BlockTicker: next, blocks: blocks, items: reg.Items, attach: attached, fall: fall}
+	t.wireStates = make([]atomic.Pointer[[wireCombos]uint32], blocks.Count())
 	if t.pistons, err = loadPistonRules(); err != nil {
 		return nil, fmt.Errorf("circuit: %w", err)
 	}
@@ -597,6 +602,33 @@ func (t *Ticker) wireState(r *world.Region, pos cube.Pos, block uint32) uint32 {
 	if s|v[1]|v[3] == 0 {
 		s = wireSide
 	}
+	return t.wireStateOf(block, n, e, s, w)
+}
+
+// wireCombos is how many sets of connections wire has: three values on each of four sides.
+const wireCombos = 81
+
+// wireStateOf is block with its connection states set to n, e, s and w, or block if it
+// has no such state. The registry never changes, so the answer is looked up once per
+// state and set of connections; filling a table twice at once is harmless, as both fill
+// it the same.
+func (t *Ticker) wireStateOf(block uint32, n, e, s, w int) uint32 {
+	if int(block) >= len(t.wireStates) {
+		return t.lookupWireState(block, n, e, s, w)
+	}
+	tab := t.wireStates[block].Load()
+	if tab == nil {
+		tab = new([wireCombos]uint32)
+		for i := range tab {
+			tab[i] = t.lookupWireState(block, i/27, i/9%3, i/3%3, i%3)
+		}
+		t.wireStates[block].Store(tab)
+	}
+	return tab[n*27+e*9+s*3+w]
+}
+
+// lookupWireState is wireStateOf through the registry.
+func (t *Ticker) lookupWireState(block uint32, n, e, s, w int) uint32 {
 	next := maps.Clone(t.blocks.States(block))
 	for i, val := range [...]int{n, e, s, w} {
 		next[wireSides[i].state] = wireNames[val]
