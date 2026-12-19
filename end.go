@@ -86,6 +86,8 @@ func (s *Server) enterEnd() {
 	if s.end == nil || !s.endPodium.CompareAndSwap(false, true) {
 		return
 	}
+	// A dragon saved alive by an earlier run gets its area back with the first arrival.
+	defer s.holdDragonArea()
 	src, ok := s.endGen.(exitPortalSource)
 	if !ok {
 		return
@@ -138,6 +140,30 @@ func (s *Server) spawnDragon(fight, data map[string]any) {
 	s.saveDragonFight(fight, data)
 }
 
+// dragonAreaRadius is how far, in blocks, around the End's origin the chunks stay loaded
+// while the fight's dragon lives: its outer ring of path nodes, 60 out, and its body around
+// it. BDS keeps those chunks loaded through the players' view distance, which reaches them
+// from the platform; Helix loads only the simulation zone around a player, so the fight
+// holds them itself. They are loaded, not ticked: the dragon ticks wherever it is.
+const dragonAreaRadius = 96
+
+// holdDragonArea keeps the chunks around the End's origin loaded while the fight has a
+// dragon that was spawned and not killed, so it keeps flying while the players stand
+// further out than they simulate.
+func (s *Server) holdDragonArea() {
+	s.dragonFightMu.Lock()
+	defer s.dragonFightMu.Unlock()
+	fight, _ := s.dragonFight()
+	alive := fightFlag(fight, endKeyDragonSpawned) && !fightFlag(fight, endKeyDragonKilled)
+	switch {
+	case alive && s.dragonArea == nil && s.end != nil:
+		s.dragonArea = s.end.KeepLoaded(world.Radius(0, 0, dragonAreaRadius), false)
+	case !alive && s.dragonArea != nil:
+		s.dragonArea.Release()
+		s.dragonArea = nil
+	}
+}
+
 // dragonDied ends the fight when the dragon's death has run its course, as BDS's fight
 // does: the exit portal opens, the next ring gateway opens, the dragon egg is placed on
 // the portal's pillar on the first kill only, and the dragon drops dragonFirstXP
@@ -150,6 +176,7 @@ func (s *Server) dragonDied() int32 {
 	fight[endKeyDragonSpawned] = byte(0)
 	s.saveDragonFight(fight, data)
 	s.dragonFightMu.Unlock()
+	s.holdDragonArea()
 
 	if src, ok := s.endGen.(exitPortalSource); ok && s.end != nil {
 		s.placeExitPortal(src.ExitPortal(true), first)

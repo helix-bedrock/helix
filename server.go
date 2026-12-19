@@ -283,6 +283,9 @@ type Server struct {
 	endPodium atomic.Bool
 	// dragonFightMu keeps the End's level key read, changed and written by one at a time.
 	dragonFightMu sync.Mutex
+	// dragonArea keeps the chunks the fight's dragon flies over loaded while it lives
+	// (dragonAreaRadius); nil while there is no live dragon. Guarded by dragonFightMu.
+	dragonArea *world.Ticket
 
 	// setup is the frozen-at-Run player setup; players runs them once the
 	// world is open.

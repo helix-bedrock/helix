@@ -193,6 +193,10 @@ func (m *Mob) dragonInit() {
 	m.drag = &dragonState{turnSpeed: dragonTurnSpeed, heal: behavior.NoID, latAt: -1}
 }
 
+// DragonDying reports an ender dragon whose death has started: it keeps 1 health while it
+// flies to the podium and rises, and its boss bar shows none.
+func (m *Mob) DragonDying() bool { return m.drag != nil && m.drag.dying }
+
 // goalSelf is the mob as its goals see it: an ender dragon's goals need its dragon view.
 func (m *Mob) goalSelf() behavior.Mob {
 	if m.isDragon() {

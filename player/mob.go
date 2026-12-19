@@ -141,6 +141,8 @@ type Mob struct {
 	awayIDs []int64
 	// wither is a wither's own state, nil for any other mob (wither.go).
 	wither *witherBoss
+	// dragonBar is an ender dragon's boss bar, nil until its first tick and on every other mob.
+	dragonBar *mobBossBar
 	// witherNew is set on a wither that just appeared until its first tick starts it.
 	witherNew bool
 	// struckBy is the projectile whose hit is being run on the mob, "" outside one.
@@ -260,6 +262,10 @@ func (o *Mob) config(pos mgl32.Vec3, rot world.Rotation) world.EntityConfig {
 	return world.EntityConfig{
 		UniqueID: int64(o.m.ID()), RuntimeID: o.m.RuntimeID(), Pos: pos, Rot: rot,
 		Owner: o, Actor: true, Spawn: o.spawnPackets, Move: o.movePacket, Physics: o.physics, Publish: o.publish, Serial: o.goals, Think: o.think, Input: o.apply, Save: o.saveEntity,
+		// The ender dragon is a global actor, as in BDS: it ticks every tick wherever it is,
+		// not only in a player's simulation zone, so it flies while the players stand on the
+		// End's platform, further out than they simulate.
+		TickAnywhere: o.m.Type() == entityname.EnderDragon,
 	}
 }
 
@@ -418,6 +424,7 @@ func (m *Mob) apply(e *world.Entity) {
 	if m.tickWither(e.Region()); m.gone {
 		return
 	}
+	m.tickDragonBar(e.Region())
 	if m.m.Dead() && m.m.LeashHolder() != behavior.NoID {
 		m.dropLeashOnDeath(e.Region())
 	}
@@ -492,6 +499,7 @@ func (m *Mob) sendTeleport(e *world.Entity) {
 func (m *Mob) remove(e *world.Entity) {
 	m.closeTrade()
 	m.witherGone()
+	m.dragonGone()
 	m.m.Unlink()
 	letOffAll(m)
 	m.gone = true
