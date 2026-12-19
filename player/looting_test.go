@@ -9,50 +9,54 @@ import (
 	"github.com/helix-bedrock/helix/world"
 )
 
-// killDrops kills n cows with held and averages the leather and beef they drop.
+// killDrops kills n cows at once with held and averages the leather and beef they drop.
 func killDrops(t *testing.T, p *Player, d *world.Dimension, held ItemStack, n int) (leather, beef float32) {
 	t.Helper()
 	p.inventory.main[p.inventory.held] = held
-	for range n {
-		var o *Mob
-		onRegion(d, func(*world.Region) {
-			o, _ = p.s.SpawnMobEvent(d, "minecraft:cow", p.entity.Position().Add(mgl32.Vec3{1.5, 0, 0}), 0, "")
-		})
-		w := 0
-		waitRegion(t, d, func(*world.Region) bool { w++; return w > 2 })
-		runIn(t, d, func(*world.Region) {
+	cows := make([]*Mob, 0, n)
+	onRegion(d, func(*world.Region) {
+		for i := range n {
+			if o, ok := p.s.SpawnMobEvent(d, "minecraft:cow", mgl32.Vec3{float32(1 + i%14), -1, float32(1 + i/14*4)}, 0, ""); ok {
+				cows = append(cows, o)
+			}
+		}
+	})
+	w := 0
+	waitRegion(t, d, func(*world.Region) bool { w++; return w > 2 })
+	runIn(t, d, func(*world.Region) {
+		for _, o := range cows {
 			o.m.SetHealth(1)
 			p.attackMob(o)
-		})
-		k := 0
-		waitRegion(t, d, func(*world.Region) bool { k++; return k > 22 })
-		onRegion(d, func(r *world.Region) {
-			for _, e := range r.AppendEntities(nil) {
-				if it, ok := e.Owner().(*ItemActor); ok {
-					switch it.stack.Name {
-					case "minecraft:leather":
-						leather += float32(it.stack.Count)
-					case "minecraft:beef":
-						beef += float32(it.stack.Count)
-					}
-					e.Remove()
-				}
-			}
-			for i := range p.inventory.main {
-				if i == int(p.inventory.held) {
-					continue
-				}
-				switch s := &p.inventory.main[i]; s.Name {
+		}
+	})
+	w = 0
+	waitRegion(t, d, func(*world.Region) bool { w++; return w > 22 })
+	onRegion(d, func(r *world.Region) {
+		for _, e := range r.AppendEntities(nil) {
+			if it, ok := e.Owner().(*ItemActor); ok {
+				switch it.stack.Name {
 				case "minecraft:leather":
-					leather += float32(s.Count)
-					*s = ItemStack{}
+					leather += float32(it.stack.Count)
 				case "minecraft:beef", "minecraft:cooked_beef":
-					beef += float32(s.Count)
-					*s = ItemStack{}
+					beef += float32(it.stack.Count)
 				}
+				e.Remove()
 			}
-		})
-	}
+		}
+		for i := range p.inventory.main {
+			if i == int(p.inventory.held) {
+				continue
+			}
+			switch s := &p.inventory.main[i]; s.Name {
+			case "minecraft:leather":
+				leather += float32(s.Count)
+				*s = ItemStack{}
+			case "minecraft:beef", "minecraft:cooked_beef":
+				beef += float32(s.Count)
+				*s = ItemStack{}
+			}
+		}
+	})
 	return leather / float32(n), beef / float32(n)
 }
 
