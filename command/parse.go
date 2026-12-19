@@ -72,11 +72,17 @@ type parseError struct {
 	params []string
 }
 
+// syntaxContext is how many characters of the line a syntax error shows before and after
+// the token that failed, as BDS cuts them.
+const syntaxContext = 10
+
 // report writes the error as BDS words it.
 func (e *parseError) report(out *Output) {
 	if e.syntax {
 		end := min(max(e.end, e.start), len(e.full))
-		out.Fail(keySyntax, e.full[:e.start], e.full[e.start:end], e.full[end:])
+		start := min(e.start, end)
+		before, after := e.full[max(start-syntaxContext, 0):start], e.full[end:min(end+syntaxContext, len(e.full))]
+		out.Fail(keySyntax, before, e.full[start:end], after)
 		return
 	}
 	out.Fail(e.key, e.params...)
@@ -241,8 +247,13 @@ func (sc *scanner) selector() (Selector, int, *parseError) {
 		return Selector{}, start, sc.syntaxAt(start)
 	}
 	body := sc.s[sc.i+1 : sc.i+end]
+	bodyAt := sc.i + 1
 	sc.i += end + 1
+	next := bodyAt
 	for _, part := range splitTopLevel(body) {
+		// partAt is where the trimmed part starts in sc.s, for errors inside it.
+		partAt := next + len(part) - len(strings.TrimLeft(part, " "))
+		next += len(part) + 1
 		part = strings.TrimSpace(part)
 		if part == "" {
 			continue
@@ -252,6 +263,12 @@ func (sc *scanner) selector() (Selector, int, *parseError) {
 			return Selector{}, start, sc.syntaxAt(start)
 		}
 		a := SelectorArg{Key: strings.TrimSpace(key), Value: strings.TrimSpace(value)}
+		if a.Key == "scores" {
+			if from, to := scoresSyntax(value); from >= 0 {
+				at := partAt + strings.Index(part, "=") + 1
+				return Selector{}, start, &parseError{full: sc.full, start: sc.base + at + from, end: sc.base + at + to, syntax: true}
+			}
+		}
 		if strings.HasPrefix(a.Value, "!") {
 			a.Negated, a.Value = true, strings.TrimSpace(a.Value[1:])
 		}

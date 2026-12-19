@@ -133,9 +133,9 @@ func TestExecuteErrors(t *testing.T) {
 		{Owner, "nope", keyUnknown, []string{"nope"}},
 		{Owner, "time set x", keyNum, []string{"x"}},
 		{Owner, "time sett 1", keySyntax, []string{"/time ", "sett", " 1"}},
-		{Owner, "time set 1 2", keySyntax, []string{"/time set 1 ", "2", ""}},
+		{Owner, "time set 1 2", keySyntax, []string{"ime set 1 ", "2", ""}},
 		{Owner, "give Alex apple", keyNoPlayer, nil},
-		{Owner, "give Steve pear", keySyntax, []string{"/give Steve ", "pear", ""}},
+		{Owner, "give Steve pear", keySyntax, []string{"ive Steve ", "pear", ""}},
 		{Owner, "tp 1 2", keySyntax, []string{"/tp 1 2", "", ""}},
 		{Owner, "tp ^1 2 3", keySyntax, []string{"/tp ^1 ", "2", " 3"}},
 	}
