@@ -145,7 +145,8 @@ func (p *Player) OnFire() int32 { return p.burn.ticks }
 // Protection worn takes 15% off, and a longer fire already burning is kept. Runs: the
 // player's region.
 func (p *Player) SetOnFire(seconds int32) {
-	if seconds <= 0 || p.dead() {
+	// As BDS, a player in water or rain is not set on fire.
+	if seconds <= 0 || p.dead() || p.entity != nil && p.Wet() {
 		return
 	}
 	ticks := seconds * ticksPerSec

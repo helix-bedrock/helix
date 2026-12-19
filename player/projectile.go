@@ -82,8 +82,10 @@ const (
 	enchantPower    = int16(19)
 	enchantPunch    = int16(20)
 	enchantInfinity = int16(22)
-	// enchantFlame is BDS's Flame enchantment ID.
-	enchantFlame = int16(21)
+	// enchantFlame is BDS's Flame enchantment ID; flameArrowTicks how long its arrow burns
+	// (BDS sets it on fire for 5 seconds as it is made, whatever the level).
+	enchantFlame    = int16(21)
+	flameArrowTicks = 5 * ticksPerSec
 
 	// dispenseProjectilePitch is the data of that sound, BDS's.
 	dispenseProjectilePitch = 78642
@@ -597,11 +599,12 @@ type Projectile struct {
 	critical bool
 	power    int32
 	punch    float32
-	// flame is set for an arrow from a bow with Flame: it burns all its flight, and what it
-	// hurts burns for projectileFireSeconds.
-	flame  bool
-	pickup arrowPickup
-	item   ItemStack
+	// fireTicks is how long it still burns, in ticks: an arrow from a Flame bow starts at
+	// flameArrowTicks, one through fire or lava catches fire for burnSeconds, and water or
+	// rain puts it out. What a burning projectile hurts burns for projectileFireSeconds.
+	fireTicks int32
+	pickup    arrowPickup
+	item      ItemStack
 	// pierce is how many more entities it may fly through (a crossbow's Piercing), and
 	// pierced those it already went through, which it does not hit again.
 	pierce  int32
@@ -736,7 +739,7 @@ func (t *Projectile) flags() int64 {
 	if t.trident != nil && t.trident.returning {
 		f |= 1 << protocol.EntityDataFlagReturnTrident
 	}
-	if burningProjectiles[t.spec.ID] || t.flame {
+	if burningProjectiles[t.spec.ID] || t.fireTicks > 0 {
 		f |= 1 << protocol.EntityDataFlagOnFire
 	}
 	if t.spec.ID == nameLingeringPotion {
@@ -783,12 +786,52 @@ func (t *Projectile) tick(e *world.Entity) {
 	if t.gone {
 		return
 	}
+	t.tickFire(r, e)
 	if !t.ticked {
 		t.ticked = true
 	} else if !t.shown {
 		t.shown = true
 		t.sendFlags(e)
 	}
+}
+
+// tickFire is BDS's burning for a projectile other than the fireballs (which burn all the
+// way): fire, soul fire or lava where it is lights it for burnSeconds unless it is in water
+// or rain; water or rain puts it out with a fizz; else it burns down a tick. Those who see
+// it are told when it starts or stops burning.
+func (t *Projectile) tickFire(r *world.Region, e *world.Entity) {
+	if burningProjectiles[t.spec.ID] {
+		return
+	}
+	was := t.fireTicks > 0
+	pos := e.Position()
+	wet := t.s.inWater(r, pos) || t.s.inRain(r, pos)
+	switch {
+	case !wet && t.inFire(r, pos):
+		t.fireTicks = max(t.fireTicks, burnSeconds*ticksPerSec)
+	case t.fireTicks > 0 && wet:
+		t.fireTicks = 0
+		h := mgl32.Vec3{0.25, 0.25, 0.25}
+		fizzOut(r, pos.Sub(h), pos.Add(h))
+	case t.fireTicks > 0:
+		t.fireTicks--
+	}
+	if (t.fireTicks > 0) != was && t.shown {
+		t.sendFlags(e)
+	}
+}
+
+// inFire reports fire, soul fire or lava in the block at pos.
+func (t *Projectile) inFire(r *world.Region, pos mgl32.Vec3) bool {
+	b, ok := r.Block(floorBlock(pos), 0)
+	if !ok {
+		return false
+	}
+	switch t.s.reg.Blocks.Name(b) {
+	case blockname.Fire, blockname.SoulFire, blockname.Lava, blockname.FlowingLava:
+		return true
+	}
+	return false
 }
 
 // fly is one tick of what it does. BDS tells clients only where it is: they fly it themselves
@@ -1741,10 +1784,11 @@ func (t *Projectile) hitMob(target *Mob) {
 	}
 }
 
-// hitFireFlame sets what a Flame arrow hurt on fire for projectileFireSeconds, as BDS
-// lights an entity a burning arrow hurts.
+// hitFireFlame sets what a burning arrow (Flame, or lit by fire or lava) hurt on fire for
+// projectileFireSeconds, as BDS lights an entity a burning arrow hurts. A target in water
+// or rain is not lit (SetOnFire).
 func (t *Projectile) hitFireFlame(target Living) {
-	if t.flame {
+	if t.fireTicks > 0 {
 		target.SetOnFire(projectileFireSeconds)
 	}
 }
@@ -2092,7 +2136,9 @@ func (p *Player) releaseBow(held ItemStack, pulled int32) {
 	}
 	t.power = heldEnchant(held, enchantPower)
 	t.punch = float32(heldEnchant(held, enchantPunch)) * punchPerLevel
-	t.flame = heldEnchant(held, enchantFlame) > 0
+	if heldEnchant(held, enchantFlame) > 0 {
+		t.fireTicks = flameArrowTicks
+	}
 	if infinity || creative {
 		t.pickup = arrowPickupCreative
 	}

@@ -16,7 +16,8 @@ import (
 // attack's damage), and its hurtEnemy: wear 1, and
 // after a fall of more than 1.5 blocks the smash. Density and Breach are enchant.go's.
 //
-// Not done: Wind Burst, and the smash for mobs holding a mace. BDS skips pushing the
+// Wind Burst bursts at the attacker after a smash. Not done: the smash for mobs holding a
+// mace. BDS skips pushing the
 // attacker's own tamed pets; nothing is tamed yet.
 
 // The mace's numbers.
@@ -35,6 +36,11 @@ const (
 	maceReach = 2.5
 	macePush  = 0.6
 	maceLift  = 0.6
+	// windBurstRadius is Wind Burst's burst size; windBurstPower its knockback by level
+	// (1 to 3), as BDS's enchantment gives it.
+	windBurstRadius = 3
+	// enchantWindBurst is BDS's Wind Burst enchantment ID.
+	enchantWindBurst = int16(38)
 	// nameArmorStand is never pushed by a smash.
 	nameArmorStand = "minecraft:armor_stand"
 )
@@ -67,6 +73,27 @@ func (p *Player) maceSmash(r *world.Region, target *world.Entity) {
 	p.SetVelocity(mgl32.Vec3{v[0], 0, v[2]})
 	p.showSmash(r, target, fall)
 	p.smashPush(r, target)
+	p.windBurstSmash(r)
+}
+
+// windBurstPower is Wind Burst's knockback by level, 1 to 3.
+var windBurstPower = [...]float32{1.25, 1.8, 2.25}
+
+// windBurstSmash is Wind Burst after a smash: a burst of wind at the attacker that hurts
+// nothing and breaks nothing but throws the attacker (and what is near) up and away, and
+// spares the attacker the landing. Above level 3 the level 3 knockback is used.
+func (p *Player) windBurstSmash(r *world.Region) {
+	lvl := heldEnchant(p.inventory.Held(), enchantWindBurst)
+	if lvl <= 0 {
+		return
+	}
+	k := windBurstPower[min(int(lvl), len(windBurstPower))-1]
+	p.s.Explode(r, &Explosion{
+		Pos: p.feet(), Radius: windBurstRadius, Kind: ExplosionWindCharge, Attacker: p,
+		AllowUnderwater: true, MaxResistance: noResistance, KnockbackScale: k,
+		Cause: DamageEntityExplosion, Particle: packet.LevelEventParticlesWindExplosion, Sound: packet.SoundEventWindChargeBurst,
+		ToggleBlocks: true, NegatesFallDamage: true,
+	})
 }
 
 // showSmash plays the smash sound where the attacker is, heavier for a longer fall onto a

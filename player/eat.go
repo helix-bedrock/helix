@@ -411,11 +411,13 @@ func (p *Player) tickUsing() {
 	}
 	u.left--
 	if u.crossbow {
-		// BDS's useTimeDepleted lets go by itself once the draw is done. Helix
-		// waits for the client to let go instead: stopping the use here clears the player's
-		// using flag while the button is still down, and the client then starts a new use
-		// that shoots the crossbow it just loaded.
-		u.left = max(u.left, 0)
+		// As BDS, the draw ends by itself once it is done: the crossbow loads and the use
+		// stops, so the client stops drawing and shows it loaded while the button is still
+		// down. The uses the held button keeps sending do not shoot it (useCrossbow).
+		if u.left <= 0 {
+			p.stopUsing()
+			p.loadCrossbow(held, crossbowLoadTime(u.item))
+		}
 		return
 	}
 	if u.bow || u.spear {

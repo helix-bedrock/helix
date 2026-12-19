@@ -189,7 +189,8 @@ func (m *Mob) SetFireTicks(ticks int32) { m.m.SetFireTicks(ticks) }
 // SetOnFire lights the mob for at least seconds. Fire Protection on mob armour is not
 // counted: mobs wear nothing yet.
 func (m *Mob) SetOnFire(seconds int32) {
-	if seconds <= 0 || m.Dead() || m.FireImmune() {
+	// As BDS, nothing in water or rain is set on fire (Fire Aspect, a burning arrow).
+	if seconds <= 0 || m.Dead() || m.FireImmune() || m.Wet() {
 		return
 	}
 	if r := m.entity.Region(); r != nil {

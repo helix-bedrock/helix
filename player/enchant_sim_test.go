@@ -110,12 +110,17 @@ func TestMeleeEnchantments(t *testing.T) {
 // bowShot spawns typ 4 blocks in front of the player (who looks along +z), shoots it
 // with bow at full draw, and reads what the arrow did once it landed.
 func bowShot(t *testing.T, p *Player, d *world.Dimension, typ string, bow ItemStack) (meleeResult, int) {
+	return bowShotAt(t, p, d, typ, bow, 4)
+}
+
+// bowShotAt is bowShot with the mob dist blocks away.
+func bowShotAt(t *testing.T, p *Player, d *world.Dimension, typ string, bow ItemStack, dist float32) (meleeResult, int) {
 	t.Helper()
 	var o *Mob
 	var ok bool
 	at := p.entity.Position()
 	onRegion(d, func(*world.Region) {
-		o, ok = p.s.SpawnMobEvent(d, typ, at.Add(mgl32.Vec3{0, 0, 4}), 0, "")
+		o, ok = p.s.SpawnMobEvent(d, typ, at.Add(mgl32.Vec3{0, 0, dist}), 0, "")
 	})
 	if !ok {
 		t.Fatalf("no %s", typ)
@@ -196,4 +201,183 @@ func TestThornsHurtsMob(t *testing.T) {
 			t.Errorf("player hurt %v, zombie lost %v", hurt, lost)
 		}
 	})
+}
+
+// crossbowLoad holds the use on a crossbow until it loads by itself, and reports after how
+// many ticks it loaded and whether the use stopped then.
+func crossbowLoad(t *testing.T, p *Player, d *world.Dimension, bow ItemStack) (ticks int, stopped bool) {
+	t.Helper()
+	p.inventory.main[p.inventory.held] = bow
+	p.inventory.main[p.inventory.held+1] = ItemStack{Name: "minecraft:arrow", Count: 10}
+	runIn(t, d, func(*world.Region) {
+		p.useCrossbow(p.inventory.Held())
+		for ticks = 1; ticks <= 40; ticks++ {
+			p.tickUsing()
+			if !crossbowCharged(p.inventory.Held()).Empty() {
+				break
+			}
+		}
+		stopped = !p.using.active
+	})
+	return ticks, stopped
+}
+
+// TestCrossbowEnchantments loads crossbows while holding the button: each loads by itself
+// after 25 ticks less 5 a Quick Charge level and stays loaded while the button is held;
+// a new press shoots, Multishot three arrows, Piercing through a line of mobs.
+func TestCrossbowEnchantments(t *testing.T) {
+	p, d := meleeScene(t)
+	bow := ItemStack{Name: "minecraft:crossbow", Count: 1}
+	for _, c := range []struct {
+		name  string
+		item  ItemStack
+		ticks int
+	}{
+		{"plain", bow, 25},
+		{"Quick Charge I", bow.WithEnchant(enchantQuickCharge, 1), 20},
+		{"Quick Charge III", bow.WithEnchant(enchantQuickCharge, 3), 10},
+	} {
+		ticks, stopped := crossbowLoad(t, p, d, c.item)
+		if ticks != c.ticks || !stopped {
+			t.Errorf("%s: loaded after %d ticks (want %d), use stopped %v", c.name, ticks, c.ticks, stopped)
+		}
+	}
+	// The held button's repeated use does not shoot; a new press does.
+	runIn(t, d, func(*world.Region) {
+		p.useRepeat = true
+		p.useCrossbow(p.inventory.Held())
+		p.useRepeat = false
+		if crossbowCharged(p.inventory.Held()).Empty() {
+			t.Error("holding the button shot the loaded crossbow")
+		}
+	})
+	count := func() (n int) {
+		onRegion(d, func(r *world.Region) {
+			for _, e := range r.AppendEntities(nil) {
+				if a, ok := e.Owner().(*Projectile); ok && !a.gone && a.owner == p && a.spec.ID == nameArrow {
+					n++
+				}
+			}
+		})
+		return n
+	}
+	before := count()
+	runIn(t, d, func(*world.Region) { p.useCrossbow(p.inventory.Held()) })
+	if n := count() - before; n != 1 || !crossbowCharged(p.inventory.Held()).Empty() {
+		t.Errorf("a press shot %d arrows", n)
+	}
+	crossbowLoad(t, p, d, bow.WithEnchant(enchantMultishot, 1))
+	before = count()
+	runIn(t, d, func(*world.Region) { p.useCrossbow(p.inventory.Held()) })
+	if n := count() - before; n != 3 {
+		t.Errorf("Multishot shot %d arrows", n)
+	}
+	// Piercing II flies through two mobs into the third: all three are hurt.
+	var line []*Mob
+	at := p.entity.Position()
+	onRegion(d, func(*world.Region) {
+		for i := range 3 {
+			if o, ok := p.s.SpawnMobEvent(d, "minecraft:iron_golem", at.Add(mgl32.Vec3{0, 0, float32(3 + 3*i)}), 0, ""); ok {
+				line = append(line, o)
+			}
+		}
+	})
+	n := 0
+	waitRegion(t, d, func(*world.Region) bool { n++; return n > 3 })
+	crossbowLoad(t, p, d, bow.WithEnchant(enchantPiercing, 2))
+	runIn(t, d, func(*world.Region) { p.useCrossbow(p.inventory.Held()) })
+	n = 0
+	hurt := 0
+	waitRegion(t, d, func(*world.Region) bool {
+		n++
+		hurt = 0
+		for _, o := range line {
+			if o.m.HealthValue() < o.m.MaxHealth() {
+				hurt++
+			}
+		}
+		return hurt == len(line) || n > 40
+	})
+	if len(line) != 3 || hurt != 3 {
+		t.Errorf("Piercing II hurt %d of %d golems in a line", hurt, len(line))
+	}
+}
+
+// TestMaceEnchantments smashes golems with maces after a fall of 4 blocks. The smash
+// bonus is 2 a block + 6 up to 8 blocks: 14. Density adds 0.5 a block a level, floored
+// with the other melee enchantments: Density V +10. Wind Burst throws the attacker up.
+func TestMaceEnchantments(t *testing.T) {
+	p, d := meleeScene(t)
+	mace := ItemStack{Name: "minecraft:mace", Count: 1}
+	hit := func(item ItemStack, fall float32) (lost, up float32) {
+		var o *Mob
+		onRegion(d, func(*world.Region) {
+			o, _ = p.s.SpawnMobEvent(d, "minecraft:iron_golem", p.entity.Position().Add(mgl32.Vec3{1.5, 0, 0}), 0, "")
+		})
+		n := 0
+		waitRegion(t, d, func(*world.Region) bool { n++; return n > 3 })
+		p.inventory.main[p.inventory.held] = item
+		runIn(t, d, func(*world.Region) {
+			p.SetVelocity(mgl32.Vec3{})
+			p.move.fall = fall
+			before := o.m.HealthValue()
+			p.attackMob(o)
+			lost = before - o.m.HealthValue()
+			up = p.Velocity()[1]
+		})
+		onRegion(d, func(*world.Region) { o.remove(o.entity) })
+		return lost, up
+	}
+	base, _ := hit(mace, 0)
+	smash, _ := hit(mace, 4)
+	dense, _ := hit(mace.WithEnchant(EnchantDensity, 5), 4)
+	_, up := hit(mace.WithEnchant(enchantWindBurst, 1), 4)
+	_, still := hit(mace, 4)
+	if smash-base != 14 || dense-smash != 10 {
+		t.Errorf("mace: no fall %v, fall 4 %v, Density V %v", base, smash, dense)
+	}
+	if up <= 0.3 || still != 0 {
+		t.Errorf("Wind Burst threw the attacker up at %v (plain mace %v)", up, still)
+	}
+}
+
+// TestArrowFire: an arrow shot through fire catches fire and lights what it hits; a Flame
+// arrow shot through water is put out and lights nothing; Fire Aspect does not light a
+// mob standing in water.
+func TestArrowFire(t *testing.T) {
+	p, d := meleeScene(t)
+	bow := ItemStack{Name: "minecraft:bow", Count: 1}
+	place := func(pos cube.Pos, name string) {
+		onRegion(d, func(r *world.Region) { setNamed(t, p, r, pos, name, nil) })
+	}
+	// The arrow flies at y -1 just under x 4 from z 5, ending its ticks near z 7, 9 and 11;
+	// the golem stands clear at z 11.
+	row := func(name string) {
+		for x := 3; x <= 4; x++ {
+			for z := 6; z <= 7; z++ {
+				place(cube.Pos{x, -1, z}, name)
+			}
+		}
+	}
+	row("minecraft:fire")
+	r, _ := bowShotAt(t, p, d, "minecraft:iron_golem", bow, 6)
+	if r.lost <= 0 || r.fire <= 0 {
+		t.Errorf("arrow through fire: golem lost %v, fire %d", r.lost, r.fire)
+	}
+	row("minecraft:water")
+	r, _ = bowShotAt(t, p, d, "minecraft:iron_golem", bow.WithEnchant(enchantFlame, 1), 6)
+	if r.lost <= 0 || r.fire != 0 {
+		t.Errorf("Flame arrow through water: golem lost %v, fire %d", r.lost, r.fire)
+	}
+	row("minecraft:air")
+	// The cow spawns at x 5.5 and stands at y -1.
+	for x := 4; x <= 7; x++ {
+		for z := 4; z <= 6; z++ {
+			place(cube.Pos{x, -1, z}, "minecraft:water")
+		}
+	}
+	m := meleeHit(t, p, d, "minecraft:cow", ItemStack{Name: "minecraft:iron_sword", Count: 1}.WithEnchant(enchantFireAspect, 2))
+	if m.lost <= 0 || m.fire != 0 {
+		t.Errorf("Fire Aspect on a cow in water: lost %v, fire %d", m.lost, m.fire)
+	}
 }
