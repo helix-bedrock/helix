@@ -33,4 +33,11 @@ func TestLunge(t *testing.T) {
 	if v, wear := try(lungeHunger); v != (mgl32.Vec3{}) || wear != 0 {
 		t.Errorf("Lunge at hunger 6: velocity %v wear %d, want none", v, wear)
 	}
+	if v, _ := try(lungeHunger + 1); v[2] < 0.9 {
+		t.Errorf("Lunge at hunger 7: velocity %v, want a push", v)
+	}
+	p.gameMode = GameModeCreative
+	if v, wear := try(0); v[2] < 0.9 || wear != 0 {
+		t.Errorf("creative Lunge: velocity %v wear %d, want a push and no wear", v, wear)
+	}
 }

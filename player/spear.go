@@ -24,8 +24,10 @@ import (
 //     item's Lunge, and the item's attack cooldown starts;
 //   - Lunge pushes the player along its look, level times 0.458 blocks a tick flat, unless
 //     it rides, was in water or glides, and only in creative or with more than 6 hunger;
-//     the spear takes 1 damage, the player floor(level times the lunge exhaustion) and
-//     item.enchant.lunge1 to 3 plays at its body.
+//     in survival the spear takes 1 damage and the player floor(level times the lunge
+//     exhaustion, 4) and item.enchant.lunge1 to 3 plays at its body. Checked against a
+//     running BDS 1.26.70: push 0.458 a level times the look's level part, exhaustion 4 a
+//     level, a lunge at 7 hunger but not 6, none of the cost in creative.
 
 // enchantLunge is Lunge's enchantment ID.
 const enchantLunge int16 = 41
@@ -240,8 +242,9 @@ func (p *Player) lunge(r *world.Region, level int32) {
 	push := float32(level) * lungePush
 	v := p.move.velocity.Add(mgl32.Vec3{look[0] * push, 0, look[2] * push})
 	p.SetVelocity(v)
-	p.hurtHeld(1)
 	if !p.creative() {
+		// BDS 1.26.70, measured: a creative lunge wears nothing and costs no hunger.
+		p.hurtHeld(1)
 		p.s.game.sys.Exhaust(p, float32(math.Floor(float64(float32(level)*p.Tuning(TuneExhaustLunge)))))
 	}
 	sound := lungeSounds[min(int(level), len(lungeSounds))-1]
