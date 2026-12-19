@@ -1,6 +1,8 @@
 package mob
 
 import (
+	"math"
+
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/state"
 	"github.com/helix-bedrock/protocol"
@@ -85,7 +87,14 @@ type shulkerState struct {
 	// not fit its box to a block or stick to one, as in BDS it is riding from the moment it
 	// loads.
 	waitSeat bool
+	// peek is how far open the shell is drawn, 0 shut to 1 fully open: each tick it moves
+	// shulkerPeekStep toward the peek actor data over 100, as BDS animates it, and the box
+	// grows with it.
+	peek float32
 }
+
+// shulkerPeekStep is how far the shell's opening moves toward its target each tick.
+const shulkerPeekStep = 0.05
 
 func addPos(a, b behavior.Pos) behavior.Pos {
 	return behavior.Pos{X: a.X + b.X, Y: a.Y + b.Y, Z: a.Z + b.Z}
@@ -226,14 +235,16 @@ func (m *Mob) shulkerTick() {
 		if s.face != faceDown {
 			m.setShulkerFace(faceDown)
 		}
+		m.stepShulkerPeek()
 		return
 	}
+	m.stepShulkerPeek()
 	if s.waitSeat {
 		s.waitSeat = false
 		return
 	}
-	// A shulker fills its block: BDS gives it a 1 by 1 box, not the default mob size.
-	if m.body.Width != 1 || m.body.Height != 1 {
+	// A shulker's actor data carries a 1 by 1 size, not the default mob size, as in BDS.
+	if m.defW != 1 || m.defH != 1 {
 		m.setSize(1, 1)
 	}
 	if !s.attached {
@@ -258,8 +269,59 @@ func (m *Mob) shulkerTick() {
 	}
 	m.body.Pos = behavior.Vec3{X: float32(p.X) + 0.5, Y: float32(p.Y), Z: float32(p.Z) + 0.5}
 	m.body.Vel = behavior.Vec3{}
-	m.body.Box = boxAt(m.body.Pos, m.body.Width, m.body.Height)
+	m.fitShulkerBox()
 }
+
+// stepShulkerPeek moves the shell's drawn opening one step toward the peek actor data.
+func (m *Mob) stepShulkerPeek() {
+	v, _ := m.lookupInt(state.DataPeek)
+	target := float32(v) / 100
+	s := &m.shulker
+	switch {
+	case s.peek < target:
+		s.peek = min(s.peek+shulkerPeekStep, target)
+	case s.peek > target:
+		s.peek = max(s.peek-shulkerPeekStep, target)
+	}
+}
+
+// fitShulkerBox gives the shulker its box as BDS works it out: its block, 0.98 high, grown
+// out of the face it sticks to by how far the shell is open (eased, so it grows slowly at
+// first), and shrunk by shulkerBoxShrink on every side. The width is the box's wider side and
+// the height its height; the box stays put until the next fit, whatever the movement does.
+func (m *Mob) fitShulkerBox() {
+	open := 0.5 - 0.5*float32(math.Cos(float64(m.shulker.peek)*math.Pi))
+	p := m.body.Pos
+	lo := behavior.Vec3{X: p.X - 0.5, Y: p.Y, Z: p.Z - 0.5}
+	hi := behavior.Vec3{X: p.X + 0.5, Y: p.Y + shulkerBoxHeight, Z: p.Z + 0.5}
+	switch m.shulker.face {
+	case faceDown:
+		hi.Y += open
+	case faceTop:
+		lo.Y -= open
+	case 2:
+		hi.Z += open
+	case 3:
+		lo.Z -= open
+	case 4:
+		hi.X += open
+	case 5:
+		lo.X -= open
+	}
+	lo = behavior.Vec3{X: lo.X + shulkerBoxShrink, Y: lo.Y + shulkerBoxShrink, Z: lo.Z + shulkerBoxShrink}
+	hi = behavior.Vec3{X: hi.X - shulkerBoxShrink, Y: hi.Y - shulkerBoxShrink, Z: hi.Z - shulkerBoxShrink}
+	m.body.Box = behavior.Box{Min: lo, Max: hi}
+	m.body.Width = max(hi.X-lo.X, hi.Z-lo.Z)
+	m.body.Height = hi.Y - lo.Y
+	m.customBox = true
+}
+
+const (
+	// shulkerBoxHeight is a shut shulker's box height before the shrink, in blocks.
+	shulkerBoxHeight = 0.98
+	// shulkerBoxShrink is how much each side of the shulker's box is pulled in, in blocks.
+	shulkerBoxShrink = 0.0001
+)
 
 // shulkerMoved makes the block the shulker moved into its own and closes its shell. Runs:
 // move, after the body moved.

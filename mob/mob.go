@@ -276,6 +276,11 @@ type Mob struct {
 	wasResting bool
 	// breath is where the look control aims from (breathing.go).
 	breath breathRatio
+	// eye is where the mob's eyes are on its box (eyes.go).
+	eye eyeRatio
+	// defW and defH are the definition's collision size in blocks before the scale, as the
+	// actor data sends it; the body's size is these times the scale (setSize).
+	defW, defH float32
 
 	// hp is the health attribute: its value the health, its default maximum the health at
 	// full before Health Boost, whose modifier raises its maximum (attributes.go).
@@ -534,7 +539,7 @@ func (rt *Runtime) NewWithEvent(typ string, uniqueID int64, runtimeID uint64, po
 		return nil, fmt.Errorf("mob: no definition for %s", typ)
 	}
 	m := &Mob{
-		rt: rt, hooks: hooks, typ: typ, walk: behavior.WalkKindOf(typ), breath: breathRatioOf(typ), id: behavior.ID(uniqueID), rid: runtimeID,
+		rt: rt, hooks: hooks, typ: typ, walk: behavior.WalkKindOf(typ), breath: breathRatioOf(typ), eye: eyeRatioOf(typ), id: behavior.ID(uniqueID), rid: runtimeID,
 		target: behavior.NoID, lastHurtBy: behavior.NoID, lastHurtMob: behavior.NoID, lastHurtByPlayer: behavior.NoID, lastCause: -1, leashHolder: behavior.NoID, owner: behavior.NoID, dw: dweller{trading: behavior.NoID}, love: love{partner: behavior.NoID},
 		targetLeader: behavior.NoID, caravanHead: behavior.NoID, caravanTail: behavior.NoID, ride: riding{vehicle: behavior.NoID},
 		yaw: yaw, headYaw: yaw, bodyYaw: yaw, prevYaw: yaw,
@@ -601,7 +606,7 @@ func (m *Mob) Scale() float32 {
 	return m.scale
 }
 
-// Size is the mob's collision width and height.
+// Size is the mob's collision width and height, with its scale applied.
 func (m *Mob) Size() (w, h float32) { return m.body.Width, m.body.Height }
 
 // MaxHealth is the health attribute's maximum.
@@ -640,11 +645,37 @@ func (m *Mob) MovementSpeed() float32 { return m.speedAttr.Value() }
 // Dead reports a mob with no health left.
 func (m *Mob) Dead() bool { return m.hp.Value() <= 0 }
 
+// setSize gives the mob the definition size w by h. As in BDS, the box the mob moves and
+// collides with is that size times its scale (half for most babies), at least minBoxSide on
+// each side; the actor data still carries the unscaled size, and clients apply the scale.
 func (m *Mob) setSize(w, h float32) {
+	m.defW, m.defH = w, h
+	s := m.Scale()
+	w, h = max(w*s, minBoxSide), max(h*s, minBoxSide)
 	m.body.Width, m.body.Height = w, h
 	m.body.Box = boxAt(m.body.Pos, w, h)
 	m.customBox = false
 }
+
+// minBoxSide is the smallest a side of a scaled collision box gets, in blocks, as in BDS.
+const minBoxSide = 0.005
+
+// rescale fits the box to a scale that changed, keeping the definition size. A shulker
+// fits its own box every tick (shulker.go), so it is left alone.
+func (m *Mob) rescale() {
+	if m.typ == entityname.Shulker || m.defW == 0 {
+		return
+	}
+	s := m.Scale()
+	w, h := max(m.defW*s, minBoxSide), max(m.defH*s, minBoxSide)
+	if absf(w-m.body.Width) > boxSlack || absf(h-m.body.Height) > boxSlack {
+		m.setSize(m.defW, m.defH)
+	}
+}
+
+// SyncedSize is the size the mob's actor data carries: the definition size, unscaled, as
+// BDS sends it (clients multiply it by the scale themselves).
+func (m *Mob) SyncedSize() (w, h float32) { return m.defW, m.defH }
 
 func boxAt(p path.Vec3, w, h float32) path.Box {
 	return path.Box{Min: path.Vec3{X: p.X - w/2, Y: p.Y, Z: p.Z - w/2}, Max: path.Vec3{X: p.X + w/2, Y: p.Y + h, Z: p.Z + w/2}}
@@ -843,6 +874,7 @@ func (m *Mob) rebuild(comps definition.Group) {
 	if m.states != nil && m.states.Scale != nil {
 		m.scale = m.states.Scale.Value
 	}
+	m.rescale()
 	m.readRideable()
 	m.readSensors(ctx, comps)
 	m.rollHorns()
@@ -1272,8 +1304,6 @@ const (
 	liquidFalling = 8
 	liquidLevels  = 9
 )
-
-func (m *Mob) eyeHeight() float32 { return m.body.Height * 0.85 }
 
 // Hurt takes damage from the attacker (NoID for none) with a cause. It applies BDS's hurt
 // time: within it only damage above the last hurt counts. It reports the damage dealt.

@@ -25,9 +25,6 @@ func (m *Mob) Pos() behavior.Vec3 { return m.body.Pos }
 // Box is the entity's collision box.
 func (m *Mob) Box() behavior.Box { return m.body.Box }
 
-// Eyes is the entity's eye position.
-func (m *Mob) Eyes() behavior.Vec3 { p := m.body.Pos; p.Y += m.eyeHeight(); return p }
-
 // Alive reports that the entity is not removed and has health left.
 func (m *Mob) Alive() bool { return !m.Dead() }
 

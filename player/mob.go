@@ -260,7 +260,7 @@ func mglVec(p behavior.Vec3) mgl32.Vec3 { return mgl32.Vec3{p.X, p.Y, p.Z} }
 // as BDS writes it) and what its components wrote.
 func (m *Mob) metadata() protocol.EntityMetadata {
 	f := m.m.Flags()
-	w, h := m.m.Size()
+	w, h := m.m.SyncedSize()
 	air, maxAir := m.m.Air()
 	md := protocol.EntityMetadata{
 		protocol.EntityDataKeyFlags:    int64(f[0]), //nolint:gosec // a bit set sent as int64
