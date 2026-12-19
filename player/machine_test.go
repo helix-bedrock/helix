@@ -147,6 +147,31 @@ func TestHopperLeavesItemOnFullBlockAbove(t *testing.T) {
 	})
 }
 
+// An item whose center is in the next chunk stays out of a hopper at the chunk's edge, even
+// while its box overlaps the hopper's, as BDS: only the hopper's own chunk is searched.
+func TestHopperLeavesItemInNextChunk(t *testing.T) {
+	p, d := machineWorld(t)
+	ticket := d.KeepLoaded(world.Chunks(mcdb.ChunkPos{1, 0}), true)
+	t.Cleanup(ticket.Release)
+	// The next chunk is in the hopper's region once it is loaded beside it.
+	waitRegion(t, d, func(r *world.Region) bool { _, ok := r.Block(cube.Pos{16, 69, 1}, 0); return ok })
+	at := cube.Pos{15, 69, 1}
+	var c *Chest
+	onRegion(d, func(r *world.Region) {
+		setNamed(t, p, r, at, "minecraft:hopper", nil)
+		setNamed(t, p, r, cube.Pos{16, 69, 1}, "minecraft:stone", nil)
+		c = p.s.chestAt(r, at)
+	})
+	i := p.s.spawnItem(d, ItemStack{Name: "minecraft:emerald", Count: 2}, mgl32.Vec3{16.05, 70.3, 1.5}, mgl32.Vec3{}, 0, 0)
+	waitRegion(t, d, func(*world.Region) bool { return i.onGround || i.taken })
+	time.Sleep(300 * time.Millisecond)
+	onRegion(d, func(r *world.Region) {
+		if !c.Inventory(r).Item(0).Empty() {
+			t.Error("the hopper took an item from the next chunk")
+		}
+	})
+}
+
 func TestHopperDoesNotCollectThroughContainer(t *testing.T) {
 	if !containerBlock("minecraft:trapped_chest") || !containerBlock("minecraft:red_shulker_box") || !containerBlock("minecraft:oxidized_copper_chest") {
 		t.Error("a container was not seen as one")

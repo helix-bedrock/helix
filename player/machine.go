@@ -789,20 +789,23 @@ func (p *Player) pistonPush(r *world.Region, by, throw mgl32.Vec3, thrown bool) 
 
 // collectItems takes in whatever items overlap the box above the hopper. A stack that
 // fits goes in whole. An item only some players may see stays out, as those players' own;
-// a name tag or lifetime changes nothing about what the item is.
+// a name tag or lifetime changes nothing about what the item is. As BDS, only items kept
+// in the chunks under the shrunk box are looked at (for a hopper, its own chunk), so an
+// item whose center is in the next chunk stays out even while it overlaps the box, and
+// a box only touching the item's box does not take it.
 func (c *Chest) collectItems(r *world.Region, pos cube.Pos, conf *circuit.HopperConfig) bool {
 	x, y, z := float32(pos[0]), float32(pos[1]), float32(pos[2])
+	inset := conf.PickupInset
 	var buf [16]*world.Entity
-	for _, o := range r.AppendEntitiesIn(buf[:0], x, z, x+1, z+1) {
+	for _, o := range r.AppendEntitiesIn(buf[:0], x+inset, z+inset, x+1-inset, z+1-inset) {
 		i, ok := o.Owner().(*ItemActor)
 		if !ok || i.taken || i.rule != nil || i.pickupDelay == itemNeverPickedUp {
 			continue
 		}
 		at := o.Position()
-		inset := conf.PickupInset
-		if at[0]+itemHalfSize < x+inset || at[0]-itemHalfSize > x+1-inset ||
-			at[2]+itemHalfSize < z+inset || at[2]-itemHalfSize > z+1-inset ||
-			at[1]+itemHalfSize < y+conf.PickupLow+inset || at[1]-itemHalfSize > y+conf.PickupHigh-inset {
+		if at[0]+itemHalfSize <= x+inset || at[0]-itemHalfSize >= x+1-inset ||
+			at[2]+itemHalfSize <= z+inset || at[2]-itemHalfSize >= z+1-inset ||
+			at[1]+itemHalfSize <= y+conf.PickupLow+inset || at[1]-itemHalfSize >= y+conf.PickupHigh-inset {
 			continue
 		}
 		left := c.Inventory(r).AddItem(i.stack)
