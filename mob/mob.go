@@ -1397,7 +1397,7 @@ func (m *Mob) hurt(amount float32, by behavior.ID, cause int, tick uint64, ignor
 		m.playerHitTime = playerHitTicks
 		m.fire(onHurtByPlayer, attacker)
 	}
-	if m.dragonDies(attacker) {
+	if m.dragonDies(attacker, cause) {
 		// The dragon's death goal takes over: it keeps 1 health until it reaches the podium.
 	} else if m.Dead() {
 		m.horseDied()

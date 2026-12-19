@@ -123,22 +123,6 @@ func (m *Mob) dragonGone() {
 	}
 }
 
-// dragonKilledOutright is the ender dragon's answer to self destruct damage (/kill, Mob.Kill),
-// matching BDS: the dragon skips its death animation, the fight ends at once (exit portal,
-// next gateway, the egg on the first kill) and the dragon leaves the world, with no
-// experience. Any other mob, or a dragon whose death already started, reports false and is
-// hurt as usual. Runs: the mob's region.
-func (m *Mob) dragonKilledOutright() bool {
-	if m.m.Type() != entityname.EnderDragon || m.m.DragonDying() {
-		return false
-	}
-	if m.s.onDragonDeath != nil {
-		m.s.onDragonDeath()
-	}
-	m.Remove()
-	return true
-}
-
 // The ender dragon's experience while it dies, matching BDS: from past dragonXPFrom ticks
 // of its death, every dragonXPEvery ticks it drops dragonXPShare of its experience, and
 // dragonLastXPShare as it leaves; ten drops and the last make up the whole.

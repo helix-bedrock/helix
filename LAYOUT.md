@@ -449,8 +449,9 @@ Folders:
   ticks wherever it is, as BDS's global actor, and while it lives the fight keeps the chunks within
   96 blocks of the origin loaded (`dragonArea`), so it flies while the players stand on the
   platform. `player/mobboss.go` is the boss bar of the wither and the dragon (purple, 125 blocks,
-  empty while it dies); /kill ends the fight at once and removes the dragon with no death animation
-  or experience, as BDS. The dying dragon rises 0.1 a tick for 200 ticks and drops its experience in
+  empty while it dies). Killed in a fight it keeps 1 health and its death goal flies it to within
+  10 blocks of the exit portal first; /kill takes it to 0 where it is, as BDS, so it dies there.
+  The dying dragon rises 0.1 a tick for 200 ticks and drops its experience in
   ten bursts on the way up plus a last fifth (`player/mobboss.go` dragonDeathTick).
   `endrespawn.go` respawns it as BDS: after a kill, a crystal placed in the End checks for one on
   each side of the exit portal's bedrock ring; with four, the portal closes (`IsRespawning`), the

@@ -132,6 +132,9 @@ const (
 const (
 	causeSuffocation = 4
 	causeBlockBlast  = 10
+	// causeSelfDestruct is /kill's damage: it takes the dragon's health to 0 whatever the
+	// filter says, as BDS's kill does, so its death plays where it is.
+	causeSelfDestruct = 13
 )
 
 // Crystal is an end crystal as the dragon sees it.
@@ -766,9 +769,13 @@ var dragonImmune = map[string]bool{
 
 // dragonHurt is the dragon's own say on damage: it notices only damage from a player or a
 // block explosion, none while dying, and a projectile bounces off it while it sits.
+// /kill's self destruct always goes through, even while it flies to the podium to die.
 // It reports the damage left and whether any is.
 func (m *Mob) dragonHurt(amount float32, cause int, attacker behavior.Actor) (float32, bool) {
 	d := m.drag
+	if cause == causeSelfDestruct {
+		return amount, true
+	}
 	if d.dying || amount < dragonMinDamage || cause == causeSuffocation {
 		return 0, false
 	}
@@ -797,9 +804,10 @@ func (m *Mob) dragonSatHurt(before float32) {
 }
 
 // dragonDies starts the dragon's death when the damage would kill it: it keeps 1 health
-// and its death goal flies it to the podium. It reports that it did.
-func (m *Mob) dragonDies(attacker behavior.Actor) bool {
-	if !m.isDragon() || m.drag.dying || !m.Dead() {
+// and its death goal flies it to the podium. /kill's self destruct skips this, as in BDS:
+// the dragon dies where it is. It reports that it did.
+func (m *Mob) dragonDies(attacker behavior.Actor, cause int) bool {
+	if !m.isDragon() || m.drag.dying || !m.Dead() || cause == causeSelfDestruct {
 		return false
 	}
 	m.drag.dying = true

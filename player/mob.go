@@ -526,9 +526,6 @@ func (m *Mob) hurt(amount float32, by *Player, cause DamageCause) float32 {
 	if m.stand != nil {
 		return m.standHurt(by, cause)
 	}
-	if cause == DamageSelfDestruct && m.dragonKilledOutright() {
-		return amount
-	}
 	id := behavior.NoID
 	if by != nil && by.entity != nil {
 		id = behavior.ID(by.entity.UniqueID())
