@@ -378,6 +378,7 @@ func changeScores(src command.Source, out *command.Output, h command.ScoreHolder
 		return
 	}
 	var last int32
+	var name string
 	done := 0
 	for _, t := range list {
 		var v int32
@@ -395,27 +396,43 @@ func changeScores(src command.Source, out *command.Output, h command.ScoreHolder
 			v, err = b.AddScore(obj, t.key, -n)
 		}
 		if err == nil {
-			last, done = v, done+1
+			if done == 0 {
+				name, last = t.name, v
+			}
+			done++
 		}
 	}
-	reportChange(out, verb, obj, list, done, n, last)
+	reportChange(out, verb, obj, done, name, n, last)
 }
 
-// reportChange gives BDS's one summary line of set, add, remove and random.
-func reportChange(out *command.Output, verb, obj string, list []holder, done int, n, last int32) {
-	if done == 0 {
-		return
-	}
+// reportChange gives BDS's one summary line of set, add and remove, after all targets:
+// none for no success, the single wording naming the target that worked (with its new
+// score) for one, the multiple wording with the count for more.
+func reportChange(out *command.Output, verb, obj string, done int, name string, n, last int32) {
 	key := "commands.scoreboard.players." + verb
 	switch {
-	case len(list) == 1 && verb == "set":
-		out.Success(key+".success", obj, list[0].name, itoa(n))
-	case len(list) == 1:
-		out.Success(key+".success", itoa(n), obj, list[0].name, itoa(last))
+	case done == 0:
+	case done == 1 && verb == "set":
+		out.Success(key+".success", obj, name, itoa(n))
+	case done == 1:
+		out.Success(key+".success", itoa(n), obj, name, itoa(last))
 	case verb == "set":
 		out.Success(key+".multiple.success", obj, strconv.Itoa(done), itoa(n))
 	default:
 		out.Success(key+".multiple.success", itoa(n), obj, strconv.Itoa(done))
+	}
+}
+
+// reportApplied gives BDS's summary of random and operation: none for no success, the set
+// wording with the first target that worked and its score for one, the operation wording
+// with the count for more.
+func reportApplied(out *command.Output, obj string, done int, name string, first int32) {
+	switch done {
+	case 0:
+	case 1:
+		out.Success("commands.scoreboard.players.set.success", obj, name, itoa(first))
+	default:
+		out.Success("commands.scoreboard.players.operation.success", obj, strconv.Itoa(done))
 	}
 }
 
@@ -571,15 +588,19 @@ func (c sbPlayersRandom) Run(src command.Source, out *command.Output) {
 		return
 	}
 	span := uint64(int64(c.Max)-int64(c.Min)) + 1 //nolint:gosec // max > min
-	var last int32
+	var first int32
+	var name string
 	done := 0
 	for _, t := range list {
 		v := int32(int64(c.Min) + int64(rand.Uint64N(span))) //nolint:gosec // within min..max
 		if b.SetScore(obj, t.key, v) == nil {
-			last, done = v, done+1
+			if done == 0 {
+				name, first = t.name, v
+			}
+			done++
 		}
 	}
-	reportChange(out, "set", obj, list, done, last, last)
+	reportApplied(out, obj, done, name, first)
 }
 
 // sbPlayersOperation is /scoreboard players operation <targetName> <targetObjective>
@@ -619,40 +640,54 @@ func (c sbPlayersOperation) Run(src command.Source, out *command.Output) {
 	if !ok {
 		return
 	}
-	var sources []holder
+	usable := false
 	for _, s := range sourceList {
-		if _, known := b.Identity(s.key); !known {
-			out.Fail("commands.scoreboard.players.operation.notFound", s.name)
-			return
-		}
 		if _, has := b.Score(sobj, s.key); has {
-			sources = append(sources, s)
+			usable = true
+			break
 		}
 	}
-	if len(sources) == 0 {
+	if !usable {
 		out.Fail("commands.scoreboard.allMatchesFailed")
 		return
 	}
-	var last int32
+	var first int32
+	var name string
+	done := 0
 	for _, t := range targets {
-		for _, s := range sources {
-			tv, _ := b.Score(tobj, t.key)
-			sv, _ := b.Score(sobj, s.key)
-			nt, ns, err := scoreboard.Operate(string(c.Operator), tv, sv)
-			if errors.Is(err, scoreboard.ErrOverflow) {
-				out.Fail(keyOverflow)
-				return
+		if v, ok := c.apply(out, b, t, sourceList); ok {
+			if done == 0 {
+				name, first = t.name, v
 			}
-			_ = b.SetScore(tobj, t.key, nt)
-			if c.Operator == "><" {
-				_ = b.SetScore(sobj, s.key, ns)
-			}
-			last = nt
+			done++
 		}
 	}
-	if len(targets) == 1 {
-		out.Success("commands.scoreboard.players.set.success", tobj, targets[0].name, itoa(last))
-		return
+	reportApplied(out, tobj, done, name, first)
+}
+
+// apply runs the operation on one target with each source in turn, as BDS does: a source
+// without a score is told (operation.notFound) and skipped, an overflow is told and
+// stops this target, which then does not count. It returns the target's score after.
+func (c sbPlayersOperation) apply(out *command.Output, b *scoreboard.Board, t holder, sources []holder) (int32, bool) {
+	tobj, sobj := string(c.TargetObjective), string(c.SourceObjective)
+	var last int32
+	for _, s := range sources {
+		sv, has := b.Score(sobj, s.key)
+		if !has {
+			out.Fail("commands.scoreboard.players.operation.notFound", sobj, s.name)
+			continue
+		}
+		tv, _ := b.Score(tobj, t.key)
+		nt, ns, err := scoreboard.Operate(string(c.Operator), tv, sv)
+		if errors.Is(err, scoreboard.ErrOverflow) {
+			out.Fail(keyOverflow)
+			return 0, false
+		}
+		_ = b.SetScore(tobj, t.key, nt)
+		if c.Operator == "><" {
+			_ = b.SetScore(sobj, s.key, ns)
+		}
+		last = nt
 	}
-	out.Success("commands.scoreboard.players.operation.success", tobj, strconv.Itoa(len(targets)))
+	return last, true
 }

@@ -279,6 +279,27 @@ func TestScoreboardBelowNameAndHidden(t *testing.T) {
 	})
 	eventually(t, "the line cleared", func() bool { return score() == "" })
 
+	onPlayer(ctx, t, w, alpha, func(p *player.Player) {
+		run(p, `tellraw @s {"rawtext":[{"score":{"name":"*","objective":"k"}}]}`)
+		if out := run(p, "scoreboard players random shown k 1 5"); out.Messages()[0].Text != "commands.scoreboard.players.set.success" {
+			t.Errorf("random on one %+v", out.Messages())
+		}
+		if out := run(p, "scoreboard players random * k 1 5"); out.Messages()[0].Text != "commands.scoreboard.players.operation.success" {
+			t.Errorf("random on many %+v", out.Messages())
+		}
+		if out := p.ExecuteCommand("execute if entity @a[scores={k=x}]"); len(out.Messages()) != 1 || out.Messages()[0].Params[1] != "x" {
+			t.Errorf("bad scores %+v", out.Messages())
+		}
+	})
+	eventually(t, "the unresolved star score", func() bool {
+		for _, tx := range alpha.Texts() {
+			if strings.Contains(tx.Message, `{"score":{"name":"*","objective":"k"}}`) {
+				return true
+			}
+		}
+		return false
+	})
+
 	before := len(alpha.Received(packet.IDSetScore))
 	onPlayer(ctx, t, w, alpha, func(p *player.Player) { run(p, "scoreboard objectives setdisplay sidebar k") })
 	eventually(t, "the sidebar scores", func() bool { return len(alpha.Received(packet.IDSetScore)) > before })

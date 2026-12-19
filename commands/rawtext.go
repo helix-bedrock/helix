@@ -14,7 +14,7 @@ import (
 // whose parts are text, translate (with "with" a list of strings or a rawtext message),
 // selector and score. Selectors and scores are worked out when the command runs, except
 // "*", which is each reader's own name or score; the client is sent the result with only
-// text and translate parts.
+// text and translate parts, and a "*" score part as written when the reader has no score.
 
 // rawNode is one part of a rawtext message once read; one field is set.
 type rawNode struct {
@@ -42,6 +42,10 @@ type rawScore struct {
 	// objective is the objective's name.
 	objective string
 }
+
+// rawStar is the name of a selector or score part that means the reader, compared
+// exactly as BDS does.
+const rawStar = "*"
 
 // maxRawDepth is how deep rawtext may nest in translation parameters; deeper is refused,
 // so a message cannot recurse without end.
@@ -188,6 +192,17 @@ type outPart struct {
 	Translate *string `json:"translate,omitempty"`
 	// With are the translation's parameters: a list of strings or an outText.
 	With any `json:"with,omitempty"`
+	// Score is a "*" score part the reader has no score for, sent on as it was written,
+	// as BDS does.
+	Score *outScore `json:"score,omitempty"`
+}
+
+// outScore is a score part sent unresolved.
+type outScore struct {
+	// Name is whose score: "*".
+	Name string `json:"name"`
+	// Objective is the objective's name.
+	Objective string `json:"objective"`
 }
 
 // rawResolver works rawtext out as seen from a command's source.
@@ -204,10 +219,10 @@ func (r rawResolver) fix(in []rawNode) []rawNode {
 	out := make([]rawNode, 0, len(in))
 	for _, n := range in {
 		switch {
-		case n.selector != nil && strings.TrimSpace(*n.selector) != "*":
+		case n.selector != nil && *n.selector != rawStar:
 			text := r.selectorNames(*n.selector)
 			out = append(out, rawNode{text: &text})
-		case n.score != nil && strings.TrimSpace(n.score.name) != "*":
+		case n.score != nil && n.score.name != rawStar:
 			text := r.scores(*n.score)
 			out = append(out, rawNode{text: &text})
 		case n.withRaw != nil:
@@ -221,8 +236,8 @@ func (r rawResolver) fix(in []rawNode) []rawNode {
 }
 
 // forReader is a fixed message as one player reads it, as JSON: "*" is the reader's name
-// in a selector part and its score in a score part. A part that comes to nothing is left
-// out.
+// tag in a selector part and its score in a score part, which stays as written when it
+// has none, as BDS sends it. A part that comes to nothing is left out.
 func (r rawResolver) forReader(in []rawNode, reader *player.Player) string {
 	b, err := json.Marshal(r.out(in, reader))
 	if err != nil {
@@ -247,16 +262,14 @@ func (r rawResolver) out(in []rawNode, reader *player.Player) outText {
 			}
 		case n.selector != nil:
 			if reader != nil {
-				text(reader.Name())
+				text(reader.NameTag())
 			}
 		case n.score != nil:
-			if reader != nil && r.board != nil {
-				if k, ok := player.ScoreKey(reader); ok {
-					if v, ok := r.board.Score(n.score.objective, k); ok {
-						text(strconv.Itoa(int(v)))
-					}
-				}
+			if v, ok := r.readerScore(reader, n.score.objective); ok {
+				text(strconv.Itoa(int(v)))
+				continue
 			}
+			o.Parts = append(o.Parts, outPart{Score: &outScore{Name: n.score.name, Objective: n.score.objective}})
 		case n.translate != nil:
 			p := outPart{Translate: n.translate}
 			switch {
@@ -269,6 +282,19 @@ func (r rawResolver) out(in []rawNode, reader *player.Player) outText {
 		}
 	}
 	return o
+}
+
+// readerScore is the reader's own score in an objective, for a "*" score part; ok is
+// false when the reader has no score there (or the objective does not exist).
+func (r rawResolver) readerScore(reader *player.Player, objective string) (int32, bool) {
+	if reader == nil || r.board == nil {
+		return 0, false
+	}
+	k, ok := player.ScoreKey(reader)
+	if !ok {
+		return 0, false
+	}
+	return r.board.Score(objective, k)
 }
 
 // selectorNames are the names a selector finds, ", " between them.
