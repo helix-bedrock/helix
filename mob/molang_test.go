@@ -22,3 +22,20 @@ func TestMolangVanilla(t *testing.T) {
 		t.Errorf("got %v", v)
 	}
 }
+
+// TestMolangScoreboard checks query.scoreboard asks the runtime for the mob's score and is
+// 0 without one.
+func TestMolangScoreboard(t *testing.T) {
+	e, err := parseMolang("q.scoreboard('kills') + 1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := &Mob{id: 7, rt: &Runtime{}}
+	if v := e.eval(m); v != 1 {
+		t.Errorf("no scoreboard: got %v, want 1", v)
+	}
+	m.rt.Scores = func(obj string, id int64) (int32, bool) { return 41, obj == "kills" && id == 7 }
+	if v := e.eval(m); v != 42 {
+		t.Errorf("with score: got %v, want 42", v)
+	}
+}

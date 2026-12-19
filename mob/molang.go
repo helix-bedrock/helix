@@ -77,6 +77,8 @@ const (
 	callAngerLevel
 	callHealth
 	callMaxHealth
+	// callScoreboard is query.scoreboard('objective'): the mob's score in that objective.
+	callScoreboard
 )
 
 // molangCalls are the functions by lower-case name, with their argument counts (max -1: any).
@@ -110,6 +112,7 @@ var molangCalls = map[string]struct {
 	"query.anger_level":         {callAngerLevel, 0, 1},
 	"query.health":              {callHealth, 0, 0},
 	"query.max_health":          {callMaxHealth, 0, 0},
+	"query.scoreboard":          {callScoreboard, 1, 1},
 }
 
 // molangExpr is a parsed expression node.
@@ -519,6 +522,15 @@ func (e *molangExpr) query(m *Mob) float32 {
 		return m.hp.Max()
 	case callEquipmentCount:
 		return float32(m.equipmentCount())
+	case callScoreboard:
+		// The mob's score in the named objective, 0 with no such objective, no score or no
+		// scoreboard, as BDS answers.
+		if m.rt.Scores != nil {
+			if v, ok := m.rt.Scores(e.args[0].str, int64(m.id)); ok {
+				return float32(v)
+			}
+		}
+		return 0
 	}
 	// is_using_item, player_level: nothing a mob has yet.
 	return 0

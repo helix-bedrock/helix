@@ -74,7 +74,12 @@ type Runtime struct {
 	// ItemRules answers the item components' item questions (items.go); nil gives mobs no
 	// item components. Set it before mobs tick.
 	ItemRules behavior.ItemRules
-	Log       *slog.Logger
+	// Scores answers Molang's query.scoreboard: the score an entity, by unique ID, has in
+	// an objective, ok false when it has none. nil answers 0 for every query. Set it
+	// before mobs tick; it is called from region goroutines.
+	Scores func(objective string, uniqueID int64) (score int32, ok bool)
+	// Log is where the runtime logs definitions it cannot run.
+	Log *slog.Logger
 	// parser reads definitions; parsed definitions are cached by type.
 	parser *definition.Parser
 	defs   map[string]*definition.Definition

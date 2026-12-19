@@ -11,6 +11,7 @@ import (
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/definition"
 	"github.com/helix-bedrock/helix/game/daytime"
+	"github.com/helix-bedrock/helix/game/scoreboard"
 	"github.com/helix-bedrock/helix/game/village"
 	"github.com/helix-bedrock/helix/mob"
 	"github.com/helix-bedrock/helix/server/registry"
@@ -40,12 +41,22 @@ func (s *Host) topSupport(id uint32) bool {
 	return s.attach.Supports(id, cube.FaceUp)
 }
 
+// entityScore is the score an entity other than a player has in an objective, for Molang's
+// query.scoreboard. Runs: anywhere.
+func (s *Host) entityScore(objective string, uniqueID int64) (int32, bool) {
+	if s.board == nil {
+		return 0, false
+	}
+	return s.board.Score(objective, scoreboard.EntityKey(uniqueID))
+}
+
 // setUpMobs reads every entity definition the mob runtime can run, at boot.
 func (s *Host) setUpMobs() {
 	blocks := mob.NewBlocks(s.reg.Blocks)
 	blocks.SetTopSupport(s.topSupport)
 	s.mobs = mob.NewRuntime(blocks, s, s.log)
 	s.mobs.ItemRules = itemRules{s}
+	s.mobs.Scores = s.entityScore
 	for _, t := range s.reg.EntityTypes.All() {
 		if t.Name == registry.Player {
 			s.playerEvents = definitionEvents(t.Definition)
