@@ -66,6 +66,8 @@ func testCommand(name, description string, perm command.Permission, forms []test
 // registerTestCommands puts the stand-in commands on the command manager.
 func registerTestCommands(setup *player.Setup, srv *atomic.Pointer[helix.Server], settings func(*player.Player) *itemTestDrops, chestMode, chestNames *atomic.Int32, flags *chestTestFlags) error {
 	var smithStart atomic.Pointer[packet.CraftingData]
+	// visits are the structures /tpstructure sent each player to, for its "next".
+	var visits tpVisits
 	registry := func() bool { return srv.Load() != nil }
 	start := func() *packet.CraftingData {
 		reg := srv.Load().Registry()
@@ -200,6 +202,12 @@ func registerTestCommands(setup *player.Setup, srv *atomic.Pointer[helix.Server]
 				return ""
 			}
 			return chestBomb(srv.Load(), p, args)
+		}},
+		{tpStructureCommand, "Sends you to the nearest structure of a kind, found as /locate finds it: <structure> [next] (next: one not visited yet).", []testForm{form(command.Choice("structure", tpStructureNames()...), command.Choice("next", "next").AsOptional())}, func(p *player.Player, args []string) string {
+			if !registry() {
+				return ""
+			}
+			return tpStructure(srv.Load().Registry(), &visits, p, args)
 		}},
 		{cloudBombCommand, "Drops lingering potion clouds around you: [count] [potion id].", []testForm{form(command.Opt("count", int32(0)), command.Opt("potion", int32(0)))}, func(p *player.Player, args []string) string {
 			if !registry() {

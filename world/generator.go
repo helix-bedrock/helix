@@ -125,6 +125,83 @@ func (d *Dimension) EnderEyeTarget(x, z int32) (cube.Pos, bool) {
 	return cube.Pos{}, false
 }
 
+// LocatedStructure is a structure a StructureLocator found.
+type LocatedStructure struct {
+	// Chunk is the structure's start chunk, which a skip function is asked about.
+	Chunk mcdb.ChunkPos
+	// Pos is the spot /locate reports: X and Z as BDS gives them, Y the height the
+	// generator put the structure at.
+	Pos cube.Pos
+	// Inside is a spot in the structure a player can be sent to (a room of an underground
+	// structure, the floor of a building); the zero value when the generator has none,
+	// and then Pos's column is the place to look.
+	Inside cube.Pos
+	// HasInside reports whether Inside is set.
+	HasInside bool
+	// Underground marks a structure that is built below the surface (mineshafts,
+	// strongholds, trial chambers, ancient cities), so a visitor belongs at Inside, not on
+	// the ground above it.
+	Underground bool
+}
+
+// StructureLocator is a Generator that can find its structures, for /locate. Structures
+// lists the structure names it knows, with their namespace (minecraft:village).
+// LocateStructure finds the structure named near block (x, z) as BDS's /locate does,
+// passing over the start chunks skip reports (nil skips none; /locate's useNewChunksOnly
+// and the test command's "next" use it); false when none is in reach. It may be called from any goroutine and may take long: it generates terrain.
+type StructureLocator interface {
+	Structures() []string
+	LocateStructure(name string, x, z int32, skip func(chunkX, chunkZ int32) bool) (LocatedStructure, bool)
+}
+
+// LocateStructure asks the dimension's generator for the structure named nearest to block
+// (x, z) (see StructureLocator); false when the generator places none of it. Runs:
+// anywhere, off the tick (it generates terrain).
+func (d *Dimension) LocateStructure(name string, x, z int32, skip func(chunkX, chunkZ int32) bool) (LocatedStructure, bool) {
+	if g, ok := d.conf.Generator.(StructureLocator); ok {
+		return g.LocateStructure(name, x, z, skip)
+	}
+	return LocatedStructure{}, false
+}
+
+// Structures are the structure names the dimension's generator can find (see
+// StructureLocator); nil when it finds none. Runs: anywhere.
+func (d *Dimension) Structures() []string {
+	if g, ok := d.conf.Generator.(StructureLocator); ok {
+		return g.Structures()
+	}
+	return nil
+}
+
+// BiomeLocator is a Generator that can find its biomes, for /locate biome. LocateBiome
+// finds the nearest spot to block pos where the biome with the ID is, as BDS's search
+// does; false when it is not in reach. It may be called from any goroutine and may take
+// long.
+type BiomeLocator interface {
+	LocateBiome(biome uint32, pos cube.Pos) (cube.Pos, bool)
+}
+
+// LocateBiome asks the dimension's generator for the nearest spot of a biome (see
+// BiomeLocator); false when the generator cannot search. Runs: anywhere, off the tick.
+func (d *Dimension) LocateBiome(biome uint32, pos cube.Pos) (cube.Pos, bool) {
+	if g, ok := d.conf.Generator.(BiomeLocator); ok {
+		return g.LocateBiome(biome, pos)
+	}
+	return cube.Pos{}, false
+}
+
+// GenerateScratch generates the chunk at pos into a new chunk that the dimension does not
+// keep: the blocks the generator makes there, not the saved or loaded chunk, which players
+// may have changed. Tools use it to look at a far place without loading it. Runs:
+// anywhere.
+func (d *Dimension) GenerateScratch(pos mcdb.ChunkPos) (*chunk.Chunk, error) {
+	c := chunk.New(d.conf.Blocks, d.r)
+	if err := d.conf.Generator.Generate(pos, c); err != nil {
+		return nil, fmt.Errorf("world: generate chunk %v: %w", pos, err)
+	}
+	return c, nil
+}
+
 // Spawner is a Generator that knows where a player can stand: the Y of the
 // block above the ground of the column at x, z. Joining players start there
 // while the world has not placed its spawn. It may be called from any

@@ -1268,6 +1268,16 @@ func (s *Host) WithChest(d *world.Dimension, pos cube.Pos, fn func(r *world.Regi
 // Overworld returns the overworld.
 func (s *Host) Overworld() *world.Dimension { return s.overworld }
 
+// Registry is the server's frozen registry: blocks, items, biomes, entity types. Runs:
+// anywhere.
+func (s *Host) Registry() *registry.Registry { return s.reg }
+
+// Nether returns the Nether, nil when the server has none.
+func (s *Host) Nether() *world.Dimension { return s.nether }
+
+// End returns the End, nil when the server has none.
+func (s *Host) End() *world.Dimension { return s.end }
+
 // Pos returns where the chest is.
 func (c *Chest) Pos() cube.Pos { return c.pos }
 

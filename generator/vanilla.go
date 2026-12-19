@@ -243,3 +243,36 @@ func (v *Vanilla) Temperature(biome uint32, x, y, z int32) float32 {
 // FindSpawn is the column a new world spawns at, found from the climate as BDS's
 // overworld finds it: inland, away from rivers, near 0, 0.
 func (v *Vanilla) FindSpawn() (x, z int32) { return v.gen.SpawnPosition() }
+
+var (
+	_ world.StructureLocator = (*Vanilla)(nil)
+	_ world.BiomeLocator     = (*Vanilla)(nil)
+)
+
+// Structures are the structures /locate finds in the overworld.
+func (v *Vanilla) Structures() []string { return v.gen.LocateNames() }
+
+// LocateStructure is world.StructureLocator's: worldgen's search, the order BDS's /locate
+// searches in. Runs: any goroutine.
+func (v *Vanilla) LocateStructure(name string, x, z int32, skip func(cx, cz int32) bool) (world.LocatedStructure, bool) {
+	l, ok := v.gen.Locate(name, x, z, skip)
+	return located(l), ok
+}
+
+// LocateBiome is world.BiomeLocator's: worldgen's search, as BDS's /locate biome searches.
+// Runs: any goroutine.
+func (v *Vanilla) LocateBiome(biome uint32, pos cube.Pos) (cube.Pos, bool) {
+	x, y, z, ok := v.gen.LocateBiome(biome, int32(pos[0]), int32(pos[2])) //nolint:gosec // block coordinates fit
+	return cube.Pos{int(x), int(y), int(z)}, ok
+}
+
+// located is a worldgen search result as the world hands it on.
+func located(l structure.Located) world.LocatedStructure {
+	return world.LocatedStructure{
+		Chunk:       mcdb.ChunkPos{l.ChunkX, l.ChunkZ},
+		Pos:         cube.Pos{int(l.X), int(l.Y), int(l.Z)},
+		Inside:      cube.Pos{int(l.Inside[0]), int(l.Inside[1]), int(l.Inside[2])},
+		HasInside:   l.HasInside,
+		Underground: l.Underground,
+	}
+}

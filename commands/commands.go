@@ -39,6 +39,7 @@ var all = []command.Spec{
 	scoreboardSpec,
 	tellrawSpec,
 	titlerawSpec,
+	locateSpec,
 }
 
 // Register puts every built-in command on a Setup.

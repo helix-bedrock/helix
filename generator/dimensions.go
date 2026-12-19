@@ -238,3 +238,28 @@ func appendBlockEntities(dst []chunk.BlockEntity, src []structure.BlockEntity) [
 	}
 	return dst
 }
+
+var (
+	_ world.StructureLocator = (*Nether)(nil)
+	_ world.StructureLocator = (*End)(nil)
+)
+
+// Structures are the structures /locate finds in the Nether.
+func (n *Nether) Structures() []string { return n.gen.LocateNames() }
+
+// LocateStructure is world.StructureLocator's: worldgen's search, the order BDS's /locate
+// searches in. Runs: any goroutine.
+func (n *Nether) LocateStructure(name string, x, z int32, skip func(cx, cz int32) bool) (world.LocatedStructure, bool) {
+	l, ok := n.gen.Locate(name, x, z, skip)
+	return located(l), ok
+}
+
+// Structures are the structures /locate finds in the End.
+func (e *End) Structures() []string { return e.gen.LocateNames() }
+
+// LocateStructure is world.StructureLocator's: worldgen's search, the order BDS's /locate
+// searches in. Runs: any goroutine.
+func (e *End) LocateStructure(name string, x, z int32, skip func(cx, cz int32) bool) (world.LocatedStructure, bool) {
+	l, ok := e.gen.Locate(name, x, z, skip)
+	return located(l), ok
+}
