@@ -113,6 +113,9 @@ type Boat struct {
 	name   string
 	// next is the move its think step worked out.
 	next thought
+	// savedGround is the OnGround it was saved with, read by its first move after a load:
+	// a sunk boat resting on the ground has no up or down speed to find the ground again.
+	savedGround bool
 
 	gone               bool
 	seats              *ride.Vehicle
@@ -629,6 +632,11 @@ func (b *Boat) saveEntity(e *world.Entity) (chunk.Entity, bool) {
 	data[nbtkey.Pos] = []float32{pos[0], pos[1], pos[2]}
 	data[nbtkey.Rotation] = []float32{rot.Yaw, rot.Pitch}
 	data[nbtkey.Variant] = b.wood
+	var onGround uint8
+	if e.OnGround() {
+		onGround = 1
+	}
+	data[nbtkey.OnGround] = onGround
 	data[boatKeyDefinitions] = b.definitions()
 	if b.name != "" {
 		data[nbtkey.CustomName] = b.name
@@ -665,6 +673,8 @@ func (s *Host) loadBoat(r *world.Region, at mcdb.ChunkPos, saved chunk.Entity, i
 	// The group stack: a boat saved sunk (no buoyancy, no seats) stays sunk.
 	b.groups = boatGroupsFrom(saved.Data[boatKeyDefinitions])
 	b.name, _ = saved.Data[nbtkey.CustomName].(string)
+	onGround, _ := saved.Data[nbtkey.OnGround].(uint8)
+	b.savedGround = onGround != 0
 	b.awayIDs = loadLinks(saved.Data)
 	if id, isID := saved.Data[mobKeyLeasher].(int64); isID {
 		b.leashHolder = behavior.ID(id)

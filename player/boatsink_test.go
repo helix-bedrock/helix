@@ -175,3 +175,33 @@ func TestSunkBoatGlidesInAir(t *testing.T) {
 		}
 	})
 }
+
+// TestSunkBoatGroundFriction pushes sunk boats resting on dry ground, one that landed
+// there and one loaded with OnGround set: with no gravity they keep standing on the
+// ground, so the ground's friction stops them as it does any boat.
+func TestSunkBoatGroundFriction(t *testing.T) {
+	p, d, y := poolWorld(t)
+	landed := loadSavedBoat(t, p, d, mgl32.Vec3{12.5, float32(y) + 1, 12.5}, map[string]any{boatKeyDefinitions: sunkBoatDefinitions})
+	onRegion(d, func(*world.Region) { landed.motion.vel = mgl32.Vec3{0, -boatDragDown, 0} })
+	waitRegion(t, d, func(*world.Region) bool { return landed.motion.vel[1] == 0 })
+	loaded := loadSavedBoat(t, p, d, mgl32.Vec3{12.5, float32(y), 6.5}, map[string]any{
+		boatKeyDefinitions: sunkBoatDefinitions, nbtkey.OnGround: uint8(1),
+	})
+	for range 3 {
+		onRegion(d, func(*world.Region) {})
+	}
+	onRegion(d, func(*world.Region) {
+		landed.motion.vel = mgl32.Vec3{0.3, 0, 0}
+		loaded.motion.vel = mgl32.Vec3{0.3, 0, 0}
+	})
+	for range 40 {
+		onRegion(d, func(*world.Region) {})
+	}
+	onRegion(d, func(*world.Region) {
+		for _, b := range []*Boat{landed, loaded} {
+			if b.motion.vel != (mgl32.Vec3{}) || !b.entity.OnGround() {
+				t.Errorf("sunk boat at %v speed %v on ground %v, want stopped on the ground", b.entity.Position(), b.motion.vel, b.entity.OnGround())
+			}
+		}
+	})
+}

@@ -93,6 +93,10 @@ func (b *Boat) physics(r *world.Region, e *world.Entity) {
 	st := b.next
 	b.next = thought{}
 	if st.rest {
+		if !e.OnGround() {
+			// At rest on the ground it was loaded on: take the flag over.
+			e.Apply(world.Movement{Pos: e.Position(), Rot: e.Rotation(), OnGround: true, Tick: e.Tick()})
+		}
 		return
 	}
 	// hitY carries whether it landed.
@@ -106,6 +110,8 @@ func (b *Boat) physics(r *world.Region, e *world.Entity) {
 func (b *Boat) plan(r *world.Region, e *world.Entity) thought {
 	m := &b.motion
 	pos := e.Position()
+	ground := e.OnGround() || b.savedGround
+	b.savedGround = false
 	b.pushedByPlayers(r, e, pos)
 	m.timer += float64((float32(math.Sqrt(float64(m.vel[0]*m.vel[0]+m.vel[2]*m.vel[2])))*boatTimerSpeed + 1) * b.bigWave() * boatTimerStep)
 	at := world.BlockAt(pos)
@@ -132,10 +138,10 @@ func (b *Boat) plan(r *world.Region, e *world.Entity) thought {
 			m.vel[1] = min((sub-waves-boatFloatLift)*boatFloatRate, m.vel[1]*boatFloatKeep+boatFloatSpeed)
 		}
 	}
-	f := b.s.boatFriction(r, at, floats || resurface, e.OnGround())
+	f := b.s.boatFriction(r, at, floats || resurface, ground)
 	m.vel[0] *= f
 	m.vel[2] *= f
-	if m.vel.LenSqr() < boatStillSpeed2 && e.OnGround() {
+	if m.vel.LenSqr() < boatStillSpeed2 && ground {
 		m.vel = mgl32.Vec3{}
 		return thought{ok: true, rest: true}
 	}
@@ -157,7 +163,9 @@ func (b *Boat) plan(r *world.Region, e *world.Entity) thought {
 		hi[axis] += d
 		pos[axis] += d
 	}
-	onGround := hitY && m.vel[1] < 0
+	// As BDS: a downward move that hits lands it, and a move with no up or down part keeps
+	// what it was, so a sunk boat (no gravity) resting on the ground stays on it.
+	onGround := hitY && m.vel[1] < 0 || m.vel[1] == 0 && ground
 	if hitY {
 		m.vel[1] = 0
 	}
