@@ -350,6 +350,7 @@ func (s *Host) pullBack(r *world.Region, e *Explosion, underwater *bool) {
 func (s *Host) blastRays(r *world.Region, e *Explosion) []cube.Pos {
 	seen := map[cube.Pos]struct{}{}
 	var out []cube.Pos
+	var cc world.ChunkCache
 	for x := range explosionGrid {
 		for y := range explosionGrid {
 			for z := range explosionGrid {
@@ -357,7 +358,7 @@ func (s *Host) blastRays(r *world.Region, e *Explosion) []cube.Pos {
 					continue
 				}
 				dir := mgl32.Vec3{gridUnit(x), gridUnit(y), gridUnit(z)}
-				out = s.blastRay(r, e, dir.Mul(1/dir.Len()), seen, out)
+				out = s.blastRay(r, &cc, e, dir.Mul(1/dir.Len()), seen, out)
 			}
 		}
 	}
@@ -373,18 +374,18 @@ func gridUnit(n int) float32 {
 }
 
 // blastRay walks one ray until it fades.
-func (s *Host) blastRay(r *world.Region, e *Explosion, dir mgl32.Vec3, seen map[cube.Pos]struct{}, out []cube.Pos) []cube.Pos {
+func (s *Host) blastRay(r *world.Region, cc *world.ChunkCache, e *Explosion, dir mgl32.Vec3, seen map[cube.Pos]struct{}, out []cube.Pos) []cube.Pos {
 	blocks := s.reg.Blocks
 	left := (rand.Float32()*explosionRandom + explosionBase) * e.Radius //nolint:gosec // an explosion, not a secret
 	at := e.Pos
 	for left > 0 {
 		pos := world.BlockAt(at)
-		b, ok := r.Block(pos, 0)
+		b, ok := r.CachedBlock(cc, pos, 0)
 		if !ok {
 			break
 		}
 		if !e.AllowUnderwater {
-			if extra, has := r.Block(pos, 1); has && blocks.Properties(extra).Material == registry.MaterialWater {
+			if extra, has := r.CachedBlock(cc, pos, 1); has && blocks.Properties(extra).Material == registry.MaterialWater {
 				left = 0
 			}
 		}
