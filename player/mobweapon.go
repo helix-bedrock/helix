@@ -13,8 +13,8 @@ import (
 )
 
 // A mob's weapon as BDS uses it when the mob hits: the damage is in meleeDamage; this file
-// has the rest of BDS's mob attack. The held item's Knockback adds 1.15 per level to the
-// push (1 more while sprinting), and its after-attack enchantments (Fire Aspect, Bane of
+// has the rest of BDS's mob attack. The held item's Knockback adds one flat push at any
+// level, and its after-attack enchantments (Fire Aspect, Bane of
 // Arthropods) act on the target. BDS runs those on a copy of the item, so the weapon does
 // not wear.
 
@@ -41,8 +41,10 @@ func (o *Mob) afterAttack(target Living) {
 	})
 }
 
-// knockbackExtra is the extra push of the mob's hit: its weapon's Knockback level, plus
-// sprinting.
+// knockbackExtra is the extra push of the mob's hit, in units of the extra-knockback tuning:
+// 1 when its weapon has Knockback at any level, as BDS's mob hit gives one flat push (0.4)
+// whatever the level and with no sprint bonus, else 0. A mob that pushes this way loses 40%
+// of its own level speed, as BDS's.
 func (o *Mob) knockbackExtra() float32 {
 	var level int16
 	o.heldEnchants(func(e *Enchantment, l int16) {
@@ -50,12 +52,16 @@ func (o *Mob) knockbackExtra() float32 {
 			level = l
 		}
 	})
-	v := float32(level) * o.s.Tuning(TuneKnockbackPerLevel)
-	if o.m.Flag(behavior.FlagSprinting) {
-		v += o.s.Tuning(TuneKnockbackSprint)
+	if level <= 0 {
+		return 0
 	}
-	return v
+	v := o.m.Velocity()
+	o.m.SetVelocity(behavior.Vec3{X: v.X * mobKnockbackKeep, Y: v.Y, Z: v.Z * mobKnockbackKeep})
+	return 1
 }
+
+// mobKnockbackKeep is the share of its level speed a mob keeps after a Knockback push.
+const mobKnockbackKeep = 0.6
 
 // pushExtra is the extra knockback of a hit on the mob: extra along the attacker's yaw (in
 // degrees), on top of the push away it already took, as a player's extra knockback.

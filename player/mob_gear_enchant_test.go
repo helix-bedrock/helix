@@ -94,3 +94,25 @@ func TestMobArrowEnchants(t *testing.T) {
 		t.Errorf("crossbow: pierce %d power %d fire %d", b.pierce, b.power, b.fireTicks)
 	}
 }
+
+// TestMobKnockback: a mob's Knockback sword gives one flat extra push on a player, the same
+// at level 1 and 5, and none without the enchantment.
+func TestMobKnockback(t *testing.T) {
+	p, d := meleeScene(t)
+	o := spawnSettled(t, p, d, "minecraft:zombie")
+	push := func(level int16) (v mgl32.Vec3) {
+		runIn(t, d, func(*world.Region) {
+			s := ItemStack{Name: "minecraft:iron_sword", Count: 1}
+			if level > 0 {
+				s = s.WithEnchant(EnchantKnockback, level)
+			}
+			o.items.stacks[mob.EquipMainhand] = s
+			v = o.pushPlayerExtra(p, mgl32.Vec3{}, 1)
+		})
+		return v
+	}
+	none, one, five := push(0), push(1), push(5)
+	if none != (mgl32.Vec3{}) || one == (mgl32.Vec3{}) || one != five {
+		t.Errorf("mob Knockback: none %v, I %v, V %v", none, one, five)
+	}
+}
