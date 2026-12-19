@@ -303,6 +303,7 @@ func (s *Server) vanillaTicker(doFireTick bool) (*circuit.Ticker, error) {
 	dripping := drip.NewTicker(s.reg.Blocks, serverCauldrons{s}, serverDripstone{s: s, attached: attached}, frosted)
 	bubbles := bubble.NewTicker(s.reg.Blocks, dripping)
 	portals := portal.NewTicker(s.portals, s.dimensionOf, bubbles)
+	portals.SetSpawn(serverEggs{s}.TickPortal)
 	connections := connect.NewTicker(table, portals)
 	uses := blockuse.NewTicker(s.reg.Blocks, connections)
 	uses.SetBreak(s.fallBlock)
@@ -750,4 +751,11 @@ func (s *Server) mobsIn(r *world.Region, pos mcdb.ChunkPos, dst []mgl32.Vec3) []
 		return h.MobsIn(r, pos, dst)
 	}
 	return dst
+}
+
+// TickPortal is a nether portal block's random tick: the chance of a zombified piglin.
+func (e serverEggs) TickPortal(r *world.Region, pos cube.Pos, block uint32) {
+	if host := e.s.players.Load(); host != nil {
+		host.TickPortal(r, pos, block)
+	}
 }
