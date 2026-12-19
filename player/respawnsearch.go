@@ -21,12 +21,18 @@ import (
 // feet is never taken while the search goes on; once every column has failed, the first with
 // dry air above the water wins, then the first under water (read from BDS 1.21.3).
 //
+// Each column is walked down from the world spawn's Y, or from the column's top when that Y
+// is outside the world (an unset spawn). With the spawnradius at 0, a flying player, or every
+// column failed, BDS falls back to the world spawn itself: the spawn's own column, then up to
+// 1089 random columns within 16 blocks of it, each climbed from the spawn's Y to its first
+// two blocks of air, and with none of them safe the world spawn as it is.
+//
 // Not ported: BDS waits for the chunks of the search to load; Helix skips columns whose
 // chunk the player's region does not have. BDS seeds its order from the clock, so no two
 // respawns pick in the same order there either. The "solid blocking" check at the feet
 // (material solid and a block property bit) is left to the collision fit,
-// which raises the player out of the same blocks; the second, column-climbing search BDS
-// runs for a rejected column is not ported.
+// which raises the player out of the same blocks; the first try at the world spawn's own
+// column uses that same fit.
 
 // Numbers of the search, BDS's.
 const (
@@ -36,6 +42,9 @@ const (
 	spawnInnerRadius = 8
 	// spawnOuterStep is how far apart the outer grid's cells are, in blocks.
 	spawnOuterStep = 32
+	// fallbackRadius is the radius, in blocks, of the climbing search around the world spawn
+	// once the normal search found nothing; BDS's, fixed whatever the spawnradius.
+	fallbackRadius = 16
 )
 
 // noLeaf is the leaf top of a column without leaves.
@@ -103,10 +112,19 @@ func (g *spawnGrid) nextWithin(base [2]int32, scale, radius int32) ([2]int32, bo
 
 // respawnSearch is one search's state: the radius and the leaf fallback.
 type respawnSearch struct {
-	s       *Host
-	r       *world.Region
-	spawn   cube.Pos
-	radius  int32
+	// s is the host whose block registry the search reads.
+	s *Host
+	// r is the region the columns are read from; a column whose chunk it lacks is skipped.
+	r *world.Region
+	// spawn is the world spawn; its Y is where each column's walk down starts unless onTop.
+	spawn cube.Pos
+	// onTop is set when the world spawn's Y is outside the world (unset): each column then
+	// starts at its own top instead.
+	onTop bool
+	// radius is the spawnradius game rule in blocks, capped; 0 skips the grid search.
+	radius int32
+	// leaf is the first place found standing on leaves, kept while hasLeaf: the grid search
+	// uses it once an outer cell's columns all failed.
 	leaf    cube.Pos
 	hasLeaf bool
 	// shallow is the first place found with water at the feet and none above them, kept
@@ -119,27 +137,32 @@ type respawnSearch struct {
 // worldRespawn is where a player without a bed or anchor respawns: a safe place within the
 // spawn radius around the world spawn, as BDS looks for one. Eye position, as worldSpawn.
 func (p *Player) worldRespawn(r *world.Region) mgl32.Vec3 {
-	eyes, at := p.worldSpawn()
+	eyes, _ := p.worldSpawn()
 	if r == nil {
 		return eyes
 	}
-	q := respawnSearch{s: p.s, r: r, spawn: cube.Pos{int(at[0]), int(at[1]), int(at[2])},
+	spawn := p.s.level.Spawn
+	rng := r.Dimension().Range()
+	q := respawnSearch{s: p.s, r: r, spawn: cube.Pos{int(spawn[0]), int(spawn[1]), int(spawn[2])},
+		onTop:  int(spawn[1]) < rng.Min() || int(spawn[1]) > rng.Max(),
 		radius: min(max(p.s.level.SpawnRadius, 0), spawnRadiusCap)}
-	if pos, ok := q.find(); ok {
+	pos, ok := cube.Pos{}, false
+	if q.radius > 0 && !p.Flying() {
+		pos, ok = q.find()
+	}
+	if !ok {
+		pos, ok = q.fallback()
+	}
+	if ok {
 		return mgl32.Vec3{float32(pos[0]) + 0.5, float32(pos[1]) + eyeHeight, float32(pos[2]) + 0.5}
 	}
 	return eyes
 }
 
-// find tries the outer cells in their order and the inner cells around each, and the leaf
-// fallback once an outer cell's inner cells are used up.
+// find is the grid search: it tries the outer cells in their order and the inner cells
+// around each, and the leaf fallback once an outer cell's inner cells are used up. False
+// when every column failed, for fallback to take over.
 func (q *respawnSearch) find() (cube.Pos, bool) {
-	if q.radius == 0 {
-		if pos, ok := q.check(0, 0); ok {
-			return pos, true
-		}
-		return q.inWater()
-	}
 	inner := min(uint32(q.radius), spawnInnerRadius)            //nolint:gosec // radius is positive
 	outer := newSpawnGrid(outerRadius(uint32(q.radius), inner)) //nolint:gosec // radius is positive
 	for {
@@ -181,19 +204,26 @@ func outerRadius(radius, inner uint32) uint32 {
 	return (past + step - 1) / step
 }
 
+// start is the block the walk down of column x, z starts at: the world spawn's Y, or the
+// column's top when that Y is unset. False if the column's chunk is not here.
+func (q *respawnSearch) start(x, z int) (cube.Pos, bool) {
+	if q.onTop {
+		top, ok := q.surface(x, z)
+		return cube.Pos{x, top, z}, ok
+	}
+	at := cube.Pos{x, q.spawn[1], z}
+	_, ok := q.r.Block(at, 0)
+	return at, ok
+}
+
 // check is for the column dx, dz from the spawn: the place to stand in it, if
 // it is safe and not on leaves. A place on leaves becomes the fallback.
 func (q *respawnSearch) check(dx, dz int32) (cube.Pos, bool) {
-	x, z := q.spawn[0]+int(dx), q.spawn[2]+int(dz)
-	top, ok := q.surface(x, z)
+	at, ok := q.start(q.spawn[0]+int(dx), q.spawn[2]+int(dz))
 	if !ok {
 		return cube.Pos{}, false
 	}
-	feet, leafTop, ok := q.ground(cube.Pos{x, top, z})
-	if !ok {
-		return cube.Pos{}, false
-	}
-	feet, ok = q.fit(feet)
+	feet, leafTop, ok := q.settle(at)
 	if !ok {
 		return cube.Pos{}, false
 	}
@@ -215,6 +245,75 @@ func (q *respawnSearch) check(dx, dz int32) (cube.Pos, bool) {
 		return cube.Pos{}, false
 	}
 	return feet, true
+}
+
+// settle is BDS's fix of one place: walk down from at to the ground, then raise the
+// player's box out of leaves and block shapes. It also gives the column's leaf top.
+func (q *respawnSearch) settle(at cube.Pos) (feet cube.Pos, leafTop int, ok bool) {
+	feet, leafTop, ok = q.ground(at)
+	if !ok {
+		return cube.Pos{}, leafTop, false
+	}
+	feet, ok = q.fit(feet)
+	return feet, leafTop, ok
+}
+
+// fallback is where BDS respawns a player once the grid search is skipped or found nothing:
+// a safe place in the world spawn's own column, else the first safe place of the climbing
+// search within 16 blocks, else the world spawn as it is. Leaves under the feet reject a place
+// here and water does not. False only when the spawn's column is not loaded here.
+func (q *respawnSearch) fallback() (cube.Pos, bool) {
+	base, ok := q.start(q.spawn[0], q.spawn[2])
+	if !ok {
+		return cube.Pos{}, false
+	}
+	if feet, ok := q.safe(base); ok {
+		return feet, true
+	}
+	grid := newSpawnGrid(fallbackRadius)
+	for {
+		off, ok := grid.nextWithin([2]int32{}, 1, fallbackRadius)
+		if !ok {
+			return base, true
+		}
+		at, ok := q.climb(cube.Pos{base[0] + int(off[0]), base[1], base[2] + int(off[1])})
+		if !ok {
+			continue
+		}
+		if feet, ok := q.safe(at); ok {
+			return feet, true
+		}
+	}
+}
+
+// safe settles the player at at and reports whether it stands there clear of leaves.
+func (q *respawnSearch) safe(at cube.Pos) (cube.Pos, bool) {
+	feet, leafTop, ok := q.settle(at)
+	if !ok || q.onLeaves(feet, leafTop) {
+		return cube.Pos{}, false
+	}
+	return feet, true
+}
+
+// climb goes up the column of from, starting one block above its Y (kept inside the world),
+// to the first block that is air with air above it: BDS counts only air, so water, leaves
+// and plants are climbed past. False if the column's chunk is not here or it has no such gap.
+func (q *respawnSearch) climb(from cube.Pos) (cube.Pos, bool) {
+	rng := q.r.Dimension().Range()
+	air := q.s.reg.Blocks.Air()
+	for at := (cube.Pos{from[0], max(from[1], rng.Min()+1) + 1, from[2]}); at[1] < rng.Max(); at[1]++ {
+		b, ok := q.r.Block(at, 0)
+		if !ok {
+			return cube.Pos{}, false
+		}
+		if b != air {
+			continue
+		}
+		if above, _ := q.r.Block(at.Add(cube.Pos{0, 1, 0}), 0); above == air {
+			return at, true
+		}
+	}
+	return cube.Pos{}, false
 }
 
 // water reports water at pos in either block layer, as BDS checks the block and its liquid
