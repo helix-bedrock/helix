@@ -107,8 +107,9 @@ type HostConfig struct {
 	Nether, End *world.Dimension
 	// Portals are the server's portal blocks and records; nil turns portals off.
 	Portals *portal.Portals
-	// OnEnterEnd runs when a player arrives in the End through a portal, on its
-	// region: the server builds the exit portal the first time.
+	// OnEnterEnd runs each time a player is placed in the End, by joining there or by any
+	// dimension change (portal, command, respawn): the server builds the exit portal and
+	// spawns the dragon the first time. It may run off the End's regions.
 	OnEnterEnd func()
 	// OnDragonDeath runs when an ender dragon's death has run its course, on its region:
 	// the server opens the exit portal and the next gateway and places the egg the first

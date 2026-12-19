@@ -318,6 +318,7 @@ func (p *Player) readLoop(done <-chan struct{}) {
 		case *packet.SetLocalPlayerAsInitialised:
 			p.initialised.Store(true)
 			s.log.Info("Player spawned", "name", p.name)
+			p.arrivedIn()
 		}
 	}
 }

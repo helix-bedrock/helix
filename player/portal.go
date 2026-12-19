@@ -259,9 +259,6 @@ func (p *Player) enterEndPortal() {
 		}
 		p.s.portals.EndPlatform(r)
 		p.teleportFeet(feet, rot)
-		if p.s.onEnterEnd != nil {
-			p.s.onEnterEnd()
-		}
 		return true
 	}})
 }
@@ -343,6 +340,7 @@ func (p *Player) finishArrival() {
 	if ev := &p.s.game.dimensionEv; ev.Has() {
 		ev.fire(&DimensionChangeEvent{Player: p, From: p.portal.from, To: p.dim})
 	}
+	p.arrivedIn()
 }
 
 // teleportFeet moves the player to feet and tells its client, as a teleport.
@@ -406,4 +404,13 @@ func (p *Player) useEnderEye(r *world.Region, pos cube.Pos) bool {
 		playSound(r, mid, soundEvent{name: packet.SoundEventEndPortalCreated, pos: blockCenter(mid), extra: -1}, nil)
 	}
 	return true
+}
+
+// arrivedIn runs once the player is placed in its dimension, by joining or by any
+// dimension change (a portal, a command, a respawn). In the End it starts the dragon fight
+// the first time, as BDS's fight starts with a player in the End however they got there.
+func (p *Player) arrivedIn() {
+	if p.dim == p.s.end && p.s.end != nil && p.s.onEnterEnd != nil {
+		p.s.onEnterEnd()
+	}
 }
