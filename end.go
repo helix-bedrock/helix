@@ -3,6 +3,11 @@ package helix
 import (
 	"errors"
 	"math"
+	rnd "math/rand/v2"
+
+	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/entityname"
 
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/nbt"
@@ -23,6 +28,21 @@ const (
 	// endKeyGateways is the ring gateways not opened yet, as indices 0 to 19 in the order
 	// they open from the end of the list.
 	endKeyGateways = "Gateways"
+	// endKeyDragonKilled is set once the fight's dragon died; endKeyPreviouslyKilled stays
+	// set from the first kill on; endKeyDragonSpawned is set while a dragon was spawned
+	// and not killed yet. All are bytes, 0 or 1.
+	endKeyDragonKilled     = "DragonKilled"
+	endKeyPreviouslyKilled = "PreviouslyKilled"
+	endKeyDragonSpawned    = "DragonSpawned"
+)
+
+// The dragon fight's numbers, as BDS.
+const (
+	// dragonSpawnY is the height the dragon spawns at, above the origin.
+	dragonSpawnY = 128
+	// dragonFirstXP is the experience the first dragon drops; dragonLaterXP every later one.
+	dragonFirstXP = 12000
+	dragonLaterXP = 500
 )
 
 // The ring of end gateways a dragon's death opens one by one, as BDS: 20 places on a
@@ -73,6 +93,7 @@ func (s *Server) enterEnd() {
 	s.dragonFightMu.Lock()
 	defer s.dragonFightMu.Unlock()
 	fight, data := s.dragonFight()
+	defer s.spawnDragon(fight, data)
 	if _, built := fight[endKeyExitPortal]; built {
 		return
 	}
@@ -99,6 +120,84 @@ func (s *Server) enterEnd() {
 	}
 	fight[endKeyExitPortal] = []int32{0, low + 1, 0}
 	s.saveDragonFight(fight, data)
+}
+
+// spawnDragon spawns the fight's first ender dragon above the exit portal, as BDS's fight
+// does when the End is first entered: at (0, 128, 0) facing a random way, once, and never
+// after the dragon was killed. The caller holds dragonFightMu.
+func (s *Server) spawnDragon(fight, data map[string]any) {
+	host := s.Host()
+	if host == nil || fightFlag(fight, endKeyDragonKilled) || fightFlag(fight, endKeyDragonSpawned) {
+		return
+	}
+	yaw := rnd.Float32() * 360 //nolint:gosec // a look direction, not a secret
+	s.end.RunAt(world.ChunkPos(0, 0), func(*world.Region) {
+		host.SpawnMob(s.end, entityname.EnderDragon, mgl32.Vec3{0, dragonSpawnY, 0}, yaw)
+	})
+	fight[endKeyDragonSpawned] = byte(1)
+	s.saveDragonFight(fight, data)
+}
+
+// dragonDied ends the fight when the dragon's death has run its course, as BDS's fight
+// does: the exit portal opens, the next ring gateway opens, the dragon egg is placed on
+// the portal's pillar on the first kill only, and the dragon drops dragonFirstXP
+// experience the first time and dragonLaterXP after. Runs: the dragon's region.
+func (s *Server) dragonDied() int32 {
+	s.dragonFightMu.Lock()
+	fight, data := s.dragonFight()
+	first := !fightFlag(fight, endKeyPreviouslyKilled)
+	fight[endKeyDragonKilled], fight[endKeyPreviouslyKilled] = byte(1), byte(1)
+	fight[endKeyDragonSpawned] = byte(0)
+	s.saveDragonFight(fight, data)
+	s.dragonFightMu.Unlock()
+
+	if src, ok := s.endGen.(exitPortalSource); ok && s.end != nil {
+		s.placeExitPortal(src.ExitPortal(true), first)
+	}
+	if _, err := s.SpawnEndGateway(nil); err != nil {
+		s.log.Warn("open the End's next gateway", "err", err)
+	}
+	if first {
+		return dragonFirstXP
+	}
+	return dragonLaterXP
+}
+
+// placeExitPortal sets the exit portal's blocks and, with egg, puts the dragon egg on
+// top of its pillar.
+func (s *Server) placeExitPortal(blocks []end.PodiumBlock, egg bool) {
+	s.end.RunAt(world.ChunkPos(0, 0), func(r *world.Region) {
+		for _, b := range blocks {
+			pos := cube.Pos{int(b.X), int(b.Y), int(b.Z)}
+			if r.SetBlock(pos, 0, b.ID) {
+				r.UpdateNeighbours(pos)
+			}
+		}
+		if !egg {
+			return
+		}
+		id, ok := s.reg.Blocks.Block(blockname.DragonEgg)
+		if !ok {
+			return
+		}
+		air := s.reg.Blocks.Air()
+		top := s.end.Range()[1]
+		for y := top; y > s.end.Range()[0]; y-- {
+			if b, _ := r.Block(cube.Pos{0, y, 0}, 0); b != air {
+				pos := cube.Pos{0, y + 1, 0}
+				if r.SetBlock(pos, 0, id) {
+					r.UpdateNeighbours(pos)
+				}
+				return
+			}
+		}
+	})
+}
+
+// fightFlag reads a byte flag of the fight compound.
+func fightFlag(fight map[string]any, key string) bool {
+	v, _ := fight[key].(byte)
+	return v != 0
 }
 
 // saveDragonFight writes the End's level key back. As in BDS an empty gateway list is

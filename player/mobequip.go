@@ -480,6 +480,15 @@ func (m *Mob) dropExperience(r *world.Region) {
 		return
 	}
 	xp := m.deathXP
+	if m.m.Type() == entityname.EnderDragon && m.s.onDragonDeath != nil {
+		// The dragon's death ends the fight whatever killed it; its experience is the
+		// fight's, not its definition's.
+		xp = m.s.onDragonDeath()
+		if m.s.mobLoot() {
+			m.s.SpawnExperience(r, m.entity.Position(), xp)
+		}
+		return
+	}
 	if !m.deathXPSet {
 		if !m.s.mobLoot() {
 			return

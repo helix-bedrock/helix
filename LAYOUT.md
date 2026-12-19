@@ -440,7 +440,12 @@ Folders:
   the end portal frame ring. `end.go` (root) builds the End's exit portal on the first
   arrival and keeps the dragon fight's `Gateways` list (BDS's shuffle of the 20 ring
   places from the level seed); `Server.SpawnEndGateway` opens the next ring gateway
-  (radius 96, height 75) with its outer partner, ready for the dragon.
+  (radius 96, height 75) with its outer partner. The dragon fight: the first arrival spawns the
+  ender dragon at (0, 128, 0) (`DragonSpawned`); its death (`player.Config.OnDragonDeath`) opens the
+  exit portal, opens the next ring gateway, places the egg on the first kill (`PreviouslyKilled`)
+  and drops 12000 experience, 500 after. The dragon itself is `mob/dragon.go` (node graph, A* path,
+  flight, head and wing hits, block breaking, crystal healing, its damage rules) with
+  `player/mobdragon.go` as its engine side (crystal lookup, wing push, breath cloud).
 - `properties.go`: `Config.LoadProperties`, the server settings file in
   BDS's server.properties format (`level-type`, `level-type-options` are
   Helix's own keys; `mob-spawning`, `Config.MobSpawning`, off by default, keeps mobs from spawning on their own whatever the world's domobspawning says; `server-port` sets the RakNet port and the NetherNet signaling port together, so several servers can share a machine); cmd/helix reads it (`-config`), flags given on the

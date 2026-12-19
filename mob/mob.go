@@ -361,6 +361,8 @@ type Mob struct {
 	deathTime  int32
 	// wither is the state of the wither's goals (wither.go).
 	wither witherState
+	// drag is an ender dragon's own state, nil for every other mob.
+	drag *dragonState
 	// horseDead is set once the horse class's death ran (tame.go).
 	horseDead  bool
 	persistent bool
@@ -558,6 +560,7 @@ func (rt *Runtime) NewWithEvent(typ string, uniqueID int64, runtimeID uint64, po
 	m.body = physics.Body{Pos: pos, PrevPos: pos, Yaw: yaw, SwimSpeed: 1, MaxAutoStep: defaultMaxAutoStep, AirSpeed: defaultAirSpeed, HasPhysics: true, Vex: typ == entityname.Vex, JumpBoost: -1, Levitation: -1, WingFlapDrag: typ == "minecraft:chicken" || typ == entityname.Parrot}
 	m.flags.Set(FlagHasGravity, true)
 	m.flags.Set(FlagCollision, true)
+	m.dragonInit()
 	m.flags.Set(FlagBreathing, true)
 	m.flags.Set(FlagCanClimb, true)
 	// BDS's skeleton class gives each kind its own variant before the definition runs; the
@@ -778,7 +781,15 @@ func (m *Mob) move() (remove bool) {
 		// A death that skipped Hurt (health set to 0) runs the class's death here.
 		m.horseDied()
 		m.deathTime++
-		if m.deathTime >= max(deathTicks, m.wither.deathTicks) {
+		ends := max(deathTicks, m.wither.deathTicks)
+		if m.isDragon() {
+			// The dragon rises as it dies, for longer than other mobs.
+			m.body.Vel = behavior.Vec3{}
+			m.body.PrevPos = m.body.Pos
+			m.body.Pos.Y += dragonDeathRise
+			ends = dragonDeathTicks
+		}
+		if m.deathTime >= ends {
 			m.queueSlimeSplit()
 			return true
 		}
@@ -812,7 +823,9 @@ func (m *Mob) move() (remove bool) {
 	m.fishPreStep()
 	m.guardianPreStep()
 	m.stillTick = m.ridingStill()
-	if !m.stillTick {
+	if m.isDragon() {
+		m.dragonStep()
+	} else if !m.stillTick {
 		m.physicsTick()
 		m.squidStep()
 		m.movedTick()
@@ -869,7 +882,7 @@ func (m *Mob) rebuild(comps definition.Group) {
 	m.readNavigation(order, prev, comps)
 	m.readMovement(order, comps)
 	m.readJump(comps)
-	ctx := component.Context{World: goalWorld{&m.v}, Mob: m, Resolver: resolver{m}, Readded: m.inst.Readded}
+	ctx := component.Context{World: goalWorld{&m.v}, Mob: m.goalSelf(), Resolver: resolver{m}, Readded: m.inst.Readded}
 	m.readStates(ctx, comps)
 	m.readPathSettings()
 	m.readDynamicJump()
@@ -1328,6 +1341,12 @@ func (m *Mob) hurt(amount float32, by behavior.ID, cause int, tick uint64, ignor
 		return 0
 	}
 	attacker := m.actor(by)
+	if m.isDragon() {
+		var ok bool
+		if amount, ok = m.dragonHurt(amount, cause, attacker); !ok {
+			return 0
+		}
+	}
 	amount, ok := m.damageSensed(amount, cause, attacker)
 	if !ok || amount <= 0 {
 		m.traceHurt("hurt stopped by damage sensor", amount, cause)
@@ -1377,7 +1396,9 @@ func (m *Mob) hurt(amount float32, by behavior.ID, cause int, tick uint64, ignor
 		m.playerHitTime = playerHitTicks
 		m.fire(onHurtByPlayer, attacker)
 	}
-	if m.Dead() {
+	if m.dragonDies(attacker) {
+		// The dragon's death goal takes over: it keeps 1 health until it reaches the podium.
+	} else if m.Dead() {
 		m.horseDied()
 		m.fire(onDeath, attacker)
 	}
