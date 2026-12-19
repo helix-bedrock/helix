@@ -186,8 +186,8 @@ func (m *Mob) OnFire() int32 { return m.m.FireTicks() }
 // SetFireTicks sets how long the mob burns.
 func (m *Mob) SetFireTicks(ticks int32) { m.m.SetFireTicks(ticks) }
 
-// SetOnFire lights the mob for at least seconds. Fire Protection on mob armour is not
-// counted: mobs wear nothing yet.
+// SetOnFire lights the mob for at least seconds, cut by the Fire Protection it wears as a
+// player's is: 15% a level, so 7 or more levels in all keep it from catching.
 func (m *Mob) SetOnFire(seconds int32) {
 	// As BDS, nothing in water or rain is set on fire (Fire Aspect, a burning arrow).
 	if seconds <= 0 || m.Dead() || m.FireImmune() || m.Wet() {
@@ -199,7 +199,28 @@ func (m *Mob) SetOnFire(seconds int32) {
 			return
 		}
 	}
-	m.m.SetFireTicks(max(m.m.FireTicks(), seconds*ticksPerSec))
+	ticks := seconds * ticksPerSec
+	if prot := m.fireProtection(); prot > 0 {
+		share := min(max(1-float64(prot)*fireProtectionCut, 0), 1)
+		ticks = int32(math.Round(float64(ticks) * share))
+	}
+	if ticks <= 0 {
+		return
+	}
+	m.m.SetFireTicks(max(m.m.FireTicks(), ticks))
+}
+
+// fireProtection is the sum of the Fire Protection levels on the mob's worn armour.
+func (m *Mob) fireProtection() int32 {
+	var n int32
+	for _, slot := range mobArmourSlots {
+		enchantLevels(m.items.stacks[slot], func(id, lvl int16) {
+			if id == EnchantFireProtection {
+				n += int32(lvl)
+			}
+		})
+	}
+	return n
 }
 
 // Wet reports the mob in water or the rain.

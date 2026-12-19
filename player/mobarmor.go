@@ -123,6 +123,40 @@ func (m *Mob) wearArmour(damage float32, c DamageCause) {
 	m.entity.Send(m.armourPacket())
 }
 
+// thornsHurt runs the after-hurt enchantments (Thorns) of each armour piece the mob wears
+// on whoever hit it, as a player's do: for a melee hit or a projectile, a player or a mob
+// attacker, the piece taking the wear the enchantment asks for.
+func (m *Mob) thornsHurt(r *world.Region, by behavior.ID, cause DamageCause) {
+	g := m.s.game
+	if g == nil || cause != DamageEntityAttack && cause != causeProjectile {
+		return
+	}
+	attacker, ok := m.s.entityByID(r, by).(Living)
+	if !ok || attacker == Living(m) {
+		return
+	}
+	worn := false
+	for _, slot := range mobArmourSlots {
+		s := &m.items.stacks[slot]
+		if s.Empty() {
+			continue
+		}
+		enchantLevels(*s, func(id, level int16) {
+			e, ok := g.enchant(id)
+			if !ok || e.AfterHurt == nil {
+				return
+			}
+			if wear := e.AfterHurt(m, attacker, level); wear > 0 {
+				g.wearStack(s, wear, lootRandom{})
+				worn = true
+			}
+		})
+	}
+	if worn && m.entity != nil {
+		m.entity.Send(m.armourPacket())
+	}
+}
+
 // witchMagicShare is the part of magic damage a witch takes.
 const witchMagicShare = 0.15
 

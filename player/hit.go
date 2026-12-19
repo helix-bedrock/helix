@@ -550,7 +550,11 @@ func (h *Hit) afterHurt(raw float32) {
 				by = h.Source.By
 			}
 			if e, ok := p.hitEnchant(int16(a.ID)); ok && e.AfterHurt != nil && by != nil { //nolint:gosec // enchantment IDs fit int16
-				e.AfterHurt(p, by, int16(a.Level)) //nolint:gosec // levels fit int16
+				if wear := e.AfterHurt(p, by, int16(a.Level)); wear > 0 && a.Slot >= 0 && int(a.Slot) < len(p.inventory.armor) { //nolint:gosec // levels fit int16
+					if p.hurtStack(&p.inventory.armor[a.Slot], wear) {
+						p.sendArmour()
+					}
+				}
 			}
 		case PartArmorWear:
 			p.wearArmor(raw * s)

@@ -560,6 +560,7 @@ func (m *Mob) hurtWith(amount float32, by behavior.ID, cause DamageCause, ignore
 		m.golemCracked(dealt)
 	}
 	m.effectsHurt(cause)
+	m.thornsHurt(r, by, cause)
 	m.witherHurt(r, dealt, by)
 	if m.m.Dead() && !m.died {
 		m.died = true

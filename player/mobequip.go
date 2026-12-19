@@ -544,6 +544,9 @@ func (m *Mob) Shoot(_ *mob.Mob, target behavior.ID, def string, aux int32, power
 	}
 	pr := m.s.newProjectile(spec, start, dir, speed, nil)
 	pr.shooter = m
+	if def == nameArrow {
+		m.enchantArrow(pr)
+	}
 	if def == nameArrow && aux > 0 && aux <= math.MaxUint8 {
 		pr.aux = uint8(aux)
 	}
@@ -562,6 +565,22 @@ func (m *Mob) Shoot(_ *mob.Mob, target behavior.ID, def string, aux int32, power
 	if sound != behavior.NoSound {
 		m.Sound(m.m, sound, m.m.AttachPos(int(AttachWeapon)))
 	}
+}
+
+// enchantArrow gives an arrow the mob shoots the enchantments of the bow or crossbow in its
+// main hand, as BDS's shot does for any mob: Power, Punch, Flame (5 seconds of fire) and
+// Piercing. Multishot and Quick Charge do nothing for a mob.
+func (m *Mob) enchantArrow(t *Projectile) {
+	held := m.items.stacks[mob.EquipMainhand]
+	if held.Empty() {
+		return
+	}
+	t.power = heldEnchant(held, enchantPower)
+	t.punch = float32(heldEnchant(held, enchantPunch)) * punchPerLevel
+	if heldEnchant(held, enchantFlame) > 0 {
+		t.fireTicks = flameArrowTicks
+	}
+	t.pierce = heldEnchant(held, enchantPiercing)
 }
 
 // Explode is minecraft:explode going off, matching BDS, with the mob as the source, so it is not hurt and distances

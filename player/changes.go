@@ -74,7 +74,7 @@ func enchantOver(by *plugin.Owner, e, below *Enchantment) {
 	e.Melee = over3r(by, e.Melee, below.Melee)
 	e.Protection = over2r(by, e.Protection, below.Protection)
 	e.Breach = over2r(by, e.Breach, below.Breach)
-	e.AfterHurt = over3(by, e.AfterHurt, below.AfterHurt)
+	e.AfterHurt = over3r(by, e.AfterHurt, below.AfterHurt)
 	e.AfterAttack = over2(by, e.AfterAttack, below.AfterAttack)
 }
 
