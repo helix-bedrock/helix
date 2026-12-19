@@ -122,6 +122,9 @@ func (p *Player) RemoveEntity(t command.Target) bool {
 	for _, m := range p.s.leashedTo(r, behavior.ID(e.UniqueID())) {
 		m.m.Unleash(false)
 	}
+	for _, b := range p.s.boatsLeashedTo(r, behavior.ID(e.UniqueID())) {
+		b.unleash(r, false)
+	}
 	return true
 }
 

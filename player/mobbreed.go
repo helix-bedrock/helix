@@ -154,6 +154,9 @@ func (p *Player) dropLeashes(r *world.Region) {
 	for _, o := range p.s.leashedTo(r, behavior.ID(p.uniqueID)) {
 		o.m.Unleash(true)
 	}
+	for _, b := range p.s.boatsLeashedTo(r, behavior.ID(p.uniqueID)) {
+		b.unleash(r, true)
+	}
 }
 
 // wolfBorn is the wolf's own birth step (matches BDS): a pup with a partner wolf and an owner

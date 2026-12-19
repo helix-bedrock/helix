@@ -976,8 +976,17 @@ func (s *Host) Actor(r *world.Region, id behavior.ID) behavior.Actor {
 	sc.list = r.AppendEntities(sc.list)
 	for _, e := range sc.list {
 		if behavior.ID(e.UniqueID()) == id {
-			if i, ok := e.Owner().(*ItemActor); ok && !i.taken {
-				return itemEntity{i}
+			switch o := e.Owner().(type) {
+			case *ItemActor:
+				if !o.taken {
+					return itemEntity{o}
+				}
+			case *Boat:
+				// A boat holds the leads of the mobs tied to it (boatleash.go).
+				if !o.gone {
+					return boatActor{o}
+				}
+				return nil
 			}
 			return actorOf(e)
 		}

@@ -120,7 +120,8 @@ func (k *LeashKnot) tick(e *world.Entity) {
 
 // removeIfEmpty takes the knot away, quietly, once no mob is tied to it.
 func (k *LeashKnot) removeIfEmpty(r *world.Region) {
-	if k.gone || len(k.s.leashedTo(r, behavior.ID(k.entity.UniqueID()))) > 0 {
+	id := behavior.ID(k.entity.UniqueID())
+	if k.gone || len(k.s.leashedTo(r, id)) > 0 || len(k.s.boatsLeashedTo(r, id)) > 0 {
 		return
 	}
 	k.gone = true
@@ -154,6 +155,10 @@ func (k *LeashKnot) Break(r *world.Region) {
 		o.m.Unleash(false)
 		k.s.spawnMobDrop(r, ItemStack{Name: itemname.Lead, Count: 1}, pos)
 	}
+	for _, b := range k.s.boatsLeashedTo(r, id) {
+		b.unleash(r, false)
+		k.s.spawnMobDrop(r, ItemStack{Name: itemname.Lead, Count: 1}, pos)
+	}
 	k.entity.Remove()
 }
 
@@ -163,6 +168,17 @@ func (s *Host) leashedTo(r *world.Region, holder behavior.ID) []*Mob {
 	for _, e := range r.AppendEntities(nil) {
 		if o, ok := e.Owner().(*Mob); ok && !o.gone && o.m.LeashHolder() == holder {
 			out = append(out, o)
+		}
+	}
+	return out
+}
+
+// boatsLeashedTo is the boats of r whose lead the entity holds.
+func (s *Host) boatsLeashedTo(r *world.Region, holder behavior.ID) []*Boat {
+	var out []*Boat
+	for _, e := range r.AppendEntities(nil) {
+		if b, ok := e.Owner().(*Boat); ok && !b.gone && b.leashHolder == holder {
+			out = append(out, b)
 		}
 	}
 	return out
@@ -204,6 +220,19 @@ func (p *Player) tieToFence(r *world.Region, u *BlockUse) bool {
 			k.entity = r.Dimension().AddEntity(k.config(uid, p.s.runtimeIDs.Add(1), pos))
 		}
 		o.m.LeashToHolder(behavior.ID(k.entity.UniqueID()))
+		tied = true
+	}
+	for _, b := range p.s.boatsLeashedTo(r, me.ID()) {
+		if b.entity.Position().Sub(centre).LenSqr() > boatLeashMax*boatLeashMax {
+			continue
+		}
+		if k == nil {
+			k = &LeashKnot{s: p.s}
+			pos := mgl32.Vec3{float32(u.Pos[0]) + 0.5, float32(u.Pos[1]) + leashKnotY, float32(u.Pos[2]) + 0.5}
+			uid := p.s.newUniqueID()
+			k.entity = r.Dimension().AddEntity(k.config(uid, p.s.runtimeIDs.Add(1), pos))
+		}
+		b.setLeashHolder(behavior.ID(k.entity.UniqueID()))
 		tied = true
 	}
 	if tied {
