@@ -844,11 +844,14 @@ func (t *Ticker) setup(c *regionCircuit, pos cube.Pos, block uint32, load bool) 
 		if comp := c.sys.Create(p, redstone.KindConsumer, redstone.Down); comp != nil {
 			comp.SetStrength(onOff(bitState(states, statename.ToggleBit)))
 			comp.SetAllowUp(true)
+			// As BDS 1.26.70 (measured): the only block wire may not run down from.
+			comp.SetAllowDown(false)
 		}
 	case kindShelf:
 		if comp := c.sys.Create(p, redstone.KindConsumer, redstone.Down); comp != nil {
 			comp.SetStrength(onOff(bitState(states, statename.PoweredBit)))
-			comp.SetAllowUp(true)
+			// As BDS 1.26.70 (measured): no power from a capacitor's own side, the rest default.
+			comp.SetFromCapacitor(false)
 		}
 	case kindDispenser:
 		// A dispenser, dropper or crafter is solid to the circuit as in BDS: wire does not
@@ -909,12 +912,18 @@ func (t *Ticker) setup(c *regionCircuit, pos cube.Pos, block uint32, load bool) 
 		// As in BDS, a note block passes power on like the solid block it is, so dust
 		// on top turns off a torch on its side; the lamp has the same setting.
 		if comp := c.sys.Create(p, redstone.KindConsumer, redstone.Down); comp != nil {
-			comp.SetAllowUp(true)
 			comp.SetSideInput(true)
+			comp.SetFromCapacitor(false)
 		}
-	case kindBell, kindDripleaf, kindStructure:
+	case kindStructure:
 		if comp := c.sys.Create(p, redstone.KindConsumer, redstone.Down); comp != nil {
 			comp.SetAllowUp(true)
+		}
+	case kindBell, kindDripleaf:
+		// As BDS 1.26.70 (measured): set as the lamp is.
+		if comp := c.sys.Create(p, redstone.KindConsumer, redstone.Down); comp != nil {
+			comp.SetSideInput(true)
+			comp.SetFromCapacitor(false)
 		}
 	case kindTNT, kindShrieker:
 		// Measured on a running BDS 1.26.70: a consumer that takes no power from a
@@ -930,10 +939,11 @@ func (t *Ticker) setup(c *regionCircuit, pos cube.Pos, block uint32, load bool) 
 			comp.SetFromCapacitor(false)
 		}
 	case kindCommand:
-		// As BDS, a consumer facing the block's facing_direction that is no source of power.
-		// Wire running up past it is set as for the structure block: not checked against BDS.
-		if comp := c.sys.Create(p, redstone.KindConsumer, faceFromIndex(intState(states, statename.FacingDirection))); comp != nil {
-			comp.SetAllowUp(true)
+		// As BDS 1.26.70 (measured): made by the same pass as the lamp's and set as the lamp
+		// is, whatever way the block faces; no source of power.
+		if comp := c.sys.Create(p, redstone.KindConsumer, redstone.Down); comp != nil {
+			comp.SetSideInput(true)
+			comp.SetFromCapacitor(false)
 		}
 	case kindHead:
 		// As BDS's skull: a consumer facing down that accepts a half pulse. Its strength is
