@@ -246,9 +246,9 @@ const (
 	keyOverflow = "commands.scoreboard.players.operation.integerOverflow"
 )
 
-// offlinePlayerName is the translation of what a player identity is called while the
-// player is not online.
-const offlinePlayerName = "commands.scoreboard.players.offlinePlayerName"
+// offlinePlayerName is what a player identity is called while the player is not online:
+// BDS's translation, marked with % so the client translates the parameter.
+const offlinePlayerName = "%commands.scoreboard.players.offlinePlayerName"
 
 // holder is one score holder a command acts on, with the name messages give it.
 type holder struct {
