@@ -25,6 +25,15 @@ import (
 // no death, no drops. Burning down is the engine's, shared with players
 // (FireTicks, SetFireTicks).
 
+// stateTester is the state components' tester of self and other: for the mob alone, the
+// one boxed once in selfTester, as it never changes.
+func (m *Mob) stateTester(self, other behavior.Actor) definition.Tester {
+	if s, ok := self.(stateMob); ok && s.Mob == m && other == nil && m.selfTester != nil {
+		return m.selfTester
+	}
+	return tester{m: m, self: self, other: other}
+}
+
 // readStates builds the state components from the definition. A component whose JSON did not
 // change keeps its state, unless an event added its group again (c.Readded), which starts it
 // afresh as BDS does.
@@ -32,15 +41,14 @@ func (m *Mob) readStates(c component.Context, comps definition.Group) {
 	if m.stateEnv.Self == nil {
 		m.stateEnv = state.Env{
 			World: goalWorld{&m.v}, Self: stateMob{m}, Events: m.inst,
-			Tester: func(self, other behavior.Actor) definition.Tester {
-				return tester{m: m, self: self, other: other}
-			},
+			Tester:       m.stateTester,
 			HasFamily:    func(a behavior.Actor, f string) bool { return slices.Contains(families(a), f) },
 			BlockMatches: m.blockMatches,
 			Crops:        crops{m},
 			Alert:        m.alertFriend,
 			Trace:        m.trace,
 		}
+		m.selfTester = tester{m: m, self: m.stateEnv.Self}
 	}
 	prev := m.states
 	s, errs := component.States(c, &m.stateEnv, m.states, m.stateComps, comps)

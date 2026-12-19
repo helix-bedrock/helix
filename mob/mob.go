@@ -341,6 +341,8 @@ type Mob struct {
 	chargeAmount            int8
 	// pushNear is scratch space for the actors pushActors finds.
 	pushNear []behavior.Actor
+	// selfTester is the state components' tester of the mob alone (readStates).
+	selfTester definition.Tester
 	// shulkerNear is scratch space for the actors physWorld.shulkerBoxes looks through.
 	shulkerNear []behavior.Actor
 	// standBoxes is scratch space for StandingOn.
