@@ -257,7 +257,7 @@ func (h *Hit) reduce(v float32) float32 {
 	return v
 }
 
-// afterArmor is BDS's armour share: v = dmg/(tough*0.25+2) + armour, the
+// afterArmor is BDS's armour share: x = armour - dmg/(tough*0.25+2), the
 // share max(v, armour*0.2)/25 up to 20 points, else the tuned maximum; the attacker's
 // Breach then changes the share.
 func (h *Hit) afterArmor(v float32, armor *Part) float32 {
@@ -270,7 +270,8 @@ func (h *Hit) afterArmor(v float32, armor *Part) float32 {
 		}
 	}
 	tough = max(tough, 0)
-	x := v/(tough*toughnessShare+toughnessBase) + a
+	// BDS adds the health change, which is negative: armour less the damage term.
+	x := a - v/(tough*toughnessShare+toughnessBase)
 	share := t.Tuning(TuneArmorMaxShare)
 	if x <= armorFullPoints {
 		share = max(x, a*armorMinShare) / armorPerPoint

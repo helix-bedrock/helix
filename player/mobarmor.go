@@ -65,7 +65,7 @@ func (m *Mob) armourShare(v float32, c DamageCause) float32 {
 	if armor <= 0 {
 		return v
 	}
-	x := v/(tough*toughnessShare+toughnessBase) + armor
+	x := armor - v/(tough*toughnessShare+toughnessBase)
 	share := float32(armorMaxShare)
 	if x <= armorFullPoints {
 		share = max(x, armor*armorMinShare) / armorPerPoint
