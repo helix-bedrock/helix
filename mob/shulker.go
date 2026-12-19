@@ -80,6 +80,11 @@ type shulkerState struct {
 	attached bool
 	// sent is set once the actor data was written.
 	sent bool
+	// waitSeat is set on a shulker loaded from disk until its first tick has passed: the
+	// vehicle it was saved in seats it again on its own tick, and until then the shulker must
+	// not fit its box to a block or stick to one, as in BDS it is riding from the moment it
+	// loads.
+	waitSeat bool
 }
 
 func addPos(a, b behavior.Pos) behavior.Pos {
@@ -215,15 +220,21 @@ func (m *Mob) shulkerTick() {
 	if !s.sent {
 		m.shulkerSend()
 	}
-	// A shulker fills its block: BDS gives it a 1 by 1 box, not the default mob size.
-	if m.body.Width != 1 || m.body.Height != 1 {
-		m.setSize(1, 1)
-	}
+	// While riding, BDS leaves the box as it is, so a shulker loaded in a minecart keeps the
+	// default mob size until it gets out. A new shulker is given its box in NewWithEvent.
 	if m.ride.vehicle != behavior.NoID {
 		if s.face != faceDown {
 			m.setShulkerFace(faceDown)
 		}
 		return
+	}
+	if s.waitSeat {
+		s.waitSeat = false
+		return
+	}
+	// A shulker fills its block: BDS gives it a 1 by 1 box, not the default mob size.
+	if m.body.Width != 1 || m.body.Height != 1 {
+		m.setSize(1, 1)
 	}
 	if !s.attached {
 		m.setShulkerBlock(blockOf(behavior.Vec3{X: m.body.Pos.X, Y: m.body.Pos.Y + 0.5, Z: m.body.Pos.Z}))

@@ -560,6 +560,15 @@ func (rt *Runtime) NewWithEvent(typ string, uniqueID int64, runtimeID uint64, po
 	m.geneEvents = method != definition.InitLoaded
 	m.ride.addRiders = method != definition.InitLoaded
 	m.setSize(0.6, 1.8)
+	// A new shulker gets its block-sized box at once, as in BDS; a loaded one keeps the
+	// default size until its first tick off a vehicle (shulkerTick).
+	if typ == entityname.Shulker {
+		if method == definition.InitLoaded {
+			m.shulker.waitSeat = true
+		} else {
+			m.setSize(1, 1)
+		}
+	}
 	m.markElder()
 	m.startHorns()
 	m.startBat()
