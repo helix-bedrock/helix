@@ -112,11 +112,13 @@ func (b *Boat) plan(r *world.Region, e *world.Entity) thought {
 	floats, resurface := b.s.boatFloat(r, at, pos[1])
 	buoyant, waving := b.groups.buoyant()
 	if !buoyant {
-		// Sunk: no buoyant component, so nothing floats it. Its gravity is kept as the
-		// buoyant one's; what BDS pulls a boat without it down by is not read.
+		// Sunk: no buoyant component, so nothing floats it and, as BDS, nothing pulls it
+		// down either: its gravity is the buoyant one's. It keeps whatever up or down speed
+		// it has (the drag down kick of a live sink) until it hits something.
 		floats, resurface = false, false
+	} else {
+		m.vel[1] = (m.vel[1] - boatGravity) * boatGravityDrag
 	}
-	m.vel[1] = (m.vel[1] - boatGravity) * boatGravityDrag
 	if floats || resurface {
 		sub, waves := float32(1), float32(0)
 		if floats {

@@ -81,12 +81,23 @@ func loadSavedBoat(t *testing.T, p *Player, d *world.Dimension, feet mgl32.Vec3,
 }
 
 // TestSunkBoatLoadedSinks loads a boat saved after the sink event into water: it has no
-// buoyancy and no seats, so it goes down to the pool's floor and stays there, and it saves
-// the same groups back.
+// buoyancy and no seats, so with no gravity it hangs where it was saved; the sink event's
+// drag down kick, live, takes it to the pool's floor and it stays there, and it saves the
+// same groups back.
 func TestSunkBoatLoadedSinks(t *testing.T) {
 	p, d, y := poolWorld(t)
 	floor := float32(y) + boatHeightOffset
-	b := loadSavedBoat(t, p, d, mgl32.Vec3{6.5, float32(y) + 3.2, 6.5}, map[string]any{boatKeyDefinitions: sunkBoatDefinitions})
+	feet := mgl32.Vec3{6.5, float32(y) + 3.2, 6.5}
+	b := loadSavedBoat(t, p, d, feet, map[string]any{boatKeyDefinitions: sunkBoatDefinitions})
+	for range 20 {
+		onRegion(d, func(*world.Region) {})
+	}
+	onRegion(d, func(*world.Region) {
+		if at := b.entity.Position(); at[1] != feet[1]+boatHeightOffset {
+			t.Errorf("loaded sunk boat moved to %v from %v with no speed", at, feet)
+		}
+		b.motion.vel[1] -= boatDragDown
+	})
 	waitRegion(t, d, func(*world.Region) bool { return b.entity.Position()[1] <= floor+0.01 })
 	for range 3 {
 		onRegion(d, func(*world.Region) {})
@@ -109,17 +120,20 @@ func TestSunkBoatLoadedSinks(t *testing.T) {
 	})
 }
 
-// TestSunkBoatLoadedKeepsFriction loads a sunk boat on dry ground moving sideways: it stays
-// on the ground and the ground's friction stops it.
-func TestSunkBoatLoadedKeepsFriction(t *testing.T) {
+// TestSunkBoatLandsOnGround loads a sunk boat a block above dry ground moving down, as
+// after a live sink: it lands on the ground, stops going down and stays at that height.
+func TestSunkBoatLandsOnGround(t *testing.T) {
 	p, d, y := poolWorld(t)
 	feet := mgl32.Vec3{12.5, float32(y) + 1, 12.5}
 	b := loadSavedBoat(t, p, d, feet, map[string]any{boatKeyDefinitions: sunkBoatDefinitions})
-	onRegion(d, func(*world.Region) { b.motion.vel = mgl32.Vec3{0.3, 0, 0} })
-	waitRegion(t, d, func(*world.Region) bool { return b.entity.OnGround() && b.motion.vel.Len() == 0 })
+	onRegion(d, func(*world.Region) { b.motion.vel = mgl32.Vec3{0, -boatDragDown, 0} })
+	waitRegion(t, d, func(*world.Region) bool { return b.motion.vel[1] == 0 })
+	for range 5 {
+		onRegion(d, func(*world.Region) {})
+	}
 	onRegion(d, func(*world.Region) {
-		if at := b.entity.Position(); at[0] > feet[0]+3 || at[1] != float32(y)+boatHeightOffset {
-			t.Errorf("slid or floated to %v from %v", at, feet)
+		if at := b.entity.Position(); at[1] != float32(y)+boatHeightOffset {
+			t.Errorf("landed at %v, ground top %d", at, y)
 		}
 	})
 }
@@ -140,6 +154,24 @@ func TestNormalBoatLoadedFloats(t *testing.T) {
 		}
 		if data, ok := b.buoyancyData(); !ok || data != boatBuoyancyData || b.groups != (boatGroups{}) {
 			t.Errorf("normal boat groups %+v", b.groups)
+		}
+	})
+}
+
+// TestSunkBoatGlidesInAir loads a sunk boat in open air moving sideways: with no buoyancy
+// it has no gravity and, with air under it, no friction, so it keeps its height and speed.
+func TestSunkBoatGlidesInAir(t *testing.T) {
+	p, d, y := poolWorld(t)
+	feet := mgl32.Vec3{2.5, float32(y) + 20, 12.5}
+	b := loadSavedBoat(t, p, d, feet, map[string]any{boatKeyDefinitions: sunkBoatDefinitions})
+	onRegion(d, func(*world.Region) { b.motion.vel = mgl32.Vec3{0.1, 0, 0} })
+	for range 20 {
+		onRegion(d, func(*world.Region) {})
+	}
+	onRegion(d, func(*world.Region) {
+		at := b.entity.Position()
+		if at[1] != feet[1]+boatHeightOffset || at[0] <= feet[0]+1 || b.motion.vel != (mgl32.Vec3{0.1, 0, 0}) {
+			t.Errorf("sunk boat at %v speed %v, want height %v kept and speed 0.1 on x", at, b.motion.vel, feet[1]+boatHeightOffset)
 		}
 	})
 }
