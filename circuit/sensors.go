@@ -290,6 +290,7 @@ func (t *Ticker) entitiesOnPlates(c *regionCircuit) {
 		return
 	}
 	c.moving = c.r.AppendEntities(c.moving[:0])
+	var cc world.ChunkCache
 	for _, e := range c.moving {
 		lo, hi, _, ok := t.boxOf(e)
 		if !ok {
@@ -299,7 +300,7 @@ func (t *Ticker) entitiesOnPlates(c *regionCircuit) {
 			for z := floor(lo[2]); z <= floor(hi[2]); z++ {
 				for y := floor(lo[1]); y <= floor(hi[1]); y++ {
 					pos := cube.Pos{x, y, z}
-					b, ok := c.r.Block(pos, 0)
+					b, ok := c.r.CachedBlock(&cc, pos, 0)
 					if !ok {
 						continue
 					}
