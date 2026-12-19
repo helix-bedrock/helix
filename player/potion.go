@@ -90,6 +90,25 @@ func (s *Host) Potion(id int32) (Potion, bool) {
 	return *p, true
 }
 
+// potionMeta is the aux value set_potion gives an item: the potion's ID for potions, the ID
+// plus 1 for arrows (0 is a plain arrow), as BDS gives them. An unknown potion name or another
+// item keeps meta.
+func (s *Host) potionMeta(item, potion string, meta int16) int16 {
+	for id, p := range s.game.potions.Get() {
+		if p == nil || p.Name != potion {
+			continue
+		}
+		switch item {
+		case itemname.Arrow:
+			return int16(id + 1) //nolint:gosec // potion IDs are small
+		case itemname.Potion, nameSplashPotion, nameLingeringPotion:
+			return int16(id) //nolint:gosec // potion IDs are small
+		}
+		return meta
+	}
+	return meta
+}
+
 // potionEffect is one effect of a potion.
 func potionEffect(id, ticks, amplifier int32) ActiveEffect {
 	return ActiveEffect{ID: id, Duration: ticks, Amplifier: amplifier}

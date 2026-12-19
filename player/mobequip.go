@@ -298,6 +298,9 @@ func (s *Host) lootStacks(d loot.Drop) []ItemStack {
 	case d.Data >= 0:
 		it.Meta = int16(d.Data) //nolint:gosec // an aux value
 	}
+	if d.Potion != "" {
+		it.Meta = s.potionMeta(it.Name, d.Potion, it.Meta)
+	}
 	if d.Banner > 0 {
 		it.Tag = map[string]any{"Type": d.Banner}
 	}
