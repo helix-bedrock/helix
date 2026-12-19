@@ -632,14 +632,7 @@ func (r *Region) randomTicks(c *Chunk, speed int32) {
 		return
 	}
 	subs := c.col.Chunk.Sub()
-	air := r.d.conf.Blocks.Air()
-	top := -1
-	for i := len(subs) - 1; i >= 0; i-- {
-		if !subEmpty(subs[i], air) {
-			top = i
-			break
-		}
-	}
+	top := r.topSub(c)
 	if top < 0 {
 		return
 	}
@@ -757,7 +750,13 @@ func (r *Region) ColumnTop(x, z int, stop func(layer0, layer1 uint32) bool) (int
 	air := r.d.conf.Blocks.Air()
 	subs := c.col.Chunk.Sub()
 	bx, bz := byte(x&15), byte(z&15) //nolint:gosec // 0 to 15
-	for i := len(subs) - 1; i >= 0; i-- {
+	// The sub chunks above the highest one holding a block are all empty: start there when
+	// it is known (only read here, as this may run in a Parallel phase).
+	from := len(subs) - 1
+	if top, ok := c.knownTop(); ok {
+		from = top
+	}
+	for i := from; i >= 0; i-- {
 		if subEmpty(subs[i], air) {
 			continue
 		}

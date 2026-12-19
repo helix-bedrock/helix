@@ -238,6 +238,11 @@ type Chunk struct {
 	staleNet bool
 	// version counts changes, so a stale encode is recognised.
 	version uint64
+	// top is the highest sub chunk holding a block (-1 for none) as it was at version
+	// topVersion-1; topVersion 0 means not known. Blocks change only through Region.set,
+	// which moves version, so a stale top is never read. Written by the owner only.
+	top        int
+	topVersion uint64
 	// ticks and randomTicks are the chunk's tick queues; ticksDirty means
 	// they changed since the chunk was last saved, saved with its next
 	// save or when it unloads.

@@ -57,11 +57,29 @@ const (
 	lcgIncrement  = 1013904223
 )
 
-// topSub is the highest sub chunk of c holding a block, -1 for none.
+// topSub is the highest sub chunk of c holding a block, -1 for none. It is kept with the
+// chunk until a block of it changes. Runs: owner, never in a Parallel phase.
 func (r *Region) topSub(c *Chunk) int {
+	if top, ok := c.knownTop(); ok {
+		return top
+	}
+	top := r.scanTopSub(c, len(c.col.Chunk.Sub())-1)
+	c.top, c.topVersion = top, c.version+1
+	return top
+}
+
+// knownTop is c's highest sub chunk holding a block, if it is known for c's current
+// blocks. It only reads.
+func (c *Chunk) knownTop() (int, bool) {
+	return c.top, c.topVersion == c.version+1
+}
+
+// scanTopSub is the highest sub chunk of c holding a block at or below from, -1 for none.
+// It only reads.
+func (r *Region) scanTopSub(c *Chunk, from int) int {
 	subs := c.col.Chunk.Sub()
 	air := r.d.conf.Blocks.Air()
-	for i := len(subs) - 1; i >= 0; i-- {
+	for i := from; i >= 0; i-- {
 		if !subEmpty(subs[i], air) {
 			return i
 		}
