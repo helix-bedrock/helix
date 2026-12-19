@@ -9,7 +9,7 @@ require (
 	github.com/helix-bedrock/entity v0.0.0-20261219102658-8fd076644bdb
 	github.com/helix-bedrock/helix-data v0.0.0-20261218023932-3c8a8b929297
 	github.com/helix-bedrock/nethernet v0.0.0-20261205175001-b6f1fcd9e047
-	github.com/helix-bedrock/protocol v0.0.0-20261209024142-643f1cc6d024
+	github.com/helix-bedrock/protocol v0.0.0-20261219232335-5309f5979d49
 	github.com/helix-bedrock/raknet v0.0.0-20261203184535-bc6f52a13018
 	github.com/helix-bedrock/redstone v0.0.0-20261219040832-194cdd8255bf
 	github.com/helix-bedrock/world v0.0.0-20261219050617-f7e2a6e22444
