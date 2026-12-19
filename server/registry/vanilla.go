@@ -7,6 +7,7 @@ import (
 
 	"github.com/helix-bedrock/helix-data/data"
 	files "github.com/helix-bedrock/helix-data/data/files"
+	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/protocol/nbt"
 )
 
@@ -321,6 +322,7 @@ func vanillaBlocks(s *Setup) error {
 		if err != nil {
 			return err
 		}
+		t.States[i].Properties.LiquidClosed = liquidClosed(st.Name, st.Properties, stairs[st.Name])
 		t.States[i].Properties.Collision, t.States[i].Properties.CollisionComputed = boxes, computed
 		t.States[i].Properties.Shifted = shiftBoxes(st.Name, boxes)
 		t.States[i].Properties.Selection = selectionOf(st.Name, st.Properties)
@@ -477,6 +479,33 @@ func vanillaHumid(name string, downfall float32) bool {
 // "..._double_cut_copper_slab".
 func halfSlab(name string) bool {
 	return strings.HasSuffix(name, "_slab") && !strings.Contains(name, "double_")
+}
+
+// stairBacks maps a stair's weirdo_direction (0 to 3) to the cube.Face of
+// its full back: east, west, south, north.
+var stairBacks = [4]uint8{5, 4, 3, 2}
+
+// liquidClosed is Properties.LiquidClosed of a state, matching BDS: a
+// stair closes its back and the vertical face its half slab covers, a
+// single slab the vertical face it covers; every other block lets liquid
+// cross all its faces.
+func liquidClosed(name string, s map[string]any, stairs bool) uint8 {
+	// The vertical faces, cube.FaceDown and cube.FaceUp.
+	const down, up = 1 << 0, 1 << 1
+	switch {
+	case stairs:
+		closed := uint8(1) << stairBacks[num(s, statename.WeirdoDirection)&3]
+		if num(s, statename.UpsideDownBit) != 0 {
+			return closed | up
+		}
+		return closed | down
+	case halfSlab(name):
+		if v, _ := s[statename.VerticalHalf].(string); v == "top" {
+			return up
+		}
+		return down
+	}
+	return 0
 }
 
 // itemStorageDef is the storage components of one item definition.

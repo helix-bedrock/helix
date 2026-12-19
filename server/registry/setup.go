@@ -111,6 +111,12 @@ type Properties struct {
 	// CanContainLiquid is set when the block can hold a liquid in its
 	// second layer (waterlogged).
 	CanContainLiquid bool
+	// LiquidClosed is a bit per cube.Face (1 << face) of the faces a liquid
+	// can never cross, into or out of the block, by the state alone: a
+	// stair's full back and its bottom (top when upside down), a single
+	// slab's bottom or top. A stair's sides also close next to a matching
+	// corner stair, which only the liquid code can see.
+	LiquidClosed uint8
 }
 
 // The Materials liquids look at.

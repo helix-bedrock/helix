@@ -57,7 +57,12 @@ func (l *Liquids) settle(r *world.Region, pos cube.Pos, k Kind, drop int) int {
 	sources, shallowest := 0, -100
 	for i := range 4 {
 		d := horizontal(i)
-		shallowest = l.shallower(r, pos.Side(d), k, shallowest, &sources)
+		n := pos.Side(d)
+		// As BDS, a neighbour feeds this block only through an open face of its own.
+		if !l.crosses(r, n, noBlock, d.Opposite()) {
+			continue
+		}
+		shallowest = l.shallower(r, n, k, shallowest, &sources)
 	}
 	depth := shallowest + drop
 	if depth >= falling || shallowest < 0 {
@@ -154,7 +159,7 @@ func (l *Liquids) flow(r *world.Region, pos cube.Pos, k Kind, depth, drop int) {
 	if below[1] >= r.Dimension().Range()[0] {
 		if _, ok := r.Block(below, 0); ok {
 			bm := l.material(l.liquidAt(r, below))
-			if bm != registry.MaterialLava && bm != l.liq[k].material && !l.blocking(r, below, pos) {
+			if bm != registry.MaterialLava && bm != l.liq[k].material && !l.blocking(r, below, pos, cube.FaceUp) {
 				if k == Lava {
 					b0, _ := r.Block(below, 0)
 					if bm == registry.MaterialWater || l.material(b0) == registry.MaterialBubbleColumn {
@@ -172,12 +177,12 @@ func (l *Liquids) flow(r *world.Region, pos cube.Pos, k Kind, depth, drop int) {
 				if d < falling {
 					d += falling
 				}
-				l.spreadTo(r, below, pos, k, d)
+				l.spreadTo(r, below, pos, cube.FaceUp, k, d)
 				return
 			}
 		}
 	}
-	if depth < 0 || depth != 0 && !l.blocking(r, below, pos) {
+	if depth < 0 || depth != 0 && !l.blocking(r, below, pos, cube.FaceUp) {
 		return
 	}
 	var costs [4]int
@@ -185,10 +190,10 @@ func (l *Liquids) flow(r *world.Region, pos cube.Pos, k Kind, depth, drop int) {
 		costs[i] = noCost
 		d := horizontal(i)
 		n := pos.Side(d)
-		if l.blocking(r, n, pos) || l.source(r, n, k) {
+		if l.blocking(r, n, pos, d.Opposite()) || l.source(r, n, k) {
 			continue
 		}
-		if !l.blocking(r, n.Add(cube.Pos{0, -1, 0}), pos) {
+		if !l.blocking(r, n.Add(cube.Pos{0, -1, 0}), pos, cube.FaceUp) {
 			costs[i] = 0
 			continue
 		}
@@ -209,7 +214,7 @@ func (l *Liquids) flow(r *world.Region, pos cube.Pos, k Kind, depth, drop int) {
 	for i, c := range costs {
 		if c == least {
 			d := horizontal(i)
-			l.spreadTo(r, pos.Side(d), pos, k, next)
+			l.spreadTo(r, pos.Side(d), pos, d.Opposite(), k, next)
 		}
 	}
 }
@@ -234,10 +239,10 @@ func (l *Liquids) slope(r *world.Region, pos cube.Pos, k Kind, dist, from int) i
 		}
 		d := horizontal(i)
 		n := pos.Side(d)
-		if l.blocking(r, n, pos) || l.source(r, n, k) {
+		if l.blocking(r, n, pos, d.Opposite()) || l.source(r, n, k) {
 			continue
 		}
-		if !l.blocking(r, n.Add(cube.Pos{0, -1, 0}), pos) {
+		if !l.blocking(r, n.Add(cube.Pos{0, -1, 0}), pos, cube.FaceUp) {
 			return dist
 		}
 		if dist < reach {
@@ -248,19 +253,73 @@ func (l *Liquids) slope(r *world.Region, pos cube.Pos, k Kind, dist, from int) i
 }
 
 // blocking is BDS's isWaterBlocking for a liquid moving into pos from the
-// block at from: true when the block at pos stops it. If lava is at from,
-// the block's own lava rule decides, whatever liquid is moving; else its
-// liquid reaction. Blocks whose own shape decides it (stairs, slabs) are not
-// ported and let liquid out on every side.
-func (l *Liquids) blocking(r *world.Region, pos, from cube.Pos) bool {
+// block at from, entering pos through its face toward from: true when the
+// block at pos stops it. If lava is at from, the block's own lava rule
+// decides, whatever liquid is moving; else its liquid reaction. Then, as
+// BDS does, the block at pos must let liquid in through face and the block
+// at from let it out through the opposite face (stairs and slabs close
+// some faces). from need not be next to pos: the look below a way down
+// tests the down face of the block the liquid is in, matching BDS.
+func (l *Liquids) blocking(r *world.Region, pos, from cube.Pos, face cube.Face) bool {
 	b, ok := r.Block(pos, 0)
 	if !ok {
 		return true
 	}
+	p := l.blocks.Properties(b)
 	if l.material(l.liquidAt(r, from)) == registry.MaterialLava {
-		return l.blocks.Properties(b).LavaBlocking
+		if p.LavaBlocking {
+			return true
+		}
+	} else if p.LiquidReaction == registry.LiquidBlocking {
+		return true
 	}
-	return l.blocks.Properties(b).LiquidReaction == registry.LiquidBlocking
+	return !l.crosses(r, pos, b, face) || !l.crosses(r, from, noBlock, face.Opposite())
+}
+
+// crosses reports whether liquid may cross face of the block at pos (layer
+// 0), in or out, matching BDS: a face the state closes (Properties.
+// LiquidClosed) never; a stair's side also not when the block beside its
+// open front is the same stair turned so its back is that side, the corner
+// a pair of stairs makes. b is the block at pos, or noBlock to read it.
+func (l *Liquids) crosses(r *world.Region, pos cube.Pos, b uint32, face cube.Face) bool {
+	if b == noBlock {
+		var ok bool
+		if b, ok = r.Block(pos, 0); !ok {
+			return true
+		}
+	}
+	p := l.blocks.Properties(b)
+	if p.LiquidClosed&(1<<face) != 0 {
+		return false
+	}
+	if !p.Stairs || face <= cube.FaceUp {
+		return true
+	}
+	back, ok := stairBack(p.LiquidClosed)
+	if !ok || face == back.Opposite() {
+		return true
+	}
+	nb, ok := r.Block(pos.Side(back.Opposite()), 0)
+	if !ok {
+		return true
+	}
+	t, _ := l.blocks.Type(b)
+	if nt, ok := l.blocks.Type(nb); !ok || nt != t {
+		return true
+	}
+	nback, ok := stairBack(l.blocks.Properties(nb).LiquidClosed)
+	return !ok || nback != face
+}
+
+// stairBack is the horizontal face a stair's LiquidClosed closes: its back.
+// false when none is closed.
+func stairBack(closed uint8) (cube.Face, bool) {
+	for f := cube.FaceNorth; f <= cube.FaceEast; f++ {
+		if closed&(1<<f) != 0 {
+			return f, true
+		}
+	}
+	return 0, false
 }
 
 // spreadTo is BDS's trySpreadTo: liquid k of depth flows into
@@ -270,7 +329,7 @@ func (l *Liquids) blocking(r *world.Region, pos, from cube.Pos) bool {
 // spawnResources) and replaces it, replaces a broken one, and goes in the
 // second layer of one with no reaction. A popped block in the second layer
 // drops too. The liquid is ticked again after its delay.
-func (l *Liquids) spreadTo(r *world.Region, pos, from cube.Pos, k Kind, depth int) {
+func (l *Liquids) spreadTo(r *world.Region, pos, from cube.Pos, face cube.Face, k Kind, depth int) {
 	if pos[1] < r.Dimension().Range()[0] {
 		return
 	}
@@ -278,7 +337,7 @@ func (l *Liquids) spreadTo(r *world.Region, pos, from cube.Pos, k Kind, depth in
 		return
 	}
 	m := l.material(l.liquidAt(r, pos))
-	if m == registry.MaterialLava || m == l.liq[k].material || l.blocking(r, pos, from) {
+	if m == registry.MaterialLava || m == l.liq[k].material || l.blocking(r, pos, from, face) {
 		return
 	}
 	b, ok := l.Block(k, depth)

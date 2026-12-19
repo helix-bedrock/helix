@@ -151,3 +151,91 @@ func TestWaterBesideBlueIce(t *testing.T) {
 		t.Fatal(fail)
 	}
 }
+
+// TestWaterloggedStairKeepsItsBack waterlogs an oak stair whose back faces
+// east and checks, matching BDS, that its water spreads out of the open
+// front and sides but not out of the back: the block east of the stair is
+// only reached around the sides, so it ends up shallower than depth 1.
+func TestWaterloggedStairKeepsItsBack(t *testing.T) {
+	s := registry.NewSetup(nil, "minecraft")
+	if err := registry.Vanilla(s); err != nil {
+		t.Fatal(err)
+	}
+	reg, err := s.Freeze()
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The default oak stair: weirdo_direction 0 (back east), upright.
+	stair, ok := reg.Blocks.Block("minecraft:oak_stairs")
+	if !ok {
+		t.Fatal("no oak stairs")
+	}
+	if c := reg.Blocks.Properties(stair).LiquidClosed; c != 1<<cube.FaceEast|1<<cube.FaceDown {
+		t.Fatalf("stair closes faces %b", c)
+	}
+	db, err := mcdb.Config{Blocks: reg.Blocks}.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = db.Close() }()
+	r, _ := mcdb.Overworld.Range()
+	flat, err := world.ParseFlat("", reg.Blocks, reg.Biomes, r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	liq := liquid.New(reg.Blocks)
+	conf := world.DefaultConfig()
+	conf.Store, conf.Blocks, conf.Biomes, conf.Generator, conf.Ticker = db, reg.Blocks, reg.Biomes, flat, liq
+	d, err := world.New(conf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = d.Close() }()
+	v := d.AddViewer(func(packet.Packet) {}, func() {})
+	defer v.Close()
+	v.Move(mcdb.ChunkPos{}, 2)
+	select {
+	case <-v.Ready():
+	case <-time.After(time.Minute):
+		t.Fatal("zone never loaded")
+	}
+	source, _ := liq.Block(liquid.Water, 0)
+	at := cube.Pos{8, -60, 8}
+	run := func(fn func(*world.Region)) {
+		done := make(chan struct{})
+		d.RunAt(mcdb.ChunkPos{}, func(r *world.Region) { fn(r); close(done) })
+		<-done
+	}
+	run(func(r *world.Region) {
+		r.SetBlock(at, 0, stair)
+		r.SetBlock(at, 1, source)
+		r.UpdateNeighbours(at)
+		r.ScheduleTick(at, source, liquid.TickDelay(liquid.Water, false), 0)
+	})
+	depth := func(r *world.Region, p cube.Pos) int {
+		b, _ := r.Block(p, 0)
+		if k, d, ok := liq.Liquid(b); ok && k == liquid.Water {
+			return d
+		}
+		return -1
+	}
+	// West (front), north, south (sides), east (back).
+	want := [4]int{1, 1, 1, 3}
+	sides := [4]cube.Face{cube.FaceWest, cube.FaceNorth, cube.FaceSouth, cube.FaceEast}
+	deadline := time.Now().Add(time.Minute)
+	for {
+		var got [4]int
+		run(func(r *world.Region) {
+			for i, f := range sides {
+				got[i] = depth(r, at.Side(f))
+			}
+		})
+		if got == want {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("depths west, north, south, east of the stair %v, want %v", got, want)
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+}

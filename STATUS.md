@@ -625,8 +625,7 @@ commits.
 - **World generation:** BDS's spawn search, filling structure chests from their loot tables when
   first opened (the engine's job, not worldgen's), text seeds, and the mobs structures spawn.
 - **Block behaviour:** water and lava are the only blocks with behaviour so far. Lava does not set
-  fire, blocks liquids replace drop nothing, stairs and slabs let water out on every side (BDS
-  decides by their shape), and placing a waterloggable block into water does not keep the water.
+  fire, blocks liquids replace drop nothing, and placing a waterloggable block into water does not keep the water.
   Walls, fences, panes, redstone wire, snow layers, scaffolding, petals, glow lichen
   and dripstone are placed in their item's state (their state needs the neighbours), the second
   door half is not placed, and clicking blocks that open or toggle (chests, doors, levers) is not

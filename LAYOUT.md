@@ -58,8 +58,10 @@ Folders:
   `Config.BlockTicker`): the tick (depth from the neighbours, infinite
   water, falling, spreading along the shortest way down), lava solidifying,
   water beside blue ice turning into brittle ice (BDS 1.26.70),
-  and the old `flowing_*` names turning into water and lava. Not ported:
-  lava fire, stair and slab shape rules. `settle.go` is Helix's own rule, not BDS's: as
+  and the old `flowing_*` names turning into water and lava. Stairs and slabs
+  close faces to liquid as BDS does (`blocking`/`crosses` in `tick.go`, from
+  `registry.Properties.LiquidClosed` plus the corner-stair side check), for flow
+  in, out, down, the slope search and the depth feed. Not ported: lava fire. `settle.go` is Helix's own rule, not BDS's: as
   `world.Config.Settler` it finds liquid generation left beside open space
   (below or on a side) and queues its tick, inside the chunk on the loading
   worker, at the chunk's edge on its ticks once the next chunk is loaded. It
