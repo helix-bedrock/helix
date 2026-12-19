@@ -82,6 +82,8 @@ const (
 	enchantPower    = int16(19)
 	enchantPunch    = int16(20)
 	enchantInfinity = int16(22)
+	// enchantFlame is BDS's Flame enchantment ID.
+	enchantFlame = int16(21)
 
 	// dispenseProjectilePitch is the data of that sound, BDS's.
 	dispenseProjectilePitch = 78642
@@ -595,8 +597,11 @@ type Projectile struct {
 	critical bool
 	power    int32
 	punch    float32
-	pickup   arrowPickup
-	item     ItemStack
+	// flame is set for an arrow from a bow with Flame: it burns all its flight, and what it
+	// hurts burns for projectileFireSeconds.
+	flame  bool
+	pickup arrowPickup
+	item   ItemStack
 	// pierce is how many more entities it may fly through (a crossbow's Piercing), and
 	// pierced those it already went through, which it does not hit again.
 	pierce  int32
@@ -731,7 +736,7 @@ func (t *Projectile) flags() int64 {
 	if t.trident != nil && t.trident.returning {
 		f |= 1 << protocol.EntityDataFlagReturnTrident
 	}
-	if burningProjectiles[t.spec.ID] {
+	if burningProjectiles[t.spec.ID] || t.flame {
 		f |= 1 << protocol.EntityDataFlagOnFire
 	}
 	if t.spec.ID == nameLingeringPotion {
@@ -1492,6 +1497,9 @@ func (t *Projectile) hitPlayer(target *Player) {
 	hurt := damage > 0 && g.sys.Hurt(target, damage, src)
 	if hurt {
 		t.giveHitEffects(target.GiveEffect)
+		if !target.creative() {
+			t.hitFireFlame(target)
+		}
 	}
 	if hurt && t.spec.StopOnHurt {
 		t.tridentHurt()
@@ -1693,7 +1701,7 @@ func (t *Projectile) giveHitEffects(give func(ActiveEffect)) {
 // hitMob hurts a mob as hitPlayer hurts a player: the projectile's damage (a definition that
 // damages only one family damages only mobs of that family), with its shooter as the
 // attacker, which also pushes the mob away from the shooter. BDS's knockback along the flight
-// and Punch on mobs were not read; the hit's push stands in.
+// was not read; the hit's push stands in. Punch adds its extra push along the flight.
 func (t *Projectile) hitMob(target *Mob) {
 	var damage float32
 	if t.spec.DamageOnly == "" || target.hasFamily(t.spec.DamageOnly) {
@@ -1718,6 +1726,11 @@ func (t *Projectile) hitMob(target *Mob) {
 	}
 	if hurt {
 		t.giveHitEffects(target.giveEffect)
+		t.hitFireFlame(target)
+	}
+	if hurt && t.punch > 0 {
+		// Punch, as BDS: the extra push of 1.6 a level, along the arrow's flight.
+		target.pushExtra(float32(math.Atan2(float64(-t.vel[0]), float64(t.vel[2])))*180/math.Pi, t.punch)
 	}
 	if hurt && t.spec.ID == entityname.ShulkerBullet {
 		target.m.ShulkerBulletHit()
@@ -1725,6 +1738,14 @@ func (t *Projectile) hitMob(target *Mob) {
 	if damage > 0 && !hurt && t.spec.Bounce {
 		t.vel = t.vel.Mul(projectileBounce)
 		t.spec.DestroyOnHit = false
+	}
+}
+
+// hitFireFlame sets what a Flame arrow hurt on fire for projectileFireSeconds, as BDS
+// lights an entity a burning arrow hurts.
+func (t *Projectile) hitFireFlame(target Living) {
+	if t.flame {
+		target.SetOnFire(projectileFireSeconds)
 	}
 }
 
@@ -2071,6 +2092,7 @@ func (p *Player) releaseBow(held ItemStack, pulled int32) {
 	}
 	t.power = heldEnchant(held, enchantPower)
 	t.punch = float32(heldEnchant(held, enchantPunch)) * punchPerLevel
+	t.flame = heldEnchant(held, enchantFlame) > 0
 	if infinity || creative {
 		t.pickup = arrowPickupCreative
 	}

@@ -110,8 +110,9 @@ type Enchantment struct {
 	// Breach changes the share of a hit the target's armour takes off, for an
 	// enchantment on the attacker's held item. Nil changes nothing.
 	Breach func(level int16, share float32) float32
-	// AfterHurt runs for each worn piece with the enchantment when attacker hits wearer.
-	AfterHurt func(wearer, attacker *Player, level int16)
+	// AfterHurt runs for each worn piece with the enchantment when attacker (a player or a
+	// mob) hits wearer.
+	AfterHurt func(wearer *Player, attacker Living, level int16)
 	// AfterAttack runs on target after a melee hit by an item with the enchantment hurt it,
 	// whether a player or a mob held the item (Fire Aspect, Bane of Arthropods).
 	AfterAttack func(target Living, level int16)
@@ -520,20 +521,30 @@ func breachShare(level int16, share float32) float32 {
 	return max(min(share-breachPerLevel*float32(level), 1), 0)
 }
 
-// thornsAfterHurt is BDS's Thorns: a chance by level to hurt the attacker, a fixed
-// amount from level 11 on.
-func thornsAfterHurt(wearer, attacker *Player, level int16) {
-	if attacker == wearer || wearer.rng == nil || wearer.rng.Float32() >= thornsPerLevel*float32(level) {
+// thornsAfterHurt is BDS's Thorns: a chance by level to hurt the attacker, player or mob,
+// a fixed amount from level 11 on.
+func thornsAfterHurt(wearer *Player, attacker Living, level int16) {
+	if pl, ok := attacker.(*Player); ok && pl == wearer || wearer.rng == nil || wearer.rng.Float32() >= thornsPerLevel*float32(level) {
 		return
 	}
 	damage := int32(level) - thornsFixedBase
 	if level < thornsFixedFrom {
 		damage = wearer.rng.Int32N(thornsRandom) + 1
 	}
-	if !attacker.s.game.sys.Hurt(attacker, float32(damage), DamageSource{Cause: damageThorns, Attacker: wearer}) || attacker.entity == nil {
-		return
+	src := DamageSource{Cause: damageThorns, Attacker: wearer}
+	switch a := attacker.(type) {
+	case *Player:
+		if a.s.game.sys.Hurt(a, float32(damage), src) && a.entity != nil {
+			a.playSound(packet.SoundEventThorns)
+		}
+	case *Mob:
+		if a.TakeDamage(float32(damage), src) && a.entity != nil {
+			if r := a.entity.Region(); r != nil {
+				pos := a.entity.Position()
+				playSound(r, floorBlock(pos), soundEvent{name: packet.SoundEventThorns, pos: pos, extra: -1}, nil)
+			}
+		}
 	}
-	attacker.playSound(packet.SoundEventThorns)
 }
 
 // EnchantLevel is an enchantment and its level on an item.
