@@ -32,15 +32,16 @@ func (p *Player) load() (pos mgl32.Vec3, rot world.Rotation, ok bool) {
 	}
 	p.abilities.load(data)
 	p.attributes.load(data)
-	p.loadEffects(data)
-	p.loadArmorVisibility(data)
-	// A player saved dead comes back on the death screen, its items long gone.
-	if p.dead() {
-		p.respawn = respawnStart
+	// A player saved dead, who left on the death screen, comes back alive (see reviveOnJoin);
+	// its effects ended with its death.
+	savedDead := p.dead()
+	if !savedDead {
+		p.loadEffects(data)
 	}
+	p.loadArmorVisibility(data)
 	p.inventory.load(data, func() int32 { return p.s.stackIDs.Add(1) })
 	p.inventory.offload(p.s)
-	p.uiLeftovers = p.inventory.takeUIItems(p.s.reg, func() int32 { return p.s.stackIDs.Add(1) }, !p.dead())
+	p.uiLeftovers = p.inventory.takeUIItems(p.s.reg, func() int32 { return p.s.stackIDs.Add(1) }, !savedDead)
 	p.loadSpawn(data)
 	p.loadFogs(data)
 	p.loadAir(data)
@@ -55,6 +56,9 @@ func (p *Player) load() (pos mgl32.Vec3, rot world.Rotation, ok bool) {
 	}
 	if r, isList := floats(data[nbtkey.Rotation]); isList && len(r) == 2 {
 		rot = world.Rotation{Yaw: r[0], Pitch: r[1], HeadYaw: r[0]}
+	}
+	if savedDead {
+		return p.reviveOnJoin(), rot, true
 	}
 	if v, isList := floats(data[nbtkey.Pos]); isList && len(v) == 3 {
 		return mgl32.Vec3{v[0], v[1], v[2]}, rot, true
@@ -153,4 +157,41 @@ func playerIDs(identity, selfSigned, xuid string) mcdb.PlayerIDs {
 		ids.MsaID = identity
 	}
 	return ids
+}
+
+// reviveOnJoin brings back alive a player saved dead, as BDS does when one who left on the
+// death screen joins again: health, hunger, saturation and exhaustion at their defaults, and
+// placed straight at its respawn point with no spawn search: the spot it stood on when its
+// bed or anchor was set, in that point's dimension, else the world spawn. It returns the eye
+// position to join at. It runs before the player has an entity, so it sends nothing: the
+// join packets carry the new values.
+//
+// The respawn sequence cannot run here instead: a client that joins is not on the death
+// screen, so it never answers it, and the server would keep a player its client shows alive
+// as dead, refusing every action.
+func (p *Player) reviveOnJoin() mgl32.Vec3 {
+	for _, kv := range [...]struct {
+		idx int
+		v   float32
+	}{
+		{attrHealth, p.attributes.maximum(attrHealth)},
+		{attrHunger, p.attributes.maximum(attrHunger)},
+		{attrSaturation, playerAttributes[attrSaturation].def},
+		{attrExhaustion, playerAttributes[attrExhaustion].def},
+	} {
+		p.attributes.set(kv.idx, kv.v)
+	}
+	p.respawn = respawnNone
+	sp := p.spawn
+	dim := p.s.overworld
+	if sp.set && sp.dim == spawnNether {
+		dim = p.s.nether
+	}
+	if !sp.set || dim == nil {
+		p.dim = p.s.overworld
+		eyes, _ := p.worldSpawn()
+		return eyes
+	}
+	p.dim = dim
+	return mgl32.Vec3{float32(sp.stand[0]) + 0.5, float32(sp.stand[1]) + eyeHeight, float32(sp.stand[2]) + 0.5}
 }

@@ -472,7 +472,7 @@ Folders:
   loop. `send.go`: every packet to a player goes through `send` /
   `sendNow`, which check the write and log the first failure (a closed
   connection at debug level). `data.go`: the player's BDS data, loaded
-  and saved. `view.go`: what other players see (AddPlayer, MovePlayer)
+  and saved; a player saved dead joins alive at its respawn point (`reviveOnJoin`). `view.go`: what other players see (AddPlayer, MovePlayer)
   and the synched actor data BDS sends a joining player about itself
   (gravity, collision, hitbox), which the client's physics run on.
   `zones.go`: the chunks published around the player. `window.go`:
