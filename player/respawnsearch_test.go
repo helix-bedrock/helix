@@ -110,7 +110,7 @@ func TestRespawnBedLeavesSpotSearched(t *testing.T) {
 	p.s.level.SpawnRadius = 10
 	p.gameMode = GameModeSurvival
 	by := y + 20
-	p.spawn = spawnPointState{set: true, pos: cube.Pos{8, by, 8}}
+	p.spawn = spawnPointState{set: true, pos: cube.Pos{8, by, 8}, stand: cube.Pos{8, by, 8}}
 	var got mgl32.Vec3
 	var ok bool
 	onRegion(d, func(r *world.Region) {
@@ -133,5 +133,43 @@ func TestRespawnBedLeavesSpotSearched(t *testing.T) {
 	}
 	if feet := got[1] - eyeHeight; floorInt(feet+0.01) != int32(by+2) { //nolint:gosec // small test height
 		t.Fatalf("respawn %v: feet not kept at %d", got, by+2)
+	}
+}
+
+// TestRespawnBedTowerOnSavedSpot is a survival player who set the spawn standing beside the
+// bed, with leaves on the bed's other side and a tower since built where the player stood: as
+// BDS, the respawn starts at that saved place and climbs the tower, so the player comes back
+// on top of it instead of searching to the side.
+func TestRespawnBedTowerOnSavedSpot(t *testing.T) {
+	p, d, y := cartWorld(t, blockname.Stone, nil)
+	p.s.overworld = d
+	p.s.level.SpawnRadius = 10
+	p.gameMode = GameModeSurvival
+	stand := cube.Pos{9, y + 1, 8}
+	p.spawn = spawnPointState{set: true, pos: cube.Pos{8, y + 1, 8}, stand: stand}
+	var got mgl32.Vec3
+	var ok bool
+	onRegion(d, func(r *world.Region) {
+		setNamed(t, p, r, cube.Pos{8, y + 1, 8}, blockname.Bed, map[string]any{"direction": int32(0), "head_piece_bit": uint8(1)})
+		setNamed(t, p, r, cube.Pos{8, y + 1, 7}, blockname.Bed, map[string]any{"direction": int32(0), "head_piece_bit": uint8(0)})
+		for z := 6; z <= 9; z++ {
+			setNamed(t, p, r, cube.Pos{7, y + 1, z}, blockname.OakLeaves, nil)
+		}
+		for ty := y + 1; ty <= y+6; ty++ {
+			setNamed(t, p, r, cube.Pos{9, ty, 8}, blockname.Stone, nil)
+		}
+		got, ok = p.bedRespawn(r)
+	})
+	if !ok {
+		t.Fatal("bed spawn not kept")
+	}
+	if int(got[0]) != 9 || int(got[2]) != 8 {
+		t.Fatalf("respawn %v is not on the tower at 9, 8", got)
+	}
+	if feet := got[1] - eyeHeight; floorInt(feet+0.01) != int32(y+7) { //nolint:gosec // small test height
+		t.Fatalf("respawn %v: feet not on top of the tower at %d", got, y+7)
+	}
+	if p.spawn.stand != stand {
+		t.Fatalf("saved place moved to %v", p.spawn.stand)
 	}
 }
