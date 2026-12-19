@@ -60,6 +60,12 @@ const (
 	trialOmenTicks = 18000
 	// trialItemSpawnerInterval is the ticks between an ominous run's item drops.
 	trialItemSpawnerInterval = 160
+	// trialPlayerHead is how far a player's head is above its feet for an ominous item drop
+	// (BDS 1.26.70 packet capture).
+	trialPlayerHead = 1.52
+	// trialMobHead is a mob's head height for an ominous item drop, as a share of its height
+	// (0.425 for a cave spider in a BDS 1.26.70 packet capture).
+	trialMobHead = 0.85
 	// trialSightRange is how far a spawn spot may be seen from the spawner.
 	trialSightRange = 200
 	// trialEjectHeight is how far above the block's corner rewards are thrown from, and where
@@ -340,12 +346,20 @@ func (t *TrialSpawner) TickBlockEntity(r *world.Region, pos cube.Pos) {
 		}
 		t.ejectReward(r, pos, block, ominous)
 	case trialCooldown:
-		// Turning ominous here only sets the flag, which the end of the cooldown clears.
+		// A cooling spawner registers players only by turning ominous, and then starts an
+		// ominous run at once, as BDS 1.26.70.
 		if !ominous && trialScanTick(pos, now) && t.scan(r, pos, now, false, false) {
 			block, _ = r.Block(pos, 0)
+			ominous = true
 		}
-		if len(t.registered) == 0 && now >= t.cooldownEnd {
-			t.cooldownEnd = 0
+		if len(t.registered) > 0 {
+			t.totalSpawned = 0
+			t.setBlock(r, pos, block, trialActive, ominous)
+			return
+		}
+		if now >= t.cooldownEnd {
+			t.clearRun()
+			t.cooldownEnd, t.spawnData = 0, nil
 			t.setBlock(r, pos, block, trialWaiting, false)
 		}
 	}
@@ -412,17 +426,13 @@ func (t *TrialSpawner) tickTracked(r *world.Region, pos cube.Pos) {
 func (t *TrialSpawner) scan(r *world.Region, pos cube.Pos, now int64, register, ominous bool) bool {
 	corner := blockVec(pos)
 	limit := float32(t.requiredRange) * float32(t.requiredRange)
-	needSight := len(t.registered) == 0
-	omen, added := false, false
 	sc := t.s.scratch()
 	defer sc.done()
 	sc.list = r.AppendPlayers(sc.list)
+	omen := false
 	for _, e := range sc.list {
-		p, ok := e.Owner().(*Player)
-		if !ok || p.entity == nil || p.dead() || p.creative() || p.spectating() {
-			continue
-		}
-		if e.Position().Sub(corner).LenSqr() > limit {
+		p, ok := t.scanned(e, corner, limit)
+		if !ok {
 			continue
 		}
 		if amp, ok := p.Effect(EffectBadOmen); ok {
@@ -433,7 +443,22 @@ func (t *TrialSpawner) scan(r *world.Region, pos cube.Pos, now int64, register, 
 			omen = true
 			p.SpawnParticle(particle.TrialOmenSingle, e.Position())
 		}
-		if !register || t.isRegistered(e.UniqueID()) {
+	}
+	turned := omen && !ominous
+	if turned {
+		// BDS turns the spawner first, then registers in the same scan: a spawner cooling
+		// down takes the omen player and starts an ominous run.
+		t.becomeOminous(r, pos, now)
+		ominous, register = true, true
+	}
+	if !register {
+		return turned
+	}
+	needSight := len(t.registered) == 0
+	added := false
+	for _, e := range sc.list {
+		p, ok := t.scanned(e, corner, limit)
+		if !ok || t.isRegistered(e.UniqueID()) {
 			continue
 		}
 		if needSight && !t.s.trialSees(r, pos, p.EyePosition(), float32(t.requiredRange)) {
@@ -451,11 +476,17 @@ func (t *TrialSpawner) scan(r *world.Region, pos cube.Pos, now int64, register, 
 		t.nextSpawn = max(t.nextSpawn, now+trialFirstSpawnDelay)
 		r.SaveBlockEntity(pos)
 	}
-	if !omen || ominous {
-		return false
+	return turned
+}
+
+// scanned is e as a player the scan counts: alive, not creative or spectating, and within
+// limit (the range squared) of the spawner's corner.
+func (t *TrialSpawner) scanned(e *world.Entity, corner mgl32.Vec3, limit float32) (*Player, bool) {
+	p, ok := e.Owner().(*Player)
+	if !ok || p.entity == nil || p.dead() || p.creative() || p.spectating() {
+		return nil, false
 	}
-	t.becomeOminous(r, pos, now)
-	return true
+	return p, e.Position().Sub(corner).LenSqr() <= limit
 }
 
 // isRegistered reports a player in the run.
@@ -693,7 +724,10 @@ func (m *Mob) equipTrial(r *world.Region, sd *trialMob) {
 
 // dropOminousItem makes an ominous item spawner over the first registered player, in the
 // order they registered, who is alive, not in creative and in range, carrying one item of
-// the ominous drop table, as BDS does.
+// dropOminousItem is an ominous run's item drop, as BDS 1.26.70: when a registered player
+// counts, one random coin picks the run's own mobs (if it has any) or the registered players
+// as candidates, one candidate that counts is picked at random, and an item spawner goes 2 to
+// 5 blocks over its head, holding an item picked by weight from the ominous drop table.
 func (t *TrialSpawner) dropOminousItem(r *world.Region, pos cube.Pos, cfg *trialConfig) {
 	s := t.s
 	if cfg.ominousDrops == "" || s.entityLoot == nil || len(t.registered) == 0 {
@@ -702,72 +736,110 @@ func (t *TrialSpawner) dropOminousItem(r *world.Region, pos cube.Pos, cfg *trial
 	corner := blockVec(pos)
 	sc := s.scratch()
 	defer sc.done()
-	sc.list = r.AppendPlayers(sc.list)
-	var target *Player
+	sc.list = r.AppendEntitiesIn(sc.list, corner[0]-trialTrackRange, corner[2]-trialTrackRange, corner[0]+trialTrackRange, corner[2]+trialTrackRange)
+	anyPlayer := false
 	for _, id := range t.registered {
-		for _, e := range sc.list {
-			if e.UniqueID() != id {
-				continue
-			}
-			if p, ok := e.Owner().(*Player); ok && p.entity != nil && !p.dead() && !p.creative() && trialDropInRange(p.Position(), pos, t.requiredRange) {
-				target = p
-			}
-			break
-		}
-		if target != nil {
+		if _, ok := t.dropTarget(sc.list, id, pos); ok {
+			anyPlayer = true
 			break
 		}
 	}
-	if target == nil {
+	if !anyPlayer {
 		return
 	}
-	at, ok := s.ominousSpot(r, target.entity.Position())
+	ids := t.registered
+	if rand.IntN(2) == 0 && len(t.tracked) > 0 { //nolint:gosec // gameplay randomness
+		ids = t.tracked
+	}
+	var head mgl32.Vec3
+	n := 0
+	for _, id := range ids {
+		if at, ok := t.dropTarget(sc.list, id, pos); ok {
+			if n++; rand.IntN(n) == 0 { //nolint:gosec // gameplay randomness
+				head = at
+			}
+		}
+	}
+	if n == 0 {
+		return
+	}
+	at, ok := s.ominousSpot(r, head)
 	if !ok {
 		return
 	}
-	c := &loot.EntityContext{Random: lootRandom{}, Difficulty: s.Difficulty()}
-	var item ItemStack
-	n := 0
-	for _, d := range s.entityLoot.Roll(cfg.ominousDrops, c, nil) {
-		for _, it := range s.lootStacks(d) {
-			if n++; rand.IntN(n) == 0 { //nolint:gosec // gameplay randomness
-				item = it
-			}
-		}
-	}
-	if item.Empty() {
+	item, ok := s.ominousDrop(cfg.ominousDrops)
+	if !ok {
 		return
 	}
 	s.spawnOminousItemSpawner(r, at, item)
 	levelEvent(r, pos, corner, packet.LevelEventParticlesTrialSpawnerSpawning, 1)
 }
 
-// trialDropInRange reports a player with its feet at feet close enough to the spawner at
+// dropTarget is the head of the entity id among list when it can have an item dropped over
+// it: alive, not creative or spectating, its feet within the spawner's range.
+func (t *TrialSpawner) dropTarget(list []*world.Entity, id int64, pos cube.Pos) (mgl32.Vec3, bool) {
+	for _, e := range list {
+		if e.UniqueID() != id {
+			continue
+		}
+		switch o := e.Owner().(type) {
+		case *Player:
+			if o.entity == nil || o.dead() || o.creative() || o.spectating() {
+				return mgl32.Vec3{}, false
+			}
+			feet := o.feet()
+			return feet.Add(mgl32.Vec3{0, trialPlayerHead, 0}), trialDropInRange(feet, pos, t.requiredRange)
+		case *Mob:
+			if o.gone || o.m.Dead() {
+				return mgl32.Vec3{}, false
+			}
+			feet := e.Position()
+			_, h := o.m.Size()
+			return feet.Add(mgl32.Vec3{0, float32(h) * trialMobHead, 0}), trialDropInRange(feet, pos, t.requiredRange)
+		}
+		return mgl32.Vec3{}, false
+	}
+	return mgl32.Vec3{}, false
+}
+
+// ominousDrop rolls the table and picks one of the rolled stacks by weight; every entry of
+// the vanilla table has weight 1, so each rolled stack is as likely.
+func (s *Host) ominousDrop(table string) (ItemStack, bool) {
+	c := &loot.EntityContext{Random: lootRandom{}, Difficulty: s.Difficulty()}
+	var item ItemStack
+	n := 0
+	for _, d := range s.entityLoot.Roll(table, c, nil) {
+		for _, it := range s.lootStacks(d) {
+			if n++; rand.IntN(n) == 0 { //nolint:gosec // gameplay randomness
+				item = it
+			}
+		}
+	}
+	return item, !item.Empty()
+}
+
+// trialDropInRange reports an entity with its feet at feet close enough to the spawner at
 // pos for an ominous item drop: nearer the middle of the block than rng, as BDS measures it.
 func trialDropInRange(feet mgl32.Vec3, pos cube.Pos, rng int32) bool {
 	d := feet.Sub(blockVec(pos).Add(mgl32.Vec3{0.5, 0.5, 0.5}))
 	return d.LenSqr() < float32(rng*rng)
 }
 
-// ominousSpot is where an ominous item spawner goes over a player at feet: 2 to 5 blocks up,
-// lowered under the first block in the way; false when there is no room 1 block up. How
-// BDS finds the free spot is not checked against BDS.
-func (s *Host) ominousSpot(r *world.Region, feet mgl32.Vec3) (mgl32.Vec3, bool) {
-	up := rand.IntN(4) + 2 //nolint:gosec // gameplay randomness
-	base := world.BlockAt(feet)
-	free := 0
-	for k := 1; k <= up; k++ {
-		id, ok := r.Block(cube.Pos{base[0], base[1] + k, base[2]}, 0)
-		if !ok {
-			break
-		}
-		if sg := s.spawning; sg != nil && sg.blocks.Block(id).Flags&spawn.FlagSolidBlocking != 0 {
-			break
-		}
-		free = k
+// ominousSpot is where an ominous item spawner goes over head, as BDS 1.26.70: 2 to 5
+// blocks straight up when nothing is in the way, else the middle of the block under the
+// first block hit; false when that is head's own block or has a collision box.
+func (s *Host) ominousSpot(r *world.Region, head mgl32.Vec3) (mgl32.Vec3, bool) {
+	up := head.Add(mgl32.Vec3{0, float32(rand.IntN(4) + 2), 0}) //nolint:gosec // gameplay randomness
+	_, hit, _, _, ok := s.clipBlocks(r, head, up)
+	if !ok {
+		return up, true
 	}
-	if free == 0 {
+	below := hit.Side(cube.FaceDown)
+	if below == world.BlockAt(head) {
 		return mgl32.Vec3{}, false
 	}
-	return mgl32.Vec3{feet[0], feet[1] + float32(free), feet[2]}, true
+	if b, ok := r.Block(below, 0); !ok || len(s.boxesAt(r, below, b)) > 0 {
+		return mgl32.Vec3{}, false
+	}
+	return blockCenter(below), true
 }

@@ -157,7 +157,8 @@ func (o *OminousItemSpawner) tick(e *world.Entity) {
 	e.Remove()
 }
 
-// release lets the item go at pos: one projectile shot straight down at its own power when
+// release lets the item go at pos: one projectile shot straight down at its own power and
+// base uncertainty when
 // the item makes one, else one item at rest with no pick-up delay.
 func (o *OminousItemSpawner) release(r *world.Region, pos mgl32.Vec3) {
 	s := o.s
@@ -173,6 +174,9 @@ func (o *OminousItemSpawner) release(r *world.Region, pos mgl32.Vec3) {
 	if spec, ok := s.projectileSpec(id, ""); ok && id != "" {
 		down := mgl32.Vec3{0, -1, 0}
 		t := s.newProjectile(spec, pos, down, spec.Power, nil)
+		// Its own base uncertainty, with no cut for the difficulty (BDS 1.26.70).
+		t.vel = aim(down, spec.Power, spec.UncertaintyBase)
+		t.rot = flightRotation(t.vel)
 		if id == nameArrow {
 			t.aux = arrowAux(o.item)
 		}
