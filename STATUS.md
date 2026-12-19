@@ -76,7 +76,7 @@ The full notes for each part (API names, what is assumed, what differs from BDS)
 - 🧪 Bubble columns: soul sand and magma under water sources, pushing players, mobs, items and boats (boats over a column go out of control, sink in a down column after 3 s and splash)
 - 🧪 Doors, trapdoors, fence gates, levers, buttons
 - 🧪 Fences, panes, bars, stair corners
-- ⬜ Walls joining up
+- 🧪 Walls joining up
 - 🧪 Torches, lanterns, ladders falling off without support
 - 🧪 Beds, straw beds and cushions, sleeping through the night
 - 🧪 Banners (standing and on walls, patterns kept)
@@ -642,7 +642,9 @@ commits.
   beds...) do not react yet, so a block in hand is placed against them.
 - **Fences, panes and bars (not yet tested in game):** since 1.26 their arms are in the block's own
   state, so the server works them out on placing and when a neighbour changes (new `block/connect` package,
-  from BDS's per-state rules in helix-data's `blocks.json` (connections)). Walls are not done yet.
+  from BDS's per-state rules in helix-data's `blocks.json` (connections)). Walls join walls, panes,
+  bars, gates along them and solid sides, with tall arms under a block that covers them and a post
+  unless they run straight, set one tick after a neighbour changes (`wall.go`).
   Stairs work the same way for their corner (`minecraft:corner`, a state since 1.26.50), from BDS
   1.26.60's rule (`block/connect/stairs.go`): a stair facing across in front makes an outer corner, one
   behind makes an inner corner, on the same half only, unless the block on the other side is the very

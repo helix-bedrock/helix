@@ -1,7 +1,8 @@
-// Package connect is how fences, glass panes, bars and trip wire join their neighbours,
-// and how stairs turn into corners, as BDS 1.26.60 does it: since 1.26 the arms and
-// corners are in the block's own state, so the server works them out when the block
-// is placed and when a neighbour changes. Walls have a rule of their own and are not here.
+// Package connect is how fences, glass panes, bars, trip wire and walls join their
+// neighbours, and how stairs turn into corners, as BDS 1.26.60 does it: since 1.26 the
+// arms and corners are in the block's own state, so the server works them out when the
+// block is placed and when a neighbour changes. Walls have a rule of their own (wall.go):
+// short or tall arms and a post, set one tick after a neighbour changes.
 package connect
 
 import (
@@ -124,6 +125,9 @@ func isByte(v any) bool {
 // groupOf is the group of a block that works out its arms here, by BDS's class:
 // fire and chorus plants have connection states with rules of their own.
 func groupOf(name string, states map[string]any) int8 {
+	if _, ok := states[statename.WallConnectionTypeNorth]; ok {
+		return groupWall
+	}
 	if _, ok := states[arms[0].state]; !ok {
 		return noGroup
 	}
@@ -151,6 +155,10 @@ func (t *Table) Connected(r *world.Region, pos cube.Pos, block uint32) uint32 {
 		return t.StairCorner(r, pos, block)
 	}
 	group := t.group[block]
+	if group == groupWall {
+		// Placing sets the post from the new arms as well.
+		return t.wallWith(block, t.wallWanted(r, pos))
+	}
 	var next map[string]any
 	for _, a := range arms {
 		v := uint8(0)
@@ -204,13 +212,25 @@ func NewTicker(table *Table, next world.BlockTicker) *Ticker {
 }
 
 // NeighbourChanged sets the block's new arms. The block's neighbours are not told:
-// arms do not change what connects to it.
+// arms do not change what connects to it. A wall waits a tick (wallChanged).
 func (t *Ticker) NeighbourChanged(r *world.Region, pos, from cube.Pos, block uint32, layer uint8) {
-	if layer == 0 {
+	if layer == 0 && t.table.isWall(block) {
+		t.table.wallChanged(r, pos, block)
+	} else if layer == 0 {
 		if next := t.table.Connected(r, pos, block); next != block {
 			r.SetBlock(pos, 0, next)
 			block = next
 		}
 	}
 	t.BlockTicker.NeighbourChanged(r, pos, from, block, layer)
+}
+
+// QueuedTick sets a wall's arms and post (the tick wallChanged asked for), and hands
+// every other block's tick on.
+func (t *Ticker) QueuedTick(r *world.Region, pos cube.Pos, block uint32) {
+	if t.table.isWall(block) {
+		t.table.wallTick(r, pos, block)
+		return
+	}
+	t.BlockTicker.QueuedTick(r, pos, block)
 }

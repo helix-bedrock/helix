@@ -42,7 +42,8 @@ func TestFences(t *testing.T) {
 	}
 	conf := world.DefaultConfig()
 	conf.Store, conf.Blocks, conf.Biomes, conf.Generator = db, reg.Blocks, reg.Biomes, flat
-	conf.Ticker = connect.NewTicker(table, liquid.New(reg.Blocks))
+	ticker := connect.NewTicker(table, liquid.New(reg.Blocks))
+	conf.Ticker = ticker
 	d, err := world.New(conf)
 	if err != nil {
 		t.Fatal(err)
@@ -140,6 +141,51 @@ func TestFences(t *testing.T) {
 		place(in.Side(cube.FaceSouth), stair(1))
 		if corner(in) != "inner_left" {
 			t.Errorf("inner stair: %s", corner(in))
+		}
+		// Walls: three in a row join with short arms, the middle one without a post; a
+		// block on top makes the arms tall one tick later; fences do not join, panes do.
+		wall, _ := reg.Blocks.Block("minecraft:cobblestone_wall")
+		pane, _ := reg.Blocks.Block("minecraft:glass_pane")
+		wallState := func(pos cube.Pos) (n, e, s, w string, post uint8) {
+			b, _ := r.Block(pos, 0)
+			st := reg.Blocks.States(b)
+			n, _ = st["wall_connection_type_north"].(string)
+			e, _ = st["wall_connection_type_east"].(string)
+			s, _ = st["wall_connection_type_south"].(string)
+			w, _ = st["wall_connection_type_west"].(string)
+			post, _ = st["wall_post_bit"].(uint8)
+			return n, e, s, w, post
+		}
+		tick := func(pos cube.Pos) {
+			b, _ := r.Block(pos, 0)
+			if !r.HasScheduledTick(pos, b) {
+				return
+			}
+			ticker.QueuedTick(r, pos, b)
+		}
+		row := cube.Pos{12, surfaceY, 12}
+		place(row.Side(cube.FaceWest), wall)
+		place(row, wall)
+		place(row.Side(cube.FaceEast), wall)
+		for _, p := range []cube.Pos{row.Side(cube.FaceWest), row, row.Side(cube.FaceEast)} {
+			tick(p)
+		}
+		if n, e, s, w, post := wallState(row); n != "none" || e != "short" || s != "none" || w != "short" || post != 0 {
+			t.Errorf("middle wall: n %s e %s s %s w %s post %d", n, e, s, w, post)
+		}
+		if _, e, _, w, post := wallState(row.Side(cube.FaceWest)); e != "short" || w != "none" || post != 1 {
+			t.Errorf("end wall: e %s w %s post %d", e, w, post)
+		}
+		place(row.Side(cube.FaceUp), stone)
+		tick(row)
+		if _, e, _, w, post := wallState(row); e != "tall" || w != "tall" || post != 0 {
+			t.Errorf("wall under stone: e %s w %s post %d", e, w, post)
+		}
+		place(row.Side(cube.FaceNorth), fence)
+		place(row.Side(cube.FaceSouth), pane)
+		tick(row)
+		if n, _, s, _, post := wallState(row); n != "none" || s != "tall" || post != 1 {
+			t.Errorf("wall by fence and pane: n %s s %s post %d", n, s, post)
 		}
 	})
 	<-done

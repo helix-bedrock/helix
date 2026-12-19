@@ -906,7 +906,7 @@ Folders:
   discount running out, the level-up Regeneration, random_dye, exploration maps, item pick-up and sharing.
 - `player/pushout.go`: BDS's push out of blocks, which only items and experience orbs run; `Properties.PushesOut` and `Stairs` are the block facts it reads. Before an item's move sweeps, `depenetrate` (`itemactor.go`) pushes it the shortest way out of any block box it is inside, as BDS 1.26.70's move does (an item dropped into a stair's lower half lands on the slab, off the step); a dispenser facing down throws its item upward from 0.4 below itself, as measured on BDS.
 - `ride`: riding for anything rideable: seats, seat offset, who may get on, links, where a rider lands. It knows nothing of carts or players: a vehicle keeps a `ride.Vehicle`, a rider implements `ride.Rider`, and `player/riding.go` is the player's side of it (the `vehicle` interface, `mount`, `letOff`).
-- `block/connect`: the arms of fences, panes, bars and trip wire, kept in their block states since 1.26, from helix-data's rules, and stair corners (`stairs.go`, BDS's corner rule).
+- `block/connect`: the arms of fences, panes, bars and trip wire, kept in their block states since 1.26, from helix-data's rules, stair corners (`stairs.go`, BDS's corner rule) and walls (`wall.go`: arms from the same rules, short or tall by the outline of the block above, the post bit, and a tick one tick after a neighbour changes, as BDS).
 - Block entities: `world/blockentity.go` keeps them with their chunk (`BlockEntity`, optional
   `BlockEntityTicker`, `BlockEntityPlacer`, `BlockEntityRemover`, `BlockEntityBinder` with its `ChunkHandle`; `Dimension.SetBlockEntities` names who
   makes them; those it does not take stay saved as they were). Each tick a chunk's tickers run in a fresh
