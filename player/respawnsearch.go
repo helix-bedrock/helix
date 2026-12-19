@@ -129,8 +129,13 @@ type respawnSearch struct {
 	// raise is set when the fallback search may move a place down onto the ground under it, as
 	// BDS does only for a survival player who is not flying. Unset, a place keeps its own Y
 	// (the world spawn's, or the climbed column's first air) and is only lifted out of blocks.
-	// The grid search always moves down onto the ground.
+	// The grid search always moves down onto the ground. It covers the first try at the base
+	// itself; raiseCells covers the climbing search's columns.
 	raise bool
+	// raiseCells is raise for the columns of the climbing search. As BDS, it is off whenever the
+	// player has a saved spawn point, so a player respawning around a blocked bed keeps the
+	// height of the place above the bed and falls from there.
+	raiseCells bool
 	// leaf is the first place found standing on leaves, kept while hasLeaf: the grid search
 	// uses it once an outer cell's columns all failed.
 	leaf    cube.Pos
@@ -155,6 +160,7 @@ func (p *Player) worldRespawn(r *world.Region) mgl32.Vec3 {
 		onTop:  int(spawn[1]) < rng.Min() || int(spawn[1]) > rng.Max(),
 		radius: min(max(p.s.level.SpawnRadius, 0), spawnRadiusCap),
 		raise:  p.GameMode() == GameModeSurvival && !p.Flying()}
+	q.raiseCells = q.raise
 	pos, ok := cube.Pos{}, false
 	if q.radius > 0 && !p.Flying() {
 		pos, ok = q.find()
@@ -232,7 +238,7 @@ func (q *respawnSearch) check(dx, dz int32) (cube.Pos, bool) {
 	if !ok {
 		return cube.Pos{}, false
 	}
-	feet, leafTop, ok := q.settle(at, true)
+	feet, leafTop, ok := q.settle(at, true, true)
 	if !ok {
 		return cube.Pos{}, false
 	}
@@ -258,9 +264,10 @@ func (q *respawnSearch) check(dx, dz int32) (cube.Pos, bool) {
 
 // settle is BDS's fix of one place: walk down from at to the ground, which must be found,
 // then lift the player's box out of leaves and block shapes. With down the feet start on that
-// ground; without it they start at at's own Y. It also gives the column's leaf top.
-func (q *respawnSearch) settle(at cube.Pos, down bool) (feet cube.Pos, leafTop int, ok bool) {
-	feet, leafTop, ok = q.ground(at)
+// ground; without it they start at at's own Y. throughLeaves is passed to ground. It also
+// gives the column's leaf top.
+func (q *respawnSearch) settle(at cube.Pos, down, throughLeaves bool) (feet cube.Pos, leafTop int, ok bool) {
+	feet, leafTop, ok = q.ground(at, throughLeaves)
 	if !ok {
 		return cube.Pos{}, leafTop, false
 	}
@@ -271,8 +278,8 @@ func (q *respawnSearch) settle(at cube.Pos, down bool) (feet cube.Pos, leafTop i
 	return feet, leafTop, ok
 }
 
-// fallback is where BDS respawns a player once the grid search is skipped or found nothing:
-// a safe place in the world spawn's own column, else the first safe place of the climbing
+// fallback is where BDS respawns a player once the grid search is skipped or found nothing,
+// and around a bed with no room to get up beside it: a safe place in the base's own column, else the first safe place of the climbing
 // search within 16 blocks, else the world spawn as it is. Leaves under the feet reject a place
 // here and water does not. False only when the spawn's column is not loaded here.
 func (q *respawnSearch) fallback() (cube.Pos, bool) {
@@ -280,7 +287,7 @@ func (q *respawnSearch) fallback() (cube.Pos, bool) {
 	if !ok {
 		return cube.Pos{}, false
 	}
-	if feet, ok := q.safe(base); ok {
+	if feet, ok := q.safe(base, q.raise); ok {
 		return feet, true
 	}
 	grid := newSpawnGrid(fallbackRadius)
@@ -293,16 +300,16 @@ func (q *respawnSearch) fallback() (cube.Pos, bool) {
 		if !ok {
 			continue
 		}
-		if feet, ok := q.safe(at); ok {
+		if feet, ok := q.safe(at, q.raiseCells); ok {
 			return feet, true
 		}
 	}
 }
 
-// safe settles the player at at, moved down onto the ground only when raise is set, and
+// safe settles the player at at, moved down onto the ground only when down is set, and
 // reports whether it stands there clear of leaves.
-func (q *respawnSearch) safe(at cube.Pos) (cube.Pos, bool) {
-	feet, leafTop, ok := q.settle(at, q.raise)
+func (q *respawnSearch) safe(at cube.Pos, down bool) (cube.Pos, bool) {
+	feet, leafTop, ok := q.settle(at, down, false)
 	if !ok || q.onLeaves(feet, leafTop) {
 		return cube.Pos{}, false
 	}
@@ -371,10 +378,12 @@ func (q *respawnSearch) surface(x, z int) (int, bool) {
 	return rng.Min(), true
 }
 
-// ground walks the column down from top: through leaves, remembering the top of the first,
-// to the first block with a collision box. A column that reaches something unsafe or the
-// bottom stands on its leaves, if it had any.
-func (q *respawnSearch) ground(top cube.Pos) (feet cube.Pos, leafTop int, ok bool) {
+// ground walks the column down from top: through leaves when throughLeaves is set,
+// remembering the top of the first, to the first block with a collision box. A column that
+// reaches something unsafe or the bottom stands on its leaves, if it had any. As BDS, only the
+// grid search walks through leaves; the fallback search stops on them as on any block (their
+// top still counts as the leaf top), and the leaf test then rejects the place.
+func (q *respawnSearch) ground(top cube.Pos, throughLeaves bool) (feet cube.Pos, leafTop int, ok bool) {
 	leafTop = noLeaf
 	minY := q.r.Dimension().Range().Min()
 	for at := top; at[1] >= minY; at[1]-- {
@@ -387,7 +396,10 @@ func (q *respawnSearch) ground(top cube.Pos) (feet cube.Pos, leafTop int, ok boo
 			if leafTop == noLeaf {
 				leafTop = at[1] + 1
 			}
-			continue
+			if throughLeaves {
+				continue
+			}
+			return cube.Pos{at[0], at[1] + 1, at[2]}, leafTop, true
 		}
 		if len(props.Collision) > 0 {
 			return cube.Pos{at[0], at[1] + 1, at[2]}, leafTop, true

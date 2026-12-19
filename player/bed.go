@@ -817,7 +817,9 @@ func (p *Player) saveSpawn(data map[string]any) {
 }
 
 // bedRespawn is where a dead player comes back at its bed: a place to get up beside it. False
-// if it has no bed or the bed is gone, which forgets it.
+// if it has no bed or the bed is gone, which forgets it. A bed with no room to get up beside
+// it is kept, as BDS keeps it: the player comes back around the place above the bed instead
+// (see blockedBedRespawn).
 func (p *Player) bedRespawn(r *world.Region) (mgl32.Vec3, bool) {
 	if !p.spawn.set || p.spawn.dim != spawnOverworld || r == nil {
 		return mgl32.Vec3{}, false
@@ -832,9 +834,24 @@ func (p *Player) bedRespawn(r *world.Region) (mgl32.Vec3, bool) {
 	}
 	at, found := p.s.standUpSpot(r, p.spawn.pos, nil)
 	if !found {
-		// BDS forgets a bed with no room to get up beside it, as one that is gone.
-		p.forgetSpawn(msgBedNotValid)
-		return mgl32.Vec3{}, false
+		return p.blockedBedRespawn(r), true
 	}
 	return mgl32.Vec3{float32(at[0]) + 0.5, float32(at[1]) + playerEyeHeight, float32(at[2]) + 0.5}, true
+}
+
+// blockedBedRespawn is where BDS respawns a player whose bed has no room to get up beside it:
+// the block above the bed becomes the saved spawn position, its own column is tried first,
+// then the climbing search within 16 blocks of it, then that block as it is. The climbing
+// search keeps the height of the place it found (one block above the bed in open air) and
+// does not move the player down onto the ground under it, so over a block far below the
+// player falls. Eye position.
+func (p *Player) blockedBedRespawn(r *world.Region) mgl32.Vec3 {
+	base := p.spawn.pos.Add(cube.Pos{0, 1, 0})
+	p.spawn.stand = base
+	q := respawnSearch{s: p.s, r: r, spawn: base,
+		raise: p.GameMode() == GameModeSurvival && !p.Flying() && p.s.level.SpawnRadius != 0}
+	if pos, ok := q.fallback(); ok {
+		base = pos
+	}
+	return mgl32.Vec3{float32(base[0]) + 0.5, float32(base[1]) + eyeHeight, float32(base[2]) + 0.5}
 }
