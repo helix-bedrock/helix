@@ -45,8 +45,13 @@ type EndCrystal struct {
 	// exploding is set once it was hurt; attacker is who hurt it, if a player did.
 	exploding bool
 	attacker  *Player
-	gone      bool
-	saved     map[string]any
+	// gone is set once it exploded or was removed.
+	gone bool
+	// saved is the data it saves with: its base, its beam target.
+	saved map[string]any
+	// invulnerable is set on the pillar crystals the dragon's respawn builds, until the
+	// dragon is back: no damage sets them off.
+	invulnerable bool
 }
 
 // Entity returns the crystal's entity.
@@ -102,6 +107,9 @@ func (c *EndCrystal) spawnPackets(e *world.Entity) []packet.Packet {
 		protocol.EntityDataKeyHeight: float32(crystalSize),
 		protocol.EntityDataKeyScale:  float32(1),
 	}
+	if at, ok := c.beam(); ok {
+		meta[protocol.EntityDataKeyBlockTarget] = at
+	}
 	return []packet.Packet{&packet.AddActor{
 		EntityUniqueID: e.UniqueID(), EntityRuntimeID: e.RuntimeID(), EntityType: entityname.EnderCrystal,
 		Position: e.Position(), EntityMetadata: meta,
@@ -151,11 +159,14 @@ func (c *EndCrystal) explode(r *world.Region, e *world.Entity) {
 	x.BreaksBlocks = c.s.level.MobGriefing
 	c.s.Explode(r, x)
 	e.Remove()
+	if c.s.onEndCrystalGone != nil && r.Dimension() == c.s.end {
+		c.s.onEndCrystalGone(e.UniqueID())
+	}
 }
 
 // Hurt is BDS's hurt: any damage above nothing sets it off. attacker may be nil.
 func (c *EndCrystal) Hurt(damage float32, attacker *Player) {
-	if c.gone || c.exploding || damage <= 0 {
+	if c.gone || c.exploding || c.invulnerable || damage <= 0 {
 		return
 	}
 	c.exploding, c.attacker = true, attacker
@@ -272,6 +283,11 @@ func (p *Player) placeEndCrystal(r *world.Region, clicked cube.Pos) bool {
 	}
 	p.spawned(c.entity)
 	p.s.postGameEvent(r, gameEventEntityPlace, feet, p, 0, false)
+	if r.Dimension() == p.s.end && p.s.onEndCrystalPlaced != nil {
+		// Every crystal placed in the End may be the last of the four that bring the
+		// dragon back, matching BDS.
+		p.s.onEndCrystalPlaced()
+	}
 	p.useUpHeld()
 	p.flush()
 	return true

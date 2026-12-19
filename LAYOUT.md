@@ -450,7 +450,14 @@ Folders:
   96 blocks of the origin loaded (`dragonArea`), so it flies while the players stand on the
   platform. `player/mobboss.go` is the boss bar of the wither and the dragon (purple, 125 blocks,
   empty while it dies); /kill ends the fight at once and removes the dragon with no death animation
-  or experience, as BDS.
+  or experience, as BDS. The dying dragon rises 0.1 a tick for 200 ticks and drops its experience in
+  ten bursts on the way up plus a last fifth (`player/mobboss.go` dragonDeathTick).
+  `endrespawn.go` respawns it as BDS: after a kill, a crystal placed in the End checks for one on
+  each side of the exit portal's bedrock ring; with four, the portal closes (`IsRespawning`), the
+  beams point up, every pillar is cleared, blown up and built again (worldgen `End.Spike`) with an
+  invulnerable crystal, then a new dragon appears and the four crystals blow up; breaking one of
+  them stops it and reopens the portal. It runs on the global tick (`globalTick`), each step on the
+  region of the chunk it touches; crystal calls are `player/endcrystalfight.go`.
 - `properties.go`: `Config.LoadProperties`, the server settings file in
   BDS's server.properties format (`level-type`, `level-type-options` are
   Helix's own keys; `mob-spawning`, `Config.MobSpawning`, off by default, keeps mobs from spawning on their own whatever the world's domobspawning says; `server-port` sets the RakNet port and the NetherNet signaling port together, so several servers can share a machine); cmd/helix reads it (`-config`), flags given on the

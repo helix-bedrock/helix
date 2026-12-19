@@ -286,6 +286,10 @@ type Server struct {
 	// dragonArea keeps the chunks the fight's dragon flies over loaded while it lives
 	// (dragonAreaRadius); nil while there is no live dragon. Guarded by dragonFightMu.
 	dragonArea *world.Ticket
+	// respawnMu guards respawn; taken before dragonFightMu when both are held.
+	respawnMu sync.Mutex
+	// respawn is the dragon's respawn in progress, if any (endrespawn.go).
+	respawn dragonRespawn
 
 	// setup is the frozen-at-Run player setup; players runs them once the
 	// world is open.
@@ -471,31 +475,33 @@ func (f structureFolder) Open(name string) (fs.File, error) {
 // systems.
 func (s *Server) newHost() (*player.Host, error) {
 	host, err := player.NewHost(player.HostConfig{
-		Log:           s.log.With("part", "players"),
-		Registry:      s.reg,
-		Overworld:     s.overworld,
-		Nether:        s.nether,
-		End:           s.end,
-		Portals:       s.portals,
-		OnEnterEnd:    s.enterEnd,
-		OnDragonDeath: s.dragonDied,
-		DragonXP:      s.dragonXP,
-		EndLand:       s.endLand(),
-		Store:         s.playerStore,
-		WorldStore:    s.worldStore,
-		Level:         s.level,
-		ViewDistance:  s.conf.ViewDistance,
-		MaxPlayers:    s.conf.MaxPlayers,
-		Redstone:      s.redstone,
-		Farm:          s.farm,
-		Fire:          s.fire,
-		Liquids:       s.liquids,
-		OnPanic:       s.panicked,
-		OnTick:        s.plugins.scheduler.Tick,
-		Items:         s.itemContents(),
-		TracePackets:  s.conf.TracePackets,
-		Operators:     s.operators,
-		Scoreboard:    s.board,
+		Log:                s.log.With("part", "players"),
+		Registry:           s.reg,
+		Overworld:          s.overworld,
+		Nether:             s.nether,
+		End:                s.end,
+		Portals:            s.portals,
+		OnEnterEnd:         s.enterEnd,
+		OnDragonDeath:      s.dragonDied,
+		DragonXP:           s.dragonXP,
+		OnEndCrystalPlaced: s.endCrystalPlaced,
+		OnEndCrystalGone:   s.endCrystalGone,
+		EndLand:            s.endLand(),
+		Store:              s.playerStore,
+		WorldStore:         s.worldStore,
+		Level:              s.level,
+		ViewDistance:       s.conf.ViewDistance,
+		MaxPlayers:         s.conf.MaxPlayers,
+		Redstone:           s.redstone,
+		Farm:               s.farm,
+		Fire:               s.fire,
+		Liquids:            s.liquids,
+		OnPanic:            s.panicked,
+		OnTick:             s.globalTick,
+		Items:              s.itemContents(),
+		TracePackets:       s.conf.TracePackets,
+		Operators:          s.operators,
+		Scoreboard:         s.board,
 	}, s.setup)
 	if err != nil {
 		return nil, err

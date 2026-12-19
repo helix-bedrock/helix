@@ -118,6 +118,12 @@ type HostConfig struct {
 	// fight: more for the first dragon than for later ones. Nil drops no experience while
 	// the dragon dies, only what OnDragonDeath returns at the end.
 	DragonXP func() int32
+	// OnEndCrystalPlaced runs when a player places an end crystal in the End, on its region:
+	// the dragon fight checks the exit portal for the four crystals that respawn the dragon.
+	OnEndCrystalPlaced func()
+	// OnEndCrystalGone runs when an end crystal in the End explodes, with its unique ID, on
+	// its region: breaking one of the four respawn crystals stops the respawn.
+	OnEndCrystalGone func(id int64)
 	// EndLand reports whether the End's generator puts land in chunk (chunkX, chunkZ),
 	// loaded or not: end gateways read it to find where a new gateway goes. Nil sees
 	// land nowhere, so new gateways go as far out as they can and on islands they build.
@@ -188,6 +194,9 @@ type Host struct {
 	onDragonDeath func() int32
 	// dragonXP is Config.DragonXP.
 	dragonXP func() int32
+	// onEndCrystalPlaced is Config.OnEndCrystalPlaced; onEndCrystalGone Config.OnEndCrystalGone.
+	onEndCrystalPlaced func()
+	onEndCrystalGone   func(id int64)
 	// endLand is HostConfig.EndLand.
 	endLand     func(chunkX, chunkZ int32) bool
 	playerStore mcdb.PlayerStore
@@ -322,38 +331,40 @@ func NewHost(conf HostConfig, setup *Setup) (*Host, error) {
 		onPanic: conf.OnPanic,
 		onTick:  conf.OnTick,
 
-		onPlayerPanic: conf.OnPlayerPanic,
-		reg:           conf.Registry,
-		overworld:     conf.Overworld,
-		nether:        conf.Nether,
-		end:           conf.End,
-		portals:       conf.Portals,
-		onEnterEnd:    conf.OnEnterEnd,
-		onDragonDeath: conf.OnDragonDeath,
-		dragonXP:      conf.DragonXP,
-		endLand:       conf.EndLand,
-		playerStore:   conf.Store,
-		level:         conf.Level,
-		viewDistance:  conf.ViewDistance,
-		maxPlayers:    conf.MaxPlayers,
-		redstone:      conf.Redstone,
-		farm:          conf.Farm,
-		fire:          conf.Fire,
-		liquids:       conf.Liquids,
-		handlers:      setup.freeze(),
-		commands:      setup.h.commands,
-		game:          g,
-		connections:   t.connections,
-		attach:        t.attach,
-		sculk:         newSculkBlocks(conf.Registry.Blocks),
-		chests:        t.chests,
-		coppers:       copper.NewTable(conf.Registry.Blocks),
-		furnaces:      t.furnaces,
-		discs:         t.discs,
-		drops:         t.drops,
-		entityLoot:    t.entityLoot,
-		foods:         foodTable(conf.Registry.Items),
-		operators:     conf.Operators,
+		onPlayerPanic:      conf.OnPlayerPanic,
+		reg:                conf.Registry,
+		overworld:          conf.Overworld,
+		nether:             conf.Nether,
+		end:                conf.End,
+		portals:            conf.Portals,
+		onEnterEnd:         conf.OnEnterEnd,
+		onDragonDeath:      conf.OnDragonDeath,
+		dragonXP:           conf.DragonXP,
+		onEndCrystalPlaced: conf.OnEndCrystalPlaced,
+		onEndCrystalGone:   conf.OnEndCrystalGone,
+		endLand:            conf.EndLand,
+		playerStore:        conf.Store,
+		level:              conf.Level,
+		viewDistance:       conf.ViewDistance,
+		maxPlayers:         conf.MaxPlayers,
+		redstone:           conf.Redstone,
+		farm:               conf.Farm,
+		fire:               conf.Fire,
+		liquids:            conf.Liquids,
+		handlers:           setup.freeze(),
+		commands:           setup.h.commands,
+		game:               g,
+		connections:        t.connections,
+		attach:             t.attach,
+		sculk:              newSculkBlocks(conf.Registry.Blocks),
+		chests:             t.chests,
+		coppers:            copper.NewTable(conf.Registry.Blocks),
+		furnaces:           t.furnaces,
+		discs:              t.discs,
+		drops:              t.drops,
+		entityLoot:         t.entityLoot,
+		foods:              foodTable(conf.Registry.Items),
+		operators:          conf.Operators,
 	}
 	h.mobFoods = mobFoodTable(h.foods)
 	if h.mapPalette, err = loadMapPalette(conf.Registry); err != nil {

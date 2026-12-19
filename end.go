@@ -96,6 +96,10 @@ func (s *Server) enterEnd() {
 	defer s.dragonFightMu.Unlock()
 	fight, data := s.dragonFight()
 	defer s.spawnDragon(fight, data)
+	if fightFlag(fight, endKeyRespawning) {
+		// A respawn the server stopped during starts again if its crystals are still there.
+		defer s.endCrystalPlaced()
+	}
 	if _, built := fight[endKeyExitPortal]; built {
 		return
 	}
