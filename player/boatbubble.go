@@ -190,12 +190,17 @@ func (b *Boat) sendGroups(e *world.Entity) {
 	e.Send(actorData(e.RuntimeID(), meta))
 }
 
-// flagsTwo is the boat's second actor flag word: out_of_control while a column group is on.
+// boatCollidable is the collidable actor flag (is_collidable) in the second flag word.
+const boatCollidable = int64(1 << (protocol.EntityDataFlagCollidable - 64))
+
+// flagsTwo is the boat's second actor flag word: collidable (is_collidable) always, so a
+// player's client stands on it, and out_of_control while a column group is on.
 func (b *Boat) flagsTwo() int64 {
+	f := boatCollidable
 	if b.groups.outOfControl() {
-		return 1 << (protocol.EntityDataFlagOutOfControl - 64)
+		f |= 1 << (protocol.EntityDataFlagOutOfControl - 64)
 	}
-	return 0
+	return f
 }
 
 // buoyancyData is the boat's buoyant component as actor data 121, false when it has none

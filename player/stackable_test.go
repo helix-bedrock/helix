@@ -48,3 +48,23 @@ func TestCartLandsOnBoat(t *testing.T) {
 		}
 	})
 }
+
+// TestMobLandsOnBoat drops a cow on a boat on dry ground: a boat carries is_collidable, so
+// it is solid to mobs as a block is and the cow stands on its top (issue #17).
+func TestMobLandsOnBoat(t *testing.T) {
+	p, d, y := cartWorld(t, "minecraft:stone", nil)
+	p.s.setUpMobs()
+	floor := float32(y) + 1
+	boat := loadSavedBoat(t, p, d, mgl32.Vec3{10.5, floor, 5.5}, map[string]any{boatKeyDefinitions: floatingBoatDefinitions})
+	cow, ok := p.s.SpawnMob(d, entityname.Cow, mgl32.Vec3{10.5, floor + 3, 5.5}, 0)
+	if !ok {
+		t.Fatal("could not spawn cow")
+	}
+	top := boat.entity.Position()[1] - boatHeightOffset + boatHeight
+	waitRegion(t, d, func(*world.Region) bool { return cow.m.OnGround() && cow.m.Pos().Y < top+0.5 })
+	onRegion(d, func(*world.Region) {
+		if feet := cow.m.Pos().Y; feet < top-0.01 || feet > top+0.01 {
+			t.Errorf("cow feet at %v, want the boat's top %v", feet, top)
+		}
+	})
+}

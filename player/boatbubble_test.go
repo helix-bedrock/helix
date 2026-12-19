@@ -11,14 +11,14 @@ import (
 // rideable, and leaving the column brings floating and riding back.
 func TestBoatColumnGroups(t *testing.T) {
 	b := (&Host{}).newBoat(0, false)
-	if data, ok := b.buoyancyData(); !ok || data != boatBuoyancyData || b.flagsTwo() != 0 {
+	if data, ok := b.buoyancyData(); !ok || data != boatBuoyancyData || b.flagsTwo() != boatCollidable {
 		t.Fatalf("a new boat: buoyancy %q %v, flags %d", data, ok, b.flagsTwo())
 	}
 	b.columnEvent(true, true)
 	if data, ok := b.buoyancyData(); !ok || data != boatColumnBuoyancyData {
 		t.Fatalf("over a down column: buoyancy %q %v", data, ok)
 	}
-	if b.flagsTwo() != 1<<(protocol.EntityDataFlagOutOfControl-64) {
+	if b.flagsTwo() != boatCollidable|1<<(protocol.EntityDataFlagOutOfControl-64) {
 		t.Fatalf("over a down column: flags %b", b.flagsTwo())
 	}
 	for i := 1; i < boatSinkTicks; i++ {
@@ -30,7 +30,7 @@ func TestBoatColumnGroups(t *testing.T) {
 		t.Fatal("did not sink after 3 s")
 	}
 	b.sink()
-	if _, ok := b.buoyancyData(); ok || b.flagsTwo() != 0 || !b.groups.noRide {
+	if _, ok := b.buoyancyData(); ok || b.flagsTwo() != boatCollidable || !b.groups.noRide {
 		t.Fatalf("sunk: buoyancy %v, flags %d, no ride %v", ok, b.flagsTwo(), b.groups.noRide)
 	}
 	b.columnEvent(false, true)

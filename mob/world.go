@@ -7,6 +7,7 @@ import (
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/path"
 	"github.com/helix-bedrock/entity/physics"
+	"github.com/helix-bedrock/entity/state"
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/server/registry"
@@ -28,6 +29,9 @@ type Env interface {
 	Actor(r *world.Region, id behavior.ID) behavior.Actor
 	// Entities appends the entities whose boxes touch b, self left out.
 	Entities(r *world.Region, dst []behavior.Actor, self behavior.ID, b behavior.Box) []behavior.Actor
+	// Collidables appends the entities that are not mobs and carry is_collidable (the
+	// boats and chest boats) whose boxes touch b, self left out.
+	Collidables(r *world.Region, dst []behavior.Actor, self behavior.ID, b behavior.Box) []behavior.Actor
 	// Players appends every player in r's dimension.
 	Players(r *world.Region, dst []behavior.Actor) []behavior.Actor
 	// DimensionID is the dimension's BDS number.
@@ -305,21 +309,33 @@ func (w physWorld) CollisionBoxes(dst []path.Box, b path.Box) []path.Box {
 	return w.shulkerBoxes(dst, b)
 }
 
-// shulkerBoxes adds the boxes of the shulkers touching b: a shulker is solid to mobs as a
-// block is.
+// shulkerBoxes adds the boxes of the entities with is_collidable touching b: shulkers, an
+// immobile happy ghast, boats and chest boats. Matches BDS: such an entity is solid to mobs
+// as a block is, so a mob walks into a boat's side and stands on its top. The vehicle the
+// mob rides is left out.
 func (w physWorld) shulkerBoxes(dst []path.Box, b path.Box) []path.Box {
 	if w.r == nil || w.env == nil || w.m == nil {
 		return dst
 	}
 	near := w.env.Entities(w.r, w.m.shulkerNear[:0], w.m.id, b)
 	for _, e := range near {
-		if e.Type() == entityname.Shulker {
+		if e.Type() == entityname.Shulker || e.Flag(state.FlagCollidable) {
 			if bx := e.Box(); overlap(bx, b) {
 				dst = append(dst, bx)
 			}
 		}
 	}
 	clear(near) // keep no removed entity alive
+	near = w.env.Collidables(w.r, near[:0], w.m.id, b)
+	for _, e := range near {
+		if e.ID() == w.m.ride.vehicle {
+			continue
+		}
+		if bx := e.Box(); overlap(bx, b) {
+			dst = append(dst, bx)
+		}
+	}
+	clear(near)
 	w.m.shulkerNear = near[:0]
 	return dst
 }

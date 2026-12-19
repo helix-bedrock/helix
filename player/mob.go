@@ -1014,6 +1014,29 @@ func (s *Host) Entities(r *world.Region, dst []behavior.Actor, self behavior.ID,
 	return dst
 }
 
+// Collidables appends the boats and chest boats whose boxes touch b: they carry
+// is_collidable but are not mobs, so Entities leaves them out.
+func (s *Host) Collidables(r *world.Region, dst []behavior.Actor, self behavior.ID, b behavior.Box) []behavior.Actor {
+	sc := s.scratch()
+	defer sc.done()
+	sc.list = r.AppendEntitiesIn(sc.list, b.Min.X-boatWidth, b.Min.Z-boatWidth, b.Max.X+boatWidth, b.Max.Z+boatWidth)
+	for _, e := range sc.list {
+		o, ok := e.Owner().(*Boat)
+		if !ok || o.gone {
+			continue
+		}
+		a := boatActor{o}
+		if a.ID() == self {
+			continue
+		}
+		bx := a.Box()
+		if bx.Min.X < b.Max.X && bx.Max.X > b.Min.X && bx.Min.Y < b.Max.Y && bx.Max.Y > b.Min.Y && bx.Min.Z < b.Max.Z && bx.Max.Z > b.Min.Z {
+			dst = append(dst, a)
+		}
+	}
+	return dst
+}
+
 // Players appends the players in r. Players in other regions of the dimension are too far
 // for any goal to reach.
 func (s *Host) Players(r *world.Region, dst []behavior.Actor) []behavior.Actor {
