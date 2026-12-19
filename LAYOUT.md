@@ -93,7 +93,9 @@ Folders:
   each entity's movement is built once per tick for everyone who sees it.
   Other entities live in loaded chunks only, and think and take input only
   while their chunk ticks, as BDS ticks actors (`EntityConfig.TickAnywhere`
-  lifts that): `Apply` refuses a move into
+  lifts that for BDS's global actors: the ender dragon, lightning bolts,
+  firework rockets, projectiles a player shot or threw, and any mob or
+  projectile saved with IsGlobal set, which Helix saves and loads): `Apply` refuses a move into
   an unloaded chunk, an entity that moved into another region's section
   is handed to it at the end of the tick, and one whose chunk unloads is
   unloaded with it (`EntityConfig.Unloaded`).

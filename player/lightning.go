@@ -59,6 +59,8 @@ func (s *Host) Strike(r *world.Region, pos mgl32.Vec3) *LightningBolt {
 	b.entity = r.Dimension().AddEntity(world.EntityConfig{
 		UniqueID: s.newUniqueID(), RuntimeID: s.runtimeIDs.Add(1), Pos: pos,
 		Owner: b, Spawn: b.spawnPackets, Move: b.movePacket, Input: b.tick,
+		// A global actor, as in BDS: it lives out its flashes wherever it strikes.
+		TickAnywhere: true,
 	})
 	return b
 }

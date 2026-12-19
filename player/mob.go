@@ -91,6 +91,9 @@ type Mob struct {
 	// shownOnce is set once the mob has been shown: a shulker shown again faces straight,
 	// as BDS shows it after a player comes back or the world loads.
 	shownOnce bool
+	// global is set for a mob loaded with BDS's IsGlobal flag: it ticks wherever it is, as
+	// the ender dragon always does (isGlobal).
+	global bool
 
 	s      *Host
 	entity *world.Entity
@@ -262,11 +265,22 @@ func (o *Mob) config(pos mgl32.Vec3, rot world.Rotation) world.EntityConfig {
 	return world.EntityConfig{
 		UniqueID: int64(o.m.ID()), RuntimeID: o.m.RuntimeID(), Pos: pos, Rot: rot,
 		Owner: o, Actor: true, Spawn: o.spawnPackets, Move: o.movePacket, Physics: o.physics, Publish: o.publish, Serial: o.goals, Think: o.think, Input: o.apply, Save: o.saveEntity,
-		// The ender dragon is a global actor, as in BDS: it ticks every tick wherever it is,
-		// not only in a player's simulation zone, so it flies while the players stand on the
-		// End's platform, further out than they simulate.
-		TickAnywhere: o.m.Type() == entityname.EnderDragon,
+		TickAnywhere: o.isGlobal(),
 	}
+}
+
+// isGlobal reports whether the mob is a global actor, as in BDS: it ticks every tick
+// wherever it is, not only in a player's simulation zone. The ender dragon always is, so it
+// flies while the players stand on the End's platform, further out than they simulate; any
+// other mob is when it was loaded with the IsGlobal flag set.
+func (o *Mob) isGlobal() bool {
+	return o.global || o.m.Type() == entityname.EnderDragon
+}
+
+// savedGlobal reports whether an actor's saved data has BDS's IsGlobal flag set.
+func savedGlobal(data map[string]any) bool {
+	v, _ := data[actorKeyIsGlobal].(uint8)
+	return v != 0
 }
 
 func vec(p mgl32.Vec3) behavior.Vec3 { return behavior.Vec3{X: p[0], Y: p[1], Z: p[2]} }

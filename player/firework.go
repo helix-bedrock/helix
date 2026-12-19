@@ -190,6 +190,8 @@ func (s *Host) LaunchFirework(d *world.Dimension, pos, dir mgl32.Vec3, item Item
 		UniqueID: s.newUniqueID(), RuntimeID: s.runtimeIDs.Add(1),
 		Pos: pos, Rot: flightRotation(f.vel),
 		Owner: f, Spawn: f.spawnPackets, Move: f.movePacket, Think: f.think, Input: f.tick,
+		// A global actor, as in BDS: it flies and explodes wherever it is.
+		TickAnywhere: true,
 	})
 	d.Add(f.entity)
 	return f

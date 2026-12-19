@@ -580,6 +580,10 @@ type Projectile struct {
 	// shooter is the mob that shot it (a skeleton's arrow), nil for none. Like an owner,
 	// it is passed through for the first ticks of flight. It is not an attacker yet.
 	shooter *Mob
+	// global is set for a global actor, as in BDS: one a player shot or threw, or one loaded
+	// with the IsGlobal flag. It ticks every tick wherever it is, not only in a player's
+	// simulation zone.
+	global bool
 
 	// age is how many ticks it has flown; stuckTicks how long it has been stuck.
 	age, stuckTicks int32
@@ -688,7 +692,7 @@ func (s *Host) SpawnProjectile(d *world.Dimension, spec ProjectileSpec, pos, dir
 // reaches its first AddActor (a thrown potion's type, its shooter).
 func (s *Host) newProjectile(spec ProjectileSpec, pos, dir mgl32.Vec3, speed float32, owner *Player) *Projectile {
 	uncertainty := max(spec.UncertaintyBase-spec.UncertaintyPerDifficulty*float32(s.Difficulty()), 0)
-	t := &Projectile{s: s, spec: spec, owner: owner, vel: aim(dir, speed, uncertainty), waiting: true, start: pos}
+	t := &Projectile{s: s, spec: spec, owner: owner, global: owner != nil, vel: aim(dir, speed, uncertainty), waiting: true, start: pos}
 	t.rot = flightRotation(t.vel)
 	return t
 }
@@ -706,6 +710,7 @@ func (t *Projectile) config(uniqueID int64, runtimeID uint64, pos mgl32.Vec3, ro
 	return world.EntityConfig{
 		UniqueID: uniqueID, RuntimeID: runtimeID, Pos: pos, Rot: rot,
 		Owner: t, Spawn: t.spawnPackets, Move: t.movePacket, Think: t.think, Input: t.tick, Save: t.saveEntity,
+		TickAnywhere: t.global,
 	}
 }
 
@@ -1895,6 +1900,7 @@ func (t *Projectile) saveEntity(e *world.Entity) (chunk.Entity, bool) {
 	data[nbtkey.Pos] = []float32{pos[0], pos[1], pos[2]}
 	data[nbtkey.Motion] = []float32{t.vel[0], t.vel[1], t.vel[2]}
 	data[nbtkey.Rotation] = []float32{t.rot.Yaw, t.rot.Pitch}
+	data[actorKeyIsGlobal] = boolByte(t.global)
 	delete(data, projectileKeyInGround)
 	delete(data, projectileKeyPickup)
 	delete(data, projectileKeyStuckAt)
@@ -1978,7 +1984,7 @@ func (s *Host) loadProjectile(r *world.Region, at mcdb.ChunkPos, saved chunk.Ent
 	if !ok {
 		return false
 	}
-	t := &Projectile{s: s, spec: spec, saved: saved.Data}
+	t := &Projectile{s: s, spec: spec, saved: saved.Data, global: savedGlobal(saved.Data)}
 	if v, isList := floats(saved.Data[nbtkey.Motion]); isList && len(v) == 3 {
 		t.vel = mgl32.Vec3{v[0], v[1], v[2]}
 	}

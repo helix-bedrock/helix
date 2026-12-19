@@ -48,6 +48,10 @@ const (
 	mobKeySurface           = "Surface"
 	mobKeyNaturalSpawn      = "NaturalSpawn"
 	mobKeyDead              = "Dead"
+	// actorKeyIsGlobal is BDS's global flag (TAG_Byte, 0 or 1): a global actor ticks every
+	// tick wherever it is, not only in a simulation zone. Any actor saved with it set loads
+	// as global.
+	actorKeyIsGlobal = "IsGlobal"
 	// mobKeyOwner is the owner's unique ID, -1 for none (BDS's invalid ID, as NoID).
 	mobKeyOwner = "OwnerNew"
 )
@@ -138,6 +142,7 @@ func (o *Mob) saveActor(e *world.Entity, data map[string]any) {
 	}
 	data[mobKeyCustomNameVisible] = boolByte(o.m.Flags().Has(mob.FlagAlwaysShowName))
 	data[nbtkey.OnGround] = boolByte(o.m.Body().OnGround)
+	data[actorKeyIsGlobal] = boolByte(o.isGlobal())
 	if _, ok := data[nbtkey.FallDistance]; !ok {
 		data[nbtkey.FallDistance] = float32(0)
 	}
@@ -371,6 +376,7 @@ func (s *Host) restoreMob(saved chunk.Entity, typ string) (*Mob, mgl32.Vec3, wor
 	if p, _ := saved.Data[nbtkey.Persistent].(uint8); p != 0 {
 		o.m.SetPersistent()
 	}
+	o.global = savedGlobal(saved.Data)
 	if name, _ := saved.Data[nbtkey.CustomName].(string); name != "" {
 		o.m.SetNameTag(name)
 	}
