@@ -60,12 +60,11 @@ const (
 	trialOmenTicks = 18000
 	// trialItemSpawnerInterval is the ticks between an ominous run's item drops.
 	trialItemSpawnerInterval = 160
-	// trialAmbientChance is the chance per tick, of 100, of the ambient sound in states 1 and 2.
-	trialAmbientChance = 2
 	// trialSightRange is how far a spawn spot may be seen from the spawner.
 	trialSightRange = 200
-	// trialEjectHeight is how far above the block's corner rewards are thrown from.
-	trialEjectHeight = 0.875
+	// trialEjectHeight is how far above the block's corner rewards are thrown from, and where
+	// the eject sound plays (BDS 1.26.70 packet capture: both at y + 1).
+	trialEjectHeight = 1
 	// trialEjectSpeedMin and trialEjectSpeedSpread give a reward's push towards +x and +z,
 	// one random value for both: (min + random * spread) * 0.5.
 	trialEjectSpeedMin    = 0.1
@@ -96,6 +95,10 @@ const (
 	trialKeyCooldownEnd   = "cooldown_end_at"
 	trialKeySelectedLoot  = "selected_loot_table"
 	trialKeySpawnData     = "spawn_data"
+	// trialNetTypeID and trialNetWeight are the client's spawn_data fields: the mob's type
+	// and its weight.
+	trialNetTypeID        = "TypeId"
+	trialNetWeight        = "Weight"
 	trialKeyNormalConfig  = "normal_config"
 	trialKeyOminousConfig = "ominous_config"
 	// trialKeyUUID is the actor ID in each entry of the player and mob lists.
@@ -230,8 +233,18 @@ func (t *TrialSpawner) SaveData(pos cube.Pos) map[string]any {
 	return data
 }
 
-// NetworkData is the same: the client draws the spinning mob from spawn_data.
-func (t *TrialSpawner) NetworkData(pos cube.Pos) map[string]any { return t.SaveData(pos) }
+// NetworkData is what clients get, as BDS 1.26.70 sends it (packet capture): only the
+// current mob, as {spawn_data: {TypeId, Weight}}, from which the client draws the spinning
+// mob; an empty compound while there is none.
+func (t *TrialSpawner) NetworkData(cube.Pos) map[string]any {
+	if t.spawnData == nil {
+		return map[string]any{}
+	}
+	return map[string]any{trialKeySpawnData: map[string]any{
+		trialNetTypeID: t.spawnData.typ,
+		trialNetWeight: t.spawnData.weight,
+	}}
+}
 
 // trialBlock is the spawner's block state: its state and ominous flag.
 func (t *TrialSpawner) trialBlock(block uint32) (state int32, ominous bool) {
@@ -311,13 +324,6 @@ func (t *TrialSpawner) TickBlockEntity(r *world.Region, pos cube.Pos) {
 		if state == trialActive {
 			t.tickActive(r, pos, block, now, cfg, ominous)
 		}
-		if rand.IntN(100) < trialAmbientChance { //nolint:gosec // gameplay randomness
-			name := packet.SoundEventTrialSpawnerAmbient
-			if ominous {
-				name = packet.SoundEventTrialSpawnerAmbientOminous
-			}
-			playSound(r, pos, soundEvent{name: name, pos: blockCenter(pos), extra: -1}, nil)
-		}
 	case trialWaitingEject:
 		if trialPickDue(now, t.cooldownEnd, cfg.cooldown) {
 			t.selectedLoot = pickTrialTable(cfg.eject)
@@ -328,11 +334,11 @@ func (t *TrialSpawner) TickBlockEntity(r *world.Region, pos cube.Pos) {
 			return
 		}
 		if len(t.registered) == 0 {
-			playSound(r, pos, soundEvent{name: packet.SoundEventTrialSpawnerCloseShutter, pos: blockCenter(pos), extra: -1}, nil)
+			playSound(r, pos, soundEvent{name: packet.SoundEventTrialSpawnerCloseShutter, pos: blockVec(pos), extra: -1}, nil)
 			t.setBlock(r, pos, block, trialCooldown, ominous)
 			return
 		}
-		t.ejectReward(r, pos, ominous)
+		t.ejectReward(r, pos, block, ominous)
 	case trialCooldown:
 		// Turning ominous here only sets the flag, which the end of the cooldown clears.
 		if !ominous && trialScanTick(pos, now) && t.scan(r, pos, now, false, false) {
@@ -511,7 +517,7 @@ func (t *TrialSpawner) isTracked(id int64) bool {
 func (t *TrialSpawner) tickActive(r *world.Region, pos cube.Pos, block uint32, now int64, cfg *trialConfig, ominous bool) {
 	total, simultaneous := cfg.limits(len(t.registered))
 	if t.totalSpawned >= total && len(t.tracked) == 0 {
-		playSound(r, pos, soundEvent{name: packet.SoundEventTrialSpawnerOpenShutter, pos: blockCenter(pos), extra: -1}, nil)
+		playSound(r, pos, soundEvent{name: packet.SoundEventTrialSpawnerOpenShutter, pos: blockVec(pos), extra: -1}, nil)
 		t.cooldownEnd = now + int64(cfg.cooldown)
 		t.setBlock(r, pos, block, trialWaitingEject, ominous)
 		return
@@ -625,10 +631,10 @@ func pickTrialTable(l []trialTable) string {
 
 // ejectReward throws out one roll of the picked table for the last registered player, who
 // then leaves the run.
-func (t *TrialSpawner) ejectReward(r *world.Region, pos cube.Pos, ominous bool) {
+func (t *TrialSpawner) ejectReward(r *world.Region, pos cube.Pos, block uint32, ominous bool) {
 	s := t.s
+	at := blockVec(pos).Add(mgl32.Vec3{0.5, trialEjectHeight, 0.5})
 	if t.selectedLoot != "" && s.entityLoot != nil {
-		at := blockVec(pos).Add(mgl32.Vec3{0.5, trialEjectHeight, 0.5})
 		c := &loot.EntityContext{Random: lootRandom{}, Difficulty: s.Difficulty()}
 		for _, d := range s.entityLoot.Roll(t.selectedLoot, c, nil) {
 			for _, it := range s.lootStacks(d) {
@@ -636,7 +642,7 @@ func (t *TrialSpawner) ejectReward(r *world.Region, pos cube.Pos, ominous bool) 
 			}
 		}
 	}
-	playSound(r, pos, soundEvent{name: packet.SoundEventTrialSpawnerEjectItem, pos: blockCenter(pos), extra: -1}, nil)
+	playSound(r, pos, s.blockSound(packet.SoundEventTrialSpawnerEjectItem, at, block), nil)
 	levelEvent(r, pos, blockVec(pos), packet.LevelEventParticlesTrialSpawnerEjecting, int32(boolByte(ominous)))
 	t.registered = t.registered[:len(t.registered)-1]
 	r.SaveBlockEntity(pos)
