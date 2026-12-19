@@ -211,3 +211,50 @@ func TestRailsCarryPowerUpASlope(t *testing.T) {
 	})
 	w.wait(t, func(r *world.Region) bool { return w.railOn(r, cube.Pos{1, y, 0}) && w.railOn(r, cube.Pos{0, y, 0}) })
 }
+
+func TestSlopedRailFallsWhenItsHighEndGoes(t *testing.T) {
+	w := openWorld(t)
+	rail := w.state(t, "minecraft:rail", nil)
+	high := cube.Pos{5, surfaceY, 4}
+	low := cube.Pos{4, surfaceY, 4}
+	w.run(func(r *world.Region) {
+		place(r, high, w.state(t, "minecraft:stone", nil))
+		place(r, cube.Pos{6, surfaceY, 4}, w.state(t, "minecraft:stone", nil))
+		place(r, cube.Pos{5, surfaceY + 1, 4}, rail)
+		place(r, low, rail)
+	})
+	w.wait(t, func(r *world.Region) bool { return w.railDirection(r, low) == 2 })
+	// The upper rail stands on the high end too, so move it onto its own floor first.
+	w.run(func(r *world.Region) {
+		r.SetBlock(cube.Pos{5, surfaceY + 1, 4}, 0, w.reg.Blocks.Air())
+		place(r, high, w.reg.Blocks.Air())
+	})
+	w.wait(t, func(r *world.Region) bool { return w.name(r, low) == "minecraft:air" })
+}
+
+func TestRailPushedOverAGapFalls(t *testing.T) {
+	w := openWorld(t)
+	piston := w.state(t, "minecraft:piston", map[string]any{"facing_direction": int32(3)})
+	rail := cube.Pos{1, surfaceY, 7}
+	moved := cube.Pos{1, surfaceY, 6}
+	power := cube.Pos{1, surfaceY, 9}
+	w.run(func(r *world.Region) {
+		place(r, cube.Pos{1, surfaceY, 8}, piston)
+		place(r, rail, w.state(t, "minecraft:rail", nil))
+		place(r, moved.Side(cube.FaceDown), w.reg.Blocks.Air())
+	})
+	w.run(func(r *world.Region) { place(r, power, w.state(t, "minecraft:redstone_block", nil)) })
+	w.wait(t, func(r *world.Region) bool {
+		return w.name(r, rail) != "minecraft:rail" && w.name(r, moved) != "minecraft:moving_block"
+	})
+	// The rail lands over air and drops a tick later.
+	for range 5 {
+		w.run(func(*world.Region) {})
+		time.Sleep(60 * time.Millisecond)
+	}
+	var n string
+	w.run(func(r *world.Region) { n = w.name(r, moved) })
+	if n != "minecraft:air" {
+		t.Fatalf("rail pushed over a gap is %s, want it dropped", n)
+	}
+}

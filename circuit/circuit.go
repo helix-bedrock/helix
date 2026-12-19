@@ -462,6 +462,11 @@ func (t *Ticker) Placed(r *world.Region, pos cube.Pos, block uint32, layer uint8
 	// components of those rails out as it sets them, and what is on its way out is not asked
 	// for its sources.
 	if isRailKind(k) {
+		// As BDS: a rail set down checks its support first, with the shape it came with, so one
+		// a piston leaves over a gap drops a tick later.
+		if !t.railSurvives(r, pos, block) {
+			r.ScheduleTick(pos, block, 1, 0)
+		}
 		t.railPlaced(c, pos)
 	}
 	c.sys.Invalidate(p)
