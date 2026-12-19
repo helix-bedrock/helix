@@ -614,7 +614,7 @@ commits.
   BDS's 5 by 5 obsidian platform at 100, 50, 0; the first arrival builds the exit portal (podium) closed,
   as BDS's dragon fight does, and keeps where it is in the End's level key. Out of the End you go to
   your bed or the world spawn. Dying in the Nether or the End respawns you in the overworld. The
-  player's dimension is saved. **Not built:** the credits on leaving the End, the dragon and opening the
+  player's dimension is saved. End gateways (`player/endgateway.go`, from BDS 1.26.70's code): the block entity keeps Age and ExitPortal, ages in every dimension and sends itself again only when the spawning beam (age under 200) or the cooldown flips; in the End, once its cooldown is over, every player, mob, dropped item or projectile in its block (not thrown ender pearls, riders or those carrying riders) goes to the middle of the exit block, one above it, then it cools down 20 ticks with block event 1; mobs drop their lead. Not built for gateways: finding and building an exit for one that has none (0, 0, 0), the ring the dragon's death opens, and mobs or items going to an exit chunk that is not loaded. **Not built:** the credits on leaving the End, the dragon and opening the
   exit portal, fire charges lighting portals, mobs, items and other entities going through portals, the yaw turn when the portal's axis
   differs, zombified piglins from portals, and the level-setting check BDS makes before lighting.
 

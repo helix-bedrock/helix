@@ -69,7 +69,7 @@ func (s *Host) boxesAsked(r *world.Region, pos cube.Pos, b uint32, a *shapeAsker
 	case name == blockname.PowderSnow:
 		return powderSnowBoxes(pos, a)
 	case name == blockname.EndGateway:
-		return s.endGatewayBoxes(r, a)
+		return s.endGatewayBoxes(r, pos, a)
 	case name == blockname.PistonArmCollision || name == blockname.StickyPistonArmCollision:
 		return pistonArmBoxes(r, pos, blocks.States(b))
 	case name == blockname.MovingBlock:

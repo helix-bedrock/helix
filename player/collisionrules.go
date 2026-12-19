@@ -53,10 +53,14 @@ func powderSnowBoxes(pos cube.Pos, a *shapeAsker) []registry.Box {
 
 // endGatewayBoxes is BDS's end gateway: a whole block to an entity, except in the End,
 // where only an entity riding or carrying another stops on it (the rest go through it).
-// BDS also needs the gateway's block entity, which Helix does not make yet, so here every
-// gateway counts as having one.
-func (s *Host) endGatewayBoxes(r *world.Region, a *shapeAsker) []registry.Box {
+// A gateway without its block entity has no box at all, as in BDS.
+func (s *Host) endGatewayBoxes(r *world.Region, pos cube.Pos, a *shapeAsker) []registry.Box {
 	if a == nil {
+		return nil
+	}
+	if be, ok := r.BlockEntity(pos); !ok {
+		return nil
+	} else if _, gateway := be.(*EndGateway); !gateway {
 		return nil
 	}
 	if mcdb.Dimension(s.dimensionID(r.Dimension())) == mcdb.End && !a.riding && !a.carrying {
