@@ -585,7 +585,13 @@ type Projectile struct {
 	age, stuckTicks int32
 	stuck           bool
 	stuckAt         cube.Pos
-	shake           int32
+	// stuckPoint is where it was when it stuck, set while pointKnown. As BDS, it stays stuck
+	// while the block at stuckAt has a box there, even after a piston pushed it away from
+	// that block (helix-bedrock/helix#10). pointKnown is false for one loaded from disk until
+	// its first stuck tick, which takes where it is.
+	stuckPoint mgl32.Vec3
+	pointKnown bool
+	shake      int32
 	// loose is set for the one tick a stuck one flies after a piston pushed it or knocked it
 	// loose: it hits what it is in, then lies down again where a block holds it, with no
 	// landing (no shake or sound), as BDS's move puts its on ground flag back.
@@ -923,6 +929,7 @@ func (t *Projectile) fly(r *world.Region, e *world.Entity) {
 		t.loose = false
 		if at, held := t.holderAt(r, pos); held {
 			t.stuck, t.stuckAt, t.stuckTicks, t.vel = true, at, 0, mgl32.Vec3{}
+			t.stuckPoint, t.pointKnown = pos, true
 			e.Apply(world.Movement{Pos: pos, Rot: t.rot, OnGround: true, Tick: e.Tick()})
 		}
 	}
@@ -1351,6 +1358,7 @@ func (t *Projectile) remove(e *world.Entity) {
 func (t *Projectile) stickIn(e *world.Entity, hit projectileHit) {
 	t.vel = mgl32.Vec3{}
 	t.stuck, t.stuckAt, t.stuckTicks, t.shake, t.critical = true, hit.block, 0, t.spec.ShakeTicks, false
+	t.stuckPoint, t.pointKnown = hit.pos, true
 	t.loose = false
 	t.stuckMoveDue = true
 	// BDS's on ground flag is what stuck is; its moves carry it to the client.
@@ -1362,8 +1370,13 @@ func (t *Projectile) stickIn(e *world.Entity, hit projectileHit) {
 // gone after projectileLife (a trident never is), and a player touching it may pick it up.
 func (t *Projectile) tickStuck(r *world.Region, e *world.Entity) {
 	pos := e.Position()
-	if !t.heldBy(r, pos) {
-		t.stuck, t.stuckTicks = false, 0
+	if !t.pointKnown {
+		t.stuckPoint, t.pointKnown = pos, true
+	}
+	if !t.heldBy(r) {
+		// Its block no longer holds it, or a piston took it from there: it flies from
+		// rest (see loose).
+		t.loosen()
 		e.Apply(world.Movement{Pos: pos, Rot: t.rot, Tick: e.Tick()})
 		return
 	}
@@ -1400,24 +1413,17 @@ func (t *Projectile) box(e *world.Entity) (lo, hi mgl32.Vec3) {
 }
 
 // pistonPush moves it out of a piston's arm or a moved block, stopped by blocks, as BDS
-// moves any actor with minecraft:pushable_by_block. A stuck one stays stuck if a block
-// still holds it where it lands (a trident lying on the floor slides along it), else it
-// falls.
+// moves any actor with minecraft:pushable_by_block. A stuck one stays stuck to the block
+// it is in: its next stuck tick lets it fly for a tick if that block (now perhaps the
+// piston's arm or a block moving in) has no box where it stuck, as BDS. So it hangs on
+// where a block moving in already fills its block half way, which with BDS's rounding is
+// a push to the north or west (helix-bedrock/helix#10).
 func (t *Projectile) pistonPush(r *world.Region, e *world.Entity, by mgl32.Vec3) {
 	moved, ok := t.s.clipBoxMove(r, e, by)
 	if !ok {
 		return
 	}
-	pos := e.Position().Add(moved)
-	wasStuck := t.stuck
-	if wasStuck {
-		// BDS's sideways move clears the on ground flag: it flies for a tick (see loose).
-		t.loosen()
-	}
-	// Clients still see a stuck one on the ground, as in BDS: told it left the ground, a
-	// client flies it from rest and it sinks into its block until the next move. If no
-	// block holds it after its tick, the moves that follow tell them it falls.
-	e.Apply(world.Movement{Pos: pos, Rot: t.rot, OnGround: wasStuck, Tick: e.Tick()})
+	e.Apply(world.Movement{Pos: e.Position().Add(moved), Rot: t.rot, OnGround: t.stuck, Tick: e.Tick()})
 }
 
 // loosen takes a stuck one off the ground for one tick of flight from rest (see loose).
@@ -1466,6 +1472,7 @@ func (s *Host) PistonGround(r *world.Region, e *world.Entity, lo, hi mgl32.Vec3,
 			at = world.BlockAt(pos)
 		}
 		t.stuck, t.stuckAt, t.stuckTicks, t.vel, t.planned = true, at, 0, mgl32.Vec3{}, false
+		t.stuckPoint, t.pointKnown = pos, true
 	} else {
 		t.loosen()
 	}
@@ -1475,8 +1482,10 @@ func (s *Host) PistonGround(r *world.Region, e *world.Entity, lo, hi mgl32.Vec3,
 // arrowTouchReach is how far around a player's box it picks up arrows.
 var arrowTouchReach = mgl32.Vec3{1, 0.5, 1}
 
-// heldBy reports whether its block still has a collision box where it sits.
-func (t *Projectile) heldBy(r *world.Region, pos mgl32.Vec3) bool {
+// heldBy reports whether the block it is stuck in still has a collision box where it
+// stuck, as BDS: not where it is now, which a piston may have moved it from.
+func (t *Projectile) heldBy(r *world.Region) bool {
+	pos := t.stuckPoint
 	if _, ok := r.Block(t.stuckAt, 0); !ok {
 		return true
 	}
