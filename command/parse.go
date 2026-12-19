@@ -264,6 +264,10 @@ func (sc *scanner) selector() (Selector, int, *parseError) {
 		}
 		a := SelectorArg{Key: strings.TrimSpace(key), Value: strings.TrimSpace(value)}
 		if a.Key == "scores" {
+			if _, dup := sel.Arg("scores"); dup {
+				// scores may be given once, as BDS reads selectors.
+				return Selector{}, start, sc.failAt(partAt, keyDuplicateArg, a.Key)
+			}
 			if from, to := scoresSyntax(value); from >= 0 {
 				at := partAt + strings.Index(part, "=") + 1
 				return Selector{}, start, &parseError{full: sc.full, start: sc.base + at + from, end: sc.base + at + to, syntax: true}

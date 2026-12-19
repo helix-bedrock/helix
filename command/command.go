@@ -486,9 +486,12 @@ const (
 	// keyInvalidOperation is a /scoreboard players operation operator that is not one
 	// (param: the word typed).
 	keyInvalidOperation = "commands.scoreboard.players.operation.invalidOperation"
-	keyException        = "commands.generic.exception"
-	keyNum              = "commands.generic.num.invalid"
-	keyBool             = "commands.generic.boolean.invalid"
-	keyNoTarget         = "commands.generic.noTargetMatch"
-	keyNoPlayer         = "commands.generic.player.notFound"
+	// keyDuplicateArg is a selector argument given twice that may be given once (param:
+	// the argument).
+	keyDuplicateArg = "commands.generic.duplicateSelectorArgument"
+	keyException    = "commands.generic.exception"
+	keyNum          = "commands.generic.num.invalid"
+	keyBool         = "commands.generic.boolean.invalid"
+	keyNoTarget     = "commands.generic.noTargetMatch"
+	keyNoPlayer     = "commands.generic.player.notFound"
 )

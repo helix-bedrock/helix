@@ -290,6 +290,9 @@ func TestScoreboardBelowNameAndHidden(t *testing.T) {
 		if out := p.ExecuteCommand("execute if entity @a[scores={k=x}]"); len(out.Messages()) != 1 || out.Messages()[0].Params[1] != "x" {
 			t.Errorf("bad scores %+v", out.Messages())
 		}
+		if out := p.ExecuteCommand("execute unless score @s k matches 1"); out.Failed() || out.Messages()[0].Text != "commands.execute.ifUnlessScore.score.notFound" {
+			t.Errorf("unless without a score %+v", out.Messages())
+		}
 	})
 	eventually(t, "the unresolved star score", func() bool {
 		for _, tx := range alpha.Texts() {

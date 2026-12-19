@@ -29,3 +29,12 @@ func TestScoresSyntax(t *testing.T) {
 		t.Errorf("%+v", m)
 	}
 }
+
+// TestScoresTwice checks scores may be given only once in a selector.
+func TestScoresTwice(t *testing.T) {
+	sc := &scanner{s: "@a[scores={a=1},scores={b=2}]", full: "@a[scores={a=1},scores={b=2}]"}
+	_, _, err := sc.selector()
+	if err == nil || err.key != keyDuplicateArg || len(err.params) != 1 || err.params[0] != "scores" {
+		t.Errorf("got %+v", err)
+	}
+}

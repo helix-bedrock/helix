@@ -123,7 +123,7 @@ type heldScore struct {
 }
 
 // scoreOf is the score of the one holder h names, as seen from the context. A missing
-// objective tells BDS's error and is no score. It is false, with BDS's errors told and the
+// objective or score tells BDS's error and is no score. It is false, with BDS's errors told and the
 // test failed, when h names no one or more than one.
 func (x *execRun) scoreOf(c *player.ContextSource, b *scoreboard.Board, h command.ScoreHolders, obj, word string) (heldScore, bool) {
 	if b == nil || !b.HasObjective(obj) {
@@ -131,19 +131,20 @@ func (x *execRun) scoreOf(c *player.ContextSource, b *scoreboard.Board, h comman
 		return heldScore{}, true
 	}
 	var keys []scoreboard.Key
+	var names []string
 	switch {
 	case h.Wildcard:
 		for _, id := range b.Identities() {
-			keys = append(keys, id.Key)
+			keys, names = append(keys, id.Key), append(names, identityName(c, id.Key))
 		}
 	default:
 		found := c.Targets(h.Selector)
 		if len(found) == 0 && h.Selector.Kind == "" {
-			keys = append(keys, scoreboard.FakeKey(h.Selector.Name))
+			keys, names = append(keys, scoreboard.FakeKey(h.Selector.Name)), append(names, h.Selector.Name)
 		}
 		for _, t := range found {
 			if k, ok := player.ScoreKey(t); ok {
-				keys = append(keys, k)
+				keys, names = append(keys, k), append(names, t.Name())
 			}
 		}
 	}
@@ -156,5 +157,9 @@ func (x *execRun) scoreOf(c *player.ContextSource, b *scoreboard.Board, h comman
 		return heldScore{}, false
 	}
 	v, has := b.Score(obj, keys[0])
+	if !has {
+		// BDS tells it, then the test fails (unless passes).
+		x.out.Fail("commands.execute.ifUnlessScore.score.notFound", obj, names[0])
+	}
 	return heldScore{v: v, has: has}, true
 }
