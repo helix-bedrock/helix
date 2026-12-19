@@ -99,6 +99,9 @@ type moveState struct {
 	// airFrom the height it left the ground at and airTop the highest it got since (canCrit).
 	airTicks        int32
 	airFrom, airTop float32
+	// sneakDown is whether the client's last input held the sneak key, so letting it go
+	// ends the sneaking the held key started (vanillaMoveFlags).
+	sneakDown bool
 }
 
 // glideInput is the client asking to start or stop gliding. A start goes through the
@@ -174,11 +177,8 @@ func vanillaMoveFlags(p *Player, in protocol.InputFlags) {
 			p.glideInput(in.Load(fl.start), in.Load(fl.stop))
 			continue
 		}
-		if MoveFlag(f) == MoveSneaking && in.Load(packet.InputFlagSneakDown) {
-			// Matches BDS: a held sneak key starts sneaking even when the client sends no
-			// start (shift and jump pressed together), and a stop does not end it while the
-			// key is still held. Placing against a block while sneaking depends on this.
-			p.askMoving(MoveSneaking, true)
+		if MoveFlag(f) == MoveSneaking {
+			sneakInput(p, in, fl.start, fl.stop)
 			continue
 		}
 		switch {
@@ -187,6 +187,27 @@ func vanillaMoveFlags(p *Player, in protocol.InputFlags) {
 		case in.Load(fl.start):
 			p.askMoving(MoveFlag(f), true)
 		}
+	}
+}
+
+// sneakInput takes the player's sneaking from its input. Matches BDS: a held sneak key
+// starts sneaking even when the client sends no start (shift and jump pressed together,
+// or shift to fly down), and a stop does not end it while the key is still held. Letting
+// the key go ends it, as a client that never sneaked itself (flying down) sends no stop,
+// unless the client says it still sneaks (a toggled sneak). Placing against a block, or
+// opening it, depends on this.
+func sneakInput(p *Player, in protocol.InputFlags, start, stop int) {
+	down, was := in.Load(packet.InputFlagSneakDown), p.move.sneakDown
+	p.move.sneakDown = down
+	switch {
+	case down:
+		p.askMoving(MoveSneaking, true)
+	case in.Load(stop):
+		p.askMoving(MoveSneaking, false)
+	case in.Load(start):
+		p.askMoving(MoveSneaking, true)
+	case was && !in.Load(packet.InputFlagSneaking) && !in.Load(packet.InputFlagPersistSneak):
+		p.askMoving(MoveSneaking, false)
 	}
 }
 
