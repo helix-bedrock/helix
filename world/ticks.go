@@ -114,10 +114,16 @@ func (a *scheduledTick) before(b *scheduledTick) bool {
 	return a.seq < b.seq
 }
 
-// tickKey is what makes two ticks the same tick: the block position and the block type.
-type tickKey struct {
-	pos cube.Pos
-	typ uint32
+// tickKey is what makes two ticks the same tick: the block position and the block type,
+// packed into one word (see keyOf) so the index hashes 8 bytes instead of a 32-byte
+// position and type: loading a chunk of generated terrain places thousands of ticks.
+type tickKey uint64
+
+// keyOf returns the key of a tick at pos for blocks of type typ. A queue belongs to one
+// chunk and only holds ticks inside it, so x and z within the chunk and y (24 bits, far
+// beyond any dimension's height) tell its positions apart.
+func keyOf(pos cube.Pos, typ uint32) tickKey {
+	return tickKey(uint64(typ)<<32 | uint64(pos[1]&0xffffff)<<8 | uint64(pos[2]&15)<<4 | uint64(pos[0]&15)) //nolint:gosec // masked to their bits
 }
 
 // tickQueue is one of a chunk's two tick queues: a heap ordered by time,
@@ -149,6 +155,10 @@ const keptTicks = 1024
 // when it ran, so it is left out instead of taking memory until then.
 func (q *tickQueue) load(ticks []chunk.ScheduledBlockUpdate, clock int64, typeOf func(block uint32) uint32, present func(pos cube.Pos, typ uint32) bool) {
 	q.clock = clock
+	if q.index == nil && len(ticks) > 0 {
+		q.index = make(map[tickKey]int32, len(ticks))
+		q.ticks = slices.Grow(q.ticks, len(ticks))
+	}
 	for _, t := range ticks {
 		if typ := typeOf(t.Block); present(t.Pos, typ) {
 			q.push(t.Pos, t.Block, typ, t.Tick, 0)
@@ -197,7 +207,7 @@ func (q *tickQueue) push(pos cube.Pos, block, typ uint32, time int64, priority i
 
 // pushLater is push for a tick that also still waits for a later time.
 func (q *tickQueue) pushLater(pos cube.Pos, block, typ uint32, time int64, priority int32, later int64) {
-	k := tickKey{pos, typ}
+	k := keyOf(pos, typ)
 	if i, ok := q.index[k]; ok {
 		q.merge(int(i), block, time, priority, later)
 		return
@@ -236,7 +246,7 @@ func (q *tickQueue) merge(i int, block uint32, time int64, priority int32, later
 // place puts t in slot i and records it in the index.
 func (q *tickQueue) place(i int, t scheduledTick) {
 	q.ticks[i] = t
-	q.index[tickKey{t.pos, t.typ}] = int32(i) //nolint:gosec // at most a chunk of ticks
+	q.index[keyOf(t.pos, t.typ)] = int32(i) //nolint:gosec // at most a chunk of ticks
 }
 
 // up moves the tick in slot i towards the root. Ticks it passes shift down into the hole it
@@ -285,7 +295,7 @@ func (q *tickQueue) down(i int) {
 func (q *tickQueue) remove(i int) scheduledTick {
 	t := q.ticks[i]
 	last := len(q.ticks) - 1
-	delete(q.index, tickKey{t.pos, t.typ})
+	delete(q.index, keyOf(t.pos, t.typ))
 	if i != last {
 		q.place(i, q.ticks[last])
 	}
@@ -304,7 +314,7 @@ func (q *tickQueue) pop() scheduledTick { return q.remove(0) }
 
 // at returns the tick waiting at pos for blocks of type typ, and its heap slot.
 func (q *tickQueue) at(pos cube.Pos, typ uint32) (*scheduledTick, int, bool) {
-	i, ok := q.index[tickKey{pos, typ}]
+	i, ok := q.index[keyOf(pos, typ)]
 	if !ok {
 		return nil, 0, false
 	}

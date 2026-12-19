@@ -3,6 +3,7 @@ package world
 import (
 	"testing"
 
+	"github.com/helix-bedrock/world/chunk"
 	"github.com/helix-bedrock/world/cube"
 )
 
@@ -42,5 +43,21 @@ func BenchmarkTickQueueMerge(b *testing.B) {
 		j := i % benchQueueTicks
 		pos := cube.Pos{j & 15, j >> 8, j >> 4 & 15}
 		q.push(pos, 1, 1, int64(i%128)-32, 0)
+	}
+}
+
+// BenchmarkTickQueueLoad loads a saved queue as generated terrain holds one: 2,800 pending
+// fluid ticks in a chunk, the cost each chunk load pays.
+func BenchmarkTickQueueLoad(b *testing.B) {
+	saved := make([]chunk.ScheduledBlockUpdate, 2800)
+	for i := range saved {
+		saved[i] = chunk.ScheduledBlockUpdate{Pos: cube.Pos{i & 15, -64 + i>>8, i >> 4 & 15}, Block: 1, Tick: int64(i % 3)}
+	}
+	typeOf := func(uint32) uint32 { return 1 }
+	present := func(cube.Pos, uint32) bool { return true }
+	b.ReportAllocs()
+	for b.Loop() {
+		var q tickQueue
+		q.load(saved, 0, typeOf, present)
 	}
 }
