@@ -149,9 +149,14 @@ type Region struct {
 	tickets []ticketHold
 	// lcg is BDS's random tick position generator, one per region so
 	// regions tick in parallel; due is reused by runQueue.
-	lcg   uint32
-	due   []scheduledTick
-	ticks uint64
+	lcg uint32
+	due []scheduledTick
+	// shuffleState is the splitmix64 state that shuffles each chunk's block entities
+	// before they tick, standing in for BDS's level random (one per region, so regions
+	// tick in parallel); shuffled is the reused list of them in that order.
+	shuffleState uint64
+	shuffled     []shuffledTicker
+	ticks        uint64
 	// chunkPackets are the packets for the players who have a chunk, block
 	// changes among them, sent at the end of the tick.
 	chunkPackets []chunkPacket

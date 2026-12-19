@@ -245,7 +245,7 @@ type Chunk struct {
 	// must be saved when it unloads even if none are left in it.
 	savedLive bool
 	// blockEntities are the chunk's block entities, tickingEntities the
-	// positions of those that tick, in the order they came.
+	// positions of those that tick, in the order they came (shuffled each tick before use).
 	blockEntities   map[cube.Pos]BlockEntity
 	tickingEntities []cube.Pos
 	// listeners are the positions of those that hear game events, in the order they came.

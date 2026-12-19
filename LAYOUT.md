@@ -905,7 +905,8 @@ Folders:
 - `block/connect`: the arms of fences, panes, bars and trip wire, kept in their block states since 1.26, from helix-data's rules, and stair corners (`stairs.go`, BDS's corner rule).
 - Block entities: `world/blockentity.go` keeps them with their chunk (`BlockEntity`, optional
   `BlockEntityTicker`, `BlockEntityPlacer`, `BlockEntityRemover`, `BlockEntityBinder` with its `ChunkHandle`; `Dimension.SetBlockEntities` names who
-  makes them; those it does not take stay saved as they were). A chunk's block entities are read from the store
+  makes them; those it does not take stay saved as they were). Each tick a chunk's tickers run in a fresh
+  random order (`tickBlockEntities`, BDS's per-tick shuffle; replaced or removed ones skipped). A chunk's block entities are read from the store
   one at a time on the load worker (`storedBlockEntities`, mcdb's `EachBlockEntity`), never as the
   whole stored value, which chests full of books make hundreds of megabytes. A `ColdBlockEntity`
   leaves its big data on disk while unused (Helix's own rule, beyond BDS): chests, barrels and

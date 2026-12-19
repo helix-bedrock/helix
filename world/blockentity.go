@@ -5,6 +5,7 @@ import (
 	"cmp"
 	"errors"
 	"maps"
+	"reflect"
 	"slices"
 
 	"github.com/helix-bedrock/protocol"
@@ -506,15 +507,62 @@ func (r *Region) SendBlockEntity(pos cube.Pos) {
 	}, nil)
 }
 
-// tickBlockEntities ticks the chunk's block entities, in the order they came. A
-// tick may remove some.
+// tickBlockEntities ticks the chunk's block entities in a random order drawn anew each
+// tick, as BDS does (why pistons in one chunk fire in no set order): the tickers are
+// copied and shuffled front to back, each swapping with one at index draw % (i+1). One
+// removed or replaced by an earlier tick is skipped; one added during the loop first
+// ticks next tick.
 func (r *Region) tickBlockEntities(c *Chunk) {
-	for i := 0; i < len(c.tickingEntities); i++ {
-		pos := c.tickingEntities[i]
+	n := len(c.tickingEntities)
+	if n == 0 {
+		return
+	}
+	order := r.shuffled[:0]
+	for _, pos := range c.tickingEntities {
 		if t, ok := c.blockEntities[pos].(BlockEntityTicker); ok {
-			t.TickBlockEntity(r, pos)
+			order = append(order, shuffledTicker{pos: pos, t: t})
 		}
 	}
+	for i := 1; i < len(order); i++ {
+		j := int(r.shuffleDraw() % uint32(i+1)) //nolint:gosec // i+1 is a small count
+		order[i], order[j] = order[j], order[i]
+	}
+	r.shuffled = order
+	for i := range order {
+		e := order[i]
+		order[i].t = nil // the list is kept between ticks; it must not hold block entities
+		if t, ok := c.blockEntities[e.pos].(BlockEntityTicker); ok && sameTicker(t, e.t) {
+			t.TickBlockEntity(r, e.pos)
+		}
+	}
+}
+
+// shuffledTicker is one block entity in a chunk's shuffled tick order: where it is and
+// which one it was when the order was drawn.
+type shuffledTicker struct {
+	// pos is the block entity's position.
+	pos cube.Pos
+	// t is the block entity found there when the order was drawn.
+	t BlockEntityTicker
+}
+
+// sameTicker reports whether a and b are the same block entity. Block entities are
+// pointers; a value type, which cannot be told apart this way, counts as the same.
+func sameTicker(a, b BlockEntityTicker) bool {
+	ta := reflect.TypeOf(a)
+	if ta != reflect.TypeOf(b) {
+		return false
+	}
+	return !ta.Comparable() || a == b
+}
+
+// shuffleDraw is the next raw 32 bits of the region's block entity shuffle (splitmix64).
+func (r *Region) shuffleDraw() uint32 {
+	r.shuffleState += 0x9E3779B97F4A7C15
+	z := r.shuffleState
+	z = (z ^ z>>30) * 0xBF58476D1CE4E5B9
+	z = (z ^ z>>27) * 0x94D049BB133111EB
+	return uint32(z ^ z>>31) //nolint:gosec // the high bits are dropped on purpose
 }
 
 // savedBlockEntities returns the chunk's block entities as the store wants them.
