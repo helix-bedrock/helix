@@ -1,0 +1,75 @@
+package player
+
+import (
+	"testing"
+
+	"github.com/go-gl/mathgl/mgl32"
+
+	"github.com/helix-bedrock/helix/game/loot"
+	"github.com/helix-bedrock/helix/world"
+)
+
+// killDrops kills n cows with held and averages the leather and beef they drop.
+func killDrops(t *testing.T, p *Player, d *world.Dimension, held ItemStack, n int) (leather, beef float32) {
+	t.Helper()
+	p.inventory.main[p.inventory.held] = held
+	for range n {
+		var o *Mob
+		onRegion(d, func(*world.Region) {
+			o, _ = p.s.SpawnMobEvent(d, "minecraft:cow", p.entity.Position().Add(mgl32.Vec3{1.5, 0, 0}), 0, "")
+		})
+		w := 0
+		waitRegion(t, d, func(*world.Region) bool { w++; return w > 2 })
+		runIn(t, d, func(*world.Region) {
+			o.m.SetHealth(1)
+			p.attackMob(o)
+		})
+		k := 0
+		waitRegion(t, d, func(*world.Region) bool { k++; return k > 22 })
+		onRegion(d, func(r *world.Region) {
+			for _, e := range r.AppendEntities(nil) {
+				if it, ok := e.Owner().(*ItemActor); ok {
+					switch it.stack.Name {
+					case "minecraft:leather":
+						leather += float32(it.stack.Count)
+					case "minecraft:beef":
+						beef += float32(it.stack.Count)
+					}
+					e.Remove()
+				}
+			}
+			for i := range p.inventory.main {
+				if i == int(p.inventory.held) {
+					continue
+				}
+				switch s := &p.inventory.main[i]; s.Name {
+				case "minecraft:leather":
+					leather += float32(s.Count)
+					*s = ItemStack{}
+				case "minecraft:beef", "minecraft:cooked_beef":
+					beef += float32(s.Count)
+					*s = ItemStack{}
+				}
+			}
+		})
+	}
+	return leather / float32(n), beef / float32(n)
+}
+
+// TestLooting kills 40 cows with and without Looting III. A cow drops 0 to 2 leather and
+// 1 to 3 beef (averages 1 and 2); Looting adds round(random 0..1 x level) of each, 1.5 on
+// average at level III.
+func TestLooting(t *testing.T) {
+	p, d := meleeScene(t)
+	var err error
+	if p.s.entityLoot, err = loot.NewEntityTables(); err != nil {
+		t.Fatal(err)
+	}
+	sword := ItemStack{Name: "minecraft:iron_sword", Count: 1}
+	l0, b0 := killDrops(t, p, d, sword, 40)
+	l3, b3 := killDrops(t, p, d, sword.WithEnchant(enchantLooting, 3), 40)
+	near := func(got, want float32) bool { return got > want-0.45 && got < want+0.45 }
+	if !near(l0, 1) || !near(b0, 2) || !near(l3, 2.5) || !near(b3, 3.5) {
+		t.Errorf("average drops: plain leather %.2f beef %.2f, Looting III leather %.2f beef %.2f", l0, b0, l3, b3)
+	}
+}
