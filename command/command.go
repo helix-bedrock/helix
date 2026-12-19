@@ -481,11 +481,14 @@ func (m *Manager) safeRun(c *Command, owner string, fn func(), out *Output) {
 
 // BDS's message keys, from its en_US.lang.
 const (
-	keyUnknown   = "commands.generic.unknown"
-	keySyntax    = "commands.generic.syntax"
-	keyException = "commands.generic.exception"
-	keyNum       = "commands.generic.num.invalid"
-	keyBool      = "commands.generic.boolean.invalid"
-	keyNoTarget  = "commands.generic.noTargetMatch"
-	keyNoPlayer  = "commands.generic.player.notFound"
+	keyUnknown = "commands.generic.unknown"
+	keySyntax  = "commands.generic.syntax"
+	// keyInvalidOperation is a /scoreboard players operation operator that is not one
+	// (param: the word typed).
+	keyInvalidOperation = "commands.scoreboard.players.operation.invalidOperation"
+	keyException        = "commands.generic.exception"
+	keyNum              = "commands.generic.num.invalid"
+	keyBool             = "commands.generic.boolean.invalid"
+	keyNoTarget         = "commands.generic.noTargetMatch"
+	keyNoPlayer         = "commands.generic.player.notFound"
 )

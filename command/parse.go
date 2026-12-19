@@ -447,7 +447,7 @@ func (m *matcher) read(sc *scanner, p param) (reflect.Value, *parseError) {
 		return reflect.ValueOf(WildcardInt{Value: int32(v)}), nil
 	case kindOperator:
 		if !slices.Contains(Operators, w) {
-			return reflect.Value{}, sc.syntaxAt(start)
+			return reflect.Value{}, sc.failAt(start, keyInvalidOperation, w)
 		}
 		return reflect.ValueOf(Operator(w)), nil
 	case kindCompare:
