@@ -483,6 +483,12 @@ type function struct {
 		ID    string     `json:"id"`
 		Level floatRange `json:"level"`
 	} `json:"enchants"`
+	// Enchantments are enchant_book_for_trading's choices, each with its level range.
+	Enchantments []struct {
+		Name string `json:"name"`
+		Min  int32  `json:"min"`
+		Max  int32  `json:"max"`
+	} `json:"enchantments"`
 }
 
 // apply runs the function on d when its conditions pass.
@@ -532,6 +538,19 @@ func (f *function) apply(d *Drop, c *EntityContext) {
 	case "specific_enchants":
 		for _, e := range f.Enchants {
 			d.Enchants = append(d.Enchants, Enchant{ID: e.ID, Level: randomFloatInt(e.Level, c.Random)})
+		}
+	case "enchant_book_for_trading":
+		// One of the listed enchantments, picked evenly, at a level in its range (both
+		// ends included), both drawn from the roll's random; a book becomes an enchanted
+		// book. Matches BDS 1.26.70's vault rewards.
+		if len(f.Enchantments) == 0 {
+			return
+		}
+		e := f.Enchantments[c.Random.Intn(int32(len(f.Enchantments)))] //nolint:gosec // a short list
+		lvl := intRange{Min: e.Min, Max: e.Max}.randomInt(c.Random)
+		d.Enchants = append(d.Enchants, Enchant{ID: e.Name, Level: lvl})
+		if d.Name == "minecraft:book" {
+			d.Name = "minecraft:enchanted_book"
 		}
 	case "furnace_smelt":
 		d.Smelt = true
