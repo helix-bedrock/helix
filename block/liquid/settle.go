@@ -31,28 +31,56 @@ func settleSides() [5]cube.Pos {
 // worker, many at once.
 func (l *Liquids) Settle(pos mcdb.ChunkPos, col *chunk.Column, edge []chunk.ScheduledBlockUpdate) []chunk.ScheduledBlockUpdate {
 	c := col.Chunk
-	queued := queuedTicks(col)
+	queued := queuedTicks(pos, col)
 	for i, sub := range c.Sub() {
 		if !l.subHasLiquid(sub) {
 			continue
 		}
 		baseY := c.SubY(int16(i)) //nolint:gosec // sub chunk counts fit int16
-		edge = l.settleSub(pos, col, sub, baseY, queued, edge)
+		edge = l.settleSub(pos, col, sub, baseY, &queued, edge)
 	}
 	return edge
 }
 
+// queuedSet marks, one bit per block of a chunk, the positions its saved queue
+// already ticks. A bit set instead of a map: generated terrain saves thousands
+// of fluid ticks per chunk, and Settle runs on every chunk that loads.
+type queuedSet struct {
+	// bits holds a bit per block, by (y-minY)<<8 | z<<4 | x; nil when no tick waits.
+	bits []uint64
+	// chunkX and chunkZ are the chunk's position, minY and maxY its height range.
+	chunkX, chunkZ, minY, maxY int
+}
+
 // queuedTicks is the positions col's saved queue already ticks, so a loaded
-// chunk's liquid is not queued twice; nil when the queue is empty.
-func queuedTicks(col *chunk.Column) map[cube.Pos]struct{} {
+// chunk's liquid is not queued twice.
+func queuedTicks(pos mcdb.ChunkPos, col *chunk.Column) queuedSet {
+	r := col.Chunk.Range()
+	q := queuedSet{chunkX: int(pos[0]), chunkZ: int(pos[1]), minY: r[0], maxY: r[1]}
 	if len(col.ScheduledBlocks) == 0 {
-		return nil
+		return q
 	}
-	queued := make(map[cube.Pos]struct{}, len(col.ScheduledBlocks))
+	q.bits = make([]uint64, ((r[1]-r[0]+1)<<8+63)/64)
 	for _, u := range col.ScheduledBlocks {
-		queued[u.Pos] = struct{}{}
+		if i, ok := q.index(u.Pos); ok {
+			q.bits[i>>6] |= 1 << (i & 63)
+		}
 	}
-	return queued
+	return q
+}
+
+// index returns the bit of p, or false if p is outside the chunk.
+func (q *queuedSet) index(p cube.Pos) (int, bool) {
+	if p[0]>>4 != q.chunkX || p[2]>>4 != q.chunkZ || p[1] < q.minY || p[1] > q.maxY {
+		return 0, false
+	}
+	return (p[1]-q.minY)<<8 | (p[2]&15)<<4 | p[0]&15, true
+}
+
+// has reports whether a saved tick waits at p.
+func (q *queuedSet) has(p cube.Pos) bool {
+	i, ok := q.index(p)
+	return ok && q.bits != nil && q.bits[i>>6]&(1<<(i&63)) != 0
 }
 
 // subHasLiquid reports whether either layer of sub holds a liquid, from the
@@ -73,7 +101,7 @@ func (l *Liquids) subHasLiquid(sub *chunk.SubChunk) bool {
 }
 
 // settleSub runs Settle's check on every block of one sub chunk.
-func (l *Liquids) settleSub(pos mcdb.ChunkPos, col *chunk.Column, sub *chunk.SubChunk, baseY int16, queued map[cube.Pos]struct{}, edge []chunk.ScheduledBlockUpdate) []chunk.ScheduledBlockUpdate {
+func (l *Liquids) settleSub(pos mcdb.ChunkPos, col *chunk.Column, sub *chunk.SubChunk, baseY int16, queued *queuedSet, edge []chunk.ScheduledBlockUpdate) []chunk.ScheduledBlockUpdate {
 	for y := range uint8(16) {
 		for x := range uint8(16) {
 			for z := range uint8(16) {
@@ -86,14 +114,14 @@ func (l *Liquids) settleSub(pos mcdb.ChunkPos, col *chunk.Column, sub *chunk.Sub
 
 // settleBlock queues the liquid at local x, y, z if it can move inside the
 // chunk, or keeps it in edge if it touches the chunk's side.
-func (l *Liquids) settleBlock(pos mcdb.ChunkPos, col *chunk.Column, sub *chunk.SubChunk, x uint8, y int16, z uint8, queued map[cube.Pos]struct{}, edge []chunk.ScheduledBlockUpdate) []chunk.ScheduledBlockUpdate {
+func (l *Liquids) settleBlock(pos mcdb.ChunkPos, col *chunk.Column, sub *chunk.SubChunk, x uint8, y int16, z uint8, queued *queuedSet, edge []chunk.ScheduledBlockUpdate) []chunk.ScheduledBlockUpdate {
 	lb := l.chunkLiquidAt(sub, x, uint8(y&15), z) //nolint:gosec // y&15 fits uint8
 	i, ok := l.at(lb)
 	if !ok {
 		return edge
 	}
 	world := cube.Pos{int(pos[0])<<4 | int(x), int(y), int(pos[1])<<4 | int(z)}
-	if _, ok := queued[world]; ok {
+	if queued.has(world) {
 		return edge
 	}
 	delay := l.TickDelay(i.kind)
