@@ -174,6 +174,13 @@ func vanillaMoveFlags(p *Player, in protocol.InputFlags) {
 			p.glideInput(in.Load(fl.start), in.Load(fl.stop))
 			continue
 		}
+		if MoveFlag(f) == MoveSneaking && in.Load(packet.InputFlagSneakDown) {
+			// Matches BDS: a held sneak key starts sneaking even when the client sends no
+			// start (shift and jump pressed together), and a stop does not end it while the
+			// key is still held. Placing against a block while sneaking depends on this.
+			p.askMoving(MoveSneaking, true)
+			continue
+		}
 		switch {
 		case in.Load(fl.stop):
 			p.askMoving(MoveFlag(f), false)
