@@ -254,6 +254,15 @@ func (n *Nether) LocateStructure(name string, x, z int32, skip func(cx, cz int32
 	return located(l), ok
 }
 
+var _ world.BiomeLocator = (*Nether)(nil)
+
+// LocateBiome is world.BiomeLocator's: worldgen's search, as BDS's /locate biome searches
+// the Nether. Runs: any goroutine.
+func (n *Nether) LocateBiome(biome uint32, pos cube.Pos) (cube.Pos, bool) {
+	x, y, z, ok := n.gen.LocateBiome(biome, int32(pos[0]), int32(pos[2])) //nolint:gosec // block coordinates fit
+	return cube.Pos{int(x), int(y), int(z)}, ok
+}
+
 // Structures are the structures /locate finds in the End.
 func (e *End) Structures() []string { return e.gen.LocateNames() }
 
