@@ -653,7 +653,7 @@ func (s *Host) runCommandBlock(r *world.Region, pos cube.Pos, block uint32, cb *
 		cb.setOutput("", nil, mode, conditional)
 		return true
 	}
-	src := &CommandBlockSource{h: s, d: r.Dimension(), pos: pos, name: cb.runName()}
+	src := &CommandBlockSource{h: s, r: r, d: r.Dimension(), pos: pos, name: cb.runName()}
 	out := s.commands.Execute(src, text)
 	cb.setSuccess(int32(min(out.Successes(), math.MaxInt32))) //nolint:gosec // held to int32
 	msgs := out.Messages()
@@ -713,6 +713,8 @@ func (s *Host) tellOperators(name string, msgs []command.Message) {
 type CommandBlockSource struct {
 	// h is the host the block's world belongs to.
 	h *Host
+	// r is the region the block runs its command on.
+	r *world.Region
 	// d is the block's dimension.
 	d *world.Dimension
 	// pos is the block's position.

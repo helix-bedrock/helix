@@ -121,8 +121,8 @@ func (c *ConsoleSource) Targets(sel command.Selector) []command.Target {
 	return c.h.selectPlayers(nil, mgl32.Vec3{}, sel)
 }
 
-// SourceHost is the Host behind a command's source: a player's, the console's or a command
-// block's.
+// SourceHost is the Host behind a command's source: a player's, the console's, a command
+// block's, or that of the source an /execute context came from.
 func SourceHost(src command.Source) (*Host, bool) {
 	switch s := src.(type) {
 	case *CommandSource:
@@ -137,6 +137,8 @@ func SourceHost(src command.Source) (*Host, bool) {
 		if s.h != nil {
 			return s.h, true
 		}
+	case *ContextSource:
+		return SourceHost(s.origin)
 	}
 	return nil, false
 }

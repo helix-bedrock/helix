@@ -19,6 +19,7 @@ var all = []command.Spec{
 	give,
 	clearSpec,
 	teleport,
+	executeSpec,
 	weatherSpec,
 	toggleDownfall,
 	fog,

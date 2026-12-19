@@ -10,6 +10,7 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/command"
 	"github.com/helix-bedrock/helix/server/registry"
+	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
 )
@@ -32,10 +33,17 @@ func (h *Host) Commands() *command.Manager { return h.commands }
 // SourcePlayer.
 type CommandSource struct{ p *Player }
 
-// SourcePlayer is the player behind a command's source, if a player runs it.
+// SourcePlayer is the player behind a command's source, if a player runs it: for an
+// /execute context, the player it runs as.
 func SourcePlayer(src command.Source) (*Player, bool) {
-	if s, ok := src.(*CommandSource); ok && s.p != nil {
-		return s.p, true
+	switch s := src.(type) {
+	case *CommandSource:
+		if s.p != nil {
+			return s.p, true
+		}
+	case *ContextSource:
+		p, ok := s.executor.(*Player)
+		return p, ok && p != nil
 	}
 	return nil, false
 }
@@ -82,6 +90,16 @@ var commandGameModes = map[string]int32{
 // with the arguments name, r, rm, x, y, z, m, l, lm, type and c. Players are read
 // through State, so every region's are seen. self may be nil (the console).
 func (h *Host) selectPlayers(self *Player, from mgl32.Vec3, sel command.Selector) []command.Target {
+	var r *world.Region
+	if self != nil {
+		r = self.entity.Region()
+	}
+	return h.selectFrom(self, r, from, sel)
+}
+
+// selectFrom resolves a selector as selectPlayers does, with @e seeing the entities of
+// region r (none when nil).
+func (h *Host) selectFrom(self *Player, r *world.Region, from mgl32.Vec3, sel command.Selector) []command.Target {
 	if sel.Kind == "" {
 		for _, o := range h.Online() {
 			if strings.EqualFold(o.name, sel.Name) {
@@ -97,8 +115,8 @@ func (h *Host) selectPlayers(self *Player, from mgl32.Vec3, sel command.Selector
 		list[i].dist = list[i].p.State().Position.Sub(at).Len()
 		list[i].t = list[i].p
 	}
-	if sel.Kind == "e" && self != nil {
-		list = h.appendSelectedEntities(list, self, at, sel)
+	if sel.Kind == "e" && r != nil {
+		list = h.appendSelectedEntities(list, r, at, sel)
 	}
 	list = orderSelected(list, sel)
 	out := make([]command.Target, len(list))
@@ -116,14 +134,9 @@ type selected struct {
 	dist float32
 }
 
-// appendSelectedEntities adds the entities other than players of the runner's region that
-// pass the selector's name, type, r and rm. Entities in other regions are not seen. Runs:
-// the runner's region.
-func (h *Host) appendSelectedEntities(list []selected, self *Player, at mgl32.Vec3, sel command.Selector) []selected {
-	r := self.entity.Region()
-	if r == nil {
-		return list
-	}
+// appendSelectedEntities adds the entities other than players of region r that pass the
+// selector's name, type, r and rm. Entities in other regions are not seen. Runs: r.
+func (h *Host) appendSelectedEntities(list []selected, r *world.Region, at mgl32.Vec3, sel command.Selector) []selected {
 	for _, e := range r.AppendEntities(nil) {
 		if _, isPlayer := e.Owner().(*Player); isPlayer {
 			continue

@@ -241,17 +241,22 @@ func victimsOf(src command.Source, out *command.Output, list []command.Target) [
 	return victims
 }
 
-// tpPosition moves the victims to a position, in their own dimensions.
+// tpPosition moves the victims to a position: in the dimension an /execute context runs in
+// (/execute in the_end run tp ~ ~ ~), else in their own dimensions.
 func tpPosition(src command.Source, out *command.Output, list []command.Target, dest command.Position, face facingRule) {
 	victims := victimsOf(src, out, list)
 	if len(victims) == 0 {
 		return
 	}
+	var dim *world.Dimension
+	if c, ok := src.(*player.ContextSource); ok {
+		dim = c.Dimension()
+	}
 	feet := dest.Resolve(src)
 	names := make([]string, 0, len(victims))
 	for _, v := range victims {
 		names = append(names, v.Name())
-		v.Run(func(p *player.Player) { moveVictim(p, nil, feet, face) })
+		v.Run(func(p *player.Player) { moveVictim(p, dim, feet, face) })
 	}
 	out.Success("commands.tp.success.coordinates", strings.Join(names, ", "),
 		fmt.Sprintf("%.2f", feet[0]), fmt.Sprintf("%.2f", feet[1]), fmt.Sprintf("%.2f", feet[2]))

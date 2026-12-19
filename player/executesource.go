@@ -1,0 +1,263 @@
+package player
+
+import (
+	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix/command"
+	"github.com/helix-bedrock/helix/world"
+	"github.com/helix-bedrock/world/cube"
+	"github.com/helix-bedrock/world/mcdb"
+)
+
+// ContextSource is a command source as /execute changes it: the entity it runs as, where,
+// facing which way, in which dimension, and the entity its position was taken from. Origin
+// is the source that typed the command; its permission level and host stay. Make one with
+// NewContextSource and change it with its With methods, which return copies.
+type ContextSource struct {
+	// origin is the source that typed the command.
+	origin command.Source
+	// executor is the entity the command runs as (@s): a *Player, an EntityTarget, or nil
+	// for the console or a command block.
+	executor command.Target
+	// pos is where the command runs.
+	pos mgl32.Vec3
+	// yaw and pitch are the way it faces, in degrees.
+	yaw, pitch float32
+	// dim is the dimension it runs in.
+	dim *world.Dimension
+	// posEntity is the entity the position was taken from (at, positioned as), which
+	// anchored measures its eyes or feet from; nil once a subcommand sets the position itself.
+	posEntity command.Target
+	// runOn is the region the command runs on once RunOnExecutor moved it there; nil means
+	// the origin's.
+	runOn *world.Region
+}
+
+// NewContextSource is the context a source runs a command in, as /execute starts from: the
+// source's own entity, position, rotation and dimension. A context
+// source is taken apart again, so nested /execute starts from the context it was given.
+func NewContextSource(src command.Source) *ContextSource {
+	if c, ok := src.(*ContextSource); ok {
+		cp := *c
+		return &cp
+	}
+	yaw, pitch := src.Rotation()
+	c := &ContextSource{origin: src, pos: src.Position(), yaw: yaw, pitch: pitch, dim: SourceDimension(src)}
+	if p, ok := SourcePlayer(src); ok {
+		c.executor, c.posEntity = p, p
+	}
+	return c
+}
+
+// Origin is the source that typed the command.
+func (c *ContextSource) Origin() command.Source { return c.origin }
+
+// Executor is the entity the command runs as, nil for none.
+func (c *ContextSource) Executor() command.Target { return c.executor }
+
+// Dimension is the dimension the command runs in; nil when the host has none open.
+func (c *ContextSource) Dimension() *world.Dimension { return c.dim }
+
+// PositionEntity is the entity the position was taken from, nil when a subcommand set the
+// position itself.
+func (c *ContextSource) PositionEntity() command.Target { return c.posEntity }
+
+// WithExecutor is the context running as another entity, as /execute as does; the place
+// and rotation stay.
+func (c *ContextSource) WithExecutor(t command.Target) *ContextSource {
+	cp := *c
+	cp.executor = t
+	return &cp
+}
+
+// WithPosition is the context moved to a point, taken from an entity's (bound) or not (nil).
+func (c *ContextSource) WithPosition(pos mgl32.Vec3, bound command.Target) *ContextSource {
+	cp := *c
+	cp.pos, cp.posEntity = pos, bound
+	return &cp
+}
+
+// WithRotation is the context turned to a yaw and pitch, in degrees.
+func (c *ContextSource) WithRotation(yaw, pitch float32) *ContextSource {
+	cp := *c
+	cp.yaw, cp.pitch = yaw, pitch
+	return &cp
+}
+
+// WithDimension is the context in another dimension at a position, no longer taken from
+// an entity.
+func (c *ContextSource) WithDimension(d *world.Dimension, pos mgl32.Vec3) *ContextSource {
+	cp := *c
+	cp.dim, cp.pos, cp.posEntity = d, pos, nil
+	return &cp
+}
+
+// Name is the executor's name, else the origin's.
+func (c *ContextSource) Name() string {
+	if c.executor != nil {
+		return c.executor.Name()
+	}
+	return c.origin.Name()
+}
+
+// Permission is the origin's command level: running as another entity never changes it.
+func (c *ContextSource) Permission() command.Permission { return c.origin.Permission() }
+
+// Position is where the command runs.
+func (c *ContextSource) Position() mgl32.Vec3 { return c.pos }
+
+// Rotation is the way the command faces.
+func (c *ContextSource) Rotation() (yaw, pitch float32) { return c.yaw, c.pitch }
+
+// Targets resolves a selector from the context: @s is the executor, distances are measured
+// from the context's position, and @e sees the entities of the region the command runs on.
+func (c *ContextSource) Targets(sel command.Selector) []command.Target {
+	h, ok := SourceHost(c.origin)
+	if !ok {
+		return nil
+	}
+	self, _ := c.executor.(*Player)
+	if (sel.Kind == "s" || sel.Kind == "initiator") && self == nil {
+		if sel.Kind == "initiator" {
+			return nil
+		}
+		e, ok := c.executor.(EntityTarget)
+		if !ok || !matchesEntity(e, e.e.Position().Sub(selectorOrigin(c.pos, sel)).Len(), sel) {
+			return nil
+		}
+		return []command.Target{e}
+	}
+	return h.selectFrom(self, c.region(), c.pos, sel)
+}
+
+// region is the region whose entities @e sees from the context: the one the command runs
+// on, the only one whose entities it may read.
+func (c *ContextSource) region() *world.Region { return SourceRegion(c) }
+
+// SourceDimension is the dimension a command's source runs in: an /execute context's, a
+// command block's, a player's own, else the overworld (the console). Runs: anywhere.
+func SourceDimension(src command.Source) *world.Dimension {
+	switch s := src.(type) {
+	case *ContextSource:
+		return s.dim
+	case *CommandBlockSource:
+		return s.d
+	case *CommandSource:
+		if s.p != nil {
+			if r := s.p.State().Region; r != nil {
+				return r.Dimension()
+			}
+			return s.p.s.overworld
+		}
+	}
+	if h, ok := SourceHost(src); ok {
+		return h.overworld
+	}
+	return nil
+}
+
+// SourceRegion is the region a command's source runs it on: a player's own, a command
+// block's, an /execute context's origin's; nil for the console, which runs outside every
+// region. A command may read and change only that region's blocks and entities at once.
+func SourceRegion(src command.Source) *world.Region {
+	switch s := src.(type) {
+	case *CommandSource:
+		if s.p != nil && s.p.entity != nil {
+			return s.p.entity.Region()
+		}
+	case *CommandBlockSource:
+		return s.r
+	case *ContextSource:
+		if s.runOn != nil {
+			return s.runOn
+		}
+		return SourceRegion(s.origin)
+	}
+	return nil
+}
+
+// RunOnExecutor runs fn with the context where the command may touch its executor: at once
+// when the executor is not a player or is on the region the command runs on, else on the
+// executor's region at its next tick, as Player.Run does, with the context running there. It
+// reports whether fn ran at once; a later run's output cannot reach the caller.
+func (c *ContextSource) RunOnExecutor(fn func(c *ContextSource)) (now bool) {
+	p, ok := c.executor.(*Player)
+	if !ok || p == nil || p.State().Region == SourceRegion(c) {
+		fn(c)
+		return true
+	}
+	cp := *c
+	p.Run(func(p *Player) {
+		cp.runOn = p.entity.Region()
+		fn(&cp)
+	})
+	return false
+}
+
+// BlockAt is the block at pos in dimension d as a command running for src sees it: its
+// name and runtime ID, and false when the region the command runs on cannot answer (another
+// dimension, a chunk it does not hold, or the console, which runs on none). Runs: the
+// source's region.
+func BlockAt(src command.Source, d *world.Dimension, pos cube.Pos) (name string, id uint32, ok bool) {
+	h, hok := SourceHost(src)
+	r := SourceRegion(src)
+	if !hok || r == nil || r.Dimension() != d {
+		return "", 0, false
+	}
+	id, ok = r.Block(pos, 0)
+	if !ok {
+		return "", 0, false
+	}
+	return h.reg.Blocks.Name(id), id, true
+}
+
+// LiquidAt is the block on the liquid layer at pos, as BlockAt reads the main one.
+func LiquidAt(src command.Source, d *world.Dimension, pos cube.Pos) (id uint32, ok bool) {
+	r := SourceRegion(src)
+	if r == nil || r.Dimension() != d {
+		return 0, false
+	}
+	return r.Block(pos, 1)
+}
+
+// TargetEyeHeight is how far a selected entity's eyes are above its feet: a player's
+// standing eye height. Other entities' eye heights are per-entity data in BDS that Helix does
+// not have yet, so they answer 0, their feet.
+func TargetEyeHeight(t command.Target) float32 {
+	if _, ok := t.(*Player); ok {
+		return EyeHeight
+	}
+	return 0
+}
+
+// TargetPosition is a selected entity's feet and rotation, and its dimension. Runs: a
+// player anywhere, an entity on its region.
+func TargetPosition(t command.Target) (feet mgl32.Vec3, rot world.Rotation, dim *world.Dimension, ok bool) {
+	switch e := t.(type) {
+	case *Player:
+		st := e.State()
+		if st.Region != nil {
+			dim = st.Region.Dimension()
+		}
+		return st.Position, st.Rotation, dim, true
+	case EntityTarget:
+		if r := e.e.Region(); r != nil {
+			dim = r.Dimension()
+		}
+		return e.e.Position(), e.e.Rotation(), dim, true
+	}
+	return mgl32.Vec3{}, world.Rotation{}, nil, false
+}
+
+// DimensionNamed is the open dimension BDS's command word names: overworld, nether or
+// the_end; nil if it is not open.
+func (h *Host) DimensionNamed(name string) *world.Dimension {
+	switch name {
+	case "overworld":
+		return h.overworld
+	case "nether":
+		return h.dimension(mcdb.Nether)
+	case "the_end":
+		return h.dimension(mcdb.End)
+	}
+	return nil
+}
