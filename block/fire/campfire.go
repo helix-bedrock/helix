@@ -57,7 +57,8 @@ func (t *Ticker) DouseCampfire(r *world.Region, pos cube.Pos, onlyWet bool) bool
 }
 
 // setCampfire sets the campfire's extinguished state, playing sound at the block's corner as
-// BDS does.
+// BDS does. It skips the campfire's own onPlace, so a campfire relit under water stays lit
+// until a neighbour changes, as in BDS.
 func (t *Ticker) setCampfire(r *world.Region, pos cube.Pos, b uint32, out bool, sound string) bool {
 	states := t.blocks.States(b)
 	next := make(map[string]any, len(states))
@@ -75,7 +76,10 @@ func (t *Ticker) setCampfire(r *world.Region, pos cube.Pos, b uint32, out bool, 
 	r.Broadcast(pos, &packet.LevelSoundEvent{
 		SoundType: sound, Position: mgl32.Vec3{float32(pos[0]), float32(pos[1]), float32(pos[2])}, ExtraData: -1,
 	}, nil)
+	l := t.local(r)
+	l.campfireLit = true
 	t.set(r, pos, id)
+	l.campfireLit = false
 	return true
 }
 

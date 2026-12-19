@@ -308,7 +308,7 @@ func (t *Ticker) Placed(r *world.Region, pos cube.Pos, block uint32, layer uint8
 		if !t.soulSurvives(r, pos) {
 			t.remove(r, pos)
 		}
-	case layer == 0 && t.is(block, isCampfire), layer == 1 && t.campfireAt(r, pos):
+	case layer == 0 && t.is(block, isCampfire) && !t.local(r).campfireLit, layer == 1 && t.campfireAt(r, pos):
 		t.campfireChanged(r, pos)
 	case layer == 0 && t.is(block, isCandle), layer == 1 && t.candleAt(r, pos):
 		t.candleChanged(r, pos)
@@ -395,6 +395,9 @@ type local struct {
 	// aging is set while a fire changes to an older age: BDS runs onPlace only when the block
 	// type changes, and Placed runs on any change of state.
 	aging bool
+	// campfireLit is set while a campfire is lit or put out: that is a change of state, not of
+	// block type, so as in BDS its onPlace (which puts it out under water) does not run.
+	campfireLit bool
 }
 
 // newLocal makes a region's working state.
