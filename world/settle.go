@@ -1,6 +1,9 @@
 package world
 
 import (
+	"slices"
+	"sync"
+
 	"github.com/helix-bedrock/world/chunk"
 	"github.com/helix-bedrock/world/mcdb"
 )
@@ -30,14 +33,26 @@ func (d *Dimension) settleChunk(pos mcdb.ChunkPos, col *chunk.Column) (edge []ch
 	if d.conf.Settler == nil {
 		return nil
 	}
+	buf := settleBufs.Get().(*[]chunk.ScheduledBlockUpdate)
 	defer func() {
 		if r := recover(); r != nil {
 			d.log.Error("settle chunk", "pos", pos, "panic", r)
 			edge = nil
 		}
+		settleBufs.Put(buf)
 	}()
-	return d.conf.Settler.Settle(pos, col, nil)
+	*buf = d.conf.Settler.Settle(pos, col, (*buf)[:0])
+	if len(*buf) == 0 {
+		return nil
+	}
+	// The chunk keeps its edge for up to settleTicks ticks: an exact copy, not the
+	// doubled array the scratch grew to.
+	return slices.Clone(*buf)
 }
+
+// settleBufs holds the scratch slices Settle appends a chunk's edge to on the loading
+// workers. One holds at most a chunk's side blocks (4 × 16 × height).
+var settleBufs = sync.Pool{New: func() any { return new([]chunk.ScheduledBlockUpdate) }}
 
 // settleTicks is how many of its ticks a chunk keeps asking about edge blocks whose next
 // chunk is not loaded; after that they are dropped (the next chunk is most likely in
