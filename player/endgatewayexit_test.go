@@ -149,3 +149,37 @@ func TestLinkRingGateway(t *testing.T) {
 	})
 	<-checked
 }
+
+// TestGatewayUnloadedExit sends a dropped item through a gateway whose exit chunk no
+// region holds: it waits for the chunk to load and then goes.
+func TestGatewayUnloadedExit(t *testing.T) {
+	p, d := meleeScene(t)
+	p.s.end = d
+	at, exit := cube.Pos{4, -1, 4}, cube.Pos{2000, 60, 2000}
+	var item *ItemActor
+	runIn(t, d, func(r *world.Region) {
+		setNamed(t, p, r, at, blockname.EndGateway, nil)
+		p.s.gatewayAt(r, at).SetExit(r, at, exit)
+		p.teleportFeet(mgl32.Vec3{12.5, -1, 12.5}, p.entity.Rotation())
+		item = p.s.SpawnItem(d, ItemStack{Name: "minecraft:stone", Count: 1}, mgl32.Vec3{4.5, -0.9, 4.5}, mgl32.Vec3{})
+	})
+	if item == nil {
+		t.Fatal("no item")
+	}
+	want := mgl32.Vec3{2000.5, 61, 2000.5}
+	deadline := time.Now().Add(20 * time.Second)
+	for {
+		var at mgl32.Vec3
+		done := make(chan struct{})
+		d.RunAt(chunkAt(world.BlockAt(item.entity.Position())), func(*world.Region) { at = item.entity.Position(); close(done) })
+		<-done
+		// It falls once there: x and z tell it went.
+		if at[0] == want[0] && at[2] == want[2] && at[1] <= want[1] {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("item at %v, want it at the exit %v", at, want)
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+}

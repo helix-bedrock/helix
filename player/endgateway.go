@@ -54,7 +54,32 @@ type EndGateway struct {
 	findExit bool
 	// found is the scratch list of entities in the gateway's chunk area.
 	found []*world.Entity
+	// trips are the mobs, items and projectiles sent to an exit chunk no region had loaded
+	// yet: they go as soon as it has, retried each tick. BDS loads the chunk and moves
+	// them at once.
+	trips []gatewayTrip
+	// hold keeps the exit chunk loading for trips; holdLeft is the ticks it is still kept
+	// after the last trip went, so the arrival is not unloaded under it.
+	hold     *world.Ticket
+	holdLeft int32
 }
+
+// gatewayTrip is an entity waiting for its exit chunk to load.
+type gatewayTrip struct {
+	// e is the entity; feet where its feet go.
+	e    *world.Entity
+	feet mgl32.Vec3
+	// ticks is how long it has waited; it is dropped after gatewayTripTicks.
+	ticks int32
+}
+
+const (
+	// gatewayTripTicks is how long an entity waits for its exit chunk before the trip is
+	// called off: 30 seconds.
+	gatewayTripTicks = 600
+	// gatewayHoldTicks is how long the exit chunk stays held after the last trip went.
+	gatewayHoldTicks = 40
+)
 
 // loadEndGateway brings back a saved end gateway, or one world generation made.
 func (s *Host) loadEndGateway(saved map[string]any) *EndGateway {
@@ -123,6 +148,7 @@ func (g *EndGateway) TickBlockEntity(r *world.Region, pos cube.Pos) {
 		g.findExit = false
 		g.s.LinkEndGateway(pos, false, nil)
 	}
+	g.retryTrips(r, pos)
 	// As in BDS a gateway with no exit yet sends those in it to 0, 0, 0.
 	if g.cooldown > 0 {
 		return
@@ -140,17 +166,86 @@ func (g *EndGateway) teleport(r *world.Region, pos cube.Pos) {
 	defer clear(g.found)
 	to := mgl32.Vec3{float32(g.exit[0]) + 0.5, float32(g.exit[1]) + 1, float32(g.exit[2]) + 0.5}
 	for _, e := range g.found {
-		if !g.s.gatewayTakes(e, lo, hi) {
+		if !g.s.gatewayTakes(e, lo, hi) || g.waiting(e) {
 			continue
 		}
 		g.cooldown = endGatewayBusy
 		if !g.s.gatewayMove(e, to) {
+			g.wait(r, e, to)
 			continue
 		}
-		g.cooldown = endGatewayCooldown
-		r.Broadcast(pos, &packet.BlockEvent{Position: blockPos(pos), EventType: endGatewayEvent}, nil)
-		r.SendBlockEntity(pos)
+		g.went(r, pos)
 	}
+}
+
+// went ends a trip as BDS: the gateway cools down and the client is told to flash it.
+func (g *EndGateway) went(r *world.Region, pos cube.Pos) {
+	g.cooldown = endGatewayCooldown
+	r.Broadcast(pos, &packet.BlockEvent{Position: blockPos(pos), EventType: endGatewayEvent}, nil)
+	r.SendBlockEntity(pos)
+}
+
+// waiting reports e waiting for its exit chunk.
+func (g *EndGateway) waiting(e *world.Entity) bool {
+	for _, t := range g.trips {
+		if t.e == e {
+			return true
+		}
+	}
+	return false
+}
+
+// wait keeps a mob, item or projectile whose exit chunk is not loaded for a later tick
+// and has the chunk loaded. Players and the dead do not wait.
+func (g *EndGateway) wait(r *world.Region, e *world.Entity, feet mgl32.Vec3) {
+	switch o := e.Owner().(type) {
+	case *Mob:
+		if o.Dead() {
+			return
+		}
+	case *ItemActor, *Projectile:
+	default:
+		return
+	}
+	if e.Removed() {
+		return
+	}
+	g.trips = append(g.trips, gatewayTrip{e: e, feet: feet})
+	if g.hold == nil {
+		g.hold = r.Dimension().KeepLoaded(world.Chunks(chunkAt(world.BlockAt(feet))), false)
+	}
+	g.holdLeft = gatewayHoldTicks
+}
+
+// retryTrips moves those waiting whose exit chunk has loaded, and lets the chunk go a
+// while after the last one went.
+func (g *EndGateway) retryTrips(r *world.Region, pos cube.Pos) {
+	if len(g.trips) == 0 {
+		if g.hold != nil {
+			if g.holdLeft--; g.holdLeft <= 0 {
+				g.hold.Release()
+				g.hold = nil
+			}
+		}
+		return
+	}
+	kept := g.trips[:0]
+	for _, t := range g.trips {
+		// One that walked into another region or went away is no longer the gateway's.
+		if t.e.Removed() || t.e.Region() != r {
+			continue
+		}
+		if g.s.gatewayMove(t.e, t.feet) {
+			g.went(r, pos)
+			continue
+		}
+		if t.ticks++; t.ticks < gatewayTripTicks {
+			kept = append(kept, t)
+		}
+	}
+	clear(g.trips[len(kept):])
+	g.trips = kept
+	g.holdLeft = gatewayHoldTicks
 }
 
 // gatewayTakes reports whether an end gateway between lo and hi takes e: its box meets the
@@ -191,7 +286,8 @@ func (s *Host) gatewayBox(e *world.Entity) (lo, hi mgl32.Vec3, ok bool) {
 }
 
 // gatewayMove moves e's feet to feet, false if it did not go: a player that is dead, a
-// spectator or changing dimension, or anything else whose exit chunk is not loaded. A mob
+// spectator or changing dimension, or anything else whose exit chunk no region holds yet
+// (it then waits for the chunk, EndGateway.wait). A mob
 // drops its lead first, as BDS.
 func (s *Host) gatewayMove(e *world.Entity, feet mgl32.Vec3) bool {
 	switch o := e.Owner().(type) {
