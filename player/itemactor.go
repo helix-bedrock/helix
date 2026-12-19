@@ -556,6 +556,13 @@ func (i *ItemActor) collide(r *world.Region, pos mgl32.Vec3) (out mgl32.Vec3, hi
 	if i.noClip {
 		return pos.Add(i.vel), false
 	}
+	pos, pushed := i.s.depenetrate(r, pos, itemHalfSize)
+	hitY = pushed[1]
+	for _, axis := range [...]int{0, 2} {
+		if pushed[axis] {
+			i.vel[axis] = 0
+		}
+	}
 	for _, axis := range [...]int{1, 0, 2} {
 		d := i.clip(r, pos, axis, i.vel[axis])
 		if d != i.vel[axis] {
@@ -568,6 +575,70 @@ func (i *ItemActor) collide(r *world.Region, pos mgl32.Vec3) (out mgl32.Vec3, hi
 		pos[axis] += d
 	}
 	return pos, hitY
+}
+
+// depenetrateLimit is the deepest overlap with a block's box, in blocks on each axis,
+// that the move pushes an item out of at once, as BDS's move does.
+const depenetrateLimit = 1.0
+
+// depenetrate moves a box half across around pos out of the block boxes it is inside,
+// as BDS's move does before it sweeps: each box it overlaps on all three axes pushes it
+// the shortest way out (x before y before z on a tie), boxes taken from the last to the
+// first, each seeing where the earlier ones moved it. So an item dropped into the lower
+// half of a stair is pushed off the step onto the slab instead of falling through.
+// pushed reports the axes it was moved along.
+func (s *Host) depenetrate(r *world.Region, pos mgl32.Vec3, half float32) (out mgl32.Vec3, pushed [3]bool) {
+	lo := mgl32.Vec3{pos[0] - half, pos[1] - half, pos[2] - half}
+	hi := mgl32.Vec3{pos[0] + half, pos[1] + half, pos[2] + half}
+	// One block lower too, for the 1.5 high boxes of fences and walls.
+	for x := itemFloor(hi[0]); x >= itemFloor(lo[0]); x-- {
+		for y := itemFloor(hi[1]); y >= itemFloor(lo[1])-1; y-- {
+			for z := itemFloor(hi[2]); z >= itemFloor(lo[2]); z-- {
+				b, ok := r.Block(cube.Pos{x, y, z}, 0)
+				if !ok {
+					continue
+				}
+				origin := mgl32.Vec3{float32(x), float32(y), float32(z)}
+				boxes := s.boxesFor(r, cube.Pos{x, y, z}, b, lo, hi)
+				for n := len(boxes) - 1; n >= 0; n-- {
+					axis, by := exitBox(lo, hi, origin, boxes[n])
+					if by == 0 {
+						continue
+					}
+					lo[axis] += by
+					hi[axis] += by
+					pos[axis] += by
+					pushed[axis] = true
+				}
+			}
+		}
+	}
+	return pos, pushed
+}
+
+// exitBox returns the shortest way out of a block's box at origin for the box lo..hi:
+// the axis and the signed distance, or 0 when lo..hi is not inside it on all three axes
+// or the way out is deeper than depenetrateLimit.
+func exitBox(lo, hi, origin mgl32.Vec3, box registry.Box) (int, float32) {
+	best, by := 0, float32(0)
+	for n := range 3 {
+		up := origin[n] + box[n+3] - lo[n]
+		down := hi[n] - (origin[n] + box[n])
+		if up <= clipSkin || down <= clipSkin {
+			return 0, 0
+		}
+		d := up
+		if down < up {
+			d = -down
+		}
+		if n == 0 || abs32(d) < abs32(by) {
+			best, by = n, d
+		}
+	}
+	if abs32(by) > depenetrateLimit {
+		return 0, 0
+	}
+	return best, by
 }
 
 // clip returns how far of d the item's box can move along axis before it

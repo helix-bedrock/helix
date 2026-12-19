@@ -9,7 +9,7 @@ import (
 	"github.com/helix-bedrock/world/cube"
 )
 
-// BDS 1.26.60's push out of blocks, which only items and experience orbs run.
+// BDS 1.26.70's push out of blocks, which only items and experience orbs run.
 const (
 	// pushSpeed is how fast it leaves a block, pushSpeedStairs how fast it leaves stairs.
 	pushSpeed       = 0.25
@@ -28,9 +28,9 @@ const (
 var pushDirs = [...]mgl32.Vec3{{0, -1, 0}, {0, 1, 0}, {0, 0, -1}, {0, 0, 1}, {-1, 0, 0}, {1, 0, 0}}
 
 // pushDirection is BDS's choice of way out from a position in a block: the nearest open
-// side, tried in the order west, east, down, up, north, south. BDS counts east as a whole
-// block away once it picks it, so any other open side beats it; that is copied too. closed
-// is in the order of the push constants.
+// side, tried in the order west, east, down, up, north, south, each only when strictly
+// nearer, so a tie goes to the side tried first. closed is in the order of the push
+// constants.
 func pushDirection(at cube.Pos, pos mgl32.Vec3, closed *[pushNowhere]bool) int {
 	fx, fy, fz := pos[0]-float32(at[0]), pos[1]-float32(at[1]), pos[2]-float32(at[2])
 	dist, dir := float32(math.MaxFloat32), pushNowhere
@@ -38,7 +38,7 @@ func pushDirection(at cube.Pos, pos mgl32.Vec3, closed *[pushNowhere]bool) int {
 		dist, dir = fx, pushWest
 	}
 	if !closed[pushEast] && dist > 1-fx {
-		dist, dir = 1, pushEast
+		dist, dir = 1-fx, pushEast
 	}
 	if !closed[pushDown] && dist > fy {
 		dist, dir = fy, pushDown

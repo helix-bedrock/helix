@@ -356,3 +356,23 @@ func TestPowderSnowIntoBubbleColumn(t *testing.T) {
 		}
 	})
 }
+
+// TestItemPushedOffStairStep checks an item dropped into the lower half of a stair, as a
+// dispenser facing down drops it: BDS 1.26.70 moves it off the step onto the slab top,
+// to the low side, instead of letting it fall through (measured on BDS).
+func TestItemPushedOffStairStep(t *testing.T) {
+	p, d := machineWorld(t)
+	at := cube.Pos{1, 69, 1}
+	for _, c := range []struct {
+		weirdo int32
+		wantX  float32
+	}{{1, 1.625}, {0, 1.375}} {
+		onRegion(d, func(r *world.Region) {
+			setNamed(t, p, r, at, "minecraft:stone_stairs", map[string]any{"weirdo_direction": c.weirdo, "upside_down_bit": uint8(0)})
+			got, pushed := p.s.depenetrate(r, mgl32.Vec3{1.5, 69.6, 1.5}, itemHalfSize)
+			if !pushed[0] || !pushed[1] || abs32(got[0]-c.wantX) > 1e-4 || abs32(got[1]-69.625) > 1e-4 || got[2] != 1.5 {
+				t.Errorf("weirdo %d: at %v, pushed %v", c.weirdo, got, pushed)
+			}
+		})
+	}
+}

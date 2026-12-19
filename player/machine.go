@@ -27,11 +27,18 @@ const (
 	ejectReach = 0.7
 	// machineBucketPour is the click's data when a dispenser pours a bucket.
 	machineBucketPour = 1000
-	ejectLow          = 0.3
-	ejectUp           = 0.2
-	// The item appears this far below where it is thrown from.
+	// ejectLow is how high above the bottom of the block an item thrown sideways starts.
+	ejectLow = 0.3
+	// ejectUp is the upward speed, in blocks per tick, of an item thrown sideways or
+	// down; BDS throws an item from a machine facing down upwards too.
+	ejectUp = 0.2
+	// ejectDropSide and ejectDropVertical are how far below where it is thrown from the
+	// item appears, thrown sideways or up.
 	ejectDropSide     = -0.15625
 	ejectDropVertical = -0.125
+	// ejectDownY is where an item thrown down appears, as an offset from the bottom of
+	// the machine: its centre 0.4 below it, as measured on BDS 1.26.70.
+	ejectDownY = -0.4
 	// transferCooldownTag is the saved hopper cooldown.
 	transferCooldownTag = "TransferCooldown"
 )
@@ -978,15 +985,18 @@ func (s *Host) eject(r *world.Region, stack ItemStack, pos cube.Pos, dir, at mgl
 	eject := &s.redstone.Get().Dispenser
 	speed := eject.Speed + rand.Float32()*eject.SpeedExtra //nolint:gosec // gameplay randomness
 	vel := mgl32.Vec3{dir[0] * speed, ejectUp, dir[2] * speed}
-	if dir[1] != 0 {
-		vel[1] = dir[1] * speed
+	if dir[1] > 0 {
+		vel[1] = speed
 	}
 	for n := range 3 {
 		vel[n] += float32(rand.NormFloat64()) * eject.Spread //nolint:gosec // gameplay randomness
 	}
-	if dir[1] == 0 {
+	switch {
+	case dir[1] == 0:
 		at[1] += ejectDropSide
-	} else {
+	case dir[1] < 0:
+		at[1] = float32(pos[1]) + ejectDownY
+	default:
 		at[1] += ejectDropVertical
 	}
 	s.spawnItemFor(r, stack, at, vel, chestPickupDelay, 0)

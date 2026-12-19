@@ -199,8 +199,9 @@ func TestPushDirection(t *testing.T) {
 		{"nearest is west", mgl32.Vec3{0.1, 0.5, 0.5}, &open, pushWest},
 		{"nearest is north", mgl32.Vec3{0.5, 0.5, 0.1}, &open, pushNorth},
 		{"nearest is south", mgl32.Vec3{0.5, 0.5, 0.9}, &open, pushSouth},
-		// BDS counts east as a whole block, so it goes down instead though east is nearer.
-		{"east loses to down", mgl32.Vec3{0.9, 0.5, 0.5}, &open, pushDown},
+		// Measured on BDS 1.26.70: an item on a stair's slab at x 0.625 goes east.
+		{"nearest is east", mgl32.Vec3{0.625, 0.5, 0.5}, &open, pushEast},
+		{"a tie goes west", mgl32.Vec3{0.5, 0.5, 0.5}, &open, pushWest},
 		{"only the top is open", mgl32.Vec3{0.1, 0.1, 0.1}, &top, pushUp},
 		{"only east is open", mgl32.Vec3{0.1, 0.1, 0.1}, &eastOnly, pushEast},
 		{"nothing is open", mgl32.Vec3{0.5, 0.5, 0.5}, &all, pushNowhere},
