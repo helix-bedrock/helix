@@ -204,13 +204,13 @@ func (t *EntityTables) pool(p *pool, c *EntityContext, dst []Drop, depth int) []
 		}
 		return dst
 	}
-	// The bonus draw comes before the roll count's and is taken even with no luck, as BDS
-	// takes it (read in 1.21.3; the 1.26.70 code could not be found to check).
-	f := c.Random.Float()
+	// The roll count is drawn first, then the bonus float, which is taken even with no luck.
+	// Matches BDS 1.26.70: checked against real vault rewards from a seeded roll.
 	n := p.Rolls.Min
 	if p.Rolls.Max >= p.Rolls.Min {
 		n += c.Random.Intn(p.Rolls.Max - p.Rolls.Min + 1)
 	}
+	f := c.Random.Float()
 	n += int32(math.Floor(float64(((p.Bonus.Max-p.Bonus.Min)*f + p.Bonus.Min) * c.Luck)))
 	for range max(n, 0) {
 		total := int32(0)
