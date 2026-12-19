@@ -20,6 +20,37 @@ type JSON string
 // Literal is a fixed word, such as "set" in /time set. Its word is the field's cmd tag.
 type Literal struct{}
 
+// Chain is the rest of a chained command such as /execute: the next subcommand, read
+// against the same command's struct overloads. A command with a Chain argument is sent to
+// clients as BDS sends /execute, and its Targets are not resolved while the line is read:
+// their List is empty, and the command resolves Selector itself from the source each
+// subcommand gives. Chain comes last; Optional[Chain] lets a subcommand end the line.
+type Chain struct {
+	// Next is the next subcommand: the overload struct it matched, filled with its values.
+	Next Runnable
+}
+
+// CommandLine is a whole command typed as the last argument, as /execute run takes it,
+// with or without the slash. Its syntax is checked when the line is read; Run runs it.
+type CommandLine struct {
+	// line is the command as typed.
+	line string
+	// m is the manager that runs it.
+	m *Manager
+}
+
+// String is the command as typed.
+func (l CommandLine) String() string { return l.line }
+
+// Run runs the command for a source, through the same manager, middleware included, and
+// returns what the source is told.
+func (l CommandLine) Run(src Source) *Output {
+	if l.m == nil {
+		return &Output{}
+	}
+	return l.m.Execute(src, l.line)
+}
+
 // Coord is one coordinate as typed: a number, ~ (from the source) or ^ (along where the
 // source looks), with an offset.
 type Coord struct {
@@ -156,6 +187,8 @@ const (
 	kindTargets
 	kindLiteral
 	kindEnum
+	kindChain
+	kindCommandLine
 )
 
 // param is one argument of an overload.
@@ -175,6 +208,9 @@ type overload struct {
 	// run is called with the parsed values, in params order; a left out optional is the
 	// zero reflect.Value.
 	run func(src Source, values []reflect.Value, out *Output)
+	// build fills the overload's struct with the parsed values, for a Chain; nil for a
+	// Builder overload, which has no struct.
+	build func(values []reflect.Value) Runnable
 }
 
 var (
@@ -185,6 +221,8 @@ var (
 	typeBlockPosition = reflect.TypeFor[BlockPosition]()
 	typeTargets       = reflect.TypeFor[Targets]()
 	typeRelativeFloat = reflect.TypeFor[RelativeFloat]()
+	typeChain         = reflect.TypeFor[Chain]()
+	typeCommandLine   = reflect.TypeFor[CommandLine]()
 	typeEnum          = reflect.TypeFor[Enum]()
 	typeOptional      = reflect.TypeFor[optionalField]()
 )
@@ -219,6 +257,10 @@ func paramOf(name string, t reflect.Type, literal string) (param, error) {
 		p.kind = kindTargets
 	case t == typeRelativeFloat:
 		p.kind = kindRelativeFloat
+	case t == typeChain:
+		p.kind = kindChain
+	case t == typeCommandLine:
+		p.kind = kindCommandLine
 	case t.Kind() == reflect.String && t.Implements(typeEnum):
 		e, _ := reflect.Zero(t).Interface().(Enum)
 		if e.Type() == "" {
@@ -251,8 +293,8 @@ func checkParams(params []param) error {
 		} else if optional {
 			return fmt.Errorf("argument %s: required after an optional one", p.name)
 		}
-		if (p.kind == kindText || p.kind == kindJSON) && i != len(params)-1 {
-			return fmt.Errorf("argument %s: Text takes the rest of the line, so it comes last", p.name)
+		if (p.kind == kindText || p.kind == kindJSON || p.kind == kindChain || p.kind == kindCommandLine) && i != len(params)-1 {
+			return fmt.Errorf("argument %s: takes the rest of the line, so it comes last", p.name)
 		}
 	}
 	return nil
@@ -292,7 +334,7 @@ func structOverload(r Runnable) (overload, error) {
 	if err := checkParams(params); err != nil {
 		return overload{}, err
 	}
-	return overload{params: params, run: func(src Source, values []reflect.Value, out *Output) {
+	fill := func(values []reflect.Value) Runnable {
 		v := reflect.New(t).Elem()
 		for i, idx := range fields {
 			if !values[i].IsValid() {
@@ -310,7 +352,11 @@ func structOverload(r Runnable) (overload, error) {
 		if ptr {
 			run = v.Addr().Interface()
 		}
-		if r, ok := run.(Runnable); ok {
+		r, _ := run.(Runnable)
+		return r
+	}
+	return overload{params: params, build: fill, run: func(src Source, values []reflect.Value, out *Output) {
+		if r := fill(values); r != nil {
 			r.Run(src, out)
 		}
 	}}, nil

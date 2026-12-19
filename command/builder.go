@@ -185,6 +185,9 @@ func (b *Builder) Build() (*Command, error) {
 			if err != nil {
 				return nil, fmt.Errorf("command: %s: overload %d: %w", b.name, i, err)
 			}
+			if p.kind == kindChain {
+				return nil, fmt.Errorf("command: %s: overload %d: argument %s: a Chain needs struct overloads", b.name, i, a.name)
+			}
 			p.optional = p.optional || a.optional
 			params[j] = p
 		}

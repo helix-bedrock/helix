@@ -58,3 +58,13 @@ func (o *Output) Successes() uint32 { return o.successes }
 
 // Failed reports whether the output has a failure and no success.
 func (o *Output) Failed() bool { return o.successes == 0 && len(o.messages) > 0 }
+
+// Append adds another output's lines and successes to this one, as a command that runs
+// other commands, such as /execute run, reports theirs.
+func (o *Output) Append(other *Output) {
+	if other == nil {
+		return
+	}
+	o.messages = append(o.messages, other.messages...)
+	o.successes += other.successes
+}

@@ -289,10 +289,28 @@ func (m *matcher) read(sc *scanner, p param) (reflect.Value, *parseError) {
 			return reflect.Value{}, sc.syntaxAt(start)
 		}
 		return reflect.ValueOf(RelativeFloat{Value: c.Value, Relative: c.Relative}), nil
+	case kindChain:
+		next, err := m.chain(sc)
+		if err != nil {
+			return reflect.Value{}, err
+		}
+		return reflect.ValueOf(Chain{Next: next}), nil
+	case kindCommandLine:
+		sc.skipSpace()
+		start := sc.i
+		line := sc.s[sc.i:]
+		if err := m.checkLine(sc, start); err != nil {
+			return reflect.Value{}, err
+		}
+		sc.i = len(sc.s)
+		return reflect.ValueOf(CommandLine{line: line, m: m.m}), nil
 	case kindTargets:
 		sel, start, err := sc.selector()
 		if err != nil {
 			return reflect.Value{}, err
+		}
+		if m.lazy {
+			return reflect.ValueOf(Targets{Selector: sel}), nil
 		}
 		found := m.src.Targets(sel)
 		if len(found) == 0 {
@@ -349,6 +367,10 @@ type matcher struct {
 	m   *Manager
 	t   *table
 	src Source
+	// cmd is the command being matched, whose overloads a Chain reads the rest against.
+	cmd *Command
+	// lazy leaves Targets unresolved, for chained commands and checked command lines.
+	lazy bool
 }
 
 // try parses rest against one overload.
@@ -370,22 +392,79 @@ func (m *matcher) try(o overload, sc *scanner) ([]reflect.Value, *parseError) {
 	return values, nil
 }
 
-// match finds the overload a line fits and returns how to run it. Without one, the error
+// best fits the rest of a scanner to one of the command's overloads. Without one, the error
 // is the one that got furthest into the line, as BDS reports.
-func (c *Command) match(mt *matcher, name, rest string) (func(Source, *Output), *parseError) {
-	full := "/" + name + " " + rest
-	base := len(full) - len(rest)
-	var best *parseError
-	for _, o := range c.overloads {
-		sc := &scanner{s: rest, base: base, full: full}
-		values, err := mt.try(o, sc)
+func (m *matcher) best(sc *scanner) (overload, []reflect.Value, *parseError) {
+	var bestErr *parseError
+	for _, o := range m.cmd.overloads {
+		try := *sc
+		values, err := m.try(o, &try)
 		if err == nil {
-			o := o
-			return func(src Source, out *Output) { o.run(src, values, out) }, nil
+			*sc = try
+			return o, values, nil
 		}
-		if best == nil || err.start > best.start {
-			best = err
+		if bestErr == nil || err.start > bestErr.start {
+			bestErr = err
 		}
 	}
-	return nil, best
+	return overload{}, nil, bestErr
+}
+
+// chain reads the rest of the line as the next subcommand of the same command.
+func (m *matcher) chain(sc *scanner) (Runnable, *parseError) {
+	sc.skipSpace()
+	start := sc.i
+	o, values, err := m.best(sc)
+	if err != nil {
+		return nil, err
+	}
+	if o.build == nil {
+		return nil, sc.syntaxAt(start)
+	}
+	return o.build(values), nil
+}
+
+// checkLine checks the syntax of a command typed as an argument, from start to the end of
+// the line, as the source would run it: a command it may not run is unknown.
+func (m *matcher) checkLine(sc *scanner, start int) *parseError {
+	line := sc.s[start:]
+	if strings.HasPrefix(line, "/") {
+		start++
+		line = line[1:]
+	}
+	name, _, _ := strings.Cut(line, " ")
+	c, ok := m.t.byName[strings.ToLower(name)]
+	if !ok || m.src.Permission() < c.permission || c.permission == Internal && m.src.Permission() != Internal {
+		return sc.syntaxAt(start)
+	}
+	inner := &matcher{m: m.m, t: m.t, src: m.src, cmd: c, lazy: true}
+	at := start + len(name)
+	rest := &scanner{s: sc.s, i: at, base: sc.base, full: sc.full}
+	_, _, err := inner.best(rest)
+	return err
+}
+
+// chained reports whether the command has a Chain argument.
+func (c *Command) chained() bool {
+	for _, o := range c.overloads {
+		for _, p := range o.params {
+			if p.kind == kindChain {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// match finds the overload a line fits and returns how to run it.
+func (c *Command) match(mt *matcher, name, rest string) (func(Source, *Output), *parseError) {
+	full := "/" + name + " " + rest
+	sc := &scanner{s: rest, base: len(full) - len(rest), full: full}
+	m := *mt
+	m.cmd, m.lazy = c, c.chained()
+	o, values, err := m.best(sc)
+	if err != nil {
+		return nil, err
+	}
+	return func(src Source, out *Output) { o.run(src, values, out) }, nil
 }

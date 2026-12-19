@@ -1,6 +1,7 @@
 package command
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 
@@ -16,6 +17,33 @@ type listBuilder struct {
 	softIndex  map[string]uint32
 	// names are the names of the enums so far.
 	names map[string]bool
+	// chainWords indexes the words of chained subcommands.
+	chainWords map[string]uint32
+}
+
+// argTypeCommandLine is the argument type BDS 1.26.70 sends for a whole command typed as an
+// argument (/execute run). The protocol library's list of argument types ends three short of
+// 1.26.70's, so its command type is not this one.
+const argTypeCommandLine = 0x5a
+
+// chainWord is the index of a chained subcommand's word, added once.
+func (b *listBuilder) chainWord(w string) uint32 {
+	if i, ok := b.chainWords[w]; ok {
+		return i
+	}
+	i := uint32(len(b.pk.ChainedSubcommandValues)) //nolint:gosec // few words
+	b.pk.ChainedSubcommandValues = append(b.pk.ChainedSubcommandValues, w)
+	b.chainWords[w] = i
+	return i
+}
+
+// chainName is the name BDS gives a command's chained subcommand set: /execute's is
+// ExecuteChainedOption_0.
+func chainName(command string) string {
+	if command == "" {
+		return ""
+	}
+	return strings.ToUpper(command[:1]) + command[1:] + "ChainedOption_0"
 }
 
 // value is the index of an enum value, added once.
@@ -73,13 +101,21 @@ var argTypes = map[kind]uint32{
 	kindInt: protocol.CommandArgTypeInt, kindFloat: protocol.CommandArgTypeFloat, kindString: protocol.CommandArgTypeString,
 	kindText: protocol.CommandArgTypeMessage, kindJSON: protocol.CommandArgTypeJSON, kindPosition: protocol.CommandArgTypePosition,
 	kindBlockPosition: protocol.CommandArgTypeBlockPosition, kindTargets: protocol.CommandArgTypeTarget,
-	kindRelativeFloat: protocol.CommandArgTypeRValue,
+	kindRelativeFloat: protocol.CommandArgTypeRValue, kindCommandLine: argTypeCommandLine,
 }
 
-// param is the protocol's form of an argument.
-func (b *listBuilder) param(m *Manager, t *table, src Source, p param) protocol.CommandParameter {
+// param is the protocol's form of an argument; chain is the index of the command's chained
+// subcommand set, for a Chain.
+func (b *listBuilder) param(m *Manager, t *table, src Source, p param, chain uint32) protocol.CommandParameter {
 	out := protocol.CommandParameter{Name: p.name, Optional: p.optional}
 	switch p.kind {
+	case kindChain:
+		out.Type = protocol.CommandArgValid | protocol.CommandArgTypeChainedCommand | chain
+		out.Options = protocol.ParamOptionAsChainedCommand
+	case kindCommandLine:
+		// BDS marks its command argument as one with a semantic constraint.
+		out.Type = protocol.CommandArgValid | argTypeCommandLine
+		out.Options = protocol.ParamOptionHasSemanticConstraint
 	case kindBool:
 		out.Type = protocol.CommandArgValid | protocol.CommandArgEnum | b.enum(EnumBoolean, []string{"true", "false"})
 	case kindLiteral:
@@ -106,7 +142,7 @@ func Visible(c *Command, src Source) bool {
 // enum options it would be offered.
 func (m *Manager) Packet(src Source) *packet.AvailableCommands {
 	t := m.state.Load()
-	b := &listBuilder{pk: &packet.AvailableCommands{}, valueIndex: map[string]uint32{}, enumIndex: map[string]uint32{}, softIndex: map[string]uint32{}, names: map[string]bool{}}
+	b := &listBuilder{pk: &packet.AvailableCommands{}, valueIndex: map[string]uint32{}, enumIndex: map[string]uint32{}, softIndex: map[string]uint32{}, names: map[string]bool{}, chainWords: map[string]uint32{}}
 	for _, c := range t.commands {
 		if !Visible(c, src) {
 			continue
@@ -116,16 +152,44 @@ func (m *Manager) Packet(src Source) *packet.AvailableCommands {
 			// BDS's alias enum, as registerAlias names it; it holds the aliases.
 			pc.AliasesOffset = b.enum(c.name+"CommandAliases", c.aliases)
 		}
+		chained := c.chained()
+		chain := uint32(len(b.pk.ChainedSubcommands)) //nolint:gosec // few chained commands
+		set := protocol.ChainedSubcommand{Name: chainName(c.name)}
 		for _, o := range c.overloads {
-			po := protocol.CommandOverload{}
+			po := protocol.CommandOverload{Chaining: chained}
 			for _, p := range o.params {
-				po.Parameters = append(po.Parameters, b.param(m, t, src, p))
+				po.Parameters = append(po.Parameters, b.param(m, t, src, p, chain))
+			}
+			if chained && len(o.params) > 0 {
+				b.addChainWords(&set, m, t, src, o.params[0], po.Parameters[0])
 			}
 			pc.Overloads = append(pc.Overloads, po)
+		}
+		if chained {
+			pc.ChainedSubcommandOffsets = []uint32{chain}
+			b.pk.ChainedSubcommands = append(b.pk.ChainedSubcommands, set)
 		}
 		b.pk.Commands = append(b.pk.Commands, pc)
 	}
 	return b.pk
+}
+
+// addChainWords adds the words a chained command's overload starts with to its subcommand
+// set, each pointing at the enum it is sent as, in the order the overloads first use them.
+func (b *listBuilder) addChainWords(set *protocol.ChainedSubcommand, m *Manager, t *table, src Source, first param, sent protocol.CommandParameter) {
+	if sent.Type&protocol.CommandArgEnum == 0 {
+		return
+	}
+	words := []string{first.literal}
+	if first.kind == kindEnum {
+		words = m.optionsOf(t, first.enum, src)
+	}
+	for _, w := range words {
+		i := b.chainWord(w)
+		if !slices.ContainsFunc(set.Values, func(v protocol.ChainedSubcommandValue) bool { return v.Index == i }) {
+			set.Values = append(set.Values, protocol.ChainedSubcommandValue{Index: i, Value: sent.Type & 0xffff})
+		}
+	}
 }
 
 // SoftEnumUpdate is the packet that gives a source a dynamic enum's options now.
