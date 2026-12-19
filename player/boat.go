@@ -123,8 +123,12 @@ type Boat struct {
 	motion boatMotion
 	// groups are its component groups the bubble columns change (boatbubble.go).
 	groups boatGroups
-	// near is scratch space for the players that push it.
+	// near is scratch space for the players that push it and the stackable entities
+	// around it.
 	near []*world.Entity
+	// stacked is the boxes of the other stackable entities (boats and minecarts) near it
+	// while it thinks, solids in its own move (is_stackable).
+	stacked []stackSolid
 	// lastEyes is the position the driver's client last sent; traceTicks counts down the
 	// ticks logged at debug level after the driver got out.
 	lastEyes   mgl32.Vec3

@@ -101,7 +101,8 @@ func (b *Boat) physics(r *world.Region, e *world.Entity) {
 	}
 }
 
-// plan is the boat's move from the blocks and players alone.
+// plan is the boat's move from the blocks, the players that push it and the other
+// stackable entities (boats and minecarts) it lands on or runs into.
 func (b *Boat) plan(r *world.Region, e *world.Entity) thought {
 	m := &b.motion
 	pos := e.Position()
@@ -138,8 +139,12 @@ func (b *Boat) plan(r *world.Region, e *world.Entity) thought {
 	}
 	lo, hi := boatBox(pos)
 	hitY := false
+	b.near, b.stacked = appendStacked(r, e, b.near, b.stacked, lo, hi)
 	for _, axis := range [...]int{1, 0, 2} {
 		d := b.s.clipSweep(r, lo, hi, axis, m.vel[axis])
+		for _, o := range b.stacked {
+			d = clipBox(lo, hi, o.at, o.box, axis, d)
+		}
 		if d != m.vel[axis] {
 			hitY = hitY || axis == 1
 			if axis != 1 {
