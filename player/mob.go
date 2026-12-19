@@ -586,8 +586,8 @@ func (p *Player) feet() mgl32.Vec3 {
 // --- mob.Hooks ---
 
 // Attack is the mob's melee hit: on a player its attack damage through the TakeHit system
-// (scaled by the difficulty there), after its weapon's after-attack enchantments, then a
-// push away from the mob and its weapon's extra knockback; on another mob, attackMob.
+// (scaled by the difficulty there), after its weapon's Knockback push and after-attack
+// enchantments, then a push away from the mob; on another mob, attackMob.
 func (m *Mob) Attack(_ *mob.Mob, target behavior.ID) (hit, killed bool) {
 	// BDS swings and broadcasts ActorEvent 4 before it
 	// looks at the target.
@@ -611,7 +611,8 @@ func (m *Mob) Attack(_ *mob.Mob, target behavior.ID) (hit, killed bool) {
 		return false, false
 	}
 	// BDS runs the weapon's after-attack enchantments (Fire Aspect, Bane) before the hurt, so
-	// they land even when the hurt is refused.
+	// they land even when the hurt is refused; its Knockback push comes first.
+	m.weaponKnockback(p)
 	m.afterAttack(p)
 	if !m.hitPlayer(r, p, m.meleeDamage(p), true) {
 		return false, false
@@ -642,7 +643,6 @@ func (m *Mob) hitPlayerCause(r *world.Region, p *Player, damage float32, cause D
 		def := hitPush{push: p.Tuning(TuneKnockbackPush), lift: p.Tuning(TuneKnockbackLift), liftCap: p.Tuning(TuneKnockbackCap), retain: p.Tuning(TuneKnockbackRetain)}
 		k := m.hitKnockback(r, behavior.ID(p.entity.UniqueID()), feet, playerHeight, damage, def)
 		vel := knockbackOf(p.move.velocity, away[0], away[2], k.push*resist, k.lift*resist, k.retain, p.Tuning(TuneKnockbackLiftScale), k.liftCap)
-		vel = m.pushPlayerExtra(p, vel, resist)
 		p.move.velocity = vel
 		p.send(&packet.SetActorMotion{EntityRuntimeID: p.runtimeID, Velocity: vel, Tick: p.entity.Tick()})
 		p.flush()
@@ -658,7 +658,8 @@ func (m *Mob) attackMob(o *Mob) (hit, killed bool) {
 	if o == m || o.entity == nil || o.Dead() || o.stand != nil || r == nil {
 		return false, false
 	}
-	m.afterAttack(o) // before the hurt, as for a player target
+	m.weaponKnockback(o) // before the hurt, as for a player target
+	m.afterAttack(o)
 	if !m.hitMob(r, o, m.meleeDamage(o), true) {
 		return false, false
 	}
@@ -686,7 +687,6 @@ func (m *Mob) hitMobCause(r *world.Region, o *Mob, damage float32, cause DamageC
 		v := knockbackOf(mglVec(o.m.Body().Vel), away[0], away[2], k.push, k.lift, k.retain, s.Tuning(TuneKnockbackLiftScale), k.liftCap)
 		o.m.Knock(vec(v))
 		o.entity.Send(&packet.SetActorMotion{EntityRuntimeID: o.entity.RuntimeID(), Velocity: v, Tick: o.entity.Tick()})
-		o.pushExtra(m.yawOf(), m.knockbackExtra())
 	}
 	return true
 }

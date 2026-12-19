@@ -13,8 +13,8 @@ import (
 )
 
 // A mob's weapon as BDS uses it when the mob hits: the damage is in meleeDamage; this file
-// has the rest of BDS's mob attack. The held item's Knockback adds one flat push at any
-// level, and its after-attack enchantments (Fire Aspect, Bane of
+// has the rest of BDS's mob attack. The held item's Knockback pushes the target before the
+// hurt (weaponKnockback), and its after-attack enchantments (Fire Aspect, Bane of
 // Arthropods) act on the target. BDS runs those on a copy of the item, so the weapon does
 // not wear.
 
@@ -41,28 +41,6 @@ func (o *Mob) afterAttack(target Living) {
 	})
 }
 
-// knockbackExtra is the extra push of the mob's hit, in units of the extra-knockback tuning:
-// 1 when its weapon has Knockback at any level, as BDS's mob hit gives one flat push (0.4)
-// whatever the level and with no sprint bonus, else 0. A mob that pushes this way loses 40%
-// of its own level speed, as BDS's.
-func (o *Mob) knockbackExtra() float32 {
-	var level int16
-	o.heldEnchants(func(e *Enchantment, l int16) {
-		if e.Knockback {
-			level = l
-		}
-	})
-	if level <= 0 {
-		return 0
-	}
-	v := o.m.Velocity()
-	o.m.SetVelocity(behavior.Vec3{X: v.X * mobKnockbackKeep, Y: v.Y, Z: v.Z * mobKnockbackKeep})
-	return 1
-}
-
-// mobKnockbackKeep is the share of its level speed a mob keeps after a Knockback push.
-const mobKnockbackKeep = 0.6
-
 // pushExtra is the extra knockback of a hit on the mob: extra along the attacker's yaw (in
 // degrees), on top of the push away it already took, as a player's extra knockback.
 func (o *Mob) pushExtra(yaw, extra float32) {
@@ -77,16 +55,60 @@ func (o *Mob) pushExtra(yaw, extra float32) {
 	o.entity.Send(&packet.SetActorMotion{EntityRuntimeID: o.entity.RuntimeID(), Velocity: v, Tick: o.entity.Tick()})
 }
 
-// pushPlayerExtra is the extra knockback of the mob's hit on p, along the mob's yaw, with
-// resist the player's knockback resistance share. It returns p's new velocity.
-func (o *Mob) pushPlayerExtra(p *Player, vel mgl32.Vec3, resist float32) mgl32.Vec3 {
-	extra := o.knockbackExtra()
-	if extra <= 0 {
+// weaponKnockback is BDS's push from the Knockback on the mob's weapon, level L, which
+// the mob's melee hit runs before the hurt, so it lands even on a refused hit: along the
+// mob's yaw, a target whose knockback resistance r is under 1 keeps half its velocity and
+// gains (1-r) x L x 0.4 level and (1-r) x L x 0.1 up, its upward speed then capped at 0.4;
+// a player is sent its new motion. The mob then keeps 60% of its own level speed.
+func (o *Mob) weaponKnockback(target Living) {
+	var level int16
+	o.heldEnchants(func(e *Enchantment, l int16) {
+		if e.Knockback {
+			level = l
+		}
+	})
+	if level <= 0 {
+		return
+	}
+	defer func() {
+		v := o.m.Velocity()
+		o.m.SetVelocity(behavior.Vec3{X: v.X * mobKnockbackKeep, Y: v.Y, Z: v.Z * mobKnockbackKeep})
+	}()
+	u := direction.Units(o.yawOf())
+	push := func(vel mgl32.Vec3, resist, push, lift float32) mgl32.Vec3 {
+		k := max(1-resist, 0) * float32(level)
+		vel = vel.Mul(weaponKnockbackKeep).Add(mgl32.Vec3{-direction.Sin(u) * k * push, k * lift, direction.Cos(u) * k * push})
+		vel[1] = min(vel[1], weaponKnockbackCap)
 		return vel
 	}
-	u := direction.Units(o.yawOf())
-	return p.knockbackStep(vel, -direction.Sin(u), direction.Cos(u), extra*p.Tuning(TuneKnockbackExtraPush)*resist, extra*p.Tuning(TuneKnockbackExtraLift)*resist)
+	switch t := target.(type) {
+	case *Player:
+		resist := t.attributes.get(attrKnockbackResistance)
+		if resist >= 1 || t.entity == nil {
+			return
+		}
+		t.move.velocity = push(t.move.velocity, resist, t.Tuning(TuneKnockbackExtraPush), t.Tuning(TuneKnockbackExtraLift))
+		t.send(&packet.SetActorMotion{EntityRuntimeID: t.runtimeID, Velocity: t.move.velocity, Tick: t.entity.Tick()})
+		t.flush()
+	case *Mob:
+		resist := t.m.KnockbackResistance()
+		if resist >= 1 || t.Dead() {
+			return
+		}
+		v := push(mglVec(t.m.Velocity()), resist, o.s.Tuning(TuneKnockbackExtraPush), o.s.Tuning(TuneKnockbackExtraLift))
+		t.m.Knock(vec(v))
+	}
 }
+
+const (
+	// mobKnockbackKeep is the share of its level speed a mob keeps after its Knockback hit.
+	mobKnockbackKeep = 0.6
+	// weaponKnockbackKeep is the share of its velocity the target of a mob's Knockback
+	// weapon keeps before the push is added.
+	weaponKnockbackKeep = 0.5
+	// weaponKnockbackCap is the most upward speed a mob's Knockback weapon leaves.
+	weaponKnockbackCap = 0.4
+)
 
 // yawOf is the mob's body yaw in degrees.
 func (o *Mob) yawOf() float32 {

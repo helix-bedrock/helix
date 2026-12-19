@@ -95,8 +95,8 @@ func TestMobArrowEnchants(t *testing.T) {
 	}
 }
 
-// TestMobKnockback: a mob's Knockback sword gives one flat extra push on a player, the same
-// at level 1 and 5, and none without the enchantment.
+// TestMobKnockback: a mob's Knockback L sword pushes a still player L x 0.4 level and
+// L x 0.1 up, the upward speed capped at 0.4; none without the enchantment.
 func TestMobKnockback(t *testing.T) {
 	p, d := meleeScene(t)
 	o := spawnSettled(t, p, d, "minecraft:zombie")
@@ -107,13 +107,24 @@ func TestMobKnockback(t *testing.T) {
 				s = s.WithEnchant(EnchantKnockback, level)
 			}
 			o.items.stacks[mob.EquipMainhand] = s
-			v = o.pushPlayerExtra(p, mgl32.Vec3{}, 1)
+			p.move.velocity = mgl32.Vec3{}
+			o.weaponKnockback(p)
+			v = p.move.velocity
 		})
 		return v
 	}
-	none, one, five := push(0), push(1), push(5)
-	if none != (mgl32.Vec3{}) || one == (mgl32.Vec3{}) || one != five {
-		t.Errorf("mob Knockback: none %v, I %v, V %v", none, one, five)
+	if v := push(0); v != (mgl32.Vec3{}) {
+		t.Errorf("no Knockback: pushed %v", v)
+	}
+	for _, c := range []struct {
+		level      int16
+		flat, lift float32
+	}{{1, 0.4, 0.1}, {2, 0.8, 0.2}, {5, 2, 0.4}} {
+		v := push(c.level)
+		flat := mgl32.Vec2{v[0], v[2]}.Len()
+		if flat < c.flat-0.001 || flat > c.flat+0.001 || v[1] < c.lift-0.001 || v[1] > c.lift+0.001 {
+			t.Errorf("Knockback %d: pushed %v (flat %v), want flat %v up %v", c.level, v, flat, c.flat, c.lift)
+		}
 	}
 }
 
