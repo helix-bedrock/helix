@@ -190,6 +190,19 @@ func (s *Server) dragonDied() int32 {
 	return dragonLaterXP
 }
 
+// dragonXP is the experience the fight's dragon drops in all: dragonFirstXP until a dragon
+// was killed once, dragonLaterXP after. Runs: the dragon's region.
+func (s *Server) dragonXP() int32 {
+	s.dragonFightMu.Lock()
+	fight, _ := s.dragonFight()
+	first := !fightFlag(fight, endKeyPreviouslyKilled)
+	s.dragonFightMu.Unlock()
+	if first {
+		return dragonFirstXP
+	}
+	return dragonLaterXP
+}
+
 // placeExitPortal sets the exit portal's blocks and, with egg, puts the dragon egg on
 // top of its pillar.
 func (s *Server) placeExitPortal(blocks []end.PodiumBlock, egg bool) {

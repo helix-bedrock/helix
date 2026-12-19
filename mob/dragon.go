@@ -197,6 +197,10 @@ func (m *Mob) dragonInit() {
 // flies to the podium and rises, and its boss bar shows none.
 func (m *Mob) DragonDying() bool { return m.drag != nil && m.drag.dying }
 
+// DeathTime is how many ticks the mob has been dead: 0 while alive. The dragon's death runs
+// until dragonDeathTicks.
+func (m *Mob) DeathTime() int32 { return m.deathTime }
+
 // goalSelf is the mob as its goals see it: an ender dragon's goals need its dragon view.
 func (m *Mob) goalSelf() behavior.Mob {
 	if m.isDragon() {
@@ -761,8 +765,7 @@ var dragonImmune = map[string]bool{
 }
 
 // dragonHurt is the dragon's own say on damage: it notices only damage from a player or a
-// block explosion, none while dying, and a projectile bounces off it while it sits. The
-// damage it takes while sitting adds up, and past a quarter of its health it takes off.
+// block explosion, none while dying, and a projectile bounces off it while it sits.
 // It reports the damage left and whether any is.
 func (m *Mob) dragonHurt(amount float32, cause int, attacker behavior.Actor) (float32, bool) {
 	d := m.drag
@@ -772,17 +775,25 @@ func (m *Mob) dragonHurt(amount float32, cause int, attacker behavior.Actor) (fl
 	if (attacker == nil || !attacker.IsPlayer()) && cause != causeBlockBlast {
 		return 0, false
 	}
-	if m.Flag(behavior.FlagSitting) {
-		if cause == causeProjectile {
-			return 0, false
-		}
-		d.sitDamage += amount
-		if d.sitDamage > m.hp.Max()*dragonSitShare {
-			d.sitDamage = 0
-			m.fire(onStartTakeoff, nil)
-		}
+	if m.Flag(behavior.FlagSitting) && cause == causeProjectile {
+		return 0, false
 	}
 	return amount, true
+}
+
+// dragonSatHurt adds the health the sitting dragon really lost to a hit (after the hurt
+// cooldown and armor, from before to after its death check) to its sitting damage, as BDS
+// does; past a quarter of its health it takes off. Hits the cooldown swallowed add nothing.
+func (m *Mob) dragonSatHurt(before float32) {
+	if !m.isDragon() || !m.Flag(behavior.FlagSitting) {
+		return
+	}
+	d := m.drag
+	d.sitDamage += before - m.hp.Value()
+	if d.sitDamage > m.hp.Max()*dragonSitShare {
+		d.sitDamage = 0
+		m.fire(onStartTakeoff, nil)
+	}
 }
 
 // dragonDies starts the dragon's death when the damage would kill it: it keeps 1 health

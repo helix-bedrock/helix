@@ -432,6 +432,9 @@ func (m *Mob) apply(e *world.Entity) {
 		// A death that skipped hurt (health set to 0) drops the inventory here; it runs once.
 		m.dropInventoryOnDeath(e.Region())
 	}
+	if m.m.Dead() && m.m.Type() == entityname.EnderDragon {
+		m.dragonDeathTick(e)
+	}
 	if m.ended {
 		// A despawned mob (a creeper that blew up) leaves no experience, as in BDS.
 		if r := e.Region(); r != nil && m.m.Dead() {

@@ -138,3 +138,29 @@ func (m *Mob) dragonKilledOutright() bool {
 	m.Remove()
 	return true
 }
+
+// The ender dragon's experience while it dies, matching BDS: from past dragonXPFrom ticks
+// of its death, every dragonXPEvery ticks it drops dragonXPShare of its experience, and
+// dragonLastXPShare as it leaves; ten drops and the last make up the whole.
+const (
+	dragonXPFrom      = 150
+	dragonXPEvery     = 5
+	dragonXPShare     = 0.08
+	dragonLastXPShare = 0.2
+)
+
+// dragonDeathTick shows the dying ender dragon rising (its death moves it up every tick, and
+// a dead mob's moves are otherwise not applied) and drops its experience in bursts on the
+// way, as BDS does. Runs: the mob's region.
+func (m *Mob) dragonDeathTick(e *world.Entity) {
+	b := m.m.Body()
+	pitch, yaw, head, _ := m.m.Rotation()
+	e.Apply(world.Movement{Pos: mglVec(b.Pos), Rot: world.Rotation{Pitch: pitch, Yaw: yaw, HeadYaw: head}, Tick: e.Tick()})
+	t := m.m.DeathTime()
+	if t <= dragonXPFrom || t%dragonXPEvery != 0 || m.s.dragonXP == nil || !m.s.mobLoot() || m.sculkTaken {
+		return
+	}
+	if r := e.Region(); r != nil {
+		m.s.SpawnExperience(r, e.Position(), int32(float32(m.s.dragonXP())*dragonXPShare))
+	}
+}

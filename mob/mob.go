@@ -1380,6 +1380,7 @@ func (m *Mob) hurt(amount float32, by behavior.ID, cause int, tick uint64, ignor
 		dealt = h.AfterArmor(m, dealt, cause, by)
 	}
 	m.traceHurt("hurt", dealt, cause)
+	before := m.hp.Value()
 	m.hp.SetValue(max(m.hp.Value()-dealt, 0))
 	m.damageDealt(cause, attacker)
 	m.endermanHurtEffects(dealt)
@@ -1402,6 +1403,7 @@ func (m *Mob) hurt(amount float32, by behavior.ID, cause int, tick uint64, ignor
 		m.horseDied()
 		m.fire(onDeath, attacker)
 	}
+	m.dragonSatHurt(before)
 	m.wolfHurt(attacker, dealt)
 	m.snapshot()
 	return dealt

@@ -485,7 +485,12 @@ func (m *Mob) dropExperience(r *world.Region) {
 		// fight's, not its definition's.
 		xp = m.s.onDragonDeath()
 		if m.s.mobLoot() {
-			m.s.SpawnExperience(r, m.entity.Position(), xp)
+			// The last fifth comes as it leaves; the rest came while it died (dragonDeathTick).
+			share := float32(dragonLastXPShare)
+			if m.s.dragonXP == nil {
+				share = 1
+			}
+			m.s.SpawnExperience(r, m.entity.Position(), int32(float32(xp)*share))
 		}
 		return
 	}

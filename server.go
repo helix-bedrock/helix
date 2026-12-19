@@ -479,6 +479,7 @@ func (s *Server) newHost() (*player.Host, error) {
 		Portals:       s.portals,
 		OnEnterEnd:    s.enterEnd,
 		OnDragonDeath: s.dragonDied,
+		DragonXP:      s.dragonXP,
 		EndLand:       s.endLand(),
 		Store:         s.playerStore,
 		WorldStore:    s.worldStore,

@@ -114,6 +114,10 @@ type HostConfig struct {
 	// the server opens the exit portal and the next gateway and places the egg the first
 	// time. It returns the experience the dragon drops. Nil drops the definition's.
 	OnDragonDeath func() int32
+	// DragonXP returns the experience the fight's dragon drops in all, without ending the
+	// fight: more for the first dragon than for later ones. Nil drops no experience while
+	// the dragon dies, only what OnDragonDeath returns at the end.
+	DragonXP func() int32
 	// EndLand reports whether the End's generator puts land in chunk (chunkX, chunkZ),
 	// loaded or not: end gateways read it to find where a new gateway goes. Nil sees
 	// land nowhere, so new gateways go as far out as they can and on islands they build.
@@ -182,6 +186,8 @@ type Host struct {
 	onEnterEnd    func()
 	// onDragonDeath is Config.OnDragonDeath.
 	onDragonDeath func() int32
+	// dragonXP is Config.DragonXP.
+	dragonXP func() int32
 	// endLand is HostConfig.EndLand.
 	endLand     func(chunkX, chunkZ int32) bool
 	playerStore mcdb.PlayerStore
@@ -324,6 +330,7 @@ func NewHost(conf HostConfig, setup *Setup) (*Host, error) {
 		portals:       conf.Portals,
 		onEnterEnd:    conf.OnEnterEnd,
 		onDragonDeath: conf.OnDragonDeath,
+		dragonXP:      conf.DragonXP,
 		endLand:       conf.EndLand,
 		playerStore:   conf.Store,
 		level:         conf.Level,
