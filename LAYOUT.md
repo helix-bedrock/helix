@@ -449,7 +449,8 @@ Folders:
   ticks wherever it is, as BDS's global actor, and while it lives the fight keeps the chunks within
   96 blocks of the origin loaded (`dragonArea`), so it flies while the players stand on the
   platform. `player/mobboss.go` is the boss bar of the wither and the dragon (purple, 125 blocks,
-  empty while it dies).
+  empty while it dies); /kill ends the fight at once and removes the dragon with no death animation
+  or experience, as BDS.
 - `properties.go`: `Config.LoadProperties`, the server settings file in
   BDS's server.properties format (`level-type`, `level-type-options` are
   Helix's own keys; `mob-spawning`, `Config.MobSpawning`, off by default, keeps mobs from spawning on their own whatever the world's domobspawning says; `server-port` sets the RakNet port and the NetherNet signaling port together, so several servers can share a machine); cmd/helix reads it (`-config`), flags given on the
