@@ -433,10 +433,11 @@ func (r *Region) runDeferred(t BlockTicker) {
 // notifyNeighbours runs NeighbourChanged for the six neighbours of pos, as UpdateNeighbours says.
 func (r *Region) notifyNeighbours(t BlockTicker, pos cube.Pos) {
 	air := r.d.conf.Blocks.Air()
+	var cc ChunkCache
 	for _, f := range direction.Updates() {
 		n := pos.Side(f)
 		for layer := range uint8(2) {
-			if b, ok := r.Block(n, layer); ok && b != air {
+			if b, ok := r.CachedBlock(&cc, n, layer); ok && b != air {
 				t.NeighbourChanged(r, n, pos, b, layer)
 			}
 		}
