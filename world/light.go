@@ -788,8 +788,13 @@ func (r *Region) BlockLight(pos cube.Pos) uint8 {
 
 // Brightness is BDS's raw brightness at pos: the brighter of the block light and the
 // sky light less skyDarken, the darkening of night and weather (daytime.SkyDarken).
+// A cell whose block takes all light (dampening 15: solid blocks, lava) reads 0 whatever
+// light it holds, as BDS: a lava cell is dark, which makes falling lava a fox's cover.
 // Runs: owner.
 func (r *Region) Brightness(pos cube.Pos, skyDarken uint8) uint8 {
+	if b, ok := r.Block(pos, 0); ok && r.d.light.of(b)&lightDampMask >= MaxLight {
+		return 0
+	}
 	sky, block, _ := r.Light(pos)
 	if sky > skyDarken {
 		sky -= skyDarken
