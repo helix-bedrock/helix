@@ -252,23 +252,38 @@ func floor(f float32) float32 {
 // and where it rains or snows enough, snow may settle on top.
 func (t *Ticker) precipitate(r *world.Region, s *regionState, pos mcdb.ChunkPos) {
 	x, z := s.next(pos)
+	// The column is in the chunk being ticked; RainTop fails only when that chunk is not
+	// loaded. The column's top and biome are read only when a step below uses them: with no
+	// rain, the amount is 0 for every biome, so only a freeze roll that hits needs the top.
+	// The rolls are drawn as before.
+	if !r.ChunkLoaded(pos) {
+		return
+	}
+	freeze := s.rng.IntN(freezeOdds) == 0
+	rain := t.conf.Weather.OldRain()
+	if !freeze && rain == 0 {
+		return
+	}
 	top, ok := t.RainTop(r, x, z)
 	if !ok {
 		return
 	}
 	at := cube.Pos{x, top, z}
-	if s.rng.IntN(freezeOdds) == 0 {
+	if freeze {
 		below := at.Side(cube.FaceDown)
 		if t.ShouldFreeze(r, below, true) {
 			r.SetBlock(below, 0, t.ice)
 			r.UpdateNeighbours(below)
 		}
 	}
+	if rain == 0 {
+		return
+	}
 	b, ok := t.biome(r, at)
 	if !ok {
 		return
 	}
-	amount := t.conf.Weather.OldRain() * b.Downfall
+	amount := rain * b.Downfall
 	if amount <= 0 {
 		return
 	}
