@@ -120,6 +120,49 @@ type Targets struct {
 	List     []Target
 }
 
+// ScoreHolders are who a scoreboard argument is about, as BDS's wildcard target reads it:
+// "*" (Wildcard), a selector (its List found when the line is read, never empty), or a
+// name, which is the online player with it (List) or else a fake player (List empty,
+// Selector.Name the name).
+type ScoreHolders struct {
+	// Selector is what was typed; for a name, Selector.Name is the name.
+	Selector Selector
+	// Wildcard is "*": every identity the objective tracks, or the source itself where
+	// BDS reads it so.
+	Wildcard bool
+	// List are the players and entities found.
+	List []Target
+}
+
+// WildcardInt is a whole number or "*" for any: BDS's wildcard int, as /scoreboard players
+// test takes its bounds.
+type WildcardInt struct {
+	// Value is the number typed.
+	Value int32
+	// Any is "*".
+	Any bool
+}
+
+// Or is the number, or def for "*".
+func (w WildcardInt) Or(def int32) int32 {
+	if w.Any {
+		return def
+	}
+	return w.Value
+}
+
+// Operator is a /scoreboard players operation operator: +=, -=, *=, /=, %=, =, <, > or ><.
+type Operator string
+
+// Operators are the operators an Operator may be, as BDS accepts them.
+var Operators = []string{"+=", "-=", "*=", "/=", "%=", "=", "<", ">", "><"}
+
+// CompareOperator is a comparison, as /execute if score takes it: <, <=, =, >= or >.
+type CompareOperator string
+
+// CompareOperators are the comparisons a CompareOperator may be.
+var CompareOperators = []string{"<", "<=", "=", ">=", ">"}
+
 // Enum is a string type whose values come from a list, shown as suggestions. Type names
 // the list in the packet; types with the same name share it.
 type Enum interface {
@@ -134,7 +177,9 @@ type EnumOptions interface {
 }
 
 // DynamicEnum is an Enum whose options change while running (players online, warps): it
-// is sent as BDS's soft enum, and Manager.RefreshEnum sends new options at once.
+// is sent as BDS's soft enum, and Manager.RefreshEnum sends new options at once. As in
+// BDS, any word is read for it, exactly as typed: the options are only suggestions, and
+// the command checks the word.
 type DynamicEnum interface {
 	Enum
 	Dynamic()
@@ -189,6 +234,13 @@ const (
 	kindEnum
 	kindChain
 	kindCommandLine
+	// kindScoreHolders is ScoreHolders, kindOperator Operator and kindCompare
+	// CompareOperator.
+	kindScoreHolders
+	kindOperator
+	kindCompare
+	// kindWildcardInt is WildcardInt.
+	kindWildcardInt
 )
 
 // param is one argument of an overload.
@@ -224,6 +276,10 @@ var (
 	typeChain         = reflect.TypeFor[Chain]()
 	typeCommandLine   = reflect.TypeFor[CommandLine]()
 	typeEnum          = reflect.TypeFor[Enum]()
+	typeScoreHolders  = reflect.TypeFor[ScoreHolders]()
+	typeOperator      = reflect.TypeFor[Operator]()
+	typeCompare       = reflect.TypeFor[CompareOperator]()
+	typeWildcardInt   = reflect.TypeFor[WildcardInt]()
 	typeOptional      = reflect.TypeFor[optionalField]()
 )
 
@@ -261,6 +317,14 @@ func paramOf(name string, t reflect.Type, literal string) (param, error) {
 		p.kind = kindChain
 	case t == typeCommandLine:
 		p.kind = kindCommandLine
+	case t == typeScoreHolders:
+		p.kind = kindScoreHolders
+	case t == typeOperator:
+		p.kind = kindOperator
+	case t == typeCompare:
+		p.kind = kindCompare
+	case t == typeWildcardInt:
+		p.kind = kindWildcardInt
 	case t.Kind() == reflect.String && t.Implements(typeEnum):
 		e, _ := reflect.Zero(t).Interface().(Enum)
 		if e.Type() == "" {

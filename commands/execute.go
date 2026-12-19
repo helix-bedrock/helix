@@ -16,7 +16,9 @@ import (
 // context left. Each subcommand hands each of its contexts to the next one in turn, depth
 // first, as BDS does. The client is sent BDS's chained overloads and words.
 //
-// Not built: if|unless score (Helix has no scoreboard), if|unless block with block states
+// if|unless score is in executescore.go.
+//
+// Not built: if|unless block with block states
 // (no block state argument yet), comparing block entities in if|unless blocks, the eye height
 // of entities other than players, and BDS's commands.execute.failed line for executors whose
 // command failed.
@@ -27,7 +29,7 @@ var executeSpec = command.Spec{
 		executeAs{}, executeAt{}, executeIn{}, executePositioned{}, executePositionedAs{},
 		executeRotated{}, executeRotatedAs{}, executeFacing{}, executeFacingEntity{},
 		executeAlign{}, executeAnchored{}, executeIfBlock{}, executeIfBlocks{}, executeIfEntity{},
-		executeRun{},
+		executeIfScore{}, executeIfScoreMatches{}, executeRun{},
 	},
 }
 

@@ -236,13 +236,13 @@ func (sc *scanner) selector() (Selector, int, *parseError) {
 	if sc.i >= len(sc.s) || sc.s[sc.i] != '[' {
 		return sel, start, nil
 	}
-	end := strings.IndexByte(sc.s[sc.i:], ']')
+	end := closingBracket(sc.s[sc.i:])
 	if end < 0 {
 		return Selector{}, start, sc.syntaxAt(start)
 	}
 	body := sc.s[sc.i+1 : sc.i+end]
 	sc.i += end + 1
-	for part := range strings.SplitSeq(body, ",") {
+	for _, part := range splitTopLevel(body) {
 		part = strings.TrimSpace(part)
 		if part == "" {
 			continue
@@ -260,6 +260,72 @@ func (sc *scanner) selector() (Selector, int, *parseError) {
 	}
 	return sel, start, nil
 }
+
+// closingBracket is the index of the ']' closing the '[' s starts with, skipping brackets
+// and braces nested inside it (scores={a=1..}, hasitem=[{...}]) and quoted text; -1 if
+// it is never closed.
+func closingBracket(s string) int {
+	depth, quoted := 0, false
+	for i := 0; i < len(s); i++ {
+		switch c := s[i]; {
+		case c == '"':
+			quoted = !quoted
+		case quoted:
+		case c == '[' || c == '{':
+			depth++
+		case c == ']' || c == '}':
+			depth--
+			if depth == 0 {
+				if c != ']' {
+					return -1
+				}
+				return i
+			}
+		}
+	}
+	return -1
+}
+
+// splitTopLevel splits a selector's or a score map's body on the commas that are not
+// inside nested brackets, braces or quotes.
+func splitTopLevel(s string) []string {
+	var parts []string
+	depth, quoted, from := 0, false, 0
+	for i := 0; i < len(s); i++ {
+		switch c := s[i]; {
+		case c == '"':
+			quoted = !quoted
+		case quoted:
+		case c == '[' || c == '{':
+			depth++
+		case c == ']' || c == '}':
+			depth--
+		case c == ',' && depth == 0:
+			parts = append(parts, s[from:i])
+			from = i + 1
+		}
+	}
+	return append(parts, s[from:])
+}
+
+// ParseSelector reads a whole string as a selector (@a[...]) or a name, as rawtext's
+// selector and score parts take one. Text not starting with @ is a name, spaces and all; ok is false when it is not one.
+func ParseSelector(s string) (Selector, bool) {
+	if name := strings.TrimSpace(s); !strings.HasPrefix(name, "@") {
+		return Selector{Name: name}, name != ""
+	}
+	sc := &scanner{s: s, full: s}
+	sel, _, err := sc.selector()
+	if err != nil {
+		return Selector{}, false
+	}
+	sc.skipSpace()
+	return sel, sc.i == len(sc.s)
+}
+
+// SplitArgs splits the body of a nested selector value, such as scores' {a=1..,b=!2},
+// into its key=value parts.
+func SplitArgs(body string) []string { return splitTopLevel(body) }
 
 // read reads one argument's value.
 func (m *matcher) read(sc *scanner, p param) (reflect.Value, *parseError) {
@@ -320,6 +386,8 @@ func (m *matcher) read(sc *scanner, p param) (reflect.Value, *parseError) {
 			return reflect.Value{}, sc.failAt(start, keyNoTarget)
 		}
 		return reflect.ValueOf(Targets{Selector: sel, List: found}), nil
+	case kindScoreHolders:
+		return m.scoreHolders(sc)
 	}
 	w, start, ok := sc.word()
 	if !ok {
@@ -351,7 +419,31 @@ func (m *matcher) read(sc *scanner, p param) (reflect.Value, *parseError) {
 			return reflect.ValueOf(false), nil
 		}
 		return reflect.Value{}, sc.failAt(start, keyBool, w)
+	case kindWildcardInt:
+		if w == "*" {
+			return reflect.ValueOf(WildcardInt{Any: true}), nil
+		}
+		v, err := strconv.ParseInt(w, 10, 32)
+		if err != nil {
+			return reflect.Value{}, sc.failAt(start, keyNum, w)
+		}
+		return reflect.ValueOf(WildcardInt{Value: int32(v)}), nil
+	case kindOperator:
+		if !slices.Contains(Operators, w) {
+			return reflect.Value{}, sc.syntaxAt(start)
+		}
+		return reflect.ValueOf(Operator(w)), nil
+	case kindCompare:
+		if !slices.Contains(CompareOperators, w) {
+			return reflect.Value{}, sc.syntaxAt(start)
+		}
+		return reflect.ValueOf(CompareOperator(w)), nil
 	case kindEnum:
+		if isDynamic(p.enum) {
+			// A soft enum's options are only suggestions: BDS takes any word, as typed, and
+			// the command checks it.
+			return reflect.ValueOf(w), nil
+		}
 		for _, o := range m.m.optionsOf(m.t, p.enum, m.src) {
 			if strings.EqualFold(o, w) {
 				return reflect.ValueOf(o), nil
@@ -360,6 +452,29 @@ func (m *matcher) read(sc *scanner, p param) (reflect.Value, *parseError) {
 		return reflect.Value{}, sc.syntaxAt(start)
 	}
 	return reflect.ValueOf(w), nil
+}
+
+// scoreHolders reads "*", a selector or a name as BDS's wildcard target does: a selector
+// must find someone, a name that is no online player's is a fake player.
+func (m *matcher) scoreHolders(sc *scanner) (reflect.Value, *parseError) {
+	sc.skipSpace()
+	if sc.i < len(sc.s) && sc.s[sc.i] == '*' && (sc.i+1 == len(sc.s) || sc.s[sc.i+1] == ' ') {
+		sc.i++
+		return reflect.ValueOf(ScoreHolders{Wildcard: true}), nil
+	}
+	sel, start, err := sc.selector()
+	if err != nil {
+		return reflect.Value{}, err
+	}
+	h := ScoreHolders{Selector: sel}
+	if m.lazy {
+		return reflect.ValueOf(h), nil
+	}
+	h.List = m.src.Targets(sel)
+	if sel.Kind != "" && len(h.List) == 0 {
+		return reflect.Value{}, sc.failAt(start, keyNoTarget)
+	}
+	return reflect.ValueOf(h), nil
 }
 
 // matcher matches a line against a command's overloads for one source.

@@ -26,6 +26,7 @@ import (
 	"github.com/helix-bedrock/helix/game/daytime"
 	"github.com/helix-bedrock/helix/game/loot"
 	"github.com/helix-bedrock/helix/game/portal"
+	"github.com/helix-bedrock/helix/game/scoreboard"
 	"github.com/helix-bedrock/helix/game/weather"
 	"github.com/helix-bedrock/helix/mob"
 	"github.com/helix-bedrock/helix/server/network"
@@ -148,6 +149,9 @@ type HostConfig struct {
 	// player its permission level; online players get a new level when it changes. Nil leaves
 	// players at the level they were saved with.
 	Operators *ops.List
+	// Scoreboard is the world's scoreboard, loaded from the world; nil starts an empty one
+	// that is not saved.
+	Scoreboard *scoreboard.Board
 }
 
 // Host runs the players of one server: it admits them, owns the player
@@ -202,6 +206,8 @@ type Host struct {
 	circuits CircuitHooks
 	// operators is HostConfig.Operators: the operator list; nil for none.
 	operators *ops.List
+	// board is the world's scoreboard; its changes are sent to the players (scoreboard.go).
+	board *scoreboard.Board
 	// clock is the world's time. Set before any player joins.
 	clock *daytime.Clock
 	// weather is the world's weather and chunkWeather what says where it rains; nil for none.
@@ -344,6 +350,7 @@ func NewHost(conf HostConfig, setup *Setup) (*Host, error) {
 	if g.toGlobal != nil {
 		g.toGlobal.start(h.global.run)
 	}
+	h.setUpScoreboard(conf.Scoreboard)
 	h.setUpCommands()
 	if h.operators != nil {
 		h.operators.OnChange(h.operatorsChanged)

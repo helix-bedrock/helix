@@ -85,6 +85,7 @@ func (p *Player) sendJoin(spawn mgl32.Vec3, worldSpawn protocol.BlockPos, rot wo
 	p.send(s.propertySync...)
 	p.sendWorldState()
 	p.sendSessionData()
+	p.sendScoreboard()
 	p.sendOwnItems()
 	p.sendEffects()
 	p.send(p.recipesPacket())

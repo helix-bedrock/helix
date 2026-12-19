@@ -102,6 +102,8 @@ var argTypes = map[kind]uint32{
 	kindText: protocol.CommandArgTypeMessage, kindJSON: protocol.CommandArgTypeJSON, kindPosition: protocol.CommandArgTypePosition,
 	kindBlockPosition: protocol.CommandArgTypeBlockPosition, kindTargets: protocol.CommandArgTypeTarget,
 	kindRelativeFloat: protocol.CommandArgTypeRValue, kindCommandLine: argTypeCommandLine,
+	kindScoreHolders: protocol.CommandArgTypeWildcardTarget, kindOperator: protocol.CommandArgTypeOperator,
+	kindCompare: protocol.CommandArgTypeCompareOperator, kindWildcardInt: protocol.CommandArgTypeWildcardInt,
 }
 
 // param is the protocol's form of an argument; chain is the index of the command's chained

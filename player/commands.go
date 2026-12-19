@@ -9,6 +9,7 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/command"
+	"github.com/helix-bedrock/helix/game/scoreboard"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
@@ -110,7 +111,9 @@ func (h *Host) selectFrom(self *Player, r *world.Region, from mgl32.Vec3, sel co
 	}
 	at := selectorOrigin(from, sel)
 	list := h.selectorCandidates(self, sel)
-	list = slices.DeleteFunc(list, func(f selected) bool { return !matchesSelector(f.p, at, sel) })
+	list = slices.DeleteFunc(list, func(f selected) bool {
+		return !matchesSelector(f.p, at, sel) || !h.matchesScores(scoreboard.PlayerKey(f.p.uniqueID), sel)
+	})
 	for i := range list {
 		list[i].dist = list[i].p.State().Position.Sub(at).Len()
 		list[i].t = list[i].p
@@ -143,11 +146,27 @@ func (h *Host) appendSelectedEntities(list []selected, r *world.Region, at mgl32
 		}
 		t := EntityTarget{e: e}
 		dist := e.Position().Sub(at).Len()
-		if matchesEntity(t, dist, sel) {
+		if matchesEntity(t, dist, sel) && h.matchesScores(scoreboard.EntityKey(e.UniqueID()), sel) {
 			list = append(list, selected{t: t, dist: dist})
 		}
 	}
 	return list
+}
+
+// matchesScores checks a target's scores against the selector's scores arguments,
+// {objective=range,...}: every range must hold a score the target has, as with BDS. A
+// value not written that way matches nothing.
+func (h *Host) matchesScores(k scoreboard.Key, sel command.Selector) bool {
+	for _, a := range sel.Args {
+		if a.Key != "scores" {
+			continue
+		}
+		filters, ok := scoreboard.ParseFilters(a.Value, command.SplitArgs)
+		if !ok || !h.board.Matches(k, filters) {
+			return false
+		}
+	}
+	return true
 }
 
 // matchesEntity checks an entity against a selector's name, type, r and rm; any player-only

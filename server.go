@@ -33,6 +33,7 @@ import (
 	"github.com/helix-bedrock/helix/commands"
 	"github.com/helix-bedrock/helix/game/daytime"
 	"github.com/helix-bedrock/helix/game/portal"
+	"github.com/helix-bedrock/helix/game/scoreboard"
 	"github.com/helix-bedrock/helix/game/weather"
 	"github.com/helix-bedrock/helix/generator"
 	"github.com/helix-bedrock/helix/player"
@@ -274,6 +275,8 @@ type Server struct {
 	overworld   *world.Dimension
 	nether, end *world.Dimension
 	portals     *portal.Portals
+	// board is the world's scoreboard, loaded with the world and saved with level.dat.
+	board *scoreboard.Board
 	// endGen is the End's generator; endPodium is set once its exit portal was
 	// looked at this run.
 	endGen    world.Generator
@@ -487,6 +490,7 @@ func (s *Server) newHost() (*player.Host, error) {
 		Items:        s.itemContents(),
 		TracePackets: s.conf.TracePackets,
 		Operators:    s.operators,
+		Scoreboard:   s.board,
 	}, s.setup)
 	if err != nil {
 		return nil, err

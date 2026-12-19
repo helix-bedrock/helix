@@ -17,6 +17,11 @@ type Sidebar struct {
 // vanilla scoreboard's never clash with it.
 const sidebarObjective = "helix:sidebar"
 
+// sidebarIDBase is the scoreboard identity number of a sidebar's first line. Clients keep
+// one identity per number across all objectives, so the lines use numbers far above any
+// the world's scoreboard gives, which count up from 1.
+const sidebarIDBase = 1 << 62
+
 // ShowSidebar shows the player a sidebar of its own, or changes the one shown. Runs: the
 // player's region.
 func (p *Player) ShowSidebar(s Sidebar) {
@@ -31,7 +36,7 @@ func (p *Player) ShowSidebar(s Sidebar) {
 		entries := make([]protocol.ScoreboardEntry, 0, len(s.Lines))
 		for i, line := range s.Lines {
 			entries = append(entries, protocol.ScoreboardEntry{
-				EntryID: int64(i + 1), ObjectiveName: sidebarObjective, Score: int32(i + 1),
+				EntryID: sidebarIDBase + int64(i), ObjectiveName: sidebarObjective, Score: int32(i + 1),
 				IdentityType: protocol.ScoreboardIdentityFakePlayer, DisplayName: line,
 			})
 		}

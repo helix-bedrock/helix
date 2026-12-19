@@ -24,6 +24,7 @@ import (
 	"github.com/helix-bedrock/helix/circuit"
 	"github.com/helix-bedrock/helix/game/daytime"
 	"github.com/helix-bedrock/helix/game/portal"
+	"github.com/helix-bedrock/helix/game/scoreboard"
 	"github.com/helix-bedrock/helix/game/weather"
 	"github.com/helix-bedrock/helix/generator"
 	"github.com/helix-bedrock/helix/player"
@@ -222,6 +223,7 @@ func (s *Server) openOverworld(typeName string, gt generator.Type, seed int64, f
 	if err := s.openPortals(); err != nil {
 		return err
 	}
+	s.openScoreboard()
 	conf.Ticker = s.conf.BlockTicker
 	if conf.Ticker == nil {
 		circuits, err := s.vanillaTicker(doFireTick)
@@ -406,6 +408,36 @@ func (s *Server) openPortals() error {
 	return nil
 }
 
+// openScoreboard loads the world's scoreboard from its scoreboard key, as BDS keeps it. An
+// unreadable one is logged and the world starts with an empty one, which is saved over it
+// only once something changes.
+func (s *Server) openScoreboard() {
+	value, err := s.worldStore.LoadLevel(dbkey.Scoreboard)
+	if err != nil && !errors.Is(err, mcdb.ErrNotFound) {
+		s.log.Warn("scoreboard unreadable; starting without it", "err", err)
+	}
+	b, err := scoreboard.Load(value)
+	if err != nil {
+		s.log.Warn("scoreboard unreadable; starting without it", "err", err)
+	}
+	s.board = b
+}
+
+// saveScoreboard writes the scoreboard to its key if it changed since it was last saved.
+func (s *Server) saveScoreboard() error {
+	if s.board == nil || s.worldStore == nil || !s.board.Dirty() {
+		return nil
+	}
+	value, err := s.board.Save()
+	if err != nil {
+		return fmt.Errorf("helix: %w", err)
+	}
+	if err := s.worldStore.StoreLevel(dbkey.Scoreboard, value); err != nil {
+		return fmt.Errorf("helix: save scoreboard: %w", err)
+	}
+	return nil
+}
+
 // openOtherDimensions opens the Nether and the End beside the overworld, with the
 // overworld's settings. They get vanilla terrain whatever the overworld's type, as a
 // BDS flat world still has a normal Nether and End; a void world's are void too.
@@ -457,6 +489,7 @@ func (s *Server) closeWorld() error {
 		}
 		s.ticker.Close()
 	}
+	errs = append(errs, s.saveScoreboard())
 	if st := s.conf.Storage.World; st != nil {
 		errs = append(errs, st.Close())
 	}
@@ -471,6 +504,11 @@ func (s *Server) closeWorld() error {
 	}
 	return nil
 }
+
+// Scoreboard is the world's scoreboard: objectives, scores and display slots, as /scoreboard
+// changes them. Plugins may read and change it from any goroutine; changes reach the players
+// at once and are saved with the world. Nil until the world opens.
+func (s *Server) Scoreboard() *scoreboard.Board { return s.board }
 
 // WorldStore is the store of the world's chunks and level keys. It is set
 // while Run runs.
@@ -630,6 +668,9 @@ func (s *Server) popBlock(r *world.Region, pos cube.Pos, block uint32) {
 
 // saveLevel writes level.dat with the world tick and the time as they are now.
 func (s *Server) saveLevel() error {
+	if err := s.saveScoreboard(); err != nil {
+		return err
+	}
 	if s.db == nil {
 		return nil
 	}
