@@ -1,7 +1,10 @@
 package player
 
 import (
+	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/nbtkey"
+
+	"github.com/helix-bedrock/helix-data/entityname"
 )
 
 // ArmorEquipEvent fires before a player puts on the armour it holds by using it. Cancel
@@ -48,6 +51,11 @@ func vanillaEquipArmor(p *Player, held ItemStack) bool {
 		}
 	}
 	inv.armor[t.ArmorSlot], inv.main[inv.held] = held, worn
+	// BDS plays armor.equip_generic for every wearable item, whatever its material, to every
+	// player near, the wearer too.
+	if r := p.entity.Region(); r != nil {
+		playSound(r, p.eyeBlock(), soundEvent{name: packet.SoundEventEquipGeneric, pos: p.entity.Position(), extra: -1, entity: entityname.Player}, nil)
+	}
 	p.sendArmour()
 	p.sendHeld()
 	p.sendEquipment()
