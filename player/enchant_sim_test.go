@@ -6,6 +6,9 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 
+	"github.com/helix-bedrock/helix-data/statename"
+	"github.com/helix-bedrock/helix/block/attach"
+	"github.com/helix-bedrock/helix/block/fire"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 )
@@ -368,6 +371,35 @@ func TestArrowFire(t *testing.T) {
 	r, _ = bowShotAt(t, p, d, "minecraft:iron_golem", bow.WithEnchant(enchantFlame, 1), 6)
 	if r.lost <= 0 || r.fire != 0 {
 		t.Errorf("Flame arrow through water: golem lost %v, fire %d", r.lost, r.fire)
+	}
+	row("minecraft:air")
+	// A Flame arrow lights the unlit campfires it flies through.
+	support, err := attach.New(p.s.reg.Blocks)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.s.fire = fire.NewTicker(p.s.reg, support, fire.Rules{}, nil, nil)
+	for x := 3; x <= 4; x++ {
+		for z := 6; z <= 7; z++ {
+			onRegion(d, func(r *world.Region) {
+				setNamed(t, p, r, cube.Pos{x, -1, z}, "minecraft:campfire", map[string]any{statename.Extinguished: uint8(1)})
+			})
+		}
+	}
+	bowShotAt(t, p, d, "minecraft:iron_golem", bow.WithEnchant(enchantFlame, 1), 6)
+	lit := 0
+	onRegion(d, func(r *world.Region) {
+		for x := 3; x <= 4; x++ {
+			for z := 6; z <= 7; z++ {
+				b, _ := r.Block(cube.Pos{x, -1, z}, 0)
+				if v, _ := p.s.reg.Blocks.States(b)[statename.Extinguished].(uint8); v == 0 {
+					lit++
+				}
+			}
+		}
+	})
+	if lit == 0 {
+		t.Error("Flame arrow through unlit campfires lit none")
 	}
 	row("minecraft:air")
 	// The cow spawns at x 5.5 and stands at y -1.

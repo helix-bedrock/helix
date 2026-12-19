@@ -801,6 +801,7 @@ func (t *Projectile) tick(e *world.Entity) {
 // it are told when it starts or stops burning.
 func (t *Projectile) tickFire(r *world.Region, e *world.Entity) {
 	if burningProjectiles[t.spec.ID] {
+		t.lightCampfire(r, e.Position())
 		return
 	}
 	was := t.fireTicks > 0
@@ -818,6 +819,30 @@ func (t *Projectile) tickFire(r *world.Region, e *world.Entity) {
 	}
 	if (t.fireTicks > 0) != was && t.shown {
 		t.sendFlags(e)
+	}
+	if t.fireTicks > 0 {
+		t.lightCampfire(r, pos)
+	}
+}
+
+// lightCampfire matches BDS's campfire for something burning inside it: a burning projectile
+// in an unlit campfire's block lights it, as a burning player or mob does.
+func (t *Projectile) lightCampfire(r *world.Region, pos mgl32.Vec3) {
+	if t.s.fire == nil {
+		return
+	}
+	at := floorBlock(pos)
+	b, ok := r.Block(at, 0)
+	if !ok {
+		return
+	}
+	switch t.s.reg.Blocks.Name(b) {
+	case blockname.Campfire, blockname.SoulCampfire:
+		var c campfireTouch
+		t.s.touchCampfire(&c, at, b)
+		if c.unlit {
+			t.s.fire.LightCampfire(r, at)
+		}
 	}
 }
 
