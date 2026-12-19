@@ -239,6 +239,31 @@ func TestDispenserPoursAndFillsBuckets(t *testing.T) {
 	})
 }
 
+// TestDispenserPlacesPowderSnow fires a powder snow bucket into air: the snow goes in front and
+// an empty bucket stays; an empty bucket then takes the snow back.
+func TestDispenserPlacesPowderSnow(t *testing.T) {
+	p, d := machineWorld(t)
+	at, front := cube.Pos{1, 69, 1}, cube.Pos{2, 69, 1}
+	onRegion(d, func(r *world.Region) {
+		setNamed(t, p, r, at, "minecraft:dispenser", map[string]any{"facing_direction": int32(5)})
+		c := p.s.chestAt(r, at)
+		c.Inventory(r).SetItem(0, ItemStack{Name: itemname.PowderSnowBucket, Count: 1})
+		block, _ := r.Block(at, 0)
+		p.s.Dispense(r, at, block)
+		b, _ := r.Block(front, 0)
+		if got := p.s.reg.Blocks.Name(b); got != "minecraft:powder_snow" {
+			t.Errorf("front is %s", got)
+		}
+		if got := c.Inventory(r).Item(0); got.Name != itemname.Bucket || got.Count != 1 {
+			t.Errorf("after placing the dispenser holds %+v", got)
+		}
+		p.s.Dispense(r, at, block)
+		if got := c.Inventory(r).Item(0); got.Name != itemname.PowderSnowBucket {
+			t.Errorf("after taking the snow back the dispenser holds %+v", got)
+		}
+	})
+}
+
 func TestDispenserThrowsBucketItCannotPour(t *testing.T) {
 	p, d := machineWorld(t)
 	at, front := cube.Pos{1, 69, 1}, cube.Pos{2, 69, 1}

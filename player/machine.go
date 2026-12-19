@@ -1007,6 +1007,11 @@ func (c *Chest) useBucket(r *world.Region, front cube.Pos, slot int, at mgl32.Ve
 			return false
 		}
 		next, extra = fill.item, -1
+	case itemname.PowderSnowBucket:
+		if !s.machinePowderSnow(r, front) {
+			return false
+		}
+		next = itemname.Bucket
 	default:
 		liq, ok := bucketLiquids[it.Name]
 		if !ok || !s.machinePour(r, front, liq) {
@@ -1057,6 +1062,29 @@ func (s *Host) machinePour(r *world.Region, pos cube.Pos, liq bucketLiquid) bool
 	}
 	r.UpdateNeighbours(pos)
 	r.ScheduleTick(pos, block, liquid.TickDelay(liq.kind, false), 0)
+	return true
+}
+
+// machinePowderSnow is BDS's powder snow bucket in a dispenser, which takes the same path as
+// a water bucket: powder snow goes in at pos if the block there may be built over, as when a
+// player pours it; a block the snow pops drops first. False if it may not go there.
+func (s *Host) machinePowderSnow(r *world.Region, pos cube.Pos) bool {
+	blocks := s.reg.Blocks
+	snow, ok := blocks.Block(blockname.PowderSnow)
+	if !ok {
+		return false
+	}
+	target, ok := r.Block(pos, 0)
+	if !ok || !s.game.replaceableIn(s, r, pos, target, snow) {
+		return false
+	}
+	if target != blocks.Air() && blocks.Properties(target).LiquidReaction == registry.LiquidPopped {
+		s.PopBlock(r, pos, target)
+	}
+	if !r.SetBlock(pos, 0, snow) {
+		return false
+	}
+	r.UpdateNeighbours(pos)
 	return true
 }
 
