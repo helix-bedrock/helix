@@ -4,6 +4,7 @@ import (
 	"sync"
 
 	"github.com/helix-bedrock/helix/game/scoreboard"
+	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
 )
@@ -12,15 +13,30 @@ import (
 // every change is sent to the players who see it as BDS sends it. Runs: anywhere.
 func (h *Host) Scoreboard() *scoreboard.Board { return h.board }
 
-// setUpScoreboard keeps the world's scoreboard, an empty one for none, and sends its
-// changes to the players who see it.
-func (h *Host) setUpScoreboard(b *scoreboard.Board) {
+// setUpScoreboard keeps the world's scoreboard, an empty one for none, sends its changes
+// to the players who see it, and drops the scores of the dimensions' entities that are
+// removed for good, as BDS does (not of those whose chunk unloads, nor of players).
+func (h *Host) setUpScoreboard(b *scoreboard.Board, dims ...*world.Dimension) {
 	if b == nil {
 		b = scoreboard.New()
 	}
 	h.board = b
 	h.boards.watched = map[*scoreboard.Board]*boardWatch{}
 	h.boards.watched[b] = &boardWatch{stop: b.Watch(func(c scoreboard.Change) { h.scoreboardChanged(b, c) })}
+	for _, d := range dims {
+		if d != nil {
+			d.OnEntityRemoved(h.entityScoresGone)
+		}
+	}
+}
+
+// entityScoresGone resets every score of an entity removed for good and forgets it. Runs:
+// the entity's region.
+func (h *Host) entityScoresGone(e *world.Entity) {
+	if _, isPlayer := e.Owner().(*Player); isPlayer {
+		return
+	}
+	h.board.RemoveIdentity(scoreboard.EntityKey(e.UniqueID()))
 }
 
 // boardViews are the scoreboards players see other than the world's, each watched while
@@ -125,12 +141,26 @@ func (p *Player) SetScoreboard(b *scoreboard.Board) {
 	p.flushNow()
 }
 
-// scoreboardPackets are the packets that tell clients of a change. Clients only know the
-// objectives shown in a slot, so changes to others send nothing, as with BDS.
+// scoreboardPackets are the packets that tell clients of a change, as BDS sends them.
+// Clients only know the objectives shown in a slot, so changes to others send nothing; a
+// removed objective is told whether shown or not.
 func scoreboardPackets(c scoreboard.Change) []packet.Packet {
 	switch c.Kind {
 	case scoreboard.DisplaySet:
+		if c.Slot == scoreboard.BelowName {
+			// BDS sends belowname's scores only on join and as they change.
+			return displayPackets(c.Slot, c.Order, c.Objective, nil)
+		}
 		return displayPackets(c.Slot, c.Order, c.Objective, c.Scores)
+	case scoreboard.IdentityClaimed:
+		if c.Displayed {
+			return []packet.Packet{&packet.SetScoreboardIdentity{
+				ActionType: packet.ScoreboardIdentityActionRegister,
+				Entries: []protocol.ScoreboardIdentityEntry{{
+					EntryID: int64(c.Identity.ID), EntityUniqueID: protocol.Option(c.Identity.Key.UniqueID),
+				}},
+			}}
+		}
 	case scoreboard.DisplayCleared:
 		return []packet.Packet{&packet.SetDisplayObjective{DisplaySlot: string(c.Slot)}}
 	case scoreboard.ObjectiveRemoved:
@@ -179,8 +209,15 @@ func scoreEntries(scores []scoreboard.Score) []protocol.ScoreboardEntry {
 	return out
 }
 
-// sendScoreboard sends a joining player every slot in use with its scores, then lets it
-// hear changes. Done under the board's lock, so no change is missed or comes first.
+// joinScoreboard gives a joining player the scores of a fake player with its name, as BDS
+// does, then sends it the scoreboard.
+func (p *Player) joinScoreboard() {
+	p.s.board.ClaimFake(p.name, scoreboard.PlayerKey(p.uniqueID))
+	p.sendScoreboard()
+}
+
+// sendScoreboard sends a player every slot in use with its scores, then lets it hear
+// changes. Done under the board's lock, so no change is missed or comes first.
 func (p *Player) sendScoreboard() {
 	p.Scoreboard().View(func(shown []scoreboard.Shown) {
 		for _, s := range shown {

@@ -730,6 +730,17 @@ func (r *Region) tickEntities(players bool) {
 	}
 }
 
+// OnEntityRemoved sets what is told of every entity of the dimension removed for good (Remove,
+// a death), after its own Removed, on its region's tick; not of one whose chunk unloads.
+// Nil tells nothing. Runs: anywhere.
+func (d *Dimension) OnEntityRemoved(fn func(e *Entity)) {
+	if fn == nil {
+		d.entityRemoved.Store(nil)
+		return
+	}
+	d.entityRemoved.Store(&fn)
+}
+
 // sweepRemoved drops the entities removed since it last ran.
 func (r *Region) sweepRemoved() {
 	removed := false
@@ -749,6 +760,9 @@ func (r *Region) sweepRemoved() {
 			r.removeEntity(e)
 			if e.conf.Removed != nil {
 				e.conf.Removed(e)
+			}
+			if fn := r.d.entityRemoved.Load(); fn != nil {
+				(*fn)(e)
 			}
 			// Whoever still holds the entity sees it in no region from here on: a check that
 			// it is in the region asking cannot let anything reach an entity whose owner has

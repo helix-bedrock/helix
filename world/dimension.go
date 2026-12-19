@@ -198,6 +198,8 @@ type Dimension struct {
 	listenerStates atomic.Pointer[[]bool]
 	// tickObserver is SetTickObserver's function.
 	tickObserver atomic.Pointer[TickObserver]
+	// entityRemoved is OnEntityRemoved's function.
+	entityRemoved atomic.Pointer[func(e *Entity)]
 
 	closeOnce sync.Once
 	closeErr  error

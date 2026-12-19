@@ -352,7 +352,7 @@ func NewHost(conf HostConfig, setup *Setup) (*Host, error) {
 	if g.toGlobal != nil {
 		g.toGlobal.start(h.global.run)
 	}
-	h.setUpScoreboard(conf.Scoreboard)
+	h.setUpScoreboard(conf.Scoreboard, conf.Overworld, conf.Nether, conf.End)
 	h.setUpCommands()
 	if h.operators != nil {
 		h.operators.OnChange(h.operatorsChanged)

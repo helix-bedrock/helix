@@ -190,13 +190,19 @@ func (b *Board) AddObjective(name, displayName, criteria string) error {
 	return nil
 }
 
-// RemoveObjective takes an objective, its scores and any slot showing it away.
+// RemoveObjective takes an objective away, as BDS does: each score is reset in turn
+// (ScoreReset, told to clients while the objective is still shown), then the objective
+// goes (ObjectiveRemoved), and any slot showing it is emptied without a change of its own.
 func (b *Board) RemoveObjective(name string) error {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	o, ok := b.byName[name]
 	if !ok {
 		return ErrNoObjective
+	}
+	ids := slices.Clone(o.order)
+	for _, id := range ids {
+		b.resetLocked(o, id)
 	}
 	for _, s := range Slots {
 		if b.display[s].Objective == name {
@@ -206,7 +212,7 @@ func (b *Board) RemoveObjective(name string) error {
 	delete(b.byName, name)
 	b.objectives = slices.DeleteFunc(b.objectives, func(x *objective) bool { return x == o })
 	b.changed(Change{Kind: ObjectiveRemoved, Objective: o.Objective})
-	b.dropUnusedLocked(o.order)
+	b.dropUnusedLocked(ids)
 	return nil
 }
 
@@ -233,6 +239,7 @@ func (b *Board) Objectives() []Objective {
 }
 
 // SetDisplay shows an objective in a slot with a sort order, instead of what it showed.
+// Showing what the slot already shows, in the same order, changes nothing, as in BDS.
 func (b *Board) SetDisplay(slot Slot, name string, order SortOrder) error {
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -241,6 +248,9 @@ func (b *Board) SetDisplay(slot Slot, name string, order SortOrder) error {
 		return ErrNoObjective
 	}
 	old, had := b.display[slot]
+	if had && old == (Display{Objective: name, Order: order}) {
+		return nil
+	}
 	if had && old.Objective != name {
 		b.display[slot] = Display{}
 		delete(b.display, slot)
@@ -545,6 +555,43 @@ func (b *Board) forgetLocked(id ID) {
 	delete(b.identities, id)
 	delete(b.byKey, k)
 	b.changed(Change{Kind: IdentityRemoved, Identity: Identity{ID: id, Key: k}})
+}
+
+// ClaimFake turns the fake player named name into the player with the key, keeping its
+// number and scores, as BDS does when a player joins whose name a fake player has. It does
+// nothing when there is no such fake player or the player already has an identity, and
+// reports whether it turned one.
+func (b *Board) ClaimFake(name string, player Key) bool {
+	if player.Type != Player {
+		return false
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	id, ok := b.byKey[FakeKey(name)]
+	if !ok {
+		return false
+	}
+	if _, taken := b.byKey[player]; taken {
+		return false
+	}
+	delete(b.byKey, FakeKey(name))
+	b.identities[id] = player
+	b.byKey[player] = id
+	b.changed(Change{Kind: IdentityClaimed, Identity: Identity{ID: id, Key: player}, Displayed: b.shownWithScoreLocked(id)})
+	return true
+}
+
+// shownWithScoreLocked reports whether an identity has a score in an objective some slot
+// shows.
+func (b *Board) shownWithScoreLocked(id ID) bool {
+	for _, d := range b.display {
+		if o := b.byName[d.Objective]; o != nil {
+			if _, ok := o.scores[id]; ok {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // FakePlayers are the names of the fake players with scores.

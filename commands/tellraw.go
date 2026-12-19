@@ -1,14 +1,17 @@
 package commands
 
 import (
+	"strings"
+
 	"github.com/helix-bedrock/helix/command"
 	"github.com/helix-bedrock/helix/player"
 	"github.com/helix-bedrock/protocol/packet"
 )
 
 // /tellraw and /titleraw, matching BDS 1.26.70: a rawtext message ({"rawtext":[...]})
-// whose selector and score parts are worked out on the server for each player it goes
-// to, so a score of "*" is each reader's own, then sent as a text object.
+// whose selector and score parts are worked out on the server when the command runs ("*"
+// for each player it goes to, its own), then sent as a text object. tellraw answers
+// nothing; titleraw's game director level is assumed from its family (unconfirmed).
 
 var tellrawSpec = command.Spec{
 	Name: "tellraw", Description: "commands.tellraw.description", Permission: command.GameDirectors,
@@ -20,27 +23,30 @@ var titlerawSpec = command.Spec{
 	Overloads: []command.Runnable{titlerawClear{}, titlerawReset{}, titlerawText{}, titlerawTimes{}},
 }
 
-// keyJSONError is a message that is not rawtext JSON.
-const keyJSONError = "commands.tellraw.jsonStringParseError"
-
 // tellraw is /tellraw <target> <raw json message>.
 type tellraw struct {
 	Target  command.Targets `cmd:"target"`
 	Message command.JSON    `cmd:"raw json message"`
 }
 
-// Run sends each player the message as it reads for them.
+// Run sends each player the message as it reads for them, and says nothing.
 func (c tellraw) Run(src command.Source, out *command.Output) {
-	msg, ok := parseRawText(string(c.Message))
-	if !ok {
-		out.Fail(keyJSONError, string(c.Message))
+	list := players(c.Target.List)
+	if len(list) == 0 {
+		out.Fail(keyNoTarget)
 		return
 	}
-	b := boardOf(src)
-	for _, p := range players(c.Target.List) {
-		text := rawResolver{src: src, board: b, reader: p}.resolve(msg)
-		p.Send(&packet.Text{TextType: packet.TextTypeObject, Message: text})
+	msg, err := parseRawText(string(c.Message))
+	if err != "" {
+		out.Fail(string(err))
+		return
 	}
+	r := rawResolver{src: src, board: boardOf(src)}
+	msg = r.fix(msg)
+	for _, p := range list {
+		p.Send(&packet.Text{TextType: packet.TextTypeObject, Message: r.forReader(msg, p)})
+	}
+	out.Succeed()
 }
 
 // titleKind is where /titleraw puts its text: title, subtitle or actionbar.
@@ -61,9 +67,13 @@ type titlerawText struct {
 
 // Run shows each player the text as it reads for them.
 func (c titlerawText) Run(src command.Source, out *command.Output) {
-	msg, ok := parseRawText(string(c.Message))
-	if !ok {
-		out.Fail(keyJSONError, string(c.Message))
+	if len(players(c.Player.List)) == 0 {
+		out.Fail(keyNoTarget)
+		return
+	}
+	msg, err := parseRawText(string(c.Message))
+	if err != "" {
+		out.Fail(string(err))
 		return
 	}
 	action := int32(packet.TitleActionTitleTextObject)
@@ -73,9 +83,10 @@ func (c titlerawText) Run(src command.Source, out *command.Output) {
 	case "actionbar":
 		action = packet.TitleActionActionbarTextObject
 	}
-	b := boardOf(src)
+	r := rawResolver{src: src, board: boardOf(src)}
+	msg = r.fix(msg)
 	titleEach(out, c.Player.List, func(p *player.Player) packet.Packet {
-		return &packet.SetTitle{ActionType: action, Text: rawResolver{src: src, board: b, reader: p}.resolve(msg)}
+		return &packet.SetTitle{ActionType: action, Text: r.forReader(msg, p)}
 	})
 }
 
@@ -117,15 +128,18 @@ func (c titlerawTimes) Run(_ command.Source, out *command.Output) {
 	})
 }
 
-// titleEach sends each player its packet and says the command worked, as BDS does once.
+// titleEach sends each player its packet and says the command worked once, naming them,
+// as BDS does.
 func titleEach(out *command.Output, targets []command.Target, pk func(p *player.Player) packet.Packet) {
 	list := players(targets)
 	if len(list) == 0 {
 		out.Fail(keyNoTarget)
 		return
 	}
-	for _, p := range list {
+	names := make([]string, len(list))
+	for i, p := range list {
 		p.Send(pk(p))
+		names[i] = p.Name()
 	}
-	out.Success("commands.title.success")
+	out.Success("commands.titleraw.success", strings.Join(names, ", "))
 }

@@ -50,6 +50,10 @@ func (o *Output) Fail(key string, params ...string) {
 	o.messages = append(o.messages, Message{Text: key, Translate: true, Params: params})
 }
 
+// Succeed counts one success without a line, as BDS's commands that work silently do
+// (/tellraw).
+func (o *Output) Succeed() { o.successes++ }
+
 // Messages are the lines so far.
 func (o *Output) Messages() []Message { return slices.Clone(o.messages) }
 

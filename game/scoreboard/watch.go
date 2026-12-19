@@ -9,8 +9,8 @@ type ChangeKind uint8
 const (
 	// ObjectiveAdded is a new objective: Objective.
 	ObjectiveAdded ChangeKind = iota
-	// ObjectiveRemoved is an objective taken away with its scores: Objective. A slot that
-	// showed it is cleared without a DisplayCleared change.
+	// ObjectiveRemoved is an objective taken away, after a ScoreReset for each of its
+	// scores: Objective. A slot that showed it is emptied without a DisplayCleared change.
 	ObjectiveRemoved
 	// DisplaySet is a slot now showing an objective: Slot, Objective, Order, and Scores,
 	// all the objective's scores.
@@ -25,6 +25,10 @@ const (
 	IdentityAdded
 	// IdentityRemoved is an identity forgotten once it held no score, or removed: Identity.
 	IdentityRemoved
+	// IdentityClaimed is a fake player turned into a player who joined with its name,
+	// keeping its number and scores: Identity (the player's key), and Displayed when it has
+	// a score in a shown objective.
+	IdentityClaimed
 )
 
 // Change is one change to a board, told to watchers in the order the changes happened.
@@ -38,9 +42,11 @@ type Change struct {
 	// Order is the sort order of DisplaySet.
 	Order SortOrder
 	// Displayed says the objective is shown in some slot after the change (ScoreSet,
-	// ScoreReset): only then do clients need to hear of it.
+	// ScoreReset), or the claimed identity has a score in a shown objective
+	// (IdentityClaimed): only then do clients need to hear of it.
 	Displayed bool
-	// Identity is the identity of ScoreReset, IdentityAdded and IdentityRemoved.
+	// Identity is the identity of ScoreReset, IdentityAdded, IdentityRemoved and
+	// IdentityClaimed.
 	Identity Identity
 	// Scores are the scores of ScoreSet and DisplaySet.
 	Scores []Score

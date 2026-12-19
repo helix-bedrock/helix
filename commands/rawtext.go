@@ -10,124 +10,265 @@ import (
 	"github.com/helix-bedrock/helix/player"
 )
 
-// rawText is a parsed rawtext message, {"rawtext":[...]}, as /tellraw and /titleraw take
-// it, matching BDS: each part is text, a translation with its parameters, a selector or a
-// score.
-type rawText struct {
-	// Parts are the message's parts, in order.
-	Parts []rawPart `json:"rawtext"`
+// Rawtext, as /tellraw and /titleraw take it, matching BDS 1.26.70: {"rawtext":[...]}
+// whose parts are text, translate (with "with" a list of strings or a rawtext message),
+// selector and score. Selectors and scores are worked out when the command runs, except
+// "*", which is each reader's own name or score; the client is sent the result with only
+// text and translate parts.
+
+// rawNode is one part of a rawtext message once read; one field is set.
+type rawNode struct {
+	// text is plain text.
+	text *string
+	// translate is a translation key, with withList or withRaw its parameters.
+	translate *string
+	// withList are a translation's parameters as plain strings.
+	withList []string
+	// withRaw are a translation's parameters as a rawtext message.
+	withRaw []rawNode
+	// hasWith says "with" was given.
+	hasWith bool
+	// selector is a selector part as typed.
+	selector *string
+	// score is a score part.
+	score *rawScore
 }
 
-// rawPart is one part of a rawtext message; one field is set.
-type rawPart struct {
-	// Text is plain text.
-	Text *string `json:"text,omitempty"`
-	// Translate is a translation key, with With its parameters.
-	Translate *string `json:"translate,omitempty"`
-	// With are the translation's parameters: a list of strings or a rawtext message.
-	With json.RawMessage `json:"with,omitempty"`
-	// Selector names who a selector finds, ", " between them.
-	Selector *string `json:"selector,omitempty"`
-	// Score is a score's value.
-	Score *rawScore `json:"score,omitempty"`
-}
-
-// rawScore is a score part: whose score (a name, a selector, or "*" for the one reading the
-// message) for which objective.
+// rawScore is a score part: whose score (a name, a selector, or "*" for the reader) for
+// which objective.
 type rawScore struct {
-	// Name is whose score.
-	Name string `json:"name"`
-	// Objective is the objective's name.
-	Objective string `json:"objective"`
+	// name is whose score.
+	name string
+	// objective is the objective's name.
+	objective string
 }
 
-// parseRawText reads a rawtext message; ok is false when it is not valid JSON of that
-// shape.
-func parseRawText(s string) (rawText, bool) {
-	var r rawText
-	dec := json.NewDecoder(strings.NewReader(s))
-	if err := dec.Decode(&r); err != nil || r.Parts == nil {
-		return rawText{}, false
+// maxRawDepth is how deep rawtext may nest in translation parameters; deeper is refused,
+// so a message cannot recurse without end.
+const maxRawDepth = 16
+
+// rawError is why a message is not rawtext: BDS's key.
+type rawError string
+
+// The keys BDS answers a message that is not rawtext with.
+const (
+	rawJSON          rawError = "commands.tellraw.jsonStringException"
+	rawNoData        rawError = "commands.tellraw.error.noData"
+	rawNotArray      rawError = "commands.tellraw.error.notArray"
+	rawNotObject     rawError = "commands.tellraw.error.itemIsNotObject"
+	rawTextType      rawError = "commands.tellraw.error.textNotString"
+	rawTranslateType rawError = "commands.tellraw.error.translateNotString"
+	rawSelectorType  rawError = "commands.tellraw.error.selectorNotString"
+	rawScoreType     rawError = "commands.tellraw.error.scoreNotObject"
+	rawScoreName     rawError = "commands.tellraw.error.scoreNameNotString"
+	rawScoreObj      rawError = "commands.tellraw.error.scoreObjectiveNotString"
+	rawWithType      rawError = "commands.tellraw.error.withNotArrayOrRawText"
+)
+
+// parseRawText reads a rawtext message, or says why it is not one.
+func parseRawText(s string) ([]rawNode, rawError) {
+	var v any
+	if err := json.Unmarshal([]byte(s), &v); err != nil {
+		return nil, rawJSON
 	}
-	return r, true
+	return rawMessage(v, 0)
 }
 
-// resolvedText is a rawtext message once its selectors and scores are worked out, as the
-// client is sent it: only text and translate parts.
-type resolvedText struct {
-	// Parts are the resolved parts.
-	Parts []resolvedPart `json:"rawtext"`
+// rawMessage reads {"rawtext":[...]}.
+func rawMessage(v any, depth int) ([]rawNode, rawError) {
+	obj, ok := v.(map[string]any)
+	if !ok {
+		return nil, rawNoData
+	}
+	list, found := obj["rawtext"]
+	if !found {
+		return nil, rawNoData
+	}
+	items, ok := list.([]any)
+	if !ok {
+		return nil, rawNotArray
+	}
+	out := make([]rawNode, 0, len(items))
+	for _, it := range items {
+		n, err := rawItem(it, depth)
+		if err != "" {
+			return nil, err
+		}
+		out = append(out, n)
+	}
+	return out, ""
 }
 
-// resolvedPart is one part of a resolved message.
-type resolvedPart struct {
-	// Text is plain text, a selector's names or a score.
+// rawItem reads one part.
+func rawItem(v any, depth int) (rawNode, rawError) {
+	obj, ok := v.(map[string]any)
+	if !ok {
+		return rawNode{}, rawNotObject
+	}
+	var n rawNode
+	if t, found := obj["text"]; found {
+		s, ok := t.(string)
+		if !ok {
+			return rawNode{}, rawTextType
+		}
+		n.text = &s
+		return n, ""
+	}
+	if t, found := obj["selector"]; found {
+		s, ok := t.(string)
+		if !ok {
+			return rawNode{}, rawSelectorType
+		}
+		n.selector = &s
+		return n, ""
+	}
+	if t, found := obj["score"]; found {
+		sc, ok := t.(map[string]any)
+		if !ok {
+			return rawNode{}, rawScoreType
+		}
+		name, ok := sc["name"].(string)
+		if !ok {
+			return rawNode{}, rawScoreName
+		}
+		objective, ok := sc["objective"].(string)
+		if !ok {
+			return rawNode{}, rawScoreObj
+		}
+		n.score = &rawScore{name: name, objective: objective}
+		return n, ""
+	}
+	if t, found := obj["translate"]; found {
+		s, ok := t.(string)
+		if !ok {
+			return rawNode{}, rawTranslateType
+		}
+		n.translate = &s
+		w, found := obj["with"]
+		if !found {
+			return n, ""
+		}
+		n.hasWith = true
+		switch with := w.(type) {
+		case []any:
+			for _, e := range with {
+				str, ok := e.(string)
+				if !ok {
+					return rawNode{}, rawWithType
+				}
+				n.withList = append(n.withList, str)
+			}
+		case map[string]any:
+			if depth >= maxRawDepth {
+				return rawNode{}, rawWithType
+			}
+			nested, err := rawMessage(with, depth+1)
+			if err != "" {
+				return rawNode{}, err
+			}
+			n.withRaw = nested
+		default:
+			return rawNode{}, rawWithType
+		}
+	}
+	return n, ""
+}
+
+// outText is a resolved message as the client is sent it.
+type outText struct {
+	// Parts are its parts.
+	Parts []outPart `json:"rawtext"`
+}
+
+// outPart is one resolved part: text, or a translation with its parameters.
+type outPart struct {
+	// Text is plain text, a selector's names or scores.
 	Text *string `json:"text,omitempty"`
 	// Translate is a translation key.
 	Translate *string `json:"translate,omitempty"`
-	// With are the translation's parameters, as typed or resolved.
+	// With are the translation's parameters: a list of strings or an outText.
 	With any `json:"with,omitempty"`
 }
 
-// rawResolver works rawtext out for one reader, as seen from a command's source.
+// rawResolver works rawtext out as seen from a command's source.
 type rawResolver struct {
 	// src is the command's source, which selectors and names are resolved from.
 	src command.Source
 	// board is the world's scoreboard.
 	board *scoreboard.Board
-	// reader is the player the message is for, which "*" in a score means; nil for none.
-	reader *player.Player
 }
 
-// resolve is the message with its selectors and scores worked out, as JSON.
-func (r rawResolver) resolve(t rawText) string {
-	b, err := json.Marshal(r.parts(t.Parts, 0))
+// fix works out every part but those with "*" now, as BDS does when the command runs; the
+// result is then resolved for each reader with forReader.
+func (r rawResolver) fix(in []rawNode) []rawNode {
+	out := make([]rawNode, 0, len(in))
+	for _, n := range in {
+		switch {
+		case n.selector != nil && strings.TrimSpace(*n.selector) != "*":
+			text := r.selectorNames(*n.selector)
+			out = append(out, rawNode{text: &text})
+		case n.score != nil && strings.TrimSpace(n.score.name) != "*":
+			text := r.scores(*n.score)
+			out = append(out, rawNode{text: &text})
+		case n.withRaw != nil:
+			n.withRaw = r.fix(n.withRaw)
+			out = append(out, n)
+		default:
+			out = append(out, n)
+		}
+	}
+	return out
+}
+
+// forReader is a fixed message as one player reads it, as JSON: "*" is the reader's name
+// in a selector part and its score in a score part. A part that comes to nothing is left
+// out.
+func (r rawResolver) forReader(in []rawNode, reader *player.Player) string {
+	b, err := json.Marshal(r.out(in, reader))
 	if err != nil {
 		return `{"rawtext":[]}`
 	}
 	return string(b)
 }
 
-// maxRawDepth is how deep rawtext may nest in translation parameters before the rest is
-// left out, so a message cannot recurse without end.
-const maxRawDepth = 16
-
-// parts resolves a list of parts.
-func (r rawResolver) parts(in []rawPart, depth int) resolvedText {
-	out := resolvedText{Parts: make([]resolvedPart, 0, len(in))}
-	for _, p := range in {
-		switch {
-		case p.Text != nil:
-			out.Parts = append(out.Parts, resolvedPart{Text: p.Text})
-		case p.Translate != nil:
-			rp := resolvedPart{Translate: p.Translate}
-			if len(p.With) > 0 {
-				rp.With = r.with(p.With, depth)
-			}
-			out.Parts = append(out.Parts, rp)
-		case p.Selector != nil:
-			text := r.selectorNames(*p.Selector)
-			out.Parts = append(out.Parts, resolvedPart{Text: &text})
-		case p.Score != nil:
-			text := r.score(*p.Score)
-			out.Parts = append(out.Parts, resolvedPart{Text: &text})
+// out is the parts as the client is sent them.
+func (r rawResolver) out(in []rawNode, reader *player.Player) outText {
+	o := outText{Parts: make([]outPart, 0, len(in))}
+	text := func(s string) {
+		if s != "" {
+			o.Parts = append(o.Parts, outPart{Text: &s})
 		}
 	}
-	return out
-}
-
-// with resolves a translation's parameters: a list of strings stays as it is, a rawtext
-// message is resolved.
-func (r rawResolver) with(raw json.RawMessage, depth int) any {
-	var list []string
-	if json.Unmarshal(raw, &list) == nil {
-		return list
+	for _, n := range in {
+		switch {
+		case n.text != nil:
+			if *n.text != "" {
+				o.Parts = append(o.Parts, outPart{Text: n.text})
+			}
+		case n.selector != nil:
+			if reader != nil {
+				text(reader.Name())
+			}
+		case n.score != nil:
+			if reader != nil && r.board != nil {
+				if k, ok := player.ScoreKey(reader); ok {
+					if v, ok := r.board.Score(n.score.objective, k); ok {
+						text(strconv.Itoa(int(v)))
+					}
+				}
+			}
+		case n.translate != nil:
+			p := outPart{Translate: n.translate}
+			switch {
+			case n.withRaw != nil:
+				p.With = r.out(n.withRaw, reader)
+			case n.hasWith:
+				p.With = append([]string{}, n.withList...)
+			}
+			o.Parts = append(o.Parts, p)
+		}
 	}
-	var nested rawText
-	if depth < maxRawDepth && json.Unmarshal(raw, &nested) == nil && nested.Parts != nil {
-		return r.parts(nested.Parts, depth+1)
-	}
-	return nil
+	return o
 }
 
 // selectorNames are the names a selector finds, ", " between them.
@@ -144,43 +285,32 @@ func (r rawResolver) selectorNames(s string) string {
 	return strings.Join(names, ", ")
 }
 
-// score is the text of a score part: the score of the one it names, or "" when there is
-// none. "*" is the reader.
-func (r rawResolver) score(s rawScore) string {
-	if r.board == nil {
+// scores are the scores of whom a score part names, ", " between them, skipping those
+// without one: a selector's finds, or for a plain name no one has, the fake player or
+// player of that name on the scoreboard.
+func (r rawResolver) scores(s rawScore) string {
+	if r.board == nil || !r.board.HasObjective(s.objective) {
 		return ""
 	}
-	var k scoreboard.Key
-	switch s.Name {
-	case "*":
-		if r.reader == nil {
-			return ""
-		}
-		k, _ = player.ScoreKey(r.reader)
-	default:
-		sel, ok := command.ParseSelector(s.Name)
-		if !ok {
-			return ""
-		}
-		if sel.Kind == "" {
-			k = scoreboard.FakeKey(sel.Name)
-			if found := r.src.Targets(sel); len(found) > 0 {
-				k, _ = player.ScoreKey(found[0])
-			}
-			break
-		}
-		found := r.src.Targets(sel)
-		if len(found) == 0 {
-			return ""
-		}
-		var good bool
-		if k, good = player.ScoreKey(found[0]); !good {
-			return ""
-		}
-	}
-	v, ok := r.board.Score(s.Objective, k)
+	sel, ok := command.ParseSelector(s.name)
 	if !ok {
 		return ""
 	}
-	return strconv.Itoa(int(v))
+	var keys []scoreboard.Key
+	found := r.src.Targets(sel)
+	for _, t := range found {
+		if k, ok := player.ScoreKey(t); ok {
+			keys = append(keys, k)
+		}
+	}
+	if len(found) == 0 && sel.Kind == "" {
+		keys = append(keys, scoreboard.FakeKey(sel.Name))
+	}
+	var parts []string
+	for _, k := range keys {
+		if v, ok := r.board.Score(s.objective, k); ok {
+			parts = append(parts, strconv.Itoa(int(v)))
+		}
+	}
+	return strings.Join(parts, ", ")
 }
