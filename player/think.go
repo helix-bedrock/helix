@@ -33,11 +33,12 @@ func (s *Host) liftOut(r *world.Region, pos mgl32.Vec3, half float32) float32 {
 	lo := mgl32.Vec3{pos[0] - half, pos[1] - half, pos[2] - half}
 	hi := mgl32.Vec3{pos[0] + half, pos[1] + half, pos[2] + half}
 	var up float32
+	var cc world.ChunkCache
 	for x := itemFloor(lo[0]); x <= itemFloor(hi[0]); x++ {
 		for y := itemFloor(lo[1]); y <= itemFloor(hi[1]); y++ {
 			for z := itemFloor(lo[2]); z <= itemFloor(hi[2]); z++ {
 				at := cube.Pos{x, y, z}
-				b, ok := r.Block(at, 0)
+				b, ok := r.CachedBlock(&cc, at, 0)
 				if !ok {
 					return 0
 				}

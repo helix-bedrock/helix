@@ -278,10 +278,11 @@ func (f *FallingBlock) touchesWeb(r *world.Region, pos mgl32.Vec3) bool {
 	}
 	h := float32(fallingHalf - webBoxShrink)
 	lo, hi := world.BlockAt(pos.Sub(mgl32.Vec3{h, h, h})), world.BlockAt(pos.Add(mgl32.Vec3{h, h, h}))
+	var cc world.ChunkCache
 	for x := lo[0]; x <= hi[0]; x++ {
 		for y := lo[1]; y <= hi[1]; y++ {
 			for z := lo[2]; z <= hi[2]; z++ {
-				if b, ok := r.Block(cube.Pos{x, y, z}, 0); ok && b == web {
+				if b, ok := r.CachedBlock(&cc, cube.Pos{x, y, z}, 0); ok && b == web {
 					return true
 				}
 			}

@@ -597,10 +597,11 @@ func (s *Host) clipSweep(r *world.Region, lo, hi mgl32.Vec3, axis int, d float32
 	} else {
 		sweepHi[axis] += d
 	}
+	var cc world.ChunkCache
 	for x := itemFloor(sweepLo[0]); x <= itemFloor(sweepHi[0]); x++ {
 		for y := itemFloor(sweepLo[1]) - 1; y <= itemFloor(sweepHi[1]); y++ {
 			for z := itemFloor(sweepLo[2]); z <= itemFloor(sweepHi[2]); z++ {
-				b, ok := r.Block(cube.Pos{x, y, z}, 0)
+				b, ok := r.CachedBlock(&cc, cube.Pos{x, y, z}, 0)
 				if !ok {
 					return 0
 				}
