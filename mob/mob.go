@@ -341,6 +341,8 @@ type Mob struct {
 	chargeAmount            int8
 	// pushNear is scratch space for the actors pushActors finds.
 	pushNear []behavior.Actor
+	// shulkerNear is scratch space for the actors physWorld.shulkerBoxes looks through.
+	shulkerNear []behavior.Actor
 	// standBoxes is scratch space for StandingOn.
 	standBoxes []path.Box
 	lastCause  int

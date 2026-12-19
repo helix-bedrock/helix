@@ -309,14 +309,16 @@ func (w physWorld) shulkerBoxes(dst []path.Box, b path.Box) []path.Box {
 	if w.r == nil || w.env == nil || w.m == nil {
 		return dst
 	}
-	var buf [8]behavior.Actor
-	for _, e := range w.env.Entities(w.r, buf[:0], w.m.id, b) {
+	near := w.env.Entities(w.r, w.m.shulkerNear[:0], w.m.id, b)
+	for _, e := range near {
 		if e.Type() == entityname.Shulker {
 			if bx := e.Box(); overlap(bx, b) {
 				dst = append(dst, bx)
 			}
 		}
 	}
+	clear(near) // keep no removed entity alive
+	w.m.shulkerNear = near[:0]
 	return dst
 }
 
