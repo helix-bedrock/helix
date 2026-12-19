@@ -93,18 +93,20 @@ type view struct {
 	env    Env
 	rnd    *Random
 	m      *Mob
+	// chunk is the chunk block last read from.
+	chunk world.ChunkCache
 }
 
 // block is the block at p on layer as mobs see it: every cell of a border column on layer 0
 // reads as a barrier, so mobs neither move nor path into the column.
 func (v *view) block(p path.Pos, layer uint8) uint32 {
-	b, ok := v.r.Block(cube.Pos{int(p.X), int(p.Y), int(p.Z)}, layer)
+	b, ok := v.r.CachedBlock(&v.chunk, cube.Pos{int(p.X), int(p.Y), int(p.Z)}, layer)
 	if !ok {
 		// An unloaded block reads as air; the world refuses moves into unloaded chunks.
 		return v.blocks.reg.Air()
 	}
 	if layer == 0 {
-		if border, _ := v.r.BorderColumn(int(p.X), int(p.Z)); border {
+		if border, _ := v.r.CachedBorderColumn(&v.chunk, int(p.X), int(p.Z)); border {
 			return v.blocks.wall
 		}
 	}

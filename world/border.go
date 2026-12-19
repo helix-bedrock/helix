@@ -4,7 +4,6 @@ import (
 	"maps"
 
 	"github.com/helix-bedrock/world/cube"
-	"github.com/helix-bedrock/world/mcdb"
 
 	"github.com/helix-bedrock/helix-data/blockname"
 )
@@ -125,10 +124,13 @@ func borderBits(b []byte) (bits [columns / 64]uint64) {
 // column off while border blocks are on, and whether its chunk is loaded in this region.
 // Runs: owner, also from Parallel.
 func (r *Region) BorderColumn(x, z int) (border, loaded bool) {
-	if !r.ticking.Load() {
-		return false, false
-	}
-	c, ok := r.chunks[mcdb.ChunkPos{int32(x >> 4), int32(z >> 4)}] //nolint:gosec // block X and Z fit int32 chunks
+	var cc ChunkCache
+	return r.CachedBorderColumn(&cc, x, z)
+}
+
+// CachedBorderColumn is BorderColumn, finding the chunk through cc first. Runs: owner.
+func (r *Region) CachedBorderColumn(cc *ChunkCache, x, z int) (border, loaded bool) {
+	c, ok := r.cachedChunk(cc, x, z)
 	if !ok {
 		return false, false
 	}

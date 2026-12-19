@@ -124,6 +124,9 @@ type Region struct {
 	// Owned by the region's tick, and by the dimension while it does not
 	// tick.
 	chunks map[mcdb.ChunkPos]*Chunk
+	// chunkDrops counts the chunks taken out of chunks, so a ChunkCache knows its chunk may
+	// be gone.
+	chunkDrops uint64
 	// light is the working space for relighting.
 	light        *lightWork
 	holds        map[mcdb.ChunkPos]int
@@ -218,6 +221,44 @@ func (r *Region) Block(pos cube.Pos, layer uint8) (uint32, bool) {
 		return r.d.conf.Blocks.Air(), true
 	}
 	c, ok := r.chunkAt(pos)
+	if !ok {
+		return 0, false
+	}
+	return c.col.Chunk.Block(uint8(pos[0]&15), int16(pos[1]), uint8(pos[2]&15), layer), true //nolint:gosec // masked and range-checked
+}
+
+// ChunkCache remembers the chunk a reader last found in a region, so reads close together
+// skip the region's chunk map. The zero value is empty. A cache belongs to one reader (one
+// goroutine at a time); it holds the chunk until its next read, which drops it if the
+// chunk left the region.
+type ChunkCache struct {
+	r     *Region
+	drops uint64
+	c     *Chunk
+}
+
+// cachedChunk is the chunk holding block column x, z, as Block finds it.
+func (r *Region) cachedChunk(cc *ChunkCache, x, z int) (*Chunk, bool) {
+	if !r.ticking.Load() {
+		return nil, false
+	}
+	pos := mcdb.ChunkPos{int32(x >> 4), int32(z >> 4)} //nolint:gosec // block X and Z fit int32 chunks
+	if cc.c != nil && cc.r == r && cc.drops == r.chunkDrops && cc.c.pos == pos {
+		return cc.c, true
+	}
+	c, ok := r.chunks[pos]
+	if ok {
+		*cc = ChunkCache{r: r, drops: r.chunkDrops, c: c}
+	}
+	return c, ok
+}
+
+// CachedBlock is Block, finding the chunk through cc first. Runs: owner.
+func (r *Region) CachedBlock(cc *ChunkCache, pos cube.Pos, layer uint8) (uint32, bool) {
+	if pos[1] < r.d.r[0] || pos[1] > r.d.r[1] {
+		return r.Block(pos, layer)
+	}
+	c, ok := r.cachedChunk(cc, pos[0], pos[2])
 	if !ok {
 		return 0, false
 	}
@@ -584,6 +625,7 @@ func (r *Region) release(pos mcdb.ChunkPos) {
 		r.save(c, true, true)
 		r.unloadChunkEntities(pos)
 		delete(r.chunks, pos)
+		r.chunkDrops++
 		if c.col.Finalisation == chunk.FinalisationNeedsPopulation {
 			// Never ticked: its next load works its structure mobs out again, so the
 			// generator does not keep them meanwhile.

@@ -65,10 +65,11 @@ func (s *Host) hurtingBlockNear(r *world.Region, lo, hi mgl32.Vec3) bool {
 	y0, y1 := hotFloor(y-1), hotFloor(y+1)
 	rg := r.Dimension().Range()
 	y0, y1 = max(y0, rg.Min()), min(y1, rg.Max())
+	var cc world.ChunkCache
 	for x := hotFloor(lo[0] - 1); x <= hotFloor(hi[0]+1); x++ {
 		for z := hotFloor(lo[2] - 1); z <= hotFloor(hi[2]+1); z++ {
 			for yy := y0; yy <= y1; yy++ {
-				b, ok := r.Block(cube.Pos{x, yy, z}, 0)
+				b, ok := r.CachedBlock(&cc, cube.Pos{x, yy, z}, 0)
 				if !ok {
 					break
 				}

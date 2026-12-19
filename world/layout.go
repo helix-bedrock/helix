@@ -238,6 +238,7 @@ func (d *Dimension) absorb(dst, src *Region) {
 		c.plannedAt = -1
 	}
 	maps.Copy(dst.chunks, src.chunks)
+	src.chunkDrops++ // for ChunkCache: src is going away
 	for pos, n := range src.holds {
 		dst.holds[pos] += n
 	}
@@ -364,6 +365,7 @@ func (d *Dimension) split(r *Region) {
 			}
 		}
 		moveIf(n.chunks, r.chunks, in)
+		r.chunkDrops++ // for ChunkCache
 		moveIf(n.holds, r.holds, in)
 		moveIf(n.loading, r.loading, in)
 		moveIf(n.awaiting, r.awaiting, in)
