@@ -148,10 +148,12 @@ func (g *gameplay) applyWear(s *ItemStack, n int32) (changed, broke bool) {
 		return false, false
 	}
 	damage := itemDamage(*s) + n
-	if s.Tag == nil {
-		s.Tag = map[string]any{}
-	}
-	s.Tag[nbtkey.Damage] = damage
+	// A fresh map, not the stack's: a copied ItemStack shares its tag map, and the copy
+	// (a kit, an event's item, the stack a plugin gave out) must not wear with it.
+	tag := make(map[string]any, len(s.Tag)+1)
+	maps.Copy(tag, s.Tag)
+	tag[nbtkey.Damage] = damage
+	s.Tag = tag
 	if damage > int32(d.MaxDamage) { //nolint:gosec // max damage is small
 		broke = true
 		s.Count--
