@@ -302,3 +302,57 @@ func TestDropperFillsContainerInFront(t *testing.T) {
 		}
 	})
 }
+
+// TestPowderSnowIntoBubbleColumn pours powder snow into a bubble column, from a dispenser and
+// as a player's bucket places it: as in BDS the column stays on layer 0 and the snow takes
+// the water's place in the second layer. A plain water source is replaced by the snow.
+func TestPowderSnowIntoBubbleColumn(t *testing.T) {
+	p, d := machineWorld(t)
+	at, front := cube.Pos{1, 69, 1}, cube.Pos{2, 69, 1}
+	blocks := p.s.reg.Blocks
+	name := func(r *world.Region, pos cube.Pos, layer uint8) string {
+		b, _ := r.Block(pos, layer)
+		return blocks.Name(b)
+	}
+	column := func(r *world.Region, pos cube.Pos) {
+		water, _ := blocks.Block("minecraft:water")
+		r.SetBlock(pos, 0, water)
+		setNamed(t, p, r, pos, "minecraft:bubble_column", nil)
+	}
+	onRegion(d, func(r *world.Region) {
+		setNamed(t, p, r, at, "minecraft:dispenser", map[string]any{"facing_direction": int32(5)})
+		column(r, front)
+		if got := name(r, front, 1); got != "minecraft:water" {
+			t.Fatalf("column holds %s", got)
+		}
+		c := p.s.chestAt(r, at)
+		c.Inventory(r).SetItem(0, ItemStack{Name: itemname.PowderSnowBucket, Count: 1})
+		block, _ := r.Block(at, 0)
+		p.s.Dispense(r, at, block)
+		if a, b := name(r, front, 0), name(r, front, 1); a != "minecraft:bubble_column" || b != "minecraft:powder_snow" {
+			t.Errorf("dispensed into a column: layers %s, %s", a, b)
+		}
+
+		snow, _ := blocks.Block("minecraft:powder_snow")
+		cell := cube.Pos{4, 69, 4}
+		column(r, cell)
+		target, _ := r.Block(cell, 0)
+		if !p.s.game.replaceable(p, r, cell, target, snow) || !p.s.placePowderSnow(r, cell, target, snow) {
+			t.Fatal("a bucket may not pour powder snow into a column")
+		}
+		if a, b := name(r, cell, 0), name(r, cell, 1); a != "minecraft:bubble_column" || b != "minecraft:powder_snow" {
+			t.Errorf("poured into a column: layers %s, %s", a, b)
+		}
+
+		water, _ := blocks.Block("minecraft:water")
+		pool := cube.Pos{6, 69, 6}
+		r.SetBlock(pool, 0, water)
+		target, _ = r.Block(pool, 0)
+		if !p.s.game.replaceable(p, r, pool, target, snow) || !p.s.placePowderSnow(r, pool, target, snow) {
+			t.Fatal("a bucket may not pour powder snow into water")
+		}
+		if a, b := name(r, pool, 0), name(r, pool, 1); a != "minecraft:powder_snow" || b != "minecraft:air" {
+			t.Errorf("poured into water: layers %s, %s", a, b)
+		}
+	})
+}

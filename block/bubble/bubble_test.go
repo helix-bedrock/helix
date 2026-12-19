@@ -136,3 +136,82 @@ func TestColumnLifecycle(t *testing.T) {
 		t.Fatal(fail)
 	}
 }
+
+// TestPowderSnowLeavesWaterlessColumn builds a column, puts powder snow in its second layer
+// (where a bucket pours it), washes the snow away with flowing water and takes the water's
+// source away: as in BDS, the column stays with nothing in its second layer and keeps
+// surviving its base checks.
+func TestPowderSnowLeavesWaterlessColumn(t *testing.T) {
+	b, tk, d := testWorld(t)
+	soul, _ := b.Block(blockname.SoulSand)
+	water, _ := b.Block(blockname.Water)
+	snow, _ := b.Block(blockname.PowderSnow)
+	stone, _ := b.Block(blockname.Stone)
+	up := tk.columns[0]
+	p := cube.Pos{2, -59, 2}
+	cell := p.Add(cube.Pos{0, 1, 0})
+	source := cell.Add(cube.Pos{1, 0, 0})
+	var fail string
+	run(d, func(r *world.Region) {
+		r.SetBlock(p, 0, soul)
+		r.SetBlock(cell, 0, water)
+		tk.QueuedTick(r, p, soul)
+		if c, _ := r.Block(cell, 0); c != up {
+			fail = "soul sand made no column"
+			return
+		}
+		r.SetBlock(cell, 1, snow)
+		r.UpdateNeighbours(cell)
+		tk.QueuedTick(r, cell, up)
+		if c, _ := r.Block(cell, 0); c != up {
+			fail = "powder snow in the second layer took the column away"
+			return
+		}
+		// The source is walled in, so its only way out is into the column.
+		for _, f := range []cube.Face{cube.FaceDown, cube.FaceNorth, cube.FaceSouth, cube.FaceEast} {
+			r.SetBlock(source.Side(f), 0, stone)
+		}
+		flowing, _ := tk.BlockTicker.(*liquid.Liquids).Block(liquid.Water, 0)
+		r.SetBlock(source, 0, flowing)
+		r.UpdateNeighbours(source)
+		r.ScheduleTick(source, flowing, liquid.TickDelay(liquid.Water, false), 0)
+	})
+	if fail != "" {
+		t.Fatal(fail)
+	}
+	wait := func(what string, cond func(r *world.Region) bool) {
+		deadline := time.Now().Add(time.Minute)
+		for {
+			var ok bool
+			run(d, func(r *world.Region) { ok = cond(r) })
+			if ok {
+				return
+			}
+			if time.Now().After(deadline) {
+				t.Fatal(what)
+			}
+			time.Sleep(50 * time.Millisecond)
+		}
+	}
+	wait("flowing water never washed the powder snow away", func(r *world.Region) bool {
+		x, _ := r.Block(cell, 1)
+		return b.Properties(x).Material == registry.MaterialWater
+	})
+	run(d, func(r *world.Region) {
+		r.SetBlock(source, 0, b.Air())
+		r.UpdateNeighbours(source)
+	})
+	wait("the flowing water never dried up", func(r *world.Region) bool {
+		x, _ := r.Block(cell, 1)
+		return x == b.Air()
+	})
+	run(d, func(r *world.Region) {
+		tk.QueuedTick(r, cell, up)
+		if c, _ := r.Block(cell, 0); c != up {
+			fail = "the waterless column did not survive"
+		}
+	})
+	if fail != "" {
+		t.Fatal(fail)
+	}
+}

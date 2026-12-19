@@ -312,15 +312,33 @@ func (p *Player) pourPowderSnow(clicked cube.Pos, face int32) bool {
 	if onSnow {
 		p.breakSnow(r, pos)
 	}
-	if target != blocks.Air() && blocks.Properties(target).LiquidReaction == registry.LiquidPopped {
-		p.s.PopBlock(r, pos, target)
+	if !p.s.placePowderSnow(r, pos, target, snow) {
+		return false
 	}
-	if !r.SetBlock(pos, 0, snow) {
+	playSound(r, pos, soundEvent{name: packet.SoundEventBucketEmptyPowderSnow, pos: blockCenter(pos), extra: -1}, nil)
+	p.emptyHeldBucket()
+	return true
+}
+
+// placePowderSnow puts powder snow at pos, where target is the block on layer 0, as an
+// emptied bucket does, matching BDS: a block there that can hold a liquid keeps its place and
+// the snow goes in its second layer, over the water there (so a bubble column stays and only
+// its water goes); any other block is replaced, one the snow pops dropping first. False if
+// the snow could not be set.
+func (s *Host) placePowderSnow(r *world.Region, pos cube.Pos, target, snow uint32) bool {
+	blocks := s.reg.Blocks
+	layer := uint8(0)
+	switch props := blocks.Properties(target); {
+	case target == blocks.Air():
+	case props.CanContainLiquid:
+		layer = 1
+	case props.LiquidReaction == registry.LiquidPopped:
+		s.PopBlock(r, pos, target)
+	}
+	if !r.SetBlock(pos, layer, snow) {
 		return false
 	}
 	r.UpdateNeighbours(pos)
-	playSound(r, pos, soundEvent{name: packet.SoundEventBucketEmptyPowderSnow, pos: blockCenter(pos), extra: -1}, nil)
-	p.emptyHeldBucket()
 	return true
 }
 
