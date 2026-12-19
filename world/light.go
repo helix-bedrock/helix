@@ -197,6 +197,38 @@ type lightScratch struct {
 	cells      []uint16
 	sky, block []uint8
 	buckets    [MaxLight + 1][]int32
+	// first and second are one sub-chunk's layers as packed facts, Y-major; palette
+	// is the packed facts of a layer's palette entries.
+	first, second [4096]uint16
+	palette       []uint16
+}
+
+// layerFacts writes the packed facts of every block of st into dst, Y-major. It reads
+// the packed indices word by word, in the storage's X, Z, Y order, and looks each
+// palette entry up once.
+func (t *lightTable) layerFacts(dst *[4096]uint16, st *chunk.PalettedStorage, s *lightScratch) {
+	pal := st.Palette()
+	s.palette = resize(s.palette, pal.Len())
+	for i := range s.palette {
+		s.palette[i] = t.of(pal.Value(uint16(i))) //nolint:gosec // palettes hold at most 4096 entries
+	}
+	bits, words := st.Raw()
+	if bits == 0 {
+		v := s.palette[0]
+		for j := range dst {
+			dst[j] = v
+		}
+		return
+	}
+	per, mask := 32/bits, uint32(1)<<bits-1
+	i := 0
+	for _, w := range words {
+		for k := 0; k < per && i < 4096; k++ {
+			dst[(i&15)<<8|(i>>4&15)<<4|i>>8] = s.palette[w&mask]
+			w >>= bits
+			i++
+		}
+	}
 }
 
 var lightScratches = sync.Pool{New: func() any { return &lightScratch{} }}
@@ -227,47 +259,56 @@ func (d *Dimension) lightColumn(c *chunk.Chunk) *chunkLight {
 			}
 			continue
 		}
-		for y := range 16 {
-			for z := range 16 {
-				for x := range 16 {
-					j := y<<8 | z<<4 | x
-					if j >= len(cells) {
-						continue
-					}
-					first := t.of(layers[0].At(byte(x), byte(y), byte(z))) //nolint:gosec // 0 to 15
-					var second uint16
-					if len(layers) > 1 {
-						second = t.of(layers[1].At(byte(x), byte(y), byte(z))) //nolint:gosec // 0 to 15
-					}
-					cells[j] = t.cell(first, second)
-				}
-			}
+		t.layerFacts(&s.first, layers[0], s)
+		if len(layers) > 1 {
+			t.layerFacts(&s.second, layers[1], s)
+		} else {
+			s.second = [4096]uint16{}
+		}
+		for j := range cells {
+			cells[j] = t.cell(s.first[j], s.second[j])
 		}
 	}
 	l := &chunkLight{subs: make([]lightSub, (height+15)>>4)}
-	for col := range 256 {
-		y := height
-		for y > 0 && s.cells[(y-1)<<8|col]&lightStopsSky == 0 {
-			y--
+	// Each column's height: one above its highest cell that stops sky light, or the
+	// bottom. Scanned a layer at a time from the top, in memory order.
+	var heights [256]int32
+	for col := range heights {
+		heights[col] = -1
+	}
+	left := 256
+	for y := height - 1; y >= 0 && left > 0; y-- {
+		for col, v := range s.cells[y<<8 : y<<8+256] {
+			if v&lightStopsSky != 0 && heights[col] < 0 {
+				heights[col] = int32(y + 1) //nolint:gosec // fits
+				left--
+			}
 		}
-		l.height[col] = int16(y + d.r[0]) //nolint:gosec // world heights fit
+	}
+	for col, h := range heights {
+		l.height[col] = int16(max(h, 0) + int32(d.r[0])) //nolint:gosec // world heights fit
 	}
 	for i := range s.buckets {
 		s.buckets[i] = s.buckets[i][:0]
 	}
-	for i, v := range s.cells {
-		s.sky[i], s.block[i] = 0, emission(v)
-		if s.block[i] > 1 {
-			s.buckets[s.block[i]] = append(s.buckets[s.block[i]], int32(i)) //nolint:gosec // fits
+	// Block light from emitters; sky light full from each column's height up.
+	for y := range height {
+		row := y << 8
+		for col, v := range s.cells[row : row+256] {
+			i := row | col
+			s.sky[i], s.block[i] = 0, emission(v)
+			if t.sky && int32(y) >= heights[col] {
+				s.sky[i] = MaxLight
+			}
+			if s.block[i] > 1 {
+				s.buckets[s.block[i]] = append(s.buckets[s.block[i]], int32(i)) //nolint:gosec // fits
+			}
 		}
 	}
 	spreadScratch(s, s.block, height)
 	if t.sky {
 		for col := range 256 {
 			h := int(l.height[col]) - d.r[0]
-			for y := h; y < height; y++ {
-				s.sky[y<<8|col] = MaxLight
-			}
 			// Cells in full sunlight next to cells that are not: the column's top
 			// cell, and the cells beside a higher column of this chunk.
 			top := h
