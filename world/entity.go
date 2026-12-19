@@ -480,6 +480,37 @@ func floor(f float32) int32 {
 	return i
 }
 
+// AddEntityNow adds an entity of conf to r at once and sends its spawn straight away to the
+// players in r who would be shown it, instead of on r's next tick and visibility pass as
+// [Dimension.AddEntity] does. It is for an entity that another entity points at in the same
+// tick, such as a leash knot a mob is tied to: the client must know it before the
+// reference arrives, as BDS sends an actor's spawn when it is added. False, and nothing
+// added, when r does not hold the chunk of conf.Pos: use [Dimension.AddEntity] then.
+// Runs: owner.
+func (r *Region) AddEntityNow(conf EntityConfig) (*Entity, bool) {
+	pos := chunkOf(conf.Pos)
+	if _, ok := r.chunks[pos]; !ok {
+		return nil, false
+	}
+	e := &Entity{d: r.d, conf: conf, pos: conf.Pos, rot: conf.Rot, chunk: pos}
+	r.addEntity(e)
+	r2 := r.d.entityView.Load()
+	for _, p := range r.players {
+		if p == e || !p.MaySee(e) || e.conf.VisibleTo != nil && !e.conf.VisibleTo(p) {
+			continue
+		}
+		dx, dz := pos[0]-p.chunk[0], pos[1]-p.chunk[1]
+		if dx*dx+dz*dz > r2 {
+			continue
+		}
+		p.known[e] = known{id: e.conf.UniqueID, seen: true}
+		for _, pk := range r.spawnPacketsFor(e, p) {
+			p.conf.Viewer.sendEntity(pk)
+		}
+	}
+	return e, true
+}
+
 // addEntity takes an entity into the region.
 func (r *Region) addEntity(e *Entity) {
 	if e.gone {

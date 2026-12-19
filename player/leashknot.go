@@ -214,10 +214,7 @@ func (p *Player) tieToFence(r *world.Region, u *BlockUse) bool {
 			continue
 		}
 		if k == nil {
-			k = &LeashKnot{s: p.s}
-			pos := mgl32.Vec3{float32(u.Pos[0]) + 0.5, float32(u.Pos[1]) + leashKnotY, float32(u.Pos[2]) + 0.5}
-			uid := p.s.newUniqueID()
-			k.entity = r.Dimension().AddEntity(k.config(uid, p.s.runtimeIDs.Add(1), pos))
+			k = p.s.newKnot(r, u.Pos)
 		}
 		o.m.LeashToHolder(behavior.ID(k.entity.UniqueID()))
 		tied = true
@@ -227,10 +224,7 @@ func (p *Player) tieToFence(r *world.Region, u *BlockUse) bool {
 			continue
 		}
 		if k == nil {
-			k = &LeashKnot{s: p.s}
-			pos := mgl32.Vec3{float32(u.Pos[0]) + 0.5, float32(u.Pos[1]) + leashKnotY, float32(u.Pos[2]) + 0.5}
-			uid := p.s.newUniqueID()
-			k.entity = r.Dimension().AddEntity(k.config(uid, p.s.runtimeIDs.Add(1), pos))
+			k = p.s.newKnot(r, u.Pos)
 		}
 		b.setLeashHolder(behavior.ID(k.entity.UniqueID()))
 		tied = true
@@ -239,6 +233,21 @@ func (p *Player) tieToFence(r *world.Region, u *BlockUse) bool {
 		playSound(r, u.Pos, soundEvent{name: packet.SoundEventPlaceLeashKnot, pos: centre, extra: -1}, nil)
 	}
 	return tied
+}
+
+// newKnot makes the knot on the fence at pos. It joins the region and is shown to the
+// players at once, as BDS adds and sends a new actor straight away: added a tick later, the
+// mobs tied to it would name a holder that neither the region nor the client has yet.
+func (s *Host) newKnot(r *world.Region, pos cube.Pos) *LeashKnot {
+	k := &LeashKnot{s: s}
+	at := mgl32.Vec3{float32(pos[0]) + 0.5, float32(pos[1]) + leashKnotY, float32(pos[2]) + 0.5}
+	conf := k.config(s.newUniqueID(), s.runtimeIDs.Add(1), at)
+	if e, ok := r.AddEntityNow(conf); ok {
+		k.entity = e
+	} else {
+		k.entity = r.Dimension().AddEntity(conf)
+	}
+	return k
 }
 
 // knotNear finds a knot near the player by its runtime ID.
