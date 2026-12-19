@@ -172,6 +172,17 @@ func (e *End) ExitPortal(open bool) []end.PodiumBlock { return e.gen.ExitPortal(
 // without building the chunk. End gateways read it to find land for a new gateway.
 func (e *End) ChunkHasLand(chunkX, chunkZ int32) bool { return e.gen.ChunkHasLand(chunkX, chunkZ) }
 
+// SpikeCount is how many obsidian pillars the End has. The dragon's respawn rebuilds
+// each of them in turn.
+func (e *End) SpikeCount() int { return e.gen.SpikeCount() }
+
+// Spike is obsidian pillar i as the dragon's respawn builds it again: its blocks in the
+// server's block IDs and placing order, the middle of its top block and where its new
+// crystal's feet go; ok is false for an i out of range.
+func (e *End) Spike(i int) (blocks []end.PodiumBlock, top [3]int32, crystal [3]float32, ok bool) {
+	return e.gen.Spike(i)
+}
+
 // Generate fills c with the chunk at pos, without block entities.
 func (e *End) Generate(pos mcdb.ChunkPos, c *chunk.Chunk) error {
 	e.fill(pos, c, nil)

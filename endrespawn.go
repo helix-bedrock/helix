@@ -4,6 +4,7 @@ import (
 	"math"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix/generator"
 	"github.com/helix-bedrock/helix/player"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
@@ -66,6 +67,10 @@ type spikeSource interface {
 	SpikeCount() int
 	Spike(i int) (blocks []end.PodiumBlock, top [3]int32, crystal [3]float32, ok bool)
 }
+
+// The server's End generator must give the pillars: without them the respawn skips
+// straight to the new dragon and no pillar is rebuilt.
+var _ spikeSource = (*generator.End)(nil)
 
 // respawnOrigin is where the beams point first and the new dragon appears.
 var respawnOrigin = protocol.BlockPos{0, dragonSpawnY, 0}
