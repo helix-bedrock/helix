@@ -117,3 +117,35 @@ func TestEndGatewayNBT(t *testing.T) {
 		t.Fatalf("loaded exit %v age %d find %v, want %v 7 false", back.exit, back.age, back.findExit, g.exit)
 	}
 }
+
+// TestLinkRingGateway builds a ring gateway with its partner, as a dragon's death does:
+// the ring gateway gets its frame and an exit by the outer one.
+func TestLinkRingGateway(t *testing.T) {
+	p, d := meleeScene(t)
+	p.s.end = d
+	at := cube.Pos{96, 20, 0}
+	done := make(chan bool, 1)
+	p.s.LinkEndGateway(at, true, func(_ cube.Pos, ok bool) { done <- ok })
+	select {
+	case ok := <-done:
+		if !ok {
+			t.Fatal("link failed")
+		}
+	case <-time.After(time.Minute):
+		t.Fatal("link never finished")
+	}
+	checked := make(chan struct{})
+	d.RunAt(chunkAt(at), func(r *world.Region) {
+		defer close(checked)
+		blocks := p.s.reg.Blocks
+		for dy, want := range map[int]string{0: blockname.EndGateway, 1: blockname.Bedrock, 2: blockname.Bedrock} {
+			if b, _ := r.Block(at.Add(cube.Pos{0, dy, 0}), 0); blocks.Name(b) != want {
+				t.Errorf("%d above the ring gateway: %s, want %s", dy, blocks.Name(b), want)
+			}
+		}
+		if g := p.s.gatewayAt(r, at); g == nil || g.Exit() != (cube.Pos{1280, 76, 0}) {
+			t.Errorf("ring gateway %v, want its exit at 1280, 76, 0", g)
+		}
+	})
+	<-checked
+}

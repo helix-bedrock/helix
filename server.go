@@ -278,6 +278,8 @@ type Server struct {
 	// looked at this run.
 	endGen    world.Generator
 	endPodium atomic.Bool
+	// dragonFightMu keeps the End's level key read, changed and written by one at a time.
+	dragonFightMu sync.Mutex
 
 	// setup is the frozen-at-Run player setup; players runs them once the
 	// world is open.

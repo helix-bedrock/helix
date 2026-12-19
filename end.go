@@ -2,6 +2,7 @@ package helix
 
 import (
 	"errors"
+	"math"
 
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/nbt"
@@ -9,6 +10,7 @@ import (
 	"github.com/helix-bedrock/world/dbkey"
 	"github.com/helix-bedrock/world/mcdb"
 	"github.com/helix-bedrock/worldgen/end"
+	"github.com/helix-bedrock/worldgen/rand"
 )
 
 // The End's level key fields Helix reads and writes for the dragon fight. BDS keeps
@@ -18,7 +20,25 @@ const (
 	endKeyData        = "data"
 	endKeyDragonFight = "DragonFight"
 	endKeyExitPortal  = "ExitPortalLocation"
+	// endKeyGateways is the ring gateways not opened yet, as indices 0 to 19 in the order
+	// they open from the end of the list.
+	endKeyGateways = "Gateways"
 )
+
+// The ring of end gateways a dragon's death opens one by one, as BDS: 20 places on a
+// circle of radius 96 around the exit portal at height 75, in an order shuffled from
+// the level seed.
+const (
+	// endGatewayCount is how many gateways the ring has.
+	endGatewayCount = 20
+	// endGatewayRadius is the ring's radius in blocks; endGatewayY its height.
+	endGatewayRadius = 96
+	endGatewayY      = 75
+)
+
+// ErrNoEnd is returned for the End's gateway ring while the End is closed or the
+// server is not running.
+var ErrNoEnd = errors.New("helix: the End is not open")
 
 // exitPortalSource is the End generator's exit portal shape.
 type exitPortalSource interface {
@@ -50,6 +70,8 @@ func (s *Server) enterEnd() {
 	if !ok {
 		return
 	}
+	s.dragonFightMu.Lock()
+	defer s.dragonFightMu.Unlock()
 	fight, data := s.dragonFight()
 	if _, built := fight[endKeyExitPortal]; built {
 		return
@@ -76,6 +98,15 @@ func (s *Server) enterEnd() {
 		})
 	}
 	fight[endKeyExitPortal] = []int32{0, low + 1, 0}
+	s.saveDragonFight(fight, data)
+}
+
+// saveDragonFight writes the End's level key back. As in BDS an empty gateway list is
+// filled again first.
+func (s *Server) saveDragonFight(fight, data map[string]any) {
+	if len(gatewayList(fight)) == 0 {
+		fight[endKeyGateways] = endGatewayOrder(s.level.Seed)
+	}
 	data[endKeyDragonFight] = fight
 	value, err := nbt.MarshalEncoding(map[string]any{endKeyData: data}, nbt.LittleEndian)
 	if err == nil {
@@ -84,6 +115,76 @@ func (s *Server) enterEnd() {
 	if err != nil {
 		s.log.Error("save the End's dragon fight", "err", err)
 	}
+}
+
+// gatewayList is the saved list of ring gateways not opened yet.
+func gatewayList(fight map[string]any) []int32 {
+	switch l := fight[endKeyGateways].(type) {
+	case []int32:
+		return l
+	case []any:
+		out := make([]int32, 0, len(l))
+		for _, v := range l {
+			if n, ok := v.(int32); ok {
+				out = append(out, n)
+			}
+		}
+		return out
+	}
+	return nil
+}
+
+// endGatewayOrder is the ring's 20 places shuffled as BDS shuffles them: a Mersenne
+// Twister seeded with the low 32 bits of the level seed, and for each place from the
+// second on a swap with one drawn from it and those before it. They open from the end of
+// the list.
+func endGatewayOrder(seed int64) []int32 {
+	mt := rand.NewMT(uint32(seed)) //nolint:gosec // BDS takes the low 32 bits
+	l := make([]int32, endGatewayCount)
+	for i := range l {
+		l[i] = int32(i) //nolint:gosec // under 20
+	}
+	for i := 1; i < len(l); i++ {
+		if j := int(mt.Uint32() % uint32(i+1)); j != i { //nolint:gosec // under 20
+			l[i], l[j] = l[j], l[i]
+		}
+	}
+	return l
+}
+
+// endGatewayRing is where ring gateway i stands: angle 2*(i*0.15707964 - 3.1415927)
+// in 32-bit floats as BDS works it out, x and z cut toward 0.
+func endGatewayRing(i int32) cube.Pos {
+	a := float32(2) * (float32(i)*0.15707964 - 3.1415927)
+	x := float32(math.Cos(float64(a))) * endGatewayRadius
+	z := float32(math.Sin(float64(a))) * endGatewayRadius
+	return cube.Pos{int(x), endGatewayY, int(z)}
+}
+
+// SpawnEndGateway opens the next gateway of the ring around the End's exit portal, as a
+// dragon's death does: the next place from the saved list (filled and shuffled again
+// once all 20 are open) gets a gateway in its frame, linked with an outer gateway built
+// as a gateway with no exit builds one. It returns the ring gateway's position at once;
+// the building happens over the next ticks, off the region ticks for loading, and done,
+// if not nil, then gets the outer gateway's position or false if its chunks never
+// loaded. ErrNoEnd if the End is closed or the server is not running. Runs: anywhere.
+func (s *Server) SpawnEndGateway(done func(outer cube.Pos, ok bool)) (cube.Pos, error) {
+	host := s.Host()
+	if s.end == nil || host == nil {
+		return cube.Pos{}, ErrNoEnd
+	}
+	s.dragonFightMu.Lock()
+	fight, data := s.dragonFight()
+	list := gatewayList(fight)
+	if len(list) == 0 {
+		list = endGatewayOrder(s.level.Seed)
+	}
+	ring := endGatewayRing(list[len(list)-1])
+	fight[endKeyGateways] = list[:len(list)-1]
+	s.saveDragonFight(fight, data)
+	s.dragonFightMu.Unlock()
+	host.LinkEndGateway(ring, true, done)
+	return ring, nil
 }
 
 // dragonFight reads the End's level key: its DragonFight compound and the data

@@ -436,7 +436,9 @@ Folders:
   wraps the fire ticker for neighbour changes), the `portals` level key records, finding
   or building an arrival portal (`Portals.Find`, `Make`), the End's arrival platform and
   the end portal frame ring. `end.go` (root) builds the End's exit portal on the first
-  arrival.
+  arrival and keeps the dragon fight's `Gateways` list (BDS's shuffle of the 20 ring
+  places from the level seed); `Server.SpawnEndGateway` opens the next ring gateway
+  (radius 96, height 75) with its outer partner, ready for the dragon.
 - `properties.go`: `Config.LoadProperties`, the server settings file in
   BDS's server.properties format (`level-type`, `level-type-options` are
   Helix's own keys; `mob-spawning`, `Config.MobSpawning`, off by default, keeps mobs from spawning on their own whatever the world's domobspawning says; `server-port` sets the RakNet port and the NetherNet signaling port together, so several servers can share a machine); cmd/helix reads it (`-config`), flags given on the
