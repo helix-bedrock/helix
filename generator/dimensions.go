@@ -140,10 +140,12 @@ func (e *End) RestoreMobs(pos mcdb.ChunkPos) {
 	wc.BlockEntities, wc.Entities = wc.BlockEntities[:0], wc.Entities[:0]
 }
 
-// endMobs keeps the mobs among the entities the End places: its End crystals are not
-// mobs and are not spawned yet.
+// endMobs keeps the entities the End places that the server spawns on a chunk's first
+// tick: the mobs of its structures and the End crystals on its pillars.
 func endMobs(spawns []structure.EntitySpawn) []structure.EntitySpawn {
-	return slices.DeleteFunc(spawns, func(s structure.EntitySpawn) bool { return s.Source != "structure" })
+	return slices.DeleteFunc(spawns, func(s structure.EntitySpawn) bool {
+		return s.Source != "structure" && s.Source != world.SourceEndPillar
+	})
 }
 
 // NewEnd builds the vanilla End for seed over the server's own blocks and biomes.

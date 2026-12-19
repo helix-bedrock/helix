@@ -2,6 +2,7 @@ package player
 
 import (
 	"maps"
+	"math/rand/v2"
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/world"
@@ -31,6 +32,9 @@ const (
 	// crystalClearHeight is how many blocks above the clicked one must be air, and how high
 	// the box that must hold no entity reaches from the clicked block's floor.
 	crystalClearHeight = 2
+	// crystalShowBottomKey is the saved byte that shows the crystal's bedrock base, set
+	// on the crystals the End's pillars place.
+	crystalShowBottomKey = "ShowBottom"
 )
 
 // EndCrystal is an end crystal. Any damage sets it off: it explodes on its next tick, as its
@@ -50,11 +54,33 @@ func (c *EndCrystal) Entity() *world.Entity { return c.entity }
 
 // SpawnEndCrystal adds an end crystal with its feet at feet.
 func (s *Host) SpawnEndCrystal(d *world.Dimension, feet mgl32.Vec3) *EndCrystal {
-	c := &EndCrystal{s: s}
+	return s.spawnEndCrystal(d, feet, world.Rotation{}, nil)
+}
+
+// spawnEndCrystal adds an end crystal with its feet at feet, turned by rot, keeping saved
+// (nil for none) as the data it saves with.
+func (s *Host) spawnEndCrystal(d *world.Dimension, feet mgl32.Vec3, rot world.Rotation, saved map[string]any) *EndCrystal {
+	c := &EndCrystal{s: s, saved: saved}
 	// Set before the entity goes live: its region may tick it before Add returns.
-	c.entity = d.NewEntity(c.config(s.newUniqueID(), s.runtimeIDs.Add(1), feet, world.Rotation{}))
+	c.entity = d.NewEntity(c.config(s.newUniqueID(), s.runtimeIDs.Add(1), feet, rot))
 	d.Add(c.entity)
 	return c
+}
+
+// spawnPillarCrystal spawns a crystal the End generator placed on top of a pillar, on its
+// chunk's first tick as BDS's End generator post-processes the chunk's mobs: on the
+// pillar's bedrock block, with its base showing, turned a random way. Unlike structure
+// mobs it does not wait for the doMobSpawning game rule.
+func (s *Host) spawnPillarCrystal(r *world.Region, m world.GeneratedMob) {
+	yaw := rand.Float32() * 360 //nolint:gosec // gameplay randomness
+	rot := world.Rotation{Yaw: yaw, HeadYaw: yaw}
+	s.spawnEndCrystal(r.Dimension(), mgl32.Vec3{m.X, m.Y, m.Z}, rot, map[string]any{crystalShowBottomKey: uint8(1)})
+}
+
+// showBottom reports whether its bedrock base shows: saved with a non-zero ShowBottom byte.
+func (c *EndCrystal) showBottom() bool {
+	v, _ := c.saved[crystalShowBottomKey].(uint8)
+	return v != 0
 }
 
 func (c *EndCrystal) config(uniqueID int64, runtimeID uint64, pos mgl32.Vec3, rot world.Rotation) world.EntityConfig {
@@ -66,8 +92,12 @@ func (c *EndCrystal) config(uniqueID int64, runtimeID uint64, pos mgl32.Vec3, ro
 
 // spawnPackets show it to a player. Not yet compared with what BDS sends.
 func (c *EndCrystal) spawnPackets(e *world.Entity) []packet.Packet {
+	flags := int64(1 << protocol.EntityDataFlagHasCollision)
+	if c.showBottom() {
+		flags |= 1 << protocol.EntityDataFlagShowBottom
+	}
 	meta := protocol.EntityMetadata{
-		protocol.EntityDataKeyFlags:  int64(1 << protocol.EntityDataFlagHasCollision),
+		protocol.EntityDataKeyFlags:  flags,
 		protocol.EntityDataKeyWidth:  float32(crystalSize),
 		protocol.EntityDataKeyHeight: float32(crystalSize),
 		protocol.EntityDataKeyScale:  float32(1),

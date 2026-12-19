@@ -192,7 +192,7 @@ commits.
   generated chunks are not saved, as BDS. Players start on the ground of the spawn column
   (`world.Spawner`): BDS's spawn search is not ported. The Nether and the End open beside the
   overworld with worldgen's vanilla terrain (also in a flat world, as BDS; a void world's stay void);
-  the End crystals worldgen asks for are not spawned (no End crystal entity yet). Text seeds are refused: how BDS turns text into a number
+  the End crystal on top of each obsidian pillar spawns on its chunk's first tick, with its bedrock base showing. Text seeds are refused: how BDS turns text into a number
   is not read. Vanilla terrain through Helix's registry is not yet compared block for block with a
   BDS world of the same seed; a check of 64 chunks gave real terrain at about 25 ms a chunk.
 - **Chunks:** each player's simulation zone (tick-distance) stays loaded and changed chunks are

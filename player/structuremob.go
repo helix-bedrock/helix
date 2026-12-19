@@ -37,11 +37,13 @@ func vanillaStructureMob(s *Host, r *world.Region, m world.GeneratedMob) *Mob {
 	return o
 }
 
-// spawnStructureMobs spawns the mobs the generator placed in the chunk at pos, BDS's
-// structure postProcessMobsAt, which runs as the chunk is finished.
+// spawnStructureMobs spawns the mobs the generator placed in the chunk at pos (and the End
+// pillars' crystals), as the chunk is finished.
 func (s *Host) spawnStructureMobs(r *world.Region, pos mcdb.ChunkPos) {
 	for _, m := range r.Dimension().GeneratedMobs(pos) {
 		switch {
+		case m.Source == world.SourceEndPillar:
+			s.spawnPillarCrystal(r, m)
 		case IsCartItem(m.Identifier):
 			s.game.sys.StructureCart(s, r, m)
 		case s.mobs != nil:

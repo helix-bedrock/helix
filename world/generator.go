@@ -39,7 +39,8 @@ type GeneratedMob struct {
 	// Persistent marks a mob that never despawns, as BDS sets on every mob a
 	// structure places.
 	Persistent bool
-	// Source names what placed it ("jigsaw" for village pieces, "structure").
+	// Source names what placed it ("jigsaw" for village pieces, "structure",
+	// SourceEndPillar).
 	Source string
 	// OneIn, when above 0, makes this only a possible spot, spawned by a 1 in
 	// OneIn chance if the blocks there allow it (a mineshaft's chest carts).
@@ -47,6 +48,10 @@ type GeneratedMob struct {
 	// LootTable is the loot table of a container entity, empty for none.
 	LootTable string
 }
+
+// SourceEndPillar is the Source of the End crystals the End generator stands on top of its
+// obsidian pillars.
+const SourceEndPillar = "end_spike"
 
 // MobGenerator is a Generator whose chunks hold mobs. TakeMobs returns the
 // mobs of the chunk at pos that GenerateColumn made, and forgets them, so each
