@@ -620,9 +620,15 @@ func (c *Chest) tryPair(r *world.Region, pos cube.Pos) {
 
 // canPair is BDS's rule for two chests: the other has no partner, is on the same
 // level, of the same kind, faces the same way and stands beside this one rather
-// than in front of it.
+// than in front of it. It must also be the block right next to it: a pair loaded
+// from saved data names its partner by position, and a far one would share one
+// inventory across the world (the chest entanglement trick). Helix's own rule,
+// beyond BDS; real pairs are always next to each other.
 func (c *Chest) canPair(r *world.Region, o *Chest) bool {
 	if o.paired || o.pos[1] != c.pos[1] {
+		return false
+	}
+	if dx, dz := o.pos[0]-c.pos[0], o.pos[2]-c.pos[2]; dx*dx+dz*dz != 1 {
 		return false
 	}
 	a, okA := r.Block(c.pos, 0)

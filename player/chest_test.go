@@ -450,3 +450,29 @@ func TestExperience(t *testing.T) {
 		t.Errorf("16 from nothing: level %d progress %v reached %v", level, progress, reached)
 	}
 }
+
+// TestChestPairNeedsNeighbour checks Helix's own rule against chest entanglement: two
+// chests only pair when right next to each other, also when a saved pair names a far one.
+func TestChestPairNeedsNeighbour(t *testing.T) {
+	p, d := apiWorld(t, func(*Setup) {})
+	chest, _ := p.s.reg.Blocks.StateID("minecraft:chest", map[string]any{cardinalState: "south"})
+	a, far := cube.Pos{4, 0, 4}, cube.Pos{6, 0, 4}
+	runIn(t, d, func(r *world.Region) {
+		r.SetBlock(a, 0, chest)
+		r.SetBlock(far, 0, chest)
+		ca, cf := p.s.ChestAt(r, a), p.s.ChestAt(r, far)
+		if ca == nil || cf == nil {
+			t.Error("no chests")
+			return
+		}
+		if ca.PairWith(r, cf) {
+			t.Error("chests two blocks apart paired")
+		}
+		// As a pair loaded from a save that names the far chest.
+		ca.pending, ca.partner = true, far
+		ca.tickPair(r)
+		if ca.paired || cf.paired {
+			t.Error("a saved pair linked chests two blocks apart")
+		}
+	})
+}
