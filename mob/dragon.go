@@ -520,16 +520,15 @@ func (m *Mob) dragonStep() {
 		m.dragonFly()
 	}
 	m.body.Box = boxAt(m.body.Pos, m.body.Width, m.body.Height)
-	if m.Flag(behavior.FlagSitting) {
-		d.inWall = false
-		return
+	if !m.Flag(behavior.FlagSitting) {
+		if m.hurtTime == 0 {
+			m.dragonWingHits(m.dragonWing(1))
+			m.dragonWingHits(m.dragonWing(-1))
+		}
+		m.dragonBites(m.dragonPart(dragonHeadAhead, dragonHeadSize))
+		m.dragonBites(m.dragonPart(dragonNeckAhead, dragonNeckSize))
 	}
-	if m.hurtTime == 0 {
-		m.dragonWingHits(m.dragonWing(1))
-		m.dragonWingHits(m.dragonWing(-1))
-	}
-	m.dragonBites(m.dragonPart(dragonHeadAhead, dragonHeadSize))
-	m.dragonBites(m.dragonPart(dragonNeckAhead, dragonNeckSize))
+	// Blocks break while perched too, so the torches on the exit portal pillar go.
 	d.inWall = m.dragonWalls()
 }
 
@@ -683,8 +682,9 @@ func (m *Mob) dragonBites(b behavior.Box) {
 	}
 }
 
-// dragonWalls breaks the blocks the head, neck and body are in and reports whether any of
-// them is in a block it could not break.
+// dragonWalls breaks the blocks the head, neck and body are in, in that order, and reports
+// whether one of them is in a block it could not break. The first part that hits such a
+// block stops the check, so the parts after it break nothing that tick.
 func (m *Mob) dragonWalls() bool {
 	wall := false
 	for _, b := range [...]behavior.Box{
@@ -702,6 +702,9 @@ func (m *Mob) dragonWalls() bool {
 				Z: b.Min.Z + r.NextFloat()*(b.Max.Z-b.Min.Z),
 			}
 			m.do(op{kind: opLevelEventData, n: dragonBreakEvent, at: at})
+		}
+		if wall {
+			break
 		}
 	}
 	return wall
