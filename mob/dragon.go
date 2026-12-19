@@ -646,7 +646,8 @@ func (m *Mob) dragonCrystals() {
 	}
 }
 
-// dragonWingHits knocks back the players and mobs under a wing and hurts them.
+// dragonWingHits knocks back the players and mobs under a wing and hurts them; players in
+// creative or spectator mode are left alone.
 func (m *Mob) dragonWingHits(w behavior.Box) {
 	d := m.drag
 	w.Min.X, w.Min.Y, w.Min.Z = w.Min.X-dragonWingGrowX, w.Min.Y-dragonWingGrowY-dragonWingDrop, w.Min.Z-dragonWingGrowX
@@ -654,7 +655,7 @@ func (m *Mob) dragonWingHits(w behavior.Box) {
 	cx, cz := m.dragonBody()
 	d.hitBuf = m.rt.Env.Entities(m.v.r, d.hitBuf[:0], m.id, w)
 	for _, a := range d.hitBuf {
-		if !a.Alive() || !a.HasHealth() {
+		if !a.Alive() || !a.HasHealth() || untouchable(a) {
 			continue
 		}
 		p := a.Pos()
@@ -665,6 +666,10 @@ func (m *Mob) dragonWingHits(w behavior.Box) {
 	}
 }
 
+// untouchable reports a player in creative or spectator mode: the dragon's wings and head
+// neither push nor hurt one, as in BDS.
+func untouchable(a behavior.Actor) bool { return a.IsPlayer() && a.Invulnerable() }
+
 // dragonBites hurts the players and mobs the head or neck touches.
 func (m *Mob) dragonBites(b behavior.Box) {
 	d := m.drag
@@ -672,7 +677,7 @@ func (m *Mob) dragonBites(b behavior.Box) {
 	b.Max.X, b.Max.Y, b.Max.Z = b.Max.X+dragonHeadGrow, b.Max.Y+dragonHeadGrow, b.Max.Z+dragonHeadGrow
 	d.hitBuf = m.rt.Env.Entities(m.v.r, d.hitBuf[:0], m.id, b)
 	for _, a := range d.hitBuf {
-		if a.Alive() && a.HasHealth() {
+		if a.Alive() && a.HasHealth() && !untouchable(a) {
 			m.do(op{kind: opHurtOther, id: a.ID(), other: m.id, n: causeEntityAttack, amount: dragonHeadDamage})
 		}
 	}
