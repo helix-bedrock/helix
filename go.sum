@@ -30,6 +30,8 @@ github.com/helix-bedrock/protocol v0.0.0-20261209024142-643f1cc6d024 h1:td4C0eUz
 github.com/helix-bedrock/protocol v0.0.0-20261209024142-643f1cc6d024/go.mod h1:HYQWtSizw4Alq6XuFyRd4jHm1OL8JjueHzXFHG+hO3M=
 github.com/helix-bedrock/protocol v0.0.0-20261219232335-5309f5979d49 h1:wWIgFx7k0GVaWYNRg5yWPVOEXo6vPATI1kTQPjWaFjw=
 github.com/helix-bedrock/protocol v0.0.0-20261219232335-5309f5979d49/go.mod h1:HYQWtSizw4Alq6XuFyRd4jHm1OL8JjueHzXFHG+hO3M=
+github.com/helix-bedrock/protocol v0.0.0-20261219234940-09cae205fe4b h1:Ke7tkPnbnLuSotcy95H3WTnDVQ4VFaNLBIT54Ajo1wo=
+github.com/helix-bedrock/protocol v0.0.0-20261219234940-09cae205fe4b/go.mod h1:HYQWtSizw4Alq6XuFyRd4jHm1OL8JjueHzXFHG+hO3M=
 github.com/helix-bedrock/raknet v0.0.0-20261203184535-bc6f52a13018 h1:1viZX8G474l3DU+NR40BLUkHPGa+jxpgolDgGYX6rNY=
 github.com/helix-bedrock/raknet v0.0.0-20261203184535-bc6f52a13018/go.mod h1:yQ1PGHcnA4woFMDY+OWLn49Rwp81/oZzcceMTNYCRms=
 github.com/helix-bedrock/redstone v0.0.0-20261215210127-c5fd2f3ff2b4 h1:5kOEw3jdgexaEwY6v42MI/ydW1kWpZoC+rUsrklTcc8=
