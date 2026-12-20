@@ -724,6 +724,64 @@ func (m *Mob) dragonBodyBox() behavior.Box {
 	return behavior.Box{Min: behavior.Vec3{X: x - 2.5, Y: y, Z: z - 2.5}, Max: behavior.Vec3{X: x + 2.5, Y: y + 3, Z: z + 2.5}}
 }
 
+// DragonParts is how many part boxes an ender dragon has: head, neck, body, three tail
+// parts and two wings.
+const DragonParts = 8
+
+// Dragon tail parts: how many, their size and how far back each one sits.
+const (
+	// dragonTails is how many tail parts it has.
+	dragonTails = 3
+	// dragonTailSize is each tail part's width and height.
+	dragonTailSize = 2
+	// dragonTailBack is how far behind the body the tail starts.
+	dragonTailBack = 1.5
+	// dragonTailLatency is the latency record the first tail part follows; each next one
+	// follows dragonTailLatencyStep ticks further back.
+	dragonTailLatency, dragonTailLatencyStep = 4, 2
+)
+
+// DragonPartBoxes writes an ender dragon's part boxes into dst, in the order head, neck,
+// body, the three tail parts and the two wings, and reports false for any other mob.
+func (m *Mob) DragonPartBoxes(dst *[DragonParts]behavior.Box) bool {
+	if m.drag == nil || m.drag.latAt < 0 {
+		return false
+	}
+	dst[0] = m.dragonPart(dragonHeadAhead, dragonHeadSize)
+	dst[1] = m.dragonPart(dragonNeckAhead, dragonNeckSize)
+	dst[2] = m.dragonBodyBox()
+	for i := range dragonTails {
+		dst[3+i] = m.dragonTail(i)
+	}
+	dst[3+dragonTails] = m.dragonWing(1)
+	dst[4+dragonTails] = m.dragonWing(-1)
+	return true
+}
+
+// dragonTail is the box of tail part i (0 is the one next to the body): it trails the
+// body along the yaw and height of earlier ticks.
+func (m *Mob) dragonTail(i int) behavior.Box {
+	d := m.drag
+	at := d.lat[(d.latAt-dragonPitchFrom)&(dragonLatency-1)]
+	was := d.lat[(d.latAt-dragonTailLatency-dragonTailLatencyStep*i)&(dragonLatency-1)]
+	a := float64((m.latency(dragonPitchFrom) - m.latency(dragonPitchTo)) * dragonPitchScale * degToRad)
+	cosA, sinA := float32(math.Cos(a)), float32(math.Sin(a))
+	yaw := float64(m.yaw * degToRad)
+	sinY, cosY := float32(math.Sin(yaw)), float32(math.Cos(yaw))
+	turn := yaw + float64(wrapDegrees(was[0]-at[0])*degToRad)
+	sinT, cosT := float32(math.Sin(turn)), float32(math.Cos(turn))
+	c := float32(dragonTailSize * (i + 1))
+	p := m.body.Pos
+	cx := p.X - (c*sinT+sinY*dragonTailBack)*cosA
+	cz := p.Z + (c*cosT+cosY*dragonTailBack)*cosA
+	cy := p.Y + (was[1] - at[1]) - (c+dragonTailBack)*sinA + dragonTailBack
+	h := float32(dragonTailSize) / 2
+	return behavior.Box{
+		Min: behavior.Vec3{X: cx - h, Y: cy - h, Z: cz - h},
+		Max: behavior.Vec3{X: cx + h, Y: cy + h, Z: cz + h},
+	}
+}
+
 // dragonBreak breaks the blocks in b. hit reports a block it could not break, broke one
 // it broke.
 func (m *Mob) dragonBreak(b behavior.Box) (hit, broke bool) {

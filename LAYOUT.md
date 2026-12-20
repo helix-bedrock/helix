@@ -192,7 +192,9 @@ Folders:
   block's panel spot when it has a panel, else just above the block), and
   removed when empty. Views:
   `hitboxes` (`hitboxes.go`, 16/64 blocks: server box white, eye height
-  red, 2-block blue look line; every tick); `paths` (`pathview.go`, 16/64
+  red, 2-block blue look line, the ender dragon's 8 part boxes yellow:
+  head, neck, body, 3 tail parts, 2 wings, from `mob.DragonPartBoxes`; every
+  tick); `paths` (`pathview.go`, 16/64
   blocks: path lines from the feet, end box, line to the move target; every
   tick, a mob walking its same path resends only its first line and wanted
   line; its goal text is the mob's merged label's goals section; `pathgoals.go`: running goals by priority in green with a
