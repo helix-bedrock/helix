@@ -452,7 +452,7 @@ Folders:
   `player/mobdragon.go` as its engine side (crystal lookup, wing push, breath cloud). The dragon
   ticks wherever it is, as BDS's global actor, and while it lives the fight keeps the chunks within
   96 blocks of the origin loaded (`dragonArea`), so it flies while the players stand on the
-  platform. `player/mobboss.go` is the boss bar of the wither and the dragon (purple, 125 blocks, offered every second to each player in range whose client has not registered for it, whether or not the client has the dragon, and kept for a registered player whether or not it is in view; BossEvent packets a client sends (register, unregister, query) are handled as BDS does, so a client that dropped the bar is offered it again,
+  platform. `player/mobboss.go` is the boss bar of the wither and the dragon (purple, 125 blocks, offered every second to each player in range whose client has not registered for it, whether or not the client has the dragon, and kept for a registered player while it is in range; a registered player whose client no longer has the boss (it left their view) counts as unregistered, so the bar is offered again and comes back once the boss is back in view; BossEvent packets a client sends (register, unregister, query) are handled as BDS does, so a client that dropped the bar is offered it again,
   empty while it dies). Killed in a fight it keeps 1 health and its death goal flies it to within
   10 blocks of the exit portal first; /kill takes it to 0 where it is, as BDS, so it dies there.
   The dying dragon rises 0.1 a tick for 200 ticks and drops its experience in

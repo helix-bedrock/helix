@@ -14,8 +14,9 @@ import (
 // round of bossBarEvery ticks, each player in range the client has not registered for the bar
 // is shown it, whether or not the client has the boss; a client that takes the bar answers
 // with a register (handleBossEvent), and only that stops the offers. A bar a client dropped
-// (sent before it had the boss, or the boss left its view and it unregistered) is so offered
-// again each round until the client keeps it.
+// (sent before it had the boss, or the boss left its view, with or without an unregister) is
+// so offered again each round until the client keeps it: a registered player whose client no
+// longer has the boss stops counting as registered.
 // The bar is taken from a registered player who leaves the range or the dimension on the tick
 // it happens, whether or not the boss is in the player's view;
 // and the health goes to the registered players on each tick its whole points change.
@@ -135,6 +136,15 @@ func (m *Mob) bossBarTick(r *world.Region, b *mobBossBar, age int32, reach float
 		// with the dragon's) stays while the boss flies out of view.
 		if p.entity == nil || p.entity.Region() != r || p.feet().Sub(pos).Len() >= reach {
 			witherSend(r, p, &packet.BossEvent{BossEntityUniqueID: uid, EventType: packet.BossEventHide})
+			delete(b.viewers, p)
+			continue
+		}
+		// A client drops the bar with the boss when the boss leaves its view, and does not
+		// always tell the server (no unregister). The player then no longer counts as having
+		// the bar, so the next rounds offer it again and the client takes it as soon as the
+		// boss is back in its view, as a BDS client gets it again. No Hide: the client has
+		// no bar left to hide.
+		if !p.entity.Sees(m.entity) {
 			delete(b.viewers, p)
 		}
 	}
