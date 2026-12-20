@@ -230,6 +230,9 @@ func vanillaHandlers(s *Setup) error {
 	if err := Handle(s, handleEmote); err != nil {
 		return err
 	}
+	if err := Handle(s, handleBossEvent); err != nil {
+		return err
+	}
 	if err := vanillaGameplay(s); err != nil {
 		return err
 	}

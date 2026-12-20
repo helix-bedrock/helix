@@ -15,7 +15,9 @@ import (
 // on which the client has the boss;
 // the bar is taken from one who leaves the range or the dimension on the tick it happens,
 // whether or not the boss is in the player's view;
-// and the health goes to everyone with the bar on each tick its whole points change. An
+// and the health goes to everyone with the bar on each tick its whole points change. A client
+// that drops the boss from its view unregisters from the bar and is shown it again at a
+// later round (handleBossEvent). An
 // earlier capture showed the bar sent again every second: the capture client never answered
 // it, so BDS kept offering it. A real client answers and is not sent it again.
 
@@ -40,6 +42,84 @@ type mobBossBar struct {
 	whole int32
 	// age counts the boss's ticks, for a boss that keeps no count of its own.
 	age int32
+	// share and colour are the health share and colour the bar was last ticked with, for a
+	// bar sent again when a client asks for it (handleBossEvent).
+	share  float32
+	colour uint8
+}
+
+// showPacket is the BossEvent that shows b of boss m to a client.
+func (m *Mob) showPacket(b *mobBossBar) *packet.BossEvent {
+	return &packet.BossEvent{
+		BossEntityUniqueID: m.entity.UniqueID(), EventType: packet.BossEventShow,
+		BossBarTitle: strings.TrimPrefix(m.displayName(), "%"), HealthPercentage: b.share, Colour: b.colour,
+	}
+}
+
+// bossBar is m's boss bar, or nil for a mob without one.
+func (m *Mob) bossBar() *mobBossBar {
+	switch {
+	case m.dragonBar != nil:
+		return m.dragonBar
+	case m.wither != nil:
+		return &m.wither.bar
+	}
+	return nil
+}
+
+// handleBossEvent takes the boss bar messages a client sends, as BDS 1.21.3 does (research
+// ender-dragon C6): a client that drops a boss (it left its view) unregisters from the bar,
+// so the next round of bossBarTick shows it again once the client has the boss back; one
+// that registers is counted as having it; and a query is answered with the bar again, but
+// only to a player already shown it. The packet names no player (it is the sender). The
+// other event types are the server's and are ignored.
+func handleBossEvent(p *Player, pk *packet.BossEvent) {
+	if p.entity == nil || p.dead() {
+		return
+	}
+	switch pk.EventType {
+	case packet.BossEventRegisterPlayer, packet.BossEventUnregisterPlayer, packet.BossEventRequest:
+	default:
+		return
+	}
+	r := p.entity.Region()
+	if r == nil {
+		return
+	}
+	// A boss whose bar the player can have is within the longest hud range of it, in the
+	// player's region (bossBarTick).
+	pos := p.feet()
+	const reach = dragonBarRange
+	for _, e := range r.AppendEntitiesIn(nil, pos[0]-reach, pos[2]-reach, pos[0]+reach, pos[2]+reach) {
+		if e.UniqueID() != pk.BossEntityUniqueID {
+			continue
+		}
+		m, ok := e.Owner().(*Mob)
+		if !ok || m.entity == nil || m.gone {
+			return
+		}
+		b := m.bossBar()
+		if b == nil {
+			return
+		}
+		_, has := b.viewers[p]
+		switch pk.EventType {
+		case packet.BossEventUnregisterPlayer:
+			delete(b.viewers, p)
+		case packet.BossEventRegisterPlayer:
+			if !has {
+				if b.viewers == nil {
+					b.viewers = make(map[*Player]struct{})
+				}
+				b.viewers[p] = struct{}{}
+			}
+		case packet.BossEventRequest:
+			if has {
+				p.entity.SendTo(m.showPacket(b))
+			}
+		}
+		return
+	}
 }
 
 // bossBarTick keeps b on the clients within reach of the boss: age is the boss's tick count
@@ -47,6 +127,7 @@ type mobBossBar struct {
 func (m *Mob) bossBarTick(r *world.Region, b *mobBossBar, age int32, reach float32, colour uint8, health float32) {
 	uid, pos := m.entity.UniqueID(), mglVec(m.m.Pos())
 	share := health / max(m.m.MaxHealth(), 1)
+	b.share, b.colour = share, colour
 	for p := range b.viewers {
 		// One in another region is out of range: regions keep further apart than the bar
 		// reaches, and its position belongs to its own region's tick. Whether the boss is in
@@ -80,10 +161,7 @@ func (m *Mob) bossBarTick(r *world.Region, b *mobBossBar, age int32, reach float
 			continue
 		}
 		if show == nil {
-			show = &packet.BossEvent{
-				BossEntityUniqueID: uid, EventType: packet.BossEventShow, BossBarTitle: strings.TrimPrefix(m.displayName(), "%"),
-				HealthPercentage: share, Colour: colour,
-			}
+			show = m.showPacket(b)
 		}
 		if b.viewers == nil {
 			b.viewers = make(map[*Player]struct{})
