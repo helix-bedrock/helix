@@ -11,7 +11,8 @@ import (
 
 // A boss's bar across the top of the screen of the players near it (minecraft:boss), as BDS
 // 1.21.3 does (read from its boss code; the 1.26.70 copy is unnamed and not checked): a
-// player who comes in range is shown the bar once, at the next round of bossBarEvery ticks;
+// player who comes in range is shown the bar once, at the next round of bossBarEvery ticks
+// on which the client has the boss;
 // the bar is taken from one who leaves the range or the dimension on the tick it happens,
 // whether or not the boss is in the player's view;
 // and the health goes to everyone with the bar on each tick its whole points change. An
@@ -68,8 +69,11 @@ func (m *Mob) bossBarTick(r *world.Region, b *mobBossBar, age int32, reach float
 	var show *packet.BossEvent
 	for _, e := range r.AppendEntities(nil) {
 		p, ok := e.Owner().(*Player)
-		// Anyone in reach, seen or not, as BDS does: only the dimension and the distance count.
-		if !ok || p.entity == nil || p.feet().Sub(pos).Len() >= reach {
+		// Anyone in reach, but first shown only once the client has the boss: a bar that
+		// reaches a client without it (one rejoining, still loading its view) is dropped,
+		// and one that comes before the boss is never moved as its health changes. Once
+		// shown, the bar stays while the boss flies out of view (above).
+		if !ok || p.entity == nil || p.feet().Sub(pos).Len() >= reach || !p.entity.Sees(m.entity) {
 			continue
 		}
 		if _, ok := b.viewers[p]; ok {
