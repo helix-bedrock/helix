@@ -596,10 +596,14 @@ func (s *Host) IsArrow(e *world.Entity) bool {
 	return isProjectile && t.spec.ID == nameArrow
 }
 
-// PistonBox is what pistons see of an entity: EntityBox, falling blocks and experience
-// orbs. Runs: owner of the entity's region.
+// PistonBox is what pistons see of an entity: EntityBox, falling blocks, experience orbs
+// and end crystals. Runs: owner of the entity's region.
 func (s *Host) PistonBox(e *world.Entity) (lo, hi mgl32.Vec3, mob, ok bool) {
 	switch o := e.Owner().(type) {
+	case *EndCrystal:
+		// Its definition's pushable has is_pushable_by_piston, so pistons move it, as BDS.
+		lo, hi, ok = o.BlastBox()
+		return lo, hi, false, ok
 	case *FallingBlock:
 		lo, hi, ok = o.BuildBox()
 		return lo, hi, false, ok
