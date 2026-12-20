@@ -43,6 +43,11 @@ type Viewer struct {
 	removed bool
 	ready   chan struct{}
 
+	// chunkPks is packetsFor's list of block change packets for this client, reused each
+	// tick; only used while the dimension's mu is held (sendChunkPackets), so one region at
+	// a time.
+	chunkPks []packet.Packet
+
 	// nets are the chunks the client has been told about, for its sub
 	// chunk requests; read on the player's network goroutine.
 	netMu sync.Mutex

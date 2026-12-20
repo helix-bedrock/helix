@@ -1,6 +1,8 @@
 package world
 
 import (
+	"slices"
+
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
@@ -55,10 +57,14 @@ func (r *Region) sendPacketsTo(i int) {
 	}
 	if v.region == r {
 		sendAll(v, list)
+		clear(list)
 		return
 	}
+	// The list is the viewer's, reused next tick: the other region gets its own copy.
+	own := slices.Clone(list)
+	clear(list)
 	if o := v.region; o != nil && o.state != stateDead {
-		o.post(entry{v: v, fn: func(*Region) { sendAll(v, list) }})
+		o.post(entry{v: v, fn: func(*Region) { sendAll(v, own) }})
 	}
 }
 
@@ -83,9 +89,10 @@ func (r *Region) sendChunkPackets() {
 	r.chunkPackets = r.chunkPackets[:0]
 }
 
-// packetsFor returns the queued packets for chunks v's client was sent.
+// packetsFor returns the queued packets for chunks v's client was sent, in v.chunkPks: the
+// list is reused by the next call.
 func (r *Region) packetsFor(v *Viewer) []packet.Packet {
-	var list []packet.Packet
+	list := v.chunkPks[:0]
 	v.netMu.Lock()
 	defer v.netMu.Unlock()
 	for _, c := range r.chunkPackets {
@@ -99,6 +106,7 @@ func (r *Region) packetsFor(v *Viewer) []packet.Packet {
 			list = append(list, c.pk)
 		}
 	}
+	v.chunkPks = list
 	return list
 }
 
