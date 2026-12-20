@@ -450,7 +450,7 @@ Folders:
   `player/mobdragon.go` as its engine side (crystal lookup, wing push, breath cloud). The dragon
   ticks wherever it is, as BDS's global actor, and while it lives the fight keeps the chunks within
   96 blocks of the origin loaded (`dragonArea`), so it flies while the players stand on the
-  platform. `player/mobboss.go` is the boss bar of the wither and the dragon (purple, 125 blocks,
+  platform. `player/mobboss.go` is the boss bar of the wither and the dragon (purple, 125 blocks whether or not the dragon is in view,
   empty while it dies). Killed in a fight it keeps 1 health and its death goal flies it to within
   10 blocks of the exit portal first; /kill takes it to 0 where it is, as BDS, so it dies there.
   The dying dragon rises 0.1 a tick for 200 ticks and drops its experience in

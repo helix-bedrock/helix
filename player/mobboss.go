@@ -12,7 +12,8 @@ import (
 // A boss's bar across the top of the screen of the players near it (minecraft:boss), as BDS
 // 1.21.3 does (read from its boss code; the 1.26.70 copy is unnamed and not checked): a
 // player who comes in range is shown the bar once, at the next round of bossBarEvery ticks;
-// the bar is taken from one who leaves the range or the dimension on the tick it happens;
+// the bar is taken from one who leaves the range or the dimension on the tick it happens,
+// whether or not the boss is in the player's view;
 // and the health goes to everyone with the bar on each tick its whole points change. An
 // earlier capture showed the bar sent again every second: the capture client never answered
 // it, so BDS kept offering it. A real client answers and is not sent it again.
@@ -47,8 +48,10 @@ func (m *Mob) bossBarTick(r *world.Region, b *mobBossBar, age int32, reach float
 	share := health / max(m.m.MaxHealth(), 1)
 	for p := range b.viewers {
 		// One in another region is out of range: regions keep further apart than the bar
-		// reaches, and its position and sight belong to its own region's tick.
-		if p.entity == nil || p.entity.Region() != r || p.feet().Sub(pos).Len() >= reach || !p.entity.Sees(m.entity) {
+		// reaches, and its position belongs to its own region's tick. Whether the boss is in
+		// the player's view does not count, as in BDS: the bar (and the End fog that comes
+		// with the dragon's) stays while the boss flies out of view.
+		if p.entity == nil || p.entity.Region() != r || p.feet().Sub(pos).Len() >= reach {
 			witherSend(r, p, &packet.BossEvent{BossEntityUniqueID: uid, EventType: packet.BossEventHide})
 			delete(b.viewers, p)
 		}
@@ -65,9 +68,8 @@ func (m *Mob) bossBarTick(r *world.Region, b *mobBossBar, age int32, reach float
 	var show *packet.BossEvent
 	for _, e := range r.AppendEntities(nil) {
 		p, ok := e.Owner().(*Player)
-		// Only to who has been shown the boss: a bar that reaches the client before the
-		// boss is never moved as its health changes.
-		if !ok || p.entity == nil || p.feet().Sub(pos).Len() >= reach || !p.entity.Sees(m.entity) {
+		// Anyone in reach, seen or not, as BDS does: only the dimension and the distance count.
+		if !ok || p.entity == nil || p.feet().Sub(pos).Len() >= reach {
 			continue
 		}
 		if _, ok := b.viewers[p]; ok {
