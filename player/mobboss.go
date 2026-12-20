@@ -10,16 +10,15 @@ import (
 )
 
 // A boss's bar across the top of the screen of the players near it (minecraft:boss), as BDS
-// 1.21.3 does (read from its boss code; the 1.26.70 copy is unnamed and not checked): a
-// player who comes in range is shown the bar once, at the next round of bossBarEvery ticks
-// on which the client has the boss;
-// the bar is taken from one who leaves the range or the dimension on the tick it happens,
-// whether or not the boss is in the player's view;
-// and the health goes to everyone with the bar on each tick its whole points change. A client
-// that drops the boss from its view unregisters from the bar and is shown it again at a
-// later round (handleBossEvent). An
-// earlier capture showed the bar sent again every second: the capture client never answered
-// it, so BDS kept offering it. A real client answers and is not sent it again.
+// 1.21.3 does (read from its boss code; the 1.26.70 copy is unnamed and not checked): every
+// round of bossBarEvery ticks, each player in range the client has not registered for the bar
+// is shown it, whether or not the client has the boss; a client that takes the bar answers
+// with a register (handleBossEvent), and only that stops the offers. A bar a client dropped
+// (sent before it had the boss, or the boss left its view and it unregistered) is so offered
+// again each round until the client keeps it.
+// The bar is taken from a registered player who leaves the range or the dimension on the tick
+// it happens, whether or not the boss is in the player's view;
+// and the health goes to the registered players on each tick its whole points change.
 
 // bossBarEvery is how often, in ticks, players who came in range and have no bar yet are
 // shown it (BDS 1.21.3: once a second).
@@ -36,7 +35,8 @@ const dragonBarRange = 125
 
 // mobBossBar is the boss bar of one boss.
 type mobBossBar struct {
-	// viewers are the players shown the bar, until they leave its range.
+	// viewers are the players whose client registered for the bar, until they leave its
+	// range or unregister. Only a register adds one: a Show the client dropped adds none.
 	viewers map[*Player]struct{}
 	// whole is the health, rounded up to whole points, the viewers were last told.
 	whole int32
@@ -68,10 +68,10 @@ func (m *Mob) bossBar() *mobBossBar {
 }
 
 // handleBossEvent takes the boss bar messages a client sends, as BDS 1.21.3 does (research
-// ender-dragon C6): a client that drops a boss (it left its view) unregisters from the bar,
-// so the next round of bossBarTick shows it again once the client has the boss back; one
-// that registers is counted as having it; and a query is answered with the bar again, but
-// only to a player already shown it. The packet names no player (it is the sender). The
+// ender-dragon C6, wither-spec-1 section 4): a client that keeps a shown bar registers and
+// is counted as having it; one that drops a boss (it left its view) unregisters, so the next
+// round of bossBarTick offers the bar again; and a query is answered with the bar again, but
+// only to a registered player. The packet names no player (it is the sender). The
 // other event types are the server's and are ignored.
 func handleBossEvent(p *Player, pk *packet.BossEvent) {
 	if p.entity == nil || p.dead() {
@@ -150,11 +150,10 @@ func (m *Mob) bossBarTick(r *world.Region, b *mobBossBar, age int32, reach float
 	var show *packet.BossEvent
 	for _, e := range r.AppendEntities(nil) {
 		p, ok := e.Owner().(*Player)
-		// Anyone in reach, but first shown only once the client has the boss: a bar that
-		// reaches a client without it (one rejoining, still loading its view) is dropped,
-		// and one that comes before the boss is never moved as its health changes. Once
-		// shown, the bar stays while the boss flies out of view (above).
-		if !ok || p.entity == nil || p.feet().Sub(pos).Len() >= reach || !p.entity.Sees(m.entity) {
+		// Anyone in reach whose client has not registered, as BDS: whether the client has the
+		// boss does not count. One that drops the bar (still loading, or without the boss)
+		// sends no register and is offered it again next round.
+		if !ok || p.entity == nil || p.feet().Sub(pos).Len() >= reach {
 			continue
 		}
 		if _, ok := b.viewers[p]; ok {
@@ -163,10 +162,6 @@ func (m *Mob) bossBarTick(r *world.Region, b *mobBossBar, age int32, reach float
 		if show == nil {
 			show = m.showPacket(b)
 		}
-		if b.viewers == nil {
-			b.viewers = make(map[*Player]struct{})
-		}
-		b.viewers[p] = struct{}{}
 		p.entity.SendTo(show)
 	}
 }
