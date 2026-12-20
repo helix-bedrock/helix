@@ -290,6 +290,9 @@ type Server struct {
 	respawnMu sync.Mutex
 	// respawn is the dragon's respawn in progress, if any (endrespawn.go).
 	respawn dragonRespawn
+	// exitPortalTick counts the global loop's ticks for the exit portal check
+	// (endportal.go); only that loop touches it.
+	exitPortalTick int32
 
 	// setup is the frozen-at-Run player setup; players runs them once the
 	// world is open.

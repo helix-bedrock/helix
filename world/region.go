@@ -275,6 +275,39 @@ func (r *Region) ChunkLoaded(pos mcdb.ChunkPos) bool {
 	return ok
 }
 
+// ChunkHasBlock reports whether the chunk at pos holds block anywhere on layer 0, and
+// whether the chunk is loaded in this region (has is false when it is not). Runs: owner.
+func (r *Region) ChunkHasBlock(pos mcdb.ChunkPos, block uint32) (has, loaded bool) {
+	if !r.ticking.Load() {
+		return false, false
+	}
+	c, ok := r.chunks[pos]
+	if !ok {
+		return false, false
+	}
+	for _, sub := range c.col.Chunk.Sub() {
+		if sub == nil || len(sub.Layers()) == 0 {
+			continue
+		}
+		storage := sub.Layers()[0]
+		i := storage.Palette().Index(block)
+		if i < 0 {
+			continue
+		}
+		// The palette can keep a block no cell uses any more, so the cells decide.
+		for x := byte(0); x < 16; x++ {
+			for y := byte(0); y < 16; y++ {
+				for z := byte(0); z < 16; z++ {
+					if storage.PaletteIndex(x, y, z) == uint16(i) { //nolint:gosec // i >= 0
+						return true, true
+					}
+				}
+			}
+		}
+	}
+	return false, true
+}
+
 // Biome returns the ID of the biome at pos, and false if its chunk is not loaded in this region.
 // Above and below the dimension's range it is the biome at the nearest height inside it. Runs:
 // owner.
