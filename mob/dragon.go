@@ -509,7 +509,8 @@ func (m *Mob) latency(back int) float32 {
 	return d.lat[(d.latAt-back)&(dragonLatency-1)][1]
 }
 
-// dragonPart is the box of a part ahead of the body (the head or the neck), size wide.
+// dragonPart is the box of a part ahead of the body (the head or the neck), size wide,
+// centred half the dragon's height above the point ahead of it, as BDS places it.
 func (m *Mob) dragonPart(ahead, size float32) behavior.Box {
 	y5 := m.latency(dragonPitchFrom)
 	y10 := m.latency(dragonPitchTo)
@@ -525,24 +526,25 @@ func (m *Mob) dragonPart(ahead, size float32) behavior.Box {
 	}
 	p := m.body.Pos
 	cx, cz := p.X+sinY*ahead*cosA, p.Z-cosY*ahead*cosA
-	y := p.Y + rise + sinA*ahead
+	cy := p.Y + rise + m.body.Height/2 + sinA*ahead
 	h := size / 2
 	return behavior.Box{
-		Min: behavior.Vec3{X: cx - h, Y: y, Z: cz - h},
-		Max: behavior.Vec3{X: cx + h, Y: y + size, Z: cz + h},
+		Min: behavior.Vec3{X: cx - h, Y: cy - h, Z: cz - h},
+		Max: behavior.Vec3{X: cx + h, Y: cy + h, Z: cz + h},
 	}
 }
 
-// dragonWing is the box of the wing on side (1 or -1).
+// dragonWing is the box of the wing on side (1 or -1), centred dragonWingRise above the
+// dragon's middle height.
 func (m *Mob) dragonWing(side float32) behavior.Box {
 	yaw := float64(m.yaw * degToRad)
 	sinY, cosY := float32(math.Sin(yaw)), float32(math.Cos(yaw))
 	p := m.body.Pos
 	cx, cz := p.X+cosY*dragonWingSide*side, p.Z+sinY*dragonWingSide*side
-	y := p.Y + dragonWingRise
+	cy := p.Y + dragonWingRise + m.body.Height/2
 	return behavior.Box{
-		Min: behavior.Vec3{X: cx - dragonWingW/2, Y: y, Z: cz - dragonWingW/2},
-		Max: behavior.Vec3{X: cx + dragonWingW/2, Y: y + dragonWingH, Z: cz + dragonWingW/2},
+		Min: behavior.Vec3{X: cx - dragonWingW/2, Y: cy - float32(dragonWingH)/2, Z: cz - dragonWingW/2},
+		Max: behavior.Vec3{X: cx + dragonWingW/2, Y: cy + float32(dragonWingH)/2, Z: cz + dragonWingW/2},
 	}
 }
 
@@ -797,11 +799,12 @@ func (m *Mob) dragonWalls() bool {
 	return wall
 }
 
-// dragonBodyBox is the body part's box: 5 wide and 3 high.
+// dragonBodyBox is the body part's box: 5 wide and 3 high, centred at the dragon's middle
+// height.
 func (m *Mob) dragonBodyBox() behavior.Box {
 	x, z := m.dragonBody()
-	y := m.body.Pos.Y
-	return behavior.Box{Min: behavior.Vec3{X: x - 2.5, Y: y, Z: z - 2.5}, Max: behavior.Vec3{X: x + 2.5, Y: y + 3, Z: z + 2.5}}
+	y := m.body.Pos.Y + m.body.Height/2
+	return behavior.Box{Min: behavior.Vec3{X: x - 2.5, Y: y - 1.5, Z: z - 2.5}, Max: behavior.Vec3{X: x + 2.5, Y: y + 1.5, Z: z + 2.5}}
 }
 
 // DragonParts is how many part boxes an ender dragon has: head, neck, body, three tail

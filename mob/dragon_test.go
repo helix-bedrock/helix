@@ -117,3 +117,26 @@ func TestDragonSounds(t *testing.T) {
 		t.Fatalf("silent: %d flaps, %d growls", f, g)
 	}
 }
+
+// TestDragonPartBoxesCentred checks the sitting dragon's head, neck, body and wing boxes
+// are centred half its height above its feet, so its head is not in the block it sits on.
+func TestDragonPartBoxesCentred(t *testing.T) {
+	m := testDragon(10)
+	m.body.Height = 4
+	m.body.Pos = behavior.Vec3{X: 0.5, Y: 64, Z: 0.5}
+	m.flags.Set(behavior.FlagSitting, true)
+	for _, c := range []struct {
+		name     string
+		box      behavior.Box
+		min, max float32
+	}{
+		{"head", m.dragonPart(dragonHeadAhead, dragonHeadSize), 64.5, 65.5},
+		{"neck", m.dragonPart(dragonNeckAhead, dragonNeckSize), 63.5, 66.5},
+		{"body", m.dragonBodyBox(), 64.5, 67.5},
+		{"wing", m.dragonWing(1), 66.5, 69.5},
+	} {
+		if c.box.Min.Y != c.min || c.box.Max.Y != c.max {
+			t.Errorf("%s: y %v to %v, want %v to %v", c.name, c.box.Min.Y, c.box.Max.Y, c.min, c.max)
+		}
+	}
+}
