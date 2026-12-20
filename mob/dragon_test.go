@@ -8,7 +8,7 @@ import (
 
 // testDragon is a dragon with a flat node graph at height 70 and no world.
 func testDragon(crystals int32) *Mob {
-	m := &Mob{drag: &dragonState{turnSpeed: dragonTurnSpeed, heal: behavior.NoID, crystals: crystals, built: true}}
+	m := &Mob{drag: &dragonState{turnSpeed: dragonTurnSpeed, heal: behavior.NoID, crystals: crystals, built: true, loaded: true}}
 	for i := range m.drag.nodes {
 		m.drag.nodes[i] = behavior.Pos{X: int32(i) * 10, Y: 70, Z: 0} // node i sits at x = 10i
 	}

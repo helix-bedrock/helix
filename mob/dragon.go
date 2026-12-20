@@ -181,9 +181,11 @@ type dragonState struct {
 	flames int32
 	// turnSpeed is how fast it turns toward the target; yawSpeed is its turn of the tick.
 	turnSpeed, yawSpeed float32
-	// nodes is its node graph, built once the ground under it is loaded.
-	nodes [dragonNodes]behavior.Pos
-	built bool
+	// nodes is its node graph. built is set once it is built and loaded once it was built
+	// with every chunk within dragonOuterRadius of the origin loaded; until then it is built
+	// again each time it is used, so no node keeps the height of ground that was missing.
+	nodes         [dragonNodes]behavior.Pos
+	built, loaded bool
 	// heal is the end crystal healing it, healAt where it stands.
 	heal   behavior.ID
 	healAt behavior.Vec3
@@ -356,13 +358,15 @@ const levelEventParticle = 0x4000
 // degToRad turns degrees into radians.
 const degToRad = math.Pi / 180
 
-// dragonNodes builds the node graph once the column at the origin is loaded.
+// dragonNodes builds the node graph, and builds it again once the ground under every node is
+// loaded.
 func (m *Mob) dragonNodes() {
 	d := m.drag
-	if d.built {
+	if d.built && d.loaded {
 		return
 	}
-	if !m.v.loaded(path.Pos{}) {
+	loaded := m.dragonGroundLoaded()
+	if d.built && !loaded {
 		return
 	}
 	w := goalWorld{&m.v}
@@ -382,7 +386,20 @@ func (m *Mob) dragonNodes() {
 		y := min(int32(dragonNodeTop), max(w.AboveTopSolid(x, z)+rise, dragonNodeFloor))
 		d.nodes[i] = behavior.Pos{X: x, Y: y, Z: z}
 	}
-	d.built = true
+	d.built, d.loaded = true, loaded
+}
+
+// dragonGroundLoaded reports whether every chunk within dragonOuterRadius of the world origin
+// is loaded, so the ground height under every node is known.
+func (m *Mob) dragonGroundLoaded() bool {
+	for cx := int32(-dragonOuterRadius) >> 4; cx <= dragonOuterRadius>>4; cx++ {
+		for cz := int32(-dragonOuterRadius) >> 4; cz <= dragonOuterRadius>>4; cz++ {
+			if !m.v.loaded(path.Pos{X: cx << 4, Z: cz << 4}) {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 // dragonFirstNode is the first node the dragon may fly to: the outer ring only while
