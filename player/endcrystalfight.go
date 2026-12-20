@@ -136,9 +136,17 @@ func (s *Host) SpawnRespawnCrystal(r *world.Region, feet mgl32.Vec3, target prot
 }
 
 // ExplodeAt is an explosion of the dragon fight's: radius power at pos, no fire, blocks
-// broken. Runs: the region.
+// broken. End crystals it sets off go off within it, as in BDS where a hurt crystal is
+// destroyed at once: the respawn builds a pillar again the next tick, and the old crystal
+// must be gone by then. Runs: the region.
 func (s *Host) ExplodeAt(r *world.Region, pos mgl32.Vec3, power float32) {
 	s.Explode(r, NewExplosion(pos, power))
+	reach := 2*power + blastReach
+	for _, e := range r.AppendEntitiesIn(nil, pos[0]-reach, pos[2]-reach, pos[0]+reach, pos[2]+reach) {
+		if c, ok := e.Owner().(*EndCrystal); ok && c.exploding && !c.gone {
+			c.explode(r, e)
+		}
+	}
 }
 
 // DragonGrowl plays the ender dragon's growl at pos, with no dragon there, as the fight's
