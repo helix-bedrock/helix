@@ -34,6 +34,12 @@ import (
 // anywhere), the entity in the world (owned by its region) and the profile
 // (server-wide facts, owned by the global owner).
 type Player struct {
+	// breathB and breathW are tickBreath's breather and world, kept here so handing them
+	// to the breathable component as interfaces does not allocate each tick; cleared
+	// after use. breakScratch is breakRate's BreakInfo, for the same reason. Owner only.
+	breathB      breather
+	breathW      breathWorld
+	breakScratch BreakInfo
 	// fogs is the player's /fog stack, oldest first.
 	fogs []fogEntry
 	s    *Host

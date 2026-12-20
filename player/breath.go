@@ -145,7 +145,9 @@ func (p *Player) tickBreath() {
 		// The air neither runs down nor fills up.
 		return
 	}
-	p.Breathable().TickFor(b, breathWorld{p: p, r: r}, p.invulnerable())
+	p.breathB, p.breathW = b, breathWorld{p: p, r: r}
+	p.Breathable().TickFor(&p.breathB, &p.breathW, p.invulnerable())
+	p.breathB, p.breathW = breather{}, breathWorld{}
 }
 
 // keepsAir reports a player whose air does not run down under water: one riding a mob with
@@ -330,6 +332,7 @@ type breathWorld struct {
 	r *world.Region
 }
 
+// Random is the random the breathable tick rolls with.
 func (w breathWorld) Random() behavior.Random { return breathRandom{} }
 
 // breathRandom is the random the breathable tick rolls Respiration with.

@@ -168,7 +168,11 @@ func (p *Player) breakRate(r *world.Region, pos cube.Pos) float32 {
 	if !ok {
 		return 0
 	}
-	return p.s.game.sys.BreakTime(&b)
+	// The info is handed over by pointer: a local would move to the heap every tick.
+	p.breakScratch = b
+	rate := p.s.game.sys.BreakTime(&p.breakScratch)
+	p.breakScratch = BreakInfo{}
+	return rate
 }
 
 // levelEvent queues a LevelEvent for the players who have its chunk.
