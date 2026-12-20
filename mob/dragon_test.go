@@ -75,3 +75,45 @@ func TestDragonFliesToTarget(t *testing.T) {
 func dragonDist(a, b behavior.Vec3) float32 {
 	return nodeDist(behavior.Pos{X: int32(a.X), Y: int32(a.Y), Z: int32(a.Z)}, behavior.Pos{X: int32(b.X), Y: int32(b.Y), Z: int32(b.Z)})
 }
+
+// TestDragonSounds checks a flying dragon flaps once per wing beat and growls when its
+// timer runs out, and that a sitting or silent one does not growl.
+func TestDragonSounds(t *testing.T) {
+	count := func(m *Mob) (flaps, growls int) {
+		for _, o := range m.ops {
+			if o.kind == opSound && o.n == soundFlap {
+				flaps++
+			} else if o.kind == opSound && o.n == soundMad {
+				growls++
+			}
+		}
+		return flaps, growls
+	}
+	m := testDragon(10)
+	m.thinking = true
+	m.drag.growl = 2
+	for range 100 { // standing still the wing beats 0.2 a tick: 20 beats
+		m.dragonSounds()
+	}
+	if f, g := count(m); f != 20 || g != 1 {
+		t.Fatalf("flying: %d flaps, %d growls; want 20, 1", f, g)
+	}
+	m.ops = m.ops[:0]
+	m.drag.growl = 0
+	m.flags.Set(behavior.FlagSitting, true)
+	for range 10 {
+		m.dragonSounds()
+	}
+	if _, g := count(m); g != 0 || m.drag.growl != 0 {
+		t.Fatalf("sitting: %d growls, timer %d", g, m.drag.growl)
+	}
+	m.flags.Set(behavior.FlagSitting, false)
+	m.flags.Set(behavior.FlagSilent, true)
+	m.ops = m.ops[:0]
+	for range 10 {
+		m.dragonSounds()
+	}
+	if f, g := count(m); f != 0 || g != 0 {
+		t.Fatalf("silent: %d flaps, %d growls", f, g)
+	}
+}

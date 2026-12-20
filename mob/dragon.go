@@ -64,6 +64,23 @@ const (
 	dragonDeathTicks = 200
 )
 
+// The dragon's own sounds: its growl now and then while it flies, and a flap each wing beat.
+const (
+	// dragonGrowlFirst is the growl timer it starts with; dragonGrowlMin and
+	// dragonGrowlSpread make the wait after each growl, in ticks.
+	dragonGrowlFirst  = 100
+	dragonGrowlMin    = 200
+	dragonGrowlSpread = 200
+	// dragonFlapAt is the wing beat's cosine the flap sound plays as it rises through.
+	dragonFlapAt = -0.3
+	// dragonFlapSit is the wing beat's step each tick while it sits; dragonFlapFly scales
+	// its step in flight.
+	dragonFlapSit = 0.1
+	dragonFlapFly = 0.2
+	// soundFlap is the flap level sound.
+	soundFlap = 28
+)
+
 // The dragon's parts it hits with: offsets ahead of the body and sizes.
 const (
 	dragonHeadAhead = 6.5
@@ -179,6 +196,10 @@ type dragonState struct {
 	latAt int
 	// dying is set once its death started.
 	dying bool
+	// flap is the wing beat, one per whole number; oldFlap is last tick's.
+	flap, oldFlap float32
+	// growl counts down the ticks to its next growl.
+	growl int32
 	// crystalBuf is scratch for the crystal searches.
 	crystalBuf []Crystal
 	// hitBuf is scratch for the hit searches.
@@ -193,7 +214,7 @@ func (m *Mob) dragonInit() {
 	if m.typ != entityname.EnderDragon || m.drag != nil {
 		return
 	}
-	m.drag = &dragonState{turnSpeed: dragonTurnSpeed, heal: behavior.NoID, latAt: -1}
+	m.drag = &dragonState{turnSpeed: dragonTurnSpeed, heal: behavior.NoID, latAt: -1, growl: dragonGrowlFirst}
 }
 
 // DragonDying reports an ender dragon whose death has started: it keeps 1 health while it
@@ -514,6 +535,7 @@ func (m *Mob) dragonBody() (x, z float32) {
 // runs: its crystals, its flight toward the fly target and its hits.
 func (m *Mob) dragonStep() {
 	d := m.drag
+	m.dragonSounds()
 	m.body.PrevPos = m.body.Pos
 	if d.latAt < 0 {
 		for i := range d.lat {
@@ -538,6 +560,43 @@ func (m *Mob) dragonStep() {
 	// Blocks break while perched too, so the torches on the exit portal pillar go.
 	d.inWall = m.dragonWalls()
 }
+
+// dragonSounds plays the flap as a wing beat rises and, while it flies, its growl now and
+// then, then moves the wing beat on by last tick's move: faster when it dives, slower when
+// it flies fast or is in a wall. A silent dragon makes neither sound.
+func (m *Mob) dragonSounds() {
+	d := m.drag
+	sitting := m.Flag(behavior.FlagSitting)
+	if !m.flags.Has(behavior.FlagSilent) {
+		if cosTurn(d.oldFlap) <= dragonFlapAt && cosTurn(d.flap) >= dragonFlapAt {
+			m.PlaySoundAt(soundFlap, m.AttachPos(attachBody))
+		}
+		if !sitting {
+			if d.growl--; d.growl < 0 {
+				m.PlaySoundAt(soundMad, m.AttachPos(attachHead))
+				d.growl = dragonGrowlMin
+				if m.v.rnd != nil {
+					d.growl += m.v.rnd.NextInt(dragonGrowlSpread)
+				}
+			}
+		}
+	}
+	d.oldFlap = d.flap
+	if sitting {
+		d.flap += dragonFlapSit
+		return
+	}
+	b := &m.body
+	dx, dy, dz := b.PrevPos.X-b.Pos.X, b.PrevPos.Y-b.Pos.Y, b.PrevPos.Z-b.Pos.Z
+	f := dragonFlapFly / (float32(math.Sqrt(float64(dx*dx+dz*dz)))*10 + 1) * float32(math.Exp2(float64(dy)))
+	if d.inWall {
+		f *= 0.5
+	}
+	d.flap += f
+}
+
+// cosTurn is the cosine of t whole turns.
+func cosTurn(t float32) float32 { return float32(math.Cos(float64(t) * 2 * math.Pi)) }
 
 // dragonFly moves the dragon one tick toward its fly target.
 func (m *Mob) dragonFly() {
