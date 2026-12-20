@@ -62,6 +62,10 @@ const (
 	dragonDeathRise = 0.1
 	// dragonDeathTicks is how long its death lasts.
 	dragonDeathTicks = 200
+	// dragonDeathSoundAt is the death tick its death sound plays on.
+	dragonDeathSoundAt = 2
+	// soundDeath is the death level sound.
+	soundDeath = 14
 )
 
 // The dragon's own sounds: its growl now and then while it flies, and a flap each wing beat.
