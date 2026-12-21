@@ -59,6 +59,21 @@ const (
 	callMathPow
 	callMathLerp
 	callMathPi
+	// callMathSin to callMathInverseLerp are the functions that follow math.pi in molangMath.
+	callMathSin
+	callMathCos
+	callMathAsin
+	callMathAcos
+	callMathAtan
+	callMathAtan2
+	callMathExp
+	callMathLn
+	callMathSign
+	callMathCopySign
+	callMathMinAngle
+	callMathHermiteBlend
+	callMathLerpRotate
+	callMathInverseLerp
 	callLastHitByPlayer
 	callEquipmentCount
 	callIsBaby
@@ -92,7 +107,12 @@ var molangCalls = map[string]struct {
 	"math.abs": {callMathAbs, 1, 1}, "math.floor": {callMathFloor, 1, 1}, "math.ceil": {callMathCeil, 1, 1},
 	"math.round": {callMathRound, 1, 1}, "math.trunc": {callMathTrunc, 1, 1}, "math.sqrt": {callMathSqrt, 1, 1},
 	"math.mod": {callMathMod, 2, 2}, "math.pow": {callMathPow, 2, 2}, "math.lerp": {callMathLerp, 3, 3},
-	"math.pi": {callMathPi, 0, 0},
+	"math.pi": {callMathPi, 0, 0}, "math.sin": {callMathSin, 1, 1}, "math.cos": {callMathCos, 1, 1},
+	"math.asin": {callMathAsin, 1, 1}, "math.acos": {callMathAcos, 1, 1}, "math.atan": {callMathAtan, 1, 1},
+	"math.atan2": {callMathAtan2, 2, 2}, "math.exp": {callMathExp, 1, 1}, "math.ln": {callMathLn, 1, 1},
+	"math.sign": {callMathSign, 1, 1}, "math.copy_sign": {callMathCopySign, 2, 2},
+	"math.min_angle": {callMathMinAngle, 1, 1}, "math.hermite_blend": {callMathHermiteBlend, 1, 1},
+	"math.lerprotate": {callMathLerpRotate, 3, 3}, "math.inverse_lerp": {callMathInverseLerp, 3, 3},
 
 	"query.last_hit_by_player":  {callLastHitByPlayer, 0, 0},
 	"query.equipment_count":     {callEquipmentCount, 0, 0},
@@ -454,6 +474,30 @@ func (e *molangExpr) binary(r *molangRun) float32 {
 // arg evaluates argument i as a number.
 func (e *molangExpr) arg(r *molangRun, i int) float32 { return e.args[i].number(r) }
 
+// molangRadian and molangDegree turn degrees into radians and back; Molang's angles are degrees.
+const (
+	molangRadian float32 = math.Pi / 180
+	molangDegree float32 = 180 / math.Pi
+)
+
+// molangUnit is the argument of math.asin and math.acos: a value just outside -1 to 1 counts as
+// the end it is next to, one further out has no angle (the result is not a number).
+func molangUnit(v float32) float64 {
+	if v >= -1.0005 && v <= 1.0005 {
+		return float64(max(min(v, 1), -1))
+	}
+	return float64(v)
+}
+
+// molangMinAngle is math.min_angle: the same angle from -180 up to 180 degrees.
+func molangMinAngle(v float32) float32 {
+	a := float32(math.Mod(float64(v+180), 360))
+	if a < 0 {
+		a += 360
+	}
+	return a - 180
+}
+
 // molangClamp is math.clamp. The high bound only lowers a value above it, so with the bounds the
 // wrong way round a value below both still becomes lo, as in BDS.
 func molangClamp(v, lo, hi float32) float32 {
@@ -534,6 +578,40 @@ func (e *molangExpr) callEval(r *molangRun) float32 {
 		return a + (b-a)*t
 	case callMathPi:
 		return math.Pi
+	case callMathSin:
+		return float32(math.Sin(float64(e.arg(r, 0) * molangRadian)))
+	case callMathCos:
+		return float32(math.Cos(float64(e.arg(r, 0) * molangRadian)))
+	case callMathAsin:
+		return float32(math.Asin(molangUnit(e.arg(r, 0)))) * molangDegree
+	case callMathAcos:
+		return float32(math.Acos(molangUnit(e.arg(r, 0)))) * molangDegree
+	case callMathAtan:
+		return float32(math.Atan(float64(e.arg(r, 0)))) * molangDegree
+	case callMathAtan2:
+		return float32(math.Atan2(float64(e.arg(r, 0)), float64(e.arg(r, 1)))) * molangDegree
+	case callMathExp:
+		return float32(math.Exp(float64(e.arg(r, 0))))
+	case callMathLn:
+		return float32(math.Log(float64(e.arg(r, 0))))
+	case callMathSign:
+		if e.arg(r, 0) < 0 {
+			return -1
+		}
+		return 1
+	case callMathCopySign:
+		return float32(math.Copysign(float64(e.arg(r, 0)), float64(e.arg(r, 1))))
+	case callMathMinAngle:
+		return molangMinAngle(e.arg(r, 0))
+	case callMathHermiteBlend:
+		t := e.arg(r, 0)
+		return float32(3*t*t) - float32((t+t)*t*t)
+	case callMathLerpRotate:
+		a, b, t := e.arg(r, 0), e.arg(r, 1), e.arg(r, 2)
+		return a + float32(molangMinAngle(b-a)*t)
+	case callMathInverseLerp:
+		a, b, v := e.arg(r, 0), e.arg(r, 1), e.arg(r, 2)
+		return (v - a) / (b - a)
 	}
 	return e.query(r.m)
 }
