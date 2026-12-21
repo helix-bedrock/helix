@@ -56,6 +56,7 @@ func (m *Mob) readStates(c component.Context, comps definition.Group) {
 		m.rt.Log.Debug("mob state", "type", m.typ, "err", err)
 	}
 	m.states = s
+	m.hotMarkers = readHotMarkers(s)
 	m.beginTransform(prev)
 	m.stateComps = maps.Clone(comps)
 	m.buildItems()

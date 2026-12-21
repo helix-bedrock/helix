@@ -425,7 +425,9 @@ type Mob struct {
 	hasPendingHome bool
 	// states are the definition's state components (state.go), stateEnv what they run with,
 	// stateComps the components they were read from. despawned is set when the mob despawned.
-	states     *state.Set
+	states *state.Set
+	// hotMarkers caches the markers read every tick (trust, freeze_immune), set with states.
+	hotMarkers hotMarkerBits
 	stateEnv   state.Env
 	stateComps definition.Group
 	despawned  bool

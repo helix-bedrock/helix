@@ -17,7 +17,7 @@ import (
 const markerTrust = "minecraft:trust"
 
 // hasTrust reports minecraft:trust.
-func (m *Mob) hasTrust() bool { return m.states != nil && m.states.Markers[markerTrust] }
+func (m *Mob) hasTrust() bool { return m.hotMarkers&hotTrust != 0 }
 
 // Trusted are the IDs the mob trusts; nil without minecraft:trust.
 func (m *Mob) Trusted() []behavior.ID {

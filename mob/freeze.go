@@ -57,7 +57,7 @@ func (m *Mob) freezeTick() {
 		return
 	}
 	effect := m.HasEffect(effectFreezing)
-	immune := m.marker(markerFreezeImmune)
+	immune := m.hotMarkers&hotFreezeImmune != 0
 	rising := freezeRises(effect, immune, m.OnFire(), m.inPowderSnow)
 	if m.freeze == 0 && !rising {
 		return
@@ -106,6 +106,32 @@ func freezeRises(effect, immune, onFire bool, inSnow func() bool) bool {
 
 // marker reports a marker component on the mob.
 func (m *Mob) marker(name string) bool { return m.states != nil && m.states.Markers[name] }
+
+// hotMarkerBits are the markers a mob reads every tick, cached from its state set so the
+// tick does not hash the marker name.
+type hotMarkerBits uint8
+
+const (
+	// hotTrust is minecraft:trust.
+	hotTrust hotMarkerBits = 1 << iota
+	// hotFreezeImmune is minecraft:freeze_immune.
+	hotFreezeImmune
+)
+
+// readHotMarkers reads the hot markers of a state set; s may be nil.
+func readHotMarkers(s *state.Set) hotMarkerBits {
+	var b hotMarkerBits
+	if s == nil {
+		return b
+	}
+	if s.Markers[markerTrust] {
+		b |= hotTrust
+	}
+	if s.Markers[markerFreezeImmune] {
+		b |= hotFreezeImmune
+	}
+	return b
+}
 
 // shakingComponent reports minecraft:is_shaking, which keeps the flag on by itself.
 func (m *Mob) shakingComponent() bool {
