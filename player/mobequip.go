@@ -304,6 +304,9 @@ func (s *Host) lootStacks(d loot.Drop) []ItemStack {
 	if d.Banner > 0 {
 		it.Tag = map[string]any{"Type": d.Banner}
 	}
+	if d.Map != "" {
+		it = s.explorerMapItem(it, d.Map)
+	}
 	if d.Damage >= 0 {
 		if most := s.maxDamage(it.Name); most > 0 {
 			it = withDamage(it, int32(math.Floor(float64((1-d.Damage)*float32(most)))))

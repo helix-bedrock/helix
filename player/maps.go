@@ -32,6 +32,8 @@ const (
 	mapTagScale     = "map_scale"
 	mapTagPlayers   = "map_display_players"
 	mapTagInit      = "map_is_init"
+	// mapTagRegenerate marks an explorer map to be made when a player first carries it.
+	mapTagRegenerate = "map_regenerate"
 
 	// mapMetaLocator is an empty map that makes locator maps; mapMetaLocked a locked map,
 	// mapMetaExplorer the first explorer map aux.
@@ -87,8 +89,10 @@ type mapData struct {
 	explored  bool
 	// pixels is each pixel as BDS keeps it: red, green, blue and alpha bytes, red lowest.
 	pixels [mapPixels]uint32
-	// kept is the saved decorations, written back as they were.
-	kept []any
+	// kept is the saved decorations, written back as they were; marks the ones among them
+	// that sit on a block (an explorer map's target), sent to the holders.
+	kept  []any
+	marks []mapMark
 	// tracked is the players the map follows, by unique ID.
 	tracked map[int64]*mapTracked
 	// trackRound counts the tracking passes; a player missed by one is no longer followed.
@@ -258,6 +262,7 @@ func decodeMap(id int64, raw []byte) (*mapData, error) {
 	b, _ = m["mapLocked"].(uint8)
 	d.locked = b != 0
 	d.kept, _ = m["decorations"].([]any)
+	d.marks = readMapMarks(d.kept)
 	if c, ok := m["colors"].([mapPixels * 4]byte); ok {
 		for i := range d.pixels {
 			d.pixels[i] = uint32(c[4*i]) | uint32(c[4*i+1])<<8 | uint32(c[4*i+2])<<16 | uint32(c[4*i+3])<<24
@@ -280,19 +285,20 @@ func (d *mapData) setOrigin(scale uint8, x, z int32) {
 // createMaps makes a new map at a block, with its larger maps (BDS's createMapSavedData): one
 // map for every scale, each the parent of the one below, and returns the one of scale.
 func (s *Host) createMaps(dim mcdb.Dimension, pos cube.Pos, scale uint8) *mapData {
-	scale = min(scale, mapMaxScale)
-	var want *mapData
+	return s.createMapScales(dim, pos)[min(scale, mapMaxScale)]
+}
+
+// createMapScales is createMaps, returning the map of every scale.
+func (s *Host) createMapScales(dim mcdb.Dimension, pos cube.Pos) (all [mapMaxScale + 1]*mapData) {
 	parent := int64(-1)
 	for sc := int(mapMaxScale); sc >= 0; sc-- {
 		d := &mapData{id: s.newMapID(), parent: parent, dim: dim, tracked: map[int64]*mapTracked{}}
 		d.setOrigin(uint8(sc), int32(pos[0]), int32(pos[2])) //nolint:gosec // block X and Z fit int32
 		s.addMap(d)
 		parent = d.id
-		if uint8(sc) == scale {
-			want = d
-		}
+		all[sc] = d
 	}
-	return want
+	return all
 }
 
 // mapID is the ID a map item names, -1 without one.
@@ -374,10 +380,15 @@ func (p *Player) tickMaps() {
 	}
 }
 
-// tickMap is one carried map's tick.
+// tickMap is one carried map's tick; an explorer map not made yet is made on its first.
 func (p *Player) tickMap(st *ItemStack, held bool, resend func()) {
 	r := p.entity.Region()
 	if r == nil {
+		return
+	}
+	if mapFlag(*st, mapTagRegenerate) {
+		*st = p.s.makeExplorerMap(*st, p.eyeBlock())
+		resend()
 		return
 	}
 	dim := p.s.mapDimension(p.dim)
@@ -522,10 +533,15 @@ func mapMarkerOffset(v int32) byte {
 	return byte(int8(2 * v)) //nolint:gosec // within -124 to 124
 }
 
-// decorations are the map's player markers and the players they follow. Runs: under d.mu.
+// decorations are the map's fixed markers with their blocks, then its player markers and the
+// players they follow. Runs: under d.mu.
 func (d *mapData) decorations() ([]protocol.MapDecoration, []protocol.MapTrackedObject) {
 	var decs []protocol.MapDecoration
 	var objs []protocol.MapTrackedObject
+	for _, m := range d.marks {
+		objs = append(objs, protocol.MapTrackedObject{Type: protocol.MapObjectTypeBlock, BlockPosition: protocol.Option(m.block)})
+		decs = append(decs, m.decoration)
+	}
 	for id, t := range d.tracked {
 		if !t.shown {
 			continue

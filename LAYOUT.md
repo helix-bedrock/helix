@@ -940,7 +940,10 @@ Folders:
   cure's discounts (the cured villager's, then the nearby one for villager_v2 within 16
   blocks), in the price as BDS (low + 5 x high, times the price multiplier) and saved as
   Low/HighTierCuredDiscount, NearbyCuredDiscount(TimeStamp). Not built: the legacy nearby
-  discount running out, the level-up Regeneration, random_dye, exploration maps, item pick-up and sharing.
+  discount running out, the level-up Regeneration, random_dye, item pick-up and sharing.
+- `player/explorermap.go`: explorer maps (exploration_map in loot and trade tables): the
+  destinations with their item, marker and search; the map is made when a player first carries
+  it, searched from there in the background, with BDS's biome preview.
 - `player/pushout.go`: BDS's push out of blocks, which only items and experience orbs run; `Properties.PushesOut` and `Stairs` are the block facts it reads. Before an item's move sweeps, `depenetrate` (`itemactor.go`) pushes it the shortest way out of any block box it is inside, as BDS 1.26.70's move does (an item dropped into a stair's lower half lands on the slab, off the step); a dispenser facing down throws its item upward from 0.4 below itself, as measured on BDS.
 - `ride`: riding for anything rideable: seats, seat offset, who may get on, links, where a rider lands. It knows nothing of carts or players: a vehicle keeps a `ride.Vehicle`, a rider implements `ride.Rider`, and `player/riding.go` is the player's side of it (the `vehicle` interface, `mount`, `letOff`).
 - `block/connect`: the arms of fences, panes, bars and trip wire, kept in their block states since 1.26, from helix-data's rules, stair corners (`stairs.go`, BDS's corner rule) and walls (`wall.go`: arms from the same rules, short or tall by the outline of the block above, the post bit, and a tick one tick after a neighbour changes, as BDS).

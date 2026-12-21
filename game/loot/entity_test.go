@@ -33,3 +33,35 @@ func TestEntityTables(t *testing.T) {
 		t.Error("a cow killed by a player dropped nothing")
 	}
 }
+
+// TestExplorationMap checks that a camp's map leads where the opener's biome says, and
+// anywhere without an opener.
+func TestExplorationMap(t *testing.T) {
+	c := &EntityContext{Random: testRandom{rand.New(rand.NewPCG(1, 2))}}
+	k := condition{Condition: "biome_has_tag", Tag: "birch", Operator: "!="}
+	if !k.applies(c) {
+		t.Error("the condition stopped a roll without an opener")
+	}
+	c.BiomeHasTag = func(tag string) bool { return tag == "birch" }
+	if k.applies(c) {
+		t.Error("!= let its own biome through")
+	}
+	if k.Operator = "=="; !k.applies(c) {
+		t.Error("== stopped its own biome")
+	}
+	tb, err := NewEntityTables()
+	if err != nil {
+		t.Fatal(err)
+	}
+	maps := 0
+	for range 200 {
+		for _, d := range tb.Roll("loot_tables/chests/abandoned_camp_secret_chest.json", c, nil) {
+			if d.Map != "" && d.Name == itemname.FilledMap {
+				maps++
+			}
+		}
+	}
+	if maps == 0 {
+		t.Error("no explorer map in 200 rolls of a camp's chest")
+	}
+}

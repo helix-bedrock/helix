@@ -55,6 +55,10 @@ type EntityContext struct {
 	Color   int32
 	// BoolProperty answers the entity's bool property by name; nil answers none.
 	BoolProperty func(name string) (bool, bool)
+	// BiomeHasTag answers whether the biome where the entity that caused the roll (the
+	// player opening a chest) stands has a tag; nil when nobody caused it, and then
+	// biome_has_tag lets everything through, as in BDS.
+	BiomeHasTag func(tag string) bool
 }
 
 // Drop is one stack a roll gave, for the engine to turn into an item.
@@ -82,6 +86,9 @@ type Drop struct {
 	Potion  string
 	Banner  int32
 	Ominous int32
+	// Map is where exploration_map's explorer map leads ("abandoned_camp_swampland"), as
+	// the table names it; empty for none.
+	Map string
 }
 
 // Enchant is one enchantment of specific_enchants.
@@ -375,6 +382,8 @@ type condition struct {
 	Value             json.RawMessage `json:"value"`
 	Domain            string          `json:"domain"`
 	Properties        map[string]bool `json:"properties"`
+	Tag               string          `json:"tag"`
+	Operator          string          `json:"operator"`
 }
 
 func passes(cs []condition, c *EntityContext) bool {
@@ -434,6 +443,18 @@ func (k *condition) applies(c *EntityContext) bool {
 		var want bool
 		_ = json.Unmarshal(k.Value, &want)
 		return ok && got == want
+	case "biome_has_tag":
+		if c.BiomeHasTag == nil {
+			return true
+		}
+		switch k.Operator {
+		case "", "==", "equals":
+			return c.BiomeHasTag(k.Tag)
+		case "!=", "not":
+			return !c.BiomeHasTag(k.Tag)
+		}
+		// BDS drops a condition with an operator it does not know.
+		return true
 	}
 	// A condition BDS does not know fails, as its parser drops the entry's pool.
 	return false
@@ -478,8 +499,10 @@ type function struct {
 	Treasure   bool            `json:"treasure"`
 	ID         string          `json:"id"`
 	Type       int32           `json:"type"`
-	Amplifier  floatRange      `json:"amplifier"`
-	Enchants   []struct {
+	// Destination is exploration_map's structure.
+	Destination string     `json:"destination"`
+	Amplifier   floatRange `json:"amplifier"`
+	Enchants    []struct {
 		ID    string     `json:"id"`
 		Level floatRange `json:"level"`
 	} `json:"enchants"`
@@ -566,6 +589,8 @@ func (f *function) apply(d *Drop, c *EntityContext) {
 		d.Potion = f.ID
 	case "set_banner_details":
 		d.Banner = f.Type
+	case "exploration_map":
+		d.Map = f.Destination
 	case "set_ominous_bottle_amplifier":
 		d.Ominous = randomFloatInt(f.Amplifier, c.Random)
 	}

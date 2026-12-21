@@ -33,9 +33,10 @@ func (l containerLootRandom) below(n int) int { return int(l.mt.Uint32() % uint3
 // VERIFY: which bit BDS's coin flip reads was not checked; the top bit is used here.
 func (l containerLootRandom) coin() bool { return l.mt.Uint32()>>31 != 0 }
 
-// unpackLoot rolls this half's loot table into its slots, if it still has one.
+// unpackLoot rolls this half's loot table into its slots, if it still has one. opener is
+// the player who opens the container, nil when something else unpacks it.
 // Runs: the region that owns the chest, with its items loaded.
-func (c *Chest) unpackLoot() {
+func (c *Chest) unpackLoot(opener *Player) {
 	table, _ := c.saved[nbtkey.LootTable].(string)
 	if table == "" {
 		return
@@ -44,11 +45,12 @@ func (c *Chest) unpackLoot() {
 	delete(c.saved, nbtkey.LootTable)
 	delete(c.saved, nbtkey.LootTableSeed)
 	c.chunk.Changed()
-	c.rollLoot(table, seed)
+	c.rollLoot(table, seed, opener)
 }
 
-// rollLoot rolls a loot table into these slots; a seed of 0 draws a random one.
-func (c *Chest) rollLoot(table string, seed int32) {
+// rollLoot rolls a loot table into these slots; a seed of 0 draws a random one. opener is
+// the player who opened the container, nil for none.
+func (c *Chest) rollLoot(table string, seed int32, opener *Player) {
 	s := c.s
 	if s.entityLoot == nil || !s.entityLoot.Has(table) {
 		return
@@ -58,6 +60,12 @@ func (c *Chest) rollLoot(table string, seed int32) {
 	}
 	rnd := containerLootRandom{wgrand.NewMT(uint32(seed))} //nolint:gosec // the seed's bits as saved
 	ctx := &loot.EntityContext{Random: rnd, Difficulty: s.Difficulty()}
+	if opener != nil && opener.entity != nil {
+		if r := opener.entity.Region(); r != nil {
+			at := opener.eyeBlock()
+			ctx.BiomeHasTag = func(tag string) bool { return s.biomeHasTag(r, at, tag) }
+		}
+	}
 	var stacks []ItemStack
 	for _, d := range s.entityLoot.Roll(table, ctx, nil) {
 		stacks = append(stacks, s.lootStacks(d)...)
@@ -141,12 +149,12 @@ func splitLoot(stacks []ItemStack, slots int, rnd containerLootRandom) []ItemSta
 	return single
 }
 
-// unpackHalves rolls the loot of both halves of a chest.
-func (c *Chest) unpackHalves(r *world.Region) {
+// unpackHalves rolls the loot of both halves of a chest a player opens.
+func (c *Chest) unpackHalves(r *world.Region, opener *Player) {
 	lead, follower := c.halves(r)
 	for _, h := range [...]*Chest{lead, follower} {
 		if h != nil {
-			h.unpackLoot()
+			h.unpackLoot(opener)
 		}
 	}
 }

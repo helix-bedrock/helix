@@ -176,6 +176,23 @@ func (d *Dimension) Structures() []string {
 	return nil
 }
 
+// ExplorerMapper is a Generator explorer maps can be drawn for. LocateTagged finds a
+// structure as LocateStructure does, for a map: at most radius placement cells out, and of
+// the structures placed by biome only one whose start has a biome with the tag (any with an
+// empty tag). BiomeAt is the biome the generator gives a block, whether its chunk exists or
+// not. Both may be called from any goroutine; LocateTagged may take long.
+type ExplorerMapper interface {
+	LocateTagged(name, tag string, radius, x, z int32, skip func(chunkX, chunkZ int32) bool) (LocatedStructure, bool)
+	BiomeAt(pos cube.Pos) uint32
+}
+
+// ExplorerMapper is the dimension's generator for explorer maps, false when it cannot make
+// them (the flat, Nether and End generators). Runs: anywhere.
+func (d *Dimension) ExplorerMapper() (ExplorerMapper, bool) {
+	g, ok := d.conf.Generator.(ExplorerMapper)
+	return g, ok
+}
+
 // BiomeLocator is a Generator that can find its biomes, for /locate biome. LocateBiome
 // finds the nearest spot to block pos where the biome with the ID is, as BDS's search
 // does; false when it is not in reach. It may be called from any goroutine and may take

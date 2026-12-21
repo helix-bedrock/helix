@@ -113,6 +113,7 @@ type tradeFunction struct {
 	Values             tradeRange `json:"values"`
 	Treasure           bool       `json:"treasure"`
 	ID                 string     `json:"id"`
+	Destination        string     `json:"destination"`
 	BaseCost           *int32     `json:"base_cost"`
 	BaseRandomCost     *int32     `json:"base_random_cost"`
 	PerLevelCost       *int32     `json:"per_level_cost"`
@@ -457,7 +458,7 @@ func (s *Host) tradeItem(name string, aux int16, count int32) (ItemStack, bool) 
 }
 
 // tradeFunction runs one give function and returns the price enchant_book_for_trading
-// sets, 0 for none. random_dye and exploration_map are not built: their item stays plain.
+// sets, 0 for none. random_dye is not built: its item stays plain.
 func (o *Mob) tradeFunction(st *ItemStack, f tradeFunction) int32 {
 	rnd := o.m.Rand()
 	switch strings.TrimPrefix(f.Function, "minecraft:") {
@@ -479,6 +480,8 @@ func (o *Mob) tradeFunction(st *ItemStack, f tradeFunction) int32 {
 				break
 			}
 		}
+	case "exploration_map":
+		*st = o.s.explorerMapItem(*st, f.Destination)
 	case "enchant_book_for_trading":
 		return o.enchantBookForTrading(st, f)
 	}

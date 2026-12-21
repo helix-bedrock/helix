@@ -247,6 +247,7 @@ func (v *Vanilla) FindSpawn() (x, z int32) { return v.gen.SpawnPosition() }
 var (
 	_ world.StructureLocator = (*Vanilla)(nil)
 	_ world.BiomeLocator     = (*Vanilla)(nil)
+	_ world.ExplorerMapper   = (*Vanilla)(nil)
 )
 
 // Structures are the structures /locate finds in the overworld.
@@ -257,6 +258,18 @@ func (v *Vanilla) Structures() []string { return v.gen.LocateNames() }
 func (v *Vanilla) LocateStructure(name string, x, z int32, skip func(cx, cz int32) bool) (world.LocatedStructure, bool) {
 	l, ok := v.gen.Locate(name, x, z, skip)
 	return located(l), ok
+}
+
+// LocateTagged is world.ExplorerMapper's: worldgen's search for an explorer map's target.
+// Runs: any goroutine.
+func (v *Vanilla) LocateTagged(name, tag string, radius, x, z int32, skip func(cx, cz int32) bool) (world.LocatedStructure, bool) {
+	l, ok := v.gen.LocateTagged(name, tag, radius, x, z, skip)
+	return located(l), ok
+}
+
+// BiomeAt is world.ExplorerMapper's: the biome worldgen gives a block. Runs: any goroutine.
+func (v *Vanilla) BiomeAt(pos cube.Pos) uint32 {
+	return v.gen.BiomeAt(int32(pos[0]), int32(pos[1]), int32(pos[2])) //nolint:gosec // block coordinates fit
 }
 
 // LocateBiome is world.BiomeLocator's: worldgen's search, as BDS's /locate biome searches.

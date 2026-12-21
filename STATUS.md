@@ -98,6 +98,7 @@ The full notes for each part (API names, what is assumed, what differs from BDS)
 - 🧪 Hoppers, dispensers, droppers, crafters
 - 🧪 Chest and hopper minecart windows
 - ⬜ Barrels, loot tables in chests
+- 🧪 Explorer maps from loot chests and cartographers: search for the structure, marker and biome preview as BDS
 - ✅ Crafting in the inventory and on the crafting table, and from the recipe book
 - 🟡 Special recipes: shields with banners and repairs are built; fireworks, map copies, banner copies and the rest are not
 - 🧪 Repairing two items in the crafting grid
