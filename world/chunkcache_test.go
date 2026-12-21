@@ -83,6 +83,10 @@ func BenchmarkCachedBlock(b *testing.B) {
 	read("map", func(p cube.Pos) uint32 { v, _ := r.Block(p, 0); return v })
 	var cc ChunkCache
 	read("cache", func(p cube.Pos) uint32 { v, _ := r.CachedBlock(&cc, p, 0); return v })
+	// fresh is a new cache per read, as wire's checks start one per neighbour change, after
+	// the region's own read the chunk.
+	_, _ = r.Block(cube.Pos{5, 1, 5}, 0)
+	read("fresh", func(p cube.Pos) uint32 { var cc ChunkCache; v, _ := r.CachedBlock(&cc, p, 0); return v })
 }
 
 // TestChunkAtCache checks that Block, through the region's own cache, stops finding a chunk

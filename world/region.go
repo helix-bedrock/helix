@@ -249,6 +249,12 @@ func (r *Region) cachedChunk(cc *ChunkCache, x, z int) (*Chunk, bool) {
 	if cc.c != nil && cc.r == r && cc.drops == r.chunkDrops && cc.c.pos == pos {
 		return cc.c, true
 	}
+	// A new cache (wire, an observer, one per call) starts from the region's own, which the
+	// owner keeps warm, before the map. In parallel work the region's is not ours to read.
+	if rc := &r.blocks; cc != rc && !r.parallel.Load() && rc.c != nil && rc.r == r && rc.drops == r.chunkDrops && rc.c.pos == pos {
+		*cc = *rc
+		return cc.c, true
+	}
 	c, ok := r.chunks[pos]
 	if ok {
 		*cc = ChunkCache{r: r, drops: r.chunkDrops, c: c}
