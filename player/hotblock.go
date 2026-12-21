@@ -8,6 +8,7 @@ import (
 	"github.com/helix-bedrock/entity/path"
 	"github.com/helix-bedrock/helix/mob"
 	"github.com/helix-bedrock/helix/world"
+	"github.com/helix-bedrock/world/chunk"
 	"github.com/helix-bedrock/world/cube"
 
 	"github.com/helix-bedrock/helix-data/blockname"
@@ -65,15 +66,56 @@ func (s *Host) hurtingBlockNear(r *world.Region, lo, hi mgl32.Vec3) bool {
 	y0, y1 := hotFloor(y-1), hotFloor(y+1)
 	rg := r.Dimension().Range()
 	y0, y1 = max(y0, rg.Min()), min(y1, rg.Max())
+	x0, x1 := hotFloor(lo[0]-1), hotFloor(hi[0]+1)
+	z0, z1 := hotFloor(lo[2]-1), hotFloor(hi[2]+1)
 	var cc world.ChunkCache
-	for x := hotFloor(lo[0] - 1); x <= hotFloor(hi[0]+1); x++ {
-		for z := hotFloor(lo[2] - 1); z <= hotFloor(hi[2]+1); z++ {
-			for yy := y0; yy <= y1; yy++ {
-				b, ok := r.CachedBlock(&cc, cube.Pos{x, yy, z}, 0)
+	// The box, cut along chunk and sub chunk borders (x|15 is the last block of x's chunk):
+	// a part whose layer palette holds no hurting block has none in it, so its blocks are
+	// read one by one only when the palette has one. Almost every mob stands where none is.
+	for cx := x0; cx <= x1; cx = cx | 15 + 1 {
+		for cz := z0; cz <= z1; cz = cz | 15 + 1 {
+			for sy := y0; sy <= y1; sy = sy | 15 + 1 {
+				l, ok := r.CachedLayer(&cc, cube.Pos{cx, sy, cz}, 0)
 				if !ok {
-					break
+					break // the chunk is not loaded: none of its blocks count
 				}
-				if s.mobs.Blocks.Path(b).Props&path.PropHurts != 0 {
+				if l == nil {
+					// All air: the block every position there reads as.
+					if b, _ := r.CachedBlock(&cc, cube.Pos{cx, sy, cz}, 0); s.hurts(b) {
+						return true
+					}
+					continue
+				}
+				if s.paletteHurts(l) && s.partHurts(l, cx, min(x1, cx|15), sy, min(y1, sy|15), cz, min(z1, cz|15)) {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+
+// hurts reports whether block b has the hurt property the hot-block search looks for.
+func (s *Host) hurts(b uint32) bool { return s.mobs.Blocks.Path(b).Props&path.PropHurts != 0 }
+
+// paletteHurts reports whether layer l's palette holds a block with the hurt property.
+func (s *Host) paletteHurts(l *chunk.PalettedStorage) bool {
+	p := l.Palette()
+	for i := range p.Len() {
+		if s.hurts(p.Value(uint16(i))) { //nolint:gosec // palettes hold at most 4096 entries
+			return true
+		}
+	}
+	return false
+}
+
+// partHurts reports whether a block with the hurt property is in layer l in x0..x1, y0..y1,
+// z0..z1, all inside l's sub chunk.
+func (s *Host) partHurts(l *chunk.PalettedStorage, x0, x1, y0, y1, z0, z1 int) bool {
+	for x := x0; x <= x1; x++ {
+		for z := z0; z <= z1; z++ {
+			for y := y0; y <= y1; y++ {
+				if s.hurts(l.At(uint8(x&15), uint8(y&15), uint8(z&15))) { //nolint:gosec // masked
 					return true
 				}
 			}

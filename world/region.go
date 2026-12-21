@@ -268,6 +268,27 @@ func (r *Region) CachedBlock(cc *ChunkCache, pos cube.Pos, layer uint8) (uint32,
 	return c.col.Chunk.Block(uint8(pos[0]&15), int16(pos[1]), uint8(pos[2]&15), layer), true //nolint:gosec // masked and range-checked
 }
 
+// CachedLayer returns the storage of the given layer of the sub chunk holding pos, finding the
+// chunk through cc as CachedBlock does: nil with ok when the sub chunk has no such layer (all
+// air there), false when Block would find no chunk or pos is outside the dimension's height.
+// A reader can check the layer's palette once instead of reading each of its blocks: a block
+// not in the palette is nowhere in the layer. The storage must not be changed and is valid
+// only until the region's blocks next change. Runs: owner.
+func (r *Region) CachedLayer(cc *ChunkCache, pos cube.Pos, layer uint8) (*chunk.PalettedStorage, bool) {
+	if pos[1] < r.d.r[0] || pos[1] > r.d.r[1] {
+		return nil, false
+	}
+	c, ok := r.cachedChunk(cc, pos[0], pos[2])
+	if !ok {
+		return nil, false
+	}
+	sub := c.col.Chunk.SubChunk(int16(pos[1])) //nolint:gosec // range-checked
+	if sub.Empty() || len(sub.Layers()) <= int(layer) {
+		return nil, true
+	}
+	return sub.Layers()[layer], true
+}
+
 // ChunkLoaded reports whether Block finds the chunk at pos in this region: it is loaded here
 // and the region is ticking. Runs: owner.
 func (r *Region) ChunkLoaded(pos mcdb.ChunkPos) bool {
