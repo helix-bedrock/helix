@@ -1,6 +1,9 @@
 package mob
 
-import "testing"
+import (
+	"math"
+	"testing"
+)
 
 func TestMolangVanilla(t *testing.T) {
 	for _, src := range []string{
@@ -37,5 +40,24 @@ func TestMolangScoreboard(t *testing.T) {
 	m.rt.Scores = func(obj string, id int64) (int32, bool) { return 41, obj == "kills" && id == 7 }
 	if v := e.eval(m); v != 42 {
 		t.Errorf("with score: got %v, want 42", v)
+	}
+}
+
+// TestMolangMath checks expressions with a fixed result.
+func TestMolangMath(t *testing.T) {
+	for src, want := range map[string]float32{
+		"math.clamp(-3, -1, -2)": -1,
+		"math.clamp(0, -1, -2)":  -2,
+		"math.clamp(5, 1, 3)":    3,
+		"math.clamp(2, 1, 3)":    2,
+	} {
+		e, err := parseMolang(src)
+		if err != nil {
+			t.Errorf("%s: %v", src, err)
+			continue
+		}
+		if v := e.eval(nil); math.Abs(float64(v-want)) > 1e-5 {
+			t.Errorf("%s: got %v, want %v", src, v, want)
+		}
 	}
 }

@@ -411,6 +411,18 @@ func (e *molangExpr) binary(m *Mob) float32 {
 
 func (e *molangExpr) arg(m *Mob, i int) float32 { return e.args[i].eval(m) }
 
+// molangClamp is math.clamp. The high bound only lowers a value above it, so with the bounds the
+// wrong way round a value below both still becomes lo, as in BDS.
+func molangClamp(v, lo, hi float32) float32 {
+	switch {
+	case v > hi:
+		return hi
+	case v > lo:
+		return v
+	}
+	return lo
+}
+
 // random is Molang's math.random: a float from lo to hi.
 func molangRandom(m *Mob, lo, hi float32) float32 { return lo + m.NextFloat()*(hi-lo) }
 
@@ -441,7 +453,7 @@ func (e *molangExpr) callEval(m *Mob) float32 {
 		}
 		return sum
 	case callMathClamp:
-		return min(max(e.arg(m, 0), e.arg(m, 1)), e.arg(m, 2))
+		return molangClamp(e.arg(m, 0), e.arg(m, 1), e.arg(m, 2))
 	case callMathMin:
 		return min(e.arg(m, 0), e.arg(m, 1))
 	case callMathMax:
