@@ -121,6 +121,8 @@ type Mob struct {
 	// sentData is the actor data viewers were last sent, so FlagsChanged sends only the keys
 	// that changed, as BDS does.
 	sentData protocol.EntityMetadata
+	// mdScratch is FlagsChanged's reused map for the mob's whole actor data.
+	mdScratch protocol.EntityMetadata
 	// died is set once the death event went out.
 	died bool
 	gone bool
@@ -302,23 +304,28 @@ func mglVec(p behavior.Vec3) mgl32.Vec3 { return mgl32.Vec3{p.X, p.Y, p.Z} }
 // metadata is the mob's actor data: flags, size, air, its target's unique ID (0 for none,
 // as BDS writes it) and what its components wrote.
 func (m *Mob) metadata() protocol.EntityMetadata {
+	md := make(protocol.EntityMetadata, 16)
+	m.fillMetadata(md)
+	return md
+}
+
+// fillMetadata writes the mob's actor data (see metadata) into md, which should be empty.
+func (m *Mob) fillMetadata(md protocol.EntityMetadata) {
 	f := m.m.Flags()
 	w, h := m.m.SyncedSize()
 	air, maxAir := m.m.Air()
-	md := protocol.EntityMetadata{
-		protocol.EntityDataKeyFlags:    int64(f[0]), //nolint:gosec // a bit set sent as int64
-		protocol.EntityDataKeyFlagsTwo: int64(f[1]), //nolint:gosec // a bit set sent as int64
-		protocol.EntityDataKeyWidth:    w, protocol.EntityDataKeyHeight: h,
-		protocol.EntityDataKeyScale:     m.m.Scale(),
-		protocol.EntityDataKeyAirSupply: air, protocol.EntityDataKeyAirSupplyMax: maxAir,
-		protocol.EntityDataKeyTarget:            targetData(m.m.Target()),
-		protocol.EntityDataKeyVisibleMobEffects: m.visibleEffects(),
-		// The ambient sound timing every BDS actor sends (actorDefaults); the client plays
-		// the mob's ambient sound from it. minecraft:ambient_sound_interval overrides it below.
-		protocol.EntityDataKeyAmbientSoundInterval:      float32(8),
-		protocol.EntityDataKeyAmbientSoundIntervalRange: float32(16),
-		protocol.EntityDataKeyAmbientSoundEventName:     "ambient",
-	}
+	md[protocol.EntityDataKeyFlags] = int64(f[0])    //nolint:gosec // a bit set sent as int64
+	md[protocol.EntityDataKeyFlagsTwo] = int64(f[1]) //nolint:gosec // a bit set sent as int64
+	md[protocol.EntityDataKeyWidth], md[protocol.EntityDataKeyHeight] = w, h
+	md[protocol.EntityDataKeyScale] = m.m.Scale()
+	md[protocol.EntityDataKeyAirSupply], md[protocol.EntityDataKeyAirSupplyMax] = air, maxAir
+	md[protocol.EntityDataKeyTarget] = targetData(m.m.Target())
+	md[protocol.EntityDataKeyVisibleMobEffects] = m.visibleEffects()
+	// The ambient sound timing every BDS actor sends (actorDefaults); the client plays
+	// the mob's ambient sound from it. minecraft:ambient_sound_interval overrides it below.
+	md[protocol.EntityDataKeyAmbientSoundInterval] = float32(8)
+	md[protocol.EntityDataKeyAmbientSoundIntervalRange] = float32(16)
+	md[protocol.EntityDataKeyAmbientSoundEventName] = "ambient"
 	if v, ok := mob.FlierAmbientInterval(m.m.Type()); ok {
 		md[protocol.EntityDataKeyAmbientSoundInterval] = v
 	}
@@ -332,7 +339,6 @@ func (m *Mob) metadata() protocol.EntityMetadata {
 		md[protocol.EntityDataKeyPoseIndex] = m.stand.pose
 	}
 	m.witherData(md)
-	return md
 }
 
 // targetData is a target as actor data 6: its unique ID, or 0 for none as BDS writes it.
@@ -812,14 +818,23 @@ func (m *Mob) FlagsChanged(*mob.Mob) {
 	if m.entity == nil || m.entity.Region() == nil {
 		return
 	}
-	md := m.metadata()
+	if m.mdScratch == nil {
+		m.mdScratch = make(protocol.EntityMetadata, 16)
+	}
+	md := m.mdScratch
+	clear(md)
+	m.fillMetadata(md)
 	delete(md, protocol.EntityDataKeySpawningFrames)
 	if m.sentData == nil {
 		m.sentData = protocol.EntityMetadata{}
 	}
-	changed := protocol.EntityMetadata{}
+	// changed goes out in a packet, so it is made only when something changed.
+	var changed protocol.EntityMetadata
 	for k, v := range md {
 		if old, ok := m.sentData[k]; !ok || !sameData(old, v) {
+			if changed == nil {
+				changed = protocol.EntityMetadata{}
+			}
 			changed[k] = v
 			m.sentData[k] = v
 		}
