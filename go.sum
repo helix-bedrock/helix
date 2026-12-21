@@ -34,6 +34,8 @@ github.com/helix-bedrock/world v0.0.0-20261221034239-67ebda1e67ae h1:4xgJV2HKG+W
 github.com/helix-bedrock/world v0.0.0-20261221034239-67ebda1e67ae/go.mod h1:wMzrj6t7pyu3FxD36EZ3uNZETOS6Xs3vVuTbMSsdZns=
 github.com/helix-bedrock/worldgen v0.0.0-20261221032338-6ba97f0a3245 h1:U2/oOWzJgi0KsH8I4jHIFx34w3QztRPbQe0UR/ojmxk=
 github.com/helix-bedrock/worldgen v0.0.0-20261221032338-6ba97f0a3245/go.mod h1:4SoAOux131E9jc0dfQVNnq4s4G+fRdjDlCkV4taOMtQ=
+github.com/helix-bedrock/worldgen v0.0.0-20261221035204-e7a9619eba97 h1:GgQhWTZRLlgMb6WgIytUmw6OVLEAnOY+koki8kA1RhM=
+github.com/helix-bedrock/worldgen v0.0.0-20261221035204-e7a9619eba97/go.mod h1:4SoAOux131E9jc0dfQVNnq4s4G+fRdjDlCkV4taOMtQ=
 github.com/klauspost/compress v1.20.3 h1:zWNoFqq/lSuYQRim3dUXlXeA0IqwuZGicdG5ZTfY5j4=
 github.com/klauspost/compress v1.20.3/go.mod h1:LUdAzn7YLVvxLpc7y3V1m40wESHTgc1422pwwBSKYuI=
 github.com/nxadm/tail v1.4.8 h1:nPr65rt6Y5JFSKQO7qToXr7pePgD6Gwiw05lkbyAQTE=
