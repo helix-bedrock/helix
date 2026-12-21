@@ -158,23 +158,57 @@ func (r *Region) drawPlan(i int) {
 	baseX, baseZ := int(p.c.pos[0])<<4, int(p.c.pos[1])<<4
 	lcg := p.start
 	out := r.planned[p.from : p.from+p.n]
+	may := r.randomLayers(p.c)
 	for k := range out {
 		lcg = lcgMultiplier*lcg + lcgIncrement
 		x, z := uint8(lcg>>2)&15, uint8(lcg>>10)&15
 		y := uint16(lcg>>18) % height
 		out[k] = plannedTick{pos: cube.Pos{baseX + int(x), r.d.r[0] + int(y), baseZ + int(z)}}
 		sub := subs[y>>4]
-		if sub == nil {
+		if sub == nil || may[y>>4] == 0 {
 			continue
 		}
 		layers := sub.Layers()
-		if len(layers) > 0 && ticker.RandomTicks(layers[0].At(x, uint8(y&15), z), 0) {
+		if len(layers) > 0 && may[y>>4]&plannedLayer0 != 0 && ticker.RandomTicks(layers[0].At(x, uint8(y&15), z), 0) {
 			out[k].ticks |= plannedLayer0
 		}
-		if len(layers) > 1 && ticker.RandomTicks(layers[1].At(x, uint8(y&15), z), 1) {
+		if len(layers) > 1 && may[y>>4]&plannedLayer1 != 0 && ticker.RandomTicks(layers[1].At(x, uint8(y&15), z), 1) {
 			out[k].ticks |= plannedLayer1
 		}
 	}
+}
+
+// randomLayers returns, per sub chunk of c, which layers' palettes hold a block taking
+// random ticks (Chunk.randomLayers), working it out again when c's blocks changed. A
+// palette can keep a block no longer in its layer, which only means that layer is read.
+// Runs: the planner's job for c.
+func (r *Region) randomLayers(c *Chunk) []uint8 {
+	if c.randomVersion == c.version+1 {
+		return c.randomLayers
+	}
+	ticker := r.d.conf.Ticker
+	subs := c.col.Chunk.Sub()
+	c.randomLayers = resize(c.randomLayers, len(subs))
+	for i, sub := range subs {
+		var m uint8
+		if sub != nil {
+			for l, layer := range sub.Layers() {
+				if l > 1 {
+					break
+				}
+				p := layer.Palette()
+				for j := range p.Len() {
+					if ticker.RandomTicks(p.Value(uint16(j)), uint8(l)) { //nolint:gosec // palettes hold at most 4096 entries; l is 0 or 1
+						m |= plannedLayer0 << l
+						break
+					}
+				}
+			}
+		}
+		c.randomLayers[i] = m
+	}
+	c.randomVersion = c.version + 1
+	return c.randomLayers
 }
 
 // runPlannedTicks runs c's planned random ticks and reports whether it could: false when the

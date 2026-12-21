@@ -243,6 +243,12 @@ type Chunk struct {
 	// which moves version, so a stale top is never read. Written by the owner only.
 	top        int
 	topVersion uint64
+	// randomLayers holds, per sub chunk, plannedLayer0 and plannedLayer1 when that layer's
+	// palette has a block taking random ticks, as it was at version randomVersion-1;
+	// randomVersion 0 means not known. A layer without one never needs reading when random
+	// ticks are drawn. Written by the region's planner, one job per chunk.
+	randomLayers  []uint8
+	randomVersion uint64
 	// ticks and randomTicks are the chunk's tick queues; ticksDirty means
 	// they changed since the chunk was last saved, saved with its next
 	// save or when it unloads.
