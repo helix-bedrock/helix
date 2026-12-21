@@ -137,7 +137,7 @@ it is not yet compared with BDS side by side, so timing, big circuits and edge c
 - 🧪 Command system (`command` package): commands as Go structs or built in code, no namespace prefix
 - 🧪 Suggestions as the client shows BDS's: enums, live (soft) enums, per-player lists, items and blocks
 - 🧪 BDS's prebuilt lists (game modes, effects, enchantments, entity types, biomes, game rules...)
-- 🧪 Selectors (@a @p @r @s @e @initiator) over every player in every region; `scores={obj=range,...}`
+- 🧪 Selectors (@a @p @r @s @e @initiator) over every player in every region; `scores={obj=range,...}`; `family`, `dx/dy/dz` (against the target's box) and `rx/rxm/ry/rym` filter as BDS 1.26.70 does, `r`, `rm` and `dx/dy/dz` only find targets in the command's dimension; `hasitem`, `haspermission` and `has_property` match nobody yet
 - 🧪 Scoreboards (BDS 1.26.70): `/scoreboard` with every subcommand and BDS's messages, sidebar/list/belowname slots sent to clients, players kept by unique ID while offline, fake players, saved in the world's `scoreboard` key in BDS's layout; `/execute if|unless score`; `/tellraw` and `/titleraw` with score and selector parts; plugin API `Server.Scoreboard()` (see full notes)
 - 🧪 BDS's error messages, permission levels, aliases, middleware
 - 🧪 Operators: BDS's permissions.json (by XUID, or by a name bound to the first Xbox Live account that joins with it; nothing granted with online mode off), `/op`, `/deop`, `/permission reload|list`, the server console as owner, `Server.Operators()`, `OnPermission`

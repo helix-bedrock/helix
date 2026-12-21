@@ -3,7 +3,6 @@ package player
 import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/command"
-	"github.com/helix-bedrock/helix/game/scoreboard"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
@@ -122,13 +121,13 @@ func (c *ContextSource) Targets(sel command.Selector) []command.Target {
 			return nil
 		}
 		e, ok := c.executor.(EntityTarget)
-		if !ok || !matchesEntity(e, e.e.Position().Sub(selectorOrigin(c.pos, sel)).Len(), sel) ||
-			!h.matchesScores(scoreboard.EntityKey(e.e.UniqueID()), sel) {
+		filter := newSelectorFilter(sel, c.dim, c.pos)
+		if !ok || !h.matchesEntity(e, &filter) {
 			return nil
 		}
 		return []command.Target{e}
 	}
-	return h.selectFrom(self, c.region(), c.pos, sel)
+	return h.selectFrom(self, c.region(), c.dim, c.pos, sel)
 }
 
 // region is the region whose entities @e sees from the context: the one the command runs

@@ -118,7 +118,7 @@ func (c *ConsoleSource) Rotation() (yaw, pitch float32) { return 0, 0 }
 
 // Targets resolves a selector over every player online.
 func (c *ConsoleSource) Targets(sel command.Selector) []command.Target {
-	return c.h.selectPlayers(nil, mgl32.Vec3{}, sel)
+	return c.h.selectPlayers(nil, c.h.overworld, mgl32.Vec3{}, sel)
 }
 
 // SourceHost is the Host behind a command's source: a player's, the console's, a command

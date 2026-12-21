@@ -740,7 +740,7 @@ func (c *CommandBlockSource) Rotation() (yaw, pitch float32) { return 0, 0 }
 
 // Targets resolves a selector over every player online, nearest measured from the block.
 func (c *CommandBlockSource) Targets(sel command.Selector) []command.Target {
-	return c.h.selectPlayers(nil, c.Position(), sel)
+	return c.h.selectPlayers(nil, c.d, c.Position(), sel)
 }
 
 // Dimension is the dimension the block is in.

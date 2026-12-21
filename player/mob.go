@@ -58,7 +58,9 @@ func (s *Host) setUpMobs() {
 	s.mobs = mob.NewRuntime(blocks, s, s.log)
 	s.mobs.ItemRules = itemRules{s}
 	s.mobs.Scores = s.entityScore
+	s.actorShapes = map[string]actorShape{}
 	for _, t := range s.reg.EntityTypes.All() {
+		s.actorShapes[t.Name] = readActorShape(t.Definition)
 		if t.Name == registry.Player {
 			s.playerEvents = definitionEvents(t.Definition)
 			continue

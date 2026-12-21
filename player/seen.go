@@ -23,6 +23,9 @@ type PlayerState struct {
 	// Region is the region the player was in; compare it with your own to know whether
 	// the player's live fields are yours to read.
 	Region *world.Region
+	// width and height are the player's box in its pose, which a selector's dx, dy and dz
+	// are held against.
+	width, height float32
 }
 
 // seenState is a PlayerState kept for other regions: a sequence lock over atomic words,
@@ -30,6 +33,7 @@ type PlayerState struct {
 type seenState struct {
 	seq                       atomic.Uint32
 	x, y, z, yaw, pitch, head atomic.Uint32
+	width, height             atomic.Uint32
 	gameMode, level           atomic.Int32
 	region                    atomic.Pointer[world.Region]
 }
@@ -46,6 +50,8 @@ func (st *seenState) store(s PlayerState) {
 	st.gameMode.Store(s.GameMode)
 	st.level.Store(s.Level)
 	st.region.Store(s.Region)
+	st.width.Store(math.Float32bits(s.width))
+	st.height.Store(math.Float32bits(s.height))
 	st.seq.Add(1)
 }
 
@@ -60,6 +66,7 @@ func (st *seenState) load() PlayerState {
 			Position: mgl32.Vec3{math.Float32frombits(st.x.Load()), math.Float32frombits(st.y.Load()), math.Float32frombits(st.z.Load())},
 			Rotation: world.Rotation{Yaw: math.Float32frombits(st.yaw.Load()), Pitch: math.Float32frombits(st.pitch.Load()), HeadYaw: math.Float32frombits(st.head.Load())},
 			GameMode: st.gameMode.Load(), Level: st.level.Load(), Region: st.region.Load(),
+			width: math.Float32frombits(st.width.Load()), height: math.Float32frombits(st.height.Load()),
 		}
 		if st.seq.Load() == before {
 			return s
@@ -77,9 +84,11 @@ func (p *Player) publishState() {
 	if p.entity == nil {
 		return
 	}
+	width, height := p.bodySize()
 	p.seen.store(PlayerState{
 		Position: p.entity.Position().Sub(mgl32.Vec3{0, eyeHeight, 0}), Rotation: p.entity.Rotation(),
 		GameMode: p.gameMode, Level: p.Level(), Region: p.entity.Region(),
+		width: width, height: height,
 	})
 }
 

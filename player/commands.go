@@ -80,7 +80,7 @@ func (s *CommandSource) Rotation() (yaw, pitch float32) {
 
 // Targets resolves a selector over every player online, in any region.
 func (s *CommandSource) Targets(sel command.Selector) []command.Target {
-	return s.p.s.selectPlayers(s.p, s.Position(), sel)
+	return s.p.s.selectPlayers(s.p, SourceDimension(s), s.Position(), sel)
 }
 
 // commandGameModes are the game mode names and letters a selector's m takes.
@@ -94,19 +94,20 @@ var commandGameModes = map[string]int32{
 
 // selectPlayers resolves a selector to players: a name, @s and @initiator (the runner),
 // @a (everyone), @e (everyone and the entities of the runner's region), @p (nearest) and @r (random),
-// with the arguments name, r, rm, x, y, z, m, l, lm, type, tag and c. Players are read
-// through State, so every region's are seen. self may be nil (the console).
-func (h *Host) selectPlayers(self *Player, from mgl32.Vec3, sel command.Selector) []command.Target {
+// that pass every argument; c counts last, once they are sorted. Players are read through
+// State, so every region's are seen. self may be nil (the console). dim is the dimension
+// the command runs in and from where.
+func (h *Host) selectPlayers(self *Player, dim *world.Dimension, from mgl32.Vec3, sel command.Selector) []command.Target {
 	var r *world.Region
 	if self != nil {
 		r = self.entity.Region()
 	}
-	return h.selectFrom(self, r, from, sel)
+	return h.selectFrom(self, r, dim, from, sel)
 }
 
 // selectFrom resolves a selector as selectPlayers does, with @e seeing the entities of
-// region r (none when nil).
-func (h *Host) selectFrom(self *Player, r *world.Region, from mgl32.Vec3, sel command.Selector) []command.Target {
+// region r (none when nil). An argument that is not read here matches nobody.
+func (h *Host) selectFrom(self *Player, r *world.Region, dim *world.Dimension, from mgl32.Vec3, sel command.Selector) []command.Target {
 	if sel.Kind == "" {
 		for _, o := range h.Online() {
 			if strings.EqualFold(o.name, sel.Name) {
@@ -115,17 +116,17 @@ func (h *Host) selectFrom(self *Player, r *world.Region, from mgl32.Vec3, sel co
 		}
 		return nil
 	}
-	at := selectorOrigin(from, sel)
+	filter := newSelectorFilter(sel, dim, from)
 	list := h.selectorCandidates(self, sel)
 	list = slices.DeleteFunc(list, func(f selected) bool {
-		return !matchesSelector(f.p, at, sel) || !h.matchesScores(scoreboard.PlayerKey(f.p.uniqueID), sel)
+		return !filter.matchesPlayer(f.p) || !h.matchesScores(scoreboard.PlayerKey(f.p.uniqueID), sel)
 	})
 	for i := range list {
-		list[i].dist = list[i].p.State().Position.Sub(at).Len()
+		list[i].dist = list[i].p.State().Position.Sub(filter.at).Len()
 		list[i].t = list[i].p
 	}
 	if sel.Kind == "e" && r != nil {
-		list = h.appendSelectedEntities(list, r, at, sel)
+		list = h.appendSelectedEntities(list, r, &filter)
 	}
 	list = orderSelected(list, sel)
 	out := make([]command.Target, len(list))
@@ -144,16 +145,15 @@ type selected struct {
 }
 
 // appendSelectedEntities adds the entities other than players of region r that pass the
-// selector's name, type, tag, r and rm. Entities in other regions are not seen. Runs: r.
-func (h *Host) appendSelectedEntities(list []selected, r *world.Region, at mgl32.Vec3, sel command.Selector) []selected {
+// selector's arguments. Entities in other regions are not seen. Runs: r.
+func (h *Host) appendSelectedEntities(list []selected, r *world.Region, f *selectorFilter) []selected {
 	for _, e := range r.AppendEntities(nil) {
 		if _, isPlayer := e.Owner().(*Player); isPlayer {
 			continue
 		}
 		t := EntityTarget{e: e}
-		dist := e.Position().Sub(at).Len()
-		if matchesEntity(t, dist, sel) && h.matchesScores(scoreboard.EntityKey(e.UniqueID()), sel) {
-			list = append(list, selected{t: t, dist: dist})
+		if h.matchesEntity(t, f) {
+			list = append(list, selected{t: t, dist: e.Position().Sub(f.at).Len()})
 		}
 	}
 	return list
@@ -175,10 +175,19 @@ func (h *Host) matchesScores(k scoreboard.Key, sel command.Selector) bool {
 	return true
 }
 
-// matchesEntity checks an entity against a selector's name, type, tag, r and rm; any player-only
-// filter (m, l, lm) leaves it out.
-func matchesEntity(t EntityTarget, dist float32, sel command.Selector) bool {
-	for _, a := range sel.Args {
+// matchesEntity checks an entity against a selector's arguments; any player-only one (m, l,
+// lm) leaves it out. Runs: the entity's region.
+func (h *Host) matchesEntity(t EntityTarget, f *selectorFilter) bool {
+	if r := t.e.Region(); r == nil || f.elsewhere(r.Dimension()) || f.turned && !f.facing(t.e.Rotation()) {
+		return false
+	}
+	if f.boxed {
+		if lo, hi := t.body(h); !f.inside(lo, hi) {
+			return false
+		}
+	}
+	dist := t.e.Position().Sub(f.at).Len()
+	for _, a := range f.sel.Args {
 		var ok bool
 		switch a.Key {
 		case "name":
@@ -191,6 +200,8 @@ func matchesEntity(t EntityTarget, dist float32, sel command.Selector) bool {
 			ok = t.entityType() == want
 		case "tag":
 			ok = matchesTag(t.e, a.Value)
+		case "family":
+			ok = inFamily(t.families(h), a.Value)
 		case "m", "l", "lm":
 			return false
 		case "r", "rm":
@@ -202,14 +213,17 @@ func matchesEntity(t EntityTarget, dist float32, sel command.Selector) bool {
 			if a.Key == "rm" {
 				ok = dist >= float32(v)
 			}
-		default:
+		case "c", "x", "y", "z", "dx", "dy", "dz", "rx", "rxm", "ry", "rym", "scores":
+			// Read before (newSelectorFilter), after (orderSelected) or by matchesScores.
 			continue
+		default:
+			return false
 		}
 		if ok == a.Negated {
 			return false
 		}
 	}
-	return true
+	return h.matchesScores(scoreboard.EntityKey(t.e.UniqueID()), f.sel)
 }
 
 // matchesTag checks an entity against a selector's tag argument: an empty one asks for an
@@ -295,11 +309,19 @@ func orderSelected(list []selected, sel command.Selector) []selected {
 	return list
 }
 
-// matchesSelector checks a player against a selector's filters.
-func matchesSelector(p *Player, at mgl32.Vec3, sel command.Selector) bool {
+// matchesPlayer checks a player against a selector's arguments. Runs: anywhere.
+func (f *selectorFilter) matchesPlayer(p *Player) bool {
 	st := p.State()
-	dist := st.Position.Sub(at).Len()
-	for _, a := range sel.Args {
+	if st.Region != nil && f.elsewhere(st.Region.Dimension()) || f.turned && !f.facing(st.Rotation) {
+		return false
+	}
+	if f.boxed {
+		if lo, hi := st.playerBody(); !f.inside(lo, hi) {
+			return false
+		}
+	}
+	dist := st.Position.Sub(f.at).Len()
+	for _, a := range f.sel.Args {
 		var ok bool
 		switch a.Key {
 		case "name":
@@ -308,6 +330,8 @@ func matchesSelector(p *Player, at mgl32.Vec3, sel command.Selector) bool {
 			ok = a.Value == "player" || a.Value == "minecraft:player"
 		case "tag":
 			ok = matchesTag(p.entity, a.Value)
+		case "family":
+			ok = inFamily(p.s.actorShapes[registry.Player].families, a.Value)
 		case "m":
 			mode, known := commandGameModes[strings.ToLower(a.Value)]
 			ok = known && mode == st.GameMode
@@ -326,8 +350,11 @@ func matchesSelector(p *Player, at mgl32.Vec3, sel command.Selector) bool {
 			case "lm":
 				ok = float64(st.Level) >= v
 			}
-		default:
+		case "c", "x", "y", "z", "dx", "dy", "dz", "rx", "rxm", "ry", "rym", "scores":
+			// Read before (newSelectorFilter), after (orderSelected) or by matchesScores.
 			continue
+		default:
+			return false
 		}
 		if ok == a.Negated {
 			return false
