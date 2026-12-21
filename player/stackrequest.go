@@ -297,7 +297,8 @@ func (p *Player) inventoryOf(r slotRef) (*Inventory, int) {
 		return p.window.inv, k
 	case containerLevelEntity, protocol.ContainerCrafterLevelEntity, protocol.ContainerShulkerBox,
 		protocol.ContainerFurnaceIngredient, protocol.ContainerBlastFurnaceIngredient, protocol.ContainerSmokerIngredient,
-		protocol.ContainerFurnaceFuel, protocol.ContainerFurnaceResult:
+		protocol.ContainerFurnaceFuel, protocol.ContainerFurnaceResult, protocol.ContainerBarrel,
+		protocol.ContainerBrewingStandInput, protocol.ContainerBrewingStandResult, protocol.ContainerBrewingStandFuel:
 		if p.window.inv != nil {
 			return p.window.inv, int(r.slot)
 		}
