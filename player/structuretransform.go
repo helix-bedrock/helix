@@ -120,6 +120,39 @@ func (t structureTurn) motion(v mgl32.Vec3) mgl32.Vec3 {
 	return v
 }
 
+// turned is a structure block's own rotation after the turn.
+func (t structureTurn) turned(rotation uint8) uint8 { return (rotation + t.rotation) % 4 }
+
+// mirrored is a structure block's own mirror after the turn: the two mirrors of an axis
+// cancel out.
+func (t structureTurn) mirrored(mirror uint8) uint8 {
+	return mirror ^ t.mirror // the two axes are a bit each
+}
+
+// corner is a box corner after the turn, x, y, z from the corner of the block it is
+// measured from. The block itself keeps its place.
+func (t structureTurn) corner(x, y, z int32) (int32, int32, int32) {
+	return t.cell([3]int32{2, 1, 2}, x, y, z)
+}
+
+// structureBlock turns a structure block placed by a structure: its own rotation and
+// mirror, and the box it saves or loads. Like BDS, only a saving block swaps its size; a
+// loading one swaps it by its rotation.
+func (t structureTurn) structureBlock(sb *StructureBlock) {
+	size := sb.Size
+	if sb.Mode == StructureModeLoad {
+		size = structureTurn{rotation: sb.Rotation}.placedSize(size)
+	}
+	o := sb.Offset
+	x0, y0, z0 := t.corner(o[0], o[1], o[2])
+	x1, y1, z1 := t.corner(o[0]+size[0], o[1]+size[1], o[2]+size[2])
+	sb.Offset = [3]int32{min(x0, x1), min(y0, y1), min(z0, z1)}
+	if sb.Mode == StructureModeSave {
+		sb.Size[0], sb.Size[2] = max(x0, x1)-sb.Offset[0], max(z0, z1)-sb.Offset[2]
+	}
+	sb.Rotation, sb.Mirror = t.turned(sb.Rotation), t.mirrored(sb.Mirror)
+}
+
 // wrapYaw holds a yaw to -180 up to (not including) 180 degrees.
 func wrapYaw(yaw float32) float32 {
 	y := math.Mod(float64(yaw)+180, 360)

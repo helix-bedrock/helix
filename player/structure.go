@@ -477,8 +477,12 @@ func (pl *structurePlacement) placeCell(r *world.Region, i int32, pos cube.Pos) 
 		saved[nbtkey.X], saved[nbtkey.Y], saved[nbtkey.Z] = int32(pos[0]), int32(pos[1]), int32(pos[2]) //nolint:gosec // block coordinates fit int32
 		pl.turnPair(saved)
 		if be, ok := s.blockEntityMaker(r).Load(pos, saved); ok {
+			sb, isStructure := be.(*StructureBlock)
+			if isStructure {
+				pl.turn.structureBlock(sb)
+			}
 			r.SetBlockEntity(pos, be)
-			if sb, ok := be.(*StructureBlock); ok {
+			if isStructure {
 				s.setStructureType(r, pos, sb.Mode)
 			}
 			r.SendBlockEntity(pos)

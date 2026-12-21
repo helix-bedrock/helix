@@ -228,3 +228,19 @@ func TestStructureTurnPair(t *testing.T) {
 		t.Errorf("partner at %v, %v, want 10, 9", x, z)
 	}
 }
+
+// TestStructureTurnStructureBlock checks a structure block placed by another structure: its
+// box turns around it.
+func TestStructureTurnStructureBlock(t *testing.T) {
+	sb := &StructureBlock{Mode: StructureModeSave, Offset: [3]int32{1, 0, 2}, Size: [3]int32{4, 5, 6}, Mirror: protocol.StructureMirrorXAxis}
+	structureTurn{rotation: 1}.structureBlock(sb)
+	// The box took x 1 to 5 and z 2 to 8; a quarter turn puts it at x -7 to -1, z 1 to 5.
+	if sb.Offset != [3]int32{-7, 0, 1} || sb.Size != [3]int32{6, 5, 4} || sb.Rotation != 1 || sb.Mirror != protocol.StructureMirrorXAxis {
+		t.Errorf("saving block: offset %v size %v rotation %d mirror %d", sb.Offset, sb.Size, sb.Rotation, sb.Mirror)
+	}
+	sb = &StructureBlock{Mode: StructureModeLoad, Offset: [3]int32{1, 0, 0}, Size: [3]int32{4, 5, 6}, Rotation: 3, Mirror: protocol.StructureMirrorZAxis}
+	structureTurn{rotation: 2, mirror: protocol.StructureMirrorZAxis}.structureBlock(sb)
+	if sb.Offset != [3]int32{1, 0, -3} || sb.Size != [3]int32{4, 5, 6} || sb.Rotation != 1 || sb.Mirror != protocol.StructureMirrorNone {
+		t.Errorf("loading block: offset %v size %v rotation %d mirror %d", sb.Offset, sb.Size, sb.Rotation, sb.Mirror)
+	}
+}
