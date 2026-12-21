@@ -10,6 +10,7 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/definition"
+	"github.com/helix-bedrock/entity/physics"
 	"github.com/helix-bedrock/helix/game/daytime"
 	"github.com/helix-bedrock/helix/game/scoreboard"
 	"github.com/helix-bedrock/helix/game/village"
@@ -1047,6 +1048,21 @@ func (s *Host) Mob(r *world.Region, id behavior.ID) *mob.Mob {
 // Boxes are the block's collision boxes at pos.
 func (s *Host) Boxes(r *world.Region, pos cube.Pos, b uint32) []registry.Box {
 	return s.boxesAt(r, pos, b)
+}
+
+// BoxesFor are the collision boxes the block has for the mob m: a mob stands on scaffolding,
+// on powder snow when it walks on it or lands on it from high up, and against an end gateway.
+func (s *Host) BoxesFor(r *world.Region, pos cube.Pos, b uint32, m *mob.Mob) []registry.Box {
+	if props := s.reg.Blocks.Properties(b); !props.CollisionComputed {
+		return props.CollisionAt(pos[0], pos[2])
+	}
+	box := m.Box()
+	return s.boxesAsked(r, pos, b, &shapeAsker{
+		lo: mgl32.Vec3{box.Min.X, box.Min.Y, box.Min.Z}, hi: mgl32.Vec3{box.Max.X, box.Max.Y, box.Max.Z},
+		fallDistance: m.FallDistance(), descending: m.Flag(physics.FlagDescendThroughBlk),
+		standsOnPowderSnow: m.WalksOnPowderSnow(),
+		riding:             m.Vehicle() != behavior.NoID, carrying: len(m.Riders()) > 0,
+	})
 }
 
 // Actor finds an entity by unique ID in r. It scans the region: a per-region index is

@@ -26,6 +26,10 @@ func (m *Mob) Pos() behavior.Vec3 { return m.body.Pos }
 // Box is the entity's collision box.
 func (m *Mob) Box() behavior.Box { return m.body.Box }
 
+// FallDistance is how many blocks the mob has fallen since it last stood, was in water or was
+// held.
+func (m *Mob) FallDistance() float32 { return m.body.FallDistance }
+
 // Alive reports that the entity is not removed and has health left.
 func (m *Mob) Alive() bool { return !m.Dead() }
 

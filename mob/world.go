@@ -25,6 +25,9 @@ type Env interface {
 	// Boxes are the collision boxes of block b at pos, inside the block (doors and the other
 	// computed shapes included).
 	Boxes(r *world.Region, pos cube.Pos, b uint32) []registry.Box
+	// BoxesFor are the collision boxes block b at pos has for the mob m, where it is now:
+	// Boxes, but scaffolding, powder snow and end gateways hold only some entities.
+	BoxesFor(r *world.Region, pos cube.Pos, b uint32, m *Mob) []registry.Box
 	// Actor is the entity with the unique ID, or nil when it is gone.
 	Actor(r *world.Region, id behavior.ID) behavior.Actor
 	// Entities appends the entities whose boxes touch b, self left out.
@@ -132,10 +135,22 @@ func (v *view) liquid(p path.Pos) uint32 {
 	return b
 }
 
-// boxesAt appends the world-space collision boxes of the block at p.
+// boxesAt appends the world-space collision boxes the block at p has for a ray.
 func (v *view) boxesAt(dst []path.Box, p path.Pos) []path.Box {
-	b := v.block(p, 0)
-	for _, bx := range v.env.Boxes(v.r, cube.Pos{int(p.X), int(p.Y), int(p.Z)}, b) {
+	return placeBoxes(dst, v.env.Boxes(v.r, cube.Pos{int(p.X), int(p.Y), int(p.Z)}, v.block(p, 0)), p)
+}
+
+// boxesForMob appends the world-space collision boxes the block at p has for the view's mob.
+func (v *view) boxesForMob(dst []path.Box, p path.Pos) []path.Box {
+	if v.m == nil {
+		return v.boxesAt(dst, p)
+	}
+	return placeBoxes(dst, v.env.BoxesFor(v.r, cube.Pos{int(p.X), int(p.Y), int(p.Z)}, v.block(p, 0), v.m), p)
+}
+
+// placeBoxes appends boxes, which are inside the block at p, in world coordinates.
+func placeBoxes(dst []path.Box, boxes []registry.Box, p path.Pos) []path.Box {
+	for _, bx := range boxes {
 		dst = append(dst, path.Box{
 			Min: path.Vec3{X: float32(p.X) + bx[0], Y: float32(p.Y) + bx[1], Z: float32(p.Z) + bx[2]},
 			Max: path.Vec3{X: float32(p.X) + bx[3], Y: float32(p.Y) + bx[4], Z: float32(p.Z) + bx[5]},
@@ -295,7 +310,7 @@ func (w physWorld) MaterialAt(p path.Pos) path.Material {
 func (w physWorld) CollisionBoxes(dst []path.Box, b path.Box) []path.Box {
 	cells(path.Box{Min: path.Vec3{X: b.Min.X, Y: b.Min.Y - 1, Z: b.Min.Z}, Max: b.Max}, func(p path.Pos) bool {
 		n := len(dst)
-		dst = w.boxesAt(dst, p)
+		dst = w.boxesForMob(dst, p)
 		// Keep only those that touch b.
 		keep := dst[:n]
 		for _, bx := range dst[n:] {

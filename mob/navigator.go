@@ -46,6 +46,10 @@ func (p pathfinder) settings() *path.Settings {
 	}
 }
 
+// WalksOnPowderSnow reports that powder snow holds the mob: it has
+// minecraft:can_stand_on_powder_snow or wears leather boots.
+func (m *Mob) WalksOnPowderSnow() bool { return m.climbsPowderSnow() }
+
 // climbsPowderSnow is BDS's powder snow climb check: either powder snow component, the
 // equipment one being what leather boots give.
 func (m *Mob) climbsPowderSnow() bool {
