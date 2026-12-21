@@ -955,7 +955,7 @@ func (m *Minecart) tickFuse(r *world.Region, e *world.Entity) {
 	}
 	if m.fuse > 0 {
 		m.fuse--
-		e.Send(actorData(e.RuntimeID(), protocol.EntityMetadata{protocol.EntityDataKeyFuseTime: m.fuse}))
+		e.Send(actorData(e.RuntimeID(), fuseData(m.fuse)))
 		return
 	}
 	m.gone = true

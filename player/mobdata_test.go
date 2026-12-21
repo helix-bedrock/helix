@@ -62,3 +62,15 @@ func BenchmarkMobSave(b *testing.B) {
 		}
 	})
 }
+
+// TestFuseDataShared checks a TNT fuse update needs no new map and carries the fuse.
+func TestFuseDataShared(t *testing.T) {
+	for _, fuse := range []int32{0, 1, 79, 80, 255, 256, -1} {
+		if v, _ := fuseData(fuse)[protocol.EntityDataKeyFuseTime].(int32); v != fuse || len(fuseData(fuse)) != 1 {
+			t.Errorf("fuse %d: data %v", fuse, fuseData(fuse))
+		}
+	}
+	if n := testing.AllocsPerRun(100, func() { _ = fuseData(79) }); n != 0 {
+		t.Errorf("fuse data allocs %v, want 0", n)
+	}
+}

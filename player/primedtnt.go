@@ -151,7 +151,7 @@ func (t *PrimedTNT) tick(e *world.Entity) {
 	}
 	if t.fuse > 0 {
 		t.fuse--
-		e.Send(actorData(e.RuntimeID(), protocol.EntityMetadata{protocol.EntityDataKeyFuseTime: t.fuse}))
+		e.Send(actorData(e.RuntimeID(), fuseData(t.fuse)))
 		return
 	}
 	t.gone = true
@@ -386,4 +386,22 @@ func (s *Host) brokenTNT(r *world.Region, pos cube.Pos, block uint32, p *Player)
 	if v, _ := blocks.States(block)[statename.ExplodeBit].(uint8); v != 0 && s.mayPrime(r, pos, p, nil) {
 		s.lightTNT(r, pos, block, p)
 	}
+}
+
+// fuseMaps holds the fuse actor data for each fuse a lit TNT counts down through, made once:
+// every lit TNT sends its fuse each tick. The maps are shared by every packet that carries
+// one, so nothing may write to them, as to any packet's data once sent.
+var fuseMaps = func() (m [256]protocol.EntityMetadata) {
+	for i := range m {
+		m[i] = protocol.EntityMetadata{protocol.EntityDataKeyFuseTime: int32(i)}
+	}
+	return m
+}()
+
+// fuseData is the actor data of a fuse: a shared map for the usual fuses, a new one past them.
+func fuseData(fuse int32) protocol.EntityMetadata {
+	if fuse >= 0 && int(fuse) < len(fuseMaps) {
+		return fuseMaps[fuse]
+	}
+	return protocol.EntityMetadata{protocol.EntityDataKeyFuseTime: fuse}
 }
