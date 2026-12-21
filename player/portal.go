@@ -309,7 +309,8 @@ func (p *Player) changeDimension(mv *dimMove) {
 // then the chunks of the new dimension around it; the dimension change
 // done action follows once the player is placed there (see
 // finishArrival). BDS sends PlayStatus PlayerSpawn only on the first spawn,
-// never on a dimension change. It runs on the old region when it took
+// never on a dimension change. Right after ChangeDimension it removes from the client the
+// entities it was shown in the old dimension, as BDS does. It runs on the old region when it took
 // the entity out.
 func (p *Player) arrive(mv *dimMove) {
 	z := &p.zone
@@ -323,6 +324,9 @@ func (p *Player) arrive(mv *dimMove) {
 	p.portal.loadingScreen++
 	p.traceSends.Store(dimensionTrace)
 	p.send(&packet.ChangeDimension{Dimension: p.s.dimensionID(mv.to), Position: mv.eyes, Respawn: mv.respawn, LoadingScreenID: protocol.Option(p.portal.loadingScreen)})
+	for _, id := range p.entity.Forgotten() {
+		p.send(&packet.RemoveActor{EntityUniqueID: id})
+	}
 	p.portal.arrival, p.portal.waited = mv.arrive, 0
 	p.portal.changing, p.portal.changingTicks = true, 0
 	p.move = moveState{}

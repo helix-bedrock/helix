@@ -57,6 +57,10 @@ type Entity struct {
 	// known are the entities this player was shown, and whether the last
 	// scan saw them. Players only.
 	known map[*Entity]known
+	// forgot are the unique IDs of the entities this player was still shown when it was
+	// taken out of its region, for the move to another dimension to remove them from the
+	// client (Forgotten). Players only.
+	forgot []int64
 	// inverted are the entities, by unique ID, this player sees the other way from their
 	// default (InvertVisibility). Players only.
 	inverted map[int64]struct{}
@@ -864,7 +868,21 @@ func (r *Region) removeEntity(e *Entity) {
 			p.conf.Viewer.sendEntity(pk)
 		}
 	}
+	for _, k := range e.known {
+		e.forgot = append(e.forgot, k.id)
+	}
 	clear(e.known)
+}
+
+// Forgotten returns the unique IDs of the entities the player e was still shown when it was
+// taken out of its region, and forgets them. A player moving to another dimension removes
+// them from its client after the dimension change, as BDS does: the client keeps an actor
+// until told it is gone, so one left there (the ender dragon) would stay drawn in the new
+// dimension. Runs: after e left its region, by its owner.
+func (e *Entity) Forgotten() []int64 {
+	ids := e.forgot
+	e.forgot = nil
+	return ids
 }
 
 // updateVisibility shows each player the entities that came into its disc
