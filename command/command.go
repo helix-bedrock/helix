@@ -500,4 +500,16 @@ const (
 	keyException    = "commands.generic.exception"
 	keyNum          = "commands.generic.num.invalid"
 	keyNoTarget     = "commands.generic.noTargetMatch"
+	keyNoPlayer     = "commands.generic.player.notFound"
+
+	keyInvalidMode       = "commands.gamemode.fail.invalid"
+	keyRadiusNegative    = "commands.generic.radiusNegative"
+	keyRadiusError       = "commands.generic.radiusError"
+	keyRotationError     = "commands.generic.rotationError"
+	keyLevelError        = "commands.generic.levelError"
+	keyTooManyNames      = "commands.generic.tooManyNames"
+	keyDuplicateType     = "commands.generic.duplicateType"
+	keyInvalidPlayerType = "commands.generic.invalidPlayerType"
+	// textCountZero has no key: BDS sends the words.
+	textCountZero = "Entity count cannot be 0"
 )

@@ -96,6 +96,8 @@ type scanner struct {
 	// base is where s starts in the full line, for errors.
 	base int
 	full string
+	// isType reports whether a word is an entity type, for a selector's type; nil takes any.
+	isType func(string) bool
 }
 
 func (sc *scanner) skipSpace() {
@@ -332,67 +334,32 @@ func (sc *scanner) selector() (Selector, int, *parseError) {
 		return Selector{}, start, sc.syntaxAt(start)
 	}
 	if sc.s[sc.i] != '@' {
-		name, at, ok := sc.word()
-		if !ok {
-			return Selector{}, at, sc.syntaxAt(at)
-		}
-		return Selector{Name: name}, at, nil
+		name, at, err := sc.name()
+		return Selector{Name: name}, at, err
 	}
 	sc.i++
 	kindStart := sc.i
-	for sc.i < len(sc.s) && sc.s[sc.i] != ' ' && sc.s[sc.i] != '[' {
-		sc.i++
-	}
-	sel := Selector{Kind: strings.ToLower(sc.s[kindStart:sc.i])}
+	sc.i += wordLen(sc.s[sc.i:])
+	sel := Selector{Kind: sc.s[kindStart:sc.i]}
 	if !slices.Contains(selectorKinds, sel.Kind) {
-		return Selector{}, start, sc.syntaxAt(start)
+		return Selector{}, start, sc.tokenError(start)
 	}
-	if sc.i >= len(sc.s) || sc.s[sc.i] != '[' {
+	// The arguments may stand apart from the selector: @e [type=cow].
+	args := *sc
+	args.skipSpace()
+	if !args.mark('[') {
 		return sel, start, nil
 	}
-	end := closingBracket(sc.s[sc.i:])
-	if end < 0 {
-		return Selector{}, start, sc.syntaxAt(start)
-	}
-	body := sc.s[sc.i+1 : sc.i+end]
-	bodyAt := sc.i + 1
-	sc.i += end + 1
-	next := bodyAt
-	for _, part := range splitTopLevel(body) {
-		// partAt is where the trimmed part starts in sc.s, for errors inside it.
-		partAt := next + len(part) - len(strings.TrimLeft(part, " "))
-		next += len(part) + 1
-		part = strings.TrimSpace(part)
-		if part == "" {
-			continue
-		}
-		key, value, ok := strings.Cut(part, "=")
-		if !ok {
-			return Selector{}, start, sc.syntaxAt(start)
-		}
-		a := SelectorArg{Key: strings.TrimSpace(key), Value: strings.TrimSpace(value)}
-		if a.Key == "scores" {
-			if _, dup := sel.Arg("scores"); dup {
-				// scores may be given once, as BDS reads selectors.
-				return Selector{}, start, sc.failAt(partAt, keyDuplicateArg, a.Key)
-			}
-			if from, to := scoresSyntax(value); from >= 0 {
-				at := partAt + strings.Index(part, "=") + 1
-				return Selector{}, start, &parseError{full: sc.full, start: sc.base + at + from, end: sc.base + at + to, syntax: true}
-			}
-		}
-		if strings.HasPrefix(a.Value, "!") {
-			a.Negated, a.Value = true, strings.TrimSpace(a.Value[1:])
-		}
-		a.Value = strings.Trim(a.Value, "\"")
-		sel.Args = append(sel.Args, a)
+	*sc = args
+	if err := sc.selectorArgs(&sel, start); err != nil {
+		return Selector{}, start, err
 	}
 	return sel, start, nil
 }
 
-// closingBracket is the index of the ']' closing the '[' s starts with, skipping brackets
-// and braces nested inside it (scores={a=1..}, hasitem=[{...}]) and quoted text; -1 if
-// it is never closed.
+// closingBracket is the index of the bracket or brace closing the one s starts with,
+// skipping those nested inside it (hasitem=[{...}]) and quoted text; -1 if it is never
+// closed.
 func closingBracket(s string) int {
 	depth, quoted := 0, false
 	for i := 0; i < len(s); i++ {
@@ -404,10 +371,7 @@ func closingBracket(s string) int {
 			depth++
 		case c == ']' || c == '}':
 			depth--
-			if depth == 0 {
-				if c != ']' {
-					return -1
-				}
+			if depth <= 0 {
 				return i
 			}
 		}
@@ -509,6 +473,7 @@ func (m *matcher) read(sc *scanner, p param) (reflect.Value, *parseError) {
 		sc.i = len(sc.s)
 		return reflect.ValueOf(CommandLine{line: line, m: m.m}), nil
 	case kindTargets:
+		sc.isType = m.isEntityType
 		sel, start, err := sc.selector()
 		if err != nil {
 			return reflect.Value{}, err
@@ -616,6 +581,21 @@ func (m *matcher) scoreHolders(sc *scanner) (reflect.Value, *parseError) {
 	if sc.i < len(sc.s) && sc.s[sc.i] == '*' && (sc.i+1 == len(sc.s) || sc.s[sc.i+1] == ' ') {
 		sc.i++
 		return reflect.ValueOf(ScoreHolders{Wildcard: true}), nil
+	}
+	sc.isType = m.isEntityType
+	if sc.i < len(sc.s) && sc.s[sc.i] == '#' {
+		// A name starting with # is a fake player the sidebar hides.
+		start := sc.i
+		sc.i++
+		sc.i += wordLen(sc.s[sc.i:])
+		if sc.i == start+1 || sc.i < len(sc.s) && sc.s[sc.i] != ' ' {
+			return reflect.Value{}, sc.tokenError(sc.i)
+		}
+		h := ScoreHolders{Selector: Selector{Name: sc.s[start:sc.i]}}
+		if !m.lazy {
+			h.List = m.src.Targets(h.Selector)
+		}
+		return reflect.ValueOf(h), nil
 	}
 	sel, start, err := sc.selector()
 	if err != nil {

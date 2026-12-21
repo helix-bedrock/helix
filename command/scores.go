@@ -6,7 +6,7 @@ import (
 )
 
 // scoresSyntax checks a selector's scores value, {objective=range,...}, against BDS's
-// grammar: a brace, then entries of a name (bare or quoted), "=", an optional "!" and a
+// grammar: a brace, then one or more entries of a name (bare or quoted), "=", an optional "!" and a
 // range (N, N.., ..N or N..M), split by commas, then a closing brace. It returns where the
 // first token that does not fit starts and ends in v, the token BDS's syntax error points
 // at, or -1, -1 when v fits. A range whose low end is above its high end fits; it matches
@@ -24,15 +24,6 @@ func scoresSyntax(v string) (from, to int) {
 		return fail()
 	}
 	i++
-	skip()
-	if i < len(v) && v[i] == '}' {
-		i++
-		skip()
-		if i < len(v) {
-			return fail()
-		}
-		return -1, -1
-	}
 	for {
 		skip()
 		if i < len(v) && v[i] == '"' {
