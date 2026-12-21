@@ -590,8 +590,11 @@ var wireNames = [...]string{"none", "side", "up"}
 func (t *Ticker) wireState(r *world.Region, pos cube.Pos, block uint32) uint32 {
 	var v [4]int
 	var cc world.ChunkCache
+	// The block above is the same for all four sides: read it once.
+	above, _ := r.CachedBlock(&cc, cube.Pos{pos[0], pos[1] + 1, pos[2]}, 0)
+	upOpen := !t.stopsWire(above)
 	for i, f := range wireSides {
-		v[i] = t.wireConnection(r, &cc, pos, f.face)
+		v[i] = t.wireConnection(r, &cc, pos, f.face, upOpen)
 	}
 	n, e, s, w := v[0], v[1], v[2], v[3]
 	if n|s|v[3] == 0 {
@@ -656,12 +659,12 @@ func (t *Ticker) refreshWire(c *regionCircuit, pos cube.Pos) {
 
 // wireConnection is how wire at pos joins the block on side f. Wire one level up
 // comes first, unless a conductor above stops it, then what is on the side, then
-// wire one level down, unless a conductor on the side stops it.
-func (t *Ticker) wireConnection(r *world.Region, cc *world.ChunkCache, pos cube.Pos, f redstone.Face) int {
+// wire one level down, unless a conductor on the side stops it. upOpen is whether the block
+// above pos lets wire run up (stopsWire is false for it).
+func (t *Ticker) wireConnection(r *world.Region, cc *world.ChunkCache, pos cube.Pos, f redstone.Face, upOpen bool) int {
 	side := fromPos(toPos(pos).Side(f))
 	aboveSide := cube.Pos{side[0], side[1] + 1, side[2]}
-	above, _ := r.CachedBlock(cc, cube.Pos{pos[0], pos[1] + 1, pos[2]}, 0)
-	if !t.stopsWire(above) {
+	if upOpen {
 		if b, ok := r.CachedBlock(cc, aboveSide, 0); ok && t.kind(b) == kindWire && t.attach.WireSurvives(r, aboveSide) {
 			if s, ok := r.CachedBlock(cc, side, 0); ok && t.attach.Supports(s, cube.Face(f.Opposite())) {
 				return wireUp
