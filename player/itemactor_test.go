@@ -191,7 +191,8 @@ func TestItemsMergeInRegion(t *testing.T) {
 }
 
 // TestItemMergeScanAllocs checks an item in a pile of 40 that cannot merge scans its
-// neighbours with no allocation once warm.
+// neighbours with no allocation once warm, and so does an XP orb in the pile looking for
+// a player or for orbs to merge with.
 func TestItemMergeScanAllocs(t *testing.T) {
 	p := testPlayer(t)
 	reg := p.s.reg
@@ -220,7 +221,8 @@ func TestItemMergeScanAllocs(t *testing.T) {
 		// Full stacks never merge.
 		items = append(items, p.s.spawnItem(d, ItemStack{Name: names[n%len(names)], Count: 64}, at, mgl32.Vec3{}, chestPickupDelay, 0))
 	}
-	var allocs float64 = -1
+	orb := &XPOrb{s: p.s}
+	allocs, seek, near := -1.0, -1.0, -1.0
 	deadline := time.Now().Add(time.Minute)
 	for allocs < 0 && time.Now().Before(deadline) {
 		d.RunAt(world.ChunkPos(8, 8), func(r *world.Region) {
@@ -228,10 +230,12 @@ func TestItemMergeScanAllocs(t *testing.T) {
 				return
 			}
 			allocs = testing.AllocsPerRun(100, func() { items[0].mergeNearby(r, at) })
+			seek = testing.AllocsPerRun(100, func() { orb.nearestPlayer(r, at) })
+			near = testing.AllocsPerRun(100, func() { p.s.orbsNear(r, at.Sub(mgl32.Vec3{0.5, 0, 0.5}), nil) })
 		})
 		time.Sleep(20 * time.Millisecond)
 	}
-	if allocs != 0 {
-		t.Fatalf("merge scan: %v allocs per run, want 0", allocs)
+	if allocs != 0 || seek != 0 || near != 0 {
+		t.Fatalf("allocs per scan: item merge %v, orb seek %v, orbs near %v, want 0", allocs, seek, near)
 	}
 }

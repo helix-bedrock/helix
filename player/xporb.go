@@ -171,7 +171,10 @@ func (s *Host) spawnOrbOrMerge(r *world.Region, pos mgl32.Vec3, value int32) {
 // orbsNear returns the orbs in the block-sized space from pos, but not skip.
 func (s *Host) orbsNear(r *world.Region, pos mgl32.Vec3, skip *XPOrb) []*XPOrb {
 	var out []*XPOrb
-	for _, e := range r.AppendEntitiesIn(nil, pos[0], pos[2], pos[0]+1, pos[2]+1) {
+	sc := s.scratch()
+	defer sc.done()
+	sc.list = r.AppendEntitiesIn(sc.list, pos[0], pos[2], pos[0]+1, pos[2]+1)
+	for _, e := range sc.list {
 		o, ok := e.Owner().(*XPOrb)
 		if !ok || o == skip || o.taken {
 			continue
@@ -368,7 +371,11 @@ func (o *XPOrb) nearestPlayer(r *world.Region, pos mgl32.Vec3) *Player {
 	var best *Player
 	bestD := float32(xpOrbSeek2)
 	const reach = 8
-	for _, e := range r.AppendEntitiesIn(nil, pos[0]-reach, pos[2]-reach, pos[0]+reach, pos[2]+reach) {
+	// Orbs with no player near ask every tick: the scan reuses a pooled buffer.
+	sc := o.s.scratch()
+	defer sc.done()
+	sc.list = r.AppendEntitiesIn(sc.list, pos[0]-reach, pos[2]-reach, pos[0]+reach, pos[2]+reach)
+	for _, e := range sc.list {
 		p, ok := e.Owner().(*Player)
 		if !ok {
 			continue
