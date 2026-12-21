@@ -469,7 +469,9 @@ Folders:
   region of the chunk it touches; crystal calls are `player/endcrystalfight.go`.
   `endportal.go`: after a kill, every 100 global ticks with a player within 200 blocks of the
   End's origin, the loaded chunks 8 around chunk 0, 0 are searched for an end portal block
-  (`Region.ChunkHasBlock`); with none left the exit portal is built again, open, as BDS.
+  (`Region.ChunkHasBlock`); with none left the exit portal is built again, open, as BDS. Every build of the portal
+  (`setExitPortal`) writes all its blocks first and updates neighbours after, so its torches are
+  replaced without dropping.
 - `properties.go`: `Config.LoadProperties`, the server settings file in
   BDS's server.properties format (`level-type`, `level-type-options` are
   Helix's own keys; `mob-spawning`, `Config.MobSpawning`, off by default, keeps mobs from spawning on their own whatever the world's domobspawning says; `server-port` sets the RakNet port and the NetherNet signaling port together, so several servers can share a machine); cmd/helix reads it (`-config`), flags given on the

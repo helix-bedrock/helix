@@ -107,23 +107,11 @@ func (s *Server) enterEnd() {
 	if len(blocks) == 0 {
 		return
 	}
-	byChunk := map[mcdb.ChunkPos][]end.PodiumBlock{}
 	low := blocks[0].Y
 	for _, b := range blocks {
-		cp := world.ChunkPos(b.X, b.Z)
-		byChunk[cp] = append(byChunk[cp], b)
 		low = min(low, b.Y)
 	}
-	for cp, list := range byChunk {
-		s.end.RunAt(cp, func(r *world.Region) {
-			for _, b := range list {
-				pos := cube.Pos{int(b.X), int(b.Y), int(b.Z)}
-				if r.SetBlock(pos, 0, b.ID) {
-					r.UpdateNeighbours(pos)
-				}
-			}
-		})
-	}
+	s.setExitPortal(blocks)
 	fight[endKeyExitPortal] = []int32{0, low + 1, 0}
 	s.saveDragonFight(fight, data)
 }
@@ -210,16 +198,11 @@ func (s *Server) dragonXP() int32 {
 // placeExitPortal sets the exit portal's blocks and, with egg, puts the dragon egg on
 // top of its pillar.
 func (s *Server) placeExitPortal(blocks []end.PodiumBlock, egg bool) {
+	s.setExitPortal(blocks)
+	if !egg {
+		return
+	}
 	s.end.RunAt(world.ChunkPos(0, 0), func(r *world.Region) {
-		for _, b := range blocks {
-			pos := cube.Pos{int(b.X), int(b.Y), int(b.Z)}
-			if r.SetBlock(pos, 0, b.ID) {
-				r.UpdateNeighbours(pos)
-			}
-		}
-		if !egg {
-			return
-		}
 		id, ok := s.reg.Blocks.Block(blockname.DragonEgg)
 		if !ok {
 			return
