@@ -54,6 +54,10 @@ var all = []command.Spec{
 	meSpec,
 	listSpec,
 	kickSpec,
+	stopSpec,
+	saveSpec,
+	setMaxPlayersSpec,
+	changeSettingSpec,
 	playSoundSpec,
 	stopSoundSpec,
 	hudSpec,
@@ -64,9 +68,17 @@ var all = []command.Spec{
 	damageSpec,
 }
 
+// withoutCheats are the commands players may run while the world's cheats are off, as BDS marks
+// them.
+var withoutCheats = map[string]bool{
+	"deop": true, "gamerule": true, "kick": true, "list": true, "me": true, "msg": true, "op": true,
+	"permission": true, "say": true, "tellraw": true,
+}
+
 // Register puts every built-in command on a Setup.
 func Register(s *player.Setup) error {
 	for _, spec := range all {
+		spec.Cheat = !withoutCheats[spec.Name]
 		if err := player.Commands(s).Add(Owner, spec); err != nil {
 			return err
 		}

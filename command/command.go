@@ -87,6 +87,8 @@ type Spec struct {
 	Permission Permission
 	// Hidden commands run but are never sent in the command list.
 	Hidden bool
+	// Cheat is a command that players may not run while the world's cheats are off.
+	Cheat bool
 	// Overloads are the ways to call it, tried in order.
 	Overloads []Runnable
 }
@@ -97,6 +99,7 @@ type Command struct {
 	aliases           []string
 	permission        Permission
 	hidden            bool
+	cheat             bool
 	overloads         []overload
 	owner             string
 }
@@ -109,6 +112,9 @@ func (c *Command) Description() string { return c.description }
 
 // Aliases are the command's other names.
 func (c *Command) Aliases() []string { return slices.Clone(c.aliases) }
+
+// Cheat is whether players may not run the command while the world's cheats are off.
+func (c *Command) Cheat() bool { return c.cheat }
 
 // Permission is the level the command needs.
 func (c *Command) Permission() Permission { return c.permission }
@@ -125,6 +131,7 @@ func Define(spec Spec) (*Command, error) {
 	if len(spec.Overloads) == 0 {
 		return nil, fmt.Errorf("command: %s: no overloads", spec.Name)
 	}
+	c.cheat = spec.Cheat
 	for i, r := range spec.Overloads {
 		o, err := structOverload(r)
 		if err != nil {
@@ -175,6 +182,14 @@ type Call struct {
 	Line string
 	// Output is what the source is told.
 	Output *Output
+}
+
+// CheatSource is a source that cheat commands may be closed to: a player. A source that is not
+// one, such as the console or a command block, runs them always.
+type CheatSource interface {
+	Source
+	// CheatsAllowed is whether the world's cheats are on.
+	CheatsAllowed() bool
 }
 
 // Middleware runs around every command: next runs the command (or the next middleware).
@@ -445,6 +460,11 @@ func (m *Manager) Execute(src Source, line string) *Output {
 	name, rest, _ := strings.Cut(line, " ")
 	t := m.state.Load()
 	c, ok := t.byName[strings.ToLower(name)]
+	// As BDS, before anything else about the line is looked at, an unknown command too.
+	if s, limited := src.(CheatSource); limited && !s.CheatsAllowed() && (!ok || c.cheat) {
+		out.Fail(keyDisabled)
+		return out
+	}
 	if !ok || c.permission == Internal && src.Permission() != Internal {
 		// BDS reads an unknown command as a line that is wrong from its start.
 		tail := line[len(name):]
@@ -491,6 +511,8 @@ const (
 	// keyPermission is a command the source may not run (param: its name).
 	keyPermission = "commands.generic.error.permissions"
 	keySyntax     = "commands.generic.syntax"
+	// keyDisabled is a cheat command run while the world's cheats are off.
+	keyDisabled = "commands.generic.disabled"
 	// keyInvalidOperation is a /scoreboard players operation operator that is not one
 	// (param: the word typed).
 	keyInvalidOperation = "commands.scoreboard.players.operation.invalidOperation"

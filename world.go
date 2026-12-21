@@ -92,6 +92,7 @@ func (s *Server) openWorld() error {
 	// As BDS: this run's entity IDs take the count read, and the next run takes one less.
 	ldat.WorldStartCount--
 	s.level.NoMobSpawning = !s.conf.MobSpawning
+	s.level.NoCheats = !s.conf.AllowCheats
 	s.ticker = world.NewScheduler(s.conf.TickCores)
 	s.ticker.SetPanicHandler(s.panicked)
 	s.ticker.SetCurrentTick(ldat.CurrentTick)
@@ -638,6 +639,8 @@ func (s *Server) popBlock(r *world.Region, pos cube.Pos, block uint32) {
 
 // saveLevel writes level.dat with the world tick and the time as they are now.
 func (s *Server) saveLevel() error {
+	s.levelMu.Lock()
+	defer s.levelMu.Unlock()
 	if err := s.saveScoreboard(); err != nil {
 		return err
 	}
@@ -659,8 +662,8 @@ func (s *Server) saveLevel() error {
 	return nil
 }
 
-// saveSettings puts what commands change of the level into level.dat: the difficulty and the
-// game rules.
+// saveSettings puts what commands change of the level into level.dat: the difficulty, the
+// game rules and whether cheats are on.
 func (s *Server) saveSettings() {
 	h := s.players.Load()
 	if h == nil {
@@ -669,6 +672,7 @@ func (s *Server) saveSettings() {
 	d := s.db.LevelDat()
 	d.Difficulty = h.Difficulty()
 	h.GameRules().Save(d)
+	d.CheatsEnabled, d.CommandsEnabled = h.Cheats(), h.Cheats()
 }
 
 // applyGameRules hands changed game rules to the systems outside the players' host.

@@ -21,10 +21,10 @@ var gameRuleSpec = command.Spec{
 // gameRuleList is /gamerule: every rule and its value.
 type gameRuleList struct{}
 
-// Run lists the rules in one line.
+// Run lists the rules in one line; with cheats off a player sees only those it may change.
 func (gameRuleList) Run(src command.Source, out *command.Output) {
 	if h, ok := hostOf(src, out); ok {
-		out.Print(h.GameRules().String())
+		out.Print(h.GameRules().List(cheatsAllowed(src)))
 	}
 }
 
@@ -83,7 +83,7 @@ func (c gameRuleBool) Run(src command.Source, out *command.Output) {
 	case u == nil:
 	case !c.Value.Set:
 		tellRule(h, u, string(c.Rule), out)
-	default:
+	case ruleAllowed(src, u, string(c.Rule), out):
 		h.SetGameRules(func(r *gamerule.Rules) { *u.Bool(r) = c.Value.Value })
 		out.Success("commands.gamerule.success", string(c.Rule), strconv.FormatBool(c.Value.Value))
 	}
@@ -102,10 +102,27 @@ func (c gameRuleInt) Run(src command.Source, out *command.Output) {
 	case u == nil:
 	case !c.Value.Set:
 		tellRule(h, u, string(c.Rule), out)
-	case inRange(out, c.Value.Value, u.Min, u.Max):
+	case ruleAllowed(src, u, string(c.Rule), out) && inRange(out, c.Value.Value, u.Min, u.Max):
 		h.SetGameRules(func(r *gamerule.Rules) { *u.Int(r) = c.Value.Value })
 		out.Success("commands.gamerule.success", string(c.Rule), strconv.Itoa(int(c.Value.Value)))
 	}
+}
+
+// cheatsAllowed is whether the source may do what needs cheats: always, but for a player while
+// the world's cheats are off.
+func cheatsAllowed(src command.Source) bool {
+	s, limited := src.(command.CheatSource)
+	return !limited || s.CheatsAllowed()
+}
+
+// ruleAllowed is whether the source may change the rule, failing with BDS's line when it needs
+// cheats and they are off.
+func ruleAllowed(src command.Source, u *gamerule.Rule, typed string, out *command.Output) bool {
+	if u.Cheat && !cheatsAllowed(src) {
+		out.Fail("commands.gamerule.type.nocheatsenabled", typed)
+		return false
+	}
+	return true
 }
 
 // findRule is the source's server and the rule by its name; the rule is nil, and the output

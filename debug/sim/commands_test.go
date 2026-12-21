@@ -21,6 +21,12 @@ const silent = "silent"
 // runCommandCases joins an operator called Probe and runs the cases in order.
 func runCommandCases(t *testing.T, cases []commandCase) {
 	t.Helper()
+	runCommandCasesOn(t, cases, func(*World) {})
+}
+
+// runCommandCasesOn is runCommandCases with set-up of the world once the operator is online.
+func runCommandCasesOn(t *testing.T, cases []commandCase, setUp func(w *World)) {
+	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer cancel()
 	w, err := Start(ctx, Config{}, 0)
@@ -43,6 +49,7 @@ func runCommandCases(t *testing.T, cases []commandCase) {
 	done := make(chan struct{})
 	p.Run(func(p *player.Player) { p.SetPermission(player.PermissionOperator); close(done) })
 	<-done
+	setUp(w)
 	answers := 0
 	for _, c := range cases {
 		time.Sleep(250 * time.Millisecond) // a player earns a command every 4 ticks

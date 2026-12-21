@@ -151,6 +151,9 @@ func Visible(c *Command, src Source) bool {
 	return !c.hidden && c.permission != Internal && src.Permission() >= c.permission
 }
 
+// flagNotCheat marks a command players may run with cheats off, for the client's command list.
+const flagNotCheat = 128
+
 // Packet is the command list a source is sent: only the commands it may run, with the
 // enum options it would be offered.
 func (m *Manager) Packet(src Source) *packet.AvailableCommands {
@@ -161,6 +164,9 @@ func (m *Manager) Packet(src Source) *packet.AvailableCommands {
 			continue
 		}
 		pc := protocol.Command{Name: c.name, Description: c.description, PermissionLevel: byte(c.permission), AliasesOffset: ^uint32(0)}
+		if !c.cheat {
+			pc.Flags |= flagNotCheat
+		}
 		if len(c.aliases) > 0 {
 			// BDS's alias enum, as registerAlias names it; it holds the aliases.
 			pc.AliasesOffset = b.enum(c.name+"CommandAliases", c.aliases)

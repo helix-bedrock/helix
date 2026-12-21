@@ -61,6 +61,9 @@ type Level struct {
 	// NoMobSpawning stops mobs spawning on their own whatever the domobspawning rule says.
 	// Blocks that spawn mobs, such as monster spawners, still follow the rule.
 	NoMobSpawning bool
+	// NoCheats starts the world with cheats off: players can run only the commands BDS lets
+	// them run then, such as /list, /tell and /kick. Host.SetCheats changes it.
+	NoCheats bool
 }
 
 // HostConfig is what the server gives the players.
@@ -104,11 +107,18 @@ type HostConfig struct {
 	Level      Level
 	// ViewDistance is the largest view radius in chunks a player gets.
 	ViewDistance int32
-	// MaxPlayers is how many players may be online at once.
+	// MaxPlayers is how many players may be online at once. Host.SetMaxPlayers changes it.
 	MaxPlayers int
 	// Achievements lets players earn achievements: joining clients are told the world has them on
 	// and has no cheats. False, the default, tells them achievements are disabled.
 	Achievements bool
+	// OnMaxPlayers runs after each change of the player limit, for the server list. Nil: none.
+	OnMaxPlayers func()
+	// Stop asks the server to shut down as it does normally, without waiting for it. Nil: it
+	// cannot be stopped from here.
+	Stop func()
+	// Saves holds the world's files still for a backup (/save). Nil: there is no /save.
+	Saves WorldSaver
 	// Redstone is the numbers redstone runs by. Nil means BDS's.
 	Redstone *circuit.Settings
 	// Farm is farming: bone meal, hoes, trampling and where crops may go. Nil turns them off.
@@ -176,9 +186,18 @@ type Host struct {
 	held         *heldWriter
 	level        Level
 	viewDistance int32
-	maxPlayers   int
 	// achievements is if players can earn achievements (HostConfig.Achievements).
 	achievements bool
+	// maxPlayers is how many players may be online at once; maxPlayersCap is the most
+	// SetMaxPlayers allows.
+	maxPlayers    atomic.Int32
+	maxPlayersCap int
+	// onMaxPlayers, stopServer and saves are HostConfig's OnMaxPlayers, Stop and Saves.
+	onMaxPlayers func()
+	stopServer   func()
+	saves        WorldSaver
+	// noCheats is whether the world's cheats are off.
+	noCheats atomic.Bool
 	// projectileSpecs are what each kind of projectile does, read when first needed.
 	projectileSpecs sync.Map
 	// redstone is the numbers redstone runs by.
@@ -328,7 +347,10 @@ func NewHost(conf HostConfig, setup *Setup) (*Host, error) {
 		achievements:       conf.Achievements,
 		level:              conf.Level,
 		viewDistance:       conf.ViewDistance,
-		maxPlayers:         conf.MaxPlayers,
+		maxPlayersCap:      max(conf.MaxPlayers, maxConnections),
+		onMaxPlayers:       conf.OnMaxPlayers,
+		stopServer:         conf.Stop,
+		saves:              conf.Saves,
 		redstone:           conf.Redstone,
 		farm:               conf.Farm,
 		fire:               conf.Fire,
@@ -358,6 +380,8 @@ func NewHost(conf HostConfig, setup *Setup) (*Host, error) {
 	if conf.Items != nil {
 		h.startHeldWriter(conf.Items)
 	}
+	h.maxPlayers.Store(int32(conf.MaxPlayers)) //nolint:gosec // a player count
+	h.noCheats.Store(conf.Level.NoCheats)
 	h.global = newGlobal(h.panicked)
 	if g.toGlobal != nil {
 		g.toGlobal.start(h.global.run)
@@ -526,7 +550,7 @@ func (h *Host) playerDone() {
 // online or the server is full, and says which. Global owner only.
 func (h *Host) admit(p *Player) (dup, full bool) {
 	_, dup = h.global.players[p.uuid]
-	full = len(h.global.players) >= h.maxPlayers
+	full = len(h.global.players) >= h.MaxPlayers()
 	if !dup && !full {
 		h.global.add(p)
 	}
@@ -556,7 +580,7 @@ func (h *Host) Find(id uuid.UUID) (*Player, bool) {
 }
 
 // MaxPlayers is how many players may be online at once. Runs: anywhere.
-func (h *Host) MaxPlayers() int { return h.maxPlayers }
+func (h *Host) MaxPlayers() int { return int(h.maxPlayers.Load()) }
 
 // Broadcast sends a packet to every player online. Runs: anywhere.
 func (h *Host) Broadcast(pk packet.Packet) {

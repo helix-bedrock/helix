@@ -113,7 +113,7 @@ func (p *Player) startGame(spawn mgl32.Vec3, worldSpawn protocol.BlockPos, rot w
 		EntityUniqueID: p.uniqueID, EntityRuntimeID: p.runtimeID, PlayerGameMode: p.gameMode, PlayerPosition: spawn, Dimension: s.dimensionID(p.dim),
 		Pitch: rot.Pitch, Yaw: rot.Yaw,
 		WorldSeed: lv.Seed, Generator: lv.Generator, WorldGameMode: lv.GameMode, Difficulty: s.Difficulty(), WorldSpawn: worldSpawn,
-		AchievementsDisabled: !s.achievementsOn(), MultiPlayerGame: true, LANBroadcastEnabled: true, CommandsEnabled: !s.achievementsOn(),
+		AchievementsDisabled: !s.achievementsOn(), MultiPlayerGame: true, LANBroadcastEnabled: true, CommandsEnabled: s.toldCheats(),
 		PlayerPermissions: p.abilities.Permission, BaseGameVersion: baseGameVersion,
 		WorldName: lv.Name, PlayerMovementSettings: protocol.PlayerMovementSettings{RewindHistorySize: 40, ServerAuthoritativeBlockBreaking: true},
 		MultiPlayerCorrelationID: uuid.NewString(), ServerAuthoritativeInventory: true, GameVersion: protocol.CurrentVersion,
@@ -134,7 +134,7 @@ func (p *Player) sendWorldState() {
 	}
 	p.sendWeather()
 	p.send(&packet.SetDifficulty{Difficulty: uint32(s.Difficulty())}, //nolint:gosec // difficulties are small
-		&packet.SetCommandsEnabled{Enabled: !s.achievementsOn()})
+		&packet.SetCommandsEnabled{Enabled: s.toldCheats()})
 }
 
 // sendSessionData sends the joining player its abilities, the game rules, the player

@@ -57,6 +57,10 @@ func (s *CommandSource) Permission() command.Permission {
 	return command.Permission(s.p.abilities.CommandPermission)
 }
 
+// CheatsAllowed is whether the world's cheats are on, without which BDS refuses a player most
+// commands.
+func (s *CommandSource) CheatsAllowed() bool { return s.p.s.Cheats() }
+
 // CommandPermission is the player's command level, the one commands check:
 // command.GameDirectors for an operator, command.Any below. Runs: the player's region.
 func (p *Player) CommandPermission() command.Permission {

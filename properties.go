@@ -43,6 +43,10 @@ mob-spawning=%t
 # Mobs spawn on their own where the world's domobspawning game rule allows it. false keeps
 # every world's spawning off; monster spawners and spawn eggs still work.
 
+allow-cheats=%t
+# Players may run cheat commands (/give, /time and most others) at the permission each needs.
+# With false they are left with the likes of /list, /tell and /kick; the console runs everything.
+
 level-name=%s
 # The world's folder in worlds/, and the name of a new world.
 
@@ -66,7 +70,7 @@ level-type-options=
 func (c *Config) LoadProperties(path string) error {
 	data, err := os.ReadFile(path) //nolint:gosec // the path is the operator's own setting
 	if errors.Is(err, os.ErrNotExist) {
-		data = fmt.Appendf(nil, propertiesTemplate, c.Name, c.MaxPlayers, c.OnlineMode, c.serverPort(), c.ViewDistance, c.TickDistance, c.MobSpawning, c.LevelName)
+		data = fmt.Appendf(nil, propertiesTemplate, c.Name, c.MaxPlayers, c.OnlineMode, c.serverPort(), c.ViewDistance, c.TickDistance, c.MobSpawning, c.AllowCheats, c.LevelName)
 		if err := os.WriteFile(path, data, 0o644); err != nil { //nolint:gosec // a settings file others may read
 			return fmt.Errorf("helix: write %s: %w", path, err)
 		}
@@ -113,6 +117,8 @@ func (c *Config) setProperty(key, value string) error {
 		c.MobSpawning, err = strconv.ParseBool(value)
 	case "achievements":
 		c.Achievements, err = strconv.ParseBool(value)
+	case "allow-cheats":
+		c.AllowCheats, err = strconv.ParseBool(value)
 	case "level-name":
 		c.LevelName = value
 	case "level-seed":

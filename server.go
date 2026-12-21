@@ -117,6 +117,10 @@ type Config struct {
 	// work on the server stays the same. A world whose default game mode is creative never gives
 	// achievements. server.properties' achievements.
 	Achievements bool
+	// AllowCheats lets players run cheat commands (/give, /time and most others) at the
+	// permission each needs. server.properties' allow-cheats; /changesetting changes it while
+	// the server runs. The console runs every command either way.
+	AllowCheats bool
 	// TickCores is how many goroutines tick the world's regions, shared by
 	// every dimension. 0 means one per CPU; 1 ticks regions one after
 	// another in a fixed order, for debugging and exact reproduction.
@@ -229,6 +233,7 @@ func DefaultConfig() Config {
 		WorldsDir:         "worlds",
 		StructuresDir:     "structures",
 		MaxPlayers:        10,
+		AllowCheats:       true,
 		ViewDistance:      32,
 		TickDistance:      world.DefaultConfig().SimulationDistance,
 		EntityViewRadius2: world.DefaultConfig().EntityViewRadius2,
@@ -306,7 +311,13 @@ type Server struct {
 	plugins *Plugins
 	players atomic.Pointer[player.Host]
 	// crash is set by the first recovered panic: Run stops and returns it.
-	crash     atomic.Pointer[crashError]
+	crash atomic.Pointer[crashError]
+	// cancel ends Run, once it runs; Stop calls it.
+	cancel atomic.Pointer[context.CancelFunc]
+	// saves is what /save works on.
+	saves *worldSaves
+	// levelMu lets one save of level.dat run at a time.
+	levelMu   sync.Mutex
 	crashOnce sync.Once
 }
 
@@ -335,6 +346,7 @@ func New(conf Config) (*Server, error) {
 		conf.Redstone = circuit.DefaultConfig()
 	}
 	s := &Server{conf: conf, log: conf.Log, serverID: int64(binary.LittleEndian.Uint64(id[:])), redstone: circuit.NewSettings(conf.Redstone)}
+	s.saves = &worldSaves{s: s}
 	s.operators = ops.New(ops.Config{Path: conf.OperatorsFile, Log: conf.Log.With("part", "operators"), Trusted: conf.OnlineMode})
 	if err := s.buildRegistry(); err != nil {
 		return nil, err
@@ -394,6 +406,9 @@ func (s *Server) SetRedstone(c circuit.Config) { s.redstone.Set(c) }
 // saves and closes the world, before it returns.
 func (s *Server) Run(ctx context.Context) (err error) {
 	defer s.runDone(&err)
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	s.cancel.Store(&cancel)
 	if err := s.openWorld(); err != nil {
 		_ = s.listener.Close()
 		return err
@@ -412,6 +427,7 @@ func (s *Server) Run(ctx context.Context) (err error) {
 	defer host.Close(packet.DisconnectReasonShutdown)
 	stopPeriodic := s.startPeriodic(host)
 	defer stopPeriodic()
+	defer s.saves.close()
 	s.plugins.start()
 	defer s.plugins.stop()
 	if err := s.openTransports(); err != nil {
@@ -432,6 +448,16 @@ func (s *Server) Run(ctx context.Context) (err error) {
 	defer stop()
 	s.accept(host)
 	return nil
+}
+
+// Stop shuts the server down as cancelling Run's context does: every player is told and
+// disconnected, then the world is saved and closed, and Run returns. It does not wait for that.
+// Before Run it does nothing. Runs: anywhere.
+func (s *Server) Stop() {
+	if cancel := s.cancel.Load(); cancel != nil {
+		s.log.Info("Server stop requested")
+		(*cancel)()
+	}
 }
 
 // runDone is deferred by Run: it recovers a panic and adds the crash, if any, to Run's
@@ -503,6 +529,9 @@ func (s *Server) newHost() (*player.Host, error) {
 		ViewDistance:       s.conf.ViewDistance,
 		MaxPlayers:         s.conf.MaxPlayers,
 		Achievements:       s.conf.Achievements,
+		OnMaxPlayers:       s.updateStatus,
+		Stop:               s.Stop,
+		Saves:              s.saves,
 		Redstone:           s.redstone,
 		Farm:               s.farm,
 		Fire:               s.fire,
@@ -674,7 +703,7 @@ func (s *Server) checkAlreadyOnline(_ context.Context, lg *network.Login) error 
 // checkServerFull refuses players beyond MaxPlayers, as BDS does after
 // encryption with ServerFull.
 func (s *Server) checkServerFull(_ context.Context, _ *network.Login) error {
-	if s.PlayerCount() >= s.conf.MaxPlayers {
+	if s.PlayerCount() >= s.maxPlayers() {
 		return network.Refuse(packet.DisconnectReasonServerFull, "", errors.New("server full"))
 	}
 	return nil
@@ -941,9 +970,18 @@ func (s *Server) ClearAllTuning(by *plugin.Owner) {
 // PlayerCount returns how many players are online.
 func (s *Server) PlayerCount() int { return len(s.Players()) }
 
+// maxPlayers is how many players may be online at once: the configuration's number until
+// /setmaxplayers changes it.
+func (s *Server) maxPlayers() int {
+	if h := s.Host(); h != nil {
+		return h.MaxPlayers()
+	}
+	return s.conf.MaxPlayers
+}
+
 func (s *Server) updateStatus() {
 	st := network.Status{
-		Name: s.conf.Name, LevelName: s.conf.LevelName, Players: s.PlayerCount(), MaxPlayers: s.conf.MaxPlayers,
+		Name: s.conf.Name, LevelName: s.conf.LevelName, Players: s.PlayerCount(), MaxPlayers: s.maxPlayers(),
 		GameMode: "Survival", ServerID: s.serverID, Port: port(s.conf.NetherNet.Address), PortV6: port(s.conf.NetherNet.Address),
 		OnlineAuth: s.conf.OnlineMode, SelfSignedAuth: !s.conf.OnlineMode,
 	}

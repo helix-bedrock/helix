@@ -104,6 +104,8 @@ type Rule struct {
 	Int func(r *Rules) *int32
 	// Min and Max are the numbers the rule takes.
 	Min, Max int32
+	// Cheat is a rule players may not change while the world's cheats are off.
+	Cheat bool
 	// store is where level.dat keeps the value: a *bool or an *int32.
 	store func(d *leveldat.Data) any
 }
@@ -114,40 +116,40 @@ const locatorBar = "locatorbar"
 
 // rules are the game rules in the order BDS lists and sends them.
 var rules = []Rule{
-	{Name: "commandBlockOutput", Bool: func(r *Rules) *bool { return &r.CommandBlockOutput }, store: func(d *leveldat.Data) any { return &d.CommandBlockOutput }},
-	{Name: "doDayLightCycle", Bool: func(r *Rules) *bool { return &r.DoDayLightCycle }, store: func(d *leveldat.Data) any { return &d.DoDayLightCycle }},
-	{Name: "doEntityDrops", Bool: func(r *Rules) *bool { return &r.DoEntityDrops }, store: func(d *leveldat.Data) any { return &d.DoEntityDrops }},
+	{Name: "commandBlockOutput", Cheat: true, Bool: func(r *Rules) *bool { return &r.CommandBlockOutput }, store: func(d *leveldat.Data) any { return &d.CommandBlockOutput }},
+	{Name: "doDayLightCycle", Cheat: true, Bool: func(r *Rules) *bool { return &r.DoDayLightCycle }, store: func(d *leveldat.Data) any { return &d.DoDayLightCycle }},
+	{Name: "doEntityDrops", Cheat: true, Bool: func(r *Rules) *bool { return &r.DoEntityDrops }, store: func(d *leveldat.Data) any { return &d.DoEntityDrops }},
 	{Name: "doFireTick", Bool: func(r *Rules) *bool { return &r.DoFireTick }, store: func(d *leveldat.Data) any { return &d.DoFireTick }},
 	{Name: "recipesUnlock", Bool: func(r *Rules) *bool { return &r.RecipesUnlock }, store: func(d *leveldat.Data) any { return &d.RecipesUnlock }},
 	{Name: "doLimitedCrafting", Bool: func(r *Rules) *bool { return &r.DoLimitedCrafting }, store: func(d *leveldat.Data) any { return &d.DoLimitedCrafting }},
 	{Name: "doMobLoot", Bool: func(r *Rules) *bool { return &r.DoMobLoot }, store: func(d *leveldat.Data) any { return &d.DoMobLoot }},
-	{Name: "doMobSpawning", Bool: func(r *Rules) *bool { return &r.DoMobSpawning }, store: func(d *leveldat.Data) any { return &d.DoMobSpawning }},
+	{Name: "doMobSpawning", Cheat: true, Bool: func(r *Rules) *bool { return &r.DoMobSpawning }, store: func(d *leveldat.Data) any { return &d.DoMobSpawning }},
 	{Name: "doTileDrops", Bool: func(r *Rules) *bool { return &r.DoTileDrops }, store: func(d *leveldat.Data) any { return &d.DoTileDrops }},
-	{Name: "doWeatherCycle", Bool: func(r *Rules) *bool { return &r.DoWeatherCycle }, store: func(d *leveldat.Data) any { return &d.DoWeatherCycle }},
-	{Name: "drowningDamage", Bool: func(r *Rules) *bool { return &r.DrowningDamage }, store: func(d *leveldat.Data) any { return &d.DrowningDamage }},
-	{Name: "fallDamage", Bool: func(r *Rules) *bool { return &r.FallDamage }, store: func(d *leveldat.Data) any { return &d.FallDamage }},
-	{Name: "fireDamage", Bool: func(r *Rules) *bool { return &r.FireDamage }, store: func(d *leveldat.Data) any { return &d.FireDamage }},
-	{Name: "keepInventory", Bool: func(r *Rules) *bool { return &r.KeepInventory }, store: func(d *leveldat.Data) any { return &d.KeepInventory }},
-	{Name: "mobGriefing", Bool: func(r *Rules) *bool { return &r.MobGriefing }, store: func(d *leveldat.Data) any { return &d.MobGriefing }},
+	{Name: "doWeatherCycle", Cheat: true, Bool: func(r *Rules) *bool { return &r.DoWeatherCycle }, store: func(d *leveldat.Data) any { return &d.DoWeatherCycle }},
+	{Name: "drowningDamage", Cheat: true, Bool: func(r *Rules) *bool { return &r.DrowningDamage }, store: func(d *leveldat.Data) any { return &d.DrowningDamage }},
+	{Name: "fallDamage", Cheat: true, Bool: func(r *Rules) *bool { return &r.FallDamage }, store: func(d *leveldat.Data) any { return &d.FallDamage }},
+	{Name: "fireDamage", Cheat: true, Bool: func(r *Rules) *bool { return &r.FireDamage }, store: func(d *leveldat.Data) any { return &d.FireDamage }},
+	{Name: "keepInventory", Cheat: true, Bool: func(r *Rules) *bool { return &r.KeepInventory }, store: func(d *leveldat.Data) any { return &d.KeepInventory }},
+	{Name: "mobGriefing", Cheat: true, Bool: func(r *Rules) *bool { return &r.MobGriefing }, store: func(d *leveldat.Data) any { return &d.MobGriefing }},
 	{Name: "pvp", Bool: func(r *Rules) *bool { return &r.PVP }, store: func(d *leveldat.Data) any { return &d.PVP }},
 	{Name: "showCoordinates", Bool: func(r *Rules) *bool { return &r.ShowCoordinates }, store: func(d *leveldat.Data) any { return &d.ShowCoordinates }},
 	{Name: "playerWaypoints", Int: func(r *Rules) *int32 { return &r.PlayerWaypoints }, Min: math.MinInt32, Max: math.MaxInt32, store: func(d *leveldat.Data) any { return &d.PlayerWaypoints }},
 	{Name: "showDaysPlayed", Bool: func(r *Rules) *bool { return &r.ShowDaysPlayed }, store: func(d *leveldat.Data) any { return &d.ShowDaysPlayed }},
 	{Name: "naturalRegeneration", Bool: func(r *Rules) *bool { return &r.NaturalRegeneration }, store: func(d *leveldat.Data) any { return &d.NaturalRegeneration }},
 	{Name: "tntExplodes", Bool: func(r *Rules) *bool { return &r.TNTExplodes }, store: func(d *leveldat.Data) any { return &d.TNTExplodes }},
-	{Name: "sendCommandFeedback", Bool: func(r *Rules) *bool { return &r.SendCommandFeedback }, store: func(d *leveldat.Data) any { return &d.SendCommandFeedback }},
-	{Name: "maxCommandChainLength", Int: func(r *Rules) *int32 { return &r.MaxCommandChainLength }, Min: math.MinInt32, Max: math.MaxInt32, store: func(d *leveldat.Data) any { return &d.MaxCommandChainLength }},
-	{Name: "doInsomnia", Bool: func(r *Rules) *bool { return &r.DoInsomnia }, store: func(d *leveldat.Data) any { return &d.DoInsomnia }},
-	{Name: "commandBlocksEnabled", Bool: func(r *Rules) *bool { return &r.CommandBlocksEnabled }, store: func(d *leveldat.Data) any { return &d.CommandBlocksEnabled }},
-	{Name: "randomTickSpeed", Int: func(r *Rules) *int32 { return &r.RandomTickSpeed }, Min: 0, Max: 4096, store: func(d *leveldat.Data) any { return &d.RandomTickSpeed }},
+	{Name: "sendCommandFeedback", Cheat: true, Bool: func(r *Rules) *bool { return &r.SendCommandFeedback }, store: func(d *leveldat.Data) any { return &d.SendCommandFeedback }},
+	{Name: "maxCommandChainLength", Cheat: true, Int: func(r *Rules) *int32 { return &r.MaxCommandChainLength }, Min: math.MinInt32, Max: math.MaxInt32, store: func(d *leveldat.Data) any { return &d.MaxCommandChainLength }},
+	{Name: "doInsomnia", Cheat: true, Bool: func(r *Rules) *bool { return &r.DoInsomnia }, store: func(d *leveldat.Data) any { return &d.DoInsomnia }},
+	{Name: "commandBlocksEnabled", Cheat: true, Bool: func(r *Rules) *bool { return &r.CommandBlocksEnabled }, store: func(d *leveldat.Data) any { return &d.CommandBlocksEnabled }},
+	{Name: "randomTickSpeed", Cheat: true, Int: func(r *Rules) *int32 { return &r.RandomTickSpeed }, Min: 0, Max: 4096, store: func(d *leveldat.Data) any { return &d.RandomTickSpeed }},
 	{Name: "doImmediateRespawn", Bool: func(r *Rules) *bool { return &r.DoImmediateRespawn }, store: func(d *leveldat.Data) any { return &d.DoImmediateRespawn }},
 	{Name: "showDeathMessages", Bool: func(r *Rules) *bool { return &r.ShowDeathMessages }, store: func(d *leveldat.Data) any { return &d.ShowDeathMessages }},
-	{Name: "functionCommandLimit", Int: func(r *Rules) *int32 { return &r.FunctionCommandLimit }, Min: 0, Max: 10000, store: func(d *leveldat.Data) any { return &d.FunctionCommandLimit }},
+	{Name: "functionCommandLimit", Cheat: true, Int: func(r *Rules) *int32 { return &r.FunctionCommandLimit }, Min: 0, Max: 10000, store: func(d *leveldat.Data) any { return &d.FunctionCommandLimit }},
 	{Name: "spawnRadius", Int: func(r *Rules) *int32 { return &r.SpawnRadius }, Min: 0, Max: 128, store: func(d *leveldat.Data) any { return &d.SpawnRadius }},
 	{Name: "showTags", Bool: func(r *Rules) *bool { return &r.ShowTags }, store: func(d *leveldat.Data) any { return &d.ShowTags }},
-	{Name: "freezeDamage", Bool: func(r *Rules) *bool { return &r.FreezeDamage }, store: func(d *leveldat.Data) any { return &d.FreezeDamage }},
+	{Name: "freezeDamage", Cheat: true, Bool: func(r *Rules) *bool { return &r.FreezeDamage }, store: func(d *leveldat.Data) any { return &d.FreezeDamage }},
 	{Name: "respawnBlocksExplode", Bool: func(r *Rules) *bool { return &r.RespawnBlocksExplode }, store: func(d *leveldat.Data) any { return &d.RespawnBlocksExplode }},
-	{Name: "showBorderEffect", Bool: func(r *Rules) *bool { return &r.ShowBorderEffect }, store: func(d *leveldat.Data) any { return &d.ShowBorderEffect }},
+	{Name: "showBorderEffect", Cheat: true, Bool: func(r *Rules) *bool { return &r.ShowBorderEffect }, store: func(d *leveldat.Data) any { return &d.ShowBorderEffect }},
 	{Name: "showRecipeMessages", Bool: func(r *Rules) *bool { return &r.ShowRecipeMessages }, store: func(d *leveldat.Data) any { return &d.ShowRecipeMessages }},
 	{Name: "playersSleepingPercentage", Int: func(r *Rules) *int32 { return &r.PlayersSleepingPercentage }, Min: math.MinInt32, Max: math.MaxInt32, store: func(d *leveldat.Data) any { return &d.PlayersSleepingPercentage }},
 	{Name: "projectilesCanBreakBlocks", Bool: func(r *Rules) *bool { return &r.ProjectilesCanBreakBlocks }, store: func(d *leveldat.Data) any { return &d.ProjectilesCanBreakBlocks }},
@@ -243,10 +245,14 @@ func (r Rules) Changed(old Rules) []protocol.GameRule {
 	return out
 }
 
-// String lists every rule and its value as /gamerule does.
-func (r Rules) String() string {
+// List is every rule and its value as /gamerule tells them; without cheats, only the rules that
+// can be changed then.
+func (r Rules) List(cheats bool) string {
 	parts := make([]string, 0, len(rules)+1)
 	for i := range rules {
+		if rules[i].Cheat && !cheats {
+			continue
+		}
 		parts = append(parts, rules[i].Name+" = "+rules[i].Text(&r))
 		if rules[i].Name == "playerWaypoints" {
 			parts = append(parts, locatorBar+" = "+strconv.FormatBool(r.PlayerWaypoints != 0))
