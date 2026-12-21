@@ -46,7 +46,8 @@ func (m *Mob) applyBody() {
 	}
 	w, h := b.Width, b.Height
 	b.MaxAutoStep = defaultMaxAutoStep
-	b.PowderSnowWalker = false
+	// Leather boots count as can_stand_on_powder_snow here too: the mob climbs in it.
+	b.PowderSnowWalker = m.climbsPowderSnow()
 	_, jumpPrevented := b.LowJumpBlock(physWorld{&m.v})
 	m.states.ApplyBody(b, jumpPrevented, m.wasdControlled())
 	b.Width, b.Height = w, h
