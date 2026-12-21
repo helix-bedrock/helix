@@ -221,13 +221,16 @@ type Mob struct {
 	// blends are the parents' attributes a baby blends into its first roll.
 	blends   [rollCount]attrBlend
 	families []string
-	sel      goal.Selector
-	nv       *nav.Navigation
-	navigate navigator
-	finder   *path.Finder
-	movement component.Movement
-	hasMove  bool
-	ctl      move.Control
+	// molangVars are the variable. variables Molang expressions set on the mob, by full
+	// lower-case name (variable.x); nil until the first one.
+	molangVars map[string]molangValue
+	sel        goal.Selector
+	nv         *nav.Navigation
+	navigate   navigator
+	finder     *path.Finder
+	movement   component.Movement
+	hasMove    bool
+	ctl        move.Control
 	// trace records what the mob does each tick while someone watches it (trace.go);
 	// tracePathAt is the path length and node last recorded.
 	trace       *trace.Log

@@ -15,8 +15,10 @@ import (
 // ambient_sound_interval, heartbeat, eat_block, property defaults and set_property. Numbers,
 // strings, ! - * / + -, comparisons, && ||, ?: (and ? without an else, which is 0), and the
 // math functions and queries below. Names are case-insensitive and q./v. are short for
-// query./variable. as in BDS. Statements, variables and arrow access are not supported: an
-// expression using them does not compile and the component keeps its default.
+// query./variable. as in BDS. Statements work too: variables (variable. stays with the mob,
+// temp. ends with the evaluation), ??, braces and return. Loops, arrays, context. and arrow
+// access are not supported: an expression using them does not compile and the component keeps
+// its default.
 //
 // A query about something the engine does not have yet answers as BDS does for a mob without
 // it: is_using_item 0 (mobs use no items yet), player_level 0.
@@ -36,6 +38,16 @@ const (
 	molangBinary
 	molangCond
 	molangCall
+	// molangVar reads a variable (variable. or temp.), str is its full name.
+	molangVar
+	// molangAssign stores args[1] in the variable args[0].
+	molangAssign
+	// molangCoalesce is ??: args[0], or args[1] when args[0] is a variable never set.
+	molangCoalesce
+	// molangBlock runs its args in order: a text with statements, or braces.
+	molangBlock
+	// molangReturn ends the expression with the value of args[0].
+	molangReturn
 )
 
 // molangCallID is a query or math function.
@@ -156,7 +168,7 @@ func (f molangFunc) eval(behavior.Mob) float32 { return f.e.eval(f.m) }
 // parseMolang parses an expression.
 func parseMolang(src string) (*molangExpr, error) {
 	p := molangParser{src: src}
-	e, err := p.ternary()
+	e, err := p.statements(false)
 	if err != nil {
 		return nil, err
 	}
@@ -188,6 +200,84 @@ func (p *molangParser) eat(tok string) bool {
 		return true
 	}
 	return false
+}
+
+// statements parses statements up to the end, or to the } that closes braces. One expression
+// without ; or = gives itself; with either the text is a list, and has to end with a ;.
+func (p *molangParser) statements(braces bool) (*molangExpr, error) {
+	var list []*molangExpr
+	closed, complete := true, braces
+	for {
+		p.space()
+		if p.i >= len(p.src) || braces && p.src[p.i] == '}' {
+			break
+		}
+		if p.eat(";") {
+			closed, complete = true, true
+			continue
+		}
+		if !closed {
+			return nil, fmt.Errorf("molang: missing ; at %d", p.i)
+		}
+		e, err := p.statement()
+		if err != nil {
+			return nil, err
+		}
+		list, closed = append(list, e), false
+		complete = complete || e.kind == molangAssign
+	}
+	switch {
+	case len(list) == 0:
+		return nil, errMolangEnd
+	case !complete:
+		return list[0], nil
+	case !closed:
+		return nil, fmt.Errorf("molang: missing ; at %d", p.i)
+	}
+	return &molangExpr{kind: molangBlock, args: list}, nil
+}
+
+// statement parses one statement: return, an assignment or an expression.
+func (p *molangParser) statement() (*molangExpr, error) {
+	p.space()
+	const word = "return"
+	if end := p.i + len(word); end < len(p.src) && strings.EqualFold(p.src[p.i:end], word) &&
+		!isMolangName(p.src[end]) && p.src[end] != '.' {
+		p.i = end
+		v, err := p.expression()
+		if err != nil {
+			return nil, err
+		}
+		return &molangExpr{kind: molangReturn, args: []*molangExpr{v}}, nil
+	}
+	l, err := p.expression()
+	if err != nil || !p.eat("=") {
+		return l, err
+	}
+	if l.kind != molangVar {
+		return nil, fmt.Errorf("molang: only a variable can be set, at %d", p.i)
+	}
+	v, err := p.expression()
+	if err != nil {
+		return nil, err
+	}
+	return &molangExpr{kind: molangAssign, args: []*molangExpr{l, v}}, nil
+}
+
+// expression parses a value: ?: parts joined by ??, the loosest operator.
+func (p *molangParser) expression() (*molangExpr, error) {
+	l, err := p.ternary()
+	if err != nil {
+		return nil, err
+	}
+	for p.eat("??") {
+		r, err := p.ternary()
+		if err != nil {
+			return nil, err
+		}
+		l = &molangExpr{kind: molangCoalesce, args: []*molangExpr{l, r}}
+	}
+	return l, nil
 }
 
 func (p *molangParser) ternary() (*molangExpr, error) {
@@ -277,12 +367,22 @@ func (p *molangParser) primary() (*molangExpr, error) {
 	switch {
 	case c == '(':
 		p.i++
-		e, err := p.ternary()
+		e, err := p.expression()
 		if err != nil {
 			return nil, err
 		}
 		if !p.eat(")") {
 			return nil, fmt.Errorf("molang: missing ) at %d", p.i)
+		}
+		return e, nil
+	case c == '{':
+		p.i++
+		e, err := p.statements(true)
+		if err != nil {
+			return nil, err
+		}
+		if !p.eat("}") {
+			return nil, errMolangEnd
 		}
 		return e, nil
 	case c == '\'':
@@ -341,6 +441,9 @@ func (p *molangParser) name() (*molangExpr, error) {
 			name = long + "." + rest
 		}
 	}
+	if head, rest, _ := strings.Cut(name, "."); (head == "variable" || head == "temp") && rest != "" {
+		return &molangExpr{kind: molangVar, str: name}, nil
+	}
 	fn, ok := molangCalls[name]
 	if !ok {
 		return nil, fmt.Errorf("molang: %s not supported", name)
@@ -348,7 +451,7 @@ func (p *molangParser) name() (*molangExpr, error) {
 	e := &molangExpr{kind: molangCall, call: fn.id}
 	if p.eat("(") && !p.eat(")") {
 		for {
-			a, err := p.ternary()
+			a, err := p.expression()
 			if err != nil {
 				return nil, err
 			}
@@ -388,12 +491,64 @@ type molangValue struct {
 type molangRun struct {
 	// m is the mob the expression is about; nil outside a mob (tests), where nothing asks for it.
 	m *Mob
+	// temps are the temp. variables, gone after the evaluation (and the variable. ones without
+	// a mob).
+	temps map[string]molangValue
+	// returned says a return ended the expression, and result is what it gave.
+	returned bool
+	result   molangValue
 }
 
-// eval evaluates the expression for m as a number. A text is 0.
+// eval evaluates the expression for m as a number. A text is 0, and so are statements without
+// a return.
 func (e *molangExpr) eval(m *Mob) float32 {
 	r := molangRun{m: m}
-	return e.value(&r).num
+	v := e.value(&r)
+	if r.returned {
+		v = r.result
+	}
+	return v.num
+}
+
+// vars is where the variable name lives, nil when none was set there yet.
+func (r *molangRun) vars(name string) map[string]molangValue {
+	if r.m != nil && strings.HasPrefix(name, "variable.") {
+		return r.m.molangVars
+	}
+	return r.temps
+}
+
+// set stores v in the variable name.
+func (r *molangRun) set(name string, v molangValue) {
+	vars := r.vars(name)
+	if vars == nil {
+		vars = make(map[string]molangValue)
+		if r.m != nil && strings.HasPrefix(name, "variable.") {
+			r.m.molangVars = vars
+		} else {
+			r.temps = vars
+		}
+	}
+	vars[name] = v
+}
+
+// assign runs a molangAssign. A variable set to another one takes its members too: after
+// v.a.x = 1; v.b = v.a; v.b.x is 1.
+func (e *molangExpr) assign(r *molangRun) {
+	to, from := e.args[0].str, e.args[1]
+	v := from.value(r)
+	if from.kind == molangVar {
+		members := make(map[string]molangValue)
+		for name, member := range r.vars(from.str) {
+			if rest, ok := strings.CutPrefix(name, from.str+"."); ok {
+				members[to+"."+rest] = member
+			}
+		}
+		for name, member := range members {
+			r.set(name, member)
+		}
+	}
+	r.set(to, v)
 }
 
 // value evaluates the expression, which may give a text.
@@ -409,6 +564,29 @@ func (e *molangExpr) value(r *molangRun) molangValue {
 	case e.kind == molangCall && e.call == callProperty:
 		if v, ok := r.m.inst.Property(e.args[0].str); ok {
 			return molangValue{num: v.Number, str: v.String, text: v.IsString}
+		}
+		return molangValue{}
+	case e.kind == molangVar:
+		return r.vars(e.str)[e.str]
+	case e.kind == molangCoalesce:
+		if l := e.args[0]; l.kind == molangVar {
+			if _, ok := r.vars(l.str)[l.str]; !ok {
+				return e.args[1].value(r)
+			}
+		}
+		return e.args[0].value(r)
+	case e.kind == molangAssign:
+		e.assign(r)
+		return molangValue{}
+	case e.kind == molangReturn:
+		r.result = e.args[0].value(r)
+		r.returned = true
+		return molangValue{}
+	case e.kind == molangBlock:
+		for _, s := range e.args {
+			if s.value(r); r.returned {
+				break
+			}
 		}
 		return molangValue{}
 	}
