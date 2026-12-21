@@ -27,18 +27,10 @@ func (t EntityTarget) Name() string {
 			return tag
 		}
 	}
-	if o, ok := t.e.Owner().(typedOwner); ok {
-		return strings.TrimPrefix(o.Type(), "minecraft:")
+	if typ := t.entityType(); typ != "" {
+		return strings.TrimPrefix(typ, "minecraft:")
 	}
 	return "entity"
-}
-
-// entityType is the identifier the selector's type argument compares with.
-func (t EntityTarget) entityType() string {
-	if o, ok := t.e.Owner().(typedOwner); ok {
-		return o.Type()
-	}
-	return ""
 }
 
 // KillCreative reports whether /kill leaves a player alone as BDS's KillCommand filter
