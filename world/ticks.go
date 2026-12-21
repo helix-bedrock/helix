@@ -171,8 +171,13 @@ type tickQueue struct {
 	// ticks is the heap, earliest tick first.
 	ticks []heapTick
 	// index is the slot of each key's tick, and slots the heap position of the tick in each
-	// slot: a tick moving in the heap writes its slot, and only adding and taking out a tick
-	// write the map. data is, per slot, what its tick is for. free lists the slots not in use.
+	// slot: a tick moving in the heap writes its slot, and only adding a tick writes the map.
+	// data is, per slot, what its tick is for. free lists the slots not in use.
+	//
+	// Taking a tick out leaves its entry in index: deleting from a map that ticks go in and
+	// out of all the time fills it with deleted markers that every lookup has to step over
+	// (most of the cost of taking a tick out). An entry counts only while its slot is in use
+	// for the same key (see slotOf); reindex drops the stale ones once they outnumber the ticks.
 	index map[tickKey]int32
 	slots []int32
 	data  []tickData
@@ -285,12 +290,14 @@ func (q *tickQueue) save() []chunk.ScheduledBlockUpdate {
 // the same key if there is one.
 func (q *tickQueue) push(pos cube.Pos, block, typ uint32, time int64, priority int32) {
 	k := keyOf(pos, typ)
-	if s, ok := q.index[k]; ok {
+	if s, ok := q.slotOf(k); ok {
 		q.merge(int(q.slots[s]), block, time, priority)
 		return
 	}
 	if q.index == nil {
 		q.index = make(map[tickKey]int32)
+	} else if len(q.index) >= 2*len(q.ticks)+staleTicks {
+		q.reindex()
 	}
 	s := q.newSlot()
 	q.index[k] = s
@@ -300,6 +307,37 @@ func (q *tickQueue) push(pos cube.Pos, block, typ uint32, time int64, priority i
 	i := len(q.ticks) - 1
 	q.slots[s] = int32(i) //nolint:gosec // at most a chunk of ticks
 	q.up(i)
+}
+
+// staleTicks is how many more entries than twice its ticks a queue's index may hold before
+// reindex drops the stale ones.
+const staleTicks = 64
+
+// freeType marks a slot not in use in its data: no block type has it.
+const freeType = ^uint32(0)
+
+// slotOf returns the slot of the tick waiting with key k, if there is one: index's entry
+// for k, if that slot is in use for k.
+func (q *tickQueue) slotOf(k tickKey) (int32, bool) {
+	s, ok := q.index[k]
+	if !ok || int(s) >= len(q.slots) {
+		return 0, false
+	}
+	d := &q.data[s]
+	if d.typ == freeType || keyOf(d.pos, d.typ) != k {
+		return 0, false
+	}
+	return s, true
+}
+
+// reindex rebuilds index from the ticks waiting, dropping the entries of ticks taken out.
+func (q *tickQueue) reindex() {
+	clear(q.index)
+	for i := range q.ticks {
+		s := q.ticks[i].slot
+		d := &q.data[s]
+		q.index[keyOf(d.pos, d.typ)] = s
+	}
 }
 
 // newSlot returns a slot not in use.
@@ -431,7 +469,7 @@ func (q *tickQueue) remove(i int) scheduledTick {
 	h := q.ticks[i]
 	t := q.taken(&h)
 	last := len(q.ticks) - 1
-	delete(q.index, keyOf(t.pos, t.typ))
+	q.data[h.slot].typ = freeType
 	q.free = append(q.free, h.slot)
 	q.pending[h.slot] = q.pending[h.slot][:0]
 	if i != last {
@@ -457,7 +495,7 @@ func (q *tickQueue) pop() scheduledTick { return q.remove(0) }
 
 // at returns the tick waiting at pos for blocks of type typ, and its heap position.
 func (q *tickQueue) at(pos cube.Pos, typ uint32) (*heapTick, int, bool) {
-	s, ok := q.index[keyOf(pos, typ)]
+	s, ok := q.slotOf(keyOf(pos, typ))
 	if !ok {
 		return nil, 0, false
 	}

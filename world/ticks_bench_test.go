@@ -63,3 +63,21 @@ func BenchmarkTickQueueLoad(b *testing.B) {
 		q.release() // its chunk unloads: the next load takes the memory again
 	}
 }
+
+// BenchmarkTickQueueChurn takes the earliest tick and asks for one at another block, as
+// flowing liquid does: the keys taken out are not the ones put in, which is what leaves a hash
+// index full of deleted entries. Must report 0 allocs/op.
+func BenchmarkTickQueueChurn(b *testing.B) {
+	var q tickQueue
+	fillBenchQueue(&q)
+	next := benchQueueTicks
+	b.ReportAllocs()
+	b.ResetTimer()
+	for range b.N {
+		at := q.ticks[0].time
+		q.pop()
+		i := next % (4 * benchQueueTicks)
+		next++
+		q.push(cube.Pos{i & 15, i >> 8, i >> 4 & 15}, 1, 1, at+64, 0)
+	}
+}
