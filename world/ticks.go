@@ -170,6 +170,7 @@ func (q *tickQueue) load(ticks []chunk.ScheduledBlockUpdate, clock int64, typeOf
 		q.index = make(map[tickKey]int32, len(ticks))
 		q.ticks = slices.Grow(q.ticks, len(ticks))
 		q.slots = slices.Grow(q.slots, len(ticks))
+		q.pending = slices.Grow(q.pending, len(ticks))
 	}
 	for _, t := range ticks {
 		if typ := typeOf(t.Block); present(t.Pos, typ) {
