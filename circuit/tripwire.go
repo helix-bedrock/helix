@@ -2,6 +2,7 @@ package circuit
 
 import (
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix/block/attach"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/redstone"
@@ -145,7 +146,7 @@ func (t *Ticker) hookSound(r *world.Region, pos cube.Pos, block uint32, attached
 func (t *Ticker) hookHeld(r *world.Region, pos cube.Pos, block uint32) bool {
 	f := hookHolders[hookDirection(t.blocks.States(block))]
 	b, ok := r.Block(fromPos(toPos(pos).Side(f)), 0)
-	return ok && t.attach.Supports(b, cube.Face(f.Opposite()))
+	return ok && t.attach.Holds(b, cube.Face(f.Opposite()), attach.Full)
 }
 
 // hookTick has a hook look again, and breaks one that lost its holder.

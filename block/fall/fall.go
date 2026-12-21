@@ -120,14 +120,16 @@ type Table struct {
 	air     uint32
 	info    []stateInfo
 	support SupportFunc
+	// snowSupport tells which blocks hold a snow layer on top; support when unset.
+	snowSupport SupportFunc
 	// snow is the snow layer by height, and covered the same with covered_bit set.
 	snow, covered [snowLayers]uint32
 	// scaffold is the scaffolding state by stability, stability_check and bottom.
 	scaffold [scaffoldLoose + 1][2][2]uint32
 }
 
-// New reads the rules for every block state. support tells which blocks hold a snow layer
-// on top.
+// New reads the rules for every block state. support tells which blocks hold scaffolding,
+// and a snow layer until SetSnowSupport.
 func New(blocks *registry.Blocks, support SupportFunc) (*Table, error) {
 	bp, err := data.BreakPlaceData()
 	if err != nil {
@@ -236,8 +238,15 @@ func (t *Table) SnowSurvives(r *world.Region, pos cube.Pos) bool {
 	case s.noSnow:
 		return false
 	}
+	if t.snowSupport != nil {
+		return t.snowSupport(below, cube.FaceUp)
+	}
 	return t.support != nil && t.support(below, cube.FaceUp)
 }
+
+// SetSnowSupport sets which blocks hold a snow layer on top: BDS asks a full hold (centre and
+// edge), which the top of a fence or wall does not give. Call it before the table is used.
+func (t *Table) SetSnowSupport(f SupportFunc) { t.snowSupport = f }
 
 // StopsFalling reports whether a falling block of block at pos lands this tick, given
 // whether it stands on something: BDS's shouldStopFalling. On ground it stops unless a

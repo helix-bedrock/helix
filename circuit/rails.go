@@ -2,6 +2,7 @@ package circuit
 
 import (
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix/block/attach"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/redstone"
 	"github.com/helix-bedrock/world/cube"
@@ -391,12 +392,12 @@ func (t *Ticker) railComponent(c *regionCircuit, pos cube.Pos, block uint32, loa
 	}
 }
 
-// railSurvives is BDS's rail canSurvive: the block below holds it, and a slope also needs
-// the block it climbs to hold it.
+// railSurvives is BDS's rail canSurvive: the block below gives an edge hold on its top, and a
+// slope also needs one from the block it climbs. (Placing one asks a full hold.)
 func (t *Ticker) railSurvives(r *world.Region, pos cube.Pos, block uint32) bool {
 	holds := func(at cube.Pos) bool {
 		b, ok := r.Block(at, 0)
-		return ok && t.attach.Supports(b, cube.FaceUp)
+		return ok && t.attach.Holds(b, cube.FaceUp, attach.Edge)
 	}
 	if !holds(pos.Side(cube.FaceDown)) {
 		return false

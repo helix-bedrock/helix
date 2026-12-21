@@ -5,6 +5,8 @@ import (
 
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/world/cube"
+
+	"github.com/helix-bedrock/helix-data/blockname"
 )
 
 func TestSupports(t *testing.T) {
@@ -116,6 +118,32 @@ func TestRuleOf(t *testing.T) {
 	for id := range uint32(reg.Blocks.Count()) { //nolint:gosec // block state count
 		if got, want := table.ruleOf(id), table.rules[reg.Blocks.Name(id)]; got != want {
 			t.Fatalf("%s: rule %q, want %q", reg.Blocks.Name(id), got, want)
+		}
+	}
+}
+
+// TestHolds checks the kinds of hold on a top face: a fence holds a torch and a bed but no rail,
+// a composter a bed but no torch, a dirt path nothing.
+func TestHolds(t *testing.T) {
+	table, reg := vanillaTable(t)
+	for _, c := range []struct {
+		name                    string
+		center, edge, any, full bool
+	}{
+		{blockname.OakFence, true, false, true, false},
+		{blockname.Composter, false, true, true, false},
+		{blockname.GrassPath, false, false, false, false},
+		{"minecraft:farmland", false, false, false, false},
+		{blockname.Stone, true, true, true, true},
+	} {
+		b, ok := reg.Blocks.Block(c.name)
+		if !ok {
+			t.Fatalf("no %s", c.name)
+		}
+		for kind, want := range map[Kind]bool{Center: c.center, Edge: c.edge, Any: c.any, Full: c.full} {
+			if got := table.Holds(b, cube.FaceUp, kind); got != want {
+				t.Errorf("%s kind %d: %v, want %v", c.name, kind, got, want)
+			}
 		}
 	}
 }

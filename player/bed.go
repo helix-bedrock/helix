@@ -8,6 +8,7 @@ import (
 	"github.com/helix-bedrock/entity/behavior"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix/block/attach"
 	"github.com/helix-bedrock/helix/block/blockuse"
 	"github.com/helix-bedrock/helix/game/daytime"
 	"github.com/helix-bedrock/helix/game/direction"
@@ -198,6 +199,9 @@ func (p *Player) tryBed(r *world.Region, clicked, foot cube.Pos, block uint32, h
 	footState := blockuse.BedSet(blocks, blockuse.BedWithFacing(blocks, block, facing), blockuse.BedHead, false)
 	headState := blockuse.BedSet(blocks, footState, blockuse.BedHead, true)
 	if !p.bedFits(r, foot, head, block) || p.endPortalNear(r, foot) {
+		// The client may have shown the bed: both halves go back to what the server has.
+		p.sendBlock(r, foot)
+		p.sendBlock(r, head)
 		return false
 	}
 	if g := p.s.game; g.placeEv.Has() {
@@ -224,7 +228,8 @@ func (p *Player) tryBed(r *world.Region, clicked, foot cube.Pos, block uint32, h
 }
 
 // bedFits reports whether both halves of a bed may go at foot and head: each can be built
-// over, holds no lava, and stands on a block that supports it.
+// over, holds no lava, and stands on a block whose top gives any hold (not a dirt path,
+// farmland or a bottom slab).
 func (p *Player) bedFits(r *world.Region, foot, head cube.Pos, block uint32) bool {
 	blocks := p.s.reg.Blocks
 	for _, at := range [...]cube.Pos{foot, head} {
@@ -233,7 +238,7 @@ func (p *Player) bedFits(r *world.Region, foot, head cube.Pos, block uint32) boo
 			return false
 		}
 		under, okUnder := r.Block(at.Side(cube.FaceDown), 0)
-		if !okUnder || !p.s.attach.Supports(under, cube.FaceUp) {
+		if !okUnder || !p.s.attach.Holds(under, cube.FaceUp, attach.Any) {
 			return false
 		}
 	}
