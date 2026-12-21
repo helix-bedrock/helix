@@ -375,38 +375,63 @@ func gridUnit(n int) float32 {
 
 // blastRay walks one ray until it fades.
 func (s *Host) blastRay(r *world.Region, cc *world.ChunkCache, e *Explosion, dir mgl32.Vec3, seen map[cube.Pos]struct{}, out []cube.Pos) []cube.Pos {
-	blocks := s.reg.Blocks
 	left := (rand.Float32()*explosionRandom + explosionBase) * e.Radius //nolint:gosec // an explosion, not a secret
+	return s.walkRay(r, cc, e, dir, left, seen, out)
+}
+
+// walkRay walks a ray with strength left until it fades. A step is shorter than a block, so
+// a few steps in a row stand in one block: its reads and cost are worked out once per block.
+func (s *Host) walkRay(r *world.Region, cc *world.ChunkCache, e *Explosion, dir mgl32.Vec3, left float32, seen map[cube.Pos]struct{}, out []cube.Pos) []cube.Pos {
+	blocks := s.reg.Blocks
 	at := e.Pos
+	var (
+		last                 cube.Pos
+		have                 bool
+		water, solid, spared bool
+		cost                 float32
+	)
 	for left > 0 {
 		pos := world.BlockAt(at)
-		b, ok := r.CachedBlock(cc, pos, 0)
-		if !ok {
-			break
-		}
-		if !e.AllowUnderwater {
-			if extra, has := r.CachedBlock(cc, pos, 1); has && blocks.Properties(extra).Material == registry.MaterialWater {
-				left = 0
+		if !have || pos != last {
+			b, ok := r.CachedBlock(cc, pos, 0)
+			if !ok {
+				break
+			}
+			last, have = pos, true
+			water = false
+			if !e.AllowUnderwater {
+				if extra, has := r.CachedBlock(cc, pos, 1); has && blocks.Properties(extra).Material == registry.MaterialWater {
+					water = true
+				}
+			}
+			props := blocks.Properties(b)
+			liquid := props.Material == registry.MaterialWater || props.Material == registry.MaterialLava
+			solid = b != blocks.Air() && (!e.AllowUnderwater || !liquid)
+			if solid {
+				var resistance float32
+				if !e.IgnoreResistance {
+					resistance = props.ExplosionResistance
+				}
+				spared = e.Spares != nil && e.Spares(blocks.Name(b))
+				if (e.Source != nil || e.CapResistance) && !spared {
+					resistance = min(resistance, e.MaxResistance/sourceCap)
+				}
+				cost = (resistance + resistanceAdd) * resistanceShare
 			}
 		}
-		props := blocks.Properties(b)
+		if water {
+			left = 0
+		}
 		add := e.Fire
-		liquid := props.Material == registry.MaterialWater || props.Material == registry.MaterialLava
-		if b != blocks.Air() && (!e.AllowUnderwater || !liquid) {
-			var resistance float32
-			if !e.IgnoreResistance {
-				resistance = props.ExplosionResistance
-			}
-			spared := e.Spares != nil && e.Spares(blocks.Name(b))
-			if (e.Source != nil || e.CapResistance) && !spared {
-				resistance = min(resistance, e.MaxResistance/sourceCap)
-			}
-			left -= (resistance + resistanceAdd) * resistanceShare
+		if solid {
+			left -= cost
 			add = left > 0 && !spared
 		}
-		if _, dup := seen[pos]; add && !dup {
-			seen[pos] = struct{}{}
-			out = append(out, pos)
+		if add {
+			if _, dup := seen[pos]; !dup {
+				seen[pos] = struct{}{}
+				out = append(out, pos)
+			}
 		}
 		at = at.Add(dir.Mul(explosionStep))
 		left -= explosionFade
