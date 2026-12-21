@@ -265,8 +265,20 @@ func (o *Mob) config(pos mgl32.Vec3, rot world.Rotation) world.EntityConfig {
 	return world.EntityConfig{
 		UniqueID: int64(o.m.ID()), RuntimeID: o.m.RuntimeID(), Pos: pos, Rot: rot,
 		Owner: o, Actor: true, Spawn: o.spawnPackets, Move: o.movePacket, Physics: o.physics, Publish: o.publish, Serial: o.goals, Think: o.think, Input: o.apply, Save: o.saveEntity,
-		TickAnywhere: o.isGlobal(),
+		TickAnywhere: o.isGlobal(), StaySeen: o.staySeen(),
 	}
+}
+
+// staySeen keeps an ender dragon shown to a player once it was sent, however far it flies,
+// as BDS does for its autonomous actors: the dragon is always autonomous, and BDS keeps such
+// an actor on a client that has it until the actor is gone, not only while it is inside the
+// player's entity disc. The client needs the dragon to show its boss bar and the End fog, so
+// they stay for the whole fight. Nil (the disc only) for every other mob.
+func (o *Mob) staySeen() func(*world.Entity) bool {
+	if o.m.Type() != entityname.EnderDragon {
+		return nil
+	}
+	return func(*world.Entity) bool { return true }
 }
 
 // isGlobal reports whether the mob is a global actor, as in BDS: it ticks every tick
