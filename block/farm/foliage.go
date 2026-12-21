@@ -199,7 +199,8 @@ func (t *Ticker) foliageSurvives(r *world.Region, pos cube.Pos, block, below uin
 	case ruleWitherRose:
 		return soils[below] || k.wither[below]
 	case ruleDeadBush:
-		return soils[below] || t.hasTag(below, tagSand) || below == k.hardenedClay || k.terracotta[below]
+		// The dirt blocks but farmland, as sugar cane.
+		return soils[below] && t.state(below).kind != kindFarmland || t.hasTag(below, tagSand) || below == k.hardenedClay || k.terracotta[below]
 	case ruleDryGrass:
 		return k.dry[below] || below == k.hardenedClay || k.terracotta[below] || soils[below]
 	case ruleAzalea:
