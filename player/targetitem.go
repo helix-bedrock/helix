@@ -34,3 +34,59 @@ func SetTargetHeld(t command.Target, it ItemStack) bool {
 	}
 	return false
 }
+
+// TargetSlot is an equipment slot any command target has, in the order mobs keep them.
+type TargetSlot int
+
+// The equipment slots of a command target.
+const (
+	TargetMainhand TargetSlot = mob.EquipMainhand
+	TargetOffhand  TargetSlot = mob.EquipOffhand
+	TargetHead     TargetSlot = mob.EquipHead
+	TargetChest    TargetSlot = mob.EquipChest
+	TargetLegs     TargetSlot = mob.EquipLegs
+	TargetFeet     TargetSlot = mob.EquipFeet
+	TargetBody     TargetSlot = mob.EquipBody
+)
+
+// TargetEquipment is what a command's target has in an equipment slot, empty for one that
+// wears nothing. Runs: the target's region.
+func TargetEquipment(t command.Target, slot TargetSlot) ItemStack {
+	switch t := t.(type) {
+	case *Player:
+		inv, i := t.equipmentSlot(slot)
+		return inv.Item(i)
+	case EntityTarget:
+		if m, ok := t.e.Owner().(*Mob); ok {
+			return m.items.stacks[slot]
+		}
+	}
+	return ItemStack{}
+}
+
+// SetTargetEquipment puts an item in an equipment slot of a command's target and shows it, any
+// item in any slot. An entity that wears nothing is left alone. Runs: the target's region.
+func SetTargetEquipment(t command.Target, slot TargetSlot, it ItemStack) {
+	switch t := t.(type) {
+	case *Player:
+		inv, i := t.equipmentSlot(slot)
+		inv.SetItem(i, it)
+	case EntityTarget:
+		if m, ok := t.e.Owner().(*Mob); ok {
+			m.setItem(int(slot), it)
+			m.sendEquipment()
+		}
+	}
+}
+
+// equipmentSlot is where a player keeps an equipment slot: which of its inventories, and the
+// slot there.
+func (p *Player) equipmentSlot(slot TargetSlot) (*Inventory, int) {
+	switch slot {
+	case TargetMainhand:
+		return p.Inventory(), int(p.inventory.held)
+	case TargetOffhand:
+		return p.Offhand(), 0
+	}
+	return p.Armour(), int(slot - TargetHead)
+}

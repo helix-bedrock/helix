@@ -66,6 +66,7 @@ var all = []command.Spec{
 	xpSpec,
 	enchantSpec,
 	damageSpec,
+	replaceItemSpec,
 }
 
 // withoutCheats are the commands players may run while the world's cheats are off, as BDS marks

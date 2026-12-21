@@ -44,6 +44,9 @@ func applyComponents(h *player.Host, item player.ItemStack, text string) (player
 			name = "minecraft:" + name
 		}
 		var err string
+		if !supportedComponent(name) {
+			return item, "Component '" + kv.key + "' is not a supported component.", false
+		}
 		item, err = applyComponent(h, item, name, kv.value)
 		if err != "" {
 			return item, err, false
@@ -52,14 +55,18 @@ func applyComponents(h *player.Host, item player.ItemStack, text string) (player
 	return item, "", true
 }
 
-// applyComponent sets one component, or returns BDS's message for why it could not.
-func applyComponent(h *player.Host, item player.ItemStack, name string, value json.RawMessage) (player.ItemStack, string) {
-	var fields map[string]json.RawMessage
+// supportedComponent reports whether a command can set the component.
+func supportedComponent(name string) bool {
 	switch name {
 	case componentCanPlaceOn, componentCanDestroy, componentItemLock, componentKeepOnDeath:
-	default:
-		return item, "Component '" + name + "' is not a supported component."
+		return true
 	}
+	return false
+}
+
+// applyComponent sets one supported component, or returns BDS's message for why it could not.
+func applyComponent(h *player.Host, item player.ItemStack, name string, value json.RawMessage) (player.ItemStack, string) {
+	var fields map[string]json.RawMessage
 	if err := json.Unmarshal(value, &fields); err != nil || fields == nil {
 		return item, "Component '" + name + "' was not an object."
 	}

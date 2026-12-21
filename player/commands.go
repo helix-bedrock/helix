@@ -14,6 +14,8 @@ import (
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
+
+	"github.com/helix-bedrock/helix-data/blockname"
 )
 
 // Commands is the server's command manager, for registering commands at boot. Vanilla
@@ -346,6 +348,7 @@ func (h *Host) setUpCommands() {
 			items = appendCommandNames(items, t.Name)
 		}
 	})
+	items = appendCommandNames(items, blockname.Air) // no item, but /replaceitem empties a slot with it
 	m.SetEnumOptions(command.EnumItem, items)
 	var blocks []string
 	seen := map[string]bool{}
