@@ -147,3 +147,31 @@ func TestHolds(t *testing.T) {
 		}
 	}
 }
+
+// BenchmarkWireOf reads redstone wire's support bits of the block below a wire: from the
+// per-state table and by name, as it did before the table.
+func BenchmarkWireOf(b *testing.B) {
+	table, reg := vanillaTable(b)
+	stone, _ := reg.Blocks.Block(blockname.Stone)
+	for _, c := range []struct {
+		name string
+		f    func(uint32) uint8
+	}{{"table", table.wireOf}, {"names", table.wireFlags}} {
+		b.Run(c.name, func(b *testing.B) {
+			b.ReportAllocs()
+			for b.Loop() {
+				c.f(stone)
+			}
+		})
+	}
+}
+
+// TestWireTable checks the per-state wire bits match working them out by name for every state.
+func TestWireTable(t *testing.T) {
+	table, reg := vanillaTable(t)
+	for id := range uint32(reg.Blocks.Count()) { //nolint:gosec // block state count
+		if got, want := table.wire[id], table.wireFlags(id); got != want {
+			t.Fatalf("%s: wire bits %b, want %b", reg.Blocks.Name(id), got, want)
+		}
+	}
+}

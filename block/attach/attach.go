@@ -51,7 +51,19 @@ type Table struct {
 	// its end, or every state when the rules do not fit a byte, reads rules.
 	rule      []uint8
 	ruleNames []string
+	// wire is, per block state ID known at New, what redstone wire's canSurvive reads of
+	// it: wireDrowns on the liquid layer, wireRests below the wire. A state past its end
+	// goes through wireFlags by name.
+	wire []uint8
 }
+
+// Bits of Table.wire.
+const (
+	// wireDrowns marks water and flowing water: wire in such a block's liquid layer breaks.
+	wireDrowns uint8 = 1 << iota
+	// wireRests marks a block whose top face holds wire: a full hold, glowstone or a lamp.
+	wireRests
+)
 
 // New loads BDS's rules.
 func New(blocks *registry.Blocks) (*Table, error) {
@@ -90,6 +102,10 @@ func New(blocks *registry.Blocks) (*Table, error) {
 		if t.rule != nil {
 			t.rule[id] = i
 		}
+	}
+	t.wire = make([]uint8, blocks.Count())
+	for id := range t.wire {
+		t.wire[id] = t.wireFlags(uint32(id)) //nolint:gosec // a block state ID
 	}
 	return t, nil
 }
@@ -379,20 +395,32 @@ func (t *Table) MayPlace(r *world.Region, pos cube.Pos, block uint32, clicked cu
 // WireSurvives is BDS's canSurvive for redstone wire: no water in the block, and
 // below it a top face with a full hold, glowstone or a lamp.
 func (t *Table) WireSurvives(r *world.Region, pos cube.Pos) bool {
-	if b, ok := r.Block(pos, 1); ok {
-		if n := t.blocks.Name(b); n == blockname.Water || n == blockname.FlowingWater {
-			return false
-		}
-	}
-	b, ok := r.Block(pos.Side(cube.FaceDown), 0)
-	if !ok {
+	if b, ok := r.Block(pos, 1); ok && t.wireOf(b)&wireDrowns != 0 {
 		return false
 	}
-	if t.Holds(b, cube.FaceUp, Full) {
-		return true
+	b, ok := r.Block(pos.Side(cube.FaceDown), 0)
+	return ok && t.wireOf(b)&wireRests != 0
+}
+
+// wireOf is the wire bits of a block state: from the table, or by name past its end.
+func (t *Table) wireOf(block uint32) uint8 {
+	if int(block) < len(t.wire) {
+		return t.wire[block]
 	}
-	n := t.blocks.Name(b)
-	return n == blockname.Glowstone || n == blockname.RedstoneLamp || n == blockname.LitRedstoneLamp
+	return t.wireFlags(block)
+}
+
+// wireFlags works out the wire bits of a block state by its name and holds.
+func (t *Table) wireFlags(block uint32) uint8 {
+	var f uint8
+	n := t.blocks.Name(block)
+	if n == blockname.Water || n == blockname.FlowingWater {
+		f |= wireDrowns
+	}
+	if t.Holds(block, cube.FaceUp, Full) || n == blockname.Glowstone || n == blockname.RedstoneLamp || n == blockname.LitRedstoneLamp {
+		f |= wireRests
+	}
+	return f
 }
 
 // ButtonHeld is BDS's canSurvive for buttons: the block behind gives a full hold on the face
