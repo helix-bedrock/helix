@@ -20,3 +20,15 @@ func TestLocalPosition(t *testing.T) {
 		}
 	}
 }
+
+// TestCoordNumbers checks which numbers a coordinate may be: a point first needs a sign or ~.
+func TestCoordNumbers(t *testing.T) {
+	for s, want := range map[string]bool{
+		"1.": true, "-.5": true, "+.5": true, "~.5": true, "~": true, "^-3.4": true, "+1": true,
+		".5": false, "+-2": false, "1-2": false, "1e3": false, "~-": false, "-": false,
+	} {
+		if _, _, ok := (&scanner{s: s, full: s}).coord(); ok != want {
+			t.Errorf("%q: read %v, want %v", s, ok, want)
+		}
+	}
+}

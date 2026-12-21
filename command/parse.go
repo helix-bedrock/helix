@@ -272,7 +272,8 @@ func (sc *scanner) coord() (Coord, int, bool) {
 	}
 	if num := sc.s[numStart:sc.i]; num != "" {
 		v, err := strconv.ParseFloat(num, 64)
-		if err != nil || !finite32(v) {
+		// A bare .5 is not a coordinate, though 0.5, -.5 and ~.5 are.
+		if err != nil || !finite32(v) || num[0] == '.' && numStart == start {
 			sc.i = start
 			return Coord{}, start, false
 		}
