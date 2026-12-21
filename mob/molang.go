@@ -354,66 +354,105 @@ func molangBool(b bool) float32 {
 	return 0
 }
 
-// eval evaluates the expression for m. Strings are 0 outside function arguments.
+// molangValue is what an expression gives: a number or a text.
+type molangValue struct {
+	// num is the number, 0 for a text.
+	num float32
+	// str is the text.
+	str string
+	// text says the value is str.
+	text bool
+}
+
+// molangRun is one evaluation of an expression.
+type molangRun struct {
+	// m is the mob the expression is about; nil outside a mob (tests), where nothing asks for it.
+	m *Mob
+}
+
+// eval evaluates the expression for m as a number. A text is 0.
 func (e *molangExpr) eval(m *Mob) float32 {
+	r := molangRun{m: m}
+	return e.value(&r).num
+}
+
+// value evaluates the expression, which may give a text.
+func (e *molangExpr) value(r *molangRun) molangValue {
+	switch {
+	case e.kind == molangString:
+		return molangValue{str: e.str, text: true}
+	case e.kind == molangCond:
+		if e.args[0].number(r) != 0 {
+			return e.args[1].value(r)
+		}
+		return e.args[2].value(r)
+	case e.kind == molangCall && e.call == callProperty:
+		if v, ok := r.m.inst.Property(e.args[0].str); ok {
+			return molangValue{num: v.Number, str: v.String, text: v.IsString}
+		}
+		return molangValue{}
+	}
+	return molangValue{num: e.number(r)}
+}
+
+// number evaluates the expression as a number, 0 for a text.
+func (e *molangExpr) number(r *molangRun) float32 {
 	switch e.kind {
 	case molangNumber:
 		return e.num
 	case molangNeg:
-		return -e.args[0].eval(m)
+		return -e.args[0].number(r)
 	case molangNot:
-		return molangBool(e.args[0].eval(m) == 0)
-	case molangCond:
-		if e.args[0].eval(m) != 0 {
-			return e.args[1].eval(m)
-		}
-		return e.args[2].eval(m)
+		return molangBool(e.args[0].number(r) == 0)
 	case molangBinary:
-		return e.binary(m)
+		return e.binary(r)
 	case molangCall:
-		return e.callEval(m)
+		if e.call != callProperty {
+			return e.callEval(r)
+		}
 	}
-	return 0
+	return e.value(r).num
 }
 
-func (e *molangExpr) binary(m *Mob) float32 {
-	l := e.args[0].eval(m)
+func (e *molangExpr) binary(r *molangRun) float32 {
+	if e.op == "==" || e.op == "!=" {
+		// Two texts are compared as texts; a text never equals a number.
+		return molangBool((e.args[0].value(r) == e.args[1].value(r)) == (e.op == "=="))
+	}
+	l := e.args[0].number(r)
 	switch e.op {
 	case "&&":
-		return molangBool(l != 0 && e.args[1].eval(m) != 0)
+		return molangBool(l != 0 && e.args[1].number(r) != 0)
 	case "||":
-		return molangBool(l != 0 || e.args[1].eval(m) != 0)
+		return molangBool(l != 0 || e.args[1].number(r) != 0)
 	}
-	r := e.args[1].eval(m)
+	d := e.args[1].number(r)
 	switch e.op {
-	case "==":
-		return molangBool(l == r)
-	case "!=":
-		return molangBool(l != r)
 	case "<":
-		return molangBool(l < r)
+		return molangBool(l < d)
 	case "<=":
-		return molangBool(l <= r)
+		return molangBool(l <= d)
 	case ">":
-		return molangBool(l > r)
+		return molangBool(l > d)
 	case ">=":
-		return molangBool(l >= r)
+		return molangBool(l >= d)
 	case "+":
-		return l + r
+		return l + d
 	case "-":
-		return l - r
+		return l - d
 	case "*":
-		return l * r
+		return l * d
 	case "/":
-		if r >= -molangEpsilon && r <= molangEpsilon {
+		if d >= -molangEpsilon && d <= molangEpsilon {
 			return 0
 		}
-		return l / r
+		return l / d
 	}
 	return 0
 }
 
-func (e *molangExpr) arg(m *Mob, i int) float32 { return e.args[i].eval(m) }
+// arg evaluates argument i as a number.
+func (e *molangExpr) arg(r *molangRun, i int) float32 { return e.args[i].number(r) }
 
 // molangClamp is math.clamp. The high bound only lowers a value above it, so with the bounds the
 // wrong way round a value below both still becomes lo, as in BDS.
@@ -446,57 +485,57 @@ func molangRandomInt(f, lo, hi float32) float32 {
 	return max(min(v, hi), lo)
 }
 
-func (e *molangExpr) callEval(m *Mob) float32 {
+func (e *molangExpr) callEval(r *molangRun) float32 {
 	switch e.call {
 	case callMathRandom:
-		return molangRandom(m.NextFloat(), e.arg(m, 0), e.arg(m, 1))
+		return molangRandom(r.m.NextFloat(), e.arg(r, 0), e.arg(r, 1))
 	case callMathRandomInt:
-		return molangRandomInt(m.NextFloat(), e.arg(m, 0), e.arg(m, 1))
+		return molangRandomInt(r.m.NextFloat(), e.arg(r, 0), e.arg(r, 1))
 	case callMathDieRoll, callMathDieRollInt:
 		// Both kinds roll between whole numbers: the bounds are rounded down first.
-		n, lo, hi := int(e.arg(m, 0)), molangFloor(e.arg(m, 1)), molangFloor(e.arg(m, 2))
+		n, lo, hi := int(e.arg(r, 0)), molangFloor(e.arg(r, 1)), molangFloor(e.arg(r, 2))
 		var sum float32
 		for range max(n, 0) {
 			if e.call == callMathDieRoll {
-				sum += molangRandom(m.NextFloat(), lo, hi)
+				sum += molangRandom(r.m.NextFloat(), lo, hi)
 			} else {
-				sum += molangRandomInt(m.NextFloat(), lo, hi)
+				sum += molangRandomInt(r.m.NextFloat(), lo, hi)
 			}
 		}
 		return sum
 	case callMathClamp:
-		return molangClamp(e.arg(m, 0), e.arg(m, 1), e.arg(m, 2))
+		return molangClamp(e.arg(r, 0), e.arg(r, 1), e.arg(r, 2))
 	case callMathMin:
-		return min(e.arg(m, 0), e.arg(m, 1))
+		return min(e.arg(r, 0), e.arg(r, 1))
 	case callMathMax:
-		return max(e.arg(m, 0), e.arg(m, 1))
+		return max(e.arg(r, 0), e.arg(r, 1))
 	case callMathAbs:
-		return float32(math.Abs(float64(e.arg(m, 0))))
+		return float32(math.Abs(float64(e.arg(r, 0))))
 	case callMathFloor:
-		return molangFloor(e.arg(m, 0))
+		return molangFloor(e.arg(r, 0))
 	case callMathCeil:
-		return float32(math.Ceil(float64(e.arg(m, 0))))
+		return float32(math.Ceil(float64(e.arg(r, 0))))
 	case callMathRound:
-		return float32(math.Round(float64(e.arg(m, 0))))
+		return float32(math.Round(float64(e.arg(r, 0))))
 	case callMathTrunc:
-		return float32(math.Trunc(float64(e.arg(m, 0))))
+		return float32(math.Trunc(float64(e.arg(r, 0))))
 	case callMathSqrt:
-		return float32(math.Sqrt(float64(e.arg(m, 0))))
+		return float32(math.Sqrt(float64(e.arg(r, 0))))
 	case callMathMod:
-		v, d := e.arg(m, 0), e.arg(m, 1)
+		v, d := e.arg(r, 0), e.arg(r, 1)
 		if d == 0 {
 			return 0
 		}
 		return float32(math.Mod(float64(v), float64(d)))
 	case callMathPow:
-		return float32(math.Pow(float64(e.arg(m, 0)), float64(e.arg(m, 1))))
+		return float32(math.Pow(float64(e.arg(r, 0)), float64(e.arg(r, 1))))
 	case callMathLerp:
-		a, b, t := e.arg(m, 0), e.arg(m, 1), e.arg(m, 2)
+		a, b, t := e.arg(r, 0), e.arg(r, 1), e.arg(r, 2)
 		return a + (b-a)*t
 	case callMathPi:
 		return math.Pi
 	}
-	return e.query(m)
+	return e.query(r.m)
 }
 
 func (e *molangExpr) query(m *Mob) float32 {
@@ -522,11 +561,6 @@ func (e *molangExpr) query(m *Mob) float32 {
 		return molangBool(m.OnGround())
 	case callIsOnFire:
 		return molangBool(m.Flag(flagOnFire))
-	case callProperty:
-		if v, ok := m.inst.Property(e.args[0].str); ok && !v.IsString {
-			return v.Number
-		}
-		return 0
 	case callVariant, callMarkVariant, callSkinID:
 		comp := "minecraft:variant"
 		switch e.call {
