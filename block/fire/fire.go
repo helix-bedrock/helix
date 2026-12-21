@@ -420,3 +420,10 @@ func (t *Ticker) Next() world.BlockTicker { return t.BlockTicker }
 func (t *Ticker) PassesNeighbour(block uint32, layer uint8) bool {
 	return layer != 0 || !t.is(block, isFire) && !t.is(block, isSoulFire) && !t.is(block, isCampfire) && !t.is(block, isCandle)
 }
+
+// PassesPlaced reports whether Placed only hands block on: on layer 0, a block that is not
+// fire, soul fire, a campfire or a candle. On layer 1 Placed looks at the world (a
+// waterlogged campfire or candle), so it never passes.
+func (t *Ticker) PassesPlaced(block uint32, layer uint8) bool {
+	return layer == 0 && t.PassesNeighbour(block, layer)
+}

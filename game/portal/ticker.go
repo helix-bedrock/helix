@@ -83,3 +83,9 @@ func (t *Ticker) Next() world.BlockTicker { return t.next }
 func (t *Ticker) PassesNeighbour(block uint32, layer uint8) bool {
 	return layer != 0 || !t.p.IsPortal(block)
 }
+
+// PassesPlaced reports whether block on layer is not fire, the only block whose Placed may
+// light a portal, so Placed only hands it on.
+func (t *Ticker) PassesPlaced(block uint32, layer uint8) bool {
+	return layer != 0 || !t.p.IsFire(block)
+}

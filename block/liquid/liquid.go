@@ -341,3 +341,8 @@ func (*Liquids) Next() world.BlockTicker { return nil }
 func (l *Liquids) PassesNeighbour(block uint32, _ uint8) bool {
 	return int(block) >= len(l.info) || l.info[block].kind < 0
 }
+
+// PassesPlaced reports whether block is not a liquid, for which Placed does nothing.
+func (l *Liquids) PassesPlaced(block uint32, layer uint8) bool {
+	return l.PassesNeighbour(block, layer)
+}

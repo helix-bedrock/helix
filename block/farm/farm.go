@@ -564,3 +564,9 @@ func (t *Ticker) Next() world.BlockTicker { return t.BlockTicker }
 func (t *Ticker) PassesNeighbour(block uint32, layer uint8) bool {
 	return layer != 0 || t.state(block).kind == kindNone && !t.isPickle(block)
 }
+
+// PassesPlaced reports whether block on layer has no farming kind, so Placed only hands it
+// on.
+func (t *Ticker) PassesPlaced(block uint32, layer uint8) bool {
+	return layer != 0 || t.state(block).kind == kindNone
+}

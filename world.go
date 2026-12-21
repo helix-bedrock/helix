@@ -313,7 +313,7 @@ func (s *Server) vanillaTicker(doFireTick bool) (*circuit.Ticker, error) {
 	falling := fall.NewTicker(falls, s.startFalling, s.destroySnow, attachments)
 	falling.SetBreak(s.fallBlock)
 	// Neighbour changes skip the links that would only hand them on (Helix's own plumbing).
-	circuits, err := circuit.NewTicker(s.reg, attached, s.fallBlock, world.NewNeighbourDispatch(falling, s.reg.Blocks.Count()))
+	circuits, err := circuit.NewTicker(s.reg, attached, s.fallBlock, world.NewChainDispatch(falling, s.reg.Blocks.Count()))
 	if err != nil {
 		return nil, err
 	}

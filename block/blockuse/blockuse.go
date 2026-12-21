@@ -491,3 +491,6 @@ func (t *Ticker) Next() world.BlockTicker { return t.BlockTicker }
 func (t *Ticker) PassesNeighbour(block uint32, layer uint8) bool {
 	return layer != 0 || !IsBed(t.blocks, block) && !IsDoor(t.blocks, block)
 }
+
+// PassesPlaced reports true: this ticker has no Placed of its own.
+func (*Ticker) PassesPlaced(uint32, uint8) bool { return true }

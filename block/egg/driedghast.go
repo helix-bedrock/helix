@@ -82,3 +82,8 @@ func (t *DriedGhastTicker) Next() world.BlockTicker { return t.BlockTicker }
 
 // PassesNeighbour reports true: this ticker has no NeighbourChanged of its own.
 func (*DriedGhastTicker) PassesNeighbour(uint32, uint8) bool { return true }
+
+// PassesPlaced reports whether block on layer is not a dried ghast, so Placed only hands it on.
+func (t *DriedGhastTicker) PassesPlaced(block uint32, layer uint8) bool {
+	return layer != 0 || !t.isGhast(block)
+}

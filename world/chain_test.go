@@ -27,6 +27,21 @@ func (f *fakeLink) PassesNeighbour(block uint32, layer uint8) bool {
 	return layer != 0 || !f.acts[block]
 }
 
+// PassesPlaced is PassesNeighbour.
+func (f *fakeLink) PassesPlaced(block uint32, layer uint8) bool {
+	return f.PassesNeighbour(block, layer)
+}
+
+// Placed logs the call (negated id) when the link acts, then hands it on.
+func (f *fakeLink) Placed(r *Region, pos cube.Pos, block uint32, layer uint8) {
+	if f.calls != nil && layer == 0 && f.acts[block] {
+		*f.calls = append(*f.calls, -f.id-1)
+	}
+	if f.BlockTicker != nil {
+		f.BlockTicker.Placed(r, pos, block, layer)
+	}
+}
+
 // NeighbourChanged logs the call when the link acts, then hands it on.
 func (f *fakeLink) NeighbourChanged(r *Region, pos, from cube.Pos, block uint32, layer uint8) {
 	if f.calls != nil && layer == 0 && f.acts[block] {
@@ -46,17 +61,19 @@ func fakeChain(n int, calls *[]int) BlockTicker {
 	return next
 }
 
-// TestNeighbourDispatchSameCalls checks the dispatch runs the same links in the same order
+// TestChainDispatchSameCalls checks the dispatch runs the same links in the same order
 // as walking the chain, for every state and layer.
-func TestNeighbourDispatchSameCalls(t *testing.T) {
+func TestChainDispatchSameCalls(t *testing.T) {
 	var walked, jumped []int
 	walk := fakeChain(16, &walked)
-	d := NewNeighbourDispatch(fakeChain(16, &jumped), 101)
+	d := NewChainDispatch(fakeChain(16, &jumped), 101)
 	for layer := range uint8(3) {
 		for block := range uint32(120) {
 			walked, jumped = walked[:0], jumped[:0]
 			walk.NeighbourChanged(nil, cube.Pos{}, cube.Pos{}, block, layer)
 			d.NeighbourChanged(nil, cube.Pos{}, cube.Pos{}, block, layer)
+			walk.Placed(nil, cube.Pos{}, block, layer)
+			d.Placed(nil, cube.Pos{}, block, layer)
 			if !slices.Equal(walked, jumped) {
 				t.Fatalf("block %d layer %d: walk %v, dispatch %v", block, layer, walked, jumped)
 			}
@@ -64,11 +81,11 @@ func TestNeighbourDispatchSameCalls(t *testing.T) {
 	}
 }
 
-// BenchmarkNeighbourChain is a neighbour change of a state no link acts on, walking 16
+// BenchmarkNeighbourChain is a neighbour change, and a placing, of a state no link acts on, walking 16
 // links and through the dispatch.
 func BenchmarkNeighbourChain(b *testing.B) {
 	walk := fakeChain(16, nil)
-	d := NewNeighbourDispatch(fakeChain(16, nil), 101)
+	d := NewChainDispatch(fakeChain(16, nil), 101)
 	b.Run("walk", func(b *testing.B) {
 		b.ReportAllocs()
 		for b.Loop() {
@@ -79,6 +96,18 @@ func BenchmarkNeighbourChain(b *testing.B) {
 		b.ReportAllocs()
 		for b.Loop() {
 			d.NeighbourChanged(nil, cube.Pos{}, cube.Pos{}, 50, 0)
+		}
+	})
+	b.Run("placed-walk", func(b *testing.B) {
+		b.ReportAllocs()
+		for b.Loop() {
+			walk.Placed(nil, cube.Pos{}, 50, 0)
+		}
+	})
+	b.Run("placed-dispatch", func(b *testing.B) {
+		b.ReportAllocs()
+		for b.Loop() {
+			d.Placed(nil, cube.Pos{}, 50, 0)
 		}
 	})
 }

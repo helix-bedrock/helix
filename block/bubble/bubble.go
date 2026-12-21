@@ -281,3 +281,9 @@ func (t *Ticker) Next() world.BlockTicker { return t.BlockTicker }
 func (t *Ticker) PassesNeighbour(block uint32, layer uint8) bool {
 	return !t.ok || layer != 0 || t.kindOf(block) == kindNone
 }
+
+// PassesPlaced reports whether block on layer has no part in bubble columns, so Placed only
+// hands it on.
+func (t *Ticker) PassesPlaced(block uint32, layer uint8) bool {
+	return !t.ok || layer != 0 || t.kindOf(block) == kindNone
+}

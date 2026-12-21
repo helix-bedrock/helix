@@ -146,3 +146,9 @@ func (k *Ticker) Next() world.BlockTicker { return k.BlockTicker }
 func (k *Ticker) PassesNeighbour(block uint32, layer uint8) bool {
 	return layer != 0 || k.t.Kind(block) == None
 }
+
+// PassesPlaced reports whether block on layer is not a falling block or scaffolding, so
+// Placed only hands it on.
+func (k *Ticker) PassesPlaced(block uint32, layer uint8) bool {
+	return layer != 0 || k.t.Kind(block) == None
+}

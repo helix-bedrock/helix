@@ -132,3 +132,8 @@ func (t *Ticker) Next() world.BlockTicker { return t.BlockTicker }
 
 // PassesNeighbour reports true: this ticker has no NeighbourChanged of its own.
 func (*Ticker) PassesNeighbour(uint32, uint8) bool { return true }
+
+// PassesPlaced reports whether block on layer is not frosted ice, so Placed only hands it on.
+func (t *Ticker) PassesPlaced(block uint32, layer uint8) bool {
+	return layer != 0 || !t.IsFrosted(block)
+}

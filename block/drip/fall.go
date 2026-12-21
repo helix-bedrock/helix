@@ -206,3 +206,6 @@ func (t *Ticker) PassesNeighbour(block uint32, layer uint8) bool {
 	}
 	return int(block) >= len(t.heat) || t.heat[block] != heatMagma
 }
+
+// PassesPlaced reports true: this ticker has no Placed of its own.
+func (*Ticker) PassesPlaced(uint32, uint8) bool { return true }
