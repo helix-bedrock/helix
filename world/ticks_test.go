@@ -201,8 +201,9 @@ func TestTickQueueMerge(t *testing.T) {
 	}
 	var times []int64
 	for len(q.ticks) > 0 {
+		at := q.ticks[0].time
 		if n := q.next(); n.typ == 7 {
-			times = append(times, n.time)
+			times = append(times, at)
 		}
 	}
 	if !slices.Equal(times, []int64{10, 11, 12, 13, 14}) {

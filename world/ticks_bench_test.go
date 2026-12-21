@@ -27,8 +27,9 @@ func BenchmarkTickQueueCycle(b *testing.B) {
 	b.ReportAllocs()
 	b.ResetTimer()
 	for range b.N {
+		at := q.ticks[0].time
 		t := q.pop()
-		q.push(t.pos, t.block, t.typ, t.time+64, 0)
+		q.push(t.pos, t.block, t.typ, at+64, 0)
 	}
 }
 
