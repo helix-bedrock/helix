@@ -219,6 +219,9 @@ func (p *molangParser) statements(braces bool) (*molangExpr, error) {
 		if !closed {
 			return nil, fmt.Errorf("molang: missing ; at %d", p.i)
 		}
+		if len(list) > 0 && list[len(list)-1].kind == molangReturn {
+			return nil, fmt.Errorf("molang: unreachable statement after return at %d", p.i)
+		}
 		e, err := p.statement()
 		if err != nil {
 			return nil, err

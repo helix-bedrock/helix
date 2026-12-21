@@ -109,10 +109,9 @@ func TestMolangRandom(t *testing.T) {
 func TestMolangStatements(t *testing.T) {
 	for src, want := range map[string]float32{
 		"v.x = 2; t.y = 3; return v.x * t.y + 1;": 7,
-		"v.x = 2; v.x;":       0,
-		"return 3; return 4;": 3,
-		"v.a ?? 2":            2,
-		"0 ? 5 : 6 ?? 7":      6,
+		"v.x = 2; v.x;":  0,
+		"v.a ?? 2":       2,
+		"0 ? 5 : 6 ?? 7": 6,
 		"v.a = 0; return (v.a ?? 2) + (v.b ?? 3);":                   3,
 		"v.x = 1; v.x ? { v.x = 5; } : { v.x = 6; }; return v.x;":    5,
 		"v.x = 0; v.x ? { return 5; } : { return 6; }; return 7;":    6,
@@ -131,7 +130,7 @@ func TestMolangStatements(t *testing.T) {
 			t.Errorf("%s: for a mob got %v, want %v", src, v, want)
 		}
 	}
-	for _, src := range []string{"v.x = 1", "v.x = 1; return v.x", "1 = 2;", "1 2", "", "{ 1; ", "loop(3, {v.x = 1;});"} {
+	for _, src := range []string{"v.x = 1", "return 3; return 4;", "v.x = 1; return v.x", "1 = 2;", "1 2", "", "{ 1; ", "loop(3, {v.x = 1;});"} {
 		if _, err := parseMolang(src); err == nil {
 			t.Errorf("%q parsed", src)
 		}
