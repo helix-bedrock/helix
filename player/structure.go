@@ -543,7 +543,11 @@ func (pl *structurePlacement) placeEntities(r *world.Region) {
 		id := pl.s.newUniqueID()
 		data[nbtkey.UniqueID] = id
 		data[nbtkey.Pos] = []float32{p[0], p[1], p[2]}
-		data[nbtkey.Rotation] = []float32{yaw, pitch}
+		data[nbtkey.Rotation] = []float32{yaw, pl.turn.pitch(pitch)}
+		if v, ok := floats(saved[nbtkey.Motion]); ok && len(v) == 3 {
+			v := pl.turn.motion(mgl32.Vec3{v[0], v[1], v[2]})
+			data[nbtkey.Motion] = []float32{v[0], v[1], v[2]}
+		}
 		cp := world.ChunkPos(int32(world.BlockAt(p)[0]), int32(world.BlockAt(p)[2])) //nolint:gosec // inside the world's edge
 		load := func(o *world.Region) { pl.s.loadEntity(o, cp, chunk.Entity{ID: id, Data: data}) }
 		if _, ok := r.Block(world.BlockAt(p), 0); ok {

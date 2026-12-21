@@ -49,6 +49,23 @@ func TestStructureTurnCells(t *testing.T) {
 			t.Errorf("%+v entity: got %v yaw %v, want %v yaw %v", c.turn, got, yaw, c.want, c.yaw)
 		}
 	}
+	for _, c := range []struct {
+		turn   structureTurn
+		pitch  float32
+		motion mgl32.Vec3
+	}{
+		{structureTurn{}, 20, mgl32.Vec3{1, 2, 3}},
+		{structureTurn{rotation: 1}, 20, mgl32.Vec3{-3, 2, 1}},
+		{structureTurn{rotation: 3}, 20, mgl32.Vec3{3, 2, -1}},
+		{structureTurn{mirror: protocol.StructureMirrorXAxis}, -20, mgl32.Vec3{1, 2, -3}},
+		{structureTurn{rotation: 1, mirror: protocol.StructureMirrorZAxis}, -20, mgl32.Vec3{-3, 2, -1}},
+		{structureTurn{mirror: protocol.StructureMirrorBothAxes}, 20, mgl32.Vec3{-1, 2, -3}},
+	} {
+		pitch, motion := c.turn.pitch(20), c.turn.motion(mgl32.Vec3{1, 2, 3})
+		if pitch != c.pitch || motion != c.motion {
+			t.Errorf("%+v: got pitch %v motion %v, want %v %v", c.turn, pitch, motion, c.pitch, c.motion)
+		}
+	}
 	if got := (structureTurn{rotation: 1}).placedSize(size); got != [3]int32{3, 2, 4} {
 		t.Errorf("placed size %v", got)
 	}

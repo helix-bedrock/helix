@@ -92,6 +92,34 @@ func (t structureTurn) entity(size [3]int32, e mgl32.Vec3, yaw float32) (mgl32.V
 	return e, wrapYaw(yaw)
 }
 
+// pitch is an entity's pitch after the turn: mirroring on one axis flips it, on both axes
+// it stays, as in BDS.
+func (t structureTurn) pitch(pitch float32) float32 {
+	if t.mirrorsX() != t.mirrorsZ() {
+		return -pitch
+	}
+	return pitch
+}
+
+// motion is an entity's speed v after the turn.
+func (t structureTurn) motion(v mgl32.Vec3) mgl32.Vec3 {
+	if t.mirrorsX() {
+		v[2] = -v[2]
+	}
+	if t.mirrorsZ() {
+		v[0] = -v[0]
+	}
+	switch t.rotation % 4 {
+	case 1:
+		v[0], v[2] = -v[2], v[0]
+	case 2:
+		v[0], v[2] = -v[0], -v[2]
+	case 3:
+		v[0], v[2] = v[2], -v[0]
+	}
+	return v
+}
+
 // wrapYaw holds a yaw to -180 up to (not including) 180 degrees.
 func wrapYaw(yaw float32) float32 {
 	y := math.Mod(float64(yaw)+180, 360)
