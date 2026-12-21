@@ -103,6 +103,9 @@ type scheduledTick struct {
 	typ uint32
 	// priority orders ticks due at the same time: lower runs first.
 	priority int32
+	// held is the slot the tick had, kept by take for putBack while runQueue runs the tick,
+	// or -1 when the tick was not taken out of its slot (see take).
+	held int32
 }
 
 // heapTick is a tick's entry in its queue's heap: only what orders it, 24 bytes, so moving
@@ -185,7 +188,11 @@ type tickQueue struct {
 	// pending holds, per slot, the later times its tick also waits for, sorted and distinct.
 	// A free slot's list is empty and keeps its memory for the next tick in it.
 	pending [][]int64
-	seq     uint64
+	// seq numbers ticks in the order they were added, for heapTick.seq.
+	seq uint64
+	// gen counts the times slots was emptied, which ends every slot held by take: runQueue
+	// lets go of a held slot only while gen is what it was when the slot was taken.
+	gen uint64
 }
 
 // keptTicks is how many slots an empty queue keeps for its next ticks: a queue that grew past
@@ -290,9 +297,17 @@ func (q *tickQueue) save() []chunk.ScheduledBlockUpdate {
 // the same key if there is one.
 func (q *tickQueue) push(pos cube.Pos, block, typ uint32, time int64, priority int32) {
 	k := keyOf(pos, typ)
-	if s, ok := q.slotOf(k); ok {
-		q.merge(int(q.slots[s]), block, time, priority)
-		return
+	if s, ok := q.index[k]; ok && int(s) < len(q.slots) {
+		d := &q.data[s]
+		if d.typ != freeType && d.typ != heldType && keyOf(d.pos, d.typ) == k {
+			q.merge(int(q.slots[s]), block, time, priority)
+			return
+		}
+		if d.typ == heldType {
+			// The slot index still names for k is held by take, perhaps for k: k gets a
+			// new slot below, so the held one must not be put back as k's without a lookup.
+			d.typ = stolenType
+		}
 	}
 	if q.index == nil {
 		q.index = make(map[tickKey]int32)
@@ -313,8 +328,16 @@ func (q *tickQueue) push(pos cube.Pos, block, typ uint32, time int64, priority i
 // reindex drops the stale ones.
 const staleTicks = 64
 
-// freeType marks a slot not in use in its data: no block type has it.
-const freeType = ^uint32(0)
+const (
+	// freeType marks a slot not in use in its data: no block type has it.
+	freeType = ^uint32(0)
+	// heldType marks a slot held by take whose tick can be put back into it by putBack: no
+	// tick waits under its key, and index still names the slot for it.
+	heldType = freeType - 1
+	// stolenType marks a slot held by take that putBack must not reuse: a tick may have been
+	// added under its key since, or index rebuilt without it. Its tick goes back through push.
+	stolenType = freeType - 2
+)
 
 // slotOf returns the slot of the tick waiting with key k, if there is one: index's entry
 // for k, if that slot is in use for k.
@@ -324,14 +347,20 @@ func (q *tickQueue) slotOf(k tickKey) (int32, bool) {
 		return 0, false
 	}
 	d := &q.data[s]
-	if d.typ == freeType || keyOf(d.pos, d.typ) != k {
+	if d.typ >= stolenType || keyOf(d.pos, d.typ) != k {
 		return 0, false
 	}
 	return s, true
 }
 
 // reindex rebuilds index from the ticks waiting, dropping the entries of ticks taken out.
+// Slots held by take lose their entries, so none of them can be put back without push.
 func (q *tickQueue) reindex() {
+	for i := range q.data {
+		if q.data[i].typ == heldType {
+			q.data[i].typ = stolenType
+		}
+	}
 	clear(q.index)
 	for i := range q.ticks {
 		s := q.ticks[i].slot
@@ -389,10 +418,50 @@ func (q *tickQueue) next() scheduledTick {
 	return t
 }
 
+// take is next for runQueue: a tick taken out of the queue keeps its slot, in held, until
+// runQueue puts it back with putBack or lets the slot go with drop, both given q.gen from
+// before the first take.
+func (q *tickQueue) take() scheduledTick {
+	if len(q.pending[q.ticks[0].slot]) != 0 {
+		return q.next()
+	}
+	return q.removeAt(0, true)
+}
+
+// putBack puts tick t, taken by take while q.gen was gen, back to wait until the queue's
+// clock, as push(t.pos, t.block, t.typ, q.clock, t.priority) does. While its held slot is
+// unchanged (no tick was added under any key that slot had, and index was not rebuilt) the
+// tick is put back into that slot without looking up index: no tick waits under its key and
+// index already names the slot for it.
+func (q *tickQueue) putBack(t scheduledTick, gen uint64) {
+	s := t.held
+	if s < 0 || q.gen != gen || int(s) >= len(q.slots) || q.data[s].typ != heldType {
+		q.drop(t, gen)
+		q.push(t.pos, t.block, t.typ, q.clock, t.priority)
+		return
+	}
+	q.data[s] = tickData{pos: t.pos, block: t.block, typ: t.typ}
+	q.seq++
+	q.ticks = append(q.ticks, heapTick{time: q.clock, priority: t.priority, slot: s, seq: q.seq})
+	i := len(q.ticks) - 1
+	q.slots[s] = int32(i) //nolint:gosec // at most a chunk of ticks
+	q.up(i)
+}
+
+// drop frees the slot tick t held since take, unless slots was emptied since (gen changed),
+// which already freed it.
+func (q *tickQueue) drop(t scheduledTick, gen uint64) {
+	if t.held < 0 || q.gen != gen || int(t.held) >= len(q.slots) {
+		return
+	}
+	q.data[t.held].typ = freeType
+	q.free = append(q.free, t.held)
+}
+
 // taken returns heap entry h as the tick it runs.
 func (q *tickQueue) taken(h *heapTick) scheduledTick {
 	d := &q.data[h.slot]
-	return scheduledTick{pos: d.pos, block: d.block, typ: d.typ, priority: h.priority}
+	return scheduledTick{pos: d.pos, block: d.block, typ: d.typ, priority: h.priority, held: -1}
 }
 
 // merge folds a tick asked for at time into the one at heap position i.
@@ -465,12 +534,20 @@ func (q *tickQueue) down(i int) {
 }
 
 // remove takes the tick at heap position i out of the queue and returns it.
-func (q *tickQueue) remove(i int) scheduledTick {
+func (q *tickQueue) remove(i int) scheduledTick { return q.removeAt(i, false) }
+
+// removeAt is remove; with hold the tick's slot is not freed but held for take.
+func (q *tickQueue) removeAt(i int, hold bool) scheduledTick {
 	h := q.ticks[i]
 	t := q.taken(&h)
 	last := len(q.ticks) - 1
-	q.data[h.slot].typ = freeType
-	q.free = append(q.free, h.slot)
+	if hold {
+		q.data[h.slot].typ = heldType
+		t.held = h.slot
+	} else {
+		q.data[h.slot].typ = freeType
+		q.free = append(q.free, h.slot)
+	}
 	q.pending[h.slot] = q.pending[h.slot][:0]
 	if i != last {
 		q.place(i, q.ticks[last])
@@ -482,6 +559,7 @@ func (q *tickQueue) remove(i int) scheduledTick {
 	}
 	if last == 0 {
 		// slots never shrinks while ticks wait: its length is the most ticks the queue held.
+		q.gen++
 		if len(q.slots) > keptTicks {
 			q.ticks, q.index, q.slots, q.data, q.free, q.pending = nil, nil, nil, nil, nil, nil
 		} else {
@@ -705,8 +783,9 @@ func (r *Region) runQueue(c *Chunk, q *tickQueue, now int64) {
 	}
 	q.clock = now
 	r.due = r.due[:0]
+	gen := q.gen
 	for n := min(maxQueuedTicks, len(q.ticks)); len(q.ticks) > 0 && len(r.due) < n && q.ticks[0].time <= now; {
-		r.due = append(r.due, q.next())
+		r.due = append(r.due, q.take())
 	}
 	if len(r.due) == 0 {
 		return
@@ -715,9 +794,12 @@ func (r *Region) runQueue(c *Chunk, q *tickQueue, now int64) {
 	around := r.loadedAround(c.pos)
 	for _, t := range r.due {
 		if !tickNeighboursLoaded(around, c.pos, t.pos) {
-			q.push(t.pos, t.block, t.typ, q.clock, t.priority)
+			// A chunk at the edge of the loaded area puts most of its ticks back every tick:
+			// putBack skips the index lookup that push would pay for each.
+			q.putBack(t, gen)
 			continue
 		}
+		q.drop(t, gen)
 		r.queuedTick(t.pos, t.block)
 	}
 }
