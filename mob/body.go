@@ -125,9 +125,9 @@ func (m *Mob) layerHas(box path.Box, y int32, name string) bool {
 // blockSlowdown is BDS 1.26.60's block slowdown after the mob moved: each kind of slowing
 // block the shrunk box is in sets its multiplier, or lowers the one already set, unless
 // minecraft:block_movement_slowdown_immunity lists every block of that kind it is in. A
-// mob with Weaving gets a weaker cobweb's, and the wither none
-// (BlockMovementSlowdownMultiplierSystemImpl). The next move scales by it and stops the mob
-// (physics' Slowdown); a slowed mob stops counting its fall (adjustFallDistance).
+// mob with Weaving that a cobweb slows gets the weaker weaving one, unless it is also in a
+// berry bush or powder snow, and the wither none. The next move scales by it and stops the mob
+// (physics' Slowdown); a slowed mob stops counting its fall.
 func (m *Mob) blockSlowdown() {
 	if m.v.r == nil {
 		return
@@ -136,10 +136,10 @@ func (m *Mob) blockSlowdown() {
 	box.Min = path.Vec3{X: box.Min.X + insideShrink, Y: box.Min.Y + insideShrink, Z: box.Min.Z + insideShrink}
 	box.Max = path.Vec3{X: box.Max.X - insideShrink, Y: box.Max.Y - insideShrink, Z: box.Max.Z - insideShrink}
 	var slow physics.Vec3
-	web := m.slowBy(&slow, box, blockname.Web, slowWeb)
-	m.slowBy(&slow, box, blockname.SweetBerryBush, slowBerryBush)
-	m.slowBy(&slow, box, blockname.PowderSnow, slowPowderSnow)
-	if web && m.HasEffect(effectWeaving) {
+	_, webbed := m.slowBy(&slow, box, blockname.Web, slowWeb)
+	bush, _ := m.slowBy(&slow, box, blockname.SweetBerryBush, slowBerryBush)
+	snow, _ := m.slowBy(&slow, box, blockname.PowderSnow, slowPowderSnow)
+	if webbed && !bush && !snow && m.HasEffect(effectWeaving) {
 		slow = slowWeaving
 	}
 	if m.typ == entityname.Wither {
@@ -152,9 +152,10 @@ func (m *Mob) blockSlowdown() {
 }
 
 // slowBy lowers slow to by when the box is in a block named name that the mob is not
-// immune to, and reports whether the box is in one.
-func (m *Mob) slowBy(slow *physics.Vec3, box path.Box, name string, by physics.Vec3) bool {
-	in, immune := false, true
+// immune to. It reports whether the box is in one (in), and whether that slowed the mob
+// (slowed).
+func (m *Mob) slowBy(slow *physics.Vec3, box path.Box, name string, by physics.Vec3) (in, slowed bool) {
+	immune := true
 	for x := floor32(box.Min.X); x <= floor32(box.Max.X); x++ {
 		for y := floor32(box.Min.Y); y <= floor32(box.Max.Y); y++ {
 			for z := floor32(box.Min.Z); z <= floor32(box.Max.Z); z++ {
@@ -167,14 +168,14 @@ func (m *Mob) slowBy(slow *physics.Vec3, box path.Box, name string, by physics.V
 		}
 	}
 	if !in || immune {
-		return in
+		return in, false
 	}
 	if *slow == (physics.Vec3{}) {
 		*slow = by
 	} else {
 		*slow = physics.Vec3{X: min(slow.X, by.X), Y: min(slow.Y, by.Y), Z: min(slow.Z, by.Z)}
 	}
-	return true
+	return true, true
 }
 
 // slowdownImmune reports that the mob's block_movement_slowdown_immunity lists the block.
