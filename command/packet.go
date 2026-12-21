@@ -26,6 +26,9 @@ type listBuilder struct {
 // 1.26.70's, so its command type is not this one.
 const argTypeCommandLine = 0x5a
 
+// levelsSuffix is what follows a Levels number.
+const levelsSuffix = "l"
+
 // chainWord is the index of a chained subcommand's word, added once.
 func (b *listBuilder) chainWord(w string) uint32 {
 	if i, ok := b.chainWords[w]; ok {
@@ -104,6 +107,7 @@ var argTypes = map[kind]uint32{
 	kindRelativeFloat: protocol.CommandArgTypeRValue, kindCommandLine: argTypeCommandLine,
 	kindScoreHolders: protocol.CommandArgTypeWildcardTarget, kindOperator: protocol.CommandArgTypeOperator,
 	kindCompare: protocol.CommandArgTypeCompareOperator, kindWildcardInt: protocol.CommandArgTypeWildcardInt,
+	kindBlockStates: protocol.CommandArgTypeBlockStates,
 }
 
 // param is the protocol's form of an argument; chain is the index of the command's chained
@@ -120,6 +124,13 @@ func (b *listBuilder) param(m *Manager, t *table, src Source, p param, chain uin
 		out.Options = protocol.ParamOptionHasSemanticConstraint
 	case kindBool:
 		out.Type = protocol.CommandArgValid | protocol.CommandArgEnum | b.enum(EnumBoolean, []string{"true", "false"})
+	case kindLevels:
+		i := slices.Index(b.pk.Suffixes, levelsSuffix)
+		if i < 0 {
+			i = len(b.pk.Suffixes)
+			b.pk.Suffixes = append(b.pk.Suffixes, levelsSuffix)
+		}
+		out.Type = protocol.CommandArgSuffixed | uint32(i) //nolint:gosec // one suffix
 	case kindLiteral:
 		out.Type = protocol.CommandArgValid | protocol.CommandArgEnum | b.enum(p.literal, []string{p.literal})
 	case kindEnum:

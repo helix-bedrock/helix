@@ -166,6 +166,21 @@ type CompareOperator string
 // CompareOperators are the comparisons a CompareOperator may be.
 var CompareOperators = []string{"<", "<=", "=", ">=", ">"}
 
+// BlockState is one state of a BlockStates argument.
+type BlockState struct {
+	// Name is the state's name, as typed.
+	Name string
+	// Value is a string, an int32 or a bool.
+	Value any
+}
+
+// BlockStates is the block states argument, ["name"=value,...]. Its values are not checked
+// against any block; the command does that.
+type BlockStates []BlockState
+
+// Levels is a whole number written with an l or L right after it, as /xp takes levels.
+type Levels int32
+
 // Enum is a string type whose values come from a list, shown as suggestions. Type names
 // the list in the packet; types with the same name share it.
 type Enum interface {
@@ -244,6 +259,10 @@ const (
 	kindCompare
 	// kindWildcardInt is WildcardInt.
 	kindWildcardInt
+	// kindBlockStates is BlockStates.
+	kindBlockStates
+	// kindLevels is Levels.
+	kindLevels
 )
 
 // param is one argument of an overload.
@@ -283,6 +302,8 @@ var (
 	typeOperator      = reflect.TypeFor[Operator]()
 	typeCompare       = reflect.TypeFor[CompareOperator]()
 	typeWildcardInt   = reflect.TypeFor[WildcardInt]()
+	typeBlockStates   = reflect.TypeFor[BlockStates]()
+	typeLevels        = reflect.TypeFor[Levels]()
 	typeOptional      = reflect.TypeFor[optionalField]()
 )
 
@@ -328,6 +349,10 @@ func paramOf(name string, t reflect.Type, literal string) (param, error) {
 		p.kind = kindCompare
 	case t == typeWildcardInt:
 		p.kind = kindWildcardInt
+	case t == typeBlockStates:
+		p.kind = kindBlockStates
+	case t == typeLevels:
+		p.kind = kindLevels
 	case t.Kind() == reflect.String && t.Implements(typeEnum):
 		e, _ := reflect.Zero(t).Interface().(Enum)
 		if e.Type() == "" {

@@ -1,0 +1,219 @@
+package player
+
+import (
+	"maps"
+	"reflect"
+	"strings"
+
+	"github.com/helix-bedrock/helix/command"
+	"github.com/helix-bedrock/helix/world"
+	"github.com/helix-bedrock/world/cube"
+	"github.com/helix-bedrock/world/nbtkey"
+)
+
+// What the block commands (/setblock, /fill, /clone, /testforblock) need from the engine, as
+// BDS 1.26.70 does it.
+
+// CommandBlockType is a block as a command names it: its type, with the states given.
+type CommandBlockType struct {
+	// ID is the block, its default state with the given states set.
+	ID uint32
+	// given are the states typed, in the registry's form; empty when none were.
+	given map[string]any
+}
+
+// ParseCommandBlock works out the block a command names. When it cannot, key and params are
+// BDS's message for why. Runs: anywhere.
+func (h *Host) ParseCommandBlock(name string, states command.BlockStates) (b CommandBlockType, key string, params []string) {
+	blocks := h.reg.Blocks
+	id, ok := blocks.Block(name)
+	if !ok {
+		return b, "commands.setblock.notFound", []string{name}
+	}
+	b.ID = id
+	for _, s := range states {
+		old, ok := blocks.States(b.ID)[s.Name]
+		if !ok {
+			return b, "commands.blockstate.stateError", []string{s.Name, name}
+		}
+		v, ok := stateValueAs(old, s.Value)
+		if ok {
+			next := maps.Clone(blocks.States(b.ID))
+			next[s.Name] = v
+			b.ID, ok = blocks.StateID(name, next)
+		}
+		if !ok {
+			return b, "commands.blockstate.valueError", []string{s.Name, name}
+		}
+		if b.given == nil {
+			b.given = map[string]any{}
+		}
+		b.given[s.Name] = v
+	}
+	return b, "", nil
+}
+
+// stateValueAs is a typed state value in the type the registry keeps the state in; false when
+// the types do not go together.
+func stateValueAs(old, typed any) (any, bool) {
+	switch old.(type) {
+	case string:
+		s, ok := typed.(string)
+		return s, ok
+	case int32:
+		n, ok := typed.(int32)
+		return n, ok
+	case uint8:
+		on, ok := typed.(bool)
+		return boolByte(on), ok
+	}
+	return nil, false
+}
+
+// SameType reports whether id is a state of b's block. Runs: anywhere.
+func (b CommandBlockType) SameType(h *Host, id uint32) bool {
+	x, ok1 := h.reg.Blocks.Type(b.ID)
+	y, ok2 := h.reg.Blocks.Type(id)
+	return ok1 && ok2 && x == y
+}
+
+// Matches reports whether id is b's block with every state that was given; states left out
+// match any value. Runs: anywhere.
+func (b CommandBlockType) Matches(h *Host, id uint32) bool {
+	if !b.SameType(h, id) {
+		return false
+	}
+	states := h.reg.Blocks.States(id)
+	for k, v := range b.given {
+		if states[k] != v {
+			return false
+		}
+	}
+	return true
+}
+
+// PlaceCommandBlock sets the block at pos for a command, without telling its neighbours. What
+// a container there held is lost, not dropped. It reports whether the world changed. Runs:
+// owner of the chunk.
+func (h *Host) PlaceCommandBlock(r *world.Region, pos cube.Pos, id uint32) bool {
+	old, ok := r.Block(pos, 0)
+	if !ok || old == id {
+		return false
+	}
+	r.TakeBlockEntity(pos)
+	if !r.SetBlock(pos, 0, id) {
+		return false
+	}
+	// A door set by a command gets its upper half too.
+	name := h.reg.Blocks.Name(id)
+	if up, isDoor := h.reg.Blocks.States(id)[upperHalf]; isDoor && up == boolByte(false) && strings.HasSuffix(name, "door") {
+		r.SetBlock(pos.Add(cube.Pos{0, 1, 0}), 0, h.withState(id, upperHalf, boolByte(true)))
+	}
+	return true
+}
+
+// settling are the blocks that check their support as soon as they are set; every other block
+// a command leaves without support stays until a neighbour changes. Measured on BDS.
+var settling = map[string]bool{
+	"minecraft:torch": true, "minecraft:redstone_torch": true, "minecraft:unlit_redstone_torch": true,
+	"minecraft:rail": true, "minecraft:golden_rail": true, "minecraft:detector_rail": true, "minecraft:activator_rail": true,
+	"minecraft:snow_layer": true, "minecraft:scaffolding": true, "minecraft:tripwire_hook": true,
+}
+
+// SettleCommandBlock lets a block a command has set pop at once when nothing holds it, for the
+// few blocks that check then. Runs: owner of the chunk.
+func (h *Host) SettleCommandBlock(r *world.Region, pos cube.Pos) {
+	b, ok := r.Block(pos, 0)
+	if name := h.reg.Blocks.Name(b); ok && (settling[name] || strings.HasSuffix(name, "_button")) {
+		r.UpdateBlock(pos)
+	}
+}
+
+// upperHalf is the state telling a door's upper half from its lower one.
+const upperHalf = "upper_block_bit"
+
+// DestroyCommandBlock breaks the block at pos with its drops, for a command's destroy mode.
+// Runs: owner of the chunk.
+func (h *Host) DestroyCommandBlock(r *world.Region, pos cube.Pos) {
+	if b, ok := r.Block(pos, 0); ok && b != h.reg.Blocks.Air() {
+		h.FallBlock(r, pos, b)
+	}
+}
+
+// BlockCopy is one block as /clone copies it.
+type BlockCopy struct {
+	// Block and Extra are the block and what is in its second layer.
+	Block, Extra uint32
+	// from is where it was copied.
+	from cube.Pos
+	// data is the block entity's saved fields, nil for none; ticks are its waiting ticks.
+	data  map[string]any
+	ticks []int32
+}
+
+// CopyBlock reads the block at pos for a clone; false when r does not hold it. Runs: owner
+// of the chunk.
+func (h *Host) CopyBlock(r *world.Region, pos cube.Pos) (BlockCopy, bool) {
+	b, ok := r.Block(pos, 0)
+	if !ok {
+		return BlockCopy{}, false
+	}
+	c := BlockCopy{Block: b, from: pos, ticks: r.AppendTickDelays(nil, pos)}
+	c.Extra, _ = r.Block(pos, 1)
+	if be, ok := r.BlockEntity(pos); ok {
+		c.data = be.SaveData(pos)
+	}
+	return c, true
+}
+
+// PasteBlock puts a copied block at pos, block entity and waiting ticks included, without
+// telling its neighbours. It reports whether the block could be set. Runs: owner of the chunk.
+func (h *Host) PasteBlock(r *world.Region, pos cube.Pos, c BlockCopy) bool {
+	r.TakeBlockEntity(pos)
+	r.SetBlock(pos, 1, h.reg.Blocks.Air())
+	if !r.SetBlock(pos, 0, c.Block) {
+		return false
+	}
+	r.SetBlock(pos, 1, c.Extra)
+	if c.data != nil {
+		saved := maps.Clone(c.data)
+		saved[nbtkey.X], saved[nbtkey.Y], saved[nbtkey.Z] = int32(pos[0]), int32(pos[1]), int32(pos[2]) //nolint:gosec // block coordinates fit int32
+		if x, ok := saved[nbtkey.PairX].(int32); ok {
+			// A double chest's halves stay each other's.
+			z, _ := saved[nbtkey.PairZ].(int32)
+			saved[nbtkey.PairX], saved[nbtkey.PairZ] = x+int32(pos[0]-c.from[0]), z+int32(pos[2]-c.from[2]) //nolint:gosec // block coordinates fit int32
+		}
+		if be, ok := h.blockEntityMaker(r).Load(pos, saved); ok {
+			r.SetBlockEntity(pos, be)
+			r.SendBlockEntity(pos)
+		}
+	}
+	for _, t := range c.ticks {
+		r.ScheduleTick(pos, c.Block, t, 0)
+	}
+	return true
+}
+
+// ClearCopied empties the place a moved block came from, dropping nothing. Runs: owner of
+// the chunk.
+func (h *Host) ClearCopied(r *world.Region, pos cube.Pos) {
+	r.TakeBlockEntity(pos)
+	r.SetBlock(pos, 1, h.reg.Blocks.Air())
+	r.SetBlock(pos, 0, h.reg.Blocks.Air())
+}
+
+// SameBlockData reports whether the block entities at a and b save the same fields, their
+// places apart; a place without one matches any. Runs: owner of both chunks.
+func (h *Host) SameBlockData(r *world.Region, a, b cube.Pos) bool {
+	x, ok1 := r.BlockEntity(a)
+	y, ok2 := r.BlockEntity(b)
+	if !ok1 || !ok2 {
+		return true
+	}
+	dx, dy := maps.Clone(x.SaveData(a)), maps.Clone(y.SaveData(b))
+	for _, k := range [...]string{nbtkey.X, nbtkey.Y, nbtkey.Z} {
+		delete(dx, k)
+		delete(dy, k)
+	}
+	return reflect.DeepEqual(dx, dy)
+}

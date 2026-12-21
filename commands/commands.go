@@ -40,6 +40,12 @@ var all = []command.Spec{
 	tellrawSpec,
 	titlerawSpec,
 	locateSpec,
+	setBlockSpec,
+	fillSpec,
+	cloneSpec,
+	testForSpec,
+	testForBlockSpec,
+	testForBlocksSpec,
 }
 
 // Register puts every built-in command on a Setup.

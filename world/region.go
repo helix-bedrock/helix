@@ -464,6 +464,22 @@ func (r *Region) UpdateNeighbours(pos cube.Pos) {
 	}
 }
 
+// UpdateBlock lets the block at pos check its own place, as if each of its neighbours in turn
+// had changed, until it is no longer there: a torch with nothing to hold it pops. Runs: owner.
+func (r *Region) UpdateBlock(pos cube.Pos) {
+	t := r.d.conf.Ticker
+	b, ok := r.Block(pos, 0)
+	if t == nil || !ok {
+		return
+	}
+	for f := cube.Face(0); f < 6; f++ {
+		if now, _ := r.Block(pos, 0); now != b {
+			return
+		}
+		t.NeighbourChanged(r, pos, pos.Side(f), b, 0)
+	}
+}
+
 const (
 	// maxUpdateDepth is how many UpdateNeighbours calls may run inside each other before the
 	// next waits: twice the height of the tallest dimension, far above any vanilla chain, and a

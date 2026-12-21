@@ -153,6 +153,98 @@ func (sc *scanner) word() (string, int, bool) {
 	return "", start, false
 }
 
+// token is the next token of a block states argument: a quoted string (with its quotes), a run
+// of letters, digits, _, - and ., or one other character. It is empty at the end of the line.
+func (sc *scanner) token() (tok string, start int) {
+	sc.skipSpace()
+	start = sc.i
+	if start >= len(sc.s) {
+		return "", start
+	}
+	if sc.s[start] == '"' {
+		if end := strings.IndexByte(sc.s[start+1:], '"'); end >= 0 {
+			sc.i = start + end + 2
+			return sc.s[start:sc.i], start
+		}
+	}
+	for sc.i < len(sc.s) && stateChar(sc.s[sc.i]) {
+		sc.i++
+	}
+	if sc.i == start {
+		sc.i++
+	}
+	return sc.s[start:sc.i], start
+}
+
+// stateChar reports whether c can be in an unquoted word of a block states argument.
+func stateChar(c byte) bool {
+	return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '_' || c == '-' || c == '.'
+}
+
+// blockStates reads a BlockStates argument: [], or ["name"=value,...] with each value a
+// quoted string, a whole number, true or false.
+func (sc *scanner) blockStates() (BlockStates, *parseError) {
+	fail := func(tok string, start int) (BlockStates, *parseError) {
+		e := sc.syntaxAt(start)
+		e.end = e.start + len(tok)
+		return nil, e
+	}
+	if tok, at := sc.token(); tok != "[" {
+		return fail(tok, at)
+	}
+	out := BlockStates{}
+	tok, at := sc.token()
+	if tok == "]" {
+		return out, nil
+	}
+	for {
+		name, ok := quoted(tok)
+		if !ok {
+			return fail(tok, at)
+		}
+		if tok, at = sc.token(); tok != "=" {
+			return fail(tok, at)
+		}
+		tok, at = sc.token()
+		v, ok := stateValue(tok)
+		if !ok {
+			return fail(tok, at)
+		}
+		out = append(out, BlockState{Name: name, Value: v})
+		switch tok, at = sc.token(); tok {
+		case "]":
+			return out, nil
+		case ",":
+			tok, at = sc.token()
+		default:
+			return fail(tok, at)
+		}
+	}
+}
+
+// quoted is a quoted token's text.
+func quoted(tok string) (string, bool) {
+	if len(tok) < 2 || tok[0] != '"' || tok[len(tok)-1] != '"' {
+		return "", false
+	}
+	return tok[1 : len(tok)-1], true
+}
+
+// stateValue is a block state's value as typed.
+func stateValue(tok string) (any, bool) {
+	if s, ok := quoted(tok); ok {
+		return s, true
+	}
+	switch strings.ToLower(tok) {
+	case "true":
+		return true, true
+	case "false":
+		return false, true
+	}
+	v, err := strconv.ParseInt(tok, 10, 32)
+	return int32(v), err == nil
+}
+
 // coord reads one coordinate. Coordinates may touch: "~~1~".
 func (sc *scanner) coord() (Coord, int, bool) {
 	if sc.i >= len(sc.s) || sc.s[sc.i] != '~' && sc.s[sc.i] != '^' {
@@ -424,6 +516,12 @@ func (m *matcher) read(sc *scanner, p param) (reflect.Value, *parseError) {
 		return reflect.ValueOf(Targets{Selector: sel, List: found}), nil
 	case kindScoreHolders:
 		return m.scoreHolders(sc)
+	case kindBlockStates:
+		states, err := sc.blockStates()
+		if err != nil {
+			return reflect.Value{}, err
+		}
+		return reflect.ValueOf(states), nil
 	}
 	w, start, ok := sc.word()
 	if !ok {
@@ -439,6 +537,13 @@ func (m *matcher) read(sc *scanner, p param) (reflect.Value, *parseError) {
 		v, err := strconv.ParseInt(w, 10, 32)
 		if err != nil {
 			return reflect.Value{}, sc.failAt(start, keyNum, w)
+		}
+		return reflect.ValueOf(v), nil
+	case kindLevels:
+		n := strings.TrimRight(w, "lL")
+		v, err := strconv.ParseInt(n, 10, 32)
+		if err != nil || len(n) != len(w)-1 {
+			return reflect.Value{}, sc.syntaxAt(start)
 		}
 		return reflect.ValueOf(v), nil
 	case kindFloat:
@@ -475,6 +580,10 @@ func (m *matcher) read(sc *scanner, p param) (reflect.Value, *parseError) {
 		}
 		return reflect.ValueOf(CompareOperator(w)), nil
 	case kindEnum:
+		if i := strings.IndexByte(w, '['); i > 0 && p.enum.Type() == EnumBlock && sc.s[start] != '"' {
+			// Block states may touch the block's name: stone["a"=1].
+			w, sc.i = w[:i], start+i
+		}
 		if isDynamic(p.enum) {
 			// A soft enum's options are only suggestions: BDS takes any word, as typed, and
 			// the command checks it.
