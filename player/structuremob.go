@@ -19,7 +19,7 @@ type StructureMobFunc func(s *Host, r *world.Region, m world.GeneratedMob) *Mob
 // vanillaStructureMob spawns the mob as BDS's structure pieces do (1.26.60): with its spawn
 // event and persistent, only while the doMobSpawning game rule is on.
 func vanillaStructureMob(s *Host, r *world.Region, m world.GeneratedMob) *Mob {
-	if !s.level.DoMobSpawning {
+	if !s.naturalSpawning() {
 		return nil
 	}
 	method := definition.InitSpawned

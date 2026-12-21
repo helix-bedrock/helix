@@ -490,6 +490,7 @@ func (s *Server) newHost() (*player.Host, error) {
 		OnEndCrystalPlaced: s.endCrystalPlaced,
 		OnEndCrystalGone:   s.endCrystalGone,
 		EndLand:            s.endLand(),
+		OnGameRules:        s.applyGameRules,
 		Store:              s.playerStore,
 		WorldStore:         s.worldStore,
 		Level:              s.level,

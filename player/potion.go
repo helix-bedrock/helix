@@ -329,7 +329,7 @@ func (t *Projectile) splashOn(target effectTaker, effects []ActiveEffect, scale 
 		if !known {
 			continue
 		}
-		if _, player := target.(*Player); player && def.Harmful && t.owner != nil && !t.s.level.PVP {
+		if _, player := target.(*Player); player && def.Harmful && t.owner != nil && !t.s.rules().PVP {
 			continue
 		}
 		if def.Instant {

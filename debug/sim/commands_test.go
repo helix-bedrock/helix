@@ -15,6 +15,9 @@ import (
 // without "commands." and its parameters, one per message. A line with no answer is only set-up.
 type commandCase struct{ line, want string }
 
+// silent is the want of a line BDS answers with no command output at all.
+const silent = "silent"
+
 // runCommandCases joins an operator called Probe and runs the cases in order.
 func runCommandCases(t *testing.T, cases []commandCase) {
 	t.Helper()
@@ -40,20 +43,30 @@ func runCommandCases(t *testing.T, cases []commandCase) {
 	done := make(chan struct{})
 	p.Run(func(p *player.Player) { p.SetPermission(player.PermissionOperator); close(done) })
 	<-done
-	for i, c := range cases {
+	answers := 0
+	for _, c := range cases {
 		time.Sleep(250 * time.Millisecond) // a player earns a command every 4 ticks
 		if err := b.send(&packet.CommandRequest{CommandLine: c.line}); err != nil {
 			t.Fatal(err)
 		}
+		if c.want == silent {
+			time.Sleep(250 * time.Millisecond)
+			if n := len(b.Received(packet.IDCommandOutput)); n != answers {
+				t.Errorf("/%s was answered", c.line)
+				answers = n
+			}
+			continue
+		}
 		var o *packet.CommandOutput
 		eventually(t, "the answer to "+c.line, func() bool {
 			got := b.Received(packet.IDCommandOutput)
-			if len(got) <= i {
+			if len(got) <= answers {
 				return false
 			}
-			o, _ = got[i].(*packet.CommandOutput)
+			o, _ = got[answers].(*packet.CommandOutput)
 			return o != nil
 		})
+		answers++
 		lines := make([]string, 0, len(o.OutputMessages))
 		for _, m := range o.OutputMessages {
 			sign := "-"
@@ -135,5 +148,34 @@ func TestBlockCommands(t *testing.T) {
 		{"testfor @e[type=cow]", `-generic.noTargetMatch`},
 		{"execute positioned 1 100 1 run setblock ~~~ gold_block", `+setblock.success`},
 		{"testforblock 1 100 1 gold_block", `+testforblock.success ["1" "100" "1"]`},
+	})
+}
+
+// TestGameRuleCommands runs /gamerule and /daylock against the answers a running BDS gave.
+func TestGameRuleCommands(t *testing.T) {
+	runCommandCases(t, []commandCase{
+		{"gamerule keepinventory", `+keepinventory = false`},
+		{"gamerule keepinventory true", `+gamerule.success ["keepinventory" "true"]`},
+		{"gamerule KeepInventory", `+KeepInventory = true`},
+		{"gamerule randomtickspeed", `+randomtickspeed = 1`},
+		{"gamerule randomtickspeed 5", `+gamerule.success ["randomtickspeed" "5"]`},
+		{"gamerule randomtickspeed -1", `-generic.num.tooSmall ["-1" "0"]`},
+		{"gamerule randomtickspeed 5000", `-generic.num.tooBig ["5000" "4096"]`},
+		{"gamerule maxcommandchainlength -5", `+gamerule.success ["maxcommandchainlength" "-5"]`},
+		{"gamerule functioncommandlimit 10001", `-generic.num.tooBig ["10001" "10000"]`},
+		{"gamerule spawnradius 129", `-generic.num.tooBig ["129" "128"]`},
+		{"gamerule playerssleepingpercentage 200", `+gamerule.success ["playerssleepingpercentage" "200"]`},
+		{"gamerule playerwaypoints everyone", `+gamerule.success ["playerwaypoints" "everyone"]`},
+		{"gamerule playerwaypoints", `-generic.syntax ["rwaypoints" "" ""]`},
+		{"gamerule keepinventory 5", `-generic.syntax ["inventory " "5" ""]`},
+		{"gamerule nosuchrule true", `-generic.syntax ["gamerule " "nosuchrule" " true"]`},
+		{"gamerule locatorbar", `-generic.syntax ["gamerule " "locatorbar" ""]`},
+		{"gamerule sendcommandfeedback false", silent},
+		{"gamerule keepinventory", silent},
+		{"nosuchcommand a b", `-generic.syntax ["" "nosuchcommand" " a b"]`},
+		{"gamerule sendcommandfeedback true", `+gamerule.success ["sendcommandfeedback" "true"]`},
+		{"daylock", silent},
+		{"gamerule dodaylightcycle", `+dodaylightcycle = false`},
+		{"time query daytime", `+time.query.daytime ["6000"]`},
 	})
 }

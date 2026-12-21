@@ -1126,10 +1126,10 @@ func (s *Host) DefaultGameMode() int { return int(s.level.GameMode) }
 func (s *Host) Difficulty() int32 { return s.difficulty.Load() }
 
 // MobGriefing is the mobgriefing game rule.
-func (s *Host) MobGriefing() bool { return s.level.MobGriefing }
+func (s *Host) MobGriefing() bool { return s.rules().MobGriefing }
 
 // TNTExplodes is the tntexplodes game rule.
-func (s *Host) TNTExplodes() bool { return s.level.TNTExplodes }
+func (s *Host) TNTExplodes() bool { return s.rules().TNTExplodes }
 
 // SkyDarken is the sky darkening from the clock and the overworld's weather.
 func (s *Host) SkyDarken(r *world.Region) int32 {

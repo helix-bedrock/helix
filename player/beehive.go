@@ -194,7 +194,7 @@ func (h *Beehive) NetworkData(pos cube.Pos) map[string]any { return h.SaveData(p
 func (h *Beehive) TickBlockEntity(r *world.Region, pos cube.Pos) {
 	if h.spawnBees {
 		// BDS also checks a level setting here that was not identified.
-		if on, ok := h.s.GameRule("domobspawning"); !ok || on {
+		if h.s.rules().DoMobSpawning {
 			for range rand.IntN(2) + 2 { //nolint:gosec // gameplay randomness
 				h.bees = append(h.bees, hiveOccupant{id: entityname.Bee, ticks: hiveSpawnStay})
 			}

@@ -206,9 +206,9 @@ func TestPlayerLooks(t *testing.T) {
 		}
 	})
 	eventually(t, "the commands' lines", func() bool {
-		return len(textsOf(alpha, "commands.gamemode.success.self")) == 1 && len(textsOf(alpha, "§c%commands.generic.unknown")) == 1
+		return len(textsOf(alpha, "commands.gamemode.success.self")) == 1 && len(textsOf(alpha, "§c%commands.generic.syntax")) == 1
 	})
-	if tx := textsOf(alpha, "§c%commands.generic.unknown")[0]; len(tx.Parameters) != 1 || tx.Parameters[0] != "nosuch" || tx.TextType != packet.TextTypeTranslation {
+	if tx := textsOf(alpha, "§c%commands.generic.syntax")[0]; len(tx.Parameters) != 3 || tx.Parameters[1] != "nosuch" || tx.TextType != packet.TextTypeTranslation {
 		t.Errorf("unknown command told as %+v", tx)
 	}
 

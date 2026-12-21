@@ -26,7 +26,7 @@ const portalPiglinUp = 1.1
 // zombified piglin on the first block below the portal block that holds something on top,
 // beside the portal plane. Region tick.
 func (s *Host) TickPortal(r *world.Region, pos cube.Pos, block uint32) {
-	if r.Dimension() != s.overworld || !s.level.BlockMobSpawning {
+	if r.Dimension() != s.overworld || !s.rules().DoMobSpawning {
 		return
 	}
 	diff := s.Difficulty()

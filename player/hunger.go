@@ -108,7 +108,7 @@ func vanillaFoodTick(p *Player) {
 	if p.invulnerable() {
 		return
 	}
-	lv, st := &p.s.level, &p.food
+	rules, st := p.s.rules(), &p.food
 	st.count++
 	health, hunger := p.Health(), p.attributes.get(attrHunger)
 	maxHealth := p.attributes.maximum(attrHealth)
@@ -117,12 +117,12 @@ func vanillaFoodTick(p *Player) {
 		to := min(hunger+p.Tuning(TunePeacefulHungerAmount), p.attributes.maximum(attrHunger))
 		p.setAttributes(attrHunger, p.hungerTo(hunger, to, FoodPeaceful))
 	}
-	if peaceful && lv.NaturalRegeneration && everyTicks(st.count, p.Tuning(TunePeacefulHealthEvery)) {
+	if peaceful && rules.NaturalRegeneration && everyTicks(st.count, p.Tuning(TunePeacefulHealthEvery)) {
 		p.heal(p.Tuning(TunePeacefulHealthAmount), HealPeaceful)
 	}
 	sys := p.s.game.sys
 	switch {
-	case hunger >= p.Tuning(TuneRegenHunger) && lv.NaturalRegeneration && health > 0 && health < maxHealth:
+	case hunger >= p.Tuning(TuneRegenHunger) && rules.NaturalRegeneration && health > 0 && health < maxHealth:
 		st.timer++
 		if timerDone(st.timer, p.Tuning(TuneRegenEvery)) {
 			st.timer = 0

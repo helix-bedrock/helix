@@ -60,7 +60,7 @@ func (s *Host) standOnBrittleIce(r *world.Region, feet mgl32.Vec3, riding, immun
 		return
 	}
 	age, ok := s.brittleAge(b)
-	if !ok || riding || immune || !s.level.MobGriefing || r.HasScheduledTick(pos, b) {
+	if !ok || riding || immune || !s.rules().MobGriefing || r.HasScheduledTick(pos, b) {
 		return
 	}
 	s.crackBrittleIce(r, pos, b, age, true)

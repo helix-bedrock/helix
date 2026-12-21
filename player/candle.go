@@ -124,7 +124,7 @@ func (p *Player) useCandleCake(r *world.Region, u *BlockUse) bool {
 		return false
 	}
 	blocks := p.s.reg.Blocks
-	if p.s.level.DoTileDrops {
+	if p.s.rules().DoTileDrops {
 		candle := strings.TrimSuffix(blocks.Name(u.Block), candleCakeTail)
 		d := NewBlockDrop(u.Pos, ItemStack{Name: candle, Count: 1})
 		p.s.spawnItemFor(r, d.Stack, d.Pos, d.Velocity, d.PickupDelay, 0)

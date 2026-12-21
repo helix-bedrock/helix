@@ -877,7 +877,7 @@ func (s *Host) Dispense(r *world.Region, pos cube.Pos, block uint32) {
 	one := it
 	one.Count = 1
 	d.takeOne()
-	if one.Name == nameTNT && !c.machine.dropper && s.level.TNTExplodes {
+	if one.Name == nameTNT && !c.machine.dropper && s.rules().TNTExplodes {
 		s.dispenseTNT(r, front)
 	} else {
 		s.eject(r, one, pos, dir, d.at)

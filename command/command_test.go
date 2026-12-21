@@ -134,15 +134,16 @@ func TestExecuteErrors(t *testing.T) {
 		key    string
 		params []string
 	}{
-		{Any, "time set 1", keyUnknown, []string{"time"}},
-		{Owner, "nope", keyUnknown, []string{"nope"}},
-		{Owner, "time set x", keyNum, []string{"x"}},
-		{Owner, "time sett 1", keySyntax, []string{"/time ", "sett", " 1"}},
+		{Any, "time set 1", keyPermission, []string{"time"}},
+		{Owner, "nope a b", keySyntax, []string{"", "nope", " a b"}},
+		{Owner, "time set x", keySyntax, []string{"time set ", "x", ""}},
+		{Owner, "time set 99999999999", keyNum, []string{"99999999999"}},
+		{Owner, "time sett 1", keySyntax, []string{"time ", "sett", " 1"}},
 		{Owner, "time set 1 2", keySyntax, []string{"ime set 1 ", "2", ""}},
-		{Owner, "give Alex apple", keyNoPlayer, nil},
+		{Owner, "give Alex apple", keyNoTarget, nil},
 		{Owner, "give Steve pear", keySyntax, []string{"ive Steve ", "pear", ""}},
-		{Owner, "tp 1 2", keySyntax, []string{"/tp 1 2", "", ""}},
-		{Owner, "tp ^1 2 3", keySyntax, []string{"/tp ^1 ", "2", " 3"}},
+		{Owner, "tp 1 2", keySyntax, []string{"tp 1 2", "", ""}},
+		{Owner, "tp ^1 2 3", keySyntax, []string{"tp ^1 ", "2", " 3"}},
 	}
 	for _, c := range cases {
 		got := first(m.Execute(&testSource{perm: c.perm}, c.line))

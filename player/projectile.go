@@ -1275,7 +1275,7 @@ func (s *Host) projectileHitBlock(r *world.Region, pos cube.Pos, at mgl32.Vec3, 
 	}
 	if f := s.farm; f != nil {
 		f.ProjectileHitDripleaf(r, pos)
-		f.ProjectileHitChorus(r, pos, s.level.ProjectilesCanBreakBlocks)
+		f.ProjectileHitChorus(r, pos, s.rules().ProjectilesCanBreakBlocks)
 	}
 	s.ProjectileHitPot(r, pos)
 }
@@ -1607,7 +1607,7 @@ func projectileDamage(spec ProjectileSpec, speed float32, power int32, critical 
 // push of a melee hit along its flight, with Punch's extra; BDS's knockback for this was
 // not read line by line. A hit in a game with no pvp does nothing to a player shot by one.
 func (t *Projectile) hitPlayer(target *Player) {
-	if t.owner != nil && t.owner != target && !t.s.level.PVP {
+	if t.owner != nil && t.owner != target && !t.s.rules().PVP {
 		return
 	}
 	var damage float32

@@ -285,7 +285,7 @@ func (t *TrialSpawner) config(ominous bool) *trialConfig {
 
 // spawnAllowed is BDS's check: not peaceful, and the world's mob spawning rule on.
 func (t *TrialSpawner) spawnAllowed() bool {
-	return t.s.Difficulty() != 0 && t.s.level.BlockMobSpawning
+	return t.s.Difficulty() != 0 && t.s.rules().DoMobSpawning
 }
 
 // TickBlockEntity is BDS's server tick of the spawner.

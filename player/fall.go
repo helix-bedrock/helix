@@ -55,11 +55,8 @@ type DamageSource struct {
 // fallBigDamage is the damage from which BDS plays the big fall sound; fallFree is
 // how far a fall costs nothing.
 const (
-	// gameRuleFallDamage turns all fall damage off: landings and ender pearls, for
-	// players and mobs alike.
-	gameRuleFallDamage = "falldamage"
-	fallBigDamage      = 5
-	fallFree           = 3
+	fallBigDamage = 5
+	fallFree      = 3
 )
 
 // vanillaFall is BDS's fall distance (with the resets of climbing, gliding, slow falling and
@@ -98,13 +95,6 @@ func vanillaFall(p *Player, m *MoveInfo) {
 func (p *Player) fallCleared(m *MoveInfo, dy float32) bool {
 	_, slow := p.Effect(EffectSlowFalling)
 	return m.Climbing || p.Moving(MoveGliding) || slow && dy < 0 || p.abilities.Flag(AbilityFlying)
-}
-
-// fallHurts reports whether the falldamage game rule lets falls hurt; a level without
-// the rule keeps fall damage on.
-func (s *Host) fallHurts() bool {
-	on, ok := s.GameRule(gameRuleFallDamage)
-	return on || !ok
 }
 
 // vanillaFallDamage is BDS's landing (the block's fall-on, then the

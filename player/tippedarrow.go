@@ -65,7 +65,7 @@ func (t *Projectile) arrowEffectsOn(target effectTaker, effects []ActiveEffect) 
 		if !known {
 			continue
 		}
-		if player && def.Harmful && t.owner != nil && !t.s.level.PVP {
+		if player && def.Harmful && t.owner != nil && !t.s.rules().PVP {
 			continue
 		}
 		if def.Instant {

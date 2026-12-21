@@ -19,7 +19,7 @@ func TestBrittleIceCracks(t *testing.T) {
 	if !ok {
 		t.Skip("no brittle ice block")
 	}
-	p.s.level.MobGriefing = true
+	p.s.ruleSet.Load().MobGriefing = true
 	at, side := cube.Pos{8, y, 8}, cube.Pos{9, y, 8}
 	feet := mgl32.Vec3{8.5, float32(y + 1), 8.5}
 	var fail string

@@ -14,7 +14,7 @@ import (
 func blastWorld(t *testing.T) (*Player, *world.Dimension) {
 	t.Helper()
 	p, d := apiWorld(t, func(*Setup) {})
-	p.s.level.TNTExplodes, p.s.level.DoTileDrops = true, true
+	p.s.ruleSet.Load().TNTExplodes, p.s.ruleSet.Load().DoTileDrops = true, true
 	ticket := d.KeepLoaded(world.Radius(0, 0, 3), true)
 	t.Cleanup(ticket.Release)
 	return p, d
@@ -163,7 +163,7 @@ func TestExplosionHitAndCause(t *testing.T) {
 			t.Fatal(err)
 		}
 	})
-	p.s.level.TNTExplodes = true
+	p.s.ruleSet.Load().TNTExplodes = true
 	ticket := d.KeepLoaded(world.Radius(0, 0, 3), true)
 	t.Cleanup(ticket.Release)
 	blocks := p.s.reg.Blocks

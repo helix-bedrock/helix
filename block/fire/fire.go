@@ -181,6 +181,19 @@ func NewTicker(reg *registry.Registry, support *attach.Table, rules Rules, prime
 // SetRules changes the rules fire reads. Runs: any goroutine.
 func (t *Ticker) SetRules(r Rules) { t.rules.Store(&r) }
 
+// EditRules changes the rules fire reads with fn, which must only set fields: it may run more
+// than once when others change them too. Runs: any goroutine.
+func (t *Ticker) EditRules(fn func(r *Rules)) {
+	for {
+		old := t.rules.Load()
+		next := *old
+		fn(&next)
+		if t.rules.CompareAndSwap(old, &next) {
+			return
+		}
+	}
+}
+
 // SetWeather sets what says where it rains, which puts fire out and stops it spreading. Call
 // it before any player joins; without it, it never rains on fire.
 func (t *Ticker) SetWeather(chunks *weather.Ticker) { t.rain.Store(chunks) }

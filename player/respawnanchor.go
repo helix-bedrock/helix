@@ -67,7 +67,7 @@ func (a *respawnAnchorBlock) Use(u *BlockUse) bool {
 		p.setAnchorSpawn(u.Pos)
 		return true
 	}
-	if p.s.level.RespawnBlocksExplode {
+	if p.s.rules().RespawnBlocksExplode {
 		p.s.explodeAnchor(r, u.Pos, u.Block)
 	}
 	return true

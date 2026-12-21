@@ -1,8 +1,6 @@
 package player
 
 import (
-	"strings"
-
 	"github.com/helix-bedrock/protocol"
 
 	"github.com/helix-bedrock/helix/world"
@@ -77,17 +75,6 @@ func (s *Host) DayTime() int32 {
 		return 0
 	}
 	return s.clock.Time()
-}
-
-// GameRule is a boolean game rule from the level's list, by lower case name.
-func (s *Host) GameRule(name string) (value, ok bool) {
-	for _, g := range s.level.GameRules {
-		if strings.EqualFold(g.Name, name) {
-			v, ok := g.Value.(bool)
-			return v, ok
-		}
-	}
-	return false, false
 }
 
 // --- mob.PlayerInfo ---

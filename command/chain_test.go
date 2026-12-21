@@ -71,7 +71,7 @@ func TestChain(t *testing.T) {
 
 	// The command after run is checked with the rest of the line: an error points into it.
 	out = m.Execute(src, "/chain as @a run time set x")
-	if msg := out.Messages(); len(msg) != 1 || msg[0].Text != keyNum || !slices.Equal(msg[0].Params, []string{"x"}) {
+	if msg := out.Messages(); len(msg) != 1 || msg[0].Text != keySyntax || !slices.Equal(msg[0].Params, []string{" time set ", "x", ""}) {
 		t.Errorf("bad number after run: %+v", msg)
 	}
 	out = m.Execute(src, "/chain as @a run nothing")

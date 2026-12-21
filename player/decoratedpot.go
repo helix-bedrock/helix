@@ -406,7 +406,7 @@ func (p *Player) shattersPot(held ItemStack) bool {
 // ProjectileHitPot is onProjectileHit: with projectilescanbreakblocks on, a projectile
 // shatters the pot it hits, which drops its sherds and what it held. Runs: owner of the chunk.
 func (s *Host) ProjectileHitPot(r *world.Region, pos cube.Pos) {
-	if !s.level.ProjectilesCanBreakBlocks {
+	if !s.rules().ProjectilesCanBreakBlocks {
 		return
 	}
 	dp, ok := DecoratedPotAt(r, pos)

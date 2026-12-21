@@ -73,7 +73,7 @@ type deathChoice struct {
 // it (deathChoice).
 func (p *Player) decideDeath(src DamageSource) {
 	key, params := deathText(p, src)
-	d := deathChoice{set: true, message: key, params: params, keep: p.s.level.KeepInventory}
+	d := deathChoice{set: true, message: key, params: params, keep: p.s.rules().KeepInventory}
 	if ev := &p.s.game.deathEv; ev.Has() {
 		e := DeathEvent{Player: p, Source: src, Message: key, Params: params, KeepInventory: d.keep}
 		ev.fire(&e)
@@ -89,7 +89,7 @@ func (p *Player) deathChoice(src DamageSource) deathChoice {
 	p.dying = deathChoice{}
 	if !d.set {
 		key, params := deathText(p, src)
-		d = deathChoice{set: true, message: key, params: params, keep: p.s.level.KeepInventory}
+		d = deathChoice{set: true, message: key, params: params, keep: p.s.rules().KeepInventory}
 	}
 	return d
 }

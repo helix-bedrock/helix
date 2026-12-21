@@ -935,7 +935,7 @@ func (m *Minecart) pickUpAround(r *world.Region, lo, hi mgl32.Vec3) {
 
 // prime lights a TNT cart, unless it is lit or the game rule says no.
 func (m *Minecart) prime(fuse int32) {
-	if !m.spec.tnt || m.lit || !m.s.level.TNTExplodes {
+	if !m.spec.tnt || m.lit || !m.s.rules().TNTExplodes {
 		return
 	}
 	m.lit, m.fuse = true, fuse
@@ -959,11 +959,11 @@ func (m *Minecart) tickFuse(r *world.Region, e *world.Entity) {
 		return
 	}
 	m.gone = true
-	if m.s.level.TNTExplodes {
+	if m.s.rules().TNTExplodes {
 		at := e.Position()
 		x := NewExplosion(at, cartTNTPower)
 		x.Source, x.Cause, x.Kind = e, DamageEntityExplosion, ExplosionTNTMinecart
-		if !m.s.level.TNTExplosionDropDecay {
+		if !m.s.rules().TNTExplosionDropDecay {
 			x.DropRadius = 1
 		}
 		m.s.Explode(r, x)
@@ -1089,7 +1089,7 @@ func (m *Minecart) use(p *Player) {
 	case m.chest != nil:
 		p.openCart(m)
 	case m.spec.tnt:
-		if ignites(p.inventory.Held()) && !m.lit && m.s.level.TNTExplodes {
+		if ignites(p.inventory.Held()) && !m.lit && m.s.rules().TNTExplodes {
 			m.prime(cartTNTFuse)
 			p.hurtHeld(1)
 		}

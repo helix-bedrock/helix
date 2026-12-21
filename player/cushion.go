@@ -252,7 +252,7 @@ func (c *Cushion) Break(r *world.Region, drops bool) {
 	}
 	c.gone = true
 	letOffAll(c)
-	if drops && c.s.level.DoEntityDrops {
+	if drops && c.s.rules().DoEntityDrops {
 		item := ItemStack{Name: "minecraft:" + dyeColors[c.color&0xf] + cushionItemSuffix, Count: 1}
 		if c.name != "" {
 			item = item.WithName(c.name)

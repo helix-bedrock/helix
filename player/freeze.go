@@ -34,8 +34,6 @@ const (
 	freezeEffectDamage = 1.5
 	// freezeEpsilon is BDS's float compare for 0 and 1.
 	freezeEpsilon = 1.1920929e-07
-	// gameRuleFreezeDamage turns the hurt off.
-	gameRuleFreezeDamage = "freezedamage"
 )
 
 // freezeImmuneWear is the armour that keeps a player from freezing.
@@ -76,7 +74,7 @@ func (p *Player) tickFreeze() {
 	}
 	full := math.Abs(float64(f.strength-1)) <= freezeEpsilon
 	if full && f.ticks%freezeHurtEvery == 0 && !p.invulnerable() {
-		if on, ok := p.s.GameRule(gameRuleFreezeDamage); on || !ok {
+		if p.s.rules().FreezeDamage {
 			damage := float32(freezeDamage)
 			if effect && !immune {
 				damage = freezeEffectDamage

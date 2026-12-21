@@ -24,6 +24,7 @@ import (
 	"github.com/helix-bedrock/helix/circuit"
 	"github.com/helix-bedrock/helix/game/crafting"
 	"github.com/helix-bedrock/helix/game/daytime"
+	"github.com/helix-bedrock/helix/game/gamerule"
 	"github.com/helix-bedrock/helix/game/loot"
 	"github.com/helix-bedrock/helix/game/portal"
 	"github.com/helix-bedrock/helix/game/scoreboard"
@@ -33,7 +34,6 @@ import (
 	"github.com/helix-bedrock/helix/server/ops"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
-	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/conn"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/mcdb"
@@ -56,46 +56,11 @@ type Level struct {
 	// Surface is the Y a player stands on in a flat world, used while the
 	// spawn has no height yet; 0 when unknown.
 	Surface int32
-	// KeepInventory, ShowDeathMessages, PVP and NaturalRegeneration are level.dat's
-	// game rules the engine reads. GameRules is all of them, as the client is told.
-	KeepInventory       bool
-	ShowDeathMessages   bool
-	PVP                 bool
-	NaturalRegeneration bool
-	// TNTExplodes, TNTExplosionDropDecay and DoTileDrops are the game rules explosions read.
-	TNTExplodes, TNTExplosionDropDecay, DoTileDrops bool
-	// RespawnBlocksExplode, DoDayLightCycle and PlayersSleepingPercentage are the game rules
-	// beds read.
-	RespawnBlocksExplode, DoDayLightCycle bool
-	// MobGriefing is whether mobs may change blocks.
-	MobGriefing bool
-	// ProjectilesCanBreakBlocks is whether projectiles shatter the blocks that break on a
-	// hit, such as decorated pots.
-	ProjectilesCanBreakBlocks bool
-	// InvisibleArmor is whether players may hide their armour.
-	InvisibleArmor bool
-	// DoMobSpawning is whether mobs spawn on their own.
-	DoMobSpawning bool
-	// BlockMobSpawning is the world's own domobspawning rule, which blocks that spawn mobs
-	// (a creaking heart) follow as monster spawners work: the server's mob-spawning setting
-	// turns only the spawning of mobs on their own off.
-	BlockMobSpawning bool
-	// DoEntityDrops is whether broken entities such as cushions leave their item.
-	DoEntityDrops             bool
-	PlayersSleepingPercentage int32
-	// SpawnRadius is the spawnradius game rule: how far around the world spawn a player
-	// without a bed respawns.
-	SpawnRadius int32
-	// CommandBlocksEnabled is the commandblocksenabled game rule: off, no command block runs
-	// its command (each one's success count goes to 0).
-	CommandBlocksEnabled bool
-	// CommandBlockOutput is the commandblockoutput game rule: on, a command block's
-	// successful output is shown to operators in chat; off, it is only kept in the block.
-	CommandBlockOutput bool
-	// MaxCommandChainLength is the maxcommandchainlength game rule: how many chain command
-	// blocks one run walks at most (BDS's default 65535).
-	MaxCommandChainLength int32
-	GameRules             []protocol.GameRule
+	// Rules are the game rules the world opened with; Host.GameRules is the live ones.
+	Rules gamerule.Rules
+	// NoMobSpawning stops mobs spawning on their own whatever the domobspawning rule says.
+	// Blocks that spawn mobs, such as monster spawners, still follow the rule.
+	NoMobSpawning bool
 }
 
 // HostConfig is what the server gives the players.
@@ -130,6 +95,9 @@ type HostConfig struct {
 	// land nowhere, so new gateways go as far out as they can and on islands they build.
 	EndLand func(chunkX, chunkZ int32) bool
 	Store   mcdb.PlayerStore
+	// OnGameRules runs after each change of the game rules with the new ones, one change at a
+	// time: the server hands them to the clock, the weather, fire and the dimensions.
+	OnGameRules func(gamerule.Rules)
 	// WorldStore holds the world's level keys, where maps are saved; nil keeps maps in
 	// memory only.
 	WorldStore mcdb.WorldStore
@@ -249,6 +217,11 @@ type Host struct {
 	liquids *liquid.Liquids
 	// difficulty is the level's difficulty, 0 peaceful to 3 hard; /difficulty changes it.
 	difficulty atomic.Int32
+	// ruleSet is the game rules now, never nil; SetGameRules swaps in a changed copy. onRules
+	// is told of each change, held in order by ruleMu.
+	ruleSet atomic.Pointer[gamerule.Rules]
+	ruleMu  sync.Mutex
+	onRules func(gamerule.Rules)
 	// chests holds which blocks are chests and what lets them open.
 	chests *chestTable
 	// coppers knows the copper blocks' oxidation stages and wax.
@@ -394,6 +367,8 @@ func NewHost(conf HostConfig, setup *Setup) (*Host, error) {
 	setup.h.owners.OnChange(g.refreshPlugins)
 	h.setUpMobs()
 	h.difficulty.Store(conf.Level.Difficulty)
+	h.onRules = conf.OnGameRules
+	h.ruleSet.Store(&conf.Level.Rules)
 	h.uniqueIDs.Store(uint64(uint32(conf.Level.StartCount)) << 32) //nolint:gosec // the low 32 bits are the ID's high half, as BDS takes them
 	h.tuning = newTuningOver(g.tuning)
 	setup.h.owners.OnChange(h.tuning.server.Refresh)

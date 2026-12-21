@@ -48,9 +48,6 @@ const equipWearBase = 25
 // lootingDropBonus is what each Looting level adds to an equipment slot's drop chance.
 const lootingDropBonus = 0.01
 
-// gameRuleMobLoot is the game rule death drops need.
-const gameRuleMobLoot = "domobloot"
-
 // mobItems is a mob's real equipment: the stacks, each slot's drop chance, and whether it
 // picked the item up (always dropped; saved as the item's WasPickedUp, as BDS).
 type mobItems struct {
@@ -355,11 +352,8 @@ func (s *Host) lootingOf(p *Player) int32 {
 	return n
 }
 
-// mobLoot reports the doMobLoot game rule, on when the level does not have it.
-func (s *Host) mobLoot() bool {
-	v, ok := s.GameRule(gameRuleMobLoot)
-	return !ok || v
-}
+// mobLoot reports the doMobLoot game rule.
+func (s *Host) mobLoot() bool { return s.rules().DoMobLoot }
 
 // killer is the player who gets credit for the mob's death: the last player to hurt it,
 // while that still counts (100 ticks).

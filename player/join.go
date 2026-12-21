@@ -147,7 +147,7 @@ func (p *Player) sendSessionData() {
 	adventure := &packet.UpdateAdventureSettings{AutoJump: true, ShowNameTags: true}
 	abilities := &packet.UpdateAbilities{AbilityData: p.abilities.Data(p.uniqueID)}
 	p.broadcast(adventure, abilities)
-	p.send(adventure, abilities, &packet.GameRulesChanged{GameRules: s.level.GameRules}, s.global.listPacket(), abilities)
+	p.send(adventure, abilities, &packet.GameRulesChanged{GameRules: s.rules().Packet()}, s.global.listPacket(), abilities)
 	p.sendShared(s.reg.Biomes.DefinitionPacket(), s.reg.EntityTypes.IdentifiersPacket())
 	p.send(&packet.UpdateAttributes{EntityRuntimeID: p.runtimeID, Attributes: p.attributes.list()})
 	p.sendShared(s.reg.Creative.Packet(), s.reg.Trims.Packet())

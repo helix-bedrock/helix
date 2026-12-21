@@ -180,7 +180,7 @@ func (rs *regionSpawn) done() {
 // fillSpawnLevel reads the level state the spawn rules test, once per region tick.
 func (s *Host) fillSpawnLevel(r *world.Region, lv *spawn.Level) {
 	*lv = spawn.Level{
-		MobSpawning: s.level.DoMobSpawning,
+		MobSpawning: s.naturalSpawning(),
 		Difficulty:  uint8(min(max(s.Difficulty(), 0), 3)), //nolint:gosec // clamped
 		Time:        r.CurrentTick(),
 		SkyDarken:   uint8(min(max(s.SkyDarken(r), 0), 15)), //nolint:gosec // clamped

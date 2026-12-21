@@ -72,7 +72,7 @@ func (p *Player) shearHive(r *world.Region, pos cube.Pos) {
 
 // dropHoneycomb throws out a sheared hive's three honeycomb, one at a time, as BDS does.
 func (s *Host) dropHoneycomb(r *world.Region, pos cube.Pos) {
-	if !s.level.DoTileDrops {
+	if !s.rules().DoTileDrops {
 		return
 	}
 	if comb, ok := s.NewItem(itemname.Honeycomb, 1, 0); ok {

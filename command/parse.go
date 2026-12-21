@@ -1,6 +1,7 @@
 package command
 
 import (
+	"errors"
 	"math"
 	"reflect"
 	"slices"
@@ -455,6 +456,15 @@ func ParseSelector(s string) (Selector, bool) {
 // into its key=value parts.
 func SplitArgs(body string) []string { return splitTopLevel(body) }
 
+// notNumber is the error for a word that is no number: BDS names a number too big to hold and
+// takes anything else as a syntax error.
+func (sc *scanner) notNumber(start int, w string, err error) *parseError {
+	if err == nil || errors.Is(err, strconv.ErrRange) {
+		return sc.failAt(start, keyNum, w)
+	}
+	return sc.syntaxAt(start)
+}
+
 // read reads one argument's value.
 func (m *matcher) read(sc *scanner, p param) (reflect.Value, *parseError) {
 	switch p.kind {
@@ -508,9 +518,6 @@ func (m *matcher) read(sc *scanner, p param) (reflect.Value, *parseError) {
 		}
 		found := m.src.Targets(sel)
 		if len(found) == 0 {
-			if sel.Kind == "" {
-				return reflect.Value{}, sc.failAt(start, keyNoPlayer)
-			}
 			return reflect.Value{}, sc.failAt(start, keyNoTarget)
 		}
 		return reflect.ValueOf(Targets{Selector: sel, List: found}), nil
@@ -536,7 +543,7 @@ func (m *matcher) read(sc *scanner, p param) (reflect.Value, *parseError) {
 	case kindInt:
 		v, err := strconv.ParseInt(w, 10, 32)
 		if err != nil {
-			return reflect.Value{}, sc.failAt(start, keyNum, w)
+			return reflect.Value{}, sc.notNumber(start, w, err)
 		}
 		return reflect.ValueOf(v), nil
 	case kindLevels:
@@ -549,7 +556,7 @@ func (m *matcher) read(sc *scanner, p param) (reflect.Value, *parseError) {
 	case kindFloat:
 		v, err := strconv.ParseFloat(w, 64)
 		if err != nil || !finite32(v) {
-			return reflect.Value{}, sc.failAt(start, keyNum, w)
+			return reflect.Value{}, sc.notNumber(start, w, err)
 		}
 		return reflect.ValueOf(v), nil
 	case kindBool:
@@ -559,7 +566,7 @@ func (m *matcher) read(sc *scanner, p param) (reflect.Value, *parseError) {
 		case "false":
 			return reflect.ValueOf(false), nil
 		}
-		return reflect.Value{}, sc.failAt(start, keyBool, w)
+		return reflect.Value{}, sc.syntaxAt(start)
 	case kindWildcardInt:
 		if w == "*" {
 			return reflect.ValueOf(WildcardInt{Any: true}), nil
@@ -591,6 +598,9 @@ func (m *matcher) read(sc *scanner, p param) (reflect.Value, *parseError) {
 		}
 		for _, o := range m.m.optionsOf(m.t, p.enum, m.src) {
 			if strings.EqualFold(o, w) {
+				if _, typed := p.enum.(TypedEnum); typed {
+					return reflect.ValueOf(w), nil
+				}
 				return reflect.ValueOf(o), nil
 			}
 		}
@@ -718,7 +728,7 @@ func (c *Command) chained() bool {
 
 // match finds the overload a line fits and returns how to run it.
 func (c *Command) match(mt *matcher, name, rest string) (func(Source, *Output), *parseError) {
-	full := "/" + name + " " + rest
+	full := name + " " + rest // BDS leaves the slash out of what it quotes
 	sc := &scanner{s: rest, base: len(full) - len(rest), full: full}
 	m := *mt
 	m.cmd, m.lazy = c, c.chained()

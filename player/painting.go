@@ -392,7 +392,7 @@ func (p *Painting) Break(r *world.Region, drops bool) {
 	if planks, ok := p.s.reg.Blocks.Block(blockname.OakPlanks); ok {
 		levelEvent(r, at, pos, packet.LevelEventParticlesDestroyBlockNoSound, int32(p.s.reg.Blocks.Hash(planks))) //nolint:gosec // hashes are sent as int32
 	}
-	if drops && p.s.level.DoEntityDrops {
+	if drops && p.s.rules().DoEntityDrops {
 		p.s.spawnItemFor(r, ItemStack{Name: itemname.Painting, Count: 1}, pos.Add(mgl32.Vec3{0, paintingDropUp, 0}), mgl32.Vec3{}, paintingDropDelay, 0)
 	}
 	p.entity.Remove()

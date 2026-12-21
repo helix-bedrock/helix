@@ -41,7 +41,7 @@ func (t *Projectile) hitFire(r *world.Region, hit projectileHit, kind projectile
 		}
 		return
 	}
-	if !t.spec.CatchFire || (t.shooter != nil && t.spec.FireGriefing && !t.s.level.MobGriefing) {
+	if !t.spec.CatchFire || (t.shooter != nil && t.spec.FireGriefing && !t.s.rules().MobGriefing) {
 		return
 	}
 	n := hit.normal

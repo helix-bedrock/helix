@@ -23,6 +23,7 @@ import (
 	"github.com/helix-bedrock/helix/block/liquid"
 	"github.com/helix-bedrock/helix/circuit"
 	"github.com/helix-bedrock/helix/game/daytime"
+	"github.com/helix-bedrock/helix/game/gamerule"
 	"github.com/helix-bedrock/helix/game/portal"
 	"github.com/helix-bedrock/helix/game/scoreboard"
 	"github.com/helix-bedrock/helix/game/weather"
@@ -90,9 +91,7 @@ func (s *Server) openWorld() error {
 	s.level = levelOf(ldat)
 	// As BDS: this run's entity IDs take the count read, and the next run takes one less.
 	ldat.WorldStartCount--
-	if !s.conf.MobSpawning {
-		noMobSpawning(&s.level)
-	}
+	s.level.NoMobSpawning = !s.conf.MobSpawning
 	s.ticker = world.NewScheduler(s.conf.TickCores)
 	s.ticker.SetPanicHandler(s.panicked)
 	s.ticker.SetCurrentTick(ldat.CurrentTick)
@@ -137,48 +136,17 @@ func (s *Server) useStores(db *hxdb.DB) {
 	}
 }
 
-// noMobSpawning turns mobs spawning on their own off, whatever level.dat's domobspawning
-// says, and shows the game rule off. level.dat keeps its own value.
-func noMobSpawning(lv *player.Level) {
-	lv.DoMobSpawning = false
-	for i := range lv.GameRules {
-		if lv.GameRules[i].Name == "domobspawning" {
-			lv.GameRules[i].Value = false
-		}
-	}
-}
-
 // levelOf is the level.dat values the players read.
 func levelOf(ldat *leveldat.Data) player.Level {
 	return player.Level{
-		Name:                      ldat.LevelName,
-		Seed:                      ldat.RandomSeed,
-		StartCount:                ldat.WorldStartCount,
-		GameMode:                  ldat.GameType,
-		Difficulty:                ldat.Difficulty,
-		Spawn:                     [3]int32{ldat.SpawnX, ldat.SpawnY, ldat.SpawnZ},
-		Generator:                 ldat.Generator,
-		KeepInventory:             ldat.KeepInventory,
-		ShowDeathMessages:         ldat.ShowDeathMessages,
-		PVP:                       ldat.PVP,
-		NaturalRegeneration:       ldat.NaturalRegeneration,
-		TNTExplodes:               ldat.TNTExplodes,
-		TNTExplosionDropDecay:     ldat.TNTExplosionDropDecay,
-		DoTileDrops:               ldat.DoTileDrops,
-		RespawnBlocksExplode:      ldat.RespawnBlocksExplode,
-		ProjectilesCanBreakBlocks: ldat.ProjectilesCanBreakBlocks,
-		InvisibleArmor:            ldat.InvisibleArmor,
-		DoDayLightCycle:           ldat.DoDayLightCycle,
-		DoEntityDrops:             ldat.DoEntityDrops,
-		MobGriefing:               ldat.MobGriefing,
-		DoMobSpawning:             ldat.DoMobSpawning,
-		BlockMobSpawning:          ldat.DoMobSpawning,
-		PlayersSleepingPercentage: ldat.PlayersSleepingPercentage,
-		SpawnRadius:               ldat.SpawnRadius,
-		CommandBlocksEnabled:      ldat.CommandBlocksEnabled,
-		CommandBlockOutput:        ldat.CommandBlockOutput,
-		MaxCommandChainLength:     ldat.MaxCommandChainLength,
-		GameRules:                 gameRules(ldat),
+		Name:       ldat.LevelName,
+		Seed:       ldat.RandomSeed,
+		StartCount: ldat.WorldStartCount,
+		GameMode:   ldat.GameType,
+		Difficulty: ldat.Difficulty,
+		Spawn:      [3]int32{ldat.SpawnX, ldat.SpawnY, ldat.SpawnZ},
+		Generator:  ldat.Generator,
+		Rules:      gamerule.Load(ldat),
 	}
 }
 
@@ -291,7 +259,7 @@ func (s *Server) vanillaTicker(doFireTick bool) (*circuit.Ticker, error) {
 	s.liquids = liquids
 	s.farm = farm.NewTicker(s.reg, s.fallBlock, liquids)
 	s.farm.SetSupport(attached.Supports)
-	rules := fire.Rules{DoFireTick: doFireTick, TNTExplodes: s.level.TNTExplodes, Difficulty: s.level.Difficulty}
+	rules := fire.Rules{DoFireTick: doFireTick, TNTExplodes: s.level.Rules.TNTExplodes, Difficulty: s.level.Difficulty}
 	s.fire = fire.NewTicker(s.reg, attached, rules, s.primeTNT, s.farm)
 	s.fire.SetCampfireWet(s.campfireWet)
 	s.fire.SetBurn(s.blockBurned)
@@ -486,9 +454,7 @@ func (s *Server) closeWorld() error {
 		// level.dat keeps the world's tick, which saved tick times count in.
 		if s.db != nil {
 			s.db.LevelDat().CurrentTick = s.ticker.CurrentTick()
-			if h := s.players.Load(); h != nil {
-				s.db.LevelDat().Difficulty = h.Difficulty()
-			}
+			s.saveSettings()
 			errs = append(errs, s.saveClock())
 		}
 		s.ticker.Close()
@@ -679,6 +645,7 @@ func (s *Server) saveLevel() error {
 		return nil
 	}
 	s.db.LevelDat().CurrentTick = s.ticker.CurrentTick()
+	s.saveSettings()
 	if s.weather != nil {
 		l, ldat := s.weather.Saved(), s.db.LevelDat()
 		ldat.RainLevel, ldat.LightningLevel, ldat.RainTime, ldat.LightningTime = l.Rain, l.Thunder, l.RainTime, l.ThunderTime
@@ -690,6 +657,30 @@ func (s *Server) saveLevel() error {
 		return fmt.Errorf("helix: %w", err)
 	}
 	return nil
+}
+
+// saveSettings puts what commands change of the level into level.dat: the difficulty and the
+// game rules.
+func (s *Server) saveSettings() {
+	h := s.players.Load()
+	if h == nil {
+		return
+	}
+	d := s.db.LevelDat()
+	d.Difficulty = h.Difficulty()
+	h.GameRules().Save(d)
+}
+
+// applyGameRules hands changed game rules to the systems outside the players' host.
+func (s *Server) applyGameRules(r gamerule.Rules) {
+	s.clock.SetCycle(r.DoDayLightCycle)
+	if s.weather != nil {
+		s.weather.SetCycle(r.DoWeatherCycle)
+	}
+	if s.fire != nil {
+		s.fire.EditRules(func(f *fire.Rules) { f.DoFireTick, f.TNTExplodes = r.DoFireTick, r.TNTExplodes })
+	}
+	s.SetRandomTickSpeed(r.RandomTickSpeed)
 }
 
 // saveClock keeps the time as BDS does: the Time in level.dat, which is what it reads back, and

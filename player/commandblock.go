@@ -573,7 +573,7 @@ func (s *Host) TickCommandBlock(r *world.Region, pos cube.Pos, block uint32) {
 // block that is neither powered nor Always Active is passed over; the walk stops where a step
 // says so.
 func (s *Host) walkChain(r *world.Region, pos cube.Pos, block uint32) {
-	for budget := s.level.MaxCommandChainLength; budget > 0; budget-- {
+	for budget := s.rules().MaxCommandChainLength; budget > 0; budget-- {
 		pos = pos.Side(s.commandFacing(block))
 		next, ok := r.Block(pos, 0)
 		if !ok {
@@ -622,7 +622,7 @@ func (s *Host) chainStep(r *world.Region, pos cube.Pos, block uint32, cb *Comman
 // output line becomes LastOutput while TrackOutput is on, and with commandblockoutput on its
 // successes are shown to operators.
 func (s *Host) runCommandBlock(r *world.Region, pos cube.Pos, block uint32, cb *CommandBlock) bool {
-	if !s.level.CommandBlocksEnabled {
+	if !s.rules().CommandBlocksEnabled {
 		cb.setSuccess(0)
 		return false
 	}
@@ -662,7 +662,7 @@ func (s *Host) runCommandBlock(r *world.Region, pos cube.Pos, block uint32, cb *
 	} else {
 		cb.setOutput("", nil, mode, conditional)
 	}
-	if s.level.CommandBlockOutput {
+	if s.rules().CommandBlockOutput {
 		s.tellOperators(src.name, msgs)
 	}
 	return true

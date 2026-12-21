@@ -165,7 +165,7 @@ func (p *Player) playerNear(id uint64) *Player {
 // what the hit costs the attacker and its item, and its sound. Mace and cooldowns are
 // not built yet.
 func vanillaAttack(p, target *Player) bool {
-	if !p.abilities.Flag(AbilityAttackPlayers) || !p.s.level.PVP {
+	if !p.abilities.Flag(AbilityAttackPlayers) || !p.s.rules().PVP {
 		return false
 	}
 	g, r := p.s.game, p.entity.Region()

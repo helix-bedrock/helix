@@ -445,13 +445,20 @@ func (m *Manager) Execute(src Source, line string) *Output {
 	name, rest, _ := strings.Cut(line, " ")
 	t := m.state.Load()
 	c, ok := t.byName[strings.ToLower(name)]
-	if !ok || src.Permission() < c.permission || c.permission == Internal && src.Permission() != Internal {
-		out.Fail(keyUnknown, name)
+	if !ok || c.permission == Internal && src.Permission() != Internal {
+		// BDS reads an unknown command as a line that is wrong from its start.
+		tail := line[len(name):]
+		out.Fail(keySyntax, "", name, tail[:min(len(tail), syntaxContext)])
 		return out
 	}
 	run, err := c.match(&matcher{m: m, t: t, src: src}, name, rest)
 	if err != nil {
 		err.report(out)
+		return out
+	}
+	// As BDS, a line that reads wrong says so before the permission is looked at.
+	if src.Permission() < c.permission {
+		out.Fail(keyPermission, name)
 		return out
 	}
 	call := &Call{Command: c, Source: src, Line: line, Output: out}
@@ -481,8 +488,9 @@ func (m *Manager) safeRun(c *Command, owner string, fn func(), out *Output) {
 
 // BDS's message keys, from its en_US.lang.
 const (
-	keyUnknown = "commands.generic.unknown"
-	keySyntax  = "commands.generic.syntax"
+	// keyPermission is a command the source may not run (param: its name).
+	keyPermission = "commands.generic.error.permissions"
+	keySyntax     = "commands.generic.syntax"
 	// keyInvalidOperation is a /scoreboard players operation operator that is not one
 	// (param: the word typed).
 	keyInvalidOperation = "commands.scoreboard.players.operation.invalidOperation"
@@ -491,7 +499,5 @@ const (
 	keyDuplicateArg = "commands.generic.duplicateSelectorArgument"
 	keyException    = "commands.generic.exception"
 	keyNum          = "commands.generic.num.invalid"
-	keyBool         = "commands.generic.boolean.invalid"
 	keyNoTarget     = "commands.generic.noTargetMatch"
-	keyNoPlayer     = "commands.generic.player.notFound"
 )

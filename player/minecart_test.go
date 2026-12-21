@@ -18,7 +18,7 @@ import (
 func cartWorld(t *testing.T, name string, states map[string]any) (*Player, *world.Dimension, int) {
 	t.Helper()
 	p, d := machineWorld(t)
-	p.s.level.TNTExplodes = true
+	p.s.ruleSet.Load().TNTExplodes = true
 	ticket := d.KeepLoaded(world.Radius(0, 0, 4), true)
 	t.Cleanup(ticket.Release)
 	// The chunks load in the background, and a test can only give up off the region.

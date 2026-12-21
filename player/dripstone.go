@@ -187,7 +187,7 @@ func (s *Host) onStalagmiteTip(r *world.Region, pos cube.Pos) bool {
 // tridentBreaksDripstone is pointed dripstone's and the icicle's onProjectileHit: a thrown
 // trident faster than 0.6 breaks it, with its drops, while projectilescanbreakblocks is on.
 func (t *Projectile) tridentBreaksDripstone(r *world.Region, pos cube.Pos) {
-	if t.trident == nil || !t.s.level.ProjectilesCanBreakBlocks || t.vel.Len() <= tridentBreakSpeed {
+	if t.trident == nil || !t.s.rules().ProjectilesCanBreakBlocks || t.vel.Len() <= tridentBreakSpeed {
 		return
 	}
 	b, ok := r.Block(pos, 0)

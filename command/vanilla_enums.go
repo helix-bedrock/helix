@@ -91,11 +91,17 @@ type BoolGameRule string
 // Type is BDS's name of the list.
 func (BoolGameRule) Type() string { return EnumBoolGameRule }
 
+// AsTyped keeps the case the rule was typed in, which BDS answers with.
+func (BoolGameRule) AsTyped() {}
+
 // IntGameRule is a number game rule, from BDS's IntGameRule list.
 type IntGameRule string
 
 // Type is BDS's name of the list.
 func (IntGameRule) Type() string { return EnumIntGameRule }
+
+// AsTyped keeps the case the rule was typed in, which BDS answers with.
+func (IntGameRule) AsTyped() {}
 
 // Easing is a camera easing, from BDS's Easing list.
 type Easing string
@@ -166,7 +172,7 @@ var vanillaEnums = map[string][]string{
 	EnumEffect:            {"speed", "slowness", "haste", "mining_fatigue", "strength", "instant_health", "instant_damage", "jump_boost", "nausea", "regeneration", "resistance", "fire_resistance", "water_breathing", "invisibility", "blindness", "night_vision", "hunger", "weakness", "poison", "wither", "health_boost", "absorption", "saturation", "levitation", "fatal_poison", "conduit_power", "slow_falling", "bad_omen", "village_hero", "darkness", "trial_omen", "wind_charged", "weaving", "oozing", "infested", "raid_omen", "breath_of_the_nautilus", "freezing"},
 	EnumDamageCause:       {"entity_attack", "contact", "campfire", "fly_into_wall", "projectile", "fire_tick", "charging", "stalactite", "thorns", "lightning", "drowning", "none", "entity_explosion", "magma", "magic", "self_destruct", "freezing", "override", "anvil", "fire", "void", "wither", "starve", "suffocation", "falling_block", "stalagmite", "fall", "fireworks", "temperature", "ram_attack", "block_explosion", "piston", "sonic_boom", "soul_campfire", "lava", "mace_smash"},
 	EnumEquipmentSlot:     {"slot.weapon.mainhand", "slot.weapon.offhand", "slot.armor.head", "slot.armor.chest", "slot.armor.legs", "slot.armor.feet", "slot.armor.body", "slot.hotbar", "slot.inventory", "slot.enderchest", "slot.saddle", "slot.armor", "slot.chest", "slot.equippable"},
-	EnumBoolGameRule:      {"commandblockoutput", "dodaylightcycle", "doentitydrops", "dofiretick", "recipesunlock", "dolimitedcrafting", "domobloot", "domobspawning", "dotiledrops", "doweathercycle", "drowningdamage", "falldamage", "firedamage", "keepinventory", "mobgriefing", "pvp", "showcoordinates", "showdaysplayed", "naturalregeneration", "tntexplodes", "sendcommandfeedback", "doinsomnia", "commandblocksenabled", "doimmediaterespawn", "showdeathmessages", "showtags", "freezedamage", "respawnblocksexplode", "showbordereffect", "showrecipemessages", "projectilescanbreakblocks", "tntexplosiondropdecay"},
+	EnumBoolGameRule:      {"commandblockoutput", "dodaylightcycle", "doentitydrops", "dofiretick", "recipesunlock", "dolimitedcrafting", "domobloot", "domobspawning", "dotiledrops", "doweathercycle", "drowningdamage", "falldamage", "firedamage", "keepinventory", "mobgriefing", "pvp", "showcoordinates", "showdaysplayed", "naturalregeneration", "tntexplodes", "sendcommandfeedback", "doinsomnia", "commandblocksenabled", "doimmediaterespawn", "showdeathmessages", "showtags", "freezedamage", "respawnblocksexplode", "showbordereffect", "showrecipemessages", "projectilescanbreakblocks", "tntexplosiondropdecay", "invisiblearmor"},
 	EnumIntGameRule:       {"maxcommandchainlength", "randomtickspeed", "functioncommandlimit", "spawnradius", "playerssleepingpercentage"},
 	EnumEasing:            {"linear", "spring", "in_quad", "out_quad", "in_out_quad", "in_cubic", "out_cubic", "in_out_cubic", "in_quart", "out_quart", "in_out_quart", "in_quint", "out_quint", "in_out_quint", "in_sine", "out_sine", "in_out_sine", "in_expo", "out_expo", "in_out_expo", "in_circ", "out_circ", "in_out_circ", "in_bounce", "out_bounce", "in_out_bounce", "in_back", "out_back", "in_out_back", "in_elastic", "out_elastic", "in_out_elastic"},
 	EnumStructureRotation: {"0_degrees", "90_degrees", "180_degrees", "270_degrees"},

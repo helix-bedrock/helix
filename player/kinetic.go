@@ -218,7 +218,7 @@ func (s *Host) spearCandidate(w spearWielder, e *world.Entity) (kineticTarget, b
 		if v.entity == nil || v.dead() || v.gameMode == GameModeSpectator {
 			return t, false
 		}
-		if w.p != nil && (!w.p.abilities.Flag(AbilityAttackPlayers) || !s.level.PVP) {
+		if w.p != nil && (!w.p.abilities.Flag(AbilityAttackPlayers) || !s.rules().PVP) {
 			return t, false
 		}
 		t.p = v

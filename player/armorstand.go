@@ -284,7 +284,7 @@ func (o *Mob) standWobble() {
 // creative player's break leaves nothing.
 func (o *Mob) standBreak(r *world.Region, drops bool) {
 	pos := o.entity.Position()
-	if drops && o.s.level.DoEntityDrops {
+	if drops && o.s.rules().DoEntityDrops {
 		o.s.spawnMobDrop(r, ItemStack{Name: armorStandID, Count: 1}, pos.Add(mgl32.Vec3{0, armorStandDropUp, 0}))
 		o.standDropEquipment(r)
 	}
@@ -299,7 +299,7 @@ func (o *Mob) standBreak(r *world.Region, drops bool) {
 // as BDS's (half a block across, a quarter to one and three quarters up), if doentitydrops
 // is on.
 func (o *Mob) standDropEquipment(r *world.Region) {
-	if !o.s.level.DoEntityDrops {
+	if !o.s.rules().DoEntityDrops {
 		return
 	}
 	pos := o.entity.Position()

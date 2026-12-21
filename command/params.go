@@ -203,6 +203,13 @@ type DynamicEnum interface {
 	Dynamic()
 }
 
+// TypedEnum is an Enum whose value is the word as it was typed, whatever its case, instead of
+// the option it matched.
+type TypedEnum interface {
+	Enum
+	AsTyped()
+}
+
 // isDynamic reports whether an enum is a soft one.
 func isDynamic(e Enum) bool {
 	_, ok := e.(DynamicEnum)

@@ -143,6 +143,9 @@ func (p *Player) pickGlowBerries(r *world.Region, u *BlockUse) bool {
 // plays the pick sound: the shared part of picking by hand and of raid_garden.
 func (s *Host) dropPicked(r *world.Region, pos cube.Pos, block uint32, sound string) {
 	items, _ := s.game.sys.Drops(s, block, &loot.Context{})
+	if !s.rules().DoTileDrops {
+		items = nil
+	}
 	for _, it := range items {
 		d := NewBlockDrop(pos, it)
 		s.spawnItemFor(r, d.Stack, d.Pos, d.Velocity, d.PickupDelay, 0)

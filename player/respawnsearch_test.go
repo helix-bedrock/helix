@@ -14,7 +14,7 @@ import (
 func TestRespawnFallbackLeavesOverSpawn(t *testing.T) {
 	p, d, y := cartWorld(t, blockname.Stone, nil)
 	p.s.overworld = d
-	p.s.level.SpawnRadius = 0
+	p.s.ruleSet.Load().SpawnRadius = 0
 	p.s.level.Spawn = [3]int32{8, int32(y), 8} //nolint:gosec // small test height
 	leaves, ok := p.s.reg.Blocks.Block(blockname.OakLeaves)
 	if !ok {
@@ -46,7 +46,7 @@ func TestRespawnFallbackLeavesOverSpawn(t *testing.T) {
 func TestRespawnFallbackKeepsYOutsideSurvival(t *testing.T) {
 	p, d, y := cartWorld(t, blockname.Stone, nil)
 	p.s.overworld = d
-	p.s.level.SpawnRadius = 0
+	p.s.ruleSet.Load().SpawnRadius = 0
 	p.s.level.Spawn = [3]int32{8, int32(y + 2), 8} //nolint:gosec // small test height
 	p.gameMode = GameModeCreative
 	leaves, ok := p.s.reg.Blocks.Block(blockname.OakLeaves)
@@ -74,7 +74,7 @@ func TestRespawnFallbackKeepsYOutsideSurvival(t *testing.T) {
 func TestRespawnBlockedBedKeepsHeight(t *testing.T) {
 	p, d, y := cartWorld(t, blockname.Stone, nil)
 	p.s.overworld = d
-	p.s.level.SpawnRadius = 10
+	p.s.ruleSet.Load().SpawnRadius = 10
 	p.gameMode = GameModeSurvival
 	p.spawn = spawnPointState{set: true, pos: cube.Pos{8, y + 10, 8}}
 	leaves, ok := p.s.reg.Blocks.Block(blockname.OakLeaves)
@@ -107,7 +107,7 @@ func TestRespawnBlockedBedKeepsHeight(t *testing.T) {
 func TestRespawnBedLeavesSpotSearched(t *testing.T) {
 	p, d, y := cartWorld(t, blockname.Stone, nil)
 	p.s.overworld = d
-	p.s.level.SpawnRadius = 10
+	p.s.ruleSet.Load().SpawnRadius = 10
 	p.gameMode = GameModeSurvival
 	by := y + 20
 	p.spawn = spawnPointState{set: true, pos: cube.Pos{8, by, 8}, stand: cube.Pos{8, by, 8}}
@@ -143,7 +143,7 @@ func TestRespawnBedLeavesSpotSearched(t *testing.T) {
 func TestRespawnBedTowerOnSavedSpot(t *testing.T) {
 	p, d, y := cartWorld(t, blockname.Stone, nil)
 	p.s.overworld = d
-	p.s.level.SpawnRadius = 10
+	p.s.ruleSet.Load().SpawnRadius = 10
 	p.gameMode = GameModeSurvival
 	stand := cube.Pos{9, y + 1, 8}
 	p.spawn = spawnPointState{set: true, pos: cube.Pos{8, y + 1, 8}, stand: stand}

@@ -307,7 +307,7 @@ func (p *Player) useBed(r *world.Region, u *BlockUse) bool {
 		p.trySleep(r, head, blocks.Name(u.Block) == blockuse.Bed)
 		return true
 	}
-	if !p.s.level.RespawnBlocksExplode {
+	if !p.s.rules().RespawnBlocksExplode {
 		return true
 	}
 	headBlock, _ := r.Block(head, 0)
@@ -690,11 +690,11 @@ func (s *Host) sleepTick() {
 	if total == 0 || asleep == 0 {
 		return
 	}
-	need := max(1, int(math.Ceil(float64(total)*float64(s.level.PlayersSleepingPercentage)/100)))
+	need := max(1, int(math.Ceil(float64(total)*float64(s.rules().PlayersSleepingPercentage)/100)))
 	if rested < need {
 		return
 	}
-	if s.clock != nil && s.level.DoDayLightCycle {
+	if s.clock != nil && s.rules().DoDayLightCycle {
 		s.skipNight()
 	}
 	if w := s.weather.Load(); w != nil {
@@ -865,7 +865,7 @@ func (p *Player) bedBase(r *world.Region) cube.Pos {
 // down onto the ground under it, so over a block far below the player falls. Eye position.
 func (p *Player) bedSearch(r *world.Region, base cube.Pos) mgl32.Vec3 {
 	q := respawnSearch{s: p.s, r: r, spawn: base,
-		raise: p.GameMode() == GameModeSurvival && !p.Flying() && p.s.level.SpawnRadius != 0}
+		raise: p.GameMode() == GameModeSurvival && !p.Flying() && p.s.rules().SpawnRadius != 0}
 	if pos, ok := q.fallback(); ok {
 		base = pos
 	}

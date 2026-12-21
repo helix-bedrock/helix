@@ -154,6 +154,7 @@ it is not yet compared with BDS side by side, so timing, big circuits and edge c
 - 🧪 `/give` (in the `commands` package; plugins can remove or replace any built-in command)
 - 🧪 `/teleport` and `/tp` (BDS's ten overloads, selectors, ~ and ^, rotation and facing, other dimensions)
 - 🧪 `/execute` (BDS 1.26.70's chained subcommands: as, at, in, positioned, positioned as, rotated, rotated as, facing, facing entity, align, anchored, if/unless block, blocks, entity and score, run; `/execute in the_end run tp ~ ~ ~` changes dimension). Not built: block states in if block, block entities in if blocks, other entities' eye heights, commands.execute.failed
+- 🧪 `/gamerule` and `/daylock`: every rule changes the running server, is sent to players and saved. `recipesunlock`, `dolimitedcrafting`, `doinsomnia` and `functioncommandlimit` are only stored: Helix has no recipe unlocking, phantom spawning or functions yet.
 - 🧪 `/setblock`, `/fill`, `/clone`, `/testfor`, `/testforblock`, `/testforblocks` (block states, every mode; answers match a running BDS 1.26.70, tested with bots in `debug/sim/commands_test.go`, not tested in game). A command reaches the blocks of the region it runs on, and not from the console
 - ⬜ The other vanilla commands (/gamemode and the rest; test stand-ins with `-testcmds`)
 - 🧪 Forms, titles, the action bar, toasts, boss bars, sidebars and sounds (see below)

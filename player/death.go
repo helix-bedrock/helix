@@ -83,7 +83,7 @@ func (p *Player) announceDeath(d deathChoice) {
 		return
 	}
 	p.send(&packet.DeathInfo{Cause: d.message, Messages: d.params})
-	if p.s.level.ShowDeathMessages {
+	if p.s.rules().ShowDeathMessages {
 		text := &packet.Text{TextType: packet.TextTypeTranslation, NeedsTranslation: true, Message: d.message, Parameters: d.params}
 		p.send(text)
 		p.broadcast(text)

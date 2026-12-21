@@ -156,7 +156,7 @@ func (c *EndCrystal) explode(r *world.Region, e *world.Entity) {
 	c.gone = true
 	x := NewExplosion(e.Position(), crystalPower)
 	x.Source, x.Attacker, x.Cause, x.Kind = e, c.attacker, DamageEntityExplosion, ExplosionEndCrystal
-	x.BreaksBlocks = c.s.level.MobGriefing
+	x.BreaksBlocks = c.s.rules().MobGriefing
 	c.s.Explode(r, x)
 	e.Remove()
 	if c.s.onEndCrystalGone != nil && r.Dimension() == c.s.end {

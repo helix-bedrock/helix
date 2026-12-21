@@ -46,6 +46,8 @@ var all = []command.Spec{
 	testForSpec,
 	testForBlockSpec,
 	testForBlocksSpec,
+	gameRuleSpec,
+	dayLockSpec,
 }
 
 // Register puts every built-in command on a Setup.
@@ -116,7 +118,7 @@ func onEach(src command.Source, out *command.Output, targets []*player.Player, f
 			continue
 		}
 		p.Run(func(p *player.Player) {
-			if key, params, _ := fn(p); key != "" && isPlayer {
+			if key, params, ok := fn(p); key != "" && isPlayer && (!ok || p.Host().GameRules().SendCommandFeedback) {
 				runner.Run(func(r *player.Player) { r.MessageTranslated(key, params...) })
 			}
 		})

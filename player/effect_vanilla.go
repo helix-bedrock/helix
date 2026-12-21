@@ -420,7 +420,7 @@ func weavingDied(p *Player, _ int32) {
 func (at effectSite) weave() {
 	s, r := at.s, at.r
 	web, ok := s.reg.Blocks.Block(blockname.Web)
-	if !ok || !s.level.MobGriefing {
+	if !ok || !s.rules().MobGriefing {
 		return
 	}
 	base := world.BlockAt(at.feet)

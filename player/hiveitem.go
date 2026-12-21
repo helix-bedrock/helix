@@ -64,7 +64,7 @@ func (p *Player) hiveSilkDrops(r *world.Region, pos cube.Pos, block uint32, item
 // hiveCreativeDrop is BDS's creative break of a hive: the hive item with its bees and honey,
 // when tile drops are on.
 func (p *Player) hiveCreativeDrop(r *world.Region, pos cube.Pos, block uint32) (BlockDrop, bool) {
-	if !p.creative() || !isHiveName(p.s.reg.Blocks.Name(block)) || !p.s.level.DoTileDrops {
+	if !p.creative() || !isHiveName(p.s.reg.Blocks.Name(block)) || !p.s.rules().DoTileDrops {
 		return BlockDrop{}, false
 	}
 	it, ok := p.s.hiveItem(r, pos, block)

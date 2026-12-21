@@ -403,7 +403,7 @@ func (p *Player) earnCommand() {
 // CommandEvent fires and no command credit is spent. Runs: the player's region.
 func (p *Player) ExecuteCommand(line string) *command.Output {
 	out := p.s.commands.Execute(&CommandSource{p: p}, line)
-	for _, m := range out.Messages() {
+	for _, m := range p.s.feedback(out) {
 		colour := ""
 		if !m.Success {
 			colour = "§c"
@@ -420,6 +420,16 @@ func (p *Player) ExecuteCommand(line string) *command.Output {
 	}
 	p.flush()
 	return out
+}
+
+// feedback is what the player who ran a command is told of it: with the sendcommandfeedback
+// game rule off only failures and the answers the command is for.
+func (s *Host) feedback(out *command.Output) []command.Message {
+	msgs := out.Messages()
+	if s.rules().SendCommandFeedback {
+		return msgs
+	}
+	return slices.DeleteFunc(msgs, func(m command.Message) bool { return m.Success && !m.Always })
 }
 
 // handleCommandRequest runs a command a player typed and sends what it said back as BDS
@@ -439,7 +449,7 @@ func handleCommandRequest(p *Player, pk *packet.CommandRequest) {
 		line = e.Line
 	}
 	out := p.s.commands.Execute(&CommandSource{p: p}, line)
-	msgs := out.Messages()
+	msgs := p.s.feedback(out)
 	if len(msgs) == 0 {
 		return
 	}

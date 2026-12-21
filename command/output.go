@@ -13,6 +13,9 @@ type Message struct {
 	Text      string
 	Translate bool
 	Params    []string
+	// Always shows a success even with the sendcommandfeedback game rule off, as an answer the
+	// command is for (/list).
+	Always bool
 }
 
 // Output is what a command tells its source. The engine sends it as BDS does.
@@ -43,6 +46,12 @@ func (o *Output) Errorf(format string, args ...any) { o.Error(fmt.Sprintf(format
 func (o *Output) Success(key string, params ...string) {
 	o.messages = append(o.messages, Message{Success: true, Text: key, Translate: true, Params: params})
 	o.successes++
+}
+
+// Answer is Success for a line that is shown even with the sendcommandfeedback game rule off.
+func (o *Output) Answer(key string, params ...string) {
+	o.Success(key, params...)
+	o.messages[len(o.messages)-1].Always = true
 }
 
 // Fail adds a line of failure in the game's words.

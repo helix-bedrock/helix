@@ -104,7 +104,7 @@ func (p *Player) blockDrops(r *world.Region, pos cube.Pos, block uint32) ([]Bloc
 	var xp int32
 	harvest := false
 	if !p.creative() {
-		if worn, ok := p.breakInfo(r, pos); ok && g.harvests(&worn) {
+		if worn, ok := p.breakInfo(r, pos); ok && g.harvests(&worn) && p.s.rules().DoTileDrops {
 			harvest = true
 			var items []ItemStack
 			items, xp = g.sys.Drops(p.s, block, p.breakContext(r, pos))
@@ -117,7 +117,7 @@ func (p *Player) blockDrops(r *world.Region, pos cube.Pos, block uint32) ([]Bloc
 		}
 	}
 	// A creative player's break leaves nothing, but BDS still drops a box with items in it
-	if c := p.s.chestAt(r, pos); p.creative() && c != nil && c.shulker && !c.emptySlots(chestSize) {
+	if c := p.s.chestAt(r, pos); p.creative() && p.s.rules().DoTileDrops && c != nil && c.shulker && !c.emptySlots(chestSize) {
 		items, _ := g.sys.Drops(p.s, block, p.breakContext(r, pos))
 		for _, it := range p.s.shulkerDrops(r, pos, items) {
 			drops = append(drops, NewBlockDrop(pos, it))
@@ -257,10 +257,13 @@ func customNameAt(r *world.Region, pos cube.Pos) string {
 
 // FallBlock breaks a block that lost what held it: BDS's destroyBlock with drops,
 // through the Drops system. No player broke it, so no break or drops event fires.
-// Runs: on the region tick.
+// With dotiledrops off it leaves nothing. Runs: on the region tick.
 func (s *Host) FallBlock(r *world.Region, pos cube.Pos, block uint32) {
 	items, _ := s.game.sys.Drops(s, block, &loot.Context{})
 	items = s.blockEntityDrops(r, pos, items)
+	if !s.rules().DoTileDrops {
+		items = nil
+	}
 	if r.SetBlock(pos, 0, s.reg.Blocks.Air()) {
 		r.UpdateNeighbours(pos)
 	}
@@ -276,6 +279,9 @@ func (s *Host) FallBlock(r *world.Region, pos cube.Pos, block uint32) {
 // spawnResources with a chance of 1, as water popping a crop or a torch does. Runs: owner of
 // the chunk.
 func (s *Host) PopBlock(r *world.Region, pos cube.Pos, block uint32) {
+	if !s.rules().DoTileDrops {
+		return
+	}
 	items, _ := s.game.sys.Drops(s, block, &loot.Context{})
 	for _, it := range items {
 		d := NewBlockDrop(pos, it)

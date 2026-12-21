@@ -158,7 +158,7 @@ func (p *Player) worldRespawn(r *world.Region) mgl32.Vec3 {
 	rng := r.Dimension().Range()
 	q := respawnSearch{s: p.s, r: r, spawn: cube.Pos{int(spawn[0]), int(spawn[1]), int(spawn[2])},
 		onTop:  int(spawn[1]) < rng.Min() || int(spawn[1]) > rng.Max(),
-		radius: min(max(p.s.level.SpawnRadius, 0), spawnRadiusCap),
+		radius: min(max(p.s.rules().SpawnRadius, 0), spawnRadiusCap),
 		raise:  p.GameMode() == GameModeSurvival && !p.Flying()}
 	q.raiseCells = q.raise
 	pos, ok := cube.Pos{}, false

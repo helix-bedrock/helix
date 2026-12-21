@@ -155,7 +155,7 @@ func (t *PrimedTNT) tick(e *world.Entity) {
 		return
 	}
 	t.gone = true
-	if t.s.level.TNTExplodes {
+	if t.s.rules().TNTExplodes {
 		t.s.Explode(r, t.explosion(e))
 	}
 	e.Remove()
@@ -167,7 +167,7 @@ func (t *PrimedTNT) explosion(e *world.Entity) *Explosion {
 	x := NewExplosion(mgl32.Vec3{at[0], at[1] - tntHalfSize + tntBlastOffset, at[2]}, t.power)
 	x.Source, x.Attacker, x.Fire, x.Cause = e, t.owner, t.fire, DamageEntityExplosion
 	x.Kind, x.FromBlock, x.Block, x.BlockPos = ExplosionTNT, t.fromBlock, t.block, t.from
-	if !t.s.level.TNTExplosionDropDecay {
+	if !t.s.rules().TNTExplosionDropDecay {
 		x.DropRadius = 1
 	}
 	return x
@@ -328,7 +328,7 @@ func (s *Host) mayPrime(r *world.Region, pos cube.Pos, p *Player, x *Explosion) 
 
 // Exploded lights it with a short fuse; the explosion that took it removes the block.
 func (tntBlock) Exploded(s *Host, r *world.Region, pos cube.Pos, block uint32, e *Explosion) {
-	if !s.level.TNTExplodes || !s.mayPrime(r, pos, e.Attacker, e) {
+	if !s.rules().TNTExplodes || !s.mayPrime(r, pos, e.Attacker, e) {
 		return
 	}
 	conf := &s.redstone.Get().TNT
@@ -349,7 +349,7 @@ func tntFeet(pos cube.Pos) mgl32.Vec3 {
 // PrimeBlock removes the TNT block at pos and lights it, by owner if a player did it.
 // False if the tntexplodes game rule is off. Runs: owner of the region.
 func (s *Host) PrimeBlock(r *world.Region, pos cube.Pos, owner *Player) bool {
-	if !s.level.TNTExplodes || !s.mayPrime(r, pos, owner, nil) {
+	if !s.rules().TNTExplodes || !s.mayPrime(r, pos, owner, nil) {
 		return false
 	}
 	block, _ := r.Block(pos, 0)
@@ -380,7 +380,7 @@ func (s *Host) dispenseTNT(r *world.Region, front cube.Pos) {
 // brokenTNT lights TNT carrying the explode bit as a player breaks it.
 func (s *Host) brokenTNT(r *world.Region, pos cube.Pos, block uint32, p *Player) {
 	blocks := s.reg.Blocks
-	if blocks.Name(block) != nameTNT || !s.level.TNTExplodes {
+	if blocks.Name(block) != nameTNT || !s.rules().TNTExplodes {
 		return
 	}
 	if v, _ := blocks.States(block)[statename.ExplodeBit].(uint8); v != 0 && s.mayPrime(r, pos, p, nil) {

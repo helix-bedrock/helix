@@ -17,7 +17,7 @@ func commandWorld(t *testing.T) (*Player, *world.Dimension) {
 	p, d := machineWorld(t)
 	p.abilities.SetGameMode(GameModeCreative, GameModeCreative)
 	p.abilities.SetPermission(PermissionOperator)
-	p.s.level.CommandBlocksEnabled, p.s.level.CommandBlockOutput, p.s.level.MaxCommandChainLength = true, true, 65535
+	p.s.ruleSet.Load().CommandBlocksEnabled, p.s.ruleSet.Load().CommandBlockOutput, p.s.ruleSet.Load().MaxCommandChainLength = true, true, 65535
 	waitRegion(t, d, func(*world.Region) bool { return p.entity.Region() != nil })
 	return p, d
 }
@@ -194,7 +194,7 @@ func TestCommandBlockChain(t *testing.T) {
 			t.Error("a delayed chain block did not stop the walk")
 		}
 		// The rule off: nothing runs and the success count goes to 0.
-		p.s.level.CommandBlocksEnabled = false
+		p.s.ruleSet.Load().CommandBlocksEnabled = false
 		head.LastExecution = r.CurrentTick() - 1
 		p.s.TickCommandBlock(r, at(1), b)
 		if head.SuccessCount != 0 {

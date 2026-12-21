@@ -32,7 +32,7 @@ type StructureCartFunc func(s *Host, r *world.Region, m world.GeneratedMob) *Min
 func vanillaStructureCart(s *Host, r *world.Region, m world.GeneratedMob) *Minecart {
 	at := mgl32.Vec3{m.X, m.Y, m.Z}
 	pos := world.BlockAt(at)
-	if !s.level.DoMobSpawning || !cartSpotChosen(m.OneIn, pos) || !s.cartSpotFree(r, pos) {
+	if !s.naturalSpawning() || !cartSpotChosen(m.OneIn, pos) || !s.cartSpotFree(r, pos) {
 		return nil
 	}
 	rail, ok := s.reg.Blocks.StateID(blockname.Rail, map[string]any{statename.RailDirection: rand.Int32N(railDirections)}) //nolint:gosec // gameplay randomness

@@ -198,7 +198,7 @@ func (s *Host) trampleEggs(r *world.Region, pos cube.Pos, volume float32, typ st
 func (m *Mob) tickEggs(r *world.Region, feet mgl32.Vec3, landed bool) {
 	box := m.m.Box()
 	volume := (box.Max.X - box.Min.X) * (box.Max.Y - box.Min.Y) * (box.Max.Z - box.Min.Z)
-	typ, may := m.m.Type(), m.s.level.MobGriefing
+	typ, may := m.m.Type(), m.s.rules().MobGriefing
 	if landed {
 		m.s.landOnEggs(r, feet, volume, typ, may)
 	}

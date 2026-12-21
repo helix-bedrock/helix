@@ -403,7 +403,7 @@ func (b *Boat) Break(r *world.Region, drops bool) {
 		clear(b.chest.items[:size])
 		b.s.importantBlockDestroyed(r, pos)
 	}
-	if drops && b.s.level.DoEntityDrops {
+	if drops && b.s.rules().DoEntityDrops {
 		item := ItemStack{Name: boatItemName(b.wood, b.chest != nil), Count: 1}
 		if b.name != "" {
 			item = item.WithName(b.name)

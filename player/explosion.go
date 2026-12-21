@@ -679,7 +679,7 @@ func (s *Host) takeBlocks(r *world.Region, e *Explosion, blocks []cube.Pos) []cu
 			released = append(released, blastDrop{pos: pos, block: b})
 		}
 	}
-	if s.level.DoTileDrops {
+	if s.rules().DoTileDrops {
 		for _, drop := range drops {
 			thrown := NewBlockDrop(drop.pos, drop.stack)
 			s.spawnItemFor(r, thrown.Stack, thrown.Pos, thrown.Velocity, thrown.PickupDelay, 0)

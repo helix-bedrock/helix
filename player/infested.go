@@ -26,7 +26,7 @@ func infestedBlock(name string) bool {
 // releaseSilverfish lets the silverfish out of block, broken at pos, when it is an infested
 // block and the game rules let it. Runs: owner of the region.
 func (s *Host) releaseSilverfish(r *world.Region, pos cube.Pos, block uint32) {
-	if !s.level.DoTileDrops || !infestedBlock(s.reg.Blocks.Name(block)) {
+	if !s.rules().DoTileDrops || !infestedBlock(s.reg.Blocks.Name(block)) {
 		return
 	}
 	s.spawnMobFor(r, entityname.Silverfish, blockVec(pos), 0, SpawnInfested)

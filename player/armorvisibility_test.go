@@ -25,7 +25,7 @@ func TestArmorVisibility(t *testing.T) {
 		if p.armor.asked {
 			t.Fatal("request kept with the rule off")
 		}
-		p.s.level.InvisibleArmor = true
+		p.s.ruleSet.Load().InvisibleArmor = true
 		handleToggleArmorVisibility(p, &packet.PlayerToggleArmorVisibilityRequest{HideArmor: true})
 		p.tickArmorVisibility()
 		if !p.armor.hidden || p.actorFlagsThree() != 1<<4 {

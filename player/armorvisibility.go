@@ -47,7 +47,7 @@ func (p *Player) tickArmorVisibility() {
 		return
 	}
 	now := p.entity.Tick()
-	if !p.s.level.InvisibleArmor {
+	if !p.s.rules().InvisibleArmor {
 		a.hide = false
 		if a.hidden {
 			a.hidden = false

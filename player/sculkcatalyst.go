@@ -86,7 +86,7 @@ func (e *SculkCatalyst) HearGameEvent(r *world.Region, pos cube.Pos, ev world.Ga
 		if src.sculkTaken || src.entity == nil {
 			return
 		}
-		e.take(r, pos, src.sculkCharge(e.s.level.KeepInventory), src.sculkDeathPos())
+		e.take(r, pos, src.sculkCharge(e.s.rules().KeepInventory), src.sculkDeathPos())
 		src.sculkTaken = true
 	}
 }
