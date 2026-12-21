@@ -39,6 +39,9 @@ func (m *Mob) Respond(r definition.Response, _ definition.Tester) {
 	case responsePlaySound, responseEmitVibration, responseEmitParticle:
 		m.respondEffect(r)
 		return
+	case responseDropItem:
+		m.respondDropItem(r)
+		return
 	}
 	m.rt.Log.Debug("mob event response not run", "type", m.typ, "response", r.Name)
 }

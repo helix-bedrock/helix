@@ -13,8 +13,8 @@ import (
 
 // Shears on blocks, from BDS 1.26.60. Mining speed and wear are mining.go's and
 // durability.go's, cutting trip wire circuit's. The item's use on a block
-// carves pumpkins. Not done: honeycomb from beehives and bee nests, dispensers
-// shearing, and shearing mobs (their minecraft:interact).
+// carves pumpkins. Honeycomb from hives is beehiveuse.go, shearing mobs their
+// minecraft:interact (mobinteract.go) and shears in a dispenser dispenseshears.go.
 
 // carvedFacing is BDS's table from the face clicked to the carved face: the
 // face carved looks out of the side clicked. The top and bottom have none, and BDS then

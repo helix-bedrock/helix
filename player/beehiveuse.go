@@ -18,7 +18,7 @@ import (
 // (blockBrokenNearMobs).
 //
 // A hive item keeps its bees and honey (hiveitem.go), and dispensers harvest full hives too
-// (dispenseHive).
+// (dispenseShears, bottleHive).
 
 // The numbers of harvesting a hive.
 const (

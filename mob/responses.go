@@ -16,6 +16,45 @@ const (
 	responseEmitParticle  = "emit_particle"
 )
 
+// responseDropItem is the event response that drops what the mob holds or wears in a slot, as
+// a sheared sulfur cube drops its block.
+const responseDropItem = "drop_item"
+
+// The numbers of an item a mob drops in front of it, those of a player's drop: it starts
+// dropBelow under the mob's position, at dropForward blocks per tick the way it looks, off by
+// up to dropScatter to any side.
+const (
+	dropBelow   = 0.5
+	dropForward = 0.3
+	dropScatter = 0.02
+)
+
+// respondDropItem runs drop_item: the slot is emptied and its whole stack drops in front of
+// the mob. Nothing for an empty or unknown slot.
+func (m *Mob) respondDropItem(r definition.Response) {
+	var j struct {
+		Slot string `json:"slot"`
+	}
+	if json.Unmarshal(r.Data, &j) != nil {
+		return
+	}
+	slot, ok := EquipSlotByName(j.Slot)
+	if !ok || m.equip[slot].Empty() {
+		return
+	}
+	it := m.equip[slot]
+	m.setEquip(slot, behavior.Item{})
+	const rad = math.Pi / 180
+	pitch, yaw := float64(m.pitch)*rad, float64(m.yaw)*rad
+	turn, off := float64(m.NextFloat())*2*math.Pi, float64(m.NextFloat())*dropScatter
+	p := m.body.Pos
+	m.do(op{kind: opThrowItem, item: it, at: behavior.Vec3{X: p.X, Y: p.Y - dropBelow, Z: p.Z}, dir: behavior.Vec3{
+		X: float32(-math.Sin(yaw)*math.Cos(pitch)*dropForward + math.Cos(turn)*off),
+		Y: float32(-math.Sin(pitch) * dropForward),
+		Z: float32(math.Cos(yaw)*math.Cos(pitch)*dropForward + math.Sin(turn)*off),
+	}})
+}
+
 // ParticleTypeEnv is what an engine that shows BDS's particle types by name implements on its
 // Env, for the emit_particle response.
 type ParticleTypeEnv interface {

@@ -906,9 +906,19 @@ func (d dispense) takeOne() {
 	d.c.Inventory(d.r).SetItem(d.slot, it)
 }
 
+// mouth is where BDS dispenses from: at, but ejectLow above the bottom of the block when the
+// dispenser faces a side.
+func (d dispense) mouth() mgl32.Vec3 {
+	at := d.at
+	if d.dir[1] == 0 {
+		at[1] = float32(d.pos[1]) + ejectLow
+	}
+	return at
+}
+
 // smoke shows the dispense smoke on the side fired from.
 func (d dispense) smoke() {
-	levelEvent(d.r, d.pos, d.at, packet.LevelEventParticlesShoot, int32(d.dir[0])+3*int32(d.dir[2])+4)
+	levelEvent(d.r, d.pos, d.mouth(), packet.LevelEventParticlesShoot, int32(d.dir[0])+3*int32(d.dir[2])+4)
 }
 
 // click plays the dispense click.
@@ -929,7 +939,8 @@ func (s *Host) dispenseSpecial(d dispense) bool {
 		click = true
 	case it.Name == itemname.BoneMeal:
 		s.dispenseBoneMeal(r, c, d.slot, d.front, d.at)
-	case s.dispenseHive(d):
+	case s.dispenseShears(d):
+	case s.bottleHive(d):
 	case s.dispenseArmour(d):
 	case s.dispenseFirework(r, d.pos, d.face, d.at, it):
 		d.takeOne()

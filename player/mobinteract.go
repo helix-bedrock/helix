@@ -176,17 +176,26 @@ func (p *Player) runInteraction(r *world.Region, o *Mob, it interaction) {
 // spawnInteractItems rolls the interaction's spawn_items table and throws the items out
 // above the mob.
 func (p *Player) spawnInteractItems(r *world.Region, o *Mob, it interaction) {
-	if it.SpawnItems == nil || it.SpawnItems.Table == "" || p.s.entityLoot == nil {
+	if it.SpawnItems == nil || it.SpawnItems.Table == "" {
 		return
 	}
 	y := float32(spawnItemsYOffset)
 	if it.SpawnItems.YOffset != nil {
 		y = *it.SpawnItems.YOffset
 	}
-	from := o.entity.Position().Add(mgl32.Vec3{0, y, 0})
-	for _, d := range p.s.entityLoot.Roll(it.SpawnItems.Table, o.lootContext(r), nil) {
-		for _, st := range p.s.lootStacks(d) {
-			p.s.spawnInteractDrop(r, st, from)
+	p.s.throwInteractLoot(r, o, it.SpawnItems.Table, y)
+}
+
+// throwInteractLoot rolls a loot table for the mob and throws the items out up above its
+// feet; dispensers shearing a mob use it too. Nothing for no table.
+func (s *Host) throwInteractLoot(r *world.Region, o *Mob, table string, up float32) {
+	if table == "" || s.entityLoot == nil {
+		return
+	}
+	from := o.entity.Position().Add(mgl32.Vec3{0, up, 0})
+	for _, d := range s.entityLoot.Roll(table, o.lootContext(r), nil) {
+		for _, st := range s.lootStacks(d) {
+			s.spawnInteractDrop(r, st, from)
 		}
 	}
 }

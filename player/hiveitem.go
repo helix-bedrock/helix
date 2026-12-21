@@ -6,7 +6,6 @@ import (
 	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/world"
-	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
 )
 
@@ -91,27 +90,12 @@ func (s *Host) hiveFromItem(r *world.Region, pos cube.Pos, tag map[string]any) {
 	}
 }
 
-// dispenseHive is BDS's shears and glass bottle in a dispenser facing a full hive: shears
-// drop its honeycomb, a bottle becomes a honey bottle, and the honey goes to 0. Unlike a
-// player's harvest it never angers the bees and never wears the shears. False for anything
-// else, so the item is dispensed as usual.
-func (s *Host) dispenseHive(d dispense) bool {
-	it := d.c.items[d.slot]
-	if it.Name != itemname.Shears && it.Name != itemname.GlassBottle {
+// bottleHive is BDS's glass bottle in a dispenser facing a full hive: it becomes a honey
+// bottle and the honey goes to 0. Unlike a player's harvest it never angers the bees. False
+// for anything else, so the item is dispensed as usual. Shears are dispenseShears.
+func (s *Host) bottleHive(d dispense) bool {
+	if d.c.items[d.slot].Name != itemname.GlassBottle || !s.fullHive(d.r, d.front) {
 		return false
-	}
-	block, ok := d.r.Block(d.front, 0)
-	if !ok || !isHiveName(s.reg.Blocks.Name(block)) {
-		return false
-	}
-	if level, _ := s.reg.Blocks.States(block)[statename.HoneyLevel].(int32); level < hiveHoneyMax {
-		return false
-	}
-	if it.Name == itemname.Shears {
-		s.dropHoneycomb(d.r, d.front)
-		s.setHoneyLevel(d.r, d.front, 0)
-		playSound(d.r, d.front, soundEvent{name: packet.SoundEventBeehiveShear, pos: d.at, extra: -1}, nil)
-		return true
 	}
 	d.takeOne()
 	if honey, ok := s.NewItem(itemname.HoneyBottle, 1, 0); ok {
