@@ -1272,10 +1272,19 @@ func (m *Mob) movedTick() {
 }
 
 // liquidPush is BDS 1.26.60's LiquidPhysicsSystem push before the mob moves: the
-// current of the lava or water in the body's liquid boxes, the same push items get.
+// current of the lava or water in the body's liquid boxes, the same push items get. Lava
+// counts before water, so a mob with lava only in an extra collision box is in lava, whose
+// current is not looked for there, and the water around it does not push it either.
 func (m *Mob) liquidPush() {
 	lava, water := m.body.LiquidBoxes()
-	push := liquid.Push(m.v.blocks.reg, m.v.r, blockArea(lava), blockArea(water))
+	area := blockArea(water)
+	for _, box := range m.body.SubBoxes {
+		if (physWorld{&m.v}).ContainsMaterial(box, path.MaterialLava) {
+			area = liquid.Area{Min: cube.Pos{1, 1, 1}} // no blocks
+			break
+		}
+	}
+	push := liquid.Push(m.v.blocks.reg, m.v.r, blockArea(lava), area)
 	m.body.Vel.X += push[0]
 	m.body.Vel.Y += push[1]
 	m.body.Vel.Z += push[2]
