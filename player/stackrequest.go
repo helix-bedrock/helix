@@ -32,6 +32,9 @@ const (
 // request ID (the client does so for requests not yet answered).
 const assignmentsKept = 32
 
+// offhandSlot is the number a request names the offhand's one slot by.
+const offhandSlot = 1
+
 // slotRef is a slot a request names, resolved to the server's slot.
 type slotRef struct {
 	container byte
@@ -366,8 +369,7 @@ func (p *Player) stackAction(a protocol.StackRequestAction) (uint8, []slotRef) {
 
 // slot resolves a container and slot of the player's to the stack in inv.
 // The hotbar, the inventory and both together are views of one container,
-// as in BDS. Offhand accepts slot 0 and 1 (lenient: which one the client
-// uses is not checked against BDS yet).
+// as in BDS. The offhand's one slot is number 1, as BDS counts it.
 func (p *Player) slot(inv *playerItems, container, slot byte) (slotRef, bool) {
 	r := slotRef{container: container, slot: slot, kind: container}
 	switch container {
@@ -392,7 +394,7 @@ func (p *Player) slot(inv *playerItems, container, slot byte) (slotRef, bool) {
 		}
 		r.stack = &inv.armor[slot]
 	case containerOffhand:
-		if slot > 1 {
+		if slot != offhandSlot {
 			return r, false
 		}
 		r.stack = &inv.offhand[0]
