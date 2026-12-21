@@ -1,6 +1,8 @@
 package liquid
 
 import (
+	"sync"
+
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/chunk"
@@ -100,19 +102,127 @@ func (l *Liquids) subHasLiquid(sub *chunk.SubChunk) bool {
 	return false
 }
 
+// subBlocks is one sub chunk's two layers read out whole, by the storage's index
+// x<<8 | z<<4 | y, so settleSub checks a block's sides by index instead of looking
+// each one up through the palettes.
+type subBlocks struct {
+	// first and second are the runtime IDs of layer 0 and layer 1 (air when the
+	// sub chunk has one layer).
+	first, second [4096]uint32
+}
+
+// subBlocksPool holds subBlocks between Settle calls: 32 KB each, and Settle runs
+// on many loading workers at once.
+var subBlocksPool = sync.Pool{New: func() any { return &subBlocks{} }}
+
+// readLayer writes every block of st into dst by storage index, unpacking the
+// packed indices word by word.
+func readLayer(dst *[4096]uint32, st *chunk.PalettedStorage) {
+	pal := st.Palette()
+	bits, words := st.Raw()
+	if bits == 0 {
+		v := pal.Value(0)
+		for i := range dst {
+			dst[i] = v
+		}
+		return
+	}
+	per, mask := 32/bits, uint32(1)<<bits-1
+	n := uint32(pal.Len()) //nolint:gosec // palettes hold at most 4096 entries
+	i := 0
+	for _, w := range words {
+		for k := 0; k < per && i < 4096; k++ {
+			if j := w & mask; j < n {
+				dst[i] = pal.Value(uint16(j))
+			} else {
+				dst[i] = pal.Value(0) // never with a checked storage; as At would not panic either
+			}
+			w >>= bits
+			i++
+		}
+	}
+}
+
 // settleSub runs Settle's check on every block of one sub chunk.
 func (l *Liquids) settleSub(pos mcdb.ChunkPos, col *chunk.Column, sub *chunk.SubChunk, baseY int16, queued *queuedSet, edge []chunk.ScheduledBlockUpdate) []chunk.ScheduledBlockUpdate {
 	if lb, ok := l.uniformLiquid(sub); ok {
 		return l.settleUniform(pos, col, sub, lb, baseY, queued, edge)
 	}
+	s := subBlocksPool.Get().(*subBlocks) //nolint:forcetypeassert // the pool makes only these
+	defer subBlocksPool.Put(s)
+	layers := sub.Layers()
+	readLayer(&s.first, layers[0])
+	if len(layers) > 1 {
+		readLayer(&s.second, layers[1])
+	} else {
+		air := l.blocks.Air()
+		for i := range s.second {
+			s.second[i] = air
+		}
+	}
 	for y := range uint8(16) {
 		for x := range uint8(16) {
 			for z := range uint8(16) {
-				edge = l.settleBlock(pos, col, sub, x, baseY+int16(y), z, queued, edge)
+				edge = l.settleMixed(pos, col, s, x, baseY+int16(y), z, queued, edge)
 			}
 		}
 	}
 	return edge
+}
+
+// settleMixed is settleBlock reading sub chunk s: the same checks in the same order,
+// with the sides inside the sub chunk read by index and the side below it from the
+// chunk.
+func (l *Liquids) settleMixed(pos mcdb.ChunkPos, col *chunk.Column, s *subBlocks, x uint8, y int16, z uint8, queued *queuedSet, edge []chunk.ScheduledBlockUpdate) []chunk.ScheduledBlockUpdate {
+	ly := uint8(y & 15) //nolint:gosec // y&15 fits uint8
+	idx := int(x)<<8 | int(z)<<4 | int(ly)
+	air := l.blocks.Air()
+	lb := s.second[idx]
+	if lb == air {
+		lb = s.first[idx]
+	}
+	i, ok := l.at(lb)
+	if !ok {
+		return edge
+	}
+	world := cube.Pos{int(pos[0])<<4 | int(x), int(y), int(pos[1])<<4 | int(z)}
+	if queued.has(world) {
+		return edge
+	}
+	delay := l.TickDelay(i.kind)
+	if l.opensInSub(col.Chunk, s, i.kind, x, y, z, idx) {
+		col.ScheduledBlocks = append(col.ScheduledBlocks, chunk.ScheduledBlockUpdate{Pos: world, Block: lb, Tick: col.Tick + int64(delay)})
+		return edge
+	}
+	if x == 0 || x == chunkEdge || z == 0 || z == chunkEdge {
+		edge = append(edge, chunk.ScheduledBlockUpdate{Pos: world, Block: lb, Tick: int64(delay)})
+	}
+	return edge
+}
+
+// opensInSub is opensInChunk for a block at storage index idx of sub chunk s, sides
+// in the same order: below, west, east, north, south.
+func (l *Liquids) opensInSub(c *chunk.Chunk, s *subBlocks, k Kind, x uint8, y int16, z uint8, idx int) bool {
+	props := l.blocks.PropertyTable()
+	if y&15 != 0 {
+		if l.opensTo(props, k, s.first[idx-1], s.second[idx-1]) {
+			return true
+		}
+	} else if int(y)-1 >= c.Range()[0] {
+		if l.opensTo(props, k, c.Block(x, y-1, z, 0), c.Block(x, y-1, z, 1)) {
+			return true
+		}
+	}
+	if x > 0 && l.opensTo(props, k, s.first[idx-256], s.second[idx-256]) {
+		return true
+	}
+	if x < chunkEdge && l.opensTo(props, k, s.first[idx+256], s.second[idx+256]) {
+		return true
+	}
+	if z > 0 && l.opensTo(props, k, s.first[idx-16], s.second[idx-16]) {
+		return true
+	}
+	return z < chunkEdge && l.opensTo(props, k, s.first[idx+16], s.second[idx+16])
 }
 
 // uniformLiquid returns the liquid state sub is made of when every block of it is that one
