@@ -4,6 +4,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix/block/attach"
 	"github.com/helix-bedrock/helix/server/registry"
 )
@@ -138,4 +139,33 @@ func BenchmarkWith(b *testing.B) {
 			_ = tk.with(wire, "redstone_signal", int32(7))
 		}
 	})
+}
+
+// TestArmTable checks the arm table against the block names for every state.
+func TestArmTable(t *testing.T) {
+	tk := wireTicker(t)
+	arms := 0
+	for id := range uint32(tk.blocks.Count()) { //nolint:gosec // registry IDs fit
+		n := tk.blocks.Name(id)
+		want := n == blockname.PistonArmCollision || n == blockname.StickyPistonArmCollision
+		if tk.isArm(id) != want {
+			t.Fatalf("state %d (%s): isArm %v, want %v", id, n, !want, want)
+		}
+		if want {
+			arms++
+		}
+	}
+	if arms == 0 || tk.isArm(uint32(tk.blocks.Count())) { //nolint:gosec // registry IDs fit
+		t.Fatalf("%d arm states, or an unknown state is an arm", arms)
+	}
+}
+
+// BenchmarkIsArm is a neighbour change asking whether a state is a piston's arm.
+func BenchmarkIsArm(b *testing.B) {
+	tk := wireTicker(b)
+	stone, _ := tk.blocks.Block("minecraft:stone")
+	b.ReportAllocs()
+	for b.Loop() {
+		_ = tk.isArm(stone)
+	}
 }

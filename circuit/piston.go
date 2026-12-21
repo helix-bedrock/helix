@@ -832,8 +832,7 @@ func (t *Ticker) armOf(piston uint32) uint32 {
 
 // isArm reports whether block is a piston's arm.
 func (t *Ticker) isArm(block uint32) bool {
-	n := t.blocks.Name(block)
-	return n == blockname.PistonArmCollision || n == blockname.StickyPistonArmCollision
+	return int(block) < len(t.arms) && t.arms[block]
 }
 
 // armNeighbour removes an arm whose piston is gone and breaks a piston whose arm is

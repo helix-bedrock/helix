@@ -238,6 +238,8 @@ type Ticker struct {
 	stops []bool
 	// reads is whether a comparator reads the block past a state.
 	reads []bool
+	// arms is whether a state is a piston's arm (normal or sticky).
+	arms []bool
 	// signals is what a comparator reads from a state.
 	signals []signal
 	// noteAbove and noteBelow are what each state plays on and under a note block.
@@ -326,13 +328,14 @@ func NewTicker(reg *registry.Registry, attached *attach.Table, fall FallFunc, ne
 	if err != nil {
 		return nil, fmt.Errorf("circuit: %w", err)
 	}
-	t.reads = make([]bool, n)
+	t.reads, t.arms = make([]bool, n), make([]bool, n)
 	for id := range uint32(n) { //nolint:gosec // states fit
 		name := blocks.Name(id)
 		t.kinds[id] = kindOf(name)
 		t.joins[id] = joinOf(name)
 		t.signals[id] = signalOf(name)
 		t.reads[id] = readsThrough(flags[name]) && !signalSource(name)
+		t.arms[id] = name == blockname.PistonArmCollision || name == blockname.StickyPistonArmCollision
 		answer := table[name].Power
 		if c := table[name]; c.State != "" {
 			answer = c.Values[fmt.Sprint(blocks.States(id)[c.State])]
