@@ -46,3 +46,63 @@ func TestSupports(t *testing.T) {
 		}
 	}
 }
+
+// vanillaTable is the rules for the vanilla blocks.
+func vanillaTable(tb testing.TB) (*Table, *registry.Registry) {
+	tb.Helper()
+	s := registry.NewSetup(nil, "minecraft")
+	if err := registry.Vanilla(s); err != nil {
+		tb.Fatal(err)
+	}
+	reg, err := s.Freeze()
+	if err != nil {
+		tb.Fatal(err)
+	}
+	table, err := New(reg.Blocks)
+	if err != nil {
+		tb.Fatal(err)
+	}
+	return table, reg
+}
+
+// TestRuledBlocks checks the per-state shortcut of survives: every block state it skips is one
+// the name checks let survive any neighbour change.
+func TestRuledBlocks(t *testing.T) {
+	table, reg := vanillaTable(t)
+	names := *table
+	names.ruled = nil
+	var ruled int
+	for id := range uint32(reg.Blocks.Count()) { //nolint:gosec // block state count
+		if table.ruled[id] {
+			ruled++
+			continue
+		}
+		// The region is never read for a block without a rule.
+		if !names.survives(nil, cube.Pos{}, cube.Pos{0, -1, 0}, id) {
+			t.Fatalf("%s has a rule but is skipped", reg.Blocks.Name(id))
+		}
+	}
+	if ruled == 0 {
+		t.Fatal("no block has a rule")
+	}
+}
+
+// BenchmarkSurvivesUnruled runs survives for redstone wire, which has no rule, as every
+// neighbour change next to a wire does: with the per-state table and with the name checks.
+func BenchmarkSurvivesUnruled(b *testing.B) {
+	table, reg := vanillaTable(b)
+	wire, _ := reg.Blocks.Block("minecraft:redstone_wire")
+	names := *table
+	names.ruled = nil
+	for _, c := range []struct {
+		name string
+		t    *Table
+	}{{"table", table}, {"names", &names}} {
+		b.Run(c.name, func(b *testing.B) {
+			b.ReportAllocs()
+			for b.Loop() {
+				c.t.survives(nil, cube.Pos{}, cube.Pos{0, -1, 0}, wire)
+			}
+		})
+	}
+}

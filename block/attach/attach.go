@@ -41,6 +41,10 @@ type Table struct {
 	rules  map[string]string
 	hang   map[string]bool
 	solid  map[string]bool
+	// ruled is, per block state ID known at New, whether survives has a rule for the block:
+	// most blocks hang on nothing, and a neighbour change next to one skips survives' name
+	// checks. A state past its end goes through them.
+	ruled []bool
 }
 
 // New loads BDS's rules.
@@ -58,6 +62,10 @@ func New(blocks *registry.Blocks) (*Table, error) {
 		if p.Rule == kindTorch || p.Rule == kindLantern || p.Rule == kindLadder {
 			t.kinds[name] = p.Rule
 		}
+	}
+	t.ruled = make([]bool, blocks.Count())
+	for id := range t.ruled {
+		t.ruled[id] = t.hasRule(blocks.Name(uint32(id))) //nolint:gosec // a block state ID
 	}
 	return t, nil
 }
@@ -456,9 +464,19 @@ func (t *Table) solidMaterial(r *world.Region, pos cube.Pos) bool {
 	return ok && t.blocks.Properties(b).SolidMaterial
 }
 
+// hasRule reports whether survives has a rule for blocks named name: every other block
+// survives any neighbour change.
+func (t *Table) hasRule(name string) bool {
+	return name == blockname.StandingBanner || name == blockname.WallBanner || isSign(name) || isCake(name) ||
+		name == blockname.FlowerPot || isFrame(name) || isCluster(name) || isHangingSign(name) || t.kinds[name] != ""
+}
+
 // survives reports whether the block at pos still has its holder after the block
 // at from changed. A holder in a chunk that is not loaded counts as there.
 func (t *Table) survives(r *world.Region, pos, from cube.Pos, block uint32) bool {
+	if int(block) < len(t.ruled) && !t.ruled[block] {
+		return true
+	}
 	states := t.blocks.States(block)
 	if n := t.blocks.Name(block); n == blockname.StandingBanner || n == blockname.WallBanner || isSign(n) {
 		holder, ok := t.bannerHolder(pos, block)
