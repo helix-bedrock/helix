@@ -68,9 +68,18 @@ type CloudSpec struct {
 	Radius, RadiusOnUse float32
 	// ReapplicationDelay is how many ticks before it touches a player again.
 	ReapplicationDelay int32
+	// RadiusPerTick is what its radius changes by each tick of its life: the subcomponent
+	// shrinks it to nothing over its duration. 0 takes the on use amount over its life.
+	RadiusPerTick float32
 	// Particle is the particle it shows, AffectOwner whether it touches who threw it.
 	Particle    int32
 	AffectOwner bool
+	// Potion is the definition's potion, -1 for none; a thrown potion's cloud takes the
+	// potion's own instead.
+	Potion int16
+	// InstantDelay keeps ReapplicationDelay for an instant first effect, as BDS does for the
+	// dragon fireball; other clouds of an instant effect touch again at once.
+	InstantDelay bool
 }
 
 // AreaEffectCloud is a lingering potion's cloud. Runs: owner of its entity.
@@ -130,28 +139,56 @@ func (t *Projectile) spawnCloud(r *world.Region, at mgl32.Vec3) {
 	t.splashShow(r, at, c.colour, false)
 }
 
+// effectCloud is BDS's spawn_aoe_cloud for a projectile that is not a thrown potion (the
+// dragon fireball): its definition's potion, at the projectile, owned by its shooter.
+func (t *Projectile) effectCloud(r *world.Region, e *world.Entity) {
+	spec := t.spec.Cloud
+	if spec == nil || spec.Potion < 0 {
+		return
+	}
+	var owner int64
+	switch {
+	case t.owner != nil && t.owner.entity != nil:
+		owner = t.owner.entity.UniqueID()
+	case t.shooter != nil && t.shooter.entity != nil:
+		owner = t.shooter.entity.UniqueID()
+	}
+	at := e.Position()
+	c := t.s.spawnCloudOwned(r.Dimension(), at, spec.Potion, *spec, owner)
+	t.splashShow(r, at, c.colour, false)
+}
+
 // SpawnCloud adds a lingering cloud of potion's effects at pos, shaped by spec (a lingering
 // potion's is its projectile's ProjectileSpec.Cloud), owned by owner or nil. It waits its
 // reapplication delay between touches of a player unless its first effect is instant. Runs:
 // anywhere.
 func (s *Host) SpawnCloud(d *world.Dimension, pos mgl32.Vec3, potion int16, spec CloudSpec, owner *Player) *AreaEffectCloud {
+	var uid int64
+	if owner != nil && owner.entity != nil {
+		uid = owner.entity.UniqueID()
+	}
+	return s.spawnCloudOwned(d, pos, potion, spec, uid)
+}
+
+// spawnCloudOwned is SpawnCloud for an owner given by unique ID, 0 for none (a mob's
+// projectile's cloud is owned by the mob).
+func (s *Host) spawnCloudOwned(d *world.Dimension, pos mgl32.Vec3, potion int16, spec CloudSpec, owner int64) *AreaEffectCloud {
 	pot, _ := s.Potion(int32(potion))
 	c := &AreaEffectCloud{
 		s: s, potion: potion, effects: append([]ActiveEffect(nil), pot.Effects...), colour: s.potionColour(pot.Effects),
 		duration: spec.Duration, radius: max(spec.Radius, 0), radiusOnUse: spec.RadiusOnUse,
 		particle: spec.Particle, changeOnPickup: cloudChangeOnPickup, affectOwner: spec.AffectOwner,
-		reapplication: spec.ReapplicationDelay, victims: map[int64]int64{},
+		reapplication: spec.ReapplicationDelay, victims: map[int64]int64{}, owner: owner,
 	}
-	if owner != nil && owner.entity != nil {
-		c.owner = owner.entity.UniqueID()
-	}
-	if len(pot.Effects) > 0 {
+	if len(pot.Effects) > 0 && !spec.InstantDelay {
 		if def, ok := s.game.effects.Get()[pot.Effects[0].ID]; ok && def.Instant {
 			c.reapplication = 0
 		}
 	}
-	// BDS's setup: the radius grows by the on use amount over the cloud's life.
-	if c.duration > 0 {
+	// A projectile's cloud shrinks to nothing over its life; others keep the old setup.
+	if spec.RadiusPerTick != 0 {
+		c.perTick = spec.RadiusPerTick
+	} else if c.duration > 0 {
 		c.perTick = -c.radiusOnUse / float32(c.duration)
 	}
 	// Set before the entity goes live: its region may tick it before Add returns.

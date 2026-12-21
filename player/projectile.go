@@ -344,6 +344,7 @@ type projectileComponent struct {
 			Reapply     int32    `json:"reapplication_delay"`
 			AffectOwner *bool    `json:"affect_owner"`
 			Particle    string   `json:"particle"`
+			Potion      *int16   `json:"potion"`
 		} `json:"spawn_aoe_cloud"`
 		WindBurst *struct{} `json:"wind_burst_on_hit"`
 		Arrow     *struct {
@@ -375,6 +376,8 @@ const (
 	projectileSplashRange = 4
 	// cloudRadiusOnUse is spawn_aoe_cloud's default radius_on_use.
 	cloudRadiusOnUse = -1
+	// cloudNoPotion is spawn_aoe_cloud's default potion: none, so no cloud.
+	cloudNoPotion = -1
 )
 
 // projectileBandwidth is the part of a definition that says how often far players get moves.
@@ -446,6 +449,13 @@ func parseProjectileSpec(id, group string, definition []byte) (ProjectileSpec, e
 		cs := &CloudSpec{
 			Duration: max(a.Duration, 0) * cloudTicksPerSecond, Radius: a.Radius, RadiusOnUse: cloudRadiusOnUse,
 			ReapplicationDelay: a.Reapply, Particle: cloudParticle(a.Particle), AffectOwner: true,
+			Potion: cloudNoPotion, InstantDelay: id == entityname.DragonFireball,
+		}
+		if cs.Duration > 0 {
+			cs.RadiusPerTick = -cs.Radius / float32(cs.Duration)
+		}
+		if a.Potion != nil {
+			cs.Potion = *a.Potion
 		}
 		if a.RadiusOnUse != nil {
 			cs.RadiusOnUse = *a.RadiusOnUse
@@ -1323,6 +1333,8 @@ func (t *Projectile) apply(r *world.Region, e *world.Entity, hit projectileHit, 
 	t.hitParticles(r, hit.pos, kind)
 	if t.isPotion() {
 		t.potionHit(r, e, hit, kind)
+	} else {
+		t.effectCloud(r, e)
 	}
 	if t.spec.GrantXP {
 		t.grantXP(r, hit.pos)

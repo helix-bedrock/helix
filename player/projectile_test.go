@@ -353,3 +353,32 @@ func TestStuckArrowSavesAsBDS(t *testing.T) {
 		t.Error("the loaded arrow is not there")
 	})
 }
+
+// TestDragonFireballLeavesCloud checks a dragon fireball's hit leaves its definition's
+// harming cloud where it is, shrinking over two minutes and touching every second.
+func TestDragonFireballLeavesCloud(t *testing.T) {
+	p, d := machineWorld(t)
+	spec, _ := p.s.ProjectileSpec(entityname.DragonFireball)
+	if spec.Cloud == nil || spec.Cloud.Potion != 23 || !spec.Cloud.InstantDelay || spec.Cloud.Duration != 2400 ||
+		spec.Cloud.RadiusPerTick != -6.0/2400 {
+		t.Fatalf("cloud spec %+v", spec.Cloud)
+	}
+	var ball *Projectile
+	onRegion(d, func(r *world.Region) {
+		y := surface(r, p.s.reg.Blocks.Air(), 3, 8)
+		ball = p.s.SpawnProjectile(r.Dimension(), spec, mgl32.Vec3{3.5, float32(y) + 3, 8.5}, mgl32.Vec3{0, -1, 0}, spec.Power, nil)
+	})
+	waitRegion(t, d, func(*world.Region) bool { return ball.gone })
+	onRegion(d, func(r *world.Region) {
+		var buf [16]*world.Entity
+		for _, e := range r.AppendEntitiesIn(buf[:0], 0, 0, 16, 16) {
+			if c, ok := e.Owner().(*AreaEffectCloud); ok {
+				if c.potion != 23 || c.radius != 6 || c.reapplication != 20 || c.perTick != -6.0/2400 {
+					t.Errorf("cloud potion %d radius %v delay %d per tick %v", c.potion, c.radius, c.reapplication, c.perTick)
+				}
+				return
+			}
+		}
+		t.Error("no cloud where the fireball hit")
+	})
+}
