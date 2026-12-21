@@ -198,6 +198,7 @@ func (l *Liquids) chunkLiquidAt(sub *chunk.SubChunk, x, y, z uint8) uint32 {
 // the chunk it can move into.
 func (l *Liquids) opensInChunk(c *chunk.Chunk, k Kind, x uint8, y int16, z uint8) bool {
 	r := c.Range()
+	props := l.blocks.PropertyTable()
 	for _, s := range settleSides() {
 		nx, ny, nz := int(x)+s[0], int(y)+s[1], int(z)+s[2]
 		if nx < 0 || nx > chunkEdge || nz < 0 || nz > chunkEdge || ny < r[0] {
@@ -205,7 +206,7 @@ func (l *Liquids) opensInChunk(c *chunk.Chunk, k Kind, x uint8, y int16, z uint8
 		}
 		b0 := c.Block(uint8(nx), int16(ny), uint8(nz), 0) //nolint:gosec // checked in range above
 		b1 := c.Block(uint8(nx), int16(ny), uint8(nz), 1) //nolint:gosec // as above
-		if l.opensTo(k, b0, b1) {
+		if l.opensTo(props, k, b0, b1) {
 			return true
 		}
 	}
@@ -307,6 +308,7 @@ const (
 // leaves its chunk.
 func (l *Liquids) opensOutward(r *world.Region, pos cube.Pos, k Kind) outward {
 	res := outwardClosed
+	props := l.blocks.PropertyTable()
 	sides := settleSides()
 	for _, s := range sides[1:] {
 		n := pos.Add(s)
@@ -319,7 +321,7 @@ func (l *Liquids) opensOutward(r *world.Region, pos cube.Pos, k Kind) outward {
 			continue
 		}
 		b1, _ := r.Block(n, 1)
-		if l.opensTo(k, b0, b1) {
+		if l.opensTo(props, k, b0, b1) {
 			return outwardOpen
 		}
 	}
@@ -327,17 +329,24 @@ func (l *Liquids) opensOutward(r *world.Region, pos cube.Pos, k Kind) outward {
 }
 
 // opensTo reports whether liquid k could spread into a block holding b0 and
-// b1 on its two layers: spreadTo's own checks, without changing anything.
-func (l *Liquids) opensTo(k Kind, b0, b1 uint32) bool {
+// b1 on its two layers: spreadTo's own checks, without changing anything. props is the
+// block property table (Blocks.PropertyTable), read once by the caller.
+func (l *Liquids) opensTo(props []registry.Properties, k Kind, b0, b1 uint32) bool {
 	lb := b1
 	if lb == l.blocks.Air() {
 		lb = b0
 	}
-	m := l.material(lb)
+	var m uint8
+	if int(lb) < len(props) {
+		m = props[lb].Material
+	}
 	if m == registry.MaterialLava || m == l.liq[k].material {
 		return false
 	}
-	p := l.blocks.Properties(b0)
+	if int(b0) >= len(props) {
+		return true // as the zero Properties: neither blocking
+	}
+	p := &props[b0]
 	if k == Lava {
 		return !p.LavaBlocking
 	}
