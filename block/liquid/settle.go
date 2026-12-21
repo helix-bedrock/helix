@@ -336,6 +336,9 @@ func (l *Liquids) SettleEdges(r *world.Region, edge []chunk.ScheduledBlockUpdate
 		return edge
 	}
 	waiting := edge[:0]
+	// One chunk cache per side: every block of edge leads through a side into the same
+	// neighbour chunk, so each side's reads stay in one chunk.
+	var cc [4]world.ChunkCache
 	for _, u := range edge {
 		i, ok := l.at(u.Block)
 		if !ok {
@@ -345,7 +348,7 @@ func (l *Liquids) SettleEdges(r *world.Region, edge []chunk.ScheduledBlockUpdate
 			waiting = append(waiting, u)
 			continue
 		}
-		switch l.opensOutward(r, u.Pos, i.kind) {
+		switch l.opensOutward(r, &cc, u.Pos, i.kind) {
 		case outwardOpen:
 			if r.HasScheduledTick(u.Pos, u.Block) {
 				continue
@@ -415,22 +418,22 @@ const (
 )
 
 // opensOutward reports whether liquid k at pos can move through a side that
-// leaves its chunk.
-func (l *Liquids) opensOutward(r *world.Region, pos cube.Pos, k Kind) outward {
+// leaves its chunk. cc holds a chunk cache per horizontal side, in settleSides' order.
+func (l *Liquids) opensOutward(r *world.Region, cc *[4]world.ChunkCache, pos cube.Pos, k Kind) outward {
 	res := outwardClosed
 	props := l.blocks.PropertyTable()
 	sides := settleSides()
-	for _, s := range sides[1:] {
+	for j, s := range sides[1:] {
 		n := pos.Add(s)
 		if n[0]>>4 == pos[0]>>4 && n[2]>>4 == pos[2]>>4 {
 			continue
 		}
-		b0, ok := r.Block(n, 0)
+		b0, ok := r.CachedBlock(&cc[j], n, 0)
 		if !ok {
 			res = outwardUnknown
 			continue
 		}
-		b1, _ := r.Block(n, 1)
+		b1, _ := r.CachedBlock(&cc[j], n, 1)
 		if l.opensTo(props, k, b0, b1) {
 			return outwardOpen
 		}

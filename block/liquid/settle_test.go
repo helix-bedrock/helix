@@ -201,3 +201,24 @@ func BenchmarkSettleEdgesUnloaded(b *testing.B) {
 		}
 	})
 }
+
+// BenchmarkSettleEdgesLoaded asks about the edge of a chunk whose four neighbours are
+// loaded and closed (water against dirt): every side read finds its chunk.
+func BenchmarkSettleEdgesLoaded(b *testing.B) {
+	liq, run := settleWorld(b)
+	water, _ := liq.Block(liquid.Water, 0)
+	base := make([]chunk.ScheduledBlockUpdate, 0, 16*60)
+	for range 16 {
+		base = append(base, edgeWater(water, 0, 0, -62)...)
+	}
+	edge := make([]chunk.ScheduledBlockUpdate, len(base))
+	run(func(r *world.Region) {
+		b.ReportAllocs()
+		for b.Loop() {
+			copy(edge, base)
+			if left := liq.SettleEdges(r, edge); len(left) != 0 {
+				b.Fatalf("%d edge blocks wait, want none", len(left))
+			}
+		}
+	})
+}
