@@ -394,7 +394,7 @@ func (r *Region) moveViewer(v *Viewer, centre mcdb.ChunkPos) {
 	}
 	v.region = dst
 	if e != nil {
-		e.region = nil
+		e.setRegion(nil)
 	}
 	r.inMu.Lock()
 	var queued []entry

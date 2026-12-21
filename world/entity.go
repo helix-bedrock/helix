@@ -25,8 +25,11 @@ type Entity struct {
 	d    *Dimension
 	conf EntityConfig
 
-	// region is the region the entity belongs to. Guarded by d.mu.
+	// region is the region the entity belongs to. Guarded by d.mu; set through setRegion.
 	region *Region
+	// regionNow is region again, for Region to read without taking d.mu: thinking
+	// entities ask for it in parallel, and the dimension-wide lock was their bottleneck.
+	regionNow atomic.Pointer[Region]
 
 	// removed is set from anywhere by Remove.
 	inMu    sync.Mutex
@@ -398,9 +401,13 @@ func (e *Entity) Rotation() Rotation { return e.rot }
 // Region returns the region the entity belongs to. Runs: owner (the
 // entity's region tick, where it cannot change).
 func (e *Entity) Region() *Region {
-	e.d.mu.Lock()
-	defer e.d.mu.Unlock()
-	return e.region
+	return e.regionNow.Load()
+}
+
+// setRegion sets the region the entity belongs to. Runs: with d.mu held.
+func (e *Entity) setRegion(r *Region) {
+	e.region = r
+	e.regionNow.Store(r)
 }
 
 // OnGround reports whether the entity stands on the ground. Runs: owner.
@@ -521,7 +528,7 @@ func (r *Region) addEntity(e *Entity) {
 		return
 	}
 	r.d.mu.Lock()
-	e.region = r
+	e.setRegion(r)
 	r.d.mu.Unlock()
 	r.insertEntity(e)
 }
@@ -644,7 +651,7 @@ func (r *Region) handOff() {
 			r.syncPlayers()
 		}
 		r.d.mu.Lock()
-		e.region = nil
+		e.setRegion(nil)
 		r.d.mu.Unlock()
 		if !r.d.postAt(e.chunk, func(o *Region) { o.arriveEntity(e) }) {
 			unload(e)
@@ -684,7 +691,7 @@ func (r *Region) unloadChunkEntities(pos mcdb.ChunkPos) {
 	for _, e := range out {
 		r.removeEntity(e)
 		r.d.mu.Lock()
-		e.region = nil
+		e.setRegion(nil)
 		r.d.mu.Unlock()
 		unload(e)
 	}
@@ -772,7 +779,7 @@ func (r *Region) sweepRemoved() {
 			// it is in the region asking cannot let anything reach an entity whose owner has
 			// already let go of it (a player that left saves while this tick goes on).
 			r.d.mu.Lock()
-			e.region = nil
+			e.setRegion(nil)
 			r.d.mu.Unlock()
 		}
 		return rem

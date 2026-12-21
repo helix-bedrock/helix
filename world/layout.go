@@ -261,7 +261,7 @@ func (d *Dimension) absorb(dst, src *Region) {
 	dst.viewers = append(dst.viewers, src.viewers...)
 	slices.SortFunc(dst.viewers, func(a, b *Viewer) int { return cmp.Compare(a.id, b.id) })
 	for _, e := range src.entities {
-		e.region = dst
+		e.setRegion(dst)
 		dst.insertEntity(e)
 	}
 	dst.added = append(dst.added, src.added...)
@@ -405,7 +405,7 @@ func (d *Dimension) split(r *Region) {
 				return false
 			}
 			r.unindex(e)
-			e.region = n
+			e.setRegion(n)
 			n.insertEntity(e)
 			return true
 		})
