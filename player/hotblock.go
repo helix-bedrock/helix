@@ -135,32 +135,35 @@ func (p *Player) magmaSafe() bool {
 }
 
 // standingOn is BDS's block stood on for the player: the block whose collision meets a flat
-// box 0.2 under the player's box, nearest the middle when several do, else the block its
-// feet are in.
+// box 0.2 under the player's box and reaches highest, of equally high ones the one whose
+// middle is nearest the flat box's, else the block its feet are in.
 func (p *Player) standingOn(r *world.Region) cube.Pos {
 	feet := p.entity.Position().Sub(mgl32.Vec3{0, eyeHeight, 0})
 	lo, hi := playerBox(p.entity.Position())
 	y := lo[1] - hotProbe
 	cx, cz := (lo[0]+hi[0])/2, (lo[2]+hi[2])/2
-	best, found, at := float32(0), false, world.BlockAt(feet)
-	yb := hotFloor(y)
-	for x := hotFloor(lo[0]); x <= hotFloor(hi[0]); x++ {
-		for z := hotFloor(lo[2]); z <= hotFloor(hi[2]); z++ {
-			pos := cube.Pos{x, yb, z}
-			b, ok := r.Block(pos, 0)
-			if !ok {
-				continue
-			}
-			for _, bx := range p.s.boxesFor(r, pos, b, lo, hi) {
-				minX, maxX := float32(x)+bx[0], float32(x)+bx[3]
-				minZ, maxZ := float32(z)+bx[2], float32(z)+bx[5]
-				if maxX <= lo[0] || minX >= hi[0] || maxZ <= lo[2] || minZ >= hi[2] ||
-					y < float32(yb)+bx[1] || y > float32(yb)+bx[4] {
+	top, best, at := float32(-math.MaxFloat32), float32(0), world.BlockAt(feet)
+	// The block below may reach up into the flat box: a fence is one and a half blocks high.
+	for yb := hotFloor(y) - 1; yb <= hotFloor(y); yb++ {
+		for x := hotFloor(lo[0]); x <= hotFloor(hi[0]); x++ {
+			for z := hotFloor(lo[2]); z <= hotFloor(hi[2]); z++ {
+				pos := cube.Pos{x, yb, z}
+				b, ok := r.Block(pos, 0)
+				if !ok {
 					continue
 				}
-				dx, dz := (minX+maxX)/2-cx, (minZ+maxZ)/2-cz
-				if d := dx*dx + dz*dz; !found || d < best {
-					best, found, at = d, true, pos
+				for _, bx := range p.s.boxesFor(r, pos, b, lo, hi) {
+					minX, maxX := float32(x)+bx[0], float32(x)+bx[3]
+					minY, maxY := float32(yb)+bx[1], float32(yb)+bx[4]
+					minZ, maxZ := float32(z)+bx[2], float32(z)+bx[5]
+					if maxX <= lo[0] || minX >= hi[0] || maxZ <= lo[2] || minZ >= hi[2] ||
+						y <= minY || y >= maxY || maxY < top {
+						continue
+					}
+					dx, dy, dz := (minX+maxX)/2-cx, (minY+maxY)/2-y, (minZ+maxZ)/2-cz
+					if d := dx*dx + dy*dy + dz*dz; maxY > top || d < best {
+						top, best, at = maxY, d, pos
+					}
 				}
 			}
 		}

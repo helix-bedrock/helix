@@ -1,6 +1,7 @@
 package mob
 
 import (
+	"math"
 	"slices"
 
 	"github.com/helix-bedrock/entity/behavior"
@@ -390,25 +391,23 @@ func (m *Mob) ActorEvent(id, _ int32) { m.do(op{kind: opActorEvent, n: id}) }
 const standProbe = 0.2
 
 // StandingOn matches BDS: the block
-// whose collision meets a flat box 0.2 under the mob's box, else the block the mob is in.
-// When several blocks meet it, BDS's choice was not read; the one nearest the mob's middle
-// is taken.
+// whose collision meets a flat box 0.2 under the mob's box and reaches highest, of equally high
+// ones the one whose middle is nearest the flat box's, else the block the mob is in.
 func (m *Mob) StandingOn() behavior.Pos {
 	b := m.body.Box
 	y := b.Min.Y - standProbe
 	probe := path.Box{Min: path.Vec3{X: b.Min.X, Y: y, Z: b.Min.Z}, Max: path.Vec3{X: b.Max.X, Y: y, Z: b.Max.Z}}
 	m.standBoxes = physWorld{&m.v}.CollisionBoxes(m.standBoxes[:0], probe)
 	cx, cz := (b.Min.X+b.Max.X)/2, (b.Min.Z+b.Max.Z)/2
-	best, found := float32(0), false
-	var at path.Vec3
+	at, top, best := m.body.Pos, float32(-math.MaxFloat32), float32(0)
 	for _, bx := range m.standBoxes {
-		dx, dz := (bx.Min.X+bx.Max.X)/2-cx, (bx.Min.Z+bx.Max.Z)/2-cz
-		if d := dx*dx + dz*dz; !found || d < best {
-			best, found, at = d, true, bx.Min
+		if bx.Max.Y < top {
+			continue
 		}
-	}
-	if !found {
-		at = m.body.Pos
+		dx, dy, dz := (bx.Min.X+bx.Max.X)/2-cx, (bx.Min.Y+bx.Max.Y)/2-y, (bx.Min.Z+bx.Max.Z)/2-cz
+		if d := dx*dx + dy*dy + dz*dz; bx.Max.Y > top || d < best {
+			at, top, best = bx.Min, bx.Max.Y, d
+		}
 	}
 	return behavior.Pos{X: floor32(at.X), Y: floor32(at.Y), Z: floor32(at.Z)}
 }
