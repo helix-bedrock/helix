@@ -200,7 +200,19 @@ func finite32(v float64) bool {
 	return !math.IsNaN(v) && math.Abs(v) <= math.MaxFloat32
 }
 
-// position reads three coordinates; ^ may not mix with the others.
+// centred is a coordinate at the middle of its block, as BDS reads x and z of every
+// position: a number typed without a decimal point gets 0.5 added, so 5 is 5.5 and -5 is
+// -4.5, while 5.0 stays 5. ~ and ^ offsets are left as typed. The sum is a 32-bit one, as
+// BDS's is. typed is the coordinate's text.
+func centred(c Coord, typed string) Coord {
+	if !c.Relative && !c.Local && !strings.Contains(typed, ".") {
+		c.Value = float64(float32(c.Value) + 0.5)
+	}
+	return c
+}
+
+// position reads three coordinates, x and z centred on their block; ^ may not mix with the
+// others.
 func (sc *scanner) position() (Position, *parseError) {
 	var p Position
 	for i, at := range []*Coord{&p.X, &p.Y, &p.Z} {
@@ -210,6 +222,9 @@ func (sc *scanner) position() (Position, *parseError) {
 		}
 		if i > 0 && c.Local != p.X.Local {
 			return p, sc.syntaxAt(start)
+		}
+		if at != &p.Y {
+			c = centred(c, sc.s[start:sc.i])
 		}
 		*at = c
 	}

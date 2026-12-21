@@ -59,7 +59,9 @@ type Coord struct {
 	Relative, Local bool
 }
 
-// Position is three coordinates, such as "~ ~1 ~" or "10 64 -3".
+// Position is three coordinates, such as "~ ~1 ~" or "10 64 -3". When one is read from a
+// command line, an x or z typed as a whole number is the middle of that block, as in BDS:
+// "10 64 -3" is 10.5 64 -2.5, and "10.0 64 -3.0" is exactly that point.
 type Position struct{ X, Y, Z Coord }
 
 // Resolve is the position as seen from a source.
@@ -104,7 +106,8 @@ func (f RelativeFloat) Resolve(from float32) float32 {
 	return float32(f.Value)
 }
 
-// BlockPosition is three whole coordinates, a block.
+// BlockPosition is three coordinates naming a block. They are read as a Position's are, so
+// a whole x or z holds the block's middle; Resolve gives the block itself.
 type BlockPosition struct{ X, Y, Z Coord }
 
 // Resolve is the block as seen from a source.
