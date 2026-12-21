@@ -644,10 +644,10 @@ func (b *Board) forgetLocked(id ID) {
 
 // ClaimFake turns the fake player named name into the player with the key, keeping its
 // number and scores, as BDS does when a player joins whose name a fake player has. It does
-// nothing when there is no such fake player or the player already has an identity, and
-// reports whether it turned one.
+// nothing when there is no such fake player, its name is hidden (starts with "#") or the
+// player already has an identity, and reports whether it turned one.
 func (b *Board) ClaimFake(name string, player Key) bool {
-	if player.Type != Player {
+	if player.Type != Player || FakeKey(name).Hidden() {
 		return false
 	}
 	b.mu.Lock()
