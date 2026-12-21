@@ -592,7 +592,7 @@ func (p *Player) transfer(count byte, srcInfo, dstInfo protocol.StackRequestSlot
 		}
 		moved.netID = p.s.stackIDs.Add(1)
 		*dst.stack = moved
-	case dst.stack.stacksWith(moved) && int(dst.stack.Count)+int(count) <= int(max):
+	case !oneItemSlot(dst.kind) && dst.stack.stacksWith(moved) && int(dst.stack.Count)+int(count) <= int(max):
 		dst.stack.Count += count
 	default:
 		return protocol.ItemStackResponseStatusCannotPlaceItem, nil
@@ -760,6 +760,16 @@ func (p *Player) mayPlace(r slotRef, s ItemStack) bool {
 		return material == "" || s.Name == material
 	}
 	return true
+}
+
+// oneItemSlot reports whether a slot kind holds one item, however many of it stack elsewhere:
+// armour, the item to enchant and a beacon's payment. As in BDS, nothing is added to a full one.
+func oneItemSlot(kind byte) bool {
+	switch kind {
+	case containerArmor, protocol.ContainerEnchantingInput, protocol.ContainerBeaconPayment:
+		return true
+	}
+	return false
 }
 
 // playerOwnSlot reports whether a slot kind is one of the player's own: the inventory, armour,
