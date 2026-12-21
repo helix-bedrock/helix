@@ -412,9 +412,28 @@ func pack(sub *lightSub, sky bool, vals []uint8) {
 		}
 		return
 	}
-	for i, v := range vals {
-		y, z, x := i>>8, i>>4&15, i&15
-		sub.set(sky, lightCell(x, y, z), v)
+	if len(vals) < 4096 {
+		for i, v := range vals {
+			y, z, x := i>>8, i>>4&15, i&15
+			sub.set(sky, lightCell(x, y, z), v)
+		}
+		return
+	}
+	// A whole sub chunk: write each byte of the array, two cells one above the other
+	// (lightCell order), instead of setting the 4,096 cells one by one.
+	a := new([2048]byte)
+	for xz := range 256 {
+		x, z := xz>>4, xz&15
+		col := vals[z<<4|x:]
+		out := a[xz<<3 : xz<<3+8]
+		for k := range out {
+			out[k] = col[2*k<<8]&0xf | col[(2*k+1)<<8]<<4
+		}
+	}
+	if sky {
+		sub.sky = a
+	} else {
+		sub.block = a
 	}
 }
 

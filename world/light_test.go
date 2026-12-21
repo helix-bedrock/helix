@@ -66,3 +66,37 @@ func BenchmarkLightColumn(b *testing.B) {
 		_ = d.lightColumn(c)
 	}
 }
+
+// TestPackWholeSub checks pack writes a whole sub chunk's light as setting each cell does.
+func TestPackWholeSub(t *testing.T) {
+	rnd := rand.New(rand.NewPCG(5, 6)) //nolint:gosec // a test
+	vals := make([]uint8, 4096)
+	for i := range vals {
+		vals[i] = uint8(rnd.IntN(16)) //nolint:gosec // below 16
+	}
+	for _, sky := range []bool{true, false} {
+		var got, want lightSub
+		pack(&got, sky, vals)
+		for i, v := range vals {
+			want.set(sky, lightCell(i&15, i>>8, i>>4&15), v)
+		}
+		for i := range 4096 {
+			if g, w := got.get(sky, i), want.get(sky, i); g != w {
+				t.Fatalf("sky %v cell %d: got %d want %d", sky, i, g, w)
+			}
+		}
+	}
+}
+
+// BenchmarkPack packs a sub chunk of mixed light. Must report 1 alloc/op (the array).
+func BenchmarkPack(b *testing.B) {
+	vals := make([]uint8, 4096)
+	for i := range vals {
+		vals[i] = uint8(i % 15) //nolint:gosec // below 16
+	}
+	b.ReportAllocs()
+	for b.Loop() {
+		var s lightSub
+		pack(&s, true, vals)
+	}
+}
