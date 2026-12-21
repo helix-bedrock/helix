@@ -1,6 +1,12 @@
 package sim
 
-import "testing"
+import (
+	"context"
+	"testing"
+	"time"
+
+	"github.com/helix-bedrock/protocol/packet"
+)
 
 // TestDamageCommand runs /damage against the answers a running BDS gave.
 func TestDamageCommand(t *testing.T) {
@@ -97,4 +103,58 @@ func TestReplaceItemCommand(t *testing.T) {
 		{"setblock 3 100 3 crafter", ""},
 		{"replaceitem block 3 100 3 slot.container 9 stone", `-replaceitem.badSlotNumber ["9" "0" "8"]`},
 	})
+}
+
+// TestInputPermissionCommand runs /inputpermission against the answers a running BDS gave.
+func TestInputPermissionCommand(t *testing.T) {
+	runCommandCases(t, []commandCase{
+		{"summon cow 0 100 0", ""},
+		{"inputpermission set @s jump disabled", `+Jump input disabled for Probe   ["1"]`},
+		{"inputpermission set @s jump disabled", `+Jump input disabled for Probe   ["1"]`},
+		{"inputpermission query @s jump", `+<Jump>: 0 enabled | 1 disabled [""]`},
+		{"inputpermission query @s jump enabled", `+<Jump>: 0 enabled [""]`},
+		{"inputpermission query @s jump disabled", `+<Jump>: 1 disabled ["Probe"]`},
+		{"inputpermission query @s movement", `+<Movement>: 1 enabled | 0 disabled ["Probe"]`},
+		{"inputpermission query @s lateral_movement", `+<Lateral Movement >: 1 enabled | 0 disabled ["Probe"]`},
+		{"inputpermission set @s dismount disabled", `+Dismount  input disabled for Probe   ["1"]`},
+		{"inputpermission set @s jump enabled", `+Jump input enabled for Probe   ["1"]`},
+		{"inputpermission query @s jump", `+<Jump>: 1 enabled | 0 disabled ["Probe"]`},
+		{"inputpermission set nobody jump enabled", `-generic.noTargetMatch`},
+		{"inputpermission set @e jump disabled", `-generic.targetNotPlayer`},
+		{"inputpermission query @e jump", `-generic.targetNotPlayer`},
+		{"inputpermission set @s nosuch enabled", `-generic.syntax ["on set @s " "nosuch" " enabled"]`},
+	})
+}
+
+// TestTransferCommand runs /transfer from the console against the answers a running BDS gave.
+func TestTransferCommand(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	w, err := Start(ctx, Config{}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = w.Close() }()
+	var lat latencies
+	b, err := newBot(ctx, w.memory, "Probe", 1, &lat, packet.IDTransfer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = b.Close() }()
+	eventually(t, "the player online", func() bool { return len(w.Server.Players()) == 1 })
+	for _, c := range []struct{ line, want string }{
+		{"transfer nobody 1.2.3.4 99999", "commands.generic.player.notFound"},
+		{"transfer Probe 127.0.0.1 70000", "commands.transferserver.invalid.port"},
+		{"transfer Probe 127.0.0.1 -1", "commands.transferserver.invalid.port"},
+		{"transfer probe 127.0.0.1", "commands.transferserver.successful"},
+	} {
+		got := w.Host.RunConsole(c.line).Messages()
+		if len(got) != 1 || got[0].Text != c.want {
+			t.Errorf("/%s gave %v, want %s", c.line, got, c.want)
+		}
+	}
+	eventually(t, "the transfer", func() bool { return len(b.Received(packet.IDTransfer)) == 1 })
+	if pk, ok := b.Received(packet.IDTransfer)[0].(*packet.Transfer); !ok || pk.Address != "127.0.0.1" || pk.Port != 0 {
+		t.Errorf("sent %+v", pk)
+	}
 }
