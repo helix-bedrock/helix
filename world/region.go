@@ -659,6 +659,8 @@ func (r *Region) release(pos mcdb.ChunkPos) {
 		r.save(c, true, true)
 		r.unloadChunkEntities(pos)
 		delete(r.chunks, pos)
+		c.ticks.release()
+		c.randomTicks.release()
 		r.chunkDrops++
 		if c.col.Finalisation == chunk.FinalisationNeedsPopulation {
 			// Never ticked: its next load works its structure mobs out again, so the

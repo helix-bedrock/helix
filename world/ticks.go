@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"math"
 	"slices"
+	"sync"
 
 	"github.com/helix-bedrock/world/chunk"
 	"github.com/helix-bedrock/world/cube"
@@ -167,16 +168,54 @@ const keptTicks = 1024
 func (q *tickQueue) load(ticks []chunk.ScheduledBlockUpdate, clock int64, typeOf func(block uint32) uint32, present func(pos cube.Pos, typ uint32) bool) {
 	q.clock = clock
 	if q.index == nil && len(ticks) > 0 {
-		q.index = make(map[tickKey]int32, len(ticks))
-		q.ticks = slices.Grow(q.ticks, len(ticks))
-		q.slots = slices.Grow(q.slots, len(ticks))
-		q.pending = slices.Grow(q.pending, len(ticks))
+		if len(ticks) >= pooledTicks {
+			q.reuse()
+		}
+		if q.index == nil {
+			q.index = make(map[tickKey]int32, len(ticks))
+		}
+		q.ticks = slices.Grow(q.ticks, len(ticks)-len(q.ticks))
+		q.slots = slices.Grow(q.slots, len(ticks)-len(q.slots))
+		q.pending = slices.Grow(q.pending, max(0, len(ticks)-len(q.pending)))
 	}
 	for _, t := range ticks {
 		if typ := typeOf(t.Block); present(t.Pos, typ) {
 			q.push(t.Pos, t.Block, typ, t.Tick, 0)
 		}
 	}
+}
+
+// pooledTicks is how many ticks a queue must hold for its memory to go back to tickPool when its
+// chunk unloads, and how many a saved queue must list to take memory from it: generated terrain
+// loads thousands of ticks per chunk, and a player walking loads and unloads chunks all the time.
+const pooledTicks = 256
+
+// tickPool holds the memory of unloaded chunks' big tick queues, as *tickQueue with no ticks.
+var tickPool sync.Pool
+
+// reuse takes an unloaded queue's memory from tickPool, if there is one. The queue is empty.
+func (q *tickQueue) reuse() {
+	p, ok := tickPool.Get().(*tickQueue)
+	if !ok {
+		return
+	}
+	q.ticks, q.index, q.slots, q.free, q.pending = p.ticks, p.index, p.slots, p.free, p.pending
+}
+
+// release gives the queue's memory to tickPool if it is big enough to be worth keeping, and
+// leaves the queue empty. The queue must not be used after: its chunk is unloading.
+func (q *tickQueue) release() {
+	if cap(q.ticks) < pooledTicks || q.index == nil {
+		*q = tickQueue{}
+		return
+	}
+	for i := range q.pending {
+		q.pending[i] = q.pending[i][:0]
+	}
+	clear(q.index)
+	p := &tickQueue{ticks: q.ticks[:0], index: q.index, slots: q.slots[:0], free: q.free[:0], pending: q.pending}
+	*q = tickQueue{}
+	tickPool.Put(p)
 }
 
 // rebase moves the queue back to now if its clock is ahead of it, which happens when the world

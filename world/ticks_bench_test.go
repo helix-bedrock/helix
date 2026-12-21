@@ -59,5 +59,6 @@ func BenchmarkTickQueueLoad(b *testing.B) {
 	for b.Loop() {
 		var q tickQueue
 		q.load(saved, 0, typeOf, present)
+		q.release() // its chunk unloads: the next load takes the memory again
 	}
 }
