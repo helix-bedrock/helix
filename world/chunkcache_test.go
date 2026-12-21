@@ -84,3 +84,44 @@ func BenchmarkCachedBlock(b *testing.B) {
 	var cc ChunkCache
 	read("cache", func(p cube.Pos) uint32 { v, _ := r.CachedBlock(&cc, p, 0); return v })
 }
+
+// TestChunkAtCache checks that Block, through the region's own cache, stops finding a chunk
+// once it leaves the region and reads the chunk loaded in its place.
+func TestChunkAtCache(t *testing.T) {
+	r, stone, dirt := cacheRegion(t)
+	if b, ok := r.Block(cube.Pos{0, 0, 0}, 0); !ok || b != stone {
+		t.Fatalf("chunk 0: %d %v", b, ok)
+	}
+	delete(r.chunks, mcdb.ChunkPos{0, 0})
+	r.chunkDrops++
+	if _, ok := r.Block(cube.Pos{0, 0, 0}, 0); ok {
+		t.Fatal("chunk read through the cache after it left")
+	}
+	c := chunk.New(r.d.conf.Blocks, r.d.r)
+	c.SetBlock(0, 0, 0, 0, dirt)
+	r.chunks[mcdb.ChunkPos{0, 0}] = &Chunk{pos: mcdb.ChunkPos{0, 0}, col: &chunk.Column{Chunk: c}}
+	if b, ok := r.Block(cube.Pos{0, 0, 0}, 0); !ok || b != dirt {
+		t.Fatalf("chunk loaded again: %d %v", b, ok)
+	}
+	r.parallel.Store(true)
+	if b, ok := r.Block(cube.Pos{16, 0, 0}, 0); !ok || b != dirt {
+		t.Fatalf("in parallel: %d %v", b, ok)
+	}
+}
+
+// BenchmarkBlockNearby reads the 27 blocks around a block, as a liquid or redstone tick does,
+// at blocks spread over two chunks. Must report 0 allocs/op.
+func BenchmarkBlockNearby(b *testing.B) {
+	r, _, _ := cacheRegion(b)
+	b.ReportAllocs()
+	for i := 0; b.Loop(); i++ {
+		x := 1 + i%30
+		for dx := -1; dx <= 1; dx++ {
+			for dy := -1; dy <= 1; dy++ {
+				for dz := 1; dz <= 3; dz++ {
+					_, _ = r.Block(cube.Pos{x + dx, 10 + dy, dz}, 0)
+				}
+			}
+		}
+	}
+}

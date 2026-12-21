@@ -128,7 +128,10 @@ type Region struct {
 	// be gone.
 	chunkDrops uint64
 	// light is the working space for relighting.
-	light        *lightWork
+	light *lightWork
+	// blocks is the chunk chunkAt found last, for the owner's reads outside Parallel: block
+	// reads come in runs close together (a liquid tick reads the cells around one block).
+	blocks       ChunkCache
 	holds        map[mcdb.ChunkPos]int
 	sectionHolds map[sectionPos]int
 	loading      map[mcdb.ChunkPos]bool
@@ -494,7 +497,14 @@ func (r *Region) Local(key any, newFn func() any) any {
 }
 
 func (r *Region) chunkAt(pos cube.Pos) (*Chunk, bool) {
-	if !r.ticking.Load() || pos[1] < r.d.r[0] || pos[1] > r.d.r[1] {
+	if pos[1] < r.d.r[0] || pos[1] > r.d.r[1] {
+		return nil, false
+	}
+	if !r.parallel.Load() {
+		return r.cachedChunk(&r.blocks, pos[0], pos[2])
+	}
+	// Many goroutines read at once: no cache.
+	if !r.ticking.Load() {
 		return nil, false
 	}
 	c, ok := r.chunks[mcdb.ChunkPos{int32(pos[0] >> 4), int32(pos[2] >> 4)}] //nolint:gosec // block X and Z fit int32 chunks
