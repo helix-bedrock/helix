@@ -82,7 +82,10 @@ func (s *Host) pullInMob(v vehicle, lo, hi mgl32.Vec3) {
 	seats := v.riders()
 	e := v.rideEntity()
 	r := e.Region()
-	for _, o := range r.AppendEntitiesIn(nil, lo[0]-pullSearch, lo[2]-pullSearch, hi[0]+pullSearch, hi[2]+pullSearch) {
+	sc := s.scratch()
+	defer sc.done()
+	sc.list = r.AppendEntitiesIn(sc.list, lo[0]-pullSearch, lo[2]-pullSearch, hi[0]+pullSearch, hi[2]+pullSearch)
+	for _, o := range sc.list {
 		om, ok := o.Owner().(*Mob)
 		if !ok || om.gone || om.m == nil || om.m.Dead() {
 			continue

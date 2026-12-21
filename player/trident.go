@@ -278,7 +278,10 @@ func (p *Player) tickSpin() {
 	grow := mgl32.Vec3{spinReach, spinReach, spinReach}
 	lo, hi = lo.Sub(grow), hi.Add(grow)
 	hits := 0
-	for _, e := range r.AppendEntitiesIn(nil, lo[0], lo[2], hi[0], hi[2]) {
+	sc := p.s.scratch()
+	defer sc.done()
+	sc.list = r.AppendEntitiesIn(sc.list, lo[0], lo[2], hi[0], hi[2])
+	for _, e := range sc.list {
 		if e == p.entity {
 			continue
 		}

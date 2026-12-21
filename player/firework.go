@@ -87,7 +87,10 @@ func (f *FireworkRocket) Shot() bool { return f.shot }
 func (f *FireworkRocket) shotHits(r *world.Region, pos mgl32.Vec3) bool {
 	lo := pos.Sub(mgl32.Vec3{fireworkHalf, 0, fireworkHalf})
 	hi := pos.Add(mgl32.Vec3{fireworkHalf, 2 * fireworkHalf, fireworkHalf})
-	for _, o := range r.AppendEntitiesIn(nil, lo[0]-2, lo[2]-2, hi[0]+2, hi[2]+2) {
+	sc := f.s.scratch()
+	defer sc.done()
+	sc.list = r.AppendEntitiesIn(sc.list, lo[0]-2, lo[2]-2, hi[0]+2, hi[2]+2)
+	for _, o := range sc.list {
 		l, ok := o.Owner().(Living)
 		if !ok || o == f.entity {
 			continue
