@@ -250,3 +250,56 @@ func TestUpdateNeighboursDeepChain(t *testing.T) {
 		}
 	})
 }
+
+// TestTickNeighboursLoaded checks the 3 by 3 mask runQueue reads once against
+// neighboursLoaded, for every block column of a chunk and every set of loaded neighbours.
+func TestTickNeighboursLoaded(t *testing.T) {
+	c := mcdb.ChunkPos{-2, 3}
+	for mask := range uint16(1 << 9) {
+		r := &Region{chunks: map[mcdb.ChunkPos]*Chunk{}}
+		for i := range int32(9) {
+			if mask&(1<<i) != 0 {
+				r.chunks[mcdb.ChunkPos{c[0] + i%3 - 1, c[1] + i/3 - 1}] = &Chunk{}
+			}
+		}
+		around := r.loadedAround(c)
+		if around != mask {
+			t.Fatalf("loadedAround = %09b, want %09b", around, mask)
+		}
+		for x := range 16 {
+			for z := range 16 {
+				pos := cube.Pos{int(c[0])<<4 | x, 5, int(c[1])<<4 | z}
+				if got, want := tickNeighboursLoaded(around, c, pos), r.neighboursLoaded(pos, tickNeighbourhood); got != want {
+					t.Fatalf("mask %09b at %v: %v, want %v", mask, pos, got, want)
+				}
+			}
+		}
+	}
+}
+
+// BenchmarkTickNeighboursLoaded checks a chunk's worth of due ticks against the loaded
+// chunks around them, as runQueue does for its 100 ticks a tick.
+func BenchmarkTickNeighboursLoaded(b *testing.B) {
+	r := &Region{chunks: map[mcdb.ChunkPos]*Chunk{}}
+	for x := int32(-5); x <= 5; x++ {
+		for z := int32(-5); z <= 5; z++ {
+			r.chunks[mcdb.ChunkPos{x, z}] = &Chunk{}
+		}
+	}
+	c := mcdb.ChunkPos{1, 1}
+	b.Run("each", func(b *testing.B) {
+		for b.Loop() {
+			for i := range 100 {
+				r.neighboursLoaded(cube.Pos{16 + i%16, 5, 16 + i/7%16}, tickNeighbourhood)
+			}
+		}
+	})
+	b.Run("mask", func(b *testing.B) {
+		for b.Loop() {
+			around := r.loadedAround(c)
+			for i := range 100 {
+				tickNeighboursLoaded(around, c, cube.Pos{16 + i%16, 5, 16 + i/7%16})
+			}
+		}
+	})
+}

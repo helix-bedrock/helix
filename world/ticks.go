@@ -608,6 +608,36 @@ func (r *Region) neighboursLoaded(pos cube.Pos, n int) bool {
 	return true
 }
 
+// loadedAround returns which of the 3 by 3 chunks centred on pos are loaded here, bit
+// (dz+1)*3 + dx+1 for the chunk dx, dz away. A queued tick's neighbourhood never reaches
+// further than its own chunk's neighbours (tickNeighbourhood is below 16).
+func (r *Region) loadedAround(pos mcdb.ChunkPos) uint16 {
+	var m uint16
+	for dz := int32(-1); dz <= 1; dz++ {
+		for dx := int32(-1); dx <= 1; dx++ {
+			if _, ok := r.chunks[mcdb.ChunkPos{pos[0] + dx, pos[1] + dz}]; ok {
+				m |= 1 << ((dz+1)*3 + dx + 1)
+			}
+		}
+	}
+	return m
+}
+
+// tickNeighboursLoaded is neighboursLoaded(pos, tickNeighbourhood) for a tick at pos in
+// chunk c, from loadedAround(c). A tick outside c's neighbours (never queued in c) waits.
+func tickNeighboursLoaded(around uint16, c mcdb.ChunkPos, pos cube.Pos) bool {
+	x0, x1 := (pos[0]-tickNeighbourhood)>>4-int(c[0]), (pos[0]+tickNeighbourhood)>>4-int(c[0])
+	z0, z1 := (pos[2]-tickNeighbourhood)>>4-int(c[1]), (pos[2]+tickNeighbourhood)>>4-int(c[1])
+	for dz := z0; dz <= z1; dz++ {
+		for dx := x0; dx <= x1; dx++ {
+			if dx < -1 || dx > 1 || dz < -1 || dz > 1 || around&(1<<((dz+1)*3+dx+1)) == 0 {
+				return false
+			}
+		}
+	}
+	return true
+}
+
 // queuedTick runs a due tick if its block is still there: on layer 0 the
 // block now there gets the tick, on layer 1 the block the tick was
 // scheduled for, as BDS does. Both layers are read first.
@@ -644,8 +674,9 @@ func (r *Region) runQueue(c *Chunk, q *tickQueue, now int64) {
 		return
 	}
 	c.ticksDirty = true
+	around := r.loadedAround(c.pos)
 	for _, t := range r.due {
-		if !r.neighboursLoaded(t.pos, tickNeighbourhood) {
+		if !tickNeighboursLoaded(around, c.pos, t.pos) {
 			q.push(t.pos, t.block, t.typ, q.clock, t.priority)
 			continue
 		}
