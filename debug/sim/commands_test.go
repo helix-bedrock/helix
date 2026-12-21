@@ -258,3 +258,29 @@ func TestPlayerCommands(t *testing.T) {
 		{"kick @e", `-generic.targetNotPlayer`},
 	})
 }
+
+// TestEnchantCommand runs /enchant against the answers a running BDS gave.
+func TestEnchantCommand(t *testing.T) {
+	runCommandCases(t, []commandCase{
+		{"clear @s", ""},
+		{"enchant @s sharpness 1", `-enchant.noItem ["Probe"]`},
+		{"enchant @s sharpness 9", `-generic.num.tooBig ["9" "5"] | -enchant.invalidLevel ["%enchantment.damage.all" "9"]`},
+		{"give @s diamond_sword", ""},
+		{"enchant @s sharpness 0", `-generic.num.tooSmall ["0" "1"] | -enchant.invalidLevel ["%enchantment.damage.all" "0"]`},
+		{"enchant @s sharpness 3", `+enchant.success ["Probe"]`},
+		{"enchant @s sharpness 2", `-enchant.cantEnchant ["Probe"]`},
+		{"enchant @s sharpness 3", `-enchant.cantEnchant ["Probe"]`},
+		{"enchant @s smite 1", `-enchant.cantEnchant ["Probe"]`},
+		{"enchant @s 12 2", `+enchant.success ["Probe"]`},
+		{"enchant @s unbreaking", `+enchant.success ["Probe"]`},
+		{"enchant @s 200 99", `-enchant.notFound ["200"]`},
+		{"enchant @s -1 1", `-enchant.notFound ["255"]`},
+		{"enchant @s nosuch 1", `-generic.syntax ["nchant @s " "nosuch" " 1"]`},
+		{"clear @s", ""},
+		{"give @s book", ""},
+		{"enchant @s sharpness 1", `+enchant.success ["Probe"]`},
+		{"xp 5L", `+xp.success.levels ["5" "Probe"]`},
+		{"xp -2L", `+xp.success.negative.levels ["2" "Probe"]`},
+		{"xp 10", `+xp.success ["10" "Probe"]`},
+	})
+}

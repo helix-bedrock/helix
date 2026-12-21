@@ -37,9 +37,9 @@ func (c xpPoints) Run(src command.Source, out *command.Output) {
 		out.Fail("commands.xp.failure.widthdrawXp")
 		return
 	}
-	onEach(src, out, list, func(p *player.Player) (string, []string, bool) {
-		p.AddExperience(c.Amount)
-		return "commands.xp.success", []string{strconv.Itoa(int(c.Amount)), p.Name()}, true
+	tally(src, out, asTargets(list), []verdict{{key: "commands.xp.success", ok: true, before: []string{strconv.Itoa(int(c.Amount))}}}, func(t command.Target) int {
+		t.(*player.Player).AddExperience(c.Amount) //nolint:forcetypeassert // from a list of players
+		return 0
 	})
 }
 
@@ -50,15 +50,26 @@ func (c xpLevels) Run(src command.Source, out *command.Output) {
 		return
 	}
 	n := int64(c.Amount)
-	onEach(src, out, list, func(p *player.Player) (string, []string, bool) {
+	line := verdict{key: "commands.xp.success.levels", ok: true, before: []string{strconv.FormatInt(n, 10)}}
+	if n < 0 {
+		line = verdict{key: "commands.xp.success.negative.levels", ok: true, before: []string{strconv.FormatInt(-n, 10)}}
+	}
+	tally(src, out, asTargets(list), []verdict{line}, func(t command.Target) int {
+		p := t.(*player.Player) //nolint:forcetypeassert // from a list of players
 		if level := int64(p.Level()) + n; level < 0 {
 			p.SetLevel(0, 0)
 		} else {
 			p.SetLevel(int32(min(level, math.MaxInt32)), p.ExperienceProgress()) //nolint:gosec // clamped
 		}
-		if n < 0 {
-			return "commands.xp.success.negative.levels", []string{strconv.FormatInt(-n, 10), p.Name()}, true
-		}
-		return "commands.xp.success.levels", []string{strconv.FormatInt(n, 10), p.Name()}, true
+		return 0
 	})
+}
+
+// asTargets is a list of players as targets.
+func asTargets(list []*player.Player) []command.Target {
+	out := make([]command.Target, len(list))
+	for i, p := range list {
+		out[i] = p
+	}
+	return out
 }

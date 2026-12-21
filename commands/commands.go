@@ -60,6 +60,7 @@ var all = []command.Spec{
 	cameraShakeSpec,
 	playAnimationSpec,
 	xpSpec,
+	enchantSpec,
 }
 
 // Register puts every built-in command on a Setup.
