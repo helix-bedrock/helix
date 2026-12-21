@@ -42,6 +42,17 @@ var (
 	mapLockCartography    = uuid.UUID{0x60, 0x22, 0x34, 0xe4, 0xca, 0xc1, 0x43, 0x53, 0x8b, 0xb7, 0xb1, 0xeb, 0xff, 0x70, 0x02, 0x4b} // 602234e4-cac1-4353-8bb7-b1ebff70024b
 )
 
+// cartographyTakes reports whether a cartography table's two slots take the item: maps, paper,
+// compasses and glass panes, the same for both, as in BDS.
+func cartographyTakes(name string) bool {
+	switch name {
+	case itemname.FilledMap, itemname.EmptyMap, itemname.Paper, itemname.Compass,
+		itemname.LodestoneCompass, itemname.RecoveryCompass, blockname.GlassPane:
+		return true
+	}
+	return false
+}
+
 // useCartography is what clicking a cartography table does.
 func (p *Player) useCartography(r *world.Region, u *BlockUse) bool {
 	p.openStation(r, u, ContainerCartography, byte(protocol.ContainerTypeCartography))

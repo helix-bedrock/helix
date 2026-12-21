@@ -758,6 +758,19 @@ func (p *Player) mayPlace(r slotRef, s ItemStack) bool {
 	case protocol.ContainerEnchantingMaterial:
 		material := p.s.game.rules().material
 		return material == "" || s.Name == material
+	case protocol.ContainerGrindstoneInput, protocol.ContainerGrindstoneAdditional:
+		// Only what a grindstone can work on: an enchanted item or one with durability.
+		return s.Tag[nbtkey.Ench] != nil || p.damageable(s)
+	case protocol.ContainerLoomInput:
+		return defaultBanner(s)
+	case protocol.ContainerLoomDye:
+		_, ok := p.s.banners().Dyes[s.Name]
+		return ok
+	case protocol.ContainerLoomMaterial:
+		_, ok := p.s.banners().PatternItems[s.Name]
+		return ok
+	case protocol.ContainerCartographyInput, protocol.ContainerCartographyAdditional:
+		return cartographyTakes(s.Name)
 	}
 	return true
 }
