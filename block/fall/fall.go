@@ -47,6 +47,8 @@ const (
 	delayPlaced = 2
 	delayBelow  = 1
 	delayAround = 2
+	// delayStuck is the wait after something stuck in a falling block looks at it.
+	delayStuck = 2
 )
 
 // Materials the rules read (BDS MaterialType, blocks.json (block_materials)).
@@ -91,6 +93,9 @@ var corals = [...]string{"tube", "brain", "bubble", "fire", "horn"}
 // on every neighbour change do not look up names.
 type stateInfo struct {
 	kind Kind
+	// falls is set for every FallingBlock, also those that fall by another package's tick
+	// (pointed dripstone and icicles), whose kind is None.
+	falls bool
 	// free is FallingBlock's isFreeToFall for this block below it.
 	free bool
 	// leaves is set for leaves material, which snow also falls through.
@@ -174,6 +179,7 @@ func New(blocks *registry.Blocks, support SupportFunc) (*Table, error) {
 			in.kind = Scaffold
 			in.stability, in.checked, in.bottom = scaffoldStates(blocks.States(b))
 		}
+		in.falls = in.kind != None || name == blockname.PointedDripstone || name == blockname.Icicle
 		t.info[id] = in
 	}
 	t.findScaffolds()
@@ -216,6 +222,20 @@ func (t *Table) FreeBelow(r *world.Region, pos cube.Pos, k Kind) bool {
 	}
 	s := t.state(below)
 	return s.free || (k == Snow && s.leaves)
+}
+
+// Stuck is what the falling block at pos does each tick something is stuck in it (an arrow, a
+// trident or a fishing hook): with nothing under it, it looks in 2 ticks whether it falls.
+// Measured on BDS 1.26.70: this wakes a block left hanging in the air, which no other hit
+// does. Any other block does nothing. Runs: owner of the region.
+func (t *Table) Stuck(r *world.Region, pos cube.Pos) {
+	b, ok := r.Block(pos, 0)
+	if !ok {
+		return
+	}
+	if s := t.state(b); s.falls && t.FreeBelow(r, pos, s.kind) {
+		r.ScheduleTick(pos, b, delayStuck, 0)
+	}
 }
 
 // SnowSurvives is TopSnowBlock's support check: the block at pos must be air,

@@ -1387,13 +1387,23 @@ func (t *Projectile) stickIn(e *world.Entity, hit projectileHit) {
 	t.sendFlags(e)
 }
 
-// tickStuck is a stuck one's tick: it falls again when its block no longer holds it, is
-// gone after projectileLife (a trident never is), and a player touching it may pick it up.
+// stuckIn tells the block at pos that something is stuck in it this tick: a falling block
+// with nothing under it falls.
+func (s *Host) stuckIn(r *world.Region, pos cube.Pos) {
+	if s.falling != nil {
+		s.falling.Stuck(r, pos)
+	}
+}
+
+// tickStuck is a stuck one's tick: its block may fall away under it (stuckIn), it falls again
+// when its block no longer holds it, is gone after projectileLife (a trident never is), and a
+// player touching it may pick it up.
 func (t *Projectile) tickStuck(r *world.Region, e *world.Entity) {
 	pos := e.Position()
 	if !t.pointKnown {
 		t.stuckPoint, t.pointKnown = pos, true
 	}
+	t.s.stuckIn(r, t.stuckAt)
 	if !t.heldBy(r) {
 		// Its block no longer holds it, or a piston took it from there: it flies from
 		// rest (see loose).

@@ -153,8 +153,10 @@ type FishingHook struct {
 	untilHooked, untilLured     int32
 	biting, lureSpeed           int32
 	inGround, onGround, against bool
-	gravity, waiting, gone      bool
-	found                       []*world.Entity
+	// groundAt is the block it is in while inGround.
+	groundAt               cube.Pos
+	gravity, waiting, gone bool
+	found                  []*world.Entity
 }
 
 // Entity returns its entity.
@@ -428,6 +430,9 @@ func (h *FishingHook) hangOnTarget(r *world.Region) (mgl32.Vec3, bool) {
 func (h *FishingHook) flyOrFish(r *world.Region, pos mgl32.Vec3) mgl32.Vec3 {
 	h.setGravity(true)
 	moved := false
+	if h.inGround {
+		h.tickGround(r)
+	}
 	if !h.inGround {
 		moved = h.hitCheck(r, pos)
 	}
@@ -439,6 +444,15 @@ func (h *FishingHook) flyOrFish(r *world.Region, pos mgl32.Vec3) mgl32.Vec3 {
 		h.fish(r, pos)
 	}
 	return pos
+}
+
+// tickGround is the tick of a hook in the ground, as any stuck projectile's: its block may fall
+// (stuckIn), and once that block has no box the hook flies again. As on BDS 1.26.70.
+func (h *FishingHook) tickGround(r *world.Region) {
+	h.s.stuckIn(r, h.groundAt)
+	if b, ok := r.Block(h.groundAt, 0); ok && len(h.s.boxesAt(r, h.groundAt, b)) == 0 {
+		h.inGround = false
+	}
 }
 
 // float is the start of the tick (BDS's _updateGravity inlined): the drag, lava taking the
@@ -579,7 +593,7 @@ func (h *FishingHook) hitCheck(r *world.Region, from mgl32.Vec3) bool {
 		return true
 	case hitBlock:
 		h.s.projectileHitBlock(r, block, from.Add(h.vel.Mul(float32(limit))), false, false)
-		h.inGround = true
+		h.inGround, h.groundAt = true, block
 		return true
 	}
 	return false
