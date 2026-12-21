@@ -735,11 +735,18 @@ func (r *Region) joinLight(c *Chunk) {
 						default:
 							own, other = cube.Pos{ox + k, y, oz + 15}, cube.Pos{ox + k, y, oz + 16}
 						}
-						for _, p := range [2]cube.Pos{own, other} {
-							if l, ok := r.lightAt(sky, p); ok && l > 1 {
-								w.buckets[l] = append(w.buckets[l], p)
-								queued = true
-							}
+						lo, _ := r.lightAt(sky, own)
+						lt, _ := r.lightAt(sky, other)
+						// Each side is already lit through: light only crosses where one
+						// side is brighter than the other by more than the step it loses
+						// (at least 1), so only those cells start the spread.
+						switch {
+						case lo > lt+1:
+							w.buckets[lo] = append(w.buckets[lo], own)
+							queued = true
+						case lt > lo+1:
+							w.buckets[lt] = append(w.buckets[lt], other)
+							queued = true
 						}
 					}
 				}
