@@ -123,6 +123,10 @@ type Targets struct {
 	List     []Target
 }
 
+// TargetsOrNone are Targets that may be nobody: the command itself says so, as /kick does with
+// a line of its own.
+type TargetsOrNone Targets
+
 // ScoreHolders are who a scoreboard argument is about, as BDS's wildcard target reads it:
 // "*" (Wildcard), a selector (its List found when the line is read, never empty), or a
 // name, which is the online player with it (List) or else a fake player (List empty,
@@ -277,8 +281,10 @@ type param struct {
 	name     string
 	kind     kind
 	optional bool
-	literal  string
-	enum     Enum
+	// none lets a target argument find nobody.
+	none    bool
+	literal string
+	enum    Enum
 	// typ is the value's Go type.
 	typ reflect.Type
 }
@@ -305,6 +311,7 @@ var (
 	typeChain         = reflect.TypeFor[Chain]()
 	typeCommandLine   = reflect.TypeFor[CommandLine]()
 	typeEnum          = reflect.TypeFor[Enum]()
+	typeTargetsOrNone = reflect.TypeFor[TargetsOrNone]()
 	typeScoreHolders  = reflect.TypeFor[ScoreHolders]()
 	typeOperator      = reflect.TypeFor[Operator]()
 	typeCompare       = reflect.TypeFor[CompareOperator]()
@@ -342,6 +349,8 @@ func paramOf(name string, t reflect.Type, literal string) (param, error) {
 		p.kind = kindBlockPosition
 	case t == typeTargets:
 		p.kind = kindTargets
+	case t == typeTargetsOrNone:
+		p.kind, p.none = kindTargets, true
 	case t == typeRelativeFloat:
 		p.kind = kindRelativeFloat
 	case t == typeChain:

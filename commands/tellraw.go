@@ -85,7 +85,7 @@ func (c titlerawText) Run(src command.Source, out *command.Output) {
 	}
 	r := rawResolver{src: src, board: boardOf(src)}
 	msg = r.fix(msg)
-	titleEach(out, c.Player.List, func(p *player.Player) packet.Packet {
+	titleEach(out, titlerawKey, c.Player.List, func(p *player.Player) packet.Packet {
 		return &packet.SetTitle{ActionType: action, Text: r.forReader(msg, p)}
 	})
 }
@@ -98,7 +98,7 @@ type titlerawClear struct {
 
 // Run takes the title off the players' screens.
 func (c titlerawClear) Run(_ command.Source, out *command.Output) {
-	titleEach(out, c.Player.List, func(*player.Player) packet.Packet { return &packet.SetTitle{ActionType: packet.TitleActionClear} })
+	titleEach(out, titlerawKey, c.Player.List, func(*player.Player) packet.Packet { return &packet.SetTitle{ActionType: packet.TitleActionClear} })
 }
 
 // titlerawReset is /titleraw <player> reset.
@@ -109,7 +109,7 @@ type titlerawReset struct {
 
 // Run clears the players' titles and puts their timings back to the defaults.
 func (c titlerawReset) Run(_ command.Source, out *command.Output) {
-	titleEach(out, c.Player.List, func(*player.Player) packet.Packet { return &packet.SetTitle{ActionType: packet.TitleActionReset} })
+	titleEach(out, titlerawKey, c.Player.List, func(*player.Player) packet.Packet { return &packet.SetTitle{ActionType: packet.TitleActionReset} })
 }
 
 // titlerawTimes is /titleraw <player> times <fadeIn> <stay> <fadeOut>, in ticks.
@@ -123,14 +123,17 @@ type titlerawTimes struct {
 
 // Run sets how long the players' titles fade in, stay and fade out.
 func (c titlerawTimes) Run(_ command.Source, out *command.Output) {
-	titleEach(out, c.Player.List, func(*player.Player) packet.Packet {
+	titleEach(out, titlerawKey, c.Player.List, func(*player.Player) packet.Packet {
 		return &packet.SetTitle{ActionType: packet.TitleActionSetDurations, FadeInDuration: c.FadeIn, RemainDuration: c.Stay, FadeOutDuration: c.FadeOut}
 	})
 }
 
-// titleEach sends each player its packet and says the command worked once, naming them,
-// as BDS does.
-func titleEach(out *command.Output, targets []command.Target, pk func(p *player.Player) packet.Packet) {
+// titlerawKey is what /titleraw answers with.
+const titlerawKey = "commands.titleraw.success"
+
+// titleEach sends each player its packet and says the command worked once with key, naming
+// them, as BDS does.
+func titleEach(out *command.Output, key string, targets []command.Target, pk func(p *player.Player) packet.Packet) {
 	list := players(targets)
 	if len(list) == 0 {
 		out.Fail(keyNoTarget)
@@ -141,5 +144,5 @@ func titleEach(out *command.Output, targets []command.Target, pk func(p *player.
 		p.Send(pk(p))
 		names[i] = p.Name()
 	}
-	out.Success("commands.titleraw.success", strings.Join(names, ", "))
+	out.Success(key, strings.Join(names, ", "))
 }

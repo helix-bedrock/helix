@@ -549,6 +549,9 @@ func (h *Host) Find(id uuid.UUID) (*Player, bool) {
 	return nil, false
 }
 
+// MaxPlayers is how many players may be online at once. Runs: anywhere.
+func (h *Host) MaxPlayers() int { return h.maxPlayers }
+
 // Broadcast sends a packet to every player online. Runs: anywhere.
 func (h *Host) Broadcast(pk packet.Packet) {
 	for _, p := range h.global.online() {

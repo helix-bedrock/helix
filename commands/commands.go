@@ -49,6 +49,17 @@ var all = []command.Spec{
 	gameRuleSpec,
 	dayLockSpec,
 	tagSpec,
+	titleSpec,
+	saySpec,
+	meSpec,
+	listSpec,
+	kickSpec,
+	playSoundSpec,
+	stopSoundSpec,
+	hudSpec,
+	cameraShakeSpec,
+	playAnimationSpec,
+	xpSpec,
 }
 
 // Register puts every built-in command on a Setup.
@@ -95,6 +106,37 @@ func players(targets []command.Target) []*player.Player {
 	}
 	return out
 }
+
+// onlyPlayers is the targets of a command that takes only players: false, with BDS's line told,
+// when there is none or one is not a player.
+func onlyPlayers(out *command.Output, targets []command.Target) ([]*player.Player, bool) {
+	if len(targets) == 0 {
+		out.Fail(keyNoTarget)
+		return nil, false
+	}
+	list := players(targets)
+	if len(list) != len(targets) {
+		out.Fail("commands.generic.targetNotPlayer")
+		return nil, false
+	}
+	return list, true
+}
+
+// floatInRange checks a number with decimals against BDS's limits, failing with its message.
+func floatInRange(out *command.Output, v, lo, hi float32) bool {
+	switch {
+	case v < lo:
+		out.Fail("commands.generic.num.tooSmall", twoDecimals(v), twoDecimals(lo))
+		return false
+	case v > hi:
+		out.Fail("commands.generic.num.tooBig", twoDecimals(v), twoDecimals(hi))
+		return false
+	}
+	return true
+}
+
+// twoDecimals writes a number as BDS's messages do.
+func twoDecimals(v float32) string { return strconv.FormatFloat(float64(v), 'f', 2, 32) }
 
 // onEach runs fn on every target, failing with BDS's line when there is none. One on the
 // runner's own region runs at once and is answered in the output; one elsewhere runs on its own

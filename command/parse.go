@@ -517,7 +517,7 @@ func (m *matcher) read(sc *scanner, p param) (reflect.Value, *parseError) {
 			return reflect.ValueOf(Targets{Selector: sel}), nil
 		}
 		found := m.src.Targets(sel)
-		if len(found) == 0 {
+		if len(found) == 0 && !p.none {
 			return reflect.Value{}, sc.failAt(start, keyNoTarget)
 		}
 		return reflect.ValueOf(Targets{Selector: sel, List: found}), nil

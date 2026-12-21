@@ -1,0 +1,166 @@
+package commands
+
+import (
+	"strconv"
+	"strings"
+
+	"github.com/helix-bedrock/helix/command"
+	"github.com/helix-bedrock/protocol/packet"
+)
+
+// /say, /me, /list and /kick as BDS 1.26.70 has them.
+
+var saySpec = command.Spec{
+	Name: "say", Description: "commands.say.description", Permission: command.GameDirectors,
+	Overloads: []command.Runnable{say{}},
+}
+
+var meSpec = command.Spec{
+	Name: "me", Description: "commands.me.description", Permission: command.Any,
+	Overloads: []command.Runnable{me{}},
+}
+
+var listSpec = command.Spec{
+	Name: "list", Description: "commands.list.description", Permission: command.Any,
+	Overloads: []command.Runnable{list{}},
+}
+
+var kickSpec = command.Spec{
+	Name: "kick", Description: "commands.kick.description", Permission: command.GameDirectors,
+	Overloads: []command.Runnable{kick{}},
+}
+
+// messageText is a message argument as everyone reads it: each selector in it becomes the
+// names it finds, ", " between them, or nothing when it finds nobody.
+func messageText(src command.Source, text string) string {
+	var b strings.Builder
+	for {
+		at := strings.IndexByte(text, '@')
+		if at < 0 {
+			break
+		}
+		b.WriteString(text[:at])
+		text = text[at:]
+		end := selectorEnd(text)
+		sel, ok := command.ParseSelector(text[:end])
+		if !ok || sel.Kind == "" {
+			b.WriteByte('@')
+			text = text[1:]
+			continue
+		}
+		b.WriteString(targetNames(src.Targets(sel)))
+		text = text[end:]
+	}
+	b.WriteString(text)
+	return b.String()
+}
+
+// selectorEnd is where the selector text starts with ends: after its letters and, if it has
+// them, its arguments' brackets.
+func selectorEnd(text string) int {
+	end := 1
+	for end < len(text) && (text[end] >= 'a' && text[end] <= 'z' || text[end] >= 'A' && text[end] <= 'Z') {
+		end++
+	}
+	if end == len(text) || text[end] != '[' {
+		return end
+	}
+	depth, quote := 0, false
+	for i := end; i < len(text); i++ {
+		switch c := text[i]; {
+		case c == '"':
+			quote = !quote
+		case quote:
+		case c == '[' || c == '{':
+			depth++
+		case c == ']' || c == '}':
+			if depth--; depth == 0 {
+				return i + 1
+			}
+		}
+	}
+	return end
+}
+
+// say is /say <message>.
+type say struct {
+	Message command.Text
+}
+
+// Run tells everyone the message with the source's name before it.
+func (c say) Run(src command.Source, out *command.Output) {
+	if c.Message == "" {
+		out.Fail("commands.generic.invalidMessage")
+		return
+	}
+	h, ok := hostOf(src, out)
+	if !ok {
+		return
+	}
+	h.Broadcast(&packet.Text{TextType: packet.TextTypeAnnouncement, SourceName: src.Name(),
+		Message: "[" + src.Name() + "] " + messageText(src, string(c.Message))})
+	out.Succeed()
+}
+
+// me is /me <message>.
+type me struct {
+	Message command.Text
+}
+
+// Run tells everyone what the source does.
+func (c me) Run(src command.Source, out *command.Output) {
+	if c.Message == "" {
+		out.Fail("commands.generic.invalidMessage")
+		return
+	}
+	h, ok := hostOf(src, out)
+	if !ok {
+		return
+	}
+	h.Broadcast(&packet.Text{TextType: packet.TextTypeChat, Message: "* " + src.Name() + " " + messageText(src, string(c.Message))})
+	out.Succeed()
+}
+
+// list is /list.
+type list struct{}
+
+// Run answers with how many players are online and their names.
+func (list) Run(src command.Source, out *command.Output) {
+	h, ok := hostOf(src, out)
+	if !ok {
+		return
+	}
+	online := h.Online()
+	names := make([]string, len(online))
+	for i, p := range online {
+		names[i] = p.Name()
+	}
+	out.Answer("commands.players.list", strconv.Itoa(len(online)), strconv.Itoa(h.MaxPlayers()))
+	out.Answer("commands.players.list.names", strings.Join(names, ", "))
+}
+
+// kick is /kick <name> [reason].
+type kick struct {
+	Name   command.TargetsOrNone
+	Reason command.Optional[command.Text]
+}
+
+// Run disconnects the players, showing them the reason.
+func (c kick) Run(src command.Source, out *command.Output) {
+	if len(c.Name.List) == 0 {
+		out.Fail(keyNoTarget)
+		out.Fail("commands.kick.not.found", c.Name.Selector.String())
+		return
+	}
+	list, ok := onlyPlayers(out, c.Name.List)
+	if !ok {
+		return
+	}
+	reason := messageText(src, string(c.Reason.Value))
+	for _, p := range list {
+		out.Success("commands.kick.success.reason", p.Name(), reason)
+	}
+	for _, p := range list {
+		p.Kick(reason)
+	}
+}
