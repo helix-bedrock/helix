@@ -5,6 +5,7 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix/block/fall"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
@@ -77,5 +78,35 @@ func TestSuspiciousSandCrumbles(t *testing.T) {
 		if b, _ := r.Block(at, 0); b != p.s.reg.Blocks.Air() || !f.landed {
 			t.Errorf("landed on %s, landed %v, want air", p.s.reg.Blocks.Name(b), f.landed)
 		}
+	})
+}
+
+// A falling block stops an arrow and a snowball, and the arrow stuck in a block that starts to
+// fall is gone with it; a trident let go is not, as on BDS 1.26.70.
+func TestProjectileHitsFallingBlock(t *testing.T) {
+	p, d := machineWorld(t)
+	b, _ := p.s.reg.Blocks.Block(blockname.Sand)
+	f := p.s.SpawnFallingBlock(d, mgl32.Vec3{3.5, 200, 8.5}, b)
+	waitRegion(t, d, func(r *world.Region) bool {
+		if f.time == 0 {
+			return false
+		}
+		at := f.entity.Position()
+		for id, want := range map[string]bool{nameArrow: true, nameSnowball: true, entityname.ThrownTrident: false} {
+			spec, _ := p.s.projectileSpec(id, "")
+			shot := p.s.SpawnProjectile(d, spec, at.Add(mgl32.Vec3{0, 0.6, 0}), mgl32.Vec3{0, 1, 0}, 0, nil)
+			from := shot.entity.Position()
+			hit, kind := shot.firstHit(r, from, from)
+			if got := kind == projectileHitEntity && hit.falling; got != want {
+				t.Errorf("%s hits the falling block: %v, want %v", id, got, want)
+				continue
+			}
+			if want {
+				if shot.apply(r, shot.entity, hit, kind); !shot.gone {
+					t.Errorf("%s stays after hitting a falling block", id)
+				}
+			}
+		}
+		return true
 	})
 }

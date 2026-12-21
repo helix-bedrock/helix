@@ -47,6 +47,9 @@ const (
 	projectileReachMax  = 0.3
 	projectileReachStep = 0.05
 	projectileReachFrom = 2
+	// fallingReach is how much a falling block's box grows for a projectile: with it both ones
+	// shot at a falling block on BDS 1.26.70 stop on the tick they did there.
+	fallingReach = 0.3
 	// projectileScan is how far around its path to look for what it may hit.
 	projectileScan = 3
 	// projectileClipLimit is how many blocks one tick's flight walks at most, BDS's 200.
@@ -1032,6 +1035,8 @@ type projectileHit struct {
 	crystal *EndCrystal
 	// bullet is the shulker bullet hit, when one shulker bullet hit another.
 	bullet *Projectile
+	// falling is set when a falling block was hit.
+	falling bool
 	// entity is the entity hit.
 	entity *world.Entity
 	// normal is the hit block face's outward direction, zero if not worked out.
@@ -1070,12 +1075,13 @@ func (t *Projectile) firstHit(r *world.Region, from, to mgl32.Vec3) (projectileH
 	reach := min(max((float32(t.age)-projectileReachFrom)*projectileReachStep, 0), projectileReachMax)
 	lo, hi := minVec(from, to), maxVec(from, to)
 	t.found = r.AppendEntitiesIn(t.found[:0], lo[0]-projectileScan, lo[2]-projectileScan, hi[0]+projectileScan, hi[2]+projectileScan)
-	grow := mgl32.Vec3{reach, reach, reach}
 	for _, o := range t.found {
 		if t.wasPierced(o) {
 			continue
 		}
 		hit := projectileHit{entity: o}
+		var boxLo, boxHi mgl32.Vec3
+		near := reach
 		switch target := o.Owner().(type) {
 		case *Player:
 			if target.dead() || target == t.owner && t.ownerGrace() || target.gameMode == GameModeSpectator {
@@ -1095,20 +1101,33 @@ func (t *Projectile) firstHit(r *world.Region, from, to mgl32.Vec3) (projectileH
 				continue
 			}
 			hit.bullet = target
+		case *FallingBlock:
+			// BDS 1.26.70 stops arrows and snowballs on a block falling through the air. A
+			// trident let go by its falling sand was measured to fall free of it.
+			if t.spec.ID == entityname.ThrownTrident {
+				continue
+			}
+			var solid bool
+			if boxLo, boxHi, solid = target.BuildBox(); !solid {
+				continue
+			}
+			hit.falling, near = true, fallingReach
 		default:
 			continue
 		}
-		var boxLo, boxHi mgl32.Vec3
 		has := true
-		if hit.bullet != nil {
+		switch {
+		case hit.falling:
+		case hit.bullet != nil:
 			c, hw := o.Position(), hit.bullet.spec.Width/2
 			boxLo, boxHi = c.Sub(mgl32.Vec3{hw, 0, hw}), c.Add(mgl32.Vec3{hw, hit.bullet.spec.Height, hw})
-		} else {
+		default:
 			boxLo, boxHi, has = o.Owner().(Blastable).BlastBox()
 		}
 		if !has {
 			continue
 		}
+		grow := mgl32.Vec3{near, near, near}
 		at, hits := segmentEntersBox(from, to, boxLo.Sub(grow), boxHi.Add(grow))
 		if hits && at < limit {
 			limit, kind = at, projectileHitEntity
@@ -1306,6 +1325,8 @@ func (t *Projectile) apply(r *world.Region, e *world.Entity, hit projectileHit, 
 			hit.crystal.Hurt(t.spec.DamageMax, t.owner)
 		case hit.mob != nil:
 			t.hitMob(hit.mob)
+		case hit.falling:
+			// A falling block takes no harm.
 		default:
 			t.hitPlayer(hit.player)
 		}
