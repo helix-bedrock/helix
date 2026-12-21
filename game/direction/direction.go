@@ -14,6 +14,7 @@ package direction
 import (
 	"math"
 
+	"github.com/helix-bedrock/helix-data/sinetable"
 	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/world/cube"
 )
@@ -166,23 +167,20 @@ func AxisOf(face cube.Face) Axis {
 	return AxisY
 }
 
-// BDS's sine table has 65536 entries a full turn; angles are given to it in
-// those units.
+// BDS's sine table (helix-data's sinetable) has 65536 entries a full turn;
+// angles are given to it in those units.
 const (
 	// UnitsPerRadian turns radians into sine table units.
 	UnitsPerRadian = 10430.378
 	sineQuarter    = 16384
 	degreeRadians  = 0.017453292
-	sineTableSize  = 65536
 )
 
 // Units turns degrees into sine table units, as BDS does.
 func Units(degrees float32) float32 { return degrees * degreeRadians * UnitsPerRadian }
 
 // Sin is BDS's table sine of an angle in sine table units.
-func Sin(units float32) float32 {
-	return float32(math.Sin(float64(uint16(int32(units))) * 2 * math.Pi / sineTableSize)) //nolint:gosec // wraps as the table index does
-}
+func Sin(units float32) float32 { return sinetable.At(units) }
 
 // Cos is BDS's table cosine of an angle in sine table units.
 func Cos(units float32) float32 { return Sin(units + sineQuarter) }
