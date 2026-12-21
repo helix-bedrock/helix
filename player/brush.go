@@ -40,8 +40,9 @@ import (
 //
 // Helix keeps the block's queued ticks on the block entity (BDS's queue does not merge ticks,
 // so one is kept per stroke). They are not saved: a block left with a count decays from its
-// first tick after loading. Not built: suspicious blocks falling (BrushableBlock is a falling
-// block that breaks when it lands), other players seeing the brushing arm (startUsingItem).
+// first tick after loading. Suspicious blocks fall as sand does, but break where they land
+// and never leave an item (FallingBlock.crumbles). Not built: other players seeing the
+// brushing arm (startUsingItem).
 const (
 	brushTypeTag          = "type"
 	brushCountTag         = "brush_count"
@@ -185,16 +186,21 @@ func (b *Brushable) brush(r *world.Region, pos cube.Pos, face uint8) bool {
 		b.complete(r, pos)
 		return true
 	}
-	b.queueTick(now + brushBusyTicks)
+	b.queueTick(r, pos, now+brushBusyTicks)
 	b.busyUntil = now + brushBusyTicks
 	b.progressChanged(r, pos)
 	return false
 }
 
-// queueTick adds a queued tick due at tick.
-func (b *Brushable) queueTick(tick int64) {
-	if len(b.pending) < brushMaxPendingTicks {
-		b.pending = append(b.pending, tick)
+// queueTick adds a queued tick due at tick: this block entity's part, and the block's own,
+// which looks whether it falls.
+func (b *Brushable) queueTick(r *world.Region, pos cube.Pos, tick int64) {
+	if len(b.pending) >= brushMaxPendingTicks {
+		return
+	}
+	b.pending = append(b.pending, tick)
+	if block, ok := r.Block(pos, 0); ok {
+		r.ScheduleTick(pos, block, int32(tick-r.CurrentTick()), 0) //nolint:gosec // at most brushBusyTicks
 	}
 }
 
@@ -263,7 +269,7 @@ func (b *Brushable) TickBlockEntity(r *world.Region, pos cube.Pos) {
 	now := r.CurrentTick()
 	if b.decayOnLoad {
 		b.decayOnLoad = false
-		b.queueTick(now + brushDecayTicks)
+		b.queueTick(r, pos, now+brushDecayTicks)
 	}
 	for i := 0; i < len(b.pending); {
 		if b.pending[i] > now {
@@ -279,7 +285,7 @@ func (b *Brushable) TickBlockEntity(r *world.Region, pos cube.Pos) {
 // update is one queued tick.
 func (b *Brushable) update(r *world.Region, pos cube.Pos, now int64) {
 	if now <= b.busyUntil {
-		b.queueTick(now + brushBusyRetickTicks)
+		b.queueTick(r, pos, now+brushBusyRetickTicks)
 		return
 	}
 	if b.count == 0 {
@@ -287,7 +293,7 @@ func (b *Brushable) update(r *world.Region, pos cube.Pos, now int64) {
 		return
 	}
 	b.count = max(b.count-brushDecayStep, 0)
-	b.queueTick(now + brushDecayTicks)
+	b.queueTick(r, pos, now+brushDecayTicks)
 	b.progressChanged(r, pos)
 }
 

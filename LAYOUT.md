@@ -752,8 +752,9 @@ Folders:
   it lands in (FallingBlockActor's causeFallDamage: floor(ceil(fallen - 1) * per block), at
   most 40): falling stalactites, and anvils (`player/anvilfall.go`: 2 a block, cause Anvil; a
   landing wears the anvil by chance 0.05 + 0.05 a block, chipped, damaged, then it breaks and
-  vanishes; LevelEvent 1022 when one lands). Not done: concrete powder hardening, suspicious sand and gravel, entities that break
-  falling blocks.
+  vanishes; LevelEvent 1022 when one lands). Suspicious sand and gravel fall too, and break where they
+  land or cannot land, with no item. Not done: concrete powder
+  hardening, entities that break falling blocks.
 - `block/farm/seabed.go`: bone meal on seagrass (grows tall) and on the sea floor (seagrass, coral and fans); `block/farm/foliage.go` keeps tall seagrass halves together.
 - `block/farm/chorus.go`: chorus plants and flowers as BDS 1.26.60: plant connections kept in their states (each side joins chorus, the bottom also end stone) on place and neighbour changes, both blocks' survival (a tick 1 later, then a plant breaks with its drops and a flower with none), flowers growing on random ticks (up, side branches, or dying at age 5, with BDS's grow and death sounds), and projectiles breaking flowers under projectilescanbreakblocks. `player/chorusfruit.go`: eating chorus fruit (on_use_action chorus_teleport): up to 16 random places within on_use_range of the player, each walking down to ground (not air, barrier, border block, portal, water or lava), on top of its collision boxes, with room for the player and no liquid; teleport cause ChorusFruit, the teleport sound where the player left and arrived, game event 64; foods with cooldown_type/cooldown_time start their cooldown when eaten and are not eaten while it runs.
 - `block/blockuse`: what vanilla doors, trapdoors, gates, levers and buttons do when clicked,

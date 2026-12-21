@@ -76,6 +76,9 @@ type FallingBlock struct {
 	found        []*world.Entity
 	// anvil is set for a falling anvil, broken once its landing wore it out (anvilfall.go).
 	anvil, broken bool
+	// crumbles is set for suspicious sand and gravel, which break where they land and never
+	// leave an item.
+	crumbles bool
 }
 
 // Entity returns its entity.
@@ -151,7 +154,7 @@ func (s *Host) SpawnFallingBlock(d *world.Dimension, pos mgl32.Vec3, block uint3
 }
 
 func (f *FallingBlock) config(uniqueID int64, runtimeID uint64, pos mgl32.Vec3, rot world.Rotation) world.EntityConfig {
-	f.setupHurt()
+	f.setupKind()
 	f.moves.start(pos, rot, actorMoveDropped, actorMoveFar)
 	return world.EntityConfig{
 		UniqueID: uniqueID, RuntimeID: runtimeID, Pos: pos, Rot: rot,
@@ -226,6 +229,9 @@ func (f *FallingBlock) tick(e *world.Entity) {
 			}
 			if f.anvil {
 				anvilLanded(r, at)
+			}
+			if f.crumbles {
+				f.crumble(r, at)
 			}
 			return
 		}
@@ -321,7 +327,7 @@ func (f *FallingBlock) breakApart(r *world.Region, e *world.Entity, at cube.Pos)
 			drops = s.game.sys.Drops
 		}
 		items, _ = drops(s, f.block, &loot.Context{})
-	} else if it, ok := s.pickedItem(f.block); ok {
+	} else if it, ok := s.pickedItem(f.block); ok && !f.crumbles {
 		items = []ItemStack{it}
 	}
 	pos := e.Position()
@@ -330,6 +336,20 @@ func (f *FallingBlock) breakApart(r *world.Region, e *world.Entity, at cube.Pos)
 	}
 	levelEvent(r, at, pos, packet.LevelEventParticlesDestroyBlock, int32(s.reg.Blocks.Hash(f.block))) //nolint:gosec // hashes are sent as int32
 	f.remove(e)
+}
+
+// crumble breaks suspicious sand or gravel just put down at pos: the break particles and
+// sound, and the block is gone with what was in it. Measured on BDS 1.26.70.
+func (f *FallingBlock) crumble(r *world.Region, pos cube.Pos) {
+	blocks := f.s.reg.Blocks
+	shown, ok := blocks.Block(blocks.Name(f.block))
+	if !ok {
+		shown = f.block
+	}
+	levelEvent(r, pos, blockVec(pos), packet.LevelEventParticlesDestroyBlock, int32(blocks.Hash(shown))) //nolint:gosec // hashes are sent as int32
+	if r.SetBlock(pos, 0, blocks.Air()) {
+		r.UpdateNeighbours(pos)
+	}
 }
 
 func (f *FallingBlock) remove(e *world.Entity) {

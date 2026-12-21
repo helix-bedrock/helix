@@ -28,9 +28,11 @@ const (
 	anvilWornOut = 2
 )
 
-// setupHurt gives a falling anvil its hurt.
-func (f *FallingBlock) setupHurt() {
-	if anvilWear(f.s.reg.Blocks.Name(f.block)) < 0 {
+// setupKind gives a falling anvil its hurt and marks a suspicious block to break where it lands.
+func (f *FallingBlock) setupKind() {
+	name := f.s.reg.Blocks.Name(f.block)
+	f.crumbles = isBrushable(name)
+	if anvilWear(name) < 0 {
 		return
 	}
 	f.hurtPerBlock, f.hurtCause, f.anvil = anvilHurtPerBlock, causeAnvil, true

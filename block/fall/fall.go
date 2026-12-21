@@ -73,12 +73,14 @@ const (
 // fallingNames are the blocks BDS registers as FallingBlock subclasses that fall the plain
 // way (the 1.26.60 block registration): sand and red sand (SandBlock), gravel,
 // the dragon egg, the anvils and every concrete powder (whose hardening in water is its
-// own). Scaffolding, pointed dripstone and suspicious sand and gravel are FallingBlocks
-// too, but with their own tick: they are not here.
+// own), and suspicious sand and gravel, which break where they land (the engine's player
+// package) and whose brushing decays on their block entity. Scaffolding, pointed dripstone
+// and icicles are FallingBlocks too, but with their own tick: they are not here.
 var fallingNames = map[string]bool{
 	blockname.Sand: true, blockname.RedSand: true, blockname.Gravel: true,
 	blockname.DragonEgg: true, blockname.Anvil: true, blockname.ChippedAnvil: true,
 	blockname.DamagedAnvil: true, blockname.DeprecatedAnvil: true,
+	blockname.SuspiciousSand: true, blockname.SuspiciousGravel: true,
 }
 
 // corals are the coral plants and fans a falling block falls into (BDS's five
