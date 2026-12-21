@@ -510,27 +510,40 @@ func (q *tickQueue) up(i int) {
 }
 
 // down moves the tick at heap position i towards the leaves, as up does the other way.
+//
+// It sifts bottom-up: the hole goes all the way down the path of earlier children, one
+// comparison per level, then the tick climbs back up that path to where it belongs. The
+// tick taken from the heap's end (removeAt) belongs near the leaves, so this compares about
+// half as often as testing the tick against both children at each level. It ends with the
+// same layout as the plain sift (the path's ticks are in order, so both stop between the
+// same two of them), which matters: save writes the heap in its order.
 func (q *tickQueue) down(i int) {
 	n := len(q.ticks)
 	t := q.ticks[i]
 	start := i
 	for {
-		l, small := 2*i+1, -1
-		if l < n && q.ticks[l].before(&t) {
-			small = l
-		}
-		if r := l + 1; r < n && q.ticks[r].before(&t) && (small < 0 || q.ticks[r].before(&q.ticks[l])) {
-			small = r
-		}
-		if small < 0 {
+		c := 2*i + 1
+		if c >= n {
 			break
 		}
-		q.place(i, q.ticks[small])
-		i = small
+		if r := c + 1; r < n && q.ticks[r].before(&q.ticks[c]) {
+			c = r
+		}
+		q.place(i, q.ticks[c])
+		i = c
 	}
-	if i != start {
-		q.place(i, t)
+	if i == start {
+		return
 	}
+	for i > start {
+		parent := (i - 1) / 2
+		if !t.before(&q.ticks[parent]) {
+			break
+		}
+		q.place(i, q.ticks[parent])
+		i = parent
+	}
+	q.place(i, t)
 }
 
 // remove takes the tick at heap position i out of the queue and returns it.
