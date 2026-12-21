@@ -234,3 +234,16 @@ func (t *Ticker) QueuedTick(r *world.Region, pos cube.Pos, block uint32) {
 	}
 	t.BlockTicker.QueuedTick(r, pos, block)
 }
+
+// Next is the ticker this one hands every call it does not take to.
+func (t *Ticker) Next() world.BlockTicker { return t.BlockTicker }
+
+// PassesNeighbour reports whether block on layer never connects (no group, not a stair),
+// so NeighbourChanged leaves it as it is and only hands it on.
+func (t *Ticker) PassesNeighbour(block uint32, layer uint8) bool {
+	if layer != 0 || int(block) >= len(t.table.group) {
+		return true
+	}
+	_, stair := t.table.stair(block)
+	return t.table.group[block] == noGroup && !stair
+}

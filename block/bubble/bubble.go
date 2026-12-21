@@ -272,3 +272,12 @@ func (t *Ticker) waterSource(r *world.Region, pos cube.Pos, layer uint8) bool {
 	depth, _ := t.blocks.States(b)[statename.LiquidDepth].(int32)
 	return depth == 0
 }
+
+// Next is the ticker this one hands every call it does not take to.
+func (t *Ticker) Next() world.BlockTicker { return t.BlockTicker }
+
+// PassesNeighbour reports whether block on layer has no part in bubble columns, so
+// NeighbourChanged only hands it on.
+func (t *Ticker) PassesNeighbour(block uint32, layer uint8) bool {
+	return !t.ok || layer != 0 || t.kindOf(block) == kindNone
+}

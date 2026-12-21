@@ -76,3 +76,9 @@ func (t *DriedGhastTicker) QueuedTick(r *world.Region, pos cube.Pos, block uint3
 		r.ScheduleTick(pos, now, DriedGhastDelay, 0)
 	}
 }
+
+// Next is the ticker this one hands every call it does not take to.
+func (t *DriedGhastTicker) Next() world.BlockTicker { return t.BlockTicker }
+
+// PassesNeighbour reports true: this ticker has no NeighbourChanged of its own.
+func (*DriedGhastTicker) PassesNeighbour(uint32, uint8) bool { return true }

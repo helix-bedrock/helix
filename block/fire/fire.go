@@ -411,3 +411,12 @@ func (t *Ticker) local(r *world.Region) *local {
 }
 
 func (t *Ticker) rng(r *world.Region) *rand.Rand { return t.local(r).rng }
+
+// Next is the ticker this one hands every call it does not take to.
+func (t *Ticker) Next() world.BlockTicker { return t.BlockTicker }
+
+// PassesNeighbour reports whether block on layer is not fire, soul fire, a campfire or a
+// candle, so NeighbourChanged only hands it on.
+func (t *Ticker) PassesNeighbour(block uint32, layer uint8) bool {
+	return layer != 0 || !t.is(block, isFire) && !t.is(block, isSoulFire) && !t.is(block, isCampfire) && !t.is(block, isCandle)
+}

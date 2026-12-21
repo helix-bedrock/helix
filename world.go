@@ -284,6 +284,7 @@ func (s *Server) vanillaTicker(doFireTick bool) (*circuit.Ticker, error) {
 	if err != nil {
 		return nil, err
 	}
+	falls.SetSnowSupport(attached.HoldsFull)
 	liquids := liquid.New(s.reg.Blocks)
 	liquids.SetDrops(s.popBlock)
 	s.liquids = liquids
@@ -311,7 +312,8 @@ func (s *Server) vanillaTicker(doFireTick bool) (*circuit.Ticker, error) {
 	attachments := attach.NewTicker(attached, s.fallBlock, uses)
 	falling := fall.NewTicker(falls, s.startFalling, s.destroySnow, attachments)
 	falling.SetBreak(s.fallBlock)
-	circuits, err := circuit.NewTicker(s.reg, attached, s.fallBlock, falling)
+	// Neighbour changes skip the links that would only hand them on (Helix's own plumbing).
+	circuits, err := circuit.NewTicker(s.reg, attached, s.fallBlock, world.NewNeighbourDispatch(falling, s.reg.Blocks.Count()))
 	if err != nil {
 		return nil, err
 	}

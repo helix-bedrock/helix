@@ -160,25 +160,68 @@ func (t *Table) Supports(block uint32, face cube.Face) bool {
 	return false
 }
 
-// HoldsDoor reports whether the top face of block holds a door's lower half. BDS
-// asks there for a full-face hold, not the centre hold a torch needs: fences,
-// walls, panes, bars, border blocks, decorated pots, chains, rods, heads and
-// grindstones hold only a centre, while a composter's rim, which holds no torch,
-// does hold a door. Every other block answers as it does for a torch.
-func (t *Table) HoldsDoor(block uint32) bool {
+// Kind is what a block asks of the face it rests on, as BDS's support types: a torch, a
+// lantern or a flower pot needs the centre of the face, a door, rail survival or snow its
+// edges, and a bed, a pressure plate or a diode any hold at all. Full is both centre and
+// edge, which rails, redstone wire, buttons, levers and tripwire hooks are placed with.
+type Kind uint8
+
+// The kinds of hold.
+const (
+	Center Kind = iota
+	Edge
+	Any
+	Full
+)
+
+// edgeless are the blocks of the bottom-only rule that hold their underside only for the centre
+// and any kinds: chests and brewing stands, and turtle eggs.
+var edgeless = map[string]bool{
+	blockname.Chest:        true,
+	blockname.TrappedChest: true,
+	blockname.EnderChest:   true,
+	blockname.BrewingStand: true,
+	blockname.TurtleEgg:    true,
+}
+
+// Holds reports whether face of block holds what asks it for kind. The centre kind is
+// Supports. Thin blocks (fences, walls, panes, bars, border blocks, decorated pots, chains,
+// rods, heads, grindstones), chests and turtle eggs hold the centre and any kinds only, while
+// a composter's rim, which holds no centre, holds the other kinds. Every other block answers
+// as for the centre kind.
+func (t *Table) Holds(block uint32, face cube.Face, kind Kind) bool {
+	switch kind {
+	case Center:
+		return t.Supports(block, face)
+	case Full:
+		return t.Supports(block, face) && t.Holds(block, face, Edge)
+	}
 	name := t.blocks.Name(block)
-	switch t.rules[name] {
+	switch t.ruleOf(block) {
 	case "ends":
-		// Of the blocks with this rule, only these two use the plain block's
-		// rule, which holds anything on its top.
-		return name == blockname.SnifferEgg || name == blockname.StructureBlock
+		// Of the blocks with this rule, only these two use the plain block's rule.
+		if kind == Edge && name != blockname.SnifferEgg && name != blockname.StructureBlock {
+			return false
+		}
 	case "chain", "rod", "skull", "grindstone":
-		return false
+		if kind == Edge {
+			return false
+		}
 	case "not_top":
 		return true
+	case "bottom":
+		if kind == Edge && (edgeless[name] || strings.HasSuffix(name, "copper_chest")) {
+			return false
+		}
 	}
-	return t.Supports(block, cube.FaceUp)
+	return t.Supports(block, face)
 }
+
+// HoldsFull is Holds with the full kind, the hold snow lies on.
+func (t *Table) HoldsFull(block uint32, face cube.Face) bool { return t.Holds(block, face, Full) }
+
+// HoldsDoor reports whether the top face of block holds a door's lower half: the edge kind.
+func (t *Table) HoldsDoor(block uint32) bool { return t.Holds(block, cube.FaceUp, Edge) }
 
 // stairsHold is a stair's full faces: its flat side, top or bottom, and its back.
 func stairsHold(states map[string]any, face cube.Face) bool {
@@ -271,11 +314,12 @@ func (t *Table) MayPlace(r *world.Region, pos cube.Pos, block uint32, clicked cu
 		return t.DiodeSurvives(r, pos)
 	}
 	if name == blockname.Rail || name == blockname.GoldenRail || name == blockname.DetectorRail || name == blockname.ActivatorRail {
-		return t.onFloor(r, pos)
+		b, ok := r.Block(pos.Side(cube.FaceDown), 0)
+		return ok && t.Holds(b, cube.FaceUp, Full)
 	}
 	if strings.HasSuffix(name, "_button") {
 		b, ok := r.Block(pos.Side(clicked.Opposite()), 0)
-		return ok && t.Supports(b, clicked)
+		return ok && t.Holds(b, clicked, Full)
 	}
 	if name == blockname.StandingBanner || name == blockname.WallBanner || isSign(name) {
 		return t.bannerHeld(r, pos, block)
@@ -285,6 +329,9 @@ func (t *Table) MayPlace(r *world.Region, pos cube.Pos, block uint32, clicked cu
 	}
 	if isCake(name) {
 		return t.solidMaterial(r, pos.Side(cube.FaceDown))
+	}
+	if isCarpet(name) {
+		return t.notAir(r, pos.Side(cube.FaceDown))
 	}
 	if name == blockname.FlowerPot {
 		return t.onFloor(r, pos)
@@ -308,7 +355,7 @@ func (t *Table) MayPlace(r *world.Region, pos cube.Pos, block uint32, clicked cu
 	}
 	if name == blockname.TripwireHook {
 		b, ok := r.Block(pos.Side(clicked.Opposite()), 0)
-		return ok && !direction.Vertical(clicked) && t.Supports(b, clicked)
+		return ok && !direction.Vertical(clicked) && t.Holds(b, clicked, Full)
 	}
 	switch t.kinds[name] {
 	case kindTorch:
@@ -330,7 +377,7 @@ func (t *Table) MayPlace(r *world.Region, pos cube.Pos, block uint32, clicked cu
 }
 
 // WireSurvives is BDS's canSurvive for redstone wire: no water in the block, and
-// below it a top face that holds things, glowstone or a lamp.
+// below it a top face with a full hold, glowstone or a lamp.
 func (t *Table) WireSurvives(r *world.Region, pos cube.Pos) bool {
 	if b, ok := r.Block(pos, 1); ok {
 		if n := t.blocks.Name(b); n == blockname.Water || n == blockname.FlowingWater {
@@ -341,28 +388,28 @@ func (t *Table) WireSurvives(r *world.Region, pos cube.Pos) bool {
 	if !ok {
 		return false
 	}
-	if t.Supports(b, cube.FaceUp) {
+	if t.Holds(b, cube.FaceUp, Full) {
 		return true
 	}
 	n := t.blocks.Name(b)
 	return n == blockname.Glowstone || n == blockname.RedstoneLamp || n == blockname.LitRedstoneLamp
 }
 
-// ButtonHeld is BDS's canSurvive for buttons: the block behind holds things on the face the
-// button is on. What is not loaded counts as holding.
+// ButtonHeld is BDS's canSurvive for buttons: the block behind gives a full hold on the face
+// the button is on. What is not loaded counts as holding.
 func (t *Table) ButtonHeld(r *world.Region, pos cube.Pos, block uint32) bool {
 	face := cube.Face(stateInt(t.blocks.States(block), "facing_direction")) //nolint:gosec // state values are small
 	b, ok := r.Block(pos.Side(face.Opposite()), 0)
-	return !ok || t.Supports(b, face)
+	return !ok || t.Holds(b, face, Full)
 }
 
-// LeverHeld is BDS's canSurvive for levers (LeverBlock): the block behind holds
-// things on the face the lever sits on, as a button's holder does. What is not loaded counts
+// LeverHeld is BDS's canSurvive for levers: the block behind gives a full hold on
+// the face the lever sits on, as a button's holder does. What is not loaded counts
 // as holding.
 func (t *Table) LeverHeld(r *world.Region, pos cube.Pos, block uint32) bool {
 	face := LeverFace(stateString(t.blocks.States(block), "lever_direction"))
 	b, ok := r.Block(pos.Side(face.Opposite()), 0)
-	return !ok || t.Supports(b, face)
+	return !ok || t.Holds(b, face, Full)
 }
 
 // LeverHolder is where the block holding the lever at pos is.
@@ -385,11 +432,11 @@ func LeverFace(state string) cube.Face {
 	return cube.FaceUp
 }
 
-// DiodeSurvives is BDS's canSurvive for repeaters and comparators: below them a
-// top face that holds things.
+// DiodeSurvives is BDS's canSurvive for repeaters, comparators and pressure plates: below
+// them a top face with any hold.
 func (t *Table) DiodeSurvives(r *world.Region, pos cube.Pos) bool {
 	b, ok := r.Block(pos.Side(cube.FaceDown), 0)
-	return ok && t.Supports(b, cube.FaceUp)
+	return ok && t.Holds(b, cube.FaceUp, Any)
 }
 
 // Solid is the check for a solid block, as a ladder makes of what it leans on and
@@ -500,7 +547,7 @@ func (t *Table) solidMaterial(r *world.Region, pos cube.Pos) bool {
 // survives any neighbour change.
 func (t *Table) hasRule(name string) bool {
 	return name == blockname.StandingBanner || name == blockname.WallBanner || isSign(name) || isCake(name) ||
-		name == blockname.FlowerPot || isFrame(name) || isCluster(name) || isHangingSign(name) || t.kinds[name] != ""
+		isCarpet(name) || name == blockname.FlowerPot || isFrame(name) || isCluster(name) || isHangingSign(name) || t.kinds[name] != ""
 }
 
 // survives reports whether the block at pos still has its holder after the block
@@ -517,6 +564,10 @@ func (t *Table) survives(r *world.Region, pos, from cube.Pos, block uint32) bool
 	if isCake(t.blocks.Name(block)) {
 		below := pos.Side(cube.FaceDown)
 		return from != below || !loaded(r, below) || t.solidMaterial(r, below)
+	}
+	if isCarpet(t.blocks.Name(block)) {
+		below := pos.Side(cube.FaceDown)
+		return from != below || !loaded(r, below) || t.notAir(r, below)
 	}
 	if t.blocks.Name(block) == blockname.FlowerPot {
 		below := pos.Side(cube.FaceDown)
@@ -616,20 +667,32 @@ func blockFace(state string) (cube.Face, bool) {
 }
 
 // clusterMayPlace is a cluster's mayPlace: the block behind the clicked face must hold it on that
-// face, and the block below pos must not be a dirt path. BDS asks for full support here (centre
-// and edge); Helix's support table has only the centre kind, which is also what a placed
-// cluster needs to stay.
+// face with a full hold (centre and edge), and the block below pos must not be a dirt path. A
+// placed cluster stays on a centre hold.
 func (t *Table) clusterMayPlace(r *world.Region, pos cube.Pos, clicked cube.Face) bool {
 	b, ok := r.Block(pos.Side(clicked.Opposite()), 0)
-	if !ok || !t.Supports(b, clicked) {
+	if !ok || !t.Holds(b, clicked, Full) {
 		return false
 	}
 	below, ok := r.Block(pos.Side(cube.FaceDown), 0)
 	return ok && t.blocks.Name(below) != blockname.GrassPath
 }
 
-// isCake reports whether name is a cake or a candle cake. BDS 1.26.60's CakeBlock and
-// CandleCakeBlock canSurvive need a solid material below; both
+// isCarpet reports whether name is a wool carpet. BDS's carpet stands on any block but air
+// (water, a dirt path, leaves, a pane), for placing and staying alike. Moss and pale moss
+// carpets have rules of their own.
+func isCarpet(name string) bool {
+	return strings.HasSuffix(name, "_carpet") && name != blockname.MossCarpet && name != blockname.PaleMossCarpet
+}
+
+// notAir reports whether the block at pos is loaded and not air.
+func (t *Table) notAir(r *world.Region, pos cube.Pos) bool {
+	b, ok := r.Block(pos, 0)
+	return ok && b != t.blocks.Air()
+}
+
+// isCake reports whether name is a cake or a candle cake. A cake's and a candle
+// cake's canSurvive need a solid material below; both
 // mayPlace and neighborChanged ask it. BDS breaks the block on a tick it schedules then
 // (one tick); Helix breaks it at once.
 func isCake(name string) bool {
@@ -667,4 +730,13 @@ func (t *Table) hangingSignHeld(r *world.Region, pos cube.Pos, block uint32) boo
 		return true
 	}
 	return t.canHang(r, pos)
+}
+
+// Next is the ticker this one hands every call it does not take to.
+func (t *Ticker) Next() world.BlockTicker { return t.BlockTicker }
+
+// PassesNeighbour reports whether block on layer has no survival rule, so NeighbourChanged
+// only hands it on.
+func (t *Ticker) PassesNeighbour(block uint32, layer uint8) bool {
+	return layer != 0 || int(block) < len(t.table.ruled) && !t.table.ruled[block]
 }

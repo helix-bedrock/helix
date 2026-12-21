@@ -101,3 +101,9 @@ func (t *TurtleTicker) QueuedTick(r *world.Region, pos cube.Pos, block uint32) {
 		r.ScheduleRandomTick(pos, now, turtleNextDelay+rand.Int32N(turtleNextDelay), 0) //nolint:gosec // game randomness
 	}
 }
+
+// Next is the ticker this one hands every call it does not take to.
+func (t *TurtleTicker) Next() world.BlockTicker { return t.BlockTicker }
+
+// PassesNeighbour reports true: this ticker has no NeighbourChanged of its own.
+func (*TurtleTicker) PassesNeighbour(uint32, uint8) bool { return true }

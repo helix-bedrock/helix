@@ -482,3 +482,12 @@ func with(blocks *registry.Blocks, block uint32, key string, v any) uint32 {
 	}
 	return id
 }
+
+// Next is the ticker this one hands every call it does not take to.
+func (t *Ticker) Next() world.BlockTicker { return t.BlockTicker }
+
+// PassesNeighbour reports whether block on layer is neither a bed nor a door, so
+// NeighbourChanged only hands it on.
+func (t *Ticker) PassesNeighbour(block uint32, layer uint8) bool {
+	return layer != 0 || !IsBed(t.blocks, block) && !IsDoor(t.blocks, block)
+}

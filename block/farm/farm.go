@@ -555,3 +555,12 @@ func (t *Ticker) onSoil(r *world.Region, pos cube.Pos) bool {
 	b, ok := r.Block(pos.Side(cube.FaceDown), 0)
 	return ok && t.state(b).kind == kindFarmland
 }
+
+// Next is the ticker this one hands every call it does not take to.
+func (t *Ticker) Next() world.BlockTicker { return t.BlockTicker }
+
+// PassesNeighbour reports whether block on layer has no farming kind and is not a sea
+// pickle, so NeighbourChanged only hands it on.
+func (t *Ticker) PassesNeighbour(block uint32, layer uint8) bool {
+	return layer != 0 || t.state(block).kind == kindNone && !t.isPickle(block)
+}

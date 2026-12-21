@@ -109,3 +109,9 @@ func (t *SnifferTicker) QueuedTick(r *world.Region, pos cube.Pos, block uint32) 
 		t.schedule(r, pos, now)
 	}
 }
+
+// Next is the ticker this one hands every call it does not take to.
+func (t *SnifferTicker) Next() world.BlockTicker { return t.BlockTicker }
+
+// PassesNeighbour reports true: this ticker has no NeighbourChanged of its own.
+func (*SnifferTicker) PassesNeighbour(uint32, uint8) bool { return true }

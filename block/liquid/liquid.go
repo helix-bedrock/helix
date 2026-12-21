@@ -332,3 +332,12 @@ func (l *Liquids) local(r *world.Region) *local {
 	}).(*local)
 	return v
 }
+
+// Next reports nil: liquids end vanilla's chain of block tickers.
+func (*Liquids) Next() world.BlockTicker { return nil }
+
+// PassesNeighbour reports whether block is not a liquid, for which NeighbourChanged does
+// nothing.
+func (l *Liquids) PassesNeighbour(block uint32, _ uint8) bool {
+	return int(block) >= len(l.info) || l.info[block].kind < 0
+}

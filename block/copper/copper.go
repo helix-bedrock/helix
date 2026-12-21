@@ -201,3 +201,9 @@ func abs(v int) int {
 	}
 	return v
 }
+
+// Next is the ticker this one hands every call it does not take to.
+func (k *Ticker) Next() world.BlockTicker { return k.BlockTicker }
+
+// PassesNeighbour reports true: this ticker has no NeighbourChanged of its own.
+func (*Ticker) PassesNeighbour(uint32, uint8) bool { return true }

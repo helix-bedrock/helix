@@ -74,3 +74,12 @@ func (t *Ticker) NeighbourChanged(r *world.Region, pos, from cube.Pos, block uin
 	}
 	t.next.NeighbourChanged(r, pos, from, block, layer)
 }
+
+// Next is the ticker this one hands every call it does not take to.
+func (t *Ticker) Next() world.BlockTicker { return t.next }
+
+// PassesNeighbour reports whether block on layer is not a portal block, so
+// NeighbourChanged only hands it on.
+func (t *Ticker) PassesNeighbour(block uint32, layer uint8) bool {
+	return layer != 0 || !t.p.IsPortal(block)
+}

@@ -137,3 +137,12 @@ func (k *Ticker) tickSnow(r *world.Region, pos cube.Pos, block uint32) {
 		k.destroy(r, pos, block)
 	}
 }
+
+// Next is the ticker this one hands every call it does not take to.
+func (k *Ticker) Next() world.BlockTicker { return k.BlockTicker }
+
+// PassesNeighbour reports whether block on layer is not a falling block, snow layer or
+// scaffolding, so NeighbourChanged only hands it on.
+func (k *Ticker) PassesNeighbour(block uint32, layer uint8) bool {
+	return layer != 0 || k.t.Kind(block) == None
+}

@@ -126,3 +126,9 @@ func (t *Ticker) melts(r *world.Region, pos cube.Pos, block uint32) bool {
 	}
 	return int32(r.Brightness(pos, uint8(min(max(darken, 0), world.MaxLight)))) > meltLight-t.age[block] //nolint:gosec // 0 to 15
 }
+
+// Next is the ticker this one hands every call it does not take to.
+func (t *Ticker) Next() world.BlockTicker { return t.BlockTicker }
+
+// PassesNeighbour reports true: this ticker has no NeighbourChanged of its own.
+func (*Ticker) PassesNeighbour(uint32, uint8) bool { return true }

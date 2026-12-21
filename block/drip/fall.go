@@ -191,3 +191,18 @@ func (t *Ticker) kindOfID(b uint32) kind {
 	}
 	return t.kinds[b]
 }
+
+// Next is the ticker this one hands every call it does not take to.
+func (t *Ticker) Next() world.BlockTicker { return t.BlockTicker }
+
+// PassesNeighbour reports whether block on layer is neither a speleothem that can fall nor
+// a magma block, so NeighbourChanged only hands it on.
+func (t *Ticker) PassesNeighbour(block uint32, layer uint8) bool {
+	if layer != 0 {
+		return true
+	}
+	if t.falls != nil && isSpeleothem(t.kindOfID(block)) {
+		return false
+	}
+	return int(block) >= len(t.heat) || t.heat[block] != heatMagma
+}
