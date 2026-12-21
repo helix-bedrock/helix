@@ -80,15 +80,16 @@ func (p *Player) announce() {
 // them are not sent yet). False if the connection failed.
 func (p *Player) sendJoin(spawn mgl32.Vec3, worldSpawn protocol.BlockPos, rot world.Rotation) bool {
 	s := p.s
-	p.send(s.reg.JigsawStructures, s.reg.VoxelShapes, p.startGame(spawn, worldSpawn, rot))
-	p.send(s.reg.Items.RegistryPacket())
+	p.sendShared(s.reg.JigsawStructures, s.reg.VoxelShapes)
+	p.send(p.startGame(spawn, worldSpawn, rot))
+	p.sendShared(s.reg.Items.RegistryPacket())
 	p.send(s.propertySync...)
 	p.sendWorldState()
 	p.sendSessionData()
 	p.joinScoreboard()
 	p.sendOwnItems()
 	p.sendEffects()
-	p.send(p.recipesPacket())
+	p.sendShared(p.recipesPacket())
 	p.send(p.commandsPacket())
 	p.sendJoinActorData()
 	return p.sendNow()
@@ -146,10 +147,10 @@ func (p *Player) sendSessionData() {
 	adventure := &packet.UpdateAdventureSettings{AutoJump: true, ShowNameTags: true}
 	abilities := &packet.UpdateAbilities{AbilityData: p.abilities.Data(p.uniqueID)}
 	p.broadcast(adventure, abilities)
-	p.send(adventure, abilities, &packet.GameRulesChanged{GameRules: s.level.GameRules}, s.global.listPacket(), abilities,
-		s.reg.Biomes.DefinitionPacket(), s.reg.EntityTypes.IdentifiersPacket(),
-		&packet.UpdateAttributes{EntityRuntimeID: p.runtimeID, Attributes: p.attributes.list()},
-		s.reg.Creative.Packet(), s.reg.Trims.Packet())
+	p.send(adventure, abilities, &packet.GameRulesChanged{GameRules: s.level.GameRules}, s.global.listPacket(), abilities)
+	p.sendShared(s.reg.Biomes.DefinitionPacket(), s.reg.EntityTypes.IdentifiersPacket())
+	p.send(&packet.UpdateAttributes{EntityRuntimeID: p.runtimeID, Attributes: p.attributes.list()})
+	p.sendShared(s.reg.Creative.Packet(), s.reg.Trims.Packet())
 }
 
 // sendJoinActorData sends the player its own synched data, as BDS does on its first

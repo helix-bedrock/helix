@@ -282,6 +282,8 @@ type Host struct {
 	// propertySync is a SyncActorProperty for each mob type with client-synced properties,
 	// sent on join (mobprops.go).
 	propertySync []packet.Packet
+	// sharedRaw caches the encoding of the packets every joiner gets alike.
+	sharedRaw sharedRaw
 	// villages runs the villages of every dimension (village.go).
 	villages *villages
 	// tradeTables are the trade tables by path; tradeIDs numbers trade offers for the
