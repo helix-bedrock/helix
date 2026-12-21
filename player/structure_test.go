@@ -9,6 +9,7 @@ import (
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // TestStructureTurnCells checks cells and entities against the turns measured on BDS: mirror
@@ -211,4 +212,19 @@ func TestStructureSaveLoad(t *testing.T) {
 			t.Error("chest block entity not placed")
 		}
 	})
+}
+
+// TestStructureTurnPair checks that a double chest's halves still point at each other when
+// it is placed elsewhere and turned.
+func TestStructureTurnPair(t *testing.T) {
+	pl := &structurePlacement{
+		t:    &mcdb.StructureTemplate{Size: [3]int32{2, 1, 3}, Origin: [3]int32{100, 60, -20}},
+		at:   cube.Pos{8, 12, 8},
+		turn: structureTurn{rotation: 1},
+	}
+	saved := map[string]any{nbtkey.PairX: int32(101), nbtkey.PairZ: int32(-20)}
+	pl.turnPair(saved)
+	if x, z := saved[nbtkey.PairX], saved[nbtkey.PairZ]; x != int32(10) || z != int32(9) {
+		t.Errorf("partner at %v, %v, want 10, 9", x, z)
+	}
 }

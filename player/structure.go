@@ -475,6 +475,7 @@ func (pl *structurePlacement) placeCell(r *world.Region, i int32, pos cube.Pos) 
 	if saved, ok := data[nbtkey.BlockEntityData].(map[string]any); ok {
 		saved = maps.Clone(saved)
 		saved[nbtkey.X], saved[nbtkey.Y], saved[nbtkey.Z] = int32(pos[0]), int32(pos[1]), int32(pos[2]) //nolint:gosec // block coordinates fit int32
+		pl.turnPair(saved)
 		if be, ok := s.blockEntityMaker(r).Load(pos, saved); ok {
 			r.SetBlockEntity(pos, be)
 			if sb, ok := be.(*StructureBlock); ok {
@@ -492,6 +493,18 @@ func (pl *structurePlacement) placeCell(r *world.Region, i int32, pos cube.Pos) 
 		}
 	}
 	return true
+}
+
+// turnPair moves the partner position of a saved chest half to where the partner is placed,
+// so a double chest stays one.
+func (pl *structurePlacement) turnPair(saved map[string]any) {
+	x, okX := saved[nbtkey.PairX].(int32)
+	z, okZ := saved[nbtkey.PairZ].(int32)
+	if !okX || !okZ {
+		return
+	}
+	x, _, z = pl.turn.cell(pl.t.Size, x-pl.t.Origin[0], 0, z-pl.t.Origin[2])
+	saved[nbtkey.PairX], saved[nbtkey.PairZ] = int32(pl.at[0])+x, int32(pl.at[2])+z //nolint:gosec // block coordinates fit int32
 }
 
 // blockEntityMaker is the dimension's whole list of block entities, as a chunk load uses:
