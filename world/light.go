@@ -246,6 +246,9 @@ func (d *Dimension) lightColumn(c *chunk.Chunk) *chunkLight {
 	s.cells = resize(s.cells, n)
 	s.sky, s.block = resize(s.sky, n), resize(s.block, n)
 	air := t.cell(t.of(d.conf.Blocks.Air()), 0)
+	// rows is how many rows from the bottom hold a sub chunk with blocks: every row above
+	// it is air, which neither stops sky light nor emits any.
+	rows := 0
 	for i, sub := range c.Sub() {
 		base := i << 12
 		if base >= n {
@@ -259,6 +262,7 @@ func (d *Dimension) lightColumn(c *chunk.Chunk) *chunkLight {
 			}
 			continue
 		}
+		rows = min(base+4096, n) >> 8
 		t.layerFacts(&s.first, layers[0], s)
 		if len(layers) > 1 {
 			t.layerFacts(&s.second, layers[1], s)
@@ -277,7 +281,7 @@ func (d *Dimension) lightColumn(c *chunk.Chunk) *chunkLight {
 		heights[col] = -1
 	}
 	left := 256
-	for y := height - 1; y >= 0 && left > 0; y-- {
+	for y := rows - 1; y >= 0 && left > 0; y-- {
 		for col, v := range s.cells[y<<8 : y<<8+256] {
 			if v&lightStopsSky != 0 && heights[col] < 0 {
 				heights[col] = int32(y + 1) //nolint:gosec // fits
@@ -291,8 +295,19 @@ func (d *Dimension) lightColumn(c *chunk.Chunk) *chunkLight {
 	for i := range s.buckets {
 		s.buckets[i] = s.buckets[i][:0]
 	}
-	// Block light from emitters; sky light full from each column's height up.
-	for y := range height {
+	// Block light from emitters; sky light full from each column's height up. Above rows
+	// (below every column's height) only air: full sky light, and air's own block light.
+	if e := emission(air); e <= 1 {
+		var sky uint8
+		if t.sky {
+			sky = MaxLight
+		}
+		fill(s.sky[rows<<8:], sky)
+		fill(s.block[rows<<8:], e)
+	} else {
+		rows = height
+	}
+	for y := range rows {
 		row := y << 8
 		for col, v := range s.cells[row : row+256] {
 			i := row | col
@@ -434,6 +449,13 @@ func pack(sub *lightSub, sky bool, vals []uint8) {
 		sub.sky = a
 	} else {
 		sub.block = a
+	}
+}
+
+// fill sets every value of vals to v.
+func fill(vals []uint8, v uint8) {
+	for i := range vals {
+		vals[i] = v
 	}
 }
 

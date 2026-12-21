@@ -100,3 +100,26 @@ func BenchmarkPack(b *testing.B) {
 		pack(&s, true, vals)
 	}
 }
+
+// BenchmarkLightColumnTerrain lights a chunk shaped like generated terrain: stone up to
+// y 40-85, air above, two glowstone blocks.
+func BenchmarkLightColumnTerrain(b *testing.B) {
+	d, _ := lightTestChunk(b)
+	r, _ := mcdb.Overworld.Range()
+	c := chunk.New(d.conf.Blocks, r)
+	stone, _ := d.conf.Blocks.StateID("minecraft:stone", nil)
+	glow, _ := d.conf.Blocks.StateID("minecraft:glowstone", nil)
+	for x := range uint8(16) {
+		for z := range uint8(16) {
+			for y := int16(-64); y < 40+int16(x)*3; y++ {
+				c.SetBlock(x, y, z, 0, stone)
+			}
+		}
+	}
+	c.SetBlock(3, 90, 4, 0, glow)
+	c.SetBlock(8, 10, 8, 0, glow)
+	b.ReportAllocs()
+	for b.Loop() {
+		_ = d.lightColumn(c)
+	}
+}
