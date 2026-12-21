@@ -32,7 +32,7 @@ func newShearScene(t *testing.T) *shearScene {
 	if p.s.entityLoot, err = loot.NewEntityTables(); err != nil {
 		t.Fatal(err)
 	}
-	p.s.level.DoTileDrops = true
+	p.s.ruleSet.Load().DoTileDrops = true
 	s := &shearScene{p: p, d: d, at: cube.Pos{5, y + 1, 8}, front: cube.Pos{6, y + 1, 8}}
 	onRegion(d, func(r *world.Region) {
 		for x := 1; x < 13; x++ {
