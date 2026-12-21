@@ -24,7 +24,8 @@ const (
 	// The rings' radii and the height each is raised above the ground.
 	dragonOuterRadius, dragonMiddleRadius, dragonInnerRadius = 60, 40, 20
 	dragonOuterRise, dragonMiddleRise, dragonInnerRise       = 5, 15, 5
-	// dragonNodeTop is the highest a node goes; dragonNodeFloor the lowest.
+	// dragonNodeTop is the highest a node goes; dragonNodeFloor is how far above sea level
+	// the lowest node goes.
 	dragonNodeTop   = 128
 	dragonNodeFloor = 10
 )
@@ -387,7 +388,7 @@ func (m *Mob) dragonNodes() {
 		}
 		x := int32(float32(math.Cos(a)) * float32(r))
 		z := int32(float32(math.Sin(a)) * float32(r))
-		y := min(int32(dragonNodeTop), max(w.AboveTopSolid(x, z)+rise, dragonNodeFloor))
+		y := min(int32(dragonNodeTop), max(w.AboveTopSolid(x, z)+rise, w.SeaLevel()+dragonNodeFloor))
 		d.nodes[i] = behavior.Pos{X: x, Y: y, Z: z}
 	}
 	d.built, d.loaded = true, loaded
