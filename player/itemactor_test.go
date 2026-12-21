@@ -189,3 +189,49 @@ func TestItemsMergeInRegion(t *testing.T) {
 		time.Sleep(50 * time.Millisecond)
 	}
 }
+
+// TestItemMergeScanAllocs checks an item in a pile of 40 that cannot merge scans its
+// neighbours with no allocation once warm.
+func TestItemMergeScanAllocs(t *testing.T) {
+	p := testPlayer(t)
+	reg := p.s.reg
+	db, err := mcdb.Config{Blocks: reg.Blocks}.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = db.Close() }()
+	r, _ := mcdb.Overworld.Range()
+	flat, err := world.ParseFlat("", reg.Blocks, reg.Biomes, r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	conf := world.DefaultConfig()
+	conf.Store, conf.Blocks, conf.Biomes, conf.Generator = db, reg.Blocks, reg.Biomes, flat
+	d, err := world.New(conf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = d.Close() }()
+	p.s.game = &gameplay{}
+	at := mgl32.Vec3{8.5, -59.875, 8.5}
+	names := []string{"minecraft:coal", "minecraft:stone", "minecraft:dirt", "minecraft:diamond"}
+	items := make([]*ItemActor, 0, 40)
+	for n := range 40 {
+		// Full stacks never merge.
+		items = append(items, p.s.spawnItem(d, ItemStack{Name: names[n%len(names)], Count: 64}, at, mgl32.Vec3{}, chestPickupDelay, 0))
+	}
+	var allocs float64 = -1
+	deadline := time.Now().Add(time.Minute)
+	for allocs < 0 && time.Now().Before(deadline) {
+		d.RunAt(world.ChunkPos(8, 8), func(r *world.Region) {
+			if items[0].entity.Region() != r {
+				return
+			}
+			allocs = testing.AllocsPerRun(100, func() { items[0].mergeNearby(r, at) })
+		})
+		time.Sleep(20 * time.Millisecond)
+	}
+	if allocs != 0 {
+		t.Fatalf("merge scan: %v allocs per run, want 0", allocs)
+	}
+}

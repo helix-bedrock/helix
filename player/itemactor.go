@@ -429,8 +429,12 @@ func (i *ItemActor) mergeNearby(r *world.Region, pos mgl32.Vec3) {
 	// Both boxes count: BDS grows this item's box by the reach and takes every item
 	// whose box it touches.
 	reach := float32(2*itemHalfSize + itemMergeReach)
-	var buf [16]*world.Entity
-	for _, o := range r.AppendEntitiesIn(buf[:0], pos[0]-reach, pos[2]-reach, pos[0]+reach, pos[2]+reach) {
+	// A pooled buffer: a pile of items holds far more than a stack buffer, and items
+	// think in parallel. A merge removes entities, so the scan works on a copy.
+	sc := i.s.scratch()
+	defer sc.done()
+	sc.list = r.AppendEntitiesIn(sc.list, pos[0]-reach, pos[2]-reach, pos[0]+reach, pos[2]+reach)
+	for _, o := range sc.list {
 		other, ok := o.Owner().(*ItemActor)
 		if !ok || other == i || other.taken {
 			continue
