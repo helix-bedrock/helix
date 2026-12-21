@@ -188,7 +188,8 @@ func (m *Mob) bossBarGone(b *mobBossBar) {
 	b.viewers = nil
 }
 
-// tickDragonBar keeps the ender dragon's boss bar: its health, 0 once it is dying.
+// tickDragonBar keeps the ender dragon's boss bar: its health, which
+// stays at 1 while a killed dragon flies to the podium.
 func (m *Mob) tickDragonBar(r *world.Region) {
 	if m.m.Type() != entityname.EnderDragon || m.entity == nil || r == nil || m.gone {
 		return
@@ -198,11 +199,7 @@ func (m *Mob) tickDragonBar(r *world.Region) {
 	}
 	b := m.dragonBar
 	b.age++
-	health := m.m.HealthValue()
-	if m.m.DragonDying() {
-		health = 0
-	}
-	m.bossBarTick(r, b, b.age, dragonBarRange, packet.BossEventColourPurple, health)
+	m.bossBarTick(r, b, b.age, dragonBarRange, packet.BossEventColourPurple, m.m.HealthValue())
 }
 
 // dragonGone takes the dragon's bar from everyone as it leaves.
@@ -222,14 +219,18 @@ const (
 	dragonLastXPShare = 0.2
 )
 
-// dragonDeathTick shows the dying ender dragon rising (its death moves it up every tick, and
-// a dead mob's moves are otherwise not applied) and drops its experience in bursts on the
-// way, as BDS does. Runs: the mob's region.
+// dragonDeathTick drops the dying ender dragon's experience in bursts where it died, as BDS
+// does. Runs: the mob's region.
 func (m *Mob) dragonDeathTick(e *world.Entity) {
+	// A dead mob's moves are otherwise not applied: its last flight step still counts.
 	b := m.m.Body()
 	pitch, yaw, head, _ := m.m.Rotation()
 	e.Apply(world.Movement{Pos: mglVec(b.Pos), Rot: world.Rotation{Pitch: pitch, Yaw: yaw, HeadYaw: head}, Tick: e.Tick()})
 	t := m.m.DeathTime()
+	if t == 1 {
+		// No move follows, so players far off, who get only some of them, get this one.
+		m.moves.sendNow(e)
+	}
 	if t <= dragonXPFrom || t%dragonXPEvery != 0 || m.s.dragonXP == nil || !m.s.mobLoot() || m.sculkTaken {
 		return
 	}

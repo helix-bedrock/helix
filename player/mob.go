@@ -596,6 +596,7 @@ func (m *Mob) hurtWith(amount float32, by behavior.ID, cause DamageCause, ignore
 	m.spikes(r, by, cause)
 	tick := uint64(max(r.CurrentTick(), 0)) //nolint:gosec // clamped
 	var dealt float32
+	wasDying := m.m.DragonDying()
 	m.absorbed = 0
 	if ignoreCooldown {
 		dealt = m.m.HurtIgnoringCooldown(amount, by, int(cause), tick)
@@ -611,7 +612,15 @@ func (m *Mob) hurtWith(amount float32, by behavior.ID, cause DamageCause, ignore
 	if m.absorption <= 0 {
 		m.removeEffect(EffectAbsorption)
 	}
-	m.entity.Send(actorEvent(m.entity.RuntimeID(), packet.ActorEventHurt))
+	switch {
+	case m.m.DragonDying() && !wasDying:
+		// The hit that sends the dragon to die at the podium shows as its death already.
+		m.entity.Send(actorEvent(m.entity.RuntimeID(), packet.ActorEventDeath))
+	case m.m.Type() == entityname.EnderDragon && cause == DamageSelfDestruct:
+		// /kill is no hurt to the dragon: only the death event below is sent.
+	default:
+		m.entity.Send(actorEvent(m.entity.RuntimeID(), packet.ActorEventHurt))
+	}
 	if m.isGolem() {
 		m.golemCracked(dealt)
 	}

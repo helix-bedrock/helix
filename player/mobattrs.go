@@ -38,6 +38,11 @@ func (m *Mob) syncAttrs() {
 	}
 	a := m.currentAttrs()
 	was := m.sentAttrs
+	if m.m.DragonPodiumDeath() {
+		// As BDS, clients learn of this death from its actor event alone, which starts the
+		// animation they rise the dragon with; the health attribute is for /kill's.
+		a.health = was.health
+	}
 	if a == was {
 		return
 	}

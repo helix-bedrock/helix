@@ -59,8 +59,6 @@ const (
 	dragonDragY     = 0.91
 	// dragonLatency is how many past ticks of yaw and height it keeps for its parts.
 	dragonLatency = 64
-	// dragonDeathRise is how far it rises each tick of its death.
-	dragonDeathRise = 0.1
 	// dragonDeathTicks is how long its death lasts.
 	dragonDeathTicks = 200
 	// dragonDeathSoundAt is the death tick its death sound plays on.
@@ -228,6 +226,12 @@ func (m *Mob) dragonInit() {
 // flies to the podium and rises, and its boss bar shows none.
 func (m *Mob) DragonDying() bool { return m.drag != nil && m.drag.dying }
 
+// DragonPodiumDeath reports an ender dragon killed in a fight that reached the podium and
+// dies there, not one that /kill took to 0 health on the spot.
+func (m *Mob) DragonPodiumDeath() bool {
+	return m.DragonDying() && m.Dead() && m.lastCause != causeSelfDestruct
+}
+
 // DeathTime is how many ticks the mob has been dead: 0 while alive. The dragon's death runs
 // until dragonDeathTicks.
 func (m *Mob) DeathTime() int32 { return m.deathTime }
@@ -346,19 +350,15 @@ func (d dragonView) SpawnBreath(p behavior.Vec3, radius float32, duration int32,
 	d.do(op{kind: opDragonBreath, at: p, amount: radius, n: duration})
 }
 
-// Particle implements behavior.Dragon: a legacy particle level event.
-func (d dragonView) Particle(id int32, p behavior.Vec3) {
-	d.do(op{kind: opLevelEventData, n: levelEventParticle | id, at: p})
-}
+// Particle implements behavior.Dragon. BDS's server sends nothing for the particles of the
+// flight to the podium, so neither does Helix.
+func (dragonView) Particle(int32, behavior.Vec3) {}
 
 // The trigger components the dragon fires when it lands and takes off.
 const (
 	onStartLanding = "minecraft:on_start_landing"
 	onStartTakeoff = "minecraft:on_start_takeoff"
 )
-
-// levelEventParticle is the level event a legacy particle is sent with, its id or'ed in.
-const levelEventParticle = 0x4000
 
 // degToRad turns degrees into radians.
 const degToRad = math.Pi / 180

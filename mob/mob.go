@@ -785,14 +785,14 @@ func (m *Mob) move() (remove bool) {
 		m.deathTime++
 		ends := max(deathTicks, m.wither.deathTicks)
 		if m.isDragon() {
-			// The dragon rises as it dies, for longer than other mobs, and roars once
-			// on the tick BDS's death tick sees dragonDeathSoundAt.
+			// The dragon stays where it is as it dies, for longer than other mobs, and roars
+			// once on the tick BDS's death tick sees dragonDeathSoundAt. The rise players
+			// see after a fight is their client's own.
 			if m.deathTime-1 == dragonDeathSoundAt {
-				m.PlaySoundAt(soundDeath, m.body.Pos)
+				m.PlaySoundAt(soundDeath, m.AttachPos(attachBody))
 			}
 			m.body.Vel = behavior.Vec3{}
 			m.body.PrevPos = m.body.Pos
-			m.body.Pos.Y += dragonDeathRise
 			ends = dragonDeathTicks
 		}
 		if m.deathTime >= ends {

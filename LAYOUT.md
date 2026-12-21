@@ -455,10 +455,12 @@ Folders:
   ticks wherever it is, as BDS's global actor, and while it lives the fight keeps the chunks within
   96 blocks of the origin loaded (`dragonArea`), so it flies while the players stand on the
   platform. `player/mobboss.go` is the boss bar of the wither and the dragon (purple, 125 blocks, offered every second to each player in range whose client has not registered for it, whether or not the client has the dragon, and kept for a registered player while it is in range; a registered player whose client no longer has the boss (it left their view) counts as unregistered, so the bar is offered again and comes back once the boss is back in view; BossEvent packets a client sends (register, unregister, query) are handled as BDS does, so a client that dropped the bar is offered it again,
-  empty while it dies). Killed in a fight it keeps 1 health and its death goal flies it to within
+  empty while it dies, a sliver on its last flight). Killed in a fight it keeps 1 health and its death goal flies it to within
   10 blocks of the exit portal first; /kill takes it to 0 where it is, as BDS, so it dies there.
-  The dying dragon rises 0.1 a tick for 200 ticks and drops its experience in
-  ten bursts on the way up plus a last fifth (`player/mobboss.go` dragonDeathTick).
+  The dying dragon stays in place for 200 ticks and drops its experience there in ten bursts
+  plus a last fifth (`player/mobboss.go` dragonDeathTick). The server never moves it up, as BDS:
+  after a fight the clients rise it themselves (death event at the last hit, dragon death
+  animation event at the podium, no health 0 attribute); after /kill they do not (health 0).
   `endrespawn.go` respawns it as BDS: after a kill, a crystal placed in the End checks for one on
   each side of the exit portal's bedrock ring; with four, the portal closes (`IsRespawning`), the
   beams point up, every pillar is cleared, blown up and built again (worldgen `End.Spike`) with an
