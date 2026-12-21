@@ -78,19 +78,87 @@ func (p *Portals) OpenEndPortal(r *world.Region, pos cube.Pos) (cube.Pos, bool) 
 	return cube.Pos{}, false
 }
 
+// FrameRemoved is BDS's onRemove of an end portal frame: when old, the block that was at
+// pos, stood in a finished ring, every end portal block in the ring's 3 by 3 becomes air at
+// once, with no neighbour updates; anything else there stays. The ring counts as it was with
+// old in it, so a ring with an eye missing or a frame turned keeps its portal. Any other old
+// does nothing. Runs: the owner of r.
+func (p *Portals) FrameRemoved(r *world.Region, pos cube.Pos, old uint32) {
+	if frame, eye := p.IsFrame(old); !frame || !eye {
+		return
+	}
+	facing := p.frameFacing(old)
+	for _, f := range ringFrames {
+		if f.facing != facing {
+			continue
+		}
+		mid := pos.Sub(f.off)
+		if p.cornerFrame(r, mid, f) || !p.ringDoneBut(r, mid, pos) {
+			continue
+		}
+		for dx := -1; dx <= 1; dx++ {
+			for dz := -1; dz <= 1; dz++ {
+				at := mid.Add(cube.Pos{dx, 0, dz})
+				if b, ok := r.Block(at, 0); ok && p.IsEndPortal(b) {
+					r.SetBlock(at, 0, p.air)
+				}
+			}
+		}
+		return
+	}
+}
+
+// cornerFrame reports whether an end portal frame, in any state, stands on the corner of the
+// ring around mid that BDS measures the side of f from: the north side's east corner, and
+// so on clockwise. BDS then takes that side for a longer one and does not find the ring.
+func (p *Portals) cornerFrame(r *world.Region, mid cube.Pos, f ringFrame) bool {
+	var corner cube.Pos
+	switch f.facing {
+	case "south":
+		corner = cube.Pos{endRingReach, 0, -endRingReach}
+	case "west":
+		corner = cube.Pos{endRingReach, 0, endRingReach}
+	case "north":
+		corner = cube.Pos{-endRingReach, 0, endRingReach}
+	default:
+		corner = cube.Pos{-endRingReach, 0, -endRingReach}
+	}
+	b, _ := r.Block(mid.Add(corner), 0)
+	return p.typeOf(b) == p.frameTy
+}
+
+// frameFacing is the way an end portal frame faces.
+func (p *Portals) frameFacing(frame uint32) string {
+	facing, _ := p.reg.States(frame)[statename.CardinalDirection].(string)
+	return facing
+}
+
 // ringDone reports whether all twelve frames around mid have their eye and face mid.
 func (p *Portals) ringDone(r *world.Region, mid cube.Pos) bool {
 	for _, f := range ringFrames {
-		b, ok := r.Block(mid.Add(f.off), 0)
-		if !ok {
-			return false
-		}
-		if frame, eye := p.IsFrame(b); !frame || !eye {
-			return false
-		}
-		if facing, _ := p.reg.States(b)[statename.CardinalDirection].(string); facing != f.facing {
+		if !p.ringFrameDone(r, mid, f) {
 			return false
 		}
 	}
 	return true
+}
+
+// ringDoneBut is ringDone without looking at the frame place gone.
+func (p *Portals) ringDoneBut(r *world.Region, mid, gone cube.Pos) bool {
+	for _, f := range ringFrames {
+		if mid.Add(f.off) != gone && !p.ringFrameDone(r, mid, f) {
+			return false
+		}
+	}
+	return true
+}
+
+// ringFrameDone reports whether the frame at f's place around mid has its eye and faces mid.
+func (p *Portals) ringFrameDone(r *world.Region, mid cube.Pos, f ringFrame) bool {
+	b, ok := r.Block(mid.Add(f.off), 0)
+	if !ok {
+		return false
+	}
+	frame, eye := p.IsFrame(b)
+	return frame && eye && p.frameFacing(b) == f.facing
 }

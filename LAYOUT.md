@@ -441,7 +441,9 @@ Folders:
 - `game/portal`: nether portal frames (BDS's PortalShape), lighting and breaking (`Ticker`
   wraps the fire ticker for neighbour changes), the `portals` level key records, finding
   or building an arrival portal (`Portals.Find`, `Make`), the End's arrival platform and
-  the end portal frame ring. `end.go` (root) builds the End's exit portal on the first
+  the end portal frame ring, opened by its last eye and taken down when a frame goes
+  (`Portals.FrameRemoved`, called through `world.Config.BlockRemoved`, SetBlock's hook for a
+  block replaced by another kind). `end.go` (root) builds the End's exit portal on the first
   arrival and keeps the dragon fight's `Gateways` list (BDS's shuffle of the 20 ring
   places from the level seed); `Server.SpawnEndGateway` opens the next ring gateway
   (radius 96, height 75) with its outer partner. The dragon fight: the first arrival spawns the

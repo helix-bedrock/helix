@@ -105,6 +105,12 @@ type Config struct {
 	// Settler queues the ticks a chunk needs to settle when it loads, generated or saved,
 	// such as liquid generation left beside open space. Nil queues none.
 	Settler Settler
+	// BlockRemoved runs when SetBlock put another kind of block on layer 0 in place of old,
+	// as BDS's onRemove, before the Ticker's Placed: whatever took the block away, a player, a
+	// command or an explosion. A change of the block's own states does not count. It runs for
+	// every such change, so it must be cheap for blocks it does nothing for. Nil runs nothing.
+	// Runs: owner of the region.
+	BlockRemoved func(r *Region, pos cube.Pos, old uint32)
 	// ParallelMin is how many items a phase of Region.Parallel (mob AI and the like) needs
 	// before a crowded region spreads it over idle cores; 0 means DefaultParallelMin.
 	ParallelMin int

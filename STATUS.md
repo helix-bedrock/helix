@@ -616,7 +616,9 @@ commits.
   16 blocks with room for it, else in the open at y 70 or more on an obsidian platform with BDS's
   netherrack ledge). Portals are recorded in the world's `portals` key (field names BDS's; not compared
   byte for byte with a BDS world). End portals: an eye of ender goes into a frame (sound, used up outside
-  creative); a ring of twelve frames with eyes, each facing the middle, opens the 3 by 3 end portal. Into the End you land on
+  creative); a ring of twelve frames with eyes, each facing the middle, opens the 3 by 3 end portal, and any frame of
+  a finished ring that goes (broken, or replaced by a command) takes all its end portal blocks with it, as on BDS
+  1.26.70 (a frame only turned or without its eye leaves them). Into the End you land on
   BDS's 5 by 5 obsidian platform at 100, 50, 0; the first arrival builds the exit portal (podium) closed,
   as BDS's dragon fight does, and keeps where it is in the End's level key. After the dragon was killed, an exit portal whose
   end portal blocks are all gone is built again within 5 seconds while a player is within 200 blocks of the island's centre, as BDS. Out of the End you go to

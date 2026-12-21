@@ -232,6 +232,7 @@ func (s *Server) openOverworld(typeName string, gt generator.Type, seed int64, f
 		}
 		conf.Ticker = circuits
 		conf.Settler = s.liquids
+		conf.BlockRemoved = s.portals.FrameRemoved
 	}
 	r, _ := mcdb.Overworld.Range()
 	conf.Generator = s.conf.Generator

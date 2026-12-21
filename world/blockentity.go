@@ -404,6 +404,9 @@ func (r *Region) blockTypeChanged(c *Chunk, pos cube.Pos, old, block uint32) {
 		return
 	}
 	r.borderChanged(c, pos, old, block)
+	if removed := r.d.conf.BlockRemoved; removed != nil {
+		removed(r, pos, old)
+	}
 	if k, ok := c.blockEntities[pos].(BlockEntityKeeper); ok && k.KeepBlockEntity(block) {
 		c.dirty = true
 		c.netChanged()
