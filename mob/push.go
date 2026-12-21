@@ -111,6 +111,20 @@ func (pushWorld) Velocity(a behavior.Actor) behavior.Vec3 {
 	return behavior.Vec3{}
 }
 
+// Moved is how far a player or mob moved in its last tick, for the kick of a sulfur cube.
+func (pushWorld) Moved(a behavior.Actor) behavior.Vec3 {
+	if o := mobOf(a); o != nil {
+		p, q := o.body.Pos, o.body.PrevPos
+		return behavior.Vec3{X: p.X - q.X, Y: p.Y - q.Y, Z: p.Z - q.Z}
+	}
+	mv, ok := a.(MovingActor)
+	if !ok {
+		return behavior.Vec3{}
+	}
+	p, q := a.Pos(), mv.PrevPos()
+	return behavior.Vec3{X: p.X - q.X, Y: p.Y - q.Y, Z: p.Z - q.Z}
+}
+
 func (pushWorld) SetVelocity(a behavior.Actor, v behavior.Vec3) {
 	if o := mobOf(a); o != nil {
 		o.traceVel("set by push", v)
