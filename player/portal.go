@@ -330,7 +330,9 @@ func (p *Player) arrive(mv *dimMove) {
 	p.portal.arrival, p.portal.waited = mv.arrive, 0
 	p.portal.changing, p.portal.changingTicks = true, 0
 	p.move = moveState{}
+	tags := p.entity.Tags()
 	p.entity = mv.to.NewEntity(p.entityConfig(mv.eyes, mv.rot))
+	p.entity.SetTags(tags)
 	mv.to.Add(p.entity)
 	p.moveZones(mv.eyes)
 	p.flush()

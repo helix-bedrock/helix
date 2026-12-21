@@ -179,3 +179,35 @@ func TestGameRuleCommands(t *testing.T) {
 		{"time query daytime", `+time.query.daytime ["6000"]`},
 	})
 }
+
+// TestTagCommand runs /tag and the selector argument tag= against the answers a running BDS
+// gave (entity names as Helix writes them).
+func TestTagCommand(t *testing.T) {
+	runCommandCases(t, []commandCase{
+		{"tag @s list", `+tag.list.single.empty ["Probe"]`},
+		{"tag @s add alpha", `+tag.add.success.single ["alpha" "Probe"]`},
+		{"tag @s add alpha", `-tag.add.failed`},
+		{`tag @s add "two words"`, `+tag.add.success.single ["two words" "Probe"]`},
+		{"tag @s list", `+tag.list.single.success ["Probe" "2" "§atwo words§r, §aalpha§r"]`},
+		{"tag @s remove nope", `-tag.remove.failed`},
+		{"testfor @s[tag=alpha]", `+testfor.success ["Probe"]`},
+		{`testfor @s[tag="two words",tag=alpha]`, `+testfor.success ["Probe"]`},
+		{`testfor @s[tag=alpha,tag=!"two words"]`, `-generic.noTargetMatch`},
+		{"testfor @s[tag=Alpha]", `-generic.noTargetMatch`},
+		{"testfor @s[tag=]", `-generic.noTargetMatch`},
+		{"testfor @s[tag=!]", `+testfor.success ["Probe"]`},
+		{"tag @s remove alpha", `+tag.remove.success.single ["alpha" "Probe"]`},
+		{`tag @s remove "two words"`, `+tag.remove.success.single ["two words" "Probe"]`},
+		{"testfor @s[tag=]", `+testfor.success ["Probe"]`},
+		{"tag nobody add x", `-generic.noTargetMatch`},
+		{"tag * add x", `-generic.noTargetMatch`},
+		{"kill @e[type=!player]", ""},
+		{"tp @s 0 120 0", ""},
+		{"summon armor_stand 1 120 0", ""},
+		{"summon armor_stand 2 120 0", ""},
+		{"tag @e[type=armor_stand] add herd", `+tag.add.success.multiple ["herd" "2"]`},
+		{"tag @e[tag=herd] list", `+tag.list.multiple.success ["2" "1" "§aherd§r"]`},
+		{"tag @e[tag=herd] remove herd", `+tag.remove.success.multiple ["herd" "2"]`},
+		{"tag @e[type=armor_stand] list", `+tag.list.multiple.empty ["2"]`},
+	})
+}

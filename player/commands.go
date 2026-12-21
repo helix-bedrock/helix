@@ -88,7 +88,7 @@ var commandGameModes = map[string]int32{
 
 // selectPlayers resolves a selector to players: a name, @s and @initiator (the runner),
 // @a (everyone), @e (everyone and the entities of the runner's region), @p (nearest) and @r (random),
-// with the arguments name, r, rm, x, y, z, m, l, lm, type and c. Players are read
+// with the arguments name, r, rm, x, y, z, m, l, lm, type, tag and c. Players are read
 // through State, so every region's are seen. self may be nil (the console).
 func (h *Host) selectPlayers(self *Player, from mgl32.Vec3, sel command.Selector) []command.Target {
 	var r *world.Region
@@ -138,7 +138,7 @@ type selected struct {
 }
 
 // appendSelectedEntities adds the entities other than players of region r that pass the
-// selector's name, type, r and rm. Entities in other regions are not seen. Runs: r.
+// selector's name, type, tag, r and rm. Entities in other regions are not seen. Runs: r.
 func (h *Host) appendSelectedEntities(list []selected, r *world.Region, at mgl32.Vec3, sel command.Selector) []selected {
 	for _, e := range r.AppendEntities(nil) {
 		if _, isPlayer := e.Owner().(*Player); isPlayer {
@@ -169,7 +169,7 @@ func (h *Host) matchesScores(k scoreboard.Key, sel command.Selector) bool {
 	return true
 }
 
-// matchesEntity checks an entity against a selector's name, type, r and rm; any player-only
+// matchesEntity checks an entity against a selector's name, type, tag, r and rm; any player-only
 // filter (m, l, lm) leaves it out.
 func matchesEntity(t EntityTarget, dist float32, sel command.Selector) bool {
 	for _, a := range sel.Args {
@@ -183,6 +183,8 @@ func matchesEntity(t EntityTarget, dist float32, sel command.Selector) bool {
 				want = "minecraft:" + want
 			}
 			ok = t.entityType() == want
+		case "tag":
+			ok = matchesTag(t.e, a.Value)
 		case "m", "l", "lm":
 			return false
 		case "r", "rm":
@@ -202,6 +204,18 @@ func matchesEntity(t EntityTarget, dist float32, sel command.Selector) bool {
 		}
 	}
 	return true
+}
+
+// matchesTag checks an entity against a selector's tag argument: an empty one asks for an
+// entity with no tags.
+func matchesTag(e *world.Entity, tag string) bool {
+	if e == nil {
+		return false
+	}
+	if tag == "" {
+		return len(e.Tags()) == 0
+	}
+	return e.HasTag(tag)
 }
 
 // selectorAxes are the selector arguments that move its origin, with their axis.
@@ -286,6 +300,8 @@ func matchesSelector(p *Player, at mgl32.Vec3, sel command.Selector) bool {
 			ok = strings.EqualFold(p.name, a.Value)
 		case "type":
 			ok = a.Value == "player" || a.Value == "minecraft:player"
+		case "tag":
+			ok = matchesTag(p.entity, a.Value)
 		case "m":
 			mode, known := commandGameModes[strings.ToLower(a.Value)]
 			ok = known && mode == st.GameMode

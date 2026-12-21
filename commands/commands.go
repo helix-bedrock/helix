@@ -48,6 +48,7 @@ var all = []command.Spec{
 	testForBlocksSpec,
 	gameRuleSpec,
 	dayLockSpec,
+	tagSpec,
 }
 
 // Register puts every built-in command on a Setup.

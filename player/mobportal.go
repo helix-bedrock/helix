@@ -259,6 +259,7 @@ func (m *Mob) changeDimension(to *world.Dimension, feet mgl32.Vec3, arrival *por
 		}
 		o.portal.cooldown, o.portal.arrival = cooldown, arrival
 		o.entity = r.AddLoadedEntity(at, o.config(pos, rot))
+		o.entity.SetTags(e.Tags())
 	})
 }
 

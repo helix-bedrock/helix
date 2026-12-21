@@ -197,6 +197,7 @@ func (p *Player) enterWorld(spawn mgl32.Vec3, rot world.Rotation) {
 	// The entity is kept before its region is told of it: no tick of its region can
 	// read what the player has not set yet.
 	p.entity = p.dim.NewEntity(p.entityConfig(spawn, rot))
+	p.entity.SetTags(world.LoadTags(p.saved))
 	p.dim.Add(p.entity)
 }
 

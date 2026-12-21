@@ -131,6 +131,9 @@ func (p *Player) fillSaveData(data map[string]any, pos mgl32.Vec3, rot world.Rot
 	data[nbtkey.Rotation] = []float32{rot.Yaw, rot.Pitch}
 	data["DimensionId"] = p.s.dimensionID(p.dim)
 	data[nbtkey.UniqueID] = p.uniqueID
+	if p.entity != nil {
+		p.entity.SaveTags(data)
+	}
 	data["PlayerGameMode"] = p.gameMode
 	p.abilities.save(data)
 	p.attributes.save(data)

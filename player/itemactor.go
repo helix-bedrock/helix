@@ -186,6 +186,21 @@ func (i *ItemActor) saveEntity(e *world.Entity) (chunk.Entity, bool) {
 // loadEntity is the world's EntityLoader: it brings back every entity kind the engine
 // runs, each from its BDS save. Anything else stays saved until the engine runs it.
 func (s *Host) loadEntity(r *world.Region, at mcdb.ChunkPos, saved chunk.Entity) bool {
+	if !s.loadKind(r, at, saved) {
+		return false
+	}
+	if tags := world.LoadTags(saved.Data); len(tags) > 0 {
+		for _, e := range r.AppendEntities(nil) {
+			if e.UniqueID() == saved.ID {
+				e.SetTags(tags)
+			}
+		}
+	}
+	return true
+}
+
+// loadKind brings a saved entity back by its type.
+func (s *Host) loadKind(r *world.Region, at mcdb.ChunkPos, saved chunk.Entity) bool {
 	id, _ := saved.Data[nbtkey.Identifier].(string)
 	switch {
 	case id == itemIdentifier:

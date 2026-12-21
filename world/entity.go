@@ -31,6 +31,9 @@ type Entity struct {
 	// entities ask for it in parallel, and the dimension-wide lock was their bottleneck.
 	regionNow atomic.Pointer[Region]
 
+	// tags are its tags, nil for none; the slice is never changed, only swapped.
+	tags atomic.Pointer[[]string]
+
 	// removed is set from anywhere by Remove.
 	inMu    sync.Mutex
 	removed bool
@@ -316,7 +319,7 @@ func (r *Region) entitiesToSave(c *Chunk) ([]chunk.Entity, bool) {
 		if e.conf.Save == nil {
 			continue
 		}
-		if saved, ok := e.conf.Save(e); ok {
+		if saved, ok := e.save(); ok {
 			all = append(all, saved)
 			live = true
 		}
@@ -360,7 +363,7 @@ func (e *Entity) Saved() (chunk.Entity, bool) {
 	if e.conf.Save == nil {
 		return chunk.Entity{}, false
 	}
-	return e.conf.Save(e)
+	return e.save()
 }
 
 // UniqueID returns the entity's unique ID. Runs: anywhere.
