@@ -8,11 +8,8 @@ import (
 // ErrOverflow is a result outside a 32-bit score: BDS leaves the score as it was.
 var ErrOverflow = errors.New("scoreboard: integer overflow")
 
-// Add is a + b, or ErrOverflow when it does not fit a score, as BDS checks add and remove
-// instead of wrapping.
-func Add(a, b int32) (int32, error) { return fit(int64(a) + int64(b)) }
-
-// fit is a 64-bit result as a score, or ErrOverflow.
+// fit is a 64-bit result as a score, or ErrOverflow when it does not fit one, as BDS checks
+// add and remove instead of wrapping.
 func fit(v int64) (int32, error) {
 	if v < math.MinInt32 || v > math.MaxInt32 {
 		return 0, ErrOverflow

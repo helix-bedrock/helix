@@ -476,9 +476,20 @@ func (b *Board) SetScore(name string, k Key, value int32) error {
 // that does not fit a score gives ErrOverflow and leaves the score as it was, as BDS does.
 // It returns the score after.
 func (b *Board) AddScore(name string, k Key, delta int32) (int32, error) {
+	return b.shiftScore(name, k, int64(delta))
+}
+
+// RemoveScore takes from a key's score for an objective, from 0 when it had none, with
+// AddScore's rules for a result that does not fit. A negative amount adds.
+func (b *Board) RemoveScore(name string, k Key, amount int32) (int32, error) {
+	return b.shiftScore(name, k, -int64(amount))
+}
+
+// shiftScore is AddScore with a wider number, which holds the opposite of any score.
+func (b *Board) shiftScore(name string, k Key, delta int64) (int32, error) {
 	var overflow error
 	v, err := b.Modify(name, k, func(old int32, _ bool) (int32, bool) {
-		n, err := Add(old, delta)
+		n, err := fit(int64(old) + delta)
 		if err != nil {
 			overflow = err
 			return old, false

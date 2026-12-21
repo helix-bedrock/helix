@@ -393,11 +393,7 @@ func changeScores(src command.Source, out *command.Output, h command.ScoreHolder
 		case "add":
 			v, err = b.AddScore(obj, t.key, n)
 		default:
-			if n == math.MinInt32 {
-				err = scoreboard.ErrOverflow
-				break
-			}
-			v, err = b.AddScore(obj, t.key, -n)
+			v, err = b.RemoveScore(obj, t.key, n)
 		}
 		if err == nil {
 			if done == 0 {
