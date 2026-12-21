@@ -138,6 +138,8 @@ type Mob struct {
 	// saved is the data the mob was loaded from: fields Helix does not run yet are written
 	// back unchanged (mobsave.go).
 	saved map[string]any
+	// saveKeys is how many keys the mob's last save had, to size the next save's map.
+	saveKeys int
 	// naturalSpawn is set for a mob the natural spawner or a monster spawner made (BDS's
 	// natural spawn flag).
 	naturalSpawn bool

@@ -100,10 +100,8 @@ func (o *Mob) saveEntity(e *world.Entity) (chunk.Entity, bool) {
 		return chunk.Entity{}, false
 	}
 	prevAttrs := o.saved[nbtkey.Attributes]
-	data := maps.Clone(o.saved)
-	if data == nil {
-		data = map[string]any{}
-	}
+	data := make(map[string]any, max(len(o.saved), o.saveKeys))
+	maps.Copy(data, o.saved)
 	for k, v := range o.bucketData() {
 		data[k] = v
 	}
@@ -123,6 +121,7 @@ func (o *Mob) saveEntity(e *world.Entity) (chunk.Entity, bool) {
 	if o.stand != nil {
 		o.saveArmorStand(data)
 	}
+	o.saveKeys = len(data)
 	return chunk.Entity{ID: e.UniqueID(), Data: data}, true
 }
 

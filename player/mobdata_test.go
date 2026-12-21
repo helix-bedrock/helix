@@ -42,3 +42,23 @@ func TestMobFlagsChangedReuse(t *testing.T) {
 
 // mobDataAllocs is what boxing the data values into the map costs; no map is made.
 const mobDataAllocs = 6
+
+// BenchmarkMobSave is one mob's save with its chunk.
+func BenchmarkMobSave(b *testing.B) {
+	t := &testing.T{}
+	p, d, y := cartWorld(t, "minecraft:stone", nil)
+	p.s.setUpMobs()
+	var o *Mob
+	onRegion(d, func(*world.Region) {
+		o, _ = p.s.SpawnMobEvent(d, "minecraft:cow", mgl32.Vec3{5.5, float32(y + 1), 5.5}, 0, "")
+	})
+	if o == nil {
+		b.Fatal("no cow")
+	}
+	onRegion(d, func(*world.Region) {
+		b.ReportAllocs()
+		for b.Loop() {
+			o.saveEntity(o.entity)
+		}
+	})
+}
