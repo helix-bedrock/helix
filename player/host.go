@@ -106,6 +106,9 @@ type HostConfig struct {
 	ViewDistance int32
 	// MaxPlayers is how many players may be online at once.
 	MaxPlayers int
+	// Achievements lets players earn achievements: joining clients are told the world has them on
+	// and has no cheats. False, the default, tells them achievements are disabled.
+	Achievements bool
 	// Redstone is the numbers redstone runs by. Nil means BDS's.
 	Redstone *circuit.Settings
 	// Farm is farming: bone meal, hoes, trampling and where crops may go. Nil turns them off.
@@ -174,6 +177,8 @@ type Host struct {
 	level        Level
 	viewDistance int32
 	maxPlayers   int
+	// achievements is if players can earn achievements (HostConfig.Achievements).
+	achievements bool
 	// projectileSpecs are what each kind of projectile does, read when first needed.
 	projectileSpecs sync.Map
 	// redstone is the numbers redstone runs by.
@@ -320,6 +325,7 @@ func NewHost(conf HostConfig, setup *Setup) (*Host, error) {
 		onEndCrystalGone:   conf.OnEndCrystalGone,
 		endLand:            conf.EndLand,
 		playerStore:        conf.Store,
+		achievements:       conf.Achievements,
 		level:              conf.Level,
 		viewDistance:       conf.ViewDistance,
 		maxPlayers:         conf.MaxPlayers,

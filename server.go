@@ -111,6 +111,12 @@ type Config struct {
 	// every world's spawning off whatever its game rule says. server.properties' mob-spawning.
 	// Monster spawners and spawn eggs still work.
 	MobSpawning bool
+	// Achievements lets players earn achievements, as BDS does in a world without cheats. Off by
+	// default: the world is sent as one with achievements disabled. On, clients are also told that
+	// the world has no cheats, because a client earns nothing in a world with them; which commands
+	// work on the server stays the same. A world whose default game mode is creative never gives
+	// achievements. server.properties' achievements.
+	Achievements bool
 	// TickCores is how many goroutines tick the world's regions, shared by
 	// every dimension. 0 means one per CPU; 1 ticks regions one after
 	// another in a fixed order, for debugging and exact reproduction.
@@ -496,6 +502,7 @@ func (s *Server) newHost() (*player.Host, error) {
 		Level:              s.level,
 		ViewDistance:       s.conf.ViewDistance,
 		MaxPlayers:         s.conf.MaxPlayers,
+		Achievements:       s.conf.Achievements,
 		Redstone:           s.redstone,
 		Farm:               s.farm,
 		Fire:               s.fire,

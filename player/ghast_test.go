@@ -16,6 +16,7 @@ func TestGhastFireballDeflected(t *testing.T) { ghastFireball(t, true) }
 
 func ghastFireball(t *testing.T, deflect bool) {
 	p, d, y := cartWorld(t, "minecraft:stone", nil)
+	p.flush = func() {} // no client to flush to
 	p.s.setUpMobs()
 	var o, g *Mob
 	onRegion(d, func(*world.Region) {

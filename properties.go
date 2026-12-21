@@ -111,6 +111,8 @@ func (c *Config) setProperty(key, value string) error {
 		c.TickDistance, err = parseInt32(value)
 	case "mob-spawning":
 		c.MobSpawning, err = strconv.ParseBool(value)
+	case "achievements":
+		c.Achievements, err = strconv.ParseBool(value)
 	case "level-name":
 		c.LevelName = value
 	case "level-seed":

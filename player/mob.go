@@ -565,9 +565,19 @@ func (m *Mob) hurt(amount float32, by *Player, cause DamageCause) float32 {
 		id = behavior.ID(by.entity.UniqueID())
 		m.lastPlayer = by
 	}
+	returned := m.fireballReturned(by)
+	if returned {
+		amount = returnedFireballDamage
+	}
 	dealt := m.hurtBy(amount, id, cause)
+	if returned {
+		by.awardAchievement(protocol.AchievementReturnToSender)
+	}
 	if dealt <= 0 {
 		return 0
+	}
+	if m.sniped(by, cause) {
+		by.awardAchievement(protocol.AchievementSniperDuel)
 	}
 	if by != nil {
 		by.hurtMob(m.m.ID())

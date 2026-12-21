@@ -4,6 +4,7 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/block/fall"
 	"github.com/helix-bedrock/helix/world"
+	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/world/cube"
 
 	"github.com/helix-bedrock/helix-data/blockname"
@@ -37,7 +38,13 @@ func (p *Player) placeScaffolding(r *world.Region, clicked cube.Pos, face int32,
 		return false
 	}
 	pl.Block = f.ScaffoldState(r, pl.Pos)
-	return sys.Place(pl)
+	if !sys.Place(pl) {
+		return false
+	}
+	if pl.Pos[1] == r.Dimension().Range()[1] {
+		p.awardAchievement(protocol.AchievementTopOfTheWorld)
+	}
+	return true
 }
 
 // scaffoldColumn reports whether a use on clicked's face builds a scaffolding column up, and
