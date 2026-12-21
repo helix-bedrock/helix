@@ -85,7 +85,10 @@ func (r resolver) Sound(name string) int {
 }
 
 // DamageCause names BDS's actor damage causes the goals use.
-func (resolver) DamageCause(name string) (int, bool) {
+func (resolver) DamageCause(name string) (int, bool) { return DamageCauseNamed(name) }
+
+// DamageCauseNamed is the number of the damage cause with a name, such as entity_attack.
+func DamageCauseNamed(name string) (int, bool) {
 	c, ok := damageCauses[name]
 	return c, ok
 }

@@ -31,6 +31,9 @@ func (m *Mob) SetBox(b behavior.Box) {
 // hurt that landed.
 func (m *Mob) LastHurtTime() uint64 { return m.hurtAt }
 
+// InHurtTime reports that a hurt was so recent that only a bigger one counts.
+func (m *Mob) InHurtTime() bool { return m.hurtTime > 0 }
+
 // NodeType implements behavior.BlockJumper: the pathfinder's isFree for a 1x1x1 box.
 func (m *Mob) NodeType(from, p behavior.Pos) path.NodeType {
 	if m.finder == nil {
