@@ -6,6 +6,8 @@ import (
 	"github.com/helix-bedrock/world/mcdb"
 
 	"github.com/helix-bedrock/helix/world"
+
+	"github.com/helix-bedrock/helix-data/entityname"
 )
 
 // StructureMobFunc spawns a mob generation placed in a structure (a village's
@@ -44,6 +46,9 @@ func (s *Host) spawnStructureMobs(r *world.Region, pos mcdb.ChunkPos) {
 		switch {
 		case m.Source == world.SourceEndPillar:
 			s.spawnPillarCrystal(r, m)
+		case m.Identifier == entityname.Cushion:
+			// An abandoned camp's cushions: no mob, so they need no mob system.
+			s.SpawnCushion(r.Dimension(), mgl32.Vec3{m.X, m.Y, m.Z}, m.Yaw, uint8(m.Variant&0xf)) //nolint:gosec // masked to a colour
 		case IsCartItem(m.Identifier):
 			s.game.sys.StructureCart(s, r, m)
 		case s.mobs != nil:

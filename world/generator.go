@@ -47,6 +47,9 @@ type GeneratedMob struct {
 	OneIn int32
 	// LootTable is the loot table of a container entity, empty for none.
 	LootTable string
+	// Variant is the saved variant of the entity: a cushion's colour in dye
+	// order (black 0 ... white 15); 0 for entities without one.
+	Variant int32
 }
 
 // SourceEndPillar is the Source of the End crystals the End generator stands on top of its
