@@ -86,7 +86,7 @@ func coordAt(c Coord, from float32) float32 {
 func localOffset(at mgl32.Vec3, yaw, pitch float32, left, up, forward float64) mgl32.Vec3 {
 	y, p := float64(yaw)*math.Pi/180, float64(pitch)*math.Pi/180
 	fwd := mgl32.Vec3{float32(-math.Sin(y) * math.Cos(p)), float32(-math.Sin(p)), float32(math.Cos(y) * math.Cos(p))}
-	upv := mgl32.Vec3{float32(-math.Sin(y) * -math.Sin(p)), float32(math.Cos(p)), float32(math.Cos(y) * -math.Sin(p))}
+	upv := mgl32.Vec3{float32(-math.Sin(y) * math.Sin(p)), float32(math.Cos(p)), float32(math.Cos(y) * math.Sin(p))}
 	lft := upv.Cross(fwd)
 	return at.Add(lft.Mul(float32(left))).Add(upv.Mul(float32(up))).Add(fwd.Mul(float32(forward)))
 }
