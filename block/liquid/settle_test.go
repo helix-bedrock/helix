@@ -81,6 +81,7 @@ func TestSettleSkipsSavedTicks(t *testing.T) {
 // BenchmarkSettleSea settles a loaded sea chunk with a layer of saved ticks.
 func BenchmarkSettleSea(b *testing.B) {
 	liq, col, _ := settleColumn(b, true)
+	col.Chunk.Compact() // as a saved or generated chunk's palettes are
 	saved := col.ScheduledBlocks
 	var edge []chunk.ScheduledBlockUpdate
 	b.ReportAllocs()

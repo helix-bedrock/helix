@@ -102,10 +102,60 @@ func (l *Liquids) subHasLiquid(sub *chunk.SubChunk) bool {
 
 // settleSub runs Settle's check on every block of one sub chunk.
 func (l *Liquids) settleSub(pos mcdb.ChunkPos, col *chunk.Column, sub *chunk.SubChunk, baseY int16, queued *queuedSet, edge []chunk.ScheduledBlockUpdate) []chunk.ScheduledBlockUpdate {
+	if lb, ok := l.uniformLiquid(sub); ok {
+		return l.settleUniform(pos, col, sub, lb, baseY, queued, edge)
+	}
 	for y := range uint8(16) {
 		for x := range uint8(16) {
 			for z := range uint8(16) {
 				edge = l.settleBlock(pos, col, sub, x, baseY+int16(y), z, queued, edge)
+			}
+		}
+	}
+	return edge
+}
+
+// uniformLiquid returns the liquid state sub is made of when every block of it is that one
+// state, with nothing on the second layer: the inside of a sea or a lake.
+func (l *Liquids) uniformLiquid(sub *chunk.SubChunk) (uint32, bool) {
+	layers := sub.Layers()
+	if len(layers) == 0 || layers[0].Palette().Len() != 1 {
+		return 0, false
+	}
+	for _, layer := range layers[1:] {
+		if p := layer.Palette(); p.Len() != 1 || p.Value(0) != l.blocks.Air() {
+			return 0, false
+		}
+	}
+	lb := layers[0].Palette().Value(0)
+	if _, ok := l.at(lb); !ok {
+		return 0, false
+	}
+	return lb, true
+}
+
+// settleUniform is settleSub for a sub chunk of one liquid state lb. Above its bottom row a
+// block's sides inside the chunk are all lb, which a liquid never moves into, so only the
+// bottom row is checked block by block; the rest only keeps its blocks on the chunk's side
+// in edge, in settleSub's order.
+func (l *Liquids) settleUniform(pos mcdb.ChunkPos, col *chunk.Column, sub *chunk.SubChunk, lb uint32, baseY int16, queued *queuedSet, edge []chunk.ScheduledBlockUpdate) []chunk.ScheduledBlockUpdate {
+	for x := range uint8(16) {
+		for z := range uint8(16) {
+			edge = l.settleBlock(pos, col, sub, x, baseY, z, queued, edge)
+		}
+	}
+	i, _ := l.at(lb)
+	delay := int64(l.TickDelay(i.kind))
+	for y := baseY + 1; y < baseY+16; y++ {
+		for x := range uint8(16) {
+			for z := range uint8(16) {
+				if x != 0 && x != chunkEdge && z != 0 && z != chunkEdge {
+					continue
+				}
+				world := cube.Pos{int(pos[0])<<4 | int(x), int(y), int(pos[1])<<4 | int(z)}
+				if !queued.has(world) {
+					edge = append(edge, chunk.ScheduledBlockUpdate{Pos: world, Block: lb, Tick: delay})
+				}
 			}
 		}
 	}
