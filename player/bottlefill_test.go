@@ -16,6 +16,7 @@ import (
 // breath first and shrinks by half a block for each bottle.
 func TestGlassBottleFills(t *testing.T) {
 	p, d := machineWorld(t)
+	p.flush = func() {} // no client to flush to
 	p.reachScale = 1
 	water, ok := p.s.reg.Blocks.Block(blockname.Water)
 	if !ok {
