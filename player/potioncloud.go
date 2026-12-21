@@ -230,9 +230,9 @@ func (c *AreaEffectCloud) spawnPackets(e *world.Entity) []packet.Packet {
 }
 
 // currentRadius is BDS's radius: the radius it was given, grown by its change a
-// tick for each tick of its life.
+// tick for each tick of its life and by its pickup change for each bottle filled from it.
 func (c *AreaEffectCloud) currentRadius(age int64) float32 {
-	return max(c.radius+float32(age)*c.perTick, 0)
+	return max(c.radius+float32(age)*c.perTick+float32(c.pickupCount)*c.changeOnPickup, 0)
 }
 
 // remove takes it out of the world.

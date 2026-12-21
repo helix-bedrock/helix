@@ -301,6 +301,9 @@ func (p *Player) useSpecialOn(r *world.Region, clicked cube.Pos, face int32, cli
 	if held.Name == itemname.Bucket {
 		return p.fillBucket(clicked), true
 	}
+	if held.Name == itemname.GlassBottle {
+		return p.fillBottle(r, clicked, click), true
+	}
 	if b, ok := mobBucketItem(held.Name); ok {
 		return p.pourMobBucket(clicked, face, held, b), true
 	}
