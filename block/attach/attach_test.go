@@ -106,3 +106,16 @@ func BenchmarkSurvivesUnruled(b *testing.B) {
 		})
 	}
 }
+
+// TestRuleOf checks the per-state support rules give every state its block's rule by name.
+func TestRuleOf(t *testing.T) {
+	table, reg := vanillaTable(t)
+	if table.rule == nil {
+		t.Fatal("support rules do not fit a byte")
+	}
+	for id := range uint32(reg.Blocks.Count()) { //nolint:gosec // block state count
+		if got, want := table.ruleOf(id), table.rules[reg.Blocks.Name(id)]; got != want {
+			t.Fatalf("%s: rule %q, want %q", reg.Blocks.Name(id), got, want)
+		}
+	}
+}

@@ -5,6 +5,7 @@
 package attach
 
 import (
+	"math"
 	"strings"
 
 	"github.com/helix-bedrock/helix-data/data"
@@ -45,6 +46,11 @@ type Table struct {
 	// most blocks hang on nothing, and a neighbour change next to one skips survives' name
 	// checks. A state past its end goes through them.
 	ruled []bool
+	// rule is, per block state ID known at New, its block's support rule (rules by its name)
+	// as an index into ruleNames, whose 0 is "" (none): Supports reads no map. A state past
+	// its end, or every state when the rules do not fit a byte, reads rules.
+	rule      []uint8
+	ruleNames []string
 }
 
 // New loads BDS's rules.
@@ -64,8 +70,26 @@ func New(blocks *registry.Blocks) (*Table, error) {
 		}
 	}
 	t.ruled = make([]bool, blocks.Count())
+	t.rule = make([]uint8, blocks.Count())
+	t.ruleNames = []string{""}
+	index := map[string]uint8{"": 0}
 	for id := range t.ruled {
-		t.ruled[id] = t.hasRule(blocks.Name(uint32(id))) //nolint:gosec // a block state ID
+		name := blocks.Name(uint32(id)) //nolint:gosec // a block state ID
+		t.ruled[id] = t.hasRule(name)
+		rule := t.rules[name]
+		i, ok := index[rule]
+		if !ok {
+			if len(t.ruleNames) > math.MaxUint8 {
+				t.rule = nil
+				continue
+			}
+			i = uint8(len(t.ruleNames)) //nolint:gosec // checked above
+			index[rule] = i
+			t.ruleNames = append(t.ruleNames, rule)
+		}
+		if t.rule != nil {
+			t.rule[id] = i
+		}
 	}
 	return t, nil
 }
@@ -78,10 +102,18 @@ func nameSet(names []string) map[string]bool {
 	return set
 }
 
+// ruleOf is the support rule of block's name, "" for none.
+func (t *Table) ruleOf(block uint32) string {
+	if int(block) < len(t.rule) {
+		return t.ruleNames[t.rule[block]]
+	}
+	return t.rules[t.blocks.Name(block)]
+}
+
 // Supports reports whether face of block holds what is attached to it.
 func (t *Table) Supports(block uint32, face cube.Face) bool {
 	states := t.blocks.States(block)
-	switch t.rules[t.blocks.Name(block)] {
+	switch t.ruleOf(block) {
 	case "all":
 		return true
 	case "top":
