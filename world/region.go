@@ -166,8 +166,9 @@ type Region struct {
 	// chunkPackets are the packets for the players who have a chunk, block
 	// changes among them, sent at the end of the tick.
 	chunkPackets []chunkPacket
-	// locals is the working state systems keep on the region (Local).
-	locals map[any]any
+	// locals is the working state systems keep on the region (Local), one entry per
+	// system key. A handful of systems use it, so a scan beats hashing an interface key.
+	locals []regionLocal
 	// updateDepth is how many UpdateNeighbours calls are running inside each other, and
 	// deferred the positions whose neighbours wait to be told because the chain got too deep.
 	updateDepth int
@@ -512,15 +513,22 @@ func (r *Region) notifyNeighbours(t BlockTicker, pos cube.Pos) {
 // region ticks, which run one at a time per region; it is not saved, and
 // regions that merge or split start with none. Runs: owner.
 func (r *Region) Local(key any, newFn func() any) any {
-	if v, ok := r.locals[key]; ok {
-		return v
-	}
-	if r.locals == nil {
-		r.locals = map[any]any{}
+	for i := range r.locals {
+		if r.locals[i].key == key {
+			return r.locals[i].value
+		}
 	}
 	v := newFn()
-	r.locals[key] = v
+	r.locals = append(r.locals, regionLocal{key: key, value: v})
 	return v
+}
+
+// regionLocal is one system's working state on a region (Region.Local).
+type regionLocal struct {
+	// key is the system's own key, compared with ==.
+	key any
+	// value is what the system's newFn made the first time.
+	value any
 }
 
 func (r *Region) chunkAt(pos cube.Pos) (*Chunk, bool) {
