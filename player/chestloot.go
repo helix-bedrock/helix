@@ -29,9 +29,8 @@ func (l containerLootRandom) Float() float32       { return l.mt.Float() }
 // modulo n.
 func (l containerLootRandom) below(n int) int { return int(l.mt.Uint32() % uint32(n)) } //nolint:gosec // n is a small slot or stack count
 
-// coin is a fair coin flip.
-// VERIFY: which bit BDS's coin flip reads was not checked; the top bit is used here.
-func (l containerLootRandom) coin() bool { return l.mt.Uint32()>>31 != 0 }
+// coin is a fair coin flip. It reads bit 27 of the raw output, as BDS's coin flip does.
+func (l containerLootRandom) coin() bool { return l.mt.Uint32()&(1<<27) != 0 }
 
 // unpackLoot rolls this half's loot table into its slots, if it still has one. opener is
 // the player who opens the container, nil when something else unpacks it.
@@ -113,6 +112,8 @@ func shuffleLoot[T any](s []T, rnd containerLootRandom) {
 // splitLoot spreads stacks over more slots when there are more empty slots than single
 // stacks: a random splittable stack (more than one item) loses 1 to half its count to a new
 // stack, and each part stays splittable on a coin flip while it has two or more items.
+// When nothing is split, the splittable stacks come first, before the single ones, as BDS
+// orders them.
 func splitLoot(stacks []ItemStack, slots int, rnd containerLootRandom) []ItemStack {
 	var single, split []ItemStack
 	for _, st := range stacks {
@@ -125,7 +126,7 @@ func splitLoot(stacks []ItemStack, slots int, rnd containerLootRandom) []ItemSta
 		}
 	}
 	if slots-len(single) <= 0 {
-		return append(single, split...)
+		return append(split, single...)
 	}
 	for len(split) > 0 {
 		i := int(rnd.Intn(int32(len(split)))) //nolint:gosec // a small stack count
