@@ -105,8 +105,8 @@ func (p *Player) fallCleared(m *MoveInfo, dy float32) bool {
 // vanillaFallDamage is BDS's landing (the block's fall-on, then the
 // player's causeFallDamage): damage ceil(distance - 3 - jump boost level),
 // a big or small fall sound when it hurts, then the fall or land sound of
-// the block below. Slime and honey change the distance first (fallOnDistance); hay and
-// beds are not ported yet.
+// the block below. Slime, honey, beds and hay change the distance first
+// (fallOnDistance).
 func vanillaFallDamage(p *Player, distance float32) {
 	r := p.entity.Region()
 	if r == nil {

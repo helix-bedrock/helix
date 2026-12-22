@@ -22,6 +22,9 @@ const (
 
 	// honeyFallShare is the part of the distance fallen that a landing on honey counts.
 	honeyFallShare = 0.5
+	// bedFallShare and hayFallShare are what counts of a fall on a bed and on hay.
+	bedFallShare = 0.5
+	hayFallShare = 0.2
 	// honeyTop is the top of a honey block's shape: an entity slides only below it.
 	honeyTop = 0.9375
 	// honeySlideReach is added to half the entity's width: the centre must be farther than
@@ -32,7 +35,7 @@ const (
 )
 
 // fallOnDistance is the distance a landing at feet counts after the block landed on has its
-// say: none on slime, half on honey, all of it elsewhere.
+// say: none on slime, half on honey or a bed, a fifth on hay, all of it elsewhere.
 func (s *Host) fallOnDistance(r *world.Region, feet mgl32.Vec3, distance float32) float32 {
 	b, ok := r.Block(standingOn(feet), 0)
 	if !ok {
@@ -43,6 +46,10 @@ func (s *Host) fallOnDistance(r *world.Region, feet mgl32.Vec3, distance float32
 		return 0
 	case blockname.HoneyBlock:
 		return distance * honeyFallShare
+	case blockname.Bed:
+		return distance * bedFallShare
+	case blockname.HayBlock:
+		return distance * hayFallShare
 	}
 	return distance
 }
