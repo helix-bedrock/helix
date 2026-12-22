@@ -254,7 +254,7 @@ func TestReachAhead(t *testing.T) {
 	var mu sync.Mutex
 	stopped, end := 0, false
 	d.AddEntity(EntityConfig{
-		UniqueID: 9, RuntimeID: 9, Pos: mgl32.Vec3{40, 0, 8}, TickAnywhere: true,
+		UniqueID: 9, RuntimeID: 9, Pos: mgl32.Vec3{40, 0, 14}, TickAnywhere: true,
 		Input: func(e *Entity) {
 			mu.Lock()
 			defer mu.Unlock()
@@ -278,5 +278,40 @@ func TestReachAhead(t *testing.T) {
 	})
 	if stopped > 0 {
 		t.Errorf("stopped %d ticks at chunks still loading", stopped)
+	}
+	// It flew 2 blocks from the next row of chunks: a burst where it lands finds that row too
+	// (chunk 8, 1 is out of the view).
+	beside := mcdb.ChunkPos{7, 1}
+	waitFor(t, "the chunk beside where it landed", func() bool {
+		done := make(chan bool, 1)
+		if !d.RunIfLoaded(beside, func(r *Region) { done <- r.ChunkLoaded(beside) }) {
+			return false
+		}
+		return <-done
+	})
+}
+
+// TestBlastReachesRing checks the farthest block a TNT blast in the outermost chunk of the
+// simulation zone can change (its rays reach about 7 blocks) is in a loaded chunk at once: TNT
+// does not tick past the zone, so the ring is all a blast needs, with nothing to load ahead.
+func TestBlastReachesRing(t *testing.T) {
+	reg := vanillaRegistry(t)
+	d, db := openDim(t, reg, t.TempDir())
+	defer func() { _ = db.Close() }()
+	defer func() { _ = d.Close() }()
+	v := d.AddViewer(func(packet.Packet) {}, func() {})
+	defer v.Close()
+	const radius = 8
+	v.Move(mcdb.ChunkPos{}, radius)
+	waitFor(t, "the zone and its ring", func() bool {
+		return loadedChunks(d) == heldChunks(d.conf.SimulationDistance, radius)
+	})
+	sim := int(d.conf.SimulationDistance)
+	for _, pos := range []cube.Pos{{sim*16 + 15 + 7, 64, 3}, {3, 64, sim*16 + 15 + 7}, {-sim*16 - 7, 64, 3}} {
+		runAt(t, d, mcdb.ChunkPos{}, func(r *Region) {
+			if !r.SetBlock(pos, 0, reg.Blocks.Air()) {
+				t.Errorf("a blast from the zone's edge found no chunk at %v", pos)
+			}
+		})
 	}
 }
