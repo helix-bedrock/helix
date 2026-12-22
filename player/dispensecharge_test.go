@@ -181,6 +181,14 @@ func TestDispenserShootsFireCharge(t *testing.T) {
 func TestDispensedFireChargeSetsFire(t *testing.T) {
 	t.Parallel()
 	p, d := shotScene(t, itemname.FireCharge)
+	// Without the wall only a shot that strays down to the floor lands in the scene.
+	onRegion(d, func(r *world.Region) {
+		for y := range 3 {
+			for z := -2; z <= 2; z++ {
+				setNamed(t, p, r, shotFront.Add(cube.Pos{2, y, z}), blockname.Stone, nil)
+			}
+		}
+	})
 	shootUntil(t, p, d, func(r *world.Region) bool {
 		for x := shotFront[0]; x < 16; x++ {
 			for z := range 16 {
