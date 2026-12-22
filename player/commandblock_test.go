@@ -3,6 +3,10 @@ package player
 import (
 	"testing"
 
+	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix-data/entityname"
+	"github.com/helix-bedrock/helix/command"
+
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/world"
@@ -235,6 +239,31 @@ func TestCommandBlockOutput(t *testing.T) {
 		p.s.TickCommandBlock(r, pos, b)
 		if cb.LastOutput != "" {
 			t.Error("output kept with tracking off")
+		}
+	})
+}
+
+// TestCommandBlockFindsEntities resolves @e for a command block: it finds the entities of the
+// block's region, not only players.
+func TestCommandBlockFindsEntities(t *testing.T) {
+	t.Parallel()
+	p, d := commandWorld(t)
+	p.s.setUpMobs()
+	p.s.global = newGlobal(func(v any, _ []byte) { t.Errorf("global owner panicked: %v", v) })
+	t.Cleanup(p.s.global.close)
+	if _, ok := p.s.SpawnMob(d, entityname.Cow, mgl32.Vec3{3.5, -50, 8.5}, 0); !ok {
+		t.Fatal("no cow")
+	}
+	onRegion(d, func(r *world.Region) {
+		src := &CommandBlockSource{h: p.s, r: r, d: d, pos: cube.Pos{1, -50, 8}}
+		cows := 0
+		for _, target := range src.Targets(command.Selector{Kind: "e"}) {
+			if e, ok := target.(EntityTarget); ok && e.entityType() == entityname.Cow {
+				cows++
+			}
+		}
+		if cows != 1 {
+			t.Errorf("@e from a command block found %d cows, want 1", cows)
 		}
 	})
 }

@@ -738,9 +738,10 @@ func (c *CommandBlockSource) Position() mgl32.Vec3 {
 // Rotation is where the block looks: nowhere in particular.
 func (c *CommandBlockSource) Rotation() (yaw, pitch float32) { return 0, 0 }
 
-// Targets resolves a selector over every player online, nearest measured from the block.
+// Targets resolves a selector over every player online and, for @e, the entities of the
+// block's region, nearest measured from the block.
 func (c *CommandBlockSource) Targets(sel command.Selector) []command.Target {
-	return c.h.selectPlayers(nil, c.d, c.Position(), sel)
+	return c.h.selectFrom(nil, sourceRegions(c, sel), c.d, c.Position(), sel)
 }
 
 // Dimension is the dimension the block is in.
