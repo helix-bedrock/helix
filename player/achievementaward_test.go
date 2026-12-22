@@ -259,7 +259,7 @@ func TestKelpFuelAward(t *testing.T) {
 		}
 	}
 	wantAwards(t, "nobody looks", awards(light(blockname.DriedKelpBlock)))
-	c.viewers = append(c.viewers, p)
+	onRegion(d, func(*world.Region) { c.viewers = append(c.viewers, p) })
 	wantAwards(t, "kelp", awards(light(blockname.DriedKelpBlock)), protocol.AchievementAlternativeFuel)
 	wantAwards(t, "coal", awards(light(itemname.Coal)))
 	onRegion(d, func(*world.Region) { c.viewers = nil })
