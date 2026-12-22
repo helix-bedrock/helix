@@ -65,3 +65,17 @@ func TestAttributes(t *testing.T) {
 		t.Fatalf("saved %v", saved["Attributes"])
 	}
 }
+
+// TestWorldSpectator checks that a player without a game mode of its own is a spectator in a
+// world of spectators: nothing gives it effects or touches it.
+func TestWorldSpectator(t *testing.T) {
+	p := testPlayer(t)
+	p.gameMode = GameModeDefault
+	if a := (playerActor{p: p}); p.dead() || !p.canTakeEffects() || !a.Interacts() || !a.Pickable() {
+		t.Error("a player of a creative world is left alone")
+	}
+	p.s.level.GameMode = GameModeSpectator
+	if a := (playerActor{p: p}); p.canTakeEffects() || a.Interacts() || a.Pickable() {
+		t.Error("a player of a spectator world is not left alone")
+	}
+}

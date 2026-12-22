@@ -144,7 +144,7 @@ func (m *Mob) mobBox() (lo, hi mgl32.Vec3, ok bool) {
 // spectating, its box touches the block in
 // front and the armour slot is empty. Runs: the player's region.
 func (p *Player) wearDispensed(lo, hi mgl32.Vec3, armour int, one ItemStack) bool {
-	if p.entity == nil || p.mode() == GameModeSpectator {
+	if p.entity == nil || p.spectating() {
 		return false
 	}
 	at := p.entity.Position()

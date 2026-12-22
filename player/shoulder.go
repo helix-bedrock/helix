@@ -81,7 +81,7 @@ func (p *Player) shoulderSeats() *ride.Vehicle {
 // mayCarry is the player's canAddPassenger, as BDS: not a spectator; not a parrot that another
 // online player owns; then the rideable rules (its families, a free seat).
 func (p *Player) mayCarry(rider *mob.Mob) bool {
-	if p.entity == nil || p.dead() || p.gameMode == GameModeSpectator || rider.Dead() {
+	if p.entity == nil || p.dead() || p.spectating() || rider.Dead() {
 		return false
 	}
 	if rider.Type() == entityname.Parrot {

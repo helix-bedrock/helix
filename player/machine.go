@@ -781,7 +781,7 @@ func (s *Host) blockBoxIn(r *world.Region, lo, hi mgl32.Vec3) bool {
 // pistonPush moves the player and tells its client where it now is, and how fast it goes
 // when slime threw it.
 func (p *Player) pistonPush(r *world.Region, by, throw mgl32.Vec3, thrown bool) {
-	if p.entity == nil || p.dead() || p.gameMode == GameModeSpectator {
+	if p.entity == nil || p.dead() || p.spectating() {
 		return
 	}
 	if thrown {

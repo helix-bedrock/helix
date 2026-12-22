@@ -648,7 +648,7 @@ func (p *Player) tickSleep() {
 		}
 	}
 	var info uint32
-	if !p.dead() && p.mode() != GameModeSpectator {
+	if !p.dead() && !p.spectating() {
 		info |= sleepCounts
 	}
 	if p.sleep.asleep {

@@ -290,7 +290,7 @@ func (p *Player) sameAsClient(s ItemStack, c protocol.ItemInstance) bool {
 // box grown 1 block sideways and half a block up and down. Spectators never
 // pick up (Helix's choice until BDS's check is read). Region tick.
 func (p *Player) tickPickup() {
-	if p.entity == nil || p.noPickup || p.Health() <= 0 || p.gameMode == GameModeSpectator {
+	if p.entity == nil || p.noPickup || p.Health() <= 0 || p.spectating() {
 		return
 	}
 	r := p.entity.Region()

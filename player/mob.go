@@ -1330,11 +1330,11 @@ func (a playerActor) Box() behavior.Box {
 func (a playerActor) Eyes() behavior.Vec3 { return vec(a.p.entity.Position()) }
 func (a playerActor) Alive() bool         { return !a.p.dead() }
 func (a playerActor) Removed() bool       { return false }
-func (a playerActor) Pickable() bool      { return !a.p.dead() && a.p.gameMode != GameModeSpectator }
+func (a playerActor) Pickable() bool      { return !a.p.dead() && !a.p.spectating() }
 
 // Interacts matches BDS: not a spectator,
 // dead or not.
-func (a playerActor) Interacts() bool { return a.p.gameMode != GameModeSpectator }
+func (a playerActor) Interacts() bool { return !a.p.spectating() }
 
 // HasFamily is the is_family test on the player's type_family (player,
 // mob), the same families mob filters give players.

@@ -155,7 +155,7 @@ func entityTouches(e *world.Entity, lo, hi mgl32.Vec3) bool {
 		b := knotActor{pos: vec(e.Position())}.Box()
 		blo, bhi = mglVec(b.Min), mglVec(b.Max)
 	case *Player:
-		if o.mode() == GameModeSpectator {
+		if o.spectating() {
 			return false
 		}
 		at := e.Position()

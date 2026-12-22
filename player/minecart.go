@@ -756,7 +756,7 @@ func (m *Minecart) pushes(r *world.Region, e *world.Entity, pos mgl32.Vec3) {
 		}
 		switch owner := o.Owner().(type) {
 		case *Player:
-			if owner == m.rider() || owner.dead() || owner.gameMode == GameModeSpectator {
+			if owner == m.rider() || owner.dead() || owner.spectating() {
 				continue
 			}
 			pLo, pHi, _, ok := m.s.EntityBox(o)

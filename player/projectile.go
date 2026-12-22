@@ -1084,7 +1084,7 @@ func (t *Projectile) firstHit(r *world.Region, from, to mgl32.Vec3) (projectileH
 		near := reach
 		switch target := o.Owner().(type) {
 		case *Player:
-			if target.dead() || target == t.owner && t.ownerGrace() || target.gameMode == GameModeSpectator {
+			if target.dead() || target == t.owner && t.ownerGrace() || target.spectating() {
 				continue
 			}
 			hit.player = target
@@ -1677,7 +1677,7 @@ func (t *Projectile) homeTarget(r *world.Region) (feet mgl32.Vec3, w, h float32,
 	}
 	switch o := t.s.entityByID(r, t.shooter.m.Target()).(type) {
 	case *Player:
-		if o.entity == nil || o.dead() || o.gameMode == GameModeSpectator {
+		if o.entity == nil || o.dead() || o.spectating() {
 			return
 		}
 		return o.feet(), 0.6, 1.8, true

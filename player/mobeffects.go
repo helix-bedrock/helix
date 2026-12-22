@@ -84,7 +84,7 @@ func (o *Mob) EffectTicks(_ *mob.Mob, target behavior.ID, id int32) int32 {
 func (o *Mob) CanReceiveEffect(_ *mob.Mob, target, _ behavior.ID) bool {
 	switch t := o.effectTarget(target).(type) {
 	case *Player:
-		return !t.dead() && !t.creative() && t.gameMode != GameModeSpectator
+		return !t.dead() && !t.creative() && !t.spectating()
 	case *Mob:
 		return !t.m.Dead()
 	}
@@ -674,7 +674,7 @@ type effectTaker interface {
 	BlastBox() (lo, hi mgl32.Vec3, ok bool)
 }
 
-func (p *Player) canTakeEffects() bool      { return !p.dead() && p.gameMode != GameModeSpectator }
+func (p *Player) canTakeEffects() bool      { return !p.dead() && !p.spectating() }
 func (p *Player) takeEffect(e ActiveEffect) { p.GiveEffect(e) }
 func (p *Player) takeInstant(id, amplifier int32, scale float32) {
 	p.ApplyInstantEffect(id, amplifier, scale)

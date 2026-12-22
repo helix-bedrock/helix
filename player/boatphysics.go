@@ -188,7 +188,7 @@ func (b *Boat) pushedByPlayers(r *world.Region, e *world.Entity, pos mgl32.Vec3)
 	b.near = r.AppendEntitiesIn(b.near[:0], pos[0]-boatPushScan, pos[2]-boatPushScan, pos[0]+boatPushScan, pos[2]+boatPushScan)
 	for _, o := range b.near {
 		p, ok := o.Owner().(*Player)
-		if !ok || p.vehicle != nil || p.dead() || p.gameMode == GameModeSpectator {
+		if !ok || p.vehicle != nil || p.dead() || p.spectating() {
 			continue
 		}
 		pLo, pHi, _, ok := b.s.EntityBox(o)
