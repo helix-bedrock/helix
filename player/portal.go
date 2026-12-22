@@ -399,6 +399,9 @@ func (p *Player) teleportFeetCause(feet mgl32.Vec3, rot world.Rotation, cause in
 		return
 	}
 	p.move.fall = 0
+	if w := &p.move.wind; w.step(windFlightEnd{from: w.start, to: w.start, moved: true}) {
+		p.awardAchievement(protocol.AchievementWhoNeedsRockets)
+	}
 	p.moveZones(eyes)
 	p.send(&packet.MovePlayer{
 		EntityRuntimeID: p.runtimeID, Position: eyes, Pitch: rot.Pitch, Yaw: rot.Yaw, HeadYaw: rot.HeadYaw,

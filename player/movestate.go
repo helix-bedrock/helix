@@ -102,6 +102,8 @@ type moveState struct {
 	// sneakDown is whether the client's last input held the sneak key, so letting it go
 	// ends the sneaking the held key started (vanillaMoveFlags).
 	sneakDown bool
+	// wind is the flight a wind charge or a mace smash began.
+	wind windFlight
 }
 
 // glideInput is the client asking to start or stop gliding. A start goes through the
@@ -249,6 +251,7 @@ func (p *Player) afterMove(from mgl32.Vec3, collided bool) {
 	p.move.headInWater = m.HeadInWater
 	p.trackAir(to[1], m.OnGround || m.InWater || m.Climbing)
 	p.trackVibrations(r, &m)
+	p.tickWindFlight(r, &m)
 	sys := p.s.game.sys
 	sys.Fall(p, &m)
 	// BDS's FoodExhaustionSystem leaves out anyone riding.

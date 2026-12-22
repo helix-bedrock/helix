@@ -146,6 +146,9 @@ type Explosion struct {
 	// levers flip, candles go out), BDS's toggles_blocks. NegatesFallDamage clears the fall
 	// of everything it pushes, BDS's negates_fall_damage.
 	ToggleBlocks, NegatesFallDamage bool
+	// launches is set for the wind of an entity (a wind charge), not of an enchantment or effect:
+	// a player it hits starts a wind flight (windFlight).
+	launches bool
 }
 
 // NewExplosion returns BDS's defaults for an explosion that breaks blocks.
@@ -515,6 +518,9 @@ func (s *Host) blastEntity(r *world.Region, e *Explosion, o *world.Entity, targe
 	}
 	if e.NegatesFallDamage {
 		clearFall(o)
+		if p, ok := o.Owner().(*Player); ok && e.launches {
+			p.move.wind.launch(o.Position()[1])
+		}
 	}
 }
 

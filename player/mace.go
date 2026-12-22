@@ -70,6 +70,7 @@ func (p *Player) maceSmash(r *world.Region, target *world.Entity) {
 	}
 	v := p.Velocity()
 	p.move.fall = 0
+	p.move.wind.smash(p.entity.Position()[1])
 	p.SetVelocity(mgl32.Vec3{v[0], 0, v[2]})
 	p.showSmash(r, target, fall)
 	p.smashPush(r, target)
@@ -87,6 +88,7 @@ func (p *Player) windBurstSmash(r *world.Region) {
 	if lvl <= 0 {
 		return
 	}
+	p.move.wind.active = false
 	k := windBurstPower[min(int(lvl), len(windBurstPower))-1]
 	p.s.Explode(r, &Explosion{
 		Pos: p.feet(), Radius: windBurstRadius, Kind: ExplosionWindCharge, Attacker: p,

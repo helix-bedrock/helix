@@ -619,7 +619,7 @@ func (m *Mob) Explode(_ *mob.Mob, at behavior.Vec3, e state.Explosion) {
 	x.Fire, x.BreaksBlocks = e.Fire, e.Breaks
 	x.AllowUnderwater, x.MaxResistance = e.AllowUnderwater, e.MaxResistance
 	x.DamageScale, x.KnockbackScale = e.DamageScaling, e.KnockbackScaling
-	x.ToggleBlocks, x.NegatesFallDamage = e.TogglesBlocks, e.NegatesFallDamage
+	x.ToggleBlocks, x.NegatesFallDamage, x.launches = e.TogglesBlocks, e.NegatesFallDamage, true
 	if e.SoundEffect != "" {
 		x.Sound = e.SoundEffect
 	}

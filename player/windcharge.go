@@ -44,7 +44,7 @@ func (t *Projectile) windBurst(r *world.Region, hit projectileHit, kind projecti
 		Fire: b.CausesFire, BreaksBlocks: b.BreaksBlocks, AllowUnderwater: b.AllowUnderwater,
 		MaxResistance: noResistance, DamageScale: b.DamageScale, KnockbackScale: b.KnockbackScale,
 		Cause: DamageEntityExplosion, Particle: burstParticle(b.ParticleEffect), Sound: b.SoundEffect,
-		ToggleBlocks: b.TogglesBlocks, NegatesFallDamage: b.NegatesFallDamage,
+		ToggleBlocks: b.TogglesBlocks, NegatesFallDamage: b.NegatesFallDamage, launches: true,
 	}
 	if ex.Sound == "" {
 		ex.Sound = packet.SoundEventExplode
