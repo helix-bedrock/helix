@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/helix-bedrock/helix/command"
+	"github.com/helix-bedrock/helix/player"
 	"github.com/helix-bedrock/world/cube"
 )
 
@@ -48,6 +49,9 @@ type testForBlock struct {
 
 // Run compares the block there with the one named; states left out match any value.
 func (c testForBlock) Run(src command.Source, out *command.Output) {
+	if player.RunAtBlock(src, out, cube.Pos(c.Position.Resolve(src)), c.Run) {
+		return
+	}
 	pos := cube.Pos(c.Position.Resolve(src))
 	s, ok := spaceOf(src)
 	if !ok || !s.loaded(box{pos, pos}) {
@@ -98,6 +102,9 @@ type testForBlocks struct {
 
 // Run compares the two areas, blocks, states and block entities.
 func (c testForBlocks) Run(src command.Source, out *command.Output) {
+	if player.RunAtBlock(src, out, cube.Pos(c.Begin.Resolve(src)), c.Run) {
+		return
+	}
 	s, ok := spaceOf(src)
 	from := boxOf(src, c.Begin, c.End)
 	to := from.at(cube.Pos(c.Destination.Resolve(src)))

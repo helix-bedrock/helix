@@ -115,15 +115,26 @@ func (h *Host) PlaceCommandBlock(r *world.Region, pos cube.Pos, id uint32) bool 
 // settling are the blocks that check their support as soon as they are set; every other block
 // a command leaves without support stays until a neighbour changes. Measured on BDS.
 var settling = map[string]bool{
-	"minecraft:torch": true, "minecraft:redstone_torch": true, "minecraft:unlit_redstone_torch": true,
+	"minecraft:torch": true, "minecraft:copper_torch": true, "minecraft:redstone_torch": true, "minecraft:unlit_redstone_torch": true,
 	"minecraft:rail": true, "minecraft:golden_rail": true, "minecraft:detector_rail": true, "minecraft:activator_rail": true,
 	"minecraft:snow_layer": true, "minecraft:scaffolding": true, "minecraft:tripwire_hook": true,
 }
 
-// SettleCommandBlock lets a block a command has set pop at once when nothing holds it, for the
+// The state for the block a torch hangs on, and its value before anyone turned the torch.
+const (
+	torchFacing  = "torch_facing_direction"
+	torchUnknown = "unknown"
+)
+
+// SettleCommandBlock turns a torch set without a direction to what holds it, and lets a block a command has set pop at once when nothing holds it, for the
 // few blocks that check then. Runs: owner of the chunk.
 func (h *Host) SettleCommandBlock(r *world.Region, pos cube.Pos) {
 	b, ok := r.Block(pos, 0)
+	if ok && h.reg.Blocks.States(b)[torchFacing] == torchUnknown {
+		if facing, turns := h.attach.CommandTorch(r, pos, h.reg.Blocks.Name(b)); turns {
+			r.SetBlock(pos, 0, h.withState(b, torchFacing, facing))
+		}
+	}
 	if name := h.reg.Blocks.Name(b); ok && (settling[name] || strings.HasSuffix(name, "_button")) {
 		r.UpdateBlock(pos)
 	}

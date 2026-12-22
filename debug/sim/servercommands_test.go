@@ -17,7 +17,7 @@ import (
 
 // console runs a line on the server console and writes the answer as commandCase.want does.
 func console(w *World, line string) string {
-	return answerText(w.Server.RunCommand(line).Messages())
+	return answerText(w.Server.RunCommandAndWait(line).Messages())
 }
 
 // answerText is a command's answer as commandCase.want writes it.
@@ -35,6 +35,58 @@ func answerText(list []command.Message) string {
 		lines = append(lines, s)
 	}
 	return strings.Join(lines, " | ")
+}
+
+// TestConsoleBlocks checks the commands that work on blocks from the console, which runs on no
+// region.
+func TestConsoleBlocks(t *testing.T) {
+	const missed = `-execute.falseCondition ["if" "block"]`
+	runCommandCasesOn(t, []commandCase{
+		{"testforblock 5 100 5 dirt", `+testforblock.success ["5" "100" "5"]`},
+	}, func(w *World) {
+		for _, c := range []commandCase{
+			{"setblock 5 100 5 stone", `+setblock.success`},
+			{"setblock 5 100 5 stone", `-setblock.noChange`},
+			{"testforblock 5 100 5 stone", `+testforblock.success ["5" "100" "5"]`},
+			{"fill 5 100 5 6 100 5 dirt", `+fill.success ["2"]`},
+			{"clone 5 100 5 6 100 5 5 102 5", `+clone.success ["2"]`},
+			{"testforblocks 5 100 5 6 100 5 5 102 5", `+compare.success ["2"]`},
+			{`setblock 7 100 5 oak_log ["pillar_axis"="x"]`, `+setblock.success`},
+			{`execute if block 7 100 5 oak_log ["pillar_axis"="x"]`, `+execute.trueCondition`},
+			{`execute if block 7 100 5 oak_log`, `+execute.trueCondition`},
+			{`execute if block 7 100 5 oak_log ["pillar_axis"="y"]`, missed},
+			{`execute if block 7 100 5 oak_log ["nosuch"=1]`, `-blockstate.stateError ["nosuch" "minecraft:oak_log"] | ` + missed},
+			{`execute if block 7 100 5 oak_log run setblock 7 101 5 dirt`, `+setblock.success`},
+			{"setblock 5000 -60 5 stone", `-setblock.outOfWorld`},
+			{"fill 5000 -60 5 5001 -60 5 stone", `-fill.outOfWorld`},
+			{"clone 5000 -60 5 5001 -60 5 0 -60 0", `-generic.outOfWorld`},
+			{"testforblock 5000 -60 5 stone", `-testforblock.outOfWorld`},
+			{"execute if block 5000 -60 5 stone", `-execute.outRangedDetectPosition ["5000" "-60" "5"] | ` + missed},
+		} {
+			if got := console(w, c.line); got != c.want {
+				t.Errorf("%s: %s, want %s", c.line, got, c.want)
+			}
+		}
+	})
+}
+
+// TestCommandTorch checks what a torch set by a command hangs on.
+func TestCommandTorch(t *testing.T) {
+	is := func(z, dir string) commandCase {
+		return commandCase{`testforblock 5 100 ` + z + ` torch ["torch_facing_direction"="` + dir + `"]`, `+testforblock.success ["5" "100" "` + z + `"]`}
+	}
+	runCommandCases(t, []commandCase{
+		{"tp @s 0 100 0", ""},
+		{"setblock 6 100 5 stone", ""}, {"setblock 5 100 6 stone", ""},
+		{"setblock 5 100 5 torch", ""}, is("5", "east"),
+		{"setblock 4 100 5 glass", ""},
+		{"fill 5 100 5 5 100 5 torch", ""}, is("5", "west"),
+		{"setblock 5 99 9 stone", ""}, {"setblock 4 100 9 oak_fence", ""},
+		{"setblock 5 100 9 torch", ""}, is("9", "top"),
+		{"setblock 5 100 12 torch", ""}, {"testforblock 5 100 12 air", `+testforblock.success ["5" "100" "12"]`},
+		{"setblock 4 100 15 stone", ""},
+		{"setblock 5 100 15 redstone_torch", ""}, {"testforblock 5 100 15 air", `+testforblock.success ["5" "100" "15"]`},
+	})
 }
 
 // TestCheatsOff checks what BDS lets an operator run while the world's cheats are off.

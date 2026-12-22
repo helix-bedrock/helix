@@ -92,14 +92,19 @@ func OnPermission(s *Setup, fn func(e *PermissionEvent), p Priority, opts ...Lis
 
 // ConsoleSource is the server console running a command: the server's owner, at the
 // Owner command level, with no place in the world (selectors look from 0, 0, 0).
-type ConsoleSource struct{ h *Host }
+type ConsoleSource struct {
+	h *Host
+	// waits is set when commands may wait for a region (Host.RunConsoleAndWait).
+	waits bool
+}
 
 // Console is the console's command source. Runs: anywhere.
 func (h *Host) Console() *ConsoleSource { return &ConsoleSource{h: h} }
 
 // RunConsole runs a line typed on the server console, with or without the slash, as the
 // server's owner, and returns what the console is told. Runs: anywhere; commands that change
-// a player do it on the player's region.
+// a player do it on the player's region, and commands that work on blocks do it at the next tick
+// of the region that holds them, without an answer here (RunConsoleAndWait has it).
 func (h *Host) RunConsole(line string) *command.Output {
 	return h.commands.Execute(h.Console(), line)
 }

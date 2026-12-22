@@ -150,6 +150,9 @@ func (c setBlockPlain) Run(src command.Source, out *command.Output) {
 
 // Run sets the block.
 func (c setBlockStates) Run(src command.Source, out *command.Output) {
+	if player.RunAtBlock(src, out, cube.Pos(c.Position.Resolve(src)), c.Run) {
+		return
+	}
 	pos := cube.Pos(c.Position.Resolve(src))
 	s, ok := spaceOf(src)
 	if !ok || !s.loaded(box{pos, pos}) {
@@ -267,6 +270,9 @@ type fillArgs struct {
 
 // runFill sets every block of the area, then tells the neighbours of each.
 func runFill(src command.Source, out *command.Output, a fillArgs) {
+	if player.RunAtBlock(src, out, a.area.lo, func(src command.Source, out *command.Output) { runFill(src, out, a) }) {
+		return
+	}
 	if n := a.area.volume(fillMax); n > fillMax {
 		out.Fail("commands.fill.tooManyBlocks", strconv.Itoa(n), strconv.Itoa(fillMax))
 		return

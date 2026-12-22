@@ -537,6 +537,25 @@ func TorchState(face cube.Face) string {
 	return "top"
 }
 
+// commandTorchSides are the faces of a torch's holder in the order a command tries them: the
+// wall to the west first, then east, north and south.
+var commandTorchSides = [...]cube.Face{cube.FaceEast, cube.FaceWest, cube.FaceSouth, cube.FaceNorth}
+
+// CommandTorch is the torch_facing_direction of a torch a command puts at pos without one: on
+// the first wall that is a full block, else on the floor. Only the plain and the copper torch
+// turn; the others keep the state they were set with. Measured on BDS. Runs: owner of the chunk.
+func (t *Table) CommandTorch(r *world.Region, pos cube.Pos, name string) (state string, turns bool) {
+	if name != blockname.Torch && name != blockname.CopperTorch {
+		return "", false
+	}
+	for _, f := range commandTorchSides {
+		if t.holdsTorch(r, pos.Side(f.Opposite()), f) {
+			return TorchState(f), true
+		}
+	}
+	return TorchState(cube.FaceUp), true
+}
+
 // torchFaceOf is TorchState turned around; an unknown direction counts as the
 // floor, as in BDS.
 func torchFaceOf(state string) cube.Face {

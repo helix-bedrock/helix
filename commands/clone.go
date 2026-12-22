@@ -57,6 +57,9 @@ type cloneFiltered struct {
 
 // Run copies every block, or every one but air.
 func (c cloneAll) Run(src command.Source, out *command.Output) {
+	if player.RunAtBlock(src, out, cube.Pos(c.Begin.Resolve(src)), c.Run) {
+		return
+	}
 	s, ok := spaceOf(src)
 	if !ok {
 		out.Fail("commands.generic.outOfWorld")
@@ -75,6 +78,9 @@ func (c cloneAll) Run(src command.Source, out *command.Output) {
 
 // Run copies only the block named.
 func (c cloneFiltered) Run(src command.Source, out *command.Output) {
+	if player.RunAtBlock(src, out, cube.Pos(c.Begin.Resolve(src)), c.Run) {
+		return
+	}
 	s, ok := spaceOf(src)
 	if !ok {
 		out.Fail("commands.generic.outOfWorld")

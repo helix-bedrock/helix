@@ -399,6 +399,18 @@ func (s *Server) RunCommand(line string) *command.Output {
 	return h.RunConsole(line)
 }
 
+// RunCommandAndWait is RunCommand for a goroutine that may wait: a command that works on
+// blocks, such as /setblock, is answered once the region that holds them has run it, which
+// RunCommand does not wait for. Never call it from a listener or anything else that runs on a
+// region, which would wait for itself.
+func (s *Server) RunCommandAndWait(line string) *command.Output {
+	h := s.Host()
+	if h == nil {
+		return nil
+	}
+	return h.RunConsoleAndWait(line)
+}
+
 // Redstone returns the numbers redstone runs by now. Change a copy and give it to
 // [Server.SetRedstone].
 func (s *Server) Redstone() circuit.Config { return *s.redstone.Get() }

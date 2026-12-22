@@ -28,7 +28,7 @@ func readConsole(ctx context.Context, log *slog.Logger, srv *helix.Server, in io
 		if line == "" {
 			continue
 		}
-		out := srv.RunCommand(line)
+		out := srv.RunCommandAndWait(line)
 		if out == nil && line == "stop" {
 			log.Info("Stopping the server")
 			shutdown()

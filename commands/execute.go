@@ -28,7 +28,7 @@ var executeSpec = command.Spec{
 	Overloads: []command.Runnable{
 		executeAs{}, executeAt{}, executeIn{}, executePositioned{}, executePositionedAs{},
 		executeRotated{}, executeRotatedAs{}, executeFacing{}, executeFacingEntity{},
-		executeAlign{}, executeAnchored{}, executeIfBlock{}, executeIfBlocks{}, executeIfEntity{},
+		executeAlign{}, executeAnchored{}, executeIfBlockStates{}, executeIfBlock{}, executeIfBlocks{}, executeIfEntity{},
 		executeIfScore{}, executeIfScoreMatches{}, executeRun{},
 	},
 }
@@ -549,19 +549,59 @@ type executeIfBlock struct {
 	ChainedCommand      command.Optional[command.Chain]
 }
 
+// executeIfBlockStates is /execute if|unless block <position> <block> <blockStates> [chain].
+type executeIfBlockStates struct {
+	Subcommand          execWord[optIfUnless]
+	SecondarySubcommand execWord[optBlock] `cmd:"secondary subcommand"`
+	Position            command.BlockPosition
+	Block               command.Block
+	BlockStates         command.BlockStates
+	ChainedCommand      command.Optional[command.Chain]
+}
+
+// Run starts the chain.
+func (e executeIfBlockStates) Run(src command.Source, out *command.Output) {
+	startExecute(e, src, out)
+}
+
 // Run starts the chain.
 func (e executeIfBlock) Run(src command.Source, out *command.Output) { startExecute(e, src, out) }
 
-// step tests whether the block there is of the type named, whatever its states.
+// step tests the block without states, which match any.
 func (e executeIfBlock) step(x *execRun, c *player.ContextSource) {
+	executeIfBlockStates{Subcommand: e.Subcommand, Position: e.Position, Block: e.Block, ChainedCommand: e.ChainedCommand}.step(x, c)
+}
+
+// step tests whether the block there is of the type named, with the states given.
+func (e executeIfBlockStates) step(x *execRun, c *player.ContextSource) {
 	at := cube.Pos(e.Position.Resolve(c))
-	name, _, ok := player.BlockAt(c, c.Dimension(), at)
+	if x.atBlock(e, c, at) {
+		return
+	}
+	_, id, ok := player.BlockAt(c, c.Dimension(), at)
 	if !ok || !inHeight(c, at[1]) {
 		x.conditionError(string(e.Subcommand), "block", "commands.execute.outRangedDetectPosition",
 			strconv.Itoa(at[0]), strconv.Itoa(at[1]), strconv.Itoa(at[2]))
 		return
 	}
-	x.condition(c, string(e.Subcommand), "block", name == blockID(string(e.Block)), 0, false, e.ChainedCommand)
+	h, ok := player.SourceHost(c)
+	if !ok {
+		return
+	}
+	want, key, params := h.ParseCommandBlock(blockID(string(e.Block)), e.BlockStates)
+	if key != "" {
+		x.conditionError(string(e.Subcommand), "block", key, params...)
+		return
+	}
+	x.condition(c, string(e.Subcommand), "block", want.Matches(h, id), 0, false, e.ChainedCommand)
+}
+
+// atBlock takes a step the console typed to the region that holds the block at pos, as
+// player.RunAtBlock; false when the step is to go on where it is.
+func (x *execRun) atBlock(s execStep, c *player.ContextSource, pos cube.Pos) bool {
+	return player.RunAtBlock(c, x.out, pos, func(src command.Source, out *command.Output) {
+		s.step(&execRun{out: out, origin: x.origin}, player.NewContextSource(src))
+	})
 }
 
 // inHeight reports whether a y is inside the context dimension's build height.
@@ -613,6 +653,9 @@ func (e executeIfBlocks) step(x *execRun, c *player.ContextSource) {
 	top := cube.Pos{d[0] + hi[0] - lo[0], d[1] + hi[1] - lo[1], d[2] + hi[2] - lo[2]}
 	if !inHeight(c, lo[1]) || !inHeight(c, hi[1]) || !inHeight(c, d[1]) || !inHeight(c, top[1]) {
 		x.conditionError(word, "blocks", "commands.generic.outOfWorld")
+		return
+	}
+	if x.atBlock(e, c, lo) {
 		return
 	}
 	dim := c.Dimension()
@@ -690,9 +733,10 @@ func (e executeRun) Run(src command.Source, out *command.Output) { startExecute(
 // executor is a player on another region runs there at its next tick, and the player who
 // typed /execute is told its lines then.
 func (e executeRun) step(x *execRun, c *player.ContextSource) {
+	here := player.SourceRegion(c)
 	c.RunOnExecutor(func(c *player.ContextSource) {
 		out := e.Command.Run(c)
-		if player.SourceRegion(c) == player.SourceRegion(c.Origin()) {
+		if player.SourceRegion(c) == here {
 			x.out.Append(out)
 			return
 		}
