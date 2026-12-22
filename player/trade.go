@@ -2,6 +2,7 @@ package player
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io/fs"
 	"math"
@@ -68,42 +69,126 @@ const (
 )
 
 // tradeTable is a trade table file.
-type tradeTable struct {
-	Tiers []tradeTier `json:"tiers"`
-}
+type tradeTable struct{ Tiers []tradeTier }
 
-// tradeTier is one tier: its trades in groups, or one list taken whole.
+// tradeTier is one tier: the experience it opens at and its trades in groups. A tier that
+// lists its trades without groups has one group taken whole.
 type tradeTier struct {
-	TotalExpRequired int32        `json:"total_exp_required"`
-	Groups           []tradeGroup `json:"groups"`
-	Trades           []tradeEntry `json:"trades"`
+	TotalExpRequired int32
+	Groups           []tradeGroup
 }
 
-// tradeGroup is a group the tier picks num_to_select trades from; 0 takes them all.
+// tradeGroup is a group the tier picks NumToSelect trades from; -1 takes them all.
 type tradeGroup struct {
 	NumToSelect int32        `json:"num_to_select"`
 	Trades      []tradeEntry `json:"trades"`
 }
 
-// tradeEntry is one trade of a table. Every vanilla table sets trader_exp, max_uses and
-// reward_exp; the defaults for a table that leaves them out were not read from BDS.
+// UnmarshalJSON reads a group; without num_to_select it is taken whole.
+func (g *tradeGroup) UnmarshalJSON(b []byte) error {
+	type plain tradeGroup
+	*g = tradeGroup{NumToSelect: -1}
+	return json.Unmarshal(b, (*plain)(g))
+}
+
+// tradeEntry is one trade of a table. Weight is its share when a group picks some of its
+// trades; it is only checked, the picks do not use it yet (no vanilla table has one).
 type tradeEntry struct {
 	Wants     []tradeItem `json:"wants"`
 	Gives     []tradeItem `json:"gives"`
-	TraderExp *int32      `json:"trader_exp"`
-	MaxUses   *int32      `json:"max_uses"`
-	RewardExp *bool       `json:"reward_exp"`
+	TraderExp int32       `json:"trader_exp"`
+	MaxUses   int32       `json:"max_uses"`
+	RewardExp bool        `json:"reward_exp"`
+	Weight    int32       `json:"weight"`
+}
+
+// UnmarshalJSON reads a trade with the defaults of what it leaves out.
+func (e *tradeEntry) UnmarshalJSON(b []byte) error {
+	type plain tradeEntry
+	*e = tradeEntry{TraderExp: 1, MaxUses: 7, RewardExp: true, Weight: 1}
+	return json.Unmarshal(b, (*plain)(e))
+}
+
+// parseTradeTable reads a trade table file. As on BDS a tier or group without a list of
+// trades, a weight below 1 and a group that asks for more trades than it has fail the whole
+// table, while a trade that wants or gives nothing is left out.
+func parseTradeTable(raw []byte) (*tradeTable, error) {
+	var file struct {
+		Tiers []struct {
+			TotalExpRequired *int32       `json:"total_exp_required"`
+			Groups           []tradeGroup `json:"groups"`
+			Trades           []tradeEntry `json:"trades"`
+		} `json:"tiers"`
+	}
+	if err := json.Unmarshal(raw, &file); err != nil {
+		return nil, err
+	}
+	if file.Tiers == nil {
+		return nil, errors.New("tiers must be a list")
+	}
+	t := &tradeTable{}
+	for i, in := range file.Tiers {
+		tier := tradeTier{TotalExpRequired: int32(i), Groups: in.Groups} //nolint:gosec // few tiers
+		if in.TotalExpRequired != nil {
+			tier.TotalExpRequired = *in.TotalExpRequired
+		}
+		if tier.Groups == nil {
+			tier.Groups = []tradeGroup{{NumToSelect: -1, Trades: in.Trades}}
+		}
+		for gi := range tier.Groups {
+			if err := tier.Groups[gi].check(); err != nil {
+				return nil, fmt.Errorf("tier %d, group %d: %w", i, gi, err)
+			}
+		}
+		t.Tiers = append(t.Tiers, tier)
+	}
+	return t, nil
+}
+
+// check leaves out the trades that want or give nothing and reports what the group cannot
+// have.
+func (g *tradeGroup) check() error {
+	if g.Trades == nil {
+		return errors.New("trades must be a list")
+	}
+	kept := g.Trades[:0]
+	for _, e := range g.Trades {
+		if len(e.Wants) == 0 || len(e.Gives) == 0 {
+			continue
+		}
+		if e.Weight <= 0 {
+			return fmt.Errorf("weight %d is below 1", e.Weight)
+		}
+		kept = append(kept, e)
+	}
+	g.Trades = kept
+	if int(g.NumToSelect) > len(kept) {
+		return fmt.Errorf("num_to_select is %d for %d trades", g.NumToSelect, len(kept))
+	}
+	return nil
 }
 
 // tradeItem is a want or give: an item, or a choice of items, each with its filters.
 type tradeItem struct {
 	Item            string            `json:"item"`
-	Quantity        json.RawMessage   `json:"quantity"`
+	Quantity        tradeRange        `json:"quantity"`
 	PriceMultiplier float32           `json:"price_multiplier"`
 	Functions       []json.RawMessage `json:"functions"`
 	Filters         json.RawMessage   `json:"filters"`
 	Choice          []tradeItem       `json:"choice"`
 	filter          *definition.Filter
+}
+
+// UnmarshalJSON reads a want or give: one of the item, unless it has a quantity. The least
+// wins over a smaller most.
+func (it *tradeItem) UnmarshalJSON(b []byte) error {
+	type plain tradeItem
+	*it = tradeItem{Quantity: tradeRange{Min: 1, Max: 1}}
+	if err := json.Unmarshal(b, (*plain)(it)); err != nil {
+		return err
+	}
+	it.Quantity.Max = max(it.Quantity.Min, it.Quantity.Max)
+	return nil
 }
 
 // tradeFunction is one function on a give.
@@ -175,13 +260,13 @@ func (s *Host) loadTradeTables() error {
 		if err != nil {
 			return fmt.Errorf("player: trade table %s: %w", path, err)
 		}
-		var t tradeTable
-		if err := json.Unmarshal(raw, &t); err != nil {
+		t, err := parseTradeTable(raw)
+		if err != nil {
 			s.log.Debug("trade table not read", "path", path, "err", err)
 			return nil
 		}
-		s.compileTradeFilters(&t)
-		s.tradeTables[strings.TrimPrefix(path, "vanilla/")] = &t
+		s.compileTradeFilters(t)
+		s.tradeTables[strings.TrimPrefix(path, "vanilla/")] = t
 		return nil
 	})
 }
@@ -203,12 +288,7 @@ func (s *Host) compileTradeFilters(t *tradeTable) {
 		}
 	}
 	for ti := range t.Tiers {
-		tier := &t.Tiers[ti]
-		for _, e := range tier.Trades {
-			compile(e.Wants)
-			compile(e.Gives)
-		}
-		for _, g := range tier.Groups {
+		for _, g := range t.Tiers[ti].Groups {
 			for _, e := range g.Trades {
 				compile(e.Wants)
 				compile(e.Gives)
@@ -284,11 +364,7 @@ func (o *Mob) generateTrades(path string) {
 	}
 	rnd := o.m.Rand()
 	for ti, tier := range table.Tiers {
-		groups := tier.Groups
-		if len(tier.Trades) != 0 {
-			groups = append([]tradeGroup{{Trades: tier.Trades}}, groups...)
-		}
-		for _, g := range groups {
+		for _, g := range tier.Groups {
 			picks := g.Trades
 			if g.NumToSelect > 0 && int(g.NumToSelect) < len(picks) {
 				order := make([]int, len(picks))
@@ -343,18 +419,9 @@ func (o *Mob) makeOffer(e tradeEntry, tier int32) (tradeOffer, bool) {
 		wants[0].Count = uint8(min(cost, 255)) //nolint:gosec // bounded
 	}
 	off := tradeOffer{buyA: wants[0], sell: sell, baseA: int32(wants[0].Count), multA: mults[0], tier: tier,
-		traderExp: 1, maxUses: 7, rewardExp: true}
+		traderExp: e.TraderExp, maxUses: e.MaxUses, rewardExp: e.RewardExp}
 	if len(wants) > 1 {
 		off.buyB, off.baseB, off.multB = wants[1], int32(wants[1].Count), mults[1]
-	}
-	if e.TraderExp != nil {
-		off.traderExp = *e.TraderExp
-	}
-	if e.MaxUses != nil {
-		off.maxUses = *e.MaxUses
-	}
-	if e.RewardExp != nil {
-		off.rewardExp = *e.RewardExp
 	}
 	off.netID = o.s.tradeIDs.Add(1)
 	return off, true
@@ -379,15 +446,9 @@ func (o *Mob) tradeStack(it tradeItem) (s ItemStack, mult float32, cost int32, o
 		return ItemStack{}, 0, 0, false
 	}
 	name, aux := tradeItemName(it.Item)
-	count := int32(1)
-	if len(it.Quantity) != 0 {
-		var q tradeRange
-		if json.Unmarshal(it.Quantity, &q) == nil {
-			count = q.Min
-			if q.Max > q.Min {
-				count += rnd.NextInt(q.Max - q.Min)
-			}
-		}
+	count := it.Quantity.Min
+	if it.Quantity.Max > count {
+		count += rnd.NextInt(it.Quantity.Max - count)
 	}
 	st, made := o.s.tradeItem(name, aux, count)
 	if !made {
