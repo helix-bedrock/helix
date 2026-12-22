@@ -246,6 +246,7 @@ func (p *Player) equipInteractSlot(o *Mob, it interaction) bool {
 		worn := o.items.stacks[slot]
 		o.setItem(slot, one)
 		p.useUpHeld()
+		p.awardTNTCube(o, one)
 		if !worn.Empty() {
 			if rest := p.Give(worn); !rest.Empty() {
 				p.s.game.sys.DropItem(p, rest, false)

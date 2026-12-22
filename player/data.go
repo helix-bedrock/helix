@@ -40,6 +40,7 @@ func (p *Player) load() (pos mgl32.Vec3, rot world.Rotation, ok bool) {
 	}
 	p.loadArmorVisibility(data)
 	p.inventory.load(data, func() int32 { return p.s.stackIDs.Add(1) })
+	p.froglights = p.inventory.countFroglights()
 	p.inventory.offload(p.s)
 	p.uiLeftovers = p.inventory.takeUIItems(p.s.reg, func() int32 { return p.s.stackIDs.Add(1) }, !savedDead)
 	p.loadSpawn(data)

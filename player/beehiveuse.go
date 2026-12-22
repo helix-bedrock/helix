@@ -4,6 +4,7 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/helix/world"
+	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
 
@@ -55,10 +56,12 @@ func (p *Player) useBeehive(r *world.Region, u *BlockUse) bool {
 	}
 	if held.Name == itemname.Shears {
 		p.shearHive(r, pos)
-	} else {
-		p.bottleHoney(r, pos)
+		p.s.setHoneyLevel(r, pos, 0)
+		return true
 	}
+	p.bottleHoney(r, pos)
 	p.s.setHoneyLevel(r, pos, 0)
+	p.sendFact(&protocol.ExtractHoneyEvent{})
 	return true
 }
 

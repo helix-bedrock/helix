@@ -566,6 +566,10 @@ func (o *Mob) price(p *Player, off *tradeOffer) uint8 {
 	return uint8(min(max(price, 1), int32(off.buyA.maxStack(o.s.reg)))) //nolint:gosec // bounded
 }
 
+// discounted reports whether the player the offer was last priced for pays less than its base
+// price. Only the first item's price ever changes.
+func (off *tradeOffer) discounted() bool { return off.baseA > int32(off.buyA.Count) }
+
 // openTrade opens the villager's trade window for the player (the interaction):
 // it records the player, prices the offers for it, sends UpdateTrade and plays the haggle
 // sound. False when the villager does not trade now: no table, a baby, or another player
@@ -790,6 +794,9 @@ func (p *Player) afterTrade(index int, times uint8) {
 			at := o.entity.Position()
 			at[1] += 0.5
 			p.s.SpawnExperience(r, at, orbs)
+		}
+		if off.discounted() {
+			p.awardAchievement(protocol.AchievementBuyLowSellHigh)
 		}
 	}
 	o.syncTradeWants()

@@ -1,6 +1,7 @@
 package player
 
 import (
+	"encoding/json"
 	"testing"
 
 	"github.com/go-gl/mathgl/mgl32"
@@ -10,6 +11,7 @@ import (
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
 
+	"github.com/helix-bedrock/helix/mob"
 	"github.com/helix-bedrock/helix/world"
 )
 
@@ -57,7 +59,7 @@ func TestMobAchievements(t *testing.T) {
 	at := mgl32.Vec3{8.5, float32(y + 1), 8.5}
 	// stand puts the player's eyes up blocks above the mobs' feet.
 	stand := func(up float32) {
-		p.entity = d.NewEntity(world.EntityConfig{UniqueID: 2, RuntimeID: p.s.runtimeIDs.Add(1), Pos: at.Add(mgl32.Vec3{0, up, 0}), Owner: p})
+		p.entity = d.NewEntity(world.EntityConfig{UniqueID: 1000, RuntimeID: p.s.runtimeIDs.Add(1), Pos: at.Add(mgl32.Vec3{0, up, 0}), Owner: p})
 	}
 	stand(eyeHeight)
 	var ghast, near *Mob
@@ -150,6 +152,149 @@ func TestIceBalled(t *testing.T) {
 		p.gameMode = GameModeCreative
 		if o.iceBalled(p) {
 			t.Error("a creative player counts")
+		}
+	})
+}
+
+// flushes counts how often what fn does sends to the player's client: once per award, as a test's
+// player has no client to read what was sent.
+func flushes(p *Player, fn func()) (n int) {
+	old := p.flush
+	p.flush = func() { n++ }
+	fn()
+	p.flush = old
+	return n
+}
+
+// TestFroglights checks that all three froglights count once the last is added, again for each one
+// more, and neither for losing one nor in creative.
+func TestFroglights(t *testing.T) {
+	p, d, _ := cartWorld(t, "minecraft:stone", nil)
+	onRegion(d, func(*world.Region) {
+		p.entity = d.NewEntity(world.EntityConfig{UniqueID: 1000, RuntimeID: p.s.runtimeIDs.Add(1), Owner: p})
+		p.gameMode = GameModeSurvival
+		for i, c := range []struct {
+			// slot gets count of the froglight, want awards follow in mode.
+			slot, light, count int
+			mode               int32
+			want               int
+		}{
+			{0, 0, 1, GameModeSurvival, 0}, {1, 1, 1, GameModeSurvival, 0}, {2, 2, 1, GameModeSurvival, 1},
+			{2, 2, 1, GameModeSurvival, 0}, {1, 1, 3, GameModeSurvival, 1}, {1, 1, 2, GameModeSurvival, 0},
+			{3, 0, 1, GameModeCreative, 0}, {0, 0, 0, GameModeSurvival, 0},
+		} {
+			p.gameMode = c.mode
+			p.inventory.main[c.slot] = ItemStack{Name: froglightNames[c.light], Count: uint8(c.count)} //nolint:gosec // small
+			if c.count == 0 {
+				p.inventory.main[c.slot] = ItemStack{}
+			}
+			if got := flushes(p, p.awardFroglights); got != c.want {
+				t.Errorf("step %d: %d awards, want %d", i, got, c.want)
+			}
+		}
+	})
+}
+
+// TestDiscountedTrade checks that only a price under the base price counts.
+func TestDiscountedTrade(t *testing.T) {
+	for count, want := range map[uint8]bool{9: true, 10: false, 11: false} {
+		off := tradeOffer{baseA: 10, buyA: ItemStack{Name: "minecraft:emerald", Count: count}}
+		if off.discounted() != want {
+			t.Errorf("paying %d of 10: %v", count, !want)
+		}
+	}
+}
+
+// TestMobUseAchievements checks the achievements of using an item on a mob: a dolphin counts the
+// first time it is fed, and a sulfur cube takes TNT from a survival player.
+func TestMobUseAchievements(t *testing.T) {
+	p, d, y := cartWorld(t, "minecraft:stone", nil)
+	p.s.setUpMobs()
+	p.flush = func() {}
+	at := mgl32.Vec3{8.5, float32(y + 1), 8.5}
+	var dolphin, cube *Mob
+	onRegion(d, func(*world.Region) {
+		p.entity = d.NewEntity(world.EntityConfig{UniqueID: 1000, RuntimeID: p.s.runtimeIDs.Add(1), Pos: at.Add(mgl32.Vec3{0, eyeHeight, 0}), Owner: p})
+		dolphin, _ = p.s.SpawnMobEvent(d, entityname.Dolphin, at, 0, "ageable_grow_up")
+		cube, _ = p.s.SpawnMobEvent(d, entityname.SulfurCube, at, 0, "minecraft:spawn_medium")
+	})
+	if dolphin == nil || cube == nil {
+		t.Skip("no dolphin or sulfur cube")
+	}
+	ticks := 0
+	waitRegion(t, d, func(*world.Region) bool { ticks++; return ticks > 5 })
+	onRegion(d, func(*world.Region) {
+		p.gameMode = GameModeSurvival
+		p.inventory.main[p.inventory.held] = ItemStack{Name: "minecraft:cod", Count: 5}
+		// Each feeding sends once by itself.
+		if n := flushes(p, func() { p.bribeMob(dolphin) }); n != 2 {
+			t.Errorf("feeding the dolphin sent %d times", n)
+		}
+		if n := flushes(p, func() { p.bribeMob(dolphin) }); n > 1 {
+			t.Errorf("feeding it again sent %d times", n)
+		}
+		p.inventory.main[p.inventory.held] = ItemStack{Name: "minecraft:tnt", Count: 2}
+		raw, ok := cube.m.Interact(actorOf(p.entity))
+		if !ok {
+			t.Error("the sulfur cube refuses TNT")
+			return
+		}
+		var it interaction
+		if err := json.Unmarshal(raw, &it); err != nil {
+			t.Error(err)
+			return
+		}
+		if n := flushes(p, func() { p.equipInteractSlot(cube, it) }); n != 1 || cube.items.stacks[mob.EquipMainhand].Name != "minecraft:tnt" {
+			t.Errorf("giving the cube TNT sent %d times, it holds %q", n, cube.items.stacks[mob.EquipMainhand].Name)
+		}
+		p.gameMode = GameModeCreative
+		if n := flushes(p, func() { p.awardTNTCube(cube, ItemStack{Name: "minecraft:tnt", Count: 1}) }); n != 0 {
+			t.Error("creative counts")
+		}
+	})
+}
+
+// TestAxolotlHelp checks that killing the mob an axolotl is after gives the player regeneration and
+// the achievement, and any other kill neither.
+func TestAxolotlHelp(t *testing.T) {
+	p, d, y := cartWorld(t, "minecraft:stone", nil)
+	p.s.setUpMobs()
+	p.flush = func() {}
+	at := mgl32.Vec3{8.5, float32(y + 1), 8.5}
+	var axolotl, prey *Mob
+	onRegion(d, func(r *world.Region) {
+		p.entity = d.NewEntity(world.EntityConfig{UniqueID: 1000, RuntimeID: p.s.runtimeIDs.Add(1), Pos: at.Add(mgl32.Vec3{0, eyeHeight, 0}), Owner: p})
+		d.Add(p.entity)
+		axolotl, _ = p.s.SpawnMobEvent(d, entityname.Axolotl, at, 0, "")
+		prey, _ = p.s.SpawnMobEvent(d, entityname.Cod, at, 0, "")
+	})
+	if axolotl == nil || prey == nil {
+		t.Skip("no axolotl or cod")
+	}
+	ticks := 0
+	waitRegion(t, d, func(*world.Region) bool { ticks++; return ticks > 5 })
+	onRegion(d, func(r *world.Region) {
+		me := behavior.ID(p.entity.UniqueID())
+		if p.s.ownerPlayer(r, me) == nil {
+			t.Error("the player is not found")
+			return
+		}
+		if n := flushes(p, func() { prey.helpKiller(r, me) }); n != 0 {
+			t.Errorf("%d awards without an axolotl after it", n)
+		}
+		axolotl.m.SetTarget(prey.m.ID())
+	})
+	waitRegion(t, d, func(r *world.Region) bool {
+		done := false
+		axolotl.m.SetTarget(prey.m.ID())
+		if n := flushes(p, func() { prey.helpKiller(r, behavior.ID(p.entity.UniqueID())) }); n > 0 {
+			done = true
+		}
+		return done
+	})
+	onRegion(d, func(*world.Region) {
+		if e, ok := p.effects.Get(EffectRegeneration); !ok || e.Duration <= 0 || e.Duration > 100 {
+			t.Errorf("regeneration %+v %v", e, ok)
 		}
 	})
 }

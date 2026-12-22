@@ -342,6 +342,7 @@ func (p *Player) sendSlot(i int) {
 // sendEquipment shows the players who see this one what it holds, if that
 // changed.
 func (p *Player) sendEquipment() {
+	p.awardFroglights()
 	if p.armorChanged() {
 		p.awardNetherite()
 		p.showArmor()

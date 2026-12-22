@@ -1,8 +1,10 @@
 package player
 
 import (
+	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/state"
 	"github.com/helix-bedrock/helix/mob"
+	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
 )
 
@@ -42,11 +44,15 @@ func (p *Player) trustMob(o *Mob) bool {
 // shows eating it and is bribed (callback).
 func (p *Player) bribeMob(o *Mob) bool {
 	held := p.inventory.Held()
+	bribed := o.m.Flag(behavior.FlagTreasure)
 	if held.Empty() || !o.m.Bribe(mob.HeldItem{Name: held.Name}) {
 		return false
 	}
 	p.useUpHeld()
 	p.showFeed(o, held)
+	if !bribed {
+		p.awardAchievement(protocol.AchievementEcholocation)
+	}
 	p.flush()
 	return true
 }

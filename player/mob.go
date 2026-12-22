@@ -670,6 +670,7 @@ func (m *Mob) hurtWith(amount float32, by behavior.ID, cause DamageCause, ignore
 		if k := m.killerMob(r); k != nil {
 			k.CelebrateKill(r, m.m)
 		}
+		m.helpKiller(r, by)
 	}
 	return dealt
 }

@@ -265,6 +265,8 @@ type Player struct {
 	shownSlot uint8
 	// shownArmor is the stack IDs of the armour those who see the player were shown.
 	shownArmor [armorSize]int32
+	// froglights is how many of each froglight its inventory last held (achievement.go).
+	froglights froglightCounts
 	// shownOffhand is the offhand item those who see the player were shown.
 	shownOffhand ItemStack
 	// breakSpeed multiplies the player's break speed; reachScale its

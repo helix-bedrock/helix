@@ -9,6 +9,7 @@ import (
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/mcdb"
 
+	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix-data/itemname"
 )
@@ -182,9 +183,67 @@ func (m *Mob) iceBalled(by *Player) bool {
 	if by == nil || !m.died || m.struckBy != nameIceBall || m.m.Type() != entityname.Frostbite {
 		return false
 	}
-	mode := by.gameMode
-	if mode == GameModeDefault {
-		mode = by.s.level.GameMode
+	return by.GameMode() == GameModeSurvival
+}
+
+// froglightNames is the three froglights the achievement wants.
+var froglightNames = [...]string{blockname.OchreFroglight, blockname.VerdantFroglight, blockname.PearlescentFroglight}
+
+// froglightCounts is how many of each of froglightNames an inventory holds.
+type froglightCounts [len(froglightNames)]int32
+
+// countFroglights counts the froglights in the inventory's main slots.
+func (inv *playerItems) countFroglights() (n froglightCounts) {
+	for i := range inv.main {
+		if inv.main[i].Empty() {
+			continue
+		}
+		for k, name := range froglightNames {
+			if inv.main[i].Name == name {
+				n[k] += int32(inv.main[i].Count)
+			}
+		}
 	}
-	return mode == GameModeSurvival
+	return n
+}
+
+// awardFroglights awards the player, unless in creative, the achievement for holding all three
+// froglights, each time it gets one more of any of them. It runs after what the player holds
+// changed.
+func (p *Player) awardFroglights() {
+	now, was := p.inventory.countFroglights(), p.froglights
+	p.froglights = now
+	if now[0] > was[0] || now[1] > was[1] || now[2] > was[2] {
+		if now[0] > 0 && now[1] > 0 && now[2] > 0 && !p.creative() {
+			p.awardAchievement(protocol.AchievementWithOurPowersCombined)
+		}
+	}
+}
+
+// awardTNTCube awards a survival player the achievement for giving a sulfur cube TNT.
+func (p *Player) awardTNTCube(o *Mob, given ItemStack) {
+	if given.Name == blockname.Tnt && o.m.Type() == entityname.SulfurCube && p.GameMode() == GameModeSurvival {
+		p.awardAchievement(protocol.AchievementUhOh)
+	}
+}
+
+// helpKiller gives the player or mob with the ID by, which just killed the mob, the regeneration
+// of the axolotls that were after it, and awards a player the achievement for that help.
+func (m *Mob) helpKiller(r *world.Region, by behavior.ID) {
+	if by == behavior.NoID {
+		return
+	}
+	p := m.s.ownerPlayer(r, by)
+	var killer behavior.Actor
+	if p != nil {
+		killer = actorOf(p.entity)
+	} else if k := m.s.Mob(r, by); k != nil {
+		killer = k
+	}
+	if killer == nil {
+		return
+	}
+	for n := m.m.HelpKiller(r, killer); p != nil && n > 0; n-- {
+		p.awardAchievement(protocol.AchievementFriend)
+	}
 }

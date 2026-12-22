@@ -5,6 +5,29 @@ import (
 	"github.com/helix-bedrock/helix/world"
 )
 
+// helpReach is how far from a killed mob the mobs that help its killer are looked for: farther
+// than any mob keeps after a target that has minecraft:combat_regeneration.
+const helpReach = 32
+
+// HelpKiller gives killer, which just killed the mob, the buff of every mob with
+// minecraft:combat_regeneration that was after it (axolotls help a player with regeneration), as
+// BDS. It returns how many helped. Run it in the mob's death.
+func (m *Mob) HelpKiller(r *world.Region, killer behavior.Actor) int {
+	g := behavior.Vec3{X: helpReach, Y: helpReach, Z: helpReach}
+	b := m.Box()
+	helped := 0
+	for _, a := range m.rt.Env.Entities(r, nil, m.id, behavior.Box{Min: sub3(b.Min, g), Max: add3(b.Max, g)}) {
+		o := m.rt.Env.Mob(r, a.ID())
+		if o == nil || o.states == nil || o.states.CombatRegeneration == nil || o.stateEnv.Self == nil || o.Dead() {
+			continue
+		}
+		if o.states.CombatRegeneration.TargetKilled(&o.stateEnv, stateActions{o}, m.id, killer) {
+			helped++
+		}
+	}
+	return helped
+}
+
 // CelebrateKill starts the killer's minecraft:celebrate_hunt, as BDS 1.26.60's mob death
 // does: the victim must pass celebration_targets (the victim is the filter's self), one roll
 // picks the special celebration, and with broadcast every mob of the killer's type whose box
