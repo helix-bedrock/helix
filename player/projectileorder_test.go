@@ -53,6 +53,26 @@ func flyScene(t *testing.T, ticks int, flights ...flyer) (hits []flightHit, ends
 		}
 		return true
 	})
+	// The scenes were measured on BDS with more projectile places than entities ticking, so
+	// that the ticked order decides (world.Region.flightOrder): 16 projectiles added and
+	// removed leave their places in the lists.
+	var spare []*Projectile
+	onRegion(d, func(*world.Region) {
+		spec, _ := p.s.projectileSpec(nameSnowball, "")
+		spec.Gravity = 0
+		for range 16 {
+			o := p.s.newProjectile(spec, mgl32.Vec3{56, 200, 8}, mgl32.Vec3{1}, 1, nil)
+			o.vel = mgl32.Vec3{}
+			o.add(d)
+			spare = append(spare, o)
+		}
+	})
+	onRegion(d, func(*world.Region) {
+		for _, o := range spare {
+			o.remove(o.entity)
+		}
+	})
+	onRegion(d, func(*world.Region) {})
 	onRegion(d, func(*world.Region) {
 		for _, f := range flights {
 			spec, ok := p.s.projectileSpec(f.id, "")
