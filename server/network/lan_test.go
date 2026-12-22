@@ -14,6 +14,7 @@ import (
 	"github.com/helix-bedrock/nethernet"
 	"github.com/helix-bedrock/nethernet/discovery"
 	"github.com/helix-bedrock/protocol"
+	"github.com/pion/webrtc/v4"
 )
 
 // A client on this network finds the server with BDS's status and joins through LAN signaling.
@@ -33,7 +34,11 @@ func TestLANFindAndJoin(t *testing.T) {
 	}
 	server.SetStatus(Status{Name: "a", LevelName: "b", Players: 1, MaxPlayers: 10, OnlineAuth: true})
 
-	port := server.lan.LocalAddr().(*net.UDPAddr).Port
+	addr := server.lan.LocalAddr().(*net.UDPAddr)
+	if !addr.IP.IsLoopback() {
+		t.Errorf("LAN signaling on %v, want this machine only", addr)
+	}
+	port := addr.Port
 	client, err := discovery.ListenConfig{
 		BroadcastAddress: &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: port},
 		Log:              slog.New(slog.DiscardHandler),
@@ -66,7 +71,10 @@ func TestLANFindAndJoin(t *testing.T) {
 
 	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
 	defer cancel()
-	var d nethernet.Dialer
+	var se webrtc.SettingEngine
+	nethernet.ApplySettings(&se)
+	loopbackOnly(&se)
+	d := nethernet.Dialer{API: webrtc.NewAPI(webrtc.WithSettingEngine(se))}
 	conn, err := d.DialContext(ctx, strconv.FormatUint(id, 10), client)
 	if err != nil {
 		t.Fatal(err)

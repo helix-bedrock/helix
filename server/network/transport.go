@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"net"
 	"net/netip"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -119,6 +120,10 @@ func NetherNet(conf NetherNetConfig) (Transport, error) {
 	var se webrtc.SettingEngine
 	nethernet.ApplySettings(&se)
 	se.SetICETimeouts(iceDisconnectedTimeout, iceFailedTimeout, iceKeepalive)
+	local := loopback(conf.Address)
+	if local {
+		loopbackOnly(&se)
+	}
 	mappings, err := portMappings(conf)
 	if err != nil {
 		return nil, err
@@ -134,7 +139,11 @@ func NetherNet(conf NetherNetConfig) (Transport, error) {
 		}
 	}
 	if conf.UDPPort != 0 {
-		mux, err := ice.NewMultiUDPMuxFromPort(int(conf.UDPPort))
+		var opts []ice.UDPMuxFromPortOption
+		if local {
+			opts = append(opts, ice.UDPMuxFromPortWithLoopback(), ice.UDPMuxFromPortWithIPFilter(net.IP.IsLoopback))
+		}
+		mux, err := ice.NewMultiUDPMuxFromPort(int(conf.UDPPort), opts...)
 		if err != nil {
 			return nil, fmt.Errorf("network: nethernet udp port: %w", err)
 		}
@@ -249,17 +258,41 @@ func portMappings(conf NetherNetConfig) ([]nethernet.PortMapping, error) {
 	return mappings, nil
 }
 
-// listenLAN opens BDS's LAN port, or any free one if it is taken, as BDS does.
+// loopback says whether address names this machine alone. A server on such an address opens none of
+// its ports to the network: not the LAN port and not the ones of its connections. Helix's own
+// rule, BDS always listens on every address.
+func loopback(address string) bool {
+	host, _, err := net.SplitHostPort(address)
+	if err != nil {
+		return false
+	}
+	ip, err := netip.ParseAddr(host)
+	return host == "localhost" || err == nil && ip.IsLoopback()
+}
+
+// loopbackOnly keeps the connections of se on this machine.
+func loopbackOnly(se *webrtc.SettingEngine) {
+	se.SetIncludeLoopbackCandidate(true)
+	se.SetIPFilter(net.IP.IsLoopback)
+	se.SetICEMulticastDNSMode(ice.MulticastDNSModeDisabled)
+}
+
+// listenLAN opens BDS's LAN port, or any free one if it is taken, as BDS does. A server on a
+// loopback address opens it there only.
 func listenLAN(conf NetherNetConfig) (*discovery.Listener, error) {
 	id := make([]byte, 8)
 	if _, err := rand.Read(id); err != nil {
 		return nil, fmt.Errorf("network: lan network id: %w", err)
 	}
 	lc := discovery.ListenConfig{NetworkID: binary.LittleEndian.Uint64(id), DisableBroadcast: true, Log: conf.Log}
-	l, err := lc.Listen(fmt.Sprintf(":%d", discovery.DefaultPort))
+	host := ""
+	if loopback(conf.Address) {
+		host, _, _ = net.SplitHostPort(conf.Address)
+	}
+	l, err := lc.Listen(net.JoinHostPort(host, strconv.Itoa(discovery.DefaultPort)))
 	if err != nil {
 		conf.Log.Info("LAN port already occupied, trying ephemeral port", "port", discovery.DefaultPort)
-		return lc.Listen("")
+		return lc.Listen(net.JoinHostPort(host, "0"))
 	}
 	return l, nil
 }
