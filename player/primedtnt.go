@@ -271,12 +271,12 @@ func (s *Host) loadTNT(r *world.Region, at mcdb.ChunkPos, saved chunk.Entity) bo
 // replace it.
 type tntBlock struct{}
 
-// Use lights it with flint and steel, a fire charge or a Fire Aspect item, which wears
-// by one if it can wear. BDS does not use up the fire charge here.
+// Use lights it with flint and steel or a Fire Aspect item, which wears by one if it can wear.
+// A fire charge lights it as an item used on it (useFireCharge).
 func (tntBlock) Use(u *BlockUse) bool {
 	p := u.Player
 	r := p.entity.Region()
-	if r == nil || !ignites(p.inventory.Held()) {
+	if r == nil || !ignitesCampfire(p.inventory.Held()) {
 		return false
 	}
 	if p.s.PrimeBlock(r, u.Pos, p) {
@@ -285,18 +285,8 @@ func (tntBlock) Use(u *BlockUse) bool {
 	return true
 }
 
-// ignites reports whether an item lights TNT.
-func ignites(s ItemStack) bool {
-	if s.Name == itemname.FlintAndSteel || s.Name == itemname.FireCharge {
-		return true
-	}
-	for _, e := range s.Enchants() {
-		if e.ID == enchantFireAspect {
-			return true
-		}
-	}
-	return false
-}
+// ignites reports whether an item lights a TNT minecart.
+func ignites(s ItemStack) bool { return s.Name == itemname.FireCharge || ignitesCampfire(s) }
 
 // TNTPrimeEvent is a TNT block about to be lit: by a player, redstone, fire or another
 // explosion. Cancel it to keep it from lighting. A block lit by an explosion is already

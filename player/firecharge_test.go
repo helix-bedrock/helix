@@ -13,6 +13,7 @@ import (
 
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // chargeScene is a stone floor with a player over it who holds five fire charges.
@@ -163,5 +164,34 @@ func TestFireChargeRefused(t *testing.T) {
 	chargeClick{click: at.Side(cube.FaceDown), face: cube.FaceUp, at: at, want: blockname.Air, left: 5}.run(t, p, d)
 	if len(heard) != 1 || heard[0] != IgniteFireCharge {
 		t.Errorf("heard %v", heard)
+	}
+}
+
+// TestFireChargeLightsBlocks clicks the blocks a fire charge lights, and the same ones it
+// leaves: already lit, or with no air beside the face clicked.
+func TestFireChargeLightsBlocks(t *testing.T) {
+	t.Parallel()
+	p, _ := chargeScene(t, func(*Setup) {})
+	at := chargeSpot(p)
+	side := at.Side(cube.FaceWest)
+	unlit, lit := map[string]any{statename.Lit: uint8(0)}, map[string]any{statename.Lit: uint8(1)}
+	out, burns := map[string]any{statename.Extinguished: uint8(1)}, map[string]any{statename.Extinguished: uint8(0)}
+	for _, c := range []chargeClick{
+		{name: "tnt", blocks: []chargeBlock{{at: at, name: blockname.Tnt}}, want: blockname.Air, left: 4},
+		{name: "tnt behind glass", blocks: []chargeBlock{{at: at, name: blockname.Tnt}, {at: side, name: blockname.Glass}}, want: blockname.Air, left: 4},
+		{name: "campfire", blocks: []chargeBlock{{at: at, name: blockname.Campfire, states: out}}, want: blockname.Campfire, state: statename.Extinguished, left: 4},
+		{name: "soul campfire", blocks: []chargeBlock{{at: at, name: blockname.SoulCampfire, states: out}}, want: blockname.SoulCampfire, state: statename.Extinguished, left: 4},
+		{name: "lit campfire", blocks: []chargeBlock{{at: at, name: blockname.Campfire, states: burns}}, want: blockname.Campfire, state: statename.Extinguished, left: 5},
+		{name: "campfire behind glass", blocks: []chargeBlock{{at: at, name: blockname.Campfire, states: out}, {at: side, name: blockname.Glass}}, want: blockname.Campfire, state: statename.Extinguished, value: 1, left: 5},
+		{name: "candle", blocks: []chargeBlock{{at: at, name: blockname.Candle, states: unlit}}, want: blockname.Candle, state: statename.Lit, value: 1, left: 4},
+		{name: "lit candle", blocks: []chargeBlock{{at: at, name: blockname.Candle, states: lit}}, want: blockname.Candle, state: statename.Lit, value: 1, left: 5},
+		{name: "candle cake", blocks: []chargeBlock{{at: at, name: blockname.CandleCake, states: unlit}}, want: blockname.CandleCake, state: statename.Lit, value: 1, left: 4},
+		{name: "lit candle cake", blocks: []chargeBlock{{at: at, name: blockname.CandleCake, states: lit}}, want: blockname.CandleCake, state: statename.Lit, value: 1, left: 5},
+	} {
+		c.click, c.face, c.at = at, cube.FaceWest, at
+		t.Run(c.name, func(t *testing.T) {
+			p, d := chargeScene(t, func(*Setup) {})
+			c.run(t, p, d)
+		})
 	}
 }

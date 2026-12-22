@@ -19,9 +19,9 @@ import (
 // Candles (CandleBlockItem): the item's useOn
 // adds one to the same candle when it holds fewer than four, else places a new
 // one, on a block whose top holds it (canProvideSupport up). Lit, a candle gives 3 light per
-// candle (helix-data's light emission). Clicking one: flint and steel,
-// a fire charge or a Fire Aspect item lights it and wears the item by one (BDS's hurtAndBreak,
-// so a fire charge is not used up); an empty hand puts a lit one out; any other item goes to
+// candle (helix-data's light emission). Clicking one: flint and steel
+// or a Fire Aspect item lights it and wears the item by one (a fire charge does it as an item
+// used on it, useFireCharge); an empty hand puts a lit one out; any other item goes to
 // the item. Lighting and going out are the fire package's.
 //
 // Cakes (CakeBlock, use): a candle on a whole cake makes the candle cake of
@@ -31,13 +31,12 @@ import (
 // head. Comparators read 14 - 2 * bites (circuit package).
 //
 // Candle cakes (CandleCakeBlock, use): a fire starter lights it; an empty
-// hand puts a lit one out; anything else eats from it as from a whole cake, throwing out its
-// candle first (as a block's drop, when blocks drop). Cakes and candle cakes need a solid block
-// below (attach package).
+// hand puts a lit one out; a fire charge is left to the item; anything else eats from it as
+// from a whole cake, throwing out its candle first (as a block's drop, when blocks drop). Cakes
+// and candle cakes need a solid block below (attach package).
 //
-// Not done: the item candle cakes refuse (a name compare, not read), the
-// air-only check of the candle item (Helix lets a candle replace what any block item replaces),
-// and the cake's gameEvent.
+// Not done: the air-only check of the candle item (Helix lets a candle replace what any block
+// item replaces), and the cake's gameEvent.
 
 // Candle and cake states and names.
 const (
@@ -86,10 +85,6 @@ func candleState(pl *Placement) (uint32, bool) {
 	return pl.Block, true
 }
 
-// ignitesCandle reports whether an item lights a candle: flint and steel, a fire charge, or
-// anything with Fire Aspect (as in BDS).
-func ignitesCandle(s ItemStack) bool { return s.Name == itemname.FireCharge || ignitesCampfire(s) }
-
 // lightCandleWith lights the candle or candle cake at pos with the held fire starter, wearing it
 // by one outside creative when it lit.
 func (p *Player) lightCandleWith(r *world.Region, pos cube.Pos) {
@@ -101,7 +96,7 @@ func (p *Player) lightCandleWith(r *world.Region, pos cube.Pos) {
 // useCandle is a click on a candle.
 func (p *Player) useCandle(r *world.Region, u *BlockUse) bool {
 	switch {
-	case ignitesCandle(u.Item):
+	case ignitesCampfire(u.Item):
 		p.lightCandleWith(r, u.Pos)
 		return true
 	case !u.Item.Empty():
@@ -113,7 +108,10 @@ func (p *Player) useCandle(r *world.Region, u *BlockUse) bool {
 
 // useCandleCake is a click on a candle cake.
 func (p *Player) useCandleCake(r *world.Region, u *BlockUse) bool {
-	if ignitesCandle(u.Item) {
+	if u.Item.Name == itemname.FireCharge {
+		return false
+	}
+	if ignitesCampfire(u.Item) {
 		p.lightCandleWith(r, u.Pos)
 		return true
 	}
