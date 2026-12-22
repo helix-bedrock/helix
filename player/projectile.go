@@ -94,6 +94,9 @@ const (
 	dispenseProjectilePitch = 78642
 	// dispenseLift is how far up a dispenser aims above its front.
 	dispenseLift = 0.1
+	// dispenseChargeSpread is how far a dispensed fire charge strays from straight ahead, on
+	// each axis.
+	dispenseChargeSpread = 0.05
 	// popPitchSpread and popPitchScale make the random pitch of packet.LevelEventSoundInfinityArrowPickup.
 	popPitchSpread = 0.7
 	popPitchScale  = 2000
@@ -2268,6 +2271,9 @@ func dispensedProjectile(item string) string {
 	if item == nameArrow {
 		id = nameArrow
 	}
+	if item == itemname.FireCharge {
+		return entityname.SmallFireball
+	}
 	// Dispensed potions wait: this is not given the item's meta, the potion's ID.
 	if id == nameEnderPearl || id == nameSplashPotion || id == nameLingeringPotion {
 		return ""
@@ -2276,7 +2282,8 @@ func dispensedProjectile(item string) string {
 }
 
 // dispenseProjectile is a dispenser shooting what a dispenser shoots: from at, along its
-// face and a little up, with what the item's definition says. Who shot it is no one, so an
+// face and a little up, with what the item's definition says. A fire charge is a small fireball
+// shot straight ahead, but for a small spread, with the ghast's shot as its sound. Who shot it is no one, so an
 // arrow may be picked up. False if the item has no definition or a ProjectileLaunchEvent
 // listener refused it, and then the dispenser keeps it.
 func (s *Host) dispenseProjectile(r *world.Region, pos cube.Pos, at, dir mgl32.Vec3, it ItemStack) bool {
@@ -2285,7 +2292,14 @@ func (s *Host) dispenseProjectile(r *world.Region, pos cube.Pos, at, dir mgl32.V
 	if !ok {
 		return false
 	}
-	t := s.newProjectile(spec, at, dir.Add(mgl32.Vec3{0, dispenseLift, 0}), spec.Power, nil)
+	aim, sound := dir.Add(mgl32.Vec3{0, dispenseLift, 0}), int32(packet.LevelEventSoundLaunch)
+	if it.Name == itemname.FireCharge {
+		aim, sound = dir, packet.LevelEventSoundGhastFireball
+		for n := range 3 {
+			aim[n] += float32(rand.NormFloat64()) * dispenseChargeSpread //nolint:gosec // an aim, not a secret
+		}
+	}
+	t := s.newProjectile(spec, at, aim, spec.Power, nil)
 	if id == nameArrow {
 		t.aux = arrowAux(it)
 	}
@@ -2293,7 +2307,7 @@ func (s *Host) dispenseProjectile(r *world.Region, pos cube.Pos, at, dir mgl32.V
 	if !t.launch(r) {
 		return false
 	}
-	levelEvent(r, pos, at, packet.LevelEventSoundLaunch, dispenseProjectilePitch)
+	levelEvent(r, pos, at, sound, dispenseProjectilePitch)
 	return true
 }
 

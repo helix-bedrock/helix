@@ -95,7 +95,7 @@ The full notes for each part (API names, what is assumed, what differs from BDS)
 - 🧪 Ender chests
 - ✅ Shulker boxes (items kept when broken)
 - ✅ Furnaces, blast furnaces, smokers
-- 🧪 Hoppers, dispensers (shears take honeycomb, cut leads and shear mobs), droppers, crafters
+- 🧪 Hoppers, dispensers (shears take honeycomb, cut leads and shear mobs, fire charges fly as small fireballs), droppers, crafters
 - 🧪 Chest and hopper minecart windows
 - ⬜ Barrels, loot tables in chests
 - 🧪 Explorer maps from loot chests and cartographers: search for the structure, marker and biome preview as BDS
