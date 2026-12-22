@@ -28,7 +28,9 @@ type netSub struct {
 	payload    []byte
 	hmType     byte
 	renderType byte
-	hm         protocol.HeightMap
+	// hm is the height map, only where hmType says the packet has one: a chunk keeps its
+	// network form while it is loaded, and most sections are all ground or all air.
+	hm *protocol.HeightMap
 	// render is the render height map, only where it differs from hm: most
 	// sections have no water in them.
 	render *protocol.HeightMap
@@ -74,7 +76,11 @@ func encodeNetChunk(pos mcdb.ChunkPos, dim mcdb.Dimension, c *chunk.Chunk, borde
 		}
 		nc.size += len(s.payload)
 		base := int(c.SubY(int16(i))) //nolint:gosec // few sections
-		s.hmType, s.hm = subHeightMap(&heights, base)
+		kind, hm := subHeightMap(&heights, base)
+		if s.hmType = kind; kind == protocol.HeightMapDataHasData {
+			kept := hm // only a map the packet has is allocated
+			s.hm = &kept
+		}
 		s.setRender(&render, base)
 	}
 	return nc
@@ -88,11 +94,12 @@ func (s *netSub) setRender(render *columnHeights, base int) {
 	if kind != protocol.HeightMapDataHasData {
 		return
 	}
-	if s.hmType == protocol.HeightMapDataHasData && hm == s.hm {
+	if s.hm != nil && hm == *s.hm {
 		s.renderType = protocol.HeightMapDataAllCopied
 		return
 	}
-	s.render = &hm
+	kept := hm
+	s.render = &kept
 }
 
 // subHeightMap is the client's height map of the section starting at Y
@@ -146,8 +153,8 @@ func (nc *NetChunk) entry(off protocol.SubChunkOffset, y int32) protocol.SubChun
 	// BDS answers Success for every sub chunk, air ones included.
 	e.Result, e.RawPayload = protocol.SubChunkResultSuccess, protocol.Option(s.payload)
 	e.HeightMapType, e.RenderHeightMapType = s.hmType, s.renderType
-	if s.hmType == protocol.HeightMapDataHasData {
-		e.HeightMapData = protocol.Option(s.hm)
+	if s.hm != nil {
+		e.HeightMapData = protocol.Option(*s.hm)
 	}
 	if s.render != nil {
 		e.RenderHeightMapData = protocol.Option(*s.render)
