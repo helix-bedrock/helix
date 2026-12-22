@@ -11,6 +11,7 @@ import (
 // A falling box that is in a trapdoor stands on it at its next move, also with a block right
 // above, as BDS: a sticky piston that pulls a trapdoor up through TNT leaves the TNT on it.
 func TestFallingBoxLiftsOutOfTrapdoor(t *testing.T) {
+	t.Parallel()
 	p, d := machineWorld(t)
 	onRegion(d, func(r *world.Region) {
 		y := surface(r, p.s.reg.Blocks.Air(), 3, 8) + 3

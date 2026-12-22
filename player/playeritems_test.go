@@ -6,7 +6,7 @@ import (
 
 	"github.com/helix-bedrock/helix/circuit"
 	"github.com/helix-bedrock/helix/game/gamerule"
-	"github.com/helix-bedrock/helix/server/registry"
+	"github.com/helix-bedrock/helix/internal/regtest"
 	"github.com/helix-bedrock/protocol"
 )
 
@@ -14,14 +14,7 @@ import (
 // sword in slot 0, with vanilla's registry.
 func testPlayer(t *testing.T) *Player {
 	t.Helper()
-	setup := registry.NewSetup(nil, "minecraft")
-	if err := registry.Vanilla(setup); err != nil {
-		t.Fatal(err)
-	}
-	reg, err := setup.Freeze()
-	if err != nil {
-		t.Fatal(err)
-	}
+	reg := regtest.Vanilla(t)
 	s := &Host{redstone: circuit.NewSettings(circuit.DefaultConfig()), reg: reg, log: slog.New(slog.DiscardHandler), level: Level{GameMode: GameModeCreative}}
 	s.ruleSet.Store(&gamerule.Rules{DrowningDamage: true, FallDamage: true, FireDamage: true, FreezeDamage: true, DoMobLoot: true, DoTileDrops: true, SendCommandFeedback: true})
 	p := &Player{s: s, gameMode: GameModeSurvival, abilities: DefaultAbilities(), attributes: DefaultAttributes()}

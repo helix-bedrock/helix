@@ -15,6 +15,7 @@ import (
 // swing), Loyalty brings it back, Channeling calls lightning under thunder, and Riptide
 // spins a wet player instead of throwing.
 func TestTridentEnchantments(t *testing.T) {
+	t.Parallel()
 	p, d := meleeScene(t)
 	tri := ItemStack{Name: "minecraft:trident", Count: 1}
 	throw := func(item ItemStack, water bool) (lost float32, back bool) {

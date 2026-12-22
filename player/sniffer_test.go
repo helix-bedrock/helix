@@ -12,6 +12,7 @@ import (
 
 // TestSnifferDigs lets a sniffer catch a scent, walk to a patch of dirt and dig.
 func TestSnifferDigs(t *testing.T) {
+	t.Parallel()
 	p, d, y := cartWorld(t, "minecraft:dirt", nil)
 	p.s.setUpMobs()
 	var o *Mob

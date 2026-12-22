@@ -11,6 +11,7 @@ import (
 // diamond; Fortune III adds max(0, random 0..4 - 1), 1.2 on average, so 2.2. Aqua Affinity
 // on the helmet lifts the under-water slowdown.
 func TestFortuneAndAquaAffinity(t *testing.T) {
+	t.Parallel()
 	p, d := meleeScene(t)
 	pick := ItemStack{Name: "minecraft:diamond_pickaxe", Count: 1}
 	pos := cube.Pos{6, -1, 6}

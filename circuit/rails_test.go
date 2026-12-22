@@ -24,6 +24,7 @@ func (w *testWorld) railOn(r *world.Region, pos cube.Pos) bool {
 }
 
 func TestRailsLineUp(t *testing.T) {
+	t.Parallel()
 	w := openWorld(t)
 	rail := w.state(t, "minecraft:rail", nil)
 	w.run(func(r *world.Region) {
@@ -36,6 +37,7 @@ func TestRailsLineUp(t *testing.T) {
 }
 
 func TestRailCurves(t *testing.T) {
+	t.Parallel()
 	w := openWorld(t)
 	rail := w.state(t, "minecraft:rail", nil)
 	w.run(func(r *world.Region) {
@@ -48,6 +50,7 @@ func TestRailCurves(t *testing.T) {
 }
 
 func TestGoldenRailDoesNotCurve(t *testing.T) {
+	t.Parallel()
 	w := openWorld(t)
 	golden := w.state(t, "minecraft:golden_rail", nil)
 	w.run(func(r *world.Region) {
@@ -62,6 +65,7 @@ func TestGoldenRailDoesNotCurve(t *testing.T) {
 }
 
 func TestRailClimbsToRailAbove(t *testing.T) {
+	t.Parallel()
 	w := openWorld(t)
 	rail := w.state(t, "minecraft:rail", nil)
 	w.run(func(r *world.Region) {
@@ -73,6 +77,7 @@ func TestRailClimbsToRailAbove(t *testing.T) {
 }
 
 func TestRailFallsWithoutFloor(t *testing.T) {
+	t.Parallel()
 	w := openWorld(t)
 	floor := cube.Pos{4, surfaceY - 1, 4}
 	at := cube.Pos{4, surfaceY, 4}
@@ -85,6 +90,7 @@ func TestRailFallsWithoutFloor(t *testing.T) {
 }
 
 func TestPoweredRailCarriesNineRails(t *testing.T) {
+	t.Parallel()
 	w := openWorld(t)
 	golden := w.state(t, "minecraft:golden_rail", nil)
 	w.run(func(r *world.Region) {
@@ -105,6 +111,7 @@ func TestPoweredRailCarriesNineRails(t *testing.T) {
 }
 
 func TestPoweredRailStopsAtActivatorRail(t *testing.T) {
+	t.Parallel()
 	w := openWorld(t)
 	w.run(func(r *world.Region) {
 		place(r, cube.Pos{1, surfaceY, 4}, w.state(t, "minecraft:golden_rail", nil))
@@ -120,6 +127,7 @@ func TestPoweredRailStopsAtActivatorRail(t *testing.T) {
 }
 
 func TestDetectorRailPowersForCart(t *testing.T) {
+	t.Parallel()
 	w := openWorld(t)
 	at := cube.Pos{4, surfaceY, 4}
 	lamp := cube.Pos{4, surfaceY - 1, 5}
@@ -144,6 +152,7 @@ func TestDetectorRailPowersForCart(t *testing.T) {
 // One torch lights a rail directly and, over wire, the block beside the seventh rail. As in
 // BDS the second path does not start a new reach: the rails stop nine from the torch.
 func TestRailsTakeOneReachFromOneSource(t *testing.T) {
+	t.Parallel()
 	w := openWorld(t)
 	y := surfaceY
 	golden := w.state(t, "minecraft:golden_rail", map[string]any{"rail_direction": int32(1)})
@@ -181,6 +190,7 @@ func TestRailsTakeOneReachFromOneSource(t *testing.T) {
 
 // Powered rails pass their power up a slope and on along the top.
 func TestRailsCarryPowerUpASlope(t *testing.T) {
+	t.Parallel()
 	w := openWorld(t)
 	y := surfaceY
 	stone := w.state(t, "minecraft:stone", nil)
@@ -213,6 +223,7 @@ func TestRailsCarryPowerUpASlope(t *testing.T) {
 }
 
 func TestSlopedRailFallsWhenItsHighEndGoes(t *testing.T) {
+	t.Parallel()
 	w := openWorld(t)
 	rail := w.state(t, "minecraft:rail", nil)
 	high := cube.Pos{5, surfaceY, 4}
@@ -233,6 +244,7 @@ func TestSlopedRailFallsWhenItsHighEndGoes(t *testing.T) {
 }
 
 func TestRailPushedOverAGapFalls(t *testing.T) {
+	t.Parallel()
 	w := openWorld(t)
 	piston := w.state(t, "minecraft:piston", map[string]any{"facing_direction": int32(3)})
 	rail := cube.Pos{1, surfaceY, 7}

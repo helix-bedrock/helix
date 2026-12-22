@@ -13,6 +13,7 @@ import (
 // fourth breaks it into air and cracks the brittle ice beside it one stage; an immune
 // entity and one riding leave it alone.
 func TestBrittleIceCracks(t *testing.T) {
+	t.Parallel()
 	p, d, y := cartWorld(t, "minecraft:stone", nil)
 	blocks := p.s.reg.Blocks
 	ice, ok := blocks.Block(blockname.BrittleIce)

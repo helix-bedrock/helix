@@ -15,6 +15,7 @@ import (
 // TestAnimalTradeAndCombustEvents refuses, then lets through, a player taming a wolf, two cows
 // having a calf, a trade with a villager and a player and a cow set on fire.
 func TestAnimalTradeAndCombustEvents(t *testing.T) {
+	t.Parallel()
 	refuse := false
 	var tames []TameEvent
 	var breeds []BreedEvent

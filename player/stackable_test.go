@@ -14,6 +14,7 @@ var floatingBoatDefinitions = []any{"+" + entityname.Boat, "+" + boatGroupRideDe
 // TestBoatLandsOnCart drops a boat on a minecart on dry ground: both are stackable, so
 // the boat stops on the cart's top and stays there.
 func TestBoatLandsOnCart(t *testing.T) {
+	t.Parallel()
 	p, d, y := cartWorld(t, "minecraft:stone", nil)
 	floor := float32(y) + 1
 	cart := p.s.SpawnMinecart(d, nameMinecart, mgl32.Vec3{10.5, floor + cartOffset, 5.5})
@@ -30,6 +31,7 @@ func TestBoatLandsOnCart(t *testing.T) {
 // TestCartLandsOnBoat drops a minecart on a boat, and a boat on that boat: each lands on
 // the one below.
 func TestCartLandsOnBoat(t *testing.T) {
+	t.Parallel()
 	p, d, y := cartWorld(t, "minecraft:stone", nil)
 	floor := float32(y) + 1
 	low := loadSavedBoat(t, p, d, mgl32.Vec3{10.5, floor, 5.5}, map[string]any{boatKeyDefinitions: floatingBoatDefinitions})
@@ -52,6 +54,7 @@ func TestCartLandsOnBoat(t *testing.T) {
 // TestMobLandsOnBoat drops a cow on a boat on dry ground: a boat carries is_collidable, so
 // it is solid to mobs as a block is and the cow stands on its top (issue #17).
 func TestMobLandsOnBoat(t *testing.T) {
+	t.Parallel()
 	p, d, y := cartWorld(t, "minecraft:stone", nil)
 	p.s.setUpMobs()
 	floor := float32(y) + 1

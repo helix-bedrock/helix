@@ -10,6 +10,7 @@ import (
 // A repeater with a powered repeater at its side shows the lock in its locked state, and
 // loses it when the side goes off (BDS 1.26.70).
 func TestRepeaterLockedState(t *testing.T) {
+	t.Parallel()
 	w := openWorld(t)
 	y := surfaceY
 	main := cube.Pos{0, y, 0}

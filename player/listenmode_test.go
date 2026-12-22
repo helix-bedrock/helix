@@ -86,6 +86,7 @@ func frozen[E any](l *listeners[E], q *testQueue) {
 
 // Scoped listeners hear only events in their places; the others hear everything.
 func TestScopedListeners(t *testing.T) {
+	t.Parallel()
 	over, nether := testDimensions(t)
 	o := plugin.NewOwners(nil).Get("test")
 	var ran []string
@@ -202,6 +203,7 @@ func TestGlobalOrderAcrossEvents(t *testing.T) {
 // Scopes and IgnoreCancelled apply to Global listeners too, and an event no Global listener
 // hears is never copied.
 func TestGlobalScopedAndCancelled(t *testing.T) {
+	t.Parallel()
 	over, nether := testDimensions(t)
 	q := newTestQueue()
 	o := plugin.NewOwners(nil).Get("test")
@@ -272,6 +274,7 @@ func TestGlobalWithoutOwner(t *testing.T) {
 // block break, while the region's own listeners run in the region. The Global listener gets
 // the break as the region left it, cancelled, and cannot take that back.
 func TestGlobalFromRegion(t *testing.T) {
+	t.Parallel()
 	type call struct {
 		who               string
 		global, cancelled bool

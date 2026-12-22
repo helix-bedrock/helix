@@ -16,6 +16,7 @@ import (
 // item lying on it only touches its cell and is not inside it: no second 0.4. Soul sand
 // slows only mobs.
 func TestItemSlidesPerBlock(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		name string
 		keep float64

@@ -130,6 +130,7 @@ func TestInputLocksAllowed(t *testing.T) {
 // TestHorseItems counts what a horse wears and an item in its hand, as BDS 1.26.70 does: the
 // armour is in the body slot and in the container, and the hand counts only when asked for.
 func TestHorseItems(t *testing.T) {
+	t.Parallel()
 	p, d := apiWorldOf(t, func(*Setup) {}, true)
 	p.s.setUpMobs()
 	p.flush = func() {}

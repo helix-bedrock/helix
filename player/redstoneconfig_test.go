@@ -12,6 +12,7 @@ import (
 // The client asks to open a chest or hopper cart with an Interact aimed at the cart: one
 // in reach is found by its ID, one too far away is not.
 func TestInteractFindsCartInReach(t *testing.T) {
+	t.Parallel()
 	for _, kind := range []string{nameChestMinecart, nameHopperMinecart} {
 		t.Run(kind, func(t *testing.T) {
 			p, d, y := cartWorld(t, blockname.Rail, railStates(0))
@@ -34,6 +35,7 @@ func TestInteractFindsCartInReach(t *testing.T) {
 
 // A hopper's cooldown after a move and after a pick up are its own numbers.
 func TestHopperCooldownsFromConfig(t *testing.T) {
+	t.Parallel()
 	p, d := machineWorld(t)
 	conf := *p.s.redstone.Get()
 	conf.Hopper.MoveCooldown, conf.Hopper.PickupCooldown = 300, 700
@@ -59,6 +61,7 @@ func TestHopperCooldownsFromConfig(t *testing.T) {
 
 // More items per move moves that many at once.
 func TestHopperItemsPerMove(t *testing.T) {
+	t.Parallel()
 	p, d := machineWorld(t)
 	conf := *p.s.redstone.Get()
 	conf.Hopper.ItemsPerMove, conf.Hopper.MoveCooldown = 3, 1000

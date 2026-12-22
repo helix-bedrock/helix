@@ -32,6 +32,7 @@ func runIn(t *testing.T, d *world.Dimension, fn func(r *world.Region)) {
 // TestChest runs a real region: two chests pair, keep their items and their pair
 // through a save and a load, lose the pair when one breaks, and throw its items.
 func TestChest(t *testing.T) {
+	t.Parallel()
 	p := testPlayer(t)
 	reg := p.s.reg
 	table, err := newChestTable(reg.Blocks)
@@ -275,6 +276,7 @@ func apiWorldOf(t *testing.T, register func(*Setup), owned bool) (*Player, *worl
 
 // TestChestAPI drives the chest methods and events through a player's real requests.
 func TestChestAPI(t *testing.T) {
+	t.Parallel()
 	refuse, rewrite := false, false
 	var spilled, closed int
 	p, d := apiWorld(t, func(s *Setup) {
@@ -364,6 +366,7 @@ func TestChestAPI(t *testing.T) {
 
 // TestBlockDropsEvent breaks real blocks and checks what enters the world.
 func TestBlockDropsEvent(t *testing.T) {
+	t.Parallel()
 	var harvest bool
 	var wearSeen int32
 	p, d := apiWorld(t, func(s *Setup) {
@@ -454,6 +457,7 @@ func TestExperience(t *testing.T) {
 // TestChestPairNeedsNeighbour checks Helix's own rule against chest entanglement: two
 // chests only pair when right next to each other, also when a saved pair names a far one.
 func TestChestPairNeedsNeighbour(t *testing.T) {
+	t.Parallel()
 	p, d := apiWorld(t, func(*Setup) {})
 	chest, _ := p.s.reg.Blocks.StateID("minecraft:chest", map[string]any{cardinalState: "south"})
 	a, far := cube.Pos{4, 0, 4}, cube.Pos{6, 0, 4}

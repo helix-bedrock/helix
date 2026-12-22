@@ -11,6 +11,7 @@ import (
 // and one looking at the piston itself, pulse when the arm comes out and again when it
 // goes back.
 func TestPistonArmTellsItsNeighbours(t *testing.T) {
+	t.Parallel()
 	w := openWorld(t)
 	piston := w.state(t, "minecraft:piston", map[string]any{"facing_direction": int32(3)})
 	observer := w.state(t, "minecraft:observer", map[string]any{"minecraft:facing_direction": "east"})

@@ -14,6 +14,7 @@ import (
 // TestHiddenItemNotPickedUp runs a real region: a player never picks up an item hidden from
 // it, and picks it up once the item is shown again.
 func TestHiddenItemNotPickedUp(t *testing.T) {
+	t.Parallel()
 	p := testPlayer(t)
 	reg := p.s.reg
 	db, err := mcdb.Config{Blocks: reg.Blocks}.Open(t.TempDir())

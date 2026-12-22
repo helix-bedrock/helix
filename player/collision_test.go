@@ -15,6 +15,7 @@ import (
 
 // A closed door has its panel for whatever is thrown at it, and an open one moves it.
 func TestDoorStopsWhatMoves(t *testing.T) {
+	t.Parallel()
 	p, d, y := cartWorld(t, "minecraft:air", nil)
 	blocks := p.s.reg.Blocks
 	door, ok := blocks.StateID("minecraft:wooden_door", map[string]any{
@@ -59,6 +60,7 @@ func TestDoorStopsWhatMoves(t *testing.T) {
 
 // A door half left alone reads as BDS's door with everything at zero.
 func TestLoneDoorHalf(t *testing.T) {
+	t.Parallel()
 	p, d, y := cartWorld(t, "minecraft:air", nil)
 	blocks := p.s.reg.Blocks
 	lone, _ := blocks.StateID("minecraft:wooden_door", map[string]any{
@@ -76,6 +78,7 @@ func TestLoneDoorHalf(t *testing.T) {
 
 // An item really stops at a closed door, and does so without going through.
 func TestItemStopsAtClosedDoor(t *testing.T) {
+	t.Parallel()
 	p, d, y := cartWorld(t, "minecraft:air", nil)
 	blocks := p.s.reg.Blocks
 	door, _ := blocks.StateID("minecraft:wooden_door", map[string]any{
@@ -98,6 +101,7 @@ func TestItemStopsAtClosedDoor(t *testing.T) {
 
 // Scaffolding is solid only to a box wholly above it.
 func TestScaffoldingOnlyHoldsFromAbove(t *testing.T) {
+	t.Parallel()
 	p, d, y := cartWorld(t, "minecraft:air", nil)
 	blocks := p.s.reg.Blocks
 	held, _ := blocks.StateID(blockname.Scaffolding, map[string]any{"stability": int32(0), "stability_check": uint8(0), "bottom": uint8(0)})
@@ -126,6 +130,7 @@ func TestScaffoldingOnlyHoldsFromAbove(t *testing.T) {
 
 // A shulker box is a whole block now, so an item stops on it.
 func TestShulkerBoxIsSolid(t *testing.T) {
+	t.Parallel()
 	p, _, _ := cartWorld(t, "minecraft:air", nil)
 	box, _ := p.s.reg.Blocks.Block("minecraft:undyed_shulker_box")
 	got := p.s.reg.Blocks.Properties(box)
@@ -137,6 +142,7 @@ func TestShulkerBoxIsSolid(t *testing.T) {
 // A scaffolding placed on the ground or hanging off another gets a real state, with bottom
 // set only when nothing under it holds it up (BDS 1.26.70).
 func TestScaffoldingPlacementState(t *testing.T) {
+	t.Parallel()
 	p, d, y := cartWorld(t, "minecraft:air", nil)
 	blocks := p.s.reg.Blocks
 	// Everything holds scaffolding up in this test, but scaffolding itself.

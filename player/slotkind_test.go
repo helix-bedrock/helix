@@ -14,6 +14,7 @@ var plainSlotNames = []byte{containerLevelEntity, protocol.ContainerCrafterLevel
 // TestSlotRulesFollowWindow names the slots of open containers by each container ID: the
 // rules must be those of the open window, whatever the name.
 func TestSlotRulesFollowWindow(t *testing.T) {
+	t.Parallel()
 	p, d := apiWorld(t, func(*Setup) {})
 	p.flush = func() {}
 	at := cube.Pos{4, 0, 4}

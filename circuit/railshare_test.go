@@ -14,6 +14,7 @@ import (
 // when the repeater takes over the torch's entries and lights them; an update of the torch's
 // dust drops one of them until the repeater searches again.
 func TestRailsSharedByTwoSources(t *testing.T) {
+	t.Parallel()
 	w := openWorld(t)
 	y := surfaceY
 	type block struct {

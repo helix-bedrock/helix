@@ -11,6 +11,7 @@ import (
 // TestBeaconPaymentUsedUp pays a beacon as its screen does, and with the payment taken back
 // in the same request, which must change nothing.
 func TestBeaconPaymentUsedUp(t *testing.T) {
+	t.Parallel()
 	p, d := apiWorld(t, func(*Setup) {})
 	p.flush = func() {}
 	at := cube.Pos{4, 0, 4}

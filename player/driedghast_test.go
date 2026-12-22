@@ -15,6 +15,7 @@ import (
 // TestDriedGhastHatches: in water a dried ghast rehydrates a stage a tick and the tick at
 // stage 3 hatches a ghastling and removes the block; out of water it dries back.
 func TestDriedGhastHatches(t *testing.T) {
+	t.Parallel()
 	p, d, y := cartWorld(t, "minecraft:stone", nil)
 	p.s.setUpMobs()
 	pos := cube.Pos{10, y + 1, 5}

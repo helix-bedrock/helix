@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/helix-bedrock/helix/game/crafting"
+	"github.com/helix-bedrock/helix/internal/regtest"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/protocol"
 )
@@ -327,6 +328,7 @@ func TestCraftClientCannotLie(t *testing.T) {
 // client names it, by hand or from the recipe book, though the items fit.
 func TestCraftOtherBlocksRecipe(t *testing.T) {
 	p := testPlayer(t)
+	p.s.reg = regtest.Own(t) // its recipes change
 	craftGame(t, p, nil)
 	p.window.open, p.window.kind = true, ContainerInventory
 	seen := map[string]bool{}
@@ -457,6 +459,7 @@ func TestPlayerRecipes(t *testing.T) {
 // while running, and that crafting follows.
 func TestRecipeAPI(t *testing.T) {
 	p := craftTestPlayer(t, map[int]string{28: "minecraft:oak_planks", 30: "minecraft:oak_planks"})
+	p.s.reg = regtest.Own(t) // its recipes change
 	reg := p.s.reg
 	id := recipeID(t, p, "minecraft:stick")
 	sticks := func() protocol.ItemStackResponse {

@@ -15,6 +15,7 @@ import (
 // A plate held down when its chunk unloads keeps looking once it is back, so it comes up when
 // what held it goes.
 func TestPlateComesUpAfterReload(t *testing.T) {
+	t.Parallel()
 	w := openWorld(t)
 	at := cube.Pos{4, surfaceY, 4}
 	var on atomic.Bool

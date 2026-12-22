@@ -11,6 +11,7 @@ import (
 // TestCopperGolem builds a copper golem from a pumpkin on a copper block: the block turns
 // into a copper chest, and the golem carries what is in it to a chest near by.
 func TestCopperGolem(t *testing.T) {
+	t.Parallel()
 	p, d, y := cartWorld(t, "minecraft:stone", nil)
 	p.s.setUpMobs()
 	blocks := p.s.reg.Blocks

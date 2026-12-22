@@ -12,6 +12,7 @@ import (
 // power one step on: the dispenser beside it takes it, but as weak power, so its own torch
 // stays lit and the piston past it gets nothing.
 func TestDispenserTurnsItsTorchOff(t *testing.T) {
+	t.Parallel()
 	w := openWorld(t)
 	y := surfaceY
 	first, firstTop := cube.Pos{4, y, 4}, cube.Pos{4, y + 1, 4}
@@ -40,6 +41,7 @@ func TestDispenserTurnsItsTorchOff(t *testing.T) {
 
 // A torch on a powered piston turns off.
 func TestPoweredPistonTurnsItsTorchOff(t *testing.T) {
+	t.Parallel()
 	w := openWorld(t)
 	y := surfaceY
 	piston, top := cube.Pos{10, y, 8}, cube.Pos{10, y + 1, 8}

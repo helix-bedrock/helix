@@ -11,6 +11,7 @@ import (
 // TestPickData picks a chest and a sign with their data and places them again: the chest's
 // items and the sign's text come back, the place and kind do not travel, and the lore says so.
 func TestPickData(t *testing.T) {
+	t.Parallel()
 	p := testPlayer(t)
 	reg := p.s.reg
 	table, err := newChestTable(reg.Blocks)

@@ -12,6 +12,7 @@ import (
 // A door, trapdoor or gate opened by hand with no power near stays open while the
 // circuits tick: only a change of power moves it.
 func TestHandOpenedStaysOpen(t *testing.T) {
+	t.Parallel()
 	w := openWorld(t)
 	blocks := w.reg.Blocks
 	door, gate, trap := cube.Pos{1, surfaceY, 1}, cube.Pos{4, surfaceY, 1}, cube.Pos{7, surfaceY, 1}
@@ -40,6 +41,7 @@ func TestHandOpenedStaysOpen(t *testing.T) {
 
 // A lever next to a door still opens it, and shuts it when switched off.
 func TestLeverStillWorksDoor(t *testing.T) {
+	t.Parallel()
 	w := openWorld(t)
 	blocks := w.reg.Blocks
 	door, lever := cube.Pos{1, surfaceY, 1}, cube.Pos{2, surfaceY, 1}

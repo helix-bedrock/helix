@@ -33,6 +33,7 @@ func (l *packetLog) bubbleEvents() (withData8, all int) {
 // and sends BDS's bubble level event (2015, data 8) to those nearby. With the water gone the
 // air fills up again and the flag comes back.
 func TestDrowningMobBubbles(t *testing.T) {
+	t.Parallel()
 	p, d, y := cartWorld(t, "minecraft:stone", nil)
 	p.s.setUpMobs()
 	water, ok := p.s.reg.Blocks.Block("minecraft:water")

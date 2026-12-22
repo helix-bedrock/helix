@@ -17,6 +17,7 @@ import (
 // place, the lever's copy too, and nothing has the lever search again, so it goes off, as on
 // BDS.
 func TestTorchBreakKeepsLever(t *testing.T) {
+	t.Parallel()
 	w := openWorld(t)
 	y := surfaceY
 	ly := y + 1

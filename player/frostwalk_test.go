@@ -16,6 +16,7 @@ import (
 // across, not flowing water, water with a block on top, or water farther away; riding or in
 // the air freezes nothing, landing does.
 func TestFrostWalkFreezes(t *testing.T) {
+	t.Parallel()
 	p, d, y := cartWorld(t, "minecraft:stone", nil)
 	blocks := p.s.reg.Blocks
 	ice, ok := blocks.Block(nameFrostedIce)
@@ -84,6 +85,7 @@ func TestFrostWalkFreezes(t *testing.T) {
 // TestFrostedIceMelts cracks frosted ice: each crack adds a stage, the last melts it into
 // still water and cracks the frosted ice beside it once.
 func TestFrostedIceMelts(t *testing.T) {
+	t.Parallel()
 	p, d, y := cartWorld(t, "minecraft:stone", nil)
 	blocks := p.s.reg.Blocks
 	ice, ok := blocks.Block(nameFrostedIce)
@@ -124,6 +126,7 @@ func TestFrostedIceMelts(t *testing.T) {
 // TestFrostedIceTicks runs the ice's queued tick: in daylight ice at the last stage melts,
 // shut in under stone in the dark it stays and asks for its next tick.
 func TestFrostedIceTicks(t *testing.T) {
+	t.Parallel()
 	p, d, y := cartWorld(t, "minecraft:stone", nil)
 	blocks := p.s.reg.Blocks
 	ice, ok := blocks.StateID(nameFrostedIce, map[string]any{"age": int32(3)})
@@ -159,6 +162,7 @@ func TestFrostedIceTicks(t *testing.T) {
 // TestFrostWalkSkipsSpectator checks that a spectator's Frost Walker does nothing at all:
 // it does not even note the block and ground, as BDS skips it.
 func TestFrostWalkSkipsSpectator(t *testing.T) {
+	t.Parallel()
 	p, d, _ := cartWorld(t, "minecraft:stone", nil)
 	p.gameMode = GameModeSpectator
 	onRegion(d, func(r *world.Region) {
@@ -181,6 +185,7 @@ func TestFrostWalkSkipsSpectator(t *testing.T) {
 // that blocks motion, air over air, air with Silk Touch (but water when the Silk Touch is
 // on an enchanted book), and air in creative.
 func TestIceMinedLeavesWater(t *testing.T) {
+	t.Parallel()
 	for _, name := range []string{nameFrostedIce, blockname.Ice} {
 		t.Run(name, func(t *testing.T) { testIceMinedLeavesWater(t, name) })
 	}

@@ -12,6 +12,7 @@ import (
 // TestPistonPulledBack checks that a sticky piston a plain one pushed is known to pull that one
 // back.
 func TestPistonPulledBack(t *testing.T) {
+	t.Parallel()
 	w, _, power := pushWorld(t, "")
 	var pulled atomic.Int32
 	w.circuits.SetAchievements(circuit.AchievementHooks{PistonPulledBack: func(_ *world.Region, pos cube.Pos) {

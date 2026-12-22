@@ -40,6 +40,7 @@ func (s *Host) hurtingBlockNearCells(r *world.Region, lo, hi mgl32.Vec3) bool {
 // borders and checks boxes all around them: the palette search finds a hurting block exactly
 // when reading every block does.
 func TestHurtingBlockNearMatchesCells(t *testing.T) {
+	t.Parallel()
 	p, d, y := cartWorld(t, "minecraft:stone", nil)
 	p.s.setUpMobs()
 	rnd := rand.New(rand.NewPCG(3, 4)) //nolint:gosec // test data
@@ -91,6 +92,7 @@ func TestHurtingBlockNearMatchesCells(t *testing.T) {
 // mob runs it each tick, with the palette search and with every block read (go test -v shows
 // both). The palette search must not allocate.
 func TestHurtingBlockNearCost(t *testing.T) {
+	t.Parallel()
 	if testing.Short() {
 		t.Skip("timing")
 	}

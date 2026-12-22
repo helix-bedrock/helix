@@ -12,6 +12,7 @@ import (
 // TestMinecartPullsMob puts a pig against a minecart: the cart takes it on board, carries
 // it in its seat, and lets it go when the cart breaks.
 func TestMinecartPullsMob(t *testing.T) {
+	t.Parallel()
 	p, d, y := cartWorld(t, "minecraft:stone", nil)
 	p.s.setUpMobs()
 	at := mgl32.Vec3{8.5, float32(y) + 1.5, 8.5}

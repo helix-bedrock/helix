@@ -32,6 +32,7 @@ func TestAchievementPacket(t *testing.T) {
 // TestAchievementSetting checks what joining clients are told: achievements disabled and cheats on
 // by default, the reverse with the setting on, and disabled again in a creative world.
 func TestAchievementSetting(t *testing.T) {
+	t.Parallel()
 	p, d, _ := cartWorld(t, "minecraft:stone", nil)
 	for _, c := range []struct {
 		// on is the setting, mode the world's default game mode, want if achievements count.
@@ -53,6 +54,7 @@ func TestAchievementSetting(t *testing.T) {
 // TestMobAchievements checks the two kill conditions: a ghast's own fireball from a player always
 // kills it, and an arrow from 50 blocks counts where one from closer does not.
 func TestMobAchievements(t *testing.T) {
+	t.Parallel()
 	p, d, y := cartWorld(t, "minecraft:stone", nil)
 	p.s.setUpMobs()
 	p.flush = func() {} // no client to flush to
@@ -129,6 +131,7 @@ func TestStriderRide(t *testing.T) {
 // TestIceBalled checks that only an ice ball a survival player threw counts, and only on a
 // frostbite.
 func TestIceBalled(t *testing.T) {
+	t.Parallel()
 	p, d, _ := cartWorld(t, "minecraft:stone", nil)
 	at := mgl32.Vec3{4.5, 65, 4.5}
 	var o *Mob
@@ -169,6 +172,7 @@ func flushes(p *Player, fn func()) (n int) {
 // TestFroglights checks that all three froglights count once the last is added, again for each one
 // more, and neither for losing one nor in creative.
 func TestFroglights(t *testing.T) {
+	t.Parallel()
 	p, d, _ := cartWorld(t, "minecraft:stone", nil)
 	onRegion(d, func(*world.Region) {
 		p.entity = d.NewEntity(world.EntityConfig{UniqueID: 1000, RuntimeID: p.s.runtimeIDs.Add(1), Owner: p})
@@ -208,6 +212,7 @@ func TestDiscountedTrade(t *testing.T) {
 // TestMobUseAchievements checks the achievements of using an item on a mob: a dolphin counts the
 // first time it is fed, and a sulfur cube takes TNT from a survival player.
 func TestMobUseAchievements(t *testing.T) {
+	t.Parallel()
 	p, d, y := cartWorld(t, "minecraft:stone", nil)
 	p.s.setUpMobs()
 	p.flush = func() {}
@@ -257,6 +262,7 @@ func TestMobUseAchievements(t *testing.T) {
 // TestAxolotlHelp checks that killing the mob an axolotl is after gives the player regeneration and
 // the achievement, and any other kill neither.
 func TestAxolotlHelp(t *testing.T) {
+	t.Parallel()
 	p, d, y := cartWorld(t, "minecraft:stone", nil)
 	p.s.setUpMobs()
 	p.flush = func() {}

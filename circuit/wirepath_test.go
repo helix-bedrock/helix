@@ -12,6 +12,7 @@ import (
 // A lever's dust turns a corner on its way to a lamp: the lever's link to the lamp carries
 // the dust in the order the power runs, lever end first, around the corner.
 func TestWirePathFollowsDust(t *testing.T) {
+	t.Parallel()
 	w := openWorld(t)
 	y := surfaceY
 	lever := cube.Pos{0, y, 0}

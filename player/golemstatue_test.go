@@ -13,6 +13,7 @@ import (
 // TestGolemStatue puts a copper golem into a statue and lets it out again: the golem goes
 // when the statue takes it, and one comes back when the statue is released.
 func TestGolemStatue(t *testing.T) {
+	t.Parallel()
 	p, d, y := cartWorld(t, "minecraft:stone", nil)
 	p.s.setUpMobs()
 	blocks := p.s.reg.Blocks

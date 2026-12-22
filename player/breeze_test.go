@@ -11,6 +11,7 @@ import (
 // TestBreezeShoots puts a breeze near an iron golem: it shoots wind charges at it, which it
 // only does while its navigation is idle (is_navigating).
 func TestBreezeShoots(t *testing.T) {
+	t.Parallel()
 	p, d, y := cartWorld(t, "minecraft:stone", nil)
 	p.s.setUpMobs()
 	var o, g *Mob

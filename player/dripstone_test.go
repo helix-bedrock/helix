@@ -42,6 +42,7 @@ func TestStalagmiteTip(t *testing.T) {
 // out: it stands when something holds it from below unless put against the bottom of a
 // block held from above, hangs otherwise, and merges with an opposite tip unless sneaking.
 func TestDripstonePlacement(t *testing.T) {
+	t.Parallel()
 	p, d, y := cartWorld(t, "minecraft:stone", nil)
 	blocks := p.s.reg.Blocks
 	item, ok := blocks.Block(blockname.PointedDripstone)

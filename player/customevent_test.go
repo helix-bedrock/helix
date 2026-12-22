@@ -46,6 +46,7 @@ func customHost(t *testing.T, s *Setup, q *testQueue) *Host {
 // fires may cancel and change it, scoped ones hear it only in their places, Global ones get
 // a copy later, and a plugin turned off hears nothing.
 func TestCustomEvent(t *testing.T) {
+	t.Parallel()
 	over, nether := testDimensions(t)
 	s, err := NewSetup(nil)
 	if err != nil {

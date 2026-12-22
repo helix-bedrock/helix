@@ -57,6 +57,7 @@ func (g *guardLog) of(kind circuit.ChangeKind) []circuit.Change {
 // asks again while it has power; let through it pushes. It asks before it pulls back:
 // refused its arm stays out, let through it goes in.
 func TestPistonAsksTheGuard(t *testing.T) {
+	t.Parallel()
 	w := openWorld(t)
 	g := &guardLog{refuse: map[circuit.ChangeKind]bool{circuit.Extend: true}}
 	w.circuits.SetGuard(g.guard)
@@ -126,6 +127,7 @@ func TestPistonAsksTheGuard(t *testing.T) {
 // A sticky piston asks before it pulls, with what it pulls: refused, the block and the arm
 // stay out; let through, the block comes back.
 func TestStickyPistonAsksTheGuard(t *testing.T) {
+	t.Parallel()
 	w := openWorld(t)
 	g := &guardLog{refuse: map[circuit.ChangeKind]bool{}}
 	w.circuits.SetGuard(g.guard)
@@ -177,6 +179,7 @@ func TestStickyPistonAsksTheGuard(t *testing.T) {
 // pulling nothing, and the obsidian stays. (Obsidian beside a slime block no longer holds it,
 // as in BDS: it is left behind and the slime block comes back.)
 func TestStickyPistonAsksToPullNothing(t *testing.T) {
+	t.Parallel()
 	w := openWorld(t)
 	g := &guardLog{refuse: map[circuit.ChangeKind]bool{}}
 	w.circuits.SetGuard(g.guard)
@@ -215,6 +218,7 @@ func TestStickyPistonAsksToPullNothing(t *testing.T) {
 // A note block asks before it plays, used, hit or powered: refused nothing is heard, though a
 // use still tunes it; the guard may change the instrument and the note, which is kept to 24.
 func TestNoteBlockAsksTheGuard(t *testing.T) {
+	t.Parallel()
 	w := openWorld(t)
 	g := &guardLog{refuse: map[circuit.ChangeKind]bool{circuit.Note: true}}
 	w.circuits.SetGuard(g.guard)

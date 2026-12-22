@@ -78,6 +78,7 @@ func TestCommandBlockNBT(t *testing.T) {
 // operator block check, else applied, the mode swapping the block with its facing kept and
 // the conditional bit set.
 func TestCommandBlockUpdate(t *testing.T) {
+	t.Parallel()
 	p, d := commandWorld(t)
 	pos := cube.Pos{2, -50, 2}
 	blocks := p.s.reg.Blocks
@@ -119,6 +120,7 @@ func TestCommandBlockUpdate(t *testing.T) {
 // TestCommandBlockPower checks the redstone edge: the rising edge schedules a run after the
 // delay (none with ExecuteOnFirstTick), a chain block schedules nothing, power loss cancels.
 func TestCommandBlockPower(t *testing.T) {
+	t.Parallel()
 	p, d := commandWorld(t)
 	pos, chain := cube.Pos{2, -50, 4}, cube.Pos{4, -50, 4}
 	onRegion(d, func(r *world.Region) {
@@ -151,6 +153,7 @@ func TestCommandBlockPower(t *testing.T) {
 // the same tick, one needing redstone is passed over, a conditional block follows the success
 // of the block behind it, and a block runs at most once a tick.
 func TestCommandBlockChain(t *testing.T) {
+	t.Parallel()
 	p, d := commandWorld(t)
 	y := -50
 	at := func(x int) cube.Pos { return cube.Pos{x, y, 8} }
@@ -206,6 +209,7 @@ func TestCommandBlockChain(t *testing.T) {
 // TestCommandBlockOutput stores the last output while TrackOutput is on and clears it when the
 // editor turns tracking off, as its clear button does.
 func TestCommandBlockOutput(t *testing.T) {
+	t.Parallel()
 	p, d := commandWorld(t)
 	pos := cube.Pos{2, -50, 12}
 	onRegion(d, func(r *world.Region) {

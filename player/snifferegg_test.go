@@ -12,6 +12,7 @@ import (
 // TestSnifferEggHatches ticks a sniffer egg three times: it cracks twice, then a baby
 // sniffer takes its place.
 func TestSnifferEggHatches(t *testing.T) {
+	t.Parallel()
 	p, d, y := cartWorld(t, "minecraft:stone", nil)
 	p.s.setUpMobs()
 	blocks := p.s.reg.Blocks

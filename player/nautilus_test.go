@@ -15,6 +15,7 @@ import (
 // TestNautilusCameraSteer steers a saddled zombie nautilus in water the way its rider
 // does: level it swims forward without sinking, looking up it rises.
 func TestNautilusCameraSteer(t *testing.T) {
+	t.Parallel()
 	p, d, y := cartWorld(t, "minecraft:stone", nil)
 	p.s.setUpMobs()
 	water, ok := p.s.reg.Blocks.Block("minecraft:water")
@@ -81,6 +82,7 @@ func TestNautilusCameraSteer(t *testing.T) {
 // TestNautilusFeed feeds a hurt tame zombie nautilus: a fish heals it, a fish bucket heals
 // it and leaves the water bucket.
 func TestNautilusFeed(t *testing.T) {
+	t.Parallel()
 	p, d, y := cartWorld(t, "minecraft:stone", nil)
 	p.s.setUpMobs()
 	var o *Mob

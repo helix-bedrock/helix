@@ -11,6 +11,7 @@ import (
 // TestCopperChestAges changes a copper chest's stage and wax: the block's name follows and
 // the chest keeps its items.
 func TestCopperChestAges(t *testing.T) {
+	t.Parallel()
 	p, d, y := cartWorld(t, "minecraft:stone", nil)
 	blocks := p.s.reg.Blocks
 	chest, ok := blocks.Block("minecraft:copper_chest")

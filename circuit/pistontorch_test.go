@@ -16,6 +16,7 @@ import (
 // first, the half pulses stop and the arm comes in, then it goes out again and stays. A block
 // beside the arm changes nothing.
 func TestPistonHeldByBlinkingTorches(t *testing.T) {
+	t.Parallel()
 	w := openWorld(t)
 	y := surfaceY
 	build := []struct {

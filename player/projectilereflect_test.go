@@ -12,6 +12,7 @@ import (
 // TestBreezeReflectsArrows flies an arrow into a breeze: it turns back at half its speed and
 // the breeze is not hurt; a wind charge is not reflected.
 func TestBreezeReflectsArrows(t *testing.T) {
+	t.Parallel()
 	p, d, y := cartWorld(t, "minecraft:stone", nil)
 	p.s.setUpMobs()
 	arrow, ok := p.s.projectileSpec(nameArrow, arrowGroupPlayer)

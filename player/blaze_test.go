@@ -11,6 +11,7 @@ import (
 // TestBlazeFallsSlowly drops a blaze from high up: it never picks up the speed a plain mob
 // falls at, whether it has a target or not.
 func TestBlazeFallsSlowly(t *testing.T) {
+	t.Parallel()
 	p, d, y := cartWorld(t, "minecraft:stone", nil)
 	p.s.setUpMobs()
 	var o *Mob

@@ -10,6 +10,7 @@ import (
 // BDS's burn times at a furnace's 200 ticks a cook, and a blast furnace burning twice as
 // fast.
 func TestFurnaceFuel(t *testing.T) {
+	t.Parallel()
 	p, _ := machineWorld(t)
 	f := &Furnace{kind: furnaceKindFurnace}
 	f.c = &Chest{s: p.s, furnace: f}
@@ -31,6 +32,7 @@ func TestFurnaceFuel(t *testing.T) {
 // A furnace sped up through the API smelts both items with one coal, lights while it
 // burns, and a hopper above feeds it.
 func TestFurnaceSmelts(t *testing.T) {
+	t.Parallel()
 	p, d := machineWorld(t)
 	at := cube.Pos{1, 69, 1}
 	var c *Chest

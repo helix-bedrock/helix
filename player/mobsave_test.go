@@ -12,6 +12,7 @@ import (
 )
 
 func TestMobSavesAndLoads(t *testing.T) {
+	t.Parallel()
 	p, d, y := cartWorld(t, "minecraft:stone", nil)
 	p.s.setUpMobs()
 	// An adult: a spawned cow is sometimes a baby, which grows on wheat instead of falling in love.
@@ -49,6 +50,7 @@ func TestMobSavesAndLoads(t *testing.T) {
 }
 
 func TestSpawnerRoundTrip(t *testing.T) {
+	t.Parallel()
 	p, _, _ := cartWorld(t, "minecraft:stone", nil)
 	sp := p.s.loadSpawner(map[string]any{"id": "MobSpawner", "EntityIdentifier": "minecraft:zombie", "Delay": int16(5)})
 	data := sp.SaveData(cube.Pos{1, 2, 3})

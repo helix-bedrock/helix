@@ -14,6 +14,7 @@ import (
 // middle of the exit block, one above it, and the gateway cools down for 20 ticks; anywhere
 // else the gateway only ages. The saved age and exit come back on load.
 func TestEndGateway(t *testing.T) {
+	t.Parallel()
 	p, d := meleeScene(t)
 	at, exit := cube.Pos{4, -1, 4}, cube.Pos{11, -2, 11}
 	var g *EndGateway

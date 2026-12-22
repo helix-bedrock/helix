@@ -211,6 +211,7 @@ func TestEquipRefused(t *testing.T) {
 // is placed in, and gives it back when it breaks; another block does not, and flowing
 // water is not kept.
 func TestWaterlogging(t *testing.T) {
+	t.Parallel()
 	reg := testPlayer(t).s.reg
 	db, err := mcdb.Config{Blocks: reg.Blocks}.Open(t.TempDir())
 	if err != nil {

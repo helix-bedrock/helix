@@ -13,6 +13,7 @@ import (
 // TestEntityTargetEffects gives, reads, removes and clears effects on a cow picked as a
 // selector target, as /effect does on a mob.
 func TestEntityTargetEffects(t *testing.T) {
+	t.Parallel()
 	p, d := apiWorldOf(t, func(*Setup) {}, true)
 	p.flush = func() {} // no client to flush to
 	p.s.setUpMobs()

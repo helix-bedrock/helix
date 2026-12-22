@@ -11,6 +11,7 @@ import (
 // A projectile that hits an entity tells the block at 0 0 0 it was hit, as BDS does: a hit
 // on an entity names no block.
 func TestProjectileEntityHitTellsOriginBlock(t *testing.T) {
+	t.Parallel()
 	p, d := machineWorld(t)
 	var got []cube.Pos
 	p.s.SetCircuitHooks(CircuitHooks{HitTarget: func(_ *world.Region, pos cube.Pos, _ mgl32.Vec3, _ bool) int32 {

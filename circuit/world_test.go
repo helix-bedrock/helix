@@ -10,6 +10,7 @@ import (
 	"github.com/helix-bedrock/helix/block/liquid"
 	"github.com/helix-bedrock/helix/circuit"
 	"github.com/helix-bedrock/helix/game/direction"
+	"github.com/helix-bedrock/helix/internal/regtest"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
@@ -34,14 +35,7 @@ type testWorld struct {
 
 func openWorld(t *testing.T) *testWorld {
 	t.Helper()
-	s := registry.NewSetup(nil, "minecraft")
-	if err := registry.Vanilla(s); err != nil {
-		t.Fatal(err)
-	}
-	reg, err := s.Freeze()
-	if err != nil {
-		t.Fatal(err)
-	}
+	reg := regtest.Vanilla(t)
 	db, err := mcdb.Config{Blocks: reg.Blocks}.Open(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -142,6 +136,7 @@ func place(r *world.Region, pos cube.Pos, block uint32) {
 }
 
 func TestWireBreaksWithoutSupport(t *testing.T) {
+	t.Parallel()
 	w := openWorld(t)
 	stone := w.state(t, "minecraft:stone", nil)
 	wire := w.state(t, "minecraft:redstone_wire", nil)
@@ -163,6 +158,7 @@ func TestWireBreaksWithoutSupport(t *testing.T) {
 }
 
 func TestWireConnects(t *testing.T) {
+	t.Parallel()
 	w := openWorld(t)
 	stone := w.state(t, "minecraft:stone", nil)
 	wire := w.state(t, "minecraft:redstone_wire", nil)
@@ -189,6 +185,7 @@ func TestWireConnects(t *testing.T) {
 }
 
 func TestLampStaysLitThroughShortOff(t *testing.T) {
+	t.Parallel()
 	w := openWorld(t)
 	block := w.state(t, "minecraft:redstone_block", nil)
 	lamp := w.state(t, "minecraft:redstone_lamp", nil)
@@ -208,6 +205,7 @@ func TestLampStaysLitThroughShortOff(t *testing.T) {
 }
 
 func TestComparatorKeepsSignal(t *testing.T) {
+	t.Parallel()
 	w := openWorld(t)
 	block := w.state(t, "minecraft:redstone_block", nil)
 	comp := w.state(t, "minecraft:unpowered_comparator", map[string]any{"minecraft:cardinal_direction": "north"})
@@ -255,6 +253,7 @@ func TestContainerSum(t *testing.T) {
 }
 
 func TestComparatorReadsBlocks(t *testing.T) {
+	t.Parallel()
 	w := openWorld(t)
 	stone := w.state(t, "minecraft:stone", nil)
 	composter := w.state(t, "minecraft:composter", map[string]any{"composter_fill_level": int32(5)})
@@ -301,6 +300,7 @@ func TestComparatorReadsBlocks(t *testing.T) {
 }
 
 func TestLampPowerCancelsOff(t *testing.T) {
+	t.Parallel()
 	w := openWorld(t)
 	block := w.state(t, "minecraft:redstone_block", nil)
 	lamp := w.state(t, "minecraft:lit_redstone_lamp", nil)
@@ -327,6 +327,7 @@ func (w *testWorld) name(r *world.Region, pos cube.Pos) string {
 
 // Facing state 3 of a piston points north, so it pushes towards smaller z.
 func TestPistonPushesAndComesBack(t *testing.T) {
+	t.Parallel()
 	w := openWorld(t)
 	piston := w.state(t, "minecraft:piston", map[string]any{"facing_direction": int32(3)})
 	stone := w.state(t, "minecraft:stone", nil)
@@ -351,6 +352,7 @@ func TestPistonPushesAndComesBack(t *testing.T) {
 }
 
 func TestStickyPistonPullsBack(t *testing.T) {
+	t.Parallel()
 	w := openWorld(t)
 	piston := w.state(t, "minecraft:sticky_piston", map[string]any{"facing_direction": int32(3)})
 	stone := w.state(t, "minecraft:stone", nil)
@@ -372,6 +374,7 @@ func TestStickyPistonPullsBack(t *testing.T) {
 }
 
 func TestPistonStoppedByObsidian(t *testing.T) {
+	t.Parallel()
 	w := openWorld(t)
 	piston := w.state(t, "minecraft:piston", map[string]any{"facing_direction": int32(3)})
 	obsidian := w.state(t, "minecraft:obsidian", nil)
@@ -392,6 +395,7 @@ func TestPistonStoppedByObsidian(t *testing.T) {
 }
 
 func TestPistonBreaksTorchInFront(t *testing.T) {
+	t.Parallel()
 	w := openWorld(t)
 	piston := w.state(t, "minecraft:piston", map[string]any{"facing_direction": int32(3)})
 	torch := w.state(t, "minecraft:torch", nil)
@@ -407,6 +411,7 @@ func TestPistonBreaksTorchInFront(t *testing.T) {
 }
 
 func TestPistonIgnoresPowerAtItsFront(t *testing.T) {
+	t.Parallel()
 	w := openWorld(t)
 	piston := w.state(t, "minecraft:piston", map[string]any{"facing_direction": int32(3)})
 	block := w.state(t, "minecraft:redstone_block", nil)
@@ -425,6 +430,7 @@ func TestPistonIgnoresPowerAtItsFront(t *testing.T) {
 }
 
 func TestObserverPulses(t *testing.T) {
+	t.Parallel()
 	w := openWorld(t)
 	at := cube.Pos{4, surfaceY, 4}
 	front := cube.Pos{5, surfaceY, 4}
@@ -450,6 +456,7 @@ func TestObserverPulses(t *testing.T) {
 }
 
 func TestObserverIgnoresItsBack(t *testing.T) {
+	t.Parallel()
 	w := openWorld(t)
 	at := cube.Pos{4, surfaceY, 4}
 	observer := w.state(t, "minecraft:observer", map[string]any{"minecraft:facing_direction": "east"})
@@ -468,6 +475,7 @@ func TestObserverIgnoresItsBack(t *testing.T) {
 }
 
 func TestPlateGoesDownAndComesUp(t *testing.T) {
+	t.Parallel()
 	w := openWorld(t)
 	at := cube.Pos{4, surfaceY, 4}
 	on := atomic.Bool{}
@@ -498,6 +506,7 @@ func TestPlateGoesDownAndComesUp(t *testing.T) {
 }
 
 func TestNoteBlockTunes(t *testing.T) {
+	t.Parallel()
 	w := openWorld(t)
 	at := cube.Pos{4, surfaceY, 4}
 	block := w.state(t, "minecraft:noteblock", nil)
@@ -520,6 +529,7 @@ func TestNoteBlockTunes(t *testing.T) {
 }
 
 func TestDaylightSensorSwaps(t *testing.T) {
+	t.Parallel()
 	w := openWorld(t)
 	at := cube.Pos{4, surfaceY, 4}
 	block := w.state(t, "minecraft:daylight_detector", nil)
@@ -533,6 +543,7 @@ func TestDaylightSensorSwaps(t *testing.T) {
 }
 
 func TestWireJoinsObserverBack(t *testing.T) {
+	t.Parallel()
 	w := openWorld(t)
 	wire := cube.Pos{4, surfaceY, 4}
 	w.run(func(r *world.Region) {
@@ -565,6 +576,7 @@ func (w *testWorld) tripwire(t *testing.T, r *world.Region) (west, east, mid cub
 }
 
 func TestTripwireAttachesAndFires(t *testing.T) {
+	t.Parallel()
 	w := openWorld(t)
 	var west, east, mid cube.Pos
 	w.run(func(r *world.Region) { west, east, mid = w.tripwire(t, r) })
@@ -597,6 +609,7 @@ func TestTripwireAttachesAndFires(t *testing.T) {
 }
 
 func TestTripwireCutWithoutShearsFires(t *testing.T) {
+	t.Parallel()
 	w := openWorld(t)
 	var west, mid cube.Pos
 	w.run(func(r *world.Region) { west, _, mid = w.tripwire(t, r) })
@@ -611,6 +624,7 @@ func TestTripwireCutWithoutShearsFires(t *testing.T) {
 }
 
 func TestPistonPushesItems(t *testing.T) {
+	t.Parallel()
 	w := openWorld(t)
 	w.circuits.SetEntityBox(func(e *world.Entity) (lo, hi mgl32.Vec3, mob, ok bool) {
 		at := e.Position()
@@ -627,6 +641,7 @@ func TestPistonPushesItems(t *testing.T) {
 // A player is pushed like anything else, and through the engine's hook: only the engine
 // can tell the player's client.
 func TestPistonPushesPlayers(t *testing.T) {
+	t.Parallel()
 	w := openWorld(t)
 	w.circuits.SetEntityBox(func(e *world.Entity) (lo, hi mgl32.Vec3, mob, ok bool) {
 		at := e.Position()
@@ -647,6 +662,7 @@ func TestPistonPushesPlayers(t *testing.T) {
 }
 
 func TestTrappedChestPowersWhileOpen(t *testing.T) {
+	t.Parallel()
 	w := openWorld(t)
 	at := cube.Pos{4, surfaceY, 4}
 	lamp := cube.Pos{5, surfaceY, 4}
@@ -667,6 +683,7 @@ func TestTrappedChestPowersWhileOpen(t *testing.T) {
 // TestOpenShulkerLetsWireStep puts a shulker box on the corner wire climbs past onto a
 // stone block: shut, it cuts the step; open, the wire on the stone is powered, as in BDS.
 func TestOpenShulkerLetsWireStep(t *testing.T) {
+	t.Parallel()
 	w := openWorld(t)
 	low, box, high := cube.Pos{4, surfaceY, 4}, cube.Pos{4, surfaceY + 1, 4}, cube.Pos{5, surfaceY + 1, 4}
 	wire := w.state(t, "minecraft:redstone_wire", nil)
@@ -695,6 +712,7 @@ func TestOpenShulkerLetsWireStep(t *testing.T) {
 }
 
 func TestPowerLightsTNT(t *testing.T) {
+	t.Parallel()
 	w := openWorld(t)
 	got := make(chan cube.Pos, 1)
 	w.circuits.SetPowerTNT(func(r *world.Region, pos cube.Pos) {
@@ -719,6 +737,7 @@ func TestPowerLightsTNT(t *testing.T) {
 // TestObserverSeesWaterFlow is BDS: water spreading into the block an observer looks at
 // changes that block's state, so it fires like any other change.
 func TestObserverSeesWaterFlow(t *testing.T) {
+	t.Parallel()
 	w := openWorld(t)
 	at := cube.Pos{4, surfaceY, 4}
 	observer := w.state(t, "minecraft:observer", map[string]any{"minecraft:facing_direction": "east"})
@@ -742,6 +761,7 @@ func TestObserverSeesWaterFlow(t *testing.T) {
 
 // TestJukeboxGivesPower is a jukebox's producer turned on by what it plays.
 func TestJukeboxGivesPower(t *testing.T) {
+	t.Parallel()
 	w := openWorld(t)
 	at := cube.Pos{4, surfaceY, 4}
 	lamp := cube.Pos{5, surfaceY, 4}
@@ -756,6 +776,7 @@ func TestJukeboxGivesPower(t *testing.T) {
 }
 
 func TestBellRingsFromTheRightSideAndOnPower(t *testing.T) {
+	t.Parallel()
 	w := openWorld(t)
 	at := cube.Pos{4, surfaceY, 4}
 	power := cube.Pos{5, surfaceY, 4}
@@ -782,6 +803,7 @@ func TestBellRingsFromTheRightSideAndOnPower(t *testing.T) {
 }
 
 func TestBellBecomesMultipleAndFalls(t *testing.T) {
+	t.Parallel()
 	w := openWorld(t)
 	at := cube.Pos{4, surfaceY + 1, 4}
 	west, east := cube.Pos{3, surfaceY + 1, 4}, cube.Pos{5, surfaceY + 1, 4}
@@ -810,6 +832,7 @@ func TestBellBecomesMultipleAndFalls(t *testing.T) {
 // A hit powers what touches the target, then stops after its wait. Other blocks are not
 // targets.
 func TestHitTargetPowersThenStops(t *testing.T) {
+	t.Parallel()
 	w := openWorld(t)
 	at, lamp := cube.Pos{4, surfaceY, 4}, cube.Pos{4, surfaceY, 5}
 	w.run(func(r *world.Region) {

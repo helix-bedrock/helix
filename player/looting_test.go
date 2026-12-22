@@ -64,6 +64,7 @@ func killDrops(t *testing.T, p *Player, d *world.Dimension, held ItemStack, n in
 // 1 to 3 beef (averages 1 and 2); Looting adds round(random 0..1 x level) of each, 1.5 on
 // average at level III.
 func TestLooting(t *testing.T) {
+	t.Parallel()
 	p, d := meleeScene(t)
 	var err error
 	if p.s.entityLoot, err = loot.NewEntityTables(); err != nil {

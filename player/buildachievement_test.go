@@ -65,6 +65,7 @@ func TestMapWall(t *testing.T) {
 
 // TestHopperFurnace checks which hoppers join a furnace to a chest.
 func TestHopperFurnace(t *testing.T) {
+	t.Parallel()
 	p, d, y := cartWorld(t, "minecraft:stone", nil)
 	hopper := cube.Pos{5, y + 3, 5}
 	for _, c := range []struct {
@@ -94,6 +95,7 @@ func TestHopperFurnace(t *testing.T) {
 // TestHopperFromChestBoat checks that a hopper takes items from a chest boat above it and knows
 // that the last one came from there.
 func TestHopperFromChestBoat(t *testing.T) {
+	t.Parallel()
 	p, d, y := cartWorld(t, "minecraft:stone", nil)
 	at := cube.Pos{5, y + 1, 5}
 	b := p.s.SpawnBoat(d, 0, true, mgl32.Vec3{5.5, float32(at[1]) + 1, 5.5}, 0)

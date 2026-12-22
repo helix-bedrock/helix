@@ -55,6 +55,7 @@ func TestMobShapes(t *testing.T) {
 // TestPathPastBerryBushes: a fox, whose damage sensor stops the bushes' damage, walks through
 // a gap between grown sweet berry bushes; a wolf avoids it.
 func TestPathPastBerryBushes(t *testing.T) {
+	t.Parallel()
 	p, d := meleeScene(t)
 	blocks := p.s.reg.Blocks
 	bush, _ := blocks.StateID(blockname.SweetBerryBush, map[string]any{"growth": int32(3)})

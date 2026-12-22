@@ -31,6 +31,7 @@ func surface(r *world.Region, air uint32, x, z int) int {
 }
 
 func TestTNTBreaksBlocksAndLightsTNT(t *testing.T) {
+	t.Parallel()
 	p, d := blastWorld(t)
 	blocks := p.s.reg.Blocks
 	air := blocks.Air()
@@ -79,6 +80,7 @@ func TestTNTBreaksBlocksAndLightsTNT(t *testing.T) {
 }
 
 func TestPrimedTNTExplodesOnFuse(t *testing.T) {
+	t.Parallel()
 	p, d := blastWorld(t)
 	air := p.s.reg.Blocks.Air()
 	var y int
@@ -105,6 +107,7 @@ func TestPrimedTNTExplodesOnFuse(t *testing.T) {
 }
 
 func TestBlastDestroysItemsButNotNetherStars(t *testing.T) {
+	t.Parallel()
 	p, d := blastWorld(t)
 	air := p.s.reg.Blocks.Air()
 	var star, dirt *ItemActor
@@ -127,6 +130,7 @@ func TestBlastDestroysItemsButNotNetherStars(t *testing.T) {
 }
 
 func TestRayBlockedByBlock(t *testing.T) {
+	t.Parallel()
 	p, d := blastWorld(t)
 	blocks := p.s.reg.Blocks
 	stone, _ := blocks.Block("minecraft:stone")
@@ -150,6 +154,7 @@ func TestRayBlockedByBlock(t *testing.T) {
 // TestExplosionHitAndCause checks a hit listener can spare entities, Keep spares blocks,
 // and lit TNT knows the block it came from.
 func TestExplosionHitAndCause(t *testing.T) {
+	t.Parallel()
 	keep := cube.Pos{8, 0, 8}
 	p, d := apiWorld(t, func(s *Setup) {
 		if err := OnExplosionHit(s, func(e *ExplosionHitEvent) {

@@ -29,6 +29,7 @@ func spawnSettled(t *testing.T, p *Player, d *world.Dimension, typ string) *Mob 
 // TestMobFireProtection sets armoured zombies on fire for 5 seconds: Fire Protection IV on
 // one piece cuts 60% (40 ticks left), on two pieces it keeps the zombie from catching.
 func TestMobFireProtection(t *testing.T) {
+	t.Parallel()
 	p, d := meleeScene(t)
 	fp := ItemStack{Name: "minecraft:iron_chestplate", Count: 1}.WithEnchant(EnchantFireProtection, 4)
 	for _, c := range []struct {
@@ -56,6 +57,7 @@ func TestMobFireProtection(t *testing.T) {
 // past 1 and from level 11 the damage is level - 10, so the player takes 2 and the
 // chestplate 3 wear on top of the hit's 1.
 func TestMobThorns(t *testing.T) {
+	t.Parallel()
 	p, d := meleeScene(t)
 	p.s.difficulty.Store(2) // normal: a mob's damage to a player is not scaled
 	o := spawnSettled(t, p, d, "minecraft:zombie")
@@ -77,6 +79,7 @@ func TestMobThorns(t *testing.T) {
 // TestMobArrowEnchants: an arrow a skeleton shoots takes its bow's Power, Punch and Flame,
 // and a pillager's Piercing.
 func TestMobArrowEnchants(t *testing.T) {
+	t.Parallel()
 	p, d := meleeScene(t)
 	o := spawnSettled(t, p, d, "minecraft:skeleton")
 	var a, b Projectile
@@ -98,6 +101,7 @@ func TestMobArrowEnchants(t *testing.T) {
 // TestMobKnockback: a mob's Knockback L sword pushes a still player L x 0.4 level and
 // L x 0.1 up, the upward speed capped at 0.4; none without the enchantment.
 func TestMobKnockback(t *testing.T) {
+	t.Parallel()
 	p, d := meleeScene(t)
 	o := spawnSettled(t, p, d, "minecraft:zombie")
 	push := func(level int16) (v mgl32.Vec3) {
@@ -130,6 +134,7 @@ func TestMobKnockback(t *testing.T) {
 
 // TestMobDepthStrider: the mob's physics reads Depth Strider from the boots it wears only.
 func TestMobDepthStrider(t *testing.T) {
+	t.Parallel()
 	p, d := meleeScene(t)
 	o := spawnSettled(t, p, d, "minecraft:zombie")
 	var boots, chest int32

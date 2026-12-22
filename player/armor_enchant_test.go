@@ -13,6 +13,7 @@ import (
 // enchantments then take 4% a point: Protection 1 a level on every cause, Feather Falling
 // 3 a level on falls, Fire, Blast and Projectile Protection 2 a level on theirs.
 func TestProtectionEnchantments(t *testing.T) {
+	t.Parallel()
 	p, d := meleeScene(t)
 	boots := ItemStack{Name: "minecraft:leather_boots", Count: 1}
 	for _, c := range []struct {

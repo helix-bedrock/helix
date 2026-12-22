@@ -57,6 +57,7 @@ func (s *Host) refWalkRay(r *world.Region, cc *world.ChunkCache, e *Explosion, d
 // obsidian, water, lava, waterlogged blocks and air, with each explosion option, and checks
 // the blocks found are the ones the per-step walk found, in the same order.
 func TestWalkRayMatchesReference(t *testing.T) {
+	t.Parallel()
 	p, d := blastWorld(t)
 	blocks := p.s.reg.Blocks
 	names := []string{"minecraft:stone", "minecraft:obsidian", "minecraft:water", "minecraft:lava", "minecraft:oak_planks", "minecraft:glass"}

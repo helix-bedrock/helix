@@ -46,6 +46,7 @@ func (l *packetLog) reset() {
 // is sent: the crack runs on one block at a time, each block left is stopped once, and
 // none keeps cracking after the abort.
 func TestCrackFollowsBreaking(t *testing.T) {
+	t.Parallel()
 	p, d := apiWorld(t, func(*Setup) {})
 	dirt, ok := p.s.reg.Blocks.Block("minecraft:dirt")
 	if !ok {

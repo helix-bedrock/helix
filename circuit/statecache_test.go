@@ -6,20 +6,13 @@ import (
 
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix/block/attach"
-	"github.com/helix-bedrock/helix/server/registry"
+	"github.com/helix-bedrock/helix/internal/regtest"
 )
 
 // wireTicker returns a ticker over the vanilla registry.
 func wireTicker(tb testing.TB) *Ticker {
 	tb.Helper()
-	s := registry.NewSetup(nil, "minecraft")
-	if err := registry.Vanilla(s); err != nil {
-		tb.Fatal(err)
-	}
-	reg, err := s.Freeze()
-	if err != nil {
-		tb.Fatal(err)
-	}
+	reg := regtest.Vanilla(tb)
 	attached, err := attach.New(reg.Blocks)
 	if err != nil {
 		tb.Fatal(err)

@@ -85,6 +85,7 @@ func loadSavedBoat(t *testing.T, p *Player, d *world.Dimension, feet mgl32.Vec3,
 // drag down kick, live, takes it to the pool's floor and it stays there, and it saves the
 // same groups back.
 func TestSunkBoatLoadedSinks(t *testing.T) {
+	t.Parallel()
 	p, d, y := poolWorld(t)
 	floor := float32(y) + boatHeightOffset
 	feet := mgl32.Vec3{6.5, float32(y) + 3.2, 6.5}
@@ -123,6 +124,7 @@ func TestSunkBoatLoadedSinks(t *testing.T) {
 // TestSunkBoatLandsOnGround loads a sunk boat a block above dry ground moving down, as
 // after a live sink: it lands on the ground, stops going down and stays at that height.
 func TestSunkBoatLandsOnGround(t *testing.T) {
+	t.Parallel()
 	p, d, y := poolWorld(t)
 	feet := mgl32.Vec3{12.5, float32(y) + 1, 12.5}
 	b := loadSavedBoat(t, p, d, feet, map[string]any{boatKeyDefinitions: sunkBoatDefinitions})
@@ -141,6 +143,7 @@ func TestSunkBoatLandsOnGround(t *testing.T) {
 // TestNormalBoatLoadedFloats loads a boat saved as a new one is into the same pool: it
 // still floats at the top and can be ridden.
 func TestNormalBoatLoadedFloats(t *testing.T) {
+	t.Parallel()
 	p, d, y := poolWorld(t)
 	b := loadSavedBoat(t, p, d, mgl32.Vec3{6.5, float32(y) + 3.2, 6.5}, map[string]any{
 		boatKeyDefinitions: []any{"+" + entityname.Boat, "+" + boatGroupRideDefault},
@@ -161,6 +164,7 @@ func TestNormalBoatLoadedFloats(t *testing.T) {
 // TestSunkBoatGlidesInAir loads a sunk boat in open air moving sideways: with no buoyancy
 // it has no gravity and, with air under it, no friction, so it keeps its height and speed.
 func TestSunkBoatGlidesInAir(t *testing.T) {
+	t.Parallel()
 	p, d, y := poolWorld(t)
 	feet := mgl32.Vec3{2.5, float32(y) + 20, 12.5}
 	b := loadSavedBoat(t, p, d, feet, map[string]any{boatKeyDefinitions: sunkBoatDefinitions})
@@ -180,6 +184,7 @@ func TestSunkBoatGlidesInAir(t *testing.T) {
 // there and one loaded with OnGround set: with no gravity they keep standing on the
 // ground, so the ground's friction stops them as it does any boat.
 func TestSunkBoatGroundFriction(t *testing.T) {
+	t.Parallel()
 	p, d, y := poolWorld(t)
 	landed := loadSavedBoat(t, p, d, mgl32.Vec3{12.5, float32(y) + 1, 12.5}, map[string]any{boatKeyDefinitions: sunkBoatDefinitions})
 	onRegion(d, func(*world.Region) { landed.motion.vel = mgl32.Vec3{0, -boatDragDown, 0} })

@@ -15,6 +15,7 @@ import (
 // leaves the water, and that a dragon's breath cloud over the click point gives dragon's
 // breath first and shrinks by half a block for each bottle.
 func TestGlassBottleFills(t *testing.T) {
+	t.Parallel()
 	p, d := machineWorld(t)
 	p.flush = func() {} // no client to flush to
 	p.reachScale = 1

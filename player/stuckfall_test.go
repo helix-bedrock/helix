@@ -14,6 +14,7 @@ import (
 // An arrow stuck in a falling block that hangs in the air makes it look whether it falls; a
 // snowball, a block with something under it and other blocks do not, as on BDS 1.26.70.
 func TestStuckArrowWakesFallingBlock(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		block, projectile string
 		held, want        bool
@@ -60,6 +61,7 @@ func TestStuckArrowWakesFallingBlock(t *testing.T) {
 
 // Suspicious sand breaks where it lands and leaves nothing, as on BDS 1.26.70.
 func TestSuspiciousSandCrumbles(t *testing.T) {
+	t.Parallel()
 	p, d := machineWorld(t)
 	table, err := fall.New(p.s.reg.Blocks, func(uint32, cube.Face) bool { return true })
 	if err != nil {
@@ -84,6 +86,7 @@ func TestSuspiciousSandCrumbles(t *testing.T) {
 // A falling block stops an arrow and a snowball, and the arrow stuck in a block that starts to
 // fall is gone with it; a trident let go is not, as on BDS 1.26.70.
 func TestProjectileHitsFallingBlock(t *testing.T) {
+	t.Parallel()
 	p, d := machineWorld(t)
 	b, _ := p.s.reg.Blocks.Block(blockname.Sand)
 	f := p.s.SpawnFallingBlock(d, mgl32.Vec3{3.5, 200, 8.5}, b)

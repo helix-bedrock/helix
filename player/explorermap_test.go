@@ -17,6 +17,7 @@ import (
 // TestExplorerMapMatchesBDS makes explorer maps from block 0, 0 and checks their centre,
 // marker and pixels against those of a BDS world with the same seed.
 func TestExplorerMapMatchesBDS(t *testing.T) {
+	t.Parallel()
 	p := testPlayer(t)
 	g, err := generator.NewVanilla(p.s.reg, 3584570025660704405, nil)
 	if err != nil {

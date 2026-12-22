@@ -11,6 +11,7 @@ import (
 // With the rule on the flag follows the request at most once a second; with it off a
 // request is dropped and the flag cleared.
 func TestArmorVisibility(t *testing.T) {
+	t.Parallel()
 	p, d := machineWorld(t)
 	p.flush = func() {}
 	p.entity = d.NewEntity(world.EntityConfig{UniqueID: 2, RuntimeID: p.s.runtimeIDs.Add(1), Pos: mgl32.Vec3{4, 0, 5}, Owner: p})

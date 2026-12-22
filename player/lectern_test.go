@@ -13,6 +13,7 @@ import (
 // TestLecternUpdateChecked checks a page turn is taken only from a player near a lectern
 // with a book, and never changes the page count the server read from the book.
 func TestLecternUpdateChecked(t *testing.T) {
+	t.Parallel()
 	p, d := machineWorld(t)
 	onRegion(d, func(r *world.Region) {
 		// The player stands at (4, 0, 5).

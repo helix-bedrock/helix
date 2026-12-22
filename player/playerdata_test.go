@@ -7,6 +7,7 @@ import (
 
 // Any total experience comes back as it was set, through the level and progress it makes.
 func TestTotalExperience(t *testing.T) {
+	t.Parallel()
 	p, _ := apiWorld(t, func(*Setup) {})
 	p.attributes = DefaultAttributes()
 	for total := int32(0); total <= 5000; total += 7 {

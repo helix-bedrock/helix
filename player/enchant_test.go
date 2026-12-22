@@ -205,6 +205,7 @@ func TestEditEnchantment(t *testing.T) {
 
 // TestEnchantAction checks what a table's option asks for, and its level check.
 func TestEnchantAction(t *testing.T) {
+	t.Parallel()
 	p, _ := apiWorld(t, func(*Setup) {})
 	p.rng = rand.New(rand.NewPCG(1, 2))
 	p.attributes.set(attrLevel, 30)
@@ -239,6 +240,7 @@ func TestEnchantAction(t *testing.T) {
 // TestEnchantSwappedItem checks options work only on the item they were made for: a
 // request that swaps another item in first gets nothing.
 func TestEnchantSwappedItem(t *testing.T) {
+	t.Parallel()
 	p, _ := apiWorld(t, func(*Setup) {})
 	p.rng = rand.New(rand.NewPCG(1, 2))
 	p.attributes.set(attrLevel, 30)
@@ -259,6 +261,7 @@ func TestEnchantSwappedItem(t *testing.T) {
 // TestAnvilNameLength checks a name over the text box's limit is refused, counted in
 // characters, and that the limit can be changed.
 func TestAnvilNameLength(t *testing.T) {
+	t.Parallel()
 	p, _ := apiWorld(t, func(*Setup) {})
 	p.rng = rand.New(rand.NewPCG(1, 2))
 	p.attributes.set(attrLevel, 30)
@@ -288,6 +291,7 @@ func TestAnvilNameLength(t *testing.T) {
 // TestAnvilWear walks an anvil down BDS's steps and checks the direction stays, that a
 // damaged one goes without a trace, and that creative and other blocks are left alone.
 func TestAnvilWear(t *testing.T) {
+	t.Parallel()
 	p, d := apiWorld(t, func(*Setup) {})
 	p.rng = rand.New(rand.NewPCG(1, 2))
 	blocks := p.s.reg.Blocks
@@ -327,6 +331,7 @@ func TestAnvilWear(t *testing.T) {
 
 // TestEnchantTableEntity checks a table has BDS's block entity, kept through a load.
 func TestEnchantTableEntity(t *testing.T) {
+	t.Parallel()
 	p, _ := apiWorld(t, func(*Setup) {})
 	made := chestEntities{s: p.s}
 	block, ok := p.s.reg.Blocks.StateID(blockname.EnchantingTable, map[string]any{})
@@ -352,6 +357,7 @@ func TestEnchantTableEntity(t *testing.T) {
 // TestEnchantResultSlot checks the result may go back in the slot the craft emptied,
 // however the client names it, and only in that case.
 func TestEnchantResultSlot(t *testing.T) {
+	t.Parallel()
 	p, _ := apiWorld(t, func(*Setup) {})
 	p.window.kind, p.window.open = ContainerEnchantingTable, true
 	book := p.s.freshStack(ItemStack{Name: itemname.Book, Count: 1})
@@ -382,6 +388,7 @@ func TestEnchantResultSlot(t *testing.T) {
 
 // TestBookshelves pins BDS's count on real blocks, and that no shelves never costs much.
 func TestBookshelves(t *testing.T) {
+	t.Parallel()
 	p, d := apiWorld(t, func(*Setup) {})
 	blocks := p.s.reg.Blocks
 	shelf, ok := blocks.StateID("minecraft:bookshelf", map[string]any{})
@@ -432,6 +439,7 @@ func TestBookshelves(t *testing.T) {
 // TestUIItemsAtLoad pins BDS's load: UI items go to a live player's inventory, what does
 // not fit stays to be dropped, and a dead player keeps them all for the drop.
 func TestUIItemsAtLoad(t *testing.T) {
+	t.Parallel()
 	p, _ := apiWorld(t, func(*Setup) {})
 	ids := func() int32 { return p.s.stackIDs.Add(1) }
 	var inv playerItems
@@ -460,6 +468,7 @@ func TestUIItemsAtLoad(t *testing.T) {
 
 // TestEnchantBook checks a table turns a book into an enchanted book and sends it.
 func TestEnchantBook(t *testing.T) {
+	t.Parallel()
 	p, _ := apiWorld(t, func(*Setup) {})
 	p.rng = rand.New(rand.NewPCG(1, 2))
 	p.attributes.set(attrLevel, 30)
@@ -533,6 +542,7 @@ func TestRemoved(t *testing.T) {
 // TestRequire lets a plugin ask for nothing, with no lapis there, and for less than the
 // client will use, which is settled after the request.
 func TestRequire(t *testing.T) {
+	t.Parallel()
 	p, _ := apiWorld(t, func(s *Setup) {
 		s.Systems().EnchantRequire = func(*Player, EnchantOption, int32) EnchantRequirement { return EnchantRequirement{} }
 	})

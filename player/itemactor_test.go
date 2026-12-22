@@ -16,6 +16,7 @@ import (
 // TestItemFallsAndIsTouched runs a real region: a dropped item falls to the
 // ground, its delays end, and the player standing by it touches it.
 func TestItemFallsAndIsTouched(t *testing.T) {
+	t.Parallel()
 	p := testPlayer(t)
 	reg := p.s.reg
 	db, err := mcdb.Config{Blocks: reg.Blocks}.Open(t.TempDir())
@@ -173,6 +174,7 @@ func TestLiquidStillAboveFlow(t *testing.T) {
 // TestItemsMergeInRegion runs a real region: two coal items lying together,
 // one with a view, merge into one stack of 63 at their 25th tick.
 func TestItemsMergeInRegion(t *testing.T) {
+	t.Parallel()
 	p := testPlayer(t)
 	reg := p.s.reg
 	db, err := mcdb.Config{Blocks: reg.Blocks}.Open(t.TempDir())

@@ -108,6 +108,7 @@ func TestIgnoreCancelledAfterPanic(t *testing.T) {
 // End to end: a player breaks a real block, one plugin cancels it, and the IgnoreCancelled
 // listener registered through OnBlockBreak is skipped while a plain one still runs.
 func TestOnBlockBreakIgnoreCancelled(t *testing.T) {
+	t.Parallel()
 	var ran []string
 	p, d := apiWorld(t, func(s *Setup) {
 		_ = OnBlockBreak(s, func(e *BlockBreakEvent) { ran = append(ran, "cancel"); e.Cancel() }, First)

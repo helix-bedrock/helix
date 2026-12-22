@@ -131,6 +131,7 @@ func TestStructureIntegrity(t *testing.T) {
 // and stone), sends it through BDS's stored form, and loads it turned a quarter: blocks and
 // the chest land turned, the void cell leaves the world as it was.
 func TestStructureSaveLoad(t *testing.T) {
+	t.Parallel()
 	p := testPlayer(t)
 	p.s.structures = newStructureStore(nil)
 	reg := p.s.reg

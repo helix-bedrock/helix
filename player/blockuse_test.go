@@ -12,6 +12,7 @@ import (
 // fence gates, through the same path a click from the client takes; iron ones
 // leave the click to the held item.
 func TestClickOpensDoors(t *testing.T) {
+	t.Parallel()
 	p, d := machineWorld(t)
 	p.abilities = DefaultAbilities()
 	blocks := p.s.reg.Blocks

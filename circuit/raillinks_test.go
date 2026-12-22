@@ -15,6 +15,7 @@ import (
 // power, and the lever lists them back, each with the way the power takes: the dust, the
 // rail it powers directly, then the rails between.
 func TestRailLinksFollowInheritance(t *testing.T) {
+	t.Parallel()
 	w := openWorld(t)
 	y := surfaceY
 	golden := w.state(t, "minecraft:golden_rail", nil)
@@ -92,6 +93,7 @@ func TestRailLinksFollowInheritance(t *testing.T) {
 // A lever's dust climbs a block to a lamp: the path the lamp's link gives runs along the
 // dust, up the step.
 func TestLinkPathClimbsWire(t *testing.T) {
+	t.Parallel()
 	w := openWorld(t)
 	y := surfaceY
 	at := func(x, dy int) cube.Pos { return cube.Pos{x, y + dy, 10} }

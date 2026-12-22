@@ -35,6 +35,7 @@ func savedGroups(o *Mob) []string {
 // zombie in powder snow (any block its box covers) starts turning, one wearing leather
 // armour (minecraft:leather_tier) does not.
 func TestZombieInPowderSnowStartsFrostbite(t *testing.T) {
+	t.Parallel()
 	p, d, y := cartWorld(t, "minecraft:stone", nil)
 	p.s.setUpMobs()
 	onRegion(d, func(r *world.Region) {
@@ -87,6 +88,7 @@ func TestZombieAux(t *testing.T) {
 // TestRangedFrostbiteHoldsIceBall spawns a ranged frostbite: its equipment table puts an ice
 // ball in its main hand, and its AddActor carries the frostbite's aux value.
 func TestRangedFrostbiteHoldsIceBall(t *testing.T) {
+	t.Parallel()
 	p, d, y := cartWorld(t, "minecraft:stone", nil)
 	p.s.setUpMobs()
 	var err error
@@ -112,6 +114,7 @@ func TestRangedFrostbiteHoldsIceBall(t *testing.T) {
 // hand) fails and it starts in neither ranged nor melee mode, holding the ice ball, with the
 // mode switcher to pick a mode once it has a target.
 func TestRangedFrostbiteSpawnOrder(t *testing.T) {
+	t.Parallel()
 	p, d, y := cartWorld(t, "minecraft:stone", nil)
 	p.s.setUpMobs()
 	var err error

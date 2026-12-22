@@ -78,6 +78,7 @@ func setNamed(t *testing.T, p *Player, r *world.Region, pos cube.Pos, name strin
 }
 
 func TestHopperMovesChestToChest(t *testing.T) {
+	t.Parallel()
 	p, d := machineWorld(t)
 	top, mid, low := cube.Pos{1, 70, 1}, cube.Pos{1, 69, 1}, cube.Pos{1, 68, 1}
 	onRegion(d, func(r *world.Region) {
@@ -95,6 +96,7 @@ func TestHopperMovesChestToChest(t *testing.T) {
 }
 
 func TestHopperCollectsItemsAbove(t *testing.T) {
+	t.Parallel()
 	p, d := machineWorld(t)
 	at := cube.Pos{1, 69, 1}
 	var c *Chest
@@ -110,6 +112,7 @@ func TestHopperCollectsItemsAbove(t *testing.T) {
 
 // An item on a slab or stair above a hopper is in reach of it.
 func TestHopperCollectsOnPartBlockAbove(t *testing.T) {
+	t.Parallel()
 	for _, name := range []string{"minecraft:smooth_stone_slab", "minecraft:oak_stairs"} {
 		t.Run(name, func(t *testing.T) {
 			p, d := machineWorld(t)
@@ -129,6 +132,7 @@ func TestHopperCollectsOnPartBlockAbove(t *testing.T) {
 
 // An item resting on a full block above a hopper is just out of reach of it.
 func TestHopperLeavesItemOnFullBlockAbove(t *testing.T) {
+	t.Parallel()
 	p, d := machineWorld(t)
 	at := cube.Pos{1, 69, 1}
 	var c *Chest
@@ -150,6 +154,7 @@ func TestHopperLeavesItemOnFullBlockAbove(t *testing.T) {
 // An item whose center is in the next chunk stays out of a hopper at the chunk's edge, even
 // while its box overlaps the hopper's, as BDS: only the hopper's own chunk is searched.
 func TestHopperLeavesItemInNextChunk(t *testing.T) {
+	t.Parallel()
 	p, d := machineWorld(t)
 	ticket := d.KeepLoaded(world.Chunks(mcdb.ChunkPos{1, 0}), true)
 	t.Cleanup(ticket.Release)
@@ -182,6 +187,7 @@ func TestHopperDoesNotCollectThroughContainer(t *testing.T) {
 }
 
 func TestHopperTurnedOffHolds(t *testing.T) {
+	t.Parallel()
 	p, d := machineWorld(t)
 	mid, low := cube.Pos{1, 69, 1}, cube.Pos{1, 68, 1}
 	onRegion(d, func(r *world.Region) {
@@ -198,6 +204,7 @@ func TestHopperTurnedOffHolds(t *testing.T) {
 }
 
 func TestHopperSaves(t *testing.T) {
+	t.Parallel()
 	p, d := machineWorld(t)
 	at := cube.Pos{1, 69, 1}
 	onRegion(d, func(r *world.Region) {
@@ -223,6 +230,7 @@ func TestHopperSaves(t *testing.T) {
 }
 
 func TestDispenserThrowsOneItem(t *testing.T) {
+	t.Parallel()
 	p, d := machineWorld(t)
 	at := cube.Pos{1, 69, 1}
 	onRegion(d, func(r *world.Region) {
@@ -238,6 +246,7 @@ func TestDispenserThrowsOneItem(t *testing.T) {
 }
 
 func TestDispenserPoursAndFillsBuckets(t *testing.T) {
+	t.Parallel()
 	p, d := machineWorld(t)
 	at, front := cube.Pos{1, 69, 1}, cube.Pos{2, 69, 1}
 	onRegion(d, func(r *world.Region) {
@@ -267,6 +276,7 @@ func TestDispenserPoursAndFillsBuckets(t *testing.T) {
 // TestDispenserPlacesPowderSnow fires a powder snow bucket into air: the snow goes in front and
 // an empty bucket stays; an empty bucket then takes the snow back.
 func TestDispenserPlacesPowderSnow(t *testing.T) {
+	t.Parallel()
 	p, d := machineWorld(t)
 	at, front := cube.Pos{1, 69, 1}, cube.Pos{2, 69, 1}
 	onRegion(d, func(r *world.Region) {
@@ -290,6 +300,7 @@ func TestDispenserPlacesPowderSnow(t *testing.T) {
 }
 
 func TestDispenserThrowsBucketItCannotPour(t *testing.T) {
+	t.Parallel()
 	p, d := machineWorld(t)
 	at, front := cube.Pos{1, 69, 1}, cube.Pos{2, 69, 1}
 	onRegion(d, func(r *world.Region) {
@@ -310,6 +321,7 @@ func TestDispenserThrowsBucketItCannotPour(t *testing.T) {
 }
 
 func TestDropperFillsContainerInFront(t *testing.T) {
+	t.Parallel()
 	p, d := machineWorld(t)
 	at, front := cube.Pos{1, 69, 1}, cube.Pos{2, 69, 1}
 	onRegion(d, func(r *world.Region) {
@@ -332,6 +344,7 @@ func TestDropperFillsContainerInFront(t *testing.T) {
 // as a player's bucket places it: as in BDS the column stays on layer 0 and the snow takes
 // the water's place in the second layer. A plain water source is replaced by the snow.
 func TestPowderSnowIntoBubbleColumn(t *testing.T) {
+	t.Parallel()
 	p, d := machineWorld(t)
 	at, front := cube.Pos{1, 69, 1}, cube.Pos{2, 69, 1}
 	blocks := p.s.reg.Blocks
@@ -386,6 +399,7 @@ func TestPowderSnowIntoBubbleColumn(t *testing.T) {
 // dispenser facing down drops it: BDS 1.26.70 moves it off the step onto the slab top,
 // to the low side, instead of letting it fall through (measured on BDS).
 func TestItemPushedOffStairStep(t *testing.T) {
+	t.Parallel()
 	p, d := machineWorld(t)
 	at := cube.Pos{1, 69, 1}
 	for _, c := range []struct {

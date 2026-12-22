@@ -12,6 +12,7 @@ import (
 // TestGuardianSpikes hits a guardian lying still: the mob that hit it takes its spikes. A
 // projectile's hit takes none.
 func TestGuardianSpikes(t *testing.T) {
+	t.Parallel()
 	p, d, y := cartWorld(t, "minecraft:stone", nil)
 	p.s.setUpMobs()
 	var o, by *Mob

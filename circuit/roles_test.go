@@ -75,6 +75,7 @@ var roleList = []roleCase{
 // consumer list. A block the circuit makes no part for yet is skipped by name, so the list
 // of blocks still to build shows in the test output.
 func TestRoles(t *testing.T) {
+	t.Parallel()
 	w := openWorld(t)
 	for i, c := range roleList {
 		t.Run(c.name, func(t *testing.T) {

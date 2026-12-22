@@ -16,6 +16,7 @@ import (
 // ground. A block set or broken beside that dust has the torch search again: one pulse runs
 // round, and the piston stops it as before. A block beside the repeater changes nothing.
 func TestTorchClockHeldByRailRepeater(t *testing.T) {
+	t.Parallel()
 	w := openWorld(t)
 	y := surfaceY
 	build := []struct {

@@ -15,6 +15,7 @@ import (
 // beside a sticky block is left where it is, and so is one a pull reaches first; only one
 // in the way of the move stops the piston. Slime and honey do not hold on to each other.
 func TestPistonSlimeAndHoney(t *testing.T) {
+	t.Parallel()
 	type cell struct {
 		dx, dy int
 		name   string

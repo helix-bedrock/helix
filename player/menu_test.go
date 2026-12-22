@@ -11,6 +11,7 @@ import (
 // TestMenu opens a menu, takes from it through the player's real requests, refused and let
 // through, closes it and opens it again; a double chest's window waits for its stand-ins.
 func TestMenu(t *testing.T) {
+	t.Parallel()
 	refuse := false
 	var heard, closed []*Menu
 	p, d := apiWorld(t, func(s *Setup) {

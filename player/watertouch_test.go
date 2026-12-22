@@ -26,6 +26,7 @@ func waterRow(t *testing.T) (*Player, *world.Dimension, int) {
 
 // TestUnderSurface checks eyes in water count as under it only below its surface.
 func TestUnderSurface(t *testing.T) {
+	t.Parallel()
 	p, d, y := waterRow(t)
 	for _, c := range []struct {
 		x, up float32
@@ -42,6 +43,7 @@ func TestUnderSurface(t *testing.T) {
 // TestTouchesWater checks a player is in water by its box: from beside the block when the
 // box reaches in, not once its feet are near the top, and not while it touches lava.
 func TestTouchesWater(t *testing.T) {
+	t.Parallel()
 	p, d, y := waterRow(t)
 	onRegion(d, func(r *world.Region) { setNamed(t, p, r, cube.Pos{7, y, 4}, blockname.Water, nil) })
 	for _, c := range []struct {

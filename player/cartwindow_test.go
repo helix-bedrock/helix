@@ -53,6 +53,7 @@ func TestCartOpensAsBDSSays(t *testing.T) {
 
 // What a client says about a cart's slots is checked against the server's.
 func TestCartClientCannotLie(t *testing.T) {
+	t.Parallel()
 	p, _, m, d := cartViewers(t, nameHopperMinecart)
 	onRegion(d, func(r *world.Region) {
 		s := m.Chest().Inventory(r).Item(0)
@@ -76,6 +77,7 @@ func TestCartClientCannotLie(t *testing.T) {
 
 // Two players on one stack: the second is held to what the first left.
 func TestTwoPlayersCannotDoubleTakeFromCart(t *testing.T) {
+	t.Parallel()
 	p, q, m, d := cartViewers(t, nameChestMinecart)
 	onRegion(d, func(r *world.Region) {
 		id := m.Chest().Inventory(r).Item(0).netID
@@ -95,6 +97,7 @@ func TestTwoPlayersCannotDoubleTakeFromCart(t *testing.T) {
 }
 
 func TestTwoPlayersShareACartStack(t *testing.T) {
+	t.Parallel()
 	p, q, m, d := cartViewers(t, nameChestMinecart)
 	onRegion(d, func(r *world.Region) {
 		id := m.Chest().Inventory(r).Item(0).netID
@@ -116,6 +119,7 @@ func TestTwoPlayersShareACartStack(t *testing.T) {
 
 // A broken cart spills its items once, and its window takes nothing more.
 func TestBrokenCartWindowTakesNothing(t *testing.T) {
+	t.Parallel()
 	p, _, m, d := cartViewers(t, nameChestMinecart)
 	onRegion(d, func(r *world.Region) {
 		id := m.Chest().Inventory(r).Item(0).netID
@@ -132,6 +136,7 @@ func TestBrokenCartWindowTakesNothing(t *testing.T) {
 // A cart in another region is another core's, and one unloaded may already be saved: its
 // slots in memory are out of reach, whatever window the player still has.
 func TestCartInOtherRegionTakesNothing(t *testing.T) {
+	t.Parallel()
 	p, d, y := cartWorld(t, blockname.Rail, railStates(0))
 	far := mcdb.ChunkPos{100, 100}
 	ticket := d.KeepLoaded(world.Chunks(far), true)
@@ -165,6 +170,7 @@ func TestCartInOtherRegionTakesNothing(t *testing.T) {
 
 // A hopper taking from a cart that is open: what the window then takes is what is left.
 func TestHopperAndPlayerShareACart(t *testing.T) {
+	t.Parallel()
 	p, _, m, d := cartViewers(t, nameChestMinecart)
 	onRegion(d, func(r *world.Region) {
 		s := m.Chest().Inventory(r).Item(0)
@@ -220,6 +226,7 @@ func inStone(i *ItemActor, r *world.Region, stone uint32) bool {
 }
 
 func TestItemPushedOutOfBlockPlacedOnIt(t *testing.T) {
+	t.Parallel()
 	p, d, y := cartWorld(t, "minecraft:air", nil)
 	stone, _ := p.s.reg.Blocks.StateID("minecraft:stone", nil)
 	var i *ItemActor
@@ -240,6 +247,7 @@ func TestItemPushedOutOfBlockPlacedOnIt(t *testing.T) {
 
 // With every side closed it rises through the blocks with its collision off.
 func TestItemWalledInRisesOut(t *testing.T) {
+	t.Parallel()
 	p, d, y := cartWorld(t, "minecraft:air", nil)
 	stone, _ := p.s.reg.Blocks.StateID("minecraft:stone", nil)
 	at := cube.Pos{4, y + 1, 4}

@@ -73,6 +73,7 @@ func meleeHit(t *testing.T, p *Player, d *world.Dimension, typ string, held Item
 
 // TestMeleeEnchantments hits fresh mobs with enchanted swords.
 func TestMeleeEnchantments(t *testing.T) {
+	t.Parallel()
 	p, d := meleeScene(t)
 	sword := ItemStack{Name: "minecraft:iron_sword", Count: 1}
 	// An iron sword does 7. Melee enchantments add their sum floored: Sharpness V 6.25 to 6,
@@ -157,6 +158,7 @@ func bowShotAt(t *testing.T, p *Player, d *world.Dimension, typ string, bow Item
 
 // TestBowEnchantments shoots mobs with enchanted bows.
 func TestBowEnchantments(t *testing.T) {
+	t.Parallel()
 	p, d := meleeScene(t)
 	bow := ItemStack{Name: "minecraft:bow", Count: 1}
 	// A part draw (no critical) does 5 here; Power multiplies by 1.25 + 0.25 a level before
@@ -186,6 +188,7 @@ func TestBowEnchantments(t *testing.T) {
 
 // TestThornsHurtsMob: Thorns hurts a mob that hits its wearer.
 func TestThornsHurtsMob(t *testing.T) {
+	t.Parallel()
 	p, d := meleeScene(t)
 	var o *Mob
 	onRegion(d, func(*world.Region) {
@@ -229,6 +232,7 @@ func crossbowLoad(t *testing.T, p *Player, d *world.Dimension, bow ItemStack) (t
 // after 25 ticks less 5 a Quick Charge level and stays loaded while the button is held;
 // a new press shoots, Multishot three arrows, Piercing through a line of mobs.
 func TestCrossbowEnchantments(t *testing.T) {
+	t.Parallel()
 	p, d := meleeScene(t)
 	bow := ItemStack{Name: "minecraft:crossbow", Count: 1}
 	for _, c := range []struct {
@@ -310,6 +314,7 @@ func TestCrossbowEnchantments(t *testing.T) {
 // bonus is 2 a block + 6 up to 8 blocks: 14. Density adds 0.5 a block a level, floored
 // with the other melee enchantments: Density V +10. Wind Burst throws the attacker up.
 func TestMaceEnchantments(t *testing.T) {
+	t.Parallel()
 	p, d := meleeScene(t)
 	mace := ItemStack{Name: "minecraft:mace", Count: 1}
 	hit := func(item ItemStack, fall float32) (lost, up float32) {
@@ -348,6 +353,7 @@ func TestMaceEnchantments(t *testing.T) {
 // arrow shot through water is put out and lights nothing; Fire Aspect does not light a
 // mob standing in water.
 func TestArrowFire(t *testing.T) {
+	t.Parallel()
 	p, d := meleeScene(t)
 	bow := ItemStack{Name: "minecraft:bow", Count: 1}
 	place := func(pos cube.Pos, name string) {

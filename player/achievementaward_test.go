@@ -81,6 +81,7 @@ func wantAwards(t *testing.T, step string, got []int32, want ...int32) {
 
 // TestPlayerStateAwards checks swimming in lava with Fire Resistance and wearing netherite.
 func TestPlayerStateAwards(t *testing.T) {
+	t.Parallel()
 	p, _, _, awards := awardWorld(t)
 	p.s.level.Achievements, p.s.level.GameMode = true, GameModeSurvival
 	p.s.noCheats.Store(true)
@@ -104,6 +105,7 @@ func TestPlayerStateAwards(t *testing.T) {
 // TestWitchPoisonAward checks that only a splash potion of poison thrown by a player at a witch
 // counts.
 func TestWitchPoisonAward(t *testing.T) {
+	t.Parallel()
 	p, d, at, awards := awardWorld(t)
 	witch, pig := awardMob(t, p, d, entityname.Witch, at), awardMob(t, p, d, entityname.Pig, at)
 	splash := func(owner *Player, on *Mob, effect int32) func(*world.Region) {
@@ -120,6 +122,7 @@ func TestWitchPoisonAward(t *testing.T) {
 
 // TestPigFallAward checks that the rider of a pig that takes fall damage gets the achievement.
 func TestPigFallAward(t *testing.T) {
+	t.Parallel()
 	p, d, at, awards := awardWorld(t)
 	pig := awardMob(t, p, d, entityname.Pig, at)
 	wantAwards(t, "no rider", awards(func(*world.Region) { pig.hurt(1, nil, DamageFall) }))
@@ -134,6 +137,7 @@ func TestPigFallAward(t *testing.T) {
 // TestMuleAward checks that the player who fed the parents gets the achievement for a mule and for
 // no other baby.
 func TestMuleAward(t *testing.T) {
+	t.Parallel()
 	p, d, at, awards := awardWorld(t)
 	horse := awardMob(t, p, d, entityname.Horse, at)
 	born := func(baby string, by behavior.ID) func(*world.Region) {
@@ -151,6 +155,7 @@ func TestMuleAward(t *testing.T) {
 
 // TestFishBucketAward checks that catching a fish in a bucket counts and an axolotl does not.
 func TestFishBucketAward(t *testing.T) {
+	t.Parallel()
 	p, d, at, awards := awardWorld(t)
 	for typ, want := range map[string][]int32{entityname.Cod: {protocol.AchievementImAMarineBiologist}, entityname.Axolotl: nil} {
 		fish := awardMob(t, p, d, typ, at)
@@ -165,6 +170,7 @@ func TestFishBucketAward(t *testing.T) {
 
 // TestCatGiftAward checks that a cat's gift counts and another mob's does not.
 func TestCatGiftAward(t *testing.T) {
+	t.Parallel()
 	p, d, at, awards := awardWorld(t)
 	to := behavior.ID(p.entity.UniqueID())
 	cat, pig := awardMob(t, p, d, entityname.Cat, at), awardMob(t, p, d, entityname.Pig, at)
@@ -187,6 +193,7 @@ func TestSkeletonKinds(t *testing.T) {
 // TestShootingStarAward checks which rockets count: a star with a trail and a twinkle, fired by a
 // dispenser.
 func TestShootingStarAward(t *testing.T) {
+	t.Parallel()
 	p, d, at, awards := awardWorld(t)
 	for _, c := range []struct {
 		// name is the case, stars what the rocket holds, dispensed if a dispenser fired it.
@@ -216,6 +223,7 @@ func rocketStar(shape, trail, flicker uint8) map[string]any {
 // TestFashionShowAward checks that the stand must be fully dressed and the player's item held like
 // a tool.
 func TestFashionShowAward(t *testing.T) {
+	t.Parallel()
 	p, d, at, _ := awardWorld(t)
 	stand := awardMob(t, p, d, entityname.ArmorStand, at)
 	onRegion(d, func(*world.Region) {
@@ -245,6 +253,7 @@ func TestFashionShowAward(t *testing.T) {
 // TestKelpFuelAward checks that lighting a furnace with dried kelp blocks counts for who looks into
 // it, and other fuel does not.
 func TestKelpFuelAward(t *testing.T) {
+	t.Parallel()
 	p, d, at, awards := awardWorld(t)
 	pos := world.BlockAt(at)
 	onRegion(d, func(r *world.Region) { setNamed(t, p, r, pos, blockname.Furnace, nil) })
@@ -267,6 +276,7 @@ func TestKelpFuelAward(t *testing.T) {
 
 // TestConduitAward checks that a conduit counts from its second look at a whole frame on.
 func TestConduitAward(t *testing.T) {
+	t.Parallel()
 	p, _, at, awards := awardWorld(t)
 	pos := world.BlockAt(at).Add(cube.Pos{0, 3, 0})
 	c := &Conduit{s: p.s, target: conduitNoTarget}
@@ -290,6 +300,7 @@ func TestConduitAward(t *testing.T) {
 
 // TestSculkAward checks that a catalyst taking a mob's death counts for the player who hurt it.
 func TestSculkAward(t *testing.T) {
+	t.Parallel()
 	p, d, at, awards := awardWorld(t)
 	hit, own := awardMob(t, p, d, entityname.Zombie, at), awardMob(t, p, d, entityname.Zombie, at)
 	wantAwards(t, "nobody hurt it", awards(func(r *world.Region) { own.awardSpread(r) }))
@@ -301,6 +312,7 @@ func TestSculkAward(t *testing.T) {
 
 // TestCrafterAward checks that a crafter thrown out by a crafter counts near it, outside creative.
 func TestCrafterAward(t *testing.T) {
+	t.Parallel()
 	p, _, at, awards := awardWorld(t)
 	pos := world.BlockAt(at)
 	for _, c := range []struct {

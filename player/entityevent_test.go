@@ -13,6 +13,7 @@ import (
 // TestRunEntityEvent runs /event's per-target step: a cow runs an event of its file, an event
 // its file lacks and an empty name fail, and a player fails with its type.
 func TestRunEntityEvent(t *testing.T) {
+	t.Parallel()
 	p, d := apiWorldOf(t, func(*Setup) {}, true)
 	p.flush = func() {} // no client to flush to
 	p.s.setUpMobs()

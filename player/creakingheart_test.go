@@ -15,6 +15,7 @@ import (
 // TestCreakingHeart puts a heart between two pale oak logs at night: it wakes and spawns a
 // creaking, and goes uprooted... only once the creaking is gone and a log is broken.
 func TestCreakingHeart(t *testing.T) {
+	t.Parallel()
 	p, d, y := cartWorld(t, "minecraft:stone", nil)
 	p.s.setUpMobs()
 	blocks := p.s.reg.Blocks

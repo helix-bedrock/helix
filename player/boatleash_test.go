@@ -12,6 +12,7 @@ import (
 // TestBoatLeash ties a boat to a player with a lead, saves it with the holder, pulls it
 // towards the player past the hard distance, and unties it with an empty use.
 func TestBoatLeash(t *testing.T) {
+	t.Parallel()
 	p, d := apiWorldOf(t, func(*Setup) {}, true)
 	pp := p.entity.Position()
 	b := loadSavedBoat(t, p, d, mgl32.Vec3{pp[0] + 1, pp[1], pp[2]}, nil)
@@ -49,6 +50,7 @@ func TestBoatLeash(t *testing.T) {
 
 // TestBoatLeashBreaks breaks a boat's lead past the max distance.
 func TestBoatLeashBreaks(t *testing.T) {
+	t.Parallel()
 	p, d := apiWorldOf(t, func(*Setup) {}, true)
 	pp := p.entity.Position()
 	b := loadSavedBoat(t, p, d, mgl32.Vec3{pp[0] + 1, pp[1], pp[2]}, nil)

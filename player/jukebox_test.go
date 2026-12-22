@@ -11,6 +11,7 @@ import (
 )
 
 func TestJukeboxPlaysAndEjects(t *testing.T) {
+	t.Parallel()
 	p, d := machineWorld(t)
 	var err error
 	if p.s.discs, err = loadDiscs(); err != nil {
@@ -97,6 +98,7 @@ func TestJukeboxSongForLateAndFar(t *testing.T) {
 
 // A player in reach is sent the song once, and it stops with the disc.
 func TestJukeboxReachesPlayer(t *testing.T) {
+	t.Parallel()
 	p, d := machineWorld(t)
 	var err error
 	if p.s.discs, err = loadDiscs(); err != nil {
@@ -128,6 +130,7 @@ func TestJukeboxReachesPlayer(t *testing.T) {
 // A chest on top is a playlist: discs are swapped in one after another, the finished one
 // going back into the slot the next came from, and after a round the jukebox waits.
 func TestJukeboxPlaylist(t *testing.T) {
+	t.Parallel()
 	p, d := machineWorld(t)
 	var err error
 	if p.s.discs, err = loadDiscs(); err != nil {
@@ -194,6 +197,7 @@ func TestJukeboxPlaylist(t *testing.T) {
 // The end of a round reports each disc played, at most 28, by its sound's name; half of
 // a double chest is no playlist; with nothing left to play the jukebox reports and stops.
 func TestJukeboxPlaylistReport(t *testing.T) {
+	t.Parallel()
 	p, d := machineWorld(t)
 	var err error
 	if p.s.discs, err = loadDiscs(); err != nil {

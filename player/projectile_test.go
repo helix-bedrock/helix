@@ -67,6 +67,7 @@ func TestProjectileDamage(t *testing.T) {
 
 // The ray stops at a block's box and says which block.
 func TestProjectileHitsTargetBlock(t *testing.T) {
+	t.Parallel()
 	p, d := machineWorld(t)
 	var y int
 	at := cube.Pos{3, 0, 8}
@@ -100,6 +101,7 @@ func TestProjectileHitsTargetBlock(t *testing.T) {
 
 // An arrow stays in a block, then falls when the block goes.
 func TestArrowSticksThenFalls(t *testing.T) {
+	t.Parallel()
 	p, d := machineWorld(t)
 	var y int
 	at := cube.Pos{3, 0, 8}
@@ -123,6 +125,7 @@ func TestArrowSticksThenFalls(t *testing.T) {
 
 // As BDS's tick does, it waits at the edge of the loaded chunks with its speed.
 func TestArrowStaysInLoadedChunks(t *testing.T) {
+	t.Parallel()
 	p, d := machineWorld(t)
 	var y int
 	onRegion(d, func(r *world.Region) { y = surface(r, p.s.reg.Blocks.Air(), 3, 8) })
@@ -148,6 +151,7 @@ func TestArrowStaysInLoadedChunks(t *testing.T) {
 
 // One falling into the void is gone.
 func TestArrowGoneBelowWorld(t *testing.T) {
+	t.Parallel()
 	p, d := machineWorld(t)
 	spec, _ := p.s.projectileSpec(nameArrow, arrowGroupPlayer)
 	var arrow *Projectile
@@ -160,6 +164,7 @@ func TestArrowGoneBelowWorld(t *testing.T) {
 
 // A new one stays where it starts for its first tick, so players first see it there.
 func TestProjectileWaitsItsFirstTick(t *testing.T) {
+	t.Parallel()
 	p, d := machineWorld(t)
 	spec, _ := p.s.projectileSpec(nameArrow, arrowGroupPlayer)
 	at := mgl32.Vec3{3.5, 200, 4.5}
@@ -247,6 +252,7 @@ func TestIceBallThrowable(t *testing.T) {
 }
 
 func TestIceBallSavesAndLoads(t *testing.T) {
+	t.Parallel()
 	p, d := machineWorld(t)
 	spec, _ := p.s.projectileSpec(nameIceBall, "")
 	onRegion(d, func(r *world.Region) {
@@ -276,6 +282,7 @@ func TestIceBallSavesAndLoads(t *testing.T) {
 // projectile, that one an older Helix saved as a mob is dropped, and that no projectile type
 // can be made a mob, which a wither would take for a target.
 func TestProjectilesAreNeverMobs(t *testing.T) {
+	t.Parallel()
 	p, d := machineWorld(t)
 	p.s.setUpMobs()
 	for _, id := range []string{
@@ -324,6 +331,7 @@ func TestProjectilesAreNeverMobs(t *testing.T) {
 // isCreative; BDS's trident save holds these, not Helix's old inGround, stuckAt, pickup) and
 // comes back stuck in the same block, still only for creative players.
 func TestStuckArrowSavesAsBDS(t *testing.T) {
+	t.Parallel()
 	p, d := machineWorld(t)
 	spec, _ := p.s.projectileSpec(nameArrow, arrowGroupPlayer)
 	onRegion(d, func(r *world.Region) {
@@ -357,6 +365,7 @@ func TestStuckArrowSavesAsBDS(t *testing.T) {
 // TestDragonFireballLeavesCloud checks a dragon fireball's hit leaves its definition's
 // harming cloud where it is, shrinking over two minutes and touching every second.
 func TestDragonFireballLeavesCloud(t *testing.T) {
+	t.Parallel()
 	p, d := machineWorld(t)
 	spec, _ := p.s.ProjectileSpec(entityname.DragonFireball)
 	if spec.Cloud == nil || spec.Cloud.Potion != 23 || !spec.Cloud.InstantDelay || spec.Cloud.Duration != 2400 ||

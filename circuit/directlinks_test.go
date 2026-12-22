@@ -88,6 +88,7 @@ const inputWest = "west"
 // lever → dust → repeater → dispenser: the dispenser lists only the repeater, the repeater
 // the lever along the dust.
 func TestDirectLinksLeverDustRepeater(t *testing.T) {
+	t.Parallel()
 	w := openWorld(t)
 	y := surfaceY
 	lever, rep, disp := cube.Pos{0, y, 0}, cube.Pos{3, y, 0}, cube.Pos{4, y, 0}
@@ -111,6 +112,7 @@ func TestDirectLinksLeverDustRepeater(t *testing.T) {
 // lever → comparator → dust → repeater → dispenser (the owner's scene): each part lists
 // only the part right before and after it, the dust counting as direct.
 func TestDirectLinksComparatorChain(t *testing.T) {
+	t.Parallel()
 	w := openWorld(t)
 	y := surfaceY
 	lever, comp, rep, disp := cube.Pos{0, y, 0}, cube.Pos{1, y, 0}, cube.Pos{4, y, 0}, cube.Pos{5, y, 0}
@@ -135,6 +137,7 @@ func TestDirectLinksComparatorChain(t *testing.T) {
 
 // lever → repeater → lamp: the lamp lists the repeater, not the lever.
 func TestDirectLinksLeverRepeaterLamp(t *testing.T) {
+	t.Parallel()
 	w := openWorld(t)
 	y := surfaceY
 	lever, rep, lamp := cube.Pos{0, y, 0}, cube.Pos{1, y, 0}, cube.Pos{2, y, 0}
@@ -154,6 +157,7 @@ func TestDirectLinksLeverRepeaterLamp(t *testing.T) {
 // lever → comparator → dust around two corners → lamp: the comparator's dust links it to
 // the lamp as a lever's does, with the corner path.
 func TestDirectLinksComparatorDustLamp(t *testing.T) {
+	t.Parallel()
 	w := openWorld(t)
 	y := surfaceY
 	lever, comp, lamp := cube.Pos{0, y, 0}, cube.Pos{1, y, 0}, cube.Pos{5, y, 2}
@@ -176,6 +180,7 @@ func TestDirectLinksComparatorDustLamp(t *testing.T) {
 // lever → repeater → stone → lamp beside the stone: the lamp lists the repeater, not the
 // stone, with the stone as the path between them.
 func TestDirectLinksThroughBlock(t *testing.T) {
+	t.Parallel()
 	w := openWorld(t)
 	y := surfaceY
 	lever, rep, stone, lamp := cube.Pos{0, y, 0}, cube.Pos{1, y, 0}, cube.Pos{2, y, 0}, cube.Pos{2, y, 1}

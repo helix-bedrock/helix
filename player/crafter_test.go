@@ -28,6 +28,7 @@ func crafterAt(t *testing.T, p *Player, d *world.Dimension) (*Chest, *Chest, cub
 }
 
 func TestCrafterMakesRecipeIntoChest(t *testing.T) {
+	t.Parallel()
 	p, d := machineWorld(t)
 	c, chest, at := crafterAt(t, p, d)
 	if c.machine.window != 36 {
@@ -59,6 +60,7 @@ func TestCrafterMakesRecipeIntoChest(t *testing.T) {
 }
 
 func TestCrafterNoRecipeKeepsItems(t *testing.T) {
+	t.Parallel()
 	p, d := machineWorld(t)
 	c, chest, at := crafterAt(t, p, d)
 	onRegion(d, func(r *world.Region) {
@@ -72,6 +74,7 @@ func TestCrafterNoRecipeKeepsItems(t *testing.T) {
 }
 
 func TestCrafterSpreadsItemsAndSkipsDisabledSlots(t *testing.T) {
+	t.Parallel()
 	p, d := machineWorld(t)
 	c, _, _ := crafterAt(t, p, d)
 	onRegion(d, func(r *world.Region) {

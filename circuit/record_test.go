@@ -12,6 +12,7 @@ import (
 // block placed beside a lamp then lists the lamp as changed, in the phase of everything
 // that is not a producer, at full strength.
 func TestChangesRecordsEvaluation(t *testing.T) {
+	t.Parallel()
 	w := openWorld(t)
 	block := w.state(t, "minecraft:redstone_block", nil)
 	lamp := w.state(t, "minecraft:redstone_lamp", nil)

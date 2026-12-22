@@ -14,6 +14,7 @@ import (
 // TestItemSavedWithChunk runs a real region: an item's chunk unloads, the item
 // is in the store, and it comes back with its age when the chunk loads again.
 func TestItemSavedWithChunk(t *testing.T) {
+	t.Parallel()
 	p := testPlayer(t)
 	reg := p.s.reg
 	db, err := mcdb.Config{Blocks: reg.Blocks}.Open(t.TempDir())

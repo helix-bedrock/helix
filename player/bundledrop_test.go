@@ -13,6 +13,7 @@ import (
 // driving it: each use throws out the stack in the last filled slot, so two uses empty a
 // bundle of two stacks, last slot first, and a third does nothing. Creative is no different.
 func TestBundleUseDropsLastSlot(t *testing.T) {
+	t.Parallel()
 	for _, creative := range []bool{false, true} {
 		p, d := apiWorld(t, func(*Setup) {})
 		p.rng = rand.New(rand.NewPCG(1, 2))

@@ -62,6 +62,7 @@ func (l *packetLog) aboutItem(runtimeID uint64, uniqueID int64) []packet.Packet 
 // item only the first may see: the second is sent nothing about it at all, not
 // even when the stack changes, and may not pick it up.
 func TestItemHiddenFromOthers(t *testing.T) {
+	t.Parallel()
 	seer, hidden := testPlayer(t), testPlayer(t)
 	hidden.s = seer.s
 	reg := seer.s.reg
@@ -171,6 +172,7 @@ func TestItemsSetApartDoNotMerge(t *testing.T) {
 // TestItemTellsWhereFrom checks an item's packet names who dropped it and says that a rod caught it,
 // and that an item from neither says nothing.
 func TestItemTellsWhereFrom(t *testing.T) {
+	t.Parallel()
 	p, d, y := cartWorld(t, "minecraft:stone", nil)
 	at := mgl32.Vec3{10.5, float32(y) + 1, 5.5}
 	onRegion(d, func(r *world.Region) {

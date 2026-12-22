@@ -16,6 +16,7 @@ import (
 // no input it stays put (no wandering, no endless drift), and the rider's look steers it
 // forward, up and down.
 func TestHappyGhastHarnessRide(t *testing.T) {
+	t.Parallel()
 	p, d := apiWorldOf(t, func(*Setup) {}, true)
 	p.s.setUpMobs()
 	p.flush = func() {}

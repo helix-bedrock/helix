@@ -13,6 +13,7 @@ import (
 // chest and the hotbar, and with the slot taken meanwhile. Each item must be there exactly
 // once afterwards.
 func TestRefusedDropKeepsItems(t *testing.T) {
+	t.Parallel()
 	var taken func()
 	p, d := apiWorld(t, func(s *Setup) {
 		_ = OnItemDrop(s, func(e *ItemDropEvent) {

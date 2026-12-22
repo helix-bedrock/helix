@@ -92,6 +92,7 @@ func drops(r *world.Region) map[string]int {
 // TestDispenserShearsMobs fires shears at each mob BDS shears, and at babies, sheared mobs and
 // others it leaves.
 func TestDispenserShearsMobs(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		name, typ, event string
 		item             string // what drops, none if the mob is left alone
@@ -166,6 +167,7 @@ func waitTicks(t *testing.T, d *world.Dimension, n uint64) {
 // TestDispenserShearsHive takes a full hive's honeycomb, breaking worn-out shears, and leaves
 // one not full.
 func TestDispenserShearsHive(t *testing.T) {
+	t.Parallel()
 	s := newShearScene(t)
 	onRegion(s.d, func(r *world.Region) {
 		setNamed(t, s.p, r, s.front, blockname.Beehive, map[string]any{statename.HoneyLevel: int32(4)})
@@ -194,6 +196,7 @@ func TestDispenserShearsHive(t *testing.T) {
 // TestDispenserCutsLeads cuts a led sheep loose before shearing it, and every lead a holder
 // has at once.
 func TestDispenserCutsLeads(t *testing.T) {
+	t.Parallel()
 	s := newShearScene(t)
 	sheep := s.spawn(t, entityname.Sheep, "minecraft:entity_born", mgl32.Vec3{})
 	held := make([]*Mob, 0, 2)
@@ -226,6 +229,7 @@ func TestDispenserCutsLeads(t *testing.T) {
 // ticking, from a dispenser in one that is: as on BDS each firing shears them again, until
 // their chunk ticks.
 func TestDispenserShearsAcrossTickingEdge(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct{ typ, event, item string }{
 		{entityname.Sheep, "spawn_adult", ""},
 		{entityname.SnowGolem, "", blockname.CarvedPumpkin},

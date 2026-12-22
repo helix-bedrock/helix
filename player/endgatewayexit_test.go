@@ -41,6 +41,7 @@ func TestGatewayOrigin(t *testing.T) {
 // first gateway, the first gateway's exit is on the island under the outer frame, and a
 // player walking in lands there.
 func TestLinkEndGateway(t *testing.T) {
+	t.Parallel()
 	p, d := meleeScene(t)
 	p.s.end = d
 	at := cube.Pos{8, -1, 0}
@@ -140,6 +141,7 @@ func TestEndGatewayNBT(t *testing.T) {
 // TestLinkRingGateway builds a ring gateway with its partner, as a dragon's death does:
 // the ring gateway gets its frame and an exit by the outer one.
 func TestLinkRingGateway(t *testing.T) {
+	t.Parallel()
 	p, d := meleeScene(t)
 	p.s.end = d
 	at := cube.Pos{96, 20, 0}
@@ -172,6 +174,7 @@ func TestLinkRingGateway(t *testing.T) {
 // TestGatewayUnloadedExit sends a dropped item through a gateway whose exit chunk no
 // region holds: it waits for the chunk to load and then goes.
 func TestGatewayUnloadedExit(t *testing.T) {
+	t.Parallel()
 	p, d := meleeScene(t)
 	p.s.end = d
 	at, exit := cube.Pos{4, -1, 4}, cube.Pos{2000, 60, 2000}
@@ -196,6 +199,7 @@ func TestGatewayUnloadedExit(t *testing.T) {
 // air gets an island built at it and moves onto its top, and a near-origin exit never
 // checked moves out on the gateway's heading.
 func TestVerifyEndGateway(t *testing.T) {
+	t.Parallel()
 	p, d := meleeScene(t)
 	p.s.end = d
 	firm, air := cube.Pos{4, -1, 4}, cube.Pos{8, -1, 8}

@@ -30,6 +30,7 @@ func (l *packetLog) soundsIn() []*packet.LevelSoundEvent {
 // out, nothing while nothing changes or when only its feet leave, and nothing for a
 // spectator. The player hears its own sounds.
 func TestWaterSounds(t *testing.T) {
+	t.Parallel()
 	p := testPlayer(t)
 	reg := p.s.reg
 	db, err := mcdb.Config{Blocks: reg.Blocks}.Open(t.TempDir())

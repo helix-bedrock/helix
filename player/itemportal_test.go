@@ -15,6 +15,7 @@ import (
 // TestPearlIntoEndGateway throws a pearl at an end gateway in the End: the pearl stops on
 // it, the thrower lands in it and the gateway sends them to its exit.
 func TestPearlIntoEndGateway(t *testing.T) {
+	t.Parallel()
 	p, d := meleeScene(t)
 	p.s.end = d
 	at, exit := cube.Pos{4, -1, 8}, cube.Pos{11, -2, 11}
@@ -43,6 +44,7 @@ func TestPearlIntoEndGateway(t *testing.T) {
 // the overworld's spawn. The test's one dimension stands in for both, so the item only
 // moves to the spawn.
 func TestItemThroughEndPortal(t *testing.T) {
+	t.Parallel()
 	p, d := meleeScene(t)
 	p.s.end, p.s.overworld = d, d
 	blocks, err := portal.NewBlocks(p.s.reg.Blocks)
@@ -71,6 +73,7 @@ func TestItemThroughEndPortal(t *testing.T) {
 // TestOrbSpread checks a new orb gets BDS's random speed: up to 0.2 either way across and up
 // to 0.4 upward.
 func TestOrbSpread(t *testing.T) {
+	t.Parallel()
 	p, d := meleeScene(t)
 	moved := false
 	onRegion(d, func(r *world.Region) {
@@ -99,6 +102,7 @@ func TestOrbSpread(t *testing.T) {
 // TestOrbSizesStay checks one drop of experience keeps the sizes it splits into, as on BDS,
 // while an orb whose unique ID is 13 apart joins at once, with nothing lost.
 func TestOrbSizesStay(t *testing.T) {
+	t.Parallel()
 	p, d := meleeScene(t)
 	const first, later = 960, 3
 	orbs := func(r *world.Region) (list []*XPOrb, values []int32) {

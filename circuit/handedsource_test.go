@@ -144,6 +144,7 @@ var handedMachine = []struct {
 // the lamp it lights, and taking the repeater's power away puts
 // the lamp out.
 func TestHandedEntryListsRealSource(t *testing.T) {
+	t.Parallel()
 	w := openWorld(t)
 	at := func(p cube.Pos) cube.Pos { return cube.Pos{p[0], surfaceY + p[1], p[2]} }
 	torch, repeater, feed := at(cube.Pos{0, 1, 2}), at(cube.Pos{0, 1, 4}), at(cube.Pos{0, 1, 5})

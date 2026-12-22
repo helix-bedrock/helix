@@ -12,6 +12,7 @@ import (
 // TestRespawnFallbackLeavesOverSpawn puts leaves on the world spawn with the spawnradius at 0:
 // as BDS, the player respawns on dry ground within 16 blocks, not in the leaves.
 func TestRespawnFallbackLeavesOverSpawn(t *testing.T) {
+	t.Parallel()
 	p, d, y := cartWorld(t, blockname.Stone, nil)
 	p.s.overworld = d
 	p.s.ruleSet.Load().SpawnRadius = 0
@@ -48,6 +49,7 @@ func TestRespawnFallbackLeavesOverSpawn(t *testing.T) {
 // player with the spawn 2 blocks above the ground: as BDS, the climbed column's Y is kept,
 // one block above the spawn, instead of moving down onto the ground.
 func TestRespawnFallbackKeepsYOutsideSurvival(t *testing.T) {
+	t.Parallel()
 	p, d, y := cartWorld(t, blockname.Stone, nil)
 	p.s.overworld = d
 	p.s.ruleSet.Load().SpawnRadius = 0
@@ -76,6 +78,7 @@ func TestRespawnFallbackKeepsYOutsideSurvival(t *testing.T) {
 // leaves on the place above it: as BDS, the bed is kept, the climbing search runs around that
 // place and the player comes back at its height over the ground within 16 blocks, to fall.
 func TestRespawnBlockedBedKeepsHeight(t *testing.T) {
+	t.Parallel()
 	p, d, y := cartWorld(t, blockname.Stone, nil)
 	p.s.overworld = d
 	p.s.ruleSet.Load().SpawnRadius = 10
@@ -109,6 +112,7 @@ func TestRespawnBlockedBedKeepsHeight(t *testing.T) {
 // finds a column over the ground within 16 blocks and the player keeps the height above the
 // leaves there.
 func TestRespawnBedLeavesSpotSearched(t *testing.T) {
+	t.Parallel()
 	p, d, y := cartWorld(t, blockname.Stone, nil)
 	p.s.overworld = d
 	p.s.ruleSet.Load().SpawnRadius = 10
@@ -145,6 +149,7 @@ func TestRespawnBedLeavesSpotSearched(t *testing.T) {
 // BDS, the respawn starts at that saved place and climbs the tower, so the player comes back
 // on top of it instead of searching to the side.
 func TestRespawnBedTowerOnSavedSpot(t *testing.T) {
+	t.Parallel()
 	p, d, y := cartWorld(t, blockname.Stone, nil)
 	p.s.overworld = d
 	p.s.ruleSet.Load().SpawnRadius = 10

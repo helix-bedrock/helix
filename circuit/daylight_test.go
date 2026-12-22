@@ -14,6 +14,7 @@ func stoppedClock(time int32) *daytime.Clock {
 }
 
 func TestDaylightSensorReadsTheSky(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		name  string
 		block string
@@ -43,6 +44,7 @@ func TestDaylightSensorReadsTheSky(t *testing.T) {
 }
 
 func TestSkyLight(t *testing.T) {
+	t.Parallel()
 	w := openWorld(t)
 	stone := w.state(t, "minecraft:stone", nil)
 	open, under := cube.Pos{4, surfaceY, 4}, cube.Pos{8, surfaceY, 8}
@@ -71,6 +73,7 @@ func TestSkyLight(t *testing.T) {
 }
 
 func TestButtonNeedsAHolder(t *testing.T) {
+	t.Parallel()
 	w := openWorld(t)
 	held, err := attach.New(w.reg.Blocks)
 	if err != nil {
@@ -99,6 +102,7 @@ func TestButtonNeedsAHolder(t *testing.T) {
 }
 
 func TestClusterNeedsAHolder(t *testing.T) {
+	t.Parallel()
 	w := openWorld(t)
 	held, err := attach.New(w.reg.Blocks)
 	if err != nil {

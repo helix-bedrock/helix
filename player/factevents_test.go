@@ -9,6 +9,7 @@ import (
 
 // TestFactNumbers checks the numbers BDS names things by in the facts it tells clients.
 func TestFactNumbers(t *testing.T) {
+	t.Parallel()
 	p, _, _ := cartWorld(t, "minecraft:stone", nil)
 	for name, want := range map[string]int32{
 		entityname.Player: 319, entityname.Creeper: 2849, entityname.Skeleton: 1116962, entityname.Cat: 21323,

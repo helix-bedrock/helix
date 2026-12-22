@@ -15,6 +15,7 @@ import (
 // speed, Respiration counts from the helmet, Lure III takes 15 seconds off the wait, and
 // Breach IV takes 60% off the armour's share (a diamond chestplate's 16% on 10 damage).
 func TestToolAndArmourEnchantments(t *testing.T) {
+	t.Parallel()
 	p, d := meleeScene(t)
 	p.rng = rand.New(rand.NewPCG(1, 2))
 	pick := ItemStack{Name: "minecraft:iron_pickaxe", Count: 1}.WithEnchant(EnchantUnbreaking, 3)

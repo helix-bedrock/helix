@@ -42,6 +42,7 @@ func railStates(dir int32) map[string]any {
 }
 
 func TestCartRollsAlongRailAndSlowsDown(t *testing.T) {
+	t.Parallel()
 	p, d, y := cartWorld(t, blockname.Rail, railStates(0))
 	m := p.s.SpawnMinecart(d, nameMinecart, mgl32.Vec3{10.5, float32(y) + 0.5, 5.5})
 	onRegion(d, func(*world.Region) { m.SetVelocity(mgl32.Vec3{0, 0, 0.3}) })
@@ -64,6 +65,7 @@ func TestCartRollsAlongRailAndSlowsDown(t *testing.T) {
 }
 
 func TestPoweredRailSpeedsUpAndBrakes(t *testing.T) {
+	t.Parallel()
 	p, d, y := cartWorld(t, blockname.GoldenRail, map[string]any{statename.RailDirection: int32(0), statename.RailDataBit: uint8(1)})
 	m := p.s.SpawnMinecart(d, nameMinecart, mgl32.Vec3{10.5, float32(y) + 0.5, 2.5})
 	onRegion(d, func(*world.Region) { m.SetVelocity(mgl32.Vec3{0, 0, 0.1}) })
@@ -77,6 +79,7 @@ func TestPoweredRailSpeedsUpAndBrakes(t *testing.T) {
 }
 
 func TestPoweredRailStartsCartAgainstBlock(t *testing.T) {
+	t.Parallel()
 	p, d, y := cartWorld(t, blockname.GoldenRail, map[string]any{statename.RailDirection: int32(0), statename.RailDataBit: uint8(1)})
 	onRegion(d, func(r *world.Region) { setNamed(t, p, r, cube.Pos{10, y, 4}, "minecraft:stone", nil) })
 	m := p.s.SpawnMinecart(d, nameMinecart, mgl32.Vec3{10.5, float32(y) + 0.5, 5.5})
@@ -84,6 +87,7 @@ func TestPoweredRailStartsCartAgainstBlock(t *testing.T) {
 }
 
 func TestCartRollsDownSlope(t *testing.T) {
+	t.Parallel()
 	p, d, y := cartWorld(t, blockname.Rail, railStates(0))
 	onRegion(d, func(r *world.Region) {
 		// Up to the south: the slope stands in the low block.
@@ -116,6 +120,7 @@ func hopperUnder(t *testing.T, p *Player, d *world.Dimension, y int) (*Chest, cu
 }
 
 func TestHopperTakesFromChestCartAbove(t *testing.T) {
+	t.Parallel()
 	p, d, y := cartWorld(t, blockname.Rail, railStates(0))
 	c, at := hopperUnder(t, p, d, y)
 	onRegion(d, func(r *world.Region) { setNamed(t, p, r, at.Side(cube.FaceUp), blockname.Rail, railStates(0)) })
@@ -129,6 +134,7 @@ func TestHopperTakesFromChestCartAbove(t *testing.T) {
 }
 
 func TestHopperTakesFromMovingChestCart(t *testing.T) {
+	t.Parallel()
 	p, d, y := cartWorld(t, blockname.Rail, railStates(0))
 	c, at := hopperUnder(t, p, d, y)
 	onRegion(d, func(r *world.Region) {
@@ -148,6 +154,7 @@ func TestHopperTakesFromMovingChestCart(t *testing.T) {
 }
 
 func TestHopperDoesNotReachCartOnBlockAbove(t *testing.T) {
+	t.Parallel()
 	p, d, y := cartWorld(t, blockname.Rail, railStates(0))
 	c, at := hopperUnder(t, p, d, y)
 	onRegion(d, func(r *world.Region) {
@@ -170,6 +177,7 @@ func TestHopperDoesNotReachCartOnBlockAbove(t *testing.T) {
 }
 
 func TestHopperFillsCartBelow(t *testing.T) {
+	t.Parallel()
 	p, d, y := cartWorld(t, blockname.Rail, railStates(0))
 	at := cube.Pos{3, y + 1, 8}
 	var c *Chest
@@ -186,6 +194,7 @@ func TestHopperFillsCartBelow(t *testing.T) {
 }
 
 func TestHopperCartTakesFromChestAboveUntilStopped(t *testing.T) {
+	t.Parallel()
 	p, d, y := cartWorld(t, blockname.ActivatorRail, map[string]any{statename.RailDirection: int32(0), statename.RailDataBit: uint8(0)})
 	above := cube.Pos{3, y + 1, 8}
 	var c *Chest
@@ -207,6 +216,7 @@ func TestHopperCartTakesFromChestAboveUntilStopped(t *testing.T) {
 }
 
 func TestTNTCartLightsOnPoweredActivatorRail(t *testing.T) {
+	t.Parallel()
 	p, d, y := cartWorld(t, blockname.ActivatorRail, map[string]any{statename.RailDirection: int32(0), statename.RailDataBit: uint8(1)})
 	m := p.s.SpawnMinecart(d, nameTNTMinecart, mgl32.Vec3{10.5, float32(y) + 0.5, 10.5})
 	waitRegion(t, d, func(*world.Region) bool { return m.lit })
@@ -215,6 +225,7 @@ func TestTNTCartLightsOnPoweredActivatorRail(t *testing.T) {
 }
 
 func TestActivatorRailThrowsOutRider(t *testing.T) {
+	t.Parallel()
 	p, d, y := cartWorld(t, blockname.Rail, railStates(0))
 	m := p.s.SpawnMinecart(d, nameMinecart, mgl32.Vec3{10.5, float32(y) + 0.5, 10.5})
 	onRegion(d, func(*world.Region) {
@@ -230,6 +241,7 @@ func TestActivatorRailThrowsOutRider(t *testing.T) {
 }
 
 func TestCartBreaksAfterHitsAndDrops(t *testing.T) {
+	t.Parallel()
 	p, d, y := cartWorld(t, blockname.Rail, railStates(0))
 	m := p.s.SpawnMinecart(d, nameChestMinecart, mgl32.Vec3{10.5, float32(y) + 0.5, 10.5})
 	onRegion(d, func(r *world.Region) {
@@ -256,6 +268,7 @@ func TestCartBreaksAfterHitsAndDrops(t *testing.T) {
 }
 
 func TestCartSavesAndLoads(t *testing.T) {
+	t.Parallel()
 	p, d, y := cartWorld(t, blockname.Rail, railStates(0))
 	m := p.s.SpawnMinecart(d, nameHopperMinecart, mgl32.Vec3{10.5, float32(y) + 0.5, 10.5})
 	onRegion(d, func(r *world.Region) {
@@ -282,6 +295,7 @@ func TestCartSavesAndLoads(t *testing.T) {
 }
 
 func TestDispenserPutsCartOnRail(t *testing.T) {
+	t.Parallel()
 	p, d, y := cartWorld(t, blockname.Rail, railStates(1))
 	at := cube.Pos{10, y, 15}
 	onRegion(d, func(r *world.Region) {
@@ -307,6 +321,7 @@ func TestDispenserPutsCartOnRail(t *testing.T) {
 }
 
 func TestRiderSitsInTheCartAndLandsBeside(t *testing.T) {
+	t.Parallel()
 	p, d, y := cartWorld(t, blockname.Rail, railStates(0))
 	m := p.s.SpawnMinecart(d, nameMinecart, mgl32.Vec3{10.5, float32(y) + 0.5, 8.5})
 	onRegion(d, func(*world.Region) {
@@ -331,6 +346,7 @@ func TestRiderSitsInTheCartAndLandsBeside(t *testing.T) {
 }
 
 func TestCartLandsOnCart(t *testing.T) {
+	t.Parallel()
 	// Off rails: a rail under them would pull the upper cart down on to it.
 	p, d, y := cartWorld(t, "minecraft:stone", nil)
 	low := p.s.SpawnMinecart(d, nameMinecart, mgl32.Vec3{10.5, float32(y) + 1 + cartOffset, 5.5})

@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/helix-bedrock/helix/game/crafting"
+	"github.com/helix-bedrock/helix/internal/regtest"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/protocol"
 )
@@ -70,6 +71,7 @@ func TestSmithing(t *testing.T) {
 // and that the table follows.
 func TestSmithingAPI(t *testing.T) {
 	p := smithPlayer(t, nil)
+	p.s.reg = regtest.Own(t) // its recipes change
 	sword := "minecraft:smithing_netherite_sword"
 	id := smithRecipeID(t, p, sword)
 	reg := p.s.reg

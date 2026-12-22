@@ -57,6 +57,7 @@ func addAt(t *testing.T, w *testWorld, id int64, pos mgl32.Vec3) {
 
 // The arm says it is the arm: the engine moves only what pistons may push with it.
 func TestPistonArmPushSaysArm(t *testing.T) {
+	t.Parallel()
 	w, got, power := pushWorld(t, "")
 	addAt(t, w, 911, mgl32.Vec3{5.5, pushY, 4.5})
 	power()
@@ -68,6 +69,7 @@ func TestPistonArmPushSaysArm(t *testing.T) {
 
 // A moved slime block throws what it pushes, and a moved block pushes only with its shape.
 func TestPistonMovedBlockPush(t *testing.T) {
+	t.Parallel()
 	w, got, power := pushWorld(t, "minecraft:slime")
 	// Every moved block is a bottom half.
 	w.circuits.SetMovedShape(func(*world.Region, cube.Pos, uint32) (lo, hi mgl32.Vec3, ok bool) {
@@ -89,6 +91,7 @@ func TestPistonMovedBlockPush(t *testing.T) {
 // start of the tick and is in now, as BDS: moving +x it is in the block it left on the
 // first step and over both on the second.
 func TestMovingBlockBox(t *testing.T) {
+	t.Parallel()
 	w, _, power := pushWorld(t, "minecraft:stone")
 	w.circuits.SetMovedShape(func(*world.Region, cube.Pos, uint32) (lo, hi mgl32.Vec3, ok bool) {
 		return mgl32.Vec3{}, mgl32.Vec3{1, 0.5, 1}, true
@@ -113,6 +116,7 @@ func TestMovingBlockBox(t *testing.T) {
 // A piston moved on slime goes to the client with its own block entity inside the moving
 // block, as BDS sends it: the client draws the piston's head from it while it travels.
 func TestPistonMovedPistonKeepsHead(t *testing.T) {
+	t.Parallel()
 	w, _, power := pushWorld(t, "minecraft:slime")
 	sticky := w.state(t, "minecraft:sticky_piston", map[string]any{"facing_direction": int32(1)})
 	w.run(func(r *world.Region) { place(r, cube.Pos{5, pushY + 1, 4}, sticky) })

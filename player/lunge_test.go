@@ -13,6 +13,7 @@ import (
 // flat along its look and the spear wears by 1; with hunger at 6 or less, or in a vehicle,
 // nothing happens.
 func TestLunge(t *testing.T) {
+	t.Parallel()
 	p, d := meleeScene(t)
 	spear := ItemStack{Name: itemname.DiamondSpear, Count: 1}.WithEnchant(enchantLunge, 2)
 	try := func(hunger float32) (mgl32.Vec3, int32) {

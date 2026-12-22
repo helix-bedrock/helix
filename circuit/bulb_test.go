@@ -10,6 +10,7 @@ import (
 // TestCopperBulbToggles checks a copper bulb as BDS: a lever turning on sets powered_bit
 // and lights it, turning off only clears powered_bit, and the next power turns it off.
 func TestCopperBulbToggles(t *testing.T) {
+	t.Parallel()
 	w := openWorld(t)
 	ly := surfaceY + 1
 	bulb, lever := cube.Pos{0, ly, 0}, cube.Pos{1, ly, 0}
