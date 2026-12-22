@@ -38,7 +38,6 @@ type mobPortal struct {
 // chunk it lands in unloads again when no player is near, and done when one loads it.
 type portalArrival struct {
 	end    bool
-	along  float32
 	target mgl32.Vec3
 }
 
@@ -56,7 +55,7 @@ func (m *Mob) savePortalArrival(data map[string]any) {
 	if a.end {
 		end = 1
 	}
-	data[mobKeyPortalArrival] = map[string]any{"End": end, "Along": a.along, "X": a.target[0], "Y": a.target[1], "Z": a.target[2]}
+	data[mobKeyPortalArrival] = map[string]any{"End": end, "X": a.target[0], "Y": a.target[1], "Z": a.target[2]}
 }
 
 // loadPortalArrival reads the arrival savePortalArrival wrote.
@@ -66,11 +65,10 @@ func (m *Mob) loadPortalArrival(data map[string]any) {
 		return
 	}
 	end, _ := j["End"].(uint8)
-	along, _ := j["Along"].(float32)
 	x, _ := j["X"].(float32)
 	y, _ := j["Y"].(float32)
 	z, _ := j["Z"].(float32)
-	m.portal.arrival = &portalArrival{end: end != 0, along: along, target: mgl32.Vec3{x, y, z}}
+	m.portal.arrival = &portalArrival{end: end != 0, target: mgl32.Vec3{x, y, z}}
 }
 
 // arrive does the mob's arrival on its region and reports whether it is done. Runs: the
@@ -96,7 +94,7 @@ func (m *Mob) arrive(r *world.Region, a *portalArrival) bool {
 		return false
 	}
 	to := mcdb.Dimension(s.dimensionID(r.Dimension()))
-	found, ok := s.portals.Find(r, to, at, a.along)
+	found, ok := s.portals.Find(r, to, at, -1)
 	if !ok {
 		found = s.portals.Make(r, to, a.target, rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64()))) //nolint:gosec // gameplay randomness
 	}
@@ -186,7 +184,6 @@ func (m *Mob) enterNetherPortal(r *world.Region) {
 		return
 	}
 	feet := m.Position()
-	along := s.portals.Along(mcdb.Dimension(from), world.BlockAt(feet), feet)
 	target := feet
 	switch {
 	case to == mcdb.Nether:
@@ -197,7 +194,7 @@ func (m *Mob) enterNetherPortal(r *world.Region) {
 	target[0], target[2] = clampWorld(target[0]), clampWorld(target[2])
 	rg := dest.Range()
 	target[1] = min(max(target[1], float32(rg[0])), float32(rg[1]))
-	m.changeDimension(dest, target, &portalArrival{along: along, target: target})
+	m.changeDimension(dest, target, &portalArrival{target: target})
 }
 
 // enterEndPortal sends the mob through an end portal: onto the End's arrival platform, or
