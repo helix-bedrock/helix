@@ -75,7 +75,6 @@ func TestLinkEndGateway(t *testing.T) {
 	if want := (cube.Pos{1280, 85, 0}); outer != want {
 		t.Fatalf("outer gateway at %v, want %v", outer, want)
 	}
-	var outerGate *EndGateway
 	d.RunAt(chunkAt(outer), func(r *world.Region) {
 		defer close(done)
 		blocks := p.s.reg.Blocks
@@ -84,15 +83,19 @@ func TestLinkEndGateway(t *testing.T) {
 				t.Errorf("%d above the outer gateway: %s, want %s", dy, blocks.Name(b), want)
 			}
 		}
-		outerGate = p.s.gatewayAt(r, outer)
+		if gate := p.s.gatewayAt(r, outer); gate == nil || gate.Exit() != (cube.Pos{8, -2, 0}) {
+			t.Errorf("outer gateway %v, want its exit on the stone by the first", gate)
+		}
 	})
 	<-done
-	if outerGate == nil || outerGate.Exit() != (cube.Pos{8, -2, 0}) {
-		t.Fatalf("outer gateway %v, want its exit on the stone by the first", outerGate)
+	if t.Failed() {
+		t.FailNow()
 	}
-	if want := (cube.Pos{1280, 76, 0}); g.Exit() != want {
-		t.Fatalf("first gateway's exit %v, want %v", g.Exit(), want)
-	}
+	runIn(t, d, func(*world.Region) {
+		if want := (cube.Pos{1280, 76, 0}); g.Exit() != want {
+			t.Fatalf("first gateway's exit %v, want %v", g.Exit(), want)
+		}
+	})
 	runIn(t, d, func(*world.Region) { p.teleportFeet(mgl32.Vec3{8.5, -1, 0.5}, p.entity.Rotation()) })
 	want := mgl32.Vec3{1280.5, 77, 0.5}
 	waitArrival(t, d, p.entity, want, func(pos mgl32.Vec3) bool { return pos.Sub(mgl32.Vec3{0, eyeHeight, 0}) == want })

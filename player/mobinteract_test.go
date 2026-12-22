@@ -35,18 +35,21 @@ func TestMilkMooshroom(t *testing.T) {
 	n := 0
 	waitRegion(t, d, func(*world.Region) bool { n++; return n > 2 })
 	bowl, _ := p.s.reg.Items.ByName(itemname.Bowl)
-	milk := func() ItemStack {
-		p.inventory.main = [len(p.inventory.main)]ItemStack{}
-		p.inventory.main[p.inventory.held] = ItemStack{Name: itemname.Bowl, Count: 1}
+	milk := func() (got ItemStack) {
 		tx := &protocol.UseItemOnEntityTransactionData{HotBarSlot: int32(p.inventory.held)}
 		tx.HeldItem.Stack.NetworkID = int32(bowl.ID)
-		runIn(t, d, func(*world.Region) { p.interactMob(o, tx) })
-		for _, s := range p.inventory.main {
-			if !s.Empty() {
-				return s
+		runIn(t, d, func(*world.Region) {
+			p.inventory.main = [len(p.inventory.main)]ItemStack{}
+			p.inventory.main[p.inventory.held] = ItemStack{Name: itemname.Bowl, Count: 1}
+			p.interactMob(o, tx)
+			for _, s := range p.inventory.main {
+				if !s.Empty() {
+					got = s
+					return
+				}
 			}
-		}
-		return ItemStack{}
+		})
+		return got
 	}
 	if s := milk(); s.Name != itemname.MushroomStew {
 		t.Errorf("no flower: %+v", s)

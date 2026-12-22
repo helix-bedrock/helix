@@ -121,12 +121,14 @@ func TestBlastDestroysItemsButNotNetherStars(t *testing.T) {
 		x.BreaksBlocks = false
 		p.s.Explode(r, x)
 	})
-	if star.taken {
-		t.Error("the nether star was destroyed")
-	}
-	if !dirt.taken {
-		t.Error("the dirt survived")
-	}
+	onRegion(d, func(*world.Region) {
+		if star.taken {
+			t.Error("the nether star was destroyed")
+		}
+		if !dirt.taken {
+			t.Error("the dirt survived")
+		}
+	})
 }
 
 func TestRayBlockedByBlock(t *testing.T) {
@@ -198,10 +200,10 @@ func TestExplosionHitAndCause(t *testing.T) {
 				x = tnt.explosion(e)
 			}
 		}
+		if dirt.taken {
+			t.Error("the hit listener did not spare the item")
+		}
 	})
-	if dirt.taken {
-		t.Error("the hit listener did not spare the item")
-	}
 	if x == nil || x.Kind != ExplosionTNT || !x.FromBlock || x.BlockPos != (cube.Pos{3, keep[1] + 1, 3}) {
 		t.Errorf("lit TNT's explosion %+v", x)
 	}

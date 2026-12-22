@@ -72,9 +72,11 @@ func TestDispensedProjectileStart(t *testing.T) {
 		if shot == nil {
 			t.Fatalf("%s not shot", item)
 		}
-		if want := (mgl32.Vec3{4.2, chargeFloor + 1.3, 8.5}); shot.start.Sub(want).Len() > 1e-4 {
-			t.Errorf("%s starts at %v, want %v", item, shot.start, want)
-		}
+		onRegion(d, func(*world.Region) {
+			if want := (mgl32.Vec3{4.2, chargeFloor + 1.3, 8.5}); shot.start.Sub(want).Len() > 1e-4 {
+				t.Errorf("%s starts at %v, want %v", item, shot.start, want)
+			}
+		})
 	}
 }
 
@@ -87,10 +89,10 @@ func TestDispenserShootsFireCharge(t *testing.T) {
 	if shot == nil {
 		t.Fatal("nothing shot")
 	}
-	if shot.spec.ID != entityname.SmallFireball || shot.vel[0] < 0.8 || shot.vel[0] < 2*(mgl32.Vec2{shot.vel[1], shot.vel[2]}).Len() {
-		t.Errorf("shot %s at %v", shot.spec.ID, shot.vel)
-	}
 	onRegion(d, func(r *world.Region) {
+		if shot.spec.ID != entityname.SmallFireball || shot.vel[0] < 0.8 || shot.vel[0] < 2*(mgl32.Vec2{shot.vel[1], shot.vel[2]}).Len() {
+			t.Errorf("shot %s at %v", shot.spec.ID, shot.vel)
+		}
 		if n := p.s.chestAt(r, shotFrom).Inventory(r).Item(0).Count; n != 63 {
 			t.Errorf("%d charges left, want 63", n)
 		}

@@ -115,10 +115,12 @@ func TestArrowSticksThenFalls(t *testing.T) {
 	onRegion(d, func(r *world.Region) {
 		arrow = p.s.SpawnProjectile(r.Dimension(), spec, mgl32.Vec3{3.5, float32(y) + 0.5, 4.5}, mgl32.Vec3{0, 0, 1}, spec.Power, nil)
 	})
-	waitRegion(t, d, func(*world.Region) bool { return arrow.stuck })
-	if arrow.stuckAt != at {
-		t.Errorf("stuck in %v, want %v", arrow.stuckAt, at)
-	}
+	waitRegion(t, d, func(*world.Region) bool {
+		if arrow.stuck && arrow.stuckAt != at {
+			t.Errorf("stuck in %v, want %v", arrow.stuckAt, at)
+		}
+		return arrow.stuck
+	})
 	onRegion(d, func(r *world.Region) { setNamed(t, p, r, at, "minecraft:air", nil) })
 	waitRegion(t, d, func(*world.Region) bool { return !arrow.stuck })
 }

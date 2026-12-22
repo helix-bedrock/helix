@@ -34,14 +34,16 @@ func TestHappyGhastHarnessRide(t *testing.T) {
 	}
 	wait(5)
 	h, _ := p.s.reg.Items.ByName(itemname.WhiteHarness)
-	p.inventory.main[p.inventory.held] = ItemStack{Name: itemname.WhiteHarness, Count: 1}
 	tx := &protocol.UseItemOnEntityTransactionData{HotBarSlot: int32(p.inventory.held)}
 	tx.HeldItem.Stack.NetworkID = int32(h.ID)
-	runIn(t, d, func(*world.Region) { p.interactMob(o, tx) })
 	slot, _ := mob.EquipSlotByName("slot.armor.body")
-	if got := o.items.stacks[slot].Name; got != itemname.WhiteHarness || !p.inventory.Held().Empty() {
-		t.Fatalf("harness not worn: body %q, hand %q", got, p.inventory.Held().Name)
-	}
+	runIn(t, d, func(*world.Region) {
+		p.inventory.main[p.inventory.held] = ItemStack{Name: itemname.WhiteHarness, Count: 1}
+		p.interactMob(o, tx)
+		if got := o.items.stacks[slot].Name; got != itemname.WhiteHarness || !p.inventory.Held().Empty() {
+			t.Fatalf("harness not worn: body %q, hand %q", got, p.inventory.Held().Name)
+		}
+	})
 	wait(3)
 	tx.HeldItem.Stack.NetworkID = 0
 	runIn(t, d, func(*world.Region) { p.interactMob(o, tx) })

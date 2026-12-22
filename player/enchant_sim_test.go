@@ -50,10 +50,10 @@ func meleeHit(t *testing.T, p *Player, d *world.Dimension, typ string, held Item
 	}
 	n := 0
 	waitRegion(t, d, func(*world.Region) bool { n++; return n > 3 })
-	p.inventory.main[p.inventory.held] = held
 	var res meleeResult
 	var before float32
 	runIn(t, d, func(*world.Region) {
+		p.inventory.main[p.inventory.held] = held
 		o.m.SetPersistent()
 		before = o.m.HealthValue()
 		p.attackMob(o)
@@ -136,10 +136,10 @@ func bowShotAt(t *testing.T, p *Player, d *world.Dimension, typ string, bow Item
 	}
 	n := 0
 	waitRegion(t, d, func(*world.Region) bool { n++; return n > 3 })
-	p.inventory.main[p.inventory.held] = bow
-	p.inventory.main[p.inventory.held+1] = ItemStack{Name: "minecraft:arrow", Count: 10}
 	var before float32
 	runIn(t, d, func(*world.Region) {
+		p.inventory.main[p.inventory.held] = bow
+		p.inventory.main[p.inventory.held+1] = ItemStack{Name: "minecraft:arrow", Count: 10}
 		o.m.SetPersistent()
 		before = o.m.HealthValue()
 		p.releaseBow(bow, bowDraw)
@@ -156,9 +156,12 @@ func bowShotAt(t *testing.T, p *Player, d *world.Dimension, typ string, bow Item
 		v := o.m.Velocity()
 		res.speed = mgl32.Vec2{v.X, v.Z}.Len()
 	})
-	arrows := p.inventory.main[p.inventory.held+1].Count
-	onRegion(d, func(*world.Region) { o.remove(o.entity) })
-	return res, int(arrows)
+	var arrows int
+	onRegion(d, func(*world.Region) {
+		arrows = int(p.inventory.main[p.inventory.held+1].Count)
+		o.remove(o.entity)
+	})
+	return res, arrows
 }
 
 // TestBowEnchantments shoots mobs with enchanted bows.
@@ -202,9 +205,9 @@ func TestThornsHurtsMob(t *testing.T) {
 	n := 0
 	waitRegion(t, d, func(*world.Region) bool { n++; return n > 3 })
 	p.s.difficulty.Store(2)
-	p.rng = rand.New(rand.NewPCG(1, 2))
-	p.inventory.armor[armorChest] = ItemStack{Name: "minecraft:iron_chestplate", Count: 1}.WithEnchant(EnchantThorns, 12)
 	runIn(t, d, func(*world.Region) {
+		p.rng = rand.New(rand.NewPCG(1, 2))
+		p.inventory.armor[armorChest] = ItemStack{Name: "minecraft:iron_chestplate", Count: 1}.WithEnchant(EnchantThorns, 12)
 		before := o.m.HealthValue()
 		// Thorns from level 11 always strikes, for level - 10: 2, less the zombie's armour.
 		hurt := p.s.game.sys.Hurt(p, 4, DamageSource{Cause: DamageEntityAttack, By: o, Mob: o.m.Type()})
@@ -218,9 +221,9 @@ func TestThornsHurtsMob(t *testing.T) {
 // many ticks it loaded and whether the use stopped then.
 func crossbowLoad(t *testing.T, p *Player, d *world.Dimension, bow ItemStack) (ticks int, stopped bool) {
 	t.Helper()
-	p.inventory.main[p.inventory.held] = bow
-	p.inventory.main[p.inventory.held+1] = ItemStack{Name: "minecraft:arrow", Count: 10}
 	runIn(t, d, func(*world.Region) {
+		p.inventory.main[p.inventory.held] = bow
+		p.inventory.main[p.inventory.held+1] = ItemStack{Name: "minecraft:arrow", Count: 10}
 		p.useCrossbow(p.inventory.Held())
 		for ticks = 1; ticks <= 40; ticks++ {
 			p.tickUsing()
@@ -329,8 +332,8 @@ func TestMaceEnchantments(t *testing.T) {
 		})
 		n := 0
 		waitRegion(t, d, func(*world.Region) bool { n++; return n > 3 })
-		p.inventory.main[p.inventory.held] = item
 		runIn(t, d, func(*world.Region) {
+			p.inventory.main[p.inventory.held] = item
 			p.SetVelocity(mgl32.Vec3{})
 			p.move.fall = fall
 			before := o.m.HealthValue()

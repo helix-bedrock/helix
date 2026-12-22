@@ -34,9 +34,9 @@ func TestTridentEnchantments(t *testing.T) {
 		})
 		n := 0
 		waitRegion(t, d, func(*world.Region) bool { n++; return n > 3 })
-		p.inventory.main[p.inventory.held] = item
 		var before float32
 		runIn(t, d, func(*world.Region) {
+			p.inventory.main[p.inventory.held] = item
 			before = o.m.HealthValue()
 			p.releaseTrident(item, 40)
 		})

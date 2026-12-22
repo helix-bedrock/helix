@@ -31,6 +31,7 @@ func ghastFireball(t *testing.T, deflect bool) {
 	}
 	var ticks int
 	var shot bool
+	var full, ownFull float32
 	var list []*world.Entity
 	waitRegion(t, d, func(r *world.Region) bool {
 		ticks++
@@ -40,14 +41,14 @@ func ghastFireball(t *testing.T, deflect bool) {
 				shot = true
 			}
 		}
-		return shot || ticks > 800
+		full, ownFull = g.Health(), o.Health()
+		if !shot && ticks > 800 {
+			t.Fatalf("the ghast never shot (target %v)", o.m.Target())
+		}
+		return shot
 	})
-	if !shot {
-		t.Fatalf("the ghast never shot (target %v)", o.m.Target())
-	}
-	full := g.Health()
 	if deflect {
-		full = o.Health()
+		full = ownFull
 		var pr *Projectile
 		onRegion(d, func(r *world.Region) {
 			list = r.AppendEntities(list[:0])
@@ -74,9 +75,10 @@ func ghastFireball(t *testing.T, deflect bool) {
 				flying = true
 			}
 		}
-		return g.Health() < full || g.Dead() || ticks > 200
+		hurt := g.Health() < full || g.Dead()
+		if !hurt && ticks > 200 {
+			t.Fatalf("the fireball never hurt the golem (still flying %v) ghast %v hp %v dead %v", flying, o.entity.Position(), o.Health(), o.Dead())
+		}
+		return hurt
 	})
-	if g.Health() >= full && !g.Dead() {
-		t.Fatalf("the fireball never hurt the golem (still flying %v) ghast %v hp %v dead %v", flying, o.entity.Position(), o.Health(), o.Dead())
-	}
 }
