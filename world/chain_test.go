@@ -32,6 +32,19 @@ func (f *fakeLink) PassesPlaced(block uint32, layer uint8) bool {
 	return f.PassesNeighbour(block, layer)
 }
 
+// PassesQueued is PassesNeighbour on layer 0.
+func (f *fakeLink) PassesQueued(block uint32) bool { return !f.acts[block] }
+
+// QueuedTick logs the call (id plus 100) when the link acts, then hands it on.
+func (f *fakeLink) QueuedTick(r *Region, pos cube.Pos, block uint32) {
+	if f.calls != nil && f.acts[block] {
+		*f.calls = append(*f.calls, f.id+100)
+	}
+	if f.BlockTicker != nil {
+		f.BlockTicker.QueuedTick(r, pos, block)
+	}
+}
+
 // Placed logs the call (negated id) when the link acts, then hands it on.
 func (f *fakeLink) Placed(r *Region, pos cube.Pos, block uint32, layer uint8) {
 	if f.calls != nil && layer == 0 && f.acts[block] {
@@ -74,6 +87,8 @@ func TestChainDispatchSameCalls(t *testing.T) {
 			d.NeighbourChanged(nil, cube.Pos{}, cube.Pos{}, block, layer)
 			walk.Placed(nil, cube.Pos{}, block, layer)
 			d.Placed(nil, cube.Pos{}, block, layer)
+			walk.QueuedTick(nil, cube.Pos{}, block)
+			d.QueuedTick(nil, cube.Pos{}, block)
 			if !slices.Equal(walked, jumped) {
 				t.Fatalf("block %d layer %d: walk %v, dispatch %v", block, layer, walked, jumped)
 			}
@@ -108,6 +123,18 @@ func BenchmarkNeighbourChain(b *testing.B) {
 		b.ReportAllocs()
 		for b.Loop() {
 			d.Placed(nil, cube.Pos{}, 50, 0)
+		}
+	})
+	b.Run("queued-walk", func(b *testing.B) {
+		b.ReportAllocs()
+		for b.Loop() {
+			walk.QueuedTick(nil, cube.Pos{}, 50)
+		}
+	})
+	b.Run("queued-dispatch", func(b *testing.B) {
+		b.ReportAllocs()
+		for b.Loop() {
+			d.QueuedTick(nil, cube.Pos{}, 50)
 		}
 	})
 }

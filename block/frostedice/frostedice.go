@@ -137,3 +137,6 @@ func (*Ticker) PassesNeighbour(uint32, uint8) bool { return true }
 func (t *Ticker) PassesPlaced(block uint32, layer uint8) bool {
 	return layer != 0 || !t.IsFrosted(block)
 }
+
+// PassesQueued implements world.ChainLink: only frosted ice ticks.
+func (t *Ticker) PassesQueued(block uint32) bool { return !t.IsFrosted(block) }

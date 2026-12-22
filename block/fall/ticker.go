@@ -152,3 +152,6 @@ func (k *Ticker) PassesNeighbour(block uint32, layer uint8) bool {
 func (k *Ticker) PassesPlaced(block uint32, layer uint8) bool {
 	return layer != 0 || k.t.Kind(block) == None
 }
+
+// PassesQueued implements world.ChainLink: only falling blocks, snow and scaffolding tick.
+func (k *Ticker) PassesQueued(block uint32) bool { return k.t.Kind(block) == None }

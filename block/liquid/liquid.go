@@ -346,3 +346,8 @@ func (l *Liquids) PassesNeighbour(block uint32, _ uint8) bool {
 func (l *Liquids) PassesPlaced(block uint32, layer uint8) bool {
 	return l.PassesNeighbour(block, layer)
 }
+
+// PassesQueued implements world.ChainLink: only liquids tick.
+func (l *Liquids) PassesQueued(block uint32) bool {
+	return int(block) >= len(l.info) || l.info[block].kind < 0
+}

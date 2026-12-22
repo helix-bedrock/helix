@@ -790,3 +790,6 @@ func (t *Ticker) PassesNeighbour(block uint32, layer uint8) bool {
 
 // PassesPlaced reports true: this ticker has no Placed of its own.
 func (*Ticker) PassesPlaced(uint32, uint8) bool { return true }
+
+// PassesQueued implements world.ChainLink: attached blocks have no queued tick of their own.
+func (*Ticker) PassesQueued(uint32) bool { return true }

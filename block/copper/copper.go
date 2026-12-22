@@ -210,3 +210,6 @@ func (*Ticker) PassesNeighbour(uint32, uint8) bool { return true }
 
 // PassesPlaced reports true: this ticker has no Placed of its own.
 func (*Ticker) PassesPlaced(uint32, uint8) bool { return true }
+
+// PassesQueued implements world.ChainLink: copper has no queued tick.
+func (*Ticker) PassesQueued(uint32) bool { return true }

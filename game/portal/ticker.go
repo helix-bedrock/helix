@@ -89,3 +89,6 @@ func (t *Ticker) PassesNeighbour(block uint32, layer uint8) bool {
 func (t *Ticker) PassesPlaced(block uint32, layer uint8) bool {
 	return layer != 0 || !t.p.IsFire(block)
 }
+
+// PassesQueued implements world.ChainLink: portals and fire have no queued tick here.
+func (*Ticker) PassesQueued(uint32) bool { return true }

@@ -120,3 +120,6 @@ func (*SnifferTicker) PassesNeighbour(uint32, uint8) bool { return true }
 func (t *SnifferTicker) PassesPlaced(block uint32, layer uint8) bool {
 	return layer != 0 || !t.isEgg(block)
 }
+
+// PassesQueued implements world.ChainLink: only sniffer eggs tick.
+func (t *SnifferTicker) PassesQueued(block uint32) bool { return !t.isEgg(block) }

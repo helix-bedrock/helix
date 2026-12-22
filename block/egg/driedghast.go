@@ -87,3 +87,6 @@ func (*DriedGhastTicker) PassesNeighbour(uint32, uint8) bool { return true }
 func (t *DriedGhastTicker) PassesPlaced(block uint32, layer uint8) bool {
 	return layer != 0 || !t.isGhast(block)
 }
+
+// PassesQueued implements world.ChainLink: only dried ghasts tick.
+func (t *DriedGhastTicker) PassesQueued(block uint32) bool { return !t.isGhast(block) }

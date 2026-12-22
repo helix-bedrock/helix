@@ -570,3 +570,8 @@ func (t *Ticker) PassesNeighbour(block uint32, layer uint8) bool {
 func (t *Ticker) PassesPlaced(block uint32, layer uint8) bool {
 	return layer != 0 || t.state(block).kind == kindNone
 }
+
+// PassesQueued implements world.ChainLink: only plants, farmland and the other blocks of this package tick.
+func (t *Ticker) PassesQueued(block uint32) bool {
+	return t.state(block).kind == kindNone && !t.isPickle(block)
+}

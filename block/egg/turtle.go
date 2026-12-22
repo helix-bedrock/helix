@@ -112,3 +112,6 @@ func (*TurtleTicker) PassesNeighbour(uint32, uint8) bool { return true }
 func (t *TurtleTicker) PassesPlaced(block uint32, layer uint8) bool {
 	return layer != 0 || !t.isEgg(block)
 }
+
+// PassesQueued implements world.ChainLink: only turtle eggs tick.
+func (t *TurtleTicker) PassesQueued(block uint32) bool { return !t.isEgg(block) }

@@ -287,3 +287,8 @@ func (t *Ticker) PassesNeighbour(block uint32, layer uint8) bool {
 func (t *Ticker) PassesPlaced(block uint32, layer uint8) bool {
 	return !t.ok || layer != 0 || t.kindOf(block) == kindNone
 }
+
+// PassesQueued implements world.ChainLink: only columns and the blocks that raise them tick.
+func (t *Ticker) PassesQueued(block uint32) bool {
+	return !t.ok || t.kindOf(block) == kindNone
+}

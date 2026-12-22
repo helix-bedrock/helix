@@ -440,3 +440,8 @@ func (t *Ticker) PassesNeighbour(block uint32, layer uint8) bool {
 func (t *Ticker) PassesPlaced(block uint32, layer uint8) bool {
 	return layer == 0 && t.PassesNeighbour(block, layer)
 }
+
+// PassesQueued implements world.ChainLink: fire ticks, and lava lights fires before it flows.
+func (t *Ticker) PassesQueued(block uint32) bool {
+	return !t.is(block, isFire) && !t.is(block, isSoulFire) && !t.is(block, isLava)
+}
