@@ -24,3 +24,27 @@ func TestPushMoved(t *testing.T) {
 		t.Fatalf("moved %v", got)
 	}
 }
+
+// TestPushLeftVehicle: a mob and the mob it got off do not push each other until they part.
+func TestPushLeftVehicle(t *testing.T) {
+	w := pushWorld{}
+	horse, rider := &Mob{id: 7}, &Mob{id: 8}
+	horse.ride.vehicle, horse.ride.left = behavior.NoID, behavior.NoID
+	rider.ride.vehicle, rider.ride.left = behavior.NoID, horse.id
+	if w.PrevVehicle(rider) != horse.id || w.PrevVehicle(horse) != behavior.NoID {
+		t.Fatal("the rider does not know the horse it left")
+	}
+	if w.ClearPrevVehicle(rider); w.PrevVehicle(rider) != behavior.NoID {
+		t.Fatal("the rider still knows the horse after they parted")
+	}
+	a := behavior.Box{Max: behavior.Vec3{X: 1, Y: 2, Z: 1}}
+	for _, c := range []struct {
+		at   behavior.Vec3
+		near bool
+	}{{behavior.Vec3{X: 1.4}, true}, {behavior.Vec3{X: 1.6}, false}, {behavior.Vec3{Y: -1.9}, true}, {behavior.Vec3{Z: -1.6}, false}} {
+		b := behavior.Box{Min: c.at, Max: behavior.Vec3{X: c.at.X + 1, Y: c.at.Y + 1, Z: c.at.Z + 1}}
+		if stillNear(a, b) != c.near {
+			t.Errorf("vehicle at %v: near %v, want %v", c.at, !c.near, c.near)
+		}
+	}
+}

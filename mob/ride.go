@@ -71,6 +71,9 @@ type riding struct {
 	// vehicle is what the mob rides, NoID for nothing; onPlayer is set when it is a player.
 	vehicle  behavior.ID
 	onPlayer bool
+	// left is the vehicle the mob last got off while the two still touch, NoID for none: BDS's
+	// previous vehicle, which neither pushes nor picks up the mob until they part.
+	left behavior.ID
 	// ridersQueued is minecraft:addrider waiting for the mob's first think.
 	ridersQueued bool
 	// mountPath is find_mount's path to its mount.
@@ -414,7 +417,7 @@ func (m *Mob) stopRiding(land bool) {
 	}
 	id := m.ride.vehicle
 	v := m.rt.Env.Mob(m.v.r, id)
-	m.ride.vehicle, m.ride.onPlayer = behavior.NoID, false
+	m.ride.vehicle, m.ride.onPlayer, m.ride.left = behavior.NoID, false, id
 	m.SetFlag(flagRiding, false)
 	m.SetSeat(ride.SeatData{})
 	if v == nil {

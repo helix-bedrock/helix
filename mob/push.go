@@ -26,6 +26,9 @@ func (m *Mob) pushActors() {
 	box := m.body.Box
 	m.pushNear = m.rt.Env.Players(m.v.r, m.pushNear[:0])
 	for _, a := range m.pushNear {
+		if l, ok := a.(VehicleLeaver); ok && l.LeftVehicle() == m.id && !stillNear(a.Box(), box) {
+			l.ForgetVehicle()
+		}
 		// Pickable leaves out dead players and spectators.
 		if !a.Pickable() || !touches(a.Box(), box, reach) {
 			continue
@@ -33,6 +36,23 @@ func (m *Mob) pushActors() {
 		p.PushedBy(&m.stateEnv, w, m, a)
 	}
 	m.pushNear = m.pushNear[:0]
+}
+
+// VehicleLeaver is an actor of the engine, a player, that knows the vehicle it last got off:
+// BDS's previous vehicle, which neither pushes the other until they part.
+type VehicleLeaver interface {
+	// LeftVehicle is that vehicle's ID, NoID for none.
+	LeftVehicle() behavior.ID
+	// ForgetVehicle is called once the two have parted.
+	ForgetVehicle()
+}
+
+// stillNear reports that a player with box a has not parted from the vehicle with box b that
+// it left: BDS grows the player's box by 0.5 at the sides and 1 up and down.
+func stillNear(a, b behavior.Box) bool {
+	return a.Min.X-0.5 < b.Max.X && a.Max.X+0.5 > b.Min.X &&
+		a.Min.Y-1 < b.Max.Y && a.Max.Y+1 > b.Min.Y &&
+		a.Min.Z-0.5 < b.Max.Z && a.Max.Z+0.5 > b.Min.Z
 }
 
 // touches reports a, grown by reach on x and z as BDS grows the pusher's box,
@@ -65,11 +85,26 @@ func (pushWorld) PushableByEntity(a behavior.Actor) *state.PushableByEntity {
 	return nil
 }
 
-func (pushWorld) PushThrough(behavior.Actor) float32     { return 0 }
-func (pushWorld) SameVehicle(_, _ behavior.Actor) bool   { return false }
-func (pushWorld) PrevVehicle(behavior.Actor) behavior.ID { return behavior.NoID }
-func (pushWorld) ClearPrevVehicle(behavior.Actor)        {}
-func (pushWorld) Controlled(behavior.Actor) bool         { return false }
+func (pushWorld) PushThrough(behavior.Actor) float32   { return 0 }
+func (pushWorld) SameVehicle(_, _ behavior.Actor) bool { return false }
+
+// PrevVehicle is the vehicle the actor got off and still touches.
+func (pushWorld) PrevVehicle(a behavior.Actor) behavior.ID {
+	if o := mobOf(a); o != nil {
+		return o.ride.left
+	}
+	if l, ok := a.(VehicleLeaver); ok {
+		return l.LeftVehicle()
+	}
+	return behavior.NoID
+}
+
+func (pushWorld) ClearPrevVehicle(a behavior.Actor) {
+	if o := mobOf(a); o != nil {
+		o.ride.left = behavior.NoID
+	}
+}
+func (pushWorld) Controlled(behavior.Actor) bool { return false }
 
 // PullIn lets a mob with pull_in_entities take the mob it touches as a rider, whichever of
 // the two is the vehicle. Players are never pulled in.

@@ -1419,11 +1419,23 @@ func (a playerActor) PosDelta() behavior.Vec3 { return vec(a.p.move.velocity) }
 // PrevPos implements mob.MovingActor: where the player's feet were before its last movement.
 func (a playerActor) PrevPos() behavior.Vec3 { return vec(a.p.feet().Sub(a.p.move.moved)) }
 
+// LeftVehicle implements mob.VehicleLeaver.
+func (a playerActor) LeftVehicle() behavior.ID {
+	if e := a.p.leftVehicle; e != nil {
+		return behavior.ID(e.UniqueID())
+	}
+	return behavior.NoID
+}
+
+// ForgetVehicle implements mob.VehicleLeaver.
+func (a playerActor) ForgetVehicle() { a.p.leftVehicle = nil }
+
 var (
-	_ mob.Env         = (*Host)(nil)
-	_ mob.Hooks       = (*Mob)(nil)
-	_ mob.MovingActor = playerActor{}
-	_ behavior.Actor  = playerActor{}
+	_ mob.Env           = (*Host)(nil)
+	_ mob.VehicleLeaver = playerActor{}
+	_ mob.Hooks         = (*Mob)(nil)
+	_ mob.MovingActor   = playerActor{}
+	_ behavior.Actor    = playerActor{}
 )
 
 // dataWireValue is an actor data value as the client reads its key: the colours are bytes
