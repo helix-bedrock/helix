@@ -84,6 +84,7 @@ func (p *Player) publishState() {
 	if p.entity == nil {
 		return
 	}
+	p.seenItems.publish(&p.inventory)
 	width, height := p.bodySize()
 	p.seen.store(PlayerState{
 		Position: p.entity.Position().Sub(mgl32.Vec3{0, eyeHeight, 0}), Rotation: p.entity.Rotation(),

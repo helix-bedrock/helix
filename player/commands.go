@@ -117,6 +117,9 @@ func (h *Host) selectFrom(self *Player, r *world.Region, dim *world.Dimension, f
 		return nil
 	}
 	filter := newSelectorFilter(sel, dim, from)
+	if r != nil && len(sel.Items) > 0 {
+		h.publishItemsOf(r)
+	}
 	list := h.selectorCandidates(self, sel)
 	list = slices.DeleteFunc(list, func(f selected) bool {
 		return !filter.matchesPlayer(f.p) || !h.matchesScores(scoreboard.PlayerKey(f.p.uniqueID), sel)
@@ -216,6 +219,10 @@ func (h *Host) matchesEntity(t EntityTarget, f *selectorFilter) bool {
 		case "c", "x", "y", "z", "dx", "dy", "dz", "rx", "rxm", "ry", "rym", "scores":
 			// Read before (newSelectorFilter), after (orderSelected) or by matchesScores.
 			continue
+		case "hasitem":
+			ok = len(f.sel.Items) > 0 && t.holds(f.sel.Items)
+		case "has_property":
+			ok = len(f.sel.Properties) > 0 && t.hasProperties(f.sel.Properties)
 		default:
 			return false
 		}
@@ -353,6 +360,13 @@ func (f *selectorFilter) matchesPlayer(p *Player) bool {
 		case "c", "x", "y", "z", "dx", "dy", "dz", "rx", "rxm", "ry", "rym", "scores":
 			// Read before (newSelectorFilter), after (orderSelected) or by matchesScores.
 			continue
+		case "hasitem":
+			ok = len(f.sel.Items) > 0 && p.seenItems.holds(f.sel.Items)
+		case "has_property":
+			// Players have no properties.
+			ok = len(f.sel.Properties) > 0 && matchesProperties(nil, nil, f.sel.Properties)
+		case "haspermission":
+			ok = len(f.sel.Permissions) > 0 && p.InputLocks().allowed(f.sel.Permissions)
 		default:
 			return false
 		}

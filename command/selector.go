@@ -166,6 +166,7 @@ func (sc *scanner) name() (string, int, *parseError) {
 // selectorArgs reads a selector's arguments up to the closing bracket; the opening one has
 // been read. start is where the selector starts, for the errors about its values.
 func (sc *scanner) selectorArgs(sel *Selector, start int) *parseError {
+	fault := ""
 	for {
 		sc.skipSpace()
 		at := sc.i
@@ -185,7 +186,13 @@ func (sc *scanner) selectorArgs(sel *Selector, start int) *parseError {
 			a.Negated = true
 			sc.skipSpace()
 		}
-		if a.Value, ok = sc.selectorValue(kind); !ok {
+		if kind.value == valueNested {
+			from := sc.i
+			if !sc.nested(key, sel, &fault) {
+				return sc.nestedTokenError(sc.i)
+			}
+			a.Value = sc.s[from:sc.i]
+		} else if a.Value, ok = sc.selectorValue(kind); !ok {
 			return sc.tokenError(sc.i)
 		}
 		sel.Args = append(sel.Args, a)
@@ -196,6 +203,9 @@ func (sc *scanner) selectorArgs(sel *Selector, start int) *parseError {
 		if !sc.mark(',') {
 			return sc.tokenError(sc.i)
 		}
+	}
+	if fault != "" {
+		return sc.failAt(start, fault)
 	}
 	if key, params := sel.check(); key != "" {
 		return sc.failAt(start, key, params...)
@@ -219,22 +229,6 @@ func (sc *scanner) selectorValue(kind selectorArgKind) (string, bool) {
 	switch kind.value {
 	case valueScores:
 		return sc.scoresValue()
-	case valueNested:
-		// The filters inside are not looked at, only that there are some.
-		if rest == "" || rest[0] != '{' && rest[0] != '[' {
-			return "", false
-		}
-		end := closingBracket(rest)
-		if end < 0 {
-			sc.i = len(sc.s)
-			return "", false
-		}
-		if strings.TrimSpace(rest[1:end]) == "" {
-			sc.i += end
-			return "", false
-		}
-		sc.i += end + 1
-		return rest[:end+1], true
 	case valueWord:
 		if rest != "" && rest[0] == '"' {
 			w, _, ok := sc.word()
@@ -355,6 +349,19 @@ func (s Selector) check() (string, []string) {
 		return keyInvalidPlayerType, nil
 	}
 	return "", nil
+}
+
+// names gives the scanner the server's names of entity types, items and entity properties.
+func (m *matcher) names(sc *scanner) {
+	sc.isType, sc.isItem = m.isEntityType, m.isItemName
+	sc.isProperty = func(name string) bool { return inFold(m.t.options[EnumEntityProperty])(name) }
+}
+
+// isItemName reports whether a word is one of the items the server registered, with or
+// without its namespace, or air. Every word is one when it registered none.
+func (m *matcher) isItemName(name string) bool {
+	items := m.m.optionsOf(m.t, Item(""), m.src)
+	return len(items) == 0 || name == "air" || name == "minecraft:air" || slices.Contains(items, name)
 }
 
 // isEntityType reports whether a word is one of the entity types the server registered,

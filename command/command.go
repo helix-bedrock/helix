@@ -532,6 +532,15 @@ const (
 	keyTooManyNames      = "commands.generic.tooManyNames"
 	keyDuplicateType     = "commands.generic.duplicateType"
 	keyInvalidPlayerType = "commands.generic.invalidPlayerType"
+	// The errors about what a selector's hasitem says.
+	keyItemMissing    = "commands.hasitem.fail.noItem"
+	keyItemNoLocation = "commands.hasitem.fail.slotNoLocation"
+	keyItemData       = "commands.hasitem.fail.invalidData"
+	keyItemQuantity   = "commands.hasitem.fail.invalidQuantity"
+	keyItemSlot       = "commands.hasitem.fail.invalidSlot"
+	// keyInvalidPermission is a haspermission in another letter case than its own. BDS sends
+	// it without the word it is about.
+	keyInvalidPermission = "commands.inputpermission.set.invalidfilter"
 	// textCountZero has no key: BDS sends the words.
 	textCountZero = "Entity count cannot be 0"
 )

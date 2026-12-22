@@ -285,6 +285,8 @@ type Player struct {
 	rng *rand.Rand
 	// seen is State, for other regions.
 	seen seenState
+	// seenItems is what the player holds, for selectors on other regions.
+	seenItems itemsSeen
 	// lastWhisperFrom is the last player who sent a private message to this player (for
 	// /reply). Atomic: the sender's command sets it while the receiver may read it.
 	lastWhisperFrom atomic.Pointer[Player]

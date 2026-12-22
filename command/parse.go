@@ -18,6 +18,11 @@ type Selector struct {
 	Name string
 	// Args are the arguments in brackets, in order.
 	Args []SelectorArg
+	// Items, Properties and Permissions are what the hasitem, has_property and
+	// haspermission in Args ask for. All of them must hold.
+	Items       []ItemFilter
+	Properties  []PropertyFilter
+	Permissions []PermissionFilter
 }
 
 // SelectorArg is one key=value in a selector's brackets; Negated is a value starting "!".
@@ -98,6 +103,8 @@ type scanner struct {
 	full string
 	// isType reports whether a word is an entity type, for a selector's type; nil takes any.
 	isType func(string) bool
+	// isItem and isProperty do the same for a selector's hasitem and has_property.
+	isItem, isProperty func(string) bool
 }
 
 func (sc *scanner) skipSpace() {
@@ -474,7 +481,7 @@ func (m *matcher) read(sc *scanner, p param) (reflect.Value, *parseError) {
 		sc.i = len(sc.s)
 		return reflect.ValueOf(CommandLine{line: line, m: m.m}), nil
 	case kindTargets:
-		sc.isType = m.isEntityType
+		m.names(sc)
 		sel, start, err := sc.selector()
 		if err != nil {
 			return reflect.Value{}, err
@@ -583,7 +590,7 @@ func (m *matcher) scoreHolders(sc *scanner) (reflect.Value, *parseError) {
 		sc.i++
 		return reflect.ValueOf(ScoreHolders{Wildcard: true}), nil
 	}
-	sc.isType = m.isEntityType
+	m.names(sc)
 	if sc.i < len(sc.s) && sc.s[sc.i] == '#' {
 		// A name starting with # is a fake player the sidebar hides.
 		start := sc.i

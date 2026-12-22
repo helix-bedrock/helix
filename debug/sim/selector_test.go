@@ -44,6 +44,8 @@ func TestSelectorArguments(t *testing.T) {
 	done := make(chan bool)
 	pa.Run(func(p *player.Player) {
 		p.SetPermission(player.PermissionOperator)
+		stick, _ := p.Host().NewItem("stick", 5, 0)
+		p.Inventory().SetItem(0, stick)
 		stand = p.State().Position.Add(mgl32.Vec3{3, 0, 0})
 		_, cow := p.Host().SpawnMob(p.Dimension(), "minecraft:cow", p.State().Position.Add(mgl32.Vec3{0, 0, 3}), 0)
 		_, armour := p.Host().SpawnMob(p.Dimension(), "minecraft:armor_stand", stand, 0)
@@ -61,6 +63,10 @@ func TestSelectorArguments(t *testing.T) {
 		{"family=mob,family=!cow", 1}, {"family=nosuch", 0}, {"type=armor_stand," + at + ",dx=0", 1},
 		{"type=armor_stand," + at + ",dx=0,dy=-5", 1}, {"type=armor_stand,x=0,y=300,z=0,dx=5", 0},
 		{"rx=90,rxm=-90,ry=180,rym=-180", 4}, {"rym=180", 0}, {"family=mob,c=1", 1},
+		{"hasitem={item=stick}", 1}, {"hasitem={item=stick,quantity=5,location=slot.hotbar,slot=0}", 1},
+		{"hasitem={item=stick,quantity=0}", 3}, {"hasitem=[{item=stick},{item=apple}]", 0},
+		{"has_property={minecraft:climate_variant=\"temperate\"}", 1}, {"has_property={property=!minecraft:climate_variant}", 3},
+		{"haspermission={camera=enabled}", 2}, {"haspermission={camera=disabled}", 0},
 	} {
 		time.Sleep(250 * time.Millisecond) // a player earns a command every 4 ticks
 		line := "testfor @e[" + c.args + "]"
