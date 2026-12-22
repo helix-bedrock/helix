@@ -39,6 +39,18 @@ func (l *latencies) setOn(on bool) {
 	l.mu.Unlock()
 }
 
+// measureJoins starts or stops keeping the delays of joining bots.
+func (w *World) measureJoins(on bool) {
+	w.spawns.setOn(on)
+	w.views.setOn(on)
+}
+
+// addJoinsTo fills in the joins scenario's delays of a report.
+func (w *World) addJoinsTo(r *Report) {
+	r.Spawn.Median, r.Spawn.P99, r.Spawn.Worst, r.Joins = w.spawns.spread()
+	r.View.Median, r.View.P99, r.View.Worst, _ = w.views.spread()
+}
+
 // spread is the median, 99th percentile and worst delay, and how many there were.
 func (l *latencies) spread() (median, p99, worst time.Duration, n int) {
 	l.mu.Lock()

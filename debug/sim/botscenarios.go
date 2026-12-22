@@ -107,6 +107,10 @@ func tickJoins(w *World, n, tick int) {
 		// The run may end while they join, which fails the join and nothing else.
 		if bs, err := w.joinBots(context.Background(), n, player.GameModeSurvival); err == nil {
 			time.Sleep(joinsStay)
+			for _, b := range bs.list {
+				w.spawns.add(b.spawned)
+				w.views.add(time.Duration(b.lastChunk.Load()))
+			}
 			bs.close()
 		}
 	}()

@@ -103,6 +103,9 @@ type World struct {
 	cancel  context.CancelFunc
 	done    chan error
 	tempDir string
+	// spawns and views are the joins scenario's delays from a bot asking for its view to it
+	// being let in, and to the last chunk of the view reaching it.
+	spawns, views latencies
 }
 
 // Start starts a server with a size by size block square around 0, 0 kept loaded and

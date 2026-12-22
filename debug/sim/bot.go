@@ -71,7 +71,13 @@ type Bot struct {
 	readErr atomic.Pointer[error]
 	// moves counts movement packets about others received.
 	moves atomic.Int64
-	lat   *latencies
+	// asked is when the bot asked for its view, spawned and lastChunk how long after that it
+	// was let into the world and its newest LevelChunk came. asked is set before the first
+	// chunk can come.
+	asked     time.Time
+	spawned   time.Duration
+	lastChunk atomic.Int64
+	lat       *latencies
 
 	// Rand is the bot's own random source, for its scenario's choices.
 	Rand *mrand.Rand
@@ -182,6 +188,9 @@ func (b *Bot) filter(e *conn.RawEvent) conn.Verdict {
 	}
 	if id == packet.IDMovePlayer || id == packet.IDMoveActorDelta || id == packet.IDMoveActorAbsolute {
 		b.moves.Add(1)
+	}
+	if id == packet.IDLevelChunk && !b.asked.IsZero() {
+		b.lastChunk.Store(int64(time.Since(b.asked)))
 	}
 	if b.kept[id] {
 		return conn.Allow
@@ -412,6 +421,7 @@ func (b *Bot) spawn(ctx context.Context) error {
 		return err
 	}
 	b.RuntimeID, b.UniqueID, b.pos = sg.EntityRuntimeID, sg.EntityUniqueID, sg.PlayerPosition
+	b.asked = time.Now()
 	if err := b.send(&packet.RequestChunkRadius{ChunkRadius: botViewRadius, MaxChunkRadius: botViewRadius}); err != nil {
 		return err
 	}
@@ -424,6 +434,7 @@ func (b *Bot) spawn(ctx context.Context) error {
 			break
 		}
 	}
+	b.spawned = time.Since(b.asked)
 	b.input.InputData = protocol.NewInputFlags(packet.InputFlagCount)
 	// Bots say they stand on something, as a client on the ground does: BDS breaks five
 	// times slower in the air, and lands every move without it.

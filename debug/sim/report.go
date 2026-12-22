@@ -58,11 +58,23 @@ type Report struct {
 	// a player feels between breaking a block and seeing it go.
 	ActionMedian, ActionP99, ActionWorst time.Duration
 	Actions                              int
+	// Spawn and View are how long the bots of the joins scenario waited, from asking for their
+	// chunks, to be let in and to have their whole view. Joins is how many joined.
+	Spawn, View Spread
+	Joins       int
 	// MovesPerBot is the movement packets about others each bot got per second.
 	MovesPerBot float64
 	// Dropped is how many region ticks did not fit the collector's buffer (more than
 	// maxRegions regions); their times are missing from the numbers above.
 	Dropped int
+}
+
+// Spread is the median, 99th percentile and worst of many delays.
+type Spread struct{ Median, P99, Worst time.Duration }
+
+// String is the three delays in milliseconds.
+func (s Spread) String() string {
+	return fmt.Sprintf("median=%s p99=%s worst=%s", ms(s.Median), ms(s.P99), ms(s.Worst))
 }
 
 // report builds the Report from the ticks kept and the process change p over took.
@@ -155,6 +167,11 @@ func WriteTable(out io.Writer, reps []Report) error {
 		if r.Bots > 0 {
 			if _, err := fmt.Fprintf(out, "  bots=%d joined in %s, actions answered=%d delay median=%s p99=%s worst=%s, moves seen per bot=%.0f/s\n",
 				r.Bots, r.JoinTime.Round(time.Millisecond), r.Actions, ms(r.ActionMedian), ms(r.ActionP99), ms(r.ActionWorst), r.MovesPerBot); err != nil {
+				return err
+			}
+		}
+		if r.Joins > 0 {
+			if _, err := fmt.Fprintf(out, "  joins=%d, asked for chunks to spawned: %s, to the whole view: %s\n", r.Joins, r.Spawn, r.View); err != nil {
 				return err
 			}
 		}

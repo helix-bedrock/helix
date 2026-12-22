@@ -114,6 +114,7 @@ func measure(ctx context.Context, conf Config, w *World, sc Scenario, n int) (Re
 	before, movesBefore := readProcess(), bs.movesSoFar()
 	c.setOn(true)
 	bs.measure(true)
+	w.measureJoins(true)
 	if conf.Ticks != nil {
 		// A collection at time 0 of the tick list, to line it up with GODEBUG=gctrace=1.
 		runtime.GC()
@@ -124,6 +125,7 @@ func measure(ctx context.Context, conf Config, w *World, sc Scenario, n int) (Re
 	}
 	c.setOn(false)
 	bs.measure(false)
+	w.measureJoins(false)
 	took := time.Since(start)
 	after := readProcess()
 	if conf.HeapProfile != nil {
@@ -138,6 +140,7 @@ func measure(ctx context.Context, conf Config, w *World, sc Scenario, n int) (Re
 		}
 	}
 	bs.addTo(&rep, bs.movesSoFar()-movesBefore)
+	w.addJoinsTo(&rep)
 	return rep, nil
 }
 
