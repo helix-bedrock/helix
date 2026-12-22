@@ -641,6 +641,7 @@ func (e *pistonEntity) moveOne(r *world.Region, pos, at, to cube.Pos, expanding 
 		return
 	}
 	e.markPushed(r, pos, at, block)
+	r.ItemsMovedAt(at)
 	carried := takeCarried(r, at)
 	if r.SetBlock(to, 0, t.moving) {
 		if be, ok := r.BlockEntity(to); ok {

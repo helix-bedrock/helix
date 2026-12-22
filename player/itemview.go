@@ -197,14 +197,16 @@ func nameMetadata(name string, flags int64) protocol.EntityMetadata {
 // another stack, so it is asked again instead.
 func (i *ItemActor) showCount() {
 	if i.view != nil {
+		i.entity.ItemsMoved()
 		i.entity.Respawn()
 		return
 	}
 	i.sendStackSize()
 }
 
-// sendStackSize tells the players who see the item its new count.
+// sendStackSize tells the players who see the item its new count, once what acts now changed it.
 func (i *ItemActor) sendStackSize() {
+	i.entity.ItemsMoved()
 	i.entity.Send(actorEventData(i.entity.RuntimeID(), packet.ActorEventUpdateStackSize, int32(i.stack.Count)))
 }
 

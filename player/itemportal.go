@@ -76,7 +76,7 @@ func (i *ItemActor) itemEndPortal(r *world.Region, e *world.Entity) bool {
 	s, pickupDelay, throwTime, thrower := i.s, i.pickupDelay, i.throwTime, i.thrower
 	at := s.leaveForDimension(e, &saved, feet)
 	i.taken = true
-	to.RunAt(at, func(r *world.Region) {
+	e.TravelTo(to, at, func(r *world.Region) {
 		if o, ok := s.restoreItem(r, at, saved); ok {
 			o.pickupDelay, o.throwTime, o.thrower = pickupDelay, throwTime, thrower
 		}
@@ -101,7 +101,7 @@ func (o *XPOrb) orbEndPortal(r *world.Region, e *world.Entity) bool {
 	s := o.s
 	at := s.leaveForDimension(e, &saved, feet)
 	o.taken = true
-	to.RunAt(at, func(r *world.Region) { s.loadOrb(r, at, saved) })
+	e.TravelTo(to, at, func(r *world.Region) { s.loadOrb(r, at, saved) })
 	return true
 }
 

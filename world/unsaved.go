@@ -49,6 +49,9 @@ type unsavedChunk struct {
 // column returns the chunk as a store would have loaded it, without its block entities:
 // they are in live.
 func (u *unsavedChunk) column() *chunk.Column {
+	// Another chunk's worker may be storing it, with what it is tied to: a store writes in the data.
+	u.save.c.storeMu.Lock()
+	defer u.save.c.storeMu.Unlock()
 	col := u.save.col
 	col.Chunk = col.Chunk.Snapshot()
 	// Tied to a player, the save may still be stored while the entities live on.
@@ -73,14 +76,14 @@ func (d *Dimension) storeChunk(s *chunkSave) {
 	c.storeMu.Unlock()
 	if d.saves.join(s) {
 		_ = d.saves.storeTied(s.at()) // noted on the chunk
-	} else {
-		s.finish()
-		c.storeMu.Lock()
-		if s.seq > c.stored {
-			c.noteStored(s, d.conf.Store.StoreColumn(c.pos, d.conf.Dim, &s.col))
-		}
-		c.storeMu.Unlock()
+		return
 	}
+	s.finish()
+	c.storeMu.Lock()
+	if s.seq > c.storedSeq {
+		c.noteStored(s, d.conf.Store.StoreColumn(c.pos, d.conf.Dim, &s.col))
+	}
+	c.storeMu.Unlock()
 	c.saveCost.Store(int64(time.Since(start)))
 }
 
@@ -94,12 +97,30 @@ func (c *Chunk) noteStored(s *chunkSave, err error) {
 		}
 		return
 	}
-	c.stored = s.seq
+	c.storedSeq = s.seq
+	c.held.Store(false)
 	if c.unstored != nil && c.unstored.seq <= s.seq {
 		c.unstored = nil
 		c.saveFailed.Store(false)
-		c.d.log.Info("chunk saved after failed tries", "pos", c.pos, "failed", c.saveFails.Swap(0))
+		if n := c.saveFails.Swap(0); n > 0 {
+			c.d.log.Info("chunk saved after failed tries", "pos", c.pos, "failed", n)
+		}
 	}
+}
+
+// noteHeld notes that s waits to be stored: until then the chunk's data on disk is older.
+func (c *Chunk) noteHeld(s *chunkSave) {
+	c.storeMu.Lock()
+	defer c.storeMu.Unlock()
+	if s.seq > c.storedSeq {
+		c.unstored = s
+		c.held.Store(true)
+	}
+}
+
+// stored reports whether the store has the chunk as it was last saved. Runs: owner.
+func (c *Chunk) stored() bool {
+	return c.saving.Load() == 0 && !c.saveFailed.Load() && !c.held.Load()
 }
 
 // saveAgain marks a chunk whose last save failed as changed, to be saved again after a wait
@@ -115,7 +136,7 @@ func (c *Chunk) saveAgain() {
 // done: if the store did not take the last one, the chunk is kept to try again. Runs: the
 // owner, after its last use of c.
 func (d *Dimension) keepUnstored(c *Chunk) {
-	if c.saving.Load() == 0 && !c.saveFailed.Load() {
+	if c.stored() {
 		return
 	}
 	d.pool.do(c.pos, prioSave, func() {

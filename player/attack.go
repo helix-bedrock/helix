@@ -111,6 +111,14 @@ func (p *Player) handleUseOnEntity(d *protocol.UseItemOnEntityTransactionData) {
 	if !p.useOnEntityAllowed(d) {
 		return
 	}
+	if d.ActionType != protocol.UseItemOnEntityActionAttack {
+		// Whatever it does to the entity (seesEntityID found it), items may go from one to the other.
+		for _, e := range p.touching {
+			if e != nil && e.RuntimeID() == d.TargetEntityRuntimeID {
+				e.ItemsMoved()
+			}
+		}
+	}
 	if p.useOnCart(d) || p.useOnBoat(d) || p.useOnCushion(d) || p.useOnPainting(d) || p.useOnEndCrystal(d) || p.useOnKnot(d) || p.useOnMob(d) || p.useOnProjectile(d) {
 		return
 	}

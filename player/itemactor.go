@@ -119,7 +119,7 @@ func (s *Host) SpawnItem(d *world.Dimension, stack ItemStack, pos, vel mgl32.Vec
 // spawnItem adds an item to the dimension. It fires no ItemSpawnEvent: see spawnItemFor.
 func (s *Host) spawnItem(d *world.Dimension, stack ItemStack, pos, vel mgl32.Vec3, pickupDelay, throwTime int32) *ItemActor {
 	i := s.newItem(stack, vel, pickupDelay, throwTime)
-	i.addTo(d, pos, world.Rotation{})
+	d.Add(i.enter(d, pos, world.Rotation{}))
 	return i
 }
 
@@ -135,7 +135,7 @@ func (s *Host) placeItem(r *world.Region, i *ItemActor, pos mgl32.Vec3) {
 	if !i.spawnAllowed(r, pos) || i.stack.Empty() || i.taken {
 		return
 	}
-	i.addTo(r.Dimension(), pos, world.Rotation{})
+	r.Add(i.enter(r.Dimension(), pos, world.Rotation{}))
 }
 
 // newItem builds an item that is not in the world yet.
@@ -146,12 +146,12 @@ func (s *Host) newItem(stack ItemStack, vel mgl32.Vec3, pickupDelay, throwTime i
 	return &ItemActor{s: s, stack: stack, vel: vel, pickupDelay: pickupDelay, throwTime: throwTime, health: itemHealth, thrower: behavior.NoID}
 }
 
-// addTo puts the item in the dimension.
-func (i *ItemActor) addTo(d *world.Dimension, pos mgl32.Vec3, rot world.Rotation) {
+// enter makes the item's entity, to be added to the dimension.
+func (i *ItemActor) enter(d *world.Dimension, pos mgl32.Vec3, rot world.Rotation) *world.Entity {
 	// Random, since items saved by an earlier run keep their IDs.
 	// Set before the entity goes live: its region may tick it before Add returns.
 	i.entity = d.NewEntity(i.config(i.s.newUniqueID(), i.s.runtimeIDs.Add(1), pos, rot))
-	d.Add(i.entity)
+	return i.entity
 }
 
 // config is the item's entity.
@@ -496,6 +496,8 @@ func (i *ItemActor) merge(r *world.Region, o *ItemActor) bool {
 	keep.pickupDelay = max(keep.pickupDelay, gone.pickupDelay)
 	keep.age = min(keep.age, gone.age)
 	gone.taken = true
+	gone.entity.ItemsMoved()
+	keep.entity.ItemsMoved()
 	gone.entity.Remove()
 	if keep.view == nil && gone.view != nil {
 		keep.SetView(gone.view)

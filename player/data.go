@@ -95,7 +95,20 @@ func (p *Player) autoSave() {
 	if r == nil || (uint64(r.CurrentTick())+p.runtimeID)%world.DefaultAutoSaveTicks != 0 { //nolint:gosec // ticks are never negative
 		return
 	}
-	p.save(p.entity.Position(), p.entity.Rotation())
+	p.saveNow()
+}
+
+// saveNow saves a player in the world, with the chunks and players it moved items to or from
+// since they were last saved (world.Region.SaveTied). Runs: the player's region.
+func (p *Player) saveNow() {
+	if r := p.entity.Region(); r == nil || !r.SaveTied(p.entity) {
+		p.save(p.entity.Position(), p.entity.Rotation())
+	}
+}
+
+// savedWith is the player's data for a save together with chunks.
+func (p *Player) savedWith(e *world.Entity) (mcdb.LinkedPlayer, bool) {
+	return mcdb.LinkedPlayer{IDs: p.ids, Data: p.saveCopy(e.Position(), e.Rotation())}, true
 }
 
 // save writes the player back where BDS keeps players, from the state the
@@ -199,4 +212,9 @@ func (p *Player) reviveOnJoin() mgl32.Vec3 {
 	}
 	p.dim = dim
 	return mgl32.Vec3{float32(sp.stand[0]) + 0.5, float32(sp.stand[1]) + eyeHeight, float32(sp.stand[2]) + 0.5}
+}
+
+// chunkPosOf is the chunk holding block column x, z.
+func chunkPosOf(x, z int) mcdb.ChunkPos {
+	return mcdb.ChunkPos{int32(x >> 4), int32(z >> 4)} //nolint:gosec // chunk coordinates fit int32
 }

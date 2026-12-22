@@ -240,8 +240,17 @@ func (c *Chest) BindBlockEntity(h world.ChunkHandle) { c.chunk = h }
 // inventoryViewers are the players with the chest open; the lead keeps them.
 func (c *Chest) inventoryViewers() []*Player { return c.viewers }
 
-// inventoryChanged saves the chest. A cart's slots are saved with the cart.
-func (c *Chest) inventoryChanged(int) { c.chunk.Changed() }
+// inventoryChanged saves the chest. A cart's or boat's slots are saved with it.
+func (c *Chest) inventoryChanged(int) {
+	switch {
+	case c.cart != nil && c.cart.entity != nil:
+		c.cart.entity.ItemsMoved()
+	case c.boat != nil && c.boat.entity != nil:
+		c.boat.entity.ItemsMoved()
+	default:
+		c.chunk.Changed()
+	}
+}
 
 // doubleHolder holds both halves of a double chest's slots.
 type doubleHolder struct{ lead, follower *Chest }
@@ -1216,9 +1225,6 @@ func (p *Player) commitChestWork() {
 		}
 		*cur = s
 		inv.holder.inventoryChanged(i)
-		if c := p.windowChest(r); c != nil {
-			p.linkContainer(c)
-		}
 		for _, v := range inv.Viewers() {
 			if v != p {
 				inv.sendSlot(v, i, true)

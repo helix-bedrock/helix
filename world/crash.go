@@ -40,9 +40,17 @@ func (d *Dimension) saveClosing(r *Region) {
 	for !d.guarded(r.drain) {
 		r.requeue()
 	}
+	r.source = tieSource{}
+	broken := false
+	for _, c := range r.chunks {
+		broken = !d.guarded(func() { r.save(c, true, true) }) || broken
+	}
 	for _, c := range r.chunks {
 		d.guarded(func() {
-			r.save(c, true, true)
+			if broken && c.dirty {
+				// Tied to one that cannot be saved.
+				r.save(c, true, true)
+			}
 			d.keepUnstored(c)
 		})
 	}

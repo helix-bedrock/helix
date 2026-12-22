@@ -179,6 +179,9 @@ func (m *Mob) setItem(slot int, it ItemStack) {
 	it = m.s.freshStack(it)
 	m.items.stacks[slot] = it
 	m.m.SetEquipment(slot, mobItem(it))
+	if m.entity != nil {
+		m.entity.ItemsMoved()
+	}
 }
 
 // handPacket and armourPacket are the mob's equipment as those who see it get it.
@@ -221,6 +224,9 @@ func (m *Mob) bodyItem() ItemStack {
 // shows its body armour again when an equip slot changed.
 func (m *Mob) setInventorySlot(k int, it behavior.Item) {
 	m.m.SetInventorySlot(k, it)
+	if m.entity != nil {
+		m.entity.ItemsMoved()
+	}
 	if k < len(m.m.EquipSlots()) && m.entity != nil && m.entity.Region() != nil {
 		m.sentBody = m.bodyItem()
 		m.entity.Send(m.armourPacket())

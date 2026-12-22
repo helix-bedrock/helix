@@ -98,7 +98,7 @@ func TestItemHiddenFromOthers(t *testing.T) {
 
 	it := seer.s.newItem(ItemStack{Name: "minecraft:emerald", Count: 3}, mgl32.Vec3{0, 0.2, 0}, dropPickupDelay, dropThrowTime)
 	it.SetVisibility(func(p *Player) bool { return p == seer })
-	it.addTo(d, mgl32.Vec3{9, -55, 9}, world.Rotation{})
+	d.Add(it.enter(d, mgl32.Vec3{9, -55, 9}, world.Rotation{}))
 
 	id, unique := it.entity.RuntimeID(), it.entity.UniqueID()
 	deadline := time.Now().Add(time.Minute)

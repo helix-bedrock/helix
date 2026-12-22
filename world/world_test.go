@@ -57,7 +57,7 @@ func openDimWith(t testing.TB, reg *registry.Registry, dir string, edit func(*Co
 }
 
 // runAt runs fn on the region owning pos and waits for it. fn may end the test (Fatal).
-func runAt(t *testing.T, d *Dimension, pos mcdb.ChunkPos, fn func(*Region)) {
+func runAt(t testing.TB, d *Dimension, pos mcdb.ChunkPos, fn func(*Region)) {
 	t.Helper()
 	done, returned := make(chan struct{}), false
 	d.RunAt(pos, func(r *Region) {

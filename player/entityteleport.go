@@ -86,6 +86,6 @@ func (h *Host) remake(e *world.Entity, to *world.Dimension, pos mgl32.Vec3, rot 
 	}
 	block := world.BlockAt(pos)
 	at := mcdb.ChunkPos{int32(block[0] >> 4), int32(block[2] >> 4)} //nolint:gosec // chunk coordinates fit int32
-	to.RunAt(at, func(r *world.Region) { h.loadEntity(r, at, saved) })
+	e.TravelTo(to, at, func(r *world.Region) { h.loadEntity(r, at, saved) })
 	return true
 }

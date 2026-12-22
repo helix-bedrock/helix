@@ -6,6 +6,7 @@ import (
 	"math/rand/v2"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -237,13 +238,18 @@ func (w *gemWorld) move(r *Region, player, place, n int) {
 
 // link saves the player with the chests at places, at the end of a tick's moves.
 func (w *gemWorld) link(r *Region, player int, places ...int) {
-	at := make([]mcdb.ChunkPos, len(places))
-	for i, p := range places {
-		at[i] = gemPlaces[p].chunk()
+	var saves []*chunkSave
+	for _, p := range places {
+		c := r.chunks[gemPlaces[p].chunk()]
+		if c == nil {
+			w.t.Error("the region does not hold the chest")
+			return
+		}
+		if !slices.ContainsFunc(saves, func(s *chunkSave) bool { return s.c == c }) {
+			saves = append(saves, r.snapshot(c, false))
+		}
 	}
-	if !r.SaveLinked(at, []mcdb.LinkedPlayer{{IDs: gemPlayer(player), Data: w.playerData(player)}}) {
-		w.t.Error("the region holds none of the chests")
-	}
+	r.storeSaves(saves, []mcdb.LinkedPlayer{{IDs: gemPlayer(player), Data: w.playerData(player)}}, nil, prioSave)
 }
 
 // trade has a player move diamonds in and out of the chests at places, all of one dimension.
@@ -284,17 +290,16 @@ func (w *gemWorld) check(when string) {
 	}
 }
 
-// onDisk opens a copy of the files as they are now, as after a crash, and returns the diamonds
-// in each chest and on each player.
-func (w *gemWorld) onDisk() (chests []int, players [gemPlayers]int) {
-	w.t.Helper()
-	dir := w.t.TempDir()
-	w.store.mu.Lock()
-	err := filepath.WalkDir(w.dir, func(path string, e fs.DirEntry, err error) error {
+// copyFiles copies the world's files as they are now, as a crash would leave them.
+func copyFiles(t *testing.T, store *gatedStore, from string) string {
+	t.Helper()
+	dir := t.TempDir()
+	store.mu.Lock()
+	err := filepath.WalkDir(from, func(path string, e fs.DirEntry, err error) error {
 		if err != nil || e.Name() == ".lock" {
 			return err
 		}
-		to := filepath.Join(dir, strings.TrimPrefix(path, w.dir))
+		to := filepath.Join(dir, strings.TrimPrefix(path, from))
 		if e.IsDir() {
 			return os.MkdirAll(to, 0o750)
 		}
@@ -304,10 +309,18 @@ func (w *gemWorld) onDisk() (chests []int, players [gemPlayers]int) {
 		}
 		return os.WriteFile(to, b, 0o600)
 	})
-	w.store.mu.Unlock()
+	store.mu.Unlock()
 	if err != nil {
-		w.t.Fatal(err)
+		t.Fatal(err)
 	}
+	return dir
+}
+
+// onDisk opens a copy of the files as they are now, as after a crash, and returns the diamonds
+// in each chest and on each player.
+func (w *gemWorld) onDisk() (chests []int, players [gemPlayers]int) {
+	w.t.Helper()
+	dir := copyFiles(w.t, w.store, w.dir)
 	db := w.openFiles(dir)
 	defer func() { _ = db.Close() }()
 	chests = make([]int, len(gemPlaces))

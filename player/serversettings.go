@@ -86,9 +86,7 @@ func (h *Host) SaveAll(quit <-chan struct{}) {
 		if !p.Run(func(p *Player) {
 			defer close(done)
 			if p.entity != nil && p.moving == nil {
-				// Items it moved this tick first, with their chunks.
-				p.saveLinked()
-				p.save(p.entity.Position(), p.entity.Rotation())
+				p.saveNow()
 			}
 		}) {
 			continue

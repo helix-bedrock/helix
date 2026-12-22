@@ -73,7 +73,8 @@ func (p *Player) thrownItem(s ItemStack, randomly bool) *ItemActor {
 func (p *Player) throw(r *world.Region, i *ItemActor) {
 	pos, rot := p.entity.Position(), p.entity.Rotation()
 	pos[1] -= dropHeightBelowEyes
-	i.addTo(r.Dimension(), pos, rot)
+	r.Add(i.enter(r.Dimension(), pos, rot))
+	p.entity.ItemsMoved()
 }
 
 // dropVelocity is the velocity BDS gives a dropped item.
@@ -362,6 +363,7 @@ func vanillaPickUp(p *Player, i *ItemActor) {
 	}
 	i.taken = true
 	i.entity.Send(&packet.TakeItemActor{ItemEntityRuntimeID: i.entity.RuntimeID(), TakerEntityRuntimeID: p.runtimeID})
+	i.entity.ItemsMoved()
 	i.entity.Remove()
 }
 
@@ -376,6 +378,9 @@ func (p *Player) offhandTakes(s ItemStack) bool {
 // it picks up an item, tells the client, and returns what did not fit. Runs:
 // owner of the player's entity.
 func (p *Player) Give(s ItemStack) ItemStack {
+	if p.entity != nil {
+		p.entity.ItemsMoved()
+	}
 	if p.offhandTakes(s) {
 		off := &p.inventory.offhand[0]
 		moved := min(s.maxStack(p.s.reg)-off.Count, s.Count)

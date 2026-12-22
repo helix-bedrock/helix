@@ -474,6 +474,10 @@ func (r *Region) far(pos mcdb.ChunkPos) bool {
 // lose its entity in the next visibility pass, and the work queued for it
 // goes with it. The caller drops it from the region's viewers.
 func (r *Region) moveViewer(v *Viewer, centre mcdb.ChunkPos) {
+	if i := slices.IndexFunc(r.players, func(o *Entity) bool { return o.conf.Viewer == v }); i >= 0 {
+		// Another region's from here on, apart from the chunks it is tied to.
+		r.SaveTied(r.players[i])
+	}
 	for pos := range v.held {
 		r.release(pos)
 	}

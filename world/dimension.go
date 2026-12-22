@@ -33,9 +33,8 @@ type Config struct {
 	Dim mcdb.Dimension
 	// Store loads and saves the chunks.
 	Store mcdb.WorldStore
-	// PlayerSaves saves the players whose items the dimension's containers exchange
-	// (Region.SaveLinked). One is shared by every dimension the same players visit, and closed
-	// after them. If nil, the dimension has its own, over Store if that keeps players.
+	// PlayerSaves saves the players, and the chunks items moved between (ties.go). One is
+	// shared by every dimension the same players visit, and closed after them. If nil, the dimension has its own, over Store if that keeps players.
 	PlayerSaves *PlayerSaves
 	// Blocks and Biomes are the registry's tables.
 	Blocks *registry.Blocks
@@ -249,7 +248,9 @@ type Dimension struct {
 // Chunk is a loaded chunk with what is saved alongside it. It belongs to
 // its region and moves between regions by pointer.
 type Chunk struct {
-	d   *Dimension
+	d *Dimension
+	// r is the region that holds it, nil once it unloaded.
+	r   *Region
 	pos mcdb.ChunkPos
 	col *chunk.Column
 	// net is the network form, alive as long as a player has it; nil while nobody does, or it
@@ -267,6 +268,8 @@ type Chunk struct {
 	saveWait    int32
 	fullPending bool
 	saveCost    atomic.Int64
+	// tied are the chunks and players to be saved with it (ties.go), nil for none.
+	tied *tieGroup
 	// saving counts its saves still on a worker: block entities leave their data on disk
 	// only once the last one has reached the store.
 	saving atomic.Int32
@@ -276,11 +279,13 @@ type Chunk struct {
 	saveFailed atomic.Bool
 	saveFails  atomic.Int32
 	unstored   *chunkSave
-	// stored is the last save the store took (chunkSave.seq). storeMu guards it and unstored,
+	// held is set while its last save waits, in unstored, for another chunk's (passage).
+	held atomic.Bool
+	// storedSeq is the last save the store took (chunkSave.seq). storeMu guards it and unstored,
 	// and is held while the store gets the chunk: a save tied to a player may come from
 	// another chunk's worker (PlayerSaves).
-	stored  uint64
-	storeMu sync.Mutex
+	storedSeq uint64
+	storeMu   sync.Mutex
 	// discard keeps it out of the store.
 	discard  bool
 	encoding bool
@@ -450,6 +455,7 @@ func (d *Dimension) Close() error {
 			d.saveClosing(r)
 		}
 		d.pool.close()
+		d.saves.stopWaiting()
 		if d.ownSched {
 			d.sched.Close()
 		}

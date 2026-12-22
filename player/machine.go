@@ -842,6 +842,7 @@ func (c *Chest) collectItems(r *world.Region, pos cube.Pos, conf *circuit.Hopper
 		}
 		if left.Empty() {
 			i.taken = true
+			i.entity.ItemsMoved()
 			i.entity.Remove()
 		} else {
 			i.stack.Count = left.Count

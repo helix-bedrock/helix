@@ -173,6 +173,13 @@ type Region struct {
 	// addsWait is set while in may hold entities to add, so a chunk's tick looks through it only
 	// then. Set under inMu.
 	addsWait atomic.Bool
+	// source is what acts now, addsNew is set while in may hold entities not tied to what added
+	// them, and addsAt is tieAdds' scratch list (ties.go).
+	source  tieSource
+	addsNew atomic.Bool
+	addsAt  []*Chunk
+	// unloading is the chunk release saves for the last time.
+	unloading *Chunk
 	// chunkTurn counts the chunks ticked, so an entity a block's tick adds is told from work
 	// queued before that chunk's turn (takeAdds).
 	chunkTurn atomic.Uint64
@@ -236,8 +243,12 @@ type entry struct {
 	every bool
 	// arrival is a loaded chunk joining the region, which drain spreads over ticks.
 	arrival bool
-	// add is an entity new to the world to put in the region (Dimension.Add), in place of fn.
-	add *Entity
+	// add is an entity new to the world to put in the region (Dimension.Add), in place of fn; tied
+	// is set once its chunk is tied to what added it (Region.tieAdds).
+	add  *Entity
+	tied bool
+	// pass is add's passage to a chunk that was not loaded (ties.go), nil for none.
+	pass *passage
 	// turn is the region's chunkTurn when it was queued.
 	turn uint64
 }
@@ -465,6 +476,11 @@ func (r *Region) set(c *Chunk, pos cube.Pos, layer uint8, block uint32) {
 	c.col.Chunk.SetBlock(uint8(pos[0]&15), int16(pos[1]), uint8(pos[2]&15), layer, block) //nolint:gosec // masked and range-checked
 	r.updateBlock(pos, layer, block)
 	c.dirty = true
+	if r.source.e != nil {
+		// A chunk's own ticks spread water, fire and plants over its border all the time, which
+		// moves no item.
+		r.touch(c)
+	}
 	c.netChanged()
 	r.blockWrites++
 	r.d.cache.drop(c.pos)
@@ -611,6 +627,7 @@ func (r *Region) post(e entry) {
 	r.in = append(r.in, e)
 	if e.add != nil {
 		r.addsWait.Store(true)
+		r.addsNew.Store(true)
 	}
 	r.inMu.Unlock()
 }
@@ -695,6 +712,9 @@ func (r *Region) drain() {
 	for i := range r.run {
 		e := r.run[i]
 		r.run[i] = entry{}
+		if e.fn == nil && e.add == nil {
+			continue // its chunk unloaded meanwhile (joinAdds)
+		}
 		// Once joining chunks has used the tick's share, the chunks left join next tick, and so
 		// does any later work at their positions, so it still finds them joined.
 		if (e.arrival || e.at && r.lateAt(late, e.pos)) && time.Since(start) > arriveBudget {
@@ -704,15 +724,19 @@ func (r *Region) drain() {
 		switch {
 		case e.add != nil && r.chunks[e.pos] != nil:
 			r.addNew(e.add, true)
+			r.arrived(e.pos, e.pass)
 		case e.add != nil:
-			r.runAt(e.pos, func(o *Region) { o.addNew(e.add, true) })
+			r.runAt(e.pos, func(o *Region) {
+				o.addNew(e.add, true)
+				o.arrived(e.pos, e.pass)
+			})
 		case e.load:
 			r.runAt(e.pos, e.fn)
 		default:
 			e.fn(r)
 		}
 	}
-	r.late = late[:0]
+	r.run, r.late = r.run[:0], late[:0]
 	if len(late) == 0 {
 		return
 	}
@@ -771,19 +795,23 @@ func (r *Region) release(pos mcdb.ChunkPos) {
 		return
 	}
 	if _, ok := r.chunks[pos]; ok {
+		r.joinAdds(pos)
 		// Heard before it is saved, so what the hook changes is saved with it.
 		r.chunkUnloading(pos)
 	}
 	delete(r.holds, pos)
 	if c, ok := r.chunks[pos]; ok {
 		resting := r.restEntities(pos)
+		r.unloading = c
 		r.save(c, true, true)
+		r.unloading = nil
 		r.d.keepUnstored(c)
 		r.unloadChunkEntities(pos)
 		if resting {
 			r.restDone(pos)
 		}
 		delete(r.chunks, pos)
+		c.r = nil
 		c.ticks.release()
 		c.randomTicks.release()
 		r.chunkDrops++
@@ -857,7 +885,7 @@ func (r *Region) arrive(pos mcdb.ChunkPos, col *chunk.Column, nc *NetChunk, how 
 	if _, ok := r.chunks[pos]; ok || r.holds[pos] == 0 || !r.owns(pos) {
 		return
 	}
-	c := &Chunk{d: r.d, pos: pos, col: col, net: weak.Make(nc), loadedNet: how.net, discard: how.discard, tickedAt: neverTicked, plannedAt: -1, light: light, settle: settle}
+	c := &Chunk{d: r.d, r: r, pos: pos, col: col, net: weak.Make(nc), loadedNet: how.net, discard: how.discard, tickedAt: neverTicked, plannedAt: -1, light: light, settle: settle}
 	if how.unsaved != nil {
 		c.dirty = true
 		r.d.forgetUnsaved(pos, how.unsaved)
@@ -1070,12 +1098,23 @@ func (r *Region) save(c *Chunk, ticks, force bool) {
 			return
 		}
 	}
-	if c.discard || !c.dirty && (!ticks || !c.ticksDirty && !c.savedLive && !r.holdsSaved(c.pos)) {
+	if c.discard || !c.dirty && (!ticks || !c.ticksDirty && c.tied == nil && !c.savedLive && !r.holdsSaved(c.pos)) {
 		return
+	}
+	if c.tied != nil && !force {
+		// All of them may be saved, or none.
+		if w := c.tied.tiedWait(); w > 0 {
+			c.saveWait, c.fullPending = w, ticks
+			return
+		}
 	}
 	prio := prioAutoSave
 	if force {
 		prio = prioSave
+	}
+	if c.tied != nil {
+		r.saveTied(c.tied, prio)
+		return
 	}
 	r.saveSnapshot(c, prio)
 }
@@ -1084,10 +1123,14 @@ func (r *Region) save(c *Chunk, ticks, force bool) {
 func (r *Region) saveSnapshot(c *Chunk, prio priority) {
 	// Block entities change only with a change that marks the chunk dirty; a save for
 	// entities or tick queues alone keeps the stored ones instead of encoding them again.
-	s := r.snapshot(c, !c.dirty)
-	c.saving.Add(1)
-	r.d.pool.do(c.pos, prio, func() {
-		defer c.saving.Add(-1)
+	r.storeSave(r.snapshot(c, !c.dirty), prio)
+}
+
+// storeSave has s stored by the chunk's worker.
+func (r *Region) storeSave(s *chunkSave, prio priority) {
+	s.c.saving.Add(1)
+	r.d.pool.do(s.c.pos, prio, func() {
+		defer s.c.saving.Add(-1)
 		r.d.storeChunk(s)
 	})
 }
@@ -1108,40 +1151,6 @@ func (r *Region) snapshot(c *Chunk, keepBlockEntities bool) *chunkSave {
 	s.ticks, s.randomTicks = c.ticks.snapshot(), c.randomTicks.snapshot()
 	s.col.Tick, s.col.RandomTick = c.ticks.clock, c.randomTicks.clock
 	return s
-}
-
-// SaveLinked saves the chunks at the given positions now, together with the players' data: for
-// items a player moved between itself and containers there, so they are never saved on one
-// side only. Where the store can (mcdb.LinkedStore) all of it is one commit, with whatever
-// else waits to be saved with these chunks and players (PlayerSaves). A position the region
-// does not hold is left out, and false returned if it holds none. The data must not be changed
-// any more. Runs: the region.
-func (r *Region) SaveLinked(at []mcdb.ChunkPos, players []mcdb.LinkedPlayer) bool {
-	saves := make([]*chunkSave, 0, len(at))
-	for _, pos := range at {
-		c := r.chunks[pos]
-		if c == nil || c.discard {
-			continue
-		}
-		// The save may be stored before the chunk's earlier ones, from another chunk's worker:
-		// it leaves only block entities out that are stored already.
-		saves = append(saves, r.snapshot(c, !c.dirty && c.saving.Load() == 0 && !c.saveFailed.Load()))
-	}
-	if len(saves) == 0 {
-		return false
-	}
-	d := r.d
-	d.saves.tie(saves, players)
-	for _, s := range saves {
-		s.c.saving.Add(1)
-		d.pool.do(s.c.pos, prioSave, func() {
-			defer s.c.saving.Add(-1)
-			start := time.Now()
-			_ = d.saves.storeTied(s.at()) // noted on the chunk
-			s.c.saveCost.Store(int64(time.Since(start)))
-		})
-	}
-	return true
 }
 
 // saveDelay is how many ticks c, just saved, waits before the next save: the set

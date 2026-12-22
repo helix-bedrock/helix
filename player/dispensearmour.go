@@ -155,6 +155,7 @@ func (p *Player) wearDispensed(lo, hi mgl32.Vec3, armour int, one ItemStack) boo
 		return false
 	}
 	inv.armor[armour] = p.s.freshStack(one)
+	p.entity.ItemsMoved()
 	p.sendArmour()
 	p.sendEquipment()
 	p.flush()

@@ -201,6 +201,7 @@ func (m *Mob) SetItemCount(_ *mob.Mob, id behavior.ID, n int32) {
 	}
 	if n <= 0 {
 		i.taken = true
+		i.entity.ItemsMoved()
 		i.entity.Remove()
 		return
 	}

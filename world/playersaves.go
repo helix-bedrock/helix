@@ -17,12 +17,12 @@ import (
 
 // PlayerSaves is the way every player's data goes to the store: a mcdb.PlayerStore that never
 // loses what the store refuses (a full disk, a locked file) while the server runs, and that
-// keeps a player and the chunks it moved items to or from (Region.SaveLinked) together. One is
+// keeps chunks and players between which items moved (ties.go) together. One is
 // shared by every dimension, as a player may do that in several. Helix's own rule, as for
 // chunks (unsaved.go).
 //
-// A chunk and a player are tied from the tick the items moved until the store has both. While
-// they are, neither is stored alone: every save of one takes along what it is tied to, and what
+// Chunks and players saved together are tied until the store has all of them. While they are,
+// neither is stored alone: every save of one takes along what it is tied to, and what
 // that is tied to, each as it was last saved, in one commit where the store can
 // (mcdb.LinkedStore). Safe from any goroutine.
 type PlayerSaves struct {
@@ -41,6 +41,8 @@ type PlayerSaves struct {
 	retries   bool
 	retryWait time.Duration
 	closed    bool
+	// closing is set once the server stops: what is still on its way does not arrive any more.
+	closing bool
 }
 
 // keptPlayer is a player's data the store does not have yet: tied to chunks, or refused.
@@ -49,13 +51,24 @@ type keptPlayer struct {
 	// version counts the times the data was replaced; chunks are those it is tied to.
 	version uint64
 	chunks  []tiedPos
+	waits   []*passage
 }
 
-// tiedChunk is a chunk's newest save, not stored yet, and the players it is tied to, by their
-// lasting IDs.
+// tiedChunk is a chunk's newest save, not stored yet, and what it is tied to: chunks, and players
+// by their lasting IDs.
 type tiedChunk struct {
 	save    *chunkSave
 	players []mcdb.PlayerIDs
+	chunks  []tiedPos
+	// waits are the passages of which only this side is saved: until the other is, nothing it is
+	// tied to is stored.
+	waits []*passage
+}
+
+// tiedNode is a chunk, or a player if ids is not empty.
+type tiedNode struct {
+	at  tiedPos
+	ids mcdb.PlayerIDs
 }
 
 // tiedPos is where a chunk is.
@@ -76,6 +89,9 @@ type chunkSave struct {
 
 // errSavesClosed is a save of what is left after Close.
 var errSavesClosed = errors.New("world: the player saves are closed")
+
+// errSaveWaits is a save that waits for that of the chunk something is on its way to.
+var errSaveWaits = errors.New("world: the save waits for another chunk's")
 
 // saveSeq numbers chunk saves.
 var saveSeq atomic.Uint64
@@ -214,33 +230,123 @@ func (s *PlayerSaves) keep(ids mcdb.PlayerIDs, data map[string]any) *keptPlayer 
 	return p
 }
 
-// tie notes the saves and the players' data as the newest and ties each chunk to each player.
-func (s *PlayerSaves) tie(saves []*chunkSave, players []mcdb.LinkedPlayer) {
+// tie notes the saves and the players' data as the newest and ties them all to
+// each other: each to the first chunk, which is enough. That one leaves only once what it was
+// saved with is stored, so what is still there then is tied by newer saves or not at all.
+func (s *PlayerSaves) tie(saves []*chunkSave, players []mcdb.LinkedPlayer, passages []*passage) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, sv := range saves {
 		at := sv.at()
-		t := s.chunks[at]
-		if t == nil {
-			t = &tiedChunk{save: sv}
-			s.chunks[at] = t
-		} else {
+		if t := s.chunks[at]; t != nil {
 			t.replace(sv)
+		} else {
+			s.chunks[at] = &tiedChunk{save: sv}
 		}
+	}
+	if len(saves) == 0 {
 		for _, pl := range players {
-			if ids := lastingIDs(pl.IDs); !slices.Contains(t.players, ids) {
-				t.players = append(t.players, ids)
-			}
+			s.keep(pl.IDs, pl.Data)
+		}
+		s.pass(tiedNode{ids: lastingIDs(players[0].IDs)}, passages)
+		return
+	}
+	at := saves[0].at()
+	first := s.chunks[at]
+	linked := make(map[tiedPos]struct{}, len(first.chunks))
+	for _, o := range first.chunks {
+		linked[o] = struct{}{}
+	}
+	for _, sv := range saves[1:] {
+		o := sv.at()
+		if _, had := linked[o]; !had {
+			first.chunks = append(first.chunks, o)
+			s.chunks[o].chunks = append(s.chunks[o].chunks, at)
 		}
 	}
 	for _, pl := range players {
-		p := s.keep(pl.IDs, pl.Data)
-		for _, sv := range saves {
-			if at := sv.at(); !slices.Contains(p.chunks, at) {
-				p.chunks = append(p.chunks, at)
-			}
+		p, ids := s.keep(pl.IDs, pl.Data), lastingIDs(pl.IDs)
+		if !slices.Contains(p.chunks, at) {
+			p.chunks = append(p.chunks, at)
+			first.players = append(first.players, ids)
 		}
 	}
+	s.pass(tiedNode{at: at}, passages)
+}
+
+// waitsOf is the list of the passages n waits for; nil once nothing is kept of n. mu must be held.
+func (s *PlayerSaves) waitsOf(n tiedNode) *[]*passage {
+	if n.ids != (mcdb.PlayerIDs{}) {
+		if p := s.players[n.ids]; p != nil {
+			return &p.waits
+		}
+		return nil
+	}
+	if t := s.chunks[n.at]; t != nil {
+		return &t.waits
+	}
+	return nil
+}
+
+// pass notes that a side of each of the passages is saved, kept by n. The first makes n wait; the
+// second ties the two. mu must be held.
+func (s *PlayerSaves) pass(n tiedNode, passages []*passage) {
+	for _, p := range passages {
+		switch p.saved++; p.saved {
+		case 1:
+			p.at = n
+			w := s.waitsOf(n)
+			*w = append(*w, p)
+		case 2:
+			w := s.waitsOf(p.at)
+			if w == nil || !slices.Contains(*w, p) {
+				continue
+			}
+			*w = slices.DeleteFunc(*w, func(o *passage) bool { return o == p })
+			s.link(p.at, n)
+		}
+	}
+}
+
+// link ties two that are kept, at least one of them a chunk. mu must be held.
+func (s *PlayerSaves) link(a, b tiedNode) {
+	if a.ids != (mcdb.PlayerIDs{}) {
+		a, b = b, a
+	}
+	t := s.chunks[a.at]
+	if t == nil || a == b {
+		return
+	}
+	if b.ids != (mcdb.PlayerIDs{}) {
+		if p := s.players[b.ids]; p != nil && !slices.Contains(p.chunks, a.at) {
+			p.chunks, t.players = append(p.chunks, a.at), append(t.players, b.ids)
+		}
+		return
+	}
+	if o := s.chunks[b.at]; o != nil && !slices.Contains(t.chunks, b.at) {
+		t.chunks, o.chunks = append(t.chunks, b.at), append(o.chunks, a.at)
+	}
+}
+
+// abandon ends a passage that arrives nowhere: what it left waits for it no more.
+func (s *PlayerSaves) abandon(p *passage) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if p.saved == 1 {
+		if w := s.waitsOf(p.at); w != nil {
+			*w = slices.DeleteFunc(*w, func(o *passage) bool { return o == p })
+			s.retryLater()
+		}
+	}
+	// A side saved from now on waits for nothing.
+	p.saved = 2
+}
+
+// stopWaiting stores what waits for the end of a passage without it: the server stops.
+func (s *PlayerSaves) stopWaiting() {
+	s.mu.Lock()
+	s.closing = true
+	s.mu.Unlock()
 }
 
 // replace puts a newer save in the place of t's.
@@ -278,6 +384,8 @@ type saveGroup struct {
 	players []mcdb.LinkedPlayer
 	// versions are the players' (keptPlayer.version).
 	versions []uint64
+	// waits is set while one of them has passages of which only one side is saved.
+	waits bool
 }
 
 // group collects what is tied to the chunk at at. mu must be held.
@@ -286,19 +394,28 @@ func (s *PlayerSaves) group(at tiedPos) saveGroup {
 	if s.chunks[at] == nil {
 		return g
 	}
-	places, seen := []tiedPos{at}, map[mcdb.PlayerIDs]struct{}{}
+	places, met, seen := []tiedPos{at}, map[tiedPos]struct{}{at: {}}, map[mcdb.PlayerIDs]struct{}{}
 	for i := 0; i < len(places); i++ {
 		t := s.chunks[places[i]]
 		g.saves = append(g.saves, t.save)
+		g.waits = g.waits || len(t.waits) > 0 && !s.closing
+		for _, other := range t.chunks {
+			if _, had := met[other]; !had {
+				met[other] = struct{}{}
+				places = append(places, other)
+			}
+		}
 		for _, ids := range t.players {
 			if _, had := seen[ids]; had {
 				continue
 			}
 			seen[ids] = struct{}{}
 			p := s.players[ids]
+			g.waits = g.waits || len(p.waits) > 0 && !s.closing
 			g.players, g.versions = append(g.players, p.LinkedPlayer), append(g.versions, p.version)
 			for _, other := range p.chunks {
-				if !slices.Contains(places, other) {
+				if _, had := met[other]; !had {
+					met[other] = struct{}{}
 					places = append(places, other)
 				}
 			}
@@ -308,7 +425,7 @@ func (s *PlayerSaves) group(at tiedPos) saveGroup {
 }
 
 // storeTied stores the chunk at at with everything tied to it, and notes on every chunk of it
-// whether the store took it. Nil when nothing waits there. Runs: anywhere but a region's tick.
+// whether the store took it. Nil when nothing waits there, errSaveWaits when it may not be stored yet. Runs: anywhere but a region's tick.
 func (s *PlayerSaves) storeTied(at tiedPos) error {
 	s.commitMu.Lock()
 	defer s.commitMu.Unlock()
@@ -320,14 +437,23 @@ func (s *PlayerSaves) storeTied(at tiedPos) error {
 		return nil
 	case closed:
 		return errSavesClosed
+	case g.waits:
+		for _, sv := range g.saves {
+			sv.c.noteHeld(sv)
+		}
+		return errSaveWaits
 	}
+	start := time.Now()
 	for _, sv := range g.saves {
-		sv.finish()
-		// A save of the chunk from before it was tied may still be on its way.
+		// A save of the chunk from before it was tied may still be on its way, or it loads from sv.
 		sv.c.storeMu.Lock()
+		sv.finish()
 	}
 	err := s.commit(g)
+	// Each waits as long before the next save as if all of it were its own: it is saved with the others.
+	cost := int64(time.Since(start))
 	for _, sv := range g.saves {
+		sv.c.saveCost.Store(cost)
 		sv.c.noteStored(sv, err)
 		sv.c.storeMu.Unlock()
 	}
@@ -351,7 +477,7 @@ func (s *PlayerSaves) storeTied(at tiedPos) error {
 func (s *PlayerSaves) commit(g saveGroup) error {
 	d := g.saves[0].c.d
 	one := !slices.ContainsFunc(g.saves, func(sv *chunkSave) bool { return !sameStore(sv.c.d.conf.Store, d.conf.Store) })
-	if ls, ok := d.conf.Store.(mcdb.LinkedStore); ok && one && len(g.players) > 0 && sameStore(s.store, d.conf.Store) {
+	if ls, ok := d.conf.Store.(mcdb.LinkedStore); ok && one && len(g.saves)+len(g.players) > 1 && (len(g.players) == 0 || sameStore(s.store, d.conf.Store)) {
 		cols := make([]mcdb.LinkedColumn, len(g.saves))
 		for i, sv := range g.saves {
 			cols[i] = mcdb.LinkedColumn{Pos: sv.c.pos, Dim: sv.c.d.conf.Dim, Column: &sv.col}
@@ -395,6 +521,11 @@ func (s *PlayerSaves) untie(g saveGroup) (left []mcdb.PlayerIDs) {
 			p := s.players[ids]
 			p.chunks = slices.DeleteFunc(p.chunks, func(o tiedPos) bool { return o == at })
 		}
+		for _, other := range t.chunks {
+			if o := s.chunks[other]; o != nil {
+				o.chunks = slices.DeleteFunc(o.chunks, func(o tiedPos) bool { return o == at })
+			}
+		}
 	}
 	for i, pl := range g.players {
 		ids := lastingIDs(pl.IDs)
@@ -418,7 +549,7 @@ func (s *PlayerSaves) storeKept(ids mcdb.PlayerIDs) {
 	for {
 		s.mu.Lock()
 		p := s.players[ids]
-		if p == nil || len(p.chunks) > 0 || s.closed {
+		if p == nil || len(p.chunks) > 0 || len(p.waits) > 0 && !s.closing || s.closed {
 			s.mu.Unlock()
 			return
 		}
@@ -463,45 +594,48 @@ func (s *PlayerSaves) retry() {
 	time.AfterFunc(s.retryWait, s.retry)
 }
 
-// storeAll tries to store everything kept, and returns how many players and chunks are left.
-func (s *PlayerSaves) storeAll() int {
+// storeAll tries to store everything kept but what waits for a passage, and returns how many players
+// and chunks the store refused.
+func (s *PlayerSaves) storeAll() (players, chunks int) {
 	s.mu.Lock()
 	if s.closed {
 		s.mu.Unlock()
-		return 0
+		return 0, 0
 	}
-	places, players := slices.Collect(maps.Keys(s.chunks)), slices.Collect(maps.Keys(s.players))
+	places, ids := slices.Collect(maps.Keys(s.chunks)), slices.Collect(maps.Keys(s.players))
 	s.mu.Unlock()
 	for _, at := range places {
-		_ = s.storeTied(at) // noted on the chunk, and counted below
+		if err := s.storeTied(at); err != nil && !errors.Is(err, errSaveWaits) {
+			chunks++ // noted on the chunk too
+		}
 	}
-	for _, ids := range players {
+	for _, id := range ids {
 		s.commitMu.Lock()
-		s.storeKept(ids)
+		s.storeKept(id)
 		s.commitMu.Unlock()
+		s.mu.Lock()
+		if p := s.players[id]; p != nil && len(p.waits) == 0 && (chunks > 0 || len(p.chunks) == 0) {
+			players++
+		}
+		s.mu.Unlock()
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return len(s.players) + len(s.chunks)
+	return players, chunks
 }
 
 // Flush gives the store everything kept, and returns an error if it did not take all of it.
-// It does not flush the store. Runs: anywhere but a region's tick.
+// It does not flush the store. What is still on its way to another chunk is left for later. Runs:
+// anywhere but a region's tick.
 func (s *PlayerSaves) Flush() error {
-	if s.storeAll() == 0 {
-		return nil
+	if players, chunks := s.storeAll(); players+chunks > 0 {
+		return fmt.Errorf("world: %d players and %d chunks tied to players could not be saved", players, chunks)
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if len(s.players)+len(s.chunks) == 0 {
-		return nil
-	}
-	return fmt.Errorf("world: %d players and %d chunks tied to players could not be saved", len(s.players), len(s.chunks))
+	return nil
 }
 
 // Close stores what is left, trying again a few times when the store refuses. Close it after
 // the dimensions and before the store, which it leaves open.
 func (s *PlayerSaves) Close() error {
+	s.stopWaiting()
 	for try := 0; ; try++ {
 		err := s.Flush()
 		if err == nil || try == closeRetries {

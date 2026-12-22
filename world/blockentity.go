@@ -145,6 +145,9 @@ func (h ChunkHandle) StoredLater(pos cube.Pos, done func(r *Region, saved map[st
 func (h ChunkHandle) Changed() {
 	if h.c != nil {
 		h.c.dirty = true
+		if r := h.c.r; r != nil {
+			r.touch(h.c)
+		}
 	}
 }
 
@@ -382,6 +385,7 @@ func (r *Region) blockTypeChanged(c *Chunk, pos cube.Pos, old, block uint32) {
 	}
 	if k, ok := c.blockEntities[pos].(BlockEntityKeeper); ok && k.KeepBlockEntity(block) {
 		c.dirty = true
+		r.touch(c)
 		c.netChanged()
 		return
 	}
@@ -398,6 +402,7 @@ func (r *Region) blockTypeChanged(c *Chunk, pos cube.Pos, old, block uint32) {
 	if be := (*m).New(block); be != nil {
 		c.addBlockEntity(pos, be)
 		c.dirty = true
+		r.touch(c)
 		c.netChanged()
 		if pl, ok := be.(BlockEntityPlacer); ok {
 			pl.BlockEntityPlaced(r, pos)
@@ -431,6 +436,7 @@ func (r *Region) SetBlockEntity(pos cube.Pos, be BlockEntity) bool {
 	}
 	c.addBlockEntity(pos, be)
 	c.dirty = true
+	r.touch(c)
 	c.netChanged()
 	r.d.cache.drop(c.pos)
 	return true
@@ -449,6 +455,7 @@ func (r *Region) TakeBlockEntity(pos cube.Pos) (BlockEntity, bool) {
 	be, ok := c.removeBlockEntity(pos)
 	if ok {
 		c.dirty = true
+		r.touch(c)
 		c.netChanged()
 		r.d.cache.drop(c.pos)
 	}
@@ -460,6 +467,7 @@ func (r *Region) TakeBlockEntity(pos cube.Pos) (BlockEntity, bool) {
 func (r *Region) SaveBlockEntity(pos cube.Pos) {
 	if c, ok := r.chunkAt(pos); ok {
 		c.dirty = true
+		r.touch(c)
 	}
 }
 
@@ -475,6 +483,7 @@ func (r *Region) SendBlockEntity(pos cube.Pos) {
 		return
 	}
 	c.dirty = true
+	r.touch(c)
 	c.netChanged()
 	r.d.cache.drop(c.pos)
 	r.Broadcast(pos, &packet.BlockActorData{
@@ -576,7 +585,7 @@ func (r *Region) coolRound() {
 		return
 	}
 	for _, c := range r.chunks {
-		if (r.ticks+autoSavePhase(c.pos))%coolEveryTicks != 0 || c.dirty || c.discard || c.saving.Load() > 0 || c.saveFailed.Load() {
+		if (r.ticks+autoSavePhase(c.pos))%coolEveryTicks != 0 || c.dirty || c.discard || !c.stored() {
 			continue
 		}
 		for pos, be := range c.blockEntities {

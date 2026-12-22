@@ -243,7 +243,7 @@ func (m *Mob) changeDimension(to *world.Dimension, feet mgl32.Vec3, arrival *por
 	m.remove(e)
 	block := world.BlockAt(feet)
 	at := mcdb.ChunkPos{int32(block[0] >> 4), int32(block[2] >> 4)} //nolint:gosec // chunk coordinates fit int32
-	to.RunAt(at, func(r *world.Region) {
+	e.TravelTo(to, at, func(r *world.Region) {
 		o, pos, rot, ok := s.restoreMob(saved, typ)
 		if !ok {
 			return

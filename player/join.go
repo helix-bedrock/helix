@@ -240,7 +240,7 @@ func (p *Player) entityConfig(pos mgl32.Vec3, rot world.Rotation) world.EntityCo
 	return world.EntityConfig{
 		UniqueID: p.uniqueID, RuntimeID: p.runtimeID, Pos: pos, Rot: rot, Viewer: p.viewer, Owner: p, Actor: true,
 		Spawn: p.spawnPackets, Move: p.movePacket, Think: p.think, Input: p.handleInput,
-		Removed: p.entityRemoved,
+		Removed: p.entityRemoved, SavePlayer: p.savedWith,
 	}
 }
 
@@ -268,6 +268,10 @@ func (p *Player) leaveEntity(e *world.Entity) {
 	p.mobDebugStop(e.Region())
 	// Helix's own rule, beyond BDS: a player leaving or changing dimension leaves no crack.
 	p.stopCrack(e.Region())
+	// Items it moved go to disk with where they went, before it is saved elsewhere.
+	if r := e.Region(); r != nil {
+		r.SaveTied(e)
+	}
 }
 
 // currentViewer is the player's viewer; it changes when the player changes

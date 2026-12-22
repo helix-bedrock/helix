@@ -57,6 +57,10 @@ type Entity struct {
 	chunk    mcdb.ChunkPos
 	moved    bool
 	gone     bool
+	// tied are the chunks and players to be saved with a player (ties.go), nil for none.
+	tied *tieGroup
+	// pass is its passage to another region (ties.go), nil for none.
+	pass *passage
 	// stray is set while the entity is kept in a chunk its position has left (Region.strays),
 	// since the world's count of chunk checks (Scheduler.checks) was strayAt.
 	stray   bool
@@ -211,6 +215,11 @@ type EntityConfig struct {
 	// nothing. Nil means the entity is not saved. It runs on its region's
 	// tick, and the result must not be changed afterwards.
 	Save func(e *Entity) (chunk.Entity, bool)
+	// SavePlayer returns the data a player is saved with, for the chunks and players it moved
+	// items to or from, which are saved in one commit with it (Region.SaveTied); false leaves the
+	// player out. It runs on its region's tick, also while Removed runs, and the data must not be
+	// changed afterwards. Nil saves no player.
+	SavePlayer func(e *Entity) (mcdb.LinkedPlayer, bool)
 	// VisibleTo decides which players see the entity; nil is everyone in
 	// range. It runs each tick for each player in range, so a rule that
 	// changes its answer takes effect by itself: a player who may not see the
@@ -379,8 +388,16 @@ func (r *Region) holdsSaved(pos mcdb.ChunkPos) bool {
 func (r *Region) entitiesToSave(c *Chunk) ([]chunk.Entity, bool) {
 	all := slices.Clip(c.col.Entities)
 	live := false
-	for _, e := range slices.SortedFunc(slices.Values(r.byChunk[c.pos]), byRuntimeID) {
-		if e.conf.Save == nil {
+	here := slices.Clone(r.byChunk[c.pos])
+	if c != r.unloading {
+		// Those that join at the next turn are in the world for whoever added them: what they
+		// hold is gone from there.
+		r.eachAdd(c.pos, func(e *Entity) { here = append(here, e) })
+	}
+	slices.SortFunc(here, byRuntimeID)
+	for _, e := range here {
+		// One removed this tick is still in the lists: what it held is elsewhere by now.
+		if e.conf.Save == nil || e.gone || e.Removed() {
 			continue
 		}
 		if saved, ok := e.save(); ok {
@@ -560,6 +577,12 @@ func (r *Region) settleCrossings() {
 // changeChunk puts e in the lists of the chunk at c instead of its own, or has it handed to
 // the region that owns c at the end of the tick.
 func (r *Region) changeChunk(e *Entity, c mcdb.ChunkPos) {
+	if from, to := r.chunks[e.chunk], r.chunks[c]; e.conf.Save != nil && from != nil && to != nil {
+		tieChunks(from, to)
+	}
+	if e.conf.Viewer == nil && !r.owns(c) && e.pass == nil {
+		e.pass = r.leaveChunk(e)
+	}
 	r.unindex(e)
 	e.chunk, e.stray, e.entered = c, false, 0
 	r.indexChunk(e)
@@ -701,6 +724,9 @@ func (r *Region) AddEntityNow(conf EntityConfig) (*Entity, bool) {
 	}
 	e := &Entity{d: r.d, conf: conf, pos: conf.Pos, rot: conf.Rot, chunk: pos}
 	r.addNew(e, true)
+	if conf.Save != nil {
+		r.touch(r.chunks[pos])
+	}
 	return e, true
 }
 
@@ -753,6 +779,11 @@ func (r *Region) takeAdds(pos mcdb.ChunkPos, all bool) {
 	for _, q := range r.in {
 		if q.add != nil && (all || q.pos == pos) && r.chunks[q.pos] != nil && !queuedAt(kept, q.pos, !all && q.turn == turn, turn) {
 			r.adding = append(r.adding, q.add)
+			if q.pass != nil {
+				// Its chunk has loaded since.
+				g := r.chunks[q.pos].tieGroup()
+				g.passages = append(g.passages, q.pass)
+			}
 			continue
 		}
 		waits = waits || q.add != nil
@@ -945,6 +976,9 @@ func (r *Region) handOff() {
 		}
 	}
 	r.leaving = r.leaving[:0]
+	if r.reshaped {
+		r.saveAllTied()
+	}
 }
 
 // arriveEntity takes an entity handed over by another region. The region it left cannot see
@@ -958,7 +992,11 @@ func (r *Region) arriveEntity(e *Entity) {
 		}
 		return
 	}
-	r.runAt(e.chunk, func(o *Region) { o.addEntity(e) })
+	r.runAt(e.chunk, func(o *Region) {
+		o.addEntity(e)
+		o.arrived(e.chunk, e.pass)
+		e.pass = nil
+	})
 }
 
 // unloadChunkEntities unloads the entities of a chunk that unloads, except
@@ -987,6 +1025,10 @@ func (r *Region) unloadChunkEntities(pos mcdb.ChunkPos) {
 // unload ends an entity that is in no region's lists any more.
 func unload(e *Entity) {
 	e.gone = true
+	if e.pass != nil {
+		e.d.saves.abandon(e.pass)
+		e.pass = nil
+	}
 	e.d.sched.giveSlots(e)
 	e.d.roll.drop(e)
 	e.inMu.Lock()
@@ -1015,9 +1057,14 @@ func (r *Region) tickPlayers() {
 	// Input may move entities, never add or remove them.
 	for _, e := range r.players {
 		if e.conf.Input != nil {
+			r.source.e = e
 			e.conf.Input(e)
+			if r.addsNew.Load() {
+				r.tieAdds()
+			}
 		}
 	}
+	r.source.e = nil
 }
 
 // markActors has the entities of the chunk at pos tick this tick, as its own tick does on
@@ -1088,15 +1135,25 @@ func (r *Region) actInOrder() {
 	// (settleCrossings).
 	for i := len(r.entities) - 1; i >= 0; i-- {
 		if e := r.entities[i]; e.acts == r.ticks && e.conf.Input != nil && e.conf.Viewer == nil {
+			r.source.e = e
 			e.conf.Input(e)
+			if r.addsNew.Load() {
+				r.tieAdds()
+			}
 		}
 	}
+	r.source.e = nil
 	r.flightOrder()
 	for _, e := range r.flying {
 		if !e.gone {
+			r.source.e = e
 			e.conf.Flight(e)
+			if r.addsNew.Load() {
+				r.tieAdds()
+			}
 		}
 	}
+	r.source.e = nil
 	clear(r.flying)
 	r.flying = r.flying[:0]
 }
@@ -1137,7 +1194,9 @@ func (r *Region) sweepRemoved() {
 			r.removeEntity(e)
 			r.d.roll.drop(e)
 			if e.conf.Removed != nil {
+				r.source.e = e
 				e.conf.Removed(e)
+				r.acted()
 			}
 			if fn := r.d.entityRemoved.Load(); fn != nil {
 				(*fn)(e)
@@ -1208,9 +1267,14 @@ func (r *Region) runThinkers() {
 func (r *Region) runSerial() {
 	for i := len(r.thinkers) - 1; i >= 0; i-- {
 		if e := r.thinkers[i]; e.conf.Serial != nil {
+			r.source.e = e
 			e.conf.Serial(e)
+			if r.addsNew.Load() {
+				r.tieAdds()
+			}
 		}
 	}
+	r.source.e = nil
 }
 
 // physics runs the Physics of the i-th thinking entity.

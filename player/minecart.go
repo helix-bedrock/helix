@@ -938,6 +938,7 @@ func (m *Minecart) pickUpAround(r *world.Region, lo, hi mgl32.Vec3) {
 		switch {
 		case left.Empty():
 			i.taken = true
+			i.entity.ItemsMoved()
 			i.entity.Remove()
 		case left.Count != i.stack.Count:
 			i.stack.Count = left.Count
