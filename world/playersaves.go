@@ -83,6 +83,9 @@ type chunkSave struct {
 	col chunk.Column
 	// seq orders the saves of a chunk, also over its unloading.
 	seq uint64
+	// whole has the store take it in one commit: items moved in it, between containers or one and
+	// the ground, and a store may otherwise write its containers ahead of the rest.
+	whole bool
 	// ticks and randomTicks are its queues until finish lists them in col.
 	ticks, randomTicks tickQueue
 }
@@ -353,6 +356,7 @@ func (s *PlayerSaves) stopWaiting() {
 func (t *tiedChunk) replace(sv *chunkSave) {
 	if sv.seq > t.save.seq {
 		takeBlockEntities(&sv.col, &t.save.col)
+		sv.whole = sv.whole || t.save.whole
 		t.save = sv
 	}
 }
@@ -477,7 +481,7 @@ func (s *PlayerSaves) storeTied(at tiedPos) error {
 func (s *PlayerSaves) commit(g saveGroup) error {
 	d := g.saves[0].c.d
 	one := !slices.ContainsFunc(g.saves, func(sv *chunkSave) bool { return !sameStore(sv.c.d.conf.Store, d.conf.Store) })
-	if ls, ok := d.conf.Store.(mcdb.LinkedStore); ok && one && len(g.saves)+len(g.players) > 1 && (len(g.players) == 0 || sameStore(s.store, d.conf.Store)) {
+	if ls, ok := d.conf.Store.(mcdb.LinkedStore); ok && one && (len(g.players) == 0 || sameStore(s.store, d.conf.Store)) {
 		cols := make([]mcdb.LinkedColumn, len(g.saves))
 		for i, sv := range g.saves {
 			cols[i] = mcdb.LinkedColumn{Pos: sv.c.pos, Dim: sv.c.d.conf.Dim, Column: &sv.col}

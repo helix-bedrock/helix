@@ -72,6 +72,7 @@ func (d *Dimension) storeChunk(s *chunkSave) {
 	if f := c.unstored; f != nil {
 		// The block entities it would leave as stored never got there.
 		takeBlockEntities(&s.col, &f.col)
+		s.whole = s.whole || f.whole
 	}
 	c.storeMu.Unlock()
 	if d.saves.join(s) {
@@ -81,10 +82,18 @@ func (d *Dimension) storeChunk(s *chunkSave) {
 	s.finish()
 	c.storeMu.Lock()
 	if s.seq > c.storedSeq {
-		c.noteStored(s, d.conf.Store.StoreColumn(c.pos, d.conf.Dim, &s.col))
+		c.noteStored(s, d.storeColumn(s))
 	}
 	c.storeMu.Unlock()
 	c.saveCost.Store(int64(time.Since(start)))
+}
+
+// storeColumn gives a finished save to the store.
+func (d *Dimension) storeColumn(s *chunkSave) error {
+	if ls, ok := d.conf.Store.(mcdb.LinkedStore); ok && s.whole {
+		return ls.StoreLinked([]mcdb.LinkedColumn{{Pos: s.c.pos, Dim: d.conf.Dim, Column: &s.col}}, nil)
+	}
+	return d.conf.Store.StoreColumn(s.c.pos, d.conf.Dim, &s.col)
 }
 
 // noteStored notes that the store took s, or refused it with err. storeMu must be held.
@@ -191,7 +200,7 @@ func (d *Dimension) unsavedAt(pos mcdb.ChunkPos) *unsavedChunk {
 	var err error
 	if at := (tiedPos{d.conf.Dim, pos}); d.saves.tied(at) {
 		err = d.saves.storeTied(at)
-	} else if err = d.conf.Store.StoreColumn(pos, d.conf.Dim, &u.save.col); err == nil {
+	} else if err = d.storeColumn(u.save); err == nil {
 		d.log.Info("chunk saved after failed tries", "pos", pos)
 	}
 	if err != nil {

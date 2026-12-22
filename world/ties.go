@@ -139,8 +139,9 @@ func (r *Region) arrived(pos mcdb.ChunkPos, p *passage) {
 	r.d.saves.abandon(p)
 }
 
-// touch notes that c is changed by what acts now, and ties the two.
+// touch notes that items may have moved in c, by what acts now, and ties the two.
 func (r *Region) touch(c *Chunk) {
+	c.itemsMoved = true
 	switch e := r.source.e; {
 	case e == nil:
 		if r.source.c != nil {

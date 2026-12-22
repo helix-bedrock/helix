@@ -1141,6 +1141,7 @@ func (r *Region) snapshot(c *Chunk, keepBlockEntities bool) *chunkSave {
 	c.dirty, c.ticksDirty, c.fullPending = false, false, false
 	c.saveWait = r.saveDelay(c)
 	s := &chunkSave{c: c, col: *c.col, seq: saveSeq.Add(1)}
+	s.whole, c.itemsMoved = c.itemsMoved, false
 	s.col.Chunk = c.col.Chunk.Snapshot()
 	s.col.Entities, c.savedLive = r.entitiesToSave(c)
 	s.col.KeepBlockEntities = keepBlockEntities

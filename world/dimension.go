@@ -270,6 +270,8 @@ type Chunk struct {
 	saveCost    atomic.Int64
 	// tied are the chunks and players to be saved with it (ties.go), nil for none.
 	tied *tieGroup
+	// itemsMoved is set when items may have moved in it since it was last saved.
+	itemsMoved bool
 	// saving counts its saves still on a worker: block entities leave their data on disk
 	// only once the last one has reached the store.
 	saving atomic.Int32
