@@ -50,6 +50,11 @@ func TestMolangMath(t *testing.T) {
 		"math.clamp(0, -1, -2)":  -2,
 		"math.clamp(5, 1, 3)":    3,
 		"math.clamp(2, 1, 3)":    2,
+		"3 / 0.0000001":          0,
+		"3 / -0.0000001":         0,
+		"math.mod(7, 0)":         0,
+		"math.mod(-7, 4)":        -3,
+		"4 * 6 / 0":              0,
 	} {
 		e, err := parseMolang(src)
 		if err != nil {

@@ -193,10 +193,14 @@ func (p *molangParser) ternary() (*molangExpr, error) {
 	return &molangExpr{kind: molangCond, args: []*molangExpr{c, a, b}}, nil
 }
 
+// molangEpsilon is the size of the smallest divisor: dividing by it or less gives 0, as in BDS.
+const molangEpsilon = 1.0 / (1 << 23)
+
 // molangLevels are the binary operators by precedence, loosest first. Longer operators come
-// first in a level so <= is not read as <.
+// first in a level so <= is not read as <. Division binds tighter than multiplication, as in
+// BDS: a * b / c is a * (b / c), which rounds differently.
 var molangLevels = [][]string{
-	{"||"}, {"&&"}, {"==", "!="}, {"<=", ">=", "<", ">"}, {"+", "-"}, {"*", "/"},
+	{"||"}, {"&&"}, {"==", "!="}, {"<=", ">=", "<", ">"}, {"+", "-"}, {"*"}, {"/"},
 }
 
 func (p *molangParser) binary(level int) (*molangExpr, error) {
@@ -401,7 +405,7 @@ func (e *molangExpr) binary(m *Mob) float32 {
 	case "*":
 		return l * r
 	case "/":
-		if r == 0 {
+		if r >= -molangEpsilon && r <= molangEpsilon {
 			return 0
 		}
 		return l / r
@@ -471,7 +475,11 @@ func (e *molangExpr) callEval(m *Mob) float32 {
 	case callMathSqrt:
 		return float32(math.Sqrt(float64(e.arg(m, 0))))
 	case callMathMod:
-		return float32(math.Mod(float64(e.arg(m, 0)), float64(e.arg(m, 1))))
+		v, d := e.arg(m, 0), e.arg(m, 1)
+		if d == 0 {
+			return 0
+		}
+		return float32(math.Mod(float64(v), float64(d)))
 	case callMathPow:
 		return float32(math.Pow(float64(e.arg(m, 0)), float64(e.arg(m, 1))))
 	case callMathLerp:
