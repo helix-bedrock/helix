@@ -1030,7 +1030,9 @@ func (r *Region) sendMovement() {
 	// sent one by one.
 	r.fanout = true
 	for _, e := range r.entities {
-		if !e.moved {
+		// BDS sends a move from the entity's own tick, so one in a chunk that does not tick
+		// keeps its move until the chunk ticks; only its latest position is sent then.
+		if !e.moved || !r.entityTicks(e) {
 			continue
 		}
 		e.moved = false
