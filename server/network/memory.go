@@ -90,6 +90,12 @@ func (m *MemoryConn) ReadPacket() ([]byte, error) {
 	case <-d:
 		return nil, os.ErrDeadlineExceeded
 	case <-m.closed:
+	}
+	// A batch may have come together with the close.
+	select {
+	case b := <-m.in:
+		return b, nil
+	default:
 		return nil, net.ErrClosed
 	}
 }
