@@ -1,9 +1,12 @@
 package player
 
 import (
+	"errors"
 	"math"
 	"reflect"
 	"testing"
+
+	"github.com/helix-bedrock/world/mcdb"
 )
 
 // Any total experience comes back as it was set, through the level and progress it makes.
@@ -100,4 +103,23 @@ func deepCopy(v any) any {
 		return l
 	}
 	return v
+}
+
+// unreadableStore is a player store whose disk cannot be read.
+type unreadableStore struct{ mcdb.PlayerStore }
+
+var errUnreadable = errors.New("unreadable")
+
+func (unreadableStore) LoadPlayer(mcdb.PlayerIDs) (map[string]any, bool, error) {
+	return nil, false, errUnreadable
+}
+
+// A player whose data cannot be read does not get to play as a new one, which would be saved
+// over it.
+func TestUnreadablePlayer(t *testing.T) {
+	p := testPlayer(t)
+	p.s.playerStore = unreadableStore{}
+	if _, _, ok, err := p.load(); ok || !errors.Is(err, errUnreadable) {
+		t.Errorf("load: %v, %v, want the store's error", ok, err)
+	}
 }

@@ -158,7 +158,9 @@ func (g *global) leave(p *Player) {
 	for _, o := range g.order {
 		o.sendNow(pk)
 	}
-	g.quitMessage(p)
+	if p.announced.Load() {
+		g.quitMessage(p)
+	}
 }
 
 // listPacket is the whole player list as one PlayerList, for a player joining. It leaves out

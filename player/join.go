@@ -22,7 +22,14 @@ const removeWait = 5 * time.Second
 // play runs the player's whole stay: it joins, enters the world, reads its
 // packets until it leaves, and is saved.
 func (p *Player) play() {
-	spawn, worldSpawn, rot := p.spawnPoint()
+	spawn, worldSpawn, rot, err := p.spawnPoint()
+	if err != nil {
+		// Helix's own rule: a player whose data cannot be read does not play on without it, as
+		// saving that would overwrite what is there.
+		p.s.log.Error("load player", "name", p.name, "err", err)
+		p.s.refuse(p.conn, packet.DisconnectReasonUnrecoverableError)
+		return
+	}
 	p.announce()
 	if !p.sendJoin(spawn, worldSpawn, rot) {
 		return
@@ -36,11 +43,15 @@ func (p *Player) play() {
 }
 
 // spawnPoint is where the player appears: where it was saved, else the
-// world spawn.
-func (p *Player) spawnPoint() (spawn mgl32.Vec3, worldSpawn protocol.BlockPos, rot world.Rotation) {
+// world spawn. It fails when the saved data cannot be read.
+func (p *Player) spawnPoint() (spawn mgl32.Vec3, worldSpawn protocol.BlockPos, rot world.Rotation, err error) {
 	spawn, worldSpawn = p.worldSpawn()
 	p.dim = p.s.overworld
-	if pos, r, ok := p.load(); ok {
+	pos, r, ok, err := p.load()
+	if err != nil {
+		return spawn, worldSpawn, rot, err
+	}
+	if ok {
 		spawn, rot = pos, r
 	}
 	// As BDS, a player gets a new unique ID only after its saved data, which keeps its own.
@@ -49,7 +60,7 @@ func (p *Player) spawnPoint() (spawn mgl32.Vec3, worldSpawn protocol.BlockPos, r
 	}
 	p.joinPermission()
 	p.abilities.SetGameMode(p.gameMode, p.s.level.GameMode)
-	return spawn, worldSpawn, rot
+	return spawn, worldSpawn, rot, nil
 }
 
 // worldSpawn is the world's spawn: the eye position there and its block.

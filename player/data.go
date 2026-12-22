@@ -11,14 +11,10 @@ import (
 
 // load reads the player's saved data: where they were, and the unique ID
 // BDS gave them.
-func (p *Player) load() (pos mgl32.Vec3, rot world.Rotation, ok bool) {
+func (p *Player) load() (pos mgl32.Vec3, rot world.Rotation, ok bool, err error) {
 	data, found, err := p.s.playerStore.LoadPlayer(p.ids)
-	if err != nil {
-		p.s.log.Error("load player", "name", p.name, "err", err)
-		return pos, rot, false
-	}
-	if !found {
-		return pos, rot, false
+	if !found || err != nil {
+		return pos, rot, false, err
 	}
 	p.saved = data
 	if id, isInt := data["DimensionId"].(int32); isInt {
@@ -60,12 +56,12 @@ func (p *Player) load() (pos mgl32.Vec3, rot world.Rotation, ok bool) {
 		rot = world.Rotation{Yaw: r[0], Pitch: r[1], HeadYaw: r[0]}
 	}
 	if savedDead {
-		return p.reviveOnJoin(), rot, true
+		return p.reviveOnJoin(), rot, true, nil
 	}
 	if v, isList := floats(data[nbtkey.Pos]); isList && len(v) == 3 {
-		return mgl32.Vec3{v[0], v[1], v[2]}, rot, true
+		return mgl32.Vec3{v[0], v[1], v[2]}, rot, true, nil
 	}
-	return pos, rot, false
+	return pos, rot, false, nil
 }
 
 // floats reads an NBT list of floats.
