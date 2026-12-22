@@ -64,3 +64,22 @@ func tally(src command.Source, out *command.Output, targets []command.Target, ve
 		}
 	}
 }
+
+// tellLater gives a player who ran a command the lines it answered on another region: those of
+// a success only with the game rule for them on.
+func tellLater(src command.Source, out *command.Output) {
+	runner, ok := player.SourcePlayer(src)
+	if !ok || out.Successes() > 0 && !runner.Host().GameRules().SendCommandFeedback {
+		return
+	}
+	lines := out.Messages()
+	runner.Run(func(p *player.Player) {
+		for _, m := range lines {
+			if m.Translate {
+				p.MessageTranslated(m.Text, m.Params...)
+			} else {
+				p.Message(m.Text)
+			}
+		}
+	})
+}

@@ -34,6 +34,7 @@ const (
 	keyLootSuccess    = "commands.loot.success"
 	keyLootOutOfWorld = "commands.generic.outOfWorld"
 	keyLootNoTarget   = "commands.generic.noTargetMatch"
+	keyLootNoTable    = "commands.loot.failure.entityNoLootTable"
 )
 
 // lootCommand is one form of /loot: a target and a source.
@@ -68,6 +69,8 @@ type lootRun struct {
 	// s is the blocks the command may touch; reach is false when there are none.
 	s     blockSpace
 	reach bool
+	// late is set for one that waited for another region: its targets may have moved on since.
+	late bool
 }
 
 // loaded reports whether the block at pos can be read and changed. Its height does not matter.
@@ -88,6 +91,10 @@ func (c lootCommand[T, S]) Run(src command.Source, out *command.Output) {
 	}
 	run := &lootRun{src: src, out: out, h: h}
 	run.s, run.reach = spaceOf(src)
+	if kill, ok := any(c.Source).(lootKill); ok && kill.elsewhere(src) {
+		kill.rollThere(run, c.Target.put)
+		return
+	}
 	if items, ok := c.Source.roll(run); ok {
 		c.Target.put(run, items)
 	}
@@ -167,6 +174,34 @@ type lootKill struct {
 // place is none: the entity is on the region the command runs on.
 func (lootKill) place(command.Source) (cube.Pos, bool) { return cube.Pos{}, false }
 
+// elsewhere reports whether the one entity is on another region, or in a released chunk.
+func (c lootKill) elsewhere(src command.Source) bool {
+	return len(c.Entity.List) == 1 && !player.OnSource(src, c.Entity.List[0])
+}
+
+// rollThere rolls what the entity would drop on its own region and hands it over back on the
+// command's. It counts as a success at once; a player who ran it is told the lines then.
+func (c lootKill) rollThere(run *lootRun, put func(run *lootRun, items []player.ItemStack)) {
+	tool, ok := c.Tool.Value.item(run)
+	if !ok {
+		return
+	}
+	killer, _ := player.SourcePlayer(run.src)
+	runLater(run.out, c.Entity.List[0], func(t command.Target) {
+		items, ok := run.h.KillLoot(t, tool, killer)
+		player.RunAtSource(run.src, func(src command.Source) {
+			back := &lootRun{src: src, out: &command.Output{}, h: run.h, late: true}
+			back.s, back.reach = spaceOf(src)
+			if ok {
+				put(back, items)
+			} else {
+				back.out.Fail(keyLootNoTable, "item")
+			}
+			tellLater(src, back.out)
+		})
+	})
+}
+
 // roll rolls what the one entity would drop.
 func (c lootKill) roll(run *lootRun) ([]player.ItemStack, bool) {
 	tool, ok := c.Tool.Value.item(run)
@@ -185,7 +220,7 @@ func (c lootKill) roll(run *lootRun) ([]player.ItemStack, bool) {
 	killer, _ := player.SourcePlayer(run.src)
 	items, ok := run.h.KillLoot(c.Entity.List[0], tool, killer)
 	if !ok {
-		run.out.Fail("commands.loot.failure.entityNoLootTable", "item")
+		run.out.Fail(keyLootNoTable, "item")
 	}
 	return items, ok
 }
@@ -443,7 +478,7 @@ func (c lootEntity) replace(run *lootRun, items []player.ItemStack, count int) {
 	}
 	runner, isPlayer := player.SourcePlayer(run.src)
 	for _, t := range c.Entity.List {
-		if player.OnSource(run.src, t) {
+		if !run.late && player.OnSource(run.src, t) {
 			key, params, ok := c.fill(run.h, t, items, count)
 			if !ok {
 				run.out.Fail(key, params...)

@@ -419,14 +419,19 @@ func (h *Host) setUpCommands() {
 	}
 	m.SetEnumOptions(command.EnumBlock, blocks)
 	// BDS's EntityType list has the short name first, its Biome list only full names.
-	var entities []string
+	var summonable, entities []string
 	for _, e := range h.reg.EntityTypes.All() {
+		names := []string{e.Name}
 		if short, ok := strings.CutPrefix(e.Name, "minecraft:"); ok {
-			entities = append(entities, short)
+			names = []string{short, e.Name}
 		}
-		entities = append(entities, e.Name)
+		entities = append(entities, names...)
+		if !unsummonable[e.Name] {
+			summonable = append(summonable, names...)
+		}
 	}
-	m.SetEnumOptions(command.EnumEntityType, entities)
+	m.SetEnumOptions(command.EnumEntityType, summonable)
+	m.SetEnumOptions(command.EnumSelectorType, entities)
 	allBiomes := h.reg.Biomes.All()
 	biomes := make([]string, 0, len(allBiomes))
 	for _, b := range allBiomes {
@@ -444,6 +449,18 @@ func (h *Host) setUpCommands() {
 			p.sendNow(m.SoftEnumUpdate(enumType, &CommandSource{p: p}))
 		}
 	})
+}
+
+// unsummonable are the entity types BDS 1.26.70 leaves out of the list /summon and /ride take.
+var unsummonable = map[string]bool{
+	"minecraft:area_effect_cloud": true, "minecraft:breeze_wind_charge_projectile": true,
+	"minecraft:dragon_fireball": true, "minecraft:ender_pearl": true, "minecraft:eye_of_ender_signal": true,
+	"minecraft:falling_block": true, "minecraft:fireball": true, "minecraft:fishing_hook": true,
+	"minecraft:item": true, "minecraft:lingering_potion": true, "minecraft:llama_spit": true,
+	"minecraft:ominous_item_spawner": true, "minecraft:painting": true, "minecraft:player": true,
+	"minecraft:shulker_bullet": true, "minecraft:small_fireball": true, "minecraft:thrown_trident": true,
+	"minecraft:villager_v2": true, "minecraft:wither_skull": true, "minecraft:wither_skull_dangerous": true,
+	"minecraft:zombie_villager_v2": true,
 }
 
 // appendCommandNames adds a name as BDS's Item and Block lists have it: the

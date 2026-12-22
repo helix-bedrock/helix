@@ -135,7 +135,7 @@ func TestHideEntity(t *testing.T) {
 	// A pig between them, which both see.
 	at := alpha.Feet().Add(mgl32.Vec3{2, 0, 2})
 	onPlayer(ctx, t, w, alpha, func(p *player.Player) {
-		if !p.Host().Summon(p.Dimension(), entityname.Pig, at, 0, "") {
+		if !p.Host().Summon(p.Dimension(), entityname.Pig, at, 0, "", "") {
 			t.Error("no pig summoned")
 		}
 	})

@@ -730,11 +730,11 @@ type executeRun struct {
 func (e executeRun) Run(src command.Source, out *command.Output) { startExecute(e, src, out) }
 
 // step runs the command as the context's executor. Its lines are /execute's; one whose
-// executor is a player on another region runs there at its next tick, and the player who
-// typed /execute is told its lines then.
+// executor is on another region runs there at its next tick, and the player who typed /execute
+// is told its lines then. It counts as a success at once, as in runLater.
 func (e executeRun) step(x *execRun, c *player.ContextSource) {
 	here := player.SourceRegion(c)
-	c.RunOnExecutor(func(c *player.ContextSource) {
+	now := c.RunOnExecutor(func(c *player.ContextSource) {
 		out := e.Command.Run(c)
 		if player.SourceRegion(c) == here {
 			x.out.Append(out)
@@ -753,4 +753,7 @@ func (e executeRun) step(x *execRun, c *player.ContextSource) {
 			})
 		}
 	})
+	if !now {
+		x.out.Succeed()
+	}
 }

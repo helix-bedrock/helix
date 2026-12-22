@@ -1,6 +1,10 @@
 package sim
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/helix-bedrock/helix/world"
+)
 
 // TestRideCommand runs /ride and the vehicles of /summon against the answers a running BDS
 // gave.
@@ -54,5 +58,31 @@ func TestRideCommand(t *testing.T) {
 		{"summon cow", ""},
 		{"summon chest_boat ~20 ~ ~", ""},
 		{"ride @e[type=cow] start_riding @e[type=chest_boat]", `+ride.startRiding.success ["Cow"] | -ride.startRiding.rideFullRidersLeft`},
+	})
+}
+
+// TestRideOtherRegion seats riders on rides of another region: the rider goes to the ride, or
+// with teleport_ride the ride comes, and they sit together a little later.
+func TestRideOtherRegion(t *testing.T) {
+	t.Parallel()
+	runCommandCasesOn(t, []commandCase{
+		{"gamerule domobspawning false", ""},
+		{"tp @s 0 -60 0", ""},
+		{"testfor @e[type=boat]", until + `+testfor.success ["Boat"]`},
+		{"kill @e[type=cow]", ""},
+		{"summon cow 3 -60 3", `+summon.success`},
+		{"ride @e[type=cow] start_riding @e[type=boat]", silent},
+		{"testfor @e[type=cow,x=4000,y=-60,z=4000,r=5]", until + `+testfor.success ["Cow"]`},
+		{"ride @s start_riding @e[type=minecart] teleport_ride", silent},
+		{"testfor @e[type=minecart,x=0,y=-60,z=0,r=5]", until + `+testfor.success ["Minecart"]`},
+		{"ride @s stop_riding", until + `+ride.stopRiding.success ["Probe"]`},
+		{"ride @s start_riding @e[type=boat]", silent},
+		{"testfor @a[x=4000,y=-60,z=4000,r=5]", until + `+testfor.success ["Probe"]`},
+		{"ride @s stop_riding", until + `+ride.stopRiding.success ["Probe"]`},
+	}, func(w *World) {
+		far := w.Host.Overworld().KeepLoaded(world.Radius(4000, 4000, 40), true)
+		t.Cleanup(far.Release)
+		eventually(t, "the far boat", func() bool { return console(w, "summon boat 4000 -60 4000") == `+summon.success` })
+		console(w, "summon minecart 4010 -60 4000")
 	})
 }

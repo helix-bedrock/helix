@@ -365,8 +365,12 @@ func (m *matcher) isItemName(name string) bool {
 }
 
 // isEntityType reports whether a word is one of the entity types the server registered,
-// with or without its namespace. Every word is one when it registered none.
+// with or without its namespace. Every word is one when it registered none. Types no
+// command can summon count too, when the server set them (EnumSelectorType).
 func (m *matcher) isEntityType(name string) bool {
-	types := m.m.optionsOf(m.t, EntityType(""), m.src)
+	types := m.t.options[EnumSelectorType]
+	if types == nil {
+		types = m.m.optionsOf(m.t, EntityType(""), m.src)
+	}
 	return len(types) == 0 || slices.Contains(types, name)
 }

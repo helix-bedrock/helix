@@ -112,22 +112,55 @@ func (n rideNames) tell(out *command.Output, key string, ok bool) {
 }
 
 // Run seats the riders on the ride in turn until it is full.
-func (c rideStart) Run(_ command.Source, out *command.Output) {
-	riders := c.Riders.List
+func (c rideStart) Run(src command.Source, out *command.Output) {
 	switch {
-	case len(riders) == 0 || len(c.Ride.List) == 0:
+	case len(c.Riders.List) == 0 || len(c.Ride.List) == 0:
 		out.Fail(keyNoTarget)
 		return
 	case len(c.Ride.List) > 1:
 		out.Fail("commands.ride.startRiding.tooManyRides")
 		return
 	}
-	move := c.TeleportRules.Value == teleportRide
-	if move && len(riders) > 1 {
+	if c.TeleportRules.Value == teleportRide && len(c.Riders.List) > 1 {
 		out.Fail("commands.ride.startRiding.tooManyRiders")
 		return
 	}
+	h, ok := hostOf(src, out)
+	if !ok {
+		return
+	}
 	on := c.Ride.List[0]
+	riders := make([]rideRider, len(c.Riders.List))
+	for i, r := range c.Riders.List {
+		riders[i] = rideRider{t: r, name: r.Name(), here: player.OnSource(src, r)}
+		riders[i].rides = r == on || riders[i].here && rides(r, on)
+	}
+	if player.OnSource(src, on) {
+		c.seat(h, out, on, riders)
+		return
+	}
+	for i := range riders {
+		riders[i].here = false
+	}
+	runLater(out, on, func(on command.Target) {
+		out := &command.Output{}
+		c.seat(h, out, on, riders)
+		tellLater(src, out)
+	})
+}
+
+// rideRider is a rider of /ride as the region the command runs on knows it.
+type rideRider struct {
+	t    command.Target
+	name string
+	// here is whether it is on the ride's region, rides whether it sits on the ride already.
+	here, rides bool
+}
+
+// seat puts the riders on the ride. One on another region is brought to the ride first, or the
+// ride to it, and counts as seated. Runs: the ride's region.
+func (c rideStart) seat(h *player.Host, out *command.Output, on command.Target, riders []rideRider) {
+	move := c.TeleportRules.Value == teleportRide
 	seats, taken, ok := player.TargetSeats(on)
 	switch {
 	case !ok:
@@ -142,18 +175,23 @@ func (c rideStart) Run(_ command.Source, out *command.Output) {
 	}
 	var seated, failed rideNames
 	full := false
+	coming := 0
 	for _, r := range riders {
-		if r == on || rides(r, on) {
+		if r.rides {
 			continue
 		}
-		if _, taken, _ = player.TargetSeats(on); taken >= seats {
+		if _, taken, _ = player.TargetSeats(on); taken+coming >= seats {
 			full = true
 			break
 		}
-		if player.StartRiding(r, on, move) {
-			seated = append(seated, r.Name())
-		} else {
-			failed = append(failed, r.Name())
+		switch {
+		case !r.here && player.CanRide(r.t) && h.RideFromAfar(r.t, on, move):
+			coming++
+			seated = append(seated, r.name)
+		case r.here && player.StartRiding(r.t, on, move):
+			seated = append(seated, r.name)
+		default:
+			failed = append(failed, r.name)
 		}
 	}
 	seated.tell(out, "commands.ride.startRiding.success", true)

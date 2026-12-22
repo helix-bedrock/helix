@@ -189,7 +189,7 @@ func TestMobSpawnEvents(t *testing.T) {
 	// /summon's pig, struck by lightning: refused, it stays a pig; then a zombified piglin.
 	pigAt := stood.Add(mgl32.Vec3{0, 0, 8})
 	on(func(p *player.Player) {
-		if !p.Host().Summon(p.Dimension(), entityname.Pig, pigAt, 0, "") {
+		if !p.Host().Summon(p.Dimension(), entityname.Pig, pigAt, 0, "", "") {
 			t.Error("no pig summoned")
 		}
 	})

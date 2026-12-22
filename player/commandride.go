@@ -126,6 +126,92 @@ func StartRiding(rider, on command.Target, moveRide bool) bool {
 	return false
 }
 
+// rideTries is how many ticks a rider and its ride have to come onto one region.
+const rideTries = 100
+
+// CanRide reports whether a command's target is of a kind that can ride. Runs: anywhere.
+func CanRide(t command.Target) bool {
+	switch t := t.(type) {
+	case *Player:
+		return true
+	case EntityTarget:
+		if t.seen != nil {
+			d := t.detail()
+			return d != nil && d.def != nil
+		}
+		_, isMob := ownerOf(t).(*Mob)
+		return isMob
+	}
+	return false
+}
+
+// RideFromAfar is StartRiding for a rider on another region: the rider is moved to the ride, or
+// with moveRide the ride to it, and seated at the first tick that has both on one region. False
+// for a ride that takes nobody from afar: a player. Runs: the ride's region.
+func (s *Host) RideFromAfar(rider, on command.Target, moveRide bool) bool {
+	v, ok := rideOf(on)
+	if !ok {
+		return false
+	}
+	e := v.rideEntity()
+	id, to := behavior.ID(e.UniqueID()), EntityTarget{e: e}
+	if !moveRide {
+		d, at := e.Dimension(), to.feet()
+		RunOnTarget(rider, func(t command.Target) {
+			switch t := t.(type) {
+			case *Player:
+				if t.dead() || !t.Teleport(d, at, t.entity.Rotation()) {
+					return
+				}
+				d.CheckEntityChunks()
+			case EntityTarget:
+				if !t.Teleport(s, d, at, t.Rotation()) {
+					return
+				}
+				d.CheckEntityChunks()
+			}
+			s.seatWhenNear(t, id, rideTries)
+		})
+		return true
+	}
+	RunOnTarget(rider, func(t command.Target) {
+		feet, _, d, ok := TargetPosition(t)
+		if !ok {
+			return
+		}
+		RunOnTarget(to, func(on command.Target) {
+			if on, ok := on.(EntityTarget); ok && on.Teleport(s, d, feet, on.Rotation()) {
+				d.CheckEntityChunks()
+			}
+		})
+		s.seatWhenNear(t, id, rideTries)
+	})
+	return true
+}
+
+// seatWhenNear seats a command's target on the entity with the given ID once both are on one
+// region, asked anew each tick for at most tries ticks.
+func (s *Host) seatWhenNear(rider command.Target, on behavior.ID, tries int) {
+	RunOnTarget(rider, func(t command.Target) {
+		var r *world.Region
+		switch t := t.(type) {
+		case *Player:
+			r = t.State().Region
+		case EntityTarget:
+			r = t.e.Region()
+		}
+		if r != nil {
+			if v, ok := s.entityByID(r, on).(vehicle); ok && v.rideEntity() != nil {
+				StartRiding(t, EntityTarget{e: v.rideEntity()}, false)
+				return
+			}
+		}
+		if tries > 0 {
+			s.seatWhenNear(t, on, tries-1)
+		}
+	})
+}
+
 // mountMobOn seats the mob on v, off what it rode before; false, and nothing changed, when v
 // does not take it. Runs: the region of both.
 func (s *Host) mountMobOn(rm *mob.Mob, v vehicle) bool {
@@ -256,7 +342,7 @@ func (s *Host) SummonAt(t command.Target, typ, event, name string) (command.Targ
 		return EntityTarget{e: e}, true
 	}
 	if !s.CanSpawnMob(typ) {
-		return EntityTarget{}, s.Summon(r.Dimension(), typ, pos, yaw, event)
+		return EntityTarget{}, s.Summon(r.Dimension(), typ, pos, yaw, event, name)
 	}
 	o, ok := s.newMob(typ, pos, yaw, summonMethod(event), event)
 	if !ok {

@@ -181,6 +181,13 @@ func (c *ContextSource) RunOnExecutor(fn func(c *ContextSource)) (now bool) {
 		fn(c)
 		return true
 	}
+	c.runLater(fn)
+	return false
+}
+
+// runLater runs fn on the region the executor is on at its next tick, with the context running
+// there.
+func (c *ContextSource) runLater(fn func(c *ContextSource)) {
 	cp := *c
 	RunOnTarget(c.executor, func(t command.Target) {
 		switch t := t.(type) {
@@ -199,7 +206,30 @@ func (c *ContextSource) RunOnExecutor(fn func(c *ContextSource)) (now bool) {
 		}
 		fn(&cp)
 	})
-	return false
+}
+
+// RunAtSource runs fn with the source where its command may run, at the next tick there: for a
+// command that had to ask something of another region first. Runs: anywhere.
+func RunAtSource(src command.Source, fn func(src command.Source)) {
+	if p, ok := src.(*CommandSource); ok && p.p != nil {
+		p.p.Run(func(*Player) { fn(src) })
+		return
+	}
+	c := NewContextSource(src)
+	if p, ok := c.executor.(*Player); c.executor != nil && (!ok || p != nil) {
+		c.runLater(func(c *ContextSource) { fn(c) })
+		return
+	}
+	d := SourceDimension(src)
+	if d == nil {
+		return
+	}
+	at := world.BlockAt(src.Position())
+	d.RunAt(chunkPosOf(at[0], at[2]), func(r *world.Region) {
+		cp := *c
+		cp.runOn, cp.posEntity = r, nil
+		fn(&cp)
+	})
 }
 
 // BlockAt is the block at pos in dimension d as a command running for src sees it: its

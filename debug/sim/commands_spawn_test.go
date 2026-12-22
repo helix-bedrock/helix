@@ -133,3 +133,34 @@ func TestForcedSpawnPoint(t *testing.T) {
 	dieAndRespawn(ctx, t, w, again)
 	back(again, over, air.Add(cube.Pos{3, 0, 0}))
 }
+
+// TestSummonCommand runs the forms of /summon against the answers a running BDS gave.
+func TestSummonCommand(t *testing.T) {
+	t.Parallel()
+	const stand = `+testfor.success ["Armor Stand"]`
+	runCommandCases(t, []commandCase{
+		{"gamerule domobspawning false", ""}, {"tp @s 0 -60 0", ""}, {"kill @e[type=!player]", ""},
+		{"summon cow Bess 5 -60 5", `+summon.success`},
+		{"testfor @e[type=cow,x=5,y=-60,z=5,r=2]", until + `+testfor.success ["Bess"]`},
+		{"kill @e[type=cow]", ""},
+		{`summon cow "Big Bess"`, `+summon.success`},
+		{"testfor @e[type=cow,x=0,y=-60,z=0,r=2]", until + `+testfor.success ["Big Bess"]`},
+		{"summon cow Bess 5 -60", `-generic.syntax ["Bess 5 -60" "" ""]`},
+		{"summon cow @s 5 -60 0", `-generic.syntax ["ummon cow " "@s" " 5 -60 0"]`},
+		{"summon player Bess 5 -60 0", `-generic.syntax ["summon " "player" " Bess 5 -6"]`},
+		{"summon armor_stand 5 -60 5 90", `+summon.success`},
+		{"testfor @e[type=armor_stand,ry=95,rym=85]", until + stand},
+		{"kill @e[type=armor_stand]", ""},
+		{"summon armor_stand 5 -60 5 facing 5 -60 10", `+summon.success`},
+		{"testfor @e[type=armor_stand,ry=5,rym=-5]", until + stand},
+		{"kill @e[type=armor_stand]", ""},
+		{"summon armor_stand 5 -60 0 facing @s minecraft:entity_spawned Bob", `+summon.success`},
+		{"testfor @e[type=armor_stand,ry=95,rym=85]", until + `+testfor.success ["Bob"]`},
+		{"kill @e[type=armor_stand]", ""},
+		{"summon armor_stand 5 -60 0 90 0 minecraft:entity_spawned Bob", `+summon.success`},
+		{"testfor @e[type=armor_stand,ry=95,rym=85]", until + `+testfor.success ["Bob"]`},
+		{"summon armor_stand 5 -60 0 facing @e[tag=no]", `-generic.noTargetMatch | +summon.success`},
+		{"summon armor_stand 5 -60 0 facing @e", `-generic.tooManyTargets | +summon.success`},
+		{"summon cow Bess 5000 -60 0", `-summon.failed`},
+	})
+}

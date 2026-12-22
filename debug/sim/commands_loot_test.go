@@ -1,6 +1,10 @@
 package sim
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/helix-bedrock/helix/world"
+)
 
 // TestLootCommand checks /loot's targets, sources, tools and refusals against the answers of a
 // running BDS (item and entity names as Helix writes them).
@@ -65,5 +69,20 @@ func TestLootCommand(t *testing.T) {
 		{"loot replace entity @s slot.hotbar 0 mine 0 -50 0", none},
 		{"loot replace entity @e[type=armor_stand] slot.hotbar 0 mine 0 -61 0", `-loot.failure.invalidSlotTypeForEntity ["Armor Stand" "slot.hotbar"]`},
 		{"loot replace entity @e[type=armor_stand] slot.weapon.mainhand 3 mine 0 -61 0", `+loot.replaceSuccess ["slot.weapon.mainhand" "3" "Armor Stand" "1" "1"]`},
+	})
+}
+
+// TestLootKillOtherRegion rolls the loot of a mob on another region and hands it over here.
+func TestLootKillOtherRegion(t *testing.T) {
+	t.Parallel()
+	runCommandCasesOn(t, []commandCase{
+		{"gamerule domobspawning false", ""}, {"tp @s 0 -60 0", ""}, {"clear @s", ""},
+		{"testfor @e[type=iron_golem]", until + `+testfor.success ["Iron Golem"]`},
+		{"loot give @s kill @e[type=iron_golem]", silent},
+		{"testfor @s[hasitem={item=iron_ingot}]", until + `+testfor.success ["Probe"]`},
+	}, func(w *World) {
+		far := w.Host.Overworld().KeepLoaded(world.Radius(4000, 4000, 40), true)
+		t.Cleanup(far.Release)
+		eventually(t, "the far golem", func() bool { return console(w, "summon iron_golem 4000 -60 4000") == `+summon.success` })
 	})
 }

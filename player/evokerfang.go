@@ -121,7 +121,7 @@ func (s *Host) CanSummon(typ string) bool {
 // it is not empty (a fang and a projectile have no events). A projectile starts at rest. A mob is /summon's: its MobSpawnEvent (SpawnCommand)
 // fires on the region of its chunk once Summon has returned. False for a type it cannot make.
 // Runs: anywhere.
-func (s *Host) Summon(d *world.Dimension, typ string, pos mgl32.Vec3, yaw float32, event string) bool {
+func (s *Host) Summon(d *world.Dimension, typ string, pos mgl32.Vec3, yaw float32, event, name string) bool {
 	if typ == nameEvokerFang {
 		s.SpawnEvokerFang(d, pos, behavior.NoID, 0)
 		return true
@@ -133,7 +133,7 @@ func (s *Host) Summon(d *world.Dimension, typ string, pos mgl32.Vec3, yaw float3
 		s.SpawnProjectile(d, spec, pos, mgl32.Vec3{}, 0, nil)
 		return true
 	}
-	if conf, placed, ok := s.summonedVehicle(typ, pos, yaw, event, ""); ok {
+	if conf, placed, ok := s.summonedVehicle(typ, pos, yaw, event, name); ok {
 		e := d.NewEntity(conf)
 		placed(e)
 		d.Add(e)
@@ -142,6 +142,9 @@ func (s *Host) Summon(d *world.Dimension, typ string, pos mgl32.Vec3, yaw float3
 	o, ok := s.newMob(typ, pos, yaw, summonMethod(event), event)
 	if !ok {
 		return false
+	}
+	if name != "" {
+		o.m.SetNameTag(name)
 	}
 	at := world.BlockAt(pos)
 	d.RunAt(chunkPosOf(at[0], at[2]), func(r *world.Region) { o.spawn(r, SpawnCommand) })

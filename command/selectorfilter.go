@@ -7,6 +7,10 @@ import (
 	"strings"
 )
 
+// EnumSelectorType is the list of the entity types a selector's type may name, set with
+// Manager.SetEnumOptions. Clients are not sent it. Without it, EnumEntityType's list counts.
+const EnumSelectorType = "SelectorType"
+
 // EnumEntityProperty is the list of the entity properties a selector's has_property may
 // name. No command takes it as an argument.
 const EnumEntityProperty = "EntityProperty"
