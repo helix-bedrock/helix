@@ -267,10 +267,14 @@ func (b breather) HasEffect(id int) bool {
 // UnderWater matches BDS with water: water at the breathing point
 // whose surface is above it.
 func (b breather) UnderWater() bool {
-	s := b.p.s
-	at := b.p.AttachPos(AttachBreathing)
+	return b.p.s.underSurface(b.r, b.p.AttachPos(AttachBreathing))
+}
+
+// underSurface reports whether at is in water and below its surface: flowing water is
+// lower than its block.
+func (s *Host) underSurface(r *world.Region, at mgl32.Vec3) bool {
 	pos := world.BlockAt(at)
-	liq, ok := s.liquidIn(b.r, pos)
+	liq, ok := s.liquidIn(r, pos)
 	if !ok || s.reg.Blocks.Properties(liq).Material != registry.MaterialWater {
 		return false
 	}

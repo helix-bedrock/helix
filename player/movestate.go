@@ -45,8 +45,9 @@ type MoveInfo struct {
 	// OnGround is set when the player collided vertically while not
 	// moving up.
 	OnGround bool
-	// InWater is set when water fills the block at the player's feet or
-	// eyes; HeadInWater when it fills the block at its eyes.
+	// InWater is set when water fills the block at the player's feet or its
+	// head is in water; HeadInWater when its eyes are in water, below the
+	// surface.
 	InWater, HeadInWater bool
 	// Climbing is set when the block at the player's feet is climbable.
 	Climbing bool
@@ -240,8 +241,7 @@ func (p *Player) afterMove(from mgl32.Vec3, collided bool) {
 	to := p.entity.Position()
 	m := MoveInfo{From: from, To: to, OnGround: collided && to[1] <= from[1] && p.groundUnder(r, to)}
 	feet := world.BlockAt(to.Sub(mgl32.Vec3{0, eyeHeight, 0}))
-	eyes := world.BlockAt(to)
-	m.HeadInWater = p.water(r, eyes)
+	m.HeadInWater = p.s.underSurface(r, to)
 	m.InWater = m.HeadInWater || p.water(r, feet)
 	if b, ok := r.Block(feet, 0); ok {
 		m.Climbing = p.s.climbableBlock(b)
