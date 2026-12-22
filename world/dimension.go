@@ -432,6 +432,8 @@ func (d *Dimension) RunAt(pos mcdb.ChunkPos, fn func(*Region)) {
 	o, ok := d.sections[d.sectionOf(pos)]
 	if !ok {
 		o = d.newRegion(time.Now())
+		// Its own at once, so work asked for next at the same place comes after this.
+		d.claim(o, d.sectionOf(pos))
 		d.schedule(o)
 	}
 	o.post(entry{fn: fn, pos: pos, at: true, load: true})

@@ -93,8 +93,10 @@ func (d *Dimension) KeepLoaded(area Area, ticking bool) *Ticket {
 		return t
 	}
 	// One entry per owned section, so it follows the section if its region
-	// splits; the chunks of unowned sections go to one new region, which
-	// claims them.
+	// splits; the chunks of unowned sections go to one new region. It owns
+	// them from here on, so work asked for next at the same place goes to it too and comes
+	// after the hold: in a region of its own, an entity added there could come and leave with
+	// its chunk first.
 	bySection := map[sectionPos][]mcdb.ChunkPos{}
 	var order []sectionPos
 	var free []mcdb.ChunkPos
@@ -115,6 +117,9 @@ func (d *Dimension) KeepLoaded(area Area, ticking bool) *Ticket {
 	}
 	if len(free) > 0 {
 		n := d.newRegion(time.Now())
+		for _, pos := range free {
+			d.claim(n, d.sectionOf(pos))
+		}
 		n.post(entry{fn: func(r *Region) { r.holdTicket(t, free) }})
 		d.schedule(n)
 	}
@@ -141,6 +146,7 @@ func (t *Ticket) Release() {
 // the saved entities waiting in its chunks.
 func (r *Region) holdTicket(t *Ticket, chunks []mcdb.ChunkPos) {
 	if t.released.Load() {
+		r.disownUnheld(chunks)
 		return
 	}
 	for _, pos := range chunks {
@@ -150,6 +156,21 @@ func (r *Region) holdTicket(t *Ticket, chunks []mcdb.ChunkPos) {
 		}
 	}
 	r.addTicketHold(ticketHold{t: t, chunks: chunks})
+}
+
+// disownUnheld gives up the sections of chunks the region owns but holds nothing in: KeepLoaded
+// claimed them for a ticket released before its hold was taken.
+func (r *Region) disownUnheld(chunks []mcdb.ChunkPos) {
+	r.d.mu.Lock()
+	defer r.d.mu.Unlock()
+	for _, pos := range chunks {
+		s := r.d.sectionOf(pos)
+		if _, own := r.sections[s]; own && r.sectionHolds[s] == 0 {
+			delete(r.d.sections, s)
+			delete(r.sections, s)
+			r.reshaped = true
+		}
+	}
 }
 
 // addTicketHold adds h to the region's ticket holds, kept in ticket order
