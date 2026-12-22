@@ -213,6 +213,11 @@ commits.
   with units, not in game). An entity a piston pulls out of such a chunk stays in it, not ticking,
   wherever it now stands, until the chunk ticks or any entity is created in the world (every
   dimension counts), as measured on BDS 1.26.70; /tp moves it for good at once. Queued block ticks in the zone's outer 8 blocks now run, as on BDS.
+  A clock or counter of repeaters, comparators and torches further out in the view runs on too, in
+  step with one that ticks, while its blocks keep their look until their chunk ticks: Helix holds
+  just the chunks with such parts. Out of every view it stands still and later goes on where it
+  stopped (measured on BDS 1.26.70; tested with units, not in game). Helix remembers at most
+  262144 circuit parts of unloaded chunks; past that the oldest start from what their blocks show.
 - **Regions:** loaded chunks belong to regions that tick in parallel at 20 TPS each and merge and
   split as players move (`TickCores` sets how many cores tick). A player who moves far away, such
   as by a teleport, goes straight to the region there instead of merging the two.

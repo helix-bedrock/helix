@@ -66,6 +66,7 @@ func (d *Dimension) loadView(pos mcdb.ChunkPos) {
 	} else {
 		col.Chunk.ReplaceBiomes(d.resolveBiome)
 	}
+	d.chunkSeen(pos, col.Chunk)
 	entities := make([]chunk.BlockEntity, 0, len(col.BlockEntities))
 	for _, be := range col.BlockEntities {
 		entities = append(entities, chunk.BlockEntity{Pos: be.Pos, Data: SavedNetworkData(be.Data)})

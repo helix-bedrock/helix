@@ -31,6 +31,9 @@ type testWorld struct {
 	fell chan cube.Pos
 	// leave is the viewer holding the zone, for tests that make it go.
 	leave *world.Viewer
+	// open makes the circuits and the dimension over the world's store, also once more after d
+	// was closed, as a server that starts again.
+	open func(t *testing.T)
 }
 
 func openWorld(t *testing.T) *testWorld {
@@ -55,19 +58,25 @@ func openWorld(t *testing.T) *testWorld {
 		r.SetBlock(pos, 0, reg.Blocks.Air())
 		w.fell <- pos
 	}
-	circuits, err := circuit.NewTicker(reg, attached, fall, liquid.New(reg.Blocks))
-	if err != nil {
-		t.Fatal(err)
+	w.open = func(t *testing.T) {
+		t.Helper()
+		circuits, err := circuit.NewTicker(reg, attached, fall, liquid.New(reg.Blocks))
+		if err != nil {
+			t.Fatal(err)
+		}
+		conf := world.DefaultConfig()
+		conf.Store, conf.Blocks, conf.Biomes, conf.Generator = db, reg.Blocks, reg.Biomes, flat
+		conf.Ticker = circuits
+		d, err := world.New(conf)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = d.Close() })
+		d.SetBlockEntities(circuits.Entities(nil))
+		w.d, w.circuits = d, circuits
 	}
-	conf := world.DefaultConfig()
-	conf.Store, conf.Blocks, conf.Biomes, conf.Generator = db, reg.Blocks, reg.Biomes, flat
-	conf.Ticker = circuits
-	d, err := world.New(conf)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = d.Close() })
-	d.SetBlockEntities(circuits.Entities(nil))
+	w.open(t)
+	d := w.d
 	v := d.AddViewer(func(packet.Packet) {}, func() {})
 	t.Cleanup(v.Close)
 	v.Move(mcdb.ChunkPos{}, 4)
@@ -77,7 +86,6 @@ func openWorld(t *testing.T) *testWorld {
 		t.Fatal("zone never loaded")
 	}
 	w.leave = v
-	w.d, w.circuits = d, circuits
 	return w
 }
 

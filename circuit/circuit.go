@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"maps"
 	"strings"
+	"sync"
 	"sync/atomic"
 
 	"github.com/helix-bedrock/helix-data/data"
@@ -277,6 +278,10 @@ type Ticker struct {
 	achieve AchievementHooks
 	// guard allows or refuses the changes the circuits make on their own; none allows all.
 	guard hook[GuardFunc]
+	// far are the farDims by dimension, parked what the circuits of unloaded chunks remember
+	// (far.go).
+	far    sync.Map
+	parked parking
 }
 
 // localKey finds a region's circuit state on it.
@@ -302,6 +307,11 @@ type regionCircuit struct {
 	// recordUntil is the region tick up to which the change record stays on (record.go);
 	// recordTick the region tick of the last recorded evaluation.
 	recordUntil, recordTick int64
+	// far is the dimension's farDim; unloads is Region.Unloads as parkUnloaded last ran.
+	far     *farDim
+	unloads uint64
+	// restoring are the states the chunk being seeded gets back, by position.
+	restoring map[redstone.Pos]redstone.State
 }
 
 // NewTicker returns a Ticker with BDS's conductivity.
@@ -371,7 +381,7 @@ func (t *Ticker) kind(block uint32) kind {
 // circuitOf returns r's circuit state. Runs: owner of the region.
 func (t *Ticker) circuitOf(r *world.Region) *regionCircuit {
 	v := r.Local(localKey{}, func() any {
-		return &regionCircuit{t: t, r: r, sys: redstone.New(), run: r.Parallel}
+		return &regionCircuit{t: t, r: r, sys: redstone.New(), run: r.Parallel, far: t.farOf(r.Dimension())}
 	})
 	c, _ := v.(*regionCircuit)
 	return c
@@ -386,6 +396,11 @@ func (t *Ticker) AfterEntities(r *world.Region) {
 		c.seeded = true
 		r.EachChunk(func(pos mcdb.ChunkPos) { t.seedChunk(c, pos) })
 	}
+	if n := r.Unloads(); n != c.unloads {
+		c.unloads = n
+		t.parkUnloaded(c)
+	}
+	c.far.step(r.Dimension(), r.CurrentTick())
 	if c.recheck {
 		c.recheck = false
 		c.sys.RecheckWaiting(c)
@@ -411,6 +426,8 @@ func (t *Ticker) RegionsMerged(dst, src *world.Region) {
 	d.sys.Merge(s.sys)
 	d.seeded = d.seeded && s.seeded
 	d.recheck = true
+	// Whatever left src since its last tick is still to be parked.
+	d.unloads = ^uint64(0)
 }
 
 // RegionSplit moves the circuits of the chunks that left r to n.
@@ -420,6 +437,7 @@ func (t *Ticker) RegionSplit(r, n *world.Region, in func(pos mcdb.ChunkPos) bool
 		return in(mcdb.ChunkPos{origin.X >> 4, origin.Z >> 4})
 	})
 	to.seeded = from.seeded
+	from.unloads, to.unloads = ^uint64(0), ^uint64(0)
 }
 
 // ChunkTicked tells the blocks of a chunk what changed. Runs: owner of the region.
@@ -442,36 +460,70 @@ func (t *Ticker) ChunkArrived(r *world.Region, pos mcdb.ChunkPos) {
 // isRedstone reports whether a state is a block with a component.
 func (t *Ticker) isRedstone(block uint32) bool { return t.kind(block) != kindNone }
 
-// seedChunk makes a component for each redstone block in a chunk.
+// seedChunk makes a component for each redstone block in a chunk. Those the graph or the
+// parking (far.go) still knows come first, in the order they had, and go on where they stopped.
 func (t *Ticker) seedChunk(c *regionCircuit, pos mcdb.ChunkPos) {
+	t.markChunk(c, pos)
+	states := c.sys.ChunkStates(redstone.Pos{X: pos[0] << 4, Z: pos[1] << 4}, nil)
+	if parked := t.parked.take(parkedKey{c.r.Dimension(), pos}); len(states) == 0 {
+		states = parked
+	}
+	if len(states) > 0 {
+		c.restoring = make(map[redstone.Pos]redstone.State, len(states))
+		for _, s := range states {
+			c.restoring[s.Pos] = s
+		}
+		for _, s := range states {
+			p := fromPos(s.Pos)
+			if block, ok := c.r.Block(p, 0); ok && t.isRedstone(block) {
+				t.setup(c, p, block, true)
+				if comp := c.sys.At(s.Pos); comp != nil {
+					comp.Restore(s)
+				}
+			}
+		}
+	}
 	c.r.FindBlocks(pos, t.isRedstone, func(p cube.Pos, block uint32) {
-		t.setup(c, p, block, true)
-		t.reachAcross(c.r, p, block)
+		if _, ok := c.restoring[toPos(p)]; !ok {
+			t.setup(c, p, block, true)
+		}
+		t.reachAcross(c, p, block)
 	})
+	c.restoring = nil
 }
 
 // reachAcross loads the chunk beside pos, unticked (Region.Reach), when the block there carries
 // a signal on along a line and stands on its chunk's border: BDS has the whole view loaded, so
 // a redstone line, powered rails or a trip wire running on past the chunks Helix holds still
 // work there. Loaded when the line's own chunk loads, before a pulse comes along it.
-func (t *Ticker) reachAcross(r *world.Region, pos cube.Pos, block uint32) {
-	switch t.kind(block) {
-	case kindWire, kindRepeater, kindComparator, kindTorch, kindObserver, kindPoweredRail, kindTripWire:
-	default:
+// Beside a chunk whose circuit may run on its own it is held with that one (far.go).
+func (t *Ticker) reachAcross(c *regionCircuit, pos cube.Pos, block uint32) {
+	if !t.isLine(block) {
+		return
+	}
+	x, z := pos[0]&15, pos[2]&15
+	if x > 0 && x < 15 && z > 0 && z < 15 {
 		return
 	}
 	cx, cz := int32(pos[0]>>4), int32(pos[2]>>4) //nolint:gosec // block X and Z fit int32 chunks
-	switch pos[0] & 15 {
-	case 0:
-		r.Reach(mcdb.ChunkPos{cx - 1, cz})
-	case 15:
-		r.Reach(mcdb.ChunkPos{cx + 1, cz})
+	marked := c.far.marked(mcdb.ChunkPos{cx, cz})
+	reach := func(to mcdb.ChunkPos) {
+		c.r.Reach(to)
+		if marked {
+			c.far.mark(to)
+		}
 	}
-	switch pos[2] & 15 {
+	switch x {
 	case 0:
-		r.Reach(mcdb.ChunkPos{cx, cz - 1})
+		reach(mcdb.ChunkPos{cx - 1, cz})
 	case 15:
-		r.Reach(mcdb.ChunkPos{cx, cz + 1})
+		reach(mcdb.ChunkPos{cx + 1, cz})
+	}
+	switch z {
+	case 0:
+		reach(mcdb.ChunkPos{cx, cz - 1})
+	case 15:
+		reach(mcdb.ChunkPos{cx, cz + 1})
 	}
 }
 
@@ -496,7 +548,11 @@ func (t *Ticker) Placed(r *world.Region, pos cube.Pos, block uint32, layer uint8
 	}
 	if k != kindNone {
 		t.setup(c, pos, block, false)
-		t.reachAcross(r, pos, block)
+		if at := (mcdb.ChunkPos{p.X >> 4, p.Z >> 4}); t.isCapacitor(block) && c.far.mark(at) {
+			t.markAcross(c, at)
+		} else {
+			t.reachAcross(c, pos, block)
+		}
 	}
 	// A rail joins the rails beside it before the paths here are told: BDS takes the
 	// components of those rails out as it sets them, and what is on its way out is not asked
@@ -840,7 +896,8 @@ func (t *Ticker) setup(c *regionCircuit, pos cube.Pos, block uint32, load bool) 
 	case kindWire:
 		// A new component starts at no power, and the block follows it.
 		if comp := c.sys.Create(p, redstone.KindWire, redstone.Down); comp != nil {
-			if int32(comp.Strength()) != intState(states, statename.RedstoneSignal) {
+			// One that goes on keeps its look until its chunk ticks.
+			if _, ok := c.restoring[p]; !ok && int32(comp.Strength()) != intState(states, statename.RedstoneSignal) {
 				t.setByCircuit(c, pos, t.with(block, statename.RedstoneSignal, int32(comp.Strength())))
 			}
 		}

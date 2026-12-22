@@ -11,7 +11,7 @@ require (
 	github.com/helix-bedrock/nethernet v0.0.0-20261205175001-b6f1fcd9e047
 	github.com/helix-bedrock/protocol v0.0.0-20261222001105-0d3efd6be390
 	github.com/helix-bedrock/raknet v0.0.0-20261203184535-bc6f52a13018
-	github.com/helix-bedrock/redstone v0.0.0-20261219040832-194cdd8255bf
+	github.com/helix-bedrock/redstone v0.0.0-20261222074441-49521a80cd84
 	github.com/helix-bedrock/world v0.0.0-20261222072627-f54393332bf7
 	github.com/helix-bedrock/worldgen v0.0.0-20261222075728-1c54107adaba
 	github.com/pion/ice/v4 v4.4.9

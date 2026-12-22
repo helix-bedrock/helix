@@ -160,7 +160,11 @@ Folders:
   with two zones: the simulation zone is held loaded, the view zone is
   sent and released. The ring of chunks around the simulation zone (every
   chunk beside one of its chunks, in the view) is held too, not ticked, so
-  what reaches past the border finds them loaded as on BDS (`edge.go`). Chunks load in stages (`stage.go`): a held chunk
+  what reaches past the border finds them loaded as on BDS (`edge.go`).
+  Chunks further out with a torch, repeater or comparator are held the
+  same way while a view or a declared area has them, so clocks there keep
+  running; what circuits remember outlives their chunk's unload
+  (`circuit/far.go`, `world/views.go`). Chunks load in stages (`stage.go`): a held chunk
   loads whole, one only shown loads its terrain and its block entities'
   network data (`TerrainLoader`, `BlockEntityViewer`; hxdb does both,
   never reading a chest's Items for it), with no entities or live block

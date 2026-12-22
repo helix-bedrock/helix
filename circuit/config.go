@@ -242,7 +242,9 @@ func (s *Settings) Set(c Config) {
 // with BDS's 32 the outer two chunks of every zone never evaluated: half of any machine
 // more than a chunk or two from its player stood still. With 0 a chunk evaluates while it
 // is loaded, which is every chunk BDS's ticks reach; paths that run into a chunk not
-// loaded already wait for it.
+// loaded already wait for it. A clock past those chunks is held loaded while a view has it
+// (far.go); BDS 1.26.70 runs one 11 chunks away with a view of 12 too, so its 32 blocks show
+// nowhere inside a view.
 func helixRules() redstone.Rules {
 	r := redstone.DefaultRules()
 	r.LoadRadius = 0
