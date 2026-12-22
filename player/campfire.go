@@ -368,6 +368,9 @@ type campfireTouch struct {
 	// unlit is an unlit campfire in the box, which something burning lights.
 	unlit    bool
 	unlitPos cube.Pos
+	// candle is an unlit candle or candle cake in the box, which something burning lights too.
+	candle    bool
+	candlePos cube.Pos
 }
 
 // frostWalking reports whether the player wears boots with Frost Walker.
@@ -375,13 +378,18 @@ func (p *Player) frostWalking() bool {
 	return hasEnchant(p.inventory.armor[armorFeet], enchantFrostWalker)
 }
 
-// campfireHurt matches BDS for a player or mob: something burning
-// lights an unlit campfire; a lit one deals its fire damage (1, a soul one 2) unless the
+// campfireHurt matches BDS for a player or mob: something burning lights an unlit campfire,
+// candle or candle cake; a lit campfire deals its fire damage (1, a soul one 2) unless the
 // entity does not burn or wears Frost Walker boots, then sets it on fire for 8 seconds unless
 // it is wet. Dropped items are not hurt (BDS's category check).
 func (s *Host) campfireHurt(r *world.Region, l Living, c campfireTouch) {
-	if c.unlit && l.OnFire() > 0 && s.fire != nil {
-		s.fire.LightCampfire(r, c.unlitPos)
+	if l.OnFire() > 0 && s.fire != nil {
+		if c.unlit {
+			s.fire.LightCampfire(r, c.unlitPos)
+		}
+		if c.candle {
+			s.fire.LightCandle(r, c.candlePos)
+		}
 	}
 	if c.damage <= 0 || l.FireImmune() {
 		return

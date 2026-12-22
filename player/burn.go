@@ -65,7 +65,7 @@ type burnContact struct {
 	lava, lavaBurn bool
 	// contact is the block touched that hurts by contact, cactus first.
 	contact contactBlock
-	// campfire is the campfire touched, lit or not.
+	// campfire is the campfire or candle touched, lit or not.
 	campfire campfireTouch
 }
 
@@ -102,6 +102,9 @@ func (s *Host) touching(r *world.Region, lo, hi mgl32.Vec3) burnContact {
 				case blockname.SoulFire:
 					c.fire = max(c.fire, soulFireDamage)
 					continue
+				}
+				if !c.campfire.candle && s.fire != nil && s.fire.IsCandle(b) && !s.fire.CandleLit(b) {
+					c.campfire.candle, c.campfire.candlePos = true, pos
 				}
 				if m, _ := cachedLiquidAt(s.reg, r, &cc, pos); m == registry.MaterialLava {
 					c.lava = true

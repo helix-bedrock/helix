@@ -17,8 +17,8 @@ import (
 // it with extinguish.candle there. Water reaching a lit one puts it out (neighborChanged).
 // Clicks, placing and eating are the player package's.
 //
-// Not done: the smoke particles extinguish shows per candle and the cake's
-// particle when lit (LevelEvent 2032), and a burning player or mob lighting a candle.
+// Not done: the smoke particles extinguish shows per candle, and the cake's
+// particle when lit (LevelEvent 2032).
 
 // IsCandle reports whether block is a candle or a candle cake, of any colour.
 func (t *Ticker) IsCandle(block uint32) bool { return t.is(block, isCandle) }
