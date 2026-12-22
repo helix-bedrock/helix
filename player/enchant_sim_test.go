@@ -6,6 +6,7 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 
+	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/block/attach"
 	"github.com/helix-bedrock/helix/block/fire"
@@ -128,8 +129,12 @@ func bowShotAt(t *testing.T, p *Player, d *world.Dimension, typ string, bow Item
 	var o *Mob
 	var ok bool
 	at := p.entity.Position()
+	event := ""
+	if typ == entityname.Pig {
+		event = "minecraft:spawn_adult" // one in twenty is a baby, which the shot passes over
+	}
 	onRegion(d, func(*world.Region) {
-		o, ok = p.s.SpawnMobEvent(d, typ, at.Add(mgl32.Vec3{0, 0, dist}), 0, "")
+		o, ok = p.s.SpawnMobEvent(d, typ, at.Add(mgl32.Vec3{0, 0, dist}), 0, event)
 	})
 	if !ok {
 		t.Fatalf("no %s", typ)
