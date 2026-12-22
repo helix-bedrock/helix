@@ -35,7 +35,7 @@ func TestEndGateway(t *testing.T) {
 	waitRegion(t, d, func(*world.Region) bool { n++; return n > 5 })
 	// The region ticks the gateway and the player all along: both are read in its turn.
 	runIn(t, d, func(*world.Region) {
-		if got := p.entity.Position().Sub(mgl32.Vec3{0, eyeHeight, 0}); got != feet {
+		if got := p.entity.Position().Sub(mgl32.Vec3{0, posHeight, 0}); got != feet {
 			t.Errorf("outside the End the player moved to %v", got)
 		}
 		if g.age < 5 {
@@ -47,7 +47,7 @@ func TestEndGateway(t *testing.T) {
 	var cooldown int32
 	waitRegion(t, d, func(*world.Region) bool {
 		cooldown = g.cooldown
-		return p.entity.Position().Sub(mgl32.Vec3{0, eyeHeight, 0}) == want
+		return p.entity.Position().Sub(mgl32.Vec3{0, posHeight, 0}) == want
 	})
 	if cooldown <= 0 || cooldown > endGatewayCooldown {
 		t.Errorf("cooldown %d after a trip, want up to %d", cooldown, endGatewayCooldown)

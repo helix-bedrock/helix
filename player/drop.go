@@ -300,8 +300,8 @@ func (p *Player) tickPickup() {
 	}
 	const (
 		reach = playerHalfWidth + pickupSideways
-		upTo  = playerHeight - playerEyeHeight + pickupVertical
-		down  = playerEyeHeight + pickupVertical
+		upTo  = playerHeight - posHeight + pickupVertical
+		down  = posHeight + pickupVertical
 	)
 	pos := p.entity.Position()
 	p.touching = r.AppendEntitiesIn(p.touching[:0], pos[0]-reach-itemHalfSize, pos[2]-reach-itemHalfSize, pos[0]+reach+itemHalfSize, pos[2]+reach+itemHalfSize)

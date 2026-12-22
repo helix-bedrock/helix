@@ -43,7 +43,7 @@ func TestItemFallsAndIsTouched(t *testing.T) {
 	p.s.game.sys.PickUp = func(_ *Player, i *ItemActor) { touched.Store(i) }
 	p.attributes = DefaultAttributes()
 	feetY := float32(-60)
-	pos := mgl32.Vec3{8, feetY + eyeHeight, 8}
+	pos := mgl32.Vec3{8, feetY + posHeight, 8}
 	p.viewer = d.AddViewer(func(packet.Packet) {}, func() {})
 	defer p.viewer.Close()
 	p.viewer.Move(world.ChunkPos(8, 8), 2)

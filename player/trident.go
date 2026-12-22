@@ -80,7 +80,7 @@ func (p *Player) releaseTrident(held ItemStack, used int32) {
 		playSound(r, p.eyeBlock(), soundEvent{name: packet.SoundEventTridentThrow, pos: p.AttachPos(AttachWeapon), extra: -1, entity: entityname.Player}, nil)
 		return
 	}
-	eyes, rot := p.entity.Position(), p.entity.Rotation()
+	eyes, rot := p.EyePosition(), p.entity.Rotation()
 	t := p.s.newProjectile(spec, projectileEyes(spec, eyes, rot), rot.Direction(), spec.Power, p)
 	t.carryTrident(held)
 	if p.creative() {

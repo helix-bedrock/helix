@@ -148,7 +148,7 @@ type lookHit struct {
 // it (lookBlock), else that block. near is a buffer for the entities, returned cleared for
 // reuse. Runs: the player's region, r.
 func (p *Player) lookAt(r *world.Region, reach float32, near []*world.Entity) (lookHit, []*world.Entity) {
-	eye := p.entity.Position()
+	eye := p.EyePosition()
 	dir := p.entity.Rotation().Direction()
 	var hit lookHit
 	limit := reach

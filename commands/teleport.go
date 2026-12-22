@@ -177,8 +177,9 @@ func (c tpVictimToEntity) Run(src command.Source, out *command.Output) {
 	tpEntity(src, out, c.Victim.List, c.Destination)
 }
 
-// facingRule is the rotation a victim gets from its own and where it lands (feet).
-type facingRule func(own world.Rotation, feet mgl32.Vec3) world.Rotation
+// facingRule is the rotation a victim gets from its own and where its eyes are where it
+// lands.
+type facingRule func(own world.Rotation, eyes mgl32.Vec3) world.Rotation
 
 // keepRotation leaves the victim facing as it was.
 func keepRotation(own world.Rotation, _ mgl32.Vec3) world.Rotation { return own }
@@ -200,8 +201,8 @@ func rotated(yRot, xRot command.Optional[command.RelativeFloat]) facingRule {
 
 // facingPoint turns the victim's eyes at its landing place towards a point.
 func facingPoint(at mgl32.Vec3) facingRule {
-	return func(_ world.Rotation, feet mgl32.Vec3) world.Rotation {
-		d := at.Sub(feet.Add(mgl32.Vec3{0, player.EyeHeight, 0}))
+	return func(_ world.Rotation, eyes mgl32.Vec3) world.Rotation {
+		d := at.Sub(eyes)
 		yaw := float32(math.Atan2(float64(-d[0]), float64(d[2])) * 180 / math.Pi)
 		pitch := float32(-math.Atan2(float64(d[1]), math.Hypot(float64(d[0]), float64(d[2]))) * 180 / math.Pi)
 		return world.Rotation{Yaw: yaw, HeadYaw: yaw, Pitch: pitch}
@@ -312,12 +313,12 @@ func moveVictim(h *player.Host, t command.Target, dim *world.Dimension, feet mgl
 			if e := p.Entity(); e != nil {
 				own = e.Rotation()
 			}
-			if p.Teleport(dim, feet, face(own, feet)) {
+			if p.Teleport(dim, feet, face(own, feet.Add(mgl32.Vec3{0, p.EyeHeight(), 0}))) {
 				p.Dimension().CheckEntityChunks()
 			}
 		})
 	case player.EntityTarget:
-		if v.Teleport(h, dim, feet, face(v.Rotation(), feet)) {
+		if v.Teleport(h, dim, feet, face(v.Rotation(), feet.Add(mgl32.Vec3{0, player.TargetEyeHeight(v), 0}))) {
 			v.Dimension().CheckEntityChunks()
 		}
 	}

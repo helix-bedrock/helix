@@ -27,8 +27,6 @@ const (
 	// soundPull is how far from the player's eyes a sound out of range is heard, toward where
 	// it plays, when it has a minimum volume.
 	soundPull = 2
-	// eyeHeight is how high a player's eyes are.
-	eyeHeight = 1.62
 )
 
 // playSound is /playsound <sound> [player] [position] [volume] [pitch] [minimumVolume].
@@ -58,7 +56,8 @@ func (c playSound) Run(src command.Source, out *command.Output) {
 	reach := float32(soundRange) * max(volume, 1)
 	var heard []string
 	for _, p := range list {
-		eyes := p.State().Position.Add(mgl32.Vec3{0, eyeHeight, 0})
+		st := p.State()
+		eyes := st.Position.Add(mgl32.Vec3{0, st.EyeHeight, 0})
 		at, loud := eyes, volume
 		if c.Position.Set {
 			at = c.Position.Value.Resolve(src)

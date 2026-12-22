@@ -240,7 +240,7 @@ func (p *Player) afterMove(from mgl32.Vec3, collided bool) {
 	}
 	to := p.entity.Position()
 	m := MoveInfo{From: from, To: to, OnGround: collided && to[1] <= from[1] && p.groundUnder(r, to)}
-	feet := world.BlockAt(to.Sub(mgl32.Vec3{0, eyeHeight, 0}))
+	feet := world.BlockAt(to.Sub(mgl32.Vec3{0, posHeight, 0}))
 	m.HeadInWater = p.s.underSurface(r, to)
 	lo, hi := p.box(to)
 	m.InWater = p.s.touchesWater(r, lo, hi)
@@ -273,7 +273,7 @@ var (
 
 // box is the player's box in its current pose with its eyes at at.
 func (p *Player) box(at mgl32.Vec3) (lo, hi mgl32.Vec3) {
-	lo = mgl32.Vec3{at[0] - playerHalfWidth, at[1] - eyeHeight, at[2] - playerHalfWidth}
+	lo = mgl32.Vec3{at[0] - playerHalfWidth, at[1] - posHeight, at[2] - playerHalfWidth}
 	return lo, mgl32.Vec3{at[0] + playerHalfWidth, lo[1] + p.poseHeight(), at[2] + playerHalfWidth}
 }
 

@@ -122,7 +122,7 @@ func TestExecute(t *testing.T) {
 	// anchored eyes, then ^ ^ ^: the feet go to where the eyes were.
 	a0 = pa.State().Position
 	run("/execute anchored eyes run tp ^ ^ ^")
-	eventually(t, "anchored eyes", func() bool { return near(pa.State().Position, a0.Add(mgl32.Vec3{0, player.EyeHeight, 0})) })
+	eventually(t, "anchored eyes", func() bool { return near(pa.State().Position, a0.Add(mgl32.Vec3{0, player.StandEyeHeight, 0})) })
 
 	// if block / unless block, on the block under alpha.
 	feet := pa.State().Position

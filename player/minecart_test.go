@@ -354,7 +354,7 @@ func TestRiderSitsInTheCartAndLandsBeside(t *testing.T) {
 	onRegion(d, func(*world.Region) {
 		mount(m, p)
 		at := m.entity.Position()
-		want := at.Add(mgl32.Vec3{0, eyeHeight + playerRidingOffset + cartSeatY, 0})
+		want := at.Add(mgl32.Vec3{0, posHeight + playerRidingOffset + cartSeatY, 0})
 		if got := p.seatPosition(); !got.ApproxEqualThreshold(want, 1e-4) {
 			t.Errorf("seat at %v, want %v", got, want)
 		}
@@ -363,7 +363,7 @@ func TestRiderSitsInTheCartAndLandsBeside(t *testing.T) {
 			t.Error("still riding")
 		}
 		got := p.entity.Position()
-		if feet := got[1] - eyeHeight; feet < float32(y) || feet > float32(y)+0.01 {
+		if feet := got[1] - posHeight; feet < float32(y) || feet > float32(y)+0.01 {
 			t.Errorf("landed with feet at %v, floor at %d", feet, y)
 		}
 		if got[0] == at[0] && got[2] == at[2] {

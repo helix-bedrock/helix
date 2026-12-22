@@ -29,7 +29,7 @@ const (
 
 // groundUnder reports whether something solid holds the player whose eyes are at eyes.
 func (p *Player) groundUnder(r *world.Region, eyes mgl32.Vec3) bool {
-	feet := eyes.Sub(mgl32.Vec3{0, eyeHeight, 0})
+	feet := eyes.Sub(mgl32.Vec3{0, posHeight, 0})
 	lo := mgl32.Vec3{feet[0] - playerHalfWidth, feet[1], feet[2] - playerHalfWidth}
 	hi := mgl32.Vec3{feet[0] + playerHalfWidth, eyes[1], feet[2] + playerHalfWidth}
 	x0, x1 := int(math.Floor(float64(lo[0]))), int(math.Floor(float64(hi[0])))

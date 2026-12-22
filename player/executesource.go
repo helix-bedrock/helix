@@ -259,11 +259,11 @@ func LiquidAt(src command.Source, d *world.Dimension, pos cube.Pos) (id uint32, 
 }
 
 // TargetEyeHeight is how far a selected entity's eyes are above its feet: a player's
-// standing eye height. Other entities' eye heights are per-entity data in BDS that Helix does
+// eye height in its pose at the end of its last tick (State().EyeHeight). Other entities' eye heights are per-entity data in BDS that Helix does
 // not have yet, so they answer 0, their feet.
 func TargetEyeHeight(t command.Target) float32 {
-	if _, ok := t.(*Player); ok {
-		return EyeHeight
+	if p, ok := t.(*Player); ok {
+		return p.State().EyeHeight
 	}
 	return 0
 }

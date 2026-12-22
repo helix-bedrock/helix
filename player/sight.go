@@ -29,7 +29,7 @@ var fullCube = registry.Box{0, 0, 0, 1, 1, 1}
 // centre or one of its corners.
 func (p *Player) seesBlock(r *world.Region, pos cube.Pos, clicked mgl32.Vec3) bool {
 	base := mgl32.Vec3{float32(pos[0]), float32(pos[1]), float32(pos[2])}
-	eyes := p.entity.Position()
+	eyes := p.EyePosition()
 	if p.lineClear(r, eyes, base.Add(insetPoint(clicked)), pos) {
 		return true
 	}

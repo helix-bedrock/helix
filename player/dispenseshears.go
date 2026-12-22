@@ -159,7 +159,7 @@ func entityTouches(e *world.Entity, lo, hi mgl32.Vec3) bool {
 			return false
 		}
 		at := e.Position()
-		blo = mgl32.Vec3{at[0] - playerHalfWidth, at[1] - eyeHeight, at[2] - playerHalfWidth}
+		blo = mgl32.Vec3{at[0] - playerHalfWidth, at[1] - posHeight, at[2] - playerHalfWidth}
 		bhi = mgl32.Vec3{at[0] + playerHalfWidth, blo[1] + playerHeight, at[2] + playerHalfWidth}
 	default:
 		return false

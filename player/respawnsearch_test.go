@@ -32,7 +32,7 @@ func TestRespawnFallbackLeavesOverSpawn(t *testing.T) {
 	if unset > 0 {
 		t.Fatalf("%d leaves could not be placed", unset)
 	}
-	feet := got[1] - eyeHeight
+	feet := got[1] - posHeight
 	if int(got[0]) == 8 && int(got[2]) == 8 {
 		t.Fatalf("respawned in the spawn's leaves at %v", got)
 	}
@@ -69,7 +69,7 @@ func TestRespawnFallbackKeepsYOutsideSurvival(t *testing.T) {
 	if int(got[0]) == 8 && int(got[2]) == 8 {
 		t.Fatalf("respawned in the spawn's leaves at %v", got)
 	}
-	if feet := got[1] - eyeHeight; floorInt(feet+0.01) != int32(y+3) { //nolint:gosec // small test height
+	if feet := got[1] - posHeight; floorInt(feet+0.01) != int32(y+3) { //nolint:gosec // small test height
 		t.Fatalf("respawn %v: feet not kept at the climbed Y %d", got, y+3)
 	}
 }
@@ -101,7 +101,7 @@ func TestRespawnBlockedBedKeepsHeight(t *testing.T) {
 	if dx, dz := got[0]-8.5, got[2]-8.5; dx*dx+dz*dz > fallbackRadius*fallbackRadius {
 		t.Fatalf("respawn %v is not within 16 blocks of the bed", got)
 	}
-	if feet := got[1] - eyeHeight; floorInt(feet+0.01) != int32(y+12) { //nolint:gosec // small test height
+	if feet := got[1] - posHeight; floorInt(feet+0.01) != int32(y+12) { //nolint:gosec // small test height
 		t.Fatalf("respawn %v: feet not kept above the bed at %d", got, y+12)
 	}
 }
@@ -139,7 +139,7 @@ func TestRespawnBedLeavesSpotSearched(t *testing.T) {
 	if x, z := int(got[0]), int(got[2]); x >= 6 && x <= 10 && z >= 6 && z <= 11 {
 		t.Fatalf("respawned on the leaves at %v", got)
 	}
-	if feet := got[1] - eyeHeight; floorInt(feet+0.01) != int32(by+2) { //nolint:gosec // small test height
+	if feet := got[1] - posHeight; floorInt(feet+0.01) != int32(by+2) { //nolint:gosec // small test height
 		t.Fatalf("respawn %v: feet not kept at %d", got, by+2)
 	}
 }
@@ -175,7 +175,7 @@ func TestRespawnBedTowerOnSavedSpot(t *testing.T) {
 	if int(got[0]) != 9 || int(got[2]) != 8 {
 		t.Fatalf("respawn %v is not on the tower at 9, 8", got)
 	}
-	if feet := got[1] - eyeHeight; floorInt(feet+0.01) != int32(y+7) { //nolint:gosec // small test height
+	if feet := got[1] - posHeight; floorInt(feet+0.01) != int32(y+7) { //nolint:gosec // small test height
 		t.Fatalf("respawn %v: feet not on top of the tower at %d", got, y+7)
 	}
 	if p.spawn.stand != stand {

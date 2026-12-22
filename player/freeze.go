@@ -132,7 +132,7 @@ func (p *Player) freezeImmuneWorn() bool {
 func (p *Player) inPowderSnow() bool {
 	r := p.entity.Region()
 	pos := p.entity.Position()
-	feet := pos[1] - playerEyeHeight
+	feet := pos[1] - posHeight
 	const in = 0.001
 	minX, maxX := int(floorInt(pos[0]-playerHalfWidth+in)), int(floorInt(pos[0]+playerHalfWidth-in))
 	minY, maxY := int(floorInt(feet+in)), int(floorInt(feet+playerHeight-in))

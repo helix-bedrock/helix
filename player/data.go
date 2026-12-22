@@ -211,7 +211,7 @@ func (p *Player) reviveOnJoin() mgl32.Vec3 {
 		return eyes
 	}
 	p.dim = dim
-	return mgl32.Vec3{float32(sp.stand[0]) + 0.5, float32(sp.stand[1]) + eyeHeight, float32(sp.stand[2]) + 0.5}
+	return mgl32.Vec3{float32(sp.stand[0]) + 0.5, float32(sp.stand[1]) + posHeight, float32(sp.stand[2]) + 0.5}
 }
 
 // chunkPosOf is the chunk holding block column x, z.

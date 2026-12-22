@@ -414,7 +414,7 @@ func (p *Player) startSleep(r *world.Region, head cube.Pos, setSpawn bool) int {
 // the time of day.
 func (p *Player) sleepCheck(r *world.Region, head cube.Pos, setSpawn bool) int {
 	feet := p.entity.Position()
-	feet[1] -= playerEyeHeight
+	feet[1] -= posHeight
 	if abs32(feet[0]-float32(head[0])) > bedReachSide || abs32(feet[1]-float32(head[1])) > bedReachUp || abs32(feet[2]-float32(head[2])) > bedReachSide {
 		return sleepTooFar
 	}
@@ -465,7 +465,7 @@ func (p *Player) lieDown(r *world.Region, head cube.Pos) {
 	rot := p.entity.Rotation()
 	rot.Yaw = bedYaw[facing]
 	rot.HeadYaw = rot.Yaw
-	at := mgl32.Vec3{float32(head[0]) + 0.5, float32(head[1]) + height + playerEyeHeight, float32(head[2]) + 0.5}
+	at := mgl32.Vec3{float32(head[0]) + 0.5, float32(head[1]) + height + posHeight, float32(head[2]) + 0.5}
 	applyMovement(p, moveTo(at, rot, p.entity.Tick()))
 	p.showSleep()
 }
@@ -514,7 +514,7 @@ func (p *Player) stopSleep(forced bool) {
 			if !ok {
 				at = head.Side(cube.FaceUp)
 			}
-			stand := mgl32.Vec3{float32(at[0]) + 0.5, float32(at[1]) + playerEyeHeight, float32(at[2]) + 0.5}
+			stand := mgl32.Vec3{float32(at[0]) + 0.5, float32(at[1]) + posHeight, float32(at[2]) + 0.5}
 			applyMovement(p, moveTo(stand, p.entity.Rotation(), p.entity.Tick()))
 			if blocks.Name(b) == blockuse.StrawBed {
 				p.s.useUpStrawBed(r, head, b)
@@ -733,7 +733,7 @@ const (
 // a tower where the player stood shows it on the tower.
 func (p *Player) setBedSpawn(head cube.Pos) bool {
 	same := p.spawn.set && p.spawn.dim == spawnOverworld && p.spawn.pos == head
-	feet := p.entity.Position().Sub(mgl32.Vec3{0, playerEyeHeight, 0})
+	feet := p.entity.Position().Sub(mgl32.Vec3{0, posHeight, 0})
 	stand := cube.Pos{int(math.Floor(float64(feet[0]))), int(math.Ceil(float64(feet[1]))), int(math.Floor(float64(feet[2])))}
 	next := spawnPointState{set: true, pos: head, stand: stand, dim: spawnOverworld}
 	if same {
@@ -867,5 +867,5 @@ func (p *Player) bedSearch(r *world.Region, base cube.Pos) mgl32.Vec3 {
 	if pos, ok := q.fallback(); ok {
 		base = pos
 	}
-	return mgl32.Vec3{float32(base[0]) + 0.5, float32(base[1]) + eyeHeight, float32(base[2]) + 0.5}
+	return mgl32.Vec3{float32(base[0]) + 0.5, float32(base[1]) + posHeight, float32(base[2]) + 0.5}
 }

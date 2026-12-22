@@ -29,8 +29,8 @@ import (
 )
 
 const (
-	// eyeHeight is how far above its feet a player's position is on the wire.
-	eyeHeight = 1.62
+	// posHeight is how far above its feet a player's position is on the wire.
+	posHeight = 1.62
 	// joinTimeout is how long a bot may take to get into the world.
 	joinTimeout = 2 * time.Minute
 	// botViewRadius is the chunk radius bots ask for without Config.BotView: a low client
@@ -480,10 +480,10 @@ func (b *Bot) spawn(ctx context.Context) error {
 }
 
 // Feet is where the bot stands.
-func (b *Bot) Feet() mgl32.Vec3 { return b.pos.Sub(mgl32.Vec3{0, eyeHeight, 0}) }
+func (b *Bot) Feet() mgl32.Vec3 { return b.pos.Sub(mgl32.Vec3{0, posHeight, 0}) }
 
 // MoveTo puts the bot's feet at feet on its next input.
-func (b *Bot) MoveTo(feet mgl32.Vec3) { b.pos = feet.Add(mgl32.Vec3{0, eyeHeight, 0}) }
+func (b *Bot) MoveTo(feet mgl32.Vec3) { b.pos = feet.Add(mgl32.Vec3{0, posHeight, 0}) }
 
 // Input sends this tick's PlayerAuthInput with actions, if any, and the delta from the
 // last position.

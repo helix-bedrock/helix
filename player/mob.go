@@ -710,7 +710,7 @@ func (m *Mob) hurtWith(amount float32, by behavior.ID, cause DamageCause, ignore
 
 // feet is where the player stands: its entity's position is its eyes.
 func (p *Player) feet() mgl32.Vec3 {
-	return p.entity.Position().Sub(mgl32.Vec3{0, playerEyeHeight, 0})
+	return p.entity.Position().Sub(mgl32.Vec3{0, posHeight, 0})
 }
 
 // --- mob.Hooks ---
@@ -1347,7 +1347,7 @@ func (a playerActor) Box() behavior.Box {
 		Max: behavior.Vec3{X: f[0] + playerWidth/2, Y: f[1] + playerHeight, Z: f[2] + playerWidth/2},
 	}
 }
-func (a playerActor) Eyes() behavior.Vec3 { return vec(a.p.entity.Position()) }
+func (a playerActor) Eyes() behavior.Vec3 { return vec(a.p.EyePosition()) }
 func (a playerActor) Alive() bool         { return !a.p.dead() }
 func (a playerActor) Removed() bool       { return false }
 func (a playerActor) Pickable() bool      { return !a.p.dead() && !a.p.spectating() }

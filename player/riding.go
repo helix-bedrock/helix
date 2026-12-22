@@ -46,7 +46,7 @@ func (p *Player) RideID() int64 { return p.uniqueID }
 // RideBody is the player's size for riding.
 func (p *Player) RideBody() ride.Body {
 	return ride.Body{
-		HeightOffset: eyeHeight, RidingOffset: playerRidingOffset, Width: playerHalfWidth * 2, Height: playerHeight,
+		HeightOffset: posHeight, RidingOffset: playerRidingOffset, Width: playerHalfWidth * 2, Height: playerHeight,
 		Families: []string{playerFamily},
 	}
 }

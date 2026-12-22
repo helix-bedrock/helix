@@ -48,7 +48,7 @@ func TestHiddenItemNotPickedUp(t *testing.T) {
 	waitZone(t, p.viewer)
 	var ready atomic.Bool
 	p.entity = d.NewEntity(world.EntityConfig{
-		UniqueID: 1, RuntimeID: p.s.runtimeIDs.Add(1), Pos: mgl32.Vec3{8, feetY + eyeHeight, 8}, Viewer: p.viewer, Owner: p,
+		UniqueID: 1, RuntimeID: p.s.runtimeIDs.Add(1), Pos: mgl32.Vec3{8, feetY + posHeight, 8}, Viewer: p.viewer, Owner: p,
 		Input: func(*world.Entity) {
 			if ready.Load() {
 				p.tickPickup()

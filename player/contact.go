@@ -61,7 +61,7 @@ func (i *ItemActor) tickContact(e *world.Entity, c burnContact) {
 
 // playerBox is a player's box at its eye position at.
 func playerBox(at mgl32.Vec3) (lo, hi mgl32.Vec3) {
-	feet := at[1] - eyeHeight
+	feet := at[1] - posHeight
 	lo = mgl32.Vec3{at[0] - playerHalfWidth, feet, at[2] - playerHalfWidth}
 	hi = mgl32.Vec3{at[0] + playerHalfWidth, feet + playerHeight, at[2] + playerHalfWidth}
 	return lo, hi

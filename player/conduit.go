@@ -174,7 +174,7 @@ func (c *Conduit) giveEffect(r *world.Region, pos cube.Pos) {
 			continue
 		}
 		eye := e.Position()
-		feet := mgl32.Vec3{eye[0], eye[1] - eyeHeight, eye[2]}
+		feet := mgl32.Vec3{eye[0], eye[1] - posHeight, eye[2]}
 		if !inConduitCube(feet, at, reach) {
 			continue
 		}

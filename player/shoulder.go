@@ -200,7 +200,7 @@ func (p *Player) tickShoulders(jumped, onGround bool) {
 // higher than it began, every parrot on the player gets off. Helix ends a jump when the
 // player is back on the ground.
 func (p *Player) shoulderJump(jumped, onGround bool) {
-	feet := p.entity.Position()[1] - eyeHeight
+	feet := p.entity.Position()[1] - posHeight
 	if jumped && !p.shoulder.jumping {
 		p.shoulder.jumping, p.shoulder.jumpY = true, feet
 		return

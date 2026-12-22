@@ -608,10 +608,9 @@ func (s *Host) obstructedIn(r *world.Region, pos cube.Pos, block uint32, buf *[]
 	return false
 }
 
-// Player hitbox, from its eye position: 0.6 wide, 1.8 tall, eyes at 1.62.
+// Player hitbox, from its position (posHeight above the feet): 0.6 wide, 1.8 tall.
 const (
 	playerHalfWidth = 0.3
-	playerEyeHeight = 1.62
 	playerHeight    = 1.8
 )
 
@@ -620,7 +619,7 @@ const (
 func (p *Player) inside(pos cube.Pos, block uint32) bool {
 	e := p.entity.Position()
 	minX, maxX := e[0]-playerHalfWidth, e[0]+playerHalfWidth
-	minY := e[1] - playerEyeHeight
+	minY := e[1] - posHeight
 	maxY := minY + playerHeight
 	minZ, maxZ := e[2]-playerHalfWidth, e[2]+playerHalfWidth
 	bx, by, bz := float32(pos[0]), float32(pos[1]), float32(pos[2])

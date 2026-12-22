@@ -31,7 +31,7 @@ func awardWorld(t *testing.T) (p *Player, d *world.Dimension, at mgl32.Vec3, awa
 	t.Cleanup(p.viewer.Close)
 	p.viewer.Move(world.ChunkPos(8, 8), 2)
 	p.entity = d.NewEntity(world.EntityConfig{
-		UniqueID: p.uniqueID, RuntimeID: p.s.runtimeIDs.Add(1), Pos: at.Add(mgl32.Vec3{0, eyeHeight, 0}), Viewer: p.viewer, Owner: p,
+		UniqueID: p.uniqueID, RuntimeID: p.s.runtimeIDs.Add(1), Pos: at.Add(mgl32.Vec3{0, posHeight, 0}), Viewer: p.viewer, Owner: p,
 	})
 	d.Add(p.entity)
 	waitRegion(t, d, func(*world.Region) bool { return p.entity.Region() != nil })

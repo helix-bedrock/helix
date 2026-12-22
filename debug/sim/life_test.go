@@ -211,7 +211,7 @@ func TestLifeEvents(t *testing.T) {
 	})
 	lp.respawn.Store(&at)
 	respawn(1)
-	if got, want := readyAt(alpha)[0], at.Position.Add(mgl32.Vec3{0, eyeHeight, 0}); got.Sub(want).Len() > 1e-3 {
+	if got, want := readyAt(alpha)[0], at.Position.Add(mgl32.Vec3{0, posHeight, 0}); got.Sub(want).Len() > 1e-3 {
 		t.Errorf("alpha told it respawns at %v, want %v", got, want)
 	}
 	onPlayer(ctx, t, w, alpha, func(p *player.Player) {
@@ -239,7 +239,7 @@ func TestLifeEvents(t *testing.T) {
 		t.Errorf("alpha kept %d emeralds with KeepInventory off", n)
 	}
 	respawn(2)
-	if got := readyAt(alpha)[1]; got.Sub(at.Position.Add(mgl32.Vec3{0, eyeHeight, 0})).Len() < 1e-3 {
+	if got := readyAt(alpha)[1]; got.Sub(at.Position.Add(mgl32.Vec3{0, posHeight, 0})).Len() < 1e-3 {
 		t.Error("alpha came back at the plugin's place with none set")
 	}
 	time.Sleep(300 * time.Millisecond)

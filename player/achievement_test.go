@@ -63,7 +63,7 @@ func TestMobAchievements(t *testing.T) {
 	stand := func(up float32) {
 		p.entity = d.NewEntity(world.EntityConfig{UniqueID: 1000, RuntimeID: p.s.runtimeIDs.Add(1), Pos: at.Add(mgl32.Vec3{0, up, 0}), Owner: p})
 	}
-	stand(eyeHeight)
+	stand(posHeight)
 	var ghast, near *Mob
 	onRegion(d, func(*world.Region) {
 		ghast, _ = p.s.SpawnMobEvent(d, entityname.Ghast, at, 0, "")
@@ -219,7 +219,7 @@ func TestMobUseAchievements(t *testing.T) {
 	at := mgl32.Vec3{8.5, float32(y + 1), 8.5}
 	var dolphin, cube *Mob
 	onRegion(d, func(*world.Region) {
-		p.entity = d.NewEntity(world.EntityConfig{UniqueID: 1000, RuntimeID: p.s.runtimeIDs.Add(1), Pos: at.Add(mgl32.Vec3{0, eyeHeight, 0}), Owner: p})
+		p.entity = d.NewEntity(world.EntityConfig{UniqueID: 1000, RuntimeID: p.s.runtimeIDs.Add(1), Pos: at.Add(mgl32.Vec3{0, posHeight, 0}), Owner: p})
 		dolphin, _ = p.s.SpawnMobEvent(d, entityname.Dolphin, at, 0, "ageable_grow_up")
 		cube, _ = p.s.SpawnMobEvent(d, entityname.SulfurCube, at, 0, "minecraft:spawn_medium")
 	})
@@ -269,7 +269,7 @@ func TestAxolotlHelp(t *testing.T) {
 	at := mgl32.Vec3{8.5, float32(y + 1), 8.5}
 	var axolotl, prey *Mob
 	onRegion(d, func(r *world.Region) {
-		p.entity = d.NewEntity(world.EntityConfig{UniqueID: 1000, RuntimeID: p.s.runtimeIDs.Add(1), Pos: at.Add(mgl32.Vec3{0, eyeHeight, 0}), Owner: p})
+		p.entity = d.NewEntity(world.EntityConfig{UniqueID: 1000, RuntimeID: p.s.runtimeIDs.Add(1), Pos: at.Add(mgl32.Vec3{0, posHeight, 0}), Owner: p})
 		d.Add(p.entity)
 		axolotl, _ = p.s.SpawnMobEvent(d, entityname.Axolotl, at, 0, "")
 		prey, _ = p.s.SpawnMobEvent(d, entityname.Cod, at, 0, "")

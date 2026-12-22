@@ -71,7 +71,7 @@ func (s *Host) StrikePlayer(p *Player) bool {
 	return p.Run(func(p *Player) {
 		if r := p.entity.Region(); r != nil {
 			at := p.entity.Position()
-			s.Strike(r, mgl32.Vec3{at[0], at[1] - eyeHeight, at[2]})
+			s.Strike(r, mgl32.Vec3{at[0], at[1] - posHeight, at[2]})
 		}
 	})
 }
@@ -89,7 +89,7 @@ func (s *Host) MobsIn(r *world.Region, pos mcdb.ChunkPos, dst []mgl32.Vec3) []mg
 		if at[0] < x0 || at[0] >= x0+16 || at[2] < z0 || at[2] >= z0+16 {
 			continue
 		}
-		dst = append(dst, mgl32.Vec3{at[0], at[1] - eyeHeight, at[2]})
+		dst = append(dst, mgl32.Vec3{at[0], at[1] - posHeight, at[2]})
 	}
 	return dst
 }

@@ -106,7 +106,7 @@ func (p *Player) setAnchorSpawn(pos cube.Pos) {
 	if p.spawn.set && p.spawn.dim == spawnNether && p.spawn.pos == pos {
 		return
 	}
-	feet := p.entity.Position().Sub(mgl32.Vec3{0, playerEyeHeight, 0})
+	feet := p.entity.Position().Sub(mgl32.Vec3{0, posHeight, 0})
 	stand := cube.Pos{int(math.Floor(float64(feet[0]))), int(math.Ceil(float64(feet[1]))), int(math.Floor(float64(feet[2])))}
 	if !p.spawnSet(spawnPointState{set: true, pos: pos, stand: stand, dim: spawnNether}) {
 		return
@@ -188,7 +188,7 @@ func (p *Player) anchorSpot(r *world.Region, take bool) (mgl32.Vec3, bool) {
 	if take {
 		p.s.setAnchorCharge(r, p.spawn.pos, b, anchorCharge(p, b)-1)
 	}
-	return mgl32.Vec3{float32(at[0]) + 0.5, float32(at[1]) + playerEyeHeight, float32(at[2]) + 0.5}, true
+	return mgl32.Vec3{float32(at[0]) + 0.5, float32(at[1]) + posHeight, float32(at[2]) + 0.5}, true
 }
 
 // standSpot is BDS's place search: where the player stood when it set the

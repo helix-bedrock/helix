@@ -36,7 +36,7 @@ func TestPearlIntoEndGateway(t *testing.T) {
 	})
 	want := mgl32.Vec3{11.5, -1, 11.5}
 	waitRegion(t, d, func(*world.Region) bool {
-		return pearl.gone && p.entity.Position().Sub(mgl32.Vec3{0, eyeHeight, 0}) == want
+		return pearl.gone && p.entity.Position().Sub(mgl32.Vec3{0, posHeight, 0}) == want
 	})
 }
 

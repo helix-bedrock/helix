@@ -138,7 +138,7 @@ func (p *Player) mobDebugAdd(r *world.Region, typ string, radius float32) string
 		if !ok || o.Dead() || typ != "" && o.m.Type() != typ {
 			continue
 		}
-		if e.Position().Sub(at).Len() > radius+eyeHeight {
+		if e.Position().Sub(at).Len() > radius+posHeight {
 			continue
 		}
 		if o.m.Trace() == nil {
@@ -201,7 +201,7 @@ func (p *Player) mobDebugPrune(r *world.Region) {
 
 // lookedAtMob is the nearest mob whose box p's look line passes through.
 func (p *Player) lookedAtMob(r *world.Region) *Mob {
-	eye := p.entity.Position()
+	eye := p.EyePosition()
 	dir := p.entity.Rotation().Direction()
 	var best *Mob
 	bestT := float32(mobDebugReach)

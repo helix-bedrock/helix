@@ -98,7 +98,7 @@ func TestLinkEndGateway(t *testing.T) {
 	})
 	runIn(t, d, func(*world.Region) { p.teleportFeet(mgl32.Vec3{8.5, -1, 0.5}, p.entity.Rotation()) })
 	want := mgl32.Vec3{1280.5, 77, 0.5}
-	waitArrival(t, d, p.entity, want, func(pos mgl32.Vec3) bool { return pos.Sub(mgl32.Vec3{0, eyeHeight, 0}) == want })
+	waitArrival(t, d, p.entity, want, func(pos mgl32.Vec3) bool { return pos.Sub(mgl32.Vec3{0, posHeight, 0}) == want })
 }
 
 // waitArrival waits until e is in the region of the chunk at to and there holds for its

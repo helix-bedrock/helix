@@ -23,6 +23,9 @@ type PlayerState struct {
 	// Region is the region the player was in; compare it with your own to know whether
 	// the player's live fields are yours to read.
 	Region *world.Region
+	// EyeHeight is how far above its feet the player's eyes were in its pose
+	// (Player.EyeHeight).
+	EyeHeight float32
 	// width and height are the player's box in its pose, which a selector's dx, dy and dz
 	// are held against.
 	width, height float32
@@ -33,7 +36,7 @@ type PlayerState struct {
 type seenState struct {
 	seq                       atomic.Uint32
 	x, y, z, yaw, pitch, head atomic.Uint32
-	width, height             atomic.Uint32
+	width, height, eye        atomic.Uint32
 	gameMode, level           atomic.Int32
 	region                    atomic.Pointer[world.Region]
 }
@@ -52,6 +55,7 @@ func (st *seenState) store(s PlayerState) {
 	st.region.Store(s.Region)
 	st.width.Store(math.Float32bits(s.width))
 	st.height.Store(math.Float32bits(s.height))
+	st.eye.Store(math.Float32bits(s.EyeHeight))
 	st.seq.Add(1)
 }
 
@@ -67,6 +71,7 @@ func (st *seenState) load() PlayerState {
 			Rotation: world.Rotation{Yaw: math.Float32frombits(st.yaw.Load()), Pitch: math.Float32frombits(st.pitch.Load()), HeadYaw: math.Float32frombits(st.head.Load())},
 			GameMode: st.gameMode.Load(), Level: st.level.Load(), Region: st.region.Load(),
 			width: math.Float32frombits(st.width.Load()), height: math.Float32frombits(st.height.Load()),
+			EyeHeight: math.Float32frombits(st.eye.Load()),
 		}
 		if st.seq.Load() == before {
 			return s
@@ -88,9 +93,9 @@ func (p *Player) publishState() {
 	p.tickRecipeUnlocking(p.seenItems.takeChanged())
 	width, height := p.bodySize()
 	p.seen.store(PlayerState{
-		Position: p.entity.Position().Sub(mgl32.Vec3{0, eyeHeight, 0}), Rotation: p.entity.Rotation(),
+		Position: p.entity.Position().Sub(mgl32.Vec3{0, posHeight, 0}), Rotation: p.entity.Rotation(),
 		GameMode: p.gameMode, Level: p.Level(), Region: p.entity.Region(),
-		width: width, height: height,
+		width: width, height: height, EyeHeight: p.EyeHeight(),
 	})
 }
 

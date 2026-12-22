@@ -119,7 +119,7 @@ func (p *Player) DebugTextTest() {
 			Location: protocol.Option(flatFloorAt(floor, 1, floorYaw)), Rotation: protocol.Option(mgl32.Vec3{90, floorYaw, 0}),
 			TotalTimeLeft: protocol.Option(float32(flatTestSeconds)), Colour: protocol.Option(hitboxColour), ExtraShapeData: flatData(d.short),
 		})
-		wall := mgl32.Vec3{feet[0] + float32(d.dx*flatTestWall), feet[1] + playerEyeHeight, feet[2] + float32(d.dz*flatTestWall)}
+		wall := mgl32.Vec3{feet[0] + float32(d.dx*flatTestWall), feet[1] + posHeight, feet[2] + float32(d.dz*flatTestWall)}
 		shapes = append(shapes, protocol.PrimitiveShape{
 			NetworkID: flatTestShapeBase + uint64(2*i+1), Type: protocol.Option(protocol.PrimitiveShapeText), //nolint:gosec // four
 			Location: protocol.Option(wall), Rotation: protocol.Option(mgl32.Vec3{0, wallYaw(d.look), 0}), Scale: protocol.Option(float32(flatWallScale)),

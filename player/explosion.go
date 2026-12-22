@@ -798,7 +798,7 @@ func (p *Player) BlastBox() (lo, hi mgl32.Vec3, ok bool) {
 		return lo, hi, false
 	}
 	at := p.entity.Position()
-	lo = mgl32.Vec3{at[0] - playerHalfWidth, at[1] - eyeHeight, at[2] - playerHalfWidth}
+	lo = mgl32.Vec3{at[0] - playerHalfWidth, at[1] - posHeight, at[2] - playerHalfWidth}
 	return lo, mgl32.Vec3{at[0] + playerHalfWidth, lo[1] + playerHeight, at[2] + playerHalfWidth}, true
 }
 

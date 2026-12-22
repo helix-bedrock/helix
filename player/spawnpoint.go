@@ -120,7 +120,7 @@ func (p *Player) forcedEyes() mgl32.Vec3 { return spawnEyes(p.spawn.stand) }
 
 // spawnEyes is the eye position of a player standing in the middle of the block at.
 func spawnEyes(at cube.Pos) mgl32.Vec3 {
-	return mgl32.Vec3{float32(at[0]) + 0.5, float32(at[1]) + eyeHeight, float32(at[2]) + 0.5}
+	return mgl32.Vec3{float32(at[0]) + 0.5, float32(at[1]) + posHeight, float32(at[2]) + 0.5}
 }
 
 // forcedRespawn is where a player comes back at its forced point in r, as BDS 1.26.70 does. A

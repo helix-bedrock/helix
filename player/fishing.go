@@ -645,7 +645,7 @@ func (h *FishingHook) ownerHolds(r *world.Region, pos mgl32.Vec3) bool {
 		return false
 	}
 	at := p.entity.Position()
-	d := mgl32.Vec3{pos[0] - at[0], pos[1] - (at[1] - eyeHeight), pos[2] - at[2]}
+	d := mgl32.Vec3{pos[0] - at[0], pos[1] - (at[1] - posHeight), pos[2] - at[2]}
 	return d.Dot(d) <= hookOwnerReach2
 }
 

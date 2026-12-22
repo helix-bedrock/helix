@@ -140,7 +140,9 @@ func facingTarget(out *command.Output, t command.TargetsOrNone) facingRule {
 func summonAt(src command.Source, out *command.Output, entity command.EntityType, pos mgl32.Vec3, face facingRule, o summonOptions) {
 	typ := string(entity)
 	yaw, pitch := src.Rotation()
-	yaw = face(world.Rotation{Yaw: yaw, HeadYaw: yaw, Pitch: pitch}, pos).Yaw
+	// The new entity's eye height is not known before it is made: its eyes are taken to be a
+	// standing player's height above pos, as before.
+	yaw = face(world.Rotation{Yaw: yaw, HeadYaw: yaw, Pitch: pitch}, pos.Add(mgl32.Vec3{0, player.StandEyeHeight, 0})).Yaw
 	if !strings.Contains(typ, ":") {
 		typ = "minecraft:" + typ
 	}

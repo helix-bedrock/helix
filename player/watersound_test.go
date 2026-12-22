@@ -57,7 +57,7 @@ func TestWaterSounds(t *testing.T) {
 	defer p.viewer.Close()
 	p.viewer.Move(world.ChunkPos(8, 8), 2)
 	waitZone(t, p.viewer)
-	eyes := mgl32.Vec3{8.5, -58 + eyeHeight, 8.5}
+	eyes := mgl32.Vec3{8.5, -58 + posHeight, 8.5}
 	p.entity = d.NewEntity(world.EntityConfig{UniqueID: int64(p.s.runtimeIDs.Add(1)), RuntimeID: p.s.runtimeIDs.Add(1), Pos: eyes, Viewer: p.viewer, Owner: p})
 	d.Add(p.entity)
 	p.move.velocity = mgl32.Vec3{0, -1, 0}

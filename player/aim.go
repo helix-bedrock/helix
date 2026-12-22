@@ -118,7 +118,7 @@ func absf(v float32) float32 { return float32(math.Abs(float64(v))) }
 
 // aimsAt reports whether the player looked at the box lo..hi in one of its latest inputs.
 func (p *Player) aimsAt(lo, hi mgl32.Vec3) bool {
-	eyes := p.entity.Position()
+	eyes := p.EyePosition()
 	crosshair := p.aim.mode == packet.InputModeMouse || p.aim.mode == packet.InputModeGamePad
 	if crosshair {
 		g := mgl32.Vec3{aimGrow, aimGrow, aimGrow}
@@ -216,7 +216,7 @@ func (p *Player) lagTicks() int64 {
 
 // inAttackReach reports whether the box lo..hi is within the player's attack reach of its eyes.
 func (p *Player) inAttackReach(lo, hi mgl32.Vec3) bool {
-	eyes := p.entity.Position()
+	eyes := p.EyePosition()
 	nearest := mgl32.Vec3{clamp32(eyes[0], lo[0], hi[0]), clamp32(eyes[1], lo[1], hi[1]), clamp32(eyes[2], lo[2], hi[2])}
 	limit := float32(attackReach + attackReachSlack)
 	if p.creative() {

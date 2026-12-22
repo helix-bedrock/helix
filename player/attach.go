@@ -24,10 +24,10 @@ const (
 	AttachMouth
 )
 
-// The player's attach point offsets, from BDS 1.26.60. A player's position is its eyes
-// (OffsetsComponent height offset 1.62001, set by the Player constructor), and the
+// The player's attach point offsets, from BDS 1.26.60. A player's position is its standing
+// eyes (OffsetsComponent height offset 1.62001, set by the Player constructor), and the
 // player sets none of the head, eyes, breathing or mouth offsets, so those four points are
-// the position itself. The drop offset is the one every actor starts with:
+// its eyes in its current pose (EyeHeight; BDS 1.26.70's camera offset). The drop offset is the one every actor starts with:
 // 0.2 down and 0.15 ahead, turned with the yaw.
 const (
 	attachDropDown  = 0.2
@@ -36,9 +36,9 @@ const (
 
 // AttachPos returns where point a is on the player now, as BDS's attach position
 // (through) works it out for a player:
-//   - feet and explosion: the eyes less the eye height;
+//   - feet and explosion: the position less posHeight;
 //   - body and weapon: the middle of the bounding box;
-//   - head, eyes, breathing, mouth: the eyes;
+//   - head, eyes, breathing, mouth: the eyes in the current pose (EyePosition);
 //   - drop: the eyes, 0.2 down and 0.15 ahead along the yaw.
 //
 // The zero vector if the player is not in a world. Runs: the player's region.
@@ -46,21 +46,21 @@ func (p *Player) AttachPos(a AttachPoint) mgl32.Vec3 {
 	if p.entity == nil {
 		return mgl32.Vec3{}
 	}
-	eyes := p.entity.Position()
 	switch a {
 	case AttachFeet, AttachExplosion:
-		return eyes.Sub(mgl32.Vec3{0, eyeHeight, 0})
+		return p.entity.Position().Sub(mgl32.Vec3{0, posHeight, 0})
 	case AttachBody, AttachWeapon:
 		lo, hi, _ := p.BlastBox()
 		return lo.Add(hi).Mul(0.5)
-	case AttachDrop:
-		yaw := float64(p.entity.Rotation().Yaw) * math.Pi / 180
-		return eyes.Add(mgl32.Vec3{
-			-float32(math.Sin(yaw)) * attachDropAhead,
-			-attachDropDown,
-			float32(math.Cos(yaw)) * attachDropAhead,
-		})
-	default:
+	}
+	eyes := p.EyePosition()
+	if a != AttachDrop {
 		return eyes
 	}
+	yaw := float64(p.entity.Rotation().Yaw) * math.Pi / 180
+	return eyes.Add(mgl32.Vec3{
+		-float32(math.Sin(yaw)) * attachDropAhead,
+		-attachDropDown,
+		float32(math.Cos(yaw)) * attachDropAhead,
+	})
 }

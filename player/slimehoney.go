@@ -93,6 +93,6 @@ func (p *Player) honeySlidePlayer(m *MoveInfo) {
 	if !ok {
 		return
 	}
-	feet := m.To.Sub(mgl32.Vec3{0, eyeHeight, 0})
+	feet := m.To.Sub(mgl32.Vec3{0, posHeight, 0})
 	playSound(r, at, p.s.blockSound(packet.SoundEventLand, feet, b).by(entityname.Player), p.viewer)
 }

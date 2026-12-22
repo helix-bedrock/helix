@@ -116,7 +116,7 @@ func vanillaFallDamage(p *Player, distance float32) {
 	if amp, ok := p.Effect(EffectJumpBoost); ok {
 		boost = float32(amp + 1)
 	}
-	feet := p.entity.Position().Sub(mgl32.Vec3{0, eyeHeight, 0})
+	feet := p.entity.Position().Sub(mgl32.Vec3{0, posHeight, 0})
 	pos := world.BlockAt(feet)
 	distance = p.s.fallOnDistance(r, feet, distance)
 	scale, cause := float32(1), DamageFall

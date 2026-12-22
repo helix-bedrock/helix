@@ -115,7 +115,7 @@ func TestPlayerData(t *testing.T) {
 		if loc.Position.Sub(feet).Len() > 1e-3 || loc.Dimension == nil || loc.Dimension != p.Dimension() {
 			t.Errorf("Location %+v, want feet %v in %p", loc, feet, p.Dimension())
 		}
-		if got := p.EyePosition().Sub(p.Position()); got.Sub(mgl32.Vec3{0, player.EyeHeight, 0}).Len() > 1e-4 {
+		if got := p.EyePosition().Sub(p.Position()); got.Sub(mgl32.Vec3{0, player.StandEyeHeight, 0}).Len() > 1e-4 {
 			t.Errorf("eyes %v above the feet", got)
 		}
 		if p.BlockPos() != world.BlockAt(feet) || p.EyeLocation().Position != p.EyePosition() {

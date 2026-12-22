@@ -52,7 +52,7 @@ func TestTouchesWater(t *testing.T) {
 	}{{4.5, 0, true}, {5.2, 0, true}, {5.4, 0, false}, {4.5, 0.5, true}, {4.5, 0.7, false}, {4.5, -1.5, false}, {4.5, -1, true}, {7.5, 0, true}, {7.9, 0, false}} {
 		var got bool
 		onRegion(d, func(r *world.Region) {
-			lo, hi := p.box(mgl32.Vec3{c.x, float32(y) + c.up + eyeHeight, 4.5})
+			lo, hi := p.box(mgl32.Vec3{c.x, float32(y) + c.up + posHeight, 4.5})
 			got = p.s.touchesWater(r, lo, hi)
 		})
 		if got != c.want {

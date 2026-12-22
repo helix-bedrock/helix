@@ -153,7 +153,7 @@ func (p *Player) tickPortal() {
 // portalBlocks reports whether the player's box is in a nether portal or end portal
 // block.
 func (p *Player) portalBlocks(r *world.Region) (nether, end bool) {
-	feet := p.entity.Position().Sub(mgl32.Vec3{0, eyeHeight, 0})
+	feet := p.entity.Position().Sub(mgl32.Vec3{0, posHeight, 0})
 	lo := world.BlockAt(feet.Sub(mgl32.Vec3{playerWidth / 2, 0, playerWidth / 2}))
 	hi := world.BlockAt(feet.Add(mgl32.Vec3{playerWidth / 2, playerHeight, playerWidth / 2}))
 	for x := lo[0]; x <= hi[0]; x++ {
@@ -186,13 +186,13 @@ func (p *Player) enterNetherPortal() {
 		return
 	}
 	eyes := p.entity.Position()
-	feet := eyes.Sub(mgl32.Vec3{0, eyeHeight, 0})
+	feet := eyes.Sub(mgl32.Vec3{0, posHeight, 0})
 	along := p.s.portals.Along(mcdb.Dimension(from), world.BlockAt(feet), feet)
 	target, _ := dimensionPos(mcdb.Dimension(from), to, feet)
 	target[0], target[2] = clampWorld(target[0]), clampWorld(target[2])
 	rg := dest.Range()
 	target[1] = min(max(target[1], float32(rg[0])), float32(rg[1]))
-	p.changeDimension(&dimMove{to: dest, eyes: target.Add(mgl32.Vec3{0, eyeHeight, 0}), rot: p.entity.Rotation(), arrive: func(r *world.Region) bool {
+	p.changeDimension(&dimMove{to: dest, eyes: target.Add(mgl32.Vec3{0, posHeight, 0}), rot: p.entity.Rotation(), arrive: func(r *world.Region) bool {
 		return p.arriveAtPortal(r, to, target, along)
 	}})
 }
@@ -267,7 +267,7 @@ func (p *Player) enterEndPortal() {
 	feet, _ := dimensionPos(mcdb.Overworld, mcdb.End, mgl32.Vec3{})
 	rot := p.entity.Rotation()
 	rot.Pitch = 0
-	p.changeDimension(&dimMove{to: p.s.end, eyes: feet.Add(mgl32.Vec3{0, eyeHeight, 0}), rot: rot, arrive: func(r *world.Region) bool {
+	p.changeDimension(&dimMove{to: p.s.end, eyes: feet.Add(mgl32.Vec3{0, posHeight, 0}), rot: rot, arrive: func(r *world.Region) bool {
 		if !p.areaLoaded(r, arrival) && p.portal.waited < arrivalWaitTicks {
 			return false
 		}
@@ -291,7 +291,7 @@ func (p *Player) leaveEnd() {
 // forcedFeet is where the player's feet go at its forced point in r. As measured on BDS, leaving
 // the End by its portal puts them on the block's corner, a respawn in its middle.
 func (p *Player) forcedFeet(r *world.Region, respawn bool) mgl32.Vec3 {
-	feet := p.forcedRespawn(r).Sub(mgl32.Vec3{0, eyeHeight, 0})
+	feet := p.forcedRespawn(r).Sub(mgl32.Vec3{0, posHeight, 0})
 	if !respawn {
 		feet[0], feet[2] = feet[0]-0.5, feet[2]-0.5
 	}
@@ -323,12 +323,12 @@ func (p *Player) toSpawn(respawn bool) {
 	bedSpawn := p.spawn.set && p.spawn.dim == spawnOverworld
 	if bedSpawn {
 		bed := p.spawn.pos
-		spawn = mgl32.Vec3{float32(bed[0]) + 0.5, float32(bed[1]) + 1 + eyeHeight, float32(bed[2]) + 0.5}
+		spawn = mgl32.Vec3{float32(bed[0]) + 0.5, float32(bed[1]) + 1 + posHeight, float32(bed[2]) + 0.5}
 	}
 	p.changeDimension(&dimMove{to: p.s.overworld, eyes: spawn, rot: p.entity.Rotation(), respawn: respawn, arrive: func(r *world.Region) bool {
 		if !bedSpawn {
 			if respawn {
-				p.teleportFeet(p.worldRespawn(r).Sub(mgl32.Vec3{0, eyeHeight, 0}), p.entity.Rotation())
+				p.teleportFeet(p.worldRespawn(r).Sub(mgl32.Vec3{0, posHeight, 0}), p.entity.Rotation())
 			}
 			return true
 		}
@@ -336,7 +336,7 @@ func (p *Player) toSpawn(respawn bool) {
 			return false
 		}
 		if at, ok := p.bedRespawn(r); ok {
-			p.teleportFeet(at.Sub(mgl32.Vec3{0, eyeHeight, 0}), p.entity.Rotation())
+			p.teleportFeet(at.Sub(mgl32.Vec3{0, posHeight, 0}), p.entity.Rotation())
 		}
 		return true
 	}})
@@ -408,7 +408,7 @@ func (p *Player) teleportFeet(feet mgl32.Vec3, rot world.Rotation) {
 
 // teleportFeetCause is teleportFeet telling the client the teleport's cause.
 func (p *Player) teleportFeetCause(feet mgl32.Vec3, rot world.Rotation, cause int32) {
-	eyes := feet.Add(mgl32.Vec3{0, eyeHeight, 0})
+	eyes := feet.Add(mgl32.Vec3{0, posHeight, 0})
 	if !p.entity.Apply(world.Movement{Pos: eyes, Rot: rot, Tick: p.entity.Tick()}) {
 		return
 	}

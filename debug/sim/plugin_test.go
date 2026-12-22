@@ -3,6 +3,7 @@ package sim
 import (
 	"context"
 	"errors"
+	"math"
 	"strconv"
 	"sync/atomic"
 	"testing"
@@ -281,6 +282,21 @@ func TestMovementStateEvents(t *testing.T) {
 	}
 	p.refuse.Store(false)
 	eventually(t, "the player to fly", func() bool { return on(flies) })
+	// Sneaking lowers the eyes to 1.27 above the feet; the position stays where it was.
+	eyesOK := func(pl *player.Player) bool {
+		want := float32(player.StandEyeHeight)
+		if pl.Moving(player.MoveSneaking) {
+			want -= 0.35
+		}
+		above := pl.EyePosition()[1] - pl.Position()[1]
+		return math.Abs(float64(pl.EyeHeight()-want)) < 1e-5 && math.Abs(float64(above-want)) < 1e-4
+	}
+	eventually(t, "the lowered eyes", func() bool {
+		return on(func(pl *player.Player) bool { return pl.Moving(player.MoveSneaking) && eyesOK(pl) })
+	})
+	eventually(t, "the standing eyes", func() bool {
+		return on(func(pl *player.Player) bool { return !pl.Moving(player.MoveSneaking) && eyesOK(pl) })
+	})
 	high := func(pl *player.Player) bool { return pl.Teleport(nil, to, world.Rotation{}) }
 	if !on(high) || p.teleports.Load() != 2 {
 		t.Errorf("not teleported, after %d events", p.teleports.Load())

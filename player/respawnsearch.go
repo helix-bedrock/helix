@@ -169,7 +169,7 @@ func (p *Player) worldRespawn(r *world.Region) mgl32.Vec3 {
 		pos, ok = q.fallback()
 	}
 	if ok {
-		return mgl32.Vec3{float32(pos[0]) + 0.5, float32(pos[1]) + eyeHeight, float32(pos[2]) + 0.5}
+		return mgl32.Vec3{float32(pos[0]) + 0.5, float32(pos[1]) + posHeight, float32(pos[2]) + 0.5}
 	}
 	return eyes
 }

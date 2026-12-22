@@ -76,7 +76,7 @@ func (p *Player) worldSpawn() (mgl32.Vec3, protocol.BlockPos) {
 			at[1] = lv.Surface
 		}
 	}
-	return mgl32.Vec3{float32(at[0]) + 0.5, float32(at[1]) + eyeHeight, float32(at[2]) + 0.5}, at
+	return mgl32.Vec3{float32(at[0]) + 0.5, float32(at[1]) + posHeight, float32(at[2]) + 0.5}, at
 }
 
 // announce tells everyone else of the player before it gets StartGame,
@@ -204,7 +204,7 @@ func (p *Player) enterWorld(spawn mgl32.Vec3, rot world.Rotation) {
 	p.viewer = p.addViewer(p.dim)
 	p.removed = make(chan lastPlace, 1)
 	// Until its first tick, others see where it spawns.
-	p.seen.store(PlayerState{Position: spawn.Sub(mgl32.Vec3{0, eyeHeight, 0}), Rotation: rot, GameMode: p.gameMode, Level: p.Level()})
+	p.seen.store(PlayerState{Position: spawn.Sub(mgl32.Vec3{0, posHeight, 0}), Rotation: rot, GameMode: p.gameMode, Level: p.Level(), EyeHeight: posHeight})
 	// The entity is kept before its region is told of it: no tick of its region can
 	// read what the player has not set yet.
 	p.entity = p.dim.NewEntity(p.entityConfig(spawn, rot))
