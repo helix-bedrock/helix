@@ -48,7 +48,15 @@ func (s ItemStack) Empty() bool { return s.Count == 0 || s.Name == "" }
 // stacksWith reports whether o can join s in one slot, as BDS matches
 // stacks: same item, aux value, block and data.
 func (s ItemStack) stacksWith(o ItemStack) bool {
-	return s.Name == o.Name && s.Meta == o.Meta && reflect.DeepEqual(s.Block, o.Block) && tagsEqual(s.Tag, o.Tag)
+	return s.Name == o.Name && s.Meta == o.Meta && sameBlock(s.Block, o.Block) && tagsEqual(s.Tag, o.Tag)
+}
+
+// sameBlock reports whether two saved blocks are the same block in the same state. The
+// version they were saved by does not count: an item from an older or a BDS world is the
+// same as one made today.
+func sameBlock(a, b map[string]any) bool {
+	return (a == nil) == (b == nil) && a[nbtkey.BlockName] == b[nbtkey.BlockName] &&
+		reflect.DeepEqual(a[nbtkey.States], b[nbtkey.States])
 }
 
 // tagsEqual reports whether two tags are the same. Held items (helditems.go) are the same
