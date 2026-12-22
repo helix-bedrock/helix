@@ -50,7 +50,8 @@ func TestTridentKiller(t *testing.T) {
 	var cr *player.Mob
 	start := mgl32.Vec3{ox + 2.125, oy + 1, ox + 1.875}
 	moved, hits := false, 0
-	last := float32(-1)
+	// The first hit can land before the first look at the creeper.
+	last := float32(20)
 	waitFor(t, "the creeper to die", func() bool {
 		var now int64
 		dead := false
@@ -74,7 +75,7 @@ func TestTridentKiller(t *testing.T) {
 				moved = true
 			}
 			if cr != nil && now > tick+22 {
-				if h := cr.Health(); last >= 0 && h < last {
+				if h := cr.Health(); h < last {
 					hits++
 				}
 				last = cr.Health()
@@ -89,7 +90,7 @@ func TestTridentKiller(t *testing.T) {
 	if !moved {
 		t.Fatal("the pistons never moved the trident")
 	}
-	if hits < 2 {
+	if hits != 3 {
 		t.Fatalf("creeper died after %d hits, want three of 8", hits)
 	}
 }
