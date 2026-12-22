@@ -247,7 +247,9 @@ func (b *Bot) read() {
 			b.mu.Lock()
 			b.texts = append(b.texts, *txt)
 			b.mu.Unlock()
-			continue
+			if !b.record[packet.IDText] {
+				continue
+			}
 		}
 		if b.record[pk.ID()] {
 			// The reader never releases what it decodes, so the packet stays the bot's.
