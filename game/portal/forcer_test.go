@@ -6,6 +6,7 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 
 	"github.com/helix-bedrock/world/cube"
+	"github.com/helix-bedrock/world/mcdb"
 )
 
 // TestRecordKeepsPlaceAlong is a traveller's way through two portals: it comes out as far
@@ -28,6 +29,20 @@ func TestRecordKeepsPlaceAlong(t *testing.T) {
 	} {
 		if got := c.to.at(from.along(c.feet)); got.Sub(c.want).Len() > 1e-4 {
 			t.Errorf("%s: out at %v, want %v", name, got, c.want)
+		}
+	}
+}
+
+// TestAlongOfAnotherPortal is a traveller in a portal without a record of its own: the place
+// along the nearest recorded one is only taken for a traveller that can touch it.
+func TestAlongOfAnotherPortal(t *testing.T) {
+	t.Parallel()
+	p := &Portals{Records: &Records{}}
+	p.Records.dims[mcdb.Overworld] = []Record{{Pos: cube.Pos{10, 64, 20}, Span: 2, XA: 1}}
+	for x, want := range map[float32]float32{10.5: 0.25, 9.75: -0.125, 18.5: UnknownAlong, 3.5: UnknownAlong} {
+		feet := mgl32.Vec3{x, 64, 20.5}
+		if got := p.Along(mcdb.Overworld, cube.Pos{int(x), 64, 20}, feet); got != want {
+			t.Errorf("at x %v: %v, want %v", x, got, want)
 		}
 	}
 }

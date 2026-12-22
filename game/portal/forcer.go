@@ -142,14 +142,24 @@ func (rec Record) at(along float32) mgl32.Vec3 {
 	return pos
 }
 
+// alongReach is how far past the ends of a portal, in blocks, a traveller that touches it can
+// stand.
+const alongReach = 1
+
 // Along is how far along the width of the portal near pos a traveller standing at feet is,
-// 0 to 1 inside it, or UnknownAlong when there is no portal record there.
+// 0 to 1 inside it, or UnknownAlong when there is no portal record there. A traveller too far
+// past the ends stands in another portal, one without a record: carrying that place over
+// would put it in a wall.
 func (p *Portals) Along(dim mcdb.Dimension, pos cube.Pos, feet mgl32.Vec3) float32 {
 	rec, _, ok := p.Records.Nearest(dim, pos, maxWidth)
 	if !ok || rec.Span <= 0 {
 		return UnknownAlong
 	}
-	return rec.along(feet)
+	along := rec.along(feet)
+	if reach := alongReach / float32(rec.Span); along < -reach || along > 1+reach {
+		return UnknownAlong
+	}
+	return along
 }
 
 // Make is BDS's PortalForcer building a portal for a traveller at from (
