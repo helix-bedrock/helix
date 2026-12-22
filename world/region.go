@@ -173,6 +173,9 @@ type Region struct {
 	// addsWait is set while in may hold entities to add, so a chunk's tick looks through it only
 	// then. Set under inMu.
 	addsWait atomic.Bool
+	// chunkTurn counts the chunks ticked, so an entity a block's tick adds is told from work
+	// queued before that chunk's turn (takeAdds).
+	chunkTurn atomic.Uint64
 	// adding is takeAdds' scratch list.
 	adding []*Entity
 	// flying are the entities with a Flight that tick this tick, in the order the chunks marked
@@ -233,6 +236,8 @@ type entry struct {
 	arrival bool
 	// add is an entity new to the world to put in the region (Dimension.Add), in place of fn.
 	add *Entity
+	// turn is the region's chunkTurn when it was queued.
+	turn uint64
 }
 
 // ID returns the region's ID, unique within its dimension. Runs: anywhere.
@@ -600,6 +605,7 @@ func (r *Region) chunkAt(pos cube.Pos) (*Chunk, bool) {
 // post queues e for the region's next tick.
 func (r *Region) post(e entry) {
 	r.inMu.Lock()
+	e.turn = r.chunkTurn.Load()
 	r.in = append(r.in, e)
 	if e.add != nil {
 		r.addsWait.Store(true)

@@ -3,6 +3,7 @@ package world
 import (
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/protocol/packet"
@@ -52,6 +53,9 @@ func TestAddedEntityFirstTick(t *testing.T) {
 	d.AddEntity(EntityConfig{UniqueID: 1, RuntimeID: 1, Viewer: v, Pos: mgl32.Vec3{8, 60, 8}})
 
 	first, added := map[string]uint64{}, map[string]uint64{}
+	// done is told once every entity ticked: no asking meanwhile, which queues work at the chunk
+	// too, at any moment of its tick.
+	done := make(chan struct{})
 	id := int64(1)
 	add := func(r *Region, name string, then func(r *Region)) {
 		id++
@@ -72,8 +76,18 @@ func TestAddedEntityFirstTick(t *testing.T) {
 				if then != nil {
 					then(e.Region())
 				}
+				if len(first) == 3 {
+					close(done)
+				}
 			},
 		})
+	}
+	// Work something else queued at the chunk before its blocks tick does not hold their entity up.
+	var other func(r *Region)
+	other = func(*Region) {
+		if len(first) < 3 {
+			d.RunAt(mcdb.ChunkPos{}, other)
+		}
 	}
 	ticker.add = func(r *Region) { add(r, "block", nil) }
 	runAt(t, d, mcdb.ChunkPos{}, func(r *Region) {
@@ -81,10 +95,15 @@ func TestAddedEntityFirstTick(t *testing.T) {
 			t.Error("the player is not here")
 		}
 		add(r, "queued", func(r *Region) { add(r, "entity", nil) })
+		d.RunAt(mcdb.ChunkPos{}, other)
 		b, _ := r.Block(cube.Pos{1, -64, 1}, 0)
 		r.ScheduleTick(cube.Pos{1, -64, 1}, b, 3, 0)
 	})
-	waitFor(t, "every entity to tick", func() bool { return ticksDone(t, d, first, 3) })
+	select {
+	case <-done:
+	case <-time.After(time.Minute):
+		t.Fatal("the entities never ticked")
+	}
 	runAt(t, d, mcdb.ChunkPos{}, func(*Region) {
 		for name, late := range map[string]uint64{"queued": 0, "block": 0, "entity": 1} {
 			if got := first[name] - added[name]; got != late {
@@ -99,11 +118,4 @@ func TestAddedEntityFirstTick(t *testing.T) {
 			}
 		}
 	})
-}
-
-// ticksDone reports whether n entities have ticked.
-func ticksDone(t *testing.T, d *Dimension, first map[string]uint64, n int) (done bool) {
-	t.Helper()
-	runAt(t, d, mcdb.ChunkPos{}, func(*Region) { done = len(first) >= n })
-	return done
 }

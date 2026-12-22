@@ -737,16 +737,18 @@ func (r *Region) showNew(e *Entity) {
 
 // takeAdds puts the entities waiting to join the region in it without waiting for its next
 // drain, so they tick this tick: those of the chunk at pos, or of every chunk if all is set. An
-// entity whose chunk is not loaded, or has other work queued before it, waits for the drain.
-// Runs: owner, while nothing goes through the entity lists.
+// entity whose chunk is not loaded, or has other work queued before it, waits for the drain. Work
+// queued before the chunk's turn to tick does not hold up what its blocks add: that is something
+// else, a command's or a plugin's, and must not make a block's entity a tick late. Runs: owner, while nothing goes through the entity lists.
 func (r *Region) takeAdds(pos mcdb.ChunkPos, all bool) {
 	if !r.addsWait.Load() {
 		return
 	}
 	r.inMu.Lock()
 	kept, waits := r.in[:0], false
+	turn := r.chunkTurn.Load()
 	for _, q := range r.in {
-		if q.add != nil && (all || q.pos == pos) && r.chunks[q.pos] != nil && !queuedAt(kept, q.pos) {
+		if q.add != nil && (all || q.pos == pos) && r.chunks[q.pos] != nil && !queuedAt(kept, q.pos, !all && q.turn == turn, turn) {
 			r.adding = append(r.adding, q.add)
 			continue
 		}
@@ -764,10 +766,11 @@ func (r *Region) takeAdds(pos mcdb.ChunkPos, all bool) {
 	r.adding = r.adding[:0]
 }
 
-// queuedAt reports whether list holds work at the chunk at pos.
-func queuedAt(list []entry, pos mcdb.ChunkPos) bool {
+// queuedAt reports whether list holds work at the chunk at pos, only what was queued in the chunk
+// turn given if inTurn is set.
+func queuedAt(list []entry, pos mcdb.ChunkPos, inTurn bool, turn uint64) bool {
 	for i := range list {
-		if list[i].at && list[i].pos == pos {
+		if list[i].at && list[i].pos == pos && (!inTurn || list[i].turn == turn) {
 			return true
 		}
 	}

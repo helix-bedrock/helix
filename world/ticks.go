@@ -1122,6 +1122,7 @@ func (r *Region) tickChunk(pos mcdb.ChunkPos, now, pass int64, speed int32) {
 		r.d.ticked.add(pos)
 	}
 	c.tickedAt = pass
+	r.chunkTurn.Add(1)
 	if c.col.Finalisation == chunk.FinalisationNeedsPopulation {
 		// BDS's LevelChunk tick: a chunk that needs population gets the spawner's
 		// post-process spawn before anything else ticks, then counts as done.
