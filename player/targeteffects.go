@@ -3,7 +3,7 @@ package player
 // Effects on an entity a selector picked, for /effect. BDS's /effect takes any entity:
 // a mob (an actor type with the Mob bit) gets or loses the effect as a potion would give
 // it, anything else fails with commands.effect.failure.notAMob. Every method here runs on
-// the region that owns the entity, as EntityTarget is only handed out there.
+// the region that owns the entity (RunOnTarget), IsMob anywhere.
 
 // targetMob is the mob behind the target, false when the entity is not one BDS counts as
 // a mob.

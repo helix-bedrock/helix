@@ -3,6 +3,7 @@ package player
 import (
 	"github.com/go-gl/mathgl/mgl32"
 
+	"github.com/helix-bedrock/helix/command"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/mcdb"
 	"github.com/helix-bedrock/world/nbtkey"
@@ -11,7 +12,7 @@ import (
 // feet is the bottom of the entity, which is not its position for all kinds: a boat's and a
 // minecart's lie above it.
 func (t EntityTarget) feet() mgl32.Vec3 {
-	at := t.e.Position()
+	at := t.position()
 	at[1] -= t.feetOffset()
 	return at
 }
@@ -34,8 +35,12 @@ func (t EntityTarget) feetOffset() float32 {
 // it rides first. A nil dim is the entity's own. One going to another dimension or to a chunk
 // its region does not hold is saved, taken out and made again there, as through a portal. It
 // reports false for an entity already gone, or one that is not saved and would have to be.
-// Runs: the region that handed the target out.
+// One of another region goes at its next tick. Runs: the region that handed the target out.
 func (t EntityTarget) Teleport(h *Host, dim *world.Dimension, feet mgl32.Vec3, rot world.Rotation) bool {
+	if t.seen != nil {
+		RunOnTarget(t, func(t command.Target) { t.(EntityTarget).Teleport(h, dim, feet, rot) })
+		return true
+	}
 	e := t.e
 	r := e.Region()
 	if r == nil || e.Removed() {

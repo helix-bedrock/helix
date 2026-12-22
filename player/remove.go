@@ -17,9 +17,14 @@ import (
 // leash and the mobs it holds by a leash are let go, all without a lead item dropping; a
 // container it carries (a chest boat or minecart) closes for its viewers and its items go with
 // it. Players are never removed: false for one, and for an entity already gone. Runs: the
-// player's region, the one that handed out an EntityTarget.
+// player's region; an entity of another one goes at its next tick.
 func (p *Player) RemoveEntity(t command.Target) bool {
 	et, ok := t.(EntityTarget)
+	if ok && et.seen != nil {
+		et.e.Doom()
+		et.e.Do(func(*world.Region) { p.s.takeOut(et.e, RemoveCommand) })
+		return true
+	}
 	return ok && et.e != nil && p.s.takeOut(et.e, RemoveCommand)
 }
 

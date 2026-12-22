@@ -178,14 +178,14 @@ func rides(rider, on command.Target) bool {
 	return false
 }
 
-// eachDone runs fn on every target and names those it reports true for. A player on another
+// eachDone runs fn on every target and names those it reports true for. One on another
 // region runs there at its next tick and is named.
 func eachDone(src command.Source, targets []command.Target, fn func(t command.Target) bool) rideNames {
 	var done rideNames
 	for _, t := range targets {
-		if p, ok := t.(*player.Player); ok && !player.RunsOn(src, p) {
-			p.Run(func(p *player.Player) { fn(p) })
-			done = append(done, p.Name())
+		if !player.OnSource(src, t) {
+			player.RunOnTarget(t, func(t command.Target) { fn(t) })
+			done = append(done, t.Name())
 			continue
 		}
 		if fn(t) {

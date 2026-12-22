@@ -656,6 +656,7 @@ func (r *Region) tick() {
 	r.coolRound()
 	t.mark(PhaseSave)
 	r.flushLight()
+	r.publishSeen()
 	r.handOff()
 	t.mark(PhaseHandOff)
 	if r.phaseRec != nil {

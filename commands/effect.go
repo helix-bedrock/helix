@@ -158,7 +158,7 @@ type effectHolder interface {
 }
 
 // onEachHolder runs fn on every target as BDS's /effect does: players through onEach, a
-// picked mob at once (it is on the runner's region), and any other entity fails with
+// picked mob at once or, on another region, at its next tick, and any other entity fails with
 // commands.effect.failure.notAMob.
 func onEachHolder(src command.Source, out *command.Output, targets []command.Target, fn func(h effectHolder) (key string, params []string, ok bool)) {
 	if len(targets) == 0 {
@@ -172,6 +172,15 @@ func onEachHolder(src command.Source, out *command.Output, targets []command.Tar
 		}
 		if !et.IsMob() {
 			out.Fail("commands.effect.failure.notAMob", et.Name())
+			continue
+		}
+		if !player.OnSource(src, et) {
+			runner, isPlayer := player.SourcePlayer(src)
+			player.RunOnTarget(et, func(t command.Target) {
+				if key, params, ok := fn(t.(player.EntityTarget)); key != "" && isPlayer && (!ok || runner.Host().GameRules().SendCommandFeedback) {
+					runner.Run(func(r *player.Player) { r.MessageTranslated(key, params...) })
+				}
+			})
 			continue
 		}
 		switch key, params, ok := fn(et); {

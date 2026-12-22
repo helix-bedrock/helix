@@ -109,8 +109,7 @@ func (c *ContextSource) Position() mgl32.Vec3 { return c.pos }
 func (c *ContextSource) Rotation() (yaw, pitch float32) { return c.yaw, c.pitch }
 
 // Targets resolves a selector from the context: @s is the executor, distances are measured
-// from the context's position, and @e sees the entities of the region the command runs on, or
-// of every region for the console.
+// from the context's position, and @e sees the entities of every region.
 func (c *ContextSource) Targets(sel command.Selector) []command.Target {
 	h, ok := SourceHost(c.origin)
 	if !ok {
@@ -128,7 +127,7 @@ func (c *ContextSource) Targets(sel command.Selector) []command.Target {
 		}
 		return []command.Target{e}
 	}
-	return h.selectFrom(self, sourceRegions(c, sel), c.dim, c.pos, sel)
+	return h.selectFrom(self, sourceSight(c, sel), c.dim, c.pos, sel)
 }
 
 // SourceDimension is the dimension a command's source runs in: an /execute context's, a
@@ -174,18 +173,30 @@ func SourceRegion(src command.Source) *world.Region {
 }
 
 // RunOnExecutor runs fn with the context where the command may touch its executor: at once
-// when the executor is not a player or is on the region the command runs on, else on the
-// executor's region at its next tick, as Player.Run does, with the context running there. It
+// when there is none or it is on the region the command runs on, else on the executor's
+// region at its next tick (RunOnTarget), with the context running there. It
 // reports whether fn ran at once; a later run's output cannot reach the caller.
 func (c *ContextSource) RunOnExecutor(fn func(c *ContextSource)) (now bool) {
-	p, ok := c.executor.(*Player)
-	if !ok || p == nil || RunsOn(c, p) {
+	if p, ok := c.executor.(*Player); c.executor == nil || ok && p == nil || OnSource(c, c.executor) {
 		fn(c)
 		return true
 	}
 	cp := *c
-	p.Run(func(p *Player) {
-		cp.runOn = p.entity.Region()
+	RunOnTarget(c.executor, func(t command.Target) {
+		switch t := t.(type) {
+		case *Player:
+			cp.runOn = t.entity.Region()
+		case EntityTarget:
+			cp.runOn = t.e.Region()
+		}
+		cp.executor = t
+		// What it was positioned at belongs to the region left, unless it is the executor.
+		if at, ok := cp.posEntity.(EntityTarget); ok {
+			cp.posEntity = nil
+			if e, ok := t.(EntityTarget); ok && e.e == at.e {
+				cp.posEntity = t
+			}
+		}
 		fn(&cp)
 	})
 	return false
@@ -238,10 +249,7 @@ func TargetPosition(t command.Target) (feet mgl32.Vec3, rot world.Rotation, dim 
 		}
 		return st.Position, st.Rotation, dim, true
 	case EntityTarget:
-		if r := e.e.Region(); r != nil {
-			dim = r.Dimension()
-		}
-		return e.feet(), e.e.Rotation(), dim, true
+		return e.feet(), e.Rotation(), e.e.Dimension(), true
 	}
 	return mgl32.Vec3{}, world.Rotation{}, nil, false
 }

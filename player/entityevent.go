@@ -22,8 +22,8 @@ func (m *Mob) RunEvent(event string) bool {
 // target's entity type, such as minecraft:cow, which the command's messages list. Mobs run
 // their entity file's event. A player reports true for an event of the player's entity file
 // (its raid omen events) and is not changed, as Helix has no raids yet; other entities have
-// no events and report false. An EntityTarget must be on the caller's region, as selectors
-// hand them out.
+// no events and report false. A mob of another region runs it at its next tick, and is answered
+// for by whether its file has the event.
 func RunEntityEvent(t command.Target, event string) (entityType string, ran bool) {
 	switch t := t.(type) {
 	case *Player:
@@ -31,6 +31,10 @@ func RunEntityEvent(t command.Target, event string) (entityType string, ran bool
 		return entityname.Player, ok
 	case EntityTarget:
 		if m, ok := t.e.Owner().(*Mob); ok {
+			if t.seen != nil {
+				RunOnTarget(t, func(t command.Target) { RunEntityEvent(t, event) })
+				return m.Type(), m.m.HasEvent(event)
+			}
 			return m.Type(), m.RunEvent(event)
 		}
 		return t.entityType(), false

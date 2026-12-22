@@ -1468,6 +1468,11 @@ func (m *Mob) RunEvent(name string) bool {
 	return m.inst.Execute(name, m.tester(nil))
 }
 
+// HasEvent reports whether the mob's file has the event. Runs: anywhere.
+func (m *Mob) HasEvent(name string) bool {
+	return m.inst != nil && m.inst.Definition().Events[name] != nil
+}
+
 // skeletonVariants are the variants BDS's skeleton class sets for each kind.
 var skeletonVariants = map[string]int32{
 	entityname.Skeleton: 0, entityname.WitherSkeleton: 1, entityname.Stray: 2,

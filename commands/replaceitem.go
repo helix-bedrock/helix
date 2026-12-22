@@ -248,8 +248,7 @@ func (w replacement) onTargets(src command.Source, out *command.Output, targets 
 	runner, isPlayer := player.SourcePlayer(src)
 	var done []string
 	for _, t := range targets {
-		p, ok := t.(*player.Player)
-		if !ok || player.RunsOn(src, p) {
+		if player.OnSource(src, t) {
 			if key, params := w.on(t, word, it); key != "" {
 				out.Fail(key, params...)
 				continue
@@ -257,12 +256,15 @@ func (w replacement) onTargets(src command.Source, out *command.Output, targets 
 			done = append(done, t.Name())
 			continue
 		}
-		p.Run(func(p *player.Player) {
-			key, params := w.on(p, word, it)
-			if key == "" && p.Host().GameRules().SendCommandFeedback {
-				key, params = "commands.replaceitem.success.entity", w.success(word, []string{p.Name()})
+		player.RunOnTarget(t, func(t command.Target) {
+			key, params := w.on(t, word, it)
+			if !isPlayer {
+				return
 			}
-			if key != "" && isPlayer {
+			if key == "" && runner.Host().GameRules().SendCommandFeedback {
+				key, params = "commands.replaceitem.success.entity", w.success(word, []string{t.Name()})
+			}
+			if key != "" {
 				runner.Run(func(r *player.Player) { r.MessageTranslated(key, params...) })
 			}
 		})

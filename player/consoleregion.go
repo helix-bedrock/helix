@@ -73,6 +73,22 @@ func sourceConsole(src command.Source) *ConsoleSource {
 	return c
 }
 
+// selectorSight is where a selector looks for entities.
+type selectorSight struct {
+	// regions are read and changed at once.
+	regions []*world.Region
+	// others has it look at the other regions' entities as those last wrote them down.
+	others bool
+}
+
+// sourceSight is where a source's selector looks: the region its command runs on and, written
+// down, every other, or for the console that waits every region, held. Runs: the source's
+// region.
+func sourceSight(src command.Source, sel command.Selector) selectorSight {
+	c := sourceConsole(src)
+	return selectorSight{regions: sourceRegions(src, sel), others: c == nil || !c.waits}
+}
+
 // sourceRegions are the regions whose entities and players' items a source's selector looks at:
 // the one its command runs on, or for the console every region, held, of its dimension or, for a
 // selector with no distance or box, of all of them, as with BDS. Runs: the source's region.

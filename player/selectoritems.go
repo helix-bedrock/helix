@@ -161,6 +161,14 @@ func (h *Host) publishItemsOf(r *world.Region) {
 
 // holds reports whether the entity has what every filter asks for. Runs: owner.
 func (t EntityTarget) holds(filters []command.ItemFilter) bool {
+	if d := t.detail(); d != nil {
+		for i := range filters {
+			if !filters[i].Enough(d.items.count(&filters[i])) {
+				return false
+			}
+		}
+		return true
+	}
 	for i := range filters {
 		if !filters[i].Enough(t.count(&filters[i])) {
 			return false
@@ -226,21 +234,8 @@ const (
 func (m *Mob) countContainer(f *command.ItemFilter, n *int32) {
 	slots := m.m.Inventory()
 	equip := min(len(m.m.EquipSlots()), len(slots))
-	first, last := 0, len(slots)
-	switch f.Location {
-	case "", "slot.inventory":
-	case "slot.saddle":
-		last = min(saddling+1, equip)
-	case "slot.armor":
-		first, last = barding, min(barding+1, equip)
-	case "slot.equippable":
-		last = equip
-	case "slot.chest":
-		if !m.m.HorseInventory() {
-			return
-		}
-		first = equip
-	default:
+	first, last, ok := containerPart(f.Location, len(slots), equip, m.m.HorseInventory())
+	if !ok {
 		return
 	}
 	for i := first; i < last; i++ {
@@ -248,8 +243,30 @@ func (m *Mob) countContainer(f *command.ItemFilter, n *int32) {
 	}
 }
 
+// containerPart is which of a mob's own slots a kind of slot names, from first to before last:
+// size is how many it has, equip how many of them it wears, and horse whether a chest follows
+// those. ok is false for a kind it has none of.
+func containerPart(location string, size, equip int, horse bool) (first, last int, ok bool) {
+	switch location {
+	case "", "slot.inventory":
+		return 0, size, true
+	case "slot.saddle":
+		return 0, min(saddling+1, equip), true
+	case "slot.armor":
+		return barding, min(barding+1, equip), true
+	case "slot.equippable":
+		return 0, equip, true
+	case "slot.chest":
+		return equip, size, horse
+	}
+	return 0, 0, false
+}
+
 // hasProperties checks the entity's properties. Runs: owner.
 func (t EntityTarget) hasProperties(filters []command.PropertyFilter) bool {
+	if d := t.detail(); d != nil {
+		return matchesProperties(d.defs, d.values, filters)
+	}
 	if m, ok := t.e.Owner().(*Mob); ok {
 		defs, values := m.m.Properties()
 		return matchesProperties(defs, values, filters)

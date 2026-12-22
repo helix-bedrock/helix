@@ -93,6 +93,27 @@ func newSelectorFilter(sel command.Selector, dim *world.Dimension, from mgl32.Ve
 	return f
 }
 
+// reachPad is how far past a selector's distance or box the position of an entity it finds may
+// be: more than half the widest entity's box.
+const reachPad = 16
+
+// reach is the corners of what r or dx, dy and dz leave to look through; false when neither
+// bounds it.
+func (f *selectorFilter) reach() (lo, hi mgl32.Vec3, ok bool) {
+	lo, hi, ok = f.lo, f.hi, f.boxed
+	for _, a := range f.sel.Args {
+		if a.Key != "r" || a.Negated {
+			continue
+		}
+		if v, err := strconv.ParseFloat(a.Value, 32); err == nil && v >= 0 {
+			d := mgl32.Vec3{float32(v), 0, float32(v)}
+			lo, hi, ok = f.at.Sub(d), f.at.Add(d), true
+		}
+	}
+	pad := mgl32.Vec3{reachPad, 0, reachPad}
+	return lo.Sub(pad), hi.Add(pad), ok
+}
+
 // inside reports whether a target's own box, lo to hi, touches the box of dx, dy and dz,
 // matching BDS: the block at the origin and as much further as each says, the way its sign
 // points. An axis left out is that one block.
@@ -191,6 +212,9 @@ func readActorShape(definition json.RawMessage) actorShape {
 // families are the entity's type families: a mob's as its component groups have them now,
 // another entity's from its definition.
 func (t EntityTarget) families(h *Host) []string {
+	if d := t.detail(); d != nil {
+		return d.families
+	}
 	if m, ok := t.e.Owner().(*Mob); ok {
 		return m.m.Families()
 	}
@@ -199,6 +223,9 @@ func (t EntityTarget) families(h *Host) []string {
 
 // body is the entity's box. Runs: owner.
 func (t EntityTarget) body(h *Host) (lo, hi mgl32.Vec3) {
+	if t.seen != nil {
+		return t.seen.Lo, t.seen.Hi
+	}
 	pos := t.e.Position()
 	half := float32(0)
 	switch o := t.e.Owner().(type) {

@@ -28,6 +28,7 @@ func (d *Dimension) newRegion(next time.Time) *Region {
 		byChunk: map[mcdb.ChunkPos][]*Entity{}, actorsByChunk: map[mcdb.ChunkPos]*actorList{}, lcg: randomTickSeed, light: &lightWork{},
 	}
 	d.regions = append(d.regions, r)
+	d.sched.regions.Add(1)
 	d.sched.Register(&r.gate)
 	return r
 }
@@ -43,6 +44,7 @@ func (d *Dimension) schedule(r *Region) {
 // d.mu.
 func (d *Dimension) kill(r *Region) {
 	r.state = stateDead
+	d.sched.regions.Add(-1)
 	d.sched.Unregister(&r.gate)
 	for s := range r.sections {
 		if d.sections[s] == r {

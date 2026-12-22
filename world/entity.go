@@ -38,6 +38,13 @@ type Entity struct {
 	// removed is set from anywhere by Remove.
 	inMu    sync.Mutex
 	removed bool
+	// todo is what commands of other regions queued on it (Do), and seen what they see of it,
+	// nil until its region wrote it down (publishSeen). Guarded by inMu.
+	todo []func(*Region)
+	seen *seenState
+	// rollAt is its place on the dimension's roll, from 1; 0 while it is not there. Guarded
+	// by the roll's lock.
+	rollAt int
 
 	// Owned by the entity's region.
 	pos      mgl32.Vec3
@@ -723,6 +730,7 @@ func (r *Region) addEntity(e *Entity) {
 func (r *Region) insertEntity(e *Entity) {
 	i, _ := slices.BinarySearchFunc(r.entities, e, byRuntimeID)
 	r.entities = slices.Insert(r.entities, i, e)
+	r.d.roll.add(e)
 	r.indexChunk(e)
 	if e.stray {
 		r.strays = append(r.strays, e)
@@ -912,6 +920,7 @@ func (r *Region) unloadChunkEntities(pos mcdb.ChunkPos) {
 // unload ends an entity that is in no region's lists any more.
 func unload(e *Entity) {
 	e.gone = true
+	e.d.roll.drop(e)
 	if e.conf.Unloaded != nil {
 		e.conf.Unloaded(e)
 	}
@@ -920,6 +929,7 @@ func unload(e *Entity) {
 // tickPlayers runs the players' ticks and the packets they queued, before the chunks tick,
 // as BDS handles packets before its level tick, in runtime ID order.
 func (r *Region) tickPlayers() {
+	r.runTodo()
 	r.sweepRemoved()
 	r.thinkers = r.thinkers[:0]
 	for _, e := range r.players {
@@ -1035,6 +1045,7 @@ func (r *Region) sweepRemoved() {
 		e.inMu.Unlock()
 		if rem {
 			r.removeEntity(e)
+			r.d.roll.drop(e)
 			if e.conf.Removed != nil {
 				e.conf.Removed(e)
 			}

@@ -39,7 +39,7 @@ func rideOf(t command.Target) (vehicle, bool) {
 
 // ownerOf is who a target's entity belongs to, nil for no entity.
 func ownerOf(t EntityTarget) any {
-	if t.e == nil {
+	if t.e == nil || t.seen != nil {
 		return nil
 	}
 	return t.e.Owner()
@@ -107,7 +107,7 @@ func StartRiding(rider, on command.Target, moveRide bool) bool {
 			return false
 		}
 		if moveRide {
-			EntityTarget{v.rideEntity()}.Teleport(t.s, nil, t.State().Position, v.rideEntity().Rotation())
+			EntityTarget{e: v.rideEntity()}.Teleport(t.s, nil, t.State().Position, v.rideEntity().Rotation())
 		}
 		if t.vehicle != nil {
 			letOff(t.vehicle, t)
@@ -119,7 +119,7 @@ func StartRiding(rider, on command.Target, moveRide bool) bool {
 			return false
 		}
 		if moveRide {
-			EntityTarget{v.rideEntity()}.Teleport(m.s, nil, t.feet(), v.rideEntity().Rotation())
+			EntityTarget{e: v.rideEntity()}.Teleport(m.s, nil, t.feet(), v.rideEntity().Rotation())
 		}
 		return m.s.mountMobOn(m.m, v)
 	}
@@ -239,6 +239,9 @@ func (s *Host) SummonAt(t command.Target, typ, event, name string) (command.Targ
 		st := t.State()
 		r, pos, yaw = st.Region, st.Position, st.Rotation.Yaw
 	case EntityTarget:
+		if t.seen != nil {
+			return nil, false
+		}
 		r, pos, yaw = t.e.Region(), t.e.Position(), t.e.Rotation().Yaw
 	}
 	if r == nil {
@@ -250,7 +253,7 @@ func (s *Host) SummonAt(t command.Target, typ, event, name string) (command.Targ
 			return nil, false
 		}
 		placed(e)
-		return EntityTarget{e}, true
+		return EntityTarget{e: e}, true
 	}
 	if !s.CanSpawnMob(typ) {
 		return EntityTarget{}, s.Summon(r.Dimension(), typ, pos, yaw, event)
@@ -267,7 +270,7 @@ func (s *Host) SummonAt(t command.Target, typ, event, name string) (command.Targ
 	if !o.spawnNow(r, SpawnCommand) {
 		return nil, false
 	}
-	return EntityTarget{o.entity}, true
+	return EntityTarget{e: o.entity}, true
 }
 
 // summonMethod is how a summoned mob's definition starts: with the event given, if any, in

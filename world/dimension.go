@@ -209,6 +209,11 @@ type Dimension struct {
 	bordersOff atomic.Bool
 	// entityLoader turns saved entities into live ones.
 	entityLoader atomic.Pointer[EntityLoader]
+	// entityLook describes entities to other regions; roll lists them, and asked is set once a
+	// command queued something on one of another region (seen.go).
+	entityLook atomic.Pointer[EntityLook]
+	roll       entityRoll
+	asked      atomic.Bool
 	// chunkHooks hears chunks load and unload.
 	chunkHooks atomic.Pointer[ChunkHooks]
 	// blockEntities makes block entities; listenerStates marks the states whose block entity

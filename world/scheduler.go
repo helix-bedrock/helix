@@ -15,6 +15,9 @@ import (
 // earliest runs first, so a slow region never slows the others. One
 // Scheduler is shared by every dimension of a server.
 type Scheduler struct {
+	// regions counts the regions of every dimension of the world.
+	regions atomic.Int32
+
 	mu    sync.Mutex
 	queue regionQueue
 	wake  chan struct{}

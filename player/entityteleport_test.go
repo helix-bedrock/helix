@@ -49,7 +49,7 @@ func TestTeleportMobOutOfUntickedChunk(t *testing.T) {
 			t.Fatalf("spawned in chunk %v", got)
 		}
 		to := mgl32.Vec3{632.5, y + 3, 8.5}
-		if !(EntityTarget{o.entity}).Teleport(s.p.s, nil, to, world.Rotation{Yaw: 90}) {
+		if !(EntityTarget{e: o.entity}).Teleport(s.p.s, nil, to, world.Rotation{Yaw: 90}) {
 			t.Fatal("not teleported")
 		}
 		if got := o.entity.Position(); got != to || o.entity.Chunk() != ticks {

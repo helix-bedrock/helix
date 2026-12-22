@@ -85,6 +85,6 @@ func (s *Host) SpreadTo(t command.Target, feet mgl32.Vec3) {
 			}
 		})
 	case EntityTarget:
-		t.Teleport(s, nil, feet, t.e.Rotation())
+		t.Teleport(s, nil, feet, t.Rotation())
 	}
 }

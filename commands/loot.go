@@ -434,7 +434,7 @@ func (c lootEntityCount) put(run *lootRun, items []player.ItemStack) {
 }
 
 // replace gives every target the items in its slots, a line for each, up to the first that
-// cannot take them. A player on another region is served on its own next tick, and a player who
+// cannot take them. One on another region is served on its own next tick, and a player who
 // ran the command is told of it then.
 func (c lootEntity) replace(run *lootRun, items []player.ItemStack, count int) {
 	if len(c.Entity.List) == 0 {
@@ -443,8 +443,7 @@ func (c lootEntity) replace(run *lootRun, items []player.ItemStack, count int) {
 	}
 	runner, isPlayer := player.SourcePlayer(run.src)
 	for _, t := range c.Entity.List {
-		p, ok := t.(*player.Player)
-		if !ok || player.RunsOn(run.src, p) {
+		if player.OnSource(run.src, t) {
 			key, params, ok := c.fill(run.h, t, items, count)
 			if !ok {
 				run.out.Fail(key, params...)
@@ -453,9 +452,9 @@ func (c lootEntity) replace(run *lootRun, items []player.ItemStack, count int) {
 			run.out.Success(key, params...)
 			continue
 		}
-		p.Run(func(p *player.Player) {
-			key, params, ok := c.fill(p.Host(), p, items, count)
-			if isPlayer && (!ok || p.Host().GameRules().SendCommandFeedback) {
+		player.RunOnTarget(t, func(t command.Target) {
+			key, params, ok := c.fill(run.h, t, items, count)
+			if isPlayer && (!ok || run.h.GameRules().SendCommandFeedback) {
 				runner.Run(func(r *player.Player) { r.MessageTranslated(key, params...) })
 			}
 		})

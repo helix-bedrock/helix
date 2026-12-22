@@ -30,23 +30,22 @@ func (v verdict) tell(out *command.Output, names []string) {
 }
 
 // tally runs fn on every target and answers one line per verdict, in the verdicts' order. fn
-// gives the index of the verdict. Entities and players on the runner's own region run at once;
-// a player elsewhere runs on its own region's next tick, and a player who ran the command is
+// gives the index of the verdict. Those on the runner's own region run at once;
+// one elsewhere runs on its own region's next tick, and a player who ran the command is
 // told that one's line then, as onEach does.
 func tally(src command.Source, out *command.Output, targets []command.Target, verdicts []verdict, fn func(t command.Target) int) {
 	runner, isPlayer := player.SourcePlayer(src)
 	names := make([][]string, len(verdicts))
 	for _, t := range targets {
-		p, ok := t.(*player.Player)
-		if !ok || player.RunsOn(src, p) {
+		if player.OnSource(src, t) {
 			i := fn(t)
 			names[i] = append(names[i], t.Name())
 			continue
 		}
-		p.Run(func(p *player.Player) {
-			v := verdicts[fn(p)]
-			if isPlayer && (!v.ok || p.Host().GameRules().SendCommandFeedback) {
-				params := append(append([]string{}, v.before...), p.Name())
+		player.RunOnTarget(t, func(t command.Target) {
+			v := verdicts[fn(t)]
+			if isPlayer && (!v.ok || runner.Host().GameRules().SendCommandFeedback) {
+				params := append(append([]string{}, v.before...), t.Name())
 				runner.Run(func(r *player.Player) { r.MessageTranslated(v.key, params...) })
 			}
 		})

@@ -94,21 +94,23 @@ var commandGameModes = map[string]int32{
 }
 
 // selectPlayers resolves a selector to players: a name, @s and @initiator (the runner),
-// @a (everyone), @e (everyone and the entities of the runner's region), @p (nearest) and @r (random),
+// @a (everyone), @e (everyone and every entity), @p (nearest) and @r (random),
 // that pass every argument; c counts last, once they are sorted. Players are read through
 // State, so every region's are seen. self may be nil (the console). dim is the dimension
 // the command runs in and from where.
 func (h *Host) selectPlayers(self *Player, dim *world.Dimension, from mgl32.Vec3, sel command.Selector) []command.Target {
-	var regions []*world.Region
+	in := selectorSight{others: true}
 	if self != nil {
-		regions = []*world.Region{self.entity.Region()}
+		if r := self.entity.Region(); r != nil {
+			in.regions = []*world.Region{r}
+		}
 	}
-	return h.selectFrom(self, regions, dim, from, sel)
+	return h.selectFrom(self, in, dim, from, sel)
 }
 
-// selectFrom resolves a selector as selectPlayers does, with @e seeing the entities of
-// the regions given. An argument that is not read here matches nobody.
-func (h *Host) selectFrom(self *Player, regions []*world.Region, dim *world.Dimension, from mgl32.Vec3, sel command.Selector) []command.Target {
+// selectFrom resolves a selector as selectPlayers does, with @e seeing the entities
+// in sees. An argument that is not read here matches nobody.
+func (h *Host) selectFrom(self *Player, in selectorSight, dim *world.Dimension, from mgl32.Vec3, sel command.Selector) []command.Target {
 	if sel.Kind == "" {
 		for _, o := range h.Online() {
 			if strings.EqualFold(o.name, sel.Name) {
@@ -119,7 +121,7 @@ func (h *Host) selectFrom(self *Player, regions []*world.Region, dim *world.Dime
 	}
 	filter := newSelectorFilter(sel, dim, from)
 	if len(sel.Items) > 0 {
-		for _, r := range regions {
+		for _, r := range in.regions {
 			h.publishItemsOf(r)
 		}
 	}
@@ -132,8 +134,11 @@ func (h *Host) selectFrom(self *Player, regions []*world.Region, dim *world.Dime
 		list[i].t = list[i].p
 	}
 	if sel.Kind == "e" {
-		for _, r := range regions {
+		for _, r := range in.regions {
 			list = h.appendSelectedEntities(list, r, &filter)
+		}
+		if in.others {
+			list = h.appendSeenEntities(list, in.regions, &filter)
 		}
 	}
 	list = orderSelected(list, sel)
@@ -187,9 +192,9 @@ func (h *Host) matchesScores(k scoreboard.Key, sel command.Selector) bool {
 }
 
 // matchesEntity checks an entity against a selector's arguments; any player-only one (m, l,
-// lm) leaves it out. Runs: the entity's region.
+// lm) leaves it out. Runs: the entity's region, or anywhere for one of another region.
 func (h *Host) matchesEntity(t EntityTarget, f *selectorFilter) bool {
-	if r := t.e.Region(); r == nil || f.elsewhere(r.Dimension()) || f.turned && !f.facing(t.e.Rotation()) {
+	if t.seen == nil && t.e.Region() == nil || f.elsewhere(t.e.Dimension()) || f.turned && !f.facing(t.Rotation()) {
 		return false
 	}
 	if f.boxed {
@@ -197,7 +202,7 @@ func (h *Host) matchesEntity(t EntityTarget, f *selectorFilter) bool {
 			return false
 		}
 	}
-	dist := t.e.Position().Sub(f.at).Len()
+	dist := t.position().Sub(f.at).Len()
 	for _, a := range f.sel.Args {
 		var ok bool
 		switch a.Key {
