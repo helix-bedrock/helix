@@ -469,6 +469,7 @@ func (m *Mob) apply(e *world.Entity) {
 	m.syncProperties()
 	if m.m.Seats() != nil {
 		settleRiders(m)
+		checkRidden(m, e.Region())
 	}
 	if !m.m.Dead() && len(*m.m.Effects()) > 0 {
 		m.tickEffects()

@@ -166,6 +166,14 @@ func settleRiders(v vehicle) {
 	}
 }
 
+// checkRidden asks for the world-wide check of every entity's chunk while v carries a rider,
+// as BDS's placing of passengers on their vehicle does each tick (world.Dimension.CheckEntityChunks).
+func checkRidden(v vehicle, r *world.Region) {
+	if s := v.riders(); s != nil && len(s.Riders()) != 0 {
+		r.Dimension().CheckEntityChunks()
+	}
+}
+
 // showSeat tells everyone the player sits or no longer does, with where.
 func (p *Player) showSeat(on bool) {
 	p.riding = on

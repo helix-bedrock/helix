@@ -155,6 +155,7 @@ func (c *Cushion) tick(e *world.Entity) {
 		return
 	}
 	keepSeats(c)
+	checkRidden(c, r)
 	if b, ok := r.Block(world.BlockAt(e.Position()), 0); ok && c.s.lavaBlock(b) {
 		c.Break(r, true)
 		return

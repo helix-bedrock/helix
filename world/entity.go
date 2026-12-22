@@ -48,7 +48,7 @@ type Entity struct {
 	moved    bool
 	gone     bool
 	// stray is set while the entity is kept in a chunk its position has left (Region.strays),
-	// since the world's count of created entities (Scheduler.created) was strayAt.
+	// since the world's count of chunk checks (Scheduler.checks) was strayAt.
 	stray   bool
 	strayAt uint64
 	// box is the actor's box as its owner last set it (SetActorBox). actors is the chunk
@@ -279,12 +279,12 @@ func (d *Dimension) SetEntityLoader(fn EntityLoader) { d.entityLoader.Store(&fn)
 
 // AddLoadedEntity adds an entity from the saved data of the chunk at pos,
 // which it stays in whatever its position says, until it moves, the chunk ticks or the
-// world gets another entity (see Region.settleStrays). Runs: only in an EntityLoader.
+// world checks every entity's chunk (see Region.settleStrays). Runs: only in an EntityLoader.
 func (r *Region) AddLoadedEntity(pos mcdb.ChunkPos, conf EntityConfig) *Entity {
 	e := &Entity{d: r.d, conf: conf, pos: conf.Pos, rot: conf.Rot, chunk: pos}
-	r.d.sched.created.Add(1)
+	r.d.sched.checks.Add(1)
 	if chunkOf(conf.Pos) != pos {
-		e.stray, e.strayAt = true, r.d.sched.created.Load()
+		e.stray, e.strayAt = true, r.d.sched.checks.Load()
 	}
 	r.addEntity(e)
 	return e
@@ -462,7 +462,7 @@ func (e *Entity) Apply(m Movement) bool {
 		}
 	case !m.Teleport && r.simulating && !r.entityTicks(e):
 		if !e.stray {
-			e.stray, e.strayAt = true, r.d.sched.created.Load()
+			e.stray, e.strayAt = true, r.d.sched.checks.Load()
 			r.strays = append(r.strays, e)
 		}
 	default:
@@ -486,23 +486,38 @@ func (r *Region) changeChunk(e *Entity, c mcdb.ChunkPos) {
 // BDS, an entity changes chunk from its own tick, so one something else moved (a piston
 // pulling it, say) out of a loaded chunk that does not tick stays in that chunk: it does not
 // tick, is saved there and is shown to whoever sees that chunk, wherever it stands. It goes
-// to its own chunk once the old one ticks, or once any entity is created in the world, when
-// BDS checks them all. Runs at the end of the tick, so it ticks and is shown from the next.
+// to its own chunk once the old one ticks, or after the next check of every entity's chunk
+// in the world (Dimension.CheckEntityChunks). Runs at the end of the tick, so it ticks and
+// is shown from the next.
 func (r *Region) settleStrays() {
 	if len(r.strays) == 0 {
 		return
 	}
-	created := r.d.sched.created.Load()
+	checks := r.d.sched.checks.Load()
 	for i := 0; i < len(r.strays); {
 		e := r.strays[i]
 		c := chunkOf(e.pos)
-		if e.strayAt == created && !r.entityTicks(e) || !r.canEnter(c) {
+		if e.strayAt == checks && !r.entityTicks(e) || !r.canEnter(c) {
 			i++
 			continue
 		}
 		r.changeChunk(e, c) // takes e out of strays
 	}
 }
+
+// CheckEntityChunks has every entity kept in a chunk its position has left go to the chunk
+// it stands in at the end of this tick, in every dimension (Region.settleStrays). BDS checks
+// every entity's chunk in a tick where something left a position change for that world-wide
+// pass to finish. Measured on BDS 1.26.70, that is: an entity being created or loaded
+// (players joining too), a /tp of any entity, and each tick of a vehicle that carries a rider
+// or of a minecart on a rail. Removing or killing an entity, effects, equipment, knockback,
+// falling, walking, water, block entities, a player leaving and a chunk unloading do not.
+// Runs: anywhere.
+func (d *Dimension) CheckEntityChunks() { d.sched.checks.Add(1) }
+
+// EntityChunkChecks is how many world-wide checks of every entity's chunk have been asked for
+// (CheckEntityChunks), entities created or loaded included. Runs: anywhere.
+func (d *Dimension) EntityChunkChecks() uint64 { return d.sched.checks.Load() }
 
 // dropStray takes e out of the region's list of stray entities. It stays marked stray, for
 // the region it goes to when this one splits.
@@ -620,7 +635,7 @@ func (r *Region) AddEntityNow(conf EntityConfig) (*Entity, bool) {
 // addNew takes an entity new to the world into the region, which lets every stray one go to
 // its own chunk (settleStrays).
 func (r *Region) addNew(e *Entity) {
-	r.d.sched.created.Add(1)
+	r.d.CheckEntityChunks()
 	r.addEntity(e)
 }
 

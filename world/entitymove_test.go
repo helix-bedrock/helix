@@ -162,6 +162,33 @@ func TestPulledEntityReleasedFromOtherDimension(t *testing.T) {
 	w.wantReleased(e)
 }
 
+// TestPulledEntityReleasedByCheck checks a world-wide chunk check with no new entity (a /tp,
+// a ridden vehicle, a cart on a rail) releases it too.
+func TestPulledEntityReleasedByCheck(t *testing.T) {
+	w := openStrayWorld(t, t.TempDir(), nil)
+	e := w.pulled()
+	w.d.CheckEntityChunks()
+	w.wantReleased(e)
+}
+
+// TestPulledEntityWaitsAfterRemoval checks taking another entity out of the world does not
+// release it, as on BDS.
+func TestPulledEntityWaitsAfterRemoval(t *testing.T) {
+	w := openStrayWorld(t, t.TempDir(), nil)
+	var other *Entity
+	w.run(func(r *Region) {
+		other, _ = r.AddEntityNow(EntityConfig{UniqueID: 8, RuntimeID: 8, Pos: mgl32.Vec3{74.5, 0, 8.5}})
+	})
+	e := w.pulled()
+	other.Remove()
+	w.pass()
+	w.run(func(r *Region) {
+		if !e.stray || len(r.strays) != 1 {
+			t.Error("removing another entity released it")
+		}
+	})
+}
+
 func TestPulledEntityReleasedByItsChunkTicking(t *testing.T) {
 	w := openStrayWorld(t, t.TempDir(), nil)
 	e := w.pulled()

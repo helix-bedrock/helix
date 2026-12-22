@@ -318,6 +318,7 @@ func (m *Minecart) tick(e *world.Entity) {
 		return
 	}
 	m.settleRiders()
+	checkRidden(m, r)
 	lo, hi := cartBox(e.Position())
 	if len(m.awayIDs) != 0 {
 		// A saved rider that does not show up soon after the cart loads lost its seat.
@@ -462,6 +463,9 @@ func (m *Minecart) move(r *world.Region, start mgl32.Vec3) mgl32.Vec3 {
 		}
 		return m.moveBy(r, start, m.vel)
 	}
+	// BDS puts a cart on its rail through the world-wide position pass, which checks every
+	// entity's chunk each tick a cart is on a rail (world.Dimension.CheckEntityChunks).
+	r.Dimension().CheckEntityChunks()
 	blocks := m.s.reg.Blocks
 	states := blocks.States(block)
 	dir := railDir(states)

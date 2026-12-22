@@ -288,6 +288,7 @@ func (b *Boat) tick(e *world.Entity) {
 		return
 	}
 	keepSeats(b)
+	checkRidden(b, r)
 	lo, hi := boatBox(e.Position())
 	b.s.carryMobs(b, lo, hi, b.away())
 	b.dropGoneViewers(r)

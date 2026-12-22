@@ -358,3 +358,33 @@ func TestCartLandsOnCart(t *testing.T) {
 		}
 	})
 }
+
+// TestCartChecksEntityChunks checks a cart asks for the world-wide check of every entity's
+// chunk each tick it is on a rail or carries a rider, and not otherwise, as on BDS.
+func TestCartChecksEntityChunks(t *testing.T) {
+	t.Parallel()
+	rising := func(d *world.Dimension) bool {
+		var before uint64
+		onRegion(d, func(*world.Region) { before = d.EntityChunkChecks() })
+		for range 3 {
+			onRegion(d, func(*world.Region) {})
+		}
+		var after uint64
+		onRegion(d, func(*world.Region) { after = d.EntityChunkChecks() })
+		return after > before
+	}
+	p, d, y := cartWorld(t, blockname.Rail, railStates(0))
+	p.s.SpawnMinecart(d, nameMinecart, mgl32.Vec3{10.5, float32(y) + 0.5, 5.5})
+	if !rising(d) {
+		t.Error("a cart on a rail asked for no check")
+	}
+	p, d, y = cartWorld(t, blockname.Stone, nil)
+	m := p.s.SpawnMinecart(d, nameMinecart, mgl32.Vec3{10.5, float32(y) + 1, 5.5})
+	if rising(d) {
+		t.Error("an empty cart off the rails asked for a check")
+	}
+	onRegion(d, func(*world.Region) { mount(m, p) })
+	if !rising(d) {
+		t.Error("a ridden cart asked for no check")
+	}
+}
