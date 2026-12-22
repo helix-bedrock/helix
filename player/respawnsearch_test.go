@@ -35,8 +35,12 @@ func TestRespawnFallbackLeavesOverSpawn(t *testing.T) {
 	if int(got[0]) == 8 && int(got[2]) == 8 {
 		t.Fatalf("respawned in the spawn's leaves at %v", got)
 	}
-	if dx, dz := got[0]-8.5, got[2]-8.5; dx*dx+dz*dz > fallbackRadius*fallbackRadius || floorInt(feet+0.01) != int32(y) {
-		t.Fatalf("respawn %v is not on the ground within 16 blocks (ground top %d)", got, y)
+	ground := int32(y) //nolint:gosec // small test height
+	if int(got[0]) == 10 && got[2] >= 0 && got[2] < 16 {
+		ground++ // on top of cartWorld's row of stone
+	}
+	if dx, dz := got[0]-8.5, got[2]-8.5; dx*dx+dz*dz > fallbackRadius*fallbackRadius || floorInt(feet+0.01) != ground {
+		t.Fatalf("respawn %v is not on the ground within 16 blocks (ground top %d)", got, ground)
 	}
 }
 
