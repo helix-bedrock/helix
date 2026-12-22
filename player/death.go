@@ -90,20 +90,32 @@ func (p *Player) announceDeath(d deathChoice) {
 	}
 }
 
-// deathMessage is the translation key BDS picks for a cause, for the causes
-// Helix deals; empty for any other. BDS also has a second key for some falls,
-// whose condition is not read yet.
-func deathMessage(src DamageSource) string {
+// deathFallHigh is the fall distance above which BDS says the player fell from a high place.
+const deathFallHigh = 5
+
+// deathMessage is the translation key BDS picks for a cause; fall is how far the player had
+// fallen. It is empty for a projectile someone shot, whose key is not known yet.
+func deathMessage(src DamageSource, fall float32) string {
 	switch src.Cause {
 	case DamageFall:
+		if fall > deathFallHigh {
+			return "death.fell.accident.generic"
+		}
 		return "death.attack.fall"
+	case DamageEntityExplosion:
+		if src.Attacker != nil || src.Name != "" {
+			return "death.attack.explosion.player"
+		}
+		return "death.attack.explosion"
 	case DamageEntityAttack:
 		if src.Attacker == nil && src.Name != "" {
 			return "death.attack.mob"
 		}
-		return "death.attack.player"
+		if src.Attacker != nil {
+			return "death.attack.player"
+		}
 	case DamageMagic:
-		if src.Name != "" {
+		if src.Attacker != nil || src.Name != "" {
 			return "death.attack.indirectMagic"
 		}
 	case DamageStarve:
@@ -118,9 +130,60 @@ func deathMessage(src DamageSource) string {
 		if src.Block == blockname.SweetBerryBush {
 			return "death.attack.sweetBerry"
 		}
-		return "death.attack.cactus"
+		if src.Block == blockname.Cactus {
+			return "death.attack.cactus"
+		}
+	case DamageMagma:
+		if src.Block != "" {
+			return "death.attack.magma"
+		}
 	}
-	return ""
+	if src.Attacker != nil || src.Name != "" {
+		switch src.Cause {
+		case causeThorns:
+			return "death.attack.thorns"
+		case DamageSonicBoom:
+			return "death.attack.sonicBoom.player"
+		case causeProjectile:
+			return ""
+		}
+	}
+	return worldDeathMessage(src.Cause)
+}
+
+// worldDeathMessage is the key for a cause with no actor behind it.
+func worldDeathMessage(c DamageCause) string {
+	switch c {
+	case DamageSuffocation:
+		return "death.attack.inWall"
+	case DamageDrowning:
+		return "death.attack.drown"
+	case DamageBlockExplosion:
+		return "death.attack.explosion.by.bed"
+	case DamageVoid:
+		return "death.attack.outOfWorld"
+	case DamageMagic:
+		return "death.attack.magic"
+	case DamageWither:
+		return "death.attack.wither"
+	case causeAnvil:
+		return "death.attack.anvil"
+	case DamageFlyIntoWall:
+		return "death.attack.flyIntoWall"
+	case DamageFireworks:
+		return "death.attack.fireworks"
+	case DamageLightning:
+		return "death.attack.lightningBolt"
+	case DamageFreezing:
+		return "death.attack.freeze"
+	case causeStalactite:
+		return "death.attack.stalactite"
+	case causeStalagmite:
+		return "death.attack.stalagmite"
+	case DamageSonicBoom:
+		return "death.attack.sonicBoom"
+	}
+	return "death.attack.generic"
 }
 
 // actorLocName is how BDS names an actor of typ in a death message: a translation of its type.

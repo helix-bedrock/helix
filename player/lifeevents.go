@@ -95,9 +95,9 @@ func (p *Player) deathChoice(src DamageSource) deathChoice {
 }
 
 // deathText is BDS's death message for the player killed by src: its translation key, empty
-// for a cause Helix has none for, and its parameters.
+// for a projectile someone shot, and its parameters.
 func deathText(p *Player, src DamageSource) (string, []string) {
-	key := deathMessage(src)
+	key := deathMessage(src, p.move.fall)
 	if key == "" {
 		return "", nil
 	}

@@ -35,3 +35,27 @@ func TestDropSlots(t *testing.T) {
 		t.Fatalf("drop pass: %v, thrown %v", slots, thrown)
 	}
 }
+
+func TestDeathMessage(t *testing.T) {
+	for _, c := range []struct {
+		src  DamageSource
+		fall float32
+		want string
+	}{
+		{DamageSource{Cause: DamageFall}, 5, "death.attack.fall"},
+		{DamageSource{Cause: DamageFall}, 5.1, "death.fell.accident.generic"},
+		{DamageSource{Cause: DamageDrowning}, 0, "death.attack.drown"},
+		{DamageSource{Cause: DamageVoid}, 40, "death.attack.outOfWorld"},
+		{DamageSource{Cause: DamageBlockExplosion}, 0, "death.attack.explosion.by.bed"},
+		{DamageSource{Cause: DamageEntityExplosion}, 0, "death.attack.explosion"},
+		{DamageSource{Cause: DamageEntityExplosion, Name: "%entity.creeper.name"}, 0, "death.attack.explosion.player"},
+		{DamageSource{Cause: DamageContact, Block: "minecraft:cactus"}, 0, "death.attack.cactus"},
+		{DamageSource{Cause: DamageMagma, Block: "minecraft:magma"}, 0, "death.attack.magma"},
+		{DamageSource{Cause: DamageMagma}, 0, "death.attack.generic"},
+		{DamageSource{Cause: DamageNone}, 0, "death.attack.generic"},
+	} {
+		if got := deathMessage(c.src, c.fall); got != c.want {
+			t.Errorf("%+v fell %v: %q, want %q", c.src, c.fall, got, c.want)
+		}
+	}
+}
