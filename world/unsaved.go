@@ -76,7 +76,7 @@ func (d *Dimension) storeChunk(s *chunkSave) {
 	}
 	c.storeMu.Unlock()
 	if d.saves.join(s) {
-		_ = d.saves.storeTied(s.at()) // noted on the chunk
+		_ = d.saves.storeTied(tiedNode{at: s.at()}) // noted on the chunk
 		return
 	}
 	s.finish()
@@ -199,7 +199,7 @@ func (d *Dimension) unsavedAt(pos mcdb.ChunkPos) *unsavedChunk {
 	}
 	var err error
 	if at := (tiedPos{d.conf.Dim, pos}); d.saves.tied(at) {
-		err = d.saves.storeTied(at)
+		err = d.saves.storeTied(tiedNode{at: at})
 	} else if err = d.storeColumn(u.save); err == nil {
 		d.log.Info("chunk saved after failed tries", "pos", pos)
 	}

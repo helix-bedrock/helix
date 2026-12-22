@@ -167,19 +167,15 @@ func (e *Entity) ItemsMoved() {
 	if r == nil || r.source == (tieSource{}) || r.source.e == e {
 		return
 	}
-	c := r.chunks[e.chunk]
-	if c == nil {
-		// Players just teleported there: any chunk ties the two.
-		for _, c = range r.chunks {
-			break
+	if e.conf.Viewer != nil {
+		// Its chunk may not be loaded yet, as after a teleport, and has no part in it.
+		if g := r.sourceGroup(); g != nil {
+			g.join(e.tieGroup())
 		}
-	}
-	if c == nil {
 		return
 	}
-	r.touch(c)
-	if e.conf.Viewer != nil {
-		e.tieGroup().join(c.tieGroup())
+	if c := r.chunks[e.chunk]; c != nil {
+		r.touch(c)
 	}
 }
 
@@ -373,11 +369,9 @@ func (r *Region) storeSaves(saves []*chunkSave, players []mcdb.LinkedPlayer, pas
 			d.saves.abandon(p)
 		}
 		return
-	case len(saves) == 0 && len(passages) == 0:
-		for _, pl := range players {
-			if err := d.saves.StorePlayer(pl.IDs, pl.Data); err != nil {
-				d.log.Error("save player", "ids", pl.IDs, "err", err)
-			}
+	case len(saves) == 0 && len(players) == 1 && len(passages) == 0:
+		if err := d.saves.StorePlayer(players[0].IDs, players[0].Data); err != nil {
+			d.log.Error("save player", "ids", players[0].IDs, "err", err)
 		}
 		return
 	case len(saves) == 1 && len(players) == 0 && len(passages) == 0:
@@ -385,11 +379,18 @@ func (r *Region) storeSaves(saves []*chunkSave, players []mcdb.LinkedPlayer, pas
 		return
 	}
 	d.saves.tie(saves, players, passages)
+	if len(saves) == 0 {
+		n := tiedNode{ids: lastingIDs(players[0].IDs)}
+		d.pool.do(mcdb.ChunkPos{}, prio, func() {
+			_ = d.saves.storeTied(n) // tried again later
+		})
+		return
+	}
 	for _, s := range saves {
 		s.c.saving.Add(1)
 		d.pool.do(s.c.pos, prio, func() {
 			defer s.c.saving.Add(-1)
-			_ = d.saves.storeTied(s.at()) // noted on the chunk
+			_ = d.saves.storeTied(tiedNode{at: s.at()}) // noted on the chunk
 		})
 	}
 }
