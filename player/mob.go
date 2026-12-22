@@ -265,8 +265,8 @@ func (s *Host) newMobID(uid int64, typ string, pos mgl32.Vec3, yaw float32, meth
 func (o *Mob) add(d *world.Dimension) {
 	// Set before the entity goes live: its region may tick it before Add returns.
 	o.entity = d.NewEntity(o.config(o.start()))
-	d.Add(o.entity)
 	o.boxed()
+	d.Add(o.entity)
 }
 
 // start is where the mob is put into the world, which its movement is sent from.
