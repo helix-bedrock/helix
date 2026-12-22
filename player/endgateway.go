@@ -312,7 +312,7 @@ func (s *Host) gatewayBox(e *world.Entity) (lo, hi mgl32.Vec3, ok bool) {
 func (s *Host) gatewayMove(e *world.Entity, feet mgl32.Vec3) bool {
 	switch o := e.Owner().(type) {
 	case *Player:
-		if o.dead() || o.moving != nil || o.gameMode == GameModeSpectator {
+		if o.dead() || o.moving != nil || o.spectating() {
 			return false
 		}
 		o.move.velocity = mgl32.Vec3{}
