@@ -19,6 +19,27 @@ var burningProjectiles = map[string]bool{
 	entityname.Fireball:      true,
 }
 
+// hitStandOff is how far before the face it hit a fireball that ends there counts as being.
+const hitStandOff = 0.01
+
+// burning reports whether it is on fire. A fireball lights itself at the end of each tick it
+// flies, so it is not yet burning on its first.
+func (t *Projectile) burning() bool {
+	return t.fireTicks > 0 || burningProjectiles[t.spec.ID] && t.ticked
+}
+
+// lightTNT lights the TNT at pos that the projectile hit while burning, as measured on BDS
+// 1.26.70: a fire charge from a dispenser two blocks away lights it, one from a dispenser
+// against it does not.
+func (t *Projectile) lightTNT(r *world.Region, pos cube.Pos) {
+	if !t.burning() {
+		return
+	}
+	if b, ok := r.Block(pos, 0); ok && t.s.reg.Blocks.Name(b) == nameTNT {
+		t.s.PrimeBlock(r, pos, t.owner)
+	}
+}
+
 // hitFire is the fire part of a hit (catch_fire): the entity hit is set alight, or fire is lit
 // in the air against the block face hit. A creative player, a player whose shield stops
 // the hit and a fire immune mob stay unlit;

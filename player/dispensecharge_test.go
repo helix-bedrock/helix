@@ -148,3 +148,76 @@ func shootUntil(t *testing.T, p *Player, d *world.Dimension, done func(r *world.
 	}
 	t.Error("ten shots did nothing")
 }
+
+// TestDispensedFireChargeLights shoots at the blocks a burning projectile lights. Against the
+// dispenser a campfire, a candle and a candle cake light as the fireball starts inside them,
+// and TNT does not, as the fireball does not burn yet; TNT further away does.
+func TestDispensedFireChargeLights(t *testing.T) {
+	t.Parallel()
+	out, unlit := map[string]any{statename.Extinguished: uint8(1)}, map[string]any{statename.Lit: uint8(0), statename.Candles: int32(3)}
+	for _, c := range []struct {
+		name   string
+		block  string
+		states map[string]any
+		at     cube.Pos
+		lights bool
+	}{
+		{"campfire", blockname.Campfire, out, shotFront, true},
+		{"soul campfire", blockname.SoulCampfire, out, shotFront, true},
+		{"candles", blockname.Candle, unlit, shotFront, true},
+		{"candle cake", blockname.CandleCake, map[string]any{statename.Lit: uint8(0)}, shotFront, true},
+		{"tnt", blockname.Tnt, nil, shotFront, false},
+		{"far tnt", blockname.Tnt, nil, shotFront.Add(cube.Pos{2, 0, 0}), true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			p, d := shotScene(t, itemname.FireCharge)
+			var before uint32
+			onRegion(d, func(r *world.Region) {
+				setNamed(t, p, r, c.at, c.block, c.states)
+				before, _ = r.Block(c.at, 0)
+			})
+			changed := func(r *world.Region) bool {
+				b, _ := r.Block(c.at, 0)
+				return b != before
+			}
+			if c.lights {
+				shootUntil(t, p, d, changed)
+				return
+			}
+			shot := shoot(t, p, d)
+			waitRegion(t, d, func(*world.Region) bool { return shot == nil || shot.gone })
+			onRegion(d, func(r *world.Region) {
+				if shot == nil || changed(r) {
+					t.Errorf("shot %v, block changed %v", shot != nil, changed(r))
+				}
+			})
+		})
+	}
+}
+
+// TestFireChargeLeavesFarCampfire shoots a campfire from a block away: the fireball stops at
+// its side, so fire is set there and the campfire stays out.
+func TestFireChargeLeavesFarCampfire(t *testing.T) {
+	t.Parallel()
+	p, d := shotScene(t, itemname.FireCharge)
+	at := shotFront.Add(cube.Pos{1, 0, 0})
+	onRegion(d, func(r *world.Region) {
+		setNamed(t, p, r, at, blockname.Campfire, map[string]any{statename.Extinguished: uint8(1)})
+	})
+	shot := &Projectile{}
+	runIn(t, d, func(r *world.Region) {
+		spec, _ := p.s.projectileSpec(entityname.SmallFireball, "")
+		spec.UncertaintyBase = 0
+		shot = p.s.SpawnProjectile(r.Dimension(), spec, mgl32.Vec3{4.2, chargeFloor + 1.3, 8.5}, mgl32.Vec3{1, 0, 0}, spec.Power, nil)
+	})
+	waitRegion(t, d, func(*world.Region) bool { return shot.gone })
+	onRegion(d, func(r *world.Region) {
+		b, _ := r.Block(at, 0)
+		if v, _ := p.s.reg.Blocks.States(b)[statename.Extinguished].(uint8); v != 1 {
+			t.Error("the campfire was lit")
+		}
+		if b, _ = r.Block(shotFront, 0); p.s.reg.Blocks.Name(b) != blockname.Fire {
+			t.Errorf("%s beside the campfire", p.s.reg.Blocks.Name(b))
+		}
+	})
+}

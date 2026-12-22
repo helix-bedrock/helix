@@ -828,7 +828,7 @@ func (t *Projectile) tick(e *world.Entity) {
 // it are told when it starts or stops burning.
 func (t *Projectile) tickFire(r *world.Region, e *world.Entity) {
 	if burningProjectiles[t.spec.ID] {
-		t.lightCampfire(r, e.Position())
+		t.lightInside(r, e.Position())
 		return
 	}
 	was := t.fireTicks > 0
@@ -848,19 +848,23 @@ func (t *Projectile) tickFire(r *world.Region, e *world.Entity) {
 		t.sendFlags(e)
 	}
 	if t.fireTicks > 0 {
-		t.lightCampfire(r, pos)
+		t.lightInside(r, pos)
 	}
 }
 
-// lightCampfire matches BDS's campfire for something burning inside it: a burning projectile
-// in an unlit campfire's block lights it, as a burning player or mob does.
-func (t *Projectile) lightCampfire(r *world.Region, pos mgl32.Vec3) {
+// lightInside matches BDS's campfires and candles for something burning inside them: a burning
+// projectile in the block of an unlit campfire, candle or candle cake lights it.
+func (t *Projectile) lightInside(r *world.Region, pos mgl32.Vec3) {
 	if t.s.fire == nil {
 		return
 	}
 	at := floorBlock(pos)
 	b, ok := r.Block(at, 0)
 	if !ok {
+		return
+	}
+	if t.s.fire.IsCandle(b) {
+		t.s.fire.LightCandle(r, at)
 		return
 	}
 	switch t.s.reg.Blocks.Name(b) {
@@ -1349,7 +1353,13 @@ func (t *Projectile) apply(r *world.Region, e *world.Entity, hit projectileHit, 
 		}
 	} else {
 		t.hitBlockAt(r, hit.block, hit.pos)
+		t.lightTNT(r, hit.block)
 		t.hitFire(r, hit, kind)
+		if burningProjectiles[t.spec.ID] {
+			// It ends here, so what it burns inside of is lit now: the block the flight came
+			// through, not the one whose face it hit.
+			t.lightInside(r, hit.pos.Add(hit.normal.Mul(hitStandOff)))
+		}
 		if t.spec.Stick {
 			t.stickIn(e, hit)
 			return true
