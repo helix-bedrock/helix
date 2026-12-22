@@ -35,7 +35,14 @@ func TestSimulationEdge(t *testing.T) {
 		r.AddLoadedEntity(edge, EntityConfig{Pos: mgl32.Vec3{88, 0, 8}, UniqueID: 7, RuntimeID: 7, Save: save})
 	})
 	ticket.Release()
-	waitFor(t, "the chunk to unload", func() bool { return loadedChunks(d) == 0 })
+	// The region's own answer, not its published stats, which may still be from before the load.
+	waitFor(t, "the chunk to unload", func() bool {
+		done := make(chan bool, 1)
+		if !d.RunIfLoaded(edge, func(r *Region) { done <- r.ChunkLoaded(edge) }) {
+			return true
+		}
+		return !<-done
+	})
 
 	v := d.AddViewer(func(packet.Packet) {}, func() {})
 	defer v.Close()
@@ -217,8 +224,11 @@ func TestTouchedChunk(t *testing.T) {
 			}
 		})
 	}
-	if n := loadedChunks(d); n != held {
-		t.Fatalf("a plain read past the ring loaded chunks: %d loaded, want %d", n, held)
+	// Two more ticks: a chunk the reads had reached would be loading by now.
+	runAt(t, d, mcdb.ChunkPos{}, func(*Region) {})
+	runAt(t, d, mcdb.ChunkPos{}, func(*Region) {})
+	if in, _ := loaded(); in {
+		t.Fatal("a plain read past the ring loaded the chunk")
 	}
 	runAt(t, d, mcdb.ChunkPos{}, func(r *Region) {
 		if r.SetBlock(cube.Pos{7*16 + 3, 64, 5}, 0, reg.Blocks.Air()) {
