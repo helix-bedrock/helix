@@ -306,6 +306,24 @@ const stillMoved = 0.00009801
 func Exit(b Blocks, body Body, pos, moved, seat mgl32.Vec3, top float32) mgl32.Vec3 {
 	forward, right := directions(moved)
 	base := mgl32.Vec3{floor(pos[0]) + 0.5, floor(pos[1]), floor(pos[2]) + 0.5}
+	var height float32
+	step, ok := landing(forward, right, func(step mgl32.Vec3) (ok bool) {
+		height, ok = canLand(b, body, base.Add(step))
+		return ok
+	})
+	if !ok {
+		return mgl32.Vec3{pos[0], top + body.HeightOffset + exitUp, pos[2]}
+	}
+	return mgl32.Vec3{
+		seat[0] + step[0],
+		floor(pos[1]) + height + step[1] + body.HeightOffset + exitUp,
+		seat[2] + step[2],
+	}
+}
+
+// landing goes through the places around a vehicle, as steps from its block, and returns
+// the first that fits.
+func landing(forward, right mgl32.Vec3, fits func(step mgl32.Vec3) bool) (mgl32.Vec3, bool) {
 	pattern := [...]mgl32.Vec3{
 		right,
 		right.Mul(-1),
@@ -319,16 +337,12 @@ func Exit(b Blocks, body Body, pos, moved, seat mgl32.Vec3, top float32) mgl32.V
 	for _, layer := range [...]float32{0, 1, -1} {
 		for _, step := range pattern {
 			step[1] = layer
-			if height, ok := canLand(b, body, base.Add(step)); ok {
-				return mgl32.Vec3{
-					seat[0] + step[0],
-					floor(pos[1]) + height + layer + body.HeightOffset + exitUp,
-					seat[2] + step[2],
-				}
+			if fits(step) {
+				return step, true
 			}
 		}
 	}
-	return mgl32.Vec3{pos[0], top + body.HeightOffset + exitUp, pos[2]}
+	return mgl32.Vec3{}, false
 }
 
 // ExitAbove is where a rider of a vehicle with Rules.ExitAbove lands: over its seat,
