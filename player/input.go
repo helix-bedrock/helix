@@ -86,6 +86,8 @@ func (p *Player) handleInput(*world.Entity) {
 		return
 	}
 	defer p.guard()
+	// What the last tick's scans found would stay in memory long after it left with its chunk.
+	clear(p.touching[:cap(p.touching)])
 	p.tickMaxes()
 	p.tickEffects()
 	p.tickHurt()

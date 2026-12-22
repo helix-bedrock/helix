@@ -173,7 +173,7 @@ func (s *Host) regionSpawnState(r *world.Region) *regionSpawn {
 
 // done drops the entity pointers the call collected.
 func (rs *regionSpawn) done() {
-	clear(rs.w.list)
+	clear(rs.w.list[:cap(rs.w.list)]) // a search before the last one may have found more
 	rs.w.list = rs.w.list[:0]
 }
 

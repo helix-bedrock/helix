@@ -20,11 +20,13 @@ func (m *Mob) pushActors() {
 	m.pushNear = m.states.AfterMove(&m.stateEnv, w, m.pushNear)
 	p := m.states.PushableByEntity
 	if p == nil {
+		m.dropNear()
 		return
 	}
 	reach := p.Config().Reach
 	box := m.body.Box
-	m.pushNear = m.rt.Env.Players(m.v.r, m.pushNear[:0])
+	m.dropNear()
+	m.pushNear = m.rt.Env.Players(m.v.r, m.pushNear)
 	for _, a := range m.pushNear {
 		if l, ok := a.(VehicleLeaver); ok && l.LeftVehicle() == m.id && !stillNear(a.Box(), box) {
 			l.ForgetVehicle()
@@ -35,6 +37,13 @@ func (m *Mob) pushActors() {
 		}
 		p.PushedBy(&m.stateEnv, w, m, a)
 	}
+	m.dropNear()
+}
+
+// dropNear empties pushNear: a mob in it that left with its chunk would stay in memory, and the
+// mobs that one had near it, and so on.
+func (m *Mob) dropNear() {
+	clear(m.pushNear)
 	m.pushNear = m.pushNear[:0]
 }
 

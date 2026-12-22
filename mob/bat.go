@@ -106,7 +106,7 @@ func (m *Mob) playerWithin(distSq float32) bool {
 			break
 		}
 	}
-	m.pushNear = m.pushNear[:0]
+	m.dropNear()
 	return found
 }
 

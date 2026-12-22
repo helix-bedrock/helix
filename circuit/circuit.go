@@ -297,7 +297,8 @@ type regionCircuit struct {
 	conf *Config
 	// recheck asks for paths stopped at chunks a merge brought in to be tried again.
 	recheck bool
-	// moving and found are kept to look for entities without allocating.
+	// moving and found are kept to look for entities without allocating, emptied every tick
+	// (forgetEntities).
 	moving, found []*world.Entity
 	// run is r.Parallel, made once: separate circuits evaluate on idle cores in a crowded
 	// region, with the same result as one after another.
@@ -417,6 +418,14 @@ func (t *Ticker) AfterEntities(r *world.Region) {
 	if evaluate {
 		c.sys.EvaluateParallel(c, c.run)
 	}
+	c.forgetEntities()
+}
+
+// forgetEntities empties the lists the tick looked for entities with: one that left with its
+// chunk would stay in memory, and all it knows with it, for as long as they name it.
+func (c *regionCircuit) forgetEntities() {
+	clear(c.moving[:cap(c.moving)])
+	clear(c.found[:cap(c.found)])
 }
 
 // RegionsMerged moves src's circuits into dst. A region that never ticked has
