@@ -452,7 +452,7 @@ func (c lootEntity) replace(run *lootRun, items []player.ItemStack, count int) {
 			run.out.Success(key, params...)
 			continue
 		}
-		player.RunOnTarget(t, func(t command.Target) {
+		runLater(run.out, t, func(t command.Target) {
 			key, params, ok := c.fill(run.h, t, items, count)
 			if isPlayer && (!ok || run.h.GameRules().SendCommandFeedback) {
 				runner.Run(func(r *player.Player) { r.MessageTranslated(key, params...) })

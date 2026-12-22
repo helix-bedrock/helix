@@ -29,10 +29,18 @@ func (v verdict) tell(out *command.Output, names []string) {
 	}
 }
 
+// runLater runs fn on a target of another region at its next tick. Its answer comes too late for
+// what looks at the command's success count, such as a comparator on a command block, so it
+// counts as the success it nearly always is: BDS runs it at once.
+func runLater(out *command.Output, t command.Target, fn func(t command.Target)) {
+	out.Succeed()
+	player.RunOnTarget(t, fn)
+}
+
 // tally runs fn on every target and answers one line per verdict, in the verdicts' order. fn
 // gives the index of the verdict. Those on the runner's own region run at once;
 // one elsewhere runs on its own region's next tick, and a player who ran the command is
-// told that one's line then, as onEach does.
+// told that one's line then, as onEach does. It counts as a success already (runLater).
 func tally(src command.Source, out *command.Output, targets []command.Target, verdicts []verdict, fn func(t command.Target) int) {
 	runner, isPlayer := player.SourcePlayer(src)
 	names := make([][]string, len(verdicts))
@@ -42,7 +50,7 @@ func tally(src command.Source, out *command.Output, targets []command.Target, ve
 			names[i] = append(names[i], t.Name())
 			continue
 		}
-		player.RunOnTarget(t, func(t command.Target) {
+		runLater(out, t, func(t command.Target) {
 			v := verdicts[fn(t)]
 			if isPlayer && (!v.ok || runner.Host().GameRules().SendCommandFeedback) {
 				params := append(append([]string{}, v.before...), t.Name())

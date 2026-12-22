@@ -167,7 +167,8 @@ func twoDecimals(v float32) string { return strconv.FormatFloat(float64(v), 'f',
 // onEach runs fn on every target, failing with BDS's line when there is none. One on the
 // runner's own region runs at once and is answered in the output; one elsewhere runs on its own
 // region's next tick, and a player who ran the command is told the line then (another source
-// gets none). fn gives the line, a success or not; an empty key gives no line.
+// gets none) and counts as a success already (runLater). fn gives the line, a success or not; an
+// empty key gives no line.
 func onEach(src command.Source, out *command.Output, targets []*player.Player, fn func(p *player.Player) (key string, params []string, ok bool)) {
 	if len(targets) == 0 {
 		out.Fail("commands.generic.noTargetMatch")
@@ -185,7 +186,8 @@ func onEach(src command.Source, out *command.Output, targets []*player.Player, f
 			}
 			continue
 		}
-		p.Run(func(p *player.Player) {
+		runLater(out, p, func(t command.Target) {
+			p := t.(*player.Player)
 			if key, params, ok := fn(p); key != "" && isPlayer && (!ok || p.Host().GameRules().SendCommandFeedback) {
 				runner.Run(func(r *player.Player) { r.MessageTranslated(key, params...) })
 			}

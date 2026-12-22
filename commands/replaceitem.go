@@ -256,7 +256,7 @@ func (w replacement) onTargets(src command.Source, out *command.Output, targets 
 			done = append(done, t.Name())
 			continue
 		}
-		player.RunOnTarget(t, func(t command.Target) {
+		runLater(out, t, func(t command.Target) {
 			key, params := w.on(t, word, it)
 			if !isPlayer {
 				return
