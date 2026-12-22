@@ -97,6 +97,18 @@ func TestArrowMeetsWindCharge(t *testing.T) {
 			t.Fatalf("hits %+v, want none: the charge was past the arrow when it flew", hits)
 		}
 	})
+	// One a player threw flies after those that are not, whichever is older: measured on BDS
+	// 1.26.70 with a thrown snowball and a summoned wind charge in one chunk.
+	t.Run("thrown arrow", func(t *testing.T) {
+		t.Parallel()
+		thrown := arrow
+		thrown.global = true
+		for _, flights := range [][]flyer{{thrown, charge}, {charge, thrown}} {
+			if hits, _, _ := flyScene(t, 2, flights...); len(hits) != 0 {
+				t.Fatalf("hits %+v, want none: the charge flew first", hits)
+			}
+		}
+	})
 	// The chunks of a ticking ticket keep their order: the first one's entities fly first,
 	// whichever is older.
 	t.Run("chunk border", func(t *testing.T) {
