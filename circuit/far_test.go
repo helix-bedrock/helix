@@ -105,8 +105,20 @@ type ringTicks struct {
 	stopped bool
 }
 
-// ticks starts counting. The chunk may not be loaded yet.
-func (g *farRing) ticks(w *testWorld) *ringTicks { return &ringTicks{g: g, w: w, stopped: true} }
+// ticks starts counting. The chunk may not be loaded yet. Once it was counted and comes back after
+// being gone, it is counted from the tick it loads in: its circuit runs from there, and a look
+// for it from the test may come ticks later.
+func (g *farRing) ticks(w *testWorld) *ringTicks {
+	c := &ringTicks{g: g, w: w, stopped: true}
+	w.d.SetChunkHooks(&world.ChunkHooks{Loaded: func(_ *world.Region, pos mcdb.ChunkPos, _ bool) {
+		if pos == g.at && c.stopped {
+			c.stopped = false
+			c.n++
+			c.next()
+		}
+	}})
+	return c
+}
 
 // resume goes on counting when the chunk is loaded, false when it is not.
 func (c *ringTicks) resume() bool {
