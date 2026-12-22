@@ -28,7 +28,7 @@ func viewOf(q *tickQueue) []tickView {
 	out := make([]tickView, len(q.ticks))
 	for i, h := range q.ticks {
 		d := q.data[h.slot]
-		out[i] = tickView{time: h.time, seq: h.seq, priority: h.priority, pos: d.pos, block: d.block, typ: d.typ, pending: slices.Clone(q.pending[h.slot])}
+		out[i] = tickView{time: h.time, seq: h.seq, priority: h.priority, pos: d.at.pos(), block: d.block, typ: d.typ, pending: slices.Clone(q.later(h.slot))}
 	}
 	return out
 }

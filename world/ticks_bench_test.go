@@ -64,6 +64,22 @@ func BenchmarkTickQueueLoad(b *testing.B) {
 	}
 }
 
+// BenchmarkTickQueueLoadKept is BenchmarkTickQueueLoad for a chunk that stays loaded: its
+// bytes per op are what the queue of one chunk of generated terrain holds.
+func BenchmarkTickQueueLoadKept(b *testing.B) {
+	saved := make([]chunk.ScheduledBlockUpdate, 2800)
+	for i := range saved {
+		saved[i] = chunk.ScheduledBlockUpdate{Pos: cube.Pos{i & 15, -64 + i>>8, i >> 4 & 15}, Block: 1, Tick: int64(i % 3)}
+	}
+	typeOf := func(uint32) uint32 { return 1 }
+	present := func(cube.Pos, uint32) bool { return true }
+	b.ReportAllocs()
+	for b.Loop() {
+		var q tickQueue
+		q.load(saved, 0, typeOf, present)
+	}
+}
+
 // BenchmarkTickQueueChurn takes the earliest tick and asks for one at another block, as
 // flowing liquid does: the keys taken out are not the ones put in, which is what leaves a hash
 // index full of deleted entries. Must report 0 allocs/op.

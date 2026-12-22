@@ -212,10 +212,10 @@ func TestTickQueueMerge(t *testing.T) {
 	for i := range 1000 {
 		q.push(cube.Pos{1, 2, 3}, 7, 7, int64(i), 0)
 	}
-	if got := len(q.pending[q.ticks[0].slot]); got != maxPendingTicks {
+	if got := len(q.later(q.ticks[0].slot)); got != maxPendingTicks {
 		t.Errorf("%d times waiting, want %d", got, maxPendingTicks)
 	}
-	if p := q.pending[q.ticks[0].slot]; p[len(p)-1] != 999 {
+	if p := q.later(q.ticks[0].slot); p[len(p)-1] != 999 {
 		t.Errorf("last time waiting %d, want 999", p[len(p)-1])
 	}
 }

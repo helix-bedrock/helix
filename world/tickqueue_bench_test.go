@@ -43,15 +43,15 @@ func TestTickQueueHeap(t *testing.T) {
 		for range 50 {
 			tk := q.ticks[rnd.IntN(len(q.ticks))]
 			d := q.data[tk.slot]
-			if _, i, ok := q.at(d.pos, d.typ); !ok {
+			if _, i, ok := q.at(d.at.pos(), d.typ); !ok {
 				t.Fatalf("round %d: tick %+v not found", round, d)
-			} else if got := q.remove(i); got.pos != d.pos || got.typ != d.typ || got.priority != tk.priority {
+			} else if got := q.remove(i); got.pos != d.at.pos() || got.typ != d.typ || got.priority != tk.priority {
 				t.Fatalf("round %d: removed %+v, want %+v", round, got, d)
 			}
 		}
 		for _, tk := range q.ticks {
 			d := q.data[tk.slot]
-			if got, _, ok := q.at(d.pos, d.typ); !ok || *got != tk {
+			if got, _, ok := q.at(d.at.pos(), d.typ); !ok || *got != tk {
 				t.Fatalf("round %d: tick %+v found as %v", round, tk, got)
 			}
 		}
