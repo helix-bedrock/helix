@@ -18,6 +18,10 @@ type commandCase struct{ line, want string }
 // silent is the want of a line BDS answers with no command output at all.
 const silent = "silent"
 
+// until before a want sends the line again until its answer is that, for one that tells what the
+// world does in its own time.
+const until = "until "
+
 // runCommandCases joins an operator called Probe and runs the cases in order.
 func runCommandCases(t *testing.T, cases []commandCase) {
 	t.Helper()
@@ -51,7 +55,10 @@ func runCommandCasesOn(t *testing.T, cases []commandCase, setUp func(w *World)) 
 	<-done
 	setUp(w)
 	answers := 0
-	for _, c := range cases {
+	giveUp := time.Now().Add(time.Minute) // for a line sent until its answer comes
+	for i := 0; i < len(cases); i++ {
+		c := cases[i]
+		want, again := strings.CutPrefix(c.want, until)
 		time.Sleep(250 * time.Millisecond) // a player earns a command every 4 ticks
 		if err := b.send(&packet.CommandRequest{CommandLine: c.line}); err != nil {
 			t.Fatal(err)
@@ -86,8 +93,14 @@ func runCommandCasesOn(t *testing.T, cases []commandCase, setUp func(w *World)) 
 			}
 			lines = append(lines, s)
 		}
-		if got := strings.Join(lines, " | "); c.want != "" && got != c.want {
-			t.Errorf("/%s\n got %s\nwant %s", c.line, got, c.want)
+		got := strings.Join(lines, " | ")
+		if again && got != want && time.Now().Before(giveUp) {
+			i--
+			continue
+		}
+		giveUp = time.Now().Add(time.Minute)
+		if want != "" && got != want {
+			t.Errorf("/%s\n got %s\nwant %s", c.line, got, want)
 		}
 	}
 }
@@ -95,6 +108,7 @@ func runCommandCasesOn(t *testing.T, cases []commandCase, setUp func(w *World)) 
 // TestBlockCommands runs /setblock, /fill, /clone and the testfor commands against the answers
 // a running BDS gave (block names as Helix writes them).
 func TestBlockCommands(t *testing.T) {
+	t.Parallel()
 	runCommandCases(t, []commandCase{
 		{"tp @s 0 100 0", ""},
 		{"setblock 5 100 5 stone", `+setblock.success`},
@@ -160,6 +174,7 @@ func TestBlockCommands(t *testing.T) {
 
 // TestGameRuleCommands runs /gamerule and /daylock against the answers a running BDS gave.
 func TestGameRuleCommands(t *testing.T) {
+	t.Parallel()
 	runCommandCases(t, []commandCase{
 		{"gamerule keepinventory", `+keepinventory = false`},
 		{"gamerule keepinventory true", `+gamerule.success ["keepinventory" "true"]`},
@@ -190,6 +205,7 @@ func TestGameRuleCommands(t *testing.T) {
 // TestTagCommand runs /tag and the selector argument tag= against the answers a running BDS
 // gave (entity names as Helix writes them).
 func TestTagCommand(t *testing.T) {
+	t.Parallel()
 	runCommandCases(t, []commandCase{
 		{"tag @s list", `+tag.list.single.empty ["Probe"]`},
 		{"tag @s add alpha", `+tag.add.success.single ["alpha" "Probe"]`},
@@ -222,6 +238,7 @@ func TestTagCommand(t *testing.T) {
 // TestPlayerCommands runs the commands that show, tell or play something to players, and /xp,
 // against the answers a running BDS gave.
 func TestPlayerCommands(t *testing.T) {
+	t.Parallel()
 	runCommandCases(t, []commandCase{
 		{"tp @s 0 100 0", ""},
 		{"title @s clear", `+title.success ["Probe"]`},
@@ -268,6 +285,7 @@ func TestPlayerCommands(t *testing.T) {
 
 // TestEnchantCommand runs /enchant against the answers a running BDS gave.
 func TestEnchantCommand(t *testing.T) {
+	t.Parallel()
 	runCommandCases(t, []commandCase{
 		{"clear @s", ""},
 		{"enchant @s sharpness 1", `-enchant.noItem ["Probe"]`},

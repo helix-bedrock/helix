@@ -10,6 +10,7 @@ import (
 
 // TestMusicCommand checks /music's answers and what clients are sent.
 func TestMusicCommand(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 	w, err := Start(ctx, Config{Dir: t.TempDir()}, 0)
@@ -48,6 +49,7 @@ func TestMusicCommand(t *testing.T) {
 
 // TestMobEventCommand checks /mobevent's answers.
 func TestMobEventCommand(t *testing.T) {
+	t.Parallel()
 	const dragon = `["%entity.ender_dragon.name" "minecraft:ender_dragon_event"]`
 	runCommandCases(t, []commandCase{
 		{"mobevent events_enabled", `+mobevent.eventsEnabledIsTrue`},
@@ -64,6 +66,7 @@ func TestMobEventCommand(t *testing.T) {
 // TestDragonWaitsForItsEvent checks that the End's first dragon does not come while its mob
 // event is off, and comes once it is on again.
 func TestDragonWaitsForItsEvent(t *testing.T) {
+	t.Parallel()
 	const find = "testfor @e[type=ender_dragon]"
 	wait := commandCase{"list", ""}
 	runCommandCasesOn(t, []commandCase{
@@ -71,8 +74,7 @@ func TestDragonWaitsForItsEvent(t *testing.T) {
 		wait, wait, wait, wait, wait, wait, wait, wait,
 		{find, `-generic.noTargetMatch`},
 		{"mobevent minecraft:ender_dragon_event true", ""},
-		wait, wait, wait, wait, wait, wait,
-		{find, `+testfor.success ["ender_dragon"]`},
+		{find, until + `+testfor.success ["ender_dragon"]`},
 		{"tp @e[type=ender_dragon] 0 90 0", `+tp.success.coordinates ["ender_dragon" "0.50" "90.00" "0.50"]`},
 	}, func(w *World) { console(w, "mobevent minecraft:ender_dragon_event false") })
 }
