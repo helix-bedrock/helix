@@ -103,20 +103,11 @@ func (w *testWorld) pass(n int) {
 	}
 }
 
-// wait polls until cond holds on the region, or fails the test.
+// wait looks at cond on the region in every tick until it holds, or fails the test, with the
+// world sprinting (regiontest.Wait).
 func (w *testWorld) wait(t *testing.T, cond func(r *world.Region) bool) {
 	t.Helper()
-	// Generous for slow race runners: a condition met returns at once.
-	deadline := time.Now().Add(time.Minute)
-	for time.Now().Before(deadline) {
-		var ok bool
-		w.run(func(r *world.Region) { ok = cond(r) })
-		if ok {
-			return
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
-	t.Fatal("condition not met in time")
+	regiontest.Wait(t, w.d, mcdb.ChunkPos{}, cond)
 }
 
 // state returns the default state of name with the changes.

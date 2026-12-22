@@ -1,7 +1,6 @@
 package player
 
 import (
-	"sync/atomic"
 	"testing"
 	"time"
 
@@ -34,59 +33,11 @@ func onRegion(d *world.Dimension, fn func(r *world.Region)) {
 	regiontest.Run(d, mcdb.ChunkPos{}, fn)
 }
 
-// waitRegion runs cond on the region in every one of its ticks until it holds. It misses no tick
-// on a busy machine, so what cond waits for may last a single one. cond may end the test (Fatal).
-//
-// The world sprints meanwhile: its ticks run one after the other without the time between them, so
-// a wait of hundreds of ticks costs their work only. It is back at the normal pace when the tick
-// in which cond holds ends. What cond waits for must come from the ticks, not from the time.
+// waitRegion runs cond on the region owning chunk 0,0 in every one of its ticks until it holds,
+// with the world sprinting (regiontest.Wait). cond may end the test (Fatal).
 func waitRegion(t *testing.T, d *world.Dimension, cond func(r *world.Region) bool) {
 	t.Helper()
-	// met is told whether cond held, or false when it ended its goroutine.
-	met := make(chan bool, 1)
-	var stop atomic.Bool
-	sched := d.Scheduler()
-	// walk ends the sprint before the region's tick goes on, so no further tick runs in it.
-	walk := func() {
-		for sched.StopSprint(); sched.Sprinting(); {
-			time.Sleep(50 * time.Microsecond)
-		}
-	}
-	var look func(r *world.Region)
-	look = func(r *world.Region) {
-		if stop.Load() {
-			return
-		}
-		returned := false
-		defer func() {
-			if !returned {
-				walk()
-				met <- false
-			}
-		}()
-		holds := cond(r)
-		returned = true
-		if holds {
-			walk()
-			met <- true
-			return
-		}
-		d.RunAt(mcdb.ChunkPos{}, look)
-	}
-	if err := sched.Sprint(world.MaxTickRun, nil); err != nil {
-		t.Fatal(err)
-	}
-	d.RunAt(mcdb.ChunkPos{}, look)
-	select {
-	case held := <-met:
-		if !held {
-			t.FailNow()
-		}
-	case <-time.After(2 * time.Minute):
-		stop.Store(true)
-		sched.StopSprint()
-		t.Fatal("condition not met in time")
-	}
+	regiontest.Wait(t, d, mcdb.ChunkPos{}, cond)
 }
 
 // waitZone waits until the zone of v is loaded: an entity put in a chunk nothing holds yet goes
