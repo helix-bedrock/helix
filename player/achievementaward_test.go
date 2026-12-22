@@ -305,7 +305,8 @@ func TestSculkAward(t *testing.T) {
 	hit, own := awardMob(t, p, d, entityname.Zombie, at), awardMob(t, p, d, entityname.Zombie, at)
 	wantAwards(t, "nobody hurt it", awards(func(r *world.Region) { own.awardSpread(r) }))
 	wantAwards(t, "player hurt it", awards(func(r *world.Region) {
-		hit.hurt(1, p, DamageEntityAttack)
+		// More than the sun's fire does: a hit no stronger than the last is lost for half a second.
+		hit.hurt(5, p, DamageEntityAttack)
 		hit.awardSpread(r)
 	}), protocol.AchievementItSpreads)
 }

@@ -90,6 +90,7 @@ func TestItemHiddenFromOthers(t *testing.T) {
 		p.viewer = d.AddViewer(l.add, func() {})
 		defer p.viewer.Close()
 		p.viewer.Move(world.ChunkPos(8, 8), 2)
+		waitZone(t, p.viewer)
 		p.entity = d.NewEntity(world.EntityConfig{UniqueID: int64(p.s.runtimeIDs.Add(1)), RuntimeID: p.s.runtimeIDs.Add(1), Pos: pos, Viewer: p.viewer, Owner: p})
 		d.Add(p.entity)
 	}

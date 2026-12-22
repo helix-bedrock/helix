@@ -63,7 +63,8 @@ func TestMobLandsOnBoat(t *testing.T) {
 	if !ok {
 		t.Fatal("could not spawn cow")
 	}
-	top := boat.entity.Position()[1] - boatHeightOffset + boatHeight
+	var top float32
+	onRegion(d, func(*world.Region) { top = boat.entity.Position()[1] - boatHeightOffset + boatHeight })
 	waitRegion(t, d, func(*world.Region) bool { return cow.m.OnGround() && cow.m.Pos().Y < top+0.5 })
 	onRegion(d, func(*world.Region) {
 		if feet := cow.m.Pos().Y; feet < top-0.01 || feet > top+0.01 {

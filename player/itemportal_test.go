@@ -76,12 +76,9 @@ func TestOrbSpread(t *testing.T) {
 	t.Parallel()
 	p, d := meleeScene(t)
 	moved := false
-	onRegion(d, func(r *world.Region) {
-		for range 12 {
-			p.s.spawnOrbOrMerge(r, mgl32.Vec3{0.5, 10, 0.5}, 1)
-		}
-	})
-	runIn(t, d, func(r *world.Region) {
+	checked := make(chan struct{})
+	look := func(r *world.Region) {
+		defer close(checked)
 		for _, e := range r.AppendEntitiesIn(nil, -4, -4, 5, 5) {
 			o, ok := e.Owner().(*XPOrb)
 			if !ok {
@@ -93,7 +90,16 @@ func TestOrbSpread(t *testing.T) {
 			}
 			moved = moved || v.Len() > 0
 		}
+	}
+	onRegion(d, func(r *world.Region) {
+		for range 12 {
+			p.s.spawnOrbOrMerge(r, mgl32.Vec3{0.5, 10, 0.5}, 1)
+		}
+		// Asked for in this turn, it comes once the orbs are in the world and before they tick,
+		// when they fall.
+		d.RunAt(world.ChunkPos(0, 0), look)
 	})
+	<-checked
 	if !moved {
 		t.Error("no orb got a speed")
 	}

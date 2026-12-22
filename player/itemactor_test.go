@@ -46,6 +46,7 @@ func TestItemFallsAndIsTouched(t *testing.T) {
 	p.viewer = d.AddViewer(func(packet.Packet) {}, func() {})
 	defer p.viewer.Close()
 	p.viewer.Move(world.ChunkPos(8, 8), 2)
+	waitZone(t, p.viewer)
 	// The entity ticks as soon as it is added; p.entity is set before the region is told of it.
 	var ready atomic.Bool
 	p.entity = d.NewEntity(world.EntityConfig{
@@ -198,6 +199,7 @@ func TestItemsMergeInRegion(t *testing.T) {
 	v := d.AddViewer(func(packet.Packet) {}, func() {})
 	defer v.Close()
 	v.Move(world.ChunkPos(8, 8), 2)
+	waitZone(t, v)
 
 	at := mgl32.Vec3{8.5, -59.875, 8.5}
 	a := p.s.spawnItem(d, ItemStack{Name: "minecraft:coal", Count: 30}, at, mgl32.Vec3{}, chestPickupDelay, 0)

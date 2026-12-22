@@ -46,8 +46,10 @@ func TestHappyGhastHarnessRide(t *testing.T) {
 	tx.HeldItem.Stack.NetworkID = 0
 	runIn(t, d, func(*world.Region) { p.interactMob(o, tx) })
 	wait(3)
-	if p.vehicle != o || !o.m.Flag(state.FlagWASDFreeCameraControlled) {
-		t.Fatalf("not riding a camera-steered ghast: riding %v", p.vehicle == o)
+	var riding, steered bool
+	onRegion(d, func(*world.Region) { riding, steered = p.vehicle == o, o.m.Flag(state.FlagWASDFreeCameraControlled) })
+	if !riding || !steered {
+		t.Fatalf("not riding a camera-steered ghast: riding %v", riding)
 	}
 	pos := func() (v mgl32.Vec3) {
 		onRegion(d, func(*world.Region) { b := o.m.Pos(); v = mgl32.Vec3{b.X, b.Y, b.Z} })

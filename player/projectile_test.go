@@ -144,9 +144,11 @@ func TestArrowStaysInLoadedChunks(t *testing.T) {
 		still++
 		return still > 3 && !arrow.waiting
 	})
-	if arrow.Velocity()[0] < 1 || arrow.stuck || arrow.gone {
-		t.Errorf("waiting at %v: velocity %v, stuck %v, gone %v", last, arrow.Velocity(), arrow.stuck, arrow.gone)
-	}
+	onRegion(d, func(*world.Region) {
+		if arrow.Velocity()[0] < 1 || arrow.stuck || arrow.gone {
+			t.Errorf("waiting at %v: velocity %v, stuck %v, gone %v", last, arrow.Velocity(), arrow.stuck, arrow.gone)
+		}
+	})
 }
 
 // One falling into the void is gone.

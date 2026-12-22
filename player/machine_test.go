@@ -1,6 +1,7 @@
 package player
 
 import (
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -37,19 +38,40 @@ func onRegion(d *world.Dimension, fn func(r *world.Region)) {
 	<-done
 }
 
-// waitRegion polls cond on the region until it holds.
+// waitRegion runs cond on the region in every one of its ticks until it holds. It misses no tick
+// on a busy machine, so what cond waits for may last a single one.
 func waitRegion(t *testing.T, d *world.Dimension, cond func(r *world.Region) bool) {
 	t.Helper()
-	deadline := time.Now().Add(time.Minute)
-	for time.Now().Before(deadline) {
-		var ok bool
-		onRegion(d, func(r *world.Region) { ok = cond(r) })
-		if ok {
-			return
+	met := make(chan struct{})
+	var stop atomic.Bool
+	var look func(r *world.Region)
+	look = func(r *world.Region) {
+		switch {
+		case stop.Load():
+		case cond(r):
+			close(met)
+		default:
+			d.RunAt(mcdb.ChunkPos{}, look)
 		}
-		time.Sleep(20 * time.Millisecond)
 	}
-	t.Fatal("condition not met in time")
+	d.RunAt(mcdb.ChunkPos{}, look)
+	select {
+	case <-met:
+	case <-time.After(2 * time.Minute):
+		stop.Store(true)
+		t.Fatal("condition not met in time")
+	}
+}
+
+// waitZone waits until the zone of v is loaded: an entity put in a chunk nothing holds yet goes
+// with it as it unloads.
+func waitZone(t *testing.T, v *world.Viewer) {
+	t.Helper()
+	select {
+	case <-v.Ready():
+	case <-time.After(2 * time.Minute):
+		t.Fatal("zone never loaded")
+	}
 }
 
 // setNamed places the block with these states.

@@ -43,6 +43,7 @@ func TestHiddenItemNotPickedUp(t *testing.T) {
 	p.viewer = d.AddViewer(func(packet.Packet) {}, func() {})
 	defer p.viewer.Close()
 	p.viewer.Move(world.ChunkPos(8, 8), 2)
+	waitZone(t, p.viewer)
 	var ready atomic.Bool
 	p.entity = d.NewEntity(world.EntityConfig{
 		UniqueID: 1, RuntimeID: p.s.runtimeIDs.Add(1), Pos: mgl32.Vec3{8, feetY + eyeHeight, 8}, Viewer: p.viewer, Owner: p,
