@@ -97,6 +97,17 @@ type remoteBots struct {
 	in  io.WriteCloser
 }
 
+// serverOnly reports whether a variable is meant for the server alone: the runtime's debug output
+// and memory settings. The bot process would write its own collections into the server's log.
+func serverOnly(env string) bool {
+	name, _, _ := strings.Cut(env, "=")
+	switch strings.ToUpper(name) {
+	case "GODEBUG", "GOGC", "GOMEMLIMIT", "GOMAXPROCS":
+		return true
+	}
+	return false
+}
+
 // startRemote starts the bot process for n bots of sc and waits until they are in.
 func (w *World) startRemote(ctx context.Context, process []string, sc Scenario, n int) (*remoteBots, error) {
 	args := slices.Concat(process[1:], []string{
@@ -105,6 +116,7 @@ func (w *World) startRemote(ctx context.Context, process []string, sc Scenario, 
 	})
 	cmd := exec.CommandContext(ctx, process[0], args...) //nolint:gosec // the run's own program
 	cmd.Stderr = os.Stderr
+	cmd.Env = slices.DeleteFunc(os.Environ(), serverOnly)
 	in, err := cmd.StdinPipe()
 	if err != nil {
 		return nil, err
