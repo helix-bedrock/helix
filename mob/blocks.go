@@ -110,7 +110,7 @@ func (b *Blocks) fill(id uint32) {
 		Air: props.Material == materialAir, Material: mat, Friction: props.Friction,
 		SoulSand: name == "soul_sand", PowderSnow: name == "powder_snow",
 		Climbable: props.Climbable, StopsDescent: name == "scaffolding",
-		LowJump: name == "honey_block", Restitution: restitution(name),
+		LowJump: name == "honey_block", Restitution: Restitution(name),
 		// BDS's stand-on slowdown is slime's and honey's; the inside rules are honey's.
 		StandSlow: name == "slime" || name == "honey_block", Honey: name == "honey_block",
 		BubbleColumn: name == "bubble_column", DragDown: name == "bubble_column" && stateTrue(states, statename.DragDown),
@@ -241,7 +241,9 @@ func visualTop(name string, s map[string]any, top float32) float32 {
 	return 1
 }
 
-func restitution(name string) float32 {
+// Restitution is how bouncy the block called name (without its namespace) is: the share of its
+// falling speed what lands on it gets back upward, 0 for none, -1 for one that stops any bounce.
+func Restitution(name string) float32 {
 	if name == "slime" {
 		return 1
 	}
@@ -250,10 +252,13 @@ func restitution(name string) float32 {
 		return -1
 	}
 	if strings.HasSuffix(name, "_bed") || name == "bed" {
-		return 0.66
+		return bedRestitution
 	}
 	return 0
 }
+
+// bedRestitution is a bed's bounciness, measured on BDS 1.26.70.
+const bedRestitution = 0.75
 
 // kindOf is the pathfinder's special blocks.
 func kindOf(name string) path.Kind {
