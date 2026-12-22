@@ -213,6 +213,10 @@ func TestItemMergeScanAllocs(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = d.Close() }()
+	// With nothing holding it the chunk may unload between the posts, and an unloaded
+	// item never comes back as the same entity.
+	ticket := d.KeepLoaded(world.Radius(0, 0, 1), true)
+	defer ticket.Release()
 	p.s.game = &gameplay{}
 	at := mgl32.Vec3{8.5, -59.875, 8.5}
 	names := []string{"minecraft:coal", "minecraft:stone", "minecraft:dirt", "minecraft:diamond"}
