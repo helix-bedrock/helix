@@ -149,6 +149,27 @@ type Explosion struct {
 	// launches is set for the wind of an entity (a wind charge), not of an enchantment or effect:
 	// a player it hits starts a wind flight (windFlight).
 	launches bool
+	// byProjectile marks the blast of a projectile (its hit's explode or burst), whose source in
+	// BDS is the projectile itself and whose owner is Attacker or Shooter.
+	byProjectile bool
+}
+
+// actorless reports that BDS hurts with this blast as a block explosion: one with no actor
+// behind it. That is one with no source (a bed, a respawn anchor, a command's), or whose source
+// is neither a mob nor lit TNT and has no owner; a blast of a mob, of lit TNT or of an owned
+// source hurts as an entity explosion.
+func (e *Explosion) actorless() bool {
+	if e.byProjectile {
+		return e.Attacker == nil && e.Shooter == nil
+	}
+	if e.Source == nil {
+		return true
+	}
+	switch e.Source.Owner().(type) {
+	case *Mob, *PrimedTNT:
+		return false
+	}
+	return e.Attacker == nil
 }
 
 // NewExplosion returns BDS's defaults for an explosion that breaks blocks.
@@ -508,6 +529,10 @@ func (s *Host) blastEntity(r *world.Region, e *Explosion, o *world.Entity, targe
 			}
 		case e.Shooter != nil:
 			src.Mob = e.Shooter.m.Type()
+		}
+		if _, ok := o.Owner().(*Projectile); ok && e.actorless() {
+			// A projectile tells the two apart (Projectile.BlastHit).
+			src = DamageSource{Cause: DamageBlockExplosion}
 		}
 		if m, ok := o.Owner().(*Mob); !ok || e.Shooter == nil || !m.isWither() || !e.Shooter.isWither() {
 			target.BlastHit(damage, src)

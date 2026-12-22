@@ -299,7 +299,8 @@ func (p *Player) entityIn(r *world.Region, lo, hi mgl32.Vec3) bool {
 	defer clear(p.touching)
 	for _, e := range p.touching {
 		o, ok := e.Owner().(Blastable)
-		if !ok {
+		if _, projectile := o.(*Projectile); !ok || projectile {
+			// Projectiles flying past are not counted.
 			continue
 		}
 		bl, bh, has := o.BlastBox()

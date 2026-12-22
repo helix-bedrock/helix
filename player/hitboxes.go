@@ -219,10 +219,8 @@ func hitboxOf(e *world.Entity) (lo, hi, eye, look mgl32.Vec3, ok bool) {
 		pitch, _, headYaw, _ := o.m.Rotation()
 		return lo, hi, mglVec(o.m.Eyes()), world.LookVector(headYaw, pitch), true
 	case Blastable:
+		// Projectiles too: their blast box is their box.
 		lo, hi, ok = o.BlastBox()
-	case *Projectile:
-		lo, hi = o.box(e)
-		ok = !o.gone
 	case *FallingBlock:
 		lo, hi, ok = o.BuildBox()
 	case *FishingHook:

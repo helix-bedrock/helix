@@ -2500,7 +2500,7 @@ func (t *Projectile) hitExplode(r *world.Region, at mgl32.Vec3) {
 		Fire: b.CausesFire, BreaksBlocks: b.BreaksBlocks && (!b.Griefing || t.s.MobGriefing()), AllowUnderwater: b.AllowUnderwater,
 		MaxResistance: noResistance, DamageScale: b.DamageScale, KnockbackScale: b.KnockbackScale,
 		Cause: DamageEntityExplosion, Particle: burstParticle(b.ParticleEffect), Sound: b.SoundEffect,
-		ToggleBlocks: b.TogglesBlocks, NegatesFallDamage: b.NegatesFallDamage, launches: true,
+		ToggleBlocks: b.TogglesBlocks, NegatesFallDamage: b.NegatesFallDamage, launches: true, byProjectile: true,
 	}
 	if b.MaxResistance > 0 {
 		// BDS's blast source is the projectile, so its cap applies.
