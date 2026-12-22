@@ -99,6 +99,8 @@ type ItemActor struct {
 	fished bool
 	// start is where it spawns, kept for its ItemSpawnEvent before it is in the world.
 	start mgl32.Vec3
+	// stay keeps it from going straight back through the nether portal it came out of.
+	stay portalStay
 }
 
 // ItemLifetimeForever is a lifetime that never ends.
@@ -186,6 +188,7 @@ func (i *ItemActor) saveEntity(e *world.Entity) (chunk.Entity, bool) {
 	data[nbtkey.OnGround] = onGround
 	data[nbtkey.Age] = int16(min(i.age, math.MaxInt16)) //nolint:gosec // clamped: a plugin's lifetime can outlast the saved field
 	data[nbtkey.Item] = i.stack.nbt(0, false)
+	i.stay.save(data)
 	return chunk.Entity{ID: e.UniqueID(), Data: data}, true
 }
 
@@ -271,6 +274,7 @@ func (s *Host) restoreItem(r *world.Region, at mcdb.ChunkPos, saved chunk.Entity
 	delete(saved.Data, nbtkey.Item)
 	s.offload(stack)
 	i := &ItemActor{s: s, stack: stack, saved: saved.Data, health: itemHealth}
+	i.stay.load(saved.Data)
 	if h, isShort := saved.Data[nbtkey.Health].(int16); isShort {
 		i.health = int32(h)
 	}
@@ -382,10 +386,10 @@ func (i *ItemActor) tick(e *world.Entity) {
 	if !st.rest {
 		i.place(r, e, st.pos, st.hitY)
 		i.itemStickyBlocks(r, e.Position(), st.inWater)
-		// An item at rest is on something solid, so only a moving one can fall into a portal.
-		if i.itemEndPortal(r, e) {
-			return
-		}
+	}
+	// An item at rest is on something solid, so only a moving one can get into a portal.
+	if (!st.rest || i.stay.cooldown > 0) && i.itemPortal(r, e) {
+		return
 	}
 	if i.onGround {
 		// An item on a big dripleaf tips it, moving or at rest, as any actor standing on one does.

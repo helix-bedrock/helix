@@ -1,15 +1,19 @@
 package player
 
 import (
+	"fmt"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/go-gl/mathgl/mgl32"
 
 	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/game/portal"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
+	"github.com/helix-bedrock/world/mcdb"
 )
 
 // TestPearlIntoEndGateway throws a pearl at an end gateway in the End: the pearl stops on
@@ -68,6 +72,76 @@ func TestItemThroughEndPortal(t *testing.T) {
 		}
 		return false
 	})
+}
+
+// TestThroughNetherPortal puts what is not alive into a nether portal: it comes out of the
+// recorded portal as far along it as it stood in the first, turned by a quarter as the two
+// face different ways, and is held there by its cooldown. With no portal to come out of it
+// stays. The test's one dimension stands in for both, and counts as the Nether.
+func TestThroughNetherPortal(t *testing.T) {
+	t.Parallel()
+	for name, spawn := range map[string]func(s *Host, d *world.Dimension, at mgl32.Vec3) *world.Entity{
+		"item": func(s *Host, d *world.Dimension, at mgl32.Vec3) *world.Entity {
+			return s.spawnItem(d, ItemStack{Name: "minecraft:emerald", Count: 1}, at.Add(mgl32.Vec3{0, 0.4, 0}), mgl32.Vec3{}, 100, 0).entity
+		},
+		"chest minecart": func(s *Host, d *world.Dimension, at mgl32.Vec3) *world.Entity {
+			return s.SpawnMinecart(d, nameChestMinecart, at.Add(mgl32.Vec3{0, 0.4, 0})).entity
+		},
+		"minecart": func(s *Host, d *world.Dimension, at mgl32.Vec3) *world.Entity {
+			return s.SpawnMinecart(d, nameMinecart, at.Add(mgl32.Vec3{0, 0.4, 0})).entity
+		},
+	} {
+		for _, exit := range []bool{true, false} {
+			t.Run(fmt.Sprint(name, " exit ", exit), func(t *testing.T) {
+				t.Parallel()
+				p, d := meleeScene(t)
+				p.s.overworld, p.s.nether = d, d
+				blocks, err := portal.NewBlocks(p.s.reg.Blocks)
+				if err != nil {
+					t.Fatal(err)
+				}
+				recs := &portal.Records{}
+				p.s.portals = &portal.Portals{Blocks: blocks, Records: recs}
+				recs.Add(mcdb.Nether, portal.Record{Pos: cube.Pos{4, -1, 4}, Span: 2, ZA: 1})
+				if exit {
+					recs.Add(mcdb.Overworld, portal.Record{Pos: cube.Pos{10, -1, 10}, Span: 2, XA: 1})
+				}
+				var e *world.Entity
+				onRegion(d, func(r *world.Region) {
+					for _, at := range []cube.Pos{{4, -1, 4}, {4, -1, 5}, {10, -1, 10}, {11, -1, 10}} {
+						if b, ok := r.Block(at.Side(cube.FaceDown), 0); !ok || b == p.s.reg.Blocks.Air() {
+							setNamed(t, p, r, at.Side(cube.FaceDown), blockname.Stone, nil)
+						}
+						setNamed(t, p, r, at, blockname.Portal, map[string]any{statename.PortalAxis: "x"})
+					}
+					e = spawn(p.s, d, mgl32.Vec3{4.5, -1, 5})
+				})
+				if !exit {
+					time.Sleep(time.Second)
+					if e.Removed() {
+						t.Fatal("it went although there is no portal to come out of")
+					}
+					return
+				}
+				id := e.UniqueID()
+				seen := 0
+				waitRegion(t, d, func(r *world.Region) bool {
+					for _, o := range r.AppendEntitiesIn(nil, 9, 9, 13, 13) {
+						if o == e || o.UniqueID() != id {
+							continue
+						}
+						if pos := o.Position(); pos[0] < 10.7 || pos[0] > 11.3 || pos[2] != 10.5 {
+							t.Errorf("came out at %v", pos)
+						}
+						if seen++; seen == 1 && name == "item" && o.Rotation().Yaw != -90 {
+							t.Errorf("turned to %v", o.Rotation().Yaw)
+						}
+					}
+					return seen > 10
+				})
+			})
+		}
+	}
 }
 
 // TestOrbSpread checks a new orb gets BDS's random speed: up to 0.2 either way across and up

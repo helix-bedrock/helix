@@ -149,6 +149,8 @@ type Boat struct {
 	// chest is a chest boat's slots, a [Chest] with no block behind it.
 	chest *Chest
 	saved map[string]any
+	// stay keeps it from going straight back through the nether portal it came out of.
+	stay portalStay
 }
 
 // Entity returns the boat's entity.
@@ -320,6 +322,9 @@ func (b *Boat) tick(e *world.Entity) {
 		return
 	}
 	lo, hi = boatBox(e.Position())
+	if len(b.seats.Riders()) == 0 && b.s.vehiclePortal(r, e, lo, hi, &b.stay) {
+		return
+	}
 	if burn := b.s.vehicleFire(r, lo, hi); burn > 0 && b.Hurt(r, burn, nil) {
 		return
 	}
@@ -663,6 +668,7 @@ func (b *Boat) saveEntity(e *world.Entity) (chunk.Entity, bool) {
 		delete(data, mobKeyLeasher)
 	}
 	saveLinks(data, b)
+	b.stay.save(data)
 	return chunk.Entity{ID: e.UniqueID(), Data: data}, true
 }
 
@@ -680,6 +686,7 @@ func (s *Host) loadBoat(r *world.Region, at mcdb.ChunkPos, saved chunk.Entity, i
 	b.name, _ = saved.Data[nbtkey.CustomName].(string)
 	onGround, _ := saved.Data[nbtkey.OnGround].(uint8)
 	b.savedGround = onGround != 0
+	b.stay.load(saved.Data)
 	b.awayIDs = loadLinks(saved.Data)
 	if id, isID := saved.Data[mobKeyLeasher].(int64); isID {
 		b.leashHolder = behavior.ID(id)

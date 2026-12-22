@@ -70,6 +70,8 @@ type PrimedTNT struct {
 	block     uint32
 	from      cube.Pos
 	saved     map[string]any
+	// stay keeps it from going straight back through the nether portal it came out of.
+	stay portalStay
 }
 
 // Entity returns the TNT's entity.
@@ -146,6 +148,9 @@ func (t *PrimedTNT) tick(e *world.Entity) {
 		return
 	}
 	t.move(r, e)
+	if lo, hi, ok := t.BlastBox(); ok && t.s.vehiclePortal(r, e, lo, hi, &t.stay) {
+		return
+	}
 	if !t.lit {
 		return
 	}
@@ -243,6 +248,7 @@ func (t *PrimedTNT) saveEntity(e *world.Entity) (chunk.Entity, bool) {
 		lit = 1
 	}
 	data[tntKeyLit] = lit
+	t.stay.save(data)
 	return chunk.Entity{ID: e.UniqueID(), Data: data}, true
 }
 
@@ -263,6 +269,7 @@ func (s *Host) loadTNT(r *world.Region, at mcdb.ChunkPos, saved chunk.Entity) bo
 	fuse, _ := saved.Data[tntKeyFuse].(uint8)
 	lit, _ := saved.Data[tntKeyLit].(uint8)
 	t.fuse, t.lit = int32(fuse), lit != 0
+	t.stay.load(saved.Data)
 	t.entity = r.AddLoadedEntity(at, t.config(saved.ID, s.runtimeIDs.Add(1), mgl32.Vec3{pos[0], pos[1], pos[2]}, rot))
 	return true
 }

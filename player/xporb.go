@@ -110,6 +110,8 @@ type XPOrb struct {
 	next thought
 	// health is what explosions take from.
 	health int32
+	// stay keeps it from going straight back through the nether portal it came out of.
+	stay portalStay
 }
 
 // Value returns the experience the orb gives.
@@ -231,6 +233,7 @@ func (o *XPOrb) saveEntity(e *world.Entity) (chunk.Entity, bool) {
 	data[nbtkey.Rotation] = []float32{rot.Yaw, rot.Pitch}
 	data[nbtkey.Age] = int16(min(o.age, math.MaxInt16)) //nolint:gosec // clamped
 	data[xpOrbValueKey] = o.value
+	o.stay.save(data)
 	return chunk.Entity{ID: e.UniqueID(), Data: data}, true
 }
 
@@ -244,6 +247,7 @@ func (s *Host) loadOrb(r *world.Region, at mcdb.ChunkPos, saved chunk.Entity) bo
 	if h, isShort := saved.Data[nbtkey.Health].(int16); isShort {
 		o.health = int32(h)
 	}
+	o.stay.load(saved.Data)
 	o.body.s = s
 	o.value, _ = saved.Data[xpOrbValueKey].(int32)
 	age, _ := saved.Data[nbtkey.Age].(int16)
@@ -322,7 +326,7 @@ func (o *XPOrb) tick(e *world.Entity) {
 	if !e.Apply(world.Movement{Pos: pos, Rot: e.Rotation(), OnGround: onGround, Tick: e.Tick()}) {
 		*vel = mgl32.Vec3{}
 	}
-	if o.orbEndPortal(r, e) {
+	if o.orbPortal(r, e) {
 		return
 	}
 	drag := float32(xpOrbDrag)

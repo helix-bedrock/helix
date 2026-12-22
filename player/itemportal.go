@@ -4,7 +4,6 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/chunk"
-	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
 	"github.com/helix-bedrock/world/nbtkey"
 )
@@ -12,27 +11,6 @@ import (
 // endPortalReach is how far above and below an end portal block its touch reaches, in
 // blocks, as BDS grows the block's shape for the check of who is in it.
 const endPortalReach = 0.05
-
-// inEndPortal reports whether the box of a dropped item or experience orb at pos meets an
-// end portal block, grown by endPortalReach up and down. Runs: the region's owner.
-func (s *Host) inEndPortal(r *world.Region, pos mgl32.Vec3) bool {
-	if s.portals == nil {
-		return false
-	}
-	lo, hi := smallBox(pos)
-	from := world.BlockAt(lo.Sub(mgl32.Vec3{0, endPortalReach, 0}))
-	to := world.BlockAt(hi.Add(mgl32.Vec3{0, endPortalReach, 0}))
-	for x := from[0]; x <= to[0]; x++ {
-		for y := from[1]; y <= to[1]; y++ {
-			for z := from[2]; z <= to[2]; z++ {
-				if b, ok := r.Block(cube.Pos{x, y, z}, 0); ok && s.portals.IsEndPortal(b) {
-					return true
-				}
-			}
-		}
-	}
-	return false
-}
 
 // smallBox is the box of a dropped item or an experience orb at pos, which is its middle.
 func smallBox(pos mgl32.Vec3) (lo, hi mgl32.Vec3) {
@@ -57,15 +35,13 @@ func (s *Host) endPortalTarget(d *world.Dimension) (*world.Dimension, mgl32.Vec3
 	return s.end, feet, true
 }
 
-// itemEndPortal sends a dropped item that touches an end portal through it, as BDS sends
-// any actor that may change dimension: on the first tick it touches one, with no cooldown,
-// keeping its stack, age, motion and pick-up delays. True if it went. Runs: the item's
-// region.
-func (i *ItemActor) itemEndPortal(r *world.Region, e *world.Entity) bool {
-	if !i.s.inEndPortal(r, e.Position()) {
-		return false
-	}
-	to, feet, ok := i.s.endPortalTarget(r.Dimension())
+// itemPortal sends a dropped item that touches a portal through it, as BDS sends any actor
+// that may change dimension: an end portal on the first tick it touches one, with no
+// cooldown, a nether portal as stepPortal says. It keeps its stack, age, motion and pick-up
+// delays. True if it went. Runs: the item's region.
+func (i *ItemActor) itemPortal(r *world.Region, e *world.Entity) bool {
+	lo, hi := smallBox(e.Position())
+	trip, ok := i.s.stepPortal(r, e, lo, hi, &i.stay)
 	if !ok {
 		return false
 	}
@@ -74,9 +50,9 @@ func (i *ItemActor) itemEndPortal(r *world.Region, e *world.Entity) bool {
 		return false
 	}
 	s, pickupDelay, throwTime, thrower := i.s, i.pickupDelay, i.throwTime, i.thrower
-	at := s.leaveForDimension(e, &saved, feet)
+	at := s.leaveForDimension(e, &saved, trip)
 	i.taken = true
-	e.TravelTo(to, at, func(r *world.Region) {
+	e.TravelTo(trip.to, at, func(r *world.Region) {
 		if o, ok := s.restoreItem(r, at, saved); ok {
 			o.pickupDelay, o.throwTime, o.thrower = pickupDelay, throwTime, thrower
 		}
@@ -84,13 +60,11 @@ func (i *ItemActor) itemEndPortal(r *world.Region, e *world.Entity) bool {
 	return true
 }
 
-// orbEndPortal sends an experience orb that touches an end portal through it, as
-// itemEndPortal does a dropped item. True if it went. Runs: the orb's region.
-func (o *XPOrb) orbEndPortal(r *world.Region, e *world.Entity) bool {
-	if !o.s.inEndPortal(r, e.Position()) {
-		return false
-	}
-	to, feet, ok := o.s.endPortalTarget(r.Dimension())
+// orbPortal sends an experience orb that touches a portal through it, as itemPortal does a
+// dropped item. True if it went. Runs: the orb's region.
+func (o *XPOrb) orbPortal(r *world.Region, e *world.Entity) bool {
+	lo, hi := smallBox(e.Position())
+	trip, ok := o.s.stepPortal(r, e, lo, hi, &o.stay)
 	if !ok {
 		return false
 	}
@@ -99,19 +73,20 @@ func (o *XPOrb) orbEndPortal(r *world.Region, e *world.Entity) bool {
 		return false
 	}
 	s := o.s
-	at := s.leaveForDimension(e, &saved, feet)
+	at := s.leaveForDimension(e, &saved, trip)
 	o.taken = true
-	e.TravelTo(to, at, func(r *world.Region) { s.loadOrb(r, at, saved) })
+	e.TravelTo(trip.to, at, func(r *world.Region) { s.loadOrb(r, at, saved) })
 	return true
 }
 
-// leaveForDimension takes e out of its region on its way to feet in another dimension:
-// its save is moved to feet, the removal is told and the entity removed. It returns the
+// leaveForDimension takes e out of its region on its trip to another dimension: its save is
+// moved to where the trip ends, the removal is told and the entity removed. It returns the
 // chunk it will be brought back in.
-func (s *Host) leaveForDimension(e *world.Entity, saved *chunk.Entity, feet mgl32.Vec3) mcdb.ChunkPos {
-	saved.Data[nbtkey.Pos] = []float32{feet[0], feet[1], feet[2]}
+func (s *Host) leaveForDimension(e *world.Entity, saved *chunk.Entity, trip portalTrip) mcdb.ChunkPos {
+	saved.Data[nbtkey.Pos] = []float32{trip.pos[0], trip.pos[1], trip.pos[2]}
+	saved.Data[nbtkey.Rotation] = []float32{trip.rot.Yaw, trip.rot.Pitch}
 	s.entityRemoved(e, RemoveChangedDimension)
 	e.Remove()
-	block := world.BlockAt(feet)
+	block := world.BlockAt(trip.pos)
 	return mcdb.ChunkPos{int32(block[0] >> 4), int32(block[2] >> 4)} //nolint:gosec // chunk coordinates fit int32
 }

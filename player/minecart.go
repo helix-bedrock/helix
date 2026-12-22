@@ -195,6 +195,8 @@ type Minecart struct {
 	// stackedAt the boxes of the other stackable entities (carts and boats) among them.
 	stacked   []*world.Entity
 	stackedAt []stackSolid
+	// stay keeps it from going straight back through the nether portal it came out of.
+	stay portalStay
 }
 
 // Entity returns the cart's entity.
@@ -345,6 +347,9 @@ func (m *Minecart) tick(e *world.Entity) {
 	}
 	m.railSensor(r, pos)
 	lo, hi = cartBox(pos)
+	if (m.seats == nil || len(m.seats.Riders()) == 0) && m.s.vehiclePortal(r, e, lo, hi, &m.stay) {
+		return
+	}
 	if burn := m.s.vehicleFire(r, lo, hi); burn > 0 {
 		if m.spec.tnt {
 			m.Burn()
@@ -1395,6 +1400,7 @@ func (m *Minecart) saveEntity(e *world.Entity) (chunk.Entity, bool) {
 	} else {
 		delete(data, linksTag)
 	}
+	m.stay.save(data)
 	return chunk.Entity{ID: e.UniqueID(), Data: data}, true
 }
 
@@ -1409,6 +1415,7 @@ func (s *Host) loadCart(r *world.Region, at mcdb.ChunkPos, saved chunk.Entity, i
 		return false
 	}
 	m.saved = maps.Clone(saved.Data)
+	m.stay.load(saved.Data)
 	if m.seats != nil {
 		m.awayIDs, m.awayTicks = loadLinks(saved.Data), reseatTicks
 	}

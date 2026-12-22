@@ -466,6 +466,7 @@ Folders:
   translucency come from the registry (`Blocks.Tags`, `Properties.Translucency`).
   `Nether` and `End` (dimensions.go) are worldgen's Nether and End the same way;
   `End.ExitPortal` hands the engine the podium shape, which generation never places.
+- `player/portaltrip.go`: items, orbs, TNT, boats and minecarts in portals (`stepPortal`).
 - `game/portal`: nether portal frames (BDS's PortalShape), lighting and breaking (`Ticker`
   wraps the fire ticker for neighbour changes), the `portals` level key records, finding
   or building an arrival portal (`Portals.Find`, `Make`), the End's arrival platform and
