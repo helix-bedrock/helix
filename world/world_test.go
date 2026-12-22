@@ -103,7 +103,11 @@ func TestViewerAndSave(t *testing.T) {
 
 	var mu sync.Mutex
 	sent := map[protocol.ChunkPos]*packet.LevelChunk{}
+	answers := make(chan *packet.SubChunk, 1)
 	v := d.AddViewer(func(p packet.Packet) {
+		if pk, ok := p.(*packet.SubChunk); ok {
+			answers <- pk
+		}
 		if pk, ok := p.(*packet.LevelChunk); ok {
 			mu.Lock()
 			sent[pk.Position] = pk
@@ -146,10 +150,11 @@ func TestViewerAndSave(t *testing.T) {
 	waitFor(t, "the simulation zone and its ring loaded", func() bool { return loadedChunks(d) == simChunks })
 
 	// Flat world: grass at -61 is in the lowest sub chunk, air above.
-	resp := v.SubChunks(&packet.SubChunkRequest{
+	v.SubChunks(&packet.SubChunkRequest{
 		Position: protocol.SubChunkPos{0, -4, 0},
 		Offsets:  []protocol.SubChunkOffset{{0, 0, 0}, {0, 1, 0}, {0, 30, 0}, {40, 0, 0}},
 	})
+	resp := <-answers
 	results := []byte{protocol.SubChunkResultSuccess, protocol.SubChunkResultSuccess,
 		protocol.SubChunkResultIndexOutOfBounds, protocol.SubChunkResultChunkNotFound}
 	for i, e := range resp.SubChunkEntries {

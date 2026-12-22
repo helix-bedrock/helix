@@ -67,11 +67,13 @@ func (v *Viewer) netAt(pos mcdb.ChunkPos) *NetChunk {
 	return v.nets[pos]
 }
 
-// blockClient is what a client knows of one block: it asks for its sub chunk as soon as it is
-// told of the chunk, then follows the block's updates.
+// blockClient is what a client knows of one block: it asks for its sub chunk some time after it
+// is told of the chunk, then follows the block's updates. As a client, it can do nothing with an
+// update of a block whose sub chunk it does not have.
 type blockClient struct {
 	v    *Viewer
 	pos  cube.Pos
+	lag  time.Duration // from the LevelChunk to its request
 	mu   sync.Mutex
 	has  bool
 	hash uint32
@@ -86,18 +88,21 @@ func (c *blockClient) send(pk packet.Packet) {
 		if at := chunkAt(c.pos); pk.Position != (protocol.ChunkPos{at[0], at[1]}) {
 			return
 		}
-		resp := c.v.SubChunks(&packet.SubChunkRequest{
+		c.has = false
+		req := &packet.SubChunkRequest{
 			Position: protocol.SubChunkPos{pk.Position[0], int32(c.pos[1] >> 4), pk.Position[1]},
 			Offsets:  []protocol.SubChunkOffset{{}},
-		})
-		if resp == nil || resp.SubChunkEntries[0].Result != protocol.SubChunkResultSuccess {
-			c.err = fmt.Errorf("sub chunk refused: %+v", resp)
+		}
+		time.AfterFunc(c.lag, func() { c.v.SubChunks(req) })
+	case *packet.SubChunk:
+		if pk.SubChunkEntries[0].Result != protocol.SubChunkResultSuccess {
+			c.err = fmt.Errorf("sub chunk refused: %+v", pk)
 			return
 		}
-		data, _ := resp.SubChunkEntries[0].RawPayload.Value()
+		data, _ := pk.SubChunkEntries[0].RawPayload.Value()
 		c.has, c.hash = true, payloadBlock(data, c.pos)
 	case *packet.UpdateBlock:
-		if pk.Position == (protocol.BlockPos{int32(c.pos[0]), int32(c.pos[1]), int32(c.pos[2])}) && pk.Layer == 0 {
+		if c.has && pk.Position == (protocol.BlockPos{int32(c.pos[0]), int32(c.pos[1]), int32(c.pos[2])}) && pk.Layer == 0 {
 			c.hash = pk.NewBlockRuntimeID
 		}
 	}
@@ -210,7 +215,7 @@ func TestChangeWhileEncoding(t *testing.T) {
 				centre, radius = mcdb.ChunkPos{12, 0}, 13 // another region's player
 			}
 			for _, pos := range []cube.Pos{clock, loose} {
-				c := &blockClient{pos: pos}
+				c := &blockClient{pos: pos, lag: time.Duration(i*17) * time.Millisecond}
 				c.v = d.AddViewer(c.send, func() {})
 				c.v.Move(centre, radius)
 				clients = append(clients, c)
@@ -254,5 +259,67 @@ func TestChangeWhileEncoding(t *testing.T) {
 	}
 	if regions < 2 {
 		t.Errorf("all players were in one region, want one apart")
+	}
+}
+
+// TestChangeBeforeSubChunkRequest changes a block after the client was told of its chunk and
+// before the client asks for its sub chunks: the answer has the new block. The chunk is one the
+// player's region ticks, one of another region, and one only shown.
+func TestChangeBeforeSubChunkRequest(t *testing.T) {
+	reg := vanillaRegistry(t)
+	gold, _ := reg.Blocks.Block(blockname.GoldBlock)
+	d, db := openDimWith(t, reg, t.TempDir(), func(c *Config) {
+		c.SimulationDistance, c.SectionShift, c.EntityViewRadius2 = 1, 1, 4
+	})
+	defer func() { _ = db.Close() }()
+	defer func() { _ = d.Close() }()
+	for _, x := range []int{3, 99, 179} {
+		pos := cube.Pos{x, -50, 5}
+		told, answered := make(chan struct{}, 1), make(chan *packet.SubChunk, 4)
+		v := d.AddViewer(func(pk packet.Packet) {
+			switch pk := pk.(type) {
+			case *packet.LevelChunk:
+				if at := chunkAt(pos); pk.Position == (protocol.ChunkPos{at[0], at[1]}) {
+					told <- struct{}{}
+				}
+			case *packet.SubChunk:
+				answered <- pk
+			}
+		}, func() {})
+		v.Move(mcdb.ChunkPos{}, 13)
+		<-told
+		k := d.KeepLoaded(Chunks(chunkAt(pos)), x == 99)
+		runAt(t, d, chunkAt(pos), func(r *Region) { r.SetBlock(pos, 0, gold) })
+		if x == 179 { // saved and unloaded again
+			k.Release()
+			waitFor(t, "the chunk to unload", func() bool { return !d.RunIfLoaded(chunkAt(pos), func(*Region) {}) })
+		}
+		// The sub chunk below did change with it; a chunk the client was not sent is answered too.
+		v.SubChunks(&packet.SubChunkRequest{
+			Position: protocol.SubChunkPos{int32(pos[0] >> 4), int32(pos[1] >> 4), 0},
+			Offsets:  []protocol.SubChunkOffset{{0, 0, 0}, {1, 0, 0}, {60, 0, 0}, {0, -1, 0}},
+		})
+		got := map[protocol.SubChunkOffset]protocol.SubChunkEntry{}
+		for len(got) < 4 {
+			select {
+			case pk := <-answered:
+				for _, e := range pk.SubChunkEntries {
+					got[e.Offset] = e
+				}
+			case <-time.After(10 * time.Second):
+				t.Fatalf("x %d: %d of 4 sub chunks answered", x, len(got))
+			}
+		}
+		data, _ := got[protocol.SubChunkOffset{}].RawPayload.Value()
+		if h := payloadBlock(data, pos); h != reg.Blocks.Hash(gold) {
+			t.Errorf("x %d: the client gets block %#x, the server has %#x", x, h, reg.Blocks.Hash(gold))
+		}
+		v.netMu.Lock()
+		if len(v.late) > 0 {
+			t.Errorf("x %d: %d requests left over", x, len(v.late))
+		}
+		v.netMu.Unlock()
+		v.Close()
+		k.Release()
 	}
 }

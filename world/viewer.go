@@ -52,6 +52,9 @@ type Viewer struct {
 	// chunk requests; read on the player's network goroutine.
 	netMu sync.Mutex
 	nets  map[mcdb.ChunkPos]*NetChunk
+	// late are the sub chunk requests for chunks that changed since the client was told of them,
+	// answered once the chunk is encoded again (promise); under netMu.
+	late map[mcdb.ChunkPos][]*packet.SubChunkRequest
 	// subAsks is how many more sub chunks the client may ask for, earned at subAskRate up to
 	// subAskBank since subAsksAt; under netMu (SubChunks).
 	subAsks   float64
@@ -94,7 +97,7 @@ type Viewer struct {
 func (d *Dimension) AddViewer(send func(pk packet.Packet), flush func()) *Viewer {
 	v := &Viewer{
 		d: d, out: send, flush: flush, ready: make(chan struct{}), lastRadius: -1,
-		nets: map[mcdb.ChunkPos]*NetChunk{}, known: map[mcdb.ChunkPos]bool{},
+		nets: map[mcdb.ChunkPos]*NetChunk{}, late: map[mcdb.ChunkPos][]*packet.SubChunkRequest{}, known: map[mcdb.ChunkPos]bool{},
 		waiting: map[mcdb.ChunkPos]bool{}, held: map[mcdb.ChunkPos]bool{},
 	}
 	d.mu.Lock()
@@ -153,14 +156,15 @@ const (
 	maxUnknownSubAsks = 64
 )
 
-// SubChunks answers the client's request for sub chunks of chunks it was sent, or returns nil
-// to ignore it. Beyond BDS (Helix's own rule against floods): a request asking for more than
+// SubChunks answers the client's request for sub chunks of chunks it was sent, or returns false
+// to ignore it. The answer has the blocks of now, as BDS's: a chunk that changed since its
+// LevelChunk is encoded again first, and its sub chunks follow in an answer of their own a tick
+// or so later. Beyond BDS (Helix's own rule against floods): a request asking for more than
 // maxUnknownSubAsks sub chunks of chunks the client was not sent (another dimension included),
 // or for more than the client has earned at subAskRate, is ignored without building an answer.
 // Called on the player's network goroutine.
-func (v *Viewer) SubChunks(pk *packet.SubChunkRequest) *packet.SubChunk {
+func (v *Viewer) SubChunks(pk *packet.SubChunkRequest) bool {
 	v.netMu.Lock()
-	defer v.netMu.Unlock()
 	now := time.Now()
 	if v.subAsksAt.IsZero() {
 		v.subAsks = subAskBank
@@ -169,11 +173,18 @@ func (v *Viewer) SubChunks(pk *packet.SubChunkRequest) *packet.SubChunk {
 	}
 	v.subAsksAt = now
 	if float64(len(pk.Offsets)) > v.subAsks || v.unknownSubAsks(pk) > maxUnknownSubAsks {
-		return nil
+		v.netMu.Unlock()
+		return false
 	}
 	v.subAsks -= float64(len(pk.Offsets))
 	resp := &packet.SubChunk{Dimension: pk.Dimension, Position: pk.Position}
 	resp.SubChunkEntries = make([]protocol.SubChunkEntry, 0, len(pk.Offsets))
+	var (
+		last  *NetChunk // the chunk of the entry before, a request has many of one chunk
+		stale bool      // last changed since the client was told of it
+		late  *packet.SubChunkRequest
+		ask   []mcdb.ChunkPos // the chunks to have encoded again
+	)
 	for _, off := range pk.Offsets {
 		if pk.Dimension != int32(v.d.conf.Dim) {
 			resp.SubChunkEntries = append(resp.SubChunkEntries, protocol.SubChunkEntry{Offset: off, Result: protocol.SubChunkResultInvalidDimension})
@@ -185,9 +196,60 @@ func (v *Viewer) SubChunks(pk *packet.SubChunkRequest) *packet.SubChunk {
 			resp.SubChunkEntries = append(resp.SubChunkEntries, protocol.SubChunkEntry{Offset: off, Result: protocol.SubChunkResultChunkNotFound})
 			continue
 		}
+		if nc != last {
+			last, stale = nc, v.d.cache.get(pos) != nc
+			if stale {
+				late = &packet.SubChunkRequest{Dimension: pk.Dimension, Position: pk.Position}
+				if v.late[pos] = append(v.late[pos], late); len(v.late[pos]) == 1 {
+					ask = append(ask, pos)
+				}
+			}
+		}
+		if stale {
+			late.Offsets = append(late.Offsets, off)
+			continue
+		}
 		resp.SubChunkEntries = append(resp.SubChunkEntries, nc.entry(off, pk.Position[1]+int32(off[1])))
 	}
-	return resp
+	if len(resp.SubChunkEntries) > 0 || len(pk.Offsets) == 0 {
+		v.sendAnswer(resp)
+		v.flush()
+	} else {
+		v.netMu.Unlock()
+	}
+	if len(ask) > 0 {
+		v.d.postViewer(v, func(*Region) { v.askLate(ask) })
+	}
+	return true
+}
+
+// askLate has the chunks at ps, which changed since the client was told of them, encoded again
+// for the requests put off (late). Runs: owner of v's region.
+func (v *Viewer) askLate(ps []mcdb.ChunkPos) {
+	for _, pos := range ps {
+		v.netMu.Lock()
+		asked := len(v.late[pos]) > 0
+		v.netMu.Unlock()
+		// One it waits for already (it left the view and came back) is on its way.
+		if asked && !v.waiting[pos] {
+			v.d.want(pos, v)
+		}
+	}
+}
+
+// sendAnswer queues resps for the client and unlocks netMu, which the caller holds since it
+// picked the chunks they are made of: a block change after that finds its way to the client
+// behind them, not before them where the client would lose it.
+func (v *Viewer) sendAnswer(resps ...*packet.SubChunk) {
+	v.sendMu.Lock()
+	v.netMu.Unlock()
+	defer v.sendMu.Unlock()
+	if v.closed {
+		return
+	}
+	for _, resp := range resps {
+		v.out(resp)
+	}
 }
 
 // unknownSubAsks counts the sub chunks pk asks for of chunks the client was not sent, stopping
@@ -278,6 +340,10 @@ func (r *Region) dropViewer(v *Viewer) {
 	clear(v.waiting)
 	v.netMu.Lock()
 	clear(v.nets)
+	for pos := range v.late {
+		r.d.unwant(pos, v)
+	}
+	clear(v.late)
 	v.netMu.Unlock()
 	r.d.mu.Lock()
 	delete(r.d.viewers, v)
@@ -299,6 +365,10 @@ func (r *Region) rezone(v *Viewer, centre mcdb.ChunkPos, radius, sim int32) {
 				r.d.unwant(pos, v)
 			}
 			delete(v.nets, pos)
+			if _, ok := v.late[pos]; ok {
+				delete(v.late, pos)
+				r.d.unwant(pos, v)
+			}
 		}
 	}
 	v.netMu.Unlock()
@@ -473,11 +543,27 @@ func simulationSent(v *Viewer, centre mcdb.ChunkPos, sim int32) bool {
 
 // promise gives the client's sub chunk requests nc, whose LevelChunk is on its way (arrived).
 // From here on v gets the chunk's block changes too: they are queued behind it, so none made
-// before the LevelChunk goes out is lost. Runs: anywhere.
+// before the LevelChunk goes out is lost. Requests put off until the chunk was encoded again are
+// answered here. Runs: anywhere.
 func (v *Viewer) promise(nc *NetChunk) {
 	v.netMu.Lock()
 	v.nets[nc.pos] = nc
-	v.netMu.Unlock()
+	late := v.late[nc.pos]
+	if len(late) == 0 {
+		v.netMu.Unlock()
+		return
+	}
+	delete(v.late, nc.pos)
+	resps := make([]*packet.SubChunk, 0, len(late))
+	for _, pk := range late {
+		resp := &packet.SubChunk{Dimension: pk.Dimension, Position: pk.Position}
+		resp.SubChunkEntries = make([]protocol.SubChunkEntry, 0, len(pk.Offsets))
+		for _, off := range pk.Offsets {
+			resp.SubChunkEntries = append(resp.SubChunkEntries, nc.entry(off, pk.Position[1]+int32(off[1])))
+		}
+		resps = append(resps, resp)
+	}
+	v.sendAnswer(resps...)
 }
 
 // arrived sends v a chunk it was promised, on its region's tick, unless the chunk left its view
@@ -489,13 +575,13 @@ func (v *Viewer) arrived(pos mcdb.ChunkPos, nc *NetChunk) {
 		delete(v.nets, pos)
 	}
 	v.netMu.Unlock()
+	v.unflushed = true // promise may have answered requests put off
 	// One that left the view and came back was asked for again: the promise of now counts.
 	if !v.waiting[pos] || has == nil {
 		return
 	}
 	delete(v.waiting, pos)
 	v.send(nc.level)
-	v.unflushed = true
 }
 
 // sendEntity queues an entity packet for the client, flushed at the end of

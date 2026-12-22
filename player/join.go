@@ -311,10 +311,7 @@ func (p *Player) readLoop(done <-chan struct{}) {
 				go p.spawnWhenReady(done)
 			}
 		case *packet.SubChunkRequest:
-			if resp := p.currentViewer().SubChunks(pk); resp != nil {
-				p.send(resp)
-				p.flush()
-			} else {
+			if !p.currentViewer().SubChunks(pk) {
 				s.log.Debug("Sub chunk request ignored", "name", p.name, "offsets", len(pk.Offsets))
 			}
 		case *packet.PlayerSkin:
