@@ -5,6 +5,9 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/entityname"
+	"github.com/helix-bedrock/helix/mob"
+	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
@@ -94,8 +97,11 @@ func (p *Player) announceDeath(d deathChoice) {
 const deathFallHigh = 5
 
 // deathMessage is the translation key BDS picks for a cause; fall is how far the player had
-// fallen. It is empty for a projectile someone shot, whose key is not known yet.
+// fallen.
 func deathMessage(src DamageSource, fall float32) string {
+	if key, ok := projectileMessages[src.Projectile]; ok && (src.Attacker != nil || src.Name != "") {
+		return key
+	}
 	switch src.Cause {
 	case DamageFall:
 		if fall > deathFallHigh {
@@ -107,12 +113,15 @@ func deathMessage(src DamageSource, fall float32) string {
 			return "death.attack.explosion.player"
 		}
 		return "death.attack.explosion"
-	case DamageEntityAttack:
-		if src.Attacker == nil && src.Name != "" {
-			return "death.attack.mob"
+	case DamageEntityAttack, causeProjectile:
+		if src.Attacker != nil && src.Smash {
+			return "death.attack.maceSmash.player"
 		}
 		if src.Attacker != nil {
 			return "death.attack.player"
+		}
+		if src.Name != "" {
+			return "death.attack.mob"
 		}
 	case DamageMagic:
 		if src.Attacker != nil || src.Name != "" {
@@ -144,11 +153,62 @@ func deathMessage(src DamageSource, fall float32) string {
 			return "death.attack.thorns"
 		case DamageSonicBoom:
 			return "death.attack.sonicBoom.player"
-		case causeProjectile:
-			return ""
 		}
 	}
 	return worldDeathMessage(src.Cause)
+}
+
+// projectileMessages are the keys of the projectiles that have one of their own when someone
+// shot them. Any other projectile kills as its shooter does with its hands.
+var projectileMessages = map[string]string{
+	entityname.Arrow:          "death.attack.arrow",
+	entityname.ThrownTrident:  "death.attack.trident",
+	entityname.ShulkerBullet:  "death.attack.bullet",
+	entityname.SmallFireball:  "death.attack.fireball",
+	entityname.DragonFireball: "death.attack.fireball",
+	entityname.LlamaSpit:      "death.attack.spit",
+}
+
+// deathWeapon is the named item the one behind src killed p with, as the death message shows
+// it. It is empty for an item without a name, for a cause whose message names no item, and
+// for a shooter who is in another region by now.
+func deathWeapon(p *Player, src DamageSource) string {
+	if src.Cause != DamageEntityAttack && src.Cause != causeProjectile || projectileMessages[src.Projectile] != "" {
+		return ""
+	}
+	var by *world.Entity
+	var held ItemStack
+	switch {
+	case src.Attacker != nil:
+		by = src.Attacker.entity
+	case src.By != nil:
+		by = src.By.entity
+	}
+	if by == nil || p.entity == nil || by.Region() == nil || by.Region() != p.entity.Region() {
+		return ""
+	}
+	if src.Attacker != nil {
+		held = src.Attacker.Held()
+	} else {
+		held = src.By.items.stacks[mob.EquipMainhand]
+	}
+	return hoverName(held)
+}
+
+// hoverName is a named item's name as BDS writes it into a message: slanted, in the colour of
+// its rarity, with the formatting ended behind it. It is empty for an item without a name.
+// An enchantment makes a common item rare; items that are rare by themselves count as common
+// here, for Helix has no list of them.
+func hoverName(s ItemStack) string {
+	name := s.CustomName()
+	if s.Empty() || name == "" {
+		return ""
+	}
+	colour := "§f"
+	if _, ok := s.Tag[nbtkey.Ench]; ok {
+		colour = "§b"
+	}
+	return "§o" + colour + name + "§r"
 }
 
 // worldDeathMessage is the key for a cause with no actor behind it.

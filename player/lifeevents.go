@@ -94,18 +94,22 @@ func (p *Player) deathChoice(src DamageSource) deathChoice {
 	return d
 }
 
-// deathText is BDS's death message for the player killed by src: its translation key, empty
-// for a projectile someone shot, and its parameters.
+// deathText is BDS's death message for the player killed by src: its translation key and its
+// parameters. A projectile nobody shot, and one its shooter hit itself with, is itself the
+// killer.
 func deathText(p *Player, src DamageSource) (string, []string) {
-	key := deathMessage(src, p.move.fall)
-	if key == "" {
-		return "", nil
+	if src.Projectile != "" && (src.Attacker == p || src.Attacker == nil && src.Name == "") {
+		src = DamageSource{Cause: src.Cause, Name: actorLocName(src.Projectile)}
 	}
-	params := []string{p.name}
-	if src.Attacker != nil {
+	key, params := deathMessage(src, p.move.fall), []string{p.name}
+	switch {
+	case src.Attacker != nil:
 		params = append(params, src.Attacker.name)
-	} else if src.Name != "" {
+	case src.Name != "":
 		params = append(params, src.Name)
+	}
+	if item := deathWeapon(p, src); item != "" {
+		key, params = key+".item", append(params, item)
 	}
 	return key, params
 }

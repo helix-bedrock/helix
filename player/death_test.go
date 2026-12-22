@@ -1,8 +1,10 @@
 package player
 
 import (
+	"slices"
 	"testing"
 
+	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix/server/plugin"
 	"github.com/helix-bedrock/world/nbtkey"
 )
@@ -53,9 +55,52 @@ func TestDeathMessage(t *testing.T) {
 		{DamageSource{Cause: DamageMagma, Block: "minecraft:magma"}, 0, "death.attack.magma"},
 		{DamageSource{Cause: DamageMagma}, 0, "death.attack.generic"},
 		{DamageSource{Cause: DamageNone}, 0, "death.attack.generic"},
+		{DamageSource{Cause: DamageEntityAttack, Attacker: &Player{}, Smash: true}, 0, "death.attack.maceSmash.player"},
 	} {
 		if got := deathMessage(c.src, c.fall); got != c.want {
 			t.Errorf("%+v fell %v: %q, want %q", c.src, c.fall, got, c.want)
 		}
+	}
+}
+
+// TestDeathTextShot checks the message of a projectile's victim: its own key and the shooter's
+// name, the projectile's name when nobody else shot it, and the shooter's hands otherwise.
+func TestDeathTextShot(t *testing.T) {
+	p := testPlayer(t)
+	p.name = "Victim"
+	other := &Player{name: "Shooter"}
+	ghast := "%entity.ghast.name"
+	for _, c := range []struct {
+		src       DamageSource
+		key, name string
+	}{
+		{DamageSource{Attacker: other, Projectile: entityname.Arrow}, "death.attack.arrow", "Shooter"},
+		{DamageSource{Attacker: other, Projectile: entityname.ThrownTrident}, "death.attack.trident", "Shooter"},
+		{DamageSource{Name: ghast, Projectile: entityname.Fireball}, "death.attack.mob", ghast},
+		{DamageSource{Name: ghast, Projectile: entityname.SmallFireball}, "death.attack.fireball", ghast},
+		{DamageSource{Projectile: entityname.Arrow}, "death.attack.mob", "%entity.arrow.name"},
+		{DamageSource{Attacker: p, Projectile: entityname.Arrow}, "death.attack.mob", "%entity.arrow.name"},
+	} {
+		c.src.Cause = causeProjectile
+		key, params := deathText(p, c.src)
+		if key != c.key || !slices.Equal(params, []string{"Victim", c.name}) {
+			t.Errorf("%+v: %q %q, want %q by %q", c.src, key, params, c.key, c.name)
+		}
+	}
+}
+
+// TestHoverName checks how a named weapon stands in a death message.
+func TestHoverName(t *testing.T) {
+	sword := ItemStack{Name: "minecraft:iron_sword", Count: 1}
+	if got := hoverName(sword); got != "" {
+		t.Errorf("no name: %q", got)
+	}
+	sword = sword.WithName("Biter")
+	if got := hoverName(sword); got != "§o§fBiter§r" {
+		t.Errorf("named: %q", got)
+	}
+	sword.Tag[nbtkey.Ench] = []any{map[string]any{"id": int16(9), "lvl": int16(1)}}
+	if got := hoverName(sword); got != "§o§bBiter§r" {
+		t.Errorf("named and enchanted: %q", got)
 	}
 }

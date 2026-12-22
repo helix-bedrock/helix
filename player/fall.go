@@ -52,6 +52,9 @@ type DamageSource struct {
 	// MobPowered is that the mob behind it has the powered flag: a charged creeper, whose
 	// kills drop the victim's head.
 	MobPowered bool
+	// Smash is that Attacker hit with a mace after a fall of 1.5 blocks or more, which has a
+	// death message of its own.
+	Smash bool
 }
 
 // fallBigDamage is the damage from which BDS plays the big fall sound; fallFree is

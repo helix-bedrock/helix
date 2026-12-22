@@ -437,6 +437,7 @@ func vanillaAttackParts(p *Player, target Living) *Hit {
 	if held.Name == itemname.Mace {
 		// BDS adds the item's attack bonus to the base damage.
 		h.Base += MaceBonus(p.FallDistance())
+		h.Source.Smash = p.FallDistance() >= maceSmashFall
 	}
 	enchantLevels(held, func(id, level int16) {
 		if e, ok := p.hitEnchant(id); ok && e.Melee != nil {
