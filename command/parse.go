@@ -441,6 +441,9 @@ func (sc *scanner) notNumber(start int, w string, err error) *parseError {
 func (m *matcher) read(sc *scanner, p param) (reflect.Value, *parseError) {
 	switch p.kind {
 	case kindText:
+		if err := sc.message(); err != nil {
+			return reflect.Value{}, err
+		}
 		sc.skipSpace()
 		text := sc.s[sc.i:]
 		sc.i = len(sc.s)

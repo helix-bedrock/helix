@@ -56,17 +56,21 @@ func messageText(src command.Source, text string) string {
 }
 
 // selectorEnd is where the selector text starts with ends: after its letters and, if it has
-// them, its arguments' brackets.
+// them, its arguments' brackets, which may stand apart.
 func selectorEnd(text string) int {
 	end := 1
 	for end < len(text) && (text[end] >= 'a' && text[end] <= 'z' || text[end] >= 'A' && text[end] <= 'Z') {
 		end++
 	}
-	if end == len(text) || text[end] != '[' {
+	args := end
+	for args < len(text) && text[args] == ' ' {
+		args++
+	}
+	if args == len(text) || text[args] != '[' {
 		return end
 	}
 	depth, quote := 0, false
-	for i := end; i < len(text); i++ {
+	for i := args; i < len(text); i++ {
 		switch c := text[i]; {
 		case c == '"':
 			quote = !quote
