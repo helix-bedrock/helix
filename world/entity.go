@@ -848,8 +848,12 @@ func (r *Region) tickEntities(players bool) {
 			continue
 		}
 		// While the world's ticks are frozen only the entities kept ticking (what a player
-		// rides) run.
-		e.frozen = !r.entityTicks(e) || !players && !r.simulating && e.keepTick != r.ticks
+		// rides) run. No chunk ticks then, so theirs is not asked.
+		if players || r.simulating {
+			e.frozen = !r.entityTicks(e)
+		} else {
+			e.frozen = e.keepTick != r.ticks
+		}
 		if (e.conf.Physics != nil || e.conf.Publish != nil || e.conf.Serial != nil || e.conf.Think != nil) && !e.frozen {
 			r.thinkers = append(r.thinkers, e)
 		}

@@ -379,7 +379,8 @@ func TestFrozenKeepsRiddenTicking(t *testing.T) {
 	at := mgl32.Vec3{8, 0, 8}
 	var ridden *Entity
 	d.AddEntity(EntityConfig{UniqueID: 1, RuntimeID: 1, Pos: at, Spawn: spawn, TickAnywhere: true, Think: count("mob")})
-	ridden = d.AddEntity(EntityConfig{UniqueID: 2, RuntimeID: 2, Pos: at, Spawn: spawn, TickAnywhere: true, Think: count("ridden")})
+	// As a boat or a horse: it ticks only while its chunk does, and no chunk ticks while frozen.
+	ridden = d.AddEntity(EntityConfig{UniqueID: 2, RuntimeID: 2, Pos: at, Spawn: spawn, Think: count("ridden")})
 	// The player's tick keeps its ride ticking, as player.Player does.
 	d.AddEntity(EntityConfig{UniqueID: 3, RuntimeID: 3, Pos: at, Spawn: spawn, Viewer: v, Think: count("player"), Input: func(e *Entity) {
 		if r := e.Region(); r != nil && !r.Simulating() {
