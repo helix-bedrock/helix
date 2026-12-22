@@ -60,10 +60,10 @@ func breathRatioOf(typ string) breathRatio {
 }
 
 // breathingPos is the mob's breathing point: its position plus the offset, turned by the
-// body's yaw as BDS turns attach points.
+// head's yaw as BDS turns attach points.
 func (m *Mob) breathingPos() (x, y, z float32) {
 	fwd := m.breath.forward * m.body.Width
-	a := float64(m.bodyYaw * -math.Pi / 180)
+	a := float64(m.headYaw * -math.Pi / 180)
 	p := m.body.Pos
 	return p.X + fwd*float32(math.Sin(a)), p.Y + m.breath.up*m.body.Height, p.Z + fwd*float32(math.Cos(a))
 }
