@@ -281,6 +281,9 @@ type sleepState struct {
 	counter int32
 	// info is sleepInfo's bits, for the global owner.
 	info atomic.Uint32
+	// wake is set by the global owner once the night is over: the player gets up at its next
+	// tick, before it is counted again.
+	wake atomic.Bool
 }
 
 // The bits of sleepState.info.
@@ -631,6 +634,9 @@ func (s *Host) dangerous(b uint32) bool {
 // tickSleep is BDS's sleep counter and the end of a sleep whose bed went, then the copy the
 // global owner counts with.
 func (p *Player) tickSleep() {
+	if p.sleep.wake.Swap(false) {
+		p.stopSleep(false)
+	}
 	if p.sleep.asleep {
 		if r := p.entity.Region(); r != nil {
 			if b, ok := r.Block(p.sleep.bed, 0); !ok || !blockuse.IsBed(p.s.reg.Blocks, b) {
@@ -704,8 +710,8 @@ func (s *Host) sleepTick() {
 		if p.sleep.info.Load()&sleepAsleep == 0 {
 			continue
 		}
+		p.sleep.wake.Store(true)
 		p.sleep.info.Store(p.sleep.info.Load() &^ (sleepAsleep | sleepRested))
-		p.Run(func(p *Player) { p.stopSleep(false) })
 	}
 }
 
