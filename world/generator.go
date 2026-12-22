@@ -70,8 +70,47 @@ type MobRestorer interface {
 	RestoreMobs(pos mcdb.ChunkPos)
 }
 
+// mobState is how far the generator is with the mobs of a chunk that has not ticked yet.
+type mobState uint8
+
+const (
+	// mobsMade: the generator has them, or the chunk had its first tick already.
+	mobsMade mobState = iota
+	// mobsLost: the chunk was read from the store, so they must be worked out again.
+	mobsLost
+	// mobsComing: a worker is working them out.
+	mobsComing
+)
+
+// mobsReady reports whether c can tick as far as its generated mobs go. The first call for a
+// chunk that lost them has a worker make them again; the chunk ticks once they are there. That
+// waits for the first tick because it means generating the chunk again, which a chunk that is
+// loaded and never ticks (edge.go) does not need.
+func (r *Region) mobsReady(c *Chunk) bool {
+	if c.mobs == mobsLost {
+		c.mobs = mobsComing
+		d, pos := r.d, c.pos
+		d.pool.do(pos, prioNeeded, func() {
+			defer d.sched.recovered(d.log)
+			d.restoreMobs(pos)
+			if !d.RunIfLoaded(pos, func(r *Region) {
+				switch r.chunks[pos] {
+				case c:
+					c.mobs = mobsMade
+				case nil:
+					d.GeneratedMobs(pos)
+				default: // Loaded again meanwhile: its own first tick asks for them.
+				}
+			}) {
+				d.GeneratedMobs(pos)
+			}
+		})
+	}
+	return c.mobs == mobsMade
+}
+
 // restoreMobs asks the generator for the mobs of a saved chunk that has not had its first
-// tick, recovering a panic in it so one bad chunk does not stop the chunk loading.
+// tick, recovering a panic in it so one bad chunk does not keep the chunk from ticking.
 func (d *Dimension) restoreMobs(pos mcdb.ChunkPos) {
 	g, ok := d.conf.Generator.(MobRestorer)
 	if !ok {

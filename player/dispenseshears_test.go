@@ -8,7 +8,9 @@ import (
 	"github.com/helix-bedrock/helix/game/loot"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
+	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
+	"github.com/helix-bedrock/world/mcdb"
 
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/entityname"
@@ -218,4 +220,117 @@ func TestDispenserCutsLeads(t *testing.T) {
 			t.Errorf("dropped %v", got)
 		}
 	})
+}
+
+// TestDispenserShearsAcrossTickingEdge shears mobs standing in a chunk that is loaded but not
+// ticking, from a dispenser in one that is: as on BDS each firing shears them again, until
+// their chunk ticks.
+func TestDispenserShearsAcrossTickingEdge(t *testing.T) {
+	for _, c := range []struct{ typ, event, item string }{
+		{entityname.Sheep, "spawn_adult", ""},
+		{entityname.SnowGolem, "", blockname.CarvedPumpkin},
+		{entityname.Mooshroom, "minecraft:become_red_adult", blockname.RedMushroom},
+		{entityname.Bogged, "", ""},
+	} {
+		t.Run(c.typ, func(t *testing.T) {
+			s := newShearScene(t)
+			s.at, s.front = cube.Pos{15, s.at[1], 8}, cube.Pos{16, s.at[1], 8}
+			s.d.SetEntityLoader(s.p.s.loadEntity)
+			// The zone ends with the mob's chunk, {1, 0}, then with the dispenser's.
+			v := s.d.AddViewer(func(packet.Packet) {}, func() {})
+			defer v.Close()
+			v.Move(mcdb.ChunkPos{-3, 0}, 8)
+			beside := mcdb.ChunkPos{1, 0}
+			state := func(ticking bool) {
+				t.Helper()
+				waitRegion(t, s.d, func(r *world.Region) bool {
+					recent, loaded := r.ChunkTicked(beside)
+					return loaded && recent == ticking
+				})
+			}
+			state(true)
+			onRegion(s.d, func(r *world.Region) {
+				for x := 15; x < 20; x++ {
+					for z := 6; z < 11; z++ {
+						setNamed(t, s.p, r, cube.Pos{x, s.at[1] - 1, z}, blockname.Stone, nil)
+						for up := range 4 {
+							r.SetBlock(cube.Pos{x, s.at[1] + up, z}, 0, s.p.s.reg.Blocks.Air())
+						}
+					}
+				}
+				setNamed(t, s.p, r, s.at, blockname.Dispenser, map[string]any{statename.FacingDirection: int32(5)})
+				s.load(r, 0)
+			})
+			o := s.spawn(t, c.typ, c.event, mgl32.Vec3{})
+			waitTicks(t, s.d, 3)
+			v.Move(mcdb.ChunkPos{-4, 0}, 8)
+			state(false)
+			for i := range int32(3) {
+				if i == 2 && c.typ == entityname.Sheep {
+					// Sheared with its chunk unloaded and loaded again in between.
+					v.Move(mcdb.ChunkPos{-6, 0}, 8)
+					waitRegion(t, s.d, func(r *world.Region) bool {
+						_, loaded := r.ChunkTicked(beside)
+						return !loaded
+					})
+					v.Move(mcdb.ChunkPos{-4, 0}, 8)
+					state(false)
+					onRegion(s.d, func(r *world.Region) {
+						o = nil
+						for _, e := range r.AppendEntities(nil) {
+							if m, ok := e.Owner().(*Mob); ok && m.m.Type() == c.typ {
+								o = m
+							}
+						}
+					})
+					if o == nil {
+						t.Fatal("the mob did not come back")
+					}
+				}
+				waitTicks(t, s.d, 3)
+				onRegion(s.d, func(r *world.Region) {
+					s.fire(r)
+					if n := s.shears(r).Damage(); n != i+1 {
+						t.Errorf("firing %d wore the shears to %d", i+1, n)
+					}
+					if o.m.Flag(protocol.EntityDataFlagSheared) || o.m.Type() != c.typ {
+						t.Error("the mob changed without ticking")
+					}
+				})
+			}
+			waitTicks(t, s.d, 3)
+			onRegion(s.d, func(r *world.Region) {
+				n := 0
+				for name, k := range drops(r) {
+					if c.item == "" || name == c.item {
+						n += k
+					}
+				}
+				if want := map[string]int{entityname.Mooshroom: 15}[c.typ]; n < max(want, 3) {
+					t.Errorf("dropped %v", drops(r))
+				}
+			})
+			v.Move(mcdb.ChunkPos{-3, 0}, 8)
+			state(true)
+			waitTicks(t, s.d, 3)
+			onRegion(s.d, func(r *world.Region) {
+				if c.typ != entityname.Mooshroom && !o.m.Flag(protocol.EntityDataFlagSheared) {
+					t.Error("the mob ticked and is not sheared")
+				}
+				cows := 0
+				for _, e := range r.AppendEntities(nil) {
+					if m, ok := e.Owner().(*Mob); ok && m.m.Type() == entityname.Cow {
+						cows++
+					}
+				}
+				if want := map[string]int{entityname.Mooshroom: 1}[c.typ]; cows != want {
+					t.Errorf("%d cows, want %d", cows, want)
+				}
+				s.fire(r)
+				if n := s.shears(r).Damage(); n != 3 {
+					t.Errorf("the shears wore to %d on a sheared mob", n)
+				}
+			})
+		})
+	}
 }

@@ -12,8 +12,8 @@ import (
 )
 
 // Viewer is a player's two zones in a dimension: the simulation zone,
-// kept loaded, and the view zone, sent to the client and released. Its
-// methods are safe for use by many goroutines at once.
+// kept loaded (with a few chunks beside it, edge.go), and the view zone, sent
+// to the client and released. Its methods are safe for use by many goroutines at once.
 type Viewer struct {
 	d *Dimension
 	// id orders the viewers of a region, so they are updated in a fixed
@@ -64,10 +64,16 @@ type Viewer struct {
 	known      map[mcdb.ChunkPos]bool // sent, or asked for (waiting)
 	waiting    map[mcdb.ChunkPos]bool
 	queue      []mcdb.ChunkPos
-	held       map[mcdb.ChunkPos]bool
-	readyDone  bool
-	unflushed  bool
-	scratch    []mcdb.ChunkPos
+	// held are the chunks it keeps loaded: true in the simulation zone, false beside it
+	// (edge.go).
+	held      map[mcdb.ChunkPos]bool
+	readyDone bool
+	unflushed bool
+	scratch   []mcdb.ChunkPos
+	// edge are the chunks held beside the zone, worked out when Dimension.reachers was
+	// edgeSeen.
+	edge     []mcdb.ChunkPos
+	edgeSeen uint64
 	// nextQueue and nextScratch are the zones planViewer worked out on an idle core for
 	// planCentre and planRadius, when planned; updateViewer takes them.
 	nextQueue, nextScratch []mcdb.ChunkPos
@@ -245,6 +251,8 @@ func (r *Region) updateViewer(v *Viewer) bool {
 	sim := min(r.d.conf.SimulationDistance, radius)
 	if centre != v.lastCentre || radius != v.lastRadius || v.queue == nil {
 		r.rezone(v, centre, radius, sim)
+	} else if v.edgeSeen != r.d.reachers.Load() {
+		r.holdEdge(v)
 	}
 	v.planned = false
 	r.sendQueued(v)
@@ -272,7 +280,8 @@ func (r *Region) dropViewer(v *Viewer) {
 
 // rezone gives the viewer its zones around centre: chunks out of the view radius are
 // forgotten, the send queue is rebuilt (or taken from the plan made in parallel), and the
-// simulation zone of radius sim is held and what left it released.
+// simulation zone of radius sim is held, with what its blocks reach (holdEdge), and the rest
+// released.
 func (r *Region) rezone(v *Viewer, centre mcdb.ChunkPos, radius, sim int32) {
 	v.lastCentre, v.lastRadius = centre, radius
 	v.netMu.Lock()
@@ -297,17 +306,18 @@ func (r *Region) rezone(v *Viewer, centre mcdb.ChunkPos, radius, sim int32) {
 	inSim := make(map[mcdb.ChunkPos]bool, len(v.scratch))
 	for _, pos := range v.scratch {
 		inSim[pos] = true
-		if !v.held[pos] {
-			v.held[pos] = true
+		if _, ok := v.held[pos]; !ok {
 			r.hold(pos)
 		}
+		v.held[pos] = true
+		r.wakeEntities(pos)
 	}
 	for pos := range v.held {
 		if !inSim[pos] {
-			delete(v.held, pos)
-			r.release(pos)
+			v.held[pos] = false
 		}
 	}
+	r.holdEdge(v)
 }
 
 // ViewerChunkZone reports where the chunk at pos stands for the viewer: sent when its

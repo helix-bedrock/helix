@@ -724,7 +724,7 @@ func (r *Region) release(pos mcdb.ChunkPos) {
 		c.randomTicks.release()
 		r.chunkDrops++
 		if c.col.Finalisation == chunk.FinalisationNeedsPopulation {
-			// Never ticked: its next load works its structure mobs out again, so the
+			// Never ticked: its first tick works its structure mobs out again, so the
 			// generator does not keep them meanwhile.
 			r.d.GeneratedMobs(pos)
 		}
@@ -776,9 +776,17 @@ func (r *Region) arrive(pos mcdb.ChunkPos, col *chunk.Column, nc *NetChunk, how 
 	c.border = borderBits(col.Extra[borderTag])
 	r.loadTicks(c, col)
 	col.ScheduledBlocks, col.RandomTicks = nil, nil
+	if _, ok := r.d.conf.Generator.(MobRestorer); ok && !how.generated && col.Finalisation == chunk.FinalisationNeedsPopulation {
+		c.mobs = mobsLost
+	}
 	r.chunks[pos] = c
 	r.joinLight(c)
-	c.savedLive = r.loadEntities(c)
+	if c.asleep = r.arrivesAsleep(pos); c.asleep {
+		// It may never tick to be saved for that: kept as made, as one only seen is (loadView).
+		c.dirty = c.dirty || how.generated
+	} else {
+		c.savedLive = r.loadEntities(c)
+	}
 	r.loadBlockEntities(c, live)
 	fns := r.awaiting[pos]
 	delete(r.awaiting, pos)
@@ -796,7 +804,8 @@ func (r *Region) arrive(pos mcdb.ChunkPos, col *chunk.Column, nc *NetChunk, how 
 	}
 }
 
-// runAt runs fn once the chunk at pos is loaded here.
+// runAt runs fn once the chunk at pos is loaded here. The saved entities of a chunk beside a
+// simulation zone may still wait to come into the world (edge.go).
 func (r *Region) runAt(pos mcdb.ChunkPos, fn func(*Region)) {
 	if _, ok := r.chunks[pos]; ok {
 		fn(r)

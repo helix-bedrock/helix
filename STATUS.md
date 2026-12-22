@@ -206,7 +206,11 @@ commits.
 - **Chunks:** each player's simulation zone (tick-distance) stays loaded and changed chunks are
   saved at the end of each tick. The view zone (view-distance) is loaded, encoded once, sent in
   BDS's sub-chunk request mode and released. A ticket (`KeepLoaded` on a box, a radius or a list of
-  chunks) keeps chunks loaded without a player, ticking or frozen, until it is released.
+  chunks) keeps chunks loaded without a player, ticking or frozen, until it is released. BDS keeps
+  the whole view loaded; Helix keeps, past the simulation zone, only the chunks around a dispenser
+  near its border, so shears there reach mobs that do not tick, again and again, as on BDS 1.26.70
+  (tested with units, not in game). Other queued block ticks in the zone's outer 8 blocks still wait
+  for the next chunk to load, where BDS runs them.
 - **Regions:** loaded chunks belong to regions that tick in parallel at 20 TPS each and merge and
   split as players move (`TickCores` sets how many cores tick). A player who moves far away, such
   as by a teleport, goes straight to the region there instead of merging the two.
@@ -394,7 +398,7 @@ commits.
   lead off. Each may be refused: the player stays off, and the mob stays as it was, the lead
   kept in the player's hand (`debug/sim/rideevents_test.go`).
 - **Chunk events (tested with bots, not in game):** `OnChunkLoad` hears a chunk loaded whole into
-  the world (a player's simulation distance or a ticket holds it), read from the save or just
+  the world (a player's simulation distance, a dispenser at its border or a ticket holds it), read from the save or just
   generated (`New`). `OnChunkUnload` hears a chunk about to unload, before it is saved, so what a
   listener changes in it is saved with it. The world package runs them through
   `Dimension.SetChunkHooks` (`debug/sim/chunkevents_test.go`, `world/chunkhooks_test.go`).

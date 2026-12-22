@@ -229,6 +229,7 @@ func (d *Dimension) loadClaimed(r *Region) {
 		}
 	}
 	r.requestMissing()
+	d.reachers.Add(1) // Its viewers look at the blocks in the chunks it gained.
 }
 
 // absorb moves everything src owns into dst, by pointer. Under d.mu.

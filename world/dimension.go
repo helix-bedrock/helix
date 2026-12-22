@@ -181,6 +181,11 @@ type Dimension struct {
 	// held keeps regions from starting a tick (Hold); heldBack are those that were due.
 	held     bool
 	heldBack []*Region
+	// ticked are the chunks that ticked since the dimension opened (edge.go).
+	ticked tickedChunks
+	// reachers goes up whenever a BlockEntityReacher comes or goes, so viewers look again at
+	// which chunks beside their zone they keep (edge.go).
+	reachers atomic.Uint64
 
 	// parallelMin and parallelHelpers are SetParallel's settings.
 	parallelMin     atomic.Int64
@@ -266,12 +271,19 @@ type Chunk struct {
 	// savedLive means the store holds live entities for this chunk, so it
 	// must be saved when it unloads even if none are left in it.
 	savedLive bool
+	// asleep is set while the chunk's saved entities wait for it to tick before they come
+	// into the world (edge.go).
+	asleep bool
+	// mobs is how far the generator is with the mobs of the chunk's first tick.
+	mobs mobState
 	// blockEntities are the chunk's block entities, tickingEntities the
 	// positions of those that tick, in the order they came (shuffled each tick before use).
 	blockEntities   map[cube.Pos]BlockEntity
 	tickingEntities []cube.Pos
 	// listeners are the positions of those that hear game events, in the order they came.
 	listeners []cube.Pos
+	// reachers are the positions of those that act on what stands beside them (edge.go).
+	reachers []cube.Pos
 	// tickedAt is the region pass (Region.ticks) the chunk last ticked in, neverTicked if it
 	// has not ticked since it loaded. It counts the region's own ticks, not the world tick:
 	// the world tick follows the wall clock, so a region tick that runs late would skip a
@@ -612,9 +624,6 @@ func (d *Dimension) load(pos mcdb.ChunkPos) {
 		}
 	} else {
 		col.Chunk.ReplaceBiomes(d.resolveBiome)
-		if col.Finalisation == chunk.FinalisationNeedsPopulation {
-			d.restoreMobs(pos)
-		}
 	}
 	settle := d.settleChunk(pos, col)
 	entities := make([]chunk.BlockEntity, 0, len(col.BlockEntities))

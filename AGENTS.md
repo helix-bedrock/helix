@@ -67,7 +67,7 @@ short:
 - One `Setup` at boot; blocks, items, biomes and entity types are frozen
   then; behaviour and properties can be replaced or wrapped while running.
 - Two zones per player: the simulation zone is loaded and ticked, the view
-  zone is sent and released. Client-side chunk generation on for vanilla
+  zone is sent and released (only chunks around a dispenser at the border stay loaded, unticked: `world/edge.go`). Client-side chunk generation on for vanilla
   worlds.
 - Regions per RFC 0002, with parallel work inside crowded regions and
   fixed-order apply; encode once, send to many.

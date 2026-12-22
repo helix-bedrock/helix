@@ -8,8 +8,9 @@ import (
 
 // ChunkLoadEvent is a chunk loaded into the world whole, as the players' simulation distance
 // and the dimensions' tickets hold it: read from the world's save, or just generated (New).
-// Its blocks, block entities and entities are there to read and change. Runs: the chunk's
-// region.
+// Its blocks, block entities and entities are there to read and change. A chunk loaded only
+// because a dispenser at the border of that distance reaches it gets its saved entities when it
+// first ticks. Runs: the chunk's region.
 type ChunkLoadEvent struct {
 	Region *world.Region
 	Pos    mcdb.ChunkPos

@@ -51,8 +51,8 @@ func (d *Dimension) loadView(pos mcdb.ChunkPos) {
 				d.log.Error("save chunk", "pos", pos, "err", err)
 			}
 		}
-		// Its structure mobs are left to the chunk's first full load, which works them
-		// out again (MobRestorer), so a chunk only seen keeps nothing in the generator.
+		// Its structure mobs are left to the chunk's first tick, which works them out
+		// again (MobRestorer), so a chunk only seen keeps nothing in the generator.
 		d.GeneratedMobs(pos)
 	} else {
 		col.Chunk.ReplaceBiomes(d.resolveBiome)

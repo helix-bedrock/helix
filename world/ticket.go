@@ -144,6 +144,7 @@ func (r *Region) holdTicket(t *Ticket, chunks []mcdb.ChunkPos) {
 	}
 	for _, pos := range chunks {
 		r.hold(pos)
+		r.wakeEntities(pos)
 	}
 	r.addTicketHold(ticketHold{t: t, chunks: chunks})
 }

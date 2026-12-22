@@ -876,8 +876,11 @@ const neverTicked = math.MinInt64 / 2
 // tick the queues run by.
 func (r *Region) tickChunk(pos mcdb.ChunkPos, now, pass int64, speed int32) {
 	c, ok := r.chunks[pos]
-	if !ok || c.tickedAt == pass {
+	if !ok || c.tickedAt == pass || !r.mobsReady(c) {
 		return
+	}
+	if c.tickedAt < neverTicked/2 {
+		r.d.ticked.add(pos)
 	}
 	c.tickedAt = pass
 	if c.col.Finalisation == chunk.FinalisationNeedsPopulation {
