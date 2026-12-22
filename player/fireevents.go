@@ -24,11 +24,13 @@ const (
 	IgniteLightning
 	// IgniteProjectile is a burning projectile's fire against the block at Source that it hit.
 	IgniteProjectile
+	// IgniteFireCharge is a player's fire charge.
+	IgniteFireCharge
 )
 
 // BlockIgniteEvent is a block about to catch fire: fire about to be lit in the air there, or
 // a campfire about to be lit by the fire beside it. Cancel it and nothing is lit; a refused
-// flint and steel is not worn.
+// flint and steel is not worn and a refused fire charge not used up.
 type BlockIgniteEvent struct {
 	Cancellable
 	Region *world.Region
@@ -36,7 +38,7 @@ type BlockIgniteEvent struct {
 	Cause  IgniteCause
 	// Source is the fire or lava the fire comes from (IgniteSpread, IgniteLava), else Pos.
 	Source cube.Pos
-	// Player is who lit it with flint and steel; nil for the other causes.
+	// Player is who lit it with flint and steel or a fire charge; nil for the other causes.
 	Player *Player
 }
 

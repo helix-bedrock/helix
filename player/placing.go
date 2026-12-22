@@ -276,6 +276,9 @@ func (p *Player) useSpecialOn(r *world.Region, clicked cube.Pos, face int32, cli
 	if held.Name == itemname.FlintAndSteel {
 		return p.lightFire(r, clicked, face), true
 	}
+	if held.Name == itemname.FireCharge {
+		return p.useFireCharge(r, clicked, face), true
+	}
 	if held.Name == itemname.FireworkRocket {
 		p.useFireworkOn(r, clicked, click, held)
 		return true, true

@@ -83,7 +83,7 @@ The full notes for each part (API names, what is assumed, what differs from BDS)
 - 🧪 Signs and hanging signs (placing, writing both sides, dyes, glow ink, wax)
 - 🧪 Jukeboxes and music discs
 - 🧪 Items and orbs pushed out of blocks
-- 🧪 Fire: spreading, burning blocks away, burning out, soul fire, lava setting fire, flint and steel, putting fire out
+- 🧪 Fire: spreading, burning blocks away, burning out, soul fire, lava setting fire, flint and steel and fire charges, putting fire out
 - 🧪 Burning: players and dropped items hurt by fire and lava, set on fire, put out by water; netherite does not burn
 - 🧪 Farming: hoes tilling, farmland wetting and drying, crops and melon and pumpkin stems growing, torchflowers, pitcher crops, nether wart, sweet berries (picking too), cocoa, sugar cane, cactus (and cactus flowers), cactus and berry bush damage, bamboo, kelp, saplings growing into trees, bone meal (also on grass, short grass and ferns, and from dispensers), trampling
 - ⬜ Cauldrons
@@ -370,11 +370,11 @@ commits.
   (`debug/sim/blockgrowth_test.go`).
 - **Fire events (tested with bots, not in game):** `OnBlockIgnite` hears a block about to catch
   fire, with the cause: fire spreading into the air near it or lighting a campfire beside it,
-  lava setting fire near it, a player's flint and steel, or lightning. `OnBlockBurn` hears a
+  lava setting fire near it, a player's flint and steel or fire charge, or lightning. `OnBlockBurn` hears a
   block about to burn in the fire beside it (burnt away, often to fire, or TNT lit). Fire going
   out (rained on, with nothing to stand on or left to burn, or old; soul fire off soul sand or
   soul soil) is an `OnBlockFade`. Each may be refused: nothing is lit, the block does not burn,
-  or the fire burns on and asks again on its next tick; refused flint and steel is not worn. The
+  or the fire burns on and asks again on its next tick; refused flint and steel is not worn and a refused fire charge is kept. The
   fire package asks through its `Guard` (`fire.Change`) (`debug/sim/fireevents_test.go`).
 - **Liquid events (tested with bots, not in game):** `OnBlockFromTo` hears water or lava about
   to flow from one block into the next, with the liquid it would put there. `OnBlockForm` hears
@@ -603,8 +603,9 @@ commits.
   `dofiretick` off stops all of it. Lava's random tick, and every lava tick (so soon after lava is
   placed or flows), tries ten blocks around it and sets fire next to the first lava-flammable one (BDS's own flag per block, now in helix-data's `block_properties.json`
   as `lava_flammable`; it is not the flame odds). Flint and steel sets fire on the clicked face and
-  wears; starting to break a block puts out fire on the clicked face. Not done: rain putting fire out
-  (no weather yet), fire charges, mobs burning (there are no mobs yet), bees in a
+  wears; a fire charge does the same with the ghast's shot as its sound, lights TNT, campfires,
+  candles and candle cakes, and is used up only when it lit something; starting to break a block puts out fire on the clicked face. Not done: rain putting fire out
+  (no weather yet), mobs burning (there are no mobs yet), bees in a
   burning hive.
 - **Burning (not yet tested in game):** from BDS 1.26.60 (`player/burn.go`). Fire and lava hurt a
   player inside them each tick (1, soul fire 2, as `death.attack.inFire`) and set it on fire for 8
