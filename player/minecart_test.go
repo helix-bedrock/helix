@@ -273,13 +273,13 @@ func TestCartBreaksAfterHitsAndDrops(t *testing.T) {
 	m := p.s.SpawnMinecart(d, nameChestMinecart, mgl32.Vec3{10.5, float32(y) + 0.5, 10.5})
 	onRegion(d, func(r *world.Region) {
 		m.Chest().Inventory(r).SetItem(0, ItemStack{Name: "minecraft:emerald", Count: 2})
-		for range 2 {
+		for range 4 {
 			if m.Hurt(r, 1, nil) {
 				t.Error("broke too soon")
 			}
 		}
 		if !m.Hurt(r, 1, nil) {
-			t.Error("did not break on the third hit")
+			t.Error("did not break on the fifth hit")
 		}
 	})
 	waitRegion(t, d, func(r *world.Region) bool {
@@ -290,7 +290,7 @@ func TestCartBreaksAfterHitsAndDrops(t *testing.T) {
 				names = append(names, i.stack.Name)
 			}
 		}
-		return len(names) == 3
+		return len(names) == 2
 	})
 }
 

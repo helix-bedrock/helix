@@ -87,10 +87,13 @@ const (
 	// cartMoved is the squared distance it needs to move to turn.
 	cartMoved = 0.001
 
-	// cartIntegrity is how much a hit takes off at most; damage counts cartHitScale times.
-	cartIntegrity = 20
-	cartHitScale  = 8
-	cartHurtTime  = 10
+	// cartNewIntegrity is what a cart starts with and cartIntegrity what it comes back to, a
+	// point a tick, once hits took it below; damage counts cartHitScale times. All measured on
+	// BDS 1.26.70.
+	cartNewIntegrity = 40
+	cartIntegrity    = 20
+	cartHitScale     = 8
+	cartHurtTime     = 10
 
 	// cartDispenseOut is how far from the middle of the block a dispenser puts a cart.
 	cartDispenseOut = 0.125
@@ -247,7 +250,7 @@ func (s *Host) newCart(id string) *Minecart {
 	if !ok {
 		return nil
 	}
-	m := &Minecart{s: s, spec: spec, maxSpeed: cartMaxSpeed, integrity: cartIntegrity}
+	m := &Minecart{s: s, spec: spec, maxSpeed: cartMaxSpeed, integrity: cartNewIntegrity}
 	if spec.rides {
 		m.seats = ride.New(cartRideRules())
 	}
