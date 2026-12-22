@@ -17,6 +17,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+	"weak"
 
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/world/chunk"
@@ -50,8 +51,9 @@ type Config struct {
 	// Workers is how many goroutines load, generate, encode and save
 	// chunks. 0 means one per CPU.
 	Workers int
-	// CacheBytes is the memory budget of encoded chunks kept after they
-	// were sent, so players nearby get them without another load.
+	// CacheBytes is the memory budget of encoded chunks kept after the last player who had
+	// them left, of chunks no region holds, so one who turns around gets them without
+	// another load.
 	CacheBytes int
 	// Scheduler ticks the dimension's regions. If nil, the dimension starts
 	// its own with one goroutine per CPU and stops it on Close.
@@ -128,7 +130,7 @@ type Config struct {
 // it had the fewest slow ticks overall, split towns into the most regions
 // and made no regions by merges and splits.
 func DefaultConfig() Config {
-	return Config{SimulationDistance: 4, CacheBytes: 64 << 20, SectionShift: 3, MergeDistance: 1, EntityViewRadius2: 17, RandomTickSpeed: DefaultRandomTickSpeed}
+	return Config{SimulationDistance: 4, CacheBytes: 8 << 20, SectionShift: 3, MergeDistance: 1, EntityViewRadius2: 17, RandomTickSpeed: DefaultRandomTickSpeed}
 }
 
 // TickDuration is the length of a tick: 20 ticks a second, as BDS.
@@ -233,7 +235,12 @@ type Chunk struct {
 	d   *Dimension
 	pos mcdb.ChunkPos
 	col *chunk.Column
-	net *NetChunk // nil while the network form is out of date
+	// net is the network form, alive as long as a player has it; nil while nobody does, or it
+	// is out of date.
+	net weak.Pointer[NetChunk]
+	// loadedNet are the block entities as the client gets them from a chunk that has not changed
+	// since it was loaded: what was stored, which a live one may add defaults to.
+	loadedNet []netEntity
 	// dirty means changed since it was last saved.
 	dirty bool
 	// saveWait is how many more ticks a changed chunk waits before its next save
@@ -573,17 +580,42 @@ func (d *Dimension) waitedFor(pos mcdb.ChunkPos) bool {
 	return len(d.waiters[pos]) > 0
 }
 
-// publish caches an encoded chunk and gives it to the players waiting.
-func (d *Dimension) publish(pos mcdb.ChunkPos, nc *NetChunk) {
-	d.cache.put(pos, nc)
+// publish gives the encoded chunk at pos to the players waiting for it. keep has the cache
+// hold on to it for a while after they left: for a chunk no region holds.
+func (d *Dimension) publish(pos mcdb.ChunkPos, nc *NetChunk, keep bool) {
+	d.cache.put(pos, nc, keep)
+	for _, v := range d.takeWaiters(pos) {
+		v.promise(nc)
+		d.postViewer(v, func(*Region) { v.arrived(pos, nc) })
+	}
+}
+
+// publishNet is publish for a chunk of the region, on its tick: the region's own players get
+// the chunk at once.
+func (r *Region) publishNet(pos mcdb.ChunkPos, nc *NetChunk) {
+	r.d.cache.put(pos, nc, false)
+	for _, v := range r.d.takeWaiters(pos) {
+		v.promise(nc)
+		// A viewer leaves r only on r's own tick, so one here stays until this returns.
+		r.d.mu.Lock()
+		here := v.region == r
+		r.d.mu.Unlock()
+		if here {
+			v.arrived(pos, nc)
+		} else {
+			r.d.postViewer(v, func(*Region) { v.arrived(pos, nc) })
+		}
+	}
+}
+
+// takeWaiters returns the players waiting for the chunk at pos and ends their wait.
+func (d *Dimension) takeWaiters(pos mcdb.ChunkPos) []*Viewer {
 	d.loadMu.Lock()
+	defer d.loadMu.Unlock()
 	vs := d.waiters[pos]
 	delete(d.waiters, pos)
 	delete(d.pending, pos)
-	d.loadMu.Unlock()
-	for _, v := range vs {
-		d.postViewer(v, func(*Region) { v.arrived(pos, nc) })
-	}
+	return vs
 }
 
 // encodedUnloaded takes an encode of a chunk unloaded meanwhile: still
@@ -591,7 +623,7 @@ func (d *Dimension) publish(pos mcdb.ChunkPos, nc *NetChunk) {
 // its save on the same worker.
 func (d *Dimension) encodedUnloaded(c *Chunk, nc *NetChunk, version uint64) {
 	if c.version == version {
-		d.publish(c.pos, nc)
+		d.publish(c.pos, nc, true)
 		return
 	}
 	d.poolLoad(c.pos, prioView, false)
@@ -611,8 +643,8 @@ func (d *Dimension) poolLoad(pos mcdb.ChunkPos, prio priority, full bool) {
 	})
 }
 
-// load runs on a worker: it reads the chunk, or generates it, encodes it
-// for the network, and hands it to the region that owns it.
+// load runs on a worker: it reads the chunk, or generates it, encodes it for the network if a
+// player waits for it, and hands it to the region that owns it.
 func (d *Dimension) load(pos mcdb.ChunkPos) {
 	var col *chunk.Column
 	var err error
@@ -665,14 +697,18 @@ func (d *Dimension) load(pos mcdb.ChunkPos) {
 			live = stored
 		}
 	}
-	nc := encodeNetChunk(pos, d.conf.Dim, col.Chunk, d.netBorderOf(col.Extra[borderTag]), entities, d.light)
-	d.publish(pos, nc)
+	netEnts := encodeNetEntities(entities)
+	var nc *NetChunk // only for a player who waits: most chunks loaded are never sent
+	if d.wanted(pos) {
+		nc = encodeNetChunk(pos, d.conf.Dim, col.Chunk, d.netBorderOf(col.Extra[borderTag]), netEnts, d.light)
+		d.publish(pos, nc, false)
+	}
 	light := d.lightColumn(col.Chunk)
 	ticks := d.buildTicks(pos, col)
 	col.ScheduledBlocks, col.RandomTicks = nil, nil
 	arrived := d.postArrival(pos, func(o *Region) {
-		o.arrive(pos, col, nc, chunkArrival{discard: discard, generated: err != nil, unsaved: unsaved, ticks: ticks}, light, settle, live)
-		// A player who asked after the publish above and before this found the chunk still
+		o.arrive(pos, col, nc, chunkArrival{discard: discard, generated: err != nil, unsaved: unsaved, ticks: ticks, net: netEnts}, light, settle, live)
+		// A player who asked after the check above and before this found the chunk still
 		// loading, and nothing else would send it to them.
 		if d.waitedFor(pos) {
 			o.produce(pos, prioView)

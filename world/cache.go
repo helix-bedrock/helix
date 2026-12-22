@@ -2,50 +2,73 @@ package world
 
 import (
 	"container/list"
+	"runtime"
 	"sync"
+	"weak"
 
 	"github.com/helix-bedrock/world/mcdb"
 )
 
-// netCache keeps recently encoded chunks within a memory budget, least
-// recently used out first, so players in busy areas get chunks without a
-// load. Shared by every region of a dimension.
+// netCache finds the encoded chunks of a dimension that are still in memory, so players in the
+// same area share one. It keeps none alive itself, only the last few sent of chunks no region
+// holds (keep), least recently used out first within a memory budget: a player turning around
+// gets those without another load. Shared by every region of the dimension.
 type netCache struct {
 	mu           sync.Mutex
 	budget, used int
-	order        *list.List // front is most recent; values are *NetChunk
-	byPos        map[mcdb.ChunkPos]*list.Element
+	order        *list.List // the chunks kept alive, front is most recent; values are *NetChunk
+	kept         map[mcdb.ChunkPos]*list.Element
+	// byPos is every encoded chunk that is right for its position and that something, mostly a
+	// player's view, still has. A chunk collected takes its own entry out.
+	byPos map[mcdb.ChunkPos]weak.Pointer[NetChunk]
 }
 
+// newNetCache makes an empty cache keeping up to budget bytes alive.
 func newNetCache(budget int) *netCache {
-	return &netCache{budget: budget, order: list.New(), byPos: map[mcdb.ChunkPos]*list.Element{}}
+	return &netCache{
+		budget: budget, order: list.New(), kept: map[mcdb.ChunkPos]*list.Element{},
+		byPos: map[mcdb.ChunkPos]weak.Pointer[NetChunk]{},
+	}
 }
 
+// get returns the encoded chunk at pos, or nil if none is in memory.
 func (c *netCache) get(pos mcdb.ChunkPos) *NetChunk {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	e, ok := c.byPos[pos]
-	if !ok {
-		return nil
+	if e, ok := c.kept[pos]; ok {
+		c.order.MoveToFront(e)
 	}
-	c.order.MoveToFront(e)
-	nc, _ := e.Value.(*NetChunk)
-	return nc
+	return c.byPos[pos].Value()
 }
 
-func (c *netCache) put(pos mcdb.ChunkPos, nc *NetChunk) {
+// put makes nc the encoded chunk at pos, kept alive within the budget if keep is set.
+func (c *netCache) put(pos mcdb.ChunkPos, nc *NetChunk, keep bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	c.remove(pos)
-	if nc.size > c.budget {
+	if was, ok := c.byPos[pos]; !ok || was.Value() != nc {
+		c.remove(pos)
+		c.byPos[pos] = weak.Make(nc)
+		runtime.AddCleanup(nc, c.collected, pos)
+	}
+	if _, ok := c.kept[pos]; ok || !keep || nc.size > c.budget {
 		return
 	}
-	c.byPos[pos] = c.order.PushFront(nc)
+	c.kept[pos] = c.order.PushFront(nc)
 	c.used += nc.size
 	for c.used > c.budget {
 		if old, ok := c.order.Back().Value.(*NetChunk); ok {
-			c.remove(old.pos)
+			c.letGo(old.pos)
 		}
+	}
+}
+
+// collected takes out the entry of a chunk the garbage collector freed, unless the position
+// has a newer one.
+func (c *netCache) collected(pos mcdb.ChunkPos) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if p, ok := c.byPos[pos]; ok && p.Value() == nil {
+		delete(c.byPos, pos)
 	}
 }
 
@@ -53,19 +76,29 @@ func (c *netCache) put(pos mcdb.ChunkPos, nc *NetChunk) {
 func (c *netCache) clear() {
 	c.mu.Lock()
 	c.order.Init()
+	clear(c.kept)
 	clear(c.byPos)
 	c.used = 0
 	c.mu.Unlock()
 }
 
+// drop forgets the chunk at pos: it changed.
 func (c *netCache) drop(pos mcdb.ChunkPos) {
 	c.mu.Lock()
 	c.remove(pos)
 	c.mu.Unlock()
 }
 
+// remove is drop with mu held.
 func (c *netCache) remove(pos mcdb.ChunkPos) {
-	e, ok := c.byPos[pos]
+	c.letGo(pos)
+	delete(c.byPos, pos)
+}
+
+// letGo stops keeping the chunk at pos alive; it is still found while something else has it.
+// With mu held.
+func (c *netCache) letGo(pos mcdb.ChunkPos) {
+	e, ok := c.kept[pos]
 	if !ok {
 		return
 	}
@@ -73,5 +106,5 @@ func (c *netCache) remove(pos mcdb.ChunkPos) {
 		c.used -= nc.size
 	}
 	c.order.Remove(e)
-	delete(c.byPos, pos)
+	delete(c.kept, pos)
 }

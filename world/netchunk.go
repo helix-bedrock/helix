@@ -10,6 +10,8 @@ import (
 
 // NetChunk is a chunk encoded for the client once and shared by every
 // player who sees it. It never changes; a changed chunk gets a new one.
+// It is made when a player first needs it, and goes with the last player who
+// has it: chunks and netCache point to it weakly.
 //
 // Chunks go out in BDS's sub-chunk request mode: LevelChunk carries the
 // biomes, then the client asks for each sub chunk with SubChunkRequest.
@@ -36,12 +38,33 @@ type netSub struct {
 	render *protocol.HeightMap
 }
 
+// netEntity is a block entity as its sub chunk's payload has it.
+type netEntity struct {
+	section int // the lowest Y of its sub chunk
+	data    []byte
+}
+
+// encodeNetEntities encodes the client's view of block entities, keeping their order.
+func encodeNetEntities(entities []chunk.BlockEntity) []netEntity {
+	if len(entities) == 0 {
+		return nil
+	}
+	out := make([]netEntity, 0, len(entities))
+	for _, be := range entities {
+		// A compound that cannot be encoded is left out; the block still shows.
+		if data, err := nbt.MarshalEncoding(be.Data, nbt.NetworkLittleEndian); err == nil {
+			out = append(out, netEntity{section: be.Pos[1] &^ 15, data: data})
+		}
+	}
+	return out
+}
+
 // columnHeights is a height for each column of a chunk, indexed by x | z<<4.
 type columnHeights [256]int16
 
 // encodeNetChunk encodes c, which must not change while this runs: pass a
-// snapshot or a chunk no other goroutine has yet.
-func encodeNetChunk(pos mcdb.ChunkPos, dim mcdb.Dimension, c *chunk.Chunk, border []byte, entities []chunk.BlockEntity, light *lightTable) *NetChunk {
+// snapshot or a chunk no other goroutine has yet. entities come in the order they are sent.
+func encodeNetChunk(pos mcdb.ChunkPos, dim mcdb.Dimension, c *chunk.Chunk, border []byte, entities []netEntity, light *lightTable) *NetChunk {
 	r := c.Range()
 	nc := &NetChunk{pos: pos, dim: int32(dim), bottom: int32(r[0] >> 4)} //nolint:gosec // dimension IDs and heights are small
 	count := c.HighestFilledSubChunk()
@@ -68,12 +91,8 @@ func encodeNetChunk(pos mcdb.ChunkPos, dim mcdb.Dimension, c *chunk.Chunk, borde
 		s := &nc.subs[i]
 		s.payload = chunk.EncodeSubChunk(c, chunk.NetworkHashEncoding, i)
 		for _, be := range entities {
-			if int(c.SubY(int16(i))) != be.Pos[1]&^15 { //nolint:gosec // few sections
-				continue
-			}
-			// A compound that cannot be encoded is left out; the block still shows.
-			if data, err := nbt.MarshalEncoding(be.Data, nbt.NetworkLittleEndian); err == nil {
-				s.payload = append(s.payload, data...)
+			if int(c.SubY(int16(i))) == be.section { //nolint:gosec // few sections
+				s.payload = append(s.payload, be.data...)
 			}
 		}
 		nc.size += len(s.payload)
@@ -82,8 +101,11 @@ func encodeNetChunk(pos mcdb.ChunkPos, dim mcdb.Dimension, c *chunk.Chunk, borde
 		if s.hmType = kind; kind == protocol.HeightMapDataHasData {
 			kept := hm // only a map the packet has is allocated
 			s.hm = &kept
+			nc.size += len(kept) * len(kept[0])
 		}
-		s.setRender(&render, base)
+		if s.setRender(&render, base); s.render != nil {
+			nc.size += len(s.render) * len(s.render[0])
+		}
 	}
 	return nc
 }

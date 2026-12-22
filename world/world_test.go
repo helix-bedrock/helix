@@ -1,6 +1,7 @@
 package world
 
 import (
+	"runtime"
 	"slices"
 	"sync"
 	"testing"
@@ -423,8 +424,9 @@ func TestEntityHandOff(t *testing.T) {
 func TestNetCache(t *testing.T) {
 	c := newNetCache(100)
 	for i := range int32(5) {
-		c.put(mcdb.ChunkPos{i}, &NetChunk{pos: mcdb.ChunkPos{i}, size: 30})
+		c.put(mcdb.ChunkPos{i}, &NetChunk{pos: mcdb.ChunkPos{i}, size: 30}, true)
 	}
+	runtime.GC() // only what the cache keeps alive stays
 	if c.used > 100 || c.get(mcdb.ChunkPos{0}) != nil || c.get(mcdb.ChunkPos{4}) == nil {
 		t.Fatalf("cache kept the wrong chunks (used %d)", c.used)
 	}

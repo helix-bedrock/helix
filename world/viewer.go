@@ -276,6 +276,9 @@ func (r *Region) dropViewer(v *Viewer) {
 		r.d.unwant(pos, v)
 	}
 	clear(v.waiting)
+	v.netMu.Lock()
+	clear(v.nets)
+	v.netMu.Unlock()
 	r.d.mu.Lock()
 	delete(r.d.viewers, v)
 	r.d.mu.Unlock()
@@ -345,16 +348,33 @@ func (r *Region) sendQueued(v *Viewer) {
 		}
 		n++
 		v.known[pos] = true
-		if nc := r.netChunk(pos); nc != nil {
-			v.deliver(nc)
+		if nc := r.netChunk(pos); nc != nil && r.deliver(v, nc) {
 			sent++
 			continue
 		}
 		v.waiting[pos] = true
 		r.d.want(pos, v)
 	}
+	r.encodeAhead(v)
 	if sent > 0 {
 		v.unflushed = true
+	}
+}
+
+// encodeAhead asks already for the chunks of the next tick's share of v's queue that are loaded
+// here but not encoded, which nobody saw until now: they reach v no later than encoded ones.
+func (r *Region) encodeAhead(v *Viewer) {
+	for _, pos := range v.queue[:min(len(v.queue), chunksPerTick)] {
+		if len(v.waiting) >= maxWaiting {
+			return
+		}
+		c, ok := r.chunks[pos]
+		if !ok || v.known[pos] || c.net.Value() != nil {
+			continue
+		}
+		r.encode(c)
+		v.known[pos], v.waiting[pos] = true, true
+		r.d.want(pos, v)
 	}
 }
 
@@ -450,14 +470,30 @@ func simulationSent(v *Viewer, centre mcdb.ChunkPos, sim int32) bool {
 	return true
 }
 
-// arrived gives v a chunk it may be waiting for, on its region's tick. It
-// is flushed at the end of the tick.
+// promise gives the client's sub chunk requests nc, whose LevelChunk is on its way (arrived).
+// From here on v gets the chunk's block changes too: they are queued behind it, so none made
+// before the LevelChunk goes out is lost. Runs: anywhere.
+func (v *Viewer) promise(nc *NetChunk) {
+	v.netMu.Lock()
+	v.nets[nc.pos] = nc
+	v.netMu.Unlock()
+}
+
+// arrived sends v a chunk it was promised, on its region's tick, unless the chunk left its view
+// meanwhile. It is flushed at the end of the tick.
 func (v *Viewer) arrived(pos mcdb.ChunkPos, nc *NetChunk) {
-	if !v.waiting[pos] {
+	v.netMu.Lock()
+	has := v.nets[pos]
+	if has == nc && !v.known[pos] {
+		delete(v.nets, pos)
+	}
+	v.netMu.Unlock()
+	// One that left the view and came back was asked for again: the promise of now counts.
+	if !v.waiting[pos] || has == nil {
 		return
 	}
 	delete(v.waiting, pos)
-	v.deliver(nc)
+	v.send(nc.level)
 	v.unflushed = true
 }
 
@@ -493,12 +529,18 @@ func (v *Viewer) SetRaw(fn func(b []byte) bool) {
 	v.sendMu.Unlock()
 }
 
-// deliver sends the chunk to the client.
-func (v *Viewer) deliver(nc *NetChunk) {
-	v.netMu.Lock()
-	v.nets[nc.pos] = nc
-	v.netMu.Unlock()
+// deliver sends v the chunk nc, false if nc went out of date meanwhile: a chunk of another
+// region can change until v is known to have it.
+func (r *Region) deliver(v *Viewer, nc *NetChunk) bool {
+	v.promise(nc)
+	if _, own := r.chunks[nc.pos]; !own && r.d.cache.get(nc.pos) != nc {
+		v.netMu.Lock()
+		delete(v.nets, nc.pos)
+		v.netMu.Unlock()
+		return false
+	}
 	v.send(nc.level)
+	return true
 }
 
 // ChunkPos returns the chunk position of block coordinates x and z.

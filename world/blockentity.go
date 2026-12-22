@@ -7,6 +7,7 @@ import (
 	"maps"
 	"reflect"
 	"slices"
+	"weak"
 
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/nbt"
@@ -432,9 +433,9 @@ func (r *Region) blockTypeChanged(c *Chunk, pos cube.Pos, old, block uint32) {
 	}
 }
 
-// netChanged drops the chunk's network form.
+// netChanged forgets the chunk's network form: it is out of date.
 func (c *Chunk) netChanged() {
-	c.net = nil
+	c.net, c.loadedNet = weak.Pointer[NetChunk]{}, nil
 	c.version++
 }
 

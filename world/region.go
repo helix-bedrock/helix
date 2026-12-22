@@ -5,6 +5,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+	"weak"
 
 	"github.com/helix-bedrock/protocol/packet"
 
@@ -175,6 +176,9 @@ type Region struct {
 	// chunkPackets are the packets for the players who have a chunk, block
 	// changes among them, sent at the end of the tick.
 	chunkPackets []chunkPacket
+	// encodes are the chunks whose network form is made from their state at the end of this
+	// tick (startEncodes).
+	encodes []*Chunk
 	// locals is the working state systems keep on the region (Local), one entry per
 	// system key. A handful of systems use it, so a scan beats hashing an interface key.
 	locals []regionLocal
@@ -434,8 +438,8 @@ func (r *Region) set(c *Chunk, pos cube.Pos, layer uint8, block uint32) {
 	r.lightChanged(c, pos, old, block)
 	c.col.Chunk.SetBlock(uint8(pos[0]&15), int16(pos[1]), uint8(pos[2]&15), layer, block) //nolint:gosec // masked and range-checked
 	r.updateBlock(pos, layer, block)
-	c.dirty, c.net = true, nil
-	c.version++
+	c.dirty = true
+	c.netChanged()
 	r.blockWrites++
 	r.d.cache.drop(c.pos)
 }
@@ -622,6 +626,7 @@ func (r *Region) tick() {
 	r.flushLight()
 	t.mark(PhaseLight)
 	r.sendChunkPackets()
+	r.startEncodes()
 	t.mark(PhaseChunks)
 	r.updateVisibility()
 	r.sendMovement()
@@ -784,15 +789,17 @@ type chunkArrival struct {
 	unsaved            *unsavedChunk
 	// ticks are its tick queues, the region's from here on.
 	ticks *chunkTicks
+	// net are its block entities as the client gets them (Chunk.loadedNet).
+	net []netEntity
 }
 
-// arrive takes a chunk a worker loaded.
+// arrive takes a chunk a worker loaded. nc is its network form, nil if no player waits for it.
 func (r *Region) arrive(pos mcdb.ChunkPos, col *chunk.Column, nc *NetChunk, how chunkArrival, light *chunkLight, settle []chunk.ScheduledBlockUpdate, live []loadedBlockEntity) {
 	delete(r.loading, pos)
 	if _, ok := r.chunks[pos]; ok || r.holds[pos] == 0 || !r.owns(pos) {
 		return
 	}
-	c := &Chunk{d: r.d, pos: pos, col: col, net: nc, discard: how.discard, tickedAt: neverTicked, plannedAt: -1, light: light, settle: settle}
+	c := &Chunk{d: r.d, pos: pos, col: col, net: weak.Make(nc), loadedNet: how.net, discard: how.discard, tickedAt: neverTicked, plannedAt: -1, light: light, settle: settle}
 	if how.unsaved != nil {
 		c.dirty = true
 		r.d.forgetUnsaved(pos, how.unsaved)
@@ -844,10 +851,9 @@ func (r *Region) runAt(pos mcdb.ChunkPos, fn func(*Region)) {
 // far as its network form needs (loadView).
 func (r *Region) produce(pos mcdb.ChunkPos, prio priority) {
 	if c, ok := r.chunks[pos]; ok {
-		switch {
-		case c.net != nil:
-			r.d.publish(pos, c.net)
-		case !c.encoding:
+		if nc := c.net.Value(); nc != nil {
+			r.publishNet(pos, nc)
+		} else {
 			r.encode(c)
 		}
 		return
@@ -865,25 +871,60 @@ func (r *Region) produce(pos mcdb.ChunkPos, prio priority) {
 }
 
 // netChunk returns the encoded chunk at pos if one is ready, starting an
-// encode of a changed chunk of this region.
+// encode of a chunk of this region that has none.
 func (r *Region) netChunk(pos mcdb.ChunkPos) *NetChunk {
 	if c, ok := r.chunks[pos]; ok {
-		if c.net == nil && !c.encoding {
+		nc := c.net.Value()
+		if nc == nil {
 			r.encode(c)
 		}
-		return c.net
+		return nc
 	}
 	return r.d.cache.get(pos)
 }
 
-// encode rebuilds the network form of a changed chunk on a worker, from a
-// snapshot, so the tick never waits for it.
+// encode has the network form of a chunk made, unless that is under way: at the end of this
+// tick (startEncodes), so a chunk that changes every tick is still the same when the result
+// comes back at the start of the next one.
 func (r *Region) encode(c *Chunk) {
-	c.encoding = true
+	if !c.encoding {
+		c.encoding = true
+		r.encodes = append(r.encodes, c)
+	}
+}
+
+// startEncodes hands the chunks encode was called for in this tick to the workers.
+func (r *Region) startEncodes() {
+	for _, c := range r.encodes {
+		if r.chunks[c.pos] == c {
+			r.startEncode(c)
+			continue
+		}
+		// Unloaded since: its save is on the way, and the load comes after it.
+		c.encoding = false
+		if r.d.waitedFor(c.pos) {
+			r.d.poolLoad(c.pos, prioView, false)
+		}
+	}
+	clear(r.encodes)
+	r.encodes = r.encodes[:0]
+}
+
+// startEncode makes the network form of c on a worker, from a snapshot, so the tick never
+// waits for it.
+func (r *Region) startEncode(c *Chunk) {
 	d, pos := r.d, c.pos
-	snap, version, entities := c.col.Chunk.Snapshot(), c.version, c.networkBlockEntities()
+	snap, version, ready := c.col.Chunk.Snapshot(), c.version, c.loadedNet
+	var live []chunk.BlockEntity
+	if ready == nil {
+		live = c.networkBlockEntities()
+	}
 	border := c.col.Extra[borderTag]
 	d.pool.do(pos, prioView, func() {
+		entities := ready
+		if entities == nil {
+			entities = encodeNetEntities(live)
+		}
 		nc := encodeNetChunk(pos, d.conf.Dim, snap, d.netBorderOf(border), entities, d.light)
 		if !d.postAt(pos, func(o *Region) { o.encoded(c, nc, version) }) {
 			d.encodedUnloaded(c, nc, version)
@@ -891,6 +932,7 @@ func (r *Region) encode(c *Chunk) {
 	})
 }
 
+// encoded takes the network form a worker made of c as it was at version.
 func (r *Region) encoded(c *Chunk, nc *NetChunk, version uint64) {
 	switch cur, ok := r.chunks[c.pos]; {
 	case !ok:
@@ -898,11 +940,13 @@ func (r *Region) encoded(c *Chunk, nc *NetChunk, version uint64) {
 	case cur != c:
 		// Reloaded meanwhile, with its own network form.
 	case c.version != version || c.staleNet:
-		c.staleNet = false
-		r.encode(c) // changed again: encode the newer state
+		c.staleNet, c.encoding = false, false
+		if c.resendNet || r.d.wanted(c.pos) {
+			r.encode(c) // changed again: encode the newer state
+		}
 	default:
-		c.encoding, c.net = false, nc
-		r.d.publish(c.pos, nc)
+		c.encoding, c.net = false, weak.Make(nc)
+		r.publishNet(c.pos, nc)
 		if c.resendNet {
 			c.resendNet = false
 			r.chunkPackets = append(r.chunkPackets, chunkPacket{chunk: c.pos, pk: nc.level, net: nc})
