@@ -86,7 +86,7 @@ func TestTorchClockHeldByRailRepeater(t *testing.T) {
 			place(r, cube.Pos{b.x, y + b.dy, b.z}, w.state(t, "minecraft:"+b.name, b.states))
 		}
 	})
-	time.Sleep(2 * time.Second)
+	w.pass(40)
 	dust := cube.Pos{0, y, 0}
 	lit := func() (on bool) {
 		w.run(func(r *world.Region) {

@@ -2,7 +2,6 @@ package circuit_test
 
 import (
 	"testing"
-	"time"
 
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
@@ -78,9 +77,9 @@ func TestRailsSharedByTwoSources(t *testing.T) {
 			id := w.state(t, b.name, b.states)
 			w.run(func(r *world.Region) { place(r, b.pos, id) })
 			// One block a few ticks apart, as a player places them.
-			time.Sleep(150 * time.Millisecond)
+			w.pass(3)
 		}
-		time.Sleep(time.Second)
+		w.pass(20)
 		var got string
 		w.run(func(r *world.Region) { got = read(r) })
 		if got != s.rails {

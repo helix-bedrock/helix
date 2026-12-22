@@ -2,7 +2,6 @@ package circuit_test
 
 import (
 	"testing"
-	"time"
 
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
@@ -28,7 +27,7 @@ func TestDispenserTurnsItsTorchOff(t *testing.T) {
 		place(r, cube.Pos{6, y, 4}, w.state(t, "minecraft:redstone_block", nil))
 	})
 	w.wait(t, func(r *world.Region) bool { return w.name(r, firstTop) == "minecraft:unlit_redstone_torch" })
-	time.Sleep(500 * time.Millisecond)
+	w.pass(10)
 	w.run(func(r *world.Region) {
 		if n := w.name(r, secondTop); n != "minecraft:redstone_torch" {
 			t.Errorf("torch on the second dispenser is %s", n)
@@ -49,7 +48,7 @@ func TestPoweredPistonTurnsItsTorchOff(t *testing.T) {
 		place(r, piston, w.state(t, "minecraft:piston", map[string]any{"facing_direction": int32(3)}))
 		place(r, top, w.state(t, "minecraft:redstone_torch", map[string]any{"torch_facing_direction": "top"}))
 	})
-	time.Sleep(300 * time.Millisecond)
+	w.pass(6)
 	w.run(func(r *world.Region) {
 		if n := w.name(r, top); n != "minecraft:redstone_torch" {
 			t.Fatalf("torch on an unpowered piston is %s", n)

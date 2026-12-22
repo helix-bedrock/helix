@@ -95,6 +95,14 @@ func (w *testWorld) run(fn func(r *world.Region)) {
 	regiontest.Run(w.d, mcdb.ChunkPos{}, fn)
 }
 
+// pass lets n ticks of the region go by, however long they take: a fixed sleep is fewer ticks
+// on a slow machine.
+func (w *testWorld) pass(n int) {
+	for range n {
+		w.run(func(*world.Region) {})
+	}
+}
+
 // wait polls until cond holds on the region, or fails the test.
 func (w *testWorld) wait(t *testing.T, cond func(r *world.Region) bool) {
 	t.Helper()
@@ -288,7 +296,7 @@ func TestComparatorReadsBlocks(t *testing.T) {
 	for name, want := range map[string]int32{"minecraft:iron_chain": 5, "minecraft:glass": 0} {
 		w.run(func(r *world.Region) { place(r, cube.Pos{1, surfaceY, 2}, w.state(t, name, nil)) })
 		w.wait(t, func(r *world.Region) bool { return output(r) == want })
-		time.Sleep(300 * time.Millisecond)
+		w.pass(6)
 		w.run(func(r *world.Region) {
 			if got := output(r); got != want {
 				t.Errorf("through %s the comparator reads %v, want %d", name, got, want)
@@ -315,7 +323,7 @@ func TestLampPowerCancelsOff(t *testing.T) {
 		place(r, cube.Pos{2, surfaceY, 1}, block)
 	})
 	w.wait(t, func(r *world.Region) bool { return !r.HasScheduledTick(at, lamp) })
-	time.Sleep(300 * time.Millisecond)
+	w.pass(6)
 	w.run(func(r *world.Region) {
 		if b, _ := r.Block(at, 0); w.reg.Blocks.Name(b) != "minecraft:lit_redstone_lamp" {
 			t.Errorf("lamp with power went out: %s", w.reg.Blocks.Name(b))
@@ -390,7 +398,7 @@ func TestPistonStoppedByObsidian(t *testing.T) {
 		place(r, front, obsidian)
 		place(r, cube.Pos{1, surfaceY, 9}, block)
 	})
-	time.Sleep(400 * time.Millisecond)
+	w.pass(8)
 	w.run(func(r *world.Region) {
 		if n := w.name(r, front); n != "minecraft:obsidian" {
 			t.Errorf("obsidian became %s", n)
@@ -425,7 +433,7 @@ func TestPistonIgnoresPowerAtItsFront(t *testing.T) {
 		place(r, at, piston)
 		place(r, front, block)
 	})
-	time.Sleep(400 * time.Millisecond)
+	w.pass(8)
 	w.run(func(r *world.Region) {
 		if n := w.name(r, cube.Pos{1, surfaceY, 6}); n == "minecraft:redstone_block" {
 			t.Error("piston was powered through its front")

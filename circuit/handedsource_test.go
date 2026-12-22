@@ -2,7 +2,6 @@ package circuit_test
 
 import (
 	"testing"
-	"time"
 
 	"github.com/helix-bedrock/helix/circuit"
 	"github.com/helix-bedrock/helix/world"
@@ -154,11 +153,11 @@ func TestHandedEntryListsRealSource(t *testing.T) {
 			place(r, at(b.at), w.state(t, b.name, b.state))
 		}
 	})
-	time.Sleep(300 * time.Millisecond)
+	w.pass(6)
 	w.run(func(r *world.Region) { place(r, feed, w.state(t, "minecraft:redstone_block", nil)) })
-	time.Sleep(time.Second)
+	w.pass(20)
 	w.run(func(r *world.Region) { place(r, torch, w.reg.Blocks.Air()) })
-	time.Sleep(time.Second)
+	w.pass(20)
 	w.run(func(r *world.Region) {
 		for _, d := range dust {
 			if s, _ := w.states(r, d)["redstone_signal"].(int32); s == 0 {

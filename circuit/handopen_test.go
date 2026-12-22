@@ -2,7 +2,6 @@ package circuit_test
 
 import (
 	"testing"
-	"time"
 
 	"github.com/helix-bedrock/helix/block/blockuse"
 	"github.com/helix-bedrock/helix/world"
@@ -21,14 +20,14 @@ func TestHandOpenedStaysOpen(t *testing.T) {
 		place(r, gate, w.state(t, "minecraft:fence_gate", nil))
 		place(r, trap, w.state(t, "minecraft:trapdoor", nil))
 	})
-	time.Sleep(200 * time.Millisecond)
+	w.pass(4)
 	w.run(func(r *world.Region) {
 		for _, pos := range []cube.Pos{door.Side(cube.FaceUp), gate, trap} {
 			b, _ := r.Block(pos, 0)
 			blockuse.Use(blocks, r, pos, b, 0)
 		}
 	})
-	time.Sleep(500 * time.Millisecond)
+	w.pass(10)
 	w.run(func(r *world.Region) {
 		for _, pos := range []cube.Pos{door, gate, trap} {
 			b, _ := r.Block(pos, 0)

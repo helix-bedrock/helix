@@ -2,7 +2,6 @@ package circuit_test
 
 import (
 	"testing"
-	"time"
 
 	"github.com/helix-bedrock/helix/circuit"
 	"github.com/helix-bedrock/helix/world"
@@ -38,7 +37,7 @@ func TestTorchBreakKeepsLever(t *testing.T) {
 		place(r, at(2, 0, 3), stone)
 		place(r, torch, w.state(t, "minecraft:redstone_torch", map[string]any{"torch_facing_direction": "top"}))
 	})
-	time.Sleep(200 * time.Millisecond)
+	w.pass(4)
 	dust := []cube.Pos{at(1, 0, 0), at(1, 0, 1), at(1, 0, 2), at(1, 0, 3), at(2, 0, 0), at(2, 1, 3), at(3, 0, 0), at(4, 0, 0), at(4, 0, 1)}
 	w.run(func(r *world.Region) {
 		for _, d := range dust {
@@ -48,14 +47,14 @@ func TestTorchBreakKeepsLever(t *testing.T) {
 	for x := 2; x <= 5; x++ {
 		w.run(func(r *world.Region) { place(r, at(x, 0, 2), golden) })
 		// One rail a few ticks apart, as a player places them.
-		time.Sleep(100 * time.Millisecond)
+		w.pass(2)
 	}
 	w.run(func(r *world.Region) {
 		place(r, lever, w.state(t, "minecraft:lever", map[string]any{"lever_direction": "up_north_south", "open_bit": uint8(1)}))
 	})
 	w.wait(t, func(r *world.Region) bool { return w.states(r, at(4, 0, 1))["redstone_signal"] == int32(11) })
 	w.run(func(r *world.Region) { place(r, torch, w.reg.Blocks.Air()) })
-	time.Sleep(500 * time.Millisecond)
+	w.pass(10)
 	w.run(func(r *world.Region) {
 		lists := func(p cube.Pos) (found bool) {
 			w.circuits.Links(r, p, func(l circuit.Link) {

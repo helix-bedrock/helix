@@ -69,7 +69,7 @@ func TestPlateComesUpAfterReload(t *testing.T) {
 		t.Fatal("zone never loaded")
 	}
 	w.wait(t, down)
-	time.Sleep(2 * time.Second)
+	w.pass(40)
 	on.Store(false)
 	w.wait(t, func(r *world.Region) bool {
 		b, _ := r.Block(at, 0)

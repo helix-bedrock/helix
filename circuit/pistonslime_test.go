@@ -3,7 +3,6 @@ package circuit_test
 import (
 	"slices"
 	"testing"
-	"time"
 
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
@@ -71,7 +70,7 @@ func TestPistonSlimeAndHoney(t *testing.T) {
 			}
 		}
 	})
-	time.Sleep(time.Second)
+	w.pass(20)
 	power := func(name string) {
 		id := w.state(t, name, nil)
 		w.run(func(r *world.Region) {
@@ -79,7 +78,7 @@ func TestPistonSlimeAndHoney(t *testing.T) {
 				place(r, cube.Pos{i * 4, y, -1}, id)
 			}
 		})
-		time.Sleep(2 * time.Second)
+		w.pass(40)
 	}
 	check := func(when string, want func(i int) []cell) {
 		w.run(func(r *world.Region) {

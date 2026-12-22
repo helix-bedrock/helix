@@ -111,9 +111,9 @@ func TestPistonAsksTheGuard(t *testing.T) {
 	})
 	// Power back on while it waits: it stops asking to go in.
 	w.run(func(r *world.Region) { place(r, power, block) })
-	time.Sleep(200 * time.Millisecond)
+	w.pass(4)
 	asked := len(g.of(circuit.Retract))
-	time.Sleep(300 * time.Millisecond)
+	w.pass(6)
 	if n := len(g.of(circuit.Retract)); n != asked {
 		t.Errorf("powered, it asked to go in %d more times", n-asked)
 	}
@@ -257,7 +257,7 @@ func TestNoteBlockAsksTheGuard(t *testing.T) {
 	if c := g.of(circuit.Note); len(c) > 0 && c[0].Instrument != 0 {
 		t.Errorf("asked about instrument %d", c[0].Instrument)
 	}
-	time.Sleep(200 * time.Millisecond)
+	w.pass(4)
 	if p := played(); len(p) != 0 {
 		t.Errorf("refused, heard %+v", p)
 	}

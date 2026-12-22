@@ -39,7 +39,7 @@ func TestPistonHeldByBlinkingTorches(t *testing.T) {
 			place(r, cube.Pos{0, y + b.dy, b.z}, w.state(t, "minecraft:"+b.name, b.states))
 		}
 	})
-	time.Sleep(3 * time.Second)
+	w.pass(60)
 	// in counts the samples, over two seconds, on which the arm is not out.
 	in := func() (n int) {
 		for range 80 {

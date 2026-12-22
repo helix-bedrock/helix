@@ -175,7 +175,7 @@ func TestRailsTakeOneReachFromOneSource(t *testing.T) {
 		place(r, cube.Pos{-1, y, 0}, w.state(t, "minecraft:redstone_torch", map[string]any{"torch_facing_direction": "top"}))
 	})
 	w.wait(t, func(r *world.Region) bool { return w.railOn(r, cube.Pos{8, y, 0}) })
-	time.Sleep(500 * time.Millisecond)
+	w.pass(10)
 	w.run(func(r *world.Region) {
 		for x := range rails {
 			if got, want := w.railOn(r, cube.Pos{x, y, 0}), x < 9; got != want {

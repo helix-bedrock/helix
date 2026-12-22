@@ -3,7 +3,6 @@ package circuit_test
 import (
 	"slices"
 	"testing"
-	"time"
 
 	"github.com/helix-bedrock/helix/circuit"
 	"github.com/helix-bedrock/helix/world"
@@ -28,7 +27,7 @@ func TestRailLinksFollowInheritance(t *testing.T) {
 	for x := range 15 {
 		w.run(func(r *world.Region) { place(r, cube.Pos{x, y, 0}, golden) })
 		// One block a few ticks apart, as a player places them.
-		time.Sleep(100 * time.Millisecond)
+		w.pass(2)
 	}
 	w.wait(t, func(r *world.Region) bool { return w.railOn(r, cube.Pos{13, y, 0}) })
 	dust := []cube.Pos{{5, y, -2}, {5, y, -1}}
