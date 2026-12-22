@@ -6,13 +6,14 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 
 	"github.com/helix-bedrock/entity/behavior"
+	"github.com/helix-bedrock/entity/physics"
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 )
 
 // TestMobShapes: scaffolding holds a mob standing over it, powder snow only one that walks on
-// it, and neither one whose feet are lower than its top.
+// it, and neither one whose feet are lower than its top or one going down through them.
 func TestMobShapes(t *testing.T) {
 	p, d := meleeScene(t)
 	blocks := p.s.reg.Blocks
@@ -33,6 +34,11 @@ func TestMobShapes(t *testing.T) {
 			if got := len(p.s.BoxesFor(r, on, snow, o.m)); got != c.onSnow {
 				t.Errorf("%s over powder snow: %d boxes, want %d", c.typ, got, c.onSnow)
 			}
+			o.m.SetFlag(physics.FlagDescendThroughBlk, true)
+			if got := len(p.s.BoxesFor(r, on, scaffold, o.m)) + len(p.s.BoxesFor(r, on, snow, o.m)); got != 0 {
+				t.Errorf("%s on its way down through them: %d boxes", c.typ, got)
+			}
+			o.m.SetFlag(physics.FlagDescendThroughBlk, false)
 			in := on.Side(cube.FaceUp)
 			if got := len(p.s.BoxesFor(r, in, snow, o.m)) + len(p.s.BoxesFor(r, in, scaffold, o.m)); got != 0 {
 				t.Errorf("%s inside them: %d boxes", c.typ, got)

@@ -113,9 +113,10 @@ func (s *Host) isMovingBlock(b uint32) bool {
 }
 
 // scaffoldingBoxes: BDS asks scaffolding with the entity: it has a box only for one wholly
-// above it, and none for loose scaffolding or without an entity.
+// above it that is not on its way down through it, and none for loose scaffolding or
+// without an entity.
 func scaffoldingBoxes(blocks *registry.Blocks, pos cube.Pos, b uint32, a *shapeAsker) []registry.Box {
-	if a == nil {
+	if a == nil || a.descending {
 		return nil
 	}
 	if stability, _ := blocks.States(b)[statename.Stability].(int32); stability == scaffoldingLoose {
