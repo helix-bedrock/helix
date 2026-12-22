@@ -61,13 +61,13 @@ func TestPlateComesUpAfterReload(t *testing.T) {
 	// chunk before the entity goes in: a chunk loaded for the entity alone may go again before
 	// the viewer asks for it (as on a slow machine), and this world does not save entities.
 	v.Move(mcdb.ChunkPos{}, 4)
-	second := spawn(901)
-	t.Cleanup(second.Remove)
 	select {
 	case <-v.Ready():
 	case <-time.After(time.Minute):
 		t.Fatal("zone never loaded")
 	}
+	second := spawn(901)
+	t.Cleanup(second.Remove)
 	w.wait(t, down)
 	w.pass(40)
 	on.Store(false)
