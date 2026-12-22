@@ -93,7 +93,7 @@ func (s *Server) openWorld() error {
 	// As BDS: this run's entity IDs take the count read, and the next run takes one less.
 	ldat.WorldStartCount--
 	s.level.NoMobSpawning = !s.conf.MobSpawning
-	s.openAchievements(ldat, isNew)
+	s.openAchievements(ldat, dir, isNew)
 	s.level.NoCheats = !s.conf.AllowCheats || s.level.Achievements
 	s.ticker = world.NewScheduler(s.conf.TickCores)
 	s.ticker.SetPanicHandler(s.panicked)
