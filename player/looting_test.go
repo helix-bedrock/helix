@@ -16,7 +16,7 @@ func killDrops(t *testing.T, p *Player, d *world.Dimension, held ItemStack, n in
 	onRegion(d, func(*world.Region) {
 		p.inventory.main[p.inventory.held] = held
 		for i := range n {
-			if o, ok := p.s.SpawnMobEvent(d, "minecraft:cow", mgl32.Vec3{float32(1 + i%14), -1, float32(1 + i/14*4)}, 0, ""); ok {
+			if o, ok := p.s.SpawnMobEvent(d, "minecraft:cow", mgl32.Vec3{float32(1 + i%14), -1, float32(1 + i/14%3*4)}, 0, ""); ok {
 				cows = append(cows, o)
 			}
 		}
@@ -60,9 +60,10 @@ func killDrops(t *testing.T, p *Player, d *world.Dimension, held ItemStack, n in
 	return leather / float32(n), beef / float32(n)
 }
 
-// TestLooting kills 40 cows with and without Looting III. A cow drops 0 to 2 leather and
+// TestLooting kills 240 cows with and without Looting III. A cow drops 0 to 2 leather and
 // 1 to 3 beef (averages 1 and 2); Looting adds round(random 0..1 x level) of each, 1.5 on
-// average at level III.
+// average at level III. The mean of so many is 0.08 off as a rule, of 40 it was 0.2, which
+// went past the bounds of 0.45 in one run of 20.
 func TestLooting(t *testing.T) {
 	t.Parallel()
 	p, d := meleeScene(t)
@@ -71,8 +72,9 @@ func TestLooting(t *testing.T) {
 		t.Fatal(err)
 	}
 	sword := ItemStack{Name: "minecraft:iron_sword", Count: 1}
-	l0, b0 := killDrops(t, p, d, sword, 40)
-	l3, b3 := killDrops(t, p, d, sword.WithEnchant(enchantLooting, 3), 40)
+	const cows = 240
+	l0, b0 := killDrops(t, p, d, sword, cows)
+	l3, b3 := killDrops(t, p, d, sword.WithEnchant(enchantLooting, 3), cows)
 	near := func(got, want float32) bool { return got > want-0.45 && got < want+0.45 }
 	if !near(l0, 1) || !near(b0, 2) || !near(l3, 2.5) || !near(b3, 3.5) {
 		t.Errorf("average drops: plain leather %.2f beef %.2f, Looting III leather %.2f beef %.2f", l0, b0, l3, b3)
