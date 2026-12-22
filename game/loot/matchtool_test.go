@@ -40,3 +40,24 @@ func TestMatchTool(t *testing.T) {
 		}
 	}
 }
+
+// TestConditionOperators checks that "!=" turns any condition round, and that a condition with
+// an unknown name or operator stops nothing.
+func TestConditionOperators(t *testing.T) {
+	c := &EntityContext{KillerPlayer: true}
+	for _, k := range []struct {
+		condition
+		want bool
+	}{
+		{condition{Condition: "killed_by_player"}, true},
+		{condition{Condition: "killed_by_player", Operator: "!="}, false},
+		{condition{Condition: "is_baby", Operator: "!="}, true},
+		{condition{Condition: "is_baby", Operator: "<"}, true},
+		{condition{Condition: "no_such_condition"}, true},
+		{condition{Condition: "minecraft:match_tool"}, true},
+	} {
+		if got := k.applies(c); got != k.want {
+			t.Errorf("%s %s gives %v", k.Condition, k.Operator, got)
+		}
+	}
+}

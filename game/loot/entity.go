@@ -399,7 +399,7 @@ func (k *condition) UnmarshalJSON(b []byte) error {
 	if err := json.Unmarshal(b, (*plain)(k)); err != nil {
 		return err
 	}
-	if strings.TrimPrefix(k.Condition, "minecraft:") != "match_tool" {
+	if k.Condition != "match_tool" {
 		return nil
 	}
 	return json.Unmarshal(b, &k.tool)
@@ -414,75 +414,82 @@ func passes(cs []condition, c *EntityContext) bool {
 	return true
 }
 
-// applies runs the condition. Draws come in BDS's order: a chance condition draws once.
+// applies runs the condition, turned round by a "!=" operator. BDS drops a condition whose
+// name or operator it does not know, so that one stops nothing.
 func (k *condition) applies(c *EntityContext) bool {
-	switch strings.TrimPrefix(k.Condition, "minecraft:") {
+	switch k.Operator {
+	case "", "==", "equals":
+		holds, known := k.holds(c)
+		return holds || !known
+	case "!=", "not":
+		holds, known := k.holds(c)
+		return !holds || !known
+	}
+	return true
+}
+
+// holds is the condition itself; known is false for a name BDS does not know, or a question
+// nobody can answer. Draws come in BDS's order: a chance condition draws once.
+func (k *condition) holds(c *EntityContext) (holds, known bool) {
+	switch k.Condition {
 	case "random_chance":
-		return k.Chance > c.Random.Float()
+		return k.Chance > c.Random.Float(), true
 	case "random_chance_with_looting":
 		// BDS: chance + looting * multiplier.
-		return k.Chance+float32(c.Looting)*k.LootingMultiplier > c.Random.Float()
+		return k.Chance+float32(c.Looting)*k.LootingMultiplier > c.Random.Float(), true
 	case "random_difficulty_chance":
 		// reads default_chance, then each difficulty with it as the default;
 		// draws once.
-		return k.difficultyChance(c.Difficulty) > c.Random.Float()
+		return k.difficultyChance(c.Difficulty) > c.Random.Float(), true
 	case "random_regional_difficulty_chance":
 		// BDS: max_chance times the level's special multiplier.
-		return c.Special*k.MaxChance > c.Random.Float()
+		return c.Special*k.MaxChance > c.Random.Float(), true
 	case "killed_by_player":
-		return c.KillerPlayer
+		return c.KillerPlayer, true
 	case "killed_by_player_or_pets":
-		return c.KillerPlayer || c.KillerPet
+		return c.KillerPlayer || c.KillerPet, true
 	case "killed_by_entity":
-		return c.Killer != "" && c.Killer == ns(k.EntityType)
+		return c.Killer != "" && c.Killer == ns(k.EntityType), true
 	case "damaged_by_entity":
-		return c.Damager != "" && c.Damager == ns(k.EntityType)
+		return c.Damager != "" && c.Damager == ns(k.EntityType), true
 	case "entity_killed":
-		return c.Killed != "" && c.Killed == ns(k.EntityType)
+		return c.Killed != "" && c.Killed == ns(k.EntityType), true
 	case "passenger_of_entity":
-		return c.Vehicle != "" && c.Vehicle == ns(k.EntityType)
+		return c.Vehicle != "" && c.Vehicle == ns(k.EntityType), true
 	case "is_baby":
-		return c.Baby
+		return c.Baby, true
 	case "has_variant":
 		var v int32
 		_ = json.Unmarshal(k.Value, &v)
-		return c.Variant == v
+		return c.Variant == v, true
 	case "has_mark_variant":
 		var v int32
 		_ = json.Unmarshal(k.Value, &v)
-		return c.MarkVariant == v
+		return c.MarkVariant == v, true
 	case "entity_properties":
 		for name, want := range k.Properties {
 			if name == "on_fire" && c.OnFire != want {
-				return false
+				return false, true
 			}
 		}
-		return true
+		return true, true
 	case "bool_property":
 		if c.BoolProperty == nil {
-			return false
+			return false, true
 		}
 		got, ok := c.BoolProperty(k.Domain)
 		var want bool
 		_ = json.Unmarshal(k.Value, &want)
-		return ok && got == want
+		return ok && got == want, true
 	case "match_tool":
-		return k.tool.matches(c.Tool)
+		return k.tool.matches(c.Tool), true
 	case "biome_has_tag":
 		if c.BiomeHasTag == nil {
-			return true
+			return false, false
 		}
-		switch k.Operator {
-		case "", "==", "equals":
-			return c.BiomeHasTag(k.Tag)
-		case "!=", "not":
-			return !c.BiomeHasTag(k.Tag)
-		}
-		// BDS drops a condition with an operator it does not know.
-		return true
+		return c.BiomeHasTag(k.Tag), true
 	}
-	// A condition BDS does not know fails, as its parser drops the entry's pool.
-	return false
+	return false, false
 }
 
 func (k *condition) difficultyChance(d int32) float32 {
