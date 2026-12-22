@@ -2445,6 +2445,10 @@ func (s *Host) dispenseProjectile(r *world.Region, pos cube.Pos, at, dir mgl32.V
 		return false
 	}
 	levelEvent(r, pos, at, sound, dispenseProjectilePitch)
+	if id == nameArrow || id == entityname.WindChargeProjectile {
+		// As measured on BDS 1.26.70: snowballs, eggs and bottles make no click.
+		playSound(r, pos, soundEvent{name: packet.SoundEventBlockClick, pos: at, extra: -1}, nil)
+	}
 	return true
 }
 

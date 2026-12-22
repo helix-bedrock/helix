@@ -6,7 +6,9 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 
 	"github.com/helix-bedrock/helix/world"
+	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
+	"github.com/helix-bedrock/world/mcdb"
 
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/entityname"
@@ -77,6 +79,35 @@ func TestDispensedProjectileStart(t *testing.T) {
 				t.Errorf("%s starts at %v, want %v", item, shot.start, want)
 			}
 		})
+	}
+}
+
+// TestDispensedProjectileClick is which projectiles a dispenser of BDS 1.26.70 clicks for, at its
+// mouth, besides the launch sound.
+func TestDispensedProjectileClick(t *testing.T) {
+	t.Parallel()
+	for item, want := range map[string]int{itemname.Arrow: 1, itemname.WindCharge: 1, itemname.Snowball: 0} {
+		p, d := shotScene(t, item)
+		log := &packetLog{}
+		watcher := d.AddViewer(log.add, func() {})
+		t.Cleanup(watcher.Close)
+		watcher.Move(mcdb.ChunkPos{}, 2)
+		<-watcher.Ready()
+		if shoot(t, p, d) == nil {
+			t.Fatalf("%s not shot", item)
+		}
+		clicks := 0
+		for _, s := range log.soundsIn() {
+			if s.SoundType == packet.SoundEventBlockClick {
+				clicks++
+				if at := (mgl32.Vec3{4.2, chargeFloor + 1.3, 8.5}); s.Position.Sub(at).Len() > 1e-4 {
+					t.Errorf("%s clicks at %v, want %v", item, s.Position, at)
+				}
+			}
+		}
+		if clicks != want {
+			t.Errorf("%s: %d clicks, want %d", item, clicks, want)
+		}
 	}
 }
 
