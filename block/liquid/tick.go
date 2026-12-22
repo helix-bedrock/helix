@@ -185,6 +185,9 @@ func (l *Liquids) flow(r *world.Region, pos cube.Pos, k Kind, depth, drop int) {
 	if depth < 0 || depth != 0 && !l.blocking(r, below, pos, cube.FaceUp) {
 		return
 	}
+	if !l.opensSideways(r, pos, k) {
+		return
+	}
 	var costs [4]int
 	for i := range costs {
 		costs[i] = noCost
@@ -217,6 +220,24 @@ func (l *Liquids) flow(r *world.Region, pos cube.Pos, k Kind, depth, drop int) {
 			l.spreadTo(r, pos.Side(d), pos, d.Opposite(), k, next)
 		}
 	}
+}
+
+// opensSideways reports whether any side of the liquid k at pos is one spreadTo would go
+// on with. If none is, the ways down need no search: whichever side won, nothing would
+// happen. That is every liquid inside a settled pool or sheet, most ticks of new chunks.
+func (l *Liquids) opensSideways(r *world.Region, pos cube.Pos, k Kind) bool {
+	for i := range 4 {
+		d := horizontal(i)
+		n := pos.Side(d)
+		if _, ok := r.Block(n, 0); !ok {
+			continue
+		}
+		m := l.material(l.liquidAt(r, n))
+		if m != registry.MaterialLava && m != l.liq[k].material && !l.blocking(r, n, pos, d.Opposite()) {
+			return true
+		}
+	}
+	return false
 }
 
 // source reports whether a source of liquid k is at pos.

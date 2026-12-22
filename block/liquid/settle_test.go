@@ -222,3 +222,30 @@ func BenchmarkSettleEdgesLoaded(b *testing.B) {
 		}
 	})
 }
+
+// BenchmarkTickSource runs the queued tick of a settled water source in the middle of a
+// pool, what every source a loaded chunk settles costs.
+func BenchmarkTickSource(b *testing.B) {
+	liq, run := settleWorld(b)
+	run(func(r *world.Region) {
+		water, ok := liq.Block(liquid.Water, 0)
+		if !ok {
+			b.Error("no water")
+			return
+		}
+		const y = 10
+		for x := 2; x < 11; x++ {
+			for z := 2; z < 11; z++ {
+				r.SetBlock(cube.Pos{x, y - 1, z}, 0, water)
+				r.SetBlock(cube.Pos{x, y, z}, 0, water)
+			}
+		}
+		pos := cube.Pos{6, y, 6}
+		b.ReportAllocs()
+		b.ResetTimer()
+		for range b.N {
+			liq.QueuedTick(r, pos, water)
+		}
+		b.StopTimer()
+	})
+}
