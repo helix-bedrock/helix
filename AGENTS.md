@@ -50,7 +50,7 @@ file you touch before changing it, and update its entry when behaviour changes.
   helix-data), `plugin` (who registered what), `task` (scheduler), `chat`,
   `form`, `skin`, `particle`, `ops` (operator list, permissions.json).
 - Top level as well: `mob`, `ride`, `effect`, `circuit` (redstone, rails, bells,
-  targets), `generator`.
+  targets), `world/generator` (the world types).
 - `command` (system) and `command/vanilla` (built-ins, one file each);
   `cmd/helix` (server program), `cmd/sim`.
 - `debug/`: `sim` (load tests), `memwatch` (memory growth); the mob watcher is

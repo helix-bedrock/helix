@@ -15,7 +15,7 @@ Folders:
 - `debug/`: tools for finding problems: `memwatch` (memory and goroutine growth) and `sim`
   (load tests). The mob watcher is `player/mobdebug.go`.
 - `test/`: whole-server tests that start a real `helix.Server` through its exported API.
-- Top level: `world`, `player`, `mob`, `ride`, `effect`, `circuit`, `generator`, `command`
+- Top level: `world`, `player`, `mob`, `ride`, `effect`, `circuit`, `world/generator` (the world types), `command`
   (the command system; Helix's built-in commands are `command/vanilla`), `cmd` (the programs).
 
 - `helix` (root): `Server`, the main struct, and its `Config`.
@@ -459,7 +459,7 @@ Folders:
   Generators: `Flat`
   (level.dat's layers), `Empty`, any `Generator`; a `ColumnGenerator` also
   hands over block entities, a `Spawner` answers the spawn height.
-- `generator`: the world types `Config.WorldType` picks by name (`Types`,
+- `world/generator`: the world types `Config.WorldType` picks by name (`Types`,
   `Default`: vanilla, flat, void; plugins add their own `Type`). `Vanilla`
   is worldgen's 1.26.60 overworld built over the registry's own states
   (`blocks.New`), so its indices are Helix state IDs; block tags and
@@ -912,7 +912,7 @@ Folders:
 - `world/unsaved.go`: what happens to a chunk the store refuses (full or locked disk): a loaded one is saved again later and does not cool, an unloaded one is kept until it is stored or loaded again from memory; Close tries a few times and returns an error for what is left.
 - `world/playersaves.go`: `PlayerSaves`, the one way players' data goes to the store, shared by every dimension (`Config.PlayerSaves`, `Server.PlayerStore`): what the store refuses is kept, tried again and read from there when the player joins again. A chunk and a player whose items moved between them (`Region.SaveLinked`) are tied until the store has both, and every save of one takes everything tied to it along in one commit (`mcdb.LinkedStore`), other chunks and dimensions included.
 - `command/vanilla/spawnpoint.go`: /spawnpoint, /clearspawnpoint, /setworldspawn. `player/spawnpoint.go`: a player's respawn point (`SpawnPoint`: bed, anchor or forced, in any dimension; `forcedRespawn` is BDS's place for a forced one) and the world's (`Host.WorldSpawn`, `SetWorldSpawn`).
-- `command/vanilla/place.go`: /place feature and featurerule (names in `command/vanilla/placenames.go`) over `player/placefeature.go` (`FeaturePlacer`), which `generator/trees.go` fulfils with worldgen's features in the running world.
+- `command/vanilla/place.go`: /place feature and featurerule (names in `command/vanilla/placenames.go`) over `player/placefeature.go` (`FeaturePlacer`), which `world/generator/trees.go` fulfils with worldgen's features in the running world.
 - `command/vanilla/ride.go`: /ride. `player/commandride.go`: its engine side (`StartRiding`, `StopRiding`, `EvictRiders`, `SummonAt`; `RideFromAfar` brings a rider and a ride of different regions together, then seats them) and the boats and minecarts of /summon (`summonedVehicle`).
 - `command/vanilla/spreadplayers.go`: /spreadplayers, moving points apart; `player/spread.go` finds the safe place in a column (`SpreadSpot`).
 - `command/vanilla/tag.go`: /tag; the tags live on `world.Entity` (`world/tags.go`), which saves them with every entity.

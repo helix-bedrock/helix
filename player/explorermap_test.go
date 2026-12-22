@@ -7,9 +7,9 @@ import (
 	"testing"
 
 	"github.com/helix-bedrock/helix-data/itemname"
-	"github.com/helix-bedrock/helix/generator"
 	"github.com/helix-bedrock/helix/internal/regtest"
 	"github.com/helix-bedrock/helix/world"
+	"github.com/helix-bedrock/helix/world/generator"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"

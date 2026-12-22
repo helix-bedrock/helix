@@ -28,10 +28,10 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix"
-	"github.com/helix-bedrock/helix/generator"
 	"github.com/helix-bedrock/helix/player"
 	"github.com/helix-bedrock/helix/server/network"
 	"github.com/helix-bedrock/helix/world"
+	"github.com/helix-bedrock/helix/world/generator"
 	"github.com/helix-bedrock/protocol/conn"
 	"github.com/helix-bedrock/world/mcdb"
 )
