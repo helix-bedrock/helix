@@ -947,8 +947,10 @@ func (t *Projectile) fly(r *world.Region, e *world.Entity) {
 		t.age--
 		return
 	}
+	// Its drag is that of where the tick began: one flying into water keeps its speed for the
+	// move that brings it there, as on BDS.
 	inertia := t.spec.Inertia
-	if t.s.inWater(r, pos) {
+	if t.wet(r, from) {
 		inertia = t.spec.LiquidInertia
 	}
 	if t.homing {
@@ -958,6 +960,8 @@ func (t *Projectile) fly(r *world.Region, e *world.Entity) {
 	}
 	t.vel = t.vel.Mul(inertia)
 	t.vel[1] -= t.spec.Gravity
+	lo, hi := t.box(e)
+	t.vel[1], _ = t.s.bubblePush(r, lo, hi, t.vel[1])
 	t.insideHoney(r, e)
 	if t.loose {
 		t.loose = false
@@ -991,10 +995,23 @@ func (t *Projectile) turn() {
 	t.rot.HeadYaw = t.rot.Yaw
 }
 
-// inWater reports whether the block at pos holds water.
+// wet reports whether it counts as in water standing at pos: BDS looks at the middle of its
+// box, so one whose box only dips into the top of a water block is still dry.
+func (t *Projectile) wet(r *world.Region, pos mgl32.Vec3) bool {
+	return t.s.inWater(r, pos.Add(mgl32.Vec3{0, t.spec.Height / 2, 0}))
+}
+
+// inWater reports whether the block at pos holds water; a bubble column counts, as on BDS,
+// where a projectile in one drags as in water.
 func (s *Host) inWater(r *world.Region, pos mgl32.Vec3) bool {
 	b, ok := r.Block(world.BlockAt(pos), 0)
-	return ok && (s.reg.Blocks.Name(b) == blockname.Water || s.reg.Blocks.Name(b) == blockname.FlowingWater)
+	if !ok {
+		return false
+	}
+	if _, column := s.bubbleColumn(b); column {
+		return true
+	}
+	return s.reg.Blocks.Name(b) == blockname.Water || s.reg.Blocks.Name(b) == blockname.FlowingWater
 }
 
 // checkSeparated is BDS's look for its owner: once its path grown by a block holds no part
@@ -1552,7 +1569,7 @@ func (t *Projectile) tickStuck(r *world.Region, e *world.Entity) {
 // touches a honey block is not in it; honey's own narrower shape is not looked at, so a
 // pearl flying through the rim its shape leaves free is slowed too.
 func (t *Projectile) insideHoney(r *world.Region, e *world.Entity) {
-	if t.s.inWater(r, e.Position()) {
+	if t.wet(r, e.Position()) {
 		return
 	}
 	lo, hi := t.box(e)
