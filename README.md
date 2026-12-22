@@ -41,7 +41,7 @@ tick on many cores at once, so large servers stay smooth.
 ## Quick Start
 
 ```bash
-go run ./command/cmd/helix
+go run ./cmd/helix
 ```
 
 Building a program, the options, working on the libraries and platform notes (Android) are in

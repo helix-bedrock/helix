@@ -10,7 +10,7 @@
 ```bash
 git clone https://github.com/helix-bedrock/helix
 cd helix
-go run ./command/cmd/helix
+go run ./cmd/helix
 ```
 
 Settings are in `server.properties`, written with the defaults if missing. The world is
@@ -35,19 +35,19 @@ nobody else can take it later. With `online-mode=false` the list grants nothing.
 ## Build a program
 
 ```bash
-go build -o helix ./command/cmd/helix
+go build -o helix ./cmd/helix
 ./helix
 ```
 
 For another system, set `GOOS` and `GOARCH`, for example a Linux server from Windows:
 
 ```bash
-GOOS=linux GOARCH=amd64 go build -o helix ./command/cmd/helix
+GOOS=linux GOARCH=amd64 go build -o helix ./cmd/helix
 ```
 
 ## Options
 
-`go run ./command/cmd/helix -h` lists them all. The ones most often used:
+`go run ./cmd/helix -h` lists them all. The ones most often used:
 
 | Option | What it does |
 |---|---|
@@ -80,8 +80,8 @@ A network library Helix uses (through pion) reaches into Go's `net` package on A
 which Go 1.23 and later block by default. Turn that check off when building:
 
 ```bash
-go run -ldflags=-checklinkname=0 ./command/cmd/helix
-go build -ldflags=-checklinkname=0 -o helix ./command/cmd/helix
+go run -ldflags=-checklinkname=0 ./cmd/helix
+go build -ldflags=-checklinkname=0 -o helix ./cmd/helix
 ```
 
 or once per shell: `export GOFLAGS=-ldflags=-checklinkname=0`. Other systems are not affected.

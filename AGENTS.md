@@ -20,10 +20,10 @@ go build ./...
 go vet ./...
 golangci-lint run
 go test ./...
-go run ./command/cmd/helix   # start a server with the default configuration
+go run ./cmd/helix   # start a server with the default configuration
 go test ./world -run '^$' -bench RegionLayout -benchtime 1x   # 400 fake players per region layout (~4 min)
-go run ./command/cmd/sim -list                          # load test scenarios
-go run ./command/cmd/sim -scenario tnt -n 0,100,1000    # one scenario at several sizes, each on a fresh server
+go run ./cmd/sim -list                          # load test scenarios
+go run ./cmd/sim -scenario tnt -n 0,100,1000    # one scenario at several sizes, each on a fresh server
 ```
 
 Local development uses a `go.work` (never committed) that points at the
@@ -52,7 +52,7 @@ file you touch before changing it, and update its entry when behaviour changes.
 - Top level as well: `mob`, `ride`, `effect`, `circuit` (redstone, rails, bells,
   targets), `generator`.
 - `command` (system) and `commands` (built-ins, one file each);
-  `command/cmd/helix` (server program), `command/cmd/sim`.
+  `cmd/helix` (server program), `cmd/sim`.
 - `debug/`: `sim` (load tests), `memwatch` (memory growth); the mob watcher is
   `player/mobdebug.go`.
 - `test/`: whole-server tests through the exported API.
