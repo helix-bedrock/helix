@@ -339,8 +339,8 @@ commits.
   The chunks round a player tick in an order drawn anew every second. That chunk order holds
   while fewer entities tick than there ever were projectiles at once; otherwise projectiles fly
   by their place in the world's list of projectiles (or of entities), the last place first, as
-  BDS walks the shortest of those three lists (`Region.flightOrder`). Open: the order a /kill
-  frees places in.
+  BDS walks the shortest of those three lists (`Region.flightOrder`). The newest removed in a
+  tick frees its place first (one BDS /kill measured).
 - **Projectile events (tested with bots, not in game):** `OnProjectileLaunch` hears a player, a
   mob or a dispenser launch a projectile (a throw, a bow or crossbow shot, a trident, a mob's shot)
   before it enters the world, and may change it or refuse it: a refused launch costs the player

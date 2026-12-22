@@ -1115,9 +1115,15 @@ func (d *Dimension) OnEntityRemoved(fn func(e *Entity)) {
 // sweepRemoved drops the entities removed since it last ran.
 func (r *Region) sweepRemoved() {
 	removed := false
-	for _, e := range r.entities {
+	// The newest gives its places in the world's lists back first, so the oldest's are reused
+	// first: measured on BDS 1.26.70 with a /kill of two projectiles (helix-bedrock/helix#63).
+	for i := len(r.entities) - 1; i >= 0; i-- {
+		e := r.entities[i]
 		e.inMu.Lock()
-		removed = removed || e.removed
+		if e.removed {
+			removed = true
+			r.d.sched.giveSlots(e)
+		}
 		e.inMu.Unlock()
 	}
 	if !removed {
