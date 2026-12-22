@@ -5,6 +5,7 @@ import (
 
 	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/protocol/packet"
+	"github.com/helix-bedrock/world/mcdb"
 )
 
 // TestMapForgetsGonePlayers checks that a map stops following a player who left with pixels
@@ -33,5 +34,23 @@ func TestLockedCopyRequestKeepsNoMap(t *testing.T) {
 	}
 	if n := len(p.s.maps.maps); n != 1 {
 		t.Fatalf("%d maps after 10 locked copy requests, want 1", n)
+	}
+}
+
+// TestMapMarkerSpinsInNether checks that a marker faces where the player does, but turns on its
+// own from its last rotation on a map of the Nether.
+func TestMapMarkerSpinsInNether(t *testing.T) {
+	yes, no := func() bool { return true }, func() bool { return false }
+	if got := mapMarkerRotation(mcdb.Overworld, 90, 11, yes); got != 4 {
+		t.Errorf("Overworld marker at %d, want 4", got)
+	}
+	for _, c := range []struct {
+		last int16
+		coin func() bool
+		want byte
+	}{{-1, no, 4}, {-1, yes, 5}, {11, no, 11}, {11, yes, 12}, {255, yes, 0}} {
+		if got := mapMarkerRotation(mcdb.Nether, 90, c.last, c.coin); got != c.want {
+			t.Errorf("Nether marker after %d at %d, want %d", c.last, got, c.want)
+		}
 	}
 }

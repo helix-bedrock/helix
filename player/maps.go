@@ -464,13 +464,12 @@ func (s *Host) trackPlayers(d *mapData, now int64) {
 				continue
 			}
 		}
-		yaw := state.Rotation.Yaw
-		off := float32(8)
-		if yaw < 0 {
-			off = -8
+		last := int16(-1)
+		if t.shown {
+			last = int16(t.decoration.Rotation)
 		}
 		t.decoration = protocol.MapDecoration{
-			Type: kind, Rotation: byte(int8(int32((yaw + off) * 16 / 360))), //nolint:gosec // BDS's byte
+			Type: kind, Rotation: mapMarkerRotation(d.dim, state.Rotation.Yaw, last, mapMarkerCoin),
 			X: mapMarkerOffset(dx), Y: mapMarkerOffset(dz), Colour: d.markerColour(o, now),
 		}
 		t.shown = true
@@ -518,6 +517,31 @@ func (d *mapData) markerColour(o *Player, now int64) color.RGBA {
 		return mapMarkerWhite
 	}
 	return playerColour(o.index)
+}
+
+// mapMarkerCoin decides at random whether a marker in the Nether turns this tick.
+func mapMarkerCoin() bool { return rand.IntN(2) == 0 } //nolint:gosec // a marker's look, not a secret
+
+// mapMarkerRotation is the rotation of a player's marker in sixteenths of a turn: where the
+// player faces, but in the Nether, where maps do not work, the marker spins: from its last
+// rotation (-1 for a new marker, which starts where the player faces) it turns one step on in
+// every tick coin says so, at random.
+func mapMarkerRotation(dim mcdb.Dimension, yaw float32, last int16, coin func() bool) byte {
+	off := float32(8)
+	if yaw < 0 {
+		off = -8
+	}
+	rot := byte(int8(int32((yaw + off) * 16 / 360))) //nolint:gosec // the byte clients are sent
+	if dim != mcdb.Nether {
+		return rot
+	}
+	if last >= 0 {
+		rot = byte(last)
+	}
+	if coin() {
+		rot++
+	}
+	return rot
 }
 
 func mapAbs(v int32) int32 {
