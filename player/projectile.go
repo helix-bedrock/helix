@@ -1086,6 +1086,8 @@ type projectileHit struct {
 	mob *Mob
 	// crystal is the end crystal hit, when one was.
 	crystal *EndCrystal
+	// vehicle is the boat or minecart hit, when one was.
+	vehicle hitVehicle
 	// projectile is the projectile hit, when one was.
 	projectile *Projectile
 	// falling is set when a falling block was hit.
@@ -1145,7 +1147,7 @@ func (t *Projectile) planFlight(r *world.Region, from, to mgl32.Vec3) {
 // fireballs, items, orbs, TNT and rockets are flown through.
 func (t *Projectile) mayHit(o *world.Entity) bool {
 	switch target := o.Owner().(type) {
-	case *Player, *Mob, *FallingBlock:
+	case *Player, *Mob, *FallingBlock, *Boat, *Minecart:
 		return true
 	case *EndCrystal:
 		return !slices.Contains(t.spec.Ignores, entityname.EnderCrystal)
@@ -1185,6 +1187,11 @@ func (t *Projectile) nearestHit() (projectileHit, projectileHitKind) {
 			hit.mob = target
 		case *EndCrystal:
 			hit.crystal = target
+		case hitVehicle:
+			if t.ridesIn(target) {
+				continue
+			}
+			hit.vehicle = target
 		case *Projectile:
 			if target.gone {
 				continue
@@ -1430,6 +1437,8 @@ func (t *Projectile) apply(r *world.Region, e *world.Entity, hit projectileHit, 
 		switch {
 		case hit.crystal != nil:
 			hit.crystal.Hurt(t.spec.DamageMax, t.owner)
+		case hit.vehicle != nil:
+			t.hitVehicle(r, hit.vehicle)
 		case hit.mob != nil:
 			t.hitMob(hit.mob)
 		case hit.projectile != nil:

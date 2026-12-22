@@ -25,7 +25,7 @@ func OnProjectileLaunch(s *Setup, fn func(e *ProjectileLaunchEvent), p Priority,
 }
 
 // ProjectileHitEvent fires when a flying projectile hits a block, a player, a mob, an end
-// crystal or another projectile, before anything comes of it. Cancelled, it flies on as if nothing were there: through
+// crystal, a boat or minecart or another projectile, before anything comes of it. Cancelled, it flies on as if nothing were there: through
 // an entity, which it never hits again, or on into the block. Runs: the projectile's region.
 type ProjectileHitEvent struct {
 	Cancellable
