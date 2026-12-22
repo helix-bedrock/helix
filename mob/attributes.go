@@ -95,9 +95,17 @@ func newLuck() attribute.Instance {
 	return attribute.New(attrLuckName, luckMin, 0, luckMax, false)
 }
 
-// setHealthRange sets the health attribute from a component or roll: full health v, the
-// maximum v before Health Boost, and the mob healed to it.
-func (m *Mob) setHealthRange(v float32) { m.hp.SetRange(0, v, v) }
+// setHealthRange sets the health attribute from a component or roll: full health v and the
+// maximum v before Health Boost. As in BDS a mob at full health gets the new full health,
+// and a hurt one keeps its health, cut to the new maximum: taming a hurt wolf does not heal
+// it.
+func (m *Mob) setHealthRange(v float32) {
+	was, full := m.hp.Value(), m.hp.Value() == m.hp.Max()
+	m.hp.SetRange(0, v, v)
+	if !full {
+		m.hp.SetValue(was)
+	}
+}
 
 // setHealthMax sets health's maximum before Health Boost to v without healing: health above
 // the new maximum is cut to it.
