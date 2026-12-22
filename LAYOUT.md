@@ -538,7 +538,7 @@ Folders:
   for a new world, one less saved each start, `world.go`), a count of every
   new entity in the low ones; a player without saved data gets one after
   its data loads, saved entities keep theirs.
-  `abilities.go`: BDS's layered abilities (base and spectator layers),
+  `abilities.go`: BDS's layered abilities (custom cache, base and spectator layers),
   permission levels and the per-game-mode rules, read from and saved in
   the player's BDS data; `attributes.go`: BDS's 17 player attributes in
   its join order, each an `entity/attribute` instance (base, range,
@@ -707,7 +707,8 @@ Folders:
   run by the global owner's tick.
 - `server/ops`: the operator list, BDS's permissions.json (`Config.OperatorsFile`, `ops.FileName`
   in the server folder): a JSON list of `{"permission": "operator", "name": "...", "xuid": "..."}`,
-  BDS's entry with Helix's `name` beside it; permission is visitor, member or operator. An entry
+  BDS's entry with Helix's `name` beside it; permission is visitor, member, operator or custom
+  (the player keeps the custom abilities of its own saved data). An entry
   with an XUID matches only that XUID; a name-only entry is bound (`List.Bind`, under the list's
   lock, so of two same-name joins only the first binds) to the first player Xbox Live vouched
   for who joins with that name, its XUID saved, the name kept as a label updated on join. With
@@ -717,14 +718,20 @@ Folders:
   and written back as they were. `Reload`, `ReloadIfChanged` (one stat, from the server's
   periodic goroutine every 256 ticks), `Add`, `Remove`, `List`, `Lookup`, `IsOperator`,
   `OnChange`. `Server.Operators()` returns it; `player/operators.go` wires it to the players:
-  `joinPermission` at join (an operator the list does not name joins as a member, and a saved
-  command level never outranks the level), `Host.operatorsChanged` gives online players their
+  `joinPermission` at join (an operator or custom player the list does not name joins as a
+  member, and saved abilities and command level never outrank the level), `Host.operatorsChanged` gives online players their
   new level on their region (`SetPermission`, which resends abilities and the command list and
-  stops debug views), `PermissionEvent` (`OnPermission`, fired by `SetPermission` when the
+  stops debug views), `PermissionEvent` (`OnPermission`, fired after the
   level changed), `Player.Authenticated`, the console's `ConsoleSource` (Owner level,
   `Host.RunConsole`, `Server.RunCommand`; `command/cmd/helix/console.go` reads stdin) and
   `SourceHost`. `commands/op.go`: BDS's /op and /deop (Admin level, its messages) plus a name of
   a player not online, and the console's /permission reload|list. Tests: `server/ops/ops_test.go`.
+- `player/permissions.go`: changing a player's permissions: the permission screen's
+  `RequestPermissions` (`handleRequestPermissions`: only a sender with the operator commands
+  ability may, whatever the packet claims; anything else changes nothing), `SetPermission`,
+  `SetCustomAbilities` with an `AbilitySet`, `GivePermission` (also writes the operator list),
+  `Permission`, `PermissionAbilities` and the cancellable `PermissionChangeEvent`
+  (`OnPermissionChange`). The last custom set is kept in `AbilityLayerCustomCache` while online.
 - `server/chat`: Helix's chat, one of its own plugins on the public API only ("chat"
   in `/plugins`, added by `builtin.go`): a player's chat message goes to the
   global owner, where the `chat.Chat` event fires (`OnChat`; listeners change

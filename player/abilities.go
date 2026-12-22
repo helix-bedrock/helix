@@ -45,9 +45,12 @@ type AbilityLayer uint8
 
 // The layers Helix uses; the others exist on the client.
 const (
-	AbilityLayerBase      AbilityLayer = protocol.AbilityLayerTypeBase
-	AbilityLayerSpectator AbilityLayer = protocol.AbilityLayerTypeSpectator
-	abilityLayerCount                  = protocol.AbilityLayerTypeLoadingScreen + 1
+	// AbilityLayerCustomCache keeps what the base layer allowed when the player last left the
+	// custom permission level. The base sets every ability, so it never decides anything itself.
+	AbilityLayerCustomCache AbilityLayer = protocol.AbilityLayerTypeCustomCache
+	AbilityLayerBase        AbilityLayer = protocol.AbilityLayerTypeBase
+	AbilityLayerSpectator   AbilityLayer = protocol.AbilityLayerTypeSpectator
+	abilityLayerCount                    = protocol.AbilityLayerTypeLoadingScreen + 1
 )
 
 // Permission levels, as BDS has them: what a player may do in the world.
@@ -170,15 +173,30 @@ func (a *Abilities) Speed(ab Ability) float32 {
 }
 
 // SetPermission sets the permission level and, as BDS does, the abilities
-// it grants in the base layer. Custom leaves them as they are.
+// it grants in the base layer. Leaving the custom level keeps its abilities in
+// AbilityLayerCustomCache, and custom takes them from there again; without any
+// it leaves the abilities as they are.
 func (a *Abilities) SetPermission(level uint8) {
+	was := a.Permission
 	a.Permission = level
+	custom := level == PermissionCustom
+	switch base, cache := &a.layers[AbilityLayerBase], &a.layers[AbilityLayerCustomCache]; {
+	case custom && was != PermissionCustom:
+		for ab := range permissionAbilities {
+			if cache[ab].set {
+				base[ab] = cache[ab]
+			}
+		}
+	case !custom && was == PermissionCustom:
+		copy(cache[:permissionAbilities], base[:permissionAbilities])
+	}
+	if custom {
+		a.CommandPermission = a.commandLevel()
+		return
+	}
 	a.CommandPermission = CommandPermissionAny
 	if level == PermissionOperator {
 		a.CommandPermission = CommandPermissionGameDirectors
-	}
-	if level == PermissionCustom {
-		return
 	}
 	member, op := level != PermissionVisitor, level == PermissionOperator
 	for ab := AbilityBuild; ab <= AbilityAttackMobs; ab++ {

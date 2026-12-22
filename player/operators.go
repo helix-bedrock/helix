@@ -15,33 +15,39 @@ func (h *Host) Operators() *ops.List { return h.operators }
 // mode off it is false, and the name and XUID are only what the client claimed. Runs: anywhere.
 func (p *Player) Authenticated() bool { return p.conn != nil && p.conn.Authenticated() }
 
-// commandLevelOf is the command level a permission level gives, as Abilities.SetPermission
-// sets it: game directors for an operator, any command below.
-func commandLevelOf(level uint8) uint8 {
-	if level == PermissionOperator {
-		return CommandPermissionGameDirectors
-	}
-	return CommandPermissionAny
-}
-
 // listPermission is the permission level the operator list gives p, whose level is now
 // current, and whether it changes it. A listed player gets its entry's level; a name entry is
-// bound to p on the way (ops.List.Bind). An operator the list does not name becomes a member:
-// always when joining (join), since a saved or claimed level is not trusted, and on a change
-// of the list only while the list is trusted, so an operator the console made with online mode
-// off keeps it until it leaves.
-func (p *Player) listPermission(current uint8, join bool) (uint8, bool) {
+// bound to p on the way (ops.List.Bind). See listedLevel for the rest.
+func (p *Player) listPermission(join bool) (uint8, bool) {
 	list := p.s.operators
 	if list == nil {
-		return current, false
+		return p.abilities.Permission, false
 	}
-	if lv, ok := list.Bind(p); ok {
-		return uint8(lv), uint8(lv) != current
+	lv, listed := list.Bind(p)
+	level := p.abilities.listedLevel(uint8(lv), listed, join, list.Trusted())
+	return level, level != p.abilities.Permission
+}
+
+// listedLevel is the permission level of a player with the abilities a when the operator list
+// has level for it (listed), or nothing. A custom entry lets a player that is custom in its
+// saved data stay so, as BDS's does. An operator or custom player the list does not name
+// becomes a member: always when joining (join), since a saved or claimed level is not trusted.
+// On a change of the list that goes only for those who may run the operators' commands, and
+// only while the list is trusted, so what the console or a plugin gave with online mode off
+// stays until the player leaves.
+func (a *Abilities) listedLevel(level uint8, listed, join, trusted bool) uint8 {
+	switch {
+	case listed && level != PermissionCustom:
+		return level
+	case listed && a.Permission != PermissionOperator:
+		return a.Permission
+	case listed:
+		return PermissionMember
+	case join && (a.Permission == PermissionOperator || a.Permission == PermissionCustom),
+		!join && trusted && a.permissionSet().Has(AbilityOperatorCommands):
+		return PermissionMember
 	}
-	if current == PermissionOperator && (join || list.Trusted()) {
-		return PermissionMember, true
-	}
-	return current, false
+	return a.Permission
 }
 
 // joinPermission settles a joining player's permission level from the operator list, after
@@ -49,20 +55,33 @@ func (p *Player) listPermission(current uint8, join bool) (uint8, bool) {
 // saved command level never outranks the list. Runs: the player's goroutine, before it is
 // in the world.
 func (p *Player) joinPermission() {
-	a := &p.abilities
-	if lv, change := p.listPermission(a.Permission, true); change {
+	lv, _ := p.listPermission(true)
+	p.abilities.settle(lv)
+}
+
+// settle gives a joining player's abilities the level lv. They are set again even when it has
+// that level already, so saved abilities never outrank it; only a custom player's stay.
+func (a *Abilities) settle(lv uint8) {
+	if lv != PermissionCustom {
 		a.SetPermission(lv)
+		return
 	}
-	if a.Permission != PermissionCustom && a.CommandPermission > commandLevelOf(a.Permission) {
-		a.CommandPermission = commandLevelOf(a.Permission)
+	a.CommandPermission = min(a.CommandPermission, a.levelCap())
+}
+
+// levelCap is the highest command level a joining custom player gets from its abilities.
+func (a *Abilities) levelCap() uint8 {
+	if a.permissionSet().Has(AbilityOperatorCommands) {
+		return CommandPermissionGameDirectors
 	}
+	return CommandPermissionAny
 }
 
 // refreshPermission gives an online player the level the operator list gives it now, after
 // the list changed. Runs: the player's region (Player.Run).
 func (p *Player) refreshPermission() {
-	if lv, change := p.listPermission(p.abilities.Permission, false); change {
-		p.SetPermission(lv)
+	if lv, change := p.listPermission(false); change {
+		p.applyPermission(permissionRequest{level: lv, last: true})
 	}
 }
 
@@ -77,8 +96,8 @@ func (h *Host) operatorsChanged() {
 }
 
 // PermissionEvent fires after a player's permission level changed while it is online: by
-// SetPermission, /op, /deop or a change of the operator list. It cannot be cancelled; a
-// listener that wants another level calls SetPermission. Runs: the player's region.
+// SetPermission, /op, /deop, the permission screen or a change of the operator list. It cannot
+// be cancelled (PermissionChangeEvent can). Runs: the player's region.
 type PermissionEvent struct {
 	Player *Player
 	// Old and New are the levels before and after: PermissionVisitor, PermissionMember,

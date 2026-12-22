@@ -58,8 +58,8 @@ func readEntries(t *testing.T, path string) []fileEntry {
 
 // A BDS file loads, Add saves it with the name beside the XUID, and it reads back the same.
 func TestLoadAndSave(t *testing.T) {
-	l, path := open(t, `[{"permission":"operator","xuid":"2535400000000001"},{"permission":"Member","xuid":"2535400000000002"}]`, true)
-	if got := l.List(); len(got) != 2 || got[0].Level != Operator || got[1].Level != Member {
+	l, path := open(t, `[{"permission":"operator","xuid":"2535400000000001"},{"permission":"Custom","xuid":"2535400000000002"}]`, true)
+	if got := l.List(); len(got) != 2 || got[0].Level != Operator || got[1].Level != Custom {
 		t.Fatalf("loaded %+v", got)
 	}
 	if err := l.Add(Entry{Name: "Steve", Level: Operator}); err != nil {

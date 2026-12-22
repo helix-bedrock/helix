@@ -82,11 +82,6 @@ func operators(src command.Source, out *command.Output) (*ops.List, bool) {
 	return nil, false
 }
 
-// trusted says the list may write p's XUID: online mode, and Xbox Live vouched for p.
-func trusted(list *ops.List, p *player.Player) bool {
-	return list.Trusted() && p.Authenticated() && p.XUID() != ""
-}
-
 // Run makes each target an operator.
 func (c opOverload) Run(src command.Source, out *command.Output) {
 	list, ok := operators(src, out)
@@ -99,23 +94,18 @@ func (c opOverload) Run(src command.Source, out *command.Output) {
 			failed = append(failed, p.Name())
 			continue
 		}
-		if trusted(list, p) {
-			if err := list.Add(ops.Entry{Name: p.Name(), XUID: p.XUID(), Level: ops.Operator}); err != nil {
-				out.Errorf("Could not save the operator list: %v", err)
-			}
-		}
 		p.Run(makeOperator)
 		done = append(done, p.Name())
 	}
 	report(out, "commands.op", done, failed)
 }
 
-// makeOperator makes a player an operator and tells it so. Runs: the player's region.
+// makeOperator makes a player an operator, in the operator list too, and tells it so, unless a
+// PermissionChangeEvent listener refuses it. Runs: the player's region.
 func makeOperator(p *player.Player) {
-	if p.CommandPermission() < command.GameDirectors {
-		p.SetPermission(player.PermissionOperator)
+	if p.GivePermission(player.PermissionOperator) {
+		p.MessageTranslated("commands.op.message")
 	}
-	p.MessageTranslated("commands.op.message")
 }
 
 // Run adds an entry for a player who is not online, bound when it joins.
@@ -145,30 +135,23 @@ func (c opNameOverload) Run(src command.Source, out *command.Output) {
 
 // Run makes each target a member.
 func (c deopOverload) Run(src command.Source, out *command.Output) {
-	list, ok := operators(src, out)
-	if !ok {
+	if _, ok := operators(src, out); !ok {
 		return
 	}
 	var done []string
 	for _, p := range players(c.Player.List) {
-		if trusted(list, p) {
-			if _, err := list.Remove(p.XUID()); err != nil {
-				out.Errorf("Could not save the operator list: %v", err)
-			}
-		}
-		if _, err := list.Remove(p.Name()); err != nil {
-			out.Errorf("Could not save the operator list: %v", err)
-		}
 		p.Run(makeMember)
 		done = append(done, p.Name())
 	}
 	report(out, "commands.deop", done, nil)
 }
 
-// makeMember makes a player a member and tells it so. Runs: the player's region.
+// makeMember makes a player a member, taking it out of the operator list, and tells it so,
+// unless a PermissionChangeEvent listener refuses it. Runs: the player's region.
 func makeMember(p *player.Player) {
-	p.SetPermission(player.PermissionMember)
-	p.MessageTranslated("commands.deop.message")
+	if p.GivePermission(player.PermissionMember) {
+		p.MessageTranslated("commands.deop.message")
+	}
 }
 
 // Run takes a name that is not online out of the list.

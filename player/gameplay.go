@@ -264,6 +264,8 @@ type eventLists struct {
 	respawnEv    listeners[RespawnEvent]
 	gameModeEv   listeners[GameModeEvent]
 	permissionEv listeners[PermissionEvent]
+	// permissionChangeEv fires before a permission level or custom abilities change.
+	permissionChangeEv listeners[PermissionChangeEvent]
 	// Moving.
 	moveEv     listeners[MoveEvent]
 	moveFlagEv listeners[MoveFlagEvent]

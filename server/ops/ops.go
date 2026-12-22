@@ -46,12 +46,14 @@ const (
 	Member Level = packet.PermissionLevelMember
 	// Operator may run the operators' commands (BDS's game directors).
 	Operator Level = packet.PermissionLevelOperator
+	// Custom keeps the abilities the player was given one by one, from its own saved data.
+	Custom Level = packet.PermissionLevelCustom
 )
 
 // levelNames are the levels as the file writes them.
-var levelNames = [...]string{Visitor: "visitor", Member: "member", Operator: "operator"}
+var levelNames = [...]string{Visitor: "visitor", Member: "member", Operator: "operator", Custom: "custom"}
 
-// String is the level as the file writes it: "visitor", "member" or "operator".
+// String is the level as the file writes it: "visitor", "member", "operator" or "custom".
 func (l Level) String() string {
 	if int(l) < len(levelNames) {
 		return levelNames[l]
@@ -63,7 +65,7 @@ func (l Level) String() string {
 func ParseLevel(s string) (Level, bool) {
 	for i, name := range levelNames {
 		if strings.EqualFold(s, name) {
-			return Level(i), true //nolint:gosec // three levels
+			return Level(i), true //nolint:gosec // four levels
 		}
 	}
 	return 0, false
@@ -93,7 +95,7 @@ type Identity interface {
 // fileEntry is an entry as the file writes it: BDS's permissions.json fields, and Helix's
 // name beside them.
 type fileEntry struct {
-	// Permission is the level: "visitor", "member" or "operator".
+	// Permission is the level: "visitor", "member", "operator" or "custom".
 	Permission string `json:"permission"`
 	// Name is the player's name; BDS's file has none.
 	Name string `json:"name,omitempty"`
@@ -436,7 +438,7 @@ func decodeEntry(r json.RawMessage) (Entry, error) {
 	}
 	lv, ok := ParseLevel(fe.Permission)
 	if !ok {
-		return Entry{}, fmt.Errorf("permission %q is not visitor, member or operator", fe.Permission)
+		return Entry{}, fmt.Errorf("permission %q is not visitor, member, operator or custom", fe.Permission)
 	}
 	e := Entry{Name: strings.TrimSpace(fe.Name), XUID: strings.TrimSpace(fe.XUID), Level: lv}
 	return e, checkEntry(e)
@@ -452,7 +454,7 @@ func checkEntry(e Entry) error {
 	case e.Name != "" && !validName(e.Name):
 		return fmt.Errorf("name %q is not a player name", e.Name)
 	case int(e.Level) >= len(levelNames):
-		return fmt.Errorf("permission %d is not visitor, member or operator", e.Level)
+		return fmt.Errorf("permission %d is not visitor, member, operator or custom", e.Level)
 	}
 	return nil
 }

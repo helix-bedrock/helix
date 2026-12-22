@@ -268,6 +268,9 @@ func (e *DeathEvent) Where() (*world.Dimension, cube.Pos) { return playerAt(e.Pl
 func (e *RespawnEvent) Where() (*world.Dimension, cube.Pos) { return playerAt(e.Player) }
 
 // Where is the player's place.
+func (e *PermissionChangeEvent) Where() (*world.Dimension, cube.Pos) { return playerAt(e.Player) }
+
+// Where is the player's place.
 func (e *GameModeEvent) Where() (*world.Dimension, cube.Pos) { return playerAt(e.Player) }
 
 // Where is the block the player moves to.

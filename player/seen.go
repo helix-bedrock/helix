@@ -225,24 +225,3 @@ func (p *Player) MessageTranslated(key string, params ...string) {
 	p.send(&packet.Text{TextType: packet.TextTypeTranslation, NeedsTranslation: true, Message: key, Parameters: params})
 	p.flush()
 }
-
-// SetPermission sets the player's permission level (PermissionVisitor, Member, Operator
-// or Custom) and the command level that comes with it, as BDS does, and sends the player
-// its new abilities and the commands it may now run. A player left below the operators'
-// command level loses its debug views, which only operators may turn on (/debug). Fires
-// PermissionEvent when the level changed. Runs: the player's region.
-func (p *Player) SetPermission(level uint8) {
-	old := p.abilities.Permission
-	p.abilities.SetPermission(level)
-	if p.abilities.CommandPermission < CommandPermissionGameDirectors {
-		p.StopDebugViews()
-	}
-	abilities := &packet.UpdateAbilities{AbilityData: p.abilities.Data(p.uniqueID)}
-	p.send(abilities, p.commandsPacket())
-	p.flush()
-	p.broadcast(abilities)
-	if g := p.s.game; g != nil && old != level && g.permissionEv.Has() {
-		e := PermissionEvent{Player: p, Old: old, New: level}
-		g.permissionEv.fire(&e)
-	}
-}
