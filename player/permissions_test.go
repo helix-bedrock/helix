@@ -28,7 +28,7 @@ func permissionGame(t *testing.T) (op, member *Player, last *PermissionChangeEve
 	op.name, member.name = "op", "member"
 	op.abilities.SetPermission(PermissionOperator)
 	for _, p := range []*Player{op, member} {
-		p.flush, p.commandCredits = func() {}, commandCreditMax
+		p.flush = func() {}
 	}
 	op.s.global.list.Store(&[]*Player{op, member})
 	return op, member, last, refuse

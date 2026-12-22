@@ -3,6 +3,7 @@ package player
 import (
 	"errors"
 	"strings"
+	"time"
 
 	"github.com/helix-bedrock/protocol/packet"
 
@@ -232,10 +233,9 @@ func (r permissionRequest) apply(a *Abilities) {
 // nothing, and the sender is shown what the target really has. Each request costs a command
 // credit (see commandCreditMax). Runs: the sender's region.
 func handleRequestPermissions(p *Player, pk *packet.RequestPermissions) {
-	if p.commandCredits <= 0 {
+	if !p.spendCommand(time.Now()) {
 		return
 	}
-	p.commandCredits--
 	target := p.s.onlineByUniqueID(pk.EntityUniqueID)
 	if target == nil {
 		return

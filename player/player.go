@@ -17,6 +17,7 @@ import (
 	"math/rand/v2"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/google/uuid"
@@ -162,11 +163,10 @@ type Player struct {
 	// inputs were impossible (badinput.go).
 	lastInputTick uint64
 	badInputs     int
-	// swings is how many arm swings were sent on this server tick (handleAnimate);
-	// commandCredits the commands the player may still run, one earned per commandEvery ticks.
-	swings         int32
-	commandCredits int32
-	commandTicks   int32
+	// swings is how many arm swings were sent on this server tick (handleAnimate).
+	swings int32
+	// commandsFull is when every command credit the player spent is earned back (spendCommand).
+	commandsFull time.Time
 	// placeCredits are the items the player may still use on blocks, one earned per server tick.
 	placeCredits int32
 	// spawnedPending are the entities the player placed that their region has not taken in

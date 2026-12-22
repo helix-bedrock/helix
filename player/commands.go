@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/command"
@@ -450,23 +451,26 @@ func (p *Player) commandsPacket() *packet.AvailableCommands {
 }
 
 // Command budget: Helix's own rule, beyond BDS. A player may bank commandCreditMax commands and
-// earns one every commandEvery server ticks (5 a second): faster than anyone types or clicks a
-// command block button, but cheat clients sending hundreds a second lose the rest unanswered.
+// earns one every commandEvery (5 a second): faster than anyone types or clicks a command block
+// button, but cheat clients sending hundreds a second lose the rest unanswered. It goes by time,
+// not ticks: on a server that falls behind, a player's commands would else be lost too.
 const (
 	commandCreditMax = 10
-	commandEvery     = 4
+	commandEvery     = 200 * time.Millisecond
 )
 
-// earnCommand earns the player's command credits. Region tick.
-func (p *Player) earnCommand() {
-	if p.commandCredits >= commandCreditMax {
-		return
+// spendCommand takes one of the player's command credits at now, false if none is left. Region
+// tick.
+func (p *Player) spendCommand(now time.Time) bool {
+	full := p.commandsFull
+	if full.Before(now) {
+		full = now
 	}
-	p.commandTicks++
-	if p.commandTicks >= commandEvery {
-		p.commandTicks = 0
-		p.commandCredits++
+	if full.Sub(now) > (commandCreditMax-1)*commandEvery {
+		return false
 	}
+	p.commandsFull = full.Add(commandEvery)
+	return true
 }
 
 // ExecuteCommand runs line as a command the player typed (its slash may be left out), with
@@ -506,10 +510,9 @@ func (s *Host) feedback(out *command.Output) []command.Message {
 // handleCommandRequest runs a command a player typed and sends what it said back as BDS
 // does, in a CommandOutput.
 func handleCommandRequest(p *Player, pk *packet.CommandRequest) {
-	if p.commandCredits <= 0 {
+	if !p.spendCommand(time.Now()) {
 		return
 	}
-	p.commandCredits--
 	line := pk.CommandLine
 	if ev := &p.s.game.commandEv; ev.Has() {
 		e := CommandEvent{Player: p, Line: line}

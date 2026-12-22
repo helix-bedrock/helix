@@ -106,7 +106,6 @@ func (p *Player) handleInput(*world.Entity) {
 	p.attackCredits = min(p.attackCredits+1, attackCreditMax)
 	p.placeCredits = min(p.placeCredits+1, placeCreditMax)
 	p.swings = 0
-	p.earnCommand()
 	p.tickTakes()
 	// The packets the think step took, so its handlers saw the same ones.
 	run := p.batch
