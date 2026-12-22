@@ -30,9 +30,12 @@ const (
 type fakeSculkLevel struct {
 	blocks map[cube.Pos]uint32
 	events []int32
+	// frozen are the positions whose chunk does not tick.
+	frozen map[cube.Pos]bool
 }
 
 func (l *fakeSculkLevel) block(pos cube.Pos) (uint32, bool) { return l.blocks[pos], true }
+func (l *fakeSculkLevel) ticking(pos cube.Pos) bool         { return !l.frozen[pos] }
 func (l *fakeSculkLevel) set(pos cube.Pos, b uint32, _ bool) {
 	l.blocks[pos] = b
 }
@@ -184,6 +187,35 @@ func TestSculkCursorSpreads(t *testing.T) {
 	}
 	if !popped {
 		t.Fatal("no pop event")
+	}
+}
+
+// TestSculkCursorWaitsUntilTicking checks a cursor on a chunk that is loaded but does not tick
+// keeps its charge, delay and block, as on BDS, and spreads once the chunk ticks.
+func TestSculkCursorWaitsUntilTicking(t *testing.T) {
+	l := &fakeSculkLevel{blocks: map[cube.Pos]uint32{}, frozen: map[cube.Pos]bool{{0, 1, 0}: true}}
+	for x := -6; x <= 6; x++ {
+		for z := -6; z <= 6; z++ {
+			l.blocks[cube.Pos{x, 0, z}] = fakeStone
+		}
+	}
+	sb := fakeSculkBlocks()
+	var sp sculkSpreader
+	sp.addCursors(cube.Pos{0, 1, 0}, 5)
+	rnd := testRand(1)
+	for range 20 {
+		sp.update(l, sb, cube.Pos{3, 1, 3}, rnd)
+	}
+	if len(sp.cursors) != 1 || sp.cursors[0].charge != 5 || sp.cursors[0].update != 0 || sp.cursors[0].pos != (cube.Pos{0, 1, 0}) {
+		t.Fatalf("frozen cursor %+v", sp.cursors)
+	}
+	if l.blocks[cube.Pos{0, 0, 0}] != fakeStone {
+		t.Fatal("a cursor in a chunk that does not tick spread")
+	}
+	clear(l.frozen)
+	sp.update(l, sb, cube.Pos{3, 1, 3}, rnd)
+	if l.blocks[cube.Pos{0, 0, 0}] != fakeSculk {
+		t.Fatal("the cursor did not spread once its chunk ticked")
 	}
 }
 

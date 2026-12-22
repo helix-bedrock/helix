@@ -9,6 +9,7 @@ import (
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
+	"github.com/helix-bedrock/world/mcdb"
 
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/statename"
@@ -163,6 +164,8 @@ func (sb *sculkBlocks) hasFace(b uint32, f cube.Face) bool {
 type sculkLevel interface {
 	// block is the layer 0 block at pos; false where the chunk is not loaded here.
 	block(pos cube.Pos) (uint32, bool)
+	// ticking reports whether the chunk of pos ticks: a cursor in one that does not waits.
+	ticking(pos cube.Pos) bool
 	// set puts b at pos (a vein keeps the water it went into, air left by a vein becomes that
 	// water); neighbours also updates the blocks around it.
 	set(pos cube.Pos, b uint32, neighbours bool)
@@ -242,8 +245,10 @@ func (sp *sculkSpreader) update(l sculkLevel, sb *sculkBlocks, origin cube.Pos, 
 			continue
 		}
 		b, ok := l.block(c.pos)
+		ok = ok && l.ticking(c.pos)
 		if !ok || c.update > 0 {
-			// A cursor whose chunk is not ticking here waits.
+			// A cursor whose chunk is not ticking here waits, its delay too, as on BDS (a
+			// loaded chunk beside the simulation distance does not count).
 			if ok {
 				c.update--
 			}
@@ -624,6 +629,12 @@ type sculkRegion struct {
 
 // block is the layer 0 block at pos.
 func (l *sculkRegion) block(pos cube.Pos) (uint32, bool) { return l.r.Block(pos, 0) }
+
+// ticking is sculkLevel's: whether the chunk of pos ticked this tick or the last.
+func (l *sculkRegion) ticking(pos cube.Pos) bool {
+	recent, _ := l.r.ChunkTicked(mcdb.ChunkPos{int32(pos[0] >> 4), int32(pos[2] >> 4)}) //nolint:gosec // block X and Z fit int32 chunks
+	return recent
+}
 
 // set puts b at pos as sculkLevel says.
 func (l *sculkRegion) set(pos cube.Pos, b uint32, neighbours bool) {
