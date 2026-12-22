@@ -10,14 +10,12 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/state"
-	"github.com/helix-bedrock/helix-data/data"
 	"github.com/helix-bedrock/helix/server/plugin"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/world/cube"
 
-	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix-data/statename"
 )
 
@@ -85,7 +83,7 @@ func (s *Setup) SetBreathable(c state.BreathableConfig) error {
 // vanillaBreathable reads the player definition's minecraft:breathable over BDS's defaults.
 func vanillaBreathable() (state.BreathableConfig, error) {
 	c := state.DefaultBreathable()
-	defs, err := data.Entities()
+	raw, err := playerDefinition()
 	if err != nil {
 		return c, err
 	}
@@ -105,7 +103,7 @@ func vanillaBreathable() (state.BreathableConfig, error) {
 			} `json:"components"`
 		} `json:"minecraft:entity"`
 	}
-	if err := json.Unmarshal(defs[entityname.Player], &def); err != nil {
+	if err := json.Unmarshal(raw, &def); err != nil {
 		return c, fmt.Errorf("player: breathable: %w", err)
 	}
 	b := def.Entity.Components.Breathable

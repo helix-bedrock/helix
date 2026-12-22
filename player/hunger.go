@@ -3,10 +3,6 @@ package player
 import (
 	"encoding/json"
 	"fmt"
-
-	"github.com/helix-bedrock/helix-data/data"
-
-	"github.com/helix-bedrock/helix-data/entityname"
 )
 
 // exhaustionValues are how much exhaustion each action costs, as the
@@ -146,7 +142,7 @@ func vanillaFoodTick(p *Player) {
 // vanillaExhaustionValues reads the player definition's exhaustion values.
 func vanillaExhaustionValues() (exhaustionValues, error) {
 	var v exhaustionValues
-	defs, err := data.Entities()
+	raw, err := playerDefinition()
 	if err != nil {
 		return v, err
 	}
@@ -157,7 +153,7 @@ func vanillaExhaustionValues() (exhaustionValues, error) {
 			} `json:"components"`
 		} `json:"minecraft:entity"`
 	}
-	if err := json.Unmarshal(defs[entityname.Player], &def); err != nil {
+	if err := json.Unmarshal(raw, &def); err != nil {
 		return v, fmt.Errorf("player: exhaustion values: %w", err)
 	}
 	if def.Entity.Components.Values == nil {

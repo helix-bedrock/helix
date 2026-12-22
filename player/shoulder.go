@@ -6,7 +6,6 @@ import (
 
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/component"
-	"github.com/helix-bedrock/helix-data/data"
 	"github.com/helix-bedrock/helix/mob"
 	"github.com/helix-bedrock/helix/ride"
 	"github.com/helix-bedrock/protocol"
@@ -46,7 +45,7 @@ type shoulders struct {
 // vanillaShoulderRules reads the player definition's minecraft:rideable.
 func vanillaShoulderRules() (ride.Rules, error) {
 	var r ride.Rules
-	defs, err := data.Entities()
+	whole, err := playerDefinition()
 	if err != nil {
 		return r, err
 	}
@@ -55,7 +54,7 @@ func vanillaShoulderRules() (ride.Rules, error) {
 			Components map[string]json.RawMessage `json:"components"`
 		} `json:"minecraft:entity"`
 	}
-	if err := json.Unmarshal(defs[entityname.Player], &def); err != nil {
+	if err := json.Unmarshal(whole, &def); err != nil {
 		return r, fmt.Errorf("player: rideable: %w", err)
 	}
 	raw, ok := def.Entity.Components["minecraft:rideable"]
