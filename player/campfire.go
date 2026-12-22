@@ -347,11 +347,14 @@ func (p *Player) useCampfire(r *world.Region, u *BlockUse) bool {
 	return true
 }
 
-// ignitesCampfire reports whether an item lights a campfire, a candle or TNT clicked with it: flint and steel, or anything with
-// Fire Aspect.
+// ignitesCampfire reports whether an item lights a campfire, a candle or TNT clicked with it:
+// flint and steel, or anything with Fire Aspect but the enchanted book.
 func ignitesCampfire(s ItemStack) bool {
-	if s.Name == itemname.FlintAndSteel {
+	switch s.Name {
+	case itemname.FlintAndSteel:
 		return true
+	case itemname.EnchantedBook:
+		return false
 	}
 	for _, e := range s.Enchants() {
 		if e.ID == enchantFireAspect {

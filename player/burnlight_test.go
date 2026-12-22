@@ -7,6 +7,7 @@ import (
 	"github.com/helix-bedrock/world/cube"
 
 	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix-data/statename"
 )
 
@@ -45,5 +46,16 @@ func TestBurningZombieLightsCandles(t *testing.T) {
 			}
 			o.remove(o.entity)
 		})
+	}
+}
+
+// TestFireAspectLights is what lights blocks clicked with it on BDS 1.26.70: a Fire Aspect sword
+// does, a Fire Aspect book does not.
+func TestFireAspectLights(t *testing.T) {
+	t.Parallel()
+	for name, want := range map[string]bool{itemname.IronSword: true, itemname.EnchantedBook: false} {
+		if got := ignitesCampfire(ItemStack{Name: name, Count: 1}.WithEnchant(enchantFireAspect, 1)); got != want {
+			t.Errorf("%s lights: %v", name, got)
+		}
 	}
 }
