@@ -11,8 +11,9 @@ import (
 	"github.com/helix-bedrock/protocol/packet"
 )
 
-// TestWitherBarComesBack checks that the wither's boss bar is shown once, as BDS does, to who
-// saw it spawn and to who joins later, and that its health follows as it fills.
+// TestWitherBarComesBack checks that the wither's boss bar is shown, as BDS does, to who saw it
+// spawn and to who joins later, until their client registers for it and no more after, and that
+// its health follows as it fills.
 func TestWitherBarComesBack(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
@@ -57,17 +58,35 @@ func TestWitherBarComesBack(t *testing.T) {
 		}
 		return n
 	}
-	eventually(t, "the bar shown", func() bool { return shown(first) == 1 && health(first) >= 3 })
+	// register answers the bar as a client that takes it does.
+	register := func(b *Bot) {
+		boss := b.Received(packet.IDBossEvent)[0].(*packet.BossEvent).BossEntityUniqueID
+		if err := b.send(&packet.BossEvent{BossEntityUniqueID: boss, EventType: packet.BossEventRegisterPlayer}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// settled waits until b is offered the bar no more: one not registered gets it every second.
+	settled := func(b *Bot) {
+		for range 10 {
+			n := shown(b)
+			if time.Sleep(3 * time.Second); shown(b) == n {
+				return
+			}
+		}
+		t.Errorf("the bar is still offered to who has it: %d times", shown(b))
+	}
+	eventually(t, "the bar shown", func() bool { return shown(first) >= 1 })
+	register(first)
+	eventually(t, "the health following", func() bool { return health(first) >= 3 })
 	later, err := newBot(ctx, w.memory, "later", 2, &lat, packet.IDBossEvent, packet.IDAddActor)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = later.Close() }()
-	eventually(t, "the bar shown to who joined later", func() bool { return shown(later) == 1 })
-	time.Sleep(3 * time.Second)
-	if n, m := shown(first), shown(later); n != 1 || m != 1 {
-		t.Errorf("bar shown %d and %d times, want once each", n, m)
-	}
+	eventually(t, "the bar shown to who joined later", func() bool { return shown(later) >= 1 })
+	register(later)
+	settled(later)
+	settled(first)
 	for _, pk := range later.Received(packet.IDAddActor) {
 		if a, ok := pk.(*packet.AddActor); ok && a.EntityType == entityname.Wither {
 			t.Logf("AddActor attrs %+v meta %v", a.Attributes, a.EntityMetadata)
