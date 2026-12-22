@@ -91,6 +91,32 @@ func TestMolangMath(t *testing.T) {
 	}
 }
 
+// TestMolangDivideConstant checks a value is divided by a fixed number through its inverse, and
+// by anything else directly.
+func TestMolangDivideConstant(t *testing.T) {
+	v, d := float32(5), float32(49)
+	inverse := 1 / d
+	if v*inverse == v/d {
+		t.Fatal("the numbers do not tell the two apart")
+	}
+	for src, want := range map[string]float32{
+		"t.v = 5; return t.v / 49;":              v * inverse,
+		"t.v = 5; return t.v / (7 * 7);":         v * inverse,
+		"t.v = 5; t.d = 49; return t.v / t.d;":   v / d,
+		"5 / 49":                                 v / d,
+		"t.v = 5; return t.v / 0.0000001;":       0,
+		"t.v = 5; return t.v / -math.floor(49);": -(v * inverse),
+	} {
+		e, err := parseMolang(src)
+		if err != nil {
+			t.Fatalf("%s: %v", src, err)
+		}
+		if got := e.eval(nil); got != want {
+			t.Errorf("%s = %v, want %v", src, got, want)
+		}
+	}
+}
+
 // TestMolangRandom checks the numbers a draw gives.
 func TestMolangRandom(t *testing.T) {
 	for _, c := range []struct{ f, lo, hi, float, whole float32 }{

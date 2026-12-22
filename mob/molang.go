@@ -339,8 +339,28 @@ func (p *molangParser) binary(level int) (*molangExpr, error) {
 		if err != nil {
 			return nil, err
 		}
+		if op == "/" && !l.constant() && r.constant() {
+			// BDS multiplies by the inverse of a fixed divisor, which can round differently.
+			op, r = "*", &molangExpr{kind: molangNumber, num: molangDivide(1, r.number(&molangRun{}))}
+		}
 		l = &molangExpr{kind: molangBinary, op: op, args: []*molangExpr{l, r}}
 	}
+}
+
+// constant reports whether e is made of numbers only, so it has the same value every time.
+func (e *molangExpr) constant() bool {
+	switch e.kind {
+	case molangNumber:
+		return true
+	case molangNeg, molangNot, molangBinary:
+	case molangCall:
+		if e.call <= callMathDieRollInt || e.call > callMathInverseLerp {
+			return false
+		}
+	default:
+		return false
+	}
+	return !slices.ContainsFunc(e.args, func(a *molangExpr) bool { return !a.constant() })
 }
 
 func (p *molangParser) unary() (*molangExpr, error) {
