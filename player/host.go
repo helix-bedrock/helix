@@ -64,6 +64,9 @@ type Level struct {
 	// NoCheats starts the world with cheats off: players can run only the commands BDS lets
 	// them run then, such as /list, /tell and /kick. Host.SetCheats changes it.
 	NoCheats bool
+	// Achievements is whether players can earn achievements in this world while its cheats are off:
+	// joining clients are then told so. Off, they are told achievements are disabled.
+	Achievements bool
 }
 
 // HostConfig is what the server gives the players.
@@ -109,9 +112,6 @@ type HostConfig struct {
 	ViewDistance int32
 	// MaxPlayers is how many players may be online at once. Host.SetMaxPlayers changes it.
 	MaxPlayers int
-	// Achievements lets players earn achievements: joining clients are told the world has them on
-	// and has no cheats. False, the default, tells them achievements are disabled.
-	Achievements bool
 	// OnMaxPlayers runs after each change of the player limit, for the server list. Nil: none.
 	OnMaxPlayers func()
 	// Stop asks the server to shut down as it does normally, without waiting for it. Nil: it
@@ -186,8 +186,6 @@ type Host struct {
 	held         *heldWriter
 	level        Level
 	viewDistance int32
-	// achievements is if players can earn achievements (HostConfig.Achievements).
-	achievements bool
 	// maxPlayers is how many players may be online at once; maxPlayersCap is the most
 	// SetMaxPlayers allows.
 	maxPlayers    atomic.Int32
@@ -344,7 +342,6 @@ func NewHost(conf HostConfig, setup *Setup) (*Host, error) {
 		onEndCrystalGone:   conf.OnEndCrystalGone,
 		endLand:            conf.EndLand,
 		playerStore:        conf.Store,
-		achievements:       conf.Achievements,
 		level:              conf.Level,
 		viewDistance:       conf.ViewDistance,
 		maxPlayersCap:      max(conf.MaxPlayers, maxConnections),

@@ -13,7 +13,9 @@ type Builder struct {
 	aliases           []string
 	permission        Permission
 	hidden            bool
-	overloads         []builtOverload
+	// cheat is whether Cheat was called.
+	cheat     bool
+	overloads []builtOverload
 }
 
 // builtOverload is an overload as the Builder was given it.
@@ -148,6 +150,12 @@ func (b *Builder) Hide() *Builder {
 	return b
 }
 
+// Cheat closes the command to players while the world's cheats are off, as Spec.Cheat.
+func (b *Builder) Cheat() *Builder {
+	b.cheat = true
+	return b
+}
+
 // Overload adds a way to call the command.
 func (b *Builder) Overload(run func(src Source, args Args, out *Output), args ...Arg) *Builder {
 	b.overloads = append(b.overloads, builtOverload{args: args, run: run})
@@ -160,6 +168,7 @@ func (b *Builder) Build() (*Command, error) {
 	if err != nil {
 		return nil, err
 	}
+	c.cheat = b.cheat
 	if len(b.overloads) == 0 {
 		return nil, fmt.Errorf("command: %s: no overloads", b.name)
 	}

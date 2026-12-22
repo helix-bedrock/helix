@@ -46,16 +46,12 @@ func (h *Host) StopServer() bool {
 // Cheats is whether players may run cheat commands. Runs: anywhere.
 func (h *Host) Cheats() bool { return !h.noCheats.Load() }
 
-// toldCheats is whether clients are told the world has cheats: never while players can earn
-// achievements, which clients refuse in a world with cheats.
-func (h *Host) toldCheats() bool { return h.Cheats() && !h.achievementsOn() }
-
 // SetCheats turns the world's cheats on or off, as BDS's /changesetting allow-cheats: every
 // player's client is told. level.dat keeps it, but the server's configuration decides again at the
 // next start. Runs: anywhere.
 func (h *Host) SetCheats(on bool) {
 	h.noCheats.Store(!on)
-	h.Broadcast(&packet.SetCommandsEnabled{Enabled: h.toldCheats()})
+	h.Broadcast(&packet.SetCommandsEnabled{Enabled: on})
 }
 
 // SetMaxPlayers changes how many players may be online at once until the server stops, as BDS's

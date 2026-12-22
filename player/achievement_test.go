@@ -37,7 +37,8 @@ func TestAchievementSetting(t *testing.T) {
 		want bool
 	}{{false, GameModeSurvival, false}, {true, GameModeSurvival, true}, {true, GameModeCreative, false}} {
 		onRegion(d, func(*world.Region) {
-			p.s.achievements, p.s.level.GameMode = c.on, c.mode
+			p.s.level.Achievements, p.s.level.GameMode = c.on, c.mode
+			p.s.noCheats.Store(c.on && c.mode != GameModeCreative)
 			pk := p.startGame(mgl32.Vec3{}, protocol.BlockPos{}, world.Rotation{})
 			if pk.AchievementsDisabled == c.want || pk.CommandsEnabled == c.want {
 				t.Errorf("setting %v, mode %d: disabled %v, commands %v", c.on, c.mode, pk.AchievementsDisabled, pk.CommandsEnabled)

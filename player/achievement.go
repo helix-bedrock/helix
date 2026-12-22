@@ -16,10 +16,10 @@ const (
 	snipeDistance = 50
 )
 
-// achievementsOn reports whether clients are told that achievements can be earned: the server
-// allows them and the world's default game mode is not creative, which turns them off on BDS.
+// achievementsOn reports whether clients are told that achievements can be earned: the world
+// allows them, its cheats are off and its default game mode is not creative, as BDS.
 func (s *Host) achievementsOn() bool {
-	return s.achievements && s.level.GameMode != GameModeCreative
+	return s.level.Achievements && !s.Cheats() && s.level.GameMode != GameModeCreative
 }
 
 // awardAchievement tells the player's client that the player earned the achievement with ID id,

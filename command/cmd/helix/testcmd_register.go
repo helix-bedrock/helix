@@ -34,8 +34,9 @@ func word(name string) command.Arg    { return command.Param(name, "") }
 // the command level a player needs to see and run it (command.Any for everyone,
 // command.GameDirectors for operators only): the command manager leaves it out of the list a
 // player below it gets and answers it as an unknown command, as BDS does for its op commands.
+// Test commands change what players have, so they are cheats.
 func testCommand(name, description string, perm command.Permission, forms []testForm, run testRun) (*command.Command, error) {
-	b := command.NewBuilder(name, description).Permission(perm)
+	b := command.NewBuilder(name, description).Permission(perm).Cheat()
 	if len(forms) == 0 {
 		forms = []testForm{nil}
 	}

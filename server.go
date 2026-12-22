@@ -112,10 +112,12 @@ type Config struct {
 	// Monster spawners and spawn eggs still work.
 	MobSpawning bool
 	// Achievements lets players earn achievements, as BDS does in a world without cheats. Off by
-	// default: the world is sent as one with achievements disabled. On, clients are also told that
-	// the world has no cheats, because a client earns nothing in a world with them; which commands
-	// work on the server stays the same. A world whose default game mode is creative never gives
-	// achievements. server.properties' achievements.
+	// default: the world is sent as one with achievements disabled. On, the world's cheats start
+	// off whatever AllowCheats says, because a client earns nothing in a world with them: players,
+	// operators too, can run only the commands BDS lets them run then. A world that was last saved
+	// with cheats on, or whose default game mode is creative, loses its achievements for good; a new
+	// world is made in survival instead of creative.
+	// server.properties' achievements.
 	Achievements bool
 	// AllowCheats lets players run cheat commands (/give, /time and most others) at the
 	// permission each needs. server.properties' allow-cheats; /changesetting changes it while
@@ -528,7 +530,6 @@ func (s *Server) newHost() (*player.Host, error) {
 		Level:              s.level,
 		ViewDistance:       s.conf.ViewDistance,
 		MaxPlayers:         s.conf.MaxPlayers,
-		Achievements:       s.conf.Achievements,
 		OnMaxPlayers:       s.updateStatus,
 		Stop:               s.Stop,
 		Saves:              s.saves,
