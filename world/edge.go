@@ -111,16 +111,25 @@ func (r *Region) holdTouched() {
 }
 
 // arrivesAsleep reports whether the saved entities of the chunk at pos, which just loaded, wait
-// until it ticks: only the edges of simulation zones hold it, and it has not ticked since the
-// dimension opened.
+// until it ticks: only holds that do not tick it (the edges of simulation zones, tickets
+// without ticking) keep it, and it has not ticked since the dimension opened.
 func (r *Region) arrivesAsleep(pos mcdb.ChunkPos) bool {
-	edges := 0
+	frozen := 0
 	for _, v := range r.viewers {
 		if sim, ok := v.held[pos]; ok && !sim {
-			edges++
+			frozen++
 		}
 	}
-	return edges > 0 && edges == r.holds[pos] && !r.d.ticked.has(pos)
+	for _, h := range r.tickets {
+		if !h.t.ticking {
+			for _, c := range h.chunks {
+				if c == pos {
+					frozen++
+				}
+			}
+		}
+	}
+	return frozen > 0 && frozen == r.holds[pos] && !r.d.ticked.has(pos)
 }
 
 // wakeEntities brings the saved entities of the chunk at pos into the world if they still wait

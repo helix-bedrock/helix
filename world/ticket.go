@@ -137,14 +137,17 @@ func (t *Ticket) Release() {
 	}
 }
 
-// holdTicket holds chunks for t, unless it was released meanwhile.
+// holdTicket holds chunks for t, unless it was released meanwhile. Only a ticking ticket wakes
+// the saved entities waiting in its chunks.
 func (r *Region) holdTicket(t *Ticket, chunks []mcdb.ChunkPos) {
 	if t.released.Load() {
 		return
 	}
 	for _, pos := range chunks {
 		r.hold(pos)
-		r.wakeEntities(pos)
+		if t.ticking {
+			r.wakeEntities(pos)
+		}
 	}
 	r.addTicketHold(ticketHold{t: t, chunks: chunks})
 }

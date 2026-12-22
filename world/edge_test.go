@@ -80,6 +80,57 @@ func TestSimulationEdge(t *testing.T) {
 	waitFor(t, "the zone and its ring", func() bool { return loadedChunks(d) == heldChunks(d.conf.SimulationDistance, radius) })
 }
 
+// TestUntickedTicketKeepsAsleep checks a chunk loaded only by a ticket that does not tick it
+// keeps its saved entities out of the world until something ticks it.
+func TestUntickedTicketKeepsAsleep(t *testing.T) {
+	reg := vanillaRegistry(t)
+	d, db := openDim(t, reg, t.TempDir())
+	defer func() { _ = db.Close() }()
+	defer func() { _ = d.Close() }()
+	pos := mcdb.ChunkPos{5, 0}
+	save := func(*Entity) (chunk.Entity, bool) {
+		return chunk.Entity{ID: 7, Data: map[string]any{"identifier": "minecraft:cow"}}, true
+	}
+	d.SetEntityLoader(func(r *Region, at mcdb.ChunkPos, saved chunk.Entity) bool {
+		if saved.ID == 7 {
+			r.AddLoadedEntity(at, EntityConfig{Pos: mgl32.Vec3{88, 0, 8}, UniqueID: 7, RuntimeID: 7, Save: save})
+		}
+		return saved.ID == 7
+	})
+	ticket := d.KeepLoaded(Chunks(pos), false)
+	runAt(t, d, pos, func(r *Region) {
+		r.AddLoadedEntity(pos, EntityConfig{Pos: mgl32.Vec3{88, 0, 8}, UniqueID: 7, RuntimeID: 7, Save: save})
+	})
+	ticket.Release()
+	// count is the chunk's entities, or -1 while it is not loaded.
+	count := func() int {
+		done := make(chan int, 1)
+		if !d.RunIfLoaded(pos, func(r *Region) {
+			if !r.ChunkLoaded(pos) {
+				done <- -1
+				return
+			}
+			done <- len(r.byChunk[pos])
+		}) {
+			return -1
+		}
+		return <-done
+	}
+	waitFor(t, "the chunk to unload", func() bool { return count() < 0 })
+	frozen := d.KeepLoaded(Chunks(pos), false)
+	defer frozen.Release()
+	waitFor(t, "the chunk to load", func() bool { return count() >= 0 })
+	for range 3 {
+		runAt(t, d, pos, func(*Region) {})
+	}
+	if n := count(); n != 0 {
+		t.Fatalf("an unticked ticket woke %d saved entities of a chunk that never ticked", n)
+	}
+	ticking := d.KeepLoaded(Chunks(pos), true)
+	defer ticking.Release()
+	waitFor(t, "a ticking ticket to wake the entity", func() bool { return count() == 1 })
+}
+
 // heldChunks is how many chunks a lone viewer at chunk 0, 0 with view radius radius keeps
 // loaded: its simulation zone of radius sim and the ring of chunks beside it in the view.
 func heldChunks(sim, radius int32) int {
