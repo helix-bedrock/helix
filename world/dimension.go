@@ -398,6 +398,10 @@ func (d *Dimension) SetRandomTickSpeed(speed int32) {
 // Runs: anywhere.
 func (d *Dimension) CurrentTick() int64 { return d.sched.CurrentTick() }
 
+// Scheduler is what ticks the dimension's regions: Config.Scheduler, or the dimension's own if
+// that was nil. Safe from any goroutine.
+func (d *Dimension) Scheduler() *Scheduler { return d.sched }
+
 // ID is which dimension this is: mcdb.Overworld, mcdb.Nether or mcdb.End. Runs: anywhere.
 func (d *Dimension) ID() mcdb.Dimension { return d.conf.Dim }
 

@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"slices"
 	"testing"
-	"time"
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/behavior"
@@ -58,8 +57,7 @@ func TestZombieInPowderSnowStartsFrostbite(t *testing.T) {
 	waitRegion(t, d, func(*world.Region) bool { return slices.Contains(savedGroups(bare), turning) })
 	// A second later, as the sensors run every tick, the bare one is still turning and the
 	// dressed one never started.
-	until := time.Now().Add(time.Second)
-	waitRegion(t, d, func(*world.Region) bool { return time.Now().After(until) })
+	waitTicks(t, d, 20)
 	var bareGroups, dressedGroups []string
 	onRegion(d, func(*world.Region) { bareGroups, dressedGroups = savedGroups(bare), savedGroups(dressed) })
 	if !slices.Contains(bareGroups, turning) {

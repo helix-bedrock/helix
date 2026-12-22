@@ -36,11 +36,22 @@ func onRegion(d *world.Dimension, fn func(r *world.Region)) {
 
 // waitRegion runs cond on the region in every one of its ticks until it holds. It misses no tick
 // on a busy machine, so what cond waits for may last a single one. cond may end the test (Fatal).
+//
+// The world sprints meanwhile: its ticks run one after the other without the time between them, so
+// a wait of hundreds of ticks costs their work only. It is back at the normal pace when the tick
+// in which cond holds ends. What cond waits for must come from the ticks, not from the time.
 func waitRegion(t *testing.T, d *world.Dimension, cond func(r *world.Region) bool) {
 	t.Helper()
 	// met is told whether cond held, or false when it ended its goroutine.
 	met := make(chan bool, 1)
 	var stop atomic.Bool
+	sched := d.Scheduler()
+	// walk ends the sprint before the region's tick goes on, so no further tick runs in it.
+	walk := func() {
+		for sched.StopSprint(); sched.Sprinting(); {
+			time.Sleep(50 * time.Microsecond)
+		}
+	}
 	var look func(r *world.Region)
 	look = func(r *world.Region) {
 		if stop.Load() {
@@ -49,16 +60,21 @@ func waitRegion(t *testing.T, d *world.Dimension, cond func(r *world.Region) boo
 		returned := false
 		defer func() {
 			if !returned {
+				walk()
 				met <- false
 			}
 		}()
 		holds := cond(r)
 		returned = true
 		if holds {
+			walk()
 			met <- true
 			return
 		}
 		d.RunAt(mcdb.ChunkPos{}, look)
+	}
+	if err := sched.Sprint(world.MaxTickRun, nil); err != nil {
+		t.Fatal(err)
 	}
 	d.RunAt(mcdb.ChunkPos{}, look)
 	select {
@@ -68,6 +84,7 @@ func waitRegion(t *testing.T, d *world.Dimension, cond func(r *world.Region) boo
 		}
 	case <-time.After(2 * time.Minute):
 		stop.Store(true)
+		sched.StopSprint()
 		t.Fatal("condition not met in time")
 	}
 }
