@@ -150,6 +150,9 @@ func (p *Player) recipeFor(id uint32) (*crafting.Recipe, uint8) {
 	if !ok || r.Block != craftingTableRecipes || !p.hasRecipe(id) {
 		return nil, protocol.ItemStackResponseStatusFailedToFindRecipeByNetId
 	}
+	if !p.mayCraftLocked(r) {
+		return nil, protocol.ItemStackResponseStatusFailedToFindRecipeByNetId
+	}
 	if _, size, _, _ := p.craftGrid(); r.Large() && size != largeGridSize {
 		return nil, protocol.ItemStackResponseStatusMismatchedCraftingSize
 	}

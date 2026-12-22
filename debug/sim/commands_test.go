@@ -31,6 +31,13 @@ func runCommandCases(t *testing.T, cases []commandCase) {
 // runCommandCasesOn is runCommandCases with set-up of the world once the operator is online.
 func runCommandCasesOn(t *testing.T, cases []commandCase, setUp func(w *World)) {
 	t.Helper()
+	runCommandCasesKeeping(t, cases, setUp, 0)
+}
+
+// runCommandCasesKeeping is runCommandCasesOn that returns the packets with an ID the operator
+// got, up to a second after the last line; none for ID 0.
+func runCommandCasesKeeping(t *testing.T, cases []commandCase, setUp func(w *World), id uint32) []packet.Packet {
+	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer cancel()
 	w, err := Start(ctx, Config{}, 0)
@@ -43,7 +50,7 @@ func runCommandCasesOn(t *testing.T, cases []commandCase, setUp func(w *World)) 
 		}
 	}()
 	var lat latencies
-	b, err := newBot(ctx, w.memory, "Probe", 1, &lat, packet.IDCommandOutput)
+	b, err := newBot(ctx, w.memory, "Probe", 1, &lat, packet.IDCommandOutput, id)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -103,6 +110,11 @@ func runCommandCasesOn(t *testing.T, cases []commandCase, setUp func(w *World)) 
 			t.Errorf("/%s\n got %s\nwant %s", c.line, got, want)
 		}
 	}
+	if id == 0 {
+		return nil
+	}
+	time.Sleep(time.Second)
+	return b.Received(id)
 }
 
 // TestBlockCommands runs /setblock, /fill, /clone and the testfor commands against the answers

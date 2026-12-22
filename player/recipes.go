@@ -110,6 +110,7 @@ func (p *Player) recipesPacket() *packet.CraftingData {
 // SendRecipes sends every player online its recipes, after the server's changed.
 // Runs: anywhere.
 func (h *Host) SendRecipes() {
+	h.setRecipeOptions()
 	for _, p := range h.global.online() {
 		p.sendRecipes()
 	}

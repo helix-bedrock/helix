@@ -5,14 +5,16 @@ package command
 
 // The names of the enums BDS sends, for SetEnumOptions and plugin enums that share them.
 const (
-	EnumItem              = "Item"
-	EnumBlock             = "Block"
-	EnumBoolean           = "Boolean"
-	EnumGameMode          = "GameMode"
-	EnumDifficulty        = "Difficulty"
-	EnumDimension         = "Dimension"
-	EnumEntityType        = "EntityType"
-	EnumBiome             = "Biome"
+	EnumItem       = "Item"
+	EnumBlock      = "Block"
+	EnumBoolean    = "Boolean"
+	EnumGameMode   = "GameMode"
+	EnumDifficulty = "Difficulty"
+	EnumDimension  = "Dimension"
+	EnumEntityType = "EntityType"
+	EnumBiome      = "Biome"
+	// EnumUnlockableRecipe is the recipes /recipe unlocks, and * for all.
+	EnumUnlockableRecipe  = "UnlockableRecipeValues"
 	EnumEnchant           = "Enchant"
 	EnumEffect            = "Effect"
 	EnumDamageCause       = "DamageCause"

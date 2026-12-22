@@ -104,7 +104,7 @@ The full notes for each part (API names, what is assumed, what differs from BDS)
 - 🧪 Repairing two items in the crafting grid
 - ✅ Smithing tables: upgrades and armour trims
 - ⬜ Stonecutter, cartography table, brewing stand
-- ⬜ Unlocking recipes (the recipe book may show few or none)
+- 🧪 Unlocking recipes (by items, water and many items, `/recipe`, saved; tested with bots against BDS 1.26.70's answers, not in game yet)
 
 ## Enchanting and repairing
 
@@ -724,8 +724,8 @@ commits.
   time, and enchant loot functions. Run with `-testcmds`, `/enchanttest` gives levels and changes a maximum.
 - **Crafting** is a first pass from BDS 1.26.60: the inventory's small grid and the crafting table's large
   one, by hand and from the recipe book, with `OnCraft` to change the results or refuse. Recipes come from the
-  `CraftingData` packet, so plugins change them through `Registry.Crafting`. Not done yet: which recipes a player
-  has unlocked (the recipe book may show few or none), `doLimitedCrafting`, BDS's 14 special recipes (fireworks,
+  `CraftingData` packet, so plugins change them through `Registry.Crafting`. A player's unlocked recipes are
+  `player/recipeunlock.go`; `doLimitedCrafting` refuses locked ones. Not done yet: BDS's 14 special recipes (fireworks,
   map copies, banner copies...; the shield and banner one and the repair one are built), the 1,456 recipes that keep an item's data (dyeing bundles and such), and the
   other screens (furnace, stonecutter...). **Smithing tables** work for every BDS recipe, upgrades and armour trims, with a
   plugin API: `Registry.EditSmithing` and `Setup.EditSmithing` clear, remove or change recipes (`Clear`, `Remove`,

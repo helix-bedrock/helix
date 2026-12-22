@@ -386,6 +386,11 @@ func (f *selectorFilter) matchesPlayer(p *Player) bool {
 	return true
 }
 
+// setRecipeOptions gives /recipe the recipes that can be unlocked now.
+func (h *Host) setRecipeOptions() {
+	h.commands.SetEnumOptions(command.EnumUnlockableRecipe, append([]string{"*"}, h.Recipes().Unlocks().IDs()...))
+}
+
 // setUpCommands fills the item and block lists and tells online players when commands
 // change.
 func (h *Host) setUpCommands() {
@@ -424,6 +429,7 @@ func (h *Host) setUpCommands() {
 		biomes = append(biomes, b.Name)
 	}
 	m.SetEnumOptions(command.EnumBiome, biomes)
+	h.setRecipeOptions()
 	m.OnChange(func() {
 		for _, p := range h.Online() {
 			p.sendNow(m.Packet(&CommandSource{p: p}))

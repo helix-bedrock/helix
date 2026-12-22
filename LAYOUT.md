@@ -622,7 +622,7 @@ Folders:
   Armour and offhand take the items BDS allows (registry `Wearable`,
   `ArmorSlot`, `Offhand`, from the item_equipment table of helix-data's `items.json`).
   `game/crafting` (package): the recipes by network ID from the `CraftingData` packet and BDS's fit rule; knows nothing
-  of players. `player/craft.go`: the crafting table's window and the craft actions of a stack request (`OnCraft`).
+  of players. `player/craft.go`: the crafting table's window and the craft actions of a stack request (`OnCraft`). `player/recipeunlock.go`: the recipes a player unlocked for its recipe book (by `game/crafting/unlock.go`'s table: items, water, many items), saved, sent and changed by `/recipe` (`commands/recipe.go`).
   `player/smith.go`: the smithing table's action, upgrades and armour trims (`OnSmith`; registry `Trims`, helix-data's trim table of `items.json`); `server/registry/smithing.go`: `EditSmithing` and `Smithing`, the
   plugin API over the recipes (clear, remove, change, for an item), boot or live; `server/registry/recipes.go`: `EditRecipes` and
   `Recipes`, the same for shaped and shapeless recipes of every block. `block/attach/`: torches, lanterns and ladders: which faces of each block hold things (helix-data `blocks.json` (support)), where they may go, which way they face, and falling off when the holder goes. Crystal clusters (amethyst clusters and buds, ice crystals) need the face they grow from to hold things (and no dirt path below when placed) and break when it goes. `player/recipes.go`: `Player.EditRecipes`, rules taking recipes from one player, applied to its packet and checked on every craft. `-testcmds` adds /smithtest and /recipetest.

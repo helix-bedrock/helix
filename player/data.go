@@ -39,6 +39,7 @@ func (p *Player) load() (pos mgl32.Vec3, rot world.Rotation, ok bool) {
 		p.loadEffects(data)
 	}
 	p.loadArmorVisibility(data)
+	p.loadRecipeUnlocking(data)
 	p.inventory.load(data, func() int32 { return p.s.stackIDs.Add(1) })
 	p.froglights = p.inventory.countFroglights()
 	p.inventory.offload(p.s)
@@ -140,6 +141,7 @@ func (p *Player) fillSaveData(data map[string]any, pos mgl32.Vec3, rot world.Rot
 	p.attributes.save(data)
 	p.saveEffects(data)
 	p.saveArmorVisibility(data)
+	p.saveRecipeUnlocking(data)
 	p.inventory.save(data)
 	p.saveSpawn(data)
 	p.saveFogs(data)

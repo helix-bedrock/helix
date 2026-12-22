@@ -164,7 +164,7 @@ func joinOver(ctx context.Context, mc conn.Transport, id login.IdentityData, sel
 	}
 	b := &Bot{
 		Name: name, key: key, kept: keptPackets(), lat: lat, Rand: mrand.New(mrand.NewPCG(seed, 3)), //nolint:gosec // a scenario's choices
-		c:  conn.New(mc, conn.Config{Pool: version.Latest.Packets(false), FromServer: true}),
+		c:  conn.New(mc, conn.Config{Pool: version.Latest.Packets(false), FromServer: true, DisableLimits: true}),
 		id: id, selfSigned: selfSigned,
 		events: make(chan packet.Packet, 64), breaks: map[protocol.BlockPos]time.Time{},
 		record: make(map[uint32]bool, len(record)), capture: capture, view: botViewRadius,

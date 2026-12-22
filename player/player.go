@@ -302,6 +302,8 @@ type Player struct {
 	seen seenState
 	// seenItems is what the player holds, for selectors on other regions.
 	seenItems itemsSeen
+	// unlocking is the player's unlocked recipes.
+	unlocking recipeUnlocking
 	// lastWhisperFrom is the last player who sent a private message to this player (for
 	// /reply). Atomic: the sender's command sets it while the receiver may read it.
 	lastWhisperFrom atomic.Pointer[Player]

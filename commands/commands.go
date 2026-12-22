@@ -69,6 +69,7 @@ var all = []command.Spec{
 	playAnimationSpec,
 	xpSpec,
 	enchantSpec,
+	recipeSpec,
 	damageSpec,
 	replaceItemSpec,
 	inputPermissionSpec,

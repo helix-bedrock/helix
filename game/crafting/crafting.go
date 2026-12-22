@@ -191,6 +191,8 @@ type Table struct {
 	smelt, smeltTags map[string]map[string][]*Recipe
 	// brewing is the brewing stand's recipes, indexed on first use.
 	brewing atomic.Pointer[brewing]
+	// unlocks says how recipes are unlocked, built on first use.
+	unlocks atomic.Pointer[Unlocks]
 	// made is the crafting table's recipes by the network ID of their first output, in
 	// packet order (shaped, then shapeless).
 	made map[int32][]*Recipe
@@ -345,6 +347,16 @@ func (t *Table) Special(id uint32) (uuid.UUID, bool) {
 func (t *Table) Recipe(id uint32) (*Recipe, bool) {
 	r, ok := t.recipes[id]
 	return r, ok
+}
+
+// Has reports whether a shaped or shapeless recipe has an ID. It walks them all.
+func (t *Table) Has(id string) bool {
+	for _, r := range t.recipes {
+		if r.ID == id {
+			return true
+		}
+	}
+	return false
 }
 
 // Find returns the recipe for block that fits the grid, the lowest network ID if several do,

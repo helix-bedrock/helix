@@ -22,7 +22,8 @@ type Rules struct {
 	DoEntityDrops bool
 	// DoFireTick lets fire spread and burn out and lava light it.
 	DoFireTick bool
-	// RecipesUnlock makes players unlock recipes before the recipe book shows them.
+	// RecipesUnlock makes players unlock recipes before the recipe book shows them. Only the
+	// client reads it: recipes are unlocked either way.
 	RecipesUnlock bool
 	// DoLimitedCrafting lets players craft only recipes they unlocked.
 	DoLimitedCrafting bool

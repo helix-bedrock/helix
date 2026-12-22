@@ -70,6 +70,17 @@ type itemsSeen struct {
 	// held is the hotbar slot in the hand.
 	held  int
 	slots [seenSize]seenItem
+	// changed has a bit for each slot of the main inventory that changed since takeChanged.
+	// Runs: the player's region.
+	changed uint64
+}
+
+// takeChanged is which slots of the main inventory changed since the last call, a bit for each.
+// Runs: the player's region.
+func (v *itemsSeen) takeChanged() uint64 {
+	c := v.changed
+	v.changed = 0
+	return c
 }
 
 // publish takes over what changed of the player's items. Runs: the player's region, the
@@ -97,6 +108,9 @@ func (v *itemsSeen) part(first int, stacks []ItemStack) {
 			v.mu.Lock()
 			v.slots[first+i] = now
 			v.mu.Unlock()
+			if first+i < inventorySize {
+				v.changed |= 1 << (first + i)
+			}
 		}
 	}
 }
