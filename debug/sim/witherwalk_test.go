@@ -52,7 +52,19 @@ func TestWitherWalkAwayAndBack(t *testing.T) {
 		return n, rid, meta
 	}
 	eventually(t, "the wither shown", func() bool { n, _, _ := withers(); return n == 1 })
-	time.Sleep(13 * time.Second) // past the 200-tick charge-up
+	_, first, _ := withers()
+	// Its 200 ticks, which take longer than 10 seconds on a busy machine.
+	eventually(t, "the charge-up to end", func() bool {
+		left := int32(-1)
+		for _, pk := range b.Received(packet.IDSetActorData) {
+			if d, ok := pk.(*packet.SetActorData); ok && d.EntityRuntimeID == first {
+				if v, ok := d.EntityMetadata[protocol.EntityDataKeyInvulnerableTicks].(int32); ok {
+					left = v
+				}
+			}
+		}
+		return left == 0
+	})
 	for i, away := range []float32{100, 200, 400, 3000} {
 		before := len(b.Received(packet.IDSetActorData))
 		onPlayer(ctx, t, w, b, func(p *player.Player) {
