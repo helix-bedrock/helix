@@ -8,6 +8,7 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/chunk"
+	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
 )
 
@@ -181,4 +182,49 @@ func TestGeneratedMobsAtFirstTick(t *testing.T) {
 	if n := count(sp.mobs, &sp.mu); n != 1 {
 		t.Errorf("the chunk got %d mobs, want 1", n)
 	}
+}
+
+// TestTouchedChunk checks a chunk of the view past the ring loads, unticked, when a read in the
+// tick misses it, and is let go once it leaves the view.
+func TestTouchedChunk(t *testing.T) {
+	reg := vanillaRegistry(t)
+	d, db := openDim(t, reg, t.TempDir())
+	defer func() { _ = db.Close() }()
+	defer func() { _ = d.Close() }()
+	v := d.AddViewer(func(packet.Packet) {}, func() {})
+	defer v.Close()
+	const radius = 8
+	v.Move(mcdb.ChunkPos{}, radius)
+	held := heldChunks(d.conf.SimulationDistance, radius)
+	waitFor(t, "the zone and its ring", func() bool { return loadedChunks(d) == held })
+	far := mcdb.ChunkPos{7, 0}
+	runAt(t, d, mcdb.ChunkPos{}, func(r *Region) {
+		if _, ok := r.Block(cube.Pos{7*16 + 3, 64, 5}, 0); ok {
+			t.Error("the chunk past the ring is loaded before anything reached it")
+		}
+	})
+	// loaded reports whether the touched chunk is loaded and, if so, not ticking.
+	loaded := func() (in, unticked bool) {
+		done := make(chan [2]bool, 1)
+		if !d.RunIfLoaded(far, func(r *Region) {
+			ticking, ok := r.ChunkTicked(far)
+			done <- [2]bool{ok, !ticking}
+		}) {
+			return false, false
+		}
+		got := <-done
+		return got[0], got[1]
+	}
+	waitFor(t, "the touched chunk", func() bool {
+		in, unticked := loaded()
+		return in && unticked
+	})
+	if n := loadedChunks(d); n != held+1 {
+		t.Fatalf("%d chunks loaded, want the zone, its ring and the touched chunk: %d", n, held+1)
+	}
+	v.Move(mcdb.ChunkPos{-2, 0}, radius)
+	waitFor(t, "the touched chunk to unload", func() bool {
+		in, _ := loaded()
+		return !in
+	})
 }

@@ -72,6 +72,9 @@ type Viewer struct {
 	scratch   []mcdb.ChunkPos
 	// edge are the chunks held beside the zone, the ring holdEdge works out.
 	edge []mcdb.ChunkPos
+	// touched are the chunks of the view past the ring held because something read or wrote
+	// there (holdTouched), held false until they leave the view.
+	touched []mcdb.ChunkPos
 	// nextQueue and nextScratch are the zones planViewer worked out on an idle core for
 	// planCentre and planRadius, when planned; updateViewer takes them.
 	nextQueue, nextScratch []mcdb.ChunkPos
@@ -265,6 +268,7 @@ func (r *Region) dropViewer(v *Viewer) {
 		r.release(pos)
 	}
 	clear(v.held)
+	v.touched = v.touched[:0]
 	for pos := range v.waiting {
 		r.d.unwant(pos, v)
 	}
@@ -380,6 +384,7 @@ func (r *Region) moveViewer(v *Viewer, centre mcdb.ChunkPos) {
 		r.release(pos)
 	}
 	clear(v.held)
+	v.touched = v.touched[:0]
 	// It holds nothing now, so the new region zones it whatever its centre is then: back where
 	// it was zoned before the new region first sees it, it would otherwise look unmoved.
 	v.lastRadius = -1

@@ -15,7 +15,10 @@ import (
 //
 // Helix releases most of the view (stage.go), as keeping it costs memory for every player. The
 // ring of chunks around the zone, every chunk beside one of its chunks (diagonals too) that is
-// in the view, is held loaded, not ticked.
+// in the view, is held loaded, not ticked. A chunk of the view further out is loaded when
+// something reads or writes there and does not find it (a long redstone line, a projectile, an
+// explosion), and held as the ring is until it leaves the view. The tick does not wait for it:
+// that read finds nothing, as at an unloaded chunk, and the ones after it once it is in.
 //
 // The saved entities of a chunk that loads there are not in the world until it first ticks, as
 // on BDS: after a restart a dispenser finds no sheep across the edge until a player has come
@@ -47,11 +50,53 @@ func (r *Region) holdEdge(v *Viewer) {
 		}
 	}
 	for pos, sim := range v.held {
-		if !sim && !slices.Contains(v.edge, pos) {
-			delete(v.held, pos)
-			r.release(pos)
+		if sim || slices.Contains(v.edge, pos) || dist2(pos, v.lastCentre) <= far && slices.Contains(v.touched, pos) {
+			continue
+		}
+		delete(v.held, pos)
+		r.release(pos)
+	}
+	v.touched = slices.DeleteFunc(v.touched, func(pos mcdb.ChunkPos) bool {
+		_, ok := v.held[pos]
+		return !ok
+	})
+}
+
+// maxMissed is how many chunks one tick's misses note: a burst (an explosion at the edge of
+// the view) is loaded over the next ticks, as each tick that reads there misses again.
+const maxMissed = 16
+
+// miss notes that a read or write in the tick did not find the chunk at pos, for holdTouched.
+// Not in parallel work, where reads must not write. Runs: owner.
+func (r *Region) miss(pos mcdb.ChunkPos) {
+	if r.parallel.Load() || len(r.missed) == maxMissed {
+		return
+	}
+	if n := len(r.missed); n > 0 && r.missed[n-1] == pos {
+		return
+	}
+	r.missed = append(r.missed, pos)
+}
+
+// holdTouched holds each chunk the tick missed that is not held already and is in the view of
+// one of the region's viewers, for the first such viewer, as its ring is held: loaded, not
+// ticked, until it leaves that view (holdEdge). Runs once a tick.
+func (r *Region) holdTouched() {
+	for _, pos := range r.missed {
+		if r.holds[pos] > 0 {
+			continue
+		}
+		for _, v := range r.viewers {
+			if v.lastRadius < 0 || dist2(pos, v.lastCentre) > int64(v.lastRadius)*int64(v.lastRadius) {
+				continue
+			}
+			v.held[pos] = false
+			v.touched = append(v.touched, pos)
+			r.hold(pos)
+			break
 		}
 	}
+	r.missed = r.missed[:0]
 }
 
 // arrivesAsleep reports whether the saved entities of the chunk at pos, which just loaded, wait

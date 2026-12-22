@@ -131,7 +131,9 @@ type Region struct {
 	light *lightWork
 	// blocks is the chunk chunkAt found last, for the owner's reads outside Parallel: block
 	// reads come in runs close together (a liquid tick reads the cells around one block).
-	blocks       ChunkCache
+	blocks ChunkCache
+	// missed are the chunks reads and writes did not find this tick, for holdTouched; reused.
+	missed       []mcdb.ChunkPos
 	holds        map[mcdb.ChunkPos]int
 	sectionHolds map[sectionPos]int
 	loading      map[mcdb.ChunkPos]bool
@@ -259,6 +261,8 @@ func (r *Region) cachedChunk(cc *ChunkCache, x, z int) (*Chunk, bool) {
 	c, ok := r.chunks[pos]
 	if ok {
 		*cc = ChunkCache{r: r, drops: r.chunkDrops, c: c}
+	} else {
+		r.miss(pos)
 	}
 	return c, ok
 }
@@ -621,6 +625,7 @@ func (r *Region) tick() {
 		}
 	}
 	t.mark(PhaseFlush)
+	r.holdTouched()
 	r.saveRound()
 	r.coolRound()
 	t.mark(PhaseSave)
