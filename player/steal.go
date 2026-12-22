@@ -1,7 +1,5 @@
 package player
 
-import "github.com/helix-bedrock/protocol"
-
 // Chest stealer: Helix's own rule, beyond BDS. A cheat client empties a container the moment it
 // opens, a slot a packet. Taking from a container's slots now waits until the window has been
 // open a few ticks, longer than any person needs to see the screen and click, and each take
@@ -30,12 +28,7 @@ func (p *Player) tickTakes() {
 // mayTake reports whether the player may take an item out of a slot of kind kind now, and
 // spends the take if so.
 func (p *Player) mayTake(kind byte) bool {
-	switch kind {
-	case containerLevelEntity, protocol.ContainerShulkerBox:
-	default:
-		return true
-	}
-	if p.creative() {
+	if kind != containerLevelEntity || p.creative() {
 		return true
 	}
 	if p.window.openTicks < takeOpenTicks || p.takeCredits < takeCost {

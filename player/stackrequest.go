@@ -40,7 +40,9 @@ type slotRef struct {
 	container byte
 	slot      byte
 	stack     *ItemStack
-	// kind tells the slot's rules apart.
+	// kind tells the slot's rules apart. It comes from what the slot is, not from the
+	// container the client named: every plain slot of an open container is a
+	// containerLevelEntity one, whichever of its names was used.
 	kind byte
 	// dynamic is a storage item's slot's dynamic container ID plus one, 0 for others.
 	dynamic int32
@@ -444,6 +446,7 @@ func (p *Player) slot(inv *playerItems, container, slot byte) (slotRef, bool) {
 			// whose item rules (no item into a result, fuel only as fuel) mayPlace applies.
 			return r, false
 		}
+		r.kind = containerLevelEntity
 		if k, ok := p.horseSlot(container, slot); ok {
 			if k >= len(inv.open) {
 				return r, false
@@ -460,7 +463,7 @@ func (p *Player) slot(inv *playerItems, container, slot byte) (slotRef, bool) {
 		if p.window.kind != ContainerBarrel || int(slot) >= len(inv.open) {
 			return r, false
 		}
-		r.stack = &inv.open[slot]
+		r.stack, r.kind = &inv.open[slot], containerLevelEntity
 	case protocol.ContainerFurnaceIngredient, protocol.ContainerBlastFurnaceIngredient, protocol.ContainerSmokerIngredient,
 		protocol.ContainerFurnaceFuel, protocol.ContainerFurnaceResult:
 		if !p.furnaceSlot(container, slot) || int(slot) >= len(inv.open) {
@@ -743,7 +746,7 @@ func (p *Player) mayPlace(r slotRef, s ItemStack) bool {
 		return p.s.Recipes().SmithingAllows(slot, p.craftItem(s))
 	case protocol.ContainerFurnaceResult:
 		return false
-	case containerLevelEntity, protocol.ContainerCrafterLevelEntity:
+	case containerLevelEntity:
 		// BDS's crafter validation: nothing goes into a slot turned off.
 		return !p.crafterSlotOff(r.slot)
 	case protocol.ContainerDynamic:
