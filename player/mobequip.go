@@ -88,7 +88,7 @@ func (m *Mob) lootContext(r *world.Region) *loot.EntityContext {
 		Random: lootRandom{m.m.Rand()}, Difficulty: diff,
 		Special: loot.SpecialMultiplier(diff, max(r.CurrentTick(), 0), day),
 		OnFire:  m.m.FireTicks() > 0, Baby: m.m.Flag(behavior.FlagBaby),
-		Variant: m.m.Variant(), Color: m.m.Color(), BoolProperty: m.m.BoolProperty,
+		Variant: m.m.Variant(), MarkVariant: m.m.MarkVariant(), Color: m.m.Color(), BoolProperty: m.m.BoolProperty,
 	}
 	return c
 }

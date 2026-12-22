@@ -52,7 +52,9 @@ type EntityContext struct {
 	OnFire  bool
 	Baby    bool
 	Variant int32
-	Color   int32
+	// MarkVariant is its mark variant, for a mooshroom the flower it was fed (-1 for none).
+	MarkVariant int32
+	Color       int32
 	// BoolProperty answers the entity's bool property by name; nil answers none.
 	BoolProperty func(name string) (bool, bool)
 	// BiomeHasTag answers whether the biome where the entity that caused the roll (the
@@ -428,6 +430,10 @@ func (k *condition) applies(c *EntityContext) bool {
 		var v int32
 		_ = json.Unmarshal(k.Value, &v)
 		return c.Variant == v
+	case "has_mark_variant":
+		var v int32
+		_ = json.Unmarshal(k.Value, &v)
+		return c.MarkVariant == v
 	case "entity_properties":
 		for name, want := range k.Properties {
 			if name == "on_fire" && c.OnFire != want {

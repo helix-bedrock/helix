@@ -24,10 +24,9 @@ import (
 // here; a mob a bucket takes is taken first (mobbucket.go). transform_to_item gives its item
 // as a bucket fills (takeFilled); how BDS's interaction hands it over was not read.
 //
-// Done of the item work: hurt_item, use_item, transform_to_item, spawn_items, play_sounds,
-// swing, health_amount, admire, barter, equip_item_slot and drop_item_slot (an inventory slot number or an equipment
-// slot such as "slot.armor.body", where wolf armour goes) and repair_entity_item. Not done: add_items,
-// particles, vibration (game events) and interact_text.
+// Done of the item work: hurt_item, use_item, transform_to_item, spawn_items, add_items,
+// play_sounds, swing, health_amount, admire, barter, equip_item_slot and drop_item_slot (an inventory slot number or an equipment
+// slot such as "slot.armor.body", where wolf armour goes) and repair_entity_item. Not done: particles, vibration (game events) and interact_text.
 //
 // Spawned items are BDS 1.26.60's (the interact runtime): each item of the table
 // appears y_offset above the mob's feet, with the item's own spawn speed (ItemActor's
@@ -63,6 +62,13 @@ type interaction struct {
 		Table   string   `json:"table"`
 		YOffset *float32 `json:"y_offset"`
 	} `json:"spawn_items"`
+	// AddItems is a loot table whose items the player gets (a mooshroom's stew).
+	AddItems struct {
+		Table string `json:"table"`
+	} `json:"add_items"`
+	// markVariant is the mob's mark variant before on_interact ran, which takes the flower a
+	// mooshroom was fed; add_items still gives that flower's stew.
+	markVariant int32
 }
 
 // The spawned items' numbers.
@@ -99,12 +105,13 @@ func (p *Player) interactMob(o *Mob, d *protocol.UseItemOnEntityTransactionData)
 	if r == nil || p.entity.Position().Sub(o.entity.Position()).Len() > attackRangeCreative {
 		return
 	}
+	mark := o.m.MarkVariant()
 	raw, ok := o.m.Interact(actorOf(p.entity))
 	if !ok {
 		p.mobInteractions(r, o)
 		return
 	}
-	var it interaction
+	it := interaction{markVariant: mark}
 	if err := json.Unmarshal(raw, &it); err != nil {
 		p.s.log.Debug("mob interact", "err", err)
 		return
@@ -143,7 +150,7 @@ func componentsOnly(typ string) bool {
 }
 
 // runInteraction does the item work of a minecraft:interact that applied: spawn_items,
-// play_sounds, hurt_item, transform_to_item or use_item, and swing.
+// play_sounds, hurt_item, transform_to_item or use_item, then add_items, and swing.
 func (p *Player) runInteraction(r *world.Region, o *Mob, it interaction) {
 	at := o.entity.Position()
 	p.spawnInteractItems(r, o, it)
@@ -166,6 +173,7 @@ func (p *Player) runInteraction(r *world.Region, o *Mob, it interaction) {
 	case it.UseItem:
 		p.useUpHeld()
 	}
+	p.addInteractItems(r, o, it)
 	if it.Swing {
 		r.Broadcast(p.eyeBlock(), &packet.Animate{
 			ActionType: packet.AnimateActionSwingArm, EntityRuntimeID: p.runtimeID, SwingSource: packet.AnimateSwingSourceInteract,
@@ -184,6 +192,21 @@ func (p *Player) spawnInteractItems(r *world.Region, o *Mob, it interaction) {
 		y = *it.SpawnItems.YOffset
 	}
 	p.s.throwInteractLoot(r, o, it.SpawnItems.Table, y)
+}
+
+// addInteractItems rolls the interaction's add_items table for the player, after the used item
+// is gone, so a last bowl leaves its slot free for the stew. What does not fit is dropped.
+func (p *Player) addInteractItems(r *world.Region, o *Mob, it interaction) {
+	if it.AddItems.Table == "" || p.s.entityLoot == nil {
+		return
+	}
+	c := o.lootContext(r)
+	c.MarkVariant = it.markVariant
+	for _, d := range p.s.entityLoot.Roll(it.AddItems.Table, c, nil) {
+		for _, st := range p.s.lootStacks(d) {
+			p.giveOrDrop(p.s.freshStack(st))
+		}
+	}
 }
 
 // throwInteractLoot rolls a loot table for the mob and throws the items out up above its
