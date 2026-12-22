@@ -179,7 +179,7 @@ func (w replacement) item(h *player.Host, out *command.Output) (player.ItemStack
 	it := player.ItemStack{}
 	if name := strings.TrimPrefix(string(w.name), "minecraft:"); name != "air" {
 		var ok bool
-		if it, ok = h.NewItem(string(w.name), 1, int16(data)); !ok {
+		if it, ok = h.CommandItem(string(w.name), 1, int16(data)); !ok {
 			out.Fail("commands.give.item.notFound", string(w.name))
 			return it, false
 		}
@@ -201,8 +201,12 @@ func (w replacement) item(h *player.Host, out *command.Output) (player.ItemStack
 }
 
 // shown is the item's part of an answer: how many and its name.
-func (w replacement) shown() []string {
-	return []string{strconv.Itoa(int(w.count())), displayName(string(w.name))}
+func (w replacement) shown(it player.ItemStack) []string {
+	name := "Air"
+	if !it.Empty() {
+		name = player.ItemShownName(it)
+	}
+	return []string{strconv.Itoa(int(w.count())), name}
 }
 
 // inBlock puts the item in a slot of the container at a position.
@@ -226,10 +230,10 @@ func (w replacement) inBlock(src command.Source, out *command.Output, at command
 	case w.slot < 0 || int(w.slot) >= slots.Size():
 		out.Fail("commands.replaceitem.badSlotNumber", slot, "0", strconv.Itoa(slots.Size()-1))
 	case w.keep && !slots.Item(int(w.slot)).Empty():
-		out.Fail("commands.replaceitem.failed", append([]string{"none", slot}, w.shown()...)...)
+		out.Fail("commands.replaceitem.failed", append([]string{"none", slot}, w.shown(it)...)...)
 	default:
 		slots.SetItem(int(w.slot), it)
-		out.Success("commands.replaceitem.success", append([]string{word, slot}, w.shown()...)...)
+		out.Success("commands.replaceitem.success", append([]string{word, slot}, w.shown(it)...)...)
 	}
 }
 
@@ -262,7 +266,7 @@ func (w replacement) onTargets(src command.Source, out *command.Output, targets 
 				return
 			}
 			if key == "" && runner.Host().GameRules().SendCommandFeedback {
-				key, params = "commands.replaceitem.success.entity", w.success(word, []string{t.Name()})
+				key, params = "commands.replaceitem.success.entity", w.success(word, []string{t.Name()}, it)
 			}
 			if key != "" {
 				runner.Run(func(r *player.Player) { r.MessageTranslated(key, params...) })
@@ -272,22 +276,22 @@ func (w replacement) onTargets(src command.Source, out *command.Output, targets 
 	if len(done) == 0 {
 		return
 	}
-	out.Success("commands.replaceitem.success.entity", w.success(word, done)...)
+	out.Success("commands.replaceitem.success.entity", w.success(word, done, it)...)
 	for range len(done) - 1 {
 		out.Succeed()
 	}
 }
 
 // success is the parameters of the line naming the targets that got the item.
-func (w replacement) success(word entitySlotType, names []string) []string {
-	return append([]string{string(word), strconv.Itoa(int(w.slot)), strings.Join(names, ", ")}, w.shown()...)
+func (w replacement) success(word entitySlotType, names []string, it player.ItemStack) []string {
+	return append([]string{string(word), strconv.Itoa(int(w.slot)), strings.Join(names, ", ")}, w.shown(it)...)
 }
 
 // on puts the item in one target's slot, giving the line that says why not, or no key. An
 // equipment slot takes any slot number and any entity has it. Runs: the target's region.
 func (w replacement) on(t command.Target, word entitySlotType, it player.ItemStack) (key string, params []string) {
 	slot := strconv.Itoa(int(w.slot))
-	failed := append([]string{string(word), slot}, w.shown()...)
+	failed := append([]string{string(word), slot}, w.shown(it)...)
 	if s, ok := equipmentSlots[word]; ok {
 		if w.keep && !player.TargetEquipment(t, s).Empty() {
 			return "commands.replaceitem.failed", failed

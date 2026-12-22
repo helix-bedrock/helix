@@ -2,7 +2,6 @@ package commands
 
 import (
 	"strconv"
-	"strings"
 
 	"github.com/helix-bedrock/helix/command"
 	"github.com/helix-bedrock/helix/player"
@@ -123,17 +122,6 @@ func (b box) touches(o box) bool {
 		}
 	}
 	return true
-}
-
-// displayName is a block's or item's name for a message: "Oak Log" for minecraft:oak_log.
-func displayName(name string) string {
-	words := strings.Split(name[strings.IndexByte(name, ':')+1:], "_")
-	for i, w := range words {
-		if w != "" {
-			words[i] = strings.ToUpper(w[:1]) + w[1:]
-		}
-	}
-	return strings.Join(words, " ")
 }
 
 var setBlockSpec = command.Spec{

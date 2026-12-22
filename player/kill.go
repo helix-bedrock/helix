@@ -2,7 +2,6 @@ package player
 
 import (
 	"math"
-	"strings"
 
 	"github.com/helix-bedrock/helix/command"
 	"github.com/helix-bedrock/helix/world"
@@ -76,20 +75,24 @@ func (t EntityTarget) doom() {
 	t.e.Doom()
 }
 
-// Name is the entity's name tag, else its type without the namespace.
+// Name is the entity's name tag, else the name clients show for its type; a dropped item goes
+// by the item's.
 func (t EntityTarget) Name() string {
 	if d := t.detail(); d != nil {
 		return d.name
 	}
-	if m, ok := t.e.Owner().(*Mob); ok {
-		if tag := m.m.NameTag(); tag != "" {
+	switch o := t.e.Owner().(type) {
+	case *Mob:
+		if tag := o.m.NameTag(); tag != "" {
 			return tag
 		}
+	case *ItemActor:
+		return ItemShownName(o.stack)
 	}
 	if typ := t.entityType(); typ != "" {
-		return strings.TrimPrefix(typ, "minecraft:")
+		return entityShownName(typ)
 	}
-	return "entity"
+	return "Entity"
 }
 
 // KillCreative reports whether /kill leaves a player alone as BDS's KillCommand filter

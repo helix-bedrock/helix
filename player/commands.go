@@ -404,6 +404,10 @@ func (h *Host) setUpCommands() {
 		}
 	})
 	items = appendCommandNames(items, blockname.Air) // no item, but /replaceitem empties a slot with it
+	for _, name := range oldItemNames {
+		items = appendCommandNames(items, "minecraft:"+name)
+	}
+	items = append(items, oldItemAliases[:]...)
 	m.SetEnumOptions(command.EnumItem, items)
 	var blocks []string
 	seen := map[string]bool{}

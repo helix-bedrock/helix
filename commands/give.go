@@ -43,12 +43,13 @@ func (c giveOverload) Run(_ command.Source, out *command.Output) {
 		return
 	}
 	var names []string
+	var shown string
 	for _, t := range c.Player.List {
 		p, ok := t.(*player.Player)
 		if !ok {
 			continue
 		}
-		item, ok := p.Host().NewItem(string(c.ItemName), 1, int16(data)) //nolint:gosec // checked above
+		item, ok := p.Host().CommandItem(string(c.ItemName), 1, int16(data)) //nolint:gosec // checked above
 		if !ok {
 			out.Fail("commands.give.item.notFound", string(c.ItemName))
 			return
@@ -61,14 +62,14 @@ func (c giveOverload) Run(_ command.Source, out *command.Output) {
 			}
 		}
 		names = append(names, p.Name())
-		name := string(c.ItemName)
-		p.Run(func(p *player.Player) { giveItems(p, item, amount, name) })
+		shown = player.ItemShownName(item)
+		p.Run(func(p *player.Player) { giveItems(p, item, amount, shown) })
 	}
 	if len(names) == 0 {
 		out.Fail("commands.generic.noTargetMatch")
 		return
 	}
-	out.Success("commands.give.success", string(c.ItemName), strconv.Itoa(int(amount)), strings.Join(names, ", "))
+	out.Success("commands.give.success", shown, strconv.Itoa(int(amount)), strings.Join(names, ", "))
 }
 
 // componentFailed reports components that could not be set: BDS's own message, or its

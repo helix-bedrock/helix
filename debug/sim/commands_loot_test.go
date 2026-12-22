@@ -21,7 +21,7 @@ func TestLootCommand(t *testing.T) {
 		{"loot spawn 2 -60 2 mine 0 -300 0", none},
 		{"loot spawn 2 -60 2 mine 5000 -61 0", outside},
 		{"loot spawn 5000 -60 2 mine 0 -61 0", outside},
-		{"testfor @e[type=item]", `+testfor.success ["item"]`},
+		{"testfor @e[type=item]", `+testfor.success ["Dirt"]`},
 		{"loot spawn 2 -60 2 kill @e[type=item]", `-loot.failure.entityNoLootTable ["item"]`},
 		{"setblock 4 -60 3 stone", ""},
 		{"loot spawn 2 -60 2 mine 4 -60 3", none},
@@ -63,7 +63,7 @@ func TestLootCommand(t *testing.T) {
 		{"loot replace entity @s slot.armor 0 mine 0 -61 0", `-loot.failure.invalidSlotTypeForEntity ["Probe" "slot.armor"]`},
 		{"loot replace entity @s slot.equippable 0 mine 0 -61 0", `-generic.exception`},
 		{"loot replace entity @s slot.hotbar 0 mine 0 -50 0", none},
-		{"loot replace entity @e[type=armor_stand] slot.hotbar 0 mine 0 -61 0", `-loot.failure.invalidSlotTypeForEntity ["armor_stand" "slot.hotbar"]`},
-		{"loot replace entity @e[type=armor_stand] slot.weapon.mainhand 3 mine 0 -61 0", `+loot.replaceSuccess ["slot.weapon.mainhand" "3" "armor_stand" "1" "1"]`},
+		{"loot replace entity @e[type=armor_stand] slot.hotbar 0 mine 0 -61 0", `-loot.failure.invalidSlotTypeForEntity ["Armor Stand" "slot.hotbar"]`},
+		{"loot replace entity @e[type=armor_stand] slot.weapon.mainhand 3 mine 0 -61 0", `+loot.replaceSuccess ["slot.weapon.mainhand" "3" "Armor Stand" "1" "1"]`},
 	})
 }

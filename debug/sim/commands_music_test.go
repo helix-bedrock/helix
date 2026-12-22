@@ -74,7 +74,7 @@ func TestDragonWaitsForItsEvent(t *testing.T) {
 		wait, wait, wait, wait, wait, wait, wait, wait,
 		{find, `-generic.noTargetMatch`},
 		{"mobevent minecraft:ender_dragon_event true", ""},
-		{find, until + `+testfor.success ["ender_dragon"]`},
-		{"tp @e[type=ender_dragon] 0 90 0", `+tp.success.coordinates ["ender_dragon" "0.50" "90.00" "0.50"]`},
+		{find, until + `+testfor.success ["Ender Dragon"]`},
+		{"tp @e[type=ender_dragon] 0 90 0", `+tp.success.coordinates ["Ender Dragon" "0.50" "90.00" "0.50"]`},
 	}, func(w *World) { console(w, "mobevent minecraft:ender_dragon_event false") })
 }
