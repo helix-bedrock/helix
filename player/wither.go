@@ -896,6 +896,7 @@ func (s *Host) buildWither(r *world.Region, pos cube.Pos) {
 					s.breakForGolem(r, p)
 				}
 				o.add(r.Dimension())
+				s.awardNear(r, at, witherAwardReach, protocol.AchievementSpawnTheWither)
 				for range witherBuildPuffs {
 					puff := at.Add(mgl32.Vec3{mobRand{}.Float32(), mobRand{}.Float32()*3.9 - 2, mobRand{}.Float32()})
 					levelEvent(r, feet, puff, packet.LevelEventParticleGenericSpawn, 15)

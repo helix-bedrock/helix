@@ -297,6 +297,9 @@ func (s *Server) respawnDone(rs *dragonRespawn) {
 	s.spawnDragon(fight, data)
 	s.dragonFightMu.Unlock()
 	s.holdDragonArea()
+	if host != nil {
+		host.AwardDragonRespawn()
+	}
 }
 
 // setRespawnCrystals points the beams of list to target (nil for none) and makes them

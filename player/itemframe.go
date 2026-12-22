@@ -221,6 +221,7 @@ func (p *Player) useFrame(r *world.Region, u *BlockUse) bool {
 		return false
 	}
 	f.Put(r, u.Pos, u.Item)
+	p.awardMapRoom(r, u.Pos)
 	if !p.creative() {
 		p.useHeld()
 	}

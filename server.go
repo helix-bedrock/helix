@@ -598,6 +598,7 @@ func (s *Server) hookCircuits(host *player.Host) {
 	c.SetPowerStructure(host.PowerStructureBlock)
 	c.SetCommandBlocks(host.PowerCommandBlock, host.TickCommandBlock)
 	c.SetGuard(host.CircuitGuard)
+	c.SetAchievements(circuit.AchievementHooks{HopperChanged: host.AwardSmeltEverything, PistonPulledBack: host.AwardInception})
 	host.SetCircuitHooks(player.CircuitHooks{
 		Use:           c.UseBlock,
 		Attack:        c.AttackBlock,

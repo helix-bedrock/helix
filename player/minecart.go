@@ -1301,13 +1301,19 @@ func (s *Host) CartBox(e *world.Entity) (int32, bool) {
 	return m.chest.ComparatorSignal(r, cube.Pos{}), true
 }
 
-// cartsAt calls fn for every cart with slots whose box overlaps the block at pos, as BDS's
-// hoppers see containers in the block's space, and stops when fn says so.
+// cartsAt calls fn for every cart and boat with slots whose box overlaps the block at pos, as
+// BDS's hoppers see containers in the block's space, and stops when fn says so.
 func (s *Host) cartsAt(r *world.Region, pos cube.Pos, skip *Chest, fn func(c *Chest) bool) bool {
 	lo := blockVec(pos)
 	hi := lo.Add(mgl32.Vec3{1, 1, 1})
 	var buf [16]*world.Entity
 	for _, e := range r.AppendEntitiesIn(buf[:0], lo[0]-1, lo[2]-1, hi[0]+1, hi[2]+1) {
+		if b, ok := e.Owner().(*Boat); ok && b.chest != nil && !b.gone {
+			if bLo, bHi := boatBox(e.Position()); overlaps(lo, hi, bLo, bHi) && fn(b.chest) {
+				return true
+			}
+			continue
+		}
 		m, ok := e.Owner().(*Minecart)
 		if !ok || m.gone || m.chest == nil || m.chest == skip {
 			continue

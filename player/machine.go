@@ -221,6 +221,7 @@ func (c *Chest) moveItems(r *world.Region, pos, front cube.Pos, conf *circuit.Ho
 		}
 		result = hopperMoved
 	}
+	c.fromCart = false
 	for range conf.ItemsPerMove {
 		if c.fullSlots(size) {
 			break
@@ -361,6 +362,9 @@ func (c *Chest) pushInto(r *world.Region, to *Chest) bool {
 				to.cooldown++
 			}
 		}
+		if c.fromCart && to.plainContainer() {
+			c.s.awardEveryone(protocol.AchievementFreightStation)
+		}
 		return true
 	}
 	return false
@@ -438,7 +442,13 @@ func (c *Chest) pullFrom(r *world.Region, at cube.Pos) bool {
 	if dp, ok := DecoratedPotAt(r, at); ok {
 		return dp.hopperTake(r, at, c)
 	}
-	return c.s.cartsAt(r, at, c, func(from *Chest) bool { return c.pullOne(r, from) })
+	return c.s.cartsAt(r, at, c, func(from *Chest) bool {
+		if !c.pullOne(r, from) {
+			return false
+		}
+		c.fromCart = c.fromCart || from.travels()
+		return true
+	})
 }
 
 // pullOne takes one item from a container, from its first slot this one has room for.

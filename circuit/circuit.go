@@ -273,6 +273,8 @@ type Ticker struct {
 	tickCommand func(r *world.Region, pos cube.Pos, block uint32)
 	// powerDripleaf is what power reaching a big dripleaf does.
 	powerDripleaf func(r *world.Region, pos cube.Pos)
+	// achieve is what the moments that earn achievements run.
+	achieve AchievementHooks
 	// guard allows or refuses the changes the circuits make on their own; none allows all.
 	guard hook[GuardFunc]
 }
@@ -482,6 +484,8 @@ func (t *Ticker) Placed(r *world.Region, pos cube.Pos, block uint32, layer uint8
 	}
 	c.sys.Invalidate(p)
 	switch {
+	case k == kindHopper && old == nil:
+		t.hopperChanged(r, pos)
 	case k == kindHook:
 		t.hookLook(c, pos, block, hookNoSource)
 		if !t.hookHeld(r, pos, block) {
@@ -541,6 +545,8 @@ func (t *Ticker) NeighbourChanged(r *world.Region, pos, from cube.Pos, block uin
 			}
 		case kindBell:
 			t.bellNeighbour(r, pos, from, block)
+		case kindHopper:
+			t.hopperChanged(r, pos)
 		default:
 			if t.isArm(block) {
 				t.armNeighbour(r, pos, block)

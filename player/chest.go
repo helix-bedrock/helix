@@ -174,6 +174,8 @@ type Chest struct {
 	// cooldown and lastTick are a hopper's, in ticks.
 	cooldown int32
 	lastTick int64
+	// fromCart is if a hopper's last move took an item from a chest cart or chest boat.
+	fromCart bool
 	// disabled is a crafter's turned off slots, by bit, and crafting how long it still
 	// shows that it crafted.
 	disabled uint16

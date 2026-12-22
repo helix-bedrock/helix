@@ -121,6 +121,9 @@ type pistonEntity struct {
 	state, newState  uint8
 	lastState        uint8
 	attached, breaks []cube.Pos
+	// pushed is if this sticky piston was last moved by a plain one that faces it, pulled if a
+	// piston this plain one pushed has pulled it back. Neither is saved, as BDS.
+	pushed, pulled bool
 }
 
 // SaveData is the piston as BDS saves it.
@@ -625,6 +628,7 @@ func (e *pistonEntity) moveOne(r *world.Region, pos, at, to cube.Pos, expanding 
 	if !ok || t.isArm(block) {
 		return
 	}
+	e.markPushed(r, pos, at, block)
 	carried := takeCarried(r, at)
 	if r.SetBlock(to, 0, t.moving) {
 		if be, ok := r.BlockEntity(to); ok {

@@ -73,8 +73,10 @@ type Beacon struct {
 	// levels is the full layers found at the last update; active whether the beam is up.
 	levels int32
 	active bool
-	timer  int32
-	chunk  world.ChunkHandle
+	// best is the most levels found since the beacon was loaded, as BDS keeps it.
+	best  int32
+	timer int32
+	chunk world.ChunkHandle
 	// found is the update's buffer of entities near it.
 	found []*world.Entity
 }
@@ -131,6 +133,10 @@ func (b *Beacon) update(r *world.Region, pos cube.Pos) {
 	levels, loaded := b.s.beaconLayers(r, pos)
 	b.levels = levels
 	b.active = loaded && b.s.beamClear(r, pos)
+	if levels == beaconLayers && b.best < levels {
+		b.s.awardNear(r, blockVec(pos), beaconAwardReach, protocol.AchievementBeaconator)
+	}
+	b.best = max(b.best, levels)
 	if (was > 0) != (levels > 0) {
 		name := packet.SoundEventBeaconActivate
 		if levels <= 0 {
