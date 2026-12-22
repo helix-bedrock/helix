@@ -955,7 +955,7 @@ func (s *Host) dispenseSpecial(d dispense) bool {
 	case s.dispenseFirework(r, d.pos, d.face, d.at, it):
 		d.takeOne()
 	case dispensedProjectile(it.Name) != "":
-		if !s.dispenseProjectile(r, d.pos, d.at, d.dir, it) {
+		if !s.dispenseProjectile(r, d.pos, d.mouth(), d.dir, it) {
 			// Refused (or no definition): it stays, and nothing more happens.
 			return true
 		}
