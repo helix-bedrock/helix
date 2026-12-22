@@ -166,7 +166,7 @@ func TestExecute(t *testing.T) {
 	if m, _ := run("/execute align xx run tp ~ ~ ~"); !slices.Equal(keys(m), []string{"commands.execute.align.invalidInput"}) {
 		t.Errorf("align xx: %v", keys(m))
 	}
-	if m, _ := run("/execute run tp ~ ~ ~ nope"); len(m) != 1 || m[0].Message != "commands.generic.syntax" || !slices.Equal(m[0].Parameters, []string{"tp ~ ~ ~ ", "nope", ""}) {
+	if m, _ := run("/execute run tp ~ ~ ~ nope"); len(m) != 1 || m[0].Message != "commands.generic.syntax" || !slices.Equal(m[0].Parameters, []string{" tp ~ ~ ~ ", "nope", ""}) {
 		t.Errorf("bad command after run: %v", keys(m))
 	}
 }

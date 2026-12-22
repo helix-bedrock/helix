@@ -152,7 +152,7 @@ it is not yet compared with BDS side by side, so timing, big circuits and edge c
 
 - ⬜ Mobs ([entity](https://github.com/helix-bedrock/entity))
 - 🧪 `/give` (in the `commands` package; plugins can remove or replace any built-in command)
-- 🧪 `/teleport` and `/tp` (BDS's ten overloads, selectors, ~ and ^, rotation and facing, other dimensions)
+- 🧪 `/teleport` and `/tp` (BDS's ten overloads, players and any entity, selectors, ~ and ^, rotation and facing, other dimensions)
 - 🧪 `/execute` (BDS 1.26.70's chained subcommands: as, at, in, positioned, positioned as, rotated, rotated as, facing, facing entity, align, anchored, if/unless block, blocks, entity and score, run; `/execute in the_end run tp ~ ~ ~` changes dimension). Not built: block states in if block, block entities in if blocks, other entities' eye heights, commands.execute.failed
 - 🧪 `/gamerule` and `/daylock`: every rule changes the running server, is sent to players and saved. `recipesunlock`, `dolimitedcrafting`, `doinsomnia` and `functioncommandlimit` are only stored: Helix has no recipe unlocking, phantom spawning or functions yet.
 - 🧪 `/tag` and the selector argument `tag=`: tags on players and entities, saved with them

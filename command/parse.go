@@ -651,7 +651,8 @@ func (m *matcher) try(o overload, sc *scanner) ([]reflect.Value, *parseError) {
 }
 
 // best fits the rest of a scanner to one of the command's overloads. Without one, the error
-// is the one that got furthest into the line, as BDS reports.
+// is the one that got furthest into the line, as BDS reports; of two at one place a wrong
+// value, such as a selector nobody matches, says more than words that do not fit.
 func (m *matcher) best(sc *scanner) (overload, []reflect.Value, *parseError) {
 	var bestErr *parseError
 	for _, o := range m.cmd.overloads {
@@ -661,7 +662,7 @@ func (m *matcher) best(sc *scanner) (overload, []reflect.Value, *parseError) {
 			*sc = try
 			return o, values, nil
 		}
-		if bestErr == nil || err.start > bestErr.start {
+		if bestErr == nil || err.start > bestErr.start || err.start == bestErr.start && bestErr.syntax && !err.syntax {
 			bestErr = err
 		}
 	}

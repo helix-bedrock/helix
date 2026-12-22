@@ -3,7 +3,6 @@ package commands
 import (
 	"fmt"
 	"math"
-	"strings"
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/command"
@@ -212,40 +211,36 @@ func lookTarget(out *command.Output, t command.Targets) (mgl32.Vec3, bool) {
 		out.Fail("commands.generic.tooManyTargets")
 		return mgl32.Vec3{}, false
 	}
-	p, ok := t.List[0].(*player.Player)
+	feet, _, _, ok := player.TargetPosition(t.List[0])
 	if !ok {
 		out.Fail("commands.generic.noTargetMatch")
 		return mgl32.Vec3{}, false
 	}
-	return p.State().Position.Add(mgl32.Vec3{0, player.EyeHeight, 0}), true
+	return feet.Add(mgl32.Vec3{0, player.TargetEyeHeight(t.List[0]), 0}), true
 }
 
-// victimsOf are the players to move: those named, or the one running the command.
-func victimsOf(src command.Source, out *command.Output, list []command.Target) []*player.Player {
+// victimsOf are the players and entities to move: those named, or the one running the command.
+func victimsOf(src command.Source, out *command.Output, list []command.Target) []command.Target {
 	if list == nil {
 		if p, ok := player.SourcePlayer(src); ok {
-			return []*player.Player{p}
+			return []command.Target{p}
 		}
-		out.Fail("commands.generic.noTargetMatch")
-		return nil
-	}
-	var victims []*player.Player
-	for _, t := range list {
-		if p, ok := t.(*player.Player); ok {
-			victims = append(victims, p)
+		if c, ok := src.(*player.ContextSource); ok && c.Executor() != nil {
+			return []command.Target{c.Executor()}
 		}
 	}
-	if len(victims) == 0 {
+	if len(list) == 0 {
 		out.Fail("commands.generic.noTargetMatch")
 	}
-	return victims
+	return list
 }
 
 // tpPosition moves the victims to a position: in the dimension an /execute context runs in
 // (/execute in the_end run tp ~ ~ ~), else in their own dimensions.
 func tpPosition(src command.Source, out *command.Output, list []command.Target, dest command.Position, face facingRule) {
 	victims := victimsOf(src, out, list)
-	if len(victims) == 0 {
+	h, ok := player.SourceHost(src)
+	if len(victims) == 0 || !ok {
 		return
 	}
 	var dim *world.Dimension
@@ -253,12 +248,11 @@ func tpPosition(src command.Source, out *command.Output, list []command.Target, 
 		dim = c.Dimension()
 	}
 	feet := dest.Resolve(src)
-	names := make([]string, 0, len(victims))
+	names := targetNames(victims)
 	for _, v := range victims {
-		names = append(names, v.Name())
-		v.Run(func(p *player.Player) { moveVictim(p, dim, feet, face) })
+		moveVictim(h, v, dim, feet, face)
 	}
-	out.Success("commands.tp.success.coordinates", strings.Join(names, ", "),
+	out.Success("commands.tp.success.coordinates", names,
 		fmt.Sprintf("%.2f", feet[0]), fmt.Sprintf("%.2f", feet[1]), fmt.Sprintf("%.2f", feet[2]))
 }
 
@@ -268,33 +262,37 @@ func tpEntity(src command.Source, out *command.Output, list []command.Target, de
 		out.Fail("commands.generic.tooManyTargets")
 		return
 	}
-	to, ok := dest.List[0].(*player.Player)
+	to := dest.List[0]
+	feet, _, dim, ok := player.TargetPosition(to)
 	if !ok {
 		out.Fail("commands.generic.noTargetMatch")
 		return
 	}
 	victims := victimsOf(src, out, list)
-	if len(victims) == 0 {
+	h, ok := player.SourceHost(src)
+	if len(victims) == 0 || !ok {
 		return
 	}
-	st := to.State()
-	var dim *world.Dimension
-	if st.Region != nil {
-		dim = st.Region.Dimension()
-	}
-	names := make([]string, 0, len(victims))
+	names, toName := targetNames(victims), to.Name()
 	for _, v := range victims {
-		names = append(names, v.Name())
-		v.Run(func(p *player.Player) { moveVictim(p, dim, st.Position, keepRotation) })
+		moveVictim(h, v, dim, feet, keepRotation)
 	}
-	out.Success("commands.tp.success", strings.Join(names, ", "), to.Name())
+	out.Success("commands.tp.success", names, toName)
 }
 
-// moveVictim teleports one player. Runs: the player's region.
-func moveVictim(p *player.Player, dim *world.Dimension, feet mgl32.Vec3, face facingRule) {
-	own := world.Rotation{}
-	if e := p.Entity(); e != nil {
-		own = e.Rotation()
+// moveVictim teleports a player, on its own region, or an entity, at once. Runs: the source's
+// region.
+func moveVictim(h *player.Host, t command.Target, dim *world.Dimension, feet mgl32.Vec3, face facingRule) {
+	switch v := t.(type) {
+	case *player.Player:
+		v.Run(func(p *player.Player) {
+			own := world.Rotation{}
+			if e := p.Entity(); e != nil {
+				own = e.Rotation()
+			}
+			p.Teleport(dim, feet, face(own, feet))
+		})
+	case player.EntityTarget:
+		v.Teleport(h, dim, feet, face(v.Entity().Rotation(), feet))
 	}
-	p.Teleport(dim, feet, face(own, feet))
 }

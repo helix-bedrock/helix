@@ -3,6 +3,7 @@ package player
 import (
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/helix/command"
+	"github.com/helix-bedrock/helix/world"
 )
 
 // Removing entities (/remove): an entity is taken out of the world the way the engine takes
@@ -19,10 +20,11 @@ import (
 // player's region, the one that handed out an EntityTarget.
 func (p *Player) RemoveEntity(t command.Target) bool {
 	et, ok := t.(EntityTarget)
-	if !ok || et.e == nil {
-		return false
-	}
-	e := et.e
+	return ok && et.e != nil && p.s.takeOut(et.e, RemoveCommand)
+}
+
+// takeOut is RemoveEntity for any reason. Runs: the entity's region.
+func (h *Host) takeOut(e *world.Entity, why RemoveReason) bool {
 	r := e.Region()
 	if r == nil {
 		return false
@@ -118,11 +120,11 @@ func (p *Player) RemoveEntity(t command.Target) bool {
 		// Evoker fangs, lightning and other kinds with no state to let go.
 		e.Remove()
 	}
-	p.s.entityRemoved(e, RemoveCommand)
-	for _, m := range p.s.leashedTo(r, behavior.ID(e.UniqueID())) {
+	h.entityRemoved(e, why)
+	for _, m := range h.leashedTo(r, behavior.ID(e.UniqueID())) {
 		m.m.Unleash(false)
 	}
-	for _, b := range p.s.boatsLeashedTo(r, behavior.ID(e.UniqueID())) {
+	for _, b := range h.boatsLeashedTo(r, behavior.ID(e.UniqueID())) {
 		b.unleash(r, false)
 	}
 	return true

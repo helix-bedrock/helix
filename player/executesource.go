@@ -244,7 +244,7 @@ func TargetPosition(t command.Target) (feet mgl32.Vec3, rot world.Rotation, dim 
 		if r := e.e.Region(); r != nil {
 			dim = r.Dimension()
 		}
-		return e.e.Position(), e.e.Rotation(), dim, true
+		return e.feet(), e.e.Rotation(), dim, true
 	}
 	return mgl32.Vec3{}, world.Rotation{}, nil, false
 }
