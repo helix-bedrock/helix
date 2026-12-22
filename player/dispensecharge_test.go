@@ -82,6 +82,33 @@ func TestDispensedProjectileStart(t *testing.T) {
 	}
 }
 
+// TestDispensedProjectileStartVertical is where BDS 1.26.70 starts a projectile shot up or down:
+// 0.7 above or below the dispenser's middle, less 0.2, so 1.0 above its bottom or 0.4 below it.
+func TestDispensedProjectileStartVertical(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		face cube.Face
+		y    float32
+	}{{cube.FaceUp, 1}, {cube.FaceDown, -0.4}} {
+		for _, item := range []string{itemname.Snowball, itemname.WindCharge} {
+			p, d := shotScene(t, item)
+			onRegion(d, func(r *world.Region) {
+				setNamed(t, p, r, shotFrom, blockname.Dispenser, map[string]any{statename.FacingDirection: int32(c.face)})
+				p.s.chestAt(r, shotFrom).Inventory(r).SetItem(0, ItemStack{Name: item, Count: 64})
+			})
+			shot := shoot(t, p, d)
+			if shot == nil {
+				t.Fatalf("%s not shot", item)
+			}
+			onRegion(d, func(*world.Region) {
+				if want := (mgl32.Vec3{3.5, chargeFloor + 1 + c.y, 8.5}); shot.start.Sub(want).Len() > 1e-4 {
+					t.Errorf("%s facing %v starts at %v, want %v", item, c.face, shot.start, want)
+				}
+			})
+		}
+	}
+}
+
 // TestDispensedProjectileClick is which projectiles a dispenser of BDS 1.26.70 clicks for, at its
 // mouth, besides the launch sound.
 func TestDispensedProjectileClick(t *testing.T) {

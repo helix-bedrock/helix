@@ -29,6 +29,10 @@ const (
 	machineBucketPour = 1000
 	// ejectLow is how high above the bottom of the block an item thrown sideways starts.
 	ejectLow = 0.3
+	// shotDrop is how far below ejectReach from the centre a shot projectile starts, whichever
+	// way the dispenser faces: 0.3 above the bottom sideways, 1.0 above it facing up and 0.4
+	// below it facing down, as measured on BDS 1.26.70.
+	shotDrop = 0.2
 	// ejectUp is the upward speed, in blocks per tick, of an item thrown sideways or
 	// down; BDS throws an item from a machine facing down upwards too.
 	ejectUp = 0.2
@@ -924,6 +928,13 @@ type dispense struct {
 	at    mgl32.Vec3
 }
 
+// shotStart is where a projectile the dispenser shoots starts: at, shotDrop lower.
+func (d dispense) shotStart() mgl32.Vec3 {
+	at := d.at
+	at[1] -= shotDrop
+	return at
+}
+
 // takeOne takes one item from the slot fired.
 func (d dispense) takeOne() {
 	it := d.c.items[d.slot]
@@ -970,7 +981,7 @@ func (s *Host) dispenseSpecial(d dispense) bool {
 	case s.dispenseFirework(r, d.pos, d.face, d.at, it):
 		d.takeOne()
 	case dispensedProjectile(it.Name) != "":
-		if !s.dispenseProjectile(r, d.pos, d.mouth(), d.dir, it) {
+		if !s.dispenseProjectile(r, d.pos, d.shotStart(), d.dir, it) {
 			// Refused (or no definition): it stays, and nothing more happens.
 			return true
 		}
