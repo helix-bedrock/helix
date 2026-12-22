@@ -171,6 +171,11 @@ type Region struct {
 	crossing []*Entity
 	// listsHeld is set while chunks and entities tick, when such moves wait in crossing.
 	listsHeld bool
+	// addsWait is set while in may hold entities to add, so a chunk's tick looks through it only
+	// then. Set under inMu.
+	addsWait atomic.Bool
+	// adding is takeAdds' scratch list.
+	adding []*Entity
 	// flying are the entities with a Flight that tick this tick, in the order the chunks marked
 	// them (markActors); reused, empty between ticks.
 	flying []*Entity
@@ -227,6 +232,8 @@ type entry struct {
 	every bool
 	// arrival is a loaded chunk joining the region, which drain spreads over ticks.
 	arrival bool
+	// add is an entity new to the world to put in the region (Dimension.Add), in place of fn.
+	add *Entity
 }
 
 // ID returns the region's ID, unique within its dimension. Runs: anywhere.
@@ -595,6 +602,9 @@ func (r *Region) chunkAt(pos cube.Pos) (*Chunk, bool) {
 func (r *Region) post(e entry) {
 	r.inMu.Lock()
 	r.in = append(r.in, e)
+	if e.add != nil {
+		r.addsWait.Store(true)
+	}
 	r.inMu.Unlock()
 }
 
@@ -619,6 +629,7 @@ func (r *Region) tick() {
 	r.planViewers()
 	r.viewers = slices.DeleteFunc(r.viewers, func(v *Viewer) bool { return !r.updateViewer(v) })
 	t.mark(PhaseViewers)
+	r.takeAdds(mcdb.ChunkPos{}, true)
 	r.listsHeld = true
 	if r.simulating {
 		r.tickBlocks()
@@ -670,6 +681,7 @@ func (r *Region) tick() {
 func (r *Region) drain() {
 	r.inMu.Lock()
 	r.run, r.in = r.in, r.run[:0]
+	r.addsWait.Store(false)
 	r.inMu.Unlock()
 	start := time.Now()
 	late := r.late[:0]
@@ -682,9 +694,14 @@ func (r *Region) drain() {
 			late = append(late, e)
 			continue
 		}
-		if e.load {
+		switch {
+		case e.add != nil && r.chunks[e.pos] != nil:
+			r.addNew(e.add, true)
+		case e.add != nil:
+			r.runAt(e.pos, func(o *Region) { o.addNew(e.add, true) })
+		case e.load:
 			r.runAt(e.pos, e.fn)
-		} else {
+		default:
 			e.fn(r)
 		}
 	}
@@ -694,6 +711,7 @@ func (r *Region) drain() {
 	}
 	r.inMu.Lock()
 	r.in = append(append(r.run[:0:0], late...), r.in...)
+	r.addsWait.Store(true)
 	r.inMu.Unlock()
 	clear(late)
 }

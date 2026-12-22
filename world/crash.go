@@ -51,7 +51,7 @@ func (d *Dimension) saveClosing(r *Region) {
 // requeue puts back the work a drain that panicked had not come to yet, ahead of what was queued
 // since. What panicked is not run again. Runs: owner.
 func (r *Region) requeue() {
-	left := slices.DeleteFunc(slices.Clone(r.run), func(e entry) bool { return e.fn == nil })
+	left := slices.DeleteFunc(slices.Clone(r.run), func(e entry) bool { return e.fn == nil && e.add == nil })
 	clear(r.run)
 	r.run = r.run[:0]
 	if len(left) == 0 {
@@ -59,5 +59,6 @@ func (r *Region) requeue() {
 	}
 	r.inMu.Lock()
 	r.in = append(left, r.in...)
+	r.addsWait.Store(true)
 	r.inMu.Unlock()
 }

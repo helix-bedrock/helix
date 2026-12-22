@@ -297,6 +297,7 @@ func (d *Dimension) absorb(dst, src *Region) {
 	}
 	dst.inMu.Lock()
 	dst.in = append(dst.in, src.in...)
+	dst.addsWait.Store(true)
 	src.in = nil
 	dst.queueLoaded()
 	dst.inMu.Unlock()
@@ -445,6 +446,7 @@ func (d *Dimension) split(r *Region) {
 		})
 		r.syncPlayers()
 		r.inMu.Lock()
+		n.addsWait.Store(true)
 		r.in = slices.DeleteFunc(r.in, func(e entry) bool {
 			if e.every {
 				n.in = append(n.in, e)

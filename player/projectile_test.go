@@ -144,7 +144,7 @@ func TestArrowStaysInLoadedChunks(t *testing.T) {
 			return false
 		}
 		still++
-		return still > 3 && !arrow.waiting
+		return still > 3
 	})
 	onRegion(d, func(*world.Region) {
 		if arrow.Velocity()[0] < 1 || arrow.stuck || arrow.gone {
@@ -164,22 +164,6 @@ func TestArrowGoneBelowWorld(t *testing.T) {
 		arrow = p.s.SpawnProjectile(r.Dimension(), spec, mgl32.Vec3{3.5, low, 8.5}, mgl32.Vec3{0, -1, 0}, spec.Power, nil)
 	})
 	waitRegion(t, d, func(*world.Region) bool { return arrow.gone })
-}
-
-// A new one stays where it starts for its first tick, so players first see it there.
-func TestProjectileWaitsItsFirstTick(t *testing.T) {
-	t.Parallel()
-	p, d := machineWorld(t)
-	spec, _ := p.s.projectileSpec(nameArrow, arrowGroupPlayer)
-	at := mgl32.Vec3{3.5, 200, 4.5}
-	arrow := &Projectile{s: p.s, spec: spec, vel: mgl32.Vec3{0, 0, 3}, waiting: true}
-	arrow.entity = d.AddEntity(arrow.config(990001, 990001, at, world.Rotation{}))
-	onRegion(d, func(*world.Region) {
-		if arrow.waiting && arrow.entity.Position() != at {
-			t.Errorf("moved to %v while waiting", arrow.entity.Position())
-		}
-	})
-	waitRegion(t, d, func(*world.Region) bool { return arrow.entity.Position() != at })
 }
 
 // The definition's offset starts an arrow a little below the eyes.

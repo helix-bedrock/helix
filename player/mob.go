@@ -289,7 +289,7 @@ func (o *Mob) boxed() {
 func (o *Mob) config(pos mgl32.Vec3, rot world.Rotation) world.EntityConfig {
 	return world.EntityConfig{
 		UniqueID: int64(o.m.ID()), RuntimeID: o.m.RuntimeID(), Pos: pos, Rot: rot,
-		Owner: o, Actor: true, Spawn: o.spawnPackets, Move: o.movePacket, Physics: o.physics, Publish: o.publish, Serial: o.goals, Think: o.think, Input: o.apply, Save: o.saveEntity,
+		Owner: o, Actor: true, Added: o.added, Spawn: o.spawnPackets, Move: o.movePacket, Physics: o.physics, Publish: o.publish, Serial: o.goals, Think: o.think, Input: o.apply, Save: o.saveEntity,
 		TickAnywhere: o.isGlobal(), StaySeen: o.staySeen(),
 	}
 }
@@ -413,6 +413,23 @@ func (m *Mob) spawnPackets(e *world.Entity) []packet.Packet {
 func (m *Mob) movePacket(e *world.Entity) packet.Packet {
 	m.moves.update(e, mglVec(m.m.Body().Vel))
 	return nil
+}
+
+// added builds the mob from its definition and spawn event once it is in the world, so who sees
+// it is told at once what it is: as on BDS 1.26.70, where the first packet of a baby has its
+// scale and flag, before its first tick.
+func (m *Mob) added(e *world.Entity) {
+	if m.gone {
+		return
+	}
+	m.m.Build(e.Region())
+	if m.isWither() && m.witherNew {
+		m.witherNew = false
+		m.witherSpawned()
+	}
+	if m.needEquip {
+		m.equipFromTable(e.Region())
+	}
 }
 
 // physics moves the mob by what it decided last tick: the physics phase, maybe on another

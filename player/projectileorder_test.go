@@ -62,7 +62,7 @@ func flyScene(t *testing.T, ticks int, flights ...flyer) (hits []flightHit, ends
 			}
 			spec.Gravity = 0
 			o := p.s.newProjectile(spec, f.at.Add(mgl32.Vec3{0, y, 0}), mgl32.Vec3{1}, 1, nil)
-			o.vel, o.waiting, o.global = f.vel, false, f.global
+			o.vel, o.global = f.vel, f.global
 			o.add(d)
 			ends = append(ends, o)
 		}

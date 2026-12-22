@@ -212,10 +212,6 @@ func (m *Mob) tickWither(r *world.Region) {
 	if !m.isWither() || m.entity == nil || r == nil || m.gone {
 		return
 	}
-	if m.wither == nil && m.witherNew {
-		m.witherNew = false
-		m.witherSpawned()
-	}
 	if m.wither == nil {
 		m.wither = m.newWither()
 		m.witherLoad()

@@ -21,6 +21,7 @@ func TestMobFlagsChangedReuse(t *testing.T) {
 	if o == nil {
 		t.Fatal("no cow")
 	}
+	waitTicks(t, d, 3)
 	var allocs float64
 	var sent, resent int
 	onRegion(d, func(*world.Region) {
@@ -41,7 +42,7 @@ func TestMobFlagsChangedReuse(t *testing.T) {
 }
 
 // mobDataAllocs is what boxing the data values into the map costs; no map is made.
-const mobDataAllocs = 6
+const mobDataAllocs = 7
 
 // BenchmarkMobSave is one mob's save with its chunk.
 func BenchmarkMobSave(b *testing.B) {

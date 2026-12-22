@@ -446,6 +446,11 @@ func (d *Dimension) Close() error {
 // once the chunk is loaded, loading it if needed. After Close it does
 // nothing. Runs: anywhere.
 func (d *Dimension) RunAt(pos mcdb.ChunkPos, fn func(*Region)) {
+	d.runAt(pos, entry{fn: fn})
+}
+
+// runAt is RunAt for any entry, which it aims at the chunk at pos.
+func (d *Dimension) runAt(pos mcdb.ChunkPos, e entry) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if d.closing {
@@ -458,7 +463,8 @@ func (d *Dimension) RunAt(pos mcdb.ChunkPos, fn func(*Region)) {
 		d.claim(o, d.sectionOf(pos))
 		d.schedule(o)
 	}
-	o.post(entry{fn: fn, pos: pos, at: true, load: true})
+	e.pos, e.at, e.load = pos, true, true
+	o.post(e)
 }
 
 // Regions describes the dimension's regions, ordered by ID. Runs: anywhere.

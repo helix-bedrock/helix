@@ -718,6 +718,19 @@ func (m *Mob) TickPhysics(r *world.Region) (remove bool) {
 	return remove
 }
 
+// Build reads a new mob's parts from its definition, with what its init event adds, without
+// waiting for its first tick; what the event does to others waits for that tick's Apply. It does
+// nothing to a mob already built. Runs: the goroutine of region r, which the mob is in.
+func (m *Mob) Build(r *world.Region) {
+	m.v.r = r
+	if !m.inst.Changed() && m.inst.Components() != nil {
+		return
+	}
+	m.thinking = true
+	m.refresh()
+	m.thinking = false
+}
+
 // Publish takes the snapshot the other mobs read while they run Tick, so their goals see
 // where the mob moved to this tick. It may run at the same time as other mobs' Publish and
 // reads nothing of them.

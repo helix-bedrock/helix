@@ -602,9 +602,6 @@ type Projectile struct {
 	plan    flightPlan
 	planned bool
 
-	// waiting holds a new one still for its first tick. The players who see it are told
-	// after entities tick, so it would first show a whole tick's flight from where it started.
-	waiting bool
 	// owner is who shot it, if anyone. It passes through its owner for its first
 	// projectileOwnerGrace ticks of flight, as BDS does.
 	owner *Player
@@ -723,7 +720,7 @@ func (s *Host) SpawnProjectile(d *world.Dimension, spec ProjectileSpec, pos, dir
 // reaches its first AddActor (a thrown potion's type, its shooter).
 func (s *Host) newProjectile(spec ProjectileSpec, pos, dir mgl32.Vec3, speed float32, owner *Player) *Projectile {
 	uncertainty := max(spec.UncertaintyBase-spec.UncertaintyPerDifficulty*float32(s.Difficulty()), 0)
-	t := &Projectile{s: s, spec: spec, owner: owner, global: owner != nil, vel: aim(dir, speed, uncertainty), waiting: true, start: pos}
+	t := &Projectile{s: s, spec: spec, owner: owner, global: owner != nil, vel: aim(dir, speed, uncertainty), start: pos}
 	t.rot = flightRotation(t.vel)
 	return t
 }
@@ -818,10 +815,6 @@ func (t *Projectile) tick(e *world.Entity) {
 		return
 	}
 	if t.s.checkVoid(e); t.gone {
-		return
-	}
-	if t.waiting {
-		t.waiting = false
 		return
 	}
 	t.fly(r, e)
@@ -1011,7 +1004,7 @@ func (s *Host) inWater(r *world.Region, pos mgl32.Vec3) bool {
 // it hits is decided in its Flight, where the others are by then.
 func (t *Projectile) think(e *world.Entity) {
 	r := e.Region()
-	if r == nil || t.gone || t.waiting || t.stuck {
+	if r == nil || t.gone || t.stuck {
 		return
 	}
 	from := e.Position()

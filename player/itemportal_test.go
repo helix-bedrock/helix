@@ -91,12 +91,13 @@ func TestOrbSpread(t *testing.T) {
 			moved = moved || v.Len() > 0
 		}
 	}
+	// No orb ticks, so none falls, while the world is frozen.
+	d.Scheduler().Freeze()
 	onRegion(d, func(r *world.Region) {
 		for range 12 {
 			p.s.spawnOrbOrMerge(r, mgl32.Vec3{0.5, 10, 0.5}, 1)
 		}
-		// Asked for in this turn, it comes once the orbs are in the world and before they tick,
-		// when they fall.
+		// Asked for in this turn, it comes once the orbs are in the world.
 		d.RunAt(world.ChunkPos(0, 0), look)
 	})
 	<-checked

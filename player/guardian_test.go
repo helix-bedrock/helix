@@ -27,6 +27,8 @@ func TestGuardianSpikes(t *testing.T) {
 	var before, shot, after float32
 	onRegion(d, func(*world.Region) {
 		id := by.m.ID()
+		// It has ticked by now, and may have started to swim.
+		o.m.SetFlag(flagMobMoving, false)
 		before = by.Health()
 		o.hurtBy(1, id, causeProjectile)
 		shot = by.Health()

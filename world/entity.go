@@ -194,6 +194,9 @@ type EntityConfig struct {
 	// it an entity that is not a player's stands still where no simulation zone or ticking
 	// ticket reaches, as BDS ticks actors only in ticking chunks; a player's always ticks.
 	TickAnywhere bool
+	// Added runs once when Dimension.Add has put the entity in its region, before any player is
+	// shown it and before its first tick, on the region's tick. Nil does nothing.
+	Added func(e *Entity)
 	// Removed runs once the entity was removed, with its last state.
 	Removed func(e *Entity)
 	// Unloaded runs when the chunk of an entity that is not a player's
@@ -397,15 +400,17 @@ func (d *Dimension) NewEntity(conf EntityConfig) *Entity {
 }
 
 // Add puts an entity made by NewEntity in its viewer's region for a player, else in
-// the region that owns its chunk, on that region's next tick. An entity that is not
+// the region that owns its chunk. As on BDS, what is added before the chunks tick (by queued work
+// or a player) or by a block's tick in the entity's own chunk ticks in that same tick; what is
+// added later, by a block entity, an entity or a circuit, in the next. An entity that is not
 // a player's is unloaded at once (see EntityConfig.Unloaded) if nothing else keeps its
 // chunk loaded. Runs: anywhere.
 func (d *Dimension) Add(e *Entity) {
 	if e.conf.Viewer != nil {
-		d.postViewer(e.conf.Viewer, func(r *Region) { r.addNew(e) })
+		d.postViewer(e.conf.Viewer, func(r *Region) { r.addNew(e, true) })
 		return
 	}
-	d.RunAt(e.chunk, func(r *Region) { r.addNew(e) })
+	d.runAt(e.chunk, entry{add: e})
 }
 
 // AddEntity makes an entity of conf and adds it, as NewEntity then Add do. Runs: anywhere.
@@ -692,29 +697,81 @@ func (r *Region) AddEntityNow(conf EntityConfig) (*Entity, bool) {
 		return nil, false
 	}
 	e := &Entity{d: r.d, conf: conf, pos: conf.Pos, rot: conf.Rot, chunk: pos}
-	r.addNew(e)
-	r2 := r.d.entityView.Load()
-	for _, p := range r.players {
-		if p == e || !p.MaySee(e) || e.conf.VisibleTo != nil && !e.conf.VisibleTo(p) {
-			continue
-		}
-		dx, dz := pos[0]-p.chunk[0], pos[1]-p.chunk[1]
-		if dx*dx+dz*dz > r2 {
-			continue
-		}
-		p.known[e] = known{id: e.conf.UniqueID, seen: true}
-		for _, pk := range r.spawnPacketsFor(e, p) {
-			p.conf.Viewer.sendEntity(pk)
-		}
-	}
+	r.addNew(e, true)
 	return e, true
 }
 
 // addNew takes an entity new to the world into the region, which lets every stray one go to
-// its own chunk (settleStrays).
-func (r *Region) addNew(e *Entity) {
+// its own chunk (settleStrays). show has the players near it see it before it ticks.
+func (r *Region) addNew(e *Entity, show bool) {
 	r.d.CheckEntityChunks()
 	r.addEntity(e)
+	if e.conf.Added != nil && !e.gone {
+		e.conf.Added(e)
+	}
+	if show && e.conf.Viewer == nil && !e.gone {
+		r.showNew(e)
+	}
+}
+
+// showNew shows an entity new to the world to the players in range at once, not at the tick's
+// end, for one added before the chunks tick: it ticks before that, and on BDS 1.26.70 such an
+// entity is first seen where it starts (a summoned mob, a thrown snowball), but one a block's tick
+// adds is first seen where its first tick took it (a dispenser's egg, falling sand).
+func (r *Region) showNew(e *Entity) {
+	r2 := r.d.entityView.Load()
+	for _, p := range r.players {
+		dx, dz := e.chunk[0]-p.chunk[0], e.chunk[1]-p.chunk[1]
+		if dx*dx+dz*dz > r2 || !p.MaySee(e) || e.conf.VisibleTo != nil && !e.conf.VisibleTo(p) {
+			continue
+		}
+		if _, ok := p.known[e]; ok {
+			continue
+		}
+		p.known[e] = known{id: e.conf.UniqueID}
+		for _, pk := range r.spawnPacketsFor(e, p) {
+			p.conf.Viewer.sendEntity(pk)
+		}
+	}
+}
+
+// takeAdds puts the entities waiting to join the region in it without waiting for its next
+// drain, so they tick this tick: those of the chunk at pos, or of every chunk if all is set. An
+// entity whose chunk is not loaded, or has other work queued before it, waits for the drain.
+// Runs: owner, while nothing goes through the entity lists.
+func (r *Region) takeAdds(pos mcdb.ChunkPos, all bool) {
+	if !r.addsWait.Load() {
+		return
+	}
+	r.inMu.Lock()
+	kept, waits := r.in[:0], false
+	for _, q := range r.in {
+		if q.add != nil && (all || q.pos == pos) && r.chunks[q.pos] != nil && !queuedAt(kept, q.pos) {
+			r.adding = append(r.adding, q.add)
+			continue
+		}
+		waits = waits || q.add != nil
+		kept = append(kept, q)
+	}
+	clear(r.in[len(kept):])
+	r.in = kept
+	r.addsWait.Store(waits)
+	r.inMu.Unlock()
+	for i, e := range r.adding {
+		r.adding[i] = nil
+		r.addNew(e, all)
+	}
+	r.adding = r.adding[:0]
+}
+
+// queuedAt reports whether list holds work at the chunk at pos.
+func queuedAt(list []entry, pos mcdb.ChunkPos) bool {
+	for i := range list {
+		if list[i].at && list[i].pos == pos {
+			return true
+		}
+	}
+	return false
 }
 
 // addEntity takes an entity into the region.
