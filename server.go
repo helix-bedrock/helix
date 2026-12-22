@@ -5,14 +5,12 @@ package helix
 
 import (
 	"context"
-	"crypto/ecdsa"
 	"crypto/rand"
 	"encoding/binary"
 	"errors"
 	"fmt"
 	"io/fs"
 	"log/slog"
-	"net"
 	"os"
 	"runtime/debug"
 	"strings"
@@ -20,14 +18,11 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/helix-bedrock/helix/server/plugin"
-
-	"github.com/helix-bedrock/helix/block/liquid"
-
-	"github.com/google/uuid"
+	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix/block/fall"
 	"github.com/helix-bedrock/helix/block/farm"
 	"github.com/helix-bedrock/helix/block/fire"
+	"github.com/helix-bedrock/helix/block/liquid"
 	"github.com/helix-bedrock/helix/circuit"
 	"github.com/helix-bedrock/helix/command"
 	"github.com/helix-bedrock/helix/command/vanilla"
@@ -42,224 +37,11 @@ import (
 	"github.com/helix-bedrock/helix/server/ops"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
-	"github.com/helix-bedrock/helix/world/generator"
-	"github.com/helix-bedrock/nethernet"
 	"github.com/helix-bedrock/protocol/auth"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/hxdb"
 	"github.com/helix-bedrock/world/mcdb"
-
-	"github.com/helix-bedrock/helix-data/itemname"
 )
-
-// Config configures a Server. Start from [DefaultConfig].
-type Config struct {
-	// Log receives the server's log. If nil, slog.Default().
-	Log *slog.Logger
-	// Name is the server name in the server list.
-	Name string
-	// LevelName is the world's name: its folder in WorldsDir, the name a
-	// new world gets, and the name in the server list on LAN.
-	LevelName string
-	// WorldsDir is the folder worlds are kept in, as BDS's worlds folder.
-	WorldsDir string
-	// StructuresDir is a folder of .mcstructure files that structure blocks and /structure
-	// load from, laid out as a behaviour pack's structures folder: <namespace>/<name>.mcstructure,
-	// and for the mystructure namespace also <name>.mcstructure. It is looked in after
-	// structures kept in memory and before the world. Helix's own addition (BDS reads them only
-	// from behaviour packs); empty reads no folder.
-	StructuresDir string
-	// TracePackets names packet types logged whole, both ways, at info level (such as
-	// "Interact", "ItemStackRequest"), for in-game testing. Empty logs none.
-	TracePackets []string
-	// Storage replaces where the world and players are kept.
-	Storage StorageConfig
-	// WorldType names how chunks the world has not saved are made: a name in
-	// Generators, by default "vanilla" (BDS's terrain), "flat" or "void". Empty
-	// means the type level.dat names, and vanilla for a new world. A type set
-	// here is written to level.dat, so the world stays that type.
-	WorldType string
-	// WorldTypeOptions is the type's own setting: for vanilla the path of a
-	// worldgen JSON file that changes the world (biomes, features,
-	// structures, terrain), for flat the layers as FlatWorldLayers JSON.
-	// Empty means the type's defaults.
-	WorldTypeOptions string
-	// Generators are the world types WorldType picks from. DefaultConfig
-	// fills in vanilla, flat and void; add your own here. Nil means those
-	// three.
-	Generators generator.Types
-	// Seed is a new world's seed, BDS's level-seed. Nil means a random one.
-	// An existing world keeps its own.
-	Seed *int64
-	// Generator, when set, makes the overworld's chunks instead of the world
-	// type: for a generator built outside the type table.
-	Generator world.Generator
-	// BlockTicker gives blocks their ticks and their reactions to changes
-	// beside them. Nil means vanilla's, which so far is water and lava
-	// (package liquid).
-	BlockTicker world.BlockTicker
-	// ViewDistance is the largest view radius in chunks a player gets,
-	// BDS's view-distance.
-	ViewDistance int32
-	// TickDistance is the radius in chunks kept loaded and ticked around
-	// each player, BDS's tick-distance.
-	TickDistance int32
-	// EntityViewRadius2 is the square of the radius in chunks within which
-	// players see other players and entities, whatever the view and tick
-	// distances; see world.Config.EntityViewRadius2.
-	EntityViewRadius2 int32
-	// MobSpawning lets mobs spawn on their own (the natural spawner, structure mobs and
-	// mineshaft carts) where level.dat's domobspawning allows it. Off by default: false keeps
-	// every world's spawning off whatever its game rule says. server.properties' mob-spawning.
-	// Monster spawners and spawn eggs still work.
-	MobSpawning bool
-	// Achievements lets players earn achievements, as BDS does in a world without cheats. Off by
-	// default: the world is sent as one with achievements disabled. On, the world's cheats start
-	// off whatever AllowCheats says, because a client earns nothing in a world with them: players,
-	// operators too, can run only the commands BDS lets them run then. A world that was last saved
-	// with cheats on, or whose default game mode is creative, loses its achievements for good; a new
-	// world is made in survival instead of creative.
-	// server.properties' achievements.
-	Achievements bool
-	// DefaultPermission is the permission level of players joining for the first time: visitor,
-	// member or operator. Nil means member. The operator list and what a player was given since
-	// win over it. Operators can change it until the server stops, in the permission screen.
-	// server.properties' default-player-permission-level.
-	DefaultPermission *ops.Level
-	// AllowCheats lets players run cheat commands (/give, /time and most others) at the
-	// permission each needs. server.properties' allow-cheats; /changesetting changes it while
-	// the server runs. The console runs every command either way.
-	AllowCheats bool
-	// TickCores is how many goroutines tick the world's regions, shared by
-	// every dimension. 0 means one per CPU; 1 ticks regions one after
-	// another in a fixed order, for debugging and exact reproduction.
-	TickCores int
-	// Setup runs at boot after vanilla is registered, before everything is
-	// frozen: plugins register, replace and delete blocks, items, biomes
-	// and entity types, and replace or wrap packet handlers here. Nil means
-	// vanilla only.
-	Setup func(s *Setup) error
-	// Plugins are the plugins compiled into the server. They are set up after Setup ran, each
-	// after those it depends on, and enabled when Run starts. Later: [Server.Plugins].
-	Plugins []AnyPlugin
-	// PluginPanics is how often a plugin may panic before it is turned off; by default any
-	// number of times.
-	PluginPanics PanicLimit
-	// Redstone is every number redstone runs by: hopper timing, delays, signal reach and
-	// the rest. Its zero value means [circuit.DefaultConfig], BDS's numbers. Change it
-	// while running with [Server.SetRedstone].
-	Redstone circuit.Config
-	// MaxPlayers is how many players may be online at once.
-	MaxPlayers int
-	// OnlineMode requires every player to be signed in to Xbox Live. With it off, the
-	// operator list grants nothing, since any client may claim any name or XUID.
-	OnlineMode bool
-	// OperatorsFile is the operator list, BDS's permissions.json: the players who join as
-	// operators (or members or visitors), by XUID or by a name bound to the first
-	// Xbox Live account that joins with it (package ops). It is read again when it changes
-	// and on /permission reload. Empty keeps the list in memory only.
-	OperatorsFile string
-	// NetherNet configures the NetherNet transport, BDS's default.
-	NetherNet NetherNetConfig
-	// RakNet configures the RakNet transport.
-	RakNet RakNetConfig
-	// Transports are more transports to serve besides NetherNet and RakNet: a plugin's own,
-	// or a network.Memory for bots in the same process (package sim).
-	Transports []network.Transport
-	// Network configures the login sequence.
-	Network network.Config
-	// Auth configures the Xbox Live token checks used in online mode.
-	Auth auth.Config
-}
-
-// NetherNetConfig configures the NetherNet transport.
-type NetherNetConfig struct {
-	// Enabled turns the transport on.
-	Enabled bool
-	// Address is the TCP address of the HTTP signaling endpoint.
-	Address string
-	// IdentityKeyPath is the server identity key file. When it is missing,
-	// a key is generated for this run only, as BDS does, unless
-	// SaveIdentityKey is set.
-	IdentityKeyPath string
-	// SaveIdentityKey saves a generated identity key to IdentityKeyPath, so
-	// players do not have to trust the server again after a restart. BDS
-	// saves it only on the "serveridentity save" command.
-	SaveIdentityKey bool
-	// LAN answers players looking for games on this network, BDS's LAN
-	// signaling.
-	LAN bool
-	// UDPPort carries every connection over one UDP port when not 0, so one
-	// forwarded port is enough. BDS gives each connection its own port.
-	UDPPort uint16
-	// PortMappings is BDS's server-port-mappings: public:local single ports.
-	PortMappings string
-	// SignInID is BDS's nethernet-id, a UUID. When set, the server signs in to
-	// Microsoft's signaling service as BDS does.
-	SignInID string
-	// ApplicationID and ApplicationTenantID are BDS's application-id and
-	// application-tenant-id, the owner's Azure application that signs in with
-	// the certificate in AppCertificate.pfx.
-	ApplicationID, ApplicationTenantID string
-	// UDPPorts is BDS's server-udp-ports: ports or ranges, each maybe
-	// public:local, with maybe an address first. With UDPPort 0, connections
-	// take their local port from them.
-	UDPPorts string
-	// PublicIP is BDS's server-public-ip, the address players outside this
-	// network reach the server on, for a server behind a router. Empty offers
-	// only the machine's own addresses.
-	PublicIP string
-	// LateIdentityCheck leaves checking who signed a client's identity to the login, as BDS does.
-	// By default, online mode refuses a fake one before setting up a connection.
-	LateIdentityCheck bool
-	// AllowAnonymous accepts clients that send no NetherNet identity. BDS
-	// 1.26.60 refuses them (signaling error 37, IdentityNotAllowed) even
-	// with online mode off, so it is off by default; turn it on only for
-	// custom clients on a trusted network.
-	AllowAnonymous bool
-}
-
-// RakNetConfig configures the RakNet transport.
-type RakNetConfig struct {
-	// Enabled turns the transport on.
-	Enabled bool
-	// Address is the UDP address listened on.
-	Address string
-}
-
-// DefaultConfig returns BDS 1.26.60's defaults where Helix has the same
-// setting: the name, the world worlds/Bedrock level, 10 players, a view
-// distance of 32 chunks, a tick distance of 4, entities seen within BDS's
-// 57-chunk disc, online mode, NetherNet on port 19132 with the identity key in
-// keys/server_identity_key.pem, each connection on its own UDP port, and LAN
-// signaling on. Helix differs in one way: RakNet is off, as Minecraft is
-// removing it. Turn it on with RakNet.Enabled. For one forwarded UDP port, which
-// BDS cannot do, set NetherNet.UDPPort.
-func DefaultConfig() Config {
-	return Config{
-		Name:              "Dedicated Server",
-		LevelName:         "Bedrock level",
-		WorldsDir:         "worlds",
-		StructuresDir:     "structures",
-		MaxPlayers:        10,
-		AllowCheats:       true,
-		ViewDistance:      32,
-		TickDistance:      world.DefaultConfig().SimulationDistance,
-		EntityViewRadius2: world.DefaultConfig().EntityViewRadius2,
-		OnlineMode:        true,
-		OperatorsFile:     ops.FileName,
-		NetherNet: NetherNetConfig{
-			Enabled:         true,
-			Address:         ":19132",
-			IdentityKeyPath: nethernet.DefaultIdentityKeyPath,
-			LAN:             true,
-		},
-		RakNet:     RakNetConfig{Address: ":19132"},
-		Network:    network.DefaultConfig(),
-		Redstone:   circuit.DefaultConfig(),
-		Generators: generator.Default(),
-	}
-}
 
 // Server is a Helix server. Its methods are safe for use by many goroutines
 // at once.
@@ -500,20 +282,6 @@ func (s *Server) runDone(err *error) {
 	}
 }
 
-// startAuth starts the Xbox Live token checks. BDS sets them up at startup; if
-// Microsoft's services are down, players are refused with HostWithoutKeys until a retry
-// in the background succeeds.
-func (s *Server) startAuth(ctx context.Context) {
-	if s.auth == nil {
-		return
-	}
-	if err := s.auth.Start(ctx); err != nil {
-		s.log.Warn("Xbox Live checks are not ready; players cannot join until they are", "err", err)
-		return
-	}
-	s.log.Info("Xbox Live checks ready", "issuer", s.auth.Issuer(), "clock offset", s.auth.Offset())
-}
-
 // itemContents is the world store's item contents records, if it keeps them (hxdb).
 func (s *Server) itemContents() player.ItemContents {
 	if ic, ok := s.worldStore.(player.ItemContents); ok {
@@ -639,133 +407,6 @@ func (s *Server) hookCircuits(host *player.Host) {
 	}
 }
 
-// accept admits every connection the listener takes until it closes.
-func (s *Server) accept(host *player.Host) {
-	for {
-		c, err := s.listener.Accept()
-		if err != nil {
-			break
-		}
-		host.Admit(c, s.updateStatus)
-	}
-	_ = s.listener.Close()
-}
-
-func (s *Server) openTransports() error {
-	if s.conf.NetherNet.Enabled {
-		key, err := s.identityKey()
-		if err != nil {
-			return err
-		}
-		t, err := network.NetherNet(network.NetherNetConfig{
-			Address: s.conf.NetherNet.Address, IdentityKey: key, UDPPort: s.conf.NetherNet.UDPPort, UDPPorts: s.conf.NetherNet.UDPPorts, PortMappings: s.conf.NetherNet.PortMappings, LAN: s.conf.NetherNet.LAN, PublicIP: s.conf.NetherNet.PublicIP,
-			SignInID: s.conf.NetherNet.SignInID, ApplicationID: s.conf.NetherNet.ApplicationID, ApplicationTenantID: s.conf.NetherNet.ApplicationTenantID,
-			AllowAnonymous: s.conf.NetherNet.AllowAnonymous, VerifyToken: s.earlyTokenCheck(), Log: s.log.With("part", "nethernet"),
-		})
-		if err != nil {
-			return err
-		}
-		s.listener.Serve(t)
-		s.log.Info("NetherNet listening", "addr", t.Addr())
-	}
-	if s.conf.RakNet.Enabled {
-		t, err := network.RakNet(s.conf.RakNet.Address, s.log.With("part", "raknet"))
-		if err != nil {
-			return err
-		}
-		s.listener.Serve(t)
-		s.log.Info("RakNet listening", "addr", t.Addr())
-	}
-	for _, t := range s.conf.Transports {
-		s.listener.Serve(t)
-	}
-	return nil
-}
-
-// earlyTokenCheck is the check of the tokens NetherNet offers carry, in online mode: whether the
-// same service vouched for them as for logins. Helix's own rule, beyond BDS, which checks at the
-// login only. Without keys yet it lets offers through, and the login says why it cannot.
-func (s *Server) earlyTokenCheck() func(string) error {
-	if s.auth == nil || s.conf.NetherNet.LateIdentityCheck {
-		return nil
-	}
-	return func(token string) error {
-		if err := s.auth.VerifySignature(token); err != nil && !errors.Is(err, auth.ErrNoKeys) {
-			return err
-		}
-		return nil
-	}
-}
-
-// identityKey loads the server identity key, or makes one as BDS does.
-func (s *Server) identityKey() (*ecdsa.PrivateKey, error) {
-	path := s.conf.NetherNet.IdentityKeyPath
-	if path == "" {
-		key, err := nethernet.GenerateIdentityKey()
-		s.log.Warn("no identity key file set; players must trust the server again after every restart")
-		return key, err
-	}
-	key, saved, err := nethernet.LoadOrGenerateIdentityKey(path)
-	if err != nil {
-		return nil, err
-	}
-	switch {
-	case saved:
-		s.log.Info("server identity key loaded", "path", path)
-	case s.conf.NetherNet.SaveIdentityKey:
-		if err := nethernet.SaveIdentityKey(path, key); err != nil {
-			return nil, err
-		}
-		s.log.Info("server identity key generated and saved", "path", path)
-	default:
-		s.log.Warn("server identity key generated for this run only; players must trust the server again after a restart", "path", path)
-	}
-	return key, nil
-}
-
-// checkAlreadyOnline refuses a player whose identity is already online, as
-// BDS does with ServerIdConflict.
-func (s *Server) checkAlreadyOnline(_ context.Context, lg *network.Login) error {
-	if s.online(lg.Identity.Identity) {
-		return network.Refuse(packet.DisconnectReasonServerIdConflict, "", errors.New("already online"))
-	}
-	return nil
-}
-
-// checkServerFull refuses players beyond MaxPlayers, as BDS does after
-// encryption with ServerFull.
-func (s *Server) checkServerFull(_ context.Context, _ *network.Login) error {
-	if s.PlayerCount() >= s.maxPlayers() {
-		return network.Refuse(packet.DisconnectReasonServerFull, "", errors.New("server full"))
-	}
-	return nil
-}
-
-// checkPlugins fires the LoginEvent: a plugin may refuse the player.
-func (s *Server) checkPlugins(_ context.Context, lg *network.Login) error {
-	host := s.players.Load()
-	if host == nil {
-		return nil
-	}
-	if refused, message := host.Login(lg); refused {
-		return network.Refuse(packet.DisconnectReasonKicked, message, errors.New("refused by a plugin"))
-	}
-	return nil
-}
-
-func (s *Server) online(identity string) bool {
-	id, err := uuid.Parse(identity)
-	if err != nil {
-		return false
-	}
-	host := s.players.Load()
-	if host == nil {
-		return false
-	}
-	_, ok := host.Find(id)
-	return ok
-}
-
 // buildRegistry registers vanilla (the registry and the player setup),
 // runs Config.Setup and the plugins' Setup, and freezes the registry. The player setup is frozen
 // when Run starts the players. It runs once, in New, before any transport
@@ -832,126 +473,6 @@ func (s *Server) Registry() *registry.Registry { return s.reg }
 // Host returns what runs the players, nil until Run started.
 func (s *Server) Host() *player.Host { return s.players.Load() }
 
-// TPS is the server's ticks per second: the mean TPS of every region of every dimension
-// (world.Region.TPS), world.MaxTPS with none. One lagging region pulls it down only by its
-// share; Dimension.Regions gives each region's own. Runs: anywhere.
-func (s *Server) TPS() float64 {
-	sum, n := 0.0, 0
-	for _, d := range []*world.Dimension{s.overworld, s.nether, s.end} {
-		if d == nil {
-			continue
-		}
-		ds, dn := d.SumTPS()
-		sum, n = sum+ds, n+dn
-	}
-	if n == 0 {
-		return world.MaxTPS
-	}
-	return sum / float64(n)
-}
-
-// SetTickRate runs the world at tps ticks a second, from 1 to 10000 (outside that it is
-// clamped); world.MaxTPS (20, BDS's rate) is normal. The world's tick counts at the rate
-// set; how often regions really tick is up to the machine (TickTimes, TPS). A test and debugging tool: everything
-// that counts ticks (regions, scheduled block ticks, the time of day, weather, plugin
-// tasks) speeds up or slows down together, while clients still run at their own 20. Runs:
-// anywhere, after Run started.
-func (s *Server) SetTickRate(tps float64) {
-	if h := s.players.Load(); h != nil {
-		h.SetTickRate(tps)
-	}
-}
-
-// TickRate is the tick rate the world aims for: world.MaxTPS unless SetTickRate changed it.
-// Runs: anywhere.
-func (s *Server) TickRate() float64 {
-	if s.ticker == nil {
-		return world.MaxTPS
-	}
-	return float64(time.Second) / float64(s.ticker.TickLength())
-}
-
-// TickState reads what the world's ticks are doing: running, frozen, stepping or sprinting
-// (with the ticks left), the world's tick and the tick length. Runs: anywhere.
-func (s *Server) TickState() world.TickState {
-	if h := s.players.Load(); h != nil {
-		return h.TickState()
-	}
-	return world.TickState{Length: world.TickDuration}
-}
-
-// TickTimes sums up the last 100 simulated region ticks: their mean, P50, P95 and P99.
-// Runs: anywhere.
-func (s *Server) TickTimes() world.TickTimeStats {
-	if s.ticker == nil {
-		return world.TickTimeStats{}
-	}
-	return s.ticker.TickTimes()
-}
-
-// FreezeTicks stops the world's simulation (Helix's own; BDS has no tick freeze): mobs and
-// other entities, block ticks, random ticks, block entities, liquids, fire, crops,
-// redstone, spawning, the time of day and the weather stand still. Players are never
-// frozen, and what a player rides keeps ticking. It reports whether that changed anything.
-// A player.TickStateEvent listener can refuse it (player.ErrTickStateCancelled), as it can
-// every call below. Neither this nor the tick rate is saved: a restart runs normally.
-// Runs: anywhere, after Run started.
-func (s *Server) FreezeTicks() (bool, error) {
-	if h := s.players.Load(); h != nil {
-		return h.FreezeTicks()
-	}
-	return false, nil
-}
-
-// UnfreezeTicks lets the world's simulation run again, ending a step; during a sprint it
-// sets what the world goes back to. It reports whether that changed anything. Runs:
-// anywhere, after Run started.
-func (s *Server) UnfreezeTicks() (bool, error) {
-	if h := s.players.Load(); h != nil {
-		return h.UnfreezeTicks()
-	}
-	return false, nil
-}
-
-// StepTicks runs n ticks (1 to world.MaxTickRun) of a frozen world at the tick rate, after
-// which it is frozen again: every region runs exactly n. world.ErrNotFrozen when the world
-// is not frozen. Runs: anywhere, after Run started.
-func (s *Server) StepTicks(n int64) error {
-	if h := s.players.Load(); h != nil {
-		return h.StepTicks(n)
-	}
-	return world.ErrNotFrozen
-}
-
-// StopStepTicks ends a step early, leaving the world frozen; it reports whether a step was
-// running. Runs: anywhere, after Run started.
-func (s *Server) StopStepTicks() (bool, error) {
-	if h := s.players.Load(); h != nil {
-		return h.StopStepTicks()
-	}
-	return false, nil
-}
-
-// SprintTicks runs n ticks (1 to world.MaxTickRun) of the world as fast as it can, frozen
-// or not, then puts it back to running or frozen, whichever it was, and calls done (nil for
-// none) with how it went, on a goroutine of the scheduler's. A sprint already running is
-// replaced. Runs: anywhere, after Run started.
-func (s *Server) SprintTicks(n int64, done func(world.SprintResult)) error {
-	if h := s.players.Load(); h != nil {
-		return h.SprintTicks(n, done)
-	}
-	return world.ErrTickCount
-}
-
-// StopSprintTicks ends a sprint early; it reports whether one was running. Runs: anywhere,
-// after Run started.
-func (s *Server) StopSprintTicks() (bool, error) {
-	if h := s.players.Load(); h != nil {
-		return h.StopSprintTicks()
-	}
-	return false, nil
-}
-
 // Players returns the players online. Empty until Run started.
 func (s *Server) Players() []*player.Player {
 	if host := s.players.Load(); host != nil {
@@ -960,103 +481,8 @@ func (s *Server) Players() []*player.Player {
 	return nil
 }
 
-// SetItemLifetime changes how many ticks old items vanish at, for every item
-// without its own lifetime, also those already in the world. Vanilla's is 6000;
-// player.ItemLifetimeForever keeps them. Does nothing until Run started: to set
-// it from the start, use player.Systems' ItemLifetime in Config.Setup.
-func (s *Server) SetItemLifetime(by *plugin.Owner, ticks int32) {
-	if host := s.players.Load(); host != nil {
-		host.SetItemLifetime(by, ticks)
-	}
-}
-
-// SetTuning changes a player.Tune for every player without its own value, false if
-// it could not. Does nothing until Run started: to set a default from the start, use
-// player.Setup's SetTuning in Config.Setup.
-func (s *Server) SetTuning(by *plugin.Owner, t player.Tune, v float32) bool {
-	host := s.players.Load()
-	return host != nil && host.SetTuning(by, t, v)
-}
-
-// EditEnchantment changes a registered enchantment while the server runs. fn gets a
-// copy, and may run more than once.
-func (s *Server) EditEnchantment(by *plugin.Owner, id int16, fn func(e *player.Enchantment)) bool {
-	host := s.players.Load()
-	return host != nil && host.EditEnchantment(by, id, fn)
-}
-
-// ClearTuning puts a player.Tune back to its default.
-func (s *Server) ClearTuning(by *plugin.Owner, t player.Tune) {
-	if host := s.players.Load(); host != nil {
-		host.ClearTuning(by, t)
-	}
-}
-
-// ClearAllTuning puts every player.Tune back to its default.
-func (s *Server) ClearAllTuning(by *plugin.Owner) {
-	if host := s.players.Load(); host != nil {
-		host.ClearAllTuning(by)
-	}
-}
-
 // PlayerCount returns how many players are online.
 func (s *Server) PlayerCount() int { return len(s.Players()) }
-
-// maxPlayers is how many players may be online at once: the configuration's number until
-// /setmaxplayers changes it.
-func (s *Server) maxPlayers() int {
-	if h := s.Host(); h != nil {
-		return h.MaxPlayers()
-	}
-	return s.conf.MaxPlayers
-}
-
-func (s *Server) updateStatus() {
-	st := network.Status{
-		Name: s.conf.Name, LevelName: s.conf.LevelName, Players: s.PlayerCount(), MaxPlayers: s.maxPlayers(),
-		GameMode: "Survival", ServerID: s.serverID, Port: port(s.conf.NetherNet.Address), PortV6: port(s.conf.NetherNet.Address),
-		OnlineAuth: s.conf.OnlineMode, SelfSignedAuth: !s.conf.OnlineMode,
-	}
-	s.listener.SetStatus(st)
-}
-
-// port returns the port of an address, or 19132.
-func port(addr string) uint16 {
-	_, p, err := net.SplitHostPort(addr)
-	if err != nil {
-		return 19132
-	}
-	var n uint16
-	if _, err := fmt.Sscan(p, &n); err != nil {
-		return 19132
-	}
-	return n
-}
-
-// clockSyncTicks is how often BDS tells clients the time.
-const clockSyncTicks = 256
-
-// Clock returns the world clock. Valid once the world is open. Safe from any goroutine.
-func (s *Server) Clock() *daytime.Clock { return s.clock }
-
-// SetTime changes the time and tells everyone online. Safe from any goroutine.
-func (s *Server) SetTime(time int32) {
-	s.clock.Set(time)
-	if host := s.players.Load(); host != nil {
-		host.SyncClocks()
-	}
-}
-
-// SetRandomTickSpeed changes the randomtickspeed game rule in every dimension from the next
-// tick on. level.dat keeps its own value, so a restart goes back to it. Valid once the world is
-// open. Safe from any goroutine.
-func (s *Server) SetRandomTickSpeed(speed int32) {
-	for _, d := range []*world.Dimension{s.overworld, s.nether, s.end} {
-		if d != nil {
-			d.SetRandomTickSpeed(speed)
-		}
-	}
-}
 
 // SetBorderBlocks turns the walls of border blocks on or off in every dimension (see
 // world.Dimension.SetBorderBlocks; BDS has no such switch). A restart turns them on again.

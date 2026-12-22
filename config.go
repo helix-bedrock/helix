@@ -1,0 +1,222 @@
+package helix
+
+import (
+	"log/slog"
+
+	"github.com/helix-bedrock/helix/circuit"
+	"github.com/helix-bedrock/helix/server/network"
+	"github.com/helix-bedrock/helix/server/ops"
+	"github.com/helix-bedrock/helix/world"
+	"github.com/helix-bedrock/helix/world/generator"
+	"github.com/helix-bedrock/nethernet"
+	"github.com/helix-bedrock/protocol/auth"
+)
+
+// Config configures a Server. Start from [DefaultConfig].
+type Config struct {
+	// Log receives the server's log. If nil, slog.Default().
+	Log *slog.Logger
+	// Name is the server name in the server list.
+	Name string
+	// LevelName is the world's name: its folder in WorldsDir, the name a
+	// new world gets, and the name in the server list on LAN.
+	LevelName string
+	// WorldsDir is the folder worlds are kept in, as BDS's worlds folder.
+	WorldsDir string
+	// StructuresDir is a folder of .mcstructure files that structure blocks and /structure
+	// load from, laid out as a behaviour pack's structures folder: <namespace>/<name>.mcstructure,
+	// and for the mystructure namespace also <name>.mcstructure. It is looked in after
+	// structures kept in memory and before the world. Helix's own addition (BDS reads them only
+	// from behaviour packs); empty reads no folder.
+	StructuresDir string
+	// TracePackets names packet types logged whole, both ways, at info level (such as
+	// "Interact", "ItemStackRequest"), for in-game testing. Empty logs none.
+	TracePackets []string
+	// Storage replaces where the world and players are kept.
+	Storage StorageConfig
+	// WorldType names how chunks the world has not saved are made: a name in
+	// Generators, by default "vanilla" (BDS's terrain), "flat" or "void". Empty
+	// means the type level.dat names, and vanilla for a new world. A type set
+	// here is written to level.dat, so the world stays that type.
+	WorldType string
+	// WorldTypeOptions is the type's own setting: for vanilla the path of a
+	// worldgen JSON file that changes the world (biomes, features,
+	// structures, terrain), for flat the layers as FlatWorldLayers JSON.
+	// Empty means the type's defaults.
+	WorldTypeOptions string
+	// Generators are the world types WorldType picks from. DefaultConfig
+	// fills in vanilla, flat and void; add your own here. Nil means those
+	// three.
+	Generators generator.Types
+	// Seed is a new world's seed, BDS's level-seed. Nil means a random one.
+	// An existing world keeps its own.
+	Seed *int64
+	// Generator, when set, makes the overworld's chunks instead of the world
+	// type: for a generator built outside the type table.
+	Generator world.Generator
+	// BlockTicker gives blocks their ticks and their reactions to changes
+	// beside them. Nil means vanilla's, which so far is water and lava
+	// (package liquid).
+	BlockTicker world.BlockTicker
+	// ViewDistance is the largest view radius in chunks a player gets,
+	// BDS's view-distance.
+	ViewDistance int32
+	// TickDistance is the radius in chunks kept loaded and ticked around
+	// each player, BDS's tick-distance.
+	TickDistance int32
+	// EntityViewRadius2 is the square of the radius in chunks within which
+	// players see other players and entities, whatever the view and tick
+	// distances; see world.Config.EntityViewRadius2.
+	EntityViewRadius2 int32
+	// MobSpawning lets mobs spawn on their own (the natural spawner, structure mobs and
+	// mineshaft carts) where level.dat's domobspawning allows it. Off by default: false keeps
+	// every world's spawning off whatever its game rule says. server.properties' mob-spawning.
+	// Monster spawners and spawn eggs still work.
+	MobSpawning bool
+	// Achievements lets players earn achievements, as BDS does in a world without cheats. Off by
+	// default: the world is sent as one with achievements disabled. On, the world's cheats start
+	// off whatever AllowCheats says, because a client earns nothing in a world with them: players,
+	// operators too, can run only the commands BDS lets them run then. A world that was last saved
+	// with cheats on, or whose default game mode is creative, loses its achievements for good; a new
+	// world is made in survival instead of creative.
+	// server.properties' achievements.
+	Achievements bool
+	// DefaultPermission is the permission level of players joining for the first time: visitor,
+	// member or operator. Nil means member. The operator list and what a player was given since
+	// win over it. Operators can change it until the server stops, in the permission screen.
+	// server.properties' default-player-permission-level.
+	DefaultPermission *ops.Level
+	// AllowCheats lets players run cheat commands (/give, /time and most others) at the
+	// permission each needs. server.properties' allow-cheats; /changesetting changes it while
+	// the server runs. The console runs every command either way.
+	AllowCheats bool
+	// TickCores is how many goroutines tick the world's regions, shared by
+	// every dimension. 0 means one per CPU; 1 ticks regions one after
+	// another in a fixed order, for debugging and exact reproduction.
+	TickCores int
+	// Setup runs at boot after vanilla is registered, before everything is
+	// frozen: plugins register, replace and delete blocks, items, biomes
+	// and entity types, and replace or wrap packet handlers here. Nil means
+	// vanilla only.
+	Setup func(s *Setup) error
+	// Plugins are the plugins compiled into the server. They are set up after Setup ran, each
+	// after those it depends on, and enabled when Run starts. Later: [Server.Plugins].
+	Plugins []AnyPlugin
+	// PluginPanics is how often a plugin may panic before it is turned off; by default any
+	// number of times.
+	PluginPanics PanicLimit
+	// Redstone is every number redstone runs by: hopper timing, delays, signal reach and
+	// the rest. Its zero value means [circuit.DefaultConfig], BDS's numbers. Change it
+	// while running with [Server.SetRedstone].
+	Redstone circuit.Config
+	// MaxPlayers is how many players may be online at once.
+	MaxPlayers int
+	// OnlineMode requires every player to be signed in to Xbox Live. With it off, the
+	// operator list grants nothing, since any client may claim any name or XUID.
+	OnlineMode bool
+	// OperatorsFile is the operator list, BDS's permissions.json: the players who join as
+	// operators (or members or visitors), by XUID or by a name bound to the first
+	// Xbox Live account that joins with it (package ops). It is read again when it changes
+	// and on /permission reload. Empty keeps the list in memory only.
+	OperatorsFile string
+	// NetherNet configures the NetherNet transport, BDS's default.
+	NetherNet NetherNetConfig
+	// RakNet configures the RakNet transport.
+	RakNet RakNetConfig
+	// Transports are more transports to serve besides NetherNet and RakNet: a plugin's own,
+	// or a network.Memory for bots in the same process (package sim).
+	Transports []network.Transport
+	// Network configures the login sequence.
+	Network network.Config
+	// Auth configures the Xbox Live token checks used in online mode.
+	Auth auth.Config
+}
+
+// NetherNetConfig configures the NetherNet transport.
+type NetherNetConfig struct {
+	// Enabled turns the transport on.
+	Enabled bool
+	// Address is the TCP address of the HTTP signaling endpoint.
+	Address string
+	// IdentityKeyPath is the server identity key file. When it is missing,
+	// a key is generated for this run only, as BDS does, unless
+	// SaveIdentityKey is set.
+	IdentityKeyPath string
+	// SaveIdentityKey saves a generated identity key to IdentityKeyPath, so
+	// players do not have to trust the server again after a restart. BDS
+	// saves it only on the "serveridentity save" command.
+	SaveIdentityKey bool
+	// LAN answers players looking for games on this network, BDS's LAN
+	// signaling.
+	LAN bool
+	// UDPPort carries every connection over one UDP port when not 0, so one
+	// forwarded port is enough. BDS gives each connection its own port.
+	UDPPort uint16
+	// PortMappings is BDS's server-port-mappings: public:local single ports.
+	PortMappings string
+	// SignInID is BDS's nethernet-id, a UUID. When set, the server signs in to
+	// Microsoft's signaling service as BDS does.
+	SignInID string
+	// ApplicationID and ApplicationTenantID are BDS's application-id and
+	// application-tenant-id, the owner's Azure application that signs in with
+	// the certificate in AppCertificate.pfx.
+	ApplicationID, ApplicationTenantID string
+	// UDPPorts is BDS's server-udp-ports: ports or ranges, each maybe
+	// public:local, with maybe an address first. With UDPPort 0, connections
+	// take their local port from them.
+	UDPPorts string
+	// PublicIP is BDS's server-public-ip, the address players outside this
+	// network reach the server on, for a server behind a router. Empty offers
+	// only the machine's own addresses.
+	PublicIP string
+	// LateIdentityCheck leaves checking who signed a client's identity to the login, as BDS does.
+	// By default, online mode refuses a fake one before setting up a connection.
+	LateIdentityCheck bool
+	// AllowAnonymous accepts clients that send no NetherNet identity. BDS
+	// 1.26.60 refuses them (signaling error 37, IdentityNotAllowed) even
+	// with online mode off, so it is off by default; turn it on only for
+	// custom clients on a trusted network.
+	AllowAnonymous bool
+}
+
+// RakNetConfig configures the RakNet transport.
+type RakNetConfig struct {
+	// Enabled turns the transport on.
+	Enabled bool
+	// Address is the UDP address listened on.
+	Address string
+}
+
+// DefaultConfig returns BDS 1.26.60's defaults where Helix has the same
+// setting: the name, the world worlds/Bedrock level, 10 players, a view
+// distance of 32 chunks, a tick distance of 4, entities seen within BDS's
+// 57-chunk disc, online mode, NetherNet on port 19132 with the identity key in
+// keys/server_identity_key.pem, each connection on its own UDP port, and LAN
+// signaling on. Helix differs in one way: RakNet is off, as Minecraft is
+// removing it. Turn it on with RakNet.Enabled. For one forwarded UDP port, which
+// BDS cannot do, set NetherNet.UDPPort.
+func DefaultConfig() Config {
+	return Config{
+		Name:              "Dedicated Server",
+		LevelName:         "Bedrock level",
+		WorldsDir:         "worlds",
+		StructuresDir:     "structures",
+		MaxPlayers:        10,
+		AllowCheats:       true,
+		ViewDistance:      32,
+		TickDistance:      world.DefaultConfig().SimulationDistance,
+		EntityViewRadius2: world.DefaultConfig().EntityViewRadius2,
+		OnlineMode:        true,
+		OperatorsFile:     ops.FileName,
+		NetherNet: NetherNetConfig{
+			Enabled:         true,
+			Address:         ":19132",
+			IdentityKeyPath: nethernet.DefaultIdentityKeyPath,
+			LAN:             true,
+		},
+		RakNet:     RakNetConfig{Address: ":19132"},
+		Network:    network.DefaultConfig(),
+		Redstone:   circuit.DefaultConfig(),
+		Generators: generator.Default(),
+	}
+}
