@@ -131,6 +131,30 @@ func (h *AreaHold) MoveBox(x0, z0, x1, z1 int32) {
 		}
 	}
 	h.box, h.holding = box, true
+	if h.ticking || h.holder.declared() {
+		h.d.loadDeclaredRings()
+	}
+}
+
+// loadDeclaredRings loads the chunks beside each ticking area that a declared area covers, as
+// those areas are loaded on BDS: a blast or a mob at the edge of the ticking area reaches into
+// them at once. The ones in a player's view are held for the view (edge.go). Runs: anywhere,
+// when a ticking or declared area moves.
+func (d *Dimension) loadDeclaredRings() {
+	list := d.tickingAreas.list.Load()
+	if list == nil || d.areas.count() == 0 {
+		return
+	}
+	for _, b := range *list {
+		for x := b[0] - 1; x <= b[2]+1; x++ {
+			d.areas.reached(d, mcdb.ChunkPos{x, b[1] - 1})
+			d.areas.reached(d, mcdb.ChunkPos{x, b[3] + 1})
+		}
+		for z := b[1]; z <= b[3]; z++ {
+			d.areas.reached(d, mcdb.ChunkPos{b[0] - 1, z})
+			d.areas.reached(d, mcdb.ChunkPos{b[2] + 1, z})
+		}
+	}
 }
 
 // Box is the chunk box held, chunk coordinates: min X, min Z, max X, max Z; false while nothing
@@ -222,22 +246,21 @@ func (s *declaredAreas) remove(a declaredArea) {
 }
 
 // reached loads the chunk at pos, which something acts on, if a declared area covers it and it
-// is not loaded for one already; it stays loaded, unticked, while an area covers it. Reports
-// whether it did. Runs: anywhere.
-func (s *declaredAreas) reached(d *Dimension, pos mcdb.ChunkPos) bool {
+// is not loaded for one already; it stays loaded, unticked, while an area covers it. Runs:
+// anywhere.
+func (s *declaredAreas) reached(d *Dimension, pos mcdb.ChunkPos) {
 	if !s.covers(pos) {
-		return false
+		return
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if _, ok := s.loaded[pos]; ok || !s.coversLocked(pos) {
-		return false
+		return
 	}
 	if s.loaded == nil {
 		s.loaded = map[mcdb.ChunkPos]*Ticket{}
 	}
 	s.loaded[pos] = d.KeepLoaded(Chunks(pos), false)
-	return true
 }
 
 // loadedCount is the number of chunks loaded for declared areas. Runs: anywhere.

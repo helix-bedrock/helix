@@ -253,3 +253,34 @@ func TestClockLineHeldAcross(t *testing.T) {
 		}
 	}
 }
+
+// TestClockInDeclaredArea has a clock run in a player's spawn area that no player has seen
+// since the server started: on BDS that area is loaded, so its circuits run.
+func TestClockInDeclaredArea(t *testing.T) {
+	t.Parallel()
+	w := openWorld(t)
+	ring := buildRing(t, w, mcdb.ChunkPos{0, 0})
+	ring.awaitStep(t, w, 2)
+	w.leave.Close()
+	if err := w.d.Close(); err != nil {
+		t.Fatal(err)
+	}
+	w.open(t)
+	keep := w.d.KeepLoaded(world.Chunks(mcdb.ChunkPos{200, 0}), true)
+	t.Cleanup(keep.Release)
+	spawn := w.d.NewAreaHold(world.HolderSpawn)
+	t.Cleanup(spawn.Release)
+	spawn.MoveAround(8, 8, 112)
+	for deadline := time.Now().Add(time.Minute); !ring.loaded(w); time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("the clock's chunk in the spawn area was never held")
+		}
+	}
+	ring.awaitStep(t, w, 4)
+	spawn.Release()
+	for deadline := time.Now().Add(time.Minute); ring.loaded(w); time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("the clock's chunk stayed held after the spawn area went")
+		}
+	}
+}
