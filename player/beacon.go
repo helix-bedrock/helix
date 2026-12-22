@@ -275,6 +275,8 @@ func (p *Player) useBeacon(r *world.Region, u *BlockUse) bool {
 type beaconPayment struct {
 	pending            bool
 	primary, secondary int32
+	// consumed is set once the request used the payment up.
+	consumed bool
 }
 
 // payBeacon is BDS 1.26.60's beacon payment action: an open beacon, a primary
@@ -322,12 +324,15 @@ func (p *Player) consumeBeaconPayment(a *protocol.ConsumeStackRequestAction) (ui
 	if src.stack.Count == 0 {
 		*src.stack = ItemStack{}
 	}
+	p.requests.beacon.consumed = true
 	return protocol.ItemStackResponseStatusOK, []slotRef{src}, true
 }
 
-// beaconPaid is BDS's endRequest check: a payment leaves the slot empty.
+// beaconPaid is BDS's endRequest check: a payment leaves the slot empty. Helix's own rule,
+// beyond BDS: it was used up, not moved elsewhere, as every real screen does.
 func (p *Player) beaconPaid() bool {
-	return !p.requests.beacon.pending || p.requests.work.ui[beaconPaymentSlot].Empty()
+	pay := &p.requests.beacon
+	return !pay.pending || pay.consumed && p.requests.work.ui[beaconPaymentSlot].Empty()
 }
 
 // commitBeacon sets a passed payment's effects on the beacon (BDS's postRequest).
