@@ -136,17 +136,19 @@ func OnFly(s *Setup, fn func(e *FlyEvent), p Priority, opts ...ListenOption) err
 	return addListener(s, &s.h.game.flyEv, fn, p, opts...)
 }
 
-// askFlying starts or stops the player's flying if its listeners let it.
-func (p *Player) askFlying(on bool) {
+// askFlying starts or stops the player's flying if its listeners let it, and otherwise shows
+// the player its abilities as they are. False says they refused.
+func (p *Player) askFlying(on bool) bool {
 	if ev := &p.s.game.flyEv; ev.Has() && p.abilities.Flag(AbilityFlying) != on {
 		e := FlyEvent{Player: p, Start: on}
 		ev.fire(&e)
 		if e.Cancelled() {
 			p.send(&packet.UpdateAbilities{AbilityData: p.abilities.Data(p.uniqueID)})
-			return
+			return false
 		}
 	}
 	p.abilities.SetFlag(AbilityLayerBase, AbilityFlying, on)
+	return true
 }
 
 // TeleportEvent is a player about to be teleported (Player.Teleport: /tp, plugins). Listeners
