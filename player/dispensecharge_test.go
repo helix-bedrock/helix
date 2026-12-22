@@ -126,7 +126,8 @@ func TestDispensedFireChargeBurnsMob(t *testing.T) {
 		t.Fatal("no cow")
 	}
 	waitRegion(t, d, func(*world.Region) bool { return cow.entity != nil && cow.entity.Region() != nil })
-	full := cow.m.HealthValue()
+	var full float32
+	onRegion(d, func(*world.Region) { full = cow.m.HealthValue() })
 	shootUntil(t, p, d, func(*world.Region) bool { return cow.m.HealthValue() < full && cow.m.FireTicks() > 0 })
 }
 
