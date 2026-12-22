@@ -8,12 +8,15 @@ import (
 	"github.com/helix-bedrock/helix/command"
 	"github.com/helix-bedrock/helix/player"
 	"github.com/helix-bedrock/helix/world"
+	"github.com/helix-bedrock/world/cube"
+	"github.com/helix-bedrock/world/mcdb"
 )
 
 // BDS 1.26.60's /teleport, alias /tp (TeleportCommand: setup, execute),
 // with its ten overloads in BDS's order. A position destination is read from
 // the command's source, ~ rotations from each victim's own. Not built yet: the
-// checkForBlocks check (commands.tp.safeTeleportFail) and commands.tp.far. Helix always
+// safe-teleport half of checkForBlocks (commands.tp.safeTeleportFail) and commands.tp.far;
+// its loaded half (commands.tp.outOfWorld) is in tpLoaded. Helix always
 // puts a player at the given position after a dimension change, which is what
 // forceProvidedPositionOnDimensionChange asks for.
 
@@ -44,7 +47,7 @@ type tpToPosition struct {
 
 // Run moves the runner.
 func (c tpToPosition) Run(src command.Source, out *command.Output) {
-	tpPosition(src, out, nil, c.Destination, keepRotation)
+	tpPosition(src, out, nil, c.Destination, keepRotation, c.CheckForBlocks.Value)
 }
 
 // tpToPositionRotated is /tp <destination> [yRot] [xRot] ....
@@ -58,7 +61,7 @@ type tpToPositionRotated struct {
 
 // Run moves and turns the runner.
 func (c tpToPositionRotated) Run(src command.Source, out *command.Output) {
-	tpPosition(src, out, nil, c.Destination, rotated(c.YRot, c.XRot))
+	tpPosition(src, out, nil, c.Destination, rotated(c.YRot, c.XRot), c.CheckForBlocks.Value)
 }
 
 // tpToPositionFacingPosition is /tp <destination> facing <lookAtPosition> ....
@@ -72,7 +75,7 @@ type tpToPositionFacingPosition struct {
 
 // Run moves the runner, looking at a point.
 func (c tpToPositionFacingPosition) Run(src command.Source, out *command.Output) {
-	tpPosition(src, out, nil, c.Destination, facingPoint(c.LookAtPosition.Resolve(src)))
+	tpPosition(src, out, nil, c.Destination, facingPoint(c.LookAtPosition.Resolve(src)), c.CheckForBlocks.Value)
 }
 
 // tpToPositionFacingEntity is /tp <destination> facing <lookAtEntity> ....
@@ -87,7 +90,7 @@ type tpToPositionFacingEntity struct {
 // Run moves the runner, looking at an entity.
 func (c tpToPositionFacingEntity) Run(src command.Source, out *command.Output) {
 	if at, ok := lookTarget(out, c.LookAtEntity); ok {
-		tpPosition(src, out, nil, c.Destination, facingPoint(at))
+		tpPosition(src, out, nil, c.Destination, facingPoint(at), c.CheckForBlocks.Value)
 	}
 }
 
@@ -103,7 +106,7 @@ type tpVictimToPositionRotated struct {
 
 // Run moves and turns the victims.
 func (c tpVictimToPositionRotated) Run(src command.Source, out *command.Output) {
-	tpPosition(src, out, c.Victim.List, c.Destination, rotated(c.YRot, c.XRot))
+	tpPosition(src, out, c.Victim.List, c.Destination, rotated(c.YRot, c.XRot), c.CheckForBlocks.Value)
 }
 
 // tpVictimToPosition is /tp <victim> <destination> ....
@@ -116,7 +119,7 @@ type tpVictimToPosition struct {
 
 // Run moves the victims.
 func (c tpVictimToPosition) Run(src command.Source, out *command.Output) {
-	tpPosition(src, out, c.Victim.List, c.Destination, keepRotation)
+	tpPosition(src, out, c.Victim.List, c.Destination, keepRotation, c.CheckForBlocks.Value)
 }
 
 // tpVictimToPositionFacingPosition is /tp <victim> <destination> facing <lookAtPosition> ....
@@ -131,7 +134,7 @@ type tpVictimToPositionFacingPosition struct {
 
 // Run moves the victims, looking at a point.
 func (c tpVictimToPositionFacingPosition) Run(src command.Source, out *command.Output) {
-	tpPosition(src, out, c.Victim.List, c.Destination, facingPoint(c.LookAtPosition.Resolve(src)))
+	tpPosition(src, out, c.Victim.List, c.Destination, facingPoint(c.LookAtPosition.Resolve(src)), c.CheckForBlocks.Value)
 }
 
 // tpVictimToPositionFacingEntity is /tp <victim> <destination> facing <lookAtEntity> ....
@@ -147,7 +150,7 @@ type tpVictimToPositionFacingEntity struct {
 // Run moves the victims, looking at an entity.
 func (c tpVictimToPositionFacingEntity) Run(src command.Source, out *command.Output) {
 	if at, ok := lookTarget(out, c.LookAtEntity); ok {
-		tpPosition(src, out, c.Victim.List, c.Destination, facingPoint(at))
+		tpPosition(src, out, c.Victim.List, c.Destination, facingPoint(at), c.CheckForBlocks.Value)
 	}
 }
 
@@ -237,7 +240,7 @@ func victimsOf(src command.Source, out *command.Output, list []command.Target) [
 
 // tpPosition moves the victims to a position: in the dimension an /execute context runs in
 // (/execute in the_end run tp ~ ~ ~), else in their own dimensions.
-func tpPosition(src command.Source, out *command.Output, list []command.Target, dest command.Position, face facingRule) {
+func tpPosition(src command.Source, out *command.Output, list []command.Target, dest command.Position, face facingRule, check bool) {
 	victims := victimsOf(src, out, list)
 	h, ok := player.SourceHost(src)
 	if len(victims) == 0 || !ok {
@@ -248,12 +251,31 @@ func tpPosition(src command.Source, out *command.Output, list []command.Target, 
 		dim = c.Dimension()
 	}
 	feet := dest.Resolve(src)
+	if check && !tpLoaded(src, world.BlockAt(feet)) {
+		out.Fail("commands.tp.outOfWorld")
+		return
+	}
 	names := targetNames(victims)
 	for _, v := range victims {
 		moveVictim(h, v, dim, feet, face)
 	}
 	out.Success("commands.tp.success.coordinates", names,
 		fmt.Sprintf("%.2f", feet[0]), fmt.Sprintf("%.2f", feet[1]), fmt.Sprintf("%.2f", feet[2]))
+}
+
+// tpLoaded reports whether checkForBlocks lets a teleport go to the block at pos: BDS asks
+// for a command area there, loaded and ticked this tick or the last. A destination another
+// region owns is held by something there and counts as loaded.
+func tpLoaded(src command.Source, pos cube.Pos) bool {
+	r := player.SourceRegion(src)
+	if r == nil || r.Dimension() != player.SourceDimension(src) {
+		return false
+	}
+	chunk := mcdb.ChunkPos{int32(pos[0] >> 4), int32(pos[2] >> 4)} //nolint:gosec // block X and Z fit int32 chunks
+	if id := r.Dimension().RegionIDAt(chunk); id != 0 && id != r.ID() {
+		return true
+	}
+	return inArea(src, pos)
 }
 
 // tpEntity moves the victims to one entity, into its dimension if it is in another.

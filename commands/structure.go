@@ -231,6 +231,13 @@ func runStructureSave(src command.Source, out *command.Output, name string, from
 	}
 	full := mcdb.StructureName(name)
 	host := p.Host()
+	// The area is asked for once the size is known to fit; a box too big answers that instead.
+	if limit := host.StructureLimits().MaxSize; limit <= 0 || size[0] <= limit && size[2] <= limit {
+		if s, ok := spaceOf(src); !ok || !s.loaded(box{lo, hi}) {
+			out.Fail("commands.generic.outOfWorld")
+			return
+		}
+	}
 	var result error
 	host.SaveStructureFrom(r, full, lo, size, player.StructureSave{IncludeEntities: a.entities, IncludeBlocks: a.blocks, Disk: a.disk}, func(err error) {
 		result = err

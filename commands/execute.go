@@ -579,7 +579,7 @@ func (e executeIfBlockStates) step(x *execRun, c *player.ContextSource) {
 		return
 	}
 	_, id, ok := player.BlockAt(c, c.Dimension(), at)
-	if !ok || !inHeight(c, at[1]) {
+	if !ok || !inHeight(c, at[1]) || !inArea(c, at) {
 		x.conditionError(string(e.Subcommand), "block", "commands.execute.outRangedDetectPosition",
 			strconv.Itoa(at[0]), strconv.Itoa(at[1]), strconv.Itoa(at[2]))
 		return
@@ -666,12 +666,12 @@ func (e executeIfBlocks) step(x *execRun, c *player.ContextSource) {
 				from := cube.Pos{px, py, pz}
 				to := cube.Pos{d[0] + px - lo[0], d[1] + py - lo[1], d[2] + pz - lo[2]}
 				name, fromID, ok := player.BlockAt(c, dim, from)
-				if !ok {
+				if !ok || !inArea(c, from) {
 					x.conditionError(word, "blocks", "commands.generic.sourceNotLoaded")
 					return
 				}
 				_, toID, ok := player.BlockAt(c, dim, to)
-				if !ok {
+				if !ok || !inArea(c, to) {
 					x.conditionError(word, "blocks", "commands.generic.destinationNotLoaded")
 					return
 				}

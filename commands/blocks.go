@@ -8,6 +8,7 @@ import (
 	"github.com/helix-bedrock/helix/player"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
+	"github.com/helix-bedrock/world/mcdb"
 )
 
 // /setblock and /fill as BDS 1.26.70 has them: messages, limits and order checked on the
@@ -33,17 +34,29 @@ func spaceOf(src command.Source) (blockSpace, bool) {
 	return blockSpace{h: h, r: r}, true
 }
 
-// loaded reports whether every chunk of a box is there to be read and changed.
+// loaded reports whether every chunk of a box may be read and changed by a command: BDS's
+// command area, granted only when each chunk is loaded and ticked in this tick or the one
+// before, so a loaded chunk that nothing ticks (beside a simulation zone, a declared spawn or
+// map area) counts as out of the world. While the world's ticks are frozen nothing ticks, and
+// loaded is enough.
 func (s blockSpace) loaded(b box) bool {
-	y := s.r.Dimension().Range()[0]
+	frozen := !s.r.Simulating()
 	for x := b.lo[0] >> 4; x <= b.hi[0]>>4; x++ {
 		for z := b.lo[2] >> 4; z <= b.hi[2]>>4; z++ {
-			if _, ok := s.r.Block(cube.Pos{x << 4, y, z << 4}, 0); !ok {
+			recent, ok := s.r.ChunkTicked(mcdb.ChunkPos{int32(x), int32(z)}) //nolint:gosec // block X and Z fit int32 chunks
+			if !ok || !recent && !frozen {
 				return false
 			}
 		}
 	}
 	return true
+}
+
+// inArea reports whether the block at pos is in a chunk a command may use (blockSpace.loaded)
+// in the source's dimension.
+func inArea(src command.Source, pos cube.Pos) bool {
+	s, ok := spaceOf(src)
+	return ok && s.loaded(box{pos, pos})
 }
 
 // inWorld reports whether a box is inside the build height and loaded.

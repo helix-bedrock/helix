@@ -1,9 +1,11 @@
 package sim
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/helix-bedrock/helix/world"
+	"github.com/helix-bedrock/world/mcdb"
 )
 
 // TestConsoleEntities checks that the console finds the entities of every region of the
@@ -42,3 +44,35 @@ func TestConsoleEntities(t *testing.T) {
 		}
 	})
 }
+
+// TestCommandAreaTicked checks a command finds a chunk that is loaded but not ticked out of
+// the world, as BDS grants a command area only over chunks ticked this tick or the last, and
+// finds it once a ticking hold ticks it.
+func TestCommandAreaTicked(t *testing.T) {
+	t.Parallel()
+	runCommandCasesOn(t, []commandCase{{"tp @s 0 -60 0", ""}}, func(w *World) {
+		d := w.Host.Overworld()
+		pos := mcdb.ChunkPos{6000 >> 4, 6000 >> 4}
+		frozen := d.KeepLoaded(world.Chunks(pos), false)
+		t.Cleanup(frozen.Release)
+		eventually(t, "the unticked chunk to load", func() bool {
+			done := make(chan bool, 1)
+			if !d.RunIfLoaded(pos, func(r *world.Region) { done <- r.ChunkLoaded(pos) }) {
+				return false
+			}
+			return <-done
+		})
+		for _, line := range []string{"testforblock 6000 -64 6000 air", "setblock 6000 -60 6000 stone", "execute if block 6000 -64 6000 air"} {
+			if got := console(w, line); got == "" || got[0] != '-' {
+				t.Errorf("%s in a loaded, unticked chunk = %q, want out of the world", line, got)
+			}
+		}
+		ticking := d.KeepLoaded(world.Chunks(pos), true)
+		t.Cleanup(ticking.Release)
+		eventually(t, "the chunk to tick", func() bool { return console(w, "testforblock 6000 -64 6000 air") != `-testforblock.outOfWorld` })
+		if got := console(w, "setblock 6000 -60 6000 stone"); got != `+setblock.success` {
+			t.Errorf("setblock in a ticked chunk = %s", got)
+		}
+	})
+}
+
