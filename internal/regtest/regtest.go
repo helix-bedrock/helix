@@ -1,4 +1,4 @@
-// Package regtest gives tests vanilla's registry without building it again for each of them.
+// Package regtest gives tests vanilla's registry and tables without building them again for each.
 package regtest
 
 import (
@@ -7,10 +7,14 @@ import (
 	"testing"
 
 	"github.com/helix-bedrock/helix/server/registry"
+	"github.com/helix-bedrock/world/chunk"
 )
 
 // shared is the registry Vanilla hands out, built by the first test that asks.
 var shared = sync.OnceValues(build)
+
+// upgrader is the block upgrader Upgrader hands out, built by the first test that asks.
+var upgrader = sync.OnceValues(chunk.NewUpgrader)
 
 // build makes and freezes vanilla's registry.
 func build() (*registry.Registry, error) {
@@ -34,6 +38,17 @@ func Vanilla(tb testing.TB) *registry.Registry {
 		tb.Fatal(err)
 	}
 	return reg
+}
+
+// Upgrader returns the upgrader of old block states, for mcdb.Config: the same one to every
+// world a test opens, which would each read the upgrade tables again. Runs: anywhere.
+func Upgrader(tb testing.TB) *chunk.Upgrader {
+	tb.Helper()
+	up, err := upgrader()
+	if err != nil {
+		tb.Fatal(err)
+	}
+	return up
 }
 
 // Own returns a registry of vanilla's that no other test sees, so it may be changed. It takes

@@ -70,6 +70,7 @@ func TestCraftRepairRules(t *testing.T) {
 // inputs allow: asking for two crafts, or taking two results from one, is refused and
 // changes nothing.
 func TestCraftRepairTimes(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name          string
 		times         byte

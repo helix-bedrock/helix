@@ -58,6 +58,7 @@ func TestLoom(t *testing.T) {
 
 // TestLoomRefuses checks what BDS's loom refuses.
 func TestLoomRefuses(t *testing.T) {
+	t.Parallel()
 	six := make([]any, 6)
 	for i := range six {
 		six[i] = map[string]any{bannerPatternTag: "bo", bannerColorTag: int32(1)}

@@ -11,6 +11,7 @@ import (
 // TestSpawnHold checks, a tick at a time, that a player's own spawn point declares the 15 by 15 chunks around it,
 // that moving the point moves the area, and that losing it lets the area go.
 func TestSpawnHold(t *testing.T) {
+	t.Parallel()
 	p, d := commandWorld(t)
 	p.s.overworld = d
 	held := func(pos mcdb.ChunkPos) (ok bool) {

@@ -3,6 +3,7 @@ package player
 import (
 	"testing"
 
+	"github.com/helix-bedrock/helix/internal/regtest"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
@@ -26,7 +27,7 @@ func TestPickData(t *testing.T) {
 	if p.s.game, err = setup.freezeGameplay(); err != nil {
 		t.Fatal(err)
 	}
-	db, err := mcdb.Config{Blocks: reg.Blocks}.Open(t.TempDir())
+	db, err := mcdb.Config{Blocks: reg.Blocks, Upgrader: regtest.Upgrader(t)}.Open(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}

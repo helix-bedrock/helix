@@ -15,6 +15,7 @@ func TestGhastShoots(t *testing.T) { ghastFireball(t, false) }
 func TestGhastFireballDeflected(t *testing.T) { ghastFireball(t, true) }
 
 func ghastFireball(t *testing.T, deflect bool) {
+	t.Parallel()
 	p, d, y := cartWorld(t, "minecraft:stone", nil)
 	p.flush = func() {} // no client to flush to
 	p.s.setUpMobs()

@@ -70,6 +70,7 @@ func TestSmithing(t *testing.T) {
 // TestSmithingAPI checks a plugin can clear, remove and change recipes while running,
 // and that the table follows.
 func TestSmithingAPI(t *testing.T) {
+	t.Parallel()
 	p := smithPlayer(t, nil)
 	p.s.reg = regtest.Own(t) // its recipes change
 	sword := "minecraft:smithing_netherite_sword"

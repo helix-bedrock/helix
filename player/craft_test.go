@@ -327,6 +327,7 @@ func TestCraftClientCannotLie(t *testing.T) {
 // TestCraftOtherBlocksRecipe checks a grid refuses a recipe of another block when the
 // client names it, by hand or from the recipe book, though the items fit.
 func TestCraftOtherBlocksRecipe(t *testing.T) {
+	t.Parallel()
 	p := testPlayer(t)
 	p.s.reg = regtest.Own(t) // its recipes change
 	craftGame(t, p, nil)
@@ -458,6 +459,7 @@ func TestPlayerRecipes(t *testing.T) {
 // TestRecipeAPI checks a plugin can clear, remove, change and add crafting recipes
 // while running, and that crafting follows.
 func TestRecipeAPI(t *testing.T) {
+	t.Parallel()
 	p := craftTestPlayer(t, map[int]string{28: "minecraft:oak_planks", 30: "minecraft:oak_planks"})
 	p.s.reg = regtest.Own(t) // its recipes change
 	reg := p.s.reg

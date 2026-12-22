@@ -8,6 +8,7 @@ import (
 
 // A client gets flying for itself when it may fly, and never anything else.
 func TestRequestAbility(t *testing.T) {
+	t.Parallel()
 	const mayFly, survival = true, false
 	for name, c := range map[string]struct {
 		operator, mayFly bool

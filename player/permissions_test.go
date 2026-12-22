@@ -48,6 +48,7 @@ func ask(by *Player, target int64, level int32, flags uint16, players ...*Player
 // Requests that must change nothing: only the sender's own right counts, whatever the packet
 // says, and a player or level that does not exist is refused.
 func TestPermissionRequestsRefused(t *testing.T) {
+	t.Parallel()
 	all := uint16(NewAbilitySet(AbilityBuild, AbilityOperatorCommands, AbilityTeleport))
 	for name, c := range map[string]struct {
 		byMember bool
@@ -204,6 +205,7 @@ func TestDefaultPermissionRequest(t *testing.T) {
 // A new player starts at the server's level for new players, one who was here before keeps its
 // own, and an operator or custom player who is not in the list falls back to it.
 func TestDefaultPermissionOnJoin(t *testing.T) {
+	t.Parallel()
 	for name, c := range map[string]struct {
 		def, saved uint8
 		isNew      bool
@@ -232,6 +234,7 @@ func TestDefaultPermissionOnJoin(t *testing.T) {
 // Making somebody operator in the permission screen takes the world's achievements; nothing else
 // about operators does, and nothing is taken from a world that has none.
 func TestScreenOperatorTakesAchievements(t *testing.T) {
+	t.Parallel()
 	for name, c := range map[string]struct {
 		off  bool
 		do   func(op, member *Player)

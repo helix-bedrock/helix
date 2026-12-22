@@ -7,6 +7,7 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/block/liquid"
+	"github.com/helix-bedrock/helix/internal/regtest"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
@@ -19,7 +20,7 @@ func TestItemFallsAndIsTouched(t *testing.T) {
 	t.Parallel()
 	p := testPlayer(t)
 	reg := p.s.reg
-	db, err := mcdb.Config{Blocks: reg.Blocks}.Open(t.TempDir())
+	db, err := mcdb.Config{Blocks: reg.Blocks, Upgrader: regtest.Upgrader(t)}.Open(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -178,7 +179,7 @@ func TestItemsMergeInRegion(t *testing.T) {
 	t.Parallel()
 	p := testPlayer(t)
 	reg := p.s.reg
-	db, err := mcdb.Config{Blocks: reg.Blocks}.Open(t.TempDir())
+	db, err := mcdb.Config{Blocks: reg.Blocks, Upgrader: regtest.Upgrader(t)}.Open(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -226,7 +227,7 @@ func TestItemsMergeInRegion(t *testing.T) {
 func TestItemMergeScanAllocs(t *testing.T) {
 	p := testPlayer(t)
 	reg := p.s.reg
-	db, err := mcdb.Config{Blocks: reg.Blocks}.Open(t.TempDir())
+	db, err := mcdb.Config{Blocks: reg.Blocks, Upgrader: regtest.Upgrader(t)}.Open(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}

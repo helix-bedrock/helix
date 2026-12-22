@@ -1,11 +1,13 @@
 package player
 
 import (
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/game/loot"
+	"github.com/helix-bedrock/helix/internal/regtest"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/world/chunk"
@@ -51,7 +53,7 @@ func TestChest(t *testing.T) {
 	if p.s.game, err = setup.freezeGameplay(); err != nil {
 		t.Fatal(err)
 	}
-	db, err := mcdb.Config{Blocks: reg.Blocks}.Open(t.TempDir())
+	db, err := mcdb.Config{Blocks: reg.Blocks, Upgrader: regtest.Upgrader(t)}.Open(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -214,6 +216,9 @@ func TestChestObstruction(t *testing.T) {
 	}
 }
 
+// blockLoot is vanilla's block loot, shared by the test worlds, which only roll it.
+var blockLoot = sync.OnceValues(loot.New)
+
 // apiWorld gives a test player a real region and the listeners register adds.
 func apiWorld(t *testing.T, register func(*Setup)) (*Player, *world.Dimension) {
 	t.Helper()
@@ -230,7 +235,7 @@ func apiWorldOf(t *testing.T, register func(*Setup), owned bool) (*Player, *worl
 	if p.s.chests, err = newChestTable(reg.Blocks); err != nil {
 		t.Fatal(err)
 	}
-	if p.s.drops, err = loot.New(); err != nil {
+	if p.s.drops, err = blockLoot(); err != nil {
 		t.Fatal(err)
 	}
 	setup, err := NewSetup(p.s.log)
@@ -241,7 +246,7 @@ func apiWorldOf(t *testing.T, register func(*Setup), owned bool) (*Player, *worl
 	if p.s.game, err = setup.freezeGameplay(); err != nil {
 		t.Fatal(err)
 	}
-	db, err := mcdb.Config{Blocks: reg.Blocks}.Open(t.TempDir())
+	db, err := mcdb.Config{Blocks: reg.Blocks, Upgrader: regtest.Upgrader(t)}.Open(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}

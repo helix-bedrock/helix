@@ -69,6 +69,7 @@ func TestAttributes(t *testing.T) {
 // TestWorldSpectator checks that a player without a game mode of its own is a spectator in a
 // world of spectators: nothing gives it effects or touches it.
 func TestWorldSpectator(t *testing.T) {
+	t.Parallel()
 	p := testPlayer(t)
 	p.gameMode = GameModeDefault
 	if a := (playerActor{p: p}); p.dead() || !p.canTakeEffects() || !a.Interacts() || !a.Pickable() {
