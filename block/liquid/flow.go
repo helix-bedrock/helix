@@ -150,7 +150,7 @@ func unitOrZero(v mgl32.Vec3) mgl32.Vec3 {
 
 // Push is the speed BDS's LiquidPhysicsSystem adds this tick to something whose box covers
 // the blocks of lava and water: lava if any lava block is in lava, else water if any water
-// block is in water, and only when one of those blocks, or a block beside them, is not a
+// block is in water, and only when one of those blocks, or a block at their sides, is not a
 // source. The push follows the sum of their flows, at LavaPush or WaterPush. Zero for none.
 // Items look in their whole box for both; mobs in two shrunk boxes.
 func Push(blocks *registry.Blocks, br BlockReader, lava, water Area) mgl32.Vec3 {
@@ -189,10 +189,10 @@ func Push(blocks *registry.Blocks, br BlockReader, lava, water Area) mgl32.Vec3 
 	return mgl32.Vec3{}
 }
 
-// flowingBeside reports whether a block next to pos holds moving liquid.
+// flowingBeside reports whether a block at one of pos's four sides holds moving liquid. BDS
+// does not look above or below: a waterfall landing on a source does not make it push.
 func flowingBeside(blocks *registry.Blocks, r *reader, pos cube.Pos, material uint8) bool {
 	for _, n := range [...]cube.Pos{
-		{pos[0], pos[1] - 1, pos[2]}, {pos[0], pos[1] + 1, pos[2]},
 		{pos[0] + 1, pos[1], pos[2]}, {pos[0] - 1, pos[1], pos[2]},
 		{pos[0], pos[1], pos[2] + 1}, {pos[0], pos[1], pos[2] - 1},
 	} {

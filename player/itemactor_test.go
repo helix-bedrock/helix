@@ -144,6 +144,32 @@ func TestLiquidFlowOverEdge(t *testing.T) {
 	}
 }
 
+// TestLiquidStillAboveFlow checks a source over moving water pushes nothing: only moving
+// liquid at its sides sets off its current.
+func TestLiquidStillAboveFlow(t *testing.T) {
+	p := testPlayer(t)
+	reg := p.s.reg
+	water := func(depth int32) uint32 {
+		id, ok := reg.Blocks.StateID("minecraft:water", map[string]any{"liquid_depth": depth})
+		if !ok {
+			t.Fatalf("no water of depth %d", depth)
+		}
+		return id
+	}
+	w := flowWorld{air: reg.Blocks.Air(), blocks: map[cube.Pos]uint32{
+		{0, 64, 0}: water(0), {0, 63, 0}: water(8), {1, 63, 0}: water(1),
+	}}
+	i := &ItemActor{s: p.s}
+	i.applyFlow(w, mgl32.Vec3{0.5, 64.5, 0.5})
+	if i.vel != (mgl32.Vec3{}) {
+		t.Fatalf("velocity %v over moving water, want none", i.vel)
+	}
+	w.blocks[cube.Pos{0, 64, 1}] = water(1)
+	if i.applyFlow(w, mgl32.Vec3{0.5, 64.5, 0.5}); i.vel == (mgl32.Vec3{}) {
+		t.Fatal("no velocity beside moving water")
+	}
+}
+
 // TestItemsMergeInRegion runs a real region: two coal items lying together,
 // one with a view, merge into one stack of 63 at their 25th tick.
 func TestItemsMergeInRegion(t *testing.T) {
