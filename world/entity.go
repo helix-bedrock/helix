@@ -47,6 +47,10 @@ type Entity struct {
 	chunk    mcdb.ChunkPos
 	moved    bool
 	gone     bool
+	// stray is set while the entity is kept in a chunk its position has left (Region.strays),
+	// since the world's count of created entities (Scheduler.created) was strayAt.
+	stray   bool
+	strayAt uint64
 	// box is the actor's box as its owner last set it (SetActorBox). actors is the chunk
 	// list it is in and slot its place there, where a copy of box is kept with the others'
 	// for AppendActorsTouching; nil while it is in none.
@@ -110,6 +114,9 @@ type Movement struct {
 	OnGround bool
 	// Tick is the client's tick of a player's movement.
 	Tick uint64
+	// Teleport puts the entity in its new chunk at once even out of a chunk that does not
+	// tick, where any other move leaves it behind (Region.settleStrays), as BDS's /tp does.
+	Teleport bool
 }
 
 // EntityConfig describes an entity added with [Dimension.AddEntity]. The
@@ -271,10 +278,14 @@ type EntityLoader func(r *Region, pos mcdb.ChunkPos, saved chunk.Entity) bool
 func (d *Dimension) SetEntityLoader(fn EntityLoader) { d.entityLoader.Store(&fn) }
 
 // AddLoadedEntity adds an entity from the saved data of the chunk at pos,
-// which it stays in whatever its position says, until it moves. Runs: only in
-// an EntityLoader.
+// which it stays in whatever its position says, until it moves, the chunk ticks or the
+// world gets another entity (see Region.settleStrays). Runs: only in an EntityLoader.
 func (r *Region) AddLoadedEntity(pos mcdb.ChunkPos, conf EntityConfig) *Entity {
 	e := &Entity{d: r.d, conf: conf, pos: conf.Pos, rot: conf.Rot, chunk: pos}
+	r.d.sched.created.Add(1)
+	if chunkOf(conf.Pos) != pos {
+		e.stray, e.strayAt = true, r.d.sched.created.Load()
+	}
 	r.addEntity(e)
 	return e
 }
@@ -345,10 +356,10 @@ func (d *Dimension) NewEntity(conf EntityConfig) *Entity {
 // chunk loaded. Runs: anywhere.
 func (d *Dimension) Add(e *Entity) {
 	if e.conf.Viewer != nil {
-		d.postViewer(e.conf.Viewer, func(r *Region) { r.addEntity(e) })
+		d.postViewer(e.conf.Viewer, func(r *Region) { r.addNew(e) })
 		return
 	}
-	d.RunAt(e.chunk, func(r *Region) { r.addEntity(e) })
+	d.RunAt(e.chunk, func(r *Region) { r.addNew(e) })
 }
 
 // AddEntity makes an entity of conf and adds it, as NewEntity then Add do. Runs: anywhere.
@@ -443,15 +454,60 @@ func (e *Entity) Apply(m Movement) bool {
 		e.moved = true
 	}
 	e.pos, e.rot, e.onGround, e.tick = m.Pos, m.Rot, m.OnGround, m.Tick
-	if c != e.chunk {
-		r.unindex(e)
-		e.chunk = c
-		r.indexChunk(e)
-		if e.conf.Viewer == nil && !r.owns(c) {
-			r.leaving = append(r.leaving, e)
+	switch {
+	case c == e.chunk:
+		if e.stray {
+			e.stray = false
+			r.dropStray(e)
 		}
+	case !m.Teleport && r.simulating && !r.entityTicks(e):
+		if !e.stray {
+			e.stray, e.strayAt = true, r.d.sched.created.Load()
+			r.strays = append(r.strays, e)
+		}
+	default:
+		r.changeChunk(e, c)
 	}
 	return true
+}
+
+// changeChunk puts e in the lists of the chunk at c instead of its own, or has it handed to
+// the region that owns c at the end of the tick.
+func (r *Region) changeChunk(e *Entity, c mcdb.ChunkPos) {
+	r.unindex(e)
+	e.chunk, e.stray = c, false
+	r.indexChunk(e)
+	if e.conf.Viewer == nil && !r.owns(c) {
+		r.leaving = append(r.leaving, e)
+	}
+}
+
+// settleStrays puts the stray entities whose wait is over in the chunk they stand in. As on
+// BDS, an entity changes chunk from its own tick, so one something else moved (a piston
+// pulling it, say) out of a loaded chunk that does not tick stays in that chunk: it does not
+// tick, is saved there and is shown to whoever sees that chunk, wherever it stands. It goes
+// to its own chunk once the old one ticks, or once any entity is created in the world, when
+// BDS checks them all. Runs at the end of the tick, so it ticks and is shown from the next.
+func (r *Region) settleStrays() {
+	if len(r.strays) == 0 {
+		return
+	}
+	created := r.d.sched.created.Load()
+	for i := 0; i < len(r.strays); {
+		e := r.strays[i]
+		c := chunkOf(e.pos)
+		if e.strayAt == created && !r.entityTicks(e) || !r.canEnter(c) {
+			i++
+			continue
+		}
+		r.changeChunk(e, c) // takes e out of strays
+	}
+}
+
+// dropStray takes e out of the region's list of stray entities. It stays marked stray, for
+// the region it goes to when this one splits.
+func (r *Region) dropStray(e *Entity) {
+	r.strays = slices.DeleteFunc(r.strays, func(o *Entity) bool { return o == e })
 }
 
 // aheadTicks is how many ticks of its movement an entity that ticks anywhere has loaded ahead
@@ -543,7 +599,7 @@ func (r *Region) AddEntityNow(conf EntityConfig) (*Entity, bool) {
 		return nil, false
 	}
 	e := &Entity{d: r.d, conf: conf, pos: conf.Pos, rot: conf.Rot, chunk: pos}
-	r.addEntity(e)
+	r.addNew(e)
 	r2 := r.d.entityView.Load()
 	for _, p := range r.players {
 		if p == e || !p.MaySee(e) || e.conf.VisibleTo != nil && !e.conf.VisibleTo(p) {
@@ -559,6 +615,13 @@ func (r *Region) AddEntityNow(conf EntityConfig) (*Entity, bool) {
 		}
 	}
 	return e, true
+}
+
+// addNew takes an entity new to the world into the region, which lets every stray one go to
+// its own chunk (settleStrays).
+func (r *Region) addNew(e *Entity) {
+	r.d.sched.created.Add(1)
+	r.addEntity(e)
 }
 
 // addEntity takes an entity into the region.
@@ -578,6 +641,9 @@ func (r *Region) insertEntity(e *Entity) {
 	i, _ := slices.BinarySearchFunc(r.entities, e, byRuntimeID)
 	r.entities = slices.Insert(r.entities, i, e)
 	r.indexChunk(e)
+	if e.stray {
+		r.strays = append(r.strays, e)
+	}
 	if e.known != nil {
 		j, _ := slices.BinarySearchFunc(r.players, e, byRuntimeID)
 		r.players = slices.Insert(r.players, j, e)
@@ -602,6 +668,9 @@ func (r *Region) unindex(e *Entity) {
 	dropFrom(r.byChunk, e.chunk, e)
 	if e.conf.Actor {
 		r.dropActor(e)
+	}
+	if e.stray {
+		r.dropStray(e)
 	}
 }
 
@@ -679,6 +748,7 @@ func dropFrom(lists map[mcdb.ChunkPos][]*Entity, pos mcdb.ChunkPos, e *Entity) {
 // tick to that region, for its next tick. The players here who saw them
 // lose them in the next visibility pass. Runs at the end of the tick.
 func (r *Region) handOff() {
+	r.settleStrays()
 	for i, e := range r.leaving {
 		r.leaving[i] = nil
 		if e.gone || e.region != r || r.owns(e.chunk) {

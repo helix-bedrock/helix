@@ -210,7 +210,9 @@ commits.
   the whole view loaded; Helix keeps, past the simulation zone, the ring of chunks around it loaded
   and not ticked, so what reaches past the border (a dispenser's shears, redstone, a plate) finds
   them there, and shears reach mobs that do not tick, again and again, as on BDS 1.26.70 (tested
-  with units, not in game). Queued block ticks in the zone's outer 8 blocks now run, as on BDS.
+  with units, not in game). An entity a piston pulls out of such a chunk stays in it, not ticking,
+  wherever it now stands, until the chunk ticks or any entity is created in the world (every
+  dimension counts), as measured on BDS 1.26.70; /tp moves it for good at once. Queued block ticks in the zone's outer 8 blocks now run, as on BDS.
 - **Regions:** loaded chunks belong to regions that tick in parallel at 20 TPS each and merge and
   split as players move (`TickCores` sets how many cores tick). A player who moves far away, such
   as by a teleport, goes straight to the region there instead of merging the two.

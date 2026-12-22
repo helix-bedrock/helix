@@ -43,6 +43,9 @@ type Scheduler struct {
 	sprintWG sync.WaitGroup
 	// times are the last simulated region tick times, for TickTimes.
 	times tickTimes
+	// created counts the entities made or loaded in every dimension of the world, for the
+	// stray ones that wait for the next (Region.settleStrays).
+	created atomic.Uint64
 }
 
 // PanicHandler is told of a panic the world recovered: what was panicked with and the stack.

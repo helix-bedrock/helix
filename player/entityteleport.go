@@ -60,7 +60,7 @@ func (t EntityTarget) Teleport(h *Host, dim *world.Dimension, feet mgl32.Vec3, r
 		m.m.SetRotation(rot.Yaw, rot.Pitch)
 		return true
 	}
-	return e.Apply(world.Movement{Pos: at, Rot: rot})
+	return e.Apply(world.Movement{Pos: at, Rot: rot, Teleport: true})
 }
 
 // remake takes an entity out and makes it again from its save at a position of a dimension,

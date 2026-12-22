@@ -154,6 +154,9 @@ type Region struct {
 	// leaving are the entities that moved out of the region's sections this
 	// tick, handed off at its end.
 	leaving []*Entity
+	// strays are the entities kept in a chunk that does not tick although something moved
+	// them out of it (settleStrays).
+	strays []*Entity
 	// tickets are the ticket holds in the region's sections, by ticket.
 	tickets []ticketHold
 	// lcg is BDS's random tick position generator, one per region so
