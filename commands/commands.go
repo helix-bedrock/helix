@@ -71,6 +71,9 @@ var all = []command.Spec{
 	replaceItemSpec,
 	inputPermissionSpec,
 	transferSpec,
+	spawnPointSpec,
+	clearSpawnPointSpec,
+	setWorldSpawnSpec,
 }
 
 // withoutCheats are the commands players may run while the world's cheats are off, as BDS marks

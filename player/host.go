@@ -249,6 +249,9 @@ type Host struct {
 	ruleSet atomic.Pointer[gamerule.Rules]
 	ruleMu  sync.Mutex
 	onRules func(gamerule.Rules)
+	// movedSpawn is the world's spawn once SetWorldSpawn moved it, nil while Level.Spawn, the
+	// one the world opened with, still stands.
+	movedSpawn atomic.Pointer[[3]int32]
 	// chests holds which blocks are chests and what lets them open.
 	chests *chestTable
 	// coppers knows the copper blocks' oxidation stages and wax.

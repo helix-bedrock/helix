@@ -102,7 +102,7 @@ func TestSpawnPointRejoin(t *testing.T) {
 	defer func() { _ = again.Close() }()
 	eventually(t, "alpha back", func() bool { _, ok := w.Host.FindName("alpha"); return ok })
 	onPlayer(ctx, t, w, again, func(p *player.Player) {
-		if s, ok := p.SpawnPoint(); !ok || s.Block != head || s.Stand != stand || s.Nether {
+		if s, ok := p.SpawnPoint(); !ok || s.Block != head || s.Stand != stand || s.Dimension != w.Host.Overworld() || s.Forced {
 			t.Errorf("respawn point %+v, %v after rejoining; want the bed at %v", s, ok, head)
 		}
 	})

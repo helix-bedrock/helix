@@ -233,7 +233,7 @@ func TestSelfEvents(t *testing.T) {
 			t.Error("a respawn point before any was set")
 		}
 		p.SetSpawnPoint(player.SpawnPoint{Block: cube.Pos{1, 2, 3}, Stand: cube.Pos{1, 3, 3}})
-		if s, ok := p.SpawnPoint(); !ok || s.Block != (cube.Pos{1, 2, 3}) || s.Stand != (cube.Pos{1, 3, 3}) || s.Nether {
+		if s, ok := p.SpawnPoint(); !ok || s.Block != (cube.Pos{1, 2, 3}) || s.Stand != (cube.Pos{1, 3, 3}) || s.Dimension == w.Host.Nether() {
 			t.Errorf("respawn point %+v, %v", s, ok)
 		}
 	})
@@ -242,8 +242,8 @@ func TestSelfEvents(t *testing.T) {
 		return ok && s.SpawnType == packet.SpawnTypePlayer && s.SpawnPosition == (protocol.BlockPos{1, 2, 3}) && s.Position == (protocol.BlockPos{1, 3, 3}) && s.Dimension == 0
 	})
 	on(alpha, func(p *player.Player) {
-		p.SetSpawnPoint(player.SpawnPoint{Block: cube.Pos{4, 5, 6}, Stand: cube.Pos{4, 6, 6}, Nether: true})
-		if s, ok := p.SpawnPoint(); !ok || !s.Nether || s.Block != (cube.Pos{4, 5, 6}) {
+		p.SetSpawnPoint(player.SpawnPoint{Block: cube.Pos{4, 5, 6}, Stand: cube.Pos{4, 6, 6}, Dimension: w.Host.Nether()})
+		if s, ok := p.SpawnPoint(); !ok || s.Dimension != w.Host.Nether() || s.Block != (cube.Pos{4, 5, 6}) {
 			t.Errorf("respawn point %+v, %v in the Nether", s, ok)
 		}
 	})
@@ -291,11 +291,11 @@ func TestSelfEvents(t *testing.T) {
 	useBed()
 	eventually(t, "told of the respawn point", func() bool { return len(textsOf(alpha, "tile.bed.respawnSet")) == 1 })
 	on(alpha, func(p *player.Player) {
-		if s, ok := p.SpawnPoint(); !ok || s.Block != head || s.Nether {
+		if s, ok := p.SpawnPoint(); !ok || s.Block != head || s.Dimension == w.Host.Nether() {
 			t.Errorf("respawn point %+v, %v after the bed", s, ok)
 		}
 	})
-	if spawns := heard(sp, &sp.spawns); len(spawns) != 2 || spawns[0].Spawn.Block != head || !spawns[0].Cancelled() || spawns[1].Spawn.Block != head || spawns[1].Cancelled() || spawns[1].Spawn.Nether {
+	if spawns := heard(sp, &sp.spawns); len(spawns) != 2 || spawns[0].Spawn.Block != head || !spawns[0].Cancelled() || spawns[1].Spawn.Block != head || spawns[1].Cancelled() || spawns[1].Spawn.Dimension == w.Host.Nether() {
 		t.Errorf("respawn points heard as %+v", spawns)
 	}
 	// The same bed again is already the respawn point: nothing heard, nothing told.
@@ -485,18 +485,18 @@ func TestSelfEvents(t *testing.T) {
 	useAnchor()
 	sp.refuseSpawn.Store(false)
 	on(alpha, func(p *player.Player) {
-		if s, ok := p.SpawnPoint(); !ok || s.Nether || s.Block != head {
+		if s, ok := p.SpawnPoint(); !ok || s.Dimension == w.Host.Nether() || s.Block != head {
 			t.Errorf("respawn point %+v, %v after a refused anchor", s, ok)
 		}
 	})
 	useAnchor()
 	eventually(t, "told of the anchor", func() bool { return len(textsOf(alpha, "tile.respawn_anchor.respawnSet")) > 0 })
 	on(alpha, func(p *player.Player) {
-		if s, ok := p.SpawnPoint(); !ok || !s.Nether || s.Block != anchorAt {
+		if s, ok := p.SpawnPoint(); !ok || s.Dimension != w.Host.Nether() || s.Block != anchorAt {
 			t.Errorf("respawn point %+v, %v after the anchor", s, ok)
 		}
 	})
-	if spawns := heard(sp, &sp.spawns); len(spawns) != 4 || !spawns[2].Cancelled() || !spawns[2].Spawn.Nether || spawns[3].Cancelled() || spawns[3].Spawn.Block != anchorAt {
+	if spawns := heard(sp, &sp.spawns); len(spawns) != 4 || !spawns[2].Cancelled() || spawns[2].Spawn.Dimension != w.Host.Nether() || spawns[3].Cancelled() || spawns[3].Spawn.Block != anchorAt {
 		t.Errorf("anchors heard as %+v", spawns[2:])
 	}
 	on(alpha, func(p *player.Player) {

@@ -154,7 +154,7 @@ func (p *Player) worldRespawn(r *world.Region) mgl32.Vec3 {
 	if r == nil {
 		return eyes
 	}
-	spawn := p.s.level.Spawn
+	spawn := p.s.worldSpawnBlock()
 	rng := r.Dimension().Range()
 	q := respawnSearch{s: p.s, r: r, spawn: cube.Pos{int(spawn[0]), int(spawn[1]), int(spawn[2])},
 		onTop:  int(spawn[1]) < rng.Min() || int(spawn[1]) > rng.Max(),
@@ -364,18 +364,7 @@ func (q *respawnSearch) inWater() (cube.Pos, bool) {
 // block of the column that is solid material, water or leaves. False if the column's chunk
 // is not here.
 func (q *respawnSearch) surface(x, z int) (int, bool) {
-	rng := q.r.Dimension().Range()
-	for y := rng.Max(); y >= rng.Min(); y-- {
-		b, ok := q.r.Block(cube.Pos{x, y, z}, 0)
-		if !ok {
-			return 0, false
-		}
-		props := q.s.reg.Blocks.Properties(b)
-		if props.SolidMaterial || props.Material == registry.MaterialWater || props.Material == materialLeaves {
-			return y + 1, true
-		}
-	}
-	return rng.Min(), true
+	return q.s.columnTop(q.r, x, z, true)
 }
 
 // ground walks the column down from top: through leaves when throughLeaves is set,

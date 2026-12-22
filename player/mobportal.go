@@ -224,8 +224,9 @@ func (m *Mob) enterEndPortal(r *world.Region) {
 // the overworld. The overworld must exist.
 func (s *Host) endExitFeet() mgl32.Vec3 {
 	lv := s.level
-	spawn := mgl32.Vec3{float32(lv.Spawn[0]) + 0.5, float32(lv.Spawn[1]), float32(lv.Spawn[2]) + 0.5}
-	if rg := s.overworld.Range(); int(lv.Spawn[1]) < rg[0] || int(lv.Spawn[1]) > rg[1] {
+	at := s.worldSpawnBlock()
+	spawn := mgl32.Vec3{float32(at[0]) + 0.5, float32(at[1]), float32(at[2]) + 0.5}
+	if rg := s.overworld.Range(); int(at[1]) < rg[0] || int(at[1]) > rg[1] {
 		spawn[1] = 100
 		if lv.Surface != 0 {
 			spawn[1] = float32(lv.Surface)

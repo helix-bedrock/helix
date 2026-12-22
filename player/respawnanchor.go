@@ -170,7 +170,7 @@ func (a *respawnAnchorBlock) isSolid(s *Host, b uint32) bool {
 // anchorSpot is where a player respawns at its anchor in r, or false if the anchor is gone or
 // empty, or there is no room. take uses up a charge, as BDS does when it respawns the player.
 func (p *Player) anchorSpot(r *world.Region, take bool) (mgl32.Vec3, bool) {
-	if r == nil || !p.spawn.set || p.spawn.dim != spawnNether {
+	if r == nil || !p.spawn.set || p.spawn.forced() || p.spawn.dim != spawnNether {
 		return mgl32.Vec3{}, false
 	}
 	b, ok := r.Block(p.spawn.pos, 0)
@@ -224,7 +224,7 @@ func (a *respawnAnchorBlock) canStand(s *Host, r *world.Region, pos cube.Pos) bo
 // the Nether or its spawn is no anchor; an anchor that is gone, empty or blocked is
 // forgotten with BDS's message, and the caller respawns the player as without one.
 func (p *Player) respawnAtAnchor() bool {
-	if !p.spawn.set || p.spawn.dim != spawnNether || p.s.nether == nil || p.dim != p.s.nether {
+	if !p.spawn.set || p.spawn.forced() || p.spawn.dim != spawnNether || p.s.nether == nil || p.dim != p.s.nether {
 		return false
 	}
 	at, ok := p.anchorSpot(p.entity.Region(), true)

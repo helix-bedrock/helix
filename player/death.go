@@ -229,6 +229,13 @@ func (p *Player) spawnChunkWait() (mgl32.Vec3, bool) {
 		return ok
 	}
 	sp := p.spawn
+	if sp.forced() {
+		// A point in another dimension is waited for once the player is there.
+		if p.respawnDimension() == p.dim && !loaded(sp.stand) {
+			return p.forcedEyes(), true
+		}
+		return mgl32.Vec3{}, false
+	}
 	if sp.set && ((sp.dim == spawnOverworld && p.dim == p.s.overworld) || (sp.dim == spawnNether && p.s.nether != nil && p.dim == p.s.nether)) {
 		if !loaded(sp.stand) || !loaded(sp.pos) {
 			return mgl32.Vec3{float32(sp.stand[0]) + 0.5, float32(sp.stand[1]) + eyeHeight, float32(sp.stand[2]) + 0.5}, true
@@ -275,19 +282,22 @@ func handlePlayerAction(p *Player, pk *packet.PlayerAction) {
 	if p.respawnSet() || p.respawnAtAnchor() {
 		return
 	}
-	if p.dim != p.s.overworld && p.s.overworld != nil {
-		// Death outside the overworld respawns there: the body resets where it is,
+	if to := p.respawnDimension(); p.dim != to && to != nil {
+		// Death outside the dimension of the respawn point: the body resets where it is,
 		// then the player moves across.
 		p.s.game.sys.Respawn(p, p.entity.Position())
-		p.toOverworldSpawn(true)
+		p.toSpawn(true)
 		return
 	}
 	p.s.game.sys.Respawn(p, p.respawnPos)
 }
 
-// respawnPoint is where a dead player comes back: beside its anchor when it is in the
-// anchor's Nether, beside its bed, else a safe place around the world spawn.
+// respawnPoint is where a dead player comes back: at its forced point, beside its anchor when
+// it is in the anchor's Nether, beside its bed, else a safe place around the world spawn.
 func (p *Player) respawnPoint() mgl32.Vec3 {
+	if p.spawn.forced() && p.respawnDimension() == p.dim {
+		return p.forcedRespawn(p.entity.Region())
+	}
 	if p.dim == p.s.nether {
 		if at, ok := p.anchorSpot(p.entity.Region(), false); ok {
 			return at
@@ -301,10 +311,15 @@ func (p *Player) respawnPoint() mgl32.Vec3 {
 
 // respawnShown is the area BDS's respawn sequence sends in its Searching packet for a bed
 // spawn, before the ReadyToSpawn one with the place found: the saved spawn position
-// (SpawnX/Z) raised to the top of its column, solid blocks, water and leaves counted.
+// (SpawnX/Z) raised to the top of its column, solid blocks, water and leaves counted. For a
+// forced point it is the point's own coordinates, as measured on BDS 1.26.70.
 // Without a bed spawn, or with the column not loaded here, it is found, the place found.
 func (p *Player) respawnShown(found mgl32.Vec3) mgl32.Vec3 {
 	r := p.entity.Region()
+	if p.spawn.forced() && p.respawnDimension() == p.dim {
+		at := p.spawn.stand
+		return mgl32.Vec3{float32(at[0]), float32(at[1]), float32(at[2])}
+	}
 	if !p.spawn.set || p.spawn.dim != spawnOverworld || p.dim != p.s.overworld || r == nil {
 		return found
 	}

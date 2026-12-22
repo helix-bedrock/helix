@@ -1,21 +1,29 @@
 package player
 
 import (
+	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix/server/registry"
+	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
+	"github.com/helix-bedrock/world/mcdb"
 )
 
-// SpawnPoint is a player's own respawn point: a bed in the overworld or a respawn anchor in the
-// Nether. A respawn there needs the bed, or a charged anchor, to be there still; else the
-// player is told so and respawns at the world's spawn.
+// SpawnPoint is a player's own respawn point: a bed in the overworld, a respawn anchor in the
+// Nether, or a forced point, a place in any dimension with no block behind it, as /spawnpoint
+// sets. A respawn at a bed or anchor needs the bed, or a charged anchor, to be there still;
+// else the player is told so and respawns at the world's spawn. A forced point always works.
 type SpawnPoint struct {
-	// Block is the bed's head or the anchor.
+	// Block is the bed's head or the anchor; unused for a forced point.
 	Block cube.Pos
-	// Stand is where the player stood when it was set, where a respawn looks first.
+	// Stand is where the player stood when it was set, where a respawn looks first; for a
+	// forced point, the place itself.
 	Stand cube.Pos
-	// Nether marks an anchor's, in the Nether; else it is a bed's, in the overworld.
-	Nether bool
+	// Dimension is the dimension the point is in; nil is the overworld.
+	Dimension *world.Dimension
+	// Forced marks a point with no block behind it.
+	Forced bool
 }
 
 // SpawnPoint is the player's own respawn point; false for none: it respawns at the world's
@@ -24,17 +32,33 @@ func (p *Player) SpawnPoint() (SpawnPoint, bool) {
 	if !p.spawn.set {
 		return SpawnPoint{}, false
 	}
-	return SpawnPoint{Block: p.spawn.pos, Stand: p.spawn.stand, Nether: p.spawn.dim == spawnNether}, true
+	return p.spawnPointOf(p.spawn), true
 }
 
-// SetSpawnPoint makes sp the player's respawn point, as sleeping in a bed or using an anchor
-// does but with no message or sound; no SpawnSetEvent fires. Runs: the player's region.
-func (p *Player) SetSpawnPoint(sp SpawnPoint) {
-	dim := spawnOverworld
-	if sp.Nether {
-		dim = spawnNether
+// spawnPointOf is st as plugins see it.
+func (p *Player) spawnPointOf(st spawnPointState) SpawnPoint {
+	sp := SpawnPoint{Block: st.pos, Stand: st.stand, Dimension: p.s.dimension(mcdb.Dimension(st.dim)), Forced: st.forced()}
+	if sp.Forced {
+		sp.Block = st.stand
 	}
-	p.spawn = spawnPointState{set: true, pos: sp.Block, stand: sp.Stand, dim: dim}
+	return sp
+}
+
+// SetSpawnPoint makes sp the player's respawn point, as sleeping in a bed, using an anchor or
+// /spawnpoint does but with no message or sound; no SpawnSetEvent fires. As BDS, a forced point
+// where the player's point already stands changes nothing. Runs: the player's region.
+func (p *Player) SetSpawnPoint(sp SpawnPoint) {
+	next := spawnPointState{set: true, pos: sp.Block, stand: sp.Stand, dim: spawnOverworld}
+	if sp.Dimension != nil {
+		next.dim = p.s.dimensionID(sp.Dimension)
+	}
+	if sp.Forced {
+		if p.spawn.set && p.spawn.stand == next.stand && p.spawn.dim == next.dim {
+			return
+		}
+		next.pos = noSpawnBlock
+	}
+	p.spawn = next
 	p.sendSpawnPoint(true)
 	p.flush()
 }
@@ -61,7 +85,7 @@ func OnSpawnSet(s *Setup, fn func(e *SpawnSetEvent), p Priority, opts ...ListenO
 // false if one did.
 func (p *Player) spawnSet(next spawnPointState) bool {
 	if ev := &p.s.game.spawnSetEv; ev.Has() {
-		e := SpawnSetEvent{Player: p, Spawn: SpawnPoint{Block: next.pos, Stand: next.stand, Nether: next.dim == spawnNether}}
+		e := SpawnSetEvent{Player: p, Spawn: p.spawnPointOf(next)}
 		ev.fire(&e)
 		if e.Cancelled() {
 			return false
@@ -73,6 +97,110 @@ func (p *Player) spawnSet(next spawnPointState) bool {
 
 // spawnUnsetDimension is the dimension BDS sends with no respawn point set.
 const spawnUnsetDimension int32 = -1
+
+// noSpawnBlock is the block of a respawn point that has none, as BDS saves it.
+var noSpawnBlock = cube.Pos{int(unsetSpawn), int(unsetSpawn), int(unsetSpawn)}
+
+// forced reports whether the point has no block behind it.
+func (st spawnPointState) forced() bool { return st.set && st.pos == noSpawnBlock }
+
+// respawnDimension is the dimension a dead player comes back in, unless its anchor keeps it in
+// the Nether: a forced point's own, else the overworld.
+func (p *Player) respawnDimension() *world.Dimension {
+	if p.spawn.forced() {
+		if d := p.s.dimension(mcdb.Dimension(p.spawn.dim)); d != nil {
+			return d
+		}
+	}
+	return p.s.overworld
+}
+
+// forcedEyes is the forced point as it is: the middle of its block, the feet on its floor.
+func (p *Player) forcedEyes() mgl32.Vec3 { return spawnEyes(p.spawn.stand) }
+
+// spawnEyes is the eye position of a player standing in the middle of the block at.
+func spawnEyes(at cube.Pos) mgl32.Vec3 {
+	return mgl32.Vec3{float32(at[0]) + 0.5, float32(at[1]) + eyeHeight, float32(at[2]) + 0.5}
+}
+
+// forcedRespawn is where a player comes back at its forced point in r, as BDS 1.26.70 does. A
+// point above the build height is moved to the top of its column. In the overworld the place is
+// then checked like the world spawn's own: lifted out of blocks, and with lava, leaves or
+// nothing under it given up for a column within 16 blocks. It is never moved down, so a point
+// in the air is fallen from. In the Nether and the End it is taken as it is. Eye position.
+func (p *Player) forcedRespawn(r *world.Region) mgl32.Vec3 {
+	at := p.spawn.stand
+	if r == nil {
+		return spawnEyes(at)
+	}
+	q := respawnSearch{s: p.s, r: r, spawn: at, onTop: at[1] > r.Dimension().Range().Max()}
+	if r.Dimension() == p.s.overworld {
+		if pos, ok := q.fallback(); ok {
+			at = pos
+		}
+		return spawnEyes(at)
+	}
+	if pos, ok := q.start(at[0], at[2]); ok {
+		at = pos
+	}
+	return spawnEyes(at)
+}
+
+// WorldSpawn is the world's spawn, where players with no respawn point of their own come back.
+// Its Y is outside the build height while the world has not placed it. Safe from any goroutine.
+func (s *Host) WorldSpawn() cube.Pos {
+	at := s.worldSpawnBlock()
+	return cube.Pos{int(at[0]), int(at[1]), int(at[2])}
+}
+
+// worldSpawnBlock is WorldSpawn as level.dat keeps it. Safe from any goroutine.
+func (s *Host) worldSpawnBlock() [3]int32 {
+	if at := s.movedSpawn.Load(); at != nil {
+		return *at
+	}
+	return s.level.Spawn
+}
+
+// SetWorldSpawn moves the world's spawn, as BDS's /setworldspawn does: everyone online is told
+// and level.dat keeps it at the next save. Y is held inside the overworld's build height, and
+// that place is returned. Safe from any goroutine.
+func (s *Host) SetWorldSpawn(pos cube.Pos) cube.Pos {
+	rng := s.overworld.Range()
+	pos[1] = min(max(pos[1], rng.Min()), rng.Max())
+	at := blockPos(pos)
+	next := [3]int32(at)
+	s.movedSpawn.Store(&next)
+	s.Broadcast(&packet.SetSpawnPosition{SpawnType: packet.SpawnTypeWorld, Position: at, Dimension: spawnOverworld, SpawnPosition: unsetSpawnPos})
+	return pos
+}
+
+// AboveTopSolid is the Y above the highest solid block of a column in r, the lowest of the
+// world for an empty one. In the Nether it is looked for under the roof. False if the column is
+// not loaded in r. Runs: owner of r.
+func (s *Host) AboveTopSolid(r *world.Region, x, z int) (int, bool) {
+	return s.columnTop(r, x, z, false)
+}
+
+// columnTop is AboveTopSolid, with water and leaves counted as solid when wet is set.
+func (s *Host) columnTop(r *world.Region, x, z int, wet bool) (int, bool) {
+	rng := r.Dimension().Range()
+	roof := r.Dimension() == s.nether
+	for y := rng.Max(); y >= rng.Min(); y-- {
+		b, ok := r.Block(cube.Pos{x, y, z}, 0)
+		if !ok {
+			return 0, false
+		}
+		props := s.reg.Blocks.Properties(b)
+		solid := props.SolidMaterial || wet && (props.Material == registry.MaterialWater || props.Material == materialLeaves)
+		switch {
+		case !solid:
+			roof = false
+		case !roof:
+			return y + 1, true
+		}
+	}
+	return rng.Min(), true
+}
 
 // unsetSpawnPos is the position BDS sends for no respawn point, or no block behind it.
 var unsetSpawnPos = protocol.BlockPos{unsetSpawn, unsetSpawn, unsetSpawn}

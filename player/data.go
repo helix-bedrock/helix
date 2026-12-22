@@ -190,6 +190,9 @@ func (p *Player) reviveOnJoin() mgl32.Vec3 {
 	if sp.set && sp.dim == spawnNether {
 		dim = p.s.nether
 	}
+	if sp.forced() {
+		dim = p.respawnDimension()
+	}
 	if !sp.set || dim == nil {
 		p.dim = p.s.overworld
 		eyes, _ := p.worldSpawn()

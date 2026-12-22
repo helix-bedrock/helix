@@ -55,7 +55,7 @@ func (p *Player) spawnPoint() (spawn mgl32.Vec3, worldSpawn protocol.BlockPos, r
 // worldSpawn is the world's spawn: the eye position there and its block.
 func (p *Player) worldSpawn() (mgl32.Vec3, protocol.BlockPos) {
 	lv := p.s.level
-	at := protocol.BlockPos{lv.Spawn[0], lv.Spawn[1], lv.Spawn[2]}
+	at := protocol.BlockPos(p.s.worldSpawnBlock())
 	if r := p.s.overworld.Range(); int(at[1]) < r[0] || int(at[1]) > r[1] {
 		// BDS stores a height out of range ("find the surface") until it
 		// has placed the spawn. Flat worlds know their surface; anywhere

@@ -240,7 +240,7 @@ func (p *Player) portalRand() *rand.Rand {
 // BDS shows the credits on the way out; Helix does not yet.
 func (p *Player) enterEndPortal() {
 	if p.dim == p.s.end {
-		if p.s.overworld == nil || !p.portalAllowed(PortalEnd, p.s.overworld) {
+		if to := p.respawnDimension(); to == nil || !p.portalAllowed(PortalEnd, to) {
 			return
 		}
 		p.leaveEnd()
@@ -263,14 +263,48 @@ func (p *Player) enterEndPortal() {
 	}})
 }
 
-// leaveEnd sends the player out of the End to its respawn point in the overworld: it
-// lands at the bed (or world spawn), and once the bed's chunk is loaded it moves to the
-// spot beside the bed BDS's respawn picks.
-func (p *Player) leaveEnd() { p.toOverworldSpawn(false) }
+// leaveEnd sends the player out of the End to its respawn point: it lands at the bed (or
+// world spawn), and once the bed's chunk is loaded it moves to the spot beside the bed BDS's
+// respawn picks. A forced point is gone to in its own dimension, even back in the End.
+func (p *Player) leaveEnd() {
+	if p.spawn.forced() && p.respawnDimension() == p.dim {
+		p.teleportFeet(p.forcedFeet(p.entity.Region(), false), p.entity.Rotation())
+		return
+	}
+	p.toSpawn(false)
+}
 
-// toOverworldSpawn moves the player to its respawn point in the overworld, by a
-// respawn or a portal.
-func (p *Player) toOverworldSpawn(respawn bool) {
+// forcedFeet is where the player's feet go at its forced point in r. As measured on BDS, leaving
+// the End by its portal puts them on the block's corner, a respawn in its middle.
+func (p *Player) forcedFeet(r *world.Region, respawn bool) mgl32.Vec3 {
+	feet := p.forcedRespawn(r).Sub(mgl32.Vec3{0, eyeHeight, 0})
+	if !respawn {
+		feet[0], feet[2] = feet[0]-0.5, feet[2]-0.5
+	}
+	return feet
+}
+
+// toForcedPoint moves the player to its forced respawn point in another dimension.
+func (p *Player) toForcedPoint(to *world.Dimension, respawn bool) {
+	point := p.spawn.stand
+	p.changeDimension(&dimMove{to: to, eyes: p.forcedEyes(), rot: p.entity.Rotation(), respawn: respawn, arrive: func(r *world.Region) bool {
+		if _, ok := r.Block(point, 0); !ok && p.portal.waited < arrivalWaitTicks {
+			return false
+		}
+		if p.spawn.forced() {
+			p.teleportFeet(p.forcedFeet(r, respawn), p.entity.Rotation())
+		}
+		return true
+	}})
+}
+
+// toSpawn moves the player to its respawn point in another dimension, by a respawn or a portal:
+// its forced point, else its bed or the world's spawn in the overworld.
+func (p *Player) toSpawn(respawn bool) {
+	if p.spawn.forced() {
+		p.toForcedPoint(p.respawnDimension(), respawn)
+		return
+	}
 	spawn, _ := p.worldSpawn()
 	bedSpawn := p.spawn.set && p.spawn.dim == spawnOverworld
 	if bedSpawn {
