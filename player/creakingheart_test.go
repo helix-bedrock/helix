@@ -53,8 +53,14 @@ func TestCreakingHeart(t *testing.T) {
 		if !ok {
 			t.Fatal("no heart entity")
 		}
-		h.spawnCreaking(r, at)
-		id = h.creaking
+		// Each go tries a few random spots, which may all be unfit: the heart then goes again.
+		id = -1
+		for range 100 {
+			if h.spawnCreaking(r, at); h.creaking != -1 {
+				id = h.creaking
+				break
+			}
+		}
 	})
 	if id == -1 {
 		t.Fatal("no creaking spawned")
