@@ -107,7 +107,7 @@ func StartRiding(rider, on command.Target, moveRide bool) bool {
 			return false
 		}
 		if moveRide {
-			moveEntity(v.rideEntity(), t.State().Position)
+			EntityTarget{v.rideEntity()}.Teleport(t.s, nil, t.State().Position, v.rideEntity().Rotation())
 		}
 		if t.vehicle != nil {
 			letOff(t.vehicle, t)
@@ -119,7 +119,7 @@ func StartRiding(rider, on command.Target, moveRide bool) bool {
 			return false
 		}
 		if moveRide {
-			moveEntity(v.rideEntity(), t.e.Position())
+			EntityTarget{v.rideEntity()}.Teleport(m.s, nil, t.feet(), v.rideEntity().Rotation())
 		}
 		return m.s.mountMobOn(m.m, v)
 	}
@@ -304,14 +304,4 @@ func (s *Host) summonedVehicle(typ string, feet mgl32.Vec3, yaw float32, event, 
 		b.groups.noFloat, b.groups.noRide = true, true
 	}
 	return b.config(id, rid, feet.Add(mgl32.Vec3{0, boatHeightOffset, 0}), rot), func(e *world.Entity) { b.entity = e }, true
-}
-
-// moveEntity puts an entity other than a player at pos in its dimension. A place the world
-// refuses, in a chunk that is not loaded, leaves it where it was. Runs: the entity's region.
-func moveEntity(e *world.Entity, pos mgl32.Vec3) {
-	if m, ok := e.Owner().(*Mob); ok {
-		m.Teleport(pos)
-		return
-	}
-	e.Apply(world.Movement{Pos: pos, Rot: e.Rotation(), Tick: e.Tick()})
 }

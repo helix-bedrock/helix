@@ -76,6 +76,7 @@ var all = []command.Spec{
 	clearSpawnPointSpec,
 	setWorldSpawnSpec,
 	rideSpec,
+	spreadPlayersSpec,
 }
 
 // withoutCheats are the commands players may run while the world's cheats are off, as BDS marks
