@@ -66,3 +66,18 @@ func TestMolangMath(t *testing.T) {
 		}
 	}
 }
+
+// TestMolangRandom checks the numbers a draw gives.
+func TestMolangRandom(t *testing.T) {
+	for _, c := range []struct{ f, lo, hi, float, whole float32 }{
+		{0, 1, 3, 1, 1}, {0.5, 1, 3, 2, 2}, {0.999, 1, 3, 2.998, 3}, {1, 1, 3, 3, 3},
+		{0.5, 3, 1, 2, 2}, {0, 0.5, 2.5, 0.5, 0.5}, {0.4, 0.5, 2.5, 1.3, 1}, {1, 0.5, 2.5, 2.5, 2.5},
+	} {
+		if v := molangRandom(c.f, c.lo, c.hi); math.Abs(float64(v-c.float)) > 1e-5 {
+			t.Errorf("random(%v, %v) at %v: got %v, want %v", c.lo, c.hi, c.f, v, c.float)
+		}
+		if v := molangRandomInt(c.f, c.lo, c.hi); v != c.whole {
+			t.Errorf("random_integer(%v, %v) at %v: got %v, want %v", c.lo, c.hi, c.f, v, c.whole)
+		}
+	}
+}

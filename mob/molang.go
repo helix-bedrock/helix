@@ -427,32 +427,40 @@ func molangClamp(v, lo, hi float32) float32 {
 	return lo
 }
 
-// random is Molang's math.random: a float from lo to hi.
-func molangRandom(m *Mob, lo, hi float32) float32 { return lo + m.NextFloat()*(hi-lo) }
+// molangFloor rounds v down to a whole number.
+func molangFloor(v float32) float32 { return float32(math.Floor(float64(v))) }
 
-// randomInt is math.random_integer: an integer from lo to hi, both included.
-func molangRandomInt(m *Mob, lo, hi float32) float32 {
-	a, b := math.Round(float64(lo)), math.Round(float64(hi))
-	if b < a {
-		a, b = b, a
-	}
-	return float32(a + math.Floor(float64(m.NextFloat())*(b-a+1)))
+// molangRandom is Molang's math.random: a float from lo to hi, the bounds in either order. f
+// is the draw, 0 to 1, blended as BDS does; the conversions keep each product rounded on its own.
+func molangRandom(f, lo, hi float32) float32 {
+	lo, hi = min(lo, hi), max(lo, hi)
+	return float32((1-f)*lo) + float32(hi*f)
+}
+
+// molangRandomInt is math.random_integer: a whole number from lo to hi, both included, the bounds
+// in either order. Fractional bounds are not rounded: from 0.5 to 2.5 gives 0.5, 1 or 2.
+func molangRandomInt(f, lo, hi float32) float32 {
+	lo, hi = min(lo, hi), max(lo, hi)
+	top := 1 - float32(hi*molangEpsilon) + hi
+	v := float32(math.Floor(float64(float32(top*f) + float32((1-f)*lo))))
+	return max(min(v, hi), lo)
 }
 
 func (e *molangExpr) callEval(m *Mob) float32 {
 	switch e.call {
 	case callMathRandom:
-		return molangRandom(m, e.arg(m, 0), e.arg(m, 1))
+		return molangRandom(m.NextFloat(), e.arg(m, 0), e.arg(m, 1))
 	case callMathRandomInt:
-		return molangRandomInt(m, e.arg(m, 0), e.arg(m, 1))
+		return molangRandomInt(m.NextFloat(), e.arg(m, 0), e.arg(m, 1))
 	case callMathDieRoll, callMathDieRollInt:
-		n, lo, hi := int(e.arg(m, 0)), e.arg(m, 1), e.arg(m, 2)
+		// Both kinds roll between whole numbers: the bounds are rounded down first.
+		n, lo, hi := int(e.arg(m, 0)), molangFloor(e.arg(m, 1)), molangFloor(e.arg(m, 2))
 		var sum float32
 		for range max(n, 0) {
 			if e.call == callMathDieRoll {
-				sum += molangRandom(m, lo, hi)
+				sum += molangRandom(m.NextFloat(), lo, hi)
 			} else {
-				sum += molangRandomInt(m, lo, hi)
+				sum += molangRandomInt(m.NextFloat(), lo, hi)
 			}
 		}
 		return sum
@@ -465,7 +473,7 @@ func (e *molangExpr) callEval(m *Mob) float32 {
 	case callMathAbs:
 		return float32(math.Abs(float64(e.arg(m, 0))))
 	case callMathFloor:
-		return float32(math.Floor(float64(e.arg(m, 0))))
+		return molangFloor(e.arg(m, 0))
 	case callMathCeil:
 		return float32(math.Ceil(float64(e.arg(m, 0))))
 	case callMathRound:
