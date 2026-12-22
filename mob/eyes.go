@@ -42,6 +42,12 @@ func eyeRatioOf(typ string) eyeRatio {
 		return eyeRatio{up: 0.5}
 	case entityname.Breeze:
 		return eyeRatio{up: 0.76}
+	case entityname.Creaking:
+		return eyeRatio{up: 0.85}
+	case entityname.Ghast, entityname.HappyGhast:
+		return eyeRatio{up: 0.65, forward: 0.5}
+	case entityname.Nautilus:
+		return eyeRatio{up: 0.3, forward: -0.6}
 	case entityname.Endermite:
 		return eyeRatio{up: 0.1, fixed: true}
 	}

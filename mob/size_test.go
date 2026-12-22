@@ -47,6 +47,20 @@ func TestEyes(t *testing.T) {
 	}
 }
 
+// TestOwnEyes checks the eyes of classes with their own ratios: a ghast's in front of its box
+// centre, a nautilus's behind it.
+func TestOwnEyes(t *testing.T) {
+	for typ, want := range map[string][2]float32{
+		entityname.Ghast: {2.6, 2}, entityname.Nautilus: {1.2, -2.4}, entityname.Creaking: {3.4, 0},
+	} {
+		m := &Mob{typ: typ, eye: eyeRatioOf(typ)}
+		m.setSize(4, 4)
+		if e := m.Eyes(); !near(e.Y, want[0]) || !near(e.Z, want[1]) || !near(e.X, 0) {
+			t.Errorf("%s eyes %v, want y %v z %v", typ, e, want[0], want[1])
+		}
+	}
+}
+
 // TestShulkerBox checks that a shulker's box grows out of its face as the shell opens.
 func TestShulkerBox(t *testing.T) {
 	m := &Mob{typ: entityname.Shulker}
