@@ -218,7 +218,7 @@ func (p *Player) arriveAtPortal(r *world.Region, dim mcdb.Dimension, target mgl3
 	}
 	a, ok := p.s.portals.Find(r, dim, at, along)
 	if !ok {
-		a = p.s.portals.Make(r, dim, target, p.portalRand())
+		a = p.s.portals.Make(r, dim, target, along, p.portalRand())
 	}
 	p.teleportFeet(a.Pos, p.entity.Rotation())
 	return true
