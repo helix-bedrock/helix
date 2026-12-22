@@ -574,8 +574,9 @@ func (s *Host) EntityBox(e *world.Entity) (lo, hi mgl32.Vec3, mob, ok bool) {
 		bx := o.m.Box()
 		return mglVec(bx.Min), mglVec(bx.Max), true, true
 	case *ItemActor:
-		lo = mgl32.Vec3{at[0] - itemHalfSize, at[1], at[2] - itemHalfSize}
-		return lo, mgl32.Vec3{at[0] + itemHalfSize, at[1] + 2*itemHalfSize, at[2] + itemHalfSize}, false, true
+		// An item's position is the middle of its box, as its own moves take it.
+		half := mgl32.Vec3{itemHalfSize, itemHalfSize, itemHalfSize}
+		return at.Sub(half), at.Add(half), false, true
 	case *PrimedTNT:
 		half := mgl32.Vec3{tntHalfSize, tntHalfSize, tntHalfSize}
 		return at.Sub(half), at.Add(half), false, true
