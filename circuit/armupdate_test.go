@@ -43,10 +43,8 @@ func TestPistonArmTellsItsNeighbours(t *testing.T) {
 		place(r, at, piston)
 	})
 	w.wait(t, quiet)
-	w.run(func(r *world.Region) { place(r, power, block) })
-	w.wait(t, pulsed)
+	w.waitAfter(t, func(r *world.Region) { place(r, power, block) }, pulsed)
 	w.wait(t, func(r *world.Region) bool { return quiet(r) && w.name(r, arm) == "minecraft:piston_arm_collision" })
 	seenArm, seenBody = false, false
-	w.run(func(r *world.Region) { place(r, power, w.reg.Blocks.Air()) })
-	w.wait(t, pulsed)
+	w.waitAfter(t, func(r *world.Region) { place(r, power, w.reg.Blocks.Air()) }, pulsed)
 }

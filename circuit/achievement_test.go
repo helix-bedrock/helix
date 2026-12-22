@@ -29,7 +29,7 @@ func TestPistonPulledBack(t *testing.T) {
 			return ok && w.reg.Blocks.Name(b) == name
 		}
 	}
-	power()
+	w.run(power)
 	w.wait(t, at(6, "minecraft:sticky_piston"))
 	air := w.state(t, "minecraft:air", nil)
 	w.run(func(r *world.Region) { place(r, cube.Pos{3, pushY, 4}, air) })

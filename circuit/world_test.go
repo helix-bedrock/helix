@@ -110,6 +110,20 @@ func (w *testWorld) wait(t *testing.T, cond func(r *world.Region) bool) {
 	regiontest.Wait(t, w.d, mcdb.ChunkPos{}, cond)
 }
 
+// waitAfter is wait with act run in its first look: for what lasts a few ticks only, which may be
+// over before a wait started after it looks.
+func (w *testWorld) waitAfter(t *testing.T, act func(r *world.Region), cond func(r *world.Region) bool) {
+	t.Helper()
+	done := false
+	w.wait(t, func(r *world.Region) bool {
+		if !done {
+			done = true
+			act(r)
+		}
+		return cond(r)
+	})
+}
+
 // state returns the default state of name with the changes.
 func (w *testWorld) state(t *testing.T, name string, changes map[string]any) uint32 {
 	t.Helper()
@@ -448,8 +462,7 @@ func TestObserverPulses(t *testing.T) {
 		b, _ := r.Block(at, 0)
 		return b == observer
 	})
-	w.run(func(r *world.Region) { place(r, front, w.state(t, "minecraft:stone", nil)) })
-	w.wait(t, func(r *world.Region) bool {
+	w.waitAfter(t, func(r *world.Region) { place(r, front, w.state(t, "minecraft:stone", nil)) }, func(r *world.Region) bool {
 		b, _ := r.Block(at, 0)
 		powered, _ := w.reg.Blocks.States(b)["powered_bit"].(uint8)
 		sawPowered = sawPowered || powered == 1
@@ -750,12 +763,11 @@ func TestObserverSeesWaterFlow(t *testing.T) {
 		return b == observer
 	})
 	water := w.state(t, "minecraft:water", nil)
-	w.run(func(r *world.Region) {
+	w.waitAfter(t, func(r *world.Region) {
 		source := cube.Pos{6, surfaceY, 4}
 		place(r, source, water)
 		r.ScheduleTick(source, water, 1, 0)
-	})
-	w.wait(t, func(r *world.Region) bool {
+	}, func(r *world.Region) bool {
 		b, _ := r.Block(at, 0)
 		powered, _ := w.reg.Blocks.States(b)["powered_bit"].(uint8)
 		return powered == 1
@@ -845,11 +857,10 @@ func TestHitTargetPowersThenStops(t *testing.T) {
 			t.Error("a lamp took a hit as a target")
 		}
 	})
-	w.run(func(r *world.Region) {
+	w.waitAfter(t, func(r *world.Region) {
 		if w.circuits.HitTarget(r, at, mgl32.Vec3{4.5, surfaceY + 1, 4.5}, false) == 0 {
 			t.Error("the target took no hit")
 		}
-	})
-	w.wait(t, func(r *world.Region) bool { return w.name(r, lamp) == "minecraft:lit_redstone_lamp" })
+	}, func(r *world.Region) bool { return w.name(r, lamp) == "minecraft:lit_redstone_lamp" })
 	w.wait(t, func(r *world.Region) bool { return w.name(r, lamp) == "minecraft:redstone_lamp" })
 }

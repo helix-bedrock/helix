@@ -16,7 +16,7 @@ const pushY = surfaceY + 1
 
 // pushWorld is a world with a piston at x=4 facing +x, with front in front of it if not
 // empty, that records every push; power starts it.
-func pushWorld(t *testing.T, front string) (w *testWorld, got func(id int64) (circuit.Push, bool), power func()) {
+func pushWorld(t *testing.T, front string) (w *testWorld, got func(id int64) (circuit.Push, bool), power func(r *world.Region)) {
 	w = openWorld(t)
 	var mu sync.Mutex
 	pushes := map[int64]circuit.Push{}
@@ -44,9 +44,7 @@ func pushWorld(t *testing.T, front string) (w *testWorld, got func(id int64) (ci
 		p, ok := pushes[id]
 		return p, ok
 	}
-	power = func() {
-		w.run(func(r *world.Region) { place(r, cube.Pos{3, pushY, 4}, w.state(t, "minecraft:redstone_block", nil)) })
-	}
+	power = func(r *world.Region) { place(r, cube.Pos{3, pushY, 4}, w.state(t, "minecraft:redstone_block", nil)) }
 	return w, got, power
 }
 
@@ -60,8 +58,7 @@ func TestPistonArmPushSaysArm(t *testing.T) {
 	t.Parallel()
 	w, got, power := pushWorld(t, "")
 	addAt(t, w, 911, mgl32.Vec3{5.5, pushY, 4.5})
-	power()
-	w.wait(t, func(*world.Region) bool {
+	w.waitAfter(t, power, func(*world.Region) bool {
 		p, ok := got(911)
 		return ok && p.Arm && !p.Launch
 	})
@@ -77,8 +74,7 @@ func TestPistonMovedBlockPush(t *testing.T) {
 	})
 	addAt(t, w, 912, mgl32.Vec3{6.5, pushY + 0.1, 4.5})
 	addAt(t, w, 913, mgl32.Vec3{6.5, pushY + 0.7, 4.5})
-	power()
-	w.wait(t, func(*world.Region) bool {
+	w.waitAfter(t, power, func(*world.Region) bool {
 		p, ok := got(912)
 		return ok && p.Launch && !p.Arm
 	})
@@ -96,9 +92,8 @@ func TestMovingBlockBox(t *testing.T) {
 	w.circuits.SetMovedShape(func(*world.Region, cube.Pos, uint32) (lo, hi mgl32.Vec3, ok bool) {
 		return mgl32.Vec3{}, mgl32.Vec3{1, 0.5, 1}, true
 	})
-	power()
 	var seen [][2]mgl32.Vec3
-	w.wait(t, func(r *world.Region) bool {
+	w.waitAfter(t, power, func(r *world.Region) bool {
 		lo, hi, ok := circuit.MovingBlockBox(r, cube.Pos{6, pushY, 4})
 		if ok && (len(seen) == 0 || seen[len(seen)-1] != [2]mgl32.Vec3{lo, hi}) {
 			seen = append(seen, [2]mgl32.Vec3{lo, hi})
@@ -120,9 +115,8 @@ func TestPistonMovedPistonKeepsHead(t *testing.T) {
 	w, _, power := pushWorld(t, "minecraft:slime")
 	sticky := w.state(t, "minecraft:sticky_piston", map[string]any{"facing_direction": int32(1)})
 	w.run(func(r *world.Region) { place(r, cube.Pos{5, pushY + 1, 4}, sticky) })
-	power()
 	var carried map[string]any
-	w.wait(t, func(r *world.Region) bool {
+	w.waitAfter(t, power, func(r *world.Region) bool {
 		be, ok := r.BlockEntity(cube.Pos{6, pushY + 1, 4})
 		if !ok {
 			return false

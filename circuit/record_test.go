@@ -30,8 +30,7 @@ func TestChangesRecordsEvaluation(t *testing.T) {
 		first = round
 		return round > 2 && len(changes) == 0
 	})
-	w.run(func(r *world.Region) { place(r, source, block) })
-	w.wait(t, func(r *world.Region) bool {
+	w.waitAfter(t, func(r *world.Region) { place(r, source, block) }, func(r *world.Region) bool {
 		changes, round, tick := w.circuits.Changes(r)
 		for _, c := range changes {
 			if c.Pos.X == int32(at[0]) && c.Pos.Y == int32(at[1]) && c.Pos.Z == int32(at[2]) {
