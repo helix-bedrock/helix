@@ -482,6 +482,7 @@ func vanillaTakeHit(h *Hit) bool {
 		p.flush()
 		return false
 	}
+	p.sendLastHurtBy(src)
 	g.sys.HitParts(h)
 	if g.hitEv.Has() {
 		e := HitEvent{Hit: h}

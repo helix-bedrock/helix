@@ -25,3 +25,18 @@ func TestFactNumbers(t *testing.T) {
 		t.Error("a bell names the wrong item")
 	}
 }
+
+// TestHurtBy checks whom a client is told it was hurt by: a projectile's shooter before the
+// projectile, and nobody for damage no entity did.
+func TestHurtBy(t *testing.T) {
+	for want, src := range map[string]DamageSource{
+		entityname.Player:  {Attacker: &Player{}, Projectile: entityname.Arrow},
+		entityname.Shulker: {Mob: entityname.Shulker, Projectile: entityname.ShulkerBullet},
+		entityname.Arrow:   {Projectile: entityname.Arrow},
+		"":                 {Cause: DamageFall},
+	} {
+		if got := src.hurtBy(); got != want {
+			t.Errorf("hurt by %q, want %q", got, want)
+		}
+	}
+}

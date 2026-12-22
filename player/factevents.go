@@ -8,6 +8,7 @@ import (
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/protocol"
+	"github.com/helix-bedrock/protocol/packet"
 
 	"github.com/helix-bedrock/helix/world"
 )
@@ -164,6 +165,27 @@ func (p *Player) deathFact(src DamageSource) {
 		ev.AttackerEntityID = p.s.actorTypeOf(src.Mob)
 	}
 	p.sendFact(ev)
+}
+
+// sendLastHurtBy tells the player's client what type of entity hurt it, as BDS does for every hit
+// by an entity that no shield stops, a hit that then does nothing included. The client counts the
+// rise of a player last hurt by a shulker (GreatView) from it. Runs: the player's region.
+func (p *Player) sendLastHurtBy(src DamageSource) {
+	if name := src.hurtBy(); name != "" {
+		p.send(&packet.SetLastHurtBy{EntityType: p.s.actorTypeOf(name)})
+	}
+}
+
+// hurtBy is the type of the entity a source's damage comes from: the shooter of a projectile, or
+// the projectile if nobody shot it; empty for damage no entity did.
+func (src *DamageSource) hurtBy() string {
+	switch {
+	case src.Attacker != nil:
+		return entityname.Player
+	case src.Mob != "":
+		return src.Mob
+	}
+	return src.Projectile
 }
 
 // waxFact tells the player's client that it put wax on or took wax off block, a copper block as it
