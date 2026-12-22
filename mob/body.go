@@ -128,7 +128,8 @@ func (m *Mob) layerHas(box path.Box, y int32, name string) bool {
 // minecraft:block_movement_slowdown_immunity lists every block of that kind it is in. A
 // mob with Weaving that a cobweb slows gets the weaker weaving one, unless it is also in a
 // berry bush or powder snow, and the wither none. The next move scales by it and stops the mob
-// (physics' Slowdown); a slowed mob stops counting its fall.
+// (physics' Slowdown). A slowed mob stops counting its fall, but not in two kinds of slowing
+// block at once: BDS asks the last kind that slowed it whether none had before.
 func (m *Mob) blockSlowdown() {
 	if m.v.r == nil {
 		return
@@ -137,17 +138,24 @@ func (m *Mob) blockSlowdown() {
 	box.Min = path.Vec3{X: box.Min.X + insideShrink, Y: box.Min.Y + insideShrink, Z: box.Min.Z + insideShrink}
 	box.Max = path.Vec3{X: box.Max.X - insideShrink, Y: box.Max.Y - insideShrink, Z: box.Max.Z - insideShrink}
 	var slow physics.Vec3
-	_, webbed := m.slowBy(&slow, box, blockname.Web, slowWeb)
-	bush, _ := m.slowBy(&slow, box, blockname.SweetBerryBush, slowBerryBush)
-	snow, _ := m.slowBy(&slow, box, blockname.PowderSnow, slowPowderSnow)
+	kinds := 0
+	slowed := func(name string, by physics.Vec3) (in, slowed bool) {
+		if in, slowed = m.slowBy(&slow, box, name, by); slowed {
+			kinds++
+		}
+		return in, slowed
+	}
+	_, webbed := slowed(blockname.Web, slowWeb)
+	bush, _ := slowed(blockname.SweetBerryBush, slowBerryBush)
+	snow, _ := slowed(blockname.PowderSnow, slowPowderSnow)
 	if webbed && !bush && !snow && m.HasEffect(effectWeaving) {
 		slow = slowWeaving
 	}
 	if m.typ == entityname.Wither {
-		slow = physics.Vec3{}
+		slow, kinds = physics.Vec3{}, 0
 	}
 	m.body.Slowdown = slow
-	if slow != (physics.Vec3{}) {
+	if kinds == 1 {
 		m.body.FallDistance = 0
 	}
 }
