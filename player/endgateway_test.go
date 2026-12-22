@@ -32,27 +32,31 @@ func TestEndGateway(t *testing.T) {
 	})
 	n := 0
 	waitRegion(t, d, func(*world.Region) bool { n++; return n > 5 })
-	if got := p.entity.Position().Sub(mgl32.Vec3{0, eyeHeight, 0}); got != feet {
-		t.Fatalf("outside the End the player moved to %v", got)
-	}
-	if g.age < 5 {
-		t.Errorf("age %d after 5 ticks, want it counting", g.age)
-	}
-
-	p.s.end = d
+	// The region ticks the gateway and the player all along: both are read in its turn.
+	runIn(t, d, func(*world.Region) {
+		if got := p.entity.Position().Sub(mgl32.Vec3{0, eyeHeight, 0}); got != feet {
+			t.Errorf("outside the End the player moved to %v", got)
+		}
+		if g.age < 5 {
+			t.Errorf("age %d after 5 ticks, want it counting", g.age)
+		}
+		p.s.end = d
+	})
 	want := mgl32.Vec3{11.5, -1, 11.5}
+	var cooldown int32
 	waitRegion(t, d, func(*world.Region) bool {
+		cooldown = g.cooldown
 		return p.entity.Position().Sub(mgl32.Vec3{0, eyeHeight, 0}) == want
 	})
-	if g.cooldown <= 0 || g.cooldown > endGatewayCooldown {
-		t.Errorf("cooldown %d after a trip, want up to %d", g.cooldown, endGatewayCooldown)
+	if cooldown <= 0 || cooldown > endGatewayCooldown {
+		t.Errorf("cooldown %d after a trip, want up to %d", cooldown, endGatewayCooldown)
 	}
-
-	saved := g.SaveData(at)
-	back := p.s.loadEndGateway(saved)
-	if back.age != g.age || back.exit != exit || back.findExit {
-		t.Errorf("loaded age %d exit %v (find %v), want %d %v", back.age, back.exit, back.findExit, g.age, exit)
-	}
+	runIn(t, d, func(*world.Region) {
+		back := p.s.loadEndGateway(g.SaveData(at))
+		if back.age != g.age || back.exit != exit || back.findExit {
+			t.Errorf("loaded age %d exit %v (find %v), want %d %v", back.age, back.exit, back.findExit, g.age, exit)
+		}
+	})
 	if none := p.s.loadEndGateway(map[string]any{}); !none.findExit || none.age != 0 {
 		t.Errorf("empty gateway: age %d, no exit %v; want 0 and true", none.age, none.findExit)
 	}

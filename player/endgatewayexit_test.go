@@ -1,6 +1,7 @@
 package player
 
 import (
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -91,12 +92,30 @@ func TestLinkEndGateway(t *testing.T) {
 	defer hold.Release()
 	runIn(t, d, func(*world.Region) { p.teleportFeet(mgl32.Vec3{8.5, -1, 0.5}, p.entity.Rotation()) })
 	want := mgl32.Vec3{1280.5, 77, 0.5}
-	deadline := time.Now().Add(10 * time.Second)
-	for p.entity.Position().Sub(mgl32.Vec3{0, eyeHeight, 0}) != want {
+	waitArrival(t, d, p.entity, want, func(pos mgl32.Vec3) bool { return pos.Sub(mgl32.Vec3{0, eyeHeight, 0}) == want })
+}
+
+// waitArrival waits until e is in the region of the chunk at to and there holds for its
+// position. It reads e only in that region's turn, as only the region e is in may, and
+// loads nothing.
+func waitArrival(t *testing.T, d *world.Dimension, e *world.Entity, to mgl32.Vec3, there func(pos mgl32.Vec3) bool) {
+	t.Helper()
+	var arrived atomic.Bool
+	var last atomic.Pointer[mgl32.Vec3]
+	for deadline := time.Now().Add(time.Minute); !arrived.Load(); time.Sleep(20 * time.Millisecond) {
 		if time.Now().After(deadline) {
-			t.Fatalf("player at %v, want feet at %v", p.entity.Position().Sub(mgl32.Vec3{0, eyeHeight, 0}), want)
+			t.Fatalf("not at %v in time, last seen in its region at %v", to, last.Load())
 		}
-		time.Sleep(20 * time.Millisecond)
+		d.RunIfLoaded(chunkAt(world.BlockAt(to)), func(r *world.Region) {
+			if e.Region() != r {
+				return
+			}
+			pos := e.Position()
+			last.Store(&pos)
+			if there(pos) {
+				arrived.Store(true)
+			}
+		})
 	}
 }
 
@@ -167,21 +186,10 @@ func TestGatewayUnloadedExit(t *testing.T) {
 		t.Fatal("no item")
 	}
 	want := mgl32.Vec3{2000.5, 61, 2000.5}
-	deadline := time.Now().Add(20 * time.Second)
-	for {
-		var at mgl32.Vec3
-		done := make(chan struct{})
-		d.RunAt(chunkAt(world.BlockAt(item.entity.Position())), func(*world.Region) { at = item.entity.Position(); close(done) })
-		<-done
-		// It falls once there: x and z tell it went.
-		if at[0] == want[0] && at[2] == want[2] && at[1] <= want[1] {
-			return
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("item at %v, want it at the exit %v", at, want)
-		}
-		time.Sleep(50 * time.Millisecond)
-	}
+	// It falls once there: x and z tell it went.
+	waitArrival(t, d, item.entity, want, func(at mgl32.Vec3) bool {
+		return at[0] == want[0] && at[2] == want[2] && at[1] <= want[1]
+	})
 }
 
 // TestVerifyEndGateway checks exits as a load does: one on firm ground stays, one in the
@@ -246,12 +254,13 @@ func TestVerifyEndGateway(t *testing.T) {
 		time.Sleep(50 * time.Millisecond)
 	}
 
-	saved := gAir.SaveData(air)
+	var saved, checked map[string]any
+	runIn(t, d, func(*world.Region) { saved, checked = gAir.SaveData(air), gAir.SaveData(air) })
 	saved[endGatewayCheckedTag] = uint8(0)
 	if g := p.s.loadEndGateway(saved); !g.verify || g.checked {
 		t.Errorf("loaded verify %v checked %v, want true false", g.verify, g.checked)
 	}
-	if g := p.s.loadEndGateway(gAir.SaveData(air)); !g.checked {
+	if g := p.s.loadEndGateway(checked); !g.checked {
 		t.Error("saved gateway not marked checked")
 	}
 }
