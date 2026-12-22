@@ -33,8 +33,8 @@ type mobPortal struct {
 	waited  int
 }
 
-// portalArrival is what a mob that changed dimension still has to do: find or make the
-// portal near target, or stand on the End's platform. It is saved with the mob, since the
+// portalArrival is what a mob that changed dimension still has to do: stand on the End's
+// platform, or, saved by an older Helix, find or make the portal near target. It is saved with the mob, since the
 // chunk it lands in unloads again when no player is near, and done when one loads it.
 type portalArrival struct {
 	end    bool
@@ -94,9 +94,9 @@ func (m *Mob) arrive(r *world.Region, a *portalArrival) bool {
 		return false
 	}
 	to := mcdb.Dimension(s.dimensionID(r.Dimension()))
-	found, ok := s.portals.Find(r, to, at, portal.UnknownAlong)
+	found, ok := s.portals.Find(r, to, at, portal.Origin{})
 	if !ok {
-		found = s.portals.Make(r, to, a.target, portal.UnknownAlong, rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64()))) //nolint:gosec // gameplay randomness
+		found = s.portals.Make(r, to, a.target, portal.Origin{}, rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64()))) //nolint:gosec // gameplay randomness
 	}
 	m.Teleport(found.Pos)
 	return true
@@ -169,26 +169,36 @@ func (m *Mob) portalBlocks(r *world.Region) (nether, end bool) {
 	return nether, end
 }
 
-// enterNetherPortal sends the mob through a nether portal as a player goes: to the Nether
-// from the overworld and to the overworld from anywhere else, at the translated position,
-// then to the nearest portal there or a new one.
+// enterNetherPortal sends the mob through a nether portal: to the Nether from the overworld
+// and to the overworld from anywhere else, out of the nearest portal there. As measured on BDS
+// 1.26.70, a mob builds none: with no portal within reach it stays.
 func (m *Mob) enterNetherPortal(r *world.Region) {
-	s := m.s
-	from := s.dimensionID(r.Dimension())
-	to := mcdb.Nether
-	if from != int32(mcdb.Overworld) {
+	dest, out, ok := m.s.netherExit(r.Dimension(), m.Position())
+	if !ok {
+		return
+	}
+	m.changeDimension(dest, out.Pos, out.Turn, nil)
+}
+
+// netherExit is where anything but a player comes out of a nether portal it stands in with
+// its feet at feet in from: in the Nether from the overworld, in the overworld from anywhere
+// else, by the recorded portal nearest to the translated position. False when there is none
+// within reach, as then it does not go.
+func (s *Host) netherExit(from *world.Dimension, feet mgl32.Vec3) (*world.Dimension, portal.Arrival, bool) {
+	old, to := mcdb.Dimension(s.dimensionID(from)), mcdb.Nether
+	if old != mcdb.Overworld {
 		to = mcdb.Overworld
 	}
 	dest := s.dimension(to)
 	if dest == nil {
-		return
+		return nil, portal.Arrival{}, false
 	}
-	feet := m.Position()
-	target, _ := dimensionPos(mcdb.Dimension(from), to, feet)
+	target, _ := dimensionPos(old, to, feet)
 	target[0], target[2] = clampWorld(target[0]), clampWorld(target[2])
 	rg := dest.Range()
 	target[1] = min(max(target[1], float32(rg[0])), float32(rg[1]))
-	m.changeDimension(dest, target, &portalArrival{target: target})
+	out, ok := s.portals.Exit(to, world.BlockAt(target), s.portals.Origin(old, world.BlockAt(feet), feet))
+	return dest, out, ok
 }
 
 // enterEndPortal sends the mob through an end portal: onto the End's arrival platform, or
@@ -199,14 +209,14 @@ func (m *Mob) enterEndPortal(r *world.Region) {
 		if s.overworld == nil {
 			return
 		}
-		m.changeDimension(s.overworld, s.endExitFeet(), nil)
+		m.changeDimension(s.overworld, s.endExitFeet(), 0, nil)
 		return
 	}
 	if s.end == nil {
 		return
 	}
 	feet, _ := dimensionPos(mcdb.Overworld, mcdb.End, mgl32.Vec3{})
-	m.changeDimension(s.end, feet, &portalArrival{end: true, target: feet})
+	m.changeDimension(s.end, feet, 0, &portalArrival{end: true, target: feet})
 }
 
 // endExitFeet is where anything but a player lands in the overworld out of an end portal:
@@ -225,10 +235,11 @@ func (s *Host) endExitFeet() mgl32.Vec3 {
 	return spawn
 }
 
-// changeDimension moves the mob to feet in another dimension: it is saved, taken out of its
+// changeDimension moves the mob to feet in another dimension, turned to its right by turn
+// degrees: it is saved, taken out of its
 // region and brought back from the save there, with arrival (nil for none) left for it to
 // do there. Runs: the mob's region.
-func (m *Mob) changeDimension(to *world.Dimension, feet mgl32.Vec3, arrival *portalArrival) {
+func (m *Mob) changeDimension(to *world.Dimension, feet mgl32.Vec3, turn float32, arrival *portalArrival) {
 	e := m.entity
 	if e == nil || m.gone || to == nil || e.Region() == nil || e.Region().Dimension() == to {
 		return
@@ -238,6 +249,8 @@ func (m *Mob) changeDimension(to *world.Dimension, feet mgl32.Vec3, arrival *por
 		return
 	}
 	saved.Data[nbtkey.Pos] = []float32{feet[0], feet[1], feet[2]}
+	rot := turned(e.Rotation(), turn)
+	saved.Data[nbtkey.Rotation] = []float32{rot.Yaw, rot.Pitch}
 	s, typ, cooldown := m.s, m.Type(), m.portal.cooldown
 	s.entityRemoved(e, RemoveChangedDimension)
 	m.remove(e)

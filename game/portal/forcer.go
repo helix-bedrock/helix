@@ -66,27 +66,45 @@ func (p *Portals) Light(r *world.Region, dim mcdb.Dimension, pos cube.Pos) bool 
 }
 
 // Check is the portal block's neighborChanged: a portal whose frame is no
-// longer whole and full breaks into air.
-func (p *Portals) Check(r *world.Region, pos cube.Pos, block uint32) {
+// longer whole and full breaks into air, and its record goes with it, so nothing comes out
+// of it any more.
+func (p *Portals) Check(r *world.Region, dim mcdb.Dimension, pos cube.Pos, block uint32) {
 	s := p.findShape(r, pos, p.axisOf(block))
 	if s.valid() && s.full() {
 		return
 	}
 	if r.SetBlock(pos, 0, p.air) {
+		p.Records.Remove(dim, func(rec Record) bool { return rec.holds(pos) })
 		r.UpdateNeighbours(pos)
 	}
 }
 
-// Arrival is where a traveller ends up in a portal: its feet position.
+// Arrival is where a traveller ends up in a portal.
 type Arrival struct {
+	// Pos is its feet position.
 	Pos mgl32.Vec3
+	// Turn is how many degrees it turns to its right, 0 between portals that face the same
+	// way. Its motion does not turn.
+	Turn float32
 }
+
+// Origin is the portal a traveller leaves by. The zero Origin is one without a record.
+type Origin struct {
+	// Along is how far along the portal's width the traveller is, 0 to 1 inside it.
+	Along float32
+	// Axis is the axis the portal lies along, 0 when it is not known.
+	Axis Axis
+}
+
+// turnBetween is the turn of a traveller between portals that face different ways: a quarter
+// to the right into the Nether and to the left out of it, whichever way each one faces.
+const turnBetween = 90
 
 // Find looks for a portal near pos in dim for a traveller, dropping records whose
 // portal is gone (BDS drops them when the block is removed). Its chunk must be loaded.
-// The traveller arrives as far along the portal's width as along says, or in the middle of
-// its nearest column when that is UnknownAlong.
-func (p *Portals) Find(r *world.Region, dim mcdb.Dimension, pos cube.Pos, along float32) (Arrival, bool) {
+// The traveller arrives as far along the portal's width as it stood in from, or in the middle
+// of its nearest column when from is not known.
+func (p *Portals) Find(r *world.Region, dim mcdb.Dimension, pos cube.Pos, from Origin) (Arrival, bool) {
 	for {
 		rec, col, ok := p.Records.Nearest(dim, pos, SearchRadius)
 		if !ok {
@@ -96,19 +114,60 @@ func (p *Portals) Find(r *world.Region, dim mcdb.Dimension, pos cube.Pos, along 
 			p.Records.Remove(dim, func(o Record) bool { return o == rec })
 			continue
 		}
-		if along != UnknownAlong && rec.Span > 0 {
-			return Arrival{Pos: rec.at(along)}, true
-		}
-		return Arrival{Pos: middle(col)}, true
+		return rec.arrival(dim, col, from), true
 	}
 }
 
-// UnknownAlong is the Along of a traveller that left no recorded portal.
-const UnknownAlong = -math.MaxFloat32
+// Exit is Find by the records alone, for a traveller whose way out is worked out before its
+// chunk is loaded.
+func (p *Portals) Exit(dim mcdb.Dimension, pos cube.Pos, from Origin) (Arrival, bool) {
+	rec, col, ok := p.Records.Nearest(dim, pos, SearchRadius)
+	if !ok {
+		return Arrival{}, false
+	}
+	return rec.arrival(dim, col, from), true
+}
+
+// arrival is where a traveller from from comes out of the portal, whose column nearest to it
+// is col, in dim.
+func (rec Record) arrival(dim mcdb.Dimension, col cube.Pos, from Origin) Arrival {
+	if from.Axis == 0 || rec.Span <= 0 {
+		return Arrival{Pos: middle(col)}
+	}
+	a := Arrival{Pos: rec.at(from.Along)}
+	if rec.axis() != from.Axis {
+		a.Turn = turnBetween
+		if dim == mcdb.Overworld {
+			a.Turn = -turnBetween
+		}
+	}
+	return a
+}
+
+// axis is the axis the portal lies along.
+func (rec Record) axis() Axis {
+	if rec.ZA != 0 {
+		return AxisZ
+	}
+	return AxisX
+}
 
 // middle is the feet position in the middle of the block at pos.
 func middle(pos cube.Pos) mgl32.Vec3 {
 	return mgl32.Vec3{float32(pos[0]) + 0.5, float32(pos[1]), float32(pos[2]) + 0.5}
+}
+
+// holds reports whether pos can be one of the portal's blocks.
+func (rec Record) holds(pos cube.Pos) bool {
+	if pos[1] < rec.Pos[1] || pos[1] >= rec.Pos[1]+maxHeight {
+		return false
+	}
+	for i := range int(rec.Span) {
+		if c := rec.column(i); c[0] == pos[0] && c[2] == pos[2] {
+			return true
+		}
+	}
+	return false
 }
 
 // low is the end of the portal with the lowest x and z.
@@ -146,28 +205,27 @@ func (rec Record) at(along float32) mgl32.Vec3 {
 // stand.
 const alongReach = 1
 
-// Along is how far along the width of the portal near pos a traveller standing at feet is,
-// 0 to 1 inside it, or UnknownAlong when there is no portal record there. A traveller too far
-// past the ends stands in another portal, one without a record: carrying that place over
-// would put it in a wall.
-func (p *Portals) Along(dim mcdb.Dimension, pos cube.Pos, feet mgl32.Vec3) float32 {
+// Origin is the portal near pos that a traveller standing at feet is in, the zero Origin when
+// there is no portal record there. A traveller too far past the ends stands in another portal,
+// one without a record: carrying that place over would put it in a wall.
+func (p *Portals) Origin(dim mcdb.Dimension, pos cube.Pos, feet mgl32.Vec3) Origin {
 	rec, _, ok := p.Records.Nearest(dim, pos, maxWidth)
 	if !ok || rec.Span <= 0 {
-		return UnknownAlong
+		return Origin{}
 	}
 	along := rec.along(feet)
 	if reach := alongReach / float32(rec.Span); along < -reach || along > 1+reach {
-		return UnknownAlong
+		return Origin{}
 	}
-	return along
+	return Origin{Along: along, Axis: rec.axis()}
 }
 
 // Make is BDS's PortalForcer building a portal for a traveller at from (
 // Java 1.12's Teleporter.makePortal shape): the nearest spot within 16 blocks where a
 // 3 by 4 floor with 4 free blocks above fits, else one where a single row fits, else in
 // the open at a clamped height on a built platform with BDS's netherrack ledge. The
-// portal is recorded and the traveller's arrival returned, as far along it as along says.
-func (p *Portals) Make(r *world.Region, dim mcdb.Dimension, from mgl32.Vec3, along float32, rng *rand.Rand) Arrival {
+// portal is recorded and the traveller's arrival returned, as Find gives it for a traveller that left by origin.
+func (p *Portals) Make(r *world.Region, dim mcdb.Dimension, from mgl32.Vec3, origin Origin, rng *rand.Rand) Arrival {
 	rg := r.Dimension().Range()
 	sp := portalSearch{p: p, r: r, from: from, rg: rg, best: -1, start: rng.IntN(4)}
 	sp.fx, sp.fy, sp.fz = int(math.Floor(float64(from[0]))), int(math.Floor(float64(from[1]))), int(math.Floor(float64(from[2])))
@@ -184,10 +242,7 @@ func (p *Portals) Make(r *world.Region, dim mcdb.Dimension, from mgl32.Vec3, alo
 	p.buildFrame(r, sp.bx, sp.by, sp.bz, sx, sz)
 	rec := Record{Pos: cube.Pos{sp.bx, sp.by, sp.bz}, Span: 2, XA: int8(sx), ZA: int8(sz)} //nolint:gosec // steps are -1, 0 or 1
 	p.Records.Add(dim, rec)
-	if along == UnknownAlong {
-		return Arrival{Pos: middle(rec.Pos)}
-	}
-	return Arrival{Pos: rec.at(along)}
+	return rec.arrival(dim, rec.Pos, origin)
 }
 
 // portalSearch is Make's look for the nearest spot a portal fits, and the best found.

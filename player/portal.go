@@ -187,13 +187,13 @@ func (p *Player) enterNetherPortal() {
 	}
 	eyes := p.entity.Position()
 	feet := eyes.Sub(mgl32.Vec3{0, posHeight, 0})
-	along := p.s.portals.Along(mcdb.Dimension(from), world.BlockAt(feet), feet)
+	origin := p.s.portals.Origin(mcdb.Dimension(from), world.BlockAt(feet), feet)
 	target, _ := dimensionPos(mcdb.Dimension(from), to, feet)
 	target[0], target[2] = clampWorld(target[0]), clampWorld(target[2])
 	rg := dest.Range()
 	target[1] = min(max(target[1], float32(rg[0])), float32(rg[1]))
 	p.changeDimension(&dimMove{to: dest, eyes: target.Add(mgl32.Vec3{0, posHeight, 0}), rot: p.entity.Rotation(), arrive: func(r *world.Region) bool {
-		return p.arriveAtPortal(r, to, target, along)
+		return p.arriveAtPortal(r, to, target, origin)
 	}})
 }
 
@@ -224,18 +224,26 @@ func clampWorld(v float32) float32 {
 
 // arriveAtPortal is what BDS does at the end of a nether portal trip, once
 // the chunks around the target are loaded (or the wait ran out): the nearest recorded
-// portal, else a new one.
-func (p *Player) arriveAtPortal(r *world.Region, dim mcdb.Dimension, target mgl32.Vec3, along float32) bool {
+// portal, else a new one. It turns with a portal that faces another way.
+func (p *Player) arriveAtPortal(r *world.Region, dim mcdb.Dimension, target mgl32.Vec3, origin portal.Origin) bool {
 	at := world.BlockAt(target)
 	if !p.areaLoaded(r, at) && p.portal.waited < arrivalWaitTicks {
 		return false
 	}
-	a, ok := p.s.portals.Find(r, dim, at, along)
+	a, ok := p.s.portals.Find(r, dim, at, origin)
 	if !ok {
-		a = p.s.portals.Make(r, dim, target, along, p.portalRand())
+		a = p.s.portals.Make(r, dim, target, origin, p.portalRand())
 	}
-	p.teleportFeet(a.Pos, p.entity.Rotation())
+	p.teleportFeet(a.Pos, turned(p.entity.Rotation(), a.Turn))
 	return true
+}
+
+// turned is rot turned to the right by degrees.
+func turned(rot world.Rotation, degrees float32) world.Rotation {
+	if degrees != 0 {
+		rot.Yaw, rot.HeadYaw = wrapDegrees(rot.Yaw+degrees), wrapDegrees(rot.HeadYaw+degrees)
+	}
+	return rot
 }
 
 // areaLoaded reports whether the chunks within 16 blocks of at are loaded in r.

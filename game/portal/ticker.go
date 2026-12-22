@@ -69,7 +69,7 @@ func (t *Ticker) Placed(r *world.Region, pos cube.Pos, block uint32, layer uint8
 // NeighbourChanged checks a portal block's frame, else hands on to next.
 func (t *Ticker) NeighbourChanged(r *world.Region, pos, from cube.Pos, block uint32, layer uint8) {
 	if layer == 0 && t.p.IsPortal(block) {
-		t.p.Check(r, pos, block)
+		t.p.Check(r, t.dim(r.Dimension()), pos, block)
 		return
 	}
 	t.next.NeighbourChanged(r, pos, from, block, layer)
