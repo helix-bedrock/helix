@@ -372,7 +372,7 @@ func vanillaHitParts(h *Hit) {
 			})
 		}
 	}
-	if cause != causeEnchantsSkip {
+	if !enchantsBypassed(cause) {
 		for slot, s := range p.inventory.armor {
 			if s.Empty() {
 				continue

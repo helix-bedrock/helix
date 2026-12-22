@@ -99,26 +99,32 @@ type vibrationListener struct {
 	latest int32
 }
 
-// consider matches BDS.
+// consider offers the listener at pos a game event of this tick.
 func (l *vibrationListener) consider(r *world.Region, pos cube.Pos, ev world.GameEvent) {
-	now := r.CurrentTick()
+	src, _ := ev.Source.(*Player)
+	l.offer(r.CurrentTick(), pos, vibration{event: ev.ID, from: world.BlockAt(ev.Pos), src: src})
+}
+
+// offer makes v, heard at tick now by the listener at pos, the candidate if it beats the one
+// there is, matching BDS.
+func (l *vibrationListener) offer(now int64, pos cube.Pos, v vibration) {
 	if l.hasCand && l.candTick != now {
 		return
 	}
-	from := world.BlockAt(ev.Pos)
+	from := v.from
 	dx, dy, dz := int64(pos[0]-from[0]), int64(pos[1]-from[1]), int64(pos[2]-from[2])
 	dist := float32(math.Sqrt(float64(dx*dx + dy*dy + dz*dz)))
 	if l.hasCand {
 		if diff := l.cand.dist - dist; diff <= 0.005 && diff >= -0.005 {
-			if gameEventFrequency(l.cand.event) >= gameEventFrequency(ev.ID) {
+			if gameEventFrequency(l.cand.event) >= gameEventFrequency(v.event) {
 				return
 			}
 		} else if dist > l.cand.dist {
 			return
 		}
 	}
-	src, _ := ev.Source.(*Player)
-	l.cand = vibration{event: ev.ID, from: from, dist: dist, src: src}
+	v.dist = dist
+	l.cand = v
 	l.hasCand, l.candTick = true, now
 }
 
@@ -652,9 +658,18 @@ var wardenReplies = [...]string{
 	packet.SoundEventWardenNearbyClosest, packet.SoundEventListeningAngry,
 }
 
+// wardenReplySound is the warden's reply sound at a warning level, empty for none.
+func wardenReplySound(level int32) string {
+	if level <= 0 || int(level) > len(wardenReplies) {
+		return ""
+	}
+	return wardenReplies[level-1]
+}
+
 // wardenReply plays the reply sound of the level from a random place within 10 blocks.
 func (s *Host) wardenReply(r *world.Region, pos cube.Pos, level int32) {
-	if level <= 0 || int(level) > len(wardenReplies) {
+	name := wardenReplySound(level)
+	if name == "" {
 		return
 	}
 	at := mgl32.Vec3{
@@ -662,7 +677,7 @@ func (s *Host) wardenReply(r *world.Region, pos cube.Pos, level int32) {
 		float32(pos[1] + rand.IntN(2*replySpread+1) - replySpread), //nolint:gosec // a sound position, not a secret
 		float32(pos[2] + rand.IntN(2*replySpread+1) - replySpread), //nolint:gosec // a sound position, not a secret
 	}
-	playSound(r, pos, soundEvent{name: wardenReplies[level-1], pos: at, extra: -1, entity: entityname.Warden}, nil)
+	playSound(r, pos, soundEvent{name: name, pos: at, extra: -1, entity: entityname.Warden}, nil)
 }
 
 // summonWarden is BDS's warden summoning: up to 20 tries at a

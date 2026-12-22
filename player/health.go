@@ -143,6 +143,9 @@ func armorBypassed(cause DamageCause) bool {
 	return cause >= 0 && cause < causeMagicLimit && causesNoArmor>>cause&1 != 0 || cause == DamageFall || cause == causeFalling
 }
 
+// enchantsBypassed reports whether the enchantments of armour do nothing against cause.
+func enchantsBypassed(cause DamageCause) bool { return cause == causeEnchantsSkip }
+
 // resisted reports whether effects apply to cause.
 func resisted(cause DamageCause) bool {
 	return cause >= causeResistedFrom || cause >= 0 && causesResisted>>cause&1 != 0
