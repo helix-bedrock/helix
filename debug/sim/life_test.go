@@ -206,7 +206,8 @@ func TestLifeEvents(t *testing.T) {
 	// Back where the plugin chose, facing its way: the client is shown it at once.
 	var at world.Location
 	onPlayer(ctx, t, w, alpha, func(p *player.Player) {
-		at = world.Location{Dimension: p.Dimension(), Position: p.State().Position.Add(mgl32.Vec3{3, 0, 4}), Rotation: world.Rotation{Yaw: 90, HeadYaw: 90}}
+		// Off the middle of a block, where vanilla's random place, always in the middle, never is.
+		at = world.Location{Dimension: p.Dimension(), Position: p.State().Position.Add(mgl32.Vec3{3.25, 0, 4.25}), Rotation: world.Rotation{Yaw: 90, HeadYaw: 90}}
 	})
 	lp.respawn.Store(&at)
 	respawn(1)
