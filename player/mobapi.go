@@ -115,4 +115,23 @@ func (m *Mob) Teleport(feet mgl32.Vec3) {
 		return
 	}
 	m.m.Teleport(vec(feet))
+	if m.entity != nil {
+		m.placeUnticked(m.entity)
+	}
+}
+
+// placeUnticked puts the entity of a mob that was teleported where the mob now is, if it is in
+// a chunk that does not tick: anywhere else the mob's own tick does. Runs: the mob's region.
+func (m *Mob) placeUnticked(e *world.Entity) {
+	r := e.Region()
+	if r == nil {
+		return
+	}
+	if recent, _ := r.ChunkTicked(e.Chunk()); recent {
+		return
+	}
+	pitch, yaw, head, _ := m.m.Rotation()
+	if !e.Apply(world.Movement{Pos: mglVec(m.m.Body().Pos), Rot: world.Rotation{Pitch: pitch, Yaw: yaw, HeadYaw: head}, Tick: e.Tick(), Teleport: true}) {
+		m.m.SetPos(vec(e.Position()))
+	}
 }
