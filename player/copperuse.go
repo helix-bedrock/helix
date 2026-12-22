@@ -86,6 +86,9 @@ func (p *Player) useOnCopper(r *world.Region, u *BlockUse) bool {
 		return false
 	}
 	levelEvent(r, u.Pos, blockCenter(u.Pos), event, 0)
+	if event != packet.LevelEventScrape {
+		p.waxFact(r, u.Block)
+	}
 	if axe {
 		if !p.creative() {
 			p.hurtHeld(axeWear)

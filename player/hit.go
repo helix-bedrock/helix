@@ -524,6 +524,7 @@ func vanillaTakeHit(h *Hit) bool {
 	if p.dead() {
 		p.effectsDied()
 		p.decideDeath(src)
+		p.deathFact(src)
 		g.sys.Die(p, src)
 	}
 	p.flush()

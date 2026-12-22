@@ -592,7 +592,7 @@ func (h *FishingHook) hitCheck(r *world.Region, from mgl32.Vec3) bool {
 		h.entity.Send(actorData(h.entity.RuntimeID(), protocol.EntityMetadata{protocol.EntityDataKeyTarget: h.targetID()}))
 		return true
 	case hitBlock:
-		h.s.projectileHitBlock(r, block, from.Add(h.vel.Mul(float32(limit))), false, false)
+		h.s.projectileHitBlock(r, block, from.Add(h.vel.Mul(float32(limit))), false, false, h.owner, entityname.FishingHook)
 		h.inGround, h.groundAt = true, block
 		return true
 	}
@@ -603,13 +603,13 @@ func (h *FishingHook) hitCheck(r *world.Region, from mgl32.Vec3) bool {
 // from there, in another region: the block is told where it lives, if its chunk is loaded.
 func (h *FishingHook) hitOrigin(r *world.Region, at mgl32.Vec3) {
 	if _, ok := r.Block(cube.Pos{}, 0); ok {
-		h.s.projectileHitBlock(r, cube.Pos{}, at, false, false)
+		h.s.projectileHitBlock(r, cube.Pos{}, at, false, false, h.owner, entityname.FishingHook)
 		return
 	}
 	s := h.s
 	r.Dimension().RunIfLoaded(world.ChunkPos(0, 0), func(o *world.Region) {
 		if _, ok := o.Block(cube.Pos{}, 0); ok {
-			s.projectileHitBlock(o, cube.Pos{}, at, false, false)
+			s.projectileHitBlock(o, cube.Pos{}, at, false, false, h.owner, entityname.FishingHook)
 		}
 	})
 }

@@ -355,6 +355,10 @@ func (p *Player) arrive(mv *dimMove) {
 	z.pos, z.published = mv.eyes, false
 	z.mu.Unlock()
 	old.Close()
+	// BDS names the dimensions before it sends the change.
+	p.send(&packet.Event{EntityRuntimeID: p.entity.UniqueID(), UsePlayerID: true, Event: &protocol.PortalUsedEvent{
+		FromDimensionID: p.s.dimensionID(p.portal.from), ToDimensionID: p.s.dimensionID(mv.to),
+	}})
 	p.portal.loadingScreen++
 	p.traceSends.Store(dimensionTrace)
 	p.send(&packet.ChangeDimension{Dimension: p.s.dimensionID(mv.to), Position: mv.eyes, Respawn: mv.respawn, LoadingScreenID: protocol.Option(p.portal.loadingScreen)})

@@ -100,7 +100,7 @@ func TestRoles(t *testing.T) {
 			}
 			w.run(func(r *world.Region) {
 				hit := mgl32.Vec3{float32(pos[0]) + 0.5, float32(pos[1]) + 1, float32(pos[2]) + 0.5}
-				if !w.circuits.HitTarget(r, pos, hit, false) {
+				if w.circuits.HitTarget(r, pos, hit, false) == 0 {
 					t.Fatal("the target took no hit")
 				}
 				got = w.circuits.Role(r, pos)

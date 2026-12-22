@@ -1257,22 +1257,24 @@ var amethystChimes = map[string]bool{
 // hits it at at, BDS's onProjectileHit: a target gives power, a bell rings the way it faces
 // (not for a wind charge, whose burst rings it), amethyst, its clusters and buds play their
 // hit sound and the chime at the block's corner, a big dripleaf tilts, a chorus flower and
-// a decorated pot break. arrow is set for what sticks in blocks. A block that is not loaded
+// a decorated pot break. arrow is set for what sticks in blocks, by is the player who sent the
+// projectile, nil for none, and kind the projectile's type. A block that is not loaded
 // here does nothing.
-func (s *Host) projectileHitBlock(r *world.Region, pos cube.Pos, at mgl32.Vec3, arrow, wind bool) {
-	s.HitTarget(r, pos, at, arrow)
+func (s *Host) projectileHitBlock(r *world.Region, pos cube.Pos, at mgl32.Vec3, arrow, wind bool, by *Player, kind string) {
+	power, rang := s.HitTarget(r, pos, at, arrow), false
 	if b, ok := r.Block(pos, 0); ok {
 		name := s.reg.Blocks.Name(b)
 		switch {
 		case name == blockname.Bell:
 			if ring := s.circuits.HitBell; ring != nil && !wind {
-				ring(r, pos, b)
+				rang = ring(r, pos, b)
 			}
 		case amethystChimes[name]:
 			playSound(r, pos, s.blockSound(packet.SoundEventHit, blockVec(pos), b), nil)
 			playSound(r, pos, soundEvent{name: packet.SoundEventAmethystBlockChime, pos: blockVec(pos), extra: -1}, nil)
 		}
 	}
+	s.projectileFacts(r, by, kind, power, rang)
 	if f := s.farm; f != nil {
 		f.ProjectileHitDripleaf(r, pos)
 		f.ProjectileHitChorus(r, pos, s.rules().ProjectilesCanBreakBlocks)
@@ -1283,7 +1285,7 @@ func (s *Host) projectileHitBlock(r *world.Region, pos cube.Pos, at mgl32.Vec3, 
 // hitBlockAt is projectileHitBlock for this projectile, and a trident's own: a lightning
 // rod takes a channeling one, pointed dripstone breaks under one.
 func (t *Projectile) hitBlockAt(r *world.Region, pos cube.Pos, at mgl32.Vec3) {
-	t.s.projectileHitBlock(r, pos, at, t.spec.Stick, t.spec.WindBurst)
+	t.s.projectileHitBlock(r, pos, at, t.spec.Stick, t.spec.WindBurst, t.owner, t.spec.ID)
 	t.tridentOnRod(r, pos)
 	t.tridentBreaksDripstone(r, pos)
 }
@@ -1618,7 +1620,7 @@ func (t *Projectile) hitPlayer(target *Player) {
 		damage += t.tridentHit(r, target, target.entity.Position())
 	}
 	g := t.s.game
-	src := DamageSource{Cause: causeProjectile, Attacker: t.owner}
+	src := DamageSource{Cause: causeProjectile, Attacker: t.owner, Projectile: t.spec.ID}
 	if t.owner == nil && t.shooter != nil && !t.shooter.gone {
 		// A mob's projectile hurts as that mob: "fireballed by Ghast".
 		src.Mob, src.By, src.Name = t.shooter.m.Type(), t.shooter, t.shooter.displayName()

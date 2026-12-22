@@ -76,14 +76,14 @@ func TestProjectileHitsTargetBlock(t *testing.T) {
 		setNamed(t, p, r, at, "minecraft:target", nil)
 	})
 	hits := make(chan struct{}, 1)
-	p.s.SetCircuitHooks(CircuitHooks{HitTarget: func(_ *world.Region, pos cube.Pos, hit mgl32.Vec3, arrow bool) bool {
+	p.s.SetCircuitHooks(CircuitHooks{HitTarget: func(_ *world.Region, pos cube.Pos, hit mgl32.Vec3, arrow bool) int32 {
 		if pos == at && !arrow && hit[2] > 7.9 && hit[2] < 8.1 {
 			select {
 			case hits <- struct{}{}:
 			default:
 			}
 		}
-		return true
+		return 1
 	}})
 	spec, _ := p.s.projectileSpec(nameSnowball, "")
 	var thrown *Projectile

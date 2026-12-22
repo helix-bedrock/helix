@@ -10,6 +10,7 @@ import (
 	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/game/loot"
 	"github.com/helix-bedrock/helix/world"
+	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/nbtkey"
@@ -628,6 +629,9 @@ func (p *Player) useVault(r *world.Region, u *BlockUse) bool {
 	}
 	if !v.open(id, now, v.roll(v.lootTable, c)) {
 		return true
+	}
+	if it, ok := p.s.reg.Items.ByName(held.Name); ok {
+		p.sendFact(&protocol.ItemUsedEvent{ItemID: it.ID, ItemAux: int32(held.Meta), UseMethod: useMethodOpenedVault, UseCount: int32(v.key.Count)})
 	}
 	if !p.creative() {
 		p.useHeldCount(v.key.Count)

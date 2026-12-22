@@ -44,6 +44,8 @@ type DamageSource struct {
 	// By is the mob itself, nil when there is none: a shield stops its hit only from in front,
 	// and is told it was blocked.
 	By *Mob
+	// Projectile is the type of the projectile that hit (minecraft:arrow), empty for none.
+	Projectile string
 	// Name is what the death message calls the mob or other actor behind it: its name tag, or
 	// its type's name as a "%entity.evocation_illager.name" translation.
 	Name string

@@ -815,12 +815,12 @@ func TestHitTargetPowersThenStops(t *testing.T) {
 	w.run(func(r *world.Region) {
 		place(r, at, w.state(t, "minecraft:target", nil))
 		place(r, lamp, w.state(t, "minecraft:redstone_lamp", nil))
-		if w.circuits.HitTarget(r, lamp, mgl32.Vec3{4.5, surfaceY + 1, 5.5}, false) {
+		if w.circuits.HitTarget(r, lamp, mgl32.Vec3{4.5, surfaceY + 1, 5.5}, false) != 0 {
 			t.Error("a lamp took a hit as a target")
 		}
 	})
 	w.run(func(r *world.Region) {
-		if !w.circuits.HitTarget(r, at, mgl32.Vec3{4.5, surfaceY + 1, 4.5}, false) {
+		if w.circuits.HitTarget(r, at, mgl32.Vec3{4.5, surfaceY + 1, 4.5}, false) == 0 {
 			t.Error("the target took no hit")
 		}
 	})

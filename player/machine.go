@@ -486,9 +486,9 @@ type CircuitHooks struct {
 	HitBell func(r *world.Region, pos cube.Pos, block uint32) bool
 	// JukeboxPower gives the jukebox at pos this power.
 	JukeboxPower func(r *world.Region, pos cube.Pos, power int32)
-	// HitTarget is a projectile landing at hit on the target block at pos, false if the
-	// block is not a target. arrow says it was an arrow or trident.
-	HitTarget func(r *world.Region, pos cube.Pos, hit mgl32.Vec3, arrow bool) bool
+	// HitTarget is a projectile landing at hit on the target block at pos: the power it
+	// gives, 0 if the block is not a target. arrow says it was an arrow or trident.
+	HitTarget func(r *world.Region, pos cube.Pos, hit mgl32.Vec3, arrow bool) int32
 	// StrikeRod is lightning striking the lightning rod at pos, false if it is no rod.
 	StrikeRod func(r *world.Region, pos cube.Pos) bool
 	// PulseLectern is a page turned on the lectern at pos, false if it is no lectern.
@@ -829,12 +829,12 @@ func (c *Chest) collectItems(r *world.Region, pos cube.Pos, conf *circuit.Hopper
 }
 
 // HitTarget is a projectile landing at hit on the target block at pos, for whatever makes
-// projectiles. False if the block is not a target. Runs: owner of the region.
-func (s *Host) HitTarget(r *world.Region, pos cube.Pos, hit mgl32.Vec3, arrow bool) bool {
+// projectiles: the power the target gives, 0 if the block is not one. Runs: owner of the region.
+func (s *Host) HitTarget(r *world.Region, pos cube.Pos, hit mgl32.Vec3, arrow bool) int32 {
 	if fn := s.circuits.HitTarget; fn != nil {
 		return fn(r, pos, hit, arrow)
 	}
-	return false
+	return 0
 }
 
 // Dispense fires the dispenser or dropper at pos, as BDS does: a random slot holding

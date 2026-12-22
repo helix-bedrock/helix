@@ -13,9 +13,9 @@ import (
 func TestProjectileEntityHitTellsOriginBlock(t *testing.T) {
 	p, d := machineWorld(t)
 	var got []cube.Pos
-	p.s.SetCircuitHooks(CircuitHooks{HitTarget: func(_ *world.Region, pos cube.Pos, _ mgl32.Vec3, _ bool) bool {
+	p.s.SetCircuitHooks(CircuitHooks{HitTarget: func(_ *world.Region, pos cube.Pos, _ mgl32.Vec3, _ bool) int32 {
 		got = append(got, pos)
-		return false
+		return 0
 	}})
 	spec, _ := p.s.projectileSpec(nameSnowball, "")
 	onRegion(d, func(r *world.Region) {

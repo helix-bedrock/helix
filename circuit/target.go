@@ -48,16 +48,17 @@ func targetSignal(pos cube.Pos, hit mgl32.Vec3) int32 {
 
 // HitTarget is a projectile landing at hit on the target block at pos, as in BDS:
 // power by how near the centre, for longer if it was an arrow or trident. A hit while it is on starts the wait again. A player's hand does nothing to a
-// target in BDS. False if the block is not a target. Runs: owner of the region.
-func (t *Ticker) HitTarget(r *world.Region, pos cube.Pos, hit mgl32.Vec3, arrow bool) bool {
+// target in BDS. It reports the power, 0 if the block is not a target. Runs: owner of the region.
+func (t *Ticker) HitTarget(r *world.Region, pos cube.Pos, hit mgl32.Vec3, arrow bool) int32 {
 	block, ok := r.Block(pos, 0)
 	if !ok || t.kind(block) != kindTarget {
-		return false
+		return 0
 	}
+	power := targetSignal(pos, hit)
 	c, p := t.circuitOf(r), toPos(pos)
 	c.sys.Remove(p)
 	if comp := c.sys.Create(p, redstone.KindProducer, redstone.NoFace); comp != nil {
-		comp.SetStrength(targetSignal(pos, hit))
+		comp.SetStrength(power)
 		comp.SetAllowUp(true)
 	}
 	conf := &t.settings.Get().Target
@@ -67,7 +68,7 @@ func (t *Ticker) HitTarget(r *world.Region, pos cube.Pos, hit mgl32.Vec3, arrow 
 	}
 	r.CancelTick(pos, block)
 	r.ScheduleTick(pos, block, wait, 0)
-	return true
+	return power
 }
 
 // targetTick makes a target an ordinary conducting block again when its wait is over.

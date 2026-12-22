@@ -89,7 +89,7 @@ func targetTest(p *player.Player, args []string) string {
 					hit[0] += targetTestOff
 					hit[2] += targetTestOff
 				}
-				if p.Host().HitTarget(r, pos, hit, arrow) {
+				if p.Host().HitTarget(r, pos, hit, arrow) > 0 {
 					hits++
 				}
 			}

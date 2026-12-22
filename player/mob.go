@@ -159,6 +159,9 @@ type Mob struct {
 	witherNew bool
 	// struckBy is the projectile whose hit is being run on the mob, "" outside one.
 	struckBy string
+	// party is the players who hurt the boss (wither, ender dragon), told of its death. Nil on
+	// every other mob.
+	party []*Player
 	// stand is an armour stand's own state, nil for any other mob (armorstand.go).
 	stand *armorStand
 	// absorption is the mob's absorption attribute (Absorption's extra health); absorbed is
@@ -577,6 +580,7 @@ func (m *Mob) hurt(amount float32, by *Player, cause DamageCause) float32 {
 	if returned {
 		amount = returnedFireballDamage
 	}
+	m.joinBossParty(by)
 	dealt := m.hurtBy(amount, id, cause)
 	if returned {
 		by.awardAchievement(protocol.AchievementReturnToSender)
@@ -640,6 +644,7 @@ func (m *Mob) hurtWith(amount float32, by behavior.ID, cause DamageCause, ignore
 	case m.m.DragonDying() && !wasDying:
 		// The hit that sends the dragon to die at the podium shows as its death already.
 		m.entity.Send(actorEvent(m.entity.RuntimeID(), packet.ActorEventDeath))
+		m.bossFact(r)
 	case m.m.Type() == entityname.EnderDragon && cause == DamageSelfDestruct:
 		// /kill is no hurt to the dragon: only the death event below is sent.
 	default:
@@ -655,11 +660,13 @@ func (m *Mob) hurtWith(amount float32, by behavior.ID, cause DamageCause, ignore
 		m.died = true
 		m.effectsDied()
 		if m.witherDied(cause) {
+			m.bossFact(r)
 			return dealt
 		}
 		m.entity.Send(actorEvent(m.entity.RuntimeID(), packet.ActorEventDeath))
 		m.dropsOfDeath(r, cause)
 		m.postDeathEvent(r)
+		m.killFact(r, int64(by), cause)
 		if k := m.killerMob(r); k != nil {
 			k.CelebrateKill(r, m.m)
 		}
