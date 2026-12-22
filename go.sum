@@ -30,8 +30,8 @@ github.com/helix-bedrock/raknet v0.0.0-20261203184535-bc6f52a13018 h1:1viZX8G474
 github.com/helix-bedrock/raknet v0.0.0-20261203184535-bc6f52a13018/go.mod h1:yQ1PGHcnA4woFMDY+OWLn49Rwp81/oZzcceMTNYCRms=
 github.com/helix-bedrock/redstone v0.0.0-20261222074441-49521a80cd84 h1:EfYiKbyK29u69TpArw1dWWRQ1GJ4zRoHDSRNTWyuQTw=
 github.com/helix-bedrock/redstone v0.0.0-20261222074441-49521a80cd84/go.mod h1:UdQL83vfle8JIWhik6ndKLW6+brtmXKELsFwkerAvRA=
-github.com/helix-bedrock/world v0.0.0-20261222084330-2b40b1c3bfc1 h1:K0AsbAzpswwpjIkXOA4EiO4/BWNxt/08JgCR2yxya6g=
-github.com/helix-bedrock/world v0.0.0-20261222084330-2b40b1c3bfc1/go.mod h1:wMzrj6t7pyu3FxD36EZ3uNZETOS6Xs3vVuTbMSsdZns=
+github.com/helix-bedrock/world v0.0.0-20261222131515-8cab66c1c25e h1:D6QBa/htTlwMi0ZfVeTg5JaeswNc3vEAoIdNxlnkp/0=
+github.com/helix-bedrock/world v0.0.0-20261222131515-8cab66c1c25e/go.mod h1:wMzrj6t7pyu3FxD36EZ3uNZETOS6Xs3vVuTbMSsdZns=
 github.com/helix-bedrock/worldgen v0.0.0-20261222123401-26dfb15f520d h1:49R3sTBlreABvS3S9BI9M0qxZiQcDAtioYl8CuKesnc=
 github.com/helix-bedrock/worldgen v0.0.0-20261222123401-26dfb15f520d/go.mod h1:18aJLVsqOczerQWPVj5qVR47wdjTjrfxXOHCCmU3ses=
 github.com/klauspost/compress v1.20.3 h1:zWNoFqq/lSuYQRim3dUXlXeA0IqwuZGicdG5ZTfY5j4=
