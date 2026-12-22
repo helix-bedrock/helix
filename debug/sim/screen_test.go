@@ -50,6 +50,7 @@ func textOfType(b *Bot, typ byte, msg string) bool {
 // sounds for it alone or for everyone near a place, and sends it forms, whose answers come back
 // read against the form: one that does not fit, or comes for no form, is never given out.
 func TestScreenAndForms(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 	w, err := Start(ctx, Config{}, 0)

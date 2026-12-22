@@ -5,6 +5,7 @@ import "testing"
 // TestSpreadPlayers runs /spreadplayers against the answers and landing places a running BDS
 // gave: a block over the free one, on solid ground or lava, never in what hurts.
 func TestSpreadPlayers(t *testing.T) {
+	t.Parallel()
 	const (
 		ok     = `+spreadplayers.success.players ["1" "8.00" "8.00"]`
 		unsafe = `-spreadplayers.failure.players.unsafe ["1" "8.00" "8.00" "10000"]`

@@ -15,6 +15,7 @@ import (
 // TestSelectorArguments runs /testfor with the arguments a selector filters by, over two
 // players, a cow and an armour stand in a live world, and checks how many it finds.
 func TestSelectorArguments(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer cancel()
 	w, err := Start(ctx, Config{}, 0)

@@ -106,6 +106,7 @@ func (sp *vitalsPlugin) seen(fn func()) {
 // A plugin refuses or doubles heals, refuses, changes and keeps effects (but not those that
 // ran out), makes items wear faster and hears them break, and keeps emotes from others.
 func TestVitalsEvents(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer cancel()
 	sp := &vitalsPlugin{}

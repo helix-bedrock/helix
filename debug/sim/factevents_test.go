@@ -15,6 +15,7 @@ import (
 // TestFactEvents checks what a client is told of a cow and a wither its player kills and of the
 // player's own death: the facts it counts achievements from, once each.
 func TestFactEvents(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 	w, err := Start(ctx, Config{}, 0)

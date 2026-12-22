@@ -133,6 +133,7 @@ func (gp *growthPlugin) Setup(s *helix.Setup) error {
 // farmland getting wet and drying out to dirt, grass spreading, and a sapling growing (into
 // another tree than its own).
 func TestBlockGrowthEvents(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
 	defer cancel()
 	gp := &growthPlugin{}

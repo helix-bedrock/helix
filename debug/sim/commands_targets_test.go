@@ -10,6 +10,7 @@ import (
 
 // TestDamageCommand runs /damage against the answers a running BDS gave.
 func TestDamageCommand(t *testing.T) {
+	t.Parallel()
 	runCommandCases(t, []commandCase{
 		{"tp @s 0 100 0", ""},
 		{"gamemode survival", ""},
@@ -51,6 +52,7 @@ func TestDamageCommand(t *testing.T) {
 
 // TestReplaceItemCommand runs /replaceitem against the answers a running BDS gave.
 func TestReplaceItemCommand(t *testing.T) {
+	t.Parallel()
 	runCommandCases(t, []commandCase{
 		{"tp @s 0 100 0", ""},
 		{"clear @s", ""},
@@ -107,6 +109,7 @@ func TestReplaceItemCommand(t *testing.T) {
 
 // TestInputPermissionCommand runs /inputpermission against the answers a running BDS gave.
 func TestInputPermissionCommand(t *testing.T) {
+	t.Parallel()
 	runCommandCases(t, []commandCase{
 		{"summon cow 0 100 0", ""},
 		{"inputpermission set @s jump disabled", `+Jump input disabled for Probe   ["1"]`},
@@ -128,6 +131,7 @@ func TestInputPermissionCommand(t *testing.T) {
 
 // TestTransferCommand runs /transfer from the console against the answers a running BDS gave.
 func TestTransferCommand(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
 	w, err := Start(ctx, Config{}, 0)

@@ -66,6 +66,7 @@ func lastWeather(b *Bot) weatherSeen {
 // them through the world's time syncs and weather changes, while another player sees the
 // world's; reset, it sees the world's again.
 func TestPersonalTimeAndWeather(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
 	defer cancel()
 	w, err := Start(ctx, Config{}, 0)

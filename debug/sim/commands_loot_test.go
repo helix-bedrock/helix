@@ -5,6 +5,7 @@ import "testing"
 // TestLootCommand checks /loot's targets, sources, tools and refusals against the answers of a
 // running BDS (item and entity names as Helix writes them).
 func TestLootCommand(t *testing.T) {
+	t.Parallel()
 	const one, none = `+loot.success ["1"]`, `+loot.success ["0"]`
 	const outside = `-generic.outOfWorld`
 	const table = `"chests/simple_dungeon"`

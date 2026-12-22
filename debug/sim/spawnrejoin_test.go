@@ -29,6 +29,7 @@ func playerSpawnSent(b *Bot) (*packet.SetSpawnPosition, bool) {
 // A bed's respawn point outlives leaving: the client is told it as the bed sets it and again on
 // joining, and a death after the rejoin respawns the player beside the bed.
 func TestSpawnPointRejoin(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 	w, err := Start(ctx, Config{}, 0)

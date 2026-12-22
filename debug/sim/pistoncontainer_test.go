@@ -17,6 +17,7 @@ import (
 // pushes it with a piston or breaks it, and checks the server closes the bot's window at once
 // with the window's own type, which the client needs to close it.
 func TestContainerWindowClosesWhenMovedOrBroken(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer cancel()
 	w, err := Start(ctx, Config{}, 0)

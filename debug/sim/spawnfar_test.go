@@ -23,6 +23,7 @@ const farBedOffset = 3000
 // chunk to load, as BDS does, instead of falling back to the world's spawn; a far bed that is
 // gone is found so once loaded, forgotten, and the world's spawn used.
 func TestSpawnPointFarRegion(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 	w, err := Start(ctx, Config{}, 0)

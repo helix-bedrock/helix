@@ -101,6 +101,7 @@ func (fp *firePlugin) Setup(s *helix.Setup) error {
 // A plugin hears, refuses and lets through flint and steel, a block burning in the fire beside
 // it, fire going out, lava setting fire near it and lightning's fire.
 func TestFireEvents(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
 	defer cancel()
 	fp := &firePlugin{}

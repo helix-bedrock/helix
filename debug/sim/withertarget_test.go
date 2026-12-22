@@ -15,6 +15,7 @@ import (
 // TestWitherTargetsSurvivalPlayer checks that a wither targets a survival player near it once
 // its charge-up is over, and climbs above them, as BDS's does.
 func TestWitherTargetsSurvivalPlayer(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 	w, err := Start(ctx, Config{}, 0)

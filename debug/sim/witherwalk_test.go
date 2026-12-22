@@ -17,6 +17,7 @@ import (
 // back, from several distances: the client must be told again that its charge-up is over (the
 // AddActor and, as BDS, the whole actor data after it), or it plays the charge-up again.
 func TestWitherWalkAwayAndBack(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
 	defer cancel()
 	w, err := Start(ctx, Config{}, 0)

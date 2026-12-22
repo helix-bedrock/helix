@@ -70,6 +70,7 @@ func addedPlayer(b *Bot, name string) *packet.AddPlayer {
 // hides parts of the HUD, shakes the camera, runs commands as a player, opens a sign's
 // editor and changes or refuses what is written, and stops a player picking up items.
 func TestPlayerLooks(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 	sp := &signPlugin{}

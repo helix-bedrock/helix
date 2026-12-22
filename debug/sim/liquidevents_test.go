@@ -112,6 +112,7 @@ func abs(n int) int {
 // A plugin hears, refuses and lets through water flowing, lava turning to obsidian by water
 // beside or above it, and lava flowing down into water turning it to stone.
 func TestLiquidEvents(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
 	defer cancel()
 	lp := &liquidPlugin{}

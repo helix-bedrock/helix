@@ -20,6 +20,7 @@ import (
 // own place, positioned, aligned, anchored at the eyes with ^, conditions on blocks and
 // entities, and a chain of several subcommands.
 func TestExecute(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer cancel()
 	w, err := Start(ctx, Config{}, 0)

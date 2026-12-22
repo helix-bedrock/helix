@@ -14,6 +14,7 @@ import (
 // TestWitherBarComesBack checks that the wither's boss bar is shown once, as BDS does, to who
 // saw it spawn and to who joins later, and that its health follows as it fills.
 func TestWitherBarComesBack(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 	w, err := Start(ctx, Config{}, 0)

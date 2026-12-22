@@ -103,6 +103,7 @@ func (w worldEntity) Entity() *world.Entity { return w.e }
 // shows them no more, and a hidden player who comes back stays hidden. An entity hidden by
 // default is seen only by the players shown it.
 func TestHideEntity(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 	vp := &vanishPlugin{}

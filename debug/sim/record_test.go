@@ -11,6 +11,7 @@ import (
 // A bot asked to record a packet keeps every one the server sends it, in order, and a bot
 // not asked keeps none.
 func TestBotRecords(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 	w, err := Start(ctx, Config{}, 0)

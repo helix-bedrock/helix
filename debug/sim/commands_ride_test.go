@@ -5,6 +5,7 @@ import "testing"
 // TestRideCommand runs /ride and the vehicles of /summon against the answers a running BDS
 // gave.
 func TestRideCommand(t *testing.T) {
+	t.Parallel()
 	runCommandCases(t, []commandCase{
 		{"tp @s 200 -60 200", ""},
 		{"summon boat 203 -60 200", `+summon.success`},

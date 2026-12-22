@@ -83,6 +83,7 @@ func chats(b *Bot) []string {
 // them; a plugin cancels, changes, narrows and formats them where the event fires, and hears
 // every one in order on the global owner; turning "chat" off stops chat until it is back on.
 func TestChat(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 	p := &chatPlugin{}
@@ -181,6 +182,7 @@ func TestChat(t *testing.T) {
 // A plugin of the server's named "chat" takes the place of Helix's own: there is no second
 // chat plugin, and chat is the plugin's to do.
 func TestChatReplaced(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 	own := &ownChat{}

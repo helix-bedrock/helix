@@ -112,6 +112,7 @@ func heard[E any](sp *selfPlugin, list *[]E) []E {
 // changes skins, and sets one; reads, sets and clears the respawn point and refuses a bed's and
 // an anchor's; and refuses an edit of a book.
 func TestSelfEvents(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer cancel()
 	sp := &selfPlugin{}

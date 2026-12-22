@@ -51,6 +51,7 @@ func (rp *removePlugin) reasons(e *world.Entity) []player.RemoveReason {
 // A mob removed by a plugin fires EntityRemoveEvent once as a command removal, one that
 // falls into the void once as out of the world, and one killed fires none.
 func TestEntityRemoveEvent(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer cancel()
 	rp := &removePlugin{heard: map[*world.Entity][]player.RemoveReason{}}

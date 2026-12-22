@@ -83,6 +83,7 @@ func (ip *itemPlugin) count(of *[]string) int {
 // A plugin hears, refuses and lets through a dead cow's drops, keeps an item from vanishing and
 // two from joining, then lets them.
 func TestItemEvents(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer cancel()
 	ip := &itemPlugin{}

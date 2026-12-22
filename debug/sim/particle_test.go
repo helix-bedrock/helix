@@ -27,6 +27,7 @@ func particles(b *Bot, name string) []*packet.SpawnParticleEffect {
 // Particles reach the players whose clients have the chunk, or one player alone; a burst
 // stays within its spread; /particle shows one where the player says and answers as BDS.
 func TestParticles(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 	w, err := Start(ctx, Config{}, 0)

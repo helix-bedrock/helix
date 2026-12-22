@@ -10,6 +10,7 @@ import (
 // overworld and changes them at once, as a running BDS does, whose console sees all that is
 // loaded.
 func TestConsoleEntities(t *testing.T) {
+	t.Parallel()
 	runCommandCasesOn(t, []commandCase{{"gamerule domobspawning false", ""}, {"tp @s 0 -60 0", ""}, {"kill @e[type=!player]", ""}}, func(w *World) {
 		far := w.Host.Overworld().KeepLoaded(world.Radius(4000, 4000, 40), true)
 		t.Cleanup(far.Release)

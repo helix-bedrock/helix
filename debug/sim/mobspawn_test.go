@@ -71,6 +71,7 @@ func (sp *spawnPlugin) heard(reason player.SpawnReason) []spawnHeard {
 // A plugin hears, refuses and sets up mobs spawning from a spawn egg on a block and on a mob,
 // a golem built, a bucket, /summon, a transformation, a spawner and breeding.
 func TestMobSpawnEvents(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
 	defer cancel()
 	sp := &spawnPlugin{}

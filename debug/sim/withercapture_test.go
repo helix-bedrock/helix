@@ -21,6 +21,7 @@ import (
 // then helix-j2.bin joins 12 seconds later and stays 15. It runs only with
 // HELIX_WITHER_CAPTURE set to the folder to write to, as it takes about 70 seconds.
 func TestWitherCapture(t *testing.T) {
+	t.Parallel()
 	dir := os.Getenv("HELIX_WITHER_CAPTURE")
 	if dir == "" {
 		t.Skip("set HELIX_WITHER_CAPTURE to a folder to record the wither scene")
@@ -79,6 +80,7 @@ func TestWitherCapture(t *testing.T) {
 // charge-up, leaves (so the wither's chunks may unload and save it), and joins again as
 // the same player. Writes helix-r1.bin and helix-r2.bin; runs only with HELIX_WITHER_CAPTURE.
 func TestWitherSameRejoinCapture(t *testing.T) {
+	t.Parallel()
 	dir := os.Getenv("HELIX_WITHER_CAPTURE")
 	if dir == "" {
 		t.Skip("set HELIX_WITHER_CAPTURE to a folder to record the wither scene")

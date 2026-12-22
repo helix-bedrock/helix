@@ -100,6 +100,7 @@ func (rp *ridePlugin) Setup(s *helix.Setup) error {
 // A plugin hears, refuses and lets through a player getting into a boat and onto a wild
 // horse, and tying a cow to itself with a lead and taking the lead off.
 func TestMountAndLeashEvents(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
 	defer cancel()
 	rp := &ridePlugin{}

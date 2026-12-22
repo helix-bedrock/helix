@@ -5,6 +5,7 @@ import "testing"
 // TestTeleportEntities checks /tp with entities to move and to go to, as a running BDS
 // answered (entity names as Helix writes them).
 func TestTeleportEntities(t *testing.T) {
+	t.Parallel()
 	runCommandCases(t, []commandCase{
 		{"gamerule domobspawning false", ""},
 		{"tp @s 0 100 0", ""},

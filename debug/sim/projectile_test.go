@@ -90,6 +90,7 @@ func (pp *projectilePlugin) heard() ([]launchHeard, []hitHeard) {
 // A plugin hears, refuses and lets through a player's snowballs, their hits on a cow (refused,
 // they fly on through it to the ground) and a dispenser's arrows.
 func TestProjectileEvents(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer cancel()
 	pp := &projectilePlugin{}

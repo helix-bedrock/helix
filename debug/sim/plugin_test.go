@@ -54,6 +54,7 @@ func (p *botPlugin) counts() [5]int64 {
 // Plugins hear of a real player's packets and movement and run tasks where it is, while they
 // are on; its tasks end when the player leaves.
 func TestPluginsWithPlayer(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 	list := make([]helix.AnyPlugin, 0, 10)
@@ -155,6 +156,7 @@ func (p *movePlugin) Setup(s *helix.Setup) error {
 
 // A plugin hears of a player's moves, and can refuse them or send the player elsewhere.
 func TestMoveEvent(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 	p := &movePlugin{}
@@ -231,6 +233,7 @@ func (p *statePlugin) Setup(s *helix.Setup) error {
 // A plugin hears of a player sneaking, jumping, flying and being teleported, and can refuse
 // all but the jump.
 func TestMovementStateEvents(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 	p := &statePlugin{}
@@ -287,6 +290,7 @@ func TestMovementStateEvents(t *testing.T) {
 
 // A player's /time changes the time, for an operator only.
 func TestTimeCommand(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 	w, err := Start(ctx, Config{}, 0)

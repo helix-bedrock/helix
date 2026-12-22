@@ -13,6 +13,7 @@ import (
 // A plugin shows a player a boss bar of its own and a sidebar of lines, changes them and takes
 // them away; nothing is sent to take away what was never shown.
 func TestBossBarAndSidebar(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 	w, err := Start(ctx, Config{}, 0)

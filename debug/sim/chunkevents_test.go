@@ -88,6 +88,7 @@ func (cp *chunkPlugin) unloadsOf(pos mcdb.ChunkPos) int {
 // is saved with it), and load again from the save, with the block, as the player goes there
 // again.
 func TestChunkEvents(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer cancel()
 	cp := &chunkPlugin{}

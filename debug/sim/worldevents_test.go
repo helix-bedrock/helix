@@ -112,6 +112,7 @@ func (wp *worldPlugin) heard(fn func()) {
 // A plugin hears, refuses and lets through lightning (moving it), rain and thunder from a
 // command, and a night slept through (shortening it), with the weather's clearing after it.
 func TestWorldEvents(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
 	defer cancel()
 	wp := &worldPlugin{}

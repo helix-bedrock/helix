@@ -15,6 +15,7 @@ import (
 // TestSpawnPointCommands runs /spawnpoint, /clearspawnpoint and /setworldspawn against the
 // answers a running BDS gave.
 func TestSpawnPointCommands(t *testing.T) {
+	t.Parallel()
 	runCommandCases(t, []commandCase{
 		{"tp @s 0 100 0", ""},
 		{"spawnpoint", `+spawnpoint.success.single ["Probe" "0" "100" "0"]`},
@@ -59,6 +60,7 @@ func dieAndRespawn(ctx context.Context, t *testing.T, w *World, b *Bot) {
 // its height in the air, and taken as it is in the Nether even inside blocks, as measured on
 // BDS. In the overworld a blocked one is lifted out of the blocks.
 func TestForcedSpawnPoint(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 	w, err := Start(ctx, Config{}, 0)

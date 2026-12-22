@@ -81,6 +81,7 @@ func (mp *mobPlugin) heard() (hurts []player.MobHurtEvent, deaths []player.MobDe
 // makes another lethal, changes what a mob a player killed drops and the experience of one
 // /kill-ed, and removes one with no death.
 func TestMobEvents(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer cancel()
 	mp := &mobPlugin{}

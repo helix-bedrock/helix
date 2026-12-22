@@ -17,6 +17,7 @@ import (
 // the player's score by unique ID, changes follow, and the readers of scores (selectors,
 // /execute if score, rawtext) see them.
 func TestScoreboardCommands(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 	w, err := Start(ctx, Config{}, 0)
@@ -150,6 +151,7 @@ func TestScoreboardCommands(t *testing.T) {
 // A plugin changes the world's scoreboard straight from code, then gives one player a
 // scoreboard of its own and takes it back; only that player sees its board.
 func TestScoreboardPlugin(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 	w, err := Start(ctx, Config{}, 0)
@@ -234,6 +236,7 @@ func TestScoreboardPlugin(t *testing.T) {
 // clears it as BDS does; the sidebar and list leave out fake players named "#...", and
 // the list leaves out entities.
 func TestScoreboardBelowNameAndHidden(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 	w, err := Start(ctx, Config{}, 0)

@@ -96,6 +96,7 @@ func (bp *bucketPlugin) Setup(s *helix.Setup) error {
 // A plugin hears, refuses and lets through a player filling a bucket from a pit of water,
 // emptying it back, catching a cod in a bucket and letting it out.
 func TestBucketEvents(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
 	defer cancel()
 	bp := &bucketPlugin{}

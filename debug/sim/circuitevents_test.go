@@ -116,6 +116,7 @@ func (cp *circuitPlugin) Setup(s *helix.Setup) error {
 // piston pulling a block back, a note block played by a player (it changes the note), and a
 // dispenser and a dropper firing.
 func TestCircuitEvents(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
 	defer cancel()
 	cp := &circuitPlugin{}

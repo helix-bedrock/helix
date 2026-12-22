@@ -133,6 +133,7 @@ func (vp *vehiclePlugin) Setup(s *helix.Setup) error {
 // a hit on a minecart so one breaks it, and hears, refuses and lets through a player hanging a
 // painting and taking it down, an explosion taking one down and one whose wall went.
 func TestVehicleAndHangingEvents(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
 	defer cancel()
 	vp := &vehiclePlugin{}

@@ -150,6 +150,7 @@ func (r *rulesPlugin) locked(fn func()) {
 // players up or lets them sleep by day, refuses attacks, entity uses, arm swings, pickups and
 // a hotbar slot, and keeps a player kicked or changes the kick's message.
 func TestActionEvents(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer cancel()
 	rp := &rulesPlugin{}

@@ -19,6 +19,7 @@ import (
 // A plugin's menu opened for a bot: the bot is shown a named chest above its head and the
 // window at it, then the air again once it closes; a double chest shows two paired chests.
 func TestMenuWindows(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 	w, err := Start(ctx, Config{}, 0)

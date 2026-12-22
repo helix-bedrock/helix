@@ -116,6 +116,7 @@ func answered(b *Bot, success bool, key string, params ...string) bool {
 // and lets them drop; brings a respawning player back where it chooses, facing its way; and
 // refuses or changes game modes, which /gamemode answers as BDS does for what was given.
 func TestLifeEvents(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 	lp := &lifePlugin{}

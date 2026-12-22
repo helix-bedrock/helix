@@ -78,6 +78,7 @@ func baseLayer(b *Bot) (protocol.AbilityLayer, bool) {
 // What a plugin reads about a player matches the client, and every change reaches it: the
 // look, flight, speeds, health, absorption, experience, a transfer and a kick.
 func TestPlayerData(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 	w, err := Start(ctx, Config{}, 0)

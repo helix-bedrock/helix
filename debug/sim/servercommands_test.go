@@ -40,6 +40,7 @@ func answerText(list []command.Message) string {
 // TestConsoleBlocks checks the commands that work on blocks from the console, which runs on no
 // region.
 func TestConsoleBlocks(t *testing.T) {
+	t.Parallel()
 	const missed = `-execute.falseCondition ["if" "block"]`
 	runCommandCasesOn(t, []commandCase{
 		{"testforblock 5 100 5 dirt", `+testforblock.success ["5" "100" "5"]`},
@@ -72,6 +73,7 @@ func TestConsoleBlocks(t *testing.T) {
 
 // TestCommandTorch checks what a torch set by a command hangs on.
 func TestCommandTorch(t *testing.T) {
+	t.Parallel()
 	is := func(z, dir string) commandCase {
 		return commandCase{`testforblock 5 100 ` + z + ` torch ["torch_facing_direction"="` + dir + `"]`, `+testforblock.success ["5" "100" "` + z + `"]`}
 	}
@@ -91,6 +93,7 @@ func TestCommandTorch(t *testing.T) {
 
 // TestCheatsOff checks what BDS lets an operator run while the world's cheats are off.
 func TestCheatsOff(t *testing.T) {
+	t.Parallel()
 	const off = `-generic.disabled`
 	runCommandCasesOn(t, []commandCase{
 		{"give @s stick", off},
@@ -110,6 +113,7 @@ func TestCheatsOff(t *testing.T) {
 // TestServerCommands checks the console's server commands, up to /stop, which must end the
 // server as a normal shutdown does.
 func TestServerCommands(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer cancel()
 	dir := t.TempDir()
