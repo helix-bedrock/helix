@@ -111,6 +111,11 @@ func TestMeleeEnchantments(t *testing.T) {
 	}
 }
 
+// bowDraw is how many ticks the bow is drawn: a part draw, so no critical, and one that keeps
+// the damage before it is rounded up well between two whole numbers. The arrow's speed is a
+// little random; after 15 ticks one shot in a few hundred did a point less.
+const bowDraw = 13
+
 // bowShot spawns typ 4 blocks in front of the player (who looks along +z), shoots it
 // with bow at full draw, and reads what the arrow did once it landed.
 func bowShot(t *testing.T, p *Player, d *world.Dimension, typ string, bow ItemStack) (meleeResult, int) {
@@ -137,7 +142,7 @@ func bowShotAt(t *testing.T, p *Player, d *world.Dimension, typ string, bow Item
 	runIn(t, d, func(*world.Region) {
 		o.m.SetPersistent()
 		before = o.m.HealthValue()
-		p.releaseBow(bow, 15)
+		p.releaseBow(bow, bowDraw)
 	})
 	var res meleeResult
 	n = 0
@@ -161,7 +166,7 @@ func TestBowEnchantments(t *testing.T) {
 	t.Parallel()
 	p, d := meleeScene(t)
 	bow := ItemStack{Name: "minecraft:bow", Count: 1}
-	// A part draw (no critical) does 5 here; Power multiplies by 1.25 + 0.25 a level before
+	// A part draw (no critical) does 4 here; Power multiplies by 1.25 + 0.25 a level before
 	// rounding up, Punch pushes 1.6 a level more along the flight, Flame burns 5 seconds,
 	// and Infinity keeps the arrow.
 	for _, c := range []struct {
@@ -172,11 +177,11 @@ func TestBowEnchantments(t *testing.T) {
 		arrowsLeft int
 		pushAbove  float32
 	}{
-		{"plain", bow, 5, false, 9, 0},
-		{"Power V", bow.WithEnchant(enchantPower, 5), 11, false, 9, 0},
-		{"Punch II", bow.WithEnchant(enchantPunch, 2), 5, false, 9, 0.7},
-		{"Flame", bow.WithEnchant(enchantFlame, 1), 5, true, 9, 0},
-		{"Infinity", bow.WithEnchant(enchantInfinity, 1), 5, false, 10, 0},
+		{"plain", bow, 4, false, 9, 0},
+		{"Power V", bow.WithEnchant(enchantPower, 5), 9, false, 9, 0},
+		{"Punch II", bow.WithEnchant(enchantPunch, 2), 4, false, 9, 0.7},
+		{"Flame", bow.WithEnchant(enchantFlame, 1), 4, true, 9, 0},
+		{"Infinity", bow.WithEnchant(enchantInfinity, 1), 4, false, 10, 0},
 	} {
 		r, left := bowShot(t, p, d, "minecraft:iron_golem", c.item)
 		k, _ := bowShot(t, p, d, "minecraft:pig", c.item)
