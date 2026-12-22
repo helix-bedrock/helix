@@ -178,6 +178,9 @@ type Dimension struct {
 	ticketSeq uint64
 	ticking   int
 	closing   bool
+	// held keeps regions from starting a tick (Hold); heldBack are those that were due.
+	held     bool
+	heldBack []*Region
 
 	// parallelMin and parallelHelpers are SetParallel's settings.
 	parallelMin     atomic.Int64
@@ -376,7 +379,8 @@ func (d *Dimension) Close() error {
 	d.closeOnce.Do(func() {
 		d.mu.Lock()
 		d.closing = true
-		for d.ticking > 0 {
+		d.idle.Broadcast()
+		for d.ticking > 0 || d.held {
 			d.idle.Wait()
 		}
 		regions := slices.Clone(d.regions)

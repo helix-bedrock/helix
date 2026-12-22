@@ -183,7 +183,7 @@ func rides(rider, on command.Target) bool {
 func eachDone(src command.Source, targets []command.Target, fn func(t command.Target) bool) rideNames {
 	var done rideNames
 	for _, t := range targets {
-		if p, ok := t.(*player.Player); ok && p.State().Region != player.SourceRegion(src) {
+		if p, ok := t.(*player.Player); ok && !player.RunsOn(src, p) {
 			p.Run(func(p *player.Player) { fn(p) })
 			done = append(done, p.Name())
 			continue

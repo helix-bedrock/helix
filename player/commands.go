@@ -98,16 +98,16 @@ var commandGameModes = map[string]int32{
 // State, so every region's are seen. self may be nil (the console). dim is the dimension
 // the command runs in and from where.
 func (h *Host) selectPlayers(self *Player, dim *world.Dimension, from mgl32.Vec3, sel command.Selector) []command.Target {
-	var r *world.Region
+	var regions []*world.Region
 	if self != nil {
-		r = self.entity.Region()
+		regions = []*world.Region{self.entity.Region()}
 	}
-	return h.selectFrom(self, r, dim, from, sel)
+	return h.selectFrom(self, regions, dim, from, sel)
 }
 
 // selectFrom resolves a selector as selectPlayers does, with @e seeing the entities of
-// region r (none when nil). An argument that is not read here matches nobody.
-func (h *Host) selectFrom(self *Player, r *world.Region, dim *world.Dimension, from mgl32.Vec3, sel command.Selector) []command.Target {
+// the regions given. An argument that is not read here matches nobody.
+func (h *Host) selectFrom(self *Player, regions []*world.Region, dim *world.Dimension, from mgl32.Vec3, sel command.Selector) []command.Target {
 	if sel.Kind == "" {
 		for _, o := range h.Online() {
 			if strings.EqualFold(o.name, sel.Name) {
@@ -117,8 +117,10 @@ func (h *Host) selectFrom(self *Player, r *world.Region, dim *world.Dimension, f
 		return nil
 	}
 	filter := newSelectorFilter(sel, dim, from)
-	if r != nil && len(sel.Items) > 0 {
-		h.publishItemsOf(r)
+	if len(sel.Items) > 0 {
+		for _, r := range regions {
+			h.publishItemsOf(r)
+		}
 	}
 	list := h.selectorCandidates(self, sel)
 	list = slices.DeleteFunc(list, func(f selected) bool {
@@ -128,8 +130,10 @@ func (h *Host) selectFrom(self *Player, r *world.Region, dim *world.Dimension, f
 		list[i].dist = list[i].p.State().Position.Sub(filter.at).Len()
 		list[i].t = list[i].p
 	}
-	if sel.Kind == "e" && r != nil {
-		list = h.appendSelectedEntities(list, r, &filter)
+	if sel.Kind == "e" {
+		for _, r := range regions {
+			list = h.appendSelectedEntities(list, r, &filter)
+		}
 	}
 	list = orderSelected(list, sel)
 	out := make([]command.Target, len(list))
@@ -148,10 +152,13 @@ type selected struct {
 }
 
 // appendSelectedEntities adds the entities other than players of region r that pass the
-// selector's arguments. Entities in other regions are not seen. Runs: r.
+// selector's arguments. As with BDS, one that died or was taken out is not found. Runs: r.
 func (h *Host) appendSelectedEntities(list []selected, r *world.Region, f *selectorFilter) []selected {
 	for _, e := range r.AppendEntities(nil) {
-		if _, isPlayer := e.Owner().(*Player); isPlayer {
+		if _, isPlayer := e.Owner().(*Player); isPlayer || e.Removed() {
+			continue
+		}
+		if l, ok := e.Owner().(Living); ok && l.Dead() {
 			continue
 		}
 		t := EntityTarget{e: e}

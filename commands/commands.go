@@ -173,9 +173,8 @@ func onEach(src command.Source, out *command.Output, targets []*player.Player, f
 		return
 	}
 	runner, isPlayer := player.SourcePlayer(src)
-	here := isPlayer && runner.Entity() != nil
 	for _, p := range targets {
-		if here && p.State().Region == runner.Entity().Region() {
+		if player.RunsOn(src, p) {
 			switch key, params, ok := fn(p); {
 			case key == "":
 			case ok:

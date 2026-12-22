@@ -6,14 +6,14 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/command"
 	"github.com/helix-bedrock/helix/player"
+	"github.com/helix-bedrock/helix/world"
 )
 
 // BDS 1.26.60's /summon: summon <entityType> [spawnPos], and
 // summon <entityType> <spawnPos> <yRot> <xRot> <spawnEvent>, which runs the event in place of
 // minecraft:entity_spawned. The name tag and facing overloads come later. Only
 // mobs with a definition the mob runtime runs, boats, minecarts (but the command block one)
-// and the evoker's fang can be summoned; a player
-// or a command block has to run it, since the console has no dimension yet.
+// and the evoker's fang can be summoned.
 
 var summon = command.Spec{
 	Name: "summon", Description: "commands.summon.description", Permission: command.GameDirectors,
@@ -51,35 +51,27 @@ func (c summonEventOverload) Run(src command.Source, out *command.Output) {
 	summonAt(src, out, string(c.EntityType), c.SpawnPos.Resolve(src), c.YRot, c.SpawnEvent)
 }
 
-// summonAt adds the mob of type typ at pos in the runner's dimension: a player's, read on its
-// region, or a command block's.
+// summonAt adds the entity of type typ at pos in the source's dimension, on the runner's region.
 func summonAt(src command.Source, out *command.Output, typ string, pos mgl32.Vec3, yaw float32, event string) {
 	if !strings.Contains(typ, ":") {
 		typ = "minecraft:" + typ
 	}
-	if b, ok := src.(*player.CommandBlockSource); ok {
-		h, _ := player.SourceHost(src)
-		if h == nil || !h.CanSummon(typ) {
-			out.Fail("commands.summon.failed")
-			return
-		}
-		h.Summon(b.Dimension(), typ, pos, yaw, event)
+	h, ok := player.SourceHost(src)
+	d := player.SourceDimension(src)
+	if !ok || d == nil || !h.CanSummon(typ) {
+		out.Fail(keySummonFailed)
+		return
+	}
+	add := func(_ command.Source, out *command.Output) {
+		h.Summon(d, typ, pos, yaw, event)
 		out.Success("commands.summon.success")
-		return
 	}
-	p, ok := player.SourcePlayer(src)
-	if !ok {
-		out.Fail("commands.generic.noTargetMatch")
-		return
+	if player.SourceRegion(src) != nil {
+		add(src, out)
+	} else if !player.RunAtLoaded(src, out, world.BlockAt(pos), add) {
+		out.Fail(keySummonFailed)
 	}
-	if !p.Host().CanSummon(typ) {
-		out.Fail("commands.summon.failed")
-		return
-	}
-	p.Run(func(p *player.Player) {
-		if d := p.Dimension(); d != nil {
-			p.Host().Summon(d, typ, pos, yaw, event)
-		}
-	})
-	out.Success("commands.summon.success")
 }
+
+// keySummonFailed is BDS's answer for a type it cannot make and a place that is not loaded.
+const keySummonFailed = "commands.summon.failed"

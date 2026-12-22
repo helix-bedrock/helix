@@ -161,9 +161,11 @@ type Host struct {
 	enchantIDs atomic.Uint32
 	// soundHandles numbers the sounds that are stopped later.
 	soundHandles atomic.Uint64
-	log          *slog.Logger
-	onPanic      func(v any, stack []byte)
-	onTick       func()
+	// consoleHold is taken by the console command that holds dimensions (consoleregion.go).
+	consoleHold sync.Mutex
+	log         *slog.Logger
+	onPanic     func(v any, stack []byte)
+	onTick      func()
 	// ticks is the Host's part in freezing and stepping the world's ticks (tickstate.go).
 	ticks tickGate
 	// onPlayerPanic is HostConfig.OnPlayerPanic.

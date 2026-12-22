@@ -109,7 +109,8 @@ func (c *ContextSource) Position() mgl32.Vec3 { return c.pos }
 func (c *ContextSource) Rotation() (yaw, pitch float32) { return c.yaw, c.pitch }
 
 // Targets resolves a selector from the context: @s is the executor, distances are measured
-// from the context's position, and @e sees the entities of the region the command runs on.
+// from the context's position, and @e sees the entities of the region the command runs on, or
+// of every region for the console.
 func (c *ContextSource) Targets(sel command.Selector) []command.Target {
 	h, ok := SourceHost(c.origin)
 	if !ok {
@@ -127,12 +128,8 @@ func (c *ContextSource) Targets(sel command.Selector) []command.Target {
 		}
 		return []command.Target{e}
 	}
-	return h.selectFrom(self, c.region(), c.dim, c.pos, sel)
+	return h.selectFrom(self, sourceRegions(c, sel), c.dim, c.pos, sel)
 }
-
-// region is the region whose entities @e sees from the context: the one the command runs
-// on, the only one whose entities it may read.
-func (c *ContextSource) region() *world.Region { return SourceRegion(c) }
 
 // SourceDimension is the dimension a command's source runs in: an /execute context's, a
 // command block's, a player's own, else the overworld (the console). Runs: anywhere.
@@ -182,7 +179,7 @@ func SourceRegion(src command.Source) *world.Region {
 // reports whether fn ran at once; a later run's output cannot reach the caller.
 func (c *ContextSource) RunOnExecutor(fn func(c *ContextSource)) (now bool) {
 	p, ok := c.executor.(*Player)
-	if !ok || p == nil || p.State().Region == SourceRegion(c) {
+	if !ok || p == nil || RunsOn(c, p) {
 		fn(c)
 		return true
 	}

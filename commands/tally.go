@@ -35,11 +35,10 @@ func (v verdict) tell(out *command.Output, names []string) {
 // told that one's line then, as onEach does.
 func tally(src command.Source, out *command.Output, targets []command.Target, verdicts []verdict, fn func(t command.Target) int) {
 	runner, isPlayer := player.SourcePlayer(src)
-	region := player.SourceRegion(src)
 	names := make([][]string, len(verdicts))
 	for _, t := range targets {
 		p, ok := t.(*player.Player)
-		if !ok || region != nil && p.State().Region == region {
+		if !ok || player.RunsOn(src, p) {
 			i := fn(t)
 			names[i] = append(names[i], t.Name())
 			continue

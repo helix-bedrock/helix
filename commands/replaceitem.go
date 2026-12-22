@@ -246,11 +246,10 @@ func (w replacement) onTargets(src command.Source, out *command.Output, targets 
 		return
 	}
 	runner, isPlayer := player.SourcePlayer(src)
-	region := player.SourceRegion(src)
 	var done []string
 	for _, t := range targets {
 		p, ok := t.(*player.Player)
-		if !ok || region != nil && p.State().Region == region {
+		if !ok || player.RunsOn(src, p) {
 			if key, params := w.on(t, word, it); key != "" {
 				out.Fail(key, params...)
 				continue

@@ -4,6 +4,7 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/command"
 	"github.com/helix-bedrock/helix/server/ops"
+	"github.com/helix-bedrock/helix/world"
 )
 
 // Operators is the server's operator list (permissions.json), nil when the Host was made
@@ -96,6 +97,9 @@ type ConsoleSource struct {
 	h *Host
 	// waits is set when commands may wait for a region (Host.RunConsoleAndWait).
 	waits bool
+	// held are the dimensions the running command keeps still, by dimension; nil values are
+	// those that were closing. Nil while it holds none.
+	held map[*world.Dimension]*world.Held
 }
 
 // Console is the console's command source. Runs: anywhere.
@@ -121,9 +125,10 @@ func (c *ConsoleSource) Position() mgl32.Vec3 { return mgl32.Vec3{} }
 // Rotation is where the console looks: nowhere in particular.
 func (c *ConsoleSource) Rotation() (yaw, pitch float32) { return 0, 0 }
 
-// Targets resolves a selector over every player online.
+// Targets resolves a selector over every player online and, for a console that waits
+// (Host.RunConsoleAndWait), every entity.
 func (c *ConsoleSource) Targets(sel command.Selector) []command.Target {
-	return c.h.selectPlayers(nil, c.h.overworld, mgl32.Vec3{}, sel)
+	return c.h.selectFrom(nil, sourceRegions(c, sel), c.h.overworld, mgl32.Vec3{}, sel)
 }
 
 // SourceHost is the Host behind a command's source: a player's, the console's, a command

@@ -442,10 +442,9 @@ func (c lootEntity) replace(run *lootRun, items []player.ItemStack, count int) {
 		return
 	}
 	runner, isPlayer := player.SourcePlayer(run.src)
-	region := player.SourceRegion(run.src)
 	for _, t := range c.Entity.List {
 		p, ok := t.(*player.Player)
-		if !ok || region != nil && p.State().Region == region {
+		if !ok || player.RunsOn(run.src, p) {
 			key, params, ok := c.fill(run.h, t, items, count)
 			if !ok {
 				run.out.Fail(key, params...)

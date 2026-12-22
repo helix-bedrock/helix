@@ -61,6 +61,11 @@ func (d *Dimension) runTick(r *Region) {
 		d.mu.Unlock()
 		return
 	}
+	if d.held {
+		d.heldBack = append(d.heldBack, r)
+		d.mu.Unlock()
+		return
+	}
 	r.state = stateTicking
 	d.ticking++
 	d.mu.Unlock()
@@ -103,8 +108,10 @@ func (d *Dimension) runTick(r *Region) {
 	}
 	reschedule := r.state == stateReady
 	d.settleParked()
-	if d.closing {
+	if d.closing || d.held {
 		d.idle.Broadcast()
+	}
+	if d.closing {
 		return
 	}
 	if reschedule && r.state == stateReady {
