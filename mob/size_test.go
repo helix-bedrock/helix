@@ -61,6 +61,22 @@ func TestOwnEyes(t *testing.T) {
 	}
 }
 
+// TestHead checks the head points: ahead of the box centre along the head's yaw for an animal,
+// over it for the base mob and a guardian.
+func TestHead(t *testing.T) {
+	for typ, want := range map[string][2]float32{
+		entityname.Cow: {1.7, 1.7}, entityname.Panda: {1.9, 1.7}, entityname.Zombie: {1.7, 0},
+		entityname.Guardian: {1.7, 0}, entityname.Creeper: {1.7, 0}, entityname.Breeze: {1.4, 0},
+		entityname.EnderDragon: {0.5, -0.875},
+	} {
+		m := &Mob{typ: typ, head: headRatioOf(typ), headYaw: 90}
+		m.setSize(2, 2)
+		if x, y, z := m.headPos(); !near(y, want[0]) || !near(x, -want[1]) || !near(z, 0) {
+			t.Errorf("%s head (%v, %v, %v), want y %v, %v ahead", typ, x, y, z, want[0], want[1])
+		}
+	}
+}
+
 // TestShulkerBox checks that a shulker's box grows out of its face as the shell opens.
 func TestShulkerBox(t *testing.T) {
 	m := &Mob{typ: entityname.Shulker}

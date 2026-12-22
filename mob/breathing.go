@@ -8,10 +8,8 @@ import (
 
 // breathRatio is where a mob's breathing point sits, as parts of its collision box: up
 // is times the height, forward times the width. BDS's look control aims from this point.
-// base is set for mobs with the base mob's points, whose head sits lower than their breath.
 type breathRatio struct {
 	up, forward float32
-	base        bool
 }
 
 // mobBreath and mobHead are the breathing and head points BDS's base mob constructor gives
@@ -20,6 +18,9 @@ type breathRatio struct {
 const (
 	mobBreathUp = 0.9
 	mobHeadUp   = 0.85
+	// animalHeadForward is how far ahead of the box centre an animal's head is, as a share of
+	// its box width.
+	animalHeadForward = 0.85
 )
 
 // breathRatioOf gives BDS 1.26.60's breathing point for a mob type. Some actor classes
@@ -55,7 +56,7 @@ func breathRatioOf(typ string) breathRatio {
 	case entityname.Nautilus:
 		return breathRatio{up: 0.2, forward: -0.5}
 	}
-	return breathRatio{up: mobBreathUp, base: true}
+	return breathRatio{up: mobBreathUp}
 }
 
 // breathingPos is the mob's breathing point: its position plus the offset, turned by the
@@ -67,19 +68,45 @@ func (m *Mob) breathingPos() (x, y, z float32) {
 	return p.X + fwd*float32(math.Sin(a)), p.Y + m.breath.up*m.body.Height, p.Z + fwd*float32(math.Cos(a))
 }
 
-// headPos is the mob's head attach point, which BDS's swimming move controls aim the look
-// from. The classes that set their own breathing point set the head to the same ratio,
-// except pufferfish and guardians, whose head stays at the feet while they breathe higher;
-// every other mob keeps the base mob's head, mobHeadUp.
+// headRatioOf gives BDS 1.26.70's head point for a mob type, as shares of its collision box.
+// The base mob's is over the box centre; every animal's is ahead of it, and a few classes
+// set their own. A pufferfish's class turns its head point off, which leaves it at the feet.
+func headRatioOf(typ string) eyeRatio {
+	switch typ {
+	case "minecraft:pufferfish":
+		return eyeRatio{}
+	case entityname.Panda:
+		return eyeRatio{up: 0.95, forward: animalHeadForward}
+	case entityname.Armadillo:
+		return eyeRatio{up: 0.84, forward: 0.6}
+	case entityname.Breeze:
+		return eyeRatio{up: 0.7}
+	case entityname.EnderDragon:
+		return eyeRatio{up: 0.25, forward: -0.4375}
+	case entityname.Ghast, entityname.HappyGhast:
+		return eyeRatio{up: 0.5}
+	case entityname.Nautilus:
+		return eyeRatio{up: 0.25, forward: -0.6}
+	}
+	if eyeRatioOf(typ).forward == animalEyeForward {
+		return eyeRatio{up: mobHeadUp, forward: animalHeadForward}
+	}
+	return eyeRatio{up: mobHeadUp}
+}
+
+// headHeight is how far above its feet the mob's head point is, in blocks. A shulker's is its eyes'.
+func (m *Mob) headHeight() float32 {
+	if m.typ == entityname.Shulker {
+		return m.eyeHeight()
+	}
+	return m.head.up * m.body.Height
+}
+
+// headPos is the mob's head attach point, turned by the head's yaw. BDS's swimming move
+// controls aim the look from it.
 func (m *Mob) headPos() (x, y, z float32) {
-	switch m.typ {
-	case "minecraft:pufferfish", entityname.Guardian, entityname.ElderGuardian:
-		p := m.body.Pos
-		return p.X, p.Y, p.Z
-	}
-	if m.breath.base {
-		p := m.body.Pos
-		return p.X, p.Y + mobHeadUp*m.body.Height, p.Z
-	}
-	return m.breathingPos()
+	fwd := m.head.forward * m.body.Width
+	a := float64(m.headYaw * -math.Pi / 180)
+	p := m.body.Pos
+	return p.X + fwd*float32(math.Sin(a)), p.Y + m.headHeight(), p.Z + fwd*float32(math.Cos(a))
 }

@@ -4,8 +4,6 @@ import (
 	"math"
 
 	"github.com/helix-bedrock/entity/behavior"
-
-	"github.com/helix-bedrock/helix-data/entityname"
 )
 
 // share_items (villagers handing each other food) on Helix's mobs, matching BDS
@@ -33,16 +31,7 @@ const (
 // rotation's yaw, from the position at the start of the tick (BDS reads the attach point
 // with no interpolation).
 func (m *Mob) dropPos() behavior.Vec3 {
-	up, ahead := float32(0), float32(0)
-	switch {
-	case m.typ == "minecraft:pufferfish" || m.typ == entityname.Guardian || m.typ == entityname.ElderGuardian:
-	case m.breath.base:
-		up = mobHeadUp * m.body.Height
-	default:
-		up, ahead = m.breath.up*m.body.Height, m.breath.forward*m.body.Width
-	}
-	up -= attachDropDown
-	ahead += attachDropAhead
+	up, ahead := m.headHeight()-attachDropDown, m.head.forward*m.body.Width+attachDropAhead
 	a := float64(m.yaw * -math.Pi / 180)
 	p := m.body.PrevPos
 	return behavior.Vec3{X: p.X + ahead*float32(math.Sin(a)), Y: p.Y + up, Z: p.Z + ahead*float32(math.Cos(a))}

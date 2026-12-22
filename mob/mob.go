@@ -286,6 +286,8 @@ type Mob struct {
 	breath breathRatio
 	// eye is where the mob's eyes are on its box (eyes.go).
 	eye eyeRatio
+	// head is where the mob's head attach point is (breathing.go).
+	head eyeRatio
 	// defW and defH are the definition's collision size in blocks before the scale, as the
 	// actor data sends it; the body's size is these times the scale (setSize).
 	defW, defH float32
@@ -553,7 +555,7 @@ func (rt *Runtime) NewWithEvent(typ string, uniqueID int64, runtimeID uint64, po
 		return nil, fmt.Errorf("mob: no definition for %s", typ)
 	}
 	m := &Mob{
-		rt: rt, hooks: hooks, typ: typ, walk: behavior.WalkKindOf(typ), breath: breathRatioOf(typ), eye: eyeRatioOf(typ), id: behavior.ID(uniqueID), rid: runtimeID,
+		rt: rt, hooks: hooks, typ: typ, walk: behavior.WalkKindOf(typ), breath: breathRatioOf(typ), eye: eyeRatioOf(typ), head: headRatioOf(typ), id: behavior.ID(uniqueID), rid: runtimeID,
 		target: behavior.NoID, lastHurtBy: behavior.NoID, lastHurtMob: behavior.NoID, lastHurtByPlayer: behavior.NoID, lastCause: -1, leashHolder: behavior.NoID, owner: behavior.NoID, dw: dweller{trading: behavior.NoID}, love: love{partner: behavior.NoID},
 		targetLeader: behavior.NoID, caravanHead: behavior.NoID, caravanTail: behavior.NoID, ride: riding{vehicle: behavior.NoID},
 		yaw: yaw, headYaw: yaw, bodyYaw: yaw, prevYaw: yaw,
