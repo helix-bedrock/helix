@@ -2303,6 +2303,42 @@ func throwable(item string) string {
 	return ""
 }
 
+// The height of a player's eyes above its feet in each pose, matching BDS 1.26.70. A
+// player's position stays at the standing eye height (eyeStandHeight) in every pose; only
+// where it looks from moves.
+const (
+	// eyeStandHeight is the eye height standing, walking or sprinting, where the position is.
+	eyeStandHeight = 1.62001
+	// eyeSneakHeight is the eye height sneaking, 0.35 lower; sneaking wins over swimming,
+	// crawling and gliding.
+	eyeSneakHeight = 1.27001
+	// eyeLowHeight is the eye height swimming, crawling or gliding.
+	eyeLowHeight = 0.2
+	// eyeSleepHeight is the eye height asleep in a bed.
+	eyeSleepHeight = 0.4
+)
+
+// throwEyes is where a thrown item starts: the player's eyes in its current pose, as BDS
+// works them out. Asleep comes first, then sneaking, then swimming, crawling or gliding;
+// otherwise it is the position itself. The pose counts from the tick it starts, with no
+// easing. Runs: the player's region.
+func (p *Player) throwEyes() mgl32.Vec3 {
+	eyes := p.entity.Position()
+	var h float32
+	switch {
+	case p.Sleeping():
+		h = eyeSleepHeight
+	case p.Moving(MoveSneaking):
+		h = eyeSneakHeight
+	case p.Moving(MoveSwimming), p.Moving(MoveCrawling), p.Gliding():
+		h = eyeLowHeight
+	default:
+		return eyes
+	}
+	eyes[1] += h - eyeStandHeight
+	return eyes
+}
+
 // throwItem is throwing what is held: the projectile from the player's eyes, the sound and
 // one item gone unless in creative. False if the item is not one, or a pearl too soon after
 // the last. A throw a ProjectileLaunchEvent listener refuses keeps the item and starts no
@@ -2333,7 +2369,7 @@ func (p *Player) throwItem(held ItemStack) bool {
 		return false
 	}
 	p.thrownAt = now
-	eyes, rot := p.entity.Position(), p.entity.Rotation()
+	eyes, rot := p.throwEyes(), p.entity.Rotation()
 	t := p.s.newProjectile(spec, projectileEyes(spec, eyes, rot), aimRotation(rot, spec.AngleOffset).Direction(), spec.Power, p)
 	t.potion = held.Meta
 	t.climate = eggClimate(held.Name)
