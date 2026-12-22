@@ -154,6 +154,7 @@ it is not yet compared with BDS side by side, so timing, big circuits and edge c
 - 🧪 `/give` (in the `commands` package; plugins can remove or replace any built-in command)
 - 🧪 `/teleport` and `/tp` (BDS's ten overloads, players and any entity, selectors, ~ and ^, rotation and facing, other dimensions)
 - 🧪 `/execute` (BDS 1.26.70's chained subcommands: as, at, in, positioned, positioned as, rotated, rotated as, facing, facing entity, align, anchored, if/unless block, blocks, entity and score, run; `/execute in the_end run tp ~ ~ ~` changes dimension). Not built: block states in if block, block entities in if blocks, other entities' eye heights, commands.execute.failed
+- 🧪 `/place feature` and `/place featurerule`. Not built: `/place structure` and `/place jigsaw` (structures are only assembled while a chunk is generated), the cave carver features and clay with dripleaves
 - 🧪 `/gamerule` and `/daylock`: every rule changes the running server, is sent to players and saved. `recipesunlock`, `dolimitedcrafting`, `doinsomnia` and `functioncommandlimit` are only stored: Helix has no recipe unlocking, phantom spawning or functions yet.
 - 🧪 `/summon` (every BDS 1.26.70 form: rotation, facing, spawn event, name tag)
 - 🧪 `/tag` and the selector argument `tag=`: tags on players and entities, saved with them

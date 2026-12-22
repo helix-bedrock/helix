@@ -70,6 +70,7 @@ var all = []command.Spec{
 	xpSpec,
 	enchantSpec,
 	recipeSpec,
+	placeSpec,
 	damageSpec,
 	replaceItemSpec,
 	inputPermissionSpec,

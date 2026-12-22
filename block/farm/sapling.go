@@ -128,6 +128,14 @@ func (t *Ticker) SetTrees(g TreeGrower) {
 	t.saplingKit.grower.Store(&treeGrower{g})
 }
 
+// Trees is what SetTrees set, nil for none. Runs: any goroutine.
+func (t *Ticker) Trees() TreeGrower {
+	if g := t.saplingKit.grower.Load(); g != nil {
+		return g.g
+	}
+	return nil
+}
+
 // SaplingTrees returns which trees the sapling block name grows, and false for a block that is
 // not one of the vanilla saplings. Runs: any goroutine.
 func (t *Ticker) SaplingTrees(name string) (Sapling, bool) {
