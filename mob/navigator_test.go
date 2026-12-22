@@ -5,6 +5,7 @@ import (
 
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/nav"
+	"github.com/helix-bedrock/entity/path"
 	"github.com/helix-bedrock/entity/state"
 )
 
@@ -35,5 +36,21 @@ func TestPathTarget(t *testing.T) {
 	m.flags.Set(nav.ActorCanFly, true)
 	if got := m.pathTarget(cow); !near(got.X, 3) || !near(got.Y, 64.65) || !near(got.Z, 5) {
 		t.Errorf("a flier goes to %v, want 3 64.65 5", got)
+	}
+}
+
+// TestAsPlainWalker checks what a goal's question about one node keeps of the mob: its size,
+// but none of its abilities.
+func TestAsPlainWalker(t *testing.T) {
+	s := path.Settings{
+		Width: 0.6, Swim: true, Fly: true, LavaWalker: true, LavaComponent: true, DoorOpener: true, DoorBreaker: true,
+		MobGriefing: true, StepHeight: minPathStep, Path: &path.PreferredPath{}, InWater: true,
+	}
+	asPlainWalker(&s)
+	if s.Swim || s.Fly || !s.Walk || s.LavaWalker || s.LavaComponent || s.DoorOpener || s.DoorBreaker || s.MobGriefing || s.StepHeight != 0 || s.Path != nil {
+		t.Errorf("abilities left: %+v", s)
+	}
+	if s.Width != 0.6 || !s.InWater {
+		t.Errorf("size or water lost: %+v", s)
 	}
 }

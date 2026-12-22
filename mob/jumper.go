@@ -40,7 +40,9 @@ func (m *Mob) NodeType(from, p behavior.Pos) path.NodeType {
 		return path.NodeBlocked
 	}
 	pf := pathfinder{m}
-	return m.finder.NodeType(pathWorld{&m.v}, pf.settings(), pf.flags(), from, p, path.Pos{X: 1, Y: 1, Z: 1})
+	s := pf.settings()
+	asPlainWalker(s)
+	return m.finder.NodeType(pathWorld{&m.v}, s, pf.flags(), from, p, path.Pos{X: 1, Y: 1, Z: 1})
 }
 
 func absf(f float32) float32 {

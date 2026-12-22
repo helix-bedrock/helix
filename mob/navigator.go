@@ -46,6 +46,16 @@ func (p pathfinder) settings() *path.Settings {
 	}
 }
 
+// asPlainWalker drops from s what BDS leaves out when a goal asks for a single node: the mob
+// counts as a walker that cannot swim, fly, stand lava, open or break anything, jump or step
+// up, and has no preferred path. Its size, the blocks it avoids and what hurts it stay.
+func asPlainWalker(s *path.Settings) {
+	s.Swim, s.Fly, s.Walk = false, false, true
+	s.LavaWalker, s.LavaComponent = false, false
+	s.DoorOpener, s.DoorBreaker, s.MobGriefing = false, false, false
+	s.StepHeight, s.Path = 0, nil
+}
+
 // WalksOnPowderSnow reports that powder snow holds the mob: it has
 // minecraft:can_stand_on_powder_snow or wears leather boots.
 func (m *Mob) WalksOnPowderSnow() bool { return m.climbsPowderSnow() }
