@@ -5,7 +5,7 @@ import (
 	"github.com/helix-bedrock/entity/definition"
 	"github.com/helix-bedrock/entity/path"
 	"github.com/helix-bedrock/entity/state"
-	"github.com/helix-bedrock/helix/effect"
+	"github.com/helix-bedrock/helix/game/effect"
 )
 
 // A mob's tick has two halves. The thinking half is TickPhysics (physics, world.EntityConfig

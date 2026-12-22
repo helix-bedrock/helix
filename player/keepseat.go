@@ -3,7 +3,7 @@ package player
 import (
 	"slices"
 
-	"github.com/helix-bedrock/helix/ride"
+	"github.com/helix-bedrock/helix/game/ride"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
 )

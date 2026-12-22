@@ -25,7 +25,7 @@ import (
 	"github.com/helix-bedrock/entity/state"
 	"github.com/helix-bedrock/entity/trace"
 	"github.com/helix-bedrock/helix/block/liquid"
-	"github.com/helix-bedrock/helix/effect"
+	"github.com/helix-bedrock/helix/game/effect"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"

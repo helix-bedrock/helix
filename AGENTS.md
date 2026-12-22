@@ -44,12 +44,13 @@ file you touch before changing it, and update its entry when behaviour changes.
   `drip`, `connect`, `attach`, `blockuse`, `copper`, `frostedice`, `egg`
   (turtle egg, sniffer egg, dried ghast).
 - `game/`: game-wide systems: `daytime`, `weather`, `village`, `loot`,
-  `crafting`, `portal`, `direction`.
+  `crafting`, `portal`, `direction`, `effect` (mob effects), `gamerule`,
+  `mobevent`, `ride` (seats and riders), `scoreboard`, `tickingarea`.
 - `server/`: plumbing: `network` (NetherNet/RakNet transports, login steps in
   BDS order), `registry` (boot `Setup`, frozen tables, `Vanilla` loads
   helix-data), `plugin` (who registered what), `task` (scheduler), `chat`,
   `form`, `skin`, `particle`, `ops` (operator list, permissions.json).
-- Top level as well: `mob`, `ride`, `effect`, `circuit` (redstone, rails, bells,
+- Top level as well: `mob`, `circuit` (redstone, rails, bells,
   targets), `world/generator` (the world types).
 - `command` (system) and `command/vanilla` (built-ins, one file each);
   `cmd/helix` (server program), `cmd/sim`.

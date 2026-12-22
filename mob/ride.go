@@ -9,7 +9,7 @@ import (
 	"github.com/helix-bedrock/entity/definition"
 	"github.com/helix-bedrock/entity/path"
 	"github.com/helix-bedrock/entity/state"
-	"github.com/helix-bedrock/helix/ride"
+	"github.com/helix-bedrock/helix/game/ride"
 
 	"github.com/helix-bedrock/helix-data/entityname"
 )

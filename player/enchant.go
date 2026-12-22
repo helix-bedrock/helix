@@ -6,7 +6,7 @@ import (
 	"slices"
 
 	"github.com/helix-bedrock/helix-data/data"
-	"github.com/helix-bedrock/helix/effect"
+	"github.com/helix-bedrock/helix/game/effect"
 	"github.com/helix-bedrock/helix/server/plugin"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/protocol/packet"

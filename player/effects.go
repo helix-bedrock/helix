@@ -4,7 +4,7 @@ import (
 	"strings"
 
 	"github.com/helix-bedrock/entity/attribute"
-	"github.com/helix-bedrock/helix/effect"
+	"github.com/helix-bedrock/helix/game/effect"
 
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"

@@ -4,8 +4,8 @@ import (
 	"slices"
 
 	"github.com/helix-bedrock/entity/state"
+	"github.com/helix-bedrock/helix/game/ride"
 	"github.com/helix-bedrock/helix/mob"
-	"github.com/helix-bedrock/helix/ride"
 
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/data"

@@ -6,8 +6,8 @@ import (
 
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/component"
+	"github.com/helix-bedrock/helix/game/ride"
 	"github.com/helix-bedrock/helix/mob"
-	"github.com/helix-bedrock/helix/ride"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
 

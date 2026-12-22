@@ -7,7 +7,7 @@ import (
 
 	"github.com/helix-bedrock/entity/attribute"
 	"github.com/helix-bedrock/entity/behavior"
-	"github.com/helix-bedrock/helix/effect"
+	"github.com/helix-bedrock/helix/game/effect"
 )
 
 // A mob's effects (Actor's effects vector in BDS 1.26.60). The mob keeps the list; the
