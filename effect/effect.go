@@ -182,7 +182,10 @@ func (e *Instance) Countdown() Outcome {
 	if e.Duration == Infinite {
 		return Running
 	}
-	e.Duration--
+	// One that is over already stays at 0: below it is Infinite.
+	if e.Duration > 0 {
+		e.Duration--
+	}
 	if e.Duration > 0 {
 		return Running
 	}
