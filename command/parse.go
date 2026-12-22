@@ -503,6 +503,12 @@ func (m *matcher) read(sc *scanner, p param) (reflect.Value, *parseError) {
 			return reflect.Value{}, err
 		}
 		return reflect.ValueOf(states), nil
+	case kindString:
+		w, err := sc.text()
+		if err != nil {
+			return reflect.Value{}, err
+		}
+		return reflect.ValueOf(w), nil
 	}
 	w, start, ok := sc.word()
 	if !ok {
@@ -520,6 +526,11 @@ func (m *matcher) read(sc *scanner, p param) (reflect.Value, *parseError) {
 			return reflect.Value{}, sc.notNumber(start, w, err)
 		}
 		return reflect.ValueOf(v), nil
+	case kindRange:
+		if strings.Trim(w, "!-.0123456789") != "" {
+			return reflect.Value{}, sc.syntaxAt(start)
+		}
+		return reflect.ValueOf(Range(w)), nil
 	case kindLevels:
 		n := strings.TrimRight(w, "lL")
 		v, err := strconv.ParseInt(n, 10, 32)

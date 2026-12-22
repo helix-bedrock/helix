@@ -88,7 +88,7 @@ type executeIfScoreMatches struct {
 	Target              command.ScoreHolders
 	TargetObjective     objectiveName        `cmd:"objective"`
 	Matches             execWord[optMatches] `cmd:"matches"`
-	Range               string               `cmd:"range"`
+	Range               command.Range        `cmd:"range"`
 	ChainedCommand      command.Optional[command.Chain]
 }
 
@@ -100,10 +100,10 @@ func (e executeIfScoreMatches) Run(src command.Source, out *command.Output) {
 // step tests the score against the range; "!" before it inverts it.
 func (e executeIfScoreMatches) step(x *execRun, c *player.ContextSource) {
 	word := string(e.Subcommand)
-	text, negated := strings.CutPrefix(e.Range, "!")
+	text, negated := strings.CutPrefix(string(e.Range), "!")
 	r, ok := scoreboard.ParseRange(text)
 	if !ok {
-		x.out.Fail("commands.generic.syntax", "", e.Range, "")
+		x.out.Fail("commands.generic.syntax", "", string(e.Range), "")
 		return
 	}
 	t, ok := x.scoreOf(c, boardOf(c), e.Target, string(e.TargetObjective), word)

@@ -186,6 +186,10 @@ type BlockStates []BlockState
 // Levels is a whole number written with an l or L right after it, as /xp takes levels.
 type Levels int32
 
+// Range is a range of whole numbers as typed: 5, 1.., ..5 or 1..5, with a ! before it for
+// everything else. The command reads it.
+type Range string
+
 // Enum is a string type whose values come from a list, shown as suggestions. Type names
 // the list in the packet; types with the same name share it.
 type Enum interface {
@@ -275,6 +279,8 @@ const (
 	kindBlockStates
 	// kindLevels is Levels.
 	kindLevels
+	// kindRange is Range.
+	kindRange
 )
 
 // param is one argument of an overload.
@@ -319,6 +325,7 @@ var (
 	typeWildcardInt   = reflect.TypeFor[WildcardInt]()
 	typeBlockStates   = reflect.TypeFor[BlockStates]()
 	typeLevels        = reflect.TypeFor[Levels]()
+	typeRange         = reflect.TypeFor[Range]()
 	typeOptional      = reflect.TypeFor[optionalField]()
 )
 
@@ -370,6 +377,8 @@ func paramOf(name string, t reflect.Type, literal string) (param, error) {
 		p.kind = kindBlockStates
 	case t == typeLevels:
 		p.kind = kindLevels
+	case t == typeRange:
+		p.kind = kindRange
 	case t.Kind() == reflect.String && t.Implements(typeEnum):
 		e, _ := reflect.Zero(t).Interface().(Enum)
 		if e.Type() == "" {
