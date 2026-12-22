@@ -8,6 +8,7 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 
+	"github.com/helix-bedrock/helix/internal/regtest"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
@@ -18,17 +19,10 @@ import (
 	"github.com/helix-bedrock/helix-data/blockname"
 )
 
+// vanillaRegistry is the registry the package's tests share.
 func vanillaRegistry(t testing.TB) *registry.Registry {
 	t.Helper()
-	s := registry.NewSetup(nil, "minecraft")
-	if err := registry.Vanilla(s); err != nil {
-		t.Fatal(err)
-	}
-	r, err := s.Freeze()
-	if err != nil {
-		t.Fatal(err)
-	}
-	return r
+	return regtest.Vanilla(t)
 }
 
 // openDim opens the overworld of the world in dir as a flat world.
@@ -375,6 +369,15 @@ func TestEntityHandOff(t *testing.T) {
 	recA, va := player(1, 0)
 	recB, vb := player(2, 100)
 	defer va.Close()
+	// Until a's zone has loaded nothing may hold the mob's chunk yet, and the mob would go with
+	// it as it unloads.
+	for _, v := range []*Viewer{va, vb} {
+		select {
+		case <-v.Ready():
+		case <-time.After(time.Minute):
+			t.Fatal("zone never loaded")
+		}
+	}
 	waitFor(t, "two regions", func() bool { return len(d.Regions()) == 2 })
 	sees := func(rec *recorder, id uint64) func() bool {
 		return func() bool {

@@ -219,9 +219,8 @@ func TestTouchedChunk(t *testing.T) {
 		in, unticked := loaded()
 		return in && unticked
 	})
-	if n := loadedChunks(d); n != held+1 {
-		t.Fatalf("%d chunks loaded, want the zone, its ring and the touched chunk: %d", n, held+1)
-	}
+	// A region's count is published at the end of its tick.
+	waitFor(t, "a count of the zone, its ring and the touched chunk only", func() bool { return loadedChunks(d) == held+1 })
 	v.Move(mcdb.ChunkPos{-2, 0}, radius)
 	waitFor(t, "the touched chunk to unload", func() bool {
 		in, _ := loaded()
