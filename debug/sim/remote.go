@@ -112,7 +112,7 @@ func serverOnly(env string) bool {
 func (w *World) startRemote(ctx context.Context, process []string, sc Scenario, n int) (*remoteBots, error) {
 	args := slices.Concat(process[1:], []string{
 		w.bots.Addr().String(), sc.Name, strconv.Itoa(n), strconv.Itoa(int(w.size)),
-		strconv.FormatFloat(float64(w.surface), 'g', -1, 32),
+		strconv.FormatFloat(float64(w.surface), 'g', -1, 32), strconv.Itoa(int(w.view)),
 	})
 	cmd := exec.CommandContext(ctx, process[0], args...) //nolint:gosec // the run's own program
 	cmd.Stderr = os.Stderr
@@ -152,7 +152,7 @@ func (rb *remoteBots) close() {
 // ServeBots is the bot process: args are what startRemote adds to Config.BotProcess. It
 // returns once in closes.
 func ServeBots(ctx context.Context, args []string, in io.Reader, out io.Writer) error {
-	if len(args) != 5 {
+	if len(args) != 6 {
 		return errors.New("sim: a bot process is started by a run, not by hand")
 	}
 	sc, ok := Find(args[1])
@@ -171,7 +171,11 @@ func ServeBots(ctx context.Context, args []string, in io.Reader, out io.Writer) 
 	if err != nil {
 		return err
 	}
-	w := &World{size: int32(size), surface: float32(surface), dial: func() (conn.Transport, error) {
+	view, err := strconv.ParseInt(args[5], 10, 32)
+	if err != nil {
+		return err
+	}
+	w := &World{size: int32(size), view: int32(view), surface: float32(surface), dial: func() (conn.Transport, error) {
 		c, err := (&net.Dialer{}).DialContext(ctx, "tcp", args[0])
 		if err != nil {
 			return nil, err

@@ -75,6 +75,11 @@ func parseFlags() options {
 	flag.StringVar(&o.conf.WorldType, "world", "", "world type (empty: flat)")
 	flag.DurationVar(&o.conf.Warmup, "warmup", sim.DefaultWarmup, "how long the load runs before measuring")
 	flag.DurationVar(&o.conf.Measure, "measure", sim.DefaultMeasure, "how long the load is measured")
+	flag.Func("view", "chunk radius the bots ask for (0: 4)", func(s string) error {
+		n, err := strconv.ParseInt(s, 10, 32)
+		o.conf.BotView = int32(n)
+		return err
+	})
 	flag.StringVar(&o.logLevel, "log", "error", "server log level: debug, info, warn or error")
 	flag.StringVar(&o.cpuProfile, "cpuprofile", "", "write a CPU profile of the whole run (every count, server start included) to this path")
 	flag.StringVar(&o.memProfile, "memprofile", "", "write a heap profile at the end of each run to this path, with scenario and n added")

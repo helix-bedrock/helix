@@ -33,8 +33,9 @@ const (
 	eyeHeight = 1.62
 	// joinTimeout is how long a bot may take to get into the world.
 	joinTimeout = 2 * time.Minute
-	// botViewRadius is the chunk radius bots ask for: a low client setting, so the server's
-	// chunk work is real but bots do not spend the machine's CPU on decoding chunks.
+	// botViewRadius is the chunk radius bots ask for without Config.BotView: a low client
+	// setting, so the server's chunk work is real but bots do not spend the machine's CPU on
+	// reading chunks.
 	botViewRadius = 4
 	// headerIDMask takes the packet ID out of a packet header.
 	headerIDMask = 0x3ff
@@ -69,10 +70,14 @@ type Bot struct {
 	events chan packet.Packet
 	// readErr is why the reader stopped.
 	readErr atomic.Pointer[error]
+	// view is the chunk radius it asks for. subs has it ask for the sub chunks of every chunk
+	// it is told of, as a client does; it only counts the answers.
+	view int32
+	subs bool
 	// moves counts movement packets about others received.
 	moves atomic.Int64
 	// asked is when the bot asked for its view, spawned and lastChunk how long after that it
-	// was let into the world and its newest LevelChunk came. asked is set before the first
+	// was let into the world and its newest chunk, or the sub chunks of one, came. asked is set before the first
 	// chunk can come.
 	asked     time.Time
 	spawned   time.Duration
@@ -146,11 +151,12 @@ func joinCapturing(ctx context.Context, tr *network.Memory, id login.IdentityDat
 	if err != nil {
 		return nil, fmt.Errorf("sim: dial: %w", err)
 	}
-	return joinOver(ctx, mc, id, selfSigned, seed, lat, capture, record...)
+	return joinOver(ctx, mc, id, selfSigned, seed, lat, capture, 0, record...)
 }
 
-// joinOver is joinCapturing over a connection that is open already.
-func joinOver(ctx context.Context, mc conn.Transport, id login.IdentityData, selfSigned string, seed uint64, lat *latencies, capture io.Writer, record ...uint32) (*Bot, error) {
+// joinOver is joinCapturing over a connection that is open already. With a view, the bot asks for
+// chunks that far and for their sub chunks; with 0 it asks for botViewRadius and no sub chunks.
+func joinOver(ctx context.Context, mc conn.Transport, id login.IdentityData, selfSigned string, seed uint64, lat *latencies, capture io.Writer, view int32, record ...uint32) (*Bot, error) {
 	name := id.DisplayName
 	key, err := ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
 	if err != nil {
@@ -161,7 +167,11 @@ func joinOver(ctx context.Context, mc conn.Transport, id login.IdentityData, sel
 		c:  conn.New(mc, conn.Config{Pool: version.Latest.Packets(false), FromServer: true}),
 		id: id, selfSigned: selfSigned,
 		events: make(chan packet.Packet, 64), breaks: map[protocol.BlockPos]time.Time{},
-		record: make(map[uint32]bool, len(record)), capture: capture,
+		record: make(map[uint32]bool, len(record)), capture: capture, view: botViewRadius,
+	}
+	if view > 0 {
+		b.view, b.subs = view, true
+		b.kept[packet.IDLevelChunk] = true
 	}
 	for _, id := range record {
 		b.kept[id], b.record[id] = true, true
@@ -189,7 +199,7 @@ func (b *Bot) filter(e *conn.RawEvent) conn.Verdict {
 	if id == packet.IDMovePlayer || id == packet.IDMoveActorDelta || id == packet.IDMoveActorAbsolute {
 		b.moves.Add(1)
 	}
-	if id == packet.IDLevelChunk && !b.asked.IsZero() {
+	if (id == packet.IDLevelChunk || id == packet.IDSubChunk) && !b.asked.IsZero() {
 		b.lastChunk.Store(int64(time.Since(b.asked)))
 	}
 	if b.kept[id] {
@@ -226,6 +236,13 @@ func (b *Bot) read() {
 				continue
 			}
 		}
+		if lc, ok := pk.(*packet.LevelChunk); ok && b.subs {
+			// A failed send is a closed connection, which the next read reports.
+			_ = b.askSubChunks(lc)
+			if !b.record[packet.IDLevelChunk] {
+				continue
+			}
+		}
 		if txt, ok := pk.(*packet.Text); ok {
 			b.mu.Lock()
 			b.texts = append(b.texts, *txt)
@@ -245,6 +262,24 @@ func (b *Bot) read() {
 		default:
 		}
 	}
+}
+
+// askSubChunks asks for every sub chunk of the chunk lc tells of, as a client does.
+func (b *Bot) askSubChunks(lc *packet.LevelChunk) error {
+	n, _ := lc.SubChunkLimit.Value()
+	bottom := int32(0)
+	if lc.Dimension == 0 {
+		bottom = -4
+	}
+	req := &packet.SubChunkRequest{
+		Dimension: lc.Dimension,
+		Position:  protocol.SubChunkPos{lc.Position[0], bottom, lc.Position[1]},
+		Offsets:   make([]protocol.SubChunkOffset, 0, max(n, 0)),
+	}
+	for y := range min(max(n, 0), 24) {
+		req.Offsets = append(req.Offsets, protocol.SubChunkOffset{0, int8(y), 0}) //nolint:gosec // below 24
+	}
+	return b.send(req)
 }
 
 // answered records the delay of the break at pos, if the bot sent one.
@@ -422,7 +457,7 @@ func (b *Bot) spawn(ctx context.Context) error {
 	}
 	b.RuntimeID, b.UniqueID, b.pos = sg.EntityRuntimeID, sg.EntityUniqueID, sg.PlayerPosition
 	b.asked = time.Now()
-	if err := b.send(&packet.RequestChunkRadius{ChunkRadius: botViewRadius, MaxChunkRadius: botViewRadius}); err != nil {
+	if err := b.send(&packet.RequestChunkRadius{ChunkRadius: b.view, MaxChunkRadius: uint8(min(b.view, 255))}); err != nil { //nolint:gosec // capped
 		return err
 	}
 	for {

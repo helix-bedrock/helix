@@ -85,7 +85,7 @@ func (w *World) loginBot(ctx context.Context, i int, lat *latencies) (*Bot, erro
 		return nil, fmt.Errorf("sim: dial: %w", err)
 	}
 	id := login.IdentityData{Identity: uuid.NewString(), DisplayName: botName(i)}
-	return joinOver(ctx, c, id, uuid.NewString(), uint64(botSeed+i), lat, nil) //nolint:gosec // small
+	return joinOver(ctx, c, id, uuid.NewString(), uint64(botSeed+i), lat, nil, w.view) //nolint:gosec // small
 }
 
 // setGameMode gives the player of each of the first n bots the game mode, on the owner of its entity.

@@ -79,6 +79,8 @@ type Config struct {
 	// arguments added to them: a scenario's bots then run in that process, outside the
 	// run's heap and CPU. The report has no action delays or movement counts then.
 	BotProcess []string
+	// BotView is the chunk radius a scenario's bots ask for. 0 means 4, a low client setting.
+	BotView int32
 	// Warmup is how long the load runs before measuring, Measure how long it is measured.
 	// Zero means DefaultWarmup and DefaultMeasure.
 	Warmup, Measure time.Duration
@@ -95,6 +97,7 @@ type World struct {
 
 	size    int32
 	surface float32
+	view    int32 // the chunk radius bots ask for
 	memory  *network.Memory
 	// dial opens a bot's connection; bots listens for the bots of another process, if any.
 	dial    func() (conn.Transport, error)
@@ -108,13 +111,21 @@ type World struct {
 	spawns, views latencies
 }
 
+// botView is Config.BotView with its default.
+func botView(v int32) int32 {
+	if v <= 0 {
+		return botViewRadius
+	}
+	return v
+}
+
 // Start starts a server with a size by size block square around 0, 0 kept loaded and
 // ticking, and waits until it is up and the square is loaded. Close stops it.
 func Start(ctx context.Context, conf Config, size int32) (*World, error) {
 	if size <= 0 {
 		size = DefaultSize
 	}
-	w := &World{size: size, Rand: rand.New(rand.NewPCG(uint64(worldSeed), 0)), done: make(chan error, 1)} //nolint:gosec // a fixed layout
+	w := &World{size: size, view: botView(conf.BotView), Rand: rand.New(rand.NewPCG(uint64(worldSeed), 0)), done: make(chan error, 1)} //nolint:gosec // a fixed layout
 	dir, err := w.worldDir(conf.Dir)
 	if err != nil {
 		return nil, err
