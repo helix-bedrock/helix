@@ -371,11 +371,12 @@ func (s *Server) setEndBlocks(blocks []end.PodiumBlock) {
 }
 
 // globalTick is the server's work every tick on the global goroutine: the plugins'
-// scheduled tasks, the dragon's respawn, then the exit portal check.
+// scheduled tasks, the dragon's respawn, the exit portal check, then a dragon waiting for its mob event.
 func (s *Server) globalTick() {
 	s.plugins.scheduler.Tick()
 	s.tickDragonRespawn()
 	s.checkExitPortal()
+	s.checkDragonWaits()
 }
 
 // crystalChunk is the chunk a crystal stands in.

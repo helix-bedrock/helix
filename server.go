@@ -32,6 +32,7 @@ import (
 	"github.com/helix-bedrock/helix/command"
 	"github.com/helix-bedrock/helix/commands"
 	"github.com/helix-bedrock/helix/game/daytime"
+	"github.com/helix-bedrock/helix/game/mobevent"
 	"github.com/helix-bedrock/helix/game/portal"
 	"github.com/helix-bedrock/helix/game/scoreboard"
 	"github.com/helix-bedrock/helix/game/weather"
@@ -318,6 +319,10 @@ type Server struct {
 	cancel atomic.Pointer[context.CancelFunc]
 	// saves is what /save works on.
 	saves *worldSaves
+	// mobEvents are the world's mob event switches, saved with it.
+	mobEvents *mobevent.Events
+	// dragonWaits is set while the fight's first dragon waits for its mob event to be on.
+	dragonWaits atomic.Bool
 	// levelMu lets one save of level.dat run at a time.
 	levelMu   sync.Mutex
 	crashOnce sync.Once
@@ -543,6 +548,7 @@ func (s *Server) newHost() (*player.Host, error) {
 		TracePackets:       s.conf.TracePackets,
 		Operators:          s.operators,
 		Scoreboard:         s.board,
+		MobEvents:          s.mobEvents,
 	}, s.setup)
 	if err != nil {
 		return nil, err

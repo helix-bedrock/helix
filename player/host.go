@@ -26,6 +26,7 @@ import (
 	"github.com/helix-bedrock/helix/game/daytime"
 	"github.com/helix-bedrock/helix/game/gamerule"
 	"github.com/helix-bedrock/helix/game/loot"
+	"github.com/helix-bedrock/helix/game/mobevent"
 	"github.com/helix-bedrock/helix/game/portal"
 	"github.com/helix-bedrock/helix/game/scoreboard"
 	"github.com/helix-bedrock/helix/game/weather"
@@ -148,6 +149,8 @@ type HostConfig struct {
 	// Scoreboard is the world's scoreboard, loaded from the world; nil starts an empty one
 	// that is not saved.
 	Scoreboard *scoreboard.Board
+	// MobEvents are the world's mob event switches; nil has all of them on, unsaved.
+	MobEvents *mobevent.Events
 }
 
 // Host runs the players of one server: it admits them, owns the player
@@ -194,6 +197,8 @@ type Host struct {
 	onMaxPlayers func()
 	stopServer   func()
 	saves        WorldSaver
+	// mobEvents are the world's mob event switches, never nil.
+	mobEvents *mobevent.Events
 	// noCheats is whether the world's cheats are off.
 	noCheats atomic.Bool
 	// projectileSpecs are what each kind of projectile does, read when first needed.
@@ -382,6 +387,9 @@ func NewHost(conf HostConfig, setup *Setup) (*Host, error) {
 	h.global = newGlobal(h.panicked)
 	if g.toGlobal != nil {
 		g.toGlobal.start(h.global.run)
+	}
+	if h.mobEvents = conf.MobEvents; h.mobEvents == nil {
+		h.mobEvents, _ = mobevent.Load(nil)
 	}
 	h.setUpScoreboard(conf.Scoreboard, conf.Overworld, conf.Nether, conf.End)
 	h.setUpCommands()
@@ -578,6 +586,9 @@ func (h *Host) Find(id uuid.UUID) (*Player, bool) {
 
 // MaxPlayers is how many players may be online at once. Runs: anywhere.
 func (h *Host) MaxPlayers() int { return int(h.maxPlayers.Load()) }
+
+// MobEvents are the world's mob events, which /mobevent turns off and on. Runs: anywhere.
+func (h *Host) MobEvents() *mobevent.Events { return h.mobEvents }
 
 // Broadcast sends a packet to every player online. Runs: anywhere.
 func (h *Host) Broadcast(pk packet.Packet) {

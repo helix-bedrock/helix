@@ -9,6 +9,7 @@ import (
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/entityname"
 
+	"github.com/helix-bedrock/helix/game/mobevent"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/nbt"
 	"github.com/helix-bedrock/world/cube"
@@ -118,10 +119,15 @@ func (s *Server) enterEnd() {
 
 // spawnDragon spawns the fight's first ender dragon above the exit portal, as BDS's fight
 // does when the End is first entered: at (0, 128, 0) facing a random way, once, and never
-// after the dragon was killed. The caller holds dragonFightMu.
+// after the dragon was killed. While the dragon's mob event is off it waits for the event
+// (checkDragonWaits). The caller holds dragonFightMu.
 func (s *Server) spawnDragon(fight, data map[string]any) {
 	host := s.Host()
 	if host == nil || fightFlag(fight, endKeyDragonKilled) || fightFlag(fight, endKeyDragonSpawned) {
+		return
+	}
+	if !s.mobEvents.Allowed(mobevent.EnderDragon) {
+		s.dragonWaits.Store(true)
 		return
 	}
 	yaw := rnd.Float32() * 360 //nolint:gosec // a look direction, not a secret
@@ -130,6 +136,20 @@ func (s *Server) spawnDragon(fight, data map[string]any) {
 	})
 	fight[endKeyDragonSpawned] = byte(1)
 	s.saveDragonFight(fight, data)
+}
+
+// checkDragonWaits spawns the dragon that waited for its mob event, once the event is on again
+// and a player is near the End's origin, as BDS's fight does. Runs: the server's global loop.
+func (s *Server) checkDragonWaits() {
+	if !s.dragonWaits.Load() || !s.mobEvents.Allowed(mobevent.EnderDragon) || !s.playerNearEndOrigin() {
+		return
+	}
+	s.dragonWaits.Store(false)
+	s.dragonFightMu.Lock()
+	fight, data := s.dragonFight()
+	s.spawnDragon(fight, data)
+	s.dragonFightMu.Unlock()
+	s.holdDragonArea()
 }
 
 // dragonAreaRadius is how far, in blocks, around the End's origin the chunks stay loaded

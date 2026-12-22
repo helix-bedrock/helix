@@ -24,6 +24,7 @@ import (
 	"github.com/helix-bedrock/helix/circuit"
 	"github.com/helix-bedrock/helix/game/daytime"
 	"github.com/helix-bedrock/helix/game/gamerule"
+	"github.com/helix-bedrock/helix/game/mobevent"
 	"github.com/helix-bedrock/helix/game/portal"
 	"github.com/helix-bedrock/helix/game/scoreboard"
 	"github.com/helix-bedrock/helix/game/weather"
@@ -194,6 +195,7 @@ func (s *Server) openOverworld(typeName string, gt generator.Type, seed int64, f
 		return err
 	}
 	s.openScoreboard()
+	s.openMobEvents()
 	conf.Ticker = s.conf.BlockTicker
 	if conf.Ticker == nil {
 		circuits, err := s.vanillaTicker(doFireTick)
@@ -412,6 +414,33 @@ func (s *Server) saveScoreboard() error {
 	return nil
 }
 
+// openMobEvents loads the mob event switches from their key.
+func (s *Server) openMobEvents() {
+	value, err := s.worldStore.LoadLevel(dbkey.MobEvents)
+	if err != nil && !errors.Is(err, mcdb.ErrNotFound) {
+		s.log.Warn("mob events unreadable; all of them are on", "err", err)
+	}
+	if s.mobEvents, err = mobevent.Load(value); err != nil {
+		s.log.Warn("mob events unreadable; all of them are on", "err", err)
+	}
+}
+
+// saveMobEvents writes the mob event switches to their key if one changed since it was last
+// saved.
+func (s *Server) saveMobEvents() error {
+	if s.mobEvents == nil || s.worldStore == nil || !s.mobEvents.Dirty() {
+		return nil
+	}
+	value, err := s.mobEvents.Save()
+	if err != nil {
+		return fmt.Errorf("helix: %w", err)
+	}
+	if err := s.worldStore.StoreLevel(dbkey.MobEvents, value); err != nil {
+		return fmt.Errorf("helix: save mob events: %w", err)
+	}
+	return nil
+}
+
 // openOtherDimensions opens the Nether and the End beside the overworld, with the
 // overworld's settings. They get vanilla terrain whatever the overworld's type, as a
 // BDS flat world still has a normal Nether and End; a void world's are void too.
@@ -461,7 +490,7 @@ func (s *Server) closeWorld() error {
 		}
 		s.ticker.Close()
 	}
-	errs = append(errs, s.saveScoreboard())
+	errs = append(errs, s.saveScoreboard(), s.saveMobEvents())
 	if st := s.conf.Storage.World; st != nil {
 		errs = append(errs, st.Close())
 	}
@@ -642,7 +671,7 @@ func (s *Server) popBlock(r *world.Region, pos cube.Pos, block uint32) {
 func (s *Server) saveLevel() error {
 	s.levelMu.Lock()
 	defer s.levelMu.Unlock()
-	if err := s.saveScoreboard(); err != nil {
+	if err := errors.Join(s.saveScoreboard(), s.saveMobEvents()); err != nil {
 		return err
 	}
 	if s.db == nil {
