@@ -628,6 +628,10 @@ type Projectile struct {
 	// loose: it hits what it is in, then lies down again where a block holds it, with no
 	// landing (no shake or sound), as BDS's move puts its on ground flag back.
 	loose bool
+	// slow is the slowdown a cobweb or powder snow it flew through left on it, zero for none.
+	// As on BDS, its own flight neither uses nor clears it: the next push (a piston's) is
+	// scaled by it and stops it (helix-bedrock/helix#64).
+	slow mgl32.Vec3
 
 	// homing is set for a homing bullet, homeState where it is heading.
 	homing    bool
@@ -920,6 +924,9 @@ func (t *Projectile) fly(r *world.Region, e *world.Entity) {
 	}
 	t.age++
 	from := e.Position()
+	// A cobweb or powder snow it is in leaves its slowdown before it moves, so the one it is
+	// fired from inside counts too.
+	t.insideSlowing(r, e)
 	// A current pushes it before it moves, as BDS's actor tick does before its flight.
 	t.vel = t.vel.Add(t.flowPush(r, e))
 	t.homing = t.home(r, from)
@@ -1592,6 +1599,46 @@ func (t *Projectile) insideHoney(r *world.Region, e *world.Entity) {
 	}
 }
 
+// insideSlowing sets slow for each cobweb and powder snow block its box, shrunk by
+// insideShrink, is in, as BDS's entity inside step does for every actor: the first sets
+// its slowdown, the next lowers it to the smaller of the two on each axis.
+func (t *Projectile) insideSlowing(r *world.Region, e *world.Entity) {
+	lo, hi := t.box(e)
+	shrink := mgl32.Vec3{insideShrink, insideShrink, insideShrink}
+	from, to := world.BlockAt(lo.Add(shrink)), world.BlockAt(hi.Sub(shrink))
+	for x := from[0]; x <= to[0]; x++ {
+		for y := from[1]; y <= to[1]; y++ {
+			for z := from[2]; z <= to[2]; z++ {
+				b, ok := r.Block(cube.Pos{x, y, z}, 0)
+				if !ok {
+					continue
+				}
+				var by mgl32.Vec3
+				switch t.s.reg.Blocks.Name(b) {
+				case blockname.Web:
+					by = projectileSlowWeb
+				case blockname.PowderSnow:
+					by = projectileSlowPowderSnow
+				default:
+					continue
+				}
+				if t.slow == (mgl32.Vec3{}) {
+					t.slow = by
+					continue
+				}
+				t.slow = mgl32.Vec3{min(t.slow[0], by[0]), min(t.slow[1], by[1]), min(t.slow[2], by[2])}
+			}
+		}
+	}
+}
+
+// projectileSlowWeb and projectileSlowPowderSnow are the slowdowns a cobweb and powder snow
+// leave on what is inside them, per axis, as BDS.
+var (
+	projectileSlowWeb        = mgl32.Vec3{0.25, 0.05, 0.25}
+	projectileSlowPowderSnow = mgl32.Vec3{0.9, 1.5, 0.9}
+)
+
 // box is its collision box as pistons move it: an actor's box, standing on its position, so
 // a trident lying on the floor slides along it (BDS moves one so).
 func (t *Projectile) box(e *world.Entity) (lo, hi mgl32.Vec3) {
@@ -1604,12 +1651,14 @@ func (t *Projectile) box(e *world.Entity) (lo, hi mgl32.Vec3) {
 // it is in: its next stuck tick lets it fly for a tick if that block (now perhaps the
 // piston's arm or a block moving in) has no box where it stuck, as BDS. So it hangs on
 // where a block moving in already fills its block half way, which with BDS's rounding is
-// a push to the north or west (helix-bedrock/helix#10). A push by the arm also stops it, as
-// BDS: it loses all its speed, so a wind charge, which has no gravity, then hangs where the
-// arm left it, and anything else falls from rest (helix-bedrock/helix#64).
-func (t *Projectile) pistonPush(r *world.Region, e *world.Entity, by mgl32.Vec3, arm bool) {
-	if arm {
-		t.vel = mgl32.Vec3{}
+// a push to the north or west (helix-bedrock/helix#10). A slowdown a cobweb or powder snow
+// left on it (slow) scales the push and stops it, as BDS: a wind charge, which has no
+// gravity, then hangs where the push left it, anything else falls from rest
+// (helix-bedrock/helix#64).
+func (t *Projectile) pistonPush(r *world.Region, e *world.Entity, by mgl32.Vec3) {
+	if t.slow != (mgl32.Vec3{}) {
+		by = mgl32.Vec3{by[0] * t.slow[0], by[1] * t.slow[1], by[2] * t.slow[2]}
+		t.vel, t.slow = mgl32.Vec3{}, mgl32.Vec3{}
 	}
 	moved, ok := t.s.clipBoxMove(r, e, by)
 	if !ok {

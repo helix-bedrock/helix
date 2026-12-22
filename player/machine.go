@@ -679,7 +679,7 @@ func (s *Host) PistonPush(r *world.Region, e *world.Entity, p circuit.Push) bool
 		switch {
 		case o.gone:
 		default:
-			o.pistonPush(r, e, p.By, p.Arm)
+			o.pistonPush(r, e, p.By)
 		}
 		return false
 	}
