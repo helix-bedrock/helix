@@ -165,9 +165,25 @@ func (s *Host) loadTrialSpawner(saved map[string]any) *TrialSpawner {
 	if d, ok := saved[trialKeySpawnData].(map[string]any); ok {
 		if mb, ok := readTrialMob(d); ok {
 			t.spawnData = &mb
+		} else if id, ok := d[trialNetTypeID].(string); ok {
+			t.spawnData = t.mobOfType(id)
 		}
 	}
 	return t
+}
+
+// mobOfType is the configs' mob of type id, or a plain one when neither has it: BDS saves
+// the current mob by its type alone.
+func (t *TrialSpawner) mobOfType(id string) *trialMob {
+	for _, cfg := range [...]*trialConfig{&t.normal, &t.ominous} {
+		for i := range cfg.mobs {
+			if cfg.mobs[i].typ == id {
+				return &cfg.mobs[i]
+			}
+		}
+	}
+	mb := newTrialMob(id, false, "", 1)
+	return &mb
 }
 
 // readConfigTag is base with a saved config applied: a compound's fields, or the trial
@@ -232,24 +248,30 @@ func (t *TrialSpawner) SaveData(pos cube.Pos) map[string]any {
 	}
 	delete(data, trialKeySpawnData)
 	if t.spawnData != nil {
-		data[trialKeySpawnData] = t.spawnData.data
+		mob := maps.Clone(t.spawnData.data)
+		if mob == nil {
+			mob = map[string]any{}
+		}
+		mob[trialNetTypeID], mob[trialNetWeight] = t.spawnData.typ, t.spawnData.weight
+		data[trialKeySpawnData] = mob
 	}
 	data[trialKeyNormalConfig] = t.normal.save()
 	data[trialKeyOminousConfig] = t.ominous.save()
 	return data
 }
 
-// NetworkData is what clients get, as BDS 1.26.70 sends it (packet capture): only the
-// current mob, as {spawn_data: {TypeId, Weight}}, from which the client draws the spinning
-// mob; an empty compound while there is none.
-func (t *TrialSpawner) NetworkData(cube.Pos) map[string]any {
-	if t.spawnData == nil {
-		return map[string]any{}
+// NetworkData is what clients get: where it is and, as BDS 1.26.70 sends it (packet
+// capture), only the current mob, as {spawn_data: {TypeId, Weight}}, from which the client
+// draws the spinning mob; none while there is none.
+func (t *TrialSpawner) NetworkData(pos cube.Pos) map[string]any {
+	m := map[string]any{
+		nbtkey.ID: nbtkey.BlockEntityTrialSpawner, nbtkey.IsMovable: uint8(1),
+		nbtkey.X: int32(pos[0]), nbtkey.Y: int32(pos[1]), nbtkey.Z: int32(pos[2]), //nolint:gosec // block coordinates fit int32
 	}
-	return map[string]any{trialKeySpawnData: map[string]any{
-		trialNetTypeID: t.spawnData.typ,
-		trialNetWeight: t.spawnData.weight,
-	}}
+	if t.spawnData != nil {
+		m[trialKeySpawnData] = map[string]any{trialNetTypeID: t.spawnData.typ, trialNetWeight: t.spawnData.weight}
+	}
+	return m
 }
 
 // trialBlock is the spawner's block state: its state and ominous flag.

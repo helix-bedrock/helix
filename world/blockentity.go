@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"cmp"
 	"errors"
-	"maps"
 	"reflect"
 	"slices"
 	"weak"
@@ -15,7 +14,6 @@ import (
 	"github.com/helix-bedrock/world/chunk"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
-	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // BlockEntity is what a block keeps beyond its state, such as a chest's items
@@ -25,7 +23,8 @@ type BlockEntity interface {
 	// SaveData returns the compound BDS saves for it. The result goes to a
 	// save worker, so it must not change afterwards.
 	SaveData(pos cube.Pos) map[string]any
-	// NetworkData returns the compound the client gets. The same rule applies.
+	// NetworkData returns the compound the client gets, with its ID and position, less what
+	// clientData takes out of every type. The same rule applies.
 	NetworkData(pos cube.Pos) map[string]any
 }
 
@@ -182,33 +181,6 @@ func (d *Dimension) BlockEntityMaker() BlockEntities {
 	}
 	return nil
 }
-
-// networkHidden are the saved fields the client never needs.
-var networkHidden = [...]string{nbtkey.Items, nbtkey.Findable, nbtkey.LootTable, nbtkey.LootTableSeed}
-
-// SavedNetworkData is the client's view of a saved compound: it without what the client
-// never needs.
-func SavedNetworkData(saved map[string]any) map[string]any {
-	out := maps.Clone(saved)
-	for _, k := range networkHidden {
-		delete(out, k)
-	}
-	return out
-}
-
-// rawNetworkData is the client's view of a stored compound, decoding none of what it leaves
-// out.
-func rawNetworkData(raw []byte) map[string]any {
-	m, err := nbt.DecodeWithout(raw, nbt.LittleEndian, networkHiddenTag)
-	if err != nil {
-		return map[string]any{}
-	}
-	return m
-}
-
-// networkHiddenTag reports a saved field the client never needs. The lists named are skipped
-// whole, so nothing inside them is asked about.
-func networkHiddenTag(name string) bool { return slices.Contains(networkHidden[:], name) }
 
 // savedBlockEntity is a block entity the engine does not run yet: its data is
 // kept as it was loaded, decoded or as its stored bytes, so the world loses nothing.
@@ -507,7 +479,7 @@ func (r *Region) SendBlockEntity(pos cube.Pos) {
 	r.d.cache.drop(c.pos)
 	r.Broadcast(pos, &packet.BlockActorData{
 		Position: protocol.BlockPos{int32(pos[0]), int32(pos[1]), int32(pos[2])}, //nolint:gosec // block coordinates fit int32
-		NBTData:  be.NetworkData(pos),
+		NBTData:  clientData(be.NetworkData(pos)),
 	}, nil)
 }
 
@@ -622,7 +594,7 @@ func (c *Chunk) networkBlockEntities() []chunk.BlockEntity {
 	}
 	out := make([]chunk.BlockEntity, 0, len(c.blockEntities))
 	for pos, be := range c.blockEntities {
-		out = append(out, chunk.BlockEntity{Pos: pos, Data: be.NetworkData(pos)})
+		out = append(out, chunk.BlockEntity{Pos: pos, Data: clientData(be.NetworkData(pos))})
 	}
 	return sortedBlockEntities(out)
 }

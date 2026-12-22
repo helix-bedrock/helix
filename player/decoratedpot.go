@@ -185,11 +185,11 @@ func (dp *DecoratedPot) SaveData(pos cube.Pos) map[string]any {
 	return m
 }
 
-// NetworkData is the same, with the item as shown (shownNBT): the client draws the sherds,
-// the item and the animation from it.
+// NetworkData is the same without the item: the client draws only the sherds and the
+// animation from it.
 func (dp *DecoratedPot) NetworkData(pos cube.Pos) map[string]any {
 	m := dp.SaveData(pos)
-	m[decoratedPotItemTag] = dp.item.shownNBT()
+	delete(m, decoratedPotItemTag)
 	return m
 }
 

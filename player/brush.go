@@ -129,7 +129,7 @@ func (b *Brushable) SaveData(pos cube.Pos) map[string]any {
 }
 
 // NetworkData is what is saved, with the item as shown (shownNBT): the client shows the
-// item and the face from it.
+// item and the face from it. The world sends the item only while the block is being brushed.
 func (b *Brushable) NetworkData(pos cube.Pos) map[string]any {
 	m := b.SaveData(pos)
 	if !b.item.Empty() {

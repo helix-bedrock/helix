@@ -107,7 +107,27 @@ func (d *Dimension) viewBlockEntities(pos mcdb.ChunkPos, network []chunk.BlockEn
 	}
 	switch s := d.conf.Store.(type) {
 	case BlockEntityViewer:
-		return network, s.EachBlockEntityView(pos, d.conf.Dim, networkHiddenTag, add)
+		first := len(network)
+		if err := s.EachBlockEntityView(pos, d.conf.Dim, networkHiddenTag, add); err != nil {
+			return network, err
+		}
+		l, ok := d.conf.Store.(mcdb.BlockEntityLoader)
+		if !ok {
+			return network, nil
+		}
+		// The view leaves out what a few types show: those are read whole.
+		for i := first; i < len(network); i++ {
+			be := &network[i]
+			if !showsHidden(be.Data) {
+				continue
+			}
+			whole, err := l.LoadBlockEntity(pos, d.conf.Dim, be.Pos)
+			if err != nil {
+				return network, err
+			}
+			be.Data = clientData(whole)
+		}
+		return network, nil
 	case mcdb.BlockEntityLoader:
 		return network, s.EachBlockEntity(pos, d.conf.Dim, add)
 	}

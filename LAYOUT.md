@@ -1005,7 +1005,11 @@ Folders:
 - Block entities: `world/blockentity.go` keeps them with their chunk (`BlockEntity`, optional
   `BlockEntityTicker`, `BlockEntityPlacer`, `BlockEntityRemover`, `BlockEntityBinder` with its `ChunkHandle`; `Dimension.SetBlockEntities` names who
   makes them; those it does not take stay saved as they were). Each tick a chunk's tickers run in a fresh
-  random order (`tickBlockEntities`, BDS's per-tick shuffle; replaced or removed ones skipped). A chunk's block entities are read from the store
+  random order (`tickBlockEntities`, BDS's per-tick shuffle; replaced or removed ones skipped).
+  `world/clientdata.go` is the one place every block entity passes on its way to a client, live or
+  stored, in sub chunks and in BlockActorData: contents, loot tables, their seeds and a type's own
+  server data (a vault's config, a hive's bees...) stay on the server, by type (Helix's own rule,
+  beyond BDS, which sends the saved compound). A chunk's block entities are read from the store
   one at a time on the load worker (`storedBlockEntities`, mcdb's `EachBlockEntity`), never as the
   whole stored value, which chests full of books make hundreds of megabytes. A `ColdBlockEntity`
   leaves its big data on disk while unused (Helix's own rule, beyond BDS): chests, barrels and
