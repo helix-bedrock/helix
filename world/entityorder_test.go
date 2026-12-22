@@ -15,6 +15,19 @@ type orderWorld struct {
 	inputs, flights []uint64
 }
 
+// openOrderWorld opens an orderWorld whose lists of entities and projectiles are longer than
+// any tick's count of entities, as after many came and went: the projectiles then fly in the
+// order of the entities' ticks (Region.flightOrder).
+func openOrderWorld(t *testing.T) *orderWorld {
+	w := &orderWorld{strayWorld: openStrayWorld(t, t.TempDir(), nil)}
+	for _, l := range []*slotList{&w.d.sched.owners, &w.d.sched.flyers} {
+		l.mu.Lock()
+		l.size += 100
+		l.mu.Unlock()
+	}
+	return w
+}
+
 // add adds an entity of the runtime ID at x to the world.
 func (w *orderWorld) add(id uint64, x float32) *Entity {
 	return w.d.AddEntity(EntityConfig{
@@ -49,7 +62,7 @@ func (w *orderWorld) check(what string, want ...uint64) {
 // chunk, kept while they move about in it and when the region is rebuilt, and last again for one
 // that left and came back.
 func TestEntityOrder(t *testing.T) {
-	w := &orderWorld{strayWorld: openStrayWorld(t, t.TempDir(), nil)}
+	w := openOrderWorld(t)
 	first := w.add(3, 65)
 	w.run(func(*Region) {})
 	w.add(1, 66)
@@ -78,7 +91,7 @@ func TestEntityOrder(t *testing.T) {
 // TestLoadedOrder checks that entities loaded with a chunk fly the last saved first, and are
 // saved in the order they were loaded in.
 func TestLoadedOrder(t *testing.T) {
-	w := &orderWorld{strayWorld: openStrayWorld(t, t.TempDir(), nil)}
+	w := openOrderWorld(t)
 	w.add(1, 66)
 	w.pass()
 	w.d.SetEntityLoader(func(r *Region, pos mcdb.ChunkPos, saved chunk.Entity) bool {

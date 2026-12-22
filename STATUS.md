@@ -336,8 +336,11 @@ commits.
 - **Entity and projectile order (measured on BDS 1.26.70, not in game, helix#63):** entities tick
   newest first; projectiles fly after them, a chunk's oldest first, what players threw newest
   first, and hit wind charges, ghast fireballs, wither skulls, shulker bullets and llama spit.
-  The chunks round a player tick in an order drawn anew every second. Open: the order of a
-  thrown projectile against one that nobody threw.
+  The chunks round a player tick in an order drawn anew every second. That chunk order holds
+  while fewer entities tick than there ever were projectiles at once; otherwise projectiles fly
+  by their place in the world's list of projectiles (or of entities), the last place first, as
+  BDS walks the shortest of those three lists (`Region.flightOrder`). Open: the order a /kill
+  frees places in.
 - **Projectile events (tested with bots, not in game):** `OnProjectileLaunch` hears a player, a
   mob or a dispenser launch a projectile (a throw, a bow or crossbow shot, a trident, a mob's shot)
   before it enters the world, and may change it or refuse it: a refused launch costs the player

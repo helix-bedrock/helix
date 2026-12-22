@@ -46,6 +46,7 @@ func (d *Dimension) schedule(r *Region) {
 func (d *Dimension) kill(r *Region) {
 	r.state = stateDead
 	d.sched.regions.Add(-1)
+	d.sched.ticked.Add(-r.ticked.Swap(0))
 	d.sched.Unregister(&r.gate)
 	for s := range r.sections {
 		if d.sections[s] == r {

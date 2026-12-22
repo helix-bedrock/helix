@@ -181,6 +181,8 @@ type Region struct {
 	// flying are the entities with a Flight that tick this tick, in the order the chunks marked
 	// them (markActors); reused, empty between ticks.
 	flying []*Entity
+	// ticked is how many of its entities ticked in its last tick, in Scheduler.ticked.
+	ticked atomic.Int64
 	// tickets are the ticket holds in the region's sections, by ticket.
 	tickets []ticketHold
 	// lcg is BDS's random tick position generator, one per region so

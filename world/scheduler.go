@@ -55,6 +55,11 @@ type Scheduler struct {
 	checks atomic.Uint64
 	// entries counts the entities that came into a chunk, in any dimension (Entity.entered).
 	entries atomic.Uint64
+	// owners and flyers are the world's lists of entities and of projectiles, and ticked the
+	// entities that ticked this tick in every region, for the projectiles' order
+	// (Region.flightOrder).
+	owners, flyers slotList
+	ticked         atomic.Int64
 }
 
 // PanicHandler is told of a panic the world recovered: what was panicked with and the stack.

@@ -65,6 +65,9 @@ type Entity struct {
 	crossing bool
 	// acts is the region's tick count when it was last marked to tick (Region.act).
 	acts uint64
+	// ownerSlot and flightSlot are its places in the world's lists of entities and of
+	// projectiles, counted from 1, 0 for none (Scheduler.takeSlots).
+	ownerSlot, flightSlot int32
 	// entered is when the entity came into its chunk, in the world's count of such entries
 	// (Scheduler.entries): its chunk's lists are ordered by it.
 	entered uint64
@@ -785,6 +788,7 @@ func (r *Region) addEntity(e *Entity) {
 	r.d.mu.Lock()
 	e.setRegion(r)
 	r.d.mu.Unlock()
+	r.d.sched.takeSlots(e)
 	r.insertEntity(e)
 }
 
@@ -983,6 +987,7 @@ func (r *Region) unloadChunkEntities(pos mcdb.ChunkPos) {
 // unload ends an entity that is in no region's lists any more.
 func unload(e *Entity) {
 	e.gone = true
+	e.d.sched.giveSlots(e)
 	e.d.roll.drop(e)
 	e.inMu.Lock()
 	e.unloaded = true
@@ -1056,6 +1061,13 @@ func (r *Region) tickActors() {
 	// Those that tick anywhere fly the newest first, the other way round from a chunk's:
 	// measured on BDS 1.26.70 with a pearl and a wind charge a player threw.
 	slices.Reverse(r.flying[flying:])
+	ticked := int64(len(r.players))
+	for _, e := range r.entities {
+		if e.acts == r.ticks && e.conf.Viewer == nil {
+			ticked++
+		}
+	}
+	r.countTicked(ticked)
 	r.runThinkers()
 	r.actInOrder()
 }
@@ -1079,6 +1091,7 @@ func (r *Region) actInOrder() {
 			e.conf.Input(e)
 		}
 	}
+	r.flightOrder()
 	for _, e := range r.flying {
 		if !e.gone {
 			e.conf.Flight(e)
@@ -1218,6 +1231,7 @@ func (r *Region) think(i int) {
 // removeEntity takes e out of the world and tells the players who see it.
 func (r *Region) removeEntity(e *Entity) {
 	e.gone = true
+	r.d.sched.giveSlots(e)
 	r.unindex(e)
 	pk := &packet.RemoveActor{EntityUniqueID: e.conf.UniqueID}
 	for _, p := range r.players {
