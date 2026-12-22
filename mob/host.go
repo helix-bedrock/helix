@@ -7,6 +7,8 @@ import (
 
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/definition"
+	"github.com/helix-bedrock/entity/path"
+	"github.com/helix-bedrock/helix-data/blockname"
 )
 
 // The Mob is its definition's Host.
@@ -323,5 +325,143 @@ func rawBool(raw json.RawMessage) bool {
 func rawFloat(raw json.RawMessage) float32 {
 	var f float32
 	_ = json.Unmarshal(raw, &f)
+	return f
+}
+
+// MoveControl implements behavior.MoveController: the move control's max turn.
+func (m *Mob) MoveControl() (maxTurn float32, ok bool) { return m.ctl.MaxTurn, m.hasMove }
+
+// SetBodyYaw implements behavior.MoveController.
+func (m *Mob) SetBodyYaw(yaw float32) { m.bodyYaw = yaw }
+
+// WantedPos implements behavior.Circler: the move control's wanted position.
+func (m *Mob) WantedPos() behavior.Vec3 { return m.ctl.Wanted }
+
+// HorizontalCollision implements behavior.Swooper: HorizontalCollisionFlagComponent, a
+// collision on x or z in the last move.
+func (m *Mob) HorizontalCollision() bool {
+	return m.body.HorizontalCollision[0] || m.body.HorizontalCollision[1]
+}
+
+// WasHurt implements behavior.Swooper: hurt between the last two base ticks.
+func (m *Mob) WasHurt() bool { return m.wasHurt }
+
+// Small hooks single goals need.
+
+// Jump implements behavior.Celebrator: the jump control jumps this tick.
+func (m *Mob) Jump() { m.jump.Jumping = true }
+
+// Remove implements behavior.Silverfish: the mob leaves the level without dying,
+// so it drops nothing; its entity goes when its tick is applied.
+func (m *Mob) Remove() { m.despawned = true }
+
+// Carried implements behavior.Begger: the item a player holds in its main hand. Only players
+// are asked; any other actor carries nothing.
+func (m *Mob) Carried(a behavior.Actor) (string, bool) {
+	p, ok := a.(PlayerInfo)
+	if !ok {
+		return "", false
+	}
+	var buf [1]string
+	held := p.Equipment("main_hand", buf[:0])
+	if len(held) == 0 || held[0] == "" {
+		return "", false
+	}
+	return held[0], true
+}
+
+// target_when_pushed's hook (behavior.Pushable). BDS 1.26.60's push gives the
+// pushed entity PushedByComponent with the pusher's ID before the push lands;
+// RemoveFromAllEntitiesSystem<PushedByComponent> takes it off every entity once a tick.
+// Pushes run in Apply here, so the goals read the push in the mob's next think, and the
+// component goes once they have run.
+
+// PushedBy implements behavior.Pushable.
+func (m *Mob) PushedBy() (behavior.ID, bool) { return m.pushedBy, m.hasPushedBy }
+
+// ClearPushedBy implements behavior.Pushable.
+func (m *Mob) ClearPushedBy() { m.hasPushedBy = false }
+
+// PushedBy implements state.PushWorld: it names the pusher on a pushed mob.
+func (pushWorld) PushedBy(a, by behavior.Actor) {
+	if o := mobOf(a); o != nil {
+		o.pushedBy, o.hasPushedBy = by.ID(), true
+	}
+}
+
+// What random_search_and_dig needs of a mob (behavior.GroundDigger): the sniffer walks to
+// a patch of dirt, digs, and brings up an item of a loot table.
+
+// defaultDigBlocks is the ground a dig goal without target_blocks digs in. BDS's own list
+// is two dirt block tags and five more blocks, which were not read; this is the dirt
+// family. The sniffer names its own blocks, so nothing vanilla uses it.
+var defaultDigBlocks = []string{
+	blockname.Dirt, blockname.CoarseDirt, blockname.GrassBlock, blockname.Podzol,
+	blockname.DirtWithRoots, blockname.MossBlock, blockname.Mud, blockname.MuddyMangroveRoots,
+}
+
+// ActorRotation implements behavior.GroundDigger: the mob's pitch and yaw.
+func (m *Mob) ActorRotation() (pitch, yaw float32) { return m.pitch, m.yaw }
+
+// SpawnLoot implements behavior.GroundDigger: the table is rolled and its items spawn at p
+// at Apply. It reports that something will come up whenever a table is named, since the
+// roll is not known while the mob thinks.
+func (m *Mob) SpawnLoot(table string, p behavior.Vec3) bool {
+	if table == "" {
+		return false
+	}
+	m.do(op{kind: opDropLoot, name: table, at: p, id: behavior.NoID, n: -1})
+	return true
+}
+
+// DefaultDigBlock implements behavior.GroundDigger.
+func (m *Mob) DefaultDigBlock(b behavior.Block) bool {
+	return slices.Contains(defaultDigBlocks, b.Name)
+}
+
+// The hooks of jump_around_target (behavior.Jumper, the breeze) and jump_to_block
+// (behavior.BlockJumper, the frog and goat). In BDS 1.26.60 these goals write the mob's
+// collision box directly: the movement then moves that box and
+// takes the position from it, so a shrunk box lasts until the goal puts the old size back.
+// Helix rebuilds the box from the mob's size after each move unless a goal set its own.
+
+// boxSlack is how far a box's size may be off the mob's size and still count as its own.
+const boxSlack = 1e-4
+
+// DiscardFriction implements behavior.Jumper: DiscardFrictionFlagComponent.
+func (m *Mob) DiscardFriction() bool { return m.body.DiscardFriction }
+
+// SetDiscardFriction implements behavior.Jumper.
+func (m *Mob) SetDiscardFriction(on bool) { m.body.DiscardFriction = on }
+
+// SetBox implements behavior.Jumper. The position follows at the next move.
+func (m *Mob) SetBox(b behavior.Box) {
+	m.body.Box = b
+	w, h := b.Max.X-b.Min.X, b.Max.Y-b.Min.Y
+	m.customBox = absf(w-m.body.Width) > boxSlack || absf(h-m.body.Height) > boxSlack
+}
+
+// LastHurtTime implements behavior.Jumper: the tick of the last
+// hurt that landed.
+func (m *Mob) LastHurtTime() uint64 { return m.hurtAt }
+
+// InHurtTime reports that a hurt was so recent that only a bigger one counts.
+func (m *Mob) InHurtTime() bool { return m.hurtTime > 0 }
+
+// NodeType implements behavior.BlockJumper: the pathfinder's isFree for a 1x1x1 box.
+func (m *Mob) NodeType(from, p behavior.Pos) path.NodeType {
+	if m.finder == nil {
+		return path.NodeBlocked
+	}
+	pf := pathfinder{m}
+	s := pf.settings()
+	asPlainWalker(s)
+	return m.finder.NodeType(pathWorld{&m.v}, s, pf.flags(), from, p, path.Pos{X: 1, Y: 1, Z: 1})
+}
+
+func absf(f float32) float32 {
+	if f < 0 {
+		return -f
+	}
 	return f
 }

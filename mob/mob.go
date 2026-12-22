@@ -151,7 +151,7 @@ type Mob struct {
 	// full before Health Boost, whose modifier raises its maximum (attributes.go).
 	hp attribute.Instance
 	// speedAttr is the movement attribute, its base the rolled speed and its modifiers
-	// sprinting, effects, freezing, boosting and drinking (sprint.go).
+	// sprinting, effects, freezing, boosting and drinking (movement.go).
 	speedAttr attribute.Instance
 	// followRange and knockback are follow_range and knockback_resistance; luck is
 	// minecraft:luck, which every mob carries and nothing in vanilla reads (attributes.go).
@@ -251,7 +251,7 @@ type Mob struct {
 	// customBox is set while a goal's own box stands in for the mob's size;
 	// hurtAt is the tick of the last hurt that landed;
 	// fallImmune is the mob's fall damage immunity; ramHorn is the ram's horn dropper
-	// flag; mingle is the mingle goal's state, set when hasMingle is (jumper.go, ram.go, mingle.go).
+	// flag; mingle is the mingle goal's state, set when hasMingle is (mingle.go, ram.go, mingle.go).
 	customBox, fallImmune, ramHorn bool
 	hurtAt                         uint64
 	mingle                         behavior.MingleState

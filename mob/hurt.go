@@ -2,6 +2,7 @@ package mob
 
 import (
 	"github.com/helix-bedrock/entity/behavior"
+	"github.com/helix-bedrock/entity/state"
 )
 
 // Hurt takes damage from the attacker (NoID for none) with a cause. It applies BDS's hurt
@@ -88,4 +89,38 @@ func (m *Mob) hurt(amount float32, by behavior.ID, cause int, tick uint64, ignor
 	m.wolfHurt(attacker, dealt)
 	m.snapshot()
 	return dealt
+}
+
+// lastHurtByTicks is how long a mob remembers what hurt it: Mob's setLastHurtByMob sets
+// mLastHurtByMobTime to 60.
+const lastHurtByTicks = 60
+
+// forgetHurtBy matches BDS's last hurt by step: the record goes once its
+// time ran out or the attacker is gone or dead, and the time counts down. Hurt by target
+// goals read the record, so a mob stops coming back for an attacker it lost. Runs: think.
+func (m *Mob) forgetHurtBy() {
+	if m.lastHurtBy != behavior.NoID {
+		a := m.actor(m.lastHurtBy)
+		if m.lastHurtByTime <= 0 || a == nil || !a.Alive() {
+			m.lastHurtBy, m.lastHurtByTime = behavior.NoID, 0
+		}
+	}
+	if m.lastHurtByTime > 0 {
+		m.lastHurtByTime--
+	}
+}
+
+// KnockbackPreset is the knockback the mob's hit gives target, from its
+// minecraft:apply_knockback_rules: the first preset whose filter passes, with the mob as
+// subject and target as other, as BDS picks it. False when the mob has no rules or no preset
+// passes; the hit then gives BDS's default knockback. Runs: the mob's region, in its think.
+func (m *Mob) KnockbackPreset(target behavior.ID) (state.KnockbackPreset, bool) {
+	if m.states == nil || m.states.KnockbackRules == nil || m.stateEnv.Self == nil || m.v.r == nil {
+		return state.KnockbackPreset{}, false
+	}
+	other := m.rt.Env.Actor(m.v.r, target)
+	if other == nil {
+		return state.KnockbackPreset{}, false
+	}
+	return m.states.KnockbackRules.Preset(&m.stateEnv, other)
 }
