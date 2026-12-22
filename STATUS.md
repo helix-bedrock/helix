@@ -207,10 +207,10 @@ commits.
   saved at the end of each tick. The view zone (view-distance) is loaded, encoded once, sent in
   BDS's sub-chunk request mode and released. A ticket (`KeepLoaded` on a box, a radius or a list of
   chunks) keeps chunks loaded without a player, ticking or frozen, until it is released. BDS keeps
-  the whole view loaded; Helix keeps, past the simulation zone, only the chunks around a dispenser
-  near its border, so shears there reach mobs that do not tick, again and again, as on BDS 1.26.70
-  (tested with units, not in game). Other queued block ticks in the zone's outer 8 blocks still wait
-  for the next chunk to load, where BDS runs them.
+  the whole view loaded; Helix keeps, past the simulation zone, the ring of chunks around it loaded
+  and not ticked, so what reaches past the border (a dispenser's shears, redstone, a plate) finds
+  them there, and shears reach mobs that do not tick, again and again, as on BDS 1.26.70 (tested
+  with units, not in game). Queued block ticks in the zone's outer 8 blocks now run, as on BDS.
 - **Regions:** loaded chunks belong to regions that tick in parallel at 20 TPS each and merge and
   split as players move (`TickCores` sets how many cores tick). A player who moves far away, such
   as by a teleport, goes straight to the region there instead of merging the two.

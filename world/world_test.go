@@ -139,9 +139,9 @@ func TestViewerAndSave(t *testing.T) {
 		t.Errorf("LevelChunk count %d, limit %v, want 0 and 1", pk.SubChunkCount, pk.SubChunkLimit)
 	}
 
-	// Only the simulation zone stays loaded.
-	simChunks := len(chunksInRadius(nil, mcdb.ChunkPos{}, d.conf.SimulationDistance))
-	waitFor(t, "the simulation zone alone loaded", func() bool { return loadedChunks(d) == simChunks })
+	// Only the simulation zone and the ring beside it stay loaded.
+	simChunks := heldChunks(d.conf.SimulationDistance, radius)
+	waitFor(t, "the simulation zone and its ring loaded", func() bool { return loadedChunks(d) == simChunks })
 
 	// Flat world: grass at -61 is in the lowest sub chunk, air above.
 	resp := v.SubChunks(&packet.SubChunkRequest{
@@ -167,8 +167,8 @@ func TestViewerAndSave(t *testing.T) {
 		if !r.SetBlock(cube.Pos{1, 100, 1}, 0, stone) {
 			t.Error("chunk at the centre not loaded")
 		}
-		if r.SetBlock(cube.Pos{16 * 5, 100, 0}, 0, stone) {
-			t.Error("chunk outside the simulation zone is loaded")
+		if r.SetBlock(cube.Pos{16 * 6, 100, 0}, 0, stone) {
+			t.Error("chunk past the simulation zone's ring is loaded")
 		}
 	})
 	v.Close()

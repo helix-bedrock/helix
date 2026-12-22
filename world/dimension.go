@@ -183,9 +183,6 @@ type Dimension struct {
 	heldBack []*Region
 	// ticked are the chunks that ticked since the dimension opened (edge.go).
 	ticked tickedChunks
-	// reachers goes up whenever a BlockEntityReacher comes or goes, so viewers look again at
-	// which chunks beside their zone they keep (edge.go).
-	reachers atomic.Uint64
 
 	// parallelMin and parallelHelpers are SetParallel's settings.
 	parallelMin     atomic.Int64
@@ -296,8 +293,6 @@ type Chunk struct {
 	tickingEntities []cube.Pos
 	// listeners are the positions of those that hear game events, in the order they came.
 	listeners []cube.Pos
-	// reachers are the positions of those that act on what stands beside them (edge.go).
-	reachers []cube.Pos
 	// tickedAt is the region pass (Region.ticks) the chunk last ticked in, neverTicked if it
 	// has not ticked since it loaded. It counts the region's own ticks, not the world tick:
 	// the world tick follows the wall clock, so a region tick that runs late would skip a

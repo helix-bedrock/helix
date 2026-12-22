@@ -378,10 +378,6 @@ func (c *Chunk) addBlockEntity(pos cube.Pos, be BlockEntity) {
 	if _, ok := be.(GameEventListener); ok {
 		c.listeners = append(c.listeners, pos)
 	}
-	if b, ok := be.(BlockEntityReacher); ok && b.ReachesBeside() {
-		c.reachers = append(c.reachers, pos)
-		c.d.reachers.Add(1)
-	}
 }
 
 // removeBlockEntity takes the block entity at pos out of the chunk.
@@ -396,10 +392,6 @@ func (c *Chunk) removeBlockEntity(pos cube.Pos) (BlockEntity, bool) {
 	}
 	if i := slices.Index(c.listeners, pos); i >= 0 {
 		c.listeners = slices.Delete(c.listeners, i, i+1)
-	}
-	if i := slices.Index(c.reachers, pos); i >= 0 {
-		c.reachers = slices.Delete(c.reachers, i, i+1)
-		c.d.reachers.Add(1)
 	}
 	return be, true
 }

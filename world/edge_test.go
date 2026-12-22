@@ -8,11 +8,10 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/chunk"
-	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
 )
 
-// TestSimulationEdge checks the chunks beside a simulation zone are loaded but not ticked, and
+// TestSimulationEdge checks the ring of chunks beside a simulation zone is loaded but not ticked, and
 // that a saved entity there comes into the world when its chunk first ticks, then is there
 // whenever the chunk is loaded.
 func TestSimulationEdge(t *testing.T) {
@@ -36,14 +35,6 @@ func TestSimulationEdge(t *testing.T) {
 	})
 	ticket.Release()
 	waitFor(t, "the chunk to unload", func() bool { return loadedChunks(d) == 0 })
-
-	d.SetBlockEntities(reachers{})
-	reach := cube.Pos{79, 0, 7}
-	runAt(t, d, mcdb.ChunkPos{4, 0}, func(r *Region) {
-		c := r.chunks[mcdb.ChunkPos{4, 0}]
-		c.addBlockEntity(reach, reacher{})
-		c.dirty = true
-	})
 
 	v := d.AddViewer(func(packet.Packet) {}, func() {})
 	defer v.Close()
@@ -77,39 +68,31 @@ func TestSimulationEdge(t *testing.T) {
 	at(0, true, false, 1)   // loaded again
 	at(-8, false, false, 0) // out of view
 	at(0, true, false, 1)
-	// The chunks stay only for the blocks that reach them.
-	zone := chunksInRadius(nil, mcdb.ChunkPos{}, d.conf.SimulationDistance)
-	change := func(fn func(c *Chunk), beside ...mcdb.ChunkPos) {
-		t.Helper()
-		want := len(zone)
-		for _, pos := range beside {
-			if !slices.Contains(zone, pos) {
-				want++
-			}
-		}
-		runAt(t, d, mcdb.ChunkPos{4, 0}, func(r *Region) { fn(r.chunks[mcdb.ChunkPos{4, 0}]) })
-		waitFor(t, "the chunks held", func() bool { return loadedChunks(d) == want })
-	}
-	low := []mcdb.ChunkPos{{5, 0}, {5, -1}, {4, -1}}
-	both := append([]mcdb.ChunkPos{{5, 1}, {4, 1}}, low...)
-	change(func(c *Chunk) { c.removeBlockEntity(reach) })
-	change(func(c *Chunk) { c.addBlockEntity(reach, reacher{}) }, low...)
-	change(func(c *Chunk) { c.addBlockEntity(cube.Pos{79, 0, 15}, reacher{}) }, both...)
-	change(func(c *Chunk) { c.removeBlockEntity(reach) }, both[0], both[1], both[2])
+	// The ring is every chunk beside the zone, in the view, and nothing more.
+	waitFor(t, "the zone and its ring", func() bool { return loadedChunks(d) == heldChunks(d.conf.SimulationDistance, radius) })
 }
 
-// reachers makes a reacher of every saved block entity.
-type reachers struct{}
-
-func (reachers) Load(cube.Pos, map[string]any) (BlockEntity, bool) { return reacher{}, true }
-func (reachers) New(uint32) BlockEntity                            { return nil }
-
-// reacher is a block entity acting on what stands beside it.
-type reacher struct{}
-
-func (reacher) SaveData(cube.Pos) map[string]any    { return map[string]any{"id": "Dispenser"} }
-func (reacher) NetworkData(cube.Pos) map[string]any { return nil }
-func (reacher) ReachesBeside() bool                 { return true }
+// heldChunks is how many chunks a lone viewer at chunk 0, 0 with view radius radius keeps
+// loaded: its simulation zone of radius sim and the ring of chunks beside it in the view.
+func heldChunks(sim, radius int32) int {
+	zone := chunksInRadius(nil, mcdb.ChunkPos{}, sim)
+	n := len(zone)
+	for x := -radius; x <= radius; x++ {
+		for z := -radius; z <= radius; z++ {
+			pos := mcdb.ChunkPos{x, z}
+			if slices.Contains(zone, pos) || dist2(pos, mcdb.ChunkPos{}) > int64(radius)*int64(radius) {
+				continue
+			}
+			for _, in := range zone {
+				if dx, dz := in[0]-x, in[1]-z; dx >= -1 && dx <= 1 && dz >= -1 && dz <= 1 {
+					n++
+					break
+				}
+			}
+		}
+	}
+	return n
+}
 
 // mobMaker is a generator of one mob a chunk, which RestoreMobs makes again.
 type mobMaker struct {

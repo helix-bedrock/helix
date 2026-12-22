@@ -3,7 +3,7 @@ package world
 import "github.com/helix-bedrock/world/mcdb"
 
 // ChunkHooks hears chunks load into and unload from a dimension's regions: the chunks the
-// players' simulation distance (with the chunks a dispenser at its edge reaches) and the dimension's tickets hold,
+// players' simulation distance (with the ring of chunks around it) and the dimension's tickets hold,
 // loaded whole, not the ones only sent to players further away. Each runs on the owner of the region.
 type ChunkHooks struct {
 	// Loaded runs once the chunk at pos has loaded into r and is set up: its block entities,

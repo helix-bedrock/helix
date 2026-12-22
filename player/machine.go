@@ -129,12 +129,6 @@ func (c *Chest) windowType() byte {
 	return byte(protocol.ContainerTypeContainer)
 }
 
-// ReachesBeside is world.BlockEntityReacher's: a dispenser works on the entities in front of
-// it, also in a chunk that does not tick.
-func (c *Chest) ReachesBeside() bool {
-	return c.cart == nil && c.machine == machineSpecs[blockname.Dispenser]
-}
-
 // frontOf is the block a hopper or dispenser faces. A hopper has no up.
 func (s *Host) frontOf(block uint32, pos cube.Pos) (cube.Face, cube.Pos) {
 	f := cube.FaceDown

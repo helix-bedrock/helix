@@ -149,9 +149,9 @@ Folders:
   starves. Jobs for one chunk run one at a time in order, on any free
   worker. Each player is a `Viewer`
   with two zones: the simulation zone is held loaded, the view zone is
-  sent and released. Around a dispenser near the zone's border the chunks
-  within 8 blocks are held too, not ticked, so it reaches mobs across the
-  border as on BDS (`edge.go`, `BlockEntityReacher`). Chunks load in stages (`stage.go`): a held chunk
+  sent and released. The ring of chunks around the simulation zone (every
+  chunk beside one of its chunks, in the view) is held too, not ticked, so
+  what reaches past the border finds them loaded as on BDS (`edge.go`). Chunks load in stages (`stage.go`): a held chunk
   loads whole, one only shown loads its terrain and its block entities'
   network data (`TerrainLoader`, `BlockEntityViewer`; hxdb does both,
   never reading a chest's Items for it), with no entities or live block

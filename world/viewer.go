@@ -12,7 +12,7 @@ import (
 )
 
 // Viewer is a player's two zones in a dimension: the simulation zone,
-// kept loaded (with a few chunks beside it, edge.go), and the view zone, sent
+// kept loaded (with the ring of chunks beside it, edge.go), and the view zone, sent
 // to the client and released. Its methods are safe for use by many goroutines at once.
 type Viewer struct {
 	d *Dimension
@@ -70,10 +70,8 @@ type Viewer struct {
 	readyDone bool
 	unflushed bool
 	scratch   []mcdb.ChunkPos
-	// edge are the chunks held beside the zone, worked out when Dimension.reachers was
-	// edgeSeen.
-	edge     []mcdb.ChunkPos
-	edgeSeen uint64
+	// edge are the chunks held beside the zone, the ring holdEdge works out.
+	edge []mcdb.ChunkPos
 	// nextQueue and nextScratch are the zones planViewer worked out on an idle core for
 	// planCentre and planRadius, when planned; updateViewer takes them.
 	nextQueue, nextScratch []mcdb.ChunkPos
@@ -251,8 +249,6 @@ func (r *Region) updateViewer(v *Viewer) bool {
 	sim := min(r.d.conf.SimulationDistance, radius)
 	if centre != v.lastCentre || radius != v.lastRadius || v.queue == nil {
 		r.rezone(v, centre, radius, sim)
-	} else if v.edgeSeen != r.d.reachers.Load() {
-		r.holdEdge(v)
 	}
 	v.planned = false
 	r.sendQueued(v)
