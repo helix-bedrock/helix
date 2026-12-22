@@ -1,6 +1,8 @@
 package player
 
 import (
+	"maps"
+
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
 )
@@ -311,12 +313,14 @@ func (a *Abilities) load(data map[string]any) {
 
 // save writes the base abilities and permission levels into a player's
 // saved data, as BDS writes them.
+// The compound is a new one: an earlier save may still be on its way to the store.
 func (a *Abilities) save(data map[string]any) {
-	saved, ok := data["abilities"].(map[string]any)
-	if !ok {
+	old, _ := data["abilities"].(map[string]any)
+	saved := maps.Clone(old)
+	if saved == nil {
 		saved = map[string]any{}
-		data["abilities"] = saved
 	}
+	data["abilities"] = saved
 	for _, s := range savedAbilities {
 		v := a.layers[AbilityLayerBase][s.ab]
 		if s.ab.isFloat() {

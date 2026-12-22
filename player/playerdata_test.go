@@ -2,6 +2,7 @@ package player
 
 import (
 	"math"
+	"reflect"
 	"testing"
 )
 
@@ -34,7 +35,7 @@ func TestAttributeBaseSaved(t *testing.T) {
 	data := map[string]any{}
 	a.save(data) // a fresh list
 	a[attrMovement].SetBase(0.25)
-	a.save(data) // the list now exists: updated in place
+	a.save(data) // the list now exists: a copy of it is updated
 	b := DefaultAttributes()
 	b.load(data)
 	if b[attrMovement].Base() != 0.25 || b.get(attrMovement) != 0.25 {
@@ -56,4 +57,47 @@ func TestAbilitySpeed(t *testing.T) {
 	if a.Speed(AbilityFlySpeed) != 0.05 || a.Speed(AbilityMayFly) != 0 {
 		t.Errorf("after unset: fly %v, flag as speed %v", a.Speed(AbilityFlySpeed), a.Speed(AbilityMayFly))
 	}
+}
+
+// A save on its way to the store shares what is in its compounds with the player's data: the
+// next save must leave it as it was.
+func TestSaveLeavesEarlierSave(t *testing.T) {
+	abilities, attributes, data := DefaultAbilities(), DefaultAttributes(), map[string]any{}
+	save := func() map[string]any {
+		abilities.save(data)
+		attributes.save(data)
+		return map[string]any{"abilities": data["abilities"], "attributes": data["Attributes"]}
+	}
+	save()
+	earlier := save()
+	want := map[string]any{}
+	for k, v := range earlier {
+		want[k] = deepCopy(v)
+	}
+	abilities.SetSpeed(AbilityLayerBase, AbilityFlySpeed, 0.4)
+	attributes[attrMovement].SetBase(0.25)
+	if later := save(); reflect.DeepEqual(later, want) {
+		t.Fatal("the later save holds no change")
+	}
+	if !reflect.DeepEqual(earlier, want) {
+		t.Errorf("the earlier save changed: %v, want %v", earlier, want)
+	}
+}
+
+func deepCopy(v any) any {
+	switch v := v.(type) {
+	case map[string]any:
+		m := map[string]any{}
+		for k, e := range v {
+			m[k] = deepCopy(e)
+		}
+		return m
+	case []any:
+		l := make([]any, len(v))
+		for i, e := range v {
+			l[i] = deepCopy(e)
+		}
+		return l
+	}
+	return v
 }

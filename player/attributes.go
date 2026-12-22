@@ -1,7 +1,9 @@
 package player
 
 import (
+	"maps"
 	"math"
+	"slices"
 
 	"github.com/helix-bedrock/entity/attribute"
 	"github.com/helix-bedrock/protocol"
@@ -145,10 +147,11 @@ func (a *Attributes) maximum(i int) float32 { return a[i].Max() }
 
 // save writes the attributes BDS saves, as it writes them, into the player's data. Entries
 // already in a saved list are written over key by key, so keys Helix does not use yet
-// (TemporalBuffs) are kept.
+// (TemporalBuffs) are kept. The
+// list is a new one: an earlier save may still be on its way to the store.
 func (a *Attributes) save(data map[string]any) {
 	if list, ok := data[nbtkey.Attributes].([]any); ok {
-		a.update(list)
+		data[nbtkey.Attributes] = a.updated(list)
 		return
 	}
 	list := make([]any, 0, len(playerAttributes))
@@ -160,9 +163,10 @@ func (a *Attributes) save(data map[string]any) {
 	data[nbtkey.Attributes] = list
 }
 
-// update writes the saved attributes into a list loaded with the player.
-func (a *Attributes) update(list []any) {
-	for _, e := range list {
+// updated returns a copy of a list loaded with the player with the saved attributes in it.
+func (a *Attributes) updated(list []any) []any {
+	list = slices.Clone(list)
+	for at, e := range list {
 		m, ok := e.(map[string]any)
 		if !ok {
 			continue
@@ -172,11 +176,12 @@ func (a *Attributes) update(list []any) {
 		if !ok || !playerAttributes[i].saved {
 			continue
 		}
+		m = maps.Clone(m)
 		delete(m, attrKeyModifiers)
-		for k, v := range attributeEntry(&a[i]) {
-			m[k] = v
-		}
+		maps.Copy(m, attributeEntry(&a[i]))
+		list[at] = m
 	}
+	return list
 }
 
 // list returns the attributes as UpdateAttributes carries them.
