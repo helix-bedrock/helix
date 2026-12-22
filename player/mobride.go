@@ -75,14 +75,7 @@ func (p *Player) mountMob(o *Mob) bool {
 		// Refused, the use is over: nothing after riding in mobInteractions is tried.
 		return true
 	}
-	if !o.m.AddRider(p, a) {
-		return false
-	}
-	p.vehicle = o
-	p.move.fall = 0
-	o.entity.Send(&packet.SetActorLink{EntityLink: ride.Link(o.entity.UniqueID(), p.uniqueID, protocol.EntityLinkRider)})
-	p.showSeat(true)
-	return true
+	return p.sit(o)
 }
 
 // removeRider takes a rider out of a vehicle's seats; a mob is told so it keeps its riders.

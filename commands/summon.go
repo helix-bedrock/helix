@@ -11,7 +11,8 @@ import (
 // BDS 1.26.60's /summon: summon <entityType> [spawnPos], and
 // summon <entityType> <spawnPos> <yRot> <xRot> <spawnEvent>, which runs the event in place of
 // minecraft:entity_spawned. The name tag and facing overloads come later. Only
-// mobs with a definition the mob runtime runs, and the evoker's fang, can be summoned; a player
+// mobs with a definition the mob runtime runs, boats, minecarts (but the command block one)
+// and the evoker's fang can be summoned; a player
 // or a command block has to run it, since the console has no dimension yet.
 
 var summon = command.Spec{

@@ -5,7 +5,6 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/behavior"
-	"github.com/helix-bedrock/entity/definition"
 	"github.com/helix-bedrock/helix/mob"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
@@ -107,14 +106,15 @@ func (s *Host) loadFang(r *world.Region, at mcdb.ChunkPos, saved chunk.Entity) b
 	return f.entity != nil
 }
 
-// CanSummon reports a type Summon makes: every mob, the evoker's fang, and the projectiles
+// CanSummon reports a type Summon makes: every mob, the evoker's fang, boats and minecarts
+// Helix has, and the projectiles
 // whose definition is summonable (an arrow, not a wither skull).
 func (s *Host) CanSummon(typ string) bool {
 	if s.isProjectile(typ) {
 		t, ok := s.reg.EntityTypes.ByName(typ)
 		return ok && t.Summonable
 	}
-	return typ == nameEvokerFang || s.CanSpawnMob(typ)
+	return typ == nameEvokerFang || isVehicle(typ) || s.CanSpawnMob(typ)
 }
 
 // Summon adds what /summon names at pos, with event run in place of minecraft:entity_spawned when
@@ -133,11 +133,13 @@ func (s *Host) Summon(d *world.Dimension, typ string, pos mgl32.Vec3, yaw float3
 		s.SpawnProjectile(d, spec, pos, mgl32.Vec3{}, 0, nil)
 		return true
 	}
-	method := definition.InitSpawned
-	if event != "" {
-		method = definition.InitEvent
+	if conf, placed, ok := s.summonedVehicle(typ, pos, yaw, event, ""); ok {
+		e := d.NewEntity(conf)
+		placed(e)
+		d.Add(e)
+		return true
 	}
-	o, ok := s.newMob(typ, pos, yaw, method, event)
+	o, ok := s.newMob(typ, pos, yaw, summonMethod(event), event)
 	if !ok {
 		return false
 	}

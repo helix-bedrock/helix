@@ -13,7 +13,8 @@ import (
 // Boats and minecarts taking mobs on board, as BDS's pull_in_entities does: a mob that
 // touches the vehicle gets a free seat when it is a mob (never a player, an item or another
 // vehicle), narrower than passenger_max_width, not riding anything and not leashed. It
-// stays until the vehicle breaks or it dies.
+// stays until the vehicle breaks, it dies or a command takes it off; then the same vehicle
+// takes it again only once it has moved clear and come back.
 
 // pullReach is how far BDS grows a box sideways when it looks for what touches it.
 const pullReach = 0.2
@@ -97,6 +98,12 @@ func (s *Host) pullInMob(v vehicle, lo, hi mgl32.Vec3) {
 		b := rm.Box()
 		if b.Min.X-pullReach >= hi[0] || b.Max.X+pullReach <= lo[0] || b.Min.Y >= hi[1] || b.Max.Y <= lo[1] ||
 			b.Min.Z-pullReach >= hi[2] || b.Max.Z+pullReach <= lo[2] {
+			if om.putOff == e.UniqueID() {
+				om.putOff = 0
+			}
+			continue
+		}
+		if om.putOff == e.UniqueID() {
 			continue
 		}
 		if s.seatMob(v, rm) {

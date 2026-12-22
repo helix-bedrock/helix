@@ -391,6 +391,22 @@ func (m *Mob) startRiding(v *Mob) {
 	v.placeRiders()
 }
 
+// Ride puts the mob on v at once, off what it rode before; false, with nothing changed, when v
+// does not take it. Both must be in the same region. Runs: the region's goroutine, outside the
+// think phase.
+func (m *Mob) Ride(v *Mob) bool {
+	if v == m || m.Dead() || v.Dead() || !v.CanAddRider(m, m) {
+		return false
+	}
+	m.stopRiding(false)
+	m.startRiding(v)
+	return m.ride.vehicle == v.id
+}
+
+// GetOff takes the mob off what it rides and lands it beside. Runs: the region's goroutine,
+// outside the think phase.
+func (m *Mob) GetOff() { m.stopRiding(true) }
+
 // stopRiding takes the mob off what it rides; land puts it where riders get off.
 func (m *Mob) stopRiding(land bool) {
 	if m.ride.vehicle == behavior.NoID {

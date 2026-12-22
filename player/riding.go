@@ -66,14 +66,10 @@ func mount(v vehicle, p *Player) {
 	if seats.Rules().CrouchingSkipInteract && p.Moving(MoveSneaking) {
 		return
 	}
-	if !seats.CanAdd(p) || !p.mountAllowed(v) || !seats.Add(p) {
+	if !seats.CanAdd(p) || !p.mountAllowed(v) {
 		return
 	}
-	p.vehicle = v
-	p.move.fall = 0
-	e := v.rideEntity()
-	e.Send(&packet.SetActorLink{EntityLink: ride.Link(e.UniqueID(), p.uniqueID, protocol.EntityLinkRider)})
-	p.showSeat(true)
+	p.sit(v)
 }
 
 // getOff is the player asking to get off what it rides, by sneaking or the leave button. A

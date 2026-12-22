@@ -85,6 +85,32 @@ func (o *Mob) spawnAllowed(r *world.Region, reason SpawnReason) bool {
 // spawn puts the mob from newMob in r's dimension unless a MobSpawnEvent listener refuses it;
 // false if one did.
 func (o *Mob) spawn(r *world.Region, reason SpawnReason) bool {
+	if !o.admitted(r, reason) {
+		return false
+	}
+	o.add(r.Dimension())
+	return true
+}
+
+// spawnNow is spawn with the mob in r and shown at once, for one that rides or is ridden in the
+// same tick; false too when r does not hold its chunk. Runs: owner of r.
+func (o *Mob) spawnNow(r *world.Region, reason SpawnReason) bool {
+	if !o.admitted(r, reason) {
+		return false
+	}
+	pos, rot := o.start()
+	e, ok := r.AddEntityNow(o.config(pos, rot))
+	if !ok {
+		return false
+	}
+	o.entity = e
+	o.boxed()
+	return true
+}
+
+// admitted readies the mob for its reason to spawn and asks the MobSpawnEvent listeners; false
+// if one refused it.
+func (o *Mob) admitted(r *world.Region, reason SpawnReason) bool {
 	if reason.persists() {
 		o.m.SetPersistent()
 	}
@@ -93,11 +119,7 @@ func (o *Mob) spawn(r *world.Region, reason SpawnReason) bool {
 		// own spawns only, not to loaded, summoned or egg-spawned mobs.
 		o.m.AddSpawnBonus()
 	}
-	if !o.spawnAllowed(r, reason) {
-		return false
-	}
-	o.add(r.Dimension())
-	return true
+	return o.spawnAllowed(r, reason)
 }
 
 // spawnMobFor is SpawnMob on r with the MobSpawnEvent of reason: false if the type has no

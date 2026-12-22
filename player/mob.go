@@ -188,6 +188,9 @@ type Mob struct {
 	// sculkTaken is set when a sculk catalyst took the mob's death: it drops no experience and
 	// no other catalyst takes it.
 	sculkTaken bool
+	// putOff is the unique ID of the boat or minecart a command took the mob off, until it has
+	// moved clear of it: that vehicle does not pull it back in before.
+	putOff int64
 }
 
 // Entity returns the mob's entity.
@@ -260,14 +263,24 @@ func (s *Host) newMobID(uid int64, typ string, pos mgl32.Vec3, yaw float32, meth
 
 // add puts a mob from newMob in the dimension at its current position.
 func (o *Mob) add(d *world.Dimension) {
+	// Set before the entity goes live: its region may tick it before Add returns.
+	o.entity = d.NewEntity(o.config(o.start()))
+	d.Add(o.entity)
+	o.boxed()
+}
+
+// start is where the mob is put into the world, which its movement is sent from.
+func (o *Mob) start() (mgl32.Vec3, world.Rotation) {
 	pos := mglVec(o.m.Pos())
 	_, yaw, head, _ := o.m.Rotation()
 	rot := world.Rotation{Yaw: yaw, HeadYaw: head}
 	o.moves.start(pos, rot, actorMoveDropped, actorMoveFar)
 	o.moves.head = true
-	// Set before the entity goes live: its region may tick it before Add returns.
-	o.entity = d.NewEntity(o.config(pos, rot))
-	d.Add(o.entity)
+	return pos, rot
+}
+
+// boxed keeps the entity's box the mob's own.
+func (o *Mob) boxed() {
 	e := o.entity
 	o.m.SetBoxListener(func(b behavior.Box) { e.SetActorBox(mglVec(b.Min), mglVec(b.Max)) })
 }

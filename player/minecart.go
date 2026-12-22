@@ -280,7 +280,7 @@ func (m *Minecart) spawnPackets(e *world.Entity) []packet.Packet {
 	}
 	add := &packet.AddActor{
 		EntityUniqueID: e.UniqueID(), EntityRuntimeID: e.RuntimeID(), EntityType: m.spec.id,
-		Position: e.Position(), Velocity: m.vel, EntityMetadata: meta,
+		Position: e.Position(), Velocity: m.vel, Yaw: e.Rotation().Yaw, EntityMetadata: meta,
 	}
 	if m.seats != nil {
 		add.EntityLinks = m.seats.Links(e.UniqueID())
