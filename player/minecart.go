@@ -132,8 +132,6 @@ var railExits = [10][6]int32{
 // cartSpec is one kind of minecart.
 type cartSpec struct {
 	id string
-	// block is the item its block drops as, empty for a plain cart.
-	block string
 	// machine is its slots, if it has any. Its window is what the cart says it holds;
 	// opens is the window the client is told to open, which BDS sets apart:
 	// a chest cart opens a plain container and a hopper cart a hopper.
@@ -146,10 +144,10 @@ type cartSpec struct {
 
 var cartSpecs = map[string]*cartSpec{
 	nameMinecart:      {id: nameMinecart, rides: true},
-	nameChestMinecart: {id: nameChestMinecart, block: blockname.Chest, opens: byte(protocol.ContainerTypeContainer), machine: &machineSpec{id: "Chest", size: chestSize, window: byte(protocol.ContainerTypeCartChest)}},
-	nameHopperMinecart: {id: nameHopperMinecart, block: blockname.Hopper, hopper: true, opens: byte(protocol.ContainerTypeHopper),
+	nameChestMinecart: {id: nameChestMinecart, opens: byte(protocol.ContainerTypeContainer), machine: &machineSpec{id: "Chest", size: chestSize, window: byte(protocol.ContainerTypeCartChest)}},
+	nameHopperMinecart: {id: nameHopperMinecart, hopper: true, opens: byte(protocol.ContainerTypeHopper),
 		machine: &machineSpec{id: "Hopper", size: 5, window: byte(protocol.ContainerTypeCartHopper)}},
-	nameTNTMinecart: {id: nameTNTMinecart, block: nameTNT, tnt: true},
+	nameTNTMinecart: {id: nameTNTMinecart, tnt: true},
 }
 
 // Minecart is any of the four minecarts. Its numbers are its own, so a plugin can change
@@ -1048,8 +1046,8 @@ func (m *Minecart) Hurt(r *world.Region, damage float32, by *Player) bool {
 	return true
 }
 
-// Break is BDS's destroy: what is inside spills, and with drops the cart leaves its item
-// and its block's item. A TNT cart in a fire is another matter: see [Minecart.Burn].
+// Break is BDS's destroy: what is inside spills, and with drops the cart leaves
+// its own item, a chest minecart one chest minecart. A TNT cart in a fire is another matter: see [Minecart.Burn].
 func (m *Minecart) Break(r *world.Region, drops bool) {
 	if m.gone {
 		return
@@ -1062,14 +1060,7 @@ func (m *Minecart) Break(r *world.Region, drops bool) {
 		clear(m.chest.items[:size])
 	}
 	if drops {
-		if m.spec.block != "" {
-			at := pos
-			if m.spec.tnt {
-				at[1]++
-			}
-			m.s.spawnItemFor(r, m.s.blockItem(m.spec.block), at, mgl32.Vec3{}, cartDropDelay, 0)
-		}
-		m.s.spawnItemFor(r, ItemStack{Name: nameMinecart, Count: 1}, pos, mgl32.Vec3{}, cartDropDelay, 0)
+		m.s.spawnItemFor(r, ItemStack{Name: m.spec.id, Count: 1}, pos, mgl32.Vec3{}, cartDropDelay, 0)
 	}
 	if m.spec.id == nameChestMinecart {
 		m.s.importantBlockDestroyed(r, pos)
