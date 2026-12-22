@@ -364,7 +364,7 @@ func (m *Minecart) tick(e *world.Entity) {
 	case m.spec.hopper:
 		m.tickHopper(r, pos)
 	case m.spec.tnt:
-		m.tickFuse(r, e)
+		m.tickFuse(r, e, start)
 	}
 }
 
@@ -980,8 +980,10 @@ func (m *Minecart) light(fuse int32) bool {
 	return true
 }
 
-// tickFuse burns the fuse of a lit TNT cart and sets it off at the end.
-func (m *Minecart) tickFuse(r *world.Region, e *world.Entity) {
+// tickFuse burns the fuse of a lit TNT cart and sets it off at the end. As measured on BDS
+// 1.26.70, it goes off at the bottom of the cart where the tick began, at start: one standing
+// on stone breaks only the block below it, one that falls goes off before it lands.
+func (m *Minecart) tickFuse(r *world.Region, e *world.Entity, start mgl32.Vec3) {
 	if !m.lit {
 		return
 	}
@@ -992,7 +994,7 @@ func (m *Minecart) tickFuse(r *world.Region, e *world.Entity) {
 	}
 	m.gone = true
 	if m.s.rules().TNTExplodes {
-		at := e.Position()
+		at := start.Sub(mgl32.Vec3{0, cartOffset, 0})
 		x := NewExplosion(at, cartTNTPower)
 		x.Source, x.Cause, x.Kind = e, DamageEntityExplosion, ExplosionTNTMinecart
 		if !m.s.rules().TNTExplosionDropDecay {
