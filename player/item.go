@@ -84,7 +84,7 @@ func tagsEqual(a, b map[string]any) bool {
 // itemFromNBT reads an item as BDS saves it. An empty compound or a zero
 // count is an empty slot.
 func itemFromNBT(m map[string]any) ItemStack {
-	name, _ := m[nbtkey.Name].(string)
+	name := savedItemName(m)
 	count, _ := m[nbtkey.Count].(uint8)
 	if name == "" || count == 0 {
 		return ItemStack{}
@@ -94,11 +94,12 @@ func itemFromNBT(m map[string]any) ItemStack {
 	s.Block, _ = m[nbtkey.Block].(map[string]any)
 	s.Tag, _ = m[nbtkey.Tag].(map[string]any)
 	s.Tag = packItems(s.Tag)
+	s.upgrade(m)
 	s.fixAux()
 	s.readStored()
 	for k, v := range m {
 		switch k {
-		case "Name", "Count", "Damage", "Block", "tag", "Slot":
+		case "Name", "Count", "Damage", "Block", "tag", "Slot", oldItemID, oldEggIdentifier:
 		default:
 			s.saved[k] = v
 		}
