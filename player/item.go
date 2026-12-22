@@ -3,7 +3,9 @@ package player
 import (
 	"maps"
 	"reflect"
+	"sync"
 
+	"github.com/helix-bedrock/helix-data/data"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/world/nbtkey"
@@ -84,6 +86,7 @@ func itemFromNBT(m map[string]any) ItemStack {
 	s.Block, _ = m[nbtkey.Block].(map[string]any)
 	s.Tag, _ = m[nbtkey.Tag].(map[string]any)
 	s.Tag = packItems(s.Tag)
+	s.fixAux()
 	s.readStored()
 	for k, v := range m {
 		switch k {
@@ -93,6 +96,37 @@ func itemFromNBT(m map[string]any) ItemStack {
 		}
 	}
 	return s
+}
+
+// savedDurability is every item's durability, for items that are read without a Host.
+var savedDurability = sync.OnceValue(func() map[string]data.Durability {
+	b, err := data.BreakPlaceData()
+	if err != nil {
+		return nil // a server does not start without the table (setUpGameplay)
+	}
+	return durabilityTable(b)
+})
+
+// fixAux corrects the aux value of an item just read, as BDS does on load. Old worlds keep
+// the wear of a tool or a piece of armour in its aux value: it moves to the Damage tag,
+// unless the item has one. An aux value that stands for any becomes 0.
+func (s *ItemStack) fixAux() {
+	if s.Meta == 0 {
+		return
+	}
+	if s.Meta == anyAux {
+		s.Meta = 0
+		return
+	}
+	if _, ok := s.Tag[nbtkey.Damage]; ok {
+		return
+	}
+	if most := int32(savedDurability()[s.Name].MaxDamage); most > 0 { //nolint:gosec // a durability is small
+		if s.Meta > 0 {
+			*s = withDamage(*s, min(int32(s.Meta), most))
+		}
+		s.Meta = 0
+	}
 }
 
 // nbt returns the item as BDS saves it: an empty slot in a list with slot
