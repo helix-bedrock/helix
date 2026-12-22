@@ -84,7 +84,7 @@ func (m *Mob) arrive(r *world.Region, a *portalArrival) bool {
 			return false
 		}
 		s.portals.EndPlatform(r)
-		m.Teleport(mgl32.Vec3{float32(arrival[0]) + 0.5, float32(arrival[1]), float32(arrival[2]) + 0.5})
+		m.Teleport(a.target)
 		return true
 	}
 	at := world.BlockAt(a.target)
@@ -184,13 +184,7 @@ func (m *Mob) enterNetherPortal(r *world.Region) {
 		return
 	}
 	feet := m.Position()
-	target := feet
-	switch {
-	case to == mcdb.Nether:
-		target[0], target[2] = target[0]/netherScale, target[2]/netherScale
-	case from == int32(mcdb.Nether):
-		target[0], target[2] = target[0]*netherScale, target[2]*netherScale
-	}
+	target, _ := dimensionPos(mcdb.Dimension(from), to, feet)
 	target[0], target[2] = clampWorld(target[0]), clampWorld(target[2])
 	rg := dest.Range()
 	target[1] = min(max(target[1], float32(rg[0])), float32(rg[1]))
@@ -211,8 +205,7 @@ func (m *Mob) enterEndPortal(r *world.Region) {
 	if s.end == nil {
 		return
 	}
-	arrival := portal.EndArrival
-	feet := mgl32.Vec3{float32(arrival[0]) + 0.5, float32(arrival[1]), float32(arrival[2]) + 0.5}
+	feet, _ := dimensionPos(mcdb.Overworld, mcdb.End, mgl32.Vec3{})
 	m.changeDimension(s.end, feet, &portalArrival{end: true, target: feet})
 }
 

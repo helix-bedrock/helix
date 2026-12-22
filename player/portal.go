@@ -188,19 +188,33 @@ func (p *Player) enterNetherPortal() {
 	eyes := p.entity.Position()
 	feet := eyes.Sub(mgl32.Vec3{0, eyeHeight, 0})
 	along := p.s.portals.Along(mcdb.Dimension(from), world.BlockAt(feet), feet)
-	target := feet
-	switch {
-	case to == mcdb.Nether:
-		target[0], target[2] = target[0]/netherScale, target[2]/netherScale
-	case from == int32(mcdb.Nether):
-		target[0], target[2] = target[0]*netherScale, target[2]*netherScale
-	}
+	target, _ := dimensionPos(mcdb.Dimension(from), to, feet)
 	target[0], target[2] = clampWorld(target[0]), clampWorld(target[2])
 	rg := dest.Range()
 	target[1] = min(max(target[1], float32(rg[0])), float32(rg[1]))
 	p.changeDimension(&dimMove{to: dest, eyes: target.Add(mgl32.Vec3{0, eyeHeight, 0}), rot: p.entity.Rotation(), arrive: func(r *world.Region) bool {
 		return p.arriveAtPortal(r, to, target, along)
 	}})
+}
+
+// dimensionPos is where feet in dimension from is in dimension to: an eighth of it going
+// into the Nether, eight times it coming out, the arrival platform in the End. It reports
+// false from the End to the Nether, which nothing joins.
+func dimensionPos(from, to mcdb.Dimension, feet mgl32.Vec3) (mgl32.Vec3, bool) {
+	switch {
+	case from == to:
+		return feet, true
+	case to == mcdb.End:
+		at := portal.EndArrival
+		return mgl32.Vec3{float32(at[0]), float32(at[1]), float32(at[2])}, true
+	case from == mcdb.End && to == mcdb.Nether:
+		return mgl32.Vec3{}, false
+	case to == mcdb.Nether:
+		return mgl32.Vec3{feet[0] / netherScale, feet[1], feet[2] / netherScale}, true
+	case from == mcdb.Nether:
+		return mgl32.Vec3{feet[0] * netherScale, feet[1], feet[2] * netherScale}, true
+	}
+	return feet, true
 }
 
 // clampWorld keeps a portal trip's x or z within BDS's limit, whole as BDS makes it.
@@ -250,7 +264,7 @@ func (p *Player) enterEndPortal() {
 		return
 	}
 	arrival := portal.EndArrival
-	feet := mgl32.Vec3{float32(arrival[0]), float32(arrival[1]), float32(arrival[2])}
+	feet, _ := dimensionPos(mcdb.Overworld, mcdb.End, mgl32.Vec3{})
 	rot := p.entity.Rotation()
 	rot.Pitch = 0
 	p.changeDimension(&dimMove{to: p.s.end, eyes: feet.Add(mgl32.Vec3{0, eyeHeight, 0}), rot: rot, arrive: func(r *world.Region) bool {

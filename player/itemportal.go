@@ -2,7 +2,6 @@ package player
 
 import (
 	"github.com/go-gl/mathgl/mgl32"
-	"github.com/helix-bedrock/helix/game/portal"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/chunk"
 	"github.com/helix-bedrock/world/cube"
@@ -54,8 +53,8 @@ func (s *Host) endPortalTarget(d *world.Dimension) (*world.Dimension, mgl32.Vec3
 	if s.end == nil {
 		return nil, mgl32.Vec3{}, false
 	}
-	arrival := portal.EndArrival
-	return s.end, mgl32.Vec3{float32(arrival[0]), float32(arrival[1]), float32(arrival[2])}, true
+	feet, _ := dimensionPos(mcdb.Overworld, mcdb.End, mgl32.Vec3{})
+	return s.end, feet, true
 }
 
 // itemEndPortal sends a dropped item that touches an end portal through it, as BDS sends
