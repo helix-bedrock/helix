@@ -111,6 +111,7 @@ func TestDispenserShearsMobs(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			s := newShearScene(t)
+			freeze(s.d)
 			o := s.spawn(t, c.typ, c.event, mgl32.Vec3{})
 			onRegion(s.d, func(r *world.Region) {
 				if c.typ == entityname.Sheep && c.item != "" {

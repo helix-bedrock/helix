@@ -293,6 +293,7 @@ func TestDispensedFireChargeLights(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			p, d := shotScene(t, itemname.FireCharge)
+			freeze(d)
 			var before uint32
 			onRegion(d, func(r *world.Region) {
 				setNamed(t, p, r, c.at, c.block, c.states)

@@ -33,6 +33,11 @@ func onRegion(d *world.Dimension, fn func(r *world.Region)) {
 	regiontest.Run(d, mcdb.ChunkPos{}, fn)
 }
 
+// freeze stops the world's ticks but for those a wait runs, so a test does its next step at the
+// same tick however late the machine gives it its turn. Freeze before what must not go on
+// unseen: a mob that walks off or burns in the sun, a shot in flight, an item on its way.
+func freeze(d *world.Dimension) { d.Scheduler().Freeze() }
+
 // waitRegion runs cond on the region owning chunk 0,0 in every one of its ticks until it holds,
 // with the world sprinting (regiontest.Wait). cond may end the test (Fatal).
 func waitRegion(t *testing.T, d *world.Dimension, cond func(r *world.Region) bool) {

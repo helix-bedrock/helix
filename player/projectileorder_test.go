@@ -53,6 +53,7 @@ func flyScene(t *testing.T, ticks int, flights ...flyer) (hits []flightHit, ends
 		}
 		return true
 	})
+	freeze(d)
 	// The scenes were measured on BDS with more projectile places than entities ticking, so
 	// that the ticked order decides (world.Region.flightOrder): 16 projectiles added and
 	// removed leave their places in the lists.

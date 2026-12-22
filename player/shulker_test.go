@@ -19,6 +19,8 @@ func TestShulker(t *testing.T) {
 	t.Parallel()
 	p, d, y := cartWorld(t, "minecraft:stone", nil)
 	p.s.setUpMobs()
+	freeze(d)
+	onRegion(d, func(r *world.Region) { setNamed(t, p, r, cube.Pos{8, y, 8}, "minecraft:stone", nil) })
 	o, ok := p.s.SpawnMobEvent(d, "minecraft:shulker", mgl32.Vec3{8.5, float32(y) + 1, 8.5}, 0, "")
 	if !ok {
 		t.Skip("no shulker definition")

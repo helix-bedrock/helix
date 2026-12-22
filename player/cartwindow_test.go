@@ -249,6 +249,7 @@ func TestItemWalledInRisesOut(t *testing.T) {
 	p, d, y := cartWorld(t, "minecraft:air", nil)
 	stone, _ := p.s.reg.Blocks.StateID("minecraft:stone", nil)
 	at := cube.Pos{4, y + 1, 4}
+	freeze(d)
 	var i *ItemActor
 	onRegion(d, func(r *world.Region) {
 		for _, f := range []cube.Face{cube.FaceDown, cube.FaceUp, cube.FaceNorth, cube.FaceSouth, cube.FaceWest, cube.FaceEast} {

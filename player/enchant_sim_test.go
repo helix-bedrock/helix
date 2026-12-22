@@ -76,6 +76,7 @@ func meleeHit(t *testing.T, p *Player, d *world.Dimension, typ string, held Item
 func TestMeleeEnchantments(t *testing.T) {
 	t.Parallel()
 	p, d := meleeScene(t)
+	freeze(d)
 	sword := ItemStack{Name: "minecraft:iron_sword", Count: 1}
 	// An iron sword does 7. Melee enchantments add their sum floored: Sharpness V 6.25 to 6,
 	// Smite V 12.5 to 12 on the undead only, Bane I 2.5 to 2 on arthropods only. A zombie's
@@ -173,6 +174,7 @@ func bowShotAt(t *testing.T, p *Player, d *world.Dimension, typ string, bow Item
 func TestBowEnchantments(t *testing.T) {
 	t.Parallel()
 	p, d := meleeScene(t)
+	freeze(d)
 	bow := ItemStack{Name: "minecraft:bow", Count: 1}
 	// A part draw (no critical) does 4 here; Power multiplies by 1.25 + 0.25 a level before
 	// rounding up, Punch pushes 1.6 a level more along the flight, Flame burns 5 seconds,

@@ -111,6 +111,7 @@ func TestArrowSticksThenFalls(t *testing.T) {
 		setNamed(t, p, r, at, "minecraft:stone", nil)
 	})
 	spec, _ := p.s.projectileSpec(nameArrow, arrowGroupPlayer)
+	freeze(d)
 	var arrow *Projectile
 	onRegion(d, func(r *world.Region) {
 		arrow = p.s.SpawnProjectile(r.Dimension(), spec, mgl32.Vec3{3.5, float32(y) + 0.5, 4.5}, mgl32.Vec3{0, 0, 1}, spec.Power, nil)

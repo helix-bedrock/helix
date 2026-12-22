@@ -16,15 +16,14 @@ import (
 // or the suspicious stew of the flower a brown one was fed, which is used up with it.
 func TestMilkMooshroom(t *testing.T) {
 	t.Parallel()
-	p, d := apiWorldOf(t, func(*Setup) {}, true)
-	p.s.setUpMobs()
+	p, d := meleeScene(t)
 	tables, err := loot.NewEntityTables()
 	if err != nil {
 		t.Fatal(err)
 	}
 	p.s.entityLoot = tables
-	p.flush = func() {}
 	p.gameMode = GameModeSurvival
+	freeze(d)
 	var o *Mob
 	onRegion(d, func(*world.Region) {
 		o, _ = p.s.SpawnMobEvent(d, entityname.Mooshroom, p.entity.Position().Add(mgl32.Vec3{1, 0, 0}), 0, "minecraft:ageable_grow_up")
@@ -49,12 +48,14 @@ func TestMilkMooshroom(t *testing.T) {
 				}
 			}
 		})
+		waitTicks(t, d, 1) // what an event changes in the mob comes with its next tick
 		return got
 	}
 	if s := milk(); s.Name != itemname.MushroomStew {
 		t.Errorf("no flower: %+v", s)
 	}
 	runIn(t, d, func(*world.Region) { o.m.Event("minecraft:ate_allium", 0) })
+	waitTicks(t, d, 1)
 	if s := milk(); s.Name != itemname.SuspiciousStew || s.Meta != 7 {
 		t.Errorf("fed an allium: %+v", s)
 	}

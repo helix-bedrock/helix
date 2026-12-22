@@ -20,6 +20,7 @@ func TestHappyGhastHarnessRide(t *testing.T) {
 	p, d := apiWorldOf(t, func(*Setup) {}, true)
 	p.s.setUpMobs()
 	p.flush = func() {}
+	freeze(d)
 	var o *Mob
 	var ok bool
 	onRegion(d, func(*world.Region) {
@@ -63,7 +64,9 @@ func TestHappyGhastHarnessRide(t *testing.T) {
 		waitRegion(t, d, func(*world.Region) bool { o.m.Steer(pitch, 0, 0, fwd, false, -1); n++; return n > 20 })
 		return pos().Sub(a)
 	}
-	steer(0, 0) // let what it had before the ride die down
+	// Let what it had before the ride die down.
+	steer(0, 0)
+	steer(0, 0)
 	if m := steer(0, 0); m.Len() > 0.1 {
 		t.Fatalf("no input: moved %v", m)
 	}

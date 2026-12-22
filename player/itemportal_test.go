@@ -111,6 +111,7 @@ func TestOrbSpread(t *testing.T) {
 func TestOrbSizesStay(t *testing.T) {
 	t.Parallel()
 	p, d := meleeScene(t)
+	freeze(d)
 	const first, later = 960, 3
 	orbs := func(r *world.Region) (list []*XPOrb, values []int32) {
 		for _, e := range r.AppendEntitiesIn(nil, 0, 0, 15, 15) {
