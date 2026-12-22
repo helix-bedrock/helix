@@ -17,7 +17,7 @@ import (
 
 // TestSimulationEdge checks the ring of chunks beside a simulation zone is loaded but not ticked, and
 // that a saved entity there comes into the world when its chunk first ticks, then is there
-// whenever the chunk is loaded.
+// whenever the chunk is loaded until it left every view.
 func TestSimulationEdge(t *testing.T) {
 	reg := vanillaRegistry(t)
 	d, db := openDim(t, reg, t.TempDir())
@@ -33,6 +33,7 @@ func TestSimulationEdge(t *testing.T) {
 		}
 		return saved.ID == 7
 	})
+	d.SetEntityLook(func(*Entity, *Seen, bool) {})
 	ticket := d.KeepLoaded(Chunks(edge), false)
 	runAt(t, d, edge, func(r *Region) {
 		r.AddLoadedEntity(edge, EntityConfig{Pos: mgl32.Vec3{88, 0, 8}, UniqueID: 7, RuntimeID: 7, Save: save})
@@ -46,6 +47,9 @@ func TestSimulationEdge(t *testing.T) {
 		}
 		return !<-done
 	})
+	// forgotten waits until the released cow is forgotten, as no player sees its chunk.
+	forgotten := func() { waitFor(t, "the entity to be forgotten", func() bool { return d.RestingCount() == 0 }) }
+	forgotten()
 
 	v := d.AddViewer(func(packet.Packet) {}, func() {})
 	defer v.Close()
@@ -78,6 +82,9 @@ func TestSimulationEdge(t *testing.T) {
 	at(-2, false, false, 0) // out of the zone, still in view
 	at(0, true, false, 1)   // loaded again
 	at(-8, false, false, 0) // out of view
+	forgotten()
+	at(0, true, false, 0) // unloaded meanwhile: asleep until it ticks
+	at(1, true, true, 1)
 	at(0, true, false, 1)
 	// The ring is every chunk beside the zone, in the view, and nothing more.
 	held := heldChunks(d.conf.SimulationDistance, radius)

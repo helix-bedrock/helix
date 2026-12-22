@@ -17,6 +17,9 @@ import (
 type Scheduler struct {
 	// regions counts the regions of every dimension of the world.
 	regions atomic.Int32
+	// seenOutside is set once something on no region, such as a plugin's command, looked
+	// through the entities (Dimension.AppendSeen).
+	seenOutside atomic.Bool
 
 	mu    sync.Mutex
 	queue regionQueue

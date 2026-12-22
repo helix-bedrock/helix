@@ -318,7 +318,7 @@ func moveVictim(h *player.Host, t command.Target, dim *world.Dimension, feet mgl
 		})
 	case player.EntityTarget:
 		if v.Teleport(h, dim, feet, face(v.Rotation(), feet)) {
-			v.Entity().Dimension().CheckEntityChunks()
+			v.Dimension().CheckEntityChunks()
 		}
 	}
 }

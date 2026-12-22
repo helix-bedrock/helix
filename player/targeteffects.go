@@ -20,6 +20,9 @@ func (t EntityTarget) targetMob() (*Mob, bool) {
 
 // IsMob reports whether the entity can have effects: a mob, as BDS's /effect asks.
 func (t EntityTarget) IsMob() bool {
+	if d := t.detail(); d != nil {
+		return d.mob
+	}
 	_, ok := t.targetMob()
 	return ok
 }

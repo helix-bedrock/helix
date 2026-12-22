@@ -193,7 +193,7 @@ func (c *ContextSource) RunOnExecutor(fn func(c *ContextSource)) (now bool) {
 		// What it was positioned at belongs to the region left, unless it is the executor.
 		if at, ok := cp.posEntity.(EntityTarget); ok {
 			cp.posEntity = nil
-			if e, ok := t.(EntityTarget); ok && e.e == at.e {
+			if e, ok := t.(EntityTarget); ok && e.UniqueID() == at.UniqueID() {
 				cp.posEntity = t
 			}
 		}
@@ -249,7 +249,7 @@ func TargetPosition(t command.Target) (feet mgl32.Vec3, rot world.Rotation, dim 
 		}
 		return st.Position, st.Rotation, dim, true
 	case EntityTarget:
-		return e.feet(), e.Rotation(), e.e.Dimension(), true
+		return e.feet(), e.Rotation(), e.Dimension(), true
 	}
 	return mgl32.Vec3{}, world.Rotation{}, nil, false
 }

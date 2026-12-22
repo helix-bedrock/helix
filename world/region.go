@@ -122,9 +122,11 @@ type Region struct {
 	// late is drain's scratch list of the work it leaves for the next tick.
 	late []entry
 
-	inMu sync.Mutex
-	in   []entry
-	run  []entry
+	// seenNext is the entity publishEntity writes down.
+	seenNext Seen
+	inMu     sync.Mutex
+	in       []entry
+	run      []entry
 
 	// Owned by the region's tick, and by the dimension while it does not
 	// tick.
@@ -749,9 +751,13 @@ func (r *Region) release(pos mcdb.ChunkPos) {
 	}
 	delete(r.holds, pos)
 	if c, ok := r.chunks[pos]; ok {
+		resting := r.restEntities(pos)
 		r.save(c, true, true)
 		r.d.keepUnstored(c)
 		r.unloadChunkEntities(pos)
+		if resting {
+			r.restDone(pos)
+		}
 		delete(r.chunks, pos)
 		c.ticks.release()
 		c.randomTicks.release()
@@ -839,11 +845,15 @@ func (r *Region) arrive(pos mcdb.ChunkPos, col *chunk.Column, nc *NetChunk, how 
 	}
 	r.chunks[pos] = c
 	r.joinLight(c)
+	resting := r.restWaking(pos)
 	if c.asleep = r.arrivesAsleep(pos); c.asleep {
 		// It may never tick to be saved for that: kept as made, as one only seen is (loadView).
 		c.dirty = c.dirty || how.generated
 	} else {
 		c.savedLive = r.loadEntities(c)
+	}
+	if resting != nil {
+		r.restWoke(pos, resting)
 	}
 	r.loadBlockEntities(c, live)
 	fns := r.awaiting[pos]

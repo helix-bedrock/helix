@@ -137,9 +137,7 @@ func (h *Host) selectFrom(self *Player, in selectorSight, dim *world.Dimension, 
 		for _, r := range in.regions {
 			list = h.appendSelectedEntities(list, r, &filter)
 		}
-		if in.others {
-			list = h.appendSeenEntities(list, in.regions, &filter)
-		}
+		list = h.appendSeenEntities(list, in, &filter)
 	}
 	list = orderSelected(list, sel)
 	out := make([]command.Target, len(list))
@@ -168,6 +166,7 @@ func (h *Host) appendSelectedEntities(list []selected, r *world.Region, f *selec
 			continue
 		}
 		t := EntityTarget{e: e}
+		t.ensureReady()
 		if h.matchesEntity(t, f) {
 			list = append(list, selected{t: t, dist: e.Position().Sub(f.at).Len()})
 		}
@@ -194,7 +193,7 @@ func (h *Host) matchesScores(k scoreboard.Key, sel command.Selector) bool {
 // matchesEntity checks an entity against a selector's arguments; any player-only one (m, l,
 // lm) leaves it out. Runs: the entity's region, or anywhere for one of another region.
 func (h *Host) matchesEntity(t EntityTarget, f *selectorFilter) bool {
-	if t.seen == nil && t.e.Region() == nil || f.elsewhere(t.e.Dimension()) || f.turned && !f.facing(t.Rotation()) {
+	if t.seen == nil && t.e.Region() == nil || f.elsewhere(t.Dimension()) || f.turned && !f.facing(t.Rotation()) {
 		return false
 	}
 	if f.boxed {
@@ -215,7 +214,7 @@ func (h *Host) matchesEntity(t EntityTarget, f *selectorFilter) bool {
 			}
 			ok = t.entityType() == want
 		case "tag":
-			ok = matchesTag(t.e, a.Value)
+			ok = matchesTag(t.Tags(), a.Value)
 		case "family":
 			ok = inFamily(t.families(h), a.Value)
 		case "m", "l", "lm":
@@ -243,19 +242,16 @@ func (h *Host) matchesEntity(t EntityTarget, f *selectorFilter) bool {
 			return false
 		}
 	}
-	return h.matchesScores(scoreboard.EntityKey(t.e.UniqueID()), f.sel)
+	return h.matchesScores(scoreboard.EntityKey(t.UniqueID()), f.sel)
 }
 
-// matchesTag checks an entity against a selector's tag argument: an empty one asks for an
+// matchesTag checks an entity's tags against a selector's tag argument: an empty one asks for an
 // entity with no tags.
-func matchesTag(e *world.Entity, tag string) bool {
-	if e == nil {
-		return false
-	}
+func matchesTag(tags []string, tag string) bool {
 	if tag == "" {
-		return len(e.Tags()) == 0
+		return len(tags) == 0
 	}
-	return e.HasTag(tag)
+	return slices.Contains(tags, tag)
 }
 
 // selectorAxes are the selector arguments that move its origin, with their axis.
@@ -349,7 +345,7 @@ func (f *selectorFilter) matchesPlayer(p *Player) bool {
 		case "type":
 			ok = a.Value == "player" || a.Value == "minecraft:player"
 		case "tag":
-			ok = matchesTag(p.entity, a.Value)
+			ok = p.entity != nil && matchesTag(p.entity.Tags(), a.Value)
 		case "family":
 			ok = inFamily(p.s.actorShapes[registry.Player].families, a.Value)
 		case "m":

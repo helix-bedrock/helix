@@ -15,13 +15,66 @@ type EntityTarget struct {
 	e *world.Entity
 	// seen is what is known of an entity of another region, nil for one of the command's own.
 	seen *world.Seen
+	// rest is the entity in a chunk Helix released and BDS keeps, with e nil and seen set: a
+	// change loads its chunk for it.
+	rest *world.Resting
 }
 
 // typedOwner is an entity owner that knows its entity type, such as a mob.
 type typedOwner interface{ Type() string }
 
-// Entity is the picked entity.
+// Entity is the picked entity, nil for one in a released chunk (RunOnTarget has it).
 func (t EntityTarget) Entity() *world.Entity { return t.e }
+
+// UniqueID is the entity's unique ID. Runs: anywhere.
+func (t EntityTarget) UniqueID() int64 {
+	if t.rest != nil {
+		return t.rest.UniqueID()
+	}
+	return t.e.UniqueID()
+}
+
+// Dimension is the dimension the entity is in. Runs: anywhere.
+func (t EntityTarget) Dimension() *world.Dimension {
+	if t.rest != nil {
+		return t.rest.Dimension()
+	}
+	return t.e.Dimension()
+}
+
+// Tags are the entity's tags; read only. Runs: anywhere.
+func (t EntityTarget) Tags() []string {
+	if t.rest != nil {
+		return t.rest.Tags()
+	}
+	return t.e.Tags()
+}
+
+// AddTag puts a tag on the entity; false if it has it already. Runs: anywhere.
+func (t EntityTarget) AddTag(tag string) bool {
+	if t.rest != nil {
+		return t.rest.AddTag(tag)
+	}
+	return t.e.AddTag(tag)
+}
+
+// RemoveTag takes a tag off the entity; false if it does not have it. Runs: anywhere.
+func (t EntityTarget) RemoveTag(tag string) bool {
+	if t.rest != nil {
+		return t.rest.RemoveTag(tag)
+	}
+	return t.e.RemoveTag(tag)
+}
+
+// doom hides an entity of another region or a released chunk from selectors until the queued
+// command that ends it has run.
+func (t EntityTarget) doom() {
+	if t.rest != nil {
+		t.rest.Doom()
+		return
+	}
+	t.e.Doom()
+}
 
 // Name is the entity's name tag, else its type without the namespace.
 func (t EntityTarget) Name() string {
@@ -55,7 +108,7 @@ func Kill(t command.Target) {
 		t.Run(func(p *Player) { p.TakeDamage(math.MaxFloat32, DamageSource{Cause: DamageSelfDestruct}) })
 	case EntityTarget:
 		if t.seen != nil {
-			t.e.Doom()
+			t.doom()
 			RunOnTarget(t, Kill)
 			return
 		}

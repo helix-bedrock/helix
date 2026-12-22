@@ -83,7 +83,7 @@ func newTestPlugin(did *calls, name string, needs ...string) *testPlugin {
 	return &testPlugin{info: helix.Info{Name: name, Description: "A test.", Version: "1.0.0", Dependencies: needs}, did: did}
 }
 
-func testConfig(t *testing.T, plugins ...helix.AnyPlugin) helix.Config {
+func testConfig(t testing.TB, plugins ...helix.AnyPlugin) helix.Config {
 	t.Helper()
 	conf := helix.DefaultConfig()
 	conf.WorldsDir, conf.Log, conf.Plugins = t.TempDir(), slog.New(slog.DiscardHandler), plugins
@@ -93,7 +93,7 @@ func testConfig(t *testing.T, plugins ...helix.AnyPlugin) helix.Config {
 }
 
 // runServer starts a server and returns it once its plugins were enabled, and what stops it.
-func runServer(t *testing.T, conf helix.Config) (s *helix.Server, stop func()) {
+func runServer(t testing.TB, conf helix.Config) (s *helix.Server, stop func()) {
 	t.Helper()
 	s, err := helix.New(conf)
 	if err != nil {
@@ -135,7 +135,7 @@ func squareLoaded(r *world.Region, n int32) bool {
 	return true
 }
 
-func waitFor(t *testing.T, what string, ok func() bool) {
+func waitFor(t testing.TB, what string, ok func() bool) {
 	t.Helper()
 	for end := time.Now().Add(time.Minute); !ok(); time.Sleep(5 * time.Millisecond) {
 		if time.Now().After(end) {

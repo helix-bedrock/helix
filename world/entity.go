@@ -38,9 +38,12 @@ type Entity struct {
 	// removed is set from anywhere by Remove.
 	inMu    sync.Mutex
 	removed bool
+	// unloaded is set once its chunk unloaded: what is queued on it then goes to the entity
+	// made of its save. Guarded by inMu.
+	unloaded bool
 	// todo is what commands of other regions queued on it (Do), and seen what they see of it,
 	// nil until its region wrote it down (publishSeen). Guarded by inMu.
-	todo []func(*Region)
+	todo []func(*Region, *Entity)
 	seen *seenState
 	// rollAt is its place on the dimension's roll, from 1; 0 while it is not there. Guarded
 	// by the roll's lock.
@@ -921,6 +924,14 @@ func (r *Region) unloadChunkEntities(pos mcdb.ChunkPos) {
 func unload(e *Entity) {
 	e.gone = true
 	e.d.roll.drop(e)
+	e.inMu.Lock()
+	e.unloaded = true
+	todo := e.todo
+	e.todo = nil
+	e.inMu.Unlock()
+	for _, fn := range todo {
+		e.d.doAt(e.chunk, e.conf.UniqueID, fn, findTries)
+	}
 	if e.conf.Unloaded != nil {
 		e.conf.Unloaded(e)
 	}

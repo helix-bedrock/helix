@@ -30,11 +30,14 @@ func RunEntityEvent(t command.Target, event string) (entityType string, ran bool
 		_, ok := t.s.playerEvents[event]
 		return entityname.Player, ok
 	case EntityTarget:
-		if m, ok := t.e.Owner().(*Mob); ok {
-			if t.seen != nil {
+		if d := t.detail(); d != nil {
+			ran = d.def != nil && d.def.Events[event] != nil
+			if ran {
 				RunOnTarget(t, func(t command.Target) { RunEntityEvent(t, event) })
-				return m.Type(), m.m.HasEvent(event)
 			}
+			return d.typ, ran
+		}
+		if m, ok := t.e.Owner().(*Mob); ok {
 			return m.Type(), m.RunEvent(event)
 		}
 		return t.entityType(), false

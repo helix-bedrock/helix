@@ -173,7 +173,7 @@ func rides(rider, on command.Target) bool {
 	case *player.Player:
 		return t.RideID() == id
 	case player.EntityTarget:
-		return t.Entity().UniqueID() == id
+		return t.UniqueID() == id
 	}
 	return false
 }

@@ -1,7 +1,6 @@
 package world
 
 import (
-	"slices"
 	"sync"
 
 	"github.com/go-gl/mathgl/mgl32"
@@ -42,6 +41,9 @@ type seenState struct {
 	Seen
 	// set is whether a region wrote Seen yet.
 	set bool
+	// stale is set when a command changed the entity, so everything is looked at again. Owned by
+	// the entity's region.
+	stale bool
 	// doomed is set while a queued command that ends the entity has not run (Entity.Doom).
 	doomed bool
 }
@@ -84,38 +86,75 @@ func (l *entityRoll) drop(e *Entity) {
 // the end of the tick.
 func (r *Region) publishSeen() {
 	look := r.d.entityLook.Load()
-	if look == nil || r.d.sched.regions.Load() < 2 {
+	if look == nil || r.d.sched.regions.Load() < 2 && !r.d.sched.seenOutside.Load() {
 		return
 	}
 	for _, e := range r.entities {
-		if e.conf.Viewer != nil {
-			continue
+		if e.conf.Viewer == nil {
+			r.publishEntity(e, *look, false)
 		}
-		s := e.seen
-		if s == nil {
-			s = &seenState{}
-		}
-		all := !s.set || (r.ticks+e.conf.RuntimeID)%seenEvery == 0
-		e.inMu.Lock()
-		s.Pos, s.Rot, s.set = e.pos, e.rot, true
-		s.doomed = s.doomed && len(e.todo) > 0
-		(*look)(e, &s.Seen, all)
-		e.seen = s
-		e.inMu.Unlock()
 	}
 }
 
-// AppendSeen appends to dst the dimension's entities outside region r, which may be nil, as
-// their regions last left them: none removed, dead or about to be ended by a command. Runs:
-// anywhere.
-func (d *Dimension) AppendSeen(dst []SeenEntity, r *Region) []SeenEntity {
-	if r != nil && d.sched.regions.Load() < 2 {
+// publishEntity writes down one entity, doomed when a command is about to end it. Runs: owner.
+func (r *Region) publishEntity(e *Entity, look EntityLook, doomed bool) {
+	s := e.seen
+	if s == nil {
+		s = &seenState{}
+	}
+	all := !s.set || s.stale || (r.ticks+e.conf.RuntimeID)%seenEvery == 0
+	// Only its region writes it, so it is worked out without the lock.
+	next := &r.seenNext
+	*next = s.Seen
+	next.Pos, next.Rot = e.pos, e.rot
+	look(e, next, all)
+	e.inMu.Lock()
+	s.Seen, s.set, s.stale = *next, true, false
+	s.doomed = doomed || s.doomed && len(e.todo) > 0
+	e.seen = s
+	e.inMu.Unlock()
+}
+
+// AppendSeen appends to dst the dimension's entities as they were last written down: with
+// others those outside region r, which may be nil, as their regions left them, and always those
+// of released chunks that BDS has loaded (resting.go), of the chunks within w. None is removed,
+// dead or about to be ended by a command. Runs: anywhere.
+func (d *Dimension) AppendSeen(dst []SeenEntity, r *Region, others bool, w SeenWithin) []SeenEntity {
+	if others && r == nil && !d.sched.seenOutside.Load() {
+		// From here on a lone region writes its entities down too.
+		d.sched.seenOutside.Store(true)
+	}
+	others = others && (r == nil || d.sched.regions.Load() >= 2)
+	resting := d.rest.count.Load() > 0
+	if !others && !resting {
 		return dst
 	}
+	var zones loadedZones
+	if resting {
+		zones = d.loadedZones()
+	}
+	// Both under one lock, so an entity whose chunk is released or loaded meanwhile is in one.
 	d.roll.mu.Lock()
-	list := slices.Clone(d.roll.list)
-	d.roll.mu.Unlock()
-	for _, e := range list {
+	if !resting && d.rest.count.Load() > 0 {
+		// A chunk was released since: the zones, which are not read under the lock, are needed.
+		d.roll.mu.Unlock()
+		zones, resting = d.loadedZones(), true
+		d.roll.mu.Lock()
+	}
+	defer d.roll.mu.Unlock()
+	from := len(dst)
+	if others {
+		dst = d.appendLive(dst, r)
+	}
+	if resting {
+		dst = append(dst[:from], d.rest.appendResting(dst[from:], &zones, &w)...)
+	}
+	return dst
+}
+
+// appendLive appends the entities on the roll outside region r. Runs: under the roll's lock.
+func (d *Dimension) appendLive(dst []SeenEntity, r *Region) []SeenEntity {
+	for _, e := range d.roll.list {
 		if r != nil && e.Region() == r {
 			continue
 		}
@@ -128,9 +167,11 @@ func (d *Dimension) AppendSeen(dst []SeenEntity, r *Region) []SeenEntity {
 	return dst
 }
 
-// SeenEntity is an entity of another region with what is seen of it.
+// SeenEntity is an entity of another region, Entity, or of a released chunk, Rest, with what is
+// seen of it.
 type SeenEntity struct {
 	Entity *Entity
+	Rest   *Resting
 	Seen   Seen
 }
 
@@ -155,13 +196,29 @@ func (r *Region) CoversAround(lo, hi mgl32.Vec3) bool {
 }
 
 // Do queues fn for the entity's next tick, on the region it is in then: before the players'
-// input, in the order asked. It goes with the entity from region to region and is dropped with
-// it when it is gone. Runs: anywhere.
-func (e *Entity) Do(fn func(r *Region)) {
+// input, in the order asked. It goes with the entity from region to region, and to the one made
+// of its save, which fn is then given, when its chunk unloads or a command moves it away. It is
+// dropped when the entity is gone. Runs: anywhere.
+func (e *Entity) Do(fn func(r *Region, e *Entity)) {
 	e.inMu.Lock()
-	e.todo = append(e.todo, fn)
+	unloaded := e.unloaded
+	if !unloaded {
+		e.todo = append(e.todo, fn)
+	}
 	e.inMu.Unlock()
+	if unloaded {
+		e.d.doAt(e.chunk, e.conf.UniqueID, fn, findTries)
+		return
+	}
 	e.d.asked.Store(true)
+}
+
+// runAsked runs what a command of another region asked of the entity. Runs: owner.
+func (e *Entity) runAsked(r *Region, fn func(r *Region, e *Entity)) {
+	fn(r, e)
+	if e.seen != nil {
+		e.seen.stale = true
+	}
 }
 
 // Doom has no selector of another region find the entity any more: for a command that ends it,
@@ -196,11 +253,15 @@ func (r *Region) runTodo() {
 		fns := e.todo
 		e.todo = nil
 		e.inMu.Unlock()
-		for _, fn := range fns {
+		r.d.askAgain(e.chunk, false)
+		for i, fn := range fns {
 			if e.gone || e.region != r || e.Removed() {
+				for _, fn := range fns[i:] {
+					r.d.doAt(e.chunk, e.conf.UniqueID, fn, findTries)
+				}
 				break
 			}
-			fn(r)
+			e.runAsked(r, fn)
 		}
 	}
 }

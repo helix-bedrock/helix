@@ -5,6 +5,7 @@ import (
 
 	"github.com/helix-bedrock/helix/command"
 	"github.com/helix-bedrock/helix/player"
+	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 )
 
@@ -163,8 +164,9 @@ func (c playAnimation) Run(src command.Source, out *command.Output) {
 		pk.Controller = c.Controller.Value
 	}
 	for _, t := range c.Entity.List {
-		if e := entityOf(t); e != nil {
-			pk.EntityRuntimeIDs = append(pk.EntityRuntimeIDs, e.RuntimeID())
+		// One in a released chunk is on no screen.
+		if e, ok := t.(interface{ Entity() *world.Entity }); ok && e.Entity() != nil {
+			pk.EntityRuntimeIDs = append(pk.EntityRuntimeIDs, e.Entity().RuntimeID())
 		}
 	}
 	h.Broadcast(pk)

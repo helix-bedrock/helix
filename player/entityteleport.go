@@ -19,6 +19,9 @@ func (t EntityTarget) feet() mgl32.Vec3 {
 
 // feetOffset is how far the entity's position lies above its feet.
 func (t EntityTarget) feetOffset() float32 {
+	if d := t.detail(); d != nil {
+		return d.feet
+	}
 	switch t.e.Owner().(type) {
 	case *PrimedTNT:
 		return tntHalfSize

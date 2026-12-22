@@ -40,6 +40,9 @@ func attackerOn(r *world.Region, by command.Target) (*Player, *Mob) {
 			return by, nil
 		}
 	case EntityTarget:
+		if by.e == nil {
+			return nil, nil
+		}
 		if m, ok := by.e.Owner().(*Mob); ok && by.e.Region() == r {
 			return nil, m
 		}

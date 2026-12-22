@@ -250,6 +250,9 @@ func (t EntityTarget) body(h *Host) (lo, hi mgl32.Vec3) {
 // entityType is the identifier the selector's type argument compares with, "" for an entity
 // a plugin made its own way.
 func (t EntityTarget) entityType() string {
+	if d := t.detail(); d != nil {
+		return d.typ
+	}
 	switch o := t.e.Owner().(type) {
 	case typedOwner:
 		return o.Type()

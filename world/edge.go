@@ -25,9 +25,10 @@ import (
 //
 // The saved entities of a chunk that loads there are not in the world until it first ticks, as
 // on BDS: after a restart a dispenser finds no sheep across the edge until a player has come
-// close enough once. From then on BDS has them there whenever the chunk is loaded, also after the
-// player was far away for minutes. Dimension.ticked remembers which chunks those are, as Helix
-// lets go of them in between.
+// close enough once. From then on they are awake until BDS unloads the chunk, that is until it
+// is in no view, declared area or reach of a ticking area; after that they wait for its next
+// tick again (measured on 1.26.70). Dimension.ticked remembers which chunks are awake, as Helix
+// lets go of them in between, and resting.go what a command finds there meanwhile.
 //
 // A ticking area has the same ring: the chunks beside it that are in a player's view are held
 // for that view, loaded, not ticked, so a blast or a flow at the area's edge changes them at once
@@ -184,6 +185,16 @@ func (t *tickedChunks) add(pos mcdb.ChunkPos) {
 		t.squares[square] = s
 	}
 	s[row] |= bit
+}
+
+// remove takes the chunk at pos out of the set.
+func (t *tickedChunks) remove(pos mcdb.ChunkPos) {
+	square, row, bit := t.at(pos)
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if s := t.squares[square]; s != nil {
+		s[row] &^= bit
+	}
 }
 
 // has reports whether the chunk at pos is in the set.

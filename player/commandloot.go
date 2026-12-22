@@ -40,6 +40,10 @@ func (h *Host) rollStacks(table string, c *loot.EntityContext) []ItemStack {
 // to ask for. Runs: the target's region.
 func (h *Host) KillLoot(t command.Target, tool ItemStack, killer *Player) ([]ItemStack, bool) {
 	e, ok := t.(EntityTarget)
+	if ok && e.rest != nil {
+		// What it would drop is not known without its chunk.
+		return nil, e.entityType() != itemEntityID
+	}
 	if !ok {
 		return nil, true
 	}

@@ -7,7 +7,6 @@ import (
 
 	"github.com/helix-bedrock/helix/command"
 	"github.com/helix-bedrock/helix/player"
-	"github.com/helix-bedrock/helix/world"
 )
 
 // /tag as BDS 1.26.70 has it: words put on players and entities, saved with them, which the
@@ -57,7 +56,7 @@ func (c tagChange) Run(_ command.Source, out *command.Output) {
 	}
 	var changed []string
 	for _, t := range c.Entity.List {
-		e := entityOf(t)
+		e := taggedOf(t)
 		if e == nil {
 			continue
 		}
@@ -85,7 +84,7 @@ func (c tagList) Run(_ command.Source, out *command.Output) {
 	}
 	var tags []string
 	for _, t := range list {
-		if e := entityOf(t); e != nil {
+		if e := taggedOf(t); e != nil {
 			tags = append(tags, e.Tags()...)
 		}
 	}
@@ -106,13 +105,22 @@ func (c tagList) Run(_ command.Source, out *command.Output) {
 	out.Success(key+"success", who, strconv.Itoa(len(tags)), "§a"+strings.Join(tags, "§r, §a")+"§r")
 }
 
-// entityOf is a target's entity in the world, nil for none.
-func entityOf(t command.Target) *world.Entity {
+// tagged is what has tags.
+type tagged interface {
+	Tags() []string
+	AddTag(tag string) bool
+	RemoveTag(tag string) bool
+}
+
+// taggedOf is what has a target's tags, nil for nothing in the world.
+func taggedOf(t command.Target) tagged {
 	switch t := t.(type) {
 	case *player.Player:
-		return t.Entity()
+		if e := t.Entity(); e != nil {
+			return e
+		}
 	case player.EntityTarget:
-		return t.Entity()
+		return t
 	}
 	return nil
 }

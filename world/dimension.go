@@ -213,7 +213,9 @@ type Dimension struct {
 	// command queued something on one of another region (seen.go).
 	entityLook atomic.Pointer[EntityLook]
 	roll       entityRoll
-	asked      atomic.Bool
+	// rest is what is known of the entities of released chunks (resting.go).
+	rest  restIndex
+	asked atomic.Bool
 	// chunkHooks hears chunks load and unload.
 	chunkHooks atomic.Pointer[ChunkHooks]
 	// blockEntities makes block entities; listenerStates marks the states whose block entity

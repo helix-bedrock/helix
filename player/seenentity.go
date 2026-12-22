@@ -17,6 +17,13 @@ type seenDetail struct {
 	// name is EntityTarget.Name, families its type families.
 	name     string
 	families []string
+	// typ is its type, feet how far its position lies above its feet, and mob whether it can
+	// have effects.
+	typ  string
+	feet float32
+	mob  bool
+	// def is a mob's entity file, for its events.
+	def *definition.Definition
 	// items are what it has for hasitem, defs and values its properties for has_property;
 	// they are brought up to date once a second.
 	items  entityItems
@@ -49,19 +56,38 @@ func (t EntityTarget) Rotation() world.Rotation {
 	return t.e.Rotation()
 }
 
+// ensureReady has a mob that has not ticked since it loaded know its families and size. Runs:
+// owner.
+func (t EntityTarget) ensureReady() {
+	if m, ok := t.e.Owner().(*Mob); ok {
+		if r := t.e.Region(); r != nil {
+			m.m.EnsureReady(r)
+		}
+	}
+}
+
 // lookAtEntity is the world.EntityLook of every dimension.
 func (h *Host) lookAtEntity(e *world.Entity, s *world.Seen, all bool) {
 	t := EntityTarget{e: e}
+	t.ensureReady()
 	s.Lo, s.Hi = t.body(h)
 	l, ok := e.Owner().(Living)
 	s.Dead = ok && l.Dead()
 	d, _ := s.Detail.(*seenDetail)
+	typ := t.entityType()
+	if d != nil && d.typ != typ {
+		// Another entity's, written down before this one.
+		d = nil
+	}
 	name, families := t.Name(), t.families(h)
 	same := d != nil && d.name == name && slices.Equal(d.families, families)
 	if same && !all {
 		return
 	}
-	next := seenDetail{name: name, families: families}
+	next := seenDetail{name: name, families: families, typ: typ, feet: t.feetOffset(), mob: t.IsMob()}
+	if m, ok := e.Owner().(*Mob); ok {
+		next.def = m.m.Definition()
+	}
 	if d != nil {
 		next.items, next.defs, next.values = d.items, d.defs, d.values
 	}
@@ -216,26 +242,28 @@ func (v *entityItems) count(f *command.ItemFilter) int32 {
 }
 
 // appendSeenEntities adds the entities outside the regions looked at that pass the selector's
-// arguments, as their regions last wrote them down. Runs: the source's region.
-func (h *Host) appendSeenEntities(list []selected, own []*world.Region, f *selectorFilter) []selected {
+// arguments, as they were last written down: those of other regions unless in leaves them out,
+// and those of the released chunks that BDS keeps. Runs: the source's region.
+func (h *Host) appendSeenEntities(list []selected, in selectorSight, f *selectorFilter) []selected {
 	var r *world.Region
-	if len(own) > 0 {
-		r = own[0]
+	if len(in.regions) > 0 {
+		r = in.regions[0]
 	}
-	if r != nil && r.Dimension() == f.dim {
-		if lo, hi, ok := f.reach(); ok && r.CoversAround(lo, hi) {
-			return list
-		}
+	var within world.SeenWithin
+	within.Lo, within.Hi, within.Bounded = f.reach()
+	others := in.others
+	if r != nil && r.Dimension() == f.dim && within.Bounded && r.CoversAround(within.Lo, within.Hi) {
+		others = false
 	}
 	var seen []world.SeenEntity
 	for _, d := range [...]*world.Dimension{h.overworld, h.nether, h.end} {
 		if d == nil || f.elsewhere(d) {
 			continue
 		}
-		seen = d.AppendSeen(seen[:0], r)
+		seen = d.AppendSeen(seen[:0], r, others, within)
 		for i := range seen {
 			s := seen[i].Seen
-			t := EntityTarget{e: seen[i].Entity, seen: &s}
+			t := EntityTarget{e: seen[i].Entity, rest: seen[i].Rest, seen: &s}
 			if h.matchesEntity(t, f) {
 				list = append(list, selected{t: t, dist: s.Pos.Sub(f.at).Len()})
 			}
@@ -265,6 +293,11 @@ func RunOnTarget(t command.Target, fn func(t command.Target)) {
 	case *Player:
 		t.Run(func(p *Player) { fn(p) })
 	case EntityTarget:
-		t.e.Do(func(*world.Region) { fn(EntityTarget{e: t.e}) })
+		run := func(_ *world.Region, e *world.Entity) { fn(EntityTarget{e: e}) }
+		if t.rest != nil {
+			t.rest.Do(run)
+			return
+		}
+		t.e.Do(run)
 	}
 }

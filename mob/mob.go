@@ -1458,6 +1458,22 @@ func (m *Mob) Ready(r *world.Region) {
 	m.snapshot()
 }
 
+// EnsureReady is Ready for a mob already in r that has not ticked since it was made or loaded, so
+// what others ask of it is known; for any other it does nothing. Runs: owner.
+func (m *Mob) EnsureReady(r *world.Region) {
+	if m.inst != nil && m.inst.Components() == nil {
+		m.Ready(r)
+	}
+}
+
+// Definition is the mob's entity file, nil for none. Runs: anywhere.
+func (m *Mob) Definition() *definition.Definition {
+	if m.inst == nil {
+		return nil
+	}
+	return m.inst.Definition()
+}
+
 // RunEvent runs a definition event on the mob. It reports false, as BDS's /event counts a
 // failure, when the mob's file has no such event, the event already runs on the mob (a loop)
 // or a listener vetoed it; an event whose own filter fails still ran.
@@ -1466,11 +1482,6 @@ func (m *Mob) RunEvent(name string) bool {
 		return false
 	}
 	return m.inst.Execute(name, m.tester(nil))
-}
-
-// HasEvent reports whether the mob's file has the event. Runs: anywhere.
-func (m *Mob) HasEvent(name string) bool {
-	return m.inst != nil && m.inst.Definition().Events[name] != nil
 }
 
 // skeletonVariants are the variants BDS's skeleton class sets for each kind.

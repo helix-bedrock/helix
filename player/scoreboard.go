@@ -343,7 +343,7 @@ func scoreKey(t any) (scoreboard.Key, bool) {
 	case *Player:
 		return scoreboard.PlayerKey(v.uniqueID), true
 	case EntityTarget:
-		return scoreboard.EntityKey(v.e.UniqueID()), true
+		return scoreboard.EntityKey(v.UniqueID()), true
 	}
 	return scoreboard.Key{}, false
 }
