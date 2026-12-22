@@ -215,6 +215,10 @@ func (e *End) fill(pos mcdb.ChunkPos, c *chunk.Chunk, col *chunk.Column) {
 func copyColumn(c *chunk.Chunk, air uint32, height int, block func(x, y, z int) uint32, biome func(x, z int) uint32) {
 	r := c.Range()
 	lo, hi := max(0, r[0]), min(height-1, r[1])
+	mixed := !sameBiome(biome)
+	for i := 0; !mixed && i <= int(c.SubIndex(int16(r[1]))); i++ { //nolint:gosec // heights fit
+		c.FillBiome(i, biome(0, 0))
+	}
 	for z := range 16 {
 		for x := range 16 {
 			bx, bz := uint8(x), uint8(z) //nolint:gosec // local coordinates fit
@@ -223,12 +227,25 @@ func copyColumn(c *chunk.Chunk, air uint32, height int, block func(x, y, z int) 
 					c.SetBlock(bx, int16(y), bz, 0, b) //nolint:gosec // heights fit
 				}
 			}
-			id := biome(x, z)
-			for y := r[0]; y <= r[1]; y++ {
-				c.SetBiome(bx, int16(y), bz, id) //nolint:gosec // heights fit
+			for y := r[0]; mixed && y <= r[1]; y++ {
+				c.SetBiome(bx, int16(y), bz, biome(x, z)) //nolint:gosec // heights fit
 			}
 		}
 	}
+	if mixed {
+		c.CompactBiomes()
+	}
+}
+
+// sameBiome reports whether every column has the same biome.
+func sameBiome(biome func(x, z int) uint32) bool {
+	first := biome(0, 0)
+	for i := range 256 {
+		if biome(i&15, i>>4) != first {
+			return false
+		}
+	}
+	return true
 }
 
 // appendBlockEntities adds worldgen's block entities in their saved form.

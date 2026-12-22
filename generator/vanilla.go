@@ -5,6 +5,7 @@ package generator
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 
@@ -184,10 +185,10 @@ func (v *Vanilla) fill(pos mcdb.ChunkPos, c *chunk.Chunk, col *chunk.Column) {
 						c.SetBlock(bx, by, bz, 1, v.water)
 					}
 				}
-				c.SetBiome(bx, by, bz, wc.Biome(x, y, z))
 			}
 		}
 	}
+	copyBiomes(c, lo, hi, wc)
 	if col == nil {
 		return
 	}
@@ -205,6 +206,23 @@ func (v *Vanilla) fill(pos mcdb.ChunkPos, c *chunk.Chunk, col *chunk.Column) {
 		})
 	}
 	wc.BlockEntities, wc.Entities, wc.Ticks = wc.BlockEntities[:0], wc.Entities[:0], wc.Ticks[:0]
+}
+
+// copyBiomes copies worldgen's biomes from height lo to hi into c, a section of one biome,
+// as most are, at once.
+func copyBiomes(c *chunk.Chunk, lo, hi int, wc *overworld.Chunk) {
+	for base := lo; base <= hi; base += 16 {
+		ids := wc.Biomes[(base-overworld.MinY)<<8:][:4096]
+		mixed := slices.ContainsFunc(ids, func(id uint16) bool { return id != ids[0] })
+		if !mixed {
+			c.FillBiome(int(c.SubIndex(int16(base))), uint32(ids[0])) //nolint:gosec // heights fit
+			continue
+		}
+		for i, id := range ids {
+			c.SetBiome(uint8(i&15), int16(base+i>>8), uint8(i>>4&15), uint32(id)) //nolint:gosec // local coordinates and heights fit
+		}
+	}
+	c.CompactBiomes()
 }
 
 // EnderEyeTarget is where an eye of ender thrown at block (x, z) flies to: the stronghold the

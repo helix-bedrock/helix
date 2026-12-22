@@ -46,7 +46,9 @@ func encodeNetChunk(pos mcdb.ChunkPos, dim mcdb.Dimension, c *chunk.Chunk, borde
 	nc := &NetChunk{pos: pos, dim: int32(dim), bottom: int32(r[0] >> 4)} //nolint:gosec // dimension IDs and heights are small
 	count := c.HighestFilledSubChunk()
 	// Biomes, then the border map. Block entities go with their sub chunk.
-	payload := append(chunk.EncodeBiomes(c, chunk.NetworkHashEncoding), netBorder(border)...)
+	biomes, walls := chunk.EncodeBiomes(c, chunk.NetworkHashEncoding), netBorder(border)
+	// An exact copy: appending to biomes would keep a quarter more for as long as the chunk is loaded.
+	payload := append(append(make([]byte, 0, len(biomes)+len(walls)), biomes...), walls...)
 	// BDS sends no sub chunks in the packet (count 0) and tells the
 	// client how many to request, from the bottom, as the limit.
 	nc.level = &packet.LevelChunk{
