@@ -215,6 +215,13 @@ type Dimension struct {
 	// entityRemoved is OnEntityRemoved's function.
 	entityRemoved atomic.Pointer[func(e *Entity)]
 
+	// unsavedMu guards the unloaded chunks the store refused (unsaved.go), whether a retry
+	// of them is due and how long it waits.
+	unsavedMu    sync.Mutex
+	unsaved      map[mcdb.ChunkPos]*unsavedChunk
+	unsavedWaits bool
+	unsavedWait  time.Duration
+
 	closeOnce sync.Once
 	closeErr  error
 }
@@ -238,6 +245,13 @@ type Chunk struct {
 	// saving counts its saves still on a worker: block entities leave their data on disk
 	// only once the last one has reached the store.
 	saving atomic.Int32
+	// saveFailed is set by the worker when the store refused the last save, before saving
+	// goes down; the owner then marks the chunk dirty again. saveFails counts the failures
+	// in a row. unstored is the refused copy, read and written by the chunk's jobs only
+	// (unsaved.go).
+	saveFailed atomic.Bool
+	saveFails  atomic.Int32
+	unstored   *chunk.Column
 	// discard keeps it out of the store.
 	discard  bool
 	encoding bool
@@ -401,15 +415,16 @@ func (d *Dimension) Close() error {
 			r.ticking.Store(true)
 			r.drain()
 			r.saveChanged(true)
+			for _, c := range r.chunks {
+				d.keepUnstored(c)
+			}
 			r.ticking.Store(false)
 		}
 		d.pool.close()
 		if d.ownSched {
 			d.sched.Close()
 		}
-		if err := d.conf.Store.Flush(); err != nil {
-			d.closeErr = fmt.Errorf("world: %v: flush: %w", d.conf.Dim, err)
-		}
+		d.closeErr = d.flushAll()
 	})
 	return d.closeErr
 }
@@ -604,7 +619,19 @@ func (d *Dimension) poolLoad(pos mcdb.ChunkPos, prio priority, full bool) {
 // load runs on a worker: it reads the chunk, or generates it, encodes it
 // for the network, and hands it to the region that owns it.
 func (d *Dimension) load(pos mcdb.ChunkPos) {
-	col, err := d.conf.Store.LoadColumn(pos, d.conf.Dim)
+	var col *chunk.Column
+	var err error
+	unsaved := d.unsavedAt(pos)
+	if unsaved != nil {
+		col = unsaved.column()
+	} else {
+		col, err = d.conf.Store.LoadColumn(pos, d.conf.Dim)
+	}
+	if errors.Is(err, mcdb.ErrUnsaved) {
+		// The region keeps waiting for it: loading anything else would show old data.
+		time.AfterFunc(unsavedLoadRetry, func() { d.poolLoad(pos, prioNeeded, true) })
+		return
+	}
 	discard := false
 	if err != nil {
 		if !errors.Is(err, mcdb.ErrNotFound) {
@@ -622,7 +649,7 @@ func (d *Dimension) load(pos mcdb.ChunkPos) {
 			d.log.Error("generate chunk", "pos", pos, "err", err)
 			discard = true
 		}
-	} else {
+	} else if unsaved == nil {
 		col.Chunk.ReplaceBiomes(d.resolveBiome)
 	}
 	settle := d.settleChunk(pos, col)
@@ -632,7 +659,9 @@ func (d *Dimension) load(pos mcdb.ChunkPos) {
 	}
 	live := d.makeBlockEntities(col.BlockEntities)
 	col.BlockEntities = nil
-	if err == nil && len(live) == 0 {
+	if unsaved != nil {
+		entities, live = unsaved.network, unsaved.live
+	} else if err == nil && len(live) == 0 {
 		if stored, err := d.storedBlockEntities(pos, &entities); err != nil {
 			// As a column that failed to load: never save over it.
 			d.log.Error("load chunk block entities", "pos", pos, "err", err)
@@ -645,7 +674,7 @@ func (d *Dimension) load(pos mcdb.ChunkPos) {
 	d.publish(pos, nc)
 	light := d.lightColumn(col.Chunk)
 	arrived := d.postArrival(pos, func(o *Region) {
-		o.arrive(pos, col, nc, chunkArrival{discard: discard, generated: err != nil}, light, settle, live)
+		o.arrive(pos, col, nc, chunkArrival{discard: discard, generated: err != nil, unsaved: unsaved}, light, settle, live)
 		// A player who asked after the publish above and before this found the chunk still
 		// loading, and nothing else would send it to them.
 		if d.waitedFor(pos) {

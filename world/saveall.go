@@ -24,6 +24,10 @@ func (d *Dimension) SaveAll() <-chan struct{} {
 		}
 	}
 	d.mu.Unlock()
+	for _, pos := range d.unsavedChunks() {
+		wg.Add(1)
+		d.pool.do(pos, prioSave, func() { defer wg.Done(); d.unsavedAt(pos) })
+	}
 	go func() {
 		wg.Wait()
 		close(done)

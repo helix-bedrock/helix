@@ -611,7 +611,7 @@ func (r *Region) coolRound() {
 		return
 	}
 	for _, c := range r.chunks {
-		if (r.ticks+autoSavePhase(c.pos))%coolEveryTicks != 0 || c.dirty || c.discard || c.saving.Load() > 0 {
+		if (r.ticks+autoSavePhase(c.pos))%coolEveryTicks != 0 || c.dirty || c.discard || c.saving.Load() > 0 || c.saveFailed.Load() {
 			continue
 		}
 		for pos, be := range c.blockEntities {

@@ -718,6 +718,7 @@ func (r *Region) release(pos mcdb.ChunkPos) {
 	delete(r.holds, pos)
 	if c, ok := r.chunks[pos]; ok {
 		r.save(c, true, true)
+		r.d.keepUnstored(c)
 		r.unloadChunkEntities(pos)
 		delete(r.chunks, pos)
 		c.ticks.release()
@@ -763,8 +764,12 @@ func (r *Region) requestMissing() {
 }
 
 // chunkArrival is how a chunk a worker loaded came: discard keeps it out of the store, and
-// generated is a chunk made, not read from the store.
-type chunkArrival struct{ discard, generated bool }
+// generated is a chunk made, not read from the store. unsaved is the copy it was loaded from
+// when the store did not take it as it unloaded (unsaved.go).
+type chunkArrival struct {
+	discard, generated bool
+	unsaved            *unsavedChunk
+}
 
 // arrive takes a chunk a worker loaded.
 func (r *Region) arrive(pos mcdb.ChunkPos, col *chunk.Column, nc *NetChunk, how chunkArrival, light *chunkLight, settle []chunk.ScheduledBlockUpdate, live []loadedBlockEntity) {
@@ -773,6 +778,10 @@ func (r *Region) arrive(pos mcdb.ChunkPos, col *chunk.Column, nc *NetChunk, how 
 		return
 	}
 	c := &Chunk{d: r.d, pos: pos, col: col, net: nc, discard: how.discard, tickedAt: neverTicked, plannedAt: -1, light: light, settle: settle}
+	if how.unsaved != nil {
+		c.dirty = true
+		r.d.forgetUnsaved(pos, how.unsaved)
+	}
 	c.border = borderBits(col.Extra[borderTag])
 	r.loadTicks(c, col)
 	col.ScheduledBlocks, col.RandomTicks = nil, nil
@@ -939,6 +948,9 @@ const (
 // ago waits, the auto-save too (which then happens once it may), unless force:
 // unloading and Close.
 func (r *Region) save(c *Chunk, ticks, force bool) {
+	if c.saveFailed.Load() {
+		c.saveAgain()
+	}
 	ticks = ticks || c.fullPending
 	if c.saveWait > 0 {
 		c.saveWait--
@@ -977,11 +989,7 @@ func (r *Region) saveSnapshot(c *Chunk, prio priority, players []mcdb.LinkedPlay
 	c.saving.Add(1)
 	d.pool.do(pos, prio, func() {
 		defer c.saving.Add(-1)
-		start := time.Now()
-		if err := d.storeSnapshot(pos, &snap, players); err != nil {
-			d.log.Error("save chunk", "pos", pos, "err", err)
-		}
-		c.saveCost.Store(int64(time.Since(start)))
+		d.storeChunk(c, &snap, players)
 	})
 }
 

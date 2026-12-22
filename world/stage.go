@@ -2,6 +2,7 @@ package world
 
 import (
 	"errors"
+	"time"
 
 	"github.com/helix-bedrock/world/chunk"
 	"github.com/helix-bedrock/world/cube"
@@ -36,7 +37,15 @@ type BlockEntityViewer interface {
 // its network form needs and gives it to the players waiting. The chunk does
 // not join a region; one that is held is loaded whole by load.
 func (d *Dimension) loadView(pos mcdb.ChunkPos) {
+	if u := d.unsavedAt(pos); u != nil {
+		d.publish(pos, encodeNetChunk(pos, d.conf.Dim, u.snap.Chunk, d.netBorderOf(u.snap.Extra[borderTag]), u.network, d.light))
+		return
+	}
 	col, err := d.loadTerrain(pos)
+	if errors.Is(err, mcdb.ErrUnsaved) {
+		time.AfterFunc(unsavedLoadRetry, func() { d.poolLoad(pos, prioView, false) })
+		return
+	}
 	if err != nil {
 		if !errors.Is(err, mcdb.ErrNotFound) {
 			d.log.Error("load chunk", "pos", pos, "err", err)
