@@ -18,6 +18,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"math"
 	"math/rand/v2"
@@ -68,6 +69,10 @@ type Config struct {
 	// HeapProfile, when set, runs at the end of each measurement, before the server stops,
 	// to write a heap profile (cmd/sim's -memprofile).
 	HeapProfile func(sc Scenario, n int) error
+	// Ticks, when set, gets every measured region tick as a CSV line (cmd/sim's -ticks).
+	Ticks io.Writer
+	// SlowTrace, when set, writes the execution trace of the first slow tick measured.
+	SlowTrace *SlowTrace
 	// Warmup is how long the load runs before measuring, Measure how long it is measured.
 	// Zero means DefaultWarmup and DefaultMeasure.
 	Warmup, Measure time.Duration

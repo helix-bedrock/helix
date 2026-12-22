@@ -26,8 +26,8 @@ type Report struct {
 	RegionTicks int
 	Regions     int
 	TPS         float64
-	// Median, P99 and Worst are region tick times; Mean their average.
-	Median, P99, Worst, Mean time.Duration
+	// Median, P99, P999 (99.9%) and Worst are region tick times; Mean their average.
+	Median, P99, P999, Worst, Mean time.Duration
 	// Late is how many region ticks took longer than a tick (50 ms).
 	Late int
 	// Phases is the average time of each part of a region tick, by world.Phase constant.
@@ -44,7 +44,10 @@ type Report struct {
 	AllocsPerTick, BytesPerTick float64
 	// GCShare is the share of the process's CPU time the garbage collector took; GCCycles
 	// how many collections ran; HeapBytes the heap live at the last collection.
-	GCShare   float64
+	GCShare float64
+	// GCAssist is the CPU time goroutines spent marking because they allocated while a
+	// collection ran, which may be inside a tick.
+	GCAssist  time.Duration
 	GCCycles  uint64
 	HeapBytes uint64
 	// Bots is how many bots played, JoinTime how long they took to log in, all together.
@@ -74,6 +77,7 @@ func (c *collector) report(sc Scenario, n, coreCount int, took time.Duration, p 
 	}
 	if p.cpu > 0 {
 		r.GCShare = p.gcCPU / p.cpu
+		r.GCAssist = time.Duration(p.gcAssist * float64(time.Second))
 	}
 	if len(c.ticks) == 0 {
 		return r
@@ -98,7 +102,7 @@ func (r *Report) addTickTimes(ticks []world.TickStats, worldTicks float64) {
 		}
 	}
 	slices.Sort(took)
-	r.Median, r.P99, r.Worst = took[len(took)/2], took[len(took)*99/100], took[len(took)-1]
+	r.Median, r.P99, r.P999, r.Worst = took[len(took)/2], took[len(took)*99/100], took[len(took)*999/1000], took[len(took)-1]
 	r.Mean = sum / time.Duration(len(took))
 	r.Regions = len(regions)
 	r.TickCPU = time.Duration(float64(sum) / worldTicks)
@@ -134,12 +138,12 @@ func setPerUnit(reps []Report) {
 // WriteTable writes reports as a table: one row per run, then each run's slowest phases.
 func WriteTable(out io.Writer, reps []Report) error {
 	tw := tabwriter.NewWriter(out, 0, 0, 2, ' ', tabwriter.AlignRight)
-	_, _ = fmt.Fprintln(tw, "scenario\tn\tcores\tregions\ttps\tmedian\tp99\tworst\tlate\tmean\tper unit\tcpu/tick\tentities\tallocs/tick\tKB/tick\tgc%\theap MB\t")
+	_, _ = fmt.Fprintln(tw, "scenario\tn\tcores\tregions\ttps\tmedian\tp99\tp99.9\tworst\tlate\tmean\tper unit\tcpu/tick\tentities\tallocs/tick\tKB/tick\tgc%\tassist\theap MB\t")
 	for _, r := range reps {
-		_, _ = fmt.Fprintf(tw, "%s\t%d\t%d\t%d\t%.1f\t%s\t%s\t%s\t%d\t%s\t%s\t%s\t%d\t%.0f\t%.1f\t%.1f\t%.1f\t\n",
-			r.Scenario, r.N, r.Cores, r.Regions, r.TPS, ms(r.Median), ms(r.P99), ms(r.Worst), r.Late,
+		_, _ = fmt.Fprintf(tw, "%s\t%d\t%d\t%d\t%.1f\t%s\t%s\t%s\t%s\t%d\t%s\t%s\t%s\t%d\t%.0f\t%.1f\t%.1f\t%s\t%.1f\t\n",
+			r.Scenario, r.N, r.Cores, r.Regions, r.TPS, ms(r.Median), ms(r.P99), ms(r.P999), ms(r.Worst), r.Late,
 			ms(r.Mean), us(r.PerUnit), ms(r.TickCPU), r.Entities, r.AllocsPerTick, r.BytesPerTick/1024,
-			r.GCShare*100, float64(r.HeapBytes)/(1<<20))
+			r.GCShare*100, ms(r.GCAssist), float64(r.HeapBytes)/(1<<20))
 	}
 	if err := tw.Flush(); err != nil {
 		return err

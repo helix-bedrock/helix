@@ -1,7 +1,9 @@
 package sim
 
 import (
+	"context"
 	"math"
+	"time"
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/player"
@@ -27,6 +29,12 @@ const (
 	explorerSpeed  = 1.5
 	explorerRange  = 250
 	explorerHeight = 140
+	// crowdSize is the side of the crowd's area.
+	crowdSize = 256
+	// joinsEvery is how many ticks pass between two waves of the joins scenario, joinsStay
+	// how long a wave stays.
+	joinsEvery = 200
+	joinsStay  = 5 * time.Second
 )
 
 // botScenarios are the scenarios with bots.
@@ -36,6 +44,11 @@ func botScenarios() []Scenario {
 		{Name: "breakers", About: "n creative bots each breaking two blocks a second on its own patch", Unit: "bots", Bot: creativeBreaker, BotMode: creative},
 		{Name: "miners", About: "n survival bots each mining blocks by hand on its own patch, server-side break time", Unit: "bots", Bot: survivalMiner, BotMode: player.GameModeSurvival},
 		{Name: "explorers", About: "n bots flying out from spawn over vanilla terrain and back: generation, loading, saving", Unit: "bots", Bot: explorer, BotMode: creative, WorldType: "vanilla"},
+		{
+			Name: "crowd", About: "everything at once over vanilla terrain: n bots, one in five exploring, with 3n cows, 10n items and n/2 lit TNT",
+			Unit: "bots", Size: crowdSize, Bot: crowdBot, BotMode: creative, Start: startCrowd, Tick: tickCrowd, WorldType: "vanilla",
+		},
+		{Name: "joins", About: "n bots joining at once and leaving again, every ten seconds", Unit: "bots", Tick: tickJoins},
 	}
 }
 
@@ -55,6 +68,39 @@ func walker(w *World, b *Bot, i, tick int) []protocol.PlayerBlockAction {
 	}
 	b.MoveTo(next)
 	return nil
+}
+
+// crowdBot is an explorer for one bot in five and a walker for the rest.
+func crowdBot(w *World, b *Bot, i, tick int) []protocol.PlayerBlockAction {
+	if i%5 == 0 {
+		return explorer(w, b, i, tick)
+	}
+	return walker(w, b, i, tick)
+}
+
+// startCrowd adds the crowd's cows and items.
+func startCrowd(ctx context.Context, w *World, n int) error {
+	if err := startMobs(ctx, w, 3*n); err != nil {
+		return err
+	}
+	return startItems(ctx, w, 10*n)
+}
+
+// tickCrowd keeps the crowd's TNT going.
+func tickCrowd(w *World, n, tick int) { tickTNT(w, n/2, tick) }
+
+// tickJoins lets n bots join at once every joinsEvery ticks, who leave joinsStay later.
+func tickJoins(w *World, n, tick int) {
+	if tick%joinsEvery != 0 || n == 0 {
+		return
+	}
+	go func() {
+		// The run may end while they join, which fails the join and nothing else.
+		if bs, err := w.joinBots(context.Background(), n, player.GameModeSurvival); err == nil {
+			time.Sleep(joinsStay)
+			bs.close()
+		}
+	}()
 }
 
 // inArea reports whether pos is inside the loaded square.

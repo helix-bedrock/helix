@@ -27,6 +27,7 @@ import (
 	"time"
 
 	"github.com/helix-bedrock/helix/debug/sim"
+	"github.com/helix-bedrock/helix/world"
 )
 
 func main() {
@@ -39,6 +40,8 @@ func main() {
 // options are the command line flags.
 type options struct {
 	scenario, counts, jsonPath string
+	ticksPath, slowTrace       string
+	slowOver                   time.Duration
 	list                       bool
 	logLevel, memProfile       string
 	cpuProfile, pprofAddr      string
@@ -52,6 +55,9 @@ func parseFlags() options {
 	flag.StringVar(&o.scenario, "scenario", "idle", "scenario name, or all")
 	flag.StringVar(&o.counts, "n", "0,100,1000", "comma-separated unit counts; each runs on a fresh server")
 	flag.StringVar(&o.jsonPath, "json", "", "also write the reports as JSON to this file")
+	flag.StringVar(&o.ticksPath, "ticks", "", "write every measured region tick as CSV to this file: region, start and length in us, entities, then each phase")
+	flag.StringVar(&o.slowTrace, "slowtrace", "", "write the execution trace around the first tick longer than -slow to this file")
+	flag.DurationVar(&o.slowOver, "slow", world.TickDuration, "how long a tick must take for -slowtrace")
 	flag.BoolVar(&o.list, "list", false, "list the scenarios and exit")
 	flag.IntVar(&o.size, "size", 0, "side in blocks of the loaded square (0: the scenario's own)")
 	flag.IntVar(&o.conf.Cores, "cores", 0, "tick cores (0: one per CPU)")
@@ -97,6 +103,27 @@ func run() error {
 			return err
 		}
 		defer end()
+	}
+	if o.ticksPath != "" {
+		f, err := os.Create(o.ticksPath)
+		if err != nil {
+			return err
+		}
+		defer func() { _ = f.Close() }()
+		o.conf.Ticks = f
+	}
+	if o.slowTrace != "" {
+		f, err := os.Create(o.slowTrace)
+		if err != nil {
+			return err
+		}
+		defer func() { _ = f.Close() }()
+		st, err := sim.NewSlowTrace(f, o.slowOver)
+		if err != nil {
+			return err
+		}
+		defer func() { _ = st.Close() }()
+		o.conf.SlowTrace = st
 	}
 	var all []sim.Report
 	for _, sc := range scenarios {
