@@ -29,6 +29,7 @@ import (
 	"github.com/helix-bedrock/helix/game/mobevent"
 	"github.com/helix-bedrock/helix/game/portal"
 	"github.com/helix-bedrock/helix/game/scoreboard"
+	"github.com/helix-bedrock/helix/game/tickingarea"
 	"github.com/helix-bedrock/helix/game/weather"
 	"github.com/helix-bedrock/helix/mob"
 	"github.com/helix-bedrock/helix/server/network"
@@ -151,6 +152,9 @@ type HostConfig struct {
 	Scoreboard *scoreboard.Board
 	// MobEvents are the world's mob event switches; nil has all of them on, unsaved.
 	MobEvents *mobevent.Events
+	// TickingAreas are the world's ticking areas, held from the start; nil starts with none,
+	// unsaved.
+	TickingAreas *tickingarea.Areas
 }
 
 // Host runs the players of one server: it admits them, owns the player
@@ -201,6 +205,8 @@ type Host struct {
 	saves        WorldSaver
 	// mobEvents are the world's mob event switches, never nil.
 	mobEvents *mobevent.Events
+	// ticking holds the world's ticking areas and their chunks.
+	ticking tickingAreas
 	// noCheats is whether the world's cheats are off.
 	noCheats atomic.Bool
 	// projectileSpecs are what each kind of projectile does, read when first needed.
@@ -399,6 +405,7 @@ func NewHost(conf HostConfig, setup *Setup) (*Host, error) {
 		h.mobEvents, _ = mobevent.Load(nil)
 	}
 	h.setUpScoreboard(conf.Scoreboard, conf.Overworld, conf.Nether, conf.End)
+	h.startTickingAreas(conf.TickingAreas)
 	h.setUpCommands()
 	if h.operators != nil {
 		h.operators.OnChange(h.operatorsChanged)

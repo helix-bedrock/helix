@@ -27,6 +27,7 @@ import (
 	"github.com/helix-bedrock/helix/game/mobevent"
 	"github.com/helix-bedrock/helix/game/portal"
 	"github.com/helix-bedrock/helix/game/scoreboard"
+	"github.com/helix-bedrock/helix/game/tickingarea"
 	"github.com/helix-bedrock/helix/game/weather"
 	"github.com/helix-bedrock/helix/generator"
 	"github.com/helix-bedrock/helix/player"
@@ -196,6 +197,7 @@ func (s *Server) openOverworld(typeName string, gt generator.Type, seed int64, f
 	}
 	s.openScoreboard()
 	s.openMobEvents()
+	s.openTickingAreas()
 	conf.Ticker = s.conf.BlockTicker
 	if conf.Ticker == nil {
 		circuits, err := s.vanillaTicker(doFireTick)
@@ -441,6 +443,24 @@ func (s *Server) saveMobEvents() error {
 	return nil
 }
 
+// openTickingAreas loads the world's ticking areas, one level key each. An unreadable one is
+// logged and left out.
+func (s *Server) openTickingAreas() {
+	var err error
+	if s.tickingAreas, err = tickingarea.Load(s.worldStore.ForEachLevel); err != nil {
+		s.log.Warn("ticking areas unreadable; starting without them", "err", err)
+	}
+}
+
+// saveTickingAreas writes the ticking areas added and deletes the ones removed since the last
+// save.
+func (s *Server) saveTickingAreas() error {
+	if s.tickingAreas == nil || s.worldStore == nil || !s.tickingAreas.Dirty() {
+		return nil
+	}
+	return s.tickingAreas.Save(s.worldStore.StoreLevel, s.worldStore.DeleteLevel)
+}
+
 // openOtherDimensions opens the Nether and the End beside the overworld, with the
 // overworld's settings. They get vanilla terrain whatever the overworld's type, as a
 // BDS flat world still has a normal Nether and End; a void world's are void too.
@@ -490,7 +510,7 @@ func (s *Server) closeWorld() error {
 		}
 		s.ticker.Close()
 	}
-	errs = append(errs, s.saveScoreboard(), s.saveMobEvents())
+	errs = append(errs, s.saveScoreboard(), s.saveMobEvents(), s.saveTickingAreas())
 	if st := s.conf.Storage.World; st != nil {
 		errs = append(errs, st.Close())
 	}
@@ -671,7 +691,7 @@ func (s *Server) popBlock(r *world.Region, pos cube.Pos, block uint32) {
 func (s *Server) saveLevel() error {
 	s.levelMu.Lock()
 	defer s.levelMu.Unlock()
-	if err := errors.Join(s.saveScoreboard(), s.saveMobEvents()); err != nil {
+	if err := errors.Join(s.saveScoreboard(), s.saveMobEvents(), s.saveTickingAreas()); err != nil {
 		return err
 	}
 	if s.db == nil {

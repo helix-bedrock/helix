@@ -76,3 +76,37 @@ func TestCommandAreaTicked(t *testing.T) {
 	})
 }
 
+// TestTickingAreaCommand checks /tickingarea keeps an area loaded and ticked with nobody
+// near, so commands work there, keeps the limits, and lets it go when removed.
+func TestTickingAreaCommand(t *testing.T) {
+	t.Parallel()
+	runCommandCasesOn(t, []commandCase{{"tp @s 0 -60 0", ""}}, func(w *World) {
+		far := "testforblock 8000 -64 8000 air"
+		if got := console(w, far); got != `-testforblock.outOfWorld` {
+			t.Fatalf("before the area: %s", got)
+		}
+		for _, c := range []struct{ line, prefix string }{
+			{"tickingarea add 7990 0 7990 8010 0 8010 farm", "+tickingarea-add-bounds.success"},
+			{"tickingarea add 7990 0 7990 8010 0 8010 FARM", "-tickingarea-add.conflictingname"},
+			{"tickingarea add 0 0 0 200 0 200", "-tickingarea-add.chunkfailure"},
+			{"tickingarea add circle 0 0 0 5", "-tickingarea-add.radiusfailure"},
+			{"tickingarea add circle 0 0 0 -1", "-generic.radiusNegative"},
+			{"tickingarea list", "+tickingarea-list.success.currentDimension"},
+		} {
+			if got := console(w, c.line); !strings.HasPrefix(got, c.prefix) {
+				t.Errorf("%s = %s, want %s...", c.line, got, c.prefix)
+			}
+		}
+		eventually(t, "the area to tick", func() bool { return console(w, far) != `-testforblock.outOfWorld` })
+		if n := w.Host.TickingAreas().Len(); n != 1 {
+			t.Fatalf("%d areas", n)
+		}
+		if got := console(w, "tickingarea remove farm"); !strings.HasPrefix(got, "+tickingarea-remove.success") {
+			t.Errorf("remove = %s", got)
+		}
+		eventually(t, "the area to go", func() bool { return console(w, far) == `-testforblock.outOfWorld` })
+		if got := console(w, "tickingarea remove_all"); !strings.HasPrefix(got, "-") {
+			t.Errorf("remove_all with none = %s", got)
+		}
+	})
+}

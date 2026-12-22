@@ -60,6 +60,7 @@ var all = []command.Spec{
 	changeSettingSpec,
 	lootSpec,
 	mobEventSpec,
+	tickingAreaSpec,
 	musicSpec,
 	playSoundSpec,
 	stopSoundSpec,

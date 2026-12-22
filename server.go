@@ -35,6 +35,7 @@ import (
 	"github.com/helix-bedrock/helix/game/mobevent"
 	"github.com/helix-bedrock/helix/game/portal"
 	"github.com/helix-bedrock/helix/game/scoreboard"
+	"github.com/helix-bedrock/helix/game/tickingarea"
 	"github.com/helix-bedrock/helix/game/weather"
 	"github.com/helix-bedrock/helix/generator"
 	"github.com/helix-bedrock/helix/player"
@@ -321,6 +322,8 @@ type Server struct {
 	saves *worldSaves
 	// mobEvents are the world's mob event switches, saved with it.
 	mobEvents *mobevent.Events
+	// tickingAreas are the world's ticking areas, saved with it.
+	tickingAreas *tickingarea.Areas
 	// dragonWaits is set while the fight's first dragon waits for its mob event to be on.
 	dragonWaits atomic.Bool
 	// levelMu lets one save of level.dat run at a time.
@@ -561,6 +564,7 @@ func (s *Server) newHost() (*player.Host, error) {
 		Operators:          s.operators,
 		Scoreboard:         s.board,
 		MobEvents:          s.mobEvents,
+		TickingAreas:       s.tickingAreas,
 	}, s.setup)
 	if err != nil {
 		return nil, err
