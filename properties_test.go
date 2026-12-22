@@ -4,6 +4,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/helix-bedrock/helix/server/ops"
 )
 
 // TestServerPort checks that server-port moves both listen addresses and that a new
@@ -32,5 +34,21 @@ func TestServerPort(t *testing.T) {
 	}
 	if err := c.LoadProperties(path); err == nil {
 		t.Fatal("port 70000 was accepted")
+	}
+}
+
+// TestDefaultPermissionLevel checks the levels default-player-permission-level takes, and that
+// anything else stops the start instead of giving a level nobody asked for.
+func TestDefaultPermissionLevel(t *testing.T) {
+	var c Config
+	for value, want := range map[string]ops.Level{"visitor": ops.Visitor, "member": ops.Member, "operator": ops.Operator} {
+		if err := c.setProperty("default-player-permission-level", value); err != nil || *c.DefaultPermission != want {
+			t.Errorf("%s: %v, %v", value, c.DefaultPermission, err)
+		}
+	}
+	for _, value := range []string{"custom", "op", "", "2"} {
+		if c.setProperty("default-player-permission-level", value) == nil {
+			t.Errorf("%q was accepted", value)
+		}
 	}
 }

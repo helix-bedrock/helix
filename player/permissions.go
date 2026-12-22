@@ -171,8 +171,8 @@ func (p *Player) applyPermission(req permissionRequest) {
 	}
 }
 
-// keepPermission writes the player's level to the operator list. A member needs no entry: it is
-// every player's level without one. Runs: the player's region.
+// keepPermission writes the player's level to the operator list. A member needs no entry, its
+// level is in its saved data, unless new players are operators: then it gets one. Runs: the player's region.
 func (p *Player) keepPermission() {
 	list := p.s.operators
 	if list == nil {
@@ -180,7 +180,7 @@ func (p *Player) keepPermission() {
 	}
 	trusted := list.Trusted() && p.Authenticated() && p.XUID() != ""
 	var err error
-	if level := p.abilities.Permission; level == PermissionMember {
+	if level := p.abilities.Permission; level == PermissionMember && p.s.DefaultPermission() != PermissionOperator {
 		if trusted {
 			_, err = list.Remove(p.XUID())
 		}
@@ -227,22 +227,50 @@ func (r permissionRequest) apply(a *Abilities) {
 	}
 }
 
+// defaultPermissionsID is the unique ID the permission screen gives instead of a player's to
+// change the level of players joining for the first time.
+const defaultPermissionsID = -1
+
+// DefaultPermission is the permission level of players joining for the first time:
+// PermissionVisitor, PermissionMember or PermissionOperator. Runs: anywhere.
+func (h *Host) DefaultPermission() uint8 { return uint8(h.defaultLevel.Load()) } //nolint:gosec // a permission level
+
+// SetDefaultPermission sets the permission level of players joining for the first time until
+// the server stops; the server's settings decide it again at the next start. False says it is not
+// PermissionVisitor, PermissionMember or PermissionOperator. Players who joined before keep
+// their level. Runs: anywhere.
+func (h *Host) SetDefaultPermission(level uint8) bool {
+	if level > PermissionOperator {
+		return false
+	}
+	h.defaultLevel.Store(uint32(level))
+	return true
+}
+
 // handleRequestPermissions answers the player permission screen as BDS does: a target that is
 // not online is ignored, then the sender's own right is checked, then the target gets the
 // level, everyone is told and the operator list keeps it. A request that is refused changes
 // nothing, and the sender is shown what the target really has. Each request costs a command
-// credit (see commandCreditMax). Runs: the sender's region.
+// credit (see commandCreditMax). defaultPermissionsID as the target changes the level of new
+// players instead, which the sender gets no answer to, as BDS. Runs: the sender's region.
 func handleRequestPermissions(p *Player, pk *packet.RequestPermissions) {
 	if !p.spendCommand(time.Now()) {
 		return
 	}
+	def := pk.EntityUniqueID == defaultPermissionsID
 	target := p.s.onlineByUniqueID(pk.EntityUniqueID)
-	if target == nil {
+	if target == nil && !def {
 		return
 	}
 	req, ok := readPermissionRequest(pk)
 	if ok = ok && p.mayChangePermissions(); !ok {
-		p.s.log.Debug("Permission request refused", "name", p.name, "target", target.name, "level", pk.PermissionLevel, "flags", pk.RequestedPermissions)
+		p.s.log.Debug("Permission request refused", "name", p.name, "target", pk.EntityUniqueID, "level", pk.PermissionLevel, "flags", pk.RequestedPermissions)
+	}
+	if def {
+		if ok && p.s.SetDefaultPermission(req.level) {
+			p.s.log.Info("Permission level of new players changed until the server stops", "by", p.name, "level", ops.Level(req.level))
+		}
+		return
 	}
 	if target == p {
 		p.answerPermissions(p, req, ok)

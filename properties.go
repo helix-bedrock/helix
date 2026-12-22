@@ -9,6 +9,8 @@ import (
 	"os"
 	"strconv"
 	"strings"
+
+	"github.com/helix-bedrock/helix/server/ops"
 )
 
 // The server's settings file is BDS's server.properties: key=value lines,
@@ -42,6 +44,10 @@ tick-distance=%d
 mob-spawning=%t
 # Mobs spawn on their own where the world's domobspawning game rule allows it. false keeps
 # every world's spawning off; monster spawners and spawn eggs still work.
+
+default-player-permission-level=member
+# The permission level of players joining for the first time: visitor, member or operator.
+# permissions.json and what a player was given since win over it.
 
 allow-cheats=%t
 # Players may run cheat commands (/give, /time and most others) at the permission each needs.
@@ -117,6 +123,8 @@ func (c *Config) setProperty(key, value string) error {
 		c.MobSpawning, err = strconv.ParseBool(value)
 	case "achievements":
 		c.Achievements, err = strconv.ParseBool(value)
+	case "default-player-permission-level":
+		err = c.setDefaultPermission(value)
 	case "allow-cheats":
 		c.AllowCheats, err = strconv.ParseBool(value)
 	case "level-name":
@@ -134,6 +142,17 @@ func (c *Config) setProperty(key, value string) error {
 	if err != nil {
 		return fmt.Errorf("%s: %w", key, err)
 	}
+	return nil
+}
+
+// setDefaultPermission applies BDS's default-player-permission-level. A level that does not
+// exist is refused, where BDS silently takes member.
+func (c *Config) setDefaultPermission(value string) error {
+	lv, ok := ops.ParseLevel(value)
+	if !ok || lv == ops.Custom {
+		return fmt.Errorf("%q is not visitor, member or operator", value)
+	}
+	c.DefaultPermission = &lv
 	return nil
 }
 

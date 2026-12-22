@@ -121,6 +121,11 @@ type Config struct {
 	// world is made in survival instead of creative.
 	// server.properties' achievements.
 	Achievements bool
+	// DefaultPermission is the permission level of players joining for the first time: visitor,
+	// member or operator. Nil means member. The operator list and what a player was given since
+	// win over it. Operators can change it until the server stops, in the permission screen.
+	// server.properties' default-player-permission-level.
+	DefaultPermission *ops.Level
 	// AllowCheats lets players run cheat commands (/give, /time and most others) at the
 	// permission each needs. server.properties' allow-cheats; /changesetting changes it while
 	// the server runs. The console runs every command either way.
@@ -562,6 +567,7 @@ func (s *Server) newHost() (*player.Host, error) {
 		Items:              s.itemContents(),
 		TracePackets:       s.conf.TracePackets,
 		Operators:          s.operators,
+		DefaultPermission:  s.conf.DefaultPermission,
 		Scoreboard:         s.board,
 		MobEvents:          s.mobEvents,
 		TickingAreas:       s.tickingAreas,

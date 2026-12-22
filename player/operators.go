@@ -24,18 +24,18 @@ func (p *Player) listPermission(join bool) (uint8, bool) {
 		return p.abilities.Permission, false
 	}
 	lv, listed := list.Bind(p)
-	level := p.abilities.listedLevel(uint8(lv), listed, join, list.Trusted())
+	level := p.abilities.listedLevel(uint8(lv), listed, join, list.Trusted(), p.s.DefaultPermission())
 	return level, level != p.abilities.Permission
 }
 
 // listedLevel is the permission level of a player with the abilities a when the operator list
 // has level for it (listed), or nothing. A custom entry lets a player that is custom in its
 // saved data stay so, as BDS's does. An operator or custom player the list does not name
-// becomes a member: always when joining (join), since a saved or claimed level is not trusted.
+// gets def, the level of new players: always when joining (join), since a saved or claimed level is not trusted.
 // On a change of the list that goes only for those who may run the operators' commands, and
 // only while the list is trusted, so what the console or a plugin gave with online mode off
 // stays until the player leaves.
-func (a *Abilities) listedLevel(level uint8, listed, join, trusted bool) uint8 {
+func (a *Abilities) listedLevel(level uint8, listed, join, trusted bool, def uint8) uint8 {
 	switch {
 	case listed && level != PermissionCustom:
 		return level
@@ -45,18 +45,25 @@ func (a *Abilities) listedLevel(level uint8, listed, join, trusted bool) uint8 {
 		return PermissionMember
 	case join && (a.Permission == PermissionOperator || a.Permission == PermissionCustom),
 		!join && trusted && a.permissionSet().Has(AbilityOperatorCommands):
-		return PermissionMember
+		return def
 	}
 	return a.Permission
 }
 
 // joinPermission settles a joining player's permission level from the operator list, after
-// its saved data was read, and keeps its command level no higher than that level gives, so a
+// its saved data was read; one without saved data starts at the level of new players. An operator
+// made so is written to the operator list, as BDS does, so it stays one when that level changes. It keeps its command level no higher than that level gives, so a
 // saved command level never outranks the list. Runs: the player's goroutine, before it is
 // in the world.
 func (p *Player) joinPermission() {
+	if p.saved == nil {
+		p.abilities.SetPermission(p.s.DefaultPermission())
+	}
 	lv, _ := p.listPermission(true)
 	p.abilities.settle(lv)
+	if list := p.s.operators; list != nil && lv == PermissionOperator && !list.IsOperator(p) {
+		p.keepPermission()
+	}
 }
 
 // settle gives a joining player's abilities the level lv. They are set again even when it has

@@ -147,6 +147,9 @@ type HostConfig struct {
 	// player its permission level; online players get a new level when it changes. Nil leaves
 	// players at the level they were saved with.
 	Operators *ops.List
+	// DefaultPermission is the permission level of players joining for the first time: visitor,
+	// member or operator. Nil means member.
+	DefaultPermission *ops.Level
 	// Scoreboard is the world's scoreboard, loaded from the world; nil starts an empty one
 	// that is not saved.
 	Scoreboard *scoreboard.Board
@@ -207,6 +210,8 @@ type Host struct {
 	mobEvents *mobevent.Events
 	// ticking holds the world's ticking areas and their chunks.
 	ticking tickingAreas
+	// defaultLevel is the permission level of players joining for the first time.
+	defaultLevel atomic.Uint32
 	// noCheats is whether the world's cheats are off.
 	noCheats atomic.Bool
 	// projectileSpecs are what each kind of projectile does, read when first needed.
@@ -397,6 +402,10 @@ func NewHost(conf HostConfig, setup *Setup) (*Host, error) {
 	}
 	h.maxPlayers.Store(int32(conf.MaxPlayers)) //nolint:gosec // a player count
 	h.noCheats.Store(conf.Level.NoCheats)
+	h.defaultLevel.Store(uint32(PermissionMember))
+	if conf.DefaultPermission != nil {
+		h.defaultLevel.Store(uint32(*conf.DefaultPermission))
+	}
 	h.global = newGlobal(h.panicked)
 	if g.toGlobal != nil {
 		g.toGlobal.start(h.global.run)

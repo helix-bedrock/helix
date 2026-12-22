@@ -1,9 +1,12 @@
 package player
 
 import (
+	"path/filepath"
 	"testing"
 
 	"github.com/helix-bedrock/protocol/packet"
+
+	"github.com/helix-bedrock/helix/server/ops"
 )
 
 // permissionGame is a server with an operator (1), a member (2) and a listener that keeps the
@@ -170,7 +173,7 @@ func TestPermissionAfterRejoin(t *testing.T) {
 	} {
 		b := DefaultAbilities()
 		b.load(saved)
-		if b.settle(b.listedLevel(c.level, c.listed, true, true)); b.Permission != c.want || b.permissionSet() != c.set {
+		if b.settle(b.listedLevel(c.level, c.listed, true, true, PermissionMember)); b.Permission != c.want || b.permissionSet() != c.set {
 			t.Errorf("%s: level %d, abilities %08b", name, b.Permission, b.permissionSet())
 		}
 	}
@@ -179,5 +182,49 @@ func TestPermissionAfterRejoin(t *testing.T) {
 	b.Permission, b.CommandPermission = PermissionMember, CommandPermissionOwner
 	if b.settle(PermissionMember); b.Flag(AbilityOperatorCommands) || b.CommandPermission != 0 {
 		t.Error("a member kept saved operator commands")
+	}
+}
+
+// The level of new players changes only on the word of somebody who may change permissions,
+// and only to a level a new player can have.
+func TestDefaultPermissionRequest(t *testing.T) {
+	op, member, _, _ := permissionGame(t)
+	op.s.SetDefaultPermission(PermissionMember)
+	ask(member, defaultPermissionsID, PermissionOperator, 0)
+	ask(op, defaultPermissionsID, PermissionCustom, 0xff)
+	if lv := op.s.DefaultPermission(); lv != PermissionMember {
+		t.Fatalf("a refused request set level %d", lv)
+	}
+	ask(op, defaultPermissionsID, PermissionVisitor, 0)
+	if lv := op.s.DefaultPermission(); lv != PermissionVisitor || member.Permission() != PermissionMember {
+		t.Errorf("new players get %d, the member online is %d", lv, member.Permission())
+	}
+}
+
+// A new player starts at the server's level for new players, one who was here before keeps its
+// own, and an operator or custom player who is not in the list falls back to it.
+func TestDefaultPermissionOnJoin(t *testing.T) {
+	for name, c := range map[string]struct {
+		def, saved uint8
+		isNew      bool
+		want       uint8
+	}{
+		"new visitor":               {PermissionVisitor, 0, true, PermissionVisitor},
+		"new operator":              {PermissionOperator, 0, true, PermissionOperator},
+		"member from before":        {PermissionOperator, PermissionMember, false, PermissionMember},
+		"operator without entry":    {PermissionVisitor, PermissionOperator, false, PermissionVisitor},
+		"custom without entry":      {PermissionMember, PermissionCustom, false, PermissionMember},
+		"operator where all are so": {PermissionOperator, PermissionOperator, false, PermissionOperator},
+	} {
+		op, p, _, _ := permissionGame(t)
+		op.s.operators = ops.New(ops.Config{Path: filepath.Join(t.TempDir(), ops.FileName), Log: op.s.log})
+		op.s.SetDefaultPermission(c.def)
+		if !c.isNew {
+			p.saved = map[string]any{}
+			p.abilities.SetPermission(c.saved)
+		}
+		if p.joinPermission(); p.Permission() != c.want {
+			t.Errorf("%s: level %d, want %d", name, p.Permission(), c.want)
+		}
 	}
 }
