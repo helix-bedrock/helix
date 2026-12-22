@@ -29,7 +29,7 @@ func TestPlateComesUpAfterReload(t *testing.T) {
 	spawn := func(id int64) *world.Entity {
 		return w.d.AddEntity(world.EntityConfig{UniqueID: id, RuntimeID: uint64(id), Pos: mgl32.Vec3{4.5, surfaceY, 4.5}}) //nolint:gosec // small
 	}
-	first := spawn(900)
+	spawn(900)
 	w.run(func(r *world.Region) {
 		place(r, cube.Pos{4, surfaceY - 1, 4}, w.state(t, "minecraft:stone", nil))
 		place(r, at, w.state(t, "minecraft:wooden_pressure_plate", nil))
@@ -40,10 +40,18 @@ func TestPlateComesUpAfterReload(t *testing.T) {
 	}
 	w.wait(t, down)
 
-	// The player leaves: nothing holds the chunk, and it goes.
-	first.Remove()
+	// The player leaves: nothing holds the chunk, and it goes, with what stands on the plate.
+	// Taken away before, a look at the plate in between would let it come up already.
 	w.leave.Move(mcdb.ChunkPos{1000, 1000}, 4)
-	time.Sleep(500 * time.Millisecond)
+	for deadline := time.Now().Add(time.Minute); ; time.Sleep(20 * time.Millisecond) {
+		loaded := make(chan bool, 1)
+		if !w.d.RunIfLoaded(mcdb.ChunkPos{}, func(r *world.Region) { loaded <- r.ChunkLoaded(mcdb.ChunkPos{}) }) || !<-loaded {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the chunk never unloaded")
+		}
+	}
 	v := w.d.AddViewer(func(packet.Packet) {}, func() {})
 	t.Cleanup(v.Close)
 	w.leave.Close()
