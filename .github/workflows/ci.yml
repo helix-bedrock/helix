@@ -34,7 +34,29 @@ jobs:
         run: go vet ./...
       - name: Test
         if: hashFiles('go.mod') != ''
-        run: go test -race -count=1 ./...
+        # Every package but debug/sim, which the job "sim" runs.
+        shell: bash
+        run: |
+          packages=$(go list ./... | grep -v '/debug/sim$')
+          go test -race -count=1 -timeout 15m $packages
+
+  # The whole-server scenarios of debug/sim, on cores of their own: beside the other packages
+  # they take longer than one job's limit.
+  sim:
+    name: Sim (Go ${{ matrix.go }}, ${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        go: [oldstable, stable]
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: ${{ matrix.go }}
+      - name: Test
+        run: go test -race -count=1 -timeout 15m ./debug/sim
 
   lint:
     name: Lint
