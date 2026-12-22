@@ -20,14 +20,18 @@ const (
 // bodyCenter is the middle of the player's box in its current pose, where its water sounds
 // play, matching BDS.
 func (p *Player) bodyCenter() mgl32.Vec3 {
-	h := float32(playerHeight)
+	return p.feet().Add(mgl32.Vec3{0, p.poseHeight() / 2, 0})
+}
+
+// poseHeight is the height of the player's box in its current pose.
+func (p *Player) poseHeight() float32 {
 	switch {
 	case p.Moving(MoveSwimming), p.Moving(MoveCrawling), p.Gliding():
-		h = lowHeight
+		return lowHeight
 	case p.Moving(MoveSneaking):
-		h = sneakHeight
+		return sneakHeight
 	}
-	return p.feet().Add(mgl32.Vec3{0, h / 2, 0})
+	return playerHeight
 }
 
 // waterSounds plays the sounds of the player's body meeting water, matching BDS: the splash

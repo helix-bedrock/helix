@@ -38,3 +38,23 @@ func TestUnderSurface(t *testing.T) {
 		}
 	}
 }
+
+// TestTouchesWater checks a player is in water by its box: from beside the block when the
+// box reaches in, not once its feet are near the top, and not while it touches lava.
+func TestTouchesWater(t *testing.T) {
+	p, d, y := waterRow(t)
+	onRegion(d, func(r *world.Region) { setNamed(t, p, r, cube.Pos{7, y, 4}, blockname.Water, nil) })
+	for _, c := range []struct {
+		x, up float32
+		want  bool
+	}{{4.5, 0, true}, {5.2, 0, true}, {5.4, 0, false}, {4.5, 0.5, true}, {4.5, 0.7, false}, {4.5, -1.5, false}, {4.5, -1, true}, {7.5, 0, true}, {7.9, 0, false}} {
+		var got bool
+		onRegion(d, func(r *world.Region) {
+			lo, hi := p.box(mgl32.Vec3{c.x, float32(y) + c.up + eyeHeight, 4.5})
+			got = p.s.touchesWater(r, lo, hi)
+		})
+		if got != c.want {
+			t.Errorf("x %v, feet %v up: %v, want %v", c.x, c.up, got, c.want)
+		}
+	}
+}

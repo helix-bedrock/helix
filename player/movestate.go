@@ -45,8 +45,8 @@ type MoveInfo struct {
 	// OnGround is set when the player collided vertically while not
 	// moving up.
 	OnGround bool
-	// InWater is set when water fills the block at the player's feet or its
-	// head is in water; HeadInWater when its eyes are in water, below the
+	// InWater is set when the player's box touches water (see
+	// Host.touchesWater); HeadInWater when its eyes are in water, below the
 	// surface.
 	InWater, HeadInWater bool
 	// Climbing is set when the block at the player's feet is climbable.
@@ -242,7 +242,8 @@ func (p *Player) afterMove(from mgl32.Vec3, collided bool) {
 	m := MoveInfo{From: from, To: to, OnGround: collided && to[1] <= from[1] && p.groundUnder(r, to)}
 	feet := world.BlockAt(to.Sub(mgl32.Vec3{0, eyeHeight, 0}))
 	m.HeadInWater = p.s.underSurface(r, to)
-	m.InWater = m.HeadInWater || p.water(r, feet)
+	lo, hi := p.box(to)
+	m.InWater = p.s.touchesWater(r, lo, hi)
 	if b, ok := r.Block(feet, 0); ok {
 		m.Climbing = p.s.climbableBlock(b)
 	}
@@ -263,11 +264,45 @@ func (p *Player) afterMove(from mgl32.Vec3, collided bool) {
 	}
 }
 
-// water reports whether either layer of the block at pos is water.
-func (p *Player) water(r *world.Region, pos cube.Pos) bool {
-	for layer := range uint8(2) {
-		if b, ok := r.Block(pos, layer); ok && p.s.reg.Blocks.Properties(b).Material == registry.MaterialWater {
-			return true
+// How far a box is shrunk on each side before BDS looks for lava and for water in it: an
+// entity whose feet are less than 0.4 deep is not in the water.
+var (
+	lavaShrink  = mgl32.Vec3{0.1, 0.4, 0.1}
+	waterShrink = mgl32.Vec3{0.001, 0.401, 0.001}
+)
+
+// box is the player's box in its current pose with its eyes at at.
+func (p *Player) box(at mgl32.Vec3) (lo, hi mgl32.Vec3) {
+	lo = mgl32.Vec3{at[0] - playerHalfWidth, at[1] - eyeHeight, at[2] - playerHalfWidth}
+	return lo, mgl32.Vec3{at[0] + playerHalfWidth, lo[1] + p.poseHeight(), at[2] + playerHalfWidth}
+}
+
+// touchesWater reports whether the box lo to hi is in water, matching BDS: a block of the
+// box shrunk by waterShrink holds water, whatever its height, and none of the box shrunk by
+// lavaShrink holds lava, which comes first.
+func (s *Host) touchesWater(r *world.Region, lo, hi mgl32.Vec3) bool {
+	return !s.boxHolds(r, lo, hi, lavaShrink, registry.MaterialLava) && s.boxHolds(r, lo, hi, waterShrink, registry.MaterialWater)
+}
+
+// boxHolds reports whether a block touched by the box lo to hi, shrunk by by on each side,
+// holds the liquid m in either layer. A side too short to shrink becomes its middle.
+func (s *Host) boxHolds(r *world.Region, lo, hi, by mgl32.Vec3, m uint8) bool {
+	for i := range lo {
+		a, z := lo[i]+by[i], hi[i]-by[i]
+		if a > z {
+			a = (lo[i] + hi[i]) * 0.5
+			z = a
+		}
+		lo[i], hi[i] = a, z
+	}
+	from, to := world.BlockAt(lo), world.BlockAt(hi)
+	for x := from[0]; x <= to[0]; x++ {
+		for y := from[1]; y <= to[1]; y++ {
+			for z := from[2]; z <= to[2]; z++ {
+				if liq, ok := s.liquidIn(r, cube.Pos{x, y, z}); ok && s.reg.Blocks.Properties(liq).Material == m {
+					return true
+				}
+			}
 		}
 	}
 	return false
