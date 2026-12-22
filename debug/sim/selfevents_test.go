@@ -446,7 +446,11 @@ func TestSelfEvents(t *testing.T) {
 			t.Error("alpha went through a refused portal")
 		}
 	})
-	time.Sleep(time.Second) // the portal's cooldown
+	// The portal's cooldown runs out in ten of alpha's ticks outside it, and never in one: each of
+	// these waits for a tick, however slow they are.
+	for range 20 {
+		on(alpha, func(*player.Player) {})
+	}
 	n := len(heard(sp, &sp.portals))
 	portal, _ := blocks.Block(blockname.Portal)
 	on(alpha, func(p *player.Player) {
