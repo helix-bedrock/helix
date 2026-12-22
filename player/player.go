@@ -291,6 +291,9 @@ type Player struct {
 	enchant enchantState
 	// uiLeftovers means the UI slots held items at load that did not fit the inventory.
 	uiLeftovers bool
+	// uiReturnIn is the ticks until the UI slots of closed windows are emptied, 0 for never
+	// (windowleave.go).
+	uiReturnIn int32
 	// rng is the player's random source (item wear).
 	rng *rand.Rand
 	// seen is State, for other regions.

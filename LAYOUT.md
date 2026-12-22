@@ -535,6 +535,9 @@ Folders:
   the server sends itself carries the open window's own type (`closeType`), or the client leaves the
   window up; a container pushed by a piston or broken closes its viewers' windows
   (`debug/sim/pistoncontainer_test.go`).
+  `windowleave.go`: screens whose items are in the player's UI slots (stations, trades) close when the
+  block or trader is gone or too far (`tickStation`), and what is left in the UI slots of any closed window
+  goes back to the player (`tickUIReturn`): Helix's own rules, beyond BDS.
   `player.go`: `Player` = session (connection, identity, skin) + entity +
   saved data. Joins in BDS's order as far as built (PlayerList broadcast,
   StartGame, registry packets, full PlayerList), shows players to each

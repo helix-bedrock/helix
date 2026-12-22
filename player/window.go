@@ -40,6 +40,11 @@ type windowState struct {
 	openTicks int32
 	// window is the open window's ContainerOpen type, for has_container_open.
 	window byte
+	// station is the block a station's screen was opened at (stationOf), "" for any other
+	// window; closing the kind of a window the server closed whose client may still take its
+	// items out of the UI slots (windowleave.go).
+	station string
+	closing ContainerKind
 	// menu is the menu whose window is open; menuOpenIn the ticks until a double chest's
 	// window opens on the client (tickMenu).
 	menu       *Menu
@@ -168,8 +173,12 @@ func (p *Player) showWindowThen(r *world.Region, o *windowOpening, after func())
 // openWindowState is the server's side of a window opening: the next window ID and what is
 // open, with nothing sent.
 func (p *Player) openWindowState(r *world.Region, o *windowOpening) {
+	if p.uiReturnIn != 0 {
+		p.returnUIItems()
+	}
 	w := &p.window
 	w.nextID()
+	w.station = ""
 	w.open, w.kind, w.inv, w.pos, w.cart, w.boat = true, o.kind, o.inv, o.pos, o.cart, o.boat
 	w.openTicks, w.window = 0, o.window
 	if r != nil {
@@ -184,7 +193,10 @@ func (p *Player) closeWindow(r *world.Region, serverSide bool) {
 	was := *w
 	was.horse.leaveHorse(p)
 	w.open, w.kind, w.inv, w.cart, w.boat, w.trader, w.horse = false, ContainerNone, nil, nil, nil, nil, nil
-	w.menu, w.menuOpenIn = nil, 0
+	w.menu, w.menuOpenIn, w.station = nil, 0, ""
+	if was.open || !serverSide {
+		p.returnUISoon(was.kind, serverSide)
+	}
 	if was.menu != nil {
 		p.leaveMenu(r, was.menu)
 	}

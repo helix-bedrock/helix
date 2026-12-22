@@ -97,12 +97,18 @@ func (s *Host) Recipes() *crafting.Table {
 // craftGrid is the grid of the open window: the crafting table's large one, or the
 // small one in the player's own inventory. Other windows have no grid.
 func (p *Player) craftGrid() (start, size, width int, ok bool) {
-	w := &p.window
-	switch {
-	case !w.open:
-	case w.kind == ContainerCraftingTable:
+	if !p.window.open {
+		return 0, 0, 0, false
+	}
+	return gridOf(p.window.kind)
+}
+
+// gridOf is the crafting grid a kind of window has.
+func gridOf(kind ContainerKind) (start, size, width int, ok bool) {
+	switch kind {
+	case ContainerCraftingTable:
 		return largeGridStart, largeGridSize, largeGridWidth, true
-	case w.kind == ContainerInventory:
+	case ContainerInventory:
 		return smallGridStart, smallGridSize, smallGridWidth, true
 	}
 	return 0, 0, 0, false
@@ -132,6 +138,7 @@ func (p *Player) openStation(r *world.Region, u *BlockUse, kind ContainerKind, w
 		return false
 	}
 	p.showWindow(r, &o)
+	p.window.station = p.stationAt(r, u.Pos)
 	return true
 }
 

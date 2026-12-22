@@ -414,14 +414,14 @@ func (p *Player) slot(inv *playerItems, container, slot byte) (slotRef, bool) {
 		}
 		r.stack = &inv.ui[createdOutputSlot]
 	case protocol.ContainerCraftingInput:
-		start, size, _, ok := p.craftGrid()
+		start, size, _, ok := gridOf(p.window.uiKind())
 		if !ok || int(slot) < start || int(slot) >= start+size {
 			return r, false
 		}
 		r.stack = &inv.ui[slot]
 	case protocol.ContainerSmithingTableTemplate, protocol.ContainerSmithingTableInput, protocol.ContainerSmithingTableMaterial:
 		_, at := smithSlot(container)
-		if p.window.kind != ContainerSmithingTable || int(slot) != at {
+		if p.window.uiKind() != ContainerSmithingTable || int(slot) != at {
 			return r, false
 		}
 		r.stack = &inv.ui[slot]

@@ -588,9 +588,13 @@ func (p *Player) openTrade(r *world.Region, o *Mob) bool {
 	if p.window.open {
 		p.leaveWindow(r, true)
 	}
+	if p.uiReturnIn != 0 {
+		p.returnUIItems()
+	}
 	w := &p.window
 	w.nextID()
 	w.open, w.kind, w.inv, w.trader = true, ContainerTrade, nil, o
+	w.window, w.openTicks = byte(tradeWindowType), 0
 	w.dim = r.Dimension()
 	t.player = p
 	o.m.SetTradingPlayer(behavior.ID(p.entity.UniqueID()))

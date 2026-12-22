@@ -262,39 +262,40 @@ func (w *windowState) typedSlots() bool {
 	return false
 }
 
-// holds reports whether the open window has a container's slot.
+// holds reports whether the open window, or one just closed (uiKind), has a container's slot.
 func (w *windowState) holds(container, slot byte) bool {
+	kind := w.uiKind()
 	switch container {
 	case protocol.ContainerEnchantingInput:
-		return w.kind == ContainerEnchantingTable && slot == enchantInputSlot
+		return kind == ContainerEnchantingTable && slot == enchantInputSlot
 	case protocol.ContainerEnchantingMaterial:
-		return w.kind == ContainerEnchantingTable && slot == enchantLapisSlot
+		return kind == ContainerEnchantingTable && slot == enchantLapisSlot
 	case protocol.ContainerAnvilInput:
-		return w.kind == ContainerAnvil && slot == anvilFirstSlot
+		return kind == ContainerAnvil && slot == anvilFirstSlot
 	case protocol.ContainerAnvilMaterial:
-		return w.kind == ContainerAnvil && slot == anvilSecondSlot
+		return kind == ContainerAnvil && slot == anvilSecondSlot
 	case protocol.ContainerGrindstoneInput:
-		return w.kind == ContainerGrindstone && slot == grindstoneFirstSlot
+		return kind == ContainerGrindstone && slot == grindstoneFirstSlot
 	case protocol.ContainerGrindstoneAdditional:
-		return w.kind == ContainerGrindstone && slot == grindstoneSecondSlot
+		return kind == ContainerGrindstone && slot == grindstoneSecondSlot
 	case protocol.ContainerLoomInput:
-		return w.kind == ContainerLoom && slot == loomBannerSlot
+		return kind == ContainerLoom && slot == loomBannerSlot
 	case protocol.ContainerLoomDye:
-		return w.kind == ContainerLoom && slot == loomDyeSlot
+		return kind == ContainerLoom && slot == loomDyeSlot
 	case protocol.ContainerLoomMaterial:
-		return w.kind == ContainerLoom && slot == loomMaterialSlot
+		return kind == ContainerLoom && slot == loomMaterialSlot
 	case protocol.ContainerStonecutterInput:
-		return w.kind == ContainerStonecutter && slot == stonecutterSlot
+		return kind == ContainerStonecutter && slot == stonecutterSlot
 	case protocol.ContainerCartographyInput:
-		return w.kind == ContainerCartography && slot == cartographyInputSlot
+		return kind == ContainerCartography && slot == cartographyInputSlot
 	case protocol.ContainerCartographyAdditional:
-		return w.kind == ContainerCartography && slot == cartographyAdditionalSlot
+		return kind == ContainerCartography && slot == cartographyAdditionalSlot
 	case protocol.ContainerTradeTwoIngredientOne:
-		return w.kind == ContainerTrade && slot == tradeSlotA
+		return kind == ContainerTrade && slot == tradeSlotA
 	case protocol.ContainerTradeTwoIngredientTwo:
-		return w.kind == ContainerTrade && slot == tradeSlotB
+		return kind == ContainerTrade && slot == tradeSlotB
 	case protocol.ContainerBeaconPayment:
-		return w.kind == ContainerBeacon && slot == beaconPaymentSlot
+		return kind == ContainerBeacon && slot == beaconPaymentSlot
 	}
 	return false
 }

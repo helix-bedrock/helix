@@ -144,6 +144,8 @@ func (p *Player) handleInput(*world.Entity) {
 	p.tickRespawn()
 	p.tickPickup()
 	p.tickChest()
+	p.tickStation()
+	p.tickUIReturn()
 	p.tickUILeftovers()
 	p.tickMaps()
 	p.tickSpawnHold()
