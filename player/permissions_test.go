@@ -228,3 +228,28 @@ func TestDefaultPermissionOnJoin(t *testing.T) {
 		}
 	}
 }
+
+// Making somebody operator in the permission screen takes the world's achievements; nothing else
+// about operators does, and nothing is taken from a world that has none.
+func TestScreenOperatorTakesAchievements(t *testing.T) {
+	for name, c := range map[string]struct {
+		off  bool
+		do   func(op, member *Player)
+		lost bool
+	}{
+		"operator":         {false, func(op, m *Player) { ask(op, 2, PermissionOperator, 0, op, m) }, true},
+		"everyone new":     {false, func(op, m *Player) { ask(op, defaultPermissionsID, PermissionOperator, 0) }, true},
+		"setting off":      {true, func(op, m *Player) { ask(op, 2, PermissionOperator, 0, op, m) }, false},
+		"already operator": {false, func(op, m *Player) { ask(op, 1, PermissionOperator, 0, op, m) }, false},
+		"visitor":          {false, func(op, m *Player) { ask(op, 2, PermissionVisitor, 0, op, m) }, false},
+		"refused":          {false, func(op, m *Player) { ask(m, 2, PermissionOperator, 0, op, m) }, false},
+		"by /op":           {false, func(op, m *Player) { m.GivePermission(PermissionOperator) }, false},
+	} {
+		op, member, _, _ := permissionGame(t)
+		op.s.level.Achievements = !c.off
+		op.s.SetDefaultPermission(PermissionMember)
+		if c.do(op, member); op.s.AchievementsLost() != c.lost {
+			t.Errorf("%s: lost %v", name, !c.lost)
+		}
+	}
+}

@@ -224,7 +224,7 @@ func (c *Chest) throwResults(r *world.Region, pos cube.Pos, face cube.Face, resu
 	playSound(r, pos, soundEvent{name: packet.SoundEventCrafterCraft, pos: blockVec(pos), extra: -1}, nil)
 	for _, stack := range results {
 		c.s.eject(r, stack, pos, dir, at)
-		if stack.Name == blockname.Crafter && c.s.level.Achievements {
+		if stack.Name == blockname.Crafter && c.s.keepsAchievements() {
 			awardCrafter(r, pos)
 		}
 	}

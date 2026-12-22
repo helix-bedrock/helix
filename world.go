@@ -713,7 +713,7 @@ func (s *Server) saveLevel() error {
 }
 
 // saveSettings puts what commands change of the level into level.dat: the difficulty, the
-// game rules, the world's spawn and whether cheats are on.
+// game rules, the world's spawn, whether cheats are on and that the achievements are lost.
 func (s *Server) saveSettings() {
 	h := s.players.Load()
 	if h == nil {
@@ -723,6 +723,9 @@ func (s *Server) saveSettings() {
 	d.Difficulty = h.Difficulty()
 	h.GameRules().Save(d)
 	d.CheatsEnabled, d.CommandsEnabled = h.Cheats(), h.Cheats()
+	if h.AchievementsLost() {
+		d.HasBeenLoadedInCreative = true
+	}
 	at := h.WorldSpawn()
 	d.SpawnX, d.SpawnY, d.SpawnZ = int32(at[0]), int32(at[1]), int32(at[2]) //nolint:gosec // block coordinates fit int32
 }

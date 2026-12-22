@@ -136,7 +136,24 @@ func fishBucket(item string) bool {
 // achievementsOn reports whether clients are told that achievements can be earned: the world
 // allows them, its cheats are off and its default game mode is not creative, as BDS.
 func (s *Host) achievementsOn() bool {
-	return s.level.Achievements && !s.Cheats() && s.level.GameMode != GameModeCreative
+	return s.keepsAchievements() && !s.Cheats() && s.level.GameMode != GameModeCreative
+}
+
+// keepsAchievements reports whether the world has not lost its achievements.
+func (s *Host) keepsAchievements() bool { return s.level.Achievements && !s.achievementsLost.Load() }
+
+// AchievementsLost reports whether the world lost its achievements for good since it was opened,
+// which its level.dat then keeps. Runs: anywhere.
+func (s *Host) AchievementsLost() bool { return s.achievementsLost.Load() }
+
+// loseAchievements takes the world's achievements for good, as BDS does when somebody makes a
+// player, or all new players, operator in the permission screen; /op, permissions.json and
+// joining as one do not. There is no way back. With the achievements setting off the world is
+// left as it is. by is who asked. Runs: anywhere.
+func (s *Host) loseAchievements(by *Player) {
+	if s.level.Achievements && s.achievementsLost.CompareAndSwap(false, true) {
+		s.log.Warn("This world gives no achievements any more: an operator was made in the permission screen", "by", by.name)
+	}
 }
 
 // awardAchievement tells the player's client that the player earned the achievement with ID id,

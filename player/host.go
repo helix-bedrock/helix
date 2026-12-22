@@ -210,6 +210,8 @@ type Host struct {
 	mobEvents *mobevent.Events
 	// ticking holds the world's ticking areas and their chunks.
 	ticking tickingAreas
+	// achievementsLost is whether the world lost its achievements while it was open.
+	achievementsLost atomic.Bool
 	// defaultLevel is the permission level of players joining for the first time.
 	defaultLevel atomic.Uint32
 	// noCheats is whether the world's cheats are off.

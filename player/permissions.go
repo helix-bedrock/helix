@@ -267,7 +267,10 @@ func handleRequestPermissions(p *Player, pk *packet.RequestPermissions) {
 		p.s.log.Debug("Permission request refused", "name", p.name, "target", pk.EntityUniqueID, "level", pk.PermissionLevel, "flags", pk.RequestedPermissions)
 	}
 	if def {
-		if ok && p.s.SetDefaultPermission(req.level) {
+		if old := p.s.DefaultPermission(); ok && old != req.level && p.s.SetDefaultPermission(req.level) {
+			if req.level == PermissionOperator {
+				p.s.loseAchievements(p)
+			}
 			p.s.log.Info("Permission level of new players changed until the server stops", "by", p.name, "level", ops.Level(req.level))
 		}
 		return
@@ -282,7 +285,11 @@ func handleRequestPermissions(p *Player, pk *packet.RequestPermissions) {
 // answerPermissions does what by asked for p, when it is allowed, or shows by what p has.
 // Runs: p's region.
 func (p *Player) answerPermissions(by *Player, req permissionRequest, allowed bool) {
+	old := p.abilities
 	if allowed && p.changePermission(req, by) {
+		if req.level == PermissionOperator && old != p.abilities {
+			p.s.loseAchievements(by)
+		}
 		p.keepPermission()
 		return
 	}
