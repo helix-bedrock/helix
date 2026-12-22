@@ -197,6 +197,8 @@ type Minecart struct {
 	stackedAt []stackSolid
 	// stay keeps it from going straight back through the nether portal it came out of.
 	stay portalStay
+	// fall is how far it has fallen (countFall).
+	fall float32
 }
 
 // Entity returns the cart's entity.
@@ -357,6 +359,7 @@ func (m *Minecart) tick(e *world.Entity) {
 			return
 		}
 	}
+	m.countFall(r, pos)
 	switch {
 	case m.spec.hopper:
 		m.tickHopper(r, pos)
@@ -1077,7 +1080,23 @@ func (m *Minecart) Burn() {
 	m.prime(cartTNTFuse)
 }
 
-// FallOn is a fall ending: a TNT cart goes off at once after a long one.
+// countFall counts how far the cart falls, as a mob's fall is counted: up to where the tick it
+// lands in began, from nothing again when it stops falling, is on a rail or is in water.
+func (m *Minecart) countFall(r *world.Region, pos mgl32.Vec3) {
+	feet := pos.Sub(mgl32.Vec3{0, cartOffset, 0})
+	switch {
+	case m.onGround && m.fall > 0:
+		m.FallOn(m.s.fallOnDistance(r, feet, m.fall))
+		m.fall = 0
+	case m.onGround || m.moved[1] >= 0 || m.s.inWater(r, feet):
+		m.fall = 0
+	default:
+		m.fall -= m.moved[1]
+	}
+}
+
+// FallOn is a fall ending: a TNT cart goes off at once after a long one. Other carts, and who
+// rides in one, are not hurt by a fall.
 func (m *Minecart) FallOn(distance float32) {
 	if distance > cartTNTFall {
 		m.prime(0)
