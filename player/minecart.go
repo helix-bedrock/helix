@@ -3,7 +3,6 @@ package player
 import (
 	"maps"
 	"math"
-	"math/rand/v2"
 	"slices"
 
 	"github.com/go-gl/mathgl/mgl32"
@@ -96,14 +95,11 @@ const (
 	// cartDropDelay is the pick-up delay of what a broken cart leaves.
 	cartDropDelay = 10
 
-	// cartTNTPower is its explosion, cartTNTFuse its fuse in ticks. Fire or lava lights it
-	// for cartTNTBurnMin plus up to cartTNTBurnExtra ticks; a fall over cartTNTFall blocks
-	// or a blast sets it off at once.
-	cartTNTPower     = 3
-	cartTNTFuse      = 80
-	cartTNTBurnMin   = 10
-	cartTNTBurnExtra = 20
-	cartTNTFall      = 3.5
+	// cartTNTPower is its explosion, cartTNTFuse its fuse in ticks. A fall over cartTNTFall
+	// blocks sets it off at once.
+	cartTNTPower = 3
+	cartTNTFuse  = 80
+	cartTNTFall  = 3.5
 
 	// cartSeatY is rideable's seat, from entities/minecart.json.
 	cartSeatY = -0.2
@@ -869,7 +865,8 @@ func (m *Minecart) railSensor(r *world.Region, pos mgl32.Vec3) {
 		m.hopperOff = on
 	case m.spec.tnt:
 		if on {
-			m.prime(cartTNTFuse)
+			// A rail lights it without a sound, as measured on BDS 1.26.70.
+			m.light(cartTNTFuse)
 		}
 	}
 }
@@ -943,6 +940,7 @@ func (m *Minecart) prime(fuse int32) {
 		return
 	}
 	if e := m.entity; e.Region() != nil {
+		e.Send(&packet.ActorEvent{EntityRuntimeID: e.RuntimeID(), EventType: packet.ActorEventCartWithPrimeTNT})
 		levelEvent(e.Region(), world.BlockAt(e.Position()), e.Position(), packet.LevelEventSoundFuse, 0)
 	}
 }
@@ -1057,7 +1055,7 @@ func (m *Minecart) Break(r *world.Region, drops bool) {
 
 // Burn is a TNT cart taken by fire or lava: BDS lights it instead of breaking it.
 func (m *Minecart) Burn() {
-	m.prime(cartTNTBurnMin + rand.Int32N(cartTNTBurnExtra)) //nolint:gosec // a fuse, not a secret
+	m.prime(cartTNTFuse)
 }
 
 // FallOn is a fall ending: a TNT cart goes off at once after a long one.
@@ -1076,10 +1074,10 @@ func (m *Minecart) BlastBox() (lo, hi mgl32.Vec3, ok bool) {
 	return lo, hi, true
 }
 
-// BlastHit lights a TNT cart and hurts any other.
+// BlastHit hurts the cart. As measured on BDS 1.26.70, a blast neither lights nor breaks a
+// TNT cart.
 func (m *Minecart) BlastHit(damage float32, _ DamageSource) {
 	if m.spec.tnt {
-		m.prime(cartTNTFuse)
 		return
 	}
 	if r := m.entity.Region(); r != nil {
