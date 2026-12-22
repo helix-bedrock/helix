@@ -705,26 +705,8 @@ func (s *Host) sleepTick() {
 			continue
 		}
 		p.sleep.info.Store(p.sleep.info.Load() &^ (sleepAsleep | sleepRested))
-		p.runOnRegion(func() { p.stopSleep(false) })
+		p.Run(func(p *Player) { p.stopSleep(false) })
 	}
-}
-
-// runOnRegion runs fn on the owner of the player's region, if it is still in the world.
-func (p *Player) runOnRegion(fn func()) {
-	e := p.entity
-	if e == nil {
-		return
-	}
-	r := e.Region()
-	if r == nil {
-		return
-	}
-	pos := e.Position()
-	r.Dimension().RunAt(world.ChunkPos(int32(math.Floor(float64(pos[0]))), int32(math.Floor(float64(pos[2])))), func(r *world.Region) {
-		if p.entity == e && e.Region() == r {
-			fn()
-		}
-	})
 }
 
 // The keys BDS saves a player's respawn point under.
