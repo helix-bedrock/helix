@@ -6,6 +6,7 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 
 	"github.com/helix-bedrock/entity/behavior"
+	"github.com/helix-bedrock/entity/path"
 	"github.com/helix-bedrock/entity/physics"
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix/world"
@@ -48,5 +49,34 @@ func TestMobShapes(t *testing.T) {
 			}
 		})
 		onRegion(d, func(*world.Region) { o.remove(o.entity) })
+	}
+}
+
+// TestPathPastBerryBushes: a fox, whose damage sensor stops the bushes' damage, walks through
+// a gap between grown sweet berry bushes; a wolf avoids it.
+func TestPathPastBerryBushes(t *testing.T) {
+	p, d := meleeScene(t)
+	blocks := p.s.reg.Blocks
+	bush, _ := blocks.StateID(blockname.SweetBerryBush, map[string]any{"growth": int32(3)})
+	for _, c := range []struct {
+		typ  string
+		want bool
+	}{{"minecraft:fox", true}, {"minecraft:wolf", false}} {
+		o := spawnSettled(t, p, d, c.typ)
+		waitRegion(t, d, func(*world.Region) bool { return o.m.OnGround() })
+		runIn(t, d, func(r *world.Region) {
+			feet := o.m.Pos()
+			at := world.BlockAt(mgl32.Vec3{feet.X, feet.Y, feet.Z})
+			for z := -10; z <= 10; z++ {
+				if z != 0 {
+					r.SetBlock(at.Add(cube.Pos{2, 0, z}), 0, bush)
+				}
+			}
+			got, _ := o.m.ProbePath(behavior.Vec3{X: float32(at[0]) + 4.5, Y: feet.Y, Z: float32(at[2]) + 0.5})
+			if (got.Status == path.StatusComplete) != c.want {
+				t.Errorf("%s past the bushes: %+v", c.typ, got)
+			}
+			o.remove(o.entity)
+		})
 	}
 }

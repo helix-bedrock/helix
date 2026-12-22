@@ -471,6 +471,8 @@ type Mob struct {
 	wasOnGround bool
 	prefPath    *path.PreferredPath
 	breakable   func(path.Block) bool
+	// bushHurts is sensorHurt for the pathfinder, nil without a damage sensor.
+	bushHurts func(path.Block, path.Pos) (hurts, ok bool)
 	// outlineBuf is the outline of the block breakBlocksTick looks at.
 	outlineBuf [1]outline
 	// avoid is the navigation's blocks_to_avoid for the pathfinder, nil without any.

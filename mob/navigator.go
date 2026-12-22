@@ -43,6 +43,7 @@ func (p pathfinder) settings() *path.Settings {
 		// BDS lets a mob a hot block is hurting search through hurting nodes, as a lava walker.
 		LavaComponent:   m.onHotBlock,
 		ClimbPowderSnow: m.climbsPowderSnow(),
+		HurtOverride:    m.bushHurts,
 	}
 }
 

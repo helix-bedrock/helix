@@ -234,6 +234,17 @@ func (v *view) sensorStopsContact(p path.Pos) bool {
 	return t != nil && t.DealsDamage != sensor.DealsYes
 }
 
+// sensorHurt matches BDS's answer to whether the block at p hurts the mob, for the
+// pathfinder: only blocks that hurt by touching them, the grown sweet berry bushes, ask the
+// damage sensor (ok); the others keep their own rule.
+func (m *Mob) sensorHurt(b path.Block, p path.Pos) (hurts, ok bool) {
+	r := m.v.blocks.pathRule(uint32(b))
+	if r.kind != ruleBerryBush || r.val <= 0 {
+		return false, false
+	}
+	return !m.v.sensorStopsContact(p), true
+}
+
 // moveSide is BDS's side of a move between two blocks: 0 to 3 by the larger of the x and z
 // steps, ties going to z; a door passes it the step from the door to the mob, a trapdoor
 // the step from the mob to the trapdoor.

@@ -38,6 +38,10 @@ func (m *Mob) readSensors(c component.Context, comps definition.Group) {
 		m.rt.Log.Debug("mob sensor", "type", m.typ, "err", err)
 	}
 	m.sensors = s
+	m.bushHurts = nil
+	if s != nil && s.Damage != nil {
+		m.bushHurts = m.sensorHurt
+	}
 	m.sensorComps = maps.Clone(comps)
 }
 
