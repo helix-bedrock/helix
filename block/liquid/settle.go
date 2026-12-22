@@ -64,6 +64,14 @@ func queuedTicks(pos mcdb.ChunkPos, col *chunk.Column) queuedSet {
 	}
 	q.bits = make([]uint64, ((r[1]-r[0]+1)<<8+63)/64)
 	for _, u := range col.ScheduledBlocks {
+		if u.Backlog != nil {
+			for _, b := range u.Backlog.Blocks {
+				if i, ok := q.index(b.Pos); ok && b.N > 0 && !b.Cancelled {
+					q.bits[i>>6] |= 1 << (i & 63)
+				}
+			}
+			continue
+		}
 		if i, ok := q.index(u.Pos); ok {
 			q.bits[i>>6] |= 1 << (i & 63)
 		}

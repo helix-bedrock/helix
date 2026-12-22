@@ -204,6 +204,12 @@ type tickQueue struct {
 	origin [2]int
 	// deadSlots is how many slots are dead and not yet free (see foldDead).
 	deadSlots int
+	// foldAt is how many dead slots the next foldDead waits for.
+	foldAt int
+	// backlog holds the ticks behind the heap, or is nil when the heap has them all.
+	backlog *tickBacklog
+	// warned is set once the backlog was logged.
+	warned bool
 }
 
 const (
@@ -233,7 +239,10 @@ func (q *tickQueue) load(ticks []chunk.ScheduledBlockUpdate, clock int64, typeOf
 	if q.index == nil && len(ticks) >= pooledTicks {
 		q.reuse()
 	}
-	q.ticks = slices.Grow(q.ticks, len(ticks))
+	q.ticks = slices.Grow(q.ticks, min(len(ticks), maxHeapTicks))
+	if at := slices.IndexFunc(ticks, func(t chunk.ScheduledBlockUpdate) bool { return t.Backlog != nil }); at >= 0 {
+		q.loadBacklog(ticks[at].Backlog, typeOf, inside)
+	}
 	if q.index == nil {
 		// No more slots than a big queue of generated terrain has: a longer list is a backlog
 		// of many ticks for few blocks.
@@ -247,7 +256,7 @@ func (q *tickQueue) load(ticks []chunk.ScheduledBlockUpdate, clock int64, typeOf
 	var recent [256]int32
 	for i := range ticks {
 		t := &ticks[i]
-		if !inside(t.Pos) {
+		if t.Backlog != nil || !inside(t.Pos) {
 			continue
 		}
 		if t.Block != block {
@@ -255,13 +264,18 @@ func (q *tickQueue) load(ticks []chunk.ScheduledBlockUpdate, clock int64, typeOf
 		}
 		at := packPos(t.Pos)
 		s := recent[at&255]
-		if int(s) >= len(q.data) || q.data[s].at != at || q.data[s].block != block || q.data[s].n == 0 {
+		if int(s) >= len(q.data) || q.data[s].at != at || q.data[s].block != block || q.data[s].n == 0 || q.data[s].dead {
 			if s = q.slotFor(t.Pos, block, typ); s == noSlot {
 				continue
 			}
 			recent[at&255] = s
 		}
-		q.add(s, min(max(t.Tick, clock-timeReach), clock+timeReach-1), 0)
+		// The ticks saved one by one go back in the heap, whatever the backlog holds.
+		if h := q.count(s, min(max(t.Tick, clock-timeReach), clock+timeReach-1), 0); len(q.ticks) < maxHeapTicks {
+			q.put(h)
+		} else {
+			q.addBehind(h)
+		}
 	}
 }
 
@@ -306,6 +320,10 @@ func (q *tickQueue) rebase(now int64) {
 	if ahead := q.clock - now; ahead > 0 {
 		q.clock = now
 		q.base -= ahead
+		if b := q.backlog; b != nil {
+			b.shift -= ahead
+			q.findMin()
+		}
 	}
 }
 
@@ -315,7 +333,7 @@ func (q *tickQueue) timeOf(t heapTick) int64 { return q.base + int64(t>>timeShif
 // offset is time counted from the queue's base, which it moves if time is out of its reach.
 // Only ticks more than timeReach ticks old, years at one a tick, lose their order then.
 func (q *tickQueue) offset(time int64) uint32 {
-	if len(q.ticks) == 0 {
+	if len(q.ticks) == 0 && q.backlog == nil {
 		q.base = q.clock - timeReach
 	}
 	if d := time - q.base; d >= 0 && d <= math.MaxUint32 {
@@ -325,8 +343,14 @@ func (q *tickQueue) offset(time int64) uint32 {
 	move := func(off uint32) uint32 {
 		return uint32(min(max(q.base+int64(off)-base, 0), math.MaxUint32)) //nolint:gosec // clamped
 	}
-	for i, t := range q.ticks {
-		q.ticks[i] = heapTick(move(uint32(t>>timeShift)))<<timeShift | t&(1<<timeShift-1) //nolint:gosec // 32 bits
+	all := [2][]heapTick{q.ticks}
+	if q.backlog != nil {
+		all[1] = q.backlog.open
+	}
+	for _, ticks := range all {
+		for i, t := range ticks {
+			ticks[i] = heapTick(move(uint32(t>>timeShift)))<<timeShift | t&(1<<timeShift-1) //nolint:gosec // 32 bits
+		}
 	}
 	for i := range q.data {
 		q.data[i].late = move(q.data[i].late)
@@ -336,16 +360,20 @@ func (q *tickQueue) offset(time int64) uint32 {
 }
 
 // save returns the queue as the world library stores it, in heap order and without cancelled
-// ticks, as BDS saves it. Like BDS's, it does not keep the priorities.
+// ticks, as BDS saves it. Like BDS's, it does not keep the priorities. The backlog, which does,
+// is its last entry.
 func (q *tickQueue) save() []chunk.ScheduledBlockUpdate {
-	if len(q.ticks) == 0 {
+	if q.size() == 0 {
 		return nil
 	}
-	out := make([]chunk.ScheduledBlockUpdate, 0, len(q.ticks))
+	out := make([]chunk.ScheduledBlockUpdate, 0, len(q.ticks)+1)
 	for _, t := range q.ticks {
 		if d := &q.data[t.slot()]; !d.dead {
 			out = append(out, chunk.ScheduledBlockUpdate{Pos: q.posOf(d), Block: d.block, Tick: q.timeOf(t)})
 		}
+	}
+	if q.backlog != nil {
+		out = append(out, chunk.ScheduledBlockUpdate{Backlog: q.saveBacklog()})
 	}
 	return out
 }
@@ -362,16 +390,35 @@ func (q *tickQueue) push(pos cube.Pos, block, typ uint32, time int64, priority i
 	}
 }
 
-// add adds a tick of slot s to the heap.
+// add adds a tick of slot s, to the heap unless it belongs in the backlog.
 func (q *tickQueue) add(s int32, time int64, priority int32) {
+	t := q.count(s, time, priority)
+	if (q.backlog != nil || len(q.ticks) >= maxHeapTicks) && q.behind(t) {
+		return
+	}
+	q.put(t)
+}
+
+// count returns a new tick of slot s, counted there.
+func (q *tickQueue) count(s int32, time int64, priority int32) heapTick {
 	off := q.offset(time)
 	d := &q.data[s]
 	if d.n == 0 || off > d.late {
 		d.late = off
 	}
 	d.n++
+	return q.pack(s, off, priority)
+}
+
+// pack returns a tick of slot s at off, counted from the queue's base.
+func (*tickQueue) pack(s int32, off uint32, priority int32) heapTick {
 	p := min(max(priority, -priorityBias), priorityBias-1) + priorityBias
-	q.ticks = append(q.ticks, heapTick(off)<<timeShift|heapTick(p)<<slotBits|heapTick(s)) //nolint:gosec // none is negative
+	return heapTick(off)<<timeShift | heapTick(p)<<slotBits | heapTick(s) //nolint:gosec // none is negative
+}
+
+// put adds t to the heap.
+func (q *tickQueue) put(t heapTick) {
+	q.ticks = append(q.ticks, t)
 	up(q.ticks)
 }
 
@@ -512,8 +559,10 @@ func (q *tickQueue) cancel(pos cube.Pos, typ uint32) bool {
 		}
 		s = next
 	}
-	if q.deadSlots >= foldTicks && q.deadSlots >= len(q.ticks)/8 {
+	if q.deadSlots >= max(foldTicks, q.foldAt) && q.deadSlots >= len(q.ticks)/8 {
 		q.foldDead()
+		// Slots with ticks in the backlog's pages stay: do not look again for every tick.
+		q.foldAt = 2 * q.deadSlots
 	}
 	return found
 }
@@ -537,6 +586,16 @@ func (q *tickQueue) foldDead() {
 		d.n--
 		q.letGo(s)
 	}
+	if q.backlog == nil {
+		return
+	}
+	q.dropCancelled()
+	if q.deadSlots >= foldPagedTicks {
+		q.dropPaged()
+	}
+	if q.backlog != nil {
+		q.findMin()
+	}
 }
 
 // due prepares ticks due by now to run: it takes at most limit out of the heap and appends
@@ -545,9 +604,15 @@ func (q *tickQueue) foldDead() {
 // ticks taken go through a second heap, which is what orders those alike in time and priority.
 func (q *tickQueue) due(dst []scheduledTick, now int64, limit int) []scheduledTick {
 	var run [maxQueuedTicks]heapTick
-	limit = min(limit, len(q.ticks), len(run))
+	limit = min(limit, len(run))
 	n := 0
-	for len(q.ticks) > 0 && n < limit {
+	for n < limit {
+		if q.backlog != nil {
+			q.refill(now)
+		}
+		if len(q.ticks) == 0 {
+			break
+		}
 		t := q.ticks[0]
 		d := &q.data[t.slot()]
 		if d.dead {
@@ -670,6 +735,9 @@ func (q *tickQueue) waitsAt(pos cube.Pos, typ uint32, time int64) bool {
 				return true
 			}
 		}
+		if q.backlog != nil && q.waitsBehind(s, time) {
+			return true
+		}
 	}
 	return false
 }
@@ -690,6 +758,13 @@ func (q *tickQueue) earliest(pos cube.Pos, typ uint32) (int64, bool) {
 					time = min(time, q.timeOf(t))
 				}
 			}
+			if q.backlog != nil {
+				q.eachBehind(func() int64 { return time }, func(of int32, at int64) {
+					if of == s {
+						time = min(time, at)
+					}
+				})
+			}
 		}
 		if !found || time < best {
 			best, found = time, true
@@ -700,7 +775,7 @@ func (q *tickQueue) earliest(pos cube.Pos, typ uint32) (int64, bool) {
 
 // each calls fn for every block with ticks waiting, with its state and when the first is due.
 func (q *tickQueue) each(fn func(pos cube.Pos, block uint32, time int64)) {
-	if len(q.ticks) == 0 {
+	if q.size() == 0 {
 		return
 	}
 	first := make([]uint32, len(q.data))
@@ -709,6 +784,19 @@ func (q *tickQueue) each(fn func(pos cube.Pos, block uint32, time int64)) {
 	}
 	for _, t := range q.ticks {
 		first[t.slot()] = min(first[t.slot()], uint32(t>>timeShift)) //nolint:gosec // 32 bits
+	}
+	if q.backlog != nil {
+		q.eachBehind(func() int64 {
+			late := uint32(0)
+			for i := range q.data {
+				if d := &q.data[i]; d.n > 0 && !d.dead {
+					late = max(late, first[i])
+				}
+			}
+			return q.base + int64(late)
+		}, func(s int32, time int64) {
+			first[s] = min(first[s], q.offset(time))
+		})
 	}
 	for i := range q.data {
 		if d := &q.data[i]; d.n > 0 && !d.dead {
@@ -825,6 +913,10 @@ func (r *Region) schedule(pos cube.Pos, block uint32, delay, priority int32, ran
 	}
 	q.push(pos, block, r.blockType(block), q.clock+int64(delay), priority)
 	c.ticksDirty = true
+	if q.backlog != nil && !q.warned {
+		q.warned = true
+		r.warnBacklog(c, q)
+	}
 	return true
 }
 
