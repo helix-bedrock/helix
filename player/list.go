@@ -138,6 +138,7 @@ func (g *global) remove(p *Player) {
 // join tells every other player on the list of p, as BDS broadcasts PlayerList before
 // the joining player gets StartGame. Global owner only.
 func (g *global) join(p *Player) {
+	p.announced.Store(true)
 	pk := &packet.PlayerList{Entries: []protocol.PlayerListEntry{p.listEntry()}}
 	for _, o := range g.order {
 		if o != p && !o.unlists(p.uuid) {
@@ -160,13 +161,16 @@ func (g *global) leave(p *Player) {
 	g.quitMessage(p)
 }
 
-// listPacket is the whole player list as one PlayerList, for a player joining. Runs:
-// anywhere.
+// listPacket is the whole player list as one PlayerList, for a player joining. It leaves out
+// a player that is still loading its save, which has no unique ID yet: join sends that one's
+// entry to everybody once it has. Runs: anywhere.
 func (g *global) listPacket() *packet.PlayerList {
 	online := g.online()
 	pk := &packet.PlayerList{Entries: make([]protocol.PlayerListEntry, 0, len(online))}
 	for _, o := range online {
-		pk.Entries = append(pk.Entries, o.listEntry())
+		if o.announced.Load() {
+			pk.Entries = append(pk.Entries, o.listEntry())
+		}
 	}
 	return pk
 }

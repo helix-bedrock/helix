@@ -130,6 +130,8 @@ type Player struct {
 	hook    hookState
 	// left says the player is gone: what Run queues never runs.
 	left atomic.Bool
+	// announced says the player has its unique ID and join sent its entry to the others.
+	announced atomic.Bool
 	// flush sends what was queued for the client. Runs: anywhere.
 	flush func()
 	// unsent, when set, is given what a player with no client would have been sent (tests).
