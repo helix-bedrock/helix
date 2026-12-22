@@ -6,14 +6,14 @@ require (
 	github.com/THEBOSS9345/bedrock-skin-go v0.2.7
 	github.com/go-gl/mathgl v1.2.0
 	github.com/google/uuid v1.6.0
-	github.com/helix-bedrock/entity v0.0.0-20261221233700-5bfb4e843a5b
+	github.com/helix-bedrock/entity v0.0.0-20261221234042-0a300132799f
 	github.com/helix-bedrock/helix-data v0.0.0-20261221215254-cfdf71b9029f
 	github.com/helix-bedrock/nethernet v0.0.0-20261205175001-b6f1fcd9e047
 	github.com/helix-bedrock/protocol v0.0.0-20261222001105-0d3efd6be390
 	github.com/helix-bedrock/raknet v0.0.0-20261203184535-bc6f52a13018
 	github.com/helix-bedrock/redstone v0.0.0-20261219040832-194cdd8255bf
 	github.com/helix-bedrock/world v0.0.0-20261221034239-67ebda1e67ae
-	github.com/helix-bedrock/worldgen v0.0.0-20261221232743-877739b52b8f
+	github.com/helix-bedrock/worldgen v0.0.0-20261222001852-9eb0f6dd5815
 	github.com/pion/ice/v4 v4.4.9
 	github.com/pion/webrtc/v4 v4.2.29
 	golang.org/x/net v0.63.0
