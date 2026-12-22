@@ -950,6 +950,7 @@ func (t *Projectile) fly(r *world.Region, e *world.Entity) {
 	}
 	t.vel = t.vel.Mul(inertia)
 	t.vel[1] -= t.spec.Gravity
+	t.insideHoney(r, e)
 	if t.loose {
 		t.loose = false
 		if at, held := t.holderAt(r, pos); held {
@@ -1468,6 +1469,33 @@ func (t *Projectile) tickStuck(r *world.Region, e *world.Entity) {
 		lo, hi, has := p.BlastBox()
 		if has && overlaps(pos, pos, lo.Sub(arrowTouchReach), hi.Add(arrowTouchReach)) && t.pickedUpBy(r, e, p) {
 			return
+		}
+	}
+}
+
+// insideHoney slows it once for each honey block its box is in, as BDS does for every actor
+// out of water: each keeps honeyKeep of the sideways speed and holds the fall at
+// honeyMaxFall. The cells are found from the box shrunk by insideShrink, so a box that only
+// touches a honey block is not in it; honey's own narrower shape is not looked at, so a
+// pearl flying through the rim its shape leaves free is slowed too.
+func (t *Projectile) insideHoney(r *world.Region, e *world.Entity) {
+	if t.s.inWater(r, e.Position()) {
+		return
+	}
+	lo, hi := t.box(e)
+	shrink := mgl32.Vec3{insideShrink, insideShrink, insideShrink}
+	from, to := world.BlockAt(lo.Add(shrink)), world.BlockAt(hi.Sub(shrink))
+	for x := from[0]; x <= to[0]; x++ {
+		for y := from[1]; y <= to[1]; y++ {
+			for z := from[2]; z <= to[2]; z++ {
+				b, ok := r.Block(cube.Pos{x, y, z}, 0)
+				if !ok || t.s.reg.Blocks.Name(b) != blockname.HoneyBlock {
+					continue
+				}
+				t.vel[0] *= honeyKeep
+				t.vel[2] *= honeyKeep
+				t.vel[1] = max(honeyMaxFall, t.vel[1])
+			}
 		}
 	}
 }
