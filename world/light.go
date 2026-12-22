@@ -1,6 +1,7 @@
 package world
 
 import (
+	"encoding/binary"
 	"sync"
 
 	"github.com/helix-bedrock/helix/server/registry"
@@ -162,6 +163,20 @@ func (s *lightSub) get(sky bool, i int) uint8 {
 		return fill
 	}
 	return arr[i>>1] >> (uint(i&1) << 2) & 0xf
+}
+
+// column returns the light of the 16 cells of the column at x, z, the lowest cell in the
+// lowest four bits.
+func (s *lightSub) column(sky bool, x, z int) uint64 {
+	arr, fill := s.block, s.blockFill
+	if sky {
+		arr, fill = s.sky, s.skyFill
+	}
+	if arr == nil {
+		return uint64(fill) * 0x1111111111111111
+	}
+	at := lightCell(x, 0, z) >> 1
+	return binary.LittleEndian.Uint64(arr[at : at+8])
 }
 
 func (s *lightSub) set(sky bool, i int, v uint8) {
@@ -484,6 +499,8 @@ type lightWork struct {
 	lastChunk *Chunk
 	// edits counts the block changes that changed light, for LightEdits.
 	edits uint64
+	// own and other are the light on both sides of a sub chunk's border, for joinLight.
+	own, other [16]uint64
 }
 
 // lightChunk is the chunk holding pos in this region, for light.
@@ -720,6 +737,9 @@ func (r *Region) joinLight(c *Chunk) {
 				if uniformPair(&c.light.subs[i], &nb.light.subs[i], sky) {
 					continue
 				}
+				if !borderColumns(&c.light.subs[i], &nb.light.subs[i], sky, s.dx, s.dz, &w.own, &w.other) {
+					continue
+				}
 				baseY := i<<4 + r.d.r[0]
 				for y := baseY; y < baseY+16 && y <= r.d.r[1]; y++ {
 					for k := range 16 {
@@ -735,8 +755,8 @@ func (r *Region) joinLight(c *Chunk) {
 						default:
 							own, other = cube.Pos{ox + k, y, oz + 15}, cube.Pos{ox + k, y, oz + 16}
 						}
-						lo, _ := r.lightAt(sky, own)
-						lt, _ := r.lightAt(sky, other)
+						shift := uint(y-baseY) << 2 //nolint:gosec // 0 to 60
+						lo, lt := uint8(w.own[k]>>shift&0xf), uint8(w.other[k]>>shift&0xf)
 						// Each side is already lit through: light only crosses where one
 						// side is brighter than the other by more than the step it loses
 						// (at least 1), so only those cells start the spread.
@@ -756,6 +776,27 @@ func (r *Region) joinLight(c *Chunk) {
 			r.spreadLight(w, sky)
 		}
 	}
+}
+
+// borderColumns reads the 16 columns of each of two sub chunks, a and its neighbour b at dx,
+// dz, along the side they share, and reports whether the two sides differ anywhere: equal
+// light crosses neither way.
+func borderColumns(a, b *lightSub, sky bool, dx, dz int32, own, other *[16]uint64) bool {
+	differ := false
+	for k := range 16 {
+		switch {
+		case dx < 0:
+			own[k], other[k] = a.column(sky, 0, k), b.column(sky, 15, k)
+		case dx > 0:
+			own[k], other[k] = a.column(sky, 15, k), b.column(sky, 0, k)
+		case dz < 0:
+			own[k], other[k] = a.column(sky, k, 0), b.column(sky, k, 15)
+		default:
+			own[k], other[k] = a.column(sky, k, 15), b.column(sky, k, 0)
+		}
+		differ = differ || own[k] != other[k]
+	}
+	return differ
 }
 
 // uniformPair reports whether both sub chunks hold one and the same light of kind.
