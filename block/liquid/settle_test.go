@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/helix-bedrock/helix/block/liquid"
+	"github.com/helix-bedrock/helix/internal/regiontest"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
@@ -130,9 +131,7 @@ func settleWorld(tb testing.TB) (*liquid.Liquids, func(fn func(*world.Region))) 
 		tb.Fatal("zone never loaded")
 	}
 	return liq, func(fn func(*world.Region)) {
-		done := make(chan struct{})
-		d.RunAt(mcdb.ChunkPos{}, func(r *world.Region) { fn(r); close(done) })
-		<-done
+		regiontest.Run(d, mcdb.ChunkPos{}, fn)
 	}
 }
 

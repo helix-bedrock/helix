@@ -7,6 +7,7 @@ import (
 
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix/block/attach"
+	"github.com/helix-bedrock/helix/internal/regiontest"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
@@ -61,15 +62,12 @@ func TestBurnTellsBeforeTheRoll(t *testing.T) {
 	if !ok {
 		t.Fatal("no beehive")
 	}
-	done := make(chan struct{})
-	d.RunAt(mcdb.ChunkPos{}, func(r *world.Region) {
-		defer close(done)
+	regiontest.Run(d, mcdb.ChunkPos{}, func(r *world.Region) {
 		at := cube.Pos{8, -60, 8}
 		r.SetBlock(at, 0, hive)
 		// Odds so long the hive never catches.
 		ft.burn(r, at.Side(cube.FaceEast), at, 1<<30, 0, rand.New(rand.NewPCG(1, 2))) //nolint:gosec // test
 	})
-	<-done
 	if told != 1 {
 		t.Fatalf("told %d times, want 1", told)
 	}

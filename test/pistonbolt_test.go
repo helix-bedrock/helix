@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix/internal/regiontest"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
@@ -216,9 +217,7 @@ func TestPistonBoltCarriesCart(t *testing.T) {
 	defer ticket.Release()
 	const oy = 100
 	run := func(fn func(r *world.Region)) {
-		done := make(chan struct{})
-		d.RunAt(mcdb.ChunkPos{}, func(r *world.Region) { fn(r); close(done) })
-		<-done
+		regiontest.Run(d, mcdb.ChunkPos{}, fn)
 	}
 	waitFor(t, "chunks", func() bool {
 		ok := false

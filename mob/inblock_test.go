@@ -7,6 +7,7 @@ import (
 	"github.com/helix-bedrock/entity/path"
 	"github.com/helix-bedrock/entity/physics"
 	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix/internal/regiontest"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
@@ -45,12 +46,9 @@ func inRegion(t *testing.T, fn func(reg *registry.Registry, r *world.Region)) {
 	case <-time.After(time.Minute):
 		t.Fatal("zone never loaded")
 	}
-	done := make(chan struct{})
-	d.RunAt(mcdb.ChunkPos{}, func(r *world.Region) {
-		defer close(done)
+	regiontest.Run(d, mcdb.ChunkPos{}, func(r *world.Region) {
 		fn(reg, r)
 	})
-	<-done
 }
 
 // TestSlowdownFall checks a slowing block clears the fall distance, and two kinds at once

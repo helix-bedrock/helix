@@ -14,16 +14,20 @@ import (
 	"github.com/helix-bedrock/world/nbtkey"
 )
 
-// runIn runs fn on the region owning the chunk and waits for it.
+// runIn runs fn on the region owning the chunk and waits for it. fn may end the test (Fatal).
 func runIn(t *testing.T, d *world.Dimension, fn func(r *world.Region)) {
 	t.Helper()
-	done := make(chan struct{})
+	done, returned := make(chan struct{}), false
 	d.RunAt(mcdb.ChunkPos{}, func(r *world.Region) {
 		defer close(done)
 		fn(r)
+		returned = true
 	})
 	select {
 	case <-done:
+		if !returned {
+			t.FailNow()
+		}
 	case <-time.After(time.Minute):
 		t.Fatal("region never ran")
 	}

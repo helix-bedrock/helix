@@ -7,6 +7,7 @@ import (
 	"github.com/helix-bedrock/helix/block/attach"
 	"github.com/helix-bedrock/helix/block/blockuse"
 	"github.com/helix-bedrock/helix/block/liquid"
+	"github.com/helix-bedrock/helix/internal/regiontest"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
@@ -64,9 +65,7 @@ func openBreaking(t *testing.T, brk blockuse.BreakFunc) (*registry.Registry, fun
 		t.Fatal("zone never loaded")
 	}
 	return reg, func(fn func(*world.Region)) {
-		done := make(chan struct{})
-		d.RunAt(mcdb.ChunkPos{}, func(r *world.Region) { fn(r); close(done) })
-		<-done
+		regiontest.Run(d, mcdb.ChunkPos{}, fn)
 	}
 }
 

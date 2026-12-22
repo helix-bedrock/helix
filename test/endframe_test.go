@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/helix-bedrock/helix"
+	"github.com/helix-bedrock/helix/internal/regiontest"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
@@ -44,9 +45,7 @@ func openFrameScene(t *testing.T, s *helix.Server) frameScene {
 
 // run runs fn in the tick of the region that owns frameMid.
 func (f frameScene) run(fn func(r *world.Region)) {
-	done := make(chan struct{})
-	f.d.RunAt(mcdb.ChunkPos{}, func(r *world.Region) { defer close(done); fn(r) })
-	<-done
+	regiontest.Run(f.d, mcdb.ChunkPos{}, fn)
 }
 
 // block is the block name with no states changed.

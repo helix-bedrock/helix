@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/helix-bedrock/helix/block/liquid"
+	"github.com/helix-bedrock/helix/internal/regiontest"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
@@ -50,9 +51,7 @@ func BenchmarkPush(b *testing.B) {
 		b.Fatal("zone never loaded")
 	}
 	run := func(fn func(*world.Region)) {
-		done := make(chan struct{})
-		d.RunAt(mcdb.ChunkPos{}, func(r *world.Region) { fn(r); close(done) })
-		<-done
+		regiontest.Run(d, mcdb.ChunkPos{}, fn)
 	}
 	// Each block of a 3x3 flowing pool has its own depth, so every flow reads its sides.
 	run(func(r *world.Region) {

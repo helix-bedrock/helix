@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix/internal/regiontest"
 	"github.com/helix-bedrock/helix/player"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
@@ -33,9 +34,7 @@ func TestTridentKiller(t *testing.T) {
 	// Away from chunk edges, so every scheduled tick of the clock has its neighbours loaded.
 	const oy, ox = 100, 24
 	run := func(fn func(r *world.Region)) {
-		done := make(chan struct{})
-		d.RunAt(mcdb.ChunkPos{}, func(r *world.Region) { fn(r); close(done) })
-		<-done
+		regiontest.Run(d, mcdb.ChunkPos{}, fn)
 	}
 	waitFor(t, "chunks", func() bool {
 		ok := false

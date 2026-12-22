@@ -5,6 +5,7 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix/internal/regiontest"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/world/cube"
@@ -142,12 +143,9 @@ func TestCartInOtherRegionTakesNothing(t *testing.T) {
 	ticket := d.KeepLoaded(world.Chunks(far), true)
 	t.Cleanup(ticket.Release)
 	m := p.s.SpawnMinecart(d, nameChestMinecart, mgl32.Vec3{1600.5, float32(y) + 0.5, 1600.5})
-	done := make(chan struct{})
-	d.RunAt(far, func(r *world.Region) {
+	regiontest.Run(d, far, func(r *world.Region) {
 		m.chest.items[0] = ItemStack{Name: "minecraft:emerald", Count: 10, netID: 77}
-		close(done)
 	})
-	<-done
 	waitRegion(t, d, func(r *world.Region) bool {
 		owner := m.entity.Region()
 		return owner != nil && owner != r

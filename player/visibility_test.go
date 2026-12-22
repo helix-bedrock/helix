@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix/internal/regiontest"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/mcdb"
@@ -57,9 +58,7 @@ func TestHiddenItemNotPickedUp(t *testing.T) {
 	vanilla := &Setup{owner: vanillaOwner}
 	at := mgl32.Vec3{8.5, feetY + 1.12, 8.5}
 	on := func(fn func()) {
-		done := make(chan struct{})
-		d.RunAt(world.ChunkPos(int32(at[0]), int32(at[2])), func(*world.Region) { fn(); close(done) })
-		<-done
+		regiontest.Run(d, world.ChunkPos(int32(at[0]), int32(at[2])), func(*world.Region) { fn() })
 	}
 	var it *ItemActor
 	on(func() {

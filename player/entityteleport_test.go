@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix/internal/regiontest"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/mcdb"
 
@@ -27,9 +28,7 @@ func TestTeleportMobOutOfUntickedChunk(t *testing.T) {
 		t.Fatal("no armour stand")
 	}
 	at := func(fn func(r *world.Region)) {
-		done := make(chan struct{})
-		s.d.RunAt(ticks, func(r *world.Region) { fn(r); close(done) })
-		<-done
+		regiontest.Run(s.d, ticks, fn)
 	}
 	wait := func(what string, cond func(r *world.Region) bool) {
 		for range 400 {

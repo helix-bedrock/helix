@@ -55,13 +55,20 @@ func openDimWith(t testing.TB, reg *registry.Registry, dir string, edit func(*Co
 	return d, db
 }
 
-// runAt runs fn on the region owning pos and waits for it.
+// runAt runs fn on the region owning pos and waits for it. fn may end the test (Fatal).
 func runAt(t *testing.T, d *Dimension, pos mcdb.ChunkPos, fn func(*Region)) {
 	t.Helper()
-	done := make(chan struct{})
-	d.RunAt(pos, func(r *Region) { fn(r); close(done) })
+	done, returned := make(chan struct{}), false
+	d.RunAt(pos, func(r *Region) {
+		defer close(done)
+		fn(r)
+		returned = true
+	})
 	select {
 	case <-done:
+		if !returned {
+			t.FailNow()
+		}
 	case <-time.After(time.Minute):
 		t.Fatalf("RunAt %v never ran", pos)
 	}

@@ -6,6 +6,7 @@ import (
 
 	"github.com/helix-bedrock/helix/block/connect"
 	"github.com/helix-bedrock/helix/block/liquid"
+	"github.com/helix-bedrock/helix/internal/regiontest"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
@@ -61,9 +62,7 @@ func TestFences(t *testing.T) {
 	nether, _ := reg.Blocks.Block("minecraft:nether_brick_fence")
 	stone, _ := reg.Blocks.Block("minecraft:stone")
 	at := cube.Pos{8, surfaceY, 8}
-	done := make(chan struct{})
-	d.RunAt(mcdb.ChunkPos{}, func(r *world.Region) {
-		defer close(done)
+	regiontest.Run(d, mcdb.ChunkPos{}, func(r *world.Region) {
 		arm := func(pos cube.Pos, key string) uint8 {
 			b, _ := r.Block(pos, 0)
 			v, _ := reg.Blocks.States(b)["minecraft:connection_"+key].(uint8)
@@ -188,5 +187,4 @@ func TestFences(t *testing.T) {
 			t.Errorf("wall by fence and pane: n %s s %s post %d", n, s, post)
 		}
 	})
-	<-done
 }

@@ -8,6 +8,7 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix/block/attach"
+	"github.com/helix-bedrock/helix/internal/regiontest"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
@@ -30,33 +31,41 @@ func machineWorld(t *testing.T) (*Player, *world.Dimension) {
 
 // onRegion runs fn on the region owning chunk 0,0 and waits for it.
 func onRegion(d *world.Dimension, fn func(r *world.Region)) {
-	done := make(chan struct{})
-	d.RunAt(mcdb.ChunkPos{}, func(r *world.Region) {
-		fn(r)
-		close(done)
-	})
-	<-done
+	regiontest.Run(d, mcdb.ChunkPos{}, fn)
 }
 
 // waitRegion runs cond on the region in every one of its ticks until it holds. It misses no tick
-// on a busy machine, so what cond waits for may last a single one.
+// on a busy machine, so what cond waits for may last a single one. cond may end the test (Fatal).
 func waitRegion(t *testing.T, d *world.Dimension, cond func(r *world.Region) bool) {
 	t.Helper()
-	met := make(chan struct{})
+	// met is told whether cond held, or false when it ended its goroutine.
+	met := make(chan bool, 1)
 	var stop atomic.Bool
 	var look func(r *world.Region)
 	look = func(r *world.Region) {
-		switch {
-		case stop.Load():
-		case cond(r):
-			close(met)
-		default:
-			d.RunAt(mcdb.ChunkPos{}, look)
+		if stop.Load() {
+			return
 		}
+		returned := false
+		defer func() {
+			if !returned {
+				met <- false
+			}
+		}()
+		holds := cond(r)
+		returned = true
+		if holds {
+			met <- true
+			return
+		}
+		d.RunAt(mcdb.ChunkPos{}, look)
 	}
 	d.RunAt(mcdb.ChunkPos{}, look)
 	select {
-	case <-met:
+	case held := <-met:
+		if !held {
+			t.FailNow()
+		}
 	case <-time.After(2 * time.Minute):
 		stop.Store(true)
 		t.Fatal("condition not met in time")

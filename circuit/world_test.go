@@ -10,6 +10,7 @@ import (
 	"github.com/helix-bedrock/helix/block/liquid"
 	"github.com/helix-bedrock/helix/circuit"
 	"github.com/helix-bedrock/helix/game/direction"
+	"github.com/helix-bedrock/helix/internal/regiontest"
 	"github.com/helix-bedrock/helix/internal/regtest"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
@@ -91,12 +92,7 @@ func openWorld(t *testing.T) *testWorld {
 
 // run runs fn on the region owning chunk 0,0 and waits for it.
 func (w *testWorld) run(fn func(r *world.Region)) {
-	done := make(chan struct{})
-	w.d.RunAt(mcdb.ChunkPos{}, func(r *world.Region) {
-		fn(r)
-		close(done)
-	})
-	<-done
+	regiontest.Run(w.d, mcdb.ChunkPos{}, fn)
 }
 
 // wait polls until cond holds on the region, or fails the test.

@@ -8,6 +8,7 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 
 	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix/internal/regiontest"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/nbt"
 	"github.com/helix-bedrock/world/cube"
@@ -155,9 +156,7 @@ func TestLinkRingGateway(t *testing.T) {
 	case <-time.After(time.Minute):
 		t.Fatal("link never finished")
 	}
-	checked := make(chan struct{})
-	d.RunAt(chunkAt(at), func(r *world.Region) {
-		defer close(checked)
+	regiontest.Run(d, chunkAt(at), func(r *world.Region) {
 		blocks := p.s.reg.Blocks
 		for dy, want := range map[int]string{0: blockname.EndGateway, 1: blockname.Bedrock, 2: blockname.Bedrock} {
 			if b, _ := r.Block(at.Add(cube.Pos{0, dy, 0}), 0); blocks.Name(b) != want {
@@ -168,7 +167,6 @@ func TestLinkRingGateway(t *testing.T) {
 			t.Errorf("ring gateway %v, want its exit at 1280, 76, 0", g)
 		}
 	})
-	<-checked
 }
 
 // TestGatewayUnloadedExit sends a dropped item through a gateway whose exit chunk no
@@ -220,13 +218,10 @@ func TestVerifyEndGateway(t *testing.T) {
 		if exit == (cube.Pos{40, 5, 40}) {
 			// Not moved yet, or moved onto the island's middle: the island tells.
 			var stone string
-			done := make(chan struct{})
-			d.RunAt(chunkAt(exit), func(r *world.Region) {
+			regiontest.Run(d, chunkAt(exit), func(r *world.Region) {
 				b, _ := r.Block(exit, 0)
 				stone = p.s.reg.Blocks.Name(b)
-				close(done)
 			})
-			<-done
 			if stone == blockname.EndStone {
 				break
 			}

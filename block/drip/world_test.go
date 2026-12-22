@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/helix-bedrock/helix/block/liquid"
+	"github.com/helix-bedrock/helix/internal/regiontest"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
@@ -20,12 +21,9 @@ type testTicker struct {
 
 // run runs f in the region holding chunk 0 and waits for it.
 func (tk testTicker) run(f func(r *world.Region)) {
-	done := make(chan struct{})
-	tk.d.RunAt(mcdb.ChunkPos{}, func(r *world.Region) {
-		defer close(done)
+	regiontest.Run(tk.d, mcdb.ChunkPos{}, func(r *world.Region) {
 		f(r)
 	})
-	<-done
 }
 
 // testWorld opens a flat overworld whose ticker is a drip Ticker over liquids, with the

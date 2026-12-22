@@ -6,6 +6,7 @@ import (
 
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix/block/attach"
+	"github.com/helix-bedrock/helix/internal/regiontest"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
@@ -82,9 +83,7 @@ func TestCampfireRelitUnderWaterStaysLit(t *testing.T) {
 		t.Fatal("no water")
 	}
 	var placedLit, relit, litAfterRelight, litAfterNeighbour bool
-	done := make(chan struct{})
-	d.RunAt(mcdb.ChunkPos{}, func(r *world.Region) {
-		defer close(done)
+	regiontest.Run(d, mcdb.ChunkPos{}, func(r *world.Region) {
 		at := cube.Pos{8, -60, 8}
 		r.SetBlock(at.Side(cube.FaceUp), 0, water)
 		r.SetBlock(at, 0, campfire)
@@ -97,7 +96,6 @@ func TestCampfireRelitUnderWaterStaysLit(t *testing.T) {
 		b, _ = r.Block(at, 0)
 		litAfterNeighbour = ft.CampfireLit(b)
 	})
-	<-done
 	if placedLit {
 		t.Error("campfire placed under water is lit, want out")
 	}

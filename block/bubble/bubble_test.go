@@ -6,6 +6,7 @@ import (
 
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix/block/liquid"
+	"github.com/helix-bedrock/helix/internal/regiontest"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
@@ -56,12 +57,9 @@ func testWorld(t *testing.T) (*registry.Blocks, *Ticker, *world.Dimension) {
 
 // run runs f in the region holding chunk 0 and waits for it.
 func run(d *world.Dimension, f func(r *world.Region)) {
-	done := make(chan struct{})
-	d.RunAt(mcdb.ChunkPos{}, func(r *world.Region) {
-		defer close(done)
+	regiontest.Run(d, mcdb.ChunkPos{}, func(r *world.Region) {
 		f(r)
 	})
-	<-done
 }
 
 func TestColumnLifecycle(t *testing.T) {

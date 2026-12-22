@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/helix-bedrock/helix/block/liquid"
+	"github.com/helix-bedrock/helix/internal/regiontest"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
@@ -52,9 +53,7 @@ func TestWaterSpreads(t *testing.T) {
 	source, _ := liq.Block(liquid.Water, 0)
 	at := cube.Pos{8, -60, 8}
 	run := func(fn func(*world.Region)) {
-		done := make(chan struct{})
-		d.RunAt(mcdb.ChunkPos{}, func(r *world.Region) { fn(r); close(done) })
-		<-done
+		regiontest.Run(d, mcdb.ChunkPos{}, fn)
 	}
 	run(func(r *world.Region) {
 		r.SetBlock(at, 0, source)
@@ -131,9 +130,7 @@ func TestWaterBesideBlueIce(t *testing.T) {
 	water, _ := liq.Block(liquid.Water, 3)
 	beside, under := cube.Pos{8, -60, 8}, cube.Pos{4, -60, 4}
 	var fail string
-	done := make(chan struct{})
-	d.RunAt(mcdb.ChunkPos{}, func(r *world.Region) {
-		defer close(done)
+	regiontest.Run(d, mcdb.ChunkPos{}, func(r *world.Region) {
 		r.SetBlock(beside.Side(cube.FaceEast), 0, blue)
 		r.SetBlock(under.Side(cube.FaceUp), 0, blue)
 		for _, p := range []cube.Pos{beside, under} {
@@ -146,7 +143,6 @@ func TestWaterBesideBlueIce(t *testing.T) {
 			fail = "water under blue ice changed"
 		}
 	})
-	<-done
 	if fail != "" {
 		t.Fatal(fail)
 	}
@@ -202,9 +198,7 @@ func TestWaterloggedStairKeepsItsBack(t *testing.T) {
 	source, _ := liq.Block(liquid.Water, 0)
 	at := cube.Pos{8, -60, 8}
 	run := func(fn func(*world.Region)) {
-		done := make(chan struct{})
-		d.RunAt(mcdb.ChunkPos{}, func(r *world.Region) { fn(r); close(done) })
-		<-done
+		regiontest.Run(d, mcdb.ChunkPos{}, fn)
 	}
 	run(func(r *world.Region) {
 		r.SetBlock(at, 0, stair)
