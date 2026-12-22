@@ -401,7 +401,7 @@ func (b *BrewingStand) showAll(p *Player) {
 // brewTakeOne is BDS's canPushInItem for a hopper or dropper putting one of s in: from above
 // into the ingredient slot if it is an ingredient; from any other side into a free bottle
 // slot if it is a potion or glass bottle, else the fuel slot if it is fuel.
-func (c *Chest) brewTakeOne(r *world.Region, s ItemStack, fromAbove bool) bool {
+func (c *Chest) brewTakeOne(r *world.Region, from itemHolder, s ItemStack, fromAbove bool) bool {
 	fuelFn, _ := c.s.brewSystems()
 	var slots []int
 	switch {
@@ -425,11 +425,17 @@ func (c *Chest) brewTakeOne(r *world.Region, s ItemStack, fromAbove bool) bool {
 		}
 		switch {
 		case cur.Empty():
+			if !c.s.mayTransfer(r, from, c.holder(), s) {
+				return false
+			}
 			one := s
 			one.Count = 1
 			c.ownInventory().SetItem(slot, one)
 			return true
 		case cur.stacksWith(s) && cur.Count < limit:
+			if !c.s.mayTransfer(r, from, c.holder(), s) {
+				return false
+			}
 			cur.Count++
 			c.ownInventory().SetItem(slot, cur)
 			return true
@@ -442,7 +448,7 @@ func (c *Chest) brewTakeOne(r *world.Region, s ItemStack, fromAbove bool) bool {
 func (c *Chest) brewGiveOne(r *world.Region, to *Chest) bool {
 	for slot := brewBottleA; slot <= brewBottleC; slot++ {
 		s := c.items[slot]
-		if s.Empty() || !to.takeOne(r, s) {
+		if s.Empty() || !to.takeOne(r, c.holder(), s) {
 			continue
 		}
 		s.Count--

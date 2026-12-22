@@ -295,7 +295,7 @@ func (c *Chest) pullBoneMeal(r *world.Region, above cube.Pos) bool {
 	if f == nil || !f.EmptyComposter(r, above) {
 		return false
 	}
-	return c.takeOne(r, ItemStack{Name: itemname.BoneMeal, Count: 1})
+	return c.takeOne(r, itemHolder{}, ItemStack{Name: itemname.BoneMeal, Count: 1})
 }
 
 // containerBlock reports whether the block is one BDS's block class calls a container:
@@ -377,16 +377,16 @@ func (c *Chest) putOne(r *world.Region, to *Chest, s ItemStack) bool {
 		return false // its items are being read; the next try finds them
 	}
 	if to.furnace != nil {
-		return to.furnaceTakeOne(r, s, c.cart == nil && c.pos[1] > to.pos[1])
+		return to.furnaceTakeOne(r, c.holder(), s, c.cart == nil && c.pos[1] > to.pos[1])
 	}
 	if to.brewing != nil {
-		return to.brewTakeOne(r, s, c.cart == nil && c.pos[1] > to.pos[1])
+		return to.brewTakeOne(r, c.holder(), s, c.cart == nil && c.pos[1] > to.pos[1])
 	}
-	return to.takeOne(r, s)
+	return to.takeOne(r, c.holder(), s)
 }
 
-// takeOne puts one of s in the first slot that has room for it.
-func (c *Chest) takeOne(r *world.Region, s ItemStack) bool {
+// takeOne puts one of s, which comes from from, in the first slot that has room for it.
+func (c *Chest) takeOne(r *world.Region, from itemHolder, s ItemStack) bool {
 	if c.shulker && isShulkerBox(s.Name) || !c.shulkerRoomFor(s) {
 		return false
 	}
@@ -398,11 +398,17 @@ func (c *Chest) takeOne(r *world.Region, s ItemStack) bool {
 		cur := c.Inventory(r).Item(i)
 		switch {
 		case cur.Empty():
+			if !c.s.mayTransfer(r, from, c.holder(), s) {
+				return false
+			}
 			one := s
 			one.Count = 1
 			c.Inventory(r).SetItem(i, one)
 			return true
 		case cur.stacksWith(s) && cur.Count < limit:
+			if !c.s.mayTransfer(r, from, c.holder(), s) {
+				return false
+			}
 			cur.Count++
 			c.Inventory(r).SetItem(i, cur)
 			return true
@@ -425,7 +431,7 @@ func (c *Chest) pushIntoPot(r *world.Region, at cube.Pos, dp *DecoratedPot) bool
 // putSlotInPot moves one item of a slot into a decorated pot, false if it has no room.
 func (c *Chest) putSlotInPot(r *world.Region, at cube.Pos, dp *DecoratedPot, slot int) bool {
 	s := c.items[slot]
-	if !dp.hopperPut(r, at, s) {
+	if !dp.hopperPut(r, at, c.holder(), s) {
 		return false
 	}
 	s.Count--
@@ -464,7 +470,7 @@ func (c *Chest) pullOne(r *world.Region, from *Chest) bool {
 	}
 	for i, size := 0, from.Inventory(r).Size(); i < size; i++ {
 		s := from.Inventory(r).Item(i)
-		if s.Empty() || !c.takeOne(r, s) {
+		if s.Empty() || !c.takeOne(r, from.holder(), s) {
 			continue
 		}
 		s.Count--
@@ -823,6 +829,9 @@ func (c *Chest) collectItems(r *world.Region, pos cube.Pos, conf *circuit.Hopper
 			at[1]+itemHalfSize <= y+conf.PickupLow+inset || at[1]-itemHalfSize >= y+conf.PickupHigh-inset {
 			continue
 		}
+		if !c.mayPickUp(r, i) {
+			continue
+		}
 		left := c.Inventory(r).AddItem(i.stack)
 		if left.Count == i.stack.Count {
 			continue
@@ -873,7 +882,12 @@ func (s *Host) Dispense(r *world.Region, pos cube.Pos, block uint32) {
 		playSound(r, pos, soundEvent{name: packet.SoundEventBlockClickFail, pos: center, extra: -1}, nil)
 		return
 	}
+	c.transferRefused = false
 	if c.machine.dropper && c.pushOne(r, front, slot) {
+		return
+	}
+	if c.transferRefused {
+		playSound(r, pos, soundEvent{name: packet.SoundEventBlockClickFail, pos: center, extra: -1}, nil)
 		return
 	}
 	if c.machine.dropper && face == cube.FaceDown && s.dropIntoComposter(r, c, slot, front) {

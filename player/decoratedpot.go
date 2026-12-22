@@ -244,7 +244,7 @@ func (dp *DecoratedPot) ComparatorSignal(_ *world.Region, _ cube.Pos) int32 {
 // hopperPut puts one of s in, as a hopper or dropper fills the pot's container: into the
 // empty slot, or onto the same item while it has room. BDS's setItem plays no
 // animation or sound for it.
-func (dp *DecoratedPot) hopperPut(r *world.Region, pos cube.Pos, s ItemStack) bool {
+func (dp *DecoratedPot) hopperPut(r *world.Region, pos cube.Pos, from itemHolder, s ItemStack) bool {
 	if s.Empty() {
 		return false
 	}
@@ -258,6 +258,9 @@ func (dp *DecoratedPot) hopperPut(r *world.Region, pos cube.Pos, s ItemStack) bo
 	default:
 		return false
 	}
+	if !dp.s.mayTransfer(r, from, itemHolder{pot: dp, pos: pos}, s) {
+		return false
+	}
 	dp.SetItem(r, pos, next)
 	return true
 }
@@ -269,7 +272,7 @@ func (dp *DecoratedPot) hopperTake(r *world.Region, pos cube.Pos, to *Chest) boo
 	}
 	one := dp.item
 	one.Count = 1
-	if !to.takeOne(r, one) {
+	if !to.takeOne(r, itemHolder{pot: dp, pos: pos}, one) {
 		return false
 	}
 	rest := dp.item

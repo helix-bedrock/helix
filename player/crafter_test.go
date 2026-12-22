@@ -81,7 +81,7 @@ func TestCrafterSpreadsItemsAndSkipsDisabledSlots(t *testing.T) {
 		c.disabled = 1 << 1
 		iron := ItemStack{Name: "minecraft:iron_ingot", Count: 1}
 		for range crafterSize {
-			if !c.takeOne(r, iron) {
+			if !c.takeOne(r, itemHolder{}, iron) {
 				t.Fatal("no room")
 			}
 		}

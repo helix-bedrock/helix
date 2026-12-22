@@ -402,6 +402,14 @@ func containerAt(r *world.Region, p *Player, pos cube.Pos) (*world.Dimension, cu
 // Where is the player's place.
 func (e *ContainerItemEvent) Where() (*world.Dimension, cube.Pos) { return playerAt(e.Player) }
 
+// Where is the container the item leaves.
+func (e *ContainerTransferEvent) Where() (*world.Dimension, cube.Pos) {
+	return inRegion(e.Region, e.FromPos)
+}
+
+// Where is the container.
+func (e *ContainerPickupEvent) Where() (*world.Dimension, cube.Pos) { return inRegion(e.Region, e.Pos) }
+
 // Where is the player's place.
 func (e *InventoryViewEvent) Where() (*world.Dimension, cube.Pos) { return playerAt(e.Player) }
 

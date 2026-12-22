@@ -301,9 +301,12 @@ type eventLists struct {
 	containerOpenEv  listeners[ContainerOpenEvent]
 	containerCloseEv listeners[ContainerCloseEvent]
 	containerItemEv  listeners[ContainerItemEvent]
-	inventoryViewEv  listeners[InventoryViewEvent]
-	chestPairEv      listeners[ChestPairEvent]
-	chestSpillEv     listeners[ChestSpillEvent]
+	// containerTransferEv and containerPickupEv are hoppers', droppers' and crafters'.
+	containerTransferEv listeners[ContainerTransferEvent]
+	containerPickupEv   listeners[ContainerPickupEvent]
+	inventoryViewEv     listeners[InventoryViewEvent]
+	chestPairEv         listeners[ChestPairEvent]
+	chestSpillEv        listeners[ChestSpillEvent]
 	// Crafting, enchanting and the other workstations.
 	craftEv          listeners[CraftEvent]
 	craftRepairEv    listeners[CraftRepairEvent]

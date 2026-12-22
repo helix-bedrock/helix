@@ -225,6 +225,20 @@ func (inv *Inventory) AddItem(s ItemStack) ItemStack {
 	return s
 }
 
+// hasRoomForOne reports whether AddItem would take at least one of s.
+func (inv *Inventory) hasRoomForOne(s ItemStack) bool {
+	if s.Empty() {
+		return false
+	}
+	limit := s.maxStack(inv.s.reg)
+	for i, size := 0, inv.Size(); i < size; i++ {
+		if cur := inv.Item(i); cur.Empty() || cur.stacksWith(s) && cur.Count < limit {
+			return true
+		}
+	}
+	return false
+}
+
 // RemoveItem takes up to count of the named item out and returns how many it took.
 func (inv *Inventory) RemoveItem(name string, count int) int {
 	taken := 0

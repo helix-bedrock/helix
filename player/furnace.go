@@ -597,7 +597,7 @@ func (s *Host) fuelAllowed(r *world.Region, f *Furnace, it ItemStack) bool {
 
 // furnaceTakeOne is BDS's rule for what a hopper or dropper may put in: from above into the
 // input, from any other side into the fuel slot if it is fuel. It puts in one of s.
-func (c *Chest) furnaceTakeOne(r *world.Region, s ItemStack, fromAbove bool) bool {
+func (c *Chest) furnaceTakeOne(r *world.Region, from itemHolder, s ItemStack, fromAbove bool) bool {
 	slot := furnaceInput
 	if !fromAbove {
 		if !c.s.fuelAllowed(r, c.furnace, s) {
@@ -608,11 +608,17 @@ func (c *Chest) furnaceTakeOne(r *world.Region, s ItemStack, fromAbove bool) boo
 	cur := c.items[slot]
 	switch {
 	case cur.Empty():
+		if !c.s.mayTransfer(r, from, c.holder(), s) {
+			return false
+		}
 		one := s
 		one.Count = 1
 		c.ownInventory().SetItem(slot, one)
 		return true
 	case cur.stacksWith(s) && cur.Count < s.maxStack(c.s.reg):
+		if !c.s.mayTransfer(r, from, c.holder(), s) {
+			return false
+		}
 		cur.Count++
 		c.ownInventory().SetItem(slot, cur)
 		return true
@@ -625,7 +631,7 @@ func (c *Chest) furnaceTakeOne(r *world.Region, s ItemStack, fromAbove bool) boo
 func (c *Chest) furnaceGiveOne(r *world.Region, to *Chest) bool {
 	for _, slot := range [...]int{furnaceResult, furnaceFuel} {
 		s := c.items[slot]
-		if s.Empty() || slot == furnaceFuel && s.Name != itemname.Bucket || !to.takeOne(r, s) {
+		if s.Empty() || slot == furnaceFuel && s.Name != itemname.Bucket || !to.takeOne(r, c.holder(), s) {
 			continue
 		}
 		if slot == furnaceResult {

@@ -51,6 +51,8 @@ func TestEveryEventFires(t *testing.T) {
 	must("OnCommand", OnCommand(ps, func(*CommandEvent) { ran["OnCommand"]++ }, Normal))
 	must("OnContainerClose", OnContainerClose(ps, func(*ContainerCloseEvent) { ran["OnContainerClose"]++ }, Normal))
 	must("OnContainerItem", OnContainerItem(ps, func(*ContainerItemEvent) { ran["OnContainerItem"]++ }, Normal))
+	must("OnContainerTransfer", OnContainerTransfer(ps, func(*ContainerTransferEvent) { ran["OnContainerTransfer"]++ }, Normal))
+	must("OnContainerPickup", OnContainerPickup(ps, func(*ContainerPickupEvent) { ran["OnContainerPickup"]++ }, Normal))
 	must("OnContainerOpen", OnContainerOpen(ps, func(*ContainerOpenEvent) { ran["OnContainerOpen"]++ }, Normal))
 	must("OnCraft", OnCraft(ps, func(*CraftEvent) { ran["OnCraft"]++ }, Normal))
 	must("OnCraftRepair", OnCraftRepair(ps, func(*CraftRepairEvent) { ran["OnCraftRepair"]++ }, Normal))
@@ -157,6 +159,8 @@ func TestEveryEventFires(t *testing.T) {
 		g.chestSpillEv.fire(&ChestSpillEvent{})
 		g.containerCloseEv.fire(&ContainerCloseEvent{})
 		g.containerItemEv.fire(&ContainerItemEvent{})
+		g.containerTransferEv.fire(&ContainerTransferEvent{})
+		g.containerPickupEv.fire(&ContainerPickupEvent{})
 		g.containerOpenEv.fire(&ContainerOpenEvent{})
 		g.craftEv.fire(&CraftEvent{})
 		g.craftRepairEv.fire(&CraftRepairEvent{})
@@ -267,16 +271,16 @@ func TestEveryEventFires(t *testing.T) {
 		g.combustEv.fire(&CombustEvent{})
 	}
 	fire()
-	if len(ran) != 121 {
-		t.Errorf("%d events fired, want 121", len(ran))
+	if len(ran) != 123 {
+		t.Errorf("%d events fired, want 123", len(ran))
 	}
 	for name, n := range ran {
 		if n != 1 {
 			t.Errorf("%s: listener ran %d times, want 1", name, n)
 		}
 	}
-	if len(g.events) != 121 {
-		t.Errorf("%d event lists frozen, want 121", len(g.events))
+	if len(g.events) != 123 {
+		t.Errorf("%d event lists frozen, want 123", len(g.events))
 	}
 	s.h.owners.SetEnabled("test", false)
 	fire()
@@ -325,6 +329,8 @@ var _ = []Located{
 	(*ContainerCloseEvent)(nil),
 	(*ContainerItemEvent)(nil),
 	(*ContainerOpenEvent)(nil),
+	(*ContainerTransferEvent)(nil),
+	(*ContainerPickupEvent)(nil),
 	(*CraftEvent)(nil),
 	(*CraftRepairEvent)(nil),
 	(*CraftPotEvent)(nil),

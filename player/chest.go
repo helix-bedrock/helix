@@ -176,6 +176,9 @@ type Chest struct {
 	lastTick int64
 	// fromCart is if a hopper's last move took an item from a chest cart or chest boat.
 	fromCart bool
+	// transferRefused is set when a listener cancels a move out of these slots
+	// (ContainerTransferEvent), for a dropper, which then keeps the item.
+	transferRefused bool
 	// disabled is a crafter's turned off slots, by bit, and crafting how long it still
 	// shows that it crafted.
 	disabled uint16

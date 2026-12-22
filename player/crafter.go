@@ -196,7 +196,7 @@ func (c *Chest) craft(r *world.Region, pos cube.Pos, block uint32) {
 	results := make([]ItemStack, 0, len(recipe.Output))
 	for _, out := range recipe.Output {
 		left := s.freshStack(itemFromNetwork(s.reg, out))
-		for to != nil && !to.ender && !left.Empty() && to.takeOne(r, left) {
+		for to != nil && !to.ender && !left.Empty() && to.takeOne(r, c.holder(), left) {
 			left.Count--
 		}
 		if !left.Empty() {
