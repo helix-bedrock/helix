@@ -251,7 +251,7 @@ type Mob struct {
 	// customBox is set while a goal's own box stands in for the mob's size;
 	// hurtAt is the tick of the last hurt that landed;
 	// fallImmune is the mob's fall damage immunity; ramHorn is the ram's horn dropper
-	// flag; mingle is the mingle goal's state, set when hasMingle is (mingle.go, ram.go, mingle.go).
+	// flag; mingle is the mingle goal's state, set when hasMingle is (host.go, ram.go, mingle.go).
 	customBox, fallImmune, ramHorn bool
 	hurtAt                         uint64
 	mingle                         behavior.MingleState
