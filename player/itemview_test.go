@@ -6,8 +6,10 @@ import (
 	"time"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/helix/server/plugin"
 	"github.com/helix-bedrock/helix/world"
+	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/mcdb"
 )
@@ -164,4 +166,30 @@ func TestItemsSetApartDoNotMerge(t *testing.T) {
 	if a.setApart(c) || c.setApart(a) {
 		t.Fatal("an item with only a view was kept apart")
 	}
+}
+
+// TestItemTellsWhereFrom checks an item's packet names who dropped it and says that a rod caught it,
+// and that an item from neither says nothing.
+func TestItemTellsWhereFrom(t *testing.T) {
+	p, d, y := cartWorld(t, "minecraft:stone", nil)
+	at := mgl32.Vec3{10.5, float32(y) + 1, 5.5}
+	onRegion(d, func(r *world.Region) {
+		for _, c := range []struct {
+			thrower behavior.ID
+			fished  bool
+		}{{behavior.NoID, false}, {77, false}, {behavior.NoID, true}} {
+			i := p.s.newItem(ItemStack{Name: "minecraft:diamond", Count: 1}, mgl32.Vec3{}, 0, 0)
+			i.thrower, i.fished = c.thrower, c.fished
+			p.s.placeItem(r, i, at)
+			pk, ok := i.addPacket(i.entity, ItemView{Stack: i.stack}).(*packet.AddItemActor)
+			if !ok {
+				t.Error("no packet")
+				return
+			}
+			owner, has := pk.EntityMetadata[protocol.EntityDataKeyOwner]
+			if has != (c.thrower != behavior.NoID) || has && owner != int64(c.thrower) || pk.FromFishing != c.fished {
+				t.Errorf("thrower %d fished %v: owner %v, from fishing %v", c.thrower, c.fished, owner, pk.FromFishing)
+			}
+		}
+	})
 }

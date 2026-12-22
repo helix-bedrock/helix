@@ -95,6 +95,8 @@ type ItemActor struct {
 	// thrower is the player who dropped the item, NoID for none (not saved): admiring and
 	// bartering mobs read it.
 	thrower behavior.ID
+	// fished is that a fishing rod caught the item, which clients are told.
+	fished bool
 	// start is where it spawns, kept for its ItemSpawnEvent before it is in the world.
 	start mgl32.Vec3
 }
@@ -124,7 +126,11 @@ func (s *Host) spawnItem(d *world.Dimension, stack ItemStack, pos, vel mgl32.Vec
 // spawnItemFor is spawnItem in r's dimension with the item's ItemSpawnEvent: nothing spawns
 // if a listener refused it or left it empty.
 func (s *Host) spawnItemFor(r *world.Region, stack ItemStack, pos, vel mgl32.Vec3, pickupDelay, throwTime int32) {
-	i := s.newItem(stack, vel, pickupDelay, throwTime)
+	s.placeItem(r, s.newItem(stack, vel, pickupDelay, throwTime), pos)
+}
+
+// placeItem adds i, which newItem built, to r's dimension at pos after its ItemSpawnEvent.
+func (s *Host) placeItem(r *world.Region, i *ItemActor, pos mgl32.Vec3) {
 	i.start = pos
 	if !i.spawnAllowed(r, pos) || i.stack.Empty() || i.taken {
 		return

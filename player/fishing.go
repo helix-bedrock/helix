@@ -842,7 +842,9 @@ func (h *FishingHook) catch(r *world.Region) bool {
 	to := h.pullPoint()
 	orbs := p.AttachPos(AttachBody).Add(p.entity.Rotation().Direction().Mul(hookXPAhead))
 	for i, it := range ev.Items {
-		s.spawnItemFor(r, s.freshStack(it), at, PullVelocity(at, to, hookPullScale), hookCatchDelay, 0)
+		caught := s.newItem(s.freshStack(it), PullVelocity(at, to, hookPullScale), hookCatchDelay, 0)
+		caught.fished = true
+		s.placeItem(r, caught, at)
 		if i < len(ev.Experience) {
 			s.SpawnExperience(r, orbs, ev.Experience[i])
 		}

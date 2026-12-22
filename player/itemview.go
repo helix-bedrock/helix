@@ -4,6 +4,7 @@ import (
 	"maps"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
@@ -158,10 +159,15 @@ func (i *ItemActor) addPacket(e *world.Entity, v ItemView) packet.Packet {
 		protocol.EntityDataKeyHeight: float32(2 * itemHalfSize),
 		protocol.EntityDataKeyScale:  float32(1),
 	}
+	if i.thrower != behavior.NoID {
+		// BDS names who dropped the item: a client whose item another player picks up counts
+		// its achievements (DiamondForYou, TimeForStew) from it.
+		meta[protocol.EntityDataKeyOwner] = int64(i.thrower)
+	}
 	maps.Copy(meta, nameMetadata(v.Name, i.flags()))
 	return &packet.AddItemActor{
 		EntityUniqueID: e.UniqueID(), EntityRuntimeID: e.RuntimeID(), Item: v.Stack.networkShown(i.s.reg),
-		Position: e.Position(), Velocity: i.vel, EntityMetadata: meta,
+		Position: e.Position(), Velocity: i.vel, EntityMetadata: meta, FromFishing: i.fished,
 	}
 }
 
