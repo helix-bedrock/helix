@@ -846,6 +846,16 @@ const (
 	witherBuildPuffs = 120
 )
 
+// witherHeadroom is how far above the bottom of the dimension a skull must be placed at least
+// to build a wither.
+const witherHeadroom = 2
+
+// skullBuildsWither reports whether the block called name placed at y can complete a wither
+// in a dimension that starts at floor.
+func skullBuildsWither(name string, y, floor int) bool {
+	return name == blockname.WitherSkeletonSkull && y >= floor+witherHeadroom
+}
+
 // buildWither builds a wither if the skull placed at pos completes one.
 func (s *Host) buildWither(r *world.Region, pos cube.Pos) {
 	name := func(p cube.Pos) string {
@@ -855,7 +865,7 @@ func (s *Host) buildWither(r *world.Region, pos cube.Pos) {
 		}
 		return s.reg.Blocks.Name(b)
 	}
-	if name(pos) != blockname.WitherSkeletonSkull || s.Difficulty() == 0 {
+	if !skullBuildsWither(name(pos), pos[1], r.Dimension().Range()[0]) || s.Difficulty() == 0 {
 		return
 	}
 	soul := func(p cube.Pos) bool { n := name(p); return n == blockname.SoulSand || n == blockname.SoulSoil }
