@@ -78,36 +78,91 @@ func (g *farRing) wait(t *testing.T, w *testWorld, what string, cond func(r *wor
 	t.Fatal(what)
 }
 
-// place is the step the front of the pulse is at, -1 when it is lost.
-func (g *farRing) place(t *testing.T, w *testWorld) int {
-	t.Helper()
-	at := -1
-	g.run(t, w, func(r *world.Region) {
-		n := len(g.steps)
-		for i := range g.steps {
-			if w.circuits.Signal(r, g.steps[i]) > 0 && w.circuits.Signal(r, g.steps[(i+1)%n]) == 0 {
-				at = i
-			}
+// front is the step the front of the pulse is at, -1 when it is lost. Runs: owner of the region.
+func (g *farRing) front(w *testWorld, r *world.Region) int {
+	at, n := -1, len(g.steps)
+	for i := range g.steps {
+		if w.circuits.Signal(r, g.steps[i]) > 0 && w.circuits.Signal(r, g.steps[(i+1)%n]) == 0 {
+			at = i
 		}
-	})
+	}
 	return at
 }
 
-// behind is how many steps g is behind o, both read as close together as can be.
-func (g *farRing) behind(t *testing.T, w *testWorld, o *farRing) int {
+// place is front, asked from the test.
+func (g *farRing) place(t *testing.T, w *testWorld) int {
 	t.Helper()
-	a, b := g.place(t, w), o.place(t, w)
-	if a < 0 || b < 0 {
-		t.Fatal("a pulse is lost")
-	}
-	return (b - a + len(g.steps)) % len(g.steps)
+	at := -1
+	g.run(t, w, func(r *world.Region) { at = g.front(w, r) })
+	return at
 }
 
-// near reports whether two counts of steps are at most one apart, as two regions tick, and
-// evaluate their circuits, at different moments.
-func (g *farRing) near(a, b int) bool {
-	d := (a - b + len(g.steps)) % len(g.steps)
-	return d <= 1 || d == len(g.steps)-1
+// ringTicks counts the ticks a ring's region has run while the ring's chunk was loaded.
+type ringTicks struct {
+	g       *farRing
+	w       *testWorld
+	n       int
+	stopped bool
+}
+
+// ticks starts counting. The chunk may not be loaded yet.
+func (g *farRing) ticks(w *testWorld) *ringTicks { return &ringTicks{g: g, w: w, stopped: true} }
+
+// resume goes on counting when the chunk is loaded, false when it is not.
+func (c *ringTicks) resume() bool {
+	on := make(chan bool, 1)
+	return c.w.d.RunIfLoaded(c.g.at, func(r *world.Region) {
+		if !r.ChunkLoaded(c.g.at) {
+			on <- false
+			return
+		}
+		if c.stopped {
+			c.stopped = false
+			c.next()
+		}
+		on <- true
+	}) && <-on
+}
+
+// next counts the region's next tick, until the chunk is gone.
+func (c *ringTicks) next() {
+	if !c.w.d.RunIfLoaded(c.g.at, func(r *world.Region) {
+		if !r.ChunkLoaded(c.g.at) {
+			c.stopped = true
+			return
+		}
+		c.n++
+		c.next()
+	}) {
+		c.stopped = true
+	}
+}
+
+// ringMark is where a ring's pulse was, and after how many ticks.
+type ringMark struct{ step, ticks int }
+
+// mark reads both in one tick.
+func (c *ringTicks) mark(t *testing.T) ringMark {
+	t.Helper()
+	var m ringMark
+	c.g.run(t, c.w, func(r *world.Region) { m = ringMark{step: c.g.front(c.w, r), ticks: c.n} })
+	if m.step < 0 {
+		t.Fatal("the pulse is lost")
+	}
+	return m
+}
+
+// inStep fails the test unless the pulse went a step on for every eight ticks since from, as a
+// repeater of delay 4 takes, give or take one step. Each region goes by its own ticks, which on
+// a busy machine are not another region's: so a ring is not compared with one elsewhere.
+func (c *ringTicks) inStep(t *testing.T, from ringMark, when string) {
+	t.Helper()
+	to, n := c.mark(t), len(c.g.steps)
+	went, want := (to.step-from.step+n)%n, (to.ticks-from.ticks)/8
+	t.Logf("%s: %d steps in %d ticks", when, went, to.ticks-from.ticks)
+	if off := ((went-want)%n + n) % n; off > 1 && off < n-1 {
+		t.Fatalf("%s the pulse went %d steps in %d ticks, want %d", when, went, to.ticks-from.ticks, want%n)
+	}
 }
 
 // awaitStep waits until the ring's pulse is n steps on from where it is.
@@ -120,7 +175,7 @@ func (g *farRing) awaitStep(t *testing.T, w *testWorld, n int) {
 }
 
 // TestClockRunsAcrossTheView is what BDS 1.26.70 does (measured): a clock of repeaters far past
-// the ticking chunks but in the view stays in step with one that ticks, while its blocks keep
+// the ticking chunks but in the view goes on as one that ticks does, while its blocks keep
 // their look; out of the view it stands still, and back in it, it goes on where it stopped.
 func TestClockRunsAcrossTheView(t *testing.T) {
 	t.Parallel()
@@ -135,7 +190,13 @@ func TestClockRunsAcrossTheView(t *testing.T) {
 	}
 	ref = buildRing(t, w, ref.at)
 	ring := buildRing(t, w, mcdb.ChunkPos{0, 0})
-	start := ring.behind(t, w, ref)
+	// The view takes hold of the chunk at its look every ten ticks; before it only the zone has it.
+	w.pass(15)
+	clock := ring.ticks(w)
+	if !clock.resume() {
+		t.Fatal("the ring's chunk is not loaded")
+	}
+	start := clock.mark(t)
 
 	// Nine chunks away it does not tick, and nothing reaches it.
 	w.leave.Move(mcdb.ChunkPos{9, 0}, 12)
@@ -151,9 +212,7 @@ func TestClockRunsAcrossTheView(t *testing.T) {
 	ref.awaitStep(t, w, 2)
 	ring.run(t, w, func(r *world.Region) { looks = look(r) })
 	ref.awaitStep(t, w, 6)
-	if got := ring.behind(t, w, ref); !ring.near(got, start) {
-		t.Fatalf("in the view it fell %d steps behind, from %d", got, start)
-	}
+	clock.inStep(t, start, "in the view")
 	ring.run(t, w, func(r *world.Region) {
 		for i, b := range look(r) {
 			if b != looks[i] {
@@ -162,7 +221,8 @@ func TestClockRunsAcrossTheView(t *testing.T) {
 		}
 	})
 
-	// Out of the view it goes, and stands still.
+	// Out of the view it goes, and stands still: the ticks are counted while its chunk is there.
+	start = clock.mark(t)
 	w.leave.Move(mcdb.ChunkPos{60, 0}, 12)
 	for deadline := time.Now().Add(time.Minute); ring.loaded(w); time.Sleep(10 * time.Millisecond) {
 		if time.Now().After(deadline) {
@@ -171,20 +231,16 @@ func TestClockRunsAcrossTheView(t *testing.T) {
 	}
 	ref.awaitStep(t, w, 6)
 	w.leave.Move(mcdb.ChunkPos{9, 0}, 12)
-	for deadline := time.Now().Add(time.Minute); !ring.loaded(w); time.Sleep(10 * time.Millisecond) {
+	for deadline := time.Now().Add(time.Minute); !clock.resume(); time.Sleep(5 * time.Millisecond) {
 		if time.Now().After(deadline) {
 			t.Fatal("the ring's chunk did not come back with the view")
 		}
 	}
 	ref.awaitStep(t, w, 1)
-	stood := ring.behind(t, w, ref)
-	if gone := (stood - start + len(ring.steps)) % len(ring.steps); gone < 5 || gone > 12 {
-		t.Fatalf("out of the view it fell %d steps behind, want about 6", gone)
-	}
+	clock.inStep(t, start, "over the time out of the view")
+	start = clock.mark(t)
 	ref.awaitStep(t, w, 5)
-	if got := ring.behind(t, w, ref); !ring.near(got, stood) {
-		t.Fatalf("back in the view it is %d steps behind, from %d", got, stood)
-	}
+	clock.inStep(t, start, "back in the view")
 
 	// Close to it, its blocks show where it is.
 	w.leave.Move(mcdb.ChunkPos{}, 12)
