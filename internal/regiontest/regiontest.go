@@ -35,6 +35,9 @@ func Run(d *world.Dimension, pos mcdb.ChunkPos, fn func(r *world.Region)) {
 // The world sprints meanwhile: its ticks run one after the other without the time between them, so
 // a wait of hundreds of ticks costs their work only. It is back at the normal pace when the tick
 // in which cond holds ends. What cond waits for must come from the ticks, not from the time.
+//
+// The sprint starts in the first look, so a frozen world (Scheduler.Freeze) runs no tick before
+// it and is frozen again after the wait: a test that freezes its world runs ticks only in its waits.
 func Wait(t testing.TB, d *world.Dimension, pos mcdb.ChunkPos, cond func(r *world.Region) bool) {
 	t.Helper()
 	// met is told whether cond held, or false when it ended its goroutine.
@@ -48,6 +51,8 @@ func Wait(t testing.TB, d *world.Dimension, pos mcdb.ChunkPos, cond func(r *worl
 		}
 	}
 	var look func(r *world.Region)
+	var started bool
+	var err error
 	look = func(r *world.Region) {
 		if stop.Load() {
 			return
@@ -66,14 +71,21 @@ func Wait(t testing.TB, d *world.Dimension, pos mcdb.ChunkPos, cond func(r *worl
 			met <- true
 			return
 		}
+		if !started {
+			started = true
+			if err = sched.Sprint(world.MaxTickRun, nil); err != nil {
+				met <- false
+				return
+			}
+		}
 		d.RunAt(pos, look)
-	}
-	if err := sched.Sprint(world.MaxTickRun, nil); err != nil {
-		t.Fatal(err)
 	}
 	d.RunAt(pos, look)
 	select {
 	case held := <-met:
+		if err != nil {
+			t.Fatal(err)
+		}
 		if !held {
 			t.FailNow()
 		}
