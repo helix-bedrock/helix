@@ -23,10 +23,16 @@ const (
 	// xpOrbValueKey is the saved field holding an orb's value.
 	xpOrbValueKey = "experience value"
 	xpOrbLifetime = 6000
-	// xpOrbMergeEvery and xpOrbMergeTick say on which ticks an orb joins others
+	// xpOrbMergeEvery is how often, in ticks from its first one on, an orb takes in others
 	// in the block's space above and beside it.
-	xpOrbMergeEvery = 20
-	xpOrbMergeTick  = 1
+	xpOrbMergeEvery = 10
+	// xpOrbMergeKin says which orbs join: those whose unique IDs are a multiple of it
+	// apart. The orbs of one drop have IDs in a row, so they stay the sizes they split into.
+	xpOrbMergeKin = 13
+	// xpOrbHalfWidth and xpOrbHeight are an orb's box in blocks: from its position half
+	// the width to each side, and the height up.
+	xpOrbHalfWidth = 0.125
+	xpOrbHeight    = 0.25
 	// xpOrbCrowded is how many orbs in that space make new experience go into
 	// them instead of a new orb.
 	xpOrbCrowded = 13
@@ -90,12 +96,16 @@ type XPOrb struct {
 	s      *Host
 	entity *world.Entity
 	// body moves the orb with the item entities' collision and holds its speed.
-	body       ItemActor
+	body ItemActor
+	// value is the experience it gives, and age the ticks it has lived, or those of the
+	// youngest orb it took in; it leaves at xpOrbLifetime.
 	value, age int32
-	target     *Player
-	lastSeek   int32
-	taken      bool
-	saved      map[string]any
+	// ticks counts the orb's own ticks since it spawned or loaded, which time its merging.
+	ticks    int32
+	target   *Player
+	lastSeek int32
+	taken    bool
+	saved    map[string]any
 	// next is the move its think step worked out.
 	next thought
 	// health is what explosions take from.
@@ -168,19 +178,21 @@ func (s *Host) spawnOrbOrMerge(r *world.Region, pos mgl32.Vec3, value int32) {
 	o.entity = r.Dimension().AddEntity(o.config(s.newUniqueID(), s.runtimeIDs.Add(1), pos, rot))
 }
 
-// orbsNear returns the orbs in the block-sized space from pos, but not skip.
-func (s *Host) orbsNear(r *world.Region, pos mgl32.Vec3, skip *XPOrb) []*XPOrb {
+// orbsNear returns the orbs whose boxes reach into the block-sized space from pos: all of
+// them, or with an orb given only the others that may join it (xpOrbMergeKin).
+func (s *Host) orbsNear(r *world.Region, pos mgl32.Vec3, joining *XPOrb) []*XPOrb {
 	var out []*XPOrb
 	sc := s.scratch()
 	defer sc.done()
-	sc.list = r.AppendEntitiesIn(sc.list, pos[0], pos[2], pos[0]+1, pos[2]+1)
+	sc.list = r.AppendEntitiesIn(sc.list, pos[0]-xpOrbHalfWidth, pos[2]-xpOrbHalfWidth, pos[0]+1+xpOrbHalfWidth, pos[2]+1+xpOrbHalfWidth)
 	for _, e := range sc.list {
 		o, ok := e.Owner().(*XPOrb)
-		if !ok || o == skip || o.taken {
+		if !ok || o == joining || o.taken || joining != nil && (joining.entity.UniqueID()-e.UniqueID())%xpOrbMergeKin != 0 {
 			continue
 		}
-		at := e.Position()
-		if at[0] >= pos[0] && at[0] <= pos[0]+1 && at[1] >= pos[1] && at[1] <= pos[1]+1 && at[2] >= pos[2] && at[2] <= pos[2]+1 {
+		at := e.Position().Sub(pos)
+		if at[0] > -xpOrbHalfWidth && at[0] < 1+xpOrbHalfWidth && at[1] > -xpOrbHeight && at[1] < 1 &&
+			at[2] > -xpOrbHalfWidth && at[2] < 1+xpOrbHalfWidth {
 			out = append(out, o)
 		}
 	}
@@ -288,9 +300,10 @@ func (o *XPOrb) tick(e *world.Entity) {
 		o.remove(e)
 		return
 	}
-	if o.age%xpOrbMergeEvery == xpOrbMergeTick {
+	if o.ticks%xpOrbMergeEvery == 0 {
 		o.merge(r, e.Position())
 	}
+	o.ticks++
 	if !o.next.ok {
 		o.think(e)
 	}
@@ -325,8 +338,8 @@ func (o *XPOrb) tick(e *world.Entity) {
 	o.follow(r, e)
 }
 
-// merge takes in the other orbs in the space, keeping the youngest age, as far as
-// their values fit.
+// merge takes in the other orbs in the space that may join it, keeping the youngest age,
+// as far as their values fit.
 func (o *XPOrb) merge(r *world.Region, pos mgl32.Vec3) {
 	for _, other := range o.s.orbsNear(r, pos, o) {
 		if o.value < math.MaxInt32-other.value {

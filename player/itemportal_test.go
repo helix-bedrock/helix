@@ -1,6 +1,7 @@
 package player
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/go-gl/mathgl/mgl32"
@@ -93,4 +94,45 @@ func TestOrbSpread(t *testing.T) {
 	if !moved {
 		t.Error("no orb got a speed")
 	}
+}
+
+// TestOrbSizesStay checks one drop of experience keeps the sizes it splits into, as on BDS,
+// while an orb whose unique ID is 13 apart joins at once, with nothing lost.
+func TestOrbSizesStay(t *testing.T) {
+	p, d := meleeScene(t)
+	const first, later = 960, 3
+	orbs := func(r *world.Region) (list []*XPOrb, values []int32) {
+		for _, e := range r.AppendEntitiesIn(nil, 0, 0, 15, 15) {
+			if o, ok := e.Owner().(*XPOrb); ok && !o.taken {
+				list, values = append(list, o), append(values, o.value)
+			}
+		}
+		slices.Sort(values)
+		return list, values
+	}
+	onRegion(d, func(r *world.Region) { p.s.SpawnExperience(r, mgl32.Vec3{8.5, 10, 8.5}, first) })
+	waitRegion(t, d, func(r *world.Region) bool {
+		list, got := orbs(r)
+		if len(list) == 0 || list[0].ticks == 0 {
+			return false
+		}
+		if !slices.Equal(got, []int32{1, 1, 17, 17, 307, 617}) {
+			t.Errorf("orbs of %d: %v", first, got)
+			return true
+		}
+		big := list[slices.IndexFunc(list, func(o *XPOrb) bool { return o.value == 617 })]
+		// Seven IDs on, the next orb is 13 past the first of the six.
+		for range 7 {
+			p.s.newUniqueID()
+		}
+		p.s.SpawnExperience(r, big.entity.Position().Sub(mgl32.Vec3{0.5, 0.5, 0.5}), later)
+		return true
+	})
+	if t.Failed() {
+		return
+	}
+	waitRegion(t, d, func(r *world.Region) bool {
+		_, got := orbs(r)
+		return slices.Equal(got, []int32{1, 1, 17, 17, 307, 617 + later})
+	})
 }

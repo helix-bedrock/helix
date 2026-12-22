@@ -997,7 +997,7 @@ Folders:
   requests). `ContainerOpenEvent`, `ContainerItemEvent` and the methods, which fire no events, are in
   `window.go` and `inventory.go`. `player/blockdrop.go`: what a player's break drops (`Systems.Drops`, from
   the `game/loot` package, BDS's rule per block), `OnBlockDrops`, `Setup.SetBlockDrops`.
-  `player/xporb.go`: experience orbs (`XPOrb`, BDS's sizes, merging, a new orb's random speed and yaw, pull and touch; saved with the chunk) and
+  `player/xporb.go`: experience orbs (`XPOrb`, BDS's sizes, merging every 10 ticks of only the orbs whose unique IDs are a multiple of 13 apart, so one drop keeps its sizes, a new orb's random speed and yaw, pull and touch; saved with the chunk) and
   levels (`AddExperience`, `OnExperience`). `-testcmds` adds /chesttest to try the container events in game (`price`, `noopen`, `nobang`, `playersonly` too).
 
 - `block/egg` (`driedghast.go`) + `player/driedghast.go`: the dried ghast block as BDS: a scheduled tick every 6000 ticks rehydrates it one `rehydration_level` stage while its liquid layer holds water, or dries it one stage out of water, playing `state_change` on each stage change; the tick at stage 3 in water hatches a baby happy ghast (ghastling) with particle 53 and removes the block.
