@@ -180,9 +180,7 @@ func (p *Player) takeFilled(full ItemStack) {
 		return
 	}
 	p.useHeld()
-	if rest := p.Give(full); !rest.Empty() {
-		p.s.game.sys.DropItem(p, rest, false)
-	}
+	p.giveOrDrop(full)
 	p.flush()
 }
 
@@ -353,9 +351,7 @@ func (p *Player) drinkMilk() {
 	if !p.creative() {
 		p.useHeld()
 		left := ItemStack{Name: itemname.Bucket, Count: 1, netID: p.s.stackIDs.Add(1)}
-		if rest := p.Give(left); !rest.Empty() {
-			p.s.game.sys.DropItem(p, rest, false)
-		}
+		p.giveOrDrop(left)
 	}
 	p.flush()
 }

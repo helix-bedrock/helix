@@ -242,8 +242,8 @@ func (p *Player) drinkPotion(held ItemStack) {
 	if inv.main[inv.held].Empty() {
 		inv.main[inv.held] = bottle
 		p.sendHeld()
-	} else if rest := p.Give(bottle); !rest.Empty() {
-		p.s.game.sys.DropItem(p, rest, false)
+	} else {
+		p.giveOrDrop(bottle)
 	}
 	p.flush()
 }

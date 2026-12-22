@@ -502,9 +502,7 @@ func vanillaEat(p *Player, held ItemStack, food FoodItem) {
 		p.useHeld()
 		if food.Becomes != "" {
 			left := ItemStack{Name: "minecraft:" + food.Becomes, Count: 1, netID: p.s.stackIDs.Add(1)}
-			if rest := p.Give(left); !rest.Empty() {
-				g.sys.DropItem(p, rest, false)
-			}
+			p.giveOrDrop(left)
 		}
 	}
 	for _, id := range food.RemoveEffects {

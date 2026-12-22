@@ -293,9 +293,7 @@ func (cu *cauldronUse) give(replacement ItemStack, n int) {
 		held.Count -= uint8(n) //nolint:gosec // n is below the count
 		p.sendHeld()
 	}
-	if rest := p.Give(replacement); !rest.Empty() {
-		p.s.game.sys.DropItem(p, rest, false)
-	}
+	p.giveOrDrop(replacement)
 }
 
 // setHeld puts the changed held item back.

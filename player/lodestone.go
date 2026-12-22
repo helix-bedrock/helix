@@ -370,9 +370,7 @@ func (p *Player) useCompassOnLodestone(r *world.Region, u *BlockUse) bool {
 		return false
 	}
 	p.useUpHeld()
-	if rest := p.Give(made); !rest.Empty() {
-		p.s.game.sys.DropItem(p, rest, false)
-	}
+	p.giveOrDrop(made)
 	p.flush()
 	return true
 }

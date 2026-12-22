@@ -94,7 +94,5 @@ func (p *Player) giveFilledBottle(filled ItemStack) {
 	if !p.abilities.Flag(AbilityInstantBuild) {
 		p.useHeld()
 	}
-	if rest := p.Give(filled); !rest.Empty() {
-		p.s.game.sys.DropItem(p, rest, false)
-	}
+	p.giveOrDrop(filled)
 }

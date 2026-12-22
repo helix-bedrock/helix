@@ -44,10 +44,7 @@ func vanillaDropItem(p *Player, s ItemStack, randomly bool) bool {
 	if r == nil {
 		return false
 	}
-	pos, rot := p.entity.Position(), p.entity.Rotation()
-	pos[1] -= dropHeightBelowEyes
-	i := p.s.newItem(s, p.dropVelocity(rot, randomly), dropPickupDelay, dropThrowTime)
-	i.thrower = behavior.ID(p.uniqueID)
+	i := p.thrownItem(s, randomly)
 	if g := p.s.game; g.itemDropEv.Has() {
 		e := ItemDropEvent{Player: p, Item: i}
 		g.itemDropEv.fire(&e)
@@ -61,8 +58,22 @@ func vanillaDropItem(p *Player, s ItemStack, randomly bool) bool {
 	r.Broadcast(p.eyeBlock(), &packet.Animate{
 		ActionType: packet.AnimateActionSwingArm, EntityRuntimeID: p.runtimeID, SwingSource: packet.AnimateSwingSourceDropItem,
 	}, p.viewer)
-	i.addTo(r.Dimension(), pos, rot)
+	p.throw(r, i)
 	return true
+}
+
+// thrownItem is s as an item the player throws, not in the world yet.
+func (p *Player) thrownItem(s ItemStack, randomly bool) *ItemActor {
+	i := p.s.newItem(s, p.dropVelocity(p.entity.Rotation(), randomly), dropPickupDelay, dropThrowTime)
+	i.thrower = behavior.ID(p.uniqueID)
+	return i
+}
+
+// throw puts a thrown item in the world where the player drops items.
+func (p *Player) throw(r *world.Region, i *ItemActor) {
+	pos, rot := p.entity.Position(), p.entity.Rotation()
+	pos[1] -= dropHeightBelowEyes
+	i.addTo(r.Dimension(), pos, rot)
 }
 
 // dropVelocity is the velocity BDS gives a dropped item.
@@ -110,25 +121,75 @@ func (p *Player) dropAction(a *protocol.DropStackRequestAction) (uint8, []slotRe
 		*src.stack = ItemStack{}
 	}
 	st := &p.requests
-	st.drops = append(st.drops, pendingDrop{stack: dropped, randomly: a.Randomly})
+	st.drops = append(st.drops, pendingDrop{stack: dropped, randomly: a.Randomly, from: src})
 	return protocol.ItemStackResponseStatusOK, []slotRef{src}
 }
 
-// spawnDrops throws out what a request that passed dropped.
+// spawnDrops throws out what a request that passed dropped. A drop that is refused goes back
+// where it came from.
 func (p *Player) spawnDrops() {
 	st := &p.requests
 	for i := range st.drops {
-		p.dropOrGiveBack(st.drops[i].stack, st.drops[i].randomly)
+		d := st.drops[i]
 		st.drops[i] = pendingDrop{}
+		if !p.s.game.sys.DropItem(p, d.stack, d.randomly) {
+			// The client threw it out on its screen, so it is sent its items again.
+			st.refresh = true
+			if inv, slot := p.inventoryOf(d.from); d.from.container == containerCreatedOutput || !p.returnToSlot(inv, slot, d.stack) {
+				p.keepItem(d.stack)
+			}
+		}
 	}
 	st.drops = st.drops[:0]
 }
 
 // dropOrGiveBack drops a stack already out of the inventory. One that cannot
-// be dropped returns to the inventory, so no item is lost.
+// be dropped goes to the inventory, so no item is lost.
 func (p *Player) dropOrGiveBack(s ItemStack, randomly bool) {
 	if !p.s.game.sys.DropItem(p, s, randomly) {
-		p.Give(s)
+		p.keepItem(s)
+	}
+}
+
+// returnToSlot returns a stack to the slot of inv it was taken from. False, with nothing
+// changed, if the slot does not have the room any more.
+func (p *Player) returnToSlot(inv *Inventory, slot int, s ItemStack) bool {
+	cur := inv.at(slot)
+	switch {
+	case cur == nil:
+		return false
+	case cur.Empty():
+		return inv.SetItem(slot, s)
+	case !cur.stacksWith(s) || int(cur.Count)+int(s.Count) > int(s.maxStack(p.s.reg)):
+		return false
+	}
+	s.Count += cur.Count
+	return inv.SetItem(slot, s)
+}
+
+// giveOrDrop gives the player a stack and drops what does not fit.
+func (p *Player) giveOrDrop(s ItemStack) {
+	if rest := p.Give(s); !rest.Empty() && !p.s.game.sys.DropItem(p, rest, false) {
+		p.leaveItem(rest)
+	}
+}
+
+// keepItem gives the player a stack whose drop was refused. What does not fit is put in the
+// world without asking anyone again: refusing a drop never destroys the item.
+func (p *Player) keepItem(s ItemStack) {
+	if rest := p.Give(s); !rest.Empty() {
+		p.leaveItem(rest)
+	}
+}
+
+// leaveItem puts a stack in the world as the player drops one, with no event, swing or
+// refusal: the last way to keep an item that has no other place.
+func (p *Player) leaveItem(s ItemStack) {
+	if p.entity == nil {
+		return
+	}
+	if r := p.entity.Region(); r != nil {
+		p.throw(r, p.thrownItem(s, false))
 	}
 }
 
@@ -153,7 +214,9 @@ func (p *Player) handleNormalTransaction(actions []protocol.InventoryAction) {
 			if s.Count == 0 {
 				*s = ItemStack{}
 			}
-			p.dropOrGiveBack(dropped, legacyDropRandom(actions))
+			if !p.s.game.sys.DropItem(p, dropped, legacyDropRandom(actions)) && !p.returnToSlot(p.Inventory(), slot, dropped) {
+				p.keepItem(dropped)
+			}
 		}
 	}
 	for _, a := range actions {

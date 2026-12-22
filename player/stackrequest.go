@@ -90,6 +90,8 @@ type viewedSlot struct {
 type pendingDrop struct {
 	stack    ItemStack
 	randomly bool
+	// from is the slot it was in, for a drop that is refused.
+	from slotRef
 }
 
 // handleItemStackRequest answers the client's inventory requests as BDS's

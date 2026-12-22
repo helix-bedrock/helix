@@ -101,9 +101,7 @@ func (p *Player) fillBucket(clicked cube.Pos) bool {
 		return true
 	}
 	p.useHeld()
-	if rest := p.Give(filled); !rest.Empty() {
-		p.s.game.sys.DropItem(p, rest, false)
-	}
+	p.giveOrDrop(filled)
 	return true
 }
 
