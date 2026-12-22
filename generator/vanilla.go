@@ -175,19 +175,7 @@ func (v *Vanilla) fill(pos mcdb.ChunkPos, c *chunk.Chunk, col *chunk.Column) {
 	v.cache.get().Generate(pos[0], pos[1], wc)
 	r := c.Range()
 	lo, hi := max(overworld.MinY, r[0]), min(overworld.MaxY-1, r[1])
-	for y := lo; y <= hi; y++ {
-		for z := range 16 {
-			for x := range 16 {
-				bx, by, bz := uint8(x), int16(y), uint8(z) //nolint:gosec // local coordinates and heights fit
-				if b := wc.Block(x, y, z); b != v.air {
-					c.SetBlock(bx, by, bz, 0, b)
-					if wc.Waterlogged(x, y, z) {
-						c.SetBlock(bx, by, bz, 1, v.water)
-					}
-				}
-			}
-		}
-	}
+	copyBlocks(c, lo, hi, wc, v.air, v.water)
 	copyBiomes(c, lo, hi, wc)
 	if col == nil {
 		return
@@ -208,19 +196,33 @@ func (v *Vanilla) fill(pos mcdb.ChunkPos, c *chunk.Chunk, col *chunk.Column) {
 	wc.BlockEntities, wc.Entities, wc.Ticks = wc.BlockEntities[:0], wc.Entities[:0], wc.Ticks[:0]
 }
 
-// copyBiomes copies worldgen's biomes from height lo to hi into c, a section of one biome,
-// as most are, at once.
-func copyBiomes(c *chunk.Chunk, lo, hi int, wc *overworld.Chunk) {
+// copyBlocks copies worldgen's blocks from height lo to hi, whole sections, into c, with water
+// on layer 1 at the blocks that hold it.
+func copyBlocks(c *chunk.Chunk, lo, hi int, wc *overworld.Chunk, air, water uint32) {
 	for base := lo; base <= hi; base += 16 {
-		ids := wc.Biomes[(base-overworld.MinY)<<8:][:4096]
-		mixed := slices.ContainsFunc(ids, func(id uint16) bool { return id != ids[0] })
-		if !mixed {
-			c.FillBiome(int(c.SubIndex(int16(base))), uint32(ids[0])) //nolint:gosec // heights fit
+		at := (base - overworld.MinY) << 8
+		index := int(c.SubIndex(int16(base))) //nolint:gosec // heights fit
+		blocks := (*[4096]uint16)(wc.Blocks[at:])
+		c.FillBlocks(index, 0, blocks)
+		wet := wc.Water[at>>6:][:4096>>6]
+		if !slices.ContainsFunc(wet, func(w uint64) bool { return w != 0 }) {
 			continue
 		}
-		for i, id := range ids {
-			c.SetBiome(uint8(i&15), int16(base+i>>8), uint8(i>>4&15), uint32(id)) //nolint:gosec // local coordinates and heights fit
+		var layer [4096]uint16
+		for i, b := range blocks {
+			layer[i] = uint16(air) //nolint:gosec // worldgen's cells hold every block's ID in 16 bits
+			if uint32(b) != air && wet[i>>6]&(1<<(i&63)) != 0 {
+				layer[i] = uint16(water) //nolint:gosec // as above
+			}
 		}
+		c.FillBlocks(index, 1, &layer)
+	}
+}
+
+// copyBiomes copies worldgen's biomes from height lo to hi, whole sections, into c.
+func copyBiomes(c *chunk.Chunk, lo, hi int, wc *overworld.Chunk) {
+	for base := lo; base <= hi; base += 16 {
+		c.FillBiomes(int(c.SubIndex(int16(base))), (*[4096]uint16)(wc.Biomes[(base-overworld.MinY)<<8:])) //nolint:gosec // heights fit
 	}
 	c.CompactBiomes()
 }

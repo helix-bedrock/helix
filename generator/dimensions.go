@@ -20,7 +20,6 @@ import (
 // and seed). It is safe for use by many goroutines at once.
 type Nether struct {
 	cache idleCache[nether.Cache]
-	air   uint32
 	pool  sync.Pool
 	// mobs are the structure mobs of generated chunks, until their first tick.
 	mobs mobStash
@@ -67,7 +66,7 @@ func NewNether(reg *registry.Registry, seed int64) (*Nether, error) {
 	if err != nil {
 		return nil, fmt.Errorf("generator: nether: %w", err)
 	}
-	n := &Nether{air: reg.Blocks.Air(), gen: gen}
+	n := &Nether{gen: gen}
 	n.cache.make = func() *nether.Cache { return nether.NewCache(gen, cacheChunks) }
 	n.pool.New = func() any { return new(nether.Chunk) }
 	return n, nil
@@ -92,7 +91,7 @@ func (n *Nether) fill(pos mcdb.ChunkPos, c *chunk.Chunk, col *chunk.Column) {
 	}
 	defer n.pool.Put(wc)
 	n.cache.get().Generate(pos[0], pos[1], wc)
-	copyColumn(c, n.air, nether.Height, wc.Block, wc.Biome)
+	copyColumn(c, wc.Blocks[:], &wc.Biomes)
 	if col != nil {
 		col.BlockEntities = appendBlockEntities(col.BlockEntities, wc.BlockEntities)
 		n.mobs.put(pos, wc.Entities)
@@ -109,7 +108,6 @@ func (n *Nether) fill(pos mcdb.ChunkPos, c *chunk.Chunk, col *chunk.Column) {
 type End struct {
 	gen   *end.End
 	cache idleCache[end.Cache]
-	air   uint32
 	pool  sync.Pool
 	// mobs are the structure mobs of generated chunks (an End city's shulkers), until
 	// their first tick.
@@ -158,7 +156,7 @@ func NewEnd(reg *registry.Registry, seed int64) (*End, error) {
 	if err != nil {
 		return nil, fmt.Errorf("generator: end: %w", err)
 	}
-	e := &End{gen: gen, air: reg.Blocks.Air()}
+	e := &End{gen: gen}
 	e.cache.make = func() *end.Cache { return end.NewCache(gen, cacheChunks) }
 	e.pool.New = func() any { return new(end.Chunk) }
 	return e, nil
@@ -202,7 +200,7 @@ func (e *End) fill(pos mcdb.ChunkPos, c *chunk.Chunk, col *chunk.Column) {
 	}
 	defer e.pool.Put(wc)
 	e.cache.get().Generate(pos[0], pos[1], wc)
-	copyColumn(c, e.air, end.Height, wc.Block, wc.Biome)
+	copyColumn(c, wc.Blocks[:], &wc.Biomes)
 	if col != nil {
 		col.BlockEntities = appendBlockEntities(col.BlockEntities, wc.BlockEntities)
 		e.mobs.put(pos, endMobs(wc.Entities))
@@ -210,42 +208,32 @@ func (e *End) fill(pos mcdb.ChunkPos, c *chunk.Chunk, col *chunk.Column) {
 	wc.BlockEntities, wc.Entities = wc.BlockEntities[:0], wc.Entities[:0]
 }
 
-// copyColumn copies a worldgen column of the given height into c: its blocks, and its
-// one biome per column at every height of c.
-func copyColumn(c *chunk.Chunk, air uint32, height int, block func(x, y, z int) uint32, biome func(x, z int) uint32) {
-	r := c.Range()
-	lo, hi := max(0, r[0]), min(height-1, r[1])
-	mixed := !sameBiome(biome)
-	for i := 0; !mixed && i <= int(c.SubIndex(int16(r[1]))); i++ { //nolint:gosec // heights fit
-		c.FillBiome(i, biome(0, 0))
+// copyColumn copies a worldgen column into c: its blocks, which go up from height 0 with cell
+// (x, y, z) at y<<8 | z<<4 | x, and its one biome per column, at z<<4 | x, at every height of c.
+func copyColumn(c *chunk.Chunk, blocks []uint16, biomes *[256]uint16) {
+	bottom, sections := int(c.SubIndex(0)), len(c.Sub())
+	for i := 0; i < len(blocks)>>12 && bottom+i < sections; i++ {
+		c.FillBlocks(bottom+i, 0, (*[4096]uint16)(blocks[i<<12:]))
 	}
-	for z := range 16 {
-		for x := range 16 {
-			bx, bz := uint8(x), uint8(z) //nolint:gosec // local coordinates fit
-			for y := lo; y <= hi; y++ {
-				if b := block(x, y, z); b != air {
-					c.SetBlock(bx, int16(y), bz, 0, b) //nolint:gosec // heights fit
-				}
-			}
-			for y := r[0]; mixed && y <= r[1]; y++ {
-				c.SetBiome(bx, int16(y), bz, biome(x, z)) //nolint:gosec // heights fit
-			}
+	if !mixedCells(biomes[:]) {
+		for i := range sections {
+			c.FillBiome(i, uint32(biomes[0]))
 		}
+		return
 	}
-	if mixed {
-		c.CompactBiomes()
+	var cells [4096]uint16
+	for y := range 16 {
+		copy(cells[y<<8:], biomes[:])
 	}
+	for i := range sections {
+		c.FillBiomes(i, &cells)
+	}
+	c.CompactBiomes()
 }
 
-// sameBiome reports whether every column has the same biome.
-func sameBiome(biome func(x, z int) uint32) bool {
-	first := biome(0, 0)
-	for i := range 256 {
-		if biome(i&15, i>>4) != first {
-			return false
-		}
-	}
-	return true
+// mixedCells reports whether cells holds more than one value.
+func mixedCells(cells []uint16) bool {
+	return slices.ContainsFunc(cells, func(v uint16) bool { return v != cells[0] })
 }
 
 // appendBlockEntities adds worldgen's block entities in their saved form.
