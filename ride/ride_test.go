@@ -83,8 +83,9 @@ func TestWhoMayRide(t *testing.T) {
 	if v.CanAdd(&testRider{id: 1, body: Body{Width: 0.6, Families: []string{"zombie"}}}) {
 		t.Fatal("wrong family got on")
 	}
-	if v.CanAdd(&testRider{id: 2, body: Body{Width: 1, Families: []string{"player"}}}) {
-		t.Fatal("too wide got on")
+	wide := &testRider{id: 2, body: Body{Width: 1, Families: []string{"player"}}}
+	if v.Fits(wide) || !v.CanAdd(wide) {
+		t.Fatal("a wide rider is not taken in on touch, but may be put on")
 	}
 	p := player(3)
 	if !v.Add(p) || v.Add(p) || v.CanAdd(player(4)) {

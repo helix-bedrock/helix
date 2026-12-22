@@ -92,7 +92,7 @@ func (s *Host) pullInMob(v vehicle, lo, hi mgl32.Vec3) {
 			continue
 		}
 		rm := om.m
-		if rm.Vehicle() != behavior.NoID || rm.Flag(behavior.FlagLeashed) || !seats.CanAdd(rm) {
+		if rm.Vehicle() != behavior.NoID || rm.Flag(behavior.FlagLeashed) || !seats.Fits(rm) || !seats.CanAdd(rm) {
 			continue
 		}
 		b := rm.Box()

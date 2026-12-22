@@ -127,16 +127,19 @@ func (v *Vehicle) Has(r Rider) bool { return slices.Contains(v.riders, r) }
 // Full says whether all its seats are taken.
 func (v *Vehicle) Full() bool { return len(v.riders) >= v.rules.SeatCount }
 
-// CanAdd reports whether a rider may get on, matching BDS: a seat free, and a rider of the right family that fits. It
-// does not know whether the rider is on something else; the caller does.
+// Fits says whether r is narrow enough for passenger_max_width. As in BDS only a vehicle that takes in what it touches
+// and a mob looking for a mount ask it: a rider put on by a command or a save may be wider, and one that grows stays on.
+func (v *Vehicle) Fits(r Rider) bool {
+	return v.rules.MaxWidth == 0 || v.rules.MaxWidth > r.RideBody().Width
+}
+
+// CanAdd reports whether a rider may get on, matching BDS: a seat free, and a rider of the right family. Its width
+// is asked apart, by Fits. It does not know whether the rider is on something else; the caller does.
 func (v *Vehicle) CanAdd(r Rider) bool {
 	if v.Full() || v.Has(r) {
 		return false
 	}
 	body := r.RideBody()
-	if v.rules.MaxWidth != 0 && v.rules.MaxWidth <= body.Width {
-		return false
-	}
 	if len(v.rules.Families) == 0 {
 		return true
 	}
