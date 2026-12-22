@@ -73,13 +73,9 @@ type WeatherTicker interface {
 }
 
 const (
-	// maxQueuedTicks is how many due ticks one queue runs per tick; the
-	// rest wait for the next.
+	// maxQueuedTicks is how many due ticks one queue takes per tick, also counting those
+	// whose block is gone; the rest wait for the next.
 	maxQueuedTicks = 100
-	// maxPendingTicks is how many more times than its next one a block position and type may
-	// wait for a tick. Lava told of a change every tick asks for one tick per tick for its whole
-	// 30-tick delay, so this keeps every tick BDS would run there.
-	maxPendingTicks = 64
 	// tickNeighbourhood is how far around a queued tick, in blocks, every
 	// chunk must be loaded for it to run. Otherwise it waits a tick.
 	tickNeighbourhood = 8
@@ -99,172 +95,206 @@ type scheduledTick struct {
 	pos cube.Pos
 	// block is the block state the tick was asked for.
 	block uint32
-	// typ is the block type of block, which with pos makes the tick's key.
+	// typ is the block type of block.
 	typ uint32
 	// priority orders ticks due at the same time: lower runs first.
 	priority int32
-	// held is the slot the tick had, kept by take for putBack while runQueue runs the tick,
-	// or -1 when the tick was not taken out of its slot (see take).
-	held int32
-}
-
-// heapTick is a tick's entry in its queue's heap: only what orders it, 24 bytes, so moving
-// it through a heap of thousands of ticks touches as little memory as it can. What it is
-// for is in its slot's tickData.
-type heapTick struct {
-	// time is the world tick it is due at.
-	time int64
-	// seq orders ticks with the same time and priority by when they were added.
-	seq uint64
-	// priority orders ticks due at the same time: lower runs first.
-	priority int32
-	// slot is the tick's entry in its queue's slots and data, kept while it waits.
+	// slot is the tick's slot in its queue, held until putBack or drop.
 	slot int32
 }
 
-// tickData is what a waiting tick is for, kept per slot of its queue.
+// heapTick is a waiting tick, in one word: its time in the top 32 bits, counted from its
+// queue's base, then its priority plus priorityBias in 8 bits, then the slot saying what it is
+// for in slotBits. A machine can leave a million ticks waiting on a few blocks, so a tick that
+// repeats costs these 8 bytes and nothing else.
+type heapTick uint64
+
+const (
+	// slotBits is how many bits of a heapTick name its slot.
+	slotBits = 24
+	// maxSlots is the most slots a queue can name.
+	maxSlots = 1 << slotBits
+	// priorityBits is how many bits of a heapTick hold its priority.
+	priorityBits = 8
+	// timeShift is where a heapTick's time starts.
+	timeShift = slotBits + priorityBits
+	// priorityBias makes a priority unsigned. Priorities outside -128 to 127 count as the
+	// nearest of these; every block uses small ones.
+	priorityBias = 1 << (priorityBits - 1)
+)
+
+// slot is the slot saying what t is for.
+func (t heapTick) slot() int32 { return int32(t & (maxSlots - 1)) } //nolint:gosec // 24 bits
+
+// priority is t's priority: lower runs first at the same time.
+func (t heapTick) priority() int32 {
+	return int32(t>>slotBits&(1<<priorityBits-1)) - priorityBias //nolint:gosec // 8 bits
+}
+
+// before reports whether a must run before b: earlier time, then lower priority. Ticks alike
+// in both are not ordered by age: which one runs first follows from where the heap has them.
+func (t heapTick) before(b heapTick) bool { return t>>slotBits < b>>slotBits }
+
+// tickData is what the ticks of one slot are for: a block position and state. Every tick
+// waiting for the same two shares the slot.
 type tickData struct {
-	// at is the block the tick is for, in 12 bytes: a chunk of generated terrain waits on
-	// thousands of ticks.
-	at tickPos
-	// block is the block state the tick was last asked for.
-	block uint32
-	// typ is the block type of block, which with pos makes the tick's key.
-	typ uint32
+	// at is the block's position in its chunk (see packPos).
+	at uint32
+	// block is the block state the ticks were asked for, and typ its block type.
+	block, typ uint32
+	// n is how many ticks of the slot wait in the heap.
+	n uint32
+	// late is the latest time one of them waits for, counted from the queue's base.
+	late uint32
+	// next is the next slot of the same position and type but another state, or noSlot.
+	next int32
+	// held is how many ticks of the slot are being run (take), which keeps it in use.
+	held uint8
+	// dead is set once its ticks were cancelled: they stay in the heap until their turn, as in
+	// BDS, where they still decide which of two equal ticks comes first, but never run.
+	dead bool
+	// chained is set while other slots of the same position and type are, or were, linked.
+	chained bool
 }
 
-// tickPos is a block position in 32-bit coordinates, which every block of a world fits.
-type tickPos [3]int32
+// noSlot ends a chain of slots.
+const noSlot = int32(-1)
 
-// tickPosOf packs pos.
-func tickPosOf(pos cube.Pos) tickPos {
-	return tickPos{int32(pos[0]), int32(pos[1]), int32(pos[2])} //nolint:gosec // block coordinates fit int32
+// packPos packs a position within a chunk: 24 bits of y, then z and x in 4 bits each.
+func packPos(pos cube.Pos) uint32 {
+	return uint32(pos[1]&0xffffff)<<8 | uint32(pos[2]&15)<<4 | uint32(pos[0]&15) //nolint:gosec // masked to their bits
 }
 
-// pos is the position as the rest of the world uses it.
-func (p tickPos) pos() cube.Pos { return cube.Pos{int(p[0]), int(p[1]), int(p[2])} }
-
-// before reports whether a runs before b: earlier time, then lower priority, then added first.
-func (a *heapTick) before(b *heapTick) bool {
-	if a.time != b.time {
-		return a.time < b.time
-	}
-	if a.priority != b.priority {
-		return a.priority < b.priority
-	}
-	return a.seq < b.seq
-}
-
-// tickKey is what makes two ticks the same tick: the block position and the block type,
-// packed into one word (see keyOf) so the index hashes 8 bytes instead of a 32-byte
-// position and type: loading a chunk of generated terrain places thousands of ticks.
+// tickKey is a block position and block type: what has, cancel and the like look ticks up by.
 type tickKey uint64
 
-// keyOf returns the key of a tick at pos for blocks of type typ. A queue belongs to one
-// chunk and only holds ticks inside it, so x and z within the chunk and y (24 bits, far
-// beyond any dimension's height) tell its positions apart.
-func keyOf(pos cube.Pos, typ uint32) tickKey {
-	return tickKey(uint64(typ)<<32 | uint64(pos[1]&0xffffff)<<8 | uint64(pos[2]&15)<<4 | uint64(pos[0]&15)) //nolint:gosec // masked to their bits
-}
+// keyOf returns the key of ticks at pos for blocks of type typ. A queue belongs to one chunk
+// and only holds ticks inside it, so the position within the chunk is enough.
+func keyOf(pos cube.Pos, typ uint32) tickKey { return tickKey(typ)<<32 | tickKey(packPos(pos)) }
 
-// tickQueue is one of a chunk's two tick queues: a heap ordered by time,
-// then priority. clock is the tick it last ran at, which new ticks are
-// scheduled from.
-//
-// Beyond BDS, which keeps every tick asked for (lead 2026-11-14): a queue holds at most one
-// heap entry per block position and type. A tick asked for while one waits at the same key is
-// merged into it: the entry runs at the earliest time and keeps the other times asked for in
-// its slot's pending list, and runs again at each of them in turn. Like BDS, a block asking for
-// ticks at different times gets every one of them, so lava told of a change every tick also
-// ticks every tick (helix#31); two asked for at the same time run once. The pending list holds
-// at most maxPendingTicks times: past that, only the latest time asked for is kept. So a queue
-// is never longer than its chunk has blocks times that, however fast a contraption asks for
-// ticks or however many a world file lists, and no block is cut off.
+// key is the key of d's ticks.
+func (d *tickData) key() tickKey { return tickKey(d.typ)<<32 | tickKey(d.at) }
+
+// used reports whether any tick, waiting or being run, is d's.
+func (d *tickData) used() bool { return d.n != 0 || d.held != 0 }
+
+// tickQueue is one of a chunk's two tick queues. As in BDS every tick asked for waits and
+// runs, however many there are for the same block: machines are built on that backlog
+// (helix#59). The ticks are a binary heap ordered by time, then priority, and it is the same
+// heap as BDS's step for step (up, popTop), so ticks alike in both come out in BDS's order.
+// That is why repeats are not stored as counts: where each one sits decides the order.
 type tickQueue struct {
 	// clock is the world tick the queue last ran at; new ticks are scheduled from it.
 	clock int64
-	// ticks is the heap, earliest tick first.
+	// base is the world tick a heapTick's time counts from.
+	base int64
+	// ticks is the heap, the first tick to run first.
 	ticks []heapTick
-	// index is the slot of each key's tick, and slots the heap position of the tick in each
-	// slot: a tick moving in the heap writes its slot, and only adding a tick writes the map.
-	// data is, per slot, what its tick is for. free lists the slots not in use.
+	// data is what each slot's ticks are for, and free the slots not in use.
+	data []tickData
+	free []int32
+	// index is the first slot of each key.
 	//
-	// Taking a tick out leaves its entry in index: deleting from a map that ticks go in and
-	// out of all the time fills it with deleted markers that every lookup has to step over
-	// (most of the cost of taking a tick out). An entry counts only while its slot is in use
-	// for the same key (see slotOf); reindex drops the stale ones once they outnumber the ticks.
+	// A slot that is freed leaves its entry: deleting from a map that ticks go in and out of
+	// all the time fills it with deleted markers that every lookup has to step over. An entry
+	// counts only while its slot is in use for the same key (see first); reindex drops the
+	// stale ones once they outnumber the slots in use.
 	index map[tickKey]int32
-	slots []int32
-	data  []tickData
-	free  []int32
-	// pending holds, per slot, the later times its tick also waits for, sorted and distinct
-	// (see later). It only reaches as far as the last slot that ever had one, so the queues of
-	// generated terrain, thousands of ticks with one time each, have none. A free slot's list
-	// is empty and keeps its memory for the next tick in it.
-	pending [][]int64
-	// seq numbers ticks in the order they were added, for heapTick.seq.
-	seq uint64
-	// gen counts the times slots was emptied, which ends every slot held by take: runQueue
-	// lets go of a held slot only while gen is what it was when the slot was taken.
-	gen uint64
+	// origin is the lowest block of the chunk, in x and z.
+	origin [2]int
+	// deadSlots is how many slots are dead and not yet free (see foldDead).
+	deadSlots int
 }
 
-// keptTicks is how many slots an empty queue keeps for its next ticks: a queue that grew past
-// it in a burst gives its memory back once it is empty.
-const keptTicks = 1024
+const (
+	// keptTicks is how many slots an empty queue keeps for its next ticks: a queue that grew
+	// past it in a burst gives its memory back once it is empty.
+	keptTicks = 1024
+	// shrinkTicks is the heap capacity from which a queue gives memory back while it drains.
+	shrinkTicks = 1 << 15
+	// staleTicks is how many more entries than twice its slots in use a queue's index may
+	// hold before reindex drops the stale ones.
+	staleTicks = 64
+	// foldTicks is how many dead slots a queue holds before foldDead joins them.
+	foldTicks = 1024
+	// timeReach is how far from its clock, either way, a queue can hold a time. Delays are
+	// 32-bit, and so is the clock BDS saves.
+	timeReach = 1 << 31
+)
 
-// load fills the queue from a saved one. typeOf gives a block's type and present reports
-// whether a block of that type is at pos: a tick for a block no longer there would do nothing
-// when it ran, so it is left out instead of taking memory until then.
-func (q *tickQueue) load(ticks []chunk.ScheduledBlockUpdate, clock int64, typeOf func(block uint32) uint32, present func(pos cube.Pos, typ uint32) bool) {
+// load fills the queue from a saved one, adding the ticks in the order saved, as BDS does.
+// typeOf gives a block's type and inside reports whether a position is in the chunk. Ticks for
+// a block no longer there are kept: they do nothing when they run but take a turn.
+func (q *tickQueue) load(ticks []chunk.ScheduledBlockUpdate, clock int64, typeOf func(block uint32) uint32, inside func(pos cube.Pos) bool) {
 	q.clock = clock
-	if q.index == nil && len(ticks) > 0 {
-		if len(ticks) >= pooledTicks {
-			q.reuse()
-		}
-		if q.index == nil {
-			q.index = make(map[tickKey]int32, len(ticks))
-		}
-		q.ticks = slices.Grow(q.ticks, len(ticks)-len(q.ticks))
-		q.slots = slices.Grow(q.slots, len(ticks)-len(q.slots))
-		q.data = slices.Grow(q.data, max(0, len(ticks)-len(q.data)))
+	if len(ticks) == 0 {
+		return
 	}
-	for _, t := range ticks {
-		if typ := typeOf(t.Block); present(t.Pos, typ) {
-			q.push(t.Pos, t.Block, typ, t.Tick, 0)
+	if q.index == nil && len(ticks) >= pooledTicks {
+		q.reuse()
+	}
+	q.ticks = slices.Grow(q.ticks, len(ticks))
+	if q.index == nil {
+		// No more slots than a big queue of generated terrain has: a longer list is a backlog
+		// of many ticks for few blocks.
+		n := min(len(ticks), 1<<12)
+		q.index = make(map[tickKey]int32, n)
+		q.data = slices.Grow(q.data, n)
+	}
+	block, typ := ticks[0].Block, typeOf(ticks[0].Block)
+	// recent is the slot last used per column: a backlog names the same few blocks over and
+	// over, and its load must not take a map lookup for each of a million ticks.
+	var recent [256]int32
+	for i := range ticks {
+		t := &ticks[i]
+		if !inside(t.Pos) {
+			continue
 		}
+		if t.Block != block {
+			block, typ = t.Block, typeOf(t.Block)
+		}
+		at := packPos(t.Pos)
+		s := recent[at&255]
+		if int(s) >= len(q.data) || q.data[s].at != at || q.data[s].block != block || q.data[s].n == 0 {
+			if s = q.slotFor(t.Pos, block, typ); s == noSlot {
+				continue
+			}
+			recent[at&255] = s
+		}
+		q.add(s, min(max(t.Tick, clock-timeReach), clock+timeReach-1), 0)
 	}
 }
 
-// pooledTicks is how many ticks a queue must hold for its memory to go back to tickPool when its
-// chunk unloads, and how many a saved queue must list to take memory from it: generated terrain
-// loads thousands of ticks per chunk, and a player walking loads and unloads chunks all the time.
-const pooledTicks = 256
+const (
+	// pooledTicks is how many ticks a queue must hold for its memory to go back to tickPool when
+	// its chunk unloads, and how many a saved queue must list to take memory from it: generated
+	// terrain loads thousands of ticks per chunk, and a player walking loads and unloads chunks
+	// all the time.
+	pooledTicks = 256
+	// maxPooledTicks is the longest queue whose memory is kept: a backlog's goes back to the
+	// runtime.
+	maxPooledTicks = 1 << 14
+)
 
 // tickPool holds the memory of unloaded chunks' big tick queues, as *tickQueue with no ticks.
 var tickPool sync.Pool
 
 // reuse takes an unloaded queue's memory from tickPool, if there is one. The queue is empty.
 func (q *tickQueue) reuse() {
-	p, ok := tickPool.Get().(*tickQueue)
-	if !ok {
-		return
+	if p, ok := tickPool.Get().(*tickQueue); ok {
+		q.ticks, q.index, q.data, q.free = p.ticks, p.index, p.data, p.free
 	}
-	q.ticks, q.index, q.slots, q.data, q.free, q.pending = p.ticks, p.index, p.slots, p.data, p.free, p.pending
 }
 
-// release gives the queue's memory to tickPool if it is big enough to be worth keeping, and
-// leaves the queue empty. The queue must not be used after: its chunk is unloading.
+// release gives the queue's memory to tickPool if it is worth keeping, and leaves the queue
+// empty. The queue must not be used after: its chunk is unloading.
 func (q *tickQueue) release() {
-	if cap(q.ticks) < pooledTicks || q.index == nil {
+	if n := cap(q.ticks); n < pooledTicks || n > maxPooledTicks || q.index == nil {
 		*q = tickQueue{}
 		return
 	}
-	for i := range q.pending {
-		q.pending[i] = q.pending[i][:0]
-	}
 	clear(q.index)
-	p := &tickQueue{ticks: q.ticks[:0], index: q.index, slots: q.slots[:0], data: q.data, free: q.free[:0], pending: q.pending}
+	p := &tickQueue{ticks: q.ticks[:0], index: q.index, data: q.data[:0], free: q.free[:0]}
 	*q = tickQueue{}
 	tickPool.Put(p)
 }
@@ -273,355 +303,423 @@ func (q *tickQueue) release() {
 // tick went back because the server was killed before saving it. Each tick keeps how long it had
 // left: otherwise it would wait for however long was lost. Beyond BDS, and only for this.
 func (q *tickQueue) rebase(now int64) {
-	ahead := q.clock - now
-	if ahead <= 0 {
-		return
-	}
-	q.clock = now
-	for i := range q.ticks {
-		q.ticks[i].time -= ahead
-		later := q.later(q.ticks[i].slot)
-		for j := range later {
-			later[j] -= ahead
-		}
+	if ahead := q.clock - now; ahead > 0 {
+		q.clock = now
+		q.base -= ahead
 	}
 }
 
-// save returns the queue as the world library stores it, in heap order as BDS saves it. A
-// merged tick is saved as each of its times, which load merges again.
+// timeOf is the world tick t is due at.
+func (q *tickQueue) timeOf(t heapTick) int64 { return q.base + int64(t>>timeShift) } //nolint:gosec // 32 bits
+
+// offset is time counted from the queue's base, which it moves if time is out of its reach.
+// Only ticks more than timeReach ticks old, years at one a tick, lose their order then.
+func (q *tickQueue) offset(time int64) uint32 {
+	if len(q.ticks) == 0 {
+		q.base = q.clock - timeReach
+	}
+	if d := time - q.base; d >= 0 && d <= math.MaxUint32 {
+		return uint32(d)
+	}
+	base := q.clock - timeReach
+	move := func(off uint32) uint32 {
+		return uint32(min(max(q.base+int64(off)-base, 0), math.MaxUint32)) //nolint:gosec // clamped
+	}
+	for i, t := range q.ticks {
+		q.ticks[i] = heapTick(move(uint32(t>>timeShift)))<<timeShift | t&(1<<timeShift-1) //nolint:gosec // 32 bits
+	}
+	for i := range q.data {
+		q.data[i].late = move(q.data[i].late)
+	}
+	q.base = base
+	return uint32(min(max(time-base, 0), math.MaxUint32)) //nolint:gosec // clamped
+}
+
+// save returns the queue as the world library stores it, in heap order and without cancelled
+// ticks, as BDS saves it. Like BDS's, it does not keep the priorities.
 func (q *tickQueue) save() []chunk.ScheduledBlockUpdate {
 	if len(q.ticks) == 0 {
 		return nil
 	}
 	out := make([]chunk.ScheduledBlockUpdate, 0, len(q.ticks))
 	for _, t := range q.ticks {
-		d := &q.data[t.slot]
-		out = append(out, chunk.ScheduledBlockUpdate{Pos: d.at.pos(), Block: d.block, Tick: t.time})
-	}
-	for _, t := range q.ticks {
-		d := &q.data[t.slot]
-		for _, time := range q.later(t.slot) {
-			out = append(out, chunk.ScheduledBlockUpdate{Pos: d.at.pos(), Block: d.block, Tick: time})
+		if d := &q.data[t.slot()]; !d.dead {
+			out = append(out, chunk.ScheduledBlockUpdate{Pos: q.posOf(d), Block: d.block, Tick: q.timeOf(t)})
 		}
 	}
 	return out
 }
 
-// push asks for a tick of block, of type typ, at pos at time, merged into the tick waiting at
-// the same key if there is one.
-func (q *tickQueue) push(pos cube.Pos, block, typ uint32, time int64, priority int32) {
-	k := keyOf(pos, typ)
-	if s, ok := q.index[k]; ok && int(s) < len(q.slots) {
-		d := &q.data[s]
-		if d.typ != freeType && d.typ != heldType && keyOf(d.at.pos(), d.typ) == k {
-			q.merge(int(q.slots[s]), block, time, priority)
-			return
-		}
-		if d.typ == heldType {
-			// The slot index still names for k is held by take, perhaps for k: k gets a
-			// new slot below, so the held one must not be put back as k's without a lookup.
-			d.typ = stolenType
-		}
-	}
-	if q.index == nil {
-		q.index = make(map[tickKey]int32)
-	} else if len(q.index) >= 2*len(q.ticks)+staleTicks {
-		q.reindex()
-	}
-	s := q.newSlot()
-	q.index[k] = s
-	q.data[s] = tickData{at: tickPosOf(pos), block: block, typ: typ}
-	q.seq++
-	q.ticks = append(q.ticks, heapTick{time: time, priority: priority, slot: s, seq: q.seq})
-	i := len(q.ticks) - 1
-	q.slots[s] = int32(i) //nolint:gosec // at most a chunk of ticks
-	q.up(i)
+// posOf is the block d's ticks are for.
+func (q *tickQueue) posOf(d *tickData) cube.Pos {
+	return cube.Pos{q.origin[0] + int(d.at&15), int(int32(d.at) >> 8), q.origin[1] + int(d.at>>4&15)} //nolint:gosec // y is the top 24 bits, signed
 }
 
-// staleTicks is how many more entries than twice its ticks a queue's index may hold before
-// reindex drops the stale ones.
-const staleTicks = 64
+// push asks for a tick of block, of type typ, at pos at time.
+func (q *tickQueue) push(pos cube.Pos, block, typ uint32, time int64, priority int32) {
+	if s := q.slotFor(pos, block, typ); s != noSlot {
+		q.add(s, time, priority)
+	}
+}
 
-const (
-	// freeType marks a slot not in use in its data: no block type has it.
-	freeType = ^uint32(0)
-	// heldType marks a slot held by take whose tick can be put back into it by putBack: no
-	// tick waits under its key, and index still names the slot for it.
-	heldType = freeType - 1
-	// stolenType marks a slot held by take that putBack must not reuse: a tick may have been
-	// added under its key since, or index rebuilt without it. Its tick goes back through push.
-	stolenType = freeType - 2
-)
+// add adds a tick of slot s to the heap.
+func (q *tickQueue) add(s int32, time int64, priority int32) {
+	off := q.offset(time)
+	d := &q.data[s]
+	if d.n == 0 || off > d.late {
+		d.late = off
+	}
+	d.n++
+	p := min(max(priority, -priorityBias), priorityBias-1) + priorityBias
+	q.ticks = append(q.ticks, heapTick(off)<<timeShift|heapTick(p)<<slotBits|heapTick(s)) //nolint:gosec // none is negative
+	up(q.ticks)
+}
 
-// slotOf returns the slot of the tick waiting with key k, if there is one: index's entry
-// for k, if that slot is in use for k.
-func (q *tickQueue) slotOf(k tickKey) (int32, bool) {
+// first returns the first slot of key k, if one is in use.
+func (q *tickQueue) first(k tickKey) (int32, bool) {
 	s, ok := q.index[k]
-	if !ok || int(s) >= len(q.slots) {
+	if !ok || int(s) >= len(q.data) {
 		return 0, false
 	}
 	d := &q.data[s]
-	if d.typ >= stolenType || keyOf(d.at.pos(), d.typ) != k {
-		return 0, false
-	}
-	return s, true
+	return s, d.key() == k && !d.dead && d.used()
 }
 
-// reindex rebuilds index from the ticks waiting, dropping the entries of ticks taken out.
-// Slots held by take lose their entries, so none of them can be put back without push.
-func (q *tickQueue) reindex() {
-	for i := range q.data {
-		if q.data[i].typ == heldType {
-			q.data[i].typ = stolenType
+// slotFor returns the slot of ticks at pos for block, a new one if there is none.
+func (q *tickQueue) slotFor(pos cube.Pos, block, typ uint32) int32 {
+	k := keyOf(pos, typ)
+	head, chained := q.first(k)
+	if chained {
+		for s := head; s != noSlot; s = q.data[s].next {
+			if q.data[s].block == block {
+				return s
+			}
 		}
 	}
-	clear(q.index)
-	for i := range q.ticks {
-		s := q.ticks[i].slot
-		d := &q.data[s]
-		q.index[keyOf(d.at.pos(), d.typ)] = s
+	d := tickData{at: packPos(pos), block: block, typ: typ, next: noSlot}
+	if chained {
+		// The new slot goes second: index keeps naming the first.
+		h := &q.data[head]
+		d.next, d.chained = h.next, true
+		h.chained = true
 	}
-}
-
-// newSlot returns a slot not in use.
-func (q *tickQueue) newSlot() int32 {
+	var s int32
 	if n := len(q.free); n > 0 {
-		s := q.free[n-1]
+		s = q.free[n-1]
 		q.free = q.free[:n-1]
+		q.data[s] = d
+	} else {
+		if len(q.data) == maxSlots {
+			// 16 million different states waiting in one chunk: no block asks for that.
+			return noSlot
+		}
+		s = int32(len(q.data)) //nolint:gosec // at most maxSlots
+		q.data = append(q.data, d)
+	}
+	q.origin = [2]int{pos[0] &^ 15, pos[2] &^ 15}
+	if chained {
+		q.data[head].next = s
 		return s
 	}
-	q.slots = append(q.slots, 0)
-	if len(q.data) < len(q.slots) {
-		q.data = append(q.data, tickData{})
+	if q.index == nil {
+		q.index = make(map[tickKey]int32)
+	} else if len(q.index) >= 2*(len(q.data)-len(q.free))+staleTicks {
+		q.reindex()
 	}
-	return int32(len(q.slots) - 1) //nolint:gosec // at most a chunk of ticks
+	q.index[k] = s
+	return s
 }
 
-// later is the later times the tick in slot s also waits for, nil when it never had any.
-func (q *tickQueue) later(s int32) []int64 {
-	if int(s) >= len(q.pending) {
-		return nil
-	}
-	return q.pending[s]
-}
-
-// addPending adds time to the times slot s also waits for, unless it is there. A full list
-// keeps only the latest time: a time before its last one is dropped, and a later one takes
-// the last one's place.
-func (q *tickQueue) addPending(s int32, time int64) {
-	for int(s) >= len(q.pending) {
-		q.pending = append(q.pending, nil)
-	}
-	p := q.pending[s]
-	i, found := slices.BinarySearch(p, time)
-	switch {
-	case found:
-	case len(p) < maxPendingTicks:
-		q.pending[s] = slices.Insert(p, i, time)
-	case i == len(p):
-		p[len(p)-1] = time
+// reindex rebuilds index from the slots in use.
+func (q *tickQueue) reindex() {
+	clear(q.index)
+	for i := range q.data {
+		d := &q.data[i]
+		if !d.used() || d.dead {
+			continue
+		}
+		d.next, d.chained = noSlot, false
+		s := int32(i) //nolint:gosec // at most maxSlots
+		if head, ok := q.index[d.key()]; ok {
+			h := &q.data[head]
+			d.next, d.chained, h.chained = h.next, true, true
+			h.next = s
+			continue
+		}
+		q.index[d.key()] = s
 	}
 }
 
-// next takes the first tick out of the queue to run, and returns it. A tick that also waits for
-// later times stays in the queue for the first of them.
-func (q *tickQueue) next() scheduledTick {
-	h := &q.ticks[0]
-	p := q.later(h.slot)
-	if len(p) == 0 {
-		return q.pop()
-	}
-	t := q.taken(h)
-	h.time = p[0]
-	q.pending[h.slot] = append(p[:0], p[1:]...)
-	q.seq++
-	h.seq = q.seq
-	q.down(0)
-	return t
-}
-
-// take is next for runQueue: a tick taken out of the queue keeps its slot, in held, until
-// runQueue puts it back with putBack or lets the slot go with drop, both given q.gen from
-// before the first take.
-func (q *tickQueue) take() scheduledTick {
-	if len(q.later(q.ticks[0].slot)) != 0 {
-		return q.next()
-	}
-	return q.removeAt(0, true)
-}
-
-// putBack puts tick t, taken by take while q.gen was gen, back to wait until the queue's
-// clock, as push(t.pos, t.block, t.typ, q.clock, t.priority) does. While its held slot is
-// unchanged (no tick was added under any key that slot had, and index was not rebuilt) the
-// tick is put back into that slot without looking up index: no tick waits under its key and
-// index already names the slot for it.
-func (q *tickQueue) putBack(t scheduledTick, gen uint64) {
-	s := t.held
-	if s < 0 || q.gen != gen || int(s) >= len(q.slots) || q.data[s].typ != heldType {
-		q.drop(t, gen)
-		q.push(t.pos, t.block, t.typ, q.clock, t.priority)
+// letGo frees slot s if none of its ticks is left.
+func (q *tickQueue) letGo(s int32) {
+	d := &q.data[s]
+	if d.used() {
 		return
 	}
-	q.data[s] = tickData{at: tickPosOf(t.pos), block: t.block, typ: t.typ}
-	q.seq++
-	q.ticks = append(q.ticks, heapTick{time: q.clock, priority: t.priority, slot: s, seq: q.seq})
-	i := len(q.ticks) - 1
-	q.slots[s] = int32(i) //nolint:gosec // at most a chunk of ticks
-	q.up(i)
-}
-
-// drop frees the slot tick t held since take, unless slots was emptied since (gen changed),
-// which already freed it.
-func (q *tickQueue) drop(t scheduledTick, gen uint64) {
-	if t.held < 0 || q.gen != gen || int(t.held) >= len(q.slots) {
+	if d.dead {
+		q.deadSlots--
+	} else if d.chained {
+		q.unlink(s)
+	}
+	q.free = append(q.free, s)
+	if len(q.free) < len(q.data) {
 		return
 	}
-	q.data[t.held].typ = freeType
-	q.free = append(q.free, t.held)
+	// The last tick is gone.
+	if len(q.data) > keptTicks || cap(q.ticks) > shrinkTicks {
+		q.ticks, q.index, q.data, q.free = nil, nil, nil, nil
+		return
+	}
+	q.data, q.free = q.data[:0], q.free[:0]
 }
 
-// taken returns heap entry h as the tick it runs.
-func (q *tickQueue) taken(h *heapTick) scheduledTick {
-	d := &q.data[h.slot]
-	return scheduledTick{pos: d.at.pos(), block: d.block, typ: d.typ, priority: h.priority, held: -1}
-}
-
-// merge folds a tick asked for at time into the one at heap position i.
-func (q *tickQueue) merge(i int, block uint32, time int64, priority int32) {
-	t := &q.ticks[i]
-	switch {
-	case time < t.time:
-		q.addPending(t.slot, t.time)
-		t.time, t.priority = time, priority
-		q.data[t.slot].block = block
-		q.seq++
-		t.seq = q.seq
-		q.up(i)
-	case time > t.time:
-		q.addPending(t.slot, time)
-	default:
-		if priority < t.priority {
-			t.priority = priority
-			q.up(i)
+// unlink takes slot s out of its key's chain.
+func (q *tickQueue) unlink(s int32) {
+	d := &q.data[s]
+	k := d.key()
+	head := q.index[k]
+	if head == s {
+		if d.next != noSlot {
+			q.index[k] = d.next
+		}
+		return
+	}
+	for i := head; i != noSlot; i = q.data[i].next {
+		if q.data[i].next == s {
+			q.data[i].next = d.next
+			return
 		}
 	}
 }
 
-// place puts t at heap position i and records it in its slot.
-func (q *tickQueue) place(i int, t heapTick) {
-	q.ticks[i] = t
-	q.slots[t.slot] = int32(i) //nolint:gosec // at most a chunk of ticks
+// cancel cancels every tick waiting at pos for blocks of type typ. Ticks being run are no
+// longer waiting. False if there was none.
+func (q *tickQueue) cancel(pos cube.Pos, typ uint32) bool {
+	k := keyOf(pos, typ)
+	s, ok := q.first(k)
+	found := false
+	for ok && s != noSlot {
+		d := &q.data[s]
+		next := d.next
+		if d.n > 0 {
+			if d.chained {
+				q.unlink(s)
+				d.next, d.chained = noSlot, false
+			}
+			d.dead = true
+			q.deadSlots++
+			found = true
+		}
+		s = next
+	}
+	if q.deadSlots >= foldTicks && q.deadSlots >= len(q.ticks)/8 {
+		q.foldDead()
+	}
+	return found
 }
 
-// up moves the tick at heap position i towards the root. Ticks it passes shift down into the hole it
-// leaves, so each moved tick writes the index once instead of twice per swap.
-func (q *tickQueue) up(i int) {
-	t := q.ticks[i]
-	start := i
+// foldDead gives all cancelled ticks one slot: a machine cancelling a far tick over and over
+// must not fill the queue with slots. Their places in the heap stay.
+func (q *tickQueue) foldDead() {
+	into := noSlot
+	for i, t := range q.ticks {
+		s := t.slot()
+		d := &q.data[s]
+		if !d.dead || s == into || d.held != 0 {
+			continue
+		}
+		if into == noSlot {
+			into = s
+			continue
+		}
+		q.ticks[i] = t&^(maxSlots-1) | heapTick(into) //nolint:gosec // a slot is not negative
+		q.data[into].n++
+		d.n--
+		q.letGo(s)
+	}
+}
+
+// due prepares ticks due by now to run: it takes at most limit out of the heap and appends
+// them to dst in the order they run. Each must be given to putBack or drop. As in BDS, a tick
+// counts towards the limit even if it will do nothing, but a cancelled one does not; and the
+// ticks taken go through a second heap, which is what orders those alike in time and priority.
+func (q *tickQueue) due(dst []scheduledTick, now int64, limit int) []scheduledTick {
+	var run [maxQueuedTicks]heapTick
+	limit = min(limit, len(q.ticks), len(run))
+	n := 0
+	for len(q.ticks) > 0 && n < limit {
+		t := q.ticks[0]
+		d := &q.data[t.slot()]
+		if d.dead {
+			q.popTop()
+			d.n--
+			q.letGo(t.slot())
+			continue
+		}
+		if q.timeOf(t) > now {
+			break
+		}
+		q.popTop()
+		d.n--
+		d.held++
+		// They come in order, so adding each to the second heap never moves one.
+		run[n] = t
+		n++
+	}
+	for h := run[:n]; len(h) > 0; {
+		t := h[0]
+		h = popHeap(h)
+		d := &q.data[t.slot()]
+		dst = append(dst, scheduledTick{pos: q.posOf(d), block: d.block, typ: d.typ, priority: t.priority(), slot: t.slot()})
+	}
+	return dst
+}
+
+// putBack puts tick t, taken by due, back to wait until the queue's clock.
+func (q *tickQueue) putBack(t scheduledTick) {
+	d := &q.data[t.slot]
+	d.held--
+	if !d.dead {
+		q.add(t.slot, q.clock, t.priority)
+		return
+	}
+	// The ticks waiting beside it were cancelled since; it was not waiting, so it was not.
+	q.letGo(t.slot)
+	q.push(t.pos, t.block, t.typ, q.clock, t.priority)
+}
+
+// drop lets go of tick t, taken by due.
+func (q *tickQueue) drop(t scheduledTick) {
+	q.data[t.slot].held--
+	q.letGo(t.slot)
+}
+
+// popTop takes the first tick out of the heap.
+func (q *tickQueue) popTop() {
+	q.ticks = popHeap(q.ticks)
+	if n := len(q.ticks); cap(q.ticks) > shrinkTicks && n < cap(q.ticks)/4 {
+		q.ticks = append(make([]heapTick, 0, 2*n), q.ticks...)
+	}
+}
+
+// up moves the last tick of h, just added, towards the root past every tick it runs before.
+func up(h []heapTick) {
+	i := len(h) - 1
+	t := h[i]
 	for i > 0 {
 		parent := (i - 1) / 2
-		if !t.before(&q.ticks[parent]) {
+		if !t.before(h[parent]) {
 			break
 		}
-		q.place(i, q.ticks[parent])
+		h[i] = h[parent]
 		i = parent
 	}
-	if i != start {
-		q.place(i, t)
-	}
+	h[i] = t
 }
 
-// down moves the tick at heap position i towards the leaves, as up does the other way.
-//
-// It sifts bottom-up: the hole goes all the way down the path of earlier children, one
-// comparison per level, then the tick climbs back up that path to where it belongs. The
-// tick taken from the heap's end (removeAt) belongs near the leaves, so this compares about
-// half as often as testing the tick against both children at each level. It ends with the
-// same layout as the plain sift (the path's ticks are in order, so both stop between the
-// same two of them), which matters: save writes the heap in its order.
-func (q *tickQueue) down(i int) {
-	n := len(q.ticks)
-	t := q.ticks[i]
-	start := i
-	for {
-		c := 2*i + 1
-		if c >= n {
-			break
-		}
-		if r := c + 1; r < n && q.ticks[r].before(&q.ticks[c]) {
+// popHeap takes the first tick out of heap h. The hole it leaves goes down to a leaf along the
+// earlier children, the first of two alike; the last tick fills it and moves up. Another way of
+// popping would be right too, but would order ticks alike in time and priority differently from
+// BDS.
+func popHeap(h []heapTick) []heapTick {
+	n := len(h) - 1
+	t := h[n]
+	h = h[:n]
+	i := 0
+	for c := 1; c < n; c = 2*i + 1 {
+		if r := c + 1; r < n && h[r].before(h[c]) {
 			c = r
 		}
-		q.place(i, q.ticks[c])
+		h[i] = h[c]
 		i = c
 	}
-	if i == start {
+	if i < n {
+		h[i] = t
+		up(h[:i+1])
+	}
+	return h
+}
+
+// waits reports whether a tick waits at pos for blocks of type typ.
+func (q *tickQueue) waits(pos cube.Pos, typ uint32) bool {
+	s, ok := q.first(keyOf(pos, typ))
+	for ok && s != noSlot {
+		if q.data[s].n > 0 {
+			return true
+		}
+		s = q.data[s].next
+	}
+	return false
+}
+
+// waitsAt reports whether a tick waits at pos for blocks of type typ, due at time.
+func (q *tickQueue) waitsAt(pos cube.Pos, typ uint32, time int64) bool {
+	s, ok := q.first(keyOf(pos, typ))
+	for ; ok && s != noSlot; s = q.data[s].next {
+		d := &q.data[s]
+		// The usual question is about a time no earlier than any asked for before.
+		late := q.base + int64(d.late)
+		if d.n == 0 || time > late {
+			continue
+		}
+		if time == late {
+			return true
+		}
+		for _, t := range q.ticks {
+			if t.slot() == s && q.timeOf(t) == time {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// earliest is when the first tick waiting at pos for blocks of type typ is due.
+func (q *tickQueue) earliest(pos cube.Pos, typ uint32) (int64, bool) {
+	s, ok := q.first(keyOf(pos, typ))
+	best, found := int64(0), false
+	for ; ok && s != noSlot; s = q.data[s].next {
+		d := &q.data[s]
+		if d.n == 0 {
+			continue
+		}
+		time := q.base + int64(d.late)
+		if d.n > 1 {
+			for _, t := range q.ticks {
+				if t.slot() == s {
+					time = min(time, q.timeOf(t))
+				}
+			}
+		}
+		if !found || time < best {
+			best, found = time, true
+		}
+	}
+	return best, found
+}
+
+// each calls fn for every block with ticks waiting, with its state and when the first is due.
+func (q *tickQueue) each(fn func(pos cube.Pos, block uint32, time int64)) {
+	if len(q.ticks) == 0 {
 		return
 	}
-	for i > start {
-		parent := (i - 1) / 2
-		if !t.before(&q.ticks[parent]) {
-			break
-		}
-		q.place(i, q.ticks[parent])
-		i = parent
+	first := make([]uint32, len(q.data))
+	for i := range first {
+		first[i] = math.MaxUint32
 	}
-	q.place(i, t)
-}
-
-// remove takes the tick at heap position i out of the queue and returns it.
-func (q *tickQueue) remove(i int) scheduledTick { return q.removeAt(i, false) }
-
-// removeAt is remove; with hold the tick's slot is not freed but held for take.
-func (q *tickQueue) removeAt(i int, hold bool) scheduledTick {
-	h := q.ticks[i]
-	t := q.taken(&h)
-	last := len(q.ticks) - 1
-	if hold {
-		q.data[h.slot].typ = heldType
-		t.held = h.slot
-	} else {
-		q.data[h.slot].typ = freeType
-		q.free = append(q.free, h.slot)
+	for _, t := range q.ticks {
+		first[t.slot()] = min(first[t.slot()], uint32(t>>timeShift)) //nolint:gosec // 32 bits
 	}
-	if int(h.slot) < len(q.pending) {
-		q.pending[h.slot] = q.pending[h.slot][:0]
-	}
-	if i != last {
-		q.place(i, q.ticks[last])
-	}
-	q.ticks = q.ticks[:last]
-	if i < last {
-		q.down(i)
-		q.up(i)
-	}
-	if last == 0 {
-		// slots never shrinks while ticks wait: its length is the most ticks the queue held.
-		q.gen++
-		if len(q.slots) > keptTicks {
-			q.ticks, q.index, q.slots, q.data, q.free, q.pending = nil, nil, nil, nil, nil, nil
-		} else {
-			q.slots, q.free = q.slots[:0], q.free[:0]
+	for i := range q.data {
+		if d := &q.data[i]; d.n > 0 && !d.dead {
+			fn(q.posOf(d), d.block, q.base+int64(first[i]))
 		}
 	}
-	return t
-}
-
-func (q *tickQueue) pop() scheduledTick { return q.remove(0) }
-
-// at returns the tick waiting at pos for blocks of type typ, and its heap position.
-func (q *tickQueue) at(pos cube.Pos, typ uint32) (*heapTick, int, bool) {
-	s, ok := q.slotOf(keyOf(pos, typ))
-	if !ok {
-		return nil, 0, false
-	}
-	i := q.slots[s]
-	return &q.ticks[i], int(i), true
 }
 
 // has reports whether a tick for block's type is waiting at pos.
 func (q *tickQueue) has(r *Region, pos cube.Pos, block uint32) bool {
-	_, _, ok := q.at(pos, r.blockType(block))
-	return ok
+	return q.waits(pos, r.blockType(block))
 }
 
 // blockType returns the type of block, the second half of a tick's key.
@@ -630,25 +728,14 @@ func (r *Region) blockType(block uint32) uint32 {
 	return typ
 }
 
-// loadTicks fills c's tick queues from its column, leaving out ticks outside the chunk and
-// ticks for blocks no longer there.
+// loadTicks fills c's tick queues from its column, leaving out ticks outside the chunk.
 func (r *Region) loadTicks(c *Chunk, col *chunk.Column) {
-	air := r.d.conf.Blocks.Air()
-	present := func(pos cube.Pos, typ uint32) bool {
-		if pos[0]>>4 != int(c.pos[0]) || pos[2]>>4 != int(c.pos[1]) || pos[1] < r.d.r[0] || pos[1] > r.d.r[1] {
-			return false
-		}
-		x, y, z := uint8(pos[0]&15), int16(pos[1]), uint8(pos[2]&15) //nolint:gosec // masked and range-checked
-		for layer := range uint8(2) {
-			if b := col.Chunk.Block(x, y, z, layer); b != air && r.blockType(b) == typ {
-				return true
-			}
-		}
-		return false
+	inside := func(pos cube.Pos) bool {
+		return pos[0]>>4 == int(c.pos[0]) && pos[2]>>4 == int(c.pos[1]) && pos[1] >= r.d.r[0] && pos[1] <= r.d.r[1]
 	}
-	c.ticks.load(col.ScheduledBlocks, col.Tick, r.blockType, present)
+	c.ticks.load(col.ScheduledBlocks, col.Tick, r.blockType, inside)
 	c.ticks.rebase(r.CurrentTick())
-	c.randomTicks.load(col.RandomTicks, col.RandomTick, r.blockType, present)
+	c.randomTicks.load(col.RandomTicks, col.RandomTick, r.blockType, inside)
 }
 
 // ScheduleTick asks for a queued tick of block at pos in delay ticks, as
@@ -685,8 +772,8 @@ func (r *Region) AppendTickDelays(dst []int32, pos cube.Pos) []int32 {
 		if !ok || (layer == 1 && b == r.d.conf.Blocks.Air()) {
 			continue
 		}
-		if t, _, ok := c.ticks.at(pos, r.blockType(b)); ok {
-			dst = append(dst, int32(max(t.time-c.ticks.clock, 0))) //nolint:gosec // a tick delay fits int32
+		if at, ok := c.ticks.earliest(pos, r.blockType(b)); ok {
+			dst = append(dst, int32(max(at-c.ticks.clock, 0))) //nolint:gosec // a tick delay fits int32
 		}
 	}
 	return dst
@@ -708,8 +795,7 @@ func (r *Region) CancelTick(pos cube.Pos, block uint32) {
 	if !ok {
 		return
 	}
-	if _, i, ok := c.ticks.at(pos, r.blockType(block)); ok {
-		c.ticks.remove(i)
+	if c.ticks.cancel(pos, r.blockType(block)) {
 		c.ticksDirty = true
 	}
 }
@@ -721,13 +807,7 @@ func (r *Region) ScheduledTickAt(pos cube.Pos, block uint32, delay int32) bool {
 	if !ok {
 		return false
 	}
-	t, _, ok := c.ticks.at(pos, r.blockType(block))
-	if !ok {
-		return false
-	}
-	at := c.ticks.clock + int64(delay)
-	_, pending := slices.BinarySearch(c.ticks.later(t.slot), at)
-	return t.time == at || pending
+	return c.ticks.waitsAt(pos, r.blockType(block), c.ticks.clock+int64(delay))
 }
 
 func (r *Region) schedule(pos cube.Pos, block uint32, delay, priority int32, random bool) bool {
@@ -819,11 +899,7 @@ func (r *Region) runQueue(c *Chunk, q *tickQueue, now int64) {
 		return
 	}
 	q.clock = now
-	r.due = r.due[:0]
-	gen := q.gen
-	for n := min(maxQueuedTicks, len(q.ticks)); len(q.ticks) > 0 && len(r.due) < n && q.ticks[0].time <= now; {
-		r.due = append(r.due, q.take())
-	}
+	r.due = q.due(r.due[:0], now, maxQueuedTicks)
 	if len(r.due) == 0 {
 		return
 	}
@@ -831,12 +907,10 @@ func (r *Region) runQueue(c *Chunk, q *tickQueue, now int64) {
 	around := r.loadedAround(c.pos)
 	for _, t := range r.due {
 		if !tickNeighboursLoaded(around, c.pos, t.pos) {
-			// A chunk at the edge of the loaded area puts most of its ticks back every tick:
-			// putBack skips the index lookup that push would pay for each.
-			q.putBack(t, gen)
+			q.putBack(t)
 			continue
 		}
-		q.drop(t, gen)
+		q.drop(t)
 		r.queuedTick(t.pos, t.block)
 	}
 }
@@ -1131,9 +1205,9 @@ func (r *Region) FindBlocksIn(lo, hi cube.Pos, want func(block uint32) bool, fn 
 	}
 }
 
-// EachTickIn calls fn for each block tick waiting in the chunks this region holds with
+// EachTickIn calls fn for each block state with ticks waiting in the chunks this region holds with
 // lo <= pos <= hi, on both queues (ticks and random-delay ticks), with the block it is for
-// and how many ticks from now it runs. fn must not change the world. Runs: owner.
+// and how many ticks from now the first of them runs. fn must not change the world. Runs: owner.
 func (r *Region) EachTickIn(lo, hi cube.Pos, fn func(pos cube.Pos, block uint32, left int64)) {
 	if !r.ticking.Load() {
 		return
@@ -1145,13 +1219,11 @@ func (r *Region) EachTickIn(lo, hi cube.Pos, fn func(pos cube.Pos, block uint32,
 				continue
 			}
 			for _, q := range [...]*tickQueue{&c.ticks, &c.randomTicks} {
-				for i := range q.ticks {
-					t := &q.ticks[i]
-					d := &q.data[t.slot]
-					if p := d.at.pos(); p[0] >= lo[0] && p[0] <= hi[0] && p[1] >= lo[1] && p[1] <= hi[1] && p[2] >= lo[2] && p[2] <= hi[2] {
-						fn(p, d.block, max(t.time-q.clock, 0))
+				q.each(func(p cube.Pos, block uint32, time int64) {
+					if p[0] >= lo[0] && p[0] <= hi[0] && p[1] >= lo[1] && p[1] <= hi[1] && p[2] >= lo[2] && p[2] <= hi[2] {
+						fn(p, block, max(time-q.clock, 0))
 					}
-				}
+				})
 			}
 		}
 	}

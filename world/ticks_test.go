@@ -1,7 +1,6 @@
 package world
 
 import (
-	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -67,7 +66,8 @@ func TestTickQueueOrder(t *testing.T) {
 	for len(q.ticks) > 0 {
 		got = append(got, q.pop().pos[0])
 	}
-	want := []int{3, 2, 5, 1, 4}
+	// Ticks alike in time and priority come out as the heap has them, not in the order asked.
+	want := []int{3, 5, 2, 4, 1}
 	for i := range want {
 		if got[i] != want[i] {
 			t.Fatalf("order %v, want %v", got, want)
@@ -173,50 +173,41 @@ func TestBlockTicks(t *testing.T) {
 
 func TestTickQueueRebase(t *testing.T) {
 	var q tickQueue
-	q.load([]chunk.ScheduledBlockUpdate{{Pos: cube.Pos{1, 2, 3}, Block: 7, Tick: 10020}}, 10000, func(b uint32) uint32 { return b }, func(cube.Pos, uint32) bool { return true })
+	q.load([]chunk.ScheduledBlockUpdate{{Pos: cube.Pos{1, 2, 3}, Block: 7, Tick: 10020}}, 10000, func(b uint32) uint32 { return b }, func(cube.Pos) bool { return true })
 	q.rebase(20000)
-	if q.clock != 10000 || q.ticks[0].time != 10020 {
-		t.Errorf("a clock behind the world moved: %d, %d", q.clock, q.ticks[0].time)
+	if q.clock != 10000 || q.timeOf(q.ticks[0]) != 10020 {
+		t.Errorf("a clock behind the world moved: %d, %d", q.clock, q.timeOf(q.ticks[0]))
 	}
 	q.rebase(500)
-	if q.clock != 500 || q.ticks[0].time != 520 {
-		t.Errorf("after the world tick went back: clock %d, tick at %d, want 500 and 520", q.clock, q.ticks[0].time)
+	if q.clock != 500 || q.timeOf(q.ticks[0]) != 520 {
+		t.Errorf("after the world tick went back: clock %d, tick at %d, want 500 and 520", q.clock, q.timeOf(q.ticks[0]))
 	}
 }
 
-// TestTickQueueMerge checks a queue keeps one entry per position and type that runs at every
-// distinct time asked for, as BDS runs every tick asked for (helix#31), and that asking again
-// and again never grows it past maxPendingTicks times.
-func TestTickQueueMerge(t *testing.T) {
+// TestTickQueueKeepsAll checks that every tick asked for runs, also many for one block at one
+// time and more than a tick's share, as a machine built on a backlog needs (helix#59).
+func TestTickQueueKeepsAll(t *testing.T) {
 	var q tickQueue
-	for i := range 1000 {
-		q.push(cube.Pos{1, 2, 3}, 7, 7, int64(14-i%5), 0)
+	const asks = 5000
+	for i := range asks {
+		q.push(cube.Pos{1, 2, 3}, 7, 7, int64(10+i%5), 0)
 	}
-	q.push(cube.Pos{1, 2, 3}, 8, 9, 12, 0)
-	if len(q.ticks) != 2 || len(q.index) != 2 {
-		t.Fatalf("%d ticks, %d keys, want 2", len(q.ticks), len(q.index))
+	if len(q.ticks) != asks || len(q.data) != 1 {
+		t.Fatalf("%d ticks in %d slots, want %d in 1", len(q.ticks), len(q.data), asks)
 	}
-	if got := q.save(); len(got) != 6 {
-		t.Errorf("saved %d ticks, want 6", len(got))
-	}
-	var times []int64
-	for len(q.ticks) > 0 {
-		at := q.ticks[0].time
-		if n := q.next(); n.typ == 7 {
-			times = append(times, at)
+	ran := 0
+	for now := int64(10); now < 10+asks/maxQueuedTicks; now++ {
+		due := q.due(nil, now, maxQueuedTicks)
+		if len(due) != maxQueuedTicks {
+			t.Fatalf("%d ticks ran at %d, want %d", len(due), now, maxQueuedTicks)
 		}
+		for _, d := range due {
+			q.drop(d)
+		}
+		ran += len(due)
 	}
-	if !slices.Equal(times, []int64{10, 11, 12, 13, 14}) {
-		t.Errorf("type 7 ticks ran at %v, want 10 to 14", times)
-	}
-	for i := range 1000 {
-		q.push(cube.Pos{1, 2, 3}, 7, 7, int64(i), 0)
-	}
-	if got := len(q.later(q.ticks[0].slot)); got != maxPendingTicks {
-		t.Errorf("%d times waiting, want %d", got, maxPendingTicks)
-	}
-	if p := q.later(q.ticks[0].slot); p[len(p)-1] != 999 {
-		t.Errorf("last time waiting %d, want 999", p[len(p)-1])
+	if ran != asks || len(q.ticks) != 0 {
+		t.Errorf("%d ticks ran and %d wait, want %d and 0", ran, len(q.ticks), asks)
 	}
 }
 
