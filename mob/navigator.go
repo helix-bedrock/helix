@@ -4,7 +4,6 @@ import (
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/nav"
 	"github.com/helix-bedrock/entity/path"
-	"github.com/helix-bedrock/entity/physics"
 
 	"github.com/helix-bedrock/helix-data/entityname"
 
@@ -24,15 +23,15 @@ func (p pathfinder) settingsTo(target path.Vec3) *path.Settings {
 	return s
 }
 
-// settings are the pathfinder's settings without a target, which BDS gives its node checks:
-// no home restriction then.
+// settings are the pathfinder's settings without a target, so with no home restriction. As
+// in BDS they never say that the mob is in lava.
 func (p pathfinder) settings() *path.Settings {
 	m := p.m
 	return &path.Settings{
 		Box: m.body.Box, Width: m.body.Width, Height: m.body.Height, Pos: m.body.Pos,
 		MinY: float32(pathWorld{&m.v}.MinY()), StepHeight: max(1.2, m.body.MaxAutoStep),
 		Swim: m.flags.Has(nav.ActorCanSwim), Fly: m.flags.Has(nav.ActorCanFly), Walk: m.flags.Has(nav.ActorCanWalk),
-		InWater: m.body.WasInWater, InLava: m.body.Travel() == physics.TravelLava, MobGriefing: m.rt.Env.MobGriefing(),
+		InWater: m.body.WasInWater, MobGriefing: m.rt.Env.MobGriefing(),
 		DoorOpener: m.flags.Has(behavior.FlagDoorOpener), DoorBreaker: m.flags.Has(behavior.FlagDoorBreaker),
 		// BDS's lava walker test is the actor's fire immunity.
 		LavaWalker:             m.flags.Has(behavior.FlagFireImmune),
