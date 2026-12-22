@@ -281,12 +281,12 @@ func TestVitalsEvents(t *testing.T) {
 	})
 	on(bravo, func(p *player.Player) {
 		p.SetGameMode(player.GameModeSurvival)
+		p.SetTuning(player.TuneHurtTicks, 0) // no hit is lost to the hurt cooldown, however few ticks run between two
 		p.Teleport(p.Dimension(), feet, world.Rotation{})
 	})
 	alpha.MoveTo(feet)
 	hit := func() {
 		t.Helper()
-		time.Sleep(time.Second) // past bravo's hurt cooldown
 		if err := alpha.send(&packet.InventoryTransaction{TransactionData: &protocol.UseItemOnEntityTransactionData{
 			TargetEntityRuntimeID: bravo.RuntimeID, ActionType: protocol.UseItemOnEntityActionAttack, Position: alpha.pos,
 			HeldItem: protocol.ItemInstance{Stack: protocol.ItemStack{ItemType: protocol.ItemType{NetworkID: int32(sword.ID)}, Count: 1}},
