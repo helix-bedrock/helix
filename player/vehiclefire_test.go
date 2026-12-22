@@ -5,10 +5,33 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
+	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
 )
+
+// TestVehiclesBurn is what fire does to vehicles on BDS 1.26.70: a boat and a cart break
+// within a few ticks, and the boat lights a candle beside the fire.
+func TestVehiclesBurn(t *testing.T) {
+	t.Parallel()
+	p, d := chargeScene(t, func(*Setup) {})
+	fire, candle := cube.Pos{4, chargeFloor + 1, 8}, cube.Pos{5, chargeFloor + 1, 8}
+	onRegion(d, func(r *world.Region) {
+		setNamed(t, p, r, fire.Side(cube.FaceDown), blockname.Netherrack, nil)
+		setNamed(t, p, r, fire, blockname.Fire, map[string]any{statename.Age: int32(0)})
+		setNamed(t, p, r, candle, blockname.Candle, map[string]any{statename.Lit: uint8(0), statename.Candles: int32(0)})
+	})
+	boat := p.s.SpawnBoat(d, 0, false, mgl32.Vec3{4.9, chargeFloor + 1, 8.5}, 0)
+	cart := p.s.SpawnMinecart(d, nameMinecart, mgl32.Vec3{4.3, chargeFloor + 1, 8.5})
+	waitRegion(t, d, func(*world.Region) bool { return boat.gone && cart.gone })
+	onRegion(d, func(r *world.Region) {
+		if b, _ := r.Block(candle, 0); !p.s.fire.CandleLit(b) {
+			t.Error("the burning boat did not light the candle")
+		}
+	})
+}
 
 // TestTNTCartLit is what lights a TNT cart on BDS 1.26.70, and what is heard of it: fire
 // does with the fuse's sound, a rail without, a blast does not light it.

@@ -319,6 +319,10 @@ func (b *Boat) tick(e *world.Entity) {
 	if b.gone {
 		return
 	}
+	lo, hi = boatBox(e.Position())
+	if burn := b.s.vehicleFire(r, lo, hi); burn > 0 && b.Hurt(r, burn, nil) {
+		return
+	}
 	changed := false
 	if b.hurtTime > 0 {
 		b.hurtTime--

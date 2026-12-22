@@ -342,6 +342,14 @@ func (m *Minecart) tick(e *world.Entity) {
 		h(r, world.BlockAt(pos))
 	}
 	m.railSensor(r, pos)
+	lo, hi = cartBox(pos)
+	if burn := m.s.vehicleFire(r, lo, hi); burn > 0 {
+		if m.spec.tnt {
+			m.Burn()
+		} else if m.Hurt(r, burn, nil) {
+			return
+		}
+	}
 	switch {
 	case m.spec.hopper:
 		m.tickHopper(r, pos)

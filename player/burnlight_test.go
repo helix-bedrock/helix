@@ -15,6 +15,15 @@ import (
 // each lights once the zombie burns, as measured on BDS 1.26.70, and not before.
 func TestBurningZombieLightsCandles(t *testing.T) {
 	t.Parallel()
+	for _, id := range []string{"minecraft:zombie", armorStandID} {
+		burningLights(t, id)
+	}
+}
+
+// burningLights checks that a burning mob of type id lights a candle, a candle cake and a
+// campfire, and a cold one none of them.
+func burningLights(t *testing.T, id string) {
+	t.Helper()
 	p, d := chargeScene(t, func(*Setup) {})
 	for x, c := range []struct {
 		block  string
@@ -24,7 +33,7 @@ func TestBurningZombieLightsCandles(t *testing.T) {
 		{blockname.CandleCake, map[string]any{statename.Lit: uint8(0)}},
 		{blockname.Campfire, map[string]any{statename.Extinguished: uint8(1)}},
 	} {
-		o := spawnSettled(t, p, d, "minecraft:zombie")
+		o := spawnSettled(t, p, d, id)
 		onRegion(d, func(r *world.Region) {
 			at := cube.Pos{2 + 4*x, chargeFloor + 1, 8}
 			setNamed(t, p, r, at, c.block, c.states)
@@ -38,11 +47,11 @@ func TestBurningZombieLightsCandles(t *testing.T) {
 			}
 			o.m.SetFireTicks(0)
 			if touch() {
-				t.Errorf("%s lit without fire", c.block)
+				t.Errorf("%s: %s lit without fire", id, c.block)
 			}
 			o.m.SetFireTicks(100)
 			if !touch() {
-				t.Errorf("%s stayed unlit", c.block)
+				t.Errorf("%s: %s stayed unlit", id, c.block)
 			}
 			o.remove(o.entity)
 		})
