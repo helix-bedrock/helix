@@ -2407,8 +2407,11 @@ func dispensedProjectile(item string) string {
 	if item == nameArrow {
 		id = nameArrow
 	}
-	if item == itemname.FireCharge {
+	switch item {
+	case itemname.FireCharge:
 		return entityname.SmallFireball
+	case itemname.Trident:
+		return entityname.ThrownTrident
 	}
 	// Dispensed potions wait: this is not given the item's meta, the potion's ID.
 	if id == nameEnderPearl || id == nameSplashPotion || id == nameLingeringPotion {
@@ -2439,12 +2442,15 @@ func (s *Host) dispenseProjectile(r *world.Region, pos cube.Pos, at, dir mgl32.V
 	if id == nameArrow {
 		t.aux = arrowAux(it)
 	}
+	if id == entityname.ThrownTrident {
+		t.carryTrident(it)
+	}
 	t.climate = eggClimate(it.Name)
 	if !t.launch(r) {
 		return false
 	}
 	levelEvent(r, pos, at, sound, dispenseProjectilePitch)
-	if id == nameArrow || id == entityname.WindChargeProjectile {
+	if id == nameArrow || id == entityname.WindChargeProjectile || id == entityname.ThrownTrident {
 		// As measured on BDS 1.26.70: snowballs, eggs and bottles make no click.
 		playSound(r, pos, soundEvent{name: packet.SoundEventBlockClick, pos: at, extra: -1}, nil)
 	}

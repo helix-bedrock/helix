@@ -82,11 +82,7 @@ func (p *Player) releaseTrident(held ItemStack, used int32) {
 	}
 	eyes, rot := p.entity.Position(), p.entity.Rotation()
 	t := p.s.newProjectile(spec, projectileEyes(spec, eyes, rot), rot.Direction(), spec.Power, p)
-	t.item = held
-	t.item.Count = 1
-	t.trident = &tridentState{
-		loyalty: heldEnchant(held, enchantLoyalty), impaling: heldEnchant(held, EnchantImpaling), channeling: heldEnchant(held, EnchantChanneling),
-	}
+	t.carryTrident(held)
 	if p.creative() {
 		t.pickup = arrowPickupCreative
 	}
@@ -114,6 +110,15 @@ func (p *Player) releaseTrident(held ItemStack, used int32) {
 	}
 	p.sendHeld()
 	p.flush()
+}
+
+// carryTrident makes t the thrown form of the trident it, with its enchantments.
+func (t *Projectile) carryTrident(it ItemStack) {
+	t.item = it
+	t.item.Count = 1
+	t.trident = &tridentState{
+		loyalty: heldEnchant(it, enchantLoyalty), impaling: heldEnchant(it, EnchantImpaling), channeling: heldEnchant(it, EnchantChanneling),
+	}
 }
 
 // tridentHit is what a trident adds to hitting a living thing: Impaling's damage on one in

@@ -68,7 +68,7 @@ func shoot(t *testing.T, p *Player, d *world.Dimension) *Projectile {
 // front of the dispenser's middle and 0.3 above its bottom.
 func TestDispensedProjectileStart(t *testing.T) {
 	t.Parallel()
-	for _, item := range []string{itemname.Arrow, itemname.Snowball} {
+	for _, item := range []string{itemname.Arrow, itemname.Snowball, itemname.Trident} {
 		p, d := shotScene(t, item)
 		shot := shoot(t, p, d)
 		if shot == nil {
@@ -86,7 +86,7 @@ func TestDispensedProjectileStart(t *testing.T) {
 // mouth, besides the launch sound.
 func TestDispensedProjectileClick(t *testing.T) {
 	t.Parallel()
-	for item, want := range map[string]int{itemname.Arrow: 1, itemname.WindCharge: 1, itemname.Snowball: 0} {
+	for item, want := range map[string]int{itemname.Arrow: 1, itemname.Trident: 1, itemname.WindCharge: 1, itemname.Snowball: 0} {
 		p, d := shotScene(t, item)
 		log := &packetLog{}
 		watcher := d.AddViewer(log.add, func() {})
