@@ -1604,8 +1604,13 @@ func (t *Projectile) box(e *world.Entity) (lo, hi mgl32.Vec3) {
 // it is in: its next stuck tick lets it fly for a tick if that block (now perhaps the
 // piston's arm or a block moving in) has no box where it stuck, as BDS. So it hangs on
 // where a block moving in already fills its block half way, which with BDS's rounding is
-// a push to the north or west (helix-bedrock/helix#10).
-func (t *Projectile) pistonPush(r *world.Region, e *world.Entity, by mgl32.Vec3) {
+// a push to the north or west (helix-bedrock/helix#10). A push by the arm also stops it, as
+// BDS: it loses all its speed, so a wind charge, which has no gravity, then hangs where the
+// arm left it, and anything else falls from rest (helix-bedrock/helix#64).
+func (t *Projectile) pistonPush(r *world.Region, e *world.Entity, by mgl32.Vec3, arm bool) {
+	if arm {
+		t.vel = mgl32.Vec3{}
+	}
 	moved, ok := t.s.clipBoxMove(r, e, by)
 	if !ok {
 		return
