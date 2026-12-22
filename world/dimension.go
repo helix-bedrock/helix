@@ -33,6 +33,10 @@ type Config struct {
 	Dim mcdb.Dimension
 	// Store loads and saves the chunks.
 	Store mcdb.WorldStore
+	// PlayerSaves saves the players whose items the dimension's containers exchange
+	// (Region.SaveLinked). One is shared by every dimension the same players visit, and closed
+	// after them. If nil, the dimension has its own, over Store if that keeps players.
+	PlayerSaves *PlayerSaves
 	// Blocks and Biomes are the registry's tables.
 	Blocks *registry.Blocks
 	Biomes *registry.Biomes
@@ -234,6 +238,10 @@ type Dimension struct {
 	unsavedWaits bool
 	unsavedWait  time.Duration
 
+	// saves are Config.PlayerSaves, or the dimension's own.
+	saves    *PlayerSaves
+	ownSaves bool
+
 	closeOnce sync.Once
 	closeErr  error
 }
@@ -264,11 +272,15 @@ type Chunk struct {
 	saving atomic.Int32
 	// saveFailed is set by the worker when the store refused the last save, before saving
 	// goes down; the owner then marks the chunk dirty again. saveFails counts the failures
-	// in a row. unstored is the refused copy, read and written by the chunk's jobs only
-	// (unsaved.go).
+	// in a row. unstored is the refused copy (unsaved.go).
 	saveFailed atomic.Bool
 	saveFails  atomic.Int32
-	unstored   *chunk.Column
+	unstored   *chunkSave
+	// stored is the last save the store took (chunkSave.seq). storeMu guards it and unstored,
+	// and is held while the store gets the chunk: a save tied to a player may come from
+	// another chunk's worker (PlayerSaves).
+	stored  uint64
+	storeMu sync.Mutex
 	// discard keeps it out of the store.
 	discard  bool
 	encoding bool
@@ -357,6 +369,10 @@ func New(conf Config) (*Dimension, error) {
 		sections: map[sectionPos]*Region{}, pending: map[mcdb.ChunkPos]bool{}, waiters: map[mcdb.ChunkPos][]*Viewer{},
 		viewers: map[*Viewer]struct{}{},
 	}
+	if d.saves = conf.PlayerSaves; d.saves == nil {
+		ps, _ := conf.Store.(mcdb.PlayerStore)
+		d.saves, d.ownSaves = NewPlayerSaves(ps, d.log), true
+	}
 	d.light = newLightTable(conf)
 	if err := d.SetEntityViewRadius2(conf.EntityViewRadius2); err != nil {
 		return nil, err
@@ -438,6 +454,9 @@ func (d *Dimension) Close() error {
 			d.sched.Close()
 		}
 		d.closeErr = d.flushAll()
+		if d.ownSaves {
+			d.closeErr = errors.Join(d.closeErr, d.saves.Close())
+		}
 	})
 	return d.closeErr
 }

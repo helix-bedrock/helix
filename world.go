@@ -138,6 +138,7 @@ func (s *Server) useStores(db *hxdb.DB) {
 	if st := s.conf.Storage.Players; st != nil {
 		s.playerStore = st
 	}
+	s.playerSaves = world.NewPlayerSaves(s.playerStore, s.log.With("part", "world"))
 }
 
 // levelOf is the level.dat values the players read.
@@ -185,7 +186,7 @@ func (s *Server) worldType(level int32, isNew bool) (string, generator.Type, err
 // openOverworld starts the overworld with the world type's generator.
 func (s *Server) openOverworld(typeName string, gt generator.Type, seed int64, flatLayers string, randomTickSpeed int32, doFireTick, isNew bool) error {
 	conf := world.DefaultConfig()
-	conf.Log, conf.Dim, conf.Store = s.log.With("part", "world"), mcdb.Overworld, s.worldStore
+	conf.Log, conf.Dim, conf.Store, conf.PlayerSaves = s.log.With("part", "world"), mcdb.Overworld, s.worldStore, s.playerSaves
 	conf.Blocks, conf.Biomes, conf.SimulationDistance = s.reg.Blocks, s.reg.Biomes, s.conf.TickDistance
 	conf.EntityViewRadius2 = s.conf.EntityViewRadius2
 	conf.Scheduler, conf.RandomTickSpeed = s.ticker, randomTickSpeed
@@ -501,6 +502,9 @@ func (s *Server) closeWorld() error {
 			errs = append(errs, d.Close())
 		}
 	}
+	if s.playerSaves != nil {
+		errs = append(errs, s.playerSaves.Close())
+	}
 	if s.ticker != nil {
 		// level.dat keeps the world's tick, which saved tick times count in.
 		if s.db != nil {
@@ -535,9 +539,9 @@ func (s *Server) Scoreboard() *scoreboard.Board { return s.board }
 // while Run runs.
 func (s *Server) WorldStore() mcdb.WorldStore { return s.worldStore }
 
-// PlayerStore is the store of the players' saved data. It is set while Run
-// runs.
-func (s *Server) PlayerStore() mcdb.PlayerStore { return s.playerStore }
+// PlayerStore is the store of the players' saved data, with what the disk did not take yet. It
+// is set while Run runs.
+func (s *Server) PlayerStore() mcdb.PlayerStore { return s.playerSaves }
 
 // primeTNT lights the TNT block fire reached, once players can be served.
 func (s *Server) primeTNT(r *world.Region, pos cube.Pos) {

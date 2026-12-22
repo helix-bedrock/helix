@@ -1075,70 +1075,70 @@ func (r *Region) save(c *Chunk, ticks, force bool) {
 	if force {
 		prio = prioSave
 	}
-	r.saveSnapshot(c, prio, nil)
+	r.saveSnapshot(c, prio)
 }
 
-// saveSnapshot takes a copy of the chunk as it is now and stores it on the chunk's worker,
-// with players' data in the same commit when there are any and the store can.
-func (r *Region) saveSnapshot(c *Chunk, prio priority, players []mcdb.LinkedPlayer) {
+// saveSnapshot stores a copy of the chunk as it is now on the chunk's worker.
+func (r *Region) saveSnapshot(c *Chunk, prio priority) {
 	// Block entities change only with a change that marks the chunk dirty; a save for
 	// entities or tick queues alone keeps the stored ones instead of encoding them again.
-	keepBlockEntities := !c.dirty
-	c.dirty, c.ticksDirty, c.fullPending = false, false, false
-	c.saveWait = r.saveDelay(c)
-	d, pos, snap := r.d, c.pos, *c.col
-	snap.Chunk = c.col.Chunk.Snapshot()
-	snap.Entities, c.savedLive = r.entitiesToSave(c)
-	snap.KeepBlockEntities = keepBlockEntities
-	if !keepBlockEntities {
-		snap.BlockEntities, snap.KeepBlockEntitiesAt = c.savedBlockEntities()
-	}
-	// Long queues take milliseconds to list: the worker does that, from a copy.
-	ticks, randomTicks := c.ticks.snapshot(), c.randomTicks.snapshot()
-	snap.Tick, snap.RandomTick = c.ticks.clock, c.randomTicks.clock
+	s := r.snapshot(c, !c.dirty)
 	c.saving.Add(1)
-	d.pool.do(pos, prio, func() {
+	r.d.pool.do(c.pos, prio, func() {
 		defer c.saving.Add(-1)
-		snap.ScheduledBlocks, snap.RandomTicks = ticks.save(), randomTicks.save()
-		ticks, randomTicks = tickQueue{}, tickQueue{}
-		d.storeChunk(c, &snap, players)
+		r.d.storeChunk(s)
 	})
 }
 
-// storeSnapshot stores a chunk's copy and, if any, players' data: in one commit on a
-// mcdb.LinkedStore, else the chunk first, then each player on a mcdb.PlayerStore.
-func (d *Dimension) storeSnapshot(pos mcdb.ChunkPos, snap *chunk.Column, players []mcdb.LinkedPlayer) error {
-	if len(players) == 0 {
-		return d.conf.Store.StoreColumn(pos, d.conf.Dim, snap)
+// snapshot takes a copy of the chunk as it is now, to be stored: from here on it counts as
+// saved.
+func (r *Region) snapshot(c *Chunk, keepBlockEntities bool) *chunkSave {
+	c.dirty, c.ticksDirty, c.fullPending = false, false, false
+	c.saveWait = r.saveDelay(c)
+	s := &chunkSave{c: c, col: *c.col, seq: saveSeq.Add(1)}
+	s.col.Chunk = c.col.Chunk.Snapshot()
+	s.col.Entities, c.savedLive = r.entitiesToSave(c)
+	s.col.KeepBlockEntities = keepBlockEntities
+	if !keepBlockEntities {
+		s.col.BlockEntities, s.col.KeepBlockEntitiesAt = c.savedBlockEntities()
 	}
-	if ls, ok := d.conf.Store.(mcdb.LinkedStore); ok {
-		return ls.StoreLinked(pos, d.conf.Dim, snap, players)
-	}
-	if err := d.conf.Store.StoreColumn(pos, d.conf.Dim, snap); err != nil {
-		return err
-	}
-	ps, ok := d.conf.Store.(mcdb.PlayerStore)
-	if !ok {
-		return nil
-	}
-	for _, p := range players {
-		if err := ps.StorePlayer(p.IDs, p.Data); err != nil {
-			return err
-		}
-	}
-	return nil
+	// Long queues take milliseconds to list: the worker does that, from a copy.
+	s.ticks, s.randomTicks = c.ticks.snapshot(), c.randomTicks.snapshot()
+	s.col.Tick, s.col.RandomTick = c.ticks.clock, c.randomTicks.clock
+	return s
 }
 
-// SaveLinked saves the chunk at pos now, with the players' data in the same commit where
-// the store can (mcdb.LinkedStore): for items a player moved between itself and a container
-// there, so they are never saved on one side only. The save is queued after the chunk's
-// saves already queued. False if the region does not hold the chunk. Runs: the region.
-func (r *Region) SaveLinked(pos mcdb.ChunkPos, players []mcdb.LinkedPlayer) bool {
-	c := r.chunks[pos]
-	if c == nil || c.discard {
+// SaveLinked saves the chunks at the given positions now, together with the players' data: for
+// items a player moved between itself and containers there, so they are never saved on one
+// side only. Where the store can (mcdb.LinkedStore) all of it is one commit, with whatever
+// else waits to be saved with these chunks and players (PlayerSaves). A position the region
+// does not hold is left out, and false returned if it holds none. The data must not be changed
+// any more. Runs: the region.
+func (r *Region) SaveLinked(at []mcdb.ChunkPos, players []mcdb.LinkedPlayer) bool {
+	saves := make([]*chunkSave, 0, len(at))
+	for _, pos := range at {
+		c := r.chunks[pos]
+		if c == nil || c.discard {
+			continue
+		}
+		// The save may be stored before the chunk's earlier ones, from another chunk's worker:
+		// it leaves only block entities out that are stored already.
+		saves = append(saves, r.snapshot(c, !c.dirty && c.saving.Load() == 0 && !c.saveFailed.Load()))
+	}
+	if len(saves) == 0 {
 		return false
 	}
-	r.saveSnapshot(c, prioSave, players)
+	d := r.d
+	d.saves.tie(saves, players)
+	for _, s := range saves {
+		s.c.saving.Add(1)
+		d.pool.do(s.c.pos, prioSave, func() {
+			defer s.c.saving.Add(-1)
+			start := time.Now()
+			_ = d.saves.storeTied(s.at()) // noted on the chunk
+			s.c.saveCost.Store(int64(time.Since(start)))
+		})
+	}
 	return true
 }
 

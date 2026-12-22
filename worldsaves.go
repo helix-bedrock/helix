@@ -120,6 +120,9 @@ func (w *worldSaves) saveNow(ctx context.Context) error {
 			return errors.New("helix: hold world: the chunks were not saved in time")
 		}
 	}
+	if err := w.s.playerSaves.Flush(); err != nil {
+		return fmt.Errorf("helix: hold world: %w", err)
+	}
 	return w.s.saveLevel()
 }
 

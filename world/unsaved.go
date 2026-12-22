@@ -38,8 +38,8 @@ const (
 
 // unsavedChunk is an unloaded chunk the store did not take.
 type unsavedChunk struct {
-	// snap is what is to be stored. It is never changed.
-	snap *chunk.Column
+	// save is what is to be stored. Its column is never changed.
+	save *chunkSave
 	// live are its block entities as they were, those with their data on disk included.
 	live []loadedBlockEntity
 	// network is what the client gets of them.
@@ -49,36 +49,56 @@ type unsavedChunk struct {
 // column returns the chunk as a store would have loaded it, without its block entities:
 // they are in live.
 func (u *unsavedChunk) column() *chunk.Column {
-	col := *u.snap
-	col.Chunk = u.snap.Chunk.Snapshot()
+	col := u.save.col
+	col.Chunk = col.Chunk.Snapshot()
+	// Tied to a player, the save may still be stored while the entities live on.
 	col.Entities = slices.Clone(col.Entities)
+	for i := range col.Entities {
+		col.Entities[i].Data = cloneCompound(col.Entities[i].Data)
+	}
 	col.ScheduledBlocks, col.RandomTicks = slices.Clone(col.ScheduledBlocks), slices.Clone(col.RandomTicks)
 	col.BlockEntities, col.KeepBlockEntities, col.KeepBlockEntitiesAt = nil, false, nil
 	return &col
 }
 
-// storeChunk stores a copy of c, and players with it, and notes on c whether the store took
-// it. Runs: the chunk's worker.
-func (d *Dimension) storeChunk(c *Chunk, snap *chunk.Column, players []mcdb.LinkedPlayer) {
-	start := time.Now()
-	if f := c.unstored; f != nil && snap.KeepBlockEntities {
+// storeChunk stores a copy of a chunk, with what it is tied to (PlayerSaves), and notes on the
+// chunk whether the store took it. Runs: the chunk's worker.
+func (d *Dimension) storeChunk(s *chunkSave) {
+	start, c := time.Now(), s.c
+	c.storeMu.Lock()
+	if f := c.unstored; f != nil {
 		// The block entities it would leave as stored never got there.
-		snap.BlockEntities, snap.KeepBlockEntities, snap.KeepBlockEntitiesAt = f.BlockEntities, f.KeepBlockEntities, f.KeepBlockEntitiesAt
+		takeBlockEntities(&s.col, &f.col)
 	}
-	err := d.storeSnapshot(c.pos, snap, players)
+	c.storeMu.Unlock()
+	if d.saves.join(s) {
+		_ = d.saves.storeTied(s.at()) // noted on the chunk
+	} else {
+		s.finish()
+		c.storeMu.Lock()
+		if s.seq > c.stored {
+			c.noteStored(s, d.conf.Store.StoreColumn(c.pos, d.conf.Dim, &s.col))
+		}
+		c.storeMu.Unlock()
+	}
 	c.saveCost.Store(int64(time.Since(start)))
+}
+
+// noteStored notes that the store took s, or refused it with err. storeMu must be held.
+func (c *Chunk) noteStored(s *chunkSave, err error) {
 	if err != nil {
-		c.unstored = snap
+		c.unstored = s
 		c.saveFailed.Store(true)
 		if c.saveFails.Add(1) == 1 {
-			d.log.Error("save chunk, trying again later", "pos", c.pos, "err", err)
+			c.d.log.Error("save chunk, trying again later", "pos", c.pos, "err", err)
 		}
 		return
 	}
-	if c.unstored != nil {
+	c.stored = s.seq
+	if c.unstored != nil && c.unstored.seq <= s.seq {
 		c.unstored = nil
 		c.saveFailed.Store(false)
-		d.log.Info("chunk saved after failed tries", "pos", c.pos, "failed", c.saveFails.Swap(0))
+		c.d.log.Info("chunk saved after failed tries", "pos", c.pos, "failed", c.saveFails.Swap(0))
 	}
 }
 
@@ -99,10 +119,12 @@ func (d *Dimension) keepUnstored(c *Chunk) {
 		return
 	}
 	d.pool.do(c.pos, prioSave, func() {
+		c.storeMu.Lock()
+		defer c.storeMu.Unlock()
 		if c.unstored == nil {
 			return
 		}
-		u := &unsavedChunk{snap: c.unstored, network: c.networkBlockEntities(), live: make([]loadedBlockEntity, 0, len(c.blockEntities))}
+		u := &unsavedChunk{save: c.unstored, network: c.networkBlockEntities(), live: make([]loadedBlockEntity, 0, len(c.blockEntities))}
 		for pos, be := range c.blockEntities {
 			u.live = append(u.live, loadedBlockEntity{pos: pos, be: be})
 		}
@@ -142,12 +164,30 @@ func (d *Dimension) unsavedAt(pos mcdb.ChunkPos) *unsavedChunk {
 	d.unsavedMu.Lock()
 	u := d.unsaved[pos]
 	d.unsavedMu.Unlock()
-	if u == nil || d.storeSnapshot(pos, u.snap, nil) != nil {
+	if u == nil {
+		return nil
+	}
+	var err error
+	if at := (tiedPos{d.conf.Dim, pos}); d.saves.tied(at) {
+		err = d.saves.storeTied(at)
+	} else if err = d.conf.Store.StoreColumn(pos, d.conf.Dim, &u.save.col); err == nil {
+		d.log.Info("chunk saved after failed tries", "pos", pos)
+	}
+	if err != nil {
 		return u
 	}
 	d.forgetUnsaved(pos, u)
-	d.log.Info("chunk saved after failed tries", "pos", pos)
 	return nil
+}
+
+// forgetStored drops the unloaded chunk whose save, or a newer one, the store took.
+func (d *Dimension) forgetStored(s *chunkSave) {
+	d.unsavedMu.Lock()
+	u := d.unsaved[s.c.pos]
+	d.unsavedMu.Unlock()
+	if u != nil && u.save.seq <= s.seq {
+		d.forgetUnsaved(s.c.pos, u)
+	}
 }
 
 // forgetUnsaved drops u, stored or loaded again.

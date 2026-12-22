@@ -1,0 +1,518 @@
+package world
+
+import (
+	"errors"
+	"fmt"
+	"log/slog"
+	"maps"
+	"reflect"
+	"slices"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"github.com/helix-bedrock/world/chunk"
+	"github.com/helix-bedrock/world/mcdb"
+)
+
+// PlayerSaves is the way every player's data goes to the store: a mcdb.PlayerStore that never
+// loses what the store refuses (a full disk, a locked file) while the server runs, and that
+// keeps a player and the chunks it moved items to or from (Region.SaveLinked) together. One is
+// shared by every dimension, as a player may do that in several. Helix's own rule, as for
+// chunks (unsaved.go).
+//
+// A chunk and a player are tied from the tick the items moved until the store has both. While
+// they are, neither is stored alone: every save of one takes along what it is tied to, and what
+// that is tied to, each as it was last saved, in one commit where the store can
+// (mcdb.LinkedStore). Safe from any goroutine.
+type PlayerSaves struct {
+	store mcdb.PlayerStore
+	log   *slog.Logger
+
+	// commitMu is held while a group is stored, so none is stored twice at once or after a
+	// newer one. It is taken before mu and before any Chunk.storeMu.
+	commitMu sync.Mutex
+
+	// mu guards what follows.
+	mu      sync.Mutex
+	players map[mcdb.PlayerIDs]*keptPlayer
+	chunks  map[tiedPos]*tiedChunk
+	// retries is set while a retry is due, after retryWait.
+	retries   bool
+	retryWait time.Duration
+	closed    bool
+}
+
+// keptPlayer is a player's data the store does not have yet: tied to chunks, or refused.
+type keptPlayer struct {
+	mcdb.LinkedPlayer
+	// version counts the times the data was replaced; chunks are those it is tied to.
+	version uint64
+	chunks  []tiedPos
+}
+
+// tiedChunk is a chunk's newest save, not stored yet, and the players it is tied to, by their
+// lasting IDs.
+type tiedChunk struct {
+	save    *chunkSave
+	players []mcdb.PlayerIDs
+}
+
+// tiedPos is where a chunk is.
+type tiedPos struct {
+	dim mcdb.Dimension
+	pos mcdb.ChunkPos
+}
+
+// chunkSave is a copy of a chunk to be stored.
+type chunkSave struct {
+	c   *Chunk
+	col chunk.Column
+	// seq orders the saves of a chunk, also over its unloading.
+	seq uint64
+	// ticks and randomTicks are its queues until finish lists them in col.
+	ticks, randomTicks tickQueue
+}
+
+// errSavesClosed is a save of what is left after Close.
+var errSavesClosed = errors.New("world: the player saves are closed")
+
+// saveSeq numbers chunk saves.
+var saveSeq atomic.Uint64
+
+// finish lists the tick queues, which takes milliseconds for long ones. Runs: who stores s,
+// once.
+func (s *chunkSave) finish() {
+	if s.ticks.size() > 0 {
+		s.col.ScheduledBlocks = s.ticks.save()
+	}
+	if s.randomTicks.size() > 0 {
+		s.col.RandomTicks = s.randomTicks.save()
+	}
+	s.ticks, s.randomTicks = tickQueue{}, tickQueue{}
+}
+
+// at is where the save's chunk is.
+func (s *chunkSave) at() tiedPos { return tiedPos{s.c.d.conf.Dim, s.c.pos} }
+
+// takeBlockEntities gives col, which keeps the stored block entities as they are, those of an
+// earlier save that never got there.
+func takeBlockEntities(col, earlier *chunk.Column) {
+	if col.KeepBlockEntities {
+		col.BlockEntities, col.KeepBlockEntities, col.KeepBlockEntitiesAt = earlier.BlockEntities, earlier.KeepBlockEntities, earlier.KeepBlockEntitiesAt
+	}
+}
+
+// NewPlayerSaves returns the saves of the players kept in store; nil keeps none of them.
+func NewPlayerSaves(store mcdb.PlayerStore, log *slog.Logger) *PlayerSaves {
+	if log == nil {
+		log = slog.Default()
+	}
+	return &PlayerSaves{store: store, log: log, players: map[mcdb.PlayerIDs]*keptPlayer{}, chunks: map[tiedPos]*tiedChunk{}}
+}
+
+// lastingIDs are the IDs a player is told apart by: the MSA ID alone where there is one, as
+// the other changes with the device.
+func lastingIDs(ids mcdb.PlayerIDs) mcdb.PlayerIDs {
+	if ids.MsaID != "" {
+		return mcdb.PlayerIDs{MsaID: ids.MsaID}
+	}
+	return ids
+}
+
+// LoadPlayer returns the player's newest data, also when the store does not have it yet. The
+// caller owns it.
+func (s *PlayerSaves) LoadPlayer(ids mcdb.PlayerIDs) (map[string]any, bool, error) {
+	s.mu.Lock()
+	if p := s.players[lastingIDs(ids)]; p != nil {
+		data := p.Data // replaced as a whole, never changed
+		s.mu.Unlock()
+		return cloneCompound(data), true, nil
+	}
+	s.mu.Unlock()
+	if s.store == nil {
+		return nil, false, nil
+	}
+	return s.store.LoadPlayer(ids)
+}
+
+// cloneCompound copies a compound with the compounds and lists in it.
+func cloneCompound(m map[string]any) map[string]any {
+	out := make(map[string]any, len(m))
+	for k, v := range m {
+		out[k] = cloneTag(v)
+	}
+	return out
+}
+
+func cloneTag(v any) any {
+	switch v := v.(type) {
+	case map[string]any:
+		return cloneCompound(v)
+	case []map[string]any:
+		out := make([]map[string]any, len(v))
+		for i, m := range v {
+			out[i] = cloneCompound(m)
+		}
+		return out
+	case []any:
+		out := make([]any, len(v))
+		for i, e := range v {
+			out[i] = cloneTag(e)
+		}
+		return out
+	}
+	return v
+}
+
+// StorePlayer saves the player's data. Data the store refuses, or that must wait for a chunk,
+// is copied and kept, and stored as soon as it can be: that is not an error. The compounds and
+// lists in data must not be changed later; data itself may be.
+func (s *PlayerSaves) StorePlayer(ids mcdb.PlayerIDs, data map[string]any) error {
+	if s.store == nil {
+		return nil
+	}
+	if s.replace(ids, data) {
+		return nil
+	}
+	err := s.store.StorePlayer(ids, data)
+	if err == nil {
+		return nil
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed {
+		return err
+	}
+	s.log.Error("save player, trying again later", "ids", ids, "err", err)
+	s.keep(ids, maps.Clone(data))
+	s.retryLater()
+	return nil
+}
+
+// replace puts a copy of newer data in the place of what is kept of the player, and reports
+// false if nothing is.
+func (s *PlayerSaves) replace(ids mcdb.PlayerIDs, data map[string]any) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.players[lastingIDs(ids)] == nil {
+		return false
+	}
+	s.keep(ids, maps.Clone(data))
+	return true
+}
+
+// keep notes data as the player's newest. mu must be held.
+func (s *PlayerSaves) keep(ids mcdb.PlayerIDs, data map[string]any) *keptPlayer {
+	p := s.players[lastingIDs(ids)]
+	if p == nil {
+		p = &keptPlayer{}
+		s.players[lastingIDs(ids)] = p
+	}
+	p.LinkedPlayer = mcdb.LinkedPlayer{IDs: ids, Data: data}
+	p.version++
+	return p
+}
+
+// tie notes the saves and the players' data as the newest and ties each chunk to each player.
+func (s *PlayerSaves) tie(saves []*chunkSave, players []mcdb.LinkedPlayer) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, sv := range saves {
+		at := sv.at()
+		t := s.chunks[at]
+		if t == nil {
+			t = &tiedChunk{save: sv}
+			s.chunks[at] = t
+		} else {
+			t.replace(sv)
+		}
+		for _, pl := range players {
+			if ids := lastingIDs(pl.IDs); !slices.Contains(t.players, ids) {
+				t.players = append(t.players, ids)
+			}
+		}
+	}
+	for _, pl := range players {
+		p := s.keep(pl.IDs, pl.Data)
+		for _, sv := range saves {
+			if at := sv.at(); !slices.Contains(p.chunks, at) {
+				p.chunks = append(p.chunks, at)
+			}
+		}
+	}
+}
+
+// replace puts a newer save in the place of t's.
+func (t *tiedChunk) replace(sv *chunkSave) {
+	if sv.seq > t.save.seq {
+		takeBlockEntities(&sv.col, &t.save.col)
+		t.save = sv
+	}
+}
+
+// join adds a chunk's own save to the group its chunk is tied to, and reports false if it is
+// tied to none.
+func (s *PlayerSaves) join(sv *chunkSave) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	t := s.chunks[sv.at()]
+	if t == nil {
+		return false
+	}
+	t.replace(sv)
+	return true
+}
+
+// tied reports whether the chunk is tied to a player.
+func (s *PlayerSaves) tied(at tiedPos) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.chunks[at] != nil
+}
+
+// saveGroup is what is stored together: every chunk and player tied to one another, directly or
+// through others, as they were when it was put together.
+type saveGroup struct {
+	saves   []*chunkSave
+	players []mcdb.LinkedPlayer
+	// versions are the players' (keptPlayer.version).
+	versions []uint64
+}
+
+// group collects what is tied to the chunk at at. mu must be held.
+func (s *PlayerSaves) group(at tiedPos) saveGroup {
+	var g saveGroup
+	if s.chunks[at] == nil {
+		return g
+	}
+	places, seen := []tiedPos{at}, map[mcdb.PlayerIDs]struct{}{}
+	for i := 0; i < len(places); i++ {
+		t := s.chunks[places[i]]
+		g.saves = append(g.saves, t.save)
+		for _, ids := range t.players {
+			if _, had := seen[ids]; had {
+				continue
+			}
+			seen[ids] = struct{}{}
+			p := s.players[ids]
+			g.players, g.versions = append(g.players, p.LinkedPlayer), append(g.versions, p.version)
+			for _, other := range p.chunks {
+				if !slices.Contains(places, other) {
+					places = append(places, other)
+				}
+			}
+		}
+	}
+	return g
+}
+
+// storeTied stores the chunk at at with everything tied to it, and notes on every chunk of it
+// whether the store took it. Nil when nothing waits there. Runs: anywhere but a region's tick.
+func (s *PlayerSaves) storeTied(at tiedPos) error {
+	s.commitMu.Lock()
+	defer s.commitMu.Unlock()
+	s.mu.Lock()
+	g, closed := s.group(at), s.closed
+	s.mu.Unlock()
+	switch {
+	case len(g.saves) == 0:
+		return nil
+	case closed:
+		return errSavesClosed
+	}
+	for _, sv := range g.saves {
+		sv.finish()
+		// A save of the chunk from before it was tied may still be on its way.
+		sv.c.storeMu.Lock()
+	}
+	err := s.commit(g)
+	for _, sv := range g.saves {
+		sv.c.noteStored(sv, err)
+		sv.c.storeMu.Unlock()
+	}
+	if err != nil {
+		s.mu.Lock()
+		s.retryLater()
+		s.mu.Unlock()
+		return err
+	}
+	for _, ids := range s.untie(g) {
+		s.storeKept(ids)
+	}
+	for _, sv := range g.saves {
+		sv.c.d.forgetStored(sv)
+	}
+	return nil
+}
+
+// commit gives g to the store: in one commit if it can, else the chunks first, then the
+// players. commitMu must be held.
+func (s *PlayerSaves) commit(g saveGroup) error {
+	d := g.saves[0].c.d
+	one := !slices.ContainsFunc(g.saves, func(sv *chunkSave) bool { return !sameStore(sv.c.d.conf.Store, d.conf.Store) })
+	if ls, ok := d.conf.Store.(mcdb.LinkedStore); ok && one && len(g.players) > 0 && sameStore(s.store, d.conf.Store) {
+		cols := make([]mcdb.LinkedColumn, len(g.saves))
+		for i, sv := range g.saves {
+			cols[i] = mcdb.LinkedColumn{Pos: sv.c.pos, Dim: sv.c.d.conf.Dim, Column: &sv.col}
+		}
+		return ls.StoreLinked(cols, g.players)
+	}
+	for _, sv := range g.saves {
+		if err := sv.c.d.conf.Store.StoreColumn(sv.c.pos, sv.c.d.conf.Dim, &sv.col); err != nil {
+			return err
+		}
+	}
+	if s.store == nil {
+		return nil
+	}
+	for _, p := range g.players {
+		if err := s.store.StorePlayer(p.IDs, p.Data); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// sameStore reports whether a and b are one store.
+func sameStore(a, b any) bool {
+	return a != nil && b != nil && reflect.TypeOf(a).Comparable() && reflect.TypeOf(b).Comparable() && a == b
+}
+
+// untie drops what g stored, but not what was saved again meanwhile: that stays tied and is
+// stored by its own save. It returns the players only their own newer data is left of.
+func (s *PlayerSaves) untie(g saveGroup) (left []mcdb.PlayerIDs) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, sv := range g.saves {
+		at := sv.at()
+		t := s.chunks[at]
+		if t.save != sv {
+			continue
+		}
+		delete(s.chunks, at)
+		for _, ids := range t.players {
+			p := s.players[ids]
+			p.chunks = slices.DeleteFunc(p.chunks, func(o tiedPos) bool { return o == at })
+		}
+	}
+	for i, pl := range g.players {
+		ids := lastingIDs(pl.IDs)
+		p := s.players[ids]
+		switch {
+		case p.version == g.versions[i]:
+			for _, at := range p.chunks {
+				t := s.chunks[at]
+				t.players = slices.DeleteFunc(t.players, func(o mcdb.PlayerIDs) bool { return o == ids })
+			}
+			delete(s.players, ids)
+		case len(p.chunks) == 0:
+			left = append(left, ids)
+		}
+	}
+	return left
+}
+
+// storeKept stores the kept data of a player tied to no chunk. commitMu must be held.
+func (s *PlayerSaves) storeKept(ids mcdb.PlayerIDs) {
+	for {
+		s.mu.Lock()
+		p := s.players[ids]
+		if p == nil || len(p.chunks) > 0 || s.closed {
+			s.mu.Unlock()
+			return
+		}
+		pl, version := p.LinkedPlayer, p.version
+		s.mu.Unlock()
+		err := s.store.StorePlayer(pl.IDs, pl.Data)
+		s.mu.Lock()
+		switch {
+		case err != nil:
+			s.retryLater()
+			s.mu.Unlock()
+			return
+		case p.version == version:
+			// Tied meanwhile, it would have a new version.
+			delete(s.players, ids)
+			s.mu.Unlock()
+			return
+		}
+		s.mu.Unlock()
+	}
+}
+
+// retryLater has everything kept tried again after a while. mu must be held.
+func (s *PlayerSaves) retryLater() {
+	if s.retries || s.closed {
+		return
+	}
+	s.retries, s.retryWait = true, unsavedRetry
+	time.AfterFunc(s.retryWait, s.retry)
+}
+
+// retry tries everything kept again, and comes back while something is left.
+func (s *PlayerSaves) retry() {
+	s.storeAll()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed || len(s.players) == 0 && len(s.chunks) == 0 {
+		s.retries = false
+		return
+	}
+	s.retryWait = min(2*s.retryWait, maxUnsavedRetry)
+	time.AfterFunc(s.retryWait, s.retry)
+}
+
+// storeAll tries to store everything kept, and returns how many players and chunks are left.
+func (s *PlayerSaves) storeAll() int {
+	s.mu.Lock()
+	if s.closed {
+		s.mu.Unlock()
+		return 0
+	}
+	places, players := slices.Collect(maps.Keys(s.chunks)), slices.Collect(maps.Keys(s.players))
+	s.mu.Unlock()
+	for _, at := range places {
+		_ = s.storeTied(at) // noted on the chunk, and counted below
+	}
+	for _, ids := range players {
+		s.commitMu.Lock()
+		s.storeKept(ids)
+		s.commitMu.Unlock()
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return len(s.players) + len(s.chunks)
+}
+
+// Flush gives the store everything kept, and returns an error if it did not take all of it.
+// It does not flush the store. Runs: anywhere but a region's tick.
+func (s *PlayerSaves) Flush() error {
+	if s.storeAll() == 0 {
+		return nil
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if len(s.players)+len(s.chunks) == 0 {
+		return nil
+	}
+	return fmt.Errorf("world: %d players and %d chunks tied to players could not be saved", len(s.players), len(s.chunks))
+}
+
+// Close stores what is left, trying again a few times when the store refuses. Close it after
+// the dimensions and before the store, which it leaves open.
+func (s *PlayerSaves) Close() error {
+	for try := 0; ; try++ {
+		err := s.Flush()
+		if err == nil || try == closeRetries {
+			s.mu.Lock()
+			s.closed = true
+			s.mu.Unlock()
+			// A retry under way must not use the store once it is closed.
+			s.commitMu.Lock()
+			defer s.commitMu.Unlock()
+			return err
+		}
+		time.Sleep(closeRetryWait)
+	}
+}

@@ -177,13 +177,15 @@ func TestRefusedBlockEntitiesNotSkipped(t *testing.T) {
 	store.fails.Store(1)
 	d.conf.Store = store
 	c := &Chunk{d: d, pos: mcdb.ChunkPos{70, 70}}
+	save := func(col *chunk.Column) *chunkSave { return &chunkSave{c: c, col: *col, seq: saveSeq.Add(1)} }
 	pos := cube.Pos{70 * 16, 5, 70 * 16}
 	full := &chunk.Column{Chunk: chunk.New(d.conf.Blocks, d.r), BlockEntities: []chunk.BlockEntity{{Pos: pos, Data: (&noteBox{note: "kept"}).SaveData(pos)}}}
-	d.storeChunk(c, full, nil)
-	if !c.saveFailed.Load() || c.unstored != full {
+	refused := save(full)
+	d.storeChunk(refused)
+	if !c.saveFailed.Load() || c.unstored != refused {
 		t.Fatal("the refused save was not noted")
 	}
-	d.storeChunk(c, &chunk.Column{Chunk: full.Chunk.Snapshot(), KeepBlockEntities: true}, nil)
+	d.storeChunk(save(&chunk.Column{Chunk: full.Chunk.Snapshot(), KeepBlockEntities: true}))
 	if c.saveFailed.Load() || c.unstored != nil {
 		t.Fatal("the stored chunk still counts as refused")
 	}

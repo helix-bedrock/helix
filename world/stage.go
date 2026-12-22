@@ -38,7 +38,7 @@ type BlockEntityViewer interface {
 // not join a region; one that is held is loaded whole by load.
 func (d *Dimension) loadView(pos mcdb.ChunkPos) {
 	if u := d.unsavedAt(pos); u != nil {
-		d.publish(pos, encodeNetChunk(pos, d.conf.Dim, u.snap.Chunk, d.netBorderOf(u.snap.Extra[borderTag]), encodeNetEntities(u.network), d.light), true)
+		d.publish(pos, encodeNetChunk(pos, d.conf.Dim, u.save.col.Chunk, d.netBorderOf(u.save.col.Extra[borderTag]), encodeNetEntities(u.network), d.light), true)
 		return
 	}
 	col, err := d.loadTerrain(pos)

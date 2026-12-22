@@ -32,7 +32,7 @@ func (d *Dimension) chunkSeen(pos mcdb.ChunkPos, c *chunk.Chunk) {
 func (d *Dimension) LookAt(pos mcdb.ChunkPos) {
 	d.pool.do(pos, prioView, func() {
 		if u := d.unsavedAt(pos); u != nil {
-			d.chunkSeen(pos, u.snap.Chunk)
+			d.chunkSeen(pos, u.save.col.Chunk)
 			return
 		}
 		switch col, err := d.loadTerrain(pos); {

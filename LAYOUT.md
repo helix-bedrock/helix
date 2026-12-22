@@ -907,6 +907,7 @@ Folders:
 - `commands/music.go`: /music, over `player/music.go` (`Host.PlayMusic`, `QueueMusic`, `StopMusic`, `SetMusicVolume`). `commands/mobevent.go`: /mobevent, over `game/mobevent` (`Events`, saved under the level key `mobevents`; `Host.MobEvents`).
 - `commands/server.go`: /stop, /save, /setmaxplayers, /changesetting, over `player/serversettings.go` (`Host.StopServer`, `SetMaxPlayers`, `SetCheats`, `SaveAll`, `WorldSaver`). `worldsaves.go`: the server's `WorldSaver`, a copy of the world while it runs; `world/saveall.go`: `Dimension.SaveAll`. Cheats: `command.Spec.Cheat`, `command.CheatSource`, `gamerule.Rule.Cheat`; `commands.Register` marks every built-in command but those in `withoutCheats`.
 - `world/unsaved.go`: what happens to a chunk the store refuses (full or locked disk): a loaded one is saved again later and does not cool, an unloaded one is kept until it is stored or loaded again from memory; Close tries a few times and returns an error for what is left.
+- `world/playersaves.go`: `PlayerSaves`, the one way players' data goes to the store, shared by every dimension (`Config.PlayerSaves`, `Server.PlayerStore`): what the store refuses is kept, tried again and read from there when the player joins again. A chunk and a player whose items moved between them (`Region.SaveLinked`) are tied until the store has both, and every save of one takes everything tied to it along in one commit (`mcdb.LinkedStore`), other chunks and dimensions included.
 - `commands/spawnpoint.go`: /spawnpoint, /clearspawnpoint, /setworldspawn. `player/spawnpoint.go`: a player's respawn point (`SpawnPoint`: bed, anchor or forced, in any dimension; `forcedRespawn` is BDS's place for a forced one) and the world's (`Host.WorldSpawn`, `SetWorldSpawn`).
 - `commands/place.go`: /place feature and featurerule (names in `commands/placenames.go`) over `player/placefeature.go` (`FeaturePlacer`), which `generator/trees.go` fulfils with worldgen's features in the running world.
 - `commands/ride.go`: /ride. `player/commandride.go`: its engine side (`StartRiding`, `StopRiding`, `EvictRiders`, `SummonAt`; `RideFromAfar` brings a rider and a ride of different regions together, then seats them) and the boats and minecarts of /summon (`summonedVehicle`).
@@ -1038,7 +1039,7 @@ Folders:
   `world.ChunkHandle` it is bound to, so `Inventory` methods need no region. Items a stack
   request moves between the player and a container saved with a chunk (chests, machines, chest
   boats and carts) are saved with the player in one commit at the end of the tick
-  (`player/linksave.go`, `Region.SaveLinked`, the store's `mcdb.LinkedStore`), so a crash or a
+  (`player/linksave.go`, `Region.SaveLinked`, `world/playersaves.go`), so a crash or a
   kill never leaves them on both sides or neither: Helix's own rule, beyond BDS. `player/shulker.go` is what a
   shulker box does differently, as a `Chest` with `shulker` set (container `ContainerShulkerBox` in stack
   requests). `ContainerOpenEvent`, `ContainerItemEvent` and the methods, which fire no events, are in

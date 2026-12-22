@@ -287,9 +287,11 @@ type Server struct {
 	clock    *daytime.Clock
 	redstone *circuit.Settings
 
-	db          *hxdb.DB
-	worldStore  mcdb.WorldStore
+	db         *hxdb.DB
+	worldStore mcdb.WorldStore
+	// playerStore is the players' store behind playerSaves, which nothing else may bypass.
 	playerStore mcdb.PlayerStore
+	playerSaves *world.PlayerSaves
 	level       player.Level
 	ticker      *world.Scheduler
 	overworld   *world.Dimension
@@ -550,7 +552,7 @@ func (s *Server) newHost() (*player.Host, error) {
 		OnEndCrystalGone:   s.endCrystalGone,
 		EndLand:            s.endLand(),
 		OnGameRules:        s.applyGameRules,
-		Store:              s.playerStore,
+		Store:              s.playerSaves,
 		WorldStore:         s.worldStore,
 		Level:              s.level,
 		ViewDistance:       s.conf.ViewDistance,

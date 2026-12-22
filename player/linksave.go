@@ -7,9 +7,9 @@ import (
 )
 
 // Items a player moves between itself and a container saved with a chunk (a chest, barrel,
-// hopper, chest boat, chest cart...) are saved on both sides in one commit: the chunk and the
+// hopper, chest boat, chest cart...) are saved on both sides in one commit: the chunks and the
 // player together, at the end of the tick the request ran in (one save per tick however many
-// requests). Helix's own rule, beyond BDS, which saves the player and the chunk at different
+// requests, and however many chunks). Helix's own rule, beyond BDS, which saves the player and the chunk at different
 // times, so a server stopped between them (a crash, a kill) could keep the items on both sides
 // or on neither.
 
@@ -37,14 +37,15 @@ func (p *Player) linkChunk(pos mcdb.ChunkPos) {
 	}
 }
 
-// saveLinked saves the noted chunks, each with the player in the same commit. A chunk its
-// region does not hold any more is left to its own save, and the player saved at once. Runs:
-// the player's region, at the end of its input.
+// saveLinked saves the noted chunks and the player in the same commit. A chunk its region does
+// not hold any more is left to its own save, and the player saved at once. Runs: the player's
+// region, at the end of its input.
 func (p *Player) saveLinked() {
 	if len(p.linkChunks) == 0 {
 		return
 	}
-	defer func() { p.linkChunks = p.linkChunks[:0] }()
+	at := p.linkChunks
+	p.linkChunks = p.linkChunks[:0]
 	if p.entity == nil {
 		return
 	}
@@ -52,11 +53,9 @@ func (p *Player) saveLinked() {
 	if r == nil {
 		return
 	}
-	players := []mcdb.LinkedPlayer{{IDs: p.ids, Data: p.saveCopy(p.entity.Position(), p.entity.Rotation())}}
-	for _, pos := range p.linkChunks {
-		if !r.SaveLinked(pos, players) {
-			p.save(p.entity.Position(), p.entity.Rotation())
-		}
+	pos, rot := p.entity.Position(), p.entity.Rotation()
+	if !r.SaveLinked(at, []mcdb.LinkedPlayer{{IDs: p.ids, Data: p.saveCopy(pos, rot)}}) {
+		p.save(pos, rot)
 	}
 }
 
