@@ -21,9 +21,13 @@ type testFor struct {
 	Victim command.Targets
 }
 
-// Run names what the selector found; finding nothing already failed the line.
+// Run names what the selector found, each a success of its own (measured on BDS 1.26.70);
+// finding nothing already failed the line.
 func (c testFor) Run(_ command.Source, out *command.Output) {
 	out.Success("commands.testfor.success", targetNames(c.Victim.List))
+	for range len(c.Victim.List) - 1 {
+		out.Succeed()
+	}
 }
 
 // targetNames are the targets' names, joined as BDS joins them in one message.
