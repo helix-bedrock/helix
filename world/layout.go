@@ -123,14 +123,21 @@ func (d *Dimension) runTick(r *Region) {
 // sections no longer touch, and removes it once it has nothing left. Under
 // d.mu, with r not ticking.
 func (d *Dimension) maintain(r *Region) {
-	if near := d.neighbours(r, false); len(near) > 0 {
+	for {
+		near := d.neighbours(r, false)
+		if len(near) == 0 {
+			break
+		}
 		if anyTicking(near) {
 			r.state = stateParked
 			d.parked = append(d.parked, r)
 			return
 		}
+		// A region taken in brings its new sections, and with them the regions it was itself
+		// still waiting to merge with: look again until none is left.
 		d.absorbAll(r, near)
-	} else if r.contested {
+	}
+	if r.contested {
 		// The regions it waited for let their sections go meanwhile, and neighbours claimed
 		// them: what it holds there was never asked for.
 		d.loadClaimed(r)
@@ -333,11 +340,9 @@ func (d *Dimension) settleParked() {
 			if p.state != stateParked {
 				continue
 			}
-			near := d.neighbours(p, true)
-			if anyTicking(near) {
+			if !d.absorbNear(p) {
 				continue
 			}
-			d.absorbAll(p, near)
 			d.parked = slices.DeleteFunc(d.parked, func(o *Region) bool { return o == p })
 			p.state = stateReady
 			d.settle(p)
@@ -345,6 +350,21 @@ func (d *Dimension) settleParked() {
 				d.schedule(p)
 			}
 			changed = true
+		}
+	}
+}
+
+// absorbNear merges p, a parked region, with every region near it, and with those near the
+// ones it takes in; false if one of them is ticking, and p has to wait on. Under d.mu.
+func (d *Dimension) absorbNear(p *Region) bool {
+	for {
+		near := d.neighbours(p, true)
+		if anyTicking(near) {
+			return false
+		}
+		d.absorbAll(p, near)
+		if len(near) == 0 {
+			return true
 		}
 	}
 }
