@@ -355,7 +355,12 @@ func TestFrozenKeepsRiddenTicking(t *testing.T) {
 	v := d.AddViewer(func(packet.Packet) {}, func() {})
 	defer v.Close()
 	v.Move(mcdb.ChunkPos{}, 2)
-	waitFor(t, "a region", func() bool { return len(d.Regions()) == 1 })
+	// The zone holds the chunk only now: an entity added before leaves with it.
+	select {
+	case <-v.Ready():
+	case <-time.After(time.Minute):
+		t.Fatal("the zone never loaded")
+	}
 	var mu sync.Mutex
 	thinks := map[string]int{}
 	count := func(name string) func(*Entity) {
