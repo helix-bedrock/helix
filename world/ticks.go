@@ -359,6 +359,20 @@ func (q *tickQueue) offset(time int64) uint32 {
 	return uint32(min(max(time-base, 0), math.MaxUint32)) //nolint:gosec // clamped
 }
 
+// snapshot returns a copy of the queue that only save may be called on, by a worker while the
+// queue goes on.
+func (q *tickQueue) snapshot() tickQueue {
+	if q.size() == 0 {
+		return tickQueue{}
+	}
+	s := tickQueue{clock: q.clock, base: q.base, origin: q.origin, ticks: slices.Clone(q.ticks), data: slices.Clone(q.data)}
+	if b := q.backlog; b != nil {
+		// Pages never change.
+		s.backlog = &tickBacklog{open: slices.Clone(b.open), pages: slices.Clone(b.pages), shift: b.shift, paged: b.paged}
+	}
+	return s
+}
+
 // save returns the queue as the world library stores it, in heap order and without cancelled
 // ticks, as BDS saves it. Like BDS's, it does not keep the priorities. The backlog, which does,
 // is its last entry.
@@ -816,14 +830,24 @@ func (r *Region) blockType(block uint32) uint32 {
 	return typ
 }
 
-// loadTicks fills c's tick queues from its column, leaving out ticks outside the chunk.
-func (r *Region) loadTicks(c *Chunk, col *chunk.Column) {
-	inside := func(pos cube.Pos) bool {
-		return pos[0]>>4 == int(c.pos[0]) && pos[2]>>4 == int(c.pos[1]) && pos[1] >= r.d.r[0] && pos[1] <= r.d.r[1]
+// chunkTicks is a chunk's two tick queues on their way from the worker that builds them to the
+// region that takes the chunk.
+type chunkTicks struct{ pending, random tickQueue }
+
+// buildTicks returns the tick queues of the chunk at pos from its column, leaving out ticks
+// outside the chunk. Runs: a worker, as a backlog takes longer than a tick has.
+func (d *Dimension) buildTicks(pos mcdb.ChunkPos, col *chunk.Column) *chunkTicks {
+	typeOf := func(block uint32) uint32 {
+		typ, _ := d.conf.Blocks.Type(block)
+		return typ
 	}
-	c.ticks.load(col.ScheduledBlocks, col.Tick, r.blockType, inside)
-	c.ticks.rebase(r.CurrentTick())
-	c.randomTicks.load(col.RandomTicks, col.RandomTick, r.blockType, inside)
+	inside := func(p cube.Pos) bool {
+		return p[0]>>4 == int(pos[0]) && p[2]>>4 == int(pos[1]) && p[1] >= d.r[0] && p[1] <= d.r[1]
+	}
+	t := &chunkTicks{}
+	t.pending.load(col.ScheduledBlocks, col.Tick, typeOf, inside)
+	t.random.load(col.RandomTicks, col.RandomTick, typeOf, inside)
+	return t
 }
 
 // ScheduleTick asks for a queued tick of block at pos in delay ticks, as

@@ -145,4 +145,11 @@ func BenchmarkTickQueueLoadBacklog(b *testing.B) {
 			q.save()
 		}
 	})
+	b.Run("snapshot", func(b *testing.B) {
+		var q tickQueue
+		q.load(saved, 0, typeOf, inside)
+		for b.Loop() {
+			q.snapshot()
+		}
+	})
 }

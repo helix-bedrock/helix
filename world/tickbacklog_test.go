@@ -344,8 +344,18 @@ func TestTickBacklogSaved(t *testing.T) {
 	store.fails.Store(false)
 	hold.Release()
 	unloaded(d)
-	d.KeepLoaded(area, false)
+	hold = d.KeepLoaded(area, false)
 	waiting(d, "after unloading")
+	hold.Release()
+	unloaded(d)
+	// Unloading before the worker is done with the chunk, or while it stores it.
+	for i := range 30 {
+		h := d.KeepLoaded(area, false)
+		time.Sleep(time.Duration(i%6) * time.Millisecond)
+		h.Release()
+	}
+	d.KeepLoaded(area, false)
+	waiting(d, "after quick loads and unloads")
 	stop()
 
 	if n := log.count("more block ticks"); n != 1 {
@@ -365,6 +375,40 @@ func TestTickBacklogSaved(t *testing.T) {
 	if n := len(tt.queuedTicks()); n != asked {
 		t.Errorf("%d ticks ran, want %d", n, asked)
 	}
+}
+
+// TestTickQueueSnapshot checks that a copy listed by a worker while the queue goes on has the
+// ticks of when it was taken.
+func TestTickQueueSnapshot(t *testing.T) {
+	lowLimits(t, 500, 200, 1<<20)
+	q := &tickQueue{clock: 1}
+	rnd := rand.New(rand.NewPCG(1, 1)) //nolint:gosec // test data
+	var wg sync.WaitGroup
+	for range 300 {
+		for range 40 {
+			i := rnd.IntN(200)
+			q.push(cube.Pos{i & 15, 3, i >> 4}, uint32(i&1), 0, q.clock+int64(rnd.IntN(90)), 0) //nolint:gosec // small
+		}
+		if rnd.IntN(4) == 0 {
+			q.cancel(cube.Pos{rnd.IntN(16), 3, rnd.IntN(12)}, 0)
+		}
+		want, err := chunk.PlainTicks(q.save())
+		if err != nil {
+			t.Fatal(err)
+		}
+		s := q.snapshot()
+		wg.Go(func() {
+			got, err := chunk.PlainTicks(s.save())
+			if err != nil || !slices.Equal(got, want) {
+				t.Errorf("%d ticks listed, want %d, or others: %v", len(got), len(want), err)
+			}
+		})
+		q.clock++
+		for _, d := range q.due(nil, q.clock, 25) {
+			q.drop(d)
+		}
+	}
+	wg.Wait()
 }
 
 // TestTickBacklogCancelled checks that a machine that cancels each tick it asks for, behind a

@@ -668,8 +668,10 @@ func (d *Dimension) load(pos mcdb.ChunkPos) {
 	nc := encodeNetChunk(pos, d.conf.Dim, col.Chunk, d.netBorderOf(col.Extra[borderTag]), entities, d.light)
 	d.publish(pos, nc)
 	light := d.lightColumn(col.Chunk)
+	ticks := d.buildTicks(pos, col)
+	col.ScheduledBlocks, col.RandomTicks = nil, nil
 	arrived := d.postArrival(pos, func(o *Region) {
-		o.arrive(pos, col, nc, chunkArrival{discard: discard, generated: err != nil, unsaved: unsaved}, light, settle, live)
+		o.arrive(pos, col, nc, chunkArrival{discard: discard, generated: err != nil, unsaved: unsaved, ticks: ticks}, light, settle, live)
 		// A player who asked after the publish above and before this found the chunk still
 		// loading, and nothing else would send it to them.
 		if d.waitedFor(pos) {

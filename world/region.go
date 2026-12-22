@@ -776,6 +776,8 @@ func (r *Region) requestMissing() {
 type chunkArrival struct {
 	discard, generated bool
 	unsaved            *unsavedChunk
+	// ticks are its tick queues, the region's from here on.
+	ticks *chunkTicks
 }
 
 // arrive takes a chunk a worker loaded.
@@ -790,8 +792,8 @@ func (r *Region) arrive(pos mcdb.ChunkPos, col *chunk.Column, nc *NetChunk, how 
 		r.d.forgetUnsaved(pos, how.unsaved)
 	}
 	c.border = borderBits(col.Extra[borderTag])
-	r.loadTicks(c, col)
-	col.ScheduledBlocks, col.RandomTicks = nil, nil
+	c.ticks, c.randomTicks = how.ticks.pending, how.ticks.random
+	c.ticks.rebase(r.CurrentTick())
 	if _, ok := r.d.conf.Generator.(MobRestorer); ok && !how.generated && col.Finalisation == chunk.FinalisationNeedsPopulation {
 		c.mobs = mobsLost
 	}
@@ -991,11 +993,14 @@ func (r *Region) saveSnapshot(c *Chunk, prio priority, players []mcdb.LinkedPlay
 	if !keepBlockEntities {
 		snap.BlockEntities, snap.KeepBlockEntitiesAt = c.savedBlockEntities()
 	}
-	snap.ScheduledBlocks, snap.Tick = c.ticks.save(), c.ticks.clock
-	snap.RandomTicks, snap.RandomTick = c.randomTicks.save(), c.randomTicks.clock
+	// Long queues take milliseconds to list: the worker does that, from a copy.
+	ticks, randomTicks := c.ticks.snapshot(), c.randomTicks.snapshot()
+	snap.Tick, snap.RandomTick = c.ticks.clock, c.randomTicks.clock
 	c.saving.Add(1)
 	d.pool.do(pos, prio, func() {
 		defer c.saving.Add(-1)
+		snap.ScheduledBlocks, snap.RandomTicks = ticks.save(), randomTicks.save()
+		ticks, randomTicks = tickQueue{}, tickQueue{}
 		d.storeChunk(c, &snap, players)
 	})
 }
