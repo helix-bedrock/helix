@@ -920,6 +920,8 @@ func (t *Projectile) fly(r *world.Region, e *world.Entity) {
 	}
 	t.age++
 	from := e.Position()
+	// A current pushes it before it moves, as BDS's actor tick does before its flight.
+	t.vel = t.vel.Add(t.flowPush(r, e))
 	t.homing = t.home(r, from)
 	to := from.Add(t.vel)
 	if !t.planned || t.plan.from != from || t.plan.to != to || t.plan.writes != r.BlockWrites() {
