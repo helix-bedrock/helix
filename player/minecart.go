@@ -937,19 +937,27 @@ func (m *Minecart) pickUpAround(r *world.Region, lo, hi mgl32.Vec3) {
 	}
 }
 
-// prime lights a TNT cart, unless it is lit or the game rule says no.
+// prime lights a TNT cart with the fuse's sound, unless it is lit or the game rule says no.
 func (m *Minecart) prime(fuse int32) {
-	if !m.spec.tnt || m.lit || !m.s.rules().TNTExplodes {
+	if !m.light(fuse) {
 		return
+	}
+	if e := m.entity; e.Region() != nil {
+		levelEvent(e.Region(), world.BlockAt(e.Position()), e.Position(), packet.LevelEventSoundFuse, 0)
+	}
+}
+
+// light starts a TNT cart's fuse without a sound, false if it is lit or the game rule says no.
+func (m *Minecart) light(fuse int32) bool {
+	if !m.spec.tnt || m.lit || !m.s.rules().TNTExplodes {
+		return false
 	}
 	m.lit, m.fuse = true, fuse
 	e := m.entity
 	e.Send(actorData(e.RuntimeID(), protocol.EntityMetadata{
 		protocol.EntityDataKeyFlags: int64(m.flags()), protocol.EntityDataKeyFuseTime: m.fuse,
 	}))
-	if r := e.Region(); r != nil {
-		levelEvent(r, world.BlockAt(e.Position()), e.Position(), packet.LevelEventSoundFuse, 0)
-	}
+	return true
 }
 
 // tickFuse burns the fuse of a lit TNT cart and sets it off at the end.
@@ -1093,9 +1101,10 @@ func (m *Minecart) use(p *Player) {
 	case m.chest != nil:
 		p.openCart(m)
 	case m.spec.tnt:
-		if ignites(p.inventory.Held()) && !m.lit && m.s.rules().TNTExplodes {
-			m.prime(cartTNTFuse)
-			p.hurtHeld(1)
+		// BDS 1.26.70 neither wears the flint and steel nor uses the fire charge up.
+		if r := m.entity.Region(); r != nil && lightsCart(p.inventory.Held()) && m.light(cartTNTFuse) {
+			pos := world.BlockAt(m.entity.Position())
+			playSound(r, pos, soundEvent{name: packet.SoundEventIgnite, pos: blockCenter(pos), extra: -1}, nil)
 		}
 	}
 }

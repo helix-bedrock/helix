@@ -285,8 +285,10 @@ func (tntBlock) Use(u *BlockUse) bool {
 	return true
 }
 
-// ignites reports whether an item lights a TNT minecart.
-func ignites(s ItemStack) bool { return s.Name == itemname.FireCharge || ignitesCampfire(s) }
+// lightsCart reports whether an item lights a TNT minecart; one with Fire Aspect does not.
+func lightsCart(s ItemStack) bool {
+	return s.Name == itemname.FireCharge || s.Name == itemname.FlintAndSteel
+}
 
 // TNTPrimeEvent is a TNT block about to be lit: by a player, redstone, fire or another
 // explosion. Cancel it to keep it from lighting. A block lit by an explosion is already

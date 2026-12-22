@@ -6,6 +6,7 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/chunk"
@@ -222,6 +223,32 @@ func TestTNTCartLightsOnPoweredActivatorRail(t *testing.T) {
 	waitRegion(t, d, func(*world.Region) bool { return m.lit })
 	onRegion(d, func(*world.Region) { m.fuse = 1 })
 	waitRegion(t, d, func(*world.Region) bool { return m.gone })
+}
+
+// TestTNTCartLitByHand is what a click on a TNT cart does on BDS 1.26.70: flint and steel and a
+// fire charge light it and stay as they are, a Fire Aspect sword does nothing.
+func TestTNTCartLitByHand(t *testing.T) {
+	t.Parallel()
+	p, d, y := cartWorld(t, blockname.Rail, railStates(0))
+	for _, c := range []struct {
+		held ItemStack
+		lit  bool
+	}{
+		{ItemStack{Name: itemname.FlintAndSteel, Count: 1}, true},
+		{ItemStack{Name: itemname.FireCharge, Count: 2}, true},
+		{ItemStack{Name: itemname.IronSword, Count: 1}.WithEnchant(enchantFireAspect, 2), false},
+	} {
+		m := p.s.SpawnMinecart(d, nameTNTMinecart, mgl32.Vec3{10.5, float32(y) + 0.5, 10.5})
+		waitRegion(t, d, func(*world.Region) bool { return m.entity != nil && m.entity.Region() != nil })
+		onRegion(d, func(r *world.Region) {
+			p.inventory.main[p.inventory.held] = c.held
+			m.use(p)
+			if got := p.inventory.Held(); m.lit != c.lit || got.Count != c.held.Count || got.Damage() != 0 {
+				t.Errorf("%s: lit %v, left %d with damage %d", c.held.Name, m.lit, got.Count, got.Damage())
+			}
+			m.remove(r)
+		})
+	}
 }
 
 func TestActivatorRailThrowsOutRider(t *testing.T) {
