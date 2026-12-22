@@ -794,6 +794,12 @@ func (r *Region) release(pos mcdb.ChunkPos) {
 		r.holds[pos] = n - 1
 		return
 	}
+	if _, ok := r.chunks[pos]; ok && r.nearGlobal(pos) && r.d.areas.keep(r, pos) {
+		// A declared area (a map's, a spawn point's) takes the chunk over: BDS loads those, so
+		// a player's thrown pearl keeps flying there and reads the blocks around it.
+		r.holds[pos]--
+		return
+	}
 	if _, ok := r.chunks[pos]; ok {
 		r.joinAdds(pos)
 		// Heard before it is saved, so what the hook changes is saved with it.

@@ -263,6 +263,36 @@ func (s *declaredAreas) reached(d *Dimension, pos mcdb.ChunkPos) {
 	s.loaded[pos] = d.KeepLoaded(Chunks(pos), false)
 }
 
+// keep holds the chunk at pos, which r is about to unload, for the declared areas if one covers
+// it and none holds it yet: loaded, unticked, while an area covers it, as BDS's map and spawn
+// areas load their chunks. The hold is taken at once, so the chunk never unloads in between.
+// Reports whether it took one. Runs: owner of the chunk's section.
+func (s *declaredAreas) keep(r *Region, pos mcdb.ChunkPos) bool {
+	if !s.covers(pos) {
+		return false
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if _, ok := s.loaded[pos]; ok || !s.coversLocked(pos) {
+		return false
+	}
+	d := r.d
+	d.mu.Lock()
+	d.ticketSeq++
+	t := &Ticket{d: d, id: d.ticketSeq}
+	closing := d.closing
+	d.mu.Unlock()
+	if closing {
+		return false
+	}
+	if s.loaded == nil {
+		s.loaded = map[mcdb.ChunkPos]*Ticket{}
+	}
+	s.loaded[pos] = t
+	r.holdTicket(t, []mcdb.ChunkPos{pos})
+	return true
+}
+
 // loadedCount is the number of chunks loaded for declared areas. Runs: anywhere.
 func (s *declaredAreas) loadedCount() int {
 	s.mu.Lock()

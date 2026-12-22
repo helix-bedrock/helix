@@ -3,6 +3,8 @@ package world
 import (
 	"testing"
 
+	"github.com/go-gl/mathgl/mgl32"
+
 	"github.com/helix-bedrock/world/mcdb"
 )
 
@@ -112,4 +114,31 @@ func TestAreaHoldReached(t *testing.T) {
 	}
 	h.Release()
 	waitFor(t, "the reached chunk to unload", func() bool { return loadedChunks(d) == 1 && d.areas.loadedCount() == 0 })
+}
+
+// TestAreaHoldKeepsGlobal checks that a chunk in a declared area that holds an entity ticking
+// anywhere (a player's thrown pearl), and the chunks next to it, stay loaded when what loaded
+// them lets go, as BDS loads a map's area; others unload, and the kept ones go with the area.
+func TestAreaHoldKeepsGlobal(t *testing.T) {
+	reg := vanillaRegistry(t)
+	d, db := openDimWith(t, reg, t.TempDir(), nil)
+	defer func() { _ = db.Close() }()
+	defer func() { _ = d.Close() }()
+
+	pearl, next, far := mcdb.ChunkPos{25, 25}, mcdb.ChunkPos{26, 25}, mcdb.ChunkPos{30, 30}
+	view := d.KeepLoaded(Chunks(pearl, next, far), false)
+	waitFor(t, "the chunks", func() bool { return loadedChunks(d) == 3 })
+	h := d.NewAreaHold(HolderMap)
+	defer h.Release()
+	h.MoveAround(400, 400, 128)
+	d.AddEntity(EntityConfig{UniqueID: 7, RuntimeID: 7, Pos: mgl32.Vec3{415.9, 70, 405}, TickAnywhere: true})
+	runAt(t, d, pearl, func(r *Region) {
+		if len(r.byChunk[pearl]) != 1 {
+			t.Fatal("the entity was not added")
+		}
+	})
+	view.Release()
+	waitFor(t, "the far chunk to unload", func() bool { return loadedChunks(d) == 2 && d.areas.loadedCount() == 2 })
+	h.MoveAround(5000, 5000, 128)
+	waitFor(t, "the kept chunks to unload", func() bool { return loadedChunks(d) == 0 && d.areas.loadedCount() == 0 })
 }

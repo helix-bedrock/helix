@@ -148,7 +148,9 @@ Folders:
   ticket, while spawn and map boxes (loaded, never ticked, on BDS) are only
   declared (`Dimension.Declared`) and a chunk of one loads, by its own
   ticket, when `Region.Reach` asks for it outside every view
-  (`holdTouched`), staying while a box covers it; the ring beside a
+  (`holdTouched`), or when it is about to unload while it or a chunk next
+  to it holds an entity that ticks anywhere, such as a player's thrown pearl
+  (`declaredAreas.keep`, `Region.nearGlobal`), staying while a box covers it; the ring beside a
   ticking area inside such a box is loaded at once (`loadDeclaredRings`). `player/spawnhold.go`
   declares 112 blocks around a player's own spawn point while it is online;
   `player/maphold.go` 128 blocks around each player a map follows, moved

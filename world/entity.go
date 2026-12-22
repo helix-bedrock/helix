@@ -999,6 +999,22 @@ func (r *Region) arriveEntity(e *Entity) {
 	})
 }
 
+// nearGlobal reports whether the chunk at pos, or one next to it, holds one of the region's
+// entities that ticks anywhere (a global one, such as a player's thrown pearl) and is no player.
+// Runs: owner.
+func (r *Region) nearGlobal(pos mcdb.ChunkPos) bool {
+	for dx := int32(-1); dx <= 1; dx++ {
+		for dz := int32(-1); dz <= 1; dz++ {
+			for _, e := range r.byChunk[mcdb.ChunkPos{pos[0] + dx, pos[1] + dz}] {
+				if e.conf.TickAnywhere && e.conf.Viewer == nil && !e.gone {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+
 // unloadChunkEntities unloads the entities of a chunk that unloads, except
 // players', which go with their viewers.
 func (r *Region) unloadChunkEntities(pos mcdb.ChunkPos) {

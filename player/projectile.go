@@ -2115,11 +2115,35 @@ func (p *Player) projectileKnockback(flight mgl32.Vec3, punch float32) {
 	p.flush()
 }
 
-// teleportOwner moves who threw it to where it landed, with BDS's fall damage. A thrower in
-// another region by now stays where it is.
+// teleportOwner moves who threw it to where it landed, with BDS's fall damage. BDS finds the
+// thrower anywhere in the pearl's dimension, however far: one in another region by now is
+// moved at its own next tick.
 func (t *Projectile) teleportOwner(r *world.Region, at mgl32.Vec3) {
 	p := t.owner
-	if p == nil || p.dead() || p.entity == nil || p.entity.Region() != r {
+	if p == nil || p.dead() || p.entity == nil {
+		return
+	}
+	if p.entity.Region() == r {
+		p.pearlTeleport(at)
+		return
+	}
+	dim := r.Dimension()
+	p.Run(func(p *Player) {
+		if p.dim == dim {
+			p.pearlTeleport(at)
+		}
+	})
+}
+
+// pearlTeleport moves the player to at, where its pearl landed, as BDS's projectile teleport:
+// the pearl's sound where it left and where it arrived, then fall damage. Runs: the player's
+// region.
+func (p *Player) pearlTeleport(at mgl32.Vec3) {
+	if p.dead() || p.entity == nil || p.moving != nil {
+		return
+	}
+	r := p.entity.Region()
+	if r == nil {
 		return
 	}
 	eyes := at.Add(mgl32.Vec3{0, posHeight, 0})
@@ -2129,6 +2153,7 @@ func (t *Projectile) teleportOwner(r *world.Region, at mgl32.Vec3) {
 		return
 	}
 	p.move.fall = 0
+	p.moveZones(eyes)
 	p.send(&packet.MovePlayer{
 		EntityRuntimeID: p.runtimeID, Position: eyes, Pitch: rot.Pitch, Yaw: rot.Yaw, HeadYaw: rot.HeadYaw,
 		Mode: packet.MoveModeTeleport, Tick: p.entity.Tick(),
