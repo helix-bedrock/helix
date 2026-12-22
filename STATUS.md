@@ -331,6 +331,11 @@ commits.
   a slime split or /summon. Natural spawns persist only when their spawn rule has
   `minecraft:is_persistent`; spawner mobs never do. Assumed: every hatch counts (BDS lists
   chicks and turtles; sniffers and happy ghasts not checked).
+- **Entity and projectile order (measured on BDS 1.26.70, not in game, helix#63):** entities tick
+  newest first; projectiles fly after them, a chunk's oldest first, what players threw newest
+  first, and hit wind charges, ghast fireballs, wither skulls, shulker bullets and llama spit.
+  The chunks round a player tick in an order drawn anew every second. Open: the order of a
+  thrown projectile against one that nobody threw.
 - **Projectile events (tested with bots, not in game):** `OnProjectileLaunch` hears a player, a
   mob or a dispenser launch a projectile (a throw, a bow or crossbow shot, a trident, a mob's shot)
   before it enters the world, and may change it or refuse it: a refused launch costs the player

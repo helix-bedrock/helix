@@ -310,6 +310,7 @@ func (r *Region) loadEntities(c *Chunk) bool {
 		return false
 	}
 	took := false
+	before := r.d.sched.entries.Load()
 	kept := c.col.Entities[:0]
 	for _, saved := range c.col.Entities {
 		if (*load)(r, c.pos, saved) {
@@ -319,7 +320,31 @@ func (r *Region) loadEntities(c *Chunk) bool {
 		kept = append(kept, saved)
 	}
 	c.col.Entities = kept
+	if took {
+		r.turnLoaded(c.pos, before)
+	}
 	return took
+}
+
+// turnLoaded turns round the chunk's list of the entities that came into it after the count of
+// entries before: those just loaded. On BDS 1.26.70 projectiles loaded with a chunk fly the
+// last saved first, however often they were saved and loaded, while their other ticks stay the
+// newest first (measured, helix-bedrock/helix#63).
+func (r *Region) turnLoaded(pos mcdb.ChunkPos, before uint64) {
+	list := r.byChunk[pos]
+	n := len(list)
+	for n > 0 && list[n-1].entered > before {
+		n--
+	}
+	loaded := slices.Clone(list[n:])
+	for _, e := range loaded {
+		dropFrom(r.byChunk, pos, e)
+		r.dropActor(e)
+	}
+	for _, e := range slices.Backward(loaded) {
+		e.entered = 0
+		r.indexChunk(e)
+	}
 }
 
 // holdsSaved reports whether a live entity in the chunk at pos is saved with
@@ -334,11 +359,11 @@ func (r *Region) holdsSaved(pos mcdb.ChunkPos) bool {
 }
 
 // entitiesToSave returns the chunk's saved entities the engine does not run
-// plus the live ones, and whether there were any live ones.
+// plus the live ones, the oldest first, and whether there were any live ones.
 func (r *Region) entitiesToSave(c *Chunk) ([]chunk.Entity, bool) {
 	all := slices.Clip(c.col.Entities)
 	live := false
-	for _, e := range r.byChunk[c.pos] {
+	for _, e := range slices.SortedFunc(slices.Values(r.byChunk[c.pos]), byRuntimeID) {
 		if e.conf.Save == nil {
 			continue
 		}
