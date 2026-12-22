@@ -41,6 +41,7 @@ const (
 func botScenarios() []Scenario {
 	return []Scenario{
 		{Name: "players", About: "n bots sprinting about the area, sending input 20 times a second", Unit: "bots", Bot: walker},
+		{Name: "standers", About: "n bots standing still, sending input 20 times a second as an idle client does", Unit: "bots", Bot: stander},
 		{Name: "breakers", About: "n creative bots each breaking two blocks a second on its own patch", Unit: "bots", Bot: creativeBreaker, BotMode: creative},
 		{Name: "miners", About: "n survival bots each mining blocks by hand on its own patch, server-side break time", Unit: "bots", Bot: survivalMiner, BotMode: player.GameModeSurvival},
 		{Name: "explorers", About: "n bots flying out from spawn over vanilla terrain and back: generation, loading, saving", Unit: "bots", Bot: explorer, BotMode: creative, WorldType: "vanilla"},
@@ -50,6 +51,14 @@ func botScenarios() []Scenario {
 		},
 		{Name: "joins", About: "n bots joining at once and leaving again, every ten seconds", Unit: "bots", Tick: tickJoins},
 	}
+}
+
+// stander stands on its spot.
+func stander(w *World, b *Bot, i, tick int) []protocol.PlayerBlockAction {
+	if tick == 0 {
+		b.MoveTo(w.spotOf(i, 3))
+	}
+	return nil
 }
 
 // walker sprints about the area, turning now and then and turning back at its edge.

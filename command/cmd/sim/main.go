@@ -30,7 +30,17 @@ import (
 	"github.com/helix-bedrock/helix/world"
 )
 
+// botClient, as the first argument, makes this process the bots of a run with -botproc.
+const botClient = "-botclient"
+
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == botClient {
+		if err := sim.ServeBots(context.Background(), os.Args[2:], os.Stdin, os.Stdout); err != nil {
+			fmt.Fprintln(os.Stderr, "sim: bots:", err)
+			os.Exit(1) //nolint:forbidigo // the run reads the exit status, and ServeBots has cleaned up
+		}
+		return
+	}
 	if err := run(); err != nil {
 		fmt.Fprintln(os.Stderr, "sim:", err)
 		os.Exit(1) //nolint:forbidigo // scripts read the tool's exit status, and run has cleaned up
@@ -42,7 +52,7 @@ type options struct {
 	scenario, counts, jsonPath string
 	ticksPath, slowTrace       string
 	slowOver                   time.Duration
-	list                       bool
+	list, botProc              bool
 	logLevel, memProfile       string
 	cpuProfile, pprofAddr      string
 	size                       int
@@ -58,6 +68,7 @@ func parseFlags() options {
 	flag.StringVar(&o.ticksPath, "ticks", "", "write every measured region tick as CSV to this file: region, start and length in us, entities, then each phase")
 	flag.StringVar(&o.slowTrace, "slowtrace", "", "write the execution trace around the first tick longer than -slow to this file")
 	flag.DurationVar(&o.slowOver, "slow", world.TickDuration, "how long a tick must take for -slowtrace")
+	flag.BoolVar(&o.botProc, "botproc", false, "run the bots in a process of their own, so heap and CPU are the server's alone")
 	flag.BoolVar(&o.list, "list", false, "list the scenarios and exit")
 	flag.IntVar(&o.size, "size", 0, "side in blocks of the loaded square (0: the scenario's own)")
 	flag.IntVar(&o.conf.Cores, "cores", 0, "tick cores (0: one per CPU)")
@@ -94,6 +105,13 @@ func run() error {
 	counts, err := parseCounts(o.counts)
 	if err != nil {
 		return err
+	}
+	if o.botProc {
+		self, err := os.Executable()
+		if err != nil {
+			return err
+		}
+		o.conf.BotProcess = []string{self, botClient}
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
@@ -161,6 +179,9 @@ func heapProfile(path string) func(sc sim.Scenario, n int) error {
 		if err != nil {
 			return err
 		}
+		// Twice: a sync.Pool lets go of what it holds only at the second collection, and what
+		// is only in a pool is not needed.
+		runtime.GC()
 		runtime.GC()
 		if err := pprof.WriteHeapProfile(f); err != nil {
 			_ = f.Close()

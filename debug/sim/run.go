@@ -88,6 +88,13 @@ func measure(ctx context.Context, conf Config, w *World, sc Scenario, n int) (Re
 	if length <= 0 {
 		length = DefaultMeasure
 	}
+	if len(conf.BotProcess) > 0 && sc.Bot != nil && n > 0 {
+		end, err := startRemoteLoad(ctx, w, conf.BotProcess, &sc, n)
+		if err != nil {
+			return Report{}, err
+		}
+		defer end()
+	}
 	bs, err := startLoad(ctx, w, sc, n)
 	if err != nil {
 		return Report{}, err
@@ -132,6 +139,28 @@ func measure(ctx context.Context, conf Config, w *World, sc Scenario, n int) (Re
 	}
 	bs.addTo(&rep, bs.movesSoFar()-movesBefore)
 	return rep, nil
+}
+
+// startRemoteLoad joins the scenario's bots from their own process, runs its Start and sets
+// the bots going; what is left of sc after that is its Tick. The func it returns ends them.
+func startRemoteLoad(ctx context.Context, w *World, process []string, sc *Scenario, n int) (func(), error) {
+	rb, err := w.startRemote(ctx, process, *sc, n)
+	if err != nil {
+		return nil, err
+	}
+	err = w.setGameMode(ctx, n, sc.BotMode)
+	if err == nil && sc.Start != nil {
+		err = sc.Start(ctx, w, n)
+	}
+	if err == nil {
+		err = rb.start()
+	}
+	if err != nil {
+		rb.close()
+		return nil, err
+	}
+	sc.Bot, sc.Start = nil, nil
+	return rb.close, nil
 }
 
 // startLoad joins the scenario's bots, if it has any, runs its Start and sets the bots

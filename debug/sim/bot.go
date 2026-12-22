@@ -50,8 +50,8 @@ func keptPackets() map[uint32]bool {
 	}
 }
 
-// Bot is a client in the same process: it logs in like a vanilla client over a memory
-// connection, then sends PlayerAuthInput every tick as a client does, and whatever
+// Bot is a client in the same process, or one process of bots: it logs in like a vanilla
+// client over a memory or loopback connection, then sends PlayerAuthInput every tick as a client does, and whatever
 // actions its scenario gives it.
 type Bot struct {
 	Name string
@@ -136,11 +136,16 @@ func joinAs(ctx context.Context, tr *network.Memory, id login.IdentityData, self
 // joinCapturing is joinAs that also writes every packet received, from the first, to
 // capture (when not nil) in the capture tool's format, so its dump tools read Helix too.
 func joinCapturing(ctx context.Context, tr *network.Memory, id login.IdentityData, selfSigned string, seed uint64, lat *latencies, capture io.Writer, record ...uint32) (*Bot, error) {
-	name := id.DisplayName
 	mc, err := tr.Dial()
 	if err != nil {
 		return nil, fmt.Errorf("sim: dial: %w", err)
 	}
+	return joinOver(ctx, mc, id, selfSigned, seed, lat, capture, record...)
+}
+
+// joinOver is joinCapturing over a connection that is open already.
+func joinOver(ctx context.Context, mc conn.Transport, id login.IdentityData, selfSigned string, seed uint64, lat *latencies, capture io.Writer, record ...uint32) (*Bot, error) {
+	name := id.DisplayName
 	key, err := ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
 	if err != nil {
 		return nil, err

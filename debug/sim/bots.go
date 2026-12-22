@@ -7,9 +7,11 @@ import (
 	"time"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/google/uuid"
 	"github.com/helix-bedrock/helix/player"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
+	"github.com/helix-bedrock/protocol/login"
 )
 
 const (
@@ -33,8 +35,20 @@ type bots struct {
 	joined time.Duration
 }
 
-// joinBots logs n bots in, joinAtOnce at a time, and gives them the game mode.
+// joinBots logs n bots in and gives them the game mode.
 func (w *World) joinBots(ctx context.Context, n int, mode int32) (*bots, error) {
+	bs, err := w.login(ctx, n)
+	if err != nil {
+		return nil, err
+	}
+	return bs, w.setGameMode(ctx, n, mode)
+}
+
+// botName is bot i's player name.
+func botName(i int) string { return fmt.Sprintf("bot%d", i) }
+
+// login logs n bots in, joinAtOnce at a time.
+func (w *World) login(ctx context.Context, n int) (*bots, error) {
 	bs := &bots{list: make([]*Bot, n), stop: make(chan struct{})}
 	start := time.Now()
 	sem := make(chan struct{}, joinAtOnce)
@@ -46,7 +60,7 @@ func (w *World) joinBots(ctx context.Context, n int, mode int32) (*bots, error) 
 		go func() {
 			defer wg.Done()
 			defer func() { <-sem }()
-			b, err := newBot(ctx, w.memory, fmt.Sprintf("bot%d", i), uint64(botSeed+i), &bs.lat) //nolint:gosec // small
+			b, err := w.loginBot(ctx, i, &bs.lat)
 			if err != nil {
 				errs <- err
 				return
@@ -61,15 +75,25 @@ func (w *World) joinBots(ctx context.Context, n int, mode int32) (*bots, error) 
 		return nil, err
 	}
 	bs.joined = time.Since(start)
-	return bs, w.setGameMode(ctx, bs.list, mode)
+	return bs, nil
 }
 
-// setGameMode gives every bot's player the game mode, on the owner of its entity.
-func (w *World) setGameMode(ctx context.Context, list []*Bot, mode int32) error {
-	for _, b := range list {
-		p, ok := w.Host.FindName(b.Name)
+// loginBot logs bot i in.
+func (w *World) loginBot(ctx context.Context, i int, lat *latencies) (*Bot, error) {
+	c, err := w.dial()
+	if err != nil {
+		return nil, fmt.Errorf("sim: dial: %w", err)
+	}
+	id := login.IdentityData{Identity: uuid.NewString(), DisplayName: botName(i)}
+	return joinOver(ctx, c, id, uuid.NewString(), uint64(botSeed+i), lat, nil) //nolint:gosec // small
+}
+
+// setGameMode gives the player of each of the first n bots the game mode, on the owner of its entity.
+func (w *World) setGameMode(ctx context.Context, n int, mode int32) error {
+	for i := range n {
+		p, ok := w.Host.FindName(botName(i))
 		if !ok {
-			return fmt.Errorf("sim: %s is not online", b.Name)
+			return fmt.Errorf("sim: %s is not online", botName(i))
 		}
 		if err := w.Do(ctx, chunkOf(p.State().Position), func(*world.Region) { p.SetGameMode(mode) }); err != nil {
 			return err

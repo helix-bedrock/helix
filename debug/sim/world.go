@@ -22,6 +22,7 @@ import (
 	"log/slog"
 	"math"
 	"math/rand/v2"
+	"net"
 	"os"
 	"time"
 
@@ -31,6 +32,7 @@ import (
 	"github.com/helix-bedrock/helix/player"
 	"github.com/helix-bedrock/helix/server/network"
 	"github.com/helix-bedrock/helix/world"
+	"github.com/helix-bedrock/protocol/conn"
 	"github.com/helix-bedrock/world/mcdb"
 )
 
@@ -73,6 +75,10 @@ type Config struct {
 	Ticks io.Writer
 	// SlowTrace, when set, writes the execution trace of the first slow tick measured.
 	SlowTrace *SlowTrace
+	// BotProcess, when set, is a program and its first arguments that calls ServeBots with the
+	// arguments added to them: a scenario's bots then run in that process, outside the
+	// run's heap and CPU. The report has no action delays or movement counts then.
+	BotProcess []string
 	// Warmup is how long the load runs before measuring, Measure how long it is measured.
 	// Zero means DefaultWarmup and DefaultMeasure.
 	Warmup, Measure time.Duration
@@ -90,6 +96,9 @@ type World struct {
 	size    int32
 	surface float32
 	memory  *network.Memory
+	// dial opens a bot's connection; bots listens for the bots of another process, if any.
+	dial    func() (conn.Transport, error)
+	bots    net.Listener
 	ticket  *world.Ticket
 	cancel  context.CancelFunc
 	done    chan error
@@ -108,8 +117,20 @@ func Start(ctx context.Context, conf Config, size int32) (*World, error) {
 		return nil, err
 	}
 	w.memory = network.NewMemory()
-	s, err := helix.New(serverConfig(conf, dir, w.memory))
+	w.dial = func() (conn.Transport, error) { return w.memory.Dial() }
+	sconf := serverConfig(conf, dir, w.memory)
+	if len(conf.BotProcess) > 0 {
+		if w.bots, err = (&net.ListenConfig{}).Listen(ctx, "tcp", loopback); err != nil {
+			w.removeTemp()
+			return nil, fmt.Errorf("sim: listen for bots: %w", err)
+		}
+		sconf.Transports = append(sconf.Transports, tcpTransport{w.bots})
+	}
+	s, err := helix.New(sconf)
 	if err != nil {
+		if w.bots != nil {
+			_ = w.bots.Close()
+		}
 		w.removeTemp()
 		return nil, fmt.Errorf("sim: new server: %w", err)
 	}
