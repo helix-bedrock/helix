@@ -29,7 +29,7 @@ func (p pathfinder) settings() *path.Settings {
 	m := p.m
 	return &path.Settings{
 		Box: m.body.Box, Width: m.body.Width, Height: m.body.Height, Pos: m.body.Pos,
-		MinY: float32(pathWorld{&m.v}.MinY()), StepHeight: max(1.2, m.body.MaxAutoStep),
+		MinY: float32(pathWorld{&m.v}.MinY()), StepHeight: m.pathStep(),
 		Swim: m.flags.Has(nav.ActorCanSwim), Fly: m.flags.Has(nav.ActorCanFly), Walk: m.flags.Has(nav.ActorCanWalk),
 		InWater: m.body.WasInWater, MobGriefing: m.rt.Env.MobGriefing(),
 		DoorOpener: m.flags.Has(behavior.FlagDoorOpener), DoorBreaker: m.flags.Has(behavior.FlagDoorBreaker),
@@ -92,6 +92,19 @@ func (m *Mob) readPathSettings() {
 	if c := m.states.BreakBlocks; c != nil {
 		m.breakable = m.rt.Blocks.nameMatcher(c.Blocks)
 	}
+}
+
+// minPathStep is the height every mob's path may step up, by a jump if need be.
+const minPathStep float32 = 1.2
+
+// pathStep is the height the mob's path may step up: its auto step when that is higher than
+// a jump. BDS takes minecraft:variable_max_auto_step's base value, also while the mob may
+// not jump (a camel on honey) or is steered.
+func (m *Mob) pathStep() float32 {
+	if m.states != nil && m.states.VariableMaxAutoStep != nil {
+		return max(minPathStep, m.states.VariableMaxAutoStep.Base)
+	}
+	return max(minPathStep, m.body.MaxAutoStep)
 }
 
 func (p pathfinder) flags() path.Flags {
