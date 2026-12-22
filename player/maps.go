@@ -113,6 +113,9 @@ type mapTracked struct {
 	x0, z0, x1, z1 int32
 	ticks          int32
 	round          uint64
+	// hold keeps the chunks around where the map last saw the player loaded, as BDS does for
+	// each one a map follows (maphold.go).
+	hold *world.AreaHold
 }
 
 // mapStore holds the maps loaded from the world and made since, by ID.
@@ -446,6 +449,7 @@ func (s *Host) trackPlayers(d *mapData, now int64) {
 			d.tracked[o.uniqueID] = t
 		}
 		t.round = d.trackRound
+		t.holdAround(state.Region.Dimension(), state.Position)
 		dx := int32(math.Round(float64((state.Position[0] - float32(d.x)) / scale)))
 		dz := int32(math.Round(float64((state.Position[2] - float32(d.z)) / scale)))
 		kind := byte(mapDecorationPlayer)
@@ -486,6 +490,7 @@ func (s *Host) trackPlayers(d *mapData, now int64) {
 			if _, holds := d.carried[id]; t.changed && holds {
 				continue
 			}
+			t.releaseHold()
 			delete(d.tracked, id)
 		}
 	}
