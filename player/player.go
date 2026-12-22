@@ -206,6 +206,10 @@ type Player struct {
 	// sleep is where the player is with sleeping, spawn its own respawn point (a bed).
 	sleep sleepState
 	spawn spawnPointState
+	// spawnHold keeps the chunks around spawn loaded while the player is online; spawnHeld is the
+	// spawn point it was placed for (spawnhold.go).
+	spawnHold *world.AreaHold
+	spawnHeld spawnPointState
 	// reseatTicks counts down the ticks a joining player looks for the cushion it left on.
 	reseatTicks int32
 	window      windowState

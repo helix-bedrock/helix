@@ -211,6 +211,8 @@ func (p *Player) leaveWorld(fallback lastPlace) {
 	case <-time.After(removeWait):
 		p.s.log.Warn("player entity not removed in time; saving the last position read", "name", p.name)
 	}
+	// The region no longer ticks the player, so its spawn hold is ours to let go.
+	p.releaseSpawnHold()
 	p.save(at.pos, at.rot)
 	p.currentViewer().Close()
 }

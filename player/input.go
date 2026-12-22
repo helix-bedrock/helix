@@ -145,6 +145,7 @@ func (p *Player) handleInput(*world.Entity) {
 	p.tickChest()
 	p.tickUILeftovers()
 	p.tickMaps()
+	p.tickSpawnHold()
 	p.s.checkVoid(p.entity)
 	p.publishState()
 }
