@@ -236,6 +236,9 @@ func TestClockLineHeldAcross(t *testing.T) {
 	})
 	at := cube.Pos{19, surfaceY, 8}
 	beside.wait(t, w, "the wire never got power", func(r *world.Region) bool { return w.circuits.Signal(r, at) == 8 })
+	// The chunks to hold are looked for every ten ticks. Before the first look only the zone has
+	// them, and they would go with it for as long as it takes to load them again.
+	w.pass(15)
 	w.leave.Move(mcdb.ChunkPos{-9, 0}, 12)
 	time.Sleep(time.Second)
 	if !here.loaded(w) || !beside.loaded(w) {
