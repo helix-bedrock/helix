@@ -151,6 +151,8 @@ type Mob struct {
 	awayIDs []int64
 	// wither is a wither's own state, nil for any other mob (wither.go).
 	wither *witherBoss
+	// strider is a strider's ride through lava, for the achievement.
+	strider striderRide
 	// dragonBar is an ender dragon's boss bar, nil until its first tick and on every other mob.
 	dragonBar *mobBossBar
 	// witherNew is set on a wither that just appeared until its first tick starts it.
@@ -458,6 +460,9 @@ func (m *Mob) apply(e *world.Entity) {
 	if !m.m.Dead() {
 		m.tickWitch()
 	}
+	if m.m.Type() == entityname.Strider {
+		m.tickStriderRide(e.Region())
+	}
 	if m.tickWither(e.Region()); m.gone {
 		return
 	}
@@ -582,6 +587,9 @@ func (m *Mob) hurt(amount float32, by *Player, cause DamageCause) float32 {
 	if m.sniped(by, cause) {
 		by.awardAchievement(protocol.AchievementSniperDuel)
 	}
+	if m.iceBalled(by) {
+		by.awardAchievement(protocol.AchievementWhatGoesAroundComesAround)
+	}
 	if by != nil {
 		by.hurtMob(m.m.ID())
 	}
@@ -620,6 +628,9 @@ func (m *Mob) hurtWith(amount float32, by behavior.ID, cause DamageCause, ignore
 	dealt += m.absorbed
 	if dealt <= 0 {
 		return 0
+	}
+	if cause == DamageFall && m.m.Type() == entityname.Pig {
+		m.awardPigFall(r)
 	}
 	// BDS takes Absorption away once its health is used up.
 	if m.absorption <= 0 {

@@ -343,6 +343,7 @@ func (p *Player) sendSlot(i int) {
 // changed.
 func (p *Player) sendEquipment() {
 	if p.armorChanged() {
+		p.awardNetherite()
 		p.showArmor()
 	}
 	if p.offhandChanged() {

@@ -6,6 +6,7 @@ import (
 	"github.com/helix-bedrock/entity/state"
 	"github.com/helix-bedrock/helix/mob"
 	"github.com/helix-bedrock/helix/world"
+	"github.com/helix-bedrock/protocol"
 
 	"github.com/helix-bedrock/helix-data/entityname"
 
@@ -42,6 +43,11 @@ func (m *Mob) Born(_ *mob.Mob, b state.Birth) behavior.Actor {
 	baby.m.Trust(b.Trusted[0], b.Trusted[1])
 	if !m.breedAllowed(r, baby, b.Partner, b.LoveCause) || !baby.spawn(r, SpawnBreeding) {
 		return nil
+	}
+	if baby.m.Type() == entityname.Mule {
+		if p := m.s.ownerPlayer(r, b.LoveCause); p != nil {
+			p.awardAchievement(protocol.AchievementArtificialSelection)
+		}
 	}
 	return baby.m.Snapshot()
 }

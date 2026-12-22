@@ -26,6 +26,8 @@ github.com/helix-bedrock/nethernet v0.0.0-20261205175001-b6f1fcd9e047 h1:2Co9jYR
 github.com/helix-bedrock/nethernet v0.0.0-20261205175001-b6f1fcd9e047/go.mod h1:J327ERGDLacc6afyvQ59yQ8QHnlTOR1zK7lRa8fvtb0=
 github.com/helix-bedrock/protocol v0.0.0-20261221231038-e086d52cc786 h1:5HGsBl0NCbtchH9147FDSf7uj9GVJFJKzzQXk6IRsBs=
 github.com/helix-bedrock/protocol v0.0.0-20261221231038-e086d52cc786/go.mod h1:HYQWtSizw4Alq6XuFyRd4jHm1OL8JjueHzXFHG+hO3M=
+github.com/helix-bedrock/protocol v0.0.0-20261222001105-0d3efd6be390 h1:xOl3zT+WL5qlTqvDfwpPf7wev30aQMrQRElAMsCZXyc=
+github.com/helix-bedrock/protocol v0.0.0-20261222001105-0d3efd6be390/go.mod h1:HYQWtSizw4Alq6XuFyRd4jHm1OL8JjueHzXFHG+hO3M=
 github.com/helix-bedrock/raknet v0.0.0-20261203184535-bc6f52a13018 h1:1viZX8G474l3DU+NR40BLUkHPGa+jxpgolDgGYX6rNY=
 github.com/helix-bedrock/raknet v0.0.0-20261203184535-bc6f52a13018/go.mod h1:yQ1PGHcnA4woFMDY+OWLn49Rwp81/oZzcceMTNYCRms=
 github.com/helix-bedrock/redstone v0.0.0-20261219040832-194cdd8255bf h1:gmtvdAfyoBr6kCyO+rrhF5ijBWT0h9xF2ieo6bIbiE8=

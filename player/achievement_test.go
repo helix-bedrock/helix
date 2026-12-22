@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/entity/behavior"
 
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/protocol"
@@ -96,6 +97,59 @@ func TestMobAchievements(t *testing.T) {
 		stand(50)
 		if !near.sniped(p, causeProjectile) || near.sniped(p, DamageEntityAttack) {
 			t.Error("50 blocks counts for an arrow only")
+		}
+	})
+}
+
+// TestStriderRide checks when a strider's ride through lava counts: more than 50 blocks from where
+// it began in the overworld, without leaving the lava or losing the rider, and once per strider.
+func TestStriderRide(t *testing.T) {
+	const rider = behavior.ID(5)
+	at := func(x float32) mgl32.Vec3 { return mgl32.Vec3{x, 30, 0} }
+	var s striderRide
+	for i, c := range []struct {
+		// x is where the strider is, rider who rides it through lava, NoID outside lava.
+		x     float32
+		rider behavior.ID
+		// overworld is if a ride can begin, want if the rider gets the achievement.
+		overworld, want bool
+	}{
+		{0, rider, false, false}, {60, rider, false, false}, {100, rider, true, false}, {150, rider, true, false},
+		{151, behavior.NoID, true, false}, {152, rider, true, false}, {202, rider, true, false}, {202.5, rider, true, true},
+		{0, rider, true, false}, {100, rider, true, false},
+	} {
+		if got := s.step(at(c.x), c.rider, c.overworld); got != c.want {
+			t.Errorf("step %d: %v", i, got)
+		}
+	}
+}
+
+// TestIceBalled checks that only an ice ball a survival player threw counts, and only on a
+// frostbite.
+func TestIceBalled(t *testing.T) {
+	p, d, _ := cartWorld(t, "minecraft:stone", nil)
+	at := mgl32.Vec3{4.5, 65, 4.5}
+	var o *Mob
+	onRegion(d, func(*world.Region) { o, _ = p.s.SpawnMobEvent(d, entityname.Frostbite, at, 0, "") })
+	if o == nil {
+		t.Skip("no frostbite")
+	}
+	ticks := 0
+	waitRegion(t, d, func(*world.Region) bool { ticks++; return ticks > 5 })
+	onRegion(d, func(*world.Region) {
+		p.flush = func() {}
+		p.gameMode = GameModeSurvival
+		o.struckBy = nameIceBall
+		if o.iceBalled(p) {
+			t.Error("a living frostbite counts")
+		}
+		o.hurt(1000, p, causeProjectile)
+		if !o.iceBalled(p) || o.iceBalled(nil) {
+			t.Error("a frostbite killed by an ice ball counts for its thrower")
+		}
+		p.gameMode = GameModeCreative
+		if o.iceBalled(p) {
+			t.Error("a creative player counts")
 		}
 	})
 }

@@ -6,6 +6,7 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
+	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
 
@@ -345,6 +346,9 @@ func (t *Projectile) splashOn(target effectTaker, effects []ActiveEffect, scale 
 			}
 		}
 		target.takeEffect(ActiveEffect{ID: eff.ID, Amplifier: eff.Amplifier, Duration: ticks})
+		if o, ok := target.(*Mob); ok && t.owner != nil && eff.ID == EffectPoison && t.spec.ID == nameSplashPotion && o.m.Type() == entityname.Witch {
+			t.owner.awardAchievement(protocol.AchievementTasteOfYourOwnMedicine)
+		}
 	}
 }
 

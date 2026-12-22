@@ -29,9 +29,16 @@ func (m *Mob) TimeOfDay() float32 {
 	return 0
 }
 
+// GiftHooks is what an engine that wants to know of gifts implements on its Hooks.
+type GiftHooks interface {
+	// GiftDropped runs after the mob dropped a gift (drop_item_for) for the entity to.
+	GiftDropped(m *Mob, to behavior.ID)
+}
+
 // DropGift implements behavior.Gifter. BDS then posts a script event, which Helix has not.
-func (m *Mob) DropGift(table string, pickupDelay int32, _ behavior.ID) {
+func (m *Mob) DropGift(table string, pickupDelay int32, to behavior.ID) {
 	m.do(op{kind: opDropLoot, name: table, at: m.Pos(), id: behavior.NoID, n: pickupDelay})
+	m.do(op{kind: opGiftDropped, id: to})
 }
 
 // DropLoot implements behavior.MobEater: the prey's loot drops at p, at Apply.
@@ -55,6 +62,11 @@ func (m *Mob) runOtherOp(o *op) {
 	case opDropLoot:
 		if h, ok := m.hooks.(LootHooks); ok {
 			h.DropLoot(m, o.name, o.at, o.id, o.n)
+		}
+		return
+	case opGiftDropped:
+		if h, ok := m.hooks.(GiftHooks); ok {
+			h.GiftDropped(m, o.id)
 		}
 		return
 	case opSpawnProjectile:

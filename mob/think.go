@@ -61,6 +61,8 @@ const (
 	opRaidBlock
 	opSpawnProjectile
 	opDropLoot
+	// opGiftDropped tells the engine that the mob dropped a gift for the entity id.
+	opGiftDropped
 	opSetVelocityOf
 	opRemoveActor
 	opMakeJump
@@ -330,7 +332,7 @@ func (m *Mob) run(o op) {
 		if e, ok := env.(GardenEnv); ok {
 			e.RaidBlock(r, o.pos, m.id)
 		}
-	case opSpawnProjectile, opDropLoot, opSetVelocityOf, opRemoveActor, opMakeJump, opAlertFriend, opLevelEventData,
+	case opSpawnProjectile, opDropLoot, opGiftDropped, opSetVelocityOf, opRemoveActor, opMakeJump, opAlertFriend, opLevelEventData,
 		opSetMingle, opDropHorn:
 		m.runOtherOp(&o)
 	case opGiveEffect, opRemoveEffect, opClearEffects, opDrinkPotion:

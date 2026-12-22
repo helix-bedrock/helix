@@ -9,6 +9,7 @@ import (
 	"github.com/helix-bedrock/entity/definition"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
+	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/nbtkey"
@@ -153,6 +154,9 @@ func (p *Player) bucketMob(r *world.Region, o *Mob) bool {
 		ActionType: packet.AnimateActionSwingArm, EntityRuntimeID: p.runtimeID, SwingSource: packet.AnimateSwingSourceInteract,
 	}, p.viewer)
 	p.takeFilled(full)
+	if fishBucket(b.item) {
+		p.awardAchievement(protocol.AchievementImAMarineBiologist)
+	}
 	return true
 }
 
