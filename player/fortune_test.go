@@ -15,11 +15,13 @@ func TestFortuneAndAquaAffinity(t *testing.T) {
 	p, d := meleeScene(t)
 	pick := ItemStack{Name: "minecraft:diamond_pickaxe", Count: 1}
 	pos := cube.Pos{6, -1, 6}
+	// The mean of 3000 is 0.02 off as a rule, so the bounds of 0.2 are out of chance's reach.
+	const breaks = 3000
 	avg := func(held ItemStack) float32 {
 		p.inventory.main[p.inventory.held] = held
 		var n int
 		runIn(t, d, func(r *world.Region) {
-			for range 300 {
+			for range breaks {
 				setNamed(t, p, r, pos, "minecraft:diamond_ore", nil)
 				b, _ := r.Block(pos, 0)
 				drops, _ := p.blockDrops(r, pos, b)
@@ -30,7 +32,7 @@ func TestFortuneAndAquaAffinity(t *testing.T) {
 				}
 			}
 		})
-		return float32(n) / 300
+		return float32(n) / breaks
 	}
 	if plain, f3 := avg(pick), avg(pick.WithEnchant(enchantFortune, 3)); plain != 1 || f3 < 2 || f3 > 2.4 {
 		t.Errorf("diamonds a break: plain %v, Fortune III %v (want 1 and about 2.2)", plain, f3)
