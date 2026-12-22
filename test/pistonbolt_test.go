@@ -3,6 +3,7 @@ package test
 import (
 	"math"
 	"testing"
+	"time"
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/world"
@@ -269,16 +270,24 @@ func TestPistonBoltCarriesCart(t *testing.T) {
 	var got [][2]float32
 	var start mgl32.Vec3
 	run(func(*world.Region) { start = cart.Position() })
-	waitFor(t, "the bolt to run", func() bool {
-		var now int64
-		run(func(r *world.Region) {
-			now = r.CurrentTick()
-			if p := cart.Position(); (len(got) > 0 || p != start) && len(got) < len(want) {
-				got = append(got, [2]float32{p[0], p[2]})
-			}
-		})
-		return now >= tick+60
-	})
+	ran := make(chan struct{})
+	var look func(r *world.Region) // in every tick: a look now and then misses some
+	look = func(r *world.Region) {
+		if p := cart.Position(); (len(got) > 0 || p != start) && len(got) < len(want) {
+			got = append(got, [2]float32{p[0], p[2]})
+		}
+		if r.CurrentTick() >= tick+60 {
+			close(ran)
+			return
+		}
+		d.RunAt(mcdb.ChunkPos{}, look)
+	}
+	d.RunAt(mcdb.ChunkPos{}, look)
+	select {
+	case <-ran:
+	case <-time.After(2 * time.Minute):
+		t.Fatal("the bolt never ran")
+	}
 	for i, w := range want {
 		if i >= len(got) || math.Abs(float64(got[i][0]-w[0])) > 1e-3 || math.Abs(float64(got[i][1]-w[1])) > 1e-3 {
 			t.Fatalf("cart %d ticks after the first push at x, z %v, want %v", i, got, want)
