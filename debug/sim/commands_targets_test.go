@@ -96,6 +96,7 @@ func TestReplaceItemCommand(t *testing.T) {
 		{"replaceitem block 3 100 3 slot.container 0 stone", `-replaceitem.noContainer ["Pos(3,100,3)"]`},
 		{"setblock 3 100 3 lectern", ""},
 		{"replaceitem block 3 100 3 slot.container 0 stone", `+replaceitem.success ["slot.container" "0" "1" "Stone"]`},
+		{"replaceitem block 3 100 3 slot.container 0 keep dirt", `-replaceitem.failed ["none" "0" "1" "Dirt"]`},
 		{"setblock 3 100 3 chiseled_bookshelf", ""},
 		{"replaceitem block 3 100 3 slot.container 0 stone", `+replaceitem.success ["slot.container" "0" "1" "Stone"]`},
 		{"setblock 3 100 3 decorated_pot", ""},

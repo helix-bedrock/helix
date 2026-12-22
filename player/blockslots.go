@@ -66,9 +66,11 @@ func (s *Host) SlotsAt(r *world.Region, pos cube.Pos) (BlockSlots, bool) {
 		return BlockSlots{size: bookshelfSlots, item: be.Item, set: func(slot int, it ItemStack) { be.SetItem(r, pos, slot, it) }}, true
 	case *Lectern:
 		return BlockSlots{size: 1, item: func(int) ItemStack { return be.Book() }, set: func(_ int, it ItemStack) {
-			if it.Empty() || isLecternBook(it) {
-				be.SetBook(r, pos, it)
+			// BDS holds anything a command puts there, but only one of a book.
+			if isLecternBook(it) {
+				it.Count = 1
 			}
+			be.SetBook(r, pos, it)
 		}}, true
 	case *jukeboxEntity:
 		return BlockSlots{size: 1, item: func(int) ItemStack { return be.record }, set: func(_ int, it ItemStack) { be.replace(r, pos, it) }}, true
