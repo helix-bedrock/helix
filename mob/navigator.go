@@ -130,16 +130,25 @@ func (n *navigator) MoveTo(p behavior.Vec3, speed float32) bool {
 	return m.nv.MoveTo(pathWorld{&m.v}, &nm, pathfinder{m}, p, speed)
 }
 
+// pathTarget is the point a path to a leads to, as in BDS: the middle of its body for a
+// mob that can fly, its feet for the others.
+func (m *Mob) pathTarget(a behavior.Actor) behavior.Vec3 {
+	if m.flags.Has(nav.ActorCanFly) {
+		return a.AttachPos(attachBody)
+	}
+	return a.Pos()
+}
+
 func (n *navigator) MoveToActor(a behavior.Actor, speed float32) bool {
 	m := n.m
 	nm := m.navMob()
-	return m.nv.MoveToMob(pathWorld{&m.v}, &nm, pathfinder{m}, a.Pos(), speed)
+	return m.nv.MoveToMob(pathWorld{&m.v}, &nm, pathfinder{m}, m.pathTarget(a), speed)
 }
 
 func (n *navigator) PathTo(a behavior.Actor) (behavior.Pos, bool) {
 	m := n.m
 	nm := m.navMob()
-	return lastNode(m.nv.CreatePathToMob(&nm, pathfinder{m}, a.Pos()))
+	return lastNode(m.nv.CreatePathToMob(&nm, pathfinder{m}, m.pathTarget(a)))
 }
 
 // PathToStatus matches BDS's path test (1.26.60):
@@ -147,7 +156,7 @@ func (n *navigator) PathTo(a behavior.Actor) (behavior.Pos, bool) {
 func (n *navigator) PathToStatus(a behavior.Actor) (ok, complete bool) {
 	m := n.m
 	nm := m.navMob()
-	p := m.nv.CreatePathToMob(&nm, pathfinder{m}, a.Pos())
+	p := m.nv.CreatePathToMob(&nm, pathfinder{m}, m.pathTarget(a))
 	return p != nil, p != nil && p.Status == path.StatusComplete
 }
 

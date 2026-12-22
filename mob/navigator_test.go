@@ -3,6 +3,8 @@ package mob
 import (
 	"testing"
 
+	"github.com/helix-bedrock/entity/behavior"
+	"github.com/helix-bedrock/entity/nav"
 	"github.com/helix-bedrock/entity/state"
 )
 
@@ -17,5 +19,21 @@ func TestPathStep(t *testing.T) {
 	m.states = &state.Set{VariableMaxAutoStep: &state.VariableMaxAutoStepConfig{Base: 1.5625, Controlled: 1.0625, JumpPrevented: 0.5625}}
 	if got := m.pathStep(); got != 1.5625 {
 		t.Errorf("a variable step gives %v, want its base 1.5625", got)
+	}
+}
+
+// TestPathTarget checks that a flier paths to the middle of its target and a walker to the
+// target's feet.
+func TestPathTarget(t *testing.T) {
+	cow := &Mob{}
+	cow.body.Pos = behavior.Vec3{X: 3, Y: 64, Z: 5}
+	cow.body.Box.Min, cow.body.Box.Max = behavior.Vec3{X: 2.5, Y: 64, Z: 4.5}, behavior.Vec3{X: 3.5, Y: 65.3, Z: 5.5}
+	m := &Mob{}
+	if got := m.pathTarget(cow); got != cow.body.Pos {
+		t.Errorf("a walker goes to %v, want the feet %v", got, cow.body.Pos)
+	}
+	m.flags.Set(nav.ActorCanFly, true)
+	if got := m.pathTarget(cow); !near(got.X, 3) || !near(got.Y, 64.65) || !near(got.Z, 5) {
+		t.Errorf("a flier goes to %v, want 3 64.65 5", got)
 	}
 }
