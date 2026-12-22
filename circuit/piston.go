@@ -305,8 +305,8 @@ func (e *pistonEntity) pushEntities(r *world.Region, pos cube.Pos, dir pistonFac
 	}
 	// The arm pushes outwards after the blocks, also while a sticky one draws back, as BDS.
 	if expanding || e.sticky {
-		lo := mgl32.Vec3{float32(pos[0]), float32(pos[1]), float32(pos[2])}.Add(step.Mul(progress))
-		e.armPush(c, lo, step, nil, 0)
+		at := mgl32.Vec3{float32(pos[0]), float32(pos[1]), float32(pos[2])}
+		e.armPush(c, at.Add(step.Mul(progress)), at.Add(step.Mul(e.last)), step, nil, 0)
 	}
 	e.progress = progress
 }
@@ -339,8 +339,11 @@ func pushOut(lo, hi, eLo, eHi, travel mgl32.Vec3) (by mgl32.Vec3, ok bool) {
 
 // armPush moves entities out of the arm, a whole block with its low corner at lo. What the
 // engine says goes on pushing (a falling block) pushes what is in the next block too, not
-// itself again, up to pistonChainDepth blocks on, as BDS.
-func (e *pistonEntity) armPush(c *regionCircuit, lo, travel mgl32.Vec3, skip *world.Entity, depth int) {
+// itself again, up to pistonChainDepth blocks on, as BDS. was is the arm's low corner at the
+// start of the tick: an entity still inside that box (a push cut short by a cobweb or powder
+// snow left it there) is pushed that much further, as BDS's move pushes it out of the arm it
+// starts in on top of the push (helix-bedrock/helix#64). Only the arm itself (depth 0) has it.
+func (e *pistonEntity) armPush(c *regionCircuit, lo, was, travel mgl32.Vec3, skip *world.Entity, depth int) {
 	box := e.pistonBox()
 	if box == nil || depth > pistonChainDepth {
 		return
@@ -356,12 +359,21 @@ func (e *pistonEntity) armPush(c *regionCircuit, lo, travel mgl32.Vec3, skip *wo
 		if !ok {
 			continue
 		}
-		if by, in := pushOut(lo, hi, eLo, eHi, travel); in && e.moveEntity(c.r, o, Push{By: by, Arm: true}) {
+		by, in := pushOut(lo, hi, eLo, eHi, travel)
+		if !in {
+			continue
+		}
+		if depth == 0 {
+			if out, embedded := pushOut(was, was.Add(mgl32.Vec3{1, 1, 1}), eLo, eHi, travel); embedded {
+				by = by.Add(out)
+			}
+		}
+		if e.moveEntity(c.r, o, Push{By: by, Arm: true}) {
 			chain = append(chain, o)
 		}
 	}
 	for _, o := range chain {
-		e.armPush(c, lo.Add(travel), travel, o, depth+1)
+		e.armPush(c, lo.Add(travel), lo, travel, o, depth+1)
 	}
 }
 
