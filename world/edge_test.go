@@ -184,8 +184,8 @@ func TestGeneratedMobsAtFirstTick(t *testing.T) {
 	}
 }
 
-// TestTouchedChunk checks a chunk of the view past the ring loads, unticked, when a read in the
-// tick misses it, and is let go once it leaves the view.
+// TestTouchedChunk checks a chunk of the view past the ring is not loaded by a plain read, is
+// loaded, unticked, when something reaches it, and is let go once it leaves the view.
 func TestTouchedChunk(t *testing.T) {
 	reg := vanillaRegistry(t)
 	d, db := openDim(t, reg, t.TempDir())
@@ -198,12 +198,7 @@ func TestTouchedChunk(t *testing.T) {
 	held := heldChunks(d.conf.SimulationDistance, radius)
 	waitFor(t, "the zone and its ring", func() bool { return loadedChunks(d) == held })
 	far := mcdb.ChunkPos{7, 0}
-	runAt(t, d, mcdb.ChunkPos{}, func(r *Region) {
-		if _, ok := r.Block(cube.Pos{7*16 + 3, 64, 5}, 0); ok {
-			t.Error("the chunk past the ring is loaded before anything reached it")
-		}
-	})
-	// loaded reports whether the touched chunk is loaded and, if so, not ticking.
+	// loaded reports whether the far chunk is loaded and, if so, not ticking.
 	loaded := func() (in, unticked bool) {
 		done := make(chan [2]bool, 1)
 		if !d.RunIfLoaded(far, func(r *Region) {
@@ -215,15 +210,73 @@ func TestTouchedChunk(t *testing.T) {
 		got := <-done
 		return got[0], got[1]
 	}
-	waitFor(t, "the touched chunk", func() bool {
+	for range 3 {
+		runAt(t, d, mcdb.ChunkPos{}, func(r *Region) {
+			if _, ok := r.Block(cube.Pos{7*16 + 3, 64, 5}, 0); ok {
+				t.Error("the chunk past the ring is loaded before anything reached it")
+			}
+		})
+	}
+	if n := loadedChunks(d); n != held {
+		t.Fatalf("a plain read past the ring loaded chunks: %d loaded, want %d", n, held)
+	}
+	runAt(t, d, mcdb.ChunkPos{}, func(r *Region) {
+		if r.SetBlock(cube.Pos{7*16 + 3, 64, 5}, 0, reg.Blocks.Air()) {
+			t.Error("a write past the ring found the chunk loaded")
+		}
+	})
+	waitFor(t, "the reached chunk", func() bool {
 		in, unticked := loaded()
 		return in && unticked
 	})
-	// A region's count is published at the end of its tick.
-	waitFor(t, "a count of the zone, its ring and the touched chunk only", func() bool { return loadedChunks(d) == held+1 })
+	waitFor(t, "the zone, its ring and the reached chunk alone", func() bool { return loadedChunks(d) == held+1 })
 	v.Move(mcdb.ChunkPos{-2, 0}, radius)
-	waitFor(t, "the touched chunk to unload", func() bool {
+	waitFor(t, "the reached chunk to unload", func() bool {
 		in, _ := loaded()
 		return !in
 	})
+}
+
+// TestReachAhead checks an entity that ticks anywhere, flying out of the simulation zone at an
+// arrow's speed, finds every chunk of the view on its way loaded and is never stopped.
+func TestReachAhead(t *testing.T) {
+	reg := vanillaRegistry(t)
+	d, db := openDim(t, reg, t.TempDir())
+	defer func() { _ = db.Close() }()
+	defer func() { _ = d.Close() }()
+	v := d.AddViewer(func(packet.Packet) {}, func() {})
+	defer v.Close()
+	const radius = 8
+	v.Move(mcdb.ChunkPos{}, radius)
+	waitFor(t, "the zone and its ring", func() bool {
+		return loadedChunks(d) == heldChunks(d.conf.SimulationDistance, radius)
+	})
+	var mu sync.Mutex
+	stopped, end := 0, false
+	d.AddEntity(EntityConfig{
+		UniqueID: 9, RuntimeID: 9, Pos: mgl32.Vec3{40, 0, 8}, TickAnywhere: true,
+		Input: func(e *Entity) {
+			mu.Lock()
+			defer mu.Unlock()
+			if end {
+				return
+			}
+			pos := e.Position()
+			if pos[0] >= 8*16+8 {
+				end = true
+				return
+			}
+			if !e.Apply(Movement{Pos: pos.Add(mgl32.Vec3{3, 0, 0})}) {
+				stopped++
+			}
+		},
+	})
+	waitFor(t, "the entity to fly out", func() bool {
+		mu.Lock()
+		defer mu.Unlock()
+		return end
+	})
+	if stopped > 0 {
+		t.Errorf("stopped %d ticks at chunks still loading", stopped)
+	}
 }

@@ -446,7 +446,33 @@ func (t *Ticker) isRedstone(block uint32) bool { return t.kind(block) != kindNon
 func (t *Ticker) seedChunk(c *regionCircuit, pos mcdb.ChunkPos) {
 	c.r.FindBlocks(pos, t.isRedstone, func(p cube.Pos, block uint32) {
 		t.setup(c, p, block, true)
+		t.reachAcross(c.r, p, block)
 	})
+}
+
+// reachAcross loads the chunk beside pos, unticked (Region.Reach), when the block there carries
+// a signal on along a line and stands on its chunk's border: BDS has the whole view loaded, so
+// a redstone line, powered rails or a trip wire running on past the chunks Helix holds still
+// work there. Loaded when the line's own chunk loads, before a pulse comes along it.
+func (t *Ticker) reachAcross(r *world.Region, pos cube.Pos, block uint32) {
+	switch t.kind(block) {
+	case kindWire, kindRepeater, kindComparator, kindTorch, kindObserver, kindPoweredRail, kindTripWire:
+	default:
+		return
+	}
+	cx, cz := int32(pos[0]>>4), int32(pos[2]>>4) //nolint:gosec // block X and Z fit int32 chunks
+	switch pos[0] & 15 {
+	case 0:
+		r.Reach(mcdb.ChunkPos{cx - 1, cz})
+	case 15:
+		r.Reach(mcdb.ChunkPos{cx + 1, cz})
+	}
+	switch pos[2] & 15 {
+	case 0:
+		r.Reach(mcdb.ChunkPos{cx, cz - 1})
+	case 15:
+		r.Reach(mcdb.ChunkPos{cx, cz + 1})
+	}
 }
 
 // Placed keeps the circuit in step with a block change, unless the circuit made
@@ -470,6 +496,7 @@ func (t *Ticker) Placed(r *world.Region, pos cube.Pos, block uint32, layer uint8
 	}
 	if k != kindNone {
 		t.setup(c, pos, block, false)
+		t.reachAcross(r, pos, block)
 	}
 	// A rail joins the rails beside it before the paths here are told: BDS takes the
 	// components of those rails out as it sets them, and what is on its way out is not asked

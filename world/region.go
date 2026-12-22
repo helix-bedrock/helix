@@ -132,7 +132,8 @@ type Region struct {
 	// blocks is the chunk chunkAt found last, for the owner's reads outside Parallel: block
 	// reads come in runs close together (a liquid tick reads the cells around one block).
 	blocks ChunkCache
-	// missed are the chunks reads and writes did not find this tick, for holdTouched; reused.
+	// missed are the chunks reached this tick that were not loaded (Reach), for holdTouched;
+	// reused.
 	missed       []mcdb.ChunkPos
 	holds        map[mcdb.ChunkPos]int
 	sectionHolds map[sectionPos]int
@@ -261,8 +262,6 @@ func (r *Region) cachedChunk(cc *ChunkCache, x, z int) (*Chunk, bool) {
 	c, ok := r.chunks[pos]
 	if ok {
 		*cc = ChunkCache{r: r, drops: r.chunkDrops, c: c}
-	} else {
-		r.miss(pos)
 	}
 	return c, ok
 }
@@ -367,6 +366,9 @@ func (r *Region) Biome(pos cube.Pos) (int16, bool) {
 func (r *Region) SetBlock(pos cube.Pos, layer uint8, block uint32) bool {
 	c, ok := r.chunkAt(pos)
 	if !ok {
+		if pos[1] >= r.d.r[0] && pos[1] <= r.d.r[1] && r.ticking.Load() {
+			r.Reach(chunkAt(pos))
+		}
 		return false
 	}
 	air := r.d.conf.Blocks.Air()

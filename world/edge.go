@@ -16,9 +16,11 @@ import (
 // Helix releases most of the view (stage.go), as keeping it costs memory for every player. The
 // ring of chunks around the zone, every chunk beside one of its chunks (diagonals too) that is
 // in the view, is held loaded, not ticked. A chunk of the view further out is loaded when
-// something reads or writes there and does not find it (a long redstone line, a projectile, an
-// explosion), and held as the ring is until it leaves the view. The tick does not wait for it:
-// that read finds nothing, as at an unloaded chunk, and the ones after it once it is in.
+// something acts there (Reach): a write, a redstone line running into it, an entity that ticks
+// anywhere flying towards it. It is held as the ring is until it leaves the view. The tick does
+// not wait for it, so what acts there loads it ahead where it can: a projectile the chunks on its
+// way, a redstone line the chunk it runs into when its own chunk loads. Plain reads and scans
+// (light, mob searches, area checks) load nothing, so a quiet border does not grow.
 //
 // The saved entities of a chunk that loads there are not in the world until it first ticks, as
 // on BDS: after a restart a dispenser finds no sheep across the edge until a player has come
@@ -62,14 +64,16 @@ func (r *Region) holdEdge(v *Viewer) {
 	})
 }
 
-// maxMissed is how many chunks one tick's misses note: a burst (an explosion at the edge of
-// the view) is loaded over the next ticks, as each tick that reads there misses again.
+// maxMissed is how many chunks one tick notes for holdTouched: a burst is loaded over the
+// next ticks, as what acts there reaches again.
 const maxMissed = 16
 
-// miss notes that a read or write in the tick did not find the chunk at pos, for holdTouched.
-// Not in parallel work, where reads must not write. Runs: owner.
-func (r *Region) miss(pos mcdb.ChunkPos) {
-	if r.parallel.Load() || len(r.missed) == maxMissed {
+// Reach tells the region something acts on the chunk at pos, or is about to: if it is not
+// loaded or held and is in the view of one of the region's players, it is loaded at the end of
+// the tick, without ticking, as BDS has every chunk of a view loaded. Nothing in parallel work.
+// Runs: owner.
+func (r *Region) Reach(pos mcdb.ChunkPos) {
+	if r.parallel.Load() || len(r.missed) == maxMissed || r.holds[pos] > 0 {
 		return
 	}
 	if n := len(r.missed); n > 0 && r.missed[n-1] == pos {
@@ -78,7 +82,7 @@ func (r *Region) miss(pos mcdb.ChunkPos) {
 	r.missed = append(r.missed, pos)
 }
 
-// holdTouched holds each chunk the tick missed that is not held already and is in the view of
+// holdTouched holds each chunk the tick reached that is not held already and is in the view of
 // one of the region's viewers, for the first such viewer, as its ring is held: loaded, not
 // ticked, until it leaves that view (holdEdge). Runs once a tick.
 func (r *Region) holdTouched() {

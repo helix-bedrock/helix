@@ -2,6 +2,7 @@ package world
 
 import (
 	"cmp"
+	"math"
 	"slices"
 	"sync"
 	"sync/atomic"
@@ -429,6 +430,9 @@ func (e *Entity) Apply(m Movement) bool {
 		return false
 	}
 	c := chunkOf(m.Pos)
+	if e.conf.TickAnywhere && e.conf.Viewer == nil && m.Pos != e.pos {
+		r.reachAhead(e.pos, m.Pos)
+	}
 	if c != e.chunk && e.conf.Viewer == nil && !r.canEnter(c) {
 		return false
 	}
@@ -448,6 +452,38 @@ func (e *Entity) Apply(m Movement) bool {
 		}
 	}
 	return true
+}
+
+// aheadTicks is how many ticks of its movement an entity that ticks anywhere has loaded ahead
+// of it (reachAhead): more than a chunk takes to load from the store, so an arrow or a wind
+// charge flying out of the simulation zone never stops at a chunk that is still loading.
+const aheadTicks = 20
+
+// reachAhead reaches the chunks an entity moving from old to pos goes through in the next
+// aheadTicks ticks at that speed, a sample every half chunk, and the chunks within 4 blocks
+// of pos, for a burst where it lands.
+func (r *Region) reachAhead(old, pos mgl32.Vec3) {
+	step := pos.Sub(old)
+	n := int(step.Len()*aheadTicks/8) + 1
+	n = min(n, 32)
+	ahead := step.Mul(aheadTicks / float32(n))
+	last := mcdb.ChunkPos{math.MaxInt32, math.MaxInt32}
+	for i := 1; i <= n; i++ {
+		if c := chunkOf(pos.Add(ahead.Mul(float32(i)))); c != last {
+			last = c
+			r.reachMissing(c)
+		}
+	}
+	for _, d := range [4][2]float32{{-4, -4}, {-4, 4}, {4, -4}, {4, 4}} {
+		r.reachMissing(chunkOf(mgl32.Vec3{pos[0] + d[0], pos[1], pos[2] + d[1]}))
+	}
+}
+
+// reachMissing is Reach for a chunk not loaded here.
+func (r *Region) reachMissing(pos mcdb.ChunkPos) {
+	if _, ok := r.chunks[pos]; !ok {
+		r.Reach(pos)
+	}
 }
 
 // canEnter reports whether an entity may move into the chunk at pos: it is
