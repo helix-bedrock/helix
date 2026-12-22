@@ -13,6 +13,7 @@ import (
 // TestFallingBlockInCobweb drops sand into a cobweb: the web holds it up for a long time
 // instead of letting it straight through.
 func TestFallingBlockInCobweb(t *testing.T) {
+	t.Parallel()
 	p, d, y := cartWorld(t, "minecraft:stone", nil)
 	blocks := p.s.reg.Blocks
 	web, ok1 := blocks.Block(blockname.Web)
@@ -28,14 +29,16 @@ func TestFallingBlockInCobweb(t *testing.T) {
 	}
 	n := 0
 	var height float32
+	var gone bool
 	waitRegion(t, d, func(*world.Region) bool {
 		n++
-		if e := f.Entity(); e != nil && !f.gone {
+		gone = f.gone
+		if e := f.Entity(); e != nil && !gone {
 			height = e.Position()[1]
 		}
 		return n > 100
 	})
-	if f.gone || height < float32(at[1]) {
-		t.Fatalf("after 100 ticks the sand is at %v (gone %v), the web is at %d", height, f.gone, at[1])
+	if gone || height < float32(at[1]) {
+		t.Fatalf("after 100 ticks the sand is at %v (gone %v), the web is at %d", height, gone, at[1])
 	}
 }

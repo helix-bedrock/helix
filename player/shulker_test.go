@@ -16,6 +16,7 @@ import (
 // arrows cannot get through, that fire moves it instead of hurting it, and that its face,
 // block and peek survive a save.
 func TestShulker(t *testing.T) {
+	t.Parallel()
 	p, d, y := cartWorld(t, "minecraft:stone", nil)
 	p.s.setUpMobs()
 	o, ok := p.s.SpawnMobEvent(d, "minecraft:shulker", mgl32.Vec3{8.5, float32(y) + 1, 8.5}, 0, "")
@@ -52,7 +53,8 @@ func TestShulker(t *testing.T) {
 	})
 
 	// Fire teleports it, so in time it stands somewhere else.
-	start := o.entity.Position()
+	var start mgl32.Vec3
+	onRegion(d, func(*world.Region) { start = o.entity.Position() })
 	waitRegion(t, d, func(*world.Region) bool {
 		if o.entity.Position() != start {
 			return true
@@ -93,6 +95,7 @@ func TestShulker(t *testing.T) {
 
 // TestShulkerBoxLidPushes opens a box facing up with an item on it: the lid lifts the item.
 func TestShulkerBoxLidPushes(t *testing.T) {
+	t.Parallel()
 	p, d, y := cartWorld(t, "minecraft:stone", nil)
 	pos := cube.Pos{8, y + 1, 8}
 	var c *Chest

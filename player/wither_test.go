@@ -18,16 +18,24 @@ import (
 // and fills its health, turns armoured at half health, and its death takes its time
 // before it leaves.
 func TestWitherLife(t *testing.T) {
+	t.Parallel()
 	p, d, y := cartWorld(t, "minecraft:stone", nil)
 	p.s.setUpMobs()
 	o, ok := p.s.SpawnMob(d, entityname.Wither, mgl32.Vec3{8.5, float32(y + 6), 8.5}, 0)
 	if !ok {
 		t.Skip("no wither")
 	}
-	waitRegion(t, d, func(*world.Region) bool { return o.wither != nil })
-	w := o.wither
-	if w == nil || w.spawn <= 0 || o.m.HealthValue() >= o.m.MaxHealth()/2 {
-		t.Fatalf("a new wither is not charging up: %+v, health %v", w, o.m.HealthValue())
+	var w *witherBoss
+	charging, health := false, float32(0)
+	waitRegion(t, d, func(*world.Region) bool {
+		if w = o.wither; w != nil {
+			health = o.m.HealthValue()
+			charging = w.spawn > 0 && health < o.m.MaxHealth()/2
+		}
+		return w != nil
+	})
+	if !charging {
+		t.Fatalf("a new wither is not charging up: health %v", health)
 	}
 	waitRegion(t, d, func(*world.Region) bool { return w.spawn < witherSpawnTicks-10 })
 	var fail string
@@ -75,6 +83,7 @@ func arrowHurt(o *Mob) float32 {
 // TestWitherTargetsLivestock checks that a visible cow is eligible for the middle head
 // through the vanilla definition and the running region's goal selector.
 func TestWitherTargetsLivestock(t *testing.T) {
+	t.Parallel()
 	p, d, y := cartWorld(t, "minecraft:stone", nil)
 	p.s.setUpMobs()
 	p.s.difficulty.Store(2)
@@ -97,6 +106,7 @@ func TestWitherTargetsLivestock(t *testing.T) {
 // gravity and sinks to the ground, as a live BDS 1.26.70 wither does: it falls at
 // (v-0.08)*0.588 per tick, a steady 0.1142 blocks per tick, and lands.
 func TestWitherSinksWithoutTarget(t *testing.T) {
+	t.Parallel()
 	p, d, y := cartWorld(t, "minecraft:stone", nil)
 	p.s.setUpMobs()
 	o, ok := p.s.SpawnMob(d, entityname.Wither, mgl32.Vec3{8.5, float32(y + 30), 8.5}, 0)
@@ -127,6 +137,7 @@ func TestWitherSinksWithoutTarget(t *testing.T) {
 // TestWitherFirstViewerAfterLoad checks the phase and countdown in the first
 // metadata a viewer receives, before the restored wither has ticked.
 func TestWitherFirstViewerAfterLoad(t *testing.T) {
+	t.Parallel()
 	p, _, _ := cartWorld(t, "minecraft:stone", nil)
 	p.s.setUpMobs()
 	for _, frames := range []int32{0, 73} {

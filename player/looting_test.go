@@ -12,9 +12,9 @@ import (
 // killDrops kills n cows at once with held and averages the leather and beef they drop.
 func killDrops(t *testing.T, p *Player, d *world.Dimension, held ItemStack, n int) (leather, beef float32) {
 	t.Helper()
-	p.inventory.main[p.inventory.held] = held
 	cows := make([]*Mob, 0, n)
 	onRegion(d, func(*world.Region) {
+		p.inventory.main[p.inventory.held] = held
 		for i := range n {
 			if o, ok := p.s.SpawnMobEvent(d, "minecraft:cow", mgl32.Vec3{float32(1 + i%14), -1, float32(1 + i/14*4)}, 0, ""); ok {
 				cows = append(cows, o)
