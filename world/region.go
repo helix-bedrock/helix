@@ -1,6 +1,7 @@
 package world
 
 import (
+	"maps"
 	"slices"
 	"sync"
 	"sync/atomic"
@@ -141,10 +142,12 @@ type Region struct {
 	missed       []mcdb.ChunkPos
 	holds        map[mcdb.ChunkPos]int
 	sectionHolds map[sectionPos]int
-	loading      map[mcdb.ChunkPos]bool
-	awaiting     map[mcdb.ChunkPos][]func(*Region)
-	viewers      []*Viewer
-	entities     []*Entity // ordered by runtime ID
+	// loading is the number of the load (Dimension.loadSeq) the region waits for at a chunk. A
+	// load of a section given up meanwhile is forgotten: its chunk may find no region to go to.
+	loading  map[mcdb.ChunkPos]uint64
+	awaiting map[mcdb.ChunkPos][]func(*Region)
+	viewers  []*Viewer
+	entities []*Entity // ordered by runtime ID
 	// players are the entities of entities that are shown others (players), in the same
 	// order: kept up to date as entities come and go (insertEntity, syncPlayers), so finding
 	// who sees an entity walks only the players, however many entities the region holds.
@@ -765,6 +768,7 @@ func (r *Region) release(pos mcdb.ChunkPos) {
 	}
 	delete(r.sectionHolds, s)
 	if _, ok := r.sections[s]; ok {
+		maps.DeleteFunc(r.loading, func(pos mcdb.ChunkPos, _ uint64) bool { return r.d.sectionOf(pos) == s })
 		r.d.mu.Lock()
 		delete(r.d.sections, s)
 		delete(r.sections, s)
@@ -776,11 +780,17 @@ func (r *Region) release(pos mcdb.ChunkPos) {
 // request loads a held chunk of an owned section if it is not loaded or
 // loading. A chunk in a section another region owns waits for the merge.
 func (r *Region) request(pos mcdb.ChunkPos) {
-	if _, ok := r.chunks[pos]; ok || r.loading[pos] || !r.owns(pos) {
+	if _, ok := r.chunks[pos]; ok || r.loading[pos] != 0 || !r.owns(pos) {
 		return
 	}
-	r.loading[pos] = true
-	r.d.poolLoad(pos, prioNeeded, true)
+	r.startLoad(pos)
+}
+
+// startLoad has a worker load the chunk at pos for the region.
+func (r *Region) startLoad(pos mcdb.ChunkPos) {
+	id := r.d.loadSeq.Add(1)
+	r.loading[pos] = id
+	r.d.poolLoad(pos, prioNeeded, id)
 }
 
 // requestMissing requests every held chunk not loaded, after the region
@@ -795,6 +805,7 @@ func (r *Region) requestMissing() {
 // generated is a chunk made, not read from the store. unsaved is the copy it was loaded from
 // when the store did not take it as it unloaded (unsaved.go).
 type chunkArrival struct {
+	load               uint64 // the load's number (Region.loading)
 	discard, generated bool
 	unsaved            *unsavedChunk
 	// ticks are its tick queues, the region's from here on.
@@ -805,6 +816,11 @@ type chunkArrival struct {
 
 // arrive takes a chunk a worker loaded. nc is its network form, nil if no player waits for it.
 func (r *Region) arrive(pos mcdb.ChunkPos, col *chunk.Column, nc *NetChunk, how chunkArrival, light *chunkLight, settle []chunk.ScheduledBlockUpdate, live []loadedBlockEntity) {
+	if r.loading[pos] != how.load {
+		// Asked for before the section was given up: it may be older than what was saved since,
+		// and another load is under way if the chunk is held again.
+		return
+	}
 	delete(r.loading, pos)
 	if _, ok := r.chunks[pos]; ok || r.holds[pos] == 0 || !r.owns(pos) {
 		return
@@ -868,16 +884,15 @@ func (r *Region) produce(pos mcdb.ChunkPos, prio priority) {
 		}
 		return
 	}
-	if r.loading[pos] {
+	if r.loading[pos] != 0 {
 		r.d.pool.raise(pos, prio)
 		return
 	}
-	full := r.holds[pos] > 0 && r.owns(pos)
-	if full {
-		r.loading[pos] = true
-		prio = prioNeeded
+	if r.holds[pos] > 0 && r.owns(pos) {
+		r.startLoad(pos)
+		return
 	}
-	r.d.poolLoad(pos, prio, full)
+	r.d.poolLoad(pos, prio, 0)
 }
 
 // netChunk returns the encoded chunk at pos if one is ready, starting an
@@ -913,7 +928,7 @@ func (r *Region) startEncodes() {
 		// Unloaded since: its save is on the way, and the load comes after it.
 		c.encoding = false
 		if r.d.waitedFor(c.pos) {
-			r.d.poolLoad(c.pos, prioView, false)
+			r.d.poolLoad(c.pos, prioView, 0)
 		}
 	}
 	clear(r.encodes)

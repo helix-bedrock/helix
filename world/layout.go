@@ -24,7 +24,7 @@ func (d *Dimension) newRegion(next time.Time) *Region {
 	r := &Region{
 		d: d, id: d.nextID, seq: d.sched.seq.Add(1), next: next,
 		sections: map[sectionPos]struct{}{}, chunks: map[mcdb.ChunkPos]*Chunk{}, holds: map[mcdb.ChunkPos]int{},
-		sectionHolds: map[sectionPos]int{}, loading: map[mcdb.ChunkPos]bool{}, awaiting: map[mcdb.ChunkPos][]func(*Region){},
+		sectionHolds: map[sectionPos]int{}, loading: map[mcdb.ChunkPos]uint64{}, awaiting: map[mcdb.ChunkPos][]func(*Region){},
 		byChunk: map[mcdb.ChunkPos][]*Entity{}, actorsByChunk: map[mcdb.ChunkPos]*actorList{}, lcg: randomTickSeed, light: &lightWork{},
 	}
 	d.regions = append(d.regions, r)
@@ -266,9 +266,7 @@ func (d *Dimension) absorb(dst, src *Region) {
 	for s, n := range src.sectionHolds {
 		dst.sectionHolds[s] += n
 	}
-	for pos := range src.loading {
-		dst.loading[pos] = true
-	}
+	maps.Copy(dst.loading, src.loading)
 	for pos, fns := range src.awaiting {
 		dst.awaiting[pos] = append(dst.awaiting[pos], fns...)
 	}

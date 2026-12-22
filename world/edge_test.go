@@ -502,3 +502,55 @@ func TestBlastIntoDeclaredArea(t *testing.T) {
 		t.Errorf("a chunk beside a ticking area out of every area was loaded")
 	}
 }
+
+// slowGenerator holds back the chunks of a section until told to go on.
+type slowGenerator struct {
+	Generator
+	in, out chan struct{}
+}
+
+func (g slowGenerator) Generate(pos mcdb.ChunkPos, c *chunk.Chunk) error {
+	if pos == (mcdb.ChunkPos{2, 2}) {
+		g.in <- struct{}{}
+		<-g.out
+	}
+	return g.Generator.Generate(pos, c)
+}
+
+// TestLeaveWhileLoading has a player leave a section while a chunk of it loads and come back
+// after the load ended with nobody there to take it: the chunk is loaded again.
+func TestLeaveWhileLoading(t *testing.T) {
+	g := slowGenerator{in: make(chan struct{}, 8), out: make(chan struct{}, 8)}
+	d, db := openDimWith(t, vanillaRegistry(t), t.TempDir(), func(c *Config) {
+		g.Generator = c.Generator
+		c.Generator = g
+		c.DiscardGenerated = true
+	})
+	defer func() { _ = db.Close() }()
+	defer func() { _ = d.Close() }()
+	v := d.AddViewer(func(packet.Packet) {}, func() {})
+	defer v.Close()
+	const radius = 6
+	v.Move(mcdb.ChunkPos{}, radius)
+	<-g.in
+	v.Move(mcdb.ChunkPos{-9, 0}, radius)
+	gone := func() bool {
+		d.mu.Lock()
+		defer d.mu.Unlock()
+		_, ok := d.sections[d.sectionOf(mcdb.ChunkPos{2, 2})]
+		return !ok
+	}
+	waitFor(t, "the section to be left", gone)
+	g.out <- struct{}{}
+	waitFor(t, "the load to end", func() bool {
+		d.pool.mu.Lock()
+		defer d.pool.mu.Unlock()
+		_, ok := d.pool.chains[mcdb.ChunkPos{2, 2}]
+		return !ok
+	})
+	for range 4 {
+		g.out <- struct{}{}
+	}
+	v.Move(mcdb.ChunkPos{}, radius)
+	waitFor(t, "every chunk to load again", func() bool { return loadedChunks(d) == len(heldChunks(d.conf.SimulationDistance, radius)) })
+}

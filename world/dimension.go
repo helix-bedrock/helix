@@ -194,6 +194,8 @@ type Dimension struct {
 	parallelMin     atomic.Int64
 	parallelHelpers atomic.Int64
 
+	// loadSeq numbers the loads regions ask for, from 1.
+	loadSeq atomic.Uint64
 	// loadMu guards the players waiting for encoded chunks.
 	loadMu  sync.Mutex
 	pending map[mcdb.ChunkPos]bool
@@ -538,7 +540,7 @@ func (d *Dimension) want(pos mcdb.ChunkPos, v *Viewer) {
 		return
 	}
 	if !d.postAt(pos, func(o *Region) { o.produce(pos, prio) }) {
-		d.poolLoad(pos, prio, false)
+		d.poolLoad(pos, prio, 0)
 	}
 }
 
@@ -626,17 +628,17 @@ func (d *Dimension) encodedUnloaded(c *Chunk, nc *NetChunk, version uint64) {
 		d.publish(c.pos, nc, true)
 		return
 	}
-	d.poolLoad(c.pos, prioView, false)
+	d.poolLoad(c.pos, prioView, 0)
 }
 
-// poolLoad queues a load of the chunk at pos: whole for a region that holds
-// it (full), else only as far as players are shown it.
-func (d *Dimension) poolLoad(pos mcdb.ChunkPos, prio priority, full bool) {
+// poolLoad queues a load of the chunk at pos: whole as load number id
+// for a region that holds it, or with id 0 only as far as players are shown it.
+func (d *Dimension) poolLoad(pos mcdb.ChunkPos, prio priority, id uint64) {
 	d.pool.do(pos, prio, func() {
 		defer d.sched.recovered(d.log)
 		switch {
-		case full:
-			d.load(pos)
+		case id != 0:
+			d.load(pos, id)
 		case d.wanted(pos):
 			d.loadView(pos)
 		}
@@ -644,8 +646,8 @@ func (d *Dimension) poolLoad(pos mcdb.ChunkPos, prio priority, full bool) {
 }
 
 // load runs on a worker: it reads the chunk, or generates it, encodes it for the network if a
-// player waits for it, and hands it to the region that owns it.
-func (d *Dimension) load(pos mcdb.ChunkPos) {
+// player waits for it, and hands it to the region that owns it, as load number id.
+func (d *Dimension) load(pos mcdb.ChunkPos, id uint64) {
 	var col *chunk.Column
 	var err error
 	unsaved := d.unsavedAt(pos)
@@ -656,7 +658,7 @@ func (d *Dimension) load(pos mcdb.ChunkPos) {
 	}
 	if errors.Is(err, mcdb.ErrUnsaved) {
 		// The region keeps waiting for it: loading anything else would show old data.
-		time.AfterFunc(unsavedLoadRetry, func() { d.poolLoad(pos, prioNeeded, true) })
+		time.AfterFunc(unsavedLoadRetry, func() { d.poolLoad(pos, prioNeeded, id) })
 		return
 	}
 	discard := false
@@ -707,7 +709,7 @@ func (d *Dimension) load(pos mcdb.ChunkPos) {
 	ticks := d.buildTicks(pos, col)
 	col.ScheduledBlocks, col.RandomTicks = nil, nil
 	arrived := d.postArrival(pos, func(o *Region) {
-		o.arrive(pos, col, nc, chunkArrival{discard: discard, generated: err != nil, unsaved: unsaved, ticks: ticks, net: netEnts}, light, settle, live)
+		o.arrive(pos, col, nc, chunkArrival{load: id, discard: discard, generated: err != nil, unsaved: unsaved, ticks: ticks, net: netEnts}, light, settle, live)
 		// A player who asked after the check above and before this found the chunk still
 		// loading, and nothing else would send it to them.
 		if d.waitedFor(pos) {
@@ -715,7 +717,7 @@ func (d *Dimension) load(pos mcdb.ChunkPos) {
 		}
 	})
 	if !arrived && d.waitedFor(pos) {
-		d.poolLoad(pos, prioView, false)
+		d.poolLoad(pos, prioView, 0)
 	}
 }
 

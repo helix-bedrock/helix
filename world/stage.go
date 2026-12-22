@@ -43,7 +43,7 @@ func (d *Dimension) loadView(pos mcdb.ChunkPos) {
 	}
 	col, err := d.loadTerrain(pos)
 	if errors.Is(err, mcdb.ErrUnsaved) {
-		time.AfterFunc(unsavedLoadRetry, func() { d.poolLoad(pos, prioView, false) })
+		time.AfterFunc(unsavedLoadRetry, func() { d.poolLoad(pos, prioView, 0) })
 		return
 	}
 	if err != nil {
