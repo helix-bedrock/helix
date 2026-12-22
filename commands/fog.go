@@ -6,7 +6,7 @@ import (
 )
 
 // BDS 1.26.60's /fog (FogCommand: push, pop, remove): fog
-// <victim> push <fogId> [userProvidedId], fog <victim> pop|remove [userProvidedId]. Fog IDs
+// <victim> push <fogId> <userProvidedId>, fog <victim> pop|remove <userProvidedId>. Fog IDs
 // are not checked against the resource packs' fog definitions, which BDS does.
 
 var fog = command.Spec{
@@ -14,26 +14,26 @@ var fog = command.Spec{
 	Overloads: []command.Runnable{fogPush{}, fogPop{}, fogRemove{}},
 }
 
-// fogPush is /fog <victim> push <fogId> [userProvidedId].
+// fogPush is /fog <victim> push <fogId> <userProvidedId>.
 type fogPush struct {
 	Victim command.Targets
-	Push   command.Literal          `cmd:"push"`
-	FogID  string                   `cmd:"fogId"`
-	User   command.Optional[string] `cmd:"userProvidedId"`
+	Push   command.Literal `cmd:"push"`
+	FogID  string          `cmd:"fogId"`
+	User   string          `cmd:"userProvidedId"`
 }
 
-// fogPop is /fog <victim> pop [userProvidedId].
+// fogPop is /fog <victim> pop <userProvidedId>.
 type fogPop struct {
 	Victim command.Targets
-	Pop    command.Literal          `cmd:"pop"`
-	User   command.Optional[string] `cmd:"userProvidedId"`
+	Pop    command.Literal `cmd:"pop"`
+	User   string          `cmd:"userProvidedId"`
 }
 
-// fogRemove is /fog <victim> remove [userProvidedId].
+// fogRemove is /fog <victim> remove <userProvidedId>.
 type fogRemove struct {
 	Victim command.Targets
-	Remove command.Literal          `cmd:"remove"`
-	User   command.Optional[string] `cmd:"userProvidedId"`
+	Remove command.Literal `cmd:"remove"`
+	User   string          `cmd:"userProvidedId"`
 }
 
 // eachVictim runs fn on each player target on its own region. The runner is told of success
@@ -64,21 +64,21 @@ func eachVictim(src command.Source, t command.Targets, out *command.Output, fn f
 
 // Run pushes the fog on each victim.
 func (c fogPush) Run(src command.Source, out *command.Output) {
-	user := c.User.Value
+	user := c.User
 	eachVictim(src, c.Victim, out, func(p *player.Player) bool { return p.PushFog(c.FogID, user) },
 		"commands.fog.success.push", "commands.fog.limitReached", c.FogID)
 }
 
 // Run pops a fog off each victim.
 func (c fogPop) Run(src command.Source, out *command.Output) {
-	user := c.User.Value
+	user := c.User
 	eachVictim(src, c.Victim, out, func(p *player.Player) bool { return p.PopFog(user) },
 		"commands.fog.success.pop", "commands.fog.invalidUserId", user)
 }
 
 // Run removes fogs from each victim.
 func (c fogRemove) Run(src command.Source, out *command.Output) {
-	user := c.User.Value
+	user := c.User
 	eachVictim(src, c.Victim, out, func(p *player.Player) bool { return p.RemoveFogs(user) },
 		"commands.fog.success.remove", "commands.fog.invalidUserId", user)
 }
