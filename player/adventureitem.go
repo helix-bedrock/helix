@@ -104,10 +104,11 @@ func (s ItemStack) WithLock(l ItemLock) ItemStack {
 	return withTag(s, nbtkey.ItemLock, uint8(l))
 }
 
-// KeptOnDeath reports whether the item stays with a player who dies (BDS's keep_on_death).
+// KeptOnDeath reports whether the item stays with a player who dies (BDS's keep_on_death): its
+// tag is a byte other than 0.
 func (s ItemStack) KeptOnDeath() bool {
-	_, keep := s.Tag[nbtkey.KeepOnDeath]
-	return keep
+	keep, _ := s.Tag[nbtkey.KeepOnDeath].(uint8)
+	return keep != 0
 }
 
 // WithKeepOnDeath returns the stack kept on death or not.

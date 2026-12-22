@@ -27,13 +27,14 @@ func TestDropSlots(t *testing.T) {
 		{Name: "minecraft:stone", Count: 1},
 		{Name: "minecraft:dirt", Count: 1, Tag: map[string]any{nbtkey.KeepOnDeath: uint8(1)}},
 		{Name: "minecraft:emerald", Count: 1, Tag: map[string]any{"ench": []any{map[string]any{"id": enchantVanishing}}}},
+		{Name: "minecraft:clay", Count: 1, Tag: map[string]any{nbtkey.KeepOnDeath: uint8(0)}},
 	}
 	p.dropSlots(slots, true)
 	if !slots[2].Empty() || slots[0].Empty() || len(thrown) != 0 {
 		t.Fatalf("vanishing pass: %v, thrown %v", slots, thrown)
 	}
 	p.dropSlots(slots, false)
-	if !slots[0].Empty() || slots[1].Empty() || len(thrown) != 1 || thrown[0] != "minecraft:stone" {
+	if !slots[0].Empty() || slots[1].Empty() || !slices.Equal(thrown, []string{"minecraft:stone", "minecraft:clay"}) {
 		t.Fatalf("drop pass: %v, thrown %v", slots, thrown)
 	}
 }

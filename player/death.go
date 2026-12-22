@@ -283,7 +283,7 @@ func (p *Player) dropSlots(slots []ItemStack, vanishingOnly bool) {
 		if s.Empty() {
 			continue
 		}
-		if _, keep := s.Tag[nbtkey.KeepOnDeath]; keep {
+		if s.KeptOnDeath() {
 			continue
 		}
 		if vanishingOnly {
