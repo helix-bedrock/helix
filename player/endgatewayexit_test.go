@@ -54,6 +54,11 @@ func TestLinkEndGateway(t *testing.T) {
 	if g == nil {
 		t.Fatal("no gateway block entity")
 	}
+	// A test player loads no chunks around itself: hold the landing chunk as a real player's
+	// view would, and from before the link on. Saved and loaded again after it, the outer
+	// gateway checks both exits as in BDS and moves the first one's a block down.
+	hold := d.KeepLoaded(world.Chunks(chunkAt(cube.Pos{1280, 76, 0})), true)
+	defer hold.Release()
 	done := make(chan cube.Pos, 1)
 	p.s.LinkEndGateway(at, false, func(outer cube.Pos, ok bool) {
 		if !ok {
@@ -88,10 +93,6 @@ func TestLinkEndGateway(t *testing.T) {
 	if want := (cube.Pos{1280, 76, 0}); g.Exit() != want {
 		t.Fatalf("first gateway's exit %v, want %v", g.Exit(), want)
 	}
-	// A test player loads no chunks around itself: hold the landing chunk as a real
-	// player's view would.
-	hold := d.KeepLoaded(world.Chunks(chunkAt(g.Exit())), true)
-	defer hold.Release()
 	runIn(t, d, func(*world.Region) { p.teleportFeet(mgl32.Vec3{8.5, -1, 0.5}, p.entity.Rotation()) })
 	want := mgl32.Vec3{1280.5, 77, 0.5}
 	waitArrival(t, d, p.entity, want, func(pos mgl32.Vec3) bool { return pos.Sub(mgl32.Vec3{0, eyeHeight, 0}) == want })
