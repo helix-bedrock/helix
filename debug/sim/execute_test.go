@@ -98,6 +98,8 @@ func TestExecute(t *testing.T) {
 	}
 	run("/execute in overworld run tp ~ ~ ~")
 	eventually(t, "alpha back in the overworld", func() bool { return dimOf(pa) == mcdb.Overworld })
+	// One answer counts the players of one region: alpha's new one first merges with bravo's.
+	eventually(t, "both in one region", func() bool { return pa.State().Region == pb.State().Region })
 
 	// as @a at @s: each player moved from its own place.
 	a0, b0 := pa.State().Position, pb.State().Position

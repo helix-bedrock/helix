@@ -335,8 +335,9 @@ func TestVehicleAndHangingEvents(t *testing.T) {
 	if h := vp.of("place")[1]; h.swapped == "" || painting.Motive().Name != h.swapped {
 		t.Errorf("hung %s, picked %s and changed to %s", painting.Motive().Name, h.motive, h.swapped)
 	}
-	if it := held(); it != "" {
-		t.Errorf("hung, alpha holds %q", it)
+	// The empty hand may take up the minecart dropped before.
+	if it := held(); it == itemname.Painting {
+		t.Errorf("hung, alpha still holds %q", it)
 	}
 
 	// Hit: refused, it stays up; then it comes down.

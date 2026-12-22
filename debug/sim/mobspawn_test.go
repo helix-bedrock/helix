@@ -202,7 +202,6 @@ func TestMobSpawnEvents(t *testing.T) {
 	sp.refuse.Store(true)
 	strike()
 	e = wait(player.SpawnTransformed, 1)
-	sp.refuse.Store(false)
 	if !e.Cancelled() || e.typ != entityname.ZombiePigman {
 		t.Errorf("the refused transformation heard as %+v", e)
 	}
@@ -211,8 +210,15 @@ func TestMobSpawnEvents(t *testing.T) {
 			t.Error("the pig went with its transformation refused")
 		}
 	})
+	// A bolt strikes for more than one tick: the first may be refused again before this.
+	refused := len(sp.heard(player.SpawnTransformed))
+	sp.refuse.Store(false)
 	strike()
-	if e := wait(player.SpawnTransformed, 2); e.Cancelled() {
+	e = wait(player.SpawnTransformed, refused+1)
+	for n := refused + 2; e.Cancelled() && n < refused+4; n++ {
+		e = wait(player.SpawnTransformed, n)
+	}
+	if e.Cancelled() {
 		t.Errorf("the transformation heard as %+v", e)
 	}
 	eventually(t, "the zombified piglin shown", func() bool { return added(entityname.ZombiePigman) == 1 })
