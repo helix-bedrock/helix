@@ -10,6 +10,7 @@ import (
 	"net"
 	"os"
 	"os/exec"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -98,8 +99,10 @@ type remoteBots struct {
 
 // startRemote starts the bot process for n bots of sc and waits until they are in.
 func (w *World) startRemote(ctx context.Context, process []string, sc Scenario, n int) (*remoteBots, error) {
-	args := append(process[1:len(process):len(process)], w.bots.Addr().String(), sc.Name,
-		strconv.Itoa(n), strconv.Itoa(int(w.size)), strconv.FormatFloat(float64(w.surface), 'g', -1, 32))
+	args := slices.Concat(process[1:], []string{
+		w.bots.Addr().String(), sc.Name, strconv.Itoa(n), strconv.Itoa(int(w.size)),
+		strconv.FormatFloat(float64(w.surface), 'g', -1, 32),
+	})
 	cmd := exec.CommandContext(ctx, process[0], args...) //nolint:gosec // the run's own program
 	cmd.Stderr = os.Stderr
 	in, err := cmd.StdinPipe()
