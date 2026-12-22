@@ -194,12 +194,18 @@ func TestDispensedFireChargeSetsFire(t *testing.T) {
 	})
 }
 
-// TestDispensedFireChargeBurnsMob shoots a cow in front: it is hurt and burns.
+// TestDispensedFireChargeBurnsMob shoots a penned cow in front: it is hurt and burns.
 func TestDispensedFireChargeBurnsMob(t *testing.T) {
 	t.Parallel()
 	p, d := shotScene(t, itemname.FireCharge)
 	var cow *Mob
-	onRegion(d, func(*world.Region) {
+	onRegion(d, func(r *world.Region) {
+		// A pen open to the dispenser only, or the cow may walk off before a shot hits it.
+		for _, side := range []cube.Pos{{5, 0, 7}, {5, 0, 9}, {6, 0, 8}, {4, 0, 7}, {4, 0, 9}} {
+			for up := 1; up <= 2; up++ {
+				setNamed(t, p, r, cube.Pos{side[0], chargeFloor + up, side[2]}, blockname.Glass, nil)
+			}
+		}
 		cow, _ = p.s.SpawnMobEvent(d, entityname.Cow, mgl32.Vec3{5.5, chargeFloor + 1, 8.5}, 0, "")
 	})
 	if cow == nil {
