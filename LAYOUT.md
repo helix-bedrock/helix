@@ -433,7 +433,11 @@ Folders:
   region's simulation stops its entities are sent zero motion so clients do
   not let them drift (`stillEntities`). `CurrentTick` stands still (so the
   time of day does; clients get the clock as paused), `Region.CurrentTick` is
-  the region's own simulated tick, `Region.Simulating`. A sprint schedules
+  the region's own simulated tick, `Region.Simulating`. Running normally a
+  region's tick goes up by exactly one per region tick (never repeated, never
+  left out: redstone clocks stop otherwise), so it may be up to `maxTickDrift`
+  off the world's; further off it jumps, and the ticks waiting in its chunks
+  move along (`Region.advance`, `shiftTicks`), as they do when regions merge. A sprint schedules
   regions back to back (`Scheduler.Pace`), ignores freeze while it runs
   (freeze/unfreeze then set what it returns to), reports a `SprintResult`
   (ticks ran, time, `TPS`, `PerTick`) and puts the world back at the tick the

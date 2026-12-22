@@ -30,6 +30,7 @@ func (d *Dimension) newRegion(next time.Time) *Region {
 	d.regions = append(d.regions, r)
 	d.sched.regions.Add(1)
 	d.sched.Register(&r.gate)
+	r.simTick = r.gate.tick.Load()
 	return r
 }
 
@@ -254,6 +255,8 @@ func (d *Dimension) absorb(dst, src *Region) {
 		dst.sections[s] = struct{}{}
 	}
 	clear(src.sections)
+	// The two may be at different world ticks: what waits keeps how long it has left.
+	src.shiftTicks(dst.simTick - src.simTick)
 	// Chunk tick stamps count the region's own ticks: move src's onto dst's count.
 	shift := int64(dst.ticks) - int64(src.ticks) //nolint:gosec // tick counts
 	for _, c := range src.chunks {
@@ -389,6 +392,8 @@ func (d *Dimension) split(r *Region) {
 		n := d.newRegion(r.next)
 		// The chunks keep their tick stamps, so the new region counts on from r.
 		n.ticks = r.ticks
+		n.simTick = r.simTick
+		n.gate.tick.Store(r.simTick)
 		in := func(pos mcdb.ChunkPos) bool { _, ok := g[d.sectionOf(pos)]; return ok }
 		for s := range g {
 			d.sections[s] = n

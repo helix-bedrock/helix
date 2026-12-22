@@ -318,12 +318,18 @@ func (q *tickQueue) release() {
 // left: otherwise it would wait for however long was lost. Beyond BDS, and only for this.
 func (q *tickQueue) rebase(now int64) {
 	if ahead := q.clock - now; ahead > 0 {
-		q.clock = now
-		q.base -= ahead
-		if b := q.backlog; b != nil {
-			b.shift -= ahead
-			q.findMin()
-		}
+		q.shift(-ahead)
+	}
+}
+
+// shift moves the queue's clock and every tick waiting by n ticks: each keeps how long it has
+// left.
+func (q *tickQueue) shift(n int64) {
+	q.clock += n
+	q.base += n
+	if b := q.backlog; b != nil {
+		b.shift += n
+		q.findMin()
 	}
 }
 
@@ -891,9 +897,9 @@ func (r *Region) AppendTickDelays(dst []int32, pos cube.Pos) []int32 {
 	return dst
 }
 
-// CurrentTick returns the world's tick as this region has it: the world's while it runs
-// normally, and while the ticks are frozen, stepped or sprinted the last tick this region
-// simulated. Runs: anywhere.
+// CurrentTick returns the world's tick as this region has it: the last tick this region
+// simulated, or simulates now. It goes up by one with each region tick, and may be a few off
+// the world's (Dimension.CurrentTick). Runs: anywhere.
 func (r *Region) CurrentTick() int64 { return r.d.sched.TickOf(&r.gate) }
 
 // Simulating reports whether the region's current tick simulates the world: false while the
@@ -1004,6 +1010,30 @@ func (r *Region) queuedTick(pos cube.Pos, block uint32) {
 	}
 	if t, _ := blocks.Type(b1); t == typ && b1 != air {
 		ticker.QueuedTick(r, pos, block)
+	}
+}
+
+// advance starts the region tick's simulation: it takes the region's next world tick. When that
+// is not the one after its last, because the region fell far behind the world or the clock was
+// set, the ticks waiting in its chunks move along with it, as time the region did not simulate:
+// BDS under load runs them later, not many at once.
+func (r *Region) advance() {
+	last := r.simTick
+	r.simTick, r.simulating = r.d.sched.Advance(&r.gate)
+	if r.simulating {
+		last++
+	}
+	r.shiftTicks(r.simTick - last)
+}
+
+// shiftTicks moves the ticks waiting on the ticking queues of r's chunks by n ticks. The random
+// ticking queues have a clock of their own. Runs: owner, or under d.mu with r not ticking.
+func (r *Region) shiftTicks(n int64) {
+	if n == 0 {
+		return
+	}
+	for _, c := range r.chunks {
+		c.ticks.shift(n)
 	}
 }
 

@@ -115,6 +115,9 @@ const (
 	sprintTimeout = 2 * time.Minute
 	// MaxTickRun is the most ticks one Step or Sprint call takes.
 	MaxTickRun = 1_000_000
+	// maxTickDrift is how many ticks a part may be off the world's tick before it jumps to it
+	// (Scheduler.Advance).
+	maxTickDrift = 5
 )
 
 // The errors of the tick state calls.
@@ -159,13 +162,18 @@ func (c *tickClock) now(t time.Time) int64 {
 	return c.tick + max(n, 0)
 }
 
-// Register adds g to the parts a sprint waits for, at the world's tick now. Regions are
-// registered by their dimension; a server registers its global loop's gate. Safe from any
-// goroutine.
+// Register adds g to the parts a sprint waits for, at the world's tick now; during a sprint at
+// the tick its furthest part reached, from where g runs the rest. Regions are registered by
+// their dimension; a server registers its global loop's gate. Safe from any goroutine.
 func (s *Scheduler) Register(g *SimGate) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	g.tick.Store(s.CurrentTick())
+	tick := s.CurrentTick()
+	if s.sprint != nil {
+		// Not at the sprint's end: ended early, the world would go on from there.
+		tick = s.reached()
+	}
+	g.tick.Store(tick)
 	s.gates = append(s.gates, g)
 }
 
@@ -185,34 +193,37 @@ func (s *Scheduler) Unregister(g *SimGate) {
 
 // Advance is asked by a simulating part once per tick of its own: run says whether the part
 // simulates this tick, and tick is the world tick it simulates (or stands at, when not).
-// While the world runs normally that is always true, at the world's tick. While frozen it is
-// false; during a step or sprint it is true until the part has run every tick released,
-// each call counting one. Runs: the part's owner; allocates nothing.
+// While the world runs normally that is always true, at the tick after the part's last one: a
+// part whose turn comes a little late or early must neither run a tick twice nor leave one
+// out, which stops redstone clocks. BDS counts its ticks the same way. Only a part more than
+// maxTickDrift ticks off jumps to the world's tick. While frozen it is false; during a step or
+// sprint it is true until the part has run every tick released, each call counting one.
+// Runs: the part's owner; allocates nothing.
 func (s *Scheduler) Advance(g *SimGate) (tick int64, run bool) {
 	c := s.clock.Load()
 	now := c.now(time.Now())
 	if !c.gated {
-		g.tick.Store(now)
-		return now, true
+		next := g.tick.Load() + 1
+		if off := now - next; off > maxTickDrift || off < -maxTickDrift {
+			next = now
+		}
+		g.tick.Store(next)
+		return next, true
 	}
 	last := max(g.tick.Load(), c.floor)
 	if last >= now {
+		g.tick.Store(last)
 		return last, false
 	}
 	g.tick.Store(last + 1)
 	return last + 1, true
 }
 
-// TickOf is the world tick the part of g is at: the world's tick while it runs normally,
-// else the last tick the part simulated, which during a step or sprint may be behind the
-// world's. Safe from any goroutine.
+// TickOf is the world tick the part of g is at: the last one it simulated, the same for the
+// whole of one of its ticks. It may be a few ticks off the world's (maxTickDrift), and further
+// behind during a step or sprint. Safe from any goroutine.
 func (s *Scheduler) TickOf(g *SimGate) int64 {
-	c := s.clock.Load()
-	now := c.now(time.Now())
-	if !c.gated {
-		return now
-	}
-	return min(max(g.tick.Load(), c.floor), now)
+	return max(g.tick.Load(), s.clock.Load().floor)
 }
 
 // Pace is the tick length regions are scheduled by right now: TickLength, or next to nothing
@@ -285,6 +296,10 @@ func (s *Scheduler) Freeze() bool {
 	if c.gated && now >= c.tick+c.limit {
 		return false
 	}
+	if !c.gated {
+		// Not behind a part that is a tick ahead: it would miss the first tick of a step.
+		now = s.reached()
+	}
 	floor := now
 	if c.gated {
 		// A step cut short: parts still behind keep the ticks already released.
@@ -333,6 +348,10 @@ func (s *Scheduler) Step(n int64) error {
 	t := time.Now()
 	now := c.now(t)
 	left := c.tick + c.limit - now
+	if left <= 0 {
+		// A part that was just starting a tick when the world froze may be past the clock.
+		now, left = max(now, s.reached()), 0
+	}
 	start := t.Add(-c.length)
 	if left > 0 {
 		// Still stepping: the next tick stays due when it was.
@@ -356,19 +375,22 @@ func (s *Scheduler) StopStep() bool {
 	return true
 }
 
-// reached is the world tick the furthest registered part has simulated, between the clock's
-// floor and its tick now; the clock's tick with no parts. Under s.mu.
+// reached is the world tick the furthest registered part has simulated, not below the clock's
+// floor, nor below its tick now while the world runs normally; the clock's tick with no parts.
+// A part far ahead of the clock, which was set back, does not count. Under s.mu.
 func (s *Scheduler) reached() int64 {
 	c := s.clock.Load()
 	now := c.now(time.Now())
-	if len(s.gates) == 0 || !c.gated {
-		return now
+	at := now
+	if c.gated && len(s.gates) > 0 {
+		at = c.floor
 	}
-	at := c.floor
 	for _, g := range s.gates {
-		at = max(at, g.tick.Load())
+		if tick := g.tick.Load(); tick <= now+maxTickDrift {
+			at = max(at, tick)
+		}
 	}
-	return min(at, now)
+	return at
 }
 
 // Sprint runs n ticks of the world as fast as its parts can, whether it was frozen or

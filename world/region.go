@@ -47,10 +47,9 @@ type Region struct {
 	seq uint64
 	// ticking is set while the region's tick runs, for owner checks.
 	ticking atomic.Bool
-	// gate is the region's place in the world's ticks while they are frozen, stepped or
-	// sprinted (tickstate.go); simTick is the world tick this region tick simulates, and
-	// simulating whether it simulates at all (false while frozen). Both set at each tick's
-	// start.
+	// gate is the region's place in the world's ticks (tickstate.go); simTick is the world tick
+	// this region tick simulates, and simulating whether it simulates at all (false while
+	// frozen). Both set at each tick's start (advance).
 	gate       SimGate
 	simTick    int64
 	simulating bool
@@ -621,7 +620,7 @@ func (r *Region) tick() {
 	t.start()
 	r.ticks++
 	// Frozen ticks simulate nothing: the region still ticks for its players.
-	r.simTick, r.simulating = r.d.sched.Advance(&r.gate)
+	r.advance()
 	r.drain()
 	t.mark(PhaseDrain)
 	r.tickPlayers()
