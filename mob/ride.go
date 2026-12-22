@@ -174,6 +174,10 @@ func rideRules(c state.RideableConfig, r *ride.Rules) {
 			MinRiders: int(s.MinRiderCount), MaxRiders: int(s.MaxRiderCount),
 			LockRotation: s.LockRiderRotation != state.NoRotationLock,
 		}
+		// Without max_rider_count the seat is in use up to a full vehicle.
+		if seat.MaxRiders == 0 {
+			seat.MaxRiders = r.SeatCount
+		}
 		if seat.LockRotation {
 			seat.LockDegrees = s.LockRiderRotation
 		}
