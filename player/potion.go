@@ -260,10 +260,13 @@ func aimRotation(rot world.Rotation, offset float32) world.Rotation {
 	return rot
 }
 
-// splashReach is BDS's growth of the boxes a splash reaches with the potion's age, as its
-// projectile's hit boxes grow.
+// splashReachFrom is the age in ticks from which splashReach grows.
+const splashReachFrom = 2
+
+// splashReach is BDS's growth of the boxes a splash reaches with the potion's age, from one
+// tick earlier than its hit boxes grow (reach).
 func (t *Projectile) splashReach() float32 {
-	return min(max((float32(t.age)-projectileReachFrom)*projectileReachStep, 0), projectileReachMax)
+	return min(max((float32(t.age)-splashReachFrom)*projectileReachStep, 0), projectileReachMax)
 }
 
 // splashShow is the splash's colour and item crack particles at the hit, BDS's LevelEvent

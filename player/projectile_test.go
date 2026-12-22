@@ -395,3 +395,18 @@ func TestDragonFireballLeavesCloud(t *testing.T) {
 		t.Error("no cloud where the fireball hit")
 	})
 }
+
+// TestProjectileReachCurve is the growth of a target's box measured on BDS 1.26.70, by the tick
+// of the flight.
+func TestProjectileReachCurve(t *testing.T) {
+	for age, want := range []float32{1: 0, 2: 0, 3: 0, 4: 0.05, 5: 0.1, 6: 0.15, 7: 0.2, 8: 0.25, 9: 0.3, 10: 0.3, 14: 0.3} {
+		if age == 0 || age > 10 && age < 14 {
+			continue
+		}
+		p := &Projectile{}
+		p.age += int32(age)
+		if got := p.reach(); mgl32.Abs(got-want) > 1e-6 {
+			t.Errorf("tick %d grows %v, want %v", age, got, want)
+		}
+	}
+}

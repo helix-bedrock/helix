@@ -45,10 +45,11 @@ const (
 	// projectileSpread is what a gaussian on each axis counts for, times its uncertainty.
 	projectileSpread = 0.0075
 	// projectileReachMax and projectileReachStep make a target's box grow with the
-	// projectile's age: nothing for projectileReachFrom ticks, then up to the most.
+	// projectile's age: nothing for projectileReachFrom ticks, then up to the most. Measured
+	// on BDS 1.26.70: 0.05 on the 4th tick of flight, 0.3 from the 9th.
 	projectileReachMax  = 0.3
 	projectileReachStep = 0.05
-	projectileReachFrom = 2
+	projectileReachFrom = 3
 	// fallingReach is how much a falling block's box grows for a projectile: with it both ones
 	// shot at a falling block on BDS 1.26.70 stop on the tick they did there.
 	fallingReach = 0.3
@@ -1135,11 +1136,16 @@ func (t *Projectile) mayHit(o *world.Entity) bool {
 	return false
 }
 
+// reach is how much a target's box grows for the projectile in this tick of its flight.
+func (t *Projectile) reach() float32 {
+	return min(max((float32(t.age)-projectileReachFrom)*projectileReachStep, 0), projectileReachMax)
+}
+
 // nearestHit is the first thing planFlight's flight hits, with the entities where they are now.
 func (t *Projectile) nearestHit() (projectileHit, projectileHitKind) {
 	from, to := t.plan.from, t.plan.to
 	best, kind, limit := t.plan.hit, t.plan.kind, t.plan.at
-	reach := min(max((float32(t.age)-projectileReachFrom)*projectileReachStep, 0), projectileReachMax)
+	reach := t.reach()
 	for _, o := range t.found {
 		if t.wasPierced(o) {
 			continue
