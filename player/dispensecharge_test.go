@@ -111,6 +111,53 @@ func TestDispensedProjectileClick(t *testing.T) {
 	}
 }
 
+// TestDispensedBurningArrowLightsTNT shoots an arrow at TNT: burning it lights it, cold it does
+// not, as measured on BDS 1.26.70.
+func TestDispensedBurningArrowLightsTNT(t *testing.T) {
+	t.Parallel()
+	for _, burning := range []bool{true, false} {
+		p, d := chargeScene(t, func(s *Setup) {
+			if err := OnProjectileLaunch(s, func(e *ProjectileLaunchEvent) {
+				if burning {
+					e.Projectile.fireTicks = 100
+				}
+			}, Normal); err != nil {
+				t.Fatal(err)
+			}
+		})
+		d.SetBlockEntities(chestEntities{s: p.s})
+		// Every aim hits a wall of TNT this near.
+		var wall []cube.Pos
+		for y := range 3 {
+			for z := -1; z <= 1; z++ {
+				wall = append(wall, shotFront.Add(cube.Pos{1, y, z}))
+			}
+		}
+		onRegion(d, func(r *world.Region) {
+			setNamed(t, p, r, shotFrom, blockname.Dispenser, map[string]any{statename.FacingDirection: int32(cube.FaceEast)})
+			p.s.chestAt(r, shotFrom).Inventory(r).SetItem(0, ItemStack{Name: itemname.Arrow, Count: 1})
+			for _, at := range wall {
+				setNamed(t, p, r, at, blockname.Tnt, nil)
+			}
+		})
+		if shoot(t, p, d) == nil {
+			t.Fatal("no arrow shot")
+		}
+		lit, n := false, 0
+		waitRegion(t, d, func(r *world.Region) bool {
+			for _, at := range wall {
+				b, _ := r.Block(at, 0)
+				lit = lit || p.s.reg.Blocks.Name(b) != blockname.Tnt
+			}
+			n++
+			return lit || n > 40
+		})
+		if lit != burning {
+			t.Errorf("burning %v: lit %v", burning, lit)
+		}
+	}
+}
+
 // TestDispenserShootsFireCharge fires a fire charge: a small fireball straight ahead, one
 // charge used, and the charge kept when a listener refuses the shot.
 func TestDispenserShootsFireCharge(t *testing.T) {
