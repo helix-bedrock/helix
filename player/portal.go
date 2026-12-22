@@ -224,7 +224,7 @@ func (p *Player) arriveAtPortal(r *world.Region, dim mcdb.Dimension, target mgl3
 	return true
 }
 
-// areaLoaded reports whether the portal search area around at is loaded in r.
+// areaLoaded reports whether the chunks within 16 blocks of at are loaded in r.
 func (p *Player) areaLoaded(r *world.Region, at cube.Pos) bool { return portalAreaLoaded(r, at) }
 
 // portalRand is the player's random source for building portals.
@@ -254,7 +254,7 @@ func (p *Player) enterEndPortal() {
 	rot := p.entity.Rotation()
 	rot.Pitch = 0
 	p.changeDimension(&dimMove{to: p.s.end, eyes: feet.Add(mgl32.Vec3{0, eyeHeight, 0}), rot: rot, arrive: func(r *world.Region) bool {
-		if _, ok := r.Block(arrival, 0); !ok && p.portal.waited < arrivalWaitTicks {
+		if !p.areaLoaded(r, arrival) && p.portal.waited < arrivalWaitTicks {
 			return false
 		}
 		p.s.portals.EndPlatform(r)
@@ -288,7 +288,7 @@ func (p *Player) forcedFeet(r *world.Region, respawn bool) mgl32.Vec3 {
 func (p *Player) toForcedPoint(to *world.Dimension, respawn bool) {
 	point := p.spawn.stand
 	p.changeDimension(&dimMove{to: to, eyes: p.forcedEyes(), rot: p.entity.Rotation(), respawn: respawn, arrive: func(r *world.Region) bool {
-		if _, ok := r.Block(point, 0); !ok && p.portal.waited < arrivalWaitTicks {
+		if !p.areaLoaded(r, point) && p.portal.waited < arrivalWaitTicks {
 			return false
 		}
 		if p.spawn.forced() {
@@ -318,7 +318,7 @@ func (p *Player) toSpawn(respawn bool) {
 			}
 			return true
 		}
-		if _, ok := r.Block(p.spawn.pos, 0); !ok && p.portal.waited < arrivalWaitTicks {
+		if !p.areaLoaded(r, p.spawn.pos) && p.portal.waited < arrivalWaitTicks {
 			return false
 		}
 		if at, ok := p.bedRespawn(r); ok {

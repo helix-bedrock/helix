@@ -82,7 +82,7 @@ func (m *Mob) arrive(r *world.Region, a *portalArrival) bool {
 	}
 	if a.end {
 		arrival := portal.EndArrival
-		if _, ok := r.Block(arrival, 0); !ok && m.portal.waited < arrivalWaitTicks {
+		if !portalAreaLoaded(r, arrival) && m.portal.waited < arrivalWaitTicks {
 			return false
 		}
 		s.portals.EndPlatform(r)
@@ -264,7 +264,8 @@ func (m *Mob) changeDimension(to *world.Dimension, feet mgl32.Vec3, arrival *por
 	})
 }
 
-// portalAreaLoaded reports whether the portal search area around at is loaded in r.
+// portalAreaLoaded reports whether the chunks within 16 blocks of at are loaded in r: what BDS
+// waits for before it places a traveller.
 func portalAreaLoaded(r *world.Region, at cube.Pos) bool {
 	const reach = 16
 	for _, d := range [...]cube.Pos{{0, 0, 0}, {-reach, 0, -reach}, {reach, 0, -reach}, {-reach, 0, reach}, {reach, 0, reach}} {
