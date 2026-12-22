@@ -202,21 +202,23 @@ func TestVerifyEndGateway(t *testing.T) {
 	p, d := meleeScene(t)
 	p.s.end = d
 	firm, air := cube.Pos{4, -1, 4}, cube.Pos{8, -1, 8}
+	// The gateway within 32 blocks of an exit is the partner, whose own exit is checked too: none
+	// is that near this one.
+	inAir := cube.Pos{60, 5, 60}
 	var gFirm, gAir *EndGateway
 	runIn(t, d, func(r *world.Region) {
 		setNamed(t, p, r, firm, blockname.EndGateway, nil)
 		setNamed(t, p, r, air, blockname.EndGateway, nil)
 		gFirm, gAir = p.s.gatewayAt(r, firm), p.s.gatewayAt(r, air)
 		gFirm.SetExit(r, firm, cube.Pos{12, -1, 12})
-		gAir.SetExit(r, air, cube.Pos{40, 5, 40})
+		gAir.SetExit(r, air, inAir)
 	})
-	p.s.VerifyEndGateway(firm, cube.Pos{12, -1, 12}, false)
-	p.s.VerifyEndGateway(air, cube.Pos{40, 5, 40}, false)
+	p.s.VerifyEndGateway(air, inAir, false)
 	deadline := time.Now().Add(20 * time.Second)
 	for {
 		var exit cube.Pos
 		runIn(t, d, func(*world.Region) { exit = gAir.exit })
-		if exit == (cube.Pos{40, 5, 40}) {
+		if exit == inAir {
 			// Not moved yet, or moved onto the island's middle: the island tells.
 			var stone string
 			regiontest.Run(d, chunkAt(exit), func(r *world.Region) {
@@ -234,6 +236,9 @@ func TestVerifyEndGateway(t *testing.T) {
 		}
 		time.Sleep(50 * time.Millisecond)
 	}
+	// The other gateway is the partner here: its exit moves once the firm one was looked at.
+	p.s.VerifyEndGateway(firm, cube.Pos{12, -1, 12}, false)
+	waitRegion(t, d, func(*world.Region) bool { return gAir.exit != inAir })
 	runIn(t, d, func(*world.Region) {
 		if gFirm.exit != (cube.Pos{12, -1, 12}) {
 			t.Errorf("firm exit moved to %v", gFirm.exit)
