@@ -340,7 +340,9 @@ func instantHealth(p *Player, amplifier int32, scale float32) {
 
 // instantDamage is BDS's Instant Damage ("Harm" buff): magic damage.
 func instantDamage(p *Player, amplifier int32, scale float32) {
-	p.TakeDamage(instantAmount(instantDamageBase, amplifier, scale), DamageSource{Cause: DamageMagic})
+	src := p.effectBy
+	src.Cause = DamageMagic
+	p.TakeDamage(instantAmount(instantDamageBase, amplifier, scale), src)
 }
 
 // saturationApply is BDS's Saturation: hunger goes up by the level, up to its maximum.

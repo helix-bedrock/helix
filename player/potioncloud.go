@@ -5,6 +5,7 @@ import (
 	"math"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/helix/effect"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
@@ -315,6 +316,20 @@ func (c *AreaEffectCloud) touchFound(e *world.Entity, lo, hi, pos mgl32.Vec3, ra
 	}
 }
 
+// source is who the cloud hurts as: its owner while that is near, else no one.
+func (c *AreaEffectCloud) source() DamageSource {
+	if c.owner == 0 || c.entity == nil || c.entity.Region() == nil {
+		return DamageSource{}
+	}
+	switch o := c.s.entityByID(c.entity.Region(), behavior.ID(c.owner)).(type) {
+	case *Player:
+		return DamageSource{Attacker: o}
+	case *Mob:
+		return DamageSource{Mob: o.m.Type(), By: o, Name: o.displayName()}
+	}
+	return DamageSource{}
+}
+
 // affect gives target the cloud's effects: instant ones at the cloud's scale, the others
 // for a share of their time.
 func (c *AreaEffectCloud) affect(target effectTaker) {
@@ -325,7 +340,7 @@ func (c *AreaEffectCloud) affect(target effectTaker) {
 			continue
 		}
 		if def.Instant {
-			target.takeInstant(eff.ID, eff.Amplifier, cloudInstantScale)
+			target.takeInstant(eff.ID, eff.Amplifier, cloudInstantScale, c.source())
 			continue
 		}
 		ticks := eff.Duration

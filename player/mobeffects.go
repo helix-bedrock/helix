@@ -348,7 +348,7 @@ func mobHeal(o *Mob, amount float32) {
 		return
 	}
 	if o.undead() {
-		o.hurtBy(amount, behavior.NoID, DamageMagic)
+		o.magicHurt(amount)
 		return
 	}
 	o.m.SetHealth(o.m.HealthValue() + amount)
@@ -363,7 +363,7 @@ func mobHarm(o *Mob, amount float32) {
 		o.m.SetHealth(o.m.HealthValue() + amount)
 		return
 	}
-	o.hurtBy(amount, behavior.NoID, DamageMagic)
+	o.magicHurt(amount)
 }
 
 // Actor types whose class overrides BDS's effect check, by runtime ID (the actor type's low
@@ -670,21 +670,38 @@ type effectTaker interface {
 	// canTakeEffects is false for the dead, spectators and armour stands.
 	canTakeEffects() bool
 	takeEffect(e ActiveEffect)
-	takeInstant(id, amplifier int32, scale float32)
+	// takeInstant does an instant effect's work at scale; by is who is behind it.
+	takeInstant(id, amplifier int32, scale float32, by DamageSource)
 	BlastBox() (lo, hi mgl32.Vec3, ok bool)
 }
 
 func (p *Player) canTakeEffects() bool      { return !p.dead() && !p.spectating() }
 func (p *Player) takeEffect(e ActiveEffect) { p.GiveEffect(e) }
-func (p *Player) takeInstant(id, amplifier int32, scale float32) {
+func (p *Player) takeInstant(id, amplifier int32, scale float32, by DamageSource) {
+	p.effectBy = by
 	p.ApplyInstantEffect(id, amplifier, scale)
+	p.effectBy = DamageSource{}
 }
 
 func (o *Mob) canTakeEffects() bool      { return !o.m.Dead() && o.stand == nil && !o.gone }
 func (o *Mob) takeEffect(e ActiveEffect) { o.giveEffect(e) }
-func (o *Mob) takeInstant(id, amplifier int32, scale float32) {
+func (o *Mob) takeInstant(id, amplifier int32, scale float32, by DamageSource) {
 	if def, ok := o.effectDef(id); ok && def.Instant && def.MobApply != nil && o.canBeAffected(id) {
+		o.effectBy = by
 		def.MobApply(o, amplifier, scale)
+		o.effectBy = DamageSource{}
+	}
+}
+
+// magicHurt is an instant effect's damage to the mob, dealt by whoever is behind the effect.
+func (o *Mob) magicHurt(amount float32) {
+	switch by := o.effectBy; {
+	case by.Attacker != nil:
+		o.hurt(amount, by.Attacker, DamageMagic)
+	case by.By != nil:
+		o.hurtBy(amount, by.By.m.ID(), DamageMagic)
+	default:
+		o.hurtBy(amount, behavior.NoID, DamageMagic)
 	}
 }
 

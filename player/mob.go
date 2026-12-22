@@ -164,6 +164,8 @@ type Mob struct {
 	party []*Player
 	// stand is an armour stand's own state, nil for any other mob (armorstand.go).
 	stand *armorStand
+	// effectBy is who is behind the instant effect being taken, empty for no one.
+	effectBy DamageSource
 	// absorption is the mob's absorption attribute (Absorption's extra health); absorbed is
 	// what the hurt being run took off it (mobeffects.go).
 	absorption, absorbed float32

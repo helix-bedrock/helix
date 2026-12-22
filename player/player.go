@@ -151,6 +151,8 @@ type Player struct {
 	invs       playerInventories
 	requests   requestState
 	effects    effect.List
+	// effectBy is who is behind the instant effect being taken, empty for no one.
+	effectBy DamageSource
 	// effectTable is the effects the player's were last matched with (effectsRedefined).
 	effectTable *map[int32]*Effect
 	// effectMods are the modifiers the player's effects put on its attributes, so they come

@@ -337,7 +337,7 @@ func (t *Projectile) splashOn(target effectTaker, effects []ActiveEffect, scale 
 			continue
 		}
 		if def.Instant {
-			target.takeInstant(eff.ID, eff.Amplifier, scale)
+			target.takeInstant(eff.ID, eff.Amplifier, scale, t.source())
 			continue
 		}
 		ticks := eff.Duration

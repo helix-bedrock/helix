@@ -69,7 +69,7 @@ func (t *Projectile) arrowEffectsOn(target effectTaker, effects []ActiveEffect) 
 			continue
 		}
 		if def.Instant {
-			target.takeInstant(eff.ID, eff.Amplifier, 1)
+			target.takeInstant(eff.ID, eff.Amplifier, 1, t.source())
 			continue
 		}
 		ticks := eff.Duration

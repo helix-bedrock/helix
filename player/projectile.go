@@ -1718,6 +1718,16 @@ func projectileDamage(spec ProjectileSpec, speed float32, power int32, critical 
 	return damage
 }
 
+// source is who the projectile hurts as: its owner, or the mob that shot it ("fireballed by
+// Ghast"), with no cause set.
+func (t *Projectile) source() DamageSource {
+	src := DamageSource{Attacker: t.owner}
+	if t.owner == nil && t.shooter != nil && !t.shooter.gone {
+		src.Mob, src.By, src.Name = t.shooter.m.Type(), t.shooter, t.shooter.displayName()
+	}
+	return src
+}
+
 // hitPlayer hurts and pushes a player. A definition that damages only one family, as a
 // snowball does blazes, does no damage to a player but still pushes. The push is the first
 // push of a melee hit along its flight, with Punch's extra; BDS's knockback for this was
@@ -1734,11 +1744,8 @@ func (t *Projectile) hitPlayer(target *Player) {
 		damage += t.tridentHit(r, target, target.entity.Position())
 	}
 	g := t.s.game
-	src := DamageSource{Cause: causeProjectile, Attacker: t.owner, Projectile: t.spec.ID}
-	if t.owner == nil && t.shooter != nil && !t.shooter.gone {
-		// A mob's projectile hurts as that mob: "fireballed by Ghast".
-		src.Mob, src.By, src.Name = t.shooter.m.Type(), t.shooter, t.shooter.displayName()
-	}
+	src := t.source()
+	src.Cause, src.Projectile = causeProjectile, t.spec.ID
 	hurt := damage > 0 && g.sys.Hurt(target, damage, src)
 	if hurt {
 		t.giveHitEffects(target.GiveEffect)
