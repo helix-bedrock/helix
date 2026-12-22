@@ -306,7 +306,7 @@ func (p *molangParser) ternary() (*molangExpr, error) {
 	return &molangExpr{kind: molangCond, args: []*molangExpr{c, a, b}}, nil
 }
 
-// molangEpsilon is the size of the smallest divisor: dividing by it or less gives 0, as in BDS.
+// molangEpsilon is the size of the smallest divisor: dividing by less gives 0, as in BDS.
 const molangEpsilon = 1.0 / (1 << 23)
 
 // molangLevels are the binary operators by precedence, loosest first. Longer operators come
@@ -644,12 +644,17 @@ func (e *molangExpr) binary(r *molangRun) float32 {
 	case "*":
 		return l * d
 	case "/":
-		if d >= -molangEpsilon && d <= molangEpsilon {
-			return 0
-		}
-		return l / d
+		return molangDivide(l, d)
 	}
 	return 0
+}
+
+// molangDivide is the / operator: 0 for a divisor smaller than molangEpsilon.
+func molangDivide(v, d float32) float32 {
+	if d > -molangEpsilon && d < molangEpsilon {
+		return 0
+	}
+	return v / d
 }
 
 // arg evaluates argument i as a number.
