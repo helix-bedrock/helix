@@ -1,9 +1,12 @@
 package world
 
 import (
+	"fmt"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/protocol/packet"
@@ -77,7 +80,12 @@ func TestSimulationEdge(t *testing.T) {
 	at(-8, false, false, 0) // out of view
 	at(0, true, false, 1)
 	// The ring is every chunk beside the zone, in the view, and nothing more.
-	waitFor(t, "the zone and its ring", func() bool { return loadedChunks(d) == heldChunks(d.conf.SimulationDistance, radius) })
+	held := heldChunks(d.conf.SimulationDistance, radius)
+	for deadline := time.Now().Add(time.Minute); loadedChunks(d) != len(held); time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatalf("%d chunks loaded, want the zone and its ring, %d:%s", loadedChunks(d), len(held), chunkReport(d, v, held))
+		}
+	}
 }
 
 // TestUntickedTicketKeepsAsleep checks a chunk loaded only by a ticket that does not tick it
@@ -131,11 +139,11 @@ func TestUntickedTicketKeepsAsleep(t *testing.T) {
 	waitFor(t, "a ticking ticket to wake the entity", func() bool { return count() == 1 })
 }
 
-// heldChunks is how many chunks a lone viewer at chunk 0, 0 with view radius radius keeps
+// heldChunks are the chunks a lone viewer at chunk 0, 0 with view radius radius keeps
 // loaded: its simulation zone of radius sim and the ring of chunks beside it in the view.
-func heldChunks(sim, radius int32) int {
+func heldChunks(sim, radius int32) []mcdb.ChunkPos {
 	zone := chunksInRadius(nil, mcdb.ChunkPos{}, sim)
-	n := len(zone)
+	held := slices.Clone(zone)
 	for x := -radius; x <= radius; x++ {
 		for z := -radius; z <= radius; z++ {
 			pos := mcdb.ChunkPos{x, z}
@@ -144,13 +152,59 @@ func heldChunks(sim, radius int32) int {
 			}
 			for _, in := range zone {
 				if dx, dz := in[0]-x, in[1]-z; dx >= -1 && dx <= 1 && dz >= -1 && dz <= 1 {
-					n++
+					held = append(held, pos)
 					break
 				}
 			}
 		}
 	}
-	return n
+	return held
+}
+
+// chunkReport tells of every chunk that is loaded and not in want, or in want and not loaded,
+// what its region and the players waiting for it know of it.
+func chunkReport(d *Dimension, v *Viewer, want []mcdb.ChunkPos) string {
+	var b strings.Builder
+	d.mu.Lock()
+	regions := slices.Clone(d.regions)
+	d.mu.Unlock()
+	for _, r := range regions {
+		d.mu.Lock()
+		fmt.Fprintf(&b, "\nregion %d: state %d, %d sections, published %d chunks", r.id, r.state, len(r.sections), r.info.Chunks)
+		d.mu.Unlock()
+		done := make(chan struct{})
+		r.post(entry{fn: func(r *Region) {
+			defer close(done)
+			fmt.Fprintf(&b, ", has %d", len(r.chunks))
+			tell := func(pos mcdb.ChunkPos, what string) {
+				c, loaded := r.chunks[pos]
+				d.loadMu.Lock()
+				fmt.Fprintf(&b, "\n  %v %s: owned %v, loaded %v, holds %d, loading %v, awaiting %d, waiters %d, pending %v, viewer waits %v, has it %v",
+					pos, what, r.owns(pos), loaded, r.holds[pos], r.loading[pos], len(r.awaiting[pos]), len(d.waiters[pos]), d.pending[pos],
+					v.waiting[pos], v.held[pos])
+				d.loadMu.Unlock()
+				if c != nil {
+					fmt.Fprintf(&b, ", dirty %v, saving %d, discard %v", c.dirty, c.saving.Load(), c.discard)
+				}
+			}
+			for _, pos := range want {
+				if r.chunks[pos] == nil && r.owns(pos) {
+					tell(pos, "missing")
+				}
+			}
+			for pos := range r.chunks {
+				if !slices.Contains(want, pos) {
+					tell(pos, "too many")
+				}
+			}
+		}})
+		select {
+		case <-done:
+		case <-time.After(5 * time.Second):
+			return b.String() + ", never ticked"
+		}
+	}
+	return b.String()
 }
 
 // mobMaker is a generator of one mob a chunk, which RestoreMobs makes again.
@@ -253,7 +307,7 @@ func TestTouchedChunk(t *testing.T) {
 	defer v.Close()
 	const radius = 8
 	v.Move(mcdb.ChunkPos{}, radius)
-	held := heldChunks(d.conf.SimulationDistance, radius)
+	held := len(heldChunks(d.conf.SimulationDistance, radius))
 	waitFor(t, "the zone and its ring", func() bool { return loadedChunks(d) == held })
 	far := mcdb.ChunkPos{7, 0}
 	// loaded reports whether the far chunk is loaded and, if so, not ticking.
@@ -310,7 +364,7 @@ func TestReachAhead(t *testing.T) {
 	const radius = 8
 	v.Move(mcdb.ChunkPos{}, radius)
 	waitFor(t, "the zone and its ring", func() bool {
-		return loadedChunks(d) == heldChunks(d.conf.SimulationDistance, radius)
+		return loadedChunks(d) == len(heldChunks(d.conf.SimulationDistance, radius))
 	})
 	var mu sync.Mutex
 	stopped, end := 0, false
@@ -365,7 +419,7 @@ func TestBlastReachesRing(t *testing.T) {
 	const radius = 8
 	v.Move(mcdb.ChunkPos{}, radius)
 	waitFor(t, "the zone and its ring", func() bool {
-		return loadedChunks(d) == heldChunks(d.conf.SimulationDistance, radius)
+		return loadedChunks(d) == len(heldChunks(d.conf.SimulationDistance, radius))
 	})
 	sim := int(d.conf.SimulationDistance)
 	for _, pos := range []cube.Pos{{sim*16 + 15 + 7, 64, 3}, {3, 64, sim*16 + 15 + 7}, {-sim*16 - 7, 64, 3}} {

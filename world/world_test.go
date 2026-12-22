@@ -142,7 +142,7 @@ func TestViewerAndSave(t *testing.T) {
 	}
 
 	// Only the simulation zone and the ring beside it stay loaded.
-	simChunks := heldChunks(d.conf.SimulationDistance, radius)
+	simChunks := len(heldChunks(d.conf.SimulationDistance, radius))
 	waitFor(t, "the simulation zone and its ring loaded", func() bool { return loadedChunks(d) == simChunks })
 
 	// Flat world: grass at -61 is in the lowest sub chunk, air above.
