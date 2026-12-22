@@ -57,7 +57,7 @@ func TestPistonMovesStuckTrident(t *testing.T) {
 	}
 	waitFor(t, "chunks", func() bool {
 		ok := false
-		run(func(r *world.Region) { _, ok = r.Block(cube.Pos{31, oy, 31}, 0) })
+		run(func(r *world.Region) { ok = squareLoaded(r, 2) })
 		return ok
 	})
 	blocks := s.Registry().Blocks

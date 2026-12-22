@@ -122,6 +122,19 @@ func runServer(t *testing.T, conf helix.Config) (s *helix.Server, stop func()) {
 	return s, stop
 }
 
+// squareLoaded reports whether the n by n chunks from chunk 0,0 on are all loaded: they come in
+// any order, and blocks put in one that is not there yet are lost.
+func squareLoaded(r *world.Region, n int32) bool {
+	for x := range n {
+		for z := range n {
+			if !r.ChunkLoaded(world.ChunkPos(x*16, z*16)) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
 func waitFor(t *testing.T, what string, ok func() bool) {
 	t.Helper()
 	for end := time.Now().Add(time.Minute); !ok(); time.Sleep(5 * time.Millisecond) {

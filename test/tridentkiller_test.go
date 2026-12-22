@@ -39,7 +39,7 @@ func TestTridentKiller(t *testing.T) {
 	}
 	waitFor(t, "chunks", func() bool {
 		ok := false
-		run(func(r *world.Region) { _, ok = r.Block(cube.Pos{47, oy, 47}, 0) })
+		run(func(r *world.Region) { ok = squareLoaded(r, 3) })
 		return ok
 	})
 	var tick int64
