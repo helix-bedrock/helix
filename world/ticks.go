@@ -1038,6 +1038,11 @@ func (r *Region) tickBlocks() {
 	now := r.simTick
 	pass := int64(r.ticks) //nolint:gosec // a tick count
 	speed := r.d.randomTickSpeed.Load()
+	if now%zoneShuffleTicks == 0 {
+		for _, v := range r.viewers {
+			r.shuffleZone(v)
+		}
+	}
 	r.planRandomTicks(pass, speed)
 	defer clear(r.plans)
 	for _, v := range r.viewers {
@@ -1055,6 +1060,20 @@ func (r *Region) tickBlocks() {
 		for _, pos := range h.chunks {
 			r.tickChunk(pos, now, pass, speed)
 		}
+	}
+}
+
+// zoneShuffleTicks is how often the order the chunks round a player tick in is drawn anew.
+const zoneShuffleTicks = 20
+
+// shuffleZone draws a new order for v's simulation zone to tick in. BDS does so every second:
+// measured on BDS 1.26.70, which of two chunks near a player ticks first is even odds and stays
+// so for a second at most, while the chunks of a ticking area keep their order. It matters to
+// what acts across a chunk border in one tick, as two projectiles that meet there.
+func (r *Region) shuffleZone(v *Viewer) {
+	for i := len(v.scratch) - 1; i > 0; i-- {
+		j := int(r.shuffleDraw() % uint32(i+1)) //nolint:gosec // i+1 is a small count
+		v.scratch[i], v.scratch[j] = v.scratch[j], v.scratch[i]
 	}
 }
 

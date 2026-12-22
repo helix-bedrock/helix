@@ -324,6 +324,7 @@ func (r *Region) rezone(v *Viewer, centre mcdb.ChunkPos, radius, sim int32) {
 		}
 	}
 	r.holdEdge(v)
+	r.shuffleZone(v)
 }
 
 // ViewerChunkZone reports where the chunk at pos stands for the viewer: sent when its
