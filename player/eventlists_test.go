@@ -265,16 +265,16 @@ func TestEveryEventFires(t *testing.T) {
 		g.combustEv.fire(&CombustEvent{})
 	}
 	fire()
-	if len(ran) != 119 {
-		t.Errorf("%d events fired, want 119", len(ran))
+	if len(ran) != 120 {
+		t.Errorf("%d events fired, want 120", len(ran))
 	}
 	for name, n := range ran {
 		if n != 1 {
 			t.Errorf("%s: listener ran %d times, want 1", name, n)
 		}
 	}
-	if len(g.events) != 119 {
-		t.Errorf("%d event lists frozen, want 119", len(g.events))
+	if len(g.events) != 120 {
+		t.Errorf("%d event lists frozen, want 120", len(g.events))
 	}
 	s.h.owners.SetEnabled("test", false)
 	fire()
