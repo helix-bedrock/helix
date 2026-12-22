@@ -161,6 +161,14 @@ type Region struct {
 	// strays are the entities kept in a chunk that does not tick although something moved
 	// them out of it (settleStrays).
 	strays []*Entity
+	// crossing are the entities, players' aside, that moved to another chunk and are not in
+	// its lists yet (settleCrossings).
+	crossing []*Entity
+	// listsHeld is set while chunks and entities tick, when such moves wait in crossing.
+	listsHeld bool
+	// flying are the entities with a Flight that tick this tick, in the order the chunks marked
+	// them (markActors); reused, empty between ticks.
+	flying []*Entity
 	// tickets are the ticket holds in the region's sections, by ticket.
 	tickets []ticketHold
 	// lcg is BDS's random tick position generator, one per region so
@@ -168,7 +176,7 @@ type Region struct {
 	lcg uint32
 	due []scheduledTick
 	// shuffleState is the splitmix64 state that shuffles each chunk's block entities
-	// before they tick, standing in for BDS's level random (one per region, so regions
+	// before they tick and the order chunks tick in (shuffleZone), standing in for BDS's level random (one per region, so regions
 	// tick in parallel); shuffled is the reused list of them in that order.
 	shuffleState uint64
 	shuffled     []shuffledTicker
@@ -606,6 +614,7 @@ func (r *Region) tick() {
 	r.planViewers()
 	r.viewers = slices.DeleteFunc(r.viewers, func(v *Viewer) bool { return !r.updateViewer(v) })
 	t.mark(PhaseViewers)
+	r.listsHeld = true
 	if r.simulating {
 		r.tickBlocks()
 	}
@@ -622,6 +631,7 @@ func (r *Region) tick() {
 	if rt, ok := r.d.conf.Ticker.(RegionTicker); ok && r.simulating {
 		rt.AfterEntities(r)
 	}
+	r.settleCrossings()
 	t.mark(PhaseCircuits)
 	r.flushLight()
 	t.mark(PhaseLight)

@@ -99,7 +99,8 @@ func TestProjectileHitsFallingBlock(t *testing.T) {
 			spec, _ := p.s.projectileSpec(id, "")
 			shot := p.s.SpawnProjectile(d, spec, at.Add(mgl32.Vec3{0, 0.6, 0}), mgl32.Vec3{0, 1, 0}, 0, nil)
 			from := shot.entity.Position()
-			hit, kind := shot.firstHit(r, from, from)
+			shot.planFlight(r, from, from)
+			hit, kind := shot.nearestHit()
 			if got := kind == projectileHitEntity && hit.falling; got != want {
 				t.Errorf("%s hits the falling block: %v, want %v", id, got, want)
 				continue

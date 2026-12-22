@@ -51,6 +51,13 @@ type Entity struct {
 	// since the world's count of chunk checks (Scheduler.checks) was strayAt.
 	stray   bool
 	strayAt uint64
+	// crossing is set while the entity waits in Region.crossing for its new chunk.
+	crossing bool
+	// acts is the region's tick count when it was last marked to tick (Region.act).
+	acts uint64
+	// entered is when the entity came into its chunk, in the world's count of such entries
+	// (Scheduler.entries): its chunk's lists are ordered by it.
+	entered uint64
 	// box is the actor's box as its owner last set it (SetActorBox). actors is the chunk
 	// list it is in and slot its place there, where a copy of box is kept with the others'
 	// for AppendActorsTouching; nil while it is in none.
@@ -59,9 +66,6 @@ type Entity struct {
 	slot   int
 	// past are its earlier positions (AppendPast).
 	past pastMoves
-	// frozen is set for this tick when the entity's chunk is not ticking: it neither thinks
-	// nor takes input (tickEntities).
-	frozen bool
 	// keepTick is the region tick (Region.ticks) the entity ticks in although the world's
 	// ticks are frozen (Region.KeepTicking).
 	keepTick uint64
@@ -163,13 +167,20 @@ type EntityConfig struct {
 	// Think runs every tick just before Input, for every entity at once: a crowded
 	// region spreads the calls over idle cores (Region.Parallel), so Think may only read the
 	// region and other entities and change the entity's own state. What it does to anything
-	// else it queues for Input, which applies it in runtime ID order. Mob AI thinks here.
+	// else it queues for Input, which applies it one entity at a time. Mob AI thinks here.
 	Think func(e *Entity)
-	// Input runs every tick after Think, entities in runtime ID order: a player's before the
-	// chunks tick (it handles the packets it queued here), any other entity's after the
-	// chunks' block ticks and block entities, as BDS ticks actors after its chunks.
+	// Input runs every tick after Think: the players' in runtime ID order before the chunks
+	// tick (a player handles the packets it queued here), any other entity's after the
+	// chunks' block ticks and block entities, as BDS ticks actors after its chunks. Those
+	// run the newest first, as BDS's do (Region.actInOrder).
 	Input func(e *Entity)
-	// TickAnywhere runs Physics, Publish, Serial, Think and Input even while the entity's chunk is not ticking. Without
+	// Flight runs after every entity's Input, one entity at a time on the region's
+	// goroutine, chunk by chunk and in a chunk the first to come into it first. BDS
+	// moves its projectiles so, in a pass of their own after the actors' ticks, and each
+	// sees the others where they are by then: those before it in this tick's order have
+	// moved, those after it have not.
+	Flight func(e *Entity)
+	// TickAnywhere runs Physics, Publish, Serial, Think, Input and Flight even while the entity's chunk is not ticking. Without
 	// it an entity that is not a player's stands still where no simulation zone or ticking
 	// ticket reaches, as BDS ticks actors only in ticking chunks; a player's always ticks.
 	TickAnywhere bool
@@ -422,6 +433,7 @@ func (e *Entity) Region() *Region {
 // setRegion sets the region the entity belongs to. Runs: with d.mu held.
 func (e *Entity) setRegion(r *Region) {
 	e.region = r
+	e.acts = 0 // it counts by its region's ticks
 	e.regionNow.Store(r)
 }
 
@@ -465,17 +477,48 @@ func (e *Entity) Apply(m Movement) bool {
 			e.stray, e.strayAt = true, r.d.sched.checks.Load()
 			r.strays = append(r.strays, e)
 		}
-	default:
+	case e.conf.Viewer != nil || !r.listsHeld:
 		r.changeChunk(e, c)
+	case !e.crossing:
+		if e.stray {
+			r.dropStray(e)
+			e.stray = false
+		}
+		e.crossing = true
+		r.crossing = append(r.crossing, e)
 	}
 	return true
+}
+
+// settleCrossings puts the entities that moved to another chunk since it last ran in the lists
+// of that chunk, the oldest first, and lets later ones change lists at once. As on BDS, an entity other than a player's changes chunk
+// lists only after the chunks and entities ticked, so each ticks once: whoever looks for entities by chunk during them (a
+// projectile's flight) still finds it in the chunk it left, and not in the one it stands in.
+// Runs: after the entities' ticks.
+func (r *Region) settleCrossings() {
+	r.listsHeld = false
+	if len(r.crossing) == 0 {
+		return
+	}
+	slices.SortFunc(r.crossing, byRuntimeID)
+	for i, e := range r.crossing {
+		r.crossing[i] = nil
+		if !e.crossing || e.region != r || e.gone {
+			continue
+		}
+		e.crossing = false
+		if c := chunkOf(e.pos); c != e.chunk {
+			r.changeChunk(e, c)
+		}
+	}
+	r.crossing = r.crossing[:0]
 }
 
 // changeChunk puts e in the lists of the chunk at c instead of its own, or has it handed to
 // the region that owns c at the end of the tick.
 func (r *Region) changeChunk(e *Entity, c mcdb.ChunkPos) {
 	r.unindex(e)
-	e.chunk, e.stray = c, false
+	e.chunk, e.stray, e.entered = c, false, 0
 	r.indexChunk(e)
 	if e.conf.Viewer == nil && !r.owns(c) {
 		r.leaving = append(r.leaving, e)
@@ -709,16 +752,30 @@ func (b *actorBox) misses(minimum, maximum mgl32.Vec3) bool {
 		b.lo[2] >= maximum[2] || b.hi[2] <= minimum[2])
 }
 
-// addActor puts e at the end of its chunk's actor list.
+// addActor puts e in its chunk's actor list, in the order they came into the chunk.
 func (r *Region) addActor(e *Entity) {
 	l := r.actorsByChunk[e.chunk]
 	if l == nil {
 		l = &actorList{}
 		r.actorsByChunk[e.chunk] = l
 	}
-	e.actors, e.slot = l, len(l.ents)
-	l.ents = append(l.ents, e)
-	l.boxes = append(l.boxes, e.box)
+	i := entrySlot(l.ents, e)
+	l.ents = slices.Insert(l.ents, i, e)
+	l.boxes = slices.Insert(l.boxes, i, e.box)
+	e.actors = l
+	for j := i; j < len(l.ents); j++ {
+		l.ents[j].slot = j
+	}
+}
+
+// entrySlot is where e goes in a chunk's list, which is ordered by when each came into the
+// chunk: at the end, unless it was in the chunk already and only its region changed.
+func entrySlot(list []*Entity, e *Entity) int {
+	i := len(list)
+	for i > 0 && list[i-1].entered > e.entered {
+		i--
+	}
+	return i
 }
 
 // dropActor takes e out of its chunk's actor list, keeping the others' order, and deletes
@@ -740,9 +797,14 @@ func (r *Region) dropActor(e *Entity) {
 	}
 }
 
-// indexChunk puts e in the lists of its chunk.
+// indexChunk puts e in the lists of its chunk: last, or where it was when its chunk went to
+// another region with it, so a chunk's order never depends on how regions are laid out.
 func (r *Region) indexChunk(e *Entity) {
-	r.byChunk[e.chunk] = append(r.byChunk[e.chunk], e)
+	if e.entered == 0 {
+		e.entered = r.d.sched.entries.Add(1)
+	}
+	list := r.byChunk[e.chunk]
+	r.byChunk[e.chunk] = slices.Insert(list, entrySlot(list, e), e)
 	if e.conf.Actor {
 		r.addActor(e)
 	}
@@ -763,6 +825,7 @@ func dropFrom(lists map[mcdb.ChunkPos][]*Entity, pos mcdb.ChunkPos, e *Entity) {
 // tick to that region, for its next tick. The players here who saw them
 // lose them in the next visibility pass. Runs at the end of the tick.
 func (r *Region) handOff() {
+	r.settleCrossings()
 	r.settleStrays()
 	for i, e := range r.leaving {
 		r.leaving[i] = nil
@@ -830,43 +893,93 @@ func unload(e *Entity) {
 }
 
 // tickPlayers runs the players' ticks and the packets they queued, before the chunks tick,
-// as BDS handles packets before its level tick.
-func (r *Region) tickPlayers() { r.tickEntities(true) }
-
-// tickActors runs every other entity's tick after the chunks' block ticks and block
-// entities, as BDS ticks actors after its chunks: a piston's push this tick is seen by
-// what it pushed in the same tick.
-func (r *Region) tickActors() { r.tickEntities(false) }
-
-// tickEntities sweeps out removed entities, then runs the players' (players) or the
-// others' Physics, Publish, Serial and Think, then their Input in runtime ID order.
-func (r *Region) tickEntities(players bool) {
+// as BDS handles packets before its level tick, in runtime ID order.
+func (r *Region) tickPlayers() {
 	r.sweepRemoved()
 	r.thinkers = r.thinkers[:0]
-	for _, e := range r.entities {
-		if (e.conf.Viewer != nil) != players {
-			continue
-		}
-		// While the world's ticks are frozen only the entities kept ticking (what a player
-		// rides) run. No chunk ticks then, so theirs is not asked.
-		if players || r.simulating {
-			e.frozen = !r.entityTicks(e)
-		} else {
-			e.frozen = e.keepTick != r.ticks
-		}
-		if (e.conf.Physics != nil || e.conf.Publish != nil || e.conf.Serial != nil || e.conf.Think != nil) && !e.frozen {
-			r.thinkers = append(r.thinkers, e)
-		}
+	for _, e := range r.players {
+		r.addThinker(e)
 	}
-	if len(r.thinkers) > 0 {
-		r.runThinkers()
-	}
-	// Input may move entities between chunks, never add or remove them.
-	for _, e := range r.entities {
-		if (e.conf.Viewer != nil) == players && e.conf.Input != nil && !e.frozen {
+	r.runThinkers()
+	// Input may move entities, never add or remove them.
+	for _, e := range r.players {
+		if e.conf.Input != nil {
 			e.conf.Input(e)
 		}
 	}
+}
+
+// markActors has the entities of the chunk at pos tick this tick, as its own tick does on
+// BDS before its block entities: players and those with TickAnywhere are not the chunk's to
+// tick. The order they are marked in is the order they fly in (actInOrder).
+func (r *Region) markActors(pos mcdb.ChunkPos) {
+	for _, e := range r.byChunk[pos] {
+		if e.conf.Viewer == nil && !e.conf.TickAnywhere {
+			r.act(e)
+		}
+	}
+}
+
+// act has e tick this tick, and fly after the entities it was called for before.
+func (r *Region) act(e *Entity) {
+	e.acts = r.ticks
+	if e.conf.Flight != nil {
+		r.flying = append(r.flying, e)
+	}
+}
+
+// tickActors runs every other entity's tick after the chunks' block ticks and block
+// entities, as BDS ticks actors after its chunks: a piston's push this tick is seen by
+// what it pushed in the same tick. While the world's ticks are frozen only the entities
+// kept ticking (what a player rides) run.
+func (r *Region) tickActors() {
+	r.sweepRemoved()
+	r.thinkers = r.thinkers[:0]
+	flying := len(r.flying)
+	for _, e := range r.entities {
+		if e.conf.Viewer != nil {
+			continue
+		}
+		if r.simulating && e.conf.TickAnywhere || !r.simulating && e.keepTick == r.ticks {
+			r.act(e)
+		}
+		if e.acts == r.ticks {
+			r.addThinker(e)
+		}
+	}
+	// Those that tick anywhere fly the newest first, the other way round from a chunk's:
+	// measured on BDS 1.26.70 with a pearl and a wind charge a player threw.
+	slices.Reverse(r.flying[flying:])
+	r.runThinkers()
+	r.actInOrder()
+}
+
+// addThinker puts e in thinkers if it has anything to run before its Input.
+func (r *Region) addThinker(e *Entity) {
+	if e.conf.Physics != nil || e.conf.Publish != nil || e.conf.Serial != nil || e.conf.Think != nil {
+		r.thinkers = append(r.thinkers, e)
+	}
+}
+
+// actInOrder runs the Input of the entities that tick this tick, the newest in the world first
+// whichever chunk they are in, then the Flight of those that have one, in the order they were
+// marked in: chunk by chunk, and in a chunk the first to come into it first. Both measured on BDS
+// 1.26.70 (helix-bedrock/helix#63).
+func (r *Region) actInOrder() {
+	// Neither adds or removes entities, and one that moves changes chunk later
+	// (settleCrossings).
+	for i := len(r.entities) - 1; i >= 0; i-- {
+		if e := r.entities[i]; e.acts == r.ticks && e.conf.Input != nil && e.conf.Viewer == nil {
+			e.conf.Input(e)
+		}
+	}
+	for _, e := range r.flying {
+		if !e.gone {
+			e.conf.Flight(e)
+		}
+	}
+	clear(r.flying)
+	r.flying = r.flying[:0]
 }
 
 // OnEntityRemoved sets what is told of every entity of the dimension removed for good (Remove,
@@ -949,6 +1062,9 @@ func (r *Region) entityTicks(e *Entity) bool {
 // runThinkers runs the thinking entities' Physics, Publish, Serial and Think, each phase
 // over all of them before the next starts.
 func (r *Region) runThinkers() {
+	if len(r.thinkers) == 0 {
+		return
+	}
 	if r.thinkFn == nil {
 		r.physicsFn, r.publishFn, r.thinkFn = r.physics, r.publish, r.think
 	}

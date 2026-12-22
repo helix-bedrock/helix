@@ -1099,6 +1099,7 @@ func (r *Region) tickChunk(pos mcdb.ChunkPos, now, pass int64, speed int32) {
 	}
 	r.runQueue(c, &c.ticks, now)
 	r.runQueue(c, &c.randomTicks, c.randomTicks.clock+int64(speed))
+	r.markActors(pos)
 	r.tickBlockEntities(c)
 	if rt, ok := r.d.conf.Ticker.(RegionTicker); ok {
 		rt.ChunkTicked(r, pos)

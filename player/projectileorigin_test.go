@@ -23,7 +23,7 @@ func TestProjectileEntityHitTellsOriginBlock(t *testing.T) {
 		at := mgl32.Vec3{3.5, 80, 4.5}
 		thrown := p.s.SpawnProjectile(r.Dimension(), spec, at, mgl32.Vec3{0, 0, 1}, spec.Power, nil)
 		other := p.s.SpawnProjectile(r.Dimension(), spec, at, mgl32.Vec3{0, 0, -1}, spec.Power, nil)
-		thrown.apply(r, thrown.entity, projectileHit{pos: at, bullet: other, entity: other.entity}, projectileHitEntity)
+		thrown.apply(r, thrown.entity, projectileHit{pos: at, projectile: other, entity: other.entity}, projectileHitEntity)
 	})
 	if len(got) != 1 || got[0] != (cube.Pos{}) {
 		t.Fatalf("blocks told of the hit: %v, want only 0 0 0", got)

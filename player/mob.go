@@ -455,7 +455,7 @@ func (m *Mob) think(e *world.Entity) {
 	m.thinkHazards(r)
 }
 
-// apply does what the mob decided this tick, in the region's runtime ID order: its queued
+// apply does what the mob decided this tick, in the region's order (EntityConfig.Input): its queued
 // effects, the void check, the shared hazards (fire, lava, contact blocks, landing) and the
 // move of its entity.
 func (m *Mob) apply(e *world.Entity) {

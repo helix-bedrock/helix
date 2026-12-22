@@ -9,7 +9,7 @@ import (
 // Entities that move by physics work their move out in their think step (EntityConfig.Think),
 // which in a crowded region runs on idle cores while other entities think: only block reads
 // and their own fields. Input then applies the move and does everything that touches the
-// world or other entities, in runtime ID order. An entity added during this tick's Input
+// world or other entities, one entity at a time in the region's order (EntityConfig.Input). An entity added during this tick's Input
 // phase had no think step and works its move out in Input.
 
 // thought is a move worked out in an entity's think step, applied in its Input.

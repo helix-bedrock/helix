@@ -7,6 +7,8 @@ import (
 	"maps"
 	"math"
 	"math/rand/v2"
+	"slices"
+	"strings"
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/world"
@@ -178,6 +180,10 @@ type ProjectileSpec struct {
 	// FromBody is anchor "middle": a mob shoots it from its body attach point, not its eyes.
 	FromBody     bool
 	ReflectTicks int32
+	// Ignores are the entities it flies through (ignored_entities), by ID.
+	Ignores []string
+	// Hittable is set for the kinds other projectiles can hit (hittableProjectiles).
+	Hittable bool
 	// WindBurst explodes it with Burst where it hits, then removes it (wind_burst_on_hit).
 	WindBurst bool
 	// Burst is its minecraft:explode component.
@@ -304,6 +310,7 @@ type projectileComponent struct {
 	ReflectOnHurt   bool      `json:"reflect_on_hurt"`
 	Anchor          string    `json:"anchor"`
 	ReflectImmunity float32   `json:"reflect_immunity"`
+	Ignored         []string  `json:"ignored_entities"`
 	Offset          []float32 `json:"offset"`
 	AngleOffset     float32   `json:"angle_offset"`
 	OnHit           struct {
@@ -492,6 +499,13 @@ func parseProjectileSpec(id, group string, definition []byte) (ProjectileSpec, e
 		s.Stick, s.ShakeTicks = true, int32(st.ShakeTime*ticksPerShakeSecond)
 	}
 	s.ReflectOnHurt = c.ReflectOnHurt
+	for _, name := range c.Ignored {
+		if !strings.Contains(name, ":") {
+			name = "minecraft:" + name
+		}
+		s.Ignores = append(s.Ignores, name)
+	}
+	s.Hittable = hittableProjectiles[id]
 	s.FromBody = c.Anchor == "middle"
 	s.ReflectTicks = int32(math.Floor(float64(c.ReflectImmunity * reflectTicksPerSecond)))
 	if p := c.OnHit.Particle; p != nil {
@@ -582,10 +596,10 @@ type Projectile struct {
 	// start is where it starts, kept for its launch before it is in the world.
 	start mgl32.Vec3
 
-	// plan is what its think step found along this tick's flight, when planned.
-	plan     projectileHit
-	planKind projectileHitKind
-	planned  bool
+	// plan is what its think step found of this tick's flight, when planned: the block in
+	// its way. What it may hit of the entities is in found.
+	plan    flightPlan
+	planned bool
 
 	// waiting holds a new one still for its first tick. The players who see it are told
 	// after entities tick, so it would first show a whole tick's flight from where it started.
@@ -725,7 +739,7 @@ func (t *Projectile) config(uniqueID int64, runtimeID uint64, pos mgl32.Vec3, ro
 	t.moves.start(pos, rot, t.spec.MoveDroppedTicks, t.spec.MoveFarDistance)
 	return world.EntityConfig{
 		UniqueID: uniqueID, RuntimeID: runtimeID, Pos: pos, Rot: rot,
-		Owner: t, Spawn: t.spawnPackets, Move: t.movePacket, Think: t.think, Input: t.tick, Save: t.saveEntity,
+		Owner: t, Spawn: t.spawnPackets, Move: t.movePacket, Think: t.think, Flight: t.tick, Save: t.saveEntity,
 		TickAnywhere: t.global,
 	}
 }
@@ -914,11 +928,11 @@ func (t *Projectile) fly(r *world.Region, e *world.Entity) {
 	from := e.Position()
 	t.homing = t.home(r, from)
 	to := from.Add(t.vel)
-	hit, kind := t.plan, t.planKind
-	if !t.planned {
-		hit, kind = t.firstHit(r, from, to)
+	if !t.planned || t.plan.from != from || t.plan.to != to || t.plan.writes != r.BlockWrites() {
+		t.planFlight(r, from, to)
 	}
-	t.plan, t.planned = projectileHit{}, false
+	hit, kind := t.nearestHit()
+	t.planned = false
 	pos := to
 	if kind != projectileHitNone {
 		pos = hit.pos
@@ -991,20 +1005,31 @@ func (s *Host) inWater(r *world.Region, pos mgl32.Vec3) bool {
 
 // checkSeparated is BDS's look for its owner: once its path grown by a block holds no part
 // of its owner, it may hit its owner.
-// think finds what this tick's flight hits first, the costly search through blocks and
-// players (see think.go). The hit itself is applied in Input.
+// think does the costly part of finding what this tick's flight hits: the search through
+// blocks, and which entities near its path it may hit at all (see think.go). Which of those
+// it hits is decided in its Flight, where the others are by then.
 func (t *Projectile) think(e *world.Entity) {
 	r := e.Region()
 	if r == nil || t.gone || t.waiting || t.stuck {
 		return
 	}
 	from := e.Position()
-	to := from.Add(t.vel)
-	// Input counts the age up before the search, which reads it.
-	t.age++
-	t.plan, t.planKind = t.firstHit(r, from, to)
-	t.age--
+	t.planFlight(r, from, from.Add(t.vel))
 	t.planned = true
+}
+
+// flightPlan is one tick of flight as far as it is known before anything else moved.
+type flightPlan struct {
+	// from and to are the ends of the flight.
+	from, to mgl32.Vec3
+	// writes is the region's count of blocks set when the blocks were searched
+	// (Region.BlockWrites): once it changed they are searched again.
+	writes uint64
+	// hit and kind are the nearest block in the way, if any, and at how far along the
+	// flight it is, 0 to 1; 2 for none.
+	hit  projectileHit
+	kind projectileHitKind
+	at   float64
 }
 
 // projectileOwnerGrace is how many ticks of flight a projectile passes through who shot
@@ -1041,8 +1066,8 @@ type projectileHit struct {
 	mob *Mob
 	// crystal is the end crystal hit, when one was.
 	crystal *EndCrystal
-	// bullet is the shulker bullet hit, when one shulker bullet hit another.
-	bullet *Projectile
+	// projectile is the projectile hit, when one was.
+	projectile *Projectile
 	// falling is set when a falling block was hit.
 	falling bool
 	// entity is the entity hit.
@@ -1068,21 +1093,53 @@ func faceNormal(pos, lo, hi, vel mgl32.Vec3) mgl32.Vec3 {
 	return n
 }
 
-// firstHit is the nearest thing along from to to.
-func (t *Projectile) firstHit(r *world.Region, from, to mgl32.Vec3) (projectileHit, projectileHitKind) {
-	best, kind := projectileHit{}, projectileHitNone
-	limit := float64(2)
+// planFlight finds the block nearest along from to to, and in found the entities by its
+// path that it may hit. It reads only which chunk entities are listed in, which stays the
+// same while entities tick, never where they are.
+func (t *Projectile) planFlight(r *world.Region, from, to mgl32.Vec3) {
+	t.plan = flightPlan{from: from, to: to, writes: r.BlockWrites(), at: 2}
 	shapes := t.s.boxesAt
 	if t.spec.ID == nameEnderPearl {
 		shapes = t.s.pearlBoxesAt
 	}
 	if at, block, lo, hi, ok := clipShapes(r, from, to, projectileClipLimit, shapes); ok {
 		pos := clampToBox(from.Add(to.Sub(from).Mul(float32(at))), lo, hi)
-		best, kind, limit = projectileHit{pos: pos, block: block, normal: faceNormal(pos, lo, hi, to.Sub(from))}, projectileHitBlock, at
+		t.plan.hit = projectileHit{pos: pos, block: block, normal: faceNormal(pos, lo, hi, to.Sub(from))}
+		t.plan.kind, t.plan.at = projectileHitBlock, at
 	}
-	reach := min(max((float32(t.age)-projectileReachFrom)*projectileReachStep, 0), projectileReachMax)
 	lo, hi := minVec(from, to), maxVec(from, to)
 	t.found = r.AppendEntitiesIn(t.found[:0], lo[0]-projectileScan, lo[2]-projectileScan, hi[0]+projectileScan, hi[2]+projectileScan)
+	near := t.found[:0]
+	for _, o := range t.found {
+		if t.mayHit(o) {
+			near = append(near, o)
+		}
+	}
+	clear(t.found[len(near):])
+	t.found = near
+}
+
+// mayHit reports whether it can hit a thing of o's kind at all. Measured on BDS 1.26.70: of the
+// projectiles only wind charges, ghast fireballs, wither skulls, shulker bullets and llama spit
+// are hit by others; arrows, tridents, pearls, potions, eggs, snowballs, small and dragon
+// fireballs, items, orbs, TNT and rockets are flown through.
+func (t *Projectile) mayHit(o *world.Entity) bool {
+	switch target := o.Owner().(type) {
+	case *Player, *Mob, *FallingBlock:
+		return true
+	case *EndCrystal:
+		return !slices.Contains(t.spec.Ignores, entityname.EnderCrystal)
+	case *Projectile:
+		return target != t && target.spec.Hittable && !slices.Contains(t.spec.Ignores, target.spec.ID)
+	}
+	return false
+}
+
+// nearestHit is the first thing planFlight's flight hits, with the entities where they are now.
+func (t *Projectile) nearestHit() (projectileHit, projectileHitKind) {
+	from, to := t.plan.from, t.plan.to
+	best, kind, limit := t.plan.hit, t.plan.kind, t.plan.at
+	reach := min(max((float32(t.age)-projectileReachFrom)*projectileReachStep, 0), projectileReachMax)
 	for _, o := range t.found {
 		if t.wasPierced(o) {
 			continue
@@ -1104,11 +1161,10 @@ func (t *Projectile) firstHit(r *world.Region, from, to mgl32.Vec3) (projectileH
 		case *EndCrystal:
 			hit.crystal = target
 		case *Projectile:
-			// Shulker bullets can hit each other, and both are destroyed.
-			if target == t || target.gone || t.spec.ID != entityname.ShulkerBullet || target.spec.ID != entityname.ShulkerBullet {
+			if target.gone {
 				continue
 			}
-			hit.bullet = target
+			hit.projectile = target
 		case *FallingBlock:
 			// BDS 1.26.70 stops arrows and snowballs on a block falling through the air. A
 			// trident let go by its falling sand was measured to fall free of it.
@@ -1126,9 +1182,9 @@ func (t *Projectile) firstHit(r *world.Region, from, to mgl32.Vec3) (projectileH
 		has := true
 		switch {
 		case hit.falling:
-		case hit.bullet != nil:
-			c, hw := o.Position(), hit.bullet.spec.Width/2
-			boxLo, boxHi = c.Sub(mgl32.Vec3{hw, 0, hw}), c.Add(mgl32.Vec3{hw, hit.bullet.spec.Height, hw})
+		case hit.projectile != nil:
+			c, hw := o.Position(), hit.projectile.spec.Width/2
+			boxLo, boxHi = c.Sub(mgl32.Vec3{hw, 0, hw}), c.Add(mgl32.Vec3{hw, hit.projectile.spec.Height, hw})
 		default:
 			boxLo, boxHi, has = o.Owner().(Blastable).BlastBox()
 		}
@@ -1137,6 +1193,10 @@ func (t *Projectile) firstHit(r *world.Region, from, to mgl32.Vec3) (projectileH
 		}
 		grow := mgl32.Vec3{near, near, near}
 		at, hits := segmentEntersBox(from, to, boxLo.Sub(grow), boxHi.Add(grow))
+		if hits && at == 0 && hit.projectile != nil && leaves(from, to, boxLo, boxHi) {
+			// It bounced off this one and leaves from its side.
+			continue
+		}
 		if hits && at < limit {
 			limit, kind = at, projectileHitEntity
 			hit.pos = from.Add(to.Sub(from).Mul(float32(at)))
@@ -1144,6 +1204,17 @@ func (t *Projectile) firstHit(r *world.Region, from, to mgl32.Vec3) (projectileH
 		}
 	}
 	return best, kind
+}
+
+// leaves reports whether a flight from from to to starts on a side of the box lo to hi, or past
+// it, and goes away from it.
+func leaves(from, to, lo, hi mgl32.Vec3) bool {
+	for a := range 3 {
+		if from[a] <= lo[a] && to[a] < from[a] || from[a] >= hi[a] && to[a] > from[a] {
+			return true
+		}
+	}
+	return false
 }
 
 // segmentEntersBox is how far along from to to it enters the box, 0 to 1.
@@ -1322,9 +1393,10 @@ func (t *Projectile) apply(r *world.Region, e *world.Entity, hit projectileHit, 
 		return true
 	}
 	t.hitSound(r, hit.pos, kind)
-	if kind == projectileHitEntity && hit.bullet != nil {
-		if be := hit.bullet.entity; be != nil {
-			hit.bullet.remove(be)
+	if kind == projectileHitEntity && hit.projectile != nil && t.spec.ID == entityname.ShulkerBullet && hit.projectile.spec.ID == entityname.ShulkerBullet {
+		// Shulker bullets that hit each other are both destroyed.
+		if be := hit.projectile.entity; be != nil {
+			hit.projectile.remove(be)
 		}
 		t.remove(e)
 		return true
@@ -1335,6 +1407,8 @@ func (t *Projectile) apply(r *world.Region, e *world.Entity, hit projectileHit, 
 			hit.crystal.Hurt(t.spec.DamageMax, t.owner)
 		case hit.mob != nil:
 			t.hitMob(hit.mob)
+		case hit.projectile != nil:
+			t.hitProjectile(hit.projectile)
 		case hit.falling:
 			// A falling block takes no harm.
 		default:
@@ -1910,6 +1984,31 @@ func (t *Projectile) hitMob(target *Mob) {
 	if damage > 0 && !hurt && t.spec.Bounce {
 		t.vel = t.vel.Mul(projectileBounce)
 		t.spec.DestroyOnHit = false
+	}
+}
+
+// hittableProjectiles are the kinds of projectile that other projectiles hit; the rest are flown
+// through. Measured on BDS 1.26.70.
+var hittableProjectiles = map[string]bool{
+	entityname.WindChargeProjectile: true, entityname.BreezeWindChargeProjectile: true,
+	entityname.Fireball: true, entityname.WitherSkull: true, entityname.WitherSkullDangerous: true,
+	entityname.ShulkerBullet: true, entityname.LlamaSpit: true,
+}
+
+// hitProjectile is hitting another projectile. As measured on BDS 1.26.70 that takes no damage, so
+// an arrow bounces off it and lives; what a player shot turns one that reflects on hurt to
+// fly along that player's view, as the player's own hit does (useOnProjectile), unless it
+// only harms some family, as a snowball does. One nobody shot leaves it as it is.
+func (t *Projectile) hitProjectile(target *Projectile) {
+	if t.owner != nil && t.owner.entity != nil && t.spec.DamageOnly == "" && target.spec.ReflectOnHurt && target.age >= target.spec.ReflectTicks {
+		target.deflect(t.owner.entity.Rotation().Direction(), t.owner)
+	}
+	if t.spec.Bounce {
+		t.vel = t.vel.Mul(projectileBounce)
+		t.spec.DestroyOnHit = false
+	}
+	if t.spec.StopOnHurt {
+		t.tridentHurt()
 	}
 }
 

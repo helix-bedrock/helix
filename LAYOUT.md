@@ -103,7 +103,12 @@ Folders:
   work, the players (their think and the packets they queued: BDS handles
   packets before its level tick), the view, the chunks (block ticks, then
   block entities), every other entity (BDS ticks actors after its chunks,
-  so what a piston pushes moves on in the same tick), then the circuits
+  so what a piston pushes moves on in the same tick; a chunk marks its
+  entities as it ticks, `markActors`, then `EntityConfig.Input` runs from the
+  newest entity to the oldest and `EntityConfig.Flight`, the projectiles, in the
+  order marked; an entity that moves to another chunk changes lists only
+  after that, `settleCrossings`; the chunks round a player tick in an order
+  drawn anew every second, `shuffleZone`), then the circuits
   (`RegionTicker.AfterEntities`: BDS evaluates redstone last), then light,
   chunk sending, visibility, movement, one flush per player, saving. Crowded regions spread their work over idle cores with
   `Region.Parallel` (`parallel.go`; `Config.ParallelMin`, `ParallelHelpers`,

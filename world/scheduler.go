@@ -47,6 +47,8 @@ type Scheduler struct {
 	// (Dimension.CheckEntityChunks), for the stray ones that wait for the next
 	// (Region.settleStrays).
 	checks atomic.Uint64
+	// entries counts the entities that came into a chunk, in any dimension (Entity.entered).
+	entries atomic.Uint64
 }
 
 // PanicHandler is told of a panic the world recovered: what was panicked with and the stack.
