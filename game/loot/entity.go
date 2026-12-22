@@ -61,6 +61,8 @@ type EntityContext struct {
 	// player opening a chest) stands has a tag; nil when nobody caused it, and then
 	// biome_has_tag lets everything through, as in BDS.
 	BiomeHasTag func(tag string) bool
+	// Tool is the item match_tool asks about, nil for none.
+	Tool *Tool
 }
 
 // Drop is one stack a roll gave, for the engine to turn into an item.
@@ -386,6 +388,21 @@ type condition struct {
 	Properties        map[string]bool `json:"properties"`
 	Tag               string          `json:"tag"`
 	Operator          string          `json:"operator"`
+	// tool is match_tool's own part.
+	tool toolCondition
+}
+
+// UnmarshalJSON reads the condition; what match_tool asks is read only for it, as its keys
+// mean other things elsewhere.
+func (k *condition) UnmarshalJSON(b []byte) error {
+	type plain condition
+	if err := json.Unmarshal(b, (*plain)(k)); err != nil {
+		return err
+	}
+	if strings.TrimPrefix(k.Condition, "minecraft:") != "match_tool" {
+		return nil
+	}
+	return json.Unmarshal(b, &k.tool)
 }
 
 func passes(cs []condition, c *EntityContext) bool {
@@ -449,6 +466,8 @@ func (k *condition) applies(c *EntityContext) bool {
 		var want bool
 		_ = json.Unmarshal(k.Value, &want)
 		return ok && got == want
+	case "match_tool":
+		return k.tool.matches(c.Tool)
 	case "biome_has_tag":
 		if c.BiomeHasTag == nil {
 			return true

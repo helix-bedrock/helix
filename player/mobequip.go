@@ -3,6 +3,7 @@ package player
 import (
 	"math"
 	"math/rand/v2"
+	"slices"
 	"strings"
 
 	"github.com/go-gl/mathgl/mgl32"
@@ -346,6 +347,24 @@ func (s *Host) lootingOf(p *Player) int32 {
 	return s.lootingOn(p.Held())
 }
 
+// lootTool is an item as match_tool sees it, nil for none.
+func (s *Host) lootTool(it ItemStack) *loot.Tool {
+	if it.Empty() {
+		return nil
+	}
+	t := &loot.Tool{Name: it.Name, Count: int32(it.Count), Durability: s.maxDamage(it.Name) + 1 - itemDamage(it)}
+	enchantLevels(it, func(id, lvl int16) {
+		if e, ok := s.game.enchant(id); ok {
+			t.Enchants = append(t.Enchants, loot.Enchant{ID: strings.TrimPrefix(e.Name, "minecraft:"), Level: int32(lvl)})
+		}
+	})
+	t.HasTag = func(tag string) bool {
+		info, ok := s.reg.Items.ByName(it.Name)
+		return ok && slices.Contains(info.Tags, tag)
+	}
+	return t
+}
+
 // lootingOn is the Looting level of an item.
 func (s *Host) lootingOn(it ItemStack) int32 {
 	var n int32
@@ -422,6 +441,7 @@ func (m *Mob) dropOnDeath(r *world.Region) {
 	c.KillerPlayer = killer != nil
 	c.Looting = m.s.lootingOf(killer)
 	if killer != nil {
+		c.Tool = m.s.lootTool(killer.Held())
 		c.Killer = entityname.Player
 		c.Damager = c.Killer
 		// BDS's entity death loot counts the killer player's luck attribute.

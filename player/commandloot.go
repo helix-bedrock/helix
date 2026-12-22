@@ -53,7 +53,7 @@ func (h *Host) KillLoot(t command.Target, tool ItemStack, killer *Player) ([]Ite
 			return nil, true
 		}
 		c := o.lootContext(r)
-		c.Looting = h.lootingOn(tool)
+		c.Looting, c.Tool = h.lootingOn(tool), h.lootTool(tool)
 		if killer != nil {
 			c.KillerPlayer, c.Killer, c.Damager = true, entityname.Player, entityname.Player
 		}
