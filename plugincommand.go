@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/helix-bedrock/helix/command"
-	"github.com/helix-bedrock/helix/commands"
+	"github.com/helix-bedrock/helix/command/vanilla"
 	"github.com/helix-bedrock/helix/player"
 )
 
@@ -45,7 +45,7 @@ func (s *Server) registerPluginsCommand(ps *player.Setup) error {
 	if err != nil {
 		return fmt.Errorf("helix: commands: %w", err)
 	}
-	player.Commands(ps).Register(commands.Owner, c)
+	player.Commands(ps).Register(vanilla.Owner, c)
 	return nil
 }
 

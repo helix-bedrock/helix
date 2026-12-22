@@ -8,7 +8,7 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/google/uuid"
-	"github.com/helix-bedrock/helix/commands"
+	"github.com/helix-bedrock/helix/command/vanilla"
 	"github.com/helix-bedrock/helix/player"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
@@ -77,7 +77,7 @@ func tpStructure(reg *registry.Registry, visits *tpVisits, p *player.Player, arg
 	if len(args) == 0 {
 		return "Use: /tpstructure <structure> [next]"
 	}
-	name, ok := commands.LocateStructureName(args[0])
+	name, ok := vanilla.LocateStructureName(args[0])
 	if !ok {
 		return "Unknown structure " + args[0] + "."
 	}
@@ -306,8 +306,8 @@ func (t *terrainReader) surface(x, z int32) (cube.Pos, bool) {
 // tpStructureNames are the names /tpstructure suggests: /locate's structures, without the
 // minecraft: prefix.
 func tpStructureNames() []string {
-	names := make([]string, 0, len(commands.LocateStructures))
-	for _, n := range commands.LocateStructures {
+	names := make([]string, 0, len(vanilla.LocateStructures))
+	for _, n := range vanilla.LocateStructures {
 		names = append(names, strings.TrimPrefix(n, "minecraft:"))
 	}
 	return names

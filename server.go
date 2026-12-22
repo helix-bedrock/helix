@@ -30,7 +30,7 @@ import (
 	"github.com/helix-bedrock/helix/block/fire"
 	"github.com/helix-bedrock/helix/circuit"
 	"github.com/helix-bedrock/helix/command"
-	"github.com/helix-bedrock/helix/commands"
+	"github.com/helix-bedrock/helix/command/vanilla"
 	"github.com/helix-bedrock/helix/game/daytime"
 	"github.com/helix-bedrock/helix/game/mobevent"
 	"github.com/helix-bedrock/helix/game/portal"
@@ -779,7 +779,7 @@ func (s *Server) buildRegistry() error {
 	if err != nil {
 		return err
 	}
-	if err := commands.Register(ps); err != nil {
+	if err := vanilla.Register(ps); err != nil {
 		return fmt.Errorf("helix: commands: %w", err)
 	}
 	if err := s.registerPluginsCommand(ps); err != nil {
