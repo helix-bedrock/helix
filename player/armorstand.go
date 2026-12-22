@@ -183,15 +183,15 @@ func (p *Player) equipArmorStand(r *world.Region, o *Mob, n int) {
 	inv := &p.inventory
 	switch {
 	case p.creative() && !held.Empty() && worn.Empty():
-		o.setItem(slot, splitOne(held))
+		o.wearItem(slot, splitOne(held))
 	case !held.Empty() && held.Count >= 2:
-		o.setItem(slot, splitOne(held))
+		o.wearItem(slot, splitOne(held))
 		if !p.creative() {
 			held.Count--
 			inv.main[inv.held] = held
 		}
 	default:
-		o.setItem(slot, held)
+		o.wearItem(slot, held)
 		inv.main[inv.held] = worn
 	}
 	o.sendEquipment()

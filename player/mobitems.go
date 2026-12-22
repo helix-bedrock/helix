@@ -165,7 +165,7 @@ func (m *Mob) SetSlot(_ *mob.Mob, slot int, it behavior.Item) {
 	if slot < 0 || slot >= mob.EquipSlots {
 		return
 	}
-	st := m.s.freshStack(realStack(it))
+	was, st := m.items.stacks[slot], m.s.freshStack(realStack(it))
 	m.items.stacks[slot] = st
 	m.items.picked[slot] = !st.Empty()
 	m.m.SetEquipment(slot, mobItem(st))
@@ -176,6 +176,7 @@ func (m *Mob) SetSlot(_ *mob.Mob, slot int, it behavior.Item) {
 		m.entity.Send(m.handPacket(slot))
 		return
 	}
+	m.playEquipSound(m.entity.Region(), slot, was)
 	m.entity.Send(m.armourPacket())
 }
 

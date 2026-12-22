@@ -200,7 +200,11 @@ func (p *Player) commitRequest() {
 	st := &p.requests
 	// The created output only holds an item for the request that made it.
 	st.work.ui[createdOutputSlot] = ItemStack{}
+	worn := p.inventory.armor
 	p.inventory = st.work
+	for slot, was := range worn {
+		p.playEquipSound(slot, was)
+	}
 	p.commitChestWork()
 	p.spawnDrops()
 	p.afterCraft(st.craft.after)

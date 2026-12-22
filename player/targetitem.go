@@ -73,7 +73,7 @@ func SetTargetEquipment(t command.Target, slot TargetSlot, it ItemStack) {
 		inv.SetItem(i, it)
 	case EntityTarget:
 		if m, ok := t.e.Owner().(*Mob); ok {
-			m.setItem(int(slot), it)
+			m.wearItem(int(slot), it)
 			m.sendEquipment()
 		}
 	}

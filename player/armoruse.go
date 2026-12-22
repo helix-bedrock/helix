@@ -4,7 +4,6 @@ import (
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/nbtkey"
 
-	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix-data/itemname"
 )
 
@@ -61,14 +60,6 @@ func equipSound(item string) string {
 	return packet.SoundEventEquipGeneric
 }
 
-// playEquipSound plays the sound of putting item on to every player near, the wearer too.
-// Runs: the player's region.
-func (p *Player) playEquipSound(item string) {
-	if r := p.entity.Region(); r != nil {
-		playSound(r, p.eyeBlock(), soundEvent{name: equipSound(item), pos: p.entity.Position(), extra: -1, entity: entityname.Player}, nil)
-	}
-}
-
 // EquipArmorFunc puts on the armour the player holds; false if held is not armour, or
 // may not go on.
 type EquipArmorFunc func(p *Player, held ItemStack) bool
@@ -99,7 +90,7 @@ func vanillaEquipArmor(p *Player, held ItemStack) bool {
 		}
 	}
 	inv.armor[t.ArmorSlot], inv.main[inv.held] = held, worn
-	p.playEquipSound(held.Name)
+	p.playEquipSound(int(t.ArmorSlot), worn)
 	p.sendArmour()
 	p.sendHeld()
 	p.sendEquipment()

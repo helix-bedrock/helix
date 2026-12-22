@@ -117,9 +117,7 @@ func (s *Host) equipDispensed(e *world.Entity, lo, hi mgl32.Vec3, armour int, on
 		if !ok || !boxesTouch(lo, hi, blo, bhi) || !o.items.stacks[slot].Empty() {
 			return false
 		}
-		o.setItem(slot, one)
-		at := o.entity.Position()
-		playSound(o.entity.Region(), world.BlockAt(at), soundEvent{name: equipSound(one.Name), pos: at, extra: -1, entity: o.m.Type(), actor: o.entity.UniqueID()}, nil)
+		o.wearItem(slot, one)
 		o.sendEquipment()
 		return true
 	}
@@ -158,7 +156,7 @@ func (p *Player) wearDispensed(lo, hi mgl32.Vec3, armour int, one ItemStack) boo
 	}
 	inv.armor[armour] = p.s.freshStack(one)
 	p.entity.ItemsMoved()
-	p.playEquipSound(one.Name)
+	p.playEquipSound(armour, ItemStack{})
 	p.sendArmour()
 	p.sendEquipment()
 	p.flush()

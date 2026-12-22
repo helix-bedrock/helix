@@ -171,7 +171,11 @@ func (inv *Inventory) SetItem(slot int, s ItemStack) bool {
 	if cur == nil {
 		return false
 	}
+	was := *cur
 	*cur = inv.s.freshStack(s)
+	if inv.kind == ContainerArmour && inv.owner != nil {
+		inv.owner.playEquipSound(slot, was)
+	}
 	inv.changed(slot)
 	return true
 }

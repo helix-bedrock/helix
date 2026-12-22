@@ -129,6 +129,7 @@ func (m *Mob) passEquipment(n *Mob) {
 	for slot, it := range m.items.stacks {
 		if !it.Empty() {
 			n.setItem(slot, it)
+			n.playEquipSound(m.entity.Region(), slot, ItemStack{})
 			n.items.drop[slot] = m.items.drop[slot]
 			n.items.picked[slot] = m.items.picked[slot]
 		}
