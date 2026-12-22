@@ -29,6 +29,9 @@ const (
 	// ticking, or for a parked region to take it.
 	stateParked
 	stateDead
+	// stateCrashed is after a tick that panicked: the region never ticks nor merges again and
+	// only waits for Close to save it (crash.go).
+	stateCrashed
 )
 
 // Region is a group of sections close together that ticks on its own, in
@@ -904,15 +907,6 @@ func (r *Region) encoded(c *Chunk, nc *NetChunk, version uint64) {
 			c.resendNet = false
 			r.chunkPackets = append(r.chunkPackets, chunkPacket{chunk: c.pos, pk: nc.level, net: nc})
 		}
-	}
-}
-
-// saveChanged saves every chunk whose blocks changed this tick, and with
-// ticks set, every chunk whose tick queues changed. Only the sub chunks
-// changed since the last save are copied: the snapshot shares the rest.
-func (r *Region) saveChanged(ticks bool) {
-	for _, c := range r.chunks {
-		r.save(c, ticks, ticks)
 	}
 }
 

@@ -409,13 +409,7 @@ func (d *Dimension) Close() error {
 		regions := slices.Clone(d.regions)
 		d.mu.Unlock()
 		for _, r := range regions {
-			r.ticking.Store(true)
-			r.drain()
-			r.saveChanged(true)
-			for _, c := range r.chunks {
-				d.keepUnstored(c)
-			}
-			r.ticking.Store(false)
+			d.saveClosing(r)
 		}
 		d.pool.close()
 		if d.ownSched {

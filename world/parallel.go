@@ -127,6 +127,12 @@ func (r *Region) Parallel(n int, fn func(i int)) {
 	j.batch = max(int64(n)/int64((helpers+1)*parallelSlices), 1)
 	j.next.Store(0)
 	r.parallel.Store(true)
+	// Deferred, so that a panic in fn waits for the helpers too: the region is theirs until then.
+	defer func() {
+		j.wg.Wait()
+		r.parallel.Store(false)
+		j.fn = nil
+	}()
 hand:
 	for range helpers {
 		j.wg.Add(1)
@@ -139,9 +145,6 @@ hand:
 		}
 	}
 	j.run()
-	j.wg.Wait()
-	r.parallel.Store(false)
-	j.fn = nil
 }
 
 // InParallel reports that a Parallel phase is running on the region, when the read-only rules

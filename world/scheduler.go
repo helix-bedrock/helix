@@ -70,7 +70,11 @@ func (s *Scheduler) recovered(log *slog.Logger) {
 	if v == nil {
 		return
 	}
-	stack := debug.Stack()
+	s.report(log, v, debug.Stack())
+}
+
+// report passes a panic on to the handler, or logs it when there is none.
+func (s *Scheduler) report(log *slog.Logger, v any, stack []byte) {
 	if fn := s.panicked.Load(); fn != nil {
 		(*fn)(v, stack)
 		return
@@ -148,14 +152,28 @@ func NewScheduler(n int) *Scheduler {
 	s.wg.Add(n + 1)
 	go s.dispatch()
 	for range n {
-		go func() {
-			defer s.wg.Done()
-			for r := range s.work {
-				r.d.tickSafely(r)
-			}
-		}()
+		go s.tickRegions()
 	}
 	return s
+}
+
+// tickRegions ticks the regions dispatch hands out until the scheduler closes. A tick that ends
+// the goroutine is reported as a panic, and another goroutine takes this one's place.
+func (s *Scheduler) tickRegions() {
+	var r *Region
+	defer func() {
+		if r == nil {
+			s.wg.Done()
+			return
+		}
+		go s.tickRegions()
+		s.report(r.d.log, errTickExit, debug.Stack())
+	}()
+	for next := range s.work {
+		r = next
+		r.d.tickSafely(r)
+		r = nil
+	}
 }
 
 // Close stops the scheduler. Regions still scheduled are not ticked again.

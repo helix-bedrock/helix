@@ -72,11 +72,18 @@ func (d *Dimension) runTick(r *Region) {
 
 	start, tick := time.Now(), d.sched.CurrentTick()
 	r.ticking.Store(true)
+	ended := false
+	defer func() {
+		if !ended {
+			d.tickFailed(r)
+		}
+	}()
 	r.tick()
 	took := r.phases.total()
 	// Still marked ticking, so the region's chunks and entities are its own to count.
 	d.observe(r, start, took, tick)
 	r.ticking.Store(false)
+	ended = true
 
 	d.mu.Lock()
 	defer d.mu.Unlock()
@@ -173,12 +180,12 @@ func (d *Dimension) claim(r *Region, s sectionPos) {
 
 // neighbours returns the regions r must merge with, ordered by ID: the
 // owners of sections r holds chunks in, and the regions within
-// MergeDistance of its new sections (of all its sections if all is set).
+// MergeDistance of its new sections (of all its sections if all is set), without crashed ones.
 // Sections r waited for that are free now are claimed. Under d.mu.
 func (d *Dimension) neighbours(r *Region, all bool) []*Region {
 	var out []*Region
 	add := func(o *Region) {
-		if o != r && !slices.Contains(out, o) {
+		if o != r && o.state != stateCrashed && !slices.Contains(out, o) {
 			out = append(out, o)
 		}
 	}
