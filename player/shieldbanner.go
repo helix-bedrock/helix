@@ -120,12 +120,15 @@ func specialEventResult(cancelled bool, result ItemStack) (ItemStack, uint8) {
 }
 
 // craftSpecial is a craft of one of BDS's special recipes, worked out in code. The shield
-// and banner one and the repair one are built; the rest are refused as unknown.
+// and banner one, the decorated pot, the repair and the map ones are built; the rest are refused
+// as unknown.
 func (p *Player) craftSpecial(a *protocol.CraftRecipeStackRequestAction, recipe uuid.UUID) (uint8, []slotRef) {
 	var result func([]ItemStack) (ItemStack, uint8)
 	switch recipe {
 	case shieldBannerRecipe:
 		result = p.shieldBannerResult
+	case sherdPotRecipe:
+		result = p.craftPotResult
 	case repairItemRecipe:
 		result = p.craftRepairResult
 	case mapExtendRecipe, mapCloneRecipe, mapUpgradeRecipe:

@@ -40,9 +40,11 @@ type Systems struct {
 	AnvilWear  func(p *Player, r *world.Region, pos cube.Pos)
 	Grindstone GrindstoneFunc
 	// Loom is what a loom makes, ShieldBanner what a shield and a banner crafted together make,
+	// CraftPot what four sherds or bricks crafted together make,
 	// CraftRepair what two worn items crafted together make.
 	Loom         LoomFunc
 	ShieldBanner ShieldBannerFunc
+	CraftPot     CraftPotFunc
 	CraftRepair  CraftRepairFunc
 	// BlockPermission decides where a player may break blocks and use items on them.
 	BlockPermission BlockPermissionFunc
@@ -303,6 +305,7 @@ type eventLists struct {
 	// Crafting, enchanting and the other workstations.
 	craftEv          listeners[CraftEvent]
 	craftRepairEv    listeners[CraftRepairEvent]
+	craftPotEv       listeners[CraftPotEvent]
 	smithEv          listeners[SmithEvent]
 	loomEv           listeners[LoomEvent]
 	shieldBannerEv   listeners[ShieldBannerEvent]
@@ -569,6 +572,7 @@ func vanillaGameplay(s *Setup) error {
 	sys.Loom = vanillaLoom
 	sys.ShieldBanner = vanillaShieldBanner
 	sys.CraftRepair = vanillaCraftRepair
+	sys.CraftPot = vanillaCraftPot
 	sys.BlockPermission = vanillaBlockPermission
 	sys.BreakStart = func(p *Player, pos cube.Pos, face int32) bool {
 		return p.s.game.sys.BlockPermission(p, pos, face, true)

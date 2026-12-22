@@ -420,6 +420,9 @@ func (e *CraftEvent) Where() (*world.Dimension, cube.Pos) { return playerAt(e.Pl
 func (e *CraftRepairEvent) Where() (*world.Dimension, cube.Pos) { return playerAt(e.Player) }
 
 // Where is the player's place.
+func (e *CraftPotEvent) Where() (*world.Dimension, cube.Pos) { return playerAt(e.Player) }
+
+// Where is the player's place.
 func (e *SmithEvent) Where() (*world.Dimension, cube.Pos) { return playerAt(e.Player) }
 
 // Where is the player's place.

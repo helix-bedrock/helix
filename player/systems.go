@@ -56,6 +56,7 @@ func systemsOver(by *plugin.Owner, s, below *Systems) {
 	s.Loom = over2r(by, s.Loom, below.Loom)
 	s.ShieldBanner = over2r(by, s.ShieldBanner, below.ShieldBanner)
 	s.CraftRepair = over2r(by, s.CraftRepair, below.CraftRepair)
+	s.CraftPot = over2r(by, s.CraftPot, below.CraftPot)
 	s.BlockPermission = over4r(by, s.BlockPermission, below.BlockPermission)
 	s.BreakStart = over3r(by, s.BreakStart, below.BreakStart)
 	s.BreakTime = over1r(by, s.BreakTime, below.BreakTime)

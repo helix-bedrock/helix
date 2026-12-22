@@ -54,6 +54,7 @@ func TestEveryEventFires(t *testing.T) {
 	must("OnContainerOpen", OnContainerOpen(ps, func(*ContainerOpenEvent) { ran["OnContainerOpen"]++ }, Normal))
 	must("OnCraft", OnCraft(ps, func(*CraftEvent) { ran["OnCraft"]++ }, Normal))
 	must("OnCraftRepair", OnCraftRepair(ps, func(*CraftRepairEvent) { ran["OnCraftRepair"]++ }, Normal))
+	must("OnCraftPot", OnCraftPot(ps, func(*CraftPotEvent) { ran["OnCraftPot"]++ }, Normal))
 	must("OnDeath", OnDeath(ps, func(*DeathEvent) { ran["OnDeath"]++ }, Normal))
 	must("OnDimensionChange", OnDimensionChange(ps, func(*DimensionChangeEvent) { ran["OnDimensionChange"]++ }, Normal))
 	must("OnDismount", OnDismount(ps, func(*DismountEvent) { ran["OnDismount"]++ }, Normal))
@@ -158,6 +159,7 @@ func TestEveryEventFires(t *testing.T) {
 		g.containerOpenEv.fire(&ContainerOpenEvent{})
 		g.craftEv.fire(&CraftEvent{})
 		g.craftRepairEv.fire(&CraftRepairEvent{})
+		g.craftPotEv.fire(&CraftPotEvent{})
 		g.deathEv.fire(&DeathEvent{})
 		g.enchantEv.fire(&EnchantEvent{})
 		g.enchantOptionsEv.fire(&EnchantOptionsEvent{})
@@ -323,6 +325,7 @@ var _ = []Located{
 	(*ContainerOpenEvent)(nil),
 	(*CraftEvent)(nil),
 	(*CraftRepairEvent)(nil),
+	(*CraftPotEvent)(nil),
 	(*DeathEvent)(nil),
 	(*DimensionChangeEvent)(nil),
 	(*DismountEvent)(nil),
