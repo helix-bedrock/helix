@@ -134,6 +134,9 @@ func (p *Player) interactArmorStand(o *Mob, d *protocol.UseItemOnEntityTransacti
 	}
 	if p.Moving(MoveSneaking) {
 		o.setStandPose((o.stand.pose + 1) % armorStandPoses)
+		if p.fashionShow(o) {
+			p.awardAchievement(protocol.AchievementFashionShow)
+		}
 		return
 	}
 	held := p.Held()

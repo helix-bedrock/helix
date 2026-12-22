@@ -469,6 +469,11 @@ func (f *Furnace) lightFuel(info FurnaceInfo, fuelFn FurnaceFuelFunc) bool {
 		return false
 	}
 	if consume && !fuel.Empty() {
+		if fuel.Name == blockname.DriedKelpBlock {
+			for _, p := range c.viewers {
+				p.awardAchievement(protocol.AchievementAlternativeFuel)
+			}
+		}
 		next := fuel
 		if next.Count == 1 && next.Name == itemname.LavaBucket {
 			next = ItemStack{Name: itemname.Bucket, Count: 1}

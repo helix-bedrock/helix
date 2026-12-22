@@ -324,6 +324,9 @@ func vanillaFirework(r *world.Region, f *FireworkRocket) {
 		e.Send(actorData(e.RuntimeID(), protocol.EntityMetadata{fireworkKeyItem: f.metadata()[fireworkKeyItem]}))
 		e.Send(actorEvent(e.RuntimeID(), packet.ActorEventFireworksExplode))
 	}
+	if f.dispensed && shootingStar(f.item) {
+		f.s.awardNear(r, e.Position(), shootingStarReach, protocol.AchievementShootingStar)
+	}
 	if ev.Damage <= 0 {
 		return
 	}

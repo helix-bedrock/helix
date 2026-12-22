@@ -132,7 +132,9 @@ type Player struct {
 	left atomic.Bool
 	// flush sends what was queued for the client. Runs: anywhere.
 	flush func()
-	zone  zoneState
+	// unsent, when set, is given what a player with no client would have been sent (tests).
+	unsent func(pk packet.Packet)
+	zone   zoneState
 
 	// saved is the player's data as BDS saved it, written back with what
 	// Helix changed so nothing Helix does not use yet is lost.

@@ -8,6 +8,7 @@ import (
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/helix/mob"
 	"github.com/helix-bedrock/helix/world"
+	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/nbtkey"
@@ -124,8 +125,13 @@ func (c *Conduit) TickBlockEntity(r *world.Region, pos cube.Pos) {
 		return
 	}
 	c.timer = conduitInterval
+	was := c.active
 	c.check(r, pos)
 	if c.active {
+		if was {
+			reach := float32(c.reach)
+			c.s.awardNear(r, blockVec(pos), mgl32.Vec3{reach, reach, reach}, protocol.AchievementMoskstraumen)
+		}
 		c.giveEffect(r, pos)
 		c.hunt(r, pos)
 	}

@@ -1,12 +1,15 @@
 package player
 
 import (
+	"slices"
+
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/helix/mob"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
+	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
 
 	"github.com/helix-bedrock/helix-data/blockname"
@@ -24,7 +27,16 @@ const (
 	// striderDistance is how many blocks a strider must have carried a player through the lava of
 	// the overworld for the achievement.
 	striderDistance = 50
+	// starExplosion is the FireworkType of a star shaped explosion.
+	starExplosion = 2
+	// crafterReach is how many blocks from the middle of a crafter's block, on each axis, a box
+	// reaches in which players see it craft a crafter.
+	crafterReach = 8.5
 )
+
+// shootingStarReach is how far from an exploding rocket on each axis players get the achievement
+// for it.
+var shootingStarReach = mgl32.Vec3{50.5, 50.5, 51.75}
 
 // striderRide is the ride through lava a strider's achievement counts.
 type striderRide struct {
@@ -169,11 +181,21 @@ func (m *Mob) fireballReturned(by *Player) bool {
 	return by != nil && m.struckBy == entityname.Fireball && m.m.Type() == entityname.Ghast && !m.m.Dead()
 }
 
+// skeletonKind reports whether the mob type is one of the skeletons that count for a snipe: every
+// one of them does, not the plain one only.
+func skeletonKind(typ string) bool {
+	switch typ {
+	case entityname.Skeleton, entityname.Stray, entityname.WitherSkeleton, entityname.Bogged, entityname.Parched:
+		return true
+	}
+	return false
+}
+
 // sniped reports whether the hit that was just run on the mob is by's arrow killing a skeleton
 // from snipeDistance or farther.
 func (m *Mob) sniped(by *Player, cause DamageCause) bool {
 	return by != nil && by.entity != nil && cause == causeProjectile && m.struckBy == nameArrow &&
-		m.m.Type() == entityname.Skeleton && m.died &&
+		skeletonKind(m.m.Type()) && m.died &&
 		by.entity.Position().Sub(m.entity.Position()).Len() >= snipeDistance
 }
 
@@ -246,4 +268,64 @@ func (m *Mob) helpKiller(r *world.Region, by behavior.ID) {
 	for n := m.m.HelpKiller(r, killer); p != nil && n > 0; n-- {
 		p.awardAchievement(protocol.AchievementFriend)
 	}
+}
+
+// awardCrafter awards every player whose body touches the box around the crafter at pos, which
+// just threw out a crafter it made. Players in creative get nothing. Runs: owner of the region.
+func awardCrafter(r *world.Region, pos cube.Pos) {
+	mid := blockCenter(pos)
+	reach := mgl32.Vec3{crafterReach, crafterReach, crafterReach}
+	lo, hi := mid.Sub(reach), mid.Add(reach)
+	for _, e := range r.AppendPlayers(nil) {
+		p, ok := e.Owner().(*Player)
+		if !ok || p.mode() == GameModeCreative {
+			continue
+		}
+		if at, top, ok := p.BlastBox(); ok && at[0] <= hi[0] && lo[0] <= top[0] && at[1] <= hi[1] && lo[1] <= top[1] && at[2] <= hi[2] && lo[2] <= top[2] {
+			p.awardAchievement(protocol.AchievementCraftersCraftingCrafters)
+		}
+	}
+}
+
+// shootingStar reports whether the rocket item has an explosion that counts for the achievement:
+// a star with a trail and a twinkle.
+func shootingStar(item ItemStack) bool {
+	star := func(m map[string]any) bool {
+		return nbtInt(m["FireworkType"]) == starExplosion && nbtInt(m["FireworkTrail"]) != 0 && nbtInt(m["FireworkFlicker"]) != 0
+	}
+	switch l := fireworksTag(item)["Explosions"].(type) {
+	case []any:
+		for _, v := range l {
+			if m, ok := v.(map[string]any); ok && star(m) {
+				return true
+			}
+		}
+	case []map[string]any:
+		return slices.ContainsFunc(l, star)
+	}
+	return false
+}
+
+// awardSpread awards the player who gets credit for the mob's death, whose experience a sculk
+// catalyst took. Runs: owner of the region.
+func (m *Mob) awardSpread(r *world.Region) {
+	if !m.m.LastHitByPlayer() {
+		return
+	}
+	if p := m.s.ownerPlayer(r, m.m.LastHurtByPlayer()); p != nil {
+		p.awardAchievement(protocol.AchievementItSpreads)
+	}
+}
+
+// fashionShow reports whether changing the armour stand's pose counts for the achievement: the
+// stand wears something in all four armour slots and the player holds an item that is held like a
+// tool or weapon.
+func (p *Player) fashionShow(o *Mob) bool {
+	for i := range len(netheriteArmour) {
+		if o.items.stacks[standSlot(standSlotArmour+i)].Empty() {
+			return false
+		}
+	}
+	held := p.Held()
+	return !held.Empty() && p.s.game != nil && p.s.game.handEquipped[held.Name]
 }

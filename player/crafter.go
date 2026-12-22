@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/game/crafting"
 	"github.com/helix-bedrock/helix/game/direction"
@@ -223,6 +224,9 @@ func (c *Chest) throwResults(r *world.Region, pos cube.Pos, face cube.Face, resu
 	playSound(r, pos, soundEvent{name: packet.SoundEventCrafterCraft, pos: blockVec(pos), extra: -1}, nil)
 	for _, stack := range results {
 		c.s.eject(r, stack, pos, dir, at)
+		if stack.Name == blockname.Crafter && c.s.level.Achievements {
+			awardCrafter(r, pos)
+		}
 	}
 }
 

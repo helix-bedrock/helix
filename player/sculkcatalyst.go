@@ -80,7 +80,11 @@ func (e *SculkCatalyst) HearGameEvent(r *world.Region, pos cube.Pos, ev world.Ga
 		if src.sculkTaken || src.m == nil {
 			return
 		}
-		e.take(r, pos, src.m.DeathExperienceAsPlayerKill(), src.sculkDeathPos())
+		xp := src.m.DeathExperienceAsPlayerKill()
+		e.take(r, pos, xp, src.sculkDeathPos())
+		if xp > 0 {
+			src.awardSpread(r)
+		}
 		src.sculkTaken = true
 	case *Player:
 		if src.sculkTaken || src.entity == nil {

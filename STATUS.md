@@ -540,7 +540,7 @@ commits.
   crafting firework rockets and firework stars (BDS makes them by its own special recipes); sculk vibrations (BDS sends
   game events when a rocket launches and explodes and every 10 ticks of gliding, which sculk sensors, and through them
   redstone, would pick up; Helix has no sculk sensors or game events yet); flying rockets are not saved with the chunk
-  (BDS saves them); BDS's telemetry/achievement message for star rockets with trail and twinkle; a player-ability
+  (BDS saves them); BDS's telemetry for star rockets with trail and twinkle (the achievement is given); a player-ability
   check on launching from a block whose meaning was not found; `/give` with firework data is not checked.
 - **Damage pipeline (built 2026-11-08, not yet tested in game):** every hurt of a player (melee, arrows, falls,
   fire, the void, explosions, starving, Thorns) is a `Hit`: a base and lists of parts (bonuses: melee enchantments,

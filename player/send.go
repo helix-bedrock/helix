@@ -15,6 +15,11 @@ import (
 // it is logged once, not per packet. Runs: anywhere.
 func (p *Player) send(pks ...packet.Packet) bool {
 	if p.conn == nil {
+		if p.unsent != nil {
+			for _, pk := range pks {
+				p.unsent(pk)
+			}
+		}
 		return true // a player with no client to tell, as in tests
 	}
 	for _, pk := range pks {

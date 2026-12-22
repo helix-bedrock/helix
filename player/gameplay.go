@@ -341,6 +341,9 @@ type gameplay struct {
 	// fireResistant are the items whose dropped item fire and lava do not hurt (helix-data's
 	// the item_flags table of items.json).
 	fireResistant map[string]bool
+	// handEquipped are the items held like a tool or weapon (helix-data's the item_flags table
+	// of items.json).
+	handEquipped  map[string]bool
 	replaceables  map[string]bool
 	notReplacedBy map[string]map[string]bool
 	// placement is helix-data's blocks.json (placement).
@@ -689,6 +692,7 @@ func (s *Setup) freezeGameplay() (*gameplay, error) {
 		mining:         m,
 		durability:     durabilityTable(bp),
 		fireResistant:  set(flags.FireResistant),
+		handEquipped:   set(flags.HandEquipped),
 		replaceables:   set(bp.Replaceable),
 		notReplacedBy:  map[string]map[string]bool{},
 		placement:      placement,
