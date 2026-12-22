@@ -167,7 +167,7 @@ func (b *Boat) plan(r *world.Region, e *world.Entity) thought {
 	// what it was, so a sunk boat (no gravity) resting on the ground stays on it.
 	onGround := hitY && m.vel[1] < 0 || m.vel[1] == 0 && ground
 	if hitY {
-		m.vel[1] = 0
+		m.vel[1] = b.s.landingBounce(r, mgl32.Vec3{pos[0], lo[1], pos[2]}, m.vel[1])
 	}
 	// The entity inside system after the move: the bubble column cells under a column's
 	// top push the boat as they push anything else.

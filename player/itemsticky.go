@@ -8,16 +8,11 @@ import (
 )
 
 // Slime and honey on items, by the same rules BDS runs for every actor (and entity physics
-// runs for mobs): an item landing on slime fast enough bounces back up by as much as it fell,
+// runs for mobs): an item landing on slime or a bed bounces (see landingBounce),
 // one resting on slime or honey keeps only 0.4 plus a fifth of its vertical speed of its
 // horizontal speed, and each honey block its box is in keeps 0.4 of its horizontal speed and
 // holds its fall at 0.12 a tick. Items never sneak, so nothing turns these off.
 const (
-	// itemMinBounceFall is the slowest fall that bounces, BDS's |vel.y| >= 0.08000012.
-	itemMinBounceFall = 0.08000012
-	// slimeRestitution is slime's bounciness: the fall comes back whole.
-	slimeRestitution = 1
-
 	standOnKeep      = 0.4
 	standOnKeepPerVY = 0.2
 	standOnMaxVY     = 0.1
@@ -25,19 +20,6 @@ const (
 	honeyKeep    = 0.4
 	honeyMaxFall = -0.12
 )
-
-// itemBounce is the speed upward an item gets for landing at feet while falling by fall
-// (negative), and whether it bounces: only off slime, and only falling fast enough.
-func (s *Host) itemBounce(r *world.Region, feet mgl32.Vec3, fall float32) (float32, bool) {
-	if fall >= 0 || -fall < itemMinBounceFall {
-		return 0, false
-	}
-	b, ok := r.Block(standingOn(feet), 0)
-	if !ok || s.reg.Blocks.Name(b) != nameSlimeBlock {
-		return 0, false
-	}
-	return -fall * slimeRestitution, true
-}
 
 // itemStickyBlocks slows an item by the slime or honey it rests on, then by the honey blocks
 // its box is in, and lets the bubble columns it is in push it, after its move as BDS's

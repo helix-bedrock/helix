@@ -65,6 +65,8 @@ const (
 	cartHillGain = 0.05
 	// cartGroundDrag is off rails on the ground.
 	cartGroundDrag = 0.5
+	// cartBounceKeep is what a cart keeps of a bounce in the tick it lands.
+	cartBounceKeep = 0.95
 	// cartPushInput is a rider's push when it walks forward, up to cartPushInputLimit
 	// (a squared speed).
 	cartPushInput      = 0.1
@@ -606,6 +608,9 @@ func (m *Minecart) moveBy(r *world.Region, pos, step mgl32.Vec3) mgl32.Vec3 {
 		pos[axis] += d
 	}
 	m.onGround = hitY && step[1] < 0
+	if m.onGround {
+		m.vel[1] = m.s.landingBounce(r, mgl32.Vec3{pos[0], lo[1], pos[2]}, step[1]) * cartBounceKeep
+	}
 	return pos
 }
 
