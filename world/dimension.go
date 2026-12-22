@@ -161,6 +161,8 @@ type Dimension struct {
 	light    *lightTable
 	sched    *Scheduler
 	ownSched bool
+	// areas are the declared areas: spawn points and maps (areahold.go).
+	areas declaredAreas
 
 	// mu guards the layout of the regions (which region owns each section)
 	// and every region's state. It is held between ticks, or for a moment

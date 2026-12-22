@@ -137,7 +137,16 @@ Folders:
   `Ticket.Release`; a ticking ticket's chunks get block ticks after the
   players' zones, a frozen one's only stay loaded. A region keeps its
   ticket holds in ticket order; they move with their sections on merges
-  and splits, and the release goes to every region. A viewer whose centre
+  and splits, and the release goes to every region. `areahold.go`:
+  `AreaHold` is one holder's (`Holder`: spawn, map, command, ticking
+  area, gateway) movable box; ticking areas, commands and gateways use a
+  ticket, while spawn and map boxes (loaded, never ticked, on BDS) are only
+  declared (`Dimension.Declared`) and a chunk of one loads, by its own
+  ticket, when `Region.Reach` asks for it outside every view
+  (`holdTouched`), staying while a box covers it. `player/spawnhold.go`
+  declares 112 blocks around a player's own spawn point while it is online;
+  `player/maphold.go` 128 blocks around each player a map follows, moved
+  only when the map updates. A viewer whose centre
   moves more than `MergeDistance` sections from every section of its
   region (a teleport) is handed, with its player's entity and its queued
   work, to the region owning the new section or a new one, as entities

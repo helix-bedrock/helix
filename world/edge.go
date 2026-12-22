@@ -84,12 +84,15 @@ func (r *Region) Reach(pos mcdb.ChunkPos) {
 
 // holdTouched holds each chunk the tick reached that is not held already and is in the view of
 // one of the region's viewers, for the first such viewer, as its ring is held: loaded, not
-// ticked, until it leaves that view (holdEdge). Runs once a tick.
+// ticked, until it leaves that view (holdEdge). One in no view but in a declared area (a
+// player's spawn point, what a map follows) is loaded for that area (AreaHold). Runs once a
+// tick.
 func (r *Region) holdTouched() {
 	for _, pos := range r.missed {
 		if r.holds[pos] > 0 {
 			continue
 		}
+		viewed := false
 		for _, v := range r.viewers {
 			if v.lastRadius < 0 || dist2(pos, v.lastCentre) > int64(v.lastRadius)*int64(v.lastRadius) {
 				continue
@@ -97,7 +100,11 @@ func (r *Region) holdTouched() {
 			v.held[pos] = false
 			v.touched = append(v.touched, pos)
 			r.hold(pos)
+			viewed = true
 			break
+		}
+		if !viewed {
+			r.d.areas.reached(r.d, pos)
 		}
 	}
 	r.missed = r.missed[:0]
