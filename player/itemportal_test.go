@@ -131,6 +131,9 @@ func TestOrbSizesStay(t *testing.T) {
 			return true
 		}
 		big := list[slices.IndexFunc(list, func(o *XPOrb) bool { return o.value == 617 })]
+		// The new orb looks for others first in two ticks, in the block above it: one
+		// thrown up fast would have left that space, so the big orb is held where it is.
+		big.body.vel = mgl32.Vec3{}
 		// Seven IDs on, the next orb is 13 past the first of the six.
 		for range 7 {
 			p.s.newUniqueID()
