@@ -18,6 +18,9 @@ const (
 	eatEffectEvery = 4
 	// foodEffectTicks turns a food effect's seconds into ticks.
 	foodEffectTicks = 20
+	// useMethodNone is the use method BDS names for an item whose use counts as none: milk
+	// and a loaded crossbow.
+	useMethodNone = -1
 )
 
 // FoodEffect is an effect a food may give.
@@ -416,6 +419,7 @@ func (p *Player) tickUsing() {
 		// down. The uses the held button keeps sending do not shoot it (useCrossbow).
 		if u.left <= 0 {
 			p.stopUsing()
+			p.sendUseDone(held, useMethodNone)
 			p.loadCrossbow(held, crossbowLoadTime(u.item))
 		}
 		return
@@ -435,18 +439,30 @@ func (p *Player) tickUsing() {
 	food, milk, potion, ominous := u.food, u.milk, u.potion, u.ominous
 	p.stopUsing()
 	if ominous {
+		p.sendUseDone(held, packet.UseItemConsume)
 		p.drinkOminousBottle(held)
 		return
 	}
 	if milk {
+		p.sendUseDone(held, useMethodNone)
 		p.drinkMilk()
 		return
 	}
 	if potion {
+		p.sendUseDone(held, packet.UseItemConsume)
 		p.drinkPotion(held)
 		return
 	}
 	p.s.game.sys.Eat(p, held, food)
+}
+
+// sendUseDone tells the player's client that it used held up by method (packet.UseItemEat and so
+// on), as BDS does when an item's use time ends. The client counts foods eaten only from this
+// (IronBelly, Castaway). BDS sends the hunger it gave after it, so this goes first.
+func (p *Player) sendUseDone(held ItemStack, method int32) {
+	if t, ok := p.s.reg.Items.ByName(held.Name); ok {
+		p.send(&packet.CompletedUsingItem{UsedItemID: t.ID, UseMethod: method})
+	}
 }
 
 // showEating sends those who see the player the eating event, with the item.
@@ -472,6 +488,7 @@ func vanillaEat(p *Player, held ItemStack, food FoodItem) {
 		}
 		food = e.Food
 	}
+	p.sendUseDone(held, packet.UseItemEat)
 	// BDS runs the food's on_use_action before it is eaten, so the burp is heard where the
 	// player arrives.
 	if food.OnUseAction == onUseChorusTeleport {
