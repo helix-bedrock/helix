@@ -3,6 +3,7 @@ package world
 import (
 	"slices"
 	"sync"
+	"sync/atomic"
 
 	"github.com/helix-bedrock/world/mcdb"
 )
@@ -27,9 +28,15 @@ import (
 // close enough once. From then on BDS has them there whenever the chunk is loaded, also after the
 // player was far away for minutes. Dimension.ticked remembers which chunks those are, as Helix
 // lets go of them in between.
+//
+// A ticking area has the same ring: the chunks beside it that are in a player's view are held
+// for that view, loaded, not ticked, so a blast or a flow at the area's edge changes them at once
+// (measured on 1.26.70). One in no view is not loaded on BDS either: what reaches there does
+// nothing.
 
-// holdEdge holds the ring of chunks around v's simulation zone (v.scratch) that are in its view
-// as false in v.held, and releases every other chunk held as false. Runs on every rezone, not
+// holdEdge holds the ring of chunks around v's simulation zone (v.scratch) and around each
+// ticking area that are in its view as false in v.held, and releases every other chunk held as
+// false. Runs on every rezone, not
 // every tick.
 func (r *Region) holdEdge(v *Viewer) {
 	v.edge = v.edge[:0]
@@ -43,6 +50,12 @@ func (r *Region) holdEdge(v *Viewer) {
 				}
 				v.edge = append(v.edge, pos)
 			}
+		}
+	}
+	v.areasSeen = r.d.tickingAreas.turn.Load()
+	if list := r.d.tickingAreas.list.Load(); list != nil {
+		for _, box := range *list {
+			v.edge = edgeAround(v, box, far, v.edge)
 		}
 	}
 	for _, pos := range v.edge {
@@ -180,4 +193,70 @@ func (t *tickedChunks) has(pos mcdb.ChunkPos) bool {
 	defer t.mu.Unlock()
 	s := t.squares[square]
 	return s != nil && s[row]&bit != 0
+}
+
+// edgeAround appends to dst the chunks around the chunk box (min X, min Z, max X, max Z) that
+// are in v's view, out of its simulation zone and not in dst yet. far is the view radius
+// squared. Runs: owner.
+func edgeAround(v *Viewer, box [4]int32, far int64, dst []mcdb.ChunkPos) []mcdb.ChunkPos {
+	add := func(pos mcdb.ChunkPos) {
+		if !v.held[pos] && dist2(pos, v.lastCentre) <= far && !slices.Contains(dst, pos) {
+			dst = append(dst, pos)
+		}
+	}
+	for x := box[0] - 1; x <= box[2]+1; x++ {
+		add(mcdb.ChunkPos{x, box[1] - 1})
+		add(mcdb.ChunkPos{x, box[3] + 1})
+	}
+	for z := box[1]; z <= box[3]; z++ {
+		add(mcdb.ChunkPos{box[0] - 1, z})
+		add(mcdb.ChunkPos{box[2] + 1, z})
+	}
+	return dst
+}
+
+// tickingBoxes are a dimension's ticking areas, chunk boxes (min X, min Z, max X, max Z), each
+// counted once however many holds have it. Lookups read a copy made on each change, so they
+// take no lock. Its methods are safe for use by many goroutines at once.
+type tickingBoxes struct {
+	// mu guards counts and the making of list.
+	mu     sync.Mutex
+	counts map[[4]int32]int32
+	// list is the boxes of counts, remade on each change.
+	list atomic.Pointer[[][4]int32]
+	// turn counts the changes, so the views work their edges out again.
+	turn atomic.Uint64
+}
+
+// add counts the box once more.
+func (b *tickingBoxes) add(box [4]int32) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.counts == nil {
+		b.counts = map[[4]int32]int32{}
+	}
+	b.counts[box]++
+	if b.counts[box] == 1 {
+		b.remake()
+	}
+}
+
+// remove counts the box once less.
+func (b *tickingBoxes) remove(box [4]int32) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.counts[box]--; b.counts[box] <= 0 {
+		delete(b.counts, box)
+		b.remake()
+	}
+}
+
+// remake makes list again from counts and starts a new turn. Runs: under mu.
+func (b *tickingBoxes) remake() {
+	list := make([][4]int32, 0, len(b.counts))
+	for box := range b.counts {
+		list = append(list, box)
+	}
+	b.list.Store(&list)
+	b.turn.Add(1)
 }

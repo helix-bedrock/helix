@@ -376,3 +376,39 @@ func TestBlastReachesRing(t *testing.T) {
 		})
 	}
 }
+
+// TestBlastFromTickingAreaEdge checks that a chunk beside a ticking area, in a player's view
+// but past the player's own ring, is loaded and unticked, so a blast at the area's edge changes
+// it at once, as on BDS (measured on 1.26.70: a TNT in a ticking area broke the blocks of the
+// next chunk in the view at once). One in no view stays unloaded.
+func TestBlastFromTickingAreaEdge(t *testing.T) {
+	reg := vanillaRegistry(t)
+	d, db := openDim(t, reg, t.TempDir())
+	defer func() { _ = db.Close() }()
+	defer func() { _ = d.Close() }()
+	v := d.AddViewer(func(packet.Packet) {}, func() {})
+	defer v.Close()
+	v.Move(mcdb.ChunkPos{}, 12)
+	near := d.NewAreaHold(HolderTickingArea)
+	defer near.Release()
+	near.MoveBox(160, 16, 175, 31)
+	far := d.NewAreaHold(HolderTickingArea)
+	defer far.Release()
+	far.MoveBox(480, 16, 495, 31)
+	loaded := func(at mcdb.ChunkPos, pos cube.Pos) bool {
+		ok := false
+		runAt(t, d, at, func(r *Region) { _, ok = r.Block(pos, 0) })
+		return ok
+	}
+	waitFor(t, "the chunk beside the ticking area", func() bool {
+		return loaded(mcdb.ChunkPos{10, 1}, cube.Pos{159, 64, 20})
+	})
+	runAt(t, d, mcdb.ChunkPos{10, 1}, func(r *Region) {
+		if !r.SetBlock(cube.Pos{159, 64, 20}, 0, reg.Blocks.Air()) {
+			t.Errorf("a blast from the ticking area's edge found no chunk beside it")
+		}
+	})
+	if loaded(mcdb.ChunkPos{30, 1}, cube.Pos{479, 64, 20}) {
+		t.Errorf("a chunk beside a ticking area out of every view was loaded")
+	}
+}

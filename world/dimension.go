@@ -163,6 +163,8 @@ type Dimension struct {
 	ownSched bool
 	// areas are the declared areas: spawn points and maps (areahold.go).
 	areas declaredAreas
+	// tickingAreas are the boxes of the ticking areas, whose rings the views hold (edge.go).
+	tickingAreas tickingBoxes
 
 	// mu guards the layout of the regions (which region owns each section)
 	// and every region's state. It is held between ticks, or for a moment

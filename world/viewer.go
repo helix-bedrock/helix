@@ -75,6 +75,9 @@ type Viewer struct {
 	// touched are the chunks of the view past the ring held because something read or wrote
 	// there (holdTouched), held false until they leave the view.
 	touched []mcdb.ChunkPos
+	// areasSeen is the turn of the ticking areas (tickingBoxes.turn) its edge was last worked
+	// out for: a new turn has it work the edge out again.
+	areasSeen uint64
 	// nextQueue and nextScratch are the zones planViewer worked out on an idle core for
 	// planCentre and planRadius, when planned; updateViewer takes them.
 	nextQueue, nextScratch []mcdb.ChunkPos
@@ -250,7 +253,7 @@ func (r *Region) updateViewer(v *Viewer) bool {
 		return false
 	}
 	sim := min(r.d.conf.SimulationDistance, radius)
-	if centre != v.lastCentre || radius != v.lastRadius || v.queue == nil {
+	if centre != v.lastCentre || radius != v.lastRadius || v.queue == nil || v.areasSeen != r.d.tickingAreas.turn.Load() {
 		r.rezone(v, centre, radius, sim)
 	}
 	v.planned = false

@@ -161,6 +161,7 @@ Folders:
   sent and released. The ring of chunks around the simulation zone (every
   chunk beside one of its chunks, in the view) is held too, not ticked, so
   what reaches past the border finds them loaded as on BDS (`edge.go`).
+  The chunks beside a ticking area that are in a view are held the same way.
   Chunks further out with a torch, repeater or comparator are held the
   same way while a view or a declared area has them, so clocks there keep
   running; what circuits remember outlives their chunk's unload

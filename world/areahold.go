@@ -123,6 +123,12 @@ func (h *AreaHold) MoveBox(x0, z0, x1, z1 int32) {
 		if old != nil {
 			old.Release()
 		}
+		if h.ticking {
+			h.d.tickingAreas.add(box)
+			if h.holding {
+				h.d.tickingAreas.remove(h.box)
+			}
+		}
 	}
 	h.box, h.holding = box, true
 }
@@ -149,6 +155,9 @@ func (h *AreaHold) Release() {
 	} else {
 		h.t.Release()
 		h.t = nil
+		if h.ticking {
+			h.d.tickingAreas.remove(h.box)
+		}
 	}
 	h.holding = false
 }
