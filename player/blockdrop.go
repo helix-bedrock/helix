@@ -225,10 +225,14 @@ func (s *Host) dropStack(block uint32, d loot.Stack) (ItemStack, bool) {
 // breakContext is the drop context of a player's break: the held item's Silk Touch,
 // Fortune, name and tags, and the name of the block entity at pos.
 func (p *Player) breakContext(r *world.Region, pos cube.Pos) *loot.Context {
-	held := p.inventory.Held()
+	return p.s.toolContext(r, pos, p.inventory.Held())
+}
+
+// toolContext is breakContext for any tool.
+func (s *Host) toolContext(r *world.Region, pos cube.Pos, held ItemStack) *loot.Context {
 	c := &loot.Context{Tool: held.Name, CustomName: customNameAt(r, pos)}
 	enchantLevels(held, func(id, level int16) {
-		e, ok := p.s.game.enchant(id)
+		e, ok := s.game.enchant(id)
 		if !ok {
 			return
 		}
@@ -239,7 +243,7 @@ func (p *Player) breakContext(r *world.Region, pos cube.Pos) *loot.Context {
 			c.Fortune = int32(level)
 		}
 	})
-	if t, ok := p.s.reg.Items.ByName(held.Name); ok {
+	if t, ok := s.reg.Items.ByName(held.Name); ok {
 		c.ToolTags = t.Tags
 	}
 	return c

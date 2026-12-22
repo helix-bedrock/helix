@@ -343,8 +343,13 @@ func (s *Host) lootingOf(p *Player) int32 {
 	if p == nil {
 		return 0
 	}
+	return s.lootingOn(p.Held())
+}
+
+// lootingOn is the Looting level of an item.
+func (s *Host) lootingOn(it ItemStack) int32 {
 	var n int32
-	enchantLevels(p.Held(), func(id, lvl int16) {
+	enchantLevels(it, func(id, lvl int16) {
 		if e, ok := s.game.enchant(id); ok && e.Looting {
 			n = max(n, int32(lvl))
 		}

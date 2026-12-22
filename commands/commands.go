@@ -58,6 +58,7 @@ var all = []command.Spec{
 	saveSpec,
 	setMaxPlayersSpec,
 	changeSettingSpec,
+	lootSpec,
 	mobEventSpec,
 	musicSpec,
 	playSoundSpec,

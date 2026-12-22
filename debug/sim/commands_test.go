@@ -110,7 +110,7 @@ func TestBlockCommands(t *testing.T) {
 		{`testforblock 5 100 5 oak_log ["pillar_axis"="x"]`, `+testforblock.success ["5" "100" "5"]`},
 		{`testforblock 5 100 5 oak_log ["pillar_axis"="y"]`, `-testforblock.failed.data ["5" "100" "5"]`},
 		{`testforblock 5 100 5 oak_log`, `+testforblock.success ["5" "100" "5"]`},
-		{`testforblock 5 100 5 stone`, `-testforblock.failed.tile ["5" "100" "5" "Oak Log" "Stone"]`},
+		{`testforblock 5 100 5 stone`, `-testforblock.failed.tile ["5" "100" "5" "%tile.log.oak.name" "%tile.stone.stone.name"]`},
 		{`setblock 5 100 5 oak_log ["pillar_axis"="q"]`, `-blockstate.valueError ["pillar_axis" "minecraft:oak_log"]`},
 		{`setblock 5 100 5 oak_log ["nosuch"="x"]`, `-blockstate.stateError ["nosuch" "minecraft:oak_log"]`},
 		{`setblock 5 100 5 oak_log ["pillar_axis"=true]`, `-blockstate.valueError ["pillar_axis" "minecraft:oak_log"]`},

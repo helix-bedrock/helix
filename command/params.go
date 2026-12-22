@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"reflect"
+	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -408,6 +409,29 @@ func checkParams(params []param) error {
 	return nil
 }
 
+// inlineTag marks a struct field whose own fields are arguments in its place, so overloads can
+// share a run of them.
+const inlineTag = ",inline"
+
+// argFields are a struct's exported fields in order, those of inline ones in their place, each
+// with its index from the outermost struct, at.
+func argFields(t reflect.Type, at []int) []reflect.StructField {
+	var out []reflect.StructField
+	for i := range t.NumField() {
+		f := t.Field(i)
+		if !f.IsExported() {
+			continue
+		}
+		f.Index = append(slices.Clone(at), i)
+		if f.Tag.Get("cmd") == inlineTag && f.Type.Kind() == reflect.Struct {
+			out = append(out, argFields(f.Type, f.Index)...)
+			continue
+		}
+		out = append(out, f)
+	}
+	return out
+}
+
 // structOverload reads a Runnable's fields as an overload.
 func structOverload(r Runnable) (overload, error) {
 	t := reflect.TypeOf(r)
@@ -419,12 +443,8 @@ func structOverload(r Runnable) (overload, error) {
 		return overload{}, fmt.Errorf("%s is not a struct", t)
 	}
 	var params []param
-	var fields []int
-	for i := range t.NumField() {
-		f := t.Field(i)
-		if !f.IsExported() {
-			continue
-		}
+	var fields [][]int
+	for _, f := range argFields(t, nil) {
 		name, tag := argName(f.Name), f.Tag.Get("cmd")
 		literal := ""
 		if f.Type == typeLiteral {
@@ -437,7 +457,7 @@ func structOverload(r Runnable) (overload, error) {
 			return overload{}, err
 		}
 		params = append(params, p)
-		fields = append(fields, i)
+		fields = append(fields, f.Index)
 	}
 	if err := checkParams(params); err != nil {
 		return overload{}, err
@@ -448,7 +468,7 @@ func structOverload(r Runnable) (overload, error) {
 			if !values[i].IsValid() {
 				continue
 			}
-			f := v.Field(idx)
+			f := v.FieldByIndex(idx)
 			if params[i].optional {
 				f.FieldByName("Value").Set(values[i].Convert(params[i].typ))
 				f.FieldByName("Set").SetBool(true)

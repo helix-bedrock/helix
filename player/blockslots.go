@@ -25,6 +25,29 @@ func (b BlockSlots) Item(slot int) ItemStack { return b.item(slot) }
 // it is for any other.
 func (b BlockSlots) SetItem(slot int, it ItemStack) { b.set(slot, it) }
 
+// Add puts a stack in the slots, on matching stacks first and then in empty ones, and returns
+// what did not fit.
+func (b BlockSlots) Add(h *Host, it ItemStack) ItemStack {
+	limit := it.maxStack(h.reg)
+	for _, onto := range [...]bool{true, false} {
+		for i := 0; i < b.size && !it.Empty(); i++ {
+			cur := b.item(i)
+			if cur.Empty() == onto || onto && (!cur.stacksWith(it) || cur.Count >= limit) {
+				continue
+			}
+			put := it
+			put.Count = min(limit-cur.Count, it.Count)
+			it.Count -= put.Count
+			put.Count += cur.Count
+			b.set(i, put)
+		}
+	}
+	if it.Count == 0 {
+		return ItemStack{}
+	}
+	return it
+}
+
 // SlotsAt are the slots of the container at pos, false for a block that has none a command can
 // reach: an ender chest, a decorated pot, no container at all. Runs: owner of r.
 func (s *Host) SlotsAt(r *world.Region, pos cube.Pos) (BlockSlots, bool) {
