@@ -1,4 +1,4 @@
-package village
+package village_test
 
 import (
 	"errors"
@@ -6,12 +6,14 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/helix-bedrock/helix/game/village"
+	"github.com/helix-bedrock/helix/internal/inside"
 	"github.com/helix-bedrock/world/mcdb"
 )
 
 // failingStore counts deletes, and fails them while full is set.
 type failingStore struct {
-	Store
+	village.Store
 	full    bool
 	deleted int
 }
@@ -29,7 +31,8 @@ func (f *failingStore) DeleteLevel(string) error {
 // by the next save when the disk refused the first, so it does not come back.
 func TestRemovedVillageDeletedAfterFullDisk(t *testing.T) {
 	st := &failingStore{full: true}
-	m := &Manager{removed: []uuid.UUID{uuid.New()}}
+	m := village.NewManager(nil, nil, nil)
+	*m.Inside(inside.Open()).Removed = []uuid.UUID{uuid.New()}
 	if m.Save(st, mcdb.Overworld) == nil {
 		t.Fatal("a full disk was not reported")
 	}

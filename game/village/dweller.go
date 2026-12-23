@@ -64,7 +64,7 @@ func (m *Manager) sync(d Dweller, v *Village, now int64) {
 	}
 	if Within(grown(v.Bounds(), nearRange), p) {
 		mem.seen = now
-	} else if now-mem.seen > inactiveTicks {
+	} else if now-mem.seen > InactiveTicks {
 		if v.raid != nil && v.raid.Fighting(int64(mem.id)) {
 			// Here and not in the raid's tick: the raider may be in another region than the village.
 			d.Fire(expiredEvent)
@@ -124,7 +124,7 @@ func dropProfession(d Dweller, end string) {
 func (m *Manager) dropInactive(r *world.Region, v *Village, now int64) bool {
 	changed := false
 	v.members = slices.DeleteFunc(v.members, func(mem *member) bool {
-		if now-mem.seen <= inactiveTicks {
+		if now-mem.seen <= InactiveTicks {
 			return false
 		}
 		if _, here := m.env.Dweller(r, mem.id); here {

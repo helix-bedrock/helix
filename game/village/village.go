@@ -27,11 +27,12 @@ const (
 	joinRange = 64
 	// foundMargin is how far past a village's radius a bed founds a village of its own.
 	foundMargin = 16
-	// claimEvery and claimAt: claims run on ticks where tick % 30 == 15.
-	claimEvery, claimAt = 30, 15
-	// inactiveTicks is how long a dweller stays a member without coming near; nearRange
+	// ClaimEvery is how many ticks lie between two updates of a village, in which its dwellers claim POIs and
+	// the gone ones leave; claimAt is the tick of those at which it runs.
+	ClaimEvery, claimAt = 30, 15
+	// InactiveTicks is how many ticks a dweller stays a member without coming near; nearRange
 	// is how far, in blocks, near reaches past the village's box.
-	inactiveTicks = 24000
+	InactiveTicks = 24000
 	nearRange     = 48
 	// deadTicks is how long a village without beds or dwellers lasts.
 	deadTicks = 120
@@ -504,7 +505,7 @@ func (m *Manager) Nearest(p behavior.Vec3, limit float32) (*Village, bool) {
 // 30 ticks the dwellers that left, and the claims. It reports a village to remove.
 func (m *Manager) tickVillage(r *world.Region, v *Village, now int64) bool {
 	changed := m.checkPOIs(r, v)
-	if now%claimEvery == claimAt {
+	if now%ClaimEvery == claimAt {
 		changed = m.dropInactive(r, v, now) || changed
 		changed = m.claim(r, v) || changed
 	}
