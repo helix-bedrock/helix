@@ -678,6 +678,9 @@ const (
 	tradeKeyMultiplierA = "priceMultiplierA"
 	// tradeKeyMultiplierB is how much the second item's price moves.
 	tradeKeyMultiplierB = "priceMultiplierB"
+	// tradeKeyResupplied is set in a villager's save once its trade_resupply restocked, so
+	// loading it does not restock again.
+	tradeKeyResupplied = "HasResupplied"
 	// tradeKeyNetID is the ID clients name the offer by; not saved.
 	tradeKeyNetID = "netId"
 )
@@ -903,6 +906,11 @@ func (o *Mob) saveTrades(data map[string]any) {
 	o.saveCured(data)
 	data[tradeKeyOffers] = o.offersTag(false)
 	data[tradeKeyRiches] = o.trades.riches
+	if o.m.Resupplying() {
+		data[tradeKeyResupplied] = boolByte(o.trades.resupplied)
+	} else {
+		delete(data, tradeKeyResupplied)
+	}
 	data[tradeKeyTablePath] = o.trades.path
 }
 
@@ -925,6 +933,8 @@ func (o *Mob) loadTrades(data map[string]any) {
 	t := o.readOffers(tag)
 	t.riches, _ = data[tradeKeyRiches].(int32)
 	t.path, _ = data[tradeKeyTablePath].(string)
+	resupplied, _ := data[tradeKeyResupplied].(uint8)
+	t.resupplied = resupplied != 0
 	o.trades = t
 	o.loadCured(data)
 	o.syncTradeWants()
