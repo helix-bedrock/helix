@@ -132,3 +132,29 @@ func TestTotemLeavesAbsorption(t *testing.T) {
 		})
 	}
 }
+
+// TestHealthOverRejoin has a player with more than 20 health, from Health Boost, leave and come back: it keeps it, as
+// measured on BDS 1.26.70.
+func TestHealthOverRejoin(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
+	defer cancel()
+	s := startSteps(ctx, t, t.TempDir())
+	defer s.close(t)
+	runLines(t, s.w, []string{"gamerule naturalregeneration false", "gamemode survival @a"})
+	onPlayer(ctx, t, s.w, s.bot, func(p *player.Player) {
+		p.AddEffect(player.EffectHealthBoost, 4, 2000)
+		p.SetHealth(38)
+	})
+	_ = s.bot.Close()
+	eventually(t, "the player gone", func() bool { _, on := s.w.Host.FindName(stepsPlayer.DisplayName); return !on })
+	var err error
+	if s.bot, err = sim.JoinAs(ctx, s.w.Memory, stepsPlayer, stepsPlayer.Identity, 1, &s.lat); err != nil {
+		t.Fatal(err)
+	}
+	onPlayer(ctx, t, s.w, s.bot, func(p *player.Player) {
+		if p.Health() != 38 || p.MaxHealth() != 40 {
+			t.Errorf("health %v of %v after coming back, want 38 of 40", p.Health(), p.MaxHealth())
+		}
+	})
+}

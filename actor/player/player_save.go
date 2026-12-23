@@ -27,12 +27,15 @@ func (p *Player) load() (pos mgl32.Vec3, rot world.Rotation, ok bool, err error)
 		p.gameMode = mode
 	}
 	p.abilities.load(data)
+	// The effects first: Health Boost's maximum has to be there for the health above 20 it gave.
+	p.loadEffects(data)
 	p.attributes.load(data)
 	// A player saved dead, who left on the death screen, comes back alive (see reviveOnJoin);
 	// its effects ended with its death.
 	savedDead := p.dead()
-	if !savedDead {
-		p.loadEffects(data)
+	if savedDead {
+		p.effects = nil
+		p.applyEffectModifiers()
 	}
 	p.loadArmorVisibility(data)
 	p.loadRecipeUnlocking(data)
