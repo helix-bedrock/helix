@@ -215,7 +215,7 @@ func (c *Cart) Turn(from, to mgl32.Vec3, rot world.Rotation) world.Rotation {
 	yaw := rot.Yaw
 	dx, dz := from[0]-to[0], from[2]-to[2]
 	if dx*dx+dz*dz > cartMoved {
-		yaw = float32(math.Atan2(float64(dz), float64(dx)) * 180 / math.Pi)
+		yaw = float32(direction.Degrees(math.Atan2(float64(dz), float64(dx))))
 		if c.Flipped {
 			yaw += 180
 		}
@@ -243,7 +243,7 @@ func (c *Cart) PushedBy(o *Cart, pos mgl32.Vec3, facing float32, oPos mgl32.Vec3
 	if !ok {
 		return
 	}
-	yaw := float64(facing) * math.Pi / 180
+	yaw := direction.Radians(float64(facing))
 	dir := v.Normalize()
 	if abs32(dir[0]*float32(math.Cos(yaw))+dir[2]*float32(math.Sin(yaw))) < cartPushAligned {
 		return

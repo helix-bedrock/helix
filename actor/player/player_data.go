@@ -136,10 +136,10 @@ func lookRotation(from, to mgl32.Vec3) world.Rotation {
 }
 
 // radians is an angle in degrees turned to radians.
-func radians(deg float64) float64 { return deg * math.Pi / 180 }
+func radians(deg float64) float64 { return direction.Radians(deg) }
 
 // degrees is an angle in radians turned to degrees.
-func degrees(rad float64) float64 { return rad * 180 / math.Pi }
+func degrees(rad float64) float64 { return direction.Degrees(rad) }
 
 // bearing is the yaw in degrees (0 south, 90 west) that looks along dx, dz, from -270 to 90.
 func bearing(dx, dz float64) float32 { return float32(degrees(math.Atan2(dz, dx))) - 90 }

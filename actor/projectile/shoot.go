@@ -6,6 +6,7 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 
+	"github.com/helix-bedrock/helix/game/direction"
 	"github.com/helix-bedrock/helix/world"
 )
 
@@ -41,15 +42,15 @@ func Aim(dir mgl32.Vec3, speed, uncertainty float32) mgl32.Vec3 {
 // Facing is the rotation that points along vel.
 func Facing(vel mgl32.Vec3) world.Rotation {
 	flat := math.Sqrt(float64(vel[0]*vel[0] + vel[2]*vel[2]))
-	yaw := float32(math.Atan2(float64(vel[0]), float64(vel[2])) * 180 / math.Pi)
-	pitch := float32(math.Atan2(float64(vel[1]), flat) * 180 / math.Pi)
+	yaw := float32(direction.Degrees(math.Atan2(float64(vel[0]), float64(vel[2]))))
+	pitch := float32(direction.Degrees(math.Atan2(float64(vel[1]), flat)))
 	return world.Rotation{Pitch: pitch, Yaw: yaw, HeadYaw: yaw}
 }
 
 // Start is where a shooter's projectile starts: its eyes and the definition's
 // offset, turned with the shooter.
 func (spec *Spec) Start(eyes mgl32.Vec3, rot world.Rotation) mgl32.Vec3 {
-	yaw := float64(rot.Yaw) * -math.Pi / 180
+	yaw := -direction.Radians(float64(rot.Yaw))
 	c, s := float32(math.Cos(yaw)), float32(math.Sin(yaw))
 	o := spec.Offset
 	return eyes.Add(mgl32.Vec3{o[0]*c + o[2]*s, o[1], o[2]*c - o[0]*s})

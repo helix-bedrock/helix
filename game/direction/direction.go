@@ -19,6 +19,12 @@ import (
 	"github.com/helix-bedrock/world/cube"
 )
 
+// Radians turns an angle in degrees, as the game keeps every yaw and pitch, into radians.
+func Radians(deg float64) float64 { return deg * math.Pi / 180 }
+
+// Degrees turns an angle in radians into degrees.
+func Degrees(rad float64) float64 { return rad * 180 / math.Pi }
+
 // CardinalState is the block state most blocks keep a Cardinal in.
 const CardinalState = statename.CardinalDirection
 

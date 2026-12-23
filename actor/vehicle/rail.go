@@ -6,6 +6,7 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/statename"
+	"github.com/helix-bedrock/helix/game/direction"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 )
@@ -149,7 +150,7 @@ func (c *Cart) riderPush(rider Rider) bool {
 	if c.Vel[0]*c.Vel[0]+c.Vel[2]*c.Vel[2] >= cartPushInputLimit {
 		return false
 	}
-	yaw := float64(rider.Yaw) * math.Pi / 180
+	yaw := direction.Radians(float64(rider.Yaw))
 	c.Vel[0] -= float32(math.Sin(yaw)) * cartPushInput
 	c.Vel[2] += float32(math.Cos(yaw)) * cartPushInput
 	return true
