@@ -82,8 +82,8 @@ func (t *PrimedTNT) SetPower(radius float32) { t.power = radius }
 // SetFire sets whether its explosion sets fires.
 func (t *PrimedTNT) SetFire(fire bool) { t.fire = fire }
 
-// SpawnTNT adds lit TNT with its feet at feet and BDS's hop.
-func (s *Host) SpawnTNT(d *world.Dimension, feet mgl32.Vec3, fuse int32, owner *Player) *PrimedTNT {
+// SpawnTNT adds lit TNT to w with its feet at feet and BDS's hop. Runs: as w's Add does.
+func (s *Host) SpawnTNT(w world.Place, feet mgl32.Vec3, fuse int32, owner *Player) *PrimedTNT {
 	angle := rand.Float64() * 2 * math.Pi //nolint:gosec // a hop, not a secret
 	t := &PrimedTNT{
 		s: s, fuse: fuse, lit: true, power: s.redstone.Get().TNT.Power, owner: owner,
@@ -91,8 +91,8 @@ func (s *Host) SpawnTNT(d *world.Dimension, feet mgl32.Vec3, fuse int32, owner *
 	}
 	pos := mgl32.Vec3{feet[0], feet[1] + TNTHalfSize, feet[2]}
 	// Set before the entity goes live: its region may tick it before Add returns.
-	t.entity = d.NewEntity(t.config(s.newUniqueID(), s.runtimeIDs.Add(1), pos, world.Rotation{}))
-	d.Add(t.entity)
+	t.entity = w.NewEntity(t.config(s.newUniqueID(), s.runtimeIDs.Add(1), pos, world.Rotation{}))
+	w.Add(t.entity)
 	return t
 }
 
@@ -328,7 +328,7 @@ func (tntBlock) Exploded(s *Host, r *world.Region, pos cube.Pos, block uint32, e
 	if !s.rules().TNTExplodes || !s.mayPrime(r, pos, e.Attacker, e) {
 		return
 	}
-	s.SpawnTNT(r.Dimension(), tntFeet(pos), s.blastFuse(), e.Attacker).litFrom(pos, block)
+	s.SpawnTNT(r, tntFeet(pos), s.blastFuse(), e.Attacker).litFrom(pos, block)
 }
 
 // litFrom records the TNT block t was lit from.
@@ -356,7 +356,7 @@ func (s *Host) PrimeBlock(r *world.Region, pos cube.Pos, owner *Player) bool {
 
 // lightTNT is BDS's TNT block lighting: the entity, and the fuse sound where it is.
 func (s *Host) lightTNT(r *world.Region, pos cube.Pos, block uint32, owner *Player) {
-	t := s.SpawnTNT(r.Dimension(), tntFeet(pos), s.redstone.Get().TNT.Fuse, owner)
+	t := s.SpawnTNT(r, tntFeet(pos), s.redstone.Get().TNT.Fuse, owner)
 	t.litFrom(pos, block)
 	levelEvent(r, pos, t.entity.Position(), packet.LevelEventSoundFuse, 0)
 }
@@ -368,7 +368,7 @@ func (s *Host) PowerTNT(r *world.Region, pos cube.Pos) { s.PrimeBlock(r, pos, ni
 func (s *Host) dispenseTNT(r *world.Region, front cube.Pos) {
 	feet := tntFeet(front)
 	feet[1] += tntDispenseUp
-	t := s.SpawnTNT(r.Dimension(), feet, s.redstone.Get().TNT.Fuse, nil)
+	t := s.SpawnTNT(r, feet, s.redstone.Get().TNT.Fuse, nil)
 	levelEvent(r, front, t.entity.Position(), packet.LevelEventSoundFuse, 0)
 }
 

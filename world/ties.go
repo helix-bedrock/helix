@@ -247,10 +247,20 @@ func (r *Region) tieAdds() {
 	r.addsAt = at[:0]
 }
 
-// Add adds an entity made by NewEntity, as [Dimension.Add] does, for what acts now: a player who
-// throws an item. Unlike with that, the two are saved together also when the entity goes to
-// another region, as from a player who was just teleported. Runs: owner.
+// Add adds an entity made by NewEntity for what acts now: a command, a block, a player who throws an
+// item. When r holds its chunk the entity is in the world once Add returns, as on BDS: the next command
+// of the same tick finds it, and it ticks in this tick if its chunk has not had its turn yet. The
+// players near see it at once if the chunks have not begun to tick, else at the end of the tick,
+// where its first tick took it (showNew).
+//
+// When r does not hold the chunk, the entity goes to the region that does, as with [Dimension.Add]: it
+// joins at the start of that region's next tick, and is not found before. The two are saved
+// together then too, as when a player who was just teleported throws an item. Runs: owner.
 func (r *Region) Add(e *Entity) {
+	if e.conf.Viewer == nil && r.takesNow(e.chunk) {
+		r.addNow(e, !r.listsHeld)
+		return
+	}
 	if e.conf.Save == nil || e.conf.Viewer != nil || r.owns(e.chunk) {
 		r.d.Add(e)
 		return

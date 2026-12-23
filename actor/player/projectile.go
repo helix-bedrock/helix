@@ -230,11 +230,11 @@ func (t *Projectile) Velocity() mgl32.Vec3 { return t.vel }
 // SetVelocity changes its speed.
 func (t *Projectile) SetVelocity(vel mgl32.Vec3) { t.vel = vel }
 
-// SpawnProjectile adds spec's projectile at pos, flying along dir at speed. owner is who
+// SpawnProjectile adds spec's projectile to w at pos, flying along dir at speed. owner is who
 // shot it, or nil. It fires no ProjectileLaunchEvent.
-func (s *Host) SpawnProjectile(d *world.Dimension, spec ProjectileSpec, pos, dir mgl32.Vec3, speed float32, owner *Player) *Projectile {
+func (s *Host) SpawnProjectile(w world.Place, spec ProjectileSpec, pos, dir mgl32.Vec3, speed float32, owner *Player) *Projectile {
 	t := s.newProjectile(spec, pos, dir, speed, owner)
-	t.add(d)
+	t.add(w)
 	return t
 }
 
@@ -248,12 +248,12 @@ func (s *Host) newProjectile(spec ProjectileSpec, pos, dir mgl32.Vec3, speed flo
 	return t
 }
 
-// add puts the projectile from newProjectile in d, turned along its velocity.
-func (t *Projectile) add(d *world.Dimension) {
+// add puts the projectile from newProjectile in w, turned along its velocity.
+func (t *Projectile) add(w world.Place) {
 	t.rot = projectile.Facing(t.vel)
 	// Set before the entity goes live: its region may tick it before Add returns.
-	t.entity = d.NewEntity(t.config(t.s.newUniqueID(), t.s.runtimeIDs.Add(1), t.start, t.rot))
-	d.Add(t.entity)
+	t.entity = w.NewEntity(t.config(t.s.newUniqueID(), t.s.runtimeIDs.Add(1), t.start, t.rot))
+	w.Add(t.entity)
 }
 
 func (t *Projectile) config(uniqueID int64, runtimeID uint64, pos mgl32.Vec3, rot world.Rotation) world.EntityConfig {

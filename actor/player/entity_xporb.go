@@ -174,7 +174,8 @@ func (s *Host) spawnOrbOrMerge(r *world.Region, pos mgl32.Vec3, value int32) {
 	}
 	rot := world.Rotation{Yaw: rand.Float32() * 360} //nolint:gosec // gameplay randomness
 	rot.HeadYaw = rot.Yaw
-	o.entity = r.Dimension().AddEntity(o.config(s.newUniqueID(), s.runtimeIDs.Add(1), pos, rot))
+	o.entity = r.NewEntity(o.config(s.newUniqueID(), s.runtimeIDs.Add(1), pos, rot))
+	r.Add(o.entity)
 }
 
 // orbsNear returns the orbs whose boxes reach into the block-sized space from pos: all of

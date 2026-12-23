@@ -3028,6 +3028,11 @@ func SourceDimension(a0 command.Source) *world.Dimension { return moved.SourceDi
 // SourceHost is player.SourceHost.
 func SourceHost(a0 command.Source) (*moved.Host, bool) { return moved.SourceHost(a0) }
 
+// SourcePlace is player.SourcePlace.
+func SourcePlace(a0 command.Source, a1 *world.Dimension) world.Place {
+	return moved.SourcePlace(a0, a1)
+}
+
 // SourcePlayer is player.SourcePlayer.
 func SourcePlayer(a0 command.Source) (*moved.Player, bool) { return moved.SourcePlayer(a0) }
 

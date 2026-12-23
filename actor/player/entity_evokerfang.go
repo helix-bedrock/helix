@@ -52,17 +52,17 @@ func (f *EvokerFang) Entity() *world.Entity { return f.entity }
 // Owner is the entity that summoned the fang, behavior.NoID for none.
 func (f *EvokerFang) Owner() behavior.ID { return f.owner }
 
-// SpawnEvokerFang adds a fang at pos owned by owner (behavior.NoID for none), lasting life
-// ticks (22 when 0 or less). Runs: anywhere.
-func (s *Host) SpawnEvokerFang(d *world.Dimension, pos mgl32.Vec3, owner behavior.ID, life int32) *EvokerFang {
+// SpawnEvokerFang adds a fang to w at pos owned by owner (behavior.NoID for none), lasting life
+// ticks (22 when 0 or less). Runs: as w's Add does.
+func (s *Host) SpawnEvokerFang(w world.Place, pos mgl32.Vec3, owner behavior.ID, life int32) *EvokerFang {
 	if life <= 0 {
 		life = fangLife
 	}
 	f := &EvokerFang{s: s, owner: owner, life: life}
 	uid := s.newUniqueID()
 	// Set before the entity goes live: its region may tick it before Add returns.
-	f.entity = d.NewEntity(f.config(uid, pos))
-	d.Add(f.entity)
+	f.entity = w.NewEntity(f.config(uid, pos))
+	w.Add(f.entity)
 	return f
 }
 
@@ -238,7 +238,7 @@ func (m *Mob) Summon(o *mob.Mob, s behavior.Summon) {
 	}
 	place := gameevent.EntityPlace
 	if s.EntityType == nameEvokerFang {
-		f := m.s.SpawnEvokerFang(r.Dimension(), mglVec(s.Pos), o.ID(), s.Lifespan)
+		f := m.s.SpawnEvokerFang(r, mglVec(s.Pos), o.ID(), s.Lifespan)
 		if !m.s.vibrationIgnored(r, place, nil, 0, false) {
 			r.PostGameEvent(world.GameEvent{ID: int32(place), Pos: mglVec(o.Pos()), Source: f})
 		}

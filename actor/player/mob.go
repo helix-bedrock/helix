@@ -264,12 +264,12 @@ func (s *Host) newMobID(uid int64, typ string, pos mgl32.Vec3, yaw float32, meth
 	return o, true
 }
 
-// add puts a mob from newMob in the dimension at its current position.
-func (o *Mob) add(d *world.Dimension) {
+// add puts a mob from newMob in w at its current position.
+func (o *Mob) add(w world.Place) {
 	// Set before the entity goes live: its region may tick it before Add returns.
-	o.entity = d.NewEntity(o.config(o.start()))
+	o.entity = w.NewEntity(o.config(o.start()))
 	o.boxed()
-	d.Add(o.entity)
+	w.Add(o.entity)
 }
 
 // start is where the mob is put into the world, which its movement is sent from.

@@ -150,8 +150,8 @@ func summonAt(src command.Source, out *command.Output, entity command.EntityType
 		out.Fail(keySummonFailed)
 		return
 	}
-	add := func(_ command.Source, out *command.Output) {
-		h.Summon(d, typ, pos, yaw, o.SpawnEvent.Value, o.NameTag.Value)
+	add := func(src command.Source, out *command.Output) {
+		h.Summon(player.SourcePlace(src, d), typ, pos, yaw, o.SpawnEvent.Value, o.NameTag.Value)
 		out.Success(messagekey.CommandsSummonSuccess)
 	}
 	at := world.BlockAt(pos)

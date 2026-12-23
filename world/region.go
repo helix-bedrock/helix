@@ -166,6 +166,9 @@ type Region struct {
 	crossing []*Entity
 	// listsHeld is set while chunks and entities tick, when such moves wait in crossing.
 	listsHeld bool
+	// sweeping is set while the removed entities are taken out of the region's list: what their
+	// removal adds waits for the queue (takesNow).
+	sweeping bool
 	// addsWait is set while in may hold entities to add, so a chunk's tick looks through it only
 	// then. Set under inMu.
 	addsWait atomic.Bool

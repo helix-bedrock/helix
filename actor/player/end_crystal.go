@@ -58,18 +58,18 @@ type EndCrystal struct {
 // Entity returns the crystal's entity.
 func (c *EndCrystal) Entity() *world.Entity { return c.entity }
 
-// SpawnEndCrystal adds an end crystal with its feet at feet.
-func (s *Host) SpawnEndCrystal(d *world.Dimension, feet mgl32.Vec3) *EndCrystal {
-	return s.spawnEndCrystal(d, feet, world.Rotation{}, nil)
+// SpawnEndCrystal adds an end crystal to w with its feet at feet.
+func (s *Host) SpawnEndCrystal(w world.Place, feet mgl32.Vec3) *EndCrystal {
+	return s.spawnEndCrystal(w, feet, world.Rotation{}, nil)
 }
 
-// spawnEndCrystal adds an end crystal with its feet at feet, turned by rot, keeping saved
+// spawnEndCrystal adds an end crystal to w with its feet at feet, turned by rot, keeping saved
 // (nil for none) as the data it saves with.
-func (s *Host) spawnEndCrystal(d *world.Dimension, feet mgl32.Vec3, rot world.Rotation, saved map[string]any) *EndCrystal {
+func (s *Host) spawnEndCrystal(w world.Place, feet mgl32.Vec3, rot world.Rotation, saved map[string]any) *EndCrystal {
 	c := &EndCrystal{s: s, saved: saved}
 	// Set before the entity goes live: its region may tick it before Add returns.
-	c.entity = d.NewEntity(c.config(s.newUniqueID(), s.runtimeIDs.Add(1), feet, rot))
-	d.Add(c.entity)
+	c.entity = w.NewEntity(c.config(s.newUniqueID(), s.runtimeIDs.Add(1), feet, rot))
+	w.Add(c.entity)
 	return c
 }
 
@@ -80,7 +80,7 @@ func (s *Host) spawnEndCrystal(d *world.Dimension, feet mgl32.Vec3, rot world.Ro
 func (s *Host) spawnPillarCrystal(r *world.Region, m world.GeneratedMob) {
 	yaw := rand.Float32() * 360 //nolint:gosec // gameplay randomness
 	rot := world.Rotation{Yaw: yaw, HeadYaw: yaw}
-	s.spawnEndCrystal(r.Dimension(), mgl32.Vec3{m.X, m.Y, m.Z}, rot, map[string]any{crystalShowBottomKey: uint8(1)})
+	s.spawnEndCrystal(r, mgl32.Vec3{m.X, m.Y, m.Z}, rot, map[string]any{crystalShowBottomKey: uint8(1)})
 }
 
 // showBottom reports whether its bedrock base shows: saved with a non-zero ShowBottom byte.

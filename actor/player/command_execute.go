@@ -173,6 +173,15 @@ func SourceRegion(src command.Source) *world.Region {
 	return nil
 }
 
+// SourcePlace is where a command running for src adds an entity of dimension d: the region it runs on, which
+// has one in its own chunks at once, or d for a command that runs on none of d's. Runs: the source's region.
+func SourcePlace(src command.Source, d *world.Dimension) world.Place {
+	if r := SourceRegion(src); r != nil && r.Dimension() == d {
+		return r
+	}
+	return d
+}
+
 // RunOnExecutor runs fn with the context where the command may touch its executor: at once
 // when there is none or it is on the region the command runs on, else on the executor's
 // region at its next tick (RunOnTarget), with the context running there. It

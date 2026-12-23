@@ -84,13 +84,13 @@ func (o *Mob) spawnAllowed(r *world.Region, reason SpawnReason) bool {
 	return !e.Cancelled()
 }
 
-// spawn puts the mob from newMob in r's dimension unless a MobSpawnEvent listener refuses it;
+// spawn puts the mob from newMob in r, or in the region that holds its chunk, unless a MobSpawnEvent listener refuses it;
 // false if one did.
 func (o *Mob) spawn(r *world.Region, reason SpawnReason) bool {
 	if !o.admitted(r, reason) {
 		return false
 	}
-	o.add(r.Dimension())
+	o.add(r)
 	return true
 }
 

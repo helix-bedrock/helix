@@ -472,23 +472,58 @@ func floor(f float32) int32 {
 	return i
 }
 
-// AddEntityNow adds an entity of conf to r at once and sends its spawn straight away to the
-// players in r who would be shown it, instead of on r's next tick and visibility pass as
-// [Dimension.AddEntity] does. It is for an entity that another entity points at in the same
+// Place is where a new entity can go: a [Dimension], from anywhere, or the [Region] that runs, whose own
+// chunks take it at once. What makes entities takes a Place, so that a command's or a block's entity is
+// there for whatever comes next in the same tick, as on BDS, and a plugin's or the console's still
+// finds its way from any goroutine.
+type Place interface {
+	// NewEntity makes an entity of conf in no region yet.
+	NewEntity(conf EntityConfig) *Entity
+	// Add puts an entity made by NewEntity in the world.
+	Add(e *Entity)
+	// RunAt runs fn on the region that owns the chunk at pos.
+	RunAt(pos mcdb.ChunkPos, fn func(*Region))
+}
+
+// NewEntity is [Dimension.NewEntity]. Runs: anywhere.
+func (r *Region) NewEntity(conf EntityConfig) *Entity { return r.d.NewEntity(conf) }
+
+// RunAt runs fn at once when r holds the chunk at pos, else as [Dimension.RunAt] does. Runs: owner.
+func (r *Region) RunAt(pos mcdb.ChunkPos, fn func(*Region)) {
+	if r.takesNow(pos) {
+		fn(r)
+		return
+	}
+	r.d.RunAt(pos, fn)
+}
+
+// takesNow reports that an entity can join r in the chunk at pos right now: r holds the chunk and is
+// not going through its list to take the removed ones out (sweepRemoved).
+func (r *Region) takesNow(pos mcdb.ChunkPos) bool {
+	_, ok := r.chunks[pos]
+	return ok && !r.sweeping
+}
+
+// addNow takes e into its chunk, which takes it now, and has the two saved together with what acts.
+func (r *Region) addNow(e *Entity, show bool) {
+	r.addNew(e, show)
+	if e.conf.Save != nil {
+		r.touch(r.chunks[e.chunk])
+	}
+}
+
+// AddEntityNow adds an entity of conf to r at once, as [Region.Add] does, and always sends its spawn
+// straight away to the players in r who would be shown it. It is for an entity that another entity points at in the same
 // tick, such as a leash knot a mob is tied to: the client must know it before the
 // reference arrives, as BDS sends an actor's spawn when it is added. False, and nothing
-// added, when r does not hold the chunk of conf.Pos: use [Dimension.AddEntity] then.
+// added, when r cannot take it now, as when it does not hold the chunk of conf.Pos: use [Dimension.AddEntity] then.
 // Runs: owner.
 func (r *Region) AddEntityNow(conf EntityConfig) (*Entity, bool) {
-	pos := chunkOf(conf.Pos)
-	if _, ok := r.chunks[pos]; !ok {
+	if !r.takesNow(chunkOf(conf.Pos)) {
 		return nil, false
 	}
-	e := &Entity{d: r.d, conf: conf, pos: conf.Pos, rot: conf.Rot, chunk: pos}
-	r.addNew(e, true)
-	if conf.Save != nil {
-		r.touch(r.chunks[pos])
-	}
+	e := r.d.NewEntity(conf)
+	r.addNow(e, true)
 	return e, true
 }
 
@@ -582,6 +617,8 @@ func (r *Region) sweepRemoved() {
 	if !removed {
 		return
 	}
+	r.sweeping = true
+	defer func() { r.sweeping = false }()
 	r.entities = slices.DeleteFunc(r.entities, func(e *Entity) bool {
 		e.inMu.Lock()
 		rem := e.removed

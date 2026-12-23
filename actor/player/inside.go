@@ -509,8 +509,8 @@ type ProjectileInside struct {
 	FireTicks *int32
 	// Gone reports whether it left the world.
 	Gone func() bool
-	// Add puts one from HostInside.NewProjectile in d.
-	Add func(d *world.Dimension)
+	// Add puts one from HostInside.NewProjectile in w.
+	Add func(w world.Place)
 	// TeleportOwner is what an ender pearl does to its thrower where it lands. Runs: r's region.
 	TeleportOwner func(r *world.Region, at mgl32.Vec3)
 }
