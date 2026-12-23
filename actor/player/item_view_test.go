@@ -3,7 +3,6 @@ package player
 import (
 	"sync"
 	"testing"
-	"time"
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/behavior"
@@ -84,6 +83,7 @@ func TestItemHiddenFromOthers(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = d.Close() }()
+	freeze(d)
 
 	logs := map[*Player]*packetLog{seer: {}, hidden: {}}
 	pos := mgl32.Vec3{8, -58, 8}
@@ -100,18 +100,18 @@ func TestItemHiddenFromOthers(t *testing.T) {
 	it.SetVisibility(func(p *Player) bool { return p == seer })
 	d.Add(it.enter(d, mgl32.Vec3{9, -55, 9}, world.Rotation{}))
 
+	// The world's own ticks are counted, not the time they take: a slow computer may take
+	// longer for one tick than any wait here.
 	id, unique := it.entity.RuntimeID(), it.entity.UniqueID()
-	deadline := time.Now().Add(time.Minute)
-	for len(logs[seer].aboutItem(id, unique)) == 0 {
-		if time.Now().After(deadline) {
-			t.Fatal("the player allowed to see the item was never shown it")
-		}
-		time.Sleep(20 * time.Millisecond)
-	}
+	waitRegion(t, d, func(*world.Region) bool { return len(logs[seer].aboutItem(id, unique)) != 0 })
 	// Enough ticks for moves, then a stack change through the world's sends.
-	time.Sleep(300 * time.Millisecond)
-	d.RunAt(world.ChunkPos(9, 9), func(*world.Region) { it.SetStack(ItemStack{Name: "minecraft:emerald", Count: 5}) })
-	time.Sleep(300 * time.Millisecond)
+	const moves = 6
+	left := moves
+	some := func(*world.Region) bool { left--; return left < 0 }
+	waitRegion(t, d, some)
+	onRegion(d, func(*world.Region) { it.SetStack(ItemStack{Name: "minecraft:emerald", Count: 5}) })
+	left = moves
+	waitRegion(t, d, some)
 
 	if got := logs[hidden].aboutItem(id, unique); len(got) != 0 {
 		t.Fatalf("hidden player was sent %d packets about the item: %T", len(got), got[0])
