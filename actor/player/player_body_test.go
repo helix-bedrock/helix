@@ -50,3 +50,35 @@ func BenchmarkPlayerBox(b *testing.B) {
 		_ = a.Box()
 	}
 }
+
+// TestUnderWaterPerPose checks that a player's head is under water by its eyes in its current
+// pose, below the water's surface, as BDS does: in a block of water one deep a standing player's
+// is not, a swimming or sleeping one's is, and in shallow flowing water a swimmer's is under it
+// only while the surface is above its eyes.
+func TestUnderWaterPerPose(t *testing.T) {
+	t.Parallel()
+	p, d, y := waterRow(t)
+	for _, c := range []struct {
+		x, up float32
+		flags uint8
+		want  bool
+	}{
+		{4.5, 0, 0, false},
+		{4.5, 0, 1 << MoveSneaking, false},
+		{4.5, 0, 1 << MoveSwimming, true},
+		{4.5, -0.9, 1 << MoveSneaking, true},
+		{4.5, -0.9, 0, true},
+		{6.5, 0.3, 1 << MoveSwimming, true},
+		{6.5, 0.5, 1 << MoveSwimming, false},
+	} {
+		var got bool
+		onRegion(d, func(*world.Region) {
+			p.entity.Apply(world.Movement{Pos: positionAt(mgl32.Vec3{c.x, float32(y) + c.up, 4.5}), Tick: p.entity.Tick()})
+			p.move.flags = c.flags
+			got = p.underWater()
+		})
+		if got != c.want {
+			t.Errorf("x %v, %v up, flags %b: %v, want %v", c.x, c.up, c.flags, got, c.want)
+		}
+	}
+}

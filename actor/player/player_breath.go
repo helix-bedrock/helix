@@ -265,7 +265,7 @@ func (b breather) HasEffect(id int) bool {
 // UnderWater matches BDS with water: water at the breathing point
 // whose surface is above it.
 func (b breather) UnderWater() bool {
-	return b.p.s.underSurface(b.r, b.p.AttachPos(AttachBreathing))
+	return b.p.underWater()
 }
 
 // underSurface reports whether at is in water and below its surface: flowing water is

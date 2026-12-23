@@ -244,7 +244,7 @@ func (p *Player) afterMove(from mgl32.Vec3, collided bool) {
 	to := p.entity.Position()
 	m := MoveInfo{From: from, To: to, OnGround: collided && to[1] <= from[1] && p.groundUnder(r, to)}
 	feet := world.BlockAt(feetOf(to))
-	m.HeadInWater = p.s.underSurface(r, to)
+	m.HeadInWater = p.underWater()
 	lo, hi := p.box(to)
 	water, lava := p.s.boxLiquid(r, lo, hi)
 	m.InWater = water

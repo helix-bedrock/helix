@@ -8,8 +8,6 @@ import (
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
-
-	"github.com/helix-bedrock/helix-data/blockname"
 )
 
 // BDS 1.26.60's reach for breaking and placing, in blocks, to the block's
@@ -128,23 +126,12 @@ func (p *Player) inReach(pos cube.Pos) bool {
 	return d.Dot(d) < r*r
 }
 
-// underWater reports whether the player's head is in water.
+// underWater reports whether the player's head is under water: its breathing point, the eyes in
+// its current pose, below the water's surface. Breathing, digging, conduits, hunger and the
+// sounds of going under all ask this, as in BDS. Runs: the player's region.
 func (p *Player) underWater() bool {
-	pos := p.entity.Position()
-	at := world.BlockAt(pos)
 	r := p.entity.Region()
-	if r == nil {
-		return false
-	}
-	for layer := uint8(0); layer < 2; layer++ {
-		if b, ok := r.Block(at, layer); ok {
-			switch p.s.reg.Blocks.Name(b) {
-			case blockname.Water, blockname.FlowingWater:
-				return true
-			}
-		}
-	}
-	return false
+	return r != nil && p.s.underSurface(r, p.AttachPos(AttachBreathing))
 }
 
 // eyeBlock is the block the player's eyes are in.
