@@ -3,6 +3,8 @@ package vanilla
 import (
 	"strconv"
 
+	"github.com/helix-bedrock/helix-data/commandname"
+	"github.com/helix-bedrock/helix-data/messagekey"
 	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/command"
 )
@@ -15,7 +17,7 @@ import (
 // are emptied in is Helix's.
 
 var clearSpec = command.Spec{
-	Name: "clear", Description: "commands.clear.description", Permission: command.GameDirectors,
+	Name: commandname.Clear, Permission: command.GameDirectors,
 	Overloads: []command.Runnable{clearOverload{}},
 }
 
@@ -58,14 +60,14 @@ func (c clearOverload) Run(src command.Source, out *command.Output) {
 	if c.ItemName.Set {
 		item, ok := targets[0].Host().NewItem(string(c.ItemName.Value), 1, 0)
 		if !ok {
-			out.Fail("commands.give.item.notFound", string(c.ItemName.Value))
+			out.Fail(messagekey.CommandsGiveItemNotFound, string(c.ItemName.Value))
 			return
 		}
 		rule.item = item.Name
 	}
 	onEach(src, out, targets, func(p *player.Player) (string, []string, bool) {
 		key, params := clearPlayer(p, rule)
-		return key, params, key != "commands.clear.failure.no.items"
+		return key, params, key != messagekey.CommandsClearFailureNoItems
 	})
 }
 
@@ -106,9 +108,9 @@ func clearPlayer(p *player.Player, rule clearRule) (string, []string) {
 	count := strconv.Itoa(n)
 	switch {
 	case n == 0:
-		return "commands.clear.failure.no.items", []string{p.Name()}
+		return messagekey.CommandsClearFailureNoItems, []string{p.Name()}
 	case rule.max == 0:
-		return "commands.clear.testing", []string{p.Name(), count}
+		return messagekey.CommandsClearTesting, []string{p.Name(), count}
 	}
-	return "commands.clear.success", []string{p.Name(), count}
+	return messagekey.CommandsClearSuccess, []string{p.Name(), count}
 }

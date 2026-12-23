@@ -5,6 +5,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/helix-bedrock/helix-data/commandname"
+	"github.com/helix-bedrock/helix-data/messagekey"
 	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/command"
 	"github.com/helix-bedrock/world/cube"
@@ -15,20 +17,20 @@ import (
 // checked on the running server.
 
 // keyOutOfWorld is BDS's answer for a place that is not loaded.
-const keyOutOfWorld = "commands.generic.outOfWorld"
+const keyOutOfWorld = messagekey.CommandsGenericOutOfWorld
 
 var spawnPointSpec = command.Spec{
-	Name: "spawnpoint", Description: "commands.spawnpoint.description", Permission: command.GameDirectors,
+	Name: commandname.Spawnpoint, Permission: command.GameDirectors,
 	Overloads: []command.Runnable{spawnPoint{}},
 }
 
 var clearSpawnPointSpec = command.Spec{
-	Name: "clearspawnpoint", Description: "commands.clearspawnpoint.description", Permission: command.GameDirectors,
+	Name: commandname.Clearspawnpoint, Permission: command.GameDirectors,
 	Overloads: []command.Runnable{clearSpawnPoint{}},
 }
 
 var setWorldSpawnSpec = command.Spec{
-	Name: "setworldspawn", Description: "commands.setworldspawn.description", Permission: command.GameDirectors,
+	Name: commandname.Setworldspawn, Permission: command.GameDirectors,
 	Overloads: []command.Runnable{setWorldSpawn{}},
 }
 
@@ -69,13 +71,13 @@ func (c spawnPoint) Run(src command.Source, out *command.Output) {
 		onRegion(src, p, func(p *player.Player) { p.SetSpawnPoint(sp) })
 		names = append(names, p.Name())
 	}
-	key := "commands.spawnpoint.success.single"
+	key := messagekey.CommandsSpawnpointSuccessSingle
 	switch {
 	case len(list) == 1:
 	case c.SpawnPos.Set:
-		key = "commands.spawnpoint.success.multiple.specific"
+		key = messagekey.CommandsSpawnpointSuccessMultipleSpecific
 	default:
-		key = "commands.spawnpoint.success.multiple.generic"
+		key = messagekey.CommandsSpawnpointSuccessMultipleGeneric
 	}
 	out.Success(key, strings.Join(names, ", "), strconv.Itoa(at[0]), strconv.Itoa(at[1]), strconv.Itoa(at[2]))
 	countEach(out, len(list))
@@ -92,9 +94,9 @@ func (c clearSpawnPoint) Run(src command.Source, out *command.Output) {
 		onRegion(src, p, func(p *player.Player) { p.ClearSpawnPoint() })
 		names = append(names, p.Name())
 	}
-	key := "commands.clearspawnpoint.success.single"
+	key := messagekey.CommandsClearspawnpointSuccessSingle
 	if len(list) > 1 {
-		key = "commands.clearspawnpoint.success.multiple"
+		key = messagekey.CommandsClearspawnpointSuccessMultiple
 	}
 	out.Success(key, strings.Join(names, ", "))
 	countEach(out, len(list))
@@ -108,7 +110,7 @@ func (c setWorldSpawn) Run(src command.Source, out *command.Output) {
 		return
 	}
 	if player.SourceDimension(src).ID() != mcdb.Overworld {
-		out.Fail("commands.setworldspawn.wrongDimension")
+		out.Fail(messagekey.CommandsSetworldspawnWrongDimension)
 		return
 	}
 	var at cube.Pos
@@ -127,7 +129,7 @@ func (c setWorldSpawn) Run(src command.Source, out *command.Output) {
 		}
 	}
 	at = h.SetWorldSpawn(at)
-	out.Success("commands.setworldspawn.success", strconv.Itoa(at[0]), strconv.Itoa(at[1]), strconv.Itoa(at[2]))
+	out.Success(messagekey.CommandsSetworldspawnSuccess, strconv.Itoa(at[0]), strconv.Itoa(at[1]), strconv.Itoa(at[2]))
 }
 
 // onRegion runs fn with p at once when p is on the runner's region, else on p's own region at

@@ -5,6 +5,10 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/helix-bedrock/helix-data/commandenum"
+	"github.com/helix-bedrock/helix-data/commandword"
+	"github.com/helix-bedrock/helix-data/identifier"
 )
 
 // EnumSelectorType is the list of the entity types a selector's type may name, set with
@@ -102,20 +106,28 @@ type PermissionFilter struct {
 	Enabled bool
 }
 
-// inputPermissions are the permissions haspermission names.
-var inputPermissions = []string{
-	"camera", "movement", "lateral_movement", "sneak", "jump", "mount", "dismount",
-	"move_forward", "move_backward", "move_left", "move_right",
-}
-
 // The words of haspermission's two states.
 const (
-	permissionEnabled  = "enabled"
-	permissionDisabled = "disabled"
+	permissionEnabled  = commandword.Enabled
+	permissionDisabled = commandword.Disabled
+)
+
+// What an {item=...} may say.
+const (
+	// filterItem is the item's name.
+	filterItem = "item"
+	// filterData is its data value.
+	filterData = "data"
+	// filterQuantity is how many there are.
+	filterQuantity = "quantity"
+	// filterLocation is the kind of slot they are in.
+	filterLocation = "location"
+	// filterSlot is the slot's number.
+	filterSlot = "slot"
 )
 
 // itemFilterKeys are what an {item=...} may say.
-var itemFilterKeys = []string{"item", "data", "quantity", "location", "slot"}
+var itemFilterKeys = []string{filterItem, filterData, filterQuantity, filterLocation, filterSlot}
 
 // propertyKey is the has_property key that asks for a property and not its value.
 const propertyKey = "property"
@@ -125,7 +137,7 @@ const propertyKey = "property"
 // values, reported once the whole selector is read.
 func (sc *Scanner) nested(key string, sel *Selector, fault *string) bool {
 	switch key {
-	case "hasitem":
+	case SelectorHasItem:
 		if !sc.mark('[') {
 			return sc.itemFilter(sel, fault)
 		}
@@ -142,7 +154,7 @@ func (sc *Scanner) nested(key string, sel *Selector, fault *string) bool {
 				return false
 			}
 		}
-	case "has_property":
+	case SelectorHasProperty:
 		return sc.entries(func() bool { return sc.propertyFilter(sel) })
 	default:
 		return sc.entries(func() bool { return sc.permissionFilter(sel, fault) })
@@ -227,15 +239,13 @@ func (sc *Scanner) itemFilter(sel *Selector, fault *string) bool {
 		}
 		problem := ""
 		switch strings.ToLower(key) {
-		case "item":
+		case filterItem:
 			into.Item, ok = sc.listed(func(w string) bool { return isWord(w) && (sc.IsItem == nil || sc.IsItem(strings.ToLower(w))) })
-			if into.Item = strings.ToLower(into.Item); !strings.Contains(into.Item, ":") {
-				into.Item = "minecraft:" + into.Item
-			}
-		case "location":
-			into.Location, ok = sc.listed(InFold(vanillaEnums[EnumEquipmentSlot]))
+			into.Item = identifier.Full(strings.ToLower(into.Item))
+		case filterLocation:
+			into.Location, ok = sc.listed(InFold(EnumWords(EnumEquipmentSlot)))
 			into.Location = strings.ToLower(into.Location)
-		case "data":
+		case filterData:
 			var text string
 			var fits bool
 			text, ok = sc.wholeNumber()
@@ -243,9 +253,9 @@ func (sc *Scanner) itemFilter(sel *Selector, fault *string) bool {
 			if into.Data, fits = selectorInt(text); !fits {
 				problem = KeyItemData
 			}
-		case "quantity":
+		case filterQuantity:
 			into.Quantity, problem, ok = sc.span(KeyItemQuantity)
-		case "slot":
+		case filterSlot:
 			into.Slot, problem, ok = sc.span(keyItemSlot)
 		}
 		if ok && slices.Contains(itemFilterKeys, key) {
@@ -379,10 +389,10 @@ func (sc *Scanner) propertyValue(f *PropertyFilter) bool {
 		f.Text, _, ok = sc.word()
 		return ok
 	}
-	if w, ok := sc.listed(InFold([]string{"true", "false"})); ok {
+	if w, ok := sc.listed(InFold([]string{commandword.True, commandword.False})); ok {
 		// In another letter case it is read, but no property has it.
-		f.Test, f.On = PropertyBool, w == "true"
-		if w != "true" && w != "false" {
+		f.Test, f.On = PropertyBool, w == commandword.True
+		if w != commandword.True && w != commandword.False {
 			f.Test, f.Min, f.Max = PropertyNumber, 1, 0
 		}
 		return true
@@ -429,7 +439,7 @@ func (sc *Scanner) propertyNumber(f *PropertyFilter, into *float64) bool {
 
 // permissionFilter reads one entry of haspermission.
 func (sc *Scanner) permissionFilter(sel *Selector, fault *string) bool {
-	name, ok := sc.listed(InFold(inputPermissions))
+	name, ok := sc.listed(InFold(EnumWords(commandenum.Permission)))
 	if !ok || !sc.equals() {
 		return false
 	}
@@ -437,7 +447,7 @@ func (sc *Scanner) permissionFilter(sel *Selector, fault *string) bool {
 	if !ok {
 		return false
 	}
-	if !slices.Contains(inputPermissions, name) || state != permissionEnabled && state != permissionDisabled {
+	if !slices.Contains(EnumWords(commandenum.Permission), name) || state != permissionEnabled && state != permissionDisabled {
 		blame(fault, KeyInvalidPermission)
 	}
 	sel.Permissions = append(sel.Permissions, PermissionFilter{Name: name, Enabled: state == permissionEnabled})

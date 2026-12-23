@@ -3,6 +3,10 @@ package vanilla
 import (
 	"strconv"
 
+	"github.com/helix-bedrock/helix-data/commandenum"
+	"github.com/helix-bedrock/helix-data/commandname"
+	"github.com/helix-bedrock/helix-data/commandword"
+	"github.com/helix-bedrock/helix-data/messagekey"
 	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/command"
 	"github.com/helix-bedrock/world/cube"
@@ -12,7 +16,7 @@ import (
 // the copies are set before any neighbour is told, so overlapping copies come out whole.
 
 var cloneSpec = command.Spec{
-	Name: "clone", Description: "commands.clone.description", Permission: command.GameDirectors,
+	Name: commandname.Clone, Permission: command.GameDirectors,
 	Overloads: []command.Runnable{cloneAll{}, cloneFiltered{}},
 }
 
@@ -20,19 +24,13 @@ var cloneSpec = command.Spec{
 type maskMode string
 
 // Type is the enum's name in BDS.
-func (maskMode) Type() string { return "MaskMode" }
-
-// Options are the mask modes that need no block.
-func (maskMode) Options(command.Source) []string { return []string{"replace", "masked"} }
+func (maskMode) Type() string { return commandenum.MaskMode }
 
 // cloneMode is what /clone does with overlaps and the source.
 type cloneMode string
 
 // Type is the enum's name in BDS.
-func (cloneMode) Type() string { return "CloneMode" }
-
-// Options are the clone modes.
-func (cloneMode) Options(command.Source) []string { return []string{"normal", "force", "move"} }
+func (cloneMode) Type() string { return commandenum.CloneMode }
 
 // cloneAll is /clone <begin> <end> <destination> [replace|masked] [normal|force|move].
 type cloneAll struct {
@@ -62,14 +60,14 @@ func (c cloneAll) Run(src command.Source, out *command.Output) {
 	}
 	s, ok := spaceOf(src)
 	if !ok {
-		out.Fail("commands.generic.outOfWorld")
+		out.Fail(messagekey.CommandsGenericOutOfWorld)
 		return
 	}
 	area := boxOf(src, c.Begin, c.End)
 	to := area.at(cube.Pos(c.Destination.Resolve(src)))
-	masked := c.MaskMode.Value == "masked"
-	if !masked && c.CloneMode.Value != "force" && area.touches(to) {
-		out.Fail("commands.clone.noOverlap")
+	masked := c.MaskMode.Value == commandword.Masked
+	if !masked && c.CloneMode.Value != commandword.Force && area.touches(to) {
+		out.Fail(messagekey.CommandsCloneNoOverlap)
 		return
 	}
 	air := s.h.Registry().Blocks.Air()
@@ -83,7 +81,7 @@ func (c cloneFiltered) Run(src command.Source, out *command.Output) {
 	}
 	s, ok := spaceOf(src)
 	if !ok {
-		out.Fail("commands.generic.outOfWorld")
+		out.Fail(messagekey.CommandsGenericOutOfWorld)
 		return
 	}
 	b, ok := s.block(out, c.TileName, c.BlockStates.Value)
@@ -100,11 +98,11 @@ func (s blockSpace) scanMax() int { return (s.r.Dimension().Range()[1] + 1) << 1
 // clone copies the blocks of from that want takes to the box to.
 func (s blockSpace) clone(out *command.Output, from, to box, mode cloneMode, want func(id uint32) bool) {
 	if !s.inWorld(from) || !s.inWorld(to) {
-		out.Fail("commands.generic.outOfWorld")
+		out.Fail(messagekey.CommandsGenericOutOfWorld)
 		return
 	}
 	if n := from.volume(s.scanMax()); n > s.scanMax() {
-		out.Fail("commands.clone.tooManyBlocks", strconv.Itoa(n), strconv.Itoa(s.scanMax()))
+		out.Fail(messagekey.CommandsCloneTooManyBlocks, strconv.Itoa(n), strconv.Itoa(s.scanMax()))
 		return
 	}
 	type copied struct {
@@ -125,7 +123,7 @@ func (s blockSpace) clone(out *command.Output, from, to box, mode cloneMode, wan
 			}
 		}
 	}
-	if mode == "move" {
+	if mode == commandword.Move {
 		for _, c := range list {
 			s.h.ClearCopied(s.r, c.from)
 		}
@@ -137,15 +135,15 @@ func (s blockSpace) clone(out *command.Output, from, to box, mode cloneMode, wan
 		}
 	}
 	for _, c := range list {
-		if mode == "move" {
+		if mode == commandword.Move {
 			s.r.UpdateNeighbours(c.from)
 		}
 		s.h.SettleCommandBlock(s.r, c.to)
 		s.r.UpdateNeighbours(c.to)
 	}
 	if count == 0 {
-		out.Fail("commands.clone.failed")
+		out.Fail(messagekey.CommandsCloneFailed)
 		return
 	}
-	out.Success("commands.clone.success", strconv.Itoa(count))
+	out.Success(messagekey.CommandsCloneSuccess, strconv.Itoa(count))
 }

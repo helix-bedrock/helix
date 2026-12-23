@@ -4,31 +4,35 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/helix-bedrock/helix-data/commandenum"
+	"github.com/helix-bedrock/helix-data/commandname"
+	"github.com/helix-bedrock/helix-data/commandword"
+	"github.com/helix-bedrock/helix-data/messagekey"
 	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/command"
 )
 
 // stopSpec is /stop, the console's: a normal shutdown.
 var stopSpec = command.Spec{
-	Name: "stop", Description: "commands.stop.description", Permission: command.Owner,
+	Name: commandname.Stop, Permission: command.Owner,
 	Overloads: []command.Runnable{stopServer{}},
 }
 
 // saveSpec is /save, the console's: for backups while the server runs.
 var saveSpec = command.Spec{
-	Name: "save", Description: "commands.save.description", Permission: command.Owner,
+	Name: commandname.Save, Permission: command.Owner,
 	Overloads: []command.Runnable{save{}},
 }
 
 // setMaxPlayersSpec is /setmaxplayers.
 var setMaxPlayersSpec = command.Spec{
-	Name: "setmaxplayers", Description: "commands.setmaxplayers.description", Permission: command.Host,
+	Name: commandname.Setmaxplayers, Permission: command.Host,
 	Overloads: []command.Runnable{setMaxPlayers{}},
 }
 
 // changeSettingSpec is /changesetting, the console's.
 var changeSettingSpec = command.Spec{
-	Name: "changesetting", Description: "commands.change-setting.description", Permission: command.Owner,
+	Name: commandname.Changesetting, Permission: command.Owner,
 	Overloads: []command.Runnable{changeCheats{}, changeDifficulty{}, changeDifficultyNumber{}},
 }
 
@@ -53,13 +57,13 @@ type saveMode string
 
 // The words of SaveMode.
 const (
-	saveHold   saveMode = "hold"
-	saveResume saveMode = "resume"
-	saveQuery  saveMode = "query"
+	saveHold   saveMode = commandword.Hold
+	saveResume saveMode = commandword.Resume
+	saveQuery  saveMode = commandword.Query
 )
 
 // Type is the list's name in BDS.
-func (saveMode) Type() string { return "SaveMode" }
+func (saveMode) Type() string { return commandenum.SaveMode }
 
 // Options are the list's words.
 func (saveMode) Options(command.Source) []string {
@@ -80,39 +84,39 @@ func (c save) Run(src command.Source, out *command.Output) {
 	}
 	w := h.Saves()
 	if w == nil {
-		out.Fail("commands.save-all.error")
+		out.Fail(messagekey.CommandsSaveAllError)
 		return
 	}
 	switch c.Mode {
 	case saveHold:
 		if err := w.Hold(); err != nil {
-			out.Fail("commands.generic.running")
+			out.Fail(messagekey.CommandsGenericRunning)
 			return
 		}
-		out.Success("commands.save.start")
+		out.Success(messagekey.CommandsSaveStart)
 	case saveResume:
 		if !w.Resume() {
 			out.Fail(keySaveNotDone)
 			return
 		}
-		out.Success("commands.save-on.success")
+		out.Success(messagekey.CommandsSaveOnSuccess)
 	case saveQuery:
 		tellSaved(w, out)
 	}
 }
 
 // keySaveNotDone is /save resume and query with no files held, or not yet.
-const keySaveNotDone = "commands.save-on.notDone"
+const keySaveNotDone = messagekey.CommandsSaveOnNotDone
 
 // tellSaved answers /save query: the held files and their sizes.
 func tellSaved(w player.WorldSaver, out *command.Output) {
 	switch files, ready, err := w.Files(); {
 	case err != nil:
-		out.Fail("commands.save-all.error")
+		out.Fail(messagekey.CommandsSaveAllError)
 	case !ready:
 		out.Fail(keySaveNotDone)
 	default:
-		out.Success("commands.save-all.success")
+		out.Success(messagekey.CommandsSaveAllSuccess)
 		out.Print(strings.Join(files, ", "))
 	}
 }
@@ -129,38 +133,32 @@ func (c setMaxPlayers) Run(src command.Source, out *command.Output) {
 		return
 	}
 	n, bound := h.SetMaxPlayers(int(c.MaxPlayers))
-	out.Success("commands.setmaxplayers.success", strconv.Itoa(n))
+	out.Success(messagekey.CommandsSetmaxplayersSuccess, strconv.Itoa(n))
 	switch {
 	case bound < 0:
-		out.Success("commands.setmaxplayers.success.lowerbound")
+		out.Success(messagekey.CommandsSetmaxplayersSuccessLowerbound)
 	case bound > 0:
-		out.Success("commands.setmaxplayers.success.upperbound")
+		out.Success(messagekey.CommandsSetmaxplayersSuccessUpperbound)
 	}
 }
 
 // settingAllowCheats and settingDifficulty are the settings /changesetting changes.
 const (
-	settingAllowCheats = "allow-cheats"
-	settingDifficulty  = "difficulty"
+	settingAllowCheats = commandword.AllowCheats
+	settingDifficulty  = commandword.Difficulty
 )
 
 // boolSetting is BDS's BoolSettingName list.
 type boolSetting string
 
 // Type is the list's name in BDS.
-func (boolSetting) Type() string { return "BoolSettingName" }
-
-// Options is the one setting.
-func (boolSetting) Options(command.Source) []string { return []string{settingAllowCheats} }
+func (boolSetting) Type() string { return commandenum.BoolSettingName }
 
 // difficultySetting is BDS's DifficultySettingName list.
 type difficultySetting string
 
 // Type is the list's name in BDS.
-func (difficultySetting) Type() string { return "DifficultySettingName" }
-
-// Options is the one setting.
-func (difficultySetting) Options(command.Source) []string { return []string{settingDifficulty} }
+func (difficultySetting) Type() string { return commandenum.DifficultySettingName }
 
 // changeCheats is /changesetting allow-cheats <true|false>.
 type changeCheats struct {
@@ -181,7 +179,7 @@ type changeDifficultyNumber struct {
 }
 
 // keySettingChanged is a changed setting (param: its name).
-const keySettingChanged = "commands.change-setting.success"
+const keySettingChanged = messagekey.CommandsChangeSettingSuccess
 
 // Run turns the world's cheats on or off.
 func (c changeCheats) Run(src command.Source, out *command.Output) {

@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/helix-bedrock/helix-data/messagekey"
 	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/command"
 	"github.com/helix-bedrock/helix/game/scoreboard"
@@ -56,17 +57,17 @@ type rawError string
 
 // The keys BDS answers a message that is not rawtext with.
 const (
-	rawJSON          rawError = "commands.tellraw.jsonStringException"
-	rawNoData        rawError = "commands.tellraw.error.noData"
-	rawNotArray      rawError = "commands.tellraw.error.notArray"
-	rawNotObject     rawError = "commands.tellraw.error.itemIsNotObject"
-	rawTextType      rawError = "commands.tellraw.error.textNotString"
-	rawTranslateType rawError = "commands.tellraw.error.translateNotString"
-	rawSelectorType  rawError = "commands.tellraw.error.selectorNotString"
-	rawScoreType     rawError = "commands.tellraw.error.scoreNotObject"
-	rawScoreName     rawError = "commands.tellraw.error.scoreNameNotString"
-	rawScoreObj      rawError = "commands.tellraw.error.scoreObjectiveNotString"
-	rawWithType      rawError = "commands.tellraw.error.withNotArrayOrRawText"
+	rawJSON          rawError = messagekey.CommandsTellrawJsonStringException
+	rawNoData        rawError = messagekey.CommandsTellrawErrorNoData
+	rawNotArray      rawError = messagekey.CommandsTellrawErrorNotArray
+	rawNotObject     rawError = messagekey.CommandsTellrawErrorItemIsNotObject
+	rawTextType      rawError = messagekey.CommandsTellrawErrorTextNotString
+	rawTranslateType rawError = messagekey.CommandsTellrawErrorTranslateNotString
+	rawSelectorType  rawError = messagekey.CommandsTellrawErrorSelectorNotString
+	rawScoreType     rawError = messagekey.CommandsTellrawErrorScoreNotObject
+	rawScoreName     rawError = messagekey.CommandsTellrawErrorScoreNameNotString
+	rawScoreObj      rawError = messagekey.CommandsTellrawErrorScoreObjectiveNotString
+	rawWithType      rawError = messagekey.CommandsTellrawErrorWithNotArrayOrRawText
 )
 
 // parseRawText reads a rawtext message, or says why it is not one.
@@ -78,13 +79,33 @@ func parseRawText(s string) ([]rawNode, rawError) {
 	return rawMessage(v, 0)
 }
 
+// The fields of raw text.
+const (
+	// rawKeyRawText holds the list of parts of a message.
+	rawKeyRawText = "rawtext"
+	// rawKeyText is a part's plain text.
+	rawKeyText = "text"
+	// rawKeySelector is a selector whose finds a part names.
+	rawKeySelector = "selector"
+	// rawKeyScore is a part that shows a score: rawKeyName's in rawKeyObjective.
+	rawKeyScore = "score"
+	// rawKeyName is whose score is shown.
+	rawKeyName = "name"
+	// rawKeyObjective is the objective the score is in.
+	rawKeyObjective = "objective"
+	// rawKeyTranslate is the key of a line the client shows in its own language.
+	rawKeyTranslate = "translate"
+	// rawKeyWith are that line's parameters.
+	rawKeyWith = "with"
+)
+
 // rawMessage reads {"rawtext":[...]}.
 func rawMessage(v any, depth int) ([]rawNode, rawError) {
 	obj, ok := v.(map[string]any)
 	if !ok {
 		return nil, rawNoData
 	}
-	list, found := obj["rawtext"]
+	list, found := obj[rawKeyRawText]
 	if !found {
 		return nil, rawNoData
 	}
@@ -110,7 +131,7 @@ func rawItem(v any, depth int) (rawNode, rawError) {
 		return rawNode{}, rawNotObject
 	}
 	var n rawNode
-	if t, found := obj["text"]; found {
+	if t, found := obj[rawKeyText]; found {
 		s, ok := t.(string)
 		if !ok {
 			return rawNode{}, rawTextType
@@ -118,7 +139,7 @@ func rawItem(v any, depth int) (rawNode, rawError) {
 		n.text = &s
 		return n, ""
 	}
-	if t, found := obj["selector"]; found {
+	if t, found := obj[rawKeySelector]; found {
 		s, ok := t.(string)
 		if !ok {
 			return rawNode{}, rawSelectorType
@@ -126,29 +147,29 @@ func rawItem(v any, depth int) (rawNode, rawError) {
 		n.selector = &s
 		return n, ""
 	}
-	if t, found := obj["score"]; found {
+	if t, found := obj[rawKeyScore]; found {
 		sc, ok := t.(map[string]any)
 		if !ok {
 			return rawNode{}, rawScoreType
 		}
-		name, ok := sc["name"].(string)
+		name, ok := sc[rawKeyName].(string)
 		if !ok {
 			return rawNode{}, rawScoreName
 		}
-		objective, ok := sc["objective"].(string)
+		objective, ok := sc[rawKeyObjective].(string)
 		if !ok {
 			return rawNode{}, rawScoreObj
 		}
 		n.score = &rawScore{name: name, objective: objective}
 		return n, ""
 	}
-	if t, found := obj["translate"]; found {
+	if t, found := obj[rawKeyTranslate]; found {
 		s, ok := t.(string)
 		if !ok {
 			return rawNode{}, rawTranslateType
 		}
 		n.translate = &s
-		w, found := obj["with"]
+		w, found := obj[rawKeyWith]
 		if !found {
 			return n, ""
 		}

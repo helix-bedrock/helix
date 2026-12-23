@@ -3,6 +3,10 @@ package vanilla
 import (
 	"math"
 
+	"github.com/helix-bedrock/helix-data/commandenum"
+	"github.com/helix-bedrock/helix-data/commandname"
+	"github.com/helix-bedrock/helix-data/commandword"
+	"github.com/helix-bedrock/helix-data/messagekey"
 	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/command"
 	"github.com/helix-bedrock/helix/world"
@@ -12,7 +16,7 @@ import (
 // /hud, /camerashake and /playanimation as BDS 1.26.70 has them.
 
 var hudSpec = command.Spec{
-	Name: "hud", Description: "commands.hud.description", Permission: command.GameDirectors,
+	Name: commandname.Hud, Permission: command.GameDirectors,
 	Overloads: []command.Runnable{hud{}},
 }
 
@@ -47,17 +51,17 @@ func (c hud) Run(_ command.Source, out *command.Output) {
 		}
 	}
 	for _, p := range list {
-		if c.Visible == "hide" {
+		if c.Visible == commandword.Hide {
 			p.HideHUD(elements...)
 		} else {
 			p.ShowHUD(elements...)
 		}
 	}
-	out.Success("commands.hud.success")
+	out.Success(messagekey.CommandsHudSuccess)
 }
 
 var cameraShakeSpec = command.Spec{
-	Name: "camerashake", Description: "commands.screenshake.description", Permission: command.GameDirectors,
+	Name: commandname.Camerashake, Permission: command.GameDirectors,
 	Overloads: []command.Runnable{cameraShake{}, cameraShakeStop{}},
 }
 
@@ -65,10 +69,7 @@ var cameraShakeSpec = command.Spec{
 type shakeType string
 
 // Type is the enum's name in BDS.
-func (shakeType) Type() string { return "CameraShakeType" }
-
-// Options are the ways.
-func (shakeType) Options(command.Source) []string { return []string{"positional", "rotational"} }
+func (shakeType) Type() string { return commandenum.CameraShakeType }
 
 // What /camerashake add takes and does without: half a shake for a second.
 const (
@@ -104,9 +105,9 @@ func (c cameraShake) Run(_ command.Source, out *command.Output) {
 		return
 	}
 	for _, p := range list {
-		p.ShakeCamera(intensity, seconds, c.ShakeType.Value == "rotational")
+		p.ShakeCamera(intensity, seconds, c.ShakeType.Value == commandword.Rotational)
 	}
-	out.Success("commands.screenshake.success", targetNames(c.Player.List))
+	out.Success(messagekey.CommandsScreenshakeSuccess, targetNames(c.Player.List))
 }
 
 // cameraShakeStop is /camerashake stop [player].
@@ -125,11 +126,11 @@ func (c cameraShakeStop) Run(src command.Source, out *command.Output) {
 	for _, p := range list {
 		p.StopCameraShake()
 	}
-	out.Success("commands.screenshake.successStop", targetNames(targets))
+	out.Success(messagekey.CommandsScreenshakeSuccessStop, targetNames(targets))
 }
 
 var playAnimationSpec = command.Spec{
-	Name: "playanimation", Description: "commands.playanimation.description", Permission: command.GameDirectors,
+	Name: commandname.Playanimation, Permission: command.GameDirectors,
 	Overloads: []command.Runnable{playAnimation{}},
 }
 
@@ -144,6 +145,16 @@ type playAnimation struct {
 	Controller     command.Optional[string]  `cmd:"controller"`
 }
 
+// What /playanimation plays an animation with when nothing else is given.
+const (
+	// animationNextState is the state the animation controller goes to afterwards.
+	animationNextState = "default"
+	// animationStopCondition is the expression that ends the animation.
+	animationStopCondition = "query.any_animation_finished"
+	// animationController is the controller that plays it.
+	animationController = "__runtime_controller"
+)
+
 // Run plays the animation on the entities, for everyone who sees them.
 func (c playAnimation) Run(src command.Source, out *command.Output) {
 	h, ok := hostOf(src, out)
@@ -151,8 +162,8 @@ func (c playAnimation) Run(src command.Source, out *command.Output) {
 		return
 	}
 	pk := &packet.AnimateEntity{
-		Animation: c.Animation, NextState: "default", StopCondition: "query.any_animation_finished", StopConditionVersion: 1,
-		Controller: "__runtime_controller", BlendOutTime: c.BlendOutTime.Value,
+		Animation: c.Animation, NextState: animationNextState, StopCondition: animationStopCondition, StopConditionVersion: 1,
+		Controller: animationController, BlendOutTime: c.BlendOutTime.Value,
 	}
 	if c.NextState.Set {
 		pk.NextState = c.NextState.Value
@@ -170,5 +181,5 @@ func (c playAnimation) Run(src command.Source, out *command.Output) {
 		}
 	}
 	h.Broadcast(pk)
-	out.Success("commands.playanimation.success")
+	out.Success(messagekey.CommandsPlayanimationSuccess)
 }

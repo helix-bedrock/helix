@@ -6,8 +6,11 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/helix-bedrock/helix-data/data"
+	"github.com/helix-bedrock/helix-data/commandenum"
+	"github.com/helix-bedrock/helix-data/commandname"
 	"github.com/helix-bedrock/helix-data/identifier"
+	"github.com/helix-bedrock/helix-data/messagekey"
+	"github.com/helix-bedrock/helix-data/structurename"
 	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/command"
 	"github.com/helix-bedrock/helix/world"
@@ -23,28 +26,27 @@ import (
 // sites and other points of interest) is not built yet.
 
 var locateSpec = command.Spec{
-	Name: "locate", Description: "commands.locate.description", Permission: command.GameDirectors,
+	Name: commandname.Locate, Permission: command.GameDirectors,
 	Overloads: []command.Runnable{locateStructure{}, locateBiome{}},
 }
 
 // LocateStructures are the names of /locate structure, in BDS's order.
-func LocateStructures() []string { return enumWords(data.EnumStructures) }
+func LocateStructures() []string { return command.EnumWords(commandenum.StructureFeature) }
 
-// locateAliases are the old one-word names BDS still takes for a structure.
+// locateAliases are the structures by the old one-word names BDS still takes.
 var locateAliases = map[string]string{
-	"endcity": "end_city", "ruinedportal": "ruined_portal", "buriedtreasure": "buried_treasure",
-	"pillageroutpost": "pillager_outpost", "bastionremnant": "bastion_remnant", "ancientcity": "ancient_city",
+	"endcity": structurename.EndCity, "ruinedportal": structurename.RuinedPortal, "buriedtreasure": structurename.BuriedTreasure,
+	"pillageroutpost": structurename.PillagerOutpost, "bastionremnant": structurename.BastionRemnant, "ancientcity": structurename.AncientCity,
 }
 
 // LocateStructureName is the structure name a typed word means, with its namespace
 // (village and minecraft:village are minecraft:village; old names such as endcity are
 // taken too); false for a word that is no structure.
 func LocateStructureName(word string) (string, bool) {
-	w := identifier.Short(strings.ToLower(word))
-	if a, ok := locateAliases[w]; ok {
-		w = a
+	name := identifier.Full(strings.ToLower(word))
+	if now, ok := locateAliases[identifier.Short(name)]; ok {
+		name = now
 	}
-	name := identifier.Prefix + w
 	for _, n := range LocateStructures() {
 		if n == name {
 			return name, true
@@ -58,31 +60,22 @@ func LocateStructureName(word string) (string, bool) {
 type structureFeature string
 
 // Type is the list's name in BDS.
-func (structureFeature) Type() string { return string(data.EnumStructures) }
+func (structureFeature) Type() string { return commandenum.StructureFeature }
 
 // Dynamic makes the list a soft enum, as BDS sends it.
 func (structureFeature) Dynamic() {}
-
-// Options are the structure names.
-func (structureFeature) Options(command.Source) []string { return LocateStructures() }
 
 // locateStructureWord is BDS's LocateSubcommandStructure list, the one word "structure".
 type locateStructureWord string
 
 // Type is the list's name in BDS.
-func (locateStructureWord) Type() string { return "LocateSubcommandStructure" }
-
-// Options is the list's one word.
-func (locateStructureWord) Options(command.Source) []string { return []string{"structure"} }
+func (locateStructureWord) Type() string { return commandenum.LocateSubcommandStructure }
 
 // locateBiomeWord is BDS's LocateSubcommandBiome list, the one word "biome".
 type locateBiomeWord string
 
 // Type is the list's name in BDS.
-func (locateBiomeWord) Type() string { return "LocateSubcommandBiome" }
-
-// Options is the list's one word.
-func (locateBiomeWord) Options(command.Source) []string { return []string{"biome"} }
+func (locateBiomeWord) Type() string { return commandenum.LocateSubcommandBiome }
 
 // locateStructure is /locate structure <structure> [useNewChunksOnly].
 type locateStructure struct {
@@ -119,12 +112,12 @@ func locateDistance(x0, z0, x1, z1 int32) string {
 func (c locateStructure) Run(src command.Source, out *command.Output) {
 	dim := player.SourceDimension(src)
 	if dim == nil {
-		out.Fail("commands.locate.structure.fail.noplayer")
+		out.Fail(messagekey.CommandsLocateStructureFailNoplayer)
 		return
 	}
 	name, ok := LocateStructureName(string(c.Structure))
 	if !ok {
-		out.Fail("commands.locate.structure.fail.nostructurefound")
+		out.Fail(messagekey.CommandsLocateStructureFailNostructurefound)
 		return
 	}
 	x, _, z := locateOrigin(src)
@@ -134,10 +127,10 @@ func (c locateStructure) Run(src command.Source, out *command.Output) {
 	}
 	ls, ok := dim.LocateStructure(name, x, z, skip)
 	if !ok {
-		out.Fail("commands.locate.structure.fail.nostructurefound")
+		out.Fail(messagekey.CommandsLocateStructureFailNostructurefound)
 		return
 	}
-	out.Success("commands.locate.structure.success", name, strconv.Itoa(ls.Pos[0]), strconv.Itoa(ls.Pos[2]),
+	out.Success(messagekey.CommandsLocateStructureSuccess, name, strconv.Itoa(ls.Pos[0]), strconv.Itoa(ls.Pos[2]),
 		locateDistance(x, z, int32(ls.Pos[0]), int32(ls.Pos[2]))) //nolint:gosec // block coordinates fit
 }
 
@@ -157,15 +150,15 @@ func (c locateBiome) Run(src command.Source, out *command.Output) {
 	}
 	b, ok := h.Registry().Biomes.ByName(string(c.Biome))
 	if !ok {
-		out.Fail("commands.locate.biome.fail", string(c.Biome))
+		out.Fail(messagekey.CommandsLocateBiomeFail, string(c.Biome))
 		return
 	}
 	x, y, z := locateOrigin(src)
 	pos, ok := dim.LocateBiome(uint32(b.ID), cube.Pos{int(x), int(y), int(z)}) //nolint:gosec // biome IDs are not negative once frozen
 	if !ok {
-		out.Fail("commands.locate.biome.fail", b.Name)
+		out.Fail(messagekey.CommandsLocateBiomeFail, b.Name)
 		return
 	}
-	out.Success("commands.locate.biome.success", b.Name, strconv.Itoa(pos[0]), strconv.Itoa(pos[1]), strconv.Itoa(pos[2]),
+	out.Success(messagekey.CommandsLocateBiomeSuccess, b.Name, strconv.Itoa(pos[0]), strconv.Itoa(pos[1]), strconv.Itoa(pos[2]),
 		locateDistance(x, z, int32(pos[0]), int32(pos[2]))) //nolint:gosec // block coordinates fit
 }

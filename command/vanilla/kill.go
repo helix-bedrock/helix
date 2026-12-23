@@ -3,6 +3,8 @@ package vanilla
 import (
 	"strings"
 
+	"github.com/helix-bedrock/helix-data/commandname"
+	"github.com/helix-bedrock/helix-data/messagekey"
 	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/command"
 )
@@ -12,7 +14,7 @@ import (
 // only add commands.kill.attemptKillPlayerCreative (the filter).
 
 var kill = command.Spec{
-	Name: "kill", Description: "commands.kill.description", Permission: command.GameDirectors,
+	Name: commandname.Kill, Permission: command.GameDirectors,
 	Overloads: []command.Runnable{killOverload{}},
 }
 
@@ -35,7 +37,7 @@ func (c killOverload) Run(src command.Source, out *command.Output) {
 		names = append(names, t.Name())
 	}
 	if creative {
-		out.Fail("commands.kill.attemptKillPlayerCreative")
+		out.Fail(messagekey.CommandsKillAttemptKillPlayerCreative)
 	}
 	if len(names) == 0 {
 		if !creative {
@@ -43,5 +45,5 @@ func (c killOverload) Run(src command.Source, out *command.Output) {
 		}
 		return
 	}
-	out.Success("commands.kill.successful", strings.Join(names, ", "))
+	out.Success(messagekey.CommandsKillSuccessful, strings.Join(names, ", "))
 }

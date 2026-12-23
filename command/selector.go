@@ -4,6 +4,10 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/commandword"
+	"github.com/helix-bedrock/helix-data/identifier"
 )
 
 // valueKind is how the value of a selector argument is written.
@@ -42,28 +46,80 @@ type selectorArgKind struct {
 	empty bool
 }
 
+// The arguments a selector takes.
+const (
+	// SelectorName is a name the target has.
+	SelectorName = "name"
+	// SelectorFamily is a family of its entity type.
+	SelectorFamily = "family"
+	// SelectorTag is a tag.
+	SelectorTag = "tag"
+	// SelectorType is its entity type.
+	SelectorType = "type"
+	// SelectorMode is a player's game mode.
+	SelectorMode = "m"
+	// SelectorCount is the most targets, the furthest first when below 0.
+	SelectorCount = "c"
+	// SelectorLevelMax is the highest experience level.
+	SelectorLevelMax = "l"
+	// SelectorLevelMin is the lowest experience level.
+	SelectorLevelMin = "lm"
+	// SelectorX is where the search is from, on x.
+	SelectorX = "x"
+	// SelectorY is where the search is from, on y.
+	SelectorY = "y"
+	// SelectorZ is where the search is from, on z.
+	SelectorZ = "z"
+	// SelectorDX is the size of the box searched, on x.
+	SelectorDX = "dx"
+	// SelectorDY is the size of the box searched, on y.
+	SelectorDY = "dy"
+	// SelectorDZ is the size of the box searched, on z.
+	SelectorDZ = "dz"
+	// SelectorRadiusMax is the furthest a target is.
+	SelectorRadiusMax = "r"
+	// SelectorRadiusMin is the nearest a target is.
+	SelectorRadiusMin = "rm"
+	// SelectorPitchMax is the highest pitch, in degrees.
+	SelectorPitchMax = "rx"
+	// SelectorPitchMin is the lowest pitch, in degrees.
+	SelectorPitchMin = "rxm"
+	// SelectorYawMax is the highest yaw, in degrees.
+	SelectorYawMax = "ry"
+	// SelectorYawMin is the lowest yaw, in degrees.
+	SelectorYawMin = "rym"
+	// SelectorScores is ranges its scores are in.
+	SelectorScores = "scores"
+	// SelectorHasItem is items it holds.
+	SelectorHasItem = "hasitem"
+	// SelectorHasPermission is input permissions it has or lacks.
+	SelectorHasPermission = "haspermission"
+	// SelectorHasProperty is entity properties and their values.
+	SelectorHasProperty = "has_property"
+)
+
 // selectorArgKinds are the arguments a selector takes.
 var selectorArgKinds = map[string]selectorArgKind{
-	"name":   {value: valueWord, not: true, repeat: true},
-	"family": {value: valueWord, not: true, repeat: true},
-	"tag":    {value: valueWord, not: true, repeat: true, empty: true},
-	"type":   {value: valueType, not: true, repeat: true},
-	"m":      {value: valueMode, not: true},
-	"c":      {value: valueInt},
-	"l":      {value: valueLevel}, "lm": {value: valueLevel},
-	"x": {value: valueCoord}, "y": {value: valueCoord}, "z": {value: valueCoord},
-	"dx": {value: valueNumber}, "dy": {value: valueNumber}, "dz": {value: valueNumber},
-	"r": {value: valueNumber}, "rm": {value: valueNumber},
-	"rx": {value: valueNumber}, "rxm": {value: valueNumber},
-	"ry": {value: valueNumber}, "rym": {value: valueNumber},
-	"scores":  {value: valueScores},
-	"hasitem": {value: valueNested}, "haspermission": {value: valueNested}, "has_property": {value: valueNested},
+	SelectorName:     {value: valueWord, not: true, repeat: true},
+	SelectorFamily:   {value: valueWord, not: true, repeat: true},
+	SelectorTag:      {value: valueWord, not: true, repeat: true, empty: true},
+	SelectorType:     {value: valueType, not: true, repeat: true},
+	SelectorMode:     {value: valueMode, not: true},
+	SelectorCount:    {value: valueInt},
+	SelectorLevelMax: {value: valueLevel}, SelectorLevelMin: {value: valueLevel},
+	SelectorX: {value: valueCoord}, SelectorY: {value: valueCoord}, SelectorZ: {value: valueCoord},
+	SelectorDX: {value: valueNumber}, SelectorDY: {value: valueNumber}, SelectorDZ: {value: valueNumber},
+	SelectorRadiusMax: {value: valueNumber}, SelectorRadiusMin: {value: valueNumber},
+	SelectorPitchMax: {value: valueNumber}, SelectorPitchMin: {value: valueNumber},
+	SelectorYawMax: {value: valueNumber}, SelectorYawMin: {value: valueNumber},
+	SelectorScores:  {value: valueScores},
+	SelectorHasItem: {value: valueNested}, SelectorHasPermission: {value: valueNested}, SelectorHasProperty: {value: valueNested},
 }
 
 // selectorModes are the game modes a selector's m takes. Another case of one of them, or
 // another number, is read but refused as an invalid game mode.
 var selectorModes = []string{
-	"0", "1", "2", "s", "c", "a", "d", "survival", "creative", "adventure", "default", "spectator",
+	"0", "1", "2", commandword.S, commandword.C, commandword.A, commandword.D, commandword.Survival, commandword.Creative, commandword.Adventure, commandword.Default, commandword.Spectator,
 }
 
 // The furthest a selector's rotation arguments go either way, in degrees.
@@ -303,26 +359,26 @@ func (s Selector) check() (string, []string) {
 			return KeyDuplicateArg, []string{a.Key}
 		}
 	}
-	if m, ok := s.Arg("m"); ok && !slices.Contains(selectorModes, m.Value) {
+	if m, ok := s.Arg(SelectorMode); ok && !slices.Contains(selectorModes, m.Value) {
 		return KeyInvalidMode, []string{m.Value}
 	}
-	if c, ok := number("c"); ok && c == 0 {
+	if c, ok := number(SelectorCount); ok && c == 0 {
 		return TextCountZero, nil
 	}
-	r, hasR := number("r")
-	rm, hasRM := number("rm")
+	r, hasR := number(SelectorRadiusMax)
+	rm, hasRM := number(SelectorRadiusMin)
 	if r < 0 || rm < 0 {
 		return KeyRadiusNegative, nil
 	}
 	for key, limit := range map[string]float64{
-		"rx": maxSelectorPitch, "rxm": maxSelectorPitch, "ry": maxSelectorYaw, "rym": maxSelectorYaw,
+		SelectorPitchMax: maxSelectorPitch, SelectorPitchMin: maxSelectorPitch, SelectorYawMax: maxSelectorYaw, SelectorYawMin: maxSelectorYaw,
 	} {
 		if v, _ := number(key); v < -limit || v > limit {
 			return KeyRotationError, nil
 		}
 	}
-	l, hasL := number("l")
-	lm, hasLM := number("lm")
+	l, hasL := number(SelectorLevelMax)
+	lm, hasLM := number(SelectorLevelMin)
 	if hasL && hasLM && lm > l {
 		return KeyLevelError, nil
 	}
@@ -332,10 +388,10 @@ func (s Selector) check() (string, []string) {
 	// One name and one type may be asked for; any number may be ruled out.
 	names, types := 0, 0
 	for _, a := range s.Args {
-		if a.Key == "name" && !a.Negated {
+		if a.Key == SelectorName && !a.Negated {
 			names++
 		}
-		if a.Key == "type" && !a.Negated {
+		if a.Key == SelectorType && !a.Negated {
 			types++
 		}
 	}
@@ -345,7 +401,7 @@ func (s Selector) check() (string, []string) {
 	if types > 1 {
 		return KeyDuplicateType, nil
 	}
-	if _, ok := s.Arg("type"); ok && (s.Kind == "a" || s.Kind == "p") {
+	if _, ok := s.Arg(SelectorType); ok && (s.Kind == SelectAll || s.Kind == SelectNearest) {
 		return KeyInvalidPlayerType, nil
 	}
 	return "", nil
@@ -361,7 +417,7 @@ func (m *matcher) names(sc *Scanner) {
 // without its namespace, or air. Every word is one when it registered none.
 func (m *matcher) isItemName(name string) bool {
 	items := m.m.optionsOf(m.t, Item(""), m.src)
-	return len(items) == 0 || name == "air" || name == "minecraft:air" || slices.Contains(items, name)
+	return len(items) == 0 || identifier.Full(name) == blockname.Air || slices.Contains(items, name)
 }
 
 // isEntityType reports whether a word is one of the entity types the server registered,

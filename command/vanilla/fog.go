@@ -1,6 +1,8 @@
 package vanilla
 
 import (
+	"github.com/helix-bedrock/helix-data/commandname"
+	"github.com/helix-bedrock/helix-data/messagekey"
 	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/command"
 )
@@ -10,7 +12,7 @@ import (
 // are not checked against the resource packs' fog definitions, which BDS does.
 
 var fog = command.Spec{
-	Name: "fog", Description: "commands.fog.description", Permission: command.GameDirectors,
+	Name: commandname.Fog, Permission: command.GameDirectors,
 	Overloads: []command.Runnable{fogPush{}, fogPop{}, fogRemove{}},
 }
 
@@ -66,19 +68,19 @@ func eachVictim(src command.Source, t command.Targets, out *command.Output, fn f
 func (c fogPush) Run(src command.Source, out *command.Output) {
 	user := c.User
 	eachVictim(src, c.Victim, out, func(p *player.Player) bool { return p.PushFog(c.FogID, user) },
-		"commands.fog.success.push", "commands.fog.limitReached", c.FogID)
+		messagekey.CommandsFogSuccessPush, messagekey.CommandsFogLimitReached, c.FogID)
 }
 
 // Run pops a fog off each victim.
 func (c fogPop) Run(src command.Source, out *command.Output) {
 	user := c.User
 	eachVictim(src, c.Victim, out, func(p *player.Player) bool { return p.PopFog(user) },
-		"commands.fog.success.pop", "commands.fog.invalidUserId", user)
+		messagekey.CommandsFogSuccessPop, messagekey.CommandsFogInvalidUserId, user)
 }
 
 // Run removes fogs from each victim.
 func (c fogRemove) Run(src command.Source, out *command.Output) {
 	user := c.User
 	eachVictim(src, c.Victim, out, func(p *player.Player) bool { return p.RemoveFogs(user) },
-		"commands.fog.success.remove", "commands.fog.invalidUserId", user)
+		messagekey.CommandsFogSuccessRemove, messagekey.CommandsFogInvalidUserId, user)
 }

@@ -3,6 +3,10 @@ package vanilla
 import (
 	"strconv"
 
+	"github.com/helix-bedrock/helix-data/commandname"
+	"github.com/helix-bedrock/helix-data/commandword"
+	"github.com/helix-bedrock/helix-data/identifier"
+	"github.com/helix-bedrock/helix-data/messagekey"
 	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/command"
 	"github.com/helix-bedrock/helix/world"
@@ -54,7 +58,7 @@ func (s blockSpace) inWorld(b box) bool {
 
 // block is the block a command names; false after answering why there is none.
 func (s blockSpace) block(out *command.Output, name command.Block, states command.BlockStates) (player.CommandBlockType, bool) {
-	b, key, params := s.h.ParseCommandBlock(blockID(string(name)), states)
+	b, key, params := s.h.ParseCommandBlock(identifier.Full(string(name)), states)
 	if key != "" {
 		out.Fail(key, params...)
 		return b, false
@@ -113,7 +117,7 @@ func (b box) touches(o box) bool {
 }
 
 var setBlockSpec = command.Spec{
-	Name: "setblock", Description: "commands.setblock.description", Permission: command.GameDirectors,
+	Name: commandname.Setblock, Permission: command.GameDirectors,
 	Overloads: []command.Runnable{setBlockStates{}, setBlockPlain{}},
 }
 
@@ -145,7 +149,7 @@ func (c setBlockStates) Run(src command.Source, out *command.Output) {
 	pos := cube.Pos(c.Position.Resolve(src))
 	s, ok := spaceOf(src)
 	if !ok || !s.loaded(box{pos, pos}) {
-		out.Fail("commands.setblock.outOfWorld")
+		out.Fail(messagekey.CommandsSetblockOutOfWorld)
 		return
 	}
 	b, ok := s.block(out, c.TileName, c.BlockStates)
@@ -156,31 +160,31 @@ func (c setBlockStates) Run(src command.Source, out *command.Output) {
 	air := s.h.Registry().Blocks.Air()
 	rg := s.r.Dimension().Range()
 	if !inside || pos[1] < rg[0] || pos[1] > rg[1] {
-		out.Fail("commands.setblock.noChange")
+		out.Fail(messagekey.CommandsSetblockNoChange)
 		return
 	}
 	switch mode := c.OldBlockHandling.Value; {
-	case mode == "keep" && old != air:
-		out.Fail("commands.setblock.noChange")
+	case mode == commandword.Keep && old != air:
+		out.Fail(messagekey.CommandsSetblockNoChange)
 		return
-	case mode == "destroy":
+	case mode == commandword.Destroy:
 		s.h.DestroyCommandBlock(s.r, pos)
 		if b.ID == air {
-			out.Success("commands.setblock.success")
+			out.Success(messagekey.CommandsSetblockSuccess)
 			return
 		}
 	}
 	if !s.h.PlaceCommandBlock(s.r, pos, b.ID) {
-		out.Fail("commands.setblock.noChange")
+		out.Fail(messagekey.CommandsSetblockNoChange)
 		return
 	}
 	s.h.SettleCommandBlock(s.r, pos)
 	s.r.UpdateNeighbours(pos)
-	out.Success("commands.setblock.success")
+	out.Success(messagekey.CommandsSetblockSuccess)
 }
 
 var fillSpec = command.Spec{
-	Name: "fill", Description: "commands.fill.description", Permission: command.GameDirectors,
+	Name: commandname.Fill, Permission: command.GameDirectors,
 	Overloads: []command.Runnable{fillStates{}, fillPlain{}, fillStatesReplace{}, fillReplace{}},
 }
 
@@ -263,12 +267,12 @@ func runFill(src command.Source, out *command.Output, a fillArgs) {
 		return
 	}
 	if n := a.area.volume(fillMax); n > fillMax {
-		out.Fail("commands.fill.tooManyBlocks", strconv.Itoa(n), strconv.Itoa(fillMax))
+		out.Fail(messagekey.CommandsFillTooManyBlocks, strconv.Itoa(n), strconv.Itoa(fillMax))
 		return
 	}
 	s, ok := spaceOf(src)
 	if !ok || !s.inWorld(a.area) {
-		out.Fail("commands.fill.outOfWorld")
+		out.Fail(messagekey.CommandsFillOutOfWorld)
 		return
 	}
 	b, ok := s.block(out, a.block, a.states)
@@ -290,11 +294,11 @@ func runFill(src command.Source, out *command.Output, a fillArgs) {
 				pos, id := cube.Pos{x, y, z}, b.ID
 				old, _ := s.r.Block(pos, 0)
 				switch {
-				case a.over.Set && !over.Matches(s.h, old), a.mode == "keep" && old != air, a.mode == "outline" && !a.area.face(pos):
+				case a.over.Set && !over.Matches(s.h, old), a.mode == commandword.Keep && old != air, a.mode == commandword.Outline && !a.area.face(pos):
 					continue
-				case a.mode == "hollow" && !a.area.face(pos):
+				case a.mode == commandword.Hollow && !a.area.face(pos):
 					id = air
-				case a.mode == "destroy":
+				case a.mode == commandword.Destroy:
 					s.h.DestroyCommandBlock(s.r, pos)
 				}
 				if s.h.PlaceCommandBlock(s.r, pos, id) {
@@ -308,8 +312,8 @@ func runFill(src command.Source, out *command.Output, a fillArgs) {
 		s.r.UpdateNeighbours(pos)
 	}
 	if len(placed) == 0 {
-		out.Fail("commands.fill.success", "0")
+		out.Fail(messagekey.CommandsFillSuccess, "0")
 		return
 	}
-	out.Success("commands.fill.success", strconv.Itoa(len(placed)))
+	out.Success(messagekey.CommandsFillSuccess, strconv.Itoa(len(placed)))
 }

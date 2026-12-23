@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/helix-bedrock/helix-data/commandword"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
 )
@@ -26,6 +27,14 @@ type listBuilder struct {
 // 1.26.70's, so its command type is not this one.
 const ArgTypeCommandLine = 0x5a
 
+// What the names of the lists made for one command end in.
+const (
+	// chainSuffix ends the name of the set of words a chained command goes on with.
+	chainSuffix = "ChainedOption_0"
+	// aliasSuffix ends the name of the list of a command's other names.
+	aliasSuffix = "CommandAliases"
+)
+
 // levelsSuffix is what follows a Levels number.
 const levelsSuffix = "l"
 
@@ -46,7 +55,7 @@ func chainName(command string) string {
 	if command == "" {
 		return ""
 	}
-	return strings.ToUpper(command[:1]) + command[1:] + "ChainedOption_0"
+	return strings.ToUpper(command[:1]) + command[1:] + chainSuffix
 }
 
 // value is the index of an enum value, added once.
@@ -123,7 +132,7 @@ func (b *listBuilder) param(m *Manager, t *table, src Source, p param, chain uin
 		out.Type = protocol.CommandArgValid | ArgTypeCommandLine
 		out.Options = protocol.ParamOptionHasSemanticConstraint
 	case kindBool:
-		out.Type = protocol.CommandArgValid | protocol.CommandArgEnum | b.enum(EnumBoolean, []string{"true", "false"})
+		out.Type = protocol.CommandArgValid | protocol.CommandArgEnum | b.enum(EnumBoolean, []string{commandword.True, commandword.False})
 	case kindLevels:
 		i := slices.Index(b.pk.Suffixes, levelsSuffix)
 		if i < 0 {
@@ -169,7 +178,7 @@ func (m *Manager) Packet(src Source) *packet.AvailableCommands {
 		}
 		if len(c.aliases) > 0 {
 			// BDS's alias enum, as registerAlias names it; it holds the aliases.
-			pc.AliasesOffset = b.enum(c.name+"CommandAliases", c.aliases)
+			pc.AliasesOffset = b.enum(c.name+aliasSuffix, c.aliases)
 		}
 		chained := c.chained()
 		chain := uint32(len(b.pk.ChainedSubcommands)) //nolint:gosec // few chained commands

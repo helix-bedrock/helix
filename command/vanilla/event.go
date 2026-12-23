@@ -4,6 +4,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/helix-bedrock/helix-data/commandname"
+	"github.com/helix-bedrock/helix-data/messagekey"
 	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/command"
 )
@@ -18,7 +20,7 @@ import (
 // word, as BDS's soft enum of event names does not limit it.
 
 var eventSpec = command.Spec{
-	Name: "event", Description: "commands.event.description", Permission: command.GameDirectors,
+	Name: commandname.Event, Permission: command.GameDirectors,
 	Overloads: []command.Runnable{EventEntity{}},
 }
 
@@ -39,7 +41,7 @@ func (c EventEntity) Run(_ command.Source, out *command.Output) {
 		return
 	}
 	if c.EventName == "" {
-		out.Fail("commands.event.error.empty")
+		out.Fail(messagekey.CommandsEventErrorEmpty)
 		return
 	}
 	var ran, failed []string
@@ -53,9 +55,9 @@ func (c EventEntity) Run(_ command.Source, out *command.Output) {
 		}
 	}
 	if len(ran) > 0 {
-		out.Success("commands.event.success", c.EventName, strings.Join(ran, ", "))
+		out.Success(messagekey.CommandsEventSuccess, c.EventName, strings.Join(ran, ", "))
 	}
 	if len(failed) > 0 {
-		out.Fail("commands.event.error.failed", c.EventName, strings.Join(failed, ", "))
+		out.Fail(messagekey.CommandsEventErrorFailed, c.EventName, strings.Join(failed, ", "))
 	}
 }

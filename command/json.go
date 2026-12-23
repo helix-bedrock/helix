@@ -1,9 +1,14 @@
 package command
 
-import "strings"
+import (
+	"strings"
+)
 
 // maxJSONDepth is how deep objects and lists of a JSON argument may nest, Helix's own limit.
 const maxJSONDepth = 256
+
+// jsonNull is JSON's word for no value.
+const jsonNull = "null"
 
 // ReadJSON reads a JSON argument, the rest of the line: an object, whose syntax is checked here so
 // that a mistake is shown at its place before anything else about the line is, as BDS does. An
@@ -51,7 +56,7 @@ func (sc *Scanner) jsonValue(depth int) *ParseError {
 		})
 	case c == '[':
 		return sc.jsonItems(']', func() *ParseError { return sc.jsonValue(depth + 1) })
-	case c == '"', c == '-', isDigit(c), isLetter(c) && sc.Line[sc.i:sc.i+jsonTokenLen(sc.Line[sc.i:])] != "null":
+	case c == '"', c == '-', isDigit(c), isLetter(c) && sc.Line[sc.i:sc.i+jsonTokenLen(sc.Line[sc.i:])] != jsonNull:
 		return sc.jsonToken()
 	}
 	return sc.jsonError()

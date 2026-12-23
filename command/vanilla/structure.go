@@ -6,6 +6,10 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/helix-bedrock/helix-data/commandenum"
+	"github.com/helix-bedrock/helix-data/commandname"
+	"github.com/helix-bedrock/helix-data/commandword"
+	"github.com/helix-bedrock/helix-data/messagekey"
 	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/command"
 	"github.com/helix-bedrock/helix/game/structure"
@@ -20,7 +24,7 @@ import (
 // its lowest corner at <to>, mirrored first, then turned.
 
 var structureSpec = command.Spec{
-	Name: "structure", Description: "commands.structure.description", Permission: command.GameDirectors,
+	Name: commandname.Structure, Permission: command.GameDirectors,
 	Overloads: []command.Runnable{
 		structureSaveFull{}, structureSaveMode{},
 		structureLoad{}, structureLoadWater{}, structureLoadAnimated{}, structureLoadAnimatedWater{},
@@ -119,31 +123,30 @@ type structureDelete struct {
 type structureSaveTo string
 
 // Type is the list's name, as BDS's.
-func (structureSaveTo) Type() string { return "StructureSaveMode" }
+func (structureSaveTo) Type() string { return commandenum.StructureSaveMode }
 
 // Options are memory and disk.
-func (structureSaveTo) Options(command.Source) []string { return []string{"memory", "disk"} }
+func (structureSaveTo) Options(command.Source) []string {
+	return []string{commandword.Memory, commandword.Disk}
+}
 
 // structureRotation is a quarter-turn count by name.
 type structureRotation string
 
 // Type is the list's name, as BDS's.
-func (structureRotation) Type() string { return "Rotation" }
+func (structureRotation) Type() string { return commandenum.Rotation }
 
 // structureRotations are the rotation names, by quarter turns.
-var structureRotations = [...]string{"0_degrees", "90_degrees", "180_degrees", "270_degrees"}
-
-// Options are the four rotations.
-func (structureRotation) Options(command.Source) []string { return structureRotations[:] }
+var structureRotations = [...]string{commandword.N0Degrees, commandword.N90Degrees, commandword.N180Degrees, commandword.N270Degrees}
 
 // structureMirror is a mirror by name.
 type structureMirror string
 
 // Type is the list's name, as BDS's.
-func (structureMirror) Type() string { return "Mirror" }
+func (structureMirror) Type() string { return commandenum.Mirror }
 
 // structureMirrors are the mirror names, by protocol.StructureMirror value.
-var structureMirrors = [...]string{"none", "x", "z", "xz"}
+var structureMirrors = [...]string{commandword.None, commandword.X, commandword.Z, commandword.Xz}
 
 // Options are the four mirrors.
 func (structureMirror) Options(command.Source) []string { return structureMirrors[:] }
@@ -152,10 +155,10 @@ func (structureMirror) Options(command.Source) []string { return structureMirror
 type structureAnimation string
 
 // Type is the list's name, as BDS's.
-func (structureAnimation) Type() string { return "StructureAnimationMode" }
+func (structureAnimation) Type() string { return commandenum.StructureAnimationMode }
 
 // structureAnimations are the animation names, by protocol animation mode minus one.
-var structureAnimations = [...]string{"layer_by_layer", "block_by_block"}
+var structureAnimations = [...]string{commandword.LayerByLayer, commandword.BlockByBlock}
 
 // Options are the two animations.
 func (structureAnimation) Options(command.Source) []string { return structureAnimations[:] }
@@ -185,14 +188,14 @@ func (c structureSaveFull) Run(src command.Source, out *command.Output) {
 	runStructureSave(src, out, c.Name, c.From, c.To, structureSaveArgs{
 		entities: !c.IncludeEntities.Set || c.IncludeEntities.Value,
 		blocks:   !c.IncludeBlocks.Set || c.IncludeBlocks.Value,
-		disk:     c.SaveMode.Set && c.SaveMode.Value == "disk",
+		disk:     c.SaveMode.Set && c.SaveMode.Value == commandword.Disk,
 	})
 }
 
 // Run saves blocks and entities.
 func (c structureSaveMode) Run(src command.Source, out *command.Output) {
 	runStructureSave(src, out, c.Name, c.From, c.To, structureSaveArgs{
-		entities: true, blocks: true, disk: c.SaveMode.Set && c.SaveMode.Value == "disk",
+		entities: true, blocks: true, disk: c.SaveMode.Set && c.SaveMode.Value == commandword.Disk,
 	})
 }
 
@@ -210,11 +213,11 @@ func runStructureSave(src command.Source, out *command.Output, name string, from
 	}
 	r := p.State().Region
 	if !validStructureName(name) {
-		out.Fail("commands.structure.invalid.name")
+		out.Fail(messagekey.CommandsStructureInvalidName)
 		return
 	}
 	if !a.entities && !a.blocks {
-		out.Fail("commands.structure.empty.save")
+		out.Fail(messagekey.CommandsStructureEmptySave)
 		return
 	}
 	f, t := from.Resolve(src), to.Resolve(src)
@@ -224,10 +227,10 @@ func runStructureSave(src command.Source, out *command.Output, name string, from
 	rg := r.Dimension().Range()
 	switch {
 	case lo[1] < rg[0]:
-		out.Fail("commands.structure.y.tooLow", strconv.Itoa(rg[0]-1))
+		out.Fail(messagekey.CommandsStructureYTooLow, strconv.Itoa(rg[0]-1))
 		return
 	case hi[1] > rg[1]:
-		out.Fail("commands.structure.y.tooHigh", strconv.Itoa(rg[1]))
+		out.Fail(messagekey.CommandsStructureYTooHigh, strconv.Itoa(rg[1]))
 		return
 	}
 	full := mcdb.StructureName(name)
@@ -235,7 +238,7 @@ func runStructureSave(src command.Source, out *command.Output, name string, from
 	// The area is asked for once the size is known to fit; a box too big answers that instead.
 	if limit := host.StructureLimits().MaxSize; limit <= 0 || size[0] <= limit && size[2] <= limit {
 		if s, ok := spaceOf(src); !ok || !s.loaded(box{lo, hi}) {
-			out.Fail("commands.generic.outOfWorld")
+			out.Fail(messagekey.CommandsGenericOutOfWorld)
 			return
 		}
 	}
@@ -246,14 +249,14 @@ func runStructureSave(src command.Source, out *command.Output, name string, from
 	switch {
 	case errors.Is(result, player.ErrStructureTooBig):
 		limit := host.StructureLimits().MaxSize
-		out.Fail("commands.structure.size.tooBig", itoa32(limit), strconv.Itoa(rg.Height()+1), itoa32(limit),
+		out.Fail(messagekey.CommandsStructureSizeTooBig, itoa32(limit), strconv.Itoa(rg.Height()+1), itoa32(limit),
 			itoa32(size[0]), itoa32(size[1]), itoa32(size[2]))
 	case errors.Is(result, player.ErrStructureSize):
-		out.Fail("commands.structure.size.tooSmall", "1", "1", "1", itoa32(size[0]), itoa32(size[1]), itoa32(size[2]))
+		out.Fail(messagekey.CommandsStructureSizeTooSmall, "1", "1", "1", itoa32(size[0]), itoa32(size[1]), itoa32(size[2]))
 	case result != nil:
-		out.Fail("commands.structure.error")
+		out.Fail(messagekey.CommandsStructureError)
 	default:
-		out.Success("commands.structure.save.success", full)
+		out.Success(messagekey.CommandsStructureSaveSuccess, full)
 	}
 }
 
@@ -318,7 +321,7 @@ func runStructureLoad(src command.Source, out *command.Output, a structureLoadAr
 	}
 	r := p.State().Region
 	if !validStructureName(a.name) {
-		out.Fail("commands.structure.invalid.name")
+		out.Fail(messagekey.CommandsStructureInvalidName)
 		return
 	}
 	o := player.StructureLoad{
@@ -330,16 +333,16 @@ func runStructureLoad(src command.Source, out *command.Output, a structureLoadAr
 	}
 	o.PlacedBy(p)
 	if a.seconds.Set && a.seconds.Value < 0 {
-		out.Fail("commands.structure.invalid.animationTime")
+		out.Fail(messagekey.CommandsStructureInvalidAnimationTime)
 		return
 	}
 	if !o.IncludeEntities && !o.IncludeBlocks {
-		out.Fail("commands.structure.empty.load")
+		out.Fail(messagekey.CommandsStructureEmptyLoad)
 		return
 	}
 	if a.integrity.Set {
 		if a.integrity.Value < 0 || a.integrity.Value > 100 {
-			out.Fail("commands.structure.invalid.integrity")
+			out.Fail(messagekey.CommandsStructureInvalidIntegrity)
 			return
 		}
 		o.Integrity = a.integrity.Value
@@ -361,7 +364,7 @@ func runStructureLoad(src command.Source, out *command.Output, a structureLoadAr
 	host := p.Host()
 	t, err := host.Structure(a.name)
 	if err != nil {
-		out.Fail("commands.structure.notFound", a.name)
+		out.Fail(messagekey.CommandsStructureNotFound, a.name)
 		return
 	}
 	at := a.to.Resolve(src)
@@ -369,17 +372,17 @@ func runStructureLoad(src command.Source, out *command.Output, a structureLoadAr
 	rg := r.Dimension().Range()
 	switch {
 	case to[1] < rg[0]:
-		out.Fail("commands.structure.y.tooLow", strconv.Itoa(rg[0]-1))
+		out.Fail(messagekey.CommandsStructureYTooLow, strconv.Itoa(rg[0]-1))
 		return
 	case to[1]+int(t.Size[1])-1 > rg[1]:
-		out.Fail("commands.structure.y.tooHigh", strconv.Itoa(rg[1]-int(t.Size[1])+1))
+		out.Fail(messagekey.CommandsStructureYTooHigh, strconv.Itoa(rg[1]-int(t.Size[1])+1))
 		return
 	}
 	if host.LoadStructureAt(r, t, to, o) {
-		out.Success("commands.structure.load.queued")
+		out.Success(messagekey.CommandsStructureLoadQueued)
 		return
 	}
-	out.Success("commands.structure.load.success", a.name)
+	out.Success(messagekey.CommandsStructureLoadSuccess, a.name)
 }
 
 // Run deletes a structure from memory and the world.
@@ -390,17 +393,17 @@ func (c structureDelete) Run(src command.Source, out *command.Output) {
 		return
 	}
 	if !validStructureName(c.Name) {
-		out.Fail("commands.structure.invalid.name")
+		out.Fail(messagekey.CommandsStructureInvalidName)
 		return
 	}
 	full := mcdb.StructureName(c.Name)
 	had, err := p.Host().DeleteStructure(full)
 	switch {
 	case err != nil:
-		out.Fail("commands.structure.error")
+		out.Fail(messagekey.CommandsStructureError)
 	case !had:
-		out.Fail("commands.structure.notFound", full)
+		out.Fail(messagekey.CommandsStructureNotFound, full)
 	default:
-		out.Success("commands.structure.delete.success", full)
+		out.Success(messagekey.CommandsStructureDeleteSuccess, full)
 	}
 }

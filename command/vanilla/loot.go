@@ -4,6 +4,10 @@ import (
 	"fmt"
 	"strconv"
 
+	"github.com/helix-bedrock/helix-data/commandenum"
+	"github.com/helix-bedrock/helix-data/commandname"
+	"github.com/helix-bedrock/helix-data/commandword"
+	"github.com/helix-bedrock/helix-data/messagekey"
 	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/command"
 	"github.com/helix-bedrock/helix/world"
@@ -15,7 +19,7 @@ import (
 // everyone it goes to. The source is checked before the target.
 
 var lootSpec = command.Spec{
-	Name: "loot", Description: "commands.loot.description", Permission: command.GameDirectors,
+	Name: commandname.Loot, Permission: command.GameDirectors,
 	Overloads: []command.Runnable{
 		lootCommand[lootSpawn, lootTable]{}, lootCommand[lootSpawn, lootKill]{}, lootCommand[lootSpawn, lootMine]{},
 		lootCommand[lootGive, lootTable]{}, lootCommand[lootGive, lootKill]{}, lootCommand[lootGive, lootMine]{},
@@ -31,9 +35,9 @@ var lootSpec = command.Spec{
 
 // The answers /loot gives in more than one place.
 const (
-	keyLootSuccess    = "commands.loot.success"
-	keyLootOutOfWorld = "commands.generic.outOfWorld"
-	keyLootNoTable    = "commands.loot.failure.entityNoLootTable"
+	keyLootSuccess    = messagekey.CommandsLootSuccess
+	keyLootOutOfWorld = messagekey.CommandsGenericOutOfWorld
+	keyLootNoTable    = messagekey.CommandsLootFailureEntityNoLootTable
 )
 
 // lootCommand is one form of /loot: a target and a source.
@@ -110,7 +114,7 @@ const (
 )
 
 // Type is the list's name in BDS.
-func (lootTool) Type() string { return "Tool" }
+func (lootTool) Type() string { return commandenum.Tool }
 
 // Options are the words BDS lists, the first standing for any item.
 func (lootTool) Options(command.Source) []string {
@@ -137,7 +141,7 @@ func (t lootTool) item(run *lootRun) (player.ItemStack, bool) {
 	if p, ok := player.SourcePlayer(run.src); ok {
 		return player.TargetEquipment(p, slot), true
 	}
-	run.out.Fail("commands.loot.failure.mainhandOffhandOnNonEntity")
+	run.out.Fail(messagekey.CommandsLootFailureMainhandOffhandOnNonEntity)
 	return player.ItemStack{}, false
 }
 
@@ -158,7 +162,7 @@ func (c lootTable) roll(run *lootRun) ([]player.ItemStack, bool) {
 	}
 	items, ok := run.h.TableLoot(c.LootTable)
 	if !ok {
-		run.out.Fail("commands.loot.failure.invalidLootTable", "loot_tables/"+c.LootTable+".json")
+		run.out.Fail(messagekey.CommandsLootFailureInvalidLootTable, "loot_tables/"+c.LootTable+".json")
 	}
 	return items, ok
 }
@@ -213,7 +217,7 @@ func (c lootKill) roll(run *lootRun) ([]player.ItemStack, bool) {
 		return nil, false
 	case 1:
 	default:
-		run.out.Fail("commands.generic.tooManyTargets")
+		run.out.Fail(messagekey.CommandsGenericTooManyTargets)
 		return nil, false
 	}
 	killer, _ := player.SourcePlayer(run.src)
@@ -349,7 +353,7 @@ func (run *lootRun) container(pos cube.Pos) (player.BlockSlots, bool) {
 	}
 	slots, ok := run.h.SlotsAt(run.s.r, pos)
 	if !ok {
-		run.out.Fail("commands.loot.failure.noContainer", fmt.Sprintf("Pos(%d,%d,%d)", pos[0], pos[1], pos[2]))
+		run.out.Fail(messagekey.CommandsLootFailureNoContainer, fmt.Sprintf("Pos(%d,%d,%d)", pos[0], pos[1], pos[2]))
 	}
 	return slots, ok
 }
@@ -357,7 +361,7 @@ func (run *lootRun) container(pos cube.Pos) (player.BlockSlots, bool) {
 // checkLootCount answers a count under 0.
 func checkLootCount(out *command.Output, count int32) bool {
 	if count < 0 {
-		out.Fail("commands.loot.failure.negativeCount")
+		out.Fail(messagekey.CommandsLootFailureNegativeCount)
 		return false
 	}
 	return true
@@ -411,10 +415,10 @@ func (c lootBlock) replace(run *lootRun, items []player.ItemStack, count int) {
 	id := strconv.Itoa(first)
 	switch {
 	case first < 0 || first >= size:
-		run.out.Fail("commands.loot.failure.invalidSlotIdForSlotType", id, "0", strconv.Itoa(size-1), "none")
+		run.out.Fail(messagekey.CommandsLootFailureInvalidSlotIdForSlotType, id, "0", strconv.Itoa(size-1), "none")
 		return
 	case count > size-first:
-		run.out.Fail("commands.loot.failure.countExceedsContainerSize", strconv.Itoa(size))
+		run.out.Fail(messagekey.CommandsLootFailureCountExceedsContainerSize, strconv.Itoa(size))
 		return
 	case count < 0:
 		count = size - first
@@ -429,7 +433,7 @@ func (c lootBlock) replace(run *lootRun, items []player.ItemStack, count int) {
 		slots.SetItem(first+i, it)
 		total += int(it.Count)
 	}
-	run.out.Success("commands.loot.replaceSuccess.block", string(c.SlotType), id, strconv.Itoa(total), strconv.Itoa(len(items)))
+	run.out.Success(messagekey.CommandsLootReplaceSuccessBlock, string(c.SlotType), id, strconv.Itoa(total), strconv.Itoa(len(items)))
 }
 
 // lootEntity is the target "replace entity <entity> <slotType> <slotId>".
@@ -543,7 +547,7 @@ func (c lootEntity) fill(h *player.Host, t command.Target, items []player.ItemSt
 			slots++
 		}
 	}
-	return "commands.loot.replaceSuccess", []string{word, id, t.Name(), strconv.Itoa(total), strconv.Itoa(slots)}, true
+	return messagekey.CommandsLootReplaceSuccess, []string{word, id, t.Name(), strconv.Itoa(total), strconv.Itoa(slots)}, true
 }
 
 // storage is the inventory a slot type names, its first slot for the items and how many it may
@@ -552,11 +556,11 @@ func (c lootEntity) fill(h *player.Host, t command.Target, items []player.ItemSt
 // Runs: the target's region.
 func (c lootEntity) storage(t command.Target, count int) (inv *player.Inventory, first, most int, key string, params []string) {
 	word, slot := string(c.SlotType), int(c.SlotID)
-	if c.SlotType == "slot.equippable" {
+	if c.SlotType == commandword.SlotEquippable {
 		return nil, 0, 0, command.KeyException, nil
 	}
 	refused := func() (*player.Inventory, int, int, string, []string) {
-		return nil, 0, 0, "commands.loot.failure.invalidSlotTypeForEntity", []string{t.Name(), word}
+		return nil, 0, 0, messagekey.CommandsLootFailureInvalidSlotTypeForEntity, []string{t.Name(), word}
 	}
 	p, ok := t.(*player.Player)
 	if !ok {
@@ -578,11 +582,11 @@ func (c lootEntity) storage(t command.Target, count int) (inv *player.Inventory,
 		return refused()
 	}
 	tooMany := func(n int) (*player.Inventory, int, int, string, []string) {
-		return nil, 0, 0, "commands.loot.failure.countExceedsContainerSize", []string{strconv.Itoa(n)}
+		return nil, 0, 0, messagekey.CommandsLootFailureCountExceedsContainerSize, []string{strconv.Itoa(n)}
 	}
 	switch {
 	case slot < 0 || slot >= size:
-		return nil, 0, 0, "commands.loot.failure.invalidSlotIdForSlotType", []string{strconv.Itoa(slot), "0", strconv.Itoa(size - 1), word}
+		return nil, 0, 0, messagekey.CommandsLootFailureInvalidSlotIdForSlotType, []string{strconv.Itoa(slot), "0", strconv.Itoa(size - 1), word}
 	case count < 0:
 		return inv, first, most, "", nil
 	case first+count > all:

@@ -3,8 +3,8 @@ package vanilla
 import (
 	"bytes"
 	"encoding/json"
-	"strings"
 
+	"github.com/helix-bedrock/helix-data/identifier"
 	"github.com/helix-bedrock/helix/actor/player"
 )
 
@@ -39,10 +39,7 @@ func applyComponents(h *player.Host, item player.ItemStack, text string) (player
 		return item, "No data was provided.", false
 	}
 	for _, kv := range obj {
-		name := kv.key
-		if !strings.Contains(name, ":") {
-			name = "minecraft:" + name
-		}
+		name := identifier.Full(kv.key)
 		var err string
 		if !supportedComponent(name) {
 			return item, "Component '" + kv.key + "' is not a supported component.", false
@@ -107,9 +104,7 @@ func componentBlocks(h *player.Host, raw json.RawMessage) ([]string, bool) {
 		return nil, false
 	}
 	for i, n := range names {
-		if !strings.Contains(n, ":") {
-			n = "minecraft:" + n
-		}
+		n = identifier.Full(n)
 		if !h.BlockExists(n) {
 			return nil, false
 		}

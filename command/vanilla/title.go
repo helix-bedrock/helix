@@ -1,6 +1,10 @@
 package vanilla
 
 import (
+	"github.com/helix-bedrock/helix-data/commandenum"
+	"github.com/helix-bedrock/helix-data/commandname"
+	"github.com/helix-bedrock/helix-data/commandword"
+	"github.com/helix-bedrock/helix-data/messagekey"
 	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/command"
 	"github.com/helix-bedrock/protocol/packet"
@@ -9,13 +13,13 @@ import (
 // /title as BDS 1.26.70 has it: /titleraw with plain text, whose selectors read as names.
 
 // titleKey is what /title answers with.
-const titleKey = "commands.title.success"
+const titleKey = messagekey.CommandsTitleSuccess
 
 // titleDefault is a duration left as the client has it.
 const titleDefault = -1
 
 var titleSpec = command.Spec{
-	Name: "title", Description: "commands.title.description", Permission: command.GameDirectors,
+	Name: commandname.Title, Permission: command.GameDirectors,
 	Overloads: []command.Runnable{titleClear{}, titleReset{}, titleText{}, titleTimes{}},
 }
 
@@ -23,10 +27,7 @@ var titleSpec = command.Spec{
 type titlePlace string
 
 // Type is the enum's name in BDS.
-func (titlePlace) Type() string { return "TitleSet" }
-
-// Options are the places.
-func (titlePlace) Options(command.Source) []string { return []string{"title", "subtitle", "actionbar"} }
+func (titlePlace) Type() string { return commandenum.TitleSet }
 
 // titleClear is /title <player> clear.
 type titleClear struct {
@@ -82,9 +83,9 @@ func (c titleReset) Run(_ command.Source, out *command.Output) {
 func (c titleText) Run(src command.Source, out *command.Output) {
 	action := int32(packet.TitleActionSetTitle)
 	switch c.TitleLocation {
-	case "subtitle":
+	case commandword.Subtitle:
 		action = packet.TitleActionSetSubtitle
-	case "actionbar":
+	case commandword.Actionbar:
 		action = packet.TitleActionSetActionBar
 	}
 	showTitle(out, c.Player.List, titlePacket(action, messageText(src, string(c.TitleText))))

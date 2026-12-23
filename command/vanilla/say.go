@@ -4,6 +4,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/helix-bedrock/helix-data/commandname"
+	"github.com/helix-bedrock/helix-data/messagekey"
 	"github.com/helix-bedrock/helix/command"
 	"github.com/helix-bedrock/protocol/packet"
 )
@@ -11,22 +13,22 @@ import (
 // /say, /me, /list and /kick as BDS 1.26.70 has them.
 
 var saySpec = command.Spec{
-	Name: "say", Description: "commands.say.description", Permission: command.GameDirectors,
+	Name: commandname.Say, Permission: command.GameDirectors,
 	Overloads: []command.Runnable{say{}},
 }
 
 var meSpec = command.Spec{
-	Name: "me", Description: "commands.me.description", Permission: command.Any,
+	Name: commandname.Me, Permission: command.Any,
 	Overloads: []command.Runnable{me{}},
 }
 
 var listSpec = command.Spec{
-	Name: "list", Description: "commands.list.description", Permission: command.Any,
+	Name: commandname.List, Permission: command.Any,
 	Overloads: []command.Runnable{list{}},
 }
 
 var kickSpec = command.Spec{
-	Name: "kick", Description: "commands.kick.description", Permission: command.GameDirectors,
+	Name: commandname.Kick, Permission: command.GameDirectors,
 	Overloads: []command.Runnable{kick{}},
 }
 
@@ -94,7 +96,7 @@ type say struct {
 // Run tells everyone the message with the source's name before it.
 func (c say) Run(src command.Source, out *command.Output) {
 	if c.Message == "" {
-		out.Fail("commands.generic.invalidMessage")
+		out.Fail(messagekey.CommandsGenericInvalidMessage)
 		return
 	}
 	h, ok := hostOf(src, out)
@@ -114,7 +116,7 @@ type me struct {
 // Run tells everyone what the source does.
 func (c me) Run(src command.Source, out *command.Output) {
 	if c.Message == "" {
-		out.Fail("commands.generic.invalidMessage")
+		out.Fail(messagekey.CommandsGenericInvalidMessage)
 		return
 	}
 	h, ok := hostOf(src, out)
@@ -139,8 +141,8 @@ func (list) Run(src command.Source, out *command.Output) {
 	for i, p := range online {
 		names[i] = p.Name()
 	}
-	out.Answer("commands.players.list", strconv.Itoa(len(online)), strconv.Itoa(h.MaxPlayers()))
-	out.Answer("commands.players.list.names", strings.Join(names, ", "))
+	out.Answer(messagekey.CommandsPlayersList, strconv.Itoa(len(online)), strconv.Itoa(h.MaxPlayers()))
+	out.Answer(messagekey.CommandsPlayersListNames, strings.Join(names, ", "))
 }
 
 // kick is /kick <name> [reason].
@@ -153,7 +155,7 @@ type kick struct {
 func (c kick) Run(src command.Source, out *command.Output) {
 	if len(c.Name.List) == 0 {
 		out.Fail(command.KeyNoTarget)
-		out.Fail("commands.kick.not.found", c.Name.Selector.String())
+		out.Fail(messagekey.CommandsKickNotFound, c.Name.Selector.String())
 		return
 	}
 	list, ok := onlyPlayers(out, c.Name.List)
@@ -162,7 +164,7 @@ func (c kick) Run(src command.Source, out *command.Output) {
 	}
 	reason := messageText(src, string(c.Reason.Value))
 	for _, p := range list {
-		out.Success("commands.kick.success.reason", p.Name(), reason)
+		out.Success(messagekey.CommandsKickSuccessReason, p.Name(), reason)
 	}
 	for _, p := range list {
 		p.Kick(reason)

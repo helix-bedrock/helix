@@ -3,6 +3,8 @@ package vanilla
 import (
 	"strconv"
 
+	"github.com/helix-bedrock/helix-data/commandname"
+	"github.com/helix-bedrock/helix-data/messagekey"
 	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/command"
 )
@@ -15,7 +17,7 @@ import (
 // may refuse it, which gives no line, or give another mode, which the lines then name.
 
 var gameModeSpec = command.Spec{
-	Name: "gamemode", Description: "commands.gamemode.description", Permission: command.GameDirectors,
+	Name: commandname.Gamemode, Permission: command.GameDirectors,
 	Overloads: []command.Runnable{gameModeByName{}, gameModeByNumber{}},
 }
 
@@ -77,11 +79,11 @@ func setGameMode(src command.Source, out *command.Output, mode int32, who comman
 			return "", nil, false
 		}
 		name := gameModeName(p, mode)
-		p.MessageTranslated("gameMode.changed", name)
+		p.MessageTranslated(messagekey.GameModeChanged, name)
 		if p == runner {
-			return "commands.gamemode.success.self", []string{name}, true
+			return messagekey.CommandsGamemodeSuccessSelf, []string{name}, true
 		}
-		return "commands.gamemode.success.other", []string{name, p.Name()}, true
+		return messagekey.CommandsGamemodeSuccessOther, []string{name, p.Name()}, true
 	})
 }
 

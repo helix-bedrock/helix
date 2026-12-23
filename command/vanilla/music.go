@@ -1,13 +1,17 @@
 package vanilla
 
 import (
+	"github.com/helix-bedrock/helix-data/commandenum"
+	"github.com/helix-bedrock/helix-data/commandname"
+	"github.com/helix-bedrock/helix-data/commandword"
+	"github.com/helix-bedrock/helix-data/messagekey"
 	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/command"
 )
 
 // musicSpec is /music.
 var musicSpec = command.Spec{
-	Name: "music", Description: "commands.music.description", Permission: command.GameDirectors,
+	Name: commandname.Music, Permission: command.GameDirectors,
 	Overloads: []command.Runnable{musicQueue{}, musicPlay{}, musicStop{}, musicVolume{}},
 }
 
@@ -24,13 +28,10 @@ const (
 type musicRepeat string
 
 // repeatLoop plays a track again and again.
-const repeatLoop musicRepeat = "loop"
+const repeatLoop musicRepeat = commandword.Loop
 
 // Type is the list's name in BDS.
-func (musicRepeat) Type() string { return "MusicRepeatMode" }
-
-// Options are the list's words.
-func (musicRepeat) Options(command.Source) []string { return []string{"play_once", string(repeatLoop)} }
+func (musicRepeat) Type() string { return commandenum.MusicRepeatMode }
 
 // musicQueue is /music queue <trackName> [volume] [fadeSeconds] [repeatMode].
 type musicQueue struct {
@@ -64,12 +65,12 @@ type musicVolume struct {
 
 // Run plays the track to everyone once the one playing ends.
 func (c musicQueue) Run(src command.Source, out *command.Output) {
-	c.start(src, out, (*player.Host).QueueMusic, "commands.music.success.queueAction")
+	c.start(src, out, (*player.Host).QueueMusic, messagekey.CommandsMusicSuccessQueueAction)
 }
 
 // Run plays the track to everyone now.
 func (c musicPlay) Run(src command.Source, out *command.Output) {
-	musicQueue(c).start(src, out, (*player.Host).PlayMusic, "commands.music.success.playAction")
+	musicQueue(c).start(src, out, (*player.Host).PlayMusic, messagekey.CommandsMusicSuccessPlayAction)
 }
 
 // start checks the track and hands it to fn. Whether clients have the track is not known here.
@@ -79,7 +80,7 @@ func (c musicQueue) start(src command.Source, out *command.Output, fn func(h *pl
 		return
 	}
 	if c.TrackName == "" {
-		out.Fail("commands.music.failure.emptyTrackName")
+		out.Fail(messagekey.CommandsMusicFailureEmptyTrackName)
 		return
 	}
 	m := player.Music{Track: c.TrackName, Volume: loudestMusic, FadeSeconds: c.FadeSeconds.Value, Loop: c.RepeatMode.Value == repeatLoop}
@@ -97,7 +98,7 @@ func (c musicQueue) start(src command.Source, out *command.Output, fn func(h *pl
 func (c musicStop) Run(src command.Source, out *command.Output) {
 	if h, ok := hostOf(src, out); ok && floatInRange(out, c.FadeSeconds.Value, 0, longestFade) {
 		h.StopMusic(c.FadeSeconds.Value)
-		out.Success("commands.music.success.stopAction")
+		out.Success(messagekey.CommandsMusicSuccessStopAction)
 	}
 }
 
@@ -105,6 +106,6 @@ func (c musicStop) Run(src command.Source, out *command.Output) {
 func (c musicVolume) Run(src command.Source, out *command.Output) {
 	if h, ok := hostOf(src, out); ok && floatInRange(out, c.Volume, 0, loudestMusic) {
 		h.SetMusicVolume(c.Volume)
-		out.Success("commands.music.success.volumeAction", twoDecimals(c.Volume))
+		out.Success(messagekey.CommandsMusicSuccessVolumeAction, twoDecimals(c.Volume))
 	}
 }

@@ -5,6 +5,8 @@ import (
 	"io/fs"
 	"strings"
 
+	"github.com/helix-bedrock/helix-data/commandname"
+	"github.com/helix-bedrock/helix-data/messagekey"
 	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/command"
 	"github.com/helix-bedrock/helix/server/ops"
@@ -25,20 +27,20 @@ import (
 
 // opSpec is /op.
 var opSpec = command.Spec{
-	Name: "op", Description: "commands.op.description", Permission: command.Admin,
+	Name: commandname.Op, Permission: command.Admin,
 	Overloads: []command.Runnable{opOverload{}, opNameOverload{}},
 }
 
 // deopSpec is /deop.
 var deopSpec = command.Spec{
-	Name: "deop", Description: "commands.deop.description", Permission: command.Admin,
+	Name: commandname.Deop, Permission: command.Admin,
 	Overloads: []command.Runnable{deopOverload{}, deopNameOverload{}},
 }
 
 // permissionSpec is /permission, the console's: reload reads permissions.json again, as BDS's
 // /permission reload; list is Helix's own and prints the entries.
 var permissionSpec = command.Spec{
-	Name: "permission", Description: "Reloads the operator list (permissions.json), or lists it.", Permission: command.Owner,
+	Name: commandname.Permission, Description: "Reloads the operator list (permissions.json), or lists it.", Permission: command.Owner,
 	Overloads: []command.Runnable{permissionReload{}, permissionList{}},
 }
 
@@ -97,14 +99,14 @@ func (c opOverload) Run(src command.Source, out *command.Output) {
 		p.Run(makeOperator)
 		done = append(done, p.Name())
 	}
-	report(out, "commands.op", done, failed)
+	report(out, messagekey.CommandsOpSuccess, done, messagekey.CommandsOpFailed, failed)
 }
 
 // makeOperator makes a player an operator, in the operator list too, and tells it so, unless a
 // PermissionChangeEvent listener refuses it. Runs: the player's region.
 func makeOperator(p *player.Player) {
 	if p.GivePermission(player.PermissionOperator) {
-		p.MessageTranslated("commands.op.message")
+		p.MessageTranslated(messagekey.CommandsOpMessage)
 	}
 }
 
@@ -121,16 +123,16 @@ func (c opNameOverload) Run(src command.Source, out *command.Output) {
 	}
 	for _, e := range list.List() {
 		if e.Level == ops.Operator && strings.EqualFold(e.Name, name) {
-			out.Fail("commands.op.failed", name)
+			out.Fail(messagekey.CommandsOpFailed, name)
 			return
 		}
 	}
 	if err := list.Add(ops.Entry{Name: name, Level: ops.Operator}); err != nil {
-		out.Fail("commands.op.failed", name)
+		out.Fail(messagekey.CommandsOpFailed, name)
 		out.Errorf("Could not save the operator list: %v", err)
 		return
 	}
-	out.Success("commands.op.success", name)
+	out.Success(messagekey.CommandsOpSuccess, name)
 }
 
 // Run makes each target a member.
@@ -143,14 +145,14 @@ func (c deopOverload) Run(src command.Source, out *command.Output) {
 		p.Run(makeMember)
 		done = append(done, p.Name())
 	}
-	report(out, "commands.deop", done, nil)
+	report(out, messagekey.CommandsDeopSuccess, done, messagekey.CommandsDeopFailed, nil)
 }
 
 // makeMember makes a player a member, taking it out of the operator list, and tells it so,
 // unless a PermissionChangeEvent listener refuses it. Runs: the player's region.
 func makeMember(p *player.Player) {
 	if p.GivePermission(player.PermissionMember) {
-		p.MessageTranslated("commands.deop.message")
+		p.MessageTranslated(messagekey.CommandsDeopMessage)
 	}
 }
 
@@ -170,20 +172,20 @@ func (c deopNameOverload) Run(src command.Source, out *command.Output) {
 		out.Errorf("Could not save the operator list: %v", err)
 	}
 	if !removed {
-		out.Fail("commands.deop.failed", name)
+		out.Fail(messagekey.CommandsDeopFailed, name)
 		return
 	}
-	out.Success("commands.deop.success", name)
+	out.Success(messagekey.CommandsDeopSuccess, name)
 }
 
-// report gives the runner BDS's lines: key.failed with the names that failed, then key.success
-// with those done, each only when it has names.
-func report(out *command.Output, key string, done, failed []string) {
+// report gives the runner BDS's lines: failedKey with the names that failed, then doneKey with
+// those done, each only when it has names.
+func report(out *command.Output, doneKey string, done []string, failedKey string, failed []string) {
 	if len(failed) > 0 {
-		out.Fail(key+".failed", strings.Join(failed, ", "))
+		out.Fail(failedKey, strings.Join(failed, ", "))
 	}
 	if len(done) > 0 {
-		out.Success(key+".success", strings.Join(done, ", "))
+		out.Success(doneKey, strings.Join(done, ", "))
 	}
 }
 
@@ -196,12 +198,12 @@ func (permissionReload) Run(src command.Source, out *command.Output) {
 	err := list.Reload()
 	switch {
 	case errors.Is(err, fs.ErrNotExist) || list.Path() == "":
-		out.Fail("command.permissions.reload.fail.filenotfound")
+		out.Fail(messagekey.CommandPermissionsReloadFailFilenotfound)
 	case err != nil:
 		out.Errorf("%s does not read, so the last good list stays: %v", list.Path(), err)
 	default:
-		out.Success("commands.ops.reloaded")
-		out.Success("commands.permissions.reloaded")
+		out.Success(messagekey.CommandsOpsReloaded)
+		out.Success(messagekey.CommandsPermissionsReloaded)
 	}
 }
 

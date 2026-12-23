@@ -3,8 +3,10 @@ package vanilla
 import (
 	"math"
 	"strconv"
-	"strings"
 
+	"github.com/helix-bedrock/helix-data/commandname"
+	"github.com/helix-bedrock/helix-data/identifier"
+	"github.com/helix-bedrock/helix-data/messagekey"
 	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/command"
 )
@@ -12,7 +14,7 @@ import (
 // /enchant as BDS 1.26.70 has it.
 
 var enchantSpec = command.Spec{
-	Name: "enchant", Description: "commands.enchant.description", Permission: command.GameDirectors,
+	Name: commandname.Enchant, Permission: command.GameDirectors,
 	Overloads: []command.Runnable{enchantName{}, enchantID{}},
 }
 
@@ -37,12 +39,12 @@ func (c enchantName) Run(src command.Source, out *command.Output) {
 		return
 	}
 	for _, e := range h.Enchantments() {
-		if strings.TrimPrefix(e.Name, "minecraft:") == string(c.EnchantmentName) {
+		if identifier.Short(e.Name) == string(c.EnchantmentName) {
 			enchantHeld(src, out, h, c.Player.List, e, c.Level)
 			return
 		}
 	}
-	out.Fail("commands.enchant.notFound", string(c.EnchantmentName))
+	out.Fail(messagekey.CommandsEnchantNotFound, string(c.EnchantmentName))
 }
 
 // Run enchants the held items by the enchantment's ID, read as BDS does: only its low byte.
@@ -54,7 +56,7 @@ func (c enchantID) Run(src command.Source, out *command.Output) {
 	id := int16(c.EnchantmentID & math.MaxUint8) //nolint:gosec // one byte
 	e, ok := h.Enchantment(id)
 	if !ok {
-		out.Fail("commands.enchant.notFound", strconv.Itoa(int(id)))
+		out.Fail(messagekey.CommandsEnchantNotFound, strconv.Itoa(int(id)))
 		return
 	}
 	enchantHeld(src, out, h, c.Player.List, e, c.Level)
@@ -69,12 +71,12 @@ func enchantHeld(src command.Source, out *command.Output, h *player.Host, target
 		level = given.Value
 	}
 	if !inRange(out, level, 1, e.MaxLevel) {
-		out.Fail("commands.enchant.invalidLevel", "%"+e.Translation, strconv.Itoa(int(level)))
+		out.Fail(messagekey.CommandsEnchantInvalidLevel, "%"+e.Translation, strconv.Itoa(int(level)))
 		return
 	}
 	const noItem, refused, done = 0, 1, 2
 	tally(src, out, targets, []verdict{
-		{key: "commands.enchant.noItem"}, {key: "commands.enchant.cantEnchant"}, {key: "commands.enchant.success", ok: true},
+		{key: messagekey.CommandsEnchantNoItem}, {key: messagekey.CommandsEnchantCantEnchant}, {key: messagekey.CommandsEnchantSuccess, ok: true},
 	}, func(t command.Target) int {
 		held := player.TargetHeld(t)
 		if held.Empty() {

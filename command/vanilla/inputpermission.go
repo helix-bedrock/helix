@@ -5,7 +5,10 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/helix-bedrock/helix-data/data"
+	"github.com/helix-bedrock/helix-data/commandenum"
+	"github.com/helix-bedrock/helix-data/commandname"
+	"github.com/helix-bedrock/helix-data/commandword"
+	"github.com/helix-bedrock/helix-data/messagekey"
 	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/command"
 )
@@ -14,7 +17,7 @@ import (
 // all, not translation keys.
 
 var inputPermissionSpec = command.Spec{
-	Name: "inputpermission", Description: "commands.inputpermission.description", Permission: command.GameDirectors,
+	Name: commandname.Inputpermission, Permission: command.GameDirectors,
 	Overloads: []command.Runnable{inputPermissionSet{}, inputPermissionQuery{}},
 }
 
@@ -29,38 +32,28 @@ type inputKind struct {
 
 // inputKinds are the inputs by their word; the spaces at the end of some labels are BDS's.
 var inputKinds = map[inputPermission]inputKind{
-	"camera": {player.LockCamera, "Camera"}, "movement": {player.LockMovement, "Movement"},
-	"jump": {player.LockJump, "Jump"}, "lateral_movement": {player.LockLateralMovement, "Lateral Movement "},
-	"sneak": {player.LockSneak, "Sneak"}, "dismount": {player.LockDismount, "Dismount "},
-	"mount": {player.LockMount, "Mount "}, "move_backward": {player.LockMoveBackward, "Move Backward"},
-	"move_forward": {player.LockMoveForward, "Move Forward "}, "move_left": {player.LockMoveLeft, "Move Left"},
-	"move_right": {player.LockMoveRight, "Move Right"},
+	commandword.Camera: {player.LockCamera, "Camera"}, commandword.Movement: {player.LockMovement, "Movement"},
+	commandword.Jump: {player.LockJump, "Jump"}, commandword.LateralMovement: {player.LockLateralMovement, "Lateral Movement "},
+	commandword.Sneak: {player.LockSneak, "Sneak"}, commandword.Dismount: {player.LockDismount, "Dismount "},
+	commandword.Mount: {player.LockMount, "Mount "}, commandword.MoveBackward: {player.LockMoveBackward, "Move Backward"},
+	commandword.MoveForward: {player.LockMoveForward, "Move Forward "}, commandword.MoveLeft: {player.LockMoveLeft, "Move Left"},
+	commandword.MoveRight: {player.LockMoveRight, "Move Right"},
 }
 
 // Type is the enum's name in BDS.
-func (inputPermission) Type() string { return string(data.EnumInputPermissions) }
-
-// Options are the inputs, in BDS's order.
-func (inputPermission) Options(command.Source) []string {
-	return enumWords(data.EnumInputPermissions)
-}
+func (inputPermission) Type() string { return commandenum.Permission }
 
 // inputState is whether an input works.
 type inputState string
 
 // The states of an input.
 const (
-	inputEnabled  inputState = "enabled"
-	inputDisabled inputState = "disabled"
+	inputEnabled  inputState = commandword.Enabled
+	inputDisabled inputState = commandword.Disabled
 )
 
 // Type is the enum's name in BDS.
-func (inputState) Type() string { return "state" }
-
-// Options are the states.
-func (inputState) Options(command.Source) []string {
-	return []string{string(inputEnabled), string(inputDisabled)}
-}
+func (inputState) Type() string { return commandenum.State }
 
 // inputPermissionSet is /inputpermission set <targets> <permission> <state>.
 type inputPermissionSet struct {
@@ -100,7 +93,7 @@ func (c inputPermissionSet) Run(_ command.Source, out *command.Output) {
 func (c inputPermissionQuery) Run(_ command.Source, out *command.Output) {
 	list := players(c.Targets.List)
 	if len(list) != len(c.Targets.List) {
-		out.Fail("commands.generic.targetNotPlayer")
+		out.Fail(messagekey.CommandsGenericTargetNotPlayer)
 		return
 	}
 	kind := inputKinds[c.Permission]

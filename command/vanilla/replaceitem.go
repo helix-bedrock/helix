@@ -6,6 +6,12 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/commandenum"
+	"github.com/helix-bedrock/helix-data/commandname"
+	"github.com/helix-bedrock/helix-data/commandword"
+	"github.com/helix-bedrock/helix-data/identifier"
+	"github.com/helix-bedrock/helix-data/messagekey"
 	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/command"
 	"github.com/helix-bedrock/world/cube"
@@ -14,7 +20,7 @@ import (
 // /replaceitem as BDS 1.26.70 has it.
 
 var replaceItemSpec = command.Spec{
-	Name: "replaceitem", Description: "commands.replaceitem.description", Permission: command.GameDirectors,
+	Name: commandname.Replaceitem, Permission: command.GameDirectors,
 	Overloads: []command.Runnable{replaceBlockItem{}, replaceEntityItem{}, replaceBlockItemMode{}, replaceEntityItemMode{}},
 }
 
@@ -25,16 +31,13 @@ const replaceMax = 64
 type blockSlotType string
 
 // Type is the enum's name in BDS.
-func (blockSlotType) Type() string { return "BlockEquipmentSlot" }
-
-// Options are the kinds of slot a block has.
-func (blockSlotType) Options(command.Source) []string { return []string{"slot.container"} }
+func (blockSlotType) Type() string { return commandenum.BlockEquipmentSlot }
 
 // The words for the slots only a player has.
 const (
-	slotHotbar     = "slot.hotbar"
-	slotInventory  = "slot.inventory"
-	slotEnderChest = "slot.enderchest"
+	slotHotbar     = commandword.SlotHotbar
+	slotInventory  = commandword.SlotInventory
+	slotEnderChest = commandword.SlotEnderchest
 )
 
 // hotbarSize is how many slots the hotbar has; the rest of the inventory follows it.
@@ -48,32 +51,21 @@ var equipmentSlots = map[entitySlotType]player.TargetSlot{
 	"slot.armor.body": player.TargetBody,
 }
 
-// entitySlotType is the word for a kind of slot an entity has.
+// entitySlotType is the word for a kind of slot an entity has. BDS lists slot.saddle, slot.armor,
+// slot.chest and slot.equippable too, but takes none of them.
 type entitySlotType string
 
 // Type is the enum's name in BDS.
-func (entitySlotType) Type() string { return "EntityEquipmentSlot" }
-
-// Options are the kinds of slot, in BDS's order. BDS lists the last four but takes none of them.
-func (entitySlotType) Options(command.Source) []string {
-	return []string{
-		"slot.weapon.mainhand", "slot.weapon.offhand", "slot.armor.head", "slot.armor.chest", "slot.armor.legs",
-		"slot.armor.feet", "slot.armor.body", slotHotbar, slotInventory, slotEnderChest,
-		"slot.saddle", "slot.armor", "slot.chest", "slot.equippable",
-	}
-}
+func (entitySlotType) Type() string { return commandenum.EntityEquipmentSlot }
 
 // replaceMode is what happens to an item already in the slot.
 type replaceMode string
 
 // replaceKeep leaves a slot that holds something alone.
-const replaceKeep replaceMode = "keep"
+const replaceKeep replaceMode = commandword.Keep
 
 // Type is the enum's name in BDS.
-func (replaceMode) Type() string { return "ReplaceMode" }
-
-// Options are the modes.
-func (replaceMode) Options(command.Source) []string { return []string{"destroy", string(replaceKeep)} }
+func (replaceMode) Type() string { return commandenum.ReplaceMode }
 
 // replaceBlockItem is /replaceitem block <position> <slotType> <slotId> <itemName> [amount]
 // [data] [components].
@@ -177,10 +169,10 @@ func (w replacement) item(h *player.Host, out *command.Output) (player.ItemStack
 		data = 0
 	}
 	it := player.ItemStack{}
-	if name := strings.TrimPrefix(string(w.name), "minecraft:"); name != "air" {
+	if identifier.Full(string(w.name)) != blockname.Air {
 		var ok bool
 		if it, ok = h.CommandItem(string(w.name), 1, int16(data)); !ok {
-			out.Fail("commands.give.item.notFound", string(w.name))
+			out.Fail(messagekey.CommandsGiveItemNotFound, string(w.name))
 			return it, false
 		}
 		if w.components.Set {
@@ -200,9 +192,12 @@ func (w replacement) item(h *player.Host, out *command.Output) (player.ItemStack
 	return it, true
 }
 
+// airShown is what the answers call the empty item.
+const airShown = "Air"
+
 // shown is the item's part of an answer: how many and its name.
 func (w replacement) shown(it player.ItemStack) []string {
-	name := "Air"
+	name := airShown
 	if !it.Empty() {
 		name = player.ItemShownName(it)
 	}
@@ -218,7 +213,7 @@ func (w replacement) inBlock(src command.Source, out *command.Output, at command
 		slots, ok = s.h.SlotsAt(s.r, pos)
 	}
 	if !ok {
-		out.Fail("commands.replaceitem.noContainer", fmt.Sprintf("Pos(%d,%d,%d)", pos[0], pos[1], pos[2]))
+		out.Fail(messagekey.CommandsReplaceitemNoContainer, fmt.Sprintf("Pos(%d,%d,%d)", pos[0], pos[1], pos[2]))
 		return
 	}
 	it, ok := w.item(s.h, out)
@@ -228,12 +223,12 @@ func (w replacement) inBlock(src command.Source, out *command.Output, at command
 	slot := strconv.Itoa(int(w.slot))
 	switch {
 	case w.slot < 0 || int(w.slot) >= slots.Size():
-		out.Fail("commands.replaceitem.badSlotNumber", slot, "0", strconv.Itoa(slots.Size()-1))
+		out.Fail(messagekey.CommandsReplaceitemBadSlotNumber, slot, "0", strconv.Itoa(slots.Size()-1))
 	case w.keep && !slots.Item(int(w.slot)).Empty():
-		out.Fail("commands.replaceitem.failed", append([]string{"none", slot}, w.shown(it)...)...)
+		out.Fail(messagekey.CommandsReplaceitemFailed, append([]string{commandword.None, slot}, w.shown(it)...)...)
 	default:
 		slots.SetItem(int(w.slot), it)
-		out.Success("commands.replaceitem.success", append([]string{word, slot}, w.shown(it)...)...)
+		out.Success(messagekey.CommandsReplaceitemSuccess, append([]string{word, slot}, w.shown(it)...)...)
 	}
 }
 
@@ -266,7 +261,7 @@ func (w replacement) onTargets(src command.Source, out *command.Output, targets 
 				return
 			}
 			if key == "" && runner.Host().GameRules().SendCommandFeedback {
-				key, params = "commands.replaceitem.success.entity", w.success(word, []string{t.Name()}, it)
+				key, params = messagekey.CommandsReplaceitemSuccessEntity, w.success(word, []string{t.Name()}, it)
 			}
 			if key != "" {
 				runner.Run(func(r *player.Player) { r.MessageTranslated(key, params...) })
@@ -276,7 +271,7 @@ func (w replacement) onTargets(src command.Source, out *command.Output, targets 
 	if len(done) == 0 {
 		return
 	}
-	out.Success("commands.replaceitem.success.entity", w.success(word, done, it)...)
+	out.Success(messagekey.CommandsReplaceitemSuccessEntity, w.success(word, done, it)...)
 	for range len(done) - 1 {
 		out.Succeed()
 	}
@@ -294,7 +289,7 @@ func (w replacement) on(t command.Target, word entitySlotType, it player.ItemSta
 	failed := append([]string{string(word), slot}, w.shown(it)...)
 	if s, ok := equipmentSlots[word]; ok {
 		if w.keep && !player.TargetEquipment(t, s).Empty() {
-			return "commands.replaceitem.failed", failed
+			return messagekey.CommandsReplaceitemFailed, failed
 		}
 		player.SetTargetEquipment(t, s, it)
 		return "", nil
@@ -320,9 +315,9 @@ func (w replacement) on(t command.Target, word entitySlotType, it player.ItemSta
 	at := first + int(w.slot)
 	switch {
 	case w.slot < 0 || int(w.slot) >= size:
-		return "commands.replaceitem.badSlotNumber", []string{slot, "0", strconv.Itoa(size - 1)}
+		return messagekey.CommandsReplaceitemBadSlotNumber, []string{slot, "0", strconv.Itoa(size - 1)}
 	case w.keep && !inv.Item(at).Empty():
-		return "commands.replaceitem.failed", failed
+		return messagekey.CommandsReplaceitemFailed, failed
 	}
 	inv.SetItem(at, it)
 	return "", nil

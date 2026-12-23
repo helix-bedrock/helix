@@ -1,9 +1,10 @@
 package vanilla
 
 import (
-	"strings"
-
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix-data/commandname"
+	"github.com/helix-bedrock/helix-data/identifier"
+	"github.com/helix-bedrock/helix-data/messagekey"
 	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/command"
 	"github.com/helix-bedrock/helix/world"
@@ -14,7 +15,7 @@ import (
 // minecarts (but the command block one) and the evoker's fang can be summoned.
 
 var summon = command.Spec{
-	Name: "summon", Description: "commands.summon.description", Permission: command.GameDirectors,
+	Name: commandname.Summon, Permission: command.GameDirectors,
 	Overloads: []command.Runnable{
 		summonHere{}, summonRotated{}, summonNamed{},
 		summonFacingPosition{}, summonHereFacingPosition{}, summonFacingEntity{}, summonHereFacingEntity{},
@@ -138,14 +139,11 @@ func facingTarget(out *command.Output, t command.TargetsOrNone) facingRule {
 // summonAt adds an entity at pos in the source's dimension, on the runner's region, turned from
 // the way the runner faces.
 func summonAt(src command.Source, out *command.Output, entity command.EntityType, pos mgl32.Vec3, face facingRule, o summonOptions) {
-	typ := string(entity)
+	typ := identifier.Full(string(entity))
 	yaw, pitch := src.Rotation()
 	// The new entity's eye height is not known before it is made: its eyes are taken to be a
 	// standing player's height above pos, as before.
 	yaw = face(world.Rotation{Yaw: yaw, HeadYaw: yaw, Pitch: pitch}, pos.Add(mgl32.Vec3{0, player.StandEyeHeight, 0})).Yaw
-	if !strings.Contains(typ, ":") {
-		typ = "minecraft:" + typ
-	}
 	h, ok := player.SourceHost(src)
 	d := player.SourceDimension(src)
 	if !ok || d == nil || !h.CanSummon(typ) {
@@ -154,7 +152,7 @@ func summonAt(src command.Source, out *command.Output, entity command.EntityType
 	}
 	add := func(_ command.Source, out *command.Output) {
 		h.Summon(d, typ, pos, yaw, o.SpawnEvent.Value, o.NameTag.Value)
-		out.Success("commands.summon.success")
+		out.Success(messagekey.CommandsSummonSuccess)
 	}
 	at := world.BlockAt(pos)
 	if r := player.SourceRegion(src); r != nil {
@@ -170,4 +168,4 @@ func summonAt(src command.Source, out *command.Output, entity command.EntityType
 }
 
 // keySummonFailed is BDS's answer for a type it cannot make and a place that is not loaded.
-const keySummonFailed = "commands.summon.failed"
+const keySummonFailed = messagekey.CommandsSummonFailed

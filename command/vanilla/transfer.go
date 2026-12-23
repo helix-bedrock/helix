@@ -3,13 +3,15 @@ package vanilla
 import (
 	"math"
 
+	"github.com/helix-bedrock/helix-data/commandname"
+	"github.com/helix-bedrock/helix-data/messagekey"
 	"github.com/helix-bedrock/helix/command"
 )
 
 // /transfer as BDS 1.26.70 has it: only the server's owner may use it.
 
 var transferSpec = command.Spec{
-	Name: "transfer", Description: "commands.transferserver.description", Permission: command.Owner,
+	Name: commandname.Transfer, Permission: command.Owner,
 	Overloads: []command.Runnable{transfer{}},
 }
 
@@ -35,9 +37,9 @@ func (c transfer) Run(src command.Source, out *command.Output) {
 	case !ok:
 		out.Fail(command.KeyNoPlayer)
 	case c.Port.Value < 0 || c.Port.Value > math.MaxUint16:
-		out.Fail("commands.transferserver.invalid.port")
+		out.Fail(messagekey.CommandsTransferserverInvalidPort)
 	default:
 		p.Transfer(c.Server, uint16(c.Port.Value)) //nolint:gosec // checked above
-		out.Success("commands.transferserver.successful")
+		out.Success(messagekey.CommandsTransferserverSuccessful)
 	}
 }

@@ -7,6 +7,7 @@ import (
 	"math"
 	"sync/atomic"
 
+	"github.com/helix-bedrock/helix-data/identifier"
 	"github.com/helix-bedrock/helix/game/direction"
 )
 
@@ -22,6 +23,22 @@ const (
 // MarkerPeriod is how often each marker comes round.
 const MarkerPeriod = DayLength
 
+// The names of the markers, without the namespace they are sent with.
+const (
+	// MarkerSunrise is the marker at 23000 ticks.
+	MarkerSunrise = "sunrise"
+	// MarkerDay is the marker at 1000 ticks.
+	MarkerDay = "day"
+	// MarkerNoon is the marker at 6000 ticks.
+	MarkerNoon = "noon"
+	// MarkerSunset is the marker at 12000 ticks.
+	MarkerSunset = "sunset"
+	// MarkerNight is the marker at 13000 ticks.
+	MarkerNight = "night"
+	// MarkerMidnight is the marker at 18000 ticks.
+	MarkerMidnight = "midnight"
+)
+
 // Marker is a named moment of the day on a clock.
 type Marker struct {
 	ID   uint64
@@ -31,12 +48,12 @@ type Marker struct {
 
 // Markers are the overworld clock's markers, in BDS's order, read from a running BDS.
 var Markers = [...]Marker{
-	{2625810911898139949, "minecraft:sunrise", 23000},
-	{4918950784056990566, "minecraft:night", 13000},
-	{6827470627776846754, "minecraft:noon", 6000},
-	{11262090321339182944, "minecraft:midnight", 18000},
-	{13638948813458750018, "minecraft:day", 1000},
-	{16664792990819124822, "minecraft:sunset", 12000},
+	{2625810911898139949, identifier.Prefix + MarkerSunrise, 23000},
+	{4918950784056990566, identifier.Prefix + MarkerNight, 13000},
+	{6827470627776846754, identifier.Prefix + MarkerNoon, 6000},
+	{11262090321339182944, identifier.Prefix + MarkerMidnight, 18000},
+	{13638948813458750018, identifier.Prefix + MarkerDay, 1000},
+	{16664792990819124822, identifier.Prefix + MarkerSunset, 12000},
 }
 
 // clockState is the clock's reading at a world tick.

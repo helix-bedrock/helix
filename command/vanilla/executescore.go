@@ -3,6 +3,9 @@ package vanilla
 import (
 	"strings"
 
+	"github.com/helix-bedrock/helix-data/commandenum"
+	"github.com/helix-bedrock/helix-data/commandword"
+	"github.com/helix-bedrock/helix-data/messagekey"
 	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/command"
 	"github.com/helix-bedrock/helix/game/scoreboard"
@@ -12,25 +15,20 @@ import (
 // another's (<, <=, =, >=, >), or test it against a range with matches. A missing
 // objective is an error and counts as no score; no score fails if and passes unless.
 
-// The lists /execute's score test uses.
-type (
-	// optScore is Option_Condition_Score: "score".
-	optScore struct{}
-	// optMatches is Option_Condition_Score_Matches: "matches".
-	optMatches struct{}
-)
+// optScore is Option_Condition_Score: "score".
+type optScore struct{}
 
 // enum is the list's name.
-func (optScore) enum() string { return "Option_Condition_Score" }
+func (optScore) enum() string { return commandenum.OptionConditionScore }
 
-// words are its words.
-func (optScore) words() []string { return []string{"score"} }
+// scoreMatches is the word before the range of a score test. BDS's list of it goes by another name.
+type scoreMatches string
 
-// enum is the list's name.
-func (optMatches) enum() string { return "Option_Condition_Score_Matches" }
+// Type is the list's name.
+func (scoreMatches) Type() string { return enumScoreMatches }
 
-// words are its words.
-func (optMatches) words() []string { return []string{"matches"} }
+// Options is the one word.
+func (scoreMatches) Options(command.Source) []string { return []string{commandword.Matches} }
 
 // executeIfScore is /execute if|unless score <target> <objective> <operation> <source>
 // <objective> [chain].
@@ -61,7 +59,7 @@ func (e executeIfScore) Step(x *ExecuteRun, c *player.ContextSource) {
 		return
 	}
 	if !t.has || !s.has {
-		x.Condition(c, word, "score", false, 0, false, e.ChainedCommand)
+		x.Condition(c, word, commandword.Score, false, 0, false, e.ChainedCommand)
 		return
 	}
 	var pass bool
@@ -77,7 +75,7 @@ func (e executeIfScore) Step(x *ExecuteRun, c *player.ContextSource) {
 	case ">":
 		pass = t.v > s.v
 	}
-	x.Condition(c, word, "score", pass, 0, false, e.ChainedCommand)
+	x.Condition(c, word, commandword.Score, pass, 0, false, e.ChainedCommand)
 }
 
 // executeIfScoreMatches is /execute if|unless score <target> <objective> matches <range>
@@ -86,9 +84,9 @@ type executeIfScoreMatches struct {
 	Subcommand          execWord[optIfUnless]
 	SecondarySubcommand execWord[optScore] `cmd:"secondary subcommand"`
 	Target              command.ScoreHolders
-	TargetObjective     objectiveName        `cmd:"objective"`
-	Matches             execWord[optMatches] `cmd:"matches"`
-	Range               command.Range        `cmd:"range"`
+	TargetObjective     objectiveName `cmd:"objective"`
+	Matches             scoreMatches  `cmd:"matches"`
+	Range               command.Range `cmd:"range"`
 	ChainedCommand      command.Optional[command.Chain]
 }
 
@@ -111,7 +109,7 @@ func (e executeIfScoreMatches) Step(x *ExecuteRun, c *player.ContextSource) {
 		return
 	}
 	pass := t.has && r.Contains(t.v) != negated
-	x.Condition(c, word, "score", pass, 0, false, e.ChainedCommand)
+	x.Condition(c, word, commandword.Score, pass, 0, false, e.ChainedCommand)
 }
 
 // heldScore is a score that may be missing.
@@ -127,7 +125,7 @@ type heldScore struct {
 // test failed, when h names no one or more than one.
 func (x *ExecuteRun) scoreOf(c *player.ContextSource, b *scoreboard.Board, h command.ScoreHolders, obj, word string) (heldScore, bool) {
 	if b == nil || !b.HasObjective(obj) {
-		x.Out.Fail("commands.execute.ifUnlessScore.objectiveNotFound", obj)
+		x.Out.Fail(messagekey.CommandsExecuteIfUnlessScoreObjectiveNotFound, obj)
 		return heldScore{}, true
 	}
 	var keys []scoreboard.Key
@@ -150,16 +148,16 @@ func (x *ExecuteRun) scoreOf(c *player.ContextSource, b *scoreboard.Board, h com
 	}
 	switch {
 	case len(keys) == 0:
-		x.conditionError(word, "score", "commands.execute.ifUnlessScore.targets.empty")
+		x.conditionError(word, commandword.Score, messagekey.CommandsExecuteIfUnlessScoreTargetsEmpty)
 		return heldScore{}, false
 	case len(keys) > 1:
-		x.conditionError(word, "score", "commands.execute.ifUnlessScore.targets.tooMany")
+		x.conditionError(word, commandword.Score, messagekey.CommandsExecuteIfUnlessScoreTargetsTooMany)
 		return heldScore{}, false
 	}
 	v, has := b.Score(obj, keys[0])
 	if !has {
 		// BDS tells it, then the test fails (unless passes).
-		x.Out.Fail("commands.execute.ifUnlessScore.score.notFound", obj, names[0])
+		x.Out.Fail(messagekey.CommandsExecuteIfUnlessScoreScoreNotFound, obj, names[0])
 	}
 	return heldScore{v: v, has: has}, true
 }

@@ -422,6 +422,17 @@ func checkParams(params []param) error {
 // share a run of them.
 const inlineTag = ",inline"
 
+// tagName is the struct tag that gives an argument another name than its field's.
+const tagName = "cmd"
+
+// The fields of an Optional.
+const (
+	// optionalValue is the value given.
+	optionalValue = "Value"
+	// optionalSet is whether one was given.
+	optionalSet = "Set"
+)
+
 // argFields are a struct's exported fields in order, those of inline ones in their place, each
 // with its index from the outermost struct, at.
 func argFields(t reflect.Type, at []int) []reflect.StructField {
@@ -432,7 +443,7 @@ func argFields(t reflect.Type, at []int) []reflect.StructField {
 			continue
 		}
 		f.Index = append(slices.Clone(at), i)
-		if f.Tag.Get("cmd") == inlineTag && f.Type.Kind() == reflect.Struct {
+		if f.Tag.Get(tagName) == inlineTag && f.Type.Kind() == reflect.Struct {
 			out = append(out, argFields(f.Type, f.Index)...)
 			continue
 		}
@@ -454,7 +465,7 @@ func structOverload(r Runnable) (overload, error) {
 	var params []param
 	var fields [][]int
 	for _, f := range argFields(t, nil) {
-		name, tag := argName(f.Name), f.Tag.Get("cmd")
+		name, tag := argName(f.Name), f.Tag.Get(tagName)
 		literal := ""
 		if f.Type == typeLiteral {
 			literal, name = tag, tag
@@ -479,8 +490,8 @@ func structOverload(r Runnable) (overload, error) {
 			}
 			f := v.FieldByIndex(idx)
 			if params[i].optional {
-				f.FieldByName("Value").Set(values[i].Convert(params[i].typ))
-				f.FieldByName("Set").SetBool(true)
+				f.FieldByName(optionalValue).Set(values[i].Convert(params[i].typ))
+				f.FieldByName(optionalSet).SetBool(true)
 				continue
 			}
 			f.Set(values[i].Convert(f.Type()))

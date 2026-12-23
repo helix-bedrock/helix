@@ -8,10 +8,23 @@ import (
 	"strings"
 	"time"
 
+	"github.com/helix-bedrock/helix-data/commandword"
 	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/command"
 	"github.com/helix-bedrock/helix/server/plugin/manager"
 	"github.com/helix-bedrock/helix/world"
+)
+
+// The words of /plugins.
+const (
+	// pluginsName is the command's name.
+	pluginsName = "plugins"
+	// argPlugin is the argument that names a plugin.
+	argPlugin = "plugin"
+	// wordEnable turns a plugin on.
+	wordEnable = "enable"
+	// wordDisable turns a plugin off.
+	wordDisable = "disable"
 )
 
 // PluginsCommand is what /plugins works on.
@@ -25,15 +38,15 @@ type PluginsCommand struct {
 // command is /plugins, Helix's own command: what is on and what each plugin costs, and
 // turning one on or off.
 func (c PluginsCommand) command() (*command.Command, error) {
-	return command.NewBuilder("plugins", "Lists the server's plugins, or turns one on or off").
+	return command.NewBuilder(pluginsName, "Lists the server's plugins, or turns one on or off").
 		Permission(command.GameDirectors).
 		Overload(func(_ command.Source, _ command.Args, out *command.Output) { out.Print(pluginReport(c.Plugins())) }).
 		Overload(func(src command.Source, args command.Args, out *command.Output) {
-			c.turn(src, args.String("plugin"), "enabled", c.Plugins().Enable, out)
-		}, command.Lit("enable"), command.ChoiceFunc("plugin", c.names)).
+			c.turn(src, args.String(argPlugin), commandword.Enabled, c.Plugins().Enable, out)
+		}, command.Lit(wordEnable), command.ChoiceFunc(argPlugin, c.names)).
 		Overload(func(src command.Source, args command.Args, out *command.Output) {
-			c.turn(src, args.String("plugin"), "disabled", c.Plugins().Disable, out)
-		}, command.Lit("disable"), command.ChoiceFunc("plugin", c.names)).
+			c.turn(src, args.String(argPlugin), commandword.Disabled, c.Plugins().Disable, out)
+		}, command.Lit(wordDisable), command.ChoiceFunc(argPlugin, c.names)).
 		Build()
 }
 

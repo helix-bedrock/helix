@@ -1,8 +1,11 @@
 package vanilla
 
 import (
-	"strings"
-
+	"github.com/helix-bedrock/helix-data/commandenum"
+	"github.com/helix-bedrock/helix-data/commandname"
+	"github.com/helix-bedrock/helix-data/commandword"
+	"github.com/helix-bedrock/helix-data/identifier"
+	"github.com/helix-bedrock/helix-data/messagekey"
 	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/command"
 )
@@ -13,7 +16,7 @@ import (
 // players and mobs, and answers that the others failed.
 
 var rideSpec = command.Spec{
-	Name: "ride", Description: "commands.ride.description", Permission: command.GameDirectors,
+	Name: commandname.Ride, Permission: command.GameDirectors,
 	Overloads: []command.Runnable{rideStart{}, rideStop{}, rideEvict{}, rideSummonRider{}, rideSummonRide{}},
 }
 
@@ -21,45 +24,32 @@ var rideSpec = command.Spec{
 type teleportRules string
 
 // Of the two teleport rules, teleport_rider is the default.
-const teleportRide teleportRules = "teleport_ride"
+const teleportRide teleportRules = commandword.TeleportRide
 
 // Type is the enum's name in BDS.
-func (teleportRules) Type() string { return "TeleportRules" }
-
-// Options are the rules, in BDS's order.
-func (teleportRules) Options(command.Source) []string {
-	return []string{"teleport_rider", "teleport_ride"}
-}
+func (teleportRules) Type() string { return commandenum.TeleportRules }
 
 // fillType is what /ride start_riding does with more riders than seats.
 type fillType string
 
 // Of the two fill types, until_full is the default.
-const fillIfGroupFits fillType = "if_group_fits"
+const fillIfGroupFits fillType = commandword.IfGroupFits
 
 // Type is the enum's name in BDS.
-func (fillType) Type() string { return "FillType" }
-
-// Options are the fill types, in BDS's order.
-func (fillType) Options(command.Source) []string { return []string{"until_full", "if_group_fits"} }
+func (fillType) Type() string { return commandenum.FillType }
 
 // rideRules is which targets of /ride summon_ride keep what they ride.
 type rideRules string
 
 // The ride rules; with none given every target gets a new ride.
 const (
-	rideReassign rideRules = "reassign_rides"
-	rideSkip     rideRules = "skip_riders"
-	rideNoChange rideRules = "no_ride_change"
+	rideReassign rideRules = commandword.ReassignRides
+	rideSkip     rideRules = commandword.SkipRiders
+	rideNoChange rideRules = commandword.NoRideChange
 )
 
 // Type is the enum's name in BDS.
-func (rideRules) Type() string { return "RideRules" }
-
-// Options are the ride rules, in BDS's order.
-func (rideRules) Options(command.Source) []string {
-	return []string{string(rideNoChange), string(rideReassign), string(rideSkip)}
-}
+func (rideRules) Type() string { return commandenum.RideRules }
 
 // rideStart is /ride <riders> start_riding <ride> [teleportRules] [howToFill].
 type rideStart struct {
@@ -118,11 +108,11 @@ func (c rideStart) Run(src command.Source, out *command.Output) {
 		out.Fail(command.KeyNoTarget)
 		return
 	case len(c.Ride.List) > 1:
-		out.Fail("commands.ride.startRiding.tooManyRides")
+		out.Fail(messagekey.CommandsRideStartRidingTooManyRides)
 		return
 	}
 	if c.TeleportRules.Value == teleportRide && len(c.Riders.List) > 1 {
-		out.Fail("commands.ride.startRiding.tooManyRiders")
+		out.Fail(messagekey.CommandsRideStartRidingTooManyRiders)
 		return
 	}
 	h, ok := hostOf(src, out)
@@ -164,13 +154,13 @@ func (c rideStart) seat(h *player.Host, out *command.Output, on command.Target, 
 	seats, taken, ok := player.TargetSeats(on)
 	switch {
 	case !ok:
-		out.Fail("commands.ride.startRiding.notRideable")
+		out.Fail(messagekey.CommandsRideStartRidingNotRideable)
 		return
 	case taken >= seats:
-		out.Fail("commands.ride.startRiding.rideFull")
+		out.Fail(messagekey.CommandsRideStartRidingRideFull)
 		return
 	case c.HowToFill.Value == fillIfGroupFits && seats < len(riders):
-		out.Fail("commands.ride.startRiding.groupDoesntFit")
+		out.Fail(messagekey.CommandsRideStartRidingGroupDoesntFit)
 		return
 	}
 	var seated, failed rideNames
@@ -194,10 +184,10 @@ func (c rideStart) seat(h *player.Host, out *command.Output, on command.Target, 
 			failed = append(failed, r.name)
 		}
 	}
-	seated.tell(out, "commands.ride.startRiding.success", true)
-	failed.tell(out, "commands.ride.startRiding.failure", false)
+	seated.tell(out, messagekey.CommandsRideStartRidingSuccess, true)
+	failed.tell(out, messagekey.CommandsRideStartRidingFailure, false)
 	if full {
-		out.Fail("commands.ride.startRiding.rideFullRidersLeft")
+		out.Fail(messagekey.CommandsRideStartRidingRideFullRidersLeft)
 	}
 }
 
@@ -235,7 +225,7 @@ func eachDone(src command.Source, targets []command.Target, fn func(t command.Ta
 
 // Run takes the riders off what they ride; nothing is told when none rode.
 func (c rideStop) Run(src command.Source, out *command.Output) {
-	eachDone(src, c.Riders.List, player.StopRiding).tell(out, "commands.ride.stopRiding.success", true)
+	eachDone(src, c.Riders.List, player.StopRiding).tell(out, messagekey.CommandsRideStopRidingSuccess, true)
 }
 
 // Run takes everyone off the rides; nothing is told when nobody rode them.
@@ -245,19 +235,16 @@ func (c rideEvict) Run(src command.Source, out *command.Output) {
 		out.Fail(command.KeyNoTarget)
 		return
 	}
-	eachDone(src, c.Rides.List, h.EvictRiders).tell(out, "commands.ride.evictRiders.success", true)
+	eachDone(src, c.Rides.List, h.EvictRiders).tell(out, messagekey.CommandsRideEvictRidersSuccess, true)
 }
 
 // summonable is the host and full name of an entity type /ride can summon; false, after the
 // failure is told, when it cannot be.
 func summonable(src command.Source, out *command.Output, typ command.EntityType) (*player.Host, string, bool) {
-	name := string(typ)
-	if !strings.Contains(name, ":") {
-		name = "minecraft:" + name
-	}
+	name := identifier.Full(string(typ))
 	h, ok := player.SourceHost(src)
 	if !ok || !h.CanSummon(name) {
-		out.Fail("commands.summon.failed")
+		out.Fail(messagekey.CommandsSummonFailed)
 		return nil, "", false
 	}
 	return h, name, true
@@ -284,7 +271,7 @@ func (c rideSummonRider) Run(src command.Source, out *command.Output) {
 		rider, made := h.SummonAt(t, typ, c.SpawnEvent.Value, c.NameTag.Value)
 		switch {
 		case !made:
-			out.Fail("commands.summon.failed")
+			out.Fail(messagekey.CommandsSummonFailed)
 			return
 		case player.StartRiding(rider, t, false):
 			done = append(done, name)
@@ -292,10 +279,10 @@ func (c rideSummonRider) Run(src command.Source, out *command.Output) {
 			failed = append(failed, name)
 		}
 	}
-	done.tell(out, "commands.ride.summonRider.success", true)
-	failed.tell(out, "commands.ride.summonRider.failed", false)
-	full.tell(out, "commands.ride.summonRider.fullRides", false)
-	none.tell(out, "commands.ride.summonRider.ridesWithNoRideableComp", false)
+	done.tell(out, messagekey.CommandsRideSummonRiderSuccess, true)
+	failed.tell(out, messagekey.CommandsRideSummonRiderFailed, false)
+	full.tell(out, messagekey.CommandsRideSummonRiderFullRides, false)
+	none.tell(out, messagekey.CommandsRideSummonRiderRidesWithNoRideableComp, false)
 }
 
 // kept reports whether the rules leave a target as it is: skip_riders one that rides,
@@ -326,11 +313,11 @@ func (c rideSummonRide) Run(src command.Source, out *command.Output) {
 		}
 		on, made := h.SummonAt(t, typ, c.SpawnEvent.Value, c.NameTag.Value)
 		if !made {
-			out.Fail("commands.summon.failed")
+			out.Fail(messagekey.CommandsSummonFailed)
 			return
 		}
 		if _, _, rideable := player.TargetSeats(on); !rideable {
-			out.Fail("commands.ride.summonRide.notRideable")
+			out.Fail(messagekey.CommandsRideSummonRideNotRideable)
 			return
 		}
 		if player.StartRiding(t, on, false) {
@@ -339,7 +326,7 @@ func (c rideSummonRide) Run(src command.Source, out *command.Output) {
 			failed = append(failed, t.Name())
 		}
 	}
-	done.tell(out, "commands.ride.summonRide.success", true)
-	failed.tell(out, "commands.ride.summonRide.failed", false)
-	kept.tell(out, "commands.ride.summonRide.skipped", true)
+	done.tell(out, messagekey.CommandsRideSummonRideSuccess, true)
+	failed.tell(out, messagekey.CommandsRideSummonRideFailed, false)
+	kept.tell(out, messagekey.CommandsRideSummonRideSkipped, true)
 }

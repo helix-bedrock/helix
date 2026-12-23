@@ -3,6 +3,9 @@ package vanilla
 import (
 	"strconv"
 
+	"github.com/helix-bedrock/helix-data/commandname"
+	"github.com/helix-bedrock/helix-data/commandword"
+	"github.com/helix-bedrock/helix-data/messagekey"
 	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/command"
 	"github.com/helix-bedrock/helix/game/daytime"
@@ -13,7 +16,7 @@ import (
 // built, and the numbers BDS refuses were not checked.
 
 var timeSpec = command.Spec{
-	Name: "time", Description: "commands.time.description", Permission: command.GameDirectors,
+	Name: commandname.Time, Permission: command.GameDirectors,
 	Overloads: []command.Runnable{timeSetName{}, timeSet{}, timeAdd{}, timeQuery{}},
 }
 
@@ -45,13 +48,18 @@ type timeQuery struct {
 type timeQueried string
 
 const (
-	queryDaytime  timeQueried = "daytime"
-	queryGametime timeQueried = "gametime"
-	queryDay      timeQueried = "day"
+	queryDaytime  timeQueried = commandword.Daytime
+	queryGametime timeQueried = commandword.Gametime
+	queryDay      timeQueried = commandword.Day
 )
 
+// timeLines are the answers to what can be asked.
+var timeLines = map[timeQueried]string{
+	queryDaytime: messagekey.CommandsTimeQueryDaytime, queryGametime: messagekey.CommandsTimeQueryGametime, queryDay: messagekey.CommandsTimeQueryDay,
+}
+
 // Type is the list's name.
-func (timeQueried) Type() string { return "TimeQuery" }
+func (timeQueried) Type() string { return enumTimeQuery }
 
 // Options are what can be asked.
 func (timeQueried) Options(command.Source) []string {
@@ -62,7 +70,7 @@ func (timeQueried) Options(command.Source) []string {
 func worldClock(src command.Source, out *command.Output) (*player.Host, *daytime.Clock) {
 	h, ok := player.SourceHost(src)
 	if !ok || h.Clock() == nil {
-		out.Fail("commands.generic.dimension.notFound")
+		out.Fail(messagekey.CommandsGenericDimensionNotFound)
 		return nil, nil
 	}
 	return h, h.Clock()
@@ -86,20 +94,20 @@ func (c timeSetName) Run(src command.Source, out *command.Output) {
 		return
 	}
 	time := daytime.NextOccurrence(clock.Time(), at)
-	setTime(h, time, out, "commands.time.set", time)
+	setTime(h, time, out, messagekey.CommandsTimeSet, time)
 }
 
 // Run sets the clock to a number of ticks.
 func (c timeSet) Run(src command.Source, out *command.Output) {
 	if h, _ := worldClock(src, out); h != nil && notNegative(out, c.Amount) {
-		setTime(h, c.Amount, out, "commands.time.set", c.Amount)
+		setTime(h, c.Amount, out, messagekey.CommandsTimeSet, c.Amount)
 	}
 }
 
 // Run moves the clock on.
 func (c timeAdd) Run(src command.Source, out *command.Output) {
 	if h, clock := worldClock(src, out); h != nil && notNegative(out, c.Amount) {
-		setTime(h, daytime.Added(clock.Time(), c.Amount), out, "commands.time.added", c.Amount)
+		setTime(h, daytime.Added(clock.Time(), c.Amount), out, messagekey.CommandsTimeAdded, c.Amount)
 	}
 }
 
@@ -108,7 +116,7 @@ func notNegative(out *command.Output, n int32) bool {
 	if n >= 0 {
 		return true
 	}
-	out.Fail("commands.generic.num.tooSmall", strconv.Itoa(int(n)), "0")
+	out.Fail(messagekey.CommandsGenericNumTooSmall, strconv.Itoa(int(n)), "0")
 	return false
 }
 
@@ -127,5 +135,5 @@ func (c timeQuery) Run(src command.Source, out *command.Output) {
 	default:
 		n = int64(clock.Time() % daytime.DayLength)
 	}
-	out.Success("commands.time.query."+string(c.Time), strconv.FormatInt(n, 10))
+	out.Success(timeLines[c.Time], strconv.FormatInt(n, 10))
 }

@@ -1,6 +1,9 @@
 package vanilla
 
 import (
+	"github.com/helix-bedrock/helix-data/commandname"
+	"github.com/helix-bedrock/helix-data/commandword"
+	"github.com/helix-bedrock/helix-data/messagekey"
 	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/command"
 	"github.com/helix-bedrock/helix/game/weather"
@@ -14,12 +17,12 @@ import (
 const weatherMaxTime = 1000000
 
 var weatherSpec = command.Spec{
-	Name: "weather", Description: "commands.weather.description", Permission: command.GameDirectors,
+	Name: commandname.Weather, Permission: command.GameDirectors,
 	Overloads: []command.Runnable{weatherSet{}, weatherQuery{}},
 }
 
 var toggleDownfall = command.Spec{
-	Name: "toggledownfall", Description: "commands.downfall.description", Permission: command.GameDirectors,
+	Name: commandname.Toggledownfall, Description: descriptionDownfall, Permission: command.GameDirectors,
 	Overloads: []command.Runnable{toggleDownfallRun{}},
 }
 
@@ -41,7 +44,7 @@ type toggleDownfallRun struct{}
 func worldWeather(src command.Source, out *command.Output) *weather.Weather {
 	h, ok := player.SourceHost(src)
 	if !ok || h.Weather() == nil {
-		out.Fail("commands.generic.dimension.notFound")
+		out.Fail(messagekey.CommandsGenericDimensionNotFound)
 		return nil
 	}
 	return h.Weather()
@@ -61,12 +64,12 @@ func (c weatherSet) Run(src command.Source, out *command.Output) {
 		return
 	}
 	var rain, thunder float32
-	key := "commands.weather.clear"
+	key := messagekey.CommandsWeatherClear
 	switch c.Type {
-	case "rain":
-		rain, key = 1, "commands.weather.rain"
-	case "thunder":
-		rain, thunder, key = 1, 1, "commands.weather.thunder"
+	case commandword.Rain:
+		rain, key = 1, messagekey.CommandsWeatherRain
+	case commandword.Thunder:
+		rain, thunder, key = 1, 1, messagekey.CommandsWeatherThunder
 	}
 	w.Set(d, d, rain, thunder)
 	out.Success(key)
@@ -78,14 +81,14 @@ func (weatherQuery) Run(src command.Source, out *command.Output) {
 	if w == nil {
 		return
 	}
-	name := "clear"
+	name := messagekey.CommandsWeatherQueryClear
 	switch w.Query() {
 	case weather.Raining:
-		name = "rain"
+		name = messagekey.CommandsWeatherQueryRain
 	case weather.Thundering:
-		name = "thunder"
+		name = messagekey.CommandsWeatherQueryThunder
 	}
-	out.Success("commands.weather.query", "%commands.weather.query."+name)
+	out.Success(messagekey.CommandsWeatherQuery, clientText+name)
 }
 
 // Run starts or stops the rain.
@@ -95,5 +98,5 @@ func (toggleDownfallRun) Run(src command.Source, out *command.Output) {
 		return
 	}
 	w.Toggle()
-	out.Success("commands.downfall.success")
+	out.Success(messagekey.CommandsDownfallSuccess)
 }

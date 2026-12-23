@@ -3,6 +3,10 @@ package vanilla
 import (
 	"strings"
 
+	"github.com/helix-bedrock/helix-data/commandenum"
+	"github.com/helix-bedrock/helix-data/commandname"
+	"github.com/helix-bedrock/helix-data/commandword"
+	"github.com/helix-bedrock/helix-data/messagekey"
 	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/command"
 	"github.com/helix-bedrock/protocol/packet"
@@ -14,12 +18,12 @@ import (
 // nothing; titleraw's game director level is assumed from its family (unconfirmed).
 
 var tellrawSpec = command.Spec{
-	Name: "tellraw", Description: "commands.tellraw.description", Permission: command.GameDirectors,
+	Name: commandname.Tellraw, Permission: command.GameDirectors,
 	Overloads: []command.Runnable{tellraw{}},
 }
 
 var titlerawSpec = command.Spec{
-	Name: "titleraw", Description: "commands.titleraw.description", Permission: command.GameDirectors,
+	Name: commandname.Titleraw, Permission: command.GameDirectors,
 	Overloads: []command.Runnable{titlerawClear{}, titlerawReset{}, titlerawText{}, titlerawTimes{}},
 }
 
@@ -53,10 +57,7 @@ func (c tellraw) Run(src command.Source, out *command.Output) {
 type titleKind string
 
 // Type is the list's name.
-func (titleKind) Type() string { return "TitleRawSet" }
-
-// Options are the places.
-func (titleKind) Options(command.Source) []string { return []string{"title", "subtitle", "actionbar"} }
+func (titleKind) Type() string { return commandenum.TitleRawSet }
 
 // titlerawText is /titleraw <player> <title|subtitle|actionbar> <raw json titleText>.
 type titlerawText struct {
@@ -78,9 +79,9 @@ func (c titlerawText) Run(src command.Source, out *command.Output) {
 	}
 	action := int32(packet.TitleActionTitleTextObject)
 	switch c.Kind {
-	case "subtitle":
+	case commandword.Subtitle:
 		action = packet.TitleActionSubtitleTextObject
-	case "actionbar":
+	case commandword.Actionbar:
 		action = packet.TitleActionActionbarTextObject
 	}
 	r := rawResolver{src: src, board: boardOf(src)}
@@ -129,7 +130,7 @@ func (c titlerawTimes) Run(_ command.Source, out *command.Output) {
 }
 
 // titlerawKey is what /titleraw answers with.
-const titlerawKey = "commands.titleraw.success"
+const titlerawKey = messagekey.CommandsTitlerawSuccess
 
 // titleEach sends each player its packet and says the command worked once with key, naming
 // them, as BDS does.

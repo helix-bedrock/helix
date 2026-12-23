@@ -1,12 +1,17 @@
 package vanilla
 
-import "github.com/helix-bedrock/helix/command"
+import (
+	"github.com/helix-bedrock/helix-data/commandname"
+	"github.com/helix-bedrock/helix-data/commandword"
+	"github.com/helix-bedrock/helix-data/messagekey"
+	"github.com/helix-bedrock/helix/command"
+)
 
 // /difficulty <peaceful|easy|normal|hard|p|e|n|h> and /difficulty <0-3>: sets the level's
 // difficulty for everyone and keeps it in level.dat.
 
 var difficultySpec = command.Spec{
-	Name: "difficulty", Description: "commands.difficulty.description", Permission: command.GameDirectors,
+	Name: commandname.Difficulty, Permission: command.GameDirectors,
 	Overloads: []command.Runnable{difficultyByName{}, difficultyByNumber{}},
 }
 
@@ -26,13 +31,13 @@ func difficultyNames() []string { return []string{"Peaceful", "Easy", "Normal", 
 // difficultyOf is the number of a difficulty by its name or first letter.
 func difficultyOf(name command.Difficulty) (int32, bool) {
 	switch name {
-	case "peaceful", "p":
+	case commandword.Peaceful, commandword.P:
 		return 0, true
-	case "easy", "e":
+	case commandword.Easy, commandword.E:
 		return 1, true
-	case "normal", "n":
+	case commandword.Normal, commandword.N:
 		return 2, true
-	case "hard", "h":
+	case commandword.Hard, commandword.H:
 		return 3, true
 	}
 	return 0, false
@@ -63,5 +68,5 @@ func setDifficulty(src command.Source, out *command.Output, d int32) {
 		return
 	}
 	h.SetDifficulty(d)
-	out.Success("commands.difficulty.success", difficultyNames()[d])
+	out.Success(messagekey.CommandsDifficultySuccess, difficultyNames()[d])
 }

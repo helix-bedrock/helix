@@ -4,6 +4,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/helix-bedrock/helix-data/commandname"
+	"github.com/helix-bedrock/helix-data/messagekey"
 	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/command"
 )
@@ -16,7 +18,7 @@ import (
 const giveMax = 0x7fff
 
 var give = command.Spec{
-	Name: "give", Description: "commands.give.description", Permission: command.GameDirectors,
+	Name: commandname.Give, Permission: command.GameDirectors,
 	Overloads: []command.Runnable{giveOverload{}},
 }
 
@@ -51,7 +53,7 @@ func (c giveOverload) Run(_ command.Source, out *command.Output) {
 		}
 		item, ok := p.Host().CommandItem(string(c.ItemName), 1, int16(data)) //nolint:gosec // checked above
 		if !ok {
-			out.Fail("commands.give.item.notFound", string(c.ItemName))
+			out.Fail(messagekey.CommandsGiveItemNotFound, string(c.ItemName))
 			return
 		}
 		if c.Components.Set {
@@ -69,14 +71,14 @@ func (c giveOverload) Run(_ command.Source, out *command.Output) {
 		out.Fail(command.KeyNoTarget)
 		return
 	}
-	out.Success("commands.give.success", shown, strconv.Itoa(int(amount)), strings.Join(names, ", "))
+	out.Success(messagekey.CommandsGiveSuccess, shown, strconv.Itoa(int(amount)), strings.Join(names, ", "))
 }
 
 // componentFailed reports components that could not be set: BDS's own message, or its
 // commands.generic.componentError when there was none.
 func componentFailed(out *command.Output, msg string) {
 	if msg == "" {
-		out.Fail("commands.generic.componentError")
+		out.Fail(messagekey.CommandsGenericComponentError)
 		return
 	}
 	out.Error(msg)
@@ -94,5 +96,5 @@ func giveItems(p *player.Player, item player.ItemStack, amount int32, name strin
 			p.Drop(rest)
 		}
 	}
-	p.MessageTranslated("commands.give.successRecipient", name, strconv.Itoa(int(amount)))
+	p.MessageTranslated(messagekey.CommandsGiveSuccessRecipient, name, strconv.Itoa(int(amount)))
 }

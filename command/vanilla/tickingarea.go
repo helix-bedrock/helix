@@ -5,6 +5,9 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/helix-bedrock/helix-data/commandenum"
+	"github.com/helix-bedrock/helix-data/commandname"
+	"github.com/helix-bedrock/helix-data/messagekey"
 	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/command"
 	"github.com/helix-bedrock/helix/game/tickingarea"
@@ -17,23 +20,20 @@ import (
 // the world.
 
 var tickingAreaSpec = command.Spec{
-	Name: "tickingarea", Description: "commands.tickingarea.description", Permission: command.GameDirectors,
+	Name: commandname.Tickingarea, Permission: command.GameDirectors,
 	Overloads: []command.Runnable{
 		taAddBox{}, taAddCircle{}, taRemovePos{}, taRemoveName{}, taRemoveAll{}, taList{}, taPreloadPos{}, taPreloadName{},
 	},
 }
 
-// taWord is one of /tickingarea's one-word enums: its BDS name and its word.
+// taWord is a word of one of /tickingarea's one-word enums.
 type taWord[T taWordKind] string
 
 // taWordKind names a one-word enum.
-type taWordKind interface{ names() (enum, word string) }
+type taWordKind interface{ enum() string }
 
 // Type is the enum's name in BDS.
-func (taWord[T]) Type() string { var k T; e, _ := k.names(); return e }
-
-// Options is the enum's one word.
-func (taWord[T]) Options(command.Source) []string { var k T; _, w := k.names(); return []string{w} }
+func (taWord[T]) Type() string { var k T; return k.enum() }
 
 type (
 	taAddKind       struct{}
@@ -45,13 +45,13 @@ type (
 	taAllDimsKind   struct{}
 )
 
-func (taAddKind) names() (string, string)       { return "TickingAreaModeAdd", "add" }
-func (taRemoveKind) names() (string, string)    { return "TickingAreaModeRemove", "remove" }
-func (taRemoveAllKind) names() (string, string) { return "TickingAreaModeRemoveAll", "remove_all" }
-func (taListKind) names() (string, string)      { return "TickingAreaModeList", "list" }
-func (taPreloadKind) names() (string, string)   { return "TickingAreaModePreload", "preload" }
-func (taCircleKind) names() (string, string)    { return "AddTickingAreaType", "circle" }
-func (taAllDimsKind) names() (string, string)   { return "AllDimensions", "all-dimensions" }
+func (taAddKind) enum() string       { return commandenum.TickingAreaModeAdd }
+func (taRemoveKind) enum() string    { return commandenum.TickingAreaModeRemove }
+func (taRemoveAllKind) enum() string { return commandenum.TickingAreaModeRemoveAll }
+func (taListKind) enum() string      { return commandenum.TickingAreaModeList }
+func (taPreloadKind) enum() string   { return commandenum.TickingAreaModePreload }
+func (taCircleKind) enum() string    { return commandenum.AddTickingAreaType }
+func (taAllDimsKind) enum() string   { return commandenum.AllDimensions }
 
 // taAddBox is /tickingarea add <from> <to> [name] [preload].
 type taAddBox struct {
@@ -102,34 +102,34 @@ func addTickingArea(src command.Source, out *command.Output, a tickingarea.Area,
 	areas := h.TickingAreas()
 	switch {
 	case areas.Len() >= tickingarea.MaxAreas:
-		out.Fail("commands.tickingarea-add.failure", strconv.Itoa(tickingarea.MaxAreas))
+		out.Fail(messagekey.CommandsTickingareaAddFailure, strconv.Itoa(tickingarea.MaxAreas))
 		return
 	case a.ChunkCount() > tickingarea.MaxChunks && a.Circle:
-		out.Fail("commands.tickingarea-add.radiusfailure", strconv.Itoa(tickingarea.MaxRadius))
+		out.Fail(messagekey.CommandsTickingareaAddRadiusfailure, strconv.Itoa(tickingarea.MaxRadius))
 		return
 	case a.ChunkCount() > tickingarea.MaxChunks:
-		out.Fail("commands.tickingarea-add.chunkfailure", strconv.Itoa(tickingarea.MaxChunks))
+		out.Fail(messagekey.CommandsTickingareaAddChunkfailure, strconv.Itoa(tickingarea.MaxChunks))
 		return
 	}
 	a.Dimension, a.Preload = d.ID(), preload
 	if a.Name = name.Value; a.Name == "" {
 		a.Name = areas.FreeName(a.Dimension)
 	} else if areas.Named(a.Dimension, a.Name) {
-		out.Fail("commands.tickingarea-add.conflictingname", a.Name)
+		out.Fail(messagekey.CommandsTickingareaAddConflictingname, a.Name)
 		return
 	}
 	a = h.AddTickingArea(a)
-	key := "commands.tickingarea-add-bounds"
+	key, preloadKey := messagekey.CommandsTickingareaAddBoundsSuccess, messagekey.CommandsTickingareaAddBoundsPreloadSuccess
 	params := []string{coord(a.MinX), "0", coord(a.MinZ), coord(a.MaxX + 15), "0", coord(a.MaxZ + 15)}
 	if a.Circle {
 		x, z, r := a.Centre()
-		key = "commands.tickingarea-add-circle"
+		key, preloadKey = messagekey.CommandsTickingareaAddCircleSuccess, messagekey.CommandsTickingareaAddCirclePreloadSuccess
 		params = []string{coord(x), "0", coord(z), coord(r)}
 	}
 	if preload {
-		key += ".preload"
+		key = preloadKey
 	}
-	out.Success(key+".success", params...)
+	out.Success(key, params...)
 	inUse(out, areas)
 }
 
@@ -139,7 +139,7 @@ func tickingAreaHost(src command.Source, out *command.Output) (*player.Host, *wo
 	h, ok := player.SourceHost(src)
 	d := player.SourceDimension(src)
 	if !ok || d == nil {
-		out.Fail("commands.generic.dimension.notFound")
+		out.Fail(messagekey.CommandsGenericDimensionNotFound)
 		return nil, nil, false
 	}
 	return h, d, true
@@ -147,7 +147,7 @@ func tickingAreaHost(src command.Source, out *command.Output) (*player.Host, *wo
 
 // inUse is the line telling how many of the world's areas are used.
 func inUse(out *command.Output, areas *tickingarea.Areas) {
-	out.Success("commands.tickingarea.inuse", strconv.Itoa(areas.Len()), strconv.Itoa(tickingarea.MaxAreas))
+	out.Success(messagekey.CommandsTickingareaInuse, strconv.Itoa(areas.Len()), strconv.Itoa(tickingarea.MaxAreas))
 }
 
 // coord is a coordinate in decimal.
@@ -167,9 +167,9 @@ type taRemovePos struct {
 // Run removes every area of the dimension holding the block's chunk.
 func (c taRemovePos) Run(src command.Source, out *command.Output) {
 	at := cube.Pos(c.Position.Resolve(src))
-	removeTickingAreas(src, out, "commands.tickingarea-remove", func(a tickingarea.Area) bool {
+	removeTickingAreas(src, out, messagekey.CommandsTickingareaRemoveSuccess, func(a tickingarea.Area) bool {
 		return a.Contains(int32(at[0]), int32(at[2])) //nolint:gosec // block coordinates
-	}, "commands.tickingarea-remove.failure", blockWords(at)...)
+	}, messagekey.CommandsTickingareaRemoveFailure, blockWords(at)...)
 }
 
 // taRemoveName is /tickingarea remove <name>.
@@ -180,9 +180,9 @@ type taRemoveName struct {
 
 // Run removes the areas of the dimension so named.
 func (c taRemoveName) Run(src command.Source, out *command.Output) {
-	removeTickingAreas(src, out, "commands.tickingarea-remove", func(a tickingarea.Area) bool {
+	removeTickingAreas(src, out, messagekey.CommandsTickingareaRemoveSuccess, func(a tickingarea.Area) bool {
 		return strings.EqualFold(a.Name, c.Name)
-	}, "commands.tickingarea-remove.byname.failure", c.Name)
+	}, messagekey.CommandsTickingareaRemoveBynameFailure, c.Name)
 }
 
 // taRemoveAll is /tickingarea remove_all.
@@ -192,8 +192,8 @@ type taRemoveAll struct {
 
 // Run removes every area of the dimension.
 func (taRemoveAll) Run(src command.Source, out *command.Output) {
-	removeTickingAreas(src, out, "commands.tickingarea-remove_all", func(tickingarea.Area) bool { return true },
-		"commands.tickingarea.noneExist.currentDimension")
+	removeTickingAreas(src, out, messagekey.CommandsTickingareaRemoveAllSuccess, func(tickingarea.Area) bool { return true },
+		messagekey.CommandsTickingareaNoneExistCurrentDimension)
 }
 
 // removeTickingAreas removes the areas of the source's dimension that match and lists them,
@@ -208,7 +208,7 @@ func removeTickingAreas(src command.Source, out *command.Output, done string, ma
 		out.Fail(none, params...)
 		return
 	}
-	out.Success(done+".success", "")
+	out.Success(done, "")
 	out.Print(describeAreas(gone))
 	inUse(out, h.TickingAreas())
 }
@@ -229,16 +229,16 @@ func (c taList) Run(src command.Source, out *command.Output) {
 	all := areas.All()
 	if len(all) == 0 {
 		if c.All.Set {
-			out.Fail("commands.tickingarea-list.failure.allDimensions")
+			out.Fail(messagekey.CommandsTickingareaListFailureAllDimensions)
 		} else {
 			// The whole world's count decides, so an area elsewhere gives an empty list.
-			out.Fail("commands.tickingarea.noneExist.currentDimension")
+			out.Fail(messagekey.CommandsTickingareaNoneExistCurrentDimension)
 		}
 		return
 	}
-	key := "commands.tickingarea-list.success.allDimensions"
+	key := messagekey.CommandsTickingareaListSuccessAllDimensions
 	if !c.All.Set {
-		key = "commands.tickingarea-list.success.currentDimension"
+		key = messagekey.CommandsTickingareaListSuccessCurrentDimension
 		all = slices.DeleteFunc(all, func(a tickingarea.Area) bool { return a.Dimension != d.ID() })
 	}
 	out.Success(key, "")
@@ -289,7 +289,7 @@ type taPreloadPos struct {
 // Run tells or sets whether the areas holding the block preload.
 func (c taPreloadPos) Run(src command.Source, out *command.Output) {
 	at := cube.Pos(c.Position.Resolve(src))
-	preloadTickingAreas(src, out, c.Preload, "commands.tickingarea-preload.byposition.failure", blockWords(at)...)(func(a tickingarea.Area) bool {
+	preloadTickingAreas(src, out, c.Preload, messagekey.CommandsTickingareaPreloadBypositionFailure, blockWords(at)...)(func(a tickingarea.Area) bool {
 		return a.Contains(int32(at[0]), int32(at[2])) //nolint:gosec // block coordinates
 	})
 }
@@ -303,7 +303,7 @@ type taPreloadName struct {
 
 // Run tells or sets whether the area named preloads.
 func (c taPreloadName) Run(src command.Source, out *command.Output) {
-	preloadTickingAreas(src, out, c.Preload, "commands.tickingarea-preload.byname.failure", c.Name)(func(a tickingarea.Area) bool {
+	preloadTickingAreas(src, out, c.Preload, messagekey.CommandsTickingareaPreloadBynameFailure, c.Name)(func(a tickingarea.Area) bool {
 		return strings.EqualFold(a.Name, c.Name)
 	})
 }
@@ -328,9 +328,9 @@ func preloadTickingAreas(src command.Source, out *command.Output, set command.Op
 			}
 		}
 		if set.Set {
-			out.Success("commands.tickingarea-preload.success", "")
+			out.Success(messagekey.CommandsTickingareaPreloadSuccess, "")
 			out.Print(describeAreas(found))
 		}
-		out.Success("commands.tickingarea-preload.count", strconv.Itoa(count))
+		out.Success(messagekey.CommandsTickingareaPreloadCount, strconv.Itoa(count))
 	}
 }

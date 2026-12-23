@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/helix-bedrock/helix-data/commandword"
 )
 
 // Selector is a target as typed: @a, @p, @r, @e, @s or @initiator with its arguments, or
@@ -65,8 +67,24 @@ func (s Selector) String() string {
 	return b.String()
 }
 
+// The selectors BDS knows, as they are written after the @.
+const (
+	// SelectAll finds every player.
+	SelectAll = "a"
+	// SelectNearest finds the nearest player.
+	SelectNearest = "p"
+	// SelectRandom finds a random player.
+	SelectRandom = "r"
+	// SelectEntities finds every entity.
+	SelectEntities = "e"
+	// SelectSelf finds who runs the command.
+	SelectSelf = "s"
+	// SelectInitiator finds the player who started a dialogue.
+	SelectInitiator = "initiator"
+)
+
 // selectorKinds are the selectors BDS knows.
-var selectorKinds = []string{"a", "p", "r", "e", "s", "initiator"}
+var selectorKinds = []string{SelectAll, SelectNearest, SelectRandom, SelectEntities, SelectSelf, SelectInitiator}
 
 // ParseError is why an overload did not fit, at a place in the line.
 type ParseError struct {
@@ -254,9 +272,9 @@ func stateValue(tok string) (any, bool) {
 		return s, true
 	}
 	switch strings.ToLower(tok) {
-	case "true":
+	case commandword.True:
 		return true, true
-	case "false":
+	case commandword.False:
 		return false, true
 	}
 	v, err := strconv.ParseInt(tok, 10, 32)
@@ -540,7 +558,7 @@ func (m *matcher) read(sc *Scanner, p param) (reflect.Value, *ParseError) {
 		}
 		return reflect.ValueOf(Range(w)), nil
 	case kindLevels:
-		n := strings.TrimRight(w, "lL")
+		n := strings.TrimRight(w, levelsSuffix+strings.ToUpper(levelsSuffix))
 		v, err := strconv.ParseInt(n, 10, 32)
 		if err != nil || len(n) != len(w)-1 {
 			return reflect.Value{}, sc.syntaxAt(start)
@@ -554,9 +572,9 @@ func (m *matcher) read(sc *Scanner, p param) (reflect.Value, *ParseError) {
 		return reflect.ValueOf(v), nil
 	case kindBool:
 		switch strings.ToLower(w) {
-		case "true":
+		case commandword.True:
 			return reflect.ValueOf(true), nil
-		case "false":
+		case commandword.False:
 			return reflect.ValueOf(false), nil
 		}
 		return reflect.Value{}, sc.syntaxAt(start)

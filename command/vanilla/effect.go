@@ -3,6 +3,8 @@ package vanilla
 import (
 	"strconv"
 
+	"github.com/helix-bedrock/helix-data/commandname"
+	"github.com/helix-bedrock/helix-data/messagekey"
 	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/command"
 )
@@ -24,7 +26,7 @@ const (
 )
 
 var effectSpec = command.Spec{
-	Name: "effect", Description: "commands.effect.description", Permission: command.GameDirectors,
+	Name: commandname.Effect, Permission: command.GameDirectors,
 	Overloads: []command.Runnable{effectClear{}, effectGive{}, effectInfinite{}},
 }
 
@@ -67,16 +69,16 @@ func (c effectClear) Run(src command.Source, out *command.Output) {
 	onEachHolder(src, out, c.Player.List, func(h effectHolder) (string, []string, bool) {
 		if id == 0 {
 			if len(h.Effects()) == 0 {
-				return "commands.effect.failure.notActive.all", []string{h.Name()}, false
+				return messagekey.CommandsEffectFailureNotActiveAll, []string{h.Name()}, false
 			}
 			h.ClearEffects()
-			return "commands.effect.success.removed.all", []string{h.Name()}, true
+			return messagekey.CommandsEffectSuccessRemovedAll, []string{h.Name()}, true
 		}
 		if _, ok := h.Effect(id); !ok {
-			return "commands.effect.failure.notActive", []string{desc, h.Name()}, false
+			return messagekey.CommandsEffectFailureNotActive, []string{desc, h.Name()}, false
 		}
 		h.RemoveEffect(id)
-		return "commands.effect.success.removed", []string{desc, h.Name()}, true
+		return messagekey.CommandsEffectSuccessRemoved, []string{desc, h.Name()}, true
 	})
 }
 
@@ -89,12 +91,12 @@ func (c effectGive) Run(src command.Source, out *command.Output) {
 	if !inRange(out, seconds, 0, effectMaxSeconds) {
 		return
 	}
-	giveEffect(src, out, c.Player, string(c.Effect), seconds*ticksPerSecond, c.Amplifier, c.HideParticles, "commands.effect.success", strconv.Itoa(int(seconds)))
+	giveEffect(src, out, c.Player, string(c.Effect), seconds*ticksPerSecond, c.Amplifier, c.HideParticles, messagekey.CommandsEffectSuccess, strconv.Itoa(int(seconds)))
 }
 
 // Run gives each target the effect for good.
 func (c effectInfinite) Run(src command.Source, out *command.Output) {
-	giveEffect(src, out, c.Player, string(c.Effect), player.EffectInfinite, c.Amplifier, c.HideParticles, "commands.effect.success.infinite", "")
+	giveEffect(src, out, c.Player, string(c.Effect), player.EffectInfinite, c.Amplifier, c.HideParticles, messagekey.CommandsEffectSuccessInfinite, "")
 }
 
 // giveEffect is the work of both giving overloads. Seconds of 0 takes the effect away, as
@@ -116,10 +118,10 @@ func giveEffect(src command.Source, out *command.Output, targets command.Targets
 	onEachHolder(src, out, targets.List, func(h effectHolder) (string, []string, bool) {
 		if ticks == 0 {
 			if _, ok := h.Effect(e.ID); !ok {
-				return "commands.effect.failure.notActive", []string{desc, h.Name()}, false
+				return messagekey.CommandsEffectFailureNotActive, []string{desc, h.Name()}, false
 			}
 			h.RemoveEffect(e.ID)
-			return "commands.effect.success.removed", []string{desc, h.Name()}, true
+			return messagekey.CommandsEffectSuccessRemoved, []string{desc, h.Name()}, true
 		}
 		h.GiveEffect(player.ActiveEffect{ID: e.ID, Amplifier: amp, Duration: ticks, Hidden: hide.Set && hide.Value})
 		params := []string{desc, level, h.Name()}
@@ -137,7 +139,7 @@ func effectOf(src command.Source, name string, out *command.Output) (player.Effe
 			return e, true
 		}
 	}
-	out.Fail("commands.effect.notFound", name)
+	out.Fail(messagekey.CommandsEffectNotFound, name)
 	return player.Effect{}, false
 }
 
@@ -171,7 +173,7 @@ func onEachHolder(src command.Source, out *command.Output, targets []command.Tar
 			continue
 		}
 		if !et.IsMob() {
-			out.Fail("commands.effect.failure.notAMob", et.Name())
+			out.Fail(messagekey.CommandsEffectFailureNotAMob, et.Name())
 			continue
 		}
 		if !player.OnSource(src, et) {

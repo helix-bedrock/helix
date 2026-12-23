@@ -5,6 +5,10 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/helix-bedrock/helix-data/commandenum"
+	"github.com/helix-bedrock/helix-data/commandname"
+	"github.com/helix-bedrock/helix-data/commandword"
+	"github.com/helix-bedrock/helix-data/messagekey"
 	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/command"
 )
@@ -13,7 +17,7 @@ import (
 // selector argument tag= looks for.
 
 var tagSpec = command.Spec{
-	Name: "tag", Description: "commands.tag.description", Permission: command.GameDirectors,
+	Name: commandname.Tag, Permission: command.GameDirectors,
 	Overloads: []command.Runnable{tagChange{}, tagList{}},
 }
 
@@ -21,16 +25,20 @@ var tagSpec = command.Spec{
 type tagAction string
 
 // Type is the enum's name in BDS.
-func (tagAction) Type() string { return "TagChangeAction" }
+func (tagAction) Type() string { return commandenum.TagChangeAction }
 
-// Options are the actions.
-func (tagAction) Options(command.Source) []string { return []string{"add", "remove"} }
+// tagLines are the answers to a change of tags, by the action: when no target changed, when one
+// did and when more did.
+var tagLines = map[tagAction]struct{ failed, one, more string }{
+	commandword.Add:    {messagekey.CommandsTagAddFailed, messagekey.CommandsTagAddSuccessSingle, messagekey.CommandsTagAddSuccessMultiple},
+	commandword.Remove: {messagekey.CommandsTagRemoveFailed, messagekey.CommandsTagRemoveSuccessSingle, messagekey.CommandsTagRemoveSuccessMultiple},
+}
 
 // tagName is a tag.
 type tagName string
 
 // Type is the enum's name in BDS.
-func (tagName) Type() string { return "TagValues" }
+func (tagName) Type() string { return commandenum.TagValues }
 
 // Dynamic makes it a list of suggestions: any word is a tag.
 func (tagName) Dynamic() {}
@@ -60,18 +68,18 @@ func (c tagChange) Run(_ command.Source, out *command.Output) {
 		if e == nil {
 			continue
 		}
-		if c.Action == "add" && e.AddTag(string(c.Name)) || c.Action == "remove" && e.RemoveTag(string(c.Name)) {
+		if c.Action == commandword.Add && e.AddTag(string(c.Name)) || c.Action == commandword.Remove && e.RemoveTag(string(c.Name)) {
 			changed = append(changed, t.Name())
 		}
 	}
-	key := "commands.tag." + string(c.Action)
+	lines := tagLines[c.Action]
 	switch len(changed) {
 	case 0:
-		out.Fail(key + ".failed")
+		out.Fail(lines.failed)
 	case 1:
-		out.Success(key+".success.single", string(c.Name), changed[0])
+		out.Success(lines.one, string(c.Name), changed[0])
 	default:
-		out.Success(key+".success.multiple", string(c.Name), strconv.Itoa(len(changed)))
+		out.Success(lines.more, string(c.Name), strconv.Itoa(len(changed)))
 	}
 }
 
@@ -94,15 +102,15 @@ func (c tagList) Run(_ command.Source, out *command.Output) {
 		seen[t] = true
 		return was
 	})
-	key, who := "commands.tag.list.single.", list[0].Name()
+	none, some, who := messagekey.CommandsTagListSingleEmpty, messagekey.CommandsTagListSingleSuccess, list[0].Name()
 	if len(list) > 1 {
-		key, who = "commands.tag.list.multiple.", strconv.Itoa(len(list))
+		none, some, who = messagekey.CommandsTagListMultipleEmpty, messagekey.CommandsTagListMultipleSuccess, strconv.Itoa(len(list))
 	}
 	if len(tags) == 0 {
-		out.Success(key+"empty", who)
+		out.Success(none, who)
 		return
 	}
-	out.Success(key+"success", who, strconv.Itoa(len(tags)), "§a"+strings.Join(tags, "§r, §a")+"§r")
+	out.Success(some, who, strconv.Itoa(len(tags)), "§a"+strings.Join(tags, "§r, §a")+"§r")
 }
 
 // tagged is what has tags.

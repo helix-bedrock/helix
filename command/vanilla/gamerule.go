@@ -4,6 +4,10 @@ import (
 	"encoding/json"
 	"strconv"
 
+	"github.com/helix-bedrock/helix-data/commandenum"
+	"github.com/helix-bedrock/helix-data/commandname"
+	"github.com/helix-bedrock/helix-data/commandword"
+	"github.com/helix-bedrock/helix-data/messagekey"
 	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/command"
 	"github.com/helix-bedrock/helix/game/daytime"
@@ -14,7 +18,7 @@ import (
 // /gamerule and /daylock as BDS 1.26.70 has them: what they answer is what it answered.
 
 var gameRuleSpec = command.Spec{
-	Name: "gamerule", Description: "commands.gamerule.description", Permission: command.GameDirectors,
+	Name: commandname.Gamerule, Permission: command.GameDirectors,
 	Overloads: []command.Runnable{gameRuleList{}, gameRuleWaypoints{}, gameRuleBool{}, gameRuleInt{}},
 }
 
@@ -32,10 +36,7 @@ func (gameRuleList) Run(src command.Source, out *command.Output) {
 type waypointsRule string
 
 // Type is the enum's name in BDS.
-func (waypointsRule) Type() string { return "playerwaypointsRule" }
-
-// Options is the one rule.
-func (waypointsRule) Options(command.Source) []string { return []string{"playerwaypoints"} }
+func (waypointsRule) Type() string { return commandenum.PlayerwaypointsRule }
 
 // AsTyped keeps the case the rule was typed in, which BDS answers with.
 func (waypointsRule) AsTyped() {}
@@ -44,10 +45,7 @@ func (waypointsRule) AsTyped() {}
 type waypointsValue string
 
 // Type is the enum's name in BDS.
-func (waypointsValue) Type() string { return "playerwaypointsValues" }
-
-// Options are the values.
-func (waypointsValue) Options(command.Source) []string { return []string{"everyone", "off"} }
+func (waypointsValue) Type() string { return commandenum.PlayerwaypointsValues }
 
 // gameRuleWaypoints is /gamerule playerwaypoints <everyone|off>.
 type gameRuleWaypoints struct {
@@ -63,11 +61,11 @@ func (c gameRuleWaypoints) Run(src command.Source, out *command.Output) {
 	}
 	h.SetGameRules(func(r *gamerule.Rules) {
 		r.PlayerWaypoints = 0
-		if c.Value == "everyone" {
+		if c.Value == commandword.Everyone {
 			r.PlayerWaypoints = 1
 		}
 	})
-	out.Success("commands.gamerule.success", string(c.Rule), string(c.Value))
+	out.Success(messagekey.CommandsGameruleSuccess, string(c.Rule), string(c.Value))
 }
 
 // gameRuleBool is /gamerule <rule> [true|false].
@@ -85,7 +83,7 @@ func (c gameRuleBool) Run(src command.Source, out *command.Output) {
 		tellRule(h, u, string(c.Rule), out)
 	case ruleAllowed(src, u, string(c.Rule), out):
 		h.SetGameRules(func(r *gamerule.Rules) { *u.Bool(r) = c.Value.Value })
-		out.Success("commands.gamerule.success", string(c.Rule), strconv.FormatBool(c.Value.Value))
+		out.Success(messagekey.CommandsGameruleSuccess, string(c.Rule), strconv.FormatBool(c.Value.Value))
 	}
 }
 
@@ -104,7 +102,7 @@ func (c gameRuleInt) Run(src command.Source, out *command.Output) {
 		tellRule(h, u, string(c.Rule), out)
 	case ruleAllowed(src, u, string(c.Rule), out) && inRange(out, c.Value.Value, u.Min, u.Max):
 		h.SetGameRules(func(r *gamerule.Rules) { *u.Int(r) = c.Value.Value })
-		out.Success("commands.gamerule.success", string(c.Rule), strconv.Itoa(int(c.Value.Value)))
+		out.Success(messagekey.CommandsGameruleSuccess, string(c.Rule), strconv.Itoa(int(c.Value.Value)))
 	}
 }
 
@@ -119,7 +117,7 @@ func cheatsAllowed(src command.Source) bool {
 // cheats and they are off.
 func ruleAllowed(src command.Source, u *gamerule.Rule, typed string, out *command.Output) bool {
 	if u.Cheat && !cheatsAllowed(src) {
-		out.Fail("commands.gamerule.type.nocheatsenabled", typed)
+		out.Fail(messagekey.CommandsGameruleTypeNocheatsenabled, typed)
 		return false
 	}
 	return true
@@ -134,7 +132,7 @@ func findRule(src command.Source, out *command.Output, name string) (*player.Hos
 	}
 	u, ok := gamerule.Find(name)
 	if !ok {
-		out.Fail("commands.gamerule.type.invalid", name)
+		out.Fail(messagekey.CommandsGameruleTypeInvalid, name)
 		return nil, nil
 	}
 	return h, u
@@ -150,7 +148,7 @@ func tellRule(h *player.Host, u *gamerule.Rule, typed string, out *command.Outpu
 func hostOf(src command.Source, out *command.Output) (*player.Host, bool) {
 	h, ok := player.SourceHost(src)
 	if !ok {
-		out.Fail("commands.generic.dimension.notFound")
+		out.Fail(messagekey.CommandsGenericDimensionNotFound)
 	}
 	return h, ok
 }
@@ -159,7 +157,7 @@ func hostOf(src command.Source, out *command.Output) (*player.Host, bool) {
 const dayLockTime = 6000
 
 var dayLockSpec = command.Spec{
-	Name: "daylock", Aliases: []string{"alwaysday"}, Description: "commands.daylock.description", Permission: command.GameDirectors,
+	Name: commandname.Daylock, Permission: command.GameDirectors,
 	Overloads: []command.Runnable{dayLock{}},
 }
 
@@ -175,9 +173,9 @@ func (c dayLock) Run(src command.Source, out *command.Output) {
 	if h == nil {
 		return
 	}
-	lock, key := !c.Lock.Set || c.Lock.Value, "commands.always.day.unlocked"
+	lock, key := !c.Lock.Set || c.Lock.Value, messagekey.CommandsAlwaysDayUnlocked
 	if lock {
-		key = "commands.always.day.locked"
+		key = messagekey.CommandsAlwaysDayLocked
 		h.SetTime(daytime.NextOccurrence(clock.Time(), dayLockTime))
 	}
 	h.SetGameRules(func(r *gamerule.Rules) { r.DoDayLightCycle = !lock })
@@ -192,15 +190,15 @@ func tellObject(src command.Source, key string, params ...string) {
 	if !ok || !p.Host().GameRules().SendCommandFeedback {
 		return
 	}
-	with := map[string]any{"rawtext": nil}
+	with := map[string]any{rawKeyRawText: nil}
 	if len(params) > 0 {
 		list := make([]map[string]string, len(params))
 		for i, s := range params {
-			list[i] = map[string]string{"text": s}
+			list[i] = map[string]string{rawKeyText: s}
 		}
-		with["rawtext"] = list
+		with[rawKeyRawText] = list
 	}
-	msg, err := json.Marshal(map[string]any{"rawtext": []any{map[string]any{"translate": key, "with": with}}})
+	msg, err := json.Marshal(map[string]any{rawKeyRawText: []any{map[string]any{rawKeyTranslate: key, rawKeyWith: with}}})
 	if err != nil {
 		return
 	}

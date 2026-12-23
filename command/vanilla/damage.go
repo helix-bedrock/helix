@@ -1,7 +1,9 @@
 package vanilla
 
 import (
-	"github.com/helix-bedrock/helix-data/data"
+	"github.com/helix-bedrock/helix-data/commandname"
+	"github.com/helix-bedrock/helix-data/commandword"
+	"github.com/helix-bedrock/helix-data/messagekey"
 	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/command"
 )
@@ -9,7 +11,7 @@ import (
 // /damage as BDS 1.26.70 has it.
 
 var damageSpec = command.Spec{
-	Name: "damage", Description: "commands.damage.description", Permission: command.GameDirectors,
+	Name: commandname.Damage, Permission: command.GameDirectors,
 	Overloads: []command.Runnable{damagePlain{}, damageBy{}},
 }
 
@@ -17,12 +19,7 @@ var damageSpec = command.Spec{
 type damageCause string
 
 // Type is the enum's name in BDS.
-func (damageCause) Type() string { return string(data.EnumDamageCauses) }
-
-// Options are the causes, in BDS's order.
-func (damageCause) Options(command.Source) []string {
-	return enumWords(data.EnumDamageCauses)
-}
+func (damageCause) Type() string { return command.EnumDamageCause }
 
 // damagePlain is /damage <target> <amount> [cause].
 type damagePlain struct {
@@ -42,7 +39,7 @@ type damageBy struct {
 
 // Run hurts the targets by nobody.
 func (c damagePlain) Run(src command.Source, out *command.Output) {
-	cause := damageCause("none")
+	cause := damageCause(commandword.None)
 	if c.Cause.Set {
 		cause = c.Cause.Value
 	}
@@ -55,7 +52,7 @@ func (c damageBy) Run(src command.Source, out *command.Output) {
 	case c.Amount < 0:
 		inRange(out, c.Amount, 0, c.Amount)
 	case len(c.Damager.List) > 1:
-		out.Fail("commands.damage.tooManySources")
+		out.Fail(messagekey.CommandsDamageTooManySources)
 	default:
 		damage(src, out, c.Target.List, c.Amount, c.Cause, c.Damager.List[0])
 	}
@@ -70,7 +67,7 @@ func damage(src command.Source, out *command.Output, targets []command.Target, a
 	cause, _ := player.DamageCauseNamed(string(name)) // the parser only lets known names in
 	const done, failed = 0, 1
 	tally(src, out, targets, []verdict{
-		{key: "commands.damage.success", ok: true}, {key: "commands.damage.failed"},
+		{key: messagekey.CommandsDamageSuccess, ok: true}, {key: messagekey.CommandsDamageFailed},
 	}, func(t command.Target) int {
 		if player.DamageTarget(t, float32(amount), cause, by) {
 			return done

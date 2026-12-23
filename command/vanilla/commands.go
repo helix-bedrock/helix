@@ -5,11 +5,12 @@
 package vanilla
 
 import (
-	"slices"
+	"cmp"
+	"fmt"
 	"strconv"
-	"sync"
 
 	"github.com/helix-bedrock/helix-data/data"
+	"github.com/helix-bedrock/helix-data/messagekey"
 	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/command"
 )
@@ -85,17 +86,19 @@ var all = []command.Spec{
 	spreadPlayersSpec,
 }
 
-// withoutCheats are the commands players may run while the world's cheats are off, as BDS marks
-// them.
-var withoutCheats = map[string]bool{
-	"deop": true, "gamerule": true, "kick": true, "list": true, "me": true, "msg": true, "op": true,
-	"permission": true, "say": true, "tellraw": true,
-}
-
-// Register puts every built-in command on a Setup.
+// Register puts every built-in command on a Setup. What a spec leaves out is what BDS says about
+// the command: its description and other names, and whether it works without cheats.
 func Register(s *player.Setup) error {
+	list, err := data.CommandList()
+	if err != nil {
+		return fmt.Errorf("helix: commands: %w", err)
+	}
 	for _, spec := range all {
-		spec.Cheat = !withoutCheats[spec.Name]
+		as := list[cmp.Or(sameAs[spec.Name], spec.Name)]
+		if spec.Description == "" {
+			spec.Description, spec.Aliases = as.Description, as.OtherNames()
+		}
+		spec.Cheat = !as.WithoutCheats()
 		if err := player.Commands(s).Add(Owner, spec); err != nil {
 			return err
 		}
@@ -107,10 +110,10 @@ func Register(s *player.Setup) error {
 func inRange(out *command.Output, v, lo, hi int32) bool {
 	switch {
 	case v < lo:
-		out.Fail("commands.generic.num.tooSmall", strconv.Itoa(int(v)), strconv.Itoa(int(lo)))
+		out.Fail(messagekey.CommandsGenericNumTooSmall, strconv.Itoa(int(v)), strconv.Itoa(int(lo)))
 		return false
 	case v > hi:
-		out.Fail("commands.generic.num.tooBig", strconv.Itoa(int(v)), strconv.Itoa(int(hi)))
+		out.Fail(messagekey.CommandsGenericNumTooBig, strconv.Itoa(int(v)), strconv.Itoa(int(hi)))
 		return false
 	}
 	return true
@@ -147,7 +150,7 @@ func onlyPlayers(out *command.Output, targets []command.Target) ([]*player.Playe
 	}
 	list := players(targets)
 	if len(list) != len(targets) {
-		out.Fail("commands.generic.targetNotPlayer")
+		out.Fail(messagekey.CommandsGenericTargetNotPlayer)
 		return nil, false
 	}
 	return list, true
@@ -157,10 +160,10 @@ func onlyPlayers(out *command.Output, targets []command.Target) ([]*player.Playe
 func floatInRange(out *command.Output, v, lo, hi float32) bool {
 	switch {
 	case v < lo:
-		out.Fail("commands.generic.num.tooSmall", twoDecimals(v), twoDecimals(lo))
+		out.Fail(messagekey.CommandsGenericNumTooSmall, twoDecimals(v), twoDecimals(lo))
 		return false
 	case v > hi:
-		out.Fail("commands.generic.num.tooBig", twoDecimals(v), twoDecimals(hi))
+		out.Fail(messagekey.CommandsGenericNumTooBig, twoDecimals(v), twoDecimals(hi))
 		return false
 	}
 	return true
@@ -199,18 +202,3 @@ func onEach(src command.Source, out *command.Output, targets []*player.Player, f
 		})
 	}
 }
-
-// enumLists reads the lists of the vanilla enums that are game data, once. A list helix-data does
-// not have is empty, and its command then refuses every word.
-var enumLists = sync.OnceValue(func() map[data.CommandEnum][]string {
-	lists := map[data.CommandEnum][]string{}
-	for _, e := range [...]data.CommandEnum{
-		data.EnumFeatures, data.EnumFeatureRules, data.EnumDamageCauses, data.EnumInputPermissions, data.EnumStructures,
-	} {
-		lists[e], _ = e.Values()
-	}
-	return lists
-})
-
-// enumWords are the words of an enum of enumLists in BDS's order, in a slice of the caller's own.
-func enumWords(e data.CommandEnum) []string { return slices.Clone(enumLists()[e]) }

@@ -20,6 +20,7 @@ import (
 	"sync/atomic"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix-data/messagekey"
 )
 
 // Permission is the command permission level a source needs, BDS's levels.
@@ -241,10 +242,12 @@ func NewManager(log *slog.Logger) *Manager {
 		log = slog.New(slog.DiscardHandler)
 	}
 	m := &Manager{log: log}
-	options := make(map[string][]string, len(vanillaEnums))
-	for k, v := range vanillaEnums {
-		options[k] = v
+	words, err := vanillaWords()
+	if err != nil {
+		log.Error("no lists of words for the commands", "err", err)
 	}
+	options := make(map[string][]string, len(words))
+	maps.Copy(options, words)
 	m.state.Store(&table{byName: map[string]*Command{}, options: options})
 	return m
 }
@@ -509,56 +512,56 @@ func (m *Manager) safeRun(c *Command, owner string, fn func(), out *Output) {
 // BDS's message keys, from its en_US.lang.
 const (
 	// KeyPermission is a command the source may not run (param: its name).
-	KeyPermission = "commands.generic.error.permissions"
+	KeyPermission = messagekey.CommandsGenericErrorPermissions
 	// KeySyntax is a line that does not read as the command (params: what stands before the
 	// wrong part, the part, what stands after it).
-	KeySyntax = "commands.generic.syntax"
+	KeySyntax = messagekey.CommandsGenericSyntax
 	// keyDisabled is a cheat command run while the world's cheats are off.
-	keyDisabled = "commands.generic.disabled"
+	keyDisabled = messagekey.CommandsGenericDisabled
 	// keyInvalidOperation is a /scoreboard players operation operator that is not one
 	// (param: the word typed).
-	keyInvalidOperation = "commands.scoreboard.players.operation.invalidOperation"
+	keyInvalidOperation = messagekey.CommandsScoreboardPlayersOperationInvalidOperation
 	// KeyDuplicateArg is a selector argument given twice that may be given once (param:
 	// the argument).
-	KeyDuplicateArg = "commands.generic.duplicateSelectorArgument"
+	KeyDuplicateArg = messagekey.CommandsGenericDuplicateSelectorArgument
 	// KeyException is a command that failed on its own mistake.
-	KeyException = "commands.generic.exception"
+	KeyException = messagekey.CommandsGenericException
 	// KeyNum is a number that is none or does not fit (param: the word typed).
-	KeyNum = "commands.generic.num.invalid"
+	KeyNum = messagekey.CommandsGenericNumInvalid
 	// KeyNoTarget is a selector nothing matches.
-	KeyNoTarget = "commands.generic.noTargetMatch"
+	KeyNoTarget = messagekey.CommandsGenericNoTargetMatch
 	// KeyNoPlayer is a player's name nobody online has.
-	KeyNoPlayer = "commands.generic.player.notFound"
+	KeyNoPlayer = messagekey.CommandsGenericPlayerNotFound
 
 	// KeyInvalidMode is a selector's m that is no game mode (param: the word typed).
-	KeyInvalidMode = "commands.gamemode.fail.invalid"
+	KeyInvalidMode = messagekey.CommandsGamemodeFailInvalid
 	// KeyRadiusNegative is a selector's r or rm below 0.
-	KeyRadiusNegative = "commands.generic.radiusNegative"
+	KeyRadiusNegative = messagekey.CommandsGenericRadiusNegative
 	// KeyRadiusError is a selector whose rm is above its r.
-	KeyRadiusError = "commands.generic.radiusError"
+	KeyRadiusError = messagekey.CommandsGenericRadiusError
 	// KeyRotationError is a selector's rx, rxm, ry or rym outside its range.
-	KeyRotationError = "commands.generic.rotationError"
+	KeyRotationError = messagekey.CommandsGenericRotationError
 	// KeyLevelError is a selector whose lm is above its l.
-	KeyLevelError = "commands.generic.levelError"
+	KeyLevelError = messagekey.CommandsGenericLevelError
 	// KeyTooManyNames is a selector with a second name it must match.
-	KeyTooManyNames = "commands.generic.tooManyNames"
+	KeyTooManyNames = messagekey.CommandsGenericTooManyNames
 	// KeyDuplicateType is a selector with a second type it must match.
-	KeyDuplicateType = "commands.generic.duplicateType"
+	KeyDuplicateType = messagekey.CommandsGenericDuplicateType
 	// KeyInvalidPlayerType is a type given to a selector that finds players only.
-	KeyInvalidPlayerType = "commands.generic.invalidPlayerType"
+	KeyInvalidPlayerType = messagekey.CommandsGenericInvalidPlayerType
 	// KeyItemMissing is a hasitem that names no item.
-	KeyItemMissing = "commands.hasitem.fail.noItem"
+	KeyItemMissing = messagekey.CommandsHasitemFailNoItem
 	// KeyItemNoLocation is a hasitem with a slot and no location.
-	KeyItemNoLocation = "commands.hasitem.fail.slotNoLocation"
+	KeyItemNoLocation = messagekey.CommandsHasitemFailSlotNoLocation
 	// KeyItemData is a hasitem whose data is not a whole number it takes.
-	KeyItemData = "commands.hasitem.fail.invalidData"
+	KeyItemData = messagekey.CommandsHasitemFailInvalidData
 	// KeyItemQuantity is a hasitem whose quantity is not a range it takes.
-	KeyItemQuantity = "commands.hasitem.fail.invalidQuantity"
+	KeyItemQuantity = messagekey.CommandsHasitemFailInvalidQuantity
 	// keyItemSlot is a hasitem whose slot is not a range it takes.
-	keyItemSlot = "commands.hasitem.fail.invalidSlot"
+	keyItemSlot = messagekey.CommandsHasitemFailInvalidSlot
 	// KeyInvalidPermission is a haspermission in another letter case than its own. BDS sends
 	// it without the word it is about.
-	KeyInvalidPermission = "commands.inputpermission.set.invalidfilter"
+	KeyInvalidPermission = messagekey.CommandsInputpermissionSetInvalidfilter
 	// TextCountZero is a selector with a count of 0. It has no key: BDS sends the words.
 	TextCountZero = "Entity count cannot be 0"
 )

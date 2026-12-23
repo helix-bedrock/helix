@@ -1,7 +1,9 @@
 package vanilla
 
 import (
-	"github.com/helix-bedrock/helix-data/data"
+	"github.com/helix-bedrock/helix-data/commandenum"
+	"github.com/helix-bedrock/helix-data/commandname"
+	"github.com/helix-bedrock/helix-data/messagekey"
 	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/command"
 	"github.com/helix-bedrock/helix/world"
@@ -12,7 +14,7 @@ import (
 // need structures assembled in a running world, which Helix does not have.
 
 var placeSpec = command.Spec{
-	Name: "place", Description: "commands.place.description", Permission: command.Admin,
+	Name: commandname.Place, Permission: command.Admin,
 	Overloads: []command.Runnable{placeFeature{}, placeFeatureRule{}},
 }
 
@@ -20,19 +22,13 @@ var placeSpec = command.Spec{
 type placeFeatureName string
 
 // Type is the enum's name in BDS.
-func (placeFeatureName) Type() string { return string(data.EnumFeatures) }
-
-// Options are the features BDS lists.
-func (placeFeatureName) Options(command.Source) []string { return enumWords(data.EnumFeatures) }
+func (placeFeatureName) Type() string { return commandenum.Features }
 
 // placeRuleName is a feature rule /place takes.
 type placeRuleName string
 
 // Type is the enum's name in BDS.
-func (placeRuleName) Type() string { return string(data.EnumFeatureRules) }
-
-// Options are the feature rules BDS lists.
-func (placeRuleName) Options(command.Source) []string { return enumWords(data.EnumFeatureRules) }
+func (placeRuleName) Type() string { return commandenum.FeatureRules }
 
 // placeFeature is /place feature <feature> [position].
 type placeFeature struct {
@@ -74,9 +70,9 @@ func placeAt(src command.Source, out *command.Output, at command.Optional[comman
 		case !ok || !s.loaded(box{pos.Add(cube.Pos{-1, 0, -1}), pos.Add(cube.Pos{1, 0, 1})}):
 			out.Fail(keyPlaceNotLoaded)
 		case place(s.h, s.r, pos):
-			out.Success("commands.place.success")
+			out.Success(messagekey.CommandsPlaceSuccess)
 		default:
-			out.Fail("commands.place.invalidposition.error")
+			out.Fail(messagekey.CommandsPlaceInvalidpositionError)
 		}
 	}
 	if player.SourceRegion(src) != nil {
@@ -87,4 +83,4 @@ func placeAt(src command.Source, out *command.Output, at command.Optional[comman
 }
 
 // keyPlaceNotLoaded is the answer for a place near chunks that are not loaded.
-const keyPlaceNotLoaded = "commands.place.chunknotloaded.error"
+const keyPlaceNotLoaded = messagekey.CommandsPlaceChunknotloadedError

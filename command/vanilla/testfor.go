@@ -4,6 +4,10 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/helix-bedrock/helix-data/commandenum"
+	"github.com/helix-bedrock/helix-data/commandname"
+	"github.com/helix-bedrock/helix-data/commandword"
+	"github.com/helix-bedrock/helix-data/messagekey"
 	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/command"
 	"github.com/helix-bedrock/world/cube"
@@ -12,7 +16,7 @@ import (
 // /testfor, /testforblock and /testforblocks as BDS 1.26.70 has them.
 
 var testForSpec = command.Spec{
-	Name: "testfor", Description: "commands.testfor.description", Permission: command.GameDirectors,
+	Name: commandname.Testfor, Permission: command.GameDirectors,
 	Overloads: []command.Runnable{testFor{}},
 }
 
@@ -24,7 +28,7 @@ type testFor struct {
 // Run names what the selector found, each a success of its own (measured on BDS 1.26.70);
 // finding nothing already failed the line.
 func (c testFor) Run(_ command.Source, out *command.Output) {
-	out.Success("commands.testfor.success", targetNames(c.Victim.List))
+	out.Success(messagekey.CommandsTestforSuccess, targetNames(c.Victim.List))
 	for range len(c.Victim.List) - 1 {
 		out.Succeed()
 	}
@@ -40,7 +44,7 @@ func targetNames(list []command.Target) string {
 }
 
 var testForBlockSpec = command.Spec{
-	Name: "testforblock", Description: "commands.testforblock.description", Permission: command.GameDirectors,
+	Name: commandname.Testforblock, Permission: command.GameDirectors,
 	Overloads: []command.Runnable{testForBlock{}},
 }
 
@@ -59,7 +63,7 @@ func (c testForBlock) Run(src command.Source, out *command.Output) {
 	pos := cube.Pos(c.Position.Resolve(src))
 	s, ok := spaceOf(src)
 	if !ok || !s.loaded(box{pos, pos}) {
-		out.Fail("commands.testforblock.outOfWorld")
+		out.Fail(messagekey.CommandsTestforblockOutOfWorld)
 		return
 	}
 	want, ok := s.block(out, c.TileName, c.BlockStates.Value)
@@ -74,16 +78,16 @@ func (c testForBlock) Run(src command.Source, out *command.Output) {
 	x, y, z := strconv.Itoa(pos[0]), strconv.Itoa(pos[1]), strconv.Itoa(pos[2])
 	switch {
 	case !want.SameType(s.h, got):
-		out.Fail("commands.testforblock.failed.tile", x, y, z, "%"+blocks.LangKey(got), "%"+blocks.LangKey(want.ID))
+		out.Fail(messagekey.CommandsTestforblockFailedTile, x, y, z, "%"+blocks.LangKey(got), "%"+blocks.LangKey(want.ID))
 	case !want.Matches(s.h, got):
-		out.Fail("commands.testforblock.failed.data", x, y, z)
+		out.Fail(messagekey.CommandsTestforblockFailedData, x, y, z)
 	default:
-		out.Success("commands.testforblock.success", x, y, z)
+		out.Success(messagekey.CommandsTestforblockSuccess, x, y, z)
 	}
 }
 
 var testForBlocksSpec = command.Spec{
-	Name: "testforblocks", Description: "commands.testforblocks.description", Permission: command.GameDirectors,
+	Name: commandname.Testforblocks, Permission: command.GameDirectors,
 	Overloads: []command.Runnable{testForBlocks{}},
 }
 
@@ -91,10 +95,7 @@ var testForBlocksSpec = command.Spec{
 type testMode string
 
 // Type is the enum's name in BDS.
-func (testMode) Type() string { return "TestForBlocksMode" }
-
-// Options are the modes.
-func (testMode) Options(command.Source) []string { return []string{"masked", "all"} }
+func (testMode) Type() string { return commandenum.TestForBlocksMode }
 
 // testForBlocks is /testforblocks <begin> <end> <destination> [masked|all].
 type testForBlocks struct {
@@ -113,11 +114,11 @@ func (c testForBlocks) Run(src command.Source, out *command.Output) {
 	from := boxOf(src, c.Begin, c.End)
 	to := from.at(cube.Pos(c.Destination.Resolve(src)))
 	if !ok || !s.inWorld(from) || !s.inWorld(to) {
-		out.Fail("commands.generic.outOfWorld")
+		out.Fail(messagekey.CommandsGenericOutOfWorld)
 		return
 	}
 	if n := from.volume(s.scanMax()); n > s.scanMax() {
-		out.Fail("commands.compare.tooManyBlocks", strconv.Itoa(n), strconv.Itoa(s.scanMax()))
+		out.Fail(messagekey.CommandsCompareTooManyBlocks, strconv.Itoa(n), strconv.Itoa(s.scanMax()))
 		return
 	}
 	air, count := s.h.Registry().Blocks.Air(), 0
@@ -127,16 +128,16 @@ func (c testForBlocks) Run(src command.Source, out *command.Output) {
 				a := cube.Pos{x, y, z}
 				b := cube.Pos{x + to.lo[0] - from.lo[0], y + to.lo[1] - from.lo[1], z + to.lo[2] - from.lo[2]}
 				ida, _ := s.r.Block(a, 0)
-				if ida == air && c.Mode.Value == "masked" {
+				if ida == air && c.Mode.Value == commandword.Masked {
 					continue
 				}
 				if idb, _ := s.r.Block(b, 0); ida != idb || !s.h.SameBlockData(s.r, a, b) {
-					out.Fail("commands.compare.failed")
+					out.Fail(messagekey.CommandsCompareFailed)
 					return
 				}
 				count++
 			}
 		}
 	}
-	out.Success("commands.compare.success", strconv.Itoa(count))
+	out.Success(messagekey.CommandsCompareSuccess, strconv.Itoa(count))
 }

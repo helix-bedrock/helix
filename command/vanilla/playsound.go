@@ -4,6 +4,8 @@ import (
 	"strconv"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix-data/commandname"
+	"github.com/helix-bedrock/helix-data/messagekey"
 	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/command"
 )
@@ -11,12 +13,12 @@ import (
 // /playsound and /stopsound as BDS 1.26.70 has them.
 
 var playSoundSpec = command.Spec{
-	Name: "playsound", Description: "commands.playsound.description", Permission: command.GameDirectors,
+	Name: commandname.Playsound, Permission: command.GameDirectors,
 	Overloads: []command.Runnable{playSound{}},
 }
 
 var stopSoundSpec = command.Spec{
-	Name: "stopsound", Description: "commands.stopsound.description", Permission: command.GameDirectors,
+	Name: commandname.Stopsound, Permission: command.GameDirectors,
 	Overloads: []command.Runnable{stopSound{}},
 }
 
@@ -73,11 +75,11 @@ func (c playSound) Run(src command.Source, out *command.Output) {
 	}
 	switch len(heard) {
 	case 0:
-		out.Fail("commands.playsound.failed")
+		out.Fail(messagekey.CommandsPlaysoundFailed)
 	case 1:
-		out.Success("commands.playsound.success.single", c.Sound, heard[0])
+		out.Success(messagekey.CommandsPlaysoundSuccessSingle, c.Sound, heard[0])
 	default:
-		out.Success("commands.playsound.success.multiple", c.Sound, strconv.Itoa(len(heard)))
+		out.Success(messagekey.CommandsPlaysoundSuccessMultiple, c.Sound, strconv.Itoa(len(heard)))
 	}
 }
 
@@ -103,8 +105,8 @@ func (c stopSound) Run(_ command.Source, out *command.Output) {
 		})
 	}
 	if c.Sound.Value == "" {
-		out.Success("commands.stopsound.success.all")
+		out.Success(messagekey.CommandsStopsoundSuccessAll)
 		return
 	}
-	out.Success("commands.stopsound.success", c.Sound.Value)
+	out.Success(messagekey.CommandsStopsoundSuccess, c.Sound.Value)
 }

@@ -8,8 +8,8 @@ import (
 
 // msgSpec is the /msg command spec.
 var msgSpec = command.Spec{
-	Name:        "msg",
-	Description: "commands.msg.description",
+	Name:        msgName,
+	Description: descriptionMsg,
 	Overloads: []command.Runnable{
 		msgCommand{},
 	},
@@ -25,11 +25,11 @@ type msgCommand struct {
 func (c msgCommand) Run(src command.Source, out *command.Output) {
 	p, ok := player.SourcePlayer(src)
 	if !ok {
-		out.Error("commands.generic.runsFromConsoleAndChat")
+		out.Error(keyConsoleAndChat)
 		return
 	}
 	if c.Message == "" {
-		out.Error("commands.msg.noMessage")
+		out.Error(keyNoMessage)
 		return
 	}
 	sent := false

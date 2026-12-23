@@ -6,6 +6,8 @@ import (
 	"strconv"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix-data/commandname"
+	"github.com/helix-bedrock/helix-data/messagekey"
 	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/command"
 	"github.com/helix-bedrock/helix/world"
@@ -26,7 +28,7 @@ const (
 )
 
 var spreadPlayersSpec = command.Spec{
-	Name: "spreadplayers", Description: "commands.spreadplayers.description", Permission: command.GameDirectors,
+	Name: commandname.Spreadplayers, Permission: command.GameDirectors,
 	Overloads: []command.Runnable{spreadPlayers{}},
 }
 
@@ -46,11 +48,11 @@ func (c spreadPlayers) Run(src command.Source, out *command.Output) {
 	x := c.X.Resolve(floorOf(at[0]))
 	z := c.Z.Resolve(floorOf(at[2]))
 	if c.SpreadDistance < 0 {
-		out.Fail("commands.generic.num.tooSmall", twoDecimals(c.SpreadDistance), twoDecimals(0))
+		out.Fail(messagekey.CommandsGenericNumTooSmall, twoDecimals(c.SpreadDistance), twoDecimals(0))
 		return
 	}
 	if least := c.SpreadDistance + 1; c.MaxRange < least {
-		out.Fail("commands.generic.num.tooSmall", twoDecimals(c.MaxRange), twoDecimals(least))
+		out.Fail(messagekey.CommandsGenericNumTooSmall, twoDecimals(c.MaxRange), twoDecimals(least))
 		return
 	}
 	if len(c.Victim.List) == 0 {
@@ -116,10 +118,10 @@ func (s *spread) run(src command.Source, out *command.Output, targets []command.
 	nearest, done := s.settle()
 	switch {
 	case !done && len(targets) == 1:
-		out.Fail("commands.spreadplayers.failure.players.unsafe", append(params, strconv.Itoa(spreadRounds))...)
+		out.Fail(messagekey.CommandsSpreadplayersFailurePlayersUnsafe, append(params, strconv.Itoa(spreadRounds))...)
 		return
 	case !done:
-		out.Fail("commands.spreadplayers.failure.players", append(params, twoDecimals(float32(nearest)))...)
+		out.Fail(messagekey.CommandsSpreadplayersFailurePlayers, append(params, twoDecimals(float32(nearest)))...)
 		return
 	}
 	for i, t := range targets {
@@ -127,7 +129,7 @@ func (s *spread) run(src command.Source, out *command.Output, targets []command.
 		y := s.column(p).y + 1
 		h.SpreadTo(t, mgl32.Vec3{float32(math.Floor(p.x) + 0.5), float32(y), float32(math.Floor(p.z) + 0.5)})
 	}
-	out.Success("commands.spreadplayers.success.players", params...)
+	out.Success(messagekey.CommandsSpreadplayersSuccessPlayers, params...)
 	countEach(out, len(targets))
 }
 

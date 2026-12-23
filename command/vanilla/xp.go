@@ -4,6 +4,8 @@ import (
 	"math"
 	"strconv"
 
+	"github.com/helix-bedrock/helix-data/commandname"
+	"github.com/helix-bedrock/helix-data/messagekey"
 	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/command"
 )
@@ -11,7 +13,7 @@ import (
 // /xp as BDS 1.26.70 has it.
 
 var xpSpec = command.Spec{
-	Name: "xp", Description: "commands.xp.description", Permission: command.GameDirectors,
+	Name: commandname.Xp, Permission: command.GameDirectors,
 	Overloads: []command.Runnable{xpPoints{}, xpLevels{}},
 }
 
@@ -34,10 +36,10 @@ func (c xpPoints) Run(src command.Source, out *command.Output) {
 		return
 	}
 	if c.Amount < 0 {
-		out.Fail("commands.xp.failure.widthdrawXp")
+		out.Fail(messagekey.CommandsXpFailureWidthdrawXp)
 		return
 	}
-	tally(src, out, asTargets(list), []verdict{{key: "commands.xp.success", ok: true, before: []string{strconv.Itoa(int(c.Amount))}}}, func(t command.Target) int {
+	tally(src, out, asTargets(list), []verdict{{key: messagekey.CommandsXpSuccess, ok: true, before: []string{strconv.Itoa(int(c.Amount))}}}, func(t command.Target) int {
 		t.(*player.Player).AddExperience(c.Amount) //nolint:forcetypeassert // from a list of players
 		return 0
 	})
@@ -50,9 +52,9 @@ func (c xpLevels) Run(src command.Source, out *command.Output) {
 		return
 	}
 	n := int64(c.Amount)
-	line := verdict{key: "commands.xp.success.levels", ok: true, before: []string{strconv.FormatInt(n, 10)}}
+	line := verdict{key: messagekey.CommandsXpSuccessLevels, ok: true, before: []string{strconv.FormatInt(n, 10)}}
 	if n < 0 {
-		line = verdict{key: "commands.xp.success.negative.levels", ok: true, before: []string{strconv.FormatInt(-n, 10)}}
+		line = verdict{key: messagekey.CommandsXpSuccessNegativeLevels, ok: true, before: []string{strconv.FormatInt(-n, 10)}}
 	}
 	tally(src, out, asTargets(list), []verdict{line}, func(t command.Target) int {
 		p := t.(*player.Player) //nolint:forcetypeassert // from a list of players

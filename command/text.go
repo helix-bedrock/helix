@@ -1,6 +1,8 @@
 package command
 
-import "strings"
+import (
+	"strings"
+)
 
 // The words BDS 1.26.70 takes for a string argument, as measured on the running server: letters,
 // digits and _-.()? and anything beyond ASCII, with a : inside, or one *. A number is not a

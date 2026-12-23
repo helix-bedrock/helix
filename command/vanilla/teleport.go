@@ -5,6 +5,9 @@ import (
 	"math"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix-data/commandenum"
+	"github.com/helix-bedrock/helix-data/commandname"
+	"github.com/helix-bedrock/helix-data/messagekey"
 	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/command"
 	"github.com/helix-bedrock/helix/world"
@@ -21,7 +24,7 @@ import (
 // forceProvidedPositionOnDimensionChange asks for.
 
 var teleport = command.Spec{
-	Name: "teleport", Aliases: []string{"tp"}, Description: "commands.tp.description", Permission: command.GameDirectors,
+	Name: commandname.Teleport, Permission: command.GameDirectors,
 	Overloads: []command.Runnable{
 		tpToPosition{}, tpToPositionRotated{}, tpToPositionFacingPosition{}, tpToPositionFacingEntity{},
 		tpVictimToPositionRotated{}, tpVictimToPosition{}, tpVictimToPositionFacingPosition{},
@@ -33,10 +36,7 @@ var teleport = command.Spec{
 type teleportFacing string
 
 // Type is the enum's name in BDS.
-func (teleportFacing) Type() string { return "TeleportFacing" }
-
-// Options is the enum's one word.
-func (teleportFacing) Options(command.Source) []string { return []string{"facing"} }
+func (teleportFacing) Type() string { return commandenum.TeleportFacing }
 
 // tpToPosition is /tp <destination: x y z> [checkForBlocks] [force...].
 type tpToPosition struct {
@@ -212,7 +212,7 @@ func facingPoint(at mgl32.Vec3) facingRule {
 // lookTarget is the eyes of the one entity a facing overload looks at.
 func lookTarget(out *command.Output, t command.Targets) (mgl32.Vec3, bool) {
 	if len(t.List) != 1 {
-		out.Fail("commands.generic.tooManyTargets")
+		out.Fail(messagekey.CommandsGenericTooManyTargets)
 		return mgl32.Vec3{}, false
 	}
 	feet, _, _, ok := player.TargetPosition(t.List[0])
@@ -253,14 +253,14 @@ func tpPosition(src command.Source, out *command.Output, list []command.Target, 
 	}
 	feet := dest.Resolve(src)
 	if check && !tpLoaded(src, world.BlockAt(feet)) {
-		out.Fail("commands.tp.outOfWorld")
+		out.Fail(messagekey.CommandsTpOutOfWorld)
 		return
 	}
 	names := targetNames(victims)
 	for _, v := range victims {
 		moveVictim(h, v, dim, feet, face)
 	}
-	out.Success("commands.tp.success.coordinates", names,
+	out.Success(messagekey.CommandsTpSuccessCoordinates, names,
 		fmt.Sprintf("%.2f", feet[0]), fmt.Sprintf("%.2f", feet[1]), fmt.Sprintf("%.2f", feet[2]))
 }
 
@@ -282,7 +282,7 @@ func tpLoaded(src command.Source, pos cube.Pos) bool {
 // tpEntity moves the victims to one entity, into its dimension if it is in another.
 func tpEntity(src command.Source, out *command.Output, list []command.Target, dest command.Targets) {
 	if len(dest.List) != 1 {
-		out.Fail("commands.generic.tooManyTargets")
+		out.Fail(messagekey.CommandsGenericTooManyTargets)
 		return
 	}
 	to := dest.List[0]
@@ -300,7 +300,7 @@ func tpEntity(src command.Source, out *command.Output, list []command.Target, de
 	for _, v := range victims {
 		moveVictim(h, v, dim, feet, keepRotation)
 	}
-	out.Success("commands.tp.success", names, toName)
+	out.Success(messagekey.CommandsTpSuccess, names, toName)
 }
 
 // moveVictim teleports a player, on its own region, or an entity, at once. Runs: the source's

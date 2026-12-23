@@ -8,6 +8,10 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/helix-bedrock/helix-data/commandenum"
+	"github.com/helix-bedrock/helix-data/commandname"
+	"github.com/helix-bedrock/helix-data/commandword"
+	"github.com/helix-bedrock/helix-data/messagekey"
 	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/command"
 	"github.com/helix-bedrock/helix/game/scoreboard"
@@ -18,7 +22,7 @@ import (
 // arithmetic. The rules are in helix-memory's scoreboard research note.
 
 var scoreboardSpec = command.Spec{
-	Name: "scoreboard", Description: "commands.scoreboard.description", Permission: command.GameDirectors,
+	Name: commandname.Scoreboard, Permission: command.GameDirectors,
 	Overloads: []command.Runnable{
 		sbObjectivesAdd{}, sbObjectivesRemove{}, sbObjectivesList{}, sbSetDisplayList{}, sbSetDisplayBelow{},
 		sbPlayersSet{}, sbPlayersAdd{}, sbPlayersRemove{}, sbPlayersReset{}, sbPlayersList{},
@@ -30,7 +34,7 @@ var scoreboardSpec = command.Spec{
 type objectiveName string
 
 // Type is the list's name, the soft enum BDS fills with the objectives.
-func (objectiveName) Type() string { return "ScoreboardObjectives" }
+func (objectiveName) Type() string { return commandenum.ScoreboardObjectives }
 
 // Dynamic makes the list a soft enum, sent again when objectives change.
 func (objectiveName) Dynamic() {}
@@ -53,7 +57,7 @@ func (objectiveName) Options(src command.Source) []string {
 type criteriaName string
 
 // Type is the list's name.
-func (criteriaName) Type() string { return "ScoreboardCriteria" }
+func (criteriaName) Type() string { return commandenum.ScoreboardCriteria }
 
 // Options are the criteria.
 func (criteriaName) Options(command.Source) []string { return []string{scoreboard.Criteria} }
@@ -62,7 +66,7 @@ func (criteriaName) Options(command.Source) []string { return []string{scoreboar
 type sidebarSlot string
 
 // Type is the list's name.
-func (sidebarSlot) Type() string { return "DisplaySlotSortable" }
+func (sidebarSlot) Type() string { return enumSidebarSlot }
 
 // Options are the slots.
 func (sidebarSlot) Options(command.Source) []string {
@@ -73,7 +77,7 @@ func (sidebarSlot) Options(command.Source) []string {
 type belowNameSlot string
 
 // Type is the list's name.
-func (belowNameSlot) Type() string { return "DisplaySlotNonSortable" }
+func (belowNameSlot) Type() string { return enumBelowNameSlot }
 
 // Options are the slots.
 func (belowNameSlot) Options(command.Source) []string { return []string{string(scoreboard.BelowName)} }
@@ -82,10 +86,12 @@ func (belowNameSlot) Options(command.Source) []string { return []string{string(s
 type sortOrder string
 
 // Type is the list's name.
-func (sortOrder) Type() string { return "ObjectiveSortOrder" }
+func (sortOrder) Type() string { return enumSortOrder }
 
 // Options are the orders.
-func (sortOrder) Options(command.Source) []string { return []string{"ascending", "descending"} }
+func (sortOrder) Options(command.Source) []string {
+	return []string{commandword.Ascending, commandword.Descending}
+}
 
 // boardOf is the world's scoreboard as a source reaches it; nil when it cannot.
 func boardOf(src command.Source) *scoreboard.Board {
@@ -124,14 +130,14 @@ func (c sbObjectivesAdd) Run(src command.Source, out *command.Output) {
 	}
 	switch err := b.AddObjective(c.Objective, display, string(c.Criteria)); {
 	case err == nil:
-		out.Success("commands.scoreboard.objectives.add.success", c.Objective)
+		out.Success(messagekey.CommandsScoreboardObjectivesAddSuccess, c.Objective)
 		refreshObjectives(src)
 	case errors.Is(err, scoreboard.ErrCriteria):
-		out.Fail("commands.scoreboard.objectives.add.wrongType", string(c.Criteria))
+		out.Fail(messagekey.CommandsScoreboardObjectivesAddWrongType, string(c.Criteria))
 	case errors.Is(err, scoreboard.ErrExists):
-		out.Fail("commands.scoreboard.objectives.add.alreadyExists", c.Objective)
+		out.Fail(messagekey.CommandsScoreboardObjectivesAddAlreadyExists, c.Objective)
 	case errors.Is(err, scoreboard.ErrName):
-		out.Fail("commands.scoreboard.objectives.add.needName")
+		out.Fail(messagekey.CommandsScoreboardObjectivesAddNeedName)
 	default:
 		out.Fail(keyNoBoard)
 	}
@@ -151,7 +157,7 @@ func (c sbObjectivesRemove) Run(src command.Source, out *command.Output) {
 		out.Fail(keyObjectiveNotFound, string(c.Objective))
 		return
 	}
-	out.Success("commands.scoreboard.objectives.remove.success", string(c.Objective))
+	out.Success(messagekey.CommandsScoreboardObjectivesRemoveSuccess, string(c.Objective))
 	refreshObjectives(src)
 }
 
@@ -169,13 +175,13 @@ func (sbObjectivesList) Run(src command.Source, out *command.Output) {
 		objs = b.Objectives()
 	}
 	if len(objs) == 0 {
-		out.Fail("commands.scoreboard.objectives.list.empty")
+		out.Fail(messagekey.CommandsScoreboardObjectivesListEmpty)
 		return
 	}
 	slices.SortFunc(objs, func(a, b scoreboard.Objective) int { return strings.Compare(a.Name, b.Name) })
-	out.Success("commands.scoreboard.objectives.list.count", strconv.Itoa(len(objs)))
+	out.Success(messagekey.CommandsScoreboardObjectivesListCount, strconv.Itoa(len(objs)))
 	for _, o := range objs {
-		out.Success("commands.scoreboard.objectives.list.entry", o.Name, o.DisplayName, o.Criteria)
+		out.Success(messagekey.CommandsScoreboardObjectivesListEntry, o.Name, o.DisplayName, o.Criteria)
 	}
 }
 
@@ -192,7 +198,7 @@ type sbSetDisplayList struct {
 // Run shows or clears the slot.
 func (c sbSetDisplayList) Run(src command.Source, out *command.Output) {
 	order := scoreboard.Descending
-	if c.Order.Set && c.Order.Value == "ascending" {
+	if c.Order.Set && c.Order.Value == commandword.Ascending {
 		order = scoreboard.Ascending
 	}
 	setDisplay(src, out, scoreboard.Slot(c.Slot), c.Objective, order)
@@ -220,28 +226,28 @@ func setDisplay(src command.Source, out *command.Output, slot scoreboard.Slot, o
 	}
 	if !obj.Set {
 		b.ClearDisplay(slot)
-		out.Success("commands.scoreboard.objectives.setdisplay.successCleared", string(slot))
+		out.Success(messagekey.CommandsScoreboardObjectivesSetdisplaySuccessCleared, string(slot))
 		return
 	}
 	if b.SetDisplay(slot, string(obj.Value), order) != nil {
 		out.Fail(keyObjectiveNotFound, string(obj.Value))
 		return
 	}
-	out.Success("commands.scoreboard.objectives.setdisplay.successSet", string(slot), string(obj.Value))
+	out.Success(messagekey.CommandsScoreboardObjectivesSetdisplaySuccessSet, string(slot), string(obj.Value))
 }
 
 // Message keys several subcommands use.
 const (
 	// keyObjectiveNotFound is an objective name not on the scoreboard (param: the name).
-	keyObjectiveNotFound = "commands.scoreboard.objectiveNotFound"
+	keyObjectiveNotFound = messagekey.CommandsScoreboardObjectiveNotFound
 	// keyNoBoard is shown when the source reaches no world, as BDS's generic failure.
 	keyNoBoard = command.KeyException
 	// keyScoreNotFound is a holder without a score (params: holder, objective).
-	keyScoreNotFound = "commands.scoreboard.players.score.notFound"
+	keyScoreNotFound = messagekey.CommandsScoreboardPlayersScoreNotFound
 	// keyListEmpty is a "*" that found no tracked identity.
-	keyListEmpty = "commands.scoreboard.players.list.empty"
+	keyListEmpty = messagekey.CommandsScoreboardPlayersListEmpty
 	// keyOverflow is an operation whose result does not fit a score.
-	keyOverflow = "commands.scoreboard.players.operation.integerOverflow"
+	keyOverflow = messagekey.CommandsScoreboardPlayersOperationIntegerOverflow
 )
 
 // offlinePlayerName is what a player identity is called while the player is not online:
@@ -318,7 +324,7 @@ func writable(src command.Source, out *command.Output, obj string) (*scoreboard.
 		return nil, false
 	}
 	if b.ReadOnly(obj) {
-		out.Fail("commands.scoreboard.objectiveReadOnly", obj)
+		out.Fail(messagekey.CommandsScoreboardObjectiveReadOnly, obj)
 		return nil, false
 	}
 	return b, true
@@ -335,7 +341,7 @@ type sbPlayersSet struct {
 
 // Run sets the scores.
 func (c sbPlayersSet) Run(src command.Source, out *command.Output) {
-	changeScores(src, out, c.Holders, string(c.Objective), "set", c.Score)
+	changeScores(src, out, c.Holders, string(c.Objective), commandword.Set, c.Score)
 }
 
 // sbPlayersAdd is /scoreboard players add <player> <objective> <count>.
@@ -349,7 +355,7 @@ type sbPlayersAdd struct {
 
 // Run adds to the scores.
 func (c sbPlayersAdd) Run(src command.Source, out *command.Output) {
-	changeScores(src, out, c.Holders, string(c.Objective), "add", c.Count)
+	changeScores(src, out, c.Holders, string(c.Objective), commandword.Add, c.Count)
 }
 
 // sbPlayersRemove is /scoreboard players remove <player> <objective> <count>.
@@ -363,7 +369,7 @@ type sbPlayersRemove struct {
 
 // Run takes from the scores.
 func (c sbPlayersRemove) Run(src command.Source, out *command.Output) {
-	changeScores(src, out, c.Holders, string(c.Objective), "remove", c.Count)
+	changeScores(src, out, c.Holders, string(c.Objective), commandword.Remove, c.Count)
 }
 
 // changeScores sets, adds or removes n for each holder, a missing score counting as 0.
@@ -386,9 +392,9 @@ func changeScores(src command.Source, out *command.Output, h command.ScoreHolder
 		var v int32
 		var err error
 		switch verb {
-		case "set":
+		case commandword.Set:
 			v, err = n, b.SetScore(obj, t.key, n)
-		case "add":
+		case commandword.Add:
 			v, err = b.AddScore(obj, t.key, n)
 		default:
 			v, err = b.RemoveScore(obj, t.key, n)
@@ -403,21 +409,31 @@ func changeScores(src command.Source, out *command.Output, h command.ScoreHolder
 	reportChange(out, verb, obj, done, name, n, last)
 }
 
+// changedLines are the answers to a change of scores: for one target and for more.
+type changedLines struct{ one, more string }
+
+// changeLines are the answers of set, add and remove, by the word.
+var changeLines = map[string]changedLines{
+	commandword.Set:    {messagekey.CommandsScoreboardPlayersSetSuccess, messagekey.CommandsScoreboardPlayersSetMultipleSuccess},
+	commandword.Add:    {messagekey.CommandsScoreboardPlayersAddSuccess, messagekey.CommandsScoreboardPlayersAddMultipleSuccess},
+	commandword.Remove: {messagekey.CommandsScoreboardPlayersRemoveSuccess, messagekey.CommandsScoreboardPlayersRemoveMultipleSuccess},
+}
+
 // reportChange gives BDS's one summary line of set, add and remove, after all targets:
 // none for no success, the single wording naming the target that worked (with its new
 // score) for one, the multiple wording with the count for more.
 func reportChange(out *command.Output, verb, obj string, done int, name string, n, last int32) {
-	key := "commands.scoreboard.players." + verb
+	lines := changeLines[verb]
 	switch {
 	case done == 0:
-	case done == 1 && verb == "set":
-		out.Success(key+".success", obj, name, itoa(n))
+	case done == 1 && verb == commandword.Set:
+		out.Success(lines.one, obj, name, itoa(n))
 	case done == 1:
-		out.Success(key+".success", itoa(n), obj, name, itoa(last))
-	case verb == "set":
-		out.Success(key+".multiple.success", obj, strconv.Itoa(done), itoa(n))
+		out.Success(lines.one, itoa(n), obj, name, itoa(last))
+	case verb == commandword.Set:
+		out.Success(lines.more, obj, strconv.Itoa(done), itoa(n))
 	default:
-		out.Success(key+".multiple.success", itoa(n), obj, strconv.Itoa(done))
+		out.Success(lines.more, itoa(n), obj, strconv.Itoa(done))
 	}
 }
 
@@ -428,9 +444,9 @@ func reportApplied(out *command.Output, obj string, done int, name string, first
 	switch done {
 	case 0:
 	case 1:
-		out.Success("commands.scoreboard.players.set.success", obj, name, itoa(first))
+		out.Success(messagekey.CommandsScoreboardPlayersSetSuccess, obj, name, itoa(first))
 	default:
-		out.Success("commands.scoreboard.players.operation.success", obj, strconv.Itoa(done))
+		out.Success(messagekey.CommandsScoreboardPlayersOperationSuccess, obj, strconv.Itoa(done))
 	}
 }
 
@@ -466,11 +482,11 @@ func (c sbPlayersReset) Run(src command.Source, out *command.Output) {
 	for _, t := range list {
 		if c.Objective.Set {
 			_ = b.ResetScore(obj, t.key)
-			out.Success("commands.scoreboard.players.resetscore.success", obj, t.name)
+			out.Success(messagekey.CommandsScoreboardPlayersResetscoreSuccess, obj, t.name)
 			continue
 		}
 		b.ResetScores(t.key)
-		out.Success("commands.scoreboard.players.reset.success", t.name)
+		out.Success(messagekey.CommandsScoreboardPlayersResetSuccess, t.name)
 	}
 }
 
@@ -499,7 +515,7 @@ func (c sbPlayersList) Run(src command.Source, out *command.Output) {
 		for i, id := range ids {
 			names[i] = identityName(src, id.Key)
 		}
-		out.Success("commands.scoreboard.players.list.count", strconv.Itoa(len(ids)), strings.Join(names, ", "))
+		out.Success(messagekey.CommandsScoreboardPlayersListCount, strconv.Itoa(len(ids)), strings.Join(names, ", "))
 		return
 	}
 	list, ok := holders(src, out, b, c.Holders.Value)
@@ -509,13 +525,13 @@ func (c sbPlayersList) Run(src command.Source, out *command.Output) {
 	for _, t := range list {
 		scores := b.ScoresOf(t.key)
 		if len(scores) == 0 {
-			out.Fail("commands.scoreboard.players.list.player.empty", t.name)
+			out.Fail(messagekey.CommandsScoreboardPlayersListPlayerEmpty, t.name)
 			continue
 		}
-		out.Success("commands.scoreboard.players.list.player.count", strconv.Itoa(len(scores)), t.name)
+		out.Success(messagekey.CommandsScoreboardPlayersListPlayerCount, strconv.Itoa(len(scores)), t.name)
 		for _, s := range scores {
 			o, _ := b.Objective(s.Objective)
-			out.Success("commands.scoreboard.players.list.player.entry", itoa(s.Value), o.DisplayName, s.Objective)
+			out.Success(messagekey.CommandsScoreboardPlayersListPlayerEntry, itoa(s.Value), o.DisplayName, s.Objective)
 		}
 	}
 }
@@ -552,9 +568,9 @@ func (c sbPlayersTest) Run(src command.Source, out *command.Output) {
 		case !ok:
 			out.Fail(keyScoreNotFound, t.name, obj)
 		case v < lo || v > hi:
-			out.Fail("commands.scoreboard.players.test.failed", itoa(v), itoa(lo), itoa(hi))
+			out.Fail(messagekey.CommandsScoreboardPlayersTestFailed, itoa(v), itoa(lo), itoa(hi))
 		default:
-			out.Success("commands.scoreboard.players.test.success", itoa(v), itoa(lo), itoa(hi))
+			out.Success(messagekey.CommandsScoreboardPlayersTestSuccess, itoa(v), itoa(lo), itoa(hi))
 		}
 	}
 }
@@ -578,7 +594,7 @@ func (c sbPlayersRandom) Run(src command.Source, out *command.Output) {
 		return
 	}
 	if c.Min >= c.Max {
-		out.Fail("commands.scoreboard.players.random.invalidRange", itoa(c.Min), itoa(c.Max))
+		out.Fail(messagekey.CommandsScoreboardPlayersRandomInvalidRange, itoa(c.Min), itoa(c.Max))
 		return
 	}
 	list, ok := holders(src, out, b, c.Holders)
@@ -628,11 +644,11 @@ func (c sbPlayersOperation) Run(src command.Source, out *command.Output) {
 	}
 	if c.Operator == "><" && b.ReadOnly(sobj) {
 		// A swap writes the source too, so it must be writable as well.
-		out.Fail("commands.scoreboard.objectiveReadOnly", sobj)
+		out.Fail(messagekey.CommandsScoreboardObjectiveReadOnly, sobj)
 		return
 	}
 	if c.Targets.Wildcard && c.Sources.Wildcard {
-		out.Fail("commands.scoreboard.noMultiWildcard")
+		out.Fail(messagekey.CommandsScoreboardNoMultiWildcard)
 		return
 	}
 	targets, ok := holders(src, out, b, c.Targets)
@@ -651,7 +667,7 @@ func (c sbPlayersOperation) Run(src command.Source, out *command.Output) {
 		}
 	}
 	if !usable {
-		out.Fail("commands.scoreboard.allMatchesFailed")
+		out.Fail(messagekey.CommandsScoreboardAllMatchesFailed)
 		return
 	}
 	var first int32
@@ -677,7 +693,7 @@ func (c sbPlayersOperation) apply(out *command.Output, b *scoreboard.Board, t ho
 	for _, s := range sources {
 		sv, has := b.Score(sobj, s.key)
 		if !has {
-			out.Fail("commands.scoreboard.players.operation.notFound", sobj, s.name)
+			out.Fail(messagekey.CommandsScoreboardPlayersOperationNotFound, sobj, s.name)
 			continue
 		}
 		tv, _ := b.Score(tobj, t.key)

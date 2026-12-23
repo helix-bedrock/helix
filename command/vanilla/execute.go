@@ -5,6 +5,12 @@ import (
 	"strconv"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/commandenum"
+	"github.com/helix-bedrock/helix-data/commandname"
+	"github.com/helix-bedrock/helix-data/commandword"
+	"github.com/helix-bedrock/helix-data/identifier"
+	"github.com/helix-bedrock/helix-data/messagekey"
 	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/command"
 	"github.com/helix-bedrock/world/cube"
@@ -24,7 +30,7 @@ import (
 // command failed.
 
 var executeSpec = command.Spec{
-	Name: "execute", Description: "commands.execute.description", Permission: command.GameDirectors,
+	Name: commandname.Execute, Permission: command.GameDirectors,
 	Overloads: []command.Runnable{
 		executeAs{}, executeAt{}, executeIn{}, ExecutePositioned{}, executePositionedAs{},
 		ExecuteRotated{}, executeRotatedAs{}, ExecuteFacing{}, executeFacingEntity{},
@@ -33,12 +39,10 @@ var executeSpec = command.Spec{
 	},
 }
 
-// execWordList is a fixed list of words /execute sends as one of BDS's enums.
+// execWordList is one of the fixed lists of words /execute takes. The words are BDS's own.
 type execWordList interface {
 	// enum is the enum's name in BDS.
 	enum() string
-	// words are its options.
-	words() []string
 }
 
 // execWord is a word from one of /execute's lists, L.
@@ -48,12 +52,6 @@ type execWord[L execWordList] string
 func (execWord[L]) Type() string {
 	var l L
 	return l.enum()
-}
-
-// Options are the list's words.
-func (execWord[L]) Options(command.Source) []string {
-	var l L
-	return l.words()
 }
 
 // The lists /execute uses, by BDS's names.
@@ -93,100 +91,52 @@ type (
 )
 
 // enum is BDS's name of the list.
-func (optAs) enum() string { return "Option_As" }
-
-// words are the list's words.
-func (optAs) words() []string { return []string{"as"} }
+func (optAs) enum() string { return commandenum.OptionAs }
 
 // enum is BDS's name of the list.
-func (optAt) enum() string { return "Option_At" }
-
-// words are the list's words.
-func (optAt) words() []string { return []string{"at"} }
+func (optAt) enum() string { return commandenum.OptionAt }
 
 // enum is BDS's name of the list.
-func (optIn) enum() string { return "Option_In" }
-
-// words are the list's words.
-func (optIn) words() []string { return []string{"in"} }
+func (optIn) enum() string { return commandenum.OptionIn }
 
 // enum is BDS's name of the list.
-func (optPositioned) enum() string { return "Option_Positioned" }
-
-// words are the list's words.
-func (optPositioned) words() []string { return []string{"positioned"} }
+func (optPositioned) enum() string { return commandenum.OptionPositioned }
 
 // enum is BDS's name of the list.
-func (optRotated) enum() string { return "Option_Rotated" }
-
-// words are the list's words.
-func (optRotated) words() []string { return []string{"rotated"} }
+func (optRotated) enum() string { return commandenum.OptionRotated }
 
 // enum is BDS's name of the list.
-func (optFacing) enum() string { return "Option_Facing" }
-
-// words are the list's words.
-func (optFacing) words() []string { return []string{"facing"} }
+func (optFacing) enum() string { return commandenum.OptionFacing }
 
 // enum is BDS's name of the list.
-func (optEntity) enum() string { return "Option_Entity" }
-
-// words are the list's words.
-func (optEntity) words() []string { return []string{"entity"} }
+func (optEntity) enum() string { return commandenum.OptionEntity }
 
 // enum is BDS's name of the list.
-func (optAlign) enum() string { return "Option_Align" }
-
-// words are the list's words.
-func (optAlign) words() []string { return []string{"align"} }
+func (optAlign) enum() string { return commandenum.OptionAlign }
 
 // enum is BDS's name of the list.
-func (optAnchored) enum() string { return "Option_Anchored" }
-
-// words are the list's words.
-func (optAnchored) words() []string { return []string{"anchored"} }
+func (optAnchored) enum() string { return commandenum.OptionAnchored }
 
 // enum is BDS's name of the list.
-func (optIfUnless) enum() string { return "Option_If_Unless" }
-
-// words are the list's words.
-func (optIfUnless) words() []string { return []string{"if", "unless"} }
+func (optIfUnless) enum() string { return commandenum.OptionIfUnless }
 
 // enum is BDS's name of the list.
-func (optBlock) enum() string { return "Option_Condition_Block" }
-
-// words are the list's words.
-func (optBlock) words() []string { return []string{"block"} }
+func (optBlock) enum() string { return commandenum.OptionConditionBlock }
 
 // enum is BDS's name of the list.
-func (optBlocks) enum() string { return "Option_Condition_Blocks" }
-
-// words are the list's words.
-func (optBlocks) words() []string { return []string{"blocks"} }
+func (optBlocks) enum() string { return commandenum.OptionConditionBlocks }
 
 // enum is BDS's name of the list.
-func (optCondEntity) enum() string { return "Option_Condition_Entity" }
-
-// words are the list's words.
-func (optCondEntity) words() []string { return []string{"entity"} }
+func (optCondEntity) enum() string { return commandenum.OptionConditionEntity }
 
 // enum is BDS's name of the list.
-func (optRun) enum() string { return "Option_Run" }
-
-// words are the list's words.
-func (optRun) words() []string { return []string{"run"} }
+func (optRun) enum() string { return commandenum.OptionRun }
 
 // enum is BDS's name of the list.
-func (actorLocation) enum() string { return "ActorLocation" }
-
-// words are the list's words.
-func (actorLocation) words() []string { return []string{"eyes", "feet"} }
+func (actorLocation) enum() string { return commandenum.ActorLocation }
 
 // enum is BDS's name of the list.
-func (scanMode) enum() string { return "BlocksScanMode" }
-
-// words are the list's words.
-func (scanMode) words() []string { return []string{"masked", "all"} }
+func (scanMode) enum() string { return commandenum.BlocksScanMode }
 
 // ExecuteStep is one /execute subcommand: it takes a context and hands what it makes of it to
 // the rest of the chain.
@@ -298,7 +248,7 @@ func (e executeIn) Step(x *ExecuteRun, c *player.ContextSource) {
 	h, ok := player.SourceHost(c)
 	from := c.Dimension()
 	if !ok || from == nil {
-		x.Out.Fail("commands.schedule.invalidOrigin")
+		x.Out.Fail(messagekey.CommandsScheduleInvalidOrigin)
 		return
 	}
 	to := h.DimensionNamed(string(e.Dimension))
@@ -428,7 +378,7 @@ func (e executeFacingEntity) Step(x *ExecuteRun, c *player.ContextSource) {
 		if !ok {
 			return
 		}
-		if e.Anchor == "eyes" {
+		if e.Anchor == commandword.Eyes {
 			feet[1] += player.TargetEyeHeight(t)
 		}
 		yaw, pitch := FacingAngles(c.Position(), feet)
@@ -470,7 +420,7 @@ func (e ExecuteAlign) Step(x *ExecuteRun, c *player.ContextSource) {
 		}
 	}
 	if len(e.Axes) > found {
-		x.Out.Fail("commands.execute.align.invalidInput")
+		x.Out.Fail(messagekey.CommandsExecuteAlignInvalidInput)
 		return
 	}
 	pos := c.Position()
@@ -505,7 +455,7 @@ func (e ExecuteAnchored) Step(x *ExecuteRun, c *player.ContextSource) {
 		x.next(e.ChainedCommand, c)
 		return
 	}
-	if e.Anchored == "eyes" {
+	if e.Anchored == commandword.Eyes {
 		feet[1] += player.TargetEyeHeight(t)
 	}
 	x.next(e.ChainedCommand, c.WithPosition(feet, t))
@@ -516,20 +466,20 @@ func (e ExecuteAnchored) Step(x *ExecuteRun, c *player.ContextSource) {
 // BDS's failed-test line, wherever the test stands in the chain. count is given for the line
 // of a pass (withCount) and of a failed unless.
 func (x *ExecuteRun) Condition(c *player.ContextSource, word, kind string, pass bool, count int, withCount bool, ch command.Optional[command.Chain]) {
-	if word == "unless" {
+	if word == commandword.Unless {
 		pass = !pass
 	}
 	switch {
 	case pass && ch.Set:
 		x.next(ch.Value, c)
 	case pass && withCount:
-		x.Out.Success("commands.execute.trueConditionWithCount", strconv.Itoa(count))
+		x.Out.Success(messagekey.CommandsExecuteTrueConditionWithCount, strconv.Itoa(count))
 	case pass:
-		x.Out.Success("commands.execute.trueCondition")
+		x.Out.Success(messagekey.CommandsExecuteTrueCondition)
 	case withCount:
-		x.Out.Fail("commands.execute.falseConditionWithCount", word, kind, strconv.Itoa(count))
+		x.Out.Fail(messagekey.CommandsExecuteFalseConditionWithCount, word, kind, strconv.Itoa(count))
 	default:
-		x.Out.Fail("commands.execute.falseCondition", word, kind)
+		x.Out.Fail(messagekey.CommandsExecuteFalseCondition, word, kind)
 	}
 }
 
@@ -537,7 +487,7 @@ func (x *ExecuteRun) Condition(c *player.ContextSource, word, kind string, pass 
 // line, for if and unless alike.
 func (x *ExecuteRun) conditionError(word, kind, key string, params ...string) {
 	x.Out.Fail(key, params...)
-	x.Out.Fail("commands.execute.falseCondition", word, kind)
+	x.Out.Fail(messagekey.CommandsExecuteFalseCondition, word, kind)
 }
 
 // executeIfBlock is /execute if|unless block <position> <block> [chain].
@@ -580,7 +530,7 @@ func (e executeIfBlockStates) Step(x *ExecuteRun, c *player.ContextSource) {
 	}
 	_, id, ok := player.BlockAt(c, c.Dimension(), at)
 	if !ok || !inHeight(c, at[1]) || !inArea(c, at) {
-		x.conditionError(string(e.Subcommand), "block", "commands.execute.outRangedDetectPosition",
+		x.conditionError(string(e.Subcommand), "block", messagekey.CommandsExecuteOutRangedDetectPosition,
 			strconv.Itoa(at[0]), strconv.Itoa(at[1]), strconv.Itoa(at[2]))
 		return
 	}
@@ -588,12 +538,12 @@ func (e executeIfBlockStates) Step(x *ExecuteRun, c *player.ContextSource) {
 	if !ok {
 		return
 	}
-	want, key, params := h.ParseCommandBlock(blockID(string(e.Block)), e.BlockStates)
+	want, key, params := h.ParseCommandBlock(identifier.Full(string(e.Block)), e.BlockStates)
 	if key != "" {
 		x.conditionError(string(e.Subcommand), "block", key, params...)
 		return
 	}
-	x.Condition(c, string(e.Subcommand), "block", want.Matches(h, id), 0, false, e.ChainedCommand)
+	x.Condition(c, string(e.Subcommand), commandword.Block, want.Matches(h, id), 0, false, e.ChainedCommand)
 }
 
 // atBlock takes a step the console typed to the region that holds the block at pos, as
@@ -608,16 +558,6 @@ func (x *ExecuteRun) atBlock(s ExecuteStep, c *player.ContextSource, pos cube.Po
 func inHeight(c *player.ContextSource, y int) bool {
 	d := c.Dimension()
 	return d != nil && y >= d.Range()[0] && y <= d.Range()[1]
-}
-
-// blockID is a block name with the minecraft namespace when none is typed.
-func blockID(name string) string {
-	for i := range len(name) {
-		if name[i] == ':' {
-			return name
-		}
-	}
-	return "minecraft:" + name
 }
 
 // executeIfBlocks is /execute if|unless blocks <begin> <end> <destination> <scan mode> [chain].
@@ -647,12 +587,12 @@ func (e executeIfBlocks) Step(x *ExecuteRun, c *player.ContextSource) {
 	hi := cube.Pos{max(b[0], en[0]), max(b[1], en[1]), max(b[2], en[2])}
 	size := (hi[0] - lo[0] + 1) * (hi[1] - lo[1] + 1) * (hi[2] - lo[2] + 1)
 	if size > maxBlocksScan {
-		x.conditionError(word, "blocks", "commands.execute.ifUnlessBLocks.tooManyBlocks", strconv.Itoa(maxBlocksScan), strconv.Itoa(size))
+		x.conditionError(word, "blocks", keyTooManyBlocks, strconv.Itoa(maxBlocksScan), strconv.Itoa(size))
 		return
 	}
 	top := cube.Pos{d[0] + hi[0] - lo[0], d[1] + hi[1] - lo[1], d[2] + hi[2] - lo[2]}
 	if !inHeight(c, lo[1]) || !inHeight(c, hi[1]) || !inHeight(c, d[1]) || !inHeight(c, top[1]) {
-		x.conditionError(word, "blocks", "commands.generic.outOfWorld")
+		x.conditionError(word, "blocks", messagekey.CommandsGenericOutOfWorld)
 		return
 	}
 	if x.atBlock(e, c, lo) {
@@ -667,15 +607,15 @@ func (e executeIfBlocks) Step(x *ExecuteRun, c *player.ContextSource) {
 				to := cube.Pos{d[0] + px - lo[0], d[1] + py - lo[1], d[2] + pz - lo[2]}
 				name, fromID, ok := player.BlockAt(c, dim, from)
 				if !ok || !inArea(c, from) {
-					x.conditionError(word, "blocks", "commands.generic.sourceNotLoaded")
+					x.conditionError(word, "blocks", messagekey.CommandsGenericSourceNotLoaded)
 					return
 				}
 				_, toID, ok := player.BlockAt(c, dim, to)
 				if !ok || !inArea(c, to) {
-					x.conditionError(word, "blocks", "commands.generic.destinationNotLoaded")
+					x.conditionError(word, "blocks", messagekey.CommandsGenericDestinationNotLoaded)
 					return
 				}
-				if e.ScanMode == "masked" && name == "minecraft:air" {
+				if e.ScanMode == commandword.Masked && name == blockname.Air {
 					continue
 				}
 				fromLiquid, _ := player.LiquidAt(c, dim, from)
@@ -689,17 +629,17 @@ func (e executeIfBlocks) Step(x *ExecuteRun, c *player.ContextSource) {
 		}
 	}
 	pass := same
-	if word == "unless" {
+	if word == commandword.Unless {
 		pass = !same
 	}
 	switch {
 	case !pass && same:
 		// A full match fails unless, with the count.
-		x.Condition(c, word, "blocks", same, count, true, e.ChainedCommand)
+		x.Condition(c, word, commandword.Blocks, same, count, true, e.ChainedCommand)
 	case !pass:
-		x.Condition(c, word, "blocks", same, 0, false, e.ChainedCommand)
+		x.Condition(c, word, commandword.Blocks, same, 0, false, e.ChainedCommand)
 	default:
-		x.Condition(c, word, "blocks", same, count, word == "if", e.ChainedCommand)
+		x.Condition(c, word, commandword.Blocks, same, count, word == commandword.If, e.ChainedCommand)
 	}
 }
 
@@ -717,7 +657,7 @@ func (e executeIfEntity) Run(src command.Source, out *command.Output) { StartExe
 // Step tests whether the selector, seen from the context, finds anything.
 func (e executeIfEntity) Step(x *ExecuteRun, c *player.ContextSource) {
 	found := len(c.Targets(e.Target.Selector)) > 0
-	x.Condition(c, string(e.Subcommand), "entity", found, 0, false, e.ChainedCommand)
+	x.Condition(c, string(e.Subcommand), commandword.Entity, found, 0, false, e.ChainedCommand)
 }
 
 // executeRun is /execute run <command>: the command, run for the context.
