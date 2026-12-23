@@ -24,8 +24,8 @@ const (
 	kindLadder  = "ladder"
 )
 
-// snowFull is the height state of a full block of snow layers.
-const snowFull = 7
+// SnowFull is the height state of a full block of snow layers, one less than how many there are.
+const SnowFull = 7
 
 // shelfSide is the face a shelf holds things on: its back, away from its direction.
 func shelfSide(state string) (cube.Face, bool) {
@@ -163,7 +163,7 @@ func (t *Table) Supports(block uint32, face cube.Face) bool {
 		}
 		return f == int(face)
 	case data.SupportSnow:
-		return stateInt(states, statename.Height) == snowFull
+		return stateInt(states, statename.Height) == SnowFull
 	case data.SupportGrindstone:
 		switch face {
 		case cube.FaceUp:

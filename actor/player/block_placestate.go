@@ -4,15 +4,14 @@ import (
 	"maps"
 	"math"
 
+	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/data"
+	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/block/attach"
+	"github.com/helix-bedrock/helix/block/circuit"
 	"github.com/helix-bedrock/helix/game/direction"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
-
-	"github.com/helix-bedrock/helix-data/blockname"
-	"github.com/helix-bedrock/helix-data/statename"
-	"github.com/helix-bedrock/helix/block/circuit"
 )
 
 // The placement rules of BDS 1.26.60's getPlacementBlock: which rule and
@@ -168,14 +167,8 @@ func vanillaPlaceState(pl *Placement) (uint32, bool) {
 	if s, ok := p.s.game.blocks.Get()[name].(PlacementStater); ok {
 		return s.PlacementState(pl)
 	}
-	if flowerBeds[name] {
-		return flowerBedState(pl)
-	}
-	if name == blockname.SeaPickle {
-		return seaPickleState(pl)
-	}
-	if isCandleBlock(name) {
-		return candleState(pl)
+	if k, ok := pileOf(name); ok && !k.lands {
+		return k.place(pl)
 	}
 	if isDripstone(name) {
 		return dripstoneState(pl, name)
@@ -265,7 +258,7 @@ func (s *placeState) rule(rule string) {
 		}
 	case "vine":
 		if onSide {
-			s.set(statename.VineDirectionBits, 1<<side.NorthFirst())
+			s.set(statename.VineDirectionBits, int(side.Opposite().VineBit()))
 		}
 	case "lever":
 		s.lever(face, look)

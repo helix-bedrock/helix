@@ -4,14 +4,13 @@ import (
 	"maps"
 	"strings"
 
-	"github.com/helix-bedrock/helix/server/registry"
-	"github.com/helix-bedrock/helix/world"
-	"github.com/helix-bedrock/protocol/packet"
-	"github.com/helix-bedrock/world/cube"
-
+	"github.com/helix-bedrock/helix-data/blockfamily"
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix-data/statename"
+	"github.com/helix-bedrock/helix/world"
+	"github.com/helix-bedrock/protocol/packet"
+	"github.com/helix-bedrock/world/cube"
 )
 
 // Candles, candle cakes and cakes, from BDS 1.26.60.
@@ -45,45 +44,12 @@ const (
 
 // Candle and cake numbers from BDS.
 const (
-	// candleMax is the candles state of a full candle block (four candles).
-	candleMax = 3
 	// cakeLastBite is the bite a cake is gone after.
 	cakeLastBite = 6
 	// cakeNutrition and cakeSaturation are a slice's food.
 	cakeNutrition  = 2
 	cakeSaturation = 0.1
 )
-
-// isCandleBlock reports whether name is a candle block of any colour.
-func isCandleBlock(name string) bool { return strings.HasSuffix(name, "candle") }
-
-// isCandleCake reports whether name is a candle cake of any colour.
-func isCandleCake(name string) bool { return strings.HasSuffix(name, "candle"+candleCakeTail) }
-
-// candleBuiltOver is the candle item's stacking: the same candle with fewer than four.
-func candleBuiltOver(blocks *registry.Blocks, b, placed uint32) bool {
-	if blocks.Name(b) != blocks.Name(placed) {
-		return false
-	}
-	n, _ := blocks.States(b)[statename.Candles].(int32)
-	return n < candleMax
-}
-
-// candleState is the state the candle item places: one more on the candle already there,
-// keeping whether it burns, else a new unlit candle.
-func candleState(pl *Placement) (uint32, bool) {
-	blocks := pl.Player.s.reg.Blocks
-	name := blocks.Name(pl.Block)
-	if r := pl.Player.entity.Region(); r != nil {
-		if b, ok := r.Block(pl.Pos, 0); ok && blocks.Name(b) == name {
-			states := maps.Clone(blocks.States(b))
-			n, _ := states[statename.Candles].(int32)
-			states[statename.Candles] = n + 1
-			return blocks.StateID(name, states)
-		}
-	}
-	return pl.Block, true
-}
 
 // lightCandleWith lights the candle or candle cake at pos with the held fire starter, wearing it
 // by one outside creative when it lit.
@@ -137,7 +103,7 @@ func (p *Player) useCandleCake(r *world.Region, u *BlockUse) bool {
 func (p *Player) useCake(r *world.Region, u *BlockUse) bool {
 	blocks := p.s.reg.Blocks
 	bite, _ := blocks.States(u.Block)[statename.BiteCounter].(int32)
-	if bite == 0 && u.Item.Count > 0 && isCandleBlock(u.Item.Name) {
+	if bite == 0 && u.Item.Count > 0 && blockfamily.Candle.Has(u.Item.Name) {
 		cc, ok := blocks.Block(u.Item.Name + candleCakeTail)
 		if !ok {
 			return true

@@ -2,13 +2,13 @@ package player
 
 import (
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix-data/blockfamily"
+	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix/block/blockuse"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
-
-	"github.com/helix-bedrock/helix-data/itemname"
 )
 
 // Wind charges, from BDS 1.26.60: the item throws wind_charge_projectile (its throwable and
@@ -82,7 +82,7 @@ func (s *Host) windToggle(r *world.Region, pos cube.Pos) {
 	if ring := s.circuits.WindBell; ring != nil && ring(r, pos, b) {
 		return
 	}
-	if name := s.reg.Blocks.Name(b); (isCandleBlock(name) || isCandleCake(name)) && s.fire != nil {
+	if name := s.reg.Blocks.Name(b); (blockfamily.Candle.Has(name) || blockfamily.CandleCake.Has(name)) && s.fire != nil {
 		s.fire.ExtinguishCandle(r, pos)
 	}
 }

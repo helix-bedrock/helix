@@ -4,10 +4,12 @@ import (
 	"maps"
 
 	"github.com/go-gl/mathgl/mgl32"
-
+	"github.com/helix-bedrock/helix-data/blockfamily"
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/actor/vehicle"
+	"github.com/helix-bedrock/helix/block/attach"
+	"github.com/helix-bedrock/helix/block/farm"
 	"github.com/helix-bedrock/helix/game/direction"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
@@ -59,92 +61,88 @@ func appendStacked(r *world.Region, self *world.Entity, near []*world.Entity, so
 	return near, solids
 }
 
-// Sea pickles stack as BDS 1.26.60's sea pickle item does: a pickle placed on
-// a pickle of fewer than 4 adds one to its cluster_count and keeps the rest of its state. Whether
-// a new one is dead is the farm's placing rule, by the water it is placed in.
-
-const (
-	pickleMaxClusterSize = 3
-)
-
-// seaPickleBuiltOver reports whether placing block on the pickle b adds to it.
-func seaPickleBuiltOver(blocks *registry.Blocks, b, block uint32) bool {
-	if blocks.Name(b) != blockname.SeaPickle || blocks.Name(block) != blockname.SeaPickle {
-		return false
-	}
-	n, _ := blocks.States(b)[statename.ClusterCount].(int32)
-	return n < pickleMaxClusterSize
-}
-
-// seaPickleState is the pickle placed: one more on the pickle already there, else the item's.
-func seaPickleState(pl *Placement) (uint32, bool) {
-	blocks := pl.Player.s.reg.Blocks
-	if r := pl.Player.entity.Region(); r != nil {
-		if b, ok := r.Block(pl.Pos, 0); ok && blocks.Name(b) == blockname.SeaPickle {
-			states := maps.Clone(blocks.States(b))
-			n, _ := states[statename.ClusterCount].(int32)
-			states[statename.ClusterCount] = n + 1
-			return blocks.StateID(blockname.SeaPickle, states)
-		}
-	}
-	return pl.Block, true
-}
-
-// Flower beds (wildflowers, pink petals, leaf litter), as in BDS 1.26.60. A bed whose type
-// has the replaceable component (leaf litter) is built over by any block, its own included
-// (a full one then stays as it is); any other bed (wildflowers, pink petals) only by its own block while its growth is below 3 (canBeBuiltOver), and
-// placing it there adds one to the growth and keeps the bed's facing (getPlacementBlock),
-// so one block holds up to four. A new bed faces by BDS's placement_direction trait,
-// cardinal with a 180 degree offset (the block registrations). A
-// broken bed drops growth + 1 of its item (helix-data's block drops). Natural beds are the
-// same blocks, so they stack and drop the same way.
+// Blocks that take more of their own kind into the same block, as in BDS 1.26.60: a candle on the
+// same candle, a sea pickle on a sea pickle, a flower bed (wildflowers, pink petals, leaf litter)
+// on the same bed, snow on snow. The block placed adds one to the state that counts them and keeps
+// the others: whether a candle burns, which way a bed faces. Whether a new pickle is dead is the
+// farm's placing rule, by the water it is placed in.
 //
-// Not done: canBeBuiltOver's other branch, which lets a block with a flag (bit 3) build
-// over a bed when a check on the region (value 3) passes; what both mean was not read.
+// A block of these that is replaceable besides (leaf litter, snow) is built over by any block, its
+// own included; full leaf litter then stays as it is. Snow is placed by the rule of landing snow,
+// which puts what does not fit on top.
+//
+// Not done: a flower bed's other branch, which lets a block with a flag (bit 3) build over it when
+// a check on the region (value 3) passes; what both mean was not read.
 
-// flowerBeds are the blocks of FlowerBedBlock.
-var flowerBeds = map[string]bool{
-	blockname.Wildflowers: true,
-	blockname.PinkPetals:  true,
-	blockname.LeafLitter:  true,
+// pile is how a block takes more of itself.
+type pile struct {
+	// count is the state that counts what is in the block beside the first.
+	count string
+	// full is the count at which it takes no more.
+	full int32
+	// lands is set for what is placed by the falling rule, not by adding here.
+	lands bool
+	// turns is set for a block whose first one is placed facing the player.
+	turns bool
 }
 
-const (
-	// flowerBedMaxGrowth is the growth a bed stops taking more at.
-	flowerBedMaxGrowth = 3
-	// flowerBedFacingOffset is the placement_direction trait's y rotation offset.
-	flowerBedFacingOffset = 180
+// piles are the blocks that take more of themselves, besides the candles: see pileOf.
+var piles = map[string]pile{
+	blockname.SeaPickle:   {count: statename.ClusterCount, full: farm.PickleFull},
+	blockname.Wildflowers: flowerBed,
+	blockname.PinkPetals:  flowerBed,
+	blockname.LeafLitter:  flowerBed,
+	blockname.SnowLayer:   {count: statename.Height, full: attach.SnowFull, lands: true},
+}
+
+var (
+	// candlePile is a candle of any colour: up to four in a block.
+	candlePile = pile{count: statename.Candles, full: 3}
+	// flowerBed holds up to four, though its growth has values above. A broken one drops
+	// growth + 1 of its item (helix-data's block drops).
+	flowerBed = pile{count: statename.Growth, full: 3, turns: true}
 )
 
-// flowerBedBuiltOver is canBeBuiltOver of a bed that is not replaceable: the same bed placed on a bed that is not full.
-func flowerBedBuiltOver(blocks *registry.Blocks, b, placed uint32) bool {
-	if blocks.Name(b) != blocks.Name(placed) {
-		return false
+// flowerBedOffset is how far a new flower bed is turned from the way the player looks, the y
+// rotation offset of its placement_direction trait.
+const flowerBedOffset = 180
+
+// pileOf is how the block called name takes more of itself, false for one that does not.
+func pileOf(name string) (pile, bool) {
+	if blockfamily.Candle.Has(name) {
+		return candlePile, true
 	}
-	g, _ := blocks.States(b)[statename.Growth].(int32)
-	return g < flowerBedMaxGrowth
+	k, ok := piles[name]
+	return k, ok
 }
 
-// flowerBedState is getPlacementBlock: one more on the bed already there, else a new bed
-// turned by the trait.
-func flowerBedState(pl *Placement) (uint32, bool) {
+// room reports whether the block b, of the pile's type, takes one more.
+func (k pile) room(blocks *registry.Blocks, b uint32) bool {
+	n, _ := blocks.States(b)[k.count].(int32)
+	return n < k.full
+}
+
+// place is the state placed: one more on the block of the same type already there, else a new one.
+// False if the block there is full, which leaves it as it is.
+func (k pile) place(pl *Placement) (uint32, bool) {
 	p := pl.Player
 	blocks := p.s.reg.Blocks
 	name := blocks.Name(pl.Block)
 	if r := p.entity.Region(); r != nil {
 		if b, ok := r.Block(pl.Pos, 0); ok && blocks.Name(b) == name {
-			states := maps.Clone(blocks.States(b))
-			g, _ := states[statename.Growth].(int32)
-			if g >= flowerBedMaxGrowth {
-				// BDS places the same state again, which changes nothing.
+			if !k.room(blocks, b) {
 				return 0, false
 			}
-			states[statename.Growth] = g + 1
+			states := maps.Clone(blocks.States(b))
+			n, _ := states[k.count].(int32)
+			states[k.count] = n + 1
 			return blocks.StateID(name, states)
 		}
 	}
+	if !k.turns {
+		return pl.Block, true
+	}
 	states := maps.Clone(blocks.States(pl.Block))
-	look := direction.FromSteps((p.entity.Rotation().Yaw-flowerBedFacingOffset)/90 + 0.5)
-	states[direction.CardinalState] = cardinalNames[look]
+	states[direction.CardinalState] = direction.FromSteps((p.entity.Rotation().Yaw-flowerBedOffset)/90 + 0.5).String()
 	return blocks.StateID(name, states)
 }

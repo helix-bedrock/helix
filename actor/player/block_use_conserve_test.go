@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix-data/blockfamily"
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix-data/itemname"
@@ -90,7 +91,7 @@ func (s *usesScene) total(r *world.Region) map[string]int {
 	if b, _ := r.Block(usesCandle, 0); blocks.Name(b) == blockname.RedCandle {
 		n[blockname.RedCandle] += 1 + s.blockState(r, usesCandle, blockname.RedCandle, statename.Candles)
 	}
-	if b, _ := r.Block(usesCake, 0); isCandleCake(blocks.Name(b)) {
+	if b, _ := r.Block(usesCake, 0); blockfamily.CandleCake.Has(blocks.Name(b)) {
 		n[blockname.RedCandle]++
 	}
 	return n

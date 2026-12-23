@@ -16,6 +16,7 @@ import (
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/data"
 	"github.com/helix-bedrock/helix-data/statename"
+	"github.com/helix-bedrock/helix/block/attach"
 	"github.com/helix-bedrock/helix/block/drip"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
@@ -62,10 +63,8 @@ const (
 
 // Blocks the rules name.
 const (
-	// snowFull is the height state of a snow layer that fills its block; snowLayers how
-	// many layers that is.
-	snowFull   = 7
-	snowLayers = snowFull + 1
+	// snowLayers is how many snow layers fill a block.
+	snowLayers = attach.SnowFull + 1
 )
 
 // fallingNames are the blocks BDS registers as FallingBlock subclasses that fall the plain
@@ -165,7 +164,7 @@ func New(blocks *registry.Blocks, support SupportFunc) (*Table, error) {
 			states := blocks.States(b)
 			h, _ := states[statename.Height].(int32)
 			c, _ := states[statename.CoveredBit].(uint8)
-			in.snowHeight, in.covered = int8(min(max(h, 0), snowFull))+1, c != 0 //nolint:gosec // clamped
+			in.snowHeight, in.covered = int8(min(max(h, 0), attach.SnowFull))+1, c != 0 //nolint:gosec // clamped
 		case name == blockname.Scaffolding:
 			in.kind = Scaffold
 			in.stability, in.checked, in.bottom = scaffoldStates(blocks.States(b))

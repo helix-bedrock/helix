@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix-data/blockfamily"
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix/block/blockuse"
 	"github.com/helix-bedrock/helix/world"
@@ -119,13 +120,13 @@ func vanillaUseBlock(u *BlockUse) bool {
 	if isSignBlock(name) {
 		return p.useSign(r, u)
 	}
-	if isCandleCake(name) {
+	if blockfamily.CandleCake.Has(name) {
 		return p.useCandleCake(r, u)
 	}
-	if isCandleBlock(name) {
+	if blockfamily.Candle.Has(name) {
 		return p.useCandle(r, u)
 	}
-	if isShelfBlock(name) {
+	if blockfamily.Shelf.Has(name) {
 		return p.useShelf(r, u)
 	}
 	if !p.abilities.Flag(AbilityDoorsAndSwitches) {

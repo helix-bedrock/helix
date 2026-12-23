@@ -2,13 +2,12 @@ package player
 
 import (
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix-data/blockfamily"
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/itemname"
-	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/block/attach"
 	"github.com/helix-bedrock/helix/block/blockuse"
 	"github.com/helix-bedrock/helix/block/fall"
@@ -220,7 +219,7 @@ func (p *Player) snapsWhenHeld(held ItemStack) bool {
 		return true
 	}
 	name := blocks.Name(block)
-	return strings.HasSuffix(name, "_pane") || strings.HasSuffix(name, "_bars")
+	return blockfamily.GlassPane.Has(name) || blockfamily.Bars.Has(name)
 }
 
 // snapping are the families of blocks a held click keeps placing along; panes and bars do too,
@@ -280,7 +279,7 @@ func (p *Player) useSpecialOn(r *world.Region, clicked cube.Pos, face int32, cli
 	if isBedItem(held.Name) {
 		return p.placeBed(r, clicked, face, held), true
 	}
-	if isHangingSignName(held.Name) {
+	if blockfamily.HangingSign.Has(held.Name) {
 		return p.placeHangingSign(r, clicked, face, held), true
 	}
 	if isSignItem(held.Name) {
@@ -436,41 +435,25 @@ func (g *gameplay) replaceableIn(s *Host, r *world.Region, pos cube.Pos, b, bloc
 	if rb, ok := g.blocks.Get()[name].(Replaceable); ok {
 		return rb.Replaceable(b)
 	}
-	if flowerBeds[name] && !g.replaceables[name] {
-		return flowerBedBuiltOver(blocks, b, block)
-	}
-	if name == blockname.SeaPickle {
-		return seaPickleBuiltOver(blocks, b, block)
-	}
-	if isCandleBlock(name) {
-		return candleBuiltOver(blocks, b, block)
+	k, stacks := pileOf(name)
+	if stacks && !g.replaceables[name] {
+		return blocks.Name(block) == name && k.room(blocks, b)
 	}
 	if !g.replaceables[name] || g.notReplacedBy[name][blocks.Name(block)] {
 		return false
 	}
-	if name == blockname.SnowLayer {
-		return g.snowReplaceable(s, r, pos, b, block)
+	if !stacks || !k.lands {
+		return true
 	}
-	return true
-}
-
-// Snow layer states read by snowReplaceable.
-const (
-	snowHeightFilled = 7
-)
-
-// snowReplaceable matches BDS 1.26.60: unless a snow
-// layer is placed, a block in the snow's second layer (a plant it covers) decides; otherwise
-// only snow below its full height (8 layers, which looks like a snow block) is built over.
-func (g *gameplay) snowReplaceable(s *Host, r *world.Region, pos cube.Pos, b, block uint32) bool {
-	blocks := s.reg.Blocks
-	if blocks.Name(block) != blockname.SnowLayer && r != nil {
+	// Snow, matching BDS 1.26.60: unless more of it is placed, a block in its second layer (a
+	// plant it covers) decides; otherwise only snow below its full height (8 layers, which looks
+	// like a snow block) is built over.
+	if blocks.Name(block) != name && r != nil {
 		if covered, ok := r.Block(pos, 1); ok && blocks.Name(covered) != blockname.Air {
 			return g.replaceableIn(s, r, pos, covered, block)
 		}
 	}
-	h, _ := blocks.States(b)[statename.Height].(int32)
-	return h < snowHeightFilled
+	return k.room(blocks, b)
 }
 
 // vanillaPlaceCheck is BDS's mayPlace as far as built: the target is in the
