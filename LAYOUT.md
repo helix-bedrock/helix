@@ -15,7 +15,7 @@ Folders:
   `registry`, `skin`, `task`.
 - `debug/`: tools for finding problems: `memwatch` (memory and goroutine growth) and `sim`
   (load tests). The mob watcher is `player/debug_mob.go`.
-- `test/`: whole-server tests that start a real `helix.Server` through its exported API.
+- `test/`: whole-server tests that start a real `helix.Server` through its exported API. `test/<path>/` holds the tests of package `<path>` written from outside it (`package foo_test`). `test/layout` checks the code structure rules of AGENTS.md on the files, with today's violations in `debt.txt` (entries may only shrink).
 - Top level: `world`, `player`, `mob`, `circuit`, `world/generator` (the world types), `command`
   (the command system; Helix's built-in commands are `command/vanilla`), `cmd` (the programs).
 - Big types are split by topic. Root: `server.go` (start, stop), `config.go`, `transports.go` (logins),
