@@ -3,38 +3,36 @@ package player
 import (
 	"strings"
 
+	"github.com/helix-bedrock/helix-data/blockfamily"
 	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/game/gameevent"
+	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
 )
 
-// Vertical halves of a single slab.
-const (
-	slabBottom = "bottom"
-	slabTop    = "top"
-)
-
-// doubleSlabName is the double slab made of two single slabs named name: "x_slab" becomes
-// "x_double_slab", and the cut copper slabs put "double_" before "cut_copper_slab". False
-// for a name that is not a single slab.
-func doubleSlabName(name string) (string, bool) {
-	if !strings.HasSuffix(name, "_slab") || strings.Contains(name, "double_") {
-		return "", false
-	}
-	if base, ok := strings.CutSuffix(name, "cut_copper_slab"); ok {
-		return base + "double_cut_copper_slab", true
-	}
-	return strings.TrimSuffix(name, "_slab") + "_double_slab", true
-}
+// doubleSlabMark is what the name of a double slab has that its single one's lacks, wherever it
+// stands in it: oak_double_slab, double_cut_copper_slab.
+const doubleSlabMark = "double_"
 
 // singleSlabName is the block one half of the double slab called name is, false for any other block.
 func singleSlabName(name string) (string, bool) {
-	if !strings.Contains(name, "double_") || !strings.HasSuffix(name, "_slab") {
+	if !blockfamily.Slab.Has(name) || !strings.Contains(name, doubleSlabMark) {
 		return "", false
 	}
-	return strings.Replace(name, "double_", "", 1), true
+	return strings.Replace(name, doubleSlabMark, "", 1), true
+}
+
+// newDoubleSlabs is every double slab by its single one.
+func newDoubleSlabs(blocks *registry.Blocks) map[string]string {
+	doubles := map[string]string{}
+	for id := range uint32(blocks.Count()) { //nolint:gosec // state IDs fit
+		if single, ok := singleSlabName(blocks.Name(id)); ok {
+			doubles[single] = blocks.Name(id)
+		}
+	}
+	return doubles
 }
 
 // mergeSlab is the slab item's own use on a block, as BDS has it, run before the normal
@@ -53,7 +51,7 @@ func (p *Player) mergeSlab(r *world.Region, clicked cube.Pos, face int32, held I
 	}
 	blocks := p.s.reg.Blocks
 	name := blocks.Name(slab)
-	doubleName, ok := doubleSlabName(name)
+	doubleName, ok := p.s.doubleSlabs[name]
 	if !ok {
 		return false, false
 	}
@@ -64,7 +62,7 @@ func (p *Player) mergeSlab(r *world.Region, clicked cube.Pos, face int32, held I
 	if b, ok := r.Block(clicked, 0); ok && blocks.Name(b) == name {
 		half, _ := blocks.States(b)[statename.VerticalHalf].(string)
 		f := cube.Face(face)
-		if f == cube.FaceUp && half == slabBottom || f == cube.FaceDown && half == slabTop {
+		if f == cube.FaceUp && half == statename.ValueBottom || f == cube.FaceDown && half == statename.ValueTop {
 			return p.placeDoubleSlab(r, clicked, face, double, false), true
 		}
 	}

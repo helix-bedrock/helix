@@ -24,21 +24,13 @@ var cardinalNames = direction.Names()
 // The value order BDS uses for the string states placement sets.
 var placeOrders = map[string][]string{
 	direction.CardinalState:            cardinalNames[:],
-	statename.BlockFace:                {"down", "up", "north", "south", "west", "east"},
-	statename.MinecraftFacingDirection: {"down", "up", "north", "south", "west", "east"},
-	statename.VerticalHalf:             {"bottom", "top"},
-	statename.PillarAxis:               {"y", "x", "z"},
-	statename.Attachment:               {"standing", "hanging", "side", "multiple"},
-	statename.LeverDirection:           {"down_east_west", "east", "west", "south", "north", "up_north_south", "up_east_west", "down_north_south"},
+	statename.BlockFace:                {statename.ValueDown, statename.ValueUp, statename.ValueNorth, statename.ValueSouth, statename.ValueWest, statename.ValueEast},
+	statename.MinecraftFacingDirection: {statename.ValueDown, statename.ValueUp, statename.ValueNorth, statename.ValueSouth, statename.ValueWest, statename.ValueEast},
+	statename.VerticalHalf:             {statename.ValueBottom, statename.ValueTop},
+	statename.PillarAxis:               {statename.ValueY, statename.ValueX, statename.ValueZ},
+	statename.Attachment:               {statename.ValueStanding, statename.ValueHanging, statename.ValueSide, statename.ValueMultiple},
+	statename.LeverDirection:           {statename.ValueDownEastWest, statename.ValueEast, statename.ValueWest, statename.ValueSouth, statename.ValueNorth, statename.ValueUpNorthSouth, statename.ValueUpEastWest, statename.ValueDownNorthSouth},
 }
-
-// Placement rules of the block data for the blocks that hang, stand or lean on a side.
-const (
-	// ruleBell is the bell's: between two blocks it takes hold of both.
-	ruleBell = "bell"
-	// ruleGrindstone is the grindstone's, held by the clicked block alone.
-	ruleGrindstone = "grindstone"
-)
 
 // Attachments of bells and grindstones.
 const (
@@ -193,13 +185,13 @@ func vanillaPlaceState(pl *Placement) (uint32, bool) {
 // trait applies one of BDS's placement traits.
 func (s *placeState) trait(t data.PlacementTrait) {
 	switch t.Kind {
-	case "cardinal":
+	case data.TraitCardinal:
 		s.set(direction.CardinalState, int(direction.FromSteps((s.yaw-t.Offset)/90+0.5)))
-	case "facing":
+	case data.TraitFacing:
 		s.set(statename.MinecraftFacingDirection, int(s.lookFacing(direction.FromSteps((s.yaw-t.Offset)/90+0.5).Face(), true)))
-	case "vertical_half":
+	case data.TraitVerticalHalf:
 		s.set(statename.VerticalHalf, s.top())
-	case "block_face":
+	case data.TraitBlockFace:
 		s.set(statename.BlockFace, int(s.pl.Face))
 	}
 }
@@ -210,77 +202,77 @@ func (s *placeState) rule(rule string) {
 	look := direction.FromYaw(s.yaw)
 	side, onSide := direction.Of(face)
 	switch rule {
-	case "stairs":
+	case data.PlaceStairs:
 		s.set(statename.WeirdoDirection, look.EastFirst())
 		s.set(statename.UpsideDownBit, s.top())
-	case "pillar":
+	case data.PlacePillar:
 		s.set(statename.PillarAxis, int(direction.AxisOf(face)))
-	case "trapdoor":
+	case data.PlaceTrapdoor:
 		s.set(statename.Direction, look.Opposite().EastFirst())
 		s.set(statename.UpsideDownBit, s.top())
-	case "glazed_terracotta":
+	case data.PlaceGlazedTerracotta:
 		s.set(statename.FacingDirection, int(look.Opposite().Face()))
-	case "skull":
+	case data.PlaceSkull:
 		// The skull item sets the face clicked: up stands it on the block, turned by its
 		// block entity; a side hangs it there.
 		s.set(statename.FacingDirection, int(face))
-	case "face_facing":
+	case data.PlaceFaceFacing:
 		s.set(statename.FacingDirection, int(face))
-	case "leaves":
+	case data.PlaceLeaves:
 		s.set(statename.PersistentBit, 1)
-	case "look_facing":
+	case data.PlaceLookFacing:
 		if circuit.IsCommandBlock(s.name) {
 			s.set(statename.FacingDirection, int(s.commandFacing(look.Opposite().Face())))
 			break
 		}
 		s.set(statename.FacingDirection, int(s.lookFacing(look.Opposite().Face(), false)))
-	case "piston":
+	case data.PlacePiston:
 		s.set(statename.FacingDirection, int(s.lookFacing(direction.FromSteps((s.yaw-180)*4/360+0.5).Opposite().Face(), false)))
-	case "yaw_direction":
+	case data.PlaceYawDirection:
 		s.set(statename.Direction, int(look))
-	case "yaw_direction_offset":
+	case data.PlaceYawDirectionOffset:
 		s.set(statename.Direction, int(look.Opposite()))
-	case "vault":
+	case data.PlaceVault:
 		s.set(direction.CardinalState, int(look.Opposite()))
-	case "tripwire_hook":
+	case data.PlaceTripwireHook:
 		if onSide {
 			s.set(statename.Direction, int(side))
 		}
-	case "cocoa":
+	case data.PlaceCocoa:
 		// BDS treats the top and bottom as north.
 		if !onSide {
 			side = direction.North
 		}
 		s.set(statename.Direction, side.NorthFirst())
-	case "hopper":
+	case data.PlaceHopper:
 		if face != cube.FaceDown {
 			s.set(statename.FacingDirection, int(face.Opposite()))
 		}
-	case "vine":
+	case data.PlaceVine:
 		if onSide {
 			s.set(statename.VineDirectionBits, int(side.Opposite().VineBit()))
 		}
-	case "lever":
+	case data.PlaceLever:
 		s.lever(face, look)
-	case "lantern":
+	case data.PlaceLantern:
 		s.set(statename.Hanging, b2i(s.pl.Player.s.attach.LanternHangs(s.r, s.pl.Pos, face)))
-	case "torch":
+	case data.PlaceTorch:
 		s.states[statename.TorchFacingDirection] = attach.TorchState(s.pl.Player.s.attach.TorchFace(s.r, s.pl.Pos, face))
-	case "ladder":
+	case data.PlaceLadder:
 		if f, ok := s.pl.Player.s.attach.LadderFace(s.r, s.pl.Pos, face); ok {
 			s.set(statename.FacingDirection, int(f))
 		}
-	case "end_rod":
+	case data.PlaceEndRod:
 		s.endRod(face)
-	case "pending":
+	case data.PlacePending:
 		if s.name == blockname.Crafter {
 			s.crafter()
 		}
 		if s.name == blockname.Lectern {
 			s.set(direction.CardinalState, int(look.Opposite()))
 		}
-	case ruleBell, ruleGrindstone:
-		s.attached(face, look, rule == ruleBell)
+	case data.PlaceBell, data.PlaceGrindstone:
+		s.attached(face, look, rule == data.PlaceBell)
 	}
 }
 

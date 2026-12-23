@@ -2,6 +2,7 @@ package player
 
 import (
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix/game/direction"
 	"github.com/helix-bedrock/helix/game/gameevent"
 
 	"github.com/helix-bedrock/entity/behavior"
@@ -22,11 +23,6 @@ import (
 // carves pumpkins. Honeycomb from hives is block_beehive_use.go, shearing mobs their
 // minecraft:interact (mob_interact.go) and shears in a dispenser item_shears.go.
 
-// carvedFacing is BDS's table from the face clicked to the carved face: the
-// face carved looks out of the side clicked. The top and bottom have none, and BDS then
-// places the carved pumpkin's default state.
-var carvedFacing = [...]string{cube.FaceNorth: "north", cube.FaceSouth: "south", cube.FaceWest: "west", cube.FaceEast: "east"}
-
 // useShearsOn is ShearsItem's use on a block: a pumpkin becomes a carved pumpkin facing the
 // clicked side and throws out one pumpkin seed; the shears wear by 1 and the carve sound
 // plays at the block's centre. False for any other block.
@@ -40,12 +36,13 @@ func (p *Player) useShearsOn(r *world.Region, clicked cube.Pos, face int32) bool
 	if !ok {
 		return false
 	}
-	if f := int(face); f >= 0 && f < len(carvedFacing) && carvedFacing[f] != "" {
+	// The carved face looks out of the side clicked; clicked on top or below, it looks the default way.
+	if side, ok := direction.Of(cube.Face(face)); ok {
 		states := map[string]any{}
 		for k, v := range blocks.States(carved) {
 			states[k] = v
 		}
-		states[statename.CardinalDirection] = carvedFacing[f]
+		states[statename.CardinalDirection] = side.String()
 		if id, ok := blocks.StateID(blockname.CarvedPumpkin, states); ok {
 			carved = id
 		}

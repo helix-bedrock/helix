@@ -276,6 +276,8 @@ type Host struct {
 	movedSpawn atomic.Pointer[[3]int32]
 	// chests holds which blocks are chests and what lets them open.
 	chests *chestTable
+	// doubleSlabs is every double slab by its single one.
+	doubleSlabs map[string]string
 	// coppers knows the copper blocks' oxidation stages and wax.
 	coppers *copper.Table
 	// furnaces are BDS's fuel, experience and cook times.
@@ -398,6 +400,7 @@ func NewHost(conf HostConfig, setup *Setup) (*Host, error) {
 		attach:             t.attach,
 		sculk:              sculk.NewBlocks(conf.Registry.Blocks),
 		chests:             t.chests,
+		doubleSlabs:        newDoubleSlabs(conf.Registry.Blocks),
 		coppers:            copper.NewTable(conf.Registry.Blocks),
 		furnaces:           t.furnaces,
 		discs:              t.discs,
