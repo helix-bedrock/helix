@@ -41,7 +41,7 @@ func messageText(src command.Source, text string) string {
 		}
 		b.WriteString(text[:at])
 		text = text[at:]
-		end := selectorEnd(text)
+		end := SelectorEnd(text)
 		sel, ok := command.ParseSelector(text[:end])
 		if !ok || sel.Kind == "" {
 			b.WriteByte('@')
@@ -55,9 +55,9 @@ func messageText(src command.Source, text string) string {
 	return b.String()
 }
 
-// selectorEnd is where the selector text starts with ends: after its letters and, if it has
+// SelectorEnd is where the selector text starts with ends: after its letters and, if it has
 // them, its arguments' brackets, which may stand apart.
-func selectorEnd(text string) int {
+func SelectorEnd(text string) int {
 	end := 1
 	for end < len(text) && (text[end] >= 'a' && text[end] <= 'z' || text[end] >= 'A' && text[end] <= 'Z') {
 		end++

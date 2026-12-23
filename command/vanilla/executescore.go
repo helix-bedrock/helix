@@ -46,10 +46,10 @@ type executeIfScore struct {
 }
 
 // Run starts the chain.
-func (e executeIfScore) Run(src command.Source, out *command.Output) { startExecute(e, src, out) }
+func (e executeIfScore) Run(src command.Source, out *command.Output) { StartExecute(e, src, out) }
 
-// step compares the two scores as seen from the context.
-func (e executeIfScore) step(x *execRun, c *player.ContextSource) {
+// Step compares the two scores as seen from the context.
+func (e executeIfScore) Step(x *ExecuteRun, c *player.ContextSource) {
 	word := string(e.Subcommand)
 	b := boardOf(c)
 	t, ok := x.scoreOf(c, b, e.Target, string(e.TargetObjective), word)
@@ -61,7 +61,7 @@ func (e executeIfScore) step(x *execRun, c *player.ContextSource) {
 		return
 	}
 	if !t.has || !s.has {
-		x.condition(c, word, "score", false, 0, false, e.ChainedCommand)
+		x.Condition(c, word, "score", false, 0, false, e.ChainedCommand)
 		return
 	}
 	var pass bool
@@ -77,7 +77,7 @@ func (e executeIfScore) step(x *execRun, c *player.ContextSource) {
 	case ">":
 		pass = t.v > s.v
 	}
-	x.condition(c, word, "score", pass, 0, false, e.ChainedCommand)
+	x.Condition(c, word, "score", pass, 0, false, e.ChainedCommand)
 }
 
 // executeIfScoreMatches is /execute if|unless score <target> <objective> matches <range>
@@ -94,16 +94,16 @@ type executeIfScoreMatches struct {
 
 // Run starts the chain.
 func (e executeIfScoreMatches) Run(src command.Source, out *command.Output) {
-	startExecute(e, src, out)
+	StartExecute(e, src, out)
 }
 
-// step tests the score against the range; "!" before it inverts it.
-func (e executeIfScoreMatches) step(x *execRun, c *player.ContextSource) {
+// Step tests the score against the range; "!" before it inverts it.
+func (e executeIfScoreMatches) Step(x *ExecuteRun, c *player.ContextSource) {
 	word := string(e.Subcommand)
 	text, negated := strings.CutPrefix(string(e.Range), "!")
 	r, ok := scoreboard.ParseRange(text)
 	if !ok {
-		x.out.Fail("commands.generic.syntax", "", string(e.Range), "")
+		x.Out.Fail("commands.generic.syntax", "", string(e.Range), "")
 		return
 	}
 	t, ok := x.scoreOf(c, boardOf(c), e.Target, string(e.TargetObjective), word)
@@ -111,7 +111,7 @@ func (e executeIfScoreMatches) step(x *execRun, c *player.ContextSource) {
 		return
 	}
 	pass := t.has && r.Contains(t.v) != negated
-	x.condition(c, word, "score", pass, 0, false, e.ChainedCommand)
+	x.Condition(c, word, "score", pass, 0, false, e.ChainedCommand)
 }
 
 // heldScore is a score that may be missing.
@@ -125,9 +125,9 @@ type heldScore struct {
 // scoreOf is the score of the one holder h names, as seen from the context. A missing
 // objective or score tells BDS's error and is no score. It is false, with BDS's errors told and the
 // test failed, when h names no one or more than one.
-func (x *execRun) scoreOf(c *player.ContextSource, b *scoreboard.Board, h command.ScoreHolders, obj, word string) (heldScore, bool) {
+func (x *ExecuteRun) scoreOf(c *player.ContextSource, b *scoreboard.Board, h command.ScoreHolders, obj, word string) (heldScore, bool) {
 	if b == nil || !b.HasObjective(obj) {
-		x.out.Fail("commands.execute.ifUnlessScore.objectiveNotFound", obj)
+		x.Out.Fail("commands.execute.ifUnlessScore.objectiveNotFound", obj)
 		return heldScore{}, true
 	}
 	var keys []scoreboard.Key
@@ -159,7 +159,7 @@ func (x *execRun) scoreOf(c *player.ContextSource, b *scoreboard.Board, h comman
 	v, has := b.Score(obj, keys[0])
 	if !has {
 		// BDS tells it, then the test fails (unless passes).
-		x.out.Fail("commands.execute.ifUnlessScore.score.notFound", obj, names[0])
+		x.Out.Fail("commands.execute.ifUnlessScore.score.notFound", obj, names[0])
 	}
 	return heldScore{v: v, has: has}, true
 }

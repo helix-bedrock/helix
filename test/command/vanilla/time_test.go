@@ -1,4 +1,4 @@
-package vanilla
+package vanilla_test
 
 import (
 	"slices"
@@ -7,6 +7,7 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/command"
+	"github.com/helix-bedrock/helix/command/vanilla"
 	"github.com/helix-bedrock/protocol"
 )
 
@@ -25,7 +26,7 @@ func TestTimeOffers(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := Register(s); err != nil {
+	if err := vanilla.Register(s); err != nil {
 		t.Fatal(err)
 	}
 	pk := player.Commands(s).Packet(ownerSource{})

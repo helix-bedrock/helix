@@ -26,9 +26,9 @@ import (
 var executeSpec = command.Spec{
 	Name: "execute", Description: "commands.execute.description", Permission: command.GameDirectors,
 	Overloads: []command.Runnable{
-		executeAs{}, executeAt{}, executeIn{}, executePositioned{}, executePositionedAs{},
-		executeRotated{}, executeRotatedAs{}, executeFacing{}, executeFacingEntity{},
-		executeAlign{}, executeAnchored{}, executeIfBlockStates{}, executeIfBlock{}, executeIfBlocks{}, executeIfEntity{},
+		executeAs{}, executeAt{}, executeIn{}, ExecutePositioned{}, executePositionedAs{},
+		ExecuteRotated{}, executeRotatedAs{}, ExecuteFacing{}, executeFacingEntity{},
+		ExecuteAlign{}, ExecuteAnchored{}, executeIfBlockStates{}, executeIfBlock{}, executeIfBlocks{}, executeIfEntity{},
 		executeIfScore{}, executeIfScoreMatches{}, executeRun{},
 	},
 }
@@ -188,49 +188,49 @@ func (scanMode) enum() string { return "BlocksScanMode" }
 // words are the list's words.
 func (scanMode) words() []string { return []string{"masked", "all"} }
 
-// execStep is one /execute subcommand: it takes a context and hands what it makes of it to
+// ExecuteStep is one /execute subcommand: it takes a context and hands what it makes of it to
 // the rest of the chain.
-type execStep interface {
+type ExecuteStep interface {
 	command.Runnable
-	// step runs the subcommand for one context.
-	step(x *execRun, c *player.ContextSource)
+	// Step runs the subcommand for one context.
+	Step(x *ExecuteRun, c *player.ContextSource)
 }
 
-// execRun is one run of /execute: where its lines go.
-type execRun struct {
-	// out is the output of the whole /execute.
-	out *command.Output
+// ExecuteRun is one run of /execute: where its lines go.
+type ExecuteRun struct {
+	// Out is the output of the whole /execute.
+	Out *command.Output
 	// origin is the player who typed it, told the lines of commands run on another region;
 	// nil for another source, which gets none.
 	origin *player.Player
 }
 
-// startExecute runs a chain from the source's own context.
-func startExecute(s execStep, src command.Source, out *command.Output) {
-	x := &execRun{out: out}
+// StartExecute runs a chain from the source's own context.
+func StartExecute(s ExecuteStep, src command.Source, out *command.Output) {
+	x := &ExecuteRun{Out: out}
 	if p, ok := player.SourcePlayer(src); ok {
 		x.origin = p
 	}
-	s.step(x, player.NewContextSource(src))
+	s.Step(x, player.NewContextSource(src))
 }
 
 // next hands a context to the rest of the chain.
-func (x *execRun) next(ch command.Chain, c *player.ContextSource) {
-	if s, ok := ch.Next.(execStep); ok {
-		s.step(x, c)
+func (x *ExecuteRun) next(ch command.Chain, c *player.ContextSource) {
+	if s, ok := ch.Next.(ExecuteStep); ok {
+		s.Step(x, c)
 	}
 }
 
 // eachTarget resolves a selector from the context and calls fn for each target in the
 // selector's order, failing as BDS does when nothing matches.
-func (x *execRun) eachTarget(c *player.ContextSource, t command.Targets, fn func(t command.Target)) {
+func (x *ExecuteRun) eachTarget(c *player.ContextSource, t command.Targets, fn func(t command.Target)) {
 	list := c.Targets(t.Selector)
 	if len(list) == 0 {
 		if t.Selector.Kind == "" {
-			x.out.Fail("commands.generic.player.notFound")
+			x.Out.Fail("commands.generic.player.notFound")
 			return
 		}
-		x.out.Fail("commands.generic.noTargetMatch")
+		x.Out.Fail("commands.generic.noTargetMatch")
 		return
 	}
 	for _, target := range list {
@@ -246,10 +246,10 @@ type executeAs struct {
 }
 
 // Run starts the chain.
-func (e executeAs) Run(src command.Source, out *command.Output) { startExecute(e, src, out) }
+func (e executeAs) Run(src command.Source, out *command.Output) { StartExecute(e, src, out) }
 
-// step runs the rest as each target, the place and rotation kept.
-func (e executeAs) step(x *execRun, c *player.ContextSource) {
+// Step runs the rest as each target, the place and rotation kept.
+func (e executeAs) Step(x *ExecuteRun, c *player.ContextSource) {
 	x.eachTarget(c, e.Origin, func(t command.Target) { x.next(e.ChainedCommand, c.WithExecutor(t)) })
 }
 
@@ -262,10 +262,10 @@ type executeAt struct {
 }
 
 // Run starts the chain.
-func (e executeAt) Run(src command.Source, out *command.Output) { startExecute(e, src, out) }
+func (e executeAt) Run(src command.Source, out *command.Output) { StartExecute(e, src, out) }
 
-// step runs the rest at each target.
-func (e executeAt) step(x *execRun, c *player.ContextSource) {
+// Step runs the rest at each target.
+func (e executeAt) Step(x *ExecuteRun, c *player.ContextSource) {
 	x.eachTarget(c, e.Origin, func(t command.Target) {
 		feet, rot, dim, ok := player.TargetPosition(t)
 		if !ok {
@@ -287,23 +287,23 @@ type executeIn struct {
 }
 
 // Run starts the chain.
-func (e executeIn) Run(src command.Source, out *command.Output) { startExecute(e, src, out) }
+func (e executeIn) Run(src command.Source, out *command.Output) { StartExecute(e, src, out) }
 
 // netherScale is how many blocks of the other dimensions one nether block stands for, which
 // /execute in scales x and z by going in or out of the nether, as BDS does.
 const netherScale = 8
 
-// step runs the rest in the dimension, x and z scaled in or out of the nether.
-func (e executeIn) step(x *execRun, c *player.ContextSource) {
+// Step runs the rest in the dimension, x and z scaled in or out of the nether.
+func (e executeIn) Step(x *ExecuteRun, c *player.ContextSource) {
 	h, ok := player.SourceHost(c)
 	from := c.Dimension()
 	if !ok || from == nil {
-		x.out.Fail("commands.schedule.invalidOrigin")
+		x.Out.Fail("commands.schedule.invalidOrigin")
 		return
 	}
 	to := h.DimensionNamed(string(e.Dimension))
 	if to == nil {
-		x.out.Fail("commands.generic.exception")
+		x.Out.Fail("commands.generic.exception")
 		return
 	}
 	pos := c.Position()
@@ -316,18 +316,18 @@ func (e executeIn) step(x *execRun, c *player.ContextSource) {
 	x.next(e.ChainedCommand, c.WithDimension(to, pos))
 }
 
-// executePositioned is /execute positioned <position> <chain>.
-type executePositioned struct {
+// ExecutePositioned is /execute positioned <position> <chain>.
+type ExecutePositioned struct {
 	Subcommand     execWord[optPositioned]
 	Position       command.Position
 	ChainedCommand command.Chain
 }
 
 // Run starts the chain.
-func (e executePositioned) Run(src command.Source, out *command.Output) { startExecute(e, src, out) }
+func (e ExecutePositioned) Run(src command.Source, out *command.Output) { StartExecute(e, src, out) }
 
-// step runs the rest at the position, read from the context.
-func (e executePositioned) step(x *execRun, c *player.ContextSource) {
+// Step runs the rest at the position, read from the context.
+func (e ExecutePositioned) Step(x *ExecuteRun, c *player.ContextSource) {
 	x.next(e.ChainedCommand, c.WithPosition(e.Position.Resolve(c), nil))
 }
 
@@ -342,11 +342,11 @@ type executePositionedAs struct {
 
 // Run starts the chain.
 func (e executePositionedAs) Run(src command.Source, out *command.Output) {
-	startExecute(e, src, out)
+	StartExecute(e, src, out)
 }
 
-// step runs the rest at each target's feet.
-func (e executePositionedAs) step(x *execRun, c *player.ContextSource) {
+// Step runs the rest at each target's feet.
+func (e executePositionedAs) Step(x *ExecuteRun, c *player.ContextSource) {
 	x.eachTarget(c, e.Origin, func(t command.Target) {
 		if feet, _, _, ok := player.TargetPosition(t); ok {
 			x.next(e.ChainedCommand, c.WithPosition(feet, t))
@@ -354,8 +354,8 @@ func (e executePositionedAs) step(x *execRun, c *player.ContextSource) {
 	})
 }
 
-// executeRotated is /execute rotated <yaw> <pitch> <chain>; ~ is from the context's own.
-type executeRotated struct {
+// ExecuteRotated is /execute rotated <yaw> <pitch> <chain>; ~ is from the context's own.
+type ExecuteRotated struct {
 	Subcommand     execWord[optRotated]
 	Yaw            command.RelativeFloat
 	Pitch          command.RelativeFloat
@@ -363,10 +363,10 @@ type executeRotated struct {
 }
 
 // Run starts the chain.
-func (e executeRotated) Run(src command.Source, out *command.Output) { startExecute(e, src, out) }
+func (e ExecuteRotated) Run(src command.Source, out *command.Output) { StartExecute(e, src, out) }
 
-// step runs the rest turned.
-func (e executeRotated) step(x *execRun, c *player.ContextSource) {
+// Step runs the rest turned.
+func (e ExecuteRotated) Step(x *ExecuteRun, c *player.ContextSource) {
 	yaw, pitch := c.Rotation()
 	x.next(e.ChainedCommand, c.WithRotation(e.Yaw.Resolve(yaw), e.Pitch.Resolve(pitch)))
 }
@@ -380,10 +380,10 @@ type executeRotatedAs struct {
 }
 
 // Run starts the chain.
-func (e executeRotatedAs) Run(src command.Source, out *command.Output) { startExecute(e, src, out) }
+func (e executeRotatedAs) Run(src command.Source, out *command.Output) { StartExecute(e, src, out) }
 
-// step runs the rest with each target's rotation.
-func (e executeRotatedAs) step(x *execRun, c *player.ContextSource) {
+// Step runs the rest with each target's rotation.
+func (e executeRotatedAs) Step(x *ExecuteRun, c *player.ContextSource) {
 	x.eachTarget(c, e.Origin, func(t command.Target) {
 		if _, rot, _, ok := player.TargetPosition(t); ok {
 			x.next(e.ChainedCommand, c.WithRotation(rot.Yaw, rot.Pitch))
@@ -391,19 +391,19 @@ func (e executeRotatedAs) step(x *execRun, c *player.ContextSource) {
 	})
 }
 
-// executeFacing is /execute facing <position> <chain>: turned towards a point.
-type executeFacing struct {
+// ExecuteFacing is /execute facing <position> <chain>: turned towards a point.
+type ExecuteFacing struct {
 	Subcommand     execWord[optFacing]
 	Position       command.Position
 	ChainedCommand command.Chain
 }
 
 // Run starts the chain.
-func (e executeFacing) Run(src command.Source, out *command.Output) { startExecute(e, src, out) }
+func (e ExecuteFacing) Run(src command.Source, out *command.Output) { StartExecute(e, src, out) }
 
-// step runs the rest facing the point.
-func (e executeFacing) step(x *execRun, c *player.ContextSource) {
-	yaw, pitch := facingAngles(c.Position(), e.Position.Resolve(c))
+// Step runs the rest facing the point.
+func (e ExecuteFacing) Step(x *ExecuteRun, c *player.ContextSource) {
+	yaw, pitch := FacingAngles(c.Position(), e.Position.Resolve(c))
 	x.next(e.ChainedCommand, c.WithRotation(yaw, pitch))
 }
 
@@ -418,11 +418,11 @@ type executeFacingEntity struct {
 
 // Run starts the chain.
 func (e executeFacingEntity) Run(src command.Source, out *command.Output) {
-	startExecute(e, src, out)
+	StartExecute(e, src, out)
 }
 
-// step runs the rest facing each target's eyes or feet.
-func (e executeFacingEntity) step(x *execRun, c *player.ContextSource) {
+// Step runs the rest facing each target's eyes or feet.
+func (e executeFacingEntity) Step(x *ExecuteRun, c *player.ContextSource) {
 	x.eachTarget(c, e.Origin, func(t command.Target) {
 		feet, _, _, ok := player.TargetPosition(t)
 		if !ok {
@@ -431,14 +431,14 @@ func (e executeFacingEntity) step(x *execRun, c *player.ContextSource) {
 		if e.Anchor == "eyes" {
 			feet[1] += player.TargetEyeHeight(t)
 		}
-		yaw, pitch := facingAngles(c.Position(), feet)
+		yaw, pitch := FacingAngles(c.Position(), feet)
 		x.next(e.ChainedCommand, c.WithRotation(yaw, pitch))
 	})
 }
 
-// facingAngles are the yaw and pitch, in degrees, of looking from one point at another, as
+// FacingAngles are the yaw and pitch, in degrees, of looking from one point at another, as
 // BDS works them out: a point nearer than 0.0001 gives yaw -90 and pitch 0.
-func facingAngles(from, to mgl32.Vec3) (yaw, pitch float32) {
+func FacingAngles(from, to mgl32.Vec3) (yaw, pitch float32) {
 	d := to.Sub(from)
 	if d.Len() < 0.0001 {
 		return -90, 0
@@ -448,19 +448,19 @@ func facingAngles(from, to mgl32.Vec3) (yaw, pitch float32) {
 	return yaw, pitch
 }
 
-// executeAlign is /execute align <axes> <chain>: the position floored on the axes named.
-type executeAlign struct {
+// ExecuteAlign is /execute align <axes> <chain>: the position floored on the axes named.
+type ExecuteAlign struct {
 	Subcommand     execWord[optAlign]
 	Axes           string
 	ChainedCommand command.Chain
 }
 
 // Run starts the chain.
-func (e executeAlign) Run(src command.Source, out *command.Output) { startExecute(e, src, out) }
+func (e ExecuteAlign) Run(src command.Source, out *command.Output) { StartExecute(e, src, out) }
 
-// step runs the rest at the aligned position. Axes are x, y and z in any order, each once;
+// Step runs the rest at the aligned position. Axes are x, y and z in any order, each once;
 // anything else is BDS's invalid swizzle error.
-func (e executeAlign) step(x *execRun, c *player.ContextSource) {
+func (e ExecuteAlign) Step(x *ExecuteRun, c *player.ContextSource) {
 	var axis [3]bool
 	found := 0
 	for _, r := range e.Axes {
@@ -470,7 +470,7 @@ func (e executeAlign) step(x *execRun, c *player.ContextSource) {
 		}
 	}
 	if len(e.Axes) > found {
-		x.out.Fail("commands.execute.align.invalidInput")
+		x.Out.Fail("commands.execute.align.invalidInput")
 		return
 	}
 	pos := c.Position()
@@ -482,19 +482,19 @@ func (e executeAlign) step(x *execRun, c *player.ContextSource) {
 	x.next(e.ChainedCommand, c.WithPosition(pos, nil))
 }
 
-// executeAnchored is /execute anchored <eyes|feet> <chain>.
-type executeAnchored struct {
+// ExecuteAnchored is /execute anchored <eyes|feet> <chain>.
+type ExecuteAnchored struct {
 	Subcommand     execWord[optAnchored]
 	Anchored       execWord[actorLocation]
 	ChainedCommand command.Chain
 }
 
 // Run starts the chain.
-func (e executeAnchored) Run(src command.Source, out *command.Output) { startExecute(e, src, out) }
+func (e ExecuteAnchored) Run(src command.Source, out *command.Output) { StartExecute(e, src, out) }
 
-// step runs the rest from the eyes or feet of the entity the position was taken from, so
+// Step runs the rest from the eyes or feet of the entity the position was taken from, so
 // both ~ and ^ start there; a position not taken from an entity stays.
-func (e executeAnchored) step(x *execRun, c *player.ContextSource) {
+func (e ExecuteAnchored) Step(x *ExecuteRun, c *player.ContextSource) {
 	t := c.PositionEntity()
 	if t == nil {
 		x.next(e.ChainedCommand, c)
@@ -511,11 +511,11 @@ func (e executeAnchored) step(x *execRun, c *player.ContextSource) {
 	x.next(e.ChainedCommand, c.WithPosition(feet, t))
 }
 
-// condition ends an if or unless test for one context: when it passes the rest of the chain
+// Condition ends an if or unless test for one context: when it passes the rest of the chain
 // runs, or the last subcommand reports the pass; when it fails the context is dropped with
 // BDS's failed-test line, wherever the test stands in the chain. count is given for the line
 // of a pass (withCount) and of a failed unless.
-func (x *execRun) condition(c *player.ContextSource, word, kind string, pass bool, count int, withCount bool, ch command.Optional[command.Chain]) {
+func (x *ExecuteRun) Condition(c *player.ContextSource, word, kind string, pass bool, count int, withCount bool, ch command.Optional[command.Chain]) {
 	if word == "unless" {
 		pass = !pass
 	}
@@ -523,21 +523,21 @@ func (x *execRun) condition(c *player.ContextSource, word, kind string, pass boo
 	case pass && ch.Set:
 		x.next(ch.Value, c)
 	case pass && withCount:
-		x.out.Success("commands.execute.trueConditionWithCount", strconv.Itoa(count))
+		x.Out.Success("commands.execute.trueConditionWithCount", strconv.Itoa(count))
 	case pass:
-		x.out.Success("commands.execute.trueCondition")
+		x.Out.Success("commands.execute.trueCondition")
 	case withCount:
-		x.out.Fail("commands.execute.falseConditionWithCount", word, kind, strconv.Itoa(count))
+		x.Out.Fail("commands.execute.falseConditionWithCount", word, kind, strconv.Itoa(count))
 	default:
-		x.out.Fail("commands.execute.falseCondition", word, kind)
+		x.Out.Fail("commands.execute.falseCondition", word, kind)
 	}
 }
 
 // conditionError is a test that could not look: BDS's error for why, then its failed-test
 // line, for if and unless alike.
-func (x *execRun) conditionError(word, kind, key string, params ...string) {
-	x.out.Fail(key, params...)
-	x.out.Fail("commands.execute.falseCondition", word, kind)
+func (x *ExecuteRun) conditionError(word, kind, key string, params ...string) {
+	x.Out.Fail(key, params...)
+	x.Out.Fail("commands.execute.falseCondition", word, kind)
 }
 
 // executeIfBlock is /execute if|unless block <position> <block> [chain].
@@ -561,19 +561,19 @@ type executeIfBlockStates struct {
 
 // Run starts the chain.
 func (e executeIfBlockStates) Run(src command.Source, out *command.Output) {
-	startExecute(e, src, out)
+	StartExecute(e, src, out)
 }
 
 // Run starts the chain.
-func (e executeIfBlock) Run(src command.Source, out *command.Output) { startExecute(e, src, out) }
+func (e executeIfBlock) Run(src command.Source, out *command.Output) { StartExecute(e, src, out) }
 
-// step tests the block without states, which match any.
-func (e executeIfBlock) step(x *execRun, c *player.ContextSource) {
-	executeIfBlockStates{Subcommand: e.Subcommand, Position: e.Position, Block: e.Block, ChainedCommand: e.ChainedCommand}.step(x, c)
+// Step tests the block without states, which match any.
+func (e executeIfBlock) Step(x *ExecuteRun, c *player.ContextSource) {
+	executeIfBlockStates{Subcommand: e.Subcommand, Position: e.Position, Block: e.Block, ChainedCommand: e.ChainedCommand}.Step(x, c)
 }
 
-// step tests whether the block there is of the type named, with the states given.
-func (e executeIfBlockStates) step(x *execRun, c *player.ContextSource) {
+// Step tests whether the block there is of the type named, with the states given.
+func (e executeIfBlockStates) Step(x *ExecuteRun, c *player.ContextSource) {
 	at := cube.Pos(e.Position.Resolve(c))
 	if x.atBlock(e, c, at) {
 		return
@@ -593,14 +593,14 @@ func (e executeIfBlockStates) step(x *execRun, c *player.ContextSource) {
 		x.conditionError(string(e.Subcommand), "block", key, params...)
 		return
 	}
-	x.condition(c, string(e.Subcommand), "block", want.Matches(h, id), 0, false, e.ChainedCommand)
+	x.Condition(c, string(e.Subcommand), "block", want.Matches(h, id), 0, false, e.ChainedCommand)
 }
 
 // atBlock takes a step the console typed to the region that holds the block at pos, as
 // player.RunAtBlock; false when the step is to go on where it is.
-func (x *execRun) atBlock(s execStep, c *player.ContextSource, pos cube.Pos) bool {
-	return player.RunAtBlock(c, x.out, pos, func(src command.Source, out *command.Output) {
-		s.step(&execRun{out: out, origin: x.origin}, player.NewContextSource(src))
+func (x *ExecuteRun) atBlock(s ExecuteStep, c *player.ContextSource, pos cube.Pos) bool {
+	return player.RunAtBlock(c, x.Out, pos, func(src command.Source, out *command.Output) {
+		s.Step(&ExecuteRun{Out: out, origin: x.origin}, player.NewContextSource(src))
 	})
 }
 
@@ -632,15 +632,15 @@ type executeIfBlocks struct {
 }
 
 // Run starts the chain.
-func (e executeIfBlocks) Run(src command.Source, out *command.Output) { startExecute(e, src, out) }
+func (e executeIfBlocks) Run(src command.Source, out *command.Output) { StartExecute(e, src, out) }
 
 // maxBlocksScan is the most blocks an if|unless blocks test compares.
 const maxBlocksScan = 32768
 
-// step compares the area from begin to end with the same-sized area at destination, block by
+// Step compares the area from begin to end with the same-sized area at destination, block by
 // block, both layers (the liquid one too); masked leaves out the air of the source area. The
 // count is the positions compared, on a full match.
-func (e executeIfBlocks) step(x *execRun, c *player.ContextSource) {
+func (e executeIfBlocks) Step(x *ExecuteRun, c *player.ContextSource) {
 	word := string(e.Subcommand)
 	b, en, d := e.Begin.Resolve(c), e.End.Resolve(c), e.Destination.Resolve(c)
 	lo := cube.Pos{min(b[0], en[0]), min(b[1], en[1]), min(b[2], en[2])}
@@ -695,11 +695,11 @@ func (e executeIfBlocks) step(x *execRun, c *player.ContextSource) {
 	switch {
 	case !pass && same:
 		// A full match fails unless, with the count.
-		x.condition(c, word, "blocks", same, count, true, e.ChainedCommand)
+		x.Condition(c, word, "blocks", same, count, true, e.ChainedCommand)
 	case !pass:
-		x.condition(c, word, "blocks", same, 0, false, e.ChainedCommand)
+		x.Condition(c, word, "blocks", same, 0, false, e.ChainedCommand)
 	default:
-		x.condition(c, word, "blocks", same, count, word == "if", e.ChainedCommand)
+		x.Condition(c, word, "blocks", same, count, word == "if", e.ChainedCommand)
 	}
 }
 
@@ -712,12 +712,12 @@ type executeIfEntity struct {
 }
 
 // Run starts the chain.
-func (e executeIfEntity) Run(src command.Source, out *command.Output) { startExecute(e, src, out) }
+func (e executeIfEntity) Run(src command.Source, out *command.Output) { StartExecute(e, src, out) }
 
-// step tests whether the selector, seen from the context, finds anything.
-func (e executeIfEntity) step(x *execRun, c *player.ContextSource) {
+// Step tests whether the selector, seen from the context, finds anything.
+func (e executeIfEntity) Step(x *ExecuteRun, c *player.ContextSource) {
 	found := len(c.Targets(e.Target.Selector)) > 0
-	x.condition(c, string(e.Subcommand), "entity", found, 0, false, e.ChainedCommand)
+	x.Condition(c, string(e.Subcommand), "entity", found, 0, false, e.ChainedCommand)
 }
 
 // executeRun is /execute run <command>: the command, run for the context.
@@ -727,17 +727,17 @@ type executeRun struct {
 }
 
 // Run runs the command for the source as it is.
-func (e executeRun) Run(src command.Source, out *command.Output) { startExecute(e, src, out) }
+func (e executeRun) Run(src command.Source, out *command.Output) { StartExecute(e, src, out) }
 
-// step runs the command as the context's executor. Its lines are /execute's; one whose
+// Step runs the command as the context's executor. Its lines are /execute's; one whose
 // executor is on another region runs there at its next tick, and the player who typed /execute
 // is told its lines then. It counts as a success at once, as in runLater.
-func (e executeRun) step(x *execRun, c *player.ContextSource) {
+func (e executeRun) Step(x *ExecuteRun, c *player.ContextSource) {
 	here := player.SourceRegion(c)
 	now := c.RunOnExecutor(func(c *player.ContextSource) {
 		out := e.Command.Run(c)
 		if player.SourceRegion(c) == here {
-			x.out.Append(out)
+			x.Out.Append(out)
 			return
 		}
 		if x.origin == nil {
@@ -754,6 +754,6 @@ func (e executeRun) step(x *execRun, c *player.ContextSource) {
 		}
 	})
 	if !now {
-		x.out.Succeed()
+		x.Out.Succeed()
 	}
 }

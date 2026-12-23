@@ -19,11 +19,11 @@ import (
 
 var eventSpec = command.Spec{
 	Name: "event", Description: "commands.event.description", Permission: command.GameDirectors,
-	Overloads: []command.Runnable{eventEntity{}},
+	Overloads: []command.Runnable{EventEntity{}},
 }
 
-// eventEntity is /event entity <target> <eventName>.
-type eventEntity struct {
+// EventEntity is /event entity <target> <eventName>.
+type EventEntity struct {
 	// Entity is the fixed word "entity", the command's only action.
 	Entity command.Literal `cmd:"entity"`
 	// Target is who the event runs on: players and any other entity.
@@ -33,7 +33,7 @@ type eventEntity struct {
 }
 
 // Run runs the event on every target and reports which entity types ran it.
-func (c eventEntity) Run(_ command.Source, out *command.Output) {
+func (c EventEntity) Run(_ command.Source, out *command.Output) {
 	if len(c.Target.List) == 0 {
 		out.Fail("commands.generic.noTargetMatch")
 		return
