@@ -37,6 +37,9 @@ func (p *Player) AddEffect(id, amplifier, duration int32) {
 // Effects are kept in ID order, as BDS keeps them in a vector by ID. Runs: the player's
 // region.
 func (p *Player) GiveEffect(e ActiveEffect) {
+	if p.dead() {
+		return
+	}
 	def, ok := p.s.game.effects.Get()[e.ID]
 	if ok && def.Instant {
 		if def.Apply != nil {

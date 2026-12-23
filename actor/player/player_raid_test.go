@@ -41,23 +41,24 @@ func TestBadOmenBringsARaid(t *testing.T) {
 }
 
 // TestRaidHeroes checks who gets Hero of the Village at a win: every hero who is on, one who
-// left the area as well, but nobody who only watched.
+// left the area as well, but nobody who only watched and nobody who lies dead.
 func TestRaidHeroes(t *testing.T) {
 	t.Parallel()
 	p, d, mgr := raidWorld(t, func(*Setup) {})
 	onRegion(d, func(r *world.Region) {
-		away, watcher := testPlayer(t), testPlayer(t)
-		away.uniqueID, watcher.uniqueID = 70, 71
-		away.s, watcher.s = p.s, p.s
-		away.flush, watcher.flush = p.flush, p.flush
-		p.s.global.list.Store(&[]*Player{p, away, watcher})
+		away, watcher, dead := testPlayer(t), testPlayer(t), testPlayer(t)
+		away.uniqueID, watcher.uniqueID, dead.uniqueID = 70, 71, 73
+		away.s, watcher.s, dead.s = p.s, p.s, p.s
+		away.flush, watcher.flush, dead.flush = p.flush, p.flush, p.flush
+		dead.attributes.set(attrHealth, 0)
+		p.s.global.list.Store(&[]*Player{p, away, watcher, dead})
 		v, _ := mgr.NearestView(vec(p.feet()), -1)
 		const left = 72 // the ID of a player who is not on
-		villageEnv{p.s.villages}.RaidEnded(r, village.RaidView{Status: raid.Won, Area: v.Bounds()}, []int64{p.uniqueID, away.uniqueID, left})
+		villageEnv{p.s.villages}.RaidEnded(r, village.RaidView{Status: raid.Won, Area: v.Bounds()}, []int64{p.uniqueID, away.uniqueID, left, dead.uniqueID})
 		for _, one := range []struct {
 			who  *Player
 			hero bool
-		}{{p, true}, {away, true}, {watcher, false}} {
+		}{{p, true}, {away, true}, {watcher, false}, {dead, false}} {
 			one.who.runQueued()
 			if _, got := one.who.Effect(EffectVillageHero); got != one.hero {
 				t.Errorf("player %d has the effect: %v", one.who.uniqueID, got)
@@ -156,7 +157,7 @@ func TestRaidSeesPlayersOfOtherRegions(t *testing.T) {
 	t.Parallel()
 	p, d, mgr := raidWorld(t, func(*Setup) {})
 	const away = 40 // chunks
-	ticket := d.KeepLoaded(world.Radius(away, 0, 1), true)
+	ticket := d.KeepLoaded(world.Chunks(mcdb.ChunkPos{away, 0}), true)
 	t.Cleanup(ticket.Release)
 	near := testPlayer(t)
 	regiontest.Wait(t, d, mcdb.ChunkPos{away, 0}, func(o *world.Region) bool {
