@@ -45,12 +45,14 @@ func (o *Mob) afterAttack(target Living) {
 }
 
 // pushExtra is the extra knockback of a hit on the mob: extra along the attacker's yaw (in
-// degrees), on top of the push away it already took, as a player's extra knockback.
+// degrees), on top of the push away it already took, as a player's extra knockback, less what the
+// mob resists: on BDS 1.26.70 Knockback II does not move an iron golem.
 func (o *Mob) pushExtra(yaw, extra float32) {
 	if extra <= 0 || o.entity == nil || o.Dead() {
 		return
 	}
 	s, u := o.s, direction.Units(yaw)
+	extra *= max(1-o.m.KnockbackResistance(), 0)
 	v := knockbackOf(mglVec(o.m.Body().Vel), -direction.Sin(u), direction.Cos(u),
 		extra*s.Tuning(TuneKnockbackExtraPush), extra*s.Tuning(TuneKnockbackExtraLift),
 		s.Tuning(TuneKnockbackRetain), s.Tuning(TuneKnockbackLiftScale), s.Tuning(TuneKnockbackCap))

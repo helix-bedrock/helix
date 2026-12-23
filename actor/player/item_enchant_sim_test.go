@@ -82,28 +82,31 @@ func TestMeleeEnchantments(t *testing.T) {
 	// Smite V 12.5 to 12 on the undead only, Bane I 2.5 to 2 on arthropods only. A zombie's
 	// 2 armour points take a little off, and the health lost is whole.
 	for _, c := range []struct {
-		name, mob  string
-		item       ItemStack
-		lost       float32
-		fireMin    int32
-		slowMin    int32
-		slowMax    int32
-		speedAbove float32
+		name, mob string
+		item      ItemStack
+		lost      float32
+		fireMin   int32
+		slowMin   int32
+		slowMax   int32
+		// push is the least push, 0 for none at all.
+		push float32
 	}{
 		{"plain golem", "minecraft:iron_golem", sword, 7, 0, 0, 0, 0},
 		{"Sharpness V golem", "minecraft:iron_golem", sword.WithEnchant(EnchantSharpness, 5), 13, 0, 0, 0, 0},
 		{"Smite V golem", "minecraft:iron_golem", sword.WithEnchant(EnchantSmite, 5), 7, 0, 0, 0, 0},
-		{"plain zombie", "minecraft:zombie", sword, 6, 0, 0, 0, 0},
-		{"Smite V zombie", "minecraft:zombie", sword.WithEnchant(EnchantSmite, 5), 18, 0, 0, 0, 0},
+		{"plain zombie", "minecraft:zombie", sword, 6, 0, 0, 0, 0.3},
+		{"Smite V zombie", "minecraft:zombie", sword.WithEnchant(EnchantSmite, 5), 18, 0, 0, 0, 0.3},
 		// Slowness for 20 ticks plus under 10 a level; a tick has passed when it is read.
-		{"Bane I spider", "minecraft:spider", sword.WithEnchant(EnchantBane, 1), 9, 0, 19, 29, 0},
+		{"Bane I spider", "minecraft:spider", sword.WithEnchant(EnchantBane, 1), 9, 0, 19, 29, 0.3},
 		// 4 seconds a level.
-		{"Fire Aspect II cow", "minecraft:cow", sword.WithEnchant(enchantFireAspect, 2), 7, 159, 0, 0, 0},
+		{"Fire Aspect II cow", "minecraft:cow", sword.WithEnchant(enchantFireAspect, 2), 7, 159, 0, 0, 0.3},
 		// The push of 0.4, plus 0.4 a level.
 		{"Knockback II cow", "minecraft:cow", sword.WithEnchant(EnchantKnockback, 2), 7, 0, 0, 0, 0.9},
+		// An iron golem resists every push: measured on BDS 1.26.70 with a plain hit's 0.4 and with this one.
+		{"Knockback II golem", "minecraft:iron_golem", sword.WithEnchant(EnchantKnockback, 2), 7, 0, 0, 0, 0},
 	} {
 		r := meleeHit(t, p, d, c.mob, c.item)
-		ok := r.lost == c.lost && r.fire >= c.fireMin && r.slow >= c.slowMin && r.slow <= c.slowMax && r.speed > c.speedAbove
+		ok := r.lost == c.lost && r.fire >= c.fireMin && r.slow >= c.slowMin && r.slow <= c.slowMax && (c.push == 0 && r.speed == 0 || c.push > 0 && r.speed > c.push)
 		if c.fireMin == 0 && c.mob == "minecraft:cow" && r.fire != 0 {
 			ok = false
 		}
