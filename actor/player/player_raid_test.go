@@ -5,8 +5,10 @@ import (
 
 	"github.com/helix-bedrock/helix/game/raid"
 	"github.com/helix-bedrock/helix/game/village"
+	"github.com/helix-bedrock/helix/internal/regiontest"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
+	"github.com/helix-bedrock/world/mcdb"
 )
 
 // TestBadOmenBringsARaid walks a player with Bad Omen through the whole omen: in a village it
@@ -145,5 +147,32 @@ func TestHardRaid(t *testing.T) {
 	waitVillage(t, p, d, func(*world.Region) bool {
 		l := mgr.Raids()
 		return len(l) == 1 && l[0].Status == raid.Won
+	})
+}
+
+// TestRaidSeesPlayersOfOtherRegions raids a village whose only player near is in another
+// region: a wave comes in all the same.
+func TestRaidSeesPlayersOfOtherRegions(t *testing.T) {
+	t.Parallel()
+	p, d, mgr := raidWorld(t, func(*Setup) {})
+	const away = 40 // chunks
+	ticket := d.KeepLoaded(world.Radius(away, 0, 1), true)
+	t.Cleanup(ticket.Release)
+	near := testPlayer(t)
+	regiontest.Wait(t, d, mcdb.ChunkPos{away, 0}, func(o *world.Region) bool {
+		near.seen.store(PlayerState{Region: o, Position: p.feet()})
+		return true
+	})
+	onRegion(d, func(r *world.Region) {
+		if r == near.State().Region {
+			t.Fatal("one region holds both")
+		}
+		p.s.global.list.Store(&[]*Player{near})
+		v, _ := mgr.NearestView(vec(p.feet()), -1)
+		mgr.StartRaid(r, v.Bounds().Min)
+	})
+	waitVillage(t, p, d, func(*world.Region) bool {
+		l := mgr.Raids()
+		return len(l) == 1 && l[0].State == raid.Fight
 	})
 }

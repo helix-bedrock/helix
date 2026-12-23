@@ -30,7 +30,7 @@ const (
 	// claimEvery and claimAt: claims run on ticks where tick % 30 == 15.
 	claimEvery, claimAt = 30, 15
 	// inactiveTicks is how long a dweller stays a member without coming near; nearRange
-	// is how near counts.
+	// is how far, in blocks, near reaches past the village's box.
 	inactiveTicks = 24000
 	nearRange     = 48
 	// deadTicks is how long a village without beds or dwellers lasts.
@@ -123,7 +123,9 @@ type member struct {
 	id behavior.ID
 	// seen is the tick the dweller was last near the village.
 	seen int64
-	pois [kinds]*POI
+	// missed is set when the dweller was not where it was last seen, once that was loaded.
+	missed bool
+	pois   [kinds]*POI
 	// lostJob is set when its job site went while it was not loaded: the job loss runs
 	// once it is found.
 	lostJob bool
@@ -539,7 +541,6 @@ func (m *Manager) sync(r *world.Region, d Dweller, v *Village, now int64) {
 		}
 		return
 	}
-	c := v.centre()
 	p := d.Pos()
 	mem.pos = blockOf(p)
 	mem.health = d.HealthValue()
@@ -547,9 +548,16 @@ func (m *Manager) sync(r *world.Region, d Dweller, v *Village, now int64) {
 		d.Fire(mem.pending)
 		mem.pending = ""
 	}
-	if dx, dz := c.X-p.X, c.Z-p.Z; dx*dx+dz*dz <= (v.radius()+nearRange)*(v.radius()+nearRange) {
+	if within(grown(v.Bounds(), nearRange), p) {
 		mem.seen = now
+	} else if now-mem.seen > inactiveTicks {
+		m.forget(v, mem)
+		v.drop(mem)
+		v.publish()
+		m.sync(r, d, nil, now)
+		return
 	}
+	mem.missed = false
 	if mem.lostJob {
 		mem.lostJob = false
 		d.SetPOI(Job, behavior.POI{}, false)
@@ -597,7 +605,7 @@ func dropProfession(d Dweller, end string) {
 func (m *Manager) tickVillage(r *world.Region, v *Village, now int64) bool {
 	changed := m.checkPOIs(r, v)
 	if now%claimEvery == claimAt {
-		changed = m.dropInactive(v, now) || changed
+		changed = m.dropInactive(r, v, now) || changed
 		changed = m.claim(r, v) || changed
 	}
 	if changed {
@@ -651,11 +659,25 @@ func (m *Manager) releasePOI(r *world.Region, v *Village, p *POI) {
 	p.owners = nil
 }
 
-// dropInactive removes dwellers that have not been near for a day.
-func (m *Manager) dropInactive(v *Village, now int64) bool {
+// dropInactive removes the dwellers not seen near for a day that are gone: the place they were
+// last seen in is loaded in r, and they are not there. One whose place is not loaded waits
+// there and keeps its village, bed and work for as long as that takes, as in BDS; one that is
+// loaded and too far away leaves in its own update (sync).
+func (m *Manager) dropInactive(r *world.Region, v *Village, now int64) bool {
 	changed := false
 	v.members = slices.DeleteFunc(v.members, func(mem *member) bool {
 		if now-mem.seen <= inactiveTicks {
+			return false
+		}
+		if _, here := m.env.Dweller(r, mem.id); here {
+			return false
+		}
+		if _, loaded := m.env.POIAt(r, mem.pos); !loaded {
+			mem.seen, mem.missed = now, false
+			return false
+		}
+		if !mem.missed { // its chunk may have loaded just now, and it comes a moment later
+			mem.missed = true
 			return false
 		}
 		m.forget(v, mem)

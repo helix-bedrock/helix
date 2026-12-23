@@ -118,16 +118,17 @@ func (e villageEnv) RaidStarting(r *world.Region, v village.RaidView) bool {
 func (e villageEnv) RaidPlace(r *world.Region, attempt int, box behavior.Box) (raid.Pos, bool) {
 	how := raidSearches[attempt]
 	centre := mglVec(box.Min).Add(mglVec(box.Max)).Mul(0.5)
-	var from *Player
+	var from mgl32.Vec3
 	if how.player {
-		if from = nearestPlayer(r, centre, math.MaxFloat32); from == nil {
+		var ok bool
+		if from, ok = e.v.s.nearestPlayer(r, centre, math.MaxFloat32); !ok {
 			return raid.Pos{}, false
 		}
 	}
 	for range raidPlaceTries {
 		at := how.point(box, centre)
-		if from != nil {
-			at = awayFrom(from.feet(), centre)
+		if how.player {
+			at = awayFrom(from, centre)
 		}
 		if how.surface {
 			y, ok := r.Height(int(math.Floor(float64(at[0]))), int(math.Floor(float64(at[2]))))
@@ -137,7 +138,10 @@ func (e villageEnv) RaidPlace(r *world.Region, attempt int, box behavior.Box) (r
 			at[1] = float32(y)
 		}
 		spot, ok := e.v.s.raidSpot(r, world.BlockAt(at), raidSpotReach)
-		if ok && nearestPlayer(r, blockVec(spot), raid.PlayerRange) != nil {
+		if !ok {
+			continue
+		}
+		if _, near := e.v.s.nearestPlayer(r, blockVec(spot), raid.PlayerRange); near {
 			return raid.Pos{X: float32(spot[0]), Y: float32(spot[1]), Z: float32(spot[2])}, true
 		}
 	}
@@ -221,20 +225,27 @@ func (s *Host) raidGround(r *world.Region, p cube.Pos) bool {
 	return true
 }
 
-// nearestPlayer is the player of r nearest at within limit blocks, spectators and the dead
-// left out; nil for none. Runs: owner of r.
-func nearestPlayer(r *world.Region, at mgl32.Vec3, limit float32) *Player {
-	var best *Player
-	for _, e := range r.AppendEntities(nil) {
-		p, ok := e.Owner().(*Player)
-		if !ok || p.dead() || p.gameMode == packet.GameTypeSpectator {
+// nearestPlayer is where the player of r's dimension nearest at is, within limit blocks:
+// spectators are left out, and so are the dead in r. Players of other regions count, as they
+// were at the end of their last tick, since a raided village may lie at a region's edge.
+// Runs: owner of r.
+func (s *Host) nearestPlayer(r *world.Region, at mgl32.Vec3, limit float32) (feet mgl32.Vec3, ok bool) {
+	for _, p := range s.Online() {
+		seen := p.State()
+		if p.inRegion(r) {
+			if p.dead() {
+				continue
+			}
+			seen.Region, seen.Position, seen.GameMode = r, p.feet(), p.gameMode
+		}
+		if seen.Region == nil || seen.Region.Dimension() != r.Dimension() || seen.GameMode == packet.GameTypeSpectator {
 			continue
 		}
-		if d := p.feet().Sub(at).Len(); d <= limit {
-			best, limit = p, d
+		if d := seen.Position.Sub(at).Len(); d <= limit {
+			feet, limit, ok = seen.Position, d, true
 		}
 	}
-	return best
+	return feet, ok
 }
 
 // RaidWave spawns the wave's herds around the place, each mob on a spot of its own, all looking

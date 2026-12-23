@@ -457,6 +457,15 @@ func (m *Manager) abandon(r *world.Region, v *Village) {
 		return
 	}
 	ids, view := rd.Raiders(), v.view()
+	for _, id := range ids {
+		mem := v.member(behavior.ID(id))
+		if mem == nil {
+			continue
+		}
+		if _, here := m.env.Dweller(r, mem.id); !here { // in another region, or in no loaded chunk
+			mem.pending = expiredEvent
+		}
+	}
 	v.raid = nil
 	m.publishRaids()
 	m.mu.Unlock()
