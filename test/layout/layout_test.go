@@ -358,7 +358,7 @@ func readDebt(t *testing.T) map[string]int {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer fh.Close()
+	defer func() { _ = fh.Close() }()
 	m := map[string]int{}
 	sc := bufio.NewScanner(fh)
 	for sc.Scan() {
