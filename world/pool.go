@@ -21,7 +21,7 @@ type pool struct {
 	chains map[mcdb.ChunkPos]*chain
 	// fifo is the ready chains in the order they became ready (with stale
 	// entries left behind, recognised by seq): every oldestEvery-th pick
-	// takes the oldest, so saves and far chunks are never starved.
+	// takes the oldest, so far chunks are never starved.
 	fifo   []fifoEntry
 	picks  uint64
 	seq    uint64
@@ -34,17 +34,16 @@ type pool struct {
 type priority int64
 
 const (
-	// prioAutoSave is the periodic save of loaded chunks.
-	prioAutoSave priority = iota << 40
 	// prioView is a chunk players are shown but that does not tick, one player's
 	// after another's and nearer first (see viewPriority).
-	prioView
+	prioView priority = (iota + 1) << 40
 	// prioZone is a chunk players' simulation zones hold loaded, nearer to its player first,
 	// and before those what players who join wait for (see Viewer.zonePriority).
 	prioZone
-	// prioSave is the save of a chunk unloading or of Close. It is a small part of the work of
-	// making a chunk, and the copy to be saved takes memory until it is done: behind the loads,
-	// copies would pile up for as long as players fly over new land.
+	// prioSave is the save of a chunk: the periodic one, that of one unloading and of Close. It is a
+	// small part of the work of making a chunk, and the copy to be saved takes memory until it is
+	// done: behind the loads, copies would pile up for as long as players fly over new land, and
+	// the turns of the oldest load would go to them (every chunk made is saved soon after).
 	prioSave
 	// prioNeeded is work something waits on to go on: chunks tickets and RunAt hold loaded and
 	// block entities being opened.

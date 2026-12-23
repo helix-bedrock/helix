@@ -24,7 +24,7 @@ func TestPoolOrder(t *testing.T) {
 	a, b, c := mcdb.ChunkPos{1, 1}, mcdb.ChunkPos{2, 2}, mcdb.ChunkPos{3, 3}
 	// Hold the only worker so the rest queue up.
 	p.do(mcdb.ChunkPos{9, 9}, prioNeeded, func() { <-block })
-	p.do(a, prioAutoSave, note("a save"))
+	p.do(a, prioSave, note("a save"))
 	p.do(b, viewPriority(1, 100), note("b far"))
 	p.do(c, viewPriority(1, 1), note("c near"))
 	p.do(a, prioNeeded, note("a load"))
@@ -61,5 +61,37 @@ func TestPoolSavesFirst(t *testing.T) {
 	// Every oldestEvery-th job is the oldest load.
 	if most := moves + moves/(oldestEvery-1) + 1; last > most {
 		t.Errorf("the last of %d saves was job %d, want at most %d", moves, last, most)
+	}
+}
+
+// TestSavesTakeNoTurns checks that the oldest load gets its turns although a save follows every
+// chunk made, as when a player flies over new land beside one who stands and waits: every
+// oldestEvery-th load made is one of those that wait longest, never a save in its place.
+func TestSavesTakeNoTurns(t *testing.T) {
+	const waiting, made = 10, 200
+	p := newPool(1)
+	hold, running := make(chan struct{}), make(chan struct{})
+	p.do(mcdb.ChunkPos{-1, -1}, prioNeeded, func() { close(running); <-hold })
+	<-running
+	loads, last := 0, 0
+	var fly func(x int32)
+	fly = func(x int32) {
+		loads++
+		p.do(mcdb.ChunkPos{x, 0}, prioSave, func() {})
+		if x < made {
+			p.queue(mcdb.ChunkPos{x + 1, 0}, poolJob{fn: func() { fly(x + 1) }, prio: zonePriority(0, 0), load: &chunkLoad{}})
+		}
+	}
+	for x := range int32(made / 2) { // made already, and still to be saved
+		p.do(mcdb.ChunkPos{x, 1}, prioSave, func() {})
+	}
+	for x := range int32(waiting) {
+		p.queue(mcdb.ChunkPos{x, 2}, poolJob{fn: func() { loads++; last = loads }, prio: viewPriority(maxTurn, 0), load: &chunkLoad{}})
+	}
+	p.queue(mcdb.ChunkPos{0, 0}, poolJob{fn: func() { fly(0) }, prio: zonePriority(0, 0), load: &chunkLoad{}})
+	close(hold)
+	p.close()
+	if most := waiting*oldestEvery + 1; last > most {
+		t.Errorf("the last of the %d loads that waited longest was load %d, want at most %d", waiting, last, most)
 	}
 }

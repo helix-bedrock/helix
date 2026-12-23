@@ -328,7 +328,7 @@ func (r *Region) SaveTied(e *Entity) bool {
 	if e.tied == nil {
 		return false
 	}
-	r.saveTied(e.tied, prioSave)
+	r.saveTied(e.tied)
 	return true
 }
 
@@ -336,14 +336,14 @@ func (r *Region) SaveTied(e *Entity) bool {
 func (r *Region) saveAllTied() {
 	for _, c := range r.chunks {
 		if c.tied != nil {
-			r.saveTied(c.tied, prioSave)
+			r.saveTied(c.tied)
 		}
 	}
 }
 
 // saveTied saves a group's chunks and players as they are now, in one commit, and ends it. A
 // chunk that is not saved, or that the region does not hold any more, is left out.
-func (r *Region) saveTied(g *tieGroup, prio priority) {
+func (r *Region) saveTied(g *tieGroup) {
 	for _, c := range g.chunks {
 		c.tied = nil
 	}
@@ -379,12 +379,12 @@ func (r *Region) saveTied(g *tieGroup, prio priority) {
 		}
 	}
 	done = true
-	r.storeSaves(saves, players, g.passages, prio)
+	r.storeSaves(saves, players, g.passages)
 }
 
 // storeSaves has the saves and the players stored together, once the passages that begin or end in them
 // are saved at both ends. The players' data must not be changed any more.
-func (r *Region) storeSaves(saves []*chunkSave, players []mcdb.LinkedPlayer, passages []*passage, prio priority) {
+func (r *Region) storeSaves(saves []*chunkSave, players []mcdb.LinkedPlayer, passages []*passage) {
 	d := r.d
 	switch {
 	case len(saves) == 0 && len(players) == 0:
@@ -398,20 +398,20 @@ func (r *Region) storeSaves(saves []*chunkSave, players []mcdb.LinkedPlayer, pas
 		}
 		return
 	case len(saves) == 1 && len(players) == 0 && len(passages) == 0:
-		r.storeSave(saves[0], prio)
+		r.storeSave(saves[0])
 		return
 	}
 	d.saves.tie(saves, players, passages)
 	if len(saves) == 0 {
 		n := tiedNode{ids: lastingIDs(players[0].IDs)}
-		d.pool.do(mcdb.ChunkPos{}, prio, func() {
+		d.pool.do(mcdb.ChunkPos{}, prioSave, func() {
 			_ = d.saves.storeTied(n) // tried again later
 		})
 		return
 	}
 	for _, s := range saves {
 		s.c.saving.Add(1)
-		d.pool.do(s.c.pos, prio, func() {
+		d.pool.do(s.c.pos, prioSave, func() {
 			defer s.c.saving.Add(-1)
 			_ = d.saves.storeTied(tiedNode{at: s.at()}) // noted on the chunk
 		})

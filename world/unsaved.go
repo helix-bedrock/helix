@@ -181,7 +181,7 @@ func (d *Dimension) retryUnsaved() {
 		return
 	}
 	for pos := range d.unsaved {
-		d.pool.do(pos, prioAutoSave, func() { d.unsavedAt(pos) })
+		d.pool.do(pos, prioSave, func() { d.unsavedAt(pos) })
 	}
 	d.unsavedWait = min(2*d.unsavedWait, maxUnsavedRetry)
 	time.AfterFunc(d.unsavedWait, d.retryUnsaved)

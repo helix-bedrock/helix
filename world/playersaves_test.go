@@ -271,7 +271,7 @@ func (w *gemWorld) link(r *Region, player int, places ...int) {
 			saves = append(saves, r.snapshot(c, false))
 		}
 	}
-	r.storeSaves(saves, []mcdb.LinkedPlayer{{IDs: gemPlayer(player), Data: w.playerData(player)}}, nil, prioSave)
+	r.storeSaves(saves, []mcdb.LinkedPlayer{{IDs: gemPlayer(player), Data: w.playerData(player)}}, nil)
 }
 
 // trade has a player move diamonds in and out of the chests at places, all of one dimension.

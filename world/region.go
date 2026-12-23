@@ -753,28 +753,24 @@ func (r *Region) save(c *Chunk, ticks, force bool) {
 		c.fullPending = ticks
 		return
 	}
-	prio := prioAutoSave
-	if force {
-		prio = prioSave
-	}
 	if c.tied != nil {
-		r.saveTied(c.tied, prio)
+		r.saveTied(c.tied)
 		return
 	}
-	r.saveSnapshot(c, prio)
+	r.saveSnapshot(c)
 }
 
 // saveSnapshot stores a copy of the chunk as it is now on the chunk's worker.
-func (r *Region) saveSnapshot(c *Chunk, prio priority) {
+func (r *Region) saveSnapshot(c *Chunk) {
 	// Block entities change only with a change that marks the chunk dirty; a save for
 	// entities or tick queues alone keeps the stored ones instead of encoding them again.
-	r.storeSave(r.snapshot(c, !c.dirty), prio)
+	r.storeSave(r.snapshot(c, !c.dirty))
 }
 
 // storeSave has s stored by the chunk's worker.
-func (r *Region) storeSave(s *chunkSave, prio priority) {
+func (r *Region) storeSave(s *chunkSave) {
 	s.c.saving.Add(1)
-	r.d.pool.do(s.c.pos, prio, func() {
+	r.d.pool.do(s.c.pos, prioSave, func() {
 		defer s.c.saving.Add(-1)
 		r.d.storeChunk(s)
 	})
