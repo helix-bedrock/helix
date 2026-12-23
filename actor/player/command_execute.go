@@ -2,6 +2,7 @@ package player
 
 import (
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix-data/commandword"
 	"github.com/helix-bedrock/helix/command"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
@@ -116,8 +117,8 @@ func (c *ContextSource) Targets(sel command.Selector) []command.Target {
 		return nil
 	}
 	self, _ := c.executor.(*Player)
-	if (sel.Kind == "s" || sel.Kind == "initiator") && self == nil {
-		if sel.Kind == "initiator" {
+	if (sel.Kind == command.SelectSelf || sel.Kind == command.SelectInitiator) && self == nil {
+		if sel.Kind == command.SelectInitiator {
 			return nil
 		}
 		e, ok := c.executor.(EntityTarget)
@@ -291,11 +292,11 @@ func TargetPosition(t command.Target) (feet mgl32.Vec3, rot world.Rotation, dim 
 // the_end; nil if it is not open.
 func (h *Host) DimensionNamed(name string) *world.Dimension {
 	switch name {
-	case "overworld":
+	case commandword.Overworld:
 		return h.overworld
-	case "nether":
+	case commandword.Nether:
 		return h.dimension(mcdb.Nether)
-	case "the_end":
+	case commandword.TheEnd:
 		return h.dimension(mcdb.End)
 	}
 	return nil

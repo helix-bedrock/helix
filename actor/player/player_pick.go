@@ -25,7 +25,7 @@ var eggOfMob = map[string]string{
 func (s *Host) spawnEggOf(typ string) string {
 	egg, ok := eggOfMob[typ]
 	if !ok {
-		egg = typ + "_spawn_egg"
+		egg = typ + spawnEggTail
 	}
 	if _, ok := s.reg.Items.ByName(egg); !ok {
 		return ""
@@ -343,12 +343,12 @@ func withBlockData(r *world.Region, pos cube.Pos, s ItemStack) ItemStack {
 }
 
 // blockDataOf is the block entity data a block item carries: its tag without the item's own
-// tags, with any "BlockEntityTag" compound merged over it, as BDS reads a placed item. Nil
+// tags, with any nbtkey.BlockEntityTag compound merged over it, as BDS reads a placed item. Nil
 // when it carries none.
 func blockDataOf(tag map[string]any) map[string]any {
 	var data map[string]any
 	for k, v := range tag {
-		if itemOnlyTags[k] || k == "BlockEntityTag" {
+		if itemOnlyTags[k] || k == nbtkey.BlockEntityTag {
 			continue
 		}
 		if data == nil {

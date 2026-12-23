@@ -224,8 +224,8 @@ func (v *redstoneView) paint(role circuit.Role) *redstonePaint {
 	return &redstonePaints[redstoneRoleDefaults[i]]
 }
 
-// redstoneFaces are the face names circuit.LinkFn gives, by bit of redstoneLink.faces.
-var redstoneFaces = [...]string{"down", "up", "north", "south", "west", "east"}
+// redstoneFaces is how many faces circuit.LinkFn names; bit i of redstoneLink.faces is cube.Face i.
+const redstoneFaces = cube.FaceEast + 1
 
 // redstoneLink is one link of the looked-at part.
 type redstoneLink struct {
@@ -233,7 +233,7 @@ type redstoneLink struct {
 	pos cube.Pos
 	// strength is the strength passing along the link, the highest of the merged ones.
 	strength int32
-	// faces has bit i set for each redstoneFaces[i] the power enters the fed part by.
+	// faces has bit i set for each cube.Face i the power enters the fed part by.
 	faces uint8
 	// side is a side input of a repeater or comparator.
 	side bool
@@ -250,9 +250,9 @@ type redstoneLink struct {
 
 // redstoneFaceBit is the bit of redstoneLink.faces for a face name, 0 for none.
 func redstoneFaceBit(face string) uint8 {
-	for i, f := range redstoneFaces {
-		if f == face {
-			return 1 << i
+	for f := range redstoneFaces {
+		if f.String() == face {
+			return 1 << f
 		}
 	}
 	return 0
@@ -603,7 +603,7 @@ func (v *redstoneView) appendList(b []byte, lines int, from cube.Pos, list []red
 			b = append(b, colour...)
 			b = append(b, " in "...)
 			first := true
-			for f, name := range redstoneFaces {
+			for f := range redstoneFaces {
 				if l.faces&(1<<f) == 0 {
 					continue
 				}
@@ -611,7 +611,7 @@ func (v *redstoneView) appendList(b []byte, lines int, from cube.Pos, list []red
 					b = append(b, ", "...)
 				}
 				first = false
-				b = append(b, name...)
+				b = append(b, f.String()...)
 			}
 		}
 		if l.side {

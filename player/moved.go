@@ -759,6 +759,21 @@ const DamageWither = moved.DamageWither
 // DeathEvent is player.DeathEvent.
 type DeathEvent = moved.DeathEvent
 
+// DebugCategoryEntities is player.DebugCategoryEntities.
+const DebugCategoryEntities = moved.DebugCategoryEntities
+
+// DebugCategoryRedstone is player.DebugCategoryRedstone.
+const DebugCategoryRedstone = moved.DebugCategoryRedstone
+
+// DebugCategoryWorld is player.DebugCategoryWorld.
+const DebugCategoryWorld = moved.DebugCategoryWorld
+
+// DebugUnitBlocks is player.DebugUnitBlocks.
+const DebugUnitBlocks = moved.DebugUnitBlocks
+
+// DebugUnitChunks is player.DebugUnitChunks.
+const DebugUnitChunks = moved.DebugUnitChunks
+
 // DebugViewInfo is player.DebugViewInfo.
 type DebugViewInfo = moved.DebugViewInfo
 

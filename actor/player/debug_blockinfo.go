@@ -11,6 +11,7 @@ import (
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/world/cube"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // Block info view (the "blockinfo" debug view, debug_view.go, on a debug shape set): the block
@@ -238,11 +239,11 @@ func (v *blockInfoView) appendStates(b []byte, lines int, states map[string]any)
 // one line per top-level key in order (the position and ID left out), at most
 // blockInfoKeyMax and a "+N more". It reports how many lines it added.
 func (v *blockInfoView) appendSaved(b []byte, data map[string]any) ([]byte, int) {
-	id, _ := data["id"].(string)
+	id, _ := data[nbtkey.ID].(string)
 	b = append(append(b, "\n§dBlock entity: §f"...), id...)
 	lines, shown := 1, 0
 	keys := v.sortedKeys(data)
-	keys = slices.DeleteFunc(keys, func(k string) bool { return k == "id" || k == "x" || k == "y" || k == "z" })
+	keys = slices.DeleteFunc(keys, func(k string) bool { return k == nbtkey.ID || k == "x" || k == "y" || k == "z" })
 	for _, k := range keys {
 		if shown == blockInfoKeyMax {
 			b = append(b, "\n §7+"...)
@@ -327,7 +328,7 @@ func appendSavedItems(b []byte, n int, at func(i int) any) []byte {
 
 // savedItemCount is the Count of a saved item, false for a compound that is not one.
 func savedItemCount(m map[string]any) (int64, bool) {
-	switch c := m["Count"].(type) {
+	switch c := m[nbtkey.Count].(type) {
 	case uint8:
 		return int64(c), true
 	case int16:

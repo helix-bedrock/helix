@@ -8,6 +8,10 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/helix-bedrock/entity/component"
+	"github.com/helix-bedrock/entity/jsonkey"
+	"github.com/helix-bedrock/helix-data/identifier"
 )
 
 // Goal text of the path view (debug_pathview.go): above each mob, its running goals in green with
@@ -216,7 +220,7 @@ func goalTitle(name string) string {
 	if i := strings.IndexByte(name, ':'); i >= 0 {
 		name = name[i+1:]
 	}
-	name = strings.TrimPrefix(name, "behavior.")
+	name = strings.TrimPrefix(name, identifier.Short(component.BehaviorPrefix))
 	words := strings.FieldsFunc(name, func(r rune) bool { return r == '_' || r == '.' })
 	for i, w := range words {
 		words[i] = strings.ToUpper(w[:1]) + w[1:]
@@ -233,7 +237,7 @@ func goalParams(raw json.RawMessage) string {
 	}
 	parts := make([]string, 0, goalParamsMax)
 	for _, k := range slices.Sorted(maps.Keys(fields)) {
-		if k == "priority" || len(parts) == goalParamsMax {
+		if k == jsonkey.Priority || len(parts) == goalParamsMax {
 			continue
 		}
 		var val string

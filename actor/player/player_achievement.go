@@ -302,7 +302,7 @@ func awardCrafter(r *world.Region, pos cube.Pos) {
 // a star with a trail and a twinkle.
 func shootingStar(item ItemStack) bool {
 	star := func(m map[string]any) bool {
-		return nbtnum.Int(m["FireworkType"]) == starExplosion && nbtnum.Int(m["FireworkTrail"]) != 0 && nbtnum.Int(m["FireworkFlicker"]) != 0
+		return nbtnum.Int(m[StarShapeTag]) == starExplosion && nbtnum.Int(m[starTrailTag]) != 0 && nbtnum.Int(m[starFlickerTag]) != 0
 	}
 	switch l := fireworksTag(item)[RocketExplosionsTag].(type) {
 	case []any:

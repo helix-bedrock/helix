@@ -1,6 +1,7 @@
 package player
 
 import (
+	"github.com/helix-bedrock/helix-data/commandword"
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
@@ -31,7 +32,7 @@ func (p *Player) ShowSidebar(s Sidebar) {
 	}
 	p.sidebar = true
 	p.send(&packet.SetDisplayObjective{
-		DisplaySlot: "sidebar", ObjectiveName: sidebarObjective, DisplayName: s.Title, CriteriaName: "dummy",
+		DisplaySlot: packet.ScoreboardSlotSidebar, ObjectiveName: sidebarObjective, DisplayName: s.Title, CriteriaName: commandword.Dummy,
 	})
 	if len(s.Lines) > 0 {
 		entries := make([]protocol.ScoreboardEntry, 0, len(s.Lines))

@@ -8,6 +8,9 @@ import (
 	"strings"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/entity/component"
+	"github.com/helix-bedrock/helix-data/commandword"
+	"github.com/helix-bedrock/helix-data/identifier"
 
 	"github.com/helix-bedrock/entity/trace"
 	"github.com/helix-bedrock/helix/world"
@@ -65,17 +68,15 @@ func (p *Player) mobDebugRun(args []string) string {
 			return "Use: /debug trace type <id> [radius]"
 		}
 		id := args[1]
-		if !strings.Contains(id, ":") {
-			id = "minecraft:" + id
-		}
+		id = identifier.Full(id)
 		return p.mobDebugAdd(r, id, radiusArg(args, 2, mobDebugTypeRange))
-	case "off":
+	case commandword.Off:
 		n := len(d.watched)
 		p.mobDebugStop(r)
 		return fmt.Sprintf("Stopped watching %d mobs.", n)
-	case "pause", "resume":
+	case commandword.Pause, commandword.Resume:
 		for _, o := range d.watched {
-			o.m.Trace().Paused = args[0] == "pause"
+			o.m.Trace().Paused = args[0] == commandword.Pause
 		}
 		return fmt.Sprintf("%d watched mobs %sd.", len(d.watched), args[0])
 	case "step":
@@ -97,7 +98,7 @@ func (p *Player) mobDebugRun(args []string) string {
 			o.m.Trace().Level = uint8(n)
 		}
 		return fmt.Sprintf("Detail level %d for %d watched mobs and those watched next.", n, len(d.watched))
-	case "list":
+	case commandword.List:
 		return p.mobDebugList()
 	}
 	return "Use: /debug trace (the mob you look at), near [radius], type <id> [radius], list, level 1|2|3, pause, resume, step [n], dump, off"
@@ -242,7 +243,7 @@ func rayBox(o, d, lo, hi mgl32.Vec3) (float32, bool) {
 
 // mobLabel names a mob for the player: type and unique ID.
 func mobLabel(o *Mob) string {
-	return fmt.Sprintf("%s #%d", strings.TrimPrefix(o.m.Type(), "minecraft:"), o.m.ID())
+	return fmt.Sprintf("%s #%d", identifier.Short(o.m.Type()), o.m.ID())
 }
 
 // mobDebugList lists the watched mobs.
@@ -274,7 +275,7 @@ func (p *Player) mobDebugDump(r *world.Region) string {
 	}
 	var names []string
 	for _, o := range d.watched {
-		name := filepath.Join(mobDebugDir, fmt.Sprintf("%s-%d-%d.txt", strings.TrimPrefix(o.m.Type(), "minecraft:"), o.m.ID(), r.CurrentTick()))
+		name := filepath.Join(mobDebugDir, fmt.Sprintf("%s-%d-%d.txt", identifier.Short(o.m.Type()), o.m.ID(), r.CurrentTick()))
 		if err := writeMobDump(name, o); err != nil {
 			return "Could not write " + name + ": " + err.Error()
 		}
@@ -339,14 +340,14 @@ func mobSummary(o *Mob) string {
 	fmt.Fprintf(&s, "\npos %.2f %.2f %.2f  vel %.3f %.3f %.3f", b.Pos.X, b.Pos.Y, b.Pos.Z, b.Vel.X, b.Vel.Y, b.Vel.Z)
 	fmt.Fprintf(&s, "\nground %v  wall %v  target %d", b.OnGround, b.HorizontalCollision[0] || b.HorizontalCollision[1], m.Target())
 	if below, in := m.BlocksAt(); below != "" {
-		fmt.Fprintf(&s, "  on %s in %s", strings.TrimPrefix(below, "minecraft:"), strings.TrimPrefix(in, "minecraft:"))
+		fmt.Fprintf(&s, "  on %s in %s", identifier.Short(below), identifier.Short(in))
 	}
 	if w, ok := m.Wanted(); ok {
 		fmt.Fprintf(&s, "  to %.1f %.1f %.1f", w.X, w.Y, w.Z)
 	}
 	goals := m.RunningGoals(nil)
 	for i, g := range goals {
-		goals[i] = strings.TrimPrefix(g, "minecraft:behavior.")
+		goals[i] = strings.TrimPrefix(g, component.BehaviorPrefix)
 	}
 	s.WriteString("\ngoals: " + strings.Join(goals, ", "))
 	writePathAhead(&s, o)

@@ -5,6 +5,7 @@ import (
 	"reflect"
 
 	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/messagekey"
 	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/block/attach"
 	"github.com/helix-bedrock/helix/block/blockuse"
@@ -31,13 +32,13 @@ func (h *Host) ParseCommandBlock(name string, states command.BlockStates) (b Com
 	blocks := h.reg.Blocks
 	id, ok := blocks.Block(name)
 	if !ok {
-		return b, "commands.setblock.notFound", []string{name}
+		return b, messagekey.CommandsSetblockNotFound, []string{name}
 	}
 	b.ID = id
 	for _, s := range states {
 		old, ok := blocks.States(b.ID)[s.Name]
 		if !ok {
-			return b, "commands.blockstate.stateError", []string{s.Name, name}
+			return b, messagekey.CommandsBlockstateStateError, []string{s.Name, name}
 		}
 		v, ok := stateValueAs(old, s.Value)
 		if ok {
@@ -46,7 +47,7 @@ func (h *Host) ParseCommandBlock(name string, states command.BlockStates) (b Com
 			b.ID, ok = blocks.StateID(name, next)
 		}
 		if !ok {
-			return b, "commands.blockstate.valueError", []string{s.Name, name}
+			return b, messagekey.CommandsBlockstateValueError, []string{s.Name, name}
 		}
 		if b.given == nil {
 			b.given = map[string]any{}

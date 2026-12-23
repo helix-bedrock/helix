@@ -177,7 +177,7 @@ func fireworkExplosions(item ItemStack) int {
 // fireworkLifetime is BDS's lifetime for an item.
 func fireworkLifetime(item ItemStack) int32 {
 	life := int32(fireworkLifeBase)
-	if v, ok := fireworksTag(item)["Flight"]; ok {
+	if v, ok := fireworksTag(item)[rocketFlightTag]; ok {
 		life = fireworkLifePerFlight*nbtnum.Int(v) + fireworkLifeBase
 	}
 	return life + rand.Int32N(fireworkLifeRandA) + rand.Int32N(fireworkLifeRandB) //nolint:gosec // a flight, not a secret

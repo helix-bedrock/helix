@@ -20,6 +20,7 @@ import (
 	"github.com/helix-bedrock/world/nbtkey"
 
 	"github.com/helix-bedrock/helix-data/entityname"
+	"github.com/helix-bedrock/helix-data/identifier"
 )
 
 // Cushions as BDS 1.26.60 runs them (CushionItem, the Cushion actor, UpdateCushionSurvivalSystem,
@@ -255,7 +256,7 @@ func (c *Cushion) Break(r *world.Region, drops bool) {
 	c.gone = true
 	letOffAll(c)
 	if drops && c.s.rules().DoEntityDrops {
-		item := ItemStack{Name: "minecraft:" + dyeColors[c.color&0xf] + cushionItemSuffix, Count: 1}
+		item := ItemStack{Name: identifier.Full(dyeColors[c.color&0xf] + cushionItemSuffix), Count: 1}
 		if c.name != "" {
 			item = item.WithName(c.name)
 		}

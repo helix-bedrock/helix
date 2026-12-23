@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"math/rand/v2"
 	"reflect"
-	"strings"
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/behavior"
@@ -16,6 +15,7 @@ import (
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/world/cube"
 
+	"github.com/helix-bedrock/helix-data/identifier"
 	"github.com/helix-bedrock/helix-data/statename"
 )
 
@@ -247,10 +247,7 @@ func boxBounds[B ~[6]float32](boxes []B) (lo, hi mgl32.Vec3, ok bool) {
 // descriptorsHave reports name among block descriptors, which may leave out minecraft:.
 func descriptorsHave(list []string, name string) bool {
 	for _, d := range list {
-		if !strings.Contains(d, ":") {
-			d = "minecraft:" + d
-		}
-		if d == name {
+		if identifier.Full(d) == name {
 			return true
 		}
 	}

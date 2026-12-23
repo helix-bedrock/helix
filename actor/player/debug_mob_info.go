@@ -10,6 +10,7 @@ import (
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/definition"
 	"github.com/helix-bedrock/helix-data/entityname"
+	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/actor/mob"
 	"github.com/helix-bedrock/helix/game/direction"
 	"github.com/helix-bedrock/helix/game/effect"
@@ -63,6 +64,17 @@ const (
 	mobInfoNo    = "§c"
 	mobInfoHead  = "§b"
 	mobInfoSub   = "§6"
+)
+
+// Words of the panel that more than one of its tabs or kinds of entity shows.
+const (
+	// mobInfoHealth, mobInfoPosition and mobInfoRotation name the lines of the general tab that
+	// players and mobs both have.
+	mobInfoHealth   = "Health"
+	mobInfoPosition = "Pos"
+	mobInfoRotation = "Rot"
+	// mobInfoEmpty is what a slot or frame without an item shows.
+	mobInfoEmpty = "empty"
 )
 
 // Shape tags of the mob info view (debugKey.tag).
@@ -504,14 +516,14 @@ var mobInfoDimensions = [...]string{"Overworld", "Nether", "End"}
 func (v *mobInfoView) general(e *world.Entity, o *Mob) {
 	t := &v.text
 	if o == nil {
-		if p, ok := e.Owner().(*Player); ok && t.label("Health") {
+		if p, ok := e.Owner().(*Player); ok && t.label(mobInfoHealth) {
 			t.num(p.Health(), -1)
 		}
-		if t.label("Pos") {
+		if t.label(mobInfoPosition) {
 			t.vec(e.Position(), 2)
 		}
 		// Yaw and head yaw are wrapped to -180..180 for reading only.
-		if rot := e.Rotation(); t.label("Rot") {
+		if rot := e.Rotation(); t.label(mobInfoRotation) {
 			t.b = append(t.b, "yaw "...)
 			t.num(direction.WrapDegrees(rot.Yaw), 1)
 			t.b = append(t.b, " pitch "...)
@@ -525,12 +537,12 @@ func (v *mobInfoView) general(e *world.Entity, o *Mob) {
 		return
 	}
 	m := o.m
-	if t.label("Health") {
+	if t.label(mobInfoHealth) {
 		t.num(m.HealthValue(), -1)
 		t.b = append(t.b, " / "...)
 		t.num(m.MaxHealth(), -1)
 	}
-	if t.label("Pos") {
+	if t.label(mobInfoPosition) {
 		t.vec(mglVec(m.Pos()), 2)
 		if d := m.Dimension(); d >= 0 && d < len(mobInfoDimensions) {
 			t.b = append(t.b, mobInfoLabel+" in "+mobInfoValue...)
@@ -542,7 +554,7 @@ func (v *mobInfoView) general(e *world.Entity, o *Mob) {
 		t.b = append(t.b, mobInfoLabel+" b/t"...)
 	}
 	// Yaw and head yaw are wrapped to -180..180 for reading only; the mob keeps its own.
-	if pitch, yaw, head, _ := m.Rotation(); t.label("Rot") {
+	if pitch, yaw, head, _ := m.Rotation(); t.label(mobInfoRotation) {
 		t.b = append(t.b, "yaw "...)
 		t.num(direction.WrapDegrees(yaw), 1)
 		t.b = append(t.b, " pitch "...)
@@ -598,7 +610,7 @@ func (v *mobInfoView) attributes(o *Mob) {
 		v.attribute(a)
 		if i == 0 {
 			// Absorption is kept by the engine (its effect's extra health), after health.
-			v.attribute(mob.AttributeInfo{Name: "minecraft:absorption", Value: o.absorption, Max: mobAbsorptionMax, HasMax: true})
+			v.attribute(mob.AttributeInfo{Name: attribute.Absorption, Value: o.absorption, Max: mobAbsorptionMax, HasMax: true})
 		}
 	}
 	clear(v.attrs)
@@ -893,7 +905,7 @@ func (v *mobInfoView) item(name string, it behavior.Item) {
 func (v *mobInfoView) itemText(it behavior.Item) {
 	t := &v.text
 	if it.Empty() {
-		t.b = append(t.b, mobInfoSub+"empty"...)
+		t.b = append(t.b, mobInfoSub+mobInfoEmpty...)
 		return
 	}
 	t.b = append(t.b, v.title(it.Name)...)
@@ -994,9 +1006,6 @@ func (v *mobInfoView) playerAttributes(p *Player) {
 	}
 }
 
-// mobInfoFaces are the facing_direction values' names, by value.
-var mobInfoFaces = [...]string{"down", "up", "north", "south", "west", "east"}
-
 // blockGather wants the block panel over the block hit: what its block entity holds now, read
 // from the server's block entity.
 func (v *mobInfoView) blockGather(s *Host, r *world.Region, at mgl32.Vec3, hit lookHit, dst []debugThing) []debugThing {
@@ -1036,7 +1045,7 @@ func (v *mobInfoView) frame(f *ItemFrame, states map[string]any) {
 	t := &v.text
 	if t.label("Item") {
 		if f.item.Empty() {
-			t.b = append(t.b, mobInfoSub+"empty"...)
+			t.b = append(t.b, mobInfoSub+mobInfoEmpty...)
 		} else {
 			t.b = append(t.b, v.title(f.item.Name)...)
 			t.b = append(t.b, mobInfoLabel+" x"+mobInfoValue...)
@@ -1056,8 +1065,8 @@ func (v *mobInfoView) frame(f *ItemFrame, states map[string]any) {
 		t.yesNo(f.glow)
 	}
 	if t.label("Facing") {
-		if face, ok := states["facing_direction"].(int32); ok && face >= 0 && int(face) < len(mobInfoFaces) {
-			t.b = append(t.b, mobInfoFaces[face]...)
+		if face, ok := states[statename.FacingDirection].(int32); ok && cube.Face(face) >= cube.FaceDown && cube.Face(face) <= cube.FaceEast {
+			t.b = append(t.b, cube.Face(face).String()...)
 		} else {
 			t.b = append(t.b, mobInfoNo+"unknown"...)
 		}

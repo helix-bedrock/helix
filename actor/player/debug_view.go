@@ -42,13 +42,31 @@ const (
 	debugShapeShift = 40
 )
 
+// The groups of views in the debug menu (DebugViewInfo.Category).
+const (
+	// DebugCategoryEntities is the views of mobs and other entities.
+	DebugCategoryEntities = "Entities"
+	// DebugCategoryWorld is the views of chunks, regions, light and blocks.
+	DebugCategoryWorld = "World"
+	// DebugCategoryRedstone is the views of circuits.
+	DebugCategoryRedstone = "Redstone"
+)
+
+// What the range of a view counts (DebugViewInfo.Unit).
+const (
+	// DebugUnitBlocks is a range in blocks.
+	DebugUnitBlocks = "blocks"
+	// DebugUnitChunks is a range in chunks.
+	DebugUnitChunks = "chunks"
+)
+
 // DebugViewInfo describes one debug view.
 type DebugViewInfo struct {
 	// Name is what /debug calls the view, such as "hitboxes".
 	Name string
 	// Title is the view's name in the debug menu, such as "Hitboxes".
 	Title string
-	// Category groups views in the debug menu: "Entities", "World" or "Redstone".
+	// Category groups views in the debug menu: a DebugCategory constant.
 	Category string
 	// Icon is the vanilla texture on the view's menu button, such as
 	// "textures/items/compass_item"; empty for none.
@@ -58,7 +76,7 @@ type DebugViewInfo struct {
 	// DefaultRange is the range, in Unit, the view is turned on with when none is given;
 	// MaxRange the largest range it takes.
 	DefaultRange, MaxRange float32
-	// Unit is what the range counts: "blocks" or "chunks".
+	// Unit is what the range counts: DebugUnitBlocks or DebugUnitChunks.
 	Unit string
 	// Interval is how many ticks pass between the view's refreshes (1 is every tick).
 	Interval uint64
@@ -73,17 +91,17 @@ const debugViewCount = 11
 // DebugViews lists every debug view, in the order /debug shows them. Runs: anywhere.
 func DebugViews() []DebugViewInfo {
 	return []DebugViewInfo{
-		{Name: "hitboxes", Title: "Hitboxes", Category: "Entities", Icon: "textures/items/spyglass", Description: "entity boxes, eye heights and look lines", DefaultRange: 16, MaxRange: 64, Unit: "blocks", Interval: 1},
-		{Name: "paths", Title: "Paths & goals", Category: "Entities", Icon: "textures/items/compass_item", Description: "mob paths and goals", DefaultRange: 16, MaxRange: 64, Unit: "blocks", Interval: 1},
-		{Name: mobInfoName, Title: "Mob info", Category: "Entities", Icon: "textures/items/name_tag", Description: "a panel of live state over the mob you look at, by tab", DefaultRange: 16, MaxRange: 32, Unit: "blocks", Interval: 4},
-		{Name: "chunks", Title: "Chunk borders", Category: "World", Icon: "textures/items/map_filled", Description: "chunk borders, sub-chunks, region borders, compass", DefaultRange: 2, MaxRange: 8, Unit: "chunks", Interval: 10, OnChunk: true},
-		{Name: "redstone", Title: "Redstone", Category: "Redstone", Icon: "textures/items/redstone_dust", Description: "power levels, scheduled ticks and moving blocks", DefaultRange: 8, MaxRange: 24, Unit: "blocks", Interval: 2},
-		{Name: "chunkinfo", Title: "Chunk info", Category: "World", Icon: "textures/items/book_normal", Description: "chunk data and the state of nearby chunks", DefaultRange: 2, MaxRange: 6, Unit: "chunks", Interval: 10, OnChunk: true},
-		{Name: lightName, Title: "Light levels", Category: "World", Icon: "textures/blocks/torch_on", Description: "the light on every surface a mob could stand on, by mode", DefaultRange: 8, MaxRange: 24, Unit: "blocks", Interval: 10},
-		{Name: spawnsName, Title: "Spawn tracking", Category: "World", Icon: "textures/items/egg", Description: "the natural spawner's spawns and refused attempts, with reasons", DefaultRange: 2, MaxRange: 6, Unit: "chunks", Interval: 5},
-		{Name: redstoneTicksName, Title: "Redstone ticks", Category: "Redstone", Icon: "textures/items/repeater", Description: "the order circuit parts changed in the last evaluation, by phase, and the ticks waiting on circuit blocks", DefaultRange: 8, MaxRange: 24, Unit: "blocks", Interval: 1},
-		{Name: blockInfoName, Title: "Block info", Category: "World", Icon: "textures/blocks/command_block", Description: "a panel beside the block you look at: states, layers, light, waiting ticks and a summary of its block entity", DefaultRange: 8, MaxRange: 32, Unit: "blocks", Interval: 4},
-		{Name: regionsName, Title: "Regions", Category: "World", Icon: "textures/items/clock_item", Description: "the border of your region and its size, TPS and tick time by part of the tick", DefaultRange: 4, MaxRange: 8, Unit: "chunks", Interval: 20, OnChunk: true},
+		{Name: "hitboxes", Title: "Hitboxes", Category: DebugCategoryEntities, Icon: "textures/items/spyglass", Description: "entity boxes, eye heights and look lines", DefaultRange: 16, MaxRange: 64, Unit: DebugUnitBlocks, Interval: 1},
+		{Name: "paths", Title: "Paths & goals", Category: DebugCategoryEntities, Icon: "textures/items/compass_item", Description: "mob paths and goals", DefaultRange: 16, MaxRange: 64, Unit: DebugUnitBlocks, Interval: 1},
+		{Name: mobInfoName, Title: "Mob info", Category: DebugCategoryEntities, Icon: "textures/items/name_tag", Description: "a panel of live state over the mob you look at, by tab", DefaultRange: 16, MaxRange: 32, Unit: DebugUnitBlocks, Interval: 4},
+		{Name: "chunks", Title: "Chunk borders", Category: DebugCategoryWorld, Icon: "textures/items/map_filled", Description: "chunk borders, sub-chunks, region borders, compass", DefaultRange: 2, MaxRange: 8, Unit: DebugUnitChunks, Interval: 10, OnChunk: true},
+		{Name: redstoneName, Title: "Redstone", Category: DebugCategoryRedstone, Icon: "textures/items/redstone_dust", Description: "power levels, scheduled ticks and moving blocks", DefaultRange: 8, MaxRange: 24, Unit: DebugUnitBlocks, Interval: 2},
+		{Name: "chunkinfo", Title: "Chunk info", Category: DebugCategoryWorld, Icon: "textures/items/book_normal", Description: "chunk data and the state of nearby chunks", DefaultRange: 2, MaxRange: 6, Unit: DebugUnitChunks, Interval: 10, OnChunk: true},
+		{Name: lightName, Title: "Light levels", Category: DebugCategoryWorld, Icon: "textures/blocks/torch_on", Description: "the light on every surface a mob could stand on, by mode", DefaultRange: 8, MaxRange: 24, Unit: DebugUnitBlocks, Interval: 10},
+		{Name: spawnsName, Title: "Spawn tracking", Category: DebugCategoryWorld, Icon: "textures/items/egg", Description: "the natural spawner's spawns and refused attempts, with reasons", DefaultRange: 2, MaxRange: 6, Unit: DebugUnitChunks, Interval: 5},
+		{Name: redstoneTicksName, Title: "Redstone ticks", Category: DebugCategoryRedstone, Icon: "textures/items/repeater", Description: "the order circuit parts changed in the last evaluation, by phase, and the ticks waiting on circuit blocks", DefaultRange: 8, MaxRange: 24, Unit: DebugUnitBlocks, Interval: 1},
+		{Name: blockInfoName, Title: "Block info", Category: DebugCategoryWorld, Icon: "textures/blocks/command_block", Description: "a panel beside the block you look at: states, layers, light, waiting ticks and a summary of its block entity", DefaultRange: 8, MaxRange: 32, Unit: DebugUnitBlocks, Interval: 4},
+		{Name: regionsName, Title: "Regions", Category: DebugCategoryWorld, Icon: "textures/items/clock_item", Description: "the border of your region and its size, TPS and tick time by part of the tick", DefaultRange: 4, MaxRange: 8, Unit: DebugUnitChunks, Interval: 20, OnChunk: true},
 	}
 }
 

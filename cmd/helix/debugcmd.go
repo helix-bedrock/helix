@@ -260,7 +260,7 @@ func debugRedstoneColourForm() testForm {
 var debugRedstoneColourTitles = [...]string{"Producer colour", "Consumer colour", "Transporter colour"}
 
 // debugCategories is the order the debug menu lists view categories in.
-var debugCategories = []string{"Entities", "World", "Redstone"}
+var debugCategories = []string{player.DebugCategoryEntities, player.DebugCategoryWorld, player.DebugCategoryRedstone}
 
 // debugMenu shows the player the debug menu: one button per view, grouped by category, each
 // saying whether the view is on and at what range, then the mob trace, component group
@@ -411,12 +411,12 @@ func debugViewMenu(p *player.Player, v player.DebugViewInfo) {
 // operators only, and an answer to its menu may come after op was taken.
 func debugAllowed(p *player.Player) bool { return p.CommandPermission() >= command.GameDirectors }
 
-// debugUnit is what the named view's range counts, "blocks" or "chunks".
+// debugUnit is what the named view's range counts: player.DebugUnitBlocks or DebugUnitChunks.
 func debugUnit(name string) string {
 	for _, v := range player.DebugViews() {
 		if v.Name == name {
 			return v.Unit
 		}
 	}
-	return "blocks"
+	return player.DebugUnitBlocks
 }
