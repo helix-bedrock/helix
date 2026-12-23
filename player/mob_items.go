@@ -6,12 +6,11 @@ import (
 	"strings"
 
 	"github.com/helix-bedrock/entity/behavior"
+	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix/game/loot"
 	"github.com/helix-bedrock/helix/mob"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
-
-	"github.com/helix-bedrock/helix-data/itemname"
 )
 
 // Mob items: what the mob runtime's item components (mob/items.go) need from the engine.
@@ -44,35 +43,63 @@ func (a itemEntity) Box() behavior.Box {
 	}
 }
 
-func (a itemEntity) Eyes() behavior.Vec3                { return a.Pos() }
-func (a itemEntity) Alive() bool                        { return !a.Removed() }
-func (a itemEntity) Removed() bool                      { return a.i.taken || a.i.stack.Empty() }
-func (a itemEntity) Pickable() bool                     { return false }
-func (a itemEntity) Interacts() bool                    { return true }
-func (a itemEntity) IsMob() bool                        { return false }
-func (a itemEntity) IsPlayer() bool                     { return false }
-func (a itemEntity) Flag(int) bool                      { return false }
-func (a itemEntity) Type() string                       { return itemEntityID }
-func (a itemEntity) GameMode() int                      { return -1 }
-func (a itemEntity) Riders() []behavior.ID              { return nil }
-func (a itemEntity) Vehicle() behavior.ID               { return behavior.NoID }
-func (a itemEntity) Owner() behavior.ID                 { return a.i.thrower }
-func (a itemEntity) Team() int                          { return 0 }
-func (a itemEntity) Dimension() int                     { return 0 }
+func (a itemEntity) Eyes() behavior.Vec3 { return a.Pos() }
+
+func (a itemEntity) Alive() bool { return !a.Removed() }
+
+func (a itemEntity) Removed() bool { return a.i.taken || a.i.stack.Empty() }
+
+func (a itemEntity) Pickable() bool { return false }
+
+func (a itemEntity) Interacts() bool { return true }
+
+func (a itemEntity) IsMob() bool { return false }
+
+func (a itemEntity) IsPlayer() bool { return false }
+
+func (a itemEntity) Flag(int) bool { return false }
+
+func (a itemEntity) Type() string { return itemEntityID }
+
+func (a itemEntity) GameMode() int { return -1 }
+
+func (a itemEntity) Riders() []behavior.ID { return nil }
+
+func (a itemEntity) Vehicle() behavior.ID { return behavior.NoID }
+
+func (a itemEntity) Owner() behavior.ID { return a.i.thrower }
+
+func (a itemEntity) Team() int { return 0 }
+
+func (a itemEntity) Dimension() int { return 0 }
+
 func (a itemEntity) HeadRotation() (pitch, yaw float32) { return 0, 0 }
-func (a itemEntity) BodyYaw() float32                   { return 0 }
-func (a itemEntity) Invulnerable() bool                 { return false }
-func (a itemEntity) HasHealth() bool                    { return false }
-func (a itemEntity) Targetable() bool                   { return false }
-func (a itemEntity) Monster() bool                      { return false }
-func (a itemEntity) ArmourCoverage() float32            { return 0 }
-func (a itemEntity) WearsHeadOf(string) bool            { return false }
-func (a itemEntity) Target() behavior.ID                { return behavior.NoID }
-func (a itemEntity) HijacksMount() bool                 { return false }
-func (a itemEntity) LastHurtByMob() behavior.ID         { return behavior.NoID }
-func (a itemEntity) LastHurtMob() (behavior.ID, int32)  { return behavior.NoID, 0 }
-func (a itemEntity) BlocksSpace() bool                  { return false }
-func (a itemEntity) AttachPos(int) behavior.Vec3        { return a.Pos() }
+
+func (a itemEntity) BodyYaw() float32 { return 0 }
+
+func (a itemEntity) Invulnerable() bool { return false }
+
+func (a itemEntity) HasHealth() bool { return false }
+
+func (a itemEntity) Targetable() bool { return false }
+
+func (a itemEntity) Monster() bool { return false }
+
+func (a itemEntity) ArmourCoverage() float32 { return 0 }
+
+func (a itemEntity) WearsHeadOf(string) bool { return false }
+
+func (a itemEntity) Target() behavior.ID { return behavior.NoID }
+
+func (a itemEntity) HijacksMount() bool { return false }
+
+func (a itemEntity) LastHurtByMob() behavior.ID { return behavior.NoID }
+
+func (a itemEntity) LastHurtMob() (behavior.ID, int32) { return behavior.NoID, 0 }
+
+func (a itemEntity) BlocksSpace() bool { return false }
+
+func (a itemEntity) AttachPos(int) behavior.Vec3 { return a.Pos() }
 
 var _ behavior.Actor = itemEntity{}
 
@@ -433,3 +460,6 @@ func (r itemRules) Recipe(output, input behavior.Item) (int32, bool) {
 func (r itemRules) BaseGameAtLeast(int, int, int) bool { return true }
 
 var _ behavior.ItemRules = itemRules{}
+
+// ItemDamaged implements mob.DamageHooks: the stack has taken damage.
+func (m *Mob) ItemDamaged(it behavior.Item) bool { return realStack(it).Damage() > 0 }

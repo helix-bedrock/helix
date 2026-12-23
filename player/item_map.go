@@ -8,6 +8,10 @@ import (
 	"strconv"
 	"sync"
 
+	"github.com/go-gl/mathgl/mgl32"
+
+	"github.com/helix-bedrock/helix-data/entityname"
+	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/nbt"
@@ -16,10 +20,6 @@ import (
 	"github.com/helix-bedrock/world/dbkey"
 	"github.com/helix-bedrock/world/mcdb"
 	"github.com/helix-bedrock/world/nbtkey"
-
-	"github.com/helix-bedrock/helix-data/entityname"
-
-	"github.com/helix-bedrock/helix-data/itemname"
 )
 
 // Maps, from BDS 1.26.60: the map item's inventory tick, the map render, the saved map
@@ -114,7 +114,7 @@ type mapTracked struct {
 	ticks          int32
 	round          uint64
 	// hold keeps the chunks around where the map last saw the player loaded, as BDS does for
-	// each one a map follows (item_map_maphold.go).
+	// each one a map follows (item_map.go).
 	hold *world.AreaHold
 }
 
@@ -915,5 +915,35 @@ func (d *mapData) setPixel(x, z int32, v uint32) {
 			continue
 		}
 		t.x0, t.z0, t.x1, t.z1 = min(t.x0, x), min(t.z0, z), max(t.x1, x), max(t.z1, z)
+	}
+}
+
+// mapHoldRadius is how far, in blocks, the chunks around a player a map follows are kept loaded
+// in X and Z, as BDS keeps them: a square of 17 by 17 chunks, loaded but not ticked. The hold
+// moves only when the map updates, so a map put away leaves it where the player last was, until
+// a holder updates the map again or the server stops. A map holds at most one such square for
+// each online player in its dimension.
+const mapHoldRadius = 128
+
+// holdAround moves the map's hold for this player to pos in d, making it on the first call or
+// after the player changed dimension. Allocates only when the held chunks change. Runs: under
+// the map's mu.
+func (t *mapTracked) holdAround(d *world.Dimension, pos mgl32.Vec3) {
+	if t.hold != nil && t.hold.Dimension() != d {
+		t.releaseHold()
+	}
+	if t.hold == nil {
+		t.hold = d.NewAreaHold(world.HolderMap)
+	}
+	x := int32(math.Floor(float64(pos[0])))
+	z := int32(math.Floor(float64(pos[2])))
+	t.hold.MoveAround(x, z, mapHoldRadius)
+}
+
+// releaseHold lets the chunks the map held for this player go. Runs: under the map's mu.
+func (t *mapTracked) releaseHold() {
+	if t.hold != nil {
+		t.hold.Release()
+		t.hold = nil
 	}
 }

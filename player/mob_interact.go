@@ -3,18 +3,20 @@ package player
 import (
 	"encoding/json"
 	"math/rand/v2"
+	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/go-gl/mathgl/mgl32"
+
 	"github.com/helix-bedrock/entity/behavior"
+	"github.com/helix-bedrock/entity/definition"
+	"github.com/helix-bedrock/helix-data/entityname"
+	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix/mob"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
-
-	"github.com/helix-bedrock/helix-data/entityname"
-
-	"github.com/helix-bedrock/helix-data/itemname"
 )
 
 // A player using an item on a mob: the mob's minecraft:interact (the entity library picks
@@ -125,7 +127,7 @@ func (p *Player) interactMob(o *Mob, d *protocol.UseItemOnEntityTransactionData)
 
 // mobInteractions are the components' interactions after minecraft:interact, in BDS
 // 1.26.60's PlayerInteractionSystem order (mob/tame.go), after BDS's dye
-// (mob_interact_mobdye.go): bucketable, tameable, trusting,
+// (mob_interact.go): bucketable, tameable, trusting,
 // ageable, healable and breedable, bribeable, leashable, nameable, spawn egg, tamemount, rideable,
 // sittable, trading, giveable, then the open inventory. The first that applies wins, and makes
 // the mob persistent.
@@ -326,4 +328,74 @@ func (p *Player) dropInteractSlot(r *world.Region, o *Mob, it interaction) {
 		y = *it.DropItemYOffset
 	}
 	p.s.spawnMobDrop(r, st, o.entity.Position().Add(mgl32.Vec3{0, y, 0}))
+}
+
+// dyeItemSuffix ends every dye's name.
+const dyeItemSuffix = "_dye"
+
+// dyeMob is a dye used on a mob with minecraft:is_dyeable (a sheep, a tamed wolf's collar),
+// as BDS 1.26.60 checks it before the components'
+// interactions: the dye's colour is 15 less its dye index, and when the mob's colour (actor
+// data 3) differs it takes the dye's and one dye is used (not in creative). True if it did.
+func (p *Player) dyeMob(o *Mob) bool {
+	if o.gone || o.m.Dead() || !o.m.Dyeable() {
+		return false
+	}
+	c, ok := dyeColor(p.inventory.Held().Name)
+	if !ok || c == o.m.Color() {
+		return false
+	}
+	o.m.SetColor(c)
+	p.useUpHeld()
+	p.flush()
+	return true
+}
+
+// dyeColor is the colour index (white 0 to black 15) of the dye called name.
+func dyeColor(name string) (int32, bool) {
+	c, ok := strings.CutPrefix(name, "minecraft:")
+	if !ok {
+		return 0, false
+	}
+	if c, ok = strings.CutSuffix(c, dyeItemSuffix); !ok {
+		return 0, false
+	}
+	i := slices.Index(dyeColors[:], c)
+	return int32(15 - i), i >= 0 //nolint:gosec // below 16
+}
+
+// eggOnMob is minecraft:spawn_egg_interaction, matching BDS 1.26.60's interaction: a spawn
+// egg of the clicked mob's own type, used on a mob with the component, makes a born baby
+// of that type at the mob, persistent as every born actor, named with the egg's custom
+// name. The player gets actor event PlayerSpawnedMob with the baby's type ID, and the
+// egg is used up (not in creative). True if a baby was made.
+func (p *Player) eggOnMob(o *Mob) bool {
+	held := p.inventory.Held()
+	typ := spawnEggMob(held.Name)
+	if typ == "" || typ != o.m.Type() || o.gone || o.m.Dead() || !o.m.HasSpawnEggInteraction() {
+		return false
+	}
+	r := o.entity.Region()
+	if r == nil || !p.s.CanSpawnMob(typ) {
+		return false
+	}
+	_, yaw, _, _ := o.m.Rotation()
+	baby, ok := p.s.newMob(typ, o.entity.Position(), yaw, definition.InitBorn, "")
+	if !ok {
+		return false
+	}
+	baby.m.SetPersistent()
+	if name := held.CustomName(); name != "" {
+		baby.m.SetNameTag(name)
+	}
+	o.m.InheritAlone(baby.m)
+	if !baby.spawn(r, SpawnEgg) {
+		return false
+	}
+	if t, ok := p.s.reg.EntityTypes.ByName(typ); ok {
+		p.entity.Send(actorEventData(p.runtimeID, packet.ActorEventPlayerSpawnedMob, int32(uint8(t.RuntimeID))<<16|1))
+	}
+	p.useUpHeld()
+	p.flush()
+	return true
 }

@@ -6,13 +6,13 @@ import (
 	"strings"
 
 	"github.com/go-gl/mathgl/mgl32"
+
+	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/nbtkey"
-
-	"github.com/helix-bedrock/helix-data/itemname"
-	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // Signs and hanging signs as BDS 1.26.60 runs them (SignBlockActor, HangingSignBlockActor,
@@ -545,4 +545,36 @@ func editSignSide(side *SignSide, sent any, owner string) {
 		return
 	}
 	side.Text, side.FilteredText, side.Owner = got.Text, got.FilteredText, owner
+}
+
+// SignEditEvent fires when a player is done editing a sign, before what it wrote is kept.
+// Front and Back are the sides as they will be: a side whose text the player changed is its
+// own, the other as it was. Cancelled, the sign keeps what it showed and the player is shown
+// it again; a listener may change Front and Back. Runs: the player's region.
+type SignEditEvent struct {
+	Cancellable
+	Player      *Player
+	Pos         cube.Pos
+	Front, Back SignSide
+}
+
+// OnSignEdit listens to players editing signs.
+func OnSignEdit(s *Setup, fn func(e *SignEditEvent), p Priority, opts ...ListenOption) error {
+	return addListener(s, &s.h.game.signEditEv, fn, p, opts...)
+}
+
+// OpenSign opens the sign editor on the sign at pos, its front or back, as placing a sign
+// does: the sign is the player's to edit until it is done, and what it writes is kept as any
+// edit. False if there is no sign there in the player's region, or another player edits it.
+// Runs: the player's region.
+func (p *Player) OpenSign(pos cube.Pos, front bool) bool {
+	if p.entity == nil {
+		return false
+	}
+	r := p.entity.Region()
+	if r == nil || !p.openSign(r, pos, front) {
+		return false
+	}
+	p.flush()
+	return true
 }

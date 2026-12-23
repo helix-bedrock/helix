@@ -1,6 +1,16 @@
 package player
 
-import "github.com/go-gl/mathgl/mgl32"
+import (
+	"math"
+
+	"github.com/go-gl/mathgl/mgl32"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/entityname"
+	"github.com/helix-bedrock/helix/block/liquid"
+	"github.com/helix-bedrock/helix/world"
+	"github.com/helix-bedrock/world/cube"
+)
 
 // BlastBox is its box: an explosion reaches a projectile as any other actor, as on BDS.
 // One that is gone is passed by.
@@ -29,4 +39,106 @@ func (t *Projectile) BlastPush(push mgl32.Vec3) {
 	}
 	t.vel = t.vel.Add(push)
 	t.planned = false
+}
+
+// projectileFireSeconds is how long a burning projectile's hit leaves its target on fire.
+const projectileFireSeconds = 5
+
+// burningProjectiles are the fireballs that burn all the way: each tick they light themselves
+// for a second, so they show flames and their hit sets fire.
+var burningProjectiles = map[string]bool{
+	entityname.SmallFireball: true,
+	entityname.Fireball:      true,
+}
+
+// hitStandOff is how far before the face it hit a fireball that ends there counts as being.
+const hitStandOff = 0.01
+
+// burning reports whether it is on fire. A fireball lights itself at the end of each tick it
+// flies, so it is not yet burning on its first.
+func (t *Projectile) burning() bool {
+	return t.fireTicks > 0 || burningProjectiles[t.spec.ID] && t.ticked
+}
+
+// lightTNT lights the TNT at pos that the projectile hit while burning, as measured on BDS
+// 1.26.70: a fire charge from a dispenser two blocks away lights it, one from a dispenser
+// against it does not.
+func (t *Projectile) lightTNT(r *world.Region, pos cube.Pos) {
+	if !t.burning() {
+		return
+	}
+	if b, ok := r.Block(pos, 0); ok && t.s.reg.Blocks.Name(b) == nameTNT {
+		t.s.PrimeBlock(r, pos, t.owner)
+	}
+}
+
+// hitFire is the fire part of a hit (catch_fire): the entity hit is set alight, or fire is lit
+// in the air against the block face hit. A creative player, a player whose shield stops
+// the hit and a fire immune mob stay unlit;
+// a mob's projectile lights no block while mobs may not change blocks, where its definition
+// says griefing counts.
+func (t *Projectile) hitFire(r *world.Region, hit projectileHit, kind projectileHitKind) {
+	burning := burningProjectiles[t.spec.ID] && t.spec.ImpactFire
+	if !t.spec.CatchFire && !burning {
+		return
+	}
+	if kind == projectileHitEntity {
+		switch {
+		case hit.mob != nil:
+			hit.mob.SetOnFire(projectileFireSeconds)
+		case hit.player != nil && !hit.player.creative():
+			// A shield that stops the hit stops the fire with it.
+			if from := hit.pos.Sub(t.vel); !hit.player.blocksFrom(causeProjectile, &from) {
+				hit.player.SetOnFire(projectileFireSeconds)
+			}
+		}
+		return
+	}
+	if !t.spec.CatchFire || (t.shooter != nil && t.spec.FireGriefing && !t.s.rules().MobGriefing) {
+		return
+	}
+	n := hit.normal
+	pos := hit.block.Add(cube.Pos{int(n[0]), int(n[1]), int(n[2])})
+	blocks := t.s.reg.Blocks
+	if b, ok := r.Block(pos, 0); !ok || b != blocks.Air() || pos == hit.block {
+		return
+	}
+	if !t.s.igniteAllowed(r, pos, IgniteProjectile, hit.block, nil) {
+		return
+	}
+	if fire, ok := blocks.Block(blockname.Fire); ok && r.SetBlock(pos, 0, fire) {
+		r.UpdateNeighbours(pos)
+	}
+}
+
+// flowPush is the current of the flowing water or lava its box is in, as BDS pushes every
+// actor, a projectile too: lava's push when its box is in lava, else water's (liquid.Push). The
+// cells are found from the box shrunk by insideShrink, as for honey. BDS adds it where the
+// tick starts, before the move and the drag, so it moves the whole push that tick and keeps
+// 0.6 of it in water.
+func (t *Projectile) flowPush(r *world.Region, e *world.Entity) mgl32.Vec3 {
+	lo, hi := t.box(e)
+	shrink := mgl32.Vec3{insideShrink, insideShrink, insideShrink}
+	a := liquid.Area{Min: world.BlockAt(lo.Add(shrink)), Max: world.BlockAt(hi.Sub(shrink))}
+	return liquid.Push(t.s.reg.Blocks, r, a, a)
+}
+
+// reflectedBy is minecraft:reflect_projectiles: a mob that reflects this kind of projectile
+// turns its flight by the mob's angles, keeps the mob's share of its speed and plays the
+// mob's sound; the hit does nothing else. It then flies through that mob untouched.
+func (t *Projectile) reflectedBy(target *Mob) bool {
+	azimuth, elevation, scale, sound, ok := target.m.ReflectProjectile(t.spec.ID)
+	if !ok {
+		return false
+	}
+	speed := float64(t.vel.Len()) * float64(scale)
+	rot := flightRotation(t.vel)
+	yaw := float64(rot.Yaw-azimuth) * math.Pi / 180
+	pitch := float64(rot.Pitch-elevation) * math.Pi / 180
+	flat := math.Cos(pitch) * speed
+	t.vel = mgl32.Vec3{float32(math.Sin(yaw) * flat), float32(math.Sin(pitch) * speed), float32(math.Cos(yaw) * flat)}
+	t.rot = flightRotation(t.vel)
+	t.reflector = target
+	target.m.PlaySoundAt(sound, target.m.Pos())
+	return true
 }

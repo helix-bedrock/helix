@@ -52,7 +52,7 @@ func (m *Mob) AddSpawnBonus() {
 }
 
 // markerSpawnEgg is minecraft:spawn_egg_interaction: the mob's own spawn egg used on it
-// makes a baby of it (the engine's work, player/mob_interact_mobspawnegg.go).
+// makes a baby of it (the engine's work, player/mob_interact.go).
 const markerSpawnEgg = "minecraft:spawn_egg_interaction"
 
 // HasSpawnEggInteraction reports minecraft:spawn_egg_interaction.

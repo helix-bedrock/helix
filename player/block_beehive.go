@@ -7,19 +7,18 @@ import (
 	"strings"
 
 	"github.com/go-gl/mathgl/mgl32"
+
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/definition"
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/entityname"
+	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/mob"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/chunk"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/nbtkey"
-
-	"github.com/helix-bedrock/helix-data/blockname"
-
-	"github.com/helix-bedrock/helix-data/entityname"
-	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // Beehives and bee nests, matching BDS 1.26.60: the block entity (bees inside, their tick,
@@ -444,3 +443,84 @@ func (s *Host) placedHive(r *world.Region, pl *Placement) {
 	}
 	s.hiveFromItem(r, pl.Pos, pl.Item.Tag)
 }
+
+// hiveTestRadius is how far from the player the hive test reaches, in blocks.
+const hiveTestRadius = 8
+
+// HiveTest is the -testcmds stand-in that speeds up watching bees: on every beehive and bee
+// nest within 8 blocks of p it sets honey_level to honey (when honey is 0 to 5) and, with
+// rush, ends every bee's stay so it leaves on its next exit roll. Not BDS behaviour; only for
+// testing. Runs: any goroutine; the change happens on p's region.
+func (s *Host) HiveTest(p *Player, honey int32, rush bool) bool {
+	return p.Run(func(p *Player) {
+		r := p.entity.Region()
+		if r == nil {
+			return
+		}
+		at := p.entity.Position()
+		c := world.BlockAt(at)
+		s.eachHiveNear(r, c, func(pos cube.Pos, h *Beehive) {
+			if honey >= 0 && honey <= hiveHoneyMax {
+				s.setHoneyLevel(r, pos, honey)
+			}
+			if rush {
+				for i := range h.bees {
+					h.bees[i].ticks = 0
+				}
+				h.changed()
+			}
+		})
+	})
+}
+
+// eachHiveNear calls f for every hive block entity in the cube of hiveTestRadius around c.
+func (s *Host) eachHiveNear(r *world.Region, c cube.Pos, f func(cube.Pos, *Beehive)) {
+	for x := -hiveTestRadius; x <= hiveTestRadius; x++ {
+		for y := -hiveTestRadius; y <= hiveTestRadius; y++ {
+			for z := -hiveTestRadius; z <= hiveTestRadius; z++ {
+				pos := c.Add(cube.Pos{x, y, z})
+				if h, ok := BeehiveAt(r, pos); ok {
+					f(pos, h)
+				}
+			}
+		}
+	}
+}
+
+// GrowCrop is a mob's minecraft:grows_crop growing the crop at p, matching BDS 1.26.60: a cave
+// vine grows as bone meal grows it (berries), any other crop one growth step, and the crop
+// growth particles show either way. A growth with no block state (a sweet berry bush past its
+// last) leaves the block as it is. Runs: owner of the region.
+func (s *Host) GrowCrop(r *world.Region, p behavior.Pos, _ *mob.Mob) {
+	pos := cube.Pos{int(p.X), int(p.Y), int(p.Z)}
+	b, ok := r.Block(pos, 0)
+	if !ok {
+		return
+	}
+	if isCaveVineName(s.reg.Blocks.Name(b)) {
+		if s.farm != nil {
+			s.farm.Fertilize(r, pos, false, false)
+		}
+	} else {
+		g, _ := s.reg.Blocks.States(b)[statename.Growth].(int32)
+		if grown := s.withState(b, statename.Growth, g+1); grown != b && r.SetBlock(pos, 0, grown) {
+			r.UpdateNeighbours(pos)
+		}
+	}
+	levelEvent(r, pos, blockVec(pos), packet.LevelEventParticleCropGrowth, 0)
+}
+
+// isCaveVineName reports a cave vine, with or without berries.
+func isCaveVineName(name string) bool {
+	switch name {
+	case blockname.CaveVines, blockname.CaveVinesBodyWithBerries, blockname.CaveVinesHeadWithBerries:
+		return true
+	}
+	return false
+}
+
+// The mob hooks the hive and crop code answer.
+var (
+	_ mob.BlockEventEnv = (*Host)(nil)
+	_ mob.CropEnv       = (*Host)(nil)
+)

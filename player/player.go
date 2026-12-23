@@ -52,7 +52,7 @@ type Player struct {
 	recipeRules atomic.Pointer[recipeRules]
 	recipeCache atomic.Pointer[recipeView]
 
-	// personalTime is the player's own time of day, nil for the world's (player_clock_personal.go).
+	// personalTime is the player's own time of day, nil for the world's (player_clock.go).
 	// personalWeather is its own weather as a weather.Kind plus one, 0 for the world's;
 	// weatherMu keeps its changes and the world's weather sends to it in order. Runs: anywhere.
 	personalTime    atomic.Pointer[personalTime]
@@ -118,7 +118,7 @@ type Player struct {
 	input inputQueue
 	// clientTicks times the client's PlayerAuthInput packets for TPS.
 	clientTicks clientTicks
-	// teleportWait holds movement back until the client took a teleport (player_teleport_teleportwait.go).
+	// teleportWait holds movement back until the client took a teleport (player_teleport.go).
 	teleportWait teleportWait
 	// batch is the packets think took for this tick's handleInput; thought is set when it
 	// did. locals is the state Local keeps.
@@ -305,7 +305,7 @@ type Player struct {
 	// /reply). Atomic: the sender's command sets it while the receiver may read it.
 	lastWhisperFrom atomic.Pointer[Player]
 	// forms are the forms sent and not answered, by ID; formID is the last ID given
-	// (player_forms_form.go).
+	// (player_forms.go).
 	forms  map[uint32]pendingForm
 	formID uint32
 	// bossBar and sidebar say the player is shown its own boss bar and sidebar.
