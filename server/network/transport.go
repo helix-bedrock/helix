@@ -1,6 +1,7 @@
 package network
 
 import (
+	"cmp"
 	"context"
 	"crypto/ecdsa"
 	"crypto/rand"
@@ -89,6 +90,12 @@ type NetherNetConfig struct {
 	// VerifyToken, if not nil, checks the token of each offer before anything is set up for it,
 	// and its error refuses the offer. The login checks the player's own token again.
 	VerifyToken func(token string) error
+	// ConnectTimeout is how long a connection may take from its offer to being open. 0 is
+	// DefaultConnectTimeout.
+	ConnectTimeout time.Duration
+	// SignInTimeout is how long one try at signing in to Microsoft's signaling service may take.
+	// 0 is DefaultSignInTimeout.
+	SignInTimeout time.Duration
 	// Log receives transport events. If nil, nothing is logged.
 	Log *slog.Logger
 }
@@ -104,6 +111,8 @@ func NetherNet(conf NetherNetConfig) (Transport, error) {
 	if conf.Log == nil {
 		conf.Log = slog.New(slog.DiscardHandler)
 	}
+	conf.ConnectTimeout = cmp.Or(conf.ConnectTimeout, DefaultConnectTimeout)
+	conf.SignInTimeout = cmp.Or(conf.SignInTimeout, DefaultSignInTimeout)
 	conf.Log = LimitLogs(conf.Log, logBurst, logWindow)
 	identity, err := nethernet.ServerIdentity(conf.IdentityKey, conf.Domain)
 	if err != nil {
@@ -165,10 +174,10 @@ func NetherNet(conf NetherNetConfig) (Transport, error) {
 		PortMappings:        mappings,
 		IssueServerIdentity: issue,
 		NegotiationContext: func(parent context.Context) (context.Context, context.CancelFunc) {
-			return context.WithTimeout(parent, connectTimeout)
+			return context.WithTimeout(parent, conf.ConnectTimeout)
 		},
 		ConnContext: func(parent context.Context, _ *nethernet.Conn) (context.Context, context.CancelFunc) {
-			return context.WithTimeout(parent, connectTimeout)
+			return context.WithTimeout(parent, conf.ConnectTimeout)
 		},
 	}
 	if verify := conf.VerifyToken; verify != nil {
@@ -219,10 +228,10 @@ func NetherNet(conf NetherNetConfig) (Transport, error) {
 	return t, nil
 }
 
-// connectTimeout limits how long a connection may take from its offer to both data channels
+// DefaultConnectTimeout limits how long a connection may take from its offer to both data channels
 // being open. Helix's own rule, beyond BDS, which only has ICE's 30 s: a client that stops after ICE
 // would hold its place forever.
-const connectTimeout = 45 * time.Second
+const DefaultConnectTimeout = 45 * time.Second
 
 // The ICE timings of libwebrtc, which BDS uses: a connection is weak after 2.5 s without
 // hearing from the other side, and dead after 30 s. pion counts failure from the weak point.
@@ -340,7 +349,7 @@ func (t *netherNetTransport) signIn(conf NetherNetConfig, listen nethernet.Liste
 
 // signedIn signs in once, and returns when the connection ends.
 func (t *netherNetTransport) signedIn(conf NetherNetConfig, listen nethernet.ListenConfig, token func(context.Context) (string, error)) error {
-	ctx, cancel := context.WithTimeout(context.Background(), signingInTimeout)
+	ctx, cancel := context.WithTimeout(context.Background(), conf.SignInTimeout)
 	defer cancel()
 	base := conf.DiscoveryURL
 	if base == "" {
@@ -513,8 +522,8 @@ const (
 	ConnectionNetherNet = 4
 	// ConnectionSignedIn is BDS's connection kind of a server signed in to Microsoft's signaling service.
 	ConnectionSignedIn = 7
-	// signingInTimeout limits one try at signing in.
-	signingInTimeout = time.Minute
+	// DefaultSignInTimeout limits one try at signing in.
+	DefaultSignInTimeout = time.Minute
 	// signalingEnvironment is the environment BDS uses by default.
 	signalingEnvironment = "prod"
 )

@@ -43,6 +43,8 @@ type Scheduler struct {
 	gates []*SimGate
 	// sprint is the sprint in progress, nil for none. Under mu.
 	sprint *sprintRun
+	// sprintTimeout is how long a sprint may take, 0 for DefaultSprintTimeout. Under mu.
+	sprintTimeout time.Duration
 	// sprinting is set while sprint is, read by Pace without the lock.
 	sprinting atomic.Bool
 	// sprintWG waits for the sprint's watcher when the scheduler closes.

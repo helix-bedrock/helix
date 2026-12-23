@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/helix-bedrock/helix/server/config"
@@ -60,6 +61,12 @@ type NetherNetSettings struct {
 	// with online mode off, so it is off by default; turn it on only for
 	// custom clients on a trusted network.
 	AllowAnonymous bool
+	// ConnectTimeout is how long a connection may take from its offer to being open. 0 is
+	// DefaultConnectTimeout.
+	ConnectTimeout time.Duration
+	// SignInTimeout is how long one try at signing in to Microsoft's signaling service may take.
+	// 0 is DefaultSignInTimeout.
+	SignInTimeout time.Duration
 }
 
 // RakNetSettings are the server's settings of the RakNet transport (helix.Config.RakNet).
@@ -108,7 +115,8 @@ func (l *Listener) Open(s Settings) error {
 		t, err := NetherNet(NetherNetConfig{
 			Address: s.NetherNet.Address, IdentityKey: key, UDPPort: s.NetherNet.UDPPort, UDPPorts: s.NetherNet.UDPPorts, PortMappings: s.NetherNet.PortMappings, LAN: s.NetherNet.LAN, PublicIP: s.NetherNet.PublicIP,
 			SignInID: s.NetherNet.SignInID, ApplicationID: s.NetherNet.ApplicationID, ApplicationTenantID: s.NetherNet.ApplicationTenantID,
-			AllowAnonymous: s.NetherNet.AllowAnonymous, VerifyToken: s.earlyTokenCheck(), Log: s.Log.With("part", "nethernet"),
+			AllowAnonymous: s.NetherNet.AllowAnonymous, VerifyToken: s.earlyTokenCheck(),
+			ConnectTimeout: s.NetherNet.ConnectTimeout, SignInTimeout: s.NetherNet.SignInTimeout, Log: s.Log.With("part", "nethernet"),
 		})
 		if err != nil {
 			return err

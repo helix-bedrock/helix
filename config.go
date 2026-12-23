@@ -2,11 +2,13 @@ package helix
 
 import (
 	"log/slog"
+	"time"
 
 	"github.com/helix-bedrock/helix/block/circuit"
 	"github.com/helix-bedrock/helix/server/config"
 	"github.com/helix-bedrock/helix/server/network"
 	"github.com/helix-bedrock/helix/server/ops"
+	"github.com/helix-bedrock/helix/server/plugin/manager"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/helix/world/generator"
 	"github.com/helix-bedrock/helix/world/open"
@@ -96,6 +98,22 @@ type Config struct {
 	// every dimension. 0 means one per CPU; 1 ticks regions one after
 	// another in a fixed order, for debugging and exact reproduction.
 	TickCores int
+	// LevelSaveInterval is how often level.dat (the world's time, rules and the like) is written
+	// while the server runs: being killed loses at most this much of it. 0 means
+	// DefaultLevelSaveInterval.
+	LevelSaveInterval time.Duration
+	// SaveAllTimeout is how long /save hold waits for the loaded chunks to be saved before it
+	// fails. 0 means open.DefaultSaveAllTimeout.
+	SaveAllTimeout time.Duration
+	// SprintTimeout is how long /tick sprint may take before it is ended early. 0 means
+	// world.DefaultSprintTimeout.
+	SprintTimeout time.Duration
+	// OverrunLogInterval is the least time between two warnings of one region that its ticks take
+	// too long. 0 means world.DefaultOverrunLogInterval.
+	OverrunLogInterval time.Duration
+	// SubChunkRate is how many sub chunks a second a client may ask for; what it asks for beyond
+	// that is not answered. 0 means world.DefaultSubChunkRate.
+	SubChunkRate int
 	// Setup runs at boot after vanilla is registered, before everything is
 	// frozen: plugins register, replace and delete blocks, items, biomes
 	// and entity types, and replace or wrap packet handlers here. Nil means
@@ -107,6 +125,9 @@ type Config struct {
 	// PluginPanics is how often a plugin may panic before it is turned off; by default any
 	// number of times.
 	PluginPanics PanicLimit
+	// PluginStopWait is how long a stopping server waits for the background tasks of each plugin;
+	// 0 does not wait. DefaultConfig has manager.DefaultStopWait.
+	PluginStopWait time.Duration
 	// Redstone is every number redstone runs by: hopper timing, delays, signal reach and
 	// the rest. Its zero value means [circuit.DefaultConfig], BDS's numbers. Change it
 	// while running with [Server.SetRedstone].
@@ -145,6 +166,9 @@ type NetherNetConfig = network.NetherNetSettings
 // RakNetConfig configures the RakNet transport.
 type RakNetConfig = network.RakNetSettings
 
+// DefaultLevelSaveInterval is Config.LevelSaveInterval when it is 0.
+const DefaultLevelSaveInterval = 30 * time.Second
+
 // DefaultConfig returns BDS 1.26.60's defaults where Helix has the same
 // setting: the name, the world worlds/Bedrock level, 10 players, a view
 // distance of 32 chunks, a tick distance of 4, entities seen within BDS's
@@ -171,11 +195,20 @@ func DefaultConfig() Config {
 			Address:         ":19132",
 			IdentityKeyPath: nethernet.DefaultIdentityKeyPath,
 			LAN:             true,
+			ConnectTimeout:  network.DefaultConnectTimeout,
+			SignInTimeout:   network.DefaultSignInTimeout,
 		},
 		RakNet:     RakNetConfig{Address: ":19132"},
 		Network:    network.DefaultConfig(),
 		Redstone:   circuit.DefaultConfig(),
 		Generators: generator.Default(),
+
+		LevelSaveInterval:  DefaultLevelSaveInterval,
+		SaveAllTimeout:     open.DefaultSaveAllTimeout,
+		SprintTimeout:      world.DefaultSprintTimeout,
+		OverrunLogInterval: world.DefaultOverrunLogInterval,
+		SubChunkRate:       world.DefaultSubChunkRate,
+		PluginStopWait:     manager.DefaultStopWait,
 	}
 }
 
@@ -189,6 +222,9 @@ func (c *Config) LoadProperties(path string) error {
 		ViewDistance: &c.ViewDistance, TickDistance: &c.TickDistance, DefaultPermission: &c.DefaultPermission,
 		Seed: &c.Seed, WorldType: &c.WorldType, WorldTypeOptions: &c.WorldTypeOptions,
 		RakNetAddress: &c.RakNet.Address, NetherNetAddress: &c.NetherNet.Address,
+		LevelSaveInterval: &c.LevelSaveInterval, SaveAllTimeout: &c.SaveAllTimeout, SprintTimeout: &c.SprintTimeout, PluginStopWait: &c.PluginStopWait,
+		ConnectTimeout: &c.NetherNet.ConnectTimeout, SignInTimeout: &c.NetherNet.SignInTimeout, SubChunkRate: &c.SubChunkRate,
+		OverrunLogInterval: &c.OverrunLogInterval, PacketLimitLogInterval: &c.Network.PacketLimits.LogInterval,
 	}.Load(path)
 }
 

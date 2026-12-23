@@ -258,6 +258,23 @@ func TestFreezeStopsEveryPart(t *testing.T) {
 	}
 }
 
+// TestSprintTimeout checks that a sprint waiting for a part that never ticks ends once its time is up.
+func TestSprintTimeout(t *testing.T) {
+	s := NewScheduler(1)
+	defer s.Close()
+	s.SetTickLength(time.Hour)
+	s.SetSprintTimeout(time.Millisecond)
+	var g SimGate
+	s.Register(&g)
+	done := make(chan SprintResult, 1)
+	if err := s.Sprint(5, func(r SprintResult) { done <- r }); err != nil {
+		t.Fatal(err)
+	}
+	if r := <-done; r.Complete || r.Ran != 0 {
+		t.Errorf("result %+v, want not complete, none ran", r)
+	}
+}
+
 // TestSprintRestoresAndStops checks that a sprint of a running world leaves it running,
 // that a stopped sprint reports how far it got and leaves the world's tick there, that a
 // second sprint takes the first one's place, and that freezing during a sprint decides what

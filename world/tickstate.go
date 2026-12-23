@@ -1,6 +1,7 @@
 package world
 
 import (
+	"cmp"
 	"container/heap"
 	"errors"
 	"slices"
@@ -74,7 +75,7 @@ type SprintResult struct {
 	Took time.Duration
 	// Complete is false when the sprint was ended before every part ran all its ticks: by
 	// StopSprint, by another sprint taking its place, by the scheduler closing, or by
-	// sprintTimeout.
+	// its timeout (SetSprintTimeout).
 	Complete bool
 	// Frozen is whether the world went back to frozen (true) or to running.
 	Frozen bool
@@ -110,9 +111,8 @@ const (
 	// sprintPoll is how often a sprint checks whether every part has run all its ticks; the
 	// measured time is at most this much too long.
 	sprintPoll = 200 * time.Microsecond
-	// sprintTimeout ends a sprint whose parts did not finish: a region that never ticks
-	// again (its dimension closed) must not hold the world in a sprint for ever.
-	sprintTimeout = 2 * time.Minute
+	// DefaultSprintTimeout is what Scheduler.SetSprintTimeout starts at.
+	DefaultSprintTimeout = 2 * time.Minute
 	// MaxTickRun is the most ticks one Step or Sprint call takes.
 	MaxTickRun = 1_000_000
 	// maxTickDrift is how many ticks a part may be off the world's tick before it jumps to it
@@ -136,6 +136,8 @@ type sprintRun struct {
 	target, n int64
 	// began is when the sprint was asked for.
 	began time.Time
+	// timeout is how long the sprint may take.
+	timeout time.Duration
 	// frozen is whether the world goes back to frozen (true) or running.
 	frozen bool
 	// done is told the result, nil for none.
@@ -444,7 +446,7 @@ func (s *Scheduler) Sprint(n int64, done func(SprintResult)) error {
 		frozen = old.frozen
 		old.stop()
 	}
-	run := &sprintRun{target: from + n, n: n, began: t, frozen: frozen, done: done, end: make(chan struct{})}
+	run := &sprintRun{target: from + n, n: n, began: t, timeout: cmp.Or(s.sprintTimeout, DefaultSprintTimeout), frozen: frozen, done: done, end: make(chan struct{})}
 	s.sprint = run
 	s.clock.Store(&tickClock{tick: from + n, start: t, length: c.length, gated: true, floor: from})
 	s.sprinting.Store(true)
@@ -469,6 +471,15 @@ func (s *Scheduler) sprintStart() int64 {
 		return s.reached()
 	}
 	return s.halt()
+}
+
+// SetSprintTimeout changes how long the sprints started from now on may take before they are ended
+// early: a region that never ticks again (its dimension closed) must not hold the world in a sprint
+// for ever. 0 is DefaultSprintTimeout. Safe from any goroutine.
+func (s *Scheduler) SetSprintTimeout(d time.Duration) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.sprintTimeout = d
 }
 
 // StopSprint ends the sprint early: the world goes back to what it was, at the tick the
@@ -502,7 +513,7 @@ func (s *Scheduler) watchSprint(run *sprintRun) {
 			s.mu.Unlock()
 			if left <= 0 {
 				complete, waiting = true, false
-			} else if t.Sub(run.began) > sprintTimeout {
+			} else if t.Sub(run.began) > run.timeout {
 				waiting = false
 			}
 		}

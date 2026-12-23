@@ -4,6 +4,7 @@
 package helix
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"encoding/binary"
@@ -107,7 +108,8 @@ func New(conf Config) (*Server, error) {
 		Seed: conf.Seed, Generator: conf.Generator, BlockTicker: conf.BlockTicker,
 		TickDistance: conf.TickDistance, EntityViewRadius2: conf.EntityViewRadius2,
 		MobSpawning: conf.MobSpawning, Achievements: conf.Achievements, AllowCheats: conf.AllowCheats,
-		TickCores: conf.TickCores,
+		TickCores: conf.TickCores, SaveAllTimeout: conf.SaveAllTimeout, SprintTimeout: conf.SprintTimeout,
+		OverrunLogInterval: conf.OverrunLogInterval, SubChunkRate: conf.SubChunkRate,
 	})
 
 	nc := conf.Network
@@ -429,9 +431,6 @@ func (s *Server) panicked(v any, stack []byte) {
 	})
 }
 
-// levelSaveInterval is how often level.dat is written while running, so being killed loses little.
-const levelSaveInterval = 30 * time.Second
-
 // startPeriodic runs what happens every so often outside any tick: telling clients the time and
 // saving level.dat. The func it returns stops it and waits, so closing the world follows it.
 func (s *Server) startPeriodic(host *player.Host) (stop func()) {
@@ -449,7 +448,7 @@ func (s *Server) periodic(host *player.Host, quit <-chan struct{}, done chan<- s
 	defer s.recovered()
 	clocks := time.NewTicker(clockSyncTicks * world.TickDuration)
 	defer clocks.Stop()
-	saves := time.NewTicker(levelSaveInterval)
+	saves := time.NewTicker(cmp.Or(s.conf.LevelSaveInterval, DefaultLevelSaveInterval))
 	defer saves.Stop()
 	for {
 		select {

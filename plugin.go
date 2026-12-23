@@ -146,7 +146,7 @@ type Plugins struct {
 // newPlugins checks conf's plugins and gives them the server.
 func newPlugins(s *Server, owners *plugin.Owners) (*Plugins, error) {
 	m, err := manager.New(manager.Config{
-		Log: s.log, Owners: owners, Limit: s.conf.PluginPanics,
+		Log: s.log, Owners: owners, Limit: s.conf.PluginPanics, StopWait: s.conf.PluginStopWait,
 		Own: codes(builtins()), Plugins: codes(s.conf.Plugins), Check: checkEmbedded,
 	})
 	if err != nil {

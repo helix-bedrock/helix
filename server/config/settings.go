@@ -2,9 +2,11 @@ package config
 
 import (
 	"bytes"
+	"cmp"
 	"fmt"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/helix-bedrock/helix/server/ops"
 )
@@ -46,6 +48,24 @@ const (
 	KeyLevelType Key = "level-type"
 	// KeyLevelTypeOptions is the level type's own setting. Helix's own key.
 	KeyLevelTypeOptions Key = "level-type-options"
+	// KeyLevelSaveInterval is how often level.dat is written. Helix's own key, as all below.
+	KeyLevelSaveInterval Key = "level-save-interval"
+	// KeySaveAllTimeout is how long /save hold waits for the chunks.
+	KeySaveAllTimeout Key = "save-all-timeout"
+	// KeyConnectTimeout is how long a connection may take to open.
+	KeyConnectTimeout Key = "connect-timeout"
+	// KeySignInTimeout is how long signing in to the signaling service may take.
+	KeySignInTimeout Key = "sign-in-timeout"
+	// KeySubChunkRate is how many sub chunks a second a client may ask for.
+	KeySubChunkRate Key = "sub-chunk-requests-per-second"
+	// KeyPluginStopWait is how long a stopping server waits for plugins.
+	KeyPluginStopWait Key = "plugin-stop-wait"
+	// KeySprintTimeout is how long /tick sprint may take.
+	KeySprintTimeout Key = "sprint-timeout"
+	// KeyOverrunLogInterval is how often slow ticks are logged.
+	KeyOverrunLogInterval Key = "log-overrun-interval"
+	// KeyPacketLimitLogInterval is how often packets over the limits are logged.
+	KeyPacketLimitLogInterval Key = "log-packet-limit-interval"
 )
 
 // setting is one key of the settings file: how it is read, written and explained.
@@ -104,6 +124,30 @@ Setting it on an existing world changes only chunks it has not saved yet.`, func
 features, structures and terrain. flat: the layers, as level.dat's FlatWorldLayers JSON,
 such as {"biome_id":1,"block_layers":[{"block_name":"minecraft:bedrock","count":1},{"block_name":"minecraft:grass_block","count":3}],"world_version":"version.post_1_18"}`,
 		func(p Properties) *string { return p.WorldTypeOptions }),
+	span(KeyLevelSaveInterval, `How often level.dat, with the world's time and game rules, is written while the server runs.
+A server that is killed loses at most this much of it.`,
+		time.Second, time.Hour, func(p Properties) *time.Duration { return p.LevelSaveInterval }),
+	span(KeySaveAllTimeout, "How long /save hold waits for the loaded chunks to be saved before it gives up.",
+		time.Second, 10*time.Minute, func(p Properties) *time.Duration { return p.SaveAllTimeout }),
+	span(KeyConnectTimeout, `How long a player's connection may take to open. Finding a way through the player's network
+alone may take 30s, so shorter would turn players away.`,
+		30*time.Second, 5*time.Minute, func(p Properties) *time.Duration { return p.ConnectTimeout }),
+	span(KeySignInTimeout, `How long one try at signing in to Microsoft's signaling service may take, for a server
+that does.`,
+		5*time.Second, 10*time.Minute, func(p Properties) *time.Duration { return p.SignInTimeout }),
+	between(KeySubChunkRate, `How many sub chunks (16x16x16 blocks) a second a player's game may ask for; more are not
+answered. A whole view of 32 chunks is about 100000. Lower protects against floods, higher fills
+large views faster.`,
+		1<<10, 1<<20, func(p Properties) *int { return p.SubChunkRate }),
+	span(KeyPluginStopWait, "How long a stopping server waits for the background tasks of each plugin. 0s does not wait.",
+		0, 5*time.Minute, func(p Properties) *time.Duration { return p.PluginStopWait }),
+	span(KeySprintTimeout, "How long /tick sprint may take before it is ended early.",
+		time.Second, time.Hour, func(p Properties) *time.Duration { return p.SprintTimeout }),
+	span(KeyOverrunLogInterval, `The least time between two log warnings that the ticks of one part of the world take too
+long.`,
+		time.Second, time.Hour, func(p Properties) *time.Duration { return p.OverrunLogInterval }),
+	span(KeyPacketLimitLogInterval, "The least time between two log lines about one player sending too many packets.",
+		time.Second, time.Hour, func(p Properties) *time.Duration { return p.PacketLimitLogInterval }),
 }
 
 // file is a new settings file with the values the settings have now.
@@ -155,6 +199,59 @@ func number[T int | int32](key Key, comment string, at func(Properties) *T) sett
 			return err
 		},
 	}
+}
+
+// between is a whole number from lo to hi.
+func between(key Key, comment string, lo, hi int, at func(Properties) *int) setting {
+	return limited(number(key, comment, at), lo, hi, at, strconv.Itoa)
+}
+
+// span is a time from lo to hi, written with its unit, such as 30s or 2m.
+func span(key Key, comment string, lo, hi time.Duration, at func(Properties) *time.Duration) setting {
+	return limited(setting{
+		key: key, comment: comment,
+		text: func(p Properties) string { return spanText(*at(p)) },
+		set: func(p Properties, value string) error {
+			d, err := time.ParseDuration(value)
+			if err != nil {
+				return fmt.Errorf("%q is not a time with its unit, such as 30s or 2m", value)
+			}
+			*at(p) = d
+			return nil
+		},
+	}, lo, hi, at, spanText)
+}
+
+// limited is s refusing values below lo or above hi and saying so in its comment. text writes a
+// value as the file has it. A refused value changes nothing.
+func limited[T cmp.Ordered](s setting, lo, hi T, at func(Properties) *T, text func(T) string) setting {
+	set := s.set
+	s.comment += fmt.Sprintf("\nFrom %s to %s.", text(lo), text(hi))
+	s.set = func(p Properties, value string) error {
+		old := *at(p)
+		if err := set(p, value); err != nil {
+			*at(p) = old
+			return err
+		}
+		if v := *at(p); v < lo || v > hi {
+			*at(p) = old
+			return fmt.Errorf("%s is not between %s and %s", value, text(lo), text(hi))
+		}
+		return nil
+	}
+	return s
+}
+
+// spanText is d as people write it: 1m, not 1m0s.
+func spanText(d time.Duration) string {
+	s := d.String()
+	if strings.HasSuffix(s, "m0s") {
+		s = strings.TrimSuffix(s, "0s")
+	}
+	if strings.HasSuffix(s, "h0m") {
+		s = strings.TrimSuffix(s, "0m")
+	}
+	return s
 }
 
 // unwritten is s left out of a new file.

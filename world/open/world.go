@@ -87,6 +87,14 @@ type Config struct {
 	MobSpawning, Achievements, AllowCheats bool
 	// TickCores is how many goroutines tick the regions, 0 for one per CPU.
 	TickCores int
+	// SaveAllTimeout is how long /save hold waits for the loaded chunks to be saved. 0 is
+	// DefaultSaveAllTimeout.
+	SaveAllTimeout time.Duration
+	// SprintTimeout is how long /tick sprint may take (world.Scheduler.SetSprintTimeout).
+	SprintTimeout time.Duration
+	// OverrunLogInterval and SubChunkRate are world.Config's.
+	OverrunLogInterval time.Duration
+	SubChunkRate       int
 }
 
 // World is a server's open world. Its fields are set by Open and only read after it; before
@@ -196,6 +204,7 @@ func (w *World) Open() error {
 	w.Level.NoCheats = !w.conf.AllowCheats || w.Level.Achievements
 	w.Scheduler = world.NewScheduler(w.conf.TickCores)
 	w.Scheduler.SetPanicHandler(w.conf.OnPanic)
+	w.Scheduler.SetSprintTimeout(w.conf.SprintTimeout)
 	w.Scheduler.SetCurrentTick(ldat.CurrentTick)
 	w.Clock = daytime.NewClock(w.Scheduler.CurrentTick, int32(min(ldat.Time, math.MaxInt32)), ldat.DoDayLightCycle) //nolint:gosec // capped
 	if err := w.openOverworld(worldType, gt, ldat.RandomSeed, ldat.FlatWorldLayers, ldat.RandomTickSpeed, ldat.DoFireTick, isNew); err != nil {
@@ -303,6 +312,7 @@ func (w *World) openOverworld(typeName string, gt generator.Type, seed int64, fl
 	conf.Log, conf.Dim, conf.Store, conf.PlayerSaves = w.conf.Log.With("part", "world"), mcdb.Overworld, w.Store, w.PlayerSaves
 	conf.Blocks, conf.Biomes, conf.SimulationDistance = w.conf.Registry.Blocks, w.conf.Registry.Biomes, w.conf.TickDistance
 	conf.EntityViewRadius2 = w.conf.EntityViewRadius2
+	conf.OverrunLogInterval, conf.SubChunkRate = w.conf.OverrunLogInterval, w.conf.SubChunkRate
 	conf.Scheduler, conf.RandomTickSpeed = w.Scheduler, randomTickSpeed
 	if shield, ok := w.conf.Registry.Items.ByName(itemname.Shield); ok {
 		conf.ShieldID = int32(shield.ID)

@@ -15,6 +15,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/helix-bedrock/helix/server/ops"
@@ -41,6 +42,15 @@ type Properties struct {
 	// RakNetAddress and NetherNetAddress are the listen addresses; server-port sets the port of
 	// both and keeps their hosts.
 	RakNetAddress, NetherNetAddress *string
+	// LevelSaveInterval is level-save-interval, SaveAllTimeout save-all-timeout, SprintTimeout
+	// sprint-timeout and PluginStopWait plugin-stop-wait.
+	LevelSaveInterval, SaveAllTimeout, SprintTimeout, PluginStopWait *time.Duration
+	// ConnectTimeout is connect-timeout, SignInTimeout sign-in-timeout.
+	ConnectTimeout, SignInTimeout *time.Duration
+	// SubChunkRate is sub-chunk-requests-per-second.
+	SubChunkRate *int
+	// OverrunLogInterval is log-overrun-interval, PacketLimitLogInterval log-packet-limit-interval.
+	OverrunLogInterval, PacketLimitLogInterval *time.Duration
 }
 
 // Load reads the server settings file at path (server.properties) into the settings. A missing

@@ -1,6 +1,7 @@
 package open
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -24,8 +25,8 @@ import (
 const (
 	// heldSavesDir is the folder in the worlds folder that held copies are made in.
 	heldSavesDir = ".save-hold"
-	// saveAllTimeout is how long hold waits for the loaded chunks to be saved.
-	saveAllTimeout = time.Minute
+	// DefaultSaveAllTimeout is Config.SaveAllTimeout when it is 0.
+	DefaultSaveAllTimeout = time.Minute
 )
 
 // HeldSaves is the server's player.WorldSaver.
@@ -105,7 +106,7 @@ func (h *HeldSaves) saveNow(ctx context.Context) error {
 	if host := h.w.conf.Host(); host != nil {
 		host.SaveAll(ctx.Done())
 	}
-	late := time.NewTimer(saveAllTimeout)
+	late := time.NewTimer(cmp.Or(h.w.conf.SaveAllTimeout, DefaultSaveAllTimeout))
 	defer late.Stop()
 	for _, d := range h.w.Dimensions() {
 		select {

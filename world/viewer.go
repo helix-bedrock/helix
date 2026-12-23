@@ -55,7 +55,7 @@ type Viewer struct {
 	// late are the sub chunk requests for chunks that changed since the client was told of them,
 	// answered once the chunk is encoded again (promise); under netMu.
 	late map[mcdb.ChunkPos][]*packet.SubChunkRequest
-	// subAsks is how many more sub chunks the client may ask for, earned at subAskRate up to
+	// subAsks is how many more sub chunks the client may ask for, earned at Config.SubChunkRate up to
 	// subAskBank since subAsksAt; under netMu (SubChunks).
 	subAsks   float64
 	subAsksAt time.Time
@@ -152,11 +152,11 @@ func (v *Viewer) send(pk packet.Packet) {
 }
 
 const (
-	// subAskRate is how many sub chunks a second a client may ask for, and subAskBank how many it
-	// may ask for at once: a whole view of 32 chunks is about 100,000, which a joining client asks
-	// for over a few seconds.
-	subAskRate = 16384
-	subAskBank = 1 << 17
+	// DefaultSubChunkRate is Config.SubChunkRate when it is 0, and subAskBank how many sub chunks a
+	// client may ask for at once: a whole view of 32 chunks is about 100,000, which a joining
+	// client asks for over a few seconds.
+	DefaultSubChunkRate = 16384
+	subAskBank          = 1 << 17
 	// maxUnknownSubAsks is how many sub chunks of chunks the client was not sent one request may
 	// ask for. A vanilla client asks only for chunks it was sent; a few may have just left its
 	// view.
@@ -168,7 +168,7 @@ const (
 // LevelChunk is encoded again first, and its sub chunks follow in an answer of their own a tick
 // or so later. Beyond BDS (Helix's own rule against floods): a request asking for more than
 // maxUnknownSubAsks sub chunks of chunks the client was not sent (another dimension included),
-// or for more than the client has earned at subAskRate, is ignored without building an answer.
+// or for more than the client has earned at Config.SubChunkRate, is ignored without building an answer.
 // Called on the player's network goroutine.
 func (v *Viewer) SubChunks(pk *packet.SubChunkRequest) bool {
 	v.netMu.Lock()
@@ -176,7 +176,7 @@ func (v *Viewer) SubChunks(pk *packet.SubChunkRequest) bool {
 	if v.subAsksAt.IsZero() {
 		v.subAsks = subAskBank
 	} else {
-		v.subAsks = min(v.subAsks+now.Sub(v.subAsksAt).Seconds()*subAskRate, subAskBank)
+		v.subAsks = min(v.subAsks+now.Sub(v.subAsksAt).Seconds()*float64(v.d.conf.SubChunkRate), subAskBank)
 	}
 	v.subAsksAt = now
 	if float64(len(pk.Offsets)) > v.subAsks || v.unknownSubAsks(pk) > maxUnknownSubAsks {

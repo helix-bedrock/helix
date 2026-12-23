@@ -72,6 +72,8 @@ type Manager struct {
 
 	// limit is when a plugin that panics is turned off.
 	limit PanicLimit
+	// stopWait is Config.StopWait.
+	stopWait time.Duration
 }
 
 // entry is one plugin. State is guarded by Manager.mu.
@@ -97,6 +99,8 @@ type Config struct {
 	Owners *plugin.Owners
 	// Limit is how often a plugin may panic before it is turned off.
 	Limit PanicLimit
+	// StopWait is how long Stop waits for the background tasks of each plugin; 0 does not wait.
+	StopWait time.Duration
 	// Own are the engine's own plugins, which come first; Plugins are the server's. One of the
 	// server's takes the place of an own one with the same name.
 	Own, Plugins []Code
@@ -110,7 +114,7 @@ func New(c Config) (*Manager, error) {
 	if err != nil {
 		return nil, err
 	}
-	m := &Manager{log: c.Log, owners: c.Owners, entries: entries, scheduler: task.New(), started: make(chan struct{}), limit: c.Limit}
+	m := &Manager{log: c.Log, owners: c.Owners, entries: entries, scheduler: task.New(), started: make(chan struct{}), limit: c.Limit, stopWait: c.StopWait}
 	m.owners.OnPanic(m.panicked)
 	for _, e := range entries {
 		e.owner = m.owners.Get(e.info.Name)
@@ -181,8 +185,8 @@ func (m *Manager) Stop() {
 	}
 }
 
-// stopWait is how long the server waits, as it stops, for plugins' background tasks.
-const stopWait = 5 * time.Second
+// DefaultStopWait is the Config.StopWait servers use.
+const DefaultStopWait = 5 * time.Second
 
 // waitTasks waits for a stopped plugin's background tasks, so they end before the world closes.
 func (m *Manager) waitTasks(e *entry) {
@@ -196,7 +200,7 @@ func (m *Manager) waitTasks(e *entry) {
 	go func() { defer close(done); stopped() }()
 	select {
 	case <-done:
-	case <-time.After(stopWait):
+	case <-time.After(m.stopWait):
 		m.log.Warn("Plugin has background tasks still running", "plugin", e.info.Name)
 	}
 }

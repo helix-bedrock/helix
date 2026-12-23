@@ -15,8 +15,8 @@ import (
 // tick; a region a parked one waits for parks too when its tick ends, so
 // the merge always happens and no tick ever waits.
 
-// overrunWarnEvery limits the over-budget warnings of one region.
-const overrunWarnEvery = 5 * time.Second
+// DefaultOverrunLogInterval is Config.OverrunLogInterval when it is 0.
+const DefaultOverrunLogInterval = 5 * time.Second
 
 // newRegion makes an empty region. Under d.mu.
 func (d *Dimension) newRegion(next time.Time) *Region {
@@ -108,7 +108,7 @@ func (d *Dimension) runTick(r *Region) {
 		r.next = start
 	}
 	r.next = r.next.Add(length)
-	if took > length && length > sprintPace && start.Sub(r.lastWarn) > overrunWarnEvery {
+	if took > length && length > sprintPace && start.Sub(r.lastWarn) > d.conf.OverrunLogInterval {
 		r.lastWarn = start
 		d.log.Warn("region tick over budget", "region", r.id, "took", took, "chunks", len(r.chunks), "viewers", len(r.viewers), "entities", len(r.entities), "phases", r.phases.String())
 	}

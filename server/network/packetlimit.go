@@ -1,6 +1,7 @@
 package network
 
 import (
+	"cmp"
 	"errors"
 	"time"
 
@@ -36,6 +37,9 @@ type PacketLimits struct {
 	// Flood is how many packets over a limit, less FloodPerSecond forgiven each second, disconnect
 	// the player. 0 never does.
 	Flood, FloodPerSecond float32
+	// LogInterval is the least time between two log lines about one player's packets over the
+	// limits. 0 is DefaultPacketLimitLogInterval.
+	LogInterval time.Duration
 }
 
 // PacketGroup is packet kinds that share a limit.
@@ -64,6 +68,7 @@ func DefaultPacketLimits() PacketLimits {
 			{[]uint32{packet.IDSubChunkRequest}, PacketLimit{8000, 1000}},
 		},
 		Flood: 5000, FloodPerSecond: 50,
+		LogInterval: DefaultPacketLimitLogInterval,
 	}
 }
 
@@ -85,6 +90,7 @@ func newLimitTable(conf PacketLimits) *limitTable {
 	if conf.Mode == LimitOff {
 		return nil
 	}
+	conf.LogInterval = cmp.Or(conf.LogInterval, DefaultPacketLimitLogInterval)
 	t := &limitTable{conf: conf, limits: make([]PacketLimit, limitedIDs, limitedIDs+len(conf.Groups))}
 	for i := range t.bucket {
 		t.bucket[i] = uint16(i) //nolint:gosec // below limitedIDs
@@ -147,8 +153,8 @@ type limitVerdict struct {
 	report int
 }
 
-// limitReportEvery is how many milliseconds apart a player's packets over the limits are logged.
-const limitReportEvery = 10_000
+// DefaultPacketLimitLogInterval is PacketLimits.LogInterval when it is 0.
+const DefaultPacketLimitLogInterval = 10 * time.Second
 
 // count counts a packet at now, milliseconds since the start.
 func (l *packetLimiter) count(id uint32, now int64) (v limitVerdict) {
@@ -162,7 +168,7 @@ func (l *packetLimiter) count(id uint32, now int64) (v limitVerdict) {
 	l.floodAt = now
 	v.flood = l.t.conf.Flood > 0 && l.flood > l.t.conf.Flood
 	l.over++
-	if l.logged == 0 || now-l.logged >= limitReportEvery {
+	if l.logged == 0 || now-l.logged >= l.t.conf.LogInterval.Milliseconds() {
 		v.report, l.over, l.logged = l.over, 0, max(now, 1)
 	}
 	return v
