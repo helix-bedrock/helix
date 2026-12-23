@@ -5,6 +5,7 @@ import (
 
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/statename"
+	"github.com/helix-bedrock/helix/block/attach"
 	"github.com/helix-bedrock/helix/internal/regiontest"
 	"github.com/helix-bedrock/world/cube"
 )
@@ -108,6 +109,37 @@ func TestMushroomsSpread(t *testing.T) {
 		}
 		if near >= 5 && count() != before {
 			t.Errorf("a crowded mushroom spread: %d to %d", before, count())
+		}
+	})
+}
+
+// TestMushroomFloors checks what a mushroom stands on, as measured on BDS in daylight, at night and in
+// the dark alike: the light does not matter.
+func TestMushroomFloors(t *testing.T) {
+	inWood(t, func(w wood) {
+		table, err := attach.New(w.blocks)
+		if err != nil {
+			t.Fatal(err)
+		}
+		w.plants.SetSupport(table.Supports)
+		mushroom, _ := w.blocks.Block(blockname.BrownMushroom)
+		pos := cube.Pos{8, 31, 8}
+		half := func(v string) map[string]any { return map[string]any{statename.VerticalHalf: v} }
+		for _, c := range []struct {
+			floor  string
+			states map[string]any
+			holds  bool
+		}{
+			{blockname.Stone, nil, true}, {blockname.Dirt, nil, true}, {blockname.GrassBlock, nil, true},
+			{blockname.Podzol, nil, true}, {blockname.Mycelium, nil, true}, {blockname.CrimsonNylium, nil, true},
+			{blockname.WarpedNylium, nil, true}, {blockname.Glass, nil, true}, {blockname.SoulSand, nil, true},
+			{blockname.Ice, nil, true}, {blockname.OakSlab, half("top"), true}, {blockname.OakSlab, half("bottom"), false},
+			{blockname.OakLeaves, nil, false}, {blockname.Farmland, nil, false},
+		} {
+			regiontest.SetNamed(t, w.blocks, w.r, pos.Side(cube.FaceDown), c.floor, c.states)
+			if holds := w.plants.MayPlace(w.r, pos, mushroom); holds != c.holds {
+				t.Errorf("%s %v holds a mushroom: %v, want %v", c.floor, c.states, holds, c.holds)
+			}
 		}
 	})
 }
