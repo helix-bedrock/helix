@@ -33,6 +33,7 @@ import (
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/helix/world/generator"
 	"github.com/helix-bedrock/helix/world/level"
+	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/dbkey"
 	"github.com/helix-bedrock/world/hxdb"
 	"github.com/helix-bedrock/world/mcdb"
@@ -332,7 +333,10 @@ func (w *World) openOverworld(typeName string, gt generator.Type, seed int64, fl
 		}
 		conf.Ticker = circuits
 		conf.Settler = w.Liquids
-		conf.BlockRemoved = w.Portals.FrameRemoved
+		conf.BlockRemoved = func(r *world.Region, pos cube.Pos, old uint32) {
+			w.Portals.FrameRemoved(r, pos, old)
+			w.Farm.BlockRemoved(r, pos, old)
+		}
 	}
 	w.Blocks = conf.Ticker
 	r, _ := mcdb.Overworld.Range()

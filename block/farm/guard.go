@@ -20,7 +20,7 @@ const (
 	Spread
 	// Fade is a block wasting away: a grass block left in the dark or under a block turning
 	// to dirt, and farmland turning to dirt (dried out with nothing on it, under a solid
-	// block, or trampled).
+	// block, or trampled), and leaves decaying, where Block is air.
 	Fade
 	// Moisture is farmland getting wetter or drier.
 	Moisture
