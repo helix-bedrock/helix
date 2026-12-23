@@ -39,11 +39,11 @@ func (m *Manager) DwellerTick(r *world.Region, d Dweller, findPOI, migrate bool)
 			m.byDweller[d.ID()] = v
 		}
 	}
-	m.sync(r, d, v, now)
+	m.sync(d, v, now)
 }
 
 // sync gives the dweller its village and POIs as the village has them.
-func (m *Manager) sync(r *world.Region, d Dweller, v *Village, now int64) {
+func (m *Manager) sync(d Dweller, v *Village, now int64) {
 	d.SetVillage(v)
 	var mem *member
 	if v != nil {
@@ -68,7 +68,7 @@ func (m *Manager) sync(r *world.Region, d Dweller, v *Village, now int64) {
 		m.forget(v, mem)
 		v.drop(mem)
 		v.publish()
-		m.sync(r, d, nil, now)
+		m.sync(d, nil, now)
 		return
 	}
 	mem.missed = false
@@ -84,7 +84,6 @@ func (m *Manager) sync(r *world.Region, d Dweller, v *Village, now int64) {
 			d.SetPOI(k, behavior.POI{}, false)
 		}
 	}
-	_ = r
 }
 
 // lose is a claimed POI going, in the claimed-POI update, for any kind of POI, beds

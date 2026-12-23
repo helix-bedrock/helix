@@ -435,7 +435,7 @@ func (m *Manager) scanStep(r *world.Region) {
 			continue
 		}
 		if d, _ := m.env.POIAt(r, p); d != nil {
-			m.found(r, p, d)
+			m.found(p, d)
 		}
 	}
 	if m.cursor >= total {
@@ -446,7 +446,7 @@ func (m *Manager) scanStep(r *world.Region) {
 
 // found places a POI the scan found: a bed joins a village or founds one, and the rest
 // only join one, matching BDS.
-func (m *Manager) found(r *world.Region, p cube.Pos, d *Def) {
+func (m *Manager) found(p cube.Pos, d *Def) {
 	poi := &POI{Pos: p, Def: d}
 	at := behavior.Vec3{X: float32(p[0]) + 0.5, Y: float32(p[1]), Z: float32(p[2]) + 0.5}
 	v, dist := m.closest(at, joinRange)
@@ -461,7 +461,6 @@ func (m *Manager) found(r *world.Region, p cube.Pos, d *Def) {
 	m.known[p] = poi
 	v.grow()
 	v.publish()
-	_ = r
 }
 
 // inBox reports p inside the village's POI box.
@@ -562,7 +561,7 @@ func (m *Manager) removeVillage(r *world.Region, i int) {
 	for _, mem := range v.members {
 		m.forget(v, mem)
 		if d, ok := m.env.Dweller(r, mem.id); ok {
-			m.sync(r, d, nil, 0)
+			m.sync(d, nil, 0)
 		}
 	}
 	for k := range kinds {
