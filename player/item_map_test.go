@@ -54,3 +54,22 @@ func TestMapMarkerSpinsInNether(t *testing.T) {
 		}
 	}
 }
+
+// TestMapRequestsRepeated checks a client asking for the same map over and over is sent it
+// once, and every map it asks for the first time.
+func TestMapRequestsRepeated(t *testing.T) {
+	p := testPlayer(t)
+	p.flush = func() {}
+	p.s.maps = newMapStore(nil)
+	p.s.addMap(&mapData{id: 5, parent: -1, tracked: map[int64]*mapTracked{}})
+	p.s.addMap(&mapData{id: 6, parent: -1, tracked: map[int64]*mapTracked{}})
+	sent := 0
+	p.unsent = func(packet.Packet) { sent++ }
+	for range 1000 {
+		handleMapInfoRequest(p, &packet.MapInfoRequest{MapID: 5})
+		handleMapInfoRequest(p, &packet.MapInfoRequest{MapID: 6})
+	}
+	if sent != 4 {
+		t.Fatalf("%d packets for 2 maps asked for 1000 times, want 4", sent)
+	}
+}

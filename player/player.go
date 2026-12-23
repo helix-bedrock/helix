@@ -85,8 +85,10 @@ type Player struct {
 	// index is the player's index (synched actor data 27), set when it goes on the list.
 	index int32
 	// mapIndex numbers the maps the player makes, BDS's map_name_index. Not saved yet.
-	mapIndex  int32
-	runtimeID uint64
+	mapIndex int32
+	// mapAnswers are the ticks the client was last sent whole maps it asked for, by map ID.
+	mapAnswers map[int64]uint64
+	runtimeID  uint64
 	// sendErrLogged is set by the first failed send, so a dead connection
 	// is logged once.
 	sendErrLogged atomic.Bool

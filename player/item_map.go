@@ -659,11 +659,27 @@ func (p *Player) sendFullMap(d *mapData) {
 	p.flush()
 }
 
-// handleMapInfoRequest is a client asking for a map it has an item of.
+// mapAnswerEvery is the ticks a client waits before it is sent the same whole map again.
+// Helix's own rule, beyond BDS: a whole map is 64 KiB of pixels for a request of a few bytes,
+// and the client still has the answer it was just sent.
+const mapAnswerEvery = 20
+
+// handleMapInfoRequest is a client asking for a map it sees, in a hand, a frame or a slot. As
+// on BDS it is sent any map there is, but one map only every mapAnswerEvery ticks.
 func handleMapInfoRequest(p *Player, pk *packet.MapInfoRequest) {
-	if d := p.s.mapByID(pk.MapID); d != nil {
-		p.sendFullMap(d)
+	d := p.s.mapByID(pk.MapID)
+	if d == nil {
+		return
 	}
+	now := p.tick()
+	if at, ok := p.mapAnswers[d.id]; ok && now-at < mapAnswerEvery {
+		return
+	}
+	if p.mapAnswers == nil {
+		p.mapAnswers = map[int64]uint64{}
+	}
+	p.mapAnswers[d.id] = now
+	p.sendFullMap(d)
 }
 
 // handleMapCreateLockedCopy is a client locking a map at a cartography table under an ID of its
