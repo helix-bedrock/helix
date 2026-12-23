@@ -28,7 +28,7 @@ const (
 const ContainerStructureEditor = ContainerHorse + 1
 
 // structureTypes are the structure_block_type values by mode.
-var structureTypes = [...]string{"data", "save", "load", "corner", "invalid", "export"}
+var structureTypes = [...]string{statename.ValueData, statename.ValueSave, statename.ValueLoad, statename.ValueCorner, statename.ValueInvalid, statename.ValueExport}
 
 // Reach for the editor's update, as BDS: from the player's position to the block's corner.
 const (
@@ -141,46 +141,46 @@ func (s *Host) setStructureType(r *world.Region, pos cube.Pos, mode int32) {
 func (s *Host) loadStructureBlock(saved map[string]any) *StructureBlock {
 	sb := s.newStructureBlock()
 	sb.saved = maps.Clone(saved)
-	sb.Mode, _ = saved["data"].(int32)
-	sb.RedstoneSaveMode, _ = saved["redstoneSaveMode"].(int32)
+	sb.Mode, _ = saved[nbtkey.StructureMode].(int32)
+	sb.RedstoneSaveMode, _ = saved[nbtkey.StructureRedstoneSaveMode].(int32)
 	for i, axis := range [...]string{nbtkey.X, nbtkey.Y, nbtkey.Z} {
-		sb.Offset[i], _ = saved[axis+"StructureOffset"].(int32)
-		if v, ok := saved[axis+"StructureSize"].(int32); ok {
+		sb.Offset[i], _ = saved[axis+nbtkey.StructureOffset].(int32)
+		if v, ok := saved[axis+nbtkey.StructureSize].(int32); ok {
 			sb.Size[i] = v
 		}
 	}
-	sb.Name, _ = saved["structureName"].(string)
-	sb.FilteredName, _ = saved["filteredStructureName"].(string)
-	sb.DataField, _ = saved["dataField"].(string)
+	sb.Name, _ = saved[nbtkey.StructureName].(string)
+	sb.FilteredName, _ = saved[nbtkey.StructureFilteredName].(string)
+	sb.DataField, _ = saved[nbtkey.StructureDataField].(string)
 	for key, field := range map[string]*bool{
-		"ignoreEntities": &sb.IgnoreEntities, "includePlayers": &sb.IncludePlayers,
-		"removeBlocks": &sb.RemoveBlocks, "keepStructureVoid": &sb.KeepStructureVoid,
+		nbtkey.StructureIgnoreEntities: &sb.IgnoreEntities, nbtkey.StructureIncludePlayers: &sb.IncludePlayers,
+		nbtkey.StructureRemoveBlocks: &sb.RemoveBlocks, nbtkey.StructureKeepVoid: &sb.KeepStructureVoid,
 	} {
 		if v, ok := saved[key].(uint8); ok {
 			*field = v != 0
 		}
 	}
-	if v, ok := saved["lastTouchedPlayerId"].(int64); ok {
+	if v, ok := saved[nbtkey.StructureLastTouched].(int64); ok {
 		sb.LastTouched = v
 	}
-	if v, ok := saved["isPowered"].(uint8); ok {
+	if v, ok := saved[nbtkey.StructureIsPowered].(uint8); ok {
 		sb.powered = v != 0
 	}
-	if v, ok := saved["showBoundingBox"].(uint8); ok {
+	if v, ok := saved[nbtkey.StructureShowBoundingBox].(uint8); ok {
 		sb.ShowBoundingBox = v != 0
 	}
-	sb.Rotation, _ = saved["rotation"].(uint8)
-	sb.Mirror, _ = saved["mirror"].(uint8)
-	sb.AnimationMode, _ = saved["animationMode"].(uint8)
-	if v, ok := saved["animationSeconds"].(float32); ok {
+	sb.Rotation, _ = saved[nbtkey.StructureRotation].(uint8)
+	sb.Mirror, _ = saved[nbtkey.StructureMirror].(uint8)
+	sb.AnimationMode, _ = saved[nbtkey.StructureAnimationMode].(uint8)
+	if v, ok := saved[nbtkey.StructureAnimationSeconds].(float32); ok {
 		sb.AnimationSeconds = v
-	} else if t, ok := saved["animationTicks"].(int32); ok {
+	} else if t, ok := saved[nbtkey.StructureAnimationTicks].(int32); ok {
 		sb.AnimationSeconds = float32(t) / 20
 	}
-	if v, ok := saved["integrity"].(float32); ok {
+	if v, ok := saved[nbtkey.StructureIntegrity].(float32); ok {
 		sb.Integrity = min(max(v, 0), 100)
 	}
-	sb.Seed, _ = saved["seed"].(int64)
+	sb.Seed, _ = saved[nbtkey.StructureSeed].(int64)
 	for _, k := range structureBlockKeys {
 		delete(sb.saved, k)
 	}
@@ -189,11 +189,11 @@ func (s *Host) loadStructureBlock(saved map[string]any) *StructureBlock {
 
 // structureBlockKeys are the keys the block entity reads and writes itself.
 var structureBlockKeys = [...]string{
-	"data", "redstoneSaveMode", "isPowered", "xStructureOffset", "yStructureOffset", "zStructureOffset",
-	"xStructureSize", "yStructureSize", "zStructureSize", "structureName", "filteredStructureName",
-	"dataField", "ignoreEntities", "includePlayers", "removeBlocks", "keepStructureVoid",
-	"lastTouchedPlayerId", "showBoundingBox", "rotation", "mirror", "animationMode",
-	"animationSeconds", "animationTicks", "integrity", "seed",
+	nbtkey.StructureMode, nbtkey.StructureRedstoneSaveMode, nbtkey.StructureIsPowered, nbtkey.X + nbtkey.StructureOffset, nbtkey.Y + nbtkey.StructureOffset, nbtkey.Z + nbtkey.StructureOffset,
+	nbtkey.X + nbtkey.StructureSize, nbtkey.Y + nbtkey.StructureSize, nbtkey.Z + nbtkey.StructureSize, nbtkey.StructureName, nbtkey.StructureFilteredName,
+	nbtkey.StructureDataField, nbtkey.StructureIgnoreEntities, nbtkey.StructureIncludePlayers, nbtkey.StructureRemoveBlocks, nbtkey.StructureKeepVoid,
+	nbtkey.StructureLastTouched, nbtkey.StructureShowBoundingBox, nbtkey.StructureRotation, nbtkey.StructureMirror, nbtkey.StructureAnimationMode,
+	nbtkey.StructureAnimationSeconds, nbtkey.StructureAnimationTicks, nbtkey.StructureIntegrity, nbtkey.StructureSeed,
 }
 
 // SaveData is the block as BDS saves it, in its order; clients get the same.
@@ -204,30 +204,30 @@ func (sb *StructureBlock) SaveData(pos cube.Pos) map[string]any {
 	}
 	m[nbtkey.ID] = nbtkey.BlockEntityStructureBlock
 	m[nbtkey.X], m[nbtkey.Y], m[nbtkey.Z] = int32(pos[0]), int32(pos[1]), int32(pos[2]) //nolint:gosec // block coordinates fit int32
-	m["data"] = sb.Mode
-	m["redstoneSaveMode"] = sb.RedstoneSaveMode
-	m["isPowered"] = boolByte(sb.powered)
+	m[nbtkey.StructureMode] = sb.Mode
+	m[nbtkey.StructureRedstoneSaveMode] = sb.RedstoneSaveMode
+	m[nbtkey.StructureIsPowered] = boolByte(sb.powered)
 	for i, axis := range [...]string{nbtkey.X, nbtkey.Y, nbtkey.Z} {
-		m[axis+"StructureOffset"] = sb.Offset[i]
-		m[axis+"StructureSize"] = sb.Size[i]
+		m[axis+nbtkey.StructureOffset] = sb.Offset[i]
+		m[axis+nbtkey.StructureSize] = sb.Size[i]
 	}
-	m["structureName"] = sb.Name
+	m[nbtkey.StructureName] = sb.Name
 	if sb.FilteredName != "" {
-		m["filteredStructureName"] = sb.FilteredName
+		m[nbtkey.StructureFilteredName] = sb.FilteredName
 	}
-	m["dataField"] = sb.DataField
-	m["ignoreEntities"] = boolByte(sb.IgnoreEntities)
-	m["includePlayers"] = boolByte(sb.IncludePlayers)
-	m["removeBlocks"] = boolByte(sb.RemoveBlocks)
-	m["keepStructureVoid"] = boolByte(sb.KeepStructureVoid)
-	m["lastTouchedPlayerId"] = sb.LastTouched
-	m["showBoundingBox"] = boolByte(sb.ShowBoundingBox && sb.Mode != StructureModeCorner)
-	m["rotation"] = sb.Rotation
-	m["mirror"] = sb.Mirror
-	m["animationMode"] = sb.AnimationMode
-	m["animationSeconds"] = sb.AnimationSeconds
-	m["integrity"] = sb.Integrity
-	m["seed"] = sb.Seed
+	m[nbtkey.StructureDataField] = sb.DataField
+	m[nbtkey.StructureIgnoreEntities] = boolByte(sb.IgnoreEntities)
+	m[nbtkey.StructureIncludePlayers] = boolByte(sb.IncludePlayers)
+	m[nbtkey.StructureRemoveBlocks] = boolByte(sb.RemoveBlocks)
+	m[nbtkey.StructureKeepVoid] = boolByte(sb.KeepStructureVoid)
+	m[nbtkey.StructureLastTouched] = sb.LastTouched
+	m[nbtkey.StructureShowBoundingBox] = boolByte(sb.ShowBoundingBox && sb.Mode != StructureModeCorner)
+	m[nbtkey.StructureRotation] = sb.Rotation
+	m[nbtkey.StructureMirror] = sb.Mirror
+	m[nbtkey.StructureAnimationMode] = sb.AnimationMode
+	m[nbtkey.StructureAnimationSeconds] = sb.AnimationSeconds
+	m[nbtkey.StructureIntegrity] = sb.Integrity
+	m[nbtkey.StructureSeed] = sb.Seed
 	return m
 }
 
