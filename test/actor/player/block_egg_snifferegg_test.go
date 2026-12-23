@@ -1,10 +1,13 @@
-package player
+package player_test
 
 import (
 	"testing"
 
+	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix-data/statename"
+	"github.com/helix-bedrock/helix/actor/player"
+	"github.com/helix-bedrock/helix/internal/playertest"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 )
@@ -13,20 +16,20 @@ import (
 // sniffer takes its place.
 func TestSnifferEggHatches(t *testing.T) {
 	t.Parallel()
-	p, d, y := cartWorld(t, "minecraft:stone", nil)
-	p.s.setUpMobs()
-	blocks := p.s.reg.Blocks
-	egg, ok := blocks.Block("minecraft:sniffer_egg")
+	w, y := playertest.OpenLine(t, blockname.Stone, nil)
+	w.HostIn.SetUpMobs()
+	blocks := w.Blocks
+	egg, ok := blocks.Block(blockname.SnifferEgg)
 	if !ok {
 		t.Skip("no sniffer egg block")
 	}
 	at := cube.Pos{8, y + 1, 8}
 	var fail string
-	onRegion(d, func(r *world.Region) {
+	w.Run(func(r *world.Region) {
 		r.SetBlock(at, 0, egg)
 		for i, want := range []string{"cracked", "max_cracked"} {
 			b, _ := r.Block(at, 0)
-			p.s.TickSnifferEgg(r, at, b)
+			w.Host.TickSnifferEgg(r, at, b)
 			b, _ = r.Block(at, 0)
 			if got, _ := blocks.States(b)[statename.CrackedState].(string); got != want {
 				fail = "after tick " + string(rune('1'+i)) + " the egg is " + got
@@ -34,7 +37,7 @@ func TestSnifferEggHatches(t *testing.T) {
 			}
 		}
 		b, _ := r.Block(at, 0)
-		p.s.TickSnifferEgg(r, at, b)
+		w.Host.TickSnifferEgg(r, at, b)
 		if b, _ = r.Block(at, 0); b != blocks.Air() {
 			fail = "the egg is still there after it hatched"
 			return
@@ -43,12 +46,11 @@ func TestSnifferEggHatches(t *testing.T) {
 	if fail != "" {
 		t.Fatal(fail)
 	}
-	n := 0
-	waitRegion(t, d, func(*world.Region) bool { n++; return n > 3 })
-	onRegion(d, func(r *world.Region) {
+	w.WaitTicks(t, 3)
+	w.Run(func(r *world.Region) {
 		for _, e := range r.AppendEntities(nil) {
-			if o, isMob := e.Owner().(*Mob); isMob && o.m.Type() == entityname.Sniffer {
-				if !o.m.Baby() {
+			if o, isMob := e.Owner().(*player.Mob); isMob && o.Type() == entityname.Sniffer {
+				if !playertest.Mob(o).Brain.Baby() {
 					fail = "the hatched sniffer is not a baby"
 				}
 				return

@@ -1,13 +1,14 @@
-package player
+package player_test
 
 import (
 	"testing"
 
 	"github.com/helix-bedrock/entity/behavior"
-
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix-data/statename"
+	"github.com/helix-bedrock/helix/actor/player"
+	"github.com/helix-bedrock/helix/internal/playertest"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 )
@@ -16,13 +17,13 @@ import (
 // stage 3 hatches a ghastling and removes the block; out of water it dries back.
 func TestDriedGhastHatches(t *testing.T) {
 	t.Parallel()
-	p, d, y := cartWorld(t, "minecraft:stone", nil)
-	p.s.setUpMobs()
+	w, y := playertest.OpenLine(t, blockname.Stone, nil)
+	w.HostIn.SetUpMobs()
 	pos := cube.Pos{10, y + 1, 5}
-	blocks := p.s.reg.Blocks
+	blocks := w.Blocks
 	level := func(r *world.Region) int32 {
 		b, _ := r.Block(pos, 0)
-		if blocks.Name(b) != "minecraft:dried_ghast" {
+		if blocks.Name(b) != blockname.DriedGhast {
 			return -1
 		}
 		v, _ := blocks.States(b)[statename.RehydrationLevel].(int32)
@@ -30,10 +31,10 @@ func TestDriedGhastHatches(t *testing.T) {
 	}
 	tick := func(r *world.Region) {
 		b, _ := r.Block(pos, 0)
-		p.s.TickDriedGhast(r, pos, b)
+		w.Host.TickDriedGhast(r, pos, b)
 	}
-	onRegion(d, func(r *world.Region) {
-		setNamed(t, p, r, pos, "minecraft:dried_ghast", nil)
+	w.Run(func(r *world.Region) {
+		w.Set(t, r, pos, blockname.DriedGhast, nil)
 		tick(r)
 		if got := level(r); got != 0 {
 			t.Errorf("dry at 0: level %d, want 0", got)
@@ -58,13 +59,13 @@ func TestDriedGhastHatches(t *testing.T) {
 			t.Fatalf("after hatching the block is still there at level %d", got)
 		}
 	})
-	var babies, ticks int
+	var babies int
 	var list []*world.Entity
-	waitRegion(t, d, func(*world.Region) bool { ticks++; return ticks > 5 })
-	onRegion(d, func(r *world.Region) {
+	w.WaitTicks(t, 5)
+	w.Run(func(r *world.Region) {
 		for _, e := range r.AppendEntities(list[:0]) {
-			if m, ok := e.Owner().(*Mob); ok && m.m.Type() == entityname.HappyGhast {
-				if m.m.Flag(behavior.FlagBaby) {
+			if m, ok := e.Owner().(*player.Mob); ok && m.Type() == entityname.HappyGhast {
+				if playertest.Mob(m).Brain.Flag(behavior.FlagBaby) {
 					babies++
 				}
 			}
