@@ -1,10 +1,10 @@
 package circuit
 
 import (
-	"strings"
-
+	"github.com/helix-bedrock/helix-data/blockfamily"
 	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/block/blockuse"
+	"github.com/helix-bedrock/helix/game/direction"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
 )
@@ -16,57 +16,50 @@ import (
 // its start toward the next side, the cardinal direction one turn on from the shelf's.
 // Not ported: BDS's repair of a row whose shelves changed without power changing
 const (
-	shelfAlone  = 0
-	shelfStart  = 1
-	shelfMiddle = 2
-	shelfEnd    = 3
+	// ShelfAlone is a shelf in no row.
+	ShelfAlone = 0
+	// ShelfStart is the first shelf of a row.
+	ShelfStart = 1
+	// ShelfMiddle is the middle shelf of a row of three.
+	ShelfMiddle = 2
+	// ShelfEnd is the last shelf of a row.
+	ShelfEnd = 3
 )
 
-// shelfCardinals is BDS's cardinal direction numbering, and shelfSteps the block each one
-// points to.
-var (
-	shelfCardinals = [4]string{"south", "west", "north", "east"}
-	shelfSteps     = [4]cube.Pos{{0, 0, 1}, {-1, 0, 0}, {0, 0, -1}, {1, 0, 0}}
-)
-
-// isShelf reports whether name is one of the shelves.
-func isShelf(name string) bool { return strings.HasSuffix(name, "_shelf") }
-
-// shelfDirection is a shelf state's cardinal direction in BDS's numbering.
-func shelfDirection(states map[string]any) int {
-	for i, c := range shelfCardinals {
-		if states[statename.CardinalDirection] == c {
-			return i
-		}
-	}
-	return 0
+// ShelfDirection is the way a shelf faces, south without a state that says so.
+func ShelfDirection(states map[string]any) direction.Cardinal {
+	name, _ := states[statename.CardinalDirection].(string)
+	facing, _ := direction.Parse(name)
+	return facing
 }
 
-// shelfSide is the block steps along the row from pos: positive toward the next side,
-// negative toward the previous one.
-func shelfSide(pos cube.Pos, dir, steps int) cube.Pos {
-	turn := 1
+// ShelfSide is the block steps along the row from pos: positive toward the next side (the
+// cardinal one turn on from the shelf's), negative toward the previous one.
+func ShelfSide(pos cube.Pos, facing direction.Cardinal, steps int) cube.Pos {
+	side := facing.Turned(1).Face()
 	if steps < 0 {
-		turn, steps = 3, -steps
+		side, steps = side.Opposite(), -steps
 	}
-	step := shelfSteps[(dir+turn)&3]
-	return pos.Add(cube.Pos{step[0] * steps, step[1] * steps, step[2] * steps})
+	for range steps {
+		pos = pos.Side(side)
+	}
+	return pos
 }
 
 // shelfJoins matches BDS: the shelf at pos is powered and faces dir.
-func (t *Ticker) shelfJoins(c *regionCircuit, pos cube.Pos, dir int) bool {
+func (t *Ticker) shelfJoins(c *regionCircuit, pos cube.Pos, dir direction.Cardinal) bool {
 	block, ok := c.r.Block(pos, 0)
-	if !ok || !isShelf(t.blocks.Name(block)) {
+	if !ok || !blockfamily.Shelf.Has(t.blocks.Name(block)) {
 		return false
 	}
 	states := t.blocks.States(block)
-	return bitState(states, statename.PoweredBit) && shelfDirection(states) == dir
+	return bitState(states, statename.PoweredBit) && ShelfDirection(states) == dir
 }
 
 // shelfIs matches BDS: the shelf at pos is powered with the row place typ.
 func (t *Ticker) shelfIs(c *regionCircuit, pos cube.Pos, typ int32) bool {
 	block, ok := c.r.Block(pos, 0)
-	if !ok || !isShelf(t.blocks.Name(block)) {
+	if !ok || !blockfamily.Shelf.Has(t.blocks.Name(block)) {
 		return false
 	}
 	states := t.blocks.States(block)
@@ -76,7 +69,7 @@ func (t *Ticker) shelfIs(c *regionCircuit, pos cube.Pos, typ int32) bool {
 // setShelf matches BDS: the shelf's power bit and row place.
 func (t *Ticker) setShelf(c *regionCircuit, pos cube.Pos, powered bool, typ int32) {
 	block, ok := c.r.Block(pos, 0)
-	if !ok || !isShelf(t.blocks.Name(block)) {
+	if !ok || !blockfamily.Shelf.Has(t.blocks.Name(block)) {
 		return
 	}
 	t.setByCircuit(c, pos, t.With(t.With(block, statename.PoweredBit, flag(powered)), statename.PoweredShelfType, typ))
@@ -86,7 +79,7 @@ func (t *Ticker) setShelf(c *regionCircuit, pos cube.Pos, powered bool, typ int3
 func (t *Ticker) shelfPower(c *regionCircuit, pos cube.Pos, block uint32, on bool) {
 	states := t.blocks.States(block)
 	powered := bitState(states, statename.PoweredBit)
-	dir := shelfDirection(states)
+	dir := ShelfDirection(states)
 	switch {
 	case on && !powered:
 		blockuse.Sound(t.blocks, c.r, pos, packet.SoundEventActivate, block)
@@ -99,54 +92,54 @@ func (t *Ticker) shelfPower(c *regionCircuit, pos cube.Pos, block uint32, on boo
 
 // linkShelf powers the shelf and joins it to the powered shelves beside it, in BDS's order
 // of tries.
-func (t *Ticker) linkShelf(c *regionCircuit, pos cube.Pos, dir int) {
-	next, next2 := shelfSide(pos, dir, 1), shelfSide(pos, dir, 2)
-	prev, prev2 := shelfSide(pos, dir, -1), shelfSide(pos, dir, -2)
-	if t.shelfJoins(c, next, dir) && t.shelfJoins(c, next2, dir) && t.shelfIs(c, next, shelfStart) && t.shelfIs(c, next2, shelfEnd) {
-		t.setShelf(c, pos, true, shelfStart)
-		t.setShelf(c, next, true, shelfMiddle)
+func (t *Ticker) linkShelf(c *regionCircuit, pos cube.Pos, dir direction.Cardinal) {
+	next, next2 := ShelfSide(pos, dir, 1), ShelfSide(pos, dir, 2)
+	prev, prev2 := ShelfSide(pos, dir, -1), ShelfSide(pos, dir, -2)
+	if t.shelfJoins(c, next, dir) && t.shelfJoins(c, next2, dir) && t.shelfIs(c, next, ShelfStart) && t.shelfIs(c, next2, ShelfEnd) {
+		t.setShelf(c, pos, true, ShelfStart)
+		t.setShelf(c, next, true, ShelfMiddle)
 		return
 	}
-	nextAlone := t.shelfJoins(c, next, dir) && t.shelfIs(c, next, shelfAlone)
-	prevAlone := t.shelfJoins(c, prev, dir) && t.shelfIs(c, prev, shelfAlone)
+	nextAlone := t.shelfJoins(c, next, dir) && t.shelfIs(c, next, ShelfAlone)
+	prevAlone := t.shelfJoins(c, prev, dir) && t.shelfIs(c, prev, ShelfAlone)
 	switch {
 	case nextAlone && prevAlone:
-		t.setShelf(c, prev, true, shelfStart)
-		t.setShelf(c, pos, true, shelfMiddle)
-		t.setShelf(c, next, true, shelfEnd)
+		t.setShelf(c, prev, true, ShelfStart)
+		t.setShelf(c, pos, true, ShelfMiddle)
+		t.setShelf(c, next, true, ShelfEnd)
 	case nextAlone:
-		t.setShelf(c, pos, true, shelfStart)
-		t.setShelf(c, next, true, shelfEnd)
-	case t.shelfJoins(c, prev, dir) && t.shelfJoins(c, prev2, dir) && t.shelfIs(c, prev, shelfEnd) && t.shelfIs(c, prev2, shelfStart):
-		t.setShelf(c, prev, true, shelfMiddle)
-		t.setShelf(c, pos, true, shelfEnd)
+		t.setShelf(c, pos, true, ShelfStart)
+		t.setShelf(c, next, true, ShelfEnd)
+	case t.shelfJoins(c, prev, dir) && t.shelfJoins(c, prev2, dir) && t.shelfIs(c, prev, ShelfEnd) && t.shelfIs(c, prev2, ShelfStart):
+		t.setShelf(c, prev, true, ShelfMiddle)
+		t.setShelf(c, pos, true, ShelfEnd)
 	case prevAlone:
-		t.setShelf(c, prev, true, shelfStart)
-		t.setShelf(c, pos, true, shelfEnd)
+		t.setShelf(c, prev, true, ShelfStart)
+		t.setShelf(c, pos, true, ShelfEnd)
 	default:
-		t.setShelf(c, pos, true, shelfAlone)
+		t.setShelf(c, pos, true, ShelfAlone)
 	}
 }
 
 // unlinkShelf takes the shelf out of its row and turns it off: the row's rest on each side
 // becomes a shorter row or lone shelves.
-func (t *Ticker) unlinkShelf(c *regionCircuit, pos cube.Pos, dir int) {
-	next, prev := shelfSide(pos, dir, 1), shelfSide(pos, dir, -1)
+func (t *Ticker) unlinkShelf(c *regionCircuit, pos cube.Pos, dir direction.Cardinal) {
+	next, prev := ShelfSide(pos, dir, 1), ShelfSide(pos, dir, -1)
 	if t.shelfJoins(c, next, dir) {
 		switch {
-		case t.shelfIs(c, next, shelfEnd):
-			t.setShelf(c, next, true, shelfAlone)
-		case t.shelfIs(c, next, shelfMiddle):
-			t.setShelf(c, next, true, shelfStart)
+		case t.shelfIs(c, next, ShelfEnd):
+			t.setShelf(c, next, true, ShelfAlone)
+		case t.shelfIs(c, next, ShelfMiddle):
+			t.setShelf(c, next, true, ShelfStart)
 		}
 	}
 	if t.shelfJoins(c, prev, dir) {
 		switch {
-		case t.shelfIs(c, prev, shelfStart):
-			t.setShelf(c, prev, true, shelfAlone)
-		case t.shelfIs(c, prev, shelfMiddle):
-			t.setShelf(c, prev, true, shelfEnd)
+		case t.shelfIs(c, prev, ShelfStart):
+			t.setShelf(c, prev, true, ShelfAlone)
+		case t.shelfIs(c, prev, ShelfMiddle):
+			t.setShelf(c, prev, true, ShelfEnd)
 		}
 	}
-	t.setShelf(c, pos, false, shelfAlone)
+	t.setShelf(c, pos, false, ShelfAlone)
 }

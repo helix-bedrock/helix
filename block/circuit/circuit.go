@@ -234,9 +234,9 @@ func NewTicker(reg *registry.Registry, attached *attach.Table, fall FallFunc, ne
 			answer = c.Values[fmt.Sprint(blocks.States(id)[c.State])]
 		}
 		switch answer {
-		case "conductor":
+		case data.Conductor:
 			t.power[id], t.stops[id] = redstone.PowerConductor, !signalSource(k)
-		case "insulator":
+		case data.Insulator:
 			t.power[id] = redstone.PowerInsulator
 		}
 	}
@@ -959,7 +959,7 @@ func (t *Ticker) updateTorch(c *regionCircuit, pos cube.Pos, block uint32, name 
 // updateDoor opens a door when either half has power.
 func (t *Ticker) updateDoor(c *regionCircuit, pos cube.Pos, block uint32, p redstone.Pos, on bool) {
 	other := redstone.Up
-	if bitState(t.blocks.States(block), "upper_block_bit") {
+	if bitState(t.blocks.States(block), statename.UpperBlockBit) {
 		other = redstone.Down
 	}
 	if !on && c.sys.Strength(p.Side(other)) > 0 {

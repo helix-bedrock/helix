@@ -70,19 +70,8 @@ func absInt(v int) int {
 func (s *Host) crafterFace(block uint32) cube.Face {
 	name, _ := s.reg.Blocks.States(block)[statename.Orientation].(string)
 	first, _, _ := strings.Cut(name, "_")
-	switch first {
-	case "up":
-		return cube.FaceUp
-	case "north":
-		return cube.FaceNorth
-	case "south":
-		return cube.FaceSouth
-	case "west":
-		return cube.FaceWest
-	case "east":
-		return cube.FaceEast
-	}
-	return cube.FaceDown
+	face, _ := direction.ParseFace(first)
+	return face
 }
 
 // crafterTakes is BDS's canPlaceItem for a crafter: never a disabled slot, an empty one

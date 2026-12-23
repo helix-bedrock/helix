@@ -2,16 +2,14 @@
 # only go down (test/names). A line with a reason is fine as it is; the others are still to be done.
 . 3
 actor/mob 76
-actor/player 592
+actor/player 557
 actor/projectile 9
-block/circuit 38
 cmd/helix 83 # names of arguments, each written once where the argument is declared; titles of menus; the tags of the chest bomb's books
 cmd/sim 1 # the word for every scenario, used once
 debug/sim 40 # the table of scenarios is the one place their names and units stand; environment variables of Go
 game/gamerule 38 # the table of game rules is the one source of their names
 game/particle/internal/gen 5 # paths of the generator, each used once
 game/structure 9
-game/village 97
 internal/forward 39 # a table of old and new package paths
 server/config 2
 server/form 7

@@ -2,8 +2,8 @@ package circuit
 
 import (
 	"maps"
-	"strings"
 
+	"github.com/helix-bedrock/helix-data/blockfamily"
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/data"
 	"github.com/helix-bedrock/helix-data/statename"
@@ -105,9 +105,9 @@ func signalOf(name string, k kind) signal {
 		return signalFaced
 	}
 	switch {
-	case strings.HasSuffix(name, "candle_cake"):
+	case blockfamily.CandleCake.Has(name):
 		return signalCandleCake
-	case strings.HasSuffix(name, "copper_golem_statue"):
+	case blockfamily.CopperGolemStatue.Has(name):
 		return signalEntity
 	}
 	return signalNone
@@ -136,7 +136,7 @@ func containerSize(name string) int {
 	if size, ok := containerSizes[name]; ok {
 		return size
 	}
-	if strings.HasSuffix(name, "shulker_box") || strings.HasSuffix(name, "copper_chest") {
+	if blockfamily.ShulkerBox.Has(name) || blockfamily.CopperChest.Has(name) {
 		return sizeChest
 	}
 	return 0
@@ -266,21 +266,21 @@ func (t *Ticker) blockSignal(r *world.Region, pos cube.Pos, block uint32) int32 
 		}
 		return 0
 	case signalComposter:
-		return intState(states, "composter_fill_level")
+		return intState(states, statename.ComposterFillLevel)
 	case signalCauldron:
-		return (intState(states, "fill_level") + 1) / 2
+		return (intState(states, statename.FillLevel) + 1) / 2
 	case signalCake:
-		return cakeFull - 2*intState(states, "bite_counter")
+		return cakeFull - 2*intState(states, statename.BiteCounter)
 	case signalCandleCake:
 		return candleCakeSignal
 	case signalPortalFrame:
-		return onOff(bitState(states, "end_portal_eye_bit"))
+		return onOff(bitState(states, statename.EndPortalEyeBit))
 	case signalHive:
-		return intState(states, "honey_level")
+		return intState(states, statename.HoneyLevel)
 	case signalAnchor:
-		return int32(float32(intState(states, "respawn_anchor_charge")) / anchorCharges * fullPower)
+		return int32(float32(intState(states, statename.RespawnAnchorCharge)) / anchorCharges * fullPower)
 	case signalBulb:
-		return onOff(bitState(states, "lit"))
+		return onOff(bitState(states, statename.Lit))
 	}
 	return 0
 }

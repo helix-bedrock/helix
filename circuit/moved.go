@@ -11,6 +11,7 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/block/attach"
 	moved "github.com/helix-bedrock/helix/block/circuit"
+	"github.com/helix-bedrock/helix/game/direction"
 	"github.com/helix-bedrock/helix/internal/inside"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
@@ -224,6 +225,26 @@ type SculkHooks = moved.SculkHooks
 
 // Settings is circuit.Settings.
 type Settings = moved.Settings
+
+// ShelfAlone is circuit.ShelfAlone.
+const ShelfAlone = moved.ShelfAlone
+
+// ShelfDirection is circuit.ShelfDirection.
+func ShelfDirection(a0 map[string]any) direction.Cardinal { return moved.ShelfDirection(a0) }
+
+// ShelfEnd is circuit.ShelfEnd.
+const ShelfEnd = moved.ShelfEnd
+
+// ShelfMiddle is circuit.ShelfMiddle.
+const ShelfMiddle = moved.ShelfMiddle
+
+// ShelfSide is circuit.ShelfSide.
+func ShelfSide(a0 cube.Pos, a1 direction.Cardinal, a2 int) cube.Pos {
+	return moved.ShelfSide(a0, a1, a2)
+}
+
+// ShelfStart is circuit.ShelfStart.
+const ShelfStart = moved.ShelfStart
 
 // SignalEntity is circuit.SignalEntity.
 type SignalEntity = moved.SignalEntity

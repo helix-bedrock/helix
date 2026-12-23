@@ -3,6 +3,8 @@ package player
 import (
 	"github.com/helix-bedrock/helix-data/blockfamily"
 	"github.com/helix-bedrock/helix-data/statename"
+	"github.com/helix-bedrock/helix/block/circuit"
+	"github.com/helix-bedrock/helix/game/direction"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
@@ -16,42 +18,9 @@ import (
 // shelf slot of the same place, unless both are empty or the hotbar item is locked. The
 // circuit package links the rows (powered_shelf_type).
 const (
-	// The row places of powered_shelf_type.
-	shelfAlone  = 0
-	shelfStart  = 1
-	shelfMiddle = 2
-	shelfEnd    = 3
 	// shelfRowSize is the most shelves a row holds, filling the hotbar.
 	shelfRowSize = 3
 )
-
-// shelfCardinals is BDS's cardinal direction numbering, and shelfSteps the block each one
-// points to.
-var (
-	shelfCardinals = [4]string{"south", "west", "north", "east"}
-	shelfSteps     = [4]cube.Pos{{0, 0, 1}, {-1, 0, 0}, {0, 0, -1}, {1, 0, 0}}
-)
-
-// shelfDirection is a shelf state's cardinal direction in BDS's numbering.
-func shelfDirection(states map[string]any) int {
-	for i, c := range shelfCardinals {
-		if states[statename.CardinalDirection] == c {
-			return i
-		}
-	}
-	return 0
-}
-
-// shelfSide is the block steps along a row from pos: positive toward the next side (the
-// cardinal one turn on), negative toward the previous one.
-func shelfSide(pos cube.Pos, dir, steps int) cube.Pos {
-	turn := 1
-	if steps < 0 {
-		turn, steps = 3, -steps
-	}
-	step := shelfSteps[(dir+turn)&3]
-	return pos.Add(cube.Pos{step[0] * steps, step[1] * steps, step[2] * steps})
-}
 
 // rowPlace is one shelf of a row and where it stands.
 type rowPlace struct {
@@ -60,13 +29,13 @@ type rowPlace struct {
 }
 
 // rowShelf is the shelf at pos when it is powered, faces dir and has the row place typ.
-func (p *Player) rowShelf(r *world.Region, pos cube.Pos, dir int, typ int32) (*rowPlace, bool) {
+func (p *Player) rowShelf(r *world.Region, pos cube.Pos, dir direction.Cardinal, typ int32) (*rowPlace, bool) {
 	block, ok := r.Block(pos, 0)
 	if !ok || !blockfamily.Shelf.Has(p.s.reg.Blocks.Name(block)) {
 		return nil, false
 	}
 	states := p.s.reg.Blocks.States(block)
-	if powered, _ := states[statename.PoweredBit].(uint8); powered == 0 || shelfDirection(states) != dir {
+	if powered, _ := states[statename.PoweredBit].(uint8); powered == 0 || circuit.ShelfDirection(states) != dir {
 		return nil, false
 	}
 	if typ2, _ := states[statename.PoweredShelfType].(int32); typ2 != typ {
@@ -83,7 +52,7 @@ func (p *Player) rowShelf(r *world.Region, pos cube.Pos, dir int, typ int32) (*r
 // from the right; false if its row is broken.
 func (p *Player) shelfRow(r *world.Region, pos cube.Pos, states map[string]any) ([shelfRowSize]*rowPlace, bool) {
 	var row [shelfRowSize]*rowPlace
-	dir := shelfDirection(states)
+	dir := circuit.ShelfDirection(states)
 	typ, _ := states[statename.PoweredShelfType].(int32)
 	sh, ok := ShelfAt(r, pos)
 	if !ok {
@@ -91,31 +60,31 @@ func (p *Player) shelfRow(r *world.Region, pos cube.Pos, states map[string]any) 
 	}
 	self := &rowPlace{sh: sh, pos: pos}
 	switch typ {
-	case shelfAlone:
+	case circuit.ShelfAlone:
 		row[2] = self
 		return row, true
-	case shelfStart:
-		mid, okMid := p.rowShelf(r, shelfSide(pos, dir, 1), dir, shelfMiddle)
-		end, okEnd := p.rowShelf(r, shelfSide(pos, dir, 2), dir, shelfEnd)
+	case circuit.ShelfStart:
+		mid, okMid := p.rowShelf(r, circuit.ShelfSide(pos, dir, 1), dir, circuit.ShelfMiddle)
+		end, okEnd := p.rowShelf(r, circuit.ShelfSide(pos, dir, 2), dir, circuit.ShelfEnd)
 		if okMid && okEnd {
 			return [shelfRowSize]*rowPlace{end, mid, self}, true
 		}
-		if end, ok := p.rowShelf(r, shelfSide(pos, dir, 1), dir, shelfEnd); ok {
+		if end, ok := p.rowShelf(r, circuit.ShelfSide(pos, dir, 1), dir, circuit.ShelfEnd); ok {
 			return [shelfRowSize]*rowPlace{nil, end, self}, true
 		}
-	case shelfMiddle:
-		end, okEnd := p.rowShelf(r, shelfSide(pos, dir, 1), dir, shelfEnd)
-		start, okStart := p.rowShelf(r, shelfSide(pos, dir, -1), dir, shelfStart)
+	case circuit.ShelfMiddle:
+		end, okEnd := p.rowShelf(r, circuit.ShelfSide(pos, dir, 1), dir, circuit.ShelfEnd)
+		start, okStart := p.rowShelf(r, circuit.ShelfSide(pos, dir, -1), dir, circuit.ShelfStart)
 		if okEnd && okStart {
 			return [shelfRowSize]*rowPlace{end, self, start}, true
 		}
-	case shelfEnd:
-		mid, okMid := p.rowShelf(r, shelfSide(pos, dir, -1), dir, shelfMiddle)
-		start, okStart := p.rowShelf(r, shelfSide(pos, dir, -2), dir, shelfStart)
+	case circuit.ShelfEnd:
+		mid, okMid := p.rowShelf(r, circuit.ShelfSide(pos, dir, -1), dir, circuit.ShelfMiddle)
+		start, okStart := p.rowShelf(r, circuit.ShelfSide(pos, dir, -2), dir, circuit.ShelfStart)
 		if okMid && okStart {
 			return [shelfRowSize]*rowPlace{self, mid, start}, true
 		}
-		if start, ok := p.rowShelf(r, shelfSide(pos, dir, -1), dir, shelfStart); ok {
+		if start, ok := p.rowShelf(r, circuit.ShelfSide(pos, dir, -1), dir, circuit.ShelfStart); ok {
 			return [shelfRowSize]*rowPlace{nil, self, start}, true
 		}
 	}

@@ -1,8 +1,7 @@
 package circuit
 
 import (
-	"strings"
-
+	"github.com/helix-bedrock/helix-data/blockfamily"
 	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/redstone"
@@ -18,7 +17,7 @@ const (
 )
 
 // isRodName reports whether name is a lightning rod: plain, any oxidation, waxed or not.
-func isRodName(name string) bool { return strings.HasSuffix(name, "lightning_rod") }
+func isRodName(name string) bool { return blockfamily.LightningRod.Has(name) }
 
 // rodComponent makes the rod's producer: attached to the block it stands on, wire may run up
 // past it, 15 while powered.

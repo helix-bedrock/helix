@@ -73,6 +73,16 @@ func Parse(name string) (Cardinal, bool) {
 	return South, false
 }
 
+// ParseFace returns the face a state value names; false if it names none.
+func ParseFace(name string) (cube.Face, bool) {
+	for face := cube.FaceDown; face <= cube.FaceEast; face++ {
+		if face.String() == name {
+			return face, true
+		}
+	}
+	return cube.FaceDown, false
+}
+
 // Of returns the Cardinal of a side face; false for the top, the bottom and
 // anything that is not a face.
 func Of(face cube.Face) (Cardinal, bool) {

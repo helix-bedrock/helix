@@ -77,7 +77,7 @@ func kindOf(blocks *registry.Blocks, block uint32) kind {
 		}
 	}
 	switch {
-	case isShelf(name):
+	case blockfamily.Shelf.Has(name):
 		return kindShelf
 	case isRodName(name):
 		return kindRod

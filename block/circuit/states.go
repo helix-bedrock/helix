@@ -4,6 +4,7 @@ import (
 	"maps"
 
 	"github.com/helix-bedrock/helix-data/statename"
+	"github.com/helix-bedrock/helix/game/direction"
 	"github.com/helix-bedrock/redstone"
 	"github.com/helix-bedrock/world/cube"
 )
@@ -88,15 +89,8 @@ func fromPos(p redstone.Pos) cube.Pos { return cube.Pos{int(p.X), int(p.Y), int(
 // down for the floor.
 func TorchFace(states map[string]any) redstone.Face {
 	v, _ := states[statename.TorchFacingDirection].(string)
-	switch v {
-	case "west":
-		return redstone.West
-	case "east":
-		return redstone.East
-	case "north":
-		return redstone.North
-	case "south":
-		return redstone.South
+	if c, ok := direction.Parse(v); ok {
+		return redstone.Face(c.Face()) //nolint:gosec // both number the six faces alike
 	}
 	return redstone.Down
 }
@@ -112,13 +106,8 @@ func facingOf(states map[string]any) redstone.Face {
 // cardinalFace is the face of a cardinal direction state.
 func cardinalFace(states map[string]any) redstone.Face {
 	v, _ := states[statename.CardinalDirection].(string)
-	switch v {
-	case "south":
-		return redstone.South
-	case "west":
-		return redstone.West
-	case "east":
-		return redstone.East
+	if c, ok := direction.Parse(v); ok {
+		return redstone.Face(c.Face()) //nolint:gosec // both number the six faces alike
 	}
 	return redstone.North
 }
@@ -126,16 +115,10 @@ func cardinalFace(states map[string]any) redstone.Face {
 // LeverFace is the side a lever's holder is on.
 func LeverFace(states map[string]any) redstone.Face {
 	v, _ := states[statename.LeverDirection].(string)
-	switch v {
-	case "east":
-		return redstone.West
-	case "west":
-		return redstone.East
-	case "south":
-		return redstone.North
-	case "north":
-		return redstone.South
-	case "up_north_south", "up_east_west":
+	if c, ok := direction.Parse(v); ok {
+		return redstone.Face(c.Opposite().Face()) //nolint:gosec // both number the six faces alike
+	}
+	if v == statename.ValueUpNorthSouth || v == statename.ValueUpEastWest {
 		return redstone.Down
 	}
 	return redstone.Up

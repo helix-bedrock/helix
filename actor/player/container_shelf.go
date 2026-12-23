@@ -5,6 +5,7 @@ import (
 
 	"github.com/helix-bedrock/helix-data/blockfamily"
 	"github.com/helix-bedrock/helix-data/statename"
+	"github.com/helix-bedrock/helix/game/direction"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
@@ -143,7 +144,9 @@ func (p *Player) useShelf(r *world.Region, u *BlockUse) bool {
 		return false
 	}
 	states := p.s.reg.Blocks.States(u.Block)
-	front, ok := cardinalFace(states[statename.CardinalDirection])
+	name, _ := states[statename.CardinalDirection].(string)
+	facing, ok := direction.Parse(name)
+	front := facing.Face()
 	if !ok || cube.Face(u.Face) != front {
 		return false
 	}
@@ -180,21 +183,6 @@ func (p *Player) swapShelf(r *world.Region, pos cube.Pos, sh *Shelf, slot int) b
 	playSound(r, pos, soundEvent{name: sound, pos: blockVec(pos), extra: -1}, nil)
 	p.flush()
 	return true
-}
-
-// cardinalFace is the face a minecraft:cardinal_direction value points to.
-func cardinalFace(v any) (cube.Face, bool) {
-	switch v {
-	case "north":
-		return cube.FaceNorth, true
-	case "south":
-		return cube.FaceSouth, true
-	case "west":
-		return cube.FaceWest, true
-	case "east":
-		return cube.FaceEast, true
-	}
-	return 0, false
 }
 
 // shelfClick is where on its block the click landed, 0 to 1 on each axis; a click sent in

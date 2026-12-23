@@ -7,6 +7,7 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix-data/data"
+	"github.com/helix-bedrock/helix/game/direction"
 	"github.com/helix-bedrock/helix/game/particle"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
@@ -89,19 +90,8 @@ func (t *Ticker) SetGround(fn GroundFunc) { t.ground.set(fn) }
 // observerFace is the way an observer looks.
 func observerFace(states map[string]any) redstone.Face {
 	v, _ := states[statename.MinecraftFacingDirection].(string)
-	switch v {
-	case "up":
-		return redstone.Up
-	case "north":
-		return redstone.North
-	case "south":
-		return redstone.South
-	case "west":
-		return redstone.West
-	case "east":
-		return redstone.East
-	}
-	return redstone.Down
+	face, _ := direction.ParseFace(v)
+	return redstone.Face(face) //nolint:gosec // both number the six faces alike
 }
 
 // observerHeard has an observer react when the block it looks at changed.
