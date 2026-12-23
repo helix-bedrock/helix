@@ -40,6 +40,8 @@ type step struct {
 	spot mgl32.Vec3
 	// mob is the name of the entity clicked instead of a block.
 	mob string
+	// then is what the player sends after the click, nil for nothing.
+	then packet.Packet
 }
 
 // stepper runs steps on a server with one player in it.
@@ -65,6 +67,7 @@ func startSteps(ctx context.Context, t *testing.T, dir string) *stepper {
 	if s.bot, err = sim.JoinAs(ctx, w.Memory, stepsPlayer, stepsPlayer.Identity, 1, &s.lat); err != nil {
 		t.Fatal(err)
 	}
+	onPlayer(ctx, t, w, s.bot, func(p *player.Player) { p.SetPermission(player.PermissionOperator) })
 	return s
 }
 
@@ -141,6 +144,9 @@ func (s *stepper) do(ctx context.Context, t *testing.T, st step) {
 			ActionType: protocol.UseItemActionClickBlock, TriggerType: protocol.TriggerTypePlayerInput,
 			HeldItem: held, BlockPosition: blockPos(st.at), BlockFace: int32(st.face), Position: s.bot.Pos, ClickedPosition: st.spot,
 		}}}
+	}
+	if st.then != nil {
+		pks = append(pks, st.then)
 	}
 	if err := s.bot.Send(pks...); err != nil {
 		t.Fatal(err)
@@ -265,6 +271,8 @@ func TestRestartSteps(t *testing.T) {
 	for way, value := range map[string]string{
 		"Campfire2 100 4/Item3/Name": itemname.Porkchop, "Jukebox5 100 4/RecordItem/Name": itemname.MusicDiscWait,
 		"minecraft:sheepthe_sheep1/Color": "11", "minecraft:pigthe_pig1/Saddled": "1",
+		"Sign30 100 9/FrontText/Text": "round 2", "CommandBlock33 100 9/Command": "say 2", "Crafter36 100 9/disabled_slots": "448",
+		"minecraft:chest_minecart<nil>1/Items/0/Name": itemname.Emerald,
 	} {
 		if !strings.HasSuffix(want[way], " "+value) {
 			t.Errorf("%s is %q without restarts, want %s: the steps did nothing", way, want[way], value)
@@ -360,6 +368,7 @@ func restartSteps() [][]step {
 		line(1, "tag %s remove round0", sel)
 		line(1, "effect %s clear strength", sel)
 	}
+	writtenSteps(rounds, line)
 	// The player.
 	for r, item := range []string{"diamond 5", "air", "emerald 3"} {
 		for _, slot := range []string{"slot.inventory", "slot.enderchest"} {
@@ -393,4 +402,42 @@ func restartSteps() [][]step {
 	line(2, "tickingarea remove area0")
 	line(2, "structure delete keep0")
 	return rounds
+}
+
+// writtenSteps adds what a player writes and sets in windows to the rounds, and vehicles with items: a sign, a command
+// block, a crafter's closed slots, a book.
+func writtenSteps(rounds [][]step, line func(round int, format string, args ...any)) {
+	sign, commands, crafter := cube.Pos{30, 100, 9}, cube.Pos{33, 100, 9}, cube.Pos{36, 100, 9}
+	for at, name := range map[cube.Pos]string{sign: "standing_sign", commands: "command_block", crafter: "crafter"} {
+		line(0, "setblock %d %d %d %s", at[0], at[1], at[2], name)
+	}
+	vehicles := []string{"chest_minecart", "hopper_minecart", "chest_boat"}
+	for i, kind := range vehicles {
+		line(0, "summon %s %d.5 100 9.5", kind, 40+4*i)
+	}
+	const bookSlot, afterHotbar = 20, 9
+	line(0, "replaceitem entity @a slot.inventory %d writable_book", bookSlot-afterHotbar)
+	book := []*packet.BookEdit{
+		{ActionType: packet.BookActionReplacePage, Text: "first"},
+		{ActionType: packet.BookActionAddPage, PageNumber: 1, Text: "second"},
+		{ActionType: packet.BookActionSign, Title: "steps", Author: stepsPlayer.DisplayName},
+	}
+	for r, item := range []string{"diamond 5", "air", "emerald 3"} {
+		for _, kind := range vehicles {
+			line(r, "replaceitem entity @e[type=%s] slot.inventory 0 %s", kind, item)
+			line(r, "replaceitem entity @e[type=%s] slot.inventory %d gold_ingot %d", kind, 1+r, r+1)
+		}
+		line(r, "replaceitem block %d %d %d slot.container %d %s", crafter[0], crafter[1], crafter[2], r, item)
+		book[r].InventorySlot = bookSlot
+		text := map[string]any{"Text": fmt.Sprintf("round %d", r)}
+		for _, then := range []step{
+			{at: sign, then: &packet.BlockActorData{Position: blockPos(sign), NBTData: map[string]any{nbtkey.FrontText: text}}},
+			{at: commands, then: &packet.CommandBlockUpdate{Block: true, Position: blockPos(commands), Command: fmt.Sprintf("say %d", r), NeedsRedstone: true}},
+			{at: crafter, then: &packet.PlayerToggleCrafterSlotRequest{PosX: blockPos(crafter)[0], PosY: blockPos(crafter)[1], PosZ: blockPos(crafter)[2], Slot: byte(6 + r), Disabled: true}}, //nolint:gosec // small
+			{at: crafter, then: book[r]},
+		} {
+			then.face, then.spot = cube.FaceUp, mgl32.Vec3{0.2, 0.7, 1}
+			rounds[r] = append(rounds[r], then)
+		}
+	}
 }
