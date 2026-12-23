@@ -43,6 +43,11 @@ const (
 	// prioZone is a chunk players' simulation zones hold loaded, nearer to its player first,
 	// and before those what players who join wait for (see Viewer.zonePriority).
 	prioZone
+	// prioSend is making the network form of a chunk that is there already and that a player waits
+	// for: a small part of the work of making a chunk. Behind the loads, the chunks of a player
+	// who stands beside one who flies would come only in the turns of the oldest load, each of
+	// them a turn less for the chunks still to be made.
+	prioSend
 	// prioSave is the save of a chunk: the periodic one, that of one unloading and of Close. It is a
 	// small part of the work of making a chunk, and the copy to be saved takes memory until it is
 	// done: behind the loads, copies would pile up for as long as players fly over new land, and

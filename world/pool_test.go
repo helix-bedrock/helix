@@ -8,7 +8,8 @@ import (
 )
 
 // TestPoolOrder checks that jobs of one chunk run in order, even when a later
-// one is more urgent, and that urgent chunks go first.
+// one is more urgent, and that urgent chunks go first: one already made, that only has to be
+// sent, before those still to be made.
 func TestPoolOrder(t *testing.T) {
 	p := newPool(1)
 	var mu sync.Mutex
@@ -22,15 +23,18 @@ func TestPoolOrder(t *testing.T) {
 	}
 	block := make(chan struct{})
 	a, b, c := mcdb.ChunkPos{1, 1}, mcdb.ChunkPos{2, 2}, mcdb.ChunkPos{3, 3}
+	zone, made := mcdb.ChunkPos{4, 4}, mcdb.ChunkPos{5, 5}
 	// Hold the only worker so the rest queue up.
 	p.do(mcdb.ChunkPos{9, 9}, prioNeeded, func() { <-block })
 	p.do(a, prioSave, note("a save"))
 	p.do(b, viewPriority(1, 100), note("b far"))
 	p.do(c, viewPriority(1, 1), note("c near"))
+	p.do(zone, zonePriority(0, 0), note("zone"))
+	p.do(made, prioSend, note("made"))
 	p.do(a, prioNeeded, note("a load"))
 	close(block)
 	p.close()
-	want := []string{"a save", "a load", "c near", "b far"}
+	want := []string{"a save", "a load", "made", "zone", "c near", "b far"}
 	if len(order) != len(want) {
 		t.Fatalf("ran %v", order)
 	}

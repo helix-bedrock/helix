@@ -238,7 +238,7 @@ func (r *Region) startEncode(c *Chunk) {
 		live = c.networkBlockEntities()
 	}
 	border := c.col.Extra[borderTag]
-	d.pool.do(pos, prioView, func() {
+	d.pool.do(pos, prioSend, func() {
 		entities := ready
 		if entities == nil {
 			entities = encodeNetEntities(live)
