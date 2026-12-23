@@ -5,6 +5,7 @@ import (
 	"sync/atomic"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix/actor/mob"
 	"github.com/helix-bedrock/helix/block/blockuse"
 	"github.com/helix-bedrock/helix/game/daytime"
 	"github.com/helix-bedrock/helix/game/direction"
@@ -17,6 +18,16 @@ import (
 
 // Sleeping, as BDS runs it: whether a player may lie down in a bed, lying down, getting up,
 // the sleep counter and the night that enough sleepers skip.
+
+// The box around a bed's head, by its lower corner, in which a monster keeps players up: this far
+// on x and z, and up and down.
+const (
+	bedMonsterSide = 8
+	bedMonsterUp   = 5
+	// bedMonsterGrow is how far outside the box the chunks are searched for a monster whose
+	// middle is outside it: more than half of the widest one's box.
+	bedMonsterGrow = 16
+)
 
 // The answers of startSleepInBed, as BDS numbers them.
 const (
@@ -116,21 +127,33 @@ func (p *Player) tell(key string) {
 }
 
 // startSleep matches BDS as far as Helix has its parts:
-// the bed under water, distance, a place to get up, the spawn point, the time of day, then
-// lying down. Monsters nearby are not looked for: Helix has none yet.
+// the bed under water, distance, a place to get up, the spawn point, the time of day, monsters
+// near the bed, then getting off what the player rides and lying down. The BedEnterEvent has no
+// result for monsters: it says BedOK, and a bed it allows against vanilla's answer is not kept
+// from the player by them.
 func (p *Player) startSleep(r *world.Region, head cube.Pos, setSpawn bool) int {
 	if extra, ok := r.Block(head, 1); ok && p.s.reg.Blocks.Properties(extra).Material == registry.MaterialWater && !p.breathesWater() {
 		return sleepOther
 	}
-	if p.sleep.asleep || p.dead() || p.vehicle != nil {
+	if p.sleep.asleep || p.dead() {
 		return sleepOther
 	}
-	if res := p.bedEnter(head, p.sleepCheck(r, head, setSpawn)); res != sleepOK {
+	vanilla := p.sleepCheck(r, head, setSpawn)
+	if res := p.bedEnter(head, vanilla); res != sleepOK {
 		return res
 	}
-	if p.sleep.asleep || p.dead() || p.vehicle != nil || p.entity.Region() != r {
+	if p.sleep.asleep || p.dead() || p.entity.Region() != r {
 		// A listener put the player elsewhere.
 		return sleepOther
+	}
+	if vanilla == sleepOK && p.monstersNearBed(r, head) {
+		return sleepNotSafe
+	}
+	if p.vehicle != nil {
+		if !p.dismountAllowed(p.vehicle) {
+			return sleepOther
+		}
+		letOff(p.vehicle, p)
 	}
 	p.lieDown(r, head)
 	return sleepOK
@@ -155,6 +178,22 @@ func (p *Player) sleepCheck(r *world.Region, head cube.Pos, setSpawn bool) int {
 		}
 	}
 	return sleepOK
+}
+
+// monstersNearBed reports a monster that keeps the player out of the bed with its head at head:
+// any kind BDS counts as one, whatever it is doing, whose box reaches into the box around the
+// bed. Nobody in creative and nobody in a peaceful world is kept up.
+func (p *Player) monstersNearBed(r *world.Region, head cube.Pos) bool {
+	if p.creative() || p.s.Difficulty() == difficultyPeaceful {
+		return false
+	}
+	at, reach := blockVec(head), mgl32.Vec3{bedMonsterSide, bedMonsterUp, bedMonsterSide}
+	for _, e := range r.AppendActorsTouching(nil, at.Sub(reach), at.Add(reach), bedMonsterGrow) {
+		if m, ok := e.Owner().(*Mob); ok && mob.MonsterType(m.Type()) {
+			return true
+		}
+	}
+	return false
 }
 
 // breathesWater reports whether the player may sleep in a bed under water.
