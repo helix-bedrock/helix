@@ -30,11 +30,14 @@ func (p *Player) spawnPackets(e *world.Entity) []packet.Packet {
 		protocol.EntityDataKeyPlayerIndex: p.index,
 		// A player's always show name tag data is 1, as in BDS's own data for it (join).
 		protocol.EntityDataKeyAlwaysShowNameTag: uint8(1),
-		protocol.EntityDataKeyWidth:             float32(0.6),
-		protocol.EntityDataKeyHeight:            float32(1.8),
+		protocol.EntityDataKeyWidth:             float32(playerWidth),
+		protocol.EntityDataKeyHeight:            float32(playerHeight),
 		protocol.EntityDataKeyScale:             float32(1),
 
 		protocol.EntityDataKeyVisibleMobEffects: p.visibleEffects(),
+	}
+	if p.sleep.asleep {
+		p.sleepData(meta)
 	}
 	if p.scoreTag != "" {
 		meta[protocol.EntityDataKeyScore] = p.scoreTag

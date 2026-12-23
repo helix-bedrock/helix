@@ -473,19 +473,23 @@ func (p *Player) lieDown(r *world.Region, head cube.Pos) {
 	p.showSleep()
 }
 
-// showSleep tells everyone, the player too, whether it sleeps.
-func (p *Player) showSleep() {
-	var playerFlags byte
+// sleepData adds what a client needs to show the player in its bed or out of it: the sleep
+// flag, the bed, and the box, which is tiny asleep.
+func (p *Player) sleepData(meta protocol.EntityMetadata) {
+	var flags byte
 	width, height := float32(playerWidth), float32(playerHeight)
 	if p.sleep.asleep {
-		playerFlags = 1 << playerFlagSleep
+		flags = 1 << playerFlagSleep
 		width, height = sleepSize, sleepSize
 	}
-	meta := protocol.EntityMetadata{
-		protocol.EntityDataKeyFlags: p.actorFlags(), protocol.EntityDataKeyPlayerFlags: playerFlags,
-		protocol.EntityDataKeyBedPosition: blockPos(p.sleep.bed),
-		protocol.EntityDataKeyWidth:       width, protocol.EntityDataKeyHeight: height,
-	}
+	meta[protocol.EntityDataKeyPlayerFlags], meta[protocol.EntityDataKeyBedPosition] = flags, blockPos(p.sleep.bed)
+	meta[protocol.EntityDataKeyWidth], meta[protocol.EntityDataKeyHeight] = width, height
+}
+
+// showSleep tells everyone, the player too, whether it sleeps.
+func (p *Player) showSleep() {
+	meta := protocol.EntityMetadata{protocol.EntityDataKeyFlags: p.actorFlags()}
+	p.sleepData(meta)
 	pk := actorDataAt(p.runtimeID, meta, p.entity.Tick())
 	p.entity.Send(pk)
 	p.send(pk)
