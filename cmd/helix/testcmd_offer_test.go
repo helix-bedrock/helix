@@ -43,7 +43,7 @@ func TestTestCommandsOffer(t *testing.T) {
 	for _, c := range pk.Commands {
 		for _, o := range c.Overloads {
 			for _, p := range o.Parameters {
-				if p.Type == protocol.CommandArgValid|protocol.CommandArgTypeMessage {
+				if p.Type == protocol.CommandArgValid|protocol.CommandArgTypeMessageRoot {
 					t.Errorf("/%s takes %q as free text", c.Name, p.Name)
 				}
 			}

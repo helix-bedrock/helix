@@ -111,7 +111,7 @@ func (b *listBuilder) soft(enumType string, values []string) uint32 {
 // argTypes are the protocol's types for the plain kinds.
 var argTypes = map[kind]uint32{
 	kindInt: protocol.CommandArgTypeInt, kindFloat: protocol.CommandArgTypeFloat, kindString: protocol.CommandArgTypeString,
-	kindText: protocol.CommandArgTypeMessage, kindJSON: protocol.CommandArgTypeJSON, kindPosition: protocol.CommandArgTypePosition,
+	kindText: protocol.CommandArgTypeMessageRoot, kindJSON: protocol.CommandArgTypeJSON, kindPosition: protocol.CommandArgTypePosition,
 	kindBlockPosition: protocol.CommandArgTypeBlockPosition, kindTargets: protocol.CommandArgTypeTarget,
 	kindRelativeFloat: protocol.CommandArgTypeRValue, kindCommandLine: ArgTypeCommandLine,
 	kindScoreHolders: protocol.CommandArgTypeWildcardTarget, kindOperator: protocol.CommandArgTypeOperator,
