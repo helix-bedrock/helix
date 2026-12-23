@@ -513,6 +513,12 @@ func handleBlockActorData(p *Player, pk *packet.BlockActorData) {
 	if !ok || !e.editing() || e.editor != p {
 		return
 	}
+	if !signEditFits(pk.NBTData[nbtkey.FrontText]) || !signEditFits(pk.NBTData[nbtkey.BackText]) {
+		// Its client shows what it wrote until it is sent the sign as it is.
+		e.editor = nil
+		r.SendBlockEntity(pos)
+		return
+	}
 	front, back := e.Front, e.Back
 	editSignSide(&front, pk.NBTData[nbtkey.FrontText], p.XUID())
 	editSignSide(&back, pk.NBTData[nbtkey.BackText], p.XUID())
@@ -545,6 +551,18 @@ func editSignSide(side *SignSide, sent any, owner string) {
 		return
 	}
 	side.Text, side.FilteredText, side.Owner = got.Text, got.FilteredText, owner
+}
+
+// signMaxTextBytes is the longest text a client may write on one side of a sign. Helix's own
+// rule, beyond BDS: far above what the sign screen lets anyone type, and below what a world can
+// save (32,767). Everyone who sees the sign is sent its text.
+const signMaxTextBytes = 4096
+
+// signEditFits reports whether the texts of a side sent by a client are within
+// signMaxTextBytes.
+func signEditFits(sent any) bool {
+	got := loadSignSide(sent)
+	return len(got.Text) <= signMaxTextBytes && len(got.FilteredText) <= signMaxTextBytes
 }
 
 // SignEditEvent fires when a player is done editing a sign, before what it wrote is kept.
