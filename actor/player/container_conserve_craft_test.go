@@ -264,3 +264,15 @@ func TestCraftsConserve(t *testing.T) {
 		}
 	}
 }
+
+// smithRecipeID is the network ID of the smithing recipe of that name.
+func smithRecipeID(t *testing.T, p *Player, id string) uint32 {
+	t.Helper()
+	for _, r := range p.s.reg.Crafting.Packet().SmithingTransformRecipes {
+		if r.RecipeID == id {
+			return r.RecipeNetworkID
+		}
+	}
+	t.Fatalf("no smithing recipe %s", id)
+	return 0
+}

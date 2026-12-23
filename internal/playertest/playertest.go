@@ -34,10 +34,12 @@ type World struct {
 	HostIn *player.HostInside
 }
 
-// Open opens a world with the player st asks for; its registry, drops and dimension are filled in.
+// Open opens a world with the player st asks for; its drops, its dimension and, if it has none, its registry are filled in.
 func Open(tb testing.TB, st player.Start) *World {
 	tb.Helper()
-	st.Registry, st.Drops = regtest.Vanilla(tb), regtest.BlockLoot(tb)
+	if st.Drops = regtest.BlockLoot(tb); st.Registry == nil {
+		st.Registry = regtest.Vanilla(tb)
+	}
 	st.Dimension = regiontest.OpenFlat(tb, st.Registry, nil)
 	p, err := player.InsidePlayer(inside.Open(), st)
 	if err != nil {

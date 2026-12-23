@@ -26,8 +26,8 @@ func loomPlayer(t *testing.T, banner, dye, material ItemStack) *Player {
 func loomActions(p *Player, pattern string) []protocol.StackRequestAction {
 	return []protocol.StackRequestAction{
 		&protocol.CraftLoomRecipeStackRequestAction{Pattern: pattern, TimesCrafted: 1},
-		smithConsume(p, protocol.ContainerLoomInput, loomBannerSlot),
-		smithConsume(p, protocol.ContainerLoomDye, loomDyeSlot),
+		loomConsume(p, protocol.ContainerLoomInput, loomBannerSlot),
+		loomConsume(p, protocol.ContainerLoomDye, loomDyeSlot),
 		take(1, slotInfo(containerCreatedOutput, createdOutputSlot, 0), slotInfo(containerCombined, 1, 0)),
 	}
 }
@@ -168,4 +168,11 @@ func TestShieldBanner(t *testing.T) {
 	if l, _ := got.Tag[bannerPatternsTag].([]any); len(l) != 1 || l[0].(map[string]any)[bannerPatternTag] != ominousPattern {
 		t.Errorf("ominous %+v", got.Tag)
 	}
+}
+
+// loomConsume is the client using up one of the stack in a slot of the loom.
+func loomConsume(p *Player, container, slot byte) *protocol.ConsumeStackRequestAction {
+	a := &protocol.ConsumeStackRequestAction{}
+	a.Count, a.Source = 1, slotInfo(container, slot, p.inventory.ui[slot].netID)
+	return a
 }
