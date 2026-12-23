@@ -361,14 +361,13 @@ func (p *Painting) tick(e *world.Entity) {
 		}
 	}
 	if !p.s.paintingFits(r, paintingWall(pos, p.dir, p.motive), pos, p.dir, p.motive, p, &p.near) && p.s.hangingBreakAllowed(r, p, nil, HangingNoWall) {
-		p.Break(r, false)
+		p.Break(r, true)
 	}
 }
 
 // Hurt is HangingActor's hurt: any hit takes it down, by (nil for none) once the plugins
-// let it. It leaves no item: BDS 1.26.60's drop is gated by a check that, tested in game on
-// BDS by the lead (2026-11-10), lets no painting drop, even for a survival player. True if
-// it broke.
+// let it. It leaves its item unless a creative player took it down, as measured on BDS 1.26.70.
+// True if it broke.
 func (p *Painting) Hurt(r *world.Region, by *Player) bool {
 	return p.hurt(r, by, HangingHit)
 }
@@ -378,12 +377,12 @@ func (p *Painting) hurt(r *world.Region, by *Player, cause HangingCause) bool {
 	if p.gone || !p.s.hangingBreakAllowed(r, p, by, cause) {
 		return false
 	}
-	p.Break(r, false)
+	p.Break(r, by == nil || !by.creative())
 	return true
 }
 
-// Break takes it down with BDS's sound and particles. Vanilla passes drops false;
-// with drops set it leaves its item if doentitydrops is on.
+// Break takes it down with BDS's sound and particles. With drops set it leaves its item if
+// doentitydrops is on.
 func (p *Painting) Break(r *world.Region, drops bool) {
 	if p.gone {
 		return
@@ -396,7 +395,7 @@ func (p *Painting) Break(r *world.Region, drops bool) {
 		levelEvent(r, at, pos, packet.LevelEventParticlesDestroyBlockNoSound, int32(p.s.reg.Blocks.Hash(planks))) //nolint:gosec // hashes are sent as int32
 	}
 	if drops && p.s.rules().DoEntityDrops {
-		p.s.spawnItemFor(r, ItemStack{Name: itemname.Painting, Count: 1}, pos.Add(mgl32.Vec3{0, paintingDropUp, 0}), mgl32.Vec3{}, paintingDropDelay, 0)
+		p.s.spawnItemFor(r, ItemStack{Name: itemname.Painting, Count: 1}, pos.Add(mgl32.Vec3{0, paintingDropUp, 0}), mgl32.Vec3{dropDrift(), dropUp, dropDrift()}, paintingDropDelay, 0)
 	}
 	p.entity.Remove()
 }

@@ -189,6 +189,43 @@ func TestPeacefulKeepsMonstersOut(t *testing.T) {
 	})
 }
 
+// TestPaintingDrops checks who gets a painting's item back: anyone but a creative player, while entities drop.
+func TestPaintingDrops(t *testing.T) {
+	t.Parallel()
+	p, d := summonWorld(t)
+	freeze(d)
+	for _, c := range []struct {
+		name  string
+		mode  int32
+		rule  bool
+		drops int
+	}{{"survival", GameModeSurvival, true, 1}, {"creative", GameModeCreative, true, 0}, {"rule off", GameModeSurvival, false, 0}} {
+		onRegion(d, func(r *world.Region) {
+			p.gameMode = c.mode
+			rules := *p.s.rules()
+			rules.DoEntityDrops = c.rule
+			p.s.ruleSet.Store(&rules)
+			o := p.s.SpawnPainting(r, cube.Pos{8, 100, 8}, 0, p.s.game.motives.Get().List[0])
+			if !o.Hurt(r, p) {
+				t.Errorf("%s: it still hangs", c.name)
+			}
+			n := 0
+			for _, e := range r.AppendEntities(nil) {
+				if i, ok := e.Owner().(*ItemActor); ok {
+					n++
+					if i.stack.Name != itemname.Painting {
+						t.Errorf("%s: dropped %s", c.name, i.stack.Name)
+					}
+					e.Remove()
+				}
+			}
+			if n != c.drops {
+				t.Errorf("%s: %d items, want %d", c.name, n, c.drops)
+			}
+		})
+	}
+}
+
 // TestSummonChain has a chain of command blocks summon an entity and tag what the block before it summoned.
 func TestSummonChain(t *testing.T) {
 	t.Parallel()
