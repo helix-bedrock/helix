@@ -97,7 +97,13 @@ const FloorY = -2
 // FloorY.
 func OpenFloor(tb testing.TB) *World {
 	tb.Helper()
-	w := Open(tb, player.Start{Owned: true, Fire: true})
+	return OpenFloorWith(tb, nil)
+}
+
+// OpenFloorWith is OpenFloor with the listeners register adds, nil for none.
+func OpenFloorWith(tb testing.TB, register func(s *player.Setup)) *World {
+	tb.Helper()
+	w := Open(tb, player.Start{Owned: true, Fire: true, Register: register})
 	w.HostIn.SetUpMobs()
 	*w.In.Flush = func() {}
 	w.Run(func(r *world.Region) { regiontest.StoneFloor(tb, r, w.Blocks, FloorY) })
@@ -181,6 +187,14 @@ func (w *World) Draw(tb testing.TB, ticks int) {
 		w.In.TickUsing()
 	}
 	w.In.Transact(&protocol.ReleaseItemTransactionData{})
+}
+
+// Loose is the private state of lit TNT, a falling block, a dropped item, an experience orb or a leash knot.
+func Loose(v any) *player.LooseInside { return player.InsideLoose(inside.Open(), v) }
+
+// Jukebox is the private state of the jukebox at pos, nil for any other block. Runs: r's region.
+func Jukebox(r *world.Region, pos cube.Pos) *player.JukeboxInside {
+	return player.InsideJukebox(inside.Open(), r, pos)
 }
 
 // Ride is the private state of the boat, minecart or mob v.

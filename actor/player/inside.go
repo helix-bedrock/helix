@@ -16,10 +16,12 @@ import (
 	"github.com/helix-bedrock/helix/block/attach"
 	"github.com/helix-bedrock/helix/block/circuit"
 	"github.com/helix-bedrock/helix/block/copper"
+	"github.com/helix-bedrock/helix/block/farm"
 	"github.com/helix-bedrock/helix/block/fire"
 	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/game/gamerule"
 	"github.com/helix-bedrock/helix/game/loot"
+	"github.com/helix-bedrock/helix/game/portal"
 	"github.com/helix-bedrock/helix/game/ride"
 	"github.com/helix-bedrock/helix/game/village"
 	"github.com/helix-bedrock/helix/internal/inside"
@@ -47,7 +49,7 @@ type Start struct {
 	Owned bool
 	// Machines lets blocks hold on to their neighbours, furnaces burn and copper age.
 	Machines bool
-	// Fire lets fire burn, with no rules of its own.
+	// Fire lets fire burn, with no rules of its own, and light portals.
 	Fire bool
 }
 
@@ -116,6 +118,15 @@ func InsidePlayer(k inside.Key, st Start) (*Player, error) {
 			return nil, err
 		}
 		s.fire = fire.NewTicker(st.Registry, support, fire.Rules{}, nil, nil)
+		blocks, err := portal.NewBlocks(st.Registry.Blocks)
+		if err != nil {
+			return nil, err
+		}
+		records, err := portal.LoadRecords(nil, func([]byte) {})
+		if err != nil {
+			return nil, err
+		}
+		s.portals = &portal.Portals{Blocks: blocks, Records: records}
 	}
 	if st.Machines {
 		s.coppers = copper.NewTable(st.Registry.Blocks)
@@ -228,6 +239,9 @@ type Inside struct {
 	Using     func() bool
 	// WearHeld takes n uses off the held item.
 	WearHeld func(n int32)
+	// UseItemOn is the first click of the use button on the middle of the block's face; false if nothing happened. Runs:
+	// the player's region.
+	UseItemOn func(clicked cube.Pos, face cube.Face) bool
 	// BlockDrops is what the player's break of the block at pos throws out. Runs: r's region.
 	BlockDrops func(r *world.Region, pos cube.Pos, block uint32) []BlockDrop
 	// Respiration is the level its armour gives the player's breath, UnderwaterHelmet whether its helmet lifts the
@@ -311,6 +325,10 @@ func InsideOf(k inside.Key, p *Player) *Inside {
 			handleInventoryTransaction(p, &packet.InventoryTransaction{TransactionData: d})
 		},
 		TickUsing: p.tickUsing, Using: func() bool { return p.using.active }, WearHeld: p.hurtHeld,
+		UseItemOn: func(clicked cube.Pos, face cube.Face) bool {
+			p.placeCredits = placeCreditMax
+			return p.useItemOn(clicked, int32(face), mgl32.Vec3{0.5, 0.5, 0.5}, true)
+		},
 		BlockDrops: func(r *world.Region, pos cube.Pos, block uint32) []BlockDrop {
 			drops, _ := p.blockDrops(r, pos, block)
 			return drops
@@ -380,6 +398,12 @@ type HostInside struct {
 	// PourPowderSnow is a player's bucket of powder snow poured into the block target at pos: false if it may not go
 	// there. Runs: r's region.
 	PourPowderSnow func(p *Player, r *world.Region, pos cube.Pos, target, snow uint32) bool
+	// LoadDiscs lets jukeboxes play, and Farm is what grows, fertilizes and composts.
+	LoadDiscs func() error
+	Farm      **farm.Ticker
+	// HopperPush and HopperPull move one item from the hopper into the block at pos, and out of that block into the
+	// hopper; false if none went. Runs: r's region.
+	HopperPush, HopperPull func(hopper *Chest, r *world.Region, pos cube.Pos) bool
 	// EquipSound is the sound of putting the item of that name on.
 	EquipSound func(item string) string
 	// ItemID is the network ID of an item, false for one there is not.
@@ -403,9 +427,10 @@ type HostInside struct {
 	LoadBoat func(r *world.Region, feet mgl32.Vec3, extra map[string]any) *Boat
 	// Shapes are the boxes of the host's blocks.
 	Shapes func() shape.Shapes
-	// ProjectileSpec is what a projectile's definition says, and NewProjectile makes one that is not in the
-	// world yet (ProjectileInside.Add puts it there).
+	// ProjectileSpec is what a projectile's definition says, PlayerArrow what it says of an arrow a player shoots,
+	// and NewProjectile makes one that is not in the world yet (ProjectileInside.Add puts it there).
 	ProjectileSpec func(id, group string) (ProjectileSpec, bool)
+	PlayerArrow    func() (ProjectileSpec, bool)
 	NewProjectile  func(spec ProjectileSpec, pos, dir mgl32.Vec3, speed float32, owner *Player) *Projectile
 	// LoadEntity makes an entity a chunk was saved with, for Dimension.SetEntityLoader.
 	LoadEntity func(r *world.Region, at mcdb.ChunkPos, saved chunk.Entity) bool
@@ -445,6 +470,11 @@ func InsideHost(k inside.Key, s *Host) *HostInside {
 			it, ok := s.reg.Items.ByName(st.Name)
 			return int32(it.ID), ok
 		},
+		LoadDiscs: func() (err error) {
+			s.discs, err = loadDiscs()
+			return err
+		},
+		Farm: &s.farm, HopperPush: (*Chest).pushTo, HopperPull: (*Chest).pullFrom,
 		Redstone: func() *circuit.Settings { return s.redstone },
 		CastDown: func(r *world.Region, p *Player, from mgl32.Vec3) *HookInside {
 			h := &FishingHook{s: s, owner: p, vel: mgl32.Vec3{0, -1, 0}, gravity: true}
@@ -468,7 +498,7 @@ func InsideHost(k inside.Key, s *Host) *HostInside {
 		Systems:         func() *Systems { return &s.game.sys },
 		GlobalSimulates: s.globalSimulates, ClockPaused: s.clockPaused, RayBlocked: s.rayBlocked, Exposure: s.exposure,
 		NewBoat: s.newBoat, LoadBoat: s.loadBoatForTest, Shapes: s.shapes,
-		ProjectileSpec: s.projectileSpec, NewProjectile: s.newProjectile,
+		ProjectileSpec: s.projectileSpec, PlayerArrow: func() (ProjectileSpec, bool) { return s.projectileSpec(nameArrow, arrowGroupPlayer) }, NewProjectile: s.newProjectile,
 		TickVillages: func(r *world.Region, pos mcdb.ChunkPos) { s.villages.chunkTick(r, pos) },
 		Villages:     func(r *world.Region) *village.Manager { return s.villages.Manager(r) },
 		VillageEnv:   func() village.Env { return villageEnv{s.villages} },
@@ -510,6 +540,8 @@ type MobInside struct {
 	Worn func(slot int) ItemStack
 	// SetInventorySlot puts st in a slot of the mob's own inventory.
 	SetInventorySlot func(slot int, st ItemStack)
+	// SetItem puts st in a slot of what it wears and holds, and shows it.
+	SetItem func(slot int, st ItemStack)
 	// ClientDriven reports whether the player's client moves it, sitting on it.
 	ClientDriven func(p *Player) bool
 	// Metadata is what clients are told of it, and Save what a chunk saves of it.
@@ -536,7 +568,7 @@ func InsideMob(k inside.Key, m *Mob) *MobInside {
 		Brain: m.m, Gone: func() bool { return m.gone },
 		Worn: func(slot int) ItemStack { return m.items.stacks[slot] }, LeaveVillage: m.leaveVillage, EnchantArrow: m.enchantArrow, PushWithWeapon: func(p *Player) { m.weaponKnockback(p) },
 		SetInventorySlot: func(slot int, st ItemStack) { m.m.SetInventorySlot(slot, mobItem(st)) }, ClientDriven: m.clientDriven,
-		Metadata: m.metadata, Save: func() (chunk.Entity, bool) { return m.saveEntity(m.entity) }, Wear: m.wearItem,
+		SetItem: m.setItem, Metadata: m.metadata, Save: func() (chunk.Entity, bool) { return m.saveEntity(m.entity) }, Wear: m.wearItem,
 		Touch: func(r *world.Region, lo, hi mgl32.Vec3) {
 			m.s.tickHazardsFrom(r, m, lo, hi, mgl32.Vec3{}, m.s.touching(r, lo, hi))
 		},
@@ -595,6 +627,60 @@ func InsideItem(k inside.Key, i *ItemActor) *ItemInside {
 			pk, ok := i.addPacket(i.entity, ItemView{Stack: i.stack}).(*packet.AddItemActor)
 			return pk, ok
 		},
+	}
+}
+
+// LooseInside is the private state and steps of a thing that is no mob and falls or hangs: lit TNT, a falling block, a
+// dropped item, an experience orb or a leash knot, for tests in test/. Runs: its region.
+type LooseInside struct {
+	// Gone reports whether it left the world or was taken.
+	Gone func() bool
+	// Step is one tick of it.
+	Step func(r *world.Region)
+	// Velocity is its speed in blocks a tick, nil for a knot.
+	Velocity *mgl32.Vec3
+}
+
+// InsideLoose returns the private state of v, or nil for a key that opens nothing and for any other thing.
+func InsideLoose(k inside.Key, v any) *LooseInside {
+	if !k.Valid() {
+		return nil
+	}
+	switch v := v.(type) {
+	case *PrimedTNT:
+		return &LooseInside{Gone: func() bool { return v.gone }, Velocity: &v.vel, Step: func(r *world.Region) { v.think(v.entity); v.move(r, v.entity) }}
+	case *FallingBlock:
+		return &LooseInside{Gone: func() bool { return v.gone }, Velocity: &v.vel, Step: func(r *world.Region) { v.think(v.entity); v.move(r, v.entity) }}
+	case *ItemActor:
+		return &LooseInside{Gone: func() bool { return v.taken }, Velocity: &v.vel, Step: func(*world.Region) { v.tick(v.entity) }}
+	case *XPOrb:
+		return &LooseInside{Gone: func() bool { return v.taken }, Velocity: &v.body.vel, Step: func(*world.Region) { v.tick(v.entity) }}
+	case *LeashKnot:
+		return &LooseInside{Gone: func() bool { return v.gone }, Step: func(*world.Region) { v.tick(v.entity) }}
+	}
+	return nil
+}
+
+// JukeboxInside is the private state of a jukebox, for tests in test/. Runs: its region.
+type JukeboxInside struct {
+	// Record is the disc in it, none for an empty one.
+	Record func() ItemStack
+	// Playing reports whether clients are told of its song, and Finished whether the song is over.
+	Playing, Finished func() bool
+	// SongTick is the part of its tick that plays the song.
+	SongTick func()
+}
+
+// InsideJukebox returns the private state of the jukebox at pos, or nil for a key that opens nothing and for any other
+// block. Runs: r's region.
+func InsideJukebox(k inside.Key, r *world.Region, pos cube.Pos) *JukeboxInside {
+	e, ok := slotBlockAt(r, pos).(*jukeboxEntity)
+	if !ok || !k.Valid() {
+		return nil
+	}
+	return &JukeboxInside{
+		Record: func() ItemStack { return e.record }, Playing: func() bool { return e.handle != 0 },
+		Finished: func() bool { return e.finished }, SongTick: func() { e.songTick(r, pos) },
 	}
 }
 
@@ -731,6 +817,8 @@ func InsideBoat(k inside.Key, b *Boat) *BoatInside {
 type ProjectileInside struct {
 	// FireTicks is how long it burns.
 	FireTicks *int32
+	// Start is where it was shot from.
+	Start func() mgl32.Vec3
 	// Power, Punch and Pierce are what its bow's enchantments of these names give it: Power's level, the push in
 	// blocks a tick, and how many more entities it may fly through.
 	Power, Pierce *int32
@@ -753,7 +841,7 @@ func InsideProjectile(k inside.Key, t *Projectile) *ProjectileInside {
 		return nil
 	}
 	return &ProjectileInside{
-		FireTicks: &t.fireTicks, Power: &t.power, Pierce: &t.pierce, Punch: &t.punch, Gone: func() bool { return t.gone }, Add: t.add, TeleportOwner: t.teleportOwner,
+		FireTicks: &t.fireTicks, Start: func() mgl32.Vec3 { return t.start }, Power: &t.power, Pierce: &t.pierce, Punch: &t.punch, Gone: func() bool { return t.gone }, Add: t.add, TeleportOwner: t.teleportOwner,
 		HitMob: t.hitMob, Fly: func(r *world.Region) { t.fly(r, t.entity) },
 	}
 }

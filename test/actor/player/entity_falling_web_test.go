@@ -1,13 +1,14 @@
-package player
+package player_test
 
 import (
 	"math"
 	"testing"
 
 	"github.com/go-gl/mathgl/mgl32"
-
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/helix/actor/player"
+	"github.com/helix-bedrock/helix/internal/playertest"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 )
@@ -16,25 +17,24 @@ import (
 // instead of letting it straight through.
 func TestFallingBlockInCobweb(t *testing.T) {
 	t.Parallel()
-	p, d, y := cartWorld(t, blockname.Stone, nil)
-	blocks := p.s.reg.Blocks
-	web, ok1 := blocks.Block(blockname.Web)
-	sand, ok2 := blocks.Block(blockname.Sand)
+	w, y := playertest.OpenLine(t, blockname.Stone, nil)
+	web, ok1 := w.Blocks.Block(blockname.Web)
+	sand, ok2 := w.Blocks.Block(blockname.Sand)
 	if !ok1 || !ok2 {
 		t.Fatal("no blocks")
 	}
 	at := cube.Pos{8, y + 4, 8}
-	onRegion(d, func(r *world.Region) { r.SetBlock(at, 0, web) })
-	f := p.s.SpawnFallingBlock(d, mgl32.Vec3{8.5, float32(y) + 6.5, 8.5}, sand)
+	w.Run(func(r *world.Region) { r.SetBlock(at, 0, web) })
+	f := w.Host.SpawnFallingBlock(w.Dim, mgl32.Vec3{8.5, float32(y) + 6.5, 8.5}, sand)
 	if f == nil {
 		t.Fatal("no falling block")
 	}
 	n := 0
 	var height float32
 	var gone bool
-	waitRegion(t, d, func(*world.Region) bool {
+	w.Wait(t, func(*world.Region) bool {
 		n++
-		gone = f.gone
+		gone = playertest.Loose(f).Gone()
 		if e := f.Entity(); e != nil && !gone {
 			height = e.Position()[1]
 		}
@@ -56,28 +56,28 @@ func TestLooseThingsInWebAndSnow(t *testing.T) {
 		// sinks is how far it sinks a tick, 0 where it falls faster and faster.
 		sinks float64
 	}{{blockname.Web, 0.002}, {blockname.PowderSnow, 0.06}, {blockname.SweetBerryBush, 0}} {
-		p, d, y := cartWorld(t, blockname.Stone, nil)
-		freeze(d)
-		id, ok := p.s.reg.Blocks.Block(c.block)
+		w, y := playertest.OpenLine(t, blockname.Stone, nil)
+		w.Freeze()
+		id, ok := w.Blocks.Block(c.block)
 		if !ok {
 			t.Fatalf("no block %s", c.block)
 		}
 		at := mgl32.Vec3{8.5, float32(y) + 6.9, 8.5}
-		item := p.s.SpawnItem(d, ItemStack{Name: itemname.Stick, Count: 1}, at, mgl32.Vec3{})
-		tnt := p.s.SpawnTNT(d, at, 80, nil)
+		item := w.Host.SpawnItem(w.Dim, player.ItemStack{Name: itemname.Stick, Count: 1}, at, mgl32.Vec3{})
+		tnt := w.Host.SpawnTNT(w.Dim, at, 80, nil)
 		if item == nil || tnt == nil {
 			t.Fatal("nothing spawned")
 		}
-		onRegion(d, func(r *world.Region) {
+		w.Run(func(r *world.Region) {
 			for h := 3; h <= 6; h++ {
 				r.SetBlock(cube.Pos{8, y + h, 8}, 0, id)
 			}
-			p.s.spawnOrbOrMerge(r, at, 1)
+			w.Host.SpawnExperience(r, at, 1)
 		})
-		onRegion(d, func(r *world.Region) {
-			var orb *XPOrb
+		w.Run(func(r *world.Region) {
+			var orb *player.XPOrb
 			for _, e := range r.AppendEntitiesIn(nil, 8, 8, 9, 9) {
-				if o, ok := e.Owner().(*XPOrb); ok {
+				if o, ok := e.Owner().(*player.XPOrb); ok {
 					orb = o
 				}
 			}
@@ -85,20 +85,14 @@ func TestLooseThingsInWebAndSnow(t *testing.T) {
 				t.Error("no orb")
 				return
 			}
-			item.vel, tnt.vel, orb.body.vel = mgl32.Vec3{}, mgl32.Vec3{}, mgl32.Vec3{}
-			for name, fall := range map[string]struct {
-				e    *world.Entity
-				tick func()
-			}{
-				"item": {item.entity, func() { item.tick(item.entity) }},
-				"tnt":  {tnt.entity, func() { tnt.think(tnt.entity); tnt.move(r, tnt.entity) }},
-				"orb":  {orb.entity, func() { orb.tick(orb.entity) }},
-			} {
+			for name, thing := range map[string]interface{ Entity() *world.Entity }{"item": item, "tnt": tnt, "orb": orb} {
+				in := playertest.Loose(thing)
+				*in.Velocity = mgl32.Vec3{}
 				var last, before float64
 				for range 5 {
-					before = float64(fall.e.Position()[1])
-					fall.tick()
-					last = before - float64(fall.e.Position()[1])
+					before = float64(thing.Entity().Position()[1])
+					in.Step(r)
+					last = before - float64(thing.Entity().Position()[1])
 				}
 				if c.sinks > 0 && math.Abs(last-c.sinks) > 1e-3 || c.sinks == 0 && last < 0.15 {
 					t.Errorf("%s in %s falls %.4f in its fifth tick, want %v", name, c.block, last, c.sinks)

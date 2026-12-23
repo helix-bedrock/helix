@@ -39,6 +39,12 @@ func waitRegion(t testing.TB, d *world.Dimension, cond func(r *world.Region) boo
 	regiontest.Wait(t, d, mcdb.ChunkPos{}, cond)
 }
 
+// waitTicks waits until the region has ticked n more times.
+func waitTicks(t *testing.T, d *world.Dimension, n uint64) {
+	t.Helper()
+	regiontest.WaitTicks(t, d, mcdb.ChunkPos{}, n)
+}
+
 // waitZone waits until the zone of v is loaded: an entity put in a chunk nothing holds yet goes
 // with it as it unloads.
 func waitZone(t *testing.T, v *world.Viewer) {

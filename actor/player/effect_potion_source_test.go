@@ -10,7 +10,7 @@ import (
 // so that a kill is the thrower's, and that nothing of the thrower is kept after it.
 func TestInstantDamageSource(t *testing.T) {
 	t.Parallel()
-	p, d := chargeScene(t, func(*Setup) {})
+	p, d := meleeScene(t)
 	o := spawnSettled(t, p, d, "minecraft:cow")
 	onRegion(d, func(*world.Region) {
 		o.takeInstant(EffectInstantDamage, 0, 1, (&Projectile{owner: p}).source())

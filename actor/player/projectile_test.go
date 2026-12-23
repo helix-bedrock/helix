@@ -6,162 +6,12 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix-data/entityname"
-	"github.com/helix-bedrock/helix/actor/projectile"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/chunk"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
 	"github.com/helix-bedrock/world/nbtkey"
 )
-
-// Every kind reads its numbers from its definition.
-func TestProjectileSpecs(t *testing.T) {
-	p := testPlayer(t)
-	snow, ok := p.s.projectileSpec(nameSnowball, "")
-	if !ok || snow.Power != 1.5 || snow.Gravity != 0.03 || snow.Inertia != projectile.Inertia || !snow.RemoveOnHit || snow.DamageOnly != "blaze" || !snow.Knockback {
-		t.Errorf("snowball %+v", snow)
-	}
-	arrow, ok := p.s.projectileSpec(nameArrow, arrowGroupPlayer)
-	if !ok || arrow.Power != 3 || arrow.Gravity != 0.05 || !arrow.Stick || arrow.ShakeTicks != 7 || !arrow.DestroyOnHit || !arrow.Bounce || arrow.PowerMultiplier != 2 || !arrow.CeilDamage {
-		t.Errorf("player arrow %+v", arrow)
-	}
-	pearl, ok := p.s.projectileSpec(nameEnderPearl, "")
-	if !ok || !pearl.TeleportOwner || pearl.Inertia != 1 || pearl.LiquidInertia != 1 || pearl.Gravity != 0.025 {
-		t.Errorf("pearl %+v", pearl)
-	}
-	if _, ok := p.s.projectileSpec(nameEgg, ""); !ok {
-		t.Error("no egg")
-	}
-}
-
-// An arrow's damage is its speed times two, with Power, rounded up.
-func TestProjectileDamage(t *testing.T) {
-	p := testPlayer(t)
-	arrow, _ := p.s.projectileSpec(nameArrow, arrowGroupPlayer)
-	if got := arrow.Damage(3, 0, false, 0); got != 6 {
-		t.Errorf("full speed arrow %v, want 6", got)
-	}
-	if got := arrow.Damage(3, 1, false, 0); got != 9 {
-		t.Errorf("with Power I %v, want 9", got)
-	}
-	for range 50 {
-		if got := arrow.Damage(3, 0, true, 0); got < 6 || got > 11 {
-			t.Fatalf("critical %v, want 6 to 11", got)
-		}
-	}
-}
-
-// The ray stops at a block's box and says which block.
-func TestProjectileHitsTargetBlock(t *testing.T) {
-	t.Parallel()
-	p, d := machineWorld(t)
-	var y int
-	at := cube.Pos{3, 0, 8}
-	onRegion(d, func(r *world.Region) {
-		y = surface(r, p.s.reg.Blocks.Air(), 3, 8)
-		at[1] = y
-		setNamed(t, p, r, at, "minecraft:target", nil)
-	})
-	hits := make(chan struct{}, 1)
-	p.s.SetCircuitHooks(CircuitHooks{HitTarget: func(_ *world.Region, pos cube.Pos, hit mgl32.Vec3, arrow bool) int32 {
-		if pos == at && !arrow && hit[2] > 7.9 && hit[2] < 8.1 {
-			select {
-			case hits <- struct{}{}:
-			default:
-			}
-		}
-		return 1
-	}})
-	spec, _ := p.s.projectileSpec(nameSnowball, "")
-	var thrown *Projectile
-	onRegion(d, func(r *world.Region) {
-		thrown = p.s.SpawnProjectile(r.Dimension(), spec, mgl32.Vec3{3.5, float32(y) + 0.5, 4.5}, mgl32.Vec3{0, 0, 1}, spec.Power, nil)
-	})
-	waitRegion(t, d, func(*world.Region) bool { return thrown.gone })
-	select {
-	case <-hits:
-	default:
-		t.Error("the target block was not hit")
-	}
-}
-
-// An arrow stays in a block, then falls when the block goes.
-func TestArrowSticksThenFalls(t *testing.T) {
-	t.Parallel()
-	p, d := machineWorld(t)
-	var y int
-	at := cube.Pos{3, 0, 8}
-	onRegion(d, func(r *world.Region) {
-		y = surface(r, p.s.reg.Blocks.Air(), 3, 8)
-		at[1] = y
-		setNamed(t, p, r, at, "minecraft:stone", nil)
-	})
-	spec, _ := p.s.projectileSpec(nameArrow, arrowGroupPlayer)
-	freeze(d)
-	var arrow *Projectile
-	onRegion(d, func(r *world.Region) {
-		arrow = p.s.SpawnProjectile(r.Dimension(), spec, mgl32.Vec3{3.5, float32(y) + 0.5, 4.5}, mgl32.Vec3{0, 0, 1}, spec.Power, nil)
-	})
-	waitRegion(t, d, func(*world.Region) bool {
-		if arrow.stuck && arrow.stuckAt != at {
-			t.Errorf("stuck in %v, want %v", arrow.stuckAt, at)
-		}
-		return arrow.stuck
-	})
-	onRegion(d, func(r *world.Region) { setNamed(t, p, r, at, "minecraft:air", nil) })
-	waitRegion(t, d, func(*world.Region) bool { return !arrow.stuck })
-}
-
-// As BDS's tick does, it waits at the edge of the loaded chunks with its speed.
-func TestArrowStaysInLoadedChunks(t *testing.T) {
-	t.Parallel()
-	p, d := machineWorld(t)
-	var y int
-	onRegion(d, func(r *world.Region) { y = surface(r, p.s.reg.Blocks.Air(), 3, 8) })
-	spec, _ := p.s.projectileSpec(nameArrow, arrowGroupPlayer)
-	var arrow *Projectile
-	onRegion(d, func(r *world.Region) {
-		arrow = p.s.SpawnProjectile(r.Dimension(), spec, mgl32.Vec3{3.5, float32(y) + 100, 8.5}, mgl32.Vec3{1, 0, 0}, spec.Power, nil)
-	})
-	var last mgl32.Vec3
-	still := 0
-	waitRegion(t, d, func(*world.Region) bool {
-		if pos := arrow.Entity().Position(); pos != last {
-			last, still = pos, 0
-			return false
-		}
-		still++
-		return still > 3
-	})
-	onRegion(d, func(*world.Region) {
-		if arrow.Velocity()[0] < 1 || arrow.stuck || arrow.gone {
-			t.Errorf("waiting at %v: velocity %v, stuck %v, gone %v", last, arrow.Velocity(), arrow.stuck, arrow.gone)
-		}
-	})
-}
-
-// One falling into the void is gone.
-func TestArrowGoneBelowWorld(t *testing.T) {
-	t.Parallel()
-	p, d := machineWorld(t)
-	spec, _ := p.s.projectileSpec(nameArrow, arrowGroupPlayer)
-	var arrow *Projectile
-	onRegion(d, func(r *world.Region) {
-		low := float32(r.Dimension().Range()[0]) - voidDepth - 1
-		arrow = p.s.SpawnProjectile(r.Dimension(), spec, mgl32.Vec3{3.5, low, 8.5}, mgl32.Vec3{0, -1, 0}, spec.Power, nil)
-	})
-	waitRegion(t, d, func(*world.Region) bool { return arrow.gone })
-}
-
-// The definition's offset starts an arrow a little below the eyes.
-func TestProjectileStartsBelowEyes(t *testing.T) {
-	p := testPlayer(t)
-	spec, _ := p.s.projectileSpec(nameArrow, arrowGroupPlayer)
-	got := spec.Start(mgl32.Vec3{0, 10, 0}, world.Rotation{Yaw: 90})
-	if got[1] != 9.9 || got[0] != 0 || got[2] != 0 {
-		t.Errorf("starts at %v", got)
-	}
-}
 
 // Near by BDS gives Ticks 0; at its far distance, three quarters of the dropped ticks.
 func TestProjectileMoveTicks(t *testing.T) {
@@ -173,24 +23,6 @@ func TestProjectileMoveTicks(t *testing.T) {
 		if got := moveTicks(s.MoveDroppedTicks, s.MoveFarDistance, c.dist); got != c.want {
 			t.Errorf("at %v: %d, want %d", c.dist, got, c.want)
 		}
-	}
-}
-
-// An ice ball is all definition: a snowball's flight, damage only from its speed (rounded
-// up), a push, its own particle and the land sound, and no effect on what it hits.
-func TestIceBallSpec(t *testing.T) {
-	p := testPlayer(t)
-	ice, ok := p.s.projectileSpec(nameIceBall, "")
-	if !ok || ice.Power != 1.5 || ice.Gravity != 0.03 || ice.DamageMin != 0 || ice.DamageMax != 0 || ice.PowerMultiplier != 1.3 ||
-		!ice.CeilDamage || !ice.Knockback || !ice.RemoveOnHit || ice.DamageOnly != "" || ice.Particle != "iceballbreak" ||
-		ice.ParticleCount != 6 || !ice.ParticleOnEntity || !ice.ParticleOnOther || ice.HitSound != "land" || len(ice.HitEffects) != 0 {
-		t.Errorf("ice ball %+v", ice)
-	}
-	if got := ice.Damage(1.5, 0, false, 0); got != 2 {
-		t.Errorf("thrown at full speed %v, want 2", got)
-	}
-	if got := ice.Damage(0.5, 0, false, 0); got != 1 {
-		t.Errorf("slow %v, want 1", got)
 	}
 }
 

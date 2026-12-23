@@ -1,4 +1,4 @@
-package player
+package player_test
 
 import (
 	"testing"
@@ -9,8 +9,9 @@ import (
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix-data/statename"
+	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/game/loot"
-	"github.com/helix-bedrock/helix/internal/regiontest"
+	"github.com/helix-bedrock/helix/internal/playertest"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
@@ -20,32 +21,36 @@ import (
 
 // shearScene is one dispenser with shears over a floor, and what stands in front of it.
 type shearScene struct {
-	p         *Player
-	d         *world.Dimension
+	*playertest.World
 	at, front cube.Pos
+}
+
+// middle is the middle of the bottom of the block in front.
+func (s *shearScene) middle() mgl32.Vec3 {
+	return mgl32.Vec3{float32(s.front[0]) + 0.5, float32(s.front[1]), float32(s.front[2]) + 0.5}
 }
 
 // newShearScene puts the dispenser, facing east, on a stone floor.
 func newShearScene(t *testing.T) *shearScene {
 	t.Helper()
-	p, d, y := cartWorld(t, blockname.Stone, nil)
-	p.s.setUpMobs()
+	w, y := playertest.OpenLine(t, blockname.Stone, nil)
+	w.HostIn.SetUpMobs()
 	var err error
-	if p.s.entityLoot, err = loot.NewEntityTables(); err != nil {
+	if *w.HostIn.EntityLoot, err = loot.NewEntityTables(); err != nil {
 		t.Fatal(err)
 	}
-	p.s.ruleSet.Load().DoTileDrops = true
-	s := &shearScene{p: p, d: d, at: cube.Pos{5, y + 1, 8}, front: cube.Pos{6, y + 1, 8}}
-	onRegion(d, func(r *world.Region) {
+	w.HostIn.Rules().DoTileDrops = true
+	s := &shearScene{World: w, at: cube.Pos{5, y + 1, 8}, front: cube.Pos{6, y + 1, 8}}
+	w.Run(func(r *world.Region) {
 		for x := 1; x < 13; x++ {
 			for z := 3; z < 13; z++ {
-				setNamed(t, p, r, cube.Pos{x, y, z}, blockname.Stone, nil)
+				w.Set(t, r, cube.Pos{x, y, z}, blockname.Stone, nil)
 				for up := 1; up < 5; up++ {
-					r.SetBlock(cube.Pos{x, y + up, z}, 0, p.s.reg.Blocks.Air())
+					r.SetBlock(cube.Pos{x, y + up, z}, 0, w.Blocks.Air())
 				}
 			}
 		}
-		setNamed(t, p, r, s.at, blockname.Dispenser, map[string]any{statename.FacingDirection: int32(5)})
+		w.Set(t, r, s.at, blockname.Dispenser, map[string]any{statename.FacingDirection: int32(5)})
 		s.load(r, 0)
 	})
 	return s
@@ -53,37 +58,37 @@ func newShearScene(t *testing.T) *shearScene {
 
 // load puts shears with this damage in the dispenser's first slot.
 func (s *shearScene) load(r *world.Region, damage int32) {
-	s.p.s.chestAt(r, s.at).Inventory(r).SetItem(0, withDamage(ItemStack{Name: itemname.Shears, Count: 1}, damage))
+	s.Host.ChestAt(r, s.at).Inventory(r).SetItem(0, damaged(itemname.Shears, damage))
 }
 
 // spawn puts a mob off from the middle of the block in front.
-func (s *shearScene) spawn(t *testing.T, typ, event string, off mgl32.Vec3) *Mob {
+func (s *shearScene) spawn(t *testing.T, typ, event string, off mgl32.Vec3) *player.Mob {
 	t.Helper()
-	o, ok := s.p.s.SpawnMobEvent(s.d, typ, blockVec(s.front).Add(mgl32.Vec3{0.5, 0, 0.5}).Add(off), 0, event)
+	o, ok := s.Host.SpawnMobEvent(s.Dim, typ, s.middle().Add(off), 0, event)
 	if !ok {
 		t.Fatalf("no %s", typ)
 	}
-	waitRegion(t, s.d, func(*world.Region) bool { return o.entity != nil && o.entity.Region() != nil && o.m.Type() == typ })
+	s.Wait(t, func(*world.Region) bool { return o.Entity() != nil && o.Entity().Region() != nil && o.Type() == typ })
 	return o
 }
 
 // fire fires the dispenser once.
 func (s *shearScene) fire(r *world.Region) {
 	block, _ := r.Block(s.at, 0)
-	s.p.s.Dispense(r, s.at, block)
+	s.Host.Dispense(r, s.at, block)
 }
 
 // shears is what the dispenser holds.
-func (s *shearScene) shears(r *world.Region) ItemStack {
-	return s.p.s.chestAt(r, s.at).Inventory(r).Item(0)
+func (s *shearScene) shears(r *world.Region) player.ItemStack {
+	return s.Host.ChestAt(r, s.at).Inventory(r).Item(0)
 }
 
 // drops counts the items lying about by name.
 func drops(r *world.Region) map[string]int {
 	got := map[string]int{}
 	for _, e := range r.AppendEntities(nil) {
-		if i, ok := e.Owner().(*ItemActor); ok && !i.taken {
-			got[i.stack.Name] += int(i.stack.Count)
+		if i, ok := e.Owner().(*player.ItemActor); ok && !playertest.Loose(i).Gone() {
+			got[i.Stack().Name] += int(i.Stack().Count)
 		}
 	}
 	return got
@@ -111,19 +116,19 @@ func TestDispenserShearsMobs(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			s := newShearScene(t)
-			freeze(s.d)
+			s.Freeze()
 			o := s.spawn(t, c.typ, c.event, mgl32.Vec3{})
-			onRegion(s.d, func(r *world.Region) {
+			s.Run(func(r *world.Region) {
 				if c.typ == entityname.Sheep && c.item != "" {
-					o.m.SetColor(0)
+					playertest.Mob(o).Brain.SetColor(0)
 				}
 				if c.typ == entityname.SulfurCube && c.item != "" {
-					o.setItem(0, ItemStack{Name: blockname.Dirt, Count: 1})
+					playertest.Mob(o).SetItem(0, player.ItemStack{Name: blockname.Dirt, Count: 1})
 				}
 			})
-			waitTicks(t, s.d, 3)
-			onRegion(s.d, func(r *world.Region) {
-				if err := o.entity.Position().Sub(blockVec(s.front).Add(mgl32.Vec3{0.5, 0, 0.5})).Len(); err > 0.5 {
+			s.WaitTicks(t, 3)
+			s.Run(func(r *world.Region) {
+				if err := o.Entity().Position().Sub(s.middle()).Len(); err > 0.5 {
 					t.Fatalf("the mob wandered %v off", err)
 				}
 				s.fire(r)
@@ -131,8 +136,8 @@ func TestDispenserShearsMobs(t *testing.T) {
 					t.Errorf("the dispenser holds %+v", it)
 				}
 			})
-			waitTicks(t, s.d, 3)
-			onRegion(s.d, func(r *world.Region) {
+			s.WaitTicks(t, 3)
+			s.Run(func(r *world.Region) {
 				got, n := drops(r), 0
 				for name, k := range got {
 					if c.item == blockname.WhiteWool || name == c.item {
@@ -157,35 +162,30 @@ func TestDispenserShearsMobs(t *testing.T) {
 	}
 }
 
-// waitTicks waits until the region has ticked n more times.
-func waitTicks(t *testing.T, d *world.Dimension, n uint64) {
-	t.Helper()
-	regiontest.WaitTicks(t, d, mcdb.ChunkPos{}, n)
-}
-
 // TestDispenserShearsHive takes a full hive's honeycomb, breaking worn-out shears, and leaves
 // one not full.
 func TestDispenserShearsHive(t *testing.T) {
 	t.Parallel()
 	s := newShearScene(t)
-	onRegion(s.d, func(r *world.Region) {
-		setNamed(t, s.p, r, s.front, blockname.Beehive, map[string]any{statename.HoneyLevel: int32(4)})
+	s.Run(func(r *world.Region) {
+		s.Set(t, r, s.front, blockname.Beehive, map[string]any{statename.HoneyLevel: int32(4)})
 		s.fire(r)
 		if s.shears(r).Damage() != 0 {
 			t.Errorf("a hive not full wore the shears: %+v", s.shears(r))
 		}
-		setNamed(t, s.p, r, s.front, blockname.Beehive, map[string]any{statename.HoneyLevel: int32(5)})
+		s.Set(t, r, s.front, blockname.Beehive, map[string]any{statename.HoneyLevel: int32(5)})
 		s.load(r, 238)
 		s.fire(r)
 		if it := s.shears(r); !it.Empty() {
 			t.Errorf("the worn-out shears are still %+v", it)
 		}
-		if s.p.s.fullHive(r, s.front) {
-			t.Error("the hive is still full")
+		b, _ := r.Block(s.front, 0)
+		if honey := s.Blocks.States(b)[statename.HoneyLevel]; honey != int32(0) {
+			t.Errorf("the hive still holds %v honey", honey)
 		}
 	})
-	waitTicks(t, s.d, 3)
-	onRegion(s.d, func(r *world.Region) {
+	s.WaitTicks(t, 3)
+	s.Run(func(r *world.Region) {
 		if got := drops(r); got[itemname.Honeycomb] != 3 || len(got) != 1 {
 			t.Errorf("the hives gave %v", got)
 		}
@@ -198,17 +198,17 @@ func TestDispenserCutsLeads(t *testing.T) {
 	t.Parallel()
 	s := newShearScene(t)
 	sheep := s.spawn(t, entityname.Sheep, "minecraft:entity_born", mgl32.Vec3{})
-	held := make([]*Mob, 0, 2)
+	held := make([]*player.Mob, 0, 2)
 	for range 2 {
 		held = append(held, s.spawn(t, entityname.Cow, "", mgl32.Vec3{0, 0, 3}))
 	}
-	onRegion(s.d, func(r *world.Region) {
+	s.Run(func(r *world.Region) {
 		for _, o := range held {
-			o.m.SetLeashHolder(behavior.ID(sheep.entity.UniqueID()))
+			playertest.Mob(o).Brain.SetLeashHolder(behavior.ID(sheep.Entity().UniqueID()))
 		}
 		s.fire(r)
 		for _, o := range held {
-			if o.m.LeashHolder() != behavior.NoID || o.m.Flag(protocol.EntityDataFlagLeashed) {
+			if playertest.Mob(o).Brain.LeashHolder() != behavior.NoID || playertest.Mob(o).Brain.Flag(protocol.EntityDataFlagLeashed) {
 				t.Error("a cow is still on its lead")
 			}
 		}
@@ -216,8 +216,8 @@ func TestDispenserCutsLeads(t *testing.T) {
 			t.Errorf("the shears wore %d", n)
 		}
 	})
-	waitTicks(t, s.d, 3)
-	onRegion(s.d, func(r *world.Region) {
+	s.WaitTicks(t, 3)
+	s.Run(func(r *world.Region) {
 		if got := drops(r); got[itemname.Lead] != 2 || len(got) != 1 {
 			t.Errorf("dropped %v", got)
 		}
@@ -238,50 +238,50 @@ func TestDispenserShearsAcrossTickingEdge(t *testing.T) {
 		t.Run(c.typ, func(t *testing.T) {
 			s := newShearScene(t)
 			s.at, s.front = cube.Pos{15, s.at[1], 8}, cube.Pos{16, s.at[1], 8}
-			s.d.SetEntityLoader(s.p.s.loadEntity)
+			s.Dim.SetEntityLoader(s.HostIn.LoadEntity)
 			// The zone ends with the mob's chunk, {1, 0}, then with the dispenser's.
-			v := s.d.AddViewer(func(packet.Packet) {}, func() {})
+			v := s.Dim.AddViewer(func(packet.Packet) {}, func() {})
 			defer v.Close()
 			v.Move(mcdb.ChunkPos{-3, 0}, 8)
 			beside := mcdb.ChunkPos{1, 0}
 			state := func(ticking bool) {
 				t.Helper()
-				waitRegion(t, s.d, func(r *world.Region) bool {
+				s.Wait(t, func(r *world.Region) bool {
 					recent, loaded := r.ChunkTicked(beside)
 					return loaded && recent == ticking
 				})
 			}
 			state(true)
-			onRegion(s.d, func(r *world.Region) {
+			s.Run(func(r *world.Region) {
 				for x := 15; x < 20; x++ {
 					for z := 6; z < 11; z++ {
-						setNamed(t, s.p, r, cube.Pos{x, s.at[1] - 1, z}, blockname.Stone, nil)
+						s.Set(t, r, cube.Pos{x, s.at[1] - 1, z}, blockname.Stone, nil)
 						for up := range 4 {
-							r.SetBlock(cube.Pos{x, s.at[1] + up, z}, 0, s.p.s.reg.Blocks.Air())
+							r.SetBlock(cube.Pos{x, s.at[1] + up, z}, 0, s.Blocks.Air())
 						}
 					}
 				}
-				setNamed(t, s.p, r, s.at, blockname.Dispenser, map[string]any{statename.FacingDirection: int32(5)})
+				s.Set(t, r, s.at, blockname.Dispenser, map[string]any{statename.FacingDirection: int32(5)})
 				s.load(r, 0)
 			})
 			o := s.spawn(t, c.typ, c.event, mgl32.Vec3{})
-			waitTicks(t, s.d, 3)
+			s.WaitTicks(t, 3)
 			v.Move(mcdb.ChunkPos{-4, 0}, 8)
 			state(false)
 			for i := range int32(3) {
 				if i == 2 && c.typ == entityname.Sheep {
 					// Sheared with its chunk unloaded and loaded again in between.
 					v.Move(mcdb.ChunkPos{-6, 0}, 8)
-					waitRegion(t, s.d, func(r *world.Region) bool {
+					s.Wait(t, func(r *world.Region) bool {
 						_, loaded := r.ChunkTicked(beside)
 						return !loaded
 					})
 					v.Move(mcdb.ChunkPos{-4, 0}, 8)
 					state(false)
-					onRegion(s.d, func(r *world.Region) {
+					s.Run(func(r *world.Region) {
 						o = nil
 						for _, e := range r.AppendEntities(nil) {
-							if m, ok := e.Owner().(*Mob); ok && m.m.Type() == c.typ {
+							if m, ok := e.Owner().(*player.Mob); ok && m.Type() == c.typ {
 								o = m
 							}
 						}
@@ -290,19 +290,19 @@ func TestDispenserShearsAcrossTickingEdge(t *testing.T) {
 						t.Fatal("the mob did not come back")
 					}
 				}
-				waitTicks(t, s.d, 3)
-				onRegion(s.d, func(r *world.Region) {
+				s.WaitTicks(t, 3)
+				s.Run(func(r *world.Region) {
 					s.fire(r)
 					if n := s.shears(r).Damage(); n != i+1 {
 						t.Errorf("firing %d wore the shears to %d", i+1, n)
 					}
-					if o.m.Flag(protocol.EntityDataFlagSheared) || o.m.Type() != c.typ {
+					if playertest.Mob(o).Brain.Flag(protocol.EntityDataFlagSheared) || o.Type() != c.typ {
 						t.Error("the mob changed without ticking")
 					}
 				})
 			}
-			waitTicks(t, s.d, 3)
-			onRegion(s.d, func(r *world.Region) {
+			s.WaitTicks(t, 3)
+			s.Run(func(r *world.Region) {
 				n := 0
 				for name, k := range drops(r) {
 					if c.item == "" || name == c.item {
@@ -315,14 +315,14 @@ func TestDispenserShearsAcrossTickingEdge(t *testing.T) {
 			})
 			v.Move(mcdb.ChunkPos{-3, 0}, 8)
 			state(true)
-			waitTicks(t, s.d, 3)
-			onRegion(s.d, func(r *world.Region) {
-				if c.typ != entityname.Mooshroom && !o.m.Flag(protocol.EntityDataFlagSheared) {
+			s.WaitTicks(t, 3)
+			s.Run(func(r *world.Region) {
+				if c.typ != entityname.Mooshroom && !playertest.Mob(o).Brain.Flag(protocol.EntityDataFlagSheared) {
 					t.Error("the mob ticked and is not sheared")
 				}
 				cows := 0
 				for _, e := range r.AppendEntities(nil) {
-					if m, ok := e.Owner().(*Mob); ok && m.m.Type() == entityname.Cow {
+					if m, ok := e.Owner().(*player.Mob); ok && m.Type() == entityname.Cow {
 						cows++
 					}
 				}
