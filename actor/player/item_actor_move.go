@@ -136,7 +136,7 @@ func (i *ItemActor) standOnSlow(r *world.Region, pos mgl32.Vec3) {
 	if !ok {
 		return
 	}
-	if name := i.s.reg.Blocks.Name(b); name != nameSlimeBlock && name != blockname.HoneyBlock {
+	if name := i.s.reg.Blocks.Name(b); name != blockname.Slime && name != blockname.HoneyBlock {
 		return
 	}
 	k := abs32(i.vel[1])*standOnKeepPerVY + standOnKeep

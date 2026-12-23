@@ -1,10 +1,10 @@
 package shape
 
 import (
-	"strings"
-
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/physics"
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/identifier"
 	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
@@ -26,27 +26,16 @@ func (s Shapes) Bounce(r *world.Region, feet mgl32.Vec3, vy float32) float32 {
 	if !ok {
 		return 0
 	}
-	return -vy * max(0, Restitution(strings.TrimPrefix(s.Blocks.Name(b), "minecraft:")))
+	return -vy * max(0, restitution[s.Blocks.Name(b)])
 }
+
+// restitution is how bouncy each block that has a say in it is; see [Restitution]. Measured on
+// BDS 1.26.70, where a straw bed bounces nothing.
+var restitution = map[string]float32{blockname.Slime: 1, blockname.Bed: 0.75, blockname.HoneyBlock: -1}
 
 // Restitution is how bouncy the block called name (without its namespace) is: the share of its
 // falling speed what lands on it gets back upward, 0 for none, -1 for one that stops any bounce.
-func Restitution(name string) float32 {
-	if name == "slime" {
-		return 1
-	}
-	if name == "honey_block" {
-		// BDS's honey bounciness: -1, no bounce at all.
-		return -1
-	}
-	if strings.HasSuffix(name, "_bed") || name == "bed" {
-		return bedRestitution
-	}
-	return 0
-}
-
-// bedRestitution is a bed's bounciness, measured on BDS 1.26.70.
-const bedRestitution = 0.75
+func Restitution(name string) float32 { return restitution[identifier.Full(name)] }
 
 // StandingOn is the block under feet, as BDS finds it for a
 // player standing on top of a block or on a lower one (a sensor, a slab): the block 0.2 under

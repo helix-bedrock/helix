@@ -18,8 +18,6 @@ import (
 // sound plays every few ticks. The slide's slowing and the bounce off slime are movement,
 // which the client runs for a player and entity physics for a mob.
 const (
-	nameSlimeBlock = "minecraft:slime"
-
 	// honeyFallShare is the part of the distance fallen that a landing on honey counts.
 	honeyFallShare = 0.5
 	// bedFallShare and hayFallShare are what counts of a fall on a bed and on hay.
@@ -42,7 +40,7 @@ func (s *Host) fallOnDistance(r *world.Region, feet mgl32.Vec3, distance float32
 		return distance
 	}
 	switch s.reg.Blocks.Name(b) {
-	case nameSlimeBlock:
+	case blockname.Slime:
 		return 0
 	case blockname.HoneyBlock:
 		return distance * honeyFallShare

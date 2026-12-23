@@ -25,7 +25,7 @@ func TestItemSlidesPerBlock(t *testing.T) {
 		{blockname.Ice, 0.98 * 0.98},
 		{blockname.PackedIce, 0.98 * 0.98},
 		{blockname.BlueIce, 0.989 * 0.98},
-		{nameSlimeBlock, 0.8 * 0.98 * 0.4},
+		{blockname.Slime, 0.8 * 0.98 * 0.4},
 		{blockname.HoneyBlock, 0.8 * 0.98 * 0.4},
 		{blockname.SoulSand, 0.6 * 0.98},
 	} {

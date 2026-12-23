@@ -42,11 +42,11 @@ func TestLandingBounce(t *testing.T) {
 		spawn       func(*Player, *world.Dimension, mgl32.Vec3) falling
 		want        [2]float32
 	}{
-		{"item on slime", nameSlimeBlock, 1, item, [2]float32{0.4127, 0.3645}},
+		{"item on slime", blockname.Slime, 1, item, [2]float32{0.4127, 0.3645}},
 		{"item on a bed", blockname.Bed, 0.5625, item, [2]float32{0.2995, 0.2536}},
-		{"boat on slime", nameSlimeBlock, 1, boat, [2]float32{0.3743, 0.3276}},
+		{"boat on slime", blockname.Slime, 1, boat, [2]float32{0.3743, 0.3276}},
 		{"boat on a bed", blockname.Bed, 0.5625, boat, [2]float32{0.2709, 0.2263}},
-		{"minecart on slime", nameSlimeBlock, 1, cart, [2]float32{0.4160, 0.3760}},
+		{"minecart on slime", blockname.Slime, 1, cart, [2]float32{0.4160, 0.3760}},
 		{"minecart on a bed", blockname.Bed, 0.5625, cart, [2]float32{0.3020, 0.2620}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
