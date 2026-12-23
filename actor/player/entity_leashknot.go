@@ -46,7 +46,10 @@ type LeashKnot struct {
 	entity *world.Entity
 	saved  map[string]any
 	gone   bool
-	check  int32
+	// check is how many ticks are left to the next look at its fence.
+	check int32
+	// empty is if nothing was tied to it at the last look, with everything around it there.
+	empty bool
 }
 
 func (k *LeashKnot) config(uid int64, rid uint64, pos mgl32.Vec3) world.EntityConfig {
@@ -110,13 +113,25 @@ func (k *LeashKnot) tick(e *world.Entity) {
 		k.Break(r)
 		return
 	}
-	k.removeIfEmpty(r)
+	// What is tied to it may stand in a chunk that is still loading, as after a start: it is
+	// there only once every chunk a lead could reach ticks, so two looks in a row must agree.
+	at, g := e.Position(), float32(boatLeashChunkMargin)
+	was := k.empty
+	k.empty = boxTicking(r, at.Sub(mgl32.Vec3{g, g, g}), at.Add(mgl32.Vec3{g, g, g})) && !k.holds(r)
+	if was && k.empty {
+		k.removeIfEmpty(r)
+	}
+}
+
+// holds reports whether a mob or boat in r is tied to the knot.
+func (k *LeashKnot) holds(r *world.Region) bool {
+	id := behavior.ID(k.entity.UniqueID())
+	return len(k.s.leashedTo(r, id)) > 0 || len(k.s.boatsLeashedTo(r, id)) > 0
 }
 
 // removeIfEmpty takes the knot away, quietly, once no mob is tied to it.
 func (k *LeashKnot) removeIfEmpty(r *world.Region) {
-	id := behavior.ID(k.entity.UniqueID())
-	if k.gone || len(k.s.leashedTo(r, id)) > 0 || len(k.s.boatsLeashedTo(r, id)) > 0 {
+	if k.gone || k.holds(r) {
 		return
 	}
 	k.gone = true
