@@ -205,6 +205,8 @@ type Dimension struct {
 	loadMu  sync.Mutex
 	pending map[mcdb.ChunkPos]bool
 	waiters map[mcdb.ChunkPos][]*Viewer
+	// viewTurns counts the turns given to views (Viewer.nextTurn).
+	viewTurns atomic.Int64
 
 	// entityView is the live EntityViewRadius2.
 	entityView atomic.Int32
@@ -546,7 +548,7 @@ func (d *Dimension) postViewer(v *Viewer, fn func(*Region)) {
 // want registers v as waiting for the encoded chunk at pos and starts
 // making it if nobody has.
 func (d *Dimension) want(pos mcdb.ChunkPos, v *Viewer) {
-	prio := viewPriority(dist2(pos, v.lastCentre))
+	prio := viewPriority(v.nextTurn(), dist2(pos, v.lastCentre))
 	d.loadMu.Lock()
 	d.waiters[pos] = append(d.waiters[pos], v)
 	start := !d.pending[pos]

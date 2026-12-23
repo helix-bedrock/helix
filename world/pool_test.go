@@ -25,8 +25,8 @@ func TestPoolOrder(t *testing.T) {
 	// Hold the only worker so the rest queue up.
 	p.do(mcdb.ChunkPos{9, 9}, prioNeeded, func() { <-block })
 	p.do(a, prioAutoSave, note("a save"))
-	p.do(b, viewPriority(100), note("b far"))
-	p.do(c, viewPriority(1), note("c near"))
+	p.do(b, viewPriority(1, 100), note("b far"))
+	p.do(c, viewPriority(1, 1), note("c near"))
 	p.do(a, prioNeeded, note("a load"))
 	close(block)
 	p.close()

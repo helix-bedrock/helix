@@ -66,7 +66,10 @@ type Viewer struct {
 	lastRadius int32
 	known      map[mcdb.ChunkPos]bool // sent, or asked for (waiting)
 	waiting    map[mcdb.ChunkPos]bool
-	queue      []mcdb.ChunkPos
+	// turn is its place among the players whose chunks are made, and turnLeft how many more
+	// chunks it may ask for in it (nextTurn).
+	turn, turnLeft int64
+	queue          []mcdb.ChunkPos
 	// held are the chunks it keeps loaded: true in the simulation zone, false beside it
 	// (edge.go).
 	held      map[mcdb.ChunkPos]bool
@@ -447,6 +450,21 @@ func (r *Region) encodeAhead(v *Viewer) {
 		v.known[pos], v.waiting[pos] = true, true
 		r.d.want(pos, v)
 	}
+}
+
+// nextTurn is the turn v's next chunk is made in. The workers finish the chunks of one turn
+// before those of the next, so they fill one player's view after another's. Filling them all at
+// once would need the terrain around every one of them at the same time: more than a generator
+// keeps, and with ten players joining far apart each chunk was generated twelve times over. A
+// turn is two views' worth of chunks, so a player who flies on and on lets the others through.
+// The zones that tick come before every view (prioNeeded). Runs: owner of v's region.
+func (v *Viewer) nextTurn() int64 {
+	if v.turnLeft <= 0 {
+		side := 2*int64(v.lastRadius) + 1
+		v.turn, v.turnLeft = v.d.viewTurns.Add(1), 2*side*side
+	}
+	v.turnLeft--
+	return v.turn
 }
 
 // far reports whether the section of pos is more than MergeDistance

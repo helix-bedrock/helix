@@ -37,18 +37,25 @@ const (
 	prioAutoSave priority = iota << 40
 	// prioSave is the save of a chunk unloading or of Close.
 	prioSave
-	// prioView is a chunk players are shown but that does not tick, nearer
-	// first (see viewPriority).
+	// prioView is a chunk players are shown but that does not tick, one player's
+	// after another's and nearer first (see viewPriority).
 	prioView
 	// prioNeeded is work something waits on to go on: chunks held loaded
 	// (simulation zones, tickets, RunAt) and block entities being opened.
 	prioNeeded
 )
 
-// viewPriority is prioView for a chunk dist2 (squared chunks) from the player
-// nearest to it.
-func viewPriority(dist2 int64) priority {
-	return prioView - priority(min(max(dist2, 0), 1<<39))
+const (
+	// distBits is how many bits of a view priority hold the distance.
+	distBits = 20
+	// maxTurn is the last turn a view priority can tell apart: later ones share it.
+	maxTurn = 1<<(39-distBits) - 1
+)
+
+// viewPriority is prioView for a chunk dist2 (squared chunks) from a player whose view has
+// turn turn (see Viewer.nextTurn): earlier turns first, and in a turn the nearer chunk.
+func viewPriority(turn, dist2 int64) priority {
+	return prioView - priority(min(turn, maxTurn)<<distBits+min(max(dist2, 0), 1<<distBits-1))
 }
 
 // oldestEvery is how often a worker takes the oldest ready chain instead of

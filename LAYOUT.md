@@ -173,7 +173,8 @@ Folders:
   are handed off, instead of merging the two regions. Loads, generation, network encoding and
   saves run on a worker pool (`pool.go`) that takes the most urgent first:
   chunks held loaded and block entities being opened, then chunks shown
-  (nearest to a player first, raised when a player comes nearer), then
+  (one player's view after another's, `Viewer.nextTurn`, so the terrain around
+  one is enough to keep; in a view the nearest first), then
   unload saves, then auto-saves; every 8th pick is the oldest, so nothing
   starves. Jobs for one chunk run one at a time in order, on any free
   worker. Each player is a `Viewer`
