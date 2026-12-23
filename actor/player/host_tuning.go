@@ -160,11 +160,12 @@ type tuneSpec struct {
 // tuneSpecs are the Tunes. The exhaustion costs are the player definition's, read at
 // boot; the ones here are only what a Host without a Setup sees.
 var tuneSpecs = [tuneCount]tuneSpec{
-	TuneExhaustHeal:          {name: "exhaust_heal"},
-	TuneExhaustJump:          {name: "exhaust_jump"},
-	TuneExhaustSprintJump:    {name: "exhaust_sprint_jump"},
-	TuneExhaustMine:          {name: "exhaust_mine"},
-	TuneExhaustAttack:        {name: "exhaust_attack"},
+	TuneExhaustHeal:       {name: "exhaust_heal"},
+	TuneExhaustJump:       {name: "exhaust_jump"},
+	TuneExhaustSprintJump: {name: "exhaust_sprint_jump"},
+	TuneExhaustMine:       {name: "exhaust_mine"},
+	TuneExhaustAttack:     {name: "exhaust_attack"},
+	// The player definition has a cost for damage, but BDS 1.26.70 never takes it: measured with 26 causes and with mobs.
 	TuneExhaustDamage:        {name: "exhaust_damage"},
 	TuneExhaustWalk:          {name: "exhaust_walk"},
 	TuneExhaustSprint:        {name: "exhaust_sprint"},
@@ -243,7 +244,7 @@ func vanillaTuning(ex exhaustionValues) tuneTable {
 		t[i] = tuneSpecs[i].vanilla
 	}
 	t[TuneExhaustHeal], t[TuneExhaustJump], t[TuneExhaustSprintJump] = ex.Heal, ex.Jump, ex.SprintJump
-	t[TuneExhaustMine], t[TuneExhaustAttack], t[TuneExhaustDamage] = ex.Mine, ex.Attack, ex.Damage
+	t[TuneExhaustMine], t[TuneExhaustAttack] = ex.Mine, ex.Attack
 	t[TuneExhaustWalk], t[TuneExhaustSprint], t[TuneExhaustSwim], t[TuneExhaustLunge] = ex.Walk, ex.Sprint, ex.Swim, ex.Lunge
 	return t
 }
