@@ -110,13 +110,16 @@ func TestHoldersGone(t *testing.T) {
 		}
 	}
 	pos := func(i int) cube.Pos { return cube.Pos{x, y, i*holderLaneWidth + holderLaneWidth/2} }
+	// A sprint runs exactly n ticks; a region that is behind skips world ticks, so waiting for the clock
+	// would give a slow machine fewer than the pistons need.
 	wait := func(n int64) {
-		var start, now int64
-		run(func(r *world.Region) { start = r.CurrentTick() })
-		waitFor(t, "ticks", func() bool {
-			run(func(r *world.Region) { now = r.CurrentTick() })
-			return now >= start+n
-		})
+		ran := make(chan world.SprintResult, 1)
+		if err := d.Scheduler().Sprint(n, func(res world.SprintResult) { ran <- res }); err != nil {
+			t.Fatal(err)
+		}
+		if res := <-ran; !res.Complete {
+			t.Fatalf("ran %d of %d ticks", res.Ran, n)
+		}
 	}
 	build := func() {
 		for i, b := range blocks {
