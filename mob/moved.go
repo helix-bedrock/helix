@@ -406,6 +406,9 @@ type KineticHooks = moved.KineticHooks
 // KineticWeapon is mob.KineticWeapon.
 type KineticWeapon = moved.KineticWeapon
 
+// LeavesPeaceful is mob.LeavesPeaceful.
+func LeavesPeaceful(a0 string) bool { return moved.LeavesPeaceful(a0) }
+
 // LiquidChange is mob.LiquidChange.
 type LiquidChange = moved.LiquidChange
 
