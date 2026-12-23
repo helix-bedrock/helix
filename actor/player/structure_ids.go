@@ -64,7 +64,7 @@ func (m *structureIDs) entity(saved map[string]any) (data map[string]any, id int
 			data[key] = m.of(old)
 		}
 	}
-	for _, key := range [...]string{mobKeyOwner, cloudTagOwner, cloudTagOldOwner} {
+	for _, key := range [...]string{mobKeyOwner, ownerIDTag, cloudTagOldOwner} {
 		if old, ok := saved[key].(int64); ok && old != int64(behavior.NoID) {
 			data[key] = m.owner
 		}

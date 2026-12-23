@@ -89,7 +89,7 @@ type ItemActor struct {
 	view func(p *Player, v *ItemView)
 	// lifetime is the age this item vanishes at; 0 is the server's.
 	lifetime int32
-	// thrower is the player who dropped the item, NoID for none (not saved): admiring and
+	// thrower is the player who dropped the item, NoID for none, saved as BDS does: admiring and
 	// bartering mobs read it.
 	thrower behavior.ID
 	// fished is that a fishing rod caught the item, which clients are told.
@@ -185,6 +185,7 @@ func (i *ItemActor) saveEntity(e *world.Entity) (chunk.Entity, bool) {
 	data[nbtkey.OnGround] = onGround
 	data[nbtkey.Age] = int16(min(i.age, math.MaxInt16)) //nolint:gosec // clamped: a plugin's lifetime can outlast the saved field
 	data[nbtkey.Item] = i.stack.nbt(0, false)
+	data[ownerIDTag] = int64(i.thrower)
 	i.stay.save(data)
 	return chunk.Entity{ID: e.UniqueID(), Data: data}, true
 }
@@ -246,6 +247,18 @@ func (s *Host) loadKind(r *world.Region, at mcdb.ChunkPos, saved chunk.Entity) b
 	return false
 }
 
+// ownerIDTag is the saved unique ID of the player or mob a dropped item or effect cloud is from.
+const ownerIDTag = "OwnerID"
+
+// savedThrower is who dropped a saved item, NoID for none. An item without the field was
+// dropped by nobody, and no entity has the ID 0.
+func savedThrower(data map[string]any) behavior.ID {
+	if id, ok := data[ownerIDTag].(int64); ok && id != 0 {
+		return behavior.ID(id)
+	}
+	return behavior.NoID
+}
+
 // loadItem brings back an item entity, as BDS loads its Age and Item, with no pick-up
 // delays.
 func (s *Host) loadItem(r *world.Region, at mcdb.ChunkPos, saved chunk.Entity) bool {
@@ -270,7 +283,7 @@ func (s *Host) restoreItem(r *world.Region, at mcdb.ChunkPos, saved chunk.Entity
 	// writes Item from the stack again.
 	delete(saved.Data, nbtkey.Item)
 	s.offload(stack)
-	i := &ItemActor{s: s, stack: stack, saved: saved.Data, health: itemHealth}
+	i := &ItemActor{s: s, stack: stack, saved: saved.Data, health: itemHealth, thrower: savedThrower(saved.Data)}
 	i.stay.load(saved.Data)
 	if h, isShort := saved.Data[nbtkey.Health].(int16); isShort {
 		i.health = int32(h)
