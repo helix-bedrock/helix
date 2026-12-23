@@ -3,12 +3,11 @@ package farm
 import (
 	"maps"
 
-	"github.com/helix-bedrock/helix/world"
-	"github.com/helix-bedrock/world/cube"
-
 	"github.com/helix-bedrock/helix-data/blockfamily"
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/statename"
+	"github.com/helix-bedrock/helix/world"
+	"github.com/helix-bedrock/world/cube"
 )
 
 // Bone meal under water, from BDS 1.26.60:
@@ -67,9 +66,6 @@ func (t *Ticker) newSeabedKit() *seabedKit {
 	for id := range uint32(b.Count()) { //nolint:gosec // block counts fit
 		if walk, ok := seabedFloors[b.Name(id)]; ok {
 			k.floors[id] = walk
-		}
-		if def, ok := b.Block(b.Name(id)); !ok || def != id {
-			continue
 		}
 		switch name := b.Name(id); {
 		case blockfamily.Coral.Has(name):
