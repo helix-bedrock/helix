@@ -15,6 +15,7 @@ import (
 	"github.com/helix-bedrock/helix/actor/vehicle"
 	"github.com/helix-bedrock/helix/block/attach"
 	"github.com/helix-bedrock/helix/block/circuit"
+	"github.com/helix-bedrock/helix/block/copper"
 	"github.com/helix-bedrock/helix/block/fire"
 	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/game/gamerule"
@@ -44,7 +45,7 @@ type Start struct {
 	Register func(*Setup)
 	// Owned makes the player's entity found as the player, as the engine finds a real player's.
 	Owned bool
-	// Machines lets blocks hold on to their neighbours and furnaces burn.
+	// Machines lets blocks hold on to their neighbours, furnaces burn and copper age.
 	Machines bool
 	// Fire lets fire burn, with no rules of its own.
 	Fire bool
@@ -115,6 +116,7 @@ func InsidePlayer(k inside.Key, st Start) (*Player, error) {
 		s.fire = fire.NewTicker(st.Registry, support, fire.Rules{}, nil, nil)
 	}
 	if st.Machines {
+		s.coppers = copper.NewTable(st.Registry.Blocks)
 		if s.attach, err = attach.New(st.Registry.Blocks); err != nil {
 			return nil, err
 		}
@@ -346,12 +348,24 @@ type HostInside struct {
 	HoverName func(st ItemStack) string
 	// Charged is what a crossbow has loaded, empty for none.
 	Charged func(crossbow ItemStack) ItemStack
+	// StacksWith reports whether two stacks join. FromNBT and ToNBT read and write an item as chunks and players save
+	// it, and LoadedItem reads one saved in a holder such as a frame.
+	StacksWith func(a, b ItemStack) bool
+	FromNBT    func(saved map[string]any) ItemStack
+	ToNBT      func(st ItemStack) map[string]any
+	LoadedItem func(saved map[string]any) ItemStack
+	// WithStored is st, a bundle or another item that holds items, with these in it, and StoredWeight what the items
+	// in one weigh.
+	WithStored   func(st ItemStack, items []ItemStack) ItemStack
+	StoredWeight func(st ItemStack) int
 	// EquipSound is the sound of putting the item of that name on.
 	EquipSound func(item string) string
 	// ItemID is the network ID of an item, false for one there is not.
 	ItemID func(st ItemStack) (int32, bool)
 	// Target is e as a selector would have picked it. Runs: e's region.
 	Target func(e *world.Entity) EntityTarget
+	// Coppers is what each copper block is, nil without any.
+	Coppers func() *copper.Table
 	// Systems are the steps of the game as the listeners left them.
 	Systems func() *Systems
 	// GlobalSimulates reports whether the global loop simulates now, counting one of its ticks, and ClockPaused
@@ -401,7 +415,11 @@ func InsideHost(k inside.Key, s *Host) *HostInside {
 		SetOnline: func(ps ...*Player) { s.global.list.Store(&ps) },
 		Adopt:     func(p *Player) { p.s = s }, LoadEntity: s.loadEntity, QueueGlobal: s.queueGlobalForTest,
 		Enter: s.enterForTest, FreeMoves: func() { s.handlers.movement = applyMovement }, Rules: s.ruleSet.Load,
-		TuneCount: tuneCount, HoverName: hoverName, EquipSound: equipSound, Charged: crossbowCharged, ItemID: func(st ItemStack) (int32, bool) {
+		Coppers: func() *copper.Table { return s.coppers }, TuneCount: tuneCount, HoverName: hoverName, EquipSound: equipSound, Charged: crossbowCharged,
+		StacksWith: ItemStack.stacksWith, FromNBT: itemFromNBT, LoadedItem: s.loadedItem,
+		ToNBT:        func(st ItemStack) map[string]any { return st.nbt(0, false) },
+		WithStored:   func(st ItemStack, items []ItemStack) ItemStack { return st.withStored(s.reg, items) },
+		StoredWeight: func(st ItemStack) int { return int(st.storedWeight) }, ItemID: func(st ItemStack) (int32, bool) {
 			it, ok := s.reg.Items.ByName(st.Name)
 			return int32(it.ID), ok
 		},
