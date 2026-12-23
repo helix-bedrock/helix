@@ -151,6 +151,10 @@ func (t EntityTarget) Teleport(h *Host, dim *world.Dimension, feet mgl32.Vec3, r
 // remake takes an entity out and makes it again from its save at a position of a dimension,
 // its chunk loaded for it. Runs: the entity's region.
 func (h *Host) remake(e *world.Entity, to *world.Dimension, pos mgl32.Vec3, rot world.Rotation) bool {
+	if v, ok := e.Owner().(seatOwner); ok {
+		// They stay behind. Saved with them, it would keep a seat for each, as for a player who left the game.
+		letOffAll(v)
+	}
 	saved, ok := e.Saved()
 	if !ok {
 		return false
