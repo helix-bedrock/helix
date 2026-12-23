@@ -33,6 +33,9 @@ type queuedStructure struct {
 	req structure.Request
 	// t is the structure itself, for a load without a name; nil looks req.Name up.
 	t *mcdb.StructureTemplate
+	// claimed is set once its owner began to place it: no newer load takes its place then. The
+	// queue's mu guards it.
+	claimed bool
 	// owner is StructureLoad.Owner. BDS does not save it: after a restart it is nobody.
 	owner int64
 	// pl is the running placement, made on its first tick, with its steps; next is the first
@@ -95,6 +98,29 @@ func (q *structureQueue) add(l *queuedStructure) {
 	q.waiting.Add(1)
 }
 
+// replace takes out the waiting load that l asks for again and returns it, nil for none. What it
+// would place, l places over it.
+func (q *structureQueue) replace(l *queuedStructure) *queuedStructure {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	for i, o := range q.list {
+		if !o.claimed && o.t == l.t && o.req.Repeats(&l.req) {
+			q.list = slices.Delete(q.list, i, i+1)
+			q.waiting.Add(-1)
+			return o
+		}
+	}
+	return nil
+}
+
+// claim keeps newer loads from replacing l, false if one already did. Runs: l's owner.
+func (q *structureQueue) claim(l *queuedStructure) bool {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	l.claimed = l.claimed || slices.Contains(q.list, l)
+	return l.claimed
+}
+
 // at is the loads of a dimension whose first chunk is pos.
 func (q *structureQueue) at(dim mcdb.Dimension, pos mcdb.ChunkPos) []*queuedStructure {
 	q.mu.Lock()
@@ -108,10 +134,19 @@ func (q *structureQueue) at(dim mcdb.Dimension, pos mcdb.ChunkPos) []*queuedStru
 	return out
 }
 
-// queueStructure keeps a load for later ticks and saves it. Runs: anywhere.
+// queueStructure keeps a load for later ticks and saves it. One that already waits for the same
+// is replaced, under the same record: Helix's own rule, beyond BDS, so a repeating command
+// block does not fill the world save. Runs: anywhere.
 func (s *Host) queueStructure(l *queuedStructure) {
-	l.req.ID = uuid.New()
-	s.saveQueued(l)
+	old := s.queue.replace(l)
+	if old != nil {
+		l.req.ID = old.req.ID
+	} else {
+		l.req.ID = uuid.New()
+	}
+	if old == nil || old.req != l.req {
+		s.saveQueued(l)
+	}
 	s.queue.add(l)
 }
 
@@ -163,6 +198,9 @@ func (s *Host) tickStructureQueue(r *world.Region, pos mcdb.ChunkPos) {
 func (s *Host) tickQueued(r *world.Region, l *queuedStructure) {
 	lo, hi := l.req.Chunks()
 	if !AreaTicking(r, cube.Pos{int(lo[0]) << 4, 0, int(lo[1]) << 4}, cube.Pos{int(hi[0]) << 4, 0, int(hi[1]) << 4}) {
+		return
+	}
+	if !s.queue.claim(l) {
 		return
 	}
 	t := l.t

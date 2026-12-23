@@ -47,6 +47,14 @@ type Request struct {
 	Placed int32
 }
 
+// Repeats reports whether o, which has not started, asks for what r asks for, but for which cells
+// the integrity leaves out.
+func (r *Request) Repeats(o *Request) bool {
+	a, b := *r, *o
+	a.ID, a.Seed = b.ID, b.Seed
+	return !a.Running && a == b
+}
+
 // The keys of a saved request, as BDS spells them.
 const (
 	tagActionType       = "ActionType"

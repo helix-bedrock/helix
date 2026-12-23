@@ -3,6 +3,7 @@ package player
 import (
 	"testing"
 
+	"github.com/helix-bedrock/helix/game/structure"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/world/mcdb"
 )
@@ -33,4 +34,42 @@ func TestStructureAnimationResumes(t *testing.T) {
 			}
 		}
 	}
+}
+
+// TestStructureLoadsDoNotPileUp checks asking again for a load that waits leaves one of it, as the last asked, in memory
+// and in the world save, while another place, or one being placed, is its own.
+func TestStructureLoadsDoNotPileUp(t *testing.T) {
+	db := &levelStore{keys: map[string][]byte{}}
+	p := testPlayer(t)
+	s := p.s
+	s.structures = &structureStore{world: db}
+	ask := func(x int32, seed uint32) *queuedStructure {
+		l := &queuedStructure{req: structure.Request{Name: "mystructure:tower", At: [3]int32{x, 64, 0}, Size: [3]int32{1, 1, 1}, Integrity: 50, Seed: seed}}
+		s.queueStructure(l)
+		return l
+	}
+	check := func(when string, want int) {
+		t.Helper()
+		saved := len(db.keys)
+		if len(s.queue.list) != want || saved != want || s.queue.waiting.Load() != int64(want) {
+			t.Errorf("%s: %d wait, %d counted, %d saved, want %d", when, len(s.queue.list), s.queue.waiting.Load(), saved, want)
+		}
+	}
+	first := ask(0, 1)
+	ask(500, 1)
+	var last *queuedStructure
+	for seed := range uint32(100) {
+		last = ask(0, seed)
+	}
+	check("asked 100 times", 2)
+	if s.queue.list[1] != last || last.req.ID != first.req.ID {
+		t.Error("the last asked is not the last placed, or left the first one's record")
+	}
+	if s.queue.claim(first) || !s.queue.claim(last) {
+		t.Error("a replaced load may still be placed, or the one in its place may not")
+	}
+	ask(0, 1)
+	check("asked again while it is placed", 3)
+	s.dropQueued(last)
+	check("placed", 2)
 }
