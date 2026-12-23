@@ -129,7 +129,8 @@ func (c *Clock) SetPaused(on bool) { c.change(func(s *clockState) { s.paused = o
 const (
 	// tagClocks is the list of clocks, each with its name (nbtkey.Name).
 	tagClocks = "clocks"
-	// tagPaused says a clock is paused, and tagTime is its time (TAG_Long).
+	// tagPaused says a clock is paused, and tagTime is its time. BDS leaves a clock whose time is
+	// not a TAG_Int running.
 	tagPaused = "IsPaused"
 	tagTime   = "Time"
 )
@@ -141,7 +142,7 @@ func (c *Clock) Save() ([]byte, error) {
 		paused = 1
 	}
 	value, err := nbt.MarshalEncoding(map[string]any{tagClocks: []any{map[string]any{
-		tagPaused: paused, nbtkey.Name: OverworldClockName, tagTime: int64(c.Time()),
+		tagPaused: paused, nbtkey.Name: OverworldClockName, tagTime: c.Time(),
 	}}}, nbt.LittleEndian)
 	if err != nil {
 		return nil, fmt.Errorf("daytime: encode clocks: %w", err)
@@ -150,7 +151,8 @@ func (c *Clock) Save() ([]byte, error) {
 }
 
 // LoadPaused pauses the clock if value, what Save made, says so. The time is not read from it: the
-// world's level.dat has it, as for BDS. An empty value leaves the clock running.
+// world's level.dat has it, as for BDS, so it does not matter that some versions of Helix saved it as
+// a TAG_Long. An empty value leaves the clock running.
 func (c *Clock) LoadPaused(value []byte) error {
 	if len(value) == 0 {
 		return nil
