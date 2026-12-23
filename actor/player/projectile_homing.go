@@ -32,7 +32,8 @@ func (t *Projectile) homeTarget(r *world.Region) (feet mgl32.Vec3, w, h float32,
 		if o.entity == nil || o.dead() || o.spectating() {
 			return
 		}
-		return o.feet(), 0.6, 1.8, true
+		w, h = o.bodySize()
+		return o.feet(), w, h, true
 	case *Mob:
 		if o.gone || o.m.Dead() {
 			return
