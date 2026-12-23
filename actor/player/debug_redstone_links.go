@@ -436,7 +436,7 @@ func panelAt(pos cube.Pos, eyes mgl32.Vec3, lines int, scale float32) mgl32.Vec3
 func (v *redstoneView) linkEnd(pos cube.Pos) mgl32.Vec3 {
 	end := blockCentre(pos)
 	if b, ok := v.r.Block(pos, 0); ok {
-		if h := redstoneSurface(v.s.reg.Blocks.Name(b)); h < 0.5 {
+		if h := redstoneSurface(v.s.reg.Blocks, b); h < 0.5 {
 			end[1] = float32(pos[1]) + max(h, redstonePathHeight)
 		}
 	}

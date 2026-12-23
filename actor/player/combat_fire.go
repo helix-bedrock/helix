@@ -1,11 +1,11 @@
 package player
 
 import (
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix/block/attach"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
-
-	"github.com/helix-bedrock/helix-data/blockname"
 )
 
 // lightFire is BDS's FlintAndSteelItem: always on the block beside the clicked face. If that
@@ -123,7 +123,7 @@ func (p *Player) putOutFire(r *world.Region, clicked cube.Pos, face int32) bool 
 	if !ok {
 		return false
 	}
-	if !isFireName(p.s.reg.Blocks.Name(b)) {
+	if !attach.IsFire(p.s.reg.Blocks, b) {
 		return false
 	}
 	playSound(r, pos, soundEvent{name: packet.SoundEventExtinguishFire, pos: blockCenter(pos), extra: -1}, nil)

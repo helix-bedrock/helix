@@ -5,13 +5,13 @@ import (
 	"sync"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/data"
+	"github.com/helix-bedrock/helix-data/statename"
+	"github.com/helix-bedrock/helix/block/attach"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
-
-	"github.com/helix-bedrock/helix-data/blockname"
-	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // Respawn anchors as BDS 1.26.60 runs them: the anchor's use, the charge change, the
@@ -138,7 +138,7 @@ func (s *Host) anchorWater(r *world.Region, pos cube.Pos) int {
 	n := 0
 	for _, f := range [...]cube.Face{cube.FaceDown, cube.FaceUp, cube.FaceNorth, cube.FaceSouth, cube.FaceWest, cube.FaceEast} {
 		if b, ok := r.Block(pos.Side(f), 0); ok {
-			if isWaterName(s.reg.Blocks.Name(b)) {
+			if attach.IsWater(s.reg.Blocks, b) {
 				n++
 			}
 		}

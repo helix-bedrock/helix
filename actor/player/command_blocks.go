@@ -3,8 +3,8 @@ package player
 import (
 	"maps"
 	"reflect"
-	"strings"
 
+	"github.com/helix-bedrock/helix/block/attach"
 	"github.com/helix-bedrock/helix/command"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
@@ -105,18 +105,16 @@ func (h *Host) PlaceCommandBlock(r *world.Region, pos cube.Pos, id uint32) bool 
 		return false
 	}
 	// A door set by a command gets its upper half too.
-	name := h.reg.Blocks.Name(id)
-	if up, isDoor := h.reg.Blocks.States(id)[upperHalf]; isDoor && up == boolByte(false) && strings.HasSuffix(name, "door") {
+	if up, isDoor := h.reg.Blocks.States(id)[upperHalf]; isDoor && up == boolByte(false) && attach.Door.Of(h.reg.Blocks, id) {
 		r.SetBlock(pos.Add(cube.Pos{0, 1, 0}), 0, h.withState(id, upperHalf, boolByte(true)))
 	}
 	return true
 }
 
-// settling are the blocks that check their support as soon as they are set; every other block
+// settling are the blocks, beside rails and buttons, that check their support as soon as they are set; every other block
 // a command leaves without support stays until a neighbour changes. Measured on BDS.
 var settling = map[string]bool{
 	"minecraft:torch": true, "minecraft:copper_torch": true, "minecraft:redstone_torch": true, "minecraft:unlit_redstone_torch": true,
-	"minecraft:rail": true, "minecraft:golden_rail": true, "minecraft:detector_rail": true, "minecraft:activator_rail": true,
 	"minecraft:snow_layer": true, "minecraft:scaffolding": true, "minecraft:tripwire_hook": true,
 }
 
@@ -135,7 +133,7 @@ func (h *Host) SettleCommandBlock(r *world.Region, pos cube.Pos) {
 			r.SetBlock(pos, 0, h.withState(b, torchFacing, facing))
 		}
 	}
-	if name := h.reg.Blocks.Name(b); ok && (settling[name] || strings.HasSuffix(name, "_button")) {
+	if name := h.reg.Blocks.Name(b); ok && (settling[name] || attach.IsRail(h.reg.Blocks, b) || attach.Button.Of(h.reg.Blocks, b)) {
 		r.UpdateBlock(pos)
 	}
 }

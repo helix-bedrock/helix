@@ -4,11 +4,11 @@ import (
 	"maps"
 	"math"
 	"math/rand/v2"
-	"strings"
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/helix/block/attach"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
@@ -47,11 +47,6 @@ type LeashKnot struct {
 	saved  map[string]any
 	gone   bool
 	check  int32
-}
-
-// isLeashFence reports a block a leash knot goes on: a fence or a wall.
-func isLeashFence(name string) bool {
-	return strings.HasSuffix(name, "_fence") || strings.HasSuffix(name, "_wall")
 }
 
 func (k *LeashKnot) config(uid int64, rid uint64, pos mgl32.Vec3) world.EntityConfig {
@@ -111,7 +106,7 @@ func (k *LeashKnot) tick(e *world.Entity) {
 	high := int32(math.Ceil(paintingCheck * (1 + paintingCheckSpread)))
 	k.check = low + rand.Int32N(high-low) //nolint:gosec // a delay, not a secret
 	b, ok := r.Block(k.block(), 0)
-	if ok && !isLeashFence(k.s.reg.Blocks.Name(b)) {
+	if ok && !attach.FenceOrWall.Of(k.s.reg.Blocks, b) {
 		k.Break(r)
 		return
 	}
@@ -198,7 +193,7 @@ func (s *Host) knotAt(r *world.Region, pos cube.Pos) *LeashKnot {
 // tieToFence is the fence's use: the player's leashed mobs near it go to its knot. True if
 // any was tied.
 func (p *Player) tieToFence(r *world.Region, u *BlockUse) bool {
-	if !isLeashFence(p.s.reg.Blocks.Name(u.Block)) {
+	if !attach.FenceOrWall.Of(p.s.reg.Blocks, u.Block) {
 		return false
 	}
 	me := actorOf(p.entity)

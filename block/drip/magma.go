@@ -5,14 +5,14 @@ import (
 	"math/rand/v2"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
+	"github.com/helix-bedrock/helix/block/attach"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
-
-	"github.com/helix-bedrock/helix-data/blockname"
-	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // Magma melting what sits on it, matching BDS 1.26.70:
@@ -54,11 +54,12 @@ const (
 
 // heatOf reads one state.
 func heatOf(blocks *registry.Blocks, id uint32) heat {
+	if attach.IsWater(blocks, id) {
+		return heatWater
+	}
 	switch blocks.Name(id) {
 	case blockname.Magma:
 		return heatMagma
-	case blockname.Water, blockname.FlowingWater:
-		return heatWater
 	case blockname.Ice:
 		return heatIce
 	case blockname.SnowLayer:

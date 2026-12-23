@@ -5,14 +5,13 @@ import (
 	"math"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/block/drip"
 	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
-
-	"github.com/helix-bedrock/helix-data/blockname"
-	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // Pointed dripstone hurting and breaking, as BDS 1.26.60 does it. When it is time to fall the
@@ -105,7 +104,7 @@ func (f *FallingBlock) shatter(r *world.Region, pos cube.Pos) {
 // isDripstone reports whether name is pointed dripstone or an icicle, which grows, falls and
 // hurts the same way.
 func isDripstone(name string) bool {
-	return name == blockname.PointedDripstone || name == blockname.Icicle
+	return drip.Is(name)
 }
 
 // isStalagmiteTip reports whether block is the tip of a standing pointed dripstone or

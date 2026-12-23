@@ -2,13 +2,12 @@ package circuit
 
 import (
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/block/attach"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/redstone"
 	"github.com/helix-bedrock/world/cube"
-
-	"github.com/helix-bedrock/helix-data/blockname"
-	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // Rails, from BDS 1.26.60's BaseRailBlock, PoweredRailBlock, ActivatorRailBlock and
@@ -25,11 +24,6 @@ const (
 	railGroupActivator int32 = 0
 	railGroupGolden    int32 = 1
 )
-
-// IsRail reports whether the block called name is a rail: BDS's rail tag.
-func IsRail(name string) bool {
-	return name == blockname.Rail || name == blockname.GoldenRail || name == blockname.DetectorRail || name == blockname.ActivatorRail
-}
 
 // CartBoxFunc says whether an entity is a minecart, and what a comparator reads of it
 // (-1 if it holds no items).
@@ -51,7 +45,7 @@ type railAt struct {
 // isRailAt reports whether the block at pos is a rail.
 func (t *Ticker) isRailAt(c *regionCircuit, pos cube.Pos) bool {
 	b, ok := c.r.Block(pos, 0)
-	return ok && IsRail(t.blocks.Name(b))
+	return ok && isRailKind(t.kind(b))
 }
 
 func (t *Ticker) newRail(c *regionCircuit, pos cube.Pos) *railAt {
@@ -59,11 +53,10 @@ func (t *Ticker) newRail(c *regionCircuit, pos cube.Pos) *railAt {
 	if !ok {
 		return nil
 	}
-	name := t.blocks.Name(b)
-	if !IsRail(name) {
+	if !isRailKind(t.kind(b)) {
 		return nil
 	}
-	a := &railAt{t: t, c: c, pos: pos, block: b, straight: name != blockname.Rail}
+	a := &railAt{t: t, c: c, pos: pos, block: b, straight: t.kind(b) != kindPlainRail}
 	a.link(intState(t.blocks.States(b), statename.RailDirection))
 	return a
 }
@@ -340,8 +333,8 @@ func (t *Ticker) railComponent(c *regionCircuit, pos cube.Pos, block uint32, loa
 	p := toPos(pos)
 	states := t.blocks.States(block)
 	dir := intState(states, statename.RailDirection)
-	switch t.blocks.Name(block) {
-	case blockname.GoldenRail, blockname.ActivatorRail:
+	switch t.kind(block) {
+	case kindPoweredRail:
 		// BDS takes the old component out and makes a new one each time the rail is set, also
 		// when a rail joined beside it leaves its shape as it was. What the old one held is
 		// lost, and the sources recorded in it search again.
@@ -370,7 +363,7 @@ func (t *Ticker) railComponent(c *regionCircuit, pos cube.Pos, block uint32, loa
 		if load {
 			c.sys.Invalidate(p)
 		}
-	case blockname.Rail:
+	case kindPlainRail:
 		if dir < railFirstCurve {
 			if c.sys.At(p) != nil {
 				c.sys.Remove(p)
@@ -380,7 +373,7 @@ func (t *Ticker) railComponent(c *regionCircuit, pos cube.Pos, block uint32, loa
 		if comp := c.sys.Create(p, redstone.KindConsumer, redstone.Down); comp != nil && !load {
 			c.sys.Invalidate(p)
 		}
-	case blockname.DetectorRail:
+	case kindDetectorRail:
 		// Facing down, as BDS makes it: with attachments allowed it powers the block it stands
 		// on strongly.
 		if comp := c.sys.Create(p, redstone.KindProducer, redstone.Down); comp != nil {
@@ -511,19 +504,6 @@ func (t *Ticker) detectorSignal(c *regionCircuit, pos cube.Pos) int32 {
 		}
 	})
 	return max(best, 0)
-}
-
-// railKind sorts the rail blocks.
-func railKind(name string) (kind, bool) {
-	switch name {
-	case blockname.GoldenRail, blockname.ActivatorRail:
-		return kindPoweredRail, true
-	case blockname.Rail:
-		return kindPlainRail, true
-	case blockname.DetectorRail:
-		return kindDetectorRail, true
-	}
-	return kindNone, false
 }
 
 // isRailKind reports whether k is a rail.

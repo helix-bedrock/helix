@@ -3,7 +3,6 @@ package drip
 import (
 	"maps"
 
-	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
@@ -27,7 +26,7 @@ func PieceAt(r *world.Region, blocks *registry.Blocks, pos cube.Pos) piece {
 		return piece{}
 	}
 	name := blocks.Name(b)
-	if name != blockname.PointedDripstone && name != blockname.Icicle {
+	if !Is(name) {
 		return piece{}
 	}
 	states := blocks.States(b)

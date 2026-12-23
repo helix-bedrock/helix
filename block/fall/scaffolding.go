@@ -1,11 +1,11 @@
 package fall
 
 import (
-	"github.com/helix-bedrock/helix/world"
-	"github.com/helix-bedrock/world/cube"
-
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/statename"
+	"github.com/helix-bedrock/helix/block/attach"
+	"github.com/helix-bedrock/helix/world"
+	"github.com/helix-bedrock/world/cube"
 )
 
 // Scaffolding as BDS 1.26.70 runs it: stability and bottom and their update, placing,
@@ -100,7 +100,7 @@ func (t *Table) ScaffoldState(r *world.Region, pos cube.Pos) uint32 {
 // scaffolding nothing would hold up only over air or water, where it falls at once.
 func (t *Table) ScaffoldMayPlace(r *world.Region, pos cube.Pos) bool {
 	if at, ok := r.Block(pos, 0); ok {
-		if n := t.blocks.Name(at); n == blockname.Lava || n == blockname.FlowingLava {
+		if attach.IsLava(t.blocks, at) {
 			return false
 		}
 	}
@@ -114,8 +114,7 @@ func (t *Table) ScaffoldMayPlace(r *world.Region, pos cube.Pos) bool {
 	if t.holdsScaffold(below) {
 		return true
 	}
-	n := t.blocks.Name(below)
-	return below == t.air || n == blockname.Water || n == blockname.FlowingWater
+	return below == t.air || attach.IsWater(t.blocks, below)
 }
 
 // updateScaffold writes the stability and bottom a scaffolding at pos has now into its

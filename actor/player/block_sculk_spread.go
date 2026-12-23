@@ -3,15 +3,14 @@ package player
 import (
 	"encoding/binary"
 
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix/block/attach"
 	"github.com/helix-bedrock/helix/block/sculk"
-
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
-
-	"github.com/helix-bedrock/helix-data/blockname"
 )
 
 // sculkRegion is the region in play as the spreader's level.
@@ -61,11 +60,10 @@ func (l *sculkRegion) Regrowable(b uint32) bool {
 	case registry.MaterialLava:
 		return false
 	}
-	name := blocks.Name(b)
-	if isFireName(name) {
+	if attach.IsFire(blocks, b) {
 		return false
 	}
-	return l.s.game != nil && l.s.game.replaceables[name]
+	return l.s.game != nil && l.s.game.replaceables[blocks.Name(b)]
 }
 
 // replaceable is sculk.Level's.

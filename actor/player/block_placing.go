@@ -6,6 +6,10 @@ import (
 	"time"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/helix-data/statename"
+	"github.com/helix-bedrock/helix/block/attach"
 	"github.com/helix-bedrock/helix/block/blockuse"
 	"github.com/helix-bedrock/helix/block/fall"
 	"github.com/helix-bedrock/helix/block/shape"
@@ -14,11 +18,6 @@ import (
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/nbtkey"
-
-	"github.com/helix-bedrock/helix-data/blockname"
-
-	"github.com/helix-bedrock/helix-data/itemname"
-	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // Placement is a player placing a block: where it clicked, where the block
@@ -183,14 +182,6 @@ func (p *Player) useItemOn(clicked cube.Pos, face int32, click mgl32.Vec3, first
 	return true
 }
 
-// BlockProperty bits of the blocks only some players may place from their items, BDS's
-// numbering: the command and structure blocks, and the world builder's allow, deny,
-// border and chalkboard blocks.
-const (
-	operatorBlockFlag     = 1 << 29
-	worldBuilderBlockFlag = 1 << 21
-)
-
 // mayUseBlockItem is BDS's check before an item is used on a block, for the block items
 // some players may not place: a command or structure block only by an operator who
 // builds instantly and may run commands, a world builder's block only by an operator in
@@ -200,12 +191,12 @@ func (p *Player) mayUseBlockItem(held ItemStack) bool {
 	if !ok {
 		return true
 	}
-	flags := p.s.reg.Blocks.Properties(block).TypeFlags
+	blocks := p.s.reg.Blocks
 	a := &p.abilities
-	if flags&operatorBlockFlag != 0 && (!a.Flag(AbilityInstantBuild) || a.CommandPermission == CommandPermissionAny || !a.Flag(AbilityOperatorCommands)) {
+	if attach.Operator.Of(blocks, block) && (!a.Flag(AbilityInstantBuild) || a.CommandPermission == CommandPermissionAny || !a.Flag(AbilityOperatorCommands)) {
 		return false
 	}
-	if flags&worldBuilderBlockFlag != 0 && (!a.Flag(AbilityOperatorCommands) || !p.creative()) {
+	if attach.WorldBuilder.Of(blocks, block) && (!a.Flag(AbilityOperatorCommands) || !p.creative()) {
 		p.MessageTranslated("item.worldbuilder.block.failed")
 		return false
 	}
@@ -224,17 +215,16 @@ func (p *Player) snapsWhenHeld(held ItemStack) bool {
 		return false
 	}
 	blocks := p.s.reg.Blocks
-	if blocks.Properties(block).TypeFlags&snapFlags != 0 {
+	if snapping.Of(blocks, block) {
 		return true
 	}
 	name := blocks.Name(block)
-	return strings.HasSuffix(name, "_fence") || strings.HasSuffix(name, "_pane") ||
-		strings.HasSuffix(name, "_bars") || strings.HasSuffix(name, "_wall")
+	return strings.HasSuffix(name, "_pane") || strings.HasSuffix(name, "_bars")
 }
 
-// snapFlags are BDS's BlockProperty bits of the blocks a held click keeps placing along:
-// stairs, half slabs, buttons and the world builder's blocks.
-const snapFlags = 1<<0 | 1<<1 | 1<<8 | worldBuilderBlockFlag
+// snapping are the families of blocks a held click keeps placing along; panes and bars do too,
+// but have no family of their own.
+const snapping = attach.Stairs | attach.Slab | attach.Button | attach.FenceOrWall | attach.WorldBuilder
 
 // usesBlockSneaking reports whether held still uses the clicked block while the player
 // sneaks, as BDS has it: an item tagged as an axe, a hoe or a shovel, shears and honeycomb.

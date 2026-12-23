@@ -5,17 +5,16 @@ package blockuse
 
 import (
 	"maps"
-	"strings"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
+	"github.com/helix-bedrock/helix/block/attach"
 	"github.com/helix-bedrock/helix/game/direction"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
-
-	"github.com/helix-bedrock/helix-data/blockname"
-	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // States used here.
@@ -46,22 +45,24 @@ const (
 	kindComparator
 )
 
-// kindOf returns the class of the block called name.
-func kindOf(name string) kind {
+// kindOf returns the class of a block state.
+func kindOf(blocks *registry.Blocks, block uint32) kind {
 	switch {
-	case strings.HasSuffix(name, "_door"):
+	case attach.Door.Of(blocks, block):
 		return kindDoor
-	case strings.HasSuffix(name, "trapdoor"):
+	case attach.Trapdoor.Of(blocks, block):
 		return kindTrapdoor
-	case strings.HasSuffix(name, "fence_gate"):
+	case attach.FenceGate.Of(blocks, block):
 		return kindGate
-	case name == blockname.Lever:
-		return kindLever
-	case strings.HasSuffix(name, "_button"):
+	case attach.Button.Of(blocks, block):
 		return kindButton
-	case strings.HasSuffix(name, "_repeater"):
+	}
+	switch blocks.Name(block) {
+	case blockname.Lever:
+		return kindLever
+	case blockname.PoweredRepeater, blockname.UnpoweredRepeater:
 		return kindRepeater
-	case strings.HasSuffix(name, "_comparator"):
+	case blockname.PoweredComparator, blockname.UnpoweredComparator:
 		return kindComparator
 	}
 	return kindNone
@@ -70,7 +71,7 @@ func kindOf(name string) kind {
 // Usable reports whether block is one this package gives a use to, so a click
 // on it is taken even when it does nothing.
 func Usable(blocks *registry.Blocks, block uint32) bool {
-	return kindOf(blocks.Name(block)) != kindNone
+	return kindOf(blocks, block) != kindNone
 }
 
 // Use does what using block at pos does, for a user looking along yaw. False if
@@ -78,7 +79,7 @@ func Usable(blocks *registry.Blocks, block uint32) bool {
 // and trapdoors only react to redstone. Runs: owner of the region.
 func Use(blocks *registry.Blocks, r *world.Region, pos cube.Pos, block uint32, yaw float32) bool {
 	name := blocks.Name(block)
-	switch kindOf(name) {
+	switch kindOf(blocks, block) {
 	case kindDoor:
 		return name != blockname.IronDoor && useDoor(blocks, r, pos, block)
 	case kindTrapdoor:
@@ -122,7 +123,7 @@ func Use(blocks *registry.Blocks, r *world.Region, pos cube.Pos, block uint32, y
 // Runs: owner of the region.
 func WindToggle(blocks *registry.Blocks, r *world.Region, pos cube.Pos, block uint32, powered func(cube.Pos) bool) bool {
 	name := blocks.Name(block)
-	switch kindOf(name) {
+	switch kindOf(blocks, block) {
 	case kindDoor:
 		if name == blockname.IronDoor || bit(blocks, block, statename.UpperBlockBit) || powered(pos) {
 			return false
@@ -190,7 +191,7 @@ func useDoor(blocks *registry.Blocks, r *world.Region, pos cube.Pos, block uint3
 // if it is not that way already, with its sound. A gate keeps its direction.
 // Runs: owner of the region.
 func SetPowered(blocks *registry.Blocks, r *world.Region, pos cube.Pos, block uint32, on bool) {
-	switch kindOf(blocks.Name(block)) {
+	switch kindOf(blocks, block) {
 	case kindDoor:
 		lower, lowerPos := block, pos
 		if bit(blocks, block, statename.UpperBlockBit) {
@@ -223,7 +224,7 @@ func Sound(blocks *registry.Blocks, r *world.Region, pos cube.Pos, event string,
 
 // IsDoor reports whether block is a door, which is placed in two halves.
 func IsDoor(blocks *registry.Blocks, block uint32) bool {
-	return kindOf(blocks.Name(block)) == kindDoor
+	return kindOf(blocks, block) == kindDoor
 }
 
 // DoorFits reports whether a door may stand at pos: its upper half goes in the
@@ -375,12 +376,12 @@ func (t *Ticker) QueuedTick(r *world.Region, pos cube.Pos, block uint32) {
 		}
 		return
 	}
-	if kindOf(t.blocks.Name(block)) != kindButton {
+	if kindOf(t.blocks, block) != kindButton {
 		t.BlockTicker.QueuedTick(r, pos, block)
 		return
 	}
 	now, ok := r.Block(pos, 0)
-	if !ok || kindOf(t.blocks.Name(now)) != kindButton || !bit(t.blocks, now, statename.ButtonPressedBit) {
+	if !ok || kindOf(t.blocks, now) != kindButton || !bit(t.blocks, now, statename.ButtonPressedBit) {
 		return
 	}
 	setAndUpdate(r, pos, with(t.blocks, now, statename.ButtonPressedBit, flag(false)))
@@ -497,5 +498,5 @@ func (*Ticker) PassesPlaced(uint32, uint8) bool { return true }
 
 // PassesQueued implements world.ChainLink: only doors and buttons tick.
 func (t *Ticker) PassesQueued(block uint32) bool {
-	return !IsDoor(t.blocks, block) && kindOf(t.blocks.Name(block)) != kindButton
+	return !IsDoor(t.blocks, block) && kindOf(t.blocks, block) != kindButton
 }

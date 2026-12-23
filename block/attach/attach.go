@@ -8,14 +8,13 @@ import (
 	"math"
 	"strings"
 
+	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/data"
+	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/game/direction"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
-
-	"github.com/helix-bedrock/helix-data/blockname"
-	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // The block kinds this package places, from BDS's placement rules.
@@ -86,8 +85,8 @@ func New(blocks *registry.Blocks) (*Table, error) {
 	t.ruleNames = []string{""}
 	index := map[string]uint8{"": 0}
 	for id := range t.ruled {
-		name := blocks.Name(uint32(id)) //nolint:gosec // a block state ID
-		t.ruled[id] = t.hasRule(name)
+		name := blocks.Name(uint32(id))     //nolint:gosec // a block state ID
+		t.ruled[id] = t.hasRule(uint32(id)) //nolint:gosec // a block state ID
 		rule := t.rules[name]
 		i, ok := index[rule]
 		if !ok {
@@ -326,27 +325,27 @@ func (t *Table) MayPlace(r *world.Region, pos cube.Pos, block uint32, clicked cu
 	case blockname.UnpoweredRepeater, blockname.PoweredRepeater, blockname.UnpoweredComparator, blockname.PoweredComparator:
 		return t.DiodeSurvives(r, pos)
 	}
-	if strings.HasSuffix(name, "_pressure_plate") {
+	if PressurePlate.Of(t.blocks, block) {
 		return t.DiodeSurvives(r, pos)
 	}
-	if name == blockname.Rail || name == blockname.GoldenRail || name == blockname.DetectorRail || name == blockname.ActivatorRail {
+	if IsRail(t.blocks, block) {
 		b, ok := r.Block(pos.Side(cube.FaceDown), 0)
 		return ok && t.Holds(b, cube.FaceUp, Full)
 	}
-	if strings.HasSuffix(name, "_button") {
+	if Button.Of(t.blocks, block) {
 		b, ok := r.Block(pos.Side(clicked.Opposite()), 0)
 		return ok && t.Holds(b, clicked, Full)
-	}
-	if name == blockname.StandingBanner || name == blockname.WallBanner || isSign(name) {
-		return t.bannerHeld(r, pos, block)
 	}
 	if isHangingSign(name) {
 		return t.hangingSignHeld(r, pos, block)
 	}
+	if SignOrBanner.Of(t.blocks, block) {
+		return t.bannerHeld(r, pos, block)
+	}
 	if isCake(name) {
 		return t.solidMaterial(r, pos.Side(cube.FaceDown))
 	}
-	if isCarpet(name) {
+	if t.isWoolCarpet(block) {
 		return t.notAir(r, pos.Side(cube.FaceDown))
 	}
 	if name == blockname.FlowerPot {
@@ -414,7 +413,7 @@ func (t *Table) WireOf(block uint32) uint8 {
 func (t *Table) WireFlags(block uint32) uint8 {
 	var f uint8
 	n := t.blocks.Name(block)
-	if n == blockname.Water || n == blockname.FlowingWater {
+	if IsWater(t.blocks, block) {
 		f |= wireDrowns
 	}
 	if t.Holds(block, cube.FaceUp, Full) || n == blockname.Glowstone || n == blockname.RedstoneLamp || n == blockname.LitRedstoneLamp {
@@ -476,13 +475,8 @@ func (t *Table) Solid(block uint32) bool { return t.solid[t.blocks.Name(block)] 
 // only later, for which way the torch turns.
 func (t *Table) torchMayPlace(r *world.Region, pos cube.Pos, name string) bool {
 	if b, ok := r.Block(pos, 0); ok {
-		switch t.blocks.Name(b) {
-		case blockname.Lava, blockname.FlowingLava:
+		if IsLava(t.blocks, b) || IsWater(t.blocks, b) && name != blockname.UnderwaterTorch {
 			return false
-		case blockname.Water, blockname.FlowingWater:
-			if name != blockname.UnderwaterTorch {
-				return false
-			}
 		}
 	}
 	for _, f := range direction.Clockwise() {
@@ -590,11 +584,12 @@ func (t *Table) solidMaterial(r *world.Region, pos cube.Pos) bool {
 	return ok && t.blocks.Properties(b).SolidMaterial
 }
 
-// hasRule reports whether survives has a rule for blocks named name: every other block
-// survives any neighbour change.
-func (t *Table) hasRule(name string) bool {
-	return name == blockname.StandingBanner || name == blockname.WallBanner || isSign(name) || isCake(name) ||
-		isCarpet(name) || name == blockname.FlowerPot || isFrame(name) || isCluster(name) || isHangingSign(name) || t.kinds[name] != ""
+// hasRule reports whether Survives has a rule for block: every other block survives any
+// neighbour change.
+func (t *Table) hasRule(block uint32) bool {
+	name := t.blocks.Name(block)
+	return SignOrBanner.Of(t.blocks, block) || t.isWoolCarpet(block) || isCake(name) || name == blockname.FlowerPot ||
+		isFrame(name) || isCluster(name) || t.kinds[name] != ""
 }
 
 // Survives reports whether the block at pos still has its holder after the block
@@ -604,7 +599,11 @@ func (t *Table) Survives(r *world.Region, pos, from cube.Pos, block uint32) bool
 		return true
 	}
 	states := t.blocks.States(block)
-	if n := t.blocks.Name(block); n == blockname.StandingBanner || n == blockname.WallBanner || isSign(n) {
+	if isHangingSign(t.blocks.Name(block)) {
+		above := pos.Side(cube.FaceUp)
+		return from != above || !loaded(r, above) || t.hangingSignHeld(r, pos, block)
+	}
+	if SignOrBanner.Of(t.blocks, block) {
 		holder, ok := t.bannerHolder(pos, block)
 		return from != holder || !loaded(r, holder) || (ok && t.solidMaterial(r, holder))
 	}
@@ -612,7 +611,7 @@ func (t *Table) Survives(r *world.Region, pos, from cube.Pos, block uint32) bool
 		below := pos.Side(cube.FaceDown)
 		return from != below || !loaded(r, below) || t.solidMaterial(r, below)
 	}
-	if isCarpet(t.blocks.Name(block)) {
+	if t.isWoolCarpet(block) {
 		below := pos.Side(cube.FaceDown)
 		return from != below || !loaded(r, below) || t.notAir(r, below)
 	}
@@ -632,10 +631,6 @@ func (t *Table) Survives(r *world.Region, pos, from cube.Pos, block uint32) bool
 		}
 		b, ok := r.Block(holder, 0)
 		return ok && t.Supports(b, face)
-	}
-	if isHangingSign(t.blocks.Name(block)) {
-		above := pos.Side(cube.FaceUp)
-		return from != above || !loaded(r, above) || t.hangingSignHeld(r, pos, block)
 	}
 	switch t.kinds[t.blocks.Name(block)] {
 	case kindTorch:
@@ -725,11 +720,12 @@ func (t *Table) clusterMayPlace(r *world.Region, pos cube.Pos, clicked cube.Face
 	return ok && t.blocks.Name(below) != blockname.GrassPath
 }
 
-// isCarpet reports whether name is a wool carpet. BDS's carpet stands on any block but air
+// isWoolCarpet reports whether block is a wool carpet. BDS's carpet stands on any block but air
 // (water, a dirt path, leaves, a pane), for placing and staying alike. Moss and pale moss
 // carpets have rules of their own.
-func isCarpet(name string) bool {
-	return strings.HasSuffix(name, "_carpet") && name != blockname.MossCarpet && name != blockname.PaleMossCarpet
+func (t *Table) isWoolCarpet(block uint32) bool {
+	name := t.blocks.Name(block)
+	return Carpet.Of(t.blocks, block) && name != blockname.MossCarpet && name != blockname.PaleMossCarpet
 }
 
 // notAir reports whether the block at pos is loaded and not air.
@@ -760,13 +756,8 @@ func (t *Table) frameHolder(pos cube.Pos, block uint32) (cube.Pos, bool) {
 	return pos.Side(cube.Face(f).Opposite()), true
 }
 
-// isSign reports whether name is a standing or wall sign, which SignBlock's canSurvive holds
-// up the way a banner is: by solid material below or behind.
-func isSign(name string) bool {
-	return strings.HasSuffix(name, "standing_sign") || strings.HasSuffix(name, "wall_sign")
-}
-
-// isHangingSign reports whether name is a hanging sign.
+// isHangingSign reports whether name is a hanging sign. The other signs are held the way a
+// banner is: by solid material below or behind.
 func isHangingSign(name string) bool { return strings.HasSuffix(name, "_hanging_sign") }
 
 // hangingSignHeld is HangingSignBlock's canSurvive: one hanging from a side always stays,

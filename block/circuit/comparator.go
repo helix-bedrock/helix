@@ -4,13 +4,12 @@ import (
 	"maps"
 	"strings"
 
+	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/data"
+	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/redstone"
 	"github.com/helix-bedrock/world/cube"
-
-	"github.com/helix-bedrock/helix-data/blockname"
-	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/world/nbtkey"
 )
 
@@ -31,39 +30,27 @@ const (
 	joinNotFront
 )
 
-// joinOf is how wire connects to the block called name. Levers, buttons, plates
+// joinOf is how wire connects to a block of class k. Levers, buttons, plates
 // and the block of redstone connect through their producer component in BDS.
-func joinOf(name string) join {
-	switch name {
-	case blockname.RedstoneWire, blockname.RedstoneTorch, blockname.UnlitRedstoneTorch, blockname.PoweredComparator, blockname.UnpoweredComparator, blockname.RedstoneBlock, blockname.Lever,
-		blockname.Jukebox, blockname.Lectern, blockname.DaylightDetector,
-		blockname.DaylightDetectorInverted, blockname.DetectorRail, blockname.TrappedChest,
-		blockname.Bell, blockname.TripwireHook, blockname.Target, blockname.SculkSensor,
-		blockname.CalibratedSculkSensor:
+func joinOf(k kind) join {
+	switch k {
+	case kindWire, kindTorch, kindComparator, kindBlock, kindLever, kindJukebox, kindLectern, kindDaylight,
+		kindDetectorRail, kindTrapped, kindBell, kindHook, kindTarget, kindSculk, kindButton, kindPlate, kindRod:
 		return joinAll
-	case blockname.PoweredRepeater, blockname.UnpoweredRepeater:
+	case kindRepeater:
 		return joinLine
-	case blockname.Observer:
+	case kindObserver:
 		return joinFacing
-	case blockname.Piston, blockname.StickyPiston:
+	case kindPiston:
 		return joinNotFront
-	}
-	switch {
-	case strings.HasSuffix(name, "_button"), strings.HasSuffix(name, "_pressure_plate"),
-		strings.HasSuffix(name, "lightning_rod"):
-		return joinAll
 	}
 	return joinNone
 }
 
-// signalSource is whether the block called name gives power. A conductor that does
+// signalSource is whether a block of class k gives power. A conductor that does
 // stops nothing: wire steps past it.
-func signalSource(name string) bool {
-	switch name {
-	case blockname.Bell, blockname.Piston, blockname.StickyPiston:
-		return false
-	}
-	return joinOf(name) != joinNone
+func signalSource(k kind) bool {
+	return k != kindBell && k != kindPiston && joinOf(k) != joinNone
 }
 
 // What a comparator reads from a block, from BDS's getComparatorSignal.
@@ -102,60 +89,55 @@ const (
 	sizePot     = 1
 )
 
-// signalOf is what a comparator reads from the block called name.
-func signalOf(name string) signal {
+// signalOf is what a comparator reads from the block called name, of class k.
+func signalOf(name string, k kind) signal {
 	if containerSize(name) != 0 {
 		return signalContainer
 	}
-	switch name {
-	case blockname.Composter:
-		return signalComposter
-	case blockname.Cauldron:
-		return signalCauldron
-	case blockname.Cake:
-		return signalCake
-	case blockname.EndPortalFrame:
-		return signalPortalFrame
-	case blockname.Beehive, blockname.BeeNest:
-		return signalHive
-	case blockname.RespawnAnchor:
-		return signalAnchor
-	case blockname.DetectorRail:
+	if sig, ok := ownSignals[name]; ok {
+		return sig
+	}
+	switch k {
+	case kindDetectorRail:
 		return signalDetectorRail
-	case blockname.Jukebox, blockname.Crafter, blockname.Lectern, blockname.ChiseledBookshelf, blockname.SculkSensor, blockname.CalibratedSculkSensor, blockname.CreakingHeart,
-		blockname.CommandBlock, blockname.ChainCommandBlock, blockname.RepeatingCommandBlock:
+	case kindJukebox, kindLectern, kindSculk, kindCommand:
 		return signalEntity
-	case blockname.Frame, blockname.GlowFrame:
-		return signalFrame
+	case kindBulb:
+		return signalBulb
+	case kindShelf:
+		return signalUnbuilt
 	}
 	switch {
 	case strings.HasSuffix(name, "candle_cake"):
 		return signalCandleCake
-	case strings.HasSuffix(name, "copper_bulb"):
-		return signalBulb
-	case strings.HasSuffix(name, "_shelf"), strings.HasSuffix(name, "copper_golem_statue"):
+	case strings.HasSuffix(name, "copper_golem_statue"):
 		return signalUnbuilt
 	}
 	return signalNone
 }
 
+// ownSignals are the blocks with a comparator signal that have no redstone class for it.
+var ownSignals = map[string]signal{
+	blockname.Composter: signalComposter, blockname.Cauldron: signalCauldron, blockname.Cake: signalCake,
+	blockname.EndPortalFrame: signalPortalFrame, blockname.Beehive: signalHive, blockname.BeeNest: signalHive,
+	blockname.RespawnAnchor: signalAnchor, blockname.Crafter: signalEntity, blockname.ChiseledBookshelf: signalEntity,
+	blockname.CreakingHeart: signalEntity, blockname.Frame: signalFrame, blockname.GlowFrame: signalFrame,
+}
+
+// containerSizes is how many slots each container a comparator reads has.
+var containerSizes = map[string]int{
+	blockname.Hopper: sizeHopper, blockname.BrewingStand: sizeBrewing, blockname.Dispenser: sizeDropper, blockname.Dropper: sizeDropper,
+	blockname.Furnace: sizeFurnace, blockname.LitFurnace: sizeFurnace, blockname.BlastFurnace: sizeFurnace,
+	blockname.LitBlastFurnace: sizeFurnace, blockname.Smoker: sizeFurnace, blockname.LitSmoker: sizeFurnace,
+	blockname.Chest: sizeChest, blockname.TrappedChest: sizeChest, blockname.EnderChest: sizeChest, blockname.Barrel: sizeChest,
+	blockname.DecoratedPot: sizePot,
+}
+
 // containerSize is how many slots the block called name has, 0 if it is no
 // container a comparator reads. BDS divides by this whatever the slots hold.
 func containerSize(name string) int {
-	switch name {
-	case blockname.Hopper:
-		return sizeHopper
-	case blockname.Furnace, blockname.LitFurnace, blockname.BlastFurnace,
-		blockname.LitBlastFurnace, blockname.Smoker, blockname.LitSmoker:
-		return sizeFurnace
-	case blockname.BrewingStand:
-		return sizeBrewing
-	case blockname.Dispenser, blockname.Dropper:
-		return sizeDropper
-	case blockname.Chest, blockname.TrappedChest, blockname.EnderChest, blockname.Barrel:
-		return sizeChest
-	case blockname.DecoratedPot:
-		return sizePot
+	if size, ok := containerSizes[name]; ok {
+		return size
 	}
 	if strings.HasSuffix(name, "shulker_box") || strings.HasSuffix(name, "copper_chest") {
 		return sizeChest

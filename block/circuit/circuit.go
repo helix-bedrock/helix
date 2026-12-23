@@ -221,10 +221,11 @@ func NewTicker(reg *registry.Registry, attached *attach.Table, fall FallFunc, ne
 	t.reads, t.arms = make([]bool, n), make([]bool, n)
 	for id := range uint32(n) { //nolint:gosec // states fit
 		name := blocks.Name(id)
-		t.kinds[id] = kindOf(name)
-		t.joins[id] = joinOf(name)
-		t.signals[id] = signalOf(name)
-		t.reads[id] = readsThrough(flags[name]) && !signalSource(name)
+		k := kindOf(blocks, id)
+		t.kinds[id] = k
+		t.joins[id] = joinOf(k)
+		t.signals[id] = signalOf(name, k)
+		t.reads[id] = readsThrough(flags[name]) && !signalSource(k)
 		t.arms[id] = name == blockname.PistonArmCollision || name == blockname.StickyPistonArmCollision
 		answer := table[name].Power
 		if c := table[name]; c.State != "" {
@@ -232,7 +233,7 @@ func NewTicker(reg *registry.Registry, attached *attach.Table, fall FallFunc, ne
 		}
 		switch answer {
 		case "conductor":
-			t.power[id], t.stops[id] = redstone.PowerConductor, !signalSource(name)
+			t.power[id], t.stops[id] = redstone.PowerConductor, !signalSource(k)
 		case "insulator":
 			t.power[id] = redstone.PowerInsulator
 		}

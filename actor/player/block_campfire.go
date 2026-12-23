@@ -6,15 +6,13 @@ import (
 	"strconv"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/nbtkey"
-
-	"github.com/helix-bedrock/helix-data/blockname"
-
-	"github.com/helix-bedrock/helix-data/itemname"
-	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // Campfires and soul campfires, from BDS 1.26.60: the block entity (tick, cooking one slot,
@@ -53,14 +51,6 @@ var shovels = map[string]bool{
 // isCampfireName reports whether name is a campfire or soul campfire.
 func isCampfireName(name string) bool {
 	return name == blockname.Campfire || name == blockname.SoulCampfire
-}
-
-// isFireName reports whether name is fire or soul fire.
-func isFireName(name string) bool { return name == blockname.Fire || name == blockname.SoulFire }
-
-// isWaterName reports whether name is water, still or flowing.
-func isWaterName(name string) bool {
-	return name == blockname.Water || name == blockname.FlowingWater
 }
 
 // Campfire is a campfire's or soul campfire's block entity: the four items cooking on it and

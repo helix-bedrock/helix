@@ -4,13 +4,13 @@ import (
 	"strings"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
+	"github.com/helix-bedrock/helix/block/attach"
 	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
-
-	"github.com/helix-bedrock/helix-data/blockname"
-	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // Camera shapes, BDS's camera collision shape of a block: what stops a camera ray (the trial
@@ -58,13 +58,9 @@ func cameraRuleOf(name string) cameraRule {
 
 // thinBlock reports a block type with a ray thickness, which a ray skipping thin blocks
 // passes through: carpets, redstone wire, rails and snow layers.
-func thinBlock(name string) bool {
-	switch name {
-	case blockname.RedstoneWire, blockname.Rail, blockname.GoldenRail, blockname.DetectorRail,
-		blockname.ActivatorRail, blockname.SnowLayer, blockname.MossCarpet:
-		return true
-	}
-	return strings.HasSuffix(name, "_carpet")
+func thinBlock(blocks *registry.Blocks, block uint32) bool {
+	name := blocks.Name(block)
+	return name == blockname.RedstoneWire || name == blockname.SnowLayer || attach.Carpet.Of(blocks, block) || attach.IsRail(blocks, block)
 }
 
 // cameraShape is the camera shape of block b at pos inside its block, and false for a block
@@ -106,7 +102,7 @@ func (s *Host) cameraClip(r *world.Region, from, to mgl32.Vec3) (float64, cube.P
 	}
 	var one [1]registry.Box
 	return shape.Ray(r, from, to, limit, func(r *world.Region, pos cube.Pos, b uint32) []registry.Box {
-		if thinBlock(s.reg.Blocks.Name(b)) {
+		if thinBlock(s.reg.Blocks, b) {
 			return nil
 		}
 		box, ok := s.cameraShape(r, pos, b)

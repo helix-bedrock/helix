@@ -11,13 +11,12 @@ import (
 	"math/rand/v2"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
-
-	"github.com/helix-bedrock/helix-data/blockname"
-	"github.com/helix-bedrock/helix-data/statename"
 )
 
 const (
@@ -118,11 +117,15 @@ func icicleKind(k Kind) Kind {
 	return KindIcicleStandingTip
 }
 
+// Is reports whether the block called name is of this package's family: pointed dripstone or an
+// icicle, which grow, hang and fall alike.
+func Is(name string) bool { return name == blockname.PointedDripstone || name == blockname.Icicle }
+
 // kindOf reads one state.
 func kindOf(blocks *registry.Blocks, id uint32) Kind {
 	states := blocks.States(id)
-	switch blocks.Name(id) {
-	case blockname.PointedDripstone, blockname.Icicle:
+	switch name := blocks.Name(id); {
+	case Is(name):
 		var k Kind
 		th, _ := states[statename.DripstoneThickness].(string)
 		hanging, _ := states[statename.Hanging].(uint8)
@@ -136,17 +139,17 @@ func kindOf(blocks *registry.Blocks, id uint32) Kind {
 		default:
 			k = KindHanging
 		}
-		if blocks.Name(id) == blockname.Icicle {
+		if name == blockname.Icicle {
 			return icicleKind(k)
 		}
 		return k
-	case blockname.Cauldron:
+	case name == blockname.Cauldron:
 		return KindCauldron
-	case blockname.Water, blockname.Lava:
+	case name == blockname.Water || name == blockname.Lava:
 		if depth, _ := states[statename.LiquidDepth].(int32); depth != 0 {
 			return KindOther
 		}
-		if blocks.Name(id) == blockname.Lava {
+		if name == blockname.Lava {
 			return KindLava
 		}
 		return KindWater

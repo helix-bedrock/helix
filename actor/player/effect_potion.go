@@ -4,9 +4,9 @@ import (
 	"math"
 
 	"github.com/go-gl/mathgl/mgl32"
-
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/helix/block/attach"
 	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
@@ -370,12 +370,12 @@ func (t *Projectile) douseFire(r *world.Region, hit projectileHit) {
 		if !ok {
 			continue
 		}
-		switch name := t.s.reg.Blocks.Name(b); {
-		case isFireName(name):
+		switch {
+		case attach.IsFire(t.s.reg.Blocks, b):
 			if r.SetBlock(at, 0, t.s.reg.Blocks.Air()) {
 				r.UpdateNeighbours(at)
 			}
-		case isCampfireName(name):
+		case isCampfireName(t.s.reg.Blocks.Name(b)):
 			if t.s.fire != nil {
 				t.s.fire.DouseCampfire(r, at, false)
 			}

@@ -5,10 +5,9 @@ import (
 	"math"
 
 	"github.com/go-gl/mathgl/mgl32"
-
-	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix/actor/projectile"
+	"github.com/helix-bedrock/helix/block/attach"
 	"github.com/helix-bedrock/helix/game/direction"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
@@ -378,8 +377,7 @@ func (t *Projectile) lightInside(r *world.Region, pos mgl32.Vec3) {
 		t.s.fire.LightCandle(r, at)
 		return
 	}
-	switch t.s.reg.Blocks.Name(b) {
-	case blockname.Campfire, blockname.SoulCampfire:
+	if isCampfireName(t.s.reg.Blocks.Name(b)) {
 		var c campfireTouch
 		t.s.touchCampfire(&c, at, b)
 		if c.unlit {
@@ -394,11 +392,7 @@ func (t *Projectile) inFire(r *world.Region, pos mgl32.Vec3) bool {
 	if !ok {
 		return false
 	}
-	switch t.s.reg.Blocks.Name(b) {
-	case blockname.Fire, blockname.SoulFire, blockname.Lava, blockname.FlowingLava:
-		return true
-	}
-	return false
+	return attach.IsFire(t.s.reg.Blocks, b) || attach.IsLava(t.s.reg.Blocks, b)
 }
 
 // fly is one tick of what it does. BDS tells clients only where it is: they fly it themselves
@@ -510,7 +504,7 @@ func (s *Host) inWater(r *world.Region, pos mgl32.Vec3) bool {
 	if _, column := s.shapes().BubbleColumn(b); column {
 		return true
 	}
-	return isWaterName(s.reg.Blocks.Name(b))
+	return attach.IsWater(s.reg.Blocks, b)
 }
 
 // checkSeparated is BDS's look for its owner: once its path grown by a block holds no part

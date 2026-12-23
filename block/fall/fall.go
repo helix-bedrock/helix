@@ -14,13 +14,12 @@ package fall
 import (
 	"strings"
 
+	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/data"
+	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
-
-	"github.com/helix-bedrock/helix-data/blockname"
-	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // Kind is how a block state falls.
@@ -51,15 +50,12 @@ const (
 	delayStuck = 2
 )
 
-// Materials the rules read (BDS MaterialType, blocks.json (block_materials)).
+// Materials the rules read, beside the ones package registry names.
 const (
 	materialAir           = 0
-	materialWater         = 5
-	materialLava          = 6
 	materialLeaves        = 7
 	materialPlant         = 8
 	materialIce           = 13
-	materialBubble        = 18
 	materialBarrier       = 19
 	materialStructureVoid = 22
 )
@@ -164,7 +160,7 @@ func New(blocks *registry.Blocks, support SupportFunc) (*Table, error) {
 			replaceable: b == t.air || replaceable[name],
 			snowlogs:    props.Precipitation == data.PrecipitationSnowlogging,
 			free: free[name] || m == materialAir || m == materialPlant || m == materialStructureVoid ||
-				m == materialWater || m == materialLava || m == materialBubble,
+				m == registry.MaterialWater || m == registry.MaterialLava || m == registry.MaterialBubbleColumn,
 		}
 		switch {
 		case fallingNames[name] || strings.HasSuffix(name, "_concrete_powder"):
@@ -276,7 +272,7 @@ func (t *Table) SetSnowSupport(f SupportFunc) { t.snowSupport = f }
 // snow layer also stops over water.
 func (t *Table) StopsFalling(r *world.Region, pos cube.Pos, block uint32, onGround bool) bool {
 	if t.state(block).kind == Snow {
-		if below, ok := r.Block(pos.Side(cube.FaceDown), 0); ok && t.state(below).material == materialWater {
+		if below, ok := r.Block(pos.Side(cube.FaceDown), 0); ok && t.state(below).material == registry.MaterialWater {
 			return true
 		}
 	}

@@ -4,16 +4,15 @@ import (
 	"math"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/entityname"
+	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
-
-	"github.com/helix-bedrock/helix-data/blockname"
-	"github.com/helix-bedrock/helix-data/entityname"
-	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // Burning, from BDS 1.26.60: fire and soul fire blocks and lava hurt what is inside them and
@@ -91,14 +90,14 @@ func (s *Host) touching(r *world.Region, lo, hi mgl32.Vec3) burnContact {
 				if k := s.contactOf(b); k != contactNone && (c.contact == contactNone || k == contactCactus) {
 					c.contact = k
 				}
-				switch blocks.Name(b) {
-				case blockname.Campfire, blockname.SoulCampfire:
+				switch name := blocks.Name(b); {
+				case isCampfireName(name):
 					s.touchCampfire(&c.campfire, pos, b)
 					continue
-				case blockname.Fire:
+				case name == blockname.Fire:
 					c.fire = max(c.fire, fireBlockDamage)
 					continue
-				case blockname.SoulFire:
+				case name == blockname.SoulFire:
 					c.fire = max(c.fire, soulFireDamage)
 					continue
 				}

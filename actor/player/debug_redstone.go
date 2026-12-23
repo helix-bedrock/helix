@@ -3,12 +3,13 @@ package player
 import (
 	"image/color"
 	"strconv"
-	"strings"
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/statename"
+	"github.com/helix-bedrock/helix/block/attach"
 	"github.com/helix-bedrock/helix/block/circuit"
+	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/world/cube"
@@ -193,21 +194,21 @@ func (v *redstoneView) flatLabel(pos cube.Pos, block uint32) {
 	} else {
 		text = string(v.text)
 	}
-	at := flatFloorAt(pos, redstoneSurface(v.s.reg.Blocks.Name(block)), redstoneTextYaw)
+	at := flatFloorAt(pos, redstoneSurface(v.s.reg.Blocks, block), redstoneTextYaw)
 	v.things = v.add(key, debugShape{kind: protocol.PrimitiveShapeText, at: at, colour: hitboxColour, text: text, flat: true, rot: mgl32.Vec3{90, redstoneTextYaw, 0}}, v.at, v.things)
 }
 
 // redstoneSurface is how high the top of a redstone block is, in blocks, where its flat
 // label lies: on the floor for wire and rails, on the slab for repeaters and comparators.
-func redstoneSurface(name string) float32 {
-	switch {
+func redstoneSurface(blocks *registry.Blocks, block uint32) float32 {
+	switch name := blocks.Name(block); {
 	case name == blockname.RedstoneWire || circuit.IsRail(name):
 		return 0
 	case circuit.IsRepeater(name) || circuit.IsComparator(name):
 		return redstoneSlab
 	case circuit.IsDaylightDetector(name):
 		return redstoneDaylight
-	case strings.HasSuffix(name, "_pressure_plate"):
+	case attach.PressurePlate.Of(blocks, block):
 		return redstonePlate
 	}
 	return 1
