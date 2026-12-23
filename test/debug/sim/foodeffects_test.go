@@ -4,11 +4,17 @@ import (
 	"context"
 	"fmt"
 	"math"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/entityname"
+	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/debug/sim"
+	"github.com/helix-bedrock/world/cube"
 )
 
 // vitalsLine is a player's health of its maximum, hunger, saturation and exhaustion.
@@ -157,4 +163,52 @@ func TestHealthOverRejoin(t *testing.T) {
 			t.Errorf("health %v of %v after coming back, want 38 of 40", p.Health(), p.MaxHealth())
 		}
 	})
+}
+
+// TestEggSetsTrialSpawner uses a spawn egg on trial spawners. Measured on BDS 1.26.70: it is used up, no mob appears,
+// both configs have its mob alone, and the spawner waits for players with it.
+func TestEggSetsTrialSpawner(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
+	defer cancel()
+	s := startSteps(ctx, t, t.TempDir())
+	defer s.close(t)
+	at := cube.Pos{8, 100, 8}
+	runLines(t, s.w, []string{
+		"gamemode survival @a", "gamerule domobspawning false",
+		fmt.Sprintf("setblock %d %d %d %s", at[0], at[1], at[2], blockname.TrialSpawner),
+	})
+	for _, c := range []struct{ mob, egg string }{{entityname.Husk, itemname.HuskSpawnEgg}, {entityname.Pig, itemname.PigSpawnEgg}} {
+		mob := c.mob
+		s.do(ctx, t, step{at: at, face: cube.FaceUp, hold: c.egg + " 2"})
+		sprint(t, s.w.Dim.Scheduler(), 2)
+		onPlayer(ctx, t, s.w, s.bot, func(p *player.Player) {
+			if n := p.Held().Count; n != 1 {
+				t.Errorf("%s: %d eggs left, want 1", mob, n)
+			}
+			r := p.Entity().Region()
+			be, _ := r.BlockEntity(at)
+			sp, ok := be.(*player.TrialSpawner)
+			if !ok {
+				t.Errorf("%s: a %T at the spawner", mob, be)
+				return
+			}
+			saved := fmt.Sprint(sp.SaveData(at))
+			if n := strings.Count(saved, "spawn_potentials:[map[data:map[entity:map[id:"+mob+"]] weight:1]]"); n != 2 {
+				t.Errorf("%s: %d configs with it alone, want 2: %s", mob, n, saved)
+			}
+			if !strings.Contains(saved, "spawn_data:map[TypeId:"+mob+" Weight:1]") {
+				t.Errorf("%s: not the next mob: %s", mob, saved)
+			}
+			b, _ := r.Block(at, 0)
+			if st := p.Host().Registry().Blocks.States(b)[statename.TrialSpawnerState]; st != int32(1) {
+				t.Errorf("%s: state %v, want 1", mob, st)
+			}
+			for _, e := range r.AppendEntities(nil) {
+				if _, ok := e.Owner().(*player.Mob); ok {
+					t.Errorf("%s: a mob appeared", mob)
+				}
+			}
+		})
+	}
 }

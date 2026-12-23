@@ -219,7 +219,7 @@ func readTrialConfig(c trialConfig, m map[string]any) trialConfig {
 			ent, _ := saved[trialKeyEntity].(map[string]any)
 			if id, ok := ent[trialKeyEntityID].(string); ok {
 				mb := readTrialMob(id, ent, saved)
-				mb.weight = trialWeight(entry, 1)
+				mb.weight = trialWeight(entry, trialMobWeight)
 				c.mobs = append(c.mobs, mb)
 			}
 		}

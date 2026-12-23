@@ -44,6 +44,8 @@ import (
 
 // Trial spawner values (BDS 1.26.70).
 const (
+	// trialMobWeight is the weight of a mob given none.
+	trialMobWeight = 1
 	// trialRequiredRange is the default range, in blocks, players are found in.
 	trialRequiredRange = 14
 	// trialScanInterval is the ticks between player scans.
@@ -360,6 +362,22 @@ func trialPickDue(now, end int64, cooldown int32) bool {
 // trialEjectDue reports a tick a reward is thrown on: every 30 ticks counted from the finish.
 func trialEjectDue(now, end int64, cooldown int32) bool {
 	return (now-(end-int64(cooldown)))%trialEjectInterval == 0
+}
+
+// SetEntity makes typ the only mob of both configs, which keep the rest, and starts the spawner
+// afresh, as a spawn egg does on BDS 1.26.70.
+func (t *TrialSpawner) SetEntity(r *world.Region, pos cube.Pos, typ string) {
+	for _, c := range []*trialConfig{&t.normal, &t.ominous} {
+		// The config is the spawner's own now, no longer the one it was named by.
+		c.name, c.mobs = "", []trialMob{{typ: typ, weight: trialMobWeight}}
+	}
+	t.clearRun()
+	t.cooldownEnd, t.selectedLoot, t.spawnData = 0, "", nil
+	r.SendBlockEntity(pos)
+	if block, ok := r.Block(pos, 0); ok {
+		_, ominous := t.trialBlock(block)
+		t.setBlock(r, pos, block, trialInactive, ominous)
+	}
 }
 
 // clearRun forgets the run: counters, players, tracked mobs and the next spawn time. True

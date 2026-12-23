@@ -10,7 +10,6 @@ import (
 	"github.com/helix-bedrock/entity/definition"
 	"github.com/helix-bedrock/entity/path"
 	"github.com/helix-bedrock/entity/spawn"
-	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix/world"
@@ -356,6 +355,12 @@ func spawnEggMob(item string) string {
 	return name
 }
 
+// eggSettable is a block entity whose mob a spawn egg sets: a spawner or a trial spawner.
+type eggSettable interface {
+	// SetEntity makes typ the mob it spawns. Runs: owner of its chunk.
+	SetEntity(r *world.Region, pos cube.Pos, typ string)
+}
+
 // useSpawnEgg is a spawn egg used on a block: it sets a spawner's mob, else spawns its mob on
 // the clicked face. False if nothing happened.
 func (p *Player) useSpawnEgg(r *world.Region, clicked cube.Pos, face int32, held ItemStack) bool {
@@ -363,15 +368,12 @@ func (p *Player) useSpawnEgg(r *world.Region, clicked cube.Pos, face int32, held
 	if typ == "" || !p.s.CanSpawnMob(typ) {
 		return false
 	}
-	if b, ok := r.Block(clicked, 0); ok && p.s.reg.Blocks.Name(b) == blockname.MobSpawner {
-		be, ok := r.BlockEntity(clicked)
-		sp, isSpawner := be.(*MobSpawner)
-		if !ok || !isSpawner {
-			return false
+	if be, ok := r.BlockEntity(clicked); ok {
+		if sp, ok := be.(eggSettable); ok {
+			sp.SetEntity(r, clicked, typ)
+			p.useUpHeld()
+			return true
 		}
-		sp.SetEntity(r, clicked, typ)
-		p.useUpHeld()
-		return true
 	}
 	pos := clicked.Side(cube.Face(face))
 	at := blockVec(pos).Add(mgl32.Vec3{0.5, 0, 0.5})
