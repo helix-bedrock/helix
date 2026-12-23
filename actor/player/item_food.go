@@ -452,8 +452,11 @@ func vanillaEat(p *Player, held ItemStack, food FoodItem) {
 	p.sendUseDone(held, packet.UseItemEat)
 	// BDS runs the food's on_use_action before it is eaten, so the burp is heard where the
 	// player arrives.
-	if food.OnUseAction == onUseChorusTeleport {
+	switch food.OnUseAction {
+	case onUseChorusTeleport:
 		p.chorusTeleport(food.OnUseRange)
+	case onUseSuspiciousStew:
+		p.stewEffect(held)
 	}
 	p.feed(food.Nutrition, food.SaturationModifier)
 	if r := p.entity.Region(); r != nil {
@@ -478,6 +481,39 @@ func vanillaEat(p *Player, held ItemStack, food FoodItem) {
 		p.StartCooldown(food.CooldownType, food.CooldownTime)
 	}
 	p.flush()
+}
+
+// stewEffects are what a suspicious stew gives, by its aux value, which its recipe sets from the
+// flower: matches BDS 1.26.70.
+var stewEffects = [...]struct {
+	// effect is an effect ID, always at its first level.
+	effect int32
+	// ticks is how long it lasts.
+	ticks int32
+}{
+	{EffectNightVision, 100},   // poppy
+	{EffectJumpBoost, 100},     // cornflower
+	{EffectWeakness, 140},      // tulips
+	{EffectBlindness, 140},     // azure bluet
+	{EffectPoison, 220},        // lily of the valley
+	{EffectSaturation, 6},      // dandelions
+	{EffectSaturation, 6},      // blue orchid
+	{EffectFireResistance, 60}, // allium
+	{EffectRegeneration, 140},  // oxeye daisy
+	{EffectWither, 140},        // wither rose
+	{EffectNightVision, 100},   // torchflower
+	{EffectBlindness, 140},     // open eyeblossom
+	{EffectNausea, 140},        // closed eyeblossom
+}
+
+// stewEffect gives the player the effect of the suspicious stew it eats; none for a stew of an
+// unknown flower.
+func (p *Player) stewEffect(stew ItemStack) {
+	if stew.Meta < 0 || int(stew.Meta) >= len(stewEffects) {
+		return
+	}
+	e := stewEffects[stew.Meta]
+	p.AddEffect(e.effect, 0, e.ticks)
 }
 
 // feed is BDS's eat: hunger goes up, saturation may not pass hunger, and saturation

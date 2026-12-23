@@ -7,6 +7,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/helix/game/effect"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/world/mcdb"
@@ -215,7 +216,9 @@ func TestCrafterMakesSpecials(t *testing.T) {
 	p, d := machineWorld(t)
 	p.s.maps = newMapStore(nil)
 	c, chest, at := crafterAt(t, p, d)
-	worn := func(damage int32) ItemStack { return withDamage(ItemStack{Name: itemname.IronPickaxe, Count: 1}, damage) }
+	worn := func(damage int32) ItemStack {
+		return withDamage(ItemStack{Name: itemname.IronPickaxe, Count: 1}, damage)
+	}
 	brick := ItemStack{Name: itemname.Brick, Count: 1}
 	onRegion(d, func(r *world.Region) {
 		charted := withTag(ItemStack{Name: itemname.FilledMap, Count: 1}, mapTagUUID, p.s.createMaps(mcdb.Overworld, at, 0).id)
@@ -250,4 +253,60 @@ func TestCrafterMakesSpecials(t *testing.T) {
 			}
 		}
 	})
+}
+
+// TestStewAndArrowRecipes checks every flower's stew gives an effect when eaten, and that the arrows made with a lingering
+// potion carry that potion.
+func TestStewAndArrowRecipes(t *testing.T) {
+	t.Parallel()
+	p, d := machineWorld(t)
+	freeze(d)
+	p.flush = func() {}
+	if food := foodTable(p.s.reg.Items)[itemname.SuspiciousStew]; food.OnUseAction != onUseSuspiciousStew {
+		t.Fatalf("a suspicious stew does %q", food.OnUseAction)
+	}
+	stews, arrows := 0, 0
+	pk := p.s.reg.Crafting.Packet()
+	ids := make([]uint32, 0, len(pk.ShapedRecipes)+len(pk.ShapelessRecipes))
+	for i := range pk.ShapedRecipes {
+		ids = append(ids, pk.ShapedRecipes[i].RecipeNetworkID)
+	}
+	for i := range pk.ShapelessRecipes {
+		ids = append(ids, pk.ShapelessRecipes[i].RecipeNetworkID)
+	}
+	for _, id := range ids {
+		r, ok := p.s.Recipes().Recipe(id)
+		if !ok || len(r.Output) != 1 {
+			continue
+		}
+		switch made := itemFromNetwork(p.s.reg, r.Output[0]); made.Name {
+		case itemname.SuspiciousStew:
+			stews++
+			p.effects = effect.List{}
+			p.SetFood(Food{Hunger: 6})
+			runIn(t, d, func(*world.Region) { p.stewEffect(made) })
+			if stewEffects[made.Meta].effect == EffectSaturation {
+				// Works at once and is not kept.
+				if p.Food().Hunger <= 6 {
+					t.Errorf("%s: hunger %v", r.ID, p.Food().Hunger)
+				}
+				continue
+			}
+			if got := p.Effects(); len(got) != 1 || got[0].ID != stewEffects[made.Meta].effect || got[0].Duration != stewEffects[made.Meta].ticks {
+				t.Errorf("%s: effects %+v", r.ID, got)
+			}
+		case itemname.Arrow:
+			for _, in := range r.Ingredients() {
+				if in.Name == itemname.LingeringPotion {
+					arrows++
+					if made.Count != 8 || int32(made.Meta) != in.Meta+1 {
+						t.Errorf("%s: %d arrows of potion %d from potion %d", r.ID, made.Count, made.Meta-1, in.Meta)
+					}
+				}
+			}
+		}
+	}
+	if stews < len(stewEffects) || arrows < 40 {
+		t.Errorf("%d stews and %d tipped arrows", stews, arrows)
+	}
 }

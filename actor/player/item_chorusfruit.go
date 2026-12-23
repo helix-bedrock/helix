@@ -20,7 +20,7 @@ import (
 const (
 	// onUseChorusTeleport is the on_use_action that teleports.
 	onUseChorusTeleport = "chorus_teleport"
-	// onUseSuspiciousStew is the suspicious stew's on_use_action, not built here.
+	// onUseSuspiciousStew is the suspicious stew's on_use_action: the effect of its flower.
 	onUseSuspiciousStew = "suspicious_stew_effect"
 	// chorusTries is how many random places are tried.
 	chorusTries = 16
