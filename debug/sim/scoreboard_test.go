@@ -2,6 +2,7 @@ package sim
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -296,15 +297,17 @@ func TestScoreboardBelowNameAndHidden(t *testing.T) {
 		if out := p.ExecuteCommand("execute unless score @s k matches 1"); out.Failed() || out.Messages()[0].Text != "commands.execute.ifUnlessScore.score.notFound" {
 			t.Errorf("unless without a score %+v", out.Messages())
 		}
+		run(p, `tellraw @s {"rawtext":[{"text":"scores sent"}]}`)
 	})
-	eventually(t, "the unresolved star score", func() bool {
-		for _, tx := range alpha.Texts() {
-			if strings.Contains(tx.Message, `{"score":{"name":"*","objective":"k"}}`) {
-				return true
-			}
+	heard := func(text string) func() bool {
+		return func() bool {
+			return slices.ContainsFunc(alpha.Texts(), func(tx packet.Text) bool { return strings.Contains(tx.Message, text) })
 		}
-		return false
-	})
+	}
+	eventually(t, "the unresolved star score", heard(`{"score":{"name":"*","objective":"k"}}`))
+	// The scores set above are sent one by one, after that text: the sidebar's come next only
+	// once all of them are here.
+	eventually(t, "the scores set before", heard("scores sent"))
 
 	before := len(alpha.Received(packet.IDSetScore))
 	onPlayer(ctx, t, w, alpha, func(p *player.Player) { run(p, "scoreboard objectives setdisplay sidebar k") })
