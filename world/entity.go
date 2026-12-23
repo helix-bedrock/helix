@@ -40,15 +40,13 @@ type Entity struct {
 	// unloaded is set once its chunk unloaded: what is queued on it then goes to the entity
 	// made of its save. Guarded by inMu.
 	unloaded bool
-	// todo is what commands of other regions queued on it (Do), and seen what they see of it,
-	// nil until its region wrote it down (publishSeen). Guarded by inMu.
-	todo []func(*Region, *Entity)
+	// seen is what commands of other regions see of it, nil until its region wrote it down
+	// (publishSeen). Guarded by inMu.
 	seen *seenState
-	// ending counts the commands of other regions that end it and have not run (End), nil before
-	// the first; shared with what the entity becomes when its chunk is released (Resting.ending).
-	// The pointer is guarded by inMu. ended is how many of them ran since the entity was last
-	// written down, which its region alone uses.
-	ending *atomic.Int32
+	// orders is what those commands asked of it, nil before the first; shared with what the entity
+	// becomes when its chunk is released (Resting.orders). The pointer is guarded by inMu. ended is how
+	// many of those that end it ran since the entity was last written down, which its region alone uses.
+	orders *orders
 	ended  int32
 	// rollAt is its place on the dimension's roll, from 1; 0 while it is not there. Guarded
 	// by the roll's lock.

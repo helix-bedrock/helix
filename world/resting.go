@@ -42,10 +42,10 @@ type Resting struct {
 	id    int64
 	chunk mcdb.ChunkPos
 	tags  atomic.Pointer[[]string]
-	// ending counts the commands that end it and have not run (End). It is the same counter as
-	// that of the live entity it was and of the one made of it, so whichever a command has, all
-	// of them are hidden.
-	ending *atomic.Int32
+	// orders is what commands asked of it and has not run. They are the same as those of the live
+	// entity it was and of the one made of it, so whichever a command has, all keep one order and all
+	// are hidden by a command that ends it.
+	orders *orders
 	seen   Seen
 }
 
@@ -94,8 +94,8 @@ func (r *Region) restEntities(pos mcdb.ChunkPos) bool {
 		return false
 	}
 	var c *restChunk
-	// One allocation for the counters of all.
-	var endings []atomic.Int32
+	// One allocation for the orders of all.
+	var fresh []orders
 	for _, e := range r.byChunk[pos] {
 		if e.conf.Viewer != nil || e.conf.Save == nil || e.Removed() {
 			continue
@@ -111,13 +111,13 @@ func (r *Region) restEntities(pos mcdb.ChunkPos) bool {
 		}
 		if c == nil {
 			c = &restChunk{turning: true, list: make([]Resting, 0, len(r.byChunk[pos]))}
-			endings = make([]atomic.Int32, len(r.byChunk[pos]))
+			fresh = make([]orders, len(r.byChunk[pos]))
 		}
 		c.list = c.list[:len(c.list)+1]
 		n := &c.list[len(c.list)-1]
 		n.d, n.id, n.chunk, n.seen = r.d, e.conf.UniqueID, pos, s
 		n.tags.Store(e.tags.Load())
-		n.ending = e.shareEnding(&endings[len(c.list)-1])
+		n.orders = e.writtenOrders(&fresh[len(c.list)-1])
 	}
 	if c == nil {
 		return false
@@ -170,7 +170,7 @@ func (r *Region) restWoke(pos mcdb.ChunkPos, c *restChunk) {
 			}
 			if s := c.find(e.conf.UniqueID); s != nil {
 				e.inMu.Lock()
-				e.ending = s.ending
+				e.orders = s.orders
 				e.inMu.Unlock()
 			}
 			r.publishEntity(e, *look)
@@ -243,7 +243,7 @@ func (x *restIndex) appendResting(dst []SeenEntity, z *loadedZones, w *SeenWithi
 		}
 		for i := range c.list {
 			s := &c.list[i]
-			if s.ending.Load() > 0 || c.turning && slices.ContainsFunc(dst[:live], func(o SeenEntity) bool { return o.Entity.UniqueID() == s.id }) {
+			if s.orders.ending.Load() > 0 || c.turning && slices.ContainsFunc(dst[:live], func(o SeenEntity) bool { return o.Entity.UniqueID() == s.id }) {
 				continue
 			}
 			dst = append(dst, SeenEntity{Rest: s, Seen: s.seen})
@@ -289,7 +289,7 @@ func (s *Resting) RemoveTag(tag string) bool {
 // End runs fn, which ends the entity, as Do does, and has no selector find it from now on, as
 // Entity.End. Runs: anywhere.
 func (s *Resting) End(fn func(r *Region, e *Entity)) {
-	s.ending.Add(1)
+	s.orders.ending.Add(1)
 	s.Do(endWith(fn))
 }
 
@@ -297,27 +297,31 @@ func (s *Resting) End(fn func(r *Region, e *Entity)) {
 // is in then. Nothing runs when it is gone by then. Runs: anywhere.
 func (s *Resting) Do(fn func(r *Region, e *Entity)) {
 	s.d.askAgain(s.chunk, true)
-	s.d.doAt(s.chunk, s.id, fn, findTries)
+	s.orders.put(fn)
+	s.d.runOrdersAt(s.chunk, s.id, s.orders, findTries)
 }
 
-// doAt runs fn on the entity with the unique ID id, last known in the chunk at pos, wherever it
+// runOrdersAt runs o on the entity with the unique ID id, last known in the chunk at pos, wherever it
 // is by then in the dimension. Runs: anywhere.
-func (d *Dimension) doAt(pos mcdb.ChunkPos, id int64, fn func(r *Region, e *Entity), tries int) {
+func (d *Dimension) runOrdersAt(pos mcdb.ChunkPos, id int64, o *orders, tries int) {
+	if !o.waiting() {
+		return
+	}
 	d.RunAt(pos, func(r *Region) {
 		for _, e := range r.byChunk[pos] {
 			if e.conf.UniqueID == id && e.conf.Viewer == nil && !e.Removed() {
-				e.runAsked(r, fn)
+				e.runOrders(r, e.adopt(o))
 				return
 			}
 		}
 		e, at, ok := d.whereIs(id)
 		switch {
 		case e != nil:
-			e.Do(fn)
+			e.tellOrders(e.adopt(o))
 		case tries > 0 && ok:
-			d.doAt(at, id, fn, tries-1)
+			d.runOrdersAt(at, id, o, tries-1)
 		case tries > 0:
-			d.doAt(pos, id, fn, tries-1)
+			d.runOrdersAt(pos, id, o, tries-1)
 		}
 	})
 }

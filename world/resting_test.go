@@ -1,6 +1,7 @@
 package world
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -219,5 +220,31 @@ func TestEndOutlivesRelease(t *testing.T) {
 		d.roll.mu.Lock()
 		d.rest.drop(restAt)
 		d.roll.mu.Unlock()
+	})
+}
+
+// TestChangesKeepTheirOrder asks a change of an entity as it was when its chunk was released and the next of
+// the live one, in the tick its chunk came back: they run in the order asked, also when more is asked of
+// either meanwhile.
+func TestChangesKeepTheirOrder(t *testing.T) {
+	d, _ := restDim(t)
+	s := theResting(t, d)
+	defer d.KeepLoaded(Chunks(restAt), false).Release()
+	var got []int
+	done := make(chan struct{})
+	note := func(n int) func(*Region, *Entity) { return func(*Region, *Entity) { got = append(got, n) } }
+	runAt(t, d, restAt, func(r *Region) {
+		e := r.byChunk[restAt][0]
+		s.Do(note(1))
+		e.Do(note(2))
+		s.Do(note(3))
+		e.Do(note(4))
+		s.Do(func(*Region, *Entity) { close(done) })
+	})
+	<-done
+	runAt(t, d, restAt, func(*Region) {
+		if want := []int{1, 2, 3, 4}; !slices.Equal(got, want) {
+			t.Errorf("ran in the order %v, want %v", got, want)
+		}
 	})
 }

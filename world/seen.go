@@ -158,7 +158,7 @@ func (d *Dimension) appendLive(dst []SeenEntity, r *Region) []SeenEntity {
 			continue
 		}
 		e.inMu.Lock()
-		if s := e.seen; s != nil && s.set && !s.Dead && !e.removed && (e.ending == nil || e.ending.Load() == 0) {
+		if s := e.seen; s != nil && s.set && !s.Dead && !e.removed && (e.orders == nil || e.orders.ending.Load() == 0) {
 			dst = append(dst, SeenEntity{Entity: e, Seen: s.Seen})
 		}
 		e.inMu.Unlock()
@@ -199,17 +199,88 @@ func (r *Region) CoversAround(lo, hi mgl32.Vec3) bool {
 // of its save, which fn is then given, when its chunk unloads or a command moves it away. It is
 // dropped when the entity is gone. Runs: anywhere.
 func (e *Entity) Do(fn func(r *Region, e *Entity)) {
+	o := e.shareOrders(nil)
+	o.put(fn)
+	e.tellOrders(o)
+}
+
+// tellOrders has o, the entity's orders, run: on its next tick, or by whatever it is once its chunk
+// unloaded. Runs: anywhere.
+func (e *Entity) tellOrders(o *orders) {
 	e.inMu.Lock()
 	unloaded := e.unloaded
-	if !unloaded {
-		e.todo = append(e.todo, fn)
-	}
 	e.inMu.Unlock()
 	if unloaded {
-		e.d.doAt(e.chunk, e.conf.UniqueID, fn, findTries)
+		e.d.runOrdersAt(e.chunk, e.conf.UniqueID, o, findTries)
 		return
 	}
 	e.d.asked.Store(true)
+}
+
+// orders is what commands of other regions asked of an entity. The live entity and the one written down when
+// its chunk is released have the same, so it is done in the order asked, whichever of them each command
+// had. Safe from any goroutine.
+type orders struct {
+	// ending counts the commands that end it and have not run (End): it is hidden from selectors meanwhile.
+	ending atomic.Int32
+	mu     sync.Mutex
+	// fns are the changes that have not run, the oldest first. Guarded by mu.
+	fns []func(*Region, *Entity)
+}
+
+// put adds a change after the others.
+func (o *orders) put(fns ...func(*Region, *Entity)) {
+	o.mu.Lock()
+	o.fns = append(o.fns, fns...)
+	o.mu.Unlock()
+}
+
+// take takes all changes out.
+func (o *orders) take() []func(*Region, *Entity) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	fns := o.fns
+	o.fns = nil
+	return fns
+}
+
+// giveBack puts changes that take gave and that did not run ahead of those asked since.
+func (o *orders) giveBack(fns []func(*Region, *Entity)) {
+	o.mu.Lock()
+	o.fns = append(fns, o.fns...)
+	o.mu.Unlock()
+}
+
+// waiting reports whether a change has not run.
+func (o *orders) waiting() bool {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	return len(o.fns) > 0
+}
+
+// adopt makes o, the orders of what the entity was before, its own, and returns those it has then: when it
+// has other ones, as after a teleport, it takes over what waits in o. Runs: owner of the entity's region, or anywhere.
+func (e *Entity) adopt(o *orders) *orders {
+	own := e.shareOrders(o)
+	if own != o {
+		own.ending.Add(o.ending.Swap(0))
+		own.put(o.take()...)
+	}
+	return own
+}
+
+// runOrders runs what was asked of the entity until now. What is left when the entity goes from r meanwhile
+// is run where it is then. Runs: owner.
+func (e *Entity) runOrders(r *Region, o *orders) {
+	fns := o.take()
+	for i, fn := range fns {
+		if e.gone || e.region != r || e.Removed() {
+			o.giveBack(fns[i:])
+			r.d.runOrdersAt(e.chunk, e.conf.UniqueID, o, findTries)
+			return
+		}
+		e.runAsked(r, fn)
+	}
 }
 
 // runAsked runs what a command of another region asked of the entity. Runs: owner.
@@ -224,11 +295,11 @@ func (e *Entity) runAsked(r *Region, fn func(r *Region, e *Entity)) {
 // entity from now on. Should fn leave it alive, it is found again once fn ran and that is written
 // down. Runs: anywhere.
 func (e *Entity) End(fn func(r *Region, e *Entity)) {
-	e.shareEnding(nil).Add(1)
+	e.shareOrders(nil).ending.Add(1)
 	e.Do(endWith(fn))
 }
 
-// endWith is fn for a command counted in Entity.ending, which it leaves only once what fn did is
+// endWith is fn for a command counted in orders.ending, which it leaves only once what fn did is
 // written down.
 func endWith(fn func(r *Region, e *Entity)) func(r *Region, e *Entity) {
 	return func(r *Region, e *Entity) {
@@ -237,29 +308,33 @@ func endWith(fn func(r *Region, e *Entity)) func(r *Region, e *Entity) {
 	}
 }
 
-// shareEnding returns the entity's counter of commands that end it (ending). One without gets
-// fresh, or a new one if that is nil. What fn left alive counts no more. Runs: anywhere with nil,
-// else owner, after the entity was looked at and is not dead.
-func (e *Entity) shareEnding(fresh *atomic.Int32) *atomic.Int32 {
+// shareOrders returns the entity's orders. One without gets fresh, or new ones if that is nil. Runs: anywhere.
+func (e *Entity) shareOrders(fresh *orders) *orders {
 	e.inMu.Lock()
 	defer e.inMu.Unlock()
-	if e.ending == nil {
+	if e.orders == nil {
 		if fresh == nil {
-			fresh = new(atomic.Int32)
+			fresh = new(orders)
 		}
-		e.ending = fresh
-		return fresh
+		e.orders = fresh
 	}
-	if fresh != nil {
-		e.settleEnded()
-	}
-	return e.ending
+	return e.orders
 }
 
-// settleEnded takes the commands that ran off ending. Runs: owner, under inMu.
+// writtenOrders is shareOrders for an entity being written down as its chunk is released, which was looked
+// at and is not dead: what a command that ends it left alive counts no more. Runs: owner.
+func (e *Entity) writtenOrders(fresh *orders) *orders {
+	o := e.shareOrders(fresh)
+	e.inMu.Lock()
+	e.settleEnded()
+	e.inMu.Unlock()
+	return o
+}
+
+// settleEnded takes the commands that ran off orders.ending. Runs: owner, under inMu.
 func (e *Entity) settleEnded() {
 	if e.ended > 0 {
-		e.ending.Add(-e.ended)
+		e.orders.ending.Add(-e.ended)
 		e.ended = 0
 	}
 }
@@ -276,25 +351,14 @@ func (r *Region) runTodo() {
 	var due []*Entity
 	for _, e := range r.entities {
 		e.inMu.Lock()
-		if len(e.todo) > 0 {
+		o := e.orders
+		e.inMu.Unlock()
+		if o != nil && o.waiting() {
 			due = append(due, e)
 		}
-		e.inMu.Unlock()
 	}
 	for _, e := range due {
-		e.inMu.Lock()
-		fns := e.todo
-		e.todo = nil
-		e.inMu.Unlock()
 		r.d.askAgain(e.chunk, false)
-		for i, fn := range fns {
-			if e.gone || e.region != r || e.Removed() {
-				for _, fn := range fns[i:] {
-					r.d.doAt(e.chunk, e.conf.UniqueID, fn, findTries)
-				}
-				break
-			}
-			e.runAsked(r, fn)
-		}
+		e.runOrders(r, e.shareOrders(nil))
 	}
 }

@@ -193,11 +193,10 @@ func unload(e *Entity) {
 	e.d.roll.drop(e)
 	e.inMu.Lock()
 	e.unloaded = true
-	todo := e.todo
-	e.todo = nil
+	o := e.orders
 	e.inMu.Unlock()
-	for _, fn := range todo {
-		e.d.doAt(e.chunk, e.conf.UniqueID, fn, findTries)
+	if o != nil && o.waiting() {
+		e.d.runOrdersAt(e.chunk, e.conf.UniqueID, o, findTries)
 	}
 	if e.conf.Unloaded != nil {
 		e.conf.Unloaded(e)
