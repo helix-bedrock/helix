@@ -40,3 +40,26 @@ func TestPoolOrder(t *testing.T) {
 		}
 	}
 }
+
+// TestPoolSavesFirst checks that the saves of chunks that unloaded do not pile up behind loads: while
+// more loads are always waiting, as when players fly over new land, each save runs before them.
+func TestPoolSavesFirst(t *testing.T) {
+	const moves, loads = 20, 10
+	p := newPool(1)
+	hold, running := make(chan struct{}), make(chan struct{})
+	p.do(mcdb.ChunkPos{-1, -1}, prioNeeded, func() { close(running); <-hold })
+	<-running
+	ran, last := 0, 0
+	for x := range int32(moves) {
+		for z := range int32(loads) {
+			p.queue(mcdb.ChunkPos{x, z}, poolJob{fn: func() { ran++ }, prio: zonePriority(0, 0), load: true})
+		}
+		p.do(mcdb.ChunkPos{x, loads}, prioSave, func() { ran++; last = ran })
+	}
+	close(hold)
+	p.close()
+	// Every oldestEvery-th job is the oldest load.
+	if most := moves + moves/(oldestEvery-1) + 1; last > most {
+		t.Errorf("the last of %d saves was job %d, want at most %d", moves, last, most)
+	}
+}

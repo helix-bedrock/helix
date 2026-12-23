@@ -36,14 +36,16 @@ type priority int64
 const (
 	// prioAutoSave is the periodic save of loaded chunks.
 	prioAutoSave priority = iota << 40
-	// prioSave is the save of a chunk unloading or of Close.
-	prioSave
 	// prioView is a chunk players are shown but that does not tick, one player's
 	// after another's and nearer first (see viewPriority).
 	prioView
 	// prioZone is a chunk players' simulation zones hold loaded, nearer to its player first,
 	// and before those what players who join wait for (see Viewer.zonePriority).
 	prioZone
+	// prioSave is the save of a chunk unloading or of Close. It is a small part of the work of
+	// making a chunk, and the copy to be saved takes memory until it is done: behind the loads,
+	// copies would pile up for as long as players fly over new land.
+	prioSave
 	// prioNeeded is work something waits on to go on: chunks tickets and RunAt hold loaded and
 	// block entities being opened.
 	prioNeeded
@@ -214,8 +216,12 @@ func (p *pool) push(c *chain) {
 
 // next takes the chain to run next. Under p.mu, with p.ready not empty.
 func (p *pool) next() *chain {
-	p.picks++
-	if p.picks%oldestEvery == 0 {
+	// A save is no turn: the loads it runs before would lose more of theirs to the oldest one.
+	turn := p.ready[0].prio != prioSave
+	if turn {
+		p.picks++
+	}
+	if turn && p.picks%oldestEvery == 0 {
 		for len(p.fifo) > 0 {
 			f := p.fifo[0]
 			p.fifo[0] = fifoEntry{}
