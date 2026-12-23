@@ -358,12 +358,6 @@ func (p *Player) SetLastWhisperFrom(src *Player) {
 	p.lastWhisperFrom.Store(src)
 }
 
-// posHeight is how far above its feet a player's position is, in every pose: the client
-// sends and is sent this point, and BDS keeps it there when the player sneaks, swims or
-// sleeps. It is the standing eye height (StandEyeHeight); where the player looks from in
-// its current pose is EyeHeight.
-const posHeight = 1.62
-
 // newPlayer builds the session of a connection that finished the login.
 func (s *Host) newPlayer(c *network.Conn, id uuid.UUID) *Player {
 	ident := c.Identity()

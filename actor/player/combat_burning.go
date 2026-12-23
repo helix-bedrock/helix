@@ -202,7 +202,7 @@ func (p *Player) tickBurning() {
 	if r == nil {
 		return
 	}
-	lo, hi := playerBox(p.entity.Position())
+	lo, hi := p.bodyBox()
 	moved := p.move.moved
 	if p.invulnerable() {
 		// Creative and spectator players take no contact damage.

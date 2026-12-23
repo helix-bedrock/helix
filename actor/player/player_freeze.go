@@ -131,12 +131,11 @@ func (p *Player) freezeImmuneWorn() bool {
 // 0.001 on each side as BDS does.
 func (p *Player) inPowderSnow() bool {
 	r := p.entity.Region()
-	pos := p.entity.Position()
-	feet := pos[1] - posHeight
+	lo, hi := p.bodyBox()
 	const in = 0.001
-	minX, maxX := int(floorInt(pos[0]-playerHalfWidth+in)), int(floorInt(pos[0]+playerHalfWidth-in))
-	minY, maxY := int(floorInt(feet+in)), int(floorInt(feet+playerHeight-in))
-	minZ, maxZ := int(floorInt(pos[2]-playerHalfWidth+in)), int(floorInt(pos[2]+playerHalfWidth-in))
+	minX, maxX := int(floorInt(lo[0]+in)), int(floorInt(hi[0]-in))
+	minY, maxY := int(floorInt(lo[1]+in)), int(floorInt(hi[1]-in))
+	minZ, maxZ := int(floorInt(lo[2]+in)), int(floorInt(hi[2]-in))
 	blocks := p.s.reg.Blocks
 	for x := minX; x <= maxX; x++ {
 		for y := minY; y <= maxY; y++ {

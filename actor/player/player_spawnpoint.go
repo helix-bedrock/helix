@@ -116,12 +116,7 @@ func (p *Player) respawnDimension() *world.Dimension {
 }
 
 // forcedEyes is the forced point as it is: the middle of its block, the feet on its floor.
-func (p *Player) forcedEyes() mgl32.Vec3 { return spawnEyes(p.spawn.stand) }
-
-// spawnEyes is the eye position of a player standing in the middle of the block at.
-func spawnEyes(at cube.Pos) mgl32.Vec3 {
-	return mgl32.Vec3{float32(at[0]) + 0.5, float32(at[1]) + posHeight, float32(at[2]) + 0.5}
-}
+func (p *Player) forcedEyes() mgl32.Vec3 { return positionIn(p.spawn.stand) }
 
 // forcedRespawn is where a player comes back at its forced point in r, as BDS 1.26.70 does. A
 // point above the build height is moved to the top of its column. In the overworld the place is
@@ -131,19 +126,19 @@ func spawnEyes(at cube.Pos) mgl32.Vec3 {
 func (p *Player) forcedRespawn(r *world.Region) mgl32.Vec3 {
 	at := p.spawn.stand
 	if r == nil {
-		return spawnEyes(at)
+		return positionIn(at)
 	}
 	q := respawnSearch{s: p.s, r: r, spawn: at, onTop: at[1] > r.Dimension().Range().Max()}
 	if r.Dimension() == p.s.overworld {
 		if pos, ok := q.fallback(); ok {
 			at = pos
 		}
-		return spawnEyes(at)
+		return positionIn(at)
 	}
 	if pos, ok := q.start(at[0], at[2]); ok {
 		at = pos
 	}
-	return spawnEyes(at)
+	return positionIn(at)
 }
 
 // WorldSpawn is the world's spawn, where players with no respawn point of their own come back.

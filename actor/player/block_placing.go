@@ -609,24 +609,14 @@ func (s *Host) obstructedIn(r *world.Region, pos cube.Pos, block uint32, buf *[]
 	return false
 }
 
-// Player hitbox, from its position (posHeight above the feet): 0.6 wide, 1.8 tall.
-const (
-	playerHalfWidth = 0.3
-	playerHeight    = 1.8
-)
-
 // inside reports whether the player's box overlaps the collision boxes block
 // would have at pos.
 func (p *Player) inside(pos cube.Pos, block uint32) bool {
-	e := p.entity.Position()
-	minX, maxX := e[0]-playerHalfWidth, e[0]+playerHalfWidth
-	minY := e[1] - posHeight
-	maxY := minY + playerHeight
-	minZ, maxZ := e[2]-playerHalfWidth, e[2]+playerHalfWidth
+	lo, hi := p.bodyBox()
 	bx, by, bz := float32(pos[0]), float32(pos[1]), float32(pos[2])
 	props := p.s.reg.Blocks.Properties(block)
 	for _, b := range props.CollisionAt(pos[0], pos[2]) {
-		if maxX > bx+b[0] && minX < bx+b[3] && maxY > by+b[1] && minY < by+b[4] && maxZ > bz+b[2] && minZ < bz+b[5] {
+		if hi[0] > bx+b[0] && lo[0] < bx+b[3] && hi[1] > by+b[1] && lo[1] < by+b[4] && hi[2] > bz+b[2] && lo[2] < bz+b[5] {
 			return true
 		}
 	}

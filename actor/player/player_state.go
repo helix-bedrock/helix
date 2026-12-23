@@ -93,7 +93,7 @@ func (p *Player) publishState() {
 	p.tickRecipeUnlocking(p.seenItems.takeChanged())
 	width, height := p.bodySize()
 	p.seen.store(PlayerState{
-		Position: p.entity.Position().Sub(mgl32.Vec3{0, posHeight, 0}), Rotation: p.entity.Rotation(),
+		Position: p.feet(), Rotation: p.entity.Rotation(),
 		GameMode: p.gameMode, Level: p.Level(), Region: p.entity.Region(),
 		width: width, height: height, EyeHeight: p.EyeHeight(),
 	})

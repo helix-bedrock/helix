@@ -40,8 +40,6 @@ const (
 	// counter runs on to sleepWake and then clears.
 	sleepFull = 100
 	sleepWake = 110
-	// sleepSize is the sleeper's box, wide and high.
-	sleepSize = 0.2
 	// playerFlagSleep is the player flags bit of a sleeper.
 	playerFlagSleep = 1
 	// minSkyDarken is how dark the sky must be to sleep: night, or a thunderstorm.
@@ -413,8 +411,7 @@ func (p *Player) startSleep(r *world.Region, head cube.Pos, setSpawn bool) int {
 // sleepCheck is the rest of BDS's checks: distance, a place to get up, the spawn point, then
 // the time of day.
 func (p *Player) sleepCheck(r *world.Region, head cube.Pos, setSpawn bool) int {
-	feet := p.entity.Position()
-	feet[1] -= posHeight
+	feet := p.feet()
 	if abs32(feet[0]-float32(head[0])) > bedReachSide || abs32(feet[1]-float32(head[1])) > bedReachUp || abs32(feet[2]-float32(head[2])) > bedReachSide {
 		return sleepTooFar
 	}
@@ -465,7 +462,7 @@ func (p *Player) lieDown(r *world.Region, head cube.Pos) {
 	rot := p.entity.Rotation()
 	rot.Yaw = bedYaw[facing]
 	rot.HeadYaw = rot.Yaw
-	at := mgl32.Vec3{float32(head[0]) + 0.5, float32(head[1]) + height + posHeight, float32(head[2]) + 0.5}
+	at := positionAt(floorCenter(head).Add(mgl32.Vec3{0, height, 0}))
 	applyMovement(p, moveTo(at, rot, p.entity.Tick()))
 	p.showSleep()
 }
@@ -473,7 +470,7 @@ func (p *Player) lieDown(r *world.Region, head cube.Pos) {
 // showSleep tells everyone, the player too, whether it sleeps.
 func (p *Player) showSleep() {
 	var playerFlags byte
-	width, height := float32(playerHalfWidth*2), float32(playerHeight)
+	width, height := float32(playerWidth), float32(playerHeight)
 	if p.sleep.asleep {
 		playerFlags = 1 << playerFlagSleep
 		width, height = sleepSize, sleepSize
@@ -514,7 +511,7 @@ func (p *Player) stopSleep(forced bool) {
 			if !ok {
 				at = head.Side(cube.FaceUp)
 			}
-			stand := mgl32.Vec3{float32(at[0]) + 0.5, float32(at[1]) + posHeight, float32(at[2]) + 0.5}
+			stand := positionIn(at)
 			applyMovement(p, moveTo(stand, p.entity.Rotation(), p.entity.Tick()))
 			if blocks.Name(b) == blockuse.StrawBed {
 				p.s.useUpStrawBed(r, head, b)
@@ -733,7 +730,7 @@ const (
 // a tower where the player stood shows it on the tower.
 func (p *Player) setBedSpawn(head cube.Pos) bool {
 	same := p.spawn.set && p.spawn.dim == spawnOverworld && p.spawn.pos == head
-	feet := p.entity.Position().Sub(mgl32.Vec3{0, posHeight, 0})
+	feet := p.feet()
 	stand := cube.Pos{int(math.Floor(float64(feet[0]))), int(math.Ceil(float64(feet[1]))), int(math.Floor(float64(feet[2])))}
 	next := spawnPointState{set: true, pos: head, stand: stand, dim: spawnOverworld}
 	if same {
@@ -867,5 +864,5 @@ func (p *Player) bedSearch(r *world.Region, base cube.Pos) mgl32.Vec3 {
 	if pos, ok := q.fallback(); ok {
 		base = pos
 	}
-	return mgl32.Vec3{float32(base[0]) + 0.5, float32(base[1]) + posHeight, float32(base[2]) + 0.5}
+	return positionIn(base)
 }

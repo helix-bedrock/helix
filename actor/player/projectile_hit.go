@@ -253,7 +253,7 @@ func (p *Player) pearlTeleport(at mgl32.Vec3) {
 	if r == nil {
 		return
 	}
-	eyes := at.Add(mgl32.Vec3{0, posHeight, 0})
+	eyes := positionAt(at)
 	rot := p.entity.Rotation()
 	from := p.entity.Position()
 	if !p.entity.Apply(world.Movement{Pos: eyes, Rot: rot, Tick: p.entity.Tick()}) {

@@ -173,12 +173,11 @@ func (c *Conduit) giveEffect(r *world.Region, pos cube.Pos) {
 		if !ok || p.dead() {
 			continue
 		}
-		eye := e.Position()
-		feet := mgl32.Vec3{eye[0], eye[1] - posHeight, eye[2]}
+		feet := feetOf(e.Position())
 		if !inConduitCube(feet, at, reach) {
 			continue
 		}
-		if !p.underWater() && !p.s.inRain(r, mgl32.Vec3{feet[0], feet[1] + playerHeight, feet[2]}) {
+		if !p.underWater() && !p.inRain(r) {
 			continue
 		}
 		p.GiveEffect(ActiveEffect{ID: EffectConduitPower, Duration: conduitEffectTicks, Ambient: true})

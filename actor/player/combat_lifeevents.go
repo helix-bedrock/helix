@@ -129,7 +129,7 @@ func (p *Player) decideRespawn(vanilla mgl32.Vec3) mgl32.Vec3 {
 	case nil:
 		return vanilla
 	case p.dim:
-		return l.Position.Add(mgl32.Vec3{0, posHeight, 0})
+		return positionAt(l.Position)
 	}
 	return p.entity.Position()
 }
@@ -143,7 +143,7 @@ func (p *Player) respawnSet() bool {
 	if l.Dimension == nil {
 		return false
 	}
-	eyes := l.Position.Add(mgl32.Vec3{0, posHeight, 0})
+	eyes := positionAt(l.Position)
 	if l.Dimension == p.dim {
 		p.s.game.sys.Respawn(p, eyes)
 		p.teleportFeet(l.Position, l.Rotation)

@@ -27,7 +27,7 @@ const (
 	trampleDrop = 0.2
 	// playerVolume is the player's box, width times height times depth, which the trample
 	// odds read.
-	playerVolume = playerHalfWidth * 2 * playerHeight * playerHalfWidth * 2
+	playerVolume = playerWidth * playerHeight * playerWidth
 )
 
 // holdsHoe reports whether s is an item tagged as a hoe.

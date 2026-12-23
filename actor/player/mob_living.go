@@ -155,8 +155,7 @@ func (p *Player) Wet() bool {
 	if r == nil {
 		return false
 	}
-	at := p.entity.Position()
-	return p.s.inRain(r, mgl32.Vec3{at[0], at[1] - posHeight + playerHeight, at[2]})
+	return p.inRain(r)
 }
 
 // LavaDamage is the player's minecraft:hurt_on_condition in lava.

@@ -659,8 +659,7 @@ func (h *FishingHook) ownerHolds(r *world.Region, pos mgl32.Vec3) bool {
 	if p.inventory.Held().Name != itemname.FishingRod {
 		return false
 	}
-	at := p.entity.Position()
-	d := mgl32.Vec3{pos[0] - at[0], pos[1] - (at[1] - posHeight), pos[2] - at[2]}
+	d := pos.Sub(p.feet())
 	return d.Dot(d) <= hookOwnerReach2
 }
 

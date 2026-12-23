@@ -169,7 +169,7 @@ func (p *Player) worldRespawn(r *world.Region) mgl32.Vec3 {
 		pos, ok = q.fallback()
 	}
 	if ok {
-		return mgl32.Vec3{float32(pos[0]) + 0.5, float32(pos[1]) + posHeight, float32(pos[2]) + 0.5}
+		return positionIn(pos)
 	}
 	return eyes
 }
@@ -434,9 +434,7 @@ func (q *respawnSearch) fit(feet cube.Pos) (cube.Pos, bool) {
 
 // respawnBox is the player's box standing at the centre of the block feet.
 func respawnBox(feet cube.Pos) (lo, hi mgl32.Vec3) {
-	cx, cz := float32(feet[0])+0.5, float32(feet[2])+0.5
-	return mgl32.Vec3{cx - playerHalfWidth, float32(feet[1]), cz - playerHalfWidth},
-		mgl32.Vec3{cx + playerHalfWidth, float32(feet[1]) + playerHeight, cz + playerHalfWidth}
+	return uprightBox(floorCenter(feet))
 }
 
 func (q *respawnSearch) isLeaves(b uint32) bool {

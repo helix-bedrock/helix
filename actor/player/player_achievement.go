@@ -217,7 +217,7 @@ func (m *Mob) sniped(r *world.Region, by *Player, cause DamageCause) bool {
 	feet, _ := by.placeFrom(r)
 	return cause == causeProjectile && m.struckBy == nameArrow &&
 		skeletonKind(m.m.Type()) && m.died &&
-		feet.Add(mgl32.Vec3{0, posHeight, 0}).Sub(m.entity.Position()).Len() >= snipeDistance
+		positionAt(feet).Sub(m.entity.Position()).Len() >= snipeDistance
 }
 
 // iceBalled reports whether the hit that was just run on the mob is an ice ball by, in survival,

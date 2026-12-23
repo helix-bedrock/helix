@@ -16,11 +16,8 @@ func (a playerActor) ID() behavior.ID { return behavior.ID(a.p.entity.UniqueID()
 func (a playerActor) Pos() behavior.Vec3 { return vec(a.p.feet()) }
 
 func (a playerActor) Box() behavior.Box {
-	f := a.p.feet()
-	return behavior.Box{
-		Min: behavior.Vec3{X: f[0] - playerWidth/2, Y: f[1], Z: f[2] - playerWidth/2},
-		Max: behavior.Vec3{X: f[0] + playerWidth/2, Y: f[1] + playerHeight, Z: f[2] + playerWidth/2},
-	}
+	lo, hi := a.p.bodyBox()
+	return behavior.Box{Min: vec(lo), Max: vec(hi)}
 }
 
 func (a playerActor) Eyes() behavior.Vec3 { return vec(a.p.EyePosition()) }

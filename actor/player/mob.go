@@ -473,11 +473,6 @@ func (m *Mob) remove(e *world.Entity) {
 // OutOfWorld removes the mob in the void.
 func (m *Mob) OutOfWorld(_ *Host, e *world.Entity) { m.remove(e) }
 
-// feet is where the player stands: its entity's position is its eyes.
-func (p *Player) feet() mgl32.Vec3 {
-	return p.entity.Position().Sub(mgl32.Vec3{0, posHeight, 0})
-}
-
 // Ignite is a melee hit's can_spread_on_fire: the target, a player or a mob, burns for at
 // least seconds.
 func (m *Mob) Ignite(_ *mob.Mob, target behavior.ID, seconds int32) {

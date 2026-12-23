@@ -298,13 +298,10 @@ func (p *Player) tickPickup() {
 	if r == nil {
 		return
 	}
-	const (
-		reach = playerHalfWidth + pickupSideways
-		upTo  = playerHeight - posHeight + pickupVertical
-		down  = posHeight + pickupVertical
-	)
-	pos := p.entity.Position()
-	p.touching = r.AppendEntitiesIn(p.touching[:0], pos[0]-reach-itemHalfSize, pos[2]-reach-itemHalfSize, pos[0]+reach+itemHalfSize, pos[2]+reach+itemHalfSize)
+	lo, hi := p.bodyBox()
+	reach := mgl32.Vec3{pickupSideways + itemHalfSize, pickupVertical + itemHalfSize, pickupSideways + itemHalfSize}
+	lo, hi = lo.Sub(reach), hi.Add(reach)
+	p.touching = r.AppendEntitiesIn(p.touching[:0], lo[0], lo[2], hi[0], hi[2])
 	for i, e := range p.touching {
 		p.touching[i] = nil
 		it, ok := e.Owner().(*ItemActor)
@@ -312,9 +309,7 @@ func (p *Player) tickPickup() {
 			continue
 		}
 		ip := e.Position()
-		if ip[0]+itemHalfSize < pos[0]-reach || ip[0]-itemHalfSize > pos[0]+reach ||
-			ip[2]+itemHalfSize < pos[2]-reach || ip[2]-itemHalfSize > pos[2]+reach ||
-			ip[1]+itemHalfSize < pos[1]-down || ip[1]-itemHalfSize > pos[1]+upTo {
+		if ip[0] < lo[0] || ip[0] > hi[0] || ip[1] < lo[1] || ip[1] > hi[1] || ip[2] < lo[2] || ip[2] > hi[2] {
 			continue
 		}
 		p.s.game.sys.PickUp(p, it)

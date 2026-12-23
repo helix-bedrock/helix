@@ -361,7 +361,7 @@ func (p *Player) spawnChunkWait() (mgl32.Vec3, bool) {
 	}
 	if sp.set && ((sp.dim == spawnOverworld && p.dim == p.s.overworld) || (sp.dim == spawnNether && p.s.nether != nil && p.dim == p.s.nether)) {
 		if !loaded(sp.stand) || !loaded(sp.pos) {
-			return mgl32.Vec3{float32(sp.stand[0]) + 0.5, float32(sp.stand[1]) + posHeight, float32(sp.stand[2]) + 0.5}, true
+			return positionIn(sp.stand), true
 		}
 		if sp.dim == spawnNether {
 			return mgl32.Vec3{}, false
@@ -452,7 +452,7 @@ func (p *Player) respawnShown(found mgl32.Vec3) mgl32.Vec3 {
 	if !ok {
 		return found
 	}
-	return mgl32.Vec3{float32(stand[0]) + 0.5, float32(top) + posHeight, float32(stand[2]) + 0.5}
+	return positionIn(cube.Pos{stand[0], top, stand[2]})
 }
 
 // vanillaRespawn is BDS's respawn as far as built: the body resets, the

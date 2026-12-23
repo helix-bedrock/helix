@@ -87,8 +87,8 @@ func (p *Player) honeySlidePlayer(m *MoveInfo) {
 	if r == nil || m.InWater {
 		return
 	}
-	lo, hi := playerBox(m.To)
-	at, ok := p.s.honeySlide(r, m.To, lo, hi, playerHalfWidth*2, m.To[1]-m.From[1])
+	lo, hi := p.boxAt(m.To)
+	at, ok := p.s.honeySlide(r, m.To, lo, hi, playerWidth, m.To[1]-m.From[1])
 	if !ok {
 		return
 	}
@@ -100,6 +100,6 @@ func (p *Player) honeySlidePlayer(m *MoveInfo) {
 	if !ok {
 		return
 	}
-	feet := m.To.Sub(mgl32.Vec3{0, posHeight, 0})
+	feet := feetOf(m.To)
 	playSound(r, at, p.s.blockSound(packet.SoundEventLand, feet, b).by(entityname.Player), p.viewer)
 }

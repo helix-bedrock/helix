@@ -22,7 +22,7 @@ func (p *Player) Teleport(dim *world.Dimension, feet mgl32.Vec3, rot world.Rotat
 		return false
 	}
 	if ev := &p.s.game.teleportEv; ev.Has() {
-		e := TeleportEvent{Player: p, From: p.entity.Position().Sub(mgl32.Vec3{0, posHeight, 0}), Dimension: dim, To: feet, Rotation: rot}
+		e := TeleportEvent{Player: p, From: p.feet(), Dimension: dim, To: feet, Rotation: rot}
 		ev.fire(&e)
 		// A listener may have moved the player itself.
 		if e.Cancelled() || p.entity == nil || p.moving != nil {
@@ -37,7 +37,7 @@ func (p *Player) Teleport(dim *world.Dimension, feet mgl32.Vec3, rot world.Rotat
 		p.teleportFeet(feet, rot)
 		return true
 	}
-	p.changeDimension(&dimMove{to: dim, eyes: feet.Add(mgl32.Vec3{0, posHeight, 0}), rot: rot, arrive: func(*world.Region) bool {
+	p.changeDimension(&dimMove{to: dim, eyes: positionAt(feet), rot: rot, arrive: func(*world.Region) bool {
 		p.teleportFeet(feet, rot)
 		return true
 	}})
@@ -47,11 +47,6 @@ func (p *Player) Teleport(dim *world.Dimension, feet mgl32.Vec3, rot world.Rotat
 // Dimension is the dimension the player is in. Runs: the player's region; elsewhere,
 // read State().Region.Dimension().
 func (p *Player) Dimension() *world.Dimension { return p.dim }
-
-// StandEyeHeight is how far a standing player's eyes are above its feet, which is also
-// how far above its feet its position is in every pose. Where a player looks from in its
-// current pose is Player.EyeHeight.
-const StandEyeHeight = posHeight
 
 // teleportAckInputs is how many inputs movement waits for a teleport's acknowledgement
 // before it is taken again anyway, for a client that never acknowledges one (one sent

@@ -28,17 +28,6 @@ func (p *Player) Position() mgl32.Vec3 {
 	return p.feet()
 }
 
-// EyePosition is where the player's eyes are, EyeHeight above its feet in its current
-// pose: where it looks, throws and shoots from. Runs: the player's region.
-func (p *Player) EyePosition() mgl32.Vec3 {
-	if p.entity == nil {
-		return mgl32.Vec3{}
-	}
-	eyes := p.entity.Position()
-	eyes[1] += p.EyeHeight() - posHeight
-	return eyes
-}
-
 // Rotation is the way the player faces. Runs: the player's region; elsewhere,
 // State().Rotation.
 func (p *Player) Rotation() world.Rotation {

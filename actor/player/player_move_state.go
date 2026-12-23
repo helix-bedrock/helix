@@ -243,7 +243,7 @@ func (p *Player) afterMove(from mgl32.Vec3, collided bool) {
 	}
 	to := p.entity.Position()
 	m := MoveInfo{From: from, To: to, OnGround: collided && to[1] <= from[1] && p.groundUnder(r, to)}
-	feet := world.BlockAt(to.Sub(mgl32.Vec3{0, posHeight, 0}))
+	feet := world.BlockAt(feetOf(to))
 	m.HeadInWater = p.s.underSurface(r, to)
 	lo, hi := p.box(to)
 	water, lava := p.s.boxLiquid(r, lo, hi)
@@ -274,12 +274,6 @@ var (
 	lavaShrink  = mgl32.Vec3{0.1, 0.4, 0.1}
 	waterShrink = mgl32.Vec3{0.001, 0.401, 0.001}
 )
-
-// box is the player's box in its current pose with its eyes at at.
-func (p *Player) box(at mgl32.Vec3) (lo, hi mgl32.Vec3) {
-	lo = mgl32.Vec3{at[0] - playerHalfWidth, at[1] - posHeight, at[2] - playerHalfWidth}
-	return lo, mgl32.Vec3{at[0] + playerHalfWidth, lo[1] + p.poseHeight(), at[2] + playerHalfWidth}
-}
 
 // boxLiquid reports whether the box lo to hi is in water or in lava, matching BDS: it is in
 // lava when a block of the box shrunk by lavaShrink holds some, whatever its height, and

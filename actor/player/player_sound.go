@@ -168,15 +168,6 @@ func (s soundEvent) by(entity string) soundEvent {
 	return s
 }
 
-// The heights of a player's box by pose, matching BDS: a sneaking player is lower, and one
-// swimming, crawling or gliding is as low as its box is wide.
-const (
-	// sneakHeight is the box's height while sneaking.
-	sneakHeight = 1.5
-	// lowHeight is the box's height while swimming, crawling or gliding.
-	lowHeight = 0.6
-)
-
 // bodyCenter is the middle of the player's box in its current pose, where its water sounds
 // play, matching BDS.
 func (p *Player) bodyCenter() mgl32.Vec3 {

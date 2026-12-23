@@ -147,9 +147,7 @@ func (p *Player) wearDispensed(lo, hi mgl32.Vec3, armour int, one ItemStack) boo
 	if p.entity == nil || p.spectating() {
 		return false
 	}
-	at := p.entity.Position()
-	blo := mgl32.Vec3{at[0] - playerHalfWidth, at[1] - posHeight, at[2] - playerHalfWidth}
-	bhi := mgl32.Vec3{at[0] + playerHalfWidth, blo[1] + playerHeight, at[2] + playerHalfWidth}
+	blo, bhi := p.bodyBox()
 	inv := &p.inventory
 	if !boxesTouch(lo, hi, blo, bhi) || armour >= len(inv.armor) || !inv.armor[armour].Empty() {
 		return false

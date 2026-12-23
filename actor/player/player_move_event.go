@@ -46,8 +46,7 @@ func (p *Player) fireMove(m *world.Movement) bool {
 	if from == m.Pos && rot == m.Rot {
 		return true
 	}
-	eyes := mgl32.Vec3{0, posHeight, 0}
-	e := MoveEvent{Player: p, From: from.Sub(eyes), To: m.Pos.Sub(eyes), FromRotation: rot, ToRotation: m.Rot, OnGround: m.OnGround}
+	e := MoveEvent{Player: p, From: feetOf(from), To: feetOf(m.Pos), FromRotation: rot, ToRotation: m.Rot, OnGround: m.OnGround}
 	if from == m.Pos {
 		// Subtracting cannot make these differ, but a listener asking Moved must not depend on it.
 		e.To = e.From

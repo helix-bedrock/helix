@@ -797,9 +797,8 @@ func (p *Player) BlastBox() (lo, hi mgl32.Vec3, ok bool) {
 	if p.entity == nil || p.dead() || mode == GameModeSpectator {
 		return lo, hi, false
 	}
-	at := p.entity.Position()
-	lo = mgl32.Vec3{at[0] - playerHalfWidth, at[1] - posHeight, at[2] - playerHalfWidth}
-	return lo, mgl32.Vec3{at[0] + playerHalfWidth, lo[1] + playerHeight, at[2] + playerHalfWidth}, true
+	lo, hi = p.bodyBox()
+	return lo, hi, true
 }
 
 // BlastHit hurts the player.

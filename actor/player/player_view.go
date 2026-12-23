@@ -50,7 +50,7 @@ func (p *Player) spawnPackets(e *world.Entity) []packet.Packet {
 	return []packet.Packet{&packet.AddPlayer{
 		EntityLinks: links,
 		UUID:        p.uuid, Username: p.name, EntityRuntimeID: p.runtimeID, PlatformChatID: p.conn.Client().PlatformOnlineID,
-		Position: pos.Sub(mgl32.Vec3{0, posHeight, 0}), Pitch: rot.Pitch, Yaw: rot.Yaw, HeadYaw: rot.HeadYaw,
+		Position: feetOf(pos), Pitch: rot.Pitch, Yaw: rot.Yaw, HeadYaw: rot.HeadYaw,
 		GameType: p.gameMode, EntityMetadata: meta,
 		AbilityData: p.abilities.Data(p.uniqueID), HeldItem: p.inventory.Held().networkShown(p.s.reg),
 		DeviceID: string(p.conn.Client().DeviceID), BuildPlatform: int32(p.conn.Client().DeviceOS),
@@ -79,9 +79,6 @@ func (p *Player) movePacket(e *world.Entity) packet.Packet {
 		Mode: packet.MoveModeNormal, OnGround: e.OnGround(), Tick: e.Tick(),
 	}
 }
-
-// playerWidth is the player's hitbox width in BDS 1.26.60's synched data.
-const playerWidth = 0.6
 
 // ownFlags are the actor flags BDS gives a player on joining, and the climb flag the player's
 // minecraft:can_climb component sets: without it the client never climbs ladders or vines.

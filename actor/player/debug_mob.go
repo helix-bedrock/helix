@@ -131,14 +131,14 @@ func (p *Player) mobDebugLook(r *world.Region) string {
 
 // mobDebugAdd watches every mob of type typ ("" for any) within radius of p.
 func (p *Player) mobDebugAdd(r *world.Region, typ string, radius float32) string {
-	at := p.entity.Position()
+	at := p.feet()
 	n := 0
 	for _, e := range r.AppendEntitiesIn(nil, at[0]-radius, at[2]-radius, at[0]+radius, at[2]+radius) {
 		o, ok := e.Owner().(*Mob)
 		if !ok || o.Dead() || typ != "" && o.m.Type() != typ {
 			continue
 		}
-		if e.Position().Sub(at).Len() > radius+posHeight {
+		if e.Position().Sub(at).Len() > radius {
 			continue
 		}
 		if o.m.Trace() == nil {

@@ -158,53 +158,6 @@ func (s PlayerState) playerBody() (lo, hi mgl32.Vec3) {
 	return standingBox(s.Position, s.width, s.height)
 }
 
-// standingBox is the box w wide and h high standing at pos.
-func standingBox(pos mgl32.Vec3, w, h float32) (lo, hi mgl32.Vec3) {
-	return pos.Sub(mgl32.Vec3{w / 2, 0, w / 2}), pos.Add(mgl32.Vec3{w / 2, h, w / 2})
-}
-
-// bodySize is how wide and high the player's box is in its current pose, matching BDS:
-// tiny asleep or dead, low swimming, crawling and gliding.
-func (p *Player) bodySize() (width, height float32) {
-	switch {
-	case p.sleep.asleep, p.dead():
-		return sleepSize, sleepSize
-	case p.Moving(MoveSwimming), p.Moving(MoveCrawling), p.Gliding():
-		return playerWidth, lowHeight
-	case p.Moving(MoveSneaking):
-		return playerWidth, sneakHeight
-	}
-	return playerWidth, playerHeight
-}
-
-// The height of a player's eyes above its feet in the poses where it is not
-// StandEyeHeight, matching BDS 1.26.70.
-const (
-	// eyeSneakDrop is how much lower the eyes are sneaking: 1.27 above the feet.
-	eyeSneakDrop = 0.35
-	// eyeLowHeight is the eye height swimming, crawling or gliding.
-	eyeLowHeight = 0.2
-	// eyeSleepHeight is the eye height asleep in a bed.
-	eyeSleepHeight = 0.4
-)
-
-// EyeHeight is how far above its feet the player's eyes are in its current pose, as BDS
-// works it out each tick: asleep 0.4, then sneaking 1.27 (sneaking wins over the low
-// poses), then swimming, crawling or gliding 0.2, otherwise the standing 1.62. The pose
-// counts from the tick it starts, with no easing; the position itself stays posHeight
-// above the feet in every pose. Runs: the player's region; elsewhere, State().EyeHeight.
-func (p *Player) EyeHeight() float32 {
-	switch {
-	case p.sleep.asleep:
-		return eyeSleepHeight
-	case p.Moving(MoveSneaking):
-		return posHeight - eyeSneakDrop
-	case p.Moving(MoveSwimming), p.Moving(MoveCrawling), p.Gliding():
-		return eyeLowHeight
-	}
-	return posHeight
-}
-
 // actorShape is what a selector asks of an entity type that is no mob, read from its
 // definition at boot.
 type actorShape struct {

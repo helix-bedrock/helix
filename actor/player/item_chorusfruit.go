@@ -93,8 +93,7 @@ func (s *Host) chorusLanding(r *world.Region, to mgl32.Vec3) (mgl32.Vec3, bool) 
 	if top := s.boxTop(r, pos.Side(cube.FaceDown), ground); top != 1 {
 		feet[1] = float32(pos[1]) - 1 + top
 	}
-	lo := mgl32.Vec3{feet[0] - playerHalfWidth, feet[1], feet[2] - playerHalfWidth}
-	hi := mgl32.Vec3{feet[0] + playerHalfWidth, feet[1] + playerHeight, feet[2] + playerHalfWidth}
+	lo, hi := uprightBox(feet)
 	if s.boxBlocked(r, lo, hi) {
 		return mgl32.Vec3{}, false
 	}

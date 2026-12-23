@@ -138,8 +138,8 @@ func (p *Player) magmaSafe() bool {
 // box 0.2 under the player's box and reaches highest, of equally high ones the one whose
 // middle is nearest the flat box's, else the block its feet are in.
 func (p *Player) standingOn(r *world.Region) cube.Pos {
-	feet := p.entity.Position().Sub(mgl32.Vec3{0, posHeight, 0})
-	lo, hi := playerBox(p.entity.Position())
+	feet := p.feet()
+	lo, hi := p.bodyBox()
 	y := lo[1] - hotProbe
 	cx, cz := (lo[0]+hi[0])/2, (lo[2]+hi[2])/2
 	top, best, at := float32(-math.MaxFloat32), float32(0), world.BlockAt(feet)
