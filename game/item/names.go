@@ -1,4 +1,8 @@
-package player
+// Package item is what is true of an item by its name alone, without a stack of it: the name
+// clients show for it (and, from the same list, for entities). Item stacks are player.ItemStack.
+//
+// API: advanced (the tables follow Minecraft versions).
+package item
 
 import (
 	"maps"
@@ -210,8 +214,8 @@ func (c *shownCache) get(id string, of func(id string) string) string {
 // The names worked out so far.
 var shownEntityCache, shownItemCache shownCache
 
-// entityShownName is the name shown for an entity type without a name tag. Runs: anywhere.
-func entityShownName(typ string) string {
+// ShownEntityName is the name shown for an entity type without a name tag. Runs: anywhere.
+func ShownEntityName(typ string) string {
 	return shownEntityCache.get(typ, func(typ string) string {
 		typ = strings.TrimPrefix(typ, "minecraft:")
 		if name, ok := clientEntityNames[typ]; ok {
@@ -221,17 +225,17 @@ func entityShownName(typ string) string {
 	})
 }
 
-// ItemShownName is the name shown for an item nobody has renamed. Potions are all shown as
-// their water bottle. Runs: anywhere.
-func ItemShownName(s ItemStack) string {
-	switch colour := int(s.Meta); {
+// ShownName is the name shown for an item nobody has renamed, by its name and aux value. Potions
+// are all shown as their water bottle. Runs: anywhere.
+func ShownName(name string, aux int16) string {
+	switch colour := int(aux); {
 	case colour < 0 || colour >= len(shownColours):
-	case s.Name == "minecraft:bed":
+	case name == "minecraft:bed":
 		return shownColours[colour] + " Bed"
-	case s.Name == "minecraft:banner":
+	case name == "minecraft:banner":
 		return shownColours[len(shownColours)-1-colour] + " Banner"
 	}
-	return shownItemCache.get(s.Name, itemShownName)
+	return shownItemCache.get(name, itemShownName)
 }
 
 // itemShownName works out the shown name of an item from its name.

@@ -4,6 +4,7 @@ import (
 	"math"
 
 	"github.com/helix-bedrock/helix/command"
+	"github.com/helix-bedrock/helix/game/item"
 	"github.com/helix-bedrock/helix/world"
 )
 
@@ -91,7 +92,7 @@ func (t EntityTarget) Name() string {
 		return ItemShownName(o.stack)
 	}
 	if typ := t.entityType(); typ != "" {
-		return entityShownName(typ)
+		return item.ShownEntityName(typ)
 	}
 	return "Entity"
 }
