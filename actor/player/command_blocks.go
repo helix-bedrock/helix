@@ -152,14 +152,14 @@ func (h *Host) TickFilledBlock(r *world.Region, pos cube.Pos) {
 
 // takesRandomTicks reports whether block is of a kind that takes random ticks on BDS. Some do
 // nothing in one, so the world gives them none (world.BlockTicker's RandomTicks): copper that is
-// waxed or fully oxidized, an empty flower pot and the plants farm.IdleRandomTicks names. Measured
+// waxed or fully oxidized and the plants farm.IdleRandomTicks names. Measured
 // on BDS: these break in the tick after /fill set them without a hold. Safe from any goroutine.
 func (h *Host) takesRandomTicks(block uint32) bool {
 	if h.blocks != nil && h.blocks.RandomTicks(block, 0) || farm.IdleRandomTicks(h.reg.Blocks.Name(block)) {
 		return true
 	}
 	_, isCopper := h.coppers.Of(block)
-	return isCopper || h.reg.Blocks.Name(block) == blockname.FlowerPot
+	return isCopper
 }
 
 // TellCopiedBlock has a block /clone has set look at its own place as if it had changed, once its

@@ -312,7 +312,8 @@ func (t *Ticker) Fertilizable(block uint32) bool {
 		// BDS's canBeFertilized reads the world (room above the column); Fertilize answers.
 		return true
 	}
-	return t.isPickle(block) || s.kind == kindFoliage && foliageRule(s.crop) == ruleSeagrass
+	rule := foliageRule(s.crop)
+	return t.isPickle(block) || s.kind == kindFoliage && (rule == ruleSeagrass || rule == rulePropagule)
 }
 
 // RaidCrop is a crop's minecraft:on_raided: its growth goes down one

@@ -113,6 +113,8 @@ const (
 	kindComposter
 	// kindGrassBlock is the grass block, which dies and spreads.
 	kindGrassBlock
+	// kindPot is a flower pot, which ticks for the eyeblossom in it.
+	kindPot
 	// kindCoralBlock is a live block of coral.
 	kindCoralBlock
 	kindWart
@@ -221,6 +223,9 @@ type Ticker struct {
 	seabedKit *seabedKit
 	// deadCoral is the dead state each live coral state turns into out of water.
 	deadCoral map[uint32]uint32
+	// eyeblossomKit holds the eyeblossoms; pots is what a flower pot's random tick runs, nil for nothing.
+	eyeblossomKit *eyeblossomKit
+	pots          atomic.Pointer[PotFunc]
 	// chorusKit holds chorus plants and flowers.
 	chorusKit *chorusKit
 	// support says which block faces hold things; nil for none.
@@ -318,6 +323,7 @@ func NewTicker(reg *registry.Registry, fall FallFunc, next world.BlockTicker) *T
 	t.pickleKit = t.newPickleKit()
 	t.seabedKit = t.newSeabedKit()
 	t.deadCoral = t.newDeadCorals()
+	t.eyeblossomKit = t.newEyeblossomKit()
 	t.chorusKit = t.newChorusKit()
 	return t
 }
@@ -393,8 +399,9 @@ func (t *Ticker) skyDarken() uint8 {
 
 // RandomTicks takes farmland's, crops' and stems' random ticks and the next ticker's.
 func (t *Ticker) RandomTicks(block uint32, layer uint8) bool {
-	k := t.state(block).kind
-	return layer == 0 && k != kindNone && k != kindKelp && k != kindComposter && k != kindFoliage &&
+	s := t.state(block)
+	k := s.kind
+	return layer == 0 && k != kindNone && k != kindKelp && k != kindComposter && (k != kindFoliage || foliageRule(s.crop).ticks()) &&
 		k != kindNetherVine && k != kindBigDripleaf && k != kindSmallDripleaf && k != kindChorusPlant && k != kindCoralBlock || t.BlockTicker.RandomTicks(block, layer)
 }
 
@@ -415,6 +422,12 @@ func (t *Ticker) RandomTick(r *world.Region, pos cube.Pos, block uint32, layer u
 			t.vineTick(r, pos, s)
 		case kindCaveVine:
 			t.caveVineTick(r, pos, s)
+		case kindPot:
+			if f := t.pots.Load(); f != nil {
+				(*f)(r, pos)
+			}
+		case kindFoliage:
+			t.foliageTick(r, pos, block, s)
 		default:
 			if s.kind.plant() {
 				t.plantTick(r, pos, s)
@@ -470,7 +483,12 @@ func (t *Ticker) QueuedTick(r *world.Region, pos cube.Pos, block uint32) {
 			}
 		}
 		if s := t.state(block); s.kind.plant() {
-			if now, ok := r.Block(pos, 0); ok && t.state(now).kind == s.kind && !t.plantSurvives(r, pos, t.state(now)) && t.fall != nil {
+			now, ok := r.Block(pos, 0)
+			switch {
+			case !ok || t.state(now).kind != s.kind:
+			case t.plantSurvives(r, pos, t.state(now)):
+				t.turnEyeblossom(r, pos, now)
+			case t.fall != nil:
 				t.fall(r, pos, now)
 			}
 			return

@@ -432,8 +432,11 @@ func (t *Ticker) fertilizePlant(r *world.Region, pos cube.Pos, s stateInfo, crea
 		if t.isPickle(b) {
 			return t.fertilizePickle(r, pos)
 		}
-		if foliageRule(s.crop) == ruleSeagrass {
+		switch foliageRule(s.crop) {
+		case ruleSeagrass:
 			return t.fertilizeSeagrass(r, pos, s)
+		case rulePropagule:
+			return t.fertilizePropagule(r, pos, s, creative, rapid)
 		}
 	}
 	return false

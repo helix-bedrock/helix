@@ -148,6 +148,19 @@ func (s *Host) plantItem(plant uint32) (ItemStack, bool) {
 	return s.dropStack(plant, loot.Stack{Name: name, Count: 1})
 }
 
+// tickPot is a flower pot's random tick: an eyeblossom in it opens or closes with the time of day,
+// as one in the ground. Runs: owner of the chunk.
+func (s *Host) tickPot(r *world.Region, pos cube.Pos) {
+	fp, ok := FlowerPotAt(r, pos)
+	if !ok || !fp.has {
+		return
+	}
+	if now, turns := s.farm.EyeblossomNow(r, fp.plant); turns {
+		fp.SetPlant(r, pos, now, true)
+		s.farm.ShowEyeblossom(r, pos, now)
+	}
+}
+
 // heldPlant is the pottable block a held item places, as BDS reads the item's block.
 func (p *Player) heldPlant(held ItemStack) (uint32, bool) {
 	if held.Empty() {

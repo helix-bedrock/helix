@@ -415,4 +415,30 @@ func TestBlockGrowthEvents(t *testing.T) {
 		tick(saplingAt, 50, heardMore("tree", len(gp.of("tree"))))
 		return blocks.Name(at(saplingAt)) == blockname.BirchLog
 	})
+
+	// A poplar sapling and a planted propagule grow into their own trees: a propagule's stands on
+	// roots, so the propagule itself is gone.
+	gp.feature.Store("")
+	for i, c := range []struct {
+		sapling uint32
+		grown   func(now string) bool
+	}{
+		{state(blockname.PoplarSapling, map[string]any{statename.AgeBit: uint8(1)}), func(now string) bool { return now == blockname.PoplarLog }},
+		{state(blockname.MangrovePropagule, map[string]any{statename.PropaguleStage: int32(0), statename.Hanging: uint8(0)}), func(now string) bool { return now != blockname.MangrovePropagule }},
+	} {
+		plantAt := feet.Add(cube.Pos{0, 40 + 40*i, 0})
+		// Ground around it too: a mangrove's roots come down beside the propagule.
+		var ground []cube.Pos
+		for x := -6; x <= 6; x++ {
+			for z := -6; z <= 6; z++ {
+				ground = append(ground, plantAt.Add(cube.Pos{x, -1, z}))
+			}
+		}
+		set(dirt, ground...)
+		set(c.sapling, plantAt)
+		eventually(t, blocks.Name(c.sapling)+" grown", func() bool {
+			tick(plantAt, 50, heardMore("tree", len(gp.of("tree"))))
+			return c.grown(blocks.Name(at(plantAt)))
+		})
+	}
 }

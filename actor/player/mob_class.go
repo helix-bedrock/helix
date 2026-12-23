@@ -32,6 +32,8 @@ type mobClass struct {
 	explosion ExplosionKind
 	// sparesEggs keeps it from trampling turtle eggs.
 	sparesEggs bool
+	// eyeblossomPoisons makes an open eyeblossom it touches poison it.
+	eyeblossomPoisons bool
 	// boatLeash is how far a boat on its lead hangs back, nil for the usual distances.
 	boatLeash *leashReach
 }
@@ -72,6 +74,7 @@ var mobClasses = map[string]mobClass{
 	entityname.Piglin:           {componentsOnly: true},
 	entityname.PiglinBrute:      {componentsOnly: true},
 	entityname.Creeper:          {explosion: ExplosionCreeper},
+	entityname.Bee:              {eyeblossomPoisons: true},
 	entityname.Turtle:           {sparesEggs: true},
 	entityname.HappyGhast:       {boatLeash: &leashReach{soft: boatLeashGhastSoft, hard: boatLeashGhastHard}},
 	entityname.Skeleton:         {skeleton: true},

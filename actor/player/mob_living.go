@@ -58,6 +58,9 @@ func (s *Host) tickHazardsFrom(r *world.Region, l Living, lo, hi, moved mgl32.Ve
 		return c
 	}
 	s.contactHurt(l, c, moved)
+	if m, ok := l.(*Mob); ok && c.eyeblossom {
+		m.touchEyeblossom()
+	}
 	if l.Dead() {
 		return c
 	}

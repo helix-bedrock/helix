@@ -2,6 +2,7 @@ package player
 
 import (
 	"github.com/helix-bedrock/helix/actor/mob"
+	"github.com/helix-bedrock/helix/game/effect"
 	"github.com/helix-bedrock/helix/world"
 
 	"github.com/helix-bedrock/helix-data/blockname"
@@ -50,6 +51,20 @@ func (s *Host) contactOf(b uint32) contactBlock {
 		}
 	}
 	return contactNone
+}
+
+// eyeblossomPoison is how many ticks an open eyeblossom poisons a bee for.
+const eyeblossomPoison = 25
+
+// touchEyeblossom is an open eyeblossom's effect on what is in it: a bee is poisoned for a short
+// while, again when that has run out, but not in a peaceful world. Measured on BDS 1.26.70.
+func (m *Mob) touchEyeblossom() {
+	if !m.class().eyeblossomPoisons || m.s.Difficulty() == DifficultyPeaceful {
+		return
+	}
+	if _, has := m.m.Effects().Get(EffectPoison); !has {
+		m.giveEffect(effect.Instance{ID: EffectPoison, Duration: eyeblossomPoison})
+	}
 }
 
 // tickContact is a dropped item's contact damage: a cactus takes 1 from its health each tick.

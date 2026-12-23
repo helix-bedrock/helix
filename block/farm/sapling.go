@@ -26,6 +26,11 @@ import (
 //     2x2; a creative player's grows at once; otherwise 45 in 100 it takes the age_bit step
 //     or grows, and the bone meal is used either way.
 //
+//   - A mangrove propagule on the ground is a sapling without the age_bit step: one in 7 in the light,
+//     or 45 in 100 by bone meal, and it is a tree. One hanging from the leaves gets a stage older in
+//     every random tick, light or not, and with every bone meal, until stage 4. Measured on BDS
+//     1.26.70, as the poplar sapling, which is like the others.
+//
 // The trees are worldgen's features, placed by the TreeGrower (generator.Vanilla).
 
 // TreeGrower places a tree feature into a running world for a sapling. It reports whether the
@@ -57,6 +62,7 @@ const (
 var saplingNames = [...]string{
 	blockname.OakSapling, blockname.SpruceSapling, blockname.BirchSapling, blockname.JungleSapling,
 	blockname.AcaciaSapling, blockname.DarkOakSapling, blockname.CherrySapling, blockname.PaleOakSapling,
+	blockname.PoplarSapling, blockname.MangrovePropagule,
 }
 
 // vanillaSaplings are BDS's trees per sapling, as its block registration gives them.
@@ -69,6 +75,8 @@ var vanillaSaplings = [len(saplingNames)]Sapling{
 	{Mega: featurename.SelectRoofedTreeFeature},
 	{Tree: featurename.CherryTreeFeature, Beehive: featurename.CherryTreeWithBeehiveFeature},
 	{Mega: featurename.PaleOakTreeFeature},
+	{Tree: featurename.SelectPoplarTreeFeature},
+	{Tree: featurename.RandomMangroveTreeFeature},
 }
 
 // beeFlowers are the blocks a beehive tree looks for (BDS's list, the tulips by
@@ -84,8 +92,12 @@ var beeFlowers = [...]string{
 
 // saplingKit holds the saplings' states and trees.
 type saplingKit struct {
-	// states holds each sapling by age_bit.
-	states  [len(saplingNames)][2]uint32
+	// states holds each sapling by age_bit; a planted propagule has none and grows without that step.
+	states [len(saplingNames)][2]uint32
+	// hanging holds the hanging propagule by its stage; planted is one on the ground as a sapling
+	// whose next step is the tree.
+	hanging [propaguleMaxStage + 1]uint32
+	planted stateInfo
 	flowers map[uint32]bool
 	trees   atomic.Pointer[[len(saplingNames)]Sapling]
 	grower  atomic.Pointer[treeGrower]
@@ -98,6 +110,10 @@ func (t *Ticker) newSaplingKit() *saplingKit {
 	b := t.blocks
 	k := &saplingKit{flowers: map[uint32]bool{}}
 	for i, name := range saplingNames {
+		if name == blockname.MangrovePropagule {
+			k.planted = stateInfo{kind: kindSapling, age: 1, crop: uint8(i)} //nolint:gosec // few saplings
+			continue
+		}
 		for ab := range uint8(2) {
 			if id, ok := b.StateID(name, map[string]any{statename.AgeBit: ab}); ok {
 				k.states[i][ab] = id
@@ -280,4 +296,47 @@ func (t *Ticker) fertilizeSapling(r *world.Region, pos cube.Pos, s stateInfo, cr
 		t.saplingStep(r, pos, s, rng)
 	}
 	return true
+}
+
+// propaguleHanging is the facing of a propagule that hangs from mangrove leaves.
+const propaguleHanging = 1
+
+// propaguleMaxStage is the last stage of a hanging propagule.
+const propaguleMaxStage = 4
+
+// newPropagule keeps the state id of a propagule by its stage and returns its facing.
+func (t *Ticker) newPropagule(id uint32) int8 {
+	states := t.blocks.States(id)
+	stage, _ := states[statename.PropaguleStage].(int32)
+	t.info[id].age = int8(stage) //nolint:gosec // 0 to 4
+	hanging, _ := states[statename.Hanging].(uint8)
+	if hanging != propaguleHanging {
+		return 0
+	}
+	if stage >= 0 && int(stage) < len(t.saplingKit.hanging) {
+		t.saplingKit.hanging[stage] = id
+	}
+	return propaguleHanging
+}
+
+// propaguleTick is a propagule's random tick.
+func (t *Ticker) propaguleTick(r *world.Region, pos cube.Pos, s stateInfo) {
+	if s.facing == propaguleHanging {
+		t.ripenPropagule(r, pos, s)
+		return
+	}
+	t.saplingTick(r, pos, t.saplingKit.planted)
+}
+
+// ripenPropagule makes a hanging propagule a stage older; false for a ripe one.
+func (t *Ticker) ripenPropagule(r *world.Region, pos cube.Pos, s stateInfo) bool {
+	return s.age < propaguleMaxStage && t.change(r, Grow, pos, pos, t.saplingKit.hanging[s.age+1])
+}
+
+// fertilizePropagule is bone meal on a propagule. True if the bone meal is used.
+func (t *Ticker) fertilizePropagule(r *world.Region, pos cube.Pos, s stateInfo, creative, rapid bool) bool {
+	if s.facing == propaguleHanging {
+		return t.ripenPropagule(r, pos, s)
+	}
+	return t.fertilizeSapling(r, pos, t.saplingKit.planted, creative, rapid)
 }

@@ -120,6 +120,7 @@ func OnBlockFertilize(s *Setup, fn func(e *BlockFertilizeEvent), p Priority, opt
 func (s *Host) hookBlockChanges() {
 	if s.farm != nil {
 		s.farm.SetGuard(s.farmGuard)
+		s.farm.SetPots(s.tickPot)
 	}
 	if s.fire != nil {
 		s.fire.SetGuard(s.fireGuard)

@@ -71,7 +71,22 @@ const (
 	ruleSeagrass
 	ruleSpawn
 	ruleCoral
+	// ruleEyeblossom is a flower's soil; eyeblossom.go has what the time of day does.
+	ruleEyeblossom
 )
+
+// ticks reports whether a foliage block of this rule does something in a random tick.
+func (f foliageRule) ticks() bool { return f == ruleEyeblossom || f == rulePropagule }
+
+// foliageTick is the random tick of the foliage that has one.
+func (t *Ticker) foliageTick(r *world.Region, pos cube.Pos, block uint32, s stateInfo) {
+	switch foliageRule(s.crop) {
+	case ruleEyeblossom:
+		t.turnEyeblossom(r, pos, block)
+	case rulePropagule:
+		t.propaguleTick(r, pos, s)
+	}
+}
 
 // foliageRules are the foliage blocks by their rule.
 var foliageRules = map[string]foliageRule{
@@ -79,13 +94,13 @@ var foliageRules = map[string]foliageRule{
 	blockname.Allium: ruleSoil, blockname.AzureBluet: ruleSoil, blockname.RedTulip: ruleSoil,
 	blockname.OrangeTulip: ruleSoil, blockname.WhiteTulip: ruleSoil, blockname.PinkTulip: ruleSoil,
 	blockname.OxeyeDaisy: ruleSoil, blockname.Cornflower: ruleSoil, blockname.LilyOfTheValley: ruleSoil,
-	blockname.OpenEyeblossom: ruleSoil, blockname.ClosedEyeblossom: ruleSoil,
+	blockname.OpenEyeblossom: ruleEyeblossom, blockname.ClosedEyeblossom: ruleEyeblossom,
 	blockname.GoldenDandelion: ruleSoil, blockname.Torchflower: ruleSoil,
 	blockname.ShortGrass: ruleSoil, blockname.Fern: ruleSoil, blockname.Bush: ruleSoil,
 	blockname.RedShrub: ruleSoil, blockname.FireflyBush: ruleSoil,
 	blockname.CrimsonRoots: ruleNetherFlower, blockname.WarpedRoots: ruleNetherFlower,
 	blockname.NetherSprouts: ruleNetherFlower, blockname.CrimsonFungus: ruleNetherFlower, blockname.WarpedFungus: ruleNetherFlower,
-	blockname.PoplarSapling: ruleSoil, blockname.FrogSpawn: ruleSpawn,
+	blockname.FrogSpawn:     ruleSpawn,
 	blockname.WitherRose:    ruleWitherRose,
 	blockname.Deadbush:      ruleDeadBush,
 	blockname.ShortDryGrass: ruleDryGrass, blockname.TallDryGrass: ruleDryGrass,
@@ -106,9 +121,7 @@ var foliageRules = map[string]foliageRule{
 // idleRandomPlants are the plants that take random ticks on BDS while this package has nothing for
 // them to do in one, so its ticker asks for none.
 var idleRandomPlants = map[string]bool{
-	blockname.BrownMushroom: true, blockname.RedMushroom: true, blockname.MangrovePropagule: true,
-	blockname.OpenEyeblossom: true, blockname.ClosedEyeblossom: true,
-	blockname.PoplarSapling: true,
+	blockname.BrownMushroom: true, blockname.RedMushroom: true,
 }
 
 // IdleRandomTicks reports whether the named block is a plant that takes random ticks on BDS but
@@ -202,6 +215,9 @@ func (t *Ticker) newFoliageKit() *foliageKit {
 			v, _ := b.States(id)[statename.SeaGrassType].(string)
 			upper = seagrassTypes[v]
 		}
+		if rule == rulePropagule {
+			upper = t.newPropagule(id)
+		}
 		t.info[id].kind, t.info[id].crop, t.info[id].facing = kindFoliage, uint8(rule), upper
 		if rule == ruleDouble && upper == 0 {
 			states := maps.Clone(b.States(id))
@@ -254,7 +270,7 @@ func (t *Ticker) foliageSurvives(r *world.Region, pos cube.Pos, block, below uin
 	case ruleSpawn:
 		return t.waterSourceAt(r, pos.Side(cube.FaceDown))
 	case rulePropagule:
-		if v, _ := t.blocks.States(block)[statename.Hanging].(uint8); v != 0 {
+		if s.facing == propaguleHanging {
 			above, ok := r.Block(pos.Side(cube.FaceUp), 0)
 			return !ok || t.blocks.Name(above) == t.blocks.Name(k.leaves)
 		}

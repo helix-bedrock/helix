@@ -64,6 +64,8 @@ type burnContact struct {
 	lava, lavaBurn bool
 	// contact is the block touched that hurts by contact, cactus first.
 	contact contactBlock
+	// eyeblossom is set when the box touches an open eyeblossom, which poisons bees.
+	eyeblossom bool
 	// campfire is the campfire or candle touched, lit or not.
 	campfire campfireTouch
 }
@@ -91,6 +93,7 @@ func (s *Host) touching(r *world.Region, lo, hi mgl32.Vec3) burnContact {
 				if k := s.contactOf(b); k != contactNone && (c.contact == contactNone || k == contactCactus) {
 					c.contact = k
 				}
+				c.eyeblossom = c.eyeblossom || s.farm != nil && s.farm.IsOpenEyeblossom(b)
 				switch name := blocks.Name(b); {
 				case isCampfireName(name):
 					s.touchCampfire(&c.campfire, pos, b)
