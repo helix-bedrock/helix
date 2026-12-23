@@ -124,7 +124,7 @@ func TestKilledServer(t *testing.T) {
 		t.Fatal(err)
 	}
 	for i := range 4 {
-		runAndKill(ctx, t, dir, time.Duration(700+530*i)*time.Millisecond)
+		runAndKill(ctx, t, "TestCrashServer", dir, time.Duration(700+530*i)*time.Millisecond)
 		w := start()
 		if got := itemCounts(midwayState(ctx, t, w, scene)); fmt.Sprint(got) != fmt.Sprint(want) {
 			t.Errorf("after kill %d: %v, want %v", i, got, want)
@@ -135,10 +135,10 @@ func TestKilledServer(t *testing.T) {
 	}
 }
 
-// runAndKill runs the server of TestCrashServer in dir and kills it a while after its machines run.
-func runAndKill(ctx context.Context, t *testing.T, dir string, after time.Duration) {
+// runAndKill runs the server of the test named server in dir and kills it a while after its machines run.
+func runAndKill(ctx context.Context, t *testing.T, server, dir string, after time.Duration) {
 	t.Helper()
-	cmd := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestCrashServer$") //nolint:gosec // this test binary
+	cmd := exec.CommandContext(ctx, os.Args[0], "-test.run=^"+server+"$") //nolint:gosec // this test binary
 	cmd.Env = append(os.Environ(), crashDirEnv+"="+dir)
 	out, err := cmd.StdoutPipe()
 	if err != nil {
