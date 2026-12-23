@@ -326,6 +326,10 @@ type MobInside struct {
 	Gone func() bool
 	// Worn is what it has in an equipment slot (mob.EquipHead and so on).
 	Worn func(slot int) ItemStack
+	// SetInventorySlot puts st in a slot of the mob's own inventory.
+	SetInventorySlot func(slot int, st ItemStack)
+	// ClientDriven reports whether the player's client moves it, sitting on it.
+	ClientDriven func(p *Player) bool
 	// LeaveVillage tells its village that the player by killed it, nil for none.
 	LeaveVillage func(r *world.Region, by *Player)
 }
@@ -338,6 +342,7 @@ func InsideMob(k inside.Key, m *Mob) *MobInside {
 	return &MobInside{
 		Brain: m.m, Gone: func() bool { return m.gone },
 		Worn: func(slot int) ItemStack { return m.items.stacks[slot] }, LeaveVillage: m.leaveVillage,
+		SetInventorySlot: func(slot int, st ItemStack) { m.m.SetInventorySlot(slot, mobItem(st)) }, ClientDriven: m.clientDriven,
 	}
 }
 
