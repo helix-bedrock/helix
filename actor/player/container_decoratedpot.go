@@ -241,49 +241,6 @@ func (dp *DecoratedPot) ComparatorSignal(_ *world.Region, _ cube.Pos) int32 {
 	return sum.Signal(1)
 }
 
-// hopperPut puts one of s in, as a hopper or dropper fills the pot's container: into the
-// empty slot, or onto the same item while it has room. BDS's setItem plays no
-// animation or sound for it.
-func (dp *DecoratedPot) hopperPut(r *world.Region, pos cube.Pos, from itemHolder, s ItemStack) bool {
-	if s.Empty() {
-		return false
-	}
-	next := dp.item
-	switch {
-	case next.Empty():
-		next = s
-		next.Count = 1
-	case next.stacksWith(s) && next.Count < min(next.maxStack(dp.s.reg), potContainerMax):
-		next.Count++
-	default:
-		return false
-	}
-	if !dp.s.mayTransfer(r, from, itemHolder{pot: dp, pos: pos}, s) {
-		return false
-	}
-	dp.SetItem(r, pos, next)
-	return true
-}
-
-// hopperTake moves one of what the pot holds into to, a hopper or hopper minecart under it.
-func (dp *DecoratedPot) hopperTake(r *world.Region, pos cube.Pos, to *Chest) bool {
-	if dp.item.Empty() {
-		return false
-	}
-	one := dp.item
-	one.Count = 1
-	if !to.takeOne(r, itemHolder{pot: dp, pos: pos}, one) {
-		return false
-	}
-	rest := dp.item
-	rest.Count--
-	if rest.Count == 0 {
-		rest = ItemStack{}
-	}
-	dp.SetItem(r, pos, rest)
-	return true
-}
-
 // unpack rolls a generated pot's loot table into its slot, as RandomizableBlockActorContainer's
 // unpackLootTable: the table is used once and forgotten. A one-slot pot keeps the first stack.
 func (dp *DecoratedPot) unpack(r *world.Region, pos cube.Pos) {

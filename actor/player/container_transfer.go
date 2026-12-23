@@ -19,7 +19,9 @@ import (
 type ContainerTransferEvent struct {
 	Cancellable
 	Region *world.Region
-	// From and To are the containers, nil for a decorated pot: then FromPot or ToPot is set.
+	// From and To are the containers, nil for a block with slots of its own: then FromPot or
+	// ToPot is set for a decorated pot, and [BookshelfAt] or [ShelfAt] give a bookshelf or shelf
+	// at FromPos or ToPos. The one left is a jukebox.
 	From, To       *Chest
 	FromPot, ToPot *DecoratedPot
 	// FromPos and ToPos are their blocks; for a cart or boat, the block it is in.
@@ -55,10 +57,10 @@ func OnContainerPickup(s *Setup, fn func(e *ContainerPickupEvent), p Priority, o
 	return addListener(s, &s.h.game.containerPickupEv, fn, p, opts...)
 }
 
-// itemHolder is one end of a transfer: a container, or a decorated pot at pos.
+// itemHolder is one end of a transfer: a container, or a block with slots of its own at pos.
 type itemHolder struct {
 	chest *Chest
-	pot   *DecoratedPot
+	slots slotBlock
 	pos   cube.Pos
 }
 
@@ -91,8 +93,10 @@ func (s *Host) mayTransfer(r *world.Region, from, to itemHolder, item ItemStack)
 		return true
 	}
 	item.Count = 1
+	fromPot, _ := from.slots.(*DecoratedPot)
+	toPot, _ := to.slots.(*DecoratedPot)
 	e := ContainerTransferEvent{
-		Region: r, From: from.chest, To: to.chest, FromPot: from.pot, ToPot: to.pot,
+		Region: r, From: from.chest, To: to.chest, FromPot: fromPot, ToPot: toPot,
 		FromPos: from.block(), ToPos: to.block(), Item: item,
 	}
 	s.game.containerTransferEv.fire(&e)

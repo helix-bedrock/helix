@@ -342,8 +342,8 @@ func (c *Chest) pushTo(r *world.Region, at cube.Pos) bool {
 	if to := c.s.chestAt(r, at); to != nil && to != c && !to.ender && c.pushInto(r, to) {
 		return true
 	}
-	if dp, ok := DecoratedPotAt(r, at); ok {
-		return c.pushIntoPot(r, at, dp)
+	if b := slotBlockAt(r, at); b != nil && c.pushIntoSlots(r, at, b) {
+		return true
 	}
 	return c.s.cartsAt(r, at, c, func(to *Chest) bool { return c.pushInto(r, to) })
 }
@@ -422,36 +422,14 @@ func (c *Chest) takeOne(r *world.Region, from itemHolder, s ItemStack) bool {
 	return false
 }
 
-// pushIntoPot moves one item into a decorated pot: from the first filled slot the pot
-// takes it from.
-func (c *Chest) pushIntoPot(r *world.Region, at cube.Pos, dp *DecoratedPot) bool {
-	for i := range c.halfSize() {
-		if c.putSlotInPot(r, at, dp, i) {
-			return true
-		}
-	}
-	return false
-}
-
-// putSlotInPot moves one item of a slot into a decorated pot, false if it has no room.
-func (c *Chest) putSlotInPot(r *world.Region, at cube.Pos, dp *DecoratedPot, slot int) bool {
-	s := c.items[slot]
-	if !dp.hopperPut(r, at, c.holder(), s) {
-		return false
-	}
-	s.Count--
-	c.Inventory(r).SetItem(slot, s)
-	return true
-}
-
 // pullFrom takes one item from the container at at, from its first slot that this
 // one has room for.
 func (c *Chest) pullFrom(r *world.Region, at cube.Pos) bool {
 	if from := c.s.chestAt(r, at); from != nil && from != c && !from.ender && c.pullOne(r, from) {
 		return true
 	}
-	if dp, ok := DecoratedPotAt(r, at); ok {
-		return dp.hopperTake(r, at, c)
+	if b := slotBlockAt(r, at); b != nil && c.pullFromSlots(r, at, b) {
+		return true
 	}
 	return c.s.cartsAt(r, at, c, func(from *Chest) bool {
 		if !c.pullOne(r, from) {
@@ -1126,10 +1104,10 @@ func (s *Host) machinePowderSnow(r *world.Region, pos cube.Pos) bool {
 // machineTarget is the container a dropper or crafter gives its items to instead of throwing
 // them out: the block's in front of it, or that of a cart or boat there. The zero value is none.
 type machineTarget struct {
-	// chest is a chest, furnace, hopper or other container with slots, pot a decorated pot; one
-	// of them is set.
+	// chest is a chest, furnace, hopper or other container, slots a block with slots of its
+	// own; one of them is set.
 	chest *Chest
-	pot   *DecoratedPot
+	slots slotBlock
 	// at is the block in front.
 	at cube.Pos
 }
@@ -1142,7 +1120,7 @@ func (s *Host) machineTargetAt(r *world.Region, at cube.Pos) (t machineTarget, o
 		t.chest = to
 		return t, true
 	}
-	if t.pot, ok = DecoratedPotAt(r, at); ok {
+	if t.slots = slotBlockAt(r, at); t.slots != nil {
 		return t, true
 	}
 	// BDS looks around the block's lowest corner, not its middle.
@@ -1154,8 +1132,8 @@ func (s *Host) machineTargetAt(r *world.Region, at cube.Pos) (t machineTarget, o
 // giveOne puts one of s into the container, false if it has no room. A hopper that is not
 // waiting then waits, as after its first item from another hopper.
 func (c *Chest) giveOne(r *world.Region, to machineTarget, s ItemStack) bool {
-	if to.pot != nil {
-		return to.pot.hopperPut(r, to.at, c.holder(), s)
+	if to.slots != nil {
+		return c.s.putInSlots(r, to.at, to.slots, c.holder(), s)
 	}
 	if !c.putOne(r, to.chest, s) {
 		return false

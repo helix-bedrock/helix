@@ -20,6 +20,8 @@ import (
 // comparator signal.
 const (
 	shelfSlots = 3
+	// shelfSlotMax is the most a slot holds of anything.
+	shelfSlotMax = 64
 	// The band of the front a click must land in, and the edges between the slots.
 	shelfLow, shelfHigh   = 0.25, 0.6875
 	shelfFirst, shelfLast = 0.3125, 0.6875

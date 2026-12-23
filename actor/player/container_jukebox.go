@@ -217,10 +217,15 @@ func (e *jukeboxEntity) eject(r *world.Region, pos cube.Pos) {
 		return
 	}
 	disc := e.record
+	e.takeOut(r, pos)
+	e.s.throwDrops(r, []BlockDrop{NewBlockDrop(e.freeSpot(r, pos), disc)})
+}
+
+// takeOut stops the song and leaves the jukebox empty.
+func (e *jukeboxEntity) takeOut(r *world.Region, pos cube.Pos) {
 	e.stopSong(r)
 	e.record, e.ticks, e.sinceNote, e.finished = ItemStack{}, 0, 0, false
 	e.setPower(r, pos, 0)
-	e.s.throwDrops(r, []BlockDrop{NewBlockDrop(e.freeSpot(r, pos), disc)})
 	r.SendBlockEntity(pos)
 }
 
