@@ -2,12 +2,10 @@ package player
 
 import (
 	"math/rand/v2"
-	"strings"
 	"testing"
 
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/itemname"
-	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/nbtkey"
@@ -20,28 +18,6 @@ func enchantPlayer(t *testing.T) *Player {
 	craftGame(t, p, nil)
 	p.rng = rand.New(rand.NewPCG(1, 2))
 	return p
-}
-
-func setupForTest(t *testing.T) *Setup {
-	t.Helper()
-	s, err := NewSetup(nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return s
-}
-
-func stack(name string, damage int32, enchants ...EnchantLevel) ItemStack {
-	s := ItemStack{Name: name, Count: 1}
-	if damage != 0 {
-		s = withDamage(s, damage)
-	}
-	if len(enchants) > 0 {
-		var l enchantList
-		l.lists[0] = enchants
-		writeEnchants(&s, l)
-	}
-	return s
 }
 
 // TestMT pins BDS's generator to the standard one: the first result for seed 5489.
@@ -85,7 +61,8 @@ func TestDraw(t *testing.T) {
 	}
 }
 
-// TestOptionCosts pins BDS's three costs with 15 shelves: the last is always 30.
+// TestOptionCosts pins BDS's three costs with 15 shelves: the last is always 30. No shelves never
+// cost much.
 func TestOptionCosts(t *testing.T) {
 	for seed := range uint32(50) {
 		c := optionCosts(newMT(seed), 40, enchantMaxShelves)
@@ -93,79 +70,10 @@ func TestOptionCosts(t *testing.T) {
 			t.Fatalf("seed %d: costs %v", seed, c)
 		}
 	}
-}
-
-// TestAnvil runs BDS's paths: a material, two of one item, a book, a rename, and the
-// price of earlier work.
-func TestAnvil(t *testing.T) {
-	p := enchantPlayer(t)
-	p.attributes.set(attrLevel, 30)
-
-	sword := stack("minecraft:diamond_sword", 1000)
-	out := vanillaAnvil(p, sword, ItemStack{Name: "minecraft:diamond", Count: 5}, "")
-	// 1561/4 = 390 per diamond; 1000 takes three steps at 390, 390, 220.
-	if d := itemDamage(out.Result); d != 0 || out.Cost != 3 || out.SecondUsed != 3 {
-		t.Fatalf("material: damage %d cost %d used %d", d, out.Cost, out.SecondUsed)
-	}
-	if repairCost(out.Result) != 1 {
-		t.Fatalf("material: price %d", repairCost(out.Result))
-	}
-
-	a, b := stack("minecraft:iron_sword", 200), stack("minecraft:iron_sword", 200)
-	out = vanillaAnvil(p, a, b, "")
-	// 200-250-30 = 120; repairing alone costs 2.
-	if itemDamage(out.Result) != 120 || out.Cost != 2 {
-		t.Fatalf("merge: damage %d cost %d", itemDamage(out.Result), out.Cost)
-	}
-
-	book := stack(itemname.EnchantedBook, 0, EnchantLevel{ID: EnchantSharpness, Level: 3})
-	out = vanillaAnvil(p, stack("minecraft:iron_sword", 0), book, "")
-	if !hasEnchant(out.Result, EnchantSharpness) || out.Cost != 3 {
-		t.Fatalf("book: cost %d", out.Cost)
-	}
-
-	out = vanillaAnvil(p, stack("minecraft:stick", 0), ItemStack{}, "Wand")
-	if customName(out.Result) != "Wand" || out.Cost != 1 || repairCost(out.Result) != 0 {
-		t.Fatalf("name: %q cost %d price %d", customName(out.Result), out.Cost, repairCost(out.Result))
-	}
-
-	if out = vanillaAnvil(p, stack("minecraft:stick", 0), ItemStack{}, ""); !out.Result.Empty() {
-		t.Fatal("nothing to do made a result")
-	}
-
-	dear := withTag(stack("minecraft:iron_sword", 200), nbtkey.RepairCost, int32(40))
-	if out = vanillaAnvil(p, dear, stack("minecraft:iron_sword", 200), ""); !out.TooExpensive {
-		t.Fatal("not too expensive")
-	}
-	p.SetTuning(TuneAnvilTooExpensive, 1000)
-	if out = vanillaAnvil(p, dear, stack("minecraft:iron_sword", 200), ""); out.TooExpensive {
-		t.Fatal("the limit did not change")
-	}
-	p.ClearAllTuning()
-	if out = vanillaAnvil(p, dear, ItemStack{}, "Old"); out.Cost != anvilNameOnly {
-		t.Fatalf("name only held at %d", out.Cost)
-	}
-}
-
-// TestGrindstone runs BDS's paths: enchantments off, curses kept and priced, a book back
-// to a book, two items merged, and nothing to do.
-func TestGrindstone(t *testing.T) {
-	p := enchantPlayer(t)
-	out := vanillaGrindstone(p, stack("minecraft:iron_sword", 0, EnchantLevel{ID: EnchantSharpness, Level: 2}, EnchantLevel{ID: enchantVanishing, Level: 1}), ItemStack{})
-	if hasEnchant(out.Result, EnchantSharpness) || !hasEnchant(out.Result, enchantVanishing) || repairCost(out.Result) != 1 || out.Experience != 12 {
-		t.Fatalf("curse: %+v", out)
-	}
-	out = vanillaGrindstone(p, stack(itemname.EnchantedBook, 0, EnchantLevel{ID: EnchantSharpness, Level: 1}), ItemStack{})
-	if out.Result.Name != itemname.Book {
-		t.Fatalf("book: %s", out.Result.Name)
-	}
-	out = vanillaGrindstone(p, stack("minecraft:iron_sword", 200), stack("minecraft:iron_sword", 100))
-	// 200-250-12 = 38.
-	if itemDamage(out.Result) != 38 {
-		t.Fatalf("merge: %d", itemDamage(out.Result))
-	}
-	if out = vanillaGrindstone(p, stack("minecraft:iron_sword", 5), ItemStack{}); !out.Result.Empty() {
-		t.Fatal("plain sword made a result")
+	for seed := range uint32(2000) {
+		if c := optionCosts(newMT(seed), 0, enchantMaxShelves); c[2] > 8 || c[0] < 1 {
+			t.Fatalf("seed %d: no shelves cost %v", seed, c)
+		}
 	}
 }
 
@@ -190,143 +98,6 @@ func TestAddRules(t *testing.T) {
 	if g.add(&l, EnchantLevel{ID: EnchantChanneling, Level: 1}) {
 		t.Fatal("channeling went on with riptide")
 	}
-}
-
-// TestEditEnchantment changes a default while running.
-func TestEditEnchantment(t *testing.T) {
-	p := enchantPlayer(t)
-	if !p.s.EditEnchantment(nil, EnchantSharpness, func(e *Enchantment) { e.MaxLevel = 9 }) {
-		t.Fatal("not found")
-	}
-	if e, _ := p.s.Enchantment(EnchantSharpness); e.MaxLevel != 9 {
-		t.Fatalf("max %d", e.MaxLevel)
-	}
-}
-
-// TestEnchantAction checks what a table's option asks for, and its level check.
-func TestEnchantAction(t *testing.T) {
-	t.Parallel()
-	p, _ := apiWorld(t, func(*Setup) {})
-	p.rng = rand.New(rand.NewPCG(1, 2))
-	p.attributes.set(attrLevel, 30)
-	p.window.kind, p.window.open = ContainerEnchantingTable, true
-	sword := p.s.freshStack(stack("minecraft:iron_sword", 0))
-	lapis := p.s.freshStack(ItemStack{Name: itemname.LapisLazuli, Count: 5})
-	p.inventory.ui[enchantInputSlot], p.inventory.ui[enchantLapisSlot] = sword, lapis
-	p.enchant.seeded = true
-	p.enchant.options, p.enchant.input = vanillaEnchantOptions(p, sword, 15), sword.netID
-	if len(p.enchant.options) != enchantOptionCount {
-		t.Fatalf("%d options", len(p.enchant.options))
-	}
-	p.requests.work = p.inventory
-	status, _ := p.craftEnchant(&protocol.CraftRecipeStackRequestAction{RecipeNetworkID: p.enchant.options[2].NetworkID, NumberOfCrafts: 1})
-	c := &p.requests.craft
-	if status != protocol.ItemStackResponseStatusOK || c.after.levels != 3 || !c.after.newSeed {
-		t.Fatalf("status %d levels %d", status, c.after.levels)
-	}
-	if len(c.slots) != 2 || c.slots[0].left != 1 || c.slots[1].left != 3 {
-		t.Fatalf("slots %+v", c.slots)
-	}
-	if res := c.results[0].stack; res.Name != "minecraft:iron_sword" || res.Tag[nbtkey.Ench] == nil {
-		t.Fatalf("result %+v", res)
-	}
-	p.requests.craft = craftState{}
-	p.attributes.set(attrLevel, 1)
-	if status, _ = p.craftEnchant(&protocol.CraftRecipeStackRequestAction{RecipeNetworkID: p.enchant.options[2].NetworkID, NumberOfCrafts: 1}); status != protocol.ItemStackResponseStatusInsufficientPlayerLevelToEnchant {
-		t.Fatalf("level 1 got status %d", status)
-	}
-}
-
-// TestEnchantSwappedItem checks options work only on the item they were made for: a
-// request that swaps another item in first gets nothing.
-func TestEnchantSwappedItem(t *testing.T) {
-	t.Parallel()
-	p, _ := apiWorld(t, func(*Setup) {})
-	p.rng = rand.New(rand.NewPCG(1, 2))
-	p.attributes.set(attrLevel, 30)
-	p.window.kind, p.window.open = ContainerEnchantingTable, true
-	sword := p.s.freshStack(stack("minecraft:iron_sword", 0))
-	p.inventory.ui[enchantInputSlot] = sword
-	p.inventory.ui[enchantLapisSlot] = p.s.freshStack(ItemStack{Name: itemname.LapisLazuli, Count: 5})
-	p.enchant.seeded = true
-	p.enchant.options, p.enchant.input = vanillaEnchantOptions(p, sword, 15), sword.netID
-	p.requests.work = p.inventory
-	p.requests.work.ui[enchantInputSlot] = p.s.freshStack(stack("minecraft:stick", 0))
-	status, _ := p.craftEnchant(&protocol.CraftRecipeStackRequestAction{RecipeNetworkID: p.enchant.options[0].NetworkID, NumberOfCrafts: 1})
-	if status != protocol.ItemStackResponseStatusFailedToEnchant {
-		t.Fatalf("status %d", status)
-	}
-}
-
-// TestAnvilNameLength checks a name over the text box's limit is refused, counted in
-// characters, and that the limit can be changed.
-func TestAnvilNameLength(t *testing.T) {
-	t.Parallel()
-	p, _ := apiWorld(t, func(*Setup) {})
-	p.rng = rand.New(rand.NewPCG(1, 2))
-	p.attributes.set(attrLevel, 30)
-	p.window.kind, p.window.open = ContainerAnvil, true
-	p.inventory.ui[anvilFirstSlot] = p.s.freshStack(stack("minecraft:stick", 0))
-	try := func(name string) uint8 {
-		t.Helper()
-		p.requests.work = p.inventory
-		p.requests.craft = craftState{}
-		p.requests.filter = []string{name}
-		status, _ := p.craftAnvil(&protocol.CraftRecipeOptionalStackRequestAction{})
-		return status
-	}
-	if s := try(strings.Repeat("é", anvilNameLength)); s != protocol.ItemStackResponseStatusOK {
-		t.Fatalf("at the limit: status %d", s)
-	}
-	long := strings.Repeat("a", anvilNameLength+1)
-	if s := try(long); s != protocol.ItemStackResponseStatusInvalidCraftRequest {
-		t.Fatalf("over the limit: status %d", s)
-	}
-	p.SetTuning(TuneAnvilNameLength, anvilNameLength+1)
-	if s := try(long); s != protocol.ItemStackResponseStatusOK {
-		t.Fatalf("limit raised: status %d", s)
-	}
-}
-
-// TestAnvilWear walks an anvil down BDS's steps and checks the direction stays, that a
-// damaged one goes without a trace, and that creative and other blocks are left alone.
-func TestAnvilWear(t *testing.T) {
-	t.Parallel()
-	p, d := apiWorld(t, func(*Setup) {})
-	p.rng = rand.New(rand.NewPCG(1, 2))
-	blocks := p.s.reg.Blocks
-	facing := map[string]any{"minecraft:cardinal_direction": "east"}
-	at := func(name string) uint32 {
-		t.Helper()
-		b, ok := blocks.StateID(name, facing)
-		if !ok {
-			t.Fatalf("no state of %s", name)
-		}
-		return b
-	}
-	pos := cube.Pos{8, 0, 8}
-	runIn(t, d, func(r *world.Region) {
-		wear := func(from uint32, want uint32) {
-			t.Helper()
-			r.SetBlock(pos, 0, from)
-			vanillaAnvilWear(p, r, pos)
-			if got, _ := r.Block(pos, 0); got != want {
-				t.Errorf("%s became %s, want %s", blocks.Name(from), blocks.Name(got), blocks.Name(want))
-			}
-		}
-		p.SetTuning(TuneAnvilWearChance, 2)
-		wear(at(blockname.Anvil), at(blockname.ChippedAnvil))
-		wear(at(blockname.DeprecatedAnvil), at(blockname.ChippedAnvil))
-		wear(at(blockname.ChippedAnvil), at(blockname.DamagedAnvil))
-		wear(at(blockname.DamagedAnvil), blocks.Air())
-		stone, _ := blocks.Block("minecraft:stone")
-		wear(stone, stone)
-		p.SetTuning(TuneAnvilWearChance, 0)
-		wear(at(blockname.Anvil), at(blockname.Anvil))
-		p.SetTuning(TuneAnvilWearChance, 2)
-		p.gameMode = GameModeCreative
-		wear(at(blockname.Anvil), at(blockname.Anvil))
-	})
 }
 
 // TestEnchantTableEntity checks a table has BDS's block entity, kept through a load.
@@ -386,56 +157,6 @@ func TestEnchantResultSlot(t *testing.T) {
 	}
 }
 
-// TestBookshelves pins BDS's count on real blocks, and that no shelves never costs much.
-func TestBookshelves(t *testing.T) {
-	t.Parallel()
-	p, d := apiWorld(t, func(*Setup) {})
-	blocks := p.s.reg.Blocks
-	shelf, ok := blocks.StateID("minecraft:bookshelf", map[string]any{})
-	stone, okStone := blocks.StateID("minecraft:obsidian", map[string]any{})
-	if !ok || !okStone {
-		t.Fatal("no shelf or obsidian")
-	}
-	table := cube.Pos{8, 0, 8}
-	set := func(r *world.Region, x, y, z int, b uint32) { r.SetBlock(table.Add(cube.Pos{x, y, z}), 0, b) }
-	runIn(t, d, func(r *world.Region) {
-		for y := range 2 {
-			for z := -2; z <= 2; z++ {
-				for x := -2; x <= 2; x++ {
-					set(r, x, y, z, blocks.Air())
-				}
-			}
-		}
-		want := func(n int32, what string) {
-			if got := p.s.countBookshelves(r, table); got != n {
-				t.Errorf("%s: %d shelves, want %d", what, got, n)
-			}
-		}
-		want(0, "none")
-		set(r, 1, 0, 0, shelf)
-		want(0, "touching the table")
-		set(r, 1, 0, 0, blocks.Air())
-		set(r, 2, 0, 0, shelf)
-		want(1, "one away")
-		set(r, 2, 1, 0, shelf)
-		want(2, "one level up")
-		set(r, 1, 1, 0, stone)
-		want(0, "path blocked on the upper level")
-		set(r, 1, 1, 0, blocks.Air())
-		set(r, 2, 0, 1, shelf)
-		want(3, "beside a corner")
-		set(r, 2, 0, 2, shelf)
-		want(4, "the corner")
-		set(r, 1, 0, 1, stone)
-		want(2, "corner path blocked")
-	})
-	for seed := range uint32(2000) {
-		if c := optionCosts(newMT(seed), 0, enchantMaxShelves); c[2] > 8 || c[0] < 1 {
-			t.Fatalf("seed %d: no shelves cost %v", seed, c)
-		}
-	}
-}
-
 // TestUIItemsAtLoad pins BDS's load: UI items go to a live player's inventory, what does
 // not fit stays to be dropped, and a dead player keeps them all for the drop.
 func TestUIItemsAtLoad(t *testing.T) {
@@ -463,139 +184,5 @@ func TestUIItemsAtLoad(t *testing.T) {
 	dead.ui[enchantInputSlot] = ItemStack{Name: itemname.Book, Count: 1}
 	if !dead.takeUIItems(p.s.reg, ids, false) || !dead.main[0].Empty() {
 		t.Fatal("a dead player's item went to the inventory")
-	}
-}
-
-// TestEnchantBook checks a table turns a book into an enchanted book and sends it.
-func TestEnchantBook(t *testing.T) {
-	t.Parallel()
-	p, _ := apiWorld(t, func(*Setup) {})
-	p.rng = rand.New(rand.NewPCG(1, 2))
-	p.attributes.set(attrLevel, 30)
-	p.window.kind, p.window.open = ContainerEnchantingTable, true
-	book := p.s.freshStack(ItemStack{Name: itemname.Book, Count: 1})
-	p.inventory.ui[enchantInputSlot] = book
-	p.inventory.ui[enchantLapisSlot] = p.s.freshStack(ItemStack{Name: itemname.LapisLazuli, Count: 5})
-	p.enchant.seeded = true
-	p.enchant.options, p.enchant.input = vanillaEnchantOptions(p, book, 15), book.netID
-	p.requests.work = p.inventory
-	status, _ := p.craftEnchant(&protocol.CraftRecipeStackRequestAction{RecipeNetworkID: p.enchant.options[2].NetworkID, NumberOfCrafts: 1})
-	if status != protocol.ItemStackResponseStatusOK || !p.requests.refresh {
-		t.Fatalf("status %d refresh %v", status, p.requests.refresh)
-	}
-	if res := p.requests.craft.results[0].stack; res.Name != itemname.EnchantedBook || res.Tag[nbtkey.Ench] == nil {
-		t.Fatalf("result %+v", res)
-	}
-}
-
-// TestMending pins BDS's sum: a value of 5 repairs up to 10, and half of it is used.
-func TestMending(t *testing.T) {
-	p := enchantPlayer(t)
-	inv := &p.inventory
-	inv.held = 3
-	inv.main[3] = stack("minecraft:iron_sword", 7, EnchantLevel{ID: EnchantMending, Level: 1})
-	picks := p.mendable()
-	if len(picks) != 1 || picks[0] != &inv.main[3] {
-		t.Fatalf("picks %v", picks)
-	}
-	if rest := mendStack(picks[0], 5); rest != 2 || itemDamage(inv.main[3]) != 0 {
-		t.Fatalf("rest %d damage %d", rest, itemDamage(inv.main[3]))
-	}
-	if picks = p.mendable(); len(picks) != 0 {
-		t.Fatalf("a whole item is still mendable: %v", picks)
-	}
-}
-
-// TestRemoved checks a removed enchantment stops counting on items and in draws.
-func TestRemoved(t *testing.T) {
-	p := enchantPlayer(t)
-	g := p.s.game
-	cursed := stack("minecraft:iron_helmet", 0, EnchantLevel{ID: enchantBinding, Level: 1})
-	worn := func(e *Enchantment) bool { return e.StaysWorn }
-	if !g.itemHas(cursed, worn) {
-		t.Fatal("binding does nothing")
-	}
-	p.s.RemoveEnchantment(nil, enchantBinding)
-	if g.itemHas(cursed, worn) {
-		t.Fatal("removed binding still counts")
-	}
-	p.s.RemoveEnchantment(nil, EnchantSharpness)
-	for seed := range uint32(100) {
-		l := g.drawEnchants(newMT(seed), "minecraft:diamond_sword", 30, 0, false)
-		for _, list := range l.lists {
-			for _, v := range list {
-				if v.ID == EnchantSharpness {
-					t.Fatal("removed sharpness drawn")
-				}
-			}
-		}
-	}
-	s := setupForTest(t)
-	if err := s.RemoveEnchantment(EnchantSharpness); err != nil {
-		t.Fatal(err)
-	}
-	if _, ok := s.Enchantment(EnchantSharpness); ok {
-		t.Fatal("still registered")
-	}
-}
-
-// TestRequire lets a plugin ask for nothing, with no lapis there, and for less than the
-// client will use, which is settled after the request.
-func TestRequire(t *testing.T) {
-	t.Parallel()
-	p, _ := apiWorld(t, func(s *Setup) {
-		s.Systems().EnchantRequire = func(*Player, EnchantOption, int32) EnchantRequirement { return EnchantRequirement{} }
-	})
-	p.rng = rand.New(rand.NewPCG(1, 2))
-	p.window.kind, p.window.open = ContainerEnchantingTable, true
-	sword := p.s.freshStack(stack("minecraft:iron_sword", 0))
-	p.inventory.ui[enchantInputSlot] = sword
-	p.enchant.seeded = true
-	p.enchant.options, p.enchant.input = vanillaEnchantOptions(p, sword, 15), sword.netID
-	id := p.enchant.options[2].NetworkID
-	action := &protocol.CraftRecipeStackRequestAction{RecipeNetworkID: id, NumberOfCrafts: 1}
-	p.requests.work = p.inventory
-	if status, _ := p.craftEnchant(action); status != protocol.ItemStackResponseStatusOK {
-		t.Fatalf("no lapis, level 0: status %d", status)
-	}
-	c := &p.requests.craft
-	if len(c.slots) != 1 || c.after.levels != 0 {
-		t.Fatalf("slots %+v levels %d", c.slots, c.after.levels)
-	}
-
-	p.requests.craft = craftState{}
-	p.inventory.ui[enchantLapisSlot] = p.s.freshStack(ItemStack{Name: itemname.LapisLazuli, Count: 5})
-	p.requests.work = p.inventory
-	if status, _ := p.craftEnchant(action); status != protocol.ItemStackResponseStatusOK {
-		t.Fatalf("with lapis: status %d", status)
-	}
-	if !c.slots[1].upTo || c.slots[1].left != 5 || !c.after.settle || c.after.materialLeft != 5 {
-		t.Fatalf("not settled: %+v %+v", c.slots[1], c.after)
-	}
-	p.inventory.ui[enchantLapisSlot].Count = 2
-	p.afterCraft(craftAfter{settle: true, materialLeft: 5})
-	if p.inventory.ui[enchantLapisSlot].Count != 5 {
-		t.Fatalf("lapis %d", p.inventory.ui[enchantLapisSlot].Count)
-	}
-}
-
-// TestLiveRules changes an item's enchant rule while running.
-func TestLiveRules(t *testing.T) {
-	p := enchantPlayer(t)
-	g := p.s.game
-	p.s.SetItemEnchantable(nil, "minecraft:stick", 16, 10)
-	if g.rules().items["minecraft:stick"].Value != 10 {
-		t.Fatal("not set")
-	}
-	if l := g.drawEnchants(newMT(1), "minecraft:stick", 30, 0, false); len(l.lists[0])+len(l.lists[1])+len(l.lists[2]) == 0 {
-		t.Fatal("a stick draws nothing")
-	}
-	p.s.SetEnchantMaterial(nil, "minecraft:emerald")
-	if !p.mayPlace(slotRef{kind: protocol.ContainerEnchantingMaterial}, ItemStack{Name: "minecraft:emerald", Count: 1}) {
-		t.Fatal("emerald refused")
-	}
-	it := ItemStack{Name: "minecraft:stick", Count: 1}.WithEnchant(EnchantSharpness, 99)
-	if it.Enchants()[0].Level != 99 || len(it.WithoutEnchant(EnchantSharpness).Enchants()) != 0 {
-		t.Fatalf("item api: %+v", it.Enchants())
 	}
 }

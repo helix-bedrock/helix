@@ -201,6 +201,8 @@ type Inside struct {
 	TickWindow func()
 	// StackRequest is what one request of the client for its items does.
 	StackRequest func(req protocol.ItemStackRequest) protocol.ItemStackResponse
+	// StackPacket is the same for a packet of them, with all the client is sent for it.
+	StackPacket func(pk *packet.ItemStackRequest)
 	// Cursor is the stack on the cursor.
 	Cursor func() ItemStack
 
@@ -230,6 +232,10 @@ type Inside struct {
 	// slow breaking under water.
 	Respiration      func() int32
 	UnderwaterHelmet func() bool
+	// IceLeft is the water the ice at pos leaves when the player mines it, false for none. Runs: r's region.
+	IceLeft func(r *world.Region, pos cube.Pos, ice uint32) (water uint32, ok bool)
+	// Mend has an item with Mending drink an orb's experience and returns what is left of it.
+	Mend func(value int32) (left int32)
 	// LureTime is a wait of the player's fishing hook at pos for a fish, in ticks. Runs: r's region.
 	LureTime func(r *world.Region, pos mgl32.Vec3) int32
 	// InWater is whether the player's box is in water, and Spinning reports a Riptide spin.
@@ -292,8 +298,8 @@ func InsideOf(k inside.Key, p *Player) *Inside {
 		},
 
 		OpenedAWhile: func() { p.window.openTicks, p.takeCredits = takeOpenTicks, takeCreditMax },
-		WindowOpen:   func() bool { return p.window.inv != nil }, TickWindow: p.tickChest,
-		StackRequest: p.stackRequest, Cursor: func() ItemStack { return p.inventory.ui[cursorSlot] },
+		WindowOpen:   func() bool { return p.window.open }, TickWindow: p.tickChest,
+		StackRequest: p.stackRequest, StackPacket: func(pk *packet.ItemStackRequest) { handleItemStackRequest(p, pk) }, Cursor: func() ItemStack { return p.inventory.ui[cursorSlot] },
 
 		Name: &p.name, DropAll: p.dropAllOnDeath, AttackMob: p.attackMob,
 		Transact: func(d protocol.InventoryTransactionData) {
@@ -310,7 +316,7 @@ func InsideOf(k inside.Key, p *Player) *Inside {
 			h.newLureTime(r, pos)
 			return h.untilLured
 		},
-		InWater: &p.move.inWater, Spinning: func() bool { return p.spin.active },
+		InWater: &p.move.inWater, Spinning: func() bool { return p.spin.active }, IceLeft: p.iceLeft, Mend: p.mend,
 		DeathText: func(src DamageSource) (string, []string) { return deathText(p, src) }, Lunge: p.lunge,
 		TickSpawnHold: p.tickSpawnHold, SpawnHold: func() *world.AreaHold { return p.spawnHold },
 	}
@@ -358,6 +364,9 @@ type HostInside struct {
 	// in one weigh.
 	WithStored   func(st ItemStack, items []ItemStack) ItemStack
 	StoredWeight func(st ItemStack) int
+	// FrostWalker makes someone on their first tick with Frost Walker; each call of walk is one tick of theirs, with
+	// the feet at feet. Runs: r's region.
+	FrostWalker func() (walk func(r *world.Region, feet mgl32.Vec3, onGround, riding bool, boots ItemStack))
 	// EquipSound is the sound of putting the item of that name on.
 	EquipSound func(item string) string
 	// ItemID is the network ID of an item, false for one there is not.
@@ -422,6 +431,12 @@ func InsideHost(k inside.Key, s *Host) *HostInside {
 		StoredWeight: func(st ItemStack) int { return int(st.storedWeight) }, ItemID: func(st ItemStack) (int32, bool) {
 			it, ok := s.reg.Items.ByName(st.Name)
 			return int32(it.ID), ok
+		},
+		FrostWalker: func() func(*world.Region, mgl32.Vec3, bool, bool, ItemStack) {
+			var f frostWalk
+			return func(r *world.Region, feet mgl32.Vec3, onGround, riding bool, boots ItemStack) {
+				s.frostWalkStep(r, &f, feet, onGround, riding, boots)
+			}
 		},
 		Target:          func(e *world.Entity) EntityTarget { return EntityTarget{e: e} },
 		Systems:         func() *Systems { return &s.game.sys },
