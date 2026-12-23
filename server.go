@@ -548,8 +548,11 @@ func (s *Server) maxPlayers() int {
 func (s *Server) updateStatus() {
 	st := network.Status{
 		Name: s.conf.Name, LevelName: s.conf.LevelName, Players: s.PlayerCount(), MaxPlayers: s.maxPlayers(),
-		GameMode: "Survival", ServerID: s.serverID, Port: network.PortOf(s.conf.NetherNet.Address), PortV6: network.PortOf(s.conf.NetherNet.Address),
+		ServerID: s.serverID, Port: network.PortOf(s.conf.NetherNet.Address), PortV6: network.PortOf(s.conf.NetherNet.Address),
 		OnlineAuth: s.conf.OnlineMode, SelfSignedAuth: !s.conf.OnlineMode,
+	}
+	if h := s.Host(); h != nil {
+		st.GameMode = int32(h.DefaultGameMode()) //nolint:gosec // a game mode
 	}
 	s.listener.SetStatus(st)
 }

@@ -504,13 +504,13 @@ func (t *netherNetTransport) publishStatus() {
 	t.handler.Status(endpoint.Status{
 		Connection: connection,
 		ServerName: s.Name, Protocol: int(protocol.CurrentProtocol), Version: protocol.CurrentVersion, LevelName: s.LevelName,
-		PlayerCount: s.Players, MaxPlayerCount: s.MaxPlayers, GameType: s.GameModeID, Hardcore: s.Hardcore,
+		PlayerCount: s.Players, MaxPlayerCount: s.MaxPlayers, GameType: int(s.GameMode), Hardcore: s.Hardcore,
 		OnlineAuth: s.OnlineAuth, SelfSignedAuth: s.SelfSignedAuth,
 	})
 	if t.lan != nil {
 		t.lan.ServerData(&discovery.ServerData{
 			ServerName: s.Name, Protocol: protocol.CurrentProtocol, Version: protocol.CurrentVersion, LevelName: s.LevelName,
-			GameType: int32(s.GameModeID), PlayerCount: int32(s.Players), MaxPlayerCount: int32(s.MaxPlayers), //nolint:gosec // small counts
+			GameType: s.GameMode, PlayerCount: int32(s.Players), MaxPlayerCount: int32(s.MaxPlayers), //nolint:gosec // small counts
 			Hardcore: s.Hardcore, AcceptsOnlineAuth: s.OnlineAuth, AcceptsSelfSignedAuth: s.SelfSignedAuth,
 			Nonce: t.handler.Nonce(), ConnectionType: int32(connection),
 		})

@@ -16,6 +16,7 @@ import (
 	"github.com/helix-bedrock/nethernet"
 	"github.com/helix-bedrock/nethernet/discovery"
 	"github.com/helix-bedrock/protocol"
+	"github.com/helix-bedrock/protocol/packet"
 	"github.com/pion/webrtc/v4"
 )
 
@@ -34,7 +35,7 @@ func TestLANFindAndJoin(t *testing.T) {
 	if server.LAN == nil {
 		t.Fatal("no LAN signaling")
 	}
-	setStatus(t, tr, network.Status{Name: "a", LevelName: "b", Players: 1, MaxPlayers: 10, OnlineAuth: true})
+	setStatus(t, tr, network.Status{Name: "a", LevelName: "b", Players: 1, MaxPlayers: 10, GameMode: packet.GameTypeCreative, OnlineAuth: true})
 
 	addr := server.LAN.LocalAddr().(*net.UDPAddr)
 	if !addr.IP.IsLoopback() {
@@ -65,7 +66,7 @@ func TestLANFindAndJoin(t *testing.T) {
 		}
 		time.Sleep(50 * time.Millisecond)
 	}
-	if data.ServerName != "a" || data.LevelName != "b" || data.PlayerCount != 1 || data.MaxPlayerCount != 10 ||
+	if data.ServerName != "a" || data.LevelName != "b" || data.PlayerCount != 1 || data.MaxPlayerCount != 10 || data.GameType != packet.GameTypeCreative ||
 		data.Protocol != protocol.CurrentProtocol || !data.AcceptsOnlineAuth || data.ConnectionType != network.ConnectionNetherNet ||
 		data.Nonce == "" || data.Nonce != server.Nonce() {
 		t.Errorf("found %+v", data)
