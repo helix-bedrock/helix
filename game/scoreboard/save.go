@@ -148,6 +148,14 @@ func (b *Board) Save() ([]byte, error) {
 	return v, nil
 }
 
+// Unsaved marks the board as changed again, for a caller whose store did not take what Save
+// returned: the next save writes it whole.
+func (b *Board) Unsaved() {
+	b.mu.Lock()
+	b.dirty = true
+	b.mu.Unlock()
+}
+
 // Dirty reports whether the board changed since it was loaded or last saved.
 func (b *Board) Dirty() bool {
 	b.mu.Lock()

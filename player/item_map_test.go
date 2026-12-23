@@ -1,6 +1,7 @@
 package player
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/helix-bedrock/helix-data/itemname"
@@ -71,5 +72,34 @@ func TestMapRequestsRepeated(t *testing.T) {
 	}
 	if sent != 4 {
 		t.Fatalf("%d packets for 2 maps asked for 1000 times, want 4", sent)
+	}
+}
+
+// refusingStore is a level store that takes no keys while full is set.
+type refusingStore struct {
+	*levelStore
+	full bool
+}
+
+// StoreLevel sets a key, or fails while the disk is full.
+func (r *refusingStore) StoreLevel(key string, value []byte) error {
+	if r.full {
+		return errors.New("disk full")
+	}
+	return r.levelStore.StoreLevel(key, value)
+}
+
+// TestMapSavedAfterFullDisk checks a map the disk refused is written by the next save, though
+// nobody drew on it in between.
+func TestMapSavedAfterFullDisk(t *testing.T) {
+	p := testPlayer(t)
+	st := &refusingStore{levelStore: &levelStore{keys: map[string][]byte{}}, full: true}
+	p.s.maps = newMapStore(st)
+	p.s.addMap(&mapData{id: 5, parent: -1, dirty: true})
+	p.s.saveMaps()
+	st.full = false
+	p.s.saveMaps()
+	if st.keys[mapKey(5)] == nil {
+		t.Fatal("the map was not saved once the disk had room again")
 	}
 }

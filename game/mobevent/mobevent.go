@@ -86,6 +86,14 @@ func flag(on bool) uint8 {
 	return 0
 }
 
+// Unsaved marks the switches as changed again, for a caller whose store did not take what
+// Save returned.
+func (e *Events) Unsaved() {
+	e.mu.Lock()
+	e.dirty = true
+	e.mu.Unlock()
+}
+
 // Dirty reports whether a switch changed since the events were loaded or last saved.
 func (e *Events) Dirty() bool {
 	e.mu.Lock()

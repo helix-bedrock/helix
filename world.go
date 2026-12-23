@@ -412,6 +412,7 @@ func (s *Server) saveScoreboard() error {
 		return fmt.Errorf("helix: %w", err)
 	}
 	if err := s.worldStore.StoreLevel(dbkey.Scoreboard, value); err != nil {
+		s.board.Unsaved()
 		return fmt.Errorf("helix: save scoreboard: %w", err)
 	}
 	return nil
@@ -439,6 +440,7 @@ func (s *Server) saveMobEvents() error {
 		return fmt.Errorf("helix: %w", err)
 	}
 	if err := s.worldStore.StoreLevel(dbkey.MobEvents, value); err != nil {
+		s.mobEvents.Unsaved()
 		return fmt.Errorf("helix: save mob events: %w", err)
 	}
 	return nil

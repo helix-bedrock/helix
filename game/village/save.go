@@ -114,12 +114,23 @@ func (m *Manager) Save(store Store, dim mcdb.Dimension) error {
 			errs = append(errs, err)
 		}
 	}
+	var left []uuid.UUID // whose keys are still there: the next save tries again
 	for _, id := range gone {
+		failed := false
 		for _, s := range []string{keyInfo, keyDwellers, keyPOI, keyPlayers, keyRaid} {
 			if err := store.DeleteLevel(villageKey(dim, id, s)); err != nil && !errors.Is(err, mcdb.ErrNotFound) {
 				errs = append(errs, err)
+				failed = true
 			}
 		}
+		if failed {
+			left = append(left, id)
+		}
+	}
+	if len(left) > 0 {
+		m.mu.Lock()
+		m.removed = append(m.removed, left...)
+		m.mu.Unlock()
 	}
 	return errors.Join(errs...)
 }

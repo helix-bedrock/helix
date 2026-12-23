@@ -1,11 +1,15 @@
 package helix
 
 import (
+	"errors"
 	"log/slog"
 	"os"
 	"path/filepath"
 	"testing"
 
+	"github.com/helix-bedrock/helix/game/mobevent"
+	"github.com/helix-bedrock/helix/game/scoreboard"
+	"github.com/helix-bedrock/world/dbkey"
 	"github.com/helix-bedrock/world/mcdb"
 	"github.com/helix-bedrock/world/mcdb/leveldat"
 )
@@ -80,6 +84,53 @@ func TestWorldAchievements(t *testing.T) {
 		}
 		if err := s.closeWorld(); err != nil {
 			t.Fatal(err)
+		}
+	}
+}
+
+// fullStore is a world store whose disk takes no level keys while full is set.
+type fullStore struct {
+	mcdb.WorldStore
+	full bool
+	keys map[string][]byte
+}
+
+// StoreLevel keeps a key, or fails while the disk is full.
+func (f *fullStore) StoreLevel(key string, value []byte) error {
+	if f.full {
+		return errors.New("disk full")
+	}
+	f.keys[key] = value
+	return nil
+}
+
+// TestLevelKeysSavedAfterFullDisk checks scores and mob event switches the disk refused are
+// written by the next save, with nothing changed in between.
+func TestLevelKeysSavedAfterFullDisk(t *testing.T) {
+	st := &fullStore{full: true, keys: map[string][]byte{}}
+	board, err := scoreboard.Load(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	events, err := mobevent.Load(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := &Server{worldStore: st, board: board, mobEvents: events}
+	if err := board.AddObjective("kills", "", "dummy"); err != nil {
+		t.Fatal(err)
+	}
+	events.SetEnabled(false)
+	if s.saveScoreboard() == nil || s.saveMobEvents() == nil {
+		t.Fatal("a full disk was not reported")
+	}
+	st.full = false
+	if err := errors.Join(s.saveScoreboard(), s.saveMobEvents()); err != nil {
+		t.Fatal(err)
+	}
+	for _, key := range []string{dbkey.Scoreboard, dbkey.MobEvents} {
+		if st.keys[key] == nil {
+			t.Errorf("%s was not saved once the disk had room again", key)
 		}
 	}
 }

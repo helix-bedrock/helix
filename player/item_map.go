@@ -203,6 +203,9 @@ func (s *Host) saveMaps() {
 			err = s.maps.store.StoreLevel(mapKey(d.id), raw)
 		}
 		if err != nil {
+			d.mu.Lock()
+			d.dirty = true // the next save tries again
+			d.mu.Unlock()
 			s.log.Error("save map", "id", d.id, "err", err)
 		}
 	}
