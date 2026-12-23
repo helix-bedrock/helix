@@ -37,6 +37,7 @@ func TestDamageCommand(t *testing.T) {
 		{"damage @s 0", `+damage.success ["Probe"]`},
 		{"damage @s 100 void", `-damage.failed ["Probe"]`},
 		{"summon cow 0 100 0", ""},
+		{"testfor @e[type=cow]", until + `+testfor.success ["Cow"]`}, // it is there from the next tick on
 		{"damage @e[type=cow] 0", `+damage.success ["Cow"]`},
 		{"damage @e[type=cow] 1", `+damage.success ["Cow"]`},
 		{"damage @e[type=cow] 1 entity_attack entity @e[type=cow]", `+damage.success ["Cow"]`},
@@ -45,6 +46,7 @@ func TestDamageCommand(t *testing.T) {
 		{"damage @e 1", `+damage.success ["Cow"] | -damage.failed ["Probe"]`},
 		{"damage @e[type=cow] 1000", `+damage.success ["Cow"]`},
 		{"summon armor_stand 1 100 0", ""},
+		{"testfor @e[type=armor_stand]", until + `+testfor.success ["Armor Stand"]`}, // it is there from the next tick on
 		{"damage @e[type=armor_stand] 1", `-damage.failed ["Armor Stand"]`},
 		{"damage @e[type=armor_stand] 5 block_explosion", `+damage.success ["Armor Stand"]`},
 		{"testfor @e[type=armor_stand]", `-generic.noTargetMatch`},
@@ -80,6 +82,7 @@ func TestReplaceItemCommand(t *testing.T) {
 		{`replaceitem entity @s slot.hotbar 0 diamond_sword 1 0 {"nosuch":{}}`, `-Component 'nosuch' is not a supported component.`},
 		{"replaceitem entity @s slot.hotbar 0 nosuch", `-generic.syntax [".hotbar 0 " "nosuch" ""]`},
 		{"summon zombie 0 100 0", ""},
+		{"testfor @e[type=zombie]", until + `+testfor.success ["Zombie"]`}, // it is there from the next tick on
 		{"replaceitem entity @e[type=zombie] slot.weapon.mainhand 5 iron_sword", `+replaceitem.success.entity ["slot.weapon.mainhand" "5" "Zombie" "1" "Iron Sword"]`},
 		{"replaceitem entity @e[type=zombie] slot.weapon.mainhand 0 keep dirt", `-replaceitem.failed ["slot.weapon.mainhand" "0" "1" "Dirt"]`},
 		{"replaceitem entity @e[type=zombie] slot.hotbar 0 stone", `-generic.exception`},
@@ -117,6 +120,7 @@ func TestInputPermissionCommand(t *testing.T) {
 	t.Parallel()
 	runCommandCases(t, []commandCase{
 		{"summon cow 0 100 0", ""},
+		{"testfor @e[type=cow]", until + `+testfor.success ["Cow"]`}, // it is there from the next tick on
 		{"inputpermission set @s jump disabled", `+Jump input disabled for Probe   ["1"]`},
 		{"inputpermission set @s jump disabled", `+Jump input disabled for Probe   ["1"]`},
 		{"inputpermission query @s jump", `+<Jump>: 0 enabled | 1 disabled [""]`},
