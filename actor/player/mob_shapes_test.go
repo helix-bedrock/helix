@@ -4,7 +4,6 @@ import (
 	"testing"
 
 	"github.com/go-gl/mathgl/mgl32"
-
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/path"
 	"github.com/helix-bedrock/entity/physics"
@@ -80,4 +79,36 @@ func TestPathPastBerryBushes(t *testing.T) {
 			o.remove(o.entity)
 		})
 	}
+}
+
+// meleeScene is a test world with the player standing on a stone floor.
+func meleeScene(t *testing.T) (*Player, *world.Dimension) {
+	p, d := apiWorldOf(t, func(*Setup) {}, true)
+	p.s.setUpMobs()
+	p.flush = func() {}
+	onRegion(d, func(r *world.Region) {
+		for x := 0; x < 16; x++ {
+			for z := 0; z < 16; z++ {
+				setNamed(t, p, r, cube.Pos{x, -2, z}, "minecraft:stone", nil)
+			}
+		}
+	})
+	return p, d
+}
+
+// spawnSettled spawns typ next to the player and waits for its components to apply.
+func spawnSettled(t *testing.T, p *Player, d *world.Dimension, typ string) *Mob {
+	t.Helper()
+	var o *Mob
+	var ok bool
+	onRegion(d, func(*world.Region) {
+		o, ok = p.s.SpawnMobEvent(d, typ, p.entity.Position().Add(mgl32.Vec3{1.5, 0, 0}), 0, "")
+	})
+	if !ok {
+		t.Fatalf("no %s", typ)
+	}
+	n := 0
+	waitRegion(t, d, func(*world.Region) bool { n++; return n > 3 })
+	runIn(t, d, func(*world.Region) { o.m.SetPersistent() })
+	return o
 }
