@@ -29,6 +29,9 @@ func TestCoveredGround(t *testing.T) {
 			{blockname.CrimsonNylium, blockname.StoneBrickSlab, nil, blockname.Netherrack},
 			{blockname.CrimsonNylium, blockname.WhiteWool, nil, blockname.CrimsonNylium},
 			{blockname.CrimsonNylium, blockname.Glass, nil, blockname.CrimsonNylium},
+			{blockname.CrimsonNylium, blockname.GrassPath, nil, blockname.Netherrack},
+			{blockname.GrassBlock, blockname.GrassPath, nil, blockname.Dirt},
+			{blockname.Mycelium, blockname.GrassPath, nil, blockname.Mycelium},
 		} {
 			regiontest.SetNamed(t, w.blocks, w.r, pos, c.ground, nil)
 			regiontest.SetNamed(t, w.blocks, w.r, pos.Side(cube.FaceUp), c.over, c.states)

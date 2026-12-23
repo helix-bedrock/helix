@@ -2,6 +2,7 @@ package farm
 
 import (
 	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/data"
 	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
@@ -86,14 +87,15 @@ func (t *Ticker) myceliumTakes(r *world.Region, up cube.Pos) bool {
 	return !p.SolidMaterial && p.Material != registry.MaterialWater && p.Material != registry.MaterialLava
 }
 
-// nyliumTick is nylium's random tick: it dies when covered.
+// nyliumTick is nylium's random tick: it dies under a block that is solid, or solid seen from above
+// (a dirt path), and lets no light through. Measured on BDS 1.26.70 under 80 blocks.
 func (t *Ticker) nyliumTick(r *world.Region, pos cube.Pos) {
 	above, ok := r.Block(pos.Side(cube.FaceUp), 0)
 	if !ok {
 		return
 	}
 	p, states := t.blocks.Properties(above), t.blocks.States(above)
-	covers := p.BlockSolid && p.Translucency < nyliumTranslucency
+	covers := (p.BlockSolid || p.TypeFlags&data.BlockPropertySolidTop != 0) && p.Translucency < nyliumTranslucency
 	if upside, ok := states[statename.UpsideDownBit].(uint8); ok && p.Stairs {
 		covers = covers || upside == 0
 	}
