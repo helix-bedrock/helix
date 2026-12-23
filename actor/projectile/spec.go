@@ -6,7 +6,11 @@
 // API: advanced (the component follows Minecraft versions).
 package projectile
 
-import "github.com/go-gl/mathgl/mgl32"
+import (
+	"github.com/go-gl/mathgl/mgl32"
+
+	"github.com/helix-bedrock/entity/state"
+)
 
 // Spec is what a kind of projectile does, from the minecraft:projectile component
 // of its definition. A plugin may change one for a single projectile: see player.Projectile.SetSpec.
@@ -35,6 +39,9 @@ type Spec struct {
 	CeilDamage bool
 	// Knockback pushes what it hits.
 	Knockback bool
+	// Push is how it pushes what it hits instead of as a normal hit (apply_knockback_rules: an egg pushes far
+	// and hardly up), nil for a normal push.
+	Push *state.KnockbackPreset
 	// RemoveOnHit removes it after any hit, and DestroyOnHit after hitting an entity.
 	RemoveOnHit, DestroyOnHit bool
 	// MoveDroppedTicks and MoveFarDistance say how seldom far players get its moves.

@@ -303,7 +303,7 @@ func (w *spawnWorld) SpawnAreas(cx, cz int32) []spawn.Area {
 	return out
 }
 func (w *spawnWorld) MobEvent(string) bool { return true }
-func (w *spawnWorld) PlayerInVillage(path.Pos, int32) bool {
+func (w *spawnWorld) PlayerInVillage(path.Pos, int32, int32) bool {
 	return false
 }
 

@@ -49,7 +49,7 @@ func (p *Player) hookedBy(h *FishingHook, _ *world.Region) {
 	if h.owner == p || h.owner != nil && !h.s.rules().PVP {
 		return
 	}
-	p.projectileKnockback(h.vel, 0)
+	p.projectileKnockback(h.vel, tunedPush(p), 0)
 }
 
 func (m *Mob) hookEntity() *world.Entity { return m.entity }

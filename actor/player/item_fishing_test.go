@@ -123,3 +123,47 @@ func TestHarmlessHitsPush(t *testing.T) {
 		}
 	}
 }
+
+// TestProjectilePushes has a player to the side hit a cow with one of each kind of projectile, and checks the
+// way and the strength of the push against BDS 1.26.70: a hit without damage pushes away from the projectile,
+// an egg far and hardly up, a fireball hurts and does not push.
+func TestProjectilePushes(t *testing.T) {
+	t.Parallel()
+	p, d := ownerWorld(t)
+	p.s.setUpMobs()
+	waitRegion(t, d, func(r *world.Region) bool { return p.entity.Region() == r })
+	at := p.entity.Position().Add(mgl32.Vec3{0, 0, 4})
+	for _, c := range []struct {
+		name  string
+		want  mgl32.Vec3
+		hurts bool
+	}{
+		{nameSnowball, mgl32.Vec3{0.4, 0.4, 0}, false},
+		{nameEgg, mgl32.Vec3{1, 0.081, 0}, false},
+		{entityname.Fireball, mgl32.Vec3{0, 0, 0}, true},
+		{entityname.Arrow, mgl32.Vec3{0, 0.4, 0.4}, true},
+	} {
+		var m *Mob
+		onRegion(d, func(*world.Region) { m, _ = p.s.SpawnMobEvent(d, entityname.Cow, at, 0, "") })
+		onRegion(d, func(*world.Region) {
+			health, rest := m.m.Health(), mgl32.Vec3{0, -0.0784, 0}
+			m.m.SetVelocity(vec(rest))
+			spec, ok := p.s.projectileSpec(c.name, "")
+			if !ok {
+				t.Fatal("no " + c.name)
+			}
+			p.s.SpawnProjectile(d, spec, at.Sub(mgl32.Vec3{2, 0, 0}), mgl32.Vec3{1, 0, 0}, 1, p).hitMob(m)
+			want := c.want
+			if want == (mgl32.Vec3{}) {
+				want = rest
+			}
+			if v := m.Velocity(); v.Sub(want).Len() > 0.002 {
+				t.Errorf("%s: speed %v, want %v", c.name, v, want)
+			}
+			if hurt := m.m.Health() < health; hurt != c.hurts {
+				t.Errorf("%s: hurt %v, want %v", c.name, hurt, c.hurts)
+			}
+			m.entity.Remove()
+		})
+	}
+}

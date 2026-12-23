@@ -119,7 +119,7 @@ func (t *Projectile) hitPlayer(target *Player) {
 		return
 	}
 	if (hurt || damage <= 0) && t.spec.Knockback {
-		target.projectileKnockback(t.vel, t.punch)
+		target.projectileKnockback(t.vel, t.push(target), t.punch)
 	}
 }
 
@@ -143,8 +143,8 @@ func (t *Projectile) giveHitEffects(give func(ActiveEffect)) {
 
 // hitMob hurts a mob as hitPlayer hurts a player: the projectile's damage (a definition that
 // damages only one family damages only mobs of that family), with its shooter as the
-// attacker. The push is away from the shooter, or from the projectile when nobody shot it, as
-// measured on BDS 1.26.70, where a hit without damage hurts and pushes too. Punch adds its extra
+// attacker. The push is away from the shooter, or from the projectile when nobody shot it or the hit
+// does no damage, as measured on BDS 1.26.70, where such a hit hurts and pushes too. Punch adds its extra
 // push along the flight.
 func (t *Projectile) hitMob(target *Mob) {
 	var damage float32
@@ -164,18 +164,15 @@ func (t *Projectile) hitMob(target *Mob) {
 	switch {
 	case damage <= 0:
 		r := target.entity.Region()
-		landed := r != nil && t.spec.Knockback && target.hurtHarmless(r, t.owner, shooter, causeProjectile)
-		if landed && t.owner != nil && t.owner.entity != nil {
-			feet, _ := t.owner.placeFrom(r)
-			target.knockAway(feet, tunedPush(t.owner), t.owner.Tuning(TuneKnockbackLiftScale))
-		} else if landed {
-			target.knockAway(from, tunedPush(t.s), t.s.Tuning(TuneKnockbackLiftScale))
+		if r != nil && t.spec.Knockback && target.hurtHarmless(r, t.owner, shooter, causeProjectile) {
+			by := t.pusher()
+			target.knockAway(t.entity.Position(), t.push(by), by.Tuning(TuneKnockbackLiftScale))
 		}
 	case t.owner == nil && t.shooter != nil && !t.shooter.gone:
 		// A mob's projectile hurts as that mob, so the kill is its (a creeper's music disc).
 		hurt = target.hurtBy(damage, shooter, causeProjectile) > 0
 	default:
-		hurt = target.TakeDamage(damage, DamageSource{Cause: causeProjectile, Attacker: t.owner})
+		hurt = target.TakeDamage(damage, DamageSource{Cause: causeProjectile, Attacker: t.owner, NoPush: !t.spec.Knockback})
 	}
 	if hurt && t.owner == nil && t.spec.Knockback && target.stand == nil && !target.Dead() {
 		target.knockAway(from, tunedPush(t.s), t.s.Tuning(TuneKnockbackLiftScale))
@@ -227,13 +224,29 @@ func (t *Projectile) hitFireFlame(target Living) {
 	}
 }
 
+// pusher is whose tuning the projectile's pushes have: its player's, or the server's.
+func (t *Projectile) pusher() tuned {
+	if t.owner != nil && t.owner.entity != nil {
+		return t.owner
+	}
+	return t.s
+}
+
+// push is the first push of the projectile's hit: its definition's, or a normal hit's with by's tuning.
+func (t *Projectile) push(by tuned) hitPush {
+	if t.spec.Push != nil {
+		return presetPush(*t.spec.Push)
+	}
+	return tunedPush(by)
+}
+
 // projectileKnockback pushes the player along a flight.
-func (p *Player) projectileKnockback(flight mgl32.Vec3, punch float32) {
+func (p *Player) projectileKnockback(flight mgl32.Vec3, k hitPush, punch float32) {
 	if p.entity == nil {
 		return
 	}
 	resist := max(1-p.attributes.get(attrKnockbackResistance), 0) * p.Tuning(TuneKnockbackTakenScale)
-	vel := p.knockbackStep(p.move.velocity, flight[0], flight[2], p.Tuning(TuneKnockbackPush)*resist, p.Tuning(TuneKnockbackLift)*resist)
+	vel := knockbackOf(p.move.velocity, flight[0], flight[2], k.push*resist, k.lift*resist, k.retain, p.Tuning(TuneKnockbackLiftScale), k.liftCap)
 	if punch > 0 {
 		vel = p.knockbackStep(vel, flight[0], flight[2], punch*p.Tuning(TuneKnockbackExtraPush)*resist, punch*p.Tuning(TuneKnockbackExtraLift)*resist)
 	}

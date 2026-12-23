@@ -13,6 +13,11 @@ import (
 // hurt takes damage from an attacker (nil for none), shows the hurt or death and pushes
 // the mob away from the attacker. It reports the damage taken.
 func (m *Mob) hurt(amount float32, by *Player, cause DamageCause) float32 {
+	return m.hurtPushed(amount, by, cause, true)
+}
+
+// hurtPushed is hurt, with the push only if push is set.
+func (m *Mob) hurtPushed(amount float32, by *Player, cause DamageCause, push bool) float32 {
 	if m.entity == nil {
 		// Not in the world yet: a plugin holding a mob its MobSpawnEvent was about.
 		return 0
@@ -55,7 +60,7 @@ func (m *Mob) hurt(amount float32, by *Player, cause DamageCause) float32 {
 		id := m.m.ID()
 		by.runFrom(r, func(by *Player) { by.hurtMob(id) })
 	}
-	if by != nil && by.entity != nil {
+	if push && by != nil && by.entity != nil {
 		feet, _ := by.placeFrom(r)
 		m.knockAway(feet, tunedPush(by), by.Tuning(TuneKnockbackLiftScale))
 	}

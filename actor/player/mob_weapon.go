@@ -6,6 +6,7 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 
 	"github.com/helix-bedrock/entity/behavior"
+	"github.com/helix-bedrock/entity/state"
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix/actor/mob"
 	"github.com/helix-bedrock/helix/game/direction"
@@ -124,6 +125,11 @@ type hitPush struct {
 	push, lift, liftCap, retain float32
 }
 
+// presetPush is the push a preset of apply_knockback_rules gives.
+func presetPush(k state.KnockbackPreset) hitPush {
+	return hitPush{push: k.HorizontalPower, lift: k.VerticalPower, liftCap: k.VerticalVelocityCap, retain: min(max(k.SlowdownScale, 0), 1)}
+}
+
 // hitKnockback is the first push of the mob's hit on target, whose box runs from feet up by
 // height, with dealt the damage taken: its apply_knockback_rules preset (the drowned pulls a
 // swimmer down), or def without one. As BDS, a preset with check_if_target_is_immersed_in_water
@@ -137,7 +143,7 @@ func (o *Mob) hitKnockback(r *world.Region, target behavior.ID, feet mgl32.Vec3,
 	if !ok || k.CheckImmersed && !o.s.immersed(r, feet, height) {
 		return def
 	}
-	h := hitPush{push: k.HorizontalPower, lift: k.VerticalPower, liftCap: k.VerticalVelocityCap, retain: min(max(k.SlowdownScale, 0), 1)}
+	h := presetPush(k)
 	if k.ScaleWithDamage {
 		f := max(float32(math.Sqrt(float64(max(dealt, 0)))), 1)
 		h.push, h.lift = h.push*f, h.lift*f

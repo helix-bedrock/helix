@@ -5,10 +5,13 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 
 	"github.com/go-gl/mathgl/mgl32"
 
+	"github.com/helix-bedrock/entity/component"
+	"github.com/helix-bedrock/entity/state"
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix/game/particle"
 )
@@ -121,7 +124,7 @@ type definition struct {
 }
 
 // component is the minecraft:projectile component.
-type component struct {
+type projectileComponent struct {
 	Power           float32  `json:"power"`
 	Gravity         float32  `json:"gravity"`
 	Inertia         *float32 `json:"inertia"`
@@ -237,7 +240,7 @@ func Parse(id, group string, data []byte) (Spec, error) {
 	if !ok {
 		return Spec{}, fmt.Errorf("projectile %s: group %q: %w", id, group, ErrNone)
 	}
-	var c component
+	var c projectileComponent
 	if err := json.Unmarshal(raw, &c); err != nil {
 		return Spec{}, fmt.Errorf("projectile %s: %w", id, err)
 	}
@@ -303,6 +306,17 @@ func Parse(id, group string, data []byte) (Spec, error) {
 		s.DamageMin, s.DamageMax, s.PowerMultiplier = i.Damage.Min, i.Damage.Max, i.PowerMultiplier
 		s.DamageOnly, s.CeilDamage, s.Knockback, s.DestroyOnHit = i.Filter, i.Ceil, i.Knockback, i.Destroy
 		s.ImpactFire, s.DifficultyDamage = i.CatchFire, i.Difficulty
+	}
+	if rawRules, has := d.Entity.Components[component.KnockbackRulesName]; has {
+		obj, err := component.ParseObject(rawRules)
+		if err != nil {
+			return Spec{}, fmt.Errorf("projectile %s: %w", id, err)
+		}
+		// A preset with a filter asks what is hit, which no projectile's does.
+		rules := (&component.Context{}).KnockbackRulesConfig(obj)
+		if i := slices.IndexFunc(rules.Presets, func(k state.KnockbackPreset) bool { return k.Filter == nil }); i >= 0 {
+			s.Push = &rules.Presets[i]
+		}
 	}
 	if f := c.OnHit.CatchFire; f != nil {
 		s.CatchFire, s.FireGriefing = true, f.Griefing
