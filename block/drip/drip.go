@@ -181,13 +181,17 @@ func (t *Ticker) RandomTicks(block uint32, layer uint8) bool {
 			return true
 		}
 	}
-	return t.BlockTicker != nil && t.BlockTicker.RandomTicks(block, layer)
+	return layer == 0 && t.melts(block) || t.BlockTicker != nil && t.BlockTicker.RandomTicks(block, layer)
 }
 
 // RandomTick is BDS's pointed dripstone random tick: the base of a stalactite with a source
 // above it, by chance, drips toward a cauldron that takes it, then the stalactite or the
 // stalagmite below it may grow (icicle.go).
 func (t *Ticker) RandomTick(r *world.Region, pos cube.Pos, block uint32, layer uint8) {
+	if layer == 0 && t.melts(block) {
+		t.meltTick(r, pos, block)
+		return
+	}
 	if layer == 0 && int(block) < len(t.kinds) && IsIcicle(t.kinds[block]) {
 		t.tickIcicle(r, pos, block)
 		return

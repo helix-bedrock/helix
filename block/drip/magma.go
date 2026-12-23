@@ -113,7 +113,7 @@ func (t *Ticker) TickMagma(r *world.Region, pos cube.Pos, block uint32) {
 	case heatIce:
 		t.meltIce(r, above, b)
 	case heatSnow:
-		t.thinSnow(r, above, b)
+		t.thinSnow(r, above, b, 1)
 	default:
 		return
 	}
@@ -139,14 +139,14 @@ func (t *Ticker) meltIce(r *world.Region, pos cube.Pos, block uint32) {
 	}
 }
 
-// thinSnow takes a layer off a snow layer; the last one gives way to the block it covered
+// thinSnow takes layers off a snow layer; when none is left it gives way to the block it covered
 // (the extra layer), or air.
-func (t *Ticker) thinSnow(r *world.Region, pos cube.Pos, block uint32) {
+func (t *Ticker) thinSnow(r *world.Region, pos cube.Pos, block uint32, layers int32) {
 	states := maps.Clone(t.blocks.States(block))
 	height, _ := states[statename.Height].(int32)
 	var into uint32
-	if height > 0 {
-		states[statename.Height] = height - 1
+	if height >= layers {
+		states[statename.Height] = height - layers
 		id, ok := t.blocks.StateID(blockname.SnowLayer, states)
 		if !ok {
 			return
@@ -161,5 +161,30 @@ func (t *Ticker) thinSnow(r *world.Region, pos cube.Pos, block uint32) {
 	}
 	if r.SetBlock(pos, 0, into) {
 		r.UpdateNeighbours(pos)
+	}
+}
+
+// Ice and snow layers melting beside a light, matching BDS 1.26.70 (measured at every light level):
+// ice in its random tick when the block light in it is over 11 less what the ice takes off, snow by
+// one layer for each level its block light is over 11. Sky light melts neither, nor does any light
+// melt packed ice or snow blocks.
+const lampMelts = 11
+
+// melts reports whether block is ice or a snow layer, which light melts.
+func (t *Ticker) melts(block uint32) bool {
+	return int(block) < len(t.heat) && (t.heat[block] == heatIce || t.heat[block] == heatSnow)
+}
+
+// meltTick is the random tick of ice and snow layers.
+func (t *Ticker) meltTick(r *world.Region, pos cube.Pos, block uint32) {
+	light := int32(r.BlockLight(pos))
+	if t.heat[block] == heatIce {
+		if light > lampMelts-int32(t.blocks.Properties(block).LightDampening) {
+			t.meltIce(r, pos, block)
+		}
+		return
+	}
+	if light > lampMelts {
+		t.thinSnow(r, pos, block, light-lampMelts)
 	}
 }
