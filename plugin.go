@@ -2,13 +2,11 @@ package helix
 
 import (
 	"errors"
-	"fmt"
 	"log/slog"
-	"strings"
-	"unicode"
 
 	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/server/plugin"
+	"github.com/helix-bedrock/helix/server/plugin/manager"
 	"github.com/helix-bedrock/helix/server/task"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
@@ -16,18 +14,7 @@ import (
 )
 
 // Info says who a plugin is.
-type Info struct {
-	// Name is the plugin's name, unique on the server: one word of letters, digits, _, - and .,
-	// as it is typed in commands. Required.
-	Name string
-	// Description says in a sentence what the plugin does. Required.
-	Description string
-	// Version is shown in the log and the plugin list.
-	Version string
-	// Dependencies are the names of plugins this one needs. They are set up and enabled
-	// first; without one of them the server does not start, and says which is missing.
-	Dependencies []string
-}
+type Info = manager.Info
 
 // AnyPlugin is a plugin: a struct that embeds [Plugin] and has an Info method. The other
 // methods come with Plugin and do nothing, so a plugin writes only the ones it needs. Plugins
@@ -117,129 +104,130 @@ func (p *Plugin) Name() string { return p.info.Name }
 
 func (p *Plugin) plugin() *Plugin { return p }
 
-// check says what is wrong with a plugin's Info.
-func (i Info) check() error {
-	switch {
-	case i.Name == "":
-		return errors.New("no Name")
-	case strings.EqualFold(i.Name, "minecraft") || strings.EqualFold(i.Name, "server"):
-		return errors.New("the name is the engine's own")
-	case strings.ContainsFunc(i.Name, notInName):
-		return errors.New("the name has characters other than letters, digits, dots, - and _")
-	case i.Description == "":
-		return errors.New("no Description")
+// The errors of turning plugins on and off.
+var (
+	// ErrNoPlugin is returned for a name no plugin has.
+	ErrNoPlugin = manager.ErrNone
+	// ErrPluginBusy is returned while the plugin, or one it depends on or that depends on
+	// it, is being turned on or off.
+	ErrPluginBusy = manager.ErrBusy
+	// ErrPluginNeeds is returned for enabling a plugin while one it depends on is off.
+	ErrPluginNeeds = manager.ErrNeeds
+)
+
+// PluginState is whether a plugin is on.
+type PluginState = manager.State
+
+// The plugin states.
+const (
+	// PluginOff is a plugin that is turned off.
+	PluginOff = manager.Off
+	// PluginStarting is one being turned on.
+	PluginStarting = manager.Starting
+	// PluginOn is one that is turned on.
+	PluginOn = manager.On
+	// PluginStopping is one being turned off.
+	PluginStopping = manager.Stopping
+)
+
+// PluginStatus is what is known of a plugin now.
+type PluginStatus = manager.Status
+
+// PanicLimit is how often a plugin may panic before it is turned off. The zero value never
+// turns one off: each panic is recovered and logged, and the plugin goes on.
+type PanicLimit = manager.PanicLimit
+
+// Plugins are the plugins of a server (Server.Plugins). Safe from any goroutine.
+type Plugins struct {
+	// m does the work. Only the server may start, stop and tick it.
+	m *manager.Manager
+}
+
+// newPlugins checks conf's plugins and gives them the server.
+func newPlugins(s *Server, owners *plugin.Owners) (*Plugins, error) {
+	m, err := manager.New(manager.Config{
+		Log: s.log, Owners: owners, Limit: s.conf.PluginPanics,
+		Own: codes(builtins()), Plugins: codes(s.conf.Plugins), Check: checkEmbedded,
+	})
+	if err != nil {
+		return nil, err
+	}
+	m.Each(func(c manager.Code, info Info, owner *plugin.Owner, tasks *task.Tasks) {
+		pl, ok := c.(AnyPlugin)
+		if !ok {
+			return
+		}
+		base := pl.plugin()
+		base.info, base.server, base.log = info, s, s.log.With("plugin", info.Name)
+		base.owner, base.tasks = owner, tasks
+	})
+	return &Plugins{m: m}, nil
+}
+
+// codes is a list of plugins as the manager takes them.
+func codes(in []AnyPlugin) []manager.Code {
+	out := make([]manager.Code, len(in))
+	for i, pl := range in {
+		out[i] = pl
+	}
+	return out
+}
+
+// checkEmbedded refuses a plugin whose embedded *Plugin was never set.
+func checkEmbedded(c manager.Code) error {
+	if pl, ok := c.(AnyPlugin); !ok || pl.plugin() == nil {
+		return errors.New("the embedded Plugin is nil")
 	}
 	return nil
 }
 
-// notInName reports a character a plugin's name may not have.
-func notInName(r rune) bool {
-	return !strings.ContainsRune("_-.", r) && (r > unicode.MaxASCII || !unicode.IsLetter(r) && !unicode.IsDigit(r))
-}
-
-// orderPlugins checks the plugins and puts each after those it depends on, otherwise in the
-// order given, Helix's own (own) first. The error names everything that is wrong.
-func orderPlugins(in []AnyPlugin, own ...AnyPlugin) ([]*entry, error) {
-	entries := make([]*entry, 0, len(own)+len(in))
-	byName := make(map[string]*entry, len(own)+len(in))
-	var errs []error
-	for i, pl := range in {
-		e, err := newEntry(pl)
-		if err != nil {
-			errs = append(errs, fmt.Errorf("helix: plugin %d: %w", i, err))
-			continue
-		}
-		key := strings.ToLower(e.info.Name)
-		if _, ok := byName[key]; ok {
-			errs = append(errs, fmt.Errorf("helix: two plugins are named %q", e.info.Name))
-			continue
-		}
-		byName[key] = e
-		entries = append(entries, e)
-	}
-	// Helix's own plugins come first, unless one of the server's has the same name and takes
-	// its place.
-	var first []*entry
-	for _, pl := range own {
-		e, err := newEntry(pl)
-		if err != nil {
-			errs = append(errs, fmt.Errorf("helix: own plugin: %w", err))
-			continue
-		}
-		key := strings.ToLower(e.info.Name)
-		if _, taken := byName[key]; taken {
-			continue
-		}
-		byName[key] = e
-		first = append(first, e)
-	}
-	entries = append(first, entries...)
-	o := pluginOrder{byName: byName, state: map[*entry]visit{}}
-	for _, e := range entries {
-		o.visit(e)
-	}
-	if err := errors.Join(append(errs, o.errs...)...); err != nil {
-		return nil, err
-	}
-	return o.out, nil
-}
-
-// newEntry reads a plugin's Info. A nil pointer's Info may panic.
-func newEntry(pl AnyPlugin) (e *entry, err error) {
-	if pl == nil {
-		return nil, errors.New("is nil")
-	}
-	defer func() {
-		if v := recover(); v != nil {
-			err = fmt.Errorf("%T: Info panicked: %v", pl, v)
-		}
-	}()
-	info := pl.Info()
-	if err := info.check(); err != nil {
-		return nil, fmt.Errorf("%T %q: %w", pl, info.Name, err)
-	}
-	if pl.plugin() == nil {
-		return nil, fmt.Errorf("%T: the embedded Plugin is nil", pl)
-	}
-	return &entry{plugin: pl, info: info}, nil
-}
-
-// visit is how far pluginOrder is with a plugin.
-type visit uint8
-
-const (
-	unseen visit = iota
-	visiting
-	ordered
-)
-
-// pluginOrder puts plugins after their dependencies.
-type pluginOrder struct {
-	byName map[string]*entry
-	state  map[*entry]visit
-	out    []*entry
-	errs   []error
-}
-
-func (o *pluginOrder) visit(e *entry) {
-	switch o.state[e] {
-	case visiting:
-		o.errs = append(o.errs, fmt.Errorf("helix: plugin %q depends on itself through its dependencies", e.info.Name))
-		return
-	case ordered:
-		return
-	}
-	o.state[e] = visiting
-	for _, name := range e.info.Dependencies {
-		dep, ok := o.byName[strings.ToLower(name)]
+// setup runs every plugin's Setup, each acting as itself.
+func (ps *Plugins) setup(s *Setup) error {
+	return ps.m.Setup(func(c manager.Code, name string) error {
+		pl, ok := c.(AnyPlugin)
 		if !ok {
-			o.errs = append(o.errs, fmt.Errorf("helix: plugin %q needs plugin %q, which is not there", e.info.Name, name))
-			continue
+			return nil
 		}
-		e.needs = append(e.needs, dep)
-		dep.neededBy = append(dep.neededBy, e)
-		o.visit(dep)
-	}
-	o.state[e] = ordered
-	o.out = append(o.out, e)
+		return pl.Setup(s.As(name))
+	})
 }
+
+// List is every plugin, in the order they were enabled at the start.
+func (ps *Plugins) List() []PluginStatus { return ps.m.List() }
+
+// Status is a plugin's status, by name in any case.
+func (ps *Plugins) Status(name string) (PluginStatus, bool) { return ps.m.Status(name) }
+
+// Find is a plugin by name in any case, so that another may use it:
+//
+//	economy, ok := p.Server().Plugins().Find("Economy")
+//	e, ok := economy.(*economy.Plugin)
+func (ps *Plugins) Find(name string) (AnyPlugin, bool) {
+	c, _ := ps.m.Find(name)
+	pl, ok := c.(AnyPlugin)
+	return pl, ok
+}
+
+// Enable turns a plugin on: what it registered works again, then its Enable runs. Setup does
+// not run again. Enabling a plugin that is on does nothing.
+func (ps *Plugins) Enable(name string) error { return ps.m.Enable(name) }
+
+// Disable turns a plugin off, after those that depend on it: its Disable runs, then its
+// listeners, packet, movement and think handlers stop being called, its commands are gone and
+// what they and its handlers replaced works again. Its blocks and items stay, so worlds with
+// them keep loading. Disabling a plugin that is off does nothing.
+func (ps *Plugins) Disable(name string) error { return ps.m.Disable(name) }
+
+// Allocs is what each plugin's code allocated since the server started, by plugin name. It is
+// estimated from Go's heap profile, which is always on, so asking is the only cost. Plugins
+// that share a package are told apart by their struct's methods, so what other functions of
+// that package allocate is nobody's.
+func (ps *Plugins) Allocs() map[string]plugin.Allocs { return ps.m.Allocs() }
+
+// Started returns a channel that is closed once every plugin was enabled at the start of
+// Run, whether or not each one came on. Whole-server tests wait on it before they act.
+// Runs: anywhere.
+func (ps *Plugins) Started() <-chan struct{} { return ps.m.Started() }
+
+// Plugins are the server's plugins.
+func (s *Server) Plugins() *Plugins { return s.plugins }

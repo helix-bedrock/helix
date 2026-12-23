@@ -713,11 +713,12 @@ Folders:
   allocation without listeners, panics recovered per plugin). Block
   changes, and any packet given to `Region.Broadcast`, reach every
   player whose client has the chunk, in other regions too.
-- `plugin.go` (`AnyPlugin`, the embedded `Plugin`, `Info`, dependency order;
+- `plugin.go` (`AnyPlugin`, the embedded `Plugin`, `Plugins`;
   Helix's own plugins come first, and a server plugin of the same name takes
   one's place), `builtin.go` (Helix's own plugins: so far "chat"),
-  `plugins.go` (`Plugins`: set up, enable, disable, `PanicLimit`),
-  `pluginallocs.go` (what each allocates), `plugincommand.go` (`/plugins`).
+  `server/plugin/manager` behind `Plugins` (`order.go`: `Info`, dependency order;
+  `plugins.go`: set up, enable, disable, `PanicLimit`, what each allocates), `command/vanilla/plugins.go`
+  (`/plugins`).
   Plugins come in through `Config.Plugins`.
 - `server/plugin`: an `Owner` per plugin ("minecraft" and "server" too): on or off,
   panics, sampled time; `MeasureAllocs` credits Go's heap profile to plugins.

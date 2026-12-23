@@ -36,7 +36,7 @@ file you touch before changing it, and update its entry when behaviour changes.
 
 - root: `Server`, `Config`, `Setup` (boot builder), `world.go` + `worldformat.go`
   (open the world, BDS conversion, `-export-bds`); the plugin
-  system is `plugin.go` and `plugins.go`.
+  types are in `plugin.go`.
 - `world`: dimensions, regions, scheduler, chunks in memory, loading/saving.
 - `actor/player`: players and everything they touch, in one package because these types all need
   each other. Every file name starts with its area: `player_`, `mob_`, `item_`, `container_`
@@ -57,7 +57,7 @@ file you touch before changing it, and update its entry when behaviour changes.
   `endfight` (the dragon fight, exit portal and gateway ring; above `actor/player`).
 - `server/`: plumbing: `network` (NetherNet/RakNet transports, login steps in
   BDS order), `registry` (boot `Setup`, frozen tables, `Vanilla` loads
-  helix-data), `plugin` (who registered what), `task` (scheduler), `chat`,
+  helix-data), `plugin` (who registered what), `plugin/manager` (order, on and off, panics), `task` (scheduler), `chat`,
   `form`, `skin`, `ops` (operator list, permissions.json),
   `config` (server.properties, level-seed).
 - `block/circuit` (redstone, rails, bells,

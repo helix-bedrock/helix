@@ -37,6 +37,7 @@ import (
 	"github.com/helix-bedrock/helix/game/weather"
 	"github.com/helix-bedrock/helix/server/network"
 	"github.com/helix-bedrock/helix/server/ops"
+	"github.com/helix-bedrock/helix/server/plugin/manager"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/auth"
@@ -222,8 +223,8 @@ func (s *Server) Run(ctx context.Context) (err error) {
 	stopPeriodic := s.startPeriodic(host)
 	defer stopPeriodic()
 	defer s.saves.close()
-	s.plugins.start()
-	defer s.plugins.stop()
+	s.plugins.m.Start()
+	defer s.plugins.m.Stop()
 	if err := s.listener.Open(network.Settings{
 		NetherNet: s.conf.NetherNet, RakNet: s.conf.RakNet, Transports: s.conf.Transports, Auth: s.auth, Log: s.log,
 	}); err != nil {
@@ -408,7 +409,13 @@ func (s *Server) buildRegistry() error {
 	if err := vanilla.Register(ps); err != nil {
 		return fmt.Errorf("helix: commands: %w", err)
 	}
-	if err := s.registerPluginsCommand(ps); err != nil {
+	list := vanilla.PluginsCommand{OnPanic: s.panicked, Plugins: func() *manager.Manager {
+		if s.plugins == nil {
+			return nil
+		}
+		return s.plugins.m
+	}}
+	if err := list.Register(ps); err != nil {
 		return err
 	}
 	setup := &Setup{Setup: reg, Player: ps}
@@ -549,7 +556,7 @@ func (s *Server) recovered() {
 // globalTick is the server's work every tick on the global goroutine: the plugins'
 // scheduled tasks, then the dragon fight.
 func (s *Server) globalTick() {
-	s.plugins.scheduler.Tick()
+	s.plugins.m.Tick()
 	s.fight.Tick()
 }
 
