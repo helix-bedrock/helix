@@ -238,6 +238,9 @@ type Inside struct {
 	IceLeft func(r *world.Region, pos cube.Pos, ice uint32) (water uint32, ok bool)
 	// Mend has an item with Mending drink an orb's experience and returns what is left of it.
 	Mend func(value int32) (left int32)
+	// CartNear is the minecart with that runtime ID near the player, and CartInReach one the player may open; nil for
+	// none.
+	CartNear, CartInReach func(runtimeID uint64) *Minecart
 	// LureTime is a wait of the player's fishing hook at pos for a fish, in ticks. Runs: r's region.
 	LureTime func(r *world.Region, pos mgl32.Vec3) int32
 	// InWater is whether the player's box is in water, and Spinning reports a Riptide spin.
@@ -318,7 +321,7 @@ func InsideOf(k inside.Key, p *Player) *Inside {
 			h.newLureTime(r, pos)
 			return h.untilLured
 		},
-		InWater: &p.move.inWater, Spinning: func() bool { return p.spin.active }, IceLeft: p.iceLeft, Mend: p.mend,
+		InWater: &p.move.inWater, Spinning: func() bool { return p.spin.active }, IceLeft: p.iceLeft, Mend: p.mend, CartNear: p.cartNear, CartInReach: p.cartInReach,
 		DeathText: func(src DamageSource) (string, []string) { return deathText(p, src) }, Lunge: p.lunge,
 		TickSpawnHold: p.tickSpawnHold, SpawnHold: func() *world.AreaHold { return p.spawnHold },
 	}
@@ -369,6 +372,14 @@ type HostInside struct {
 	// FrostWalker makes someone on their first tick with Frost Walker; each call of walk is one tick of theirs, with
 	// the feet at feet. Runs: r's region.
 	FrostWalker func() (walk func(r *world.Region, feet mgl32.Vec3, onGround, riding bool, boots ItemStack))
+	// Redstone are the settings of circuits and machines, which the host keeps to at once.
+	Redstone func() *circuit.Settings
+	// CastDown puts a fishing hook of p's at from, flying down, which has not looked for anything to catch yet. Runs: r's
+	// region.
+	CastDown func(r *world.Region, p *Player, from mgl32.Vec3) *HookInside
+	// PourPowderSnow is a player's bucket of powder snow poured into the block target at pos: false if it may not go
+	// there. Runs: r's region.
+	PourPowderSnow func(p *Player, r *world.Region, pos cube.Pos, target, snow uint32) bool
 	// EquipSound is the sound of putting the item of that name on.
 	EquipSound func(item string) string
 	// ItemID is the network ID of an item, false for one there is not.
@@ -434,6 +445,19 @@ func InsideHost(k inside.Key, s *Host) *HostInside {
 			it, ok := s.reg.Items.ByName(st.Name)
 			return int32(it.ID), ok
 		},
+		Redstone: func() *circuit.Settings { return s.redstone },
+		CastDown: func(r *world.Region, p *Player, from mgl32.Vec3) *HookInside {
+			h := &FishingHook{s: s, owner: p, vel: mgl32.Vec3{0, -1, 0}, gravity: true}
+			h.entity = r.Dimension().AddEntity(h.config(s.newUniqueID(), s.runtimeIDs.Add(1), from, h.rot))
+			return &HookInside{Look: func() Hookable {
+				h.target = nil
+				h.hitCheck(r, from)
+				return h.target
+			}, Retrieve: func() { h.retrieve(r) }, Remove: h.remove}
+		},
+		PourPowderSnow: func(p *Player, r *world.Region, pos cube.Pos, target, snow uint32) bool {
+			return s.game.replaceable(p, r, pos, target, snow) && s.placePowderSnow(r, pos, target, snow)
+		},
 		FrostWalker: func() func(*world.Region, mgl32.Vec3, bool, bool, ItemStack) {
 			var f frostWalk
 			return func(r *world.Region, feet mgl32.Vec3, onGround, riding bool, boots ItemStack) {
@@ -466,6 +490,14 @@ func (s *Host) queueGlobalForTest() (tick func() bool) {
 		waiting = append(waiting[:0], waiting[n:]...)
 		return n > 0
 	}
+}
+
+// HookInside is a fishing hook of HostInside.CastDown. Runs: its region.
+type HookInside struct {
+	// Look has the hook look for something to catch where it was cast and is what it caught, nil for nothing.
+	Look func() Hookable
+	// Retrieve reels it in with its catch, and Remove takes it away.
+	Retrieve, Remove func()
 }
 
 // MobInside is the private state and steps of one mob in the world, for tests in test/.
@@ -535,9 +567,36 @@ func InsideStackID(k inside.Key, st ItemStack) int32 {
 	return st.netID
 }
 
-// InsideNoClip reports whether an item's collision is off, while it rises out of closed-in blocks; false for a key
-// that opens nothing.
-func InsideNoClip(k inside.Key, i *ItemActor) bool { return k.Valid() && i.noClip }
+// ItemInside is the private state and steps of a dropped item, for tests in test/. Runs: its region.
+type ItemInside struct {
+	// NoClip reports whether its collision is off, while it rises out of closed-in blocks, and Resting whether it lies on
+	// something.
+	NoClip, Resting func() bool
+	// Step is the part of its tick that moves it, from where it is with the speed it has now.
+	Step func()
+	// Thrower is who dropped it, behavior.NoID for nobody, and Fished whether a rod caught it.
+	Thrower *behavior.ID
+	Fished  *bool
+	// Save is what a chunk saves of it, and Shown the packet that shows it to a client.
+	Save  func() (chunk.Entity, bool)
+	Shown func() (pk *packet.AddItemActor, ok bool)
+}
+
+// InsideItem returns the private state of i, or nil for a key that opens nothing.
+func InsideItem(k inside.Key, i *ItemActor) *ItemInside {
+	if !k.Valid() {
+		return nil
+	}
+	return &ItemInside{
+		NoClip: func() bool { return i.noClip }, Resting: func() bool { return i.onGround },
+		Step: func() { i.next = thought{}; i.tick(i.entity) }, Thrower: &i.thrower, Fished: &i.fished,
+		Save: func() (chunk.Entity, bool) { return i.saveEntity(i.entity) },
+		Shown: func() (*packet.AddItemActor, bool) {
+			pk, ok := i.addPacket(i.entity, ItemView{Stack: i.stack}).(*packet.AddItemActor)
+			return pk, ok
+		},
+	}
+}
 
 // RideInside is the private state and steps of a vehicle, for tests in test/. Runs: the vehicle's region.
 type RideInside struct {
@@ -680,6 +739,10 @@ type ProjectileInside struct {
 	Gone func() bool
 	// Add puts one from HostInside.NewProjectile in w.
 	Add func(w world.Place)
+	// HitMob is its hit on a mob from the place at, and Fly the part of its tick that moves it and finds what it hits.
+	// Runs: r's region.
+	HitMob func(m *Mob, at mgl32.Vec3)
+	Fly    func(r *world.Region)
 	// TeleportOwner is what an ender pearl does to its thrower where it lands. Runs: r's region.
 	TeleportOwner func(r *world.Region, at mgl32.Vec3)
 }
@@ -691,5 +754,6 @@ func InsideProjectile(k inside.Key, t *Projectile) *ProjectileInside {
 	}
 	return &ProjectileInside{
 		FireTicks: &t.fireTicks, Power: &t.power, Pierce: &t.pierce, Punch: &t.punch, Gone: func() bool { return t.gone }, Add: t.add, TeleportOwner: t.teleportOwner,
+		HitMob: t.hitMob, Fly: func(r *world.Region) { t.fly(r, t.entity) },
 	}
 }

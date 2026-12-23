@@ -1434,6 +1434,9 @@ type HitEvent = moved.HitEvent
 // HitPartsFunc is player.HitPartsFunc.
 type HitPartsFunc = moved.HitPartsFunc
 
+// HookInside is player.HookInside.
+type HookInside = moved.HookInside
+
 // Hookable is player.Hookable.
 type Hookable = moved.Hookable
 
@@ -1493,6 +1496,11 @@ func InsideBoat(a0 inside.Key, a1 *moved.Boat) *moved.BoatInside { return moved.
 // InsideHost is player.InsideHost.
 func InsideHost(a0 inside.Key, a1 *moved.Host) *moved.HostInside { return moved.InsideHost(a0, a1) }
 
+// InsideItem is player.InsideItem.
+func InsideItem(a0 inside.Key, a1 *moved.ItemActor) *moved.ItemInside {
+	return moved.InsideItem(a0, a1)
+}
+
 // InsideMinecart is player.InsideMinecart.
 func InsideMinecart(a0 inside.Key, a1 *moved.Minecart) *moved.MinecartInside {
 	return moved.InsideMinecart(a0, a1)
@@ -1500,9 +1508,6 @@ func InsideMinecart(a0 inside.Key, a1 *moved.Minecart) *moved.MinecartInside {
 
 // InsideMob is player.InsideMob.
 func InsideMob(a0 inside.Key, a1 *moved.Mob) *moved.MobInside { return moved.InsideMob(a0, a1) }
-
-// InsideNoClip is player.InsideNoClip.
-func InsideNoClip(a0 inside.Key, a1 *moved.ItemActor) bool { return moved.InsideNoClip(a0, a1) }
 
 // InsideOf is player.InsideOf.
 func InsideOf(a0 inside.Key, a1 *moved.Player) *moved.Inside { return moved.InsideOf(a0, a1) }
@@ -1648,6 +1653,9 @@ type ItemFrame = moved.ItemFrame
 
 // ItemHalfSize is player.ItemHalfSize.
 const ItemHalfSize = moved.ItemHalfSize
+
+// ItemInside is player.ItemInside.
+type ItemInside = moved.ItemInside
 
 // ItemLifetimeForever is player.ItemLifetimeForever.
 const ItemLifetimeForever = moved.ItemLifetimeForever

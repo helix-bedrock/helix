@@ -92,8 +92,8 @@ func TestItemWalledInRisesOut(t *testing.T) {
 	})
 	w.Wait(t, func(*world.Region) bool { return i.Entity().Region() != nil })
 	w.Run(func(r *world.Region) { r.SetBlock(at, 0, stone) })
-	w.Wait(t, func(*world.Region) bool { return playertest.NoClip(i) })
-	w.Wait(t, func(r *world.Region) bool { return !inStone(i, r, stone) && !playertest.NoClip(i) })
+	w.Wait(t, func(*world.Region) bool { return playertest.Item(i).NoClip() })
+	w.Wait(t, func(r *world.Region) bool { return !inStone(i, r, stone) && !playertest.Item(i).NoClip() })
 	w.Run(func(r *world.Region) {
 		if got := i.Entity().Position()[1]; got <= float32(at[1])+1 {
 			t.Errorf("came out at y %v, under the block over it at %d", got, at[1]+1)

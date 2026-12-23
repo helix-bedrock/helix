@@ -4,7 +4,6 @@ import (
 	"testing"
 
 	"github.com/go-gl/mathgl/mgl32"
-	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/internal/regiontest"
 	"github.com/helix-bedrock/helix/world"
 )
@@ -16,11 +15,6 @@ func cartWorld(t testing.TB, name string, states map[string]any) (*Player, *worl
 	p, d := machineWorld(t)
 	p.s.ruleSet.Load().TNTExplodes = true
 	return p, d, regiontest.LayLine(t, d, p.s.reg.Blocks, name, states)
-}
-
-// railStates is a rail along z.
-func railStates(dir int32) map[string]any {
-	return map[string]any{statename.RailDirection: dir}
 }
 
 // poolWorld is a world with a pool of still water (regiontest.DigPool), and the height of its floor.

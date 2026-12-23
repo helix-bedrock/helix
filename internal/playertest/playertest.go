@@ -147,8 +147,15 @@ func (w *World) EnchantID(tb testing.TB, name string) int16 {
 // StackID is the network ID a client names st by.
 func StackID(st player.ItemStack) int32 { return player.InsideStackID(inside.Open(), st) }
 
-// NoClip reports whether i's collision is off, while it rises out of closed-in blocks.
-func NoClip(i *player.ItemActor) bool { return player.InsideNoClip(inside.Open(), i) }
+// Item is the private state of i.
+func Item(i *player.ItemActor) *player.ItemInside { return player.InsideItem(inside.Open(), i) }
+
+// Drop drops an item that may be picked up at once and tells nobody a throw time.
+func (w *World) Drop(st player.ItemStack, pos, vel mgl32.Vec3) *player.ItemActor {
+	i := w.Host.SpawnItem(w.Dim, st, pos, vel)
+	w.Run(func(*world.Region) { i.SetPickupDelay(0) })
+	return i
+}
 
 // UseHeld is a press of the client's use button in the air with the held item, or with again the use it keeps
 // sending while the button stays down. Runs: the player's region.

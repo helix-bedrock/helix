@@ -5,6 +5,7 @@ import (
 	"math/rand/v2"
 	"testing"
 
+	"github.com/google/uuid"
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix/world"
@@ -274,5 +275,17 @@ func smithRecipeID(t *testing.T, p *Player, id string) uint32 {
 		}
 	}
 	t.Fatalf("no smithing recipe %s", id)
+	return 0
+}
+
+// specialRecipeID is the network ID BDS sends a special recipe under.
+func specialRecipeID(t *testing.T, p *Player, recipe uuid.UUID) uint32 {
+	t.Helper()
+	for _, r := range p.s.reg.Crafting.Packet().MultiRecipes {
+		if r.UUID == recipe {
+			return r.RecipeNetworkID
+		}
+	}
+	t.Fatalf("no recipe %s in CraftingData", recipe)
 	return 0
 }
