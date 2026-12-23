@@ -77,7 +77,8 @@ func enchantmentWith(t *testing.T, w *playertest.World, is func(e *player.Enchan
 // TestDeathMessage checks the message of each cause.
 func TestDeathMessage(t *testing.T) {
 	t.Parallel()
-	p := playertest.Open(t, player.Start{}).Player
+	w := playertest.Open(t, player.Start{})
+	p := w.Player
 	for _, c := range []struct {
 		src  player.DamageSource
 		fall float32
@@ -97,7 +98,7 @@ func TestDeathMessage(t *testing.T) {
 		{player.DamageSource{Cause: player.DamageEntityAttack, Attacker: &player.Player{}, Smash: true}, 0, "death.attack.maceSmash.player"},
 	} {
 		p.SetFallDistance(c.fall)
-		if got, _ := player.DeathText(p, c.src); got != c.want {
+		if got, _ := w.In.DeathText(c.src); got != c.want {
 			t.Errorf("%+v fell %v: %q, want %q", c.src, c.fall, got, c.want)
 		}
 	}
@@ -124,7 +125,7 @@ func TestDeathTextShot(t *testing.T) {
 		{player.DamageSource{Attacker: p, Projectile: entityname.Arrow}, "death.attack.mob", "%entity.arrow.name"},
 	} {
 		c.src.Cause = player.DamageProjectile
-		key, params := player.DeathText(p, c.src)
+		key, params := w.In.DeathText(c.src)
 		if key != c.key || !slices.Equal(params, []string{"Victim", c.name}) {
 			t.Errorf("%+v: %q %q, want %q by %q", c.src, key, params, c.key, c.name)
 		}
@@ -133,16 +134,18 @@ func TestDeathTextShot(t *testing.T) {
 
 // TestHoverName checks how a named weapon stands in a death message.
 func TestHoverName(t *testing.T) {
+	t.Parallel()
+	_, host := playertest.OpenHost(t, nil)
 	sword := player.ItemStack{Name: itemname.IronSword, Count: 1}
-	if got := sword.HoverName(); got != "" {
+	if got := host.HoverName(sword); got != "" {
 		t.Errorf("no name: %q", got)
 	}
 	sword = sword.WithName("Biter")
-	if got := sword.HoverName(); got != "§o§fBiter§r" {
+	if got := host.HoverName(sword); got != "§o§fBiter§r" {
 		t.Errorf("named: %q", got)
 	}
 	sword = sword.WithEnchant(player.EnchantSharpness, 1)
-	if got := sword.HoverName(); got != "§o§bBiter§r" {
+	if got := host.HoverName(sword); got != "§o§bBiter§r" {
 		t.Errorf("named and enchanted: %q", got)
 	}
 }

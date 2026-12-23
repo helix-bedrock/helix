@@ -16,7 +16,7 @@ func TestEntityTargetEffects(t *testing.T) {
 	w := playertest.OpenFloor(t)
 	cow := w.Settled(t, entityname.Cow)
 	w.Run(func(*world.Region) {
-		target := player.TargetEntity(cow.Entity())
+		target := w.HostIn.Target(cow.Entity())
 		if !target.IsMob() {
 			t.Fatal("a cow is not a mob")
 		}

@@ -30,6 +30,7 @@ func TestEquipSounds(t *testing.T) {
 		t.Fatal(err)
 	}
 	items := regtest.Vanilla(t).Items
+	_, host := playertest.OpenHost(t, nil)
 	seen := 0
 	for name := range combat.Armor {
 		it, ok := items.ByName(name)
@@ -37,7 +38,7 @@ func TestEquipSounds(t *testing.T) {
 			continue
 		}
 		seen++
-		if player.EquipSound(name) == packet.SoundEventEquipGeneric {
+		if host.EquipSound(name) == packet.SoundEventEquipGeneric {
 			t.Errorf("%s plays the generic sound", name)
 		}
 	}
@@ -52,7 +53,7 @@ func TestEquipSounds(t *testing.T) {
 		blockname.CarvedPumpkin:    packet.SoundEventEquipGeneric,
 		itemname.LeatherHorseArmor: packet.SoundEventEquipGeneric,
 	} {
-		if got := player.EquipSound(name); got != want {
+		if got := host.EquipSound(name); got != want {
 			t.Errorf("%s: %s, want %s", name, got, want)
 		}
 	}

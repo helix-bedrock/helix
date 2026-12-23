@@ -5,15 +5,18 @@
 package playertest
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix-data/identifier"
 	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/internal/inside"
 	"github.com/helix-bedrock/helix/internal/regiontest"
 	"github.com/helix-bedrock/helix/internal/regtest"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
+	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
 )
@@ -128,11 +131,48 @@ func (w *World) Join(tb testing.TB, pos mgl32.Vec3, input func(in *player.Inside
 	return p, in
 }
 
+// EnchantID is the ID of the host's enchantment of that name, an enchantname constant.
+func (w *World) EnchantID(tb testing.TB, name string) int16 {
+	tb.Helper()
+	all := w.Host.Enchantments()
+	i := slices.IndexFunc(all, func(e player.Enchantment) bool { return e.Name == identifier.Full(name) })
+	if i < 0 {
+		tb.Fatalf("no enchantment %s", name)
+	}
+	return all[i].ID
+}
+
 // StackID is the network ID a client names st by.
 func StackID(st player.ItemStack) int32 { return player.InsideStackID(inside.Open(), st) }
 
 // NoClip reports whether i's collision is off, while it rises out of closed-in blocks.
 func NoClip(i *player.ItemActor) bool { return player.InsideNoClip(inside.Open(), i) }
+
+// UseHeld is a press of the client's use button in the air with the held item, or with again the use it keeps
+// sending while the button stays down. Runs: the player's region.
+func (w *World) UseHeld(tb testing.TB, again bool) {
+	tb.Helper()
+	d := &protocol.UseItemTransactionData{ActionType: protocol.UseItemActionClickAir, TriggerType: protocol.TriggerTypePlayerInput}
+	if again {
+		d.TriggerType = protocol.TriggerTypeSimulationTick
+	}
+	held, ok := w.HostIn.ItemID(w.Player.Held())
+	if !ok {
+		tb.Fatalf("no item %q", w.Player.Held().Name)
+	}
+	d.HotBarSlot, d.HeldItem.Stack.NetworkID = int32(w.Player.HeldSlot()), held
+	w.In.Transact(d)
+}
+
+// Draw uses the held item for so many ticks and lets go, as a bow or a trident is shot. Runs: the player's region.
+func (w *World) Draw(tb testing.TB, ticks int) {
+	tb.Helper()
+	w.UseHeld(tb, false)
+	for range ticks {
+		w.In.TickUsing()
+	}
+	w.In.Transact(&protocol.ReleaseItemTransactionData{})
+}
 
 // Ride is the private state of the boat, minecart or mob v.
 func Ride(v any) *player.RideInside { return player.InsideRide(inside.Open(), v) }

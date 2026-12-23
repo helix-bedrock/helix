@@ -29,14 +29,14 @@ import (
 //     running BDS 1.26.70: push 0.458 a level times the look's level part, exhaustion 4 a
 //     level, a lunge at 7 hunger but not 6, none of the cost in creative.
 
-// EnchantLunge is Lunge's enchantment ID.
-const EnchantLunge int16 = 41
+// enchantLunge is Lunge's enchantment ID.
+const enchantLunge int16 = 41
 
-// LungePush is how far one level of Lunge pushes, in blocks a tick.
-const LungePush = 0.458
+// lungePush is how far one level of Lunge pushes, in blocks a tick.
+const lungePush = 0.458
 
-// LungeHunger is the hunger a survival player needs above to lunge.
-const LungeHunger = 6
+// lungeHunger is the hunger a survival player needs above to lunge.
+const lungeHunger = 6
 
 // critSpeedStep and critPerStep make a charge hit's critical particles: critPerStep for
 // each critSpeedStep blocks a second of the player's speed, at most critMax.
@@ -210,7 +210,7 @@ func (p *Player) jab() {
 	if sound != "" {
 		playSound(r, p.eyeBlock(), soundEvent{name: sound, pos: p.AttachPos(AttachBody), extra: -1, entity: entityname.Player}, nil)
 	}
-	if level := heldEnchant(p.inventory.Held(), EnchantLunge); level > 0 {
+	if level := heldEnchant(p.inventory.Held(), enchantLunge); level > 0 {
 		p.lunge(r, level)
 	}
 	if hasCD {
@@ -234,12 +234,12 @@ func (p *Player) lunge(r *world.Region, level int32) {
 	if p.vehicle != nil || p.move.inWater || p.Gliding() {
 		return
 	}
-	if !p.creative() && p.attributes.get(attrHunger) <= LungeHunger {
+	if !p.creative() && p.attributes.get(attrHunger) <= lungeHunger {
 		return
 	}
 	rot := p.entity.Rotation()
 	look := world.LookVector(rot.Yaw, rot.Pitch)
-	push := float32(level) * LungePush
+	push := float32(level) * lungePush
 	v := p.move.velocity.Add(mgl32.Vec3{look[0] * push, 0, look[2] * push})
 	p.SetVelocity(v)
 	if !p.creative() {

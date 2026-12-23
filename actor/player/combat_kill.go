@@ -23,10 +23,6 @@ type EntityTarget struct {
 // typedOwner is an entity owner that knows its entity type, such as a mob.
 type typedOwner interface{ Type() string }
 
-// TargetEntity is e as a selector would have picked it, for plugins that do to an entity what a command does. e must
-// not be a player's. Runs: e's region.
-func TargetEntity(e *world.Entity) EntityTarget { return EntityTarget{e: e} }
-
 // Entity is the picked entity, nil for one in a released chunk (RunOnTarget has it).
 func (t EntityTarget) Entity() *world.Entity { return t.e }
 

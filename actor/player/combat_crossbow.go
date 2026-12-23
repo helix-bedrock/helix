@@ -33,9 +33,7 @@ const (
 	crossbowWearArrow = 1
 	crossbowWearMore  = 3
 
-	// The enchantments a crossbow reads, by BDS's IDs.
-	enchantMultishot   = int16(33)
-	enchantPiercing    = int16(34)
+	// enchantQuickCharge is the ID of Quick Charge.
 	enchantQuickCharge = int16(35)
 )
 
@@ -111,7 +109,7 @@ func (p *Player) loadCrossbow(held ItemStack, drawn int32) {
 		ammo = ItemStack{Name: nameArrow}
 	}
 	count := uint8(1)
-	if heldEnchant(held, enchantMultishot) > 0 {
+	if heldEnchant(held, EnchantMultishot) > 0 {
 		count = crossbowMultishotCount
 	}
 	loaded := ammo
@@ -204,7 +202,7 @@ func (p *Player) shootCrossbowArrow(r *world.Region, held, loaded ItemStack, dir
 	}
 	t := p.s.newProjectile(spec, spec.Start(p.EyePosition(), p.entity.Rotation()), dir, spec.Power, p)
 	t.critical = true
-	t.pierce = heldEnchant(held, enchantPiercing)
+	t.pierce = heldEnchant(held, EnchantPiercing)
 	// BDS gives the arrow the loaded arrow's aux, its potion.
 	t.aux = arrowAux(loaded)
 	if p.creative() || side {

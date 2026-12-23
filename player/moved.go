@@ -762,11 +762,6 @@ const DamageWither = moved.DamageWither
 // DeathEvent is player.DeathEvent.
 type DeathEvent = moved.DeathEvent
 
-// DeathText is player.DeathText.
-func DeathText(a0 *moved.Player, a1 moved.DamageSource) (string, []string) {
-	return moved.DeathText(a0, a1)
-}
-
 // DebugCategoryEntities is player.DebugCategoryEntities.
 const DebugCategoryEntities = moved.DebugCategoryEntities
 
@@ -1021,9 +1016,6 @@ const EnchantKnockback = moved.EnchantKnockback
 // EnchantLevel is player.EnchantLevel.
 type EnchantLevel = moved.EnchantLevel
 
-// EnchantLunge is player.EnchantLunge.
-const EnchantLunge = moved.EnchantLunge
-
 // EnchantMending is player.EnchantMending.
 const EnchantMending = moved.EnchantMending
 
@@ -1098,9 +1090,6 @@ type EnumEvent = moved.EnumEvent
 
 // EquipArmorFunc is player.EquipArmorFunc.
 type EquipArmorFunc = moved.EquipArmorFunc
-
-// EquipSound is player.EquipSound.
-func EquipSound(a0 string) string { return moved.EquipSound(a0) }
 
 // ErrNoEvent is the value player.ErrNoEvent had at start; setting it changes nothing.
 var ErrNoEvent = moved.ErrNoEvent
@@ -1846,12 +1835,6 @@ type LoomInput = moved.LoomInput
 
 // LooseGravity is player.LooseGravity.
 const LooseGravity = moved.LooseGravity
-
-// LungeHunger is player.LungeHunger.
-const LungeHunger = moved.LungeHunger
-
-// LungePush is player.LungePush.
-const LungePush = moved.LungePush
 
 // MaceBonus is player.MaceBonus.
 func MaceBonus(a0 float32) float32 { return moved.MaceBonus(a0) }
@@ -3237,9 +3220,6 @@ const TargetBody = moved.TargetBody
 // TargetChest is player.TargetChest.
 const TargetChest = moved.TargetChest
 
-// TargetEntity is player.TargetEntity.
-func TargetEntity(a0 *world.Entity) moved.EntityTarget { return moved.TargetEntity(a0) }
-
 // TargetEquipment is player.TargetEquipment.
 func TargetEquipment(a0 command.Target, a1 moved.TargetSlot) moved.ItemStack {
 	return moved.TargetEquipment(a0, a1)
@@ -3357,9 +3337,6 @@ const TuneBurnSaturation = moved.TuneBurnSaturation
 
 // TuneByName is player.TuneByName.
 func TuneByName(a0 string) (moved.Tune, bool) { return moved.TuneByName(a0) }
-
-// TuneCount is player.TuneCount.
-const TuneCount = moved.TuneCount
 
 // TuneCritMultiplier is player.TuneCritMultiplier.
 const TuneCritMultiplier = moved.TuneCritMultiplier

@@ -3,6 +3,7 @@ package player
 import (
 	"log/slog"
 	"maps"
+	"math/rand/v2"
 	"slices"
 
 	"github.com/go-gl/mathgl/mgl32"
@@ -66,7 +67,10 @@ func InsidePlayer(k inside.Key, st Start) (*Player, error) {
 	}
 	s := &Host{redstone: circuit.NewSettings(circuit.DefaultConfig()), reg: st.Registry, log: slog.New(slog.DiscardHandler), level: Level{GameMode: GameModeCreative}}
 	s.ruleSet.Store(&gamerule.Rules{DrowningDamage: true, FallDamage: true, FireDamage: true, FreezeDamage: true, DoMobLoot: true, DoTileDrops: true, SendCommandFeedback: true})
-	p := &Player{s: s, gameMode: GameModeSurvival, abilities: DefaultAbilities(), attributes: DefaultAttributes()}
+	p := &Player{
+		s: s, gameMode: GameModeSurvival, abilities: DefaultAbilities(), attributes: DefaultAttributes(),
+		breakSpeed: 1, reachScale: 1, rng: rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64())), //nolint:gosec // gameplay randomness
+	}
 	for slot, it := range map[int]ItemStack{
 		0:                {Name: itemname.NetheriteSword, Count: 1},
 		startEmeraldSlot: {Name: itemname.Emerald, Count: startEmeralds},
@@ -206,6 +210,29 @@ type Inside struct {
 	// them, nil for none.
 	TickSpawnHold func()
 	SpawnHold     func() *world.AreaHold
+	// DeathText is the message of the player's death by src: its translation key and its parameters.
+	DeathText func(src DamageSource) (key string, params []string)
+	// AttackMob is the player's hit on a mob, once its click was found right.
+	AttackMob func(m *Mob)
+	// Transact is what a click of the client with its item, on a block, an entity or the air, does.
+	Transact func(d protocol.InventoryTransactionData)
+	// TickUsing is the part of the player's tick for the item it eats, draws or loads, and Using reports whether
+	// there is one.
+	TickUsing func()
+	Using     func() bool
+	// WearHeld takes n uses off the held item.
+	WearHeld func(n int32)
+	// BlockDrops is what the player's break of the block at pos throws out. Runs: r's region.
+	BlockDrops func(r *world.Region, pos cube.Pos, block uint32) []BlockDrop
+	// Respiration is the level its armour gives the player's breath, UnderwaterHelmet whether its helmet lifts the
+	// slow breaking under water.
+	Respiration      func() int32
+	UnderwaterHelmet func() bool
+	// LureTime is a wait of the player's fishing hook at pos for a fish, in ticks. Runs: r's region.
+	LureTime func(r *world.Region, pos mgl32.Vec3) int32
+	// InWater is whether the player's box is in water, and Spinning reports a Riptide spin.
+	InWater  *bool
+	Spinning func() bool
 	// Lunge is the enchantment Lunge of that level after a jab of the player's spear.
 	Lunge func(r *world.Region, level int32)
 }
@@ -266,7 +293,23 @@ func InsideOf(k inside.Key, p *Player) *Inside {
 		WindowOpen:   func() bool { return p.window.inv != nil }, TickWindow: p.tickChest,
 		StackRequest: p.stackRequest, Cursor: func() ItemStack { return p.inventory.ui[cursorSlot] },
 
-		Name: &p.name, DropAll: p.dropAllOnDeath, Lunge: p.lunge,
+		Name: &p.name, DropAll: p.dropAllOnDeath, AttackMob: p.attackMob,
+		Transact: func(d protocol.InventoryTransactionData) {
+			handleInventoryTransaction(p, &packet.InventoryTransaction{TransactionData: d})
+		},
+		TickUsing: p.tickUsing, Using: func() bool { return p.using.active }, WearHeld: p.hurtHeld,
+		BlockDrops: func(r *world.Region, pos cube.Pos, block uint32) []BlockDrop {
+			drops, _ := p.blockDrops(r, pos, block)
+			return drops
+		},
+		Respiration: breather{p: p}.Respiration, UnderwaterHelmet: func() bool { return p.s.game.underwaterHelmet(p) },
+		LureTime: func(r *world.Region, pos mgl32.Vec3) int32 {
+			h := &FishingHook{s: p.s, owner: p}
+			h.newLureTime(r, pos)
+			return h.untilLured
+		},
+		InWater: &p.move.inWater, Spinning: func() bool { return p.spin.active },
+		DeathText: func(src DamageSource) (string, []string) { return deathText(p, src) }, Lunge: p.lunge,
 		TickSpawnHold: p.tickSpawnHold, SpawnHold: func() *world.AreaHold { return p.spawnHold },
 	}
 }
@@ -297,6 +340,18 @@ type HostInside struct {
 	FreeMoves func()
 	// Rules are the game rules, changed without telling anyone.
 	Rules func() *gamerule.Rules
+	// TuneCount is how many Tunes there are; every number from 0 below it is one.
+	TuneCount Tune
+	// HoverName is an item's name as a message shows it, "" for one nobody named.
+	HoverName func(st ItemStack) string
+	// Charged is what a crossbow has loaded, empty for none.
+	Charged func(crossbow ItemStack) ItemStack
+	// EquipSound is the sound of putting the item of that name on.
+	EquipSound func(item string) string
+	// ItemID is the network ID of an item, false for one there is not.
+	ItemID func(st ItemStack) (int32, bool)
+	// Target is e as a selector would have picked it. Runs: e's region.
+	Target func(e *world.Entity) EntityTarget
 	// Systems are the steps of the game as the listeners left them.
 	Systems func() *Systems
 	// GlobalSimulates reports whether the global loop simulates now, counting one of its ticks, and ClockPaused
@@ -346,6 +401,11 @@ func InsideHost(k inside.Key, s *Host) *HostInside {
 		SetOnline: func(ps ...*Player) { s.global.list.Store(&ps) },
 		Adopt:     func(p *Player) { p.s = s }, LoadEntity: s.loadEntity, QueueGlobal: s.queueGlobalForTest,
 		Enter: s.enterForTest, FreeMoves: func() { s.handlers.movement = applyMovement }, Rules: s.ruleSet.Load,
+		TuneCount: tuneCount, HoverName: hoverName, EquipSound: equipSound, Charged: crossbowCharged, ItemID: func(st ItemStack) (int32, bool) {
+			it, ok := s.reg.Items.ByName(st.Name)
+			return int32(it.ID), ok
+		},
+		Target:          func(e *world.Entity) EntityTarget { return EntityTarget{e: e} },
 		Systems:         func() *Systems { return &s.game.sys },
 		GlobalSimulates: s.globalSimulates, ClockPaused: s.clockPaused, RayBlocked: s.rayBlocked, Exposure: s.exposure,
 		NewBoat: s.newBoat, LoadBoat: s.loadBoatForTest, Shapes: s.shapes,
@@ -392,6 +452,10 @@ type MobInside struct {
 	Wear func(slot int, st ItemStack)
 	// Touch is what fire and the blocks in a box do to the mob, and it to them, as in its tick.
 	Touch func(r *world.Region, lo, hi mgl32.Vec3)
+	// EnchantArrow gives an arrow the enchantments of the bow it holds, and PushWithWeapon is the push of its
+	// weapon's Knockback on a player.
+	EnchantArrow   func(t *Projectile)
+	PushWithWeapon func(p *Player)
 	// LeaveVillage tells its village that the player by killed it, nil for none.
 	LeaveVillage func(r *world.Region, by *Player)
 }
@@ -403,7 +467,7 @@ func InsideMob(k inside.Key, m *Mob) *MobInside {
 	}
 	return &MobInside{
 		Brain: m.m, Gone: func() bool { return m.gone },
-		Worn: func(slot int) ItemStack { return m.items.stacks[slot] }, LeaveVillage: m.leaveVillage,
+		Worn: func(slot int) ItemStack { return m.items.stacks[slot] }, LeaveVillage: m.leaveVillage, EnchantArrow: m.enchantArrow, PushWithWeapon: func(p *Player) { m.weaponKnockback(p) },
 		SetInventorySlot: func(slot int, st ItemStack) { m.m.SetInventorySlot(slot, mobItem(st)) }, ClientDriven: m.clientDriven,
 		Metadata: m.metadata, Save: func() (chunk.Entity, bool) { return m.saveEntity(m.entity) }, Wear: m.wearItem,
 		Touch: func(r *world.Region, lo, hi mgl32.Vec3) {
@@ -573,6 +637,10 @@ func InsideBoat(k inside.Key, b *Boat) *BoatInside {
 type ProjectileInside struct {
 	// FireTicks is how long it burns.
 	FireTicks *int32
+	// Power, Punch and Pierce are what its bow's enchantments of these names give it: Power's level, the push in
+	// blocks a tick, and how many more entities it may fly through.
+	Power, Pierce *int32
+	Punch         *float32
 	// Gone reports whether it left the world.
 	Gone func() bool
 	// Add puts one from HostInside.NewProjectile in w.
@@ -587,6 +655,6 @@ func InsideProjectile(k inside.Key, t *Projectile) *ProjectileInside {
 		return nil
 	}
 	return &ProjectileInside{
-		FireTicks: &t.fireTicks, Gone: func() bool { return t.gone }, Add: t.add, TeleportOwner: t.teleportOwner,
+		FireTicks: &t.fireTicks, Power: &t.power, Pierce: &t.pierce, Punch: &t.punch, Gone: func() bool { return t.gone }, Add: t.add, TeleportOwner: t.teleportOwner,
 	}
 }

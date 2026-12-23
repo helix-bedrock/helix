@@ -48,7 +48,7 @@ func (p *Player) playEquipSound(slot int, was ItemStack) {
 	}
 	_, height := p.bodySize()
 	at := p.feet().Add(mgl32.Vec3{0, equipHeight(slot, p.headHeight(), height), 0})
-	playSound(r, p.eyeBlock(), soundEvent{name: EquipSound(now.Name), pos: at, extra: -1, entity: entityname.Player, actor: p.entity.UniqueID()}, nil)
+	playSound(r, p.eyeBlock(), soundEvent{name: equipSound(now.Name), pos: at, extra: -1, entity: entityname.Player, actor: p.entity.UniqueID()}, nil)
 }
 
 // playEquipSound plays the sound of what the mob now wears in an equipment slot, when it is
@@ -65,7 +65,7 @@ func (m *Mob) playEquipSound(r *world.Region, slot int, was ItemStack) {
 	at, b := m.bodyCentre(), m.m.Box()
 	height := b.Max.Y - b.Min.Y
 	at[1] = b.Min.Y + equipHeight(armour, m.m.Head().Y-b.Min.Y, height)
-	playSound(r, world.BlockAt(at), soundEvent{name: EquipSound(now.Name), pos: at, extra: -1, entity: m.m.Type(), actor: m.entity.UniqueID(), baby: m.m.Baby()}, nil)
+	playSound(r, world.BlockAt(at), soundEvent{name: equipSound(now.Name), pos: at, extra: -1, entity: m.m.Type(), actor: m.entity.UniqueID(), baby: m.m.Baby()}, nil)
 }
 
 // wearItem puts a stack in an equipment slot of a mob in the world, with its equip sound.

@@ -73,10 +73,10 @@ func TestTuningRefused(t *testing.T) {
 			t.Errorf("%v was taken", v)
 		}
 	}
-	if p.SetTuning(player.TuneCount, 1) || p.SetTuning(-1, 1) || p.Tuning(player.TuneCount) != 0 {
+	if p.SetTuning(w.HostIn.TuneCount, 1) || p.SetTuning(-1, 1) || p.Tuning(w.HostIn.TuneCount) != 0 {
 		t.Error("an unknown Tune was taken")
 	}
-	p.ClearTuning(player.TuneCount)
+	p.ClearTuning(w.HostIn.TuneCount)
 	h.ClearTuning(nil, -1)
 }
 

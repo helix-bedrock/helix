@@ -597,7 +597,7 @@ func (m *Mob) enchantArrow(t *Projectile) {
 	if heldEnchant(held, enchantFlame) > 0 {
 		t.setFlame()
 	}
-	t.pierce = heldEnchant(held, enchantPiercing)
+	t.pierce = heldEnchant(held, EnchantPiercing)
 }
 
 // Explode is minecraft:explode going off, matching BDS, with the mob as the source, so it is not hurt and distances
