@@ -7,7 +7,7 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/helix-bedrock/helix/player"
+	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/server/plugin"
 	"github.com/helix-bedrock/helix/server/task"
 	"github.com/helix-bedrock/helix/world"

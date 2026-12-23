@@ -6,7 +6,7 @@ import (
 	"strconv"
 
 	"github.com/go-gl/mathgl/mgl32"
-	"github.com/helix-bedrock/helix/player"
+	"github.com/helix-bedrock/helix/actor/player"
 )
 
 // cloudBombCommand drops many lingering potion clouds at once around the player, to try the

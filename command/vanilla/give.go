@@ -4,8 +4,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/command"
-	"github.com/helix-bedrock/helix/player"
 )
 
 // BDS 1.26.60's /give (GiveCommand: setup, execute): give <player>

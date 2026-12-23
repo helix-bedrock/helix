@@ -3,8 +3,8 @@ package main
 import (
 	"strconv"
 
+	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/command"
-	"github.com/helix-bedrock/helix/player"
 )
 
 // /remove takes entities straight out of the world, as a despawn does (player.RemoveEntity):

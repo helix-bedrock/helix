@@ -3,8 +3,8 @@ package vanilla
 import (
 	"strconv"
 
+	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/command"
-	"github.com/helix-bedrock/helix/player"
 )
 
 // BDS 1.26.60's /clear (ClearCommand: setup, execute): clear [player]

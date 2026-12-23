@@ -8,8 +8,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/command"
-	"github.com/helix-bedrock/helix/player"
 	uiform "github.com/helix-bedrock/helix/server/form"
 	"github.com/helix-bedrock/protocol/nbt"
 )

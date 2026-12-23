@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/helix-bedrock/helix/player"
+	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/protocol/packet"
 )
 

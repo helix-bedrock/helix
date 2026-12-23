@@ -3,7 +3,7 @@ package main
 import (
 	"strconv"
 
-	"github.com/helix-bedrock/helix/player"
+	"github.com/helix-bedrock/helix/actor/player"
 )
 
 // hiveCommand is a test command that speeds up watching bees. Only with -testcmds.

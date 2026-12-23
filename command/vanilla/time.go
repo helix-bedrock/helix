@@ -3,9 +3,9 @@ package vanilla
 import (
 	"strconv"
 
+	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/command"
 	"github.com/helix-bedrock/helix/game/daytime"
-	"github.com/helix-bedrock/helix/player"
 )
 
 // /time set <time name or number>, /time add <number> and /time query

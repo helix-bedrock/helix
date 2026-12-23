@@ -4,8 +4,8 @@ import (
 	"math"
 	"strconv"
 
+	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/command"
-	"github.com/helix-bedrock/helix/player"
 )
 
 // /xp as BDS 1.26.70 has it.

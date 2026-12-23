@@ -3,9 +3,9 @@ package vanilla
 import (
 	"strings"
 
+	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/command"
 	"github.com/helix-bedrock/helix/game/scoreboard"
-	"github.com/helix-bedrock/helix/player"
 )
 
 // /execute if|unless score, matching BDS 1.26.70: compare one holder's score with

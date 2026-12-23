@@ -4,7 +4,7 @@ import (
 	"strconv"
 
 	"github.com/helix-bedrock/helix"
-	"github.com/helix-bedrock/helix/player"
+	"github.com/helix-bedrock/helix/actor/player"
 )
 
 // lightningCommand is a test command for lightning: strike the player who runs it, or change

@@ -52,7 +52,7 @@ var layers = []struct {
 	{".", 8},
 	// 7 features built on the public API
 	{"command/vanilla", 7}, {"server/chat", 7},
-	// 6 actors: players and live entities
+	// 6 actors: players and live entities (player, mob and circuit only forward to the new places)
 	{"player", 6}, {"actor/player", 6},
 	// 5 mob brains
 	{"mob", 5}, {"actor/mob", 5},
@@ -86,7 +86,7 @@ func layerOf(dir string) int {
 // areas is the closed list of file areas per package: every file name starts with one of them and
 // an underscore, or is the area's main file (the area name alone).
 var areas = map[string][]string{
-	"player": {"player", "mob", "item", "container", "block", "combat", "effect", "projectile",
+	"actor/player": {"player", "mob", "item", "container", "block", "combat", "effect", "projectile",
 		"vehicle", "entity", "portal", "end", "structure", "command", "event", "host", "debug"},
 }
 
@@ -112,6 +112,9 @@ type file struct {
 	doc   string
 	imps  []string
 }
+
+// forwards reports whether f is the one file of a forwarding package at an old import path.
+func (f file) forwards() bool { return f.gen && f.base == "moved" }
 
 // repoRoot is the folder of go.mod, two levels above this file.
 func repoRoot(t *testing.T) string {
@@ -235,7 +238,7 @@ func check(t *testing.T, files []file) []violation {
 				}
 			}
 		}
-		if f.lines > fileMax {
+		if f.lines > fileMax && !f.forwards() {
 			add("file-max", f.rel, f.lines)
 		}
 		exempt := f.test || f.gen || f.build || f.main || f.base == "doc" ||
@@ -280,7 +283,7 @@ func check(t *testing.T, files []file) []violation {
 		if n > pkgMax {
 			add("pkg-max", dir, n)
 		}
-		if n < pkgMin && layerOf(dir) != 9 && !strings.HasPrefix(dir, "internal/") && !strings.Contains(dir, "/internal/") {
+		if n < pkgMin && !pkgFiles[dir][0].forwards() && layerOf(dir) != 9 && !strings.HasPrefix(dir, "internal/") && !strings.Contains(dir, "/internal/") {
 			add("pkg-min", dir, n)
 		}
 		if !pkgDoc[dir] && layerOf(dir) != 9 {

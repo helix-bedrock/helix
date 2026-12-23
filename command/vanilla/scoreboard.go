@@ -8,9 +8,9 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/command"
 	"github.com/helix-bedrock/helix/game/scoreboard"
-	"github.com/helix-bedrock/helix/player"
 )
 
 // /scoreboard, matching BDS 1.26.70: objectives add/remove/list/setdisplay and players

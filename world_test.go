@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/helix-bedrock/helix/game/mobevent"
+	"github.com/helix-bedrock/helix/game/gamerule"
 	"github.com/helix-bedrock/helix/game/scoreboard"
 	"github.com/helix-bedrock/world/dbkey"
 	"github.com/helix-bedrock/world/mcdb"
@@ -112,7 +112,7 @@ func TestLevelKeysSavedAfterFullDisk(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	events, err := mobevent.Load(nil)
+	events, err := gamerule.LoadMobEvents(nil)
 	if err != nil {
 		t.Fatal(err)
 	}

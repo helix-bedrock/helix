@@ -8,8 +8,8 @@ import (
 	"github.com/helix-bedrock/helix/game/daytime"
 
 	"github.com/helix-bedrock/helix"
+	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/command"
-	"github.com/helix-bedrock/helix/player"
 	"github.com/helix-bedrock/protocol/packet"
 )
 

@@ -6,12 +6,12 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/command"
-	"github.com/helix-bedrock/helix/player"
 	uiform "github.com/helix-bedrock/helix/server/form"
 )
 
-// debugCommand is the test command that turns the debug views (player/debug_view.go) on and
+// debugCommand is the test command that turns the debug views (actor/player/debug_view.go) on and
 // off.
 const debugCommand = "debug"
 

@@ -5,8 +5,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/command"
-	"github.com/helix-bedrock/helix/player"
 )
 
 // /inputpermission as BDS 1.26.70 has it. Its answers are whole English sentences, spaces and

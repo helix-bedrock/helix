@@ -3,7 +3,7 @@ package main
 import (
 	"strings"
 
-	"github.com/helix-bedrock/helix/player"
+	"github.com/helix-bedrock/helix/actor/player"
 	uiform "github.com/helix-bedrock/helix/server/form"
 )
 

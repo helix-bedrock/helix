@@ -3,8 +3,8 @@ package vanilla
 import (
 	"strings"
 
+	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/command"
-	"github.com/helix-bedrock/helix/player"
 )
 
 // verdict is one way a command can end for a target. BDS answers one line per verdict, naming

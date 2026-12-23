@@ -3,7 +3,7 @@ package helix
 import (
 	"log/slog"
 
-	"github.com/helix-bedrock/helix/circuit"
+	"github.com/helix-bedrock/helix/block/circuit"
 	"github.com/helix-bedrock/helix/server/network"
 	"github.com/helix-bedrock/helix/server/ops"
 	"github.com/helix-bedrock/helix/world"

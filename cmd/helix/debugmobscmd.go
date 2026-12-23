@@ -4,13 +4,13 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/command"
-	"github.com/helix-bedrock/helix/player"
 	uiform "github.com/helix-bedrock/helix/server/form"
 )
 
 // The /debug words that change or watch mobs: "group" adds a component group to the mobs
-// near the player, "trace" watches mobs tick by tick (player/debug_mob.go).
+// near the player, "trace" watches mobs tick by tick (actor/player/debug_mob.go).
 
 const (
 	// debugGroup is the /debug word that adds a component group to the mobs near the player.

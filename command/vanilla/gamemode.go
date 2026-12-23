@@ -3,8 +3,8 @@ package vanilla
 import (
 	"strconv"
 
+	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/command"
-	"github.com/helix-bedrock/helix/player"
 )
 
 // /gamemode <mode> [player] and /gamemode <number> [player]: sets players' game mode, the

@@ -9,7 +9,7 @@ import (
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/entityname"
 
-	"github.com/helix-bedrock/helix/game/mobevent"
+	"github.com/helix-bedrock/helix/game/gamerule"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/nbt"
 	"github.com/helix-bedrock/world/cube"
@@ -126,7 +126,7 @@ func (s *Server) spawnDragon(fight, data map[string]any) {
 	if host == nil || fightFlag(fight, endKeyDragonKilled) || fightFlag(fight, endKeyDragonSpawned) {
 		return
 	}
-	if !s.mobEvents.Allowed(mobevent.EnderDragon) {
+	if !s.mobEvents.Allowed(gamerule.EnderDragon) {
 		s.dragonWaits.Store(true)
 		return
 	}
@@ -141,7 +141,7 @@ func (s *Server) spawnDragon(fight, data map[string]any) {
 // checkDragonWaits spawns the dragon that waited for its mob event, once the event is on again
 // and a player is near the End's origin, as BDS's fight does. Runs: the server's global loop.
 func (s *Server) checkDragonWaits() {
-	if !s.dragonWaits.Load() || !s.mobEvents.Allowed(mobevent.EnderDragon) || !s.playerNearEndOrigin() {
+	if !s.dragonWaits.Load() || !s.mobEvents.Allowed(gamerule.EnderDragon) || !s.playerNearEndOrigin() {
 		return
 	}
 	s.dragonWaits.Store(false)

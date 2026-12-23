@@ -7,8 +7,8 @@ package vanilla
 import (
 	"strconv"
 
+	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/command"
-	"github.com/helix-bedrock/helix/player"
 )
 
 // Owner is who the built-in commands are registered for.

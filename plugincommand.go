@@ -7,9 +7,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/command"
 	"github.com/helix-bedrock/helix/command/vanilla"
-	"github.com/helix-bedrock/helix/player"
 )
 
 // pluginsCommand is /plugins, Helix's own command: what is on and what each plugin costs, and

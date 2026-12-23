@@ -2,7 +2,7 @@ package vanilla
 
 import (
 	"github.com/helix-bedrock/helix/command"
-	"github.com/helix-bedrock/helix/game/mobevent"
+	"github.com/helix-bedrock/helix/game/gamerule"
 )
 
 // mobEventSpec is /mobevent.
@@ -23,7 +23,7 @@ func (mobEventName) Type() string { return "MobEvent" }
 // Options are the mob events and the switch over all of them.
 func (mobEventName) Options(command.Source) []string {
 	var out []string
-	for _, e := range mobevent.All() {
+	for _, e := range gamerule.AllMobEvents() {
 		out = append(out, string(e))
 	}
 	return append(out, eventsEnabled)
@@ -36,10 +36,10 @@ type mobEvent struct {
 }
 
 // eventMobs are the names BDS tells the mob events by.
-var eventMobs = map[mobevent.Event]string{
-	mobevent.PillagerPatrols: "%entity.pillager.name",
-	mobevent.WanderingTrader: "%entity.wandering_trader.name",
-	mobevent.EnderDragon:     "%entity.ender_dragon.name",
+var eventMobs = map[gamerule.MobEvent]string{
+	gamerule.PillagerPatrols: "%entity.pillager.name",
+	gamerule.WanderingTrader: "%entity.wandering_trader.name",
+	gamerule.EnderDragon:     "%entity.ender_dragon.name",
 }
 
 // Run turns a mob event, or all of them, on or off, or tells whether it is on.
@@ -59,7 +59,7 @@ func (c mobEvent) Run(src command.Source, out *command.Output) {
 		out.Success("commands.mobevent.eventsEnabled" + verb + trueOrFalse(events.Enabled()))
 		return
 	}
-	e := mobevent.Event(c.Event)
+	e := gamerule.MobEvent(c.Event)
 	if c.Value.Set {
 		events.Set(e, c.Value.Value)
 	}

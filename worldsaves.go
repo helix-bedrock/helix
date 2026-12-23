@@ -10,7 +10,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/helix-bedrock/helix/player"
+	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/hx"
 	"github.com/helix-bedrock/world/hx/store"

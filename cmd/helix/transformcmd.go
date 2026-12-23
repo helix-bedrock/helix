@@ -3,7 +3,7 @@ package main
 import (
 	"strconv"
 
-	"github.com/helix-bedrock/helix/player"
+	"github.com/helix-bedrock/helix/actor/player"
 )
 
 // transformFastCommand is a test command that sets how long the transforming mobs near the

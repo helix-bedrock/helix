@@ -5,8 +5,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/command"
-	"github.com/helix-bedrock/helix/player"
 )
 
 // /tag as BDS 1.26.70 has it: words put on players and entities, saved with them, which the

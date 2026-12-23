@@ -4,8 +4,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/command"
-	"github.com/helix-bedrock/helix/player"
 )
 
 // BDS 1.26.70's /event entity <target> <eventName>: runs an event of each target's own entity

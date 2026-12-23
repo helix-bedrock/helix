@@ -3,7 +3,7 @@ package vanilla
 import (
 	"testing"
 
-	"github.com/helix-bedrock/helix/player"
+	"github.com/helix-bedrock/helix/actor/player"
 )
 
 // TestRegister puts the built-in commands on a Setup, and a plugin can take one away.

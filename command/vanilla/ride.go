@@ -3,8 +3,8 @@ package vanilla
 import (
 	"strings"
 
+	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/command"
-	"github.com/helix-bedrock/helix/player"
 )
 
 // /ride as BDS 1.26.70 has it: messages and order checked on the running server. A rider that

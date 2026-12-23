@@ -9,9 +9,11 @@ import (
 	"time"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/block/attach"
 	"github.com/helix-bedrock/helix/block/blockuse"
 	"github.com/helix-bedrock/helix/block/bubble"
+	"github.com/helix-bedrock/helix/block/circuit"
 	"github.com/helix-bedrock/helix/block/connect"
 	"github.com/helix-bedrock/helix/block/copper"
 	"github.com/helix-bedrock/helix/block/drip"
@@ -19,17 +21,13 @@ import (
 	"github.com/helix-bedrock/helix/block/fall"
 	"github.com/helix-bedrock/helix/block/farm"
 	"github.com/helix-bedrock/helix/block/fire"
-	"github.com/helix-bedrock/helix/block/frostedice"
 	"github.com/helix-bedrock/helix/block/liquid"
-	"github.com/helix-bedrock/helix/circuit"
 	"github.com/helix-bedrock/helix/game/daytime"
 	"github.com/helix-bedrock/helix/game/gamerule"
-	"github.com/helix-bedrock/helix/game/mobevent"
 	"github.com/helix-bedrock/helix/game/portal"
 	"github.com/helix-bedrock/helix/game/scoreboard"
 	"github.com/helix-bedrock/helix/game/tickingarea"
 	"github.com/helix-bedrock/helix/game/weather"
-	"github.com/helix-bedrock/helix/player"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/helix/world/generator"
 	"github.com/helix-bedrock/protocol/nbt"
@@ -276,7 +274,7 @@ func (s *Server) vanillaTicker(doFireTick bool) (*circuit.Ticker, error) {
 	eggs := egg.NewTurtleTicker(s.reg.Blocks, serverEggs{s}, coppers)
 	snifferEggs := egg.NewSnifferTicker(s.reg.Blocks, serverEggs{s}, eggs)
 	driedGhasts := egg.NewDriedGhastTicker(s.reg.Blocks, serverEggs{s}, snifferEggs)
-	frosted := frostedice.NewTicker(s.reg.Blocks, serverIce{s}, driedGhasts)
+	frosted := liquid.NewFrostedIceTicker(s.reg.Blocks, serverIce{s}, driedGhasts)
 	dripping := drip.NewTicker(s.reg.Blocks, serverCauldrons{s}, serverDripstone{s: s, attached: attached}, frosted)
 	bubbles := bubble.NewTicker(s.reg.Blocks, dripping)
 	portals := portal.NewTicker(s.portals, s.dimensionOf, bubbles)
@@ -424,7 +422,7 @@ func (s *Server) openMobEvents() {
 	if err != nil && !errors.Is(err, mcdb.ErrNotFound) {
 		s.log.Warn("mob events unreadable; all of them are on", "err", err)
 	}
-	if s.mobEvents, err = mobevent.Load(value); err != nil {
+	if s.mobEvents, err = gamerule.LoadMobEvents(value); err != nil {
 		s.log.Warn("mob events unreadable; all of them are on", "err", err)
 	}
 }

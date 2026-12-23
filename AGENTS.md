@@ -38,32 +38,35 @@ file you touch before changing it, and update its entry when behaviour changes.
   (open the world, BDS conversion, `-export-bds`), `properties.go`; the plugin
   system is `plugin.go` and `plugins.go`.
 - `world`: dimensions, regions, scheduler, chunks in memory, loading/saving.
-- `player`: players and everything they touch, in one package because these types all need
+- `actor/player`: players and everything they touch, in one package because these types all need
   each other. Every file name starts with its area: `player_`, `mob_`, `item_`, `container_`
   (windows, crafting, trades), `block_`, `combat_`, `effect_`, `projectile_`, `vehicle_`
   (boats, minecarts), `entity_` (everything else that moves or hangs), `portal_`, `end_`,
   `structure_`, `command_`, `event_`, `host_` (server-wide), `debug_`. Name new files the
   same way, and put a small addition in the file that has the topic.
-- `actor/`: what lives in the world, below `player`: `vehicle` (cart and boat movement),
+- `actor/`, below `actor/player`: `mob` (mob brains), `vehicle` (cart and boat movement),
   `projectile` (what a projectile's definition says, its aim, start and damage).
 - `block/`: each block family's own behaviour: `liquid`, `fall`, `fire`, `farm`,
-  `drip`, `connect`, `attach`, `blockuse`, `copper`, `frostedice`, `egg`
+  `drip`, `connect`, `attach`, `blockuse`, `copper`, `egg`
   (turtle egg, sniffer egg, dried ghast), `sculk` (sculk spread), `shape` (collision boxes,
   moving a box or a ray through blocks, bounce, bubble columns).
 - `game/`: game-wide systems: `daytime`, `weather`, `village`, `loot`,
   `crafting`, `portal`, `direction`, `effect` (mob effects), `gamerule`,
-  `mobevent`, `ride` (seats and riders), `scoreboard`, `tickingarea`, `structure`
+  `particle`, `ride` (seats and riders), `scoreboard`, `tickingarea`, `structure`
   (how a placed structure turns, mirrors and keeps cells), `item` (names shown for items).
 - `server/`: plumbing: `network` (NetherNet/RakNet transports, login steps in
   BDS order), `registry` (boot `Setup`, frozen tables, `Vanilla` loads
   helix-data), `plugin` (who registered what), `task` (scheduler), `chat`,
-  `form`, `skin`, `particle`, `ops` (operator list, permissions.json).
-- Top level as well: `mob`, `circuit` (redstone, rails, bells,
+  `form`, `skin`, `ops` (operator list, permissions.json).
+- `block/circuit` (redstone, rails, bells,
   targets), `world/generator` (the world types).
+- Old import paths (`player`, `mob`, `circuit`, `server/particle`, `block/frostedice`,
+  `game/mobevent`) hold one generated `moved.go` that forwards to the new place, for plugins. Never
+  import them here; after changing a public name of a moved package run `go run ./internal/forward`.
 - `command` (system) and `command/vanilla` (built-ins, one file each);
   `cmd/helix` (server program), `cmd/sim`.
 - `debug/`: `sim` (load tests), `memwatch` (memory growth); the mob watcher is
-  `player/debug_mob.go`.
+  `actor/player/debug_mob.go`.
 - `test/`: whole-server tests through the exported API; `test/<path>/` holds the tests of
   package `<path>` that are written from outside it; `test/layout` checks the structure rules.
 
@@ -82,8 +85,8 @@ code broke when they were written are in `test/layout/debt.txt`: an entry may sh
 removed, never grow or be added. Fix what you touch.
 
 - **Imports only go down.** A package imports its own layer or a lower one. Layers, top down:
-  9 `cmd/*`, `debug/sim`, `test`; 8 root; 7 `command/vanilla`, `server/chat`; 6 `player`;
-  5 `mob`; 4 `block/*`, `circuit`, `game/{portal,ride,village,weather,structure,item}`,
+  9 `cmd/*`, `debug/sim`, `test`; 8 root; 7 `command/vanilla`, `server/chat`; 6 `actor/player`;
+  5 `actor/mob`; 4 `block/*`, `game/{portal,ride,village,weather,structure,item}`,
   `actor/{vehicle,projectile}`; 3 `world`, `world/generator`; 2 `server/registry`; 1 the rest of `game/*`,
   `command`, `server/*`, `debug/memwatch` (these never import `world` or the registry). A new
   package goes into the table in `test/layout/layout_test.go` on purpose.

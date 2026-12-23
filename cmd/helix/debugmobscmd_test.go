@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/helix-bedrock/helix"
-	"github.com/helix-bedrock/helix/player"
+	"github.com/helix-bedrock/helix/actor/player"
 )
 
 // TestDebugMobWords checks /debug group and trace: the client is offered each word once, as

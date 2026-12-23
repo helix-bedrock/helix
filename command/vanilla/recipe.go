@@ -1,8 +1,8 @@
 package vanilla
 
 import (
+	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/command"
-	"github.com/helix-bedrock/helix/player"
 )
 
 // /recipe as BDS 1.26.70 has it: recipe give|take <player> <recipe>, where * is every recipe.

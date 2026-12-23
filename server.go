@@ -19,20 +19,20 @@ import (
 	"time"
 
 	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/helix/actor/player"
+	"github.com/helix-bedrock/helix/block/circuit"
 	"github.com/helix-bedrock/helix/block/fall"
 	"github.com/helix-bedrock/helix/block/farm"
 	"github.com/helix-bedrock/helix/block/fire"
 	"github.com/helix-bedrock/helix/block/liquid"
-	"github.com/helix-bedrock/helix/circuit"
 	"github.com/helix-bedrock/helix/command"
 	"github.com/helix-bedrock/helix/command/vanilla"
 	"github.com/helix-bedrock/helix/game/daytime"
-	"github.com/helix-bedrock/helix/game/mobevent"
+	"github.com/helix-bedrock/helix/game/gamerule"
 	"github.com/helix-bedrock/helix/game/portal"
 	"github.com/helix-bedrock/helix/game/scoreboard"
 	"github.com/helix-bedrock/helix/game/tickingarea"
 	"github.com/helix-bedrock/helix/game/weather"
-	"github.com/helix-bedrock/helix/player"
 	"github.com/helix-bedrock/helix/server/network"
 	"github.com/helix-bedrock/helix/server/ops"
 	"github.com/helix-bedrock/helix/server/registry"
@@ -110,7 +110,7 @@ type Server struct {
 	// saves is what /save works on.
 	saves *worldSaves
 	// mobEvents are the world's mob event switches, saved with it.
-	mobEvents *mobevent.Events
+	mobEvents *gamerule.MobEvents
 	// tickingAreas are the world's ticking areas, saved with it.
 	tickingAreas *tickingarea.Areas
 	// dragonWaits is set while the fight's first dragon waits for its mob event to be on.
