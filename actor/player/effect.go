@@ -152,9 +152,22 @@ func (p *Player) tickEffects() {
 			continue
 		case effect.Restored:
 			def, ok := p.s.game.effects.Get()[id]
+			if ok {
+				p.dropEffectModifiers(def)
+			}
 			p.effectChanged(p.effects[i], packet.MobEffectModify, def, ok)
 		}
 		i++
+	}
+}
+
+// dropEffectModifiers takes def's modifiers off the attributes before a weaker level of it comes back: with Health
+// Boost the health falls to the maximum without it, as measured on BDS 1.26.70.
+func (p *Player) dropEffectModifiers(def *Effect) {
+	for k, mod := range def.Modifiers {
+		if i, ok := attributeIndex(mod.Attribute); ok {
+			p.attributes[i].RemoveModifier(effectModifierID(def, k))
+		}
 	}
 }
 
