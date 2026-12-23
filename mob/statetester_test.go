@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/helix-bedrock/entity/behavior"
+	"github.com/helix-bedrock/entity/definition"
 )
 
 // TestStateTesterSelf checks that the tester of the mob alone is the one boxed once, and any
@@ -33,5 +34,21 @@ func BenchmarkStateTesterSelf(b *testing.B) {
 	b.ReportAllocs()
 	for b.Loop() {
 		_ = m.stateTester(self, nil)
+	}
+}
+
+// BenchmarkFilterTest runs the filter most mobs run every tick: hurt_on_condition's lava.
+func BenchmarkFilterTest(b *testing.B) {
+	f, err := definition.NewParser().ParseFilter([]byte(`{"test": "in_lava", "subject": "self", "operator": "==", "value": true}`))
+	if err != nil {
+		b.Fatal(err)
+	}
+	m := &Mob{}
+	m.selfTester = tester{m: m, self: stateMob{m}}
+	b.ReportAllocs()
+	for b.Loop() {
+		if f.Eval(m.selfTester) {
+			b.Fatal("in lava")
+		}
 	}
 }

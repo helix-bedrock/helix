@@ -1,7 +1,6 @@
 package mob
 
 import (
-	"encoding/json"
 	"slices"
 	"strings"
 
@@ -195,11 +194,11 @@ func (t tester) Test(test *definition.Test) (pass, resolved bool) {
 	}
 	switch test.Name {
 	case "is_family":
-		v := rawString(test.Value)
+		v := test.Text()
 		return definition.CompareBool(test.Operator, slices.Contains(families(a), v), true), true
 	case "has_component":
-		if name, ok := strings.CutPrefix(ns(rawString(test.Value)), effectComponent); ok && m != nil {
-			return definition.CompareBool(test.Operator, m.hasEffectNamed(name), rawBool(test.Value)), true
+		if name, ok := strings.CutPrefix(ns(test.Text()), effectComponent); ok && m != nil {
+			return definition.CompareBool(test.Operator, m.hasEffectNamed(name), test.Bool()), true
 		}
 		var comps definition.Group
 		switch {
@@ -210,41 +209,41 @@ func (t tester) Test(test *definition.Test) (pass, resolved bool) {
 		}
 		// An actor with no mob definition here (a player) has none of these components: nil
 		// map, so "not" passes. Matters for piglins, whose angry filters test the target.
-		_, has := comps[ns(rawString(test.Value))]
-		return definition.CompareBool(test.Operator, has, rawBool(test.Value)), true
+		_, has := comps[ns(test.Text())]
+		return definition.CompareBool(test.Operator, has, test.Bool()), true
 	case "in_water":
 		v := m != nil && m.InWater() || s != nil && s.inWater || playerInWater(a, m, s)
-		return definition.CompareBool(test.Operator, v, rawBool(test.Value)), true
+		return definition.CompareBool(test.Operator, v, test.Bool()), true
 	case "in_water_or_rain":
 		v := m != nil && m.Wet() || s != nil && s.inWater
-		return definition.CompareBool(test.Operator, v, rawBool(test.Value)), true
+		return definition.CompareBool(test.Operator, v, test.Bool()), true
 	case "is_underwater":
 		v := m != nil && m.UnderWater() || s != nil && s.underWater
-		return definition.CompareBool(test.Operator, v, rawBool(test.Value)), true
+		return definition.CompareBool(test.Operator, v, test.Bool()), true
 	case "in_lava":
 		v := m != nil && m.InLava() || s != nil && s.inLava
-		return definition.CompareBool(test.Operator, v, rawBool(test.Value)), true
+		return definition.CompareBool(test.Operator, v, test.Bool()), true
 	case "on_ground":
 		v := m != nil && m.OnGround() || s != nil && s.onGround || playerOnGround(a, m, s)
-		return definition.CompareBool(test.Operator, v, rawBool(test.Value)), true
+		return definition.CompareBool(test.Operator, v, test.Bool()), true
 	case "has_target":
-		return definition.CompareBool(test.Operator, a.Target() != behavior.NoID, rawBool(test.Value)), true
+		return definition.CompareBool(test.Operator, a.Target() != behavior.NoID, test.Bool()), true
 	case "is_baby":
-		return definition.CompareBool(test.Operator, a.Flag(behavior.FlagBaby), rawBool(test.Value)), true
+		return definition.CompareBool(test.Operator, a.Flag(behavior.FlagBaby), test.Bool()), true
 	case "is_daytime":
-		return definition.CompareBool(test.Operator, t.m.v.r != nil && t.m.rt.Env.SkyDarken(t.m.v.r) < 4, rawBool(test.Value)), true
+		return definition.CompareBool(test.Operator, t.m.v.r != nil && t.m.rt.Env.SkyDarken(t.m.v.r) < 4, test.Bool()), true
 	case "is_difficulty":
-		want, ok := difficulties[rawString(test.Value)]
+		want, ok := difficulties[test.Text()]
 		return ok && definition.Compare(test.Operator, t.m.rt.Env.Difficulty(), want), true
 	case "actor_health":
 		switch {
 		case m != nil:
-			return definition.Compare(test.Operator, m.hp.Value(), rawFloat(test.Value)), true
+			return definition.Compare(test.Operator, m.hp.Value(), test.Float()), true
 		case s != nil:
-			return definition.Compare(test.Operator, s.health, rawFloat(test.Value)), true
+			return definition.Compare(test.Operator, s.health, test.Float()), true
 		}
 		if h, ok := a.(healthActor); ok {
-			return definition.Compare(test.Operator, h.Health(), rawFloat(test.Value)), true
+			return definition.Compare(test.Operator, h.Health(), test.Float()), true
 		}
 		return false, true
 	case "bool_property", "enum_property", "int_property", "float_property":
@@ -258,18 +257,18 @@ func (t tester) property(test *definition.Test, m *Mob) (bool, bool) {
 	if m == nil {
 		return false, true
 	}
-	v, ok := m.inst.Property(rawString(test.Domain))
+	v, ok := m.inst.Property(test.DomainText())
 	if !ok {
 		return false, true
 	}
 	switch test.Name {
 	case "bool_property":
-		return definition.CompareBool(test.Operator, v.Number != 0, rawBool(test.Value)), true
+		return definition.CompareBool(test.Operator, v.Number != 0, test.Bool()), true
 	case "enum_property":
-		eq := v.String == rawString(test.Value)
+		eq := v.String == test.Text()
 		return definition.CompareBool(test.Operator, eq, true), true
 	}
-	return definition.Compare(test.Operator, v.Number, rawFloat(test.Value)), true
+	return definition.Compare(test.Operator, v.Number, test.Float()), true
 }
 
 var difficulties = map[string]int32{"peaceful": 0, "easy": 1, "normal": 2, "hard": 3}
@@ -302,30 +301,6 @@ func ns(name string) string {
 		return name
 	}
 	return "minecraft:" + name
-}
-
-func rawString(raw json.RawMessage) string {
-	var s string
-	_ = json.Unmarshal(raw, &s)
-	return s
-}
-
-// rawBool is a test's value, true when it has none.
-func rawBool(raw json.RawMessage) bool {
-	if raw == nil {
-		return true
-	}
-	var b bool
-	if json.Unmarshal(raw, &b) == nil {
-		return b
-	}
-	return true
-}
-
-func rawFloat(raw json.RawMessage) float32 {
-	var f float32
-	_ = json.Unmarshal(raw, &f)
-	return f
 }
 
 // MoveControl implements behavior.MoveController: the move control's max turn.
