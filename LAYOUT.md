@@ -28,7 +28,8 @@ Folders:
   (the command system; Helix's built-in commands are `command/vanilla`), `cmd` (the programs).
 - Big types are split by topic. Root: `server.go` (start, stop), `config.go`,
   `servertick.go` (tick rate, clock), `servertuning.go`. `actor/mob`: `mob.go`, `runtime.go`, `components.go`
-  (reads the definition), `movement.go`, `hurt.go`. `world`: `config.go` (`Config`, `DefaultConfig`), `dimension.go`, `entity.go`, `entityload.go`,
+  (reads the definition), `movement.go`, `hurt.go`, `inside.go` (a bare mob or dragon with its private state, for the tests
+  in `test/actor/mob`). `world`: `config.go` (`Config`, `DefaultConfig`), `dimension.go`, `entity.go`, `entityload.go`,
   `entitychunk.go` (chunk and region changes), `entityindex.go` (lookups), `entitytick.go`,
   `entityview.go` (who sees what), `ticks.go`, `tickqueue.go`, `findblocks.go`, `region.go`, `regionblocks.go` (reading and
   setting blocks), `netchunk.go`. `block/circuit`:
@@ -37,7 +38,10 @@ Folders:
   and its tick; beside it `projectile_flight.go`, `_hit`, `_stuck`, `_homing`, `_shoot`, `_owner`.
   `vehicle_minecart.go` has `_hurt`, `_use`. `vehicle_riding.go` (`settleRiders`) says when a
   vehicle lets a rider go: one crossing to another region stays seated, one who leaves the game has the seat kept
-  (`vehicle_keep_seat.go`). `mob.go` has `mob_env.go` (what mobs
+  (`vehicle_keep_seat.go`). Every vehicle moves through its `moveVehicle`, which takes the players on it along when it
+  leaves for another region (`vehicle_ridefar_test.go`). `command_blockentity.go`: what becomes of a block's items when
+  a command or a structure replaces the block (`test/holdersgone_test.go`). No item is lost or doubled while blocks that
+  keep items are used (`container_conserve_holder_test.go`) or items are used on blocks (`block_use_conserve_test.go`). `mob.go` has `mob_env.go` (what mobs
   ask the server), `mob_hurt.go`, `mob_show.go` (what clients are sent), `mob_player_actor.go`.
 
 - `helix` (root): `Server`, the main struct, and its `Config`.
