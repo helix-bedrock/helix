@@ -20,7 +20,7 @@ func machineWorld(t testing.TB) (*Player, *world.Dimension) {
 }
 
 // machineWorldOf is machineWorld with the listeners register adds.
-func machineWorldOf(t *testing.T, register func(*Setup)) (*Player, *world.Dimension) {
+func machineWorldOf(t testing.TB, register func(*Setup)) (*Player, *world.Dimension) {
 	t.Helper()
 	p, d := apiWorld(t, register)
 	var err error
