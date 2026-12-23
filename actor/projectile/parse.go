@@ -132,6 +132,7 @@ type component struct {
 	HitGroundSound  string    `json:"hit_ground_sound"`
 	ShouldBounce    string    `json:"should_bounce"`
 	StopOnHurt      bool      `json:"stop_on_hurt"`
+	Homing          bool      `json:"homing"`
 	ReflectOnHurt   bool      `json:"reflect_on_hurt"`
 	Anchor          string    `json:"anchor"`
 	ReflectImmunity float32   `json:"reflect_immunity"`
@@ -254,7 +255,7 @@ func Parse(id, group string, data []byte) (Spec, error) {
 		ID: id, Width: box.Width, Height: box.Height, Power: c.Power, Gravity: c.Gravity,
 		Inertia: Inertia, LiquidInertia: liquidInertia,
 		UncertaintyBase: c.UncertaintyBase, UncertaintyPerDifficulty: c.UncertaintyMult,
-		HitSound: c.HitSound, HitGroundSound: c.HitGroundSound, Bounce: c.ShouldBounce == bounceNoDamage, StopOnHurt: c.StopOnHurt,
+		HitSound: c.HitSound, HitGroundSound: c.HitGroundSound, Bounce: c.ShouldBounce == bounceNoDamage, StopOnHurt: c.StopOnHurt, Homing: c.Homing,
 		RemoveOnHit: c.OnHit.Remove != nil, TeleportOwner: c.OnHit.Teleport != nil,
 		AngleOffset: c.AngleOffset, SplashPotion: c.OnHit.Thrown != nil, SplashRange: splashRange,
 		DouseFire: c.OnHit.Douse != nil,

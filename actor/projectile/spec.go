@@ -50,6 +50,8 @@ type Spec struct {
 	HitGroundSound string
 	// StopOnHurt stops it when it hurts what it hits (stop_on_hurt).
 	StopOnHurt bool
+	// Homing makes it steer toward what its shooter hunts (homing).
+	Homing bool
 	// Offset is how far from its shooter's eyes it starts, turned with the shooter.
 	Offset mgl32.Vec3
 	// ReflectOnHurt turns it back along its attacker's view when hit, once it has flown

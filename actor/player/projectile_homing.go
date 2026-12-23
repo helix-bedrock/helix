@@ -6,7 +6,6 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 
-	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 )
@@ -47,7 +46,7 @@ func (t *Projectile) homeTarget(r *world.Region) (feet mgl32.Vec3, w, h float32,
 // home is the homing bullet's velocity for this tick; it reports false for any other
 // projectile.
 func (t *Projectile) home(r *world.Region, from mgl32.Vec3) bool {
-	if t.spec.ID != entityname.ShulkerBullet {
+	if !t.spec.Homing {
 		return false
 	}
 	h := &t.homeState
