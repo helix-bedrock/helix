@@ -29,7 +29,7 @@ const (
 // mushroom, cactus, bamboo, wither rose, torchflower, oak sapling) follow no hashed name and
 // are placed by their spot in the registration order.
 var pottablePlants = map[string]bool{
-	"minecraft:dead_bush": true, blockname.Dandelion: true, blockname.BrownMushroom: true,
+	blockname.Deadbush: true, blockname.Dandelion: true, blockname.BrownMushroom: true,
 	blockname.RedMushroom: true, blockname.Cactus: true, blockname.Bamboo: true,
 	blockname.WitherRose: true, blockname.CrimsonRoots: true, blockname.WarpedRoots: true,
 	blockname.CrimsonFungus: true, blockname.WarpedFungus: true, blockname.Azalea: true,
