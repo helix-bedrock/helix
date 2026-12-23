@@ -124,9 +124,6 @@ func throwableCooldown(item string) (string, int32, bool) {
 	return "", 0, false
 }
 
-// reflectTicksPerSecond turns reflect_immunity into ticks, as BDS's floor(seconds * 20).
-const reflectTicksPerSecond = 20
-
 // useOnProjectile is a player hitting a projectile, BDS's ProjectileComponent hurt:
 // one whose definition reflects on hurt and that has flown at least its
 // reflect immunity turns to fly along the attacker's view at speed 1, with the attacker as

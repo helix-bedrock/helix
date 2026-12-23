@@ -5,6 +5,7 @@ import (
 	"math/rand/v2"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix/actor/projectile"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
@@ -191,7 +192,7 @@ func (s *Host) LaunchFirework(d *world.Dimension, pos, dir mgl32.Vec3, item Item
 	// Set before the entity goes live: its region may tick it before Add returns.
 	f.entity = d.NewEntity(world.EntityConfig{
 		UniqueID: s.newUniqueID(), RuntimeID: s.runtimeIDs.Add(1),
-		Pos: pos, Rot: flightRotation(f.vel),
+		Pos: pos, Rot: projectile.Facing(f.vel),
 		Owner: f, Spawn: f.spawnPackets, Move: f.movePacket, Think: f.think, Input: f.tick,
 		// A global actor, as in BDS: it flies and explodes wherever it is.
 		TickAnywhere: true,
@@ -289,7 +290,7 @@ func (f *FireworkRocket) move(r *world.Region, e *world.Entity) {
 			return
 		}
 		f.vel = f.attached.move.velocity
-		e.Apply(world.Movement{Pos: pe.Position(), Rot: flightRotation(f.vel), Tick: e.Tick()})
+		e.Apply(world.Movement{Pos: pe.Position(), Rot: projectile.Facing(f.vel), Tick: e.Tick()})
 		return
 	}
 	if !f.next.ok {
@@ -297,7 +298,7 @@ func (f *FireworkRocket) move(r *world.Region, e *world.Entity) {
 	}
 	pos := f.next.pos
 	f.next = thought{}
-	if !e.Apply(world.Movement{Pos: pos, Rot: flightRotation(f.vel), Tick: e.Tick()}) {
+	if !e.Apply(world.Movement{Pos: pos, Rot: projectile.Facing(f.vel), Tick: e.Tick()}) {
 		f.vel = mgl32.Vec3{}
 	}
 }

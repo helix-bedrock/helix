@@ -300,8 +300,6 @@ const (
 
 	// propClimate is the climate variant property egg filters test.
 	propClimate = "minecraft:climate_variant"
-	// testEnumProperty is the one filter test on_spawn and particle_item_name use in vanilla.
-	testEnumProperty = "enum_property"
 	// particleNameIconCrack is particle_on_hit's item crack particle.
 	particleNameIconCrack = "iconcrack"
 )
@@ -318,68 +316,6 @@ func eggClimate(item string) string {
 		return climateCold
 	}
 	return ""
-}
-
-// SpawnChanceSpec is a projectile's spawn_chance: the mobs a hit hatches.
-type SpawnChanceSpec struct {
-	FirstChance, SecondChance float32
-	FirstCount, SecondCount   int32
-	Baby                      bool
-	Definition                string
-	OnSpawn                   []EnumEvent
-}
-
-// EnumEvent is an event run when a property of the projectile has a value (an on_spawn
-// entry), or an item picked so (a particle_item_name entry), in Name.
-type EnumEvent struct {
-	Name, Property, Value string
-}
-
-// spawnChanceComponent is on_hit's spawn_chance as written.
-type spawnChanceComponent struct {
-	FirstChance  float32 `json:"first_spawn_chance"`
-	FirstCount   int32   `json:"first_spawn_count"`
-	SecondChance float32 `json:"second_spawn_chance"`
-	SecondCount  int32   `json:"second_spawn_count"`
-	Baby         bool    `json:"spawn_baby"`
-	Definition   string  `json:"spawn_definition"`
-	OnSpawn      []struct {
-		Event   string       `json:"event"`
-		Filters enumProperty `json:"filters"`
-	} `json:"on_spawn"`
-}
-
-// enumProperty is an enum_property filter.
-type enumProperty struct {
-	Test   string `json:"test"`
-	Domain string `json:"domain"`
-	Value  string `json:"value"`
-}
-
-// spec is the component read. Filters other than enum_property are not read: an entry
-// with one never runs.
-func (c spawnChanceComponent) spec() *SpawnChanceSpec {
-	s := &SpawnChanceSpec{
-		FirstChance: c.FirstChance, FirstCount: c.FirstCount, SecondChance: c.SecondChance, SecondCount: c.SecondCount,
-		Baby: c.Baby, Definition: c.Definition,
-	}
-	for _, o := range c.OnSpawn {
-		if o.Filters.Test == testEnumProperty {
-			s.OnSpawn = append(s.OnSpawn, EnumEvent{Name: o.Event, Property: o.Filters.Domain, Value: o.Filters.Value})
-		}
-	}
-	return s
-}
-
-// particleItems reads particle_item_name.
-func particleItems(m map[string]enumProperty) []EnumEvent {
-	var out []EnumEvent
-	for item, f := range m {
-		if f.Test == testEnumProperty {
-			out = append(out, EnumEvent{Name: item, Property: f.Domain, Value: f.Value})
-		}
-	}
-	return out
 }
 
 // property is the projectile's value of an enum property: only an egg's climate variant

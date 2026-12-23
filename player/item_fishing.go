@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix/actor/projectile"
 	"github.com/helix-bedrock/helix/game/loot"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
@@ -233,7 +234,7 @@ func (s *Host) castHook(r *world.Region, p *Player) *FishingHook {
 		dir[n] += float32(rand.NormFloat64()) * hookSpread //nolint:gosec // an aim, not a secret
 	}
 	h := &FishingHook{s: s, owner: p, vel: dir.Mul(hookCastPower), gravity: true, waiting: true, table: s.hookTable(r, start)}
-	h.rot = flightRotation(h.vel)
+	h.rot = projectile.Facing(h.vel)
 	h.entity = r.Dimension().AddEntity(h.config(s.newUniqueID(), s.runtimeIDs.Add(1), start, h.rot))
 	return h
 }
@@ -286,7 +287,7 @@ func (h *FishingHook) config(uniqueID int64, runtimeID uint64, pos mgl32.Vec3, r
 	spec, _ := h.s.projectileSpec(entityname.FishingHook, "")
 	dropped, far := spec.MoveDroppedTicks, spec.MoveFarDistance
 	if dropped == 0 {
-		dropped, far = projectileMoveDropped, projectileMoveFar
+		dropped, far = projectile.MoveDropped, projectile.MoveFar
 	}
 	h.moves.start(pos, rot, dropped, far)
 	return world.EntityConfig{

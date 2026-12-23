@@ -2,7 +2,6 @@ package player
 
 import (
 	"math"
-	"math/rand/v2"
 
 	"github.com/go-gl/mathgl/mgl32"
 
@@ -72,23 +71,6 @@ func (t *Projectile) hitSound(r *world.Region, at mgl32.Vec3, kind projectileHit
 	}
 }
 
-// projectileDamage is BDS's impact damage on what it may damage: the base, its
-// speed times the multiplier, the bow's Power, rounded up if the definition says, then a
-// critical hit's random extra.
-func projectileDamage(spec ProjectileSpec, speed float32, power int32, critical bool) float32 {
-	damage := spec.DamageMin + rand.Float32()*(spec.DamageMax-spec.DamageMin) + speed*spec.PowerMultiplier //nolint:gosec // damage, not a secret
-	if power > 0 {
-		damage *= float32(power)*powerPerLevel + powerBase
-	}
-	if spec.CeilDamage {
-		damage = float32(math.Ceil(float64(damage)))
-	}
-	if critical {
-		damage += rand.Float32() * (critShare*damage + critFlat) //nolint:gosec // damage, not a secret
-	}
-	return damage
-}
-
 // source is who the projectile hurts as: its owner, or the mob that shot it ("fireballed by
 // Ghast"), with no cause set.
 func (t *Projectile) source() DamageSource {
@@ -109,7 +91,7 @@ func (t *Projectile) hitPlayer(target *Player) {
 	}
 	var damage float32
 	if t.spec.DamageOnly == "" {
-		damage = projectileDamage(t.spec, t.vel.Len(), t.power, t.critical)
+		damage = t.spec.Damage(t.vel.Len(), t.power, t.critical)
 	}
 	if r := target.entity.Region(); r != nil && damage > 0 {
 		damage += t.tridentHit(r, target, target.entity.Position())
@@ -137,13 +119,6 @@ func (t *Projectile) hitPlayer(target *Player) {
 	}
 }
 
-// HitEffect is one effect a projectile gives what it hurts, its length in ticks by difficulty.
-type HitEffect struct {
-	Name               string
-	Amplifier          int32
-	Easy, Normal, Hard int32
-}
-
 // giveHitEffects gives target the projectile's hit effects.
 func (t *Projectile) giveHitEffects(give func(ActiveEffect)) {
 	for _, h := range t.spec.HitEffects {
@@ -169,7 +144,7 @@ func (t *Projectile) giveHitEffects(give func(ActiveEffect)) {
 func (t *Projectile) hitMob(target *Mob) {
 	var damage float32
 	if t.spec.DamageOnly == "" || target.hasFamily(t.spec.DamageOnly) {
-		damage = projectileDamage(t.spec, t.vel.Len(), t.power, t.critical)
+		damage = t.spec.Damage(t.vel.Len(), t.power, t.critical)
 	}
 	if r := target.entity.Region(); r != nil && damage > 0 {
 		damage += t.tridentHit(r, target, target.entity.Position())
@@ -203,14 +178,6 @@ func (t *Projectile) hitMob(target *Mob) {
 		t.vel = t.vel.Mul(projectileBounce)
 		t.spec.DestroyOnHit = false
 	}
-}
-
-// hittableProjectiles are the kinds of projectile that other projectiles hit; the rest are flown
-// through. Measured on BDS 1.26.70.
-var hittableProjectiles = map[string]bool{
-	entityname.WindChargeProjectile: true, entityname.BreezeWindChargeProjectile: true,
-	entityname.Fireball: true, entityname.WitherSkull: true, entityname.WitherSkullDangerous: true,
-	entityname.ShulkerBullet: true, entityname.LlamaSpit: true,
 }
 
 // hitProjectile is hitting another projectile. As measured on BDS 1.26.70 that takes no damage, so
@@ -348,4 +315,18 @@ func (t *Projectile) hitExplode(r *world.Region, at mgl32.Vec3) {
 		ex.Sound = packet.SoundEventExplode
 	}
 	t.s.Explode(r, ex)
+}
+
+// Bottles o' enchanting, from BDS 1.26.60's GrantXpSubcomponent (parse, hit):
+// the xp_bottle entity's grant_xp shows a potion splash in the bottle's colour and
+// leaves experience orbs worth minXP plus a random number below maxXP - minXP.
+const (
+	// xpBottleColour is the splash's colour, BDS's (0.2196, 0.3647, 0.7765, 1) as ARGB.
+	xpBottleColour uint32 = 0xff385dc6
+)
+
+// grantXP is the bottle breaking where it hit: the splash, then the orbs.
+func (t *Projectile) grantXP(r *world.Region, at mgl32.Vec3) {
+	t.splashShow(r, at, xpBottleColour, false)
+	t.s.SpawnExperience(r, at, t.spec.XP())
 }

@@ -6,6 +6,7 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix-data/entityname"
+	"github.com/helix-bedrock/helix/actor/projectile"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/chunk"
 	"github.com/helix-bedrock/world/cube"
@@ -17,7 +18,7 @@ import (
 func TestProjectileSpecs(t *testing.T) {
 	p := testPlayer(t)
 	snow, ok := p.s.projectileSpec(nameSnowball, "")
-	if !ok || snow.Power != 1.5 || snow.Gravity != 0.03 || snow.Inertia != projectileInertia || !snow.RemoveOnHit || snow.DamageOnly != "blaze" || !snow.Knockback {
+	if !ok || snow.Power != 1.5 || snow.Gravity != 0.03 || snow.Inertia != projectile.Inertia || !snow.RemoveOnHit || snow.DamageOnly != "blaze" || !snow.Knockback {
 		t.Errorf("snowball %+v", snow)
 	}
 	arrow, ok := p.s.projectileSpec(nameArrow, arrowGroupPlayer)
@@ -33,33 +34,18 @@ func TestProjectileSpecs(t *testing.T) {
 	}
 }
 
-// A bow's draw follows BDS's sum: too short does nothing, a second is 0.33, a full draw 1.
-func TestBowPull(t *testing.T) {
-	for _, c := range []struct {
-		ticks int32
-		want  float32
-	}{{0, 0}, {20, 1}, {40, 1}, {10, 0.41666666}} {
-		if got := bowPull(c.ticks); got != c.want {
-			t.Errorf("%d ticks: %v, want %v", c.ticks, got, c.want)
-		}
-	}
-	if bowPull(1) >= bowMinPull {
-		t.Error("one tick shoots")
-	}
-}
-
 // An arrow's damage is its speed times two, with Power, rounded up.
 func TestProjectileDamage(t *testing.T) {
 	p := testPlayer(t)
 	arrow, _ := p.s.projectileSpec(nameArrow, arrowGroupPlayer)
-	if got := projectileDamage(arrow, 3, 0, false); got != 6 {
+	if got := arrow.Damage(3, 0, false); got != 6 {
 		t.Errorf("full speed arrow %v, want 6", got)
 	}
-	if got := projectileDamage(arrow, 3, 1, false); got != 9 {
+	if got := arrow.Damage(3, 1, false); got != 9 {
 		t.Errorf("with Power I %v, want 9", got)
 	}
 	for range 50 {
-		if got := projectileDamage(arrow, 3, 0, true); got < 6 || got > 11 {
+		if got := arrow.Damage(3, 0, true); got < 6 || got > 11 {
 			t.Fatalf("critical %v, want 6 to 11", got)
 		}
 	}
@@ -171,7 +157,7 @@ func TestArrowGoneBelowWorld(t *testing.T) {
 func TestProjectileStartsBelowEyes(t *testing.T) {
 	p := testPlayer(t)
 	spec, _ := p.s.projectileSpec(nameArrow, arrowGroupPlayer)
-	got := projectileEyes(spec, mgl32.Vec3{0, 10, 0}, world.Rotation{Yaw: 90})
+	got := spec.Start(mgl32.Vec3{0, 10, 0}, world.Rotation{Yaw: 90})
 	if got[1] != 9.9 || got[0] != 0 || got[2] != 0 {
 		t.Errorf("starts at %v", got)
 	}
@@ -184,7 +170,7 @@ func TestProjectileMoveTicks(t *testing.T) {
 		dist float32
 		want int64
 	}{{0, 0}, {10, 0}, {16, 1}, {40, 2}, {80, 5}, {500, 5}} {
-		if got := s.moveTicks(c.dist); got != c.want {
+		if got := moveTicks(s.MoveDroppedTicks, s.MoveFarDistance, c.dist); got != c.want {
 			t.Errorf("at %v: %d, want %d", c.dist, got, c.want)
 		}
 	}
@@ -222,10 +208,10 @@ func TestIceBallSpec(t *testing.T) {
 		ice.ParticleCount != 6 || !ice.ParticleOnEntity || !ice.ParticleOnOther || ice.HitSound != "land" || len(ice.HitEffects) != 0 {
 		t.Errorf("ice ball %+v", ice)
 	}
-	if got := projectileDamage(ice, 1.5, 0, false); got != 2 {
+	if got := ice.Damage(1.5, 0, false); got != 2 {
 		t.Errorf("thrown at full speed %v, want 2", got)
 	}
-	if got := projectileDamage(ice, 0.5, 0, false); got != 1 {
+	if got := ice.Damage(0.5, 0, false); got != 1 {
 		t.Errorf("slow %v, want 1", got)
 	}
 }

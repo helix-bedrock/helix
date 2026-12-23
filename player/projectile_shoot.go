@@ -1,6 +1,7 @@
 package player
 
 import (
+	"errors"
 	"math"
 	"math/rand/v2"
 
@@ -8,6 +9,7 @@ import (
 
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/helix/actor/projectile"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
@@ -61,7 +63,7 @@ func (p *Player) throwItem(held ItemStack) bool {
 	}
 	p.thrownAt = now
 	eyes, rot := p.EyePosition(), p.entity.Rotation()
-	t := p.s.newProjectile(spec, projectileEyes(spec, eyes, rot), aimRotation(rot, spec.AngleOffset).Direction(), spec.Power, p)
+	t := p.s.newProjectile(spec, spec.Start(eyes, rot), aimRotation(rot, spec.AngleOffset).Direction(), spec.Power, p)
 	t.potion = held.Meta
 	t.climate = eggClimate(held.Name)
 	if !t.launch(r) {
@@ -81,12 +83,6 @@ func (p *Player) throwItem(held ItemStack) bool {
 		p.useHeld()
 	}
 	return true
-}
-
-// bowPull is how far a bow is drawn after ticks, as BDS: 0 to 1.
-func bowPull(ticks int32) float32 {
-	s := float32(ticks) / bowPullSpan
-	return min((s*s+s+s)/3, 1)
 }
 
 // arrowSlot is where the arrows a bow would use are: the offhand first, then the inventory
@@ -145,8 +141,8 @@ func heldEnchant(s ItemStack, id int16) int32 {
 // arrow goes, unless the shooter has Infinity or is in creative. An arrow a
 // ProjectileLaunchEvent listener refuses costs nothing.
 func (p *Player) releaseBow(held ItemStack, pulled int32) {
-	pull := bowPull(pulled)
-	if pull < bowMinPull || p.entity == nil {
+	pull := projectile.BowPull(pulled)
+	if pull < projectile.BowMinPull || p.entity == nil {
 		return
 	}
 	r := p.entity.Region()
@@ -164,7 +160,7 @@ func (p *Player) releaseBow(held ItemStack, pulled int32) {
 		return
 	}
 	eyes, rot := p.EyePosition(), p.entity.Rotation()
-	t := p.s.newProjectile(spec, projectileEyes(spec, eyes, rot), rot.Direction(), spec.Power*pull, p)
+	t := p.s.newProjectile(spec, spec.Start(eyes, rot), rot.Direction(), spec.Power*pull, p)
 	t.critical = pull == 1
 	if hasArrow {
 		t.aux = arrowAux(p.inventory.arrowAt(slot))
@@ -262,4 +258,52 @@ func (s *Host) dispenseProjectile(r *world.Region, pos cube.Pos, at, dir mgl32.V
 		playSound(r, pos, soundEvent{name: packet.SoundEventBlockClick, pos: at, extra: -1}, nil)
 	}
 	return true
+}
+
+// The projectile component's types live in actor/projectile.
+type (
+	// ProjectileSpec is what a kind of projectile does; see [projectile.Spec].
+	ProjectileSpec = projectile.Spec
+	// ExplodeSpec is a definition's minecraft:explode component.
+	ExplodeSpec = projectile.ExplodeSpec
+	// HitEffect is one effect a projectile gives what it hurts.
+	HitEffect = projectile.HitEffect
+	// CloudSpec is a definition's spawn_aoe_cloud on hit subcomponent.
+	CloudSpec = projectile.CloudSpec
+	// SpawnChanceSpec is a projectile's spawn_chance: the mobs a hit hatches.
+	SpawnChanceSpec = projectile.SpawnChanceSpec
+	// EnumEvent is an event run when a property of the projectile has a value.
+	EnumEvent = projectile.EnumEvent
+)
+
+// ProjectileSpec is the spec of the entity type id's projectile, read from its definition,
+// for SpawnProjectile; false if the type has none. Runs: anywhere.
+func (s *Host) ProjectileSpec(id string) (ProjectileSpec, bool) { return s.projectileSpec(id, "") }
+
+// projectileSpecKey names a spec in the Host's cache.
+type projectileSpecKey struct{ id, group string }
+
+// projectileSpec is the spec of a kind of projectile, read once. False if the kind has none.
+func (s *Host) projectileSpec(id, group string) (ProjectileSpec, bool) {
+	key := projectileSpecKey{id, group}
+	if v, ok := s.projectileSpecs.Load(key); ok {
+		spec, isSpec := v.(ProjectileSpec)
+		return spec, isSpec
+	}
+	t, ok := s.reg.EntityTypes.ByName(id)
+	if !ok {
+		return ProjectileSpec{}, false
+	}
+	spec, err := projectile.Parse(id, group, t.Definition)
+	if errors.Is(err, projectile.ErrNone) {
+		// Not a projectile: remembered too, as isProjectile asks for every mob that loads.
+		s.projectileSpecs.Store(key, nil)
+		return ProjectileSpec{}, false
+	}
+	if err != nil {
+		s.log.Warn("no projectile", "err", err)
+		return ProjectileSpec{}, false
+	}
+	s.projectileSpecs.Store(key, spec)
+	return spec, true
 }

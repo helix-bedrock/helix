@@ -44,7 +44,8 @@ file you touch before changing it, and update its entry when behaviour changes.
   (boats, minecarts), `entity_` (everything else that moves or hangs), `portal_`, `end_`,
   `structure_`, `command_`, `event_`, `host_` (server-wide), `debug_`. Name new files the
   same way, and put a small addition in the file that has the topic.
-- `actor/`: what lives in the world, below `player`: `vehicle` (cart and boat movement).
+- `actor/`: what lives in the world, below `player`: `vehicle` (cart and boat movement),
+  `projectile` (what a projectile's definition says, its aim, start and damage).
 - `block/`: each block family's own behaviour: `liquid`, `fall`, `fire`, `farm`,
   `drip`, `connect`, `attach`, `blockuse`, `copper`, `frostedice`, `egg`
   (turtle egg, sniffer egg, dried ghast), `sculk` (sculk spread), `shape` (collision boxes,
@@ -75,7 +76,7 @@ removed, never grow or be added. Fix what you touch.
 - **Imports only go down.** A package imports its own layer or a lower one. Layers, top down:
   9 `cmd/*`, `debug/sim`, `test`; 8 root; 7 `command/vanilla`, `server/chat`; 6 `player`;
   5 `mob`; 4 `block/*`, `circuit`, `game/{portal,ride,village,weather,structure,item}`,
-  `actor/vehicle`; 3 `world`, `world/generator`; 2 `server/registry`; 1 the rest of `game/*`,
+  `actor/{vehicle,projectile}`; 3 `world`, `world/generator`; 2 `server/registry`; 1 the rest of `game/*`,
   `command`, `server/*`, `debug/memwatch` (these never import `world` or the registry). A new
   package goes into the table in `test/layout/layout_test.go` on purpose.
 - **Rules below, actors above.** Code that needs only blocks, numbers and `world` does not go

@@ -3,6 +3,7 @@ package player
 import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/behavior"
+	"github.com/helix-bedrock/helix/actor/projectile"
 	"github.com/helix-bedrock/helix/mob"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
@@ -77,6 +78,6 @@ func (m *Mob) SpawnDragonBreath(_ *mob.Mob, p behavior.Vec3, radius float32, dur
 		return
 	}
 	spec := CloudSpec{Duration: duration, Radius: radius, ReapplicationDelay: dragonBreathReapply,
-		Particle: cloudParticle(dragonBreathName)}
+		Particle: projectile.CloudParticle(dragonBreathName)}
 	m.s.SpawnCloud(r.Dimension(), mgl32.Vec3{p.X, p.Y, p.Z}, dragonBreathPotion, spec, nil)
 }

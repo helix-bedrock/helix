@@ -1,4 +1,4 @@
-package player
+package projectile
 
 import (
 	"encoding/json"
@@ -10,113 +10,62 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 
 	"github.com/helix-bedrock/helix-data/entityname"
+	"github.com/helix-bedrock/helix/server/particle"
 )
 
-// ProjectileSpec is what a kind of projectile does, from the minecraft:projectile component
-// of its definition. A plugin may change one for a single projectile: see [Projectile.Spec].
-type ProjectileSpec struct {
-	// ID is the entity's identifier.
-	ID string
-	// Width and Height are its collision box.
-	Width, Height float32
-	// PushableByBlock is set when it has minecraft:pushable_by_block: pistons push it.
-	PushableByBlock bool
-	// Power is its speed when shot, in blocks a tick. Gravity is what it loses each tick;
-	// Inertia what is left of its speed each tick, LiquidInertia the same in water.
-	Power, Gravity, Inertia, LiquidInertia float32
-	// UncertaintyBase less UncertaintyPerDifficulty for each level of difficulty is how far
-	// off it may fly.
-	UncertaintyBase, UncertaintyPerDifficulty float32
-	// DamageMin and DamageMax bound its base damage, and PowerMultiplier adds its speed
-	// times this. DamageOnly names the only family it damages, empty for all.
-	DamageMin, DamageMax, PowerMultiplier float32
-	DamageOnly                            string
-	// CeilDamage rounds its damage up before a critical hit adds to it.
-	CeilDamage bool
-	// Knockback pushes what it hits.
-	Knockback bool
-	// RemoveOnHit removes it after any hit, and DestroyOnHit after hitting an entity.
-	RemoveOnHit, DestroyOnHit bool
-	// MoveDroppedTicks and MoveFarDistance say how seldom far players get its moves.
-	MoveDroppedTicks int32
-	MoveFarDistance  float32
-	// Stick leaves it in the block it hits, shaking for ShakeTicks.
-	Stick      bool
-	ShakeTicks int32
-	// TeleportOwner moves who threw it to where it lands.
-	TeleportOwner bool
-	// Bounce turns it back when it hits what it cannot damage.
-	Bounce bool
-	// HitSound is the sound it makes on hitting something, empty for none.
-	HitSound string
-	// HitGroundSound is the sound it makes on hitting a block instead of HitSound, empty to
-	// play HitSound there too (hit_ground_sound: a trident's vibrates, its stab is for entities).
-	HitGroundSound string
-	// StopOnHurt stops it when it hurts what it hits (stop_on_hurt).
-	StopOnHurt bool
-	// Offset is how far from its shooter's eyes it starts, turned with the shooter.
-	Offset mgl32.Vec3
-	// ReflectOnHurt turns it back along its attacker's view when hit, once it has flown
-	// ReflectTicks (reflect_on_hurt, reflect_immunity).
-	ReflectOnHurt bool
-	// FromBody is anchor "middle": a mob shoots it from its body attach point, not its eyes.
-	FromBody     bool
-	ReflectTicks int32
-	// Ignores are the entities it flies through (ignored_entities), by ID.
-	Ignores []string
-	// Hittable is set for the kinds other projectiles can hit (hittableProjectiles).
-	Hittable bool
-	// WindBurst explodes it with Burst where it hits, then removes it (wind_burst_on_hit).
-	WindBurst bool
-	// Burst is its minecraft:explode component.
-	Burst ExplodeSpec
-	// HitExplodes blows it up with Blast where it hits, then removes it: an on hit
-	// definition_event whose event adds a group with minecraft:explode (a wither skull, a
-	// fireball).
-	HitExplodes bool
-	Blast       ExplodeSpec
-	// Particle is the particle_on_hit particle, empty for none, shown when it hits an
-	// entity (ParticleOnEntity) or anything else (ParticleOnOther).
-	Particle                          string
-	ParticleCount                     int32
-	ParticleOnEntity, ParticleOnOther bool
-	// HitEffects are the effects it gives what it hurts (mob_effect).
-	HitEffects []HitEffect
-	// AngleOffset turns its thrower's aim up (negative) or down, in degrees (angle_offset).
-	AngleOffset float32
-	// SplashPotion splashes its potion's effects within SplashRange where it hits
-	// (thrown_potion_effect); Cloud leaves its potion's cloud there (spawn_aoe_cloud).
-	SplashPotion bool
-	SplashRange  float32
-	Cloud        *CloudSpec
-	// CatchFire is the fire a hit sets (on_hit catch_fire), FireGriefing whether its block fire
-	// counts as a mob changing blocks; ImpactFire is impact_damage's catch_fire: a burning
-	// projectile's hit sets its target alight.
-	CatchFire, FireGriefing, ImpactFire bool
-	// DouseFire puts fires out where a water potion hits a block (douse_fire).
-	DouseFire bool
-	// GrantXP leaves experience worth XPMin up to XPMax less one where it hits (grant_xp).
-	GrantXP      bool
-	XPMin, XPMax int32
-	// ArrowEffect gives what it hits the effects of its potion, the arrow's aux value less
-	// one (arrow_effect); ArrowEffectOnBlocking also when a shield stops it.
-	ArrowEffect, ArrowEffectOnBlocking bool
-	// Hatch is its spawn_chance (an egg's chicks), nil for none.
-	Hatch *SpawnChanceSpec
-	// ParticleItems pick the item of its iconcrack particles (particle_item_name).
-	ParticleItems []EnumEvent
-}
+// MoveDropped and MoveFar are BDS's defaults for a definition's conditional bandwidth
+// optimization, which says how seldom far players get an entity's moves.
+const (
+	MoveDropped = 10
+	MoveFar     = 80
+)
 
-// ExplodeSpec is a definition's minecraft:explode component.
-type ExplodeSpec struct {
-	Power, DamageScale, KnockbackScale        float32
-	BreaksBlocks, CausesFire, AllowUnderwater bool
-	TogglesBlocks, NegatesFallDamage          bool
-	ParticleEffect, SoundEffect               string
-	// MaxResistance caps what a block takes from the blast, 0 for no cap. Griefing has
-	// blocks break only with mob griefing on.
-	MaxResistance float32
-	Griefing      bool
+// BDS's defaults of minecraft:explode where a definition does not say.
+const (
+	explodeDefaultPower = 3
+	explodeDefaultScale = 1
+)
+
+// Defaults of the component when a definition does not say, read from its constructor.
+const (
+	// Inertia is what is left of a projectile's speed each tick in the air.
+	Inertia       = 0.99
+	liquidInertia = 0.6
+	// splashRange is its splash_range.
+	splashRange = 4
+	// cloudRadiusOnUse is spawn_aoe_cloud's default radius_on_use.
+	cloudRadiusOnUse = -1
+	// cloudNoPotion is spawn_aoe_cloud's default potion: none, so no cloud.
+	cloudNoPotion = -1
+)
+
+// ticksPerShakeSecond turns a definition's shake time into ticks.
+const ticksPerShakeSecond = 20
+
+// bounceNoDamage names should_bounce's value that turns it back.
+const bounceNoDamage = "if_no_damage_dealt"
+
+const (
+	// cloudTicksPerSecond turns spawn_aoe_cloud's duration, in seconds, into ticks.
+	cloudTicksPerSecond = 20
+	// cloudParticleDefault is spawn_aoe_cloud's particle when the definition gives none.
+	// Not 35 (mobspellinstantaneous), which shows the instant potion's square sparkles
+	// instead of the lingering swirl.
+	cloudParticleDefault = "mobspellambient"
+)
+
+// testEnumProperty is the one filter test on_spawn and particle_item_name use in vanilla.
+const testEnumProperty = "enum_property"
+
+// reflectTicksPerSecond turns reflect_immunity into ticks, as BDS's floor(seconds * 20).
+const reflectTicksPerSecond = 20
+
+// hittable are the kinds of projectile that other projectiles hit; the rest are flown
+// through. Measured on BDS 1.26.70.
+var hittable = map[string]bool{
+	entityname.WindChargeProjectile: true, entityname.BreezeWindChargeProjectile: true,
+	entityname.Fireball: true, entityname.WitherSkull: true, entityname.WitherSkullDangerous: true,
+	entityname.ShulkerBullet: true, entityname.LlamaSpit: true,
 }
 
 // explodeComponent is the minecraft:explode component, with BDS's defaults.
@@ -158,8 +107,8 @@ func (c explodeComponent) spec() ExplodeSpec {
 	return s
 }
 
-// projectileDefinition is the part of a definition this reads.
-type projectileDefinition struct {
+// definition is the part of a definition this reads.
+type definition struct {
 	Entity struct {
 		Components map[string]json.RawMessage            `json:"components"`
 		Groups     map[string]map[string]json.RawMessage `json:"component_groups"`
@@ -171,8 +120,8 @@ type projectileDefinition struct {
 	} `json:"minecraft:entity"`
 }
 
-// projectileComponent is the minecraft:projectile component.
-type projectileComponent struct {
+// component is the minecraft:projectile component.
+type component struct {
 	Power           float32   `json:"power"`
 	Gravity         float32   `json:"gravity"`
 	Inertia         *float32  `json:"inertia"`
@@ -251,63 +200,63 @@ type projectileComponent struct {
 	} `json:"on_hit"`
 }
 
-// projectileBox is the minecraft:collision_box component.
-type projectileBox struct {
+// collisionBox is the minecraft:collision_box component.
+type collisionBox struct {
 	Width  float32 `json:"width"`
 	Height float32 `json:"height"`
 }
 
-// projectileBandwidth is the part of a definition that says how often far players get moves.
-type projectileBandwidth struct {
+// bandwidth is the part of a definition that says how often far players get moves.
+type bandwidth struct {
 	Default struct {
 		Dropped int32   `json:"max_dropped_ticks"`
 		Far     float32 `json:"max_optimized_distance"`
 	} `json:"default_values"`
 }
 
-// errNoProjectile is parseProjectileSpec's error for a definition without the projectile
+// ErrNone is Parse's error for a definition without the projectile
 // component: the type is something else, such as a mob.
-var errNoProjectile = errors.New("no projectile component")
+var ErrNone = errors.New("no projectile component")
 
-// parseProjectileSpec reads a spec from a definition. group is the component group that
+// Parse reads a spec from a definition. group is the component group that
 // holds the component, empty for the definition's own components.
-func parseProjectileSpec(id, group string, definition []byte) (ProjectileSpec, error) {
-	var d projectileDefinition
-	if err := json.Unmarshal(definition, &d); err != nil {
-		return ProjectileSpec{}, fmt.Errorf("player: projectile %s: %w", id, err)
+func Parse(id, group string, data []byte) (Spec, error) {
+	var d definition
+	if err := json.Unmarshal(data, &d); err != nil {
+		return Spec{}, fmt.Errorf("projectile %s: %w", id, err)
 	}
 	raw, ok := d.Entity.Components["minecraft:projectile"]
 	if group != "" {
 		raw, ok = d.Entity.Groups[group]["minecraft:projectile"]
 	}
 	if !ok {
-		return ProjectileSpec{}, fmt.Errorf("player: projectile %s: group %q: %w", id, group, errNoProjectile)
+		return Spec{}, fmt.Errorf("projectile %s: group %q: %w", id, group, ErrNone)
 	}
-	var c projectileComponent
+	var c component
 	if err := json.Unmarshal(raw, &c); err != nil {
-		return ProjectileSpec{}, fmt.Errorf("player: projectile %s: %w", id, err)
+		return Spec{}, fmt.Errorf("projectile %s: %w", id, err)
 	}
-	var box projectileBox
+	var box collisionBox
 	if rawBox, has := d.Entity.Components["minecraft:collision_box"]; has {
 		if err := json.Unmarshal(rawBox, &box); err != nil {
-			return ProjectileSpec{}, fmt.Errorf("player: projectile %s: %w", id, err)
+			return Spec{}, fmt.Errorf("projectile %s: %w", id, err)
 		}
 	}
-	band := projectileBandwidth{}
-	band.Default.Dropped, band.Default.Far = projectileMoveDropped, projectileMoveFar
+	band := bandwidth{}
+	band.Default.Dropped, band.Default.Far = MoveDropped, MoveFar
 	if rawBand, has := d.Entity.Components["minecraft:conditional_bandwidth_optimization"]; has {
 		if err := json.Unmarshal(rawBand, &band); err != nil {
-			return ProjectileSpec{}, fmt.Errorf("player: projectile %s: %w", id, err)
+			return Spec{}, fmt.Errorf("projectile %s: %w", id, err)
 		}
 	}
-	s := ProjectileSpec{
+	s := Spec{
 		MoveDroppedTicks: band.Default.Dropped, MoveFarDistance: band.Default.Far,
 		ID: id, Width: box.Width, Height: box.Height, Power: c.Power, Gravity: c.Gravity,
-		Inertia: projectileInertia, LiquidInertia: projectileLiquidInertia,
+		Inertia: Inertia, LiquidInertia: liquidInertia,
 		UncertaintyBase: c.UncertaintyBase, UncertaintyPerDifficulty: c.UncertaintyMult,
-		HitSound: c.HitSound, HitGroundSound: c.HitGroundSound, Bounce: c.ShouldBounce == projectileBounceNoDamage, StopOnHurt: c.StopOnHurt,
+		HitSound: c.HitSound, HitGroundSound: c.HitGroundSound, Bounce: c.ShouldBounce == bounceNoDamage, StopOnHurt: c.StopOnHurt,
 		RemoveOnHit: c.OnHit.Remove != nil, TeleportOwner: c.OnHit.Teleport != nil,
-		AngleOffset: c.AngleOffset, SplashPotion: c.OnHit.Thrown != nil, SplashRange: projectileSplashRange,
+		AngleOffset: c.AngleOffset, SplashPotion: c.OnHit.Thrown != nil, SplashRange: splashRange,
 		DouseFire: c.OnHit.Douse != nil,
 	}
 	_, s.PushableByBlock = d.Entity.Components["minecraft:pushable_by_block"]
@@ -319,7 +268,7 @@ func parseProjectileSpec(id, group string, definition []byte) (ProjectileSpec, e
 	if a := c.OnHit.Cloud; a != nil {
 		cs := &CloudSpec{
 			Duration: max(a.Duration, 0) * cloudTicksPerSecond, Radius: a.Radius, RadiusOnUse: cloudRadiusOnUse,
-			ReapplicationDelay: a.Reapply, Particle: cloudParticle(a.Particle), AffectOwner: true,
+			ReapplicationDelay: a.Reapply, Particle: CloudParticle(a.Particle), AffectOwner: true,
 			Potion: cloudNoPotion, InstantDelay: id == entityname.DragonFireball,
 		}
 		if cs.Duration > 0 {
@@ -363,7 +312,7 @@ func parseProjectileSpec(id, group string, definition []byte) (ProjectileSpec, e
 		}
 		s.Ignores = append(s.Ignores, name)
 	}
-	s.Hittable = hittableProjectiles[id]
+	s.Hittable = hittable[id]
 	s.FromBody = c.Anchor == "middle"
 	s.ReflectTicks = int32(math.Floor(float64(c.ReflectImmunity * reflectTicksPerSecond)))
 	if p := c.OnHit.Particle; p != nil {
@@ -376,7 +325,7 @@ func parseProjectileSpec(id, group string, definition []byte) (ProjectileSpec, e
 	if len(c.OnHit.GrantXP) > 0 {
 		lo, hi, err := parseGrantXP(c.OnHit.GrantXP)
 		if err != nil {
-			return ProjectileSpec{}, fmt.Errorf("player: projectile %s: grant_xp: %w", id, err)
+			return Spec{}, fmt.Errorf("projectile %s: grant_xp: %w", id, err)
 		}
 		s.GrantXP, s.XPMin, s.XPMax = true, lo, hi
 	}
@@ -388,7 +337,7 @@ func parseProjectileSpec(id, group string, definition []byte) (ProjectileSpec, e
 		var ex explodeComponent
 		if raw, has := d.Entity.Components["minecraft:explode"]; has {
 			if err := json.Unmarshal(raw, &ex); err != nil {
-				return ProjectileSpec{}, fmt.Errorf("player: projectile %s: %w", id, err)
+				return Spec{}, fmt.Errorf("projectile %s: %w", id, err)
 			}
 		}
 		s.Burst = ex.spec()
@@ -401,7 +350,7 @@ func parseProjectileSpec(id, group string, definition []byte) (ProjectileSpec, e
 			}
 			var ex explodeComponent
 			if err := json.Unmarshal(raw, &ex); err != nil {
-				return ProjectileSpec{}, fmt.Errorf("player: projectile %s: %w", id, err)
+				return Spec{}, fmt.Errorf("projectile %s: %w", id, err)
 			}
 			s.HitExplodes, s.Blast = true, ex.spec()
 		}
@@ -409,34 +358,93 @@ func parseProjectileSpec(id, group string, definition []byte) (ProjectileSpec, e
 	return s, nil
 }
 
-// ProjectileSpec is the spec of the entity type id's projectile, read from its definition,
-// for SpawnProjectile; false if the type has none. Runs: anywhere.
-func (s *Host) ProjectileSpec(id string) (ProjectileSpec, bool) { return s.projectileSpec(id, "") }
+// spawnChanceComponent is on_hit's spawn_chance as written.
+type spawnChanceComponent struct {
+	FirstChance  float32 `json:"first_spawn_chance"`
+	FirstCount   int32   `json:"first_spawn_count"`
+	SecondChance float32 `json:"second_spawn_chance"`
+	SecondCount  int32   `json:"second_spawn_count"`
+	Baby         bool    `json:"spawn_baby"`
+	Definition   string  `json:"spawn_definition"`
+	OnSpawn      []struct {
+		Event   string       `json:"event"`
+		Filters enumProperty `json:"filters"`
+	} `json:"on_spawn"`
+}
 
-// projectileSpecKey names a spec in the Host's cache.
-type projectileSpecKey struct{ id, group string }
+// enumProperty is an enum_property filter.
+type enumProperty struct {
+	Test   string `json:"test"`
+	Domain string `json:"domain"`
+	Value  string `json:"value"`
+}
 
-// projectileSpec is the spec of a kind of projectile, read once. False if the kind has none.
-func (s *Host) projectileSpec(id, group string) (ProjectileSpec, bool) {
-	key := projectileSpecKey{id, group}
-	if v, ok := s.projectileSpecs.Load(key); ok {
-		spec, isSpec := v.(ProjectileSpec)
-		return spec, isSpec
+// spec is the component read. Filters other than enum_property are not read: an entry
+// with one never runs.
+func (c spawnChanceComponent) spec() *SpawnChanceSpec {
+	s := &SpawnChanceSpec{
+		FirstChance: c.FirstChance, FirstCount: c.FirstCount, SecondChance: c.SecondChance, SecondCount: c.SecondCount,
+		Baby: c.Baby, Definition: c.Definition,
 	}
-	t, ok := s.reg.EntityTypes.ByName(id)
-	if !ok {
-		return ProjectileSpec{}, false
+	for _, o := range c.OnSpawn {
+		if o.Filters.Test == testEnumProperty {
+			s.OnSpawn = append(s.OnSpawn, EnumEvent{Name: o.Event, Property: o.Filters.Domain, Value: o.Filters.Value})
+		}
 	}
-	spec, err := parseProjectileSpec(id, group, t.Definition)
-	if errors.Is(err, errNoProjectile) {
-		// Not a projectile: remembered too, as isProjectile asks for every mob that loads.
-		s.projectileSpecs.Store(key, nil)
-		return ProjectileSpec{}, false
+	return s
+}
+
+// particleItems reads particle_item_name.
+func particleItems(m map[string]enumProperty) []EnumEvent {
+	var out []EnumEvent
+	for item, f := range m {
+		if f.Test == testEnumProperty {
+			out = append(out, EnumEvent{Name: item, Property: f.Domain, Value: f.Value})
+		}
 	}
-	if err != nil {
-		s.log.Warn("no projectile", "err", err)
-		return ProjectileSpec{}, false
+	return out
+}
+
+// CloudParticle is a spawn_aoe_cloud's particle number: its definition's particle, or
+// mobspellambient when it names none. A name BDS does not know is 0, none, as its lookup
+// gives after logging it.
+func CloudParticle(name string) int32 {
+	if name == "" {
+		name = cloudParticleDefault
 	}
-	s.projectileSpecs.Store(key, spec)
-	return spec, true
+	id, _ := particle.TypeID(name)
+	return id
+}
+
+// grantXPRange is grant_xp's minXP and maxXP.
+type grantXPRange struct {
+	Min int32 `json:"minXP"`
+	Max int32 `json:"maxXP"`
+}
+
+// grantXPComponent is grant_xp as BDS reads it: xp as one number, xp holding the range, or
+// the range itself.
+type grantXPComponent struct {
+	grantXPRange
+	XP json.RawMessage `json:"xp"`
+}
+
+// parseGrantXP reads grant_xp's range.
+func parseGrantXP(raw json.RawMessage) (lo, hi int32, err error) {
+	var c grantXPComponent
+	if err := json.Unmarshal(raw, &c); err != nil {
+		return 0, 0, err
+	}
+	if len(c.XP) == 0 {
+		return c.Min, c.Max, nil
+	}
+	var one int32
+	if json.Unmarshal(c.XP, &one) == nil {
+		return one, one, nil
+	}
+	var r grantXPRange
+	if err := json.Unmarshal(c.XP, &r); err != nil {
+		return 0, 0, err
+	}
+	return r.Min, r.Max, nil
 }

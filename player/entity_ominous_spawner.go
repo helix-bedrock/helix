@@ -7,6 +7,7 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/helix/actor/projectile"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
@@ -175,8 +176,8 @@ func (o *OminousItemSpawner) release(r *world.Region, pos mgl32.Vec3) {
 		down := mgl32.Vec3{0, -1, 0}
 		t := s.newProjectile(spec, pos, down, spec.Power, nil)
 		// Its own base uncertainty, with no cut for the difficulty (BDS 1.26.70).
-		t.vel = aim(down, spec.Power, spec.UncertaintyBase)
-		t.rot = flightRotation(t.vel)
+		t.vel = projectile.Aim(down, spec.Power, spec.UncertaintyBase)
+		t.rot = projectile.Facing(t.vel)
 		if id == nameArrow {
 			t.aux = arrowAux(o.item)
 		}

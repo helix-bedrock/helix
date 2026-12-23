@@ -7,6 +7,7 @@ import (
 
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/entityname"
+	"github.com/helix-bedrock/helix/actor/projectile"
 	"github.com/helix-bedrock/helix/block/liquid"
 	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/world"
@@ -133,12 +134,12 @@ func (t *Projectile) reflectedBy(target *Mob) bool {
 		return false
 	}
 	speed := float64(t.vel.Len()) * float64(scale)
-	rot := flightRotation(t.vel)
+	rot := projectile.Facing(t.vel)
 	yaw := float64(rot.Yaw-azimuth) * math.Pi / 180
 	pitch := float64(rot.Pitch-elevation) * math.Pi / 180
 	flat := math.Cos(pitch) * speed
 	t.vel = mgl32.Vec3{float32(math.Sin(yaw) * flat), float32(math.Sin(pitch) * speed), float32(math.Cos(yaw) * flat)}
-	t.rot = flightRotation(t.vel)
+	t.rot = projectile.Facing(t.vel)
 	t.reflector = target
 	target.m.PlaySoundAt(sound, target.m.Pos())
 	return true

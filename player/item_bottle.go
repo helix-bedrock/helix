@@ -2,6 +2,7 @@ package player
 
 import (
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix/actor/projectile"
 	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
@@ -60,7 +61,7 @@ func (p *Player) breathCloudAt(r *world.Region, at mgl32.Vec3) *AreaEffectCloud 
 	}
 	lo[0], lo[2] = lo[0]-bottleCloudReach, lo[2]-bottleCloudReach
 	hi[0], hi[2] = hi[0]+bottleCloudReach, hi[2]+bottleCloudReach
-	breath := cloudParticle(dragonBreathName)
+	breath := projectile.CloudParticle(dragonBreathName)
 	found := r.AppendEntitiesIn(nil, lo[0], lo[2], hi[0], hi[2])
 	for _, e := range found {
 		c, ok := e.Owner().(*AreaEffectCloud)

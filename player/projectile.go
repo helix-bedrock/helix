@@ -3,12 +3,12 @@ package player
 import (
 	"maps"
 	"math"
-	"math/rand/v2"
 
 	"github.com/go-gl/mathgl/mgl32"
 
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/entityname"
+	"github.com/helix-bedrock/helix/actor/projectile"
 	"github.com/helix-bedrock/helix/game/direction"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
@@ -35,8 +35,6 @@ const (
 
 	// projectileLife is how many ticks one stuck in a block lasts; tridents stay.
 	projectileLife = 1200
-	// projectileSpread is what a gaussian on each axis counts for, times its uncertainty.
-	projectileSpread = 0.0075
 	// projectileReachMax and projectileReachStep make a target's box grow with the
 	// projectile's age: nothing for projectileReachFrom ticks, then up to the most. Measured
 	// on BDS 1.26.70: 0.05 on the 4th tick of flight, 0.3 from the 9th.
@@ -50,10 +48,6 @@ const (
 	projectileScan = 3
 	// projectileClipLimit is how many blocks one tick's flight walks at most, BDS's 200.
 	projectileClipLimit = 200
-	// projectileMoveDropped and projectileMoveFar are BDS's defaults for a definition's
-	// conditional bandwidth optimization.
-	projectileMoveDropped = actorMoveDropped
-	projectileMoveFar     = actorMoveFar
 	// projectileTurn is how much of a turn its rotation makes each tick.
 	projectileTurn = 0.2
 	// projectileBounce is what is left of its speed, turned round, when it does no damage.
@@ -63,19 +57,11 @@ const (
 	// pearlCooldown is how many ticks a player must wait between pearls.
 	pearlCooldown = 20
 
-	// critFlat and critShare make up what a critical arrow may add at most.
-	critFlat  = 2
-	critShare = 0.5
-	// powerBase and powerPerLevel multiply an arrow's damage by its bow's Power.
-	powerBase     = 1.25
-	powerPerLevel = 0.25
 	// punchPerLevel is what each level of its bow's Punch adds to its knockback.
 	punchPerLevel = 1.6
-	// bowUseTicks is how long a bow can be held drawn, its use duration. bowMinPull is the
+	// bowUseTicks is how long a bow can be held drawn, its use duration. projectile.BowMinPull is the
 	// least draw that shoots, and bowPullSpan how many ticks are a second in the draw's sum.
 	bowUseTicks = 72000
-	bowMinPull  = 0.1
-	bowPullSpan = 20
 
 	// The enchantments a bow reads, by BDS's IDs.
 	enchantPower    = int16(19)
@@ -123,30 +109,6 @@ const (
 	// arrowPickupCreative only lets players in creative clear it, for nothing.
 	arrowPickupCreative
 )
-
-// BDS's defaults of minecraft:explode where a definition does not say.
-const (
-	explodeDefaultPower = 3
-	explodeDefaultScale = 1
-)
-
-// Defaults of the component when a definition does not say, read from its constructor
-const (
-	projectileInertia       = 0.99
-	projectileLiquidInertia = 0.6
-	// projectileSplashRange is its splash_range.
-	projectileSplashRange = 4
-	// cloudRadiusOnUse is spawn_aoe_cloud's default radius_on_use.
-	cloudRadiusOnUse = -1
-	// cloudNoPotion is spawn_aoe_cloud's default potion: none, so no cloud.
-	cloudNoPotion = -1
-)
-
-// ticksPerShakeSecond turns a definition's shake time into ticks.
-const ticksPerShakeSecond = 20
-
-// projectileBounceAlways names should_bounce's value that turns it back.
-const projectileBounceNoDamage = "if_no_damage_dealt"
 
 // Projectile is anything flying as a projectile. Runs: owner of its entity.
 type Projectile struct {
@@ -253,28 +215,6 @@ func (t *Projectile) Velocity() mgl32.Vec3 { return t.vel }
 // SetVelocity changes its speed.
 func (t *Projectile) SetVelocity(vel mgl32.Vec3) { t.vel = vel }
 
-// aim is BDS's shoot: dir made one long, off by a gaussian on each axis, times
-// the speed.
-func aim(dir mgl32.Vec3, speed, uncertainty float32) mgl32.Vec3 {
-	if dir.Len() < 0.001 {
-		dir = mgl32.Vec3{}
-	} else {
-		dir = dir.Normalize()
-	}
-	for n := range 3 {
-		dir[n] += float32(rand.NormFloat64()) * projectileSpread * uncertainty //nolint:gosec // an aim, not a secret
-	}
-	return dir.Mul(speed)
-}
-
-// flightRotation is the rotation that points along vel.
-func flightRotation(vel mgl32.Vec3) world.Rotation {
-	flat := math.Sqrt(float64(vel[0]*vel[0] + vel[2]*vel[2]))
-	yaw := float32(math.Atan2(float64(vel[0]), float64(vel[2])) * 180 / math.Pi)
-	pitch := float32(math.Atan2(float64(vel[1]), flat) * 180 / math.Pi)
-	return world.Rotation{Pitch: pitch, Yaw: yaw, HeadYaw: yaw}
-}
-
 // SpawnProjectile adds spec's projectile at pos, flying along dir at speed. owner is who
 // shot it, or nil. It fires no ProjectileLaunchEvent.
 func (s *Host) SpawnProjectile(d *world.Dimension, spec ProjectileSpec, pos, dir mgl32.Vec3, speed float32, owner *Player) *Projectile {
@@ -288,14 +228,14 @@ func (s *Host) SpawnProjectile(d *world.Dimension, spec ProjectileSpec, pos, dir
 // reaches its first AddActor (a thrown potion's type, its shooter).
 func (s *Host) newProjectile(spec ProjectileSpec, pos, dir mgl32.Vec3, speed float32, owner *Player) *Projectile {
 	uncertainty := max(spec.UncertaintyBase-spec.UncertaintyPerDifficulty*float32(s.Difficulty()), 0)
-	t := &Projectile{s: s, spec: spec, owner: owner, global: owner != nil, vel: aim(dir, speed, uncertainty), start: pos}
-	t.rot = flightRotation(t.vel)
+	t := &Projectile{s: s, spec: spec, owner: owner, global: owner != nil, vel: projectile.Aim(dir, speed, uncertainty), start: pos}
+	t.rot = projectile.Facing(t.vel)
 	return t
 }
 
 // add puts the projectile from newProjectile in d, turned along its velocity.
 func (t *Projectile) add(d *world.Dimension) {
-	t.rot = flightRotation(t.vel)
+	t.rot = projectile.Facing(t.vel)
 	// Set before the entity goes live: its region may tick it before Add returns.
 	t.entity = d.NewEntity(t.config(t.s.newUniqueID(), t.s.runtimeIDs.Add(1), t.start, t.rot))
 	d.Add(t.entity)
@@ -368,11 +308,6 @@ func rotationByte(deg float32) int8 {
 func (t *Projectile) movePacket(e *world.Entity) packet.Packet {
 	t.moves.update(e, t.vel)
 	return nil
-}
-
-// moveTicks is BDS's count for a player dist away.
-func (s ProjectileSpec) moveTicks(dist float32) int64 {
-	return moveTicks(s.MoveDroppedTicks, s.MoveFarDistance, dist)
 }
 
 // tick is BDS's projectile tick: if stuck, whether the block still holds it; if not, what
@@ -551,18 +486,9 @@ func (t *Projectile) sendFlags(e *world.Entity) {
 	e.Send(actorData(e.RuntimeID(), protocol.EntityMetadata{protocol.EntityDataKeyFlags: t.flags()}))
 }
 
-// projectileEyes is where a shooter's projectile starts: its eyes and the definition's
-// offset, turned with the shooter.
-func projectileEyes(spec ProjectileSpec, eyes mgl32.Vec3, rot world.Rotation) mgl32.Vec3 {
-	yaw := float64(rot.Yaw) * -math.Pi / 180
-	c, s := float32(math.Cos(yaw)), float32(math.Sin(yaw))
-	o := spec.Offset
-	return eyes.Add(mgl32.Vec3{o[0]*c + o[2]*s, o[1], o[2]*c - o[0]*s})
-}
-
 // turn moves its rotation a part of the way to where it now flies.
 func (t *Projectile) turn() {
-	to := flightRotation(t.vel)
+	to := projectile.Facing(t.vel)
 	t.rot.Pitch += direction.WrapDegrees(to.Pitch-t.rot.Pitch) * projectileTurn
 	t.rot.Yaw += direction.WrapDegrees(to.Yaw-t.rot.Yaw) * projectileTurn
 	t.rot.HeadYaw = t.rot.Yaw

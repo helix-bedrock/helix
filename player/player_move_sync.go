@@ -4,6 +4,7 @@ import (
 	"slices"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix/actor/projectile"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
@@ -16,8 +17,8 @@ const (
 	// actorMoveDropped and actorMoveFar are BDS's defaults for a definition's conditional
 	// bandwidth optimization (an actor without a definition, such as a falling block, gets
 	// these), and actorMoveTicksShare the part of its dropped ticks BDS uses.
-	actorMoveDropped    = 10
-	actorMoveFar        = 80
+	actorMoveDropped    = projectile.MoveDropped
+	actorMoveFar        = projectile.MoveFar
 	actorMoveTicksShare = 0.75
 	// actorMoveMin and actorRestMin are squared distances, actorTurnMin degrees: BDS's limits
 	// on when a move is worth sending.

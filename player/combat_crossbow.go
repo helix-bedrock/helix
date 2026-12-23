@@ -204,7 +204,7 @@ func (p *Player) shootCrossbowArrow(r *world.Region, held, loaded ItemStack, dir
 	if !ok {
 		return false
 	}
-	t := p.s.newProjectile(spec, projectileEyes(spec, p.EyePosition(), p.entity.Rotation()), dir, spec.Power, p)
+	t := p.s.newProjectile(spec, spec.Start(p.EyePosition(), p.entity.Rotation()), dir, spec.Power, p)
 	t.critical = true
 	t.pierce = heldEnchant(held, enchantPiercing)
 	// BDS gives the arrow the loaded arrow's aux, its potion.

@@ -9,6 +9,7 @@ import (
 	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/actor/vehicle"
+	"github.com/helix-bedrock/helix/server/particle"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
@@ -275,7 +276,7 @@ func (s *Host) shearMob(r *world.Region, o *Mob) bool {
 	o.RunEvent(how.event)
 	s.throwInteractLoot(r, o, how.table, spawnItemsYOffset)
 	if o.m.Type() == entityname.Mooshroom {
-		if id, ok := particleTypeID(mooshroomBurstParticle); ok {
+		if id, ok := particle.TypeID(mooshroomBurstParticle); ok {
 			at := mglVec(boxCentre(o.m.Box()))
 			levelEvent(r, world.BlockAt(at), at, packet.LevelEventParticleGenericSpawn, id)
 		}

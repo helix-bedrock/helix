@@ -82,7 +82,7 @@ func (p *Player) releaseTrident(held ItemStack, used int32) {
 		return
 	}
 	eyes, rot := p.EyePosition(), p.entity.Rotation()
-	t := p.s.newProjectile(spec, projectileEyes(spec, eyes, rot), rot.Direction(), spec.Power, p)
+	t := p.s.newProjectile(spec, spec.Start(eyes, rot), rot.Direction(), spec.Power, p)
 	t.carryTrident(held)
 	if p.creative() {
 		t.pickup = arrowPickupCreative

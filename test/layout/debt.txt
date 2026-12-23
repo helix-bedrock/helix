@@ -67,7 +67,6 @@ file-max player/item_fishing.go 900
 file-max player/item_map.go 1000
 file-max player/mob_save.go 1000
 file-max player/mob_wither.go 1000
-file-max player/projectile.go 900
 file-max world.go 900
 file-max world/light.go 900
 file-max world/region.go 900
@@ -121,7 +120,6 @@ file-min player/container_stonecutter.go 51
 file-min player/debug_trace.go 68
 file-min player/entity_event.go 64
 file-min player/entity_leashto.go 64
-file-min player/entity_particles.go 46
 file-min player/host_chunkevents.go 55
 file-min player/host_difficulty.go 18
 file-min player/host_spawnhold.go 55
@@ -143,7 +141,6 @@ file-min player/player_index.go 40
 file-min player/player_inputlocks.go 43
 file-min player/player_steal.go 39
 file-min player/player_zones.go 77
-file-min player/projectile_xpbottle.go 65
 file-min player/structure_mob.go 58
 file-min player/vehicle_hit.go 73
 file-min pluginallocs.go 53

@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix/actor/projectile"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 
@@ -41,7 +42,7 @@ func TestGlassBottleFills(t *testing.T) {
 	})
 	var cloud *AreaEffectCloud
 	onRegion(d, func(r *world.Region) {
-		spec := CloudSpec{Duration: 2400, Radius: 3, Particle: cloudParticle(dragonBreathName)}
+		spec := CloudSpec{Duration: 2400, Radius: 3, Particle: projectile.CloudParticle(dragonBreathName)}
 		cloud = p.s.SpawnCloud(r.Dimension(), mgl32.Vec3{4.5, -1, 6.5}, dragonBreathPotion, spec, nil)
 	})
 	waitRegion(t, d, func(*world.Region) bool { return cloud.spawnTick > 0 })

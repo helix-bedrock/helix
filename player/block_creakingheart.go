@@ -483,7 +483,7 @@ func (s *Host) ParticleType(r *world.Region, name string, p behavior.Vec3) {
 		r.SpawnParticle(particle.CreakingCrumbleHead, pos)
 		return
 	}
-	id, ok := particleTypeID(name)
+	id, ok := particle.TypeID(name)
 	if !ok {
 		return
 	}

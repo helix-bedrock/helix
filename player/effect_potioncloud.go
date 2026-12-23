@@ -36,12 +36,6 @@ const (
 	// the strength of an instant one.
 	cloudDurationScale = 0.25
 	cloudInstantScale  = 0.5
-	// cloudTicksPerSecond turns spawn_aoe_cloud's duration, in seconds, into ticks.
-	cloudTicksPerSecond = 20
-	// cloudParticleDefault is spawn_aoe_cloud's particle when the definition gives none.
-	// Not 35 (mobspellinstantaneous), which shows the instant potion's square sparkles
-	// instead of the lingering swirl.
-	cloudParticleDefault = "mobspellambient"
 	// cloudChangeOnPickup is the constructor's radius change when a bottle takes from it.
 	cloudChangeOnPickup = -0.5
 
@@ -61,28 +55,6 @@ const (
 	cloudTagChangeOnPickup = "RadiusChangeOnPickup"
 	cloudTagPickupCount    = "PickupCount"
 )
-
-// CloudSpec is a definition's spawn_aoe_cloud on hit subcomponent (parsed as).
-type CloudSpec struct {
-	// Duration is in ticks; Radius is where it starts, RadiusOnUse what each player it
-	// touches takes from it.
-	Duration            int32
-	Radius, RadiusOnUse float32
-	// ReapplicationDelay is how many ticks before it touches a player again.
-	ReapplicationDelay int32
-	// RadiusPerTick is what its radius changes by each tick of its life: the subcomponent
-	// shrinks it to nothing over its duration. 0 takes the on use amount over its life.
-	RadiusPerTick float32
-	// Particle is the particle it shows, AffectOwner whether it touches who threw it.
-	Particle    int32
-	AffectOwner bool
-	// Potion is the definition's potion, -1 for none; a thrown potion's cloud takes the
-	// potion's own instead.
-	Potion int16
-	// InstantDelay keeps ReapplicationDelay for an instant first effect, as BDS does for the
-	// dragon fireball; other clouds of an instant effect touch again at once.
-	InstantDelay bool
-}
 
 // AreaEffectCloud is a lingering potion's cloud. Runs: owner of its entity.
 type AreaEffectCloud struct {
