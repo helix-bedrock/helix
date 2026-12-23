@@ -200,7 +200,21 @@ func (s *Scheduler) Unregister(g *SimGate) {
 // sprint it is true until the part has run every tick released, each call counting one.
 // Runs: the part's owner; allocates nothing.
 func (s *Scheduler) Advance(g *SimGate) (tick int64, run bool) {
-	c := s.clock.Load()
+	for {
+		c, last := s.clock.Load(), g.tick.Load()
+		tick, run = s.advanceOn(c, g)
+		if !run || s.clock.Load() == c {
+			return tick, run
+		}
+		// The clock was changed meanwhile, and whoever changed it may have missed this tick
+		// (halt): a freeze would then have one part a tick ahead of the world. Ask again, from
+		// where the part was, or from the world's tick when it had jumped back to that.
+		g.tick.Store(min(last, tick))
+	}
+}
+
+// advanceOn is Advance by the clock c.
+func (s *Scheduler) advanceOn(c *tickClock, g *SimGate) (tick int64, run bool) {
 	now := c.now(time.Now())
 	if !c.gated {
 		next := g.tick.Load() + 1
@@ -292,14 +306,11 @@ func (s *Scheduler) Freeze() bool {
 		return changed
 	}
 	c := s.clock.Load()
-	now := c.now(time.Now())
-	if c.gated && now >= c.tick+c.limit {
+	if c.gated && c.now(time.Now()) >= c.tick+c.limit {
 		return false
 	}
-	if !c.gated {
-		// Not behind a part that is a tick ahead: it would miss the first tick of a step.
-		now = s.reached()
-	}
+	// Not behind a part that is a tick ahead: it would miss the first tick of a step.
+	now := s.halt()
 	floor := now
 	if c.gated {
 		// A step cut short: parts still behind keep the ticks already released.
@@ -307,6 +318,21 @@ func (s *Scheduler) Freeze() bool {
 	}
 	s.clock.Store(&tickClock{tick: now, start: time.Now(), length: c.length, gated: true, floor: floor})
 	return !c.gated
+}
+
+// halt stops every part where it is and returns the world tick to go on from: the clock's now,
+// or the furthest part's when that is ahead. No part starts a tick beyond it: the parts are
+// stopped first and looked at then, and a part that took a tick while they were stopped gives
+// it back (Advance). The caller stores the clock that follows. Under s.mu.
+func (s *Scheduler) halt() int64 {
+	c, t := s.clock.Load(), time.Now()
+	now := c.now(t)
+	floor := now
+	if c.gated {
+		floor = c.floor
+	}
+	s.clock.Store(&tickClock{tick: now, start: t, length: c.length, gated: true, floor: floor})
+	return max(now, s.reached())
 }
 
 // Unfreeze lets the simulation run again from the world's tick now, ending a step, and
@@ -367,10 +393,10 @@ func (s *Scheduler) StopStep() bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	c := s.clock.Load()
-	now := c.now(time.Now())
-	if s.sprint != nil || !c.gated || now >= c.tick+c.limit {
+	if s.sprint != nil || !c.gated || c.now(time.Now()) >= c.tick+c.limit {
 		return false
 	}
+	now := s.halt()
 	s.clock.Store(&tickClock{tick: now, start: time.Now(), length: c.length, gated: true, floor: c.floor})
 	return true
 }
@@ -413,7 +439,7 @@ func (s *Scheduler) Sprint(n int64, done func(SprintResult)) error {
 	c := s.clock.Load()
 	t := time.Now()
 	// Parts behind the furthest one skip to it, so each runs exactly n from here.
-	from, frozen := s.reached(), c.gated
+	from, frozen := s.sprintStart(), c.gated
 	if old := s.sprint; old != nil {
 		frozen = old.frozen
 		old.stop()
@@ -434,6 +460,15 @@ func (s *Scheduler) Sprint(n int64, done func(SprintResult)) error {
 	default:
 	}
 	return nil
+}
+
+// sprintStart is the world tick a sprint starts from: the one the furthest part reached. A
+// running world is stopped there first (halt). Under s.mu.
+func (s *Scheduler) sprintStart() int64 {
+	if s.clock.Load().gated {
+		return s.reached()
+	}
+	return s.halt()
 }
 
 // StopSprint ends the sprint early: the world goes back to what it was, at the tick the

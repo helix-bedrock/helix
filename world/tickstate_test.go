@@ -2,7 +2,9 @@ package world
 
 import (
 	"errors"
+	"runtime"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -214,6 +216,45 @@ func TestSimGateCounts(t *testing.T) {
 	waitFor(t, "the sprint to end", func() bool { return s.TickState().Mode == TickFrozen })
 	if got := s.CurrentTick(); got != frozen+11 {
 		t.Errorf("world tick %d after step 2 and sprint 10, want %d", got, frozen+11)
+	}
+}
+
+// TestFreezeStopsEveryPart freezes the world again and again while a part takes its ticks as
+// fast as it can: once Freeze returned, no part may be past the world's tick, or it would run
+// one tick fewer in the next step than the others.
+func TestFreezeStopsEveryPart(t *testing.T) {
+	s := NewScheduler(1)
+	defer s.Close()
+	s.SetCurrentTick(1000)
+	s.SetTickLength(time.Hour)
+	var g SimGate
+	s.Register(&g)
+	var asked atomic.Int64
+	stop, stopped := make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(stopped)
+		for {
+			select {
+			case <-stop:
+				return
+			default:
+				s.Advance(&g)
+				asked.Add(1)
+			}
+		}
+	}()
+	defer func() { close(stop); <-stopped }()
+	for i := range 20000 {
+		s.Freeze()
+		tick := s.CurrentTick()
+		// The turn under way when the world froze, and one more.
+		for n := asked.Load(); asked.Load() < n+2; {
+			runtime.Gosched()
+		}
+		if got := s.TickOf(&g); got > tick {
+			t.Fatalf("freeze %d: the part is at tick %d, the world at %d", i, got, tick)
+		}
+		s.Unfreeze()
 	}
 }
 
