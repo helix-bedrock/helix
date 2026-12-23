@@ -283,6 +283,7 @@ func (o *XPOrb) think(e *world.Entity) {
 	o.body.thinking = true
 	o.body.pushOut(r, e, e.Position(), e.Position())
 	o.body.thinking = false
+	*vel, st.stops = o.s.slowedMove(r, e.Position(), itemHalfSize, *vel)
 	st.pos, st.hitY = o.body.collide(r, e.Position())
 	o.next = st
 }
@@ -335,6 +336,9 @@ func (o *XPOrb) tick(e *world.Entity) {
 	*vel = mgl32.Vec3{vel[0] * drag, vel[1] * looseDrag, vel[2] * drag}
 	if onGround {
 		vel[1] *= xpOrbBounce
+	}
+	if st.stops {
+		*vel = mgl32.Vec3{}
 	}
 	o.follow(r, e)
 }

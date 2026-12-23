@@ -50,16 +50,91 @@ const standProbe = 0.2
 // InsideShrink is how far a box is shrunk before looking at the blocks inside it.
 const InsideShrink = 0.001
 
+// CellsIn is the lowest and the highest block the box lo..hi is in, shrunk by [InsideShrink] so
+// that a box only touching a block is not in it. The blocks' own shapes are not looked at.
+func CellsIn(lo, hi mgl32.Vec3) (from, to cube.Pos) {
+	shrink := mgl32.Vec3{InsideShrink, InsideShrink, InsideShrink}
+	return world.BlockAt(lo.Add(shrink)), world.BlockAt(hi.Sub(shrink))
+}
+
 // The slowdowns of the blocks that hold back whatever is inside them: what is left of a move on
 // each axis (x, y, z), a share. The mover stops after it.
 var (
 	// SlowWeb is a cobweb's.
 	SlowWeb = mgl32.Vec3{0.25, 0.05, 0.25}
-	// SlowBerryBush is a sweet berry bush's.
+	// SlowBerryBush is a sweet berry bush's, on mobs only: BDS slows nothing else in it.
 	SlowBerryBush = mgl32.Vec3{0.8, 0.75, 0.8}
 	// SlowPowderSnow is powder snow's.
 	SlowPowderSnow = mgl32.Vec3{0.9, 1.5, 0.9}
 )
+
+// slowdowns is what each block that holds back everything inside it leaves of a move.
+var slowdowns = map[string]mgl32.Vec3{blockname.Web: SlowWeb, blockname.PowderSnow: SlowPowderSnow}
+
+// Slowdown is what a cobweb or powder snow does to the next move of something that is not a
+// mob: the share left on each axis, after which it stands still. The zero value slows nothing.
+type Slowdown mgl32.Vec3
+
+// Add takes the slowdowns of the blocks the box lo..hi is in, as BDS's entity inside step does:
+// on each axis the smallest share counts. One already there stays until Take.
+func (d *Slowdown) Add(s Shapes, r *world.Region, lo, hi mgl32.Vec3) {
+	from, to := CellsIn(lo, hi)
+	air := s.Blocks.Air()
+	for x := from[0]; x <= to[0]; x++ {
+		for y := from[1]; y <= to[1]; y++ {
+			for z := from[2]; z <= to[2]; z++ {
+				b, ok := r.Block(cube.Pos{x, y, z}, 0)
+				if !ok || b == air {
+					continue
+				}
+				by, ok := slowdowns[s.Blocks.Name(b)]
+				if !ok {
+					continue
+				}
+				if *d == (Slowdown{}) {
+					*d = Slowdown(by)
+					continue
+				}
+				*d = Slowdown{min(d[0], by[0]), min(d[1], by[1]), min(d[2], by[2])}
+			}
+		}
+	}
+}
+
+// Take is what is left of the move by, and whether the mover stops after it. It uses the
+// slowdown up.
+func (d *Slowdown) Take(by mgl32.Vec3) (left mgl32.Vec3, stops bool) {
+	if *d == (Slowdown{}) {
+		return by, false
+	}
+	left = mgl32.Vec3{by[0] * d[0], by[1] * d[1], by[2] * d[2]}
+	*d = Slowdown{}
+	return left, true
+}
+
+const (
+	// honeyKeep is the share of its sideways speed something keeps for each honey block it is in.
+	honeyKeep = 0.4
+	// HoneyMaxFall is the fastest fall inside honey, in blocks a tick.
+	HoneyMaxFall = -0.12
+)
+
+// InHoney is the speed vel of something with the box lo..hi after the honey blocks it is in slowed
+// it, once each, as BDS does for every actor out of water. Honey's own narrower shape is not
+// looked at, so a pearl flying through the rim its shape leaves free is slowed too.
+func (s Shapes) InHoney(r *world.Region, lo, hi, vel mgl32.Vec3) mgl32.Vec3 {
+	from, to := CellsIn(lo, hi)
+	for x := from[0]; x <= to[0]; x++ {
+		for y := from[1]; y <= to[1]; y++ {
+			for z := from[2]; z <= to[2]; z++ {
+				if b, ok := r.Block(cube.Pos{x, y, z}, 0); ok && s.Blocks.Name(b) == blockname.HoneyBlock {
+					vel = mgl32.Vec3{vel[0] * honeyKeep, max(HoneyMaxFall, vel[1]), vel[2] * honeyKeep}
+				}
+			}
+		}
+	}
+	return vel
+}
 
 // Bubble columns on players, items and boats, as BDS 1.26.70's entity inside system: each
 // column cell an entity's box is in pushes its vertical speed (entity physics' BubblePush,
@@ -87,8 +162,7 @@ func (s Shapes) BubblePush(r *world.Region, lo, hi mgl32.Vec3, vy float32) (floa
 // BubblePushCells is BubblePush; insideOnly skips the cells at a column's top, as BDS does
 // for a boat, whose top is its buoyancy's business.
 func (s Shapes) BubblePushCells(r *world.Region, lo, hi mgl32.Vec3, vy float32, insideOnly bool) (float32, bool) {
-	shrink := mgl32.Vec3{InsideShrink, InsideShrink, InsideShrink}
-	from, to := world.BlockAt(lo.Add(shrink)), world.BlockAt(hi.Sub(shrink))
+	from, to := CellsIn(lo, hi)
 	in := false
 	air := s.Blocks.Air()
 	for x := from[0]; x <= to[0]; x++ {

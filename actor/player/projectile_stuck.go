@@ -4,7 +4,6 @@ import (
 	"math/rand/v2"
 
 	"github.com/go-gl/mathgl/mgl32"
-	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/world"
@@ -65,64 +64,13 @@ func (t *Projectile) tickStuck(r *world.Region, e *world.Entity) {
 	}
 }
 
-// insideHoney slows it once for each honey block its box is in, as BDS does for every actor
-// out of water: each keeps honeyKeep of the sideways speed and holds the fall at
-// honeyMaxFall. The cells are found from the box shrunk by shape.InsideShrink, so a box that only
-// touches a honey block is not in it; honey's own narrower shape is not looked at, so a
-// pearl flying through the rim its shape leaves free is slowed too.
+// insideHoney slows it by the honey blocks its box is in, unless it is in water.
 func (t *Projectile) insideHoney(r *world.Region, e *world.Entity) {
 	if t.wet(r, e.Position()) {
 		return
 	}
 	lo, hi := t.box(e)
-	shrink := mgl32.Vec3{shape.InsideShrink, shape.InsideShrink, shape.InsideShrink}
-	from, to := world.BlockAt(lo.Add(shrink)), world.BlockAt(hi.Sub(shrink))
-	for x := from[0]; x <= to[0]; x++ {
-		for y := from[1]; y <= to[1]; y++ {
-			for z := from[2]; z <= to[2]; z++ {
-				b, ok := r.Block(cube.Pos{x, y, z}, 0)
-				if !ok || t.s.reg.Blocks.Name(b) != blockname.HoneyBlock {
-					continue
-				}
-				t.vel[0] *= honeyKeep
-				t.vel[2] *= honeyKeep
-				t.vel[1] = max(honeyMaxFall, t.vel[1])
-			}
-		}
-	}
-}
-
-// insideSlowing sets slow for each cobweb and powder snow block its box, shrunk by
-// shape.InsideShrink, is in, as BDS's entity inside step does for every actor: the first sets
-// its slowdown, the next lowers it to the smaller of the two on each axis.
-func (t *Projectile) insideSlowing(r *world.Region, e *world.Entity) {
-	lo, hi := t.box(e)
-	shrink := mgl32.Vec3{shape.InsideShrink, shape.InsideShrink, shape.InsideShrink}
-	from, to := world.BlockAt(lo.Add(shrink)), world.BlockAt(hi.Sub(shrink))
-	for x := from[0]; x <= to[0]; x++ {
-		for y := from[1]; y <= to[1]; y++ {
-			for z := from[2]; z <= to[2]; z++ {
-				b, ok := r.Block(cube.Pos{x, y, z}, 0)
-				if !ok {
-					continue
-				}
-				var by mgl32.Vec3
-				switch t.s.reg.Blocks.Name(b) {
-				case blockname.Web:
-					by = shape.SlowWeb
-				case blockname.PowderSnow:
-					by = shape.SlowPowderSnow
-				default:
-					continue
-				}
-				if t.slow == (mgl32.Vec3{}) {
-					t.slow = by
-					continue
-				}
-				t.slow = mgl32.Vec3{min(t.slow[0], by[0]), min(t.slow[1], by[1]), min(t.slow[2], by[2])}
-			}
-		}
-	}
+	t.vel = t.s.shapes().InHoney(r, lo, hi, t.vel)
 }
 
 // box is its collision box as pistons move it: an actor's box, standing on its position, so
@@ -142,9 +90,9 @@ func (t *Projectile) box(e *world.Entity) (lo, hi mgl32.Vec3) {
 // gravity, then hangs where the push left it, anything else falls from rest
 // (helix-bedrock/helix#64).
 func (t *Projectile) pistonPush(r *world.Region, e *world.Entity, by mgl32.Vec3) {
-	if t.slow != (mgl32.Vec3{}) {
-		by = mgl32.Vec3{by[0] * t.slow[0], by[1] * t.slow[1], by[2] * t.slow[2]}
-		t.vel, t.slow = mgl32.Vec3{}, mgl32.Vec3{}
+	var stops bool
+	if by, stops = t.slow.Take(by); stops {
+		t.vel = mgl32.Vec3{}
 	}
 	moved, ok := t.s.clipBoxMove(r, e, by)
 	if !ok {

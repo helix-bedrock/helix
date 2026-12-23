@@ -8,6 +8,7 @@ import (
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix/actor/projectile"
 	"github.com/helix-bedrock/helix/block/attach"
+	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/game/direction"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
@@ -156,7 +157,7 @@ type Projectile struct {
 	// slow is the slowdown a cobweb or powder snow it flew through left on it, zero for none.
 	// As on BDS, its own flight neither uses nor clears it: the next push (a piston's) is
 	// scaled by it and stops it (helix-bedrock/helix#64).
-	slow mgl32.Vec3
+	slow shape.Slowdown
 
 	// homing is set for a homing bullet, homeState where it is heading.
 	homing    bool
@@ -419,7 +420,8 @@ func (t *Projectile) fly(r *world.Region, e *world.Entity) {
 	from := e.Position()
 	// A cobweb or powder snow it is in leaves its slowdown before it moves, so the one it is
 	// fired from inside counts too.
-	t.insideSlowing(r, e)
+	boxLo, boxHi := t.box(e)
+	t.slow.Add(t.s.shapes(), r, boxLo, boxHi)
 	// A current pushes it before it moves, as BDS's actor tick does before its flight.
 	t.vel = t.vel.Add(t.flowPush(r, e))
 	t.homing = t.home(r, from)

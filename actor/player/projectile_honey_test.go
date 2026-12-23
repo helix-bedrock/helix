@@ -6,6 +6,7 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 )
@@ -53,7 +54,7 @@ func TestPearlSlowedInHoney(t *testing.T) {
 		}
 		wantY := float32(-0.5)
 		if c.keep < 1 {
-			wantY = honeyMaxFall
+			wantY = shape.HoneyMaxFall
 		}
 		if vel[1] != wantY {
 			t.Errorf("%s: fall %v, want %v", c.name, vel[1], wantY)

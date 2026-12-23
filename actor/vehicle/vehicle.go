@@ -59,8 +59,7 @@ func (s Solid) Near(lo, hi mgl32.Vec3) bool {
 // ColumnsIn looks for bubble columns in the box lo..hi: whether there is one that pulls down
 // or pushes up, and how many of the cells are at a column's top.
 func (w World) ColumnsIn(r *world.Region, lo, hi mgl32.Vec3) (down, up bool, tops int) {
-	shrink := mgl32.Vec3{shape.InsideShrink, shape.InsideShrink, shape.InsideShrink}
-	from, to := world.BlockAt(lo.Add(shrink)), world.BlockAt(hi.Sub(shrink))
+	from, to := shape.CellsIn(lo, hi)
 	air := w.Shapes.Blocks.Air()
 	for x := from[0]; x <= to[0]; x++ {
 		for y := from[1]; y <= to[1]; y++ {

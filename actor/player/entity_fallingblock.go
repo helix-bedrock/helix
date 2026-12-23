@@ -5,7 +5,6 @@ import (
 	"math"
 
 	"github.com/go-gl/mathgl/mgl32"
-	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix/block/fall"
 	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/game/loot"
@@ -69,11 +68,8 @@ type FallingBlock struct {
 	noDrop bool
 	gone   bool
 	// next is the move its think step worked out.
-	next thought
-	// inWeb says the block is in a cobweb, which slows its next move; stopAfter that the
-	// move worked out stops it.
-	inWeb, stopAfter bool
-	saved            map[string]any
+	next  thought
+	saved map[string]any
 	// moves is what those who see it were last told of its movement.
 	moves actorMoves
 	// fallen is how far it has fallen, as an actor's fall distance.
@@ -217,7 +213,6 @@ func (f *FallingBlock) tick(e *world.Entity) {
 	onGround := f.move(r, e)
 	f.vel = f.vel.Mul(looseDrag)
 	pos := e.Position()
-	f.inWeb = f.touchesWeb(r, pos)
 	if dy := pos[1] - fromY; dy < 0 {
 		f.fallen -= dy
 	}
@@ -266,51 +261,40 @@ func (f *FallingBlock) think(e *world.Entity) {
 		return
 	}
 	f.vel[1] -= looseGravity
-	if f.inWeb {
-		// A cobweb scales the move and stops the block after it, as it does a mob.
-		step := mgl32.Vec3{f.vel[0] * shape.SlowWeb[0], f.vel[1] * shape.SlowWeb[1], f.vel[2] * shape.SlowWeb[2]}
-		pos, hitY := f.s.shapes().Steps(r, e.Position(), fallingHalf, &step)
-		f.next = thought{pos: pos, hitY: hitY, ok: true}
-		f.stopAfter = true
-		return
-	}
+	var stops bool
+	f.vel, stops = f.s.slowedMove(r, e.Position(), fallingHalf, f.vel)
 	pos, hitY := f.s.shapes().Steps(r, e.Position(), fallingHalf, &f.vel)
-	f.next = thought{pos: pos, hitY: hitY, ok: true}
+	f.next = thought{pos: pos, hitY: hitY, ok: true, stops: stops}
 }
 
-// touchesWeb reports that the falling block's box at pos is in a cobweb.
-func (f *FallingBlock) touchesWeb(r *world.Region, pos mgl32.Vec3) bool {
-	web, ok := f.s.reg.Blocks.Block(blockname.Web)
-	if !ok {
-		return false
-	}
-	h := float32(fallingHalf - shape.InsideShrink)
-	lo, hi := world.BlockAt(pos.Sub(mgl32.Vec3{h, h, h})), world.BlockAt(pos.Add(mgl32.Vec3{h, h, h}))
-	var cc world.ChunkCache
-	for x := lo[0]; x <= hi[0]; x++ {
-		for y := lo[1]; y <= hi[1]; y++ {
-			for z := lo[2]; z <= hi[2]; z++ {
-				if b, ok := r.CachedBlock(&cc, cube.Pos{x, y, z}, 0); ok && b == web {
-					return true
-				}
-			}
-		}
-	}
-	return false
+// cubeBox is the box of something half as wide and high as half whose middle is at.
+func cubeBox(at mgl32.Vec3, half float32) (lo, hi mgl32.Vec3) {
+	h := mgl32.Vec3{half, half, half}
+	return at.Sub(h), at.Add(h)
+}
+
+// slowedMove is what the cobwebs and powder snow that something of half's size at pos is in leave
+// of its move by vel, and whether it stops after it: dropped items, experience orbs, primed TNT
+// and falling blocks alike, as measured on BDS 1.26.70. A sweet berry bush slows none of them.
+func (s *Host) slowedMove(r *world.Region, pos mgl32.Vec3, half float32, vel mgl32.Vec3) (left mgl32.Vec3, stops bool) {
+	var slow shape.Slowdown
+	lo, hi := cubeBox(pos, half)
+	slow.Add(s.shapes(), r, lo, hi)
+	return slow.Take(vel)
 }
 
 func (f *FallingBlock) move(_ *world.Region, e *world.Entity) bool {
 	if !f.next.ok {
 		f.think(e)
 	}
-	pos, hitY := f.next.pos, f.next.hitY
+	pos, hitY, stops := f.next.pos, f.next.hitY, f.next.stops
 	f.next = thought{}
 	onGround := hitY && f.vel[1] < 0
 	if hitY {
 		f.vel[1] = 0
 	}
-	if f.stopAfter {
-		f.stopAfter, f.vel = false, mgl32.Vec3{}
+	if stops {
+		f.vel = mgl32.Vec3{}
 	}
 	if !e.Apply(world.Movement{Pos: pos, Rot: e.Rotation(), OnGround: onGround, Tick: e.Tick()}) {
 		f.vel = mgl32.Vec3{}
@@ -436,4 +420,6 @@ type thought struct {
 	rest bool
 	// inWater is an item in water, which puts out its fire.
 	inWater bool
+	// stops is a move through a cobweb or powder snow, after which it stands still.
+	stops bool
 }

@@ -119,8 +119,8 @@ func (t *Projectile) hitFire(r *world.Region, hit projectileHit, kind projectile
 // 0.6 of it in water.
 func (t *Projectile) flowPush(r *world.Region, e *world.Entity) mgl32.Vec3 {
 	lo, hi := t.box(e)
-	shrink := mgl32.Vec3{shape.InsideShrink, shape.InsideShrink, shape.InsideShrink}
-	a := liquid.Area{Min: world.BlockAt(lo.Add(shrink)), Max: world.BlockAt(hi.Sub(shrink))}
+	from, to := shape.CellsIn(lo, hi)
+	a := liquid.Area{Min: from, Max: to}
 	return liquid.Push(t.s.reg.Blocks, r, a, a)
 }
 

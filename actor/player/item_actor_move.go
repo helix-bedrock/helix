@@ -22,8 +22,7 @@ const endPortalReach = 0.05
 
 // smallBox is the box of a dropped item or an experience orb at pos, which is its middle.
 func smallBox(pos mgl32.Vec3) (lo, hi mgl32.Vec3) {
-	half := mgl32.Vec3{itemHalfSize, itemHalfSize, itemHalfSize}
-	return pos.Sub(half), pos.Add(half)
+	return cubeBox(pos, itemHalfSize)
 }
 
 // endPortalTarget is where something other than a player goes through an end portal in
@@ -108,9 +107,6 @@ const (
 	standOnKeep      = 0.4
 	standOnKeepPerVY = 0.2
 	standOnMaxVY     = 0.1
-
-	honeyKeep    = 0.4
-	honeyMaxFall = -0.12
 )
 
 // itemStickyBlocks slows an item by the slime or honey it rests on, then by the honey blocks
@@ -120,11 +116,11 @@ func (i *ItemActor) itemStickyBlocks(r *world.Region, pos mgl32.Vec3, inWater bo
 	if i.onGround {
 		i.standOnSlow(r, pos)
 	}
+	lo, hi := smallBox(pos)
 	if !inWater {
-		i.insideHoney(r, pos)
+		i.vel = i.s.shapes().InHoney(r, lo, hi, i.vel)
 	}
-	half := mgl32.Vec3{itemHalfSize, itemHalfSize, itemHalfSize}
-	i.vel[1], _ = i.s.shapes().BubblePush(r, pos.Sub(half), pos.Add(half), i.vel[1])
+	i.vel[1], _ = i.s.shapes().BubblePush(r, lo, hi, i.vel[1])
 }
 
 // standOnSlow is slime's and honey's stand-on slowdown for an item resting on one.
@@ -142,25 +138,6 @@ func (i *ItemActor) standOnSlow(r *world.Region, pos mgl32.Vec3) {
 	k := abs32(i.vel[1])*standOnKeepPerVY + standOnKeep
 	i.vel[0] *= k
 	i.vel[2] *= k
-}
-
-// insideHoney slows an item once for each honey block its box is in.
-func (i *ItemActor) insideHoney(r *world.Region, pos mgl32.Vec3) {
-	half := mgl32.Vec3{itemHalfSize - shape.InsideShrink, itemHalfSize - shape.InsideShrink, itemHalfSize - shape.InsideShrink}
-	from, to := world.BlockAt(pos.Sub(half)), world.BlockAt(pos.Add(half))
-	for x := from[0]; x <= to[0]; x++ {
-		for y := from[1]; y <= to[1]; y++ {
-			for z := from[2]; z <= to[2]; z++ {
-				b, ok := r.Block(cube.Pos{x, y, z}, 0)
-				if !ok || i.s.reg.Blocks.Name(b) != blockname.HoneyBlock {
-					continue
-				}
-				i.vel[0] *= honeyKeep
-				i.vel[2] *= honeyKeep
-				i.vel[1] = max(honeyMaxFall, i.vel[1])
-			}
-		}
-	}
 }
 
 // BDS 1.26.70's push out of blocks, which only items and experience orbs run.

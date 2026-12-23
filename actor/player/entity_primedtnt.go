@@ -180,21 +180,23 @@ func (t *PrimedTNT) think(e *world.Entity) {
 		return
 	}
 	t.vel[1] -= looseGravity
+	var stops bool
+	t.vel, stops = t.s.slowedMove(r, e.Position(), tntHalfSize, t.vel)
 	pos, hitY := t.s.shapes().Steps(r, e.Position(), tntHalfSize, &t.vel)
-	t.next = thought{pos: pos, hitY: hitY, ok: true}
+	t.next = thought{pos: pos, hitY: hitY, ok: true, stops: stops}
 }
 
 func (t *PrimedTNT) move(_ *world.Region, e *world.Entity) {
 	if !t.next.ok {
 		t.think(e)
 	}
-	pos, hitY := t.next.pos, t.next.hitY
+	pos, hitY, stops := t.next.pos, t.next.hitY, t.next.stops
 	t.next = thought{}
 	t.onGround = hitY && t.vel[1] < 0
 	if hitY {
 		t.vel[1] = 0
 	}
-	if !e.Apply(world.Movement{Pos: pos, Rot: e.Rotation(), OnGround: t.onGround, Tick: e.Tick()}) {
+	if !e.Apply(world.Movement{Pos: pos, Rot: e.Rotation(), OnGround: t.onGround, Tick: e.Tick()}) || stops {
 		t.vel = mgl32.Vec3{}
 		return
 	}
@@ -209,9 +211,8 @@ func (t *PrimedTNT) BlastBox() (lo, hi mgl32.Vec3, ok bool) {
 	if t.gone || t.entity == nil {
 		return lo, hi, false
 	}
-	at := t.entity.Position()
-	half := mgl32.Vec3{tntHalfSize, tntHalfSize, tntHalfSize}
-	return at.Sub(half), at.Add(half), true
+	lo, hi = cubeBox(t.entity.Position(), tntHalfSize)
+	return lo, hi, true
 }
 
 // BlastHit does nothing: explosions do not hurt it.

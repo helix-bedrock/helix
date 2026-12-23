@@ -395,6 +395,9 @@ func (i *ItemActor) tick(e *world.Entity) {
 	}
 	if !st.rest {
 		i.place(r, e, st.pos, st.hitY)
+		if st.stops {
+			i.vel = mgl32.Vec3{}
+		}
 		i.itemStickyBlocks(r, e.Position(), st.inWater)
 	}
 	// An item at rest is on something solid, so only a moving one can get into a portal.
@@ -555,6 +558,9 @@ func (i *ItemActor) think(e *world.Entity) {
 	if !st.rest {
 		if gravity {
 			i.vel[1] -= looseGravity
+		}
+		if !inWater {
+			i.vel, st.stops = i.s.slowedMove(r, pos, itemHalfSize, i.vel)
 		}
 		st.pos, st.hitY = i.collide(r, pos)
 	}
