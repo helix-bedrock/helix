@@ -7,7 +7,7 @@ require (
 	github.com/go-gl/mathgl v1.2.0
 	github.com/google/uuid v1.6.0
 	github.com/helix-bedrock/entity v0.0.0-20261223124423-136508e6b8b3
-	github.com/helix-bedrock/helix-data v0.0.0-20261223122544-b9a35f5f3f85
+	github.com/helix-bedrock/helix-data v0.0.0-20261223130432-e5fcbf743e21
 	github.com/helix-bedrock/nethernet v0.0.0-20261205175001-b6f1fcd9e047
 	github.com/helix-bedrock/protocol v0.0.0-20261222001105-0d3efd6be390
 	github.com/helix-bedrock/raknet v0.0.0-20261203184535-bc6f52a13018

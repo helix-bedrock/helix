@@ -25,7 +25,7 @@ var scoreboardSpec = command.Spec{
 	Name: commandname.Scoreboard, Permission: command.GameDirectors,
 	Overloads: []command.Runnable{
 		sbObjectivesAdd{}, sbObjectivesRemove{}, sbObjectivesList{}, sbSetDisplayList{}, sbSetDisplayBelow{},
-		sbPlayersSet{}, sbPlayersAdd{}, sbPlayersRemove{}, sbPlayersReset{}, sbPlayersList{},
+		sbPlayersChange{}, sbPlayersReset{}, sbPlayersList{},
 		sbPlayersTest{}, sbPlayersRandom{}, sbPlayersOperation{},
 	},
 }
@@ -66,32 +66,19 @@ func (criteriaName) Options(command.Source) []string { return []string{scoreboar
 type sidebarSlot string
 
 // Type is the list's name.
-func (sidebarSlot) Type() string { return enumSidebarSlot }
-
-// Options are the slots.
-func (sidebarSlot) Options(command.Source) []string {
-	return []string{string(scoreboard.List), string(scoreboard.Sidebar)}
-}
+func (sidebarSlot) Type() string { return commandenum.ScoreboardDisplaySlotSortable }
 
 // belowNameSlot is the belowname display slot, which has no sort order.
 type belowNameSlot string
 
 // Type is the list's name.
-func (belowNameSlot) Type() string { return enumBelowNameSlot }
-
-// Options are the slots.
-func (belowNameSlot) Options(command.Source) []string { return []string{string(scoreboard.BelowName)} }
+func (belowNameSlot) Type() string { return commandenum.ScoreboardDisplaySlotNonSortable }
 
 // sortOrder is ascending or descending.
 type sortOrder string
 
 // Type is the list's name.
-func (sortOrder) Type() string { return enumSortOrder }
-
-// Options are the orders.
-func (sortOrder) Options(command.Source) []string {
-	return []string{commandword.Ascending, commandword.Descending}
-}
+func (sortOrder) Type() string { return commandenum.ScoreboardSortOrder }
 
 // boardOf is the world's scoreboard as a source reaches it; nil when it cannot.
 func boardOf(src command.Source) *scoreboard.Board {
@@ -330,46 +317,24 @@ func writable(src command.Source, out *command.Output, obj string) (*scoreboard.
 	return b, true
 }
 
-// sbPlayersSet is /scoreboard players set <player> <objective> <score>.
-type sbPlayersSet struct {
-	Players   command.Literal      `cmd:"players"`
-	Set       command.Literal      `cmd:"set"`
-	Holders   command.ScoreHolders `cmd:"player"`
-	Objective objectiveName        `cmd:"objective"`
-	Score     int32                `cmd:"count"`
-}
+// scoreChange is what /scoreboard players does with a number: set, add or remove.
+type scoreChange string
 
-// Run sets the scores.
-func (c sbPlayersSet) Run(src command.Source, out *command.Output) {
-	changeScores(src, out, c.Holders, string(c.Objective), commandword.Set, c.Score)
-}
+// Type is the list's name.
+func (scoreChange) Type() string { return commandenum.ScoreboardPlayersNumAction }
 
-// sbPlayersAdd is /scoreboard players add <player> <objective> <count>.
-type sbPlayersAdd struct {
+// sbPlayersChange is /scoreboard players <set|add|remove> <player> <objective> <count>.
+type sbPlayersChange struct {
 	Players   command.Literal      `cmd:"players"`
-	Add       command.Literal      `cmd:"add"`
+	Action    scoreChange          `cmd:"action"`
 	Holders   command.ScoreHolders `cmd:"player"`
 	Objective objectiveName        `cmd:"objective"`
 	Count     int32                `cmd:"count"`
 }
 
-// Run adds to the scores.
-func (c sbPlayersAdd) Run(src command.Source, out *command.Output) {
-	changeScores(src, out, c.Holders, string(c.Objective), commandword.Add, c.Count)
-}
-
-// sbPlayersRemove is /scoreboard players remove <player> <objective> <count>.
-type sbPlayersRemove struct {
-	Players   command.Literal      `cmd:"players"`
-	Remove    command.Literal      `cmd:"remove"`
-	Holders   command.ScoreHolders `cmd:"player"`
-	Objective objectiveName        `cmd:"objective"`
-	Count     int32                `cmd:"count"`
-}
-
-// Run takes from the scores.
-func (c sbPlayersRemove) Run(src command.Source, out *command.Output) {
-	changeScores(src, out, c.Holders, string(c.Objective), commandword.Remove, c.Count)
+// Run changes the scores.
+func (c sbPlayersChange) Run(src command.Source, out *command.Output) {
+	changeScores(src, out, c.Holders, string(c.Objective), string(c.Action), c.Count)
 }
 
 // changeScores sets, adds or removes n for each holder, a missing score counting as 0.

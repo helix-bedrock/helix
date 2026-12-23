@@ -27,17 +27,3 @@ const (
 
 // clientText before a key in a parameter has the client show the key's text in its own language.
 const clientText = "%"
-
-// Lists of words that BDS sends under another name than Helix does.
-const (
-	// enumScoreMatches is the word before the range of /execute if score.
-	enumScoreMatches = "Option_Condition_Score_Matches"
-	// enumSidebarSlot are the display slots with a sort order.
-	enumSidebarSlot = "DisplaySlotSortable"
-	// enumBelowNameSlot are the display slots without one.
-	enumBelowNameSlot = "DisplaySlotNonSortable"
-	// enumSortOrder are the orders a display slot sorts by.
-	enumSortOrder = "ObjectiveSortOrder"
-	// enumTimeQuery is what /time query tells.
-	enumTimeQuery = "TimeQuery"
-)

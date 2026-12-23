@@ -65,11 +65,6 @@ const (
 // Type is the list's name in BDS.
 func (saveMode) Type() string { return commandenum.SaveMode }
 
-// Options are the list's words.
-func (saveMode) Options(command.Source) []string {
-	return []string{string(saveHold), string(saveResume), string(saveQuery)}
-}
-
 // save is /save <hold|resume|query>.
 type save struct {
 	Mode saveMode

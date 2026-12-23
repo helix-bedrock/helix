@@ -89,9 +89,14 @@ var all = []command.Spec{
 }
 
 // Register puts every built-in command on a Setup. What a spec leaves out is what BDS says about
-// the command: its description and other names, and whether it works without cheats.
+// the command: its description and other names, whether it works without cheats, and what clients
+// are sent for its fixed words.
 func Register(s *player.Setup) error {
 	list, err := data.CommandList()
+	if err != nil {
+		return fmt.Errorf("helix: commands: %w", err)
+	}
+	enums, err := data.CommandEnums()
 	if err != nil {
 		return fmt.Errorf("helix: commands: %w", err)
 	}
@@ -101,6 +106,10 @@ func Register(s *player.Setup) error {
 			spec.Description, spec.Aliases = as.Description, as.OtherNames()
 		}
 		spec.Cheat = !as.WithoutCheats()
+		spec.Words = map[string]command.Word{}
+		for word, a := range as.FixedWords(enums) {
+			spec.Words[word] = command.Word{Argument: a.Name, List: string(a.Enum)}
+		}
 		if err := player.Commands(s).Add(Owner, spec); err != nil {
 			return err
 		}

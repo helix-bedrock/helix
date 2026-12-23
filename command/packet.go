@@ -141,7 +141,7 @@ func (b *listBuilder) param(m *Manager, t *table, src Source, p param, chain uin
 		}
 		out.Type = protocol.CommandArgSuffixed | uint32(i) //nolint:gosec // one suffix
 	case kindLiteral:
-		out.Type = protocol.CommandArgValid | protocol.CommandArgEnum | b.enum(p.literal, []string{p.literal})
+		out.Type = protocol.CommandArgValid | protocol.CommandArgEnum | b.enum(p.list, []string{p.literal})
 	case kindEnum:
 		values := m.optionsOf(t, p.enum, src)
 		if isDynamic(p.enum) {

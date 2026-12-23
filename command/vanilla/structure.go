@@ -143,9 +143,6 @@ func (structureMirror) Type() string { return commandenum.Mirror }
 // structureMirrors are the mirror names, by protocol.StructureMirror value.
 var structureMirrors = [...]string{commandword.None, commandword.X, commandword.Z, commandword.Xz}
 
-// Options are the four mirrors.
-func (structureMirror) Options(command.Source) []string { return structureMirrors[:] }
-
 // structureAnimation is an animation mode by name.
 type structureAnimation string
 
@@ -154,9 +151,6 @@ func (structureAnimation) Type() string { return commandenum.StructureAnimationM
 
 // structureAnimations are the animation names, by protocol animation mode minus one.
 var structureAnimations = [...]string{commandword.LayerByLayer, commandword.BlockByBlock}
-
-// Options are the two animations.
-func (structureAnimation) Options(command.Source) []string { return structureAnimations[:] }
 
 // indexOf is where s is in names, 0 if it is not.
 func indexOf(names []string, s string) uint8 {

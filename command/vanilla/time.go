@@ -3,6 +3,7 @@ package vanilla
 import (
 	"strconv"
 
+	"github.com/helix-bedrock/helix-data/commandenum"
 	"github.com/helix-bedrock/helix-data/commandname"
 	"github.com/helix-bedrock/helix-data/commandword"
 	"github.com/helix-bedrock/helix-data/messagekey"
@@ -12,7 +13,7 @@ import (
 )
 
 // /time set <time name or number>, /time add <number> and /time query
-// <daytime|gametime|day>, with BDS's messages. BDS's newer forms for single clocks are not
+// <time|daytime|gametime|day>, with BDS's messages. BDS's newer forms for single clocks are not
 // built, and the numbers BDS refuses were not checked.
 
 var timeSpec = command.Spec{
@@ -38,7 +39,7 @@ type timeAdd struct {
 	Amount int32           `cmd:"amount"`
 }
 
-// timeQuery is /time query <daytime|gametime|day>.
+// timeQuery is /time query <time|daytime|gametime|day>.
 type timeQuery struct {
 	Query command.Literal `cmd:"query"`
 	Time  timeQueried     `cmd:"time"`
@@ -48,6 +49,8 @@ type timeQuery struct {
 type timeQueried string
 
 const (
+	// queryTime is the time of the world's clock, which goes on counting day after day.
+	queryTime     timeQueried = commandword.Time
 	queryDaytime  timeQueried = commandword.Daytime
 	queryGametime timeQueried = commandword.Gametime
 	queryDay      timeQueried = commandword.Day
@@ -59,12 +62,7 @@ var timeLines = map[timeQueried]string{
 }
 
 // Type is the list's name.
-func (timeQueried) Type() string { return enumTimeQuery }
-
-// Options are what can be asked.
-func (timeQueried) Options(command.Source) []string {
-	return []string{string(queryDaytime), string(queryGametime), string(queryDay)}
-}
+func (timeQueried) Type() string { return commandenum.TimeQuery2 }
 
 // worldClock is the clock of the world the command runs in, with the host it belongs to.
 func worldClock(src command.Source, out *command.Output) (*player.Host, *daytime.Clock) {
@@ -120,7 +118,7 @@ func notNegative(out *command.Output, n int32) bool {
 	return false
 }
 
-// Run tells the time of day, the world's age or the day.
+// Run tells the clock's time, the time of day, the world's age or the day.
 func (c timeQuery) Run(src command.Source, out *command.Output) {
 	h, clock := worldClock(src, out)
 	if h == nil {
@@ -128,6 +126,9 @@ func (c timeQuery) Run(src command.Source, out *command.Output) {
 	}
 	var n int64
 	switch c.Time {
+	case queryTime:
+		out.Success(messagekey.CommandsTimeClockQueryTime, daytime.OverworldClockName, itoa(clock.Time()))
+		return
 	case queryGametime:
 		n = h.Overworld().CurrentTick()
 	case queryDay:

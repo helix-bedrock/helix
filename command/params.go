@@ -291,7 +291,9 @@ type param struct {
 	// none lets a target argument find nobody.
 	none    bool
 	literal string
-	enum    Enum
+	// list is the name of the list a literal is sent as.
+	list string
+	enum Enum
 	// typ is the value's Go type.
 	typ reflect.Type
 }
@@ -350,7 +352,8 @@ func paramOf(name string, t reflect.Type, literal string) (param, error) {
 		if literal == "" {
 			return param{}, fmt.Errorf("argument %s: a Literal needs its word in the cmd tag", name)
 		}
-		p.kind, p.literal = kindLiteral, strings.ToLower(literal)
+		word := strings.ToLower(literal)
+		p.kind, p.literal, p.list = kindLiteral, word, word
 	case t == typePosition:
 		p.kind = kindPosition
 	case t == typeBlockPosition:

@@ -21,14 +21,11 @@ type optScore struct{}
 // enum is the list's name.
 func (optScore) enum() string { return commandenum.OptionConditionScore }
 
-// scoreMatches is the word before the range of a score test. BDS's list of it goes by another name.
+// scoreMatches is the word before the range of a score test.
 type scoreMatches string
 
 // Type is the list's name.
-func (scoreMatches) Type() string { return enumScoreMatches }
-
-// Options is the one word.
-func (scoreMatches) Options(command.Source) []string { return []string{commandword.Matches} }
+func (scoreMatches) Type() string { return commandenum.ScoreRangeMode }
 
 // executeIfScore is /execute if|unless score <target> <objective> <operation> <source>
 // <objective> [chain].

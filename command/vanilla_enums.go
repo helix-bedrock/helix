@@ -7,9 +7,7 @@ import (
 	"sync"
 
 	"github.com/helix-bedrock/helix-data/commandenum"
-	"github.com/helix-bedrock/helix-data/commandword"
 	"github.com/helix-bedrock/helix-data/data"
-	"github.com/helix-bedrock/helix-data/effectname"
 	"github.com/helix-bedrock/helix/game/daytime"
 )
 
@@ -157,10 +155,10 @@ type PermissionLevel string
 // Type is BDS's name of the list.
 func (PermissionLevel) Type() string { return EnumPermissionLevel }
 
-// TimeSpec is a named time of day, from BDS's TimeSpec list.
+// TimeSpec is a named time of day.
 type TimeSpec string
 
-// Type is BDS's name of the list.
+// Type is Helix's name of the list: BDS takes any word there.
 func (TimeSpec) Type() string { return EnumTimeSpec }
 
 // FillMode is a fill mode, from BDS's FillMode list.
@@ -175,34 +173,8 @@ type SetBlockMode string
 // Type is BDS's name of the list.
 func (SetBlockMode) Type() string { return EnumSetBlockMode }
 
-// ownWords are the lists Helix sends in an order of its own, and the ones the command list of BDS
-// does not have.
+// ownWords are the lists the command list of BDS does not have.
 var ownWords = map[string][]string{
-	EnumDifficulty: {
-		commandword.Peaceful, commandword.Easy, commandword.Normal, commandword.Hard, commandword.P,
-		commandword.E, commandword.N, commandword.H,
-	},
-	EnumEffect: {
-		effectname.Speed, effectname.Slowness, effectname.Haste, effectname.MiningFatigue, effectname.Strength,
-		effectname.InstantHealth, effectname.InstantDamage, effectname.JumpBoost, effectname.Nausea,
-		effectname.Regeneration, effectname.Resistance, effectname.FireResistance, effectname.WaterBreathing,
-		effectname.Invisibility, effectname.Blindness, effectname.NightVision, effectname.Hunger,
-		effectname.Weakness, effectname.Poison, effectname.Wither, effectname.HealthBoost,
-		effectname.Absorption, effectname.Saturation, effectname.Levitation, effectname.FatalPoison,
-		effectname.ConduitPower, effectname.SlowFalling, effectname.BadOmen, effectname.VillageHero,
-		effectname.Darkness, effectname.TrialOmen, effectname.WindCharged, effectname.Weaving,
-		effectname.Oozing, effectname.Infested, effectname.RaidOmen, effectname.BreathOfTheNautilus,
-		effectname.Freezing,
-	},
-	EnumMirror: {
-		commandword.None, commandword.X, commandword.Z, commandword.Xz,
-	},
-	EnumHudElement: {
-		commandword.All, commandword.Paperdoll, commandword.Armor, commandword.Tooltips,
-		commandword.TouchControls, commandword.Crosshair, commandword.Hotbar, commandword.Health,
-		commandword.ProgressBar, commandword.Hunger, commandword.AirBubbles, commandword.HorseHealth,
-		commandword.StatusEffects, commandword.ItemText,
-	},
 	EnumTimeSpec: {
 		daytime.MarkerSunrise, daytime.MarkerDay, daytime.MarkerNoon,
 		daytime.MarkerSunset, daytime.MarkerNight, daytime.MarkerMidnight,

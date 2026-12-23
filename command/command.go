@@ -90,9 +90,16 @@ type Spec struct {
 	Hidden bool
 	// Cheat is a command that players may not run while the world's cheats are off.
 	Cheat bool
+	// Words is what clients are sent for the Literals of the overloads, by the word. One that is
+	// not in it goes by the word itself, as argument and as list.
+	Words map[string]Word
 	// Overloads are the ways to call it, tried in order.
 	Overloads []Runnable
 }
+
+// Word is what clients are sent for a Literal: which argument it is, and the name of the list it is
+// the only word of. It changes nothing about what is typed.
+type Word struct{ Argument, List string }
 
 // Command is a command ready to register, from a Spec (Define) or a Builder (Build).
 type Command struct {
@@ -137,6 +144,11 @@ func Define(spec Spec) (*Command, error) {
 		o, err := structOverload(r)
 		if err != nil {
 			return nil, fmt.Errorf("command: %s: overload %d: %w", spec.Name, i, err)
+		}
+		for i := range o.params {
+			if w, ok := spec.Words[o.params[i].literal]; ok && o.params[i].kind == kindLiteral {
+				o.params[i].name, o.params[i].list = w.Argument, w.List
+			}
 		}
 		c.overloads = append(c.overloads, o)
 	}
