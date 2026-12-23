@@ -112,9 +112,7 @@ func (s *Host) loadMachine(pos cube.Pos, saved map[string]any, spec *machineSpec
 	if c.brewing != nil {
 		c.brewing.load(saved)
 	}
-	delete(c.saved, disabledSlotsTag)
-	delete(c.saved, nbtkey.Items)
-	delete(c.saved, transferCooldownTag)
+	dropReadTags(c.saved, disabledSlotsTag, nbtkey.Items, transferCooldownTag)
 	return c
 }
 

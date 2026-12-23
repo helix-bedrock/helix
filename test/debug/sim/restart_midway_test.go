@@ -16,6 +16,16 @@ import (
 	"github.com/helix-bedrock/world/nbtkey"
 )
 
+// midway is a scene to stop in the middle: commands, and the box the end is looked at in.
+type midway struct {
+	// before sets it up and runs for set ticks, when there is any; start sets it going, all at once in a frozen world.
+	before, start []string
+	set           int64
+	// corner and size are the box.
+	corner cube.Pos
+	size   [3]int32
+}
+
 // midwayScene is the commands that set the scene of TestRestartMidway going, all at once in a frozen
 // world. Each thing stands 4 blocks from the next on a bedrock floor.
 var midwayScene = []string{
@@ -45,10 +55,15 @@ var midwayScene = []string{
 // again, and compares how everything ends with the same scene left alone: nothing is lost, doubled or stuck.
 func TestRestartMidway(t *testing.T) {
 	t.Parallel()
-	const settled = 700
-	want := midwayEnd(t, settled)
-	for _, at := range []int64{1, 3, 9, 30} {
-		got := midwayEnd(t, at, settled)
+	restartMidway(t, midway{start: midwayScene, corner: cube.Pos{0, 99, 0}, size: [3]int32{64, 30, 16}}, 700, 1, 3, 9, 30)
+}
+
+// restartMidway compares the scene after settled ticks with it stopped after each of stops ticks and started again.
+func restartMidway(t *testing.T, scene midway, settled int64, stops ...int64) {
+	t.Helper()
+	want := midwayEnd(t, scene, settled)
+	for _, at := range stops {
+		got := midwayEnd(t, scene, at, settled)
 		for _, k := range slices.Sorted(maps.Keys(want)) {
 			if got[k] != want[k] {
 				t.Errorf("stopped after %d ticks: %s is %q, want %q", at, k, got[k], want[k])
@@ -64,7 +79,7 @@ func TestRestartMidway(t *testing.T) {
 
 // midwayEnd runs the scene for each of runs in ticks, with a restart between two of them, and tells what is
 // there in the end by its place, entities by their kind.
-func midwayEnd(t *testing.T, runs ...int64) map[string]string {
+func midwayEnd(t *testing.T, scene midway, runs ...int64) map[string]string {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Minute)
 	defer cancel()
@@ -78,21 +93,15 @@ func midwayEnd(t *testing.T, runs ...int64) map[string]string {
 		clock := w.Dim.Scheduler()
 		clock.Freeze()
 		if i == 0 {
-			for _, line := range midwayScene {
-				if out := w.Server.RunCommandAndWait(line).Messages(); len(out) == 0 || !out[0].Success {
-					t.Errorf("%s: %+v", line, out)
-				}
+			if len(scene.before) > 0 {
+				runLines(t, w, scene.before)
+				sprint(t, clock, scene.set)
 			}
+			runLines(t, w, scene.start)
 		}
-		ran := make(chan world.SprintResult, 1)
-		if err := clock.Sprint(n, func(res world.SprintResult) { ran <- res }); err != nil {
-			t.Fatal(err)
-		}
-		if res := <-ran; !res.Complete {
-			t.Fatalf("ran %d of %d ticks", res.Ran, n)
-		}
+		sprint(t, clock, n)
 		if i == len(runs)-1 {
-			end = midwayState(ctx, t, w)
+			end = midwayState(ctx, t, w, scene)
 		}
 		if err := w.Close(); err != nil {
 			t.Fatal(err)
@@ -101,14 +110,36 @@ func midwayEnd(t *testing.T, runs ...int64) map[string]string {
 	return end
 }
 
-// midwayState is what stands in the scene's box: blocks and what they hold by place, entities counted by kind.
-func midwayState(ctx context.Context, t *testing.T, w *sim.World) map[string]string {
+// runLines runs commands that must all succeed.
+func runLines(t *testing.T, w *sim.World, lines []string) {
+	t.Helper()
+	for _, line := range lines {
+		if out := w.Server.RunCommandAndWait(line).Messages(); len(out) == 0 || !out[0].Success {
+			t.Errorf("%s: %+v", line, out)
+		}
+	}
+}
+
+// sprint runs exactly n ticks of a frozen world.
+func sprint(t *testing.T, clock *world.Scheduler, n int64) {
+	t.Helper()
+	ran := make(chan world.SprintResult, 1)
+	if err := clock.Sprint(n, func(res world.SprintResult) { ran <- res }); err != nil {
+		t.Fatal(err)
+	}
+	if res := <-ran; !res.Complete {
+		t.Fatalf("ran %d of %d ticks", res.Ran, n)
+	}
+}
+
+// midwayState is what stands in the box of scene: blocks and what they hold by place, entities counted by kind.
+func midwayState(ctx context.Context, t *testing.T, w *sim.World, scene midway) map[string]string {
 	t.Helper()
 	const name = "mystructure:midway"
-	size := [3]int32{64, 30, 16}
+	size, corner := scene.size, scene.corner
 	done := make(chan error, 1)
 	if err := w.Do(ctx, mcdb.ChunkPos{}, func(r *world.Region) {
-		w.Host.SaveStructureFrom(r, name, cube.Pos{0, 99, 0}, size, player.StructureSave{IncludeBlocks: true, IncludeEntities: true}, func(err error) { done <- err })
+		w.Host.SaveStructureFrom(r, name, corner, size, player.StructureSave{IncludeBlocks: true, IncludeEntities: true}, func(err error) { done <- err })
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -132,7 +163,7 @@ func midwayState(ctx context.Context, t *testing.T, w *sim.World) map[string]str
 	for cell, b := range s.Layers[0] {
 		z := cell % int(size[2])
 		y := cell / int(size[2]) % int(size[1])
-		pos := fmt.Sprintf("%d %d %d", cell/int(size[2])/int(size[1]), 99+y, z)
+		pos := fmt.Sprintf("%d %d %d", corner[0]+cell/int(size[2])/int(size[1]), corner[1]+y, corner[2]+z)
 		if b < 0 {
 			continue
 		}

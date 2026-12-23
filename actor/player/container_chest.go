@@ -510,11 +510,7 @@ func (e chestEntities) Load(pos cube.Pos, saved map[string]any) (world.BlockEnti
 			c.holdFrom(h)
 		}
 	}
-	// hx.LightMarker comes with items read light (counts only, hxdb): the chest reads them
-	// whole before it saves, so its saves must not carry the mark.
-	for _, k := range [...]string{nbtkey.Items, nbtkey.Findable, nbtkey.PairLead, nbtkey.PairX, nbtkey.PairZ, nbtkey.ForceUnpair, hx.LightMarker, hx.ItemsRefTag} {
-		delete(c.saved, k)
-	}
+	dropReadTags(c.saved, nbtkey.Items, nbtkey.Findable, nbtkey.PairLead, nbtkey.PairX, nbtkey.PairZ, nbtkey.ForceUnpair, hx.ItemsRefTag)
 	return c, true
 }
 

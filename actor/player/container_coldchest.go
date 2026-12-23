@@ -5,6 +5,7 @@ import (
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/nbt"
 	"github.com/helix-bedrock/world/cube"
+	"github.com/helix-bedrock/world/hx"
 	"github.com/helix-bedrock/world/nbtkey"
 )
 
@@ -252,6 +253,17 @@ func (e chestEntities) LoadRaw(pos cube.Pos, raw []byte) (world.BlockEntity, boo
 		c.goCold()
 	}
 	return c, true
+}
+
+// dropReadTags takes out of a loaded container's saved compound what the container keeps in its
+// own fields (tags), and hx.LightMarker, which comes with items read light (counts only, hxdb):
+// the container reads them whole before it saves, and a save with the mark leaves the stored
+// items as they were.
+func dropReadTags(saved map[string]any, tags ...string) {
+	delete(saved, hx.LightMarker)
+	for _, k := range tags {
+		delete(saved, k)
+	}
 }
 
 // notIDTag is every tag name but a block entity's id.
