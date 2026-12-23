@@ -461,6 +461,7 @@ func (p *Player) respawnShown(found mgl32.Vec3) mgl32.Vec3 {
 // health, hunger, saturation and exhaustion to their defaults, effects gone.
 func vanillaRespawn(p *Player, pos mgl32.Vec3) {
 	p.respawn = respawnNone
+	p.sleep.sinceRest.Store(restedTicks)
 	p.resetBody()
 	p.s.handlers.movement(p, moveTo(pos, p.entity.Rotation(), p.entity.Tick()))
 	// The players who saw it die still hold a dead body: lying down, its name at its feet and

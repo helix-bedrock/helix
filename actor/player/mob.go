@@ -58,6 +58,7 @@ func (s *Host) setUpMobs() {
 		s.actorShapes[t.Name] = readActorShape(t.Definition)
 		if t.Name == registry.Player {
 			s.playerEvents = definitionEvents(t.Definition)
+			s.insomnia = insomniaTicks(t.Definition)
 			continue
 		}
 		if len(t.Definition) == 0 {

@@ -1,10 +1,13 @@
 package player
 
 import (
+	"encoding/json"
 	"math"
 	"sync/atomic"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/entity/component"
+	"github.com/helix-bedrock/entity/state"
 	"github.com/helix-bedrock/helix/actor/mob"
 	"github.com/helix-bedrock/helix/block/blockuse"
 	"github.com/helix-bedrock/helix/game/daytime"
@@ -54,6 +57,9 @@ type sleepState struct {
 	bed    cube.Pos
 	// counter is BDS's SleepCounterComponent.
 	counter int32
+	// sinceRest is how many ticks ago the player last slept, which brings phantoms. The region
+	// counts it, the natural spawner of any region reads it.
+	sinceRest atomic.Int32
 	// info is sleepInfo's bits, for the global owner.
 	info atomic.Uint32
 	// wake is set by the global owner once the night is over: the player gets up at its next
@@ -418,6 +424,7 @@ func (p *Player) tickSleep() {
 			p.sleep.counter = 0
 		}
 	}
+	p.countSinceRest()
 	var info uint32
 	if !p.dead() && !p.spectating() {
 		info |= sleepCounts
@@ -429,6 +436,43 @@ func (p *Player) tickSleep() {
 		}
 	}
 	p.sleep.info.Store(info)
+}
+
+// restedTicks is sleepState.sinceRest of one asleep or just back from the dead.
+const restedTicks = 1
+
+// sinceRestTag is BDS's key for sleepState.sinceRest in a player's save.
+const sinceRestTag = "TimeSinceRest"
+
+// countSinceRest is BDS's count of the time without sleep: it stands still for a spectator and
+// starts again asleep and while the doInsomnia game rule is off.
+func (p *Player) countSinceRest() {
+	switch {
+	case p.spectating():
+	case p.sleep.asleep || !p.s.rules().DoInsomnia:
+		p.sleep.sinceRest.Store(restedTicks)
+	default:
+		p.sleep.sinceRest.Add(1)
+	}
+}
+
+// insomniaTicks is after how many ticks without sleep phantoms may come, from the player's entity
+// file; 0 for one without the component.
+func insomniaTicks(def json.RawMessage) int32 {
+	var f struct {
+		Entity struct {
+			Components map[string]json.RawMessage `json:"components"`
+		} `json:"minecraft:entity"`
+	}
+	if len(def) == 0 || json.Unmarshal(def, &f) != nil {
+		return 0
+	}
+	raw, ok := f.Entity.Components[component.InsomniaName]
+	conf := state.DefaultInsomnia()
+	if !ok || json.Unmarshal(raw, &conf) != nil {
+		return 0
+	}
+	return conf.Ticks()
 }
 
 // mode is the player's game mode with the world's put in for the default.

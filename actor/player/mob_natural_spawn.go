@@ -316,6 +316,38 @@ func (w *spawnWorld) Mobs(minX, minZ, maxX, maxZ int32, f func(identifier string
 	}
 }
 
+// Players implements spawn.World with every player online in this dimension, in any region, as
+// they were at the end of their last tick.
+func (w *spawnWorld) Players(f func(p spawn.Sleeper) bool) {
+	for _, p := range w.s.global.online() {
+		st := p.State()
+		if st.Region == nil || st.Region.Dimension() != w.d {
+			continue
+		}
+		at := positionAt(st.Position)
+		if !f(spawn.Sleeper{Pos: path.Vec3{X: at[0], Y: at[1], Z: at[2]}, SinceRest: p.sleep.sinceRest.Load(), Insomnia: w.s.insomnia}) {
+			return
+		}
+	}
+}
+
+// touchBoxes reports whether two boxes touch.
+func touchBoxes(a, b path.Box) bool {
+	return a.Min.X <= b.Max.X && a.Max.X >= b.Min.X && a.Min.Y <= b.Max.Y && a.Max.Y >= b.Min.Y && a.Min.Z <= b.Max.Z && a.Max.Z >= b.Min.Z
+}
+
+// MobsIn implements spawn.World for the region's mobs.
+func (w *spawnWorld) MobsIn(b path.Box, identifier string) int {
+	w.list = w.r.AppendEntitiesIn(w.list[:0], b.Min.X, b.Min.Z, b.Max.X, b.Max.Z)
+	n := 0
+	for _, e := range w.list {
+		if o, ok := e.Owner().(*Mob); ok && !o.gone && o.m.Type() == identifier && touchBoxes(o.m.Box(), b) {
+			n++
+		}
+	}
+	return n
+}
+
 func (w *spawnWorld) EntitiesIn(b path.Box) int {
 	w.list = w.r.AppendEntitiesIn(w.list[:0], b.Min.X-2, b.Min.Z-2, b.Max.X+2, b.Max.Z+2)
 	n := 0
@@ -327,7 +359,7 @@ func (w *spawnWorld) EntitiesIn(b path.Box) int {
 			v := e.Position()
 			bx = behavior.Box{Min: behavior.Vec3{X: v[0], Y: v[1], Z: v[2]}, Max: behavior.Vec3{X: v[0], Y: v[1], Z: v[2]}}
 		}
-		if bx.Min.X <= b.Max.X && bx.Max.X >= b.Min.X && bx.Min.Y <= b.Max.Y && bx.Max.Y >= b.Min.Y && bx.Min.Z <= b.Max.Z && bx.Max.Z >= b.Min.Z {
+		if touchBoxes(bx, b) {
 			n++
 		}
 	}

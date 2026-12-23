@@ -47,6 +47,9 @@ func (p *Player) load() (pos mgl32.Vec3, rot world.Rotation, ok bool, err error)
 	p.loadRaidOmen(data)
 	p.loadDeath(data)
 	p.loadShoulders(data)
+	if ticks, isInt := data[sinceRestTag].(int32); isInt {
+		p.sleep.sinceRest.Store(ticks)
+	}
 	if seed, isInt := data[enchantSeedTag].(int32); isInt {
 		p.enchant.seed, p.enchant.seeded = seed, true
 	}
@@ -167,6 +170,7 @@ func (p *Player) fillSaveData(data map[string]any, pos mgl32.Vec3, rot world.Rot
 	p.saveRaidOmen(data)
 	p.saveDeath(data)
 	p.saveShoulders(data)
+	data[sinceRestTag] = p.sleep.sinceRest.Load()
 	if p.enchant.seeded {
 		data[enchantSeedTag] = p.enchant.seed
 	}
@@ -206,6 +210,7 @@ func (p *Player) reviveOnJoin() mgl32.Vec3 {
 		p.attributes.set(kv.idx, kv.v)
 	}
 	p.respawn = respawnNone
+	p.sleep.sinceRest.Store(restedTicks)
 	sp := p.spawn
 	dim := p.s.overworld
 	if sp.set && sp.dim == spawnNether {

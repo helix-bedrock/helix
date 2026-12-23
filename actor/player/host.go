@@ -299,6 +299,8 @@ type Host struct {
 	// playerEvents is the events of the player's entity file (BDS's raid omen events), read
 	// at boot, which /event entity runs on a player. Read only after boot.
 	playerEvents map[string]struct{}
+	// insomnia is after how many ticks without sleep phantoms may come to a player.
+	insomnia int32
 	// actorShapes are the families and boxes of the entity types, by type. Written at boot.
 	actorShapes map[string]actorShape
 	// propertySync is a SyncActorProperty for each mob type with client-synced properties,
