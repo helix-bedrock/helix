@@ -891,6 +891,16 @@ func (t *Ticker) IsArm(block uint32) bool {
 	return int(block) < len(t.arms) && t.arms[block]
 }
 
+// ArmAlone reports whether block at pos is a piston's arm with no piston behind it. A piston in a
+// chunk that is not loaded counts as there. Runs: owner of the chunk.
+func (t *Ticker) ArmAlone(r *world.Region, pos cube.Pos, block uint32) bool {
+	if !t.IsArm(block) {
+		return false
+	}
+	b, ok := r.Block(pos.Side(pistonFaces[t.facingOf(block)].Opposite()), 0)
+	return ok && t.kind(b) != kindPiston
+}
+
 // armNeighbour removes an arm whose piston is gone and breaks a piston whose arm is
 // gone while it is out, as one breaks with the other in BDS.
 func (t *Ticker) armNeighbour(r *world.Region, pos cube.Pos, block uint32) {

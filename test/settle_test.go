@@ -86,6 +86,8 @@ func TestSetWithoutSupport(t *testing.T) {
 		{name: blockname.LitFurnace, end: blockname.LitFurnace, copied: blockname.Furnace},
 		{name: blockname.LitSmoker, end: blockname.LitSmoker, copied: blockname.Smoker},
 		{name: blockname.LitBlastFurnace, end: blockname.LitBlastFurnace, copied: blockname.BlastFurnace},
+		{name: blockname.PistonArmCollision, end: blockname.PistonArmCollision, half: true, notCloned: true},
+		{name: blockname.Lilac, end: air, drop: blockname.Lilac, half: true},
 		{name: blockname.WoodenDoor, end: blockname.WoodenDoor, half: true, cloned: true},
 		{name: blockname.Bed, end: blockname.Bed, half: true},
 		{name: blockname.Lilac, states: map[string]any{statename.UpperBlockBit: uint8(1)}, end: blockname.Lilac, half: true, notCloned: true},

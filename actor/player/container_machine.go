@@ -463,6 +463,8 @@ func (c *Chest) pullOne(r *world.Region, from *Chest) bool {
 
 // CircuitHooks are the blocks redstone answers for. Any may be nil.
 type CircuitHooks struct {
+	// ArmAlone says whether the block at pos is a piston's arm with no piston behind it.
+	ArmAlone func(r *world.Region, pos cube.Pos, block uint32) bool
 	// Use is a player using a block; false if it does nothing.
 	Use func(r *world.Region, pos cube.Pos, block uint32) bool
 	// Attack is a player starting to break a block.

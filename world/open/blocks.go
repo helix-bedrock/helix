@@ -114,6 +114,7 @@ func (w *World) HookCircuits(host *player.Host) {
 	c.SetGuard(host.CircuitGuard)
 	c.SetAchievements(circuit.AchievementHooks{HopperChanged: host.AwardSmeltEverything, PistonPulledBack: host.AwardInception})
 	host.SetCircuitHooks(player.CircuitHooks{
+		ArmAlone:      c.ArmAlone,
 		Use:           c.UseBlock,
 		Attack:        c.AttackBlock,
 		JukeboxPower:  c.SetJukeboxPower,

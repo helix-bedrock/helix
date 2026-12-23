@@ -316,6 +316,10 @@ func (t *Ticker) IsDoublePlant(block uint32) bool {
 	return s.kind == kindFoliage && foliageRule(s.crop) == ruleDouble
 }
 
+// SetHalf sets a half of a double plant without its other half, which a lower one set the usual way
+// brings along. Runs: owner of the chunk.
+func (t *Ticker) SetHalf(r *world.Region, pos cube.Pos, half uint32) { t.quietSet(r, pos, half) }
+
 // KeepsWater reports whether block is a live plant of the water: kelp, seagrass, a sea pickle or a
 // coral fan that is not dead. Set by a command, it brings its own water source, and set without a
 // hold it breaks by itself, leaving that water. Measured on BDS. Safe from any goroutine.

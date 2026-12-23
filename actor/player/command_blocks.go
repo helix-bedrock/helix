@@ -172,9 +172,12 @@ func (h *Host) TellCopiedBlock(r *world.Region, pos cube.Pos) {
 }
 
 // halfAlone reports whether block at pos is half of a door, a bed or a double plant without its
-// other half. One in a chunk that is not loaded counts as there. Runs: owner of the chunk.
+// other half, or a piston's arm without its piston. One in a chunk that is not loaded counts as there. Runs: owner of the chunk.
 func (h *Host) halfAlone(r *world.Region, pos cube.Pos, block uint32) bool {
 	blocks := h.reg.Blocks
+	if h.circuits.ArmAlone != nil && h.circuits.ArmAlone(r, pos, block) {
+		return true
+	}
 	if blockuse.IsBed(blocks, block) {
 		return !blockuse.BedWhole(blocks, r, pos, block)
 	}

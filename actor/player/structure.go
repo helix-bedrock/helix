@@ -454,8 +454,8 @@ func (pl *structurePlacement) placeLayer(r *world.Region, layer int32) (placed [
 }
 
 // settleAll settles every placed cell and tells its neighbours, once all of them are there. Half a
-// door, bed or double plant that came without the other half is taken away with no drop, as BDS
-// does. Runs: owner of the cells.
+// door, bed or double plant that came without the other half, and a piston's arm without its
+// piston, is taken away with no drop, as BDS does. Runs: owner of the cells.
 func (pl *structurePlacement) settleAll(r *world.Region, placed []cube.Pos) {
 	for _, pos := range placed {
 		if b, ok := r.Block(pos, 0); ok && pl.s.halfAlone(r, pos, b) {
@@ -525,7 +525,11 @@ func (pl *structurePlacement) placeCell(r *world.Region, i int32, pos cube.Pos) 
 			// The water goes first: a sea pickle set without it is dead.
 			r.SetBlock(pos, 1, b1)
 		}
-		r.SetBlock(pos, 0, b0)
+		if s.farm != nil && s.farm.IsDoublePlant(b0) {
+			s.farm.SetHalf(r, pos, b0)
+		} else {
+			r.SetBlock(pos, 0, b0)
+		}
 		if !has1 {
 			r.SetBlock(pos, 1, air)
 		}
