@@ -7,7 +7,6 @@ import (
 	"github.com/helix-bedrock/helix/command"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
-	"github.com/helix-bedrock/world/mcdb"
 )
 
 // /setblock and /fill as BDS 1.26.70 has them: messages, limits and order checked on the
@@ -38,18 +37,7 @@ func spaceOf(src command.Source) (blockSpace, bool) {
 // before, so a loaded chunk that nothing ticks (beside a simulation zone, a declared spawn or
 // map area) counts as out of the world. While the world's ticks are frozen nothing ticks, and
 // loaded is enough.
-func (s blockSpace) loaded(b box) bool {
-	frozen := !s.r.Simulating()
-	for x := b.lo[0] >> 4; x <= b.hi[0]>>4; x++ {
-		for z := b.lo[2] >> 4; z <= b.hi[2]>>4; z++ {
-			recent, ok := s.r.ChunkTicked(mcdb.ChunkPos{int32(x), int32(z)}) //nolint:gosec // block X and Z fit int32 chunks
-			if !ok || !recent && !frozen {
-				return false
-			}
-		}
-	}
-	return true
-}
+func (s blockSpace) loaded(b box) bool { return player.AreaTicking(s.r, b.lo, b.hi) }
 
 // inArea reports whether the block at pos is in a chunk a command may use (blockSpace.loaded)
 // in the source's dimension.

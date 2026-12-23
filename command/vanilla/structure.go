@@ -322,6 +322,7 @@ func runStructureLoad(src command.Source, out *command.Output, a structureLoadAr
 		return
 	}
 	o := player.StructureLoad{
+		Name:            a.name,
 		IncludeEntities: !a.entities.Set || a.entities.Value,
 		IncludeBlocks:   !a.blocks.Set || a.blocks.Value,
 		Waterlogged:     a.waterlogged.Set && a.waterlogged.Value,

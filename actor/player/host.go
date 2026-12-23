@@ -321,6 +321,8 @@ type Host struct {
 	trackers *trackDB
 	// structures are the saved structures structure blocks and /structure share.
 	structures *structureStore
+	// queue holds the structure loads that are not finished.
+	queue      structureQueue
 	mapPalette *mapPalette
 	// globalTicks counts the global owner's ticks, for saving maps.
 	globalTicks uint64
@@ -418,6 +420,7 @@ func NewHost(conf HostConfig, setup *Setup) (*Host, error) {
 	}
 	h.setUpScoreboard(conf.Scoreboard, conf.Overworld, conf.Nether, conf.End)
 	h.startTickingAreas(conf.TickingAreas)
+	h.startStructureQueue()
 	h.setUpCommands()
 	if h.operators != nil {
 		h.operators.OnChange(h.operatorsChanged)

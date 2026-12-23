@@ -111,6 +111,7 @@ type regionSpawnKey struct{}
 // SpawnTick runs the natural spawner on a ticking chunk, BDS's spawner tick for one chunk.
 // Runs: owner of the region.
 func (s *Host) SpawnTick(r *world.Region, pos mcdb.ChunkPos) {
+	s.tickStructureQueue(r, pos)
 	if s.villages != nil {
 		s.villages.chunkTick(r, pos)
 	}

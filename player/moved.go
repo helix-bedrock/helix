@@ -118,6 +118,11 @@ type AnyEntity = moved.AnyEntity
 // AreaEffectCloud is player.AreaEffectCloud.
 type AreaEffectCloud = moved.AreaEffectCloud
 
+// AreaTicking is player.AreaTicking.
+func AreaTicking(a0 *world.Region, a1 cube.Pos, a2 cube.Pos) bool {
+	return moved.AreaTicking(a0, a1, a2)
+}
+
 // ArmorEquipEvent is player.ArmorEquipEvent.
 type ArmorEquipEvent = moved.ArmorEquipEvent
 

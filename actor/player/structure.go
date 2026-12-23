@@ -13,6 +13,7 @@ import (
 	"github.com/helix-bedrock/helix/game/structure"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
+	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/world/chunk"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
@@ -269,9 +270,8 @@ func (s *Host) paletteEntry(id uint32) map[string]any {
 // eachStructureChunk runs part for every chunk column the box lo..hi touches, on the region
 // owning it: at once for chunks r holds, through RunAt for the others. done runs once, after
 // every part, on the region that ran the last. The chunks beside the box and up to around blocks
-// from it get their part too, but only when loaded. local reports whether r held every chunk, so
-// all of it ran before the call returned. Runs: owner of r.
-func eachStructureChunk(r *world.Region, lo, hi cube.Pos, around int, part func(o *world.Region, cx, cz int32), done func(o *world.Region)) (local bool) {
+// from it get their part too, but only when loaded. Runs: owner of r.
+func eachStructureChunk(r *world.Region, lo, hi cube.Pos, around int, part func(o *world.Region, cx, cz int32), done func(o *world.Region)) {
 	cx0, cx1 := int32(lo[0]>>4), int32(hi[0]>>4) //nolint:gosec // inside the world's edge
 	cz0, cz1 := int32(lo[2]>>4), int32(hi[2]>>4) //nolint:gosec // inside the world's edge
 	inBox := func(cx, cz int32) bool { return cx >= cx0 && cx <= cx1 && cz >= cz0 && cz <= cz1 }
@@ -284,7 +284,6 @@ func eachStructureChunk(r *world.Region, lo, hi cube.Pos, around int, part func(
 			done(o)
 		}
 	}
-	local = true
 	for cx := ax0; cx <= ax1; cx++ {
 		for cz := az0; cz <= az1; cz++ {
 			at := mcdb.ChunkPos{cx, cz}
@@ -299,10 +298,9 @@ func eachStructureChunk(r *world.Region, lo, hi cube.Pos, around int, part func(
 			}
 			switch {
 			case inBox(cx, cz):
-				local = false
 				r.Dimension().RunAt(at, run)
 			case !r.Owns(at) && r.Dimension().RunIfLoaded(at, run):
-				local = false
+				// Runs there.
 			default:
 				finish(r)
 			}
@@ -310,11 +308,14 @@ func eachStructureChunk(r *world.Region, lo, hi cube.Pos, around int, part func(
 	}
 	// The caller's own count goes last, so done never runs before every part was handed out.
 	finish(r)
-	return local
 }
 
 // StructureLoad is how LoadStructureAt places a structure, as /structure load's arguments.
 type StructureLoad struct {
+	// Name is the name the structure is saved under. A load that has to wait is saved with the
+	// world by it and takes what is saved then. Empty for a structure without one: such a load
+	// waits in memory only.
+	Name string
 	// Rotation is quarter turns clockwise, 0 to 3; Mirror protocol.StructureMirrorNone,
 	// XAxis, ZAxis or BothAxes. The mirror goes first.
 	Rotation, Mirror uint8
@@ -359,16 +360,27 @@ type structurePlacement struct {
 }
 
 // LoadStructureAt places a structure with its lowest corner at at, as /structure load and
-// structure blocks do. queued is true when it is not all placed now: chunks of other regions
-// take their part on their next tick, and an animated load places over time. Runs: owner of
-// r.
+// structure blocks do. queued is true when its area is not all loaded and ticking: the load
+// then waits until it is, also over a restart, and places everything at once. An animated load
+// starts on the next tick. Runs: owner of r.
 func (s *Host) LoadStructureAt(r *world.Region, t *mcdb.StructureTemplate, at cube.Pos, o StructureLoad) (queued bool) {
 	pl := s.newPlacement(t, at, o)
-	if o.AnimationMode != 0 && o.AnimationTicks > 0 {
-		pl.animate(r)
-		return true
+	lo, hi := pl.box()
+	ready := AreaTicking(r, lo, hi)
+	l := &queuedStructure{req: o.request(mcdb.Dimension(s.dimensionID(r.Dimension())), t, at), owner: o.Owner}
+	if ready && !l.req.Animated() {
+		pl.placeAll(r)
+		return false
 	}
-	return !pl.placeAll(r)
+	if l.req.Name == "" {
+		l.t = t
+	}
+	if ready {
+		l.req.Running, l.req.QueuedAt = true, r.CurrentTick()
+		l.start(pl)
+	}
+	s.queueStructure(l)
+	return !ready
 }
 
 // newPlacement resolves the palette, turned, for a load.
@@ -411,27 +423,22 @@ func (s *Host) turnedBlock(e map[string]any, turn structure.Turn) (uint32, bool)
 	return id, true
 }
 
-// placeAll places every cell now, then the entities. It reports whether r held every chunk,
-// so all of it is placed now.
-func (pl *structurePlacement) placeAll(r *world.Region) bool {
+// placeAll places every cell now, then the entities. BDS sets every cell first and tells the
+// neighbours afterwards, in one pass, so support and connection checks see the whole
+// structure. Runs: owner of r, which holds every chunk of the box.
+func (pl *structurePlacement) placeAll(r *world.Region) {
+	updateAll(r, pl.placeLayer(r, -1))
+	pl.placeEntities(r)
+}
+
+// placeLayer places the cells of one placed y layer, all of them for -1, chunk by chunk, and
+// returns the cells it set. Runs: owner of r, which holds every chunk of the box.
+func (pl *structurePlacement) placeLayer(r *world.Region, layer int32) (placed []cube.Pos) {
 	lo, hi := pl.box()
-	// BDS sets every cell first and tells the neighbours afterwards, in one pass, so
-	// support and connection checks see the whole structure. Chunks of other regions get
-	// their pass when their own cells are set.
-	var local []cube.Pos
-	return eachStructureChunk(r, lo, hi, 0, func(o *world.Region, cx, cz int32) {
-		placed := pl.placeChunk(o, cx, cz, -1)
-		if o == r {
-			local = append(local, placed...)
-			return
-		}
-		updateAll(o, placed)
-	}, func(o *world.Region) {
-		if o == r {
-			updateAll(r, local)
-		}
-		pl.placeEntities(o)
-	})
+	eachStructureChunk(r, lo, hi, 0, func(o *world.Region, cx, cz int32) {
+		placed = append(placed, pl.placeChunk(o, cx, cz, layer)...)
+	}, func(*world.Region) {})
+	return placed
 }
 
 // updateAll tells the neighbours of every placed cell. Runs: owner of the cells.
@@ -602,36 +609,6 @@ func (pl *structurePlacement) placeEntities(r *world.Region) {
 	}
 }
 
-// animate places the structure over AnimationTicks: layer by layer from the lowest placed
-// y up, or block by block in cell order, then the entities. Each step runs on a later tick,
-// counted through RunAt on the box's first chunk. Runs: owner of r.
-func (pl *structurePlacement) animate(r *world.Region) {
-	steps := pl.animationSteps()
-	if len(steps) == 0 {
-		pl.placeEntities(r)
-		return
-	}
-	lo, _ := pl.box()
-	anchor := world.ChunkPos(int32(lo[0]), int32(lo[2])) //nolint:gosec // inside the world's edge
-	d := r.Dimension()
-	var tick int64
-	next := 0
-	var run func(o *world.Region)
-	run = func(o *world.Region) {
-		tick++
-		for next < len(steps) && steps[next].tick <= tick {
-			pl.placeStep(o, steps[next])
-			next++
-		}
-		if next >= len(steps) {
-			pl.placeEntities(o)
-			return
-		}
-		d.RunAt(anchor, run)
-	}
-	d.RunAt(anchor, run)
-}
-
 // animationStep is one step of an animated load: a placed y layer (cell -1) or one cell
 // (layer -1), placed on its tick, counted from the load.
 type animationStep struct {
@@ -647,7 +624,7 @@ type animationStep struct {
 func (pl *structurePlacement) animationSteps() []animationStep {
 	total := int64(pl.o.AnimationTicks)
 	var steps []animationStep
-	if pl.o.AnimationMode == 1 {
+	if pl.o.AnimationMode == protocol.AnimationModeLayers {
 		layers := int64(pl.size[1])
 		for k := int64(1); k <= layers; k++ {
 			steps = append(steps, animationStep{tick: ceilDiv(k*total, layers), layer: int32(k - 1), cell: -1}) //nolint:gosec // a layer fits int32
@@ -667,31 +644,32 @@ func (pl *structurePlacement) animationSteps() []animationStep {
 	return steps
 }
 
+// cellsAt is how many cells had their turn after a number of ticks of an animated load, whole
+// layers in layer mode: what a restart goes on after.
+func (pl *structurePlacement) cellsAt(tick int64) int32 {
+	total, n := int64(pl.o.AnimationTicks), int64(len(pl.cells))
+	if pl.o.AnimationMode == protocol.AnimationModeLayers {
+		layers := int64(pl.size[1])
+		return int32(tick * layers / total * (n / layers)) //nolint:gosec // cells fit int32
+	}
+	return int32(tick * n / total) //nolint:gosec // cells fit int32
+}
+
 // ceilDiv is a/b rounded up, for a >= 0 and b > 0.
 func ceilDiv(a, b int64) int64 { return (a + b - 1) / b }
 
-// placeStep places one step of an animated load, each chunk on its owner.
+// placeStep places one step of an animated load. Runs: owner of r, which holds every chunk of
+// the box.
 func (pl *structurePlacement) placeStep(r *world.Region, st animationStep) {
-	if st.cell >= 0 {
-		c := pl.cells[st.cell]
-		pos := pl.at.Add(cube.Pos{int(c[0]), int(c[1]), int(c[2])})
-		place := func(o *world.Region) {
-			if pl.o.IncludeBlocks && pl.placeCell(o, st.cell, pos) {
-				o.UpdateNeighbours(pos)
-			}
-		}
-		if _, ok := r.Block(pos, 0); ok {
-			place(r)
-			return
-		}
-		r.Dimension().RunAt(world.ChunkPos(int32(pos[0]), int32(pos[2])), place) //nolint:gosec // inside the world's edge
+	if st.cell < 0 {
+		updateAll(r, pl.placeLayer(r, st.layer))
 		return
 	}
-	lo, hi := pl.box()
-	lo[1], hi[1] = lo[1]+int(st.layer), lo[1]+int(st.layer)
-	eachStructureChunk(r, lo, hi, 0, func(o *world.Region, cx, cz int32) {
-		updateAll(o, pl.placeChunk(o, cx, cz, st.layer))
-	}, func(*world.Region) {})
+	c := pl.cells[st.cell]
+	pos := pl.at.Add(cube.Pos{int(c[0]), int(c[1]), int(c[2])})
+	if pl.o.IncludeBlocks && pl.placeCell(r, st.cell, pos) {
+		r.UpdateNeighbours(pos)
+	}
 }
 
 // structureBlockSave is a structure block's Save mode at work: the box from the block plus
@@ -728,10 +706,11 @@ func (s *Host) structureBlockLoad(r *world.Region, pos cube.Pos, sb *StructureBl
 	}
 	at := pos.Add(cube.Pos{int(sb.Offset[0]), int(sb.Offset[1]), int(sb.Offset[2])})
 	s.LoadStructureAt(r, t, at, StructureLoad{
+		Name:     sb.Name,
 		Rotation: sb.Rotation, Mirror: sb.Mirror,
 		IncludeEntities: !sb.IgnoreEntities, IncludeBlocks: !sb.RemoveBlocks,
 		Waterlogged: sb.Waterlogged, Integrity: sb.Integrity, Seed: seed,
-		AnimationMode: sb.AnimationMode, AnimationTicks: int32(sb.AnimationSeconds * 20),
+		AnimationMode: sb.AnimationMode, AnimationTicks: int32(sb.AnimationSeconds * ticksPerSecond),
 		Owner: sb.LastTouched,
 	})
 }

@@ -53,6 +53,7 @@ func TestStructureSaveLoad(t *testing.T) {
 	}
 	ticket := d.KeepLoaded(world.Chunks(mcdb.ChunkPos{}), true)
 	defer ticket.Release()
+	freeze(d)
 	at := cube.Pos{1, 10, 1}
 	runIn(t, d, func(r *world.Region) {
 		r.SetBlock(at, 0, stone)
