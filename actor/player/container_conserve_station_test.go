@@ -40,7 +40,8 @@ var conserveStations = []stationBlock{
 	{cube.Pos{2, 1, 2}, blockname.Anvil, ContainerAnvil}, {cube.Pos{3, 1, 2}, blockname.Grindstone, ContainerGrindstone},
 	{cube.Pos{4, 1, 2}, blockname.SmithingTable, ContainerSmithingTable}, {cube.Pos{5, 1, 2}, blockname.Loom, ContainerLoom},
 	{cube.Pos{6, 1, 2}, blockname.CraftingTable, ContainerCraftingTable}, {cube.Pos{7, 1, 2}, blockname.CartographyTable, ContainerCartography},
-	{cube.Pos{8, 1, 2}, blockname.EnchantingTable, ContainerEnchantingTable},
+	{cube.Pos{8, 1, 2}, blockname.EnchantingTable, ContainerEnchantingTable}, {cube.Pos{9, 1, 2}, blockname.StonecutterBlock, ContainerStonecutter},
+	{cube.Pos{10, 1, 2}, blockname.Beacon, ContainerBeacon},
 }
 
 // total is every item there is.
@@ -146,6 +147,15 @@ func (s *stationsScene) step(t *testing.T, r *world.Region) string {
 		return fmt.Sprint("trade ", p.openTrade(r, s.villager))
 	case 4:
 		b := s.stations[c.rng.IntN(len(s.stations))]
+		if c.rng.IntN(2) == 0 {
+			// Only the station goes, and without a drop of its own.
+			x := NewExplosion(blockCenter(b.at), 1)
+			x.Spares = func(name string) bool { return name != b.name }
+			p.s.Explode(r, x)
+			for _, pl := range []*Player{s.one.p, s.two.p} {
+				pl.attributes.set(attrHealth, 20)
+			}
+		}
 		r.SetBlock(b.at, 0, p.s.reg.Blocks.Air())
 		p.tickStation()
 		setNamed(t, p, r, b.at, b.name, nil)
@@ -220,9 +230,11 @@ func TestStationsConserve(t *testing.T) {
 	conts := []byte{protocol.ContainerAnvilInput, protocol.ContainerAnvilMaterial, protocol.ContainerGrindstoneInput, protocol.ContainerGrindstoneAdditional,
 		protocol.ContainerSmithingTableInput, protocol.ContainerSmithingTableMaterial, protocol.ContainerSmithingTableTemplate,
 		protocol.ContainerLoomInput, protocol.ContainerLoomDye, protocol.ContainerLoomMaterial, protocol.ContainerCartographyInput, protocol.ContainerCartographyAdditional,
-		protocol.ContainerEnchantingInput, protocol.ContainerEnchantingMaterial, protocol.ContainerTradeTwoIngredientOne, protocol.ContainerTradeTwoIngredientTwo, protocol.ContainerCraftingInput}
+		protocol.ContainerEnchantingInput, protocol.ContainerEnchantingMaterial, protocol.ContainerTradeTwoIngredientOne, protocol.ContainerTradeTwoIngredientTwo, protocol.ContainerCraftingInput,
+		protocol.ContainerStonecutterInput, protocol.ContainerBeaconPayment}
 	slots := []byte{anvilFirstSlot, anvilSecondSlot, grindstoneFirstSlot, grindstoneSecondSlot, 51, 52, 53, loomBannerSlot, loomDyeSlot, loomMaterialSlot,
-		cartographyInputSlot, cartographyAdditionalSlot, enchantInputSlot, enchantLapisSlot, tradeSlotA, tradeSlotB, 35}
+		cartographyInputSlot, cartographyAdditionalSlot, enchantInputSlot, enchantLapisSlot, tradeSlotA, tradeSlotB, 35, stonecutterSlot, beaconPaymentSlot}
+	p.s.rules().DoTileDrops = false
 	did, crafts := map[string]int{}, 0
 	for seed := range conserveSeeds {
 		dice := rand.New(rand.NewPCG(uint64(seed), 11)) //nolint:gosec // a test's dice
