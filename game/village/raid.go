@@ -104,8 +104,15 @@ func (v *Village) raiderHealth() float32 {
 func (m *Manager) publishRaids() {
 	var l []RaidView
 	for _, v := range m.villages {
-		if v.raid != nil {
-			l = append(l, v.view())
+		if v.raid == nil {
+			v.raided.Store(notRaided)
+			continue
+		}
+		l = append(l, v.view())
+		if v.raid.Status() == raid.Ongoing {
+			v.raided.Store(raidOngoing)
+		} else {
+			v.raided.Store(raidDecided)
 		}
 	}
 	if l == nil {
@@ -113,6 +120,23 @@ func (m *Manager) publishRaids() {
 		return
 	}
 	m.raids.Store(&l)
+}
+
+// What a village tells its dwellers of its raid.
+const (
+	// notRaided is a village without a raid.
+	notRaided int32 = iota
+	// raidOngoing is a raid not decided yet, its first wave perhaps still to come.
+	raidOngoing
+	// raidDecided is a raid won or lost whose bar still shows.
+	raidDecided
+)
+
+// Raid reports whether the village has a raid, and whether that is still undecided, as at the
+// end of the raid's last tick. Safe from any goroutine.
+func (v *Village) Raid() (exists, running bool) {
+	now := v.raided.Load()
+	return now != notRaided, now == raidOngoing
 }
 
 // Raids are the dimension's raids, nil when there is none. The caller must not change them.

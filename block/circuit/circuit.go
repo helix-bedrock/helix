@@ -124,6 +124,8 @@ type Ticker struct {
 	noteAbove, noteBelow []uint8
 	// entityBox is how plates see entities.
 	entityBox hook[EntityBoxFunc]
+	// bellHeard is who is told of a bell that warns.
+	bellHeard hook[BellHeardFunc]
 	cartBox   hook[CartBoxFunc]
 	// plateBox is how plates and buttons see entities, if it differs from entityBox. isArrow
 	// picks out what presses wood buttons.

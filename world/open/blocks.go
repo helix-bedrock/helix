@@ -107,6 +107,7 @@ func (w *World) HookCircuits(host *player.Host) {
 	c.SetMovedShape(host.MovedShape)
 	c.SetGround(host.PistonGround)
 	c.SetCartBox(host.CartBox)
+	c.SetBellHeard(host.BellHeard)
 	c.SetPowerTNT(host.PowerTNT)
 	c.SetPowerStructure(host.PowerStructureBlock)
 	c.SetCommandBlocks(host.PowerCommandBlock, host.TickCommandBlock)

@@ -391,8 +391,17 @@ func (m *Mob) Hide() (hiding, triggered, ok bool) {
 // SetHide replaces the HideComponent's flags.
 func (m *Mob) SetHide(hiding, triggered bool) { m.dw.hiding, m.dw.triggered = hiding, triggered }
 
-// Raid reports a raid on the mob's village. Raids are not built.
-func (m *Mob) Raid() (exists, running bool) { return false, false }
+// Raid reports a raid on the mob's village, and whether it is still undecided.
+func (m *Mob) Raid() (exists, running bool) {
+	if m.dw.village == nil {
+		return false, false
+	}
+	return m.dw.village.Raid()
+}
+
+// HearBell sends a mob with minecraft:hide in because a bell rang near it. Runs: the mob's
+// region, outside its think.
+func (m *Mob) HearBell() { m.dw.triggered = true }
 
 // HasVillage reports that the mob's village is loaded.
 func (m *Mob) HasVillage() bool { return m.dw.village != nil }

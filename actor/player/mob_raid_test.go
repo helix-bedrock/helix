@@ -177,3 +177,35 @@ func TestNoRaidCostsNothing(t *testing.T) {
 		}
 	})
 }
+
+// TestVillagersHide checks a bell sends a villager in for a while, and a raid until it is over.
+func TestVillagersHide(t *testing.T) {
+	t.Parallel()
+	p, d, mgr := raidWorld(t, func(*Setup) {})
+	hides := func(r *world.Region) (raided, rung bool) {
+		for _, e := range r.AppendEntities(nil) {
+			if m, ok := e.Owner().(*Mob); ok && m.m.Type() == entityname.VillagerV2 {
+				raided, rung, _ = m.m.Hide()
+			}
+		}
+		return raided, rung
+	}
+	onRegion(d, func(r *world.Region) {
+		p.s.BellHeard(r, world.BlockAt(p.feet().Add(mgl32.Vec3{0, bellHeight + 3, 0})))
+		if _, rung := hides(r); rung {
+			t.Error("heard a bell far above")
+		}
+		p.s.BellHeard(r, world.BlockAt(p.feet()))
+		if raided, rung := hides(r); raided || !rung {
+			t.Error("did not hear the bell")
+		}
+	})
+	waitVillage(t, p, d, func(r *world.Region) bool { _, rung := hides(r); return !rung })
+	onRegion(d, func(r *world.Region) {
+		v, _ := mgr.NearestView(vec(p.feet()), -1)
+		mgr.StartRaid(r, v.Bounds().Min)
+	})
+	waitVillage(t, p, d, func(r *world.Region) bool { raided, _ := hides(r); return raided })
+	p.s.difficulty.Store(difficultyPeaceful)
+	waitVillage(t, p, d, func(r *world.Region) bool { raided, _ := hides(r); return !raided && mgr.Raids() == nil })
+}

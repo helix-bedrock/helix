@@ -134,6 +134,8 @@ type RailConfig struct {
 type BellConfig struct {
 	// RingTicks is where a bell's count stops it. A ringing bell counts two a tick.
 	RingTicks int32
+	// WarnTicks is how long after it sent mobs in hiding a bell rings without doing so again.
+	WarnTicks int32
 }
 
 // CrafterConfig is how crafters behave.
@@ -171,7 +173,7 @@ func DefaultConfig() Config {
 		Piston:     PistonConfig{PushLimit: 12, Step: 0.5},
 		Tripwire:   TripwireConfig{Delay: 10, HookReach: 42},
 		Rail:       RailConfig{DetectorDelay: 20},
-		Bell:       BellConfig{RingTicks: 50},
+		Bell:       BellConfig{RingTicks: 50, WarnTicks: 300},
 		Crafter:    CrafterConfig{ShowTicks: 6},
 		TNT:        TNTConfig{Power: 4, Fuse: 80, BlastFuseMin: 10, BlastFuseMax: 40},
 	}
@@ -206,6 +208,7 @@ func (c Config) sane() Config {
 	c.Tripwire.HookReach = max(1, min(c.Tripwire.HookReach, hookReachLimit))
 	c.Rail.DetectorDelay = max(c.Rail.DetectorDelay, minTicks)
 	c.Bell.RingTicks = max(c.Bell.RingTicks, 1)
+	c.Bell.WarnTicks = max(c.Bell.WarnTicks, 0)
 	c.Crafter.ShowTicks = max(c.Crafter.ShowTicks, 1)
 	c.TNT.Fuse = max(c.TNT.Fuse, 0)
 	c.TNT.BlastFuseMin = max(c.TNT.BlastFuseMin, 0)

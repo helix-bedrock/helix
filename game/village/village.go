@@ -152,6 +152,8 @@ type Village struct {
 	// it was when the raid began.
 	raid     *raid.Raid
 	raidArea behavior.Box
+	// raided is what Raid reports, notRaided to raidDecided.
+	raided atomic.Int32
 	// nextBell is the tick from which the bells may ring for the raid again.
 	nextBell int64
 }

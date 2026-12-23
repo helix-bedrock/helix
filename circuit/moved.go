@@ -22,6 +22,9 @@ type AchievementHooks = moved.AchievementHooks
 // BellConfig is circuit.BellConfig.
 type BellConfig = moved.BellConfig
 
+// BellHeardFunc is circuit.BellHeardFunc.
+type BellHeardFunc = moved.BellHeardFunc
+
 // CartBoxFunc is circuit.CartBoxFunc.
 type CartBoxFunc = moved.CartBoxFunc
 

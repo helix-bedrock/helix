@@ -29,7 +29,15 @@ type bellEntity struct {
 	dir     int32
 	ringing bool
 	powered bool
+	// quiet counts down the ticks until the bell warns again.
+	quiet int32
 }
+
+// BellHeardFunc is told of a bell that rang to warn whoever is near. Runs: owner of r.
+type BellHeardFunc func(r *world.Region, pos cube.Pos)
+
+// SetBellHeard sets what bells that warn call. Safe while the world ticks.
+func (t *Ticker) SetBellHeard(fn BellHeardFunc) { t.bellHeard.set(fn) }
 
 // loadBell brings back a bell's block entity.
 func (t *Ticker) loadBell(saved map[string]any) *bellEntity {
@@ -64,6 +72,7 @@ func (e *bellEntity) NetworkData(pos cube.Pos) map[string]any { return e.SaveDat
 // TickBlockEntity is BDS's bell tick: the count, then a ring if power just came. Power
 // rings it the way its state faces.
 func (e *bellEntity) TickBlockEntity(r *world.Region, pos cube.Pos) {
+	e.quiet = max(e.quiet-1, 0)
 	e.ticks++
 	if e.ringing {
 		e.ticks++
@@ -85,14 +94,15 @@ func (e *bellEntity) TickBlockEntity(r *world.Region, pos cube.Pos) {
 	}
 	e.powered = true
 	if block, ok := r.Block(pos, 0); ok && e.t.kind(block) == kindBell {
-		e.ring(r, pos, block, intState(e.t.blocks.States(block), statename.Direction))
+		e.ring(r, pos, block, intState(e.t.blocks.States(block), statename.Direction), true)
 	}
 }
 
-// ring is BDS's ring: the sound and the toggle, which tells the neighbours. Villagers
-// and raiders hearing it come with mobs. BDS sends the block entity only when power rang
+// ring is BDS's ring: the sound and the toggle, which tells the neighbours. BDS sends the block entity only when power rang
 // it; it goes out every time here, so everyone swings the bell the same way.
-func (e *bellEntity) ring(r *world.Region, pos cube.Pos, block uint32, dir int32) {
+// With warn it tells those near to hide, unless it did so a moment ago; a village's own bells
+// ring without.
+func (e *bellEntity) ring(r *world.Region, pos cube.Pos, block uint32, dir int32, warn bool) {
 	e.ticks, e.ringing, e.dir = 0, true, dir
 	r.Broadcast(pos, &packet.LevelSoundEvent{
 		SoundType: packet.SoundEventBell,
@@ -102,6 +112,10 @@ func (e *bellEntity) ring(r *world.Region, pos cube.Pos, block uint32, dir int32
 	toggled := !bitState(e.t.blocks.States(block), statename.ToggleBit)
 	e.t.setByCircuit(e.t.circuitOf(r), pos, e.t.with(block, statename.ToggleBit, flag(toggled)))
 	r.SendBlockEntity(pos)
+	if heard := e.t.bellHeard.get(); warn && e.quiet == 0 && heard != nil {
+		heard(r, pos)
+		e.quiet = e.t.settings.Get().Bell.WarnTicks
+	}
 }
 
 // RingBell is a player clicking a bell, false if the click does not ring it. A bell on
@@ -127,7 +141,7 @@ func (t *Ticker) RingBell(r *world.Region, pos cube.Pos, block uint32, yaw float
 	default:
 		return false
 	}
-	t.ensureBell(r, pos).ring(r, pos, block, int32(look.Opposite()))
+	t.ensureBell(r, pos).ring(r, pos, block, int32(look.Opposite()), true)
 	return true
 }
 
@@ -142,7 +156,7 @@ func (t *Ticker) WindBell(r *world.Region, pos cube.Pos, block uint32) bool {
 	if e.ringing {
 		return false
 	}
-	e.ring(r, pos, block, intState(t.blocks.States(block), statename.Direction))
+	e.ring(r, pos, block, intState(t.blocks.States(block), statename.Direction), true)
 	return true
 }
 
@@ -153,7 +167,7 @@ func (t *Ticker) HitBell(r *world.Region, pos cube.Pos, block uint32) bool {
 	if t.kind(block) != kindBell {
 		return false
 	}
-	t.ensureBell(r, pos).ring(r, pos, block, intState(t.blocks.States(block), statename.Direction))
+	t.ensureBell(r, pos).ring(r, pos, block, intState(t.blocks.States(block), statename.Direction), true)
 	return true
 }
 
@@ -163,7 +177,7 @@ func (t *Ticker) SwingBell(r *world.Region, pos cube.Pos, block uint32, dir int3
 	if t.kind(block) != kindBell {
 		return false
 	}
-	t.ensureBell(r, pos).ring(r, pos, block, dir)
+	t.ensureBell(r, pos).ring(r, pos, block, dir, false)
 	return true
 }
 
