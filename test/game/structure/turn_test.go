@@ -82,7 +82,7 @@ func TestStructureTurnStates(t *testing.T) {
 		{r90, "minecraft:dispenser", map[string]any{"facing_direction": int32(2)}, "facing_direction", int32(5)},
 		{mx, "minecraft:dispenser", map[string]any{"facing_direction": int32(2)}, "facing_direction", int32(3)},
 		{r90, "minecraft:chest", map[string]any{"minecraft:cardinal_direction": "west"}, "minecraft:cardinal_direction", "north"},
-		{r90, "minecraft:oak_trapdoor", map[string]any{"direction": int32(0)}, "direction", int32(2)},
+		{r90, "minecraft:oak_trapdoor", map[string]any{"direction": int32(0), "upside_down_bit": uint8(0)}, "direction", int32(2)},
 		{r90, "minecraft:tripwire_hook", map[string]any{"direction": int32(0)}, "direction", int32(1)},
 		{mx, "minecraft:oak_door", map[string]any{"minecraft:cardinal_direction": "east", "door_hinge_bit": uint8(0)}, "minecraft:cardinal_direction", "west"},
 		{mx, "minecraft:oak_door", map[string]any{"minecraft:cardinal_direction": "east", "door_hinge_bit": uint8(0)}, "door_hinge_bit", uint8(1)},
@@ -92,7 +92,7 @@ func TestStructureTurnStates(t *testing.T) {
 		{r90, "minecraft:oak_log", map[string]any{"pillar_axis": "x"}, "pillar_axis", "z"},
 		{r90, "minecraft:lever", map[string]any{"lever_direction": "up_east_west"}, "lever_direction", "up_north_south"},
 	} {
-		c.turn.States(c.name, c.in)
+		c.turn.States(c.in)
 		if c.in[c.key] != c.want {
 			t.Errorf("%s %s %+v: got %v, want %v", c.name, c.key, c.turn, c.in[c.key], c.want)
 		}

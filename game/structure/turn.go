@@ -7,8 +7,9 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/protocol"
 
-	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/statename"
+	"github.com/helix-bedrock/helix/game/direction"
+	"github.com/helix-bedrock/world/cube"
 )
 
 // How a structure turns as it is placed, matching BDS 1.26.70 (measured on a running BDS):
@@ -144,127 +145,113 @@ func wrapYaw(yaw float32) float32 {
 	return float32(y - 180)
 }
 
-// States turns a block's states as BDS does, in place: mirror first, then the
-// rotation. name is the block's name, for the few blocks whose states turn their own way.
-// States BDS does not turn stay as they are.
-func (t Turn) States(name string, states map[string]any) {
-	door := strings.HasSuffix(name, "_door") || name == blockname.IronDoor
-	trapdoor := strings.HasSuffix(name, "trapdoor")
+// States turns a block's states as BDS does, in place: mirror first, then the rotation. states
+// are all of the block's: a few kinds of block keep a state their own way, and the states they
+// have tell them apart. States BDS does not turn stay as they are.
+func (t Turn) States(states map[string]any) {
+	_, door := states[statename.DoorHingeBit]
+	_, halves := states[statename.UpsideDownBit]
 	for key, v := range states {
-		states[key] = t.turnState(key, v, door, trapdoor)
+		switch v := v.(type) {
+		case int32:
+			states[key] = t.turnInt(key, v, halves)
+		case string:
+			states[key] = t.turnString(key, v, door)
+		case uint8:
+			// A door's hinge changes sides when it is seen in one mirror.
+			if key == statename.DoorHingeBit && t.MirrorsX() != t.MirrorsZ() {
+				states[key] = 1 - v
+			}
+		}
 	}
 }
 
-// turnState is one state's value after the turn.
-func (t Turn) turnState(key string, v any, door, trapdoor bool) any {
+// cardinal is where a direction points after the turn.
+func (t Turn) cardinal(c direction.Cardinal) direction.Cardinal {
+	if c.FacesZ() && t.MirrorsX() || !c.FacesZ() && t.MirrorsZ() {
+		c = c.Opposite()
+	}
+	return c.Turned(int(t.Rotation))
+}
+
+// turnInt is the number state key after the turn. halves is set for a block that can hang
+// upside down, which of those with a "direction" only trapdoors can: theirs starts at east.
+func (t Turn) turnInt(key string, v int32, halves bool) int32 {
 	switch key {
 	case statename.FacingDirection:
-		if n, ok := v.(int32); ok {
-			return t.turnInt(n, facingCycle, facingMirrorX, facingMirrorZ)
-		}
-	case statename.CardinalDirection, statename.BlockFace, statename.MinecraftFacingDirection:
-		s, ok := v.(string)
-		if !ok {
-			break
-		}
-		if door && key == statename.CardinalDirection {
-			// A door's direction mirrors on the other axis (its hinge toggles in turnHinge).
-			return t.turnString(s, cardinalCycle, cardinalMirrorZ, cardinalMirrorX)
-		}
-		return t.turnString(s, cardinalCycle, cardinalMirrorX, cardinalMirrorZ)
-	case statename.DoorHingeBit:
-		if door && (t.Mirror == protocol.StructureMirrorXAxis || t.Mirror == protocol.StructureMirrorZAxis) {
-			if b, ok := v.(uint8); ok {
-				return 1 - b
-			}
+		if c, ok := direction.Of(cube.Face(v)); ok {
+			return int32(t.cardinal(c).Face()) //nolint:gosec // one of six faces
 		}
 	case statename.Direction:
-		n, ok := v.(int32)
-		if !ok {
-			break
+		if halves {
+			return t.turnEastFirst(v)
 		}
-		if trapdoor {
-			return t.turnInt(n, eastWestCycle, eastWestMirrorX, eastWestMirrorZ)
+		if c := direction.Cardinal(v); int32(c) == v && c <= direction.East { //nolint:gosec // checked
+			return int32(t.cardinal(c))
 		}
-		return t.turnInt(n, southWestCycle, southWestMirrorX, southWestMirrorZ)
 	case statename.WeirdoDirection, statename.CoralDirection:
-		if n, ok := v.(int32); ok {
-			return t.turnInt(n, eastWestCycle, eastWestMirrorX, eastWestMirrorZ)
-		}
-	case statename.PillarAxis, statename.PortalAxis:
-		if s, ok := v.(string); ok && t.Rotation%2 == 1 {
-			switch s {
-			case statename.ValueX:
-				return statename.ValueZ
-			case statename.ValueZ:
-				return statename.ValueX
-			}
-		}
+		return t.turnEastFirst(v)
 	case statename.GroundSignDirection:
-		if n, ok := v.(int32); ok {
-			return t.turnSign(n)
-		}
+		return t.turnSign(v)
 	case statename.RailDirection:
-		if n, ok := v.(int32); ok {
-			return t.turnInt(n, railCycle, railMirrorX, railMirrorZ)
-		}
-	case statename.TorchFacingDirection:
-		if s, ok := v.(string); ok {
-			return t.turnString(s, cardinalCycle, cardinalMirrorX, cardinalMirrorZ)
-		}
-	case statename.LeverDirection:
-		if s, ok := v.(string); ok {
-			return t.turnString(s, leverCycle, cardinalMirrorX, cardinalMirrorZ)
-		}
+		return int32(t.turnRail(direction.Rail(v)))
 	case statename.VineDirectionBits:
-		if n, ok := v.(int32); ok {
-			return t.turnBits(n, vineBits)
-		}
+		return t.turnBits(v, direction.Cardinal.VineBit)
 	case statename.MultiFaceDirectionBits:
-		if n, ok := v.(int32); ok {
-			return t.turnBits(n, multiFaceSides)
+		return t.turnBits(v, func(c direction.Cardinal) int32 { return direction.MultiFaceBit(c.Face()) })
+	}
+	return v
+}
+
+// turnEastFirst turns a direction numbered from east (trapdoors, stairs, coral wall fans).
+func (t Turn) turnEastFirst(v int32) int32 {
+	if c, ok := direction.FromEastFirst(int(v)); ok {
+		return int32(t.cardinal(c).EastFirst()) //nolint:gosec // 0 to 3
+	}
+	return v
+}
+
+// turnRail turns a rail by where its two ends point.
+func (t Turn) turnRail(rail direction.Rail) direction.Rail {
+	if a, b, ok := rail.Ends(); ok {
+		if turned, ok := direction.RailBetween(t.cardinal(a), t.cardinal(b), rail.Ascends()); ok {
+			return turned
+		}
+	}
+	return rail
+}
+
+// turnString is the named state key after the turn. A door's direction mirrors on the other
+// axis than every other block's, as measured on BDS.
+func (t Turn) turnString(key, v string, door bool) string {
+	switch key {
+	case statename.CardinalDirection, statename.BlockFace, statename.MinecraftFacingDirection,
+		statename.TorchFacingDirection, statename.LeverDirection:
+		c, ok := direction.Parse(v)
+		switch {
+		case !ok:
+			// Up, down and a torch's top stay; a lever on a floor or ceiling lies along an axis.
+			if turned, lies := otherAxis[v]; lies && t.Rotation%2 == 1 {
+				return turned
+			}
+			return v
+		case door && key == statename.CardinalDirection && t.MirrorsX() != t.MirrorsZ():
+			return t.cardinal(c.Opposite()).String()
+		}
+		return t.cardinal(c).String()
+	case statename.PillarAxis, statename.PortalAxis:
+		if turned, ok := otherAxis[v]; ok && t.Rotation%2 == 1 {
+			return turned
 		}
 	}
 	return v
 }
 
-// stateMap is one step of a state's turn, value to value; values it does not list stay.
-type stateMap[V comparable] map[V]V
-
-// step is v after m.
-func step[V comparable](m stateMap[V], v V) V {
-	if n, ok := m[v]; ok {
-		return n
-	}
-	return v
-}
-
-// turnInt turns an int state: cycle is a quarter turn, mirrorX and mirrorZ the mirrors.
-func (t Turn) turnInt(v int32, cycle, mirrorX, mirrorZ stateMap[int32]) int32 {
-	if t.MirrorsX() {
-		v = step(mirrorX, v)
-	}
-	if t.MirrorsZ() {
-		v = step(mirrorZ, v)
-	}
-	for range t.Rotation % 4 {
-		v = step(cycle, v)
-	}
-	return v
-}
-
-// turnString turns a string state as turnInt does.
-func (t Turn) turnString(v string, cycle, mirrorX, mirrorZ stateMap[string]) string {
-	if t.MirrorsX() {
-		v = step(mirrorX, v)
-	}
-	if t.MirrorsZ() {
-		v = step(mirrorZ, v)
-	}
-	for range t.Rotation % 4 {
-		v = step(cycle, v)
-	}
-	return v
+// otherAxis is each named axis after a quarter turn; the names not listed stay.
+var otherAxis = map[string]string{
+	statename.ValueX: statename.ValueZ, statename.ValueZ: statename.ValueX,
+	statename.ValueDownEastWest: statename.ValueDownNorthSouth, statename.ValueDownNorthSouth: statename.ValueDownEastWest,
+	statename.ValueUpEastWest: statename.ValueUpNorthSouth, statename.ValueUpNorthSouth: statename.ValueUpEastWest,
 }
 
 // turnSign turns a standing sign or banner's 16 directions: mirror x is (8-v), mirror z
@@ -279,72 +266,20 @@ func (t Turn) turnSign(v int32) int32 {
 	return (v + 4*int32(t.Rotation%4)) % 16
 }
 
-// faceBits are the bits of a face mask state, in clockwise order north, east, south, west.
-type faceBits [4]int32
-
-// vineBits are vine_direction_bits' faces: 4 north, 8 east, 1 south, 2 west.
-var vineBits = faceBits{4, 8, 1, 2}
-
-// multiFaceSides are multi_face_direction_bits' side faces (down and up stay).
-var multiFaceSides = faceBits{4, 8, 16, 32}
-
-// turnBits turns a face mask: each face bit moves to its turned face.
-func (t Turn) turnBits(v int32, faces faceBits) int32 {
-	var all int32
-	for _, b := range faces {
-		all |= b
+// turnBits turns a face mask, bit giving the mask's bit of each side: each moves to its turned
+// side, and other bits (down and up) stay.
+func (t Turn) turnBits(v int32, bit func(direction.Cardinal) int32) int32 {
+	out := v
+	for c := direction.South; c <= direction.East; c++ {
+		out &^= bit(c)
 	}
-	out := v &^ all
-	for i, b := range faces {
-		if v&b == 0 {
-			continue
+	for c := direction.South; c <= direction.East; c++ {
+		if v&bit(c) != 0 {
+			out |= bit(t.cardinal(c))
 		}
-		// i: 0 north, 1 east, 2 south, 3 west.
-		if t.MirrorsX() && i%2 == 0 {
-			i = 2 - i
-		}
-		if t.MirrorsZ() && i%2 == 1 {
-			i = 4 - i
-		}
-		i = (i + int(t.Rotation%4)) % 4
-		out |= faces[i]
 	}
 	return out
 }
-
-// The turn tables, measured on BDS 1.26.70.
-var (
-	// facingCycle is facing_direction's quarter turn: 2 north, 5 east, 3 south, 4 west.
-	facingCycle   = stateMap[int32]{2: 5, 5: 3, 3: 4, 4: 2}
-	facingMirrorX = stateMap[int32]{2: 3, 3: 2}
-	facingMirrorZ = stateMap[int32]{4: 5, 5: 4}
-	// cardinalCycle is the named directions' quarter turn.
-	cardinalCycle   = stateMap[string]{statename.ValueNorth: statename.ValueEast, statename.ValueEast: statename.ValueSouth, statename.ValueSouth: statename.ValueWest, statename.ValueWest: statename.ValueNorth}
-	cardinalMirrorX = stateMap[string]{statename.ValueNorth: statename.ValueSouth, statename.ValueSouth: statename.ValueNorth}
-	cardinalMirrorZ = stateMap[string]{statename.ValueEast: statename.ValueWest, statename.ValueWest: statename.ValueEast}
-	// leverCycle is lever_direction's quarter turn: the wall faces turn, the floor and
-	// ceiling ones swap axis.
-	leverCycle = stateMap[string]{
-		statename.ValueNorth: statename.ValueEast, statename.ValueEast: statename.ValueSouth, statename.ValueSouth: statename.ValueWest, statename.ValueWest: statename.ValueNorth,
-		statename.ValueDownEastWest: statename.ValueDownNorthSouth, statename.ValueDownNorthSouth: statename.ValueDownEastWest,
-		statename.ValueUpEastWest: statename.ValueUpNorthSouth, statename.ValueUpNorthSouth: statename.ValueUpEastWest,
-	}
-	// eastWestCycle is the direction table with 0 east, 1 west, 2 south, 3 north
-	// (trapdoors, stairs' weirdo_direction, coral wall fans).
-	eastWestCycle   = stateMap[int32]{0: 2, 2: 1, 1: 3, 3: 0}
-	eastWestMirrorX = stateMap[int32]{2: 3, 3: 2}
-	eastWestMirrorZ = stateMap[int32]{0: 1, 1: 0}
-	// southWestCycle is the direction table with 0 south, 1 west, 2 north, 3 east (tripwire
-	// hooks and the other direction blocks).
-	southWestCycle   = stateMap[int32]{0: 1, 1: 2, 2: 3, 3: 0}
-	southWestMirrorX = stateMap[int32]{0: 2, 2: 0}
-	southWestMirrorZ = stateMap[int32]{1: 3, 3: 1}
-	// railCycle is rail_direction's quarter turn: 0 north-south, 1 east-west, 2 to 5
-	// ascending east, west, north, south, 6 to 9 the curves.
-	railCycle   = stateMap[int32]{0: 1, 1: 0, 2: 5, 5: 3, 3: 4, 4: 2, 6: 7, 7: 8, 8: 9, 9: 6}
-	railMirrorX = stateMap[int32]{4: 5, 5: 4, 6: 9, 9: 6, 7: 8, 8: 7}
-	railMirrorZ = stateMap[int32]{2: 3, 3: 2, 6: 7, 7: 6, 8: 9, 9: 8}
-)
 
 // Keeps reports whether a load keeps the cell with index i, as BDS picks: none at
 // integrity 0 or less, all at 100 or more, else one draw per cell from a Mersenne Twister

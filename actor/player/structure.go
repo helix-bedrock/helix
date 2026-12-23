@@ -416,7 +416,7 @@ func (s *Host) turnedBlock(e map[string]any, turn structure.Turn) (uint32, bool)
 	}
 	name := blocks.Name(id)
 	states := maps.Clone(blocks.States(id))
-	turn.States(name, states)
+	turn.States(states)
 	if next, ok := blocks.StateID(name, states); ok {
 		return next, true
 	}
