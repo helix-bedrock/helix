@@ -1,6 +1,7 @@
 package player
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/go-gl/mathgl/mgl32"
@@ -77,24 +78,60 @@ func testDriveFar(t *testing.T, typ string, loaded bool) {
 	if loaded {
 		home = far
 	}
+	// The vehicle and its rider cross to the other region apart, each in its own time, and the vehicle looks after its
+	// riders in its next tick there: ticks counted from here on would pass before that on a slow machine.
+	regiontest.Wait(t, d, home, func(r *world.Region) bool {
+		if e.Region() != r {
+			return false
+		}
+		if loaded && typ == entityname.Horse {
+			return len(v.riders().Riders()) == 0
+		}
+		return p.entity.Region() == r
+	})
 	ticks := 0
-	regiontest.Wait(t, d, home, func(r *world.Region) bool { ticks++; return ticks > 10 })
+	regiontest.Wait(t, d, home, func(*world.Region) bool { ticks++; return ticks > 10 })
 	regiontest.Run(d, home, func(r *world.Region) {
 		if e.Region() != r || e.Chunk() == far != loaded {
 			t.Errorf("vehicle at %v", e.Position())
 		}
 		if loaded && typ == entityname.Horse {
 			// The rider moves with where the horse was at its input, so it stays behind and is let off.
-			if len(v.riders().Riders()) != 0 || seatsHeld(v.(*Mob)) {
+			if len(v.riders().Riders()) != 0 || len(*v.(*Mob).away()) != 0 {
 				t.Error("the horse keeps a seat for a rider who is not there")
 			}
 			return
 		}
 		if p.entity.Region() != r || p.vehicle != v || len(v.riders().Riders()) != 1 || v.riders().Riders()[0] != ride.Rider(p) {
-			t.Error("rider and vehicle are not together")
+			t.Errorf("rider and vehicle are not together: %d ride, seats kept for %v", len(v.riders().Riders()), *v.(seatKeeper).away())
 		}
 		if d := p.entity.Position().Sub(e.Position()).Len(); d > 4 {
 			t.Errorf("rider %v blocks from its vehicle", d)
+		}
+	})
+}
+
+// TestSeatBetweenRegions checks what a boat does with the seat of a rider in no region: one crossing to another
+// region stays seated, and one who left the game has the seat kept.
+func TestSeatBetweenRegions(t *testing.T) {
+	t.Parallel()
+	p, d, y := poolWorld(t)
+	b := p.s.SpawnBoat(d, 0, true, mgl32.Vec3{12, float32(y) + 1, 12}, 0)
+	waitRegion(t, d, func(r *world.Region) bool { return b.entity.Region() == r })
+	runIn(t, d, func(*world.Region) {
+		b.riders().Add(p)
+		p.vehicle = b
+		p.entity = d.NewEntity(p.entityConfig(b.entity.Position(), world.Rotation{}))
+		settleRiders(b)
+		if !b.riders().Has(p) || p.vehicle != seatOwner(b) || len(*b.away()) != 0 {
+			t.Errorf("a rider between regions lost the seat, kept for %v", *b.away())
+		}
+		p.zone.mu.Lock()
+		p.leaving = true
+		p.zone.mu.Unlock()
+		settleRiders(b)
+		if b.riders().Has(p) || p.vehicle != nil || !slices.Equal(*b.away(), []int64{p.uniqueID}) {
+			t.Errorf("a rider who left: %d ride, seats kept for %v", len(b.riders().Riders()), *b.away())
 		}
 	})
 }

@@ -30,27 +30,6 @@ type seatKeeper interface {
 	keeperGone() bool
 }
 
-// keepSeats lets go of riders who died or went to another region, and holds the seat of
-// one who left the game. Owner of the vehicle.
-func keepSeats(v seatKeeper) {
-	seats := v.riders()
-	e := v.rideEntity()
-	all := seats.Riders()
-	for i := len(all) - 1; i >= 0; i-- {
-		p, ok := all[i].(*Player)
-		if !ok || p.entity != nil && !p.dead() && p.entity.Region() == e.Region() {
-			continue
-		}
-		seats.Remove(p)
-		p.vehicle, p.riding = nil, false
-		if !p.dead() && (p.entity == nil || p.entity.Region() == nil) {
-			*v.away() = append(*v.away(), p.uniqueID)
-			continue
-		}
-		e.Send(&packet.SetActorLink{EntityLink: ride.Link(e.UniqueID(), p.uniqueID, protocol.EntityLinkRemove)})
-	}
-}
-
 // seatsHeld reports whether riders and held seats fill it.
 func seatsHeld(v seatKeeper) bool {
 	return len(v.riders().Riders())+len(*v.away()) >= v.riders().Rules().SeatCount

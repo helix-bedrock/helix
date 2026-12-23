@@ -142,20 +142,25 @@ func letOffAll(v seatOwner) {
 }
 
 // settleRiders lets go of riders who have left, died or gone away. They do not land: they
-// are not there. A mob holds the seat of one who left the game.
+// are not there. A vehicle that keeps seats (seatKeeper) holds the one of a rider who left the
+// game. A rider in no region who is not leaving crosses to another one, often this vehicle's own,
+// which it entered first: it keeps its seat until it is somewhere. Runs: the vehicle's region.
 func settleRiders(v seatOwner) {
 	seats := v.riders()
 	e := v.rideEntity()
 	all := seats.Riders()
 	for i := len(all) - 1; i >= 0; i-- {
 		p, ok := all[i].(*Player)
-		if !ok || p.entity != nil && !p.dead() && p.entity.Region() == e.Region() {
+		if !ok {
+			continue
+		}
+		out := p.entity == nil || p.entity.Region() == nil
+		if !p.dead() && (out && !p.isLeaving() || !out && p.entity.Region() == e.Region()) {
 			continue
 		}
 		removeRider(v, p)
 		p.vehicle, p.riding = nil, false
-		if k, ok := v.(seatKeeper); ok && !p.dead() && (p.entity == nil || p.entity.Region() == nil) {
-			// It left the game: its seat waits for it.
+		if k, ok := v.(seatKeeper); ok && out && !p.dead() {
 			if !slices.Contains(*k.away(), p.uniqueID) {
 				*k.away() = append(*k.away(), p.uniqueID)
 			}

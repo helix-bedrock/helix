@@ -236,6 +236,14 @@ func (p *Player) leaveWorld(fallback lastPlace) {
 	p.currentViewer().Close()
 }
 
+// isLeaving reports whether the player is leaving the server or has left it: once its entity is in no
+// region then, it comes into no other. Runs: anywhere.
+func (p *Player) isLeaving() bool {
+	p.zone.mu.Lock()
+	defer p.zone.mu.Unlock()
+	return p.leaving
+}
+
 // lastPlace is where the player's entity was when its region took it out.
 type lastPlace struct {
 	pos mgl32.Vec3
