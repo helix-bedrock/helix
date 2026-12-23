@@ -18,6 +18,10 @@ type Text string
 // JSON is a JSON value taking the rest of the line, such as /give's components.
 type JSON string
 
+// TimeMarker is the name of a moment of a clock's day, such as noon, with or without its
+// namespace. Clients offer the markers of the clocks they know.
+type TimeMarker string
+
 // Literal is a fixed word, such as "set" in /time set. Its word is the field's cmd tag.
 type Literal struct{}
 
@@ -281,6 +285,8 @@ const (
 	kindLevels
 	// kindRange is Range.
 	kindRange
+	// kindTimeMarker is TimeMarker.
+	kindTimeMarker
 )
 
 // param is one argument of an overload.
@@ -328,6 +334,7 @@ var (
 	typeBlockStates   = reflect.TypeFor[BlockStates]()
 	typeLevels        = reflect.TypeFor[Levels]()
 	typeRange         = reflect.TypeFor[Range]()
+	typeTimeMarker    = reflect.TypeFor[TimeMarker]()
 	typeOptional      = reflect.TypeFor[optionalField]()
 )
 
@@ -382,6 +389,8 @@ func paramOf(name string, t reflect.Type, literal string) (param, error) {
 		p.kind = kindLevels
 	case t == typeRange:
 		p.kind = kindRange
+	case t == typeTimeMarker:
+		p.kind = kindTimeMarker
 	case t.Kind() == reflect.String && t.Implements(typeEnum):
 		e, _ := reflect.Zero(t).Interface().(Enum)
 		if e.Type() == "" {

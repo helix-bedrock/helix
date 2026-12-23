@@ -167,13 +167,11 @@ func SensorSignal(sky uint8, angle float32, darken int32, inverted bool) int32 {
 	return min(max(power, 0), 15)
 }
 
-// markerPrefix is what the names of the markers start with.
-const markerPrefix = "minecraft:"
-
-// MarkerTime returns the time of day of the marker called name, such as noon.
+// MarkerTime returns the time of day of the marker called name, such as noon or
+// minecraft:noon.
 func MarkerTime(name string) (int32, bool) {
 	for _, m := range Markers {
-		if m.Name == markerPrefix+name {
+		if m.Name == identifier.Full(name) {
 			return m.Time, true
 		}
 	}
@@ -196,10 +194,23 @@ func NextOccurrence(now, timeOfDay int32) int32 {
 	return now
 }
 
-// Added is now moved on by n, stopping at the largest int32.
-func Added(now, n int32) int32 {
-	if now > math.MaxInt32-n {
-		return math.MaxInt32
+// PreviousOccurrence is the last time the time of day came round, now included. False says
+// it never has: it is still to come on the first day.
+func PreviousOccurrence(now, timeOfDay int32) (int32, bool) {
+	at := SameDay(now, timeOfDay)
+	if at > now {
+		at -= DayLength
 	}
-	return now + n
+	return at, at >= 0
+}
+
+// SameDay is the time of day on the day the clock shows, before or after now.
+func SameDay(now, timeOfDay int32) int32 {
+	at := int64(now-now%DayLength) + int64(timeOfDay)
+	return int32(min(at, math.MaxInt32)) //nolint:gosec // capped
+}
+
+// Added is now moved on by n, or back with n below 0, stopping at the largest int32.
+func Added(now, n int32) int32 {
+	return int32(min(int64(now)+int64(n), math.MaxInt32)) //nolint:gosec // capped
 }

@@ -58,3 +58,27 @@ func TestNextOccurrence(t *testing.T) {
 		t.Errorf("midnight is %d, %v", at, ok)
 	}
 }
+
+// A marker's last occurrence and the one of the same day.
+func TestOtherOccurrences(t *testing.T) {
+	const noon = 6000
+	for _, c := range []struct {
+		now, previous, same int32
+		found               bool
+	}{
+		{1000, 0, 6000, false},
+		{6000, 6000, 6000, true},
+		{50000, 30000, 54000, true},
+		{60000, 54000, 54000, true},
+	} {
+		if got, ok := daytime.PreviousOccurrence(c.now, noon); ok != c.found || ok && got != c.previous {
+			t.Errorf("before %d: %d, %v, want %d, %v", c.now, got, ok, c.previous, c.found)
+		}
+		if got := daytime.SameDay(c.now, noon); got != c.same {
+			t.Errorf("the day of %d: %d, want %d", c.now, got, c.same)
+		}
+	}
+	if got := daytime.Added(1024, -5); got != 1019 {
+		t.Errorf("1024 moved back by 5 is %d", got)
+	}
+}

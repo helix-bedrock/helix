@@ -6,25 +6,31 @@ import (
 	"github.com/helix-bedrock/helix-data/commandenum"
 	"github.com/helix-bedrock/helix-data/commandname"
 	"github.com/helix-bedrock/helix-data/commandword"
+	"github.com/helix-bedrock/helix-data/identifier"
 	"github.com/helix-bedrock/helix-data/messagekey"
 	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/command"
 	"github.com/helix-bedrock/helix/game/daytime"
 )
 
-// /time set <time name or number>, /time add <number> and /time query
-// <time|daytime|gametime|day>, with BDS's messages. BDS's newer forms for single clocks are not
-// built, and the numbers BDS refuses were not checked.
+// /time as BDS 1.26.70 has it: set, add and query for the world's clock, and the same after
+// "of <clock>" for the clock named, of which there is one, the overworld's. Messages and rules
+// were checked on the running server. pause and resume are not built: they stop a clock beside
+// the dodaylightcycle game rule, which the world does not save yet.
 
 var timeSpec = command.Spec{
 	Name: commandname.Time, Permission: command.GameDirectors,
-	Overloads: []command.Runnable{timeSetName{}, timeSet{}, timeAdd{}, timeQuery{}},
+	Overloads: []command.Runnable{
+		timeAdd{}, timeSet{}, timeSetMarker{}, timeQuery{},
+		timeOfAdd{}, timeOfSet{}, timeOfSetMarker{}, timeOfQuery{},
+	},
 }
 
-// timeSetName is /time set <sunrise|day|noon|sunset|night|midnight>.
-type timeSetName struct {
-	Set  command.Literal  `cmd:"set"`
-	Time command.TimeSpec `cmd:"time"`
+// timeSetMarker is /time set <timeMarkerName> [timeMarkerOccurrence].
+type timeSetMarker struct {
+	Set        command.Literal                    `cmd:"set"`
+	Marker     command.TimeMarker                 `cmd:"timeMarkerName"`
+	Occurrence command.Optional[markerOccurrence] `cmd:"timeMarkerOccurrence"`
 }
 
 // timeSet is /time set <amount>.
@@ -45,21 +51,70 @@ type timeQuery struct {
 	Time  timeQueried     `cmd:"time"`
 }
 
+// ofClock starts the forms for one clock: of <clockName>.
+type ofClock struct {
+	Of    command.Literal `cmd:"of"`
+	Clock clockName       `cmd:"clockName"`
+}
+
+// timeOfSetMarker is /time of <clockName> set <timeMarkerName> [timeMarkerOccurrence].
+type timeOfSetMarker struct {
+	Clock ofClock       `cmd:",inline"`
+	Set   timeSetMarker `cmd:",inline"`
+}
+
+// timeOfSet is /time of <clockName> set <amount>.
+type timeOfSet struct {
+	Clock ofClock `cmd:",inline"`
+	Set   timeSet `cmd:",inline"`
+}
+
+// timeOfAdd is /time of <clockName> add <amount>.
+type timeOfAdd struct {
+	Clock ofClock `cmd:",inline"`
+	Add   timeAdd `cmd:",inline"`
+}
+
+// timeOfQuery is /time of <clockName> query time.
+type timeOfQuery struct {
+	Clock ofClock         `cmd:",inline"`
+	Query command.Literal `cmd:"query"`
+	Time  clockQueried    `cmd:"clockQuery"`
+}
+
+// clockName is the name of a clock, with or without its namespace.
+type clockName string
+
+// Type is BDS's name of the list.
+func (clockName) Type() string { return commandenum.WorldClocks }
+
+// Options are the clocks there are.
+func (clockName) Options(command.Source) []string { return []string{daytime.OverworldClockName} }
+
+// Dynamic makes the list a soft one, as BDS sends it: any word is read.
+func (clockName) Dynamic() {}
+
+// clockQueried is what can be asked of a single clock: its time.
+type clockQueried string
+
+// Type is BDS's name of the list.
+func (clockQueried) Type() string { return commandenum.ClockTimeQuery }
+
+// markerOccurrence says which day's marker the clock goes to.
+type markerOccurrence string
+
+// Type is BDS's name of the list.
+func (markerOccurrence) Type() string { return commandenum.TimeMarkerOccurrence }
+
 // timeQueried is what /time query tells.
 type timeQueried string
 
 const (
 	// queryTime is the time of the world's clock, which goes on counting day after day.
 	queryTime     timeQueried = commandword.Time
-	queryDaytime  timeQueried = commandword.Daytime
 	queryGametime timeQueried = commandword.Gametime
 	queryDay      timeQueried = commandword.Day
 )
-
-// timeLines are the answers to what can be asked.
-var timeLines = map[timeQueried]string{
-	queryDaytime: messagekey.CommandsTimeQueryDaytime, queryGametime: messagekey.CommandsTimeQueryGametime, queryDay: messagekey.CommandsTimeQueryDay,
-}
 
 // Type is the list's name.
 func (timeQueried) Type() string { return commandenum.TimeQuery2 }
@@ -74,48 +129,82 @@ func worldClock(src command.Source, out *command.Output) (*player.Host, *daytime
 	return h, h.Clock()
 }
 
-// setTime sets the time and tells everyone online.
-func setTime(h *player.Host, time int32, out *command.Output, key string, n int32) {
-	h.SetTime(time)
-	out.Success(key, strconv.Itoa(int(n)))
+// exists reports whether there is such a clock, and tells the source when there is none.
+func (c ofClock) exists(out *command.Output) bool {
+	if identifier.Full(string(c.Clock)) == daytime.OverworldClockName {
+		return true
+	}
+	out.Fail(messagekey.CommandsTimeClockFailed, string(c.Clock))
+	return false
 }
 
-// Run moves on to the next time of day with the name.
-func (c timeSetName) Run(src command.Source, out *command.Output) {
+// setTime sets the time and tells everyone online.
+func setTime(h *player.Host, time int32, out *command.Output) {
+	h.SetTime(time)
+	out.Success(messagekey.CommandsTimeClockSet, daytime.OverworldClockName, itoa(time))
+}
+
+// Run moves the clock to the named time of day: the next one, the last one or that of the day
+// it shows.
+func (c timeSetMarker) Run(src command.Source, out *command.Output) {
 	h, clock := worldClock(src, out)
 	if h == nil {
 		return
 	}
-	at, ok := daytime.MarkerTime(string(c.Time))
+	at, ok := daytime.MarkerTime(string(c.Marker))
 	if !ok {
-		out.Fail(command.KeyNum, string(c.Time))
+		out.Fail(messagekey.CommandsTimeClockTimemarkerFailed, string(c.Marker), daytime.OverworldClockName)
 		return
 	}
-	time := daytime.NextOccurrence(clock.Time(), at)
-	setTime(h, time, out, messagekey.CommandsTimeSet, time)
+	now := clock.Time()
+	switch c.Occurrence.Value {
+	case commandword.Previous:
+		if at, ok = daytime.PreviousOccurrence(now, at); !ok {
+			out.Fail(messagekey.CommandsTimeClockTimemarkerPreviousFailed, string(c.Marker), daytime.OverworldClockName)
+			return
+		}
+	case commandword.Stay:
+		at = daytime.SameDay(now, at)
+	default:
+		at = daytime.NextOccurrence(now, at)
+	}
+	setTime(h, at, out)
 }
 
 // Run sets the clock to a number of ticks.
 func (c timeSet) Run(src command.Source, out *command.Output) {
-	if h, _ := worldClock(src, out); h != nil && notNegative(out, c.Amount) {
-		setTime(h, c.Amount, out, messagekey.CommandsTimeSet, c.Amount)
+	if h, _ := worldClock(src, out); h != nil && atLeast(out, c.Amount, 0) {
+		setTime(h, c.Amount, out)
 	}
 }
 
-// Run moves the clock on.
+// Run moves the clock on, or back with a number below 0.
 func (c timeAdd) Run(src command.Source, out *command.Output) {
-	if h, clock := worldClock(src, out); h != nil && notNegative(out, c.Amount) {
-		setTime(h, daytime.Added(clock.Time(), c.Amount), out, messagekey.CommandsTimeAdded, c.Amount)
+	h, clock := worldClock(src, out)
+	if h == nil {
+		return
 	}
+	now := clock.Time()
+	if !atLeast(out, c.Amount, -now) {
+		return
+	}
+	now = daytime.Added(now, c.Amount)
+	h.SetTime(now)
+	out.Success(messagekey.CommandsTimeClockAdded, itoa(c.Amount), daytime.OverworldClockName, itoa(now))
 }
 
-// notNegative refuses a number below 0: the clock never goes there.
-func notNegative(out *command.Output, n int32) bool {
-	if n >= 0 {
+// atLeast refuses a number that would take the clock below 0: least is the lowest it may be.
+func atLeast(out *command.Output, n, least int32) bool {
+	if n >= least {
 		return true
 	}
-	out.Fail(messagekey.CommandsGenericNumTooSmall, strconv.Itoa(int(n)), "0")
+	out.Fail(messagekey.CommandsTimeClockNumTooSmall, itoa(least))
 	return false
+}
+
+// tellTime tells the time of the clock.
+func tellTime(clock *daytime.Clock, out *command.Output) {
+	out.Success(messagekey.CommandsTimeClockQueryTime, daytime.OverworldClockName, itoa(clock.Time()))
 }
 
 // Run tells the clock's time, the time of day, the world's age or the day.
@@ -124,17 +213,45 @@ func (c timeQuery) Run(src command.Source, out *command.Output) {
 	if h == nil {
 		return
 	}
-	var n int64
 	switch c.Time {
 	case queryTime:
-		out.Success(messagekey.CommandsTimeClockQueryTime, daytime.OverworldClockName, itoa(clock.Time()))
-		return
+		tellTime(clock, out)
 	case queryGametime:
-		n = h.Overworld().CurrentTick()
+		out.Success(messagekey.CommandsTimeQueryGametime, strconv.FormatInt(h.Overworld().CurrentTick(), 10))
 	case queryDay:
-		n = int64(clock.Time() / daytime.DayLength)
+		out.Success(messagekey.CommandsTimeQueryDay, itoa(clock.Time()/daytime.DayLength))
 	default:
-		n = int64(clock.Time() % daytime.DayLength)
+		out.Success(messagekey.CommandsTimeQueryDaytime, itoa(clock.Time()%daytime.DayLength))
 	}
-	out.Success(timeLines[c.Time], strconv.FormatInt(n, 10))
+}
+
+// Run sets the clock named to a marker.
+func (c timeOfSetMarker) Run(src command.Source, out *command.Output) {
+	if c.Clock.exists(out) {
+		c.Set.Run(src, out)
+	}
+}
+
+// Run sets the clock named.
+func (c timeOfSet) Run(src command.Source, out *command.Output) {
+	if c.Clock.exists(out) {
+		c.Set.Run(src, out)
+	}
+}
+
+// Run moves the clock named.
+func (c timeOfAdd) Run(src command.Source, out *command.Output) {
+	if c.Clock.exists(out) {
+		c.Add.Run(src, out)
+	}
+}
+
+// Run tells the time of the clock named.
+func (c timeOfQuery) Run(src command.Source, out *command.Output) {
+	if !c.Clock.exists(out) {
+		return
+	}
+	if h, clock := worldClock(src, out); h != nil {
+		tellTime(clock, out)
+	}
 }

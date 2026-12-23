@@ -2,13 +2,11 @@ package command
 
 import (
 	"fmt"
-	"maps"
 	"slices"
 	"sync"
 
 	"github.com/helix-bedrock/helix-data/commandenum"
 	"github.com/helix-bedrock/helix-data/data"
-	"github.com/helix-bedrock/helix/game/daytime"
 )
 
 // The names of the enums BDS sends, for SetEnumOptions and plugin enums that share them.
@@ -36,7 +34,6 @@ const (
 	EnumHudElement        = commandenum.HudElement
 	EnumHudVisibility     = commandenum.HudVisibility
 	EnumPermissionLevel   = commandenum.PermissionLevel
-	EnumTimeSpec          = "TimeSpec"
 	EnumFillMode          = commandenum.FillMode
 	EnumSetBlockMode      = commandenum.SetBlockMode
 )
@@ -155,12 +152,6 @@ type PermissionLevel string
 // Type is BDS's name of the list.
 func (PermissionLevel) Type() string { return EnumPermissionLevel }
 
-// TimeSpec is a named time of day.
-type TimeSpec string
-
-// Type is Helix's name of the list: BDS takes any word there.
-func (TimeSpec) Type() string { return EnumTimeSpec }
-
 // FillMode is a fill mode, from BDS's FillMode list.
 type FillMode string
 
@@ -173,14 +164,6 @@ type SetBlockMode string
 // Type is BDS's name of the list.
 func (SetBlockMode) Type() string { return EnumSetBlockMode }
 
-// ownWords are the lists the command list of BDS does not have.
-var ownWords = map[string][]string{
-	EnumTimeSpec: {
-		daytime.MarkerSunrise, daytime.MarkerDay, daytime.MarkerNoon,
-		daytime.MarkerSunset, daytime.MarkerNight, daytime.MarkerMidnight,
-	},
-}
-
 // vanillaWords are the words of every fixed list of BDS's commands, by the list's name, in the
 // order they are sent. Read once.
 var vanillaWords = sync.OnceValues(func() (map[string][]string, error) {
@@ -188,11 +171,10 @@ var vanillaWords = sync.OnceValues(func() (map[string][]string, error) {
 	if err != nil {
 		return nil, fmt.Errorf("command: %w", err)
 	}
-	lists := make(map[string][]string, len(enums)+len(ownWords))
+	lists := make(map[string][]string, len(enums))
 	for name, words := range enums {
 		lists[string(name)] = words
 	}
-	maps.Copy(lists, ownWords)
 	return lists, nil
 })
 

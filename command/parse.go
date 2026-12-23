@@ -535,6 +535,16 @@ func (m *matcher) read(sc *Scanner, p param) (reflect.Value, *ParseError) {
 			return reflect.Value{}, err
 		}
 		return reflect.ValueOf(w), nil
+	case kindTimeMarker:
+		start := sc.i
+		w, err := sc.ReadText()
+		if err != nil {
+			return reflect.Value{}, err
+		}
+		if _, err := strconv.ParseFloat(w, 64); err == nil {
+			return reflect.Value{}, sc.syntaxAt(start)
+		}
+		return reflect.ValueOf(TimeMarker(w)), nil
 	}
 	w, start, ok := sc.word()
 	if !ok {

@@ -20,7 +20,7 @@ func (ownerSource) Position() mgl32.Vec3                      { return mgl32.Vec
 func (ownerSource) Rotation() (yaw, pitch float32)            { return 0, 0 }
 func (ownerSource) Targets(command.Selector) []command.Target { return nil }
 
-// /time offers its words, the times of day to set and what can be asked.
+// /time offers its words, which day a marker is taken from and what can be asked.
 func TestTimeOffers(t *testing.T) {
 	s, err := player.NewSetup(nil)
 	if err != nil {
@@ -46,7 +46,10 @@ func TestTimeOffers(t *testing.T) {
 			}
 		}
 	}
-	want := []string{"set", "sunrise", "day", "noon", "sunset", "night", "midnight", "set", "add", "query", "time", "daytime", "gametime", "day"}
+	want := []string{
+		"add", "set", "set", "next", "previous", "stay", "query", "time", "daytime", "gametime", "day",
+		"of", "add", "of", "set", "of", "set", "next", "previous", "stay", "of", "query", "time",
+	}
 	if !slices.Equal(offers, want) {
 		t.Errorf("/time offers %v, want %v", offers, want)
 	}
