@@ -27,7 +27,7 @@ const (
 	cacheChunks = 1024
 	// overworldCacheChunks is cacheChunks in the overworld, where it is only the most the cache
 	// grows to: enough for some ten players who fly over new land in different places (about
-	// 160 MB then, 45 MB for two).
+	// 160 MB then, 60 MB for two).
 	overworldCacheChunks = 3 * cacheChunks
 )
 
