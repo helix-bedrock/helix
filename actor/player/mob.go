@@ -458,7 +458,7 @@ func (m *Mob) apply(e *world.Entity) {
 	}
 	b := m.m.Body()
 	pitch, yaw, head, _ := m.m.Rotation()
-	if !e.Apply(world.Movement{Pos: mglVec(b.Pos), Rot: world.Rotation{Pitch: pitch, Yaw: yaw, HeadYaw: head}, OnGround: b.OnGround, Tick: e.Tick()}) {
+	if !moveVehicle(m, world.Movement{Pos: mglVec(b.Pos), Rot: world.Rotation{Pitch: pitch, Yaw: yaw, HeadYaw: head}, OnGround: b.OnGround, Tick: e.Tick()}) {
 		m.m.SetPos(vec(e.Position()))
 		b.Vel = behavior.Vec3{}
 	}

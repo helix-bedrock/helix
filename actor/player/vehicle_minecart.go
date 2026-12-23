@@ -265,7 +265,7 @@ func (m *Minecart) tick(e *world.Entity) {
 	m.next = thought{}
 	m.moved = pos.Sub(start)
 	rot := m.cart.Turn(start, pos, e.Rotation())
-	if !e.Apply(world.Movement{Pos: pos, Rot: rot, OnGround: m.cart.OnGround, Tick: e.Tick()}) {
+	if !moveVehicle(m, world.Movement{Pos: pos, Rot: rot, OnGround: m.cart.OnGround, Tick: e.Tick()}) {
 		m.cart.Vel = mgl32.Vec3{}
 		pos = start
 	}

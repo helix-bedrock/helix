@@ -35,26 +35,29 @@ func TestDriveFar(t *testing.T) {
 	}
 }
 
+// farVehicle spawns a boat with two seats, or a tamed and saddled horse, at at.
+func farVehicle(t *testing.T, p *Player, d *world.Dimension, typ string, at mgl32.Vec3) seatOwner {
+	t.Helper()
+	if typ == entityname.Boat {
+		b := p.s.SpawnBoat(d, 0, false, at, 0)
+		waitRegion(t, d, func(r *world.Region) bool { return b.entity.Region() == r })
+		return b
+	}
+	p.s.setUpMobs()
+	var o *Mob
+	onRegion(d, func(*world.Region) { o, _ = p.s.SpawnMobEvent(d, typ, at, 0, "minecraft:ageable_grow_up") })
+	waitRegion(t, d, func(r *world.Region) bool { return o.entity != nil && o.entity.Region() == r })
+	runIn(t, d, func(*world.Region) { o.m.SetPersistent(); o.m.Fire("minecraft:on_tame") })
+	waitRegion(t, d, func(*world.Region) bool { return len(o.m.Inventory()) > 1 })
+	runIn(t, d, func(*world.Region) { o.m.SetInventorySlot(0, mobItem(ItemStack{Name: "minecraft:saddle", Count: 1})) })
+	waitRegion(t, d, func(*world.Region) bool { return o.m.Flag(flagSaddled) })
+	return o
+}
+
 func testDriveFar(t *testing.T, typ string, loaded bool) {
 	p, d, y := poolWorld(t)
 	p.gameMode, p.flush = GameModeSurvival, func() {}
-	at := mgl32.Vec3{12, float32(y) + 1, 12}
-	var v seatOwner
-	if typ == entityname.Boat {
-		b := p.s.SpawnBoat(d, 0, true, at, 0)
-		waitRegion(t, d, func(r *world.Region) bool { return b.entity.Region() == r })
-		v = b
-	} else {
-		p.s.setUpMobs()
-		var o *Mob
-		onRegion(d, func(*world.Region) { o, _ = p.s.SpawnMobEvent(d, typ, at, 0, "minecraft:ageable_grow_up") })
-		waitRegion(t, d, func(r *world.Region) bool { return o.entity != nil && o.entity.Region() == r })
-		runIn(t, d, func(*world.Region) { o.m.Fire("minecraft:on_tame") })
-		waitRegion(t, d, func(*world.Region) bool { return len(o.m.Inventory()) > 1 })
-		runIn(t, d, func(*world.Region) { o.m.SetInventorySlot(0, mobItem(ItemStack{Name: "minecraft:saddle", Count: 1})) })
-		waitRegion(t, d, func(*world.Region) bool { return o.m.Flag(flagSaddled) })
-		v = o
-	}
+	v := farVehicle(t, p, d, typ, mgl32.Vec3{12, float32(y) + 1, 12})
 	far := mcdb.ChunkPos{200, 0}
 	if loaded {
 		defer d.KeepLoaded(world.Chunks(far), true).Release()
@@ -84,9 +87,6 @@ func testDriveFar(t *testing.T, typ string, loaded bool) {
 		if e.Region() != r {
 			return false
 		}
-		if loaded && typ == entityname.Horse {
-			return len(v.riders().Riders()) == 0
-		}
 		return p.entity.Region() == r
 	})
 	ticks := 0
@@ -94,13 +94,6 @@ func testDriveFar(t *testing.T, typ string, loaded bool) {
 	regiontest.Run(d, home, func(r *world.Region) {
 		if e.Region() != r || e.Chunk() == far != loaded {
 			t.Errorf("vehicle at %v", e.Position())
-		}
-		if loaded && typ == entityname.Horse {
-			// The rider moves with where the horse was at its input, so it stays behind and is let off.
-			if len(v.riders().Riders()) != 0 || len(*v.(*Mob).away()) != 0 {
-				t.Error("the horse keeps a seat for a rider who is not there")
-			}
-			return
 		}
 		if p.entity.Region() != r || p.vehicle != v || len(v.riders().Riders()) != 1 || v.riders().Riders()[0] != ride.Rider(p) {
 			t.Errorf("rider and vehicle are not together: %d ride, seats kept for %v", len(v.riders().Riders()), *v.(seatKeeper).away())

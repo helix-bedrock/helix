@@ -353,7 +353,7 @@ func (b *Boat) drive(p *Player, pos mgl32.Vec3, yaw float32, predicted bool) {
 		pos = mgl32.Vec3{pos[0] - off[0]*c - off[2]*s, pos[1] - off[1], pos[2] - off[2]*c + off[0]*s}
 	}
 	from := e.Position()
-	if e.Apply(world.Movement{Pos: pos, Rot: world.Rotation{Yaw: yaw, HeadYaw: yaw}, Tick: e.Tick()}) {
+	if moveVehicle(b, world.Movement{Pos: pos, Rot: world.Rotation{Yaw: yaw, HeadYaw: yaw}, Tick: e.Tick()}) {
 		b.moved = pos.Sub(from)
 	}
 }

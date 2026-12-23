@@ -23,6 +23,9 @@ type zoneState struct {
 	centre    mcdb.ChunkPos
 	radius    int32
 	published bool
+	// takenAlong says the player's vehicle put it there as it left for another region (moveVehicle): the player
+	// comes to that region in its own time.
+	takenAlong bool
 }
 
 // moveZones moves the player's zones when it entered another chunk, and
@@ -31,7 +34,7 @@ func (p *Player) moveZones(pos mgl32.Vec3) {
 	z := &p.zone
 	z.mu.Lock()
 	defer z.mu.Unlock()
-	z.pos = pos
+	z.pos, z.takenAlong = pos, false
 	cp := world.ChunkPos(floorInt(pos[0]), floorInt(pos[2]))
 	if z.radius <= 0 || (cp == z.centre && z.published) {
 		return
@@ -42,6 +45,21 @@ func (p *Player) moveZones(pos mgl32.Vec3) {
 	})
 	p.viewer.Move(cp, z.radius)
 	p.flush()
+}
+
+// takeAlong marks the player as on its way to the region its vehicle left for, until it moves again. Runs: owner.
+func (p *Player) takeAlong() {
+	p.zone.mu.Lock()
+	defer p.zone.mu.Unlock()
+	p.zone.takenAlong = true
+}
+
+// isTakenAlong reports whether the player's vehicle took it along to another region and it has not moved on its
+// own since. Runs: anywhere.
+func (p *Player) isTakenAlong() bool {
+	p.zone.mu.Lock()
+	defer p.zone.mu.Unlock()
+	return p.zone.takenAlong
 }
 
 // setRadius sets the player's view radius, from RequestChunkRadius, and

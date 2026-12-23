@@ -141,10 +141,46 @@ func letOffAll(v seatOwner) {
 	}
 }
 
+// moveVehicle moves a vehicle's entity. One that leaves for another region takes the players on it along: each goes
+// there on its own, up to a tick later, and settleRiders keeps their seats until then. False if it could not move.
+// Runs: the vehicle's region.
+func moveVehicle(v seatOwner, m world.Movement) bool {
+	e := v.rideEntity()
+	if !e.Apply(m) {
+		return false
+	}
+	r, seats := e.Region(), v.riders()
+	if seats == nil || len(seats.Riders()) == 0 {
+		return true
+	}
+	at := world.BlockAt(m.Pos)
+	if _, here := r.ChunkTicked(world.ChunkPos(int32(at[0]), int32(at[2]))); here { //nolint:gosec // block coordinates fit int32
+		return true
+	}
+	for _, o := range seats.Riders() {
+		if p, ok := o.(*Player); ok && p.vehicle == v && p.entity != nil && p.entity.Region() == r && !p.dead() {
+			applyMovement(p, moveTo(p.seatPosition(), p.entity.Rotation(), p.entity.Tick()))
+			p.takeAlong()
+		}
+	}
+	return true
+}
+
+// apartFromVehicle reports whether the player and what it rides are in different regions, one of them still
+// crossing to the other's: the vehicle is not the player's to read or steer then. Runs: owner.
+func (p *Player) apartFromVehicle() bool {
+	if p.vehicle == nil || p.entity == nil {
+		return false
+	}
+	e := p.vehicle.rideEntity()
+	return e.Region() != p.entity.Region() && !e.Removed()
+}
+
 // settleRiders lets go of riders who have left, died or gone away. They do not land: they
 // are not there. A vehicle that keeps seats (seatKeeper) holds the one of a rider who left the
 // game. A rider in no region who is not leaving crosses to another one, often this vehicle's own,
-// which it entered first: it keeps its seat until it is somewhere. Runs: the vehicle's region.
+// which it entered first: it keeps its seat until it is somewhere. So does one the vehicle took along
+// (moveVehicle) whose old region has not let it go yet. Runs: the vehicle's region.
 func settleRiders(v seatOwner) {
 	seats := v.riders()
 	e := v.rideEntity()
@@ -155,7 +191,7 @@ func settleRiders(v seatOwner) {
 			continue
 		}
 		out := p.entity == nil || p.entity.Region() == nil
-		if !p.dead() && (out && !p.isLeaving() || !out && p.entity.Region() == e.Region()) {
+		if !p.dead() && (out && !p.isLeaving() || !out && (p.entity.Region() == e.Region() || p.isTakenAlong())) {
 			continue
 		}
 		removeRider(v, p)

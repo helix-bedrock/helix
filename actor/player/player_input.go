@@ -262,6 +262,10 @@ func handlePlayerAuthInput(p *Player, pk *packet.PlayerAuthInput) {
 		// Sent before the client took the teleport: it would put the player back.
 		return
 	}
+	if p.apartFromVehicle() {
+		// On its way to the region its vehicle is in: its next input there goes on from the seat.
+		return
+	}
 	if p.badInput(pk) {
 		return
 	}
