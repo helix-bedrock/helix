@@ -80,14 +80,11 @@ func (c *conserveScene) anySlot() (info protocol.StackRequestSlotInfo, there, fu
 		protocol.ContainerCraftingInput, containerCreatedOutput, containerLevelEntity, containerLevelEntity, containerLevelEntity, protocol.ContainerShulkerBox, protocol.ContainerBarrel,
 		protocol.ContainerDynamic, protocol.ContainerDynamic, protocol.ContainerFurnaceFuel, protocol.ContainerFurnaceIngredient, protocol.ContainerFurnaceResult,
 		protocol.ContainerBrewingStandInput, protocol.ContainerBrewingStandResult, protocol.ContainerBrewingStandFuel}
-	pick := rng.IntN(len(conts))
-	if len(c.conts) > 0 && rng.IntN(3) == 0 {
-		pick = len(conts) + rng.IntN(len(c.conts))
-	}
-	info = protocol.StackRequestSlotInfo{Container: protocol.FullContainerName{ContainerID: append(conts, c.conts...)[pick]}}
-	if pick >= len(conts) {
-		info.Slot = c.slots[pick-len(conts)]
-		pick = -1
+	info = protocol.StackRequestSlotInfo{Container: protocol.FullContainerName{ContainerID: conts[rng.IntN(len(conts))]}}
+	station := len(c.conts) > 0 && rng.IntN(3) == 0
+	if station {
+		i := rng.IntN(len(c.conts))
+		info.Container.ContainerID, info.Slot = c.conts[i], c.slots[i]
 	}
 	switch info.Container.ContainerID {
 	case containerOffhand:
@@ -116,7 +113,7 @@ func (c *conserveScene) anySlot() (info protocol.StackRequestSlotInfo, there, fu
 	case protocol.ContainerFurnaceFuel, protocol.ContainerFurnaceIngredient, protocol.ContainerFurnaceResult, protocol.ContainerBrewingStandInput, protocol.ContainerBrewingStandResult, protocol.ContainerBrewingStandFuel:
 		info.Slot = byte(rng.IntN(5))
 	default:
-		if pick < 0 {
+		if station {
 			break
 		}
 		info.Slot = byte(rng.IntN(12))
