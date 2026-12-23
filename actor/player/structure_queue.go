@@ -64,7 +64,7 @@ func AreaTicking(r *world.Region, lo, hi cube.Pos) bool {
 }
 
 // startStructureQueue takes up the loads the world has saved. Another system's requests stay
-// as they are.
+// as they are. A load saved both waiting and running goes on as the running one.
 func (s *Host) startStructureQueue() {
 	st := s.structures.world
 	if st == nil {
@@ -79,6 +79,9 @@ func (s *Host) startStructureQueue() {
 				case err != nil:
 					s.log.Warn("saved structure load left out", "key", key, "err", err)
 				default:
+					if old := s.queue.takeID(req.ID); old != nil && old.req.Running != req.Running {
+						s.unsaveQueued(&old.req)
+					}
 					s.queue.add(&queuedStructure{req: *req})
 				}
 				return true
@@ -96,6 +99,20 @@ func (q *structureQueue) add(l *queuedStructure) {
 	defer q.mu.Unlock()
 	q.list = append(q.list, l)
 	q.waiting.Add(1)
+}
+
+// takeID takes out the load with a record's ID and returns it, nil for none.
+func (q *structureQueue) takeID(id uuid.UUID) *queuedStructure {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	i := slices.IndexFunc(q.list, func(o *queuedStructure) bool { return o.req.ID == id })
+	if i < 0 {
+		return nil
+	}
+	o := q.list[i]
+	q.list = slices.Delete(q.list, i, i+1)
+	q.waiting.Add(-1)
+	return o
 }
 
 // replace takes out the waiting load that l asks for again and returns it, nil for none. What it
@@ -165,12 +182,12 @@ func (s *Host) saveQueued(l *queuedStructure) {
 }
 
 // unsaveQueued deletes a load's record.
-func (s *Host) unsaveQueued(l *queuedStructure) {
-	if s.structures.world == nil || l.req.Name == "" {
+func (s *Host) unsaveQueued(req *structure.Request) {
+	if s.structures.world == nil || req.Name == "" {
 		return
 	}
-	if err := s.structures.world.DeleteLevel(l.req.Key()); err != nil {
-		s.log.Error("delete a structure load", "name", l.req.Name, "err", err)
+	if err := s.structures.world.DeleteLevel(req.Key()); err != nil {
+		s.log.Error("delete a structure load", "name", req.Name, "err", err)
 	}
 }
 
@@ -180,7 +197,7 @@ func (s *Host) dropQueued(l *queuedStructure) {
 	s.queue.list = slices.DeleteFunc(s.queue.list, func(o *queuedStructure) bool { return o == l })
 	s.queue.mu.Unlock()
 	s.queue.waiting.Add(-1)
-	s.unsaveQueued(l)
+	s.unsaveQueued(&l.req)
 }
 
 // tickStructureQueue goes on with the loads whose first chunk just ticked. Runs: owner of r.
@@ -223,9 +240,12 @@ func (s *Host) tickQueued(r *world.Region, l *queuedStructure) {
 		return
 	}
 	if !l.req.Running {
-		s.unsaveQueued(l)
+		// The running record is written before the waiting one goes: a stop between the two keeps
+		// the load, and startStructureQueue takes the running one of both.
+		waiting := l.req
 		l.req.Running, l.req.QueuedAt = true, r.CurrentTick()
 		s.saveQueued(l)
+		s.unsaveQueued(&waiting)
 	}
 	if l.pl == nil {
 		l.start(s.newPlacement(t, l.at(), l.load()))

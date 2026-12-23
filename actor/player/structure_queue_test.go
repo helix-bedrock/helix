@@ -3,6 +3,7 @@ package player
 import (
 	"testing"
 
+	"github.com/google/uuid"
 	"github.com/helix-bedrock/helix/game/structure"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/world/mcdb"
@@ -72,4 +73,29 @@ func TestStructureLoadsDoNotPileUp(t *testing.T) {
 	check("asked again while it is placed", 3)
 	s.dropQueued(last)
 	check("placed", 2)
+}
+
+// TestStructureLoadSavedTwice starts with a load saved both waiting and running, as a stop
+// between the two writes leaves it: only the running one goes on, and only its record stays.
+func TestStructureLoadSavedTwice(t *testing.T) {
+	db := &levelStore{Keys: map[string][]byte{}}
+	s := testPlayer(t).s
+	s.structures = &structureStore{world: db}
+	req := structure.Request{
+		ID: uuid.New(), Name: "mystructure:tower", Size: [3]int32{4, 1, 1}, Integrity: 100,
+		AnimationMode: protocol.AnimationModeBlocks, AnimationSeconds: 1,
+	}
+	s.saveQueued(&queuedStructure{req: req})
+	req.Running, req.Placed = true, 2
+	s.saveQueued(&queuedStructure{req: req})
+	if len(db.Keys) != 2 {
+		t.Fatalf("%d records saved, want 2", len(db.Keys))
+	}
+	s.startStructureQueue()
+	if n := len(s.queue.list); n != 1 || s.queue.waiting.Load() != 1 || !s.queue.list[0].req.Running || s.queue.list[0].req.Placed != req.Placed {
+		t.Errorf("%d loads go on, %d counted, want the running one", n, s.queue.waiting.Load())
+	}
+	if _, ok := db.Keys[req.Key()]; !ok || len(db.Keys) != 1 {
+		t.Errorf("%d records left, want the running one", len(db.Keys))
+	}
 }
