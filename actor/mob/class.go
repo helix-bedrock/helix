@@ -55,6 +55,8 @@ type class struct {
 	llama bool
 	// monster: it counts as a monster to parrots, conduits and beds.
 	monster bool
+	// peace is what the peaceful difficulty does with it.
+	peace peace
 	// parrot: it follows the parrot's rules (parrot.go).
 	parrot bool
 	// rolls: it keeps a roll counter, as the panda does.
@@ -80,6 +82,25 @@ type class struct {
 
 	// lavaSlime, squid, vex and wingFlapDrag are the body's switches of the same names.
 	lavaSlime, squid, vex, wingFlapDrag bool
+}
+
+// peace is what the peaceful difficulty does with the mobs of a class. Measured on BDS 1.26.70 with every
+// type /summon makes.
+type peace uint8
+
+const (
+	// peaceByKind: a monster goes and cannot come, any other mob stays.
+	peaceByKind peace = iota
+	// peaceStays: it stays although it is a monster.
+	peaceStays
+	// peaceGoes: it goes although it is none.
+	peaceGoes
+)
+
+// LeavesPeaceful reports the types a world of peaceful difficulty does not hold.
+func LeavesPeaceful(typ string) bool {
+	c := classOf(typ)
+	return c.peace == peaceGoes || c.peace == peaceByKind && c.monster
 }
 
 // plainClass is the class of a type without its own.
@@ -130,7 +151,7 @@ var classes = map[string]*class{
 		points: guardianPoints, flop: flop{up: guardianFlopUp, side: guardianFlopSide}, guardian: true, monster: true,
 		start: (*Mob).markElder, preStep: (*Mob).guardianPreStep,
 	},
-	entityname.EnderDragon: {points: enderDragonPoints, before: (*Mob).dragonInit, monster: true},
+	entityname.EnderDragon: {points: enderDragonPoints, before: (*Mob).dragonInit, monster: true, peace: peaceStays},
 	entityname.Enderman: {
 		points: basePoints, monster: true,
 		tick: (*Mob).endermanTick, hurt: (*Mob).endermanHurt, hurtEffects: (*Mob).endermanHurtEffects,
@@ -167,7 +188,7 @@ var classes = map[string]*class{
 	entityname.Phantom:     {points: basePoints, monster: true},
 	entityname.Pig:         {points: animalPoints},
 	entityname.Piglin:      {points: basePoints, adultSeat: adultSeatOffset},
-	entityname.PiglinBrute: {points: basePoints, adultSeat: adultSeatOffset},
+	entityname.PiglinBrute: {points: basePoints, adultSeat: adultSeatOffset, peace: peaceGoes},
 	entityname.Pillager:    {points: basePoints, adultSeat: adultSeatOffset, monster: true},
 	entityname.PolarBear:   {points: animalPoints},
 	entityname.Pufferfish:  {points: pufferfishPoints, preStep: (*Mob).fishPreStep, flop: flop{up: flopUp, side: flopSide}},
@@ -176,7 +197,7 @@ var classes = map[string]*class{
 	entityname.Salmon:      {points: basePoints, preStep: (*Mob).fishPreStep, flop: flop{up: flopUp, side: flopSide}},
 	entityname.Sheep:       {points: animalPoints},
 	entityname.Shulker: {
-		points: basePoints, monster: true, shulker: true,
+		points: basePoints, monster: true, peace: peaceStays, shulker: true,
 		start: (*Mob).startShulker, tick: (*Mob).shulkerTick, moved: (*Mob).shulkerMoved, hurt: (*Mob).shulkerHurt, hurtEffects: (*Mob).shulkerHurtEffects,
 	},
 	entityname.Silverfish:    {points: basePoints, monster: true},

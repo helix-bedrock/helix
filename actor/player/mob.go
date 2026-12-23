@@ -395,6 +395,11 @@ func (m *Mob) apply(e *world.Entity) {
 	if e.Region() == nil || m.gone {
 		return
 	}
+	if m.leavesPeace() {
+		m.s.entityRemoved(e, RemoveDespawned)
+		m.remove(e)
+		return
+	}
 	m.m.Apply()
 	m.elderCurse(e.Region())
 	m.syncHands()

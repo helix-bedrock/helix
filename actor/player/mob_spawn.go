@@ -3,6 +3,7 @@ package player
 import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/definition"
+	"github.com/helix-bedrock/helix/actor/mob"
 	"github.com/helix-bedrock/helix/world"
 )
 
@@ -53,7 +54,7 @@ const (
 // MobSpawnEvent fires when a mob is about to enter the world, before anyone sees it, once its
 // definition has made it what it spawns as (a calf, its health). Cancelled, it never does. The
 // mob may be set up (a name, persistence, a target); it is not in the world yet, so its
-// Dimension is nil. SpawnMob and SpawnMobEvent fire none, nor does a
+// Dimension is nil. SpawnMob and SpawnMobEvent fire none, nor does a mob the peaceful difficulty keeps out or a
 // saved mob loaded with its chunk. Runs: the region it spawns in.
 type MobSpawnEvent struct {
 	Cancellable
@@ -69,9 +70,17 @@ func OnMobSpawn(s *Setup, fn func(e *MobSpawnEvent), p Priority, opts ...ListenO
 	return addListener(s, &s.h.game.mobSpawnEv, fn, p, opts...)
 }
 
+// leavesPeace reports that the world is peaceful and the mob one that it does not hold.
+func (m *Mob) leavesPeace() bool {
+	return m.s.Difficulty() == DifficultyPeaceful && mob.LeavesPeaceful(m.m.Type())
+}
+
 // spawnAllowed fires the MobSpawnEvent of the mob from newMob spawning in r for reason; false
-// if a listener refused it.
+// if a listener refused it or the world is peaceful and does not hold it.
 func (o *Mob) spawnAllowed(r *world.Region, reason SpawnReason) bool {
+	if o.leavesPeace() {
+		return false
+	}
 	ev := &o.s.game.mobSpawnEv
 	if !ev.Has() {
 		return true
@@ -84,8 +93,7 @@ func (o *Mob) spawnAllowed(r *world.Region, reason SpawnReason) bool {
 	return !e.Cancelled()
 }
 
-// spawn puts the mob from newMob in r, or in the region that holds its chunk, unless a MobSpawnEvent listener refuses it;
-// false if one did.
+// spawn puts the mob from newMob in r, or in the region that holds its chunk; false if it may not (spawnAllowed).
 func (o *Mob) spawn(r *world.Region, reason SpawnReason) bool {
 	if !o.admitted(r, reason) {
 		return false
@@ -110,8 +118,7 @@ func (o *Mob) spawnNow(r *world.Region, reason SpawnReason) bool {
 	return true
 }
 
-// admitted readies the mob for its reason to spawn and asks the MobSpawnEvent listeners; false
-// if one refused it.
+// admitted readies the mob for its reason to spawn and asks whether it may (spawnAllowed).
 func (o *Mob) admitted(r *world.Region, reason SpawnReason) bool {
 	if reason.persists() {
 		o.m.SetPersistent()
@@ -125,7 +132,7 @@ func (o *Mob) admitted(r *world.Region, reason SpawnReason) bool {
 }
 
 // spawnMobFor is SpawnMob on r with the MobSpawnEvent of reason: false if the type has no
-// definition or a listener refused it.
+// definition or it may not spawn (spawnAllowed).
 func (s *Host) spawnMobFor(r *world.Region, typ string, pos mgl32.Vec3, yaw float32, reason SpawnReason) (*Mob, bool) {
 	o, ok := s.newMob(typ, pos, yaw, definition.InitSpawned, "")
 	if !ok || !o.spawn(r, reason) {

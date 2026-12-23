@@ -13,7 +13,7 @@ type RemoveReason uint8
 // it out.
 const (
 	// RemoveDespawned is the game's own despawn: a mob gone by its despawn rules (too far from
-	// every player, minecraft:despawn, instant_despawn) or after its own action (a creeper that
+	// every player, minecraft:despawn, instant_despawn, a peaceful world) or after its own action (a creeper that
 	// blew up), and an item, experience orb or stuck arrow whose lifetime ran out. An item fires
 	// it only once its ItemDespawnEvent let it go.
 	RemoveDespawned RemoveReason = iota

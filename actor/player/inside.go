@@ -68,6 +68,8 @@ func InsidePlayer(k inside.Key, st Start) (*Player, error) {
 	}
 	s := &Host{redstone: circuit.NewSettings(circuit.DefaultConfig()), reg: st.Registry, log: slog.New(slog.DiscardHandler), level: Level{GameMode: GameModeCreative}}
 	s.ruleSet.Store(&gamerule.Rules{DrowningDamage: true, FallDamage: true, FireDamage: true, FreezeDamage: true, DoMobLoot: true, DoTileDrops: true, SendCommandFeedback: true})
+	// A world with monsters: a peaceful one, which the zero value is, holds none.
+	s.difficulty.Store(DifficultyNormal)
 	p := &Player{
 		s: s, gameMode: GameModeSurvival, abilities: DefaultAbilities(), attributes: DefaultAttributes(),
 		breakSpeed: 1, reachScale: 1, rng: rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64())), //nolint:gosec // gameplay randomness
