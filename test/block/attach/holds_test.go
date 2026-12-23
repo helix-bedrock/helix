@@ -42,3 +42,28 @@ func TestTopHolds(t *testing.T) {
 		}
 	}
 }
+
+// TestUndersideHolds asks undersides for the full hold levers and buttons need: a narrow block
+// has none, one that covers its whole place has.
+func TestUndersideHolds(t *testing.T) {
+	table, reg := vanillaTable(t)
+	for name, want := range map[string]bool{
+		blockname.Stone:           true,
+		blockname.EnchantingTable: true,
+		blockname.Composter:       true,
+		blockname.Chest:           false,
+		blockname.TurtleEgg:       false,
+		blockname.Candle:          false,
+		blockname.RedCandle:       false,
+		blockname.HeavyCore:       false,
+		blockname.OakHangingSign:  false,
+	} {
+		b, ok := reg.Blocks.Block(name)
+		if !ok {
+			t.Fatal(name)
+		}
+		if got := table.Holds(b, cube.FaceDown, attach.Full); got != want {
+			t.Errorf("%s: got %v, want %v", name, got, want)
+		}
+	}
+}
