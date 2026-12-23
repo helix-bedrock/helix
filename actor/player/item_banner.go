@@ -22,7 +22,8 @@ import (
 // Banners as BDS 1.26.60 runs them (BannerBlockActor, BannerItem, BannerBlock). The research
 // note is private.
 const (
-	bannerTypeTag     = "Type"
+	// BannerTypeTag holds what kind of banner it is: BannerNormal or BannerOminous.
+	BannerTypeTag     = "Type"
 	bannerPatternsTag = "Patterns"
 	bannerPatternTag  = "Pattern"
 	bannerColorTag    = "Color"
@@ -171,7 +172,7 @@ func (e *bannerEntity) SaveData(pos cube.Pos) map[string]any {
 	m[nbtkey.ID] = nbtkey.BlockEntityBanner
 	m[nbtkey.X], m[nbtkey.Y], m[nbtkey.Z] = int32(pos[0]), int32(pos[1]), int32(pos[2]) //nolint:gosec // block coordinates fit int32
 	m[nbtkey.Base] = int32(e.Base)
-	m[bannerTypeTag] = e.Type
+	m[BannerTypeTag] = e.Type
 	delete(m, bannerPatternsTag)
 	if len(e.Patterns) > 0 {
 		m[bannerPatternsTag] = patternList(e.Patterns)
@@ -229,9 +230,9 @@ func (s *Host) loadBanner(saved map[string]any) *bannerEntity {
 	e := &bannerEntity{saved: maps.Clone(saved)}
 	base, _ := tagInt(saved, nbtkey.Base)
 	e.Base = uint8(base) //nolint:gosec // BDS keeps the low byte
-	e.Type, _ = tagInt(saved, bannerTypeTag)
+	e.Type, _ = tagInt(saved, BannerTypeTag)
 	e.Patterns = t.readPatterns(saved[bannerPatternsTag], t.MaxPatterns)
-	for _, k := range [...]string{nbtkey.Base, bannerTypeTag, bannerPatternsTag} {
+	for _, k := range [...]string{nbtkey.Base, BannerTypeTag, bannerPatternsTag} {
 		delete(e.saved, k)
 	}
 	return e
@@ -245,7 +246,7 @@ func (s *Host) bannerOf(item ItemStack) Banner {
 	if base, ok := tagInt(item.Tag, nbtkey.Base); ok {
 		b.Base = uint8(base) //nolint:gosec // BDS keeps the low byte
 	}
-	b.Type, _ = tagInt(item.Tag, bannerTypeTag)
+	b.Type, _ = tagInt(item.Tag, BannerTypeTag)
 	b.Patterns = t.readPatterns(item.Tag[bannerPatternsTag], t.MaxPatterns)
 	return b
 }

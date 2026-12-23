@@ -5,7 +5,6 @@ import (
 	"time"
 
 	"github.com/go-gl/mathgl/mgl32"
-
 	"github.com/helix-bedrock/helix/actor/mob"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
@@ -15,9 +14,7 @@ import (
 
 // bubbleEvents counts the bubble LevelEvents in l with BDS's data 8, and all of them.
 func (l *packetLog) bubbleEvents() (withData8, all int) {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	for _, pk := range l.pks {
+	for _, pk := range l.Packets() {
 		if e, ok := pk.(*packet.LevelEvent); ok && e.EventType == packet.LevelEventParticlesBubble {
 			all++
 			if e.EventData == 8 {

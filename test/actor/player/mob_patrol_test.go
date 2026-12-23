@@ -1,4 +1,4 @@
-package player
+package player_test
 
 import (
 	"testing"
@@ -9,7 +9,9 @@ import (
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix/actor/mob"
+	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/game/loot"
+	"github.com/helix-bedrock/helix/internal/playertest"
 	"github.com/helix-bedrock/helix/world"
 )
 
@@ -17,10 +19,10 @@ import (
 // close to one, and does near a player in the wild.
 func TestPatrolKeepsOffVillages(t *testing.T) {
 	t.Parallel()
-	p, d, mgr := raidWorld(t, func(*Setup) {})
-	onRegion(d, func(r *world.Region) {
-		v, _ := mgr.NearestView(vec(p.feet()), -1)
-		edge, y := v.Bounds().Max, p.feet()[1]
+	w := openRaid(t, nil)
+	w.Run(func(r *world.Region) {
+		v, _ := w.villages.NearestView(w.feet(), -1)
+		edge, y := v.Bounds().Max, w.Player.Position()[1]
 		// The distance and border of pillager_patrol's spawn rule.
 		const dist, border = 48, 32
 		for _, one := range []struct {
@@ -36,11 +38,11 @@ func TestPatrolKeepsOffVillages(t *testing.T) {
 			{"in the wild", border + 5, 30, false},
 		} {
 			at := mgl32.Vec3{edge.X + one.out, y, edge.Z - 1}
-			p.entity.Apply(world.Movement{Pos: positionAt(at)})
-			p.publishState()
-			w := spawnWorld{s: p.s, r: r, d: d}
-			from := path.Pos{X: floor32(at[0] + one.away), Y: floor32(y), Z: floor32(at[2])}
-			if got := w.PlayerInVillage(from, dist, border); got != one.kept {
+			w.In.Place(at)
+			w.In.PublishState()
+			b := world.BlockAt(at.Add(mgl32.Vec3{one.away, 0, 0}))
+			from := path.Pos{X: int32(b[0]), Y: int32(b[1]), Z: int32(b[2])} //nolint:gosec // block coordinates fit
+			if got := w.HostIn.PlayerInVillage(r, from, dist, border); got != one.kept {
 				t.Errorf("%s: kept away %v", one.what, got)
 			}
 		}
@@ -51,49 +53,50 @@ func TestPatrolKeepsOffVillages(t *testing.T) {
 // ominous bottle only to a player who kills it, as measured on BDS.
 func TestPatrolCaptain(t *testing.T) {
 	t.Parallel()
-	p, d, _ := raidWorld(t, func(*Setup) {})
-	var err error
-	if p.s.entityLoot, err = loot.NewEntityTables(); err != nil {
+	w := openRaid(t, nil)
+	tables, err := loot.NewEntityTables()
+	if err != nil {
 		t.Fatal(err)
 	}
+	*w.HostIn.EntityLoot = tables
 	// promote is the event of a patrol's first pillager in the spawn rules.
 	const promote = "minecraft:promote_to_patrol_captain"
-	at := p.feet().Add(mgl32.Vec3{20, 1, 0})
-	for _, by := range []*Player{p, nil} {
-		m, ok := p.s.SpawnMobEvent(d, entityname.Pillager, at, 0, promote)
+	at := w.Player.Position().Add(mgl32.Vec3{20, 1, 0})
+	for _, by := range []*player.Player{w.Player, nil} {
+		m, ok := w.Host.SpawnMobEvent(w.Dim, entityname.Pillager, at, 0, promote)
 		if !ok {
 			t.Fatal("no pillager")
 		}
-		waitRegion(t, d, func(*world.Region) bool { return m.entity.Region() != nil })
-		waitTicks(t, d, 2)
-		onRegion(d, func(*world.Region) {
-			worn := m.items.stacks[mob.EquipChest]
-			if kind, _ := tagInt(worn.Tag, bannerTypeTag); worn.Name != itemname.Banner || kind != BannerOminous {
+		w.Wait(t, func(*world.Region) bool { return m.Entity().Region() != nil })
+		w.WaitTicks(t, 2)
+		w.Run(func(*world.Region) {
+			worn := playertest.Mob(m).Worn(mob.EquipChest)
+			if kind, _ := worn.Tag[player.BannerTypeTag].(int32); worn.Name != itemname.Banner || kind != player.BannerOminous {
 				t.Errorf("a captain wears %+v", worn)
 			}
-			if !m.m.Flags().Has(state.FlagCaptain) {
+			if !playertest.Mob(m).Brain.Flags().Has(state.FlagCaptain) {
 				t.Error("not shown as a captain")
 			}
-			m.hurt(1000, by, DamageEntityAttack)
+			m.TakeDamage(1000, player.DamageSource{Cause: player.DamageEntityAttack, Attacker: by})
 		})
 		banners, bottles := 0, 0
-		waitTicks(t, d, 2)
-		onRegion(d, func(r *world.Region) {
+		w.WaitTicks(t, 2)
+		w.Run(func(r *world.Region) {
 			for _, e := range r.AppendEntities(nil) {
-				i, ok := e.Owner().(*ItemActor)
+				i, ok := e.Owner().(*player.ItemActor)
 				if !ok {
 					continue
 				}
-				switch i.stack.Name {
+				switch i.Stack().Name {
 				case itemname.Banner:
 					banners++
 				case itemname.OminousBottle:
 					bottles++
-					if i.stack.Meta < 0 || i.stack.Meta > 4 {
-						t.Errorf("a bottle of level %d", i.stack.Meta)
+					if i.Stack().Meta < 0 || i.Stack().Meta > 4 {
+						t.Errorf("a bottle of level %d", i.Stack().Meta)
 					}
 				}
-				i.entity.Remove()
+				i.Entity().Remove()
 			}
 		})
 		want := 0

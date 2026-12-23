@@ -1,11 +1,11 @@
 package player
 
 import (
-	"sync"
 	"testing"
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/behavior"
+	"github.com/helix-bedrock/helix/internal/regiontest"
 	"github.com/helix-bedrock/helix/internal/regtest"
 	"github.com/helix-bedrock/helix/server/plugin"
 	"github.com/helix-bedrock/helix/world"
@@ -15,23 +15,14 @@ import (
 )
 
 // packetLog keeps what a player's viewer was sent.
-type packetLog struct {
-	mu  sync.Mutex
-	pks []packet.Packet
-}
+type packetLog struct{ regiontest.PacketLog }
 
-func (l *packetLog) add(pk packet.Packet) {
-	l.mu.Lock()
-	l.pks = append(l.pks, pk)
-	l.mu.Unlock()
-}
+func (l *packetLog) add(pk packet.Packet) { l.Add(pk) }
 
 // aboutItem returns the packets that name the item.
 func (l *packetLog) aboutItem(runtimeID uint64, uniqueID int64) []packet.Packet {
-	l.mu.Lock()
-	defer l.mu.Unlock()
 	var out []packet.Packet
-	for _, pk := range l.pks {
+	for _, pk := range l.Packets() {
 		switch v := pk.(type) {
 		case *packet.AddItemActor:
 			if v.EntityRuntimeID == runtimeID {

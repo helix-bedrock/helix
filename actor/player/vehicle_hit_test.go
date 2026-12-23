@@ -64,13 +64,11 @@ func TestTNTCartLit(t *testing.T) {
 		// What a tick sends goes out at its end.
 		waitTicks(t, d, 2)
 		sounds := 0
-		log.mu.Lock()
-		for _, pk := range log.pks {
+		for _, pk := range log.Packets() {
 			if ev, ok := pk.(*packet.LevelEvent); ok && ev.EventType == packet.LevelEventSoundFuse {
 				sounds++
 			}
 		}
-		log.mu.Unlock()
 		if sounds != c.sounds {
 			t.Errorf("%s: %d fuse sounds, want %d", name, sounds, c.sounds)
 		}

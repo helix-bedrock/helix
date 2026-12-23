@@ -5,17 +5,17 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/behavior"
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/entityname"
+	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/game/loot"
+	"github.com/helix-bedrock/helix/internal/regiontest"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
-
-	"github.com/helix-bedrock/helix-data/blockname"
-	"github.com/helix-bedrock/helix-data/entityname"
-	"github.com/helix-bedrock/helix-data/itemname"
-	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // shearScene is one dispenser with shears over a floor, and what stands in front of it.
@@ -160,9 +160,7 @@ func TestDispenserShearsMobs(t *testing.T) {
 // waitTicks waits until the region has ticked n more times.
 func waitTicks(t *testing.T, d *world.Dimension, n uint64) {
 	t.Helper()
-	var from uint64
-	onRegion(d, func(r *world.Region) { from = uint64(r.CurrentTick()) })                     //nolint:gosec // ticks are positive
-	waitRegion(t, d, func(r *world.Region) bool { return uint64(r.CurrentTick()) >= from+n }) //nolint:gosec // ticks are positive
+	regiontest.WaitTicks(t, d, mcdb.ChunkPos{}, n)
 }
 
 // TestDispenserShearsHive takes a full hive's honeycomb, breaking worn-out shears, and leaves

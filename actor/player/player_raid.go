@@ -14,9 +14,9 @@ import (
 // when that runs out the village where it began is raided, wherever the player is by then.
 // The bar of the raid is the player's own: its boss is the player.
 
-// raidOmenTicks is how long Raid Omen lasts, as the player's definition gives it
+// RaidOmenTicks is how long Raid Omen lasts, as the player's definition gives it
 // (minecraft:add_raid_omen): 30 seconds.
-const raidOmenTicks = 600
+const RaidOmenTicks = 600
 
 // The save keys of where Raid Omen began.
 const (
@@ -29,8 +29,9 @@ const (
 // The texts of the raid's bar, which the client translates: a text that is one key goes
 // without the percent sign, as BDS sends it.
 const (
-	raidBarName     = "raid.name"
-	raidBarLong     = "%" + raidBarName + " - %raid."
+	// RaidBarName is the bar's text while a wave comes or fights with many raiders left.
+	RaidBarName     = "raid.name"
+	raidBarLong     = "%" + RaidBarName + " - %raid."
 	raidBarWon      = raidBarLong + "victory"
 	raidBarLost     = raidBarLong + "defeat"
 	raidBarProgress = raidBarLong + "progress "
@@ -67,7 +68,7 @@ func badOmenTick(p *Player, _, _ int32) {
 		return
 	}
 	p.RemoveEffect(EffectBadOmen)
-	p.GiveEffect(ActiveEffect{ID: EffectRaidOmen, Duration: raidOmenTicks})
+	p.GiveEffect(ActiveEffect{ID: EffectRaidOmen, Duration: RaidOmenTicks})
 	p.send(&packet.OnScreenTextureAnimation{AnimationType: uint32(EffectRaidOmen)})
 }
 
@@ -137,7 +138,7 @@ func raidBarTitle(v village.RaidView) string {
 	case v.State == raid.Fight && v.Raiders <= raidBarFew:
 		return raidBarProgress + strconv.Itoa(v.Raiders)
 	}
-	return raidBarName
+	return RaidBarName
 }
 
 // tickRaidBar shows the player the bar of the nearest raid while in its area: offered every

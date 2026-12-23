@@ -32,10 +32,10 @@ func openBed(t *testing.T, register func(*player.Setup)) *bedWorld {
 	foot := cube.Pos{3, 20, 8}
 	w := &bedWorld{World: playertest.Open(t, player.Start{Register: register, Owned: true}), head: foot.Side(cube.FaceSouth)}
 	w.beside = w.at(mgl32.Vec3{1.5, 0, 0.5})
-	w.In.SetUpMobs()
+	w.HostIn.SetUpMobs()
 	*w.In.Flush = func() {}
 	w.Freeze()
-	*w.In.Overworld, *w.In.GameMode = w.Dim, player.GameModeSurvival
+	*w.HostIn.Overworld, *w.In.GameMode = w.Dim, player.GameModeSurvival
 	w.Run(func(r *world.Region) {
 		for x := range 16 {
 			for z := range 16 {
@@ -85,7 +85,7 @@ func TestMonstersKeepPlayersUp(t *testing.T) {
 			t.Parallel()
 			w := openBed(t, nil)
 			*w.In.GameMode = c.mode
-			w.In.Difficulty(c.difficulty)
+			w.HostIn.Difficulty(c.difficulty)
 			at := w.at(c.off)
 			m := w.spawn(t, c.typ, at)
 			w.Run(func(r *world.Region) {
@@ -189,7 +189,7 @@ func TestBedEventTellsOfMonsters(t *testing.T) {
 			t.Error(err)
 		}
 	})
-	w.In.Difficulty(player.DifficultyHard)
+	w.HostIn.Difficulty(player.DifficultyHard)
 	w.spawn(t, entityname.Zombie, w.at(mgl32.Vec3{5, 0, 0}))
 	w.Run(func(r *world.Region) {
 		w.In.Place(w.beside)

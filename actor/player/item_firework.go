@@ -158,13 +158,13 @@ func OnFirework(s *Setup, fn func(e *FireworkEvent), p Priority, opts ...ListenO
 
 // fireworksTag is the Fireworks compound of an item's tag.
 func fireworksTag(item ItemStack) map[string]any {
-	m, _ := item.Tag["Fireworks"].(map[string]any)
+	m, _ := item.Tag[RocketTag].(map[string]any)
 	return m
 }
 
 // fireworkExplosions counts the explosions in the item's Fireworks compound.
 func fireworkExplosions(item ItemStack) int {
-	switch l := fireworksTag(item)["Explosions"].(type) {
+	switch l := fireworksTag(item)[RocketExplosionsTag].(type) {
 	case []any:
 		return len(l)
 	case []map[string]any:

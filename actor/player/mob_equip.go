@@ -140,7 +140,7 @@ func (s *Host) equipSlotFor(it ItemStack) int {
 	case ok && t.Wearable:
 		return mob.EquipHead + int(t.ArmorSlot)
 	case it.Name == itemname.Banner:
-		if typ, _ := tagInt(it.Tag, bannerTypeTag); typ == BannerOminous {
+		if typ, _ := tagInt(it.Tag, BannerTypeTag); typ == BannerOminous {
 			return mob.EquipChest
 		}
 		return mob.EquipHead

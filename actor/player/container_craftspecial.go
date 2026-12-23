@@ -139,14 +139,16 @@ func (p *Player) specialResults(a *protocol.CraftRecipeStackRequestAction, recip
 
 // The tags of firework stars and rockets, as BDS saves them.
 const (
-	starTag             = "FireworksItem"
-	starShapeTag        = "FireworkType"
-	starColoursTag      = "FireworkColor"
-	starFadeTag         = "FireworkFade"
-	starTrailTag        = "FireworkTrail"
-	starFlickerTag      = "FireworkFlicker"
-	rocketTag           = "Fireworks"
-	rocketExplosionsTag = "Explosions"
+	starTag = "FireworksItem"
+	// StarShapeTag holds an explosion's StarShape.
+	StarShapeTag   = "FireworkType"
+	starColoursTag = "FireworkColor"
+	starFadeTag    = "FireworkFade"
+	starTrailTag   = "FireworkTrail"
+	starFlickerTag = "FireworkFlicker"
+	// RocketTag is a rocket's own compound, and RocketExplosionsTag the list of explosions in it.
+	RocketTag           = "Fireworks"
+	RocketExplosionsTag = "Explosions"
 	rocketFlightTag     = "Flight"
 )
 
@@ -159,33 +161,38 @@ const (
 	starMaxColours = 8
 )
 
-// starShape is the shape of a firework star's explosion, as BDS saves it.
-type starShape uint8
+// StarShape is the shape of a firework star's explosion, as BDS saves it.
+type StarShape uint8
 
 // The shapes: a star without an item for its shape is a small ball.
 const (
-	starSmallBall starShape = iota
-	starLargeBall
-	starStar
-	starCreeper
-	starBurst
+	// StarSmallBall is a small ball.
+	StarSmallBall StarShape = iota
+	// StarLargeBall is a large ball, made with a fire charge.
+	StarLargeBall
+	// StarStar is a star, made with a gold nugget.
+	StarStar
+	// StarCreeper is a creeper's face, made with any mob head.
+	StarCreeper
+	// StarBurst is a burst, made with a feather.
+	StarBurst
 )
 
 // starShapeOf is the shape an item gives a star, if it gives one: any mob head makes the
 // creeper face.
-func starShapeOf(name string) (starShape, bool) {
+func starShapeOf(name string) (StarShape, bool) {
 	switch name {
 	case itemname.FireCharge:
-		return starLargeBall, true
+		return StarLargeBall, true
 	case itemname.GoldNugget:
-		return starStar, true
+		return StarStar, true
 	case itemname.Feather:
-		return starBurst, true
+		return StarBurst, true
 	}
 	if _, head := skullTypes[name]; head {
-		return starCreeper, true
+		return StarCreeper, true
 	}
-	return starSmallBall, false
+	return StarSmallBall, false
 }
 
 // fireworkGrid is what a grid holds for the fireworks recipe.
@@ -194,7 +201,7 @@ type fireworkGrid struct {
 	stars                         []ItemStack
 	// dyes are the dyes' colours in slot order.
 	dyes           []byte
-	shape          starShape
+	shape          StarShape
 	trail, flicker bool
 }
 
@@ -254,10 +261,10 @@ func craftFireworks(s *Host, grid []ItemStack) []ItemStack {
 		if !isStar || len(colours) == 0 {
 			return nil
 		}
-		shape, _ := old[starShapeTag].(uint8)
+		shape, _ := old[StarShapeTag].(uint8)
 		trail, _ := old[starTrailTag].(uint8)
 		flicker, _ := old[starFlickerTag].(uint8)
-		return []ItemStack{fireworkStar(starShape(shape), colours, g.dyes, trail != 0, flicker != 0)}
+		return []ItemStack{fireworkStar(StarShape(shape), colours, g.dyes, trail != 0, flicker != 0)}
 	}
 	return nil
 }
@@ -271,12 +278,12 @@ func fireworkRocket(flight uint8, stars ...ItemStack) ItemStack {
 		}
 	}
 	return ItemStack{Name: itemname.FireworkRocket, Count: 1, Tag: map[string]any{
-		rocketTag: map[string]any{rocketExplosionsTag: explosions, rocketFlightTag: flight},
+		RocketTag: map[string]any{RocketExplosionsTag: explosions, rocketFlightTag: flight},
 	}}
 }
 
 // fireworkStar is a star with its explosion, showing the mix of its colours.
-func fireworkStar(shape starShape, colours, fade []byte, trail, flicker bool) ItemStack {
+func fireworkStar(shape StarShape, colours, fade []byte, trail, flicker bool) ItemStack {
 	flag := func(on bool) uint8 {
 		if on {
 			return 1
@@ -286,7 +293,7 @@ func fireworkStar(shape starShape, colours, fade []byte, trail, flicker bool) It
 	colours, fade = colours[:min(len(colours), starMaxColours)], fade[:min(len(fade), starMaxColours)]
 	return ItemStack{Name: itemname.FireworkStar, Meta: int16(colours[0]), Count: 1, Tag: map[string]any{
 		starTag: map[string]any{
-			starShapeTag: uint8(shape), starColoursTag: nbtBytes(colours), starFadeTag: nbtBytes(fade),
+			StarShapeTag: uint8(shape), starColoursTag: nbtBytes(colours), starFadeTag: nbtBytes(fade),
 			starTrailTag: flag(trail), starFlickerTag: flag(flicker),
 		},
 		customColorTag: int32(mixColours(colours)), //nolint:gosec // ARGB bits

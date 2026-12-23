@@ -54,7 +54,7 @@ func defaultBanner(s ItemStack) bool {
 	if s.Name != itemname.Banner {
 		return false
 	}
-	t, ok := tagInt(s.Tag, bannerTypeTag)
+	t, ok := tagInt(s.Tag, BannerTypeTag)
 	return !ok || t == BannerNormal
 }
 

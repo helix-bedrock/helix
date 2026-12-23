@@ -45,11 +45,7 @@ func waitRegion(t testing.TB, d *world.Dimension, cond func(r *world.Region) boo
 // with it as it unloads.
 func waitZone(t *testing.T, v *world.Viewer) {
 	t.Helper()
-	select {
-	case <-v.Ready():
-	case <-time.After(2 * time.Minute):
-		t.Fatal("zone never loaded")
-	}
+	regiontest.WaitZone(t, v)
 }
 
 // setNamed places the block with these states.

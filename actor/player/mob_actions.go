@@ -147,6 +147,6 @@ func (m *Mob) SetOffFirework(_ *mob.Mob, at behavior.Vec3, c mob.FireworkColours
 	if r == nil || m.gone {
 		return
 	}
-	star := fireworkStar(starBurst, []byte{c.Colour}, []byte{c.Fade}, false, false)
+	star := fireworkStar(StarBurst, []byte{c.Colour}, []byte{c.Fade}, false, false)
 	m.s.LaunchFirework(r.Dimension(), mglVec(at), mgl32.Vec3{0, fireworkUseRise, 0}, fireworkRocket(1, star), nil)
 }

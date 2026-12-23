@@ -80,7 +80,7 @@ func vanillaShieldBanner(_ *Host, grid []ItemStack) ItemStack {
 	if result.Tag == nil {
 		result.Tag = map[string]any{}
 	}
-	if t, _ := tagInt(banner.Tag, bannerTypeTag); t == BannerOminous {
+	if t, _ := tagInt(banner.Tag, BannerTypeTag); t == BannerOminous {
 		result.Tag[bannerPatternsTag] = []any{map[string]any{bannerPatternTag: ominousPattern, bannerColorTag: int32(ominousColor)}}
 	} else {
 		maps.Copy(result.Tag, banner.Tag)

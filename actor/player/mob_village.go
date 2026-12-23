@@ -196,14 +196,18 @@ func (e villageEnv) Dweller(r *world.Region, id behavior.ID) (village.Dweller, b
 	return m, true
 }
 
-// How far a bell warns, in blocks past its own block to the sides and up and down.
-const bellReach, bellHeight = 32, 12
+const (
+	// BellReach is how far a bell warns to the sides, in blocks past its own block.
+	BellReach = 32
+	// BellHeight is how far a bell warns up and down, in blocks past its own block.
+	BellHeight = 12
+)
 
 // BellHeard sends the mobs with minecraft:hide near the bell at pos into hiding, as a bell
 // does that anything but the village itself rang. Runs: owner of r.
 func (s *Host) BellHeard(r *world.Region, pos cube.Pos) {
-	lo := blockVec(pos).Sub(mgl32.Vec3{bellReach, bellHeight, bellReach})
-	hi := blockVec(pos).Add(mgl32.Vec3{bellReach + 1, bellHeight + 1, bellReach + 1})
+	lo := blockVec(pos).Sub(mgl32.Vec3{BellReach, BellHeight, BellReach})
+	hi := blockVec(pos).Add(mgl32.Vec3{BellReach + 1, BellHeight + 1, BellReach + 1})
 	for _, e := range r.AppendActorsTouching(nil, lo, hi, 0) {
 		if m, ok := e.Owner().(*Mob); ok && !m.gone {
 			m.m.HearBell()

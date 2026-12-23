@@ -7,6 +7,7 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix/actor/mob"
+	"github.com/helix-bedrock/helix/internal/regiontest"
 	"github.com/helix-bedrock/helix/internal/regtest"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
@@ -15,15 +16,7 @@ import (
 
 // soundsIn returns the level sound events in the log.
 func (l *packetLog) soundsIn() []*packet.LevelSoundEvent {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	var out []*packet.LevelSoundEvent
-	for _, pk := range l.pks {
-		if s, ok := pk.(*packet.LevelSoundEvent); ok {
-			out = append(out, s)
-		}
-	}
-	return out
+	return regiontest.Sent[*packet.LevelSoundEvent](&l.PacketLog)
 }
 
 // TestWaterSounds checks the player's water sounds against BDS: the splash once its body

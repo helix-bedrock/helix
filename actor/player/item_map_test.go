@@ -133,13 +133,13 @@ func (r *refusingStore) StoreLevel(key string, value []byte) error {
 // nobody drew on it in between.
 func TestMapSavedAfterFullDisk(t *testing.T) {
 	p := testPlayer(t)
-	st := &refusingStore{levelStore: &levelStore{keys: map[string][]byte{}}, full: true}
+	st := &refusingStore{levelStore: &levelStore{Keys: map[string][]byte{}}, full: true}
 	p.s.maps = newMapStore(st)
 	p.s.addMap(&mapData{id: 5, parent: -1, dirty: true})
 	p.s.saveMaps()
 	st.full = false
 	p.s.saveMaps()
-	if st.keys[mapKey(5)] == nil {
+	if st.Keys[mapKey(5)] == nil {
 		t.Fatal("the map was not saved once the disk had room again")
 	}
 }

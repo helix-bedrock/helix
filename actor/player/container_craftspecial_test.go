@@ -58,14 +58,14 @@ func TestFireworksRecipe(t *testing.T) {
 		t.Fatal("no star")
 	}
 	e, _ := star[0].Tag[starTag].(map[string]any)
-	if e[starShapeTag] != uint8(starCreeper) || e[starTrailTag] != uint8(1) || e[starFlickerTag] != uint8(1) || len(byteArray(e[starColoursTag])) != 2 {
+	if e[StarShapeTag] != uint8(StarCreeper) || e[starTrailTag] != uint8(1) || e[starFlickerTag] != uint8(1) || len(byteArray(e[starColoursTag])) != 2 {
 		t.Fatalf("star %+v", e)
 	}
 	faded := craftFireworks(p.s, append(oneOfEach(itemname.WhiteDye), star[0]))
 	if len(faded) != 1 {
 		t.Fatal("no faded star")
 	}
-	if f, _ := faded[0].Tag[starTag].(map[string]any); len(byteArray(f[starFadeTag])) != 1 || f[starShapeTag] != uint8(starCreeper) || f[starTrailTag] != uint8(1) {
+	if f, _ := faded[0].Tag[starTag].(map[string]any); len(byteArray(f[starFadeTag])) != 1 || f[StarShapeTag] != uint8(StarCreeper) || f[starTrailTag] != uint8(1) {
 		t.Fatalf("faded %+v", f)
 	}
 	rocket := craftFireworks(p.s, append(oneOfEach(powder, powder, paper), star[0], faded[0]))
@@ -101,7 +101,7 @@ func TestBannerRecipes(t *testing.T) {
 	other.Meta = 2
 	for name, grid := range map[string][]ItemStack{
 		"two plain": {plain, plain}, "two drawn": {drawn, drawn}, "other colour": {other, drawn}, "alone": {drawn},
-		"ominous": {plain, withTag(drawn, bannerTypeTag, BannerOminous)},
+		"ominous": {plain, withTag(drawn, BannerTypeTag, BannerOminous)},
 	} {
 		if got := copyBanner(p.s, grid); got != nil {
 			t.Errorf("%s: %+v", name, got)

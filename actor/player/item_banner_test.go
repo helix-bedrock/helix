@@ -74,7 +74,7 @@ func TestLoomRefuses(t *testing.T) {
 		{"wrong item", "sku", whiteBanner, redDye, creeper},
 		{"item for a dye pattern", "bo", whiteBanner, redDye, creeper},
 		{"ink sac is no dye", "bo", whiteBanner, ItemStack{Name: "minecraft:ink_sac", Count: 1}, ItemStack{}},
-		{"ominous", "bo", withTag(whiteBanner, bannerTypeTag, BannerOminous), redDye, ItemStack{}},
+		{"ominous", "bo", withTag(whiteBanner, BannerTypeTag, BannerOminous), redDye, ItemStack{}},
 		{"full", "bo", withTag(whiteBanner, bannerPatternsTag, six), redDye, ItemStack{}},
 	}
 	for _, c := range cases {
@@ -98,7 +98,7 @@ func TestBannerRoundTrip(t *testing.T) {
 	e := &bannerEntity{Banner: b}
 	pos := cube.Pos{1, 2, 3}
 	saved := e.SaveData(pos)
-	if saved["id"] != nbtkey.BlockEntityBanner || saved[nbtkey.Base] != int32(4) || saved[bannerTypeTag] != int32(0) {
+	if saved["id"] != nbtkey.BlockEntityBanner || saved[nbtkey.Base] != int32(4) || saved[BannerTypeTag] != int32(0) {
 		t.Fatalf("saved %+v", saved)
 	}
 	back := p.s.loadBanner(saved)
@@ -163,7 +163,7 @@ func TestShieldBanner(t *testing.T) {
 	if got := vanillaShieldBanner(p.s, []ItemStack{s, banner}); !got.Empty() {
 		t.Error("decorated shield took a banner")
 	}
-	ominous := withTag(ItemStack{Name: itemname.Banner, Meta: 15, Count: 1}, bannerTypeTag, BannerOminous)
+	ominous := withTag(ItemStack{Name: itemname.Banner, Meta: 15, Count: 1}, BannerTypeTag, BannerOminous)
 	got := vanillaShieldBanner(p.s, []ItemStack{{Name: itemname.Shield, Count: 1}, ominous})
 	if l, _ := got.Tag[bannerPatternsTag].([]any); len(l) != 1 || l[0].(map[string]any)[bannerPatternTag] != ominousPattern {
 		t.Errorf("ominous %+v", got.Tag)

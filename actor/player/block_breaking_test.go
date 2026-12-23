@@ -21,10 +21,8 @@ type crackEvent struct {
 
 // crackEvents returns the crack LevelEvents in l, in the order they were sent.
 func (l *packetLog) crackEvents() []crackEvent {
-	l.mu.Lock()
-	defer l.mu.Unlock()
 	var out []crackEvent
-	for _, pk := range l.pks {
+	for _, pk := range l.Packets() {
 		e, ok := pk.(*packet.LevelEvent)
 		if !ok || e.EventType < levelEventStartCracking || e.EventType > levelEventUpdateCracking {
 			continue
@@ -35,11 +33,7 @@ func (l *packetLog) crackEvents() []crackEvent {
 }
 
 // reset forgets the packets logged so far.
-func (l *packetLog) reset() {
-	l.mu.Lock()
-	l.pks = l.pks[:0]
-	l.mu.Unlock()
-}
+func (l *packetLog) reset() { l.Reset() }
 
 // TestCrackFollowsBreaking sweeps a survival player's breaking over several blocks, as
 // holding the button and moving the cursor quickly does, and checks what a player nearby

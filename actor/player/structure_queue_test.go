@@ -39,7 +39,7 @@ func TestStructureAnimationResumes(t *testing.T) {
 // TestStructureLoadsDoNotPileUp checks asking again for a load that waits leaves one of it, as the last asked, in memory
 // and in the world save, while another place, or one being placed, is its own.
 func TestStructureLoadsDoNotPileUp(t *testing.T) {
-	db := &levelStore{keys: map[string][]byte{}}
+	db := &levelStore{Keys: map[string][]byte{}}
 	p := testPlayer(t)
 	s := p.s
 	s.structures = &structureStore{world: db}
@@ -50,7 +50,7 @@ func TestStructureLoadsDoNotPileUp(t *testing.T) {
 	}
 	check := func(when string, want int) {
 		t.Helper()
-		saved := len(db.keys)
+		saved := len(db.Keys)
 		if len(s.queue.list) != want || saved != want || s.queue.waiting.Load() != int64(want) {
 			t.Errorf("%s: %d wait, %d counted, %d saved, want %d", when, len(s.queue.list), s.queue.waiting.Load(), saved, want)
 		}

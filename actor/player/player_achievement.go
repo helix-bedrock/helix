@@ -303,7 +303,7 @@ func shootingStar(item ItemStack) bool {
 	star := func(m map[string]any) bool {
 		return nbtInt(m["FireworkType"]) == starExplosion && nbtInt(m["FireworkTrail"]) != 0 && nbtInt(m["FireworkFlicker"]) != 0
 	}
-	switch l := fireworksTag(item)["Explosions"].(type) {
+	switch l := fireworksTag(item)[RocketExplosionsTag].(type) {
 	case []any:
 		for _, v := range l {
 			if m, ok := v.(map[string]any); ok && star(m) {

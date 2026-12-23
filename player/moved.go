@@ -190,6 +190,9 @@ type BannerPattern = moved.BannerPattern
 // BannerTable is player.BannerTable.
 type BannerTable = moved.BannerTable
 
+// BannerTypeTag is player.BannerTypeTag.
+const BannerTypeTag = moved.BannerTypeTag
+
 // Beacon is player.Beacon.
 type Beacon = moved.Beacon
 
@@ -225,6 +228,12 @@ type Beehive = moved.Beehive
 
 // BeehiveAt is player.BeehiveAt.
 func BeehiveAt(a0 *world.Region, a1 cube.Pos) (*moved.Beehive, bool) { return moved.BeehiveAt(a0, a1) }
+
+// BellHeight is player.BellHeight.
+const BellHeight = moved.BellHeight
+
+// BellReach is player.BellReach.
+const BellReach = moved.BellReach
 
 // Blastable is player.Blastable.
 type Blastable = moved.Blastable
@@ -1373,6 +1382,9 @@ type Host = moved.Host
 // HostConfig is player.HostConfig.
 type HostConfig = moved.HostConfig
 
+// HostInside is player.HostInside.
+type HostInside = moved.HostInside
+
 // HurtFunc is player.HurtFunc.
 type HurtFunc = moved.HurtFunc
 
@@ -1413,6 +1425,12 @@ type InputLock = moved.InputLock
 
 // Inside is player.Inside.
 type Inside = moved.Inside
+
+// InsideHost is player.InsideHost.
+func InsideHost(a0 inside.Key, a1 *moved.Host) *moved.HostInside { return moved.InsideHost(a0, a1) }
+
+// InsideMob is player.InsideMob.
+func InsideMob(a0 inside.Key, a1 *moved.Mob) *moved.MobInside { return moved.InsideMob(a0, a1) }
 
 // InsideOf is player.InsideOf.
 func InsideOf(a0 inside.Key, a1 *moved.Player) *moved.Inside { return moved.InsideOf(a0, a1) }
@@ -1770,6 +1788,9 @@ type MobHurtEvent = moved.MobHurtEvent
 
 // MobInfoTabs is player.MobInfoTabs.
 func MobInfoTabs() []string { return moved.MobInfoTabs() }
+
+// MobInside is player.MobInside.
+type MobInside = moved.MobInside
 
 // MobSpawnEvent is player.MobSpawnEvent.
 type MobSpawnEvent = moved.MobSpawnEvent
@@ -2708,8 +2729,14 @@ type QuitEvent = moved.QuitEvent
 // QuitMessage is player.QuitMessage.
 const QuitMessage = moved.QuitMessage
 
+// RaidBarName is player.RaidBarName.
+const RaidBarName = moved.RaidBarName
+
 // RaidEndEvent is player.RaidEndEvent.
 type RaidEndEvent = moved.RaidEndEvent
+
+// RaidOmenTicks is player.RaidOmenTicks.
+const RaidOmenTicks = moved.RaidOmenTicks
 
 // RaidStartEvent is player.RaidStartEvent.
 type RaidStartEvent = moved.RaidStartEvent
@@ -2767,6 +2794,12 @@ type RespawnEvent = moved.RespawnEvent
 
 // RespawnFunc is player.RespawnFunc.
 type RespawnFunc = moved.RespawnFunc
+
+// RocketExplosionsTag is player.RocketExplosionsTag.
+const RocketExplosionsTag = moved.RocketExplosionsTag
+
+// RocketTag is player.RocketTag.
+const RocketTag = moved.RocketTag
 
 // RunAtBlock is player.RunAtBlock.
 func RunAtBlock(a0 command.Source, a1 *command.Output, a2 cube.Pos, a3 func(src command.Source, out *command.Output)) bool {
@@ -2945,6 +2978,27 @@ func SpreadTop(a0 *world.Dimension) int { return moved.SpreadTop(a0) }
 
 // StandEyeHeight is player.StandEyeHeight.
 const StandEyeHeight = moved.StandEyeHeight
+
+// StarBurst is player.StarBurst.
+const StarBurst = moved.StarBurst
+
+// StarCreeper is player.StarCreeper.
+const StarCreeper = moved.StarCreeper
+
+// StarLargeBall is player.StarLargeBall.
+const StarLargeBall = moved.StarLargeBall
+
+// StarShape is player.StarShape.
+type StarShape = moved.StarShape
+
+// StarShapeTag is player.StarShapeTag.
+const StarShapeTag = moved.StarShapeTag
+
+// StarSmallBall is player.StarSmallBall.
+const StarSmallBall = moved.StarSmallBall
+
+// StarStar is player.StarStar.
+const StarStar = moved.StarStar
 
 // Start is player.Start.
 type Start = moved.Start
