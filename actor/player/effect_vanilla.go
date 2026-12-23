@@ -295,8 +295,12 @@ func vanillaEffects() []Effect {
 }
 
 // spaced is BDS's spaced amplifier: an effect acts when the ticks left divide by base
-// halved once per level, at least 1.
+// halved once per level, at least 1. An endless effect acts every tick, whatever its level: measured on
+// BDS 1.26.70.
 func spaced(base, amplifier, left int32) bool {
+	if left < 0 {
+		return true
+	}
 	every := max(base>>min(amplifier, 31), 1)
 	return left%every == 0
 }
