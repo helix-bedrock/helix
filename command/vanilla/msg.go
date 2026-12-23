@@ -1,15 +1,16 @@
 package vanilla
 
 import (
+	"github.com/helix-bedrock/helix-data/commandname"
+	"github.com/helix-bedrock/helix-data/messagekey"
 	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/command"
 	"github.com/helix-bedrock/protocol/packet"
 )
 
-// msgSpec is the /msg command spec.
+// msgSpec is the /tell command spec, which BDS also takes as /msg and /w.
 var msgSpec = command.Spec{
-	Name:        msgName,
-	Description: descriptionMsg,
+	Name: commandname.Tell,
 	Overloads: []command.Runnable{
 		msgCommand{},
 	},
@@ -29,7 +30,7 @@ func (c msgCommand) Run(src command.Source, out *command.Output) {
 		return
 	}
 	if c.Message == "" {
-		out.Error(keyNoMessage)
+		out.Error(messagekey.CommandsGenericInvalidMessage)
 		return
 	}
 	sent := false

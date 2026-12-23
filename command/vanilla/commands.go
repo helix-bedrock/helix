@@ -5,7 +5,6 @@
 package vanilla
 
 import (
-	"cmp"
 	"fmt"
 	"strconv"
 
@@ -101,7 +100,7 @@ func Register(s *player.Setup) error {
 		return fmt.Errorf("helix: commands: %w", err)
 	}
 	for _, spec := range all {
-		as := list[cmp.Or(sameAs[spec.Name], spec.Name)]
+		as := list[spec.Name]
 		if spec.Description == "" {
 			spec.Description, spec.Aliases = as.Description, as.OtherNames()
 		}

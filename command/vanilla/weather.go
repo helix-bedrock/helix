@@ -22,7 +22,7 @@ var weatherSpec = command.Spec{
 }
 
 var toggleDownfall = command.Spec{
-	Name: commandname.Toggledownfall, Description: descriptionDownfall, Permission: command.GameDirectors,
+	Name: commandname.Toggledownfall, Permission: command.GameDirectors,
 	Overloads: []command.Runnable{toggleDownfallRun{}},
 }
 
