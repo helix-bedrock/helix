@@ -13,21 +13,22 @@ import (
 	"github.com/helix-bedrock/helix-data/structurename"
 	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/command"
+	"github.com/helix-bedrock/helix/game/poi"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
 )
 
-// BDS 1.26.70's /locate: locate structure <structure> [useNewChunksOnly] and locate biome
-// <biome>, for game directors. The structure is searched for in the source's dimension
+// BDS 1.26.70's /locate: locate structure <structure> [useNewChunksOnly], locate biome <biome>
+// and locate poi <type or #group>, for game directors. The structure is searched for in the source's dimension
 // with the generator's own placement, so the spot is where the structure is built; one
 // another dimension holds is not found there, with the same message as none at all (as
-// in BDS). The distance is horizontal, cut to a whole number. BDS's poi form (villager job
-// sites and other points of interest) is not built yet.
+// in BDS). The distance is horizontal, cut to a whole number; to a point of interest it is
+// the straight one, height included.
 
 var locateSpec = command.Spec{
 	Name: commandname.Locate, Permission: command.GameDirectors,
-	Overloads: []command.Runnable{locateStructure{}, locateBiome{}},
+	Overloads: []command.Runnable{locateStructure{}, locateBiome{}, locatePOI{}, locatePOITag{}},
 }
 
 // LocateStructures are the names of /locate structure, in BDS's order.
@@ -77,6 +78,31 @@ type locateBiomeWord string
 // Type is the list's name in BDS.
 func (locateBiomeWord) Type() string { return commandenum.LocateSubcommandBiome }
 
+// locatePOIWord is BDS's LocatePoiCommand list, the one word "poi".
+type locatePOIWord string
+
+// Type is the list's name in BDS.
+func (locatePOIWord) Type() string { return commandenum.LocatePoiCommand }
+
+// poiType is BDS's poi_type list, the types of points of interest. Any word is read; the list only
+// suggests, and a group's word ends up here too.
+type poiType string
+
+// Type is the list's name in BDS.
+func (poiType) Type() string { return commandenum.PoiType }
+
+// Dynamic makes the list a soft enum.
+func (poiType) Dynamic() {}
+
+// poiTag is BDS's poi_type_tag list, the groups of types with a # before them.
+type poiTag string
+
+// Type is the list's name in BDS.
+func (poiTag) Type() string { return commandenum.PoiTypeTag }
+
+// Dynamic makes the list a soft enum.
+func (poiTag) Dynamic() {}
+
 // locateStructure is /locate structure <structure> [useNewChunksOnly].
 type locateStructure struct {
 	// Subcommand is the word "structure".
@@ -94,6 +120,25 @@ type locateBiome struct {
 	// Biome is the biome's namespaced name.
 	Biome command.Biome `cmd:"biome"`
 }
+
+// locatePOI is /locate poi <type>.
+type locatePOI struct {
+	// Command is the word "poi".
+	Command locatePOIWord `cmd:"command"`
+	// Type is the type's namespaced name.
+	Type poiType `cmd:"poi_type"`
+}
+
+// locatePOITag is /locate poi <group>.
+type locatePOITag struct {
+	// Command is the word "poi".
+	Command locatePOIWord `cmd:"command"`
+	// Tag is the group's namespaced name with a # before it.
+	Tag poiTag `cmd:"tags"`
+}
+
+// locatePOIReach is how far /locate poi looks, in blocks in a straight line.
+const locatePOIReach = 256
 
 // locateOrigin is the block column the search starts from: the source's position, floored.
 func locateOrigin(src command.Source) (x, y, z int32) {
@@ -161,4 +206,61 @@ func (c locateBiome) Run(src command.Source, out *command.Output) {
 	}
 	out.Success(messagekey.CommandsLocateBiomeSuccess, b.Name, strconv.Itoa(pos[0]), strconv.Itoa(pos[1]), strconv.Itoa(pos[2]),
 		locateDistance(x, z, int32(pos[0]), int32(pos[2]))) //nolint:gosec // block coordinates fit
+}
+
+// Run finds the nearest point.
+func (c locatePOI) Run(src command.Source, out *command.Output) { findPOI(src, out, string(c.Type)) }
+
+// Run finds the nearest point.
+func (c locatePOITag) Run(src command.Source, out *command.Output) { findPOI(src, out, string(c.Tag)) }
+
+// The names BDS gives a type and a group it does not know.
+const (
+	unknownPOIType = "[Unknown Type]"
+	unknownPOITag  = "[Unknown Tag]"
+)
+
+// wantedPOIs are the kinds a word of /locate poi means, and what the answer calls it. The word is
+// a type's full name or, after a #, a group's; the namespace cannot be left out, as in BDS.
+func wantedPOIs(types *poi.Types, word string) (name string, kinds []poi.Kind) {
+	if group, ok := strings.CutPrefix(word, identifier.TagPrefix); ok {
+		if kinds = types.Tagged(group); len(kinds) == 0 {
+			return identifier.TagPrefix + unknownPOITag, nil
+		}
+		return word, kinds
+	}
+	if k, ok := types.ByName(word); ok {
+		return word, []poi.Kind{k}
+	}
+	return unknownPOIType, nil
+}
+
+// findPOI answers with the point of interest nearest to the source among those word means, in the
+// source's dimension. For a group it says which type the point is.
+func findPOI(src command.Source, out *command.Output, word string) {
+	dim := player.SourceDimension(src)
+	h, ok := player.SourceHost(src)
+	if dim == nil || !ok {
+		out.Fail(messagekey.CommandsLocatePoiNoplayer)
+		return
+	}
+	name, kinds := wantedPOIs(h.POITypes(), word)
+	x, y, z := locateOrigin(src)
+	from := cube.Pos{int(x), int(y), int(z)}
+	points := h.POIs(dim)
+	if points == nil || len(kinds) == 0 {
+		out.Fail(messagekey.CommandsLocatePoiNotFound, name)
+		return
+	}
+	p, ok := points.Nearest(from, locatePOIReach, kinds)
+	if !ok {
+		out.Fail(messagekey.CommandsLocatePoiNotFound, name)
+		return
+	}
+	if row, ok := h.POITypes().Row(p.Kind); ok && row.Name != name {
+		name += " (" + row.Name + ")"
+	}
+	dx, dy, dz := float64(p.Pos[0]-from[0]), float64(p.Pos[1]-from[1]), float64(p.Pos[2]-from[2])
+	out.Success(messagekey.CommandsLocatePoiSuccess, name, strconv.Itoa(p.Pos[0]), strconv.Itoa(p.Pos[1]), strconv.Itoa(p.Pos[2]),
+		strconv.Itoa(int(math.Sqrt(dx*dx+dy*dy+dz*dz))))
 }
