@@ -10,6 +10,7 @@ import (
 	"github.com/helix-bedrock/helix/internal/inside"
 	"github.com/helix-bedrock/helix/server/registry"
 
+	"github.com/helix-bedrock/helix-data/blockfamily"
 	"github.com/helix-bedrock/helix-data/data"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
@@ -314,6 +315,45 @@ func TestCollision(t *testing.T) {
 	door, _ := b.Block(blockname.WoodenDoor)
 	if !b.Properties(door).CollisionComputed {
 		t.Fatal("door not marked computed")
+	}
+}
+
+// TestSlabShapes checks every slab of the data in both halves: a single one is the half its
+// state names, a double one of any material a full block.
+func TestSlabShapes(t *testing.T) {
+	r, err := vanilla(t).Freeze()
+	if err != nil {
+		t.Fatal(err)
+	}
+	const double = "double_"
+	halves := map[any]registry.Box{
+		statename.ValueBottom: {0, 0, 0, 1, 0.5, 1},
+		statename.ValueTop:    {0, 0.5, 0, 1, 1, 1},
+	}
+	singles, doubles := 0, 0
+	for id := uint32(0); int(id) < r.Blocks.Count(); id++ {
+		name := r.Blocks.Name(id)
+		if !blockfamily.Slab.Has(name) {
+			continue
+		}
+		isDouble := strings.Contains(name, double)
+		want := registry.Box{0, 0, 0, 1, 1, 1}
+		if isDouble {
+			doubles++
+		} else {
+			singles++
+			want = halves[r.Blocks.States(id)[statename.VerticalHalf]]
+		}
+		p := r.Blocks.Properties(id)
+		if len(p.Collision) != 1 || p.Collision[0] != want || p.CollisionComputed {
+			t.Errorf("%s %v collides as %v, want %v", name, r.Blocks.States(id), p.Collision, want)
+		}
+		if p.HalfSlab == isDouble {
+			t.Errorf("%s: half slab %v", name, p.HalfSlab)
+		}
+	}
+	if doubles == 0 || doubles != singles {
+		t.Errorf("%d states of double slabs, %d of single ones: each single slab has its double", doubles, singles)
 	}
 }
 

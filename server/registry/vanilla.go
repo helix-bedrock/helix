@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/helix-bedrock/helix-data/blockfamily"
 	"github.com/helix-bedrock/helix-data/data"
 	files "github.com/helix-bedrock/helix-data/data/files"
 	"github.com/helix-bedrock/helix-data/identifier"
@@ -318,16 +317,16 @@ func vanillaBlocks(s *Setup) error {
 			LightEmission: p.LightEmission.At(i), LightDampening: p.LightDampening.At(i),
 			FlameOdds: p.FlameOdds.At(i), BurnOdds: p.BurnOdds.At(i), LavaFlammable: p.LavaFlammable.At(i) == 1, Translucency: transl[st.Name],
 			ExplosionResistance: p.ExplosionResistance.At(i), Friction: p.Friction.At(i), DestroyTime: p.DestroyTime.At(i),
-			Climbable: climbable[st.Name], Material: materials[st.Name], PushesOut: pushes[st.Name], Stairs: stairs[st.Name], HalfSlab: halfSlab(st.Name),
+			Climbable: climbable[st.Name], Material: materials[st.Name], PushesOut: pushes[st.Name], Stairs: stairs[st.Name], HalfSlab: halfSlab(typeFlags[st.Name]),
 			SolidMaterial: liq.solid[st.Name], LiquidReaction: liq.reaction[st.Name], CanContainLiquid: liq.contain[st.Name], LavaBlocking: liq.lavaBlocking[st.Name],
 			Precipitation: precip[st.Name], Suffocates: suffocating[st.Name], BlockSolid: blockSolid[st.Name],
 			TypeFlags: typeFlags[st.Name].Properties, MaterialFlags: typeFlags[st.Name].MaterialFlags,
 		}})
-		boxes, computed, err := collisionOf(coll, st.Name, st.Properties)
+		boxes, computed, err := collisionOf(coll, st.Name, typeFlags[st.Name], st.Properties)
 		if err != nil {
 			return err
 		}
-		t.States[i].Properties.LiquidClosed = liquidClosed(st.Name, st.Properties, stairs[st.Name])
+		t.States[i].Properties.LiquidClosed = liquidClosed(typeFlags[st.Name], st.Properties, stairs[st.Name])
 		t.States[i].Properties.Collision, t.States[i].Properties.CollisionComputed = boxes, computed
 		t.States[i].Properties.Shifted = shiftBoxes(st.Name, boxes)
 		t.States[i].Properties.Selection = SelectionOf(st.Name, st.Properties)
@@ -369,9 +368,9 @@ func sameStates(st map[string]any, def map[string]any) bool {
 
 // collisionOf returns a state's collision boxes from helix-data's
 // blocks.json (collision), and whether BDS computes them in code instead.
-func collisionOf(c *data.Collision, name string, props map[string]any) ([]Box, bool, error) {
+func collisionOf(c *data.Collision, name string, flags data.BlockTypeFlags, props map[string]any) ([]Box, bool, error) {
 	if comp, ok := c.Computed[name]; ok {
-		if rule := stateRule(comp.Rule); rule != nil {
+		if rule := stateRule(comp.Rule, flags); rule != nil {
 			return rule(name, props), false, nil
 		}
 		return nil, true, nil
@@ -479,11 +478,10 @@ func vanillaHumid(name string, downfall float32) bool {
 	return downfall > humidDownfall
 }
 
-// halfSlab reports whether name is a single slab: BDS's slab block gives the half slab
-// flag to every slab but the double ones, which vanilla names "..._double_slab" or
-// "..._double_cut_copper_slab".
-func halfSlab(name string) bool {
-	return blockfamily.Slab.Has(name) && !blockfamily.DoubleSlab.Has(name) && !blockfamily.DoubleCutCopperSlab.Has(name)
+// halfSlab reports whether a block type with these flags is a single slab: every slab but
+// the double ones has the flag.
+func halfSlab(flags data.BlockTypeFlags) bool {
+	return flags.Properties&data.BlockPropertyHalfSlab != 0
 }
 
 // stairBacks maps a stair's weirdo_direction (0 to 3) to the cube.Face of
@@ -494,7 +492,7 @@ var stairBacks = [4]uint8{5, 4, 3, 2}
 // stair closes its back and the vertical face its half slab covers, a
 // single slab the vertical face it covers; every other block lets liquid
 // cross all its faces.
-func liquidClosed(name string, s map[string]any, stairs bool) uint8 {
+func liquidClosed(flags data.BlockTypeFlags, s map[string]any, stairs bool) uint8 {
 	// The vertical faces, cube.FaceDown and cube.FaceUp.
 	const down, up = 1 << 0, 1 << 1
 	switch {
@@ -504,7 +502,7 @@ func liquidClosed(name string, s map[string]any, stairs bool) uint8 {
 			return closed | up
 		}
 		return closed | down
-	case halfSlab(name):
+	case halfSlab(flags):
 		if v, _ := s[statename.VerticalHalf].(string); v == statename.ValueTop {
 			return up
 		}

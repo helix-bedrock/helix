@@ -1,6 +1,9 @@
 package attach
 
-import "github.com/helix-bedrock/helix/server/registry"
+import (
+	"github.com/helix-bedrock/helix-data/data"
+	"github.com/helix-bedrock/helix/server/registry"
+)
 
 // Family is a group of block types vanilla flags alike, such as every door or every carpet.
 // Its value is the bit those types have in [registry.Properties].TypeFlags, so the block data
@@ -12,7 +15,7 @@ const (
 	// Stairs are all stairs.
 	Stairs Family = 1 << 0
 	// Slab is every single slab; two in one block are not in it.
-	Slab Family = 1 << 1
+	Slab Family = data.BlockPropertyHalfSlab
 	// FenceGate is every fence gate.
 	FenceGate Family = 1 << 4
 	// FenceOrWall is every fence and wall.

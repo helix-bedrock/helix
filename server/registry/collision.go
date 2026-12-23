@@ -1,7 +1,6 @@
 package registry
 
 import (
-	"github.com/helix-bedrock/helix-data/blockfamily"
 	"github.com/helix-bedrock/helix-data/data"
 	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/game/direction"
@@ -36,11 +35,15 @@ const (
 	cornerOuterRight = 4
 )
 
-// stateRules are the rules that read only the state, by rule name.
-func stateRule(rule data.ShapeRule) func(name string, s map[string]any) []Box {
+// stateRule is the shape function of a rule that reads only the state, for a block type with
+// these flags; nil for a rule that needs more.
+func stateRule(rule data.ShapeRule, flags data.BlockTypeFlags) func(name string, s map[string]any) []Box {
 	switch rule {
 	case data.ShapeSlab:
-		return slabShape
+		if halfSlab(flags) {
+			return halfSlabShape
+		}
+		return fullShape
 	case data.ShapeStairs:
 		return StairsShape
 	case data.ShapeWall:
@@ -88,13 +91,11 @@ func cardinalOf(s map[string]any) int {
 	return int(c)
 }
 
-// slabShape: a double slab is a full block; a single one is the top or
-// bottom half by its vertical half. BDS tells double slabs by a flag on
-// their block type; every block type with it is a *_double_slab.
-func slabShape(name string, s map[string]any) []Box {
-	if blockfamily.DoubleSlab.Has(name) {
-		return []Box{{0, 0, 0, 1, 1, 1}}
-	}
+// fullShape is a full block: a double slab, whose vertical half says nothing.
+func fullShape(string, map[string]any) []Box { return []Box{{0, 0, 0, 1, 1, 1}} }
+
+// halfSlabShape is a single slab: the top or bottom half by its vertical half.
+func halfSlabShape(_ string, s map[string]any) []Box {
 	if v, _ := s[statename.VerticalHalf].(string); v == statename.ValueTop {
 		return []Box{{0, 0.5, 0, 1, 1, 1}}
 	}
