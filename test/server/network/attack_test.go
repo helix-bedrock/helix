@@ -1,9 +1,10 @@
-package network
+package network_test
 
 import (
 	"testing"
 	"time"
 
+	"github.com/helix-bedrock/helix/server/network"
 	"github.com/helix-bedrock/helix/server/skin"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
@@ -12,7 +13,7 @@ import (
 // TestSilentClients checks that clients that connect and say nothing do not keep players out, with
 // and without more of them than logins may be pending.
 func TestSilentClients(t *testing.T) {
-	conf := DefaultConfig()
+	conf := network.DefaultConfig()
 	conf.MaxLogins = 4
 	conf.Guard.Pending = 32
 	l, tr := listen(t, conf)
@@ -23,9 +24,7 @@ func TestSilentClients(t *testing.T) {
 	}
 	deadline := time.Now().Add(30 * time.Second)
 	for time.Now().Before(deadline) {
-		l.guard.mu.Lock()
-		n := l.guard.pending
-		l.guard.mu.Unlock()
+		n := l.PendingLogins()
 		if n > conf.Guard.Pending {
 			t.Fatalf("%d logins pending", n)
 		}
@@ -47,7 +46,7 @@ func TestSilentClients(t *testing.T) {
 
 // TestKickSkin checks that a bad skin is refused when the server says so.
 func TestKickSkin(t *testing.T) {
-	conf := DefaultConfig()
+	conf := network.DefaultConfig()
 	conf.Skins.Action = skin.Kick
 	_, tr := listen(t, conf)
 	cl := newClient(t, dialMemory(t, tr))

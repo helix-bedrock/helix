@@ -1,9 +1,10 @@
-package circuit
+package circuit_test
 
 import (
 	"testing"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix/block/circuit"
 	"github.com/helix-bedrock/world/cube"
 )
 
@@ -25,7 +26,7 @@ func TestTargetSignal(t *testing.T) {
 		{"corner", mgl32.Vec3{11, 21, 31}, 4},
 		{"far outside still gives 1", mgl32.Vec3{14, 23, 30.5}, 1},
 	} {
-		if got := targetSignal(pos, c.hit); got != c.want {
+		if got := circuit.TargetSignal(pos, c.hit); got != c.want {
 			t.Errorf("%s: %d, want %d", c.name, got, c.want)
 		}
 	}

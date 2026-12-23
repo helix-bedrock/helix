@@ -75,7 +75,7 @@ func (t *Ticker) ActivateSculkSensor(r *world.Region, pos cube.Pos, power int32)
 	}
 	r.CancelTick(pos, block)
 	c := t.circuitOf(r)
-	on := t.with(block, statename.SculkSensorPhase, phaseActive)
+	on := t.With(block, statename.SculkSensorPhase, phaseActive)
 	t.setByCircuit(c, pos, on)
 	if comp := c.sys.Component(toPos(pos), redstone.KindProducer); comp != nil {
 		comp.SetStrength(power)
@@ -116,7 +116,7 @@ func (t *Ticker) sculkTick(r *world.Region, pos cube.Pos, block uint32) {
 	switch intState(t.blocks.States(block), statename.SculkSensorPhase) {
 	case phaseActive:
 		r.CancelTick(pos, block)
-		next := t.with(block, statename.SculkSensorPhase, phaseCooldown)
+		next := t.With(block, statename.SculkSensorPhase, phaseCooldown)
 		t.setByCircuit(c, pos, next)
 		if comp := c.sys.Component(toPos(pos), redstone.KindProducer); comp != nil {
 			comp.SetStrength(0)
@@ -126,7 +126,7 @@ func (t *Ticker) sculkTick(r *world.Region, pos cube.Pos, block uint32) {
 		if t.sculk.SensorQuiet != nil {
 			t.sculk.SensorQuiet(r, pos)
 		}
-		t.setByCircuit(c, pos, t.with(block, statename.SculkSensorPhase, phaseInactive))
+		t.setByCircuit(c, pos, t.With(block, statename.SculkSensorPhase, phaseInactive))
 	}
 }
 

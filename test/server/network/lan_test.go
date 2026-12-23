@@ -1,4 +1,4 @@
-package network
+package network_test
 
 import (
 	"context"
@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/helix-bedrock/helix/internal/inside"
+	"github.com/helix-bedrock/helix/server/network"
 	"github.com/helix-bedrock/nethernet"
 	"github.com/helix-bedrock/nethernet/discovery"
 	"github.com/helix-bedrock/protocol"
@@ -23,18 +25,18 @@ func TestLANFindAndJoin(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	tr, err := NetherNet(NetherNetConfig{Address: "127.0.0.1:0", IdentityKey: key, LAN: true, AllowAnonymous: true, Log: slog.New(slog.DiscardHandler)})
+	tr, err := network.NetherNet(network.NetherNetConfig{Address: "127.0.0.1:0", IdentityKey: key, LAN: true, AllowAnonymous: true, Log: slog.New(slog.DiscardHandler)})
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = tr.Close() })
-	server, ok := tr.(*netherNetTransport)
-	if !ok || server.lan == nil {
+	server := network.InsideNetherNet(inside.Open(), tr)
+	if server.LAN == nil {
 		t.Fatal("no LAN signaling")
 	}
-	server.SetStatus(Status{Name: "a", LevelName: "b", Players: 1, MaxPlayers: 10, OnlineAuth: true})
+	setStatus(t, tr, network.Status{Name: "a", LevelName: "b", Players: 1, MaxPlayers: 10, OnlineAuth: true})
 
-	addr := server.lan.LocalAddr().(*net.UDPAddr)
+	addr := server.LAN.LocalAddr().(*net.UDPAddr)
 	if !addr.IP.IsLoopback() {
 		t.Errorf("LAN signaling on %v, want this machine only", addr)
 	}
@@ -64,8 +66,8 @@ func TestLANFindAndJoin(t *testing.T) {
 		time.Sleep(50 * time.Millisecond)
 	}
 	if data.ServerName != "a" || data.LevelName != "b" || data.PlayerCount != 1 || data.MaxPlayerCount != 10 ||
-		data.Protocol != protocol.CurrentProtocol || !data.AcceptsOnlineAuth || data.ConnectionType != connectionNetherNet ||
-		data.Nonce == "" || data.Nonce != server.handler.Nonce() {
+		data.Protocol != protocol.CurrentProtocol || !data.AcceptsOnlineAuth || data.ConnectionType != network.ConnectionNetherNet ||
+		data.Nonce == "" || data.Nonce != server.Nonce() {
 		t.Errorf("found %+v", data)
 	}
 
@@ -73,7 +75,7 @@ func TestLANFindAndJoin(t *testing.T) {
 	defer cancel()
 	var se webrtc.SettingEngine
 	nethernet.ApplySettings(&se)
-	loopbackOnly(&se)
+	network.LoopbackOnly(&se)
 	d := nethernet.Dialer{API: webrtc.NewAPI(webrtc.WithSettingEngine(se))}
 	conn, err := d.DialContext(ctx, strconv.FormatUint(id, 10), client)
 	if err != nil {

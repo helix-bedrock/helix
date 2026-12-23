@@ -8,10 +8,10 @@ import (
 
 // Limits on what a Config may say, so a bad number cannot stop a server.
 const (
-	// hookReachLimit is the furthest a tripwire hook may look.
-	hookReachLimit = 256
-	// minTicks is the shortest wait a scheduled tick can have.
-	minTicks = 1
+	// HookReachLimit is the furthest a tripwire hook may look.
+	HookReachLimit = 256
+	// MinTicks is the shortest wait a scheduled tick can have.
+	MinTicks = 1
 )
 
 // Config is every number redstone runs by. [DefaultConfig] is BDS 1.26.60's; change what
@@ -190,23 +190,23 @@ func (c Config) sane() Config {
 	c.Hopper.ItemsPerMove = max(c.Hopper.ItemsPerMove, 1)
 	c.Hopper.ChainDepth = max(c.Hopper.ChainDepth, 0)
 	c.CartHopper.Every = max(c.CartHopper.Every, 1)
-	c.Dispenser.Delay = max(c.Dispenser.Delay, minTicks)
-	c.Lamp.OffDelay = max(c.Lamp.OffDelay, minTicks)
-	c.Observer.Delay = max(c.Observer.Delay, minTicks)
-	c.Observer.Retry = max(c.Observer.Retry, minTicks)
-	c.Plate.Delay = max(c.Plate.Delay, minTicks)
-	c.Plate.WeightedDelay = max(c.Plate.WeightedDelay, minTicks)
+	c.Dispenser.Delay = max(c.Dispenser.Delay, MinTicks)
+	c.Lamp.OffDelay = max(c.Lamp.OffDelay, MinTicks)
+	c.Observer.Delay = max(c.Observer.Delay, MinTicks)
+	c.Observer.Retry = max(c.Observer.Retry, MinTicks)
+	c.Plate.Delay = max(c.Plate.Delay, MinTicks)
+	c.Plate.WeightedDelay = max(c.Plate.WeightedDelay, MinTicks)
 	c.Plate.LightWeight = max(c.Plate.LightWeight, 1)
 	c.Plate.HeavyWeight = max(c.Plate.HeavyWeight, 1)
-	c.Target.Ticks = max(c.Target.Ticks, minTicks)
-	c.Target.ArrowTicks = max(c.Target.ArrowTicks, minTicks)
+	c.Target.Ticks = max(c.Target.Ticks, MinTicks)
+	c.Target.ArrowTicks = max(c.Target.ArrowTicks, MinTicks)
 	c.Piston.PushLimit = max(c.Piston.PushLimit, 0)
 	if c.Piston.Step <= 0 || c.Piston.Step > 1 {
 		c.Piston.Step = DefaultConfig().Piston.Step
 	}
-	c.Tripwire.Delay = max(c.Tripwire.Delay, minTicks)
-	c.Tripwire.HookReach = max(1, min(c.Tripwire.HookReach, hookReachLimit))
-	c.Rail.DetectorDelay = max(c.Rail.DetectorDelay, minTicks)
+	c.Tripwire.Delay = max(c.Tripwire.Delay, MinTicks)
+	c.Tripwire.HookReach = max(1, min(c.Tripwire.HookReach, HookReachLimit))
+	c.Rail.DetectorDelay = max(c.Rail.DetectorDelay, MinTicks)
 	c.Bell.RingTicks = max(c.Bell.RingTicks, 1)
 	c.Bell.WarnTicks = max(c.Bell.WarnTicks, 0)
 	c.Crafter.ShowTicks = max(c.Crafter.ShowTicks, 1)

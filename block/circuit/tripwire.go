@@ -61,7 +61,7 @@ func (t *Ticker) hookLook(c *regionCircuit, pos cube.Pos, block uint32, source i
 	step := hookSteps[d]
 	wasAttached, wasPowered := bitState(states, statename.AttachedBit), bitState(states, statename.PoweredBit)
 	attached, pressed, other := true, false, 0
-	var seen [hookReachLimit]wireSeen
+	var seen [HookReachLimit]wireSeen
 	hookReach := t.settings.Get().Tripwire.HookReach
 	for i := 1; i < hookReach; i++ {
 		b, ok := c.r.Block(cube.Pos{pos[0] + step[0]*i, pos[1], pos[2] + step[2]*i}, 0)
@@ -90,10 +90,10 @@ func (t *Ticker) hookLook(c *regionCircuit, pos cube.Pos, block uint32, source i
 	}
 	hooked := other >= 2 && attached
 	on := hooked && pressed
-	next := t.with(t.with(block, statename.AttachedBit, flag(hooked)), statename.PoweredBit, flag(on))
+	next := t.With(t.With(block, statename.AttachedBit, flag(hooked)), statename.PoweredBit, flag(on))
 	if other > 0 {
 		at := cube.Pos{pos[0] + step[0]*other, pos[1], pos[2] + step[2]*other}
-		t.setHook(c, at, t.with(next, statename.Direction, oppositeHook(d)), on)
+		t.setHook(c, at, t.With(next, statename.Direction, oppositeHook(d)), on)
 		t.hookSound(c.r, at, next, hooked, on, wasAttached, wasPowered)
 	}
 	t.hookSound(c.r, pos, next, hooked, on, wasAttached, wasPowered)
@@ -107,7 +107,7 @@ func (t *Ticker) hookLook(c *regionCircuit, pos cube.Pos, block uint32, source i
 		}
 		at := cube.Pos{pos[0] + step[0]*i, pos[1], pos[2] + step[2]*i}
 		if b, ok := c.r.Block(at, 0); ok && t.kind(b) == kindTripWire {
-			t.setByCircuit(c, at, t.with(b, statename.AttachedBit, flag(attached)))
+			t.setByCircuit(c, at, t.With(b, statename.AttachedBit, flag(attached)))
 		}
 	}
 }
@@ -190,7 +190,7 @@ func (t *Ticker) tellHook(c *regionCircuit, pos, step cube.Pos, facing int32) {
 func (t *Ticker) wireUpdate(c *regionCircuit, pos cube.Pos, block uint32) {
 	pressed := t.wireTouched(c, pos)
 	if pressed != bitState(t.blocks.States(block), statename.PoweredBit) {
-		t.setByCircuit(c, pos, t.with(block, statename.PoweredBit, flag(pressed)))
+		t.setByCircuit(c, pos, t.With(block, statename.PoweredBit, flag(pressed)))
 		t.tellHooks(c, pos)
 	}
 	if pressed {
@@ -224,6 +224,6 @@ func (t *Ticker) DestroyBlock(r *world.Region, pos cube.Pos, block uint32, item 
 		return
 	}
 	c := t.circuitOf(r)
-	t.setByCircuit(c, pos, t.with(block, statename.PoweredBit, flag(item != itemname.Shears)))
+	t.setByCircuit(c, pos, t.With(block, statename.PoweredBit, flag(item != itemname.Shears)))
 	t.tellHooks(c, pos)
 }

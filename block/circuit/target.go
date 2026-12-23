@@ -40,8 +40,8 @@ func targetOffCentre(pos cube.Pos, hit mgl32.Vec3) float32 {
 	return float32(math.Sqrt(float64(left[0]*left[0] + left[1]*left[1])))
 }
 
-// targetSignal is the power a hit gives: 15 near the centre of a face, always at least 1.
-func targetSignal(pos cube.Pos, hit mgl32.Vec3) int32 {
+// TargetSignal is the power a hit gives: 15 near the centre of a face, always at least 1.
+func TargetSignal(pos cube.Pos, hit mgl32.Vec3) int32 {
 	power := int32((targetSpan - targetOffCentre(pos, hit)) * targetSteps / targetSpan)
 	return min(max(power, 1), fullPower)
 }
@@ -54,7 +54,7 @@ func (t *Ticker) HitTarget(r *world.Region, pos cube.Pos, hit mgl32.Vec3, arrow 
 	if !ok || t.kind(block) != kindTarget {
 		return 0
 	}
-	power := targetSignal(pos, hit)
+	power := TargetSignal(pos, hit)
 	c, p := t.circuitOf(r), toPos(pos)
 	c.sys.Remove(p)
 	if comp := c.sys.Create(p, redstone.KindProducer, redstone.NoFace); comp != nil {

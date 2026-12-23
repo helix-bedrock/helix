@@ -19,17 +19,17 @@ type withEntry struct {
 // block's circuit code asks for.
 const maxWiths = 32
 
-// with returns block with one state changed. The registry never changes, so each answer
+// With returns block with one state changed. The registry never changes, so each answer
 // is looked up once and kept with the block state; a value of any type but the ones block
 // states hold is looked up every time.
-func (t *Ticker) with(block uint32, key string, v any) uint32 {
+func (t *Ticker) With(block uint32, key string, v any) uint32 {
 	switch v.(type) {
 	case uint8, int32, string, bool:
 	default:
-		return t.lookupWith(block, key, v)
+		return t.LookupWith(block, key, v)
 	}
 	if int(block) >= len(t.withs) {
-		return t.lookupWith(block, key, v)
+		return t.LookupWith(block, key, v)
 	}
 	slot := &t.withs[block]
 	old := slot.Load()
@@ -40,7 +40,7 @@ func (t *Ticker) with(block uint32, key string, v any) uint32 {
 			}
 		}
 	}
-	id := t.lookupWith(block, key, v)
+	id := t.LookupWith(block, key, v)
 	for old == nil || len(*old) < maxWiths {
 		var next []withEntry
 		if old != nil {
@@ -55,8 +55,8 @@ func (t *Ticker) with(block uint32, key string, v any) uint32 {
 	return id
 }
 
-// lookupWith is with through the registry.
-func (t *Ticker) lookupWith(block uint32, key string, v any) uint32 {
+// LookupWith is With through the registry.
+func (t *Ticker) LookupWith(block uint32, key string, v any) uint32 {
 	states := t.blocks.States(block)
 	if _, ok := states[key]; !ok {
 		return block
@@ -84,9 +84,9 @@ func toPos(p cube.Pos) redstone.Pos {
 
 func fromPos(p redstone.Pos) cube.Pos { return cube.Pos{int(p.X), int(p.Y), int(p.Z)} }
 
-// torchFace is BDS's component direction of a torch: the side its holder is on,
+// TorchFace is BDS's component direction of a torch: the side its holder is on,
 // down for the floor.
-func torchFace(states map[string]any) redstone.Face {
+func TorchFace(states map[string]any) redstone.Face {
 	v, _ := states[statename.TorchFacingDirection].(string)
 	switch v {
 	case "west":
@@ -123,8 +123,8 @@ func cardinalFace(states map[string]any) redstone.Face {
 	return redstone.North
 }
 
-// leverFace is the side a lever's holder is on.
-func leverFace(states map[string]any) redstone.Face {
+// LeverFace is the side a lever's holder is on.
+func LeverFace(states map[string]any) redstone.Face {
 	v, _ := states[statename.LeverDirection].(string)
 	switch v {
 	case "east":

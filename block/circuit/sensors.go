@@ -133,7 +133,7 @@ func (t *Ticker) turnObserver(c *regionCircuit, pos cube.Pos, block uint32, on b
 	if comp == nil {
 		return
 	}
-	next := t.with(block, statename.PoweredBit, flag(on))
+	next := t.With(block, statename.PoweredBit, flag(on))
 	t.setByCircuit(c, pos, next)
 	if !on {
 		return
@@ -234,7 +234,7 @@ func (t *Ticker) plateSignal(c *regionCircuit, pos cube.Pos, rule plateRule) int
 // updatePlate sets a plate's state, clicks if it went on or off, and while it gives
 // power has it look again later.
 func (t *Ticker) updatePlate(c *regionCircuit, pos cube.Pos, block uint32, rule plateRule, old, now int32) {
-	next := t.with(block, statename.RedstoneSignal, rule.valueOf(now))
+	next := t.With(block, statename.RedstoneSignal, rule.valueOf(now))
 	if next != block && c.r.SetBlock(pos, 0, next) {
 		c.r.UpdateNeighbours(pos)
 	}
@@ -278,7 +278,7 @@ func (t *Ticker) stepOn(c *regionCircuit, pos cube.Pos, block uint32) {
 		c.r.CancelTick(pos, block)
 		t.updatePlate(c, pos, block, rule, old, now)
 	default:
-		if c.r.SetBlock(pos, 0, t.with(block, statename.RedstoneSignal, rule.valueOf(now))) {
+		if c.r.SetBlock(pos, 0, t.With(block, statename.RedstoneSignal, rule.valueOf(now))) {
 			c.r.UpdateNeighbours(pos)
 		}
 	}

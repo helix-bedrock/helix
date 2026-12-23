@@ -129,7 +129,7 @@ type Listener struct {
 	log   *slog.Logger
 	steps Steps
 	sem   chan struct{}
-	guard *guard
+	guard *Guard
 	// limits is nil when packets are not limited.
 	limits *limitTable
 
@@ -180,7 +180,7 @@ func New(conf Config) (*Listener, error) {
 		steps = DefaultSteps()
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	l := &Listener{conf: conf, log: conf.Log, steps: steps, incoming: make(chan *Conn), closed: make(chan struct{}), ctx: ctx, cancel: cancel, pending: map[string]*Login{}, guard: newGuard(conf.Guard), limits: newLimitTable(conf.PacketLimits)}
+	l := &Listener{conf: conf, log: conf.Log, steps: steps, incoming: make(chan *Conn), closed: make(chan struct{}), ctx: ctx, cancel: cancel, pending: map[string]*Login{}, guard: NewGuard(conf.Guard), limits: newLimitTable(conf.PacketLimits)}
 	if conf.MaxLogins > 0 {
 		l.sem = make(chan struct{}, conf.MaxLogins)
 	}
@@ -206,6 +206,9 @@ func (l *Listener) Serve(t Transport) {
 	l.wg.Add(1)
 	go l.accept(t)
 }
+
+// PendingLogins is how many logins are in progress. Runs: anywhere.
+func (l *Listener) PendingLogins() int { return l.guard.inProgress() }
 
 // SetStatus sets what the server list shows on every transport.
 func (l *Listener) SetStatus(s Status) {
@@ -275,7 +278,7 @@ func (l *Listener) accept(t Transport) {
 			_ = nc.Close()
 			continue
 		}
-		done, ok := l.guard.enter(nc.RemoteAddr(), time.Now())
+		done, ok := l.guard.Enter(nc.RemoteAddr(), time.Now())
 		if !ok {
 			l.log.Info("connection refused: too many logins", "addr", nc.RemoteAddr())
 			// A NetherNet close waits for the client, and this goroutine takes every connection.

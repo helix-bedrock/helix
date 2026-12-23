@@ -321,9 +321,9 @@ func (t *Ticker) updateComparator(c *regionCircuit, pos cube.Pos, block uint32, 
 	}
 	switch {
 	case previous <= 0 && strength > 0:
-		t.setByCircuit(c, pos, t.with(t.named(blockname.PoweredComparator, block), statename.OutputLitBit, flag(true)))
+		t.setByCircuit(c, pos, t.With(t.named(blockname.PoweredComparator, block), statename.OutputLitBit, flag(true)))
 	case previous > 0 && strength == 0:
-		t.setByCircuit(c, pos, t.with(t.named(blockname.UnpoweredComparator, block), statename.OutputLitBit, flag(false)))
+		t.setByCircuit(c, pos, t.With(t.named(blockname.UnpoweredComparator, block), statename.OutputLitBit, flag(false)))
 	}
 	if e, ok := t.comparatorAt(c.r, pos); ok {
 		e.signal = min(int32(strength), fullPower)

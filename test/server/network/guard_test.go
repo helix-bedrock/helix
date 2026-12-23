@@ -1,4 +1,4 @@
-package network
+package network_test
 
 import (
 	"bytes"
@@ -8,39 +8,41 @@ import (
 	"testing"
 	"time"
 
+	"github.com/helix-bedrock/helix/internal/inside"
+	"github.com/helix-bedrock/helix/server/network"
 	"github.com/helix-bedrock/protocol/packet"
 )
 
 func TestGuard(t *testing.T) {
-	g, now := newGuard(GuardConfig{Pending: 5, PerAddress: 2, Burst: 3, PerSecond: 1}), time.Unix(100, 0)
+	g, now := network.NewGuard(network.GuardConfig{Pending: 5, PerAddress: 2, Burst: 3, PerSecond: 1}), time.Unix(100, 0)
 	a := &net.UDPAddr{IP: net.ParseIP("2001:db8::1")}
 	same := &net.UDPAddr{IP: net.ParseIP("2001:db8::2")}
-	d1, ok1 := g.enter(a, now)
-	_, ok2 := g.enter(same, now)
-	_, ok3 := g.enter(a, now)
+	d1, ok1 := g.Enter(a, now)
+	_, ok2 := g.Enter(same, now)
+	_, ok3 := g.Enter(a, now)
 	if !ok1 || !ok2 || ok3 {
 		t.Fatal("per address limit", ok1, ok2, ok3)
 	}
 	d1()
 	d1()
-	d, ok := g.enter(a, now)
+	d, ok := g.Enter(a, now)
 	if !ok {
 		t.Fatal("place not given back")
 	}
 	d()
-	if _, ok := g.enter(a, now); ok {
+	if _, ok := g.Enter(a, now); ok {
 		t.Fatal("burst not limited")
 	}
-	if _, ok := g.enter(a, now.Add(time.Second)); !ok {
+	if _, ok := g.Enter(a, now.Add(time.Second)); !ok {
 		t.Fatal("credit not earned back")
 	}
 	local := &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)}
 	for range 3 {
-		if _, ok := g.enter(local, now); !ok {
+		if _, ok := g.Enter(local, now); !ok {
 			t.Fatal("loopback limited")
 		}
 	}
-	if _, ok := g.enter(local, now); ok {
+	if _, ok := g.Enter(local, now); ok {
 		t.Fatal("total not limited")
 	}
 }
@@ -48,39 +50,41 @@ func TestGuard(t *testing.T) {
 // TestPacketLimits checks that a client catching up after a long hang is never over a limit, and
 // that a flood is.
 func TestPacketLimits(t *testing.T) {
-	conf := DefaultPacketLimits()
-	l := newPacketLimiter(newLimitTable(conf))
+	conf := network.DefaultPacketLimits()
+	count := network.InsideLimits(inside.Open(), conf)
 	for i := range 20 * 30 { // 30 s of movement and an arm swing each tick, at once
-		if l.count(packet.IDPlayerAuthInput, 1).over || l.count(packet.IDAnimate, 1).over {
+		moved, _ := count(packet.IDPlayerAuthInput, 1)
+		if swung, _ := count(packet.IDAnimate, 1); moved || swung {
 			t.Fatalf("over after %d", i)
 		}
 	}
 	var now int64 = 1
 	for range 20 * 600 { // then 10 minutes as usual
 		now += 50
-		if l.count(packet.IDPlayerAuthInput, now).over || l.count(packet.IDInventoryTransaction, now).over {
+		moved, _ := count(packet.IDPlayerAuthInput, now)
+		if used, _ := count(packet.IDInventoryTransaction, now); moved || used {
 			t.Fatal("usual play is over")
 		}
 	}
-	over, flood := 0, false
+	dropped, flooded := 0, false
 	for range 20000 {
-		v := l.count(packet.IDInteract, now)
-		if v.over {
-			over++
+		over, flood := count(packet.IDInteract, now)
+		if over {
+			dropped++
 		}
-		flood = flood || v.flood
+		flooded = flooded || flood
 	}
-	if over < 10000 || !flood {
-		t.Fatalf("flood of 20000: %d over, flood %v", over, flood)
+	if dropped < 10000 || !flooded {
+		t.Fatalf("flood of 20000: %d over, flood %v", dropped, flooded)
 	}
-	if n := testing.AllocsPerRun(100, func() { l.count(packet.IDText, now) }); n != 0 {
+	if n := testing.AllocsPerRun(100, func() { count(packet.IDText, now) }); n != 0 {
 		t.Fatalf("%v allocs", n)
 	}
 }
 
 func TestLimitLogs(t *testing.T) {
 	var b bytes.Buffer
-	log := LimitLogs(slog.New(slog.NewTextHandler(&b, nil)), 3, time.Hour)
+	log := network.LimitLogs(slog.New(slog.NewTextHandler(&b, nil)), 3, time.Hour)
 	for range 100 {
 		log.Info("again", "v", strings.Repeat("x", 100_000))
 	}

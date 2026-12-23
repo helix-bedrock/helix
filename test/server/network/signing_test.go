@@ -1,4 +1,4 @@
-package network
+package network_test
 
 import (
 	"crypto/ecdsa"
@@ -14,9 +14,22 @@ import (
 	"testing"
 	"time"
 
+	"github.com/helix-bedrock/helix/internal/inside"
+	"github.com/helix-bedrock/helix/server/network"
 	"github.com/helix-bedrock/nethernet/endpoint"
 	"golang.org/x/net/websocket"
 )
+
+// setStatus gives a transport the status the way a Listener does.
+func setStatus(t *testing.T, tr network.Transport, s network.Status) {
+	t.Helper()
+	full, ok := tr.(interface{ SetStatus(network.Status) })
+	if !ok {
+		t.Error("the transport takes no status")
+		return
+	}
+	full.SetStatus(s)
+}
 
 // The server signs in through discovery, says so in its status, and a bad ID stops it starting.
 func TestSignInToSignaling(t *testing.T) {
@@ -42,14 +55,14 @@ func TestSignInToSignaling(t *testing.T) {
 		t.Fatal(err)
 	}
 	const id = "12345678-1234-1234-1234-123456789abc"
-	conf := NetherNetConfig{Address: "127.0.0.1:0", IdentityKey: key, SignInID: id, DiscoveryURL: srv.URL, CertificatePath: "no-such-file", Log: slog.New(slog.DiscardHandler)}
-	tr, err := NetherNet(conf)
+	conf := network.NetherNetConfig{Address: "127.0.0.1:0", IdentityKey: key, SignInID: id, DiscoveryURL: srv.URL, CertificatePath: "no-such-file", Log: slog.New(slog.DiscardHandler)}
+	tr, err := network.NetherNet(conf)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = tr.Close() }()
-	server := tr.(*netherNetTransport)
-	server.SetStatus(Status{Name: "a"})
+	server := network.InsideNetherNet(inside.Open(), tr)
+	setStatus(t, tr, network.Status{Name: "a"})
 
 	select {
 	case p := <-connected:
@@ -59,11 +72,11 @@ func TestSignInToSignaling(t *testing.T) {
 	case <-time.After(time.Minute):
 		t.Fatal("did not sign in")
 	}
-	want := `"connection":` + strconv.Itoa(connectionSignedIn)
+	want := `"connection":` + strconv.Itoa(network.ConnectionSignedIn)
 	deadline := time.Now().Add(time.Minute)
 	for {
 		rec := httptest.NewRecorder()
-		server.handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/v1/join", nil))
+		server.Signaling.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/v1/join", nil))
 		if strings.Contains(rec.Body.String(), want) {
 			break
 		}
@@ -74,7 +87,7 @@ func TestSignInToSignaling(t *testing.T) {
 	}
 
 	conf.SignInID = "not-a-uuid"
-	if bad, err := NetherNet(conf); err == nil {
+	if bad, err := network.NetherNet(conf); err == nil {
 		_ = bad.Close()
 		t.Error("started with a bad nethernet-id")
 	}
@@ -87,24 +100,24 @@ func TestSignedInStatusKeepsUp(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	tr, err := NetherNet(NetherNetConfig{Address: "127.0.0.1:0", IdentityKey: key, Log: slog.New(slog.DiscardHandler)})
+	tr, err := network.NetherNet(network.NetherNetConfig{Address: "127.0.0.1:0", IdentityKey: key, Log: slog.New(slog.DiscardHandler)})
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = tr.Close() }()
-	server := tr.(*netherNetTransport)
+	server := network.InsideNetherNet(inside.Open(), tr)
 	for i := range 5000 {
 		in := i%2 == 0
 		var wg sync.WaitGroup
-		wg.Go(func() { server.SetStatus(Status{Name: "a", Players: i}) })
-		wg.Go(func() { server.setSignedIn(in) })
+		wg.Go(func() { setStatus(t, tr, network.Status{Name: "a", Players: i}) })
+		wg.Go(func() { server.SetSignedIn(in) })
 		wg.Wait()
-		want := connectionNetherNet
+		want := network.ConnectionNetherNet
 		if in {
-			want = connectionSignedIn
+			want = network.ConnectionSignedIn
 		}
 		rec := httptest.NewRecorder()
-		server.handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/v1/join", nil))
+		server.Signaling.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/v1/join", nil))
 		var got endpoint.Status
 		if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
 			t.Fatal(err)

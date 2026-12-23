@@ -33,8 +33,9 @@ func DefaultGuard() GuardConfig {
 // guardMax is how many addresses are remembered. When they are all busy, new ones share one entry.
 const guardMax = 1 << 16
 
-// guard counts logins in progress.
-type guard struct {
+// Guard counts logins in progress and says when one more is too many. It is safe for use by many
+// goroutines at once.
+type Guard struct {
 	conf GuardConfig
 
 	mu      sync.Mutex
@@ -49,12 +50,13 @@ type guardEntry struct {
 	at      time.Time
 }
 
-func newGuard(conf GuardConfig) *guard {
-	return &guard{conf: conf, from: map[netip.Addr]*guardEntry{}}
+// NewGuard returns a Guard that has counted nothing yet.
+func NewGuard(conf GuardConfig) *Guard {
+	return &Guard{conf: conf, from: map[netip.Addr]*guardEntry{}}
 }
 
-// enter takes a place for a login from addr, and reports whether there was one. done gives it back.
-func (g *guard) enter(addr net.Addr, now time.Time) (done func(), ok bool) {
+// Enter takes a place for a login from addr, and reports whether there was one. done gives it back.
+func (g *Guard) Enter(addr net.Addr, now time.Time) (done func(), ok bool) {
 	key, limited := guardKey(addr)
 	if limited && g.conf.Exempt != nil && g.conf.Exempt(key) {
 		limited = false
@@ -82,8 +84,15 @@ func (g *guard) enter(addr net.Addr, now time.Time) (done func(), ok bool) {
 	}), true
 }
 
+// inProgress is how many logins have a place now.
+func (g *Guard) inProgress() int {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return g.pending
+}
+
 // take reports whether e may start a login now, and spends one credit if so.
-func (g *guard) take(e *guardEntry, now time.Time) bool {
+func (g *Guard) take(e *guardEntry, now time.Time) bool {
 	if g.conf.PerAddress > 0 && e.pending >= g.conf.PerAddress {
 		return false
 	}
@@ -100,7 +109,7 @@ func (g *guard) take(e *guardEntry, now time.Time) bool {
 }
 
 // entry is the entry for key. Full ones with nothing pending are forgotten when there are many.
-func (g *guard) entry(key netip.Addr, now time.Time) *guardEntry {
+func (g *Guard) entry(key netip.Addr, now time.Time) *guardEntry {
 	if e, ok := g.from[key]; ok {
 		return e
 	}

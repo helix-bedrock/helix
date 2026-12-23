@@ -11,8 +11,10 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/block/attach"
 	moved "github.com/helix-bedrock/helix/block/circuit"
+	"github.com/helix-bedrock/helix/internal/inside"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
+	"github.com/helix-bedrock/redstone"
 	"github.com/helix-bedrock/world/cube"
 )
 
@@ -67,14 +69,29 @@ const Extend = moved.Extend
 // FallFunc is circuit.FallFunc.
 type FallFunc = moved.FallFunc
 
+// FarInside is circuit.FarInside.
+type FarInside = moved.FarInside
+
 // GroundFunc is circuit.GroundFunc.
 type GroundFunc = moved.GroundFunc
 
 // GuardFunc is circuit.GuardFunc.
 type GuardFunc = moved.GuardFunc
 
+// HookReachLimit is circuit.HookReachLimit.
+const HookReachLimit = moved.HookReachLimit
+
 // HopperConfig is circuit.HopperConfig.
 type HopperConfig = moved.HopperConfig
+
+// Inside is circuit.Inside.
+type Inside = moved.Inside
+
+// InsideFar is circuit.InsideFar.
+func InsideFar(a0 inside.Key) moved.FarInside { return moved.InsideFar(a0) }
+
+// InsideParking is circuit.InsideParking.
+func InsideParking(a0 inside.Key) moved.ParkingInside { return moved.InsideParking(a0) }
 
 // IsCommandBlock is circuit.IsCommandBlock.
 func IsCommandBlock(a0 string) bool { return moved.IsCommandBlock(a0) }
@@ -100,6 +117,9 @@ func IsSculkSensor(a0 string) bool { return moved.IsSculkSensor(a0) }
 // LampConfig is circuit.LampConfig.
 type LampConfig = moved.LampConfig
 
+// LeverFace is circuit.LeverFace.
+func LeverFace(a0 map[string]any) redstone.Face { return moved.LeverFace(a0) }
+
 // Link is circuit.Link.
 type Link = moved.Link
 
@@ -117,6 +137,9 @@ const LinkPart = moved.LinkPart
 
 // LinkWire is circuit.LinkWire.
 const LinkWire = moved.LinkWire
+
+// MinTicks is circuit.MinTicks.
+const MinTicks = moved.MinTicks
 
 // MovedShapeFunc is circuit.MovedShapeFunc.
 type MovedShapeFunc = moved.MovedShapeFunc
@@ -139,6 +162,9 @@ const Note = moved.Note
 
 // ObserverConfig is circuit.ObserverConfig.
 type ObserverConfig = moved.ObserverConfig
+
+// ParkingInside is circuit.ParkingInside.
+type ParkingInside = moved.ParkingInside
 
 // PartChange is circuit.PartChange.
 type PartChange = moved.PartChange
@@ -208,8 +234,26 @@ type TNTConfig = moved.TNTConfig
 // TargetConfig is circuit.TargetConfig.
 type TargetConfig = moved.TargetConfig
 
+// TargetSignal is circuit.TargetSignal.
+func TargetSignal(a0 cube.Pos, a1 mgl32.Vec3) int32 { return moved.TargetSignal(a0, a1) }
+
 // Ticker is circuit.Ticker.
 type Ticker = moved.Ticker
 
+// TorchFace is circuit.TorchFace.
+func TorchFace(a0 map[string]any) redstone.Face { return moved.TorchFace(a0) }
+
 // TripwireConfig is circuit.TripwireConfig.
 type TripwireConfig = moved.TripwireConfig
+
+// WireCombos is circuit.WireCombos.
+const WireCombos = moved.WireCombos
+
+// WireNone is circuit.WireNone.
+const WireNone = moved.WireNone
+
+// WireSide is circuit.WireSide.
+const WireSide = moved.WireSide
+
+// WireUp is circuit.WireUp.
+const WireUp = moved.WireUp

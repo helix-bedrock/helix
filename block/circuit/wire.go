@@ -39,9 +39,12 @@ var wireSides = [...]struct {
 
 // Wire connection values.
 const (
-	wireNone = iota
-	wireSide
-	wireUp
+	// WireNone is a side of wire that joins nothing.
+	WireNone = iota
+	// WireSide is a side of wire that joins the block beside it.
+	WireSide
+	// WireUp is a side of wire that joins wire one level up.
+	WireUp
 )
 
 // wireNames are the state values of a connection.
@@ -60,44 +63,44 @@ func (t *Ticker) wireState(r *world.Region, pos cube.Pos, block uint32) uint32 {
 	}
 	n, e, s, w := v[0], v[1], v[2], v[3]
 	if n|s|v[3] == 0 {
-		w = wireSide
+		w = WireSide
 	}
 	if v[1]|n|s == 0 {
-		e = wireSide
+		e = WireSide
 	}
 	if n|v[1]|v[3] == 0 {
-		n = wireSide
+		n = WireSide
 	}
 	if s|v[1]|v[3] == 0 {
-		s = wireSide
+		s = WireSide
 	}
-	return t.wireStateOf(block, n, e, s, w)
+	return t.WireStateOf(block, n, e, s, w)
 }
 
-// wireCombos is how many sets of connections wire has: three values on each of four sides.
-const wireCombos = 81
+// WireCombos is how many sets of connections wire has: three values on each of four sides.
+const WireCombos = 81
 
-// wireStateOf is block with its connection states set to n, e, s and w, or block if it
-// has no such state. The registry never changes, so the answer is looked up once per
+// WireStateOf is block with its connection states set to n, e, s and w, each one of
+// WireNone, WireSide and WireUp, or block if it has no such state. The registry never changes, so the answer is looked up once per
 // state and set of connections; filling a table twice at once is harmless, as both fill
 // it the same.
-func (t *Ticker) wireStateOf(block uint32, n, e, s, w int) uint32 {
+func (t *Ticker) WireStateOf(block uint32, n, e, s, w int) uint32 {
 	if int(block) >= len(t.wireStates) {
-		return t.lookupWireState(block, n, e, s, w)
+		return t.LookupWireState(block, n, e, s, w)
 	}
 	tab := t.wireStates[block].Load()
 	if tab == nil {
-		tab = new([wireCombos]uint32)
+		tab = new([WireCombos]uint32)
 		for i := range tab {
-			tab[i] = t.lookupWireState(block, i/27, i/9%3, i/3%3, i%3)
+			tab[i] = t.LookupWireState(block, i/27, i/9%3, i/3%3, i%3)
 		}
 		t.wireStates[block].Store(tab)
 	}
 	return tab[n*27+e*9+s*3+w]
 }
 
-// lookupWireState is wireStateOf through the registry.
-func (t *Ticker) lookupWireState(block uint32, n, e, s, w int) uint32 {
+// LookupWireState is WireStateOf through the registry.
+func (t *Ticker) LookupWireState(block uint32, n, e, s, w int) uint32 {
 	next := maps.Clone(t.blocks.States(block))
 	for i, val := range [...]int{n, e, s, w} {
 		next[wireSides[i].state] = wireNames[val]
@@ -129,25 +132,25 @@ func (t *Ticker) wireConnection(r *world.Region, cc *world.ChunkCache, pos cube.
 	if upOpen {
 		if b, ok := r.CachedBlock(cc, aboveSide, 0); ok && t.kind(b) == kindWire && t.attach.WireSurvives(r, aboveSide) {
 			if s, ok := r.CachedBlock(cc, side, 0); ok && t.attach.Supports(s, cube.Face(f.Opposite())) {
-				return wireUp
+				return WireUp
 			}
-			return wireSide
+			return WireSide
 		}
 	}
 	b, ok := r.CachedBlock(cc, side, 0)
 	if !ok {
-		return wireNone
+		return WireNone
 	}
 	if t.joinsWire(b, f) {
-		return wireSide
+		return WireSide
 	}
 	if t.stopsWire(b) {
-		return wireNone
+		return WireNone
 	}
 	if under, ok := r.CachedBlock(cc, cube.Pos{side[0], side[1] - 1, side[2]}, 0); ok && t.kind(under) == kindWire {
-		return wireSide
+		return WireSide
 	}
-	return wireNone
+	return WireNone
 }
 
 // stopsWire is whether a state keeps wire from running up or down past it.

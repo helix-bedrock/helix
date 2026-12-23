@@ -79,7 +79,7 @@ func (t *Ticker) setShelf(c *regionCircuit, pos cube.Pos, powered bool, typ int3
 	if !ok || !isShelf(t.blocks.Name(block)) {
 		return
 	}
-	t.setByCircuit(c, pos, t.with(t.with(block, statename.PoweredBit, flag(powered)), statename.PoweredShelfType, typ))
+	t.setByCircuit(c, pos, t.With(t.With(block, statename.PoweredBit, flag(powered)), statename.PoweredShelfType, typ))
 }
 
 // shelfPower is a shelf's onRedstoneUpdate.

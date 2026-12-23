@@ -496,7 +496,7 @@ func (e *pistonEntity) change(r *world.Region, pos cube.Pos, block uint32, dir p
 			return false
 		}
 		r.UpdateNeighbours(pos)
-		if b, ok := r.Block(front, 0); ok && t.isArm(b) && r.SetBlock(front, 0, t.blocks.Air()) {
+		if b, ok := r.Block(front, 0); ok && t.IsArm(b) && r.SetBlock(front, 0, t.blocks.Air()) {
 			r.UpdateNeighbours(front)
 		}
 		// As BDS, after the arm is gone, stuck projectiles in the arm's block fly for a
@@ -552,7 +552,7 @@ func (e *pistonEntity) walk(r *world.Region, pos, at cube.Pos, reached, move pis
 	}
 	pulling := e.state == pistonRetracting
 	// A pulling piston's own arm is still out as it looks: it is passed over like air.
-	if block == t.blocks.Air() || pulling && at == pos.Side(pistonFaces[move.opposite()]) && t.isArm(block) {
+	if block == t.blocks.Air() || pulling && at == pos.Side(pistonFaces[move.opposite()]) && t.IsArm(block) {
 		return true
 	}
 	name := t.blocks.Name(block)
@@ -637,7 +637,7 @@ func sortAlong(l []cube.Pos, pos cube.Pos, move pistonFacing) {
 func (e *pistonEntity) moveOne(r *world.Region, pos, at, to cube.Pos, expanding bool) {
 	t := e.t
 	block, ok := r.Block(at, 0)
-	if !ok || t.isArm(block) {
+	if !ok || t.IsArm(block) {
 		return
 	}
 	e.markPushed(r, pos, at, block)
@@ -782,7 +782,7 @@ func (m *movingEntity) place(r *world.Region, pos cube.Pos) {
 	r.UpdateNeighbours(pos)
 	// An observer that was moved fires.
 	if m.t.kind(m.block) == kindObserver {
-		m.t.turnObserver(m.t.circuitOf(r), pos, m.t.with(m.block, statename.PoweredBit, flag(false)), true)
+		m.t.turnObserver(m.t.circuitOf(r), pos, m.t.With(m.block, statename.PoweredBit, flag(false)), true)
 	}
 }
 
@@ -847,8 +847,8 @@ func (t *Ticker) armOf(piston uint32) uint32 {
 	return t.named(name, piston)
 }
 
-// isArm reports whether block is a piston's arm.
-func (t *Ticker) isArm(block uint32) bool {
+// IsArm reports whether block is a piston's arm.
+func (t *Ticker) IsArm(block uint32) bool {
 	return int(block) < len(t.arms) && t.arms[block]
 }
 
@@ -856,7 +856,7 @@ func (t *Ticker) isArm(block uint32) bool {
 // gone while it is out, as one breaks with the other in BDS.
 func (t *Ticker) armNeighbour(r *world.Region, pos cube.Pos, block uint32) {
 	dir := pistonFaces[t.facingOf(block)]
-	if t.isArm(block) {
+	if t.IsArm(block) {
 		behind := pos.Side(dir.Opposite())
 		if b, ok := r.Block(behind, 0); ok && t.kind(b) != kindPiston && r.SetBlock(pos, 0, t.blocks.Air()) {
 			r.UpdateNeighbours(pos)
@@ -871,7 +871,7 @@ func (t *Ticker) armNeighbour(r *world.Region, pos cube.Pos, block uint32) {
 	if !ok || e.state != pistonExpanded {
 		return
 	}
-	if b, ok := r.Block(pos.Side(dir), 0); ok && !t.isArm(b) {
+	if b, ok := r.Block(pos.Side(dir), 0); ok && !t.IsArm(b) {
 		t.fall(r, pos, block)
 	}
 }

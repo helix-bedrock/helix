@@ -31,10 +31,10 @@ func (t *Ticker) bulbTick(c *regionCircuit, pos cube.Pos, block uint32) {
 	if on == powered {
 		return
 	}
-	next := t.with(block, statename.PoweredBit, flag(on))
+	next := t.With(block, statename.PoweredBit, flag(on))
 	if on {
 		lit := !bitState(states, statename.Lit)
-		next = t.with(next, statename.Lit, flag(lit))
+		next = t.With(next, statename.Lit, flag(lit))
 		sound := packet.SoundEventCopperBulbTurnOff
 		if lit {
 			sound = packet.SoundEventCopperBulbTurnOn

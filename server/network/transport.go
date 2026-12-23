@@ -122,7 +122,7 @@ func NetherNet(conf NetherNetConfig) (Transport, error) {
 	se.SetICETimeouts(iceDisconnectedTimeout, iceFailedTimeout, iceKeepalive)
 	local := loopback(conf.Address)
 	if local {
-		loopbackOnly(&se)
+		LoopbackOnly(&se)
 	}
 	mappings, err := portMappings(conf)
 	if err != nil {
@@ -270,8 +270,8 @@ func loopback(address string) bool {
 	return host == "localhost" || err == nil && ip.IsLoopback()
 }
 
-// loopbackOnly keeps the connections of se on this machine.
-func loopbackOnly(se *webrtc.SettingEngine) {
+// LoopbackOnly keeps the connections of se on this machine.
+func LoopbackOnly(se *webrtc.SettingEngine) {
 	se.SetIncludeLoopbackCandidate(true)
 	se.SetIPFilter(net.IP.IsLoopback)
 	se.SetICEMulticastDNSMode(ice.MulticastDNSModeDisabled)
@@ -488,9 +488,9 @@ func (t *netherNetTransport) SetStatus(s Status) {
 // publishStatus gives the last status to the server list. The caller holds statusMu until it is done:
 // otherwise a status from before signing in could be told after the one from after it, and stay.
 func (t *netherNetTransport) publishStatus() {
-	s, connection := t.status, connectionNetherNet
+	s, connection := t.status, ConnectionNetherNet
 	if t.signed {
-		connection = connectionSignedIn
+		connection = ConnectionSignedIn
 	}
 	t.handler.Status(endpoint.Status{
 		Connection: connection,
@@ -509,10 +509,10 @@ func (t *netherNetTransport) publishStatus() {
 }
 
 const (
-	// connectionNetherNet and connectionSignedIn are BDS's connection kinds, without and with
-	// Microsoft's signaling service.
-	connectionNetherNet = 4
-	connectionSignedIn  = 7
+	// ConnectionNetherNet is BDS's connection kind of a server without Microsoft's signaling service.
+	ConnectionNetherNet = 4
+	// ConnectionSignedIn is BDS's connection kind of a server signed in to Microsoft's signaling service.
+	ConnectionSignedIn = 7
 	// signingInTimeout limits one try at signing in.
 	signingInTimeout = time.Minute
 	// signalingEnvironment is the environment BDS uses by default.

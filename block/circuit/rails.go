@@ -210,10 +210,10 @@ func (a *railAt) place(strength int32, force bool) {
 		dir = intState(a.t.blocks.States(a.block), statename.RailDirection)
 	}
 	a.link(dir)
-	block := a.t.with(a.block, statename.RailDirection, dir)
+	block := a.t.With(a.block, statename.RailDirection, dir)
 	powered := a.straight && strength >= 1
 	if powered {
-		block = a.t.with(block, statename.RailDataBit, flag(true))
+		block = a.t.With(block, statename.RailDataBit, flag(true))
 	}
 	if !force && !powered {
 		return
@@ -298,7 +298,7 @@ func (a *railAt) connectTo(o *railAt) {
 		return
 	}
 	a.link(dir)
-	a.set(a.t.with(a.block, statename.RailDirection, dir))
+	a.set(a.t.With(a.block, statename.RailDirection, dir))
 }
 
 // set writes the rail's state and makes its component, as BDS's _createCircuitComponent:
@@ -420,10 +420,10 @@ func (t *Ticker) railPower(c *regionCircuit, pos cube.Pos, block uint32, strengt
 	states := t.blocks.States(block)
 	switch t.blocks.Name(block) {
 	case blockname.GoldenRail:
-		t.setByCircuit(c, pos, t.with(block, statename.RailDataBit, flag(strength > 0)))
+		t.setByCircuit(c, pos, t.With(block, statename.RailDataBit, flag(strength > 0)))
 	case blockname.ActivatorRail:
 		// BDS flips the bit and sets it if powered, so losing power turns it off.
-		t.setByCircuit(c, pos, t.with(block, statename.RailDataBit, flag(strength > 0 || !bitState(states, statename.RailDataBit))))
+		t.setByCircuit(c, pos, t.With(block, statename.RailDataBit, flag(strength > 0 || !bitState(states, statename.RailDataBit))))
 	case blockname.Rail:
 		if !first {
 			if a := t.newRail(c, pos); a != nil {
@@ -476,7 +476,7 @@ func (t *Ticker) detectorCheck(c *regionCircuit, pos cube.Pos, block uint32) {
 	if pressed {
 		now := block
 		if !was {
-			now = t.with(block, statename.RailDataBit, flag(true))
+			now = t.With(block, statename.RailDataBit, flag(true))
 			t.setByCircuit(c, pos, now)
 		}
 		c.r.ScheduleTick(pos, now, t.settings.Get().Rail.DetectorDelay, 0)
@@ -487,7 +487,7 @@ func (t *Ticker) detectorCheck(c *regionCircuit, pos cube.Pos, block uint32) {
 		if !was {
 			return
 		}
-		t.setByCircuit(c, pos, t.with(block, statename.RailDataBit, flag(false)))
+		t.setByCircuit(c, pos, t.With(block, statename.RailDataBit, flag(false)))
 	}
 	if comp := c.sys.Component(toPos(pos), redstone.KindProducer); comp != nil {
 		comp.SetStrength(onOff(pressed))

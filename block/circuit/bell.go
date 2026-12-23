@@ -110,7 +110,7 @@ func (e *bellEntity) ring(r *world.Region, pos cube.Pos, block uint32, dir int32
 		ExtraData: -1,
 	}, nil)
 	toggled := !bitState(e.t.blocks.States(block), statename.ToggleBit)
-	e.t.setByCircuit(e.t.circuitOf(r), pos, e.t.with(block, statename.ToggleBit, flag(toggled)))
+	e.t.setByCircuit(e.t.circuitOf(r), pos, e.t.With(block, statename.ToggleBit, flag(toggled)))
 	r.SendBlockEntity(pos)
 	if heard := e.t.bellHeard.get(); warn && e.quiet == 0 && heard != nil {
 		heard(r, pos)
@@ -235,10 +235,10 @@ func (t *Ticker) bellNeighbour(r *world.Region, pos, from cube.Pos, block uint32
 		holds := t.attach.Supports(nb, f)
 		switch attachment := states[statename.Attachment]; {
 		case attachment == statename.ValueSide && facing == f.Opposite() && holds:
-			block = t.with(block, statename.Attachment, statename.ValueMultiple)
+			block = t.With(block, statename.Attachment, statename.ValueMultiple)
 		case attachment == statename.ValueMultiple && (facing == f || facing == f.Opposite()) && !holds:
 			if away, ok := direction.Of(f.Opposite()); ok {
-				block = t.with(t.with(block, statename.Attachment, statename.ValueSide), statename.Direction, int32(away))
+				block = t.With(t.With(block, statename.Attachment, statename.ValueSide), statename.Direction, int32(away))
 			}
 		}
 		break

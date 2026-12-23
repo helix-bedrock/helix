@@ -1,4 +1,4 @@
-package network
+package network_test
 
 import (
 	"context"
@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/helix-bedrock/helix/server/network"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/conn"
 	"github.com/helix-bedrock/protocol/login"
@@ -22,7 +23,7 @@ import (
 )
 
 // dialMemory connects a client to a memory transport.
-func dialMemory(t *testing.T, tr *Memory) *conn.Conn {
+func dialMemory(t *testing.T, tr *network.Memory) *conn.Conn {
 	t.Helper()
 	c, err := tr.Dial()
 	if err != nil {
@@ -31,14 +32,14 @@ func dialMemory(t *testing.T, tr *Memory) *conn.Conn {
 	return conn.New(c, conn.Config{Pool: version.Latest.Packets(false)})
 }
 
-func listen(t *testing.T, conf Config) (*Listener, *Memory) {
+func listen(t *testing.T, conf network.Config) (*network.Listener, *network.Memory) {
 	t.Helper()
 	conf.ReadTimeout = 2 * time.Second
-	l, err := New(conf)
+	l, err := network.New(conf)
 	if err != nil {
 		t.Fatal(err)
 	}
-	tr := NewMemory()
+	tr := network.NewMemory()
 	l.Serve(tr)
 	t.Cleanup(func() { _ = l.Close() })
 	return l, tr
@@ -134,9 +135,9 @@ func (cl *client) packs() {
 	cl.send(&packet.ResourcePackClientResponse{Response: packet.PackResponseCompleted})
 }
 
-func accept(t *testing.T, l *Listener) *Conn {
+func accept(t *testing.T, l *network.Listener) *network.Conn {
 	t.Helper()
-	got := make(chan *Conn, 1)
+	got := make(chan *network.Conn, 1)
 	go func() {
 		c, err := l.Accept()
 		if err == nil {
@@ -153,7 +154,7 @@ func accept(t *testing.T, l *Listener) *Conn {
 }
 
 func TestLoginOffline(t *testing.T) {
-	l, tr := listen(t, DefaultConfig())
+	l, tr := listen(t, network.DefaultConfig())
 	cl := newClient(t, dialMemory(t, tr))
 	cl.requestSettings(protocol.CurrentProtocol)
 	cl.login()
@@ -176,7 +177,7 @@ func TestOutdatedClients(t *testing.T) {
 		{protocol.CurrentProtocol - 1, packet.PlayStatusLoginFailedClient, packet.DisconnectReasonOutdatedClient},
 		{protocol.CurrentProtocol + 1, packet.PlayStatusLoginFailedServer, packet.DisconnectReasonOutdatedServer},
 	} {
-		_, tr := listen(t, DefaultConfig())
+		_, tr := listen(t, network.DefaultConfig())
 		cl := newClient(t, dialMemory(t, tr))
 		cl.requestSettings(tc.protocol)
 		if ps := read[*packet.PlayStatus](cl); ps.Status != tc.status {
@@ -191,11 +192,11 @@ func TestOutdatedClients(t *testing.T) {
 // TestServerStep checks that a server's own step runs in its place and its
 // refusal reaches the client.
 func TestServerStep(t *testing.T) {
-	conf := DefaultConfig()
+	conf := network.DefaultConfig()
 	var saw string
-	conf.Steps = DefaultSteps().After(StepLogin, Step{Name: "allow_list", Run: func(_ context.Context, lg *Login) error {
+	conf.Steps = network.DefaultSteps().After(network.StepLogin, network.Step{Name: "allow_list", Run: func(_ context.Context, lg *network.Login) error {
 		saw = lg.Identity.DisplayName
-		return Refuse(packet.DisconnectReasonDenyListed, "", errors.New("not on the list"))
+		return network.Refuse(packet.DisconnectReasonDenyListed, "", errors.New("not on the list"))
 	}})
 	_, tr := listen(t, conf)
 	cl := newClient(t, dialMemory(t, tr))
@@ -210,13 +211,13 @@ func TestServerStep(t *testing.T) {
 }
 
 func TestSilentClientTimesOut(t *testing.T) {
-	conf := DefaultConfig()
-	l, err := New(conf)
+	conf := network.DefaultConfig()
+	conf.ReadTimeout = 50 * time.Millisecond
+	l, err := network.New(conf)
 	if err != nil {
 		t.Fatal(err)
 	}
-	l.conf.ReadTimeout = 50 * time.Millisecond
-	tr := NewMemory()
+	tr := network.NewMemory()
 	l.Serve(tr)
 	defer func() { _ = l.Close() }()
 	c := dialMemory(t, tr)
@@ -233,9 +234,9 @@ func TestSilentClientTimesOut(t *testing.T) {
 }
 
 func TestStepsEdits(t *testing.T) {
-	s := DefaultSteps()
-	noop := func(context.Context, *Login) error { return nil }
-	s = s.Before(StepEncryption, Step{Name: "a", Run: noop}).After(StepEncryption, Step{Name: "b", Run: noop}).Remove(StepResourcePacks)
+	s := network.DefaultSteps()
+	noop := func(context.Context, *network.Login) error { return nil }
+	s = s.Before(network.StepEncryption, network.Step{Name: "a", Run: noop}).After(network.StepEncryption, network.Step{Name: "b", Run: noop}).Remove(network.StepResourcePacks)
 	names := make([]string, 0, len(s))
 	for _, st := range s {
 		names = append(names, st.Name)

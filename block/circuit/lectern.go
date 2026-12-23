@@ -38,7 +38,7 @@ func (t *Ticker) lecternTick(c *regionCircuit, pos cube.Pos, block uint32) {
 	if comp := c.sys.Component(toPos(pos), redstone.KindProducer); comp != nil {
 		comp.SetStrength(onOff(on))
 	}
-	next := t.with(block, statename.PoweredBit, flag(on))
+	next := t.With(block, statename.PoweredBit, flag(on))
 	t.setByCircuit(c, pos, next)
 	if on {
 		c.r.ScheduleTick(pos, next, 1, 0)

@@ -41,7 +41,7 @@ func (t *Ticker) StrikeRod(r *world.Region, pos cube.Pos) bool {
 	}
 	r.CancelTick(pos, block)
 	c := t.circuitOf(r)
-	on := t.with(block, statename.PoweredBit, flag(true))
+	on := t.With(block, statename.PoweredBit, flag(true))
 	t.setByCircuit(c, pos, on)
 	if comp := c.sys.Component(toPos(pos), redstone.KindProducer); comp != nil {
 		comp.SetStrength(fullPower)
@@ -53,7 +53,7 @@ func (t *Ticker) StrikeRod(r *world.Region, pos cube.Pos) bool {
 // rodTick turns a struck rod off.
 func (t *Ticker) rodTick(r *world.Region, pos cube.Pos, block uint32) {
 	c := t.circuitOf(r)
-	t.setByCircuit(c, pos, t.with(block, statename.PoweredBit, flag(false)))
+	t.setByCircuit(c, pos, t.With(block, statename.PoweredBit, flag(false)))
 	if comp := c.sys.Component(toPos(pos), redstone.KindProducer); comp != nil {
 		comp.SetStrength(0)
 	}
