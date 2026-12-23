@@ -366,7 +366,7 @@ func (t *Table) TorchFace(r *world.Region, pos cube.Pos, clicked cube.Face) cube
 		return clicked
 	}
 	for _, f := range direction.Clockwise() {
-		if b, ok := r.Block(pos.Side(f.Opposite()), 0); ok && t.Supports(b, f) {
+		if t.holdsTorch(r, pos.Side(f.Opposite()), f) {
 			return f
 		}
 	}
