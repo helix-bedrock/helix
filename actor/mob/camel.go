@@ -5,8 +5,6 @@ import (
 
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/state"
-
-	"github.com/helix-bedrock/helix-data/entityname"
 )
 
 // Steering a mob the server moves for its rider (the camel), matching BDS 1.26.60. A mob
@@ -223,8 +221,8 @@ func (m *Mob) tryDash(d *state.DashActionConfig, speed float32) {
 	s.cooldown = d.Cooldown
 }
 
-// camelTick runs the dash cooldown and the camel's sitting events each tick.
-func (m *Mob) camelTick() {
+// dashTick runs the dash cooldown each tick.
+func (m *Mob) dashTick() {
 	s := &m.steer
 	if s.cooldown > 0 {
 		s.cooldown--
@@ -237,9 +235,11 @@ func (m *Mob) camelTick() {
 		// A loaded mob keeps the flag but not the timer.
 		m.SetFlag(flagDashCooldown, false)
 	}
-	if t := m.Type(); t != entityname.Camel && t != entityname.CamelHusk {
-		return
-	}
+}
+
+// camelSitTick runs the camel's sitting events when it sits down, gets up or grows. Runs: think.
+func (m *Mob) camelSitTick() {
+	s := &m.steer
 	var st int8
 	if m.flags.Has(behavior.FlagSitting) {
 		st = 1

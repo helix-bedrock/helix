@@ -84,7 +84,6 @@ file-min command/text.go 76
 file-min debug/sim/latency.go 64
 file-min debug/sim/slowtrace.go 70
 file-min game/scoreboard/ops.go 60
-file-min actor/mob/aquatic.go 53
 file-min actor/mob/blaze.go 49
 file-min actor/mob/breakblocks.go 75
 file-min actor/mob/carry.go 59

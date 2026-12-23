@@ -2,8 +2,6 @@ package mob
 
 import (
 	"github.com/helix-bedrock/entity/behavior"
-
-	"github.com/helix-bedrock/helix-data/entityname"
 )
 
 // A wolf shaking off water, as BDS 1.26.60's Wolf. Its normal tick marks it wet
@@ -32,7 +30,7 @@ type wolfShake struct {
 // wolfTick runs the wolf's shake: its normal tick part, then its newServerAiStep part.
 // Runs: think.
 func (m *Mob) wolfTick() {
-	if m.typ != entityname.Wolf || m.Dead() {
+	if m.Dead() {
 		return
 	}
 	s := &m.wolf
@@ -77,7 +75,7 @@ func (m *Mob) wolfStartShake(wetNow bool) {
 // entity with the same owner (another of its owner's pets) forgets who hurt it, so it does
 // not turn on it.
 func (m *Mob) wolfHurt(attacker behavior.Actor, landed bool) {
-	if m.typ != entityname.Wolf || attacker == nil {
+	if attacker == nil {
 		return
 	}
 	tamed := m.Flag(behavior.FlagTamed)

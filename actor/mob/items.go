@@ -290,40 +290,26 @@ const (
 // CanPickUpItem is the mob's own pick-up test: true, except that a zombie riding a chicken
 // (a chicken jockey) never picks up an egg, as BDS's zombie class does.
 func (m *Mob) CanPickUpItem(it behavior.Item) bool {
-	if it.Name != itemEgg || !zombieClass(m.typ) || m.ride.vehicle == behavior.NoID || m.v.r == nil {
+	if it.Name != itemname.Egg || !m.class.zombie || m.ride.vehicle == behavior.NoID || m.v.r == nil {
 		return true
 	}
 	v := m.rt.Env.Actor(m.v.r, m.ride.vehicle)
-	return v == nil || v.Type() != chickenID
+	return v == nil || v.Type() != entityname.Chicken
 }
 
-// The items and mobs of the chicken jockey's rule.
+// The aux values of the zombie class's kinds (class.zombieAux); the others have 0.
 const (
-	itemEgg   = "minecraft:egg"
-	chickenID = "minecraft:chicken"
+	huskAux      = 2
+	drownedAux   = 4
+	frostbiteAux = 5
 )
-
-// zombieClass reports the actor types of BDS's zombie class (and those built on it).
-func zombieClass(typ string) bool {
-	return typ != entityname.IronGolem && fireChasers[typ]
-}
 
 // ZombieAux is the aux value actor data (36) of the zombie class, as BDS's zombie class sets
 // it when the mob is made: 2 for a husk, 4 for a drowned, 5 for a frostbite, 0 for the
 // others built on it. False for a type outside the class, which has none.
 func ZombieAux(typ string) (int16, bool) {
-	if !zombieClass(typ) {
-		return 0, false
-	}
-	switch typ {
-	case entityname.Husk:
-		return 2, true
-	case entityname.Drowned:
-		return 4, true
-	case entityname.Frostbite:
-		return 5, true
-	}
-	return 0, true
+	c := classOf(typ)
+	return c.zombieAux, c.zombie
 }
 
 // DropItem spawns the stack at the mob, at Apply while it thinks.

@@ -63,12 +63,10 @@ func (m *Mob) hurt(amount float32, by behavior.ID, cause int, tick uint64, mode 
 			return 0
 		}
 	}
-	if m.shulkerHurt(cause) {
-		m.traceHurt("hurt stopped by the shulker", amount, cause)
+	if own := m.class.hurt; own != nil && own(m, cause, amount, attacker) {
+		m.traceHurt("hurt stopped by the mob's own rules", amount, cause)
 		return 0
 	}
-	m.endermanHurt(amount, attacker)
-	m.batHurt()
 	dealt := amount
 	if m.hurtTime > 0 && !ignoreCooldown {
 		if amount <= m.lastHurtAmount {
@@ -88,8 +86,9 @@ func (m *Mob) hurt(amount float32, by behavior.ID, cause int, tick uint64, mode 
 	before := m.hp.Value()
 	m.hp.SetValue(max(m.hp.Value()-dealt, 0))
 	m.damageDealt(cause, attacker)
-	m.endermanHurtEffects(dealt)
-	m.shulkerHurtEffects()
+	if own := m.class.hurtEffects; own != nil {
+		own(m, dealt)
+	}
 	m.lastCause = cause
 	if by != behavior.NoID {
 		m.lastHurtBy, m.lastHurtTick = by, tick
@@ -109,7 +108,9 @@ func (m *Mob) hurt(amount float32, by behavior.ID, cause int, tick uint64, mode 
 		m.fire(onDeath, attacker)
 	}
 	m.dragonSatHurt(before)
-	m.wolfHurt(attacker, dealt > 0 || harmless)
+	if own := m.class.hurtDone; own != nil {
+		own(m, attacker, dealt > 0 || harmless)
+	}
 	m.snapshot()
 	return dealt
 }

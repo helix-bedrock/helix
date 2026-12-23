@@ -9,7 +9,6 @@ import (
 	"github.com/helix-bedrock/entity/definition"
 	"github.com/helix-bedrock/entity/nav"
 	"github.com/helix-bedrock/entity/physics"
-	"github.com/helix-bedrock/helix-data/entityname"
 )
 
 // refresh rebuilds the mob from its definition's components, as BDS's reload: goals,
@@ -84,9 +83,8 @@ func (m *Mob) readNavigation(order []string, prev, comps definition.Group) {
 // readMovement reads the mob's movement component; none leaves it unable to move.
 func (m *Mob) readMovement(order []string, comps definition.Group) {
 	mv, ok, err := component.ReadMovement(order, comps)
-	if !ok && m.typ == entityname.Dolphin {
-		// BDS's dolphin has its control from its class: its definition names none.
-		mv, ok = component.Movement{Name: movementDolphin, MaxTurn: defaultMaxTurn}, true
+	if !ok && m.class.moveControl != "" {
+		mv, ok = component.Movement{Name: m.class.moveControl, MaxTurn: defaultMaxTurn}, true
 	}
 	if !ok {
 		m.hasMove = false
@@ -105,7 +103,7 @@ func (m *Mob) readJump(comps definition.Group) {
 	_, static := comps[jumpStatic]
 	_, dynamic := comps[jumpDynamic]
 	m.jumpCtl = static || dynamic
-	m.body.Squid = isSquid(m.typ)
+	m.body.Squid = m.class.squid
 }
 
 // presetHealth gives a new mob its definition's fixed health before its components are
@@ -237,7 +235,7 @@ func (m *Mob) navMob() nav.Mob {
 		Amphibious: m.hasMove && m.movement.Name == movementAmphibious,
 		NoNewPath:  m.flags.Has(behavior.FlagCannotTarget),
 		Riding:     m.ride.vehicle != behavior.NoID,
-		Wither:     m.typ == entityname.Wither, PreferredPath: m.prefPath != nil, OnHotBlock: m.onHotBlock,
+		Wither:     m.class.wither, PreferredPath: m.prefPath != nil, OnHotBlock: m.onHotBlock,
 		ClimbPowderSnow: m.climbsPowderSnow(),
 	}
 	if nm.Riding {

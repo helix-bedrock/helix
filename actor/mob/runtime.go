@@ -73,7 +73,9 @@ func (rt *Runtime) Parse(typ string, raw json.RawMessage) error {
 	if err != nil {
 		return fmt.Errorf("mob: parse %s: %w", typ, err)
 	}
-	addVexGoals(typ, def)
+	if err := addClassGoals(typ, def); err != nil {
+		return err
+	}
 	for _, w := range warnings {
 		rt.Log.Debug("entity definition", "type", typ, "warning", w)
 	}

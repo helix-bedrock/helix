@@ -1,0 +1,218 @@
+package mob
+
+import (
+	"github.com/helix-bedrock/entity/behavior"
+	"github.com/helix-bedrock/entity/componentname"
+	"github.com/helix-bedrock/entity/definition"
+	"github.com/helix-bedrock/entity/state"
+	"github.com/helix-bedrock/helix-data/entityname"
+)
+
+// class is what a mob type has from its own class in vanilla's code, which its entity file
+// does not say: the points of its body, rules only it follows and the steps it runs beside
+// those of every mob. The types are in classes; a type that is not there has plainClass.
+type class struct {
+	// points are where it looks, breathes and is heard from.
+	points bodyPoints
+
+	// before runs before the mob's definition does, and start once the mob is made, with how
+	// it came to be; nil for none.
+	before func(m *Mob)
+	start  func(m *Mob, how definition.InitMethod)
+	// tick runs before the mob's state components and lateTick after them, both before the AI.
+	tick, lateTick func(m *Mob)
+	// preStep runs right before the goals' part of the tick, preTravel right before the body
+	// moves, and moved after it moved.
+	preStep, preTravel, moved func(m *Mob)
+	// think runs with the AI, after the navigation.
+	think func(m *Mob)
+	// hurt runs before damage lands; true stops the damage. hurtEffects runs once dealt was
+	// taken off, and hurtDone last, landed telling whether the hit counted.
+	hurt        func(m *Mob, cause int, amount float32, attacker behavior.Actor) (stop bool)
+	hurtEffects func(m *Mob, dealt float32)
+	hurtDone    func(m *Mob, attacker behavior.Actor, landed bool)
+
+	// ambientInterval is its own time between ambient sounds in seconds, 0 for none.
+	ambientInterval float32
+	// adultSeat is how far an adult sits above the seat it rides on, in blocks.
+	adultSeat float32
+	// flop is how it throws itself about on dry land.
+	flop flop
+	// moveControl is the movement component it has when its file names none, "" for none.
+	moveControl string
+	// goals are the goals it has that its file does not name, each with its priority.
+	goals map[string]int
+	// zombieAux is the aux value actor data of the zombie class.
+	zombieAux int16
+	// landSize is the size a slime must be above to be heard landing.
+	landSize int32
+
+	// horns: it carries a goat's horns, and may be a screaming goat.
+	horns bool
+	// horse: it rears up when it throws its rider and when it dies.
+	horse bool
+	// llama: it is only heard when it throws its rider.
+	llama bool
+	// monster: it counts as a monster to parrots, conduits and beds.
+	monster bool
+	// parrot: it follows the parrot's rules (parrot.go).
+	parrot bool
+	// rolls: it keeps a roll counter, as the panda does.
+	rolls bool
+	// shulker: it follows the shulker's rules (shulker.go).
+	shulker bool
+	// guardian: it is a guardian or an elder guardian.
+	guardian bool
+	// slime: it squishes as it jumps and lands, and splits when it dies.
+	slime bool
+	// zombie: it is built on the zombie class.
+	zombie bool
+	// spawnBonus: one the world spawns gets the random spawn bonus (spawn.go).
+	spawnBonus bool
+	// chasesThroughFire: it paths through fire while it has a target.
+	chasesThroughFire bool
+	// startsAnywhere: its paths may start at any of the six blocks around it.
+	startsAnywhere bool
+	// sheltersAtNight: move_indoors waits for the dark or rain for it.
+	sheltersAtNight bool
+	// wither: no block slows it down and it finds paths in the air.
+	wither bool
+
+	// lavaSlime, squid, vex and wingFlapDrag are the body's switches of the same names.
+	lavaSlime, squid, vex, wingFlapDrag bool
+}
+
+// plainClass is the class of a type without its own.
+var plainClass = class{points: basePoints}
+
+// classOf is a mob type's class.
+func classOf(typ string) *class {
+	if c, ok := classes[typ]; ok {
+		return c
+	}
+	return &plainClass
+}
+
+// startVariant gives a mob the variant its class sets before its definition runs.
+func startVariant(v int32) func(*Mob) {
+	return func(m *Mob) { m.setData(state.DataVariant, v) }
+}
+
+// classes are the mob types with a class of their own, by entity type: the one place that says
+// which types a rule is for. It only gets read.
+var classes = map[string]*class{
+	entityname.Allay:     {points: basePoints, startsAnywhere: true},
+	entityname.Armadillo: {points: armadilloPoints},
+	entityname.Axolotl:   {points: animalPoints},
+	entityname.Bat: {
+		points: basePoints, ambientInterval: flierInterval,
+		start: (*Mob).startBat, lateTick: (*Mob).batTick, think: (*Mob).batThink, hurt: (*Mob).batHurt,
+	},
+	entityname.Bee:        {points: animalPoints, ambientInterval: flierInterval, startsAnywhere: true},
+	entityname.Blaze:      {points: basePoints, preTravel: (*Mob).blazePreTravel, monster: true},
+	entityname.Bogged:     {points: basePoints, before: startVariant(boggedVariant), adultSeat: adultSeatOffset, monster: true},
+	entityname.Breeze:     {points: breezePoints, monster: true},
+	entityname.Camel:      {points: animalPoints, lateTick: (*Mob).camelSitTick},
+	entityname.CamelHusk:  {points: animalPoints, lateTick: (*Mob).camelSitTick},
+	entityname.Cat:        {points: animalPoints},
+	entityname.CaveSpider: {points: basePoints, monster: true},
+	entityname.Chicken:    {points: animalPoints, wingFlapDrag: true},
+	entityname.Cod:        {points: basePoints, preStep: (*Mob).fishPreStep, flop: flop{up: flopUp, side: flopSide}},
+	entityname.Cow:        {points: animalPoints},
+	entityname.Creaking:   {points: creakingPoints, monster: true},
+	entityname.Creeper:    {points: basePoints, tick: (*Mob).creeperTick, monster: true},
+	entityname.Dolphin:    {points: basePoints, preStep: (*Mob).fishPreStep, flop: flop{up: flopUp, side: flopSide}, moveControl: movementDolphin},
+	entityname.Donkey:     {points: animalPoints, horse: true},
+	entityname.Drowned: {
+		points: basePoints, adultSeat: adultSeatOffset, zombieAux: drownedAux, chasesThroughFire: true, monster: true, spawnBonus: true, zombie: true,
+	},
+	entityname.ElderGuardian: {
+		points: guardianPoints, flop: flop{up: guardianFlopUp, side: guardianFlopSide}, guardian: true, monster: true,
+		start: (*Mob).markElder, preStep: (*Mob).guardianPreStep,
+	},
+	entityname.EnderDragon: {points: enderDragonPoints, before: (*Mob).dragonInit, monster: true},
+	entityname.Enderman: {
+		points: basePoints, monster: true,
+		tick: (*Mob).endermanTick, hurt: (*Mob).endermanHurt, hurtEffects: (*Mob).endermanHurtEffects,
+	},
+	entityname.Endermite:        {points: endermitePoints, monster: true},
+	entityname.EvocationIllager: {points: basePoints, adultSeat: adultSeatOffset, monster: true},
+	entityname.Fox:              {points: animalPoints},
+	entityname.Frog:             {points: animalPoints},
+	entityname.Frostbite: {
+		points: basePoints, adultSeat: adultSeatOffset, zombieAux: frostbiteAux, chasesThroughFire: true, monster: true, zombie: true,
+	},
+	entityname.Ghast:     {points: ghastPoints, monster: true},
+	entityname.GlowSquid: {points: basePoints, squid: true},
+	entityname.Goat:      {points: animalPoints, horns: true},
+	entityname.Guardian: {
+		points: guardianPoints, flop: flop{up: guardianFlopUp, side: guardianFlopSide}, guardian: true, monster: true,
+		preStep: (*Mob).guardianPreStep,
+	},
+	entityname.HappyGhast: {points: happyGhastPoints},
+	entityname.Horse:      {points: animalPoints, horse: true},
+	entityname.Husk: {
+		points: basePoints, adultSeat: adultSeatOffset, zombieAux: huskAux, chasesThroughFire: true, monster: true, spawnBonus: true, zombie: true,
+	},
+	entityname.IronGolem:   {points: basePoints, chasesThroughFire: true},
+	entityname.Llama:       {points: animalPoints, llama: true},
+	entityname.MagmaCube:   {points: basePoints, lavaSlime: true, monster: true, slime: true},
+	entityname.Mooshroom:   {points: animalPoints},
+	entityname.Mule:        {points: animalPoints, horse: true},
+	entityname.Nautilus:    {points: nautilusPoints},
+	entityname.Ocelot:      {points: animalPoints},
+	entityname.Panda:       {points: pandaPoints, tick: (*Mob).rollTick, rolls: true},
+	entityname.Parched:     {points: basePoints, before: startVariant(parchedVariant), adultSeat: adultSeatOffset, monster: true},
+	entityname.Parrot:      {points: animalPoints, ambientInterval: flierInterval, parrot: true, wingFlapDrag: true},
+	entityname.Phantom:     {points: basePoints, monster: true},
+	entityname.Pig:         {points: animalPoints},
+	entityname.Piglin:      {points: basePoints, adultSeat: adultSeatOffset},
+	entityname.PiglinBrute: {points: basePoints, adultSeat: adultSeatOffset},
+	entityname.Pillager:    {points: basePoints, adultSeat: adultSeatOffset, monster: true},
+	entityname.PolarBear:   {points: animalPoints},
+	entityname.Pufferfish:  {points: pufferfishPoints, preStep: (*Mob).fishPreStep, flop: flop{up: flopUp, side: flopSide}},
+	entityname.Rabbit:      {points: animalPoints},
+	entityname.Ravager:     {points: basePoints, monster: true},
+	entityname.Salmon:      {points: basePoints, preStep: (*Mob).fishPreStep, flop: flop{up: flopUp, side: flopSide}},
+	entityname.Sheep:       {points: animalPoints},
+	entityname.Shulker: {
+		points: basePoints, monster: true, shulker: true,
+		start: (*Mob).startShulker, tick: (*Mob).shulkerTick, moved: (*Mob).shulkerMoved, hurt: (*Mob).shulkerHurt, hurtEffects: (*Mob).shulkerHurtEffects,
+	},
+	entityname.Silverfish:    {points: basePoints, monster: true},
+	entityname.Skeleton:      {points: basePoints, before: startVariant(skeletonVariant), adultSeat: adultSeatOffset, monster: true},
+	entityname.SkeletonHorse: {points: animalPoints, horse: true},
+	entityname.Slime:         {points: basePoints, landSize: slimeLandSize, monster: true, slime: true},
+	entityname.Sniffer:       {points: animalPoints},
+	entityname.Spider:        {points: basePoints, monster: true},
+	entityname.Squid:         {points: basePoints, squid: true},
+	entityname.Stray:         {points: basePoints, before: startVariant(strayVariant), adultSeat: adultSeatOffset, monster: true},
+	entityname.Strider:       {points: animalPoints},
+	entityname.Tadpole:       {points: basePoints, preStep: (*Mob).fishPreStep, flop: flop{up: tadpoleUp, side: tadpoleSide}},
+	entityname.TraderLlama:   {points: animalPoints, llama: true},
+	entityname.Tropicalfish:  {points: basePoints, preStep: (*Mob).fishPreStep, flop: flop{up: flopUp, side: flopSide}},
+	entityname.Turtle:        {points: animalPoints},
+	entityname.Vex: {
+		points: basePoints, monster: true, vex: true,
+		goals: map[string]int{componentname.BehaviorVexRandomMove: vexMovePriority, componentname.BehaviorVexCopyOwnerTarget: vexTargetPriority},
+	},
+	entityname.Villager:         {points: villagerPoints, sheltersAtNight: true},
+	entityname.VillagerV2:       {points: villagerPoints, sheltersAtNight: true},
+	entityname.Vindicator:       {points: basePoints, adultSeat: adultSeatOffset, monster: true},
+	entityname.Warden:           {points: basePoints, monster: true},
+	entityname.Witch:            {points: basePoints, monster: true},
+	entityname.Wither:           {points: basePoints, monster: true, wither: true},
+	entityname.WitherSkeleton:   {points: basePoints, before: startVariant(witherSkeletonVariant), adultSeat: adultSeatOffset, monster: true},
+	entityname.Wolf:             {points: animalPoints, lateTick: (*Mob).wolfTick, hurtDone: (*Mob).wolfHurt},
+	entityname.Zoglin:           {points: basePoints, monster: true},
+	entityname.Zombie:           {points: basePoints, adultSeat: adultSeatOffset, chasesThroughFire: true, monster: true, spawnBonus: true, zombie: true},
+	entityname.ZombieHorse:      {points: animalPoints, horse: true},
+	entityname.ZombiePigman:     {points: basePoints, adultSeat: adultSeatOffset, chasesThroughFire: true, monster: true, zombie: true},
+	entityname.ZombieVillager:   {points: basePoints, adultSeat: adultSeatOffset, chasesThroughFire: true, monster: true, zombie: true},
+	entityname.ZombieVillagerV2: {points: basePoints, adultSeat: adultSeatOffset, chasesThroughFire: true, monster: true, zombie: true},
+	elderGuardianGhost:          {points: basePoints, monster: true},
+}
+
+// elderGuardianGhost is the ghost of an elder guardian a player sees. It has no entity file, so the
+// game's list of entity types lacks it.
+const elderGuardianGhost = "minecraft:elder_guardian_ghost"

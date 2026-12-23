@@ -4,7 +4,6 @@ import (
 	"math"
 
 	"github.com/helix-bedrock/entity/behavior"
-	"github.com/helix-bedrock/helix-data/entityname"
 )
 
 // bodyPoint is where a point of a mob's body sits on its collision box, as BDS's actor classes
@@ -29,59 +28,25 @@ type bodyPoints struct {
 	breath bodyPoint
 }
 
-// bodyPointsOf gives BDS 1.26.70's body points for a mob type. The base mob has them over the
-// box centre, every animal class ahead of it, toward the head; a few classes set their own.
-func bodyPointsOf(typ string) bodyPoints {
-	base := bodyPoints{eye: bodyPoint{up: 0.9}, head: bodyPoint{up: 0.85}, breath: bodyPoint{up: 0.9}}
-	animal := bodyPoints{eye: bodyPoint{up: 0.9, forward: 0.85}, head: bodyPoint{up: 0.85, forward: 0.85}, breath: bodyPoint{up: 0.85}}
-	switch typ {
-	case entityname.Cow, entityname.Chicken, entityname.Pig, entityname.Sheep, entityname.Wolf,
-		entityname.Rabbit, entityname.Ocelot, entityname.Cat, entityname.Llama,
-		entityname.TraderLlama, entityname.PolarBear, entityname.Bee,
-		entityname.Goat, entityname.Camel, entityname.CamelHusk, entityname.Sniffer,
-		entityname.Horse, entityname.Donkey, entityname.Mule,
-		entityname.SkeletonHorse, entityname.ZombieHorse, entityname.Fox, entityname.Frog,
-		entityname.Axolotl, entityname.Mooshroom, entityname.Strider,
-		entityname.Parrot, entityname.Turtle:
-		return animal
-	case entityname.Panda:
-		animal.eye, animal.head.up = bodyPoint{up: 0.98, forward: 0.9}, 0.95
-		return animal
-	case entityname.Armadillo:
-		return bodyPoints{eye: bodyPoint{up: 0.4, forward: 0.7}, head: bodyPoint{up: 0.84, forward: 0.6}, breath: bodyPoint{up: 0.84}}
-	case entityname.Villager, entityname.VillagerV2:
-		base.breath.up = 0.85
-	case entityname.Creaking:
-		base.eye.up, base.breath.up = 0.85, 0.85
-	case entityname.Guardian, entityname.ElderGuardian:
-		base.eye.up = 0.5
-	case entityname.Breeze:
-		return bodyPoints{eye: bodyPoint{up: 0.76}, head: bodyPoint{up: 0.7}, breath: bodyPoint{up: 0.76}}
-	case entityname.HappyGhast:
-		return bodyPoints{eye: bodyPoint{up: 0.65, forward: 0.5}, head: bodyPoint{up: 0.5}, breath: bodyPoint{up: 0.2, forward: 0.45}}
-	case entityname.Ghast:
-		return bodyPoints{eye: bodyPoint{up: 0.65, forward: 0.5}, head: bodyPoint{up: 0.5}, breath: bodyPoint{up: 0.2, forward: 0.5}}
-	case entityname.Nautilus:
-		return bodyPoints{eye: bodyPoint{up: 0.3, forward: -0.6}, head: bodyPoint{up: 0.25, forward: -0.6}, breath: bodyPoint{up: 0.2, forward: -0.5}}
-	case entityname.Endermite:
-		base.eye = bodyPoint{up: 0.1, fixed: true}
-	case entityname.Pufferfish:
-		// Its class turns the head point off, which leaves it at the feet.
-		base.head, base.breath.up = bodyPoint{}, 0.5
-	case entityname.EnderDragon:
-		base.head, base.breath.up = bodyPoint{up: 0.25, forward: -0.4375}, 0.25
-	}
-	return base
-}
-
-// eyeRatioOf is a mob type's eye point.
-func eyeRatioOf(typ string) bodyPoint { return bodyPointsOf(typ).eye }
-
-// headRatioOf is a mob type's head point.
-func headRatioOf(typ string) bodyPoint { return bodyPointsOf(typ).head }
-
-// breathRatioOf is a mob type's breathing point.
-func breathRatioOf(typ string) bodyPoint { return bodyPointsOf(typ).breath }
+// The body points of BDS 1.26.70's actor classes. The base mob has them over the box centre, every
+// animal class ahead of it, toward the head; a few classes set their own (classes).
+var (
+	basePoints       = bodyPoints{eye: bodyPoint{up: 0.9}, head: bodyPoint{up: 0.85}, breath: bodyPoint{up: 0.9}}
+	animalPoints     = bodyPoints{eye: bodyPoint{up: 0.9, forward: 0.85}, head: bodyPoint{up: 0.85, forward: 0.85}, breath: bodyPoint{up: 0.85}}
+	pandaPoints      = bodyPoints{eye: bodyPoint{up: 0.98, forward: 0.9}, head: bodyPoint{up: 0.95, forward: 0.85}, breath: bodyPoint{up: 0.85}}
+	armadilloPoints  = bodyPoints{eye: bodyPoint{up: 0.4, forward: 0.7}, head: bodyPoint{up: 0.84, forward: 0.6}, breath: bodyPoint{up: 0.84}}
+	villagerPoints   = bodyPoints{eye: bodyPoint{up: 0.9}, head: bodyPoint{up: 0.85}, breath: bodyPoint{up: 0.85}}
+	creakingPoints   = bodyPoints{eye: bodyPoint{up: 0.85}, head: bodyPoint{up: 0.85}, breath: bodyPoint{up: 0.85}}
+	guardianPoints   = bodyPoints{eye: bodyPoint{up: 0.5}, head: bodyPoint{up: 0.85}, breath: bodyPoint{up: 0.9}}
+	breezePoints     = bodyPoints{eye: bodyPoint{up: 0.76}, head: bodyPoint{up: 0.7}, breath: bodyPoint{up: 0.76}}
+	happyGhastPoints = bodyPoints{eye: bodyPoint{up: 0.65, forward: 0.5}, head: bodyPoint{up: 0.5}, breath: bodyPoint{up: 0.2, forward: 0.45}}
+	ghastPoints      = bodyPoints{eye: bodyPoint{up: 0.65, forward: 0.5}, head: bodyPoint{up: 0.5}, breath: bodyPoint{up: 0.2, forward: 0.5}}
+	nautilusPoints   = bodyPoints{eye: bodyPoint{up: 0.3, forward: -0.6}, head: bodyPoint{up: 0.25, forward: -0.6}, breath: bodyPoint{up: 0.2, forward: -0.5}}
+	endermitePoints  = bodyPoints{eye: bodyPoint{up: 0.1, fixed: true}, head: bodyPoint{up: 0.85}, breath: bodyPoint{up: 0.9}}
+	// pufferfishPoints leave the head point at the feet: its class turns it off.
+	pufferfishPoints  = bodyPoints{eye: bodyPoint{up: 0.9}, breath: bodyPoint{up: 0.5}}
+	enderDragonPoints = bodyPoints{eye: bodyPoint{up: 0.9}, head: bodyPoint{up: 0.25, forward: -0.4375}, breath: bodyPoint{up: 0.25}}
+)
 
 const (
 	// shulkerEyeUp and shulkerSideEyeUp are a shulker's eye height as a share of its box
@@ -120,39 +85,39 @@ func (m *Mob) pointHeight(p bodyPoint) float32 {
 // Eyes is the entity's eye position: its eye height up from the feet and, for the classes
 // that have one, its eye offset ahead of the box centre, turned by the head's yaw.
 func (m *Mob) Eyes() behavior.Vec3 {
-	return ahead(m.body.Pos, m.EyeHeight(), m.eye.forward*m.body.Width, m.headYaw)
+	return ahead(m.body.Pos, m.EyeHeight(), m.class.points.eye.forward*m.body.Width, m.headYaw)
 }
 
 // EyeHeight is how far above its feet the mob's eyes are, in blocks: what commands anchored
 // at its eyes start from. A shulker's follow the face it sits on.
 func (m *Mob) EyeHeight() float32 {
-	if m.typ == entityname.Shulker {
+	if m.class.shulker {
 		if m.shulker.face <= faceTop {
 			return shulkerEyeUp * m.body.Height
 		}
 		return shulkerSideEyeUp * m.body.Height
 	}
-	return m.pointHeight(m.eye)
+	return m.pointHeight(m.class.points.eye)
 }
 
 // Head is the mob's head attach point, turned by the head's yaw: where its helmet sounds, an
 // ominous trial spawner drops an item over it and a swimmer's look starts.
 func (m *Mob) Head() behavior.Vec3 {
-	return ahead(m.body.Pos, m.headHeight(), m.head.forward*m.body.Width, m.headYaw)
+	return ahead(m.body.Pos, m.headHeight(), m.class.points.head.forward*m.body.Width, m.headYaw)
 }
 
 // headHeight is how far above its feet the mob's head point is, in blocks. A shulker's is its eyes'.
 func (m *Mob) headHeight() float32 {
-	if m.typ == entityname.Shulker {
+	if m.class.shulker {
 		return m.EyeHeight()
 	}
-	return m.pointHeight(m.head)
+	return m.pointHeight(m.class.points.head)
 }
 
 // breathing is the mob's breathing point, turned by the head's yaw: what it breathes with and
 // where its look control aims from.
 func (m *Mob) breathing() behavior.Vec3 {
-	return ahead(m.body.Pos, m.pointHeight(m.breath), m.breath.forward*m.body.Width, m.headYaw)
+	return ahead(m.body.Pos, m.pointHeight(m.class.points.breath), m.class.points.breath.forward*m.body.Width, m.headYaw)
 }
 
 // breathingPos is breathing as three numbers.

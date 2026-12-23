@@ -6,8 +6,6 @@ import (
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/state"
 	"github.com/helix-bedrock/protocol"
-
-	"github.com/helix-bedrock/helix-data/entityname"
 )
 
 // Taming, trusting, healing and sitting: the interactions a player's use on a mob runs, as
@@ -135,12 +133,12 @@ const (
 
 // MakeMad is the mount throwing its rider (state.Mob).
 func (s stateMob) MakeMad() {
-	if llamaClass[s.typ] {
+	if s.class.llama {
 		// BDS 1.26.60's llama only plays the mad sound at its head when taming fails.
 		s.do(op{kind: opSound, n: SoundMad, at: s.AttachPos(attachHead)})
 		return
 	}
-	if !horseClass[s.typ] {
+	if !s.class.horse {
 		return
 	}
 	s.SetFlag(flagStanding, true)
@@ -154,7 +152,7 @@ func (s stateMob) MakeMad() {
 // goes on and its count starts, without the rear-up or the sound of MakeMad. It runs once,
 // from Hurt or, for a death that skipped it, from the first dead tick.
 func (m *Mob) horseDied() {
-	if m.horseDead || !horseClass[m.typ] {
+	if m.horseDead || !m.class.horse {
 		return
 	}
 	m.horseDead = true
@@ -213,16 +211,6 @@ func (m *Mob) setHorseFlags(bits int32, on bool) {
 		cur &^= bits
 	}
 	m.setData(dataHorseFlags, cur)
-}
-
-// horseClass are the mobs BDS writes as its Horse class, whose makeMad rears them up; other
-// mounts with minecraft:tamemount (camels, llamas) do not.
-// llamaClass are the mobs BDS writes as its Llama class.
-var llamaClass = map[string]bool{entityname.Llama: true, entityname.TraderLlama: true}
-
-var horseClass = map[string]bool{
-	entityname.Horse: true, entityname.Donkey: true, entityname.Mule: true,
-	entityname.SkeletonHorse: true, entityname.ZombieHorse: true,
 }
 
 // DropItem spawns one of the item a descriptor names at the mob,

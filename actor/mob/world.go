@@ -8,7 +8,6 @@ import (
 	"github.com/helix-bedrock/entity/path"
 	"github.com/helix-bedrock/entity/physics"
 	"github.com/helix-bedrock/entity/state"
-	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
@@ -334,7 +333,7 @@ func (w physWorld) shulkerBoxes(dst []path.Box, b path.Box) []path.Box {
 	}
 	near := w.env.Entities(w.r, w.m.shulkerNear[:0], w.m.id, b)
 	for _, e := range near {
-		if e.Type() == entityname.Shulker || e.Flag(state.FlagCollidable) {
+		if e.Flag(state.FlagCollidable) {
 			if bx := e.Box(); overlap(bx, b) {
 				dst = append(dst, bx)
 			}

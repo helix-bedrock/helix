@@ -23,7 +23,6 @@ import (
 	"github.com/helix-bedrock/entity/sensor"
 	"github.com/helix-bedrock/entity/state"
 	"github.com/helix-bedrock/entity/trace"
-	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix/game/effect"
 	"github.com/helix-bedrock/helix/world"
 )
@@ -140,12 +139,8 @@ type Mob struct {
 	// life is the ticks left of a limited lifetime, 0 without one (summon.go).
 	life       int32
 	wasResting bool
-	// breath is where the mob breathes and its look control aims from (eyes.go).
-	breath bodyPoint
-	// eye is where the mob's eyes are on its box (eyes.go).
-	eye bodyPoint
-	// head is where the mob's head attach point is (eyes.go).
-	head bodyPoint
+	// class is what the mob has from its type's own class.
+	class *class
 	// defW and defH are the definition's collision size in blocks before the scale, as the
 	// actor data sends it; the body's size is these times the scale (setSize).
 	defW, defH float32
@@ -416,7 +411,7 @@ func (rt *Runtime) NewWithEvent(typ string, uniqueID int64, runtimeID uint64, po
 		return nil, fmt.Errorf("mob: no definition for %s", typ)
 	}
 	m := &Mob{
-		rt: rt, hooks: hooks, typ: typ, walk: behavior.WalkKindOf(typ), breath: breathRatioOf(typ), eye: eyeRatioOf(typ), head: headRatioOf(typ), id: behavior.ID(uniqueID), rid: runtimeID,
+		rt: rt, hooks: hooks, typ: typ, walk: behavior.WalkKindOf(typ), class: classOf(typ), id: behavior.ID(uniqueID), rid: runtimeID,
 		target: behavior.NoID, lastHurtBy: behavior.NoID, lastHurtMob: behavior.NoID, lastHurtByPlayer: behavior.NoID, lastCause: -1, leashHolder: behavior.NoID, owner: behavior.NoID, dw: dweller{trading: behavior.NoID}, love: love{partner: behavior.NoID},
 		targetLeader: behavior.NoID, caravanHead: behavior.NoID, caravanTail: behavior.NoID, ride: riding{vehicle: behavior.NoID, left: behavior.NoID},
 		yaw: yaw, headYaw: yaw, bodyYaw: yaw, prevYaw: yaw,
@@ -427,34 +422,23 @@ func (rt *Runtime) NewWithEvent(typ string, uniqueID int64, runtimeID uint64, po
 	m.rnd = NewRandom(uint64(uniqueID)) //nolint:gosec // the bits of the ID seed the random
 	m.v = view{blocks: rt.Blocks, env: rt.Env, rnd: m.rnd, m: m}
 	m.navigate.m = m
-	m.body = physics.Body{Pos: pos, PrevPos: pos, Yaw: yaw, SwimSpeed: 1, MaxAutoStep: defaultMaxAutoStep, AirSpeed: defaultAirSpeed, HasPhysics: true, Vex: typ == entityname.Vex, JumpBoost: -1, Levitation: -1, WingFlapDrag: typ == "minecraft:chicken" || typ == entityname.Parrot}
+	m.body = physics.Body{Pos: pos, PrevPos: pos, Yaw: yaw, SwimSpeed: 1, MaxAutoStep: defaultMaxAutoStep, AirSpeed: defaultAirSpeed, HasPhysics: true, Vex: m.class.vex, JumpBoost: -1, Levitation: -1, WingFlapDrag: m.class.wingFlapDrag}
 	m.flags.Set(FlagHasGravity, true)
 	m.flags.Set(FlagCollision, true)
-	m.dragonInit()
 	m.flags.Set(FlagBreathing, true)
 	m.flags.Set(FlagCanClimb, true)
-	// BDS's skeleton class gives each kind its own variant before the definition runs; the
-	// wither skeleton's 1 keeps it from the wither effect.
-	if v, ok := skeletonVariants[typ]; ok {
-		m.setData(state.DataVariant, v)
+	if own := m.class.before; own != nil {
+		own(m)
 	}
 	m.inst = definition.New(def, m, method, initEvent)
 	m.presetHealth(def)
 	m.geneEvents = method != definition.InitLoaded
 	m.ride.addRiders = method != definition.InitLoaded
 	m.setSize(0.6, 1.8)
-	// A new shulker gets its block-sized box at once, as in BDS; a loaded one keeps the
-	// default size until its first tick off a vehicle (shulkerTick).
-	if typ == entityname.Shulker {
-		if method == definition.InitLoaded {
-			m.shulker.waitSeat = true
-		} else {
-			m.setSize(1, 1)
-		}
+	if own := m.class.start; own != nil {
+		own(m, method)
 	}
-	m.markElder()
 	m.startHorns()
-	m.startBat()
 	m.snapshot()
 	return m, nil
 }
@@ -541,7 +525,7 @@ const minBoxSide = 0.005
 // rescale fits the box to a scale that changed, keeping the definition size. A shulker
 // fits its own box every tick (shulker.go), so it is left alone.
 func (m *Mob) rescale() {
-	if m.typ == entityname.Shulker || m.defW == 0 {
+	if m.class.shulker || m.defW == 0 {
 		return
 	}
 	s := m.Scale()
@@ -655,7 +639,9 @@ func (m *Mob) think() {
 		m.breakDoorsTick(&nm)
 		m.traceWanted()
 	}
-	m.batThink()
+	if own := m.class.think; own != nil {
+		own(m)
+	}
 	if !m.stillTick && !m.steer.driving {
 		m.moveControl()
 	}
@@ -715,8 +701,11 @@ func (m *Mob) RunEvent(name string) bool {
 	return m.inst.Execute(name, m.tester(nil))
 }
 
-// skeletonVariants are the variants BDS's skeleton class sets for each kind.
-var skeletonVariants = map[string]int32{
-	entityname.Skeleton: 0, entityname.WitherSkeleton: 1, entityname.Stray: 2,
-	entityname.Bogged: 3, entityname.Parched: 4,
-}
+// The variants BDS's skeleton class sets for each kind.
+const (
+	skeletonVariant int32 = iota
+	witherSkeletonVariant
+	strayVariant
+	boggedVariant
+	parchedVariant
+)

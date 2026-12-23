@@ -118,8 +118,8 @@ func InsideMob(k inside.Key, b Bare) (*Mob, Inside) {
 	}
 	m := &Mob{
 		typ: b.Type, id: b.ID, rt: b.Runtime, scale: 1, thinking: true, rnd: NewRandom(uint64(b.ID)), //nolint:gosec // any seed does
-		eye: eyeRatioOf(b.Type), head: headRatioOf(b.Type),
-		hp: newHealth(defaultHealth), speedAttr: newMovement(), knockback: newKnockback(), followRange: newFollowRange(),
+		class: classOf(b.Type),
+		hp:    newHealth(defaultHealth), speedAttr: newMovement(), knockback: newKnockback(), followRange: newFollowRange(),
 	}
 	m.ride.vehicle, m.ride.left = behavior.NoID, behavior.NoID
 	m.v = view{r: b.Region, m: m}

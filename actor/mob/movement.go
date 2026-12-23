@@ -53,20 +53,20 @@ func (m *Mob) move() (remove bool) {
 		return false
 	}
 	m.dropInvalidTarget()
-	m.creeperTick()
-	m.endermanTick()
-	m.shulkerTick()
-	m.rollTick()
+	if own := m.class.tick; own != nil {
+		own(m)
+	}
 	if m.stateTick() || m.lifeTick() {
 		return true
 	}
 	m.boostTick()
 	m.madTick()
 	m.standTick()
-	m.camelTick()
+	m.dashTick()
 	m.flowerTick()
-	m.wolfTick()
-	m.batTick()
+	if own := m.class.lateTick; own != nil {
+		own(m)
+	}
 	m.sensorTick()
 	m.freezeTick()
 	m.dwellerTick()
@@ -77,8 +77,9 @@ func (m *Mob) move() (remove bool) {
 
 	m.noAITick = m.flags.Has(FlagNoAI)
 	m.squidPreStep()
-	m.fishPreStep()
-	m.guardianPreStep()
+	if own := m.class.preStep; own != nil {
+		own(m)
+	}
 	m.stillTick = m.ridingStill()
 	if m.isDragon() {
 		m.dragonStep()
@@ -87,7 +88,9 @@ func (m *Mob) move() (remove bool) {
 		m.squidStep()
 		m.movedTick()
 	}
-	m.shulkerMoved()
+	if own := m.class.moved; own != nil {
+		own(m)
+	}
 	m.trackMovement()
 	m.breakBlocksTick()
 	m.tickAI = true
@@ -215,7 +218,9 @@ func (m *Mob) physicsTick() {
 	m.beforeMove()
 	m.applyBody()
 	m.liquidPush()
-	m.blazePreTravel()
+	if own := m.class.preTravel; own != nil {
+		own(m)
+	}
 	m.wasOnGround = m.body.OnGround
 	m.body.Tick(physWorld{&m.v})
 	if steered {

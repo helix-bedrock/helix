@@ -10,8 +10,6 @@ import (
 	"github.com/helix-bedrock/entity/path"
 	"github.com/helix-bedrock/entity/state"
 	"github.com/helix-bedrock/helix/game/ride"
-
-	"github.com/helix-bedrock/helix-data/entityname"
 )
 
 // Riding, as BDS 1.26.60. A mob with minecraft:rideable is a vehicle: Helix's ride package
@@ -99,8 +97,8 @@ func (m *Mob) RideID() int64 { return int64(m.id) }
 // RideBody implements ride.Rider: a mob's position is its feet.
 func (m *Mob) RideBody() ride.Body {
 	b := ride.Body{Width: m.body.Width, Height: m.body.Height, Families: m.families}
-	if adultLowSeat[m.typ] && !m.flags.Has(behavior.FlagBaby) {
-		b.RidingOffset = adultSeatOffset
+	if !m.flags.Has(behavior.FlagBaby) {
+		b.RidingOffset = m.class.adultSeat
 	}
 	return b
 }
@@ -108,15 +106,6 @@ func (m *Mob) RideBody() ride.Body {
 // adultSeatOffset is how much lower than its seat an adult of these types sits: the zombies,
 // skeletons, piglins and illagers that BDS gives the offset.
 const adultSeatOffset = -0.5
-
-var adultLowSeat = map[string]bool{
-	entityname.Zombie: true, entityname.Husk: true, entityname.Drowned: true, entityname.Frostbite: true,
-	entityname.ZombieVillager: true, entityname.ZombieVillagerV2: true, entityname.ZombiePigman: true,
-	entityname.Skeleton: true, entityname.Stray: true, entityname.WitherSkeleton: true,
-	entityname.Bogged: true, entityname.Parched: true,
-	entityname.Piglin: true, entityname.PiglinBrute: true,
-	entityname.Pillager: true, entityname.Vindicator: true, entityname.EvocationIllager: true,
-}
 
 // Riders implements behavior.Actor.
 func (m *Mob) Riders() []behavior.ID { return m.ride.riders }

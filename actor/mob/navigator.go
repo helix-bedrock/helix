@@ -5,8 +5,6 @@ import (
 	"github.com/helix-bedrock/entity/nav"
 	"github.com/helix-bedrock/entity/path"
 
-	"github.com/helix-bedrock/helix-data/entityname"
-
 	"github.com/helix-bedrock/helix-data/itemname"
 )
 
@@ -35,7 +33,7 @@ func (p pathfinder) settings() *path.Settings {
 		DoorOpener: m.flags.Has(behavior.FlagDoorOpener), DoorBreaker: m.flags.Has(behavior.FlagDoorBreaker),
 		// BDS's lava walker test is the actor's fire immunity.
 		LavaWalker:             m.flags.Has(behavior.FlagFireImmune),
-		SpecialStartNeighbours: m.typ == entityname.Bee || m.typ == entityname.Allay,
+		SpecialStartNeighbours: m.class.startsAnywhere,
 		Path:                   m.prefPath,
 		BreakBlocks:            m.breakable != nil, Breakable: m.breakable,
 		Avoid: m.avoid,

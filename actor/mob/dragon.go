@@ -6,7 +6,6 @@ import (
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/path"
 	"github.com/helix-bedrock/helix-data/blockname"
-	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix/world"
 )
 
@@ -216,7 +215,7 @@ func (m *Mob) isDragon() bool { return m.drag != nil }
 
 // dragonInit gives an ender dragon its state.
 func (m *Mob) dragonInit() {
-	if m.typ != entityname.EnderDragon || m.drag != nil {
+	if m.drag != nil {
 		return
 	}
 	m.drag = &dragonState{turnSpeed: dragonTurnSpeed, heal: behavior.NoID, latAt: -1, growl: dragonGrowlFirst}

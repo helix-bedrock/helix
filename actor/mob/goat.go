@@ -5,8 +5,6 @@ import (
 	wgrand "github.com/helix-bedrock/worldgen/rand"
 
 	"github.com/helix-bedrock/helix-data/blockname"
-
-	"github.com/helix-bedrock/helix-data/entityname"
 )
 
 // Goat horns, as BDS 1.26.60. A goat starts with two. Each time its definition is read again
@@ -40,14 +38,14 @@ var hornBlocks = map[string]bool{
 
 // startHorns gives a goat being made its horns.
 func (m *Mob) startHorns() {
-	if m.typ == entityname.Goat {
+	if m.class.horns {
 		m.setData(dataHorns, int32(goatHorns))
 	}
 }
 
 // rollHorns is the goat's part of reading its definition.
 func (m *Mob) rollHorns() {
-	if m.typ != entityname.Goat {
+	if !m.class.horns {
 		return
 	}
 	switch {
@@ -64,14 +62,14 @@ func (s stateMob) GrewUp() { s.startHorns() }
 // screamer reports a screaming goat.
 func (m *Mob) screamer() bool {
 	v, _ := m.lookupInt(protocol.EntityDataKeyVariant)
-	return m.typ == entityname.Goat && v == goatScreamer
+	return m.class.horns && v == goatScreamer
 }
 
 // BreakHorn takes one of the goat's horns and returns the horn item's aux value, which its
 // ID and whether it screams pick; false when it has none. Runs: Apply.
 func (m *Mob) BreakHorn() (aux int32, ok bool) {
 	n, _ := m.lookupInt(dataHorns)
-	if m.typ != entityname.Goat || n <= 0 {
+	if !m.class.horns || n <= 0 {
 		return 0, false
 	}
 	m.setData(dataHorns, n-1)

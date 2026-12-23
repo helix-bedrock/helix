@@ -2,7 +2,6 @@ package mob
 
 import (
 	"github.com/helix-bedrock/entity/attribute"
-	"github.com/helix-bedrock/helix-data/entityname"
 )
 
 // The zombie family's random spawn bonus, BDS 1.26.70 (helix-memory research note
@@ -34,9 +33,7 @@ const (
 // spawned; Helix gives it to the world's natural spawns only (whether /summon and spawn
 // eggs count in BDS was not read). Runs: the mob's region, before it is in the world.
 func (m *Mob) AddSpawnBonus() {
-	switch m.typ {
-	case entityname.Zombie, entityname.Husk, entityname.Drowned:
-	default:
+	if !m.class.spawnBonus {
 		return
 	}
 	m.knockback.PutModifier(attribute.Modifier{

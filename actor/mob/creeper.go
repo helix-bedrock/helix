@@ -3,8 +3,6 @@ package mob
 import (
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/state"
-
-	"github.com/helix-bedrock/helix-data/entityname"
 )
 
 // The creeper: BDS 1.26.60 writes it as its own class. Its tick
@@ -33,9 +31,6 @@ type TransformHooks interface {
 
 // creeperTick is the creeper's own tick. Runs: think.
 func (m *Mob) creeperTick() {
-	if m.typ != entityname.Creeper {
-		return
-	}
 	old := m.swell
 	m.swellDir = -1
 	if m.flags.Has(behavior.FlagIgnited) {

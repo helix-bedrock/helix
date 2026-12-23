@@ -3,8 +3,6 @@ package mob
 import (
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/path"
-
-	"github.com/helix-bedrock/helix-data/entityname"
 )
 
 // The numbers of a water animal out of water.
@@ -19,23 +17,26 @@ const (
 	surfaceCheck = 1 // how far above the feet that water is looked for
 )
 
-// flopOf gives how far a water animal flops up and sideways on land; ok is false for the
-// mobs BDS does not count as water animals (squids and guardians among them).
-func flopOf(typ string) (up, side float32, ok bool) {
-	switch typ {
-	case "minecraft:cod", "minecraft:salmon", entityname.Tropicalfish, "minecraft:pufferfish", entityname.Dolphin:
-		return flopUp, flopSide, true
-	case entityname.Tadpole:
-		return tadpoleUp, tadpoleSide, true
-	}
-	return 0, 0, false
+// flop is how a mob throws itself about on dry land: up is its share of the mob's jump, side how
+// far it goes sideways at most, in blocks a tick.
+type flop struct{ up, side float32 }
+
+// flopAbout throws the mob up and to a random side, facing a random way.
+func (m *Mob) flopAbout() {
+	b, r, f := &m.body, m.v.rnd, m.class.flop
+	b.Vel.Y += b.JumpMultiplier(physWorld{&m.v}) * f.up
+	b.Vel.X += (r.NextFloat()*2 - 1) * f.side
+	b.Vel.Z += (r.NextFloat()*2 - 1) * f.side
+	m.yaw = r.NextFloat() * flopTurn
+	m.PlaySoundAt(flopSound, m.Pos())
+	b.OnGround = false
 }
 
 // fishPreStep is a water animal's step before its AI, matching BDS: on land it flops about,
-// and with no water a block above its feet it is pulled down, whatever its gravity.
+// and with no water a block above its feet it is pulled down, whatever its gravity. BDS counts
+// neither squids nor guardians among the water animals.
 func (m *Mob) fishPreStep() {
-	up, side, ok := flopOf(m.typ)
-	if !ok || m.v.r == nil {
+	if m.v.r == nil {
 		return
 	}
 	b := &m.body
@@ -47,11 +48,5 @@ func (m *Mob) fishPreStep() {
 		}
 		return
 	}
-	r := m.v.rnd
-	b.Vel.Y += b.JumpMultiplier(physWorld{&m.v}) * up
-	b.Vel.X += (r.NextFloat()*2 - 1) * side
-	b.Vel.Z += (r.NextFloat()*2 - 1) * side
-	m.yaw = r.NextFloat() * flopTurn
-	m.PlaySoundAt(flopSound, m.Pos())
-	b.OnGround = false
+	m.flopAbout()
 }

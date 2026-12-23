@@ -28,7 +28,7 @@ const (
 // rotation's yaw, from the position at the start of the tick (BDS reads the attach point
 // with no interpolation).
 func (m *Mob) dropPos() behavior.Vec3 {
-	up, forward := m.headHeight()-attachDropDown, m.head.forward*m.body.Width+attachDropAhead
+	up, forward := m.headHeight()-attachDropDown, m.class.points.head.forward*m.body.Width+attachDropAhead
 	return ahead(m.body.PrevPos, up, forward, m.yaw)
 }
 

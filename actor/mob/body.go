@@ -8,7 +8,6 @@ import (
 	"github.com/helix-bedrock/entity/path"
 	"github.com/helix-bedrock/entity/physics"
 	"github.com/helix-bedrock/helix-data/blockname"
-	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/block/shape"
 )
@@ -37,7 +36,7 @@ func physicsVec(v mgl32.Vec3) physics.Vec3 { return physics.Vec3{X: v[0], Y: v[1
 // when the mob has no variable_max_auto_step.
 func (m *Mob) applyBody() {
 	b := &m.body
-	b.LavaSlime = m.typ == entityname.MagmaCube
+	b.LavaSlime = m.class.lavaSlime
 	if m.states == nil {
 		return
 	}
@@ -148,7 +147,7 @@ func (m *Mob) blockSlowdown() {
 	if webbed && !bush && !snow && m.HasEffect(effectWeaving) {
 		slow = slowWeaving
 	}
-	if m.typ == entityname.Wither {
+	if m.class.wither {
 		slow, kinds = physics.Vec3{}, 0
 	}
 	m.body.Slowdown = slow

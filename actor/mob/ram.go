@@ -4,7 +4,6 @@ import (
 	"math"
 
 	"github.com/helix-bedrock/entity/behavior"
-	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/protocol/packet"
 )
 
@@ -42,7 +41,7 @@ func (m *Mob) RamHit(a behavior.Actor) {
 // RamBlockAhead implements behavior.Rammer (checkForHornDropOnCollision).
 func (m *Mob) RamBlockAhead(p behavior.Vec3) {
 	_, ok := m.hooks.(HornHooks)
-	m.ramHorn = ok && m.typ == entityname.Goat && hornBlocks[m.rt.Blocks.reg.Name(m.v.block(blockOf(p), 0))]
+	m.ramHorn = ok && m.class.horns && hornBlocks[m.rt.Blocks.reg.Name(m.v.block(blockOf(p), 0))]
 }
 
 // RamImpact implements behavior.Rammer (tryDropHorn): the horn drops at Apply.

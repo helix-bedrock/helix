@@ -1,7 +1,5 @@
 package mob
 
-import "github.com/helix-bedrock/helix-data/entityname"
-
 // Slimes and magma cubes, as BDS 1.26.60's slime code, which their definitions do not carry:
 //
 //   - leaving the ground plays squish.big (size 2 and up) or squish.small at the feet when
@@ -13,7 +11,6 @@ import "github.com/helix-bedrock/helix-data/entityname"
 // The land particles and the squish shape are drawn by the client, as in BDS.
 
 const (
-	nameSlime = "minecraft:slime"
 	// soundSquishBig and soundSquishSmall are the LevelSoundEvent IDs.
 	soundSquishBig   = 22
 	soundSquishSmall = 23
@@ -25,16 +22,9 @@ const (
 	slimeSplitSize = 2
 )
 
-// slimeLandSize is the size a slime type must be above to play its land sound.
-func slimeLandSize(typ string) (int32, bool) {
-	switch typ {
-	case nameSlime:
-		return 2, true
-	case entityname.MagmaCube:
-		return 0, true
-	}
-	return 0, false
-}
+// slimeLandSize is the size a slime must be above to be heard landing (class.landSize); a magma
+// cube's is 0.
+const slimeLandSize = 2
 
 // slimeSizeGroups are the size component groups by size, as BDS sets them.
 func slimeSizeGroup(size int32) string {
@@ -49,12 +39,11 @@ func slimeSizeGroup(size int32) string {
 
 // slimeSounds plays the jump and land squish. Runs: move, after the body moved.
 func (m *Mob) slimeSounds() {
-	land, ok := slimeLandSize(m.typ)
-	if !ok || m.body.OnGround == m.wasOnGround {
+	if !m.class.slime || m.body.OnGround == m.wasOnGround {
 		return
 	}
 	size := m.Variant()
-	if m.body.OnGround && size <= land || !m.body.OnGround && size <= 0 {
+	if m.body.OnGround && size <= m.class.landSize || !m.body.OnGround && size <= 0 {
 		return
 	}
 	sound := soundSquishSmall
@@ -66,7 +55,7 @@ func (m *Mob) slimeSounds() {
 
 // queueSlimeSplit queues the split of a dead slime being removed. Runs: move.
 func (m *Mob) queueSlimeSplit() {
-	if _, ok := slimeLandSize(m.typ); ok && m.Dead() && m.Variant() >= slimeSplitSize {
+	if m.class.slime && m.Dead() && m.Variant() >= slimeSplitSize {
 		m.do(op{kind: opSlimeSplit})
 	}
 }

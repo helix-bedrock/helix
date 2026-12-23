@@ -2,12 +2,12 @@ package mob
 
 import (
 	"encoding/json"
+	"fmt"
 
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/definition"
+	"github.com/helix-bedrock/entity/jsonkey"
 	"github.com/helix-bedrock/protocol"
-
-	"github.com/helix-bedrock/helix-data/entityname"
 )
 
 // The evoker's spells (summon_entity) and the vexes they bring, matching BDS 1.26.60.
@@ -24,19 +24,28 @@ var (
 	_ behavior.Bounder           = (*Mob)(nil)
 )
 
-// addVexGoals gives a vex's definition the goals BDS adds in code; the definition's own win.
-func addVexGoals(typ string, def *definition.Definition) {
-	if typ != entityname.Vex || def.Components == nil {
-		return
+// The priorities of the goals a vex has from its class.
+const (
+	vexTargetPriority = 2
+	vexMovePriority   = 8
+)
+
+// addClassGoals gives a definition the goals BDS adds to the type in code; the definition's own win.
+func addClassGoals(typ string, def *definition.Definition) error {
+	if def.Components == nil {
+		return nil
 	}
-	for name, raw := range map[string]string{
-		"minecraft:behavior.vex_random_move":       `{"priority":8}`,
-		"minecraft:behavior.vex_copy_owner_target": `{"priority":2}`,
-	} {
-		if _, has := def.Components[name]; !has {
-			def.Components[name] = json.RawMessage(raw)
+	for name, priority := range classOf(typ).goals {
+		if _, has := def.Components[name]; has {
+			continue
 		}
+		raw, err := json.Marshal(map[string]int{jsonkey.Priority: priority})
+		if err != nil {
+			return fmt.Errorf("mob: goal %s of %s: %w", name, typ, err)
+		}
+		def.Components[name] = raw
 	}
+	return nil
 }
 
 // CountEntities implements behavior.Summoner.

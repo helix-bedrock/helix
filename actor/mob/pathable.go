@@ -11,7 +11,6 @@ import (
 
 	"github.com/helix-bedrock/helix-data/blockname"
 
-	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix-data/statename"
 )
 
@@ -203,19 +202,11 @@ func (v *view) fireImmune() bool {
 	return v.m != nil && v.m.flags.Has(behavior.FlagFireImmune)
 }
 
-// fireChasers are the actor types BDS lets path through fire while they have a target:
-// those of its zombie class (which carries the zombie monster categories) and the iron golem.
-var fireChasers = map[string]bool{
-	entityname.Zombie: true, entityname.Husk: true, entityname.Drowned: true,
-	entityname.ZombieVillager: true, entityname.ZombieVillagerV2: true,
-	entityname.ZombiePigman: true, entityname.Frostbite: true, entityname.IronGolem: true,
-}
-
 // chasesThroughFire matches BDS: a zombie or an iron golem paths through fire while its
 // target is still in the world.
 func (v *view) chasesThroughFire() bool {
 	m := v.m
-	return m != nil && fireChasers[m.typ] && m.target != behavior.NoID && m.actor(m.target) != nil
+	return m != nil && m.class.chasesThroughFire && m.target != behavior.NoID && m.actor(m.target) != nil
 }
 
 // causeContact is BDS's contact damage cause.

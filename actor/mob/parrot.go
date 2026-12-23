@@ -2,8 +2,8 @@ package mob
 
 import (
 	"github.com/helix-bedrock/entity/behavior"
-
 	"github.com/helix-bedrock/helix-data/entityname"
+	"github.com/helix-bedrock/protocol/packet"
 )
 
 // The parrot's own rules, as BDS 1.26.60's Parrot class: it imitates monsters, sits down
@@ -29,59 +29,68 @@ const (
 // them, which its random imitation draws from.
 var parrotImitations = []struct {
 	typ   string
-	sound int
+	sound string
 }{
-	{entityname.Frostbite, 619}, {entityname.CamelHusk, 575}, {entityname.Parched, 574}, {entityname.ZombieVillager, 172},
-	{entityname.Zombie, 170}, {entityname.Wolf, 169}, {entityname.WitherSkeleton, 168},
-	{entityname.Witch, 166}, {entityname.Spider, 162}, {entityname.Warden, 426},
-	{"minecraft:slime", 161}, {entityname.Vex, 164}, {entityname.Skeleton, 160},
-	{entityname.Silverfish, 159}, {entityname.PolarBear, 157}, {entityname.MagmaCube, 156},
-	{entityname.Ravager, 549}, {entityname.Shulker, 158}, {entityname.ZombiePigman, 171},
-	{entityname.Husk, 154}, {entityname.Guardian, 548}, {entityname.Ghast, 153},
-	{entityname.Vindicator, 165}, {entityname.EvocationIllager, 152}, {entityname.Enderman, 150},
-	{entityname.HappyGhast, 553}, {entityname.Creeper, 147}, {entityname.Pillager, 550},
-	{entityname.Endermite, 151}, {entityname.Wither, 167}, {entityname.Stray, 163},
-	{entityname.Drowned, 531}, {entityname.CaveSpider, 146}, {entityname.EnderDragon, 149},
-	{entityname.Zoglin, 547}, {entityname.ElderGuardian, 148}, {entityname.Blaze, 145},
-	{entityname.Breeze, 494}, {entityname.Creaking, 532}, {entityname.ZombieVillagerV2, 172},
-	{entityname.Phantom, 546}, {entityname.Bogged, 510},
-}
-
-// monsterTypes are the types BDS counts as monsters, which a parrot looks among for one to
-// imitate.
-var monsterTypes = map[string]bool{
-	entityname.Zombie: true, entityname.Creeper: true, entityname.Skeleton: true,
-	entityname.Spider: true, entityname.ZombiePigman: true, "minecraft:slime": true,
-	entityname.Enderman: true, entityname.Silverfish: true, entityname.CaveSpider: true,
-	entityname.Ghast: true, entityname.MagmaCube: true, entityname.Blaze: true,
-	entityname.ZombieVillager: true, entityname.Witch: true, entityname.Stray: true,
-	entityname.Husk: true, entityname.WitherSkeleton: true, entityname.Guardian: true,
-	entityname.ElderGuardian: true, entityname.Wither: true, entityname.EnderDragon: true,
-	entityname.Shulker: true, entityname.Endermite: true, entityname.Vindicator: true,
-	entityname.Phantom: true, entityname.Ravager: true, entityname.EvocationIllager: true,
-	entityname.Vex: true, entityname.Drowned: true, entityname.Pillager: true,
-	entityname.ZombieVillagerV2: true, "minecraft:elder_guardian_ghost": true,
-	entityname.Zoglin: true, entityname.Warden: true, entityname.Breeze: true,
-	entityname.Bogged: true, entityname.Creaking: true, entityname.Parched: true,
-	entityname.Frostbite: true,
+	{entityname.Frostbite, packet.SoundEventImitateFrostbite},
+	{entityname.CamelHusk, packet.SoundEventImitateCamelHusk},
+	{entityname.Parched, packet.SoundEventImitateParched},
+	{entityname.ZombieVillager, packet.SoundEventImitateZombieVillager},
+	{entityname.Zombie, packet.SoundEventImitateZombie},
+	{entityname.Wolf, packet.SoundEventImitateWolf},
+	{entityname.WitherSkeleton, packet.SoundEventImitateWitherSkeleton},
+	{entityname.Witch, packet.SoundEventImitateWitch},
+	{entityname.Spider, packet.SoundEventImitateSpider},
+	{entityname.Warden, packet.SoundEventImitateWarden},
+	{entityname.Slime, packet.SoundEventImitateSlime},
+	{entityname.Vex, packet.SoundEventImitateVex},
+	{entityname.Skeleton, packet.SoundEventImitateSkeleton},
+	{entityname.Silverfish, packet.SoundEventImitateSilverfish},
+	{entityname.PolarBear, packet.SoundEventImitatePolarBear},
+	{entityname.MagmaCube, packet.SoundEventImitateMagmaCube},
+	{entityname.Ravager, packet.SoundEventImitateRavager},
+	{entityname.Shulker, packet.SoundEventImitateShulker},
+	{entityname.ZombiePigman, packet.SoundEventImitateZombiePigman},
+	{entityname.Husk, packet.SoundEventImitateHusk},
+	{entityname.Guardian, packet.SoundEventImitateGuardian},
+	{entityname.Ghast, packet.SoundEventImitateGhast},
+	{entityname.Vindicator, packet.SoundEventImitateVindicationIllager},
+	{entityname.EvocationIllager, packet.SoundEventImitateEvocationIllager},
+	{entityname.Enderman, packet.SoundEventImitateEnderman},
+	{entityname.HappyGhast, packet.SoundEventImitateHappyGhast},
+	{entityname.Creeper, packet.SoundEventImitateCreeper},
+	{entityname.Pillager, packet.SoundEventImitatePillager},
+	{entityname.Endermite, packet.SoundEventImitateEndermite},
+	{entityname.Wither, packet.SoundEventImitateWither},
+	{entityname.Stray, packet.SoundEventImitateStray},
+	{entityname.Drowned, packet.SoundEventImitateDrowned},
+	{entityname.CaveSpider, packet.SoundEventImitateCaveSpider},
+	{entityname.EnderDragon, packet.SoundEventImitateEnderDragon},
+	{entityname.Zoglin, packet.SoundEventImitateZoglin},
+	{entityname.ElderGuardian, packet.SoundEventImitateElderGuardian},
+	{entityname.Blaze, packet.SoundEventImitateBlaze},
+	{entityname.Breeze, packet.SoundEventImitateBreeze},
+	{entityname.Creaking, packet.SoundEventImitateCreaking},
+	{entityname.ZombieVillagerV2, packet.SoundEventImitateZombieVillager},
+	{entityname.Phantom, packet.SoundEventImitatePhantom},
+	{entityname.Bogged, packet.SoundEventImitateBogged},
 }
 
 // MonsterType reports the types BDS counts as monsters (its Monster actor type), the ones a
 // conduit attacks.
-func MonsterType(typ string) bool { return monsterTypes[typ] }
+func MonsterType(typ string) bool { return classOf(typ).monster }
 
 // imitation is the sound a parrot imitates the type with, false for none.
-func imitation(typ string) (int, bool) {
+func imitation(typ string) (string, bool) {
 	for _, im := range parrotImitations {
 		if im.typ == typ {
 			return im.sound, true
 		}
 	}
-	return 0, false
+	return "", false
 }
 
 // isParrot reports that the mob is a parrot, which has the Parrot class's rules.
-func (m *Mob) isParrot() bool { return m.typ == entityname.Parrot }
+func (m *Mob) isParrot() bool { return m.class.parrot }
 
 // parrotAmbient is the parrot's ambient sound: none while silent, else a nearby monster
 // imitated now and then, else its ambient sound, which is now and then a random imitation.
@@ -94,7 +103,7 @@ func (m *Mob) parrotAmbient() {
 	}
 	if r := m.v.rnd; r != nil && r.NextInt(imitateRandomOdds) == 0 {
 		im := parrotImitations[r.NextInt(int32(len(parrotImitations)))]
-		m.PlaySoundAt(im.sound, m.AttachPos(attachHead))
+		m.playSoundNamed(im.sound, m.AttachPos(attachHead))
 		return
 	}
 	m.ambientSound()
@@ -113,7 +122,7 @@ func (m *Mob) imitateNearby() bool {
 	all := m.rt.Env.Entities(m.v.r, m.imitateNear[:0], m.id, behavior.Box{Min: lo, Max: hi})
 	near := all[:0]
 	for _, a := range all {
-		if monsterTypes[a.Type()] {
+		if MonsterType(a.Type()) {
 			near = append(near, a)
 		}
 	}
@@ -125,7 +134,7 @@ func (m *Mob) imitateNearby() bool {
 	if !ok {
 		return false
 	}
-	m.PlaySoundAt(sound, m.AttachPos(attachHead))
+	m.playSoundNamed(sound, m.AttachPos(attachHead))
 	return true
 }
 

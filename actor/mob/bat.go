@@ -2,9 +2,8 @@ package mob
 
 import (
 	"github.com/helix-bedrock/entity/behavior"
+	"github.com/helix-bedrock/entity/definition"
 	"github.com/helix-bedrock/entity/path"
-
-	"github.com/helix-bedrock/helix-data/entityname"
 )
 
 // The bat's own rules, as BDS 1.26.60's Bat class: it spawns resting, hangs under a solid
@@ -25,27 +24,19 @@ const (
 // FlierAmbientInterval is the ambient sound interval of a mob type that has its own, which
 // minecraft:ambient_sound_interval replaces.
 func FlierAmbientInterval(typ string) (float32, bool) {
-	switch typ {
-	case entityname.Bat, entityname.Bee, entityname.Parrot:
-		return flierInterval, true
-	}
-	return 0, false
+	v := classOf(typ).ambientInterval
+	return v, v > 0
 }
 
 // startBat puts a new bat to rest.
-func (m *Mob) startBat() {
-	if m.typ == entityname.Bat {
-		m.flags.Set(behavior.FlagResting, true)
-		m.wasResting = true
-	}
+func (m *Mob) startBat(definition.InitMethod) {
+	m.flags.Set(behavior.FlagResting, true)
+	m.wasResting = true
 }
 
 // batTick is a bat's step before it moves: a resting one hangs still from the block above,
 // a flying one slows its rise and fall and is heard taking off.
 func (m *Mob) batTick() {
-	if m.typ != entityname.Bat {
-		return
-	}
 	was := m.wasResting
 	m.wasResting = m.flags.Has(behavior.FlagResting)
 	b := &m.body
@@ -63,7 +54,7 @@ func (m *Mob) batTick() {
 
 // batThink is a bat's AI step: whether it rests or flies.
 func (m *Mob) batThink() {
-	if m.typ != entityname.Bat || m.noAITick || m.Dead() {
+	if m.noAITick || m.Dead() {
 		return
 	}
 	if !m.flags.Has(behavior.FlagResting) {
@@ -111,8 +102,7 @@ func (m *Mob) playerWithin(distSq float32) bool {
 }
 
 // batHurt wakes a resting bat.
-func (m *Mob) batHurt() {
-	if m.typ == entityname.Bat {
-		m.SetFlag(behavior.FlagResting, false)
-	}
+func (m *Mob) batHurt(int, float32, behavior.Actor) (stop bool) {
+	m.SetFlag(behavior.FlagResting, false)
+	return false
 }

@@ -4,13 +4,11 @@ import (
 	"math"
 
 	"github.com/helix-bedrock/entity/behavior"
+	"github.com/helix-bedrock/entity/definition"
 	"github.com/helix-bedrock/entity/state"
-	"github.com/helix-bedrock/protocol"
-
 	"github.com/helix-bedrock/helix-data/blockname"
-
-	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix-data/statename"
+	"github.com/helix-bedrock/protocol"
 )
 
 // The shulker: BDS 1.26.60 writes it as its own class. On top of its components:
@@ -105,7 +103,17 @@ func subPos(a, b behavior.Pos) behavior.Pos {
 }
 
 // IsShulker reports a shulker.
-func (m *Mob) IsShulker() bool { return m.typ == entityname.Shulker }
+func (m *Mob) IsShulker() bool { return m.class.shulker }
+
+// startShulker gives a new shulker its block-sized box at once, as in BDS; a loaded one keeps the
+// default size until its first tick off a vehicle (shulkerTick).
+func (m *Mob) startShulker(how definition.InitMethod) {
+	if how == definition.InitLoaded {
+		m.shulker.waitSeat = true
+		return
+	}
+	m.setSize(1, 1)
+}
 
 // shulkerSend writes the four actor data values a shulker always has.
 func (m *Mob) shulkerSend() {
@@ -151,7 +159,7 @@ func (m *Mob) closeShulker() {
 // ShulkerArmor is the armour BDS gives a shulker in place of what it wears: 20 closed, 0
 // open; ok is false for any other mob.
 func (m *Mob) ShulkerArmor() (armor float32, ok bool) {
-	if m.typ != entityname.Shulker {
+	if !m.class.shulker {
 		return 0, false
 	}
 	if m.ShulkerOpen() {
@@ -193,7 +201,7 @@ func (m *Mob) shulkerAt(p behavior.Pos) bool {
 	m.pushNear = m.rt.Env.Entities(m.v.r, m.pushNear[:0], m.id, b)
 	defer clear(m.pushNear)
 	for _, e := range m.pushNear {
-		if e.Type() == entityname.Shulker && blockOf(e.Pos()) == p {
+		if e.Type() == m.typ && blockOf(e.Pos()) == p {
 			return true
 		}
 	}
@@ -222,7 +230,7 @@ func (m *Mob) shulkerFindFace(p behavior.Pos) bool {
 
 // shulkerTick is the shulker's own tick, before it moves. Runs: move.
 func (m *Mob) shulkerTick() {
-	if m.typ != entityname.Shulker || m.v.r == nil {
+	if m.v.r == nil {
 		return
 	}
 	s := &m.shulker
@@ -326,9 +334,6 @@ const (
 // shulkerMoved makes the block the shulker moved into its own and closes its shell. Runs:
 // move, after the body moved.
 func (m *Mob) shulkerMoved() {
-	if m.typ != entityname.Shulker {
-		return
-	}
 	p := blockOf(behavior.Vec3{X: m.body.Pos.X, Y: m.body.Pos.Y + 0.5, Z: m.body.Pos.Z})
 	if m.shulker.attached && p == m.shulker.pos {
 		return
@@ -376,8 +381,8 @@ func (m *Mob) shulkerTeleportTo(p behavior.Pos) bool {
 // shulkerHurt matches BDS before the damage lands: fire and lava teleport the shulker,
 // projectiles do nothing to it closed, and a hit inside a piston or its arm moves it out;
 // each of these stops the damage. Runs: whoever hurts the mob.
-func (m *Mob) shulkerHurt(cause int) (stop bool) {
-	if m.typ != entityname.Shulker || m.v.r == nil {
+func (m *Mob) shulkerHurt(cause int, _ float32, _ behavior.Actor) (stop bool) {
+	if m.v.r == nil {
 		return false
 	}
 	switch {
@@ -404,8 +409,8 @@ func (m *Mob) shulkerHurt(cause int) (stop bool) {
 
 // shulkerHurtEffects matches BDS after the damage was dealt: under half its health, a hit
 // teleports it 1 time in 4. Runs: whoever hurts the mob.
-func (m *Mob) shulkerHurtEffects() {
-	if m.typ != entityname.Shulker || m.stateEnv.World == nil {
+func (m *Mob) shulkerHurtEffects(float32) {
+	if m.stateEnv.World == nil {
 		return
 	}
 	health, most := float64(int32(m.hp.Value())), float64(int32(m.hp.Max()))
@@ -418,7 +423,7 @@ func (m *Mob) shulkerHurtEffects() {
 // teleports and may leave a copy of itself, of its colour, where it was. Runs: the bullet's
 // tick, owner of the region.
 func (m *Mob) ShulkerBulletHit() {
-	if m.typ != entityname.Shulker || m.Dead() || !m.ShulkerOpen() || m.stateEnv.World == nil || m.v.r == nil {
+	if !m.class.shulker || m.Dead() || !m.ShulkerOpen() || m.stateEnv.World == nil || m.v.r == nil {
 		return
 	}
 	box := m.body.Box
@@ -437,7 +442,7 @@ func (m *Mob) ShulkerBulletHit() {
 	})
 	n := 0
 	for _, e := range near {
-		if e.Type() == entityname.Shulker {
+		if e.Type() == m.typ {
 			n++
 		}
 	}
@@ -453,7 +458,7 @@ func (m *Mob) shulkerCopy() {
 	if !ok {
 		return
 	}
-	if c := h.SpawnEntity(m, entityname.Shulker, "", spawnSpawned); c != nil {
+	if c := h.SpawnEntity(m, m.typ, "", spawnSpawned); c != nil {
 		c.RestoreIntData(state.DataVariant, m.Variant())
 	}
 }
@@ -461,7 +466,7 @@ func (m *Mob) shulkerCopy() {
 // ShulkerSave is what a shulker keeps in its save: its face, its block (when it has one)
 // and its peek; ok is false for any other mob.
 func (m *Mob) ShulkerSave() (face uint8, pos behavior.Pos, attached bool, peek int32, ok bool) {
-	if m.typ != entityname.Shulker {
+	if !m.class.shulker {
 		return 0, behavior.Pos{}, false, 0, false
 	}
 	peek, _ = m.lookupInt(state.DataPeek)
