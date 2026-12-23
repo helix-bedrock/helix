@@ -54,9 +54,6 @@ const (
 	// cartScan is how far to look for what touches a cart.
 	cartScan  = 2
 	cartFlags = 1<<protocol.EntityDataFlagHasGravity | 1<<protocol.EntityDataFlagHasCollision | 1<<protocol.EntityDataFlagStackable
-
-	cartKeyFuse = "Fuse"
-	cartKeyLit  = "IsFuseLit"
 )
 
 // cartSpec is one kind of minecart.
@@ -450,8 +447,8 @@ func (m *Minecart) saveEntity(e *world.Entity) (chunk.Entity, bool) {
 		data[nbtkey.Items] = items
 	}
 	if m.spec.tnt {
-		data[cartKeyFuse] = uint8(min(max(m.fuse, 0), math.MaxUint8)) //nolint:gosec // clamped
-		data[cartKeyLit] = boolByte(m.lit)
+		data[fuseKey] = uint8(min(max(m.fuse, 0), math.MaxUint8)) //nolint:gosec // clamped
+		data[fuseLitKey] = boolByte(m.lit)
 	}
 	// The mobs on board, as BDS's LinksTag. A player's seat is not kept in a cart.
 	links := []any{}
@@ -503,8 +500,8 @@ func (s *Host) loadCart(r *world.Region, at mcdb.ChunkPos, saved chunk.Entity, i
 		delete(m.saved, nbtkey.Items)
 	}
 	if m.spec.tnt {
-		fuse, _ := saved.Data[cartKeyFuse].(uint8)
-		lit, _ := saved.Data[cartKeyLit].(uint8)
+		fuse, _ := saved.Data[fuseKey].(uint8)
+		lit, _ := saved.Data[fuseLitKey].(uint8)
 		m.fuse, m.lit = int32(fuse), lit != 0
 	}
 	m.entity = r.AddLoadedEntity(at, m.config(saved.ID, s.runtimeIDs.Add(1), mgl32.Vec3{pos[0], pos[1], pos[2]}, rot))

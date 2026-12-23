@@ -35,9 +35,6 @@ const (
 	tntDispenseUp  = 0.5
 
 	tntFlags = 1<<protocol.EntityDataFlagHasGravity | 1<<protocol.EntityDataFlagHasCollision | 1<<protocol.EntityDataFlagIgnited
-
-	tntKeyFuse = "Fuse"
-	tntKeyLit  = "IsFuseLit"
 )
 
 // PrimedTNT is lit TNT: BDS's PrimedTnt with its explode component. Its numbers are its
@@ -238,12 +235,12 @@ func (t *PrimedTNT) saveEntity(e *world.Entity) (chunk.Entity, bool) {
 	data[nbtkey.Pos] = []float32{pos[0], pos[1], pos[2]}
 	data[nbtkey.Motion] = []float32{t.vel[0], t.vel[1], t.vel[2]}
 	data[nbtkey.Rotation] = []float32{rot.Yaw, rot.Pitch}
-	data[tntKeyFuse] = uint8(min(max(t.fuse, 0), math.MaxUint8)) //nolint:gosec // clamped
+	data[fuseKey] = uint8(min(max(t.fuse, 0), math.MaxUint8)) //nolint:gosec // clamped
 	var lit uint8
 	if t.lit {
 		lit = 1
 	}
-	data[tntKeyLit] = lit
+	data[fuseLitKey] = lit
 	t.stay.save(data)
 	return chunk.Entity{ID: e.UniqueID(), Data: data}, true
 }
@@ -262,8 +259,8 @@ func (s *Host) loadTNT(r *world.Region, at mcdb.ChunkPos, saved chunk.Entity) bo
 	if v, isList := floats(saved.Data[nbtkey.Rotation]); isList && len(v) == 2 {
 		rot = world.Rotation{Yaw: v[0], Pitch: v[1], HeadYaw: v[0]}
 	}
-	fuse, _ := saved.Data[tntKeyFuse].(uint8)
-	lit, known := saved.Data[tntKeyLit].(uint8)
+	fuse, _ := saved.Data[fuseKey].(uint8)
+	lit, known := saved.Data[fuseLitKey].(uint8)
 	t.fuse, t.lit = int32(fuse), lit != 0
 	if !known {
 		// Saved while it ran as a mob (from a spawner, or by an older Helix's /summon): its fuse starts again.

@@ -28,7 +28,7 @@ import (
 // seven heart particles and experience_reward's on_bred, each expression rounded.
 // The heart particles are the client's and are not sent.
 
-// SavedState is the age and breeding state a mob saves, BDS's AgeableComponent ("Age",
+// SavedState is the state of its components a mob saves, BDS's AgeableComponent ("Age",
 // "GrowthPaused", load) and BreedableComponent ("InLove", "LoveCause",
 // "BreedCooldown", load) fields. Has* are false when the component was not there.
 type SavedState struct {
@@ -46,6 +46,8 @@ type SavedState struct {
 	// HasGenes is set when genetics was there; Genes are its alleles, gene by gene.
 	HasGenes bool
 	Genes    []state.Alleles
+	// Clocks is what the components that count something had left.
+	Clocks SavedClocks
 }
 
 // SaveState is what the mob's age and breeding components hold now.
@@ -69,6 +71,7 @@ func (m *Mob) SaveState() SavedState {
 	if g := m.states.Genetics; g != nil {
 		s.HasGenes, s.Genes = true, g.Genes()
 	}
+	s.Clocks = m.saveClocks()
 	return s
 }
 
@@ -97,6 +100,7 @@ func (m *Mob) applySaved() {
 	if g := m.states.Genetics; g != nil && len(s.Genes) > 0 {
 		g.SetGenes(s.Genes)
 	}
+	m.applyClocks(s.Clocks)
 }
 
 // CanMate reports that the mob can breed with partner, seen as its last-tick snapshot.

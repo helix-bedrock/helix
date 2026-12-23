@@ -212,6 +212,9 @@ type DataValue = moved.DataValue
 // DaylightMinBrightness is mob.DaylightMinBrightness.
 const DaylightMinBrightness = moved.DaylightMinBrightness
 
+// DeathTicks is mob.DeathTicks.
+const DeathTicks = moved.DeathTicks
+
 // DefaultFollowRange is mob.DefaultFollowRange.
 const DefaultFollowRange = moved.DefaultFollowRange
 
@@ -523,6 +526,15 @@ func RideRules(a0 state.RideableConfig, a1 *ride.Rules) { moved.RideRules(a0, a1
 
 // Runtime is mob.Runtime.
 type Runtime = moved.Runtime
+
+// SavedClocks is mob.SavedClocks.
+type SavedClocks = moved.SavedClocks
+
+// SavedDrying is mob.SavedDrying.
+type SavedDrying = moved.SavedDrying
+
+// SavedFuse is mob.SavedFuse.
+type SavedFuse = moved.SavedFuse
 
 // SavedState is mob.SavedState.
 type SavedState = moved.SavedState

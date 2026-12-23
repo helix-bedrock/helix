@@ -34,9 +34,7 @@ import (
 //
 // What Helix runs is written from the live mob; every other field the mob was loaded with
 // (Tags, LinksTag, trade data, effects, component timers) is written back unchanged, so
-// nothing a BDS world holds is lost. Not saved yet beyond that: component timers that
-// Helix keeps (age, breeding cooldown, anger time), effects and equipment drop chances;
-// those start fresh on load. Mobs of a type with no definition stay in the chunk's data
+// nothing a BDS world holds is lost. Mobs of a type with no definition stay in the chunk's data
 // untouched.
 
 // BDS's mob save keys that Helix reads back.
@@ -378,6 +376,7 @@ func (o *Mob) saveBreeding(data map[string]any) {
 	data[mobKeyLeasher] = int64(o.m.LeashHolder())
 	saveAnger(data, st)
 	saveGenes(data, st)
+	saveClocks(data, st.Clocks)
 	o.saveTrust(data)
 	o.saveCaptain(data)
 }
@@ -394,6 +393,7 @@ func (o *Mob) loadBreeding(data map[string]any) {
 	}
 	st.Nuisances, st.HasAnger = loadAnger(data)
 	st.Genes = loadGenes(data)
+	st.Clocks = loadClocks(data)
 	o.m.RestoreState(st)
 	o.loadTrust(data)
 	o.loadCaptain(data)

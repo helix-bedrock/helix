@@ -29,6 +29,12 @@ func (m *Mob) readSensors(c component.Context, comps definition.Group) {
 		m.rt.Log.Debug("mob sensor", "type", m.typ, "err", err)
 	}
 	m.sensors = s
+	if t := m.savedTimer; t != nil {
+		m.savedTimer = nil
+		if s != nil && s.Timer != nil {
+			s.Timer.SetProgress(*t)
+		}
+	}
 	m.bushHurts = nil
 	if s != nil && s.Damage != nil {
 		m.bushHurts = m.sensorHurt
