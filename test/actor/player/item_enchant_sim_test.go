@@ -28,6 +28,12 @@ type meleeResult struct {
 // and reads what the hit did.
 func meleeHit(t *testing.T, w *playertest.World, typ string, held player.ItemStack) meleeResult {
 	t.Helper()
+	return meleeHitWhen(t, w, typ, held, func(*player.Mob) bool { return true })
+}
+
+// meleeHitWhen is meleeHit that hits in a tick in which ready holds for the mob.
+func meleeHitWhen(t *testing.T, w *playertest.World, typ string, held player.ItemStack, ready func(*player.Mob) bool) meleeResult {
+	t.Helper()
 	p := w.Player
 	var o *player.Mob
 	var ok bool
@@ -40,7 +46,10 @@ func meleeHit(t *testing.T, w *playertest.World, typ string, held player.ItemSta
 	w.WaitTicks(t, 3)
 	var res meleeResult
 	var before float32
-	w.Run(func(*world.Region) {
+	w.Wait(t, func(*world.Region) bool {
+		if !ready(o) {
+			return false
+		}
 		p.Inventory().SetItem(p.HeldSlot(), held)
 		playertest.Mob(o).Brain.SetPersistent()
 		before = playertest.Mob(o).Brain.HealthValue()
@@ -49,6 +58,7 @@ func meleeHit(t *testing.T, w *playertest.World, typ string, held player.ItemSta
 		res.fire = playertest.Mob(o).Brain.FireTicks()
 		v := playertest.Mob(o).Brain.Velocity()
 		res.speed = mgl32.Vec2{v.X, v.Z}.Len()
+		return true
 	})
 	w.Run(func(*world.Region) {
 		if e, ok := playertest.Mob(o).Brain.Effects().Get(player.EffectSlowness); ok {
@@ -406,13 +416,14 @@ func TestArrowFire(t *testing.T) {
 		t.Error("Flame arrow through unlit campfires lit none")
 	}
 	row(blockname.Air)
-	// The cow spawns at x 5.5 and stands at y -1.
+	// The cow spawns at x 5.5 and floats in the water. It bobs out of it for some ticks and can
+	// be lit then, so it is hit in a tick it is in.
 	for x := 4; x <= 7; x++ {
 		for z := 4; z <= 6; z++ {
 			place(cube.Pos{x, -1, z}, blockname.Water)
 		}
 	}
-	m := meleeHit(t, w, entityname.Cow, player.ItemStack{Name: itemname.IronSword, Count: 1}.WithEnchant(player.EnchantFireAspect, 2))
+	m := meleeHitWhen(t, w, entityname.Cow, player.ItemStack{Name: itemname.IronSword, Count: 1}.WithEnchant(player.EnchantFireAspect, 2), (*player.Mob).Wet)
 	if m.lost <= 0 || m.fire != 0 {
 		t.Errorf("Fire Aspect on a cow in water: lost %v, fire %d", m.lost, m.fire)
 	}
