@@ -12,6 +12,7 @@ import (
 	"github.com/helix-bedrock/helix/actor/vehicle"
 	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/game/daytime"
+	"github.com/helix-bedrock/helix/game/gameevent"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
@@ -223,8 +224,8 @@ func (s *Host) MobDestroyBlock(r *world.Region, p behavior.Pos, by *mob.Mob) {
 		return
 	}
 	s.FallBlock(r, at, b)
-	if m, ok := s.entityByID(r, by.ID()).(*Mob); ok && !s.vibrationIgnored(r, gameEventBlockDestroy, nil, b, true) {
-		r.PostGameEvent(world.GameEvent{ID: gameEventBlockDestroy, Pos: blockCenter(at), Source: m})
+	if m, ok := s.entityByID(r, by.ID()).(*Mob); ok && !s.vibrationIgnored(r, gameevent.BlockDestroy, nil, b, true) {
+		r.PostGameEvent(world.GameEvent{ID: int32(gameevent.BlockDestroy), Pos: blockCenter(at), Source: m})
 	}
 }
 

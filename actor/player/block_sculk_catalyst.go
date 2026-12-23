@@ -6,6 +6,7 @@ import (
 
 	"github.com/helix-bedrock/helix/block/sculk"
 	"github.com/helix-bedrock/helix/block/shape"
+	"github.com/helix-bedrock/helix/game/gameevent"
 
 	"github.com/go-gl/mathgl/mgl32"
 
@@ -31,8 +32,6 @@ const (
 	catalystRange = 10
 	// catalystBloomTicks is how long the bloom state lasts.
 	catalystBloomTicks = 8
-	// gameEventEntityDie is the entity_die game event's ID.
-	gameEventEntityDie int32 = 18
 	// playerDeathXPPerLevel and playerDeathXPMax are a player's death experience, from the
 	// player entity's experience_reward on_death: Math.Min(query.player_level * 7, 100).
 	playerDeathXPPerLevel, playerDeathXPMax = 7, 100
@@ -75,7 +74,7 @@ func (e *SculkCatalyst) GameEventRange() int32 { return catalystRange }
 
 // HearGameEvent takes a mob's or player's death that no catalyst took yet.
 func (e *SculkCatalyst) HearGameEvent(r *world.Region, pos cube.Pos, ev world.GameEvent) {
-	if ev.ID != gameEventEntityDie {
+	if gameevent.ID(ev.ID) != gameevent.EntityDie {
 		return
 	}
 	switch src := ev.Source.(type) {
@@ -113,7 +112,7 @@ func (p *Player) sculkCharge(keep bool) int32 {
 func (p *Player) postDeathEvent(r *world.Region) {
 	p.sculkTaken = false
 	if r != nil {
-		r.PostGameEvent(world.GameEvent{ID: gameEventEntityDie, Pos: p.feet(), Source: p})
+		r.PostGameEvent(world.GameEvent{ID: int32(gameevent.EntityDie), Pos: p.feet(), Source: p})
 	}
 }
 
@@ -142,7 +141,7 @@ func (e *SculkCatalyst) take(r *world.Region, pos cube.Pos, xp int32, at cube.Po
 // postDeathEvent posts the mob's entity_die game event at its position, which sculk
 // catalysts take and sensors hear.
 func (m *Mob) postDeathEvent(r *world.Region) {
-	r.PostGameEvent(world.GameEvent{ID: gameEventEntityDie, Pos: mglVec(m.m.Pos()), Source: m})
+	r.PostGameEvent(world.GameEvent{ID: int32(gameevent.EntityDie), Pos: mglVec(m.m.Pos()), Source: m})
 }
 
 // sculkDeathPos is the block a dead mob's cursors start on: the lower of the block above the

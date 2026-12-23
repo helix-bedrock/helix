@@ -9,6 +9,7 @@ import (
 	"github.com/helix-bedrock/entity/definition"
 	"github.com/helix-bedrock/helix/block/circuit"
 	"github.com/helix-bedrock/helix/block/shape"
+	"github.com/helix-bedrock/helix/game/gameevent"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/nbt"
@@ -80,7 +81,7 @@ const (
 // vibration is one heard vibration: its event, the block it came from, the distance and what
 // set it off.
 type vibration struct {
-	event int32
+	event gameevent.ID
 	from  cube.Pos
 	dist  float32
 	src   *Player
@@ -98,13 +99,13 @@ type vibrationListener struct {
 	inFlight bool
 	ticks    int32
 	// latest is the event of the last vibration that arrived, 0 for none.
-	latest int32
+	latest gameevent.ID
 }
 
 // consider offers the listener at pos a game event of this tick.
 func (l *vibrationListener) consider(r *world.Region, pos cube.Pos, ev world.GameEvent) {
 	src, _ := ev.Source.(*Player)
-	l.offer(r.CurrentTick(), pos, vibration{event: ev.ID, from: world.BlockAt(ev.Pos), src: src})
+	l.offer(r.CurrentTick(), pos, vibration{event: gameevent.ID(ev.ID), from: world.BlockAt(ev.Pos), src: src})
 }
 
 // offer makes v, heard at tick now by the listener at pos, the candidate if it beats the one
@@ -118,7 +119,7 @@ func (l *vibrationListener) offer(now int64, pos cube.Pos, v vibration) {
 	dist := float32(math.Sqrt(float64(dx*dx + dy*dy + dz*dz)))
 	if l.hasCand {
 		if diff := l.cand.dist - dist; diff <= 0.005 && diff >= -0.005 {
-			if gameEventFrequency(l.cand.event) >= gameEventFrequency(v.event) {
+			if l.cand.event.Frequency() >= v.event.Frequency() {
 				return
 			}
 		} else if dist > l.cand.dist {
@@ -184,7 +185,7 @@ func levelEventGeneric(event int32, tags map[string]any) *packet.LevelEventGener
 func (l *vibrationListener) save() map[string]any {
 	m := map[string]any{vibrationSelectorTag: map[string]any{}}
 	if l.latest != 0 {
-		m[vibrationEventTag] = l.latest
+		m[vibrationEventTag] = int32(l.latest)
 	}
 	return m
 }
@@ -192,7 +193,8 @@ func (l *vibrationListener) save() map[string]any {
 // load takes back the last event.
 func (l *vibrationListener) load(saved map[string]any) {
 	if m, ok := saved[vibrationListenerTag].(map[string]any); ok {
-		l.latest, _ = m[vibrationEventTag].(int32)
+		latest, _ := m[vibrationEventTag].(int32)
+		l.latest = gameevent.ID(latest)
 	}
 }
 
@@ -229,7 +231,7 @@ func (e *SculkSensor) GameEventRange() int32 { return e.l.rng }
 
 // HearGameEvent is SculkSensorVibrationConfig's checks, then the listener's.
 func (e *SculkSensor) HearGameEvent(r *world.Region, pos cube.Pos, ev world.GameEvent) {
-	if e.l.inFlight || gameEventFlags(ev.ID)&gameEventHeard == 0 || !e.listens(r, pos, ev) {
+	if e.l.inFlight || gameevent.ID(ev.ID).Flags()&gameevent.Heard == 0 || !e.listens(r, pos, ev) {
 		return
 	}
 	if e.s.vibrationOccluded(r, world.BlockAt(ev.Pos), pos) {
@@ -243,10 +245,10 @@ func (e *SculkSensor) HearGameEvent(r *world.Region, pos cube.Pos, ev world.Game
 // names.
 func (e *SculkSensor) listens(r *world.Region, pos cube.Pos, ev world.GameEvent) bool {
 	at := world.BlockAt(ev.Pos)
-	if at == pos && (ev.ID == gameEventBlockDestroy || ev.ID == gameEventBlockPlace) {
+	if at == pos && (gameevent.ID(ev.ID) == gameevent.BlockDestroy || gameevent.ID(ev.ID) == gameevent.BlockPlace) {
 		return false
 	}
-	if ev.ID == gameEventSculkTouch && at != pos {
+	if gameevent.ID(ev.ID) == gameevent.SculkTouch && at != pos {
 		return false
 	}
 	if phase := e.phase(r, pos); phase == sculkPhaseActive || phase == sculkPhaseCooldown {
@@ -259,7 +261,7 @@ func (e *SculkSensor) listens(r *world.Region, pos cube.Pos, ev world.GameEvent)
 	if fn := e.s.circuits.SculkInput; fn != nil {
 		in = fn(r, pos)
 	}
-	return in == 0 || in == gameEventFrequency(ev.ID)
+	return in == 0 || in == gameevent.ID(ev.ID).Frequency()
 }
 
 // phase is the sensor's sculk_sensor_phase.
@@ -300,21 +302,21 @@ func (s *Host) activateSensor(r *world.Region, pos cube.Pos, v vibration, power 
 	if !s.waterlogged(r, pos) {
 		playSound(r, pos, soundEvent{name: packet.SoundEventSculkSensorPowerOn, pos: blockVec(pos), extra: -1}, nil)
 	}
-	freq := gameEventFrequency(v.event)
+	freq := v.event.Frequency()
 	for _, f := range sculkFaces {
 		at := pos.Side(f)
 		if b, ok := r.Block(at, 0); ok && s.reg.Blocks.Name(b) == blockname.AmethystBlock {
 			s.resonate(r, at, v.src, freq)
 		}
 	}
-	s.postBlockGameEvent(r, gameEventTendrilsClicking, pos, v.src, 0, false)
+	s.postBlockGameEvent(r, gameevent.TendrilsClicking, pos, v.src, 0, false)
 }
 
 // resonate is an amethyst block beside an activated sensor: the resonate event of the frequency
 // and its chime (LevelEvent 1067, the pitch as BDS works it out from its note table).
 func (s *Host) resonate(r *world.Region, at cube.Pos, src *Player, freq int32) {
 	if freq >= 1 && freq <= 15 {
-		s.postBlockGameEvent(r, gameEventResonate1+freq-1, at, src, 0, false)
+		s.postBlockGameEvent(r, gameevent.Resonate1+gameevent.ID(freq-1), at, src, 0, false)
 	}
 	var pitch int32
 	if freq >= 0 && freq < int32(len(resonateNotes)) {
@@ -340,7 +342,7 @@ func (e *SculkSensor) ComparatorSignal(r *world.Region, pos cube.Pos) int32 {
 	if e.phase(r, pos) != sculkPhaseActive {
 		return 0
 	}
-	return gameEventFrequency(e.l.latest)
+	return e.l.latest.Frequency()
 }
 
 // BindBlockEntity keeps the chunk the sensor is in.
@@ -425,7 +427,7 @@ func (e *SculkShrieker) GameEventRange() int32 { return e.l.rng }
 // HearGameEvent is SculkShriekerVibrationConfig's checks: only a sensor's tendrils clicking set
 // off by a player, while not shrieking.
 func (e *SculkShrieker) HearGameEvent(r *world.Region, pos cube.Pos, ev world.GameEvent) {
-	if e.l.inFlight || ev.ID != gameEventTendrilsClicking || e.shrieking(r, pos) {
+	if e.l.inFlight || gameevent.ID(ev.ID) != gameevent.TendrilsClicking || e.shrieking(r, pos) {
 		return
 	}
 	if _, ok := ev.Source.(*Player); !ok {
@@ -564,7 +566,7 @@ func (s *Host) shriek(r *world.Region, pos cube.Pos, p *Player) {
 	if !s.waterlogged(r, pos) {
 		playSound(r, pos, soundEvent{name: packet.SoundEventSculkShriekerShriek, pos: blockVec(pos), extra: -1}, nil)
 	}
-	s.postBlockGameEvent(r, gameEventShriek, pos, p, 0, false)
+	s.postBlockGameEvent(r, gameevent.Shriek, pos, p, 0, false)
 }
 
 // withState returns block with one state changed, block itself if it cannot.
@@ -723,7 +725,7 @@ func (p *Player) standOnSculk(r *world.Region, at cube.Pos) {
 	}
 	switch name := p.s.reg.Blocks.Name(b); {
 	case circuit.IsSculkSensor(name):
-		p.s.postBlockGameEvent(r, gameEventSculkTouch, at, p, 0, false)
+		p.s.postBlockGameEvent(r, gameevent.SculkTouch, at, p, 0, false)
 	case name == blockname.SculkShrieker:
 		if be, ok := r.BlockEntity(at); ok {
 			if e, ok := be.(*SculkShrieker); ok {

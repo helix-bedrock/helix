@@ -2,6 +2,7 @@ package player
 
 import (
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix/game/gameevent"
 
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix/actor/mob"
@@ -181,12 +182,12 @@ func (p *Player) waterSounds(r *world.Region, was, now mob.Wet) {
 	at := p.bodyCenter()
 	if now.Water && !was.Water {
 		playSound(r, world.BlockAt(at), soundEvent{name: packet.SoundEventSplash, pos: at, extra: mob.SplashData(p.move.velocity[0], p.move.velocity[1], p.move.velocity[2])}, nil)
-		p.s.postGameEvent(r, gameEventSplash, at, p, 0, false)
+		p.s.postGameEvent(r, gameevent.Splash, at, p, 0, false)
 	}
 	var name string
 	switch mob.MeetLiquid(was, now) {
 	case mob.LiquidLavaIn:
-		p.s.postGameEvent(r, gameEventSplash, at, p, 0, false)
+		p.s.postGameEvent(r, gameevent.Splash, at, p, 0, false)
 		return
 	case mob.LiquidHeadIn:
 		name = packet.SoundEventAmbientUnderwaterEnter

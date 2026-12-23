@@ -6,6 +6,7 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/helix/actor/mob"
+	"github.com/helix-bedrock/helix/game/gameevent"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 )
@@ -19,30 +20,6 @@ const (
 	teleportDirScale = 0.2
 	teleportCount    = int32(128)
 )
-
-// gameEventIDs are BDS 1.26.60's game event IDs by name (the GameEvent table, initializer).
-var gameEventIDs = map[string]int32{
-	"block_activate": 1, "block_attach": 2, "block_change": 3, "block_close": 4, "block_deactivate": 5,
-	"block_destroy": 6, "block_detach": 7, "block_open": 8, "block_place": 9, "bounce": 10,
-	"container_close": 11, "container_open": 12, "dispense_fail": 13, "drink": 14, "eat": 15,
-	"elytra_glide": 16, "entity_damage": 17, "entity_die": 18, "entity_dismount": 19,
-	"entity_interact": 20, "entity_mount": 21, "entity_move": 22, "entity_place": 23,
-	"entity_roar": 24, "entity_act": 25, "equip": 26, "explode": 27, "flap": 28, "fluid_pickup": 29,
-	"fluid_place": 30, "hit_ground": 31, "item_interact_finish": 32, "item_interact_start": 33,
-	"lightning_strike": 34, "multi_item_swap": 35, "note_block_play": 36, "piston_contract": 37,
-	"piston_extend": 38, "prime_fuse": 39, "projectile_land": 40, "projectile_shoot": 41,
-	"sculk_touch": 57, "sculk_sensor_tendrils_clicking": 58, "shear": 59, "shriek": 60,
-	"single_item_swap": 61, "splash": 62, "swim": 63, "teleport": 64, "unequip": 65,
-}
-
-// gameEventID is the ID of a game event by name, with or without "minecraft:".
-func gameEventID(name string) (int32, bool) {
-	if len(name) > len("minecraft:") && name[:len("minecraft:")] == "minecraft:" {
-		name = name[len("minecraft:"):]
-	}
-	id, ok := gameEventIDs[name]
-	return id, ok
-}
 
 // Teleported implements mob.TeleportHooks: the trail for those who see where the mob
 // arrived, LevelEvent 1018 where it left, the teleport game event there, and 1018 again
@@ -64,24 +41,24 @@ func (m *Mob) Teleported(o *mob.Mob, from behavior.Vec3) {
 		r.Broadcast(end, pk, nil)
 	}
 	levelEvent(r, world.BlockAt(start), start, packet.LevelEventSoundEndermanTeleport, 0)
-	m.s.postMobGameEvent(r, gameEventTeleport, start, m)
+	m.s.postMobGameEvent(r, gameevent.Teleport, start, m)
 	if !o.Flag(behavior.FlagSilent) {
 		levelEvent(r, end, to, packet.LevelEventSoundEndermanTeleport, 0)
 	}
 }
 
 // postMobGameEvent posts a game event a mob caused.
-func (s *Host) postMobGameEvent(r *world.Region, id int32, at mgl32.Vec3, src *Mob) {
+func (s *Host) postMobGameEvent(r *world.Region, id gameevent.ID, at mgl32.Vec3, src *Mob) {
 	if s.vibrationIgnored(r, id, nil, 0, false) {
 		return
 	}
-	r.PostGameEvent(world.GameEvent{ID: id, Pos: at, Source: src})
+	r.PostGameEvent(world.GameEvent{ID: int32(id), Pos: at, Source: src})
 }
 
 // GameEvent implements mob.GameEventHooks.
 func (m *Mob) GameEvent(_ *mob.Mob, name string, p behavior.Vec3) {
 	r := m.entity.Region()
-	id, ok := gameEventID(name)
+	id, ok := gameevent.ByName(name)
 	if r == nil || !ok {
 		return
 	}

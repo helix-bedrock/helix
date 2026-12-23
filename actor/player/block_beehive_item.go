@@ -5,6 +5,7 @@ import (
 
 	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix-data/statename"
+	"github.com/helix-bedrock/helix/game/gameevent"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 )
@@ -104,6 +105,6 @@ func (s *Host) bottleHive(d dispense) bool {
 		}
 	}
 	s.setHoneyLevel(d.r, d.front, 0)
-	s.postBlockGameEvent(d.r, gameEventFluidPickup, d.front, nil, 0, false)
+	s.postBlockGameEvent(d.r, gameevent.FluidPickup, d.front, nil, 0, false)
 	return true
 }

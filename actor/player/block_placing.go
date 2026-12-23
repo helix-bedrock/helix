@@ -13,6 +13,7 @@ import (
 	"github.com/helix-bedrock/helix/block/blockuse"
 	"github.com/helix-bedrock/helix/block/fall"
 	"github.com/helix-bedrock/helix/block/shape"
+	"github.com/helix-bedrock/helix/game/gameevent"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
@@ -612,7 +613,7 @@ func vanillaPlace(pl *Placement) bool {
 		r.UpdateNeighbours(pl.Pos)
 	}
 	playSound(r, pl.Pos, p.s.blockSound(packet.SoundEventPlace, blockCenter(pl.Pos), pl.Block), nil)
-	p.s.postBlockGameEvent(r, gameEventBlockPlace, pl.Pos, p, pl.Block, true)
+	p.s.postBlockGameEvent(r, gameevent.BlockPlace, pl.Pos, p, pl.Block, true)
 	if p.s.reg.Blocks.Name(pl.Block) == blockname.RespawnAnchor {
 		p.anchorPlaced(r, pl.Pos)
 	}

@@ -7,6 +7,7 @@ import (
 	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/block/copper"
+	"github.com/helix-bedrock/helix/game/gameevent"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
@@ -185,7 +186,7 @@ func (p *Player) useOnCopper(r *world.Region, u *BlockUse) bool {
 	} else {
 		p.useUpHeld()
 	}
-	p.s.postBlockGameEvent(r, gameEventBlockChange, u.Pos, p, 0, false)
+	p.s.postBlockGameEvent(r, gameevent.BlockChange, u.Pos, p, 0, false)
 	p.flush()
 	return true
 }

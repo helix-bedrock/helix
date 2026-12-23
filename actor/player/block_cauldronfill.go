@@ -6,6 +6,7 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/statename"
+	"github.com/helix-bedrock/helix/game/gameevent"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
@@ -53,7 +54,7 @@ func (s *Host) CauldronPrecipitation(r *world.Region, pos cube.Pos, downfall, te
 		liquid = statename.ValuePowderSnow
 	}
 	s.setCauldronLevel(r, pos, c, level+1, liquid)
-	s.postBlockGameEvent(r, gameEventBlockChange, pos, nil, 0, false)
+	s.postBlockGameEvent(r, gameevent.BlockChange, pos, nil, 0, false)
 }
 
 // DripAccepts matches BDS: a cauldron with its block entity, no potion, and empty or
@@ -93,5 +94,5 @@ func (s *Host) Drip(r *world.Region, pos cube.Pos, lava bool) {
 	playSound(r, pos, soundEvent{name: sound, pos: mgl32.Vec3{float32(pos[0]), float32(pos[1]), float32(pos[2])}, extra: -1}, nil)
 	s.setCauldronLevel(r, pos, c, to, liquid)
 	s.cauldronEvent(r, pos, c, event)
-	s.postBlockGameEvent(r, gameEventBlockChange, pos, nil, 0, false)
+	s.postBlockGameEvent(r, gameevent.BlockChange, pos, nil, 0, false)
 }

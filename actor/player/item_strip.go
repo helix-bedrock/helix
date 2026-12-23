@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/helix-bedrock/helix-data/statename"
+	"github.com/helix-bedrock/helix/game/gameevent"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 )
@@ -69,7 +70,7 @@ func (p *Player) stripWithAxe(r *world.Region, u *BlockUse) bool {
 	if !p.creative() {
 		p.hurtHeld(axeWear)
 	}
-	p.s.postBlockGameEvent(r, gameEventBlockChange, u.Pos, p, 0, false)
+	p.s.postBlockGameEvent(r, gameevent.BlockChange, u.Pos, p, 0, false)
 	p.flush()
 	return true
 }

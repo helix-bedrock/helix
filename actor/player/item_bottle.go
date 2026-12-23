@@ -4,6 +4,7 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/actor/projectile"
 	"github.com/helix-bedrock/helix/block/shape"
+	"github.com/helix-bedrock/helix/game/gameevent"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
@@ -47,7 +48,7 @@ func (p *Player) fillBottle(r *world.Region, clicked cube.Pos, click mgl32.Vec3)
 		filled, sound = itemname.Potion, packet.SoundEventBottleFill
 	}
 	p.giveFilledBottle(ItemStack{Name: filled, Count: 1})
-	p.s.postGameEvent(r, gameEventFluidPickup, at, p, 0, false)
+	p.s.postGameEvent(r, gameevent.FluidPickup, at, p, 0, false)
 	playSound(r, clicked, soundEvent{name: sound, pos: p.AttachPos(AttachBody), extra: -1}, nil)
 	return true
 }

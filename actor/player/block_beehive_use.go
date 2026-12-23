@@ -5,6 +5,7 @@ import (
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix-data/statename"
+	"github.com/helix-bedrock/helix/game/gameevent"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
@@ -26,8 +27,6 @@ const (
 	hiveCombs = 3
 	// hiveSmokeDepth is how far below a hive a campfire smokes it.
 	hiveSmokeDepth = 5
-	// gameEventShear is the shear game event.
-	gameEventShear int32 = 59
 	// soundHoneyBottle is the sound BDS plays for a honey bottle taken (level sound 90).
 	soundHoneyBottle = packet.SoundEventBucketFillWater
 )
@@ -69,7 +68,7 @@ func (p *Player) shearHive(r *world.Region, pos cube.Pos) {
 	p.s.dropHoneycomb(r, pos)
 	p.hurtHeld(1)
 	playSound(r, pos, soundEvent{name: packet.SoundEventBeehiveShear, pos: blockVec(pos).Add(hiveSoundOffset), extra: -1}, nil)
-	p.s.postBlockGameEvent(r, gameEventShear, pos, p, 0, false)
+	p.s.postBlockGameEvent(r, gameevent.Shear, pos, p, 0, false)
 }
 
 // dropHoneycomb throws out a sheared hive's three honeycomb, one at a time, as BDS does.
@@ -95,7 +94,7 @@ func (p *Player) bottleHoney(r *world.Region, pos cube.Pos) {
 	if honey, ok := p.s.NewItem(itemname.HoneyBottle, 1, 0); ok {
 		(&cauldronUse{p: p}).give(honey, 1)
 	}
-	p.s.postBlockGameEvent(r, gameEventFluidPickup, pos, p, 0, false)
+	p.s.postBlockGameEvent(r, gameevent.FluidPickup, pos, p, 0, false)
 	p.flush()
 }
 

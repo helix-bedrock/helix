@@ -6,6 +6,7 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/block/circuit"
+	"github.com/helix-bedrock/helix/game/gameevent"
 	"github.com/helix-bedrock/helix/game/loot"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
@@ -306,7 +307,7 @@ func (p *Player) useDecoratedPot(r *world.Region, u *BlockUse) bool {
 		r.SendBlockEntity(u.Pos)
 		playSound(r, u.Pos, soundEvent{name: packet.SoundEventDecoratedPotInsertFail, pos: blockVec(u.Pos), extra: -1}, nil)
 	}
-	p.s.postBlockGameEvent(r, gameEventBlockChange, u.Pos, p, 0, false)
+	p.s.postBlockGameEvent(r, gameevent.BlockChange, u.Pos, p, 0, false)
 	return true
 }
 

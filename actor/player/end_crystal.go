@@ -5,6 +5,7 @@ import (
 	"math/rand/v2"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix/game/gameevent"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
@@ -288,7 +289,7 @@ func (p *Player) placeEndCrystal(r *world.Region, clicked cube.Pos) bool {
 		return false
 	}
 	p.spawned(c.entity)
-	p.s.postGameEvent(r, gameEventEntityPlace, feet, p, 0, false)
+	p.s.postGameEvent(r, gameevent.EntityPlace, feet, p, 0, false)
 	if r.Dimension() == p.s.end && p.s.onEndCrystalPlaced != nil {
 		// Every crystal placed in the End may be the last of the four that bring the
 		// dragon back, matching BDS.

@@ -5,6 +5,7 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/actor/vehicle"
+	"github.com/helix-bedrock/helix/game/gameevent"
 	"github.com/helix-bedrock/helix/game/particle"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
@@ -33,8 +34,6 @@ const (
 	// 0.8 + 0.4 * a draw in [0, 1), cut to a whole number as the sound's data is.
 	boatSplashPitch       = 0.8
 	boatSplashPitchSpread = 0.4
-	// gameEventSplash is the splash game event's ID (61 is single_item_swap).
-	gameEventSplash int32 = 62
 )
 
 // boatColumnBuoyancyData is the buoyant component of above_bubble_column_down and _up as BDS
@@ -86,7 +85,7 @@ func (b *Boat) splash(r *world.Region, pos mgl32.Vec3) {
 	}
 	pitch := int32(boatSplashPitch + boatSplashPitchSpread*rand.Float32()) //nolint:gosec // looks only
 	playSound(r, world.BlockAt(pos), soundEvent{name: packet.SoundEventSplash, pos: pos, extra: pitch}, nil)
-	b.s.postGameEvent(r, gameEventSplash, pos, nil, 0, false)
+	b.s.postGameEvent(r, gameevent.Splash, pos, nil, 0, false)
 }
 
 // sendGroups tells viewers the boat's out_of_control flag and buoyancy after a change.

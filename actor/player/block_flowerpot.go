@@ -3,6 +3,7 @@ package player
 import (
 	"maps"
 
+	"github.com/helix-bedrock/helix/game/gameevent"
 	"github.com/helix-bedrock/helix/game/loot"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
@@ -186,7 +187,7 @@ func (p *Player) potPlant(r *world.Region, pos cube.Pos, fp *FlowerPot) bool {
 		return false
 	}
 	fp.SetPlant(r, pos, plant, true)
-	p.s.postBlockGameEvent(r, gameEventBlockChange, pos, p, 0, false)
+	p.s.postBlockGameEvent(r, gameevent.BlockChange, pos, p, 0, false)
 	if !p.abilities.Flag(AbilityInstantBuild) {
 		p.useHeld()
 	}
@@ -209,7 +210,7 @@ func (p *Player) potTake(r *world.Region, pos cube.Pos, fp *FlowerPot) bool {
 		}
 	}
 	fp.SetPlant(r, pos, 0, false)
-	p.s.postBlockGameEvent(r, gameEventBlockChange, pos, p, 0, false)
+	p.s.postBlockGameEvent(r, gameevent.BlockChange, pos, p, 0, false)
 	p.flush()
 	return true
 }

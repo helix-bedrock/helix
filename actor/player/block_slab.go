@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/helix-bedrock/helix-data/statename"
+	"github.com/helix-bedrock/helix/game/gameevent"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
@@ -101,7 +102,7 @@ func (p *Player) placeDoubleSlab(r *world.Region, clicked cube.Pos, face int32, 
 	r.UpdateNeighbours(pos)
 	playSound(r, pos, p.s.blockSound(packet.SoundEventPlace, blockCenter(pos), double), nil)
 	if onSide {
-		p.s.postBlockGameEvent(r, gameEventBlockPlace, pos, p, double, true)
+		p.s.postBlockGameEvent(r, gameevent.BlockPlace, pos, p, double, true)
 	}
 	if !p.creative() {
 		p.useHeld()

@@ -4,6 +4,7 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/helix/block/shape"
+	"github.com/helix-bedrock/helix/game/gameevent"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
@@ -95,13 +96,13 @@ func (s *Host) crackIce(r *world.Region, pos cube.Pos, block uint32, age int32, 
 		if r.SetBlock(pos, 0, s.withState(block, statename.Age, age+1)) {
 			r.UpdateNeighbours(pos)
 		}
-		s.postBlockGameEvent(r, gameEventBlockChange, pos, nil, block, true)
+		s.postBlockGameEvent(r, gameevent.BlockChange, pos, nil, block, true)
 		return
 	}
 	if r.SetBlock(pos, 0, replace) {
 		r.UpdateNeighbours(pos)
 	}
-	s.postBlockGameEvent(r, gameEventBlockDestroy, pos, nil, block, true)
+	s.postBlockGameEvent(r, gameevent.BlockDestroy, pos, nil, block, true)
 	if !spread {
 		return
 	}

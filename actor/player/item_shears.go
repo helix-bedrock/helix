@@ -2,6 +2,7 @@ package player
 
 import (
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix/game/gameevent"
 
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/helix-data/blockname"
@@ -139,7 +140,7 @@ func (s *Host) dispenseShears(d dispense) bool {
 	}
 	playSound(d.r, d.front, soundEvent{name: sound, pos: d.mouth(), extra: -1}, nil)
 	playSound(d.r, d.front, soundEvent{name: packet.SoundEventBlockClick, pos: blockCenter(d.front), extra: -1}, nil)
-	s.postBlockGameEvent(d.r, gameEventShear, d.front, nil, 0, false)
+	s.postBlockGameEvent(d.r, gameevent.Shear, d.front, nil, 0, false)
 	return true
 }
 

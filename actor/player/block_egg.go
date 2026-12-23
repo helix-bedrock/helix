@@ -13,6 +13,7 @@ import (
 	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/block/egg"
+	"github.com/helix-bedrock/helix/game/gameevent"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
@@ -76,7 +77,7 @@ func (s *Host) TickEgg(r *world.Region, pos cube.Pos, block uint32) {
 		if r.SetBlock(pos, 0, s.withState(block, statename.CrackedState, eggCracks[c+1])) {
 			r.UpdateNeighbours(pos)
 		}
-		s.postBlockGameEvent(r, gameEventBlockChange, pos, nil, 0, false)
+		s.postBlockGameEvent(r, gameevent.BlockChange, pos, nil, 0, false)
 		return
 	}
 	s.hatchEggs(r, pos, block)
@@ -100,7 +101,7 @@ func (s *Host) hatchEggs(r *world.Region, pos cube.Pos, block uint32) {
 	if r.SetBlock(pos, 0, s.reg.Blocks.Air()) {
 		r.UpdateNeighbours(pos)
 	}
-	s.postBlockGameEvent(r, gameEventBlockDestroy, pos, nil, 0, false)
+	s.postBlockGameEvent(r, gameevent.BlockDestroy, pos, nil, 0, false)
 }
 
 // useTurtleEgg is a click on eggs with an egg in hand: one more on the pile, up to four.
@@ -131,7 +132,7 @@ func (p *Player) useTurtleEgg(r *world.Region, u *BlockUse) bool {
 	r.UpdateNeighbours(u.Pos)
 	p.useUpHeld()
 	playSound(r, u.Pos, s.blockSound(packet.SoundEventPlace, blockCenter(u.Pos), next), nil)
-	s.postBlockGameEvent(r, gameEventBlockPlace, u.Pos, p, next, true)
+	s.postBlockGameEvent(r, gameevent.BlockPlace, u.Pos, p, next, true)
 	if below, ok := r.Block(u.Pos.Side(cube.FaceDown), 0); ok && s.reg.Blocks.Name(below) == blockname.Sand {
 		levelEvent(r, u.Pos, blockVec(u.Pos), packet.LevelEventParticleCropGrowth, int32(s.reg.Blocks.Hash(next))) //nolint:gosec // hashes are sent as int32
 	}
@@ -191,7 +192,7 @@ func (s *Host) trampleEggs(r *world.Region, pos cube.Pos, volume float32, typ st
 	if r.SetBlock(pos, 0, left) {
 		r.UpdateNeighbours(pos)
 	}
-	s.postBlockGameEvent(r, gameEventBlockDestroy, pos, nil, 0, false)
+	s.postBlockGameEvent(r, gameevent.BlockDestroy, pos, nil, 0, false)
 	levelEvent(r, pos, blockVec(pos), packet.LevelEventParticlesDestroyBlock, int32(s.reg.Blocks.Hash(b))) //nolint:gosec // hashes are sent as int32
 }
 

@@ -4,6 +4,7 @@ import (
 	"maps"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix/game/gameevent"
 	"github.com/helix-bedrock/helix/game/loot"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
@@ -225,7 +226,7 @@ func (b *Brushable) complete(r *world.Region, pos cube.Pos) {
 	if next, ok := blocks.Block(brushedBlocks[blocks.Name(block)]); ok && r.SetBlock(pos, 0, next) {
 		r.UpdateNeighbours(pos)
 	}
-	s.postGameEvent(r, gameEventBlockDestroy, blockVec(pos).Add(mgl32.Vec3{0.5, 0, 0.5}), nil, 0, false)
+	s.postGameEvent(r, gameevent.BlockDestroy, blockVec(pos).Add(mgl32.Vec3{0.5, 0, 0.5}), nil, 0, false)
 }
 
 // progressChanged is onChanged: brushed_progress follows the count.
@@ -248,7 +249,7 @@ func (b *Brushable) progressChanged(r *world.Region, pos cube.Pos) {
 		return
 	}
 	r.UpdateNeighbours(pos)
-	b.s.postBlockGameEvent(r, gameEventBlockChange, pos, nil, block, true)
+	b.s.postBlockGameEvent(r, gameevent.BlockChange, pos, nil, block, true)
 }
 
 // brushedProgress is the brushed_progress state of a count.

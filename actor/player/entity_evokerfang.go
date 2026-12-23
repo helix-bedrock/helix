@@ -6,6 +6,7 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/helix/actor/mob"
+	"github.com/helix-bedrock/helix/game/gameevent"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
@@ -280,11 +281,11 @@ func (m *Mob) Summon(o *mob.Mob, s behavior.Summon) {
 	if r == nil {
 		return
 	}
-	place := gameEventIDs["entity_place"]
+	place := gameevent.EntityPlace
 	if s.EntityType == nameEvokerFang {
 		f := m.s.SpawnEvokerFang(r.Dimension(), mglVec(s.Pos), o.ID(), s.Lifespan)
 		if !m.s.vibrationIgnored(r, place, nil, 0, false) {
-			r.PostGameEvent(world.GameEvent{ID: place, Pos: mglVec(o.Pos()), Source: f})
+			r.PostGameEvent(world.GameEvent{ID: int32(place), Pos: mglVec(o.Pos()), Source: f})
 		}
 		return
 	}

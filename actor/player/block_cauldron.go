@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix/game/gameevent"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
@@ -50,10 +51,6 @@ const (
 	tagArmor       = "minecraft:is_armor"
 	tagHorseArmor  = "minecraft:horse_armor"
 	tagLeatherTier = "minecraft:leather_tier"
-
-	// Game events a cauldron posts (BDS's GameEventRegistry fluid_pickup and fluid_place).
-	gameEventFluidPickup int32 = 29
-	gameEventFluidPlace  int32 = 30
 )
 
 // cauldronDyeColours is BDS's dye colour table the cauldron mixes with, RGB by
@@ -305,7 +302,7 @@ func (cu *cauldronUse) setHeld(it ItemStack) {
 }
 
 // post posts a game event at the cauldron.
-func (cu *cauldronUse) post(id int32) {
+func (cu *cauldronUse) post(id gameevent.ID) {
 	cu.p.s.postBlockGameEvent(cu.r, id, cu.pos, cu.p, 0, false)
 }
 
@@ -332,11 +329,11 @@ func (cu *cauldronUse) pour(liquid string, event int32) {
 		cu.give(empty, 1)
 		cu.c.clear()
 		s.setCauldronLevel(cu.r, cu.pos, cu.c, cauldronFull, liquid)
-		cu.post(gameEventFluidPlace)
+		cu.post(gameevent.FluidPlace)
 		s.cauldronEvent(cu.r, cu.pos, cu.c, event)
 	case cu.potion || cu.water || cu.liquid != liquid:
 		cu.give(empty, 1)
-		cu.post(gameEventFluidPlace)
+		cu.post(gameevent.FluidPlace)
 		s.explodeCauldron(cu.r, cu.pos, cu.c)
 	}
 }
@@ -363,7 +360,7 @@ func (cu *cauldronUse) fillBucket() {
 	cu.p.s.cauldronEvent(cu.r, cu.pos, cu.c, event)
 	cu.c.clear()
 	cu.p.s.setCauldronLevel(cu.r, cu.pos, cu.c, 0, statename.ValueWater)
-	cu.post(gameEventFluidPickup)
+	cu.post(gameevent.FluidPickup)
 }
 
 // fillBottle is a glass bottle on two levels or more: a water bottle from water, the potion
@@ -389,7 +386,7 @@ func (cu *cauldronUse) fillBottle() {
 		cu.c.clear()
 	}
 	s.setCauldronLevel(cu.r, cu.pos, cu.c, cu.level-cauldronBottle, statename.ValueWater)
-	cu.post(gameEventFluidPickup)
+	cu.post(gameevent.FluidPickup)
 }
 
 // tipArrows is plain arrows in a potion that has effects: up to 16 a level (one level when two
@@ -411,7 +408,7 @@ func (cu *cauldronUse) tipArrows() {
 		left = 0
 	}
 	cu.p.s.setCauldronLevel(cu.r, cu.pos, cu.c, left, statename.ValueWater)
-	cu.post(gameEventFluidPickup)
+	cu.post(gameevent.FluidPickup)
 }
 
 // pourPotion is a potion bottle: a water bottle adds two levels of water, a potion with effects
@@ -430,13 +427,13 @@ func (cu *cauldronUse) pourPotion() {
 			cu.give(bottle, 1)
 			cu.c.clear()
 			s.setCauldronLevel(cu.r, cu.pos, cu.c, cu.level+cauldronBottle, statename.ValueWater)
-			cu.post(gameEventFluidPlace)
+			cu.post(gameevent.FluidPlace)
 			s.cauldronEvent(cu.r, cu.pos, cu.c, packet.LevelEventCauldronFillWater)
 			cu.bottleSound(packet.SoundEventBottleEmpty)
 		case cu.potion || cu.liquid != statename.ValueWater:
 			cu.give(bottle, 1)
 			s.explodeCauldron(cu.r, cu.pos, cu.c)
-			cu.post(gameEventFluidPlace)
+			cu.post(gameevent.FluidPlace)
 		}
 		return
 	}
@@ -447,12 +444,12 @@ func (cu *cauldronUse) pourPotion() {
 		cu.c.potionType = potionTypeOf(cu.held.Name)
 		s.setCauldronLevel(cu.r, cu.pos, cu.c, cu.level+cauldronBottle, statename.ValueWater)
 		cu.give(bottle, 1)
-		cu.post(gameEventFluidPlace)
+		cu.post(gameevent.FluidPlace)
 		s.cauldronEvent(cu.r, cu.pos, cu.c, packet.LevelEventCauldronFillPotion)
 		cu.bottleSound(packet.SoundEventBottleEmpty)
 	case !same:
 		cu.give(bottle, 1)
-		cu.post(gameEventFluidPlace)
+		cu.post(gameevent.FluidPlace)
 		s.explodeCauldron(cu.r, cu.pos, cu.c)
 		cu.c.dyed, cu.c.colour = false, 0
 		cu.c.changed(cu.r, cu.pos)
@@ -551,7 +548,7 @@ func (cu *cauldronUse) dyeArmour() {
 	}
 	cu.setHeld(held)
 	s.setCauldronLevel(cu.r, cu.pos, cu.c, cu.level-1, statename.ValueWater)
-	cu.post(gameEventFluidPickup)
+	cu.post(gameevent.FluidPickup)
 	s.cauldronEvent(cu.r, cu.pos, cu.c, event)
 	if cu.level <= 1 {
 		cu.c.clear()
@@ -571,7 +568,7 @@ func (cu *cauldronUse) washShulker() {
 	box.Block = map[string]any{nbtkey.BlockName: blockname.UndyedShulkerBox, nbtkey.States: blocks.States(id), nbtkey.Version: blocks.Version(id)}
 	cu.setHeld(box)
 	s.setCauldronLevel(cu.r, cu.pos, cu.c, cu.level-1, statename.ValueWater)
-	cu.post(gameEventFluidPickup)
+	cu.post(gameevent.FluidPickup)
 	s.cauldronEvent(cu.r, cu.pos, cu.c, packet.LevelEventCauldronCleanArmor)
 }
 
@@ -587,7 +584,7 @@ func (cu *cauldronUse) addDye(dye uint8) {
 	cu.c.mixDye(dye)
 	s.setCauldronLevel(cu.r, cu.pos, cu.c, cu.level-1, statename.ValueWater)
 	s.setCauldronLevel(cu.r, cu.pos, cu.c, cu.level, statename.ValueWater)
-	cu.post(gameEventBlockChange)
+	cu.post(gameevent.BlockChange)
 	s.cauldronEvent(cu.r, cu.pos, cu.c, packet.LevelEventCauldronAddDye)
 }
 
@@ -612,6 +609,6 @@ func (cu *cauldronUse) washBanner() {
 	}
 	cu.give(washed, 1)
 	s.setCauldronLevel(cu.r, cu.pos, cu.c, cu.level-1, statename.ValueWater)
-	cu.post(gameEventFluidPickup)
+	cu.post(gameevent.FluidPickup)
 	s.cauldronEvent(cu.r, cu.pos, cu.c, packet.LevelEventCauldronCleanBanner)
 }

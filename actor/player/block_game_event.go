@@ -7,94 +7,16 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/block/attach"
 	"github.com/helix-bedrock/helix/block/shape"
+	"github.com/helix-bedrock/helix/game/gameevent"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 )
 
-// Game events (vibrations) as BDS 1.26.60: the GameEvent table (initializer: an ID and
-// flags each), the frequency table and the checks every vibration listener
+// Game events (vibrations) as BDS 1.26.60: the checks every vibration listener
 // makes before anything else (_shouldIgnoreVibration):
 // sneaking, vibration dampers (wool and carpets, a block component BDS sets at registration) under
 // the actor or as the event's block. The world dispatches them (world.Region.PostGameEvent); sculk
 // sensors and shriekers hear them (block_sculk.go).
-const (
-	gameEventBlockChange      int32 = 3
-	gameEventBlockDestroy     int32 = 6
-	gameEventBlockPlace       int32 = 9
-	gameEventEntityMove       int32 = 22
-	gameEventEntityPlace      int32 = 23
-	gameEventHitGround        int32 = 31
-	gameEventItemInteractEnd  int32 = 32
-	gameEventItemInteractBeg  int32 = 33
-	gameEventProjectileLand   int32 = 40
-	gameEventProjectileShoot  int32 = 41
-	gameEventResonate1        int32 = 42
-	gameEventSculkTouch       int32 = 57
-	gameEventTendrilsClicking int32 = 58
-	gameEventShriek           int32 = 60
-	gameEventSwim             int32 = 63
-	// gameEventLast is the highest ID.
-	gameEventLast int32 = 65
-	// gameEventUnequip is the last ID, whose frequency BDS reads from past its table.
-	gameEventUnequip int32 = 65
-	// gameEventUnequipFrequency is what BDS's table read gives the unequip event.
-	gameEventUnequipFrequency int32 = 0x20001
-)
-
-// A game event's flags.
-const (
-	// gameEventHeard marks a vibration: what sculk sensors hear.
-	gameEventHeard uint8 = 1 << iota
-	// gameEventSneakQuiet is not heard when the actor (or a projectile's owner) sneaks.
-	gameEventSneakQuiet
-	// gameEventDampedUnder is not heard when the actor stands on or in a damper.
-	gameEventDampedUnder
-	// gameEventDampedBlock is not heard when the event's block is a damper.
-	gameEventDampedBlock
-	// gameEventDampedActor is not heard when the actor dampens vibrations (BDS's vibration damper
-	// component, which nothing in Helix has yet).
-	gameEventDampedActor
-)
-
-// gameEventFlags is each game event's flags, by ID.
-func gameEventFlags(id int32) uint8 {
-	switch id {
-	case 0, gameEventItemInteractBeg, gameEventTendrilsClicking, gameEventShriek:
-		return 0
-	case gameEventBlockDestroy, gameEventBlockPlace, gameEventProjectileLand:
-		return gameEventHeard | gameEventDampedBlock
-	case gameEventEntityMove, gameEventHitGround:
-		return gameEventHeard | gameEventSneakQuiet | gameEventDampedUnder
-	case gameEventItemInteractEnd, gameEventProjectileShoot, gameEventSwim:
-		return gameEventHeard | gameEventSneakQuiet
-	case gameEventSculkTouch:
-		return gameEventHeard | gameEventDampedActor
-	}
-	if id < 0 || id > gameEventLast {
-		return 0
-	}
-	return gameEventHeard
-}
-
-// gameEventFrequencies is BDS's frequency of IDs 1 to 64; the resonate events are 42 to 56.
-var gameEventFrequencies = [...]int32{
-	10, 10, 11, 9, 9, 12, 9, 10, 13, 2, 9, 10, 10, 8, 8, 4, 7, 15, 5, 6,
-	6, 1, 14, 4, 4, 5, 15, 1, 12, 13, 2, 3, 0, 14, 6, 10, 9, 10, 10, 2,
-	3, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 0, 6, 0, 3,
-	2, 1, 14, 4,
-}
-
-// gameEventFrequency is the frequency a sensor reads from an event: what its comparator gives
-// and what a calibrated sensor filters on.
-func gameEventFrequency(id int32) int32 {
-	switch {
-	case id == gameEventUnequip:
-		return gameEventUnequipFrequency
-	case id < 1 || int(id) > len(gameEventFrequencies):
-		return 0
-	}
-	return gameEventFrequencies[id-1]
-}
 
 // tagVibrationDamper is the item tag of what swallows vibrations: wool as blocks, slabs, stairs
 // and carpets.
@@ -119,11 +41,11 @@ func (s *Host) occludesVibrations(block uint32) bool {
 // postGameEvent tells the listeners near at about the event, caused by src (a *Player, or nil
 // for nothing), about block when hasBlock is set. One that no listener would hear is dropped
 // here: every listener so far is a vibration listener. Runs: owner of the region.
-func (s *Host) postGameEvent(r *world.Region, id int32, at mgl32.Vec3, src *Player, block uint32, hasBlock bool) {
+func (s *Host) postGameEvent(r *world.Region, id gameevent.ID, at mgl32.Vec3, src *Player, block uint32, hasBlock bool) {
 	if s.vibrationIgnored(r, id, src, block, hasBlock) {
 		return
 	}
-	ev := world.GameEvent{ID: id, Pos: at, Block: block, HasBlock: hasBlock}
+	ev := world.GameEvent{ID: int32(id), Pos: at, Block: block, HasBlock: hasBlock}
 	if src != nil {
 		ev.Source = src
 	}
@@ -131,23 +53,23 @@ func (s *Host) postGameEvent(r *world.Region, id int32, at mgl32.Vec3, src *Play
 }
 
 // postBlockGameEvent is postGameEvent at the middle of the block at pos, as BDS's block form.
-func (s *Host) postBlockGameEvent(r *world.Region, id int32, pos cube.Pos, src *Player, block uint32, hasBlock bool) {
+func (s *Host) postBlockGameEvent(r *world.Region, id gameevent.ID, pos cube.Pos, src *Player, block uint32, hasBlock bool) {
 	s.postGameEvent(r, id, blockCenter(pos), src, block, hasBlock)
 }
 
 // vibrationIgnored is BDS's _shouldIgnoreVibration, by the event's flags.
-func (s *Host) vibrationIgnored(r *world.Region, id int32, src *Player, block uint32, hasBlock bool) bool {
-	flags := gameEventFlags(id)
-	if flags&gameEventDampedBlock != 0 && hasBlock && s.dampsVibrations(block) {
+func (s *Host) vibrationIgnored(r *world.Region, id gameevent.ID, src *Player, block uint32, hasBlock bool) bool {
+	flags := id.Flags()
+	if flags&gameevent.DampedBlock != 0 && hasBlock && s.dampsVibrations(block) {
 		return true
 	}
 	if src == nil {
 		return false
 	}
-	if flags&gameEventSneakQuiet != 0 && src.Moving(MoveSneaking) {
+	if flags&gameevent.SneakQuiet != 0 && src.Moving(MoveSneaking) {
 		return true
 	}
-	if flags&gameEventDampedUnder == 0 {
+	if flags&gameevent.DampedUnder == 0 {
 		return false
 	}
 	feet := src.feet()
@@ -183,7 +105,7 @@ func (p *Player) trackVibrations(r *world.Region, m *MoveInfo) {
 		st.last, st.next, st.started = feet, 1, true
 	}
 	if m.OnGround && p.move.fall > 0 {
-		p.s.postGameEvent(r, gameEventHitGround, feet, p, 0, false)
+		p.s.postGameEvent(r, gameevent.HitGround, feet, p, 0, false)
 	}
 	if m.OnGround {
 		p.standOnSculk(r, shape.StandingOn(feet))
@@ -204,10 +126,10 @@ func (p *Player) trackVibrations(r *world.Region, m *MoveInfo) {
 	}
 	st.next = float32(math.Floor(float64(st.walked + 1)))
 	if m.InWater {
-		p.s.postGameEvent(r, gameEventSwim, feet, p, 0, false)
+		p.s.postGameEvent(r, gameevent.Swim, feet, p, 0, false)
 		return
 	}
-	p.s.postGameEvent(r, gameEventEntityMove, feet, p, 0, false)
+	p.s.postGameEvent(r, gameevent.EntityMove, feet, p, 0, false)
 }
 
 // heldInPlace reports whether the block at the feet counts like ground for movement vibrations.

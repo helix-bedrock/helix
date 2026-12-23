@@ -9,6 +9,7 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/helix/actor/mob"
+	"github.com/helix-bedrock/helix/game/gameevent"
 	"github.com/helix-bedrock/helix/game/particle"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
@@ -448,7 +449,7 @@ func (s *Host) placeResin(r *world.Region, pos cube.Pos, block uint32, side cube
 	r.SetBlock(pos, 0, next)
 	r.UpdateNeighbours(pos)
 	playSound(r, pos, s.blockSound(packet.SoundEventPlace, blockCenter(pos), next), nil)
-	s.postBlockGameEvent(r, gameEventBlockPlace, pos, nil, next, true)
+	s.postBlockGameEvent(r, gameevent.BlockPlace, pos, nil, next, true)
 	return true
 }
 

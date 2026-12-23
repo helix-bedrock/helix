@@ -13,6 +13,7 @@ import (
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/actor/mob"
+	"github.com/helix-bedrock/helix/game/gameevent"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/chunk"
@@ -337,7 +338,7 @@ func (h *Beehive) admit(r *world.Region, pos cube.Pos, o *Mob) bool {
 	}
 	h.bees = append(h.bees, hiveOccupant{id: o.m.Type(), data: saved.Data, ticks: ticks})
 	playSound(r, pos, soundEvent{name: packet.SoundEventBeehiveEnter, pos: blockVec(pos), extra: -1}, nil)
-	h.s.postBlockGameEvent(r, gameEventBlockChange, pos, nil, 0, false)
+	h.s.postBlockGameEvent(r, gameevent.BlockChange, pos, nil, 0, false)
 	o.s.entityRemoved(o.entity, RemoveEnteredBlock)
 	o.remove(o.entity)
 	h.changed()

@@ -5,6 +5,7 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/block/shape"
+	"github.com/helix-bedrock/helix/game/gameevent"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
@@ -24,8 +25,6 @@ const (
 	onUseSuspiciousStew = "suspicious_stew_effect"
 	// chorusTries is how many random places are tried.
 	chorusTries = 16
-	// gameEventTeleport is posted where the player left.
-	gameEventTeleport int32 = 64
 )
 
 // chorusGroundless are the blocks a teleport never stands on besides air: barrier and border
@@ -165,7 +164,7 @@ func (p *Player) chorusArrive(r *world.Region, from, feet mgl32.Vec3) {
 	p.teleportFeetCause(feet, p.entity.Rotation(), packet.TeleportCauseChorusFruit)
 	at := world.BlockAt(from)
 	playSound(r, at, soundEvent{name: packet.SoundEventTeleport, pos: from, extra: -1, entity: entityname.Player}, nil)
-	p.s.postGameEvent(r, gameEventTeleport, from, p, 0, false)
+	p.s.postGameEvent(r, gameevent.Teleport, from, p, 0, false)
 	now := p.entity.Position()
 	if nr := p.entity.Region(); nr != nil {
 		playSound(nr, p.eyeBlock(), soundEvent{name: packet.SoundEventTeleport, pos: now, extra: -1, entity: entityname.Player}, nil)
