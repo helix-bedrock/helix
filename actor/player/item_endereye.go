@@ -18,7 +18,7 @@ import (
 // swings the arm, spawns an eye_of_ender_signal at the player's position + 0.5 on each axis,
 // aims it (signalTo) and uses the item up. The eye flies by its own tick
 // and after 80 ticks (its normal tick) drops as an item 4 times in 5, or else
-// shatters: LevelEvent 2003 (data 10) and 1041.
+// shatters: LevelEvent 2003 (data 10) and its death sound.
 //
 // Not done: the game rule BDS checks first (index 40, not registered with the others, so not
 // found), the gameplay event and game event 40 it posts, its particles (drawn by clients), and
@@ -196,5 +196,5 @@ func (y *EnderEye) finish(r *world.Region, e *world.Entity) {
 	}
 	at := world.BlockAt(pos)
 	levelEvent(r, at, pos, packet.LevelEventParticlesEyeOfEnderDeath, enderEyeShatterData)
-	levelEvent(r, at, pos, packet.LevelEventSoundItemFrameBreak, 0)
+	playSound(r, at, soundEvent{name: packet.SoundEventDeath, pos: pos, extra: -1, entity: entityname.EyeOfEnderSignal}, nil)
 }

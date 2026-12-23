@@ -167,6 +167,13 @@ type actorShape struct {
 	width, height float32
 }
 
+// The box of an actor whose definition gives none, in blocks: a player's. A spawner's flames round a
+// lightning bolt and an effect cloud are as high, measured on BDS 1.26.70.
+const (
+	defaultActorWidth  = 0.6
+	defaultActorHeight = 1.8
+)
+
 // readActorShape reads an entity definition's families and box. What cannot be read is left
 // out: the entity is in no family and as small as a point.
 func readActorShape(definition json.RawMessage) actorShape {
@@ -187,6 +194,9 @@ func readActorShape(definition json.RawMessage) actorShape {
 		return actorShape{}
 	}
 	c := d.Entity.Components
+	if c.Box.Width == 0 && c.Box.Height == 0 {
+		c.Box.Width, c.Box.Height = defaultActorWidth, defaultActorHeight
+	}
 	return actorShape{families: c.Family.Family, width: c.Box.Width, height: c.Box.Height}
 }
 
@@ -219,6 +229,8 @@ func (t EntityTarget) body(h *Host) (lo, hi mgl32.Vec3) {
 		half = TNTHalfSize
 	case *FallingBlock:
 		half = fallingHalf
+	case *Painting:
+		return paintingBox(pos, o.dir, o.motive)
 	default:
 		s := h.actorShapes[t.entityType()]
 		return standingBox(pos, s.width, s.height)
