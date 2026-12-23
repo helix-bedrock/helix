@@ -26,23 +26,23 @@ type attributeDef struct {
 // playerAttributes are a player's attributes in the order BDS 1.26.60 sends them at join;
 // saved marks the ones it keeps in the player's data.
 var playerAttributes = [...]attributeDef{
-	{"minecraft:health", 0, 20, 20, true, true},
-	{"minecraft:follow_range", 0, 2048, 16, false, false},
-	{"minecraft:knockback_resistance", -2, 1, 0, false, false},
-	{"minecraft:movement", 0, math.MaxFloat32, 0.1, true, false},
-	{"minecraft:underwater_movement", 0, math.MaxFloat32, 0.02, false, false},
-	{"minecraft:lava_movement", 0, math.MaxFloat32, 0.02, false, false},
-	{"minecraft:attack_damage", 1, 1, 1, true, false},
-	{"minecraft:absorption", 0, 16, 0, false, true},
-	{"minecraft:luck", -1024, 1024, 0, false, false},
-	{"minecraft:friction_modifier", 0, 256, 1, false, false},
-	{"minecraft:bounciness", 0, 1, 0, false, false},
-	{"minecraft:air_drag_modifier", 0, 256, 1, false, false},
-	{"minecraft:player.hunger", 0, 20, 20, true, true},
-	{"minecraft:player.saturation", 0, 20, 5, true, true},
-	{"minecraft:player.exhaustion", 0, 20, 0, true, true},
-	{"minecraft:player.level", 0, 24791, 0, true, true},
-	{"minecraft:player.experience", 0, 1, 0, true, true},
+	{attribute.Health, 0, 20, 20, true, true},
+	{attribute.FollowRange, 0, 2048, 16, false, false},
+	{attribute.KnockbackResistance, -2, 1, 0, false, false},
+	{attribute.Movement, 0, math.MaxFloat32, 0.1, true, false},
+	{attribute.UnderwaterMovement, 0, math.MaxFloat32, 0.02, false, false},
+	{attribute.LavaMovement, 0, math.MaxFloat32, 0.02, false, false},
+	{attribute.AttackDamage, 1, 1, 1, true, false},
+	{attribute.Absorption, 0, 16, 0, false, true},
+	{attribute.Luck, -1024, 1024, 0, false, false},
+	{attribute.FrictionModifier, 0, 256, 1, false, false},
+	{attribute.Bounciness, 0, 1, 0, false, false},
+	{attribute.AirDragModifier, 0, 256, 1, false, false},
+	{attribute.Hunger, 0, 20, 20, true, true},
+	{attribute.Saturation, 0, 20, 5, true, true},
+	{attribute.Exhaustion, 0, 20, 0, true, true},
+	{attribute.Level, 0, 24791, 0, true, true},
+	{attribute.Experience, 0, 1, 0, true, true},
 }
 
 // Indexes into playerAttributes of the attributes gameplay changes.
@@ -66,15 +66,15 @@ const (
 )
 
 // attrMovementName is the movement speed attribute's name.
-const attrMovementName = "minecraft:movement"
+const attrMovementName = attribute.Movement
 
 // attrKnockbackResistanceName is the knockback resistance attribute's name, which armour
 // with knockback resistance puts its modifiers on.
-const attrKnockbackResistanceName = "minecraft:knockback_resistance"
+const attrKnockbackResistanceName = attribute.KnockbackResistance
 
 // attrAttackDamageName is the attack damage attribute's name, which Strength and Weakness
 // put their modifiers on.
-const attrAttackDamageName = "minecraft:attack_damage"
+const attrAttackDamageName = attribute.AttackDamage
 
 // attributeIndex returns the index of the player attribute with the name.
 func attributeIndex(name string) (int, bool) {

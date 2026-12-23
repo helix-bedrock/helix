@@ -11,7 +11,9 @@ import (
 
 	"github.com/helix-bedrock/helix-data/blockname"
 
+	"github.com/helix-bedrock/helix-data/effectname"
 	"github.com/helix-bedrock/helix-data/entityname"
+	"github.com/helix-bedrock/helix-data/messagekey"
 )
 
 // BDS 1.26.60's effects, with the attribute modifiers, buffs and amplifiers BDS gives
@@ -245,48 +247,48 @@ func vanillaEffects() []Effect {
 	weakness := []EffectModifier{{Attribute: attrAttackDamageName, Amount: weaknessModifierAmount, Operation: ModifierAdd, ID: weaknessModifierID, Name: "Weakness"}}
 	boost := []EffectModifier{{Attribute: attrHealthName, Amount: healthBoostAmount, Operation: ModifierAdd, OnMax: true, ID: healthBoostModifierID, Name: "HealthBoost"}}
 	return []Effect{
-		{ID: EffectSpeed, Name: "speed", Description: "potion.moveSpeed", Color: 0x33EBFF, Modifiers: speed},
-		{ID: EffectSlowness, Name: "slowness", Description: "potion.moveSlowdown", Harmful: true, Color: 0x8BAFE0, Modifiers: slow},
-		{ID: EffectHaste, Name: "haste", Description: "potion.digSpeed", Color: 0xD9C043, BreakSpeed: hasteSpeed(EffectHaste)},
-		{ID: EffectMiningFatigue, Name: "mining_fatigue", Description: "potion.digSlowDown", Harmful: true, Color: 0x4A4217, BreakSpeed: fatigueSpeed},
-		{ID: EffectStrength, Name: "strength", Description: "potion.damageBoost", Color: 0xFFC700, Attack: strengthAttack, Modifiers: strength},
-		{ID: EffectInstantHealth, Name: "instant_health", Description: "potion.heal", Color: 0xF82423, Instant: true, Apply: instantHealth, MobApply: mobInstantHealth},
-		{ID: EffectInstantDamage, Name: "instant_damage", Description: "potion.harm", Harmful: true, Color: 0xA9656A, Instant: true, Apply: instantDamage, MobApply: mobInstantDamage},
+		{ID: EffectSpeed, Name: effectname.Speed, Description: messagekey.PotionMoveSpeed, Color: 0x33EBFF, Modifiers: speed},
+		{ID: EffectSlowness, Name: effectname.Slowness, Description: messagekey.PotionMoveSlowdown, Harmful: true, Color: 0x8BAFE0, Modifiers: slow},
+		{ID: EffectHaste, Name: effectname.Haste, Description: messagekey.PotionDigSpeed, Color: 0xD9C043, BreakSpeed: hasteSpeed(EffectHaste)},
+		{ID: EffectMiningFatigue, Name: effectname.MiningFatigue, Description: messagekey.PotionDigSlowDown, Harmful: true, Color: 0x4A4217, BreakSpeed: fatigueSpeed},
+		{ID: EffectStrength, Name: effectname.Strength, Description: messagekey.PotionDamageBoost, Color: 0xFFC700, Attack: strengthAttack, Modifiers: strength},
+		{ID: EffectInstantHealth, Name: effectname.InstantHealth, Description: messagekey.PotionHeal, Color: 0xF82423, Instant: true, Apply: instantHealth, MobApply: mobInstantHealth},
+		{ID: EffectInstantDamage, Name: effectname.InstantDamage, Description: messagekey.PotionHarm, Harmful: true, Color: 0xA9656A, Instant: true, Apply: instantDamage, MobApply: mobInstantDamage},
 		// Jump Boost and Levitation move the player on its own client; the fall reads Jump Boost.
-		{ID: EffectJumpBoost, Name: "jump_boost", Description: "potion.jump", Color: 0xFDFF84},
-		{ID: EffectNausea, Name: "nausea", Description: "potion.confusion", Harmful: true, Color: 0x551D4A},
-		{ID: EffectRegeneration, Name: "regeneration", Description: "potion.regeneration", Color: 0xCD5CAB, Tick: regenerationTick, MobTick: mobRegenerationTick},
-		{ID: EffectResistance, Name: "resistance", Description: "potion.resistance", Color: 0x9146F0, Resist: resistanceDamage},
-		{ID: EffectFireResistance, Name: "fire_resistance", Description: "potion.fireResistance", Color: 0xFF9900},
-		{ID: EffectWaterBreathing, Name: "water_breathing", Description: "potion.waterBreathing", Color: 0x98DAC0},
-		{ID: EffectInvisibility, Name: "invisibility", Description: "potion.invisibility", Color: 0xF6F6F6, Added: flagsChanged, Removed: flagsGone},
-		{ID: EffectBlindness, Name: "blindness", Description: "potion.blindness", Harmful: true, Color: 0x1F1F23},
-		{ID: EffectNightVision, Name: "night_vision", Description: "potion.nightVision", Color: 0xC2FF66},
-		{ID: EffectHunger, Name: "hunger", Description: "potion.hunger", Harmful: true, Color: 0x587653, Tick: hungerTick},
-		{ID: EffectWeakness, Name: "weakness", Description: "potion.weakness", Harmful: true, Color: 0x484D48, Attack: weaknessAttack, Modifiers: weakness},
-		{ID: EffectPoison, Name: "poison", Description: "potion.poison", Harmful: true, Color: 0x87A363, Tick: poisonTick(false), MobTick: mobPoisonTick(false)},
-		{ID: EffectWither, Name: "wither", Description: "potion.wither", Harmful: true, Color: 0x736156, Tick: witherTick, MobTick: mobWitherTick},
-		{ID: EffectHealthBoost, Name: "health_boost", Description: "potion.healthBoost", Color: 0xF87D23, Modifiers: boost},
-		{ID: EffectAbsorption, Name: "absorption", Description: "potion.absorption", Color: 0x2552A5, Added: absorptionAdded, Removed: absorptionRemoved, MobAdded: mobAbsorptionAdded, MobRemoved: mobAbsorptionRemoved},
-		{ID: EffectSaturation, Name: "saturation", Description: "potion.saturation", Color: 0xF82423, Instant: true, Apply: saturationApply},
-		{ID: EffectLevitation, Name: "levitation", Description: "potion.levitation", Harmful: true, Color: 0xCEFFFF},
-		{ID: EffectFatalPoison, Name: "fatal_poison", Description: "potion.poison", Harmful: true, Color: 0x4E9331, Tick: poisonTick(true), MobTick: mobPoisonTick(true)},
-		{ID: EffectConduitPower, Name: "conduit_power", Description: "potion.conduitPower", Color: 0x1DC2D1, BreakSpeed: hasteSpeed(EffectConduitPower)},
-		{ID: EffectSlowFalling, Name: "slow_falling", Description: "potion.slowFalling", Color: 0xF3CFB9},
+		{ID: EffectJumpBoost, Name: effectname.JumpBoost, Description: messagekey.PotionJump, Color: 0xFDFF84},
+		{ID: EffectNausea, Name: effectname.Nausea, Description: messagekey.PotionConfusion, Harmful: true, Color: 0x551D4A},
+		{ID: EffectRegeneration, Name: effectname.Regeneration, Description: messagekey.PotionRegeneration, Color: 0xCD5CAB, Tick: regenerationTick, MobTick: mobRegenerationTick},
+		{ID: EffectResistance, Name: effectname.Resistance, Description: messagekey.PotionResistance, Color: 0x9146F0, Resist: resistanceDamage},
+		{ID: EffectFireResistance, Name: effectname.FireResistance, Description: messagekey.PotionFireResistance, Color: 0xFF9900},
+		{ID: EffectWaterBreathing, Name: effectname.WaterBreathing, Description: messagekey.PotionWaterBreathing, Color: 0x98DAC0},
+		{ID: EffectInvisibility, Name: effectname.Invisibility, Description: messagekey.PotionInvisibility, Color: 0xF6F6F6, Added: flagsChanged, Removed: flagsGone},
+		{ID: EffectBlindness, Name: effectname.Blindness, Description: messagekey.PotionBlindness, Harmful: true, Color: 0x1F1F23},
+		{ID: EffectNightVision, Name: effectname.NightVision, Description: messagekey.PotionNightVision, Color: 0xC2FF66},
+		{ID: EffectHunger, Name: effectname.Hunger, Description: messagekey.PotionHunger, Harmful: true, Color: 0x587653, Tick: hungerTick},
+		{ID: EffectWeakness, Name: effectname.Weakness, Description: messagekey.PotionWeakness, Harmful: true, Color: 0x484D48, Attack: weaknessAttack, Modifiers: weakness},
+		{ID: EffectPoison, Name: effectname.Poison, Description: messagekey.PotionPoison, Harmful: true, Color: 0x87A363, Tick: poisonTick(false), MobTick: mobPoisonTick(false)},
+		{ID: EffectWither, Name: effectname.Wither, Description: messagekey.PotionWither, Harmful: true, Color: 0x736156, Tick: witherTick, MobTick: mobWitherTick},
+		{ID: EffectHealthBoost, Name: effectname.HealthBoost, Description: messagekey.PotionHealthBoost, Color: 0xF87D23, Modifiers: boost},
+		{ID: EffectAbsorption, Name: effectname.Absorption, Description: messagekey.PotionAbsorption, Color: 0x2552A5, Added: absorptionAdded, Removed: absorptionRemoved, MobAdded: mobAbsorptionAdded, MobRemoved: mobAbsorptionRemoved},
+		{ID: EffectSaturation, Name: effectname.Saturation, Description: messagekey.PotionSaturation, Color: 0xF82423, Instant: true, Apply: saturationApply},
+		{ID: EffectLevitation, Name: effectname.Levitation, Description: messagekey.PotionLevitation, Harmful: true, Color: 0xCEFFFF},
+		{ID: EffectFatalPoison, Name: effectname.FatalPoison, Description: messagekey.PotionPoison, Harmful: true, Color: 0x4E9331, Tick: poisonTick(true), MobTick: mobPoisonTick(true)},
+		{ID: EffectConduitPower, Name: effectname.ConduitPower, Description: messagekey.PotionConduitPower, Color: 0x1DC2D1, BreakSpeed: hasteSpeed(EffectConduitPower)},
+		{ID: EffectSlowFalling, Name: effectname.SlowFalling, Description: messagekey.PotionSlowFalling, Color: 0xF3CFB9},
 		// Bad Omen and Trial Omen are read by trial spawners (block_trial_spawner.go); the raid omens
 		// and Hero of the Village wait for raids and trading.
-		{ID: EffectBadOmen, Name: "bad_omen", Description: "effect.badOmen", Color: 0x0B6138, Tick: badOmenTick},
-		{ID: EffectVillageHero, Name: "village_hero", Description: "effect.villageHero", Color: 0x44FF44},
-		{ID: EffectDarkness, Name: "darkness", Description: "effect.darkness", Harmful: true, Color: 0x44FF44, NoParticles: true},
-		{ID: EffectTrialOmen, Name: "trial_omen", Description: "effect.trial_omen", Color: 0x16A6A6},
-		{ID: EffectWindCharged, Name: "wind_charged", Description: "effect.wind_charged", Harmful: true, Color: 0xBDC9FF, Died: windChargedDied, MobDied: mobDied(effectSite.windBurst)},
-		{ID: EffectWeaving, Name: "weaving", Description: "effect.weaving", Harmful: true, Color: 0x78695A, Died: weavingDied, MobDied: mobDied(effectSite.weave)},
-		{ID: EffectOozing, Name: "oozing", Description: "effect.oozing", Harmful: true, Color: 0x99FFA3, Died: oozingDied, MobDied: mobDied(effectSite.ooze)},
-		{ID: EffectInfested, Name: "infested", Description: "effect.infested", Harmful: true, Color: 0x8C9B8C, Hurt: infestedHurt, MobHurt: mobInfestedHurt},
-		{ID: EffectRaidOmen, Name: "raid_omen", Description: "effect.raid_omen", Color: 0xDE4058, Tick: raidOmenTick, Expired: raidOmenExpired},
-		{ID: EffectBreathOfTheNautilus, Name: "breath_of_the_nautilus", Description: "effect.customNautilus", Color: 0x00FFEE},
+		{ID: EffectBadOmen, Name: effectname.BadOmen, Description: messagekey.EffectBadOmen, Color: 0x0B6138, Tick: badOmenTick},
+		{ID: EffectVillageHero, Name: effectname.VillageHero, Description: messagekey.EffectVillageHero, Color: 0x44FF44},
+		{ID: EffectDarkness, Name: effectname.Darkness, Description: messagekey.EffectDarkness, Harmful: true, Color: 0x44FF44, NoParticles: true},
+		{ID: EffectTrialOmen, Name: effectname.TrialOmen, Description: messagekey.EffectTrialOmen, Color: 0x16A6A6},
+		{ID: EffectWindCharged, Name: effectname.WindCharged, Description: messagekey.EffectWindCharged, Harmful: true, Color: 0xBDC9FF, Died: windChargedDied, MobDied: mobDied(effectSite.windBurst)},
+		{ID: EffectWeaving, Name: effectname.Weaving, Description: messagekey.EffectWeaving, Harmful: true, Color: 0x78695A, Died: weavingDied, MobDied: mobDied(effectSite.weave)},
+		{ID: EffectOozing, Name: effectname.Oozing, Description: messagekey.EffectOozing, Harmful: true, Color: 0x99FFA3, Died: oozingDied, MobDied: mobDied(effectSite.ooze)},
+		{ID: EffectInfested, Name: effectname.Infested, Description: messagekey.EffectInfested, Harmful: true, Color: 0x8C9B8C, Hurt: infestedHurt, MobHurt: mobInfestedHurt},
+		{ID: EffectRaidOmen, Name: effectname.RaidOmen, Description: messagekey.EffectRaidOmen, Color: 0xDE4058, Tick: raidOmenTick, Expired: raidOmenExpired},
+		{ID: EffectBreathOfTheNautilus, Name: effectname.BreathOfTheNautilus, Description: messagekey.EffectCustomNautilus, Color: 0x00FFEE},
 		// Freezing makes freezing hurt more (actor/player/player_freeze.go).
-		{ID: EffectFreezing, Name: "freezing", Description: "effect.freezing", Color: 0x9FFFFF},
+		{ID: EffectFreezing, Name: effectname.Freezing, Description: messagekey.EffectFreezing, Color: 0x9FFFFF},
 	}
 }
 
