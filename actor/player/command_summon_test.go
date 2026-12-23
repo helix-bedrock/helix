@@ -141,3 +141,62 @@ func TestSummonChain(t *testing.T) {
 		t.Errorf("the blocks of the chain found %v entities, want %v", seen, want)
 	}
 }
+
+// TestSummonKnot has a summoned leash knot stay on a fence with nothing tied to it, go with the fence, and go
+// at once from anything else, a wall included, as measured on BDS 1.26.70.
+func TestSummonKnot(t *testing.T) {
+	t.Parallel()
+	p, d := summonWorld(t)
+	cases := []struct {
+		block string
+		up    float32
+		stays bool
+	}{
+		{blockname.OakFence, 0, true},
+		{blockname.NetherBrickFence, 0, true},
+		{blockname.OakFence, 0.45, true},
+		{blockname.OakFence, -0.45, true},
+		{blockname.OakFence, 0.5, false},
+		{blockname.OakFence, -0.7, false},
+		{blockname.CobblestoneWall, 0, false},
+		{blockname.FenceGate, 0, false},
+		{blockname.Stone, 0, false},
+	}
+	// A knot with nothing tied to it must outlive the check for that, which comes at least this often.
+	const checks = 2 * paintingCheck * (1 + paintingCheckSpread)
+	at := func(i int) cube.Pos { return cube.Pos{2 + i, 100, 8} }
+	onRegion(d, func(r *world.Region) {
+		for i, c := range cases {
+			setNamed(t, p, r, at(i), c.block, nil)
+			pos := floorCenter(at(i)).Add(mgl32.Vec3{0, c.up, 0})
+			if !p.s.CanSummon(leashKnotID) || !p.s.Summon(r, leashKnotID, pos, 0, "", "") {
+				t.Fatal("no knot was summoned")
+			}
+		}
+		knots := map[int]*LeashKnot{}
+		for _, e := range r.AppendEntities(nil) {
+			if k, ok := e.Owner().(*LeashKnot); ok {
+				knots[int(e.Position()[0])-2] = k
+			}
+		}
+		for i, c := range cases {
+			k := knots[i]
+			if k == nil {
+				t.Errorf("%s: the knot is not there in the tick it was summoned", c.block)
+				continue
+			}
+			for range int(checks) {
+				k.tick(k.entity)
+			}
+			if k.gone == c.stays {
+				t.Errorf("knot %v above the bottom of %s: gone %v, want %v", c.up, c.block, k.gone, !c.stays)
+			}
+		}
+		setNamed(t, p, r, at(0), blockname.Air, nil)
+		if k := knots[0]; k != nil {
+			if k.tick(k.entity); !k.gone {
+				t.Error("the knot stayed when its fence went")
+			}
+		}
+	})
+}

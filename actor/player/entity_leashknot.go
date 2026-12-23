@@ -7,8 +7,8 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/behavior"
+	"github.com/helix-bedrock/helix-data/blockfamily"
 	"github.com/helix-bedrock/helix-data/itemname"
-	"github.com/helix-bedrock/helix/block/attach"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
@@ -19,23 +19,25 @@ import (
 )
 
 // Leash knots on fences and walls, BDS 1.26.60's LeashKnot (a HangingActor).
-// A player who uses a fence or wall while holding leashed mobs ties every one of them within its leash preset's
+// A player who uses a fence while holding leashed mobs ties every one of them within its leash preset's
 // max distance of the fence's centre to the fence's knot, made if there is none
 // (LeashFenceKnotActor's bind, the fence's use; any item, and the use
 // counts only when a mob was tied), with the leashknot.place sound. The knot stands at the
 // block's x and z centre and its y + 0.25 (its setPos). Hitting or using it takes
-// it away with leashknot.break, and every mob tied to it drops its lead. Every
-// 80 to 120 ticks it checks its fence is still there (HangingActor's tick).
+// it away with leashknot.break, and every mob tied to it drops its lead. So does its fence going, in
+// the same tick, whatever took it. A knot goes once the last thing tied to it is let go, but one that
+// never held anything, as /summon makes it, stays on its fence.
 //
-// The blocks that take a knot are the ones BDS's block registration gives a
-// BlockLeashableDescription: every fence and every wall (not fence gates), all with the offset
-// (0, 12, 0) in sixteenths, which puts the knot at the block's centre and y + 0.25 (12/16 - 0.5,
-// as the fence use turns it into a position).
+// Only fences hold a knot. Measured on BDS 1.26.70: a knot summoned on a wall, a fence gate or a full
+// block is gone a tick later, and using a wall with a led mob ties nothing.
 
 const (
 	leashKnotID = "minecraft:leash_knot"
 	// leashKnotY is the knot's height above its block's bottom.
 	leashKnotY = 0.25
+	// leashKnotHold is how far above a knot's position the block it hangs on is looked for: on BDS 1.26.70 one summoned
+	// anywhere from half a block below its fence's bottom to just under half a block above it stays.
+	leashKnotHold = 0.5
 	// leashKnotSize is the knot's box, as the client draws it; not read from BDS.
 	leashKnotSize = 0.375
 )
@@ -46,9 +48,11 @@ type LeashKnot struct {
 	entity *world.Entity
 	saved  map[string]any
 	gone   bool
-	// check is how many ticks are left to the next look at its fence.
+	// check is the ticks until it next looks whether anything is still tied to it.
 	check int32
-	// empty is if nothing was tied to it at the last look, with everything around it there.
+	// held is set once something was tied to it: then it goes when nothing is.
+	held bool
+	// empty is if nothing was tied to it any more at the last look, with everything around it there.
 	empty bool
 }
 
@@ -94,12 +98,21 @@ func (s *Host) loadKnot(r *world.Region, at mcdb.ChunkPos, saved chunk.Entity) b
 }
 
 // block is the fence the knot is on.
-func (k *LeashKnot) block() cube.Pos { return world.BlockAt(k.entity.Position()) }
+func (k *LeashKnot) block() cube.Pos {
+	return world.BlockAt(k.entity.Position().Add(mgl32.Vec3{0, leashKnotHold, 0}))
+}
 
-// tick takes the knot away once its fence is gone.
+// holdsKnot reports whether a knot hangs on the block state block.
+func (s *Host) holdsKnot(block uint32) bool { return blockfamily.Fence.Has(s.reg.Blocks.Name(block)) }
+
+// tick takes the knot away once its fence is gone, or nothing is tied to it any more.
 func (k *LeashKnot) tick(e *world.Entity) {
 	r := e.Region()
 	if r == nil || k.gone {
+		return
+	}
+	if b, ok := r.Block(k.block(), 0); ok && !k.s.holdsKnot(b) {
+		k.Break(r)
 		return
 	}
 	if k.check--; k.check >= 0 {
@@ -108,16 +121,12 @@ func (k *LeashKnot) tick(e *world.Entity) {
 	low := int32(math.Floor(paintingCheck * (1 - paintingCheckSpread)))
 	high := int32(math.Ceil(paintingCheck * (1 + paintingCheckSpread)))
 	k.check = low + rand.Int32N(high-low) //nolint:gosec // a delay, not a secret
-	b, ok := r.Block(k.block(), 0)
-	if ok && !attach.FenceOrWall.Of(k.s.reg.Blocks, b) {
-		k.Break(r)
-		return
-	}
 	// What is tied to it may stand in a chunk that is still loading, as after a start: it is
 	// there only once every chunk a lead could reach ticks, so two looks in a row must agree.
 	at, g := e.Position(), float32(boatLeashChunkMargin)
-	was := k.empty
-	k.empty = boxTicking(r, at.Sub(mgl32.Vec3{g, g, g}), at.Add(mgl32.Vec3{g, g, g})) && !k.holds(r)
+	was, holding := k.empty, k.holds(r)
+	k.held = k.held || holding
+	k.empty = k.held && !holding && boxTicking(r, at.Sub(mgl32.Vec3{g, g, g}), at.Add(mgl32.Vec3{g, g, g}))
 	if was && k.empty {
 		k.removeIfEmpty(r)
 	}
@@ -129,7 +138,7 @@ func (k *LeashKnot) holds(r *world.Region) bool {
 	return len(k.s.leashedTo(r, id)) > 0 || len(k.s.boatsLeashedTo(r, id)) > 0
 }
 
-// removeIfEmpty takes the knot away, quietly, once no mob is tied to it.
+// removeIfEmpty takes the knot away, quietly, once nothing is tied to it any more.
 func (k *LeashKnot) removeIfEmpty(r *world.Region) {
 	if k.gone || k.holds(r) {
 		return
@@ -198,7 +207,7 @@ func (s *Host) boatsLeashedTo(r *world.Region, holder behavior.ID) []*Boat {
 func (s *Host) knotAt(r *world.Region, pos cube.Pos) *LeashKnot {
 	c := blockCenter(pos)
 	for _, e := range r.AppendEntitiesIn(nil, c[0]-1, c[2]-1, c[0]+1, c[2]+1) {
-		if k, ok := e.Owner().(*LeashKnot); ok && !k.gone && world.BlockAt(e.Position()) == pos {
+		if k, ok := e.Owner().(*LeashKnot); ok && !k.gone && k.block() == pos {
 			return k
 		}
 	}
@@ -208,7 +217,7 @@ func (s *Host) knotAt(r *world.Region, pos cube.Pos) *LeashKnot {
 // tieToFence is the fence's use: the player's leashed mobs near it go to its knot. True if
 // any was tied.
 func (p *Player) tieToFence(r *world.Region, u *BlockUse) bool {
-	if !attach.FenceOrWall.Of(p.s.reg.Blocks, u.Block) {
+	if !p.s.holdsKnot(u.Block) {
 		return false
 	}
 	me := actorOf(p.entity)
@@ -240,6 +249,7 @@ func (p *Player) tieToFence(r *world.Region, u *BlockUse) bool {
 		tied = true
 	}
 	if tied {
+		k.held = true
 		playSound(r, u.Pos, soundEvent{name: packet.SoundEventPlaceLeashKnot, pos: centre, extra: -1}, nil)
 	}
 	return tied
@@ -249,14 +259,15 @@ func (p *Player) tieToFence(r *world.Region, u *BlockUse) bool {
 // players at once, as BDS adds and sends a new actor straight away: added a tick later, the
 // mobs tied to it would name a holder that neither the region nor the client has yet.
 func (s *Host) newKnot(r *world.Region, pos cube.Pos) *LeashKnot {
+	return s.spawnKnot(r, mgl32.Vec3{float32(pos[0]) + 0.5, float32(pos[1]) + leashKnotY, float32(pos[2]) + 0.5})
+}
+
+// spawnKnot adds a knot to w at pos, which stays there only on a fence. Runs: as w's Add does.
+func (s *Host) spawnKnot(w world.Place, pos mgl32.Vec3) *LeashKnot {
 	k := &LeashKnot{s: s}
-	at := mgl32.Vec3{float32(pos[0]) + 0.5, float32(pos[1]) + leashKnotY, float32(pos[2]) + 0.5}
-	conf := k.config(s.newUniqueID(), s.runtimeIDs.Add(1), at)
-	if e, ok := r.AddEntityNow(conf); ok {
-		k.entity = e
-	} else {
-		k.entity = r.Dimension().AddEntity(conf)
-	}
+	// Set before the entity goes live: its region may tick it before Add returns.
+	k.entity = w.NewEntity(k.config(s.newUniqueID(), s.runtimeIDs.Add(1), pos))
+	w.Add(k.entity)
 	return k
 }
 

@@ -17,14 +17,14 @@ const (
 	summonedExperience = 1
 )
 
-// CanSummon reports a type Summon makes: every mob, the evoker's fang, boats and minecarts
+// CanSummon reports a type Summon makes: every mob, the evoker's fang, the leash knot, boats and minecarts
 // Helix has, and the projectiles whose definition is summonable (an arrow, not a wither skull).
 func (s *Host) CanSummon(typ string) bool {
 	if s.isProjectile(typ) {
 		t, ok := s.reg.EntityTypes.ByName(typ)
 		return ok && t.Summonable
 	}
-	return typ == nameEvokerFang || isVehicle(typ) || s.CanSpawnMob(typ)
+	return typ == nameEvokerFang || isVehicle(typ) || summonActors[typ] != nil || s.CanSpawnMob(typ)
 }
 
 // Summon adds what /summon names to w at pos, with event run in place of minecraft:entity_spawned when
@@ -67,8 +67,8 @@ func (s *Host) Summon(w world.Place, typ string, pos mgl32.Vec3, yaw float32, ev
 	return true
 }
 
-// summonActors makes what has a definition as mobs have, but is an actor of its own: lit TNT, an experience
-// orb and an End crystal. As mobs they did not do what theirs do, and a saved one came back as TNT that
+// summonActors makes what is an actor of its own and no mob: a leash knot, and lit TNT, an experience orb and
+// an End crystal, which have a definition as mobs have. As mobs they did not do what theirs do, and a saved one came back as TNT that
 // never explodes. Run: anywhere.
 var summonActors = map[string]func(s *Host, w world.Place, pos mgl32.Vec3, yaw float32, event string){
 	nameTNT: func(s *Host, w world.Place, pos mgl32.Vec3, _ float32, event string) {
@@ -85,6 +85,7 @@ var summonActors = map[string]func(s *Host, w world.Place, pos mgl32.Vec3, yaw f
 	entityname.EnderCrystal: func(s *Host, w world.Place, pos mgl32.Vec3, yaw float32, _ string) {
 		s.spawnEndCrystal(w, pos, world.Rotation{Yaw: yaw, HeadYaw: yaw}, nil)
 	},
+	leashKnotID: func(s *Host, w world.Place, pos mgl32.Vec3, _ float32, _ string) { s.spawnKnot(w, pos) },
 }
 
 // blastFuse is the fuse of TNT set off by an explosion, a random one between the configured two.
