@@ -1,6 +1,10 @@
 package vanilla
 
 import (
+	"slices"
+	"sync"
+
+	"github.com/helix-bedrock/helix-data/data"
 	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/command"
 	"github.com/helix-bedrock/helix/world"
@@ -19,28 +23,33 @@ var placeSpec = command.Spec{
 type placeFeatureName string
 
 // Type is the enum's name in BDS.
-func (placeFeatureName) Type() string { return "features" }
+func (placeFeatureName) Type() string { return string(data.EnumFeatures) }
 
 // Options are the features BDS lists.
-func (placeFeatureName) Options(command.Source) []string { return fullNames(placeFeatures[:]) }
+func (placeFeatureName) Options(command.Source) []string { return slices.Clone(placeWords().features) }
 
 // placeRuleName is a feature rule /place takes.
 type placeRuleName string
 
 // Type is the enum's name in BDS.
-func (placeRuleName) Type() string { return "featureRules" }
+func (placeRuleName) Type() string { return string(data.EnumFeatureRules) }
 
 // Options are the feature rules BDS lists.
-func (placeRuleName) Options(command.Source) []string { return fullNames(placeFeatureRules[:]) }
+func (placeRuleName) Options(command.Source) []string { return slices.Clone(placeWords().rules) }
 
-// fullNames are the names with minecraft: in front, the only way BDS takes them here.
-func fullNames(short []string) []string {
-	full := make([]string, len(short))
-	for i, n := range short {
-		full[i] = "minecraft:" + n
-	}
-	return full
+// placeNames are the names /place takes, with minecraft:, the only way BDS takes them here.
+type placeNames struct {
+	// features are the features, rules the feature rules, in BDS's order.
+	features, rules []string
 }
+
+// placeWords reads the names once. A list helix-data does not have is empty, and /place then
+// refuses every name.
+var placeWords = sync.OnceValue(func() placeNames {
+	features, _ := data.EnumFeatures.Values()
+	rules, _ := data.EnumFeatureRules.Values()
+	return placeNames{features: features, rules: rules}
+})
 
 // placeFeature is /place feature <feature> [position].
 type placeFeature struct {

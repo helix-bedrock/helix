@@ -74,7 +74,7 @@ func (c testForBlock) Run(src command.Source, out *command.Output) {
 	x, y, z := strconv.Itoa(pos[0]), strconv.Itoa(pos[1]), strconv.Itoa(pos[2])
 	switch {
 	case !want.SameType(s.h, got):
-		out.Fail("commands.testforblock.failed.tile", x, y, z, "%"+blockLangKey(blocks.Name(got)), "%"+blockLangKey(blocks.Name(want.ID)))
+		out.Fail("commands.testforblock.failed.tile", x, y, z, "%"+blocks.LangKey(got), "%"+blocks.LangKey(want.ID))
 	case !want.Matches(s.h, got):
 		out.Fail("commands.testforblock.failed.data", x, y, z)
 	default:
