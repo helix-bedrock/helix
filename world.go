@@ -29,6 +29,7 @@ import (
 	"github.com/helix-bedrock/helix/game/scoreboard"
 	"github.com/helix-bedrock/helix/game/tickingarea"
 	"github.com/helix-bedrock/helix/game/weather"
+	"github.com/helix-bedrock/helix/server/config"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/helix/world/generator"
 	"github.com/helix-bedrock/protocol/nbt"
@@ -120,7 +121,7 @@ func (s *Server) newLevel(ldat *leveldat.Data) {
 	ldat.LevelName = s.conf.LevelName
 	// What BDS reads for a world it has never started.
 	ldat.WorldStartCount = -1
-	ldat.RandomSeed = randomSeed()
+	ldat.RandomSeed = config.RandomSeed()
 	if s.conf.Seed != nil {
 		ldat.RandomSeed = *s.conf.Seed
 	}

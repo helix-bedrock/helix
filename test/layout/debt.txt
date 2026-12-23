@@ -140,7 +140,6 @@ file-min actor/player/player_zones.go 77
 file-min actor/player/structure_mob.go 58
 file-min actor/player/vehicle_hit.go 73
 file-min pluginallocs.go 53
-file-min seed.go 49
 file-min server/network/status.go 40
 file-min game/particle/particle.go 16
 file-min server/skin/plain.go 49

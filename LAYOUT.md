@@ -21,7 +21,7 @@ Folders:
   places (one generated `moved.go` each, written by `go run ./internal/forward`; `test/layout` checks them).
 - Top level: `world`, `world/generator` (the world types), `command`
   (the command system; Helix's built-in commands are `command/vanilla`), `cmd` (the programs).
-- Big types are split by topic. Root: `server.go` (start, stop), `config.go`, `transports.go` (logins),
+- Big types are split by topic. Root: `server.go` (start, stop), `config.go`,
   `servertick.go` (tick rate, clock), `servertuning.go`. `actor/mob`: `mob.go`, `runtime.go`, `components.go`
   (reads the definition), `movement.go`, `hurt.go`. `world`: `entity.go`, `entityload.go`,
   `entitychunk.go` (chunk and region changes), `entityindex.go` (lookups), `entitytick.go`,
@@ -34,7 +34,8 @@ Folders:
   ask the server), `mob_hurt.go`, `mob_show.go` (what clients are sent), `mob_player_actor.go`.
 
 - `helix` (root): `Server`, the main struct, and its `Config`.
-- `server/network`: transports (NetherNet, RakNet) and the login sequence as named,
+- `server/network`: transports (NetherNet, RakNet; `serve.go` opens a server's and adds the
+  checks of who is on it, `Guests`) and the login sequence as named,
   replaceable steps, in BDS 1.26.60's order.
 - `server/registry`: the one boot `Setup` (register, replace, delete) and the
   frozen tables. Blocks so far: dense state IDs, network hashes, a per-state
@@ -521,7 +522,7 @@ Folders:
   (`Region.ChunkHasBlock`); with none left the exit portal is built again, open, as BDS. Every build of the portal
   (`setExitPortal`) writes all its blocks first and updates neighbours after, so its torches are
   replaced without dropping.
-- `properties.go`: `Config.LoadProperties`, the server settings file in
+- `server/config`: `Properties` (behind `Config.LoadProperties`), the server settings file in
   BDS's server.properties format (`level-type`, `level-type-options` are
   Helix's own keys; `mob-spawning`, `Config.MobSpawning`, off by default, keeps mobs from spawning on their own whatever the world's domobspawning says; `achievements`, `Config.Achievements`, off by default and not in the written template, tells clients that achievements are on and starts the world with its cheats off whatever `allow-cheats` says (`achievements.go`: a new world is made survival instead of creative; a world last saved with cheats or a creative one gives none for good, kept as hasBeenLoadedInCreative in level.dat, but one that lost them and was last opened before 1.26.60 gets them back if it is no flat world, has no cheats, experiments or behaviour packs, is no editor project and does not make everyone an operator, as BDS; turning cheats on while running stops them until cheats are off again, and for good at the next start); `server-port` sets the RakNet port and the NetherNet signaling port together, so several servers can share a machine); cmd/helix reads it (`-config`), flags given on the
   command line win.

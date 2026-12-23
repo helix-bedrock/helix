@@ -4,6 +4,7 @@ import (
 	"log/slog"
 
 	"github.com/helix-bedrock/helix/block/circuit"
+	"github.com/helix-bedrock/helix/server/config"
 	"github.com/helix-bedrock/helix/server/network"
 	"github.com/helix-bedrock/helix/server/ops"
 	"github.com/helix-bedrock/helix/world"
@@ -220,3 +221,21 @@ func DefaultConfig() Config {
 		Generators: generator.Default(),
 	}
 }
+
+// LoadProperties reads the server settings file at path (server.properties)
+// into c. A missing file is written with c's values first, as BDS ships its
+// own. Keys the file leaves out keep c's values.
+func (c *Config) LoadProperties(path string) error {
+	return config.Properties{
+		Name: &c.Name, LevelName: &c.LevelName, MaxPlayers: &c.MaxPlayers,
+		OnlineMode: &c.OnlineMode, MobSpawning: &c.MobSpawning, Achievements: &c.Achievements, AllowCheats: &c.AllowCheats,
+		ViewDistance: &c.ViewDistance, TickDistance: &c.TickDistance, DefaultPermission: &c.DefaultPermission,
+		Seed: &c.Seed, WorldType: &c.WorldType, WorldTypeOptions: &c.WorldTypeOptions,
+		RakNetAddress: &c.RakNet.Address, NetherNetAddress: &c.NetherNet.Address,
+	}.Load(path)
+}
+
+// SeedFromText turns a level-seed value into a world seed as BDS does: a whole number is the
+// seed, any other text is hashed ([config.SeedFromText]). ok is false for an empty value,
+// which means a random seed.
+func SeedFromText(s string) (seed int64, ok bool) { return config.SeedFromText(s) }

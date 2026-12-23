@@ -35,7 +35,7 @@ Per-file detail is in [`LAYOUT.md`](LAYOUT.md): search it for the package or
 file you touch before changing it, and update its entry when behaviour changes.
 
 - root: `Server`, `Config`, `Setup` (boot builder), `world.go` + `worldformat.go`
-  (open the world, BDS conversion, `-export-bds`), `properties.go`; the plugin
+  (open the world, BDS conversion, `-export-bds`); the plugin
   system is `plugin.go` and `plugins.go`.
 - `world`: dimensions, regions, scheduler, chunks in memory, loading/saving.
 - `actor/player`: players and everything they touch, in one package because these types all need
@@ -58,7 +58,8 @@ file you touch before changing it, and update its entry when behaviour changes.
 - `server/`: plumbing: `network` (NetherNet/RakNet transports, login steps in
   BDS order), `registry` (boot `Setup`, frozen tables, `Vanilla` loads
   helix-data), `plugin` (who registered what), `task` (scheduler), `chat`,
-  `form`, `skin`, `ops` (operator list, permissions.json).
+  `form`, `skin`, `ops` (operator list, permissions.json),
+  `config` (server.properties, level-seed).
 - `block/circuit` (redstone, rails, bells,
   targets), `world/generator` (the world types).
 - Old import paths (`player`, `mob`, `circuit`, `server/particle`, `block/frostedice`,
