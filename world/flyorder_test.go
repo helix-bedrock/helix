@@ -56,7 +56,10 @@ func (g *stepGenerator) until(t *testing.T, what string, done func() bool) {
 // flight the whole view must be there. The flight waits for the chunks, not for a time, so a slow
 // computer makes no difference.
 func TestFlyerGetsChunksAhead(t *testing.T) {
-	const radius, moves = 8, 60
+	// most is how many chunks may be made after a move up to the one the player is in: one the
+	// worker had taken on before the move, one whose turn it was as the oldest load, then that one.
+	// When those two fall into the same move depends on the picks before, saves too.
+	const radius, moves, most = 8, 60, 3
 	for _, perMove := range []int{2, 7} {
 		gen := &stepGenerator{step: make(chan struct{}), done: make(chan struct{}), made: map[mcdb.ChunkPos]int{}}
 		d, db := openDimWith(t, vanillaRegistry(t), t.TempDir(), func(c *Config) { c.Generator, c.Workers = gen, 1 })
@@ -85,7 +88,7 @@ func TestFlyerGetsChunksAhead(t *testing.T) {
 			at[1]++
 			v.Move(at, radius)
 			waitFor(t, "the move", func() bool { return ask(func(*Region) bool { return v.lastCentre == at }) })
-			for range perMove {
+			for made := 0; made < perMove || made < most && !gen.has(at); made++ {
 				gen.step <- struct{}{}
 				<-gen.done
 			}
@@ -93,9 +96,9 @@ func TestFlyerGetsChunksAhead(t *testing.T) {
 				under++
 			}
 		}
-		t.Logf("%d chunks a move: the one the player got to had been made %d of %d times", perMove, under, moves)
+		t.Logf("%d chunks a move: the one the player got to had been made in time %d of %d times", perMove, under, moves)
 		if under < moves {
-			t.Errorf("%d chunks a move: the one the player got to had been made only %d of %d times", perMove, under, moves)
+			t.Errorf("%d chunks a move: the one the player got to had been made in time only %d of %d times", perMove, under, moves)
 		}
 		gen.until(t, "the whole view after the flight", whole)
 		v.Close()
