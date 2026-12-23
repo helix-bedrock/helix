@@ -71,8 +71,8 @@ func startClocks(ctx context.Context, w *World, n int) error {
 
 // clockStates looks the clock's states up.
 func clockStates(b *registry.Blocks) (clockBlocks, error) {
-	east, okE := withState(b, blockname.Observer, statename.MinecraftFacingDirection, "east")
-	west, okW := withState(b, blockname.Observer, statename.MinecraftFacingDirection, "west")
+	east, okE := withState(b, blockname.Observer, statename.MinecraftFacingDirection, statename.ValueEast)
+	west, okW := withState(b, blockname.Observer, statename.MinecraftFacingDirection, statename.ValueWest)
 	dust, okD := b.Block(blockname.RedstoneWire)
 	if !okE || !okW || !okD {
 		return clockBlocks{}, fmt.Errorf("sim: observer or redstone states missing")

@@ -154,7 +154,7 @@ func startMobs(_ context.Context, w *World, n int) error {
 // startClouds leaves n lingering Regeneration clouds at random spots, shaped as a thrown
 // lingering potion's.
 func startClouds(_ context.Context, w *World, n int) error {
-	spec, ok := w.Host.ProjectileSpec("minecraft:lingering_potion")
+	spec, ok := w.Host.ProjectileSpec(entityname.LingeringPotion)
 	if !ok || spec.Cloud == nil {
 		return fmt.Errorf("sim: lingering potions leave no cloud")
 	}
@@ -169,7 +169,7 @@ func startClouds(_ context.Context, w *World, n int) error {
 // and last cloudBombTicks, the worst case of a lingering cloud: every cow they touch takes
 // nothing from them, so the load stays the same from start to end.
 func startCloudBomb(_ context.Context, w *World, n int) error {
-	spec, ok := w.Host.ProjectileSpec("minecraft:lingering_potion")
+	spec, ok := w.Host.ProjectileSpec(entityname.LingeringPotion)
 	if !ok || spec.Cloud == nil {
 		return fmt.Errorf("sim: lingering potions leave no cloud")
 	}

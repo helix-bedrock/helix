@@ -75,10 +75,22 @@ func DefaultPolicy() Policy {
 	}
 }
 
+// Player models every client has.
+const (
+	// ModelHumanoid is the base every player model builds on.
+	ModelHumanoid = "geometry.humanoid"
+	// ModelWide is the player with wide arms.
+	ModelWide = "geometry.humanoid.custom"
+	// ModelSlim is the player with slim arms.
+	ModelSlim = "geometry.humanoid.customSlim"
+	// ModelCape is the cape.
+	ModelCape = "geometry.cape"
+)
+
 // BuiltInModels are the player models every client has: those in the game's own skin pack and its
 // base humanoid.
 func BuiltInModels() []string {
-	return []string{"geometry.humanoid", "geometry.humanoid.custom", "geometry.humanoid.customSlim", "geometry.cape"}
+	return []string{ModelHumanoid, ModelWide, ModelSlim, ModelCape}
 }
 
 // Apply checks s. It returns the skin to show and why s was not used as it is, if it was not.

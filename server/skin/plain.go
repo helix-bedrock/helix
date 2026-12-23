@@ -2,6 +2,9 @@ package skin
 
 import "github.com/helix-bedrock/protocol"
 
+// plainID is the ID of the plain skin.
+const plainID = "helix.plain"
+
 // plainSide is the sides of the plain skin.
 const plainSide = 64
 
@@ -41,8 +44,8 @@ func Plain() protocol.Skin {
 		}
 	}
 	return protocol.Skin{
-		SkinID: "helix.plain", FullID: "helix.plain",
-		SkinResourcePatch: []byte(`{"geometry":{"default":"geometry.humanoid.custom"}}`),
+		SkinID: plainID, FullID: plainID,
+		SkinResourcePatch: []byte(`{"geometry":{"default":"` + ModelWide + `"}}`),
 		SkinImageWidth:    plainSide, SkinImageHeight: plainSide, SkinData: data,
 		ArmSize: protocol.ArmSizeWide, Trusted: true, OverrideAppearance: true,
 	}

@@ -5,6 +5,8 @@ import (
 	"math"
 	"time"
 
+	"github.com/helix-bedrock/helix/world/generator"
+
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/protocol"
@@ -44,10 +46,10 @@ func botScenarios() []Scenario {
 		{Name: "standers", About: "n bots standing still, sending input 20 times a second as an idle client does", Unit: "bots", Bot: stander},
 		{Name: "breakers", About: "n creative bots each breaking two blocks a second on its own patch", Unit: "bots", Bot: creativeBreaker, BotMode: creative},
 		{Name: "miners", About: "n survival bots each mining blocks by hand on its own patch, server-side break time", Unit: "bots", Bot: survivalMiner, BotMode: player.GameModeSurvival},
-		{Name: "explorers", About: "n bots flying out from spawn over vanilla terrain and back: generation, loading, saving", Unit: "bots", Bot: explorer, BotMode: creative, WorldType: "vanilla"},
+		{Name: "explorers", About: "n bots flying out from spawn over vanilla terrain and back: generation, loading, saving", Unit: "bots", Bot: explorer, BotMode: creative, WorldType: generator.NameVanilla},
 		{
 			Name: "crowd", About: "everything at once over vanilla terrain: n bots, one in five exploring, with 3n cows, 10n items and n/2 lit TNT",
-			Unit: "bots", Size: crowdSize, Bot: crowdBot, BotMode: creative, Start: startCrowd, Tick: tickCrowd, WorldType: "vanilla",
+			Unit: "bots", Size: crowdSize, Bot: crowdBot, BotMode: creative, Start: startCrowd, Tick: tickCrowd, WorldType: generator.NameVanilla,
 		},
 		{Name: "joins", About: "n bots joining at once and leaving again, every ten seconds", Unit: "bots", Tick: tickJoins},
 	}

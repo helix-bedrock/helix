@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/helix-bedrock/helix-data/statename"
+
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/world"
@@ -67,7 +69,7 @@ func startChests(ctx context.Context, w *World, n int) error {
 // chestStates looks the machine's states and item up.
 func chestStates(w *World) (chestMachine, error) {
 	b := w.Server.Registry().Blocks
-	piston, okP := withState(b, blockname.StickyPiston, "facing_direction", pistonEast)
+	piston, okP := withState(b, blockname.StickyPiston, statename.FacingDirection, pistonEast)
 	chest, okC := b.Block(blockname.Chest)
 	power, okR := b.Block(blockname.RedstoneBlock)
 	if !okP || !okC || !okR {
