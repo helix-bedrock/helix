@@ -171,6 +171,8 @@ type enchantState struct {
 
 // craftAfter is what a craft does once its whole request has passed.
 type craftAfter struct {
+	// lockedMap is the map a lock made, to join the world's.
+	lockedMap *mapData
 	// levels are taken from the player.
 	levels int32
 	// newSeed gives the player a new enchanting seed.
@@ -191,6 +193,9 @@ type craftAfter struct {
 
 // afterCraft does what the request's craft left to do.
 func (p *Player) afterCraft(a craftAfter) {
+	if a.lockedMap != nil {
+		p.s.addMap(a.lockedMap)
+	}
 	if a.levels != 0 {
 		p.SetLevel(p.Level()-a.levels, p.ExperienceProgress())
 	}

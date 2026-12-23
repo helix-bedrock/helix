@@ -711,19 +711,7 @@ func (p *Player) carriesMap(id int64) bool {
 	return false
 }
 
-// lockedCopy copies a map under a new ID, locked (BDS's copyAndLockMap). Nil if there is no
-// map or the ID is taken.
-func (s *Host) lockedCopy(from, to int64) *mapData {
-	orig := s.mapByID(from)
-	if orig == nil || s.mapByID(to) != nil {
-		return nil
-	}
-	d := lockedClone(orig, to)
-	s.addMap(d)
-	return d
-}
-
-// lockedClone is a locked copy of orig under the ID to, not yet among the world's maps.
+// lockedClone is a locked copy of orig under the ID to (BDS's copyAndLockMap), not yet among the world's maps.
 func lockedClone(orig *mapData, to int64) *mapData {
 	orig.mu.Lock()
 	defer orig.mu.Unlock()

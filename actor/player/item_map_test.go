@@ -4,7 +4,10 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/helix/world"
+	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/mcdb"
 )
@@ -36,6 +39,43 @@ func TestLockedCopyRequestKeepsNoMap(t *testing.T) {
 	if n := len(p.s.maps.maps); n != 1 {
 		t.Fatalf("%d maps after 10 locked copy requests, want 1", n)
 	}
+}
+
+// TestRefusedLockKeepsNoMap checks a locked copy joins the world's maps only with the craft that makes it.
+func TestRefusedLockKeepsNoMap(t *testing.T) {
+	p, d := machineWorld(t)
+	p.flush, p.unsent = func() {}, func(packet.Packet) {}
+	p.s.maps = newMapStore(nil)
+	p.s.addMap(&mapData{id: 5, parent: -1, tracked: map[int64]*mapTracked{}})
+	recipe := specialRecipeID(t, p, mapLockCartography)
+	runIn(t, d, func(*world.Region) {
+		p.window.open, p.window.kind = true, ContainerCartography
+		p.inventory.ui[cartographyInputSlot] = withID(withTag(ItemStack{Name: itemname.FilledMap, Count: 1}, mapTagUUID, int64(5)), p.s.nextStackID)
+		p.inventory.ui[cartographyAdditionalSlot] = withID(ItemStack{Name: blockname.GlassPane, Count: 1}, p.s.nextStackID)
+		craft := &protocol.CraftRecipeStackRequestAction{RecipeNetworkID: recipe, NumberOfCrafts: 1}
+		use := func(container, slot byte) protocol.StackRequestAction {
+			a := &protocol.ConsumeStackRequestAction{}
+			a.Count, a.Source = 1, slotInfo(container, slot, p.inventory.ui[slot].netID)
+			return a
+		}
+		// The craft alone uses nothing up and takes nothing: refused.
+		if status := p.stackRequest(protocol.ItemStackRequest{RequestID: -1, Actions: []protocol.StackRequestAction{craft}}).Status; status == protocol.ItemStackResponseStatusOK {
+			t.Error("a craft that uses nothing was accepted")
+		}
+		if n := len(p.s.maps.maps); n != 1 {
+			t.Errorf("%d maps after a refused lock, want 1", n)
+		}
+		if status := p.stackRequest(protocol.ItemStackRequest{RequestID: -3, Actions: []protocol.StackRequestAction{
+			craft, use(protocol.ContainerCartographyInput, cartographyInputSlot), use(protocol.ContainerCartographyAdditional, cartographyAdditionalSlot),
+			take(1, slotInfo(containerCreatedOutput, createdOutputSlot, -3), slotInfo(containerCursor, cursorSlot, 0)),
+		}}).Status; status != protocol.ItemStackResponseStatusOK {
+			t.Errorf("locking a map: status %d", status)
+		}
+		made := p.s.mapByID(mapID(p.inventory.ui[cursorSlot]))
+		if len(p.s.maps.maps) != 2 || made == nil || !made.locked {
+			t.Errorf("%d maps after a lock, the item's is %v", len(p.s.maps.maps), made)
+		}
+	})
 }
 
 // TestMapMarkerSpinsInNether checks that a marker faces where the player does, but turns on its

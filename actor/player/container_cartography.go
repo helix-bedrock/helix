@@ -60,7 +60,7 @@ func (p *Player) useCartography(r *world.Region, u *BlockUse) bool {
 }
 
 // mapRecipeResult is the result of one of the map recipes from the items it is given, nil
-// for a UUID that is none of them.
+// for a UUID that is none of them. Locking is mapLock: it makes a map.
 func (s *Host) mapRecipeResult(recipe uuid.UUID) func([]ItemStack) (ItemStack, uint8) {
 	switch recipe {
 	case mapExtendRecipe:
@@ -71,8 +71,6 @@ func (s *Host) mapRecipeResult(recipe uuid.UUID) func([]ItemStack) (ItemStack, u
 		return s.mapClone
 	case mapUpgradeRecipe, mapUpgradeCartography:
 		return s.mapUpgrade
-	case mapLockCartography:
-		return s.mapLock
 	}
 	return nil
 }
@@ -179,8 +177,10 @@ func (s *Host) mapUpgrade(items []ItemStack) (ItemStack, uint8) {
 }
 
 // mapLock is map locking: a map that is not locked, with a glass pane, becomes a locked copy
-// under a new random ID, as BDS's assemble draws one.
-func (s *Host) mapLock(items []ItemStack) (ItemStack, uint8) {
+// under a new random ID, as BDS's assemble draws one. The copy joins the world's maps once the
+// request is accepted.
+func (p *Player) mapLock(items []ItemStack) (ItemStack, uint8) {
+	s := p.s
 	m, _, rest, ok := mapInputs(items)
 	n, pane := onlyOf(rest, blockname.GlassPane)
 	if !ok || !pane || n != 1 {
@@ -196,11 +196,12 @@ func (s *Host) mapLock(items []ItemStack) (ItemStack, uint8) {
 	if locked {
 		return ItemStack{}, protocol.ItemStackResponseStatusInvalidCraftRequest
 	}
-	var copied *mapData
-	for copied == nil {
-		copied = s.lockedCopy(d.id, rand.Int64N(mapLockedIDRange)) //nolint:gosec // an ID, not a secret
+	id := rand.Int64N(mapLockedIDRange) //nolint:gosec // an ID, not a secret
+	for s.mapByID(id) != nil {
+		id = rand.Int64N(mapLockedIDRange) //nolint:gosec // an ID, not a secret
 	}
-	out := withTag(mapResult(m), mapTagUUID, copied.id)
+	p.requests.craft.after.lockedMap = lockedClone(d, id)
+	out := withTag(mapResult(m), mapTagUUID, id)
 	out = withTag(out, mapTagInit, uint8(1))
 	out.Meta = mapMetaLocked
 	return out, protocol.ItemStackResponseStatusOK
@@ -295,6 +296,9 @@ func (p *Player) cartographyCraft(id uint32, times byte, name string) uint8 {
 func (p *Player) cartographyRecipe(id uint32, in, add ItemStack) (*crafting.Recipe, ItemStack, uint8) {
 	if u, special := p.s.Recipes().Special(id); special && p.hasRecipe(id) {
 		result := p.s.mapRecipeResult(u)
+		if u == mapLockCartography {
+			result = p.mapLock
+		}
 		if result == nil || u == mapExtendRecipe || u == mapCloneRecipe || u == mapUpgradeRecipe {
 			return nil, ItemStack{}, protocol.ItemStackResponseStatusFailedToFindRecipeByNetId
 		}
