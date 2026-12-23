@@ -2,7 +2,6 @@ package circuit_test
 
 import (
 	"testing"
-	"time"
 
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
@@ -88,32 +87,31 @@ func TestTorchClockHeldByRailRepeater(t *testing.T) {
 	})
 	w.pass(40)
 	dust := cube.Pos{0, y, 0}
-	lit := func() (on bool) {
-		w.run(func(r *world.Region) {
-			b, _ := r.Block(dust, 0)
-			sig, _ := w.reg.Blocks.States(b)["redstone_signal"].(int32)
-			on = sig != 0
-		})
-		return on
+	lit := func(r *world.Region) bool {
+		sig, _ := w.states(r, dust)["redstone_signal"].(int32)
+		return sig != 0
 	}
-	// pulses counts how often the dust comes on in the two seconds after a block is set.
+	// pulses counts how often the dust comes on in the 80 ticks after a block is set. It looks in
+	// every one of them: a pulse is over in a few.
 	pulses := func(pos cube.Pos, name string) int {
 		id := w.state(t, name, nil)
-		w.run(func(r *world.Region) { place(r, pos, id) })
-		n, was := 0, false
-		for range 80 {
-			on := lit()
+		n, looks, was := 0, 0, false
+		w.waitAfter(t, func(r *world.Region) { place(r, pos, id) }, func(r *world.Region) bool {
+			on := lit(r)
 			if on && !was {
 				n++
 			}
 			was = on
-			time.Sleep(25 * time.Millisecond)
-		}
+			looks++
+			return looks == 80
+		})
 		return n
 	}
-	if lit() {
-		t.Fatal("the dust is lit at rest")
-	}
+	w.run(func(r *world.Region) {
+		if lit(r) {
+			t.Fatal("the dust is lit at rest")
+		}
+	})
 	beside := cube.Pos{-1, y, 0}
 	for _, name := range []string{"minecraft:stone", "minecraft:air", "minecraft:stone", "minecraft:air"} {
 		if n := pulses(beside, name); n != 1 {
