@@ -60,7 +60,7 @@ type Table struct {
 const (
 	// wireDrowns marks water and flowing water: wire in such a block's liquid layer breaks.
 	wireDrowns uint8 = 1 << iota
-	// wireRests marks a block whose top face holds wire: a full hold, glowstone or a lamp.
+	// wireRests marks a block whose top face holds wire: a full hold.
 	wireRests
 )
 
@@ -200,8 +200,8 @@ var edgeless = map[string]bool{
 }
 
 // Holds reports whether face of block holds what asks it for kind. The centre kind is
-// Supports. Thin blocks (fences, walls, panes, bars, border blocks, decorated pots, chains,
-// rods, heads, grindstones), chests and turtle eggs hold the centre and any kinds only, while
+// Supports. Thin blocks (fences, walls, panes, bars, border blocks, decorated pots, sniffer
+// eggs, chains, rods, heads, grindstones), chests and turtle eggs hold the centre and any kinds only, while
 // a composter's rim, which holds no centre, holds the other kinds. Every other block answers
 // as for the centre kind.
 func (t *Table) Holds(block uint32, face cube.Face, kind Kind) bool {
@@ -214,8 +214,8 @@ func (t *Table) Holds(block uint32, face cube.Face, kind Kind) bool {
 	name := t.blocks.Name(block)
 	switch t.RuleOf(block) {
 	case data.SupportEnds:
-		// Of the blocks with this rule, only these two use the plain block's rule.
-		if kind == Edge && name != blockname.SnifferEgg && name != blockname.StructureBlock {
+		// Of the blocks with this rule, only the structure block uses the plain block's rule.
+		if kind == Edge && name != blockname.StructureBlock {
 			return false
 		}
 	case data.SupportChain, data.SupportRod, data.SupportSkull, data.SupportGrindstone:
@@ -392,7 +392,7 @@ func (t *Table) MayPlace(r *world.Region, pos cube.Pos, block uint32, clicked cu
 }
 
 // WireSurvives is BDS's canSurvive for redstone wire: no water in the block, and
-// below it a top face with a full hold, glowstone or a lamp.
+// below it a top face with a full hold.
 func (t *Table) WireSurvives(r *world.Region, pos cube.Pos) bool {
 	if b, ok := r.Block(pos, 1); ok && t.WireOf(b)&wireDrowns != 0 {
 		return false
@@ -412,11 +412,10 @@ func (t *Table) WireOf(block uint32) uint8 {
 // WireFlags works out the wire bits of a block state by its name and holds.
 func (t *Table) WireFlags(block uint32) uint8 {
 	var f uint8
-	n := t.blocks.Name(block)
 	if IsWater(t.blocks, block) {
 		f |= wireDrowns
 	}
-	if t.Holds(block, cube.FaceUp, Full) || n == blockname.Glowstone || n == blockname.RedstoneLamp || n == blockname.LitRedstoneLamp {
+	if t.Holds(block, cube.FaceUp, Full) {
 		f |= wireRests
 	}
 	return f
