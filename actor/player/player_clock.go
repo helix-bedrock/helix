@@ -25,6 +25,17 @@ func (s *Host) SetTime(time int32) {
 	s.SyncClocks()
 }
 
+// SetTimePaused stops the world's clock where it is, or lets it go on, and tells everyone online.
+// The dodaylightcycle game rule stays as it is: a clock that is not paused still stands without it.
+// The world keeps it. Runs: anywhere.
+func (s *Host) SetTimePaused(paused bool) {
+	if s.clock == nil {
+		return
+	}
+	s.clock.SetPaused(paused)
+	s.SyncClocks()
+}
+
 // clockRegistry is what BDS's join tells p of its clocks: all of them, with their markers, the
 // overworld's showing the time p sees.
 func (s *Host) clockRegistry(p *Player) *packet.SyncWorldClocks {

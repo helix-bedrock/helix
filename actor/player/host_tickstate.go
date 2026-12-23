@@ -67,9 +67,12 @@ func (s *Host) globalSimulates() bool {
 	return run
 }
 
-// clockPaused reports whether clients are told the clock stands still: while the world's
-// ticks are frozen or stepped. Runs: anywhere.
+// clockPaused reports whether clients are told the clock stands still: while it is paused, or the
+// world's ticks are frozen or stepped. Runs: anywhere.
 func (s *Host) clockPaused() bool {
+	if s.clock != nil && s.clock.Paused() {
+		return true
+	}
 	sched := s.ticks.sched.Load()
 	return sched != nil && sched.Frozen() && !sched.Sprinting()
 }

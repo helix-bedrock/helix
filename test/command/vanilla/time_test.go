@@ -47,8 +47,8 @@ func TestTimeOffers(t *testing.T) {
 		}
 	}
 	want := []string{
-		"add", "set", "set", "next", "previous", "stay", "query", "time", "daytime", "gametime", "day",
-		"of", "add", "of", "set", "of", "set", "next", "previous", "stay", "of", "query", "time",
+		"add", "set", "set", "next", "previous", "stay", "query", "time", "daytime", "gametime", "day", "pause", "resume",
+		"of", "add", "of", "set", "of", "set", "next", "previous", "stay", "of", "query", "time", "of", "pause", "of", "resume",
 	}
 	if !slices.Equal(offers, want) {
 		t.Errorf("/time offers %v, want %v", offers, want)

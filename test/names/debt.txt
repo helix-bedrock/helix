@@ -21,4 +21,3 @@ server/skin 28 # the table of keys a model file must spell as clients do is thei
 world 5
 world/generator 2
 world/level 2
-world/open 2

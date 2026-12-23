@@ -43,6 +43,48 @@ func TestClock(t *testing.T) {
 	}
 }
 
+// A paused clock stands whatever the game rule says, can be set, goes on from there, and is paused
+// again from what it was saved as.
+func TestClockPaused(t *testing.T) {
+	tick := int64(0)
+	ticks := func() int64 { return tick }
+	c := daytime.NewClock(ticks, 50, true)
+	pass := func(want int32) {
+		t.Helper()
+		if tick += 10; c.Time() != want {
+			t.Errorf("tick %d: time %d, want %d", tick, c.Time(), want)
+		}
+	}
+	c.SetPaused(true)
+	pass(50)
+	c.SetCycle(false)
+	c.SetCycle(true)
+	c.Set(100)
+	pass(100)
+	saved, err := c.Save()
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.SetPaused(false)
+	pass(110)
+	running, err := c.Save()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range []struct {
+		value  []byte
+		paused bool
+	}{{saved, true}, {running, false}, {nil, false}} {
+		c := daytime.NewClock(ticks, 7, true)
+		if err := c.LoadPaused(s.value); err != nil || c.Paused() != s.paused || c.Time() != 7 {
+			t.Errorf("loaded: %v, paused %v at %d, want %v at 7", err, c.Paused(), c.Time(), s.paused)
+		}
+	}
+	if err := c.LoadPaused([]byte{1}); err == nil {
+		t.Error("broken data was read")
+	}
+}
+
 func TestNextOccurrence(t *testing.T) {
 	for _, c := range []struct{ now, at, want int32 }{
 		{1000, 6000, 6000},

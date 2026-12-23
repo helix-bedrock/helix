@@ -3,6 +3,7 @@ package open
 import (
 	"errors"
 	"fmt"
+	"math"
 	"runtime/debug"
 
 	"github.com/helix-bedrock/helix/game/daytime"
@@ -11,11 +12,10 @@ import (
 	"github.com/helix-bedrock/helix/game/tickingarea"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/helix/world/level"
-	"github.com/helix-bedrock/protocol/nbt"
 	"github.com/helix-bedrock/world/convert"
 	"github.com/helix-bedrock/world/dbkey"
 	"github.com/helix-bedrock/world/mcdb"
-	"github.com/helix-bedrock/world/nbtkey"
+	"github.com/helix-bedrock/world/mcdb/leveldat"
 )
 
 // Close saves and closes the stores. Replaced stores are closed too:
@@ -101,20 +101,30 @@ func (w *World) saveSettings() {
 }
 
 // saveClock keeps the time as BDS does: the Time in level.dat, which is what it reads back, and
-// the WorldClocks key.
+// the WorldClocks key, which says whether the clock is paused.
 func (w *World) saveClock() error {
 	if w.Clock == nil {
 		return nil
 	}
-	time := w.Clock.Time()
-	w.db.LevelDat().Time = int64(time)
-	value, err := nbt.MarshalEncoding(map[string]any{"clocks": []any{map[string]any{
-		"IsPaused": uint8(0), nbtkey.Name: daytime.OverworldClockName, "Time": time,
-	}}}, nbt.LittleEndian)
+	w.db.LevelDat().Time = int64(w.Clock.Time())
+	value, err := w.Clock.Save()
 	if err != nil {
-		return fmt.Errorf("helix: encode world clocks: %w", err)
+		return fmt.Errorf("helix: %w", err)
 	}
 	return w.db.StoreLevel(dbkey.WorldClocks, value)
+}
+
+// openClock starts the world's clock at the time of level.dat, paused if it was. An unreadable
+// WorldClocks key is logged and leaves it running.
+func (w *World) openClock(ldat *leveldat.Data) {
+	w.Clock = daytime.NewClock(w.Scheduler.CurrentTick, int32(min(ldat.Time, math.MaxInt32)), ldat.DoDayLightCycle) //nolint:gosec // capped
+	value, err := w.db.LoadLevel(dbkey.WorldClocks)
+	if err != nil && !errors.Is(err, mcdb.ErrNotFound) {
+		w.conf.Log.Warn("world clocks unreadable; the clock runs", "err", err)
+	}
+	if err := w.Clock.LoadPaused(value); err != nil {
+		w.conf.Log.Warn("world clocks unreadable; the clock runs", "err", err)
+	}
 }
 
 // openScoreboard loads the world's scoreboard from its scoreboard key, as BDS keeps it. An

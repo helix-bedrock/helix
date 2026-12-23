@@ -4,11 +4,14 @@
 package daytime
 
 import (
+	"fmt"
 	"math"
 	"sync/atomic"
 
 	"github.com/helix-bedrock/helix-data/identifier"
 	"github.com/helix-bedrock/helix/game/direction"
+	"github.com/helix-bedrock/protocol/nbt"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // DayLength is the ticks in one day.
@@ -58,9 +61,12 @@ var Markers = [...]Marker{
 
 // clockState is the clock's reading at a world tick.
 type clockState struct {
-	time  int32
-	at    int64
-	cycle bool
+	// time is the clock's time at the world tick at.
+	time int32
+	at   int64
+	// cycle is the dodaylightcycle game rule, paused what /time pause and resume switch. The clock
+	// runs with the one on and the other off.
+	cycle, paused bool
 }
 
 // Clock is the overworld's clock. It is worked out from the world's tick rather than counted
@@ -81,7 +87,7 @@ func NewClock(ticks func() int64, time int32, cycle bool) *Clock {
 // Time returns the clock's time. It stops at the largest int32 rather than wrapping.
 func (c *Clock) Time() int32 {
 	s := c.state.Load()
-	if !s.cycle {
+	if !s.cycle || s.paused {
 		return s.time
 	}
 	t := int64(s.time) + c.ticks() - s.at
@@ -91,17 +97,77 @@ func (c *Clock) Time() int32 {
 	return int32(t) //nolint:gosec // range checked above
 }
 
-// Set changes the time.
-func (c *Clock) Set(time int32) {
-	c.state.Store(&clockState{time: time, at: c.ticks(), cycle: c.state.Load().cycle})
+// change replaces the reading with the one fn makes of it as it is now.
+func (c *Clock) change(fn func(s *clockState)) {
+	for {
+		old := c.state.Load()
+		s := clockState{time: c.Time(), at: c.ticks(), cycle: old.cycle, paused: old.paused}
+		fn(&s)
+		if c.state.CompareAndSwap(old, &s) {
+			return
+		}
+	}
 }
+
+// Set changes the time.
+func (c *Clock) Set(time int32) { c.change(func(s *clockState) { s.time = time }) }
 
 // Cycle reports whether days pass, the dodaylightcycle game rule.
 func (c *Clock) Cycle() bool { return c.state.Load().cycle }
 
 // SetCycle starts or stops days passing.
-func (c *Clock) SetCycle(on bool) {
-	c.state.Store(&clockState{time: c.Time(), at: c.ticks(), cycle: on})
+func (c *Clock) SetCycle(on bool) { c.change(func(s *clockState) { s.cycle = on }) }
+
+// Paused reports whether the clock was paused by itself, beside the dodaylightcycle game rule.
+func (c *Clock) Paused() bool { return c.state.Load().paused }
+
+// SetPaused stops the clock where it is, or lets it go on from there when the game rule does. The
+// world keeps it.
+func (c *Clock) SetPaused(on bool) { c.change(func(s *clockState) { s.paused = on }) }
+
+// Tags of the world's clocks as BDS saves them.
+const (
+	// tagClocks is the list of clocks, each with its name (nbtkey.Name).
+	tagClocks = "clocks"
+	// tagPaused says a clock is paused, and tagTime is its time (TAG_Long).
+	tagPaused = "IsPaused"
+	tagTime   = "Time"
+)
+
+// Save encodes the clock as BDS saves the world's clocks.
+func (c *Clock) Save() ([]byte, error) {
+	var paused uint8
+	if c.Paused() {
+		paused = 1
+	}
+	value, err := nbt.MarshalEncoding(map[string]any{tagClocks: []any{map[string]any{
+		tagPaused: paused, nbtkey.Name: OverworldClockName, tagTime: int64(c.Time()),
+	}}}, nbt.LittleEndian)
+	if err != nil {
+		return nil, fmt.Errorf("daytime: encode clocks: %w", err)
+	}
+	return value, nil
+}
+
+// LoadPaused pauses the clock if value, what Save made, says so. The time is not read from it: the
+// world's level.dat has it, as for BDS. An empty value leaves the clock running.
+func (c *Clock) LoadPaused(value []byte) error {
+	if len(value) == 0 {
+		return nil
+	}
+	var saved map[string]any
+	if err := nbt.UnmarshalEncoding(value, &saved, nbt.LittleEndian); err != nil {
+		return fmt.Errorf("daytime: read clocks: %w", err)
+	}
+	clocks, _ := saved[tagClocks].([]any)
+	for _, v := range clocks {
+		clock, _ := v.(map[string]any)
+		if clock[nbtkey.Name] == OverworldClockName {
+			paused, _ := clock[tagPaused].(uint8)
+			c.SetPaused(paused != 0)
+		}
+	}
+	return nil
 }
 
 // tableScale turns radians into steps of BDS's sine table, which all of this is read through.

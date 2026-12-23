@@ -143,3 +143,23 @@ func TestLevelKeysSavedAfterFullDisk(t *testing.T) {
 		}
 	}
 }
+
+// TestPausedClockStaysPaused checks that a world keeps whether its clock is paused.
+func TestPausedClockStaysPaused(t *testing.T) {
+	dir := t.TempDir()
+	for _, paused := range []bool{true, false} {
+		w := opened(t, dir, "Clock", false)
+		w.Clock.Set(3000)
+		w.Clock.SetPaused(paused)
+		if err := w.Close(); err != nil {
+			t.Fatal(err)
+		}
+		w = opened(t, dir, "Clock", false)
+		if w.Clock.Paused() != paused || w.Clock.Time() < 3000 || paused && w.Clock.Time() != 3000 {
+			t.Errorf("opened again: paused %v at %d, want paused %v from 3000", w.Clock.Paused(), w.Clock.Time(), paused)
+		}
+		if err := w.Close(); err != nil {
+			t.Fatal(err)
+		}
+	}
+}

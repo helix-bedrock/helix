@@ -9,7 +9,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"math"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -206,7 +205,7 @@ func (w *World) Open() error {
 	w.Scheduler.SetPanicHandler(w.conf.OnPanic)
 	w.Scheduler.SetSprintTimeout(w.conf.SprintTimeout)
 	w.Scheduler.SetCurrentTick(ldat.CurrentTick)
-	w.Clock = daytime.NewClock(w.Scheduler.CurrentTick, int32(min(ldat.Time, math.MaxInt32)), ldat.DoDayLightCycle) //nolint:gosec // capped
+	w.openClock(ldat)
 	if err := w.openOverworld(worldType, gt, ldat.RandomSeed, ldat.FlatWorldLayers, ldat.RandomTickSpeed, ldat.DoFireTick, isNew); err != nil {
 		w.Scheduler.Close()
 		_ = db.Close()

@@ -13,16 +13,16 @@ import (
 	"github.com/helix-bedrock/helix/game/daytime"
 )
 
-// /time as BDS 1.26.70 has it: set, add and query for the world's clock, and the same after
-// "of <clock>" for the clock named, of which there is one, the overworld's. Messages and rules
-// were checked on the running server. pause and resume are not built: they stop a clock beside
-// the dodaylightcycle game rule, which the world does not save yet.
+// /time as BDS 1.26.70 has it: set, add, query, pause and resume for the world's clock, and the same after
+// "of <clock>" for the clock named, of which there is one, the overworld's. pause and resume stop
+// it and let it go on, whatever the dodaylightcycle game rule says. Messages and rules were checked on
+// the running server.
 
 var timeSpec = command.Spec{
 	Name: commandname.Time, Permission: command.GameDirectors,
 	Overloads: []command.Runnable{
-		timeAdd{}, timeSet{}, timeSetMarker{}, timeQuery{},
-		timeOfAdd{}, timeOfSet{}, timeOfSetMarker{}, timeOfQuery{},
+		timeAdd{}, timeSet{}, timeSetMarker{}, timeQuery{}, timePause{}, timeResume{},
+		timeOfAdd{}, timeOfSet{}, timeOfSetMarker{}, timeOfQuery{}, timeOfPause{}, timeOfResume{},
 	},
 }
 
@@ -51,6 +51,16 @@ type timeQuery struct {
 	Time  timeQueried     `cmd:"time"`
 }
 
+// timePause is /time pause.
+type timePause struct {
+	Pause command.Literal `cmd:"pause"`
+}
+
+// timeResume is /time resume.
+type timeResume struct {
+	Resume command.Literal `cmd:"resume"`
+}
+
 // ofClock starts the forms for one clock: of <clockName>.
 type ofClock struct {
 	Of    command.Literal `cmd:"of"`
@@ -73,6 +83,18 @@ type timeOfSet struct {
 type timeOfAdd struct {
 	Clock ofClock `cmd:",inline"`
 	Add   timeAdd `cmd:",inline"`
+}
+
+// timeOfPause is /time of <clockName> pause.
+type timeOfPause struct {
+	Clock ofClock   `cmd:",inline"`
+	Pause timePause `cmd:",inline"`
+}
+
+// timeOfResume is /time of <clockName> resume.
+type timeOfResume struct {
+	Clock  ofClock    `cmd:",inline"`
+	Resume timeResume `cmd:",inline"`
 }
 
 // timeOfQuery is /time of <clockName> query time.
@@ -222,6 +244,40 @@ func (c timeQuery) Run(src command.Source, out *command.Output) {
 		out.Success(messagekey.CommandsTimeQueryDay, itoa(clock.Time()/daytime.DayLength))
 	default:
 		out.Success(messagekey.CommandsTimeQueryDaytime, itoa(clock.Time()%daytime.DayLength))
+	}
+}
+
+// setPaused stops the clock or lets it go on and tells its time, also when it did so already.
+func setPaused(src command.Source, out *command.Output, paused bool, message string) {
+	h, clock := worldClock(src, out)
+	if h == nil {
+		return
+	}
+	h.SetTimePaused(paused)
+	out.Success(message, daytime.OverworldClockName, itoa(clock.Time()))
+}
+
+// Run stops the clock.
+func (timePause) Run(src command.Source, out *command.Output) {
+	setPaused(src, out, true, messagekey.CommandsTimeClockPaused)
+}
+
+// Run lets the clock go on.
+func (timeResume) Run(src command.Source, out *command.Output) {
+	setPaused(src, out, false, messagekey.CommandsTimeClockResumed)
+}
+
+// Run stops the clock named.
+func (c timeOfPause) Run(src command.Source, out *command.Output) {
+	if c.Clock.exists(out) {
+		c.Pause.Run(src, out)
+	}
+}
+
+// Run lets the clock named go on.
+func (c timeOfResume) Run(src command.Source, out *command.Output) {
+	if c.Clock.exists(out) {
+		c.Resume.Run(src, out)
 	}
 }
 
