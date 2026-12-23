@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/helix-bedrock/helix-data/data"
 	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/command"
 )
@@ -37,14 +38,11 @@ var inputKinds = map[inputPermission]inputKind{
 }
 
 // Type is the enum's name in BDS.
-func (inputPermission) Type() string { return "permission" }
+func (inputPermission) Type() string { return string(data.EnumInputPermissions) }
 
 // Options are the inputs, in BDS's order.
 func (inputPermission) Options(command.Source) []string {
-	return []string{
-		"camera", "movement", "jump", "lateral_movement", "sneak", "dismount", "mount", "move_backward",
-		"move_forward", "move_left", "move_right",
-	}
+	return enumWords(data.EnumInputPermissions)
 }
 
 // inputState is whether an input works.

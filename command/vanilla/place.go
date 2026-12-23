@@ -1,9 +1,6 @@
 package vanilla
 
 import (
-	"slices"
-	"sync"
-
 	"github.com/helix-bedrock/helix-data/data"
 	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/command"
@@ -26,7 +23,7 @@ type placeFeatureName string
 func (placeFeatureName) Type() string { return string(data.EnumFeatures) }
 
 // Options are the features BDS lists.
-func (placeFeatureName) Options(command.Source) []string { return slices.Clone(placeWords().features) }
+func (placeFeatureName) Options(command.Source) []string { return enumWords(data.EnumFeatures) }
 
 // placeRuleName is a feature rule /place takes.
 type placeRuleName string
@@ -35,21 +32,7 @@ type placeRuleName string
 func (placeRuleName) Type() string { return string(data.EnumFeatureRules) }
 
 // Options are the feature rules BDS lists.
-func (placeRuleName) Options(command.Source) []string { return slices.Clone(placeWords().rules) }
-
-// placeNames are the names /place takes, with minecraft:, the only way BDS takes them here.
-type placeNames struct {
-	// features are the features, rules the feature rules, in BDS's order.
-	features, rules []string
-}
-
-// placeWords reads the names once. A list helix-data does not have is empty, and /place then
-// refuses every name.
-var placeWords = sync.OnceValue(func() placeNames {
-	features, _ := data.EnumFeatures.Values()
-	rules, _ := data.EnumFeatureRules.Values()
-	return placeNames{features: features, rules: rules}
-})
+func (placeRuleName) Options(command.Source) []string { return enumWords(data.EnumFeatureRules) }
 
 // placeFeature is /place feature <feature> [position].
 type placeFeature struct {

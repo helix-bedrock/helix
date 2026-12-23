@@ -5,8 +5,11 @@
 package vanilla
 
 import (
+	"slices"
 	"strconv"
+	"sync"
 
+	"github.com/helix-bedrock/helix-data/data"
 	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/command"
 )
@@ -196,3 +199,18 @@ func onEach(src command.Source, out *command.Output, targets []*player.Player, f
 		})
 	}
 }
+
+// enumLists reads the lists of the vanilla enums that are game data, once. A list helix-data does
+// not have is empty, and its command then refuses every word.
+var enumLists = sync.OnceValue(func() map[data.CommandEnum][]string {
+	lists := map[data.CommandEnum][]string{}
+	for _, e := range [...]data.CommandEnum{
+		data.EnumFeatures, data.EnumFeatureRules, data.EnumDamageCauses, data.EnumInputPermissions, data.EnumStructures,
+	} {
+		lists[e], _ = e.Values()
+	}
+	return lists
+})
+
+// enumWords are the words of an enum of enumLists in BDS's order, in a slice of the caller's own.
+func enumWords(e data.CommandEnum) []string { return slices.Clone(enumLists()[e]) }

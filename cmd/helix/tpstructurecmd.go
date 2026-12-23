@@ -306,8 +306,8 @@ func (t *terrainReader) surface(x, z int32) (cube.Pos, bool) {
 // tpStructureNames are the names /tpstructure suggests: /locate's structures, without the
 // minecraft: prefix.
 func tpStructureNames() []string {
-	names := make([]string, 0, len(vanilla.LocateStructures))
-	for _, n := range vanilla.LocateStructures {
+	names := make([]string, 0, len(vanilla.LocateStructures()))
+	for _, n := range vanilla.LocateStructures() {
 		names = append(names, strings.TrimPrefix(n, "minecraft:"))
 	}
 	return names

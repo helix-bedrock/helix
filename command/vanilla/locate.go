@@ -6,6 +6,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/helix-bedrock/helix-data/data"
+	"github.com/helix-bedrock/helix-data/identifier"
 	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/command"
 	"github.com/helix-bedrock/helix/world"
@@ -25,24 +27,8 @@ var locateSpec = command.Spec{
 	Overloads: []command.Runnable{locateStructure{}, locateBiome{}},
 }
 
-// LocateStructures are the names of /locate structure, in BDS's order: the values of its
-// StructureFeature list.
-var LocateStructures = []string{
-	"minecraft:end_city", "minecraft:fortress", "minecraft:mineshaft", "minecraft:monument",
-	"minecraft:stronghold", "minecraft:temple", "minecraft:village", "minecraft:mansion",
-	"minecraft:shipwreck", "minecraft:buried_treasure", "minecraft:ruins",
-	"minecraft:pillager_outpost", "minecraft:ruined_portal", "minecraft:bastion_remnant",
-	"minecraft:ancient_city", "minecraft:trail_ruins", "minecraft:trial_chambers",
-	"minecraft:abandoned_camp_birch_forest", "minecraft:abandoned_camp_bamboo_jungle",
-	"minecraft:abandoned_camp_cherry_grove", "minecraft:abandoned_camp_dappled_forest",
-	"minecraft:abandoned_camp_extreme_hills_plus_trees", "minecraft:abandoned_camp_flower_forest",
-	"minecraft:abandoned_camp_pale_garden", "minecraft:abandoned_camp_swampland",
-	"minecraft:abandoned_camp_birch_forest_mutated", "minecraft:abandoned_camp_cold_taiga",
-	"minecraft:abandoned_camp_forest", "minecraft:abandoned_camp_jungle_edge",
-	"minecraft:abandoned_camp_meadow", "minecraft:abandoned_camp_mega_taiga",
-	"minecraft:abandoned_camp_mesa_plateau_stone", "minecraft:abandoned_camp_redwood_taiga_mutated",
-	"minecraft:abandoned_camp_savanna", "minecraft:abandoned_camp_taiga",
-}
+// LocateStructures are the names of /locate structure, in BDS's order.
+func LocateStructures() []string { return enumWords(data.EnumStructures) }
 
 // locateAliases are the old one-word names BDS still takes for a structure.
 var locateAliases = map[string]string{
@@ -54,12 +40,12 @@ var locateAliases = map[string]string{
 // (village and minecraft:village are minecraft:village; old names such as endcity are
 // taken too); false for a word that is no structure.
 func LocateStructureName(word string) (string, bool) {
-	w := strings.TrimPrefix(strings.ToLower(word), "minecraft:")
+	w := identifier.Short(strings.ToLower(word))
 	if a, ok := locateAliases[w]; ok {
 		w = a
 	}
-	name := "minecraft:" + w
-	for _, n := range LocateStructures {
+	name := identifier.Prefix + w
+	for _, n := range LocateStructures() {
 		if n == name {
 			return name, true
 		}
@@ -72,13 +58,13 @@ func LocateStructureName(word string) (string, bool) {
 type structureFeature string
 
 // Type is the list's name in BDS.
-func (structureFeature) Type() string { return "StructureFeature" }
+func (structureFeature) Type() string { return string(data.EnumStructures) }
 
 // Dynamic makes the list a soft enum, as BDS sends it.
 func (structureFeature) Dynamic() {}
 
 // Options are the structure names.
-func (structureFeature) Options(command.Source) []string { return LocateStructures }
+func (structureFeature) Options(command.Source) []string { return LocateStructures() }
 
 // locateStructureWord is BDS's LocateSubcommandStructure list, the one word "structure".
 type locateStructureWord string

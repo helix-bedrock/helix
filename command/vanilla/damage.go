@@ -1,6 +1,7 @@
 package vanilla
 
 import (
+	"github.com/helix-bedrock/helix-data/data"
 	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/command"
 )
@@ -16,17 +17,11 @@ var damageSpec = command.Spec{
 type damageCause string
 
 // Type is the enum's name in BDS.
-func (damageCause) Type() string { return "DamageCause" }
+func (damageCause) Type() string { return string(data.EnumDamageCauses) }
 
 // Options are the causes, in BDS's order.
 func (damageCause) Options(command.Source) []string {
-	return []string{
-		"piston", "lava", "campfire", "fire", "anvil", "magma", "soul_campfire", "falling_block", "wither",
-		"fireworks", "thorns", "none", "entity_attack", "contact", "fly_into_wall", "projectile", "fire_tick",
-		"charging", "stalactite", "lightning", "drowning", "entity_explosion", "magic", "self_destruct",
-		"freezing", "override", "void", "starve", "suffocation", "stalagmite", "fall", "temperature",
-		"ram_attack", "block_explosion", "sonic_boom", "mace_smash",
-	}
+	return enumWords(data.EnumDamageCauses)
 }
 
 // damagePlain is /damage <target> <amount> [cause].
