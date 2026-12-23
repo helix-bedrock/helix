@@ -135,7 +135,7 @@ func (t *Ticker) growthSpeed(r *world.Region, pos cube.Pos, block uint32) float3
 	}
 	diagonal := same(-1, -1) || same(1, -1) || same(1, 1) || same(-1, 1)
 	if diagonal || (same(-1, 0) || same(1, 0)) && (same(0, -1) || same(0, 1)) {
-		speed *= nearCrop
+		speed *= NearCrop
 	}
 	return speed
 }

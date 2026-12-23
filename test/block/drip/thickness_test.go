@@ -1,10 +1,11 @@
-package drip
+package drip_test
 
 import (
 	"testing"
 
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/statename"
+	"github.com/helix-bedrock/helix/block/drip"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 )
@@ -24,7 +25,7 @@ func TestThickness(t *testing.T) {
 			if hanging {
 				h = 1
 			}
-			th := Thickness(r, b, pos, blockname.PointedDripstone, hanging, merge)
+			th := drip.Thickness(r, b, pos, blockname.PointedDripstone, hanging, merge)
 			id, ok := b.StateID(blockname.PointedDripstone, map[string]any{statename.Hanging: h, statename.DripstoneThickness: th})
 			if !ok {
 				t.Fatal("no dripstone state")
@@ -32,7 +33,7 @@ func TestThickness(t *testing.T) {
 			put(pos, id)
 		}
 		check := func(pos cube.Pos, want string) {
-			if got := pieceAt(r, b, pos).thickness; got != want {
+			if got := drip.PieceAt(r, b, pos).Thickness; got != want {
 				fail = append(fail, pos.String()+": "+got+", want "+want)
 			}
 		}

@@ -1,4 +1,4 @@
-package drip
+package drip_test
 
 import (
 	"testing"
@@ -49,7 +49,7 @@ func TestMagmaMelts(t *testing.T) {
 		melt := func(pos cube.Pos) uint32 {
 			before := at(pos.Side(cube.FaceUp))
 			for range 400 {
-				tk.tickMagma(r, pos, magma)
+				tk.TickMagma(r, pos, magma)
 				if now := at(pos.Side(cube.FaceUp)); now != before {
 					return now
 				}
@@ -91,7 +91,7 @@ func TestMagmaMelts(t *testing.T) {
 		put(p, magma)
 		put(p.Side(cube.FaceUp), icicle(0, 1))
 		for range 400 {
-			tk.tickMagma(r, p, magma)
+			tk.TickMagma(r, p, magma)
 		}
 		if len(falls.fell)+len(falls.broke) != 0 {
 			fail = "a root icicle melted"
@@ -99,7 +99,7 @@ func TestMagmaMelts(t *testing.T) {
 		}
 		put(p.Side(cube.FaceUp), icicle(1, 0))
 		for i := 0; i < 400 && len(falls.fell) == 0; i++ {
-			tk.tickMagma(r, p, magma)
+			tk.TickMagma(r, p, magma)
 		}
 		if len(falls.fell) == 0 || falls.fell[0] != p.Side(cube.FaceUp) {
 			fail = "a hanging icicle tip did not fall"

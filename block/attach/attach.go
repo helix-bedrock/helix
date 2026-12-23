@@ -53,7 +53,7 @@ type Table struct {
 	ruleNames []string
 	// wire is, per block state ID known at New, what redstone wire's canSurvive reads of
 	// it: wireDrowns on the liquid layer, wireRests below the wire. A state past its end
-	// goes through wireFlags by name.
+	// goes through WireFlags by name.
 	wire []uint8
 }
 
@@ -105,7 +105,7 @@ func New(blocks *registry.Blocks) (*Table, error) {
 	}
 	t.wire = make([]uint8, blocks.Count())
 	for id := range t.wire {
-		t.wire[id] = t.wireFlags(uint32(id)) //nolint:gosec // a block state ID
+		t.wire[id] = t.WireFlags(uint32(id)) //nolint:gosec // a block state ID
 	}
 	return t, nil
 }
@@ -118,8 +118,8 @@ func nameSet(names []string) map[string]bool {
 	return set
 }
 
-// ruleOf is the support rule of block's name, "" for none.
-func (t *Table) ruleOf(block uint32) string {
+// RuleOf is the support rule of block's name, "" for none.
+func (t *Table) RuleOf(block uint32) string {
 	if int(block) < len(t.rule) {
 		return t.ruleNames[t.rule[block]]
 	}
@@ -129,7 +129,7 @@ func (t *Table) ruleOf(block uint32) string {
 // Supports reports whether face of block holds what is attached to it.
 func (t *Table) Supports(block uint32, face cube.Face) bool {
 	states := t.blocks.States(block)
-	switch t.ruleOf(block) {
+	switch t.RuleOf(block) {
 	case "all":
 		return true
 	case "top":
@@ -213,7 +213,7 @@ func (t *Table) Holds(block uint32, face cube.Face, kind Kind) bool {
 		return t.Supports(block, face) && t.Holds(block, face, Edge)
 	}
 	name := t.blocks.Name(block)
-	switch t.ruleOf(block) {
+	switch t.RuleOf(block) {
 	case "ends":
 		// Of the blocks with this rule, only these two use the plain block's rule.
 		if kind == Edge && name != blockname.SnifferEgg && name != blockname.StructureBlock {
@@ -395,23 +395,23 @@ func (t *Table) MayPlace(r *world.Region, pos cube.Pos, block uint32, clicked cu
 // WireSurvives is BDS's canSurvive for redstone wire: no water in the block, and
 // below it a top face with a full hold, glowstone or a lamp.
 func (t *Table) WireSurvives(r *world.Region, pos cube.Pos) bool {
-	if b, ok := r.Block(pos, 1); ok && t.wireOf(b)&wireDrowns != 0 {
+	if b, ok := r.Block(pos, 1); ok && t.WireOf(b)&wireDrowns != 0 {
 		return false
 	}
 	b, ok := r.Block(pos.Side(cube.FaceDown), 0)
-	return ok && t.wireOf(b)&wireRests != 0
+	return ok && t.WireOf(b)&wireRests != 0
 }
 
-// wireOf is the wire bits of a block state: from the table, or by name past its end.
-func (t *Table) wireOf(block uint32) uint8 {
+// WireOf is the wire bits of a block state: from the table, or by name past its end.
+func (t *Table) WireOf(block uint32) uint8 {
 	if int(block) < len(t.wire) {
 		return t.wire[block]
 	}
-	return t.wireFlags(block)
+	return t.WireFlags(block)
 }
 
-// wireFlags works out the wire bits of a block state by its name and holds.
-func (t *Table) wireFlags(block uint32) uint8 {
+// WireFlags works out the wire bits of a block state by its name and holds.
+func (t *Table) WireFlags(block uint32) uint8 {
 	var f uint8
 	n := t.blocks.Name(block)
 	if n == blockname.Water || n == blockname.FlowingWater {
@@ -597,9 +597,9 @@ func (t *Table) hasRule(name string) bool {
 		isCarpet(name) || name == blockname.FlowerPot || isFrame(name) || isCluster(name) || isHangingSign(name) || t.kinds[name] != ""
 }
 
-// survives reports whether the block at pos still has its holder after the block
+// Survives reports whether the block at pos still has its holder after the block
 // at from changed. A holder in a chunk that is not loaded counts as there.
-func (t *Table) survives(r *world.Region, pos, from cube.Pos, block uint32) bool {
+func (t *Table) Survives(r *world.Region, pos, from cube.Pos, block uint32) bool {
 	if int(block) < len(t.ruled) && !t.ruled[block] {
 		return true
 	}
@@ -684,7 +684,7 @@ func NewTicker(table *Table, fall FallFunc, next world.BlockTicker) *Ticker {
 
 // NeighbourChanged breaks a block whose holder is gone.
 func (t *Ticker) NeighbourChanged(r *world.Region, pos, from cube.Pos, block uint32, layer uint8) {
-	if layer == 0 && !t.table.survives(r, pos, from, block) {
+	if layer == 0 && !t.table.Survives(r, pos, from, block) {
 		t.fall(r, pos, block)
 		return
 	}

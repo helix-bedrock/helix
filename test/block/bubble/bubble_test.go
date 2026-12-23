@@ -1,10 +1,12 @@
-package bubble
+package bubble_test
 
 import (
 	"testing"
 	"time"
 
 	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
+	"github.com/helix-bedrock/helix/block/bubble"
 	"github.com/helix-bedrock/helix/block/liquid"
 	"github.com/helix-bedrock/helix/internal/regiontest"
 	"github.com/helix-bedrock/helix/server/registry"
@@ -16,7 +18,7 @@ import (
 
 // testWorld opens a flat overworld whose ticker is a bubble Ticker over liquids and loads
 // the chunks around chunk 0.
-func testWorld(t *testing.T) (*registry.Blocks, *Ticker, *world.Dimension) {
+func testWorld(t *testing.T) (*registry.Blocks, *bubble.Ticker, *world.Dimension) {
 	t.Helper()
 	s := registry.NewSetup(nil, "minecraft")
 	if err := registry.Vanilla(s); err != nil {
@@ -36,7 +38,7 @@ func testWorld(t *testing.T) (*registry.Blocks, *Ticker, *world.Dimension) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	tk := NewTicker(reg.Blocks, liquid.New(reg.Blocks))
+	tk := bubble.NewTicker(reg.Blocks, liquid.New(reg.Blocks))
 	conf := world.DefaultConfig()
 	conf.Store, conf.Blocks, conf.Biomes, conf.Generator, conf.Ticker = db, reg.Blocks, reg.Biomes, flat, tk
 	d, err := world.New(conf)
@@ -62,13 +64,23 @@ func run(d *world.Dimension, f func(r *world.Region)) {
 	})
 }
 
+// columnState is the bubble column that lifts (drag 0) or pulls down (drag 1).
+func columnState(t *testing.T, b *registry.Blocks, drag uint8) uint32 {
+	t.Helper()
+	id, ok := b.StateID(blockname.BubbleColumn, map[string]any{statename.DragDown: drag})
+	if !ok {
+		t.Fatal("no bubble column state")
+	}
+	return id
+}
+
 func TestColumnLifecycle(t *testing.T) {
 	b, tk, d := testWorld(t)
 	soul, _ := b.Block(blockname.SoulSand)
 	magma, _ := b.Block(blockname.Magma)
 	stone, _ := b.Block(blockname.Stone)
 	water, _ := b.Block(blockname.Water)
-	up, down := tk.columns[0], tk.columns[1]
+	up, down := columnState(t, b, 0), columnState(t, b, 1)
 	p := cube.Pos{2, -59, 2}
 	at := func(r *world.Region, dy int, layer uint8) uint32 {
 		v, _ := r.Block(p.Add(cube.Pos{0, dy, 0}), layer)
@@ -145,7 +157,7 @@ func TestPowderSnowLeavesWaterlessColumn(t *testing.T) {
 	water, _ := b.Block(blockname.Water)
 	snow, _ := b.Block(blockname.PowderSnow)
 	stone, _ := b.Block(blockname.Stone)
-	up := tk.columns[0]
+	up := columnState(t, b, 0)
 	p := cube.Pos{2, -59, 2}
 	cell := p.Add(cube.Pos{0, 1, 0})
 	source := cell.Add(cube.Pos{1, 0, 0})

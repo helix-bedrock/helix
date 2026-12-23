@@ -62,10 +62,11 @@ const (
 	// stemBoneMealMin and stemBoneMealSpread: bone meal adds 2 + up to 2 stages.
 	stemBoneMealMin, stemBoneMealSpread = 2, 3
 	// soilDry and soilWet are what one farmland block under a crop adds to its growth
-	// speed, a quarter of it off the middle; nearCrop halves it.
+	// speed, a quarter of it off the middle; NearCrop halves it.
 	soilDry, soilWet = 1, 3
 	offMiddle        = 0.25
-	nearCrop         = 0.5
+	// NearCrop is what the growth speed is multiplied by when the same crop stands beside it.
+	NearCrop = 0.5
 	// surviveDelay is the tick that breaks what lost its footing.
 	surviveDelay = 1
 	// trampleSlack is taken off the fall before the trample odds; trampleVolume is the
@@ -342,7 +343,7 @@ func (t *Ticker) state(block uint32) stateInfo {
 // crop returns the definition of a crop kind, its MaxAge held to the stages the block has.
 func (t *Ticker) crop(i uint8) Crop {
 	defs := *t.defs.Load()
-	c := defs[i].safe()
+	c := defs[i].Safe()
 	c.MaxAge = min(max(c.MaxAge, 0), len(t.crops[i].stages)-1)
 	return c
 }
@@ -350,10 +351,10 @@ func (t *Ticker) crop(i uint8) Crop {
 // maxGrowthBase caps a crop's GrowthBase so the growth odds stay a positive int.
 const maxGrowthBase = 1 << 30
 
-// safe is the definition with values a plugin may have set out of range held in range, so
+// Safe is the definition with values a plugin may have set out of range held in range, so
 // the growth and bone meal rolls never get a count of zero or less: GrowthBase from 0 to
 // maxGrowthBase (NaN is 0), BoneMealMin at least 0 and BoneMealMax at least BoneMealMin.
-func (c Crop) safe() Crop {
+func (c Crop) Safe() Crop {
 	if !(c.GrowthBase >= 0) {
 		c.GrowthBase = 0
 	}

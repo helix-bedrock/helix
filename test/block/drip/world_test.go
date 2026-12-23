@@ -1,9 +1,10 @@
-package drip
+package drip_test
 
 import (
 	"testing"
 	"time"
 
+	"github.com/helix-bedrock/helix/block/drip"
 	"github.com/helix-bedrock/helix/block/liquid"
 	"github.com/helix-bedrock/helix/internal/regiontest"
 	"github.com/helix-bedrock/helix/server/registry"
@@ -15,7 +16,7 @@ import (
 
 // testTicker is a Ticker in a loaded flat overworld.
 type testTicker struct {
-	*Ticker
+	*drip.Ticker
 	d *world.Dimension
 }
 
@@ -49,7 +50,7 @@ func testWorld(t *testing.T) (*registry.Blocks, testTicker, *recordFalls) {
 		t.Fatal(err)
 	}
 	falls := &recordFalls{}
-	tk := NewTicker(reg.Blocks, nil, falls, liquid.New(reg.Blocks))
+	tk := drip.NewTicker(reg.Blocks, nil, falls, liquid.New(reg.Blocks))
 	conf := world.DefaultConfig()
 	conf.Store, conf.Blocks, conf.Biomes, conf.Generator, conf.Ticker = db, reg.Blocks, reg.Biomes, flat, tk
 	d, err := world.New(conf)

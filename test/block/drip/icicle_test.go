@@ -1,10 +1,12 @@
-package drip
+package drip_test
 
 import (
 	"testing"
 
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/statename"
+	"github.com/helix-bedrock/helix/block/drip"
+	"github.com/helix-bedrock/helix/internal/inside"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
@@ -14,17 +16,17 @@ func TestIcicleMelt(t *testing.T) {
 	cases := []struct {
 		light                uint8
 		warm, attached, hang bool
-		want                 icicleMelt
+		want                 drip.IcicleMelt
 	}{
-		{4, false, false, true, icicleStays},
-		{5, false, false, true, icicleFalls},
-		{5, false, false, false, icicleBreaks},
-		{0, true, false, false, icicleBreaks},
-		{15, false, true, true, icicleStays},
-		{0, true, true, false, icicleStays},
+		{4, false, false, true, drip.IcicleStays},
+		{5, false, false, true, drip.IcicleFalls},
+		{5, false, false, false, drip.IcicleBreaks},
+		{0, true, false, false, drip.IcicleBreaks},
+		{15, false, true, true, drip.IcicleStays},
+		{0, true, true, false, drip.IcicleStays},
 	}
 	for _, c := range cases {
-		if got := icicleMeltOf(c.light, c.warm, c.attached, c.hang); got != c.want {
+		if got := drip.IcicleMeltOf(c.light, c.warm, c.attached, c.hang); got != c.want {
 			t.Errorf("%+v: got %d", c, got)
 		}
 	}
@@ -32,16 +34,16 @@ func TestIcicleMelt(t *testing.T) {
 
 // Dripstone and icicles never join each other's stalactites.
 func TestIcicleKinds(t *testing.T) {
-	if !sameBlock(kindIcicleTip, kindIcicleHanging) || sameBlock(kindTip, kindIcicleHanging) {
+	if !drip.SameBlock(drip.KindIcicleTip, drip.KindIcicleHanging) || drip.SameBlock(drip.KindTip, drip.KindIcicleHanging) {
 		t.Fatal("same block")
 	}
-	if !hangingLike(kindIcicleStanding, kindIcicleTip) || hangingLike(kindIcicleTip, kindTip) {
+	if !drip.HangingLike(drip.KindIcicleStanding, drip.KindIcicleTip) || drip.HangingLike(drip.KindIcicleTip, drip.KindTip) {
 		t.Fatal("hanging like")
 	}
-	if !standingLike(kindIcicleTip, kindIcicleStandingTip) || standingLike(kindStanding, kindIcicleStanding) {
+	if !drip.StandingLike(drip.KindIcicleTip, drip.KindIcicleStandingTip) || drip.StandingLike(drip.KindStanding, drip.KindIcicleStanding) {
 		t.Fatal("standing like")
 	}
-	if !isSpeleothem(kindIcicleStandingTip) || isSpeleothem(kindCauldron) || isIcicle(kindTip) {
+	if !drip.IsSpeleothem(drip.KindIcicleStandingTip) || drip.IsSpeleothem(drip.KindCauldron) || drip.IsIcicle(drip.KindTip) {
 		t.Fatal("kinds")
 	}
 }
@@ -55,19 +57,20 @@ func TestIcicleKindOf(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	tk := NewTicker(reg.Blocks, nil, nil, nil)
-	want := map[[2]any]kind{
-		{uint8(1), "tip"}: kindIcicleTip, {uint8(1), "base"}: kindIcicleHanging,
-		{uint8(0), "tip"}: kindIcicleStandingTip, {uint8(0), "middle"}: kindIcicleStanding,
+	tk := drip.NewTicker(reg.Blocks, nil, nil, nil)
+	want := map[[2]any]drip.Kind{
+		{uint8(1), "tip"}: drip.KindIcicleTip, {uint8(1), "base"}: drip.KindIcicleHanging,
+		{uint8(0), "tip"}: drip.KindIcicleStandingTip, {uint8(0), "middle"}: drip.KindIcicleStanding,
 	}
+	attached := tk.Inside(inside.Open()).Attached
 	for k, w := range want {
 		for _, a := range []uint8{0, 1} {
 			id, ok := reg.Blocks.StateID(blockname.Icicle, map[string]any{statename.Hanging: k[0], statename.DripstoneThickness: k[1], statename.AttachedBit: a})
 			if !ok {
 				t.Fatalf("no icicle state %v", k)
 			}
-			if tk.kinds[id] != w || tk.attached[id] != (a == 1) {
-				t.Errorf("%v attached %d: kind %d attached %v", k, a, tk.kinds[id], tk.attached[id])
+			if tk.KindOfID(id) != w || attached[id] != (a == 1) {
+				t.Errorf("%v attached %d: kind %d attached %v", k, a, tk.KindOfID(id), attached[id])
 			}
 		}
 	}
@@ -98,7 +101,7 @@ func TestIcicleGrows(t *testing.T) {
 		}
 		grow := func(top cube.Pos, n int) {
 			for range n {
-				tk.growIcicle(r, top, tk.kindOfID(at(top)))
+				tk.GrowIcicle(r, top, tk.KindOfID(at(top)))
 			}
 		}
 

@@ -64,7 +64,7 @@ var layers = []struct {
 	// 2 tables frozen at boot
 	{"server/registry", 2}, {"internal/regtest", 2},
 	// 1 values: never import world or the registry
-	{"game/*", 1}, {"command", 1}, {"server/*", 1}, {"debug/memwatch", 1},
+	{"game/*", 1}, {"command", 1}, {"server/*", 1}, {"debug/memwatch", 1}, {"internal/inside", 1},
 }
 
 // layerOf returns the layer of package dir (slash path from the repo root), or 0 if none fits.
@@ -241,7 +241,7 @@ func check(t *testing.T, files []file) []violation {
 		if f.lines > fileMax && !f.forwards() {
 			add("file-max", f.rel, f.lines)
 		}
-		exempt := f.test || f.gen || f.build || f.main || f.base == "doc" ||
+		exempt := f.test || f.gen || f.build || f.main || f.base == "doc" || f.base == "inside" ||
 			strings.HasPrefix(f.dir, "command/vanilla") || len(pkgFiles[f.dir]) == 1
 		if !exempt && f.lines < fileMin {
 			add("file-min", f.rel, f.lines)

@@ -1,9 +1,10 @@
-package sculk
+package sculk_test
 
 import (
 	"math/rand/v2"
 	"testing"
 
+	"github.com/helix-bedrock/helix/block/sculk"
 	"github.com/helix-bedrock/helix/internal/regtest"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
@@ -39,20 +40,20 @@ func (l *fakeSculkLevel) Ticking(pos cube.Pos) bool         { return !l.frozen[p
 func (l *fakeSculkLevel) Set(pos cube.Pos, b uint32, _ bool) {
 	l.blocks[pos] = b
 }
-func (l *fakeSculkLevel) Sturdy(b uint32, _ cube.Face) bool { return b == fakeStone || b == fakeSculk }
-func (l *fakeSculkLevel) Regrowable(b uint32) bool          { return b == fakeAir || b == fakeWater }
-func (l *fakeSculkLevel) Replaceable(b uint32) bool         { return b == fakeStone }
-func (l *fakeSculkLevel) Growth(b uint32) bool              { return b == fakeSensor || b == fakeShrieker }
-func (l *fakeSculkLevel) Sound(cube.Pos, string, uint32)    {}
-func (l *fakeSculkLevel) CursorEvent(id int32, _ Cursor)    { l.events = append(l.events, id) }
+func (l *fakeSculkLevel) Sturdy(b uint32, _ cube.Face) bool    { return b == fakeStone || b == fakeSculk }
+func (l *fakeSculkLevel) Regrowable(b uint32) bool             { return b == fakeAir || b == fakeWater }
+func (l *fakeSculkLevel) Replaceable(b uint32) bool            { return b == fakeStone }
+func (l *fakeSculkLevel) Growth(b uint32) bool                 { return b == fakeSensor || b == fakeShrieker }
+func (l *fakeSculkLevel) Sound(cube.Pos, string, uint32)       {}
+func (l *fakeSculkLevel) CursorEvent(id int32, _ sculk.Cursor) { l.events = append(l.events, id) }
 
 // fakeSculkBlocks are the spreader's states for the fake level.
-func fakeSculkBlocks() *Blocks {
-	sb := &Blocks{sculk: fakeSculk, catalyst: fakeCatalyst, sensor: fakeSensor, shrieker: fakeShrieker,
-		movingBlock: fakeMoving, air: fakeAir, water: fakeWater, veinBits: map[uint32]uint8{}}
+func fakeSculkBlocks() *sculk.Blocks {
+	sb := &sculk.Blocks{Sculk: fakeSculk, Catalyst: fakeCatalyst, Sensor: fakeSensor, Shrieker: fakeShrieker,
+		MovingBlock: fakeMoving, AirState: fakeAir, WaterState: fakeWater, VeinBits: map[uint32]uint8{}}
 	for bits := range uint32(64) {
-		sb.veins[bits] = fakeVein0 + bits
-		sb.veinBits[fakeVein0+bits] = uint8(bits)
+		sb.Veins[bits] = fakeVein0 + bits
+		sb.VeinBits[fakeVein0+bits] = uint8(bits)
 	}
 	return sb
 }
@@ -62,31 +63,31 @@ func testRand(seed uint64) *rand.Rand { return rand.New(rand.NewPCG(seed, seed))
 
 // TestSculkAddCursors checks charge splits into cursors of at most 1000, at most 32.
 func TestSculkAddCursors(t *testing.T) {
-	var sp Spreader
+	var sp sculk.Spreader
 	sp.AddCursors(cube.Pos{1, 2, 3}, 2500)
 	if len(sp.Cursors) != 3 || sp.Cursors[0].Charge != 1000 || sp.Cursors[2].Charge != 500 {
 		t.Fatalf("2500 split %+v", sp.Cursors)
 	}
 	c := sp.Cursors[0]
-	if c.Update != 0 || c.Decay != 1 || c.Faces != FacesNone {
+	if c.Update != 0 || c.Decay != 1 || c.Faces != sculk.FacesNone {
 		t.Fatalf("new cursor %+v", c)
 	}
 	sp.AddCursors(cube.Pos{}, 100000)
-	if len(sp.Cursors) != MaxCursors {
-		t.Fatalf("%d cursors, want %d", len(sp.Cursors), MaxCursors)
+	if len(sp.Cursors) != sculk.MaxCursors {
+		t.Fatalf("%d cursors, want %d", len(sp.Cursors), sculk.MaxCursors)
 	}
 }
 
 // TestSculkMerge checks cursors on one block always merge, charges capped at 1000, keeping the
 // lower decay delay.
 func TestSculkMerge(t *testing.T) {
-	var sp Spreader
+	var sp sculk.Spreader
 	p := cube.Pos{0, 1, 0}
-	sp.keep(Cursor{Pos: p, Charge: 300, Decay: 1})
-	sp.keep(Cursor{Pos: p, Charge: 200, Decay: 0})
-	sp.keep(Cursor{Pos: p, Charge: 600, Decay: 1})
-	if len(sp.next) != 1 || sp.next[0].Charge != 1000 || sp.next[0].Decay != 0 {
-		t.Fatalf("merged %+v", sp.next)
+	sp.Keep(sculk.Cursor{Pos: p, Charge: 300, Decay: 1})
+	sp.Keep(sculk.Cursor{Pos: p, Charge: 200, Decay: 0})
+	sp.Keep(sculk.Cursor{Pos: p, Charge: 600, Decay: 1})
+	if len(sp.Next) != 1 || sp.Next[0].Charge != 1000 || sp.Next[0].Decay != 0 {
+		t.Fatalf("merged %+v", sp.Next)
 	}
 }
 
@@ -95,7 +96,7 @@ func TestSculkMerge(t *testing.T) {
 func TestSculkCursorOnAirLives(t *testing.T) {
 	l := &fakeSculkLevel{blocks: map[cube.Pos]uint32{}}
 	sb := fakeSculkBlocks()
-	var sp Spreader
+	var sp sculk.Spreader
 	sp.AddCursors(cube.Pos{0, 10, 0}, 30)
 	rnd := testRand(2)
 	for range 100 {
@@ -125,14 +126,14 @@ func TestSculkCursorSpreads(t *testing.T) {
 		}
 	}
 	sb := fakeSculkBlocks()
-	var sp Spreader
+	var sp sculk.Spreader
 	sp.AddCursors(cube.Pos{0, 1, 0}, 5)
 	rnd := testRand(1)
 	sp.Update(l, sb, cube.Pos{3, 1, 3}, rnd)
 	if l.blocks[cube.Pos{0, 0, 0}] != fakeSculk {
 		t.Fatalf("stone under the feet not sculk: %d", l.blocks[cube.Pos{0, 0, 0}])
 	}
-	if len(sp.Cursors) != 1 || sb.kind(l.blocks[sp.Cursors[0].Pos]) == sculkDefault || sp.Cursors[0].Charge != 4 || sp.Cursors[0].Update != 1 {
+	if len(sp.Cursors) != 1 || sb.Kind(l.blocks[sp.Cursors[0].Pos]) == sculk.KindOther || sp.Cursors[0].Charge != 4 || sp.Cursors[0].Update != 1 {
 		t.Fatalf("after one tick %+v", sp.Cursors)
 	}
 	for range 200 {
@@ -160,7 +161,7 @@ func TestSculkCursorWaitsUntilTicking(t *testing.T) {
 		}
 	}
 	sb := fakeSculkBlocks()
-	var sp Spreader
+	var sp sculk.Spreader
 	sp.AddCursors(cube.Pos{0, 1, 0}, 5)
 	rnd := testRand(1)
 	for range 20 {
@@ -186,8 +187,8 @@ func TestSculkGrowsShriekerNoSummon(t *testing.T) {
 	shrieker := false
 	for seed := uint64(0); seed < 400 && !shrieker; seed++ {
 		l := &fakeSculkLevel{blocks: map[cube.Pos]uint32{{10, 0, 0}: fakeSculk}}
-		c := &Cursor{Pos: cube.Pos{10, 0, 0}, Charge: 50, Decay: 1}
-		got := sb.sculkUseCharge(l, c, cube.Pos{}, testRand(seed))
+		c := &sculk.Cursor{Pos: cube.Pos{10, 0, 0}, Charge: 50, Decay: 1}
+		got := sb.SculkUseCharge(l, c, cube.Pos{}, testRand(seed))
 		switch l.blocks[cube.Pos{10, 1, 0}] {
 		case fakeShrieker:
 			shrieker = true
@@ -201,13 +202,13 @@ func TestSculkGrowsShriekerNoSummon(t *testing.T) {
 	if !shrieker {
 		t.Fatal("no shrieker in 400 rolls")
 	}
-	if sb.shrieker != fakeShrieker {
+	if sb.Shrieker != fakeShrieker {
 		t.Fatal("catalyst growth is not the can_summon false shrieker")
 	}
 	l := &fakeSculkLevel{blocks: map[cube.Pos]uint32{{9, 1, 0}: fakeSensor, {11, 1, 1}: fakeSensor, {10, 2, 2}: fakeShrieker}}
 	for seed := range uint64(200) {
-		c := &Cursor{Pos: cube.Pos{10, 0, 0}, Charge: 50, Decay: 1}
-		sb.sculkUseCharge(l, c, cube.Pos{}, testRand(seed))
+		c := &sculk.Cursor{Pos: cube.Pos{10, 0, 0}, Charge: 50, Decay: 1}
+		sb.SculkUseCharge(l, c, cube.Pos{}, testRand(seed))
 		if l.blocks[cube.Pos{10, 1, 0}] != fakeAir {
 			t.Fatal("grew with 3 growths near")
 		}
@@ -218,15 +219,15 @@ func TestSculkGrowsShriekerNoSummon(t *testing.T) {
 // and every vein state has its face bits.
 func TestSculkStates(t *testing.T) {
 	reg := regtest.Vanilla(t)
-	sb := NewBlocks(reg.Blocks)
+	sb := sculk.NewBlocks(reg.Blocks)
 	if sb == nil {
 		t.Fatal("no sculk blocks")
 	}
-	states := reg.Blocks.States(sb.shrieker)
-	if reg.Blocks.Name(sb.shrieker) != blockname.SculkShrieker || states[statename.CanSummon] != uint8(0) {
-		t.Fatalf("grown shrieker %s %v", reg.Blocks.Name(sb.shrieker), states)
+	states := reg.Blocks.States(sb.Shrieker)
+	if reg.Blocks.Name(sb.Shrieker) != blockname.SculkShrieker || states[statename.CanSummon] != uint8(0) {
+		t.Fatalf("grown shrieker %s %v", reg.Blocks.Name(sb.Shrieker), states)
 	}
-	if sb.isVein(sb.sculk) || !sb.isVein(sb.veins[63]) || sb.veinBits[sb.veins[5]] != 5 {
+	if sb.IsVein(sb.Sculk) || !sb.IsVein(sb.Veins[63]) || sb.VeinBits[sb.Veins[5]] != 5 {
 		t.Fatal("vein states wrong")
 	}
 }

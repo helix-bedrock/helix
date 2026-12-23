@@ -1,18 +1,19 @@
-package liquid
+package liquid_test
 
 import (
 	"math/rand/v2"
 	"slices"
 	"testing"
 
+	"github.com/helix-bedrock/helix/block/liquid"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/world/chunk"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
 )
 
-// TestSettleMixedMatchesBlocks checks that settleSub's read-once path queues and keeps
-// the same ticks, in the same order, as settleBlock reading block by block, on random
+// TestSettleMixedMatchesBlocks checks that SettleSub's read-once path queues and keeps
+// the same ticks, in the same order, as SettleBlock reading block by block, on random
 // sub chunks of water, lava, air, stone, glass and waterlogged blocks on both layers.
 func TestSettleMixedMatchesBlocks(t *testing.T) {
 	s := registry.NewSetup(nil, "minecraft")
@@ -23,10 +24,10 @@ func TestSettleMixedMatchesBlocks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	l := New(reg.Blocks)
-	water, _ := l.Block(Water, 0)
-	flow, _ := l.Block(Water, 3)
-	lava, _ := l.Block(Lava, 0)
+	l := liquid.New(reg.Blocks)
+	water, _ := l.Block(liquid.Water, 0)
+	flow, _ := l.Block(liquid.Water, 3)
+	lava, _ := l.Block(liquid.Lava, 0)
 	states := make([]uint32, 0, 2)
 	for _, name := range []string{"minecraft:stone", "minecraft:glass"} {
 		id, ok := reg.Blocks.StateID(name, nil)
@@ -58,16 +59,16 @@ func TestSettleMixedMatchesBlocks(t *testing.T) {
 		pos := mcdb.ChunkPos{-3, 5}
 		col := &chunk.Column{Chunk: c, Tick: 100}
 		col.ScheduledBlocks = append(col.ScheduledBlocks, chunk.ScheduledBlockUpdate{Pos: cube.Pos{-48 + 3, r[0] + 20, 80 + 4}, Block: water})
-		queued := queuedTicks(pos, col)
+		queued := liquid.QueuedTicks(pos, col)
 		ref := &chunk.Column{Chunk: c, Tick: 100, ScheduledBlocks: slices.Clone(col.ScheduledBlocks)}
 		var gotEdge, wantEdge []chunk.ScheduledBlockUpdate
 		for i, sub := range c.Sub()[:3] {
 			baseY := c.SubY(int16(i))
-			gotEdge = l.settleSub(pos, col, sub, baseY, &queued, gotEdge)
+			gotEdge = l.SettleSub(pos, col, sub, baseY, &queued, gotEdge)
 			for y := range uint8(16) {
 				for x := range uint8(16) {
 					for z := range uint8(16) {
-						wantEdge = l.settleBlock(pos, ref, sub, x, baseY+int16(y), z, &queued, wantEdge)
+						wantEdge = l.SettleBlock(pos, ref, sub, x, baseY+int16(y), z, &queued, wantEdge)
 					}
 				}
 			}

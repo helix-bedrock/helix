@@ -32,28 +32,31 @@ const (
 	growOdds  = 0.0113778
 )
 
-// icicleMelt is what a random tick does to an icicle.
-type icicleMelt uint8
+// IcicleMelt is what a random tick does to an icicle.
+type IcicleMelt uint8
 
 const (
-	icicleStays icicleMelt = iota
-	icicleFalls
-	icicleBreaks
+	// IcicleStays leaves the icicle as it is.
+	IcicleStays IcicleMelt = iota
+	// IcicleFalls makes the icicle fall.
+	IcicleFalls
+	// IcicleBreaks breaks the icicle where it is.
+	IcicleBreaks
 )
 
-// icicleMeltOf decides an icicle's random tick from the block light at it, whether it
+// IcicleMeltOf decides an icicle's random tick from the block light at it, whether it
 // is in an ultra-warm dimension (the Nether), whether it is a root piece and whether
 // it hangs.
-func icicleMeltOf(blockLight uint8, ultraWarm, attached, hanging bool) icicleMelt {
+func IcicleMeltOf(blockLight uint8, ultraWarm, attached, hanging bool) IcicleMelt {
 	switch {
 	case blockLight < meltLight && !ultraWarm:
-		return icicleStays
+		return IcicleStays
 	case attached:
-		return icicleStays
+		return IcicleStays
 	case hanging:
-		return icicleFalls
+		return IcicleFalls
 	}
-	return icicleBreaks
+	return IcicleBreaks
 }
 
 // tickIcicle is the icicle's random tick.
@@ -61,21 +64,21 @@ func (t *Ticker) tickIcicle(r *world.Region, pos cube.Pos, block uint32) {
 	if t.falls == nil {
 		return
 	}
-	k := t.kindOfID(block)
+	k := t.KindOfID(block)
 	ultraWarm := r.Dimension().ID() == mcdb.Nether
 	light := r.BlockLight(pos)
 	if light < meltLight && !ultraWarm {
 		if rand.Float32() < growOdds { //nolint:gosec // gameplay chance, not a secret
-			t.growIcicle(r, pos, k)
+			t.GrowIcicle(r, pos, k)
 		}
 		return
 	}
-	t.meltIcicle(r, pos, block, icicleMeltOf(light, ultraWarm, t.attached[block], isHanging(k)))
+	t.meltIcicle(r, pos, block, IcicleMeltOf(light, ultraWarm, t.attached[block], isHanging(k)))
 }
 
-// growIcicle grows the stalactite whose top piece is at pos (kind k), when it may.
-func (t *Ticker) growIcicle(r *world.Region, pos cube.Pos, k kind) {
-	if !isHanging(k) || isIcicle(t.kind(r, pos.Side(cube.FaceUp))) || !t.underPackedIce(r, pos) {
+// GrowIcicle grows the stalactite whose top piece is at pos (kind k), when it may.
+func (t *Ticker) GrowIcicle(r *world.Region, pos cube.Pos, k Kind) {
+	if !isHanging(k) || IsIcicle(t.kind(r, pos.Side(cube.FaceUp))) || !t.underPackedIce(r, pos) {
 		return
 	}
 	tip, ok := t.growTip(r, pos)
@@ -90,7 +93,7 @@ func (t *Ticker) growIcicle(r *world.Region, pos cube.Pos, k kind) {
 		return
 	}
 	switch below := t.kind(r, at); {
-	case below == kindStandingTip || below == kindIcicleStandingTip:
+	case below == KindStandingTip || below == KindIcicleStandingTip:
 		t.setIcicle(r, tip, true, statename.ValueMerge)
 		t.setIcicle(r, at, false, statename.ValueMerge)
 	case t.isAir(r, at):
@@ -113,7 +116,7 @@ func (t *Ticker) underPackedIce(r *world.Region, pos cube.Pos) bool {
 		if !ok {
 			return false
 		}
-		if !isHanging(t.kindOfID(b)) {
+		if !isHanging(t.KindOfID(b)) {
 			return t.blocks.Name(b) == blockname.PackedIce
 		}
 	}
@@ -125,9 +128,9 @@ func (t *Ticker) underPackedIce(r *world.Region, pos cube.Pos) bool {
 func (t *Ticker) growTip(r *world.Region, pos cube.Pos) (cube.Pos, bool) {
 	for range growReach {
 		switch t.kind(r, pos) {
-		case kindIcicleTip:
+		case KindIcicleTip:
 			return pos, true
-		case kindIcicleHanging:
+		case KindIcicleHanging:
 			pos = pos.Side(cube.FaceDown)
 		default:
 			return pos, false
@@ -143,7 +146,7 @@ func (t *Ticker) setIcicle(r *world.Region, pos cube.Pos, hanging bool, thicknes
 	if hanging {
 		holder, h = pos.Side(cube.FaceUp), 1
 	}
-	if isIcicle(t.kind(r, holder)) {
+	if IsIcicle(t.kind(r, holder)) {
 		attached = 0
 	}
 	id, ok := t.blocks.StateID(blockname.Icicle, map[string]any{statename.Hanging: h, statename.DripstoneThickness: thickness, statename.AttachedBit: attached})
@@ -152,16 +155,16 @@ func (t *Ticker) setIcicle(r *world.Region, pos cube.Pos, hanging bool, thicknes
 	}
 }
 
-// meltIcicle does what icicleMeltOf decided: a hanging piece falls, hurting nothing, a
+// meltIcicle does what IcicleMeltOf decided: a hanging piece falls, hurting nothing, a
 // standing one breaks with its drops.
-func (t *Ticker) meltIcicle(r *world.Region, pos cube.Pos, block uint32, m icicleMelt) {
+func (t *Ticker) meltIcicle(r *world.Region, pos cube.Pos, block uint32, m IcicleMelt) {
 	if t.falls == nil {
 		return
 	}
 	switch m {
-	case icicleFalls:
+	case IcicleFalls:
 		t.falls.FallStalactite(r, pos, block, 0)
-	case icicleBreaks:
+	case IcicleBreaks:
 		t.falls.Break(r, pos, block)
 	}
 }

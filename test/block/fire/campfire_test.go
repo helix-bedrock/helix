@@ -1,4 +1,4 @@
-package fire
+package fire_test
 
 import (
 	"testing"
@@ -6,6 +6,7 @@ import (
 
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix/block/attach"
+	"github.com/helix-bedrock/helix/block/fire"
 	"github.com/helix-bedrock/helix/internal/regiontest"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
@@ -58,7 +59,7 @@ func TestCampfireRelitUnderWaterStaysLit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ft := NewTicker(reg, support, Rules{DoFireTick: true}, nil, nopTicker{})
+	ft := fire.NewTicker(reg, support, fire.Rules{DoFireTick: true}, nil, nopTicker{})
 	conf := world.DefaultConfig()
 	conf.Store, conf.Blocks, conf.Biomes, conf.Generator, conf.Ticker = db, reg.Blocks, reg.Biomes, flat, ft
 	d, err := world.New(conf)

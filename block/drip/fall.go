@@ -36,41 +36,41 @@ type Falls interface {
 	Break(r *world.Region, pos cube.Pos, block uint32)
 }
 
-// isSpeleothem reports whether k is a pointed dripstone or an icicle.
-func isSpeleothem(k kind) bool {
-	return k == kindHanging || k == kindTip || k == kindStanding || k == kindStandingTip || isIcicle(k)
+// IsSpeleothem reports whether k is a pointed dripstone or an icicle.
+func IsSpeleothem(k Kind) bool {
+	return k == KindHanging || k == KindTip || k == KindStanding || k == KindStandingTip || IsIcicle(k)
 }
 
-// isIcicle reports whether k is an icicle.
-func isIcicle(k kind) bool { return k >= kindIcicleHanging && k <= kindIcicleStandingTip }
+// IsIcicle reports whether k is an icicle.
+func IsIcicle(k Kind) bool { return k >= KindIcicleHanging && k <= KindIcicleStandingTip }
 
 // isHanging reports whether k is a stalactite piece, of either block.
-func isHanging(k kind) bool {
-	return k == kindHanging || k == kindTip || k == kindIcicleHanging || k == kindIcicleTip
+func isHanging(k Kind) bool {
+	return k == KindHanging || k == KindTip || k == KindIcicleHanging || k == KindIcicleTip
 }
 
-// sameBlock reports whether a and b are pieces of the same block: dripstone only
+// SameBlock reports whether a and b are pieces of the same block: dripstone only
 // joins dripstone and icicles only icicles.
-func sameBlock(a, b kind) bool {
-	return isSpeleothem(a) && isSpeleothem(b) && isIcicle(a) == isIcicle(b)
+func SameBlock(a, b Kind) bool {
+	return IsSpeleothem(a) && IsSpeleothem(b) && IsIcicle(a) == IsIcicle(b)
 }
 
-// hangingLike reports whether b is a stalactite piece of the same block as a.
-func hangingLike(a, b kind) bool { return isHanging(b) && sameBlock(a, b) }
+// HangingLike reports whether b is a stalactite piece of the same block as a.
+func HangingLike(a, b Kind) bool { return isHanging(b) && SameBlock(a, b) }
 
-// standingLike reports whether b is a stalagmite piece of the same block as a.
-func standingLike(a, b kind) bool { return isSpeleothem(b) && !isHanging(b) && sameBlock(a, b) }
+// StandingLike reports whether b is a stalagmite piece of the same block as a.
+func StandingLike(a, b Kind) bool { return IsSpeleothem(b) && !isHanging(b) && SameBlock(a, b) }
 
 // NeighbourChanged is neighborChanged: a dripstone whose block above or below changed works
 // out its thickness again when it can stay (thickness.go) and otherwise asks for its tick; a stalactite asks it for every piece, tip first, so the
 // tip falls with the pieces above it still in place.
 func (t *Ticker) NeighbourChanged(r *world.Region, pos, from cube.Pos, block uint32, layer uint8) {
-	if layer == 0 && t.falls != nil && isSpeleothem(t.kindOfID(block)) &&
+	if layer == 0 && t.falls != nil && IsSpeleothem(t.KindOfID(block)) &&
 		(from == pos.Side(cube.FaceUp) || from == pos.Side(cube.FaceDown)) {
-		if t.survives(r, pos, t.kindOfID(block)) {
+		if t.survives(r, pos, t.KindOfID(block)) {
 			t.rethicken(r, pos, block)
 		} else {
-			t.askFall(r, pos, block, t.kindOfID(block))
+			t.askFall(r, pos, block, t.KindOfID(block))
 		}
 	}
 	if layer == 0 && int(block) < len(t.heat) && t.heat[block] == heatMagma {
@@ -82,7 +82,7 @@ func (t *Ticker) NeighbourChanged(r *world.Region, pos, from cube.Pos, block uin
 }
 
 // askFall asks for the ticks of a dripstone that cannot stay.
-func (t *Ticker) askFall(r *world.Region, pos cube.Pos, block uint32, k kind) {
+func (t *Ticker) askFall(r *world.Region, pos cube.Pos, block uint32, k Kind) {
 	if !isHanging(k) {
 		r.ScheduleTick(pos, block, fallDelay, 0)
 		return
@@ -95,7 +95,7 @@ func (t *Ticker) askFall(r *world.Region, pos cube.Pos, block uint32, k kind) {
 	maxY := r.Dimension().Range()[1]
 	for p := tip; p[1] <= maxY; p = p.Side(cube.FaceUp) {
 		b, ok := r.Block(p, 0)
-		if !ok || !sameBlock(k, t.kindOfID(b)) {
+		if !ok || !SameBlock(k, t.KindOfID(b)) {
 			return
 		}
 		r.ScheduleTick(p, b, fallDelay, 0)
@@ -118,7 +118,7 @@ func (t *Ticker) lowestHanging(r *world.Region, pos cube.Pos, n int) (cube.Pos, 
 	minY := r.Dimension().Range()[0]
 	for range n {
 		below := pos.Side(cube.FaceDown)
-		if below[1] < minY || !hangingLike(k, t.kind(r, below)) {
+		if below[1] < minY || !HangingLike(k, t.kind(r, below)) {
 			return pos, true
 		}
 		pos = below
@@ -128,27 +128,27 @@ func (t *Ticker) lowestHanging(r *world.Region, pos cube.Pos, n int) (cube.Pos, 
 
 // survives is canSurvive: a stalagmite stands on a stalagmite or on a block holding it up; a
 // stalactite hangs from a chain of stalactites that ends under a block holding it down.
-func (t *Ticker) survives(r *world.Region, pos cube.Pos, k kind) bool {
+func (t *Ticker) survives(r *world.Region, pos cube.Pos, k Kind) bool {
 	if !isHanging(k) {
 		b, ok := r.Block(pos.Side(cube.FaceDown), 0)
 		if !ok {
 			return true
 		}
-		if standingLike(k, t.kindOfID(b)) {
+		if StandingLike(k, t.KindOfID(b)) {
 			return true
 		}
 		return t.falls.Supports(b, cube.FaceUp)
 	}
 	maxY := r.Dimension().Range()[1]
 	for range fallReach {
-		if pos[1] >= maxY || !sameBlock(k, t.kind(r, pos)) {
+		if pos[1] >= maxY || !SameBlock(k, t.kind(r, pos)) {
 			return true
 		}
 		b, ok := r.Block(pos.Side(cube.FaceUp), 0)
 		if !ok {
 			return true
 		}
-		if !hangingLike(k, t.kindOfID(b)) && !t.falls.Supports(b, cube.FaceDown) {
+		if !HangingLike(k, t.KindOfID(b)) && !t.falls.Supports(b, cube.FaceDown) {
 			return false
 		}
 		pos = pos.Side(cube.FaceUp)
@@ -159,7 +159,7 @@ func (t *Ticker) survives(r *world.Region, pos cube.Pos, k kind) bool {
 // tickDripstone is the tick listener: a dripstone that cannot stay falls, as a stalactite, or
 // breaks with its drops, as a stalagmite.
 func (t *Ticker) tickDripstone(r *world.Region, pos cube.Pos, block uint32) {
-	k := t.kindOfID(block)
+	k := t.KindOfID(block)
 	if t.falls == nil || t.survives(r, pos, k) {
 		return
 	}
@@ -168,7 +168,7 @@ func (t *Ticker) tickDripstone(r *world.Region, pos cube.Pos, block uint32) {
 		return
 	}
 	var hurt float32
-	if !hangingLike(k, t.kind(r, pos.Side(cube.FaceDown))) {
+	if !HangingLike(k, t.kind(r, pos.Side(cube.FaceDown))) {
 		hurt = float32(t.stackOn(r, pos, k))
 	}
 	t.falls.FallStalactite(r, pos, block, hurt)
@@ -176,18 +176,18 @@ func (t *Ticker) tickDripstone(r *world.Region, pos cube.Pos, block uint32) {
 
 // stackOn is startFalling's count for a tip of kind k: 1 for the tip alone, one more for
 // each hanging piece of the same block right above it, up to stackMost.
-func (t *Ticker) stackOn(r *world.Region, tip cube.Pos, k kind) int {
+func (t *Ticker) stackOn(r *world.Region, tip cube.Pos, k Kind) int {
 	n := 1
-	for p := tip.Side(cube.FaceUp); n < stackMost && hangingLike(k, t.kind(r, p)); p = p.Side(cube.FaceUp) {
+	for p := tip.Side(cube.FaceUp); n < stackMost && HangingLike(k, t.kind(r, p)); p = p.Side(cube.FaceUp) {
 		n++
 	}
 	return n
 }
 
-// kindOfID is the kind of a block state ID.
-func (t *Ticker) kindOfID(b uint32) kind {
+// KindOfID is the kind of a block state ID.
+func (t *Ticker) KindOfID(b uint32) Kind {
 	if int(b) >= len(t.kinds) {
-		return kindOther
+		return KindOther
 	}
 	return t.kinds[b]
 }
@@ -201,7 +201,7 @@ func (t *Ticker) PassesNeighbour(block uint32, layer uint8) bool {
 	if layer != 0 {
 		return true
 	}
-	if t.falls != nil && isSpeleothem(t.kindOfID(block)) {
+	if t.falls != nil && IsSpeleothem(t.KindOfID(block)) {
 		return false
 	}
 	return int(block) >= len(t.heat) || t.heat[block] != heatMagma
@@ -215,5 +215,5 @@ func (t *Ticker) PassesQueued(block uint32) bool {
 	if int(block) < len(t.heat) && t.heat[block] == heatMagma {
 		return false
 	}
-	return int(block) >= len(t.kinds) || !isSpeleothem(t.kinds[block]) && t.kinds[block] != kindCauldron
+	return int(block) >= len(t.kinds) || !IsSpeleothem(t.kinds[block]) && t.kinds[block] != KindCauldron
 }

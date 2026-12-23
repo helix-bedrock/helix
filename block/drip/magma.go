@@ -99,8 +99,8 @@ func (t *Ticker) queueMagma(r *world.Region, pos cube.Pos, block uint32) {
 	r.ScheduleTick(pos, block, magmaDelay+rand.Int32N(magmaSpread), 0) //nolint:gosec // gameplay delay, not a secret
 }
 
-// tickMagma is magma's queued tick: by chance it melts the block above and queues again.
-func (t *Ticker) tickMagma(r *world.Region, pos cube.Pos, block uint32) {
+// TickMagma is magma's queued tick: by chance it melts the block above and queues again.
+func (t *Ticker) TickMagma(r *world.Region, pos cube.Pos, block uint32) {
 	if rand.IntN(magmaOdds) != 0 { //nolint:gosec // gameplay chance, not a secret
 		return
 	}
@@ -108,7 +108,7 @@ func (t *Ticker) tickMagma(r *world.Region, pos cube.Pos, block uint32) {
 	h, b := t.heatAt(r, above)
 	switch h {
 	case heatIcicle:
-		t.meltIcicle(r, above, b, icicleMeltOf(meltLight, false, t.attached[b], isHanging(t.kindOfID(b))))
+		t.meltIcicle(r, above, b, IcicleMeltOf(meltLight, false, t.attached[b], isHanging(t.KindOfID(b))))
 	case heatIce:
 		t.meltIce(r, above, b)
 	case heatSnow:

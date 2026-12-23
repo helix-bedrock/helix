@@ -79,14 +79,15 @@ var sculkReplaceable = [...]string{
 
 // Blocks are the block states the spreader places and tests, made once with the Host.
 type Blocks struct {
-	// sculk, catalyst, sensor and movingBlock are those blocks' default states; shrieker is a
+	// Sculk, catalyst, sensor and MovingBlock are those blocks' default states; shrieker is a
 	// shrieker with can_summon off, as a catalyst grows it; air and water are air and a water
 	// source.
-	sculk, catalyst, sensor, shrieker, movingBlock, air, water uint32
-	// veins is the sculk vein state for each set of face bits; veinBits the bits of each vein
+	Sculk, Catalyst, Sensor, Shrieker, MovingBlock, AirState, WaterState uint32
+	// Veins is the sculk vein state for each set of face bits; VeinBits the bits of each vein
 	// state.
-	veins    [64]uint32
-	veinBits map[uint32]uint8
+	Veins [64]uint32
+	// VeinBits are the face bits of each vein state.
+	VeinBits map[uint32]uint8
 	// replace is the set of exact block states a vein turns into sculk (sculkReplaceable's
 	// default states).
 	replace map[uint32]struct{}
@@ -101,20 +102,20 @@ func NewBlocks(blocks *registry.Blocks) *Blocks {
 	if !ok {
 		return nil
 	}
-	sb := &Blocks{air: blocks.Air(), veinBits: make(map[uint32]uint8, 64), replace: make(map[uint32]struct{}, len(sculkReplaceable))}
-	sb.sculk, _ = blocks.Block(blockname.Sculk)
-	sb.catalyst, _ = blocks.Block(blockname.SculkCatalyst)
-	sb.sensor, _ = blocks.Block(blockname.SculkSensor)
-	sb.movingBlock, _ = blocks.Block(blockname.MovingBlock)
-	sb.water, _ = blocks.Block(blockname.Water)
-	sb.shrieker, _ = blocks.StateID(blockname.SculkShrieker, map[string]any{statename.Active: uint8(0), statename.CanSummon: uint8(0)})
+	sb := &Blocks{AirState: blocks.Air(), VeinBits: make(map[uint32]uint8, 64), replace: make(map[uint32]struct{}, len(sculkReplaceable))}
+	sb.Sculk, _ = blocks.Block(blockname.Sculk)
+	sb.Catalyst, _ = blocks.Block(blockname.SculkCatalyst)
+	sb.Sensor, _ = blocks.Block(blockname.SculkSensor)
+	sb.MovingBlock, _ = blocks.Block(blockname.MovingBlock)
+	sb.WaterState, _ = blocks.Block(blockname.Water)
+	sb.Shrieker, _ = blocks.StateID(blockname.SculkShrieker, map[string]any{statename.Active: uint8(0), statename.CanSummon: uint8(0)})
 	for bits := range int32(64) {
 		id, ok := blocks.StateID(blockname.SculkVein, map[string]any{statename.MultiFaceDirectionBits: bits})
 		if !ok {
 			id = vein
 		}
-		sb.veins[bits] = id
-		sb.veinBits[id] = uint8(bits) //nolint:gosec // 0 to 63
+		sb.Veins[bits] = id
+		sb.VeinBits[id] = uint8(bits) //nolint:gosec // 0 to 63
 	}
 	for _, n := range sculkReplaceable {
 		if id, ok := blocks.Block("minecraft:" + n); ok {
@@ -124,36 +125,39 @@ func NewBlocks(blocks *registry.Blocks) *Blocks {
 	return sb
 }
 
-// sculkKind is the behaviour a cursor's block has.
-type sculkKind uint8
+// Kind is the behaviour a cursor's block has.
+type Kind uint8
 
 // The behaviours: any other block, a sculk vein, sculk.
 const (
-	sculkDefault sculkKind = iota
-	sculkKindVein
-	sculkKindSculk
+	// KindOther is any block but a sculk vein or sculk.
+	KindOther Kind = iota
+	// KindVein is a sculk vein.
+	KindVein
+	// KindSculk is sculk itself.
+	KindSculk
 )
 
-// kind is the behaviour of block b.
-func (sb *Blocks) kind(b uint32) sculkKind {
-	if b == sb.sculk {
-		return sculkKindSculk
+// Kind is the behaviour of block b.
+func (sb *Blocks) Kind(b uint32) Kind {
+	if b == sb.Sculk {
+		return KindSculk
 	}
-	if _, ok := sb.veinBits[b]; ok {
-		return sculkKindVein
+	if _, ok := sb.VeinBits[b]; ok {
+		return KindVein
 	}
-	return sculkDefault
+	return KindOther
 }
 
-// isVein reports a sculk vein state.
-func (sb *Blocks) isVein(b uint32) bool {
-	_, ok := sb.veinBits[b]
+// IsVein reports a sculk vein state.
+func (sb *Blocks) IsVein(b uint32) bool {
+	_, ok := sb.VeinBits[b]
 	return ok
 }
 
 // hasFace reports a vein state with a face on f; false for any other block.
 func (sb *Blocks) hasFace(b uint32, f cube.Face) bool {
-	bits, ok := sb.veinBits[b]
+	bits, ok := sb.VeinBits[b]
 	return ok && bits&veinFaceBits[f] != 0
 }
 
@@ -203,8 +207,8 @@ type Cursor struct {
 type Spreader struct {
 	// Cursors are the live cursors in order.
 	Cursors []Cursor
-	// next is the buffer the next tick's go into.
-	next []Cursor
+	// Next is the buffer the next tick's go into.
+	Next []Cursor
 }
 
 // AddCursors splits charge at pos into cursors of at most 1000 until it is used up or 32
@@ -217,18 +221,18 @@ func (sp *Spreader) AddCursors(pos cube.Pos, charge int32) {
 	}
 }
 
-// keep puts a cursor still alive into the next tick's list, merging it into one already on
+// Keep puts a cursor still alive into the next tick's list, merging it into one already on
 // the same block, as BDS: charges add up to at most 1000, the lower decay delay stays.
-func (sp *Spreader) keep(c Cursor) {
-	for i := range sp.next {
-		n := &sp.next[i]
+func (sp *Spreader) Keep(c Cursor) {
+	for i := range sp.Next {
+		n := &sp.Next[i]
 		if n.Pos == c.Pos {
 			n.Charge = min(n.Charge+c.Charge, MaxCharge)
 			n.Decay = min(n.Decay, c.Decay)
 			return
 		}
 	}
-	sp.next = append(sp.next, c)
+	sp.Next = append(sp.Next, c)
 }
 
 // Update is one tick of the spreader around the catalyst at origin, as BDS's: each cursor
@@ -238,7 +242,7 @@ func (sp *Spreader) Update(l Level, sb *Blocks, origin cube.Pos, rnd *rand.Rand)
 	if len(sp.Cursors) == 0 {
 		return
 	}
-	sp.next = sp.next[:0]
+	sp.Next = sp.Next[:0]
 	for _, c := range sp.Cursors {
 		if c.Charge <= 0 {
 			continue
@@ -251,16 +255,16 @@ func (sp *Spreader) Update(l Level, sb *Blocks, origin cube.Pos, rnd *rand.Rand)
 			if ok {
 				c.Update--
 			}
-			sp.keep(c)
+			sp.Keep(c)
 			continue
 		}
 		if sp.step(l, sb, &c, b, origin, rnd) {
-			sp.keep(c)
+			sp.Keep(c)
 			continue
 		}
 		l.CursorEvent(packet.LevelEventSculkChargePop, c)
 	}
-	sp.Cursors, sp.next = sp.next, sp.Cursors
+	sp.Cursors, sp.Next = sp.Next, sp.Cursors
 	for _, c := range sp.Cursors {
 		l.CursorEvent(packet.LevelEventSculkCharge, c)
 	}
@@ -269,36 +273,36 @@ func (sp *Spreader) Update(l Level, sb *Blocks, origin cube.Pos, rnd *rand.Rand)
 // step is one cursor acting on block b: it spreads veins, uses charge, then moves to a
 // neighbour. False when it died.
 func (sp *Spreader) step(l Level, sb *Blocks, c *Cursor, b uint32, origin cube.Pos, rnd *rand.Rand) bool {
-	kind := sb.kind(b)
+	kind := sb.Kind(b)
 	if sb.spreadVeins(l, kind, b, c.Pos, c.Faces) {
-		if kind != sculkKindSculk {
+		if kind != KindSculk {
 			b, _ = l.Block(c.Pos)
-			kind = sb.kind(b)
+			kind = sb.Kind(b)
 		}
 		l.Sound(c.Pos, packet.SoundEventSculkSpread, b)
 	}
 	c.Charge = sb.useCharge(l, kind, c, origin, rnd)
 	if c.Charge <= 0 {
-		if kind == sculkKindVein {
+		if kind == KindVein {
 			sb.veinDischarged(l, c.Pos)
 		}
 		return false
 	}
 	if next, ok := sb.move(l, c.Pos, rnd); ok {
-		if kind == sculkKindVein {
+		if kind == KindVein {
 			sb.veinDischarged(l, c.Pos)
 		}
 		c.Pos = next
 		b, _ = l.Block(next)
 	}
-	switch sb.kind(b) {
-	case sculkKindSculk:
-		c.Faces, kind = cursorFacesSculk, sculkKindSculk
-	case sculkKindVein:
-		c.Faces, kind = int32(sb.veinBits[b]), sculkKindVein
+	switch sb.Kind(b) {
+	case KindSculk:
+		c.Faces, kind = cursorFacesSculk, KindSculk
+	case KindVein:
+		c.Faces, kind = int32(sb.VeinBits[b]), KindVein
 	}
 	c.Update = 1
-	if kind == sculkDefault {
+	if kind == KindOther {
 		c.Decay = max(c.Decay, 1) - 1
 	} else {
 		c.Decay = 1
@@ -327,15 +331,15 @@ func (sb *Blocks) move(l Level, pos cube.Pos, rnd *rand.Rand) (cube.Pos, bool) {
 		if !ok {
 			continue
 		}
-		kind := sb.kind(b)
-		if kind == sculkDefault {
+		kind := sb.Kind(b)
+		if kind == KindOther {
 			continue
 		}
 		if absInt(d[0])+absInt(d[1])+absInt(d[2]) == 2 && !sb.unobstructed(l, pos, d) {
 			continue
 		}
 		to, found = n, true
-		if kind == sculkKindVein && sb.veinOnReplaceable(l, b, n) {
+		if kind == KindVein && sb.veinOnReplaceable(l, b, n) {
 			break
 		}
 	}
@@ -388,8 +392,8 @@ func (sb *Blocks) veinOnReplaceable(l Level, b uint32, pos cube.Pos) bool {
 // (or a cursor that stood on sculk) spread from every face; a new cursor spreads only into
 // its own block; one that stood on a vein regrows that vein where it can. True when
 // something was placed.
-func (sb *Blocks) spreadVeins(l Level, kind sculkKind, b uint32, pos cube.Pos, faces int32) bool {
-	if kind != sculkDefault || faces == cursorFacesSculk {
+func (sb *Blocks) spreadVeins(l Level, kind Kind, b uint32, pos cube.Pos, faces int32) bool {
+	if kind != KindOther || faces == cursorFacesSculk {
 		return sb.spreadAll(l, b, pos, false)
 	}
 	if faces == FacesNone {
@@ -398,7 +402,7 @@ func (sb *Blocks) spreadVeins(l Level, kind sculkKind, b uint32, pos cube.Pos, f
 	if !l.Regrowable(b) {
 		return false
 	}
-	l.Set(pos, sb.veins[faces&63], false)
+	l.Set(pos, sb.Veins[faces&63], false)
 	return true
 }
 
@@ -419,7 +423,7 @@ func (sb *Blocks) spreadAll(l Level, state uint32, pos cube.Pos, samePosOnly boo
 // spreadTarget is where a vein spreads from face f of state toward direction d: the same
 // block, the block beside on the same plane, or around the corner, the first that takes it.
 func (sb *Blocks) spreadTarget(l Level, state uint32, pos cube.Pos, f, d cube.Face, samePosOnly bool) (cube.Pos, cube.Face, bool) {
-	other := !sb.isVein(state)
+	other := !sb.IsVein(state)
 	if !other && !sb.hasFace(state, f) || d == f || d == f.Opposite() {
 		return cube.Pos{}, 0, false
 	}
@@ -454,15 +458,15 @@ func (sb *Blocks) canSpreadInto(l Level, pos cube.Pos, face cube.Face) bool {
 	if !ok {
 		return false
 	}
-	if nb, _ := l.Block(pos.Side(face)); nb == sb.catalyst || nb == sb.movingBlock || nb == sb.sculk {
+	if nb, _ := l.Block(pos.Side(face)); nb == sb.Catalyst || nb == sb.MovingBlock || nb == sb.Sculk {
 		return false
 	}
-	return l.Regrowable(b) || sb.isVein(b) || b == sb.air || b == sb.water
+	return l.Regrowable(b) || sb.IsVein(b) || b == sb.AirState || b == sb.WaterState
 }
 
 // placement is cur with a vein face on face when the block on that side holds it, else cur.
 func (sb *Blocks) placement(l Level, cur uint32, pos cube.Pos, face cube.Face) uint32 {
-	bits, isVein := sb.veinBits[cur]
+	bits, isVein := sb.VeinBits[cur]
 	if isVein && bits&veinFaceBits[face] != 0 {
 		return cur
 	}
@@ -473,7 +477,7 @@ func (sb *Blocks) placement(l Level, cur uint32, pos cube.Pos, face cube.Face) u
 	if !ok || !l.Sturdy(nb, face.Opposite()) {
 		return cur
 	}
-	return sb.veins[bits|veinFaceBits[face]]
+	return sb.Veins[bits|veinFaceBits[face]]
 }
 
 // spreadTo places the vein face at pos.
@@ -495,11 +499,11 @@ func (sb *Blocks) veinDischarged(l Level, pos cube.Pos) {
 		if !ok || !sb.hasFace(cur, f) {
 			continue
 		}
-		if nb, _ := l.Block(pos.Side(f)); nb == sb.sculk {
-			if bits := sb.veinBits[cur] &^ veinFaceBits[f]; bits != 0 {
-				l.Set(pos, sb.veins[bits], true)
+		if nb, _ := l.Block(pos.Side(f)); nb == sb.Sculk {
+			if bits := sb.VeinBits[cur] &^ veinFaceBits[f]; bits != 0 {
+				l.Set(pos, sb.Veins[bits], true)
 			} else {
-				l.Set(pos, sb.air, true)
+				l.Set(pos, sb.AirState, true)
 			}
 		}
 	}
@@ -507,21 +511,21 @@ func (sb *Blocks) veinDischarged(l Level, pos cube.Pos) {
 
 // useCharge is the cursor's block behaviour's charge use: sculk grows or decays, a vein
 // turns blocks into sculk, any other block (air too) keeps the charge, as BDS.
-func (sb *Blocks) useCharge(l Level, kind sculkKind, c *Cursor, origin cube.Pos, rnd *rand.Rand) int32 {
+func (sb *Blocks) useCharge(l Level, kind Kind, c *Cursor, origin cube.Pos, rnd *rand.Rand) int32 {
 	switch kind {
-	case sculkKindSculk:
-		return sb.sculkUseCharge(l, c, origin, rnd)
-	case sculkKindVein:
+	case KindSculk:
+		return sb.SculkUseCharge(l, c, origin, rnd)
+	case KindVein:
 		return sb.veinUseCharge(l, c, rnd)
 	}
 	return c.Charge
 }
 
-// sculkUseCharge is sculk's charge use, on a 1 in 10 roll: outside the no-growth radius with
+// SculkUseCharge is sculk's charge use, on a 1 in 10 roll: outside the no-growth radius with
 // air or water above and fewer than 3 growths near, it may grow a sensor or (1 in 11) a
 // shrieker that cannot summon on top, paying the growth cost whether it grew or not;
 // otherwise 1 in 5 the charge decays, by 1 near the catalyst and more the farther it is.
-func (sb *Blocks) sculkUseCharge(l Level, c *Cursor, origin cube.Pos, rnd *rand.Rand) int32 {
+func (sb *Blocks) SculkUseCharge(l Level, c *Cursor, origin cube.Pos, rnd *rand.Rand) int32 {
 	charge := c.Charge
 	if rnd.IntN(sculkDecayRate) != 0 {
 		return charge
@@ -531,11 +535,11 @@ func (sb *Blocks) sculkUseCharge(l Level, c *Cursor, origin cube.Pos, rnd *rand.
 	near := float32(sculkNoGrowthRadius*sculkNoGrowthRadius) > dist
 	above := c.Pos.Side(cube.FaceUp)
 	if !near {
-		if ab, ok := l.Block(above); ok && (ab == sb.air || ab == sb.water) && sb.growthsNear(l, c.Pos) < sculkGrowthLimit {
+		if ab, ok := l.Block(above); ok && (ab == sb.AirState || ab == sb.WaterState) && sb.growthsNear(l, c.Pos) < sculkGrowthLimit {
 			if rnd.IntN(sculkGrowthCost) < int(charge) {
-				g, sound := sb.sensor, packet.SoundEventSculkSensorPlace
+				g, sound := sb.Sensor, packet.SoundEventSculkSensorPlace
 				if rnd.IntN(sculkShriekerOdds) == 0 {
-					g, sound = sb.shrieker, packet.SoundEventSculkShriekerPlace
+					g, sound = sb.Shrieker, packet.SoundEventSculkShriekerPlace
 				}
 				l.Set(above, g, true)
 				l.Sound(c.Pos, sound, g)
@@ -582,15 +586,15 @@ func (sb *Blocks) veinUseCharge(l Level, c *Cursor, rnd *rand.Rand) int32 {
 		if nb, ok := l.Block(n); !ok || !l.Replaceable(nb) {
 			continue
 		}
-		l.Set(n, sb.sculk, true)
-		l.Sound(n, packet.SoundEventSculkSpread, sb.sculk)
+		l.Set(n, sb.Sculk, true)
+		l.Sound(n, packet.SoundEventSculkSpread, sb.Sculk)
 		opp := f.Opposite()
 		for _, g := range veinFaceOrder {
 			if g != opp {
 				sb.veinDischarged(l, n.Side(g))
 			}
 		}
-		sb.spreadAll(l, sb.sculk, n, false)
+		sb.spreadAll(l, sb.Sculk, n, false)
 		return c.Charge - 1
 	}
 	if rnd.IntN(sculkDecayRate) == 0 {
@@ -621,10 +625,10 @@ func shuffledFaces(rnd *rand.Rand) [6]cube.Face {
 }
 
 // Air is the air state.
-func (sb *Blocks) Air() uint32 { return sb.air }
+func (sb *Blocks) Air() uint32 { return sb.AirState }
 
 // Water is a water source's state.
-func (sb *Blocks) Water() uint32 { return sb.water }
+func (sb *Blocks) Water() uint32 { return sb.WaterState }
 
 // Replaces reports a block state a vein turns into sculk.
 func (sb *Blocks) Replaces(b uint32) bool {

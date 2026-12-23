@@ -88,14 +88,14 @@ removed, never grow or be added. Fix what you touch.
   9 `cmd/*`, `debug/sim`, `test`; 8 root; 7 `command/vanilla`, `server/chat`; 6 `actor/player`;
   5 `actor/mob`; 4 `block/*`, `game/{portal,ride,village,weather,structure,item}`,
   `actor/{vehicle,projectile}`; 3 `world`, `world/generator`; 2 `server/registry`; 1 the rest of `game/*`,
-  `command`, `server/*`, `debug/memwatch` (these never import `world` or the registry). A new
+  `command`, `server/*`, `debug/memwatch`, `internal/inside` (these never import `world` or the registry). A new
   package goes into the table in `test/layout/layout_test.go` on purpose.
 - **Rules below, actors above.** Code that needs only blocks, numbers and `world` does not go
   into `player`: it goes into (or becomes) a small package below and `player` holds its state as
   a field and calls it directly (no interface on hot paths). New subsystems never start in
   `player`.
 - **Sizes.** Files 80 to 800 lines (tests: at most 800); packages 150 to 20,000 lines of code.
-  Exempt from the 80: `doc.go`, generated files, build-tag files, `package main`, a package's
+  Exempt from the 80: `doc.go`, `inside.go`, generated files, build-tag files, `package main`, a package's
   only file, `command/vanilla` (one file per command).
 - **Names.** `area_topic.go`, lower case, at most three words. Never `x2.go`, `misc`, `util`,
   `helpers`, `common`, `types`, `constants`. At most 40 files without an area prefix per
@@ -105,8 +105,12 @@ removed, never grow or be added. Fix what you touch.
 - **API line.** Each package doc comment says `API: stable`, `API: advanced` (may change
   with Minecraft versions) or `API: internal` plus the reason.
 - **Tests.** A test written from outside its package (`package foo_test`) lives in
-  `test/<path of foo>/`. A test that needs private names stays beside its code as `x_test.go`.
-  Whole-server tests are in `test/` itself. Never open a name only for a test.
+  `test/<path of foo>/`; new tests are written that way. Whole-server tests are in `test/` itself.
+  Look for a public name first. A private name a test needs is opened with a full doc comment when
+  a plugin can do no harm with it (constants, pure functions, read-only methods). State a plugin
+  could break the engine with (region ownership, locks, save state, queues, frozen tables) stays
+  private: the package's `inside.go` hands it out against an `internal/inside` key, which only this
+  module can make. A test that still needs risky private names stays beside its code.
 - **Inside a package.** Constants in the file that uses them; event types in the file that
   fires them; an incoming packet's handler in the file of its topic; outgoing packets built next
   to the state they show; debug views only in `debug_` files; dropped items, orbs and paintings

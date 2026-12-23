@@ -1,4 +1,4 @@
-package fire
+package fire_test
 
 import (
 	"math/rand/v2"
@@ -7,6 +7,7 @@ import (
 
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix/block/attach"
+	"github.com/helix-bedrock/helix/block/fire"
 	"github.com/helix-bedrock/helix/internal/regiontest"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
@@ -40,7 +41,7 @@ func TestBurnTellsBeforeTheRoll(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ft := NewTicker(reg, support, Rules{DoFireTick: true}, nil, nil)
+	ft := fire.NewTicker(reg, support, fire.Rules{DoFireTick: true}, nil, nil)
 	told := 0
 	ft.SetBurn(func(*world.Region, cube.Pos, uint32) { told++ })
 	conf := world.DefaultConfig()
@@ -66,7 +67,7 @@ func TestBurnTellsBeforeTheRoll(t *testing.T) {
 		at := cube.Pos{8, -60, 8}
 		r.SetBlock(at, 0, hive)
 		// Odds so long the hive never catches.
-		ft.burn(r, at.Side(cube.FaceEast), at, 1<<30, 0, rand.New(rand.NewPCG(1, 2))) //nolint:gosec // test
+		ft.Burn(r, at.Side(cube.FaceEast), at, 1<<30, 0, rand.New(rand.NewPCG(1, 2))) //nolint:gosec // test
 	})
 	if told != 1 {
 		t.Fatalf("told %d times, want 1", told)

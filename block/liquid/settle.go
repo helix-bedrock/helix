@@ -33,13 +33,13 @@ func settleSides() [5]cube.Pos {
 // worker, many at once.
 func (l *Liquids) Settle(pos mcdb.ChunkPos, col *chunk.Column, edge []chunk.ScheduledBlockUpdate) []chunk.ScheduledBlockUpdate {
 	c := col.Chunk
-	queued := queuedTicks(pos, col)
+	queued := QueuedTicks(pos, col)
 	for i, sub := range c.Sub() {
 		if !l.subHasLiquid(sub) {
 			continue
 		}
 		baseY := c.SubY(int16(i)) //nolint:gosec // sub chunk counts fit int16
-		edge = l.settleSub(pos, col, sub, baseY, &queued, edge)
+		edge = l.SettleSub(pos, col, sub, baseY, &queued, edge)
 	}
 	return edge
 }
@@ -54,9 +54,9 @@ type queuedSet struct {
 	chunkX, chunkZ, minY, maxY int
 }
 
-// queuedTicks is the positions col's saved queue already ticks, so a loaded
+// QueuedTicks is the positions col's saved queue already ticks, so a loaded
 // chunk's liquid is not queued twice.
-func queuedTicks(pos mcdb.ChunkPos, col *chunk.Column) queuedSet {
+func QueuedTicks(pos mcdb.ChunkPos, col *chunk.Column) queuedSet {
 	r := col.Chunk.Range()
 	q := queuedSet{chunkX: int(pos[0]), chunkZ: int(pos[1]), minY: r[0], maxY: r[1]}
 	if len(col.ScheduledBlocks) == 0 {
@@ -111,7 +111,7 @@ func (l *Liquids) subHasLiquid(sub *chunk.SubChunk) bool {
 }
 
 // subBlocks is one sub chunk's two layers read out whole, by the storage's index
-// x<<8 | z<<4 | y, so settleSub checks a block's sides by index instead of looking
+// x<<8 | z<<4 | y, so SettleSub checks a block's sides by index instead of looking
 // each one up through the palettes.
 type subBlocks struct {
 	// first and second are the runtime IDs of layer 0 and layer 1 (air when the
@@ -151,8 +151,8 @@ func readLayer(dst *[4096]uint32, st *chunk.PalettedStorage) {
 	}
 }
 
-// settleSub runs Settle's check on every block of one sub chunk.
-func (l *Liquids) settleSub(pos mcdb.ChunkPos, col *chunk.Column, sub *chunk.SubChunk, baseY int16, queued *queuedSet, edge []chunk.ScheduledBlockUpdate) []chunk.ScheduledBlockUpdate {
+// SettleSub runs Settle's check on every block of one sub chunk.
+func (l *Liquids) SettleSub(pos mcdb.ChunkPos, col *chunk.Column, sub *chunk.SubChunk, baseY int16, queued *queuedSet, edge []chunk.ScheduledBlockUpdate) []chunk.ScheduledBlockUpdate {
 	if lb, ok := l.uniformLiquid(sub); ok {
 		return l.settleUniform(pos, col, sub, lb, baseY, queued, edge)
 	}
@@ -178,7 +178,7 @@ func (l *Liquids) settleSub(pos mcdb.ChunkPos, col *chunk.Column, sub *chunk.Sub
 	return edge
 }
 
-// settleMixed is settleBlock reading sub chunk s: the same checks in the same order,
+// settleMixed is SettleBlock reading sub chunk s: the same checks in the same order,
 // with the sides inside the sub chunk read by index and the side below it from the
 // chunk.
 func (l *Liquids) settleMixed(pos mcdb.ChunkPos, col *chunk.Column, s *subBlocks, x uint8, y int16, z uint8, queued *queuedSet, edge []chunk.ScheduledBlockUpdate) []chunk.ScheduledBlockUpdate {
@@ -252,14 +252,14 @@ func (l *Liquids) uniformLiquid(sub *chunk.SubChunk) (uint32, bool) {
 	return lb, true
 }
 
-// settleUniform is settleSub for a sub chunk of one liquid state lb. Above its bottom row a
+// settleUniform is SettleSub for a sub chunk of one liquid state lb. Above its bottom row a
 // block's sides inside the chunk are all lb, which a liquid never moves into, so only the
 // bottom row is checked block by block; the rest only keeps its blocks on the chunk's side
-// in edge, in settleSub's order.
+// in edge, in SettleSub's order.
 func (l *Liquids) settleUniform(pos mcdb.ChunkPos, col *chunk.Column, sub *chunk.SubChunk, lb uint32, baseY int16, queued *queuedSet, edge []chunk.ScheduledBlockUpdate) []chunk.ScheduledBlockUpdate {
 	for x := range uint8(16) {
 		for z := range uint8(16) {
-			edge = l.settleBlock(pos, col, sub, x, baseY, z, queued, edge)
+			edge = l.SettleBlock(pos, col, sub, x, baseY, z, queued, edge)
 		}
 	}
 	i, _ := l.at(lb)
@@ -280,9 +280,9 @@ func (l *Liquids) settleUniform(pos mcdb.ChunkPos, col *chunk.Column, sub *chunk
 	return edge
 }
 
-// settleBlock queues the liquid at local x, y, z if it can move inside the
+// SettleBlock queues the liquid at local x, y, z if it can move inside the
 // chunk, or keeps it in edge if it touches the chunk's side.
-func (l *Liquids) settleBlock(pos mcdb.ChunkPos, col *chunk.Column, sub *chunk.SubChunk, x uint8, y int16, z uint8, queued *queuedSet, edge []chunk.ScheduledBlockUpdate) []chunk.ScheduledBlockUpdate {
+func (l *Liquids) SettleBlock(pos mcdb.ChunkPos, col *chunk.Column, sub *chunk.SubChunk, x uint8, y int16, z uint8, queued *queuedSet, edge []chunk.ScheduledBlockUpdate) []chunk.ScheduledBlockUpdate {
 	lb := l.chunkLiquidAt(sub, x, uint8(y&15), z) //nolint:gosec // y&15 fits uint8
 	i, ok := l.at(lb)
 	if !ok {
