@@ -10,17 +10,23 @@ import (
 
 // structureIDs gives the entities of one placed structure their new unique IDs, as BDS: every
 // saved ID gets one new ID, wherever the structure names it, so a copied rider sits in the
-// copied vehicle and a copied lead is tied to the copied knot, never to the originals.
+// copied vehicle and a copied lead is tied to the copied knot, never to the originals. An owned
+// entity, such as a tamed animal, belongs to whoever placed the structure.
 type structureIDs struct {
 	s   *Host
 	ids map[int64]int64
+	// owner is who owned entities belong to in the copy (StructureLoad.Owner).
+	owner int64
 	// placed are the saved IDs of the structure's own entities.
 	placed map[int64]bool
 }
 
-// newStructureIDs is the ID map for these saved entities.
-func newStructureIDs(s *Host, entities []map[string]any) *structureIDs {
-	m := &structureIDs{s: s, ids: make(map[int64]int64, len(entities)), placed: make(map[int64]bool, len(entities))}
+// newStructureIDs is the ID map for these saved entities, whose owned ones go to owner (zero: nobody).
+func newStructureIDs(s *Host, entities []map[string]any, owner int64) *structureIDs {
+	if owner == 0 {
+		owner = int64(behavior.NoID)
+	}
+	m := &structureIDs{s: s, owner: owner, ids: make(map[int64]int64, len(entities)), placed: make(map[int64]bool, len(entities))}
 	for _, e := range entities {
 		if id, ok := e[nbtkey.UniqueID].(int64); ok {
 			m.placed[id] = true
@@ -56,6 +62,11 @@ func (m *structureIDs) entity(saved map[string]any) (data map[string]any, id int
 	for _, key := range [...]string{mobKeyLeasher, mobKeyTarget, mobKeyCaptain} {
 		if old, ok := saved[key].(int64); ok {
 			data[key] = m.of(old)
+		}
+	}
+	for _, key := range [...]string{mobKeyOwner, cloudTagOwner} {
+		if old, ok := saved[key].(int64); ok && old != int64(behavior.NoID) {
+			data[key] = m.owner
 		}
 	}
 	links := []any{}

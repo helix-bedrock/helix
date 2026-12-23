@@ -327,6 +327,7 @@ func runStructureLoad(src command.Source, out *command.Output, a structureLoadAr
 		Waterlogged:     a.waterlogged.Set && a.waterlogged.Value,
 		Integrity:       100,
 	}
+	o.PlacedBy(p)
 	if a.seconds.Set && a.seconds.Value < 0 {
 		out.Fail("commands.structure.invalid.animationTime")
 		return

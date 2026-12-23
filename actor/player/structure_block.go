@@ -311,7 +311,7 @@ func handleStructureBlockUpdate(p *Player, pk *packet.StructureBlockUpdate) {
 	sb.Rotation, sb.Mirror = st.Rotation, st.Mirror
 	sb.AnimationMode, sb.AnimationSeconds = st.AnimationMode, st.AnimationDuration
 	sb.Integrity, sb.Seed = st.Integrity, int64(st.Seed)
-	sb.LastTouched = st.LastEditingPlayerUniqueID
+	sb.LastTouched = p.uniqueID // the client names one too, but who edits is known here
 	sb.Offset = [3]int32{st.Offset[0], st.Offset[1], st.Offset[2]}
 	sb.Size = [3]int32{st.Size[0], st.Size[1], st.Size[2]}
 	p.s.clampStructureBox(r, pos, &sb.Offset, &sb.Size)

@@ -132,14 +132,19 @@ func (s *Host) captureStructure(r *world.Region, at cube.Pos, size [3]int32, o c
 		c.t.Layers = [2][]int32{}
 	}
 	hi := at.Add(cube.Pos{int(size[0]) - 1, int(size[1]) - 1, int(size[2]) - 1})
-	eachStructureChunk(r, at, hi, func(o2 *world.Region, cx, cz int32) {
+	around := 0
+	if o.entities {
+		around = structureEntityReach
+	}
+	eachStructureChunk(r, at, hi, around, func(o2 *world.Region, cx, cz int32) {
 		s.captureChunk(o2, c, at, hi, cx, cz, o)
 	}, func(*world.Region) {
 		done(s.finishCapture(c))
 	})
 }
 
-// captureChunk saves the part of the box in one chunk. Runs: owner of the chunk.
+// captureChunk saves the part of the box in one chunk; of a chunk beside the box, only the
+// entities reaching into it. Runs: owner of the chunk.
 func (s *Host) captureChunk(r *world.Region, c *structureCapture, lo, hi cube.Pos, cx, cz int32, o captureOptions) {
 	blocks := s.reg.Blocks
 	air := blocks.Air()
@@ -213,6 +218,9 @@ const structureEntityReach = 4
 func entityInStructure(e *world.Entity, lo, hi mgl32.Vec3) bool {
 	elo, ehi, ok := e.ActorBox()
 	if !ok {
+		elo, ehi, _, _, ok = hitboxOf(e)
+	}
+	if !ok {
 		elo = e.Position()
 		return elo[0] >= lo[0] && elo[0] < hi[0] && elo[1] >= lo[1] && elo[1] < hi[1] && elo[2] >= lo[2] && elo[2] < hi[2]
 	}
@@ -260,32 +268,44 @@ func (s *Host) paletteEntry(id uint32) map[string]any {
 
 // eachStructureChunk runs part for every chunk column the box lo..hi touches, on the region
 // owning it: at once for chunks r holds, through RunAt for the others. done runs once, after
-// every part, on the region that ran the last. local reports whether r held every chunk, so
+// every part, on the region that ran the last. The chunks beside the box and up to around blocks
+// from it get their part too, but only when loaded. local reports whether r held every chunk, so
 // all of it ran before the call returned. Runs: owner of r.
-func eachStructureChunk(r *world.Region, lo, hi cube.Pos, part func(o *world.Region, cx, cz int32), done func(o *world.Region)) (local bool) {
+func eachStructureChunk(r *world.Region, lo, hi cube.Pos, around int, part func(o *world.Region, cx, cz int32), done func(o *world.Region)) (local bool) {
 	cx0, cx1 := int32(lo[0]>>4), int32(hi[0]>>4) //nolint:gosec // inside the world's edge
 	cz0, cz1 := int32(lo[2]>>4), int32(hi[2]>>4) //nolint:gosec // inside the world's edge
+	inBox := func(cx, cz int32) bool { return cx >= cx0 && cx <= cx1 && cz >= cz0 && cz <= cz1 }
+	ax0, ax1 := int32((lo[0]-around)>>4), int32((hi[0]+around)>>4) //nolint:gosec // near the world's edge
+	az0, az1 := int32((lo[2]-around)>>4), int32((hi[2]+around)>>4) //nolint:gosec // near the world's edge
 	var left atomic.Int64
-	left.Store(int64(cx1-cx0+1)*int64(cz1-cz0+1) + 1)
+	left.Store(int64(ax1-ax0+1)*int64(az1-az0+1) + 1)
 	finish := func(o *world.Region) {
 		if left.Add(-1) == 0 {
 			done(o)
 		}
 	}
-	y := r.Dimension().Range()[0]
 	local = true
-	for cx := cx0; cx <= cx1; cx++ {
-		for cz := cz0; cz <= cz1; cz++ {
-			if _, ok := r.Block(cube.Pos{int(cx) << 4, y, int(cz) << 4}, 0); ok {
+	for cx := ax0; cx <= ax1; cx++ {
+		for cz := az0; cz <= az1; cz++ {
+			at := mcdb.ChunkPos{cx, cz}
+			if r.ChunkLoaded(at) {
 				part(r, cx, cz)
 				finish(r)
 				continue
 			}
-			local = false
-			r.Dimension().RunAt(mcdb.ChunkPos{cx, cz}, func(o *world.Region) {
+			run := func(o *world.Region) {
 				part(o, cx, cz)
 				finish(o)
-			})
+			}
+			switch {
+			case inBox(cx, cz):
+				local = false
+				r.Dimension().RunAt(at, run)
+			case !r.Owns(at) && r.Dimension().RunIfLoaded(at, run):
+				local = false
+			default:
+				finish(r)
+			}
 		}
 	}
 	// The caller's own count goes last, so done never runs before every part was handed out.
@@ -312,7 +332,14 @@ type StructureLoad struct {
 	// long an animated load takes, in ticks.
 	AnimationMode  uint8
 	AnimationTicks int32
+	// Owner is the unique ID of the player the structure's owned entities (tamed animals)
+	// belong to: who ran the command (PlacedBy) or last edited the structure block. Zero is
+	// nobody: they stay tamed with no owner.
+	Owner int64
 }
+
+// PlacedBy makes p the owner of the structure's owned entities. Runs: anywhere.
+func (o *StructureLoad) PlacedBy(p *Player) { o.Owner = p.uniqueID }
 
 // structurePlacement is one load being placed. Parts run on the regions owning their chunks,
 // in parallel maybe, and only read it.
@@ -392,7 +419,7 @@ func (pl *structurePlacement) placeAll(r *world.Region) bool {
 	// support and connection checks see the whole structure. Chunks of other regions get
 	// their pass when their own cells are set.
 	var local []cube.Pos
-	return eachStructureChunk(r, lo, hi, func(o *world.Region, cx, cz int32) {
+	return eachStructureChunk(r, lo, hi, 0, func(o *world.Region, cx, cz int32) {
 		placed := pl.placeChunk(o, cx, cz, -1)
 		if o == r {
 			local = append(local, placed...)
@@ -546,7 +573,7 @@ func (pl *structurePlacement) placeEntities(r *world.Region) {
 	}
 	origin := mgl32.Vec3{float32(pl.t.Origin[0]), float32(pl.t.Origin[1]), float32(pl.t.Origin[2])}
 	at := blockVec(pl.at)
-	ids := newStructureIDs(pl.s, pl.t.Entities)
+	ids := newStructureIDs(pl.s, pl.t.Entities, pl.o.Owner)
 	for _, saved := range pl.t.Entities {
 		pos, ok := floats(saved[nbtkey.Pos])
 		if !ok || len(pos) != 3 {
@@ -662,7 +689,7 @@ func (pl *structurePlacement) placeStep(r *world.Region, st animationStep) {
 	}
 	lo, hi := pl.box()
 	lo[1], hi[1] = lo[1]+int(st.layer), lo[1]+int(st.layer)
-	eachStructureChunk(r, lo, hi, func(o *world.Region, cx, cz int32) {
+	eachStructureChunk(r, lo, hi, 0, func(o *world.Region, cx, cz int32) {
 		updateAll(o, pl.placeChunk(o, cx, cz, st.layer))
 	}, func(*world.Region) {})
 }
@@ -705,6 +732,7 @@ func (s *Host) structureBlockLoad(r *world.Region, pos cube.Pos, sb *StructureBl
 		IncludeEntities: !sb.IgnoreEntities, IncludeBlocks: !sb.RemoveBlocks,
 		Waterlogged: sb.Waterlogged, Integrity: sb.Integrity, Seed: seed,
 		AnimationMode: sb.AnimationMode, AnimationTicks: int32(sb.AnimationSeconds * 20),
+		Owner: sb.LastTouched,
 	})
 }
 

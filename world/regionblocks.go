@@ -106,6 +106,10 @@ func (r *Region) ChunkLoaded(pos mcdb.ChunkPos) bool {
 	return ok
 }
 
+// Owns reports whether the chunk at pos belongs to this region, loaded or not; another region or
+// none has the others. Runs: owner.
+func (r *Region) Owns(pos mcdb.ChunkPos) bool { return r.owns(pos) }
+
 // ChunkHasBlock reports whether the chunk at pos holds block anywhere on layer 0, and
 // whether the chunk is loaded in this region (has is false when it is not). Runs: owner.
 func (r *Region) ChunkHasBlock(pos mcdb.ChunkPos, block uint32) (has, loaded bool) {
