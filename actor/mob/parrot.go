@@ -94,7 +94,7 @@ func (m *Mob) parrotAmbient() {
 	}
 	if r := m.v.rnd; r != nil && r.NextInt(imitateRandomOdds) == 0 {
 		im := parrotImitations[r.NextInt(int32(len(parrotImitations)))]
-		m.PlaySoundAt(im.sound, m.AttachPos(attachAmbient))
+		m.PlaySoundAt(im.sound, m.AttachPos(attachHead))
 		return
 	}
 	m.ambientSound()
@@ -125,7 +125,7 @@ func (m *Mob) imitateNearby() bool {
 	if !ok {
 		return false
 	}
-	m.PlaySoundAt(sound, m.AttachPos(attachAmbient))
+	m.PlaySoundAt(sound, m.AttachPos(attachHead))
 	return true
 }
 

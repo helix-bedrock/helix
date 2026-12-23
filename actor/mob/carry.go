@@ -18,9 +18,6 @@ type BlockEnv interface {
 	MayPlace(r *world.Region, p behavior.Pos, block string) bool
 }
 
-// attachCarry is the attach point CanSeeBlock looks from.
-const attachCarry = 3
-
 // BlockItem implements behavior.BlockCarrier: one of the block, ItemStack(block, 1), its
 // state kept as BDS's take_block keeps it.
 func (m *Mob) BlockItem(b behavior.Block) behavior.Item {
@@ -52,7 +49,7 @@ func (m *Mob) CanSeeBlock(p behavior.Pos) bool {
 	if m.v.r == nil {
 		return false
 	}
-	from := m.AttachPos(attachCarry)
+	from := m.AttachPos(attachHead)
 	to := path.Vec3{X: float32(p.X) + 0.5, Y: float32(p.Y) + 0.5, Z: float32(p.Z) + 0.5}
 	hit, ok := m.v.clip(from, to)
 	return !ok || floor32(hit.X) == p.X && floor32(hit.Y) == p.Y && floor32(hit.Z) == p.Z

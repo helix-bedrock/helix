@@ -298,8 +298,7 @@ func (s stateMob) Breath(breathe, nonBreathe []string) state.Medium {
 	if s.v.r == nil {
 		return state.MediumAir
 	}
-	x, y, z := s.breathingPos()
-	p := blockOf(behavior.Vec3{X: x, Y: y, Z: z})
+	p := blockOf(s.breathing())
 	id := s.v.block(p, 0)
 	name := s.rt.Blocks.reg.Name(id)
 	switch {

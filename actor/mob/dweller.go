@@ -159,7 +159,7 @@ func (m *Mob) Village(search int32) (behavior.Box, bool) {
 // --- village.Dweller ---
 
 // HeadY is the height of the mob's eyes.
-func (m *Mob) HeadY() float32 { return m.eyeHeight() }
+func (m *Mob) HeadY() float32 { return m.EyeHeight() }
 
 // BodySpot is a random point over the mob, as BDS places claim particles.
 func (m *Mob) BodySpot() behavior.Vec3 {

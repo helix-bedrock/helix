@@ -99,17 +99,27 @@ func (m *Mob) LastHurtMob() (behavior.ID, int32) { return m.lastHurtMob, m.lastH
 // BlocksSpace reports that nothing can teleport into the entity (boats, shulkers).
 func (m *Mob) BlocksSpace() bool { return false }
 
-// BDS's actor locations (ActorLocation) that differ for mobs; attachWeapon (charge.go) and
-// attachHead (ram.go) are declared where they were first used.
+// The points on a mob that sounds, aims, drops and game events start from, by BDS's numbers.
 const (
-	attachFeet      = 0
-	attachBody      = 1
+	// attachFeet is the mob's position.
+	attachFeet = 0
+	// attachBody is the middle of its box.
+	attachBody = 1
+	// attachWeapon is the middle of its box too: where the crossbow sounds play.
+	attachWeapon = 2
+	// attachHead is its head point (Head): ambient sounds, rams and block looks.
+	attachHead = 3
+	// attachDrop is ahead of and below the head: where shared items are thrown from.
+	attachDrop = 4
+	// attachBreathing is what it breathes with.
 	attachBreathing = 7
+	// attachMouth is where the eat game event is posted: a mob's is its eyes.
+	attachMouth = 8
 )
 
 // AttachPos matches BDS's attach point for a location: feet at the position (mobs have no
 // height offset), body and weapon at the box centre, head and breathing at their offsets
-// (the base mob's when the mob's class sets none), drop ahead of and below the head
+// (bodyPointsOf), drop ahead of and below the head
 // (share.go), the rest at the eyes.
 func (m *Mob) AttachPos(loc int) behavior.Vec3 {
 	switch loc {
@@ -119,11 +129,9 @@ func (m *Mob) AttachPos(loc int) behavior.Vec3 {
 		b := m.body.Box
 		return behavior.Vec3{X: (b.Max.X-b.Min.X)*0.5 + b.Min.X, Y: (b.Max.Y-b.Min.Y)*0.5 + b.Min.Y, Z: (b.Max.Z-b.Min.Z)*0.5 + b.Min.Z}
 	case attachHead:
-		x, y, z := m.headPos()
-		return behavior.Vec3{X: x, Y: y, Z: z}
+		return m.Head()
 	case attachBreathing:
-		x, y, z := m.breathingPos()
-		return behavior.Vec3{X: x, Y: y, Z: z}
+		return m.breathing()
 	case attachDrop:
 		return m.dropPos()
 	}

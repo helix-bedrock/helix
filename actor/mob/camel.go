@@ -230,8 +230,7 @@ func (m *Mob) camelTick() {
 		s.cooldown--
 		if s.cooldown <= 1 {
 			s.cooldown = 0
-			x, y, z := m.headPos()
-			m.PlaySoundAt(soundDashReady, behavior.Vec3{X: x, Y: y, Z: z})
+			m.PlaySoundAt(soundDashReady, m.Head())
 			m.SetFlag(flagDashCooldown, false)
 		}
 	} else if m.flags.Has(flagDashCooldown) {

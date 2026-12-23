@@ -17,8 +17,6 @@ const (
 	soundCrossbowQuickOffset   = 4
 	// crossbowFullLoad is a crossbow's load time without Quick Charge.
 	crossbowFullLoad = 25
-	// attachWeapon is BDS's weapon attach point (ActorLocation 2), where the sounds play.
-	attachWeapon = 2
 	// chargeFull is the charge amount of a full charge.
 	chargeFull = 127
 )

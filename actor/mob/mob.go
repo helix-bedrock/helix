@@ -139,12 +139,12 @@ type Mob struct {
 	// life is the ticks left of a limited lifetime, 0 without one (summon.go).
 	life       int32
 	wasResting bool
-	// breath is where the look control aims from (breathing.go).
-	breath breathRatio
+	// breath is where the mob breathes and its look control aims from (eyes.go).
+	breath bodyPoint
 	// eye is where the mob's eyes are on its box (eyes.go).
-	eye eyeRatio
-	// head is where the mob's head attach point is (breathing.go).
-	head eyeRatio
+	eye bodyPoint
+	// head is where the mob's head attach point is (eyes.go).
+	head bodyPoint
 	// defW and defH are the definition's collision size in blocks before the scale, as the
 	// actor data sends it; the body's size is these times the scale (setSize).
 	defW, defH float32

@@ -14,8 +14,6 @@ import (
 const (
 	// dataSpellColor is the actor data key of the spell particle colour.
 	dataSpellColor = 77
-	// attachAmbient is the attach point BDS plays the ambient sound at.
-	attachAmbient = 3
 	// damageRoar is the roar's damage cause.
 	damageRoar = 11
 )
@@ -48,7 +46,7 @@ func (m *Mob) ambientSound() {
 			n = b
 		}
 	}
-	m.PlaySoundAt(n, m.AttachPos(attachAmbient))
+	m.PlaySoundAt(n, m.AttachPos(attachHead))
 }
 
 // stringData is a string actor data value the mob's components wrote.

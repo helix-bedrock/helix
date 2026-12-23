@@ -11,9 +11,6 @@ import "github.com/helix-bedrock/entity/behavior"
 // dataEatCounter is the eating counter actor data.
 const dataEatCounter = 91
 
-// attachMouth is the mouth attach point the eat game event is posted at.
-const attachMouth = 8
-
 // soundBurp is the burp level sound, played at the head when the food is eaten.
 const soundBurp = 89
 

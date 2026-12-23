@@ -1,8 +1,6 @@
 package mob
 
 import (
-	"math"
-
 	"github.com/helix-bedrock/entity/behavior"
 )
 
@@ -22,7 +20,6 @@ const (
 // The drop point's offset, the one every actor starts with: 0.2 down from the head and
 // 0.15 ahead, turned with the yaw.
 const (
-	attachDrop      = 4
 	attachDropDown  = 0.2
 	attachDropAhead = 0.15
 )
@@ -31,10 +28,8 @@ const (
 // rotation's yaw, from the position at the start of the tick (BDS reads the attach point
 // with no interpolation).
 func (m *Mob) dropPos() behavior.Vec3 {
-	up, ahead := m.headHeight()-attachDropDown, m.head.forward*m.body.Width+attachDropAhead
-	a := float64(m.yaw * -math.Pi / 180)
-	p := m.body.PrevPos
-	return behavior.Vec3{X: p.X + ahead*float32(math.Sin(a)), Y: p.Y + up, Z: p.Z + ahead*float32(math.Cos(a))}
+	up, forward := m.headHeight()-attachDropDown, m.head.forward*m.body.Width+attachDropAhead
+	return ahead(m.body.PrevPos, up, forward, m.yaw)
 }
 
 // snapshotShares copies what other mobs' share_items read: the shareables, the hands and

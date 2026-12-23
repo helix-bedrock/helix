@@ -19,8 +19,6 @@ import (
 const (
 	// damageRam is the ram's damage cause.
 	damageRam = 30
-	// attachHead is the attach point BDS aims from and at.
-	attachHead = 3
 	// degrees turns radians into degrees as BDS does.
 	degrees = 57.295776
 )
