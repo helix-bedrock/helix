@@ -63,6 +63,8 @@ const (
 	opDropLoot
 	// opGiftDropped tells the engine that the mob dropped a gift for the entity id.
 	opGiftDropped
+	// opLaunchFirework sets off a rocket at at, its star of firework.
+	opLaunchFirework
 	opSetVelocityOf
 	opRemoveActor
 	opMakeJump
@@ -139,6 +141,8 @@ type op struct {
 	effect effect.Instance
 	// summon is the entity of opSummon.
 	summon *behavior.Summon
+	// firework is the star of opLaunchFirework.
+	firework FireworkColours
 	// spawn is the minecraft:spawn_entity entry of opSpawnEntry.
 	spawn *state.SpawnEntry
 }
@@ -332,7 +336,7 @@ func (m *Mob) run(o op) {
 		if e, ok := env.(GardenEnv); ok {
 			e.RaidBlock(r, o.pos, m.id)
 		}
-	case opSpawnProjectile, opDropLoot, opGiftDropped, opSetVelocityOf, opRemoveActor, opMakeJump, opAlertFriend, opLevelEventData,
+	case opSpawnProjectile, opDropLoot, opGiftDropped, opLaunchFirework, opSetVelocityOf, opRemoveActor, opMakeJump, opAlertFriend, opLevelEventData,
 		opSetMingle, opDropHorn:
 		m.runOtherOp(&o)
 	case opGiveEffect, opRemoveEffect, opClearEffects, opDrinkPotion:

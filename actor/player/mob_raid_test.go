@@ -106,7 +106,7 @@ func raiders(r *world.Region) (l []*Mob) {
 }
 
 // TestRaidRuns calls a raid with Raid Omen, lets its first wave in, saves and loads it there,
-// and has the player kill the wave.
+// has the player kill the waves, and sees the village celebrate.
 func TestRaidRuns(t *testing.T) {
 	t.Parallel()
 	var waves int
@@ -165,6 +165,19 @@ func TestRaidRuns(t *testing.T) {
 		if waves != 3 || end == nil || end.Raid.Status != raid.Won || !slices.Equal(end.Heroes, []int64{p.uniqueID}) || len(p.runs.in) == 0 {
 			t.Errorf("%d waves, end %+v, %d things to tell the hero", waves, end, len(p.runs.in))
 		}
+	})
+	// The villager lets off rockets of one bursting star.
+	waitVillage(t, p, d, func(r *world.Region) bool {
+		for _, e := range r.AppendEntities(nil) {
+			if f, ok := e.Owner().(*FireworkRocket); ok {
+				l, _ := fireworksTag(f.item)[rocketExplosionsTag].([]any)
+				if star, _ := l[0].(map[string]any); len(l) != 1 || star[starShapeTag] != uint8(starBurst) {
+					t.Errorf("rocket %+v", f.item)
+				}
+				return true
+			}
+		}
+		return false
 	})
 }
 

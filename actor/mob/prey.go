@@ -69,6 +69,11 @@ func (m *Mob) runOtherOp(o *op) {
 			h.GiftDropped(m, o.id)
 		}
 		return
+	case opLaunchFirework:
+		if h, ok := m.hooks.(FireworkHooks); ok {
+			h.SetOffFirework(m, o.at, o.firework)
+		}
+		return
 	case opSpawnProjectile:
 		if h, ok := m.hooks.(ProjectileHooks); ok && !m.Dead() {
 			h.ShootAlong(m, o.name, o.at, o.dir)

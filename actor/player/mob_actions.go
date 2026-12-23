@@ -162,3 +162,14 @@ var (
 	_ mob.GameEventHooks    = (*Mob)(nil)
 	_ mob.ArmorEnchantHooks = (*Mob)(nil)
 )
+
+// SetOffFirework implements mob.FireworkHooks: a villager's rocket for a won raid, as BDS makes
+// it, of the shortest flight and with one star that bursts.
+func (m *Mob) SetOffFirework(_ *mob.Mob, at behavior.Vec3, c mob.FireworkColours) {
+	r := m.entity.Region()
+	if r == nil || m.gone {
+		return
+	}
+	star := fireworkStar(starBurst, []byte{c.Colour}, []byte{c.Fade}, false, false)
+	m.s.LaunchFirework(r.Dimension(), mglVec(at), mgl32.Vec3{0, fireworkUseRise, 0}, fireworkRocket(1, star), nil)
+}

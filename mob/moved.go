@@ -146,6 +146,12 @@ type Familied = moved.Familied
 // FeedHooks is mob.FeedHooks.
 type FeedHooks = moved.FeedHooks
 
+// FireworkColours is mob.FireworkColours.
+type FireworkColours = moved.FireworkColours
+
+// FireworkHooks is mob.FireworkHooks.
+type FireworkHooks = moved.FireworkHooks
+
 // FlagAlwaysShowName is mob.FlagAlwaysShowName.
 const FlagAlwaysShowName = moved.FlagAlwaysShowName
 

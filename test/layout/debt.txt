@@ -88,7 +88,6 @@ file-min actor/mob/aquatic.go 53
 file-min actor/mob/blaze.go 49
 file-min actor/mob/breakblocks.go 75
 file-min actor/mob/carry.go 59
-file-min actor/mob/celebrate.go 70
 file-min actor/mob/charge.go 71
 file-min actor/mob/crops.go 58
 file-min actor/mob/data.go 75

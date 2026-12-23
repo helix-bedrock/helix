@@ -68,3 +68,22 @@ func sub3(a, b behavior.Vec3) behavior.Vec3 {
 func add3(a, b behavior.Vec3) behavior.Vec3 {
 	return behavior.Vec3{X: a.X + b.X, Y: a.Y + b.Y, Z: a.Z + b.Z}
 }
+
+// FireworkColours are the dyes of the one star in a villager's firework, by their numbers in
+// the game's order of dyes (0 is black).
+type FireworkColours struct {
+	// Colour is what the star bursts in and Fade what it fades to.
+	Colour, Fade uint8
+}
+
+// FireworkHooks is what an engine that lets villagers celebrate a won raid implements on its
+// Hooks.
+type FireworkHooks interface {
+	// SetOffFirework starts a rocket with one star of the colours at at, straight up.
+	SetOffFirework(m *Mob, at behavior.Vec3, c FireworkColours)
+}
+
+// LaunchFirework implements behavior.FireworkLauncher: the rocket starts at Apply.
+func (m *Mob) LaunchFirework(p behavior.Vec3, colour, fade int32) {
+	m.do(op{kind: opLaunchFirework, at: p, firework: FireworkColours{Colour: uint8(colour), Fade: uint8(fade)}}) //nolint:gosec // dyes, 0 to 15
+}

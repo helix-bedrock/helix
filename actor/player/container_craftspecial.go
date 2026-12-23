@@ -245,15 +245,9 @@ func craftFireworks(s *Host, grid []ItemStack) []ItemStack {
 	added := g.shapes + g.extras
 	switch {
 	case g.powder > 0 && g.paper == 1 && added == 0 && len(g.dyes) == 0:
-		explosions := make([]any, 0, len(g.stars))
-		for _, star := range g.stars {
-			if e, isStar := star.Tag[starTag].(map[string]any); isStar {
-				explosions = append(explosions, e)
-			}
-		}
-		return []ItemStack{{Name: itemname.FireworkRocket, Count: rocketsMade, Tag: map[string]any{
-			rocketTag: map[string]any{rocketExplosionsTag: explosions, rocketFlightTag: uint8(g.powder)}, //nolint:gosec // at most rocketMaxPowder
-		}}}
+		rockets := fireworkRocket(uint8(g.powder), g.stars...) //nolint:gosec // at most rocketMaxPowder
+		rockets.Count = rocketsMade
+		return []ItemStack{rockets}
 	case g.powder == 1 && g.paper == 0 && len(g.stars) == 0 && len(g.dyes) > 0:
 		return []ItemStack{fireworkStar(g.shape, g.dyes, nil, g.trail, g.flicker)}
 	case g.powder == 0 && g.paper == 0 && len(g.stars) == 1 && len(g.dyes) > 0 && added == 0:
@@ -268,6 +262,19 @@ func craftFireworks(s *Host, grid []ItemStack) []ItemStack {
 		return []ItemStack{fireworkStar(starShape(shape), colours, g.dyes, trail != 0, flicker != 0)}
 	}
 	return nil
+}
+
+// fireworkRocket is one rocket that flies for flight gunpowder with the explosions of the stars.
+func fireworkRocket(flight uint8, stars ...ItemStack) ItemStack {
+	explosions := make([]any, 0, len(stars))
+	for _, star := range stars {
+		if e, isStar := star.Tag[starTag].(map[string]any); isStar {
+			explosions = append(explosions, e)
+		}
+	}
+	return ItemStack{Name: itemname.FireworkRocket, Count: 1, Tag: map[string]any{
+		rocketTag: map[string]any{rocketExplosionsTag: explosions, rocketFlightTag: flight},
+	}}
 }
 
 // fireworkStar is a star with its explosion, showing the mix of its colours.
