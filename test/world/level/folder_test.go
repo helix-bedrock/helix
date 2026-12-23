@@ -1,4 +1,4 @@
-package helix
+package level_test
 
 import (
 	"io/fs"
@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/helix-bedrock/helix/server/registry"
+	"github.com/helix-bedrock/helix/world/level"
 	"github.com/helix-bedrock/world/chunk"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/hx"
@@ -32,21 +33,21 @@ func TestBDSWorldStart(t *testing.T) {
 	log := slog.New(slog.NewTextHandler(os.Stderr, nil))
 
 	start := time.Now()
-	if err := prepareWorld(log, dir); err != nil {
+	if err := level.Prepare(log, dir); err != nil {
 		t.Fatal(err)
 	}
 	t.Logf("converted in %v", time.Since(start).Round(time.Millisecond))
-	if k, _ := kindOf(dir); k != worldHelix {
+	if k, _ := level.KindOf(dir); k != level.Helix {
 		t.Fatalf("world folder holds kind %d after conversion", k)
 	}
-	if k, _ := kindOf(dir + bdsSuffix); k != worldBDS {
+	if k, _ := level.KindOf(dir + level.BDSSuffix); k != level.BDS {
 		t.Fatal("the BDS world was not kept")
 	}
-	if _, err := os.Stat(dir + convertingSuffix); !os.IsNotExist(err) {
+	if _, err := os.Stat(dir + level.ConvertingSuffix); !os.IsNotExist(err) {
 		t.Fatal("conversion folder left behind")
 	}
 	// A second start finds a Helix world and leaves it.
-	if err := prepareWorld(log, dir); err != nil {
+	if err := level.Prepare(log, dir); err != nil {
 		t.Fatal(err)
 	}
 
@@ -111,7 +112,7 @@ func TestBDSWorldStart(t *testing.T) {
 
 	out := filepath.Join(worlds, "exported")
 	start = time.Now()
-	if err := ExportBDSWorld(dir, out, nil); err != nil {
+	if err := level.Export(dir, out, nil); err != nil {
 		t.Fatal(err)
 	}
 	t.Logf("exported in %v", time.Since(start).Round(time.Millisecond))
@@ -120,7 +121,7 @@ func TestBDSWorldStart(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = db.Close() }()
-	orig, err := lsm.Open(filepath.Join(dir+bdsSuffix, "db"), lsm.Options{ReadOnly: true})
+	orig, err := lsm.Open(filepath.Join(dir+level.BDSSuffix, "db"), lsm.Options{ReadOnly: true})
 	if err != nil {
 		t.Fatal(err)
 	}

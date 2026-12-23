@@ -1,42 +1,58 @@
-package helix
+package open_test
 
 import (
 	"errors"
 	"log/slog"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
+	"github.com/helix-bedrock/helix/actor/player"
+	"github.com/helix-bedrock/helix/block/circuit"
 	"github.com/helix-bedrock/helix/game/gamerule"
 	"github.com/helix-bedrock/helix/game/scoreboard"
+	"github.com/helix-bedrock/helix/internal/inside"
+	"github.com/helix-bedrock/helix/internal/regtest"
+	"github.com/helix-bedrock/helix/world"
+	"github.com/helix-bedrock/helix/world/open"
 	"github.com/helix-bedrock/world/dbkey"
 	"github.com/helix-bedrock/world/mcdb"
 	"github.com/helix-bedrock/world/mcdb/leveldat"
 )
 
+// opened makes a world in dir named name, with vanilla's blocks and no players, and opens it.
+func opened(t *testing.T, dir, name string, achievements bool) *open.World {
+	t.Helper()
+	w := open.New(open.Config{
+		Log: slog.New(slog.DiscardHandler), Registry: regtest.Vanilla(t), Host: func() *player.Host { return nil },
+		OnPanic:  func(v any, stack []byte) { t.Errorf("panic: %v\n%s", v, stack) },
+		Redstone: circuit.NewSettings(circuit.DefaultConfig()), WorldsDir: dir, LevelName: name,
+		TickDistance: world.DefaultConfig().SimulationDistance, EntityViewRadius2: world.DefaultConfig().EntityViewRadius2,
+		Achievements: achievements, AllowCheats: true,
+	})
+	if err := w.Open(); err != nil {
+		t.Fatal(err)
+	}
+	return w
+}
+
 // TestNewWorld checks that a new world is made in WorldsDir/LevelName with
 // LevelName as its name, and saved when the server closes it.
 func TestNewWorld(t *testing.T) {
-	conf := DefaultConfig()
-	conf.WorldsDir, conf.LevelName, conf.Log = t.TempDir(), "Test level", slog.New(slog.DiscardHandler)
-	s := &Server{conf: conf, log: conf.Log}
-	if err := s.buildRegistry(); err != nil {
-		t.Fatal(err)
+	dir := t.TempDir()
+	w := opened(t, dir, "Test level", false)
+	if w.Level.Name != "Test level" {
+		t.Fatalf("name %q, want %q", w.Level.Name, "Test level")
 	}
-	if err := s.openWorld(); err != nil {
-		t.Fatal(err)
-	}
-	if s.level.Name != "Test level" {
-		t.Fatalf("name %q, want %q", s.level.Name, "Test level")
-	}
-	if _, ok, err := s.PlayerStore().LoadPlayer(mcdb.PlayerIDs{MsaID: "a", SelfSignedID: "b"}); ok || err != nil {
+	if _, ok, err := w.PlayerSaves.LoadPlayer(mcdb.PlayerIDs{MsaID: "a", SelfSignedID: "b"}); ok || err != nil {
 		t.Fatalf("LoadPlayer of an unknown player: %v %v", ok, err)
 	}
-	if err := s.closeWorld(); err != nil {
+	if err := w.Close(); err != nil {
 		t.Fatal(err)
 	}
 	for _, f := range []string{"level.dat", "levelname.txt", "world.hx"} {
-		if _, err := os.Stat(filepath.Join(conf.WorldsDir, conf.LevelName, f)); err != nil {
+		if _, err := os.Stat(filepath.Join(dir, "Test level", f)); err != nil {
 			t.Error(err)
 		}
 	}
@@ -46,8 +62,7 @@ func TestNewWorld(t *testing.T) {
 // not creative. A world last saved with cheats loses them for good, and with the setting off
 // nothing in the world changes.
 func TestWorldAchievements(t *testing.T) {
-	conf := DefaultConfig()
-	conf.WorldsDir, conf.LevelName, conf.Log = t.TempDir(), "Test level", slog.New(slog.DiscardHandler)
+	dir := t.TempDir()
 	for _, c := range []struct {
 		// name says what the start checks.
 		name string
@@ -67,22 +82,15 @@ func TestWorldAchievements(t *testing.T) {
 		{name: "setting off", level: "b", lost: true},
 		{name: "turned on later", level: "b", setting: true, lost: true},
 	} {
-		conf.LevelName, conf.Achievements = c.level, c.setting
-		s := &Server{conf: conf, log: conf.Log}
-		if err := s.buildRegistry(); err != nil {
-			t.Fatal(err)
-		}
-		if err := s.openWorld(); err != nil {
-			t.Fatal(err)
-		}
-		d := s.db.LevelDat()
-		if s.level.Achievements != c.want || d.HasBeenLoadedInCreative != c.lost || s.level.NoCheats != c.want {
-			t.Errorf("%s: achievements %v, lost %v, no cheats %v", c.name, s.level.Achievements, d.HasBeenLoadedInCreative, s.level.NoCheats)
+		w := opened(t, dir, c.level, c.setting)
+		d := w.Inside(inside.Open()).LevelDat()
+		if w.Level.Achievements != c.want || d.HasBeenLoadedInCreative != c.lost || w.Level.NoCheats != c.want {
+			t.Errorf("%s: achievements %v, lost %v, no cheats %v", c.name, w.Level.Achievements, d.HasBeenLoadedInCreative, w.Level.NoCheats)
 		}
 		if c.change != nil {
 			c.change(d)
 		}
-		if err := s.closeWorld(); err != nil {
+		if err := w.Close(); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -116,16 +124,17 @@ func TestLevelKeysSavedAfterFullDisk(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := &Server{worldStore: st, board: board, mobEvents: events}
+	w := &open.World{Store: st, Scoreboard: board, MobEvents: events}
 	if err := board.AddObjective("kills", "", "dummy"); err != nil {
 		t.Fatal(err)
 	}
 	events.SetEnabled(false)
-	if s.saveScoreboard() == nil || s.saveMobEvents() == nil {
-		t.Fatal("a full disk was not reported")
+	err = w.SaveLevel()
+	if err == nil || !strings.Contains(err.Error(), "save scoreboard") || !strings.Contains(err.Error(), "save mob events") {
+		t.Fatalf("a full disk was not reported for both keys: %v", err)
 	}
 	st.full = false
-	if err := errors.Join(s.saveScoreboard(), s.saveMobEvents()); err != nil {
+	if err := w.SaveLevel(); err != nil {
 		t.Fatal(err)
 	}
 	for _, key := range []string{dbkey.Scoreboard, dbkey.MobEvents} {

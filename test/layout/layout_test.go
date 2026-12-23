@@ -51,7 +51,7 @@ var layers = []struct {
 	// 8 the server: boot, config, plugins
 	{".", 8},
 	// 7 features built on the players
-	{"command/vanilla", 7}, {"server/chat", 7}, {"game/endfight", 7},
+	{"command/vanilla", 7}, {"server/chat", 7}, {"game/endfight", 7}, {"world/open", 7},
 	// 6 actors: players and live entities (player, mob and circuit only forward to the new places)
 	{"player", 6}, {"actor/player", 6},
 	// 5 mob brains
@@ -60,7 +60,7 @@ var layers = []struct {
 	{"block/*", 4}, {"circuit", 4}, {"game/portal", 4}, {"game/ride", 4}, {"game/village", 4},
 	{"game/weather", 4}, {"game/structure", 4}, {"actor/vehicle", 4}, {"actor/projectile", 4}, {"actor/mob/*", 4}, {"game/item", 4},
 	// 3 the world in memory
-	{"world", 3}, {"world/generator", 3}, {"internal/regiontest", 3},
+	{"world", 3}, {"world/generator", 3}, {"world/level", 3}, {"internal/regiontest", 3},
 	// 2 tables frozen at boot
 	{"server/registry", 2}, {"internal/regtest", 2},
 	// 1 values: never import world or the registry

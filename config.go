@@ -9,6 +9,7 @@ import (
 	"github.com/helix-bedrock/helix/server/ops"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/helix/world/generator"
+	"github.com/helix-bedrock/helix/world/open"
 	"github.com/helix-bedrock/nethernet"
 	"github.com/helix-bedrock/protocol/auth"
 )
@@ -132,6 +133,11 @@ type Config struct {
 	// Auth configures the Xbox Live token checks used in online mode.
 	Auth auth.Config
 }
+
+// StorageConfig replaces where the world and its players are kept. Every
+// field is optional: by default both live in the world folder, in Helix's
+// own format (world/hx), which converts to and from BDS's without loss.
+type StorageConfig = open.Storage
 
 // NetherNetConfig configures the NetherNet transport.
 type NetherNetConfig = network.NetherNetSettings

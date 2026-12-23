@@ -12,10 +12,7 @@ import (
 // share; Dimension.Regions gives each region's own. Runs: anywhere.
 func (s *Server) TPS() float64 {
 	sum, n := 0.0, 0
-	for _, d := range []*world.Dimension{s.overworld, s.nether, s.end} {
-		if d == nil {
-			continue
-		}
+	for _, d := range s.world.Dimensions() {
 		ds, dn := d.SumTPS()
 		sum, n = sum+ds, n+dn
 	}
@@ -40,10 +37,10 @@ func (s *Server) SetTickRate(tps float64) {
 // TickRate is the tick rate the world aims for: world.MaxTPS unless SetTickRate changed it.
 // Runs: anywhere.
 func (s *Server) TickRate() float64 {
-	if s.ticker == nil {
+	if s.world.Scheduler == nil {
 		return world.MaxTPS
 	}
-	return float64(time.Second) / float64(s.ticker.TickLength())
+	return float64(time.Second) / float64(s.world.Scheduler.TickLength())
 }
 
 // TickState reads what the world's ticks are doing: running, frozen, stepping or sprinting
@@ -58,10 +55,10 @@ func (s *Server) TickState() world.TickState {
 // TickTimes sums up the last 100 simulated region ticks: their mean, P50, P95 and P99.
 // Runs: anywhere.
 func (s *Server) TickTimes() world.TickTimeStats {
-	if s.ticker == nil {
+	if s.world.Scheduler == nil {
 		return world.TickTimeStats{}
 	}
-	return s.ticker.TickTimes()
+	return s.world.Scheduler.TickTimes()
 }
 
 // FreezeTicks stops the world's simulation (Helix's own; BDS has no tick freeze): mobs and
@@ -131,11 +128,11 @@ func (s *Server) StopSprintTicks() (bool, error) {
 const clockSyncTicks = 256
 
 // Clock returns the world clock. Valid once the world is open. Safe from any goroutine.
-func (s *Server) Clock() *daytime.Clock { return s.clock }
+func (s *Server) Clock() *daytime.Clock { return s.world.Clock }
 
 // SetTime changes the time and tells everyone online. Safe from any goroutine.
 func (s *Server) SetTime(time int32) {
-	s.clock.Set(time)
+	s.world.Clock.Set(time)
 	if host := s.players.Load(); host != nil {
 		host.SyncClocks()
 	}
@@ -145,9 +142,5 @@ func (s *Server) SetTime(time int32) {
 // tick on. level.dat keeps its own value, so a restart goes back to it. Valid once the world is
 // open. Safe from any goroutine.
 func (s *Server) SetRandomTickSpeed(speed int32) {
-	for _, d := range []*world.Dimension{s.overworld, s.nether, s.end} {
-		if d != nil {
-			d.SetRandomTickSpeed(speed)
-		}
-	}
+	s.world.SetRandomTickSpeed(speed)
 }

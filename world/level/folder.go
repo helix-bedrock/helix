@@ -1,4 +1,8 @@
-package helix
+// Package level is what a world's folder holds: which format it is in, turning a BDS world into
+// Helix's and back, and whether its level.dat still allows achievements.
+//
+// API: internal; programs and plugins use helix.Export and helix.Server.ExportBDS.
+package level
 
 import (
 	"errors"
@@ -11,6 +15,7 @@ import (
 
 	"github.com/helix-bedrock/world/convert"
 	"github.com/helix-bedrock/world/hx"
+	"github.com/helix-bedrock/world/hxdb"
 )
 
 // Helix keeps worlds in its own format (package hx). A BDS world put in the
@@ -18,60 +23,64 @@ import (
 // own first, and once it is complete the BDS world is moved aside to
 // "<name>-bds", untouched, and the Helix world takes its name. A server
 // stopped halfway starts the conversion again; one stopped during the two
-// renames finishes them. ExportBDS turns a Helix world back into a BDS one.
+// renames finishes them. Export turns a Helix world back into a BDS one.
 
 const (
-	// convertingSuffix is the folder a BDS world is converted into.
-	convertingSuffix = ".converting"
+	// ConvertingSuffix is the folder a BDS world is converted into.
+	ConvertingSuffix = ".converting"
 	// convertedMarker is written into that folder once the conversion is
 	// complete, before any rename.
 	convertedMarker = ".converted"
-	// bdsSuffix is the name the BDS world is kept under after conversion.
-	bdsSuffix = "-bds"
+	// BDSSuffix is the name the BDS world is kept under after conversion.
+	BDSSuffix = "-bds"
 	// convertProgressEvery is how often a conversion logs how far it got.
 	convertProgressEvery = 5 * time.Second
 )
 
-// worldKind is what a world folder holds.
-type worldKind int
+// Kind is what a world folder holds.
+type Kind int
 
+// The kinds of world folder.
 const (
-	worldNone worldKind = iota
-	worldHelix
-	worldBDS
+	// None is a folder with no world in it.
+	None Kind = iota
+	// Helix is a world in Helix's own format.
+	Helix
+	// BDS is a world in BDS's format, a LevelDB database.
+	BDS
 )
 
-// kindOf tells what dir holds: a Helix world (world.hx), a BDS world (a
+// KindOf tells what dir holds: a Helix world (world.hx), a BDS world (a
 // LevelDB database in db), or neither.
-func kindOf(dir string) (worldKind, error) {
+func KindOf(dir string) (Kind, error) {
 	for _, c := range []struct {
 		path string
-		kind worldKind
-	}{{filepath.Join(dir, hx.MetaFile), worldHelix}, {filepath.Join(dir, "db", "CURRENT"), worldBDS}} {
+		kind Kind
+	}{{filepath.Join(dir, hx.MetaFile), Helix}, {filepath.Join(dir, "db", "CURRENT"), BDS}} {
 		_, err := os.Stat(c.path)
 		if err == nil {
 			return c.kind, nil
 		}
 		if !errors.Is(err, os.ErrNotExist) {
-			return worldNone, fmt.Errorf("helix: open world %q: %w", dir, err)
+			return None, fmt.Errorf("helix: open world %q: %w", dir, err)
 		}
 	}
-	return worldNone, nil
+	return None, nil
 }
 
-// prepareWorld makes dir a Helix world folder if it holds a BDS world,
+// Prepare makes dir a Helix world folder if it holds a BDS world,
 // converting it, and finishes a conversion a stop interrupted.
-func prepareWorld(log *slog.Logger, dir string) error {
-	tmp := dir + convertingSuffix
-	kind, err := kindOf(dir)
+func Prepare(log *slog.Logger, dir string) error {
+	tmp := dir + ConvertingSuffix
+	kind, err := KindOf(dir)
 	if err != nil {
 		return err
 	}
 	if _, err := os.Stat(filepath.Join(tmp, convertedMarker)); err == nil {
 		// Stopped between the renames: the BDS world may already be moved.
-		return finishConversion(log, dir, tmp, kind == worldBDS)
+		return finishConversion(log, dir, tmp, kind == BDS)
 	}
-	if kind != worldBDS {
+	if kind != BDS {
 		return nil
 	}
 	if err := os.RemoveAll(tmp); err != nil {
@@ -97,7 +106,7 @@ func prepareWorld(log *slog.Logger, dir string) error {
 // converted world into its place.
 func finishConversion(log *slog.Logger, dir, tmp string, bdsThere bool) error {
 	if bdsThere {
-		keep, err := freeName(dir + bdsSuffix)
+		keep, err := freeName(dir + BDSSuffix)
 		if err != nil {
 			return err
 		}
@@ -134,36 +143,30 @@ func freeName(name string) (string, error) {
 	}
 }
 
-// ExportBDS writes the world the server is running into a new BDS world in
-// dst, which must not hold a database, while the server keeps running: it
-// exports the newest save round when it begins. progress, if not nil, is
-// called every few seconds. Call it from any goroutine while Run runs.
-func (s *Server) ExportBDS(dst string, progress func(convert.Progress)) error {
-	db := s.db
-	if db == nil {
-		return errors.New("helix: export: no world open")
+// Export writes the Helix world in dir into a new BDS world in dst,
+// which must not hold a database. No server may have the world open.
+// progress, if not nil, is called every few seconds.
+func Export(dir, dst string, progress func(convert.Progress)) error {
+	kind, err := KindOf(dir)
+	if err != nil {
+		return err
 	}
-	if err := db.Flush(); err != nil {
-		return fmt.Errorf("helix: export: %w", err)
+	if kind != Helix {
+		return fmt.Errorf("helix: export: %q holds no Helix world", dir)
 	}
-	if err := convert.ExportWorld(db.World(), dst, convert.Options{Progress: progress, ProgressEvery: convertProgressEvery}); err != nil {
+	if err := convert.Export(dir, dst, convert.Options{Progress: progress, ProgressEvery: convertProgressEvery}); err != nil {
 		return fmt.Errorf("helix: export: %w", err)
 	}
 	return nil
 }
 
-// ExportBDSWorld writes the Helix world in dir into a new BDS world in dst,
-// which must not hold a database. No server may have the world open.
-// progress, if not nil, is called every few seconds.
-func ExportBDSWorld(dir, dst string, progress func(convert.Progress)) error {
-	kind, err := kindOf(dir)
-	if err != nil {
-		return err
+// ExportOpen writes the open world of db into a new BDS world in dst, as [Export] does, while db
+// stays open.
+func ExportOpen(db *hxdb.DB, dst string, progress func(convert.Progress)) error {
+	if err := db.Flush(); err != nil {
+		return fmt.Errorf("helix: export: %w", err)
 	}
-	if kind != worldHelix {
-		return fmt.Errorf("helix: export: %q holds no Helix world", dir)
-	}
-	if err := convert.Export(dir, dst, convert.Options{Progress: progress, ProgressEvery: convertProgressEvery}); err != nil {
+	if err := convert.ExportWorld(db.World(), dst, convert.Options{Progress: progress, ProgressEvery: convertProgressEvery}); err != nil {
 		return fmt.Errorf("helix: export: %w", err)
 	}
 	return nil

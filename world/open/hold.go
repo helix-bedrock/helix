@@ -1,4 +1,4 @@
-package helix
+package open
 
 import (
 	"context"
@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/helix-bedrock/helix/actor/player"
-	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/hx"
 	"github.com/helix-bedrock/world/hx/store"
 )
@@ -29,9 +28,9 @@ const (
 	saveAllTimeout = time.Minute
 )
 
-// worldSaves is the server's player.WorldSaver.
-type worldSaves struct {
-	s *Server
+// HeldSaves is the server's player.WorldSaver.
+type HeldSaves struct {
+	w *World
 
 	mu sync.Mutex
 	// held is whether Hold was called and Resume not since; ready is whether files is complete.
@@ -45,73 +44,70 @@ type worldSaves struct {
 }
 
 // dir is the folder the world's copy is made in.
-func (w *worldSaves) dir() string {
-	return filepath.Join(w.s.conf.WorldsDir, heldSavesDir, w.s.conf.LevelName)
+func (h *HeldSaves) dir() string {
+	return filepath.Join(h.w.conf.WorldsDir, heldSavesDir, h.w.conf.LevelName)
 }
 
 // Hold starts to save the world and copy it. Runs: anywhere.
-func (w *worldSaves) Hold() error {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	if w.held {
+func (h *HeldSaves) Hold() error {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.held {
 		return player.ErrSaveHeld
 	}
 	ctx, stop := context.WithCancel(context.Background())
-	w.held, w.ready, w.files, w.err = true, false, nil, nil
-	w.stop, w.done = stop, make(chan struct{})
-	go w.run(ctx, w.done)
+	h.held, h.ready, h.files, h.err = true, false, nil, nil
+	h.stop, h.done = stop, make(chan struct{})
+	go h.run(ctx, h.done)
 	return nil
 }
 
 // run is Hold's goroutine.
-func (w *worldSaves) run(ctx context.Context, done chan struct{}) {
+func (h *HeldSaves) run(ctx context.Context, done chan struct{}) {
 	defer close(done)
-	defer w.s.recovered()
-	files, err := w.copyWorld(ctx)
-	w.mu.Lock()
-	defer w.mu.Unlock()
+	defer h.w.recovered()
+	files, err := h.copyWorld(ctx)
+	h.mu.Lock()
+	defer h.mu.Unlock()
 	if err != nil {
 		if ctx.Err() == nil {
-			w.s.log.Error("Hold the world for a backup", "err", err)
+			h.w.conf.Log.Error("Hold the world for a backup", "err", err)
 		}
-		w.held, w.err = false, err
+		h.held, h.err = false, err
 		return
 	}
-	w.ready, w.files = true, files
+	h.ready, h.files = true, files
 }
 
 // copyWorld saves everything as it is now, copies the world and lists the copy's files.
-func (w *worldSaves) copyWorld(ctx context.Context) ([]string, error) {
-	if w.s.db == nil {
+func (h *HeldSaves) copyWorld(ctx context.Context) ([]string, error) {
+	if h.w.db == nil {
 		return nil, errors.New("helix: hold world: it has no files")
 	}
-	if err := os.RemoveAll(w.dir()); err != nil {
+	if err := os.RemoveAll(h.dir()); err != nil {
 		return nil, fmt.Errorf("helix: hold world: %w", err)
 	}
-	if err := w.saveNow(ctx); err != nil {
+	if err := h.saveNow(ctx); err != nil {
 		return nil, err
 	}
-	target, err := hx.NewDirTarget(w.dir(), store.Options{})
+	target, err := hx.NewDirTarget(h.dir(), store.Options{})
 	if err != nil {
 		return nil, fmt.Errorf("helix: hold world: %w", err)
 	}
-	if _, err := w.s.db.World().Backup(ctx, target, hx.BackupOptions{}); err != nil {
-		return nil, errors.Join(fmt.Errorf("helix: hold world: %w", err), target.Close(), os.RemoveAll(w.dir()))
+	if _, err := h.w.db.World().Backup(ctx, target, hx.BackupOptions{}); err != nil {
+		return nil, errors.Join(fmt.Errorf("helix: hold world: %w", err), target.Close(), os.RemoveAll(h.dir()))
 	}
-	return w.list()
+	return h.list()
 }
 
 // saveNow puts the players, the loaded chunks and level.dat into the store as they are now.
-func (w *worldSaves) saveNow(ctx context.Context) error {
-	if h := w.s.Host(); h != nil {
-		h.SaveAll(ctx.Done())
+func (h *HeldSaves) saveNow(ctx context.Context) error {
+	if host := h.w.conf.Host(); host != nil {
+		host.SaveAll(ctx.Done())
 	}
 	late := time.NewTimer(saveAllTimeout)
 	defer late.Stop()
-	for _, d := range []*world.Dimension{w.s.overworld, w.s.nether, w.s.end} {
-		if d == nil {
-			continue
-		}
+	for _, d := range h.w.Dimensions() {
 		select {
 		case <-d.SaveAll():
 		case <-ctx.Done():
@@ -120,16 +116,16 @@ func (w *worldSaves) saveNow(ctx context.Context) error {
 			return errors.New("helix: hold world: the chunks were not saved in time")
 		}
 	}
-	if err := w.s.playerSaves.Flush(); err != nil {
+	if err := h.w.PlayerSaves.Flush(); err != nil {
 		return fmt.Errorf("helix: hold world: %w", err)
 	}
-	return w.s.saveLevel()
+	return h.w.SaveLevel()
 }
 
 // list is every file of the copy as path:size, the path relative to the worlds folder.
-func (w *worldSaves) list() ([]string, error) {
+func (h *HeldSaves) list() ([]string, error) {
 	var files []string
-	err := filepath.WalkDir(w.dir(), func(path string, e fs.DirEntry, err error) error {
+	err := filepath.WalkDir(h.dir(), func(path string, e fs.DirEntry, err error) error {
 		if err != nil || e.IsDir() {
 			return err
 		}
@@ -137,7 +133,7 @@ func (w *worldSaves) list() ([]string, error) {
 		if err != nil {
 			return err
 		}
-		rel, err := filepath.Rel(w.s.conf.WorldsDir, path)
+		rel, err := filepath.Rel(h.w.conf.WorldsDir, path)
 		if err != nil {
 			return err
 		}
@@ -151,45 +147,45 @@ func (w *worldSaves) list() ([]string, error) {
 }
 
 // Files are the copy's files once it is complete. Runs: anywhere.
-func (w *worldSaves) Files() (files []string, ok bool, err error) {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	err, w.err = w.err, nil
-	return w.files, w.ready, err
+func (h *HeldSaves) Files() (files []string, ok bool, err error) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	err, h.err = h.err, nil
+	return h.files, h.ready, err
 }
 
 // Resume deletes the copy. Runs: anywhere.
-func (w *worldSaves) Resume() bool {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	if !w.ready {
+func (h *HeldSaves) Resume() bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if !h.ready {
 		return false
 	}
-	w.release()
+	h.release()
 	return true
 }
 
-// release forgets the held copy and deletes it. w.mu must be held.
-func (w *worldSaves) release() {
-	w.held, w.ready, w.files = false, false, nil
-	if err := os.RemoveAll(filepath.Join(w.s.conf.WorldsDir, heldSavesDir)); err != nil {
-		w.s.log.Error("Delete the held copy of the world", "err", err)
+// release forgets the held copy and deletes it. h.mu must be held.
+func (h *HeldSaves) release() {
+	h.held, h.ready, h.files = false, false, nil
+	if err := os.RemoveAll(filepath.Join(h.w.conf.WorldsDir, heldSavesDir)); err != nil {
+		h.w.conf.Log.Error("Delete the held copy of the world", "err", err)
 	}
 }
 
-// close stops a copy being made and deletes a finished one, before the world closes.
-func (w *worldSaves) close() {
-	w.mu.Lock()
-	stop, done := w.stop, w.done
-	w.mu.Unlock()
+// Close stops a copy being made and deletes a finished one, before the world closes.
+func (h *HeldSaves) Close() {
+	h.mu.Lock()
+	stop, done := h.stop, h.done
+	h.mu.Unlock()
 	if stop == nil {
 		return
 	}
 	stop()
 	<-done
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	if w.ready {
-		w.release()
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.ready {
+		h.release()
 	}
 }

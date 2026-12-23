@@ -22,28 +22,24 @@ import (
 	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/block/circuit"
-	"github.com/helix-bedrock/helix/block/fall"
 	"github.com/helix-bedrock/helix/block/farm"
 	"github.com/helix-bedrock/helix/block/fire"
-	"github.com/helix-bedrock/helix/block/liquid"
 	"github.com/helix-bedrock/helix/command"
 	"github.com/helix-bedrock/helix/command/vanilla"
-	"github.com/helix-bedrock/helix/game/daytime"
 	"github.com/helix-bedrock/helix/game/endfight"
-	"github.com/helix-bedrock/helix/game/gamerule"
-	"github.com/helix-bedrock/helix/game/portal"
 	"github.com/helix-bedrock/helix/game/scoreboard"
-	"github.com/helix-bedrock/helix/game/tickingarea"
 	"github.com/helix-bedrock/helix/game/weather"
 	"github.com/helix-bedrock/helix/server/network"
 	"github.com/helix-bedrock/helix/server/ops"
 	"github.com/helix-bedrock/helix/server/plugin/manager"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
+	"github.com/helix-bedrock/helix/world/level"
+	"github.com/helix-bedrock/helix/world/open"
 	"github.com/helix-bedrock/protocol/auth"
 	"github.com/helix-bedrock/protocol/packet"
+	"github.com/helix-bedrock/world/convert"
 	"github.com/helix-bedrock/world/cube"
-	"github.com/helix-bedrock/world/hxdb"
 	"github.com/helix-bedrock/world/mcdb"
 )
 
@@ -58,35 +54,10 @@ type Server struct {
 	listener  *network.Listener
 	serverID  int64
 	reg       *registry.Registry
-	circuits  *circuit.Ticker
-	// fire is the vanilla fire ticker, nil when the config gave a BlockTicker.
-	fire *fire.Ticker
-	farm *farm.Ticker
-	// liquids is vanilla's water and lava, also the world's Settler; nil with a custom BlockTicker.
-	liquids *liquid.Liquids
-	// falling is the vanilla falling block rules, nil when the config gave a BlockTicker.
-	falling *fall.Table
-	// weather is the world's weather, chunkWeather the overworld's lightning, ice and snow.
-	weather      *weather.Weather
-	chunkWeather *weather.Ticker
-	// clock is the world's time, set when the world opens.
-	clock    *daytime.Clock
+	// redstone is every number redstone runs by, now.
 	redstone *circuit.Settings
-
-	db         *hxdb.DB
-	worldStore mcdb.WorldStore
-	// playerStore is the players' store behind playerSaves, which nothing else may bypass.
-	playerStore mcdb.PlayerStore
-	playerSaves *world.PlayerSaves
-	level       player.Level
-	ticker      *world.Scheduler
-	overworld   *world.Dimension
-	nether, end *world.Dimension
-	portals     *portal.Portals
-	// board is the world's scoreboard, loaded with the world and saved with level.dat.
-	board *scoreboard.Board
-	// fight is the End's dragon fight, set when the world opens.
-	fight *endfight.Fight
+	// world is the world: made by New, opened and closed by Run.
+	world *open.World
 
 	// setup is the frozen-at-Run player setup; players runs them once the
 	// world is open.
@@ -96,15 +67,7 @@ type Server struct {
 	// crash is set by the first recovered panic: Run stops and returns it.
 	crash atomic.Pointer[crashError]
 	// cancel ends Run, once it runs; Stop calls it.
-	cancel atomic.Pointer[context.CancelFunc]
-	// saves is what /save works on.
-	saves *worldSaves
-	// mobEvents are the world's mob event switches, saved with it.
-	mobEvents *gamerule.MobEvents
-	// tickingAreas are the world's ticking areas, saved with it.
-	tickingAreas *tickingarea.Areas
-	// levelMu lets one save of level.dat run at a time.
-	levelMu   sync.Mutex
+	cancel    atomic.Pointer[context.CancelFunc]
 	crashOnce sync.Once
 }
 
@@ -133,11 +96,19 @@ func New(conf Config) (*Server, error) {
 		conf.Redstone = circuit.DefaultConfig()
 	}
 	s := &Server{conf: conf, log: conf.Log, serverID: int64(binary.LittleEndian.Uint64(id[:])), redstone: circuit.NewSettings(conf.Redstone)}
-	s.saves = &worldSaves{s: s}
 	s.operators = ops.New(ops.Config{Path: conf.OperatorsFile, Log: conf.Log.With("part", "operators"), Trusted: conf.OnlineMode})
 	if err := s.buildRegistry(); err != nil {
 		return nil, err
 	}
+	s.world = open.New(open.Config{
+		Log: s.log, Registry: s.reg, Host: s.Host, OnPanic: s.panicked, Redstone: s.redstone,
+		WorldsDir: conf.WorldsDir, LevelName: conf.LevelName, Storage: conf.Storage,
+		WorldType: conf.WorldType, WorldTypeOptions: conf.WorldTypeOptions, Generators: conf.Generators,
+		Seed: conf.Seed, Generator: conf.Generator, BlockTicker: conf.BlockTicker,
+		TickDistance: conf.TickDistance, EntityViewRadius2: conf.EntityViewRadius2,
+		MobSpawning: conf.MobSpawning, Achievements: conf.Achievements, AllowCheats: conf.AllowCheats,
+		TickCores: conf.TickCores,
+	})
 
 	nc := conf.Network
 	nc.Log = conf.Log.With("part", "network")
@@ -204,12 +175,12 @@ func (s *Server) Run(ctx context.Context) (err error) {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	s.cancel.Store(&cancel)
-	if err := s.openWorld(); err != nil {
+	if err := s.world.Open(); err != nil {
 		_ = s.listener.Close()
 		return err
 	}
 	defer func() {
-		if cerr := s.closeWorld(); cerr != nil {
+		if cerr := s.world.Close(); cerr != nil {
 			err = errors.Join(err, cerr)
 		}
 	}()
@@ -222,7 +193,7 @@ func (s *Server) Run(ctx context.Context) (err error) {
 	defer host.Close(packet.DisconnectReasonShutdown)
 	stopPeriodic := s.startPeriodic(host)
 	defer stopPeriodic()
-	defer s.saves.close()
+	defer s.world.Saves.Close()
 	s.plugins.m.Start()
 	defer s.plugins.m.Stop()
 	if err := s.listener.Open(network.Settings{
@@ -270,7 +241,7 @@ func (s *Server) runDone(err *error) {
 
 // itemContents is the world store's item contents records, if it keeps them (hxdb).
 func (s *Server) itemContents() player.ItemContents {
-	if ic, ok := s.worldStore.(player.ItemContents); ok {
+	if ic, ok := s.world.Store.(player.ItemContents); ok {
 		return ic
 	}
 	return nil
@@ -295,38 +266,38 @@ func (s *Server) newHost() (*player.Host, error) {
 	host, err := player.NewHost(player.HostConfig{
 		Log:                s.log.With("part", "players"),
 		Registry:           s.reg,
-		Overworld:          s.overworld,
-		Nether:             s.nether,
-		End:                s.end,
-		Portals:            s.portals,
-		OnEnterEnd:         s.fight.Enter,
-		OnDragonDeath:      s.fight.DragonDied,
-		DragonXP:           s.fight.DragonXP,
-		OnEndCrystalPlaced: s.fight.CrystalPlaced,
-		OnEndCrystalGone:   s.fight.CrystalGone,
-		EndLand:            s.fight.Land(),
-		OnGameRules:        s.applyGameRules,
-		Store:              s.playerSaves,
-		WorldStore:         s.worldStore,
-		Level:              s.level,
+		Overworld:          s.world.Overworld,
+		Nether:             s.world.Nether,
+		End:                s.world.End,
+		Portals:            s.world.Portals,
+		OnEnterEnd:         s.world.Fight.Enter,
+		OnDragonDeath:      s.world.Fight.DragonDied,
+		DragonXP:           s.world.Fight.DragonXP,
+		OnEndCrystalPlaced: s.world.Fight.CrystalPlaced,
+		OnEndCrystalGone:   s.world.Fight.CrystalGone,
+		EndLand:            s.world.Fight.Land(),
+		OnGameRules:        s.world.ApplyGameRules,
+		Store:              s.world.PlayerSaves,
+		WorldStore:         s.world.Store,
+		Level:              s.world.Level,
 		ViewDistance:       s.conf.ViewDistance,
 		MaxPlayers:         s.conf.MaxPlayers,
 		OnMaxPlayers:       s.updateStatus,
 		Stop:               s.Stop,
-		Saves:              s.saves,
+		Saves:              s.world.Saves,
 		Redstone:           s.redstone,
-		Farm:               s.farm,
-		Fire:               s.fire,
-		Liquids:            s.liquids,
+		Farm:               s.world.Farm,
+		Fire:               s.world.Fire,
+		Liquids:            s.world.Liquids,
 		OnPanic:            s.panicked,
 		OnTick:             s.globalTick,
 		Items:              s.itemContents(),
 		TracePackets:       s.conf.TracePackets,
 		Operators:          s.operators,
 		DefaultPermission:  s.conf.DefaultPermission,
-		Scoreboard:         s.board,
-		MobEvents:          s.mobEvents,
-		TickingAreas:       s.tickingAreas,
+		Scoreboard:         s.world.Scoreboard,
+		MobEvents:          s.world.MobEvents,
+		TickingAreas:       s.world.TickingAreas,
 	}, s.setup)
 	if err != nil {
 		return nil, err
@@ -334,63 +305,15 @@ func (s *Server) newHost() (*player.Host, error) {
 	if dir := s.conf.StructuresDir; dir != "" {
 		host.AddStructureSource(structureFolder{os.DirFS(dir)})
 	}
-	host.SetClock(s.clock)
-	host.SetTickScheduler(s.ticker)
-	host.SetWeather(s.weather, s.chunkWeather)
-	if s.falling != nil {
-		host.SetFalling(s.falling)
+	host.SetClock(s.world.Clock)
+	host.SetTickScheduler(s.world.Scheduler)
+	host.SetWeather(s.world.Weather, s.world.ChunkWeather)
+	if s.world.Falling != nil {
+		host.SetFalling(s.world.Falling)
 	}
 	s.players.Store(host)
-	if s.circuits != nil {
-		s.hookCircuits(host)
-	}
+	s.world.HookCircuits(host)
 	return host, nil
-}
-
-// hookCircuits connects redstone and the players both ways: what redstone asks the
-// players' world (dispensers, entity boxes, pistons pushing, carts, TNT) and what
-// players do to redstone blocks.
-func (s *Server) hookCircuits(host *player.Host) {
-	c := s.circuits
-	c.SetDispense(host.Dispense)
-	c.SetEntityBox(host.EntityBox)
-	c.SetPlateBox(host.PlateBox, host.IsArrow)
-	c.SetEntityPush(host.PistonPush)
-	c.SetPistonBox(host.PistonBox)
-	c.SetMovedShape(host.MovedShape)
-	c.SetGround(host.PistonGround)
-	c.SetCartBox(host.CartBox)
-	c.SetPowerTNT(host.PowerTNT)
-	c.SetPowerStructure(host.PowerStructureBlock)
-	c.SetCommandBlocks(host.PowerCommandBlock, host.TickCommandBlock)
-	c.SetGuard(host.CircuitGuard)
-	c.SetAchievements(circuit.AchievementHooks{HopperChanged: host.AwardSmeltEverything, PistonPulledBack: host.AwardInception})
-	host.SetCircuitHooks(player.CircuitHooks{
-		Use:           c.UseBlock,
-		Attack:        c.AttackBlock,
-		JukeboxPower:  c.SetJukeboxPower,
-		RingBell:      c.RingBell,
-		WindBell:      c.WindBell,
-		HitBell:       c.HitBell,
-		Destroy:       c.DestroyBlock,
-		ChestViewers:  c.SetChestViewers,
-		ShulkerOpen:   c.SetShulkerOpen,
-		CartOnRail:    c.CartOnRail,
-		HitTarget:     c.HitTarget,
-		StrikeRod:     c.StrikeRod,
-		PulseLectern:  c.PulseLectern,
-		ActivateSculk: c.ActivateSculkSensor,
-		SculkInput:    c.SculkInput,
-		Signal:        c.Signal,
-		RedstoneTick:  c.RedstoneTick,
-		IsComponent:   c.IsComponent,
-		Links:         c.Links,
-		Changes:       c.Changes,
-	})
-	c.SetSculk(circuit.SculkHooks{SensorQuiet: host.SculkSensorQuiet, ShriekerTick: host.ShriekerTick, CatalystTick: host.CatalystTick})
-	for _, d := range []*world.Dimension{s.overworld, s.nether, s.end} {
-		d.SetBlockEntities(c.Entities(d.BlockEntityMaker()))
-	}
 }
 
 // buildRegistry registers vanilla (the registry and the player setup),
@@ -480,10 +403,8 @@ func (s *Server) PlayerCount() int { return len(s.Players()) }
 // world.Dimension.SetBorderBlocks; BDS has no such switch). A restart turns them on again.
 // Valid once the world is open. Safe from any goroutine.
 func (s *Server) SetBorderBlocks(on bool) {
-	for _, d := range []*world.Dimension{s.overworld, s.nether, s.end} {
-		if d != nil {
-			d.SetBorderBlocks(on)
-		}
+	for _, d := range s.world.Dimensions() {
+		d.SetBorderBlocks(on)
 	}
 }
 
@@ -538,7 +459,7 @@ func (s *Server) periodic(host *player.Host, quit <-chan struct{}, done chan<- s
 			host.SyncClocks()
 			s.operators.ReloadIfChanged()
 		case <-saves.C:
-			if err := s.saveLevel(); err != nil {
+			if err := s.world.SaveLevel(); err != nil {
 				s.log.Error("Save level.dat", "err", err)
 			}
 		}
@@ -557,7 +478,7 @@ func (s *Server) recovered() {
 // scheduled tasks, then the dragon fight.
 func (s *Server) globalTick() {
 	s.plugins.m.Tick()
-	s.fight.Tick()
+	s.world.Fight.Tick()
 }
 
 // ErrNoEnd is returned for the End's gateway ring while the End is closed or the
@@ -572,7 +493,7 @@ func (s *Server) SpawnEndGateway(done func(outer cube.Pos, ok bool)) (cube.Pos, 
 	if s.Host() == nil {
 		return cube.Pos{}, ErrNoEnd
 	}
-	return s.fight.SpawnGateway(done)
+	return s.world.Fight.SpawnGateway(done)
 }
 
 // accept admits every connection the listener takes until it closes.
@@ -630,4 +551,47 @@ func (s *Server) updateStatus() {
 		OnlineAuth: s.conf.OnlineMode, SelfSignedAuth: !s.conf.OnlineMode,
 	}
 	s.listener.SetStatus(st)
+}
+
+// Scoreboard is the world's scoreboard: objectives, scores and display slots, as /scoreboard
+// changes them. Plugins may read and change it from any goroutine; changes reach the players
+// at once and are saved with the world. Nil until the world opens.
+func (s *Server) Scoreboard() *scoreboard.Board { return s.world.Scoreboard }
+
+// WorldStore is the store of the world's chunks and level keys. It is set
+// while Run runs.
+func (s *Server) WorldStore() mcdb.WorldStore { return s.world.Store }
+
+// PlayerStore is the store of the players' saved data, with what the disk did not take yet. It
+// is set while Run runs.
+func (s *Server) PlayerStore() mcdb.PlayerStore { return s.world.PlayerSaves }
+
+// Fire is the vanilla fire ticker: fire, soul fire and lava lighting fire. Nil when the
+// server was given its own BlockTicker.
+func (s *Server) Fire() *fire.Ticker { return s.world.Fire }
+
+// Farm is the vanilla farming ticker: farmland, crops, stems, bone meal and tilling. Nil when
+// the server was given its own BlockTicker.
+func (s *Server) Farm() *farm.Ticker { return s.world.Farm }
+
+// Weather returns the world's weather. Valid once the world is open. Safe from any goroutine.
+func (s *Server) Weather() *weather.Weather { return s.world.Weather }
+
+// ChunkWeather returns the overworld's lightning, ice and snow, nil before the overworld opens.
+// Safe from any goroutine once the server runs.
+func (s *Server) ChunkWeather() *weather.Ticker { return s.world.ChunkWeather }
+
+// ExportBDS writes the world the server is running into a new BDS world in
+// dst, which must not hold a database, while the server keeps running: it
+// exports the newest save round when it begins. progress, if not nil, is
+// called every few seconds. Call it from any goroutine while Run runs.
+func (s *Server) ExportBDS(dst string, progress func(convert.Progress)) error {
+	return s.world.Export(dst, progress)
+}
+
+// ExportBDSWorld writes the Helix world in dir into a new BDS world in dst,
+// which must not hold a database. No server may have the world open.
+// progress, if not nil, is called every few seconds.
+func ExportBDSWorld(dir, dst string, progress func(convert.Progress)) error {
+	return level.Export(dir, dst, progress)
 }

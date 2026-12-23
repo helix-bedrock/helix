@@ -34,10 +34,11 @@ sibling library folders, so unreleased library changes are used.
 Per-file detail is in [`LAYOUT.md`](LAYOUT.md): search it for the package or
 file you touch before changing it, and update its entry when behaviour changes.
 
-- root: `Server`, `Config`, `Setup` (boot builder), `world.go` + `worldformat.go`
-  (open the world, BDS conversion, `-export-bds`); the plugin
-  types are in `plugin.go`.
-- `world`: dimensions, regions, scheduler, chunks in memory, loading/saving.
+- root: only what starts and describes a server and what plugins import from it: `Server`, `Config`,
+  `Setup` (boot builder), the plugin types (`plugin.go`). Nothing else goes there.
+- `world`: dimensions, regions, scheduler, chunks in memory, loading/saving. `world/open` opens, saves and
+  closes a server's world with everything in it (above `actor/player`); `world/level` is what a world's folder
+  holds (BDS conversion, `-export-bds`, achievements).
 - `actor/player`: players and everything they touch, in one package because these types all need
   each other. Every file name starts with its area: `player_`, `mob_`, `item_`, `container_`
   (windows, crafting, trades), `block_`, `combat_`, `effect_`, `projectile_`, `vehicle_`
@@ -87,9 +88,9 @@ code broke when they were written are in `test/layout/debt.txt`: an entry may sh
 removed, never grow or be added. Fix what you touch.
 
 - **Imports only go down.** A package imports its own layer or a lower one. Layers, top down:
-  9 `cmd/*`, `debug/sim`, `test`; 8 root; 7 `command/vanilla`, `server/chat`, `game/endfight`; 6 `actor/player`;
+  9 `cmd/*`, `debug/sim`, `test`; 8 root; 7 `command/vanilla`, `server/chat`, `game/endfight`, `world/open`; 6 `actor/player`;
   5 `actor/mob`; 4 `block/*`, `game/{portal,ride,village,weather,structure,item}`,
-  `actor/{vehicle,projectile}`; 3 `world`, `world/generator`; 2 `server/registry`; 1 the rest of `game/*`,
+  `actor/{vehicle,projectile}`; 3 `world`, `world/generator`, `world/level`; 2 `server/registry`; 1 the rest of `game/*`,
   `command`, `server/*`, `debug/memwatch`, `internal/inside` (these never import `world` or the registry). A new
   package goes into the table in `test/layout/layout_test.go` on purpose.
 - **Rules below, actors above.** Code that needs only blocks, numbers and `world` does not go
