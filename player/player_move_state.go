@@ -4,6 +4,7 @@ import (
 	"math"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix/mob"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
@@ -46,7 +47,7 @@ type MoveInfo struct {
 	// moving up.
 	OnGround bool
 	// InWater is set when the player's box touches water (see
-	// Host.touchesWater); HeadInWater when its eyes are in water, below the
+	// Host.boxLiquid); HeadInWater when its eyes are in water, below the
 	// surface.
 	InWater, HeadInWater bool
 	// Climbing is set when the block at the player's feet is climbable.
@@ -93,6 +94,8 @@ type moveState struct {
 	soundTick uint64
 	// climbing, inWater and onGround are what the last movement found.
 	climbing, inWater, onGround bool
+	// inLava is whether the last movement found the player's box in lava.
+	inLava bool
 	// headInWater is whether the last movement found water at the player's eyes; the
 	// underwater enter and exit sounds play when it changes.
 	headInWater bool
@@ -243,13 +246,14 @@ func (p *Player) afterMove(from mgl32.Vec3, collided bool) {
 	feet := world.BlockAt(to.Sub(mgl32.Vec3{0, posHeight, 0}))
 	m.HeadInWater = p.s.underSurface(r, to)
 	lo, hi := p.box(to)
-	m.InWater = p.s.touchesWater(r, lo, hi)
+	water, lava := p.s.boxLiquid(r, lo, hi)
+	m.InWater = water
 	if b, ok := r.Block(feet, 0); ok {
 		m.Climbing = p.s.climbableBlock(b)
 	}
-	p.waterSounds(r, p.move.inWater, m.InWater, p.move.headInWater, m.HeadInWater)
+	p.waterSounds(r, mob.Wet{Water: p.move.inWater, Lava: p.move.inLava, Head: p.move.headInWater}, mob.Wet{Water: water, Lava: lava, Head: m.HeadInWater})
 	p.move.climbing, p.move.inWater, p.move.onGround = m.Climbing, m.InWater, m.OnGround
-	p.move.headInWater = m.HeadInWater
+	p.move.headInWater, p.move.inLava = m.HeadInWater, lava
 	p.trackAir(to[1], m.OnGround || m.InWater || m.Climbing)
 	p.trackVibrations(r, &m)
 	p.tickWindFlight(r, &m)
@@ -277,11 +281,14 @@ func (p *Player) box(at mgl32.Vec3) (lo, hi mgl32.Vec3) {
 	return lo, mgl32.Vec3{at[0] + playerHalfWidth, lo[1] + p.poseHeight(), at[2] + playerHalfWidth}
 }
 
-// touchesWater reports whether the box lo to hi is in water, matching BDS: a block of the
-// box shrunk by waterShrink holds water, whatever its height, and none of the box shrunk by
-// lavaShrink holds lava, which comes first.
-func (s *Host) touchesWater(r *world.Region, lo, hi mgl32.Vec3) bool {
-	return !s.boxHolds(r, lo, hi, lavaShrink, registry.MaterialLava) && s.boxHolds(r, lo, hi, waterShrink, registry.MaterialWater)
+// boxLiquid reports whether the box lo to hi is in water or in lava, matching BDS: it is in
+// lava when a block of the box shrunk by lavaShrink holds some, whatever its height, and
+// only without that in water, by the box shrunk by waterShrink.
+func (s *Host) boxLiquid(r *world.Region, lo, hi mgl32.Vec3) (water, lava bool) {
+	if s.boxHolds(r, lo, hi, lavaShrink, registry.MaterialLava) {
+		return false, true
+	}
+	return s.boxHolds(r, lo, hi, waterShrink, registry.MaterialWater), false
 }
 
 // boxHolds reports whether a block touched by the box lo to hi, shrunk by by on each side,

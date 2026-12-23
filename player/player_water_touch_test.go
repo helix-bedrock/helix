@@ -53,7 +53,7 @@ func TestTouchesWater(t *testing.T) {
 		var got bool
 		onRegion(d, func(r *world.Region) {
 			lo, hi := p.box(mgl32.Vec3{c.x, float32(y) + c.up + posHeight, 4.5})
-			got = p.s.touchesWater(r, lo, hi)
+			got, _ = p.s.boxLiquid(r, lo, hi)
 		})
 		if got != c.want {
 			t.Errorf("x %v, feet %v up: %v, want %v", c.x, c.up, got, c.want)

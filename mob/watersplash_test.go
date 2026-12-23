@@ -71,3 +71,34 @@ func TestSplashData(t *testing.T) {
 		}
 	}
 }
+
+// TestLavaSplash checks a mob posts the splash game event, with no sound, on the tick it gets
+// into lava, and that its head going under water or coming out that same tick counts instead.
+func TestLavaSplash(t *testing.T) {
+	for _, c := range []struct {
+		name     string
+		was, now Wet
+		want     bool
+	}{
+		{name: "gets in", now: Wet{Lava: true}, want: true},
+		{name: "stays in", was: Wet{Lava: true}, now: Wet{Lava: true}},
+		{name: "gets out", was: Wet{Lava: true}},
+		{name: "water", now: Wet{Water: true}},
+		{name: "from under water", was: Wet{Water: true, Head: true}, now: Wet{Lava: true}},
+		{name: "head under water", now: Wet{Lava: true, Head: true}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			m := &Mob{thinking: true}
+			m.body.WasInWater, m.body.WasInLava, m.body.HeadInWater = c.now.Water, c.now.Lava, c.now.Head
+			m.body.Pos = behavior.Vec3{X: 1, Y: 64, Z: 2}
+			m.body.Box.Min.Y, m.body.Box.Max.Y = 64, 65.4
+			m.ride.vehicle = behavior.NoID
+			m.lavaSplash(c.was)
+			got := len(m.ops) == 1 && m.ops[0].kind == opGameEvent && m.ops[0].name == gameEventSplash &&
+				m.ops[0].at == (behavior.Vec3{X: 1, Y: 64.7, Z: 2})
+			if got != c.want || !c.want && len(m.ops) != 0 {
+				t.Fatalf("ops %+v, want the event: %v", m.ops, c.want)
+			}
+		})
+	}
+}

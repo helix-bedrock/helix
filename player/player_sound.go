@@ -195,26 +195,31 @@ func (p *Player) poseHeight() float32 {
 }
 
 // waterSounds plays the sounds of the player's body meeting water, matching BDS: the splash
-// when it first gets in the water (inWater after wasIn was off), and the underwater enter and
-// exit sounds when its head goes under or comes out (headIn against wasHead). Getting the
-// feet out of the water makes no sound. A spectator, or a player riding anything, makes none.
+// when it first gets in the water, and the underwater enter and exit sounds when its head
+// goes under or comes out. Getting the feet out of the water makes no sound, and neither does
+// getting into lava, which only posts the splash game event. A spectator, or a player riding anything, makes none.
 // All play at the middle of its box to everyone near, the player too. Runs: the player's
 // region.
-func (p *Player) waterSounds(r *world.Region, wasIn, inWater, wasHead, headIn bool) {
+func (p *Player) waterSounds(r *world.Region, was, now mob.Wet) {
 	if p.vehicle != nil || p.mode() == GameModeSpectator {
 		return
 	}
 	at := p.bodyCenter()
-	if inWater && !wasIn {
+	if now.Water && !was.Water {
 		playSound(r, world.BlockAt(at), soundEvent{name: packet.SoundEventSplash, pos: at, extra: mob.SplashData(p.move.velocity[0], p.move.velocity[1], p.move.velocity[2])}, nil)
 		p.s.postGameEvent(r, gameEventSplash, at, p, 0, false)
 	}
-	if headIn == wasHead {
+	var name string
+	switch mob.MeetLiquid(was, now) {
+	case mob.LiquidLavaIn:
+		p.s.postGameEvent(r, gameEventSplash, at, p, 0, false)
 		return
-	}
-	name := packet.SoundEventAmbientUnderwaterExit
-	if headIn {
+	case mob.LiquidHeadIn:
 		name = packet.SoundEventAmbientUnderwaterEnter
+	case mob.LiquidHeadOut:
+		name = packet.SoundEventAmbientUnderwaterExit
+	default:
+		return
 	}
 	playSound(r, world.BlockAt(at), soundEvent{name: name, pos: at, extra: -1}.by(entityname.Player), nil)
 }

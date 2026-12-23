@@ -87,7 +87,7 @@ func TestWaterSounds(t *testing.T) {
 		}
 		done := make(chan struct{})
 		d.RunAt(world.ChunkPos(8, 8), func(r *world.Region) {
-			p.waterSounds(r, st.wasIn, st.in, st.wasHead, st.head)
+			p.waterSounds(r, mob.Wet{Water: st.wasIn, Head: st.wasHead}, mob.Wet{Water: st.in, Head: st.head})
 			close(done)
 		})
 		select {
