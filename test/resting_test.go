@@ -259,18 +259,25 @@ func TestRepeatedCommandHoldsChunk(t *testing.T) {
 		done := make(chan bool, 1)
 		return c.d.RunIfLoaded(restChunk, func(r *world.Region) { done <- r.ChunkLoaded(restChunk) }) && <-done
 	}
-	was := false
-	for end := time.Now().Add(3 * time.Second); time.Now().Before(end); time.Sleep(50 * time.Millisecond) {
+	// The first load waits for the disk to take the chunk's save, however long that is.
+	const stays = 30
+	end := time.Now().Add(time.Minute)
+	for was, rounds := false, 0; rounds < stays; time.Sleep(50 * time.Millisecond) {
 		c.remote("effect @e[tag=Stand] speed 5")
-		if now := loaded(); now != was {
-			was = now
-			if now {
-				loads++
-			}
+		now := loaded()
+		switch {
+		case !now:
+			rounds = 0
+		case !was:
+			loads++
+			rounds = 1
+		default:
+			rounds++
 		}
-	}
-	if !was || loads > 2 {
-		t.Errorf("the chunk was loaded %d times, now %v", loads, was)
+		was = now
+		if loads > 2 || time.Now().After(end) {
+			t.Fatalf("the chunk was loaded %d times, now %v, %d rounds of %d", loads, now, rounds, stays)
+		}
 	}
 	c.released(restChunk)
 	if n := c.finds("@e[tag=Stand]"); n != 1 {
