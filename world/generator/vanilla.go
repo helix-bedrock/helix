@@ -188,6 +188,7 @@ func (v *Vanilla) fill(pos mcdb.ChunkPos, c *chunk.Chunk, col *chunk.Column) {
 	}
 	// Ticks generation left pending (springs) go on the chunk's queue, counted on
 	// its clock as BDS saves them; the world's liquids run them like any other.
+	col.ScheduledBlocks = slices.Grow(col.ScheduledBlocks, len(wc.Ticks))
 	for _, t := range wc.Ticks {
 		col.ScheduledBlocks = append(col.ScheduledBlocks, chunk.ScheduledBlockUpdate{
 			Pos: cube.Pos{int(t.X), int(t.Y), int(t.Z)}, Block: t.Block, Tick: col.Tick + int64(t.Delay),
