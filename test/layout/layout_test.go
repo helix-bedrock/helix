@@ -58,7 +58,7 @@ var layers = []struct {
 	{"mob", 5}, {"actor/mob", 5},
 	// 4 subjects: block families, game systems with world state, rules that left player
 	{"block/*", 4}, {"circuit", 4}, {"game/portal", 4}, {"game/ride", 4}, {"game/village", 4},
-	{"game/weather", 4}, {"game/structure", 4}, {"actor/vehicle", 4}, {"actor/projectile", 4}, {"actor/mob/*", 4}, {"game/item", 4},
+	{"game/weather", 4}, {"game/structure", 4}, {"actor/vehicle", 4}, {"actor/projectile", 4}, {"actor/mob/*", 4},
 	// 3 the world in memory
 	{"world", 3}, {"world/generator", 3}, {"world/level", 3}, {"internal/regiontest", 3},
 	// 2 tables frozen at boot

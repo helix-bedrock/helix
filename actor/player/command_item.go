@@ -4,7 +4,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/helix-bedrock/helix/game/item"
+	"github.com/helix-bedrock/helix/server/registry"
 )
 
 // Items as commands name them: BDS 1.26.70 still takes the names from before blocks were split
@@ -111,4 +111,4 @@ func commandItem(name string, data int16, count int) (item string, n int, aux in
 
 // ItemShownName is the name shown for an item nobody has renamed. Potions are all shown as
 // their water bottle. Runs: anywhere.
-func ItemShownName(s ItemStack) string { return item.ShownName(s.Name, s.Meta) }
+func ItemShownName(s ItemStack) string { return registry.ShownItemName(s.Name, s.Meta) }
