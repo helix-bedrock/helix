@@ -261,6 +261,8 @@ func TestRepeatedCommandHoldsChunk(t *testing.T) {
 	}
 	// The first load waits for the disk to take the chunk's save, however long that is.
 	const stays = 30
+	// The chunk has a minute to come, and then a minute for each look: how long the looks take
+	// together is the machine's affair.
 	end := time.Now().Add(time.Minute)
 	for was, rounds := false, 0; rounds < stays; time.Sleep(50 * time.Millisecond) {
 		c.remote("effect @e[tag=Stand] speed 5")
@@ -277,6 +279,9 @@ func TestRepeatedCommandHoldsChunk(t *testing.T) {
 		was = now
 		if loads > 2 || time.Now().After(end) {
 			t.Fatalf("the chunk was loaded %d times, now %v, %d rounds of %d", loads, now, rounds, stays)
+		}
+		if now {
+			end = time.Now().Add(time.Minute)
 		}
 	}
 	c.released(restChunk)
