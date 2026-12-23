@@ -2,6 +2,7 @@ package world
 
 import (
 	"slices"
+	"time"
 
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
@@ -81,7 +82,13 @@ type passage struct {
 	// Guarded by PlayerSaves.mu.
 	at    tiedNode
 	saved int
+	// began is when it left.
+	began time.Time
 }
+
+// passageOver is how old a passage that never ended is given up when the server stops: what it left
+// is stored without it, rather than all that was tied to it since put back as far.
+const passageOver = 5 * time.Minute
 
 // source returns the group of what acts now, nil if that is nothing or not in a loaded chunk.
 func (r *Region) sourceGroup() *tieGroup {
@@ -121,7 +128,7 @@ func (r *Region) leaveChunk(e *Entity) *passage {
 	if c == nil || e.conf.Save == nil {
 		return nil
 	}
-	p, g := &passage{}, c.tieGroup()
+	p, g := &passage{began: time.Now()}, c.tieGroup()
 	g.passages = append(g.passages, p)
 	return p
 }
@@ -214,7 +221,7 @@ func (r *Region) tieAdds() {
 		if c := r.chunks[q.pos]; c != nil {
 			at = append(at, c)
 		} else if g := r.sourceGroup(); g != nil {
-			q.pass = &passage{}
+			q.pass = &passage{began: time.Now()}
 			g.passages = append(g.passages, q.pass)
 		}
 	}
@@ -236,7 +243,7 @@ func (r *Region) Add(e *Entity) {
 	}
 	q := entry{add: e, tied: true}
 	if g := r.sourceGroup(); g != nil {
-		q.pass = &passage{}
+		q.pass = &passage{began: time.Now()}
 		g.passages = append(g.passages, q.pass)
 	}
 	r.d.runAt(e.chunk, q)

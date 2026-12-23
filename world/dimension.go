@@ -187,6 +187,8 @@ type Dimension struct {
 	ticketSeq uint64
 	ticking   int
 	closing   bool
+	// settled is set once closing saves the chunks: what is asked for from then on is not done.
+	settled bool
 	// held keeps regions from starting a tick (Hold); heldBack are those that were due.
 	held     bool
 	heldBack []*Region
@@ -440,35 +442,6 @@ func (d *Dimension) Range() cube.Range { return d.r }
 // tick-distance). Safe from any goroutine.
 func (d *Dimension) SimulationDistance() int32 { return d.conf.SimulationDistance }
 
-// Close stops the regions after their current tick, runs the work queued
-// for them, saves every changed chunk and waits for the store writes. The
-// store itself is left open.
-func (d *Dimension) Close() error {
-	d.closeOnce.Do(func() {
-		d.mu.Lock()
-		d.closing = true
-		d.idle.Broadcast()
-		for d.ticking > 0 || d.held {
-			d.idle.Wait()
-		}
-		regions := slices.Clone(d.regions)
-		d.mu.Unlock()
-		for _, r := range regions {
-			d.saveClosing(r)
-		}
-		d.pool.close()
-		d.saves.stopWaiting()
-		if d.ownSched {
-			d.sched.Close()
-		}
-		d.closeErr = d.flushAll()
-		if d.ownSaves {
-			d.closeErr = errors.Join(d.closeErr, d.saves.Close())
-		}
-	})
-	return d.closeErr
-}
-
 // RunAt runs fn on the region that owns the chunk at pos, on its next tick
 // once the chunk is loaded, loading it if needed. After Close it does
 // nothing. Runs: anywhere.
@@ -480,7 +453,7 @@ func (d *Dimension) RunAt(pos mcdb.ChunkPos, fn func(*Region)) {
 func (d *Dimension) runAt(pos mcdb.ChunkPos, e entry) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	if d.closing {
+	if d.settled {
 		return
 	}
 	o, ok := d.sections[d.sectionOf(pos)]

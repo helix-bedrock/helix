@@ -497,11 +497,13 @@ func (s *Server) openOtherDimensions(conf world.Config, typeName string, seed in
 // the server owns every store it was given.
 func (s *Server) closeWorld() error {
 	var errs []error
+	var dims []*world.Dimension
 	for _, d := range []*world.Dimension{s.overworld, s.nether, s.end} {
 		if d != nil {
-			errs = append(errs, d.Close())
+			dims = append(dims, d)
 		}
 	}
+	errs = append(errs, world.CloseAll(dims...))
 	if s.playerSaves != nil {
 		errs = append(errs, s.playerSaves.Close())
 	}

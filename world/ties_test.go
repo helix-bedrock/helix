@@ -37,6 +37,8 @@ type tieWorld struct {
 	saves   *PlayerSaves
 	runtime atomic.Uint64
 	running atomic.Bool
+	// leaving has every dropped item set off to a far chunk.
+	leaving atomic.Bool
 	players [tiePlayers]*tiePlayer
 }
 
@@ -107,7 +109,7 @@ func (o *tieDrop) config(id int64, pos mgl32.Vec3) EntityConfig {
 		Input: func(e *Entity) {
 			switch {
 			case !o.w.running.Load() || o.n == 0:
-			case rand.IntN(400) == 0: //nolint:gosec // a test
+			case o.w.leaving.Load() && e.Position()[0] < tieFar/2 || rand.IntN(400) == 0: //nolint:gosec // a test
 				// As through a portal, to a chunk nobody has loaded.
 				to, n := e.Position(), o.n
 				to[0] = tieFar + rand.Float32()*60 //nolint:gosec // a test
@@ -282,7 +284,7 @@ func (w *tieWorld) count(dir string) (boxes, drops, players int) {
 
 // TestItemsNeverSplit has players click boxes, throw, pick up, die, leave and travel, boxes pass
 // items on over chunk borders and items drift there, while the disk refuses this and that. A crash at any
-// moment must leave every diamond exactly once.
+// moment, and the stop at the end, must leave every diamond exactly once.
 func TestItemsNeverSplit(t *testing.T) {
 	reg, dir := vanillaRegistry(t), t.TempDir()
 	db, err := hxdb.Config{Blocks: reg.Blocks, FlushInterval: -1}.Open(dir)
@@ -349,15 +351,19 @@ func TestItemsNeverSplit(t *testing.T) {
 	if !moved {
 		t.Error("nothing the players did reached the disk")
 	}
+	// The server stops in the middle of it all, with items on their way to chunks that a busy
+	// machine takes long to load.
 	w.store.all(gateOpen)
-	w.running.Store(false)
-	time.Sleep(200 * time.Millisecond) // what is on its way arrives
+	w.store.slow.Store(int64(300 * time.Millisecond))
+	w.leaving.Store(true)
+	time.Sleep(50 * time.Millisecond)
 	for _, p := range w.players {
 		p.leave()
 	}
 	if err := errors.Join(w.d.Close(), w.saves.Close()); err != nil {
 		t.Error(err)
 	}
+	w.running.Store(false)
 	if b, dr, p := w.count(dir); b+dr+p != want {
 		t.Errorf("closed: %d diamonds of %d: %d in boxes, %d dropped, %d on players", b+dr+p, want, b, dr, p)
 	}

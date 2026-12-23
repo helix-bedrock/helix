@@ -41,7 +41,8 @@ type PlayerSaves struct {
 	retries   bool
 	retryWait time.Duration
 	closed    bool
-	// closing is set once the server stops: what is still on its way does not arrive any more.
+	// closing is set once the server stops: what is still on its way does not arrive any more, so
+	// what it left stays as it was last saved, unless that is too long ago (passageOver).
 	closing bool
 }
 
@@ -358,7 +359,12 @@ func (s *PlayerSaves) abandon(p *passage) {
 	p.saved = 2
 }
 
-// stopWaiting stores what waits for the end of a passage without it: the server stops.
+// waiting reports whether one of the passages keeps what it left from being stored. mu must be held.
+func (s *PlayerSaves) waiting(passages []*passage) bool {
+	return slices.ContainsFunc(passages, func(p *passage) bool { return !s.closing || time.Since(p.began) < passageOver })
+}
+
+// stopWaiting has what waits for a passage that began long ago stored without it: the server stops.
 func (s *PlayerSaves) stopWaiting() {
 	s.mu.Lock()
 	s.closing = true
@@ -434,7 +440,7 @@ func (s *PlayerSaves) group(n tiedNode) saveGroup {
 			g.saves = append(g.saves, t.save)
 			chunks, players, waits = t.chunks, t.players, t.waits
 		}
-		g.waits = g.waits || len(waits) > 0 && !s.closing
+		g.waits = g.waits || s.waiting(waits)
 		for _, at := range chunks {
 			add(tiedNode{at: at})
 		}
@@ -582,7 +588,7 @@ func (s *PlayerSaves) storeKept(ids mcdb.PlayerIDs) {
 	for {
 		s.mu.Lock()
 		p := s.players[ids]
-		if p == nil || len(p.chunks) > 0 || len(p.waits) > 0 && !s.closing || s.closed {
+		if p == nil || len(p.chunks) > 0 || s.waiting(p.waits) || s.closed {
 			s.mu.Unlock()
 			return
 		}
@@ -678,7 +684,11 @@ func (s *PlayerSaves) Close() error {
 		if err == nil || try == closeRetries {
 			s.mu.Lock()
 			s.closed = true
+			players, chunks := len(s.players), len(s.chunks)
 			s.mu.Unlock()
+			if err == nil && players+chunks > 0 {
+				err = fmt.Errorf("world: %d players and %d chunks stay as they were saved before: something that left them did not arrive", players, chunks)
+			}
 			// A retry under way must not use the store once it is closed.
 			s.commitMu.Lock()
 			defer s.commitMu.Unlock()

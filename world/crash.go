@@ -30,16 +30,12 @@ func (d *Dimension) guarded(fn func()) (ok bool) {
 	return true
 }
 
-// saveClosing runs the work still queued for r and saves its chunks, as Close's last look at it.
-// What panics is left out, so one broken chunk or queued call does not lose the rest. Runs: Close,
+// saveClosing saves r's chunks, as Close's last look at it. What panics is left out, so one broken
+// chunk does not lose the rest. Runs: Close,
 // with no region ticking.
 func (d *Dimension) saveClosing(r *Region) {
 	r.ticking.Store(true)
 	defer r.ticking.Store(false)
-	r.requeue()
-	for !d.guarded(r.drain) {
-		r.requeue()
-	}
 	r.source = tieSource{}
 	broken := false
 	for _, c := range r.chunks {

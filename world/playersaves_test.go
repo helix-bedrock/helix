@@ -11,6 +11,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/world/chunk"
@@ -30,6 +31,8 @@ const (
 // gatedStore is a Helix world whose disk can be made to refuse chunks, players and both
 // together, each on its own.
 type gatedStore struct {
+	// slow is how long the load of a chunk takes longer.
+	slow atomic.Int64
 	*hxdb.DB
 	column, player, linked atomic.Int32
 	stores                 atomic.Int32
@@ -72,6 +75,7 @@ func (s *gatedStore) StoreLinked(columns []mcdb.LinkedColumn, players []mcdb.Lin
 // Reads may commit what waits first, so they wait for a copy too.
 
 func (s *gatedStore) LoadColumn(pos mcdb.ChunkPos, dim mcdb.Dimension) (*chunk.Column, error) {
+	time.Sleep(time.Duration(s.slow.Load()))
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	return s.DB.LoadColumn(pos, dim)

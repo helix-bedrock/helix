@@ -160,13 +160,24 @@ func (r *Region) handOff() {
 		r.d.mu.Lock()
 		e.setRegion(nil)
 		r.d.mu.Unlock()
-		if !r.d.postAt(e.chunk, func(o *Region) { o.arriveEntity(e) }) {
-			unload(e)
-		}
+		r.d.handOver(e)
 	}
 	r.leaving = r.leaving[:0]
 	if r.reshaped {
 		r.saveAllTied()
+	}
+}
+
+// handOver gives e, in no region now, to the one that owns its chunk. If none does any more, a
+// saved entity has its chunk loaded, to be saved there, and another is unloaded.
+func (d *Dimension) handOver(e *Entity) {
+	arrive := func(o *Region) { o.arriveEntity(e) }
+	switch {
+	case d.postAt(e.chunk, arrive):
+	case e.conf.Save == nil:
+		unload(e)
+	default:
+		d.runAt(e.chunk, entry{fn: arrive})
 	}
 }
 
@@ -176,9 +187,7 @@ func (r *Region) handOff() {
 func (r *Region) arriveEntity(e *Entity) {
 	if !r.owns(e.chunk) {
 		// The section went to another region on the way.
-		if !r.d.postAt(e.chunk, func(o *Region) { o.arriveEntity(e) }) {
-			unload(e)
-		}
+		r.d.handOver(e)
 		return
 	}
 	r.runAt(e.chunk, func(o *Region) {
