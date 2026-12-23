@@ -9,17 +9,15 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/state"
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/entityname"
+	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix/actor/mob"
 	"github.com/helix-bedrock/helix/game/loot"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/nbtkey"
-
-	"github.com/helix-bedrock/helix-data/blockname"
-
-	"github.com/helix-bedrock/helix-data/entityname"
-	"github.com/helix-bedrock/helix-data/itemname"
 )
 
 // Mob equipment and death drops, as BDS 1.26.60 does them.
@@ -97,7 +95,7 @@ func (m *Mob) lootContext(r *world.Region) *loot.EntityContext {
 // firingPos is where the mob's shots start before the projectile's offset: its eyes, the
 // witch's drop attach point (matches BDS, whose witch fires from there).
 func (m *Mob) firingPos() behavior.Vec3 {
-	if m.m.Type() == entityname.Witch {
+	if m.class().firesFromDrop {
 		return m.m.AttachPos(int(AttachDrop))
 	}
 	return m.m.Eyes()
@@ -106,24 +104,6 @@ func (m *Mob) firingPos() behavior.Vec3 {
 // defaultDropChance is the drop chance of a slot that minecraft:equipment's slot_drop_chance
 // does not list, as BDS's slot drop chances default: a quarter, before Looting.
 const defaultDropChance = 0.25
-
-// typeDropChances is each equipment slot's drop chance before any equipment table:
-// defaultDropChance, but the enderman's constructor matches BDS by setting every slot to the
-// largest float, so whatever it holds (its carried block) always drops, unworn.
-func typeDropChances(typ string) (c [mob.EquipSlots]float32) {
-	v := float32(defaultDropChance)
-	if typ == entityname.Enderman {
-		v = math.MaxFloat32
-	}
-	for i := range c {
-		c[i] = v
-	}
-	if typ == entityname.Vex {
-		// BDS's vex never drops what it spawned holding.
-		c[mob.EquipMainhand], c[mob.EquipOffhand] = 0, 0
-	}
-	return c
-}
 
 // equipFromTable rolls the definition's equipment table once the mob has read its
 // components. Runs: the mob's Apply.
@@ -517,7 +497,7 @@ func (m *Mob) dropExperience(r *world.Region) {
 		return
 	}
 	xp := m.deathXP
-	if m.m.Type() == entityname.EnderDragon && m.s.onDragonDeath != nil {
+	if m.isDragon() && m.s.onDragonDeath != nil {
 		// The dragon's death ends the fight whatever killed it; its experience is the
 		// fight's, not its definition's.
 		xp = m.s.onDragonDeath()
@@ -643,10 +623,7 @@ func (m *Mob) Explode(_ *mob.Mob, at behavior.Vec3, e state.Explosion) {
 	}
 	x := NewExplosion(mglVec(at), e.Power)
 	x.Source, x.Cause = m.entity, DamageEntityExplosion
-	x.Kind = ExplosionPlugin
-	if m.m.Type() == entityname.Creeper {
-		x.Kind = ExplosionCreeper
-	}
+	x.Kind = m.class().explosion
 	x.Fire, x.BreaksBlocks = e.Fire, e.Breaks
 	x.AllowUnderwater, x.MaxResistance = e.AllowUnderwater, e.MaxResistance
 	x.DamageScale, x.KnockbackScale = e.DamageScaling, e.KnockbackScaling

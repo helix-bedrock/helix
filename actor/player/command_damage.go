@@ -4,8 +4,6 @@ import (
 	"github.com/helix-bedrock/helix/actor/mob"
 	"github.com/helix-bedrock/helix/command"
 	"github.com/helix-bedrock/helix/world"
-
-	"github.com/helix-bedrock/helix-data/entityname"
 )
 
 // DamageCauseNamed is the damage cause with BDS's name for it, such as entity_attack.
@@ -109,7 +107,7 @@ func (m *Mob) commandHurt(r *world.Region, amount float32, cause DamageCause, pl
 				return false
 			}
 		}
-		recent = m.m.InHurtTime() && m.m.Type() != entityname.EnderDragon
+		recent = m.m.InHurtTime() && !m.isDragon()
 	}
 	switch attacker {
 	case nil:

@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	"github.com/go-gl/mathgl/mgl32"
-
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/definition"
 	"github.com/helix-bedrock/helix-data/blockname"
@@ -155,7 +154,7 @@ func (s *Host) eggsLeft(r *world.Region, pos cube.Pos, block uint32, sound strin
 // eggBroken is eggsLeft for a player's break: Silk Touch makes the crack sound.
 func (p *Player) eggBroken(r *world.Region, pos cube.Pos, block uint32) (left uint32, ok bool) {
 	sound := packet.SoundEventTurtleEggBreak
-	if held := p.inventory.main[p.inventory.held]; held.Name != itemname.EnchantedBook && hasEnchant(held, enchantSilkTouch) {
+	if p.minesSilky() {
 		sound = packet.SoundEventTurtleEggCrack
 	}
 	return p.s.eggsLeft(r, pos, block, sound)
@@ -182,7 +181,7 @@ func (s *Host) landOnEggs(r *world.Region, feet mgl32.Vec3, volume float32, typ 
 // trampleEggs breaks one egg at pos 1 time in odds.
 func (s *Host) trampleEggs(r *world.Region, pos cube.Pos, volume float32, typ string, may bool, odds int) {
 	b, ok := r.Block(pos, 0)
-	if !ok || s.reg.Blocks.Name(b) != nameTurtleEgg || volume < eggTrampleVolume || !may || typ == entityname.Turtle {
+	if !ok || s.reg.Blocks.Name(b) != nameTurtleEgg || volume < eggTrampleVolume || !may || mobClasses[typ].sparesEggs {
 		return
 	}
 	if rand.IntN(odds) != 0 { //nolint:gosec // game randomness

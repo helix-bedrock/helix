@@ -2,7 +2,6 @@ package player
 
 import (
 	"github.com/helix-bedrock/entity/behavior"
-	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix/actor/mob"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
@@ -26,7 +25,7 @@ func (m *Mob) AfterArmor(_ *mob.Mob, v float32, cause int, by behavior.ID) float
 		v = m.armourShare(v, c)
 		m.wearArmour(raw, c)
 	}
-	if m.m.Type() == entityname.Witch {
+	if m.class().witchArmour {
 		v = m.witchReduction(v, c, by)
 	} else if c != causeEnchantsSkip {
 		v = m.protectionShare(v, c)
@@ -55,7 +54,7 @@ func (m *Mob) armourShare(v float32, c DamageCause) float32 {
 			}
 		}
 	}
-	if m.m.Type() == entityname.EvocationIllager {
+	if m.class().thickSkin {
 		armor = min(armor, evokerArmorCap) + evokerArmor
 	}
 	if a, ok := m.m.ShulkerArmor(); ok {

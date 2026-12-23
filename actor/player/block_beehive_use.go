@@ -3,13 +3,12 @@ package player
 import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/behavior"
+	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
-
-	"github.com/helix-bedrock/helix-data/itemname"
-	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // Harvesting and breaking hives, matching BDS 1.26.60's beehive block: shears take three
@@ -127,8 +126,7 @@ func (p *Player) hiveWillDestroy(r *world.Region, pos cube.Pos, block uint32) {
 	if !isHiveName(p.s.reg.Blocks.Name(block)) || p.creative() {
 		return
 	}
-	held := p.inventory.main[p.inventory.held]
-	if held.Name != itemname.EnchantedBook && hasEnchant(held, enchantSilkTouch) {
+	if p.minesSilky() {
 		return
 	}
 	if h, ok := BeehiveAt(r, pos); ok {

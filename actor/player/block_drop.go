@@ -5,6 +5,7 @@ import (
 	"math/rand/v2"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix/game/loot"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
@@ -27,6 +28,13 @@ const (
 	dropDriftSpan = 0.2
 	dropUp        = 0.2
 )
+
+// minesSilky reports whether what the player holds breaks a block with Silk Touch. An enchanted
+// book with it does not count, as in BDS.
+func (p *Player) minesSilky() bool {
+	held := p.inventory.main[p.inventory.held]
+	return held.Name != itemname.EnchantedBook && hasEnchant(held, enchantSilkTouch)
+}
 
 // harvests reports whether the item in b is the right tool, or none is needed. Only
 // the tool speed hook works this out, so it runs here.

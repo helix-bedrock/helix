@@ -2,7 +2,6 @@ package player
 
 import (
 	"github.com/go-gl/mathgl/mgl32"
-
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix/actor/mob"
@@ -105,7 +104,7 @@ func (m *Mob) hurtWith(amount float32, by behavior.ID, cause DamageCause, ignore
 		// The hit that sends the dragon to die at the podium shows as its death already.
 		m.entity.Send(actorEvent(m.entity.RuntimeID(), packet.ActorEventDeath))
 		m.bossFact(r)
-	case m.m.Type() == entityname.EnderDragon && cause == DamageSelfDestruct:
+	case m.isDragon() && cause == DamageSelfDestruct:
 		// /kill is no hurt to the dragon: only the death event below is sent.
 	default:
 		m.entity.Send(actorEvent(m.entity.RuntimeID(), packet.ActorEventHurt))

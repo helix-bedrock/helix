@@ -7,10 +7,9 @@ import (
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
-
-	"github.com/helix-bedrock/helix/world"
 )
 
 // Facts for the client's achievements: what BDS tells a player's client in an Event packet about
@@ -128,7 +127,7 @@ func (m *Mob) killFact(r *world.Region, by int64, cause DamageCause) {
 // joinBossParty counts p to the players who fought the boss, whom BDS tells of its death. Any
 // other mob keeps none.
 func (m *Mob) joinBossParty(p *Player) {
-	if p == nil || m.wither == nil && m.m.Type() != entityname.EnderDragon || slices.Contains(m.party, p) {
+	if p == nil || m.wither == nil && !m.isDragon() || slices.Contains(m.party, p) {
 		return
 	}
 	m.party = append(m.party, p)

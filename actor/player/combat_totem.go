@@ -1,9 +1,8 @@
 package player
 
 import (
-	"github.com/helix-bedrock/protocol/packet"
-
 	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/protocol/packet"
 )
 
 // Numbers of BDS 1.26.60's totem.
@@ -42,18 +41,21 @@ func OnPlayerTotem(s *Setup, fn func(e *PlayerTotemEvent), p Priority, opts ...L
 // still what it was before the hit.
 type TotemFunc func(p *Player, src DamageSource) bool
 
-// heldTotem is the totem that would save the player: the offhand first, then the held
-// item, as BDS looks for it.
-func (p *Player) heldTotem() *ItemStack {
-	inv := &p.inventory
-	if inv.offhand[0].Name == itemname.TotemOfUndying {
-		return &inv.offhand[0]
+// inHand is the item called name the player holds in either hand: the offhand first, then the
+// held item, nil if neither has it.
+func (inv *playerItems) inHand(name string) *ItemStack {
+	if s := &inv.offhand[0]; s.Name == name {
+		return s
 	}
-	if s := &inv.main[inv.held]; s.Name == itemname.TotemOfUndying {
+	if s := &inv.main[inv.held]; s.Name == name {
 		return s
 	}
 	return nil
 }
+
+// heldTotem is the totem that would save the player: the offhand first, then the held
+// item, as BDS looks for it.
+func (p *Player) heldTotem() *ItemStack { return p.inventory.inHand(itemname.TotemOfUndying) }
 
 // vanillaTotem is BDS's totem: not against the void or self destruction. The player
 // is left with its totem health, loses its effects and gets the totem's, those who

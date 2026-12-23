@@ -3,7 +3,6 @@ package player
 import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/behavior"
-	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix/actor/mob"
 	"github.com/helix-bedrock/helix/actor/vehicle"
@@ -183,8 +182,8 @@ func (b *Boat) leashTick(r *world.Region, e *world.Entity) {
 		return
 	}
 	soft, hard := float32(boatLeashSoft), float32(boatLeashHard)
-	if h.Type() == entityname.HappyGhast {
-		soft, hard = boatLeashGhastSoft, boatLeashGhastHard
+	if own := mobClasses[h.Type()].boatLeash; own != nil {
+		soft, hard = own.soft, own.hard
 	}
 	hb := h.Box()
 	lo, hi := vehicle.BoatBox(e.Position())

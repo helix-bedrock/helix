@@ -5,7 +5,6 @@ import (
 	"sync"
 
 	"github.com/go-gl/mathgl/mgl32"
-
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/definition"
 	"github.com/helix-bedrock/helix-data/entityname"
@@ -296,7 +295,7 @@ func (o *Mob) config(pos mgl32.Vec3, rot world.Rotation) world.EntityConfig {
 // player's entity disc. The client needs the dragon to show its boss bar and the End fog, so
 // they stay for the whole fight. Nil (the disc only) for every other mob.
 func (o *Mob) staySeen() func(*world.Entity) bool {
-	if o.m.Type() != entityname.EnderDragon {
+	if !o.isDragon() {
 		return nil
 	}
 	return func(*world.Entity) bool { return true }
@@ -307,7 +306,7 @@ func (o *Mob) staySeen() func(*world.Entity) bool {
 // flies while the players stand on the End's platform, further out than they simulate; any
 // other mob is when it was loaded with the IsGlobal flag set.
 func (o *Mob) isGlobal() bool {
-	return o.global || o.m.Type() == entityname.EnderDragon
+	return o.global || o.isDragon()
 }
 
 // savedGlobal reports whether an actor's saved data has BDS's IsGlobal flag set.
@@ -413,7 +412,7 @@ func (m *Mob) apply(e *world.Entity) {
 		// A death that skipped hurt (health set to 0) drops the inventory here; it runs once.
 		m.dropInventoryOnDeath(e.Region())
 	}
-	if m.m.Dead() && m.m.Type() == entityname.EnderDragon {
+	if m.m.Dead() && m.isDragon() {
 		m.dragonDeathTick(e)
 	}
 	if m.ended {

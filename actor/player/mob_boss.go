@@ -4,7 +4,6 @@ import (
 	"math"
 	"strings"
 
-	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 )
@@ -191,7 +190,7 @@ func (m *Mob) bossBarGone(b *mobBossBar) {
 // tickDragonBar keeps the ender dragon's boss bar: its health, which
 // stays at 1 while a killed dragon flies to the podium.
 func (m *Mob) tickDragonBar(r *world.Region) {
-	if m.m.Type() != entityname.EnderDragon || m.entity == nil || r == nil || m.gone {
+	if !m.isDragon() || m.entity == nil || r == nil || m.gone {
 		return
 	}
 	if m.dragonBar == nil {

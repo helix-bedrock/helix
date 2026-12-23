@@ -1,7 +1,6 @@
 package player
 
 import (
-	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix/world"
 )
 
@@ -42,7 +41,7 @@ func (t *Projectile) arrowEffects(e *world.Entity, hit projectileHit) {
 		}
 	}
 	if o, isMob := target.(*Mob); isMob {
-		if o.m.Type() == entityname.Enderman {
+		if o.class().refusesArrowEffects {
 			// The enderman refuses every arrow effect (its canBeAffectedByArrow matches BDS).
 			return
 		}

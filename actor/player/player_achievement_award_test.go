@@ -7,15 +7,13 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/state"
-	"github.com/helix-bedrock/protocol"
-	"github.com/helix-bedrock/protocol/packet"
-	"github.com/helix-bedrock/world/cube"
-
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix-data/itemname"
-
 	"github.com/helix-bedrock/helix/world"
+	"github.com/helix-bedrock/protocol"
+	"github.com/helix-bedrock/protocol/packet"
+	"github.com/helix-bedrock/world/cube"
 )
 
 // awardWorld is a world with mobs and one player other players' code finds, at the middle of the
@@ -184,7 +182,7 @@ func TestSkeletonKinds(t *testing.T) {
 		entityname.Skeleton: true, entityname.Stray: true, entityname.WitherSkeleton: true, entityname.Bogged: true,
 		entityname.Parched: true, entityname.SkeletonHorse: false, entityname.Zombie: false,
 	} {
-		if skeletonKind(typ) != want {
+		if mobClasses[typ].skeleton != want {
 			t.Errorf("%s: %v", typ, !want)
 		}
 	}

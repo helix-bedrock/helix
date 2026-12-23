@@ -5,16 +5,15 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/behavior"
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/entityname"
+	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix/actor/mob"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
-
-	"github.com/helix-bedrock/helix-data/blockname"
-	"github.com/helix-bedrock/helix-data/entityname"
-	"github.com/helix-bedrock/helix-data/itemname"
 )
 
 const (
@@ -198,16 +197,6 @@ func (m *Mob) fireballReturned(by *Player) bool {
 	return by != nil && m.struckBy == entityname.Fireball && m.m.Type() == entityname.Ghast && !m.m.Dead()
 }
 
-// skeletonKind reports whether the mob type is one of the skeletons that count for a snipe: every
-// one of them does, not the plain one only.
-func skeletonKind(typ string) bool {
-	switch typ {
-	case entityname.Skeleton, entityname.Stray, entityname.WitherSkeleton, entityname.Bogged, entityname.Parched:
-		return true
-	}
-	return false
-}
-
 // sniped reports whether the hit that was just run on the mob is by's arrow killing a skeleton
 // from snipeDistance or farther.
 func (m *Mob) sniped(r *world.Region, by *Player, cause DamageCause) bool {
@@ -216,7 +205,7 @@ func (m *Mob) sniped(r *world.Region, by *Player, cause DamageCause) bool {
 	}
 	feet, _ := by.placeFrom(r)
 	return cause == causeProjectile && m.struckBy == nameArrow &&
-		skeletonKind(m.m.Type()) && m.died &&
+		m.class().skeleton && m.died &&
 		positionAt(feet).Sub(m.entity.Position()).Len() >= snipeDistance
 }
 

@@ -8,10 +8,8 @@ import (
 	"strings"
 
 	"github.com/go-gl/mathgl/mgl32"
-
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/definition"
-	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix/actor/mob"
 	"github.com/helix-bedrock/helix/world"
@@ -134,7 +132,7 @@ func (p *Player) interactMob(o *Mob, d *protocol.UseItemOnEntityTransactionData)
 // Piglins and piglin brutes, as BDS, offer only the components' interactions: no dye
 // before them and no open inventory after them, though their inventory is not private.
 func (p *Player) mobInteractions(r *world.Region, o *Mob) {
-	piglin := componentsOnly(o.m.Type())
+	piglin := o.class().componentsOnly
 	accepted := (!piglin && p.dyeMob(o)) || p.bucketMob(r, o) || p.tameMob(o) || p.trustMob(o) || p.feedMob(o) || p.bribeMob(o) ||
 		p.leashMob(o) || p.leashToMob(o) || p.nameMob(o) || p.eggOnMob(o) || p.feedMount(o) || p.mountMob(o) || p.sitMob(o) ||
 		p.openTrade(r, o) || p.giveMob(o) || (!piglin && p.mayOpenMob(o))
@@ -143,12 +141,6 @@ func (p *Player) mobInteractions(r *world.Region, o *Mob) {
 		// traded with) becomes persistent and never despawns.
 		o.m.SetPersistent()
 	}
-}
-
-// componentsOnly reports the mob types whose right-click offers nothing but the
-// components' interactions, matching BDS: piglins and piglin brutes.
-func componentsOnly(typ string) bool {
-	return typ == entityname.Piglin || typ == entityname.PiglinBrute
 }
 
 // runInteraction does the item work of a minecraft:interact that applied: spawn_items,

@@ -5,16 +5,14 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/behavior"
+	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/data"
+	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/actor/mob"
 	"github.com/helix-bedrock/helix/block/liquid"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/nbtkey"
-
-	"github.com/helix-bedrock/helix-data/blockname"
-	"github.com/helix-bedrock/helix-data/itemname"
-	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // Frost Walker, matching BDS 1.26.70: boots with it freeze still water under a mob or player
@@ -153,7 +151,7 @@ func (p *Player) iceLeft(r *world.Region, pos cube.Pos, block uint32) (water uin
 	if name := blocks.Name(block); name != nameFrostedIce && name != blockname.Ice || p.creative() {
 		return 0, false
 	}
-	if held := p.inventory.main[p.inventory.held]; held.Name != itemname.EnchantedBook && hasEnchant(held, enchantSilkTouch) {
+	if p.minesSilky() {
 		return 0, false
 	}
 	if r.Dimension() == p.s.nether {
