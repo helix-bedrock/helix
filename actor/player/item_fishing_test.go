@@ -29,8 +29,97 @@ func TestHookPassesOwnMount(t *testing.T) {
 			t.Error("the hook caught what its angler rides")
 		}
 		p.vehicle, h.target = nil, nil
-		if h.hitCheck(r, from); h.target != Living(o) {
+		if h.hitCheck(r, from); h.target != Hookable(o) {
 			t.Errorf("the hook caught %v, want the horse", h.target)
 		}
 	})
+}
+
+// castDown puts a hook of p's at from, flying down, and lets it look for a target once.
+func castDown(r *world.Region, p *Player, from mgl32.Vec3) *FishingHook {
+	h := &FishingHook{s: p.s, owner: p, vel: mgl32.Vec3{0, -1, 0}, gravity: true}
+	h.entity = r.Dimension().AddEntity(h.config(p.s.newUniqueID(), p.s.runtimeIDs.Add(1), from, h.rot))
+	h.hitCheck(r, from)
+	return h
+}
+
+// TestHookCatches checks what a hook catches and pulls, as measured on BDS 1.26.70: boats, carts, armour stands and
+// lit TNT, and that it sets off an End crystal.
+func TestHookCatches(t *testing.T) {
+	t.Parallel()
+	p, d := ownerWorld(t)
+	p.s.setUpMobs()
+	waitRegion(t, d, func(r *world.Region) bool { return p.entity.Region() == r })
+	at := p.entity.Position().Add(mgl32.Vec3{4, 0, 0})
+	mob := func(id string) func() Hookable {
+		return func() (l Hookable) {
+			onRegion(d, func(*world.Region) { l, _ = p.s.SpawnMobEvent(d, id, at, 0, "") })
+			return l
+		}
+	}
+	for name, spawn := range map[string]func() Hookable{
+		"boat":         func() Hookable { return p.s.SpawnBoat(d, 0, false, at, 0) },
+		"minecart":     func() Hookable { return p.s.SpawnMinecart(d, entityname.Minecart, at) },
+		"tnt":          func() Hookable { return p.s.SpawnTNT(d, at, 80, nil) },
+		"armour stand": mob(entityname.ArmorStand),
+		"crystal":      func() Hookable { return p.s.SpawnEndCrystal(d, at) },
+	} {
+		target := spawn()
+		e := target.hookEntity()
+		waitRegion(t, d, func(r *world.Region) bool { return e.Region() == r })
+		onRegion(d, func(r *world.Region) {
+			e.Apply(world.Movement{Pos: at})
+			h := castDown(r, p, at.Add(mgl32.Vec3{0, 1.2, 0}))
+			if h.target != target {
+				t.Errorf("%s: not caught", name)
+			}
+			if crystal, ok := target.(*EndCrystal); ok {
+				if !crystal.exploding {
+					t.Error("the hook did not set the crystal off")
+				}
+			} else {
+				h.retrieve(r)
+				if v := target.Velocity(); v[0] >= 0 {
+					t.Errorf("%s: reeled in at %v, want toward the angler", name, v)
+				}
+			}
+			h.remove()
+			e.Remove()
+		})
+	}
+}
+
+// TestHarmlessHitsPush checks what does no damage still hurts and pushes a mob, as BDS: a hook away from its angler, a
+// snowball nobody threw away from where it came, none of them an iron golem.
+func TestHarmlessHitsPush(t *testing.T) {
+	t.Parallel()
+	p, d := ownerWorld(t)
+	p.s.setUpMobs()
+	waitRegion(t, d, func(r *world.Region) bool { return p.entity.Region() == r })
+	at := p.entity.Position().Add(mgl32.Vec3{4, 0, 0})
+	for id, moved := range map[string]bool{entityname.Cow: true, entityname.IronGolem: false} {
+		for _, name := range []string{"hook", "snowball"} {
+			var m *Mob
+			onRegion(d, func(*world.Region) { m, _ = p.s.SpawnMobEvent(d, id, at, 0, "") })
+			if m == nil {
+				t.Fatal("no mob")
+			}
+			onRegion(d, func(r *world.Region) {
+				health := m.m.Health()
+				if name == "hook" {
+					castDown(r, p, at.Add(mgl32.Vec3{0, 1.4, 0})).remove()
+				} else {
+					spec, _ := p.s.projectileSpec(nameSnowball, "")
+					p.s.SpawnProjectile(d, spec, at.Sub(mgl32.Vec3{2, 0, 0}), mgl32.Vec3{1, 0, 0}, spec.Power, nil).hitMob(m)
+				}
+				if v := m.Velocity(); (v[0] > 0.3) != moved {
+					t.Errorf("%s on %s: speed %v, pushed should be %v", name, id, v, moved)
+				}
+				if m.m.Health() != health {
+					t.Errorf("%s on %s: did damage", name, id)
+				}
+				m.entity.Remove()
+			})
+		}
+	}
 }

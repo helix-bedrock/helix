@@ -353,3 +353,14 @@ func livingRegion(l Living) *world.Region {
 	}
 	return nil
 }
+
+// livingEntity is the entity of a player or mob.
+func livingEntity(l Living) *world.Entity {
+	switch t := l.(type) {
+	case *Player:
+		return t.entity
+	case *Mob:
+		return t.entity
+	}
+	return nil
+}

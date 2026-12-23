@@ -1351,6 +1351,9 @@ type HitEvent = moved.HitEvent
 // HitPartsFunc is player.HitPartsFunc.
 type HitPartsFunc = moved.HitPartsFunc
 
+// Hookable is player.Hookable.
+type Hookable = moved.Hookable
+
 // Host is player.Host.
 type Host = moved.Host
 

@@ -143,7 +143,7 @@ type FishingHook struct {
 	entity *world.Entity
 	owner  *Player
 	// target is what it hooked, nil for nothing.
-	target Living
+	target Hookable
 	vel    mgl32.Vec3
 	rot    world.Rotation
 	moves  actorMoves
@@ -168,7 +168,7 @@ func (h *FishingHook) Entity() *world.Entity { return h.entity }
 func (h *FishingHook) Owner() *Player { return h.owner }
 
 // Target returns what it hooked: a *Player or *Mob, or nil.
-func (h *FishingHook) Target() Living { return h.target }
+func (h *FishingHook) Target() Hookable { return h.target }
 
 // Biting reports a fish on the hook: reeling in now catches something.
 func (h *FishingHook) Biting() bool { return h.biting > 0 }
@@ -316,7 +316,7 @@ func (h *FishingHook) targetID() int64 {
 	if h.target == nil {
 		return 0
 	}
-	if e := livingEntity(h.target); e != nil {
+	if e := h.target.hookEntity(); e != nil {
 		return e.UniqueID()
 	}
 	return 0
@@ -342,17 +342,6 @@ func (h *FishingHook) spawnPackets(e *world.Entity) []packet.Packet {
 
 func (h *FishingHook) movePacket(e *world.Entity) packet.Packet {
 	h.moves.update(e, h.vel)
-	return nil
-}
-
-// livingEntity is the entity of a player or mob.
-func livingEntity(l Living) *world.Entity {
-	switch t := l.(type) {
-	case *Player:
-		return t.entity
-	case *Mob:
-		return t.entity
-	}
 	return nil
 }
 
@@ -417,9 +406,9 @@ func (h *FishingHook) tick(e *world.Entity) {
 		h.remove()
 		return
 	}
-	if h.target != nil && !h.target.Dead() {
-		if lo, hi, ok := h.target.BlastBox(); ok {
-			te := livingEntity(h.target).Position()
+	if h.target != nil {
+		if lo, hi, ok := h.target.hookBox(); ok {
+			te := h.target.hookEntity().Position()
 			pos = mgl32.Vec3{te[0], lo[1] + (hi[1]-lo[1])*hookTargetHeight, te[2]}
 		}
 	}
@@ -429,14 +418,12 @@ func (h *FishingHook) tick(e *world.Entity) {
 // hangOnTarget follows the entity the hook is in: its position, rotation and speed. False
 // if the target is gone, dead or in another region.
 func (h *FishingHook) hangOnTarget(r *world.Region) (mgl32.Vec3, bool) {
-	te := livingEntity(h.target)
-	if te == nil || te.Region() != r || h.target.Dead() {
+	te := h.target.hookEntity()
+	if _, _, ok := h.target.hookBox(); !ok || te == nil || te.Region() != r {
 		return mgl32.Vec3{}, false
 	}
 	h.rot = te.Rotation()
-	if m, ok := h.target.(Moving); ok {
-		h.vel = m.Velocity()
-	}
+	h.vel = h.target.Velocity()
 	return te.Position(), true
 }
 
@@ -547,12 +534,10 @@ func (h *FishingHook) setGravity(on bool) {
 }
 
 // hitCheck is the hook's look along this tick's flight: a block first, then the nearest
-// player or mob whose box, grown by hookTargetGrow, the flight enters before that block.
+// thing it can catch (Hookable) whose box, grown by hookTargetGrow, the flight enters before that block.
 // A hit entity becomes its target; a block leaves it in the ground, and the block hit, or the
 // one at 0 0 0 for an entity, reacts as to any projectile. Either way it does not
-// move this tick. BDS also hurts the hooked entity for 0 through its hurt, which is not
-// done here, and skips the angler's vehicle and riders and a list of actor types, which
-// are not read yet. True if it hit something.
+// move this tick. The angler's own vehicle and riders are flown past. True if it hit something.
 func (h *FishingHook) hitCheck(r *world.Region, from mgl32.Vec3) bool {
 	to := from.Add(h.vel)
 	limit := 2.0
@@ -564,27 +549,13 @@ func (h *FishingHook) hitCheck(r *world.Region, from mgl32.Vec3) bool {
 	lo, hi := minVec(from, to), maxVec(from, to)
 	h.found = r.AppendEntitiesIn(h.found[:0], lo[0]-hookScanGrow, lo[2]-hookScanGrow, hi[0]+hookScanGrow, hi[2]+hookScanGrow)
 	grow := mgl32.Vec3{hookTargetGrow, hookTargetGrow, hookTargetGrow}
-	var best Living
+	var best Hookable
 	for _, o := range h.found {
-		if h.ridesWithOwner(r, o) {
+		l, ok := o.Owner().(Hookable)
+		if !ok || l == Hookable(h.owner) && h.age < hookOwnerAge || h.ridesWithOwner(r, o) {
 			continue
 		}
-		var l Living
-		switch t := o.Owner().(type) {
-		case *Player:
-			if t.dead() || t == h.owner && h.age < hookOwnerAge {
-				continue
-			}
-			l = t
-		case *Mob:
-			if t.Dead() {
-				continue
-			}
-			l = t
-		default:
-			continue
-		}
-		bLo, bHi, ok := l.BlastBox()
+		bLo, bHi, ok := l.hookBox()
 		if !ok {
 			continue
 		}
@@ -608,6 +579,7 @@ func (h *FishingHook) hitCheck(r *world.Region, from mgl32.Vec3) bool {
 		h.target = best
 		h.setGravity(false)
 		h.entity.Send(actorData(h.entity.RuntimeID(), protocol.EntityMetadata{protocol.EntityDataKeyTarget: h.targetID()}))
+		best.hookedBy(h, r)
 		return true
 	case hitBlock:
 		h.s.projectileHitBlock(r, block, from.Add(h.vel.Mul(float32(limit))), false, false, h.owner, entityname.FishingHook)
@@ -823,10 +795,8 @@ func (h *FishingHook) retrieve(r *world.Region) int32 {
 	var wear int32
 	owned := h.owner != nil && h.owner.entity != nil
 	switch {
-	case h.target != nil && !h.target.Dead() && owned:
-		if m, ok := h.target.(Moving); ok {
-			m.Pull(h.pullPoint(), hookPullScale)
-		}
+	case h.target != nil && h.targetThere() && owned:
+		h.target.Pull(h.pullPoint(), hookPullScale)
 		wear = hookWearEntity
 	case h.biting > 0 && owned:
 		if h.catch(r) {
