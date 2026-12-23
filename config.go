@@ -134,59 +134,10 @@ type Config struct {
 }
 
 // NetherNetConfig configures the NetherNet transport.
-type NetherNetConfig struct {
-	// Enabled turns the transport on.
-	Enabled bool
-	// Address is the TCP address of the HTTP signaling endpoint.
-	Address string
-	// IdentityKeyPath is the server identity key file. When it is missing,
-	// a key is generated for this run only, as BDS does, unless
-	// SaveIdentityKey is set.
-	IdentityKeyPath string
-	// SaveIdentityKey saves a generated identity key to IdentityKeyPath, so
-	// players do not have to trust the server again after a restart. BDS
-	// saves it only on the "serveridentity save" command.
-	SaveIdentityKey bool
-	// LAN answers players looking for games on this network, BDS's LAN
-	// signaling.
-	LAN bool
-	// UDPPort carries every connection over one UDP port when not 0, so one
-	// forwarded port is enough. BDS gives each connection its own port.
-	UDPPort uint16
-	// PortMappings is BDS's server-port-mappings: public:local single ports.
-	PortMappings string
-	// SignInID is BDS's nethernet-id, a UUID. When set, the server signs in to
-	// Microsoft's signaling service as BDS does.
-	SignInID string
-	// ApplicationID and ApplicationTenantID are BDS's application-id and
-	// application-tenant-id, the owner's Azure application that signs in with
-	// the certificate in AppCertificate.pfx.
-	ApplicationID, ApplicationTenantID string
-	// UDPPorts is BDS's server-udp-ports: ports or ranges, each maybe
-	// public:local, with maybe an address first. With UDPPort 0, connections
-	// take their local port from them.
-	UDPPorts string
-	// PublicIP is BDS's server-public-ip, the address players outside this
-	// network reach the server on, for a server behind a router. Empty offers
-	// only the machine's own addresses.
-	PublicIP string
-	// LateIdentityCheck leaves checking who signed a client's identity to the login, as BDS does.
-	// By default, online mode refuses a fake one before setting up a connection.
-	LateIdentityCheck bool
-	// AllowAnonymous accepts clients that send no NetherNet identity. BDS
-	// 1.26.60 refuses them (signaling error 37, IdentityNotAllowed) even
-	// with online mode off, so it is off by default; turn it on only for
-	// custom clients on a trusted network.
-	AllowAnonymous bool
-}
+type NetherNetConfig = network.NetherNetSettings
 
 // RakNetConfig configures the RakNet transport.
-type RakNetConfig struct {
-	// Enabled turns the transport on.
-	Enabled bool
-	// Address is the UDP address listened on.
-	Address string
-}
+type RakNetConfig = network.RakNetSettings
 
 // DefaultConfig returns BDS 1.26.60's defaults where Helix has the same
 // setting: the name, the world worlds/Bedrock level, 10 players, a view

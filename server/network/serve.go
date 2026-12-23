@@ -1,74 +1,131 @@
-package helix
+package network
 
 import (
 	"context"
 	"crypto/ecdsa"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net"
 
 	"github.com/google/uuid"
-
-	"github.com/helix-bedrock/helix/actor/player"
-	"github.com/helix-bedrock/helix/server/network"
+	"github.com/helix-bedrock/helix/server/config"
 	"github.com/helix-bedrock/nethernet"
 	"github.com/helix-bedrock/protocol/auth"
 	"github.com/helix-bedrock/protocol/packet"
 )
 
-// startAuth starts the Xbox Live token checks. BDS sets them up at startup; if
+// NetherNetSettings are the server's settings of the NetherNet transport (helix.Config.NetherNet).
+type NetherNetSettings struct {
+	// Enabled turns the transport on.
+	Enabled bool
+	// Address is the TCP address of the HTTP signaling endpoint.
+	Address string
+	// IdentityKeyPath is the server identity key file. When it is missing,
+	// a key is generated for this run only, as BDS does, unless
+	// SaveIdentityKey is set.
+	IdentityKeyPath string
+	// SaveIdentityKey saves a generated identity key to IdentityKeyPath, so
+	// players do not have to trust the server again after a restart. BDS
+	// saves it only on the "serveridentity save" command.
+	SaveIdentityKey bool
+	// LAN answers players looking for games on this network, BDS's LAN
+	// signaling.
+	LAN bool
+	// UDPPort carries every connection over one UDP port when not 0, so one
+	// forwarded port is enough. BDS gives each connection its own port.
+	UDPPort uint16
+	// PortMappings is BDS's server-port-mappings: public:local single ports.
+	PortMappings string
+	// SignInID is BDS's nethernet-id, a UUID. When set, the server signs in to
+	// Microsoft's signaling service as BDS does.
+	SignInID string
+	// ApplicationID and ApplicationTenantID are BDS's application-id and
+	// application-tenant-id, the owner's Azure application that signs in with
+	// the certificate in AppCertificate.pfx.
+	ApplicationID, ApplicationTenantID string
+	// UDPPorts is BDS's server-udp-ports: ports or ranges, each maybe
+	// public:local, with maybe an address first. With UDPPort 0, connections
+	// take their local port from them.
+	UDPPorts string
+	// PublicIP is BDS's server-public-ip, the address players outside this
+	// network reach the server on, for a server behind a router. Empty offers
+	// only the machine's own addresses.
+	PublicIP string
+	// LateIdentityCheck leaves checking who signed a client's identity to the login, as BDS does.
+	// By default, online mode refuses a fake one before setting up a connection.
+	LateIdentityCheck bool
+	// AllowAnonymous accepts clients that send no NetherNet identity. BDS
+	// 1.26.60 refuses them (signaling error 37, IdentityNotAllowed) even
+	// with online mode off, so it is off by default; turn it on only for
+	// custom clients on a trusted network.
+	AllowAnonymous bool
+}
+
+// RakNetSettings are the server's settings of the RakNet transport (helix.Config.RakNet).
+type RakNetSettings struct {
+	// Enabled turns the transport on.
+	Enabled bool
+	// Address is the UDP address listened on.
+	Address string
+}
+
+// StartAuth starts the Xbox Live token checks. BDS sets them up at startup; if
 // Microsoft's services are down, players are refused with HostWithoutKeys until a retry
 // in the background succeeds.
-func (s *Server) startAuth(ctx context.Context) {
-	if s.auth == nil {
+func StartAuth(ctx context.Context, service *auth.Service, log *slog.Logger) {
+	if service == nil {
 		return
 	}
-	if err := s.auth.Start(ctx); err != nil {
-		s.log.Warn("Xbox Live checks are not ready; players cannot join until they are", "err", err)
+	if err := service.Start(ctx); err != nil {
+		log.Warn("Xbox Live checks are not ready; players cannot join until they are", "err", err)
 		return
 	}
-	s.log.Info("Xbox Live checks ready", "issuer", s.auth.Issuer(), "clock offset", s.auth.Offset())
+	log.Info("Xbox Live checks ready", "issuer", service.Issuer(), "clock offset", service.Offset())
 }
 
-// accept admits every connection the listener takes until it closes.
-func (s *Server) accept(host *player.Host) {
-	for {
-		c, err := s.listener.Accept()
-		if err != nil {
-			break
-		}
-		host.Admit(c, s.updateStatus)
-	}
-	_ = s.listener.Close()
+// Settings are what a server listens on.
+type Settings struct {
+	// NetherNet and RakNet are the engine's own transports.
+	NetherNet NetherNetSettings
+	RakNet    RakNetSettings
+	// Transports are more, served after them.
+	Transports []Transport
+	// Auth checks the players' Xbox Live tokens, nil when the server does not ask for them.
+	Auth *auth.Service
+	// Log takes what was opened, the identity key's state and the transports' own lines.
+	Log *slog.Logger
 }
 
-func (s *Server) openTransports() error {
-	if s.conf.NetherNet.Enabled {
+// Open opens every transport of s and serves it. An error leaves those opened before it to
+// Close.
+func (l *Listener) Open(s Settings) error {
+	if s.NetherNet.Enabled {
 		key, err := s.identityKey()
 		if err != nil {
 			return err
 		}
-		t, err := network.NetherNet(network.NetherNetConfig{
-			Address: s.conf.NetherNet.Address, IdentityKey: key, UDPPort: s.conf.NetherNet.UDPPort, UDPPorts: s.conf.NetherNet.UDPPorts, PortMappings: s.conf.NetherNet.PortMappings, LAN: s.conf.NetherNet.LAN, PublicIP: s.conf.NetherNet.PublicIP,
-			SignInID: s.conf.NetherNet.SignInID, ApplicationID: s.conf.NetherNet.ApplicationID, ApplicationTenantID: s.conf.NetherNet.ApplicationTenantID,
-			AllowAnonymous: s.conf.NetherNet.AllowAnonymous, VerifyToken: s.earlyTokenCheck(), Log: s.log.With("part", "nethernet"),
+		t, err := NetherNet(NetherNetConfig{
+			Address: s.NetherNet.Address, IdentityKey: key, UDPPort: s.NetherNet.UDPPort, UDPPorts: s.NetherNet.UDPPorts, PortMappings: s.NetherNet.PortMappings, LAN: s.NetherNet.LAN, PublicIP: s.NetherNet.PublicIP,
+			SignInID: s.NetherNet.SignInID, ApplicationID: s.NetherNet.ApplicationID, ApplicationTenantID: s.NetherNet.ApplicationTenantID,
+			AllowAnonymous: s.NetherNet.AllowAnonymous, VerifyToken: s.earlyTokenCheck(), Log: s.Log.With("part", "nethernet"),
 		})
 		if err != nil {
 			return err
 		}
-		s.listener.Serve(t)
-		s.log.Info("NetherNet listening", "addr", t.Addr())
+		l.Serve(t)
+		s.Log.Info("NetherNet listening", "addr", t.Addr())
 	}
-	if s.conf.RakNet.Enabled {
-		t, err := network.RakNet(s.conf.RakNet.Address, s.log.With("part", "raknet"))
+	if s.RakNet.Enabled {
+		t, err := RakNet(s.RakNet.Address, s.Log.With("part", "raknet"))
 		if err != nil {
 			return err
 		}
-		s.listener.Serve(t)
-		s.log.Info("RakNet listening", "addr", t.Addr())
+		l.Serve(t)
+		s.Log.Info("RakNet listening", "addr", t.Addr())
 	}
-	for _, t := range s.conf.Transports {
-		s.listener.Serve(t)
+	for _, t := range s.Transports {
+		l.Serve(t)
 	}
 	return nil
 }
@@ -76,12 +133,12 @@ func (s *Server) openTransports() error {
 // earlyTokenCheck is the check of the tokens NetherNet offers carry, in online mode: whether the
 // same service vouched for them as for logins. Helix's own rule, beyond BDS, which checks at the
 // login only. Without keys yet it lets offers through, and the login says why it cannot.
-func (s *Server) earlyTokenCheck() func(string) error {
-	if s.auth == nil || s.conf.NetherNet.LateIdentityCheck {
+func (s Settings) earlyTokenCheck() func(string) error {
+	if s.Auth == nil || s.NetherNet.LateIdentityCheck {
 		return nil
 	}
 	return func(token string) error {
-		if err := s.auth.VerifySignature(token); err != nil && !errors.Is(err, auth.ErrNoKeys) {
+		if err := s.Auth.VerifySignature(token); err != nil && !errors.Is(err, auth.ErrNoKeys) {
 			return err
 		}
 		return nil
@@ -89,11 +146,11 @@ func (s *Server) earlyTokenCheck() func(string) error {
 }
 
 // identityKey loads the server identity key, or makes one as BDS does.
-func (s *Server) identityKey() (*ecdsa.PrivateKey, error) {
-	path := s.conf.NetherNet.IdentityKeyPath
+func (s Settings) identityKey() (*ecdsa.PrivateKey, error) {
+	path := s.NetherNet.IdentityKeyPath
 	if path == "" {
 		key, err := nethernet.GenerateIdentityKey()
-		s.log.Warn("no identity key file set; players must trust the server again after every restart")
+		s.Log.Warn("no identity key file set; players must trust the server again after every restart")
 		return key, err
 	}
 	key, saved, err := nethernet.LoadOrGenerateIdentityKey(path)
@@ -102,88 +159,77 @@ func (s *Server) identityKey() (*ecdsa.PrivateKey, error) {
 	}
 	switch {
 	case saved:
-		s.log.Info("server identity key loaded", "path", path)
-	case s.conf.NetherNet.SaveIdentityKey:
+		s.Log.Info("server identity key loaded", "path", path)
+	case s.NetherNet.SaveIdentityKey:
 		if err := nethernet.SaveIdentityKey(path, key); err != nil {
 			return nil, err
 		}
-		s.log.Info("server identity key generated and saved", "path", path)
+		s.Log.Info("server identity key generated and saved", "path", path)
 	default:
-		s.log.Warn("server identity key generated for this run only; players must trust the server again after a restart", "path", path)
+		s.Log.Warn("server identity key generated for this run only; players must trust the server again after a restart", "path", path)
 	}
 	return key, nil
 }
 
-// checkAlreadyOnline refuses a player whose identity is already online, as
+// Guests is who is on the server, as the login asks before it lets one more in.
+type Guests interface {
+	// IsOnline reports whether a player with this identity is online.
+	IsOnline(id uuid.UUID) bool
+	// IsFull reports whether no more players may join.
+	IsFull() bool
+	// Refuses asks the plugins about a login: whether one refuses it, and what the player is told.
+	Refuses(lg *Login) (refused bool, message string)
+}
+
+// WithGuests adds the checks of a running server to a login: a player already online is refused
+// after the login packet, then a full server and a plugin's refusal just before the login succeeds.
+func (s Steps) WithGuests(g Guests) Steps {
+	c := guestChecks{g}
+	return s.
+		After(StepLogin, Step{Name: "already_online", Run: c.alreadyOnline}).
+		Before(StepLoginSuccess, Step{Name: "server_full", Run: c.serverFull}).
+		Before(StepLoginSuccess, Step{Name: "plugins", Run: c.plugins})
+}
+
+// guestChecks are the login steps that ask Guests.
+type guestChecks struct{ guests Guests }
+
+// alreadyOnline refuses a player whose identity is already online, as
 // BDS does with ServerIdConflict.
-func (s *Server) checkAlreadyOnline(_ context.Context, lg *network.Login) error {
-	if s.online(lg.Identity.Identity) {
-		return network.Refuse(packet.DisconnectReasonServerIdConflict, "", errors.New("already online"))
+func (c guestChecks) alreadyOnline(_ context.Context, lg *Login) error {
+	id, err := uuid.Parse(lg.Identity.Identity)
+	if err == nil && c.guests.IsOnline(id) {
+		return Refuse(packet.DisconnectReasonServerIdConflict, "", errors.New("already online"))
 	}
 	return nil
 }
 
-// checkServerFull refuses players beyond MaxPlayers, as BDS does after
+// serverFull refuses players beyond MaxPlayers, as BDS does after
 // encryption with ServerFull.
-func (s *Server) checkServerFull(_ context.Context, _ *network.Login) error {
-	if s.PlayerCount() >= s.maxPlayers() {
-		return network.Refuse(packet.DisconnectReasonServerFull, "", errors.New("server full"))
+func (c guestChecks) serverFull(_ context.Context, _ *Login) error {
+	if c.guests.IsFull() {
+		return Refuse(packet.DisconnectReasonServerFull, "", errors.New("server full"))
 	}
 	return nil
 }
 
-// checkPlugins fires the LoginEvent: a plugin may refuse the player.
-func (s *Server) checkPlugins(_ context.Context, lg *network.Login) error {
-	host := s.players.Load()
-	if host == nil {
-		return nil
-	}
-	if refused, message := host.Login(lg); refused {
-		return network.Refuse(packet.DisconnectReasonKicked, message, errors.New("refused by a plugin"))
+// plugins fires the LoginEvent: a plugin may refuse the player.
+func (c guestChecks) plugins(_ context.Context, lg *Login) error {
+	if refused, message := c.guests.Refuses(lg); refused {
+		return Refuse(packet.DisconnectReasonKicked, message, errors.New("refused by a plugin"))
 	}
 	return nil
 }
 
-func (s *Server) online(identity string) bool {
-	id, err := uuid.Parse(identity)
-	if err != nil {
-		return false
-	}
-	host := s.players.Load()
-	if host == nil {
-		return false
-	}
-	_, ok := host.Find(id)
-	return ok
-}
-
-// maxPlayers is how many players may be online at once: the configuration's number until
-// /setmaxplayers changes it.
-func (s *Server) maxPlayers() int {
-	if h := s.Host(); h != nil {
-		return h.MaxPlayers()
-	}
-	return s.conf.MaxPlayers
-}
-
-func (s *Server) updateStatus() {
-	st := network.Status{
-		Name: s.conf.Name, LevelName: s.conf.LevelName, Players: s.PlayerCount(), MaxPlayers: s.maxPlayers(),
-		GameMode: "Survival", ServerID: s.serverID, Port: port(s.conf.NetherNet.Address), PortV6: port(s.conf.NetherNet.Address),
-		OnlineAuth: s.conf.OnlineMode, SelfSignedAuth: !s.conf.OnlineMode,
-	}
-	s.listener.SetStatus(st)
-}
-
-// port returns the port of an address, or 19132.
-func port(addr string) uint16 {
+// PortOf returns the port of a listen address, or BDS's default when it has none.
+func PortOf(addr string) uint16 {
 	_, p, err := net.SplitHostPort(addr)
 	if err != nil {
-		return 19132
+		return config.DefaultServerPort
 	}
 	var n uint16
 	if _, err := fmt.Sscan(p, &n); err != nil {
-		return 19132
+		return config.DefaultServerPort
 	}
 	return n
 }

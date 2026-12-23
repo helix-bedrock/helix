@@ -18,6 +18,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/block/circuit"
@@ -146,14 +147,10 @@ func New(conf Config) (*Server, error) {
 		s.auth = auth.New(conf.Auth)
 		nc.Verifier = s.auth
 	}
-	steps := nc.Steps
-	if steps == nil {
-		steps = network.DefaultSteps()
+	if nc.Steps == nil {
+		nc.Steps = network.DefaultSteps()
 	}
-	nc.Steps = steps.
-		After(network.StepLogin, network.Step{Name: "already_online", Run: s.checkAlreadyOnline}).
-		Before(network.StepLoginSuccess, network.Step{Name: "server_full", Run: s.checkServerFull}).
-		Before(network.StepLoginSuccess, network.Step{Name: "plugins", Run: s.checkPlugins})
+	nc.Steps = nc.Steps.WithGuests(serverGuests{s})
 	l, err := network.New(nc)
 	if err != nil {
 		return nil, err
@@ -215,7 +212,7 @@ func (s *Server) Run(ctx context.Context) (err error) {
 			err = errors.Join(err, cerr)
 		}
 	}()
-	s.startAuth(ctx)
+	network.StartAuth(ctx, s.auth, s.log)
 	host, err := s.newHost()
 	if err != nil {
 		_ = s.listener.Close()
@@ -227,7 +224,9 @@ func (s *Server) Run(ctx context.Context) (err error) {
 	defer s.saves.close()
 	s.plugins.start()
 	defer s.plugins.stop()
-	if err := s.openTransports(); err != nil {
+	if err := s.listener.Open(network.Settings{
+		NetherNet: s.conf.NetherNet, RakNet: s.conf.RakNet, Transports: s.conf.Transports, Auth: s.auth, Log: s.log,
+	}); err != nil {
 		_ = s.listener.Close()
 		return err
 	}
@@ -567,4 +566,61 @@ func (s *Server) SpawnEndGateway(done func(outer cube.Pos, ok bool)) (cube.Pos, 
 		return cube.Pos{}, ErrNoEnd
 	}
 	return s.fight.SpawnGateway(done)
+}
+
+// accept admits every connection the listener takes until it closes.
+func (s *Server) accept(host *player.Host) {
+	for {
+		c, err := s.listener.Accept()
+		if err != nil {
+			break
+		}
+		host.Admit(c, s.updateStatus)
+	}
+	_ = s.listener.Close()
+}
+
+// serverGuests is who is on the server, for the login. Before Run started the players there is
+// no one.
+type serverGuests struct{ s *Server }
+
+// IsOnline implements network.Guests.
+func (g serverGuests) IsOnline(id uuid.UUID) bool {
+	host := g.s.players.Load()
+	if host == nil {
+		return false
+	}
+	_, ok := host.Find(id)
+	return ok
+}
+
+// IsFull implements network.Guests.
+func (g serverGuests) IsFull() bool { return g.s.PlayerCount() >= g.s.maxPlayers() }
+
+// Refuses implements network.Guests.
+func (g serverGuests) Refuses(lg *network.Login) (refused bool, message string) {
+	host := g.s.players.Load()
+	if host == nil {
+		return false, ""
+	}
+	return host.Login(lg)
+}
+
+// maxPlayers is how many players may be online at once: the configuration's number until
+// /setmaxplayers changes it.
+func (s *Server) maxPlayers() int {
+	if h := s.Host(); h != nil {
+		return h.MaxPlayers()
+	}
+	return s.conf.MaxPlayers
+}
+
+// updateStatus tells the server lists what the server is like now. Runs: anywhere.
+func (s *Server) updateStatus() {
+	st := network.Status{
+		Name: s.conf.Name, LevelName: s.conf.LevelName, Players: s.PlayerCount(), MaxPlayers: s.maxPlayers(),
+		GameMode: "Survival", ServerID: s.serverID, Port: network.PortOf(s.conf.NetherNet.Address), PortV6: network.PortOf(s.conf.NetherNet.Address),
+		OnlineAuth: s.conf.OnlineMode, SelfSignedAuth: !s.conf.OnlineMode,
+	}
+	s.listener.SetStatus(st)
 }
