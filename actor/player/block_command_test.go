@@ -4,11 +4,10 @@ import (
 	"testing"
 
 	"github.com/go-gl/mathgl/mgl32"
-	"github.com/helix-bedrock/helix-data/entityname"
-	"github.com/helix-bedrock/helix/command"
-
 	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix-data/statename"
+	"github.com/helix-bedrock/helix/command"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
@@ -36,6 +35,16 @@ func placeCommand(t *testing.T, p *Player, r *world.Region, pos cube.Pos, name s
 		t.Fatalf("no command block entity at %v", pos)
 	}
 	return cb
+}
+
+// summonWorld is a commandWorld with mobs, whose player is out of the way of what is summoned.
+func summonWorld(t *testing.T) (*Player, *world.Dimension) {
+	t.Helper()
+	p, d := commandWorld(t)
+	p.s.setUpMobs()
+	p.s.global = newGlobal(func(v any, _ []byte) { t.Errorf("global owner panicked: %v", v) })
+	t.Cleanup(p.s.global.close)
+	return p, d
 }
 
 // TestCommandBlockNBT reads a saved command block and writes it back with BDS's keys,
