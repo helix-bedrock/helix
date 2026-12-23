@@ -69,8 +69,8 @@ const (
 	// raidPlaceTries is how many points each way of looking tries.
 	raidPlaceTries = 10
 	// raidSpotTries is how many spots near a point are tried, raidSpotReach blocks either
-	// way of it.
-	raidSpotTries, raidSpotReach = 10, 8
+	// way of it for a wave's place, and raidMobReach blocks for each of its mobs.
+	raidSpotTries, raidSpotReach, raidMobReach = 10, 8, 4
 	// raidPlayerNear and raidPlayerSpread are how far from the player a wave comes in that
 	// is looked for around one: at least the first, and up to the second more.
 	raidPlayerNear, raidPlayerSpread = 32, 16
@@ -136,7 +136,7 @@ func (e villageEnv) RaidPlace(r *world.Region, attempt int, box behavior.Box) (r
 			}
 			at[1] = float32(y)
 		}
-		spot, ok := e.v.s.raidSpot(r, world.BlockAt(at))
+		spot, ok := e.v.s.raidSpot(r, world.BlockAt(at), raidSpotReach)
 		if ok && nearestPlayer(r, blockVec(spot), raid.PlayerRange) != nil {
 			return raid.Pos{X: float32(spot[0]), Y: float32(spot[1]), Z: float32(spot[2])}, true
 		}
@@ -186,18 +186,18 @@ func awayFrom(feet, centre mgl32.Vec3) mgl32.Vec3 {
 	return mgl32.Vec3{feet[0] + off[0], centre[1], feet[2] + off[2]}
 }
 
-// raidSpot is a random block near at to stand in: ground that is no leaves with two free
+// raidSpot is a random block up to reach blocks either way of at to stand in: ground that is no leaves with two free
 // blocks over it, looked for down and then up from each random block.
-func (s *Host) raidSpot(r *world.Region, at cube.Pos) (cube.Pos, bool) {
-	step := func() int { return rand.IntN(2*raidSpotReach+1) - raidSpotReach } //nolint:gosec // gameplay randomness
+func (s *Host) raidSpot(r *world.Region, at cube.Pos, reach int) (cube.Pos, bool) {
+	step := func() int { return rand.IntN(2*reach+1) - reach } //nolint:gosec // gameplay randomness
 	for range raidSpotTries {
 		p := cube.Pos{at[0] + step(), at[1] + step(), at[2] + step()}
-		for y := p[1]; y >= p[1]-raidSpotReach-1; y-- {
+		for y := p[1]; y >= p[1]-reach-1; y-- {
 			if g := (cube.Pos{p[0], y, p[2]}); s.raidGround(r, g) {
 				return cube.Pos{p[0], y + 1, p[2]}, true
 			}
 		}
-		for y := p[1] + 1; y <= p[1]+raidSpotReach; y++ {
+		for y := p[1] + 1; y <= p[1]+reach; y++ {
 			if g := (cube.Pos{p[0], y, p[2]}); s.raidGround(r, g) {
 				return cube.Pos{p[0], y + 1, p[2]}, true
 			}
@@ -237,15 +237,21 @@ func nearestPlayer(r *world.Region, at mgl32.Vec3, limit float32) *Player {
 	return best
 }
 
-// RaidWave spawns the wave's herds at the place.
+// RaidWave spawns the wave's herds around the place, each mob on a spot of its own, all looking
+// the same way: BDS puts them on whole coordinates without a turn.
 func (e villageEnv) RaidWave(r *world.Region, v village.RaidView, at raid.Pos) []village.Raider {
 	var wave []village.Raider
 	s := e.v.s
-	pos := mgl32.Vec3{at.X + 0.5, at.Y, at.Z + 0.5}
+	over := world.BlockAt(mgl32.Vec3{at.X, at.Y + 1, at.Z})
 	for _, h := range s.raidGroups.Wave(v.Wave) {
 		n := h.Min + rand.Int32N(h.Max-h.Min+1) //nolint:gosec // gameplay randomness
 		for range n {
-			o, ok := s.newMob(h.Type, pos, rand.Float32()*360, definition.InitEvent, h.Event) //nolint:gosec // gameplay randomness
+			spot, ok := s.raidSpot(r, over, raidMobReach)
+			if !ok {
+				spot = over
+			}
+			pos := mgl32.Vec3{float32(spot[0]), float32(spot[1]), float32(spot[2])}
+			o, ok := s.newMob(h.Type, pos, 0, definition.InitEvent, h.Event)
 			if !ok {
 				continue
 			}

@@ -26,12 +26,14 @@ const (
 	raidOmenKeyZ = "z"
 )
 
-// The texts of the raid's bar, which the client translates.
+// The texts of the raid's bar, which the client translates: a text that is one key goes
+// without the percent sign, as BDS sends it.
 const (
-	raidBarName     = "%raid.name"
-	raidBarWon      = raidBarName + " - %raid.victory"
-	raidBarLost     = raidBarName + " - %raid.defeat"
-	raidBarProgress = raidBarName + " - %raid.progress "
+	raidBarName     = "raid.name"
+	raidBarLong     = "%" + raidBarName + " - %raid."
+	raidBarWon      = raidBarLong + "victory"
+	raidBarLost     = raidBarLong + "defeat"
+	raidBarProgress = raidBarLong + "progress "
 )
 
 // raidBarFew is how many raiders are left when the bar begins to count them.
@@ -181,7 +183,7 @@ func (p *Player) tickRaidBar() {
 func (p *Player) raidBarPacket(event uint8) *packet.BossEvent {
 	return &packet.BossEvent{
 		BossEntityUniqueID: p.uniqueID, EventType: event,
-		BossBarTitle: p.raid.title, HealthPercentage: p.raid.share, Colour: BossBarPink,
+		BossBarTitle: p.raid.title, HealthPercentage: p.raid.share, Colour: BossBarRed,
 	}
 }
 

@@ -59,6 +59,7 @@ func raidWorld(t *testing.T, register func(*Setup)) (*Player, *world.Dimension, 
 	})
 	p.s.difficulty.Store(1)
 	p.uniqueID = p.entity.UniqueID()
+	p.flush = func() {}
 	onRegion(d, func(r *world.Region) {
 		setNamed(t, p, r, cube.Pos{8, y, 8}, blockname.Bed, map[string]any{"direction": int32(0), "head_piece_bit": uint8(1)})
 	})
@@ -68,14 +69,18 @@ func raidWorld(t *testing.T, register func(*Setup)) (*Player, *world.Dimension, 
 	var mgr *village.Manager
 	waitVillage(t, p, d, func(r *world.Region) bool {
 		mgr = p.s.villages.Manager(r)
-		_, ok := mgr.At(behavior.Vec3{X: 8, Y: float32(y), Z: 8})
-		return ok
+		in := mgl32.Vec3{8.5, float32(y), 8.5}
+		_, ok := mgr.At(vec(in))
+		return ok && p.entity.Apply(world.Movement{Pos: positionAt(in)})
 	})
 	return p, d, mgr
 }
 
-// raiderTypes are the mobs of an easy raid.
-var raiderTypes = map[string]bool{entityname.Pillager: true, entityname.Vindicator: true, entityname.Ravager: true}
+// raiderTypes are the mobs of a raid.
+var raiderTypes = map[string]bool{
+	entityname.Pillager: true, entityname.Vindicator: true, entityname.Ravager: true,
+	entityname.Witch: true, entityname.EvocationIllager: true,
+}
 
 // raiders are the raid's mobs in r.
 func raiders(r *world.Region) (l []*Mob) {
