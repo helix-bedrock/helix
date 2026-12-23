@@ -20,6 +20,7 @@ go build ./...
 go vet ./...
 golangci-lint run
 go test ./...
+go test ./test/layout ./test/names   # before every push: code structure and raw strings, no build, seconds
 go run ./cmd/helix   # start a server with the default configuration
 go test ./world -run '^$' -bench RegionLayout -benchtime 1x   # 400 fake players per region layout (~4 min)
 go run ./cmd/sim -list                          # load test scenarios
@@ -71,7 +72,8 @@ file you touch before changing it, and update its entry when behaviour changes.
 - `debug/`: `sim` (load tests), `memwatch` (memory growth); the mob watcher is
   `actor/player/debug_mob.go`.
 - `test/`: whole-server tests through the exported API; `test/<path>/` holds the tests of
-  package `<path>` that are written from outside it; `test/layout` checks the structure rules.
+  package `<path>` that are written from outside it; `test/layout` checks the structure rules,
+  `test/names` that no name is a raw string. Both run before every push.
 
 ## No hard-coded values (strict)
 
@@ -80,6 +82,9 @@ constant in the package that owns them. Values belong to their type as fields an
 the game data or a rule, and have one source; no copied code and no special cases. What a server
 owner may want to change goes in the config. Never add a new one, fix what you touch. Full rule:
 "No hard-coded values" in `../.github/AGENT_RULES.md`.
+
+`go test ./test/names` counts the raw strings that look like names, per package. The counts in
+`test/names/debt.txt` may only go down: name the new string, never raise the count.
 
 ## Code structure (strict, issue #66)
 
