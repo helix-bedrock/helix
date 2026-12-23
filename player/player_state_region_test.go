@@ -2,6 +2,7 @@ package player
 
 import (
 	"math/rand/v2"
+	"strings"
 	"testing"
 
 	"github.com/go-gl/mathgl/mgl32"
@@ -112,4 +113,24 @@ func TestShotFromOtherRegion(t *testing.T) {
 			t.Error("the shooter does not know what it hurt")
 		}
 	})
+}
+
+// TestEmoteIDLimit checks an emote ID longer than any real one is not passed on.
+func TestEmoteIDLimit(t *testing.T) {
+	var heard []string
+	p, d := machineWorldOf(t, func(s *Setup) {
+		_ = OnEmote(s, func(e *EmoteEvent) {
+			heard = append(heard, e.Emote)
+			e.Cancel()
+		}, Normal)
+	})
+	p.attributes.set(attrHealth, 20)
+	const id = "4c8ae710-df2e-47cd-814d-cc7bf21a3d67"
+	runIn(t, d, func(*world.Region) {
+		handleEmote(p, &packet.Emote{EntityRuntimeID: p.runtimeID, EmoteID: strings.Repeat("a", maxEmoteID+1)})
+		handleEmote(p, &packet.Emote{EntityRuntimeID: p.runtimeID, EmoteID: id})
+	})
+	if len(heard) != 1 || heard[0] != id {
+		t.Errorf("%d emotes passed on, want only the real one", len(heard))
+	}
 }

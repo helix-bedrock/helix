@@ -167,11 +167,15 @@ func OnEmote(s *Setup, fn func(e *EmoteEvent), p Priority, opts ...ListenOption)
 // own rule: a client sending emotes in a loop would flood everyone near with relays.
 const emoteEvery = 10
 
+// maxEmoteID is the longest emote ID shown to the others, in bytes. Helix's own rule, beyond BDS: an ID is a
+// UUID of 36 characters, and what a client sends as one goes to everyone near.
+const maxEmoteID = 64
+
 // handleEmote shows the others a player's emote, flagged as sent by the server. The relay is
 // Helix's own, not yet checked against BDS's handler: only the player's own emotes, at most
 // one every emoteEvery ticks.
 func handleEmote(p *Player, pk *packet.Emote) {
-	if p.entity == nil || p.dead() || pk.EntityRuntimeID != p.runtimeID || pk.EmoteID == "" {
+	if p.entity == nil || p.dead() || pk.EntityRuntimeID != p.runtimeID || pk.EmoteID == "" || len(pk.EmoteID) > maxEmoteID {
 		return
 	}
 	r := p.entity.Region()
