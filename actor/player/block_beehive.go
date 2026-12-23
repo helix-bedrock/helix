@@ -292,7 +292,10 @@ func (h *Beehive) revive(r *world.Region, pos cube.Pos, b *hiveOccupant, face in
 		data[nbtkey.Pos] = []float32{feet[0], feet[1], feet[2]}
 		data[nbtkey.Rotation] = []float32{yaw, pitch}
 		data[nbtkey.Motion] = []float32{0, 0, 0}
-		uid, _ := data[nbtkey.UniqueID].(int64)
+		// A new ID: a hive item placed twice in creative, a clone and a structure all copy the bees, and two
+		// entities with one ID would be saved as one.
+		uid := h.s.newUniqueID()
+		data[nbtkey.UniqueID] = uid
 		n, _, _, ok := h.s.restoreMob(chunk.Entity{ID: uid, Data: data}, typ)
 		if !ok {
 			return nil
