@@ -3,6 +3,7 @@ package drip
 import (
 	"math/rand/v2"
 
+	"github.com/helix-bedrock/helix/block/attach"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
@@ -83,42 +84,101 @@ type growth struct {
 	reach int
 	// dark is set where the block under the tip must be in block light below meltLight.
 	dark bool
+	// fed is set where a water source must stand on the root, and no water around the tip.
+	fed bool
 }
 
-// growths are the icicle's and the sulfur spike's. A sulfur spike hangs from sulfur and grows to three pieces,
+// growths are pointed dripstone's, the icicle's and the sulfur spike's. A sulfur spike hangs from sulfur and grows to three pieces,
 // in any light and with nothing above the sulfur, as measured on BDS 1.26.70.
 var (
-	icicleGrowth = growth{block: blockname.Icicle, root: blockname.PackedIce, reach: 4, dark: true}
-	sulfurGrowth = growth{block: blockname.SulfurSpike, root: blockname.Sulfur, reach: 2}
+	icicleGrowth    = growth{block: blockname.Icicle, root: blockname.PackedIce, reach: 4, dark: true}
+	dripstoneGrowth = growth{block: blockname.PointedDripstone, root: blockname.DripstoneBlock, reach: 7, fed: true}
+	sulfurGrowth    = growth{block: blockname.SulfurSpike, root: blockname.Sulfur, reach: 2}
 )
 
-// Grow grows the icicle or sulfur stalactite whose top piece is at pos (kind k) by a piece, when it may.
+// Grow grows the stalactite whose top piece is at pos (kind k) by a piece, when it may.
 func (t *Ticker) Grow(r *world.Region, pos cube.Pos, k Kind) {
-	g := icicleGrowth
-	if isSulfur(k) {
-		g = sulfurGrowth
+	if tip, g, ok := t.growing(r, pos, k); ok {
+		t.extend(r, tip, g, true)
 	}
-	if !isHanging(k) || SameBlock(k, t.kind(r, pos.Side(cube.FaceUp))) || !t.under(r, pos, g) {
-		return
-	}
-	tip, ok := t.growTip(r, pos, k, g)
+}
+
+// GrowStalagmite grows the stalagmite below the pointed dripstone stalactite whose top piece is at pos (kind k)
+// by a piece, or starts one, when the stalactite itself could grow, matching BDS: the first place from its tip
+// down, within reach, that has a standing tip with room over it or a block holding one up. Water ends the search.
+func (t *Ticker) GrowStalagmite(r *world.Region, pos cube.Pos, k Kind) {
+	tip, g, ok := t.growing(r, pos, k)
 	if !ok {
 		return
 	}
-	at := tip.Side(cube.FaceDown)
-	if g.dark && r.BlockLight(at) >= meltLight {
-		return
+	for at, n := tip, 0; n < reach && !t.watery(r, at); at, n = at.Side(cube.FaceDown), n+1 {
+		if isStandingTip(t.kind(r, at)) && t.hasRoom(r, at, false) {
+			t.extend(r, at, g, false)
+			return
+		}
+		floor := at.Side(cube.FaceDown)
+		b, ok := r.Block(floor, 0)
+		if !ok {
+			return
+		}
+		if (StandingLike(k, t.KindOfID(b)) || t.falls.Supports(b, cube.FaceUp)) && !t.watery(r, floor) {
+			t.extend(r, floor, g, false)
+			return
+		}
 	}
+}
+
+// growing finds the tip of the stalactite whose top piece is at pos (kind k) and how it grows; false while it
+// cannot.
+func (t *Ticker) growing(r *world.Region, pos cube.Pos, k Kind) (tip cube.Pos, g growth, ok bool) {
+	switch {
+	case IsIcicle(k):
+		g = icicleGrowth
+	case isSulfur(k):
+		g = sulfurGrowth
+	default:
+		g = dripstoneGrowth
+	}
+	if !isHanging(k) || SameBlock(k, t.kind(r, pos.Side(cube.FaceUp))) || !t.under(r, pos, g) {
+		return tip, g, false
+	}
+	if tip, ok = t.growTip(r, pos, k, g); !ok || g.fed && t.watery(r, tip) || !t.hasRoom(r, tip, true) {
+		return tip, g, false
+	}
+	return tip, g, !g.dark || r.BlockLight(tip.Side(cube.FaceDown)) < meltLight
+}
+
+// hasRoom reports whether the block the tip at pos (hanging or standing) points at has no liquid in it and is air
+// or a tip pointing back.
+func (t *Ticker) hasRoom(r *world.Region, pos cube.Pos, hanging bool) bool {
+	at, _ := aheadOf(pos, hanging)
 	if extra, ok := r.Block(at, 1); !ok || extra != t.air {
-		return
+		return false
 	}
-	switch below := t.kind(r, at); {
-	case below == KindStandingTip || below == KindIcicleStandingTip || below == KindSulfurStandingTip:
-		t.setPiece(r, tip, g, true, statename.ValueMerge)
-		t.setPiece(r, at, g, false, statename.ValueMerge)
+	return t.isAir(r, at) || isTip(t.kind(r, at), !hanging)
+}
+
+// extend puts a new tip of g's block, hanging or standing, before the block at pos, or merges the tip there with
+// the tip pointing back at it. Anything else in the way stays as it is.
+func (t *Ticker) extend(r *world.Region, pos cube.Pos, g growth, hanging bool) {
+	at, _ := aheadOf(pos, hanging)
+	switch {
+	case isTip(t.kind(r, at), !hanging):
+		t.setPiece(r, pos, g, hanging, statename.ValueMerge)
+		t.setPiece(r, at, g, !hanging, statename.ValueMerge)
 	case t.isAir(r, at):
-		t.setPiece(r, at, g, true, statename.ValueTip)
+		t.setPiece(r, at, g, hanging, statename.ValueTip)
 	}
+}
+
+// watery reports whether the block at pos is water or has water in it.
+func (t *Ticker) watery(r *world.Region, pos cube.Pos) bool {
+	for layer := range uint8(2) {
+		if b, ok := r.Block(pos, layer); ok && attach.IsWater(t.blocks, b) {
+			return true
+		}
+	}
+	return false
 }
 
 // isAir reports whether the block at pos is air.
@@ -137,10 +197,16 @@ func (t *Ticker) under(r *world.Region, pos cube.Pos, g growth) bool {
 			return false
 		}
 		if !isHanging(t.KindOfID(b)) {
-			return t.blocks.Name(b) == g.root
+			return t.blocks.Name(b) == g.root && (!g.fed || t.sourceAt(r, pos.Side(cube.FaceUp)))
 		}
 	}
 	return false
+}
+
+// sourceAt reports whether the block at pos is a water source or has one in it.
+func (t *Ticker) sourceAt(r *world.Region, pos cube.Pos) bool {
+	extra, ok := r.Block(pos, 1)
+	return t.kind(r, pos) == KindWater || ok && t.KindOfID(extra) == KindWater
 }
 
 // growTip finds the tip of the stalactite of kind k from pos down: the first hanging piece of its block
@@ -151,7 +217,7 @@ func (t *Ticker) growTip(r *world.Region, pos cube.Pos, k Kind, g growth) (cube.
 		if !HangingLike(k, at) {
 			return pos, false
 		}
-		if at == KindIcicleTip || at == KindSulfurTip {
+		if isTip(at, true) {
 			return pos, true
 		}
 		pos = pos.Side(cube.FaceDown)

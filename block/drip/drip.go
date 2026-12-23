@@ -1,4 +1,4 @@
-// Package drip is pointed dripstone dripping water and lava into cauldrons, as BDS 1.26.60
+// Package drip is pointed dripstone growing (icicle.go) and dripping water and lava into cauldrons, as BDS 1.26.60
 // does it: a stalactite's random tick finds the source above its base
 // and a cauldron below its tip that takes it, shows the drip and queues a tick on the
 // cauldron; the cauldron's queued tick (CauldronBlock's BlockQueuedTickEvent handler,
@@ -184,8 +184,9 @@ func (t *Ticker) RandomTicks(block uint32, layer uint8) bool {
 	return t.BlockTicker != nil && t.BlockTicker.RandomTicks(block, layer)
 }
 
-// RandomTick is BDS's pointed dripstone random tick, its cauldron part: the base of a
-// stalactite with a source above it, by chance, drips toward a cauldron that takes it.
+// RandomTick is BDS's pointed dripstone random tick: the base of a stalactite with a source
+// above it, by chance, drips toward a cauldron that takes it, then the stalactite or the
+// stalagmite below it may grow (icicle.go).
 func (t *Ticker) RandomTick(r *world.Region, pos cube.Pos, block uint32, layer uint8) {
 	if layer == 0 && int(block) < len(t.kinds) && IsIcicle(t.kinds[block]) {
 		t.tickIcicle(r, pos, block)
@@ -203,18 +204,24 @@ func (t *Ticker) RandomTick(r *world.Region, pos cube.Pos, block uint32, layer u
 		}
 		return
 	}
-	lava, ok := t.fluidAbove(r, pos)
-	if !ok {
+	if lava, ok := t.fluidAbove(r, pos); ok {
+		odds := float32(waterOdds)
+		if lava {
+			odds = lavaOdds
+		}
+		if rand.Float32() <= odds { //nolint:gosec // gameplay chance, not a secret
+			t.dripFromBase(r, pos, lava)
+		}
+	}
+	if t.falls == nil || rand.Float32() >= growOdds { //nolint:gosec // gameplay chance, not a secret
 		return
 	}
-	odds := float32(waterOdds)
-	if lava {
-		odds = lavaOdds
+	// Half of the time it is the stalagmite below that grows.
+	if rand.IntN(2) == 0 { //nolint:gosec // gameplay chance, not a secret
+		t.Grow(r, pos, t.kinds[block])
+	} else {
+		t.GrowStalagmite(r, pos, t.kinds[block])
 	}
-	if rand.Float32() > odds { //nolint:gosec // gameplay chance, not a secret
-		return
-	}
-	t.dripFromBase(r, pos, lava)
 }
 
 // dripFromBase matches BDS: only the base (no dripstone above it) drips; its tip, then

@@ -14,9 +14,11 @@ type recordFalls struct {
 	fell, broke []cube.Pos
 	// unheld is set where no block holds a piece.
 	unheld bool
+	// weak are the block states that hold nothing.
+	weak map[uint32]bool
 }
 
-func (f *recordFalls) Supports(uint32, cube.Face) bool { return !f.unheld }
+func (f *recordFalls) Supports(b uint32, _ cube.Face) bool { return !f.unheld && !f.weak[b] }
 func (f *recordFalls) FallStalactite(_ *world.Region, pos cube.Pos, _ uint32, _ float32) bool {
 	f.fell = append(f.fell, pos)
 	return true

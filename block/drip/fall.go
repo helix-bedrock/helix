@@ -47,6 +47,19 @@ func IsIcicle(k Kind) bool { return k >= KindIcicleHanging && k <= KindIcicleSta
 // isSulfur reports whether k is a sulfur spike.
 func isSulfur(k Kind) bool { return k >= KindSulfurHanging && k <= KindSulfurStandingTip }
 
+// isTip reports whether k is a tip, of any of the blocks, hanging or standing.
+func isTip(k Kind, hanging bool) bool {
+	if hanging {
+		return k == KindTip || k == KindIcicleTip || k == KindSulfurTip
+	}
+	return isStandingTip(k)
+}
+
+// isStandingTip reports whether k is the tip of a stalagmite, of any of the blocks.
+func isStandingTip(k Kind) bool {
+	return k == KindStandingTip || k == KindIcicleStandingTip || k == KindSulfurStandingTip
+}
+
 // isHanging reports whether k is a stalactite piece, of any of the blocks.
 func isHanging(k Kind) bool {
 	switch k {
