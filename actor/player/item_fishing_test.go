@@ -110,7 +110,7 @@ func TestHarmlessHitsPush(t *testing.T) {
 					castDown(r, p, at.Add(mgl32.Vec3{0, 1.4, 0})).remove()
 				} else {
 					spec, _ := p.s.projectileSpec(nameSnowball, "")
-					p.s.SpawnProjectile(d, spec, at.Sub(mgl32.Vec3{2, 0, 0}), mgl32.Vec3{1, 0, 0}, spec.Power, nil).hitMob(m)
+					p.s.SpawnProjectile(d, spec, at.Sub(mgl32.Vec3{2, 0, 0}), mgl32.Vec3{1, 0, 0}, spec.Power, nil).hitMob(m, at.Sub(mgl32.Vec3{2, 0, 0}))
 				}
 				if v := m.Velocity(); (v[0] > 0.3) != moved {
 					t.Errorf("%s on %s: speed %v, pushed should be %v", name, id, v, moved)
@@ -152,7 +152,7 @@ func TestProjectilePushes(t *testing.T) {
 			if !ok {
 				t.Fatal("no " + c.name)
 			}
-			p.s.SpawnProjectile(d, spec, at.Sub(mgl32.Vec3{2, 0, 0}), mgl32.Vec3{1, 0, 0}, 1, p).hitMob(m)
+			p.s.SpawnProjectile(d, spec, at.Sub(mgl32.Vec3{2, 0, 0}), mgl32.Vec3{1, 0, 0}, 1, p).hitMob(m, at.Sub(mgl32.Vec3{2, 0, 0}))
 			want := c.want
 			if want == (mgl32.Vec3{}) {
 				want = rest
@@ -164,6 +164,40 @@ func TestProjectilePushes(t *testing.T) {
 				t.Errorf("%s: hurt %v, want %v", c.name, hurt, c.hurts)
 			}
 			m.entity.Remove()
+		})
+	}
+}
+
+// TestProjectilePushesPlayer has projectiles fly at a player's middle and at the edge of their box. They push
+// away from where they hit, not along their flight, as measured on BDS 1.26.70.
+func TestProjectilePushesPlayer(t *testing.T) {
+	t.Parallel()
+	p, d := ownerWorld(t)
+	waitRegion(t, d, func(r *world.Region) bool { return p.entity.Region() == r })
+	freeze(d)
+	for _, c := range []struct {
+		name string
+		side float32
+		want mgl32.Vec3
+	}{
+		{nameSnowball, 0, mgl32.Vec3{0, 0.4, 0.4}},
+		{nameSnowball, 0.29, mgl32.Vec3{-0.278, 0.4, 0.287}},
+		{nameEgg, 0, mgl32.Vec3{0, 0.081, 1}},
+		{nameEgg, 0.29, mgl32.Vec3{-0.695, 0.081, 0.719}},
+		{entityname.Arrow, 0.29, mgl32.Vec3{-0.278, 0.4, 0.287}},
+	} {
+		runIn(t, d, func(r *world.Region) {
+			spec, ok := p.s.projectileSpec(c.name, "")
+			if !ok {
+				t.Fatal("no " + c.name)
+			}
+			p.move.velocity = mgl32.Vec3{0, -0.0784, 0}
+			shot := p.s.SpawnProjectile(d, spec, p.feet().Add(mgl32.Vec3{c.side, 0.9, -0.9}), mgl32.Vec3{0, 0, 1}, 1, nil)
+			shot.vel = mgl32.Vec3{0, 0, 1}
+			shot.fly(r, shot.entity)
+			if v := p.move.velocity; v.Sub(c.want).Len() > 0.01 {
+				t.Errorf("%s %v to the side: speed %v, want %v", c.name, c.side, v, c.want)
+			}
 		})
 	}
 }

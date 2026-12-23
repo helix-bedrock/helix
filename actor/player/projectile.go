@@ -583,13 +583,13 @@ func (t *Projectile) apply(r *world.Region, e *world.Entity, hit projectileHit, 
 		case hit.vehicle != nil:
 			t.hitVehicle(r, hit.vehicle)
 		case hit.mob != nil:
-			t.hitMob(hit.mob)
+			t.hitMob(hit.mob, hit.pos)
 		case hit.projectile != nil:
 			t.hitProjectile(hit.projectile)
 		case hit.falling:
 			// A falling block takes no harm.
 		default:
-			t.hitPlayer(hit.player)
+			t.hitPlayer(hit.player, hit.pos)
 		}
 		t.hitFire(r, hit, kind)
 		t.arrowEffects(e, hit)

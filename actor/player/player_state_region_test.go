@@ -86,13 +86,13 @@ func TestShotFromOtherRegion(t *testing.T) {
 			a.entity = q.entity // only its region is asked for
 			return a
 		}
-		arrow().hitPlayer(q)
+		arrow().hitPlayer(q, q.feet().Sub(mgl32.Vec3{0, 0, 1}))
 		if q.Health() >= 20 {
 			t.Error("the arrow did not hurt")
 		}
 		for range 40 {
 			o.m.SetHealth(0.5)
-			arrow().hitMob(o)
+			arrow().hitMob(o, o.entity.Position().Sub(mgl32.Vec3{0, 0, 1}))
 			if o.m.Dead() {
 				break
 			}

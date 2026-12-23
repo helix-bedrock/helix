@@ -44,12 +44,13 @@ func (p *Player) hookBox() (lo, hi mgl32.Vec3, ok bool) {
 	return p.BlastBox()
 }
 
-// hookedBy pushes the player as a snowball does, and not in a game without pvp.
-func (p *Player) hookedBy(h *FishingHook, _ *world.Region) {
-	if h.owner == p || h.owner != nil && !h.s.rules().PVP {
+// hookedBy pushes the player away from the angler, as it does a mob, and not in a game without pvp.
+func (p *Player) hookedBy(h *FishingHook, r *world.Region) {
+	if h.owner == nil || h.owner == p || !h.s.rules().PVP {
 		return
 	}
-	p.projectileKnockback(h.vel, tunedPush(p), 0)
+	feet, _ := h.owner.placeFrom(r)
+	p.projectileKnockback(p.feet().Sub(feet), h.vel, tunedPush(p), 0)
 }
 
 func (m *Mob) hookEntity() *world.Entity { return m.entity }
@@ -62,7 +63,8 @@ func (m *Mob) hookBox() (lo, hi mgl32.Vec3, ok bool) {
 	return m.BlastBox()
 }
 
-// hookedBy pushes the mob away from the angler, and it may turn on them.
+// hookedBy pushes the mob away from the angler, wherever the hook came from (measured on BDS 1.26.70
+// with an angler who moved while it flew), and it may turn on them.
 func (m *Mob) hookedBy(h *FishingHook, r *world.Region) {
 	if h.owner != nil && m.hurtHarmless(r, h.owner, behavior.NoID, causeProjectile) {
 		feet, _ := h.owner.placeFrom(r)

@@ -89,7 +89,7 @@ func (t *Projectile) impactDamage() float32 {
 // snowball does blazes, does no damage to a player but still pushes. The push is the first
 // push of a melee hit along its flight, with Punch's extra; BDS's knockback for this was
 // not read line by line. A hit in a game with no pvp does nothing to a player shot by one.
-func (t *Projectile) hitPlayer(target *Player) {
+func (t *Projectile) hitPlayer(target *Player, at mgl32.Vec3) {
 	if t.owner != nil && t.owner != target && !t.s.rules().PVP {
 		return
 	}
@@ -119,7 +119,7 @@ func (t *Projectile) hitPlayer(target *Player) {
 		return
 	}
 	if (hurt || damage <= 0) && t.spec.Knockback {
-		target.projectileKnockback(t.vel, t.push(target), t.punch)
+		target.projectileKnockback(target.feet().Sub(at), t.vel, t.push(target), t.punch)
 	}
 }
 
@@ -143,10 +143,10 @@ func (t *Projectile) giveHitEffects(give func(ActiveEffect)) {
 
 // hitMob hurts a mob as hitPlayer hurts a player: the projectile's damage (a definition that
 // damages only one family damages only mobs of that family), with its shooter as the
-// attacker. The push is away from the shooter, or from the projectile when nobody shot it or the hit
+// attacker. The push is away from the shooter, or from at, where it hit, when nobody shot it or the hit
 // does no damage, as measured on BDS 1.26.70, where such a hit hurts and pushes too. Punch adds its extra
 // push along the flight.
-func (t *Projectile) hitMob(target *Mob) {
+func (t *Projectile) hitMob(target *Mob, at mgl32.Vec3) {
 	var damage float32
 	if t.spec.DamageOnly == "" || target.hasFamily(t.spec.DamageOnly) {
 		damage = t.impactDamage()
@@ -157,7 +157,7 @@ func (t *Projectile) hitMob(target *Mob) {
 	var hurt bool
 	target.struckBy = t.spec.ID
 	defer func() { target.struckBy = "" }()
-	shooter, from := behavior.NoID, t.entity.Position()
+	shooter, from := behavior.NoID, at
 	if t.owner == nil && t.shooter != nil && !t.shooter.gone {
 		shooter, from = t.shooter.m.ID(), t.shooter.entity.Position()
 	}
@@ -166,7 +166,7 @@ func (t *Projectile) hitMob(target *Mob) {
 		r := target.entity.Region()
 		if r != nil && t.spec.Knockback && target.hurtHarmless(r, t.owner, shooter, causeProjectile) {
 			by := t.pusher()
-			target.knockAway(t.entity.Position(), t.push(by), by.Tuning(TuneKnockbackLiftScale))
+			target.knockAway(at, t.push(by), by.Tuning(TuneKnockbackLiftScale))
 		}
 	case t.owner == nil && t.shooter != nil && !t.shooter.gone:
 		// A mob's projectile hurts as that mob, so the kill is its (a creeper's music disc).
@@ -240,13 +240,13 @@ func (t *Projectile) push(by tuned) hitPush {
 	return tunedPush(by)
 }
 
-// projectileKnockback pushes the player along a flight.
-func (p *Player) projectileKnockback(flight mgl32.Vec3, k hitPush, punch float32) {
+// projectileKnockback pushes the player along away, and Punch along the projectile's flight.
+func (p *Player) projectileKnockback(away, flight mgl32.Vec3, k hitPush, punch float32) {
 	if p.entity == nil {
 		return
 	}
 	resist := max(1-p.attributes.get(attrKnockbackResistance), 0) * p.Tuning(TuneKnockbackTakenScale)
-	vel := knockbackOf(p.move.velocity, flight[0], flight[2], k.push*resist, k.lift*resist, k.retain, p.Tuning(TuneKnockbackLiftScale), k.liftCap)
+	vel := knockbackOf(p.move.velocity, away[0], away[2], k.push*resist, k.lift*resist, k.retain, p.Tuning(TuneKnockbackLiftScale), k.liftCap)
 	if punch > 0 {
 		vel = p.knockbackStep(vel, flight[0], flight[2], punch*p.Tuning(TuneKnockbackExtraPush)*resist, punch*p.Tuning(TuneKnockbackExtraLift)*resist)
 	}
