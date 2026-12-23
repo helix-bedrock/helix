@@ -289,7 +289,9 @@ func (g heldGenerator) Generate(pos mcdb.ChunkPos, _ *chunk.Chunk) error {
 }
 
 // TestWhenLoadedOutlastsFastTicks checks that gateway work still waits for its chunks when the
-// world ticks far faster than they load, as in a tick sprint.
+// world ticks far faster than they load, as in a tick sprint: it gives up once gatewayLoadWait of
+// real time is over, never sooner, however many ticks ran. A computer so slow that the time runs
+// out during the sprint shows just that.
 func TestWhenLoadedOutlastsFastTicks(t *testing.T) {
 	t.Parallel()
 	reg := regtest.Vanilla(t)
@@ -308,7 +310,13 @@ func TestWhenLoadedOutlastsFastTicks(t *testing.T) {
 	}
 	t.Cleanup(func() { open(); _ = d.Close() })
 	loaded := make(chan bool, 1)
+	asked := time.Now()
 	whenLoaded(d, []mcdb.ChunkPos{{}, {1, 0}}, func(_ *world.Region, ok bool) { loaded <- ok })
+	gaveUp := func(ran string) {
+		if took := time.Since(asked); took < gatewayLoadWait {
+			t.Fatalf("gave up %v after %v, want no sooner than %v", ran, took, gatewayLoadWait)
+		}
+	}
 	const ticks = 5000
 	sprinted := make(chan struct{})
 	if err := d.Scheduler().Sprint(ticks, func(world.SprintResult) { close(sprinted) }); err != nil {
@@ -317,11 +325,15 @@ func TestWhenLoadedOutlastsFastTicks(t *testing.T) {
 	<-sprinted
 	select {
 	case ok := <-loaded:
-		t.Fatalf("answered %v before the chunks were loaded", ok)
+		if ok {
+			t.Fatal("answered true before the chunks were loaded")
+		}
+		gaveUp("in the sprint")
+		return
 	default:
 	}
 	open()
 	if !<-loaded {
-		t.Fatal("gave up on chunks that were loading")
+		gaveUp("on chunks that were loading")
 	}
 }

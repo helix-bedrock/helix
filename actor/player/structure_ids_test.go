@@ -6,6 +6,7 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/helix-data/entityname"
+	"github.com/helix-bedrock/helix/actor/vehicle"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
@@ -21,7 +22,8 @@ func TestStructureRiders(t *testing.T) {
 	p.s.setUpMobs()
 	at := mgl32.Vec3{10.5, float32(y), 10.5}
 	b := p.s.SpawnBoat(d, 0, true, at, 0)
-	cart := p.s.SpawnMinecart(d, entityname.Minecart, at.Add(mgl32.Vec3{0, 0, 3}))
+	// On the ground: one begun in it falls through, out of reach of a pig that comes a moment later.
+	cart := p.s.SpawnMinecart(d, entityname.Minecart, at.Add(mgl32.Vec3{0, vehicle.CartOffset, 3}))
 	var pig *Mob
 	onRegion(d, func(*world.Region) { pig, _ = p.s.SpawnMobEvent(d, entityname.Pig, at.Add(mgl32.Vec3{0, 0, 3}), 0, "") })
 	waitRegion(t, d, func(r *world.Region) bool {
