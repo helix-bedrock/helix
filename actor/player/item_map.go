@@ -9,7 +9,6 @@ import (
 	"sync"
 
 	"github.com/go-gl/mathgl/mgl32"
-
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix/world"
@@ -329,7 +328,7 @@ func (s *Host) mapDimension(d *world.Dimension) mcdb.Dimension {
 // useEmptyMap matches BDS: a filled map of the empty map's scale, centred on
 // the player, its name numbered by the player's maps, a locator if the empty map was one.
 func (p *Player) useEmptyMap(held ItemStack) bool {
-	if held.Name != itemname.EmptyMap || p.entity == nil {
+	if p.entity == nil {
 		return false
 	}
 	r := p.entity.Region()

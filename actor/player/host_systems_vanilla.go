@@ -4,12 +4,11 @@ import (
 	"slices"
 
 	"github.com/helix-bedrock/entity/state"
-	"github.com/helix-bedrock/helix/actor/mob"
-	"github.com/helix-bedrock/helix/game/ride"
-
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/data"
+	"github.com/helix-bedrock/helix/actor/mob"
 	"github.com/helix-bedrock/helix/game/loot"
+	"github.com/helix-bedrock/helix/game/ride"
 	"github.com/helix-bedrock/helix/server/plugin"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
@@ -327,6 +326,10 @@ type eventLists struct {
 // gameplay is the frozen gameplay setup.
 type gameplay struct {
 	eventLists
+	// blockUses and itemUses are what clicking a vanilla block and using a vanilla item do, by
+	// name.
+	blockUses map[string]blockUse
+	itemUses  map[string]itemUse
 	// events are the events something listens to.
 	events []refresher
 	// toGlobal carries events to Global listeners; the Host starts it.
@@ -708,6 +711,8 @@ func (s *Setup) freezeGameplay() (*gameplay, error) {
 		banners:        gs.banners,
 		motives:        gs.motives,
 		dropRules:      gs.dropRules,
+		blockUses:      vanillaBlockUses(),
+		itemUses:       vanillaItemUses(),
 	}
 	for name, by := range bp.NotReplacedBy {
 		g.notReplacedBy[name] = set(by)

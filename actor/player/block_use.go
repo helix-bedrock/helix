@@ -5,11 +5,10 @@ import (
 	"strings"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix/block/blockuse"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
-
-	"github.com/helix-bedrock/helix-data/blockname"
 )
 
 // What the first click of a held use did, as BDS keeps it for the repeats: nothing yet, the
@@ -52,6 +51,42 @@ type Usable interface {
 	Use(u *BlockUse) bool
 }
 
+// blockUse is what a click on one vanilla block type does. False if it did not take the click.
+type blockUse func(p *Player, r *world.Region, u *BlockUse) bool
+
+// vanillaBlockUses are the uses of the blocks that have one to themselves, by name. The
+// families of blocks (chests, signs, candles...) are asked for in vanillaUseBlock.
+func vanillaBlockUses() map[string]blockUse {
+	return map[string]blockUse{
+		blockuse.Bed: (*Player).useBed, blockuse.StrawBed: (*Player).useBed,
+		blockname.Jukebox:  (*Player).useJukebox,
+		blockname.Campfire: (*Player).useCampfire, blockname.SoulCampfire: (*Player).useCampfire,
+		blockname.Frame: (*Player).useFrame, blockname.GlowFrame: (*Player).useFrame,
+		blockname.CraftingTable:     (*Player).useCraftingTable,
+		blockname.SmithingTable:     (*Player).useSmithingTable,
+		blockname.EnchantingTable:   (*Player).useEnchantingTable,
+		blockname.Grindstone:        (*Player).useGrindstone,
+		blockname.Loom:              (*Player).useLoom,
+		blockname.StonecutterBlock:  (*Player).useStonecutter,
+		blockname.CartographyTable:  (*Player).useCartography,
+		blockname.ChiseledBookshelf: (*Player).useBookshelf,
+		blockname.Lectern:           (*Player).useLectern,
+		blockname.StructureBlock:    (*Player).useStructureBlock,
+		blockname.CommandBlock:      (*Player).useCommandBlock, blockname.RepeatingCommandBlock: (*Player).useCommandBlock,
+		blockname.ChainCommandBlock: (*Player).useCommandBlock,
+		blockname.Beacon:            (*Player).useBeacon,
+		blockname.Cauldron:          (*Player).useCauldron,
+		blockname.Beehive:           (*Player).useBeehive, blockname.BeeNest: (*Player).useBeehive,
+		nameTurtleEgg:   (*Player).useTurtleEgg,
+		blockname.Cake:  (*Player).useCake,
+		blockname.Anvil: (*Player).useAnvil, blockname.ChippedAnvil: (*Player).useAnvil,
+		blockname.DamagedAnvil: (*Player).useAnvil, blockname.DeprecatedAnvil: (*Player).useAnvil,
+		blockname.FlowerPot:    (*Player).useFlowerPot,
+		blockname.DecoratedPot: (*Player).useDecoratedPot,
+		blockname.Vault:        (*Player).useVault,
+	}
+}
+
 // vanillaUseBlock is the clicked block's behaviour, else what the blockuse
 // package gives it. Without the doors and switches ability a vanilla block still
 // takes the click but does nothing, as in BDS.
@@ -78,55 +113,8 @@ func vanillaUseBlock(u *BlockUse) bool {
 	if p.s.chests.kind[u.Block] != chestNone {
 		return p.useChest(r, u)
 	}
-	switch name {
-	case blockuse.Bed, blockuse.StrawBed:
-		return p.useBed(r, u)
-	case blockname.Jukebox:
-		return p.useJukebox(r, u)
-	case blockname.Campfire, blockname.SoulCampfire:
-		return p.useCampfire(r, u)
-	case blockname.Frame, blockname.GlowFrame:
-		return p.useFrame(r, u)
-	case blockname.CraftingTable:
-		return p.useCraftingTable(r, u)
-	case blockname.SmithingTable:
-		return p.useSmithingTable(r, u)
-	case blockname.EnchantingTable:
-		return p.useEnchantingTable(r, u)
-	case blockname.Grindstone:
-		return p.useGrindstone(r, u)
-	case blockname.Loom:
-		return p.useLoom(r, u)
-	case blockname.StonecutterBlock:
-		return p.useStonecutter(r, u)
-	case blockname.CartographyTable:
-		return p.useCartography(r, u)
-	case blockname.ChiseledBookshelf:
-		return p.useBookshelf(r, u)
-	case blockname.Lectern:
-		return p.useLectern(r, u)
-	case blockname.StructureBlock:
-		return p.useStructureBlock(r, u)
-	case blockname.CommandBlock, blockname.RepeatingCommandBlock, blockname.ChainCommandBlock:
-		return p.useCommandBlock(r, u)
-	case blockname.Beacon:
-		return p.useBeacon(r, u)
-	case blockname.Cauldron:
-		return p.useCauldron(r, u)
-	case blockname.Beehive, blockname.BeeNest:
-		return p.useBeehive(r, u)
-	case nameTurtleEgg:
-		return p.useTurtleEgg(r, u)
-	case blockname.Cake:
-		return p.useCake(r, u)
-	case blockname.Anvil, blockname.ChippedAnvil, blockname.DamagedAnvil, blockname.DeprecatedAnvil:
-		return p.useAnvil(r, u)
-	case blockname.FlowerPot:
-		return p.useFlowerPot(r, u)
-	case blockname.DecoratedPot:
-		return p.useDecoratedPot(r, u)
-	case blockname.Vault:
-		return p.useVault(r, u)
+	if use, ok := p.s.game.blockUses[name]; ok {
+		return use(p, r, u)
 	}
 	if isSignBlock(name) {
 		return p.useSign(r, u)

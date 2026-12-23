@@ -6,7 +6,6 @@ import (
 	"math/rand/v2"
 
 	"github.com/go-gl/mathgl/mgl32"
-
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix/actor/projectile"
@@ -15,22 +14,17 @@ import (
 	"github.com/helix-bedrock/world/cube"
 )
 
-// throwable is the projectile a held item throws, empty if it is none.
-func throwable(item string) string {
-	switch item {
-	case nameSnowball, nameEgg, nameEnderPearl, nameIceBall:
-		return item
-	case itemname.BrownEgg, itemname.BlueEgg:
-		return nameEgg
-	case itemname.WindCharge:
-		return entityname.WindChargeProjectile
-	case itemname.ExperienceBottle:
-		return entityname.XpBottle
-	case nameSplashPotion, nameLingeringPotion:
-		return item
-	}
-	return ""
+// thrownAs is the projectile each item a hand throws becomes.
+var thrownAs = map[string]string{
+	nameSnowball: nameSnowball, nameEnderPearl: nameEnderPearl, nameIceBall: nameIceBall,
+	nameEgg: nameEgg, itemname.BrownEgg: nameEgg, itemname.BlueEgg: nameEgg,
+	itemname.WindCharge:       entityname.WindChargeProjectile,
+	itemname.ExperienceBottle: entityname.XpBottle,
+	nameSplashPotion:          nameSplashPotion, nameLingeringPotion: nameLingeringPotion,
 }
+
+// throwable is the projectile a held item throws, empty if it is none.
+func throwable(item string) string { return thrownAs[item] }
 
 // throwItem is throwing what is held: the projectile from the player's eyes, the sound and
 // one item gone unless in creative. False if the item is not one, or a pearl too soon after
@@ -206,21 +200,20 @@ func (p *Player) releaseBow(held ItemStack, pulled int32) {
 
 // dispensedProjectile is the projectile item a dispenser shoots, "" for an item it does not.
 func dispensedProjectile(item string) string {
+	if id, ok := dispensedAs[item]; ok {
+		return id
+	}
 	id := throwable(item)
-	if item == nameArrow {
-		id = nameArrow
-	}
-	switch item {
-	case itemname.FireCharge:
-		return entityname.SmallFireball
-	case itemname.Trident:
-		return entityname.ThrownTrident
-	}
 	// Dispensed potions wait: this is not given the item's meta, the potion's ID.
 	if id == nameEnderPearl || id == nameSplashPotion || id == nameLingeringPotion {
 		return ""
 	}
 	return id
+}
+
+// dispensedAs is the projectile of the items a dispenser shoots but a hand does not throw.
+var dispensedAs = map[string]string{
+	nameArrow: nameArrow, itemname.FireCharge: entityname.SmallFireball, itemname.Trident: entityname.ThrownTrident,
 }
 
 // dispenseProjectile is a dispenser shooting what a dispenser shoots: from at, along its

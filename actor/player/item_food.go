@@ -275,49 +275,11 @@ func vanillaUseItem(p *Player, held ItemStack) bool {
 	if p.throwItem(held) {
 		return true
 	}
-	if held.Name == itemname.EnderEye {
-		return p.throwEnderEye(held)
-	}
-	if p.useEmptyMap(held) {
-		return true
-	}
-	if held.Name == itemname.FireworkRocket {
-		return p.useFirework(held)
-	}
-	if held.Name == itemname.GoatHorn {
-		return p.useGoatHorn(held)
-	}
-	if held.Name == itemname.FishingRod {
-		return p.useFishingRod()
-	}
-	if held.Name == itemname.Bow {
-		if !p.mayDrawBow(held) {
-			return false
-		}
-		p.startDrawing(held)
-		return true
-	}
-	if held.Name == itemname.Trident {
-		p.startTrident(held)
-		return true
+	if use := g.itemUses[held.Name].inAir; use != nil {
+		return use(p, held)
 	}
 	if w, ok := g.kinetic[held.Name]; ok {
 		p.startSpear(held, w)
-		return true
-	}
-	if held.Name == itemname.Crossbow {
-		return p.useCrossbow(held)
-	}
-	if held.Name == itemname.MilkBucket {
-		p.startMilk(held)
-		return true
-	}
-	if held.Name == itemname.Potion {
-		p.startPotion(held)
-		return true
-	}
-	if held.Name == itemname.OminousBottle {
-		p.startOminousBottle(held)
 		return true
 	}
 	food, ok := g.sys.FoodOf(p, held)

@@ -5,12 +5,11 @@ import (
 	"math/rand/v2"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix-data/entityname"
+	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
-
-	"github.com/helix-bedrock/helix-data/entityname"
-	"github.com/helix-bedrock/helix-data/itemname"
 )
 
 // The eye of ender, as BDS 1.26.60 does it. Using one asks the
@@ -68,7 +67,7 @@ func (y *EnderEye) Entity() *world.Entity { return y.entity }
 // throwEnderEye matches BDS: false, and nothing happens, when the dimension has no
 // stronghold to point to.
 func (p *Player) throwEnderEye(held ItemStack) bool {
-	if held.Name != itemname.EnderEye || p.entity == nil {
+	if p.entity == nil {
 		return false
 	}
 	r := p.entity.Region()

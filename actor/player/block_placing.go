@@ -108,7 +108,7 @@ func (p *Player) handleClickBlock(d *protocol.UseItemTransactionData) {
 		}
 		p.resendPlace(toCube(d.BlockPosition), d.BlockFace)
 		// What is thrown or drawn does not need the air: aimed at a block it still goes.
-		if held := p.inventory.Held(); first && (throwable(held.Name) != "" || held.Name == itemname.Bow || held.Name == itemname.Crossbow || held.Name == itemname.FishingRod) {
+		if held := p.inventory.Held(); first && (throwable(held.Name) != "" || p.s.game.itemUses[held.Name].drawn) {
 			p.s.game.sys.UseItem(p, held)
 		}
 	}
@@ -231,7 +231,7 @@ const snapping = attach.Stairs | attach.Slab | attach.Button | attach.FenceOrWal
 // So a sneaking player still strips a log, tills dirt, makes a path, shears a hive and
 // waxes copper.
 func (p *Player) usesBlockSneaking(held ItemStack) bool {
-	return held.Name == itemname.Shears || held.Name == itemname.Honeycomb || p.s.axe(held.Name) || p.holdsHoe(held) || p.holdsTagged(held, tagShovel)
+	return p.s.game.itemUses[held.Name].sneaking || p.s.axe(held.Name) || p.holdsHoe(held) || p.holdsTagged(held, tagShovel)
 }
 
 // holdsTagged reports whether s is an item with the tag.
@@ -260,67 +260,24 @@ func (p *Player) useHeldOn(r *world.Region, clicked cube.Pos, face int32, click 
 	return used
 }
 
-// useSpecialOn runs the use on a block of an item that is not simply placed: fire,
-// buckets, spawn eggs, entities placed as items, signs, beds and the like. ok is false
+// useSpecialOn runs the use on a block of an item that is not simply placed: the item's own
+// (vanillaItemUses), or its family's: spawn eggs, entities placed as items, signs and beds. ok is false
 // if held has no such use; used is whether it did something.
 func (p *Player) useSpecialOn(r *world.Region, clicked cube.Pos, face int32, click mgl32.Vec3, held ItemStack) (used, ok bool) {
-	if held.Name == itemname.FlintAndSteel {
-		return p.lightFire(r, clicked, face), true
-	}
-	if held.Name == itemname.FireCharge {
-		return p.useFireCharge(r, clicked, face), true
-	}
-	if held.Name == itemname.FireworkRocket {
-		p.useFireworkOn(r, clicked, click, held)
-		return true, true
-	}
-	if held.Name == itemname.Brush {
-		return p.useBrushOn(r, clicked, face), true
-	}
-	if held.Name == itemname.Shears {
-		return p.useShearsOn(r, clicked, face), true
+	if use := p.s.game.itemUses[held.Name].onBlock; use != nil {
+		return use(p, &itemUseOn{r: r, clicked: clicked, face: face, click: click, held: held}), true
 	}
 	if spawnEggMob(held.Name) != "" {
 		return p.useSpawnEgg(r, clicked, face, held), true
 	}
-	if held.Name == itemname.EnderEye {
-		return p.useEnderEye(r, clicked), true
-	}
-	if held.Name == itemname.BoneMeal {
-		return p.useBoneMeal(r, clicked, click, held), true
-	}
-	if _, ok := bucketLiquids[held.Name]; ok {
-		return p.pourBucket(clicked, face, held), true
-	}
-	if held.Name == itemname.Bucket {
-		return p.fillBucket(clicked), true
-	}
-	if held.Name == itemname.GlassBottle {
-		return p.fillBottle(r, clicked, click), true
-	}
 	if b, ok := mobBucketItem(held.Name); ok {
 		return p.pourMobBucket(clicked, face, held, b), true
-	}
-	if held.Name == itemname.PowderSnowBucket {
-		return p.pourPowderSnow(clicked, face), true
-	}
-	if held.Name == itemname.EndCrystal {
-		return p.placeEndCrystal(r, clicked), true
-	}
-	if held.Name == itemname.Painting {
-		return p.placePainting(r, clicked, face), true
-	}
-	if held.Name == armorStandID {
-		return p.placeArmorStand(r, clicked, face), true
 	}
 	if isCushionItem(held.Name) {
 		return p.placeCushion(r, clicked, face, click, held), true
 	}
 	if isBedItem(held.Name) {
 		return p.placeBed(r, clicked, face, held), true
-	}
-	if held.Name == itemname.Banner {
-		return p.placeBanner(r, clicked, face, held), true
 	}
 	if isHangingSignName(held.Name) {
 		return p.placeHangingSign(r, clicked, face, held), true
@@ -333,9 +290,6 @@ func (p *Player) useSpecialOn(r *world.Region, clicked cube.Pos, face int32, cli
 	}
 	if IsBoatItem(held.Name) {
 		return p.placeBoat(r, clicked, face, click, held), true
-	}
-	if held.Name == blockname.Scaffolding {
-		return p.placeScaffolding(r, clicked, face, click, held), true
 	}
 	if used, ok := p.mergeSlab(r, clicked, face, held); ok {
 		return used, true
