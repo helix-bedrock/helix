@@ -23,7 +23,8 @@ func ticksLeft(t *testing.T, r *Region, pos cube.Pos) int32 {
 // TestRegionRunsEveryTickOnce sets the world's clock a little back or ahead between a region's
 // ticks, as a tick that starts late makes it look: the region must neither run a tick twice nor
 // leave one out. Set far off, the region jumps to it, and a waiting block tick still runs as
-// many region ticks later as it was asked for.
+// many region ticks later as it was asked for. The clock stands between two looks: a tick the
+// machine starts late would otherwise count as set off by that much more.
 func TestRegionRunsEveryTickOnce(t *testing.T) {
 	reg := vanillaRegistry(t)
 	d, db := openDimWith(t, reg, t.TempDir(), func(c *Config) { c.Ticker = &testTicker{air: reg.Blocks.Air()} })
@@ -56,7 +57,7 @@ func TestRegionRunsEveryTickOnce(t *testing.T) {
 			}
 			if took := r.CurrentTick() - tick; slip > -100 && slip < 100 && took != 1 {
 				t.Errorf("look %d, clock set by %d: the region went on by %d ticks, want 1", n, slip, took)
-			} else if (slip <= -100 || slip >= 100) && took != slip && took != slip+1 {
+			} else if (slip <= -100 || slip >= 100) && took != slip {
 				t.Errorf("look %d, clock set by %d: the region went on by %d ticks", n, slip, took)
 			}
 		}
@@ -65,7 +66,7 @@ func TestRegionRunsEveryTickOnce(t *testing.T) {
 			return
 		}
 		tick, ticks = r.CurrentTick(), r.ticks
-		d.sched.SetCurrentTick(tick + slips[n])
+		d.sched.clock.Store(&tickClock{tick: tick + slips[n], start: time.Now(), length: time.Hour})
 		n++
 		d.RunAt(origin, look)
 	}
