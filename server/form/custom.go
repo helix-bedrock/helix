@@ -64,6 +64,9 @@ func (e Label) shape() any {
 	}{"label", e.Text}
 }
 
+// read reports that the answer is empty, as a label has none.
+//
+//nolint:unparam // as every Element reads its answer, and a label has none
 func (Label) read(raw json.RawMessage) (any, bool) { return nil, isNull(raw) }
 
 // Input is a box the player types text in.
