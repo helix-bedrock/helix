@@ -426,6 +426,8 @@ type HostInside struct {
 	Motives       func() []Motive
 	ThrowEnderEye func(w world.Place, at mgl32.Vec3)
 	CastHook      func(r *world.Region, p *Player)
+	// BuildGolem is what a pumpkin put at head makes of the blocks below it. Runs: r's region.
+	BuildGolem func(r *world.Region, head cube.Pos)
 	// LoadDiscs lets jukeboxes play, and Farm is what grows, fertilizes and composts.
 	LoadDiscs func() error
 	Farm      **farm.Ticker
@@ -506,6 +508,7 @@ func InsideHost(k inside.Key, s *Host) *HostInside {
 		Motives:       func() []Motive { return s.game.motives.Get().List },
 		ThrowEnderEye: func(w world.Place, at mgl32.Vec3) { (&EnderEye{s: s}).add(w, at) },
 		CastHook:      func(r *world.Region, p *Player) { s.castHook(r, p) },
+		BuildGolem:    func(r *world.Region, head cube.Pos) { s.buildGolem(r, head) },
 		LoadDiscs: func() (err error) {
 			s.discs, err = loadDiscs()
 			return err
@@ -578,6 +581,8 @@ type MobInside struct {
 	SetInventorySlot func(slot int, st ItemStack)
 	// Apply is the start of its tick, which reads what its components and the world ask of it.
 	Apply func()
+	// EndWitherSpawn ends the time a new wither only grows in; false for any other mob and before its first tick.
+	EndWitherSpawn func() bool
 	// SetItem puts st in a slot of what it wears and holds, and shows it.
 	SetItem func(slot int, st ItemStack)
 	// ClientDriven reports whether the player's client moves it, sitting on it.
@@ -606,7 +611,13 @@ func InsideMob(k inside.Key, m *Mob) *MobInside {
 		Brain: m.m, Gone: func() bool { return m.gone },
 		Worn: func(slot int) ItemStack { return m.items.stacks[slot] }, LeaveVillage: m.leaveVillage, EnchantArrow: m.enchantArrow, PushWithWeapon: func(p *Player) { m.weaponKnockback(p) },
 		SetInventorySlot: func(slot int, st ItemStack) { m.m.SetInventorySlot(slot, mobItem(st)) }, ClientDriven: m.clientDriven,
-		Apply: func() { m.apply(m.entity) }, SetItem: m.setItem, Metadata: m.metadata, Save: func() (chunk.Entity, bool) { return m.saveEntity(m.entity) }, Wear: m.wearItem,
+		Apply: func() { m.apply(m.entity) }, EndWitherSpawn: func() bool {
+			if m.wither == nil {
+				return false
+			}
+			m.wither.spawn = 0
+			return true
+		}, SetItem: m.setItem, Metadata: m.metadata, Save: func() (chunk.Entity, bool) { return m.saveEntity(m.entity) }, Wear: m.wearItem,
 		Touch: func(r *world.Region, lo, hi mgl32.Vec3) {
 			m.s.tickHazardsFrom(r, m, lo, hi, mgl32.Vec3{}, m.s.touching(r, lo, hi))
 		},
@@ -904,6 +915,8 @@ type ProjectileInside struct {
 	// Runs: r's region.
 	HitMob func(m *Mob, at mgl32.Vec3)
 	Fly    func(r *world.Region)
+	// Deflect is a hit of by that sends it off along dir. Runs: its region.
+	Deflect func(dir mgl32.Vec3, by *Player)
 	// TeleportOwner is what an ender pearl does to its thrower where it lands. Runs: r's region.
 	TeleportOwner func(r *world.Region, at mgl32.Vec3)
 }
@@ -915,6 +928,6 @@ func InsideProjectile(k inside.Key, t *Projectile) *ProjectileInside {
 	}
 	return &ProjectileInside{
 		FireTicks: &t.fireTicks, Start: func() mgl32.Vec3 { return t.start }, Power: &t.power, Pierce: &t.pierce, Punch: &t.punch, Gone: func() bool { return t.gone }, Add: t.add, TeleportOwner: t.teleportOwner,
-		HitMob: t.hitMob, Fly: func(r *world.Region) { t.fly(r, t.entity) },
+		Deflect: func(dir mgl32.Vec3, by *Player) { t.deflect(dir, by) }, HitMob: t.hitMob, Fly: func(r *world.Region) { t.fly(r, t.entity) },
 	}
 }
