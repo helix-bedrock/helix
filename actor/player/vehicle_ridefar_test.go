@@ -74,11 +74,18 @@ func testRideFar(t *testing.T, typ string) {
 		}
 	})
 	gone.Store(true)
+	// Each crosses in its own time, so ticks count only once all are there; one let off never comes.
 	ticks := 0
 	regiontest.Wait(t, d, far, func(r *world.Region) bool {
-		if e.Region() == r {
-			ticks++
+		if e.Region() != r {
+			return false
 		}
+		for _, p := range riders {
+			if v.riders().Has(p) && p.entity.Region() != r {
+				return false
+			}
+		}
+		ticks++
 		return ticks > 10
 	})
 	regiontest.Run(d, far, func(r *world.Region) {
