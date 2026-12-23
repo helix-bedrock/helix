@@ -9,6 +9,7 @@ import (
 	"github.com/helix-bedrock/helix-data/messagekey"
 	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/command"
+	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
 )
@@ -37,7 +38,7 @@ var setWorldSpawnSpec = command.Spec{
 // spawnPoint is /spawnpoint [player] [spawnPos].
 type spawnPoint struct {
 	Player   command.Optional[command.Targets]
-	SpawnPos command.Optional[command.BlockPosition]
+	SpawnPos command.Optional[command.Position]
 }
 
 // clearSpawnPoint is /clearspawnpoint [player].
@@ -47,7 +48,7 @@ type clearSpawnPoint struct {
 
 // setWorldSpawn is /setworldspawn [spawnPoint].
 type setWorldSpawn struct {
-	SpawnPoint command.Optional[command.BlockPosition]
+	SpawnPoint command.Optional[command.Position]
 }
 
 // Run gives every target a forced respawn point in the runner's dimension: the place given, at
@@ -62,7 +63,7 @@ func (c spawnPoint) Run(src command.Source, out *command.Output) {
 	names := make([]string, 0, len(list))
 	for _, p := range list {
 		if c.SpawnPos.Set {
-			at = c.SpawnPos.Value.Resolve(src)
+			at = world.BlockAt(c.SpawnPos.Value.Resolve(src))
 		} else {
 			feet := p.State().Position
 			at = cube.Pos{int(math.Floor(float64(feet[0]))), int(feet[1]), int(math.Floor(float64(feet[2])))}
@@ -115,7 +116,7 @@ func (c setWorldSpawn) Run(src command.Source, out *command.Output) {
 	}
 	var at cube.Pos
 	if c.SpawnPoint.Set {
-		at = c.SpawnPoint.Value.Resolve(src)
+		at = world.BlockAt(c.SpawnPoint.Value.Resolve(src))
 	} else {
 		pos := src.Position()
 		at[0], at[2] = int(math.Floor(float64(pos[0]))), int(math.Floor(float64(pos[2])))
