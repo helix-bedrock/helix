@@ -103,7 +103,7 @@ type Queued struct {
 // queued is what the mob's queue holds, for tests.
 func (m *Mob) queued() []Queued {
 	kinds := map[opKind]QueuedKind{opSound: QueuedSound, opSplash: QueuedSplash, opGameEvent: QueuedGameEvent}
-	var all []Queued
+	all := make([]Queued, 0, len(m.ops))
 	for _, o := range m.ops {
 		all = append(all, Queued{Kind: kinds[o.kind], Data: o.n, Name: o.name, At: o.at})
 	}
