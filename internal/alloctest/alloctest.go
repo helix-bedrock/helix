@@ -4,7 +4,11 @@
 // API: internal (a tool of the engine's own tests).
 package alloctest
 
-import "testing"
+import (
+	"runtime/debug"
+	"strconv"
+	"testing"
+)
 
 const (
 	// runs is how many calls one measurement averages over.
@@ -25,4 +29,22 @@ func PerCall(fn func()) float64 {
 		least = min(least, testing.AllocsPerRun(runs, fn))
 	}
 	return least
+}
+
+// raceSetting is the build setting go test -race leaves in a test's program.
+const raceSetting = "-race"
+
+// RaceDetector reports whether the race detector is on. sync.Pool then drops some of what is put
+// back, so counting allocations means nothing.
+func RaceDetector() bool {
+	info, ok := debug.ReadBuildInfo()
+	if !ok {
+		return false
+	}
+	for _, set := range info.Settings {
+		if set.Key == raceSetting {
+			return set.Value == strconv.FormatBool(true)
+		}
+	}
+	return false
 }

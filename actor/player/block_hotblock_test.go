@@ -91,9 +91,9 @@ func TestHurtingBlockNearMatchesCells(t *testing.T) {
 
 // TestHurtingBlockNearCost times the hot-block search for a cow-sized box on stone, as every
 // mob runs it each tick, with the palette search and with every block read (go test -v shows
-// both). The palette search must not allocate, which the race detector hides (alloctest.RaceDetector).
+// both). The palette search must not allocate, which the race detector hides (alloctest.RaceDetector). Not
+// parallel: other tests' allocations would count too.
 func TestHurtingBlockNearCost(t *testing.T) {
-	t.Parallel()
 	if testing.Short() {
 		t.Skip("timing")
 	}
@@ -102,8 +102,8 @@ func TestHurtingBlockNearCost(t *testing.T) {
 	lo := mgl32.Vec3{7.55, float32(y + 1), 7.55}
 	hi := lo.Add(mgl32.Vec3{0.9, 1.3, 0.9})
 	onRegion(d, func(r *world.Region) {
+		allocs := alloctest.PerCall(func() { p.s.hurtingBlockNear(r, lo, hi) })
 		palette := testing.Benchmark(func(b *testing.B) {
-			b.ReportAllocs()
 			for b.Loop() {
 				p.s.hurtingBlockNear(r, lo, hi)
 			}
@@ -113,9 +113,9 @@ func TestHurtingBlockNearCost(t *testing.T) {
 				p.s.hurtingBlockNearCells(r, lo, hi)
 			}
 		})
-		t.Logf("palette search %d ns/op, %d allocs/op; every block %d ns/op", palette.NsPerOp(), palette.AllocsPerOp(), cells.NsPerOp())
-		if palette.AllocsPerOp() != 0 && !alloctest.RaceDetector {
-			t.Errorf("palette search allocates %d times per op", palette.AllocsPerOp())
+		t.Logf("palette search %d ns/op, %v allocs/op; every block %d ns/op", palette.NsPerOp(), allocs, cells.NsPerOp())
+		if allocs != 0 && !alloctest.RaceDetector() {
+			t.Errorf("palette search allocates %v times per op", allocs)
 		}
 	})
 }

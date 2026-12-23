@@ -22,6 +22,8 @@ import (
 func TestTridentEnchantments(t *testing.T) {
 	t.Parallel()
 	w := playertest.OpenFloor(t)
+	// The golem hits back, which must not end the throws.
+	w.HostIn.Difficulty(player.DifficultyPeaceful)
 	p := w.Player
 	tri := player.ItemStack{Name: itemname.Trident, Count: 1}
 	throw := func(item player.ItemStack, water bool) (lost float32, back bool) {
