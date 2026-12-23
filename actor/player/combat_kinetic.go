@@ -45,6 +45,9 @@ const kineticSpeedScale = 20
 // may stick out of its position this far.
 const kineticSearch = 3
 
+// cooldownAttack is the type of an item cooldown that starts with an attack, not with a use.
+const cooldownAttack = "attack"
+
 // kineticDef is the minecraft:kinetic_weapon JSON.
 type kineticDef struct {
 	Delay            int32                   `json:"delay"`
@@ -113,7 +116,7 @@ func loadKinetic() (spearItems, error) {
 		if c.Swing != nil {
 			out.swing[name] = *c.Swing
 		}
-		if cd := c.Cooldown; cd != nil && cd.Type == "attack" {
+		if cd := c.Cooldown; cd != nil && cd.Type == cooldownAttack {
 			out.cooldown[name] = attackCooldown{Category: cd.Category, Ticks: int32(cd.Duration * ticksPerSecond)}
 		}
 		k := c.Kinetic

@@ -6,10 +6,12 @@ import (
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
+	"github.com/helix-bedrock/world/nbtkey"
 
 	"github.com/helix-bedrock/helix-data/blockname"
 
 	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // Brewing stands, from BDS 1.26.60's BrewingStandBlockActor (tick,
@@ -42,16 +44,16 @@ const (
 )
 
 // bottleStates are the block states that show a bottle in slots 1 to 3.
-var bottleStates = [3]string{"brewing_stand_slot_a_bit", "brewing_stand_slot_b_bit", "brewing_stand_slot_c_bit"}
+var bottleStates = [3]string{statename.BrewingStandSlotABit, statename.BrewingStandSlotBBit, statename.BrewingStandSlotCBit}
 
 // potionItems are BDS's potion items, which hoppers put in the
 // bottle slots.
 var potionItems = map[string]bool{
-	itemname.Potion: true, "minecraft:splash_potion": true, "minecraft:lingering_potion": true,
+	itemname.Potion: true, itemname.SplashPotion: true, itemname.LingeringPotion: true,
 }
 
 // brewingStandSpec is the brewing stand's machine spec.
-var brewingStandSpec = &machineSpec{id: "BrewingStand", size: brewSize, window: byte(protocol.ContainerTypeBrewingStand), brewing: true}
+var brewingStandSpec = &machineSpec{id: nbtkey.BlockEntityBrewingStand, size: brewSize, window: byte(protocol.ContainerTypeBrewingStand), brewing: true}
 
 // BrewingStand is the brewing part of a brewing stand's block entity: its fuel and how far the
 // brew is. Get it with [Chest.BrewingStand]. Runs: owner of its chunk.

@@ -91,8 +91,8 @@ func (p *Player) feedMob(o *Mob) bool {
 
 // useFed uses up the held item a mob took, or swaps it for what it turns into.
 func (p *Player) useFed(result string) {
-	if name, isItem := itemByAux(result); result != "" && isItem {
-		p.takeFilled(ItemStack{Name: name, Count: 1, netID: p.s.stackIDs.Add(1)})
+	if result != "" {
+		p.takeFilled(p.turnedInto(result))
 	} else {
 		p.useUpHeld()
 	}

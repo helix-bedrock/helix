@@ -8,6 +8,7 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/component"
 	"github.com/helix-bedrock/entity/state"
+	"github.com/helix-bedrock/helix-data/messagekey"
 	"github.com/helix-bedrock/helix/actor/mob"
 	"github.com/helix-bedrock/helix/block/blockuse"
 	"github.com/helix-bedrock/helix/game/daytime"
@@ -86,7 +87,7 @@ func (p *Player) trySleep(r *world.Region, head cube.Pos, setSpawn bool) {
 	b, _ := r.Block(head, 0)
 	if blockuse.BedIsOccupied(blocks, b) {
 		if p.s.sleeperAt(r, head, p) {
-			p.tell("tile.bed.occupied")
+			p.tell(messagekey.TileBedOccupied)
 			return
 		}
 		p.setOccupied(r, head, false)
@@ -170,7 +171,7 @@ func (p *Player) sleepCheck(r *world.Region, head cube.Pos, setSpawn bool) int {
 		return sleepObstructed
 	}
 	if setSpawn && p.setBedSpawn(head) {
-		p.tell("tile.bed.respawnSet")
+		p.tell(messagekey.TileBedRespawnSet)
 	}
 	if p.s.clock != nil {
 		if daytime.SkyDarken(p.s.clock.Time(), p.s.clock.Cycle(), p.s.Rain(nil), p.s.Thunder(nil)) < minSkyDarken {

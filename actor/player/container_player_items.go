@@ -63,7 +63,7 @@ func (inv *playerItems) offload(s *Host) {
 // load reads the items BDS saved: Inventory and PlayerUIItems by their
 // Slot, Armor and Offhand in order. Each stack gets a network ID.
 func (inv *playerItems) load(data map[string]any, ids func() int32) {
-	for _, m := range compounds(data["Inventory"]) {
+	for _, m := range compounds(data[nbtkey.PlayerInventory]) {
 		if slot, ok := m[nbtkey.Slot].(uint8); ok && int(slot) < inventorySize {
 			inv.main[slot] = withID(itemFromNBT(m), ids)
 		}
@@ -76,17 +76,17 @@ func (inv *playerItems) load(data map[string]any, ids func() int32) {
 	if l := compounds(data[nbtkey.Offhand]); len(l) > 0 {
 		inv.offhand[0] = withID(itemFromNBT(l[0]), ids)
 	}
-	for _, m := range compounds(data["PlayerUIItems"]) {
+	for _, m := range compounds(data[nbtkey.PlayerUIItems]) {
 		if slot, ok := m[nbtkey.Slot].(uint8); ok && int(slot) < uiSize {
 			inv.ui[slot] = withID(itemFromNBT(m), ids)
 		}
 	}
-	for _, m := range compounds(data["EnderChestInventory"]) {
+	for _, m := range compounds(data[nbtkey.PlayerEnderChest]) {
 		if slot, ok := m[nbtkey.Slot].(uint8); ok && int(slot) < chestSize {
 			inv.ender[slot] = withID(itemFromNBT(m), ids)
 		}
 	}
-	if held, ok := data["SelectedInventorySlot"].(int32); ok && held >= 0 && held < hotbarSize {
+	if held, ok := data[nbtkey.PlayerSelectedSlot].(int32); ok && held >= 0 && held < hotbarSize {
 		inv.held = uint8(held)
 	}
 }
@@ -171,11 +171,11 @@ func (inv *playerItems) save(data map[string]any) {
 			ender = append(ender, s.nbt(i, true))
 		}
 	}
-	data["EnderChestInventory"] = ender
-	data["Inventory"], data[nbtkey.Armor], data["PlayerUIItems"] = main, armor, ui
+	data[nbtkey.PlayerEnderChest] = ender
+	data[nbtkey.PlayerInventory], data[nbtkey.Armor], data[nbtkey.PlayerUIItems] = main, armor, ui
 	data[nbtkey.Offhand] = []any{inv.offhand[0].nbt(0, false)}
 	data[nbtkey.Mainhand] = []any{inv.Held().nbt(0, false)}
-	data["SelectedInventorySlot"] = int32(inv.held)
+	data[nbtkey.PlayerSelectedSlot] = int32(inv.held)
 }
 
 // handleMobEquipment selects a hotbar slot. Only the choice of slot is

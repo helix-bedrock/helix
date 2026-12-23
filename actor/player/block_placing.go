@@ -7,6 +7,7 @@ import (
 	"github.com/helix-bedrock/helix-data/blockfamily"
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/helix-data/messagekey"
 	"github.com/helix-bedrock/helix/block/attach"
 	"github.com/helix-bedrock/helix/block/blockuse"
 	"github.com/helix-bedrock/helix/block/fall"
@@ -195,7 +196,7 @@ func (p *Player) mayUseBlockItem(held ItemStack) bool {
 		return false
 	}
 	if attach.WorldBuilder.Of(blocks, block) && (!a.Flag(AbilityOperatorCommands) || !p.creative()) {
-		p.MessageTranslated("item.worldbuilder.block.failed")
+		p.MessageTranslated(messagekey.ItemWorldbuilderBlockFailed)
 		return false
 	}
 	return true

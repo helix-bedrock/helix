@@ -238,6 +238,9 @@ func (t EntityTarget) sameItems(v *entityItems) bool {
 	return true
 }
 
+// slotInventory is the location of a filter for the slots of a chest an entity carries.
+const slotInventory = "slot.inventory"
+
 // count is how many of the items a filter asks for there are, by the rules of
 // EntityTarget.count.
 func (v *entityItems) count(f *command.ItemFilter) int32 {
@@ -253,7 +256,7 @@ func (v *entityItems) count(f *command.ItemFilter) int32 {
 			v.slots[i].add(f, i-first, &n)
 		}
 	}
-	if f.Location == "" || f.Location == "slot.inventory" {
+	if f.Location == "" || f.Location == slotInventory {
 		for i := range v.chest {
 			v.chest[i].add(f, i, &n)
 		}

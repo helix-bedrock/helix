@@ -6,7 +6,9 @@ import (
 	"fmt"
 	"math"
 	"slices"
-	"strings"
+
+	"github.com/helix-bedrock/entity/componentname"
+	"github.com/helix-bedrock/helix-data/identifier"
 
 	"github.com/go-gl/mathgl/mgl32"
 
@@ -226,6 +228,9 @@ type bandwidth struct {
 // component: the type is something else, such as a mob.
 var ErrNone = errors.New("no projectile component")
 
+// anchorMiddle is the anchor of a projectile that leaves the middle of its shooter, not its eyes.
+const anchorMiddle = "middle"
+
 // Parse reads a spec from a definition. group is the component group that
 // holds the component, empty for the definition's own components.
 func Parse(id, group string, data []byte) (Spec, error) {
@@ -233,9 +238,9 @@ func Parse(id, group string, data []byte) (Spec, error) {
 	if err := json.Unmarshal(data, &d); err != nil {
 		return Spec{}, fmt.Errorf("projectile %s: %w", id, err)
 	}
-	raw, ok := d.Entity.Components["minecraft:projectile"]
+	raw, ok := d.Entity.Components[componentname.Projectile]
 	if group != "" {
-		raw, ok = d.Entity.Groups[group]["minecraft:projectile"]
+		raw, ok = d.Entity.Groups[group][componentname.Projectile]
 	}
 	if !ok {
 		return Spec{}, fmt.Errorf("projectile %s: group %q: %w", id, group, ErrNone)
@@ -245,14 +250,14 @@ func Parse(id, group string, data []byte) (Spec, error) {
 		return Spec{}, fmt.Errorf("projectile %s: %w", id, err)
 	}
 	var box collisionBox
-	if rawBox, has := d.Entity.Components["minecraft:collision_box"]; has {
+	if rawBox, has := d.Entity.Components[componentname.CollisionBox]; has {
 		if err := json.Unmarshal(rawBox, &box); err != nil {
 			return Spec{}, fmt.Errorf("projectile %s: %w", id, err)
 		}
 	}
 	band := bandwidth{}
 	band.Default.Dropped, band.Default.Far = MoveDropped, MoveFar
-	if rawBand, has := d.Entity.Components["minecraft:conditional_bandwidth_optimization"]; has {
+	if rawBand, has := d.Entity.Components[componentname.ConditionalBandwidthOptimization]; has {
 		if err := json.Unmarshal(rawBand, &band); err != nil {
 			return Spec{}, fmt.Errorf("projectile %s: %w", id, err)
 		}
@@ -267,7 +272,7 @@ func Parse(id, group string, data []byte) (Spec, error) {
 		AngleOffset: c.AngleOffset, SplashPotion: c.OnHit.Thrown != nil, SplashRange: splashRange,
 		DouseFire: c.OnHit.Douse != nil,
 	}
-	_, s.PushableByBlock = d.Entity.Components["minecraft:pushable_by_block"]
+	_, s.PushableByBlock = d.Entity.Components[componentname.PushableByBlock]
 	if me := c.OnHit.MobEffect; me != nil {
 		for _, e := range me.Effects {
 			s.HitEffects = append(s.HitEffects, HitEffect{Name: e.Effect, Amplifier: e.Amplifier, Easy: e.Easy, Normal: e.Normal, Hard: e.Hard})
@@ -326,13 +331,10 @@ func Parse(id, group string, data []byte) (Spec, error) {
 	}
 	s.ReflectOnHurt = c.ReflectOnHurt
 	for _, name := range c.Ignored {
-		if !strings.Contains(name, ":") {
-			name = "minecraft:" + name
-		}
-		s.Ignores = append(s.Ignores, name)
+		s.Ignores = append(s.Ignores, identifier.Full(name))
 	}
 	s.Hittable = hittable[id]
-	s.FromBody = c.Anchor == "middle"
+	s.FromBody = c.Anchor == anchorMiddle
 	s.ReflectTicks = int32(math.Floor(float64(c.ReflectImmunity * reflectTicksPerSecond)))
 	if p := c.OnHit.Particle; p != nil {
 		s.Particle, s.ParticleCount, s.ParticleOnEntity, s.ParticleOnOther = p.Type, p.Count, p.OnEntity, p.OnOther
@@ -354,7 +356,7 @@ func Parse(id, group string, data []byte) (Spec, error) {
 	if c.OnHit.WindBurst != nil {
 		s.WindBurst = true
 		var ex explodeComponent
-		if raw, has := d.Entity.Components["minecraft:explode"]; has {
+		if raw, has := d.Entity.Components[componentname.Explode]; has {
 			if err := json.Unmarshal(raw, &ex); err != nil {
 				return Spec{}, fmt.Errorf("projectile %s: %w", id, err)
 			}
@@ -363,7 +365,7 @@ func Parse(id, group string, data []byte) (Spec, error) {
 	}
 	if ev := c.OnHit.Event; ev != nil {
 		for _, g := range d.Entity.Events[ev.Trigger.Event].Add.Groups {
-			raw, has := d.Entity.Groups[g]["minecraft:explode"]
+			raw, has := d.Entity.Groups[g][componentname.Explode]
 			if !has {
 				continue
 			}

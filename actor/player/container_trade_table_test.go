@@ -1,6 +1,12 @@
 package player
 
-import "testing"
+import (
+	"io/fs"
+	"testing"
+
+	"github.com/helix-bedrock/helix-data/data/files"
+	"github.com/helix-bedrock/helix-data/itemname"
+)
 
 // tradeJSON is a table of one tier with one group: its keys before the trades, and the trades.
 func tradeJSON(group, trades string) string {
@@ -48,5 +54,59 @@ func TestParseTradeTableDefaults(t *testing.T) {
 	}
 	if q := e.Gives[0].Quantity; q != (tradeRange{1, 1}) {
 		t.Errorf("give quantity %v, want 1", q)
+	}
+}
+
+// TestTradeItems checks that every item of the trade tables is an item of today, and what the old names
+// with an aux value mean.
+func TestTradeItems(t *testing.T) {
+	h := testPlayer(t).s
+	var check func(table string, items []tradeItem)
+	check = func(table string, items []tradeItem) {
+		for _, it := range items {
+			check(table, it.Choice)
+			if it.Item == "" {
+				continue
+			}
+			name, aux := namedItem(it.Item)
+			if _, ok := h.tradeItem(name, aux, 1); !ok {
+				t.Errorf("%s: there is no item %s (%s %d)", table, it.Item, name, aux)
+			}
+		}
+	}
+	err := fs.WalkDir(files.Files(), "vanilla/trading", func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		raw, err := fs.ReadFile(files.Files(), path)
+		if err != nil {
+			return err
+		}
+		table, err := parseTradeTable(raw)
+		if err != nil {
+			return err
+		}
+		for _, tier := range table.Tiers {
+			for _, g := range tier.Groups {
+				for _, e := range g.Trades {
+					check(path, e.Wants)
+					check(path, e.Gives)
+				}
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for old, want := range map[string]ItemStack{
+		"minecraft:bucket:2": {Name: itemname.CodBucket}, "bucket:10": {Name: itemname.LavaBucket}, "bucket": {Name: itemname.Bucket},
+		"minecraft:dye:4": {Name: itemname.LapisLazuli}, "minecraft:emptyMap": {Name: itemname.EmptyMap},
+		"minecraft:potion:8": {Name: itemname.Potion, Meta: 8}, "minecraft:carrotonastick": {Name: itemname.CarrotOnAStick},
+		"my:own:3": {Name: "my:own", Meta: 3}, "my:own": {Name: "my:own"},
+	} {
+		if name, aux := namedItem(old); name != want.Name || aux != want.Meta {
+			t.Errorf("%s is %s %d, want %s %d", old, name, aux, want.Name, want.Meta)
+		}
 	}
 }

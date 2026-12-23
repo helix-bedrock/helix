@@ -560,6 +560,9 @@ const SpawnBonusName = moved.SpawnBonusName
 // SpawnBonusRange is mob.SpawnBonusRange.
 const SpawnBonusRange = moved.SpawnBonusRange
 
+// SpawnBorn is mob.SpawnBorn.
+const SpawnBorn = moved.SpawnBorn
+
 // SpawnHooks is mob.SpawnHooks.
 type SpawnHooks = moved.SpawnHooks
 
@@ -567,6 +570,9 @@ type SpawnHooks = moved.SpawnHooks
 func SpawnInit(a0 string, a1 string) (definition.InitMethod, string, bool) {
 	return moved.SpawnInit(a0, a1)
 }
+
+// SpawnSummoned is mob.SpawnSummoned.
+const SpawnSummoned = moved.SpawnSummoned
 
 // SplashData is mob.SplashData.
 func SplashData(a0 float32, a1 float32, a2 float32) int32 { return moved.SplashData(a0, a1, a2) }

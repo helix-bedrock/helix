@@ -180,9 +180,9 @@ func (s *Host) captureChunk(r *world.Region, c *structureCapture, lo, hi cube.Po
 						}
 						list := make([]any, len(ticks))
 						for k, d := range ticks {
-							list[k] = map[string]any{"tick_delay": d}
+							list[k] = map[string]any{nbtkey.TickDelay: d}
 						}
-						data["tick_queue_data"] = list
+						data[nbtkey.TickQueueData] = list
 					}
 					if data != nil {
 						t.PositionData[i] = data
@@ -554,10 +554,10 @@ func (pl *structurePlacement) placeCell(r *world.Region, i int32, pos cube.Pos) 
 			r.SendBlockEntity(pos)
 		}
 	}
-	if list, ok := data["tick_queue_data"].([]any); ok {
+	if list, ok := data[nbtkey.TickQueueData].([]any); ok {
 		for _, e := range list {
 			if m, ok := e.(map[string]any); ok {
-				delay, _ := m["tick_delay"].(int32)
+				delay, _ := m[nbtkey.TickDelay].(int32)
 				r.ScheduleTick(pos, b0, delay, 0)
 			}
 		}

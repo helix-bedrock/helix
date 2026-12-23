@@ -7,6 +7,7 @@ import (
 	"github.com/helix-bedrock/world/cube"
 
 	"github.com/helix-bedrock/helix-data/entityname"
+	"github.com/helix-bedrock/helix-data/identifier"
 )
 
 // Infested blocks (infested stone, cobblestone, the stone bricks and deepslate): breaking one
@@ -18,9 +19,12 @@ import (
 // Not checked against BDS: /fill and /setblock replacing one, and the 1.26.70 build (read
 // in 1.21.3).
 
+// infestedPrefix starts the name of every infested block.
+const infestedPrefix = identifier.Prefix + "infested_"
+
 // infestedBlock reports whether name is an infested block.
 func infestedBlock(name string) bool {
-	return strings.HasPrefix(name, "minecraft:infested_")
+	return strings.HasPrefix(name, infestedPrefix)
 }
 
 // releaseSilverfish lets the silverfish out of block, broken at pos, when it is an infested

@@ -21,6 +21,20 @@ const (
 	teleportCount    = int32(128)
 )
 
+// The fields of a teleport's trail of particles: from where to where, how far they stray, their speed and number.
+const (
+	trailKeyStartx     = "Startx"
+	trailKeyStarty     = "Starty"
+	trailKeyStartz     = "Startz"
+	trailKeyEndx       = "Endx"
+	trailKeyEndy       = "Endy"
+	trailKeyEndz       = "Endz"
+	trailKeyVariationx = "Variationx"
+	trailKeyVariationy = "Variationy"
+	trailKeyDirScale   = "DirScale"
+	trailKeyCount      = "Count"
+)
+
 // Teleported implements mob.TeleportHooks: the trail for those who see where the mob
 // arrived, LevelEvent 1018 where it left, the teleport game event there, and 1018 again
 // where it arrived unless it is silent.
@@ -34,9 +48,9 @@ func (m *Mob) Teleported(o *mob.Mob, from behavior.Vec3) {
 	end := world.BlockAt(to)
 	w, h := o.Size()
 	if pk := levelEventGeneric(packet.LevelEventParticlesTeleportTrail, map[string]any{
-		"Startx": start[0], "Starty": start[1], "Startz": start[2],
-		"Endx": float32(end[0]) + 0.5, "Endy": float32(end[1]) + 0.5, "Endz": float32(end[2]) + 0.5,
-		"Variationx": w, "Variationy": h, "DirScale": float32(teleportDirScale), "Count": teleportCount,
+		trailKeyStartx: start[0], trailKeyStarty: start[1], trailKeyStartz: start[2],
+		trailKeyEndx: float32(end[0]) + 0.5, trailKeyEndy: float32(end[1]) + 0.5, trailKeyEndz: float32(end[2]) + 0.5,
+		trailKeyVariationx: w, trailKeyVariationy: h, trailKeyDirScale: float32(teleportDirScale), trailKeyCount: teleportCount,
 	}); pk != nil {
 		r.Broadcast(end, pk, nil)
 	}
@@ -95,13 +109,13 @@ func (m *Mob) SpawnEntity(o *mob.Mob, typ, event, method string) *mob.Mob {
 	pos := mglVec(o.Pos())
 	_, yaw, _, _ := o.Rotation()
 	switch method {
-	case "born":
+	case mob.SpawnBorn:
 		pos = mgl32.Vec3{
 			float32(math.Floor(float64(pos[0]))) + 0.5,
 			float32(math.Floor(float64(pos[1]))) + 0.5,
 			float32(math.Floor(float64(pos[2]))) + 0.5,
 		}
-	case "summoned":
+	case mob.SpawnSummoned:
 		yaw = 0
 	}
 	c, ok := m.s.newMob(typ, pos, yaw, init, ev)

@@ -59,25 +59,34 @@ const (
 	boatTraceTicks = 40
 )
 
+// boatItems is a wood's boat and its boat with a chest.
+type boatItems struct{ plain, chest string }
+
 // boatWoods are the boat items by their wood number, as BDS registers BoatItem and
 // ChestBoatItem and the boat's Variant counts. Poplar is behind an experiment.
-var boatWoods = [...]string{"oak", "spruce", "birch", "jungle", "acacia", "dark_oak", "mangrove", "bamboo", "cherry", "pale_oak", "poplar"}
+var boatWoods = [...]boatItems{
+	{plain: itemname.OakBoat, chest: itemname.OakChestBoat},
+	{plain: itemname.SpruceBoat, chest: itemname.SpruceChestBoat},
+	{plain: itemname.BirchBoat, chest: itemname.BirchChestBoat},
+	{plain: itemname.JungleBoat, chest: itemname.JungleChestBoat},
+	{plain: itemname.AcaciaBoat, chest: itemname.AcaciaChestBoat},
+	{plain: itemname.DarkOakBoat, chest: itemname.DarkOakChestBoat},
+	{plain: itemname.MangroveBoat, chest: itemname.MangroveChestBoat},
+	{plain: itemname.BambooRaft, chest: itemname.BambooChestRaft},
+	{plain: itemname.CherryBoat, chest: itemname.CherryChestBoat},
+	{plain: itemname.PaleOakBoat, chest: itemname.PaleOakChestBoat},
+	{plain: itemname.PoplarBoat, chest: itemname.PoplarChestBoat},
+}
 
 // boatItemName is the item of a boat of wood, with a chest or not.
 func boatItemName(wood int32, chest bool) string {
 	if wood < 0 || int(wood) >= len(boatWoods) {
 		wood = 0
 	}
-	if wood == woodBamboo {
-		if chest {
-			return itemname.BambooChestRaft
-		}
-		return itemname.BambooRaft
-	}
 	if chest {
-		return "minecraft:" + boatWoods[wood] + "_chest_boat"
+		return boatWoods[wood].chest
 	}
-	return "minecraft:" + boatWoods[wood] + "_boat"
+	return boatWoods[wood].plain
 }
 
 // boatItem reports which boat the item called name places: its wood and whether it has a
@@ -187,9 +196,12 @@ func (s *Host) newBoat(wood int32, chest bool) *Boat {
 	return b
 }
 
+// chestBoatID names a chest boat's container.
+const chestBoatID = "ChestBoat"
+
 // chestBoatSlots are a chest boat's: entities/chest_boat.json's inventory, 27 slots of
 // container type chest_boat. BDS opens them as a plain container, as a chest cart.
-var chestBoatSlots = &machineSpec{id: "ChestBoat", size: chestSize, window: byte(protocol.ContainerTypeChestBoat)}
+var chestBoatSlots = &machineSpec{id: chestBoatID, size: chestSize, window: byte(protocol.ContainerTypeChestBoat)}
 
 // boatRideRules is the rideable of can_ride_default or can_ride_bamboo. Every family the
 // second seats' rotate_rider_by names turns by -90, players among them; Helix seats only

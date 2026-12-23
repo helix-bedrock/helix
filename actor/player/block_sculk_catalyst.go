@@ -167,7 +167,7 @@ func (s *Host) bloomCatalyst(r *world.Region, pos cube.Pos) {
 		r.UpdateNeighbours(pos)
 	}
 	r.ScheduleTick(pos, on, catalystBloomTicks, 0)
-	tags := map[string]any{"originX": int32(pos[0]), "originY": int32(pos[1]), "originZ": int32(pos[2])} //nolint:gosec // block coordinates fit int32
+	tags := sculkOrigin(pos)
 	if pk := levelEventGeneric(packet.LevelEventSculkCatalystBloom, tags); pk != nil {
 		r.Broadcast(pos, pk, nil)
 	}

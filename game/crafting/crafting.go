@@ -201,8 +201,22 @@ type Table struct {
 	made map[int32][]*Recipe
 }
 
+// The blocks that cook, by the tags of their recipes.
+const (
+	// BlockFurnace is the furnace.
+	BlockFurnace = "furnace"
+	// BlockBlastFurnace is the blast furnace.
+	BlockBlastFurnace = "blast_furnace"
+	// BlockSmoker is the smoker.
+	BlockSmoker = "smoker"
+	// BlockCampfire is the campfire.
+	BlockCampfire = "campfire"
+	// BlockSoulCampfire is the soul campfire.
+	BlockSoulCampfire = "soul_campfire"
+)
+
 // smeltBlocks are the blocks whose recipes take one item, looked up by that item.
-var smeltBlocks = map[string]bool{"furnace": true, "blast_furnace": true, "smoker": true, "campfire": true, "soul_campfire": true}
+var smeltBlocks = map[string]bool{BlockFurnace: true, BlockBlastFurnace: true, BlockSmoker: true, BlockCampfire: true, BlockSoulCampfire: true}
 
 // NewTable reads the shaped and shapeless recipes of a packet, those that keep an item's
 // data included. The rest of the packet

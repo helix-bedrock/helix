@@ -9,9 +9,12 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/helix-bedrock/helix/game/loot"
+
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/definition"
 	files "github.com/helix-bedrock/helix-data/data/files"
+	"github.com/helix-bedrock/helix-data/identifier"
 	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix/actor/mob"
 	"github.com/helix-bedrock/helix/world"
@@ -443,7 +446,7 @@ func (o *Mob) tradeStack(it tradeItem) (s ItemStack, mult float32, cost int32, o
 	} else if !o.m.Test(it.filter) {
 		return ItemStack{}, 0, 0, false
 	}
-	name, aux := tradeItemName(it.Item)
+	name, aux := namedItem(it.Item)
 	count := it.Quantity.Min
 	if it.Quantity.Max > count {
 		count += rnd.NextInt(it.Quantity.Max - count)
@@ -465,44 +468,6 @@ func (o *Mob) tradeStack(it tradeItem) (s ItemStack, mult float32, cost int32, o
 	return st, it.PriceMultiplier, cost, true
 }
 
-// tradeAliases are the old item names the vanilla trade tables still use, as BDS's item
-// registry aliases them: the name, or the name and aux value, to the item of today.
-var tradeAliases = map[string]string{
-	"minecraft:muttonraw":          itemname.Mutton,
-	"minecraft:map":                itemname.FilledMap,
-	"minecraft:turtle_shell_piece": itemname.TurtleScute,
-	"minecraft:speckled_melon":     itemname.GlisteringMelonSlice,
-	"minecraft:fish":               "minecraft:cod",
-	"minecraft:cooked_fish":        itemname.CookedCod,
-	"minecraft:clownfish":          itemname.TropicalFish,
-	"minecraft:horsearmorleather":  itemname.LeatherHorseArmor,
-	"minecraft:dye:0":              itemname.InkSac,
-	"minecraft:dye:4":              itemname.LapisLazuli,
-	"minecraft:bucket:2":           itemname.MilkBucket,
-	"minecraft:bucket:10":          itemname.LavaBucket,
-}
-
-// tradeItemName splits "minecraft:coal:0" into the item and its aux value, after the
-// aliases.
-func tradeItemName(s string) (string, int16) {
-	if !strings.Contains(s, ":") {
-		s = "minecraft:" + s
-	}
-	if a, ok := tradeAliases[s]; ok {
-		return a, 0
-	}
-	if i := strings.LastIndexByte(s, ':'); i > 0 && strings.Count(s, ":") >= 2 {
-		if n, err := strconv.Atoi(s[i+1:]); err == nil {
-			name := s[:i]
-			if a, ok := tradeAliases[name]; ok {
-				name = a
-			}
-			return name, int16(n) //nolint:gosec // aux values are small
-		}
-	}
-	return s, 0
-}
-
 // tradeItem makes a stack of a trade's item, a block item with its block.
 func (s *Host) tradeItem(name string, aux int16, count int32) (ItemStack, bool) {
 	if _, ok := s.reg.Items.ByName(name); !ok || count <= 0 {
@@ -520,12 +485,12 @@ func (s *Host) tradeItem(name string, aux int16, count int32) (ItemStack, bool) 
 // sets, 0 for none. random_dye is not built: its item stays plain.
 func (o *Mob) tradeFunction(st *ItemStack, f tradeFunction) int32 {
 	rnd := o.m.Rand()
-	switch strings.TrimPrefix(f.Function, "minecraft:") {
-	case "enchant_with_levels":
+	switch identifier.Short(f.Function) {
+	case loot.FunctionEnchantWithLevels:
 		*st = o.s.EnchantItem(*st, f.Levels.Min+rnd.NextInt(max(f.Levels.Max-f.Levels.Min, 0)+1), 0, f.Treasure)
-	case "random_aux_value":
+	case loot.FunctionRandomAuxValue:
 		st.Meta = int16(f.Values.Min + rnd.NextInt(max(f.Values.Max-f.Values.Min, 0)+1)) //nolint:gosec // aux values are small
-	case "set_potion":
+	case loot.FunctionSetPotion:
 		for id := int32(0); ; id++ {
 			p, ok := o.s.Potion(id)
 			if !ok {
@@ -533,15 +498,15 @@ func (o *Mob) tradeFunction(st *ItemStack, f tradeFunction) int32 {
 			}
 			if p.Name == f.ID {
 				st.Meta = int16(id) //nolint:gosec // potion IDs are small
-				if st.Name == "minecraft:arrow" {
+				if st.Name == itemname.Arrow {
 					st.Meta++
 				}
 				break
 			}
 		}
-	case "exploration_map":
+	case loot.FunctionExplorationMap:
 		*st = o.s.explorerMapItem(*st, f.Destination)
-	case "enchant_book_for_trading":
+	case loot.FunctionEnchantBookForTrading:
 		return o.enchantBookForTrading(st, f)
 	}
 	return 0
@@ -685,6 +650,38 @@ func (p *Player) sendTrade(o *Mob) {
 	})
 }
 
+// The keys of an offer, as saved and as sent.
+const (
+	// tradeKeyBuyA is the first item it asks for.
+	tradeKeyBuyA = "buyA"
+	// tradeKeyBuyB is the second item it asks for.
+	tradeKeyBuyB = "buyB"
+	// tradeKeySell is what it gives.
+	tradeKeySell = "sell"
+	// tradeKeyOfferTier is the level it opens at.
+	tradeKeyOfferTier = "tier"
+	// tradeKeyUses is how often it was used since the last restock.
+	tradeKeyUses = "uses"
+	// tradeKeyMaxUses is how often it can be used.
+	tradeKeyMaxUses = "maxUses"
+	// tradeKeyTraderExp is the experience the trader gets.
+	tradeKeyTraderExp = "traderExp"
+	// tradeKeyRewardExp is set when the player gets experience.
+	tradeKeyRewardExp = "rewardExp"
+	// tradeKeyDemand is how much its price rises with use.
+	tradeKeyDemand = "demand"
+	// tradeKeyCountA is the base count of the first item.
+	tradeKeyCountA = "buyCountA"
+	// tradeKeyCountB is the base count of the second item.
+	tradeKeyCountB = "buyCountB"
+	// tradeKeyMultiplierA is how much the first item's price moves.
+	tradeKeyMultiplierA = "priceMultiplierA"
+	// tradeKeyMultiplierB is how much the second item's price moves.
+	tradeKeyMultiplierB = "priceMultiplierB"
+	// tradeKeyNetID is the ID clients name the offer by; not saved.
+	tradeKeyNetID = "netId"
+)
+
 // offersTag is MerchantRecipeList's tag: the recipes and each tier's experience.
 func (o *Mob) offersTag(network bool) map[string]any { return offersTagOf(o.trades, network) }
 
@@ -693,16 +690,16 @@ func offersTagOf(t *villagerTrades, network bool) map[string]any {
 	recipes := make([]any, 0, len(t.offers))
 	for _, off := range t.offers {
 		m := map[string]any{
-			"buyA": off.buyA.nbt(0, false), "sell": off.sell.nbt(0, false),
-			"tier": off.tier, "uses": off.uses, "maxUses": off.maxUses, "traderExp": off.traderExp,
-			"rewardExp": boolByte(off.rewardExp), "demand": off.dem, "buyCountA": off.baseA, "buyCountB": off.baseB,
-			"priceMultiplierA": off.multA, "priceMultiplierB": off.multB,
+			tradeKeyBuyA: off.buyA.nbt(0, false), tradeKeySell: off.sell.nbt(0, false),
+			tradeKeyOfferTier: off.tier, tradeKeyUses: off.uses, tradeKeyMaxUses: off.maxUses, tradeKeyTraderExp: off.traderExp,
+			tradeKeyRewardExp: boolByte(off.rewardExp), tradeKeyDemand: off.dem, tradeKeyCountA: off.baseA, tradeKeyCountB: off.baseB,
+			tradeKeyMultiplierA: off.multA, tradeKeyMultiplierB: off.multB,
 		}
 		if !off.buyB.Empty() {
-			m["buyB"] = off.buyB.nbt(0, false)
+			m[tradeKeyBuyB] = off.buyB.nbt(0, false)
 		}
 		if network {
-			m["netId"] = off.netID
+			m[tradeKeyNetID] = off.netID
 		}
 		recipes = append(recipes, m)
 	}
@@ -943,19 +940,19 @@ func (o *Mob) readOffers(tag map[string]any) *villagerTrades {
 			continue
 		}
 		off := tradeOffer{netID: o.s.tradeIDs.Add(1)}
-		off.buyA = itemFromNBT(asMap(m["buyA"]))
-		off.buyB = itemFromNBT(asMap(m["buyB"]))
-		off.sell = itemFromNBT(asMap(m["sell"]))
-		off.tier, _ = m["tier"].(int32)
-		off.uses, _ = m["uses"].(int32)
-		off.maxUses, _ = m["maxUses"].(int32)
-		off.traderExp, _ = m["traderExp"].(int32)
-		off.dem, _ = m["demand"].(int32)
-		off.baseA, _ = m["buyCountA"].(int32)
-		off.baseB, _ = m["buyCountB"].(int32)
-		off.multA, _ = m["priceMultiplierA"].(float32)
-		off.multB, _ = m["priceMultiplierB"].(float32)
-		reward, _ := m["rewardExp"].(uint8)
+		off.buyA = itemFromNBT(asMap(m[tradeKeyBuyA]))
+		off.buyB = itemFromNBT(asMap(m[tradeKeyBuyB]))
+		off.sell = itemFromNBT(asMap(m[tradeKeySell]))
+		off.tier, _ = m[tradeKeyOfferTier].(int32)
+		off.uses, _ = m[tradeKeyUses].(int32)
+		off.maxUses, _ = m[tradeKeyMaxUses].(int32)
+		off.traderExp, _ = m[tradeKeyTraderExp].(int32)
+		off.dem, _ = m[tradeKeyDemand].(int32)
+		off.baseA, _ = m[tradeKeyCountA].(int32)
+		off.baseB, _ = m[tradeKeyCountB].(int32)
+		off.multA, _ = m[tradeKeyMultiplierA].(float32)
+		off.multB, _ = m[tradeKeyMultiplierB].(float32)
+		reward, _ := m[tradeKeyRewardExp].(uint8)
 		off.rewardExp = reward != 0
 		if off.buyA.Empty() || off.sell.Empty() {
 			continue

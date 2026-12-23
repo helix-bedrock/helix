@@ -19,6 +19,7 @@ import (
 	"github.com/helix-bedrock/helix-data/commandword"
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix-data/identifier"
+	"github.com/helix-bedrock/helix-data/itemname"
 )
 
 // Commands is the server's command manager, for registering commands at boot. Vanilla
@@ -444,9 +445,9 @@ func (h *Host) setUpCommands() {
 var unsummonable = map[string]bool{
 	entityname.AreaEffectCloud: true, entityname.BreezeWindChargeProjectile: true,
 	entityname.DragonFireball: true, entityname.EnderPearl: true, entityname.EyeOfEnderSignal: true,
-	"minecraft:falling_block": true, entityname.Fireball: true, entityname.FishingHook: true,
-	"minecraft:item": true, entityname.LingeringPotion: true, entityname.LlamaSpit: true,
-	entityname.OminousItemSpawner: true, "minecraft:painting": true, entityname.Player: true,
+	fallingBlockID: true, entityname.Fireball: true, entityname.FishingHook: true,
+	itemIdentifier: true, entityname.LingeringPotion: true, entityname.LlamaSpit: true,
+	entityname.OminousItemSpawner: true, itemname.Painting: true, entityname.Player: true,
 	entityname.ShulkerBullet: true, entityname.SmallFireball: true, entityname.ThrownTrident: true,
 	entityname.VillagerV2: true, entityname.WitherSkull: true, entityname.WitherSkullDangerous: true,
 	entityname.ZombieVillagerV2: true,

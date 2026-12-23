@@ -38,7 +38,7 @@ func (m *Mob) fillMetadata(md protocol.EntityMetadata) {
 	// the mob's ambient sound from it. minecraft:ambient_sound_interval overrides it below.
 	md[protocol.EntityDataKeyAmbientSoundInterval] = float32(8)
 	md[protocol.EntityDataKeyAmbientSoundIntervalRange] = float32(16)
-	md[protocol.EntityDataKeyAmbientSoundEventName] = "ambient"
+	md[protocol.EntityDataKeyAmbientSoundEventName] = ambientSound
 	if v, ok := mob.FlierAmbientInterval(m.m.Type()); ok {
 		md[protocol.EntityDataKeyAmbientSoundInterval] = v
 	}
@@ -73,7 +73,7 @@ func (m *Mob) spawnPackets(e *world.Entity) []packet.Packet {
 	a := m.currentAttrs()
 	m.sentAttrs, m.sentBody = a, m.bodyItem()
 	attrs := []protocol.AttributeValue{
-		{Name: "minecraft:health", Value: m.m.HealthValue(), Max: a.maxHealth},
+		{Name: attrHealthName, Value: m.m.HealthValue(), Max: a.maxHealth},
 		{Name: attrMovementName, Value: a.speed, Max: math.MaxFloat32},
 	}
 	// A rider's client jumps a horse it steers by the horse's jump strength.

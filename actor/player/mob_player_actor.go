@@ -2,6 +2,7 @@ package player
 
 import (
 	"github.com/helix-bedrock/entity/behavior"
+	"github.com/helix-bedrock/entity/family"
 	"github.com/helix-bedrock/helix/server/registry"
 )
 
@@ -34,7 +35,7 @@ func (a playerActor) Interacts() bool { return !a.p.spectating() }
 
 // HasFamily is the is_family test on the player's type_family (player,
 // mob), the same families mob filters give players.
-func (a playerActor) HasFamily(f string) bool { return f == "player" || f == "mob" }
+func (a playerActor) HasFamily(f string) bool { return f == family.Player || f == family.Mob }
 
 func (a playerActor) IsMob() bool { return true }
 

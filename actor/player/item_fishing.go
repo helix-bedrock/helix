@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/entity/componentname"
 	"github.com/helix-bedrock/helix/actor/projectile"
 	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/game/loot"
@@ -131,7 +132,7 @@ const (
 // waterAnimals are BDS's WaterAnimal actor types (ActorType 0x2300) a crowd of which
 // shortens the lure time.
 var waterAnimals = []string{
-	"minecraft:cod", "minecraft:salmon", "minecraft:pufferfish", entityname.Tropicalfish,
+	entityname.Cod, entityname.Salmon, entityname.Pufferfish, entityname.Tropicalfish,
 	entityname.Squid, entityname.GlowSquid, entityname.Dolphin,
 }
 
@@ -270,9 +271,9 @@ func (s *Host) hookTable(r *world.Region, at mgl32.Vec3) string {
 	if json.Unmarshal(t.Definition, &d) != nil {
 		return ""
 	}
-	raw := d.Entity.Components["minecraft:loot"]
+	raw := d.Entity.Components[componentname.Loot]
 	if s.biomeHasTag(r, world.BlockAt(at), biomeTagJungle) {
-		if g, has := d.Entity.Groups[hookJungleGroup]["minecraft:loot"]; has {
+		if g, has := d.Entity.Groups[hookJungleGroup][componentname.Loot]; has {
 			raw = g
 		}
 	}

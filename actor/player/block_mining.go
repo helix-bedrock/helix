@@ -145,14 +145,14 @@ func (m *mining) toolSpeed(b *BreakInfo) float32 {
 		return 1
 	}
 	switch it.Rule {
-	case "digger":
+	case data.ToolDigger:
 		if !m.hasTag(b.Name, it.Tag) {
 			return 1
 		}
 		b.Enchantable = true
 		b.Harvest = b.Harvest || m.tierAllows(b.Name, it.Tier)
 		return it.Speed
-	case "sword":
+	case data.ToolSword:
 		b.Harvest = b.Harvest || m.hasTag(b.Name, m.sword.tag)
 		switch {
 		case m.sword.speed15[b.Name]:
@@ -163,7 +163,7 @@ func (m *mining) toolSpeed(b *BreakInfo) float32 {
 			return 1.5
 		}
 		return 1
-	case "shears":
+	case data.ToolShears:
 		b.Harvest = b.Harvest || m.shears.canDestroy[b.Name] || m.hasTag(b.Name, m.shears.tag)
 		switch {
 		case m.shears.plus15[b.Name]:
@@ -177,7 +177,7 @@ func (m *mining) toolSpeed(b *BreakInfo) float32 {
 			return 2
 		}
 		return 1
-	case "mace":
+	case data.ToolMace:
 		b.Harvest = b.Harvest || m.hasTag(b.Name, m.maceTag)
 	}
 	return 1

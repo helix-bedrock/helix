@@ -240,14 +240,23 @@ const (
 	DamageWither DamageCause = mob.CauseWither
 )
 
+// The names of the attribute modifiers effects give, which clients are sent and players are saved with.
+const (
+	speedModifierName       = "MovementSpeed"
+	slownessModifierName    = "MovementSlowdown"
+	strengthModifierName    = "DamageBoost"
+	weaknessModifierName    = "Weakness"
+	healthBoostModifierName = "HealthBoost"
+)
+
 // vanillaEffects are BDS's effects. Haste and Conduit Power do not add up for breaking:
 // the higher one counts (Haste on a tie).
 func vanillaEffects() []Effect {
-	speed := []EffectModifier{{Attribute: attrMovementName, Amount: speedAmount, Operation: ModifierMultiplyTotal, ID: speedModifierID, Name: "MovementSpeed"}}
-	slow := []EffectModifier{{Attribute: attrMovementName, Amount: slownessAmount, Operation: ModifierMultiplyTotal, ID: slownessModifierID, Name: "MovementSlowdown"}}
-	strength := []EffectModifier{{Attribute: attrAttackDamageName, Amount: strengthModifierAmount, Operation: ModifierMultiplyTotal, ID: strengthModifierID, Name: "DamageBoost"}}
-	weakness := []EffectModifier{{Attribute: attrAttackDamageName, Amount: weaknessModifierAmount, Operation: ModifierAdd, ID: weaknessModifierID, Name: "Weakness"}}
-	boost := []EffectModifier{{Attribute: attrHealthName, Amount: healthBoostAmount, Operation: ModifierAdd, OnMax: true, ID: healthBoostModifierID, Name: "HealthBoost"}}
+	speed := []EffectModifier{{Attribute: attrMovementName, Amount: speedAmount, Operation: ModifierMultiplyTotal, ID: speedModifierID, Name: speedModifierName}}
+	slow := []EffectModifier{{Attribute: attrMovementName, Amount: slownessAmount, Operation: ModifierMultiplyTotal, ID: slownessModifierID, Name: slownessModifierName}}
+	strength := []EffectModifier{{Attribute: attrAttackDamageName, Amount: strengthModifierAmount, Operation: ModifierMultiplyTotal, ID: strengthModifierID, Name: strengthModifierName}}
+	weakness := []EffectModifier{{Attribute: attrAttackDamageName, Amount: weaknessModifierAmount, Operation: ModifierAdd, ID: weaknessModifierID, Name: weaknessModifierName}}
+	boost := []EffectModifier{{Attribute: attrHealthName, Amount: healthBoostAmount, Operation: ModifierAdd, OnMax: true, ID: healthBoostModifierID, Name: healthBoostModifierName}}
 	return []Effect{
 		{ID: EffectSpeed, Name: effectname.Speed, Description: messagekey.PotionMoveSpeed, Color: 0x33EBFF, Modifiers: speed},
 		{ID: EffectSlowness, Name: effectname.Slowness, Description: messagekey.PotionMoveSlowdown, Harmful: true, Color: 0x8BAFE0, Modifiers: slow},

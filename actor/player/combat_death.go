@@ -1,7 +1,8 @@
 package player
 
 import (
-	"strings"
+	"github.com/helix-bedrock/helix-data/identifier"
+	"github.com/helix-bedrock/helix-data/messagekey"
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix-data/blockname"
@@ -105,54 +106,54 @@ func deathMessage(src DamageSource, fall float32) string {
 	switch src.Cause {
 	case DamageFall:
 		if fall > deathFallHigh {
-			return "death.fell.accident.generic"
+			return messagekey.DeathFellAccidentGeneric
 		}
-		return "death.attack.fall"
+		return messagekey.DeathAttackFall
 	case DamageEntityExplosion:
 		if src.Attacker != nil || src.Name != "" {
-			return "death.attack.explosion.player"
+			return messagekey.DeathAttackExplosionPlayer
 		}
-		return "death.attack.explosion"
+		return messagekey.DeathAttackExplosion
 	case DamageEntityAttack, causeProjectile:
 		if src.Attacker != nil && src.Smash {
-			return "death.attack.maceSmash.player"
+			return messagekey.DeathAttackMaceSmashPlayer
 		}
 		if src.Attacker != nil {
-			return "death.attack.player"
+			return messagekey.DeathAttackPlayer
 		}
 		if src.Name != "" {
-			return "death.attack.mob"
+			return messagekey.DeathAttackMob
 		}
 	case DamageMagic:
 		if src.Attacker != nil || src.Name != "" {
-			return "death.attack.indirectMagic"
+			return messagekey.DeathAttackIndirectMagic
 		}
 	case DamageStarve:
-		return "death.attack.starve"
+		return messagekey.DeathAttackStarve
 	case DamageFire:
-		return "death.attack.inFire"
+		return messagekey.DeathAttackInFire
 	case DamageFireTick:
-		return "death.attack.onFire"
+		return messagekey.DeathAttackOnFire
 	case DamageLava:
-		return "death.attack.lava"
+		return messagekey.DeathAttackLava
 	case DamageContact:
 		if src.Block == blockname.SweetBerryBush {
-			return "death.attack.sweetBerry"
+			return messagekey.DeathAttackSweetBerry
 		}
 		if src.Block == blockname.Cactus {
-			return "death.attack.cactus"
+			return messagekey.DeathAttackCactus
 		}
 	case DamageMagma:
 		if src.Block != "" {
-			return "death.attack.magma"
+			return messagekey.DeathAttackMagma
 		}
 	}
 	if src.Attacker != nil || src.Name != "" {
 		switch src.Cause {
 		case causeThorns:
-			return "death.attack.thorns"
+			return messagekey.DeathAttackThorns
 		case DamageSonicBoom:
-			return "death.attack.sonicBoom.player"
+			return messagekey.DeathAttackSonicBoomPlayer
 		}
 	}
 	return worldDeathMessage(src.Cause)
@@ -215,40 +216,40 @@ func hoverName(s ItemStack) string {
 func worldDeathMessage(c DamageCause) string {
 	switch c {
 	case DamageSuffocation:
-		return "death.attack.inWall"
+		return messagekey.DeathAttackInWall
 	case DamageDrowning:
-		return "death.attack.drown"
+		return messagekey.DeathAttackDrown
 	case DamageBlockExplosion:
-		return "death.attack.explosion.by.bed"
+		return messagekey.DeathAttackExplosionByBed
 	case DamageVoid:
-		return "death.attack.outOfWorld"
+		return messagekey.DeathAttackOutOfWorld
 	case DamageMagic:
-		return "death.attack.magic"
+		return messagekey.DeathAttackMagic
 	case DamageWither:
-		return "death.attack.wither"
+		return messagekey.DeathAttackWither
 	case causeAnvil:
-		return "death.attack.anvil"
+		return messagekey.DeathAttackAnvil
 	case DamageFlyIntoWall:
-		return "death.attack.flyIntoWall"
+		return messagekey.DeathAttackFlyIntoWall
 	case DamageFireworks:
-		return "death.attack.fireworks"
+		return messagekey.DeathAttackFireworks
 	case DamageLightning:
-		return "death.attack.lightningBolt"
+		return messagekey.DeathAttackLightningBolt
 	case DamageFreezing:
-		return "death.attack.freeze"
+		return messagekey.DeathAttackFreeze
 	case causeStalactite:
-		return "death.attack.stalactite"
+		return messagekey.DeathAttackStalactite
 	case causeStalagmite:
-		return "death.attack.stalagmite"
+		return messagekey.DeathAttackStalagmite
 	case DamageSonicBoom:
-		return "death.attack.sonicBoom"
+		return messagekey.DeathAttackSonicBoom
 	}
-	return "death.attack.generic"
+	return messagekey.DeathAttackGeneric
 }
 
 // actorLocName is how BDS names an actor of typ in a death message: a translation of its type.
 func actorLocName(typ string) string {
-	return "%entity." + strings.TrimPrefix(typ, "minecraft:") + ".name"
+	return "%entity." + identifier.Short(typ) + ".name"
 }
 
 // displayName is the mob's name in a death message.

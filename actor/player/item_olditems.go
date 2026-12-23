@@ -1,8 +1,11 @@
 package player
 
 import (
+	"strconv"
+	"strings"
 	"sync"
 
+	"github.com/helix-bedrock/helix-data/identifier"
 	"github.com/helix-bedrock/world/chunk"
 	"github.com/helix-bedrock/world/itemupgrader"
 	"github.com/helix-bedrock/world/nbtkey"
@@ -43,6 +46,22 @@ var oldItemTables = sync.OnceValue(func() *oldItems {
 	}
 	return &oldItems{items: items, blocks: blocks}
 })
+
+// namedItem is the current item and aux value of a name in the game's data, which may be one of long ago,
+// leave out the namespace and end in an aux value: "bucket:2" is a bucket of cod.
+func namedItem(s string) (string, int16) {
+	var aux int16
+	if i := strings.LastIndexByte(s, ':'); i >= 0 {
+		if n, err := strconv.ParseInt(s[i+1:], 10, 16); err == nil {
+			s, aux = s[:i], int16(n)
+		}
+	}
+	s = identifier.Full(s)
+	if t := oldItemTables(); t != nil {
+		return t.items.Upgrade(s, aux)
+	}
+	return s, aux
+}
 
 // savedItemName is the name in a saved item, or the name its number stood for.
 func savedItemName(m map[string]any) string {

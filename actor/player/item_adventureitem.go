@@ -2,8 +2,8 @@ package player
 
 import (
 	"slices"
-	"strings"
 
+	"github.com/helix-bedrock/helix-data/identifier"
 	"github.com/helix-bedrock/world/nbtkey"
 )
 
@@ -64,10 +64,7 @@ func (s ItemStack) withBlockList(key string, blocks []string) ItemStack {
 // are minecraft's.
 func listsBlock(list []string, name string) bool {
 	return slices.ContainsFunc(list, func(b string) bool {
-		if !strings.Contains(b, ":") {
-			b = "minecraft:" + b
-		}
-		return b == name
+		return identifier.Full(b) == name
 	})
 }
 

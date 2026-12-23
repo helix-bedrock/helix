@@ -6,6 +6,7 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/game/loot"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
@@ -190,7 +191,7 @@ func blockStateNumber(states map[string]any, name string) (int32, bool) {
 	case string:
 		// Seagrass's type is the only text state a rule reads, and only
 		// against BDS's first value, "default".
-		if v == "default" {
+		if v == statename.ValueDefault {
 			return 0, true
 		}
 		return 1, true

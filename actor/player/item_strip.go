@@ -3,6 +3,7 @@ package player
 import (
 	"strings"
 
+	"github.com/helix-bedrock/helix-data/identifier"
 	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/game/gameevent"
 	"github.com/helix-bedrock/helix/world"
@@ -26,11 +27,11 @@ const (
 
 // strippedName is the block name strips into, "" for a block that does not strip.
 func (s *Host) strippedName(name string) string {
-	base, ok := strings.CutPrefix(name, "minecraft:")
-	if !ok || strings.HasPrefix(base, strippedPrefix) {
+	base := identifier.Short(name)
+	if !identifier.Vanilla(name) || strings.HasPrefix(base, strippedPrefix) {
 		return ""
 	}
-	stripped := "minecraft:" + strippedPrefix + base
+	stripped := identifier.Prefix + strippedPrefix + base
 	if _, ok := s.reg.Blocks.Block(stripped); !ok {
 		return ""
 	}

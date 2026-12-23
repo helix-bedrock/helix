@@ -55,8 +55,16 @@ func (m *Mob) savePortalArrival(data map[string]any) {
 	if a.end {
 		end = 1
 	}
-	data[mobKeyPortalArrival] = map[string]any{"End": end, "X": a.target[0], "Y": a.target[1], "Z": a.target[2]}
+	data[mobKeyPortalArrival] = map[string]any{arrivalKeyEnd: end, arrivalKeyX: a.target[0], arrivalKeyY: a.target[1], arrivalKeyZ: a.target[2]}
 }
+
+// The fields of a saved arrival: the End as its dimension, and where in it.
+const (
+	arrivalKeyEnd = "End"
+	arrivalKeyX   = "X"
+	arrivalKeyY   = "Y"
+	arrivalKeyZ   = "Z"
+)
 
 // loadPortalArrival reads the arrival savePortalArrival wrote.
 func (m *Mob) loadPortalArrival(data map[string]any) {
@@ -64,10 +72,10 @@ func (m *Mob) loadPortalArrival(data map[string]any) {
 	if !ok {
 		return
 	}
-	end, _ := j["End"].(uint8)
-	x, _ := j["X"].(float32)
-	y, _ := j["Y"].(float32)
-	z, _ := j["Z"].(float32)
+	end, _ := j[arrivalKeyEnd].(uint8)
+	x, _ := j[arrivalKeyX].(float32)
+	y, _ := j[arrivalKeyY].(float32)
+	z, _ := j[arrivalKeyZ].(float32)
 	m.portal.arrival = &portalArrival{end: end != 0, target: mgl32.Vec3{x, y, z}}
 }
 

@@ -1,9 +1,9 @@
 package player
 
 import (
-	"strings"
-
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix-data/blockfamily"
+	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix/block/circuit"
 	"github.com/helix-bedrock/helix/block/shape"
 
@@ -30,7 +30,9 @@ const (
 
 // isShulkerBox reports whether a block or item is a shulker box of any colour. These are what
 // BDS keeps out of a box (its list, read by).
-func isShulkerBox(name string) bool { return strings.HasSuffix(name, "shulker_box") }
+func isShulkerBox(name string) bool {
+	return name == blockname.UndyedShulkerBox || blockfamily.ShulkerBox.Has(name)
+}
 
 // lidSpeed is how far the lid moves per tick.
 func (c *Chest) lidSpeed() float32 {

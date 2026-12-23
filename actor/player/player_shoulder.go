@@ -6,6 +6,7 @@ import (
 
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/component"
+	"github.com/helix-bedrock/entity/componentname"
 	"github.com/helix-bedrock/helix/actor/mob"
 	"github.com/helix-bedrock/helix/game/ride"
 	"github.com/helix-bedrock/protocol"
@@ -57,7 +58,7 @@ func vanillaShoulderRules() (ride.Rules, error) {
 	if err := json.Unmarshal(whole, &def); err != nil {
 		return r, fmt.Errorf("player: rideable: %w", err)
 	}
-	raw, ok := def.Entity.Components["minecraft:rideable"]
+	raw, ok := def.Entity.Components[componentname.Rideable]
 	if !ok {
 		return r, nil
 	}

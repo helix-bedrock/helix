@@ -5,6 +5,8 @@ import (
 	"math/rand/v2"
 	"strconv"
 
+	"github.com/helix-bedrock/helix/game/crafting"
+
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/itemname"
@@ -168,9 +170,9 @@ func (c *Campfire) NetworkData(pos cube.Pos) map[string]any {
 // recipeBlock is the recipe tag the campfire at pos cooks by.
 func (c *Campfire) recipeBlock(r *world.Region, pos cube.Pos) string {
 	if b, ok := r.Block(pos, 0); ok && c.s.reg.Blocks.Name(b) == blockname.SoulCampfire {
-		return "soul_campfire"
+		return crafting.BlockSoulCampfire
 	}
-	return "campfire"
+	return crafting.BlockCampfire
 }
 
 // result is what the campfire at pos makes of one item, false for none.

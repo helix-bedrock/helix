@@ -111,6 +111,14 @@ func FromEastFirst(v int) (Cardinal, bool) {
 // String returns the Cardinal's state value.
 func (c Cardinal) String() string { return cardinalNames[c&cardinalMask] }
 
+// Yaw returns the yaw in degrees that looks this way, from -90 for east to 180 for north.
+func (c Cardinal) Yaw() float32 {
+	if c == East {
+		return -90
+	}
+	return float32(c&cardinalMask) * 90
+}
+
 // Opposite returns the direction the other way.
 func (c Cardinal) Opposite() Cardinal { return (c ^ 2) & cardinalMask }
 

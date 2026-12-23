@@ -5,7 +5,6 @@ import (
 	"math/rand/v2"
 	"slices"
 	"strconv"
-	"strings"
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/behavior"
@@ -160,10 +159,10 @@ func (p *Player) runInteraction(r *world.Region, o *Mob, it interaction) {
 		p.hurtHeld(it.HurtItem)
 	}
 	p.handOver(o, it)
-	switch name, ok := itemByAux(it.TransformToItem); {
+	switch {
 	case p.equipInteractSlot(o, it):
-	case it.TransformToItem != "" && ok:
-		p.takeFilled(ItemStack{Name: name, Count: 1, netID: p.s.stackIDs.Add(1)})
+	case it.TransformToItem != "":
+		p.takeFilled(p.turnedInto(it.TransformToItem))
 	case it.UseItem:
 		p.useUpHeld()
 	}
@@ -345,15 +344,8 @@ func (p *Player) dyeMob(o *Mob) bool {
 
 // dyeColor is the colour index (white 0 to black 15) of the dye called name.
 func dyeColor(name string) (int32, bool) {
-	c, ok := strings.CutPrefix(name, "minecraft:")
-	if !ok {
-		return 0, false
-	}
-	if c, ok = strings.CutSuffix(c, dyeItemSuffix); !ok {
-		return 0, false
-	}
-	i := slices.Index(dyeColors[:], c)
-	return int32(15 - i), i >= 0 //nolint:gosec // below 16
+	i := slices.Index(dyeItems[:], name)
+	return int32(len(dyeItems) - 1 - i), i >= 0 //nolint:gosec // below 16
 }
 
 // eggOnMob is minecraft:spawn_egg_interaction, matching BDS 1.26.60's interaction: a spawn

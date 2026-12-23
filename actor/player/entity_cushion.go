@@ -4,7 +4,6 @@ import (
 	"maps"
 	"math"
 	"math/rand/v2"
-	"slices"
 	"strings"
 
 	"github.com/go-gl/mathgl/mgl32"
@@ -20,7 +19,7 @@ import (
 	"github.com/helix-bedrock/world/nbtkey"
 
 	"github.com/helix-bedrock/helix-data/entityname"
-	"github.com/helix-bedrock/helix-data/identifier"
+	"github.com/helix-bedrock/helix-data/itemname"
 )
 
 // Cushions as BDS 1.26.60 runs them (CushionItem, the Cushion actor, UpdateCushionSurvivalSystem,
@@ -44,25 +43,27 @@ const (
 	cushionDropDelay = 10
 )
 
-// dyeColors are the colours in dye order (black first), the order a cushion's variant is
-// read in by the client and saved in. Wool and beds count the other way, from white.
-var dyeColors = [16]string{
-	"black", "red", "green", "brown", "blue", "purple", "cyan", "light_gray",
-	"gray", "pink", "lime", "yellow", "light_blue", "magenta", "orange", "white",
+// dyeItems are the dyes in dye order (black first), the order a cushion's variant is read in by the
+// client and saved in. Wool and beds count the other way, from white.
+var dyeItems = [16]string{
+	itemname.BlackDye, itemname.RedDye, itemname.GreenDye, itemname.BrownDye, itemname.BlueDye, itemname.PurpleDye,
+	itemname.CyanDye, itemname.LightGrayDye, itemname.GrayDye, itemname.PinkDye, itemname.LimeDye,
+	itemname.YellowDye, itemname.LightBlueDye, itemname.MagentaDye, itemname.OrangeDye, itemname.WhiteDye,
 }
 
-// cushionColor is the colour of the cushion item called name; false if it is none.
+// cushionItem is the cushion item of a colour, in dye order.
+func cushionItem(color uint8) string {
+	return strings.TrimSuffix(dyeItems[int(color)%len(dyeItems)], dyeItemSuffix) + cushionItemSuffix
+}
+
+// cushionColor is the colour of the cushion item called name, in dye order; false if it is none.
 func cushionColor(name string) (uint8, bool) {
-	c, ok := strings.CutPrefix(name, "minecraft:")
-	if !ok {
-		return 0, false
+	for c := range uint8(len(dyeItems)) {
+		if name == cushionItem(c) {
+			return c, true
+		}
 	}
-	c, ok = strings.CutSuffix(c, cushionItemSuffix)
-	if !ok {
-		return 0, false
-	}
-	i := slices.Index(dyeColors[:], c)
-	return uint8(i), i >= 0 //nolint:gosec // below 16
+	return 0, false
 }
 
 // Cushion is a cushion: one seat, on whatever it was put on. A player sitting on it stays
@@ -261,7 +262,7 @@ func (c *Cushion) Break(r *world.Region, drops bool) {
 	c.gone = true
 	letOffAll(c)
 	if drops && c.s.rules().DoEntityDrops {
-		item := ItemStack{Name: identifier.Full(dyeColors[c.color&0xf] + cushionItemSuffix), Count: 1}
+		item := ItemStack{Name: cushionItem(c.color), Count: 1}
 		if c.name != "" {
 			item = item.WithName(c.name)
 		}

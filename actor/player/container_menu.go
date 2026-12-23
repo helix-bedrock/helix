@@ -89,9 +89,9 @@ func (k MenuKind) window() byte {
 func (k MenuKind) stand() (block, entity string) {
 	switch k {
 	case MenuHopper:
-		return blockname.Hopper, "Hopper"
+		return blockname.Hopper, nbtkey.BlockEntityHopper
 	case MenuDispenser:
-		return blockname.Dispenser, "Dispenser"
+		return blockname.Dispenser, nbtkey.BlockEntityDispenser
 	}
 	return blockname.Chest, nbtkey.BlockEntityChest
 }

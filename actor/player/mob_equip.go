@@ -4,7 +4,8 @@ import (
 	"math"
 	"math/rand/v2"
 	"slices"
-	"strings"
+
+	"github.com/helix-bedrock/helix/game/crafting"
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/behavior"
@@ -12,6 +13,7 @@ import (
 	"github.com/helix-bedrock/helix-data/blockfamily"
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/entityname"
+	"github.com/helix-bedrock/helix-data/identifier"
 	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix/actor/mob"
 	"github.com/helix-bedrock/helix/game/loot"
@@ -267,7 +269,7 @@ func (s *Host) lootStacks(d loot.Drop) []ItemStack {
 	}
 	it := ItemStack{Name: d.Name, Count: 1}
 	if d.Smelt {
-		if r := s.Recipes().Smelt("furnace", s.craftItem(it)); r != nil && len(r.Output) > 0 {
+		if r := s.Recipes().Smelt(crafting.BlockFurnace, s.craftItem(it)); r != nil && len(r.Output) > 0 {
 			if out := itemFromNetwork(s.reg, r.Output[0]); !out.Empty() {
 				it = ItemStack{Name: out.Name, Meta: out.Meta, Count: 1, Block: out.Block}
 			}
@@ -317,9 +319,9 @@ func (s *Host) lootStacks(d loot.Drop) []ItemStack {
 
 // enchantByName finds an enchantment by its name, with or without the namespace.
 func (s *Host) enchantByName(name string) (int16, bool) {
-	name = strings.TrimPrefix(name, "minecraft:")
+	name = identifier.Short(name)
 	for _, e := range s.Enchantments() {
-		if strings.TrimPrefix(e.Name, "minecraft:") == name {
+		if identifier.Short(e.Name) == name {
 			return e.ID, true
 		}
 	}
@@ -334,7 +336,7 @@ func (s *Host) lootTool(it ItemStack) *loot.Tool {
 	t := &loot.Tool{Name: it.Name, Count: int32(it.Count), Durability: s.maxDamage(it.Name) + 1 - itemDamage(it)}
 	enchantLevels(it, func(id, lvl int16) {
 		if e, ok := s.game.enchant(id); ok {
-			t.Enchants = append(t.Enchants, loot.Enchant{ID: strings.TrimPrefix(e.Name, "minecraft:"), Level: int32(lvl)})
+			t.Enchants = append(t.Enchants, loot.Enchant{ID: identifier.Short(e.Name), Level: int32(lvl)})
 		}
 	})
 	t.HasTag = func(tag string) bool {

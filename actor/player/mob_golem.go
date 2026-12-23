@@ -4,7 +4,10 @@ import (
 	"maps"
 	"math"
 	"math/rand/v2"
-	"strings"
+	"slices"
+
+	"github.com/helix-bedrock/entity/eventname"
+	"github.com/helix-bedrock/helix/game/direction"
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/definition"
@@ -184,35 +187,43 @@ func (s *Host) breakForGolem(r *world.Region, pos cube.Pos) {
 // the block becomes a copper chest of the same stage and wax, facing as the pumpkin did.
 // The pattern and events are the entity file's; that the golem itself never starts waxed
 // and where the chest faces are assumed, not read from BDS.
-const (
-	copperChestName = "copper_chest"
-)
 
 // copperGolemEvents are the golem's spawn events by oxidation stage.
 var copperGolemEvents = [...]string{
-	"minecraft:from_player_default", "minecraft:from_player_exposed",
-	"minecraft:from_player_weathered", "minecraft:from_player_oxidized",
+	eventname.FromPlayerDefault, eventname.FromPlayerExposed, eventname.FromPlayerWeathered, eventname.FromPlayerOxidized,
+}
+
+// copperBlocks are the full copper blocks by oxidation stage, not waxed and waxed.
+var copperBlocks = [...][2]string{
+	{blockname.CopperBlock, blockname.WaxedCopper},
+	{blockname.ExposedCopper, blockname.WaxedExposedCopper},
+	{blockname.WeatheredCopper, blockname.WaxedWeatheredCopper},
+	{blockname.OxidizedCopper, blockname.WaxedOxidizedCopper},
+}
+
+// copperChests are the copper chests, as copperBlocks.
+var copperChests = [...][2]string{
+	{blockname.CopperChest, blockname.WaxedCopperChest},
+	{blockname.ExposedCopperChest, blockname.WaxedExposedCopperChest},
+	{blockname.WeatheredCopperChest, blockname.WaxedWeatheredCopperChest},
+	{blockname.OxidizedCopperChest, blockname.WaxedOxidizedCopperChest},
 }
 
 // copperBlockStage is the stage of a full copper block and whether it is waxed; ok is false
 // for any other block.
 func copperBlockStage(name string) (stage int, waxed, ok bool) {
-	base, found := strings.CutPrefix(name, "minecraft:")
-	if !found {
-		return 0, false, false
-	}
-	base, waxed = strings.CutPrefix(base, "waxed_")
-	switch base {
-	case "copper_block", "copper":
-		return 0, waxed, true
-	case "exposed_copper":
-		return 1, waxed, true
-	case "weathered_copper":
-		return 2, waxed, true
-	case "oxidized_copper":
-		return 3, waxed, true
+	for stage, blocks := range copperBlocks {
+		if i := slices.Index(blocks[:], name); i >= 0 {
+			return stage, i == 1, true
+		}
 	}
 	return 0, false, false
+}
+
+// facingYaw is the yaw that looks the way of a block's facing state, 0 for a word that is none.
+func facingYaw(facing string) float32 {
+	c, _ := direction.Parse(facing)
+	return c.Yaw()
 }
 
 // buildCopperGolem builds a copper golem if body is a copper block under the pumpkin at head.
@@ -222,14 +233,8 @@ func (s *Host) buildCopperGolem(r *world.Region, head, body cube.Pos, bodyName s
 		return false
 	}
 	blocks := s.reg.Blocks
-	chestName := copperChestName
-	if stage > 0 {
-		chestName = copperStages[stage-1] + chestName
-	}
-	if waxed {
-		chestName = "waxed_" + chestName
-	}
-	chest, ok := blocks.Block("minecraft:" + chestName)
+	chestName := copperChests[stage][boolByte(waxed)]
+	chest, ok := blocks.Block(chestName)
 	if !ok {
 		return false
 	}
@@ -238,10 +243,10 @@ func (s *Host) buildCopperGolem(r *world.Region, head, body cube.Pos, bodyName s
 		if facing, ok := blocks.States(pumpkin)[statename.CardinalDirection].(string); ok {
 			states := maps.Clone(blocks.States(chest))
 			states[statename.CardinalDirection] = facing
-			if id, ok := blocks.StateID("minecraft:"+chestName, states); ok {
+			if id, ok := blocks.StateID(chestName, states); ok {
 				chest = id
 			}
-			yaw = map[string]float32{"south": 0, "west": 90, "north": 180, "east": -90}[facing]
+			yaw = facingYaw(facing)
 		}
 	}
 	pos := mgl32.Vec3{float32(body[0]) + 0.5, float32(body[1]), float32(body[2]) + 0.5}
@@ -421,7 +426,7 @@ func (s *Host) releaseGolem(r *world.Region, pos cube.Pos, block uint32) bool {
 	blocks := s.reg.Blocks
 	g := s.golemStatueAt(r, pos)
 	facing, _ := blocks.States(block)[statename.CardinalDirection].(string)
-	yaw := map[string]float32{"south": 0, "west": 90, "north": 180, "east": -90}[facing]
+	yaw := facingYaw(facing)
 	at := mgl32.Vec3{float32(pos[0]) + 0.5, float32(pos[1]), float32(pos[2]) + 0.5}
 	var o *Mob
 	if g != nil && g.actor != nil {

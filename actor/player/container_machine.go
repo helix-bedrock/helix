@@ -310,7 +310,7 @@ func containerBlock(name string) bool {
 		blockname.BlastFurnace, blockname.LitBlastFurnace, blockname.Smoker, blockname.LitSmoker:
 		return true
 	}
-	return strings.HasSuffix(name, "_chest") || blockfamily.ShulkerBox.Has(name)
+	return strings.HasSuffix(name, chestEnding) || blockfamily.ShulkerBox.Has(name)
 }
 
 // emptySlots reports whether it holds nothing.

@@ -98,11 +98,14 @@ func splitSpawnEvent(id string) (typ, event string) {
 	return id, ""
 }
 
+// pigZombieID is the zombified piglin's old name.
+const pigZombieID = "minecraft:pig_zombie"
+
 // legacyEntityName is the entity an old identifier names: vanilla's pig still turns into
 // "minecraft:pig_zombie", the zombified piglin's old name (BDS 1.26.60 keeps the string
 // beside "zombie_pigman"; its alias table was not traced).
 func legacyEntityName(id string) (string, bool) {
-	if id == "minecraft:pig_zombie" {
+	if id == pigZombieID {
 		return entityname.ZombiePigman, true
 	}
 	return "", false

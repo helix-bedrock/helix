@@ -101,7 +101,7 @@ func itemFromNBT(m map[string]any) ItemStack {
 	s.readStored()
 	for k, v := range m {
 		switch k {
-		case "Name", "Count", "Damage", "Block", "tag", "Slot", oldItemID, oldEggIdentifier:
+		case nbtkey.Name, nbtkey.Count, nbtkey.Damage, nbtkey.Block, nbtkey.Tag, nbtkey.Slot, oldItemID, oldEggIdentifier:
 		default:
 			s.saved[k] = v
 		}

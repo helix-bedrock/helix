@@ -89,6 +89,16 @@ const commandBlockName = "!"
 // seargeLines is how many seargeSays.searge lines the "help" easter egg picks from.
 const seargeLines = 12
 
+// The easter eggs of a command block, by the command written in it.
+const (
+	// seargeWord gives seargeAnswer.
+	seargeWord   = "searge"
+	seargeAnswer = "#itzlipofutz"
+	// seargeHelp gives one of the lines clients have by the key seargeLine and a number from 1.
+	seargeHelp = "help"
+	seargeLine = "seargeSays.searge"
+)
+
 // CommandBlock is an impulse, repeating or chain command block's block entity, with the fields
 // BDS keeps. Its mode is its block's. Set fields only on the owner of the chunk, then call
 // Changed. Get one with CommandBlockAt.
@@ -639,13 +649,13 @@ func (s *Host) runCommandBlock(r *world.Region, pos cube.Pos, block uint32, cb *
 		return true
 	}
 	switch strings.ToLower(text) {
-	case "searge":
+	case seargeWord:
 		cb.setSuccess(1)
-		cb.setOutput("#itzlipofutz", nil, mode, conditional)
+		cb.setOutput(seargeAnswer, nil, mode, conditional)
 		return true
-	case "help":
+	case seargeHelp:
 		cb.setSuccess(1)
-		cb.setOutput("seargeSays.searge"+strconv.Itoa(1+rand.IntN(seargeLines)), nil, mode, conditional) //nolint:gosec // an easter egg, not security
+		cb.setOutput(seargeLine+strconv.Itoa(1+rand.IntN(seargeLines)), nil, mode, conditional) //nolint:gosec // an easter egg, not security
 		return true
 	}
 	if s.commands == nil {

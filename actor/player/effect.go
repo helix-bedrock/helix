@@ -1,9 +1,8 @@
 package player
 
 import (
-	"strings"
-
 	"github.com/helix-bedrock/entity/attribute"
+	"github.com/helix-bedrock/helix-data/identifier"
 	"github.com/helix-bedrock/helix/game/effect"
 
 	"github.com/helix-bedrock/protocol"
@@ -338,7 +337,7 @@ func (p *Player) sendEffects() {
 // EffectNamed returns a copy of the registered effect with the name, with or without the
 // "minecraft:" prefix. Runs: anywhere.
 func (s *Host) EffectNamed(name string) (Effect, bool) {
-	name = strings.TrimPrefix(name, "minecraft:")
+	name = identifier.Short(name)
 	for _, e := range s.game.effects.Get() {
 		if e.Name == name {
 			return *e, true

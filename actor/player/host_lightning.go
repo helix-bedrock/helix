@@ -201,5 +201,8 @@ type boltActor struct{ knotActor }
 
 func (boltActor) Type() string { return entityname.LightningBolt }
 
+// boltFamily is the one family of a lightning bolt.
+const boltFamily = "lightning"
+
 // Families is the bolt's type_family.
-func (boltActor) Families() []string { return []string{"lightning"} }
+func (boltActor) Families() []string { return []string{boltFamily} }

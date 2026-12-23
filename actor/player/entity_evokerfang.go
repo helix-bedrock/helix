@@ -244,7 +244,7 @@ func (m *Mob) Summon(o *mob.Mob, s behavior.Summon) {
 		}
 		return
 	}
-	init, ev, ok := mob.SpawnInit("summoned", s.Event)
+	init, ev, ok := mob.SpawnInit(mob.SpawnSummoned, s.Event)
 	if !ok {
 		return
 	}

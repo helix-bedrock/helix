@@ -277,7 +277,7 @@ var _ mob.ItemHooks = (*Mob)(nil)
 type itemRules struct{ s *Host }
 
 // The potion-like items whose aux is a variant.
-var variantItems = map[string]bool{itemname.Potion: true, "minecraft:splash_potion": true, "minecraft:lingering_potion": true}
+var variantItems = map[string]bool{itemname.Potion: true, itemname.SplashPotion: true, itemname.LingeringPotion: true}
 
 // Matches reports the stack matching an item descriptor: a name ("minecraft:x", "x"), a
 // name with an aux ("minecraft:x:15"), or an object with item/name (and aux) or tags (a
@@ -311,36 +311,32 @@ func (r itemRules) Matches(d string, it behavior.Item) bool {
 	return r.nameMatches(d, it)
 }
 
-// nameMatches compares a name with an optional ":aux" ending.
+// nameMatches compares a name with an optional ":aux" ending, which any aux value fits without.
 func (r itemRules) nameMatches(d string, it behavior.Item) bool {
-	if i := strings.LastIndexByte(d, ':'); i > 0 && strings.Count(d, ":") == 2 {
-		if aux, err := strconv.ParseInt(d[i+1:], 10, 16); err == nil {
-			return int16(aux) == it.Aux && itemName(d[:i]) == it.Name
-		}
-	}
-	return itemName(d) == it.Name
+	name, aux := namedItem(d)
+	return name == it.Name && (aux == it.Aux || !namesAux(d))
 }
 
-// itemAliases are BDS's names for renamed items that entity files still use, as its item
-// registry's alias table maps them; BDS looks names up in lower
-// case.
-var itemAliases = map[string]string{
-	"minecraft:carrotonastick":    itemname.CarrotOnAStick,
-	"minecraft:horsearmorleather": itemname.LeatherHorseArmor,
-	"minecraft:horsearmoriron":    itemname.IronHorseArmor,
-	"minecraft:horsearmorgold":    itemname.GoldenHorseArmor,
-	"minecraft:horsearmordiamond": itemname.DiamondHorseArmor,
+// namesAux reports a name in the game's data that ends in an aux value: "minecraft:coal:1".
+func namesAux(d string) bool {
+	_, err := strconv.ParseInt(d[strings.LastIndexByte(d, ':')+1:], 10, 16)
+	return err == nil
 }
 
-// itemName is the item a descriptor's name means: namespaced, lower case and through
-// BDS's aliases.
+// itemName is the item a descriptor's name means: with its namespace, and the current one for a name of
+// long ago.
 func itemName(d string) string {
-	n := ns(d)
-	if a, ok := itemAliases[strings.ToLower(n)]; ok {
-		return a
-	}
-	return n
+	name, _ := namedItem(d)
+	return name
 }
+
+// The endings of the calls that ask for an item's tags, after "q." or "query.".
+const (
+	// queryAllTags wants every tag.
+	queryAllTags = "all_tags"
+	// queryAnyTag wants one of the tags.
+	queryAnyTag = "any_tag"
+)
 
 // tagsMatch runs a q.all_tags('a', 'b') or q.any_tag(...) call on the item's tags.
 func (r itemRules) tagsMatch(expr, name string) bool {
@@ -354,8 +350,8 @@ func (r itemRules) tagsMatch(expr, name string) bool {
 		return false
 	}
 	fn := strings.ToLower(strings.TrimSpace(expr[:open]))
-	all := strings.HasSuffix(fn, "all_tags")
-	if !all && !strings.HasSuffix(fn, "any_tag") {
+	all := strings.HasSuffix(fn, queryAllTags)
+	if !all && !strings.HasSuffix(fn, queryAnyTag) {
 		return false
 	}
 	anyHas := false
@@ -374,14 +370,6 @@ func (r itemRules) tagsMatch(expr, name string) bool {
 		anyHas = anyHas || has
 	}
 	return anyHas
-}
-
-// ns puts the minecraft namespace on a bare name.
-func ns(n string) string {
-	if strings.IndexByte(n, ':') < 0 {
-		return "minecraft:" + n
-	}
-	return n
 }
 
 // MaxStack is the item's maximum stack size.

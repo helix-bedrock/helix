@@ -8,6 +8,7 @@ import (
 	"sync/atomic"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix-data/identifier"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/nbtkey"
@@ -263,9 +264,7 @@ func (h *Host) FindXUID(xuid string) (*Player, bool) {
 // item's block filled in. It reports false for a name no item has, and for the
 // block-only entries BDS lists without an item (double slabs, wall signs). Runs: anywhere.
 func (s *Host) NewItem(name string, count int, meta int16) (ItemStack, bool) {
-	if !strings.Contains(name, ":") {
-		name = "minecraft:" + name
-	}
+	name = identifier.Full(name)
 	t, ok := s.reg.Items.ByName(name)
 	if !ok || t.MaxStack == 0 {
 		return ItemStack{}, false

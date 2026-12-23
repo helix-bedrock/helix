@@ -254,12 +254,24 @@ func (h *CreakingHeart) tickTrail(r *world.Region, pos cube.Pos, o *Mob) {
 	h.trail--
 }
 
+// The fields of the trail between a creaking and its heart: where both are and how many particles each has.
+const (
+	heartKeyCreakingX      = "CreakingX"
+	heartKeyCreakingY      = "CreakingY"
+	heartKeyCreakingZ      = "CreakingZ"
+	heartKeyHeartX         = "HeartX"
+	heartKeyHeartY         = "HeartY"
+	heartKeyHeartZ         = "HeartZ"
+	heartKeyCreakingAmount = "CreakingAmount"
+	heartKeyHeartAmount    = "HeartAmount"
+)
+
 // particles shows the trail's particles: some at the creaking and some at the heart.
 func (h *CreakingHeart) particles(r *world.Region, pos cube.Pos, body mgl32.Vec3, atCreaking, atHeart int32) {
 	pk := levelEventGeneric(packet.LevelEventParticleCreakingHeartTrail, map[string]any{
-		"CreakingX": body[0], "CreakingY": body[1], "CreakingZ": body[2],
-		"HeartX": float32(pos[0]), "HeartY": float32(pos[1]), "HeartZ": float32(pos[2]),
-		"CreakingAmount": atCreaking, "HeartAmount": atHeart,
+		heartKeyCreakingX: body[0], heartKeyCreakingY: body[1], heartKeyCreakingZ: body[2],
+		heartKeyHeartX: float32(pos[0]), heartKeyHeartY: float32(pos[1]), heartKeyHeartZ: float32(pos[2]),
+		heartKeyCreakingAmount: atCreaking, heartKeyHeartAmount: atHeart,
 	})
 	if pk != nil {
 		r.Broadcast(pos, pk, nil)

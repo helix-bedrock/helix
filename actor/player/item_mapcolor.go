@@ -131,6 +131,14 @@ type biomeTintsDoc struct {
 	} `json:"minecraft:biome"`
 }
 
+// The kinds of a biome's grass colour on maps.
+const (
+	// grassNoise is the two colours of a swamp.
+	grassNoise = "noise"
+	// grassTint is one colour.
+	grassTint = "tint"
+)
+
 // loadMapTints reads the minecraft:map_tints of the vanilla biome files, BDS's
 // CustomMapTintBiomeJsonComponent: a foliage colour and a grass tint or noise.
 func (p *mapPalette) loadMapTints(reg *registry.Registry) error {
@@ -163,9 +171,9 @@ func (p *mapPalette) loadMapTints(reg *registry.Registry) error {
 		}
 		if json.Unmarshal(tints.Grass, &grass) == nil {
 			switch grass.Type {
-			case "noise":
+			case grassNoise:
 				t.swampGrass = true
-			case "tint":
+			case grassTint:
 				if c, ok := hexColour(grass.Tint); ok {
 					t.grass, t.hasGrass = c, true
 				}

@@ -49,9 +49,11 @@ type ArmorEnchantHooks interface {
 // The spawn methods BDS's ActorSpawnHelper knows, and what born does to a
 // rideable newborn.
 const (
-	spawnBorn     = "born"
-	spawnSpawned  = "spawned"
-	spawnSummoned = "summoned"
+	// SpawnBorn makes a newborn.
+	SpawnBorn    = "born"
+	spawnSpawned = "spawned"
+	// SpawnSummoned makes a mob that was called up.
+	SpawnSummoned = "summoned"
 	spawnChanged  = "transformed"
 )
 
@@ -163,7 +165,7 @@ func (m *Mob) spawnEntry(e *state.SpawnEntry) {
 		if e.ShouldLeash {
 			m.leashSpawned(c)
 		}
-		if e.Method == spawnBorn {
+		if e.Method == SpawnBorn {
 			m.rideNewborn(c)
 		}
 	}
@@ -246,7 +248,7 @@ func spawnInit(method, event string) (definition.InitMethod, string) {
 	if event != "" {
 		return definition.InitEvent, event
 	}
-	if method == spawnBorn {
+	if method == SpawnBorn {
 		return definition.InitBorn, ""
 	}
 	if method == spawnChanged {
@@ -259,7 +261,7 @@ func spawnInit(method, event string) (definition.InitMethod, string) {
 // helper does not know (nothing spawns).
 func SpawnInit(method, event string) (definition.InitMethod, string, bool) {
 	switch method {
-	case spawnBorn, spawnSpawned, spawnSummoned, spawnChanged:
+	case SpawnBorn, spawnSpawned, SpawnSummoned, spawnChanged:
 		im, ev := spawnInit(method, event)
 		return im, ev, true
 	}

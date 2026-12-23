@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/identifier"
 	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/block/copper"
@@ -33,10 +34,10 @@ func (s *Host) copperStage(name string) (int, bool) {
 	if strings.HasPrefix(name, copperWaxed) {
 		return 0, false
 	}
-	base, ok := strings.CutPrefix(name, "minecraft:")
-	if !ok {
+	if !identifier.Vanilla(name) {
 		return 0, false
 	}
+	base := identifier.Short(name)
 	for i, prefix := range copperStages {
 		if strings.HasPrefix(base, prefix) {
 			return i + 1, true
@@ -45,7 +46,7 @@ func (s *Host) copperStage(name string) (int, bool) {
 	if name == blockname.CopperBlock {
 		return 0, true
 	}
-	_, ok = s.reg.Blocks.Block("minecraft:" + copperExposed + base)
+	_, ok := s.reg.Blocks.Block(identifier.Prefix + copperExposed + base)
 	return 0, ok
 }
 
@@ -58,12 +59,12 @@ func (s *Host) lessOxidized(name string) string {
 	if name == blockname.ExposedCopper {
 		return blockname.CopperBlock
 	}
-	base := strings.TrimPrefix(name, "minecraft:")
+	base := identifier.Short(name)
 	base = strings.TrimPrefix(base, copperStages[stage-1])
 	if stage == 1 {
-		return "minecraft:" + base
+		return identifier.Prefix + base
 	}
-	return "minecraft:" + copperStages[stage-2] + base
+	return identifier.Prefix + copperStages[stage-2] + base
 }
 
 // deoxidize steps the copper block at pos back one oxidation stage, keeping its states, as

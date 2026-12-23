@@ -78,7 +78,7 @@ func (m *Mob) slimeSplit() {
 	size := m.Variant() / 2
 	n := slimeChildren + m.v.rnd.NextInt(slimeExtraChildren+1)
 	for range n {
-		c := h.SpawnEntity(m, m.typ, "", spawnBorn)
+		c := h.SpawnEntity(m, m.typ, "", SpawnBorn)
 		if c == nil {
 			continue
 		}

@@ -3,13 +3,13 @@ package player
 import (
 	"math/rand/v2"
 	"slices"
-	"strings"
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/definition"
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/entityname"
+	"github.com/helix-bedrock/helix-data/identifier"
 	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/block/egg"
@@ -45,8 +45,8 @@ const (
 
 // eggCounts and eggCracks are the values of the egg's states, in order.
 var (
-	eggCounts = [...]string{"one_egg", "two_egg", "three_egg", "four_egg"}
-	eggCracks = [...]string{"no_cracks", "cracked", "max_cracked"}
+	eggCounts = [...]string{statename.ValueOneEgg, statename.ValueTwoEgg, statename.ValueThreeEgg, statename.ValueFourEgg}
+	eggCracks = [...]string{statename.ValueNoCracks, statename.ValueCracked, statename.ValueMaxCracked}
 )
 
 // eggZombies are the mobs BDS counts as zombies, whose landing leaves eggs alone.
@@ -379,11 +379,7 @@ func (t *Projectile) crackItem() string {
 
 // crackParticles are iconcrack particles of the projectile's item at pos.
 func (t *Projectile) crackParticles(r *world.Region, pos mgl32.Vec3) {
-	name := t.crackItem()
-	if !strings.HasPrefix(name, "minecraft:") {
-		name = "minecraft:" + name
-	}
-	it, ok := t.s.reg.Items.ByName(name)
+	it, ok := t.s.reg.Items.ByName(identifier.Full(t.crackItem()))
 	if !ok {
 		return
 	}

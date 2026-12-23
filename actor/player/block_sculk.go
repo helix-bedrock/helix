@@ -152,14 +152,37 @@ func (l *vibrationListener) tick(r *world.Region, pos cube.Pos, arrive func(v vi
 	arrive(l.flight)
 }
 
+// The fields of a vibration's particle, and of the place one of its ends is.
+const (
+	vibrationKeyOrigin = "origin"
+	vibrationKeyTarget = "target"
+	vibrationKeySpeed  = "speed"
+	vibrationKeyTime   = "timeToLive"
+	// vibrationKeyType is the kind of place, vibrationPlace for a fixed one.
+	vibrationKeyType = "type"
+	vibrationPlace   = "vec3"
+)
+
+// The fields of the particles of a shrieker and a catalyst: the block they come from.
+const (
+	sculkKeyX = "originX"
+	sculkKeyY = "originY"
+	sculkKeyZ = "originZ"
+)
+
+// sculkOrigin is the fields of particles that come from the sculk block at pos.
+func sculkOrigin(pos cube.Pos) map[string]any {
+	return map[string]any{sculkKeyX: int32(pos[0]), sculkKeyY: int32(pos[1]), sculkKeyZ: int32(pos[2])} //nolint:gosec // block coordinates fit int32
+}
+
 // vibrationParticle is BDS's _requestVibrationParticle: LevelEventGeneric 2027 from the
 // vibration's block to the listener, at speed 20 for its flight time.
 func vibrationParticle(r *world.Region, from, to cube.Pos, secs float32) {
 	tags := map[string]any{
-		"origin":     vec3Source(blockCenter(from)),
-		"target":     vec3Source(blockCenter(to)),
-		"speed":      float32(vibrationParticleV),
-		"timeToLive": secs,
+		vibrationKeyOrigin: vec3Source(blockCenter(from)),
+		vibrationKeyTarget: vec3Source(blockCenter(to)),
+		vibrationKeySpeed:  float32(vibrationParticleV),
+		vibrationKeyTime:   secs,
 	}
 	if pk := levelEventGeneric(packet.LevelEventParticlesVibrationSignal, tags); pk != nil {
 		r.Broadcast(to, pk, nil)
@@ -168,7 +191,7 @@ func vibrationParticle(r *world.Region, from, to cube.Pos, secs float32) {
 
 // vec3Source is a fixed position as BDS writes it.
 func vec3Source(v mgl32.Vec3) map[string]any {
-	return map[string]any{"type": "vec3", "x": v[0], "y": v[1], "z": v[2]}
+	return map[string]any{vibrationKeyType: vibrationPlace, "x": v[0], "y": v[1], "z": v[2]}
 }
 
 // levelEventGeneric is a LevelEventGeneric carrying tags, nil if they do not encode.
@@ -559,7 +582,7 @@ func (s *Host) shriek(r *world.Region, pos cube.Pos, p *Player) {
 	on := s.withState(b, statename.Active, uint8(1))
 	r.ScheduleTick(pos, on, shriekTicks, 0)
 	r.SetBlock(pos, 0, on)
-	tags := map[string]any{"originX": int32(pos[0]), "originY": int32(pos[1]), "originZ": int32(pos[2])} //nolint:gosec // block coordinates fit int32
+	tags := sculkOrigin(pos)
 	if pk := levelEventGeneric(packet.LevelEventParticleSculkShriek, tags); pk != nil {
 		r.Broadcast(pos, pk, nil)
 	}

@@ -12,6 +12,9 @@ import (
 // These are the one place the engine writes an entity's data and events, so a protocol
 // change to those packets is made here.
 
+// ambientSound is the event of the sound an actor makes now and then, unless its type has another.
+const ambientSound = "ambient"
+
 // actorData is a change of an entity's data (flags, name, fuse...), BDS's SetActorData.
 func actorData(runtimeID uint64, meta protocol.EntityMetadata) *packet.SetActorData {
 	return &packet.SetActorData{EntityRuntimeID: runtimeID, EntityMetadata: meta}
@@ -83,7 +86,7 @@ func actorDefaults() protocol.EntityMetadata {
 		protocol.EntityDataKeyCommandBlockExecuteOnFirstTick:   byte(1),
 		protocol.EntityDataKeyAmbientSoundInterval:             float32(8),
 		protocol.EntityDataKeyAmbientSoundIntervalRange:        float32(16),
-		protocol.EntityDataKeyAmbientSoundEventName:            "ambient",
+		protocol.EntityDataKeyAmbientSoundEventName:            ambientSound,
 		protocol.EntityDataKeyFallDamageMultiplier:             float32(1),
 		protocol.EntityDataKeyLowTierCuredTradeDiscount:        int32(0),
 		protocol.EntityDataKeyHighTierCuredTradeDiscount:       int32(0),

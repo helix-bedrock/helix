@@ -41,10 +41,17 @@ func (s *Host) CommandItem(name string, count int, data int16) (ItemStack, bool)
 	return s.NewItem(commandItem(name, data, count))
 }
 
+// The old names of the leaves, the leaves of the acacia and the dark oak, and the saplings.
+const (
+	oldLeaves  = identifier.Prefix + "leaves"
+	oldLeaves2 = identifier.Prefix + "leaves2"
+	oldSapling = identifier.Prefix + "sapling"
+)
+
 // kindBits are the bits of the data value that say which kind a leaves or sapling item is. Those
 // above are how leaves decay and a sapling's age.
 var kindBits = map[string]int16{
-	identifier.Prefix + "leaves": 3, identifier.Prefix + "leaves2": 3, identifier.Prefix + "sapling": 7,
+	oldLeaves: 3, oldLeaves2: 3, oldSapling: 7,
 }
 
 // commandItem is the item and aux value a command means by a name and data value, in the order

@@ -13,6 +13,7 @@ import (
 	"github.com/helix-bedrock/entity/spawn"
 	files "github.com/helix-bedrock/helix-data/data/files"
 	"github.com/helix-bedrock/helix-data/entitytable"
+	"github.com/helix-bedrock/helix-data/identifier"
 	"github.com/helix-bedrock/helix/actor/mob"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
@@ -67,7 +68,7 @@ func (s *Host) setUpSpawning() error {
 	all := s.reg.Biomes.All()
 	infos := make([]spawn.BiomeInfo, 0, len(all))
 	for _, b := range all {
-		info, ok := vanilla[strings.TrimPrefix(b.Name, "minecraft:")]
+		info, ok := vanilla[identifier.Short(b.Name)]
 		if !ok {
 			// A biome of a plugin: its tags from the registry, never snow covered.
 			info = spawn.BiomeInfo{Tags: b.Tags}

@@ -2,8 +2,10 @@ package player
 
 import (
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/entity/eventname"
 	"github.com/helix-bedrock/helix/game/direction"
 	"github.com/helix-bedrock/helix/game/gameevent"
+	"github.com/helix-bedrock/helix/game/loot"
 
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/helix-data/blockname"
@@ -101,18 +103,18 @@ type mobShear struct {
 func dispensedShear(o *Mob) (mobShear, bool) {
 	switch o.m.Type() {
 	case entityname.Sheep:
-		return mobShear{event: "minecraft:on_sheared", table: "loot_tables/entities/sheep_shear.json"}, true
+		return mobShear{event: eventname.OnSheared, table: loot.TableSheepShear}, true
 	case entityname.SnowGolem:
-		return mobShear{event: "minecraft:on_sheared", table: "loot_tables/entities/snow_golem_shear.json"}, true
+		return mobShear{event: eventname.OnSheared, table: loot.TableSnowGolemShear}, true
 	case entityname.Bogged:
-		return mobShear{event: "be_sheared", table: "loot_tables/entities/bogged_shear.json"}, true
+		return mobShear{event: eventname.BeSheared, table: loot.TableBoggedShear}, true
 	case entityname.SulfurCube:
-		return mobShear{event: "minecraft:on_sheared"}, true
+		return mobShear{event: eventname.OnSheared}, true
 	case entityname.Mooshroom:
 		if o.m.Variant() == variantBrownMooshroom {
-			return mobShear{event: "become_cow", table: "loot_tables/entities/brown_mooshroom_shear.json"}, true
+			return mobShear{event: eventname.BecomeCow, table: loot.TableBrownMooshroomShear}, true
 		}
-		return mobShear{event: "become_cow", table: "loot_tables/entities/mooshroom_shear.json"}, true
+		return mobShear{event: eventname.BecomeCow, table: loot.TableMooshroomShear}, true
 	}
 	return mobShear{}, false
 }

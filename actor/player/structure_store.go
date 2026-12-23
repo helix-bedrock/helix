@@ -116,11 +116,17 @@ func (s *Host) Structure(name string) (*mcdb.StructureTemplate, error) {
 	return t, nil
 }
 
+// structureFolder is the folder of a pack's structures, structureExt the ending of their files.
+const (
+	structureFolder = "structures"
+	structureExt    = ".mcstructure"
+)
+
 // structureFile reads a structure from a source, as BDS looks in a pack.
 func structureFile(src fs.FS, ns, name string) (*mcdb.StructureTemplate, bool) {
-	paths := []string{path.Join("structures", ns, name+".mcstructure")}
+	paths := []string{path.Join(structureFolder, ns, name+structureExt)}
 	if ns == mcdb.StructureNamespace {
-		paths = append(paths, path.Join("structures", name+".mcstructure"))
+		paths = append(paths, path.Join(structureFolder, name+structureExt))
 	}
 	for _, p := range paths {
 		raw, err := fs.ReadFile(src, p)

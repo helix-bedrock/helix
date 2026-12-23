@@ -88,6 +88,32 @@ func (s *Host) newSpawner() *MobSpawner {
 	}
 }
 
+// The keys of a saved mob spawner.
+const (
+	// spawnerKeyEntityIdentifier is the type it makes, empty for none.
+	spawnerKeyEntityIdentifier = "EntityIdentifier"
+	// spawnerKeyDelay is the ticks to the next try (TAG_Short, as the six below).
+	spawnerKeyDelay = "Delay"
+	// spawnerKeyMinSpawnDelay is the least ticks between two tries.
+	spawnerKeyMinSpawnDelay = "MinSpawnDelay"
+	// spawnerKeyMaxSpawnDelay is the most ticks between two tries.
+	spawnerKeyMaxSpawnDelay = "MaxSpawnDelay"
+	// spawnerKeySpawnCount is how many it makes in one try.
+	spawnerKeySpawnCount = "SpawnCount"
+	// spawnerKeyMaxNearbyEntities is how many may be near before it stops.
+	spawnerKeyMaxNearbyEntities = "MaxNearbyEntities"
+	// spawnerKeyRequiredPlayerRange is how near a player must be, in blocks.
+	spawnerKeyRequiredPlayerRange = "RequiredPlayerRange"
+	// spawnerKeySpawnRange is how far from it they appear, in blocks.
+	spawnerKeySpawnRange = "SpawnRange"
+	// spawnerKeyDisplayEntityWidth is the width of the mob drawn inside (TAG_Float).
+	spawnerKeyDisplayEntityWidth = "DisplayEntityWidth"
+	// spawnerKeyDisplayEntityHeight is the height of the mob drawn inside (TAG_Float).
+	spawnerKeyDisplayEntityHeight = "DisplayEntityHeight"
+	// spawnerKeyDisplayEntityScale is the scale of the mob drawn inside (TAG_Float).
+	spawnerKeyDisplayEntityScale = "DisplayEntityScale"
+)
+
 // loadSpawner reads a spawner as BDS does; a missing field keeps its default.
 func (s *Host) loadSpawner(saved map[string]any) *MobSpawner {
 	m := s.newSpawner()
@@ -97,22 +123,22 @@ func (s *Host) loadSpawner(saved map[string]any) *MobSpawner {
 			*dst = int32(v)
 		}
 	}
-	short("Delay", &m.delay)
-	short("MinSpawnDelay", &m.minDelay)
-	short("MaxSpawnDelay", &m.maxDelay)
-	short("SpawnCount", &m.count)
-	short("MaxNearbyEntities", &m.maxNearby)
-	short("RequiredPlayerRange", &m.playerRange)
-	short("SpawnRange", &m.spawnRange)
+	short(spawnerKeyDelay, &m.delay)
+	short(spawnerKeyMinSpawnDelay, &m.minDelay)
+	short(spawnerKeyMaxSpawnDelay, &m.maxDelay)
+	short(spawnerKeySpawnCount, &m.count)
+	short(spawnerKeyMaxNearbyEntities, &m.maxNearby)
+	short(spawnerKeyRequiredPlayerRange, &m.playerRange)
+	short(spawnerKeySpawnRange, &m.spawnRange)
 	f := func(key string, dst *float32) {
 		if v, ok := saved[key].(float32); ok {
 			*dst = v
 		}
 	}
-	f("DisplayEntityWidth", &m.width)
-	f("DisplayEntityHeight", &m.height)
-	f("DisplayEntityScale", &m.scale)
-	m.entity, _ = saved["EntityIdentifier"].(string)
+	f(spawnerKeyDisplayEntityWidth, &m.width)
+	f(spawnerKeyDisplayEntityHeight, &m.height)
+	f(spawnerKeyDisplayEntityScale, &m.scale)
+	m.entity, _ = saved[spawnerKeyEntityIdentifier].(string)
 	return m
 }
 
@@ -137,17 +163,17 @@ func (m *MobSpawner) SaveData(pos cube.Pos) map[string]any {
 	}
 	data[nbtkey.ID] = nbtkey.BlockEntityMobSpawner
 	data[nbtkey.X], data[nbtkey.Y], data[nbtkey.Z] = int32(pos[0]), int32(pos[1]), int32(pos[2]) //nolint:gosec // block coordinates fit int32
-	data["EntityIdentifier"] = m.entity
-	data["Delay"] = int16(m.delay)                     //nolint:gosec // BDS saves shorts
-	data["MinSpawnDelay"] = int16(m.minDelay)          //nolint:gosec // BDS saves shorts
-	data["MaxSpawnDelay"] = int16(m.maxDelay)          //nolint:gosec // BDS saves shorts
-	data["SpawnCount"] = int16(m.count)                //nolint:gosec // BDS saves shorts
-	data["MaxNearbyEntities"] = int16(m.maxNearby)     //nolint:gosec // BDS saves shorts
-	data["RequiredPlayerRange"] = int16(m.playerRange) //nolint:gosec // BDS saves shorts
-	data["SpawnRange"] = int16(m.spawnRange)           //nolint:gosec // BDS saves shorts
-	data["DisplayEntityWidth"] = m.width
-	data["DisplayEntityHeight"] = m.height
-	data["DisplayEntityScale"] = m.scale
+	data[spawnerKeyEntityIdentifier] = m.entity
+	data[spawnerKeyDelay] = int16(m.delay)                     //nolint:gosec // BDS saves shorts
+	data[spawnerKeyMinSpawnDelay] = int16(m.minDelay)          //nolint:gosec // BDS saves shorts
+	data[spawnerKeyMaxSpawnDelay] = int16(m.maxDelay)          //nolint:gosec // BDS saves shorts
+	data[spawnerKeySpawnCount] = int16(m.count)                //nolint:gosec // BDS saves shorts
+	data[spawnerKeyMaxNearbyEntities] = int16(m.maxNearby)     //nolint:gosec // BDS saves shorts
+	data[spawnerKeyRequiredPlayerRange] = int16(m.playerRange) //nolint:gosec // BDS saves shorts
+	data[spawnerKeySpawnRange] = int16(m.spawnRange)           //nolint:gosec // BDS saves shorts
+	data[spawnerKeyDisplayEntityWidth] = m.width
+	data[spawnerKeyDisplayEntityHeight] = m.height
+	data[spawnerKeyDisplayEntityScale] = m.scale
 	return data
 }
 
@@ -304,15 +330,21 @@ func (m *MobSpawner) resetDelay(r *world.Region, pos cube.Pos) {
 	r.Broadcast(pos, &packet.BlockEvent{Position: blockPos(pos), EventType: blockEventSpawnerDelay}, nil)
 }
 
+// spawnEggEnding ends every spawn egg's name.
+const spawnEggEnding = "_spawn_egg"
+
+// evokerEggMob is what the evoker's egg calls it, whose type has another name.
+const evokerEggMob = "minecraft:evoker"
+
 // spawnEggMob is the mob a spawn egg makes, "" for an item that is not one: its name before
 // _spawn_egg, except the eggs whose mob has another name.
 func spawnEggMob(item string) string {
-	name, ok := strings.CutSuffix(item, "_spawn_egg")
+	name, ok := strings.CutSuffix(item, spawnEggEnding)
 	if !ok {
 		return ""
 	}
 	switch name {
-	case "minecraft:evoker":
+	case evokerEggMob:
 		return entityname.EvocationIllager
 	case itemname.TropicalFish:
 		return entityname.Tropicalfish

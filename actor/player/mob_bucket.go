@@ -1,12 +1,10 @@
 package player
 
 import (
-	"strconv"
-	"strings"
-
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/definition"
+	"github.com/helix-bedrock/entity/eventname"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
@@ -55,22 +53,13 @@ type mobBucket struct {
 }
 
 var mobBuckets = [...]mobBucket{
-	{item: itemname.CodBucket, mob: "minecraft:cod", water: true},
-	{item: itemname.SalmonBucket, mob: "minecraft:salmon", water: true},
+	{item: itemname.CodBucket, mob: entityname.Cod, water: true},
+	{item: itemname.SalmonBucket, mob: entityname.Salmon, water: true},
 	{item: itemname.TropicalFishBucket, mob: entityname.Tropicalfish, water: true},
-	{item: itemname.PufferfishBucket, mob: "minecraft:pufferfish", water: true},
+	{item: itemname.PufferfishBucket, mob: entityname.Pufferfish, water: true},
 	{item: itemname.AxolotlBucket, mob: entityname.Axolotl, water: true},
 	{item: itemname.TadpoleBucket, mob: entityname.Tadpole, water: true},
-	{item: itemname.SulfurCubeBucket, mob: entityname.SulfurCube, event: "minecraft:spawn_medium"},
-}
-
-// bucketByAux is BDS's BucketFillType, the aux value of the old bucket item, which
-// interactions still name ("bucket:1" is milk).
-var bucketByAux = map[int]string{
-	0: itemname.Bucket, 1: itemname.MilkBucket, 2: itemname.CodBucket, 3: itemname.SalmonBucket,
-	4: itemname.TropicalFishBucket, 5: itemname.PufferfishBucket, 8: itemname.WaterBucket,
-	10: itemname.LavaBucket, 11: itemname.PowderSnowBucket, 12: itemname.AxolotlBucket,
-	13: itemname.TadpoleBucket, 14: itemname.SulfurCubeBucket,
+	{item: itemname.SulfurCubeBucket, mob: entityname.SulfurCube, event: eventname.SpawnMedium},
 }
 
 const (
@@ -100,29 +89,10 @@ func mobBucketOf(typ string) (mobBucket, bool) {
 	return mobBucket{}, false
 }
 
-// itemByAux resolves an interaction's "name:aux" item, as old item names with aux values
-// still are. Only the bucket's aux values name other items now.
-func itemByAux(s string) (string, bool) {
-	name, auxText, hasAux := strings.Cut(s, ":")
-	if name == "minecraft" {
-		name, auxText, hasAux = strings.Cut(auxText, ":")
-	}
-	aux := 0
-	if hasAux {
-		n, err := strconv.Atoi(auxText)
-		if err != nil {
-			return "", false
-		}
-		aux = n
-	}
-	if name == "bucket" {
-		it, ok := bucketByAux[aux]
-		return it, ok
-	}
-	if aux != 0 {
-		return "", false
-	}
-	return "minecraft:" + name, true
+// turnedInto is the stack an entity file turns the held item into, by a name that may be an old one.
+func (p *Player) turnedInto(item string) ItemStack {
+	name, aux := namedItem(item)
+	return ItemStack{Name: name, Meta: aux, Count: 1, netID: p.s.stackIDs.Add(1)}
 }
 
 // bucketMob takes the mob into the held bucket if it is one a bucket takes: true if it was

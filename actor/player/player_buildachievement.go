@@ -162,10 +162,13 @@ func furnaceBlock(name string) bool {
 	return false
 }
 
+// chestEnding ends the name of every chest that is not the plain one.
+const chestEnding = "_chest"
+
 // chestBlock reports whether the block is a chest of any kind but an ender chest, a barrel or a
 // shulker box.
 func chestBlock(name string) bool {
-	return name == blockname.Chest || name == blockname.Barrel || name != blockname.EnderChest && strings.HasSuffix(name, "_chest") || isShulkerBox(name)
+	return name == blockname.Chest || name == blockname.Barrel || name != blockname.EnderChest && strings.HasSuffix(name, chestEnding) || isShulkerBox(name)
 }
 
 // wallMap is where a wall's map lies in the world.

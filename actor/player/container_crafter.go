@@ -30,8 +30,8 @@ const (
 // crafterOrientations is BDS's orientation state, in its order: the first part is the way
 // the crafter faces.
 var crafterOrientations = [...]string{
-	"down_east", "down_north", "down_south", "down_west", "up_east", "up_north", "up_south", "up_west",
-	"west_up", "east_up", "north_up", "south_up",
+	statename.ValueDownEast, statename.ValueDownNorth, statename.ValueDownSouth, statename.ValueDownWest, statename.ValueUpEast, statename.ValueUpNorth, statename.ValueUpSouth, statename.ValueUpWest,
+	statename.ValueWestUp, statename.ValueEastUp, statename.ValueNorthUp, statename.ValueSouthUp,
 }
 
 // Which of a side's orientations a crafter is placed in: looking down at it or up at it

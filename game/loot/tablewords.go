@@ -34,6 +34,20 @@ const (
 // "loot_tables/chests/simple_dungeon.json".
 func TablePath(short string) string { return tablePaths + short + tableExt }
 
+// The tables of what shears take from a mob, which a dispenser rolls by its own rule.
+const (
+	// TableSheepShear is a sheep's wool.
+	TableSheepShear = tablePaths + "entities/sheep_shear" + tableExt
+	// TableSnowGolemShear is a snow golem's pumpkin.
+	TableSnowGolemShear = tablePaths + "entities/snow_golem_shear" + tableExt
+	// TableBoggedShear is a bogged's mushrooms.
+	TableBoggedShear = tablePaths + "entities/bogged_shear" + tableExt
+	// TableMooshroomShear is a red mooshroom's mushrooms.
+	TableMooshroomShear = tablePaths + "entities/mooshroom_shear" + tableExt
+	// TableBrownMooshroomShear is a brown mooshroom's mushrooms.
+	TableBrownMooshroomShear = tablePaths + "entities/brown_mooshroom_shear" + tableExt
+)
+
 // Path is the path of a table by a name trial spawners and vaults are given: Java's
 // "minecraft:spawners/trial_chamber/key" is "loot_tables/spawners/trial_chamber/key.json", and any name
 // without that namespace is the path itself.

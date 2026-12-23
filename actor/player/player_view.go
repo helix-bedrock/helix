@@ -150,7 +150,7 @@ func (p *Player) ownMetadata() protocol.EntityMetadata {
 		protocol.EntityDataKeyCommandBlockExecuteOnFirstTick:   uint8(1),
 		protocol.EntityDataKeyAmbientSoundInterval:             float32(8),
 		protocol.EntityDataKeyAmbientSoundIntervalRange:        float32(16),
-		protocol.EntityDataKeyAmbientSoundEventName:            "ambient",
+		protocol.EntityDataKeyAmbientSoundEventName:            ambientSound,
 		protocol.EntityDataKeyFallDamageMultiplier:             float32(1),
 		protocol.EntityDataKeyLowTierCuredTradeDiscount:        int32(0),
 		protocol.EntityDataKeyHighTierCuredTradeDiscount:       int32(0),

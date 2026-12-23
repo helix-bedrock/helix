@@ -267,8 +267,8 @@ func dropReadTags(saved map[string]any, tags ...string) {
 }
 
 // notIDTag is every tag name but a block entity's id.
-func notIDTag(name string) bool { return name != "id" }
+func notIDTag(name string) bool { return name != nbtkey.ID }
 
 // isItemTagTag names an item's tag, which holds what makes an item big: book pages, the
 // items in a shulker box.
-func isItemTagTag(name string) bool { return name == "tag" }
+func isItemTagTag(name string) bool { return name == nbtkey.Tag }

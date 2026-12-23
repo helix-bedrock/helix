@@ -9,6 +9,7 @@ import (
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
+	"github.com/helix-bedrock/world/nbtkey"
 
 	"github.com/helix-bedrock/helix-data/blockname"
 
@@ -65,24 +66,24 @@ type furnaceKind struct {
 // The kinds, by BDS's block actor constructors.
 var (
 	furnaceKindFurnace = &furnaceKind{
-		kind: ContainerFurnace, recipes: "furnace", unlit: blockname.Furnace, lit: blockname.LitFurnace,
+		kind: ContainerFurnace, recipes: crafting.BlockFurnace, unlit: blockname.Furnace, lit: blockname.LitFurnace,
 		sound: packet.SoundEventFurnaceUse, ingredient: protocol.ContainerFurnaceIngredient,
 	}
 	furnaceKindBlast = &furnaceKind{
-		kind: ContainerBlastFurnace, recipes: "blast_furnace", unlit: blockname.BlastFurnace, lit: blockname.LitBlastFurnace,
+		kind: ContainerBlastFurnace, recipes: crafting.BlockBlastFurnace, unlit: blockname.BlastFurnace, lit: blockname.LitBlastFurnace,
 		sound: packet.SoundEventBlastFurnaceUse, ingredient: protocol.ContainerBlastFurnaceIngredient,
 	}
 	furnaceKindSmoker = &furnaceKind{
-		kind: ContainerSmoker, recipes: "smoker", unlit: blockname.Smoker, lit: blockname.LitSmoker,
+		kind: ContainerSmoker, recipes: crafting.BlockSmoker, unlit: blockname.Smoker, lit: blockname.LitSmoker,
 		sound: packet.SoundEventSmokerUse, ingredient: protocol.ContainerSmokerIngredient,
 	}
 )
 
 // The specs of the three, each shared by the lit and unlit block.
 var (
-	furnaceSpec      = &machineSpec{id: "Furnace", size: furnaceSize, window: byte(protocol.ContainerTypeFurnace), furnace: furnaceKindFurnace}
-	blastFurnaceSpec = &machineSpec{id: "BlastFurnace", size: furnaceSize, window: byte(protocol.ContainerTypeBlastFurnace), furnace: furnaceKindBlast}
-	smokerSpec       = &machineSpec{id: "Smoker", size: furnaceSize, window: byte(protocol.ContainerTypeSmoker), furnace: furnaceKindSmoker}
+	furnaceSpec      = &machineSpec{id: nbtkey.BlockEntityFurnace, size: furnaceSize, window: byte(protocol.ContainerTypeFurnace), furnace: furnaceKindFurnace}
+	blastFurnaceSpec = &machineSpec{id: nbtkey.BlockEntityBlastFurnace, size: furnaceSize, window: byte(protocol.ContainerTypeBlastFurnace), furnace: furnaceKindBlast}
+	smokerSpec       = &machineSpec{id: nbtkey.BlockEntitySmoker, size: furnaceSize, window: byte(protocol.ContainerTypeSmoker), furnace: furnaceKindSmoker}
 )
 
 // furnaceFacts are BDS's numbers, from helix-data.
