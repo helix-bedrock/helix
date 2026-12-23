@@ -163,7 +163,7 @@ it is not yet compared with BDS side by side, so timing, big circuits and edge c
 - 🧪 `/stop`, `/setmaxplayers`, `/changesetting` and `/save hold|query|resume`. `allow-cheats` (server.properties) and `/changesetting allow-cheats` leave players the commands BDS leaves them. `/save hold` copies a snapshot of the world into `worlds/.save-hold/` and `/save query` lists that copy, as Helix's world files cannot be held still in place
 - 🧪 `/loot` (spawn, give, insert, replace; from a loot table, a mob's death or a block's drops; tested with bots against BDS 1.26.70's answers, not in game yet)
 - 🧪 `/music` and `/mobevent`. The ender dragon's event holds back the End's first dragon; the pillager patrol and wandering trader events are only stored: Helix has neither yet
-- 🧪 `/setblock`, `/fill`, `/clone`, `/testfor`, `/testforblock`, `/testforblocks` (block states, every mode; answers match a running BDS 1.26.70, tested with bots in `debug/sim/commands_test.go`, not tested in game). A command reaches the blocks of the region it runs on, and not from the console
+- 🧪 `/setblock`, `/fill`, `/clone`, `/testfor`, `/testforblock`, `/testforblocks` (block states, every mode; answers match a running BDS 1.26.70, tested with bots in `test/debug/sim/commands_test.go`, not tested in game). A command reaches the blocks of the region it runs on, and not from the console
 - ⬜ The other vanilla commands (/gamemode and the rest; test stand-ins with `-testcmds`)
 - 🧪 Forms, titles, the action bar, toasts, boss bars, sidebars and sounds (see below)
 
@@ -176,8 +176,8 @@ commits.
 <details>
 <summary>Every part in detail</summary>
 
-- **Scoreboards (from BDS 1.26.70's code, research note scoreboard-1.26.70; tested with bots in `debug/sim/scoreboard_test.go` and `game/scoreboard` unit tests, not tested in game or compared with BDS):** `game/scoreboard` is the model: objectives (name, display name, criteria dummy only), identities by BDS's numbers (never reused, LastUniqueID) for players (unique ID, kept while offline), entities (unique ID) and fake players (name), scores, the list, sidebar and belowname slots with ascending/descending, and the `scoreboard` level key's NBT (LastUniqueID, Entries, Criteria, Objectives with Scores, DisplayObjectives) read and written in BDS's layout, saved with level.dat and on close when changed. An identity holding no score is forgotten. `/scoreboard` (game directors, `command/vanilla/scoreboard.go`): objectives add (criteria checked first, then a used name, then an empty one), remove, list (by name), setdisplay (sortable list/sidebar, belowname without order, descending by default, no objective clears); players set/add/remove (add and remove detect overflow and skip that holder, one summary line: holder and new score for one, a count for more, nothing when none changed), reset, list, test (inclusive, `*` for no bound), random (min must be below max), operation (`+= -= *=` overflow is BDS's integerOverflow error and stops; `/=` and `%=` round toward zero and do nothing for 0; `<` `>` `><`; `*` on both sides is noMultiWildcard; sources without a score skipped, none left is allMatchesFailed). `*` is every tracked identity; a name that is no online player's is a fake player; objective arguments are a soft enum (any word, as typed). Clients (`actor/player/host_scoreboard.go`, as BDS sends it): a slot set sends SetDisplayObjective and, for list and sidebar, all its scores (belowname's come on join and as they change; the same objective and order again sends nothing), a cleared slot an empty SetDisplayObjective, a removed objective a SetScore remove per score while still shown and then RemoveObjective (shown or not), score changes and resets of shown objectives SetScore; a joining player gets every slot in use with its scores; offline players' scores go as player entries with their unique ID. A joining player whose name a fake player has takes over its identity and scores (SetScoreboardIdentity to all when it shows). An entity removed for good (death, /kill; not a chunk unload) loses its scores and identity (`world.Dimension.OnEntityRemoved`). Selectors read `scores={obj=range,...}` (N, N.., ..N, N..M, ! per objective; no score fails, negated or not). `/tellraw` and `/titleraw` (`command/vanilla/tellraw.go`, `command/vanilla/rawtext.go`): BDS's rawtext checks and error keys (commands.tellraw.jsonStringException and commands.tellraw.error.*), selector parts (names joined ", ") and score parts (scores of all found joined ", ", a plain name no one has read as a fake player, missing ones left out) worked out when the command runs, "*" per reader (its own name or score); sent as a text object (TextPacket json), /tellraw silent with one success, /titleraw clear/reset/title/subtitle/actionbar/times with commands.titleraw.success. Plugin API: `Server.Scoreboard()`/`Host.Scoreboard()` give the `scoreboard.Board` (AddObjective, RemoveObjective, Objectives, SetDisplay, ClearDisplay, Score, SetScore, AddScore, Modify, ResetScore, ResetScores, RemoveIdentity, Scores, ScoresOf, Identities, Watch for changes); `player.ScoreKey` gives a player's or entity's key; `Player.SetScoreboard` shows one player a plugin's own `scoreboard.New()` board instead of the world's, as Paper's per-player scoreboards (nil goes back). Gaps closed 2026-12-19 (research sections 9-10): success count is one per success line (BDS's rule, confirmed), `players list *` is one line like no name; belowname writes "<score> <display name>" into each online player's score tag (set on slot set, score change and join; cleared on reset, slot clear, objective removal; plugin score tags left alone when clearing); slot filters: sidebar leaves out fake players named `#...`, list shows players and such fake players, belowname players only; a slot set again in another order is cleared first; slots of other names and criteria other than dummy from a world file are kept and saved, an objective of an unknown criteria dropped on load, read-only criteria give objectiveReadOnly; a `*` score part the reader has no score for is sent as written, a `*` selector part is the reader's name tag; random reports set.success for one, operation.success for more; operation tells operation.notFound [objective, source] per target and source without a score; malformed `scores=` is commands.generic.syntax at the bad token, `scores` twice is duplicateSelectorArgument, syntax errors show 10 characters of context; an unknown operator is invalidOperation; /execute if|unless score tells score.notFound; Molang `query.scoreboard` answers entities' scores. Still unconfirmed: the exact grammar token BDS's syntax error points at per malformed case (built from the grammar's expected token); BDS reads part of this in 1.21.3 only (same shape expected in 1.26.70).
-- **/execute (from BDS 1.26.70's command list and code, tested with bots in `debug/sim/execute_test.go`, not tested in game or compared with BDS):** `command/vanilla/execute.go`, game directors, sent to the client with BDS's chained overloads (ExecuteChainedOption_0, its words and enums). Each subcommand hands each of its contexts to the next, depth first, as BDS does. as (executor), at (position, rotation and dimension of each target), in (dimension; x and z scaled by 8 in and out of the nether), positioned (~ ^ from the context), positioned as, rotated (~ from the context's), rotated as, facing a point or an entity's eyes or feet (BDS's angles), align (each of x, y, z once, else commands.execute.align.invalidInput), anchored eyes|feet (moves the position to the eyes or feet of the entity it was taken from, so ~ and ^ both start there), if|unless block (type only), blocks (both layers, masked skips air, 32768 limit, BDS's not-loaded and out-of-world errors), entity, and run. A selector finding nothing gives noTargetMatch for that context; a failed test gives commands.execute.falseCondition wherever it stands and drops the context; a test that ends the line answers trueCondition (if blocks: with the count). The lines and success counts of every command run are /execute's. Selectors in the chain are read from each context (@s is the executor, distances from the context's position). `/tp` to a position moves into the context's dimension. A context whose executor is a player on another region runs its command there at that player's next tick, and the player who typed /execute is told its lines then (Helix's regions; BDS has one thread). Command system: `command.Chain` (rest of a chained command), `command.CommandLine` (a whole command as an argument, syntax checked while reading), `Output.Append`; engine: `player.ContextSource` (`NewContextSource`, `With...`, `RunOnExecutor`), `SourceDimension`, `SourceRegion`, `BlockAt`, `LiquidAt`, `TargetPosition`, `TargetEyeHeight`, `Host.DimensionNamed`. if|unless score (`command/vanilla/executescore.go`: compare forms and matches with a range, "!" inverting it; a missing objective is BDS's objectiveNotFound error and counts as no score, which fails if and passes unless). Not built: block states in if block (no block state argument), comparing block entities in if blocks, eye heights of entities other than players (they use their feet), commands.execute.failed for executors whose command failed, and `as` with a non-player entity moving it with /tp (tp moves players only).
+- **Scoreboards (from BDS 1.26.70's code, research note scoreboard-1.26.70; tested with bots in `test/debug/sim/scoreboard_test.go` and `game/scoreboard` unit tests, not tested in game or compared with BDS):** `game/scoreboard` is the model: objectives (name, display name, criteria dummy only), identities by BDS's numbers (never reused, LastUniqueID) for players (unique ID, kept while offline), entities (unique ID) and fake players (name), scores, the list, sidebar and belowname slots with ascending/descending, and the `scoreboard` level key's NBT (LastUniqueID, Entries, Criteria, Objectives with Scores, DisplayObjectives) read and written in BDS's layout, saved with level.dat and on close when changed. An identity holding no score is forgotten. `/scoreboard` (game directors, `command/vanilla/scoreboard.go`): objectives add (criteria checked first, then a used name, then an empty one), remove, list (by name), setdisplay (sortable list/sidebar, belowname without order, descending by default, no objective clears); players set/add/remove (add and remove detect overflow and skip that holder, one summary line: holder and new score for one, a count for more, nothing when none changed), reset, list, test (inclusive, `*` for no bound), random (min must be below max), operation (`+= -= *=` overflow is BDS's integerOverflow error and stops; `/=` and `%=` round toward zero and do nothing for 0; `<` `>` `><`; `*` on both sides is noMultiWildcard; sources without a score skipped, none left is allMatchesFailed). `*` is every tracked identity; a name that is no online player's is a fake player; objective arguments are a soft enum (any word, as typed). Clients (`actor/player/host_scoreboard.go`, as BDS sends it): a slot set sends SetDisplayObjective and, for list and sidebar, all its scores (belowname's come on join and as they change; the same objective and order again sends nothing), a cleared slot an empty SetDisplayObjective, a removed objective a SetScore remove per score while still shown and then RemoveObjective (shown or not), score changes and resets of shown objectives SetScore; a joining player gets every slot in use with its scores; offline players' scores go as player entries with their unique ID. A joining player whose name a fake player has takes over its identity and scores (SetScoreboardIdentity to all when it shows). An entity removed for good (death, /kill; not a chunk unload) loses its scores and identity (`world.Dimension.OnEntityRemoved`). Selectors read `scores={obj=range,...}` (N, N.., ..N, N..M, ! per objective; no score fails, negated or not). `/tellraw` and `/titleraw` (`command/vanilla/tellraw.go`, `command/vanilla/rawtext.go`): BDS's rawtext checks and error keys (commands.tellraw.jsonStringException and commands.tellraw.error.*), selector parts (names joined ", ") and score parts (scores of all found joined ", ", a plain name no one has read as a fake player, missing ones left out) worked out when the command runs, "*" per reader (its own name or score); sent as a text object (TextPacket json), /tellraw silent with one success, /titleraw clear/reset/title/subtitle/actionbar/times with commands.titleraw.success. Plugin API: `Server.Scoreboard()`/`Host.Scoreboard()` give the `scoreboard.Board` (AddObjective, RemoveObjective, Objectives, SetDisplay, ClearDisplay, Score, SetScore, AddScore, Modify, ResetScore, ResetScores, RemoveIdentity, Scores, ScoresOf, Identities, Watch for changes); `player.ScoreKey` gives a player's or entity's key; `Player.SetScoreboard` shows one player a plugin's own `scoreboard.New()` board instead of the world's, as Paper's per-player scoreboards (nil goes back). Gaps closed 2026-12-19 (research sections 9-10): success count is one per success line (BDS's rule, confirmed), `players list *` is one line like no name; belowname writes "<score> <display name>" into each online player's score tag (set on slot set, score change and join; cleared on reset, slot clear, objective removal; plugin score tags left alone when clearing); slot filters: sidebar leaves out fake players named `#...`, list shows players and such fake players, belowname players only; a slot set again in another order is cleared first; slots of other names and criteria other than dummy from a world file are kept and saved, an objective of an unknown criteria dropped on load, read-only criteria give objectiveReadOnly; a `*` score part the reader has no score for is sent as written, a `*` selector part is the reader's name tag; random reports set.success for one, operation.success for more; operation tells operation.notFound [objective, source] per target and source without a score; malformed `scores=` is commands.generic.syntax at the bad token, `scores` twice is duplicateSelectorArgument, syntax errors show 10 characters of context; an unknown operator is invalidOperation; /execute if|unless score tells score.notFound; Molang `query.scoreboard` answers entities' scores. Still unconfirmed: the exact grammar token BDS's syntax error points at per malformed case (built from the grammar's expected token); BDS reads part of this in 1.21.3 only (same shape expected in 1.26.70).
+- **/execute (from BDS 1.26.70's command list and code, tested with bots in `test/debug/sim/execute_test.go`, not tested in game or compared with BDS):** `command/vanilla/execute.go`, game directors, sent to the client with BDS's chained overloads (ExecuteChainedOption_0, its words and enums). Each subcommand hands each of its contexts to the next, depth first, as BDS does. as (executor), at (position, rotation and dimension of each target), in (dimension; x and z scaled by 8 in and out of the nether), positioned (~ ^ from the context), positioned as, rotated (~ from the context's), rotated as, facing a point or an entity's eyes or feet (BDS's angles), align (each of x, y, z once, else commands.execute.align.invalidInput), anchored eyes|feet (moves the position to the eyes or feet of the entity it was taken from, so ~ and ^ both start there), if|unless block (type only), blocks (both layers, masked skips air, 32768 limit, BDS's not-loaded and out-of-world errors), entity, and run. A selector finding nothing gives noTargetMatch for that context; a failed test gives commands.execute.falseCondition wherever it stands and drops the context; a test that ends the line answers trueCondition (if blocks: with the count). The lines and success counts of every command run are /execute's. Selectors in the chain are read from each context (@s is the executor, distances from the context's position). `/tp` to a position moves into the context's dimension. A context whose executor is a player on another region runs its command there at that player's next tick, and the player who typed /execute is told its lines then (Helix's regions; BDS has one thread). Command system: `command.Chain` (rest of a chained command), `command.CommandLine` (a whole command as an argument, syntax checked while reading), `Output.Append`; engine: `player.ContextSource` (`NewContextSource`, `With...`, `RunOnExecutor`), `SourceDimension`, `SourceRegion`, `BlockAt`, `LiquidAt`, `TargetPosition`, `TargetEyeHeight`, `Host.DimensionNamed`. if|unless score (`command/vanilla/executescore.go`: compare forms and matches with a range, "!" inverting it; a missing objective is BDS's objectiveNotFound error and counts as no score, which fails if and passes unless). Not built: block states in if block (no block state argument), comparing block entities in if blocks, eye heights of entities other than players (they use their feet), commands.execute.failed for executors whose command failed, and `as` with a non-player entity moving it with /tp (tp moves players only).
 - **/teleport (written from BDS 1.26.60's code, not tested in game):** `command/vanilla/teleport.go`, BDS's TeleportCommand with its alias /tp and its ten overloads in BDS's order: to a position, to a position with yRot and xRot (~ from the victim's own), to a position facing a position or an entity, the same four with a victim first, to an entity, and a victim to an entity; checkForBlocks and forceProvidedPositionOnDimensionChange are taken as BDS has them. Positions are read from the runner (~ and ^ work), selectors pick players (@s, @p, @a, @r, @e for players, names, r, rm, x, y, z, m, l, lm, c). A victim gets off what it rides, keeps its rotation unless told, and lands with its fall distance reset; going to a player in another dimension changes dimension and puts the victim at that player's place. Messages: commands.tp.success.coordinates (names, x y z to two places) and commands.tp.success, commands.generic.tooManyTargets for a destination selector that finds more than one, noTargetMatch. New player API: `Player.Teleport(dim, feet, rot)`, `Player.Dimension`, `player.EyeHeight`. Not built: checkForBlocks refusing a spot inside blocks (commands.tp.safeTeleportFail), commands.tp.far, and entities other than players. Whole x and z coordinates are the middle of the block, as in BDS (5 is 5.5, -5 is -4.5; y, 5.0, ~ and ^ are left as typed); the command parser does this for every position argument (/tp and its facing point, /summon, /particle, /execute positioned and facing), not for rotations or selector x, y, z.
 - **Built-in commands and reaching players (written from BDS 1.26.60's code, not tested in game):** built-in commands live in the `command/vanilla` package, one file each, on the public API only, registered for the owner "minecraft" by the server; a plugin removes one with `player.Commands(setup).Remove` or replaces it by registering the same name. `/give <player> <itemName> [amount] [data]` follows BDS's GiveCommand: amount 1 to 32767 and data 0 to 32767 with BDS's too small and too big messages, whole stacks into the inventory and the rest dropped at the player, "commands.give.success" to the runner and "commands.give.successRecipient" to each player; the components argument is not built, and the item's name in the message is the name typed (BDS's item display name not read). Operators only (game directors), as in BDS; operators come from the operator list (permissions.json, `/op`, `/deop`). `/event entity <target> <eventName>` matches BDS 1.26.70's /event (code read, not tested in game): any entity type, success and failure lists of entity types, players take the raid omen events of their entity file (counted as run; they change nothing until raids are built). New player API: `Player.Run` runs a function on the player's own region at its next tick (the way to reach a player in another region; panics are caught and logged), `Host.FindName`, `Host.FindXUID`, `Host.NewItem`, `Host.MaxStack`, `Player.Drop`, `Player.Message`, `Player.MessageTranslated` and `Player.SetPermission`.
 - **Commands (written from BDS 1.26.60's code, not tested in game):** the `command` package. A command is a `Spec` of struct overloads (exported fields are the arguments: int, float, bool, string, `Text`, `Position`, `BlockPosition`, `Targets`, `Literal`, `Item`, `Block`, any enum type, `Optional[T]`) or made with `NewBuilder` (`Param`, `Opt`, `Lit`, `Args`). There is no namespace prefix: a plugin's `home` is /home, and registering a taken name replaces it, logged with both owners. `player.RegisterCommand`, `player.Commands` and `Host.Commands` give the `Manager`: `Register`, `Add`, `Remove`, `Command`, `Commands`, `Wrap` (middleware around every command), `SetEnumOptions`, `RefreshEnum`, `Execute`, `Packet`. Enums are string types with `Type()`; `Options(src)` gives per-player options and `Dynamic()` makes a soft enum whose new options reach players at once (UpdateSoftEnum). BDS 1.26.60's own lists, dumped from its memory (`enum_probe.py`, private), are prebuilt with constants (`EnumItem`, `EnumGameMode`...): game modes, difficulties, dimensions, enchantments, effects, damage causes, equipment slots, game rules, easings, structure rotation and mirror, weather, HUD, permission levels, times of day, fill and setblock modes; Item, Block, EntityType and Biome are filled from the registry in BDS's order (full name then short; short first for entity types). Players get only the commands their command permission allows, at join after the recipes (where BDS sends it is not checked) and again when anything changes. Parsing gives BDS's messages (unknown command, syntax error with the place, not a number, not true or false, no player, no targets); with several overloads the error is the one that got furthest. A panic in a command is caught, logged with its owner, and reported as BDS's unknown error. Output goes back in a CommandOutput. Selectors resolve players only (no other entities yet) with name, type, m, r, rm, x, y, z, l, lm and c, reading every player through the new `Player.State`, which any region may read. `RelativeFloat` is a number that takes ~ (BDS's RelativeFloat, sent as the value type). Not done yet: most vanilla commands, the console as a source, BDS's exact parser (its grammar tables) and selector arguments beyond those, ^ coordinates checked against BDS, whether BDS also puts a command's own name in its alias enum, and the syntax error's context, which shows the whole line where BDS may cut it.
@@ -243,13 +243,13 @@ commits.
   crawling), turning it (`SetRotation`, `LookAt`, which keep its fall distance), flight
   (`SetAllowFlight`, `SetFlying`, `SetFlySpeed`), movement speed (saved), maximum health, absorption,
   total experience, what its client said at login (ping, language, device, version, protocol,
-  address), `Kick` with a message and `Transfer` to another server (`debug/sim/playerdata_test.go`).
+  address), `Kick` with a message and `Transfer` to another server (`test/debug/sim/playerdata_test.go`).
 - **Particles (tested with bots, not in game):** `Region.SpawnParticle` shows a particle effect to
   every player whose client has the chunk, `SpawnParticles` a burst of them within a spread, and
   `Player.SpawnParticle` and `SpawnParticles` show them to one player alone. The `game/particle` package
   names the 192 vanilla effects, generated from Mojang's bedrock-samples 1.26.60.5. `/particle
   <effect> [position]` is BDS's: game directors, any name, answered with BDS's
-  commands.spawnParticleEmitter.success (`debug/sim/particle_test.go`). Jukebox and note block particles
+  commands.spawnParticleEmitter.success (`test/debug/sim/particle_test.go`). Jukebox and note block particles
   now name their dimension, so they show in the nether and the end too.
 - **Entity visibility (tested with bots, not in game):** `Player.HideEntity` hides any entity
   (players, mobs, items, projectiles...) from one player for a plugin, `ShowEntity` shows it
@@ -258,14 +258,14 @@ commits.
   holds by unique ID, so a player who comes back or a mob that loads again stays hidden. An entity
   is hidden while any plugin that hid it is on: turning the plugin off shows it, on hides it again.
   `world.Entity.SetVisibleByDefault(false)` hides an entity from everyone but the players shown it
-  (`debug/sim/visibility_test.go`, `world/visibility_test.go`).
+  (`test/debug/sim/visibility_test.go`, `world/visibility_test.go`).
 - **Death, respawn and game mode events (tested with bots, not in game):** `OnDeath` may change the
   death message and its parameters (none shows no message) and keep the player's items; `OnRespawn`
   may bring the player back anywhere, facing a set way, in another dimension too, and the client is
   shown the place when it presses respawn; `OnGameMode` may refuse a game mode change or give
   another, and `SetGameMode` reports a refusal. `/gamemode` is BDS's: a mode by name, letter or
   number (0, 1, 2, 5) for the runner or named players, answered with BDS's lines for the mode the
-  player got (`debug/sim/life_test.go`).
+  player got (`test/debug/sim/life_test.go`).
 - **What players do (tested with bots, not in game):** `OnLogin` sees who logs in and what its
   client says of itself, and may refuse it with a message; `OnKick` may keep a player kicked or
   change the message; `OnCommand` may cancel a typed command or run another; `OnHeldSlot` may
@@ -273,7 +273,7 @@ commits.
   `OnAttack`, `OnEntityInteract` and `OnSwing` may refuse a pickup, an attack, a use of an entity
   (riding, feeding...) or a swing shown to others; `OnBedEnter` sees vanilla's answer to a bed and
   may refuse it or let the player sleep anyway (by day, from afar), and `OnBedLeave` hears players
-  getting up (`debug/sim/actions_test.go`).
+  getting up (`test/debug/sim/actions_test.go`).
 - **Screen, sounds and forms (tested with bots, not in game):** `ShowTitle` (a title, its subtitle
   and its times), `ClearTitle`, `ResetTitle`, `SendActionBar`, `SendPopup`, `SendTip` and
   `SendToast` show a player text on its screen; `PlaySound`, `StopSound` and `StopAllSounds` play
@@ -281,23 +281,23 @@ commits.
   player a form from the `server/form` package (`ActionForm`: buttons with pictures; `ModalForm`: yes or
   no; `CustomForm`: labels, text inputs, toggles, sliders, step sliders and dropdowns) and hands
   the plugin its answer, checked against the form: one that does not fit counts as closed. Up to 64
-  forms wait for a player, and `CloseForms` closes them (`debug/sim/screen_test.go`, `server/form/form_test.go`).
+  forms wait for a player, and `CloseForms` closes them (`test/debug/sim/screen_test.go`, `server/form/form_test.go`).
   `ShowBossBar` and `HideBossBar` give a player a boss bar of its own (title, progress, colour);
-  `ShowSidebar` and `HideSidebar` a sidebar of lines, in order (`debug/sim/bars_test.go`).
+  `ShowSidebar` and `HideSidebar` a sidebar of lines, in order (`test/debug/sim/bars_test.go`).
 - **How a player looks and what it sees (tested with bots, not in game):** `SetNameTag` and
   `SetScoreTag` show another name and a line under it over a player's head, to those who see it and
   to those who come to see it later; `SendBlock` shows one player a block the world does not have,
   until `ResetBlock`; `HideHUD` and `ShowHUD` hide and show parts of its HUD; `ShakeCamera` and
   `StopCameraShake` shake its view; `ExecuteCommand` runs a command as the player and tells it what
   the command said; `OpenSign` opens a sign's editor, and `OnSignEdit` may change or refuse what is
-  written; `SetCanPickUp` stops a player picking up items (`debug/sim/looks_test.go`).
+  written; `SetCanPickUp` stops a player picking up items (`test/debug/sim/looks_test.go`).
 - **Health, effects, wear and emotes (tested with bots, not in game):** `OnHeal` may refuse or
   change a heal (food, peaceful, Regeneration, Instant Health; a refused food heal costs no
   exhaustion); `OnEffect` may refuse or change an effect given, or keep one taken away, and hears
   effects run out; `OnItemDamage` may refuse or change the wear of a player's item, and
   `OnItemBreak` hears it break; `OnEmote` may keep a player's emote from the others. Emotes are
   shown to those who see the player, at most one every 10 ticks (Helix's own rule, not yet
-  compared with BDS) (`debug/sim/vitals_test.go`).
+  compared with BDS) (`test/debug/sim/vitals_test.go`).
 - **Food, portals, skins, respawn points and books (tested with bots, not in game):** `OnFood` may
   refuse or change hunger changing from food, exhaustion or the peaceful difficulty (`SetFood`
   fires none), and `Exhaust` costs a player exhaustion; `OnPortal` may keep a player from going
@@ -306,13 +306,13 @@ commits.
   to while playing, and `Skin` and `SetSkin` read and set it; `SpawnPoint`, `SetSpawnPoint` and
   `ClearSpawnPoint` read, set and clear a player's own respawn point, and `OnSpawnSet` may refuse
   a bed's or a respawn anchor's; `OnBookEdit` may refuse or change a book's edit or signing;
-  `Host.Dimension` finds a dimension by its number (`debug/sim/selfevents_test.go`).
+  `Host.Dimension` finds a dimension by its number (`test/debug/sim/selfevents_test.go`).
 - **Mob hurts, deaths and the mob API (tested with bots, not in game):** `OnMobHurt` may refuse
   or change a mob's hurt once its damage sensors and hurt time let it through, and says which
   player or mob hurt it; `OnMobDeath` may change what a dying mob drops and the experience it
   leaves; a mob's `Position`, `Dimension`, `MaxHealth`, `SetHealth`, `Kill`, `Remove`, `NameTag`,
   `SetNameTag`, `SetNameTagAlwaysShown`, `Persistent`, `SetPersistent`, `Baby`, `Target`,
-  `SetTarget` and `Teleport` read and change it (`debug/sim/mobevents_test.go`).
+  `SetTarget` and `Teleport` read and change it (`test/debug/sim/mobevents_test.go`).
 - **Mob spawns (tested with bots, not in game):** `OnMobSpawn` hears a mob about to enter the
   world and why (`SpawnReason`: the world's spawning, a spawner, a spawn egg, breeding, a hatched
   egg, a beehive, a built golem, a bucket, a jockey's rider, a structure, a transformation, a
@@ -320,7 +320,7 @@ commits.
   mob's definition has run when it fires, so the listener sees it as it spawns (a calf, its
   health) and may set it up or refuse it: a refused spawn egg is kept, a refused golem leaves its
   blocks, a refused transformation leaves the mob as it was. `SpawnMob`, `SpawnMobEvent` and a
-  saved mob loading with its chunk fire none (`debug/sim/mobspawn_test.go`).
+  saved mob loading with its chunk fire none (`test/debug/sim/mobspawn_test.go`).
 - **Structure spawn areas (written from BDS 1.21.3's code, not tested in game):** pillager
   outposts (pillagers, captains), swamp huts (witches), ocean monuments (guardians) and nether
   fortresses (blazes, wither skeletons, zombified piglins, magma cubes, skeletons) keep
@@ -350,14 +350,14 @@ commits.
   mob or an end crystal before anything comes of it; refused, it flies on as if nothing were there
   (through an entity, which it never hits again, or on into the block). A projectile's `Owner`,
   `Shooter`, `Position`, `Critical`, `SetCritical`, `Stuck` and `Remove`. `SpawnProjectile` fires
-  no launch event (`debug/sim/projectile_test.go`).
+  no launch event (`test/debug/sim/projectile_test.go`).
 - **Item events (tested with bots, not in game):** `OnItemSpawn` hears an item about to enter the
   world (a block's, a mob's or an explosion's drops, and the other items the game throws out), and
   may change its stack, speed and pickup delay or refuse it; a player's drop fires `OnItemDrop`
   instead, and `SpawnItem` fires none. `OnItemDespawn` hears an item that has lain its lifetime;
   kept, it lies for another. `OnItemMerge` hears an item about to join a stack near it; kept apart,
   they try again on a later tick. An item's `Position`, `Velocity`, `SetVelocity`, `PickupDelay`,
-  `SetPickupDelay`, `Age` and `Remove` (`debug/sim/itemevents_test.go`).
+  `SetPickupDelay`, `Age` and `Remove` (`test/debug/sim/itemevents_test.go`).
 - **World events (tested with bots, not in game):** `OnLightningStrike` hears lightning about to
   strike (a thunderstorm's, or a Channeling trident's on what it hit or on a lightning rod) and
   may move it or refuse it: no bolt, no fire, no one hurt. `Host.StrikeFor` strikes with the event,
@@ -365,7 +365,7 @@ commits.
   shorten it or refuse it; the sleepers wake all the same. `OnWeatherChange` and
   `OnThunderChange` hear rain and thunder about to start or stop and why (the weather's cycle, a
   command, a night slept through) and may refuse it: the weather stays as it was, and a cycle's
-  timer is drawn again (`debug/sim/worldevents_test.go`, `game/weather/weather_test.go`).
+  timer is drawn again (`test/debug/sim/worldevents_test.go`, `game/weather/weather_test.go`).
 - **Block growth events (tested with bots, not in game):** `OnBlockGrow` hears a plant about to
   grow on a random tick or from bone meal (crops, stems and their melons and pumpkins, nether
   wart, cocoa, sweet berries, pitcher crops, sugar cane, cactus, bamboo, kelp, chorus flowers,
@@ -378,7 +378,7 @@ commits.
   refused: the blocks stay as they are, and refused bone meal or growth from it uses no bone
   meal. What bone meal scatters around (grass, flowers, seagrass, coral, sea pickles) fires only
   `OnBlockFertilize`. The farm package asks through its `Guard` (`farm.Change`)
-  (`debug/sim/blockgrowth_test.go`).
+  (`test/debug/sim/blockgrowth_test.go`).
 - **Fire events (tested with bots, not in game):** `OnBlockIgnite` hears a block about to catch
   fire, with the cause: fire spreading into the air near it or lighting a campfire beside it,
   lava setting fire near it, a player's flint and steel or fire charge, or lightning. `OnBlockBurn` hears a
@@ -386,14 +386,14 @@ commits.
   out (rained on, with nothing to stand on or left to burn, or old; soul fire off soul sand or
   soul soil) is an `OnBlockFade`. Each may be refused: nothing is lit, the block does not burn,
   or the fire burns on and asks again on its next tick; refused flint and steel is not worn and a refused fire charge is kept. The
-  fire package asks through its `Guard` (`fire.Change`) (`debug/sim/fireevents_test.go`).
+  fire package asks through its `Guard` (`fire.Change`) (`test/debug/sim/fireevents_test.go`).
 - **Liquid events (tested with bots, not in game):** `OnBlockFromTo` hears water or lava about
   to flow from one block into the next, with the liquid it would put there. `OnBlockForm` hears
   lava about to turn to obsidian, cobblestone or basalt (water beside or above it, or blue ice
   over soul soil), and water about to turn to stone with lava flowing down into it. Each may be
   refused: the liquid does not flow there, or the blocks stay as they are and are asked about
   again when they next change or tick. The liquid package asks through its `Guard`
-  (`liquid.Change`) (`debug/sim/liquidevents_test.go`).
+  (`liquid.Change`) (`test/debug/sim/liquidevents_test.go`).
 - **Circuit events (tested with bots, not in game):** `OnPistonExtend` hears a piston about to
   push out, with the blocks that move and the ones in the way that break. `OnPistonRetract`
   hears a piston about to pull its arm in, a sticky one with the blocks it pulls back.
@@ -402,38 +402,38 @@ commits.
   fire one of the item in a slot. Each may be refused: a piston stays as it is and tries again
   every redstone tick, a note block plays nothing (a use still tunes it), and a dispenser or
   dropper keeps the item and clicks as an empty one does. The circuit package asks through its
-  `Guard` (`circuit.Change`) (`debug/sim/circuitevents_test.go`, `block/circuit/guard_test.go`).
+  `Guard` (`circuit.Change`) (`test/debug/sim/circuitevents_test.go`, `block/circuit/guard_test.go`).
 - **Bucket events (tested with bots, not in game):** `OnBucketFill` hears a player about to fill
   an empty bucket from water, lava or powder snow, with the block and the bucket it becomes.
   `OnBucketEmpty` hears a player about to empty a bucket of water, lava, powder snow or a mob,
   with where it empties. `OnBucketEntity` hears a player about to catch a fish, an axolotl, a
   tadpole or a sulfur cube in a bucket. Each may be refused: the block, the mob and the bucket
   stay as they were, and a snow layer the bucket would empty into stays
-  (`debug/sim/bucketevents_test.go`).
+  (`test/debug/sim/bucketevents_test.go`).
 - **Mount and leash events (tested with bots, not in game):** `OnMount` hears a player about to
   get on a boat, a minecart, a cushion or a mob it rides (a horse, a pig, a strider). `OnLeash`
   hears a player about to tie a mob to itself with a lead, and `OnUnleash` one about to take its
   lead off. Each may be refused: the player stays off, and the mob stays as it was, the lead
-  kept in the player's hand (`debug/sim/rideevents_test.go`).
+  kept in the player's hand (`test/debug/sim/rideevents_test.go`).
 - **Chunk events (tested with bots, not in game):** `OnChunkLoad` hears a chunk loaded whole into
   the world (a player's simulation distance, a dispenser at its border or a ticket holds it), read from the save or just
   generated (`New`). `OnChunkUnload` hears a chunk about to unload, before it is saved, so what a
   listener changes in it is saved with it. The world package runs them through
-  `Dimension.SetChunkHooks` (`debug/sim/chunkevents_test.go`, `world/chunkhooks_test.go`).
+  `Dimension.SetChunkHooks` (`test/debug/sim/chunkevents_test.go`, `world/chunkhooks_test.go`).
 - **Vehicle and hanging events (tested with bots, not in game):** `OnVehicleDamage` hears a boat
   or a minecart about to take a hit, with the damage, which a listener may change;
   `OnVehicleDestroy` hears one about to break. `OnHangingBreak` hears a painting about to come
   down (hit, an explosion, or its wall gone: `HangingCause`), and `OnHangingPlace` a player about
   to hang one, with the picture, which a listener may swap for another that fits. Each may be
   refused: the vehicle takes nothing or stays, worn out, and asks again on the next hit; the
-  painting stays up or stays in hand (`debug/sim/vehicleevents_test.go`).
+  painting stays up or stays in hand (`test/debug/sim/vehicleevents_test.go`).
 - **Menus (tested with bots, not in game):** as Paper's custom inventories, `Host.NewMenu` makes a
   chest, double chest, hopper or dispenser window no block holds, with a title, and
   `Player.OpenMenu` shows it to one player. Its slots are a plain `Inventory` the plugin fills;
   `ContainerItemEvent` hears each change the player asks for with `Menu` set (cancel it for a
   button), and `ContainerCloseEvent` its closing. The client is shown named stand-in blocks above
   the player's head, put back once the window closes; a double chest's window waits a few ticks
-  for the client to pair them (`actor/player/container_menu_test.go`, `debug/sim/menu_test.go`).
+  for the client to pair them (`actor/player/container_menu_test.go`, `test/debug/sim/menu_test.go`).
 - **Personal time and weather (tested with bots, not in game):** as Paper's player time and
   weather, `Player.SetPersonalTime` gives a player a time of day of its own, standing still or
   running a set number of ticks from the world's, and `Player.SetPersonalWeather` weather of its
@@ -441,7 +441,7 @@ commits.
   daylight sensors, fires and lightning go by the world's. The world's time syncs and weather
   changes pass the player by until `ResetPersonalTime` or `ResetPersonalWeather`;
   `PersonalTime`, `SeenTime` and `PersonalWeather` read them. A clock standing still is sent
-  paused in SyncWorldClocks, which was not checked with a client (`debug/sim/personal_test.go`).
+  paused in SyncWorldClocks, which was not checked with a client (`test/debug/sim/personal_test.go`).
 - **Dismount, tame, breed, trade and burn events (tested with bots and in package tests, not in
   game):** `OnDismount` hears a player about to get off what it rides, by sneaking or the leave
   button; refused, it stays seated and its client is told so. `OnTame` hears a player about to
@@ -452,7 +452,7 @@ commits.
   fire (fire, lava, a campfire, Fire Aspect, lightning, a burning hit), for seconds a listener
   may change; a mob's own definition lighting it, as a zombie in the sun, is not asked.
   Shearing goes through `OnEntityInteract`. Not done: an event for a mob choosing its target, as
-  mobs choose while thinking, where plugins may not run (`debug/sim/rideevents_test.go`,
+  mobs choose while thinking, where plugins may not run (`test/debug/sim/rideevents_test.go`,
   `actor/player/mob_animal_events_test.go`).
 - **Inventory:** items are loaded from and saved in BDS's format. Pick block works as BDS does (not yet tested in game; a block's data on the item is not built). Every inventory change the client
   asks for is checked as BDS checks it (stack network IDs, counts, stack sizes, armour slots and
@@ -484,14 +484,14 @@ commits.
   event, so its plugin needs no locks; the region never waits for it. Every built-in event says where
   it happens (`Where`, the `Located` interface). Plugins (and Helix's own) declare events of their own
   with `player.NewEvent`, listen with `player.Listen` in any mode and fire them with `Fire`; each
-  server keeps its own listeners. Tested with walking bots (`debug/sim/listenmode_test.go`: region
+  server keeps its own listeners. Tested with walking bots (`test/debug/sim/listenmode_test.go`: region
   listeners in the regions, Global ones on the global owner's goroutine, never two at once, every move
   delivered). Chat is one of Helix's own plugins ("chat" in `/plugins`, turned off and on like any
   plugin; a server plugin named "chat" takes its place): a player's message goes to the global owner,
   where `chat.Chat` fires (`chat.OnChat`), and listeners may cancel it, change it, choose who gets it
   (`Recipients`) or give it a line of their own per recipient (`Format`: a rank, colours); the server,
   not the client, says who spoke. `chat.Send` sends a message from a player. Tested with bots
-  (`debug/sim/chat_test.go`). `player.OnJoin` and `player.OnQuit` hear players
+  (`test/debug/sim/chat_test.go`). `player.OnJoin` and `player.OnQuit` hear players
   join and leave, and change or hide the yellow joined / left messages, which the other players now get
   as in BDS 1.26.60 (when BDS sends the joined message relative to the PlayerList entry, and the one
   disconnect path where it skips the left message, are not compared yet). Plugins can add, replace and delete any registry entry in `Config.Setup`. World packets go

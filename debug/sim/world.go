@@ -48,8 +48,8 @@ const (
 	levelName = "sim"
 	// worldSeed keeps every run on the same world.
 	worldSeed int64 = 1
-	// maxBots is the server's MaxPlayers, more than any run joins.
-	maxBots = 10000
+	// MaxBots is the server's MaxPlayers, more than any run joins.
+	MaxBots = 10000
 )
 
 // Config configures the server a run starts. The zero value works: a flat world, every
@@ -98,17 +98,19 @@ type World struct {
 	size    int32
 	surface float32
 	view    int32 // the chunk radius bots ask for
-	memory  *network.Memory
+	// Memory is the transport bots in this process join over.
+	Memory *network.Memory
 	// dial opens a bot's connection; bots listens for the bots of another process, if any.
-	dial    func() (conn.Transport, error)
-	bots    net.Listener
-	ticket  *world.Ticket
-	cancel  context.CancelFunc
-	done    chan error
+	dial   func() (conn.Transport, error)
+	bots   net.Listener
+	ticket *world.Ticket
+	cancel context.CancelFunc
+	// Done gets the error the server ended with, once it has stopped.
+	Done    chan error
 	tempDir string
 	// spawns and views are the joins scenario's delays from a bot asking for its view to it
 	// being let in, and to the last chunk of the view reaching it.
-	spawns, views latencies
+	spawns, views Latencies
 }
 
 // botView is Config.BotView with its default.
@@ -125,14 +127,14 @@ func Start(ctx context.Context, conf Config, size int32) (*World, error) {
 	if size <= 0 {
 		size = DefaultSize
 	}
-	w := &World{size: size, view: botView(conf.BotView), Rand: rand.New(rand.NewPCG(uint64(worldSeed), 0)), done: make(chan error, 1)} //nolint:gosec // a fixed layout
+	w := &World{size: size, view: botView(conf.BotView), Rand: rand.New(rand.NewPCG(uint64(worldSeed), 0)), Done: make(chan error, 1)} //nolint:gosec // a fixed layout
 	dir, err := w.worldDir(conf.Dir)
 	if err != nil {
 		return nil, err
 	}
-	w.memory = network.NewMemory()
-	w.dial = func() (conn.Transport, error) { return w.memory.Dial() }
-	sconf := serverConfig(conf, dir, w.memory)
+	w.Memory = network.NewMemory()
+	w.dial = func() (conn.Transport, error) { return w.Memory.Dial() }
+	sconf := serverConfig(conf, dir, w.Memory)
 	if len(conf.BotProcess) > 0 {
 		if w.bots, err = (&net.ListenConfig{}).Listen(ctx, "tcp", loopback); err != nil {
 			w.removeTemp()
@@ -151,7 +153,7 @@ func Start(ctx context.Context, conf Config, size int32) (*World, error) {
 	w.Server = s
 	runCtx, cancel := context.WithCancel(ctx)
 	w.cancel = cancel
-	go func() { w.done <- s.Run(runCtx) }()
+	go func() { w.Done <- s.Run(runCtx) }()
 	if err := w.waitUp(ctx); err != nil {
 		_ = w.Close()
 		return nil, err
@@ -196,7 +198,7 @@ func serverConfig(conf Config, dir string, memory *network.Memory) helix.Config 
 	c.OnlineMode = false
 	c.NetherNet.Enabled = false
 	c.Transports = []network.Transport{memory}
-	c.MaxPlayers = maxBots
+	c.MaxPlayers = MaxBots
 	c.Plugins = conf.Plugins
 	return c
 }
@@ -212,8 +214,8 @@ func (w *World) waitUp(ctx context.Context) error {
 			return nil
 		}
 		select {
-		case err := <-w.done:
-			w.done <- err
+		case err := <-w.Done:
+			w.Done <- err
 			return fmt.Errorf("sim: server stopped while starting: %w", err)
 		case <-deadline:
 			return errors.New("sim: server took too long to start")
@@ -247,8 +249,8 @@ func (w *World) Close() error {
 		w.ticket.Release()
 	}
 	w.cancel()
-	err := <-w.done
-	w.done <- err
+	err := <-w.Done
+	w.Done <- err
 	w.removeTemp()
 	if err != nil && !errors.Is(err, context.Canceled) {
 		return fmt.Errorf("sim: server: %w", err)
@@ -300,7 +302,7 @@ func (w *World) Do(ctx context.Context, pos mcdb.ChunkPos, fn func(r *world.Regi
 // Post runs fn on the region that owns the chunk holding pos on its next tick, without
 // waiting: for spawning many things at once.
 func (w *World) Post(pos mgl32.Vec3, fn func(r *world.Region)) {
-	w.Dim.RunAt(chunkOf(pos), fn)
+	w.Dim.RunAt(ChunkOf(pos), fn)
 }
 
 // Item is a stack of an item by name, for scenarios; an unknown name is an error.
@@ -312,7 +314,7 @@ func (w *World) Item(name string, count int) (player.ItemStack, error) {
 	return it, nil
 }
 
-// chunkOf is the chunk holding pos.
-func chunkOf(pos mgl32.Vec3) mcdb.ChunkPos {
+// ChunkOf is the chunk holding pos.
+func ChunkOf(pos mgl32.Vec3) mcdb.ChunkPos {
 	return world.ChunkPos(int32(math.Floor(float64(pos[0]))), int32(math.Floor(float64(pos[2]))))
 }

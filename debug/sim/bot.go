@@ -64,9 +64,10 @@ type Bot struct {
 
 	c   *conn.Conn
 	key *ecdsa.PrivateKey
-	id  login.IdentityData
-	// selfSigned is the client's self-signed ID, which offline players' data is kept by.
-	selfSigned string
+	// Identity is who the bot logged in as; with SelfSigned it joins again as the same player.
+	Identity login.IdentityData
+	// SelfSigned is the client's self-signed ID, which offline players' data is kept by.
+	SelfSigned string
 	kept       map[uint32]bool
 	// events gets the decoded packets the reader keeps.
 	events chan packet.Packet
@@ -84,21 +85,24 @@ type Bot struct {
 	asked     time.Time
 	spawned   time.Duration
 	lastChunk atomic.Int64
-	lat       *latencies
+	lat       *Latencies
 
 	// Rand is the bot's own random source, for its scenario's choices.
 	Rand *mrand.Rand
 
 	// The rest is the bot's own, used by its driver goroutine only: where it is, its
 	// client tick and input, and its scenario's state (heading, blocks dug, mining now).
-	pos     mgl32.Vec3
-	tick    uint64
-	input   packet.PlayerAuthInput
-	heading float64
-	dug     int
-	mining  bool
+	// Pos is the position it sends next, player.StandEyeHeight above its feet.
+	Pos  mgl32.Vec3
+	tick uint64
+	// NextInput is what the bot sends with its next tick; Input fills in the position, the
+	// tick and the block actions, and sends it.
+	NextInput packet.PlayerAuthInput
+	heading   float64
+	dug       int
+	mining    bool
 
-	// record are the packet IDs newBot was asked to keep for a test.
+	// record are the packet IDs NewBot was asked to keep for a test.
 	record map[uint32]bool
 	// capture, when set, gets every packet the bot receives in the capture tool's format:
 	// a little-endian uint32 length, then the raw packet with its header. Set before join.
@@ -120,7 +124,7 @@ func (b *Bot) Texts() []packet.Text {
 	return append([]packet.Text(nil), b.texts...)
 }
 
-// Received returns the packets with id the bot has received, oldest first, if newBot was
+// Received returns the packets with id the bot has received, oldest first, if NewBot was
 // asked to record id; nil otherwise.
 func (b *Bot) Received(id uint32) []packet.Packet {
 	b.mu.Lock()
@@ -134,21 +138,28 @@ func (b *Bot) Received(id uint32) []packet.Packet {
 	return out
 }
 
-// newBot dials the memory transport and logs in, returning once the bot is in the world.
+// AllReceived returns every packet NewBot was asked to record, in the order the bot got them.
+func (b *Bot) AllReceived() []packet.Packet {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return append([]packet.Packet(nil), b.got...)
+}
+
+// NewBot dials the memory transport and logs in, returning once the bot is in the world.
 // The bot also decodes and keeps the packets with the IDs in record, for Received.
-func newBot(ctx context.Context, tr *network.Memory, name string, seed uint64, lat *latencies, record ...uint32) (*Bot, error) {
-	return joinAs(ctx, tr, login.IdentityData{Identity: uuid.NewString(), DisplayName: name}, uuid.NewString(), seed, lat, record...)
+func NewBot(ctx context.Context, tr *network.Memory, name string, seed uint64, lat *Latencies, record ...uint32) (*Bot, error) {
+	return JoinAs(ctx, tr, login.IdentityData{Identity: uuid.NewString(), DisplayName: name}, uuid.NewString(), seed, lat, record...)
 }
 
-// joinAs is newBot with the identity id and the client's self-signed ID, which offline
+// JoinAs is NewBot with the identity id and the client's self-signed ID, which offline
 // players' data is kept by: a bot that left joins again as the same player with both of its.
-func joinAs(ctx context.Context, tr *network.Memory, id login.IdentityData, selfSigned string, seed uint64, lat *latencies, record ...uint32) (*Bot, error) {
-	return joinCapturing(ctx, tr, id, selfSigned, seed, lat, nil, record...)
+func JoinAs(ctx context.Context, tr *network.Memory, id login.IdentityData, selfSigned string, seed uint64, lat *Latencies, record ...uint32) (*Bot, error) {
+	return JoinCapturing(ctx, tr, id, selfSigned, seed, lat, nil, record...)
 }
 
-// joinCapturing is joinAs that also writes every packet received, from the first, to
+// JoinCapturing is JoinAs that also writes every packet received, from the first, to
 // capture (when not nil) in the capture tool's format, so its dump tools read Helix too.
-func joinCapturing(ctx context.Context, tr *network.Memory, id login.IdentityData, selfSigned string, seed uint64, lat *latencies, capture io.Writer, record ...uint32) (*Bot, error) {
+func JoinCapturing(ctx context.Context, tr *network.Memory, id login.IdentityData, selfSigned string, seed uint64, lat *Latencies, capture io.Writer, record ...uint32) (*Bot, error) {
 	mc, err := tr.Dial()
 	if err != nil {
 		return nil, fmt.Errorf("sim: dial: %w", err)
@@ -156,9 +167,9 @@ func joinCapturing(ctx context.Context, tr *network.Memory, id login.IdentityDat
 	return joinOver(ctx, mc, id, selfSigned, seed, lat, capture, 0, record...)
 }
 
-// joinOver is joinCapturing over a connection that is open already. With a view, the bot asks for
+// joinOver is JoinCapturing over a connection that is open already. With a view, the bot asks for
 // chunks that far and for their sub chunks; with 0 it asks for botViewRadius and no sub chunks.
-func joinOver(ctx context.Context, mc conn.Transport, id login.IdentityData, selfSigned string, seed uint64, lat *latencies, capture io.Writer, view int32, record ...uint32) (*Bot, error) {
+func joinOver(ctx context.Context, mc conn.Transport, id login.IdentityData, selfSigned string, seed uint64, lat *Latencies, capture io.Writer, view int32, record ...uint32) (*Bot, error) {
 	name := id.DisplayName
 	key, err := ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
 	if err != nil {
@@ -166,8 +177,8 @@ func joinOver(ctx context.Context, mc conn.Transport, id login.IdentityData, sel
 	}
 	b := &Bot{
 		Name: name, key: key, kept: keptPackets(), lat: lat, Rand: mrand.New(mrand.NewPCG(seed, 3)), //nolint:gosec // a scenario's choices
-		c:  conn.New(mc, conn.Config{Pool: version.Latest.Packets(false), FromServer: true, DisableLimits: true}),
-		id: id, selfSigned: selfSigned,
+		c:        conn.New(mc, conn.Config{Pool: version.Latest.Packets(false), FromServer: true, DisableLimits: true}),
+		Identity: id, SelfSigned: selfSigned,
 		events: make(chan packet.Packet, 64), breaks: map[protocol.BlockPos]time.Time{},
 		record: make(map[uint32]bool, len(record)), capture: capture, view: botViewRadius,
 	}
@@ -283,7 +294,7 @@ func (b *Bot) askSubChunks(lc *packet.LevelChunk) error {
 	for y := range min(max(n, 0), 24) {
 		req.Offsets = append(req.Offsets, protocol.SubChunkOffset{0, int8(y), 0}) //nolint:gosec // below 24
 	}
-	return b.send(req)
+	return b.Send(req)
 }
 
 // answered records the delay of the break at pos, if the bot sent one.
@@ -321,8 +332,8 @@ func expect[T packet.Packet](ctx context.Context, b *Bot) (T, error) {
 	}
 }
 
-// send writes packets and flushes them.
-func (b *Bot) send(pks ...packet.Packet) error {
+// Send writes packets and flushes them.
+func (b *Bot) Send(pks ...packet.Packet) error {
 	for _, pk := range pks {
 		if err := b.c.WritePacket(pk); err != nil {
 			return err
@@ -344,7 +355,7 @@ func (b *Bot) join(ctx context.Context) error {
 
 // settings asks for the network settings and turns compression on.
 func (b *Bot) settings(ctx context.Context) error {
-	if err := b.send(&packet.RequestNetworkSettings{ClientProtocol: protocol.CurrentProtocol}); err != nil {
+	if err := b.Send(&packet.RequestNetworkSettings{ClientProtocol: protocol.CurrentProtocol}); err != nil {
 		return err
 	}
 	ns, err := expect[*packet.NetworkSettings](ctx, b)
@@ -358,10 +369,10 @@ func (b *Bot) settings(ctx context.Context) error {
 // login sends an offline login.
 func (b *Bot) login(context.Context) error {
 	cd := login.ClientData{
-		DeviceOS: 7, GameVersion: protocol.CurrentVersion, LanguageCode: "en_US", ServerAddress: "127.0.0.1:19132", SkinID: "steve", SelfSignedID: b.selfSigned,
+		DeviceOS: 7, GameVersion: protocol.CurrentVersion, LanguageCode: "en_US", ServerAddress: "127.0.0.1:19132", SkinID: "steve", SelfSignedID: b.SelfSigned,
 		SkinResourcePatch: base64.StdEncoding.EncodeToString([]byte(`{"geometry":{"default":"geometry.humanoid.custom"}}`)),
 	}
-	return b.send(&packet.Login{ClientProtocol: protocol.CurrentProtocol, ConnectionRequest: login.EncodeOffline(b.id, cd, b.key, false)})
+	return b.Send(&packet.Login{ClientProtocol: protocol.CurrentProtocol, ConnectionRequest: login.EncodeOffline(b.Identity, cd, b.key, false)})
 }
 
 // handshakeToken is the part of the server's handshake token the client needs.
@@ -393,7 +404,7 @@ func (b *Bot) encrypt(ctx context.Context) error {
 		return err
 	}
 	b.c.EnableEncryption(sha256.Sum256(append(salt, secret...)))
-	if err := b.send(&packet.ClientToServerHandshake{}); err != nil {
+	if err := b.Send(&packet.ClientToServerHandshake{}); err != nil {
 		return err
 	}
 	ps, err := expect[*packet.PlayStatus](ctx, b)
@@ -444,13 +455,13 @@ func (b *Bot) packs(ctx context.Context) error {
 	if _, err := expect[*packet.ResourcePacksInfo](ctx, b); err != nil {
 		return err
 	}
-	if err := b.send(&packet.ResourcePackClientResponse{Response: packet.PackResponseAllPacksDownloaded}); err != nil {
+	if err := b.Send(&packet.ResourcePackClientResponse{Response: packet.PackResponseAllPacksDownloaded}); err != nil {
 		return err
 	}
 	if _, err := expect[*packet.ResourcePackStack](ctx, b); err != nil {
 		return err
 	}
-	return b.send(&packet.ResourcePackClientResponse{Response: packet.PackResponseCompleted})
+	return b.Send(&packet.ResourcePackClientResponse{Response: packet.PackResponseCompleted})
 }
 
 // spawn reads StartGame, asks for chunks, waits to be let in and says it is in.
@@ -459,9 +470,9 @@ func (b *Bot) spawn(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	b.RuntimeID, b.UniqueID, b.pos = sg.EntityRuntimeID, sg.EntityUniqueID, sg.PlayerPosition
+	b.RuntimeID, b.UniqueID, b.Pos = sg.EntityRuntimeID, sg.EntityUniqueID, sg.PlayerPosition
 	b.asked = time.Now()
-	if err := b.send(&packet.RequestChunkRadius{ChunkRadius: b.view, MaxChunkRadius: uint8(min(b.view, 255))}); err != nil { //nolint:gosec // capped
+	if err := b.Send(&packet.RequestChunkRadius{ChunkRadius: b.view, MaxChunkRadius: uint8(min(b.view, 255))}); err != nil { //nolint:gosec // capped
 		return err
 	}
 	for {
@@ -474,25 +485,25 @@ func (b *Bot) spawn(ctx context.Context) error {
 		}
 	}
 	b.spawned = time.Since(b.asked)
-	b.input.InputData = protocol.NewInputFlags(packet.InputFlagCount)
+	b.NextInput.InputData = protocol.NewInputFlags(packet.InputFlagCount)
 	// Bots say they stand on something, as a client on the ground does: BDS breaks five
 	// times slower in the air, and lands every move without it.
-	b.input.InputData.Set(packet.InputFlagVerticalCollision)
-	return b.send(&packet.SetLocalPlayerAsInitialised{EntityRuntimeID: b.RuntimeID})
+	b.NextInput.InputData.Set(packet.InputFlagVerticalCollision)
+	return b.Send(&packet.SetLocalPlayerAsInitialised{EntityRuntimeID: b.RuntimeID})
 }
 
 // Feet is where the bot stands.
-func (b *Bot) Feet() mgl32.Vec3 { return b.pos.Sub(mgl32.Vec3{0, posHeight, 0}) }
+func (b *Bot) Feet() mgl32.Vec3 { return b.Pos.Sub(mgl32.Vec3{0, posHeight, 0}) }
 
 // MoveTo puts the bot's feet at feet on its next input.
-func (b *Bot) MoveTo(feet mgl32.Vec3) { b.pos = feet.Add(mgl32.Vec3{0, posHeight, 0}) }
+func (b *Bot) MoveTo(feet mgl32.Vec3) { b.Pos = feet.Add(mgl32.Vec3{0, posHeight, 0}) }
 
 // Input sends this tick's PlayerAuthInput with actions, if any, and the delta from the
 // last position.
 func (b *Bot) Input(last mgl32.Vec3, actions []protocol.PlayerBlockAction) error {
 	b.tick++
-	in := &b.input
-	in.Position, in.Delta, in.Tick = b.pos, b.pos.Sub(last), b.tick
+	in := &b.NextInput
+	in.Position, in.Delta, in.Tick = b.Pos, b.Pos.Sub(last), b.tick
 	in.BlockActions = protocol.Optional[[]protocol.PlayerBlockAction]{}
 	if len(actions) > 0 {
 		in.BlockActions = protocol.Option(actions)
@@ -507,7 +518,7 @@ func (b *Bot) Input(last mgl32.Vec3, actions []protocol.PlayerBlockAction) error
 		}
 		b.mu.Unlock()
 	}
-	return b.send(in)
+	return b.Send(in)
 }
 
 // Waiting reports whether a block action at pos was sent and the server has not answered

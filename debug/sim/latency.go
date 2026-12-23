@@ -9,9 +9,9 @@ import (
 // maxLatencies bounds the delays kept per run; more are counted, not kept.
 const maxLatencies = 1 << 20
 
-// latencies are the delays from a bot sending an action to the server's answer reaching
+// Latencies are the delays from a bot sending an action to the server's answer reaching
 // it, kept while measuring.
-type latencies struct {
+type Latencies struct {
 	mu      sync.Mutex
 	on      bool
 	took    []time.Duration
@@ -19,7 +19,7 @@ type latencies struct {
 }
 
 // add keeps one delay, if measuring.
-func (l *latencies) add(d time.Duration) {
+func (l *Latencies) add(d time.Duration) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if !l.on {
@@ -33,7 +33,7 @@ func (l *latencies) add(d time.Duration) {
 }
 
 // setOn starts or stops keeping delays.
-func (l *latencies) setOn(on bool) {
+func (l *Latencies) setOn(on bool) {
 	l.mu.Lock()
 	l.on = on
 	l.mu.Unlock()
@@ -52,7 +52,7 @@ func (w *World) addJoinsTo(r *Report) {
 }
 
 // spread is the median, 99th percentile and worst delay, and how many there were.
-func (l *latencies) spread() (median, p99, worst time.Duration, n int) {
+func (l *Latencies) spread() (median, p99, worst time.Duration, n int) {
 	l.mu.Lock()
 	took := slices.Clone(l.took)
 	l.mu.Unlock()

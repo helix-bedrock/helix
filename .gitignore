@@ -49,4 +49,4 @@ server.properties
 /structures/
 
 # Written by the load test server
-/debug/sim/permissions.json
+/test/debug/sim/permissions.json

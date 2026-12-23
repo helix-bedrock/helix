@@ -40,7 +40,7 @@ const (
 // botScenarios are the scenarios with bots.
 func botScenarios() []Scenario {
 	return []Scenario{
-		{Name: "players", About: "n bots sprinting about the area, sending input 20 times a second", Unit: "bots", Bot: walker},
+		{Name: "players", About: "n bots sprinting about the area, sending input 20 times a second", Unit: "bots", Bot: Walker},
 		{Name: "standers", About: "n bots standing still, sending input 20 times a second as an idle client does", Unit: "bots", Bot: stander},
 		{Name: "breakers", About: "n creative bots each breaking two blocks a second on its own patch", Unit: "bots", Bot: creativeBreaker, BotMode: creative},
 		{Name: "miners", About: "n survival bots each mining blocks by hand on its own patch, server-side break time", Unit: "bots", Bot: survivalMiner, BotMode: player.GameModeSurvival},
@@ -61,8 +61,8 @@ func stander(w *World, b *Bot, i, tick int) []protocol.PlayerBlockAction {
 	return nil
 }
 
-// walker sprints about the area, turning now and then and turning back at its edge.
-func walker(w *World, b *Bot, i, tick int) []protocol.PlayerBlockAction {
+// Walker sprints about the area, turning now and then and turning back at its edge.
+func Walker(w *World, b *Bot, i, tick int) []protocol.PlayerBlockAction {
 	if tick == 0 {
 		b.MoveTo(w.spotOf(i, 3))
 	}
@@ -84,7 +84,7 @@ func crowdBot(w *World, b *Bot, i, tick int) []protocol.PlayerBlockAction {
 	if i%5 == 0 {
 		return explorer(w, b, i, tick)
 	}
-	return walker(w, b, i, tick)
+	return Walker(w, b, i, tick)
 }
 
 // startCrowd adds the crowd's cows and items.
@@ -105,13 +105,13 @@ func tickJoins(w *World, n, tick int) {
 	}
 	go func() {
 		// The run may end while they join, which fails the join and nothing else.
-		if bs, err := w.joinBots(context.Background(), n, player.GameModeSurvival); err == nil {
+		if bs, err := w.JoinBots(context.Background(), n, player.GameModeSurvival); err == nil {
 			time.Sleep(joinsStay)
-			for _, b := range bs.list {
+			for _, b := range bs.List {
 				w.spawns.add(b.spawned)
 				w.views.add(time.Duration(b.lastChunk.Load()))
 			}
-			bs.close()
+			bs.Close()
 		}
 	}()
 }

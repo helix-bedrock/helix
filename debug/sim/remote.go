@@ -186,14 +186,14 @@ func ServeBots(ctx context.Context, args []string, in io.Reader, out io.Writer) 
 	if err != nil {
 		return err
 	}
-	defer bs.close()
+	defer bs.Close()
 	if _, err := fmt.Fprintln(out, botsJoined); err != nil {
 		return err
 	}
 	lines := bufio.NewScanner(in)
 	for lines.Scan() {
 		if lines.Text() == botsGo {
-			bs.drive(w, sc.Bot)
+			bs.Drive(w, sc.Bot)
 		}
 	}
 	return lines.Err()

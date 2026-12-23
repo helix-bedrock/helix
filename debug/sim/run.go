@@ -100,7 +100,7 @@ func measure(ctx context.Context, conf Config, w *World, sc Scenario, n int) (Re
 		return Report{}, err
 	}
 	if bs != nil {
-		defer bs.close()
+		defer bs.Close()
 	}
 	c := newCollector(length)
 	c.slow = conf.SlowTrace
@@ -168,11 +168,11 @@ func startRemoteLoad(ctx context.Context, w *World, process []string, sc *Scenar
 
 // startLoad joins the scenario's bots, if it has any, runs its Start and sets the bots
 // going.
-func startLoad(ctx context.Context, w *World, sc Scenario, n int) (*bots, error) {
-	var bs *bots
+func startLoad(ctx context.Context, w *World, sc Scenario, n int) (*Bots, error) {
+	var bs *Bots
 	if sc.Bot != nil && n > 0 {
 		var err error
-		if bs, err = w.joinBots(ctx, n, sc.BotMode); err != nil {
+		if bs, err = w.JoinBots(ctx, n, sc.BotMode); err != nil {
 			return nil, err
 		}
 	}
@@ -183,7 +183,7 @@ func startLoad(ctx context.Context, w *World, sc Scenario, n int) (*bots, error)
 		}
 	}
 	if bs != nil {
-		bs.drive(w, sc.Bot)
+		bs.Drive(w, sc.Bot)
 	}
 	return bs, nil
 }
