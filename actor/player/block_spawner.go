@@ -236,13 +236,13 @@ func (m *MobSpawner) nearbyCount(r *world.Region, pos cube.Pos) int32 {
 	sc.list = r.AppendEntitiesIn(sc.list, px-side, pz-side, px+side, pz+side)
 	var n int32
 	for _, e := range sc.list {
-		o, ok := e.Owner().(*Mob)
-		if !ok || o.gone || o.m.Dead() || o.m.Type() != typ {
+		t := EntityTarget{e: e}
+		if o, ok := e.Owner().(*Mob); ok && (o.gone || o.m.Dead()) || t.entityType() != typ {
 			continue
 		}
-		b := o.m.Box()
-		if b.Max.X > px-side && b.Min.X < px+side && b.Max.Y > py-spawnerHeightRange && b.Min.Y < py+spawnerHeightRange &&
-			b.Max.Z > pz-side && b.Min.Z < pz+side {
+		lo, hi := t.body(m.s)
+		if hi[0] > px-side && lo[0] < px+side && hi[1] > py-spawnerHeightRange && lo[1] < py+spawnerHeightRange &&
+			hi[2] > pz-side && lo[2] < pz+side {
 			n++
 		}
 	}
@@ -257,8 +257,16 @@ func spawnerType(id string) string {
 	return id
 }
 
-// spawnAt makes the spawner's mob at the spot, if its own spawn check lets it.
+// spawnAt makes the spawner's entity at the spot: a mob if its own spawn check lets it, or any other actor
+// (TNT, a boat, an arrow) as /summon does, those /summon refuses included. Measured on BDS 1.26.70.
 func (m *MobSpawner) spawnAt(r *world.Region, pos cube.Pos, at mgl32.Vec3) bool {
+	if e, ok := m.s.placeActor(r, spawnerType(m.entity), at, rand.Float32()*fullTurn, ""); ok { //nolint:gosec // gameplay randomness
+		if e != nil {
+			lo, hi := EntityTarget{e: e}.body(m.s)
+			spawnerFlames(r, pos, hi[0]-lo[0], hi[1]-lo[1])
+		}
+		return true
+	}
 	rs := m.s.regionSpawnState(r)
 	if rs == nil {
 		return false
@@ -276,9 +284,14 @@ func (m *MobSpawner) spawnAt(r *world.Region, pos cube.Pos, at mgl32.Vec3) bool 
 		return false
 	}
 	w, h := o.o.m.Size()
-	data := int32(math.Ceil(float64(w))) + int32(math.Ceil(float64(h)))<<8
-	levelEvent(r, pos, blockVec(pos), packet.LevelEventParticlesMobBlockSpawn, data)
+	spawnerFlames(r, pos, w, h)
 	return true
+}
+
+// spawnerFlames shows the flames of a spawn at the spawner at pos, for an entity width blocks wide and height high.
+func spawnerFlames(r *world.Region, pos cube.Pos, width, height float32) {
+	data := int32(math.Ceil(float64(width))) + int32(math.Ceil(float64(height)))<<8
+	levelEvent(r, pos, blockVec(pos), packet.LevelEventParticlesMobBlockSpawn, data)
 }
 
 // resetDelay matches BDS.
