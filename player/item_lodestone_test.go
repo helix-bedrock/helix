@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/helix-bedrock/protocol/nbt"
+	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/dbkey"
 	"github.com/helix-bedrock/world/mcdb"
@@ -74,5 +75,25 @@ func TestLodestoneTracking(t *testing.T) {
 	e.BlockEntityRemoved(nil, cube.Pos{})
 	if _, ok := store.keys["PosTrackDB-0x00000001"]; ok || h.trackers.records[1].status != trackStatusRemoved || e.handle != trackInvalid {
 		t.Fatal("breaking the lodestone left its record")
+	}
+}
+
+// TestTrackingAnswerGoesToAsker checks a compass request is answered to the player who asked
+// and nobody else, so one client's requests cannot load every other player.
+func TestTrackingAnswerGoesToAsker(t *testing.T) {
+	p, other := testPlayer(t), testPlayer(t)
+	other.s = p.s
+	p.s.global = &global{}
+	p.s.global.list.Store(&[]*Player{p, other})
+	p.s.trackers = newTrackDB(nil)
+	id := p.s.createTracker(0, cube.Pos{1, 64, -2})
+	var asked, others int
+	p.unsent = func(packet.Packet) { asked++ }
+	other.unsent = func(packet.Packet) { others++ }
+	for _, id := range []int32{id, 99} {
+		handlePositionTrackingRequest(p, &packet.PositionTrackingDBClientRequest{TrackingID: id})
+	}
+	if asked != 2 || others != 0 {
+		t.Fatalf("answers: %d to the asker and %d to another player, want 2 and 0", asked, others)
 	}
 }

@@ -228,8 +228,10 @@ func (db *trackDB) lookup(s *Host, id int32) *trackRecord {
 }
 
 // handlePositionTrackingRequest answers a client asking where a compass points, as BDS:
-// to every player, Update with the record, Destroy for a removed one, NotFound with an
-// empty compound when there is none, whether or not its chunk is loaded.
+// Update with the record, Destroy for a removed one, NotFound with an empty compound when
+// there is none, whether or not its chunk is loaded. Helix's own rule, beyond BDS: only the
+// player who asked gets the answer. Changes still reach everyone, and a client asks for each
+// compass it sees, so one player's requests need not cost all the others.
 func handlePositionTrackingRequest(p *Player, pk *packet.PositionTrackingDBClientRequest) {
 	if pk.RequestAction != packet.PositionTrackingDBRequestActionQuery {
 		return
@@ -251,7 +253,7 @@ func handlePositionTrackingRequest(p *Player, pk *packet.PositionTrackingDBClien
 		out.BroadcastAction, out.Payload = packet.PositionTrackingDBBroadcastActionUpdate, rec.payload(pk.TrackingID)
 	}
 	db.mu.Unlock()
-	s.Broadcast(out)
+	p.send(out)
 }
 
 // lodestoneEntity is a lodestone's block entity (BDS's "Lodestone").
