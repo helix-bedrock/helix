@@ -14,7 +14,6 @@ import (
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix/actor/mob"
 	"github.com/helix-bedrock/helix/world"
-	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/world/chunk"
 	"github.com/helix-bedrock/world/mcdb"
 	"github.com/helix-bedrock/world/nbtkey"
@@ -43,54 +42,12 @@ import (
 // BDS's mob save keys that Helix reads back.
 const (
 	mobKeyCustomNameVisible = "CustomNameVisible"
-	mobKeyFire              = "Fire"
-	mobKeySurface           = "Surface"
-	mobKeyNaturalSpawn      = "NaturalSpawn"
-	mobKeyDead              = "Dead"
+	// mobKeyLastDimension is the number of the dimension the mob was saved in.
+	mobKeyLastDimension = "LastDimensionId"
 	// actorKeyIsGlobal is BDS's global flag (TAG_Byte, 0 or 1): a global actor ticks every
 	// tick wherever it is, not only in a simulation zone. Any actor saved with it set loads
 	// as global.
 	actorKeyIsGlobal = "IsGlobal"
-	// mobKeyOwner is the owner's unique ID, -1 for none (BDS's invalid ID, as NoID).
-	mobKeyOwner  = "OwnerNew"
-	mobKeyTarget = "TargetID"
-)
-
-// mobFlagKeys are the saved bytes BDS writes from actor flags.
-var mobFlagKeys = []struct {
-	key  string
-	flag int
-}{
-	{"Sheared", protocol.EntityDataFlagSheared}, {"Sitting", protocol.EntityDataFlagSitting},
-	{"IsBaby", protocol.EntityDataFlagBaby}, {"IsTamed", protocol.EntityDataFlagTamed},
-	{"IsTrusting", protocol.EntityDataFlagTrusting}, {"IsOrphaned", protocol.EntityDataFlagOrphaned},
-	{"IsAngry", protocol.EntityDataFlagAngry}, {"Saddled", protocol.EntityDataFlagSaddled},
-	{"Chested", protocol.EntityDataFlagChested}, {"ShowBottom", protocol.EntityDataFlagShowBottom},
-	{"IsGliding", protocol.EntityDataFlagGliding}, {"IsSwimming", protocol.EntityDataFlagSwimming},
-	{"IsPregnant", behavior.FlagHasEgg},
-	{"IsEating", protocol.EntityDataFlagEating}, {"IsScared", protocol.EntityDataFlagScared},
-	{"IsStunned", protocol.EntityDataFlagStunned}, {"IsRoaring", protocol.EntityDataFlagRoaring},
-}
-
-// mobDataKeys are the saved values BDS writes from actor data; Color and
-// Color2 are bytes, the rest ints.
-var mobDataKeys = []struct {
-	key   string
-	data  uint32
-	asByt bool
-}{
-	{"Color", protocol.EntityDataKeyColorIndex, true}, {"Color2", protocol.EntityDataKeyColorTwoIndex, true},
-	{"Strength", protocol.EntityDataKeyStrength, false}, {"StrengthMax", protocol.EntityDataKeyStrengthMax, false},
-	{"Variant", protocol.EntityDataKeyVariant, false}, {"MarkVariant", protocol.EntityDataKeyMarkVariant, false},
-	{"SkinID", protocol.EntityDataKeySkinID, false},
-}
-
-// mobKeyHorns is a goat's horns, saved for goats only.
-const mobKeyHorns = "GoatHornCount"
-
-// mobKeyBat is a bat's resting flag, saved for bats only.
-const (
-	mobKeyBat = "BatFlags"
 )
 
 // saveEntity is the mob as BDS saves it with its chunk. A dead or removed mob is not saved,
@@ -108,7 +65,9 @@ func (o *Mob) saveEntity(e *world.Entity) (chunk.Entity, bool) {
 	o.witherSave(data)
 	o.saveActor(e, data)
 	o.saveLinks(data)
-	o.saveMobState(data)
+	o.saveFields(data)
+	o.saveEffects(data)
+	o.saveProperties(data)
 	o.saveEquipment(data)
 	o.saveMobItems(data)
 	data[nbtkey.Attributes] = o.saveAttributes(prevAttrs)
@@ -146,7 +105,7 @@ func (o *Mob) saveActor(e *world.Entity, data map[string]any) {
 		data[nbtkey.FallDistance] = float32(0)
 	}
 	if r := e.Region(); r != nil {
-		data["LastDimensionId"] = o.s.dimensionID(r.Dimension())
+		data[mobKeyLastDimension] = o.s.dimensionID(r.Dimension())
 	}
 }
 
@@ -187,49 +146,6 @@ func (o *Mob) loadLinks(data map[string]any) {
 	o.m.LoadRiders(ids)
 }
 
-// saveMobState writes the mob's flag bytes, actor data values, persistence, fire, air,
-// spawn facts and target.
-func (o *Mob) saveMobState(data map[string]any) {
-	f := o.m.Flags()
-	for _, k := range mobFlagKeys {
-		data[k.key] = boolByte(f.Has(k.flag))
-	}
-	for _, k := range mobDataKeys {
-		data[k.key] = o.dataValue(k.data, k.asByt)
-	}
-	if n, ok := o.m.IntData(protocol.EntityDataKeyGoatHornCount); ok {
-		data[mobKeyHorns] = n
-	}
-	if o.m.Type() == entityname.Bat {
-		data[mobKeyBat] = boolByte(f.Has(behavior.FlagResting))
-	}
-	if o.m.Type() == entityname.Vex {
-		data["SpawnedByNight"] = boolByte(o.surface)
-		delete(data, "ItemInHand")
-		if !o.items.stacks[mob.EquipMainhand].Empty() {
-			data["ItemInHand"] = o.slotNBT(mob.EquipMainhand)
-		}
-	}
-	if face, pos, attached, peek, ok := o.m.ShulkerSave(); ok {
-		data["AttachFace"] = face
-		data["Peek"] = uint8(peek) //nolint:gosec // peek is 0 to 100
-		if attached {
-			data["AttachPos"] = []int32{pos.X, pos.Y, pos.Z}
-		}
-	}
-	data[nbtkey.Persistent] = boolByte(o.m.Persistent())
-	data[mobKeyFire] = int16(min(o.m.FireTicks(), math.MaxInt16)) //nolint:gosec // clamped
-	air, _ := o.m.Air()
-	data["Air"] = air
-	data[mobKeyDead] = uint8(0)
-	data[mobKeySurface] = boolByte(o.surface)
-	data[mobKeyNaturalSpawn] = boolByte(o.naturalSpawn)
-	data[mobKeyTarget] = int64(o.m.Target())
-	data[mobKeyOwner] = int64(o.m.Owner())
-	o.saveEffects(data)
-	o.saveProperties(data)
-}
-
 // saveEquipment writes the mob's hands and armour in BDS's lists.
 func (o *Mob) saveEquipment(data map[string]any) {
 	data[nbtkey.Mainhand] = []any{o.slotNBT(mob.EquipMainhand)}
@@ -241,46 +157,19 @@ func (o *Mob) saveEquipment(data map[string]any) {
 	data[nbtkey.Armor] = armour
 }
 
-// itemKeyPickedUp is the saved item's flag for an item a mob picked up. BDS keeps it on
-// the stack itself, so a picked-up item still always drops after a reload.
-const itemKeyPickedUp = "WasPickedUp"
-
-// slotNBT is a slot's item as saved, its WasPickedUp set from the slot's picked flag.
+// slotNBT is a slot's item as saved, its WasPickedUp set from the slot's picked flag: a picked-up
+// item still always drops after a reload.
 func (o *Mob) slotNBT(slot int) map[string]any {
 	m := o.items.stacks[slot].nbt(0, false)
 	if !o.items.stacks[slot].Empty() {
-		m[itemKeyPickedUp] = boolByte(o.items.picked[slot])
+		m[nbtkey.WasPickedUp] = boolByte(o.items.picked[slot])
 	}
 	return m
 }
 
 // loadedPicked reads a saved item's WasPickedUp.
 func loadedPicked(m map[string]any) bool {
-	v, _ := m[itemKeyPickedUp].(uint8)
-	return v != 0
-}
-
-// dataValue is one of the mob's actor data values for its save, 0 when its components wrote
-// none.
-func (o *Mob) dataValue(key uint32, asByte bool) any {
-	var n int32
-	for _, d := range o.m.ActorData() {
-		if uint32(d.Key) != key { //nolint:gosec // actor data keys are small
-			continue
-		}
-		switch v := d.Value.(type) {
-		case int32:
-			n = v
-		case int64:
-			n = int32(v) //nolint:gosec // actor data ints
-		case uint8:
-			n = int32(v)
-		}
-	}
-	if asByte {
-		return uint8(n) //nolint:gosec // colours are 0 to 15
-	}
-	return n
+	return savedTrue(m[nbtkey.WasPickedUp])
 }
 
 // saveAttributes writes the mob's attributes over the saved attribute list, keeping the
@@ -323,7 +212,7 @@ func (o *Mob) saveAttributes(prev any) []any {
 // loadMob brings back a saved mob of a type the mob runtime runs. False leaves the data in
 // the chunk for a later run that knows the type.
 func (s *Host) loadMob(r *world.Region, at mcdb.ChunkPos, saved chunk.Entity, typ string) bool {
-	if dead, _ := saved.Data[mobKeyDead].(uint8); dead != 0 {
+	if savedTrue(saved.Data[mobKeyDead]) {
 		// BDS drops a dead actor's save: nothing comes back.
 		return true
 	}
@@ -361,58 +250,14 @@ func (s *Host) restoreMob(saved chunk.Entity, typ string) (*Mob, mgl32.Vec3, wor
 	if v, isList := floats(saved.Data[nbtkey.Motion]); isList && len(v) == 3 {
 		o.m.SetVelocity(behavior.Vec3{X: v[0], Y: v[1], Z: v[2]})
 	}
-	if fire, _ := saved.Data[mobKeyFire].(int16); fire > 0 {
-		o.m.SetFireTicks(int32(fire))
-	}
-	if p, _ := saved.Data[nbtkey.Persistent].(uint8); p != 0 {
-		o.m.SetPersistent()
-	}
 	o.global = savedGlobal(saved.Data)
 	if name, _ := saved.Data[nbtkey.CustomName].(string); name != "" {
 		o.m.SetNameTag(name)
 	}
-	if v, _ := saved.Data[mobKeyCustomNameVisible].(uint8); v != 0 {
+	if savedTrue(saved.Data[mobKeyCustomNameVisible]) {
 		o.m.SetNameVisible(true)
 	}
-	for _, k := range mobFlagKeys {
-		if b, _ := saved.Data[k.key].(uint8); b != 0 {
-			o.m.SetFlag(k.flag, true)
-		}
-	}
-	if c, has := saved.Data["Color"].(uint8); has {
-		o.m.RestoreColor(int32(c))
-	}
-	// An inherited coat differs from the definition's, so the saved one wins.
-	if v, has := saved.Data[nbtkey.Variant].(int32); has {
-		o.m.RestoreIntData(protocol.EntityDataKeyVariant, v)
-	}
-	if v, has := saved.Data[nbtkey.MarkVariant].(int32); has {
-		o.m.RestoreIntData(protocol.EntityDataKeyMarkVariant, v)
-	}
-	if o.m.IsShulker() {
-		face, _ := saved.Data["AttachFace"].(uint8)
-		peek, _ := saved.Data["Peek"].(uint8)
-		pos, hasPos := savedBlockPos(saved.Data["AttachPos"])
-		o.m.RestoreShulker(face, pos, hasPos, int32(peek))
-	}
-	for _, k := range [...]struct {
-		key  string
-		data int
-	}{{"Strength", protocol.EntityDataKeyStrength}, {"StrengthMax", protocol.EntityDataKeyStrengthMax}} {
-		if v, has := saved.Data[k.key].(int32); has {
-			o.m.RestoreIntData(k.data, v)
-		}
-	}
-	if o.m.Type() == entityname.Bat {
-		v, _ := saved.Data[mobKeyBat].(uint8)
-		o.m.SetFlag(behavior.FlagResting, v != 0)
-	}
-	if n, has := saved.Data[mobKeyHorns].(int32); has {
-		o.m.RestoreIntData(protocol.EntityDataKeyGoatHornCount, n)
-	}
-	if id, has := saved.Data[mobKeyOwner].(int64); has && behavior.ID(id) != behavior.NoID {
-		o.m.SetOwner(behavior.ID(id))
-	}
+	o.loadFields(saved.Data)
 	o.loadLinks(saved.Data)
 	o.loadEquipment(saved.Data)
 	o.loadCarriedBlock(saved.Data)
@@ -427,9 +272,6 @@ func (s *Host) restoreMob(saved chunk.Entity, typ string) (*Mob, mgl32.Vec3, wor
 	o.loadBreeding(saved.Data)
 	o.loadTrades(saved.Data)
 	o.loadDweller(saved.Data)
-	surface, _ := saved.Data[mobKeySurface].(uint8)
-	natural, _ := saved.Data[mobKeyNaturalSpawn].(uint8)
-	o.surface, o.naturalSpawn = surface != 0, natural != 0
 	rot := world.Rotation{Yaw: yaw, Pitch: pitch, HeadYaw: yaw}
 	o.moves.start(feet, rot, actorMoveDropped, actorMoveFar)
 	o.moves.head = true
@@ -537,14 +379,13 @@ func (o *Mob) saveBreeding(data map[string]any) {
 	saveAnger(data, st)
 	saveGenes(data, st)
 	o.saveTrust(data)
-	o.saveCaptainAndElder(data)
+	o.saveCaptain(data)
 }
 
 func (o *Mob) loadBreeding(data map[string]any) {
 	var st mob.SavedState
 	st.Age, st.HasAge = data[nbtkey.Age].(int32)
-	paused, _ := data[mobKeyGrowthPaused].(uint8)
-	st.GrowthPaused = paused != 0
+	st.GrowthPaused = savedTrue(data[mobKeyGrowthPaused])
 	st.InLove, st.HasBreed = data[mobKeyInLove].(int32)
 	st.Cooldown, _ = data[mobKeyBreedCool].(int32)
 	st.LoveCause, _ = data[mobKeyLoveCause].(int64)
@@ -555,7 +396,7 @@ func (o *Mob) loadBreeding(data map[string]any) {
 	st.Genes = loadGenes(data)
 	o.m.RestoreState(st)
 	o.loadTrust(data)
-	o.loadCaptainAndElder(data)
+	o.loadCaptain(data)
 	if id, ok := data[mobKeyLeasher].(int64); ok && behavior.ID(id) != behavior.NoID {
 		o.m.SetLeashHolder(behavior.ID(id))
 	}
@@ -590,9 +431,7 @@ func (o *Mob) saveMobItems(data map[string]any) {
 
 // loadMobItems puts back the pick-up roll and the inventory.
 func (o *Mob) loadMobItems(data map[string]any) {
-	can, _ := data[mobKeyCanPickUp].(uint8)
-	set, _ := data[mobKeyCanPickUpSet].(uint8)
-	o.m.SetPickUpLoot(can != 0, set != 0)
+	o.m.SetPickUpLoot(savedTrue(data[mobKeyCanPickUp]), savedTrue(data[mobKeyCanPickUpSet]))
 	list, _ := data[mobKeyChestItems].([]any)
 	if len(list) == 0 {
 		return
@@ -627,43 +466,23 @@ const (
 	mobKeyNuisancePrio  = "Priority"
 	mobKeyTrustedAmount = "TrustedPlayersAmount"
 	mobKeyTrustedPrefix = "TrustedPlayer"
-	// mobKeyCaptain matches BDS 1.26.60, written only when set; mobKeyElder is a
-	// guardian's elder flag.
+	// mobKeyCaptain matches BDS 1.26.60, written only when set.
 	mobKeyCaptain = "TargetCaptainID"
-	mobKeyElder   = "Elder"
 )
 
-// mobKeySpawnedByNight is the enderman's saved surface-mob flag.
-const mobKeySpawnedByNight = "SpawnedByNight"
-
-// saveCaptainAndElder writes the follow_target_captain leader and a guardian's elder flag.
-func (o *Mob) saveCaptainAndElder(data map[string]any) {
+// saveCaptain writes the follow_target_captain leader.
+func (o *Mob) saveCaptain(data map[string]any) {
 	if id := o.m.TargetLeader(); id != behavior.NoID {
 		data[mobKeyCaptain] = int64(id)
 	} else {
 		delete(data, mobKeyCaptain)
 	}
-	if _, ok := data[mobKeySpawnedByNight]; !ok && o.m.Type() == entityname.Enderman {
-		// BDS's enderman always writes its surface-mob flag, false from its constructor;
-		// a loaded one keeps the value it came with.
-		data[mobKeySpawnedByNight] = uint8(0)
-	}
-	if o.isGuardian() {
-		var elder uint8
-		if o.m.Flag(behavior.FlagElder) {
-			elder = 1
-		}
-		data[mobKeyElder] = elder
-	}
 }
 
-// loadCaptainAndElder reads them back.
-func (o *Mob) loadCaptainAndElder(data map[string]any) {
+// loadCaptain reads it back.
+func (o *Mob) loadCaptain(data map[string]any) {
 	if id, ok := data[mobKeyCaptain].(int64); ok {
 		o.m.SetTargetLeader(behavior.ID(id))
-	}
-	if elder, ok := data[mobKeyElder].(uint8); ok && elder != 0 {
-		o.m.SetFlag(behavior.FlagElder, true)
 	}
 }
 
@@ -675,11 +494,7 @@ func saveAnger(data map[string]any, st mob.SavedState) {
 	}
 	list := make([]any, 0, len(st.Nuisances))
 	for _, n := range st.Nuisances {
-		prio := uint8(0)
-		if n.Priority {
-			prio = 1
-		}
-		list = append(list, map[string]any{mobKeyNuisanceID: int64(n.ID), mobKeyNuisanceAnger: n.Anger, mobKeyNuisancePrio: prio})
+		list = append(list, map[string]any{mobKeyNuisanceID: int64(n.ID), mobKeyNuisanceAnger: n.Anger, mobKeyNuisancePrio: boolByte(n.Priority)})
 	}
 	data[mobKeyNuisances] = list
 }
@@ -697,8 +512,7 @@ func loadAnger(data map[string]any) ([]state.Nuisance, bool) {
 		if !okID || !okAnger {
 			continue
 		}
-		prio, _ := e[mobKeyNuisancePrio].(uint8)
-		out = append(out, state.Nuisance{ID: behavior.ID(id), Anger: anger, Priority: prio != 0})
+		out = append(out, state.Nuisance{ID: behavior.ID(id), Anger: anger, Priority: savedTrue(e[mobKeyNuisancePrio])})
 	}
 	return out, true
 }
@@ -869,30 +683,4 @@ func (o *Mob) loadHome(data map[string]any) {
 	dim, _ := data[mobKeyHomeDim].(int32)
 	floor := func(f float32) int32 { return int32(math.Floor(float64(f))) }
 	o.m.SetHomeAt(behavior.Pos{X: floor(v[0]), Y: floor(v[1]), Z: floor(v[2])}, int(dim))
-}
-
-// savedBlockPos reads a list of three ints, as a shulker's AttachPos is saved.
-func savedBlockPos(v any) (behavior.Pos, bool) {
-	var xyz [3]int32
-	switch l := v.(type) {
-	case []int32:
-		if len(l) != 3 {
-			return behavior.Pos{}, false
-		}
-		copy(xyz[:], l)
-	case []any:
-		if len(l) != 3 {
-			return behavior.Pos{}, false
-		}
-		for i, e := range l {
-			n, ok := e.(int32)
-			if !ok {
-				return behavior.Pos{}, false
-			}
-			xyz[i] = n
-		}
-	default:
-		return behavior.Pos{}, false
-	}
-	return behavior.Pos{X: xyz[0], Y: xyz[1], Z: xyz[2]}, true
 }

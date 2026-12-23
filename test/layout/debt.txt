@@ -61,7 +61,6 @@ file-max actor/player/debug_redstone_links.go 1000
 file-max actor/player/host_explosion.go 900
 file-max actor/player/item_fishing.go 900
 file-max actor/player/item_map.go 1000
-file-max actor/player/mob_save.go 1000
 file-max actor/player/mob_wither.go 1000
 file-max world/light.go 900
 file-max world/region.go 900
