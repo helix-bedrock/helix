@@ -3,6 +3,7 @@ package player
 import (
 	"testing"
 
+	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 )
@@ -59,6 +60,31 @@ func TestFurnaceSmelts(t *testing.T) {
 		}
 		if !c.Inventory(r).Item(furnaceFuel).Empty() {
 			t.Error("the coal was not used")
+		}
+	})
+}
+
+// A lit furnace that was just set stays lit with nothing in it; one brought back from its saved
+// fields, as with its chunk or by /clone, goes out. Measured on BDS.
+func TestLitFurnaceStaysLit(t *testing.T) {
+	t.Parallel()
+	p, d := machineWorld(t)
+	set, copied := cube.Pos{1, 69, 1}, cube.Pos{4, 69, 1}
+	onRegion(d, func(r *world.Region) {
+		setNamed(t, p, r, set, blockname.LitFurnace, nil)
+		b, ok := p.s.CopyBlock(r, set)
+		if !ok || !p.s.PasteBlock(r, copied, b) {
+			t.Fatal("could not copy the furnace")
+		}
+	})
+	name := func(r *world.Region, pos cube.Pos) string {
+		b, _ := r.Block(pos, 0)
+		return p.s.reg.Blocks.Name(b)
+	}
+	waitRegion(t, d, func(r *world.Region) bool { return name(r, copied) == blockname.Furnace })
+	onRegion(d, func(r *world.Region) {
+		if got := name(r, set); got != blockname.LitFurnace {
+			t.Errorf("the furnace just set became %s", got)
 		}
 	})
 }

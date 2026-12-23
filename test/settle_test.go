@@ -46,6 +46,8 @@ func TestSetWithoutSupport(t *testing.T) {
 		half   bool
 		// filled and cloned are what /fill and /clone leave when the block breaks for them only.
 		filled, cloned bool
+		// copied is what a block that stays is after /clone, empty for end.
+		copied string
 		// item is what it drops then, empty for the block's own name.
 		item string
 		// silent is set when it drops nothing then.
@@ -81,6 +83,9 @@ func TestSetWithoutSupport(t *testing.T) {
 		{name: blockname.TubeCoralFan, end: water},
 		{name: blockname.DeadTubeCoralFan, end: blockname.DeadTubeCoralFan, cloned: true, silent: true},
 		{name: blockname.SnowLayer, end: air},
+		{name: blockname.LitFurnace, end: blockname.LitFurnace, copied: blockname.Furnace},
+		{name: blockname.LitSmoker, end: blockname.LitSmoker, copied: blockname.Smoker},
+		{name: blockname.LitBlastFurnace, end: blockname.LitBlastFurnace, copied: blockname.BlastFurnace},
 		{name: blockname.WoodenDoor, end: blockname.WoodenDoor, half: true, cloned: true},
 		{name: blockname.Bed, end: blockname.Bed, half: true},
 		{name: blockname.Lilac, states: map[string]any{statename.UpperBlockBit: uint8(1)}, end: blockname.Lilac, half: true, notCloned: true},
@@ -188,6 +193,9 @@ func TestSetWithoutSupport(t *testing.T) {
 				}
 				if how == howStructure && c.half {
 					end, want = air, nil
+				}
+				if how == howClone && c.copied != "" {
+					end = c.copied
 				}
 				if how == howFill && c.filled || how == howClone && c.cloned {
 					end, want = air, map[string]int{c.name: 1}

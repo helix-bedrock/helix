@@ -127,7 +127,9 @@ type Furnace struct {
 	storedXP int32
 	// soundIn counts the ticks since the last sound, soundNext how many to wait.
 	soundIn, soundNext int32
-	// started says the first tick has set the block to lit or unlit.
+	// started is false for a furnace that was loaded (with its chunk, by /clone or a structure) until
+	// its first tick has set the block to lit or unlit. One just set stays as it was set: a lit
+	// furnace from /setblock or /fill burns on until a fuel in it is used up. Measured on BDS.
 	started bool
 	// swapping says the block is being swapped, so the block entity stays.
 	swapping bool
@@ -220,7 +222,7 @@ func (c *Chest) Furnace() *Furnace { return c.furnace }
 func (s *Host) newMachine(pos cube.Pos, spec *machineSpec) *Chest {
 	c := &Chest{s: s, pos: pos, lead: true, machine: spec}
 	if spec.furnace != nil {
-		c.furnace = &Furnace{c: c, kind: spec.furnace}
+		c.furnace = &Furnace{c: c, kind: spec.furnace, started: true}
 	}
 	if spec.brewing {
 		c.brewing = &BrewingStand{c: c}
@@ -231,6 +233,7 @@ func (s *Host) newMachine(pos cube.Pos, spec *machineSpec) *Chest {
 // load reads a furnace's own saved fields, as BDS's load does: StoredXPInt, or
 // the older StoredXP short when that is missing.
 func (f *Furnace) load(saved map[string]any) {
+	f.started = false
 	burn, _ := saved[furnaceBurnTag].(int16)
 	cook, _ := saved[furnaceCookTag].(int16)
 	duration, _ := saved[furnaceDurationTag].(int16)
