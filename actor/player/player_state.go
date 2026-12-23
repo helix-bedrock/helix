@@ -155,7 +155,9 @@ func (g *killGear) same(o *killGear) bool {
 }
 
 // killGearNow is what the player brings now. Runs: the player's region.
-func (p *Player) killGearNow() killGear { return killGear{held: p.Held(), luck: p.attributes.get(attrLuck)} }
+func (p *Player) killGearNow() killGear {
+	return killGear{held: p.Held(), luck: p.attributes.get(attrLuck)}
+}
 
 // publishKillGear shows other regions what the player brings, when that changed. Runs: the player's region.
 func (p *Player) publishKillGear() {

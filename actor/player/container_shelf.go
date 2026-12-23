@@ -16,8 +16,7 @@ import (
 // and load, and the drop on destroy.
 //
 // Built: a shelf that is not powered swaps the held item with the slot clicked on its front;
-// a powered one swaps its whole row with the hotbar (container_shelfrow.go). Not built: the
-// comparator signal.
+// a powered one swaps its whole row with the hotbar (container_shelfrow.go).
 const (
 	shelfSlots = 3
 	// shelfSlotMax is the most a slot holds of anything.
@@ -65,6 +64,18 @@ func (sh *Shelf) SetItem(r *world.Region, pos cube.Pos, slot int, item ItemStack
 	sh.items[slot] = item
 	sh.chunk.Changed()
 	r.SendBlockEntity(pos)
+}
+
+// ComparatorSignal tells which slots hold something: 1, 2 and 4 for the three, added up. Only a
+// comparator behind the shelf reads it.
+func (sh *Shelf) ComparatorSignal(*world.Region, cube.Pos) int32 {
+	signal := int32(0)
+	for slot := range sh.items {
+		if !sh.items[slot].Empty() {
+			signal |= 1 << slot
+		}
+	}
+	return signal
 }
 
 // BindBlockEntity keeps the chunk the shelf is in.

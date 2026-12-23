@@ -101,6 +101,14 @@ func torchFace(states map[string]any) redstone.Face {
 	return redstone.Down
 }
 
+// facingOf is the way a block faces, from the state of the two that it has.
+func facingOf(states map[string]any) redstone.Face {
+	if face, ok := states[statename.FacingDirection].(int32); ok {
+		return redstone.Face(face) //nolint:gosec // 0 to 5
+	}
+	return cardinalFace(states)
+}
+
 // cardinalFace is the face of a cardinal direction state.
 func cardinalFace(states map[string]any) redstone.Face {
 	v, _ := states[statename.CardinalDirection].(string)

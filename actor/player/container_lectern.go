@@ -27,11 +27,13 @@ const (
 	lecternBookTag    = "book"
 	lecternPageTag    = "page"
 	lecternPagesTag   = "totalPages"
-	// lecternSignalTop is the comparator signal's range above 1: the last page gives
-	// 1 + lecternSignalTop; lecternFewPages is the page count below which any page does.
-	lecternSignalTop = 14
-	lecternFewPages  = 4
+	// lecternFewPages is the page count below which any page gives the full comparator signal.
+	lecternFewPages = 4
 )
+
+// comparatorTop is a comparator signal's range above the 1 of anything at all: a lectern's last
+// page gives 1 + comparatorTop.
+const comparatorTop = 14
 
 // Lectern is a lectern's block entity: the book on it and the page it is open at. Get it
 // with [LecternAt]. Runs: owner of its chunk.
@@ -108,9 +110,9 @@ func (l *Lectern) ComparatorSignal(*world.Region, cube.Pos) int32 {
 	if l.book.Empty() {
 		return 0
 	}
-	f := float32(lecternSignalTop)
+	f := float32(comparatorTop)
 	if l.pages >= lecternFewPages {
-		f = lecternSignalTop * (float32(l.page) / (float32(l.pages/2) - 1))
+		f = comparatorTop * (float32(l.page) / (float32(l.pages/2) - 1))
 	}
 	return int32(f) + 1
 }

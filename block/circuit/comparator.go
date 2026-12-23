@@ -68,15 +68,12 @@ const (
 	signalHive
 	signalAnchor
 	signalBulb
-	// signalUnbuilt has a signal in BDS from a block entity not run yet. It reads as
-	// 0, but still stops a comparator looking past it.
-	signalUnbuilt
 	signalDetectorRail
 	// signalEntity is what its block entity says.
 	signalEntity
-	// signalFrame is an item frame's block entity, read only when the frame faces the way the
-	// comparator reads.
-	signalFrame
+	// signalFaced is what the block entity of an item frame or a shelf says, read only when the
+	// block faces the way the comparator reads: from behind.
+	signalFaced
 )
 
 // Sizes of the containers a comparator reads.
@@ -105,13 +102,13 @@ func signalOf(name string, k kind) signal {
 	case kindBulb:
 		return signalBulb
 	case kindShelf:
-		return signalUnbuilt
+		return signalFaced
 	}
 	switch {
 	case strings.HasSuffix(name, "candle_cake"):
 		return signalCandleCake
 	case strings.HasSuffix(name, "copper_golem_statue"):
-		return signalUnbuilt
+		return signalEntity
 	}
 	return signalNone
 }
@@ -121,7 +118,7 @@ var ownSignals = map[string]signal{
 	blockname.Composter: signalComposter, blockname.Cauldron: signalCauldron, blockname.Cake: signalCake,
 	blockname.EndPortalFrame: signalPortalFrame, blockname.Beehive: signalHive, blockname.BeeNest: signalHive,
 	blockname.RespawnAnchor: signalAnchor, blockname.Crafter: signalEntity, blockname.ChiseledBookshelf: signalEntity,
-	blockname.CreakingHeart: signalEntity, blockname.Frame: signalFrame, blockname.GlowFrame: signalFrame,
+	blockname.CreakingHeart: signalEntity, blockname.Frame: signalFaced, blockname.GlowFrame: signalFaced,
 }
 
 // containerSizes is how many slots each container a comparator reads has.
@@ -222,13 +219,13 @@ func readsThrough(f data.BlockTypeFlags) bool {
 	return solid && f.Properties&data.BlockPropertyCubeShaped != 0
 }
 
-// facedSignal is blockSignal, except that an item frame gives its signal only when it faces
-// dir, the way the comparator reads, as BDS's ItemFrameBlock comparator signal checks.
+// facedSignal is blockSignal, except that an item frame or a shelf gives its signal only when it
+// faces dir, the way the comparator reads, as BDS checks.
 func (t *Ticker) facedSignal(r *world.Region, pos cube.Pos, block uint32, dir redstone.Face) int32 {
-	if t.signals[block] != signalFrame {
+	if t.signals[block] != signalFaced {
 		return t.blockSignal(r, pos, block)
 	}
-	if intState(t.blocks.States(block), "facing_direction") != int32(dir) {
+	if facingOf(t.blocks.States(block)) != dir {
 		return 0
 	}
 	if be, ok := r.BlockEntity(pos); ok {

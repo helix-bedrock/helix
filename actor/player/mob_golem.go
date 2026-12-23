@@ -348,6 +348,11 @@ func (g *GolemStatue) NetworkData(pos cube.Pos) map[string]any {
 	return m
 }
 
+// ComparatorSignal is one more than the pose, as BDS.
+func (g *GolemStatue) ComparatorSignal(*world.Region, cube.Pos) int32 {
+	return min(max(g.pose, 0), comparatorTop) + 1
+}
+
 // setPose changes the pose and tells the clients.
 func (g *GolemStatue) setPose(r *world.Region, pos cube.Pos, pose int32) {
 	if g.pose == pose {
