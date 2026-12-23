@@ -186,7 +186,8 @@ func (t *Projectile) hitMob(target *Mob) {
 // only harms some family, as a snowball does. One nobody shot leaves it as it is.
 func (t *Projectile) hitProjectile(target *Projectile) {
 	if t.owner != nil && t.owner.entity != nil && t.spec.DamageOnly == "" && target.spec.ReflectOnHurt && target.age >= target.spec.ReflectTicks {
-		target.deflect(t.owner.entity.Rotation().Direction(), t.owner)
+		_, rot := t.owner.placeFrom(t.entity.Region())
+		target.deflect(rot.Direction(), t.owner)
 	}
 	if t.spec.Bounce {
 		t.vel = t.vel.Mul(projectileBounce)

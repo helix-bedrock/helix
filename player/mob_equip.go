@@ -445,13 +445,16 @@ func (m *Mob) dropOnDeath(r *world.Region) {
 	}
 	c := m.lootContext(r)
 	c.KillerPlayer = killer != nil
-	c.Looting = m.s.lootingOf(killer)
-	if killer != nil {
+	if killer.inRegion(r) {
+		// One in another region by now, whose shot killed the mob, brings neither tool nor luck.
+		c.Looting = m.s.lootingOf(killer)
 		c.Tool = m.s.lootTool(killer.Held())
-		c.Killer = entityname.Player
-		c.Damager = c.Killer
 		// BDS's entity death loot counts the killer player's luck attribute.
 		c.Luck = killer.attributes.get(attrLuck)
+	}
+	if killer != nil {
+		c.Killer = entityname.Player
+		c.Damager = c.Killer
 	} else if o := m.killerMob(r); o != nil {
 		c.Killer = o.Type()
 		c.Damager = c.Killer
@@ -466,7 +469,10 @@ func (m *Mob) dropOnDeath(r *world.Region) {
 // dropEquipment matches BDS.
 func (m *Mob) dropEquipment(r *world.Region, at mgl32.Vec3, killer *Player) {
 	rnd := lootRandom{m.m.Rand()}
-	bonus := float32(m.s.lootingOf(killer)) * lootingDropBonus
+	bonus := float32(0)
+	if killer.inRegion(r) {
+		bonus = float32(m.s.lootingOf(killer)) * lootingDropBonus
+	}
 	for slot := range m.items.stacks {
 		it := m.items.stacks[slot]
 		if it.Empty() {

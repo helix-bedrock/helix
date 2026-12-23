@@ -165,6 +165,10 @@ func (m *Mob) DeathExperienceAsPlayerKill() int32 {
 // last-hurt-by-player time), which death loot and experience ask.
 func (m *Mob) LastHitByPlayer() bool { return m.playerHitTime > 0 }
 
+// SetFarPlayer says that the next hurts by id are a player's, though the mob's world finds no actor of that ID: its
+// arrow landed after it went to another region. The player gets the credit as one nearby. NoID ends it.
+func (m *Mob) SetFarPlayer(id behavior.ID) { m.farPlayer = id }
+
 // Rand is the mob's own random, which its loot and equipment rolls draw from.
 func (m *Mob) Rand() *Random { return m.v.rnd }
 

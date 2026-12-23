@@ -364,7 +364,7 @@ func vanillaHitParts(h *Hit) {
 		h.Reductions = append(h.Reductions,
 			part(PartArmor, armor+p.Tuning(TuneArmor)),
 			part(PartToughness, tough+p.Tuning(TuneToughness)))
-		if a := h.Source.Attacker; a != nil {
+		if a := h.Source.Attacker; a != nil && p.entity != nil && a.inRegion(p.entity.Region()) {
 			enchantLevels(a.inventory.Held(), func(id, level int16) {
 				if e, ok := a.hitEnchant(id); ok && e.Breach != nil {
 					h.Reductions = append(h.Reductions, Part{Kind: PartBreach, ID: int32(id), Level: int32(level), Slot: -1, Scale: 1})

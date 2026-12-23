@@ -130,6 +130,44 @@ func (p *Player) Run(fn func(p *Player)) bool {
 	return true
 }
 
+// inRegion reports whether the player is in r, whose tick may then read and change it. What a player shot, lit or
+// threw may act in a region the player has left, an arrow that lands after its shooter was teleported: it may touch
+// the player only through this, runFrom, placeFrom and modeFrom. False for nil. Runs: r's tick.
+func (p *Player) inRegion(r *world.Region) bool {
+	return p != nil && p.entity != nil && r != nil && p.entity.Region() == r
+}
+
+// runFrom runs fn with the player on its own region: at once if that is r, whose tick runs, else at the player's
+// next tick.
+func (p *Player) runFrom(r *world.Region, fn func(p *Player)) {
+	if p.inRegion(r) {
+		fn(p)
+		return
+	}
+	p.Run(fn)
+}
+
+// placeFrom is where the player's feet are and where it looks, for the tick of r: in another region, as they were at
+// the end of its last tick.
+func (p *Player) placeFrom(r *world.Region) (feet mgl32.Vec3, rot world.Rotation) {
+	if p.inRegion(r) {
+		return p.feet(), p.entity.Rotation()
+	}
+	s := p.State()
+	return s.Position, s.Rotation
+}
+
+// modeFrom is the player's game mode, for the tick of r: in another region, as it was at the end of its last tick.
+func (p *Player) modeFrom(r *world.Region) int32 {
+	if p.inRegion(r) {
+		return p.GameMode()
+	}
+	if mode := p.State().GameMode; mode != GameModeDefault {
+		return mode
+	}
+	return p.s.level.GameMode
+}
+
 // Left reports whether the player left the server, after which Run runs nothing. Runs:
 // anywhere.
 func (p *Player) Left() bool { return p.left.Load() }

@@ -8,6 +8,7 @@ import (
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/helix/game/direction"
 	"github.com/helix-bedrock/helix/mob"
+	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
 
@@ -244,7 +245,11 @@ func (p *Player) blocks(src DamageSource) bool {
 	if src.Attacker == nil || src.Attacker.entity == nil {
 		return p.blocksFrom(src.Cause, nil)
 	}
-	at := src.Attacker.entity.Position()
+	var r *world.Region
+	if p.entity != nil {
+		r = p.entity.Region()
+	}
+	at, _ := src.Attacker.placeFrom(r)
 	return p.blocksFrom(src.Cause, &at)
 }
 

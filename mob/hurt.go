@@ -74,8 +74,8 @@ func (m *Mob) hurt(amount float32, by behavior.ID, cause int, tick uint64, ignor
 	}
 	m.noActionTime = 0
 	m.fire(onHurt, attacker)
-	if attacker != nil && attacker.IsPlayer() {
-		m.lastHurtByPlayer = attacker.ID()
+	if attacker != nil && attacker.IsPlayer() || by != behavior.NoID && by == m.farPlayer {
+		m.lastHurtByPlayer = by
 		m.playerHitTime = playerHitTicks
 		m.fire(onHurtByPlayer, attacker)
 	}

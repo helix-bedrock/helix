@@ -210,6 +210,10 @@ func (p *Player) useFishingRod() bool {
 	p.thrownAt = now
 	if h := p.fishHook; h != nil {
 		p.fishHook = nil
+		if h.entity != nil && h.entity.Region() != nil && h.entity.Region() != r {
+			// Left behind in another region a moment ago: it goes by itself (ownerHolds).
+			return true
+		}
 		if wear := h.retrieve(r); wear > 0 && !p.creative() {
 			p.hurtHeld(wear)
 		}
@@ -358,8 +362,17 @@ func (h *FishingHook) remove() {
 		return
 	}
 	h.gone = true
-	if h.owner != nil && h.owner.fishHook == h {
-		h.owner.fishHook = nil
+	if h.owner != nil {
+		var r *world.Region
+		if h.entity != nil {
+			r = h.entity.Region()
+		}
+		// The angler may be in another region by now, which is why the hook goes.
+		h.owner.runFrom(r, func(p *Player) {
+			if p.fishHook == h {
+				p.fishHook = nil
+			}
+		})
 	}
 	if h.entity != nil && h.entity.Region() != nil {
 		h.entity.Remove()
@@ -758,7 +771,7 @@ func (h *FishingHook) lureTease(pos mgl32.Vec3) {
 // animals crowd the hook.
 func (h *FishingHook) newLureTime(r *world.Region, pos mgl32.Vec3) {
 	lure := int32(0)
-	if h.owner != nil {
+	if h.owner.inRegion(r) {
 		lure = heldEnchant(h.owner.inventory.Held(), enchantLure)
 	}
 	h.untilLured = hookLureBase - hookLurePerLevel*lure + rand.Int32N(hookLureRand) //nolint:gosec // gameplay randomness

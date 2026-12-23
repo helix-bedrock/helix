@@ -62,6 +62,7 @@ func TestMobAchievements(t *testing.T) {
 	// stand puts the player's eyes up blocks above the mobs' feet.
 	stand := func(up float32) {
 		p.entity = d.NewEntity(world.EntityConfig{UniqueID: 1000, RuntimeID: p.s.runtimeIDs.Add(1), Pos: at.Add(mgl32.Vec3{0, up, 0}), Owner: p})
+		p.publishState() // the entity joins no region
 	}
 	stand(posHeight)
 	var ghast, near *Mob
@@ -95,11 +96,11 @@ func TestMobAchievements(t *testing.T) {
 		}
 		at = near.entity.Position()
 		stand(49.9)
-		if near.sniped(p, causeProjectile) {
+		if near.sniped(near.entity.Region(), p, causeProjectile) {
 			t.Error("49.9 blocks counts")
 		}
 		stand(50)
-		if !near.sniped(p, causeProjectile) || near.sniped(p, DamageEntityAttack) {
+		if !near.sniped(near.entity.Region(), p, causeProjectile) || near.sniped(near.entity.Region(), p, DamageEntityAttack) {
 			t.Error("50 blocks counts for an arrow only")
 		}
 	})
@@ -145,15 +146,15 @@ func TestIceBalled(t *testing.T) {
 		p.flush = func() {}
 		p.gameMode = GameModeSurvival
 		o.struckBy = nameIceBall
-		if o.iceBalled(p) {
+		if o.iceBalled(o.entity.Region(), p) {
 			t.Error("a living frostbite counts")
 		}
 		o.hurt(1000, p, causeProjectile)
-		if !o.iceBalled(p) || o.iceBalled(nil) {
+		if !o.iceBalled(o.entity.Region(), p) || o.iceBalled(o.entity.Region(), nil) {
 			t.Error("a frostbite killed by an ice ball counts for its thrower")
 		}
 		p.gameMode = GameModeCreative
-		if o.iceBalled(p) {
+		if o.iceBalled(o.entity.Region(), p) {
 			t.Error("a creative player counts")
 		}
 	})

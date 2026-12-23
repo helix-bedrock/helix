@@ -191,6 +191,9 @@ type Mob struct {
 	// playerHitTime counts down from playerHitTicks after a player hurt the mob: Molang's
 	// query.last_hit_by_player.
 	playerHitTime int32
+	// farPlayer is the player whose shot is hitting the mob from outside its region, where no actor is found by
+	// ID; NoID for none (SetFarPlayer).
+	farPlayer behavior.ID
 	// equip is what the mob holds and wears (equipment.go); charged and chargeAmount its
 	// crossbow's state.
 	equip [EquipSlots]behavior.Item

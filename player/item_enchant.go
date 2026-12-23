@@ -559,9 +559,12 @@ func thornsAfterHurt(wearer, attacker Living, level int16) int32 {
 	}
 	switch a := attacker.(type) {
 	case *Player:
-		if a.s.game.sys.Hurt(a, float32(damage), src) && a.entity != nil {
-			a.playSound(packet.SoundEventThorns)
-		}
+		// Its arrow may have landed after it went to another region.
+		a.runFrom(livingRegion(wearer), func(a *Player) {
+			if a.s.game.sys.Hurt(a, float32(damage), src) && a.entity != nil {
+				a.playSound(packet.SoundEventThorns)
+			}
+		})
 	case *Mob:
 		if a.TakeDamage(float32(damage), src) && a.entity != nil {
 			if r := a.entity.Region(); r != nil {

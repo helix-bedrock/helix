@@ -346,3 +346,11 @@ func (s *Host) landed(r *world.Region, l Living, feet mgl32.Vec3, distance float
 	}
 	playSound(r, pos, s.blockSound(sound, feet, below).by(typ), nil)
 }
+
+// livingRegion is the region l is in, nil for none. Runs: that region.
+func livingRegion(l Living) *world.Region {
+	if e := livingEntity(l); e != nil {
+		return e.Region()
+	}
+	return nil
+}

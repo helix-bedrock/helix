@@ -35,24 +35,30 @@ func (m *Mob) hurt(amount float32, by *Player, cause DamageCause) float32 {
 		amount = returnedFireballDamage
 	}
 	m.joinBossParty(by)
+	if id != behavior.NoID && !by.inRegion(r) {
+		m.m.SetFarPlayer(id)
+		defer m.m.SetFarPlayer(behavior.NoID)
+	}
 	dealt := m.hurtBy(amount, id, cause)
 	if returned {
-		by.awardAchievement(protocol.AchievementReturnToSender)
+		by.runFrom(r, func(by *Player) { by.awardAchievement(protocol.AchievementReturnToSender) })
 	}
 	if dealt <= 0 {
 		return 0
 	}
-	if m.sniped(by, cause) {
-		by.awardAchievement(protocol.AchievementSniperDuel)
+	if m.sniped(r, by, cause) {
+		by.runFrom(r, func(by *Player) { by.awardAchievement(protocol.AchievementSniperDuel) })
 	}
-	if m.iceBalled(by) {
-		by.awardAchievement(protocol.AchievementWhatGoesAroundComesAround)
+	if m.iceBalled(r, by) {
+		by.runFrom(r, func(by *Player) { by.awardAchievement(protocol.AchievementWhatGoesAroundComesAround) })
 	}
 	if by != nil {
-		by.hurtMob(m.m.ID())
+		id := m.m.ID()
+		by.runFrom(r, func(by *Player) { by.hurtMob(id) })
 	}
 	if by != nil && by.entity != nil {
-		away := m.entity.Position().Sub(by.feet())
+		feet, _ := by.placeFrom(r)
+		away := m.entity.Position().Sub(feet)
 		v := by.knockbackStep(mglVec(m.m.Body().Vel), away[0], away[2], by.Tuning(TuneKnockbackPush), by.Tuning(TuneKnockbackLift))
 		m.m.Knock(vec(v))
 		m.entity.Send(&packet.SetActorMotion{EntityRuntimeID: m.entity.RuntimeID(), Velocity: v, Tick: m.entity.Tick()})

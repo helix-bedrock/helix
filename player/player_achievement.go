@@ -210,19 +210,23 @@ func skeletonKind(typ string) bool {
 
 // sniped reports whether the hit that was just run on the mob is by's arrow killing a skeleton
 // from snipeDistance or farther.
-func (m *Mob) sniped(by *Player, cause DamageCause) bool {
-	return by != nil && by.entity != nil && cause == causeProjectile && m.struckBy == nameArrow &&
+func (m *Mob) sniped(r *world.Region, by *Player, cause DamageCause) bool {
+	if by == nil || by.entity == nil {
+		return false
+	}
+	feet, _ := by.placeFrom(r)
+	return cause == causeProjectile && m.struckBy == nameArrow &&
 		skeletonKind(m.m.Type()) && m.died &&
-		by.entity.Position().Sub(m.entity.Position()).Len() >= snipeDistance
+		feet.Add(mgl32.Vec3{0, posHeight, 0}).Sub(m.entity.Position()).Len() >= snipeDistance
 }
 
 // iceBalled reports whether the hit that was just run on the mob is an ice ball by, in survival,
 // threw killing a frostbite.
-func (m *Mob) iceBalled(by *Player) bool {
+func (m *Mob) iceBalled(r *world.Region, by *Player) bool {
 	if by == nil || !m.died || m.struckBy != nameIceBall || m.m.Type() != entityname.Frostbite {
 		return false
 	}
-	return by.GameMode() == GameModeSurvival
+	return by.modeFrom(r) == GameModeSurvival
 }
 
 // froglightNames is the three froglights the achievement wants.
