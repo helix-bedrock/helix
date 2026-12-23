@@ -97,7 +97,7 @@ const (
 	// dragonHeadSitDrop is the head's height offset while it sits; dragonSitPitch the
 	// head's pitch then.
 	dragonHeadSitDrop = -1
-	dragonSitPitch    = -40
+	dragonSitPitch    = -45
 	// dragonPitchScale turns the height change of the last ticks into the neck's pitch.
 	dragonPitchScale = 10
 	// The latency records the neck pitch and head height read.
@@ -296,7 +296,8 @@ func (d dragonView) SetAirSpeed(v float32) { d.body.AirSpeed = v }
 // SetTurnSpeed implements behavior.Dragon.
 func (d dragonView) SetTurnSpeed(v float32) { d.drag.turnSpeed = v }
 
-// HeadLook implements behavior.Dragon: the view along the yaw, pitched down while it sits.
+// HeadLook implements behavior.Dragon: the view along the yaw and pitch, and looking up by
+// dragonSitPitch while it sits.
 func (d dragonView) HeadLook(float32) behavior.Vec3 {
 	pitch := d.pitch
 	if d.Flag(behavior.FlagSitting) {
