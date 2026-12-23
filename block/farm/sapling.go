@@ -8,6 +8,7 @@ import (
 	"github.com/helix-bedrock/world/cube"
 
 	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/featurename"
 	"github.com/helix-bedrock/helix-data/statename"
 )
 
@@ -60,14 +61,14 @@ var saplingNames = [...]string{
 
 // vanillaSaplings are BDS's trees per sapling, as its block registration gives them.
 var vanillaSaplings = [len(saplingNames)]Sapling{
-	{Tree: "minecraft:random_oak_tree_from_sapling_feature", Beehive: "minecraft:random_oak_tree_with_beehive_from_sapling_feature"},
-	{Tree: "minecraft:select_standing_spruce_tree_feature", Mega: "minecraft:mega_spruce_tree_feature"},
-	{Tree: "minecraft:birch_tree_feature", Beehive: "minecraft:birch_tree_with_beehive_feature"},
-	{Tree: "minecraft:select_undecorated_jungle_tree_feature", Mega: "minecraft:mega_jungle_tree_feature"},
-	{Tree: "minecraft:savanna_tree_feature"},
-	{Mega: "minecraft:select_roofed_tree_feature"},
-	{Tree: "minecraft:cherry_tree_feature", Beehive: "minecraft:cherry_tree_with_beehive_feature"},
-	{Mega: "minecraft:pale_oak_tree_feature"},
+	{Tree: featurename.RandomOakTreeFromSaplingFeature, Beehive: featurename.RandomOakTreeWithBeehiveFromSaplingFeature},
+	{Tree: featurename.SelectStandingSpruceTreeFeature, Mega: featurename.MegaSpruceTreeFeature},
+	{Tree: featurename.BirchTreeFeature, Beehive: featurename.BirchTreeWithBeehiveFeature},
+	{Tree: featurename.SelectUndecoratedJungleTreeFeature, Mega: featurename.MegaJungleTreeFeature},
+	{Tree: featurename.SavannaTreeFeature},
+	{Mega: featurename.SelectRoofedTreeFeature},
+	{Tree: featurename.CherryTreeFeature, Beehive: featurename.CherryTreeWithBeehiveFeature},
+	{Mega: featurename.PaleOakTreeFeature},
 }
 
 // beeFlowers are the blocks a beehive tree looks for (BDS's list, the tulips by

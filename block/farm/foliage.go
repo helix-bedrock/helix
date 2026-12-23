@@ -7,6 +7,7 @@ import (
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 
+	"github.com/helix-bedrock/helix-data/blockfamily"
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/statename"
 )
@@ -98,14 +99,25 @@ var foliageRules = map[string]foliageRule{
 	blockname.Seagrass:          ruleSeagrass,
 }
 
-// coralColours are the coral kinds, each with a fan, a wall fan and their dead forms.
-var coralColours = [...]string{"tube", "brain", "bubble", "fire", "horn"}
+// foliageRuleOf is the rule of the named block, false for a block that is no foliage.
+func foliageRuleOf(name string) (foliageRule, bool) {
+	switch {
+	case blockfamily.CoralFan.Has(name):
+		return ruleCoralFan, true
+	case blockfamily.CoralWallFan.Has(name):
+		return ruleWallFan, true
+	}
+	rule, ok := foliageRules[name]
+	return rule, ok
+}
 
 // wallFanFace is the face a wall coral fan's coral_direction points to.
 var wallFanFace = [...]cube.Face{cube.FaceWest, cube.FaceEast, cube.FaceNorth, cube.FaceSouth}
 
 // shelfFace is the face a shelf mushroom's cardinal_direction points to.
-var shelfFace = map[string]cube.Face{"south": cube.FaceSouth, "west": cube.FaceWest, "north": cube.FaceNorth, "east": cube.FaceEast}
+var shelfFace = map[string]cube.Face{
+	statename.ValueSouth: cube.FaceSouth, statename.ValueWest: cube.FaceWest, statename.ValueNorth: cube.FaceNorth, statename.ValueEast: cube.FaceEast,
+}
 
 // The materials foliage rules read (BDS's MaterialType).
 const (
@@ -119,7 +131,9 @@ const (
 	seagrassBottom
 )
 
-var seagrassTypes = map[string]int8{"default": seagrassShort, "double_top": seagrassTop, "double_bot": seagrassBottom}
+var seagrassTypes = map[string]int8{
+	statename.ValueDefault: seagrassShort, statename.ValueDoubleTop: seagrassTop, statename.ValueDoubleBot: seagrassBottom,
+}
 
 // seagrassDelay is how many ticks after a neighbour changed seagrass that cannot stay goes.
 const seagrassDelay = 2
@@ -149,24 +163,16 @@ func (t *Ticker) newFoliageKit() *foliageKit {
 	names(k.nether, blockname.SoulSoil, blockname.WarpedNylium, blockname.CrimsonNylium)
 	names(k.wither, blockname.Netherrack, blockname.SoulSand)
 	names(k.dry, blockname.Sand, blockname.RedSand, blockname.SuspiciousSand)
-	for _, c := range [...]string{"white", "orange", "magenta", "light_blue", "yellow", "lime", "pink", "gray",
-		"light_gray", "cyan", "purple", "blue", "brown", "green", "red", "black"} {
-		names(k.terracotta, "minecraft:"+c+"_terracotta")
-	}
 	k.hardenedClay, _ = b.Block(blockname.HardenedClay)
 	k.clay, _ = b.Block(blockname.Clay)
 	k.pot, _ = b.Block(blockname.DecoratedPot)
 	k.leaves, _ = b.Block(blockname.MangroveLeaves)
 	k.water, _ = b.Block(blockname.Water)
-	rules := maps.Clone(foliageRules)
-	for _, c := range coralColours {
-		for _, dead := range [...]string{"", "dead_"} {
-			rules["minecraft:"+dead+c+"_coral_fan"] = ruleCoralFan
-			rules["minecraft:"+dead+c+"_coral_wall_fan"] = ruleWallFan
-		}
-	}
 	for id := range uint32(len(t.info)) { //nolint:gosec // the registry's block count fits uint32
-		rule, ok := rules[b.Name(id)]
+		if name := b.Name(id); blockfamily.Terracotta.Has(name) && !blockfamily.GlazedTerracotta.Has(name) {
+			k.terracotta[id] = true
+		}
+		rule, ok := foliageRuleOf(b.Name(id))
 		if !ok {
 			continue
 		}

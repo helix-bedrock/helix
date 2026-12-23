@@ -1,11 +1,14 @@
 package attach
 
-import "github.com/helix-bedrock/helix/internal/inside"
+import (
+	"github.com/helix-bedrock/helix-data/data"
+	"github.com/helix-bedrock/helix/internal/inside"
+)
 
 // Inside is the private state of a Table that the tests in test/ look at.
 type Inside struct {
 	// Rules are the support rules by block name.
-	Rules map[string]string
+	Rules map[string]data.SupportRule
 	// Ruled says per block state whether the block hangs on something; nil turns the
 	// shortcut off, so every state is looked up by name.
 	Ruled *[]bool

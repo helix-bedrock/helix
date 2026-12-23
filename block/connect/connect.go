@@ -7,8 +7,8 @@ package connect
 
 import (
 	"fmt"
-	"strings"
 
+	"github.com/helix-bedrock/helix-data/blockfamily"
 	"github.com/helix-bedrock/helix-data/data"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
@@ -136,9 +136,9 @@ func groupOf(name string, states map[string]any) int8 {
 		return groupTripWire
 	case name == blockname.NetherBrickFence:
 		return groupNetherFence
-	case strings.HasSuffix(name, "_fence"):
+	case blockfamily.Fence.Has(name):
 		return groupWoodFence
-	case strings.HasSuffix(name, "glass_pane"), strings.HasSuffix(name, "_bars"):
+	case blockfamily.GlassPane.Has(name), blockfamily.Bars.Has(name):
 		return groupThin
 	}
 	return noGroup

@@ -41,17 +41,17 @@ const (
 )
 
 // chorusSides are the sides a chorus plant's connections name, in the order of the bits of
-// its mask, with their state names.
+// its mask, with the state of each.
 func chorusSides() [6]struct {
-	face cube.Face
-	name string
+	face  cube.Face
+	state string
 } {
 	return [6]struct {
-		face cube.Face
-		name string
+		face  cube.Face
+		state string
 	}{
-		{cube.FaceDown, "down"}, {cube.FaceUp, "up"}, {cube.FaceNorth, "north"},
-		{cube.FaceSouth, "south"}, {cube.FaceWest, "west"}, {cube.FaceEast, "east"},
+		{cube.FaceDown, statename.ConnectionDown}, {cube.FaceUp, statename.ConnectionUp}, {cube.FaceNorth, statename.ConnectionNorth},
+		{cube.FaceSouth, statename.ConnectionSouth}, {cube.FaceWest, statename.ConnectionWest}, {cube.FaceEast, statename.ConnectionEast},
 	}
 }
 
@@ -78,7 +78,7 @@ func (t *Ticker) newChorusKit() *chorusKit {
 	for mask := range len(k.plants) {
 		props := map[string]any{}
 		for i, side := range chorusSides() {
-			props["minecraft:connection_"+side.name] = mask>>i&1 == 1
+			props[side.state] = mask>>i&1 == 1
 		}
 		id, ok := b.StateID(blockname.ChorusPlant, props)
 		if !ok {

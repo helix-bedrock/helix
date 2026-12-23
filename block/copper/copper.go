@@ -12,23 +12,27 @@ import (
 	"math/rand/v2"
 	"strings"
 
+	"github.com/helix-bedrock/helix-data/identifier"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 )
 
-// The parts of a copper block's name.
+// The parts of a copper block's name, after the namespace.
 const (
-	namespace  = "minecraft:"
-	waxedPart  = "waxed_"
-	blockName  = "copper_block" // the fresh full block; its other stages are "copper"
-	blockOther = "copper"
+	waxedPart = "waxed_"
+	// exposedPart, weatheredPart and oxidizedPart are the starts of the aged stages' names.
+	exposedPart   = "exposed_"
+	weatheredPart = "weathered_"
+	oxidizedPart  = "oxidized_"
+	blockName     = "copper_block" // the fresh full block; its other stages are "copper"
+	blockOther    = "copper"
 	// LastStage is fully oxidized.
 	LastStage = 3
 )
 
 // stages are the name prefixes of stages 1 to 3.
-var stages = [...]string{"exposed_", "weathered_", "oxidized_"}
+var stages = [...]string{exposedPart, weatheredPart, oxidizedPart}
 
 // The oxidation roll.
 const (
@@ -72,7 +76,7 @@ func NewTable(blocks *registry.Blocks) *Table {
 
 // parse splits a block's name; ok is false for a block that is no ageing copper.
 func (t *Table) parse(name string) (Info, bool) {
-	base, ok := strings.CutPrefix(name, namespace)
+	base, ok := strings.CutPrefix(name, identifier.Prefix)
 	if !ok {
 		return Info{}, false
 	}
@@ -88,7 +92,7 @@ func (t *Table) parse(name string) (Info, bool) {
 		base = blockOther
 	}
 	in.Family = base
-	if _, ok := t.blocks.Block(namespace + stages[LastStage-1] + base); !ok {
+	if _, ok := t.blocks.Block(identifier.Prefix + stages[LastStage-1] + base); !ok {
 		return Info{}, false
 	}
 	// The name must be the one this kind really has: "minecraft:copper" is no block.
@@ -107,7 +111,7 @@ func (t *Table) Name(in Info) string {
 	if in.Waxed {
 		base = waxedPart + base
 	}
-	return namespace + base
+	return identifier.Prefix + base
 }
 
 // Of is the copper kind of a block state.

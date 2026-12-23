@@ -12,8 +12,7 @@
 package fall
 
 import (
-	"strings"
-
+	"github.com/helix-bedrock/helix-data/blockfamily"
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/data"
 	"github.com/helix-bedrock/helix-data/statename"
@@ -82,9 +81,11 @@ var fallingNames = map[string]bool{
 	blockname.SuspiciousSand: true, blockname.SuspiciousGravel: true,
 }
 
-// corals are the coral plants and fans a falling block falls into (BDS's five
-// block lists): live and dead, plants, fans and wall fans.
-var corals = [...]string{"tube", "brain", "bubble", "fire", "horn"}
+// isCoral reports whether name is a coral a falling block falls into (BDS's five block
+// lists): the plants, fans and wall fans, live and dead.
+func isCoral(name string) bool {
+	return blockfamily.Coral.Has(name) || blockfamily.CoralFan.Has(name) || blockfamily.CoralWallFan.Has(name)
+}
 
 // stateInfo is what the rules read of a block state, kept per state so the checks that run
 // on every neighbour change do not look up names.
@@ -144,13 +145,6 @@ func New(blocks *registry.Blocks, support SupportFunc) (*Table, error) {
 		replaceable[n] = true
 	}
 	free := map[string]bool{blockname.Fire: true, blockname.SoulFire: true, blockname.SnowLayer: true}
-	for _, c := range corals {
-		for _, dead := range [...]string{"", "dead_"} {
-			for _, part := range [...]string{"_coral", "_coral_fan", "_coral_wall_fan"} {
-				free["minecraft:"+dead+c+part] = true
-			}
-		}
-	}
 	t := &Table{blocks: blocks, air: blocks.Air(), info: make([]stateInfo, blocks.Count()), support: support}
 	for id := range t.info {
 		b := uint32(id) //nolint:gosec // state counts fit uint32
@@ -160,11 +154,11 @@ func New(blocks *registry.Blocks, support SupportFunc) (*Table, error) {
 			material: m, leaves: m == materialLeaves, noSnow: m == materialIce || m == materialBarrier,
 			replaceable: b == t.air || replaceable[name],
 			snowlogs:    props.Precipitation == data.PrecipitationSnowlogging,
-			free: free[name] || m == materialAir || m == materialPlant || m == materialStructureVoid ||
+			free: free[name] || isCoral(name) || m == materialAir || m == materialPlant || m == materialStructureVoid ||
 				m == registry.MaterialWater || m == registry.MaterialLava || m == registry.MaterialBubbleColumn,
 		}
 		switch {
-		case fallingNames[name] || strings.HasSuffix(name, "_concrete_powder"):
+		case fallingNames[name] || blockfamily.ConcretePowder.Has(name):
 			in.kind = Block
 		case name == blockname.SnowLayer:
 			in.kind = Snow

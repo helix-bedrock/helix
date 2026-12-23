@@ -90,7 +90,7 @@ func (t *Ticker) grassSurvives(r *world.Region, pos cube.Pos) bool {
 	}
 	if k.slabs[above] {
 		v, _ := states[statename.VerticalHalf].(string)
-		return v != "bottom"
+		return v != statename.ValueBottom
 	}
 	return !k.smother[above]
 }

@@ -67,14 +67,14 @@ var sculkNeighbours = [18]cube.Pos{
 // block's default state only (so basalt and deepslate only standing upright), a fixed list that
 // differs from the world-generation one.
 var sculkReplaceable = [...]string{
-	"stone", "granite", "diorite", "andesite", "tuff", "deepslate", "grass_block", "podzol", "dirt", "coarse_dirt",
-	"mycelium", "dirt_with_roots", "moss_block", "hardened_clay", "white_terracotta",
-	"orange_terracotta", "magenta_terracotta", "light_blue_terracotta", "yellow_terracotta", "lime_terracotta",
-	"pink_terracotta", "gray_terracotta", "light_gray_terracotta", "cyan_terracotta", "purple_terracotta",
-	"blue_terracotta", "brown_terracotta", "green_terracotta", "red_terracotta", "black_terracotta",
-	"crimson_nylium", "warped_nylium", "netherrack", "basalt", "blackstone", "sand", "red_sand", "gravel",
-	"soul_sand", "soul_soil", "calcite", "smooth_basalt", "clay", "dripstone_block", "end_stone", "sandstone",
-	"red_sandstone", "mud", "muddy_mangrove_roots",
+	blockname.Stone, blockname.Granite, blockname.Diorite, blockname.Andesite, blockname.Tuff, blockname.Deepslate, blockname.GrassBlock, blockname.Podzol, blockname.Dirt, blockname.CoarseDirt,
+	blockname.Mycelium, blockname.DirtWithRoots, blockname.MossBlock, blockname.HardenedClay, blockname.WhiteTerracotta,
+	blockname.OrangeTerracotta, blockname.MagentaTerracotta, blockname.LightBlueTerracotta, blockname.YellowTerracotta, blockname.LimeTerracotta,
+	blockname.PinkTerracotta, blockname.GrayTerracotta, blockname.LightGrayTerracotta, blockname.CyanTerracotta, blockname.PurpleTerracotta,
+	blockname.BlueTerracotta, blockname.BrownTerracotta, blockname.GreenTerracotta, blockname.RedTerracotta, blockname.BlackTerracotta,
+	blockname.CrimsonNylium, blockname.WarpedNylium, blockname.Netherrack, blockname.Basalt, blockname.Blackstone, blockname.Sand, blockname.RedSand, blockname.Gravel,
+	blockname.SoulSand, blockname.SoulSoil, blockname.Calcite, blockname.SmoothBasalt, blockname.Clay, blockname.DripstoneBlock, blockname.EndStone, blockname.Sandstone,
+	blockname.RedSandstone, blockname.Mud, blockname.MuddyMangroveRoots,
 }
 
 // Blocks are the block states the spreader places and tests, made once with the Host.
@@ -118,7 +118,7 @@ func NewBlocks(blocks *registry.Blocks) *Blocks {
 		sb.VeinBits[id] = uint8(bits) //nolint:gosec // 0 to 63
 	}
 	for _, n := range sculkReplaceable {
-		if id, ok := blocks.Block("minecraft:" + n); ok {
+		if id, ok := blocks.Block(n); ok {
 			sb.replace[id] = struct{}{}
 		}
 	}

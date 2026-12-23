@@ -1,9 +1,8 @@
 package fire
 
 import (
-	"strings"
-
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix-data/blockfamily"
 	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
@@ -86,5 +85,5 @@ func (t *Ticker) setCandle(r *world.Region, pos cube.Pos, b uint32, lit uint8, s
 
 // candleName reports whether name is a candle or candle cake block, of any colour.
 func candleName(name string) bool {
-	return strings.HasSuffix(name, "candle") || strings.HasSuffix(name, "candle_cake")
+	return blockfamily.Candle.Has(name) || blockfamily.CandleCake.Has(name)
 }

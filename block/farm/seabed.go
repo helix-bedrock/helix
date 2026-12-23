@@ -6,6 +6,7 @@ import (
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 
+	"github.com/helix-bedrock/helix-data/blockfamily"
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/statename"
 )
@@ -41,12 +42,22 @@ type seabedKit struct {
 	// floors is each block (any state) that takes bone meal, and whether the walk goes over it.
 	floors map[uint32]bool
 	grass  [seagrassBottom + 1]uint32
-	corals [len(coralColours)]uint32
-	fans   [len(coralColours)]uint32
+	corals [len(liveCorals)]uint32
+	fans   [len(liveCorals)]uint32
 	// taken are the blocks nothing grows in: corals, dead ones too, and seagrass.
 	taken map[uint32]bool
 	// fences do not hold seagrass.
 	fences map[uint32]bool
+}
+
+// liveCorals are the corals bone meal grows on the sea floor, plant and fan, in the order the
+// draw counts them.
+var liveCorals = [...]struct{ plant, fan string }{
+	{blockname.TubeCoral, blockname.TubeCoralFan},
+	{blockname.BrainCoral, blockname.BrainCoralFan},
+	{blockname.BubbleCoral, blockname.BubbleCoralFan},
+	{blockname.FireCoral, blockname.FireCoralFan},
+	{blockname.HornCoral, blockname.HornCoralFan},
 }
 
 // newSeabedKit finds the sea floor's blocks.
@@ -56,6 +67,15 @@ func (t *Ticker) newSeabedKit() *seabedKit {
 	for id := range uint32(b.Count()) { //nolint:gosec // block counts fit
 		if walk, ok := seabedFloors[b.Name(id)]; ok {
 			k.floors[id] = walk
+		}
+		if def, ok := b.Block(b.Name(id)); !ok || def != id {
+			continue
+		}
+		switch name := b.Name(id); {
+		case blockfamily.Coral.Has(name):
+			k.taken[id] = true
+		case blockfamily.Fence.Has(name):
+			k.fences[id] = true
 		}
 	}
 	if id, ok := b.Block(blockname.Seagrass); ok {
@@ -68,15 +88,9 @@ func (t *Ticker) newSeabedKit() *seabedKit {
 			}
 		}
 	}
-	for i, c := range coralColours {
-		k.corals[i] = blockOrNone(b, "minecraft:"+c+"_coral")
-		k.fans[i] = blockOrNone(b, "minecraft:"+c+"_coral_fan")
-		k.taken[k.corals[i]] = true
-		k.taken[blockOrNone(b, "minecraft:dead_"+c+"_coral")] = true
-	}
-	for _, w := range [...]string{"crimson", "warped", "bamboo", "nether_brick", "pale_oak", "poplar", "mangrove",
-		"cherry", "acacia", "dark_oak", "birch", "jungle", "oak", "spruce"} {
-		k.fences[blockOrNone(b, "minecraft:"+w+"_fence")] = true
+	for i, c := range liveCorals {
+		k.corals[i] = blockOrNone(b, c.plant)
+		k.fans[i] = blockOrNone(b, c.fan)
 	}
 	return k
 }

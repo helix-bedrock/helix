@@ -32,6 +32,11 @@ type pickleKit struct {
 	coral map[uint32]bool
 }
 
+// coralBlocks are the live blocks of coral, which sea pickles spread on.
+var coralBlocks = [...]string{
+	blockname.TubeCoralBlock, blockname.BrainCoralBlock, blockname.BubbleCoralBlock, blockname.FireCoralBlock, blockname.HornCoralBlock,
+}
+
 // newPickleKit finds the sea pickle states and the coral blocks.
 func (t *Ticker) newPickleKit() *pickleKit {
 	b := t.blocks
@@ -44,8 +49,8 @@ func (t *Ticker) newPickleKit() *pickleKit {
 			}
 		}
 	}
-	for _, c := range coralColours {
-		if id, ok := b.Block("minecraft:" + c + "_coral_block"); ok {
+	for _, name := range coralBlocks {
+		if id, ok := b.Block(name); ok {
 			k.coral[id] = true
 		}
 	}
