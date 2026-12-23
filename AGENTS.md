@@ -67,6 +67,14 @@ file you touch before changing it, and update its entry when behaviour changes.
 - `test/`: whole-server tests through the exported API; `test/<path>/` holds the tests of
   package `<path>` that are written from outside it; `test/layout` checks the structure rules.
 
+## No hard-coded values (strict)
+
+No raw strings, keys, IDs or numbers for things that have a name: use typed values, or one named
+constant in the package that owns them. Values belong to their type as fields and methods, come from
+the game data or a rule, and have one source; no copied code and no special cases. What a server
+owner may want to change goes in the config. Never add a new one, fix what you touch. Full rule:
+"No hard-coded values" in `../.github/AGENT_RULES.md`.
+
 ## Code structure (strict, issue #66)
 
 `go test ./test/layout` checks these rules on the files (no build, about a second). Rules the
