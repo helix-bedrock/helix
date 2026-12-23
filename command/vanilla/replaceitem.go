@@ -207,6 +207,9 @@ func (w replacement) shown(it player.ItemStack) []string {
 // inBlock puts the item in a slot of the container at a position.
 func (w replacement) inBlock(src command.Source, out *command.Output, at command.BlockPosition, word string) {
 	pos := cube.Pos(at.Resolve(src))
+	if player.RunAtBlock(src, out, pos, func(src command.Source, out *command.Output) { w.inBlock(src, out, at, word) }) {
+		return
+	}
 	var slots player.BlockSlots
 	s, ok := spaceOf(src)
 	if ok {
