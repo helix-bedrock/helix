@@ -38,6 +38,7 @@ func shotScene(t *testing.T, item string) (*Player, *world.Dimension) {
 func shoot(t *testing.T, p *Player, d *world.Dimension) *Projectile {
 	t.Helper()
 	var shot *Projectile
+	freeze(d) // a wind charge shot down bursts within a few ticks: a slow machine must not look too late
 	seen := map[*Projectile]bool{}
 	flying := func(r *world.Region, fn func(o *Projectile)) {
 		for _, e := range r.AppendEntities(nil) {
