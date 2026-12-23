@@ -31,10 +31,10 @@ var wireSides = [...]struct {
 	state string
 	face  redstone.Face
 }{
-	{"redstone_north", redstone.North},
-	{"redstone_east", redstone.East},
-	{"redstone_south", redstone.South},
-	{"redstone_west", redstone.West},
+	{statename.RedstoneNorth, redstone.North},
+	{statename.RedstoneEast, redstone.East},
+	{statename.RedstoneSouth, redstone.South},
+	{statename.RedstoneWest, redstone.West},
 }
 
 // Wire connection values.
@@ -48,7 +48,7 @@ const (
 )
 
 // wireNames are the state values of a connection.
-var wireNames = [...]string{"none", "side", "up"}
+var wireNames = [...]string{statename.ValueNone, statename.ValueSide, statename.ValueUp}
 
 // wireState is the state wire at pos should have. With one side joined the wire
 // runs on straight through; with none it joins all four.
