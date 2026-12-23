@@ -162,6 +162,9 @@ type Projectile struct {
 	// loose: it hits what it is in, then lies down again where a block holds it, with no
 	// landing (no shake or sound), as BDS's move puts its on ground flag back.
 	loose bool
+	// struck is set once it hit an entity, until it next lies in a block (lie): one with
+	// ProjectileSpec.SingleTarget flies past all others till then. Like BDS, it is not saved.
+	struck bool
 	// slow is the slowdown a cobweb or powder snow it flew through left on it, zero for none.
 	// As on BDS, its own flight neither uses nor clears it: the next push (a piston's) is
 	// scaled by it and stops it (helix-bedrock/helix#64).
@@ -480,8 +483,7 @@ func (t *Projectile) fly(r *world.Region, e *world.Entity) {
 	if t.loose {
 		t.loose = false
 		if at, held := t.holderAt(r, pos); held {
-			t.stuck, t.stuckAt, t.stuckTicks, t.vel = true, at, 0, mgl32.Vec3{}
-			t.stuckPoint, t.pointKnown = pos, true
+			t.lie(at, pos)
 			e.Apply(world.Movement{Pos: pos, Rot: t.rot, OnGround: true, Tick: e.Tick()})
 		}
 	}
@@ -574,6 +576,7 @@ func (t *Projectile) apply(r *world.Region, e *world.Entity, hit projectileHit, 
 		return true
 	}
 	if kind == projectileHitEntity {
+		t.struck = true
 		switch {
 		case hit.crystal != nil:
 			hit.crystal.Hurt(t.owner)

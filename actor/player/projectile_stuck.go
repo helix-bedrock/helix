@@ -12,14 +12,19 @@ import (
 
 // stickIn leaves it where it hit.
 func (t *Projectile) stickIn(e *world.Entity, hit projectileHit) {
-	t.vel = mgl32.Vec3{}
-	t.stuck, t.stuckAt, t.stuckTicks, t.shake, t.critical = true, hit.block, 0, t.spec.ShakeTicks, false
-	t.stuckPoint, t.pointKnown = hit.pos, true
-	t.loose = false
+	t.lie(hit.block, hit.pos)
+	t.shake, t.critical, t.loose = t.spec.ShakeTicks, false, false
 	t.stuckMoveDue = true
 	// BDS's on ground flag is what stuck is; its moves carry it to the client.
 	e.Apply(world.Movement{Pos: hit.pos, Rot: t.rot, OnGround: true, Tick: e.Tick()})
 	t.sendFlags(e)
+}
+
+// lie ends its flight: it lies still at pos, stuck in the block at. Its next flight may hit an
+// entity again: on BDS a trident a piston knocks loose hits one mob each time.
+func (t *Projectile) lie(at cube.Pos, pos mgl32.Vec3) {
+	t.stuck, t.stuckAt, t.stuckTicks, t.vel, t.planned, t.struck = true, at, 0, mgl32.Vec3{}, false, false
+	t.stuckPoint, t.pointKnown = pos, true
 }
 
 // tickStuck is a stuck one's tick: its block may fall away under it (stuckIn), it falls again
@@ -204,8 +209,7 @@ func (s *Host) PistonGround(r *world.Region, e *world.Entity, lo, hi mgl32.Vec3,
 		if !held {
 			at = world.BlockAt(pos)
 		}
-		t.stuck, t.stuckAt, t.stuckTicks, t.vel, t.planned = true, at, 0, mgl32.Vec3{}, false
-		t.stuckPoint, t.pointKnown = pos, true
+		t.lie(at, pos)
 	} else {
 		t.loosen()
 	}

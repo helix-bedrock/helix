@@ -96,7 +96,7 @@ func (t *Projectile) planFlight(r *world.Region, from, to mgl32.Vec3) {
 // are hit by others; arrows, tridents, pearls, potions, eggs, snowballs, small and dragon
 // fireballs, items, orbs, TNT and rockets are flown through.
 func (t *Projectile) mayHit(o *world.Entity) bool {
-	if t.spec.SingleTarget && t.trident != nil && t.trident.dealt {
+	if t.spec.SingleTarget && t.struck {
 		return false
 	}
 	switch target := o.Owner().(type) {
