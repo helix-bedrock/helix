@@ -81,6 +81,7 @@ func TestChest(t *testing.T) {
 	inFront, wrongWay := cube.Pos{8, 0, 4}, cube.Pos{8, 0, 5}
 
 	ticket := d.KeepLoaded(world.Chunks(mcdb.ChunkPos{}), true)
+	var before *Chest
 	runIn(t, d, func(r *world.Region) {
 		r.SetBlock(a, 0, south)
 		r.SetBlock(b, 0, south)
@@ -91,6 +92,7 @@ func TestChest(t *testing.T) {
 		if !ca.paired || !ca.lead || !cb.paired || cb.lead || ca.partner != b || cb.partner != a {
 			t.Fatalf("not paired: %+v %+v", ca, cb)
 		}
+		before = ca
 		ca.items[0] = ItemStack{Name: "minecraft:emerald", Count: 64, netID: 1}
 		cb.items[26] = ItemStack{Name: "minecraft:stick", Count: 2, netID: 2}
 		r.SaveBlockEntity(a)
@@ -123,13 +125,32 @@ func TestChest(t *testing.T) {
 		time.Sleep(20 * time.Millisecond)
 	}
 
+	// Saved is not unloaded yet: taken back now, the chunk would stay as it is.
+	until(t, "the chunk is let go", func() bool {
+		n := 0
+		for _, r := range d.Regions() {
+			n += r.Chunks
+		}
+		return n == 0
+	})
 	again := d.KeepLoaded(world.Chunks(mcdb.ChunkPos{}), true)
 	defer again.Release()
-	time.Sleep(200 * time.Millisecond)
+	// The chests link in their first tick after the load.
+	until(t, "the pair is linked again", func() bool {
+		linked := false
+		runIn(t, d, func(r *world.Region) {
+			ca, cb := p.s.chestAt(r, a), p.s.chestAt(r, b)
+			linked = ca != nil && cb != nil && ca.paired && cb.paired
+		})
+		return linked
+	})
 	runIn(t, d, func(r *world.Region) {
 		ca, cb := p.s.chestAt(r, a), p.s.chestAt(r, b)
 		if ca == nil || cb == nil {
 			t.Fatal("chests not loaded")
+		}
+		if ca == before {
+			t.Fatal("the chest was never unloaded")
 		}
 		if !ca.paired || !ca.lead || !cb.paired || cb.lead {
 			t.Fatalf("pair not linked again: %+v %+v", ca, cb)
@@ -148,21 +169,35 @@ func TestChest(t *testing.T) {
 			t.Errorf("partner kept the pair: %+v", cb)
 		}
 	})
-	time.Sleep(200 * time.Millisecond)
-	runIn(t, d, func(r *world.Region) {
-		total := 0
-		for _, e := range r.AppendEntitiesIn(nil, 0, 0, 15, 15) {
-			if it, ok := e.Owner().(*ItemActor); ok {
-				if it.stack.Count != 64 {
-					t.Errorf("slot split into a pile of %d", it.stack.Count)
+	thrown := func() (total int) {
+		runIn(t, d, func(r *world.Region) {
+			for _, e := range r.AppendEntitiesIn(nil, 0, 0, 15, 15) {
+				if it, ok := e.Owner().(*ItemActor); ok {
+					if it.stack.Count != 64 {
+						t.Errorf("slot split into a pile of %d", it.stack.Count)
+					}
+					total += int(it.stack.Count)
 				}
-				total += int(it.stack.Count)
 			}
+		})
+		return total
+	}
+	until(t, "the broken half's items are thrown", func() bool { return thrown() > 0 })
+	for range 5 { // nothing follows in the next ticks
+		if total := thrown(); total != 64 {
+			t.Fatalf("thrown %d items, want the broken half's 64", total)
 		}
-		if total != 64 {
-			t.Errorf("thrown %d items, want the broken half's 64", total)
+	}
+}
+
+// until waits for cond, which it asks again and again, for up to a minute.
+func until(t *testing.T, what string, cond func() bool) {
+	t.Helper()
+	for end := time.Now().Add(time.Minute); !cond(); time.Sleep(5 * time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatalf("waited a minute, but not: %s", what)
 		}
-	})
+	}
 }
 
 // TestEnderChest checks that ender chests are known, come back from a save as ender
