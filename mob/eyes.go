@@ -79,6 +79,10 @@ func (m *Mob) Eyes() behavior.Vec3 {
 	return p
 }
 
+// Head is the mob's head attach point, BDS's head location: where its helmet sounds and an
+// ominous trial spawner drops an item over it.
+func (m *Mob) Head() behavior.Vec3 { return m.AttachPos(attachHead) }
+
 // eyeHeight is how far above its feet the mob's eyes are, in blocks.
 func (m *Mob) eyeHeight() float32 {
 	switch {

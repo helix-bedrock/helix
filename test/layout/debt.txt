@@ -107,7 +107,6 @@ file-min mob/petsleep.go 53
 file-min mob/projectile.go 59
 file-min mob/spawn.go 61
 file-min mob/trust.go 63
-file-min player/block_attach.go 66
 file-min player/block_infested.go 33
 file-min player/block_liquidevents.go 65
 file-min player/combat_contact.go 68

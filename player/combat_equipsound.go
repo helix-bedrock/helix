@@ -11,10 +11,6 @@ import (
 const (
 	// armorHead is the helmet's armour slot.
 	armorHead = 0
-	// equipHeadShare is where a mob's helmet sounds, as a share of its height.
-	equipHeadShare = 0.85
-	// equipHeadDrop is how far under a player's eyes its helmet sounds.
-	equipHeadDrop = 0.1
 )
 
 // equipHeight is how far above the feet armour put in an armour slot sounds, as measured on
@@ -51,7 +47,7 @@ func (p *Player) playEquipSound(slot int, was ItemStack) {
 		return
 	}
 	_, height := p.bodySize()
-	at := p.feet().Add(mgl32.Vec3{0, equipHeight(slot, p.EyeHeight()-equipHeadDrop, height), 0})
+	at := p.feet().Add(mgl32.Vec3{0, equipHeight(slot, p.headHeight(), height), 0})
 	playSound(r, p.eyeBlock(), soundEvent{name: equipSound(now.Name), pos: at, extra: -1, entity: entityname.Player, actor: p.entity.UniqueID()}, nil)
 }
 
@@ -68,7 +64,7 @@ func (m *Mob) playEquipSound(r *world.Region, slot int, was ItemStack) {
 	}
 	at, b := m.bodyCentre(), m.m.Box()
 	height := b.Max.Y - b.Min.Y
-	at[1] = b.Min.Y + equipHeight(armour, equipHeadShare*height, height)
+	at[1] = b.Min.Y + equipHeight(armour, m.m.Head().Y-b.Min.Y, height)
 	playSound(r, world.BlockAt(at), soundEvent{name: equipSound(now.Name), pos: at, extra: -1, entity: m.m.Type(), actor: m.entity.UniqueID(), baby: m.m.Baby()}, nil)
 }
 

@@ -74,6 +74,9 @@ func TestHead(t *testing.T) {
 		if x, y, z := m.headPos(); !near(y, want[0]) || !near(x, -want[1]) || !near(z, 0) {
 			t.Errorf("%s head (%v, %v, %v), want y %v, %v ahead", typ, x, y, z, want[0], want[1])
 		}
+		if h := m.Head(); !near(h.Y, want[0]) || !near(h.X, -want[1]) {
+			t.Errorf("%s Head %v, want y %v, %v ahead", typ, h, want[0], want[1])
+		}
 	}
 }
 

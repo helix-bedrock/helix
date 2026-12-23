@@ -60,12 +60,6 @@ const (
 	trialOmenTicks = 18000
 	// trialItemSpawnerInterval is the ticks between an ominous run's item drops.
 	trialItemSpawnerInterval = 160
-	// trialPlayerHead is how far a player's head is above its feet for an ominous item drop
-	// (BDS 1.26.70 packet capture).
-	trialPlayerHead = 1.52
-	// trialMobHead is a mob's head height for an ominous item drop, as a share of its height
-	// (0.425 for a cave spider in a BDS 1.26.70 packet capture).
-	trialMobHead = 0.85
 	// trialSightRange is how far a spawn spot may be seen from the spawner.
 	trialSightRange = 200
 	// trialEjectHeight is how far above the block's corner rewards are thrown from, and where
@@ -810,14 +804,12 @@ func (t *TrialSpawner) dropTarget(list []*world.Entity, id int64, pos cube.Pos) 
 				return mgl32.Vec3{}, false
 			}
 			feet := o.feet()
-			return feet.Add(mgl32.Vec3{0, trialPlayerHead, 0}), trialDropInRange(feet, pos, t.requiredRange)
+			return feet.Add(mgl32.Vec3{0, o.headHeight(), 0}), trialDropInRange(feet, pos, t.requiredRange)
 		case *Mob:
 			if o.gone || o.m.Dead() {
 				return mgl32.Vec3{}, false
 			}
-			feet := e.Position()
-			_, h := o.m.Size()
-			return feet.Add(mgl32.Vec3{0, float32(h) * trialMobHead, 0}), trialDropInRange(feet, pos, t.requiredRange)
+			return mglVec(o.m.Head()), trialDropInRange(e.Position(), pos, t.requiredRange)
 		}
 		return mgl32.Vec3{}, false
 	}
