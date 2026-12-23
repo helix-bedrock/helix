@@ -4,6 +4,8 @@ import (
 	"maps"
 	"math/rand/v2"
 
+	"github.com/helix-bedrock/helix/block/sculk"
+
 	"github.com/go-gl/mathgl/mgl32"
 
 	"github.com/helix-bedrock/helix/world"
@@ -41,7 +43,7 @@ const (
 	cursorUpdateTag = "update"
 	// cursorDecayTag is a saved cursor's decay delay (short).
 	cursorDecayTag = "decay"
-	// cursorFacingTag is a saved cursor's faces (short; see sculkCursor.faces).
+	// cursorFacingTag is a saved cursor's faces (short; see sculk.Cursor.faces).
 	cursorFacingTag = "facing"
 )
 
@@ -52,7 +54,7 @@ type SculkCatalyst struct {
 	// saved is what was loaded that the catalyst does not use, written back as it came.
 	saved map[string]any
 	// spread holds the live charge cursors.
-	spread sculkSpreader
+	spread sculk.Spreader
 	// lvl is the region the spreader works in this tick, kept here so passing it allocates
 	// nothing.
 	lvl sculkRegion
@@ -130,7 +132,7 @@ func (p *Player) sculkDeathPos() cube.Pos {
 // charge goes to the spreader when there is any, and the catalyst blooms either way.
 func (e *SculkCatalyst) take(r *world.Region, pos cube.Pos, xp int32, at cube.Pos) {
 	if xp > 0 {
-		e.spread.addCursors(at, xp)
+		e.spread.AddCursors(at, xp)
 		e.chunk.Changed()
 	}
 	e.s.bloomCatalyst(r, pos)
@@ -184,11 +186,11 @@ func (s *Host) CatalystTick(r *world.Region, pos cube.Pos, block uint32) {
 
 // TickBlockEntity runs the spreader's tick.
 func (e *SculkCatalyst) TickBlockEntity(r *world.Region, pos cube.Pos) {
-	if len(e.spread.cursors) == 0 || e.s.sculk == nil {
+	if len(e.spread.Cursors) == 0 || e.s.sculk == nil {
 		return
 	}
 	e.lvl = sculkRegion{s: e.s, r: r}
-	e.spread.update(&e.lvl, e.s.sculk, pos, e.rnd)
+	e.spread.Update(&e.lvl, e.s.sculk, pos, e.rnd)
 	e.lvl.r = nil
 	e.chunk.Changed()
 }
@@ -205,15 +207,15 @@ func (e *SculkCatalyst) SaveData(pos cube.Pos) map[string]any {
 	}
 	m[nbtkey.ID] = blockEntitySculkCatalyst
 	m[nbtkey.X], m[nbtkey.Y], m[nbtkey.Z] = int32(pos[0]), int32(pos[1]), int32(pos[2]) //nolint:gosec // block coordinates fit int32
-	cursors := make([]any, 0, len(e.spread.cursors))
-	for _, c := range e.spread.cursors {
-		if c.charge <= 0 {
+	cursors := make([]any, 0, len(e.spread.Cursors))
+	for _, c := range e.spread.Cursors {
+		if c.Charge <= 0 {
 			continue
 		}
 		cursors = append(cursors, map[string]any{
-			nbtkey.X: int32(c.pos[0]), nbtkey.Y: int32(c.pos[1]), nbtkey.Z: int32(c.pos[2]), //nolint:gosec // block coordinates fit int32
-			cursorChargeTag: int16(c.charge), cursorUpdateTag: int16(c.update), cursorDecayTag: int16(c.decay), //nolint:gosec // charge is at most 1000, delays 0 or 1
-			cursorFacingTag: int16(c.faces), //nolint:gosec // faces -2 to 63
+			nbtkey.X: int32(c.Pos[0]), nbtkey.Y: int32(c.Pos[1]), nbtkey.Z: int32(c.Pos[2]), //nolint:gosec // block coordinates fit int32
+			cursorChargeTag: int16(c.Charge), cursorUpdateTag: int16(c.Update), cursorDecayTag: int16(c.Decay), //nolint:gosec // charge is at most 1000, delays 0 or 1
+			cursorFacingTag: int16(c.Faces), //nolint:gosec // faces -2 to 63
 		})
 	}
 	if len(cursors) > 0 {
@@ -243,7 +245,7 @@ func (s *Host) loadSculkCatalyst(saved map[string]any) *SculkCatalyst {
 		list = v
 	}
 	for _, c := range list {
-		if len(e.spread.cursors) >= sculkMaxCursors {
+		if len(e.spread.Cursors) >= sculk.MaxCursors {
 			break
 		}
 		x, _ := c[nbtkey.X].(int32)
@@ -252,7 +254,7 @@ func (s *Host) loadSculkCatalyst(saved map[string]any) *SculkCatalyst {
 		charge, _ := c[cursorChargeTag].(int16)
 		faces, ok := c[cursorFacingTag].(int16)
 		if !ok {
-			faces = int16(cursorFacesNone)
+			faces = int16(sculk.FacesNone)
 		}
 		if charge <= 0 {
 			continue
@@ -262,9 +264,9 @@ func (s *Host) loadSculkCatalyst(saved map[string]any) *SculkCatalyst {
 		if !ok {
 			decay = 1
 		}
-		e.spread.cursors = append(e.spread.cursors, sculkCursor{
-			pos: cube.Pos{int(x), int(y), int(z)}, charge: min(int32(charge), sculkMaxCharge),
-			update: max(int32(update), 0), decay: max(int32(decay), 0), faces: int32(faces),
+		e.spread.Cursors = append(e.spread.Cursors, sculk.Cursor{
+			Pos: cube.Pos{int(x), int(y), int(z)}, Charge: min(int32(charge), sculk.MaxCharge),
+			Update: max(int32(update), 0), Decay: max(int32(decay), 0), Faces: int32(faces),
 		})
 	}
 	return e
