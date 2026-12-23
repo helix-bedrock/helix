@@ -39,7 +39,7 @@ type Start struct {
 	Dimension *world.Dimension
 	// Drops is what each block drops.
 	Drops *loot.Table
-	// Register adds listeners before the game's systems are frozen, nil for none.
+	// Register adds listeners before the game's systems are frozen, nil for none. It needs no Dimension.
 	Register func(*Setup)
 	// Owned makes the player's entity found as the player, as the engine finds a real player's.
 	Owned bool
@@ -75,7 +75,7 @@ func InsidePlayer(k inside.Key, st Start) (*Player, error) {
 		it.netID = s.stackIDs.Add(1)
 		p.inventory.main[slot] = it
 	}
-	if st.Dimension == nil {
+	if st.Dimension == nil && st.Register == nil {
 		return p, nil
 	}
 	var err error
@@ -100,6 +100,9 @@ func InsidePlayer(k inside.Key, st Start) (*Player, error) {
 	setup.Owners().OnChange(s.game.refreshPlugins)
 	setup.Owners().OnChange(s.tuning.server.Refresh)
 	setup.freeze()
+	if st.Dimension == nil {
+		return p, nil
+	}
 	if st.Fire {
 		support, err := attach.New(st.Registry.Blocks)
 		if err != nil {
@@ -283,8 +286,8 @@ type HostInside struct {
 	StartGlobal func(panicked func(v any, stack []byte)) (stop func())
 	SetOnline   func(ps ...*Player)
 	// QueueGlobal keeps what Global listeners are to hear, in place of StartGlobal: tick runs what was handed over so
-	// far, as one tick of the global owner does.
-	QueueGlobal func() (tick func())
+	// far, as one tick of the global owner does, and reports whether there was any.
+	QueueGlobal func() (tick func() bool)
 	// Adopt makes a player of another host one of this host's.
 	Adopt func(p *Player)
 	// Enter puts an adopted player in d at pos with chunk zones, as one with a client, so it goes to another
@@ -335,6 +338,9 @@ func InsideHost(k inside.Key, s *Host) *HostInside {
 		Difficulty: s.difficulty.Store, Overworld: &s.overworld, EntityLoot: &s.entityLoot, SetUpMobs: s.setUpMobs,
 		StartGlobal: func(panicked func(v any, stack []byte)) func() {
 			s.global = newGlobal(panicked)
+			if s.game != nil {
+				s.game.toGlobal.start(s.global.run)
+			}
 			return s.global.close
 		},
 		SetOnline: func(ps ...*Player) { s.global.list.Store(&ps) },
@@ -354,15 +360,16 @@ func InsideHost(k inside.Key, s *Host) *HostInside {
 }
 
 // queueGlobalForTest is HostInside.QueueGlobal.
-func (s *Host) queueGlobalForTest() (tick func()) {
+func (s *Host) queueGlobalForTest() (tick func() bool) {
 	var waiting []func()
 	s.game.toGlobal.start(func(fn func()) { waiting = append(waiting, fn) })
-	return func() {
-		now := waiting
-		waiting = nil
-		for _, fn := range now {
-			fn()
+	return func() bool {
+		n := len(waiting)
+		for i := range n {
+			waiting[i]()
 		}
+		waiting = append(waiting[:0], waiting[n:]...)
+		return n > 0
 	}
 }
 

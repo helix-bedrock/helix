@@ -47,6 +47,16 @@ func Open(tb testing.TB, st player.Start) *World {
 	}
 }
 
+// OpenHost makes a host in no world, with the listeners register adds.
+func OpenHost(tb testing.TB, register func(s *player.Setup)) (*player.Host, *player.HostInside) {
+	tb.Helper()
+	p, err := player.InsidePlayer(inside.Open(), player.Start{Registry: regtest.Vanilla(tb), Register: register})
+	if err != nil {
+		tb.Fatal(err)
+	}
+	return p.Host(), player.InsideHost(inside.Open(), p.Host())
+}
+
 // Guest makes another player of the world's host, without a client and not in the world.
 func (w *World) Guest(tb testing.TB) (*player.Player, *player.Inside) {
 	tb.Helper()
