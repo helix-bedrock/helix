@@ -11,6 +11,7 @@ import (
 
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix/actor/player"
+	"github.com/helix-bedrock/helix/internal/alloctest"
 	"github.com/helix-bedrock/helix/internal/playertest"
 	"github.com/helix-bedrock/helix/internal/regiontest"
 	"github.com/helix-bedrock/helix/internal/regtest"
@@ -267,7 +268,7 @@ func TestGlobalFromRegion(t *testing.T) {
 
 // A steady stream of events to a Global listener allocates nothing once its lists have grown.
 func TestGlobalAllocs(t *testing.T) {
-	if raceEnabled {
+	if alloctest.RaceDetector {
 		t.Skip("the race detector makes sync.Pool drop boxes")
 	}
 	n := 0

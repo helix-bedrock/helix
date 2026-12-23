@@ -8,6 +8,7 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 
 	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix/internal/alloctest"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 )
@@ -90,7 +91,7 @@ func TestHurtingBlockNearMatchesCells(t *testing.T) {
 
 // TestHurtingBlockNearCost times the hot-block search for a cow-sized box on stone, as every
 // mob runs it each tick, with the palette search and with every block read (go test -v shows
-// both). The palette search must not allocate.
+// both). The palette search must not allocate, which the race detector hides (alloctest.RaceDetector).
 func TestHurtingBlockNearCost(t *testing.T) {
 	t.Parallel()
 	if testing.Short() {
@@ -113,7 +114,7 @@ func TestHurtingBlockNearCost(t *testing.T) {
 			}
 		})
 		t.Logf("palette search %d ns/op, %d allocs/op; every block %d ns/op", palette.NsPerOp(), palette.AllocsPerOp(), cells.NsPerOp())
-		if palette.AllocsPerOp() != 0 {
+		if palette.AllocsPerOp() != 0 && !alloctest.RaceDetector {
 			t.Errorf("palette search allocates %d times per op", palette.AllocsPerOp())
 		}
 	})
