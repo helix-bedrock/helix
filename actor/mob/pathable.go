@@ -4,14 +4,14 @@ import (
 	"encoding/json"
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/path"
 	"github.com/helix-bedrock/entity/sensor"
-
-	"github.com/helix-bedrock/helix-data/blockname"
-
 	"github.com/helix-bedrock/helix-data/statename"
+	"github.com/helix-bedrock/world/chunk"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // pathRuleKind is which of BDS 1.26.60's per-block path-through checks a block type uses
@@ -312,24 +312,39 @@ func (b *Blocks) pathRule(id uint32) pathRule {
 	return pathRule{}
 }
 
-// flattened are the old block names the definitions still use for what are now several blocks.
-var flattened = map[string][]string{
-	"minecraft:leaves":  {blockname.OakLeaves, blockname.SpruceLeaves, blockname.BirchLeaves, blockname.JungleLeaves},
-	"minecraft:leaves2": {blockname.AcaciaLeaves, blockname.DarkOakLeaves},
-	"minecraft:sapling": {
-		blockname.OakSapling, blockname.SpruceSapling, blockname.BirchSapling,
-		blockname.JungleSapling, blockname.AcaciaSapling, blockname.DarkOakSapling,
-	},
-	"minecraft:tallgrass": {blockname.ShortGrass, blockname.Fern},
-	"minecraft:double_plant": {
-		blockname.Sunflower, blockname.Lilac, blockname.TallGrass,
-		blockname.LargeFern, blockname.RoseBush, blockname.Peony,
-	},
-	"minecraft:red_flower": {
-		blockname.Poppy, blockname.BlueOrchid, blockname.Allium, blockname.AzureBluet,
-		blockname.RedTulip, blockname.OrangeTulip, blockname.WhiteTulip, blockname.PinkTulip,
-		blockname.OxeyeDaisy, blockname.Cornflower, blockname.LilyOfTheValley,
-	},
+// oldBlocks has what saves of older versions called blocks, loaded once. It is nil if it would not load.
+var oldBlocks = sync.OnceValue(func() *chunk.Upgrader {
+	u, err := chunk.NewUpgrader()
+	if err != nil {
+		return nil
+	}
+	return u
+})
+
+// oldBlockVariants is how many kinds of itself a block could have while its kind was a number of four bits.
+const oldBlockVariants = 16
+
+// flattened returns the blocks that an old name the definitions still use, such as minecraft:leaves,
+// is split into now: name itself for a block of today.
+func (b *Blocks) flattened(name string) []string {
+	if _, today := b.reg.Block(name); today {
+		return []string{name}
+	}
+	u := oldBlocks()
+	if u == nil {
+		return []string{name}
+	}
+	var out []string
+	for kind := range int16(oldBlockVariants) {
+		state, err := u.LegacyState(name, kind)
+		if err != nil {
+			continue
+		}
+		if now, _ := state[nbtkey.BlockName].(string); now != "" && !slices.Contains(out, now) {
+			out = append(out, now)
+		}
+	}
+	return out
 }
 
 // nameMatcher turns a list of block names (with or without minecraft:) into a test of a
@@ -337,14 +352,9 @@ var flattened = map[string][]string{
 func (b *Blocks) nameMatcher(names []string) func(path.Block) bool {
 	set := make(map[string]bool, len(names))
 	for _, n := range names {
-		n = ns(n)
-		if old, ok := flattened[n]; ok {
-			for _, o := range old {
-				set[o] = true
-			}
-			continue
+		for _, now := range b.flattened(ns(n)) {
+			set[now] = true
 		}
-		set[n] = true
 	}
 	return func(blk path.Block) bool { return set[b.reg.Name(uint32(blk))] }
 }

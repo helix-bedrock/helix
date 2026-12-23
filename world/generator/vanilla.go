@@ -6,7 +6,6 @@ package generator
 import (
 	"fmt"
 	"slices"
-	"strings"
 	"sync"
 
 	"github.com/helix-bedrock/helix/server/registry"
@@ -19,6 +18,7 @@ import (
 	"github.com/helix-bedrock/worldgen/structure"
 
 	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/identifier"
 )
 
 // cacheChunks is how many chunks of undecorated terrain and structure placements worldgen keeps
@@ -148,7 +148,7 @@ func biomeIDs(b *registry.Biomes) map[string]uint32 {
 	ids := make(map[string]uint32, b.Count())
 	for _, bi := range b.All() {
 		if bi.ID >= 0 {
-			ids[strings.TrimPrefix(bi.Name, "minecraft:")] = uint32(bi.ID)
+			ids[identifier.Short(bi.Name)] = uint32(bi.ID)
 		}
 	}
 	return ids

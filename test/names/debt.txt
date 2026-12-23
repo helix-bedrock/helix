@@ -1,20 +1,20 @@
 # String literals that look like names and have none yet, by package: "folder count". The counts may
 # only go down (test/names). A line with a reason is fine as it is; the others are still to be done.
-. 3
-actor/mob 76
-actor/player 137
+. 3 # defaults of the config, each set once
+actor/mob 70 # the table of molang functions and queries is the one source of their names; IDs of attribute modifiers; what the trace calls a step, used once
+actor/player 122 # titles and units of the debug views, each written once; the table of saved mob flags; what a log or the plugin report calls a thing
 cmd/helix 83 # names of arguments, each written once where the argument is declared; titles of menus; the tags of the chest bomb's books
 cmd/sim 1 # the word for every scenario, used once
 debug/sim 40 # the table of scenarios is the one place their names and units stand; environment variables of Go
 game/gamerule 38 # the table of game rules is the one source of their names
 game/particle/internal/gen 5 # paths of the generator, each used once
-game/structure 9
+game/structure 9 # three lists of saved keys, one for each vector, are their one source
 internal/forward 39 # a table of old and new package paths
-server/config 2
-server/form 7
-server/network 3
-server/plugin/manager 4
+server/config 2 # how Go writes a duration
+server/form 7 # the type of each form part, written once where it is encoded
+server/network 3 # a log key, the name of this machine, the default domain
+server/plugin/manager 4 # the words of a plugin's state, listed once
 server/skin 28 # the table of keys a model file must spell as clients do is their one source; what an error text calls an image
-world 5
-world/generator 2
-world/level 2
+world 5 # functions of Windows; the format of flat worlds
+world/generator 1 # what worldgen calls the source of a mob of a structure
+world/level 2 # file names of LevelDB

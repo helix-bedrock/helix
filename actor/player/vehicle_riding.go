@@ -3,10 +3,10 @@ package player
 import (
 	"maps"
 	"slices"
-	"strings"
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/actor/mob"
+	"github.com/helix-bedrock/helix/block/attach"
 	"github.com/helix-bedrock/helix/game/ride"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
@@ -327,7 +327,7 @@ func (b rideBlocks) PassThrough(pos cube.Pos) bool {
 	if isWadedName(name) {
 		return true
 	}
-	if !strings.Contains(name, "door") && !strings.Contains(name, "fence_gate") {
+	if !(attach.Door | attach.Trapdoor | attach.FenceGate).Of(b.blocks, s) {
 		return false
 	}
 	open, _ := b.blocks.States(s)[statename.OpenBit].(uint8)

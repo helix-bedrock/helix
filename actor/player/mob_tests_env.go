@@ -1,6 +1,7 @@
 package player
 
 import (
+	"github.com/helix-bedrock/entity/filtername"
 	"github.com/helix-bedrock/protocol"
 
 	"github.com/helix-bedrock/helix/world"
@@ -110,32 +111,32 @@ func (a playerActor) Equipment(domain string, dst []string) []string {
 		}
 	}
 	switch domain {
-	case "hand", "main_hand":
+	case filtername.DomainHand, filtername.DomainMainHand:
 		add(p.Held())
-	case "offhand":
+	case filtername.DomainOffhand:
 		if inv := p.Offhand(); inv != nil && inv.Size() > 0 {
 			add(inv.Item(0))
 		}
-	case "head":
+	case filtername.DomainHead:
 		armour(0)
-	case "torso":
+	case filtername.DomainTorso:
 		armour(1)
-	case "leg":
+	case filtername.DomainLeg:
 		armour(2)
-	case "feet":
+	case filtername.DomainFeet:
 		armour(3)
-	case "armor":
+	case filtername.DomainArmor:
 		for i := range 4 {
 			armour(i)
 		}
-	case "inventory":
+	case filtername.DomainInventory:
 		for _, s := range p.inventories().main.Items() {
 			add(s)
 		}
 	default:
-		dst = a.Equipment("offhand", dst)
-		dst = a.Equipment("armor", dst)
-		dst = a.Equipment("inventory", dst)
+		dst = a.Equipment(filtername.DomainOffhand, dst)
+		dst = a.Equipment(filtername.DomainArmor, dst)
+		dst = a.Equipment(filtername.DomainInventory, dst)
 	}
 	return dst
 }
