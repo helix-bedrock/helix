@@ -310,7 +310,7 @@ func (t *Projectile) splash(r *world.Region, e *world.Entity, hit projectileHit)
 		if !has || !shape.Overlaps(lo, hi, boxLo, boxHi) {
 			continue
 		}
-		near := clampToBox(hit.pos, boxLo.Sub(grow), boxHi.Add(grow))
+		near := shape.Clamp(hit.pos, boxLo.Sub(grow), boxHi.Add(grow))
 		dist := near.Sub(hit.pos).LenSqr()
 		if dist >= rng*rng {
 			continue

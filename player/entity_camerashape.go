@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
@@ -23,9 +24,6 @@ import (
 //
 // Not checked against BDS: camera overrides added after 1.21.3 and the ray's render-layer
 // filter.
-
-// blockShapes gives the boxes, inside its block, a ray meets in block b at pos.
-type blockShapes func(r *world.Region, pos cube.Pos, b uint32) []registry.Box
 
 // cameraRule is how a block's camera shape is worked out.
 type cameraRule uint8
@@ -107,7 +105,7 @@ func (s *Host) cameraClip(r *world.Region, from, to mgl32.Vec3) (float64, cube.P
 		limit += max(a[n]-z[n], z[n]-a[n])
 	}
 	var one [1]registry.Box
-	return clipShapes(r, from, to, limit, func(r *world.Region, pos cube.Pos, b uint32) []registry.Box {
+	return shape.Ray(r, from, to, limit, func(r *world.Region, pos cube.Pos, b uint32) []registry.Box {
 		if thinBlock(s.reg.Blocks.Name(b)) {
 			return nil
 		}

@@ -8,6 +8,7 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/actor/projectile"
+	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/game/loot"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
@@ -573,9 +574,9 @@ func (h *FishingHook) hitCheck(r *world.Region, from mgl32.Vec3) bool {
 		}
 		bLo, bHi = bLo.Sub(grow), bHi.Add(grow)
 		at := 0.0
-		if !insideBox(from, bLo, bHi) {
+		if !shape.Contains(from, bLo, bHi) {
 			var enters bool
-			if at, enters = segmentEntersBox(from, to, bLo, bHi); !enters {
+			if at, enters = shape.Enters(from, to, bLo, bHi); !enters {
 				continue
 			}
 		}

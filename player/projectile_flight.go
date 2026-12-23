@@ -1,12 +1,12 @@
 package player
 
 import (
-	"math"
 	"slices"
 
 	"github.com/go-gl/mathgl/mgl32"
 
 	"github.com/helix-bedrock/helix-data/entityname"
+	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 )
@@ -65,23 +65,6 @@ type projectileHit struct {
 	normal mgl32.Vec3
 }
 
-// faceNormal is the face of the box lo to hi that a flight along vel entered at pos.
-func faceNormal(pos, lo, hi, vel mgl32.Vec3) mgl32.Vec3 {
-	const edge = 1e-4
-	var n mgl32.Vec3
-	for a := range 3 {
-		switch {
-		case vel[a] > 0 && pos[a]-lo[a] < edge:
-			n[a] = -1
-			return n
-		case vel[a] < 0 && hi[a]-pos[a] < edge:
-			n[a] = 1
-			return n
-		}
-	}
-	return n
-}
-
 // planFlight finds the block nearest along from to to, and in found the entities by its
 // path that it may hit. It reads only which chunk entities are listed in, which stays the
 // same while entities tick, never where they are.
@@ -91,9 +74,9 @@ func (t *Projectile) planFlight(r *world.Region, from, to mgl32.Vec3) {
 	if t.spec.ID == nameEnderPearl {
 		shapes = t.s.shapes().ForPearl
 	}
-	if at, block, lo, hi, ok := clipShapes(r, from, to, projectileClipLimit, shapes); ok {
-		pos := clampToBox(from.Add(to.Sub(from).Mul(float32(at))), lo, hi)
-		t.plan.hit = projectileHit{pos: pos, block: block, normal: faceNormal(pos, lo, hi, to.Sub(from))}
+	if at, block, lo, hi, ok := shape.Ray(r, from, to, projectileClipLimit, shapes); ok {
+		pos := shape.Clamp(from.Add(to.Sub(from).Mul(float32(at))), lo, hi)
+		t.plan.hit = projectileHit{pos: pos, block: block, normal: shape.Side(pos, lo, hi, to.Sub(from))}
 		t.plan.kind, t.plan.at = projectileHitBlock, at
 	}
 	lo, hi := minVec(from, to), maxVec(from, to)
@@ -191,7 +174,7 @@ func (t *Projectile) nearestHit() (projectileHit, projectileHitKind) {
 			continue
 		}
 		grow := mgl32.Vec3{near, near, near}
-		at, hits := segmentEntersBox(from, to, boxLo.Sub(grow), boxHi.Add(grow))
+		at, hits := shape.Enters(from, to, boxLo.Sub(grow), boxHi.Add(grow))
 		if hits && at == 0 && hit.projectile != nil && leaves(from, to, boxLo, boxHi) {
 			// It bounced off this one and leaves from its side.
 			continue
@@ -216,107 +199,8 @@ func leaves(from, to, lo, hi mgl32.Vec3) bool {
 	return false
 }
 
-// segmentEntersBox is how far along from to to it enters the box, 0 to 1.
-func segmentEntersBox(from, to, lo, hi mgl32.Vec3) (float64, bool) {
-	t0, t1 := 0.0, 1.0
-	for n := range 3 {
-		a, d := float64(from[n]), float64(to[n]-from[n])
-		l, h := float64(lo[n]), float64(hi[n])
-		if d == 0 {
-			if a < l || a > h {
-				return 0, false
-			}
-			continue
-		}
-		e0, e1 := (l-a)/d, (h-a)/d
-		if e0 > e1 {
-			e0, e1 = e1, e0
-		}
-		t0, t1 = max(t0, e0), min(t1, e1)
-		if t0 > t1 {
-			return 0, false
-		}
-	}
-	return t0, true
-}
-
-// clampToBox keeps a point on the box it hit: rounding can leave it just outside, and a stuck
-// projectile must still count as in its block.
-func clampToBox(p, lo, hi mgl32.Vec3) mgl32.Vec3 {
-	for n := range 3 {
-		p[n] = min(max(p[n], lo[n]), hi[n])
-	}
-	return p
-}
-
-// insideBox is BDS's test of whether a stuck projectile's block still holds it: the
-// faces count, since that is where it hit.
-func insideBox(p, lo, hi mgl32.Vec3) bool {
-	for n := range 3 {
-		if p[n] < lo[n] || p[n] > hi[n] {
-			return false
-		}
-	}
-	return true
-}
-
 // clipBlocks walks the blocks from from to to, and says how far along it first enters a
 // block's collision box, which block and which box. A block not loaded stops it.
 func (s *Host) clipBlocks(r *world.Region, from, to mgl32.Vec3) (float64, cube.Pos, mgl32.Vec3, mgl32.Vec3, bool) {
-	return clipShapes(r, from, to, projectileClipLimit, s.shapes().At)
-}
-
-// clipShapes walks at most limit blocks from from to to, and says how far along it first
-// enters one of the boxes shapes gives, which block and which box. A block not loaded stops
-// it.
-func clipShapes(r *world.Region, from, to mgl32.Vec3, limit int, shapes blockShapes) (float64, cube.Pos, mgl32.Vec3, mgl32.Vec3, bool) {
-	var pos, end, step [3]int
-	var next, delta [3]float64
-	for n := range 3 {
-		a, d := float64(from[n]), float64(to[n]-from[n])
-		pos[n], end[n] = itemFloor(from[n]), itemFloor(to[n])
-		switch {
-		case d > 0:
-			step[n], delta[n], next[n] = 1, 1/d, (float64(pos[n]+1)-a)/d
-		case d < 0:
-			step[n], delta[n], next[n] = -1, -1/d, (float64(pos[n])-a)/d
-		default:
-			next[n] = math.Inf(1)
-		}
-	}
-	for range limit {
-		at := cube.Pos{pos[0], pos[1], pos[2]}
-		b, ok := r.Block(at, 0)
-		if !ok {
-			return 0, at, mgl32.Vec3{}, mgl32.Vec3{}, false
-		}
-		best, found := 2.0, false
-		var bestLo, bestHi mgl32.Vec3
-		for _, box := range shapes(r, at, b) {
-			lo := mgl32.Vec3{float32(at[0]) + box[0], float32(at[1]) + box[1], float32(at[2]) + box[2]}
-			hi := mgl32.Vec3{float32(at[0]) + box[3], float32(at[1]) + box[4], float32(at[2]) + box[5]}
-			if v, hits := segmentEntersBox(from, to, lo, hi); hits && v < best {
-				best, found, bestLo, bestHi = v, true, lo, hi
-			}
-		}
-		if found {
-			return best, at, bestLo, bestHi, true
-		}
-		if pos == end {
-			return 0, at, mgl32.Vec3{}, mgl32.Vec3{}, false
-		}
-		n := 0
-		if next[1] < next[n] {
-			n = 1
-		}
-		if next[2] < next[n] {
-			n = 2
-		}
-		if next[n] > 1 {
-			return 0, at, mgl32.Vec3{}, mgl32.Vec3{}, false
-		}
-		pos[n] += step[n]
-		next[n] += delta[n]
-	}
-	return 0, cube.Pos{}, mgl32.Vec3{}, mgl32.Vec3{}, false
+	return shape.Ray(r, from, to, projectileClipLimit, s.shapes().At)
 }

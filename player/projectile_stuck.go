@@ -194,7 +194,7 @@ func (t *Projectile) heldIn(r *world.Region, at cube.Pos, pos mgl32.Vec3) bool {
 	for _, box := range t.s.shapes().At(r, at, b) {
 		lo := mgl32.Vec3{float32(at[0]) + box[0], float32(at[1]) + box[1], float32(at[2]) + box[2]}
 		hi := mgl32.Vec3{float32(at[0]) + box[3], float32(at[1]) + box[4], float32(at[2]) + box[5]}
-		if insideBox(pos, lo, hi) {
+		if shape.Contains(pos, lo, hi) {
 			return true
 		}
 	}

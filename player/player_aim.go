@@ -5,6 +5,7 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 
+	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/game/direction"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
@@ -125,7 +126,7 @@ func (p *Player) aimsAt(lo, hi mgl32.Vec3) bool {
 		g := mgl32.Vec3{aimGrow, aimGrow, aimGrow}
 		lo, hi = lo.Sub(g), hi.Add(g)
 	}
-	if insideBox(eyes, lo, hi) {
+	if shape.Contains(eyes, lo, hi) {
 		return true
 	}
 	nearest := mgl32.Vec3{clamp32(eyes[0], lo[0], hi[0]), clamp32(eyes[1], lo[1], hi[1]), clamp32(eyes[2], lo[2], hi[2])}
