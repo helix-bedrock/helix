@@ -1,11 +1,9 @@
 package player
 
 import (
-	"log/slog"
 	"testing"
 
-	"github.com/helix-bedrock/helix/block/circuit"
-	"github.com/helix-bedrock/helix/game/gamerule"
+	"github.com/helix-bedrock/helix/internal/inside"
 	"github.com/helix-bedrock/helix/internal/regtest"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
@@ -15,15 +13,16 @@ import (
 // sword in slot 0, with vanilla's registry.
 func testPlayer(t testing.TB) *Player {
 	t.Helper()
-	reg := regtest.Vanilla(t)
-	s := &Host{redstone: circuit.NewSettings(circuit.DefaultConfig()), reg: reg, log: slog.New(slog.DiscardHandler), level: Level{GameMode: GameModeCreative}}
-	s.ruleSet.Store(&gamerule.Rules{DrowningDamage: true, FallDamage: true, FireDamage: true, FreezeDamage: true, DoMobLoot: true, DoTileDrops: true, SendCommandFeedback: true})
-	p := &Player{s: s, gameMode: GameModeSurvival, abilities: DefaultAbilities(), attributes: DefaultAttributes()}
-	p.inventory.load(map[string]any{"Inventory": []any{
-		map[string]any{"Name": "minecraft:netherite_sword", "Count": uint8(1), "Damage": int16(0), "Slot": uint8(0), "WasPickedUp": uint8(0)},
-		map[string]any{"Name": "minecraft:emerald", "Count": uint8(64), "Damage": int16(0), "Slot": uint8(2), "WasPickedUp": uint8(0)},
-		map[string]any{"Name": "minecraft:diamond_helmet", "Count": uint8(1), "Damage": int16(0), "Slot": uint8(5), "WasPickedUp": uint8(0)},
-	}}, func() int32 { return s.stackIDs.Add(1) })
+	return startPlayer(t, Start{Registry: regtest.Vanilla(t)})
+}
+
+// startPlayer is InsidePlayer, which must work.
+func startPlayer(t testing.TB, st Start) *Player {
+	t.Helper()
+	p, err := InsidePlayer(inside.Open(), st)
+	if err != nil {
+		t.Fatal(err)
+	}
 	return p
 }
 

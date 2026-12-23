@@ -2,13 +2,16 @@
 package regiontest
 
 import (
+	"maps"
 	"runtime"
 	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
 
+	"github.com/helix-bedrock/helix/internal/regtest"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 )
@@ -18,7 +21,7 @@ import (
 // first.
 func OpenFlat(tb testing.TB, reg *registry.Registry, edit func(*world.Config)) *world.Dimension {
 	tb.Helper()
-	db, err := mcdb.Config{Blocks: reg.Blocks}.Open(tb.TempDir())
+	db, err := mcdb.Config{Blocks: reg.Blocks, Upgrader: regtest.Upgrader(tb)}.Open(tb.TempDir())
 	if err != nil {
 		tb.Fatal(err)
 	}
@@ -40,6 +43,55 @@ func OpenFlat(tb testing.TB, reg *registry.Registry, edit func(*world.Config)) *
 	tb.Cleanup(func() { _ = d.Close() })
 	return d
 }
+
+// Join puts e into d and waits until it is in a region. The chunk at 0,0 stays loaded and ticks
+// until the test ends.
+func Join(tb testing.TB, d *world.Dimension, e *world.Entity) {
+	tb.Helper()
+	tb.Cleanup(d.KeepLoaded(world.Chunks(mcdb.ChunkPos{}), true).Release)
+	d.Add(e)
+	// An entity joins its region on that region's tick.
+	Poll(tb, "the entity in a region", func() bool { return e.Region() != nil })
+}
+
+// SetNamed places the block of that name; states are the block states that are not the default's.
+// Runs: r's region.
+func SetNamed(tb testing.TB, blocks *registry.Blocks, r *world.Region, pos cube.Pos, name string, states map[string]any) {
+	tb.Helper()
+	id, ok := blocks.Block(name)
+	if !ok {
+		tb.Fatalf("no block %s", name)
+	}
+	if states != nil {
+		all := maps.Clone(blocks.States(id))
+		if all == nil {
+			all = map[string]any{}
+		}
+		maps.Copy(all, states)
+		if id, ok = blocks.StateID(name, all); !ok {
+			tb.Fatalf("no state of %s: %v", name, states)
+		}
+	}
+	if !r.SetBlock(pos, 0, id) {
+		tb.Fatalf("could not place %s", name)
+	}
+}
+
+// Surface returns the height of the first air above the ground at x, z in the Overworld, 0 for none.
+// Runs: r's region.
+func Surface(r *world.Region, air uint32, x, z int) int {
+	for y := surfaceFrom; y > surfaceTo; y-- {
+		if b, ok := r.Block(cube.Pos{x, y, z}, 0); ok && b != air {
+			return y + 1
+		}
+	}
+	return 0
+}
+
+const (
+	// surfaceFrom and surfaceTo are the heights Surface looks between, downwards.
+	surfaceFrom, surfaceTo = 100, -64
+)
 
 const (
 	// pollEvery is how often Poll looks.

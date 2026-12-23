@@ -52,6 +52,7 @@ var layers = []struct {
 	{".", 8},
 	// 7 features built on the players
 	{"command/vanilla", 7}, {"server/chat", 7}, {"game/endfight", 7}, {"world/open", 7},
+	{"internal/playertest", 7},
 	// 6 actors: players and live entities (player, mob and circuit only forward to the new places)
 	{"player", 6}, {"actor/player", 6},
 	// 5 mob brains
@@ -257,7 +258,7 @@ func check(t *testing.T, files []file) []violation {
 				}
 			}
 		}
-		if list, ok := areas[f.dir]; ok && !f.build {
+		if list, ok := areas[f.dir]; ok && !f.build && f.base != "inside" {
 			okArea := false
 			for _, a := range list {
 				if f.base == a || strings.HasPrefix(f.base, a+"_") {

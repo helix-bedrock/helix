@@ -6,6 +6,7 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/helix/internal/regiontest"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 )
@@ -21,14 +22,7 @@ func blastWorld(t *testing.T) (*Player, *world.Dimension) {
 }
 
 // surface returns the first air above the ground at x, z.
-func surface(r *world.Region, air uint32, x, z int) int {
-	for y := 100; y > -64; y-- {
-		if b, ok := r.Block(cube.Pos{x, y, z}, 0); ok && b != air {
-			return y + 1
-		}
-	}
-	return 0
-}
+func surface(r *world.Region, air uint32, x, z int) int { return regiontest.Surface(r, air, x, z) }
 
 func TestTNTBreaksBlocksAndLightsTNT(t *testing.T) {
 	t.Parallel()

@@ -1,12 +1,10 @@
 package player
 
 import (
-	"sync"
 	"testing"
 	"time"
 
-	"github.com/go-gl/mathgl/mgl32"
-	"github.com/helix-bedrock/helix/game/loot"
+	"github.com/helix-bedrock/helix/internal/regiontest"
 	"github.com/helix-bedrock/helix/internal/regtest"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
@@ -251,9 +249,6 @@ func TestChestObstruction(t *testing.T) {
 	}
 }
 
-// blockLoot is vanilla's block loot, shared by the test worlds, which only roll it.
-var blockLoot = sync.OnceValues(loot.New)
-
 // apiWorld gives a test player a real region and the listeners register adds.
 func apiWorld(t testing.TB, register func(*Setup)) (*Player, *world.Dimension) {
 	t.Helper()
@@ -264,58 +259,17 @@ func apiWorld(t testing.TB, register func(*Setup)) (*Player, *world.Dimension) {
 // finds a real player's.
 func apiWorldOf(t testing.TB, register func(*Setup), owned bool) (*Player, *world.Dimension) {
 	t.Helper()
-	p := testPlayer(t)
-	reg := p.s.reg
-	var err error
-	if p.s.chests, err = newChestTable(reg.Blocks); err != nil {
-		t.Fatal(err)
-	}
-	if p.s.drops, err = blockLoot(); err != nil {
-		t.Fatal(err)
-	}
-	setup, err := NewSetup(p.s.log)
-	if err != nil {
-		t.Fatal(err)
-	}
-	register(setup)
-	if p.s.game, err = setup.freezeGameplay(); err != nil {
-		t.Fatal(err)
-	}
-	db, err := mcdb.Config{Blocks: reg.Blocks, Upgrader: regtest.Upgrader(t)}.Open(t.TempDir())
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = db.Close() })
-	rng, _ := mcdb.Overworld.Range()
-	flat, err := world.ParseFlat("", reg.Blocks, reg.Biomes, rng)
-	if err != nil {
-		t.Fatal(err)
-	}
-	conf := world.DefaultConfig()
-	conf.Store, conf.Blocks, conf.Biomes, conf.Generator = db, reg.Blocks, reg.Biomes, flat
-	d, err := world.New(conf)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = d.Close() })
-	d.SetBlockEntities(chestEntities{s: p.s})
-	ticket := d.KeepLoaded(world.Chunks(mcdb.ChunkPos{}), true)
-	t.Cleanup(ticket.Release)
-	pc := world.EntityConfig{UniqueID: 1, RuntimeID: 1, Pos: mgl32.Vec3{4, 0, 5}}
-	// The player takes unique ID 1, so the host hands out IDs after it.
-	p.s.uniqueIDs.Store(1)
-	if owned {
-		pc.Owner = p
-	}
-	p.entity = d.NewEntity(pc)
-	d.Add(p.entity)
-	// An entity joins its region on that region's tick.
-	for deadline := time.Now().Add(time.Minute); p.entity.Region() == nil; time.Sleep(10 * time.Millisecond) {
-		if time.Now().After(deadline) {
-			t.Fatal("player never reached a region")
-		}
-	}
-	return p, d
+	return startWorld(t, Start{Register: register, Owned: owned})
+}
+
+// startWorld opens a flat world of vanilla's and puts the player st asks for into it.
+func startWorld(t testing.TB, st Start) (*Player, *world.Dimension) {
+	t.Helper()
+	st.Registry, st.Drops = regtest.Vanilla(t), regtest.BlockLoot(t)
+	st.Dimension = regiontest.OpenFlat(t, st.Registry, nil)
+	p := startPlayer(t, st)
+	regiontest.Join(t, st.Dimension, p.entity)
+	return p, st.Dimension
 }
 
 // TestChestAPI drives the chest methods and events through a player's real requests.

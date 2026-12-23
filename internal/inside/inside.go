@@ -8,6 +8,11 @@
 // API: internal (a door for the engine's own tests).
 package inside
 
+import "errors"
+
+// ErrClosed is the answer to a Key that opens nothing.
+var ErrClosed = errors.New("inside: the key opens nothing")
+
 // Key opens the Inside functions. The zero value opens nothing.
 type Key struct{ valid bool }
 

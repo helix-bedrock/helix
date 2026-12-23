@@ -6,7 +6,6 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix-data/itemname"
-	"github.com/helix-bedrock/helix/block/attach"
 	"github.com/helix-bedrock/helix/internal/regiontest"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
@@ -22,16 +21,7 @@ func machineWorld(t testing.TB) (*Player, *world.Dimension) {
 // machineWorldOf is machineWorld with the listeners register adds.
 func machineWorldOf(t testing.TB, register func(*Setup)) (*Player, *world.Dimension) {
 	t.Helper()
-	p, d := apiWorld(t, register)
-	var err error
-	if p.s.attach, err = attach.New(p.s.reg.Blocks); err != nil {
-		t.Fatal(err)
-	}
-	if p.s.furnaces, err = loadFurnaceFacts(); err != nil {
-		t.Fatal(err)
-	}
-	d.SetBlockEntities(chestEntities{s: p.s})
-	return p, d
+	return startWorld(t, Start{Register: register, Machines: true})
 }
 
 // onRegion runs fn on the region owning chunk 0,0 and waits for it.
@@ -65,26 +55,7 @@ func waitZone(t *testing.T, v *world.Viewer) {
 // setNamed places the block with these states.
 func setNamed(t testing.TB, p *Player, r *world.Region, pos cube.Pos, name string, states map[string]any) {
 	t.Helper()
-	blocks := p.s.reg.Blocks
-	id, ok := blocks.Block(name)
-	if !ok {
-		t.Fatalf("no block %s", name)
-	}
-	if states != nil {
-		all := map[string]any{}
-		for k, v := range blocks.States(id) {
-			all[k] = v
-		}
-		for k, v := range states {
-			all[k] = v
-		}
-		if id, ok = blocks.StateID(name, all); !ok {
-			t.Fatalf("no state of %s: %v", name, states)
-		}
-	}
-	if !r.SetBlock(pos, 0, id) {
-		t.Fatalf("could not place %s", name)
-	}
+	regiontest.SetNamed(t, p.s.reg.Blocks, r, pos, name, states)
 }
 
 func TestHopperMovesChestToChest(t *testing.T) {

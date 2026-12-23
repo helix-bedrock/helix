@@ -6,6 +6,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/helix-bedrock/helix/game/loot"
 	"github.com/helix-bedrock/helix/server/plugin"
 
 	"github.com/helix-bedrock/helix/server/registry"
@@ -17,6 +18,9 @@ var shared = sync.OnceValues(build)
 
 // upgrader is the block upgrader Upgrader hands out, built by the first test that asks.
 var upgrader = sync.OnceValues(chunk.NewUpgrader)
+
+// blockLoot is vanilla's block loot, read by the first test that asks.
+var blockLoot = sync.OnceValues(loot.New)
 
 // build makes and freezes vanilla's registry.
 func build() (*registry.Registry, error) {
@@ -51,6 +55,17 @@ func Upgrader(tb testing.TB) *chunk.Upgrader {
 		tb.Fatal(err)
 	}
 	return up
+}
+
+// BlockLoot returns what vanilla's blocks drop, the same table to every test: they only roll it.
+// Runs: anywhere.
+func BlockLoot(tb testing.TB) *loot.Table {
+	tb.Helper()
+	t, err := blockLoot()
+	if err != nil {
+		tb.Fatal(err)
+	}
+	return t
 }
 
 // Own returns a registry of vanilla's that no other test sees, so it may be changed. It takes
