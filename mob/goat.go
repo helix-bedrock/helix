@@ -12,7 +12,7 @@ import (
 // Goat horns, as BDS 1.26.60. A goat starts with two. Each time its definition is read again
 // a baby has none, and an adult whose ID rolls it (one goat in ten) has one; growing up
 // gives two. Ramming a horn block without hitting anyone breaks one off (ram.go,
-// player/goatram.go).
+// player/mob_goals.go).
 
 const (
 	// dataHorns is the horn count's actor data.

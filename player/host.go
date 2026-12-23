@@ -138,10 +138,10 @@ type HostConfig struct {
 	// as OnPanic does, instead of only disconnecting the player.
 	OnPlayerPanic func(p *Player, v any, stack []byte) (stop bool)
 	// Items stores big contents of items (shulker boxes of books) on their own, so items
-	// keep only a reference (helditems.go). Nil keeps them in the items.
+	// keep only a reference (player_helditems.go). Nil keeps them in the items.
 	Items ItemContents
 	// TracePackets names packet types logged whole, both ways, at info level, such as
-	// "Interact" (player/trace.go). Empty logs none.
+	// "Interact" (player/debug_trace.go). Empty logs none.
 	TracePackets []string
 	// Operators is the server's operator list (permissions.json), which gives each joining
 	// player its permission level; online players get a new level when it changes. Nil leaves
@@ -168,12 +168,12 @@ type Host struct {
 	enchantIDs atomic.Uint32
 	// soundHandles numbers the sounds that are stopped later.
 	soundHandles atomic.Uint64
-	// consoleHold is taken by the console command that holds dimensions (consoleregion.go).
+	// consoleHold is taken by the console command that holds dimensions (host_console.go).
 	consoleHold sync.Mutex
 	log         *slog.Logger
 	onPanic     func(v any, stack []byte)
 	onTick      func()
-	// ticks is the Host's part in freezing and stepping the world's ticks (tickstate.go).
+	// ticks is the Host's part in freezing and stepping the world's ticks (host_tickstate.go).
 	ticks tickGate
 	// onPlayerPanic is HostConfig.OnPlayerPanic.
 	onPlayerPanic func(p *Player, v any, stack []byte) bool
@@ -238,12 +238,12 @@ type Host struct {
 	circuits CircuitHooks
 	// operators is HostConfig.Operators: the operator list; nil for none.
 	operators *ops.List
-	// board is the world's scoreboard; its changes are sent to the players (scoreboard.go).
+	// board is the world's scoreboard; its changes are sent to the players (host_scoreboard.go).
 	board *scoreboard.Board
 	// boards are the scoreboards watched for the players who see them.
 	boards boardViews
 	// belowName is the objective the world scoreboard's belowname slot shows, nil for
-	// none; kept from the board's changes, which come in order (scoreboard.go).
+	// none; kept from the board's changes, which come in order (host_scoreboard.go).
 	belowName atomic.Pointer[scoreboard.Objective]
 	// clock is the world's time. Set before any player joins.
 	clock *daytime.Clock
@@ -300,14 +300,14 @@ type Host struct {
 	// actorShapes are the families and boxes of the entity types, by type. Written at boot.
 	actorShapes map[string]actorShape
 	// propertySync is a SyncActorProperty for each mob type with client-synced properties,
-	// sent on join (mobprops.go).
+	// sent on join (mob_props.go).
 	propertySync []packet.Packet
 	// sharedRaw caches the encoding of the packets every joiner gets alike.
 	sharedRaw sharedRaw
-	// villages runs the villages of every dimension (village.go).
+	// villages runs the villages of every dimension (mob_village.go).
 	villages *villages
 	// tradeTables are the trade tables by path; tradeIDs numbers trade offers for the
-	// network (trade.go).
+	// network (container_trade.go).
 	tradeTables map[string]*tradeTable
 	tradeIDs    atomic.Int32
 	// spawning is the natural mob spawner; nil when its data did not load.

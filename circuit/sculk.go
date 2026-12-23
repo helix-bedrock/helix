@@ -15,7 +15,7 @@ import (
 // from the vibration, a tick after the
 // block's active ticks, 30 or 10) and the tick listener (active -> cooldown at 0 for 10
 // ticks -> inactive with the power off sound). Hearing vibrations is the player package's
-// (player/sculk.go); this is only the block and its power. The shrieker's tick is handed to
+// (player/block_sculk.go); this is only the block and its power. The shrieker's tick is handed to
 // SculkHooks.ShriekerTick.
 const (
 	// The sensor's phases.

@@ -55,7 +55,7 @@ file you touch before changing it, and update its entry when behaviour changes.
 - `command` (system) and `command/vanilla` (built-ins, one file each);
   `cmd/helix` (server program), `cmd/sim`.
 - `debug/`: `sim` (load tests), `memwatch` (memory growth); the mob watcher is
-  `player/mobdebug.go`.
+  `player/debug_mob.go`.
 - `test/`: whole-server tests through the exported API.
 
 ## Design

@@ -1026,7 +1026,7 @@ func (s *Host) inWater(r *world.Region, pos mgl32.Vec3) bool {
 // checkSeparated is BDS's look for its owner: once its path grown by a block holds no part
 // of its owner, it may hit its owner.
 // think does the costly part of finding what this tick's flight hits: the search through
-// blocks, and which entities near its path it may hit at all (see think.go). Which of those
+// blocks, and which entities near its path it may hit at all (see host_clip_steps.go). Which of those
 // it hits is decided in its Flight, where the others are by then.
 func (t *Projectile) think(e *world.Entity) {
 	r := e.Region()

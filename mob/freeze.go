@@ -11,7 +11,7 @@ import (
 )
 
 // A mob freezing in powder snow, as BDS 1.26.70's freezing system (the same one as the
-// player's, player/freeze.go): while any block its box touches (shrunk by 0.001 on each side)
+// player's, player/player_freeze.go): while any block its box touches (shrunk by 0.001 on each side)
 // is powder snow, or it has the Freezing effect, the freeze strength climbs by 1/140 a tick to
 // 1, else it falls by 2/140 to 0. minecraft:freezing_immune stops it climbing (and with the
 // effect it only falls); so does being on fire. At full strength the mob shakes (actor flag

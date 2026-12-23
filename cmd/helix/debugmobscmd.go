@@ -10,7 +10,7 @@ import (
 )
 
 // The /debug words that change or watch mobs: "group" adds a component group to the mobs
-// near the player, "trace" watches mobs tick by tick (player/mobdebug.go).
+// near the player, "trace" watches mobs tick by tick (player/debug_mob.go).
 
 const (
 	// debugGroup is the /debug word that adds a component group to the mobs near the player.

@@ -14,7 +14,7 @@ import (
 // resistance, movement, underwater and lava movement, luck and follow range before its
 // components are read; the ones held here are health, movement, follow range, knockback
 // resistance, luck and attack damage (for a mob with the attack component). Absorption is
-// held by the engine's mob (player/mobsave.go); underwater, lava and flying speed and horse
+// held by the engine's mob (player/mob_save.go); underwater, lava and flying speed and horse
 // jump strength take no modifiers in vanilla and stay plain values.
 
 // Attribute names held as instances.

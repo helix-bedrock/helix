@@ -29,9 +29,9 @@ import (
 // is a mob's entity, its packets and the hits between mobs and players. What a mob does is
 // all in its definition, run by package mob.
 //
-// Mobs are saved with their chunk in BDS's actor format (mobsave.go); natural spawning is
-// in naturalspawn.go, monster spawners in spawner.go, despawning in mob/despawn.go. Mobs are
-// still hurt outside the Hit pipeline (no HitEvent); their armour is in mobarmor.go.
+// Mobs are saved with their chunk in BDS's actor format (mob_save.go); natural spawning is
+// in mob_natural_spawn.go, monster spawners in block_spawner.go, despawning in mob/despawn.go. Mobs are
+// still hurt outside the Hit pipeline (no HitEvent); their armour is in mob_armor.go.
 
 // topSupport is canProvideSupport on a block's top face, which a teleporting mob stands
 // on: the attach table's answer, or blocking motion before it is loaded.
@@ -100,11 +100,11 @@ type Mob struct {
 
 	s      *Host
 	entity *world.Entity
-	// portal is the mob's portal cooldown and arrival (mobportal.go).
+	// portal is the mob's portal cooldown and arrival (mob_portal.go).
 	portal mobPortal
-	// frost is its Frost Walker's last tick (frostwalk.go).
+	// frost is its Frost Walker's last tick (item_frostwalk.go).
 	frost frostWalk
-	// armorKB is what its armour has put on its knockback resistance (armormods.go).
+	// armorKB is what its armour has put on its knockback resistance (combat_armormods.go).
 	armorKB armorKnockback
 	m       *mob.Mob
 	moves   actorMoves
@@ -115,11 +115,11 @@ type Mob struct {
 	// surface is set for a mob the natural spawner put on the surface; the spawner counts
 	// surface and underground mobs apart.
 	surface bool
-	// sentAttrs are the attributes viewers were last sent (mobattrs.go).
+	// sentAttrs are the attributes viewers were last sent (mob_attrs.go).
 	sentAttrs mobAttrs
-	// sentBody is the body armour viewers were last sent (mobattrs.go).
+	// sentBody is the body armour viewers were last sent (mob_attrs.go).
 	sentBody ItemStack
-	// sentProps are the property values viewers were last sent (mobprops.go).
+	// sentProps are the property values viewers were last sent (mob_props.go).
 	sentProps []definition.Value
 	// sentData is the actor data viewers were last sent, so FlagsChanged sends only the keys
 	// that changed, as BDS does.
@@ -131,7 +131,7 @@ type Mob struct {
 	gone bool
 	// ended is set by think when the mob's death has run its course; apply removes it.
 	ended bool
-	// items is the mob's real equipment (mobequip.go); needEquip is set until a created
+	// items is the mob's real equipment (mob_equip.go); needEquip is set until a created
 	// mob has rolled its equipment table. lastPlayer is the last player to hurt it.
 	items      mobItems
 	needEquip  bool
@@ -139,7 +139,7 @@ type Mob struct {
 	// chargedBlast is set while a charged creeper's blast hurts the mob, so its death drops its head.
 	chargedBlast bool
 	// saved is the data the mob was loaded from: fields Helix does not run yet are written
-	// back unchanged (mobsave.go).
+	// back unchanged (mob_save.go).
 	saved map[string]any
 	// saveKeys is how many keys the mob's last save had, to size the next save's map.
 	saveKeys int
@@ -147,9 +147,9 @@ type Mob struct {
 	// natural spawn flag).
 	naturalSpawn bool
 	// awayIDs are the riders out of the game whose seats on the mob wait for them
-	// (keepseat.go).
+	// (vehicle_keep_seat.go).
 	awayIDs []int64
-	// wither is a wither's own state, nil for any other mob (wither.go).
+	// wither is a wither's own state, nil for any other mob (mob_wither.go).
 	wither *witherBoss
 	// strider is a strider's ride through lava, for the achievement.
 	strider striderRide
@@ -162,25 +162,25 @@ type Mob struct {
 	// party is the players who hurt the boss (wither, ender dragon), told of its death. Nil on
 	// every other mob.
 	party []*Player
-	// stand is an armour stand's own state, nil for any other mob (armorstand.go).
+	// stand is an armour stand's own state, nil for any other mob (entity_armorstand.go).
 	stand *armorStand
 	// effectBy is who is behind the instant effect being taken, empty for no one.
 	effectBy DamageSource
 	// absorption is the mob's absorption attribute (Absorption's extra health); absorbed is
-	// what the hurt being run took off it (mobeffects.go).
+	// what the hurt being run took off it (mob_effects.go).
 	absorption, absorbed float32
-	// trades are a villager's offers (trade.go), nil without a trade table.
+	// trades are a villager's offers (container_trade.go), nil without a trade table.
 	trades *villagerTrades
 	// persisting are offers kept on the actor through a transformation into a mob without a
 	// trade table (a villager turned zombie), and cured is set on a cured villager until its
-	// trade table appears to take the cured discount (cure.go).
+	// trade table appears to take the cured discount (mob_cure.go).
 	persisting *villagerTrades
 	cured      bool
 	// horseInv and horseView are the window slots of a horse container and who has them
-	// open (mobhorse.go).
+	// open (mob_horse.go).
 	horseInv  *Inventory
 	horseView *horseHolder
-	// inventoryDropped is set once the death drop of minecraft:inventory ran (mobhorse.go).
+	// inventoryDropped is set once the death drop of minecraft:inventory ran (mob_horse.go).
 	inventoryDropped bool
 	// deathDrops keeps what the mob drops as it dies for the MobDeathEvent; deathXP is the
 	// experience a listener set (deathXPSet).
@@ -1136,7 +1136,7 @@ func (s *Host) Actor(r *world.Region, id behavior.ID) behavior.Actor {
 					return itemEntity{o}
 				}
 			case *Boat:
-				// A boat holds the leads of the mobs tied to it (boatleash.go).
+				// A boat holds the leads of the mobs tied to it (vehicle_boat_leash.go).
 				if !o.gone {
 					return boatActor{o}
 				}

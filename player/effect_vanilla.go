@@ -65,7 +65,7 @@ type Effect struct {
 	Died func(p *Player, amplifier int32)
 	Hurt func(p *Player, amplifier int32, src DamageSource)
 	// MobTick, MobApply, MobAdded, MobRemoved, MobDied and MobHurt are those hooks on a mob
-	// (player/mobeffects.go).
+	// (player/mob_effects.go).
 	MobTick    func(m *Mob, amplifier, left int32)
 	MobApply   func(m *Mob, amplifier int32, scale float32)
 	MobAdded   func(m *Mob, amplifier int32)
@@ -270,7 +270,7 @@ func vanillaEffects() []Effect {
 		{ID: EffectFatalPoison, Name: "fatal_poison", Description: "potion.poison", Harmful: true, Color: 0x4E9331, Tick: poisonTick(true), MobTick: mobPoisonTick(true)},
 		{ID: EffectConduitPower, Name: "conduit_power", Description: "potion.conduitPower", Color: 0x1DC2D1, BreakSpeed: hasteSpeed(EffectConduitPower)},
 		{ID: EffectSlowFalling, Name: "slow_falling", Description: "potion.slowFalling", Color: 0xF3CFB9},
-		// Bad Omen and Trial Omen are read by trial spawners (trialspawner.go); the raid omens
+		// Bad Omen and Trial Omen are read by trial spawners (block_trial_spawner.go); the raid omens
 		// and Hero of the Village wait for raids and trading.
 		{ID: EffectBadOmen, Name: "bad_omen", Description: "effect.badOmen", Color: 0x0B6138},
 		{ID: EffectVillageHero, Name: "village_hero", Description: "effect.villageHero", Color: 0x44FF44},
@@ -282,7 +282,7 @@ func vanillaEffects() []Effect {
 		{ID: EffectInfested, Name: "infested", Description: "effect.infested", Harmful: true, Color: 0x8C9B8C, Hurt: infestedHurt, MobHurt: mobInfestedHurt},
 		{ID: EffectRaidOmen, Name: "raid_omen", Description: "effect.raid_omen", Color: 0xDE4058},
 		{ID: EffectBreathOfTheNautilus, Name: "breath_of_the_nautilus", Description: "effect.customNautilus", Color: 0x00FFEE},
-		// Freezing makes freezing hurt more (player/freeze.go).
+		// Freezing makes freezing hurt more (player/player_freeze.go).
 		{ID: EffectFreezing, Name: "freezing", Description: "effect.freezing", Color: 0x9FFFFF},
 	}
 }

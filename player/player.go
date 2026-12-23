@@ -6,10 +6,10 @@
 // list.
 //
 // Files by job: player.go (the Player), host.go (admitting players, the
-// Host), join.go (joining and the read loop), send.go (sending packets),
-// data.go (saved data), view.go (what other players see), zones.go (the
-// chunks around it), list.go (the player list), setup.go (handlers),
-// input.go (the input queue), and the gameplay files.
+// Host), player_join.go (joining and the read loop), player_send.go (sending packets),
+// player_save.go (saved data), player_view.go (what other players see), player_zones.go (the
+// chunks around it), player_tablist.go (the player list), host_setup.go (handlers),
+// player_input.go (the input queue), and the gameplay files.
 package player
 
 import (
@@ -52,7 +52,7 @@ type Player struct {
 	recipeRules atomic.Pointer[recipeRules]
 	recipeCache atomic.Pointer[recipeView]
 
-	// personalTime is the player's own time of day, nil for the world's (personal.go).
+	// personalTime is the player's own time of day, nil for the world's (player_clock_personal.go).
 	// personalWeather is its own weather as a weather.Kind plus one, 0 for the world's;
 	// weatherMu keeps its changes and the world's weather sends to it in order. Runs: anywhere.
 	personalTime    atomic.Pointer[personalTime]
@@ -68,14 +68,14 @@ type Player struct {
 	traceSends atomic.Int32
 	// traceFlags is the last PlayerAuthInput input flags the packet trace logged.
 	traceFlags string
-	// hurts are the mob the player last hurt and the one that last hurt it (hurtby.go).
+	// hurts are the mob the player last hurt and the one that last hurt it (combat_hurtby.go).
 	hurts hurtRecord
 
 	// Session: fixed once the player joined. Runs: anywhere.
 	uuid uuid.UUID
 	name string
 	xuid string
-	// skin is what others see; it changes on the global owner (skin.go). pendingSkin is one waiting.
+	// skin is what others see; it changes on the global owner (player_skin.go). pendingSkin is one waiting.
 	skin        atomic.Pointer[protocol.Skin]
 	pendingSkin skinChange
 	// broken is set once something of the player's panicked: it is being disconnected.
@@ -95,16 +95,16 @@ type Player struct {
 	entity *world.Entity
 	viewer *world.Viewer
 	// visibility are the plugins that made the player see an entity, by unique ID, the other
-	// way from its default (visibility.go). Owned by the player's region.
+	// way from its default (player_visibility.go). Owned by the player's region.
 	visibility map[int64]*visibilityEntry
 	// unlisted are the players this player hid, kept off its player list. Written by its
 	// region, read by the global owner when a player joins.
 	unlisted atomic.Pointer[map[uuid.UUID]struct{}]
-	// mobDebugState is the mobs the player watches with /debug trace (mobdebug.go).
+	// mobDebugState is the mobs the player watches with /debug trace (debug_mob.go).
 	mobDebugState mobDebug
-	// tpsShow is the live tick rate readout of /tps live (tps.go).
+	// tpsShow is the live tick rate readout of /tps live (player_tps.go).
 	tpsShow tpsLive
-	// debug is the player's debug view manager (debugview.go), nil until a view is first
+	// debug is the player's debug view manager (debug_view.go), nil until a view is first
 	// turned on.
 	debug *debugViews
 	// dim is the dimension the player is in; moving is the move to another dimension
@@ -118,7 +118,7 @@ type Player struct {
 	input inputQueue
 	// clientTicks times the client's PlayerAuthInput packets for TPS.
 	clientTicks clientTicks
-	// teleportWait holds movement back until the client took a teleport (teleportwait.go).
+	// teleportWait holds movement back until the client took a teleport (player_teleport_teleportwait.go).
 	teleportWait teleportWait
 	// batch is the packets think took for this tick's handleInput; thought is set when it
 	// did. locals is the state Local keeps.
@@ -159,7 +159,7 @@ type Player struct {
 	// attackCredits are the attacks the player may still make, one earned per server tick.
 	attackCredits int32
 	// lastInputTick is the highest input tick the client sent, badInputs how many of its
-	// inputs were impossible (badinput.go).
+	// inputs were impossible (player_badinput.go).
 	lastInputTick uint64
 	badInputs     int
 	// swings is how many arm swings were sent on this server tick (handleAnimate).
@@ -173,25 +173,25 @@ type Player struct {
 	spawnedPending []pendingEntity
 	// aim is the player's latest look directions, for the aim check.
 	aim aimState
-	// anchor is the respawn anchor the player last placed or used (anchorpace.go).
+	// anchor is the respawn anchor the player last placed or used (player_anchorpace.go).
 	anchor anchorPace
-	// heldAt is the world tick the player last changed its held hotbar slot (anchorpace.go).
+	// heldAt is the world tick the player last changed its held hotbar slot (player_anchorpace.go).
 	heldAt int64
-	// takeCredits pay for taking items out of containers (steal.go).
+	// takeCredits pay for taking items out of containers (player_steal.go).
 	takeCredits int32
 	// pastBuf is reused for a target's earlier positions.
 	pastBuf []mgl32.Vec3
 	move    moveState
-	// steps tracks walking for vibrations, warden the shriekers' warnings (sculk.go).
+	// steps tracks walking for vibrations, warden the shriekers' warnings (block_sculk.go).
 	steps  vibrationSteps
 	warden wardenTracker
-	// death is where the player last died, for the recovery compass (deathpos.go).
+	// death is where the player last died, for the recovery compass (player_deathpos.go).
 	death lastDeath
 	// inputLocks are the inputs locked on the client, a set of InputLock.
 	inputLocks atomic.Uint32
 	// vehicle is what the player sits on, riding whether others see it so.
 	vehicle vehicle
-	// rideJump is the jump the player charges on a mob the server moves (mobride.go).
+	// rideJump is the jump the player charges on a mob the server moves (mob_ride.go).
 	rideJump rideCharge
 	// ridePredicted is whether the client last said it predicts the camera mount ridden
 	// (ridePredictedOf), for telling the log once.
@@ -206,7 +206,7 @@ type Player struct {
 	sleep sleepState
 	spawn spawnPointState
 	// spawnHold keeps the chunks around spawn loaded while the player is online; spawnHeld is the
-	// spawn point it was placed for (spawnhold.go).
+	// spawn point it was placed for (host_spawnhold.go).
 	spawnHold *world.AreaHold
 	spawnHeld spawnPointState
 	// reseatTicks counts down the ticks a joining player looks for the cushion it left on.
@@ -215,7 +215,7 @@ type Player struct {
 	using       usingState
 	// cooldowns are the item cooldowns running: the tick each category ends.
 	cooldowns map[string]int64
-	// charge is the spear charge the player runs (spear.go).
+	// charge is the spear charge the player runs (combat_spear.go).
 	charge playerCharge
 	// pearlReady is the tick the player may throw an ender pearl again.
 	pearlReady int64
@@ -246,7 +246,7 @@ type Player struct {
 	// respawn is how far the respawn sequence got (respawnNone when alive).
 	respawn int
 	// dying is what the death being handled does, as its DeathEvent left it, and respawnAt
-	// where a RespawnEvent listener brings the player back (lifeevents.go).
+	// where a RespawnEvent listener brings the player back (combat_lifeevents.go).
 	dying     deathChoice
 	respawnAt world.Location
 	// respawnPos is the eye position the respawn sequence found and sent in ReadyToSpawn: as
@@ -264,15 +264,15 @@ type Player struct {
 	// touching is the pick-up scan's buffer; shownHeld and shownSlot are what
 	// other players were last told it holds.
 	touching []*world.Entity
-	// frost is its Frost Walker's last tick (frostwalk.go).
+	// frost is its Frost Walker's last tick (item_frostwalk.go).
 	frost frostWalk
-	// armorKB is what its armour has put on its knockback resistance (armormods.go).
+	// armorKB is what its armour has put on its knockback resistance (combat_armormods.go).
 	armorKB   armorKnockback
 	shownHeld ItemStack
 	shownSlot uint8
 	// shownArmor is the stack IDs of the armour those who see the player were shown.
 	shownArmor [armorSize]int32
-	// froglights is how many of each froglight its inventory last held (achievement.go).
+	// froglights is how many of each froglight its inventory last held (player_achievement.go).
 	froglights froglightCounts
 	// shownOffhand is the offhand item those who see the player were shown.
 	shownOffhand ItemStack
@@ -291,7 +291,7 @@ type Player struct {
 	// uiLeftovers means the UI slots held items at load that did not fit the inventory.
 	uiLeftovers bool
 	// uiReturnIn is the ticks until the UI slots of closed windows are emptied, 0 for never
-	// (windowleave.go).
+	// (container_windowleave.go).
 	uiReturnIn int32
 	// rng is the player's random source (item wear).
 	rng *rand.Rand
@@ -305,7 +305,7 @@ type Player struct {
 	// /reply). Atomic: the sender's command sets it while the receiver may read it.
 	lastWhisperFrom atomic.Pointer[Player]
 	// forms are the forms sent and not answered, by ID; formID is the last ID given
-	// (form.go).
+	// (player_forms_form.go).
 	forms  map[uint32]pendingForm
 	formID uint32
 	// bossBar and sidebar say the player is shown its own boss bar and sidebar.

@@ -232,7 +232,7 @@ func (m *Mob) FloatJump() { m.jump.Jumping = true }
 func (m *Mob) WeakenNextJump() { m.body.Jump.Pending = true }
 
 // ClientPredictedVehicle is false: the engine takes a client-predicted horse's place
-// itself (player/mobride.go).
+// itself (player/mob_ride.go).
 func (m *Mob) ClientPredictedVehicle() bool { return false }
 
 // HeardVibration reports the tick of the last vibration the mob heard, when it heard one.
