@@ -1,10 +1,14 @@
-package world
+package world_test
 
 import (
 	"math/rand/v2"
 	"testing"
 	"time"
 
+	"github.com/helix-bedrock/helix/internal/inside"
+	"github.com/helix-bedrock/helix/internal/regiontest"
+	"github.com/helix-bedrock/helix/internal/regtest"
+	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/chunk"
 	"github.com/helix-bedrock/world/mcdb"
@@ -41,21 +45,19 @@ func everyHeldChunkComes(t *testing.T, seed uint64) {
 		steps             = 120
 		land, ticketReach = 40, 2 // chunks
 	)
-	d, db := openDimWith(t, vanillaRegistry(t), t.TempDir(), func(c *Config) {
+	d := regiontest.OpenFlat(t, regtest.Vanilla(t), func(c *world.Config) {
 		c.Generator, c.Workers = unevenGenerator(8*time.Millisecond), 1
 	})
-	defer func() { _ = db.Close() }()
-	defer func() { _ = d.Close() }()
 	r := rand.New(rand.NewPCG(seed, 1))
 	anywhere := func() mcdb.ChunkPos { return mcdb.ChunkPos{r.Int32N(land), r.Int32N(land)} }
-	join := func() *Viewer { return d.AddViewer(func(packet.Packet) {}, func() {}) }
-	keep := func(at mcdb.ChunkPos) *Ticket {
-		return d.KeepLoaded(Chunks(chunksInRadius(nil, at, ticketReach)...), true)
+	join := func() *world.Viewer { return d.AddViewer(func(packet.Packet) {}, func() {}) }
+	keep := func(at mcdb.ChunkPos) *world.Ticket {
+		return d.KeepLoaded(world.Chunks(world.InsideView(inside.Open(), at, ticketReach)...), true)
 	}
 	var (
-		views  [players]*Viewer
+		views  [players]*world.Viewer
 		at     [players]mcdb.ChunkPos
-		held   [tickets]*Ticket
+		held   [tickets]*world.Ticket
 		heldAt [tickets]mcdb.ChunkPos
 	)
 	for i := range views {
@@ -83,31 +85,31 @@ func everyHeldChunkComes(t *testing.T, seed uint64) {
 			heldAt[i] = anywhere()
 			held[i] = keep(heldAt[i])
 		}
-		time.Sleep(TickDuration / 2)
+		time.Sleep(world.TickDuration / 2)
 	}
 	ticks := func(pos mcdb.ChunkPos) bool {
 		ok := make(chan bool, 1)
-		return d.RunIfLoaded(pos, func(o *Region) {
+		return d.RunIfLoaded(pos, func(o *world.Region) {
 			recent, _ := o.ChunkTicked(pos)
 			ok <- recent
 		}) && <-ok
 	}
 	for i, p := range heldAt {
-		for _, pos := range chunksInRadius(nil, p, ticketReach) {
-			waitFor(t, "a ticket's chunk to tick", func() bool { return ticks(pos) })
+		for _, pos := range world.InsideView(inside.Open(), p, ticketReach) {
+			regiontest.Poll(t, "a ticket's chunk to tick", func() bool { return ticks(pos) })
 		}
 		defer held[i].Release()
 	}
 	for i, v := range views {
 		defer v.Close()
-		for _, pos := range chunksInRadius(nil, at[i], d.conf.SimulationDistance) {
-			waitFor(t, "a zone's chunk to tick", func() bool { return ticks(pos) })
+		for _, pos := range world.InsideView(inside.Open(), at[i], d.SimulationDistance()) {
+			regiontest.Poll(t, "a zone's chunk to tick", func() bool { return ticks(pos) })
 		}
-		waitFor(t, "a view to be sent", func() bool {
+		regiontest.Poll(t, "a view to be sent", func() bool {
 			whole := make(chan bool, 1)
-			d.postViewer(v, func(o *Region) {
+			d.Inside(inside.Open()).PostViewer(v, func(o *world.Region) {
 				ok := true
-				for _, pos := range chunksInRadius(nil, at[i], radius) {
+				for _, pos := range world.InsideView(inside.Open(), at[i], radius) {
 					sent, _, here := o.ViewerChunkZone(v, pos)
 					ok = ok && here && sent
 				}

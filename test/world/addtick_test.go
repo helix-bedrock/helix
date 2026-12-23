@@ -1,4 +1,4 @@
-package world
+package world_test
 
 import (
 	"slices"
@@ -6,6 +6,10 @@ import (
 	"time"
 
 	"github.com/go-gl/mathgl/mgl32"
+
+	"github.com/helix-bedrock/helix/internal/regiontest"
+	"github.com/helix-bedrock/helix/internal/regtest"
+	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
@@ -13,24 +17,23 @@ import (
 
 // addingTicker runs add in a block's queued tick.
 type addingTicker struct {
-	testTicker
-	add func(r *Region)
+	regiontest.TickLog
+	add func(r *world.Region)
 }
 
 func (a *addingTicker) RandomTicks(uint32, uint8) bool { return false }
 
-func (a *addingTicker) QueuedTick(r *Region, _ cube.Pos, _ uint32) { a.add(r) }
+func (a *addingTicker) QueuedTick(r *world.Region, _ cube.Pos, _ uint32) { a.add(r) }
 
 // TestAddedEntityFirstTick adds entities from every part of a tick. As measured on BDS 1.26.70,
 // one added before the chunks tick or by a block's tick ticks in that same tick (a summoned mob, a
 // falling block, what a dispenser throws), one an entity adds in the next (a mob's drops). A
 // player near by is shown each before it ticks, but a block's after.
 func TestAddedEntityFirstTick(t *testing.T) {
-	reg := vanillaRegistry(t)
+	reg := regtest.Vanilla(t)
 	ticker := &addingTicker{}
-	d, db := openDimWith(t, reg, t.TempDir(), func(c *Config) { c.Ticker = ticker })
-	defer func() { _ = d.Close(); _ = db.Close() }()
-	hold := d.KeepLoaded(Chunks(mcdb.ChunkPos{}), true)
+	d := regiontest.OpenFlat(t, reg, func(c *world.Config) { c.Ticker = ticker })
+	hold := d.KeepLoaded(world.Chunks(mcdb.ChunkPos{}), true)
 	defer hold.Release()
 
 	var log []string // on the region only
@@ -50,29 +53,29 @@ func TestAddedEntityFirstTick(t *testing.T) {
 	defer v.Close()
 	v.Move(mcdb.ChunkPos{}, 4)
 	<-v.Ready()
-	d.AddEntity(EntityConfig{UniqueID: 1, RuntimeID: 1, Viewer: v, Pos: mgl32.Vec3{8, 60, 8}})
+	d.AddEntity(world.EntityConfig{UniqueID: 1, RuntimeID: 1, Viewer: v, Pos: mgl32.Vec3{8, 60, 8}})
 
-	first, added := map[string]uint64{}, map[string]uint64{}
+	first, added := map[string]int64{}, map[string]int64{}
 	// done is told once every entity ticked: no asking meanwhile, which queues work at the chunk
 	// too, at any moment of its tick.
 	done := make(chan struct{})
 	id := int64(1)
-	add := func(r *Region, name string, then func(r *Region)) {
+	add := func(r *world.Region, name string, then func(r *world.Region)) {
 		id++
-		added[name] = r.ticks
-		d.AddEntity(EntityConfig{
+		added[name] = r.CurrentTick()
+		d.AddEntity(world.EntityConfig{
 			UniqueID: id, RuntimeID: uint64(id), Pos: mgl32.Vec3{5, 60, 5}, //nolint:gosec // a small count
-			Added: func(*Entity) { log = append(log, "added "+name) },
-			Spawn: func(e *Entity) []packet.Packet {
+			Added: func(*world.Entity) { log = append(log, "added "+name) },
+			Spawn: func(e *world.Entity) []packet.Packet {
 				return []packet.Packet{&packet.AddActor{EntityType: name, Position: e.Position()}}
 			},
-			Input: func(e *Entity) {
+			Input: func(e *world.Entity) {
 				if _, ok := first[name]; ok {
 					return
 				}
-				first[name] = e.Region().ticks
+				first[name] = e.Region().CurrentTick()
 				log = append(log, "ticks "+name)
-				e.Apply(Movement{Pos: e.Position().Add(mgl32.Vec3{0, 1, 0})})
+				e.Apply(world.Movement{Pos: e.Position().Add(mgl32.Vec3{0, 1, 0})})
 				if then != nil {
 					then(e.Region())
 				}
@@ -83,18 +86,18 @@ func TestAddedEntityFirstTick(t *testing.T) {
 		})
 	}
 	// Work something else queued at the chunk before its blocks tick does not hold their entity up.
-	var other func(r *Region)
-	other = func(*Region) {
+	var other func(r *world.Region)
+	other = func(*world.Region) {
 		if len(first) < 3 {
 			d.RunAt(mcdb.ChunkPos{}, other)
 		}
 	}
-	ticker.add = func(r *Region) { add(r, "block", nil) }
-	runAt(t, d, mcdb.ChunkPos{}, func(r *Region) {
-		if len(r.players) != 1 {
+	ticker.add = func(r *world.Region) { add(r, "block", nil) }
+	regiontest.Run(d, mcdb.ChunkPos{}, func(r *world.Region) {
+		if len(r.AppendPlayers(nil)) != 1 {
 			t.Error("the player is not here")
 		}
-		add(r, "queued", func(r *Region) { add(r, "entity", nil) })
+		add(r, "queued", func(r *world.Region) { add(r, "entity", nil) })
 		d.RunAt(mcdb.ChunkPos{}, other)
 		b, _ := r.Block(cube.Pos{1, -64, 1}, 0)
 		r.ScheduleTick(cube.Pos{1, -64, 1}, b, 3, 0)
@@ -104,8 +107,8 @@ func TestAddedEntityFirstTick(t *testing.T) {
 	case <-time.After(time.Minute):
 		t.Fatal("the entities never ticked")
 	}
-	runAt(t, d, mcdb.ChunkPos{}, func(*Region) {
-		for name, late := range map[string]uint64{"queued": 0, "block": 0, "entity": 1} {
+	regiontest.Run(d, mcdb.ChunkPos{}, func(*world.Region) {
+		for name, late := range map[string]int64{"queued": 0, "block": 0, "entity": 1} {
 			if got := first[name] - added[name]; got != late {
 				t.Errorf("%s: first ticks %d after it is added, want %d", name, got, late)
 			}

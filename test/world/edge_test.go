@@ -1,14 +1,18 @@
-package world
+package world_test
 
 import (
-	"fmt"
 	"slices"
-	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/go-gl/mathgl/mgl32"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix/internal/inside"
+	"github.com/helix-bedrock/helix/internal/regiontest"
+	"github.com/helix-bedrock/helix/internal/regtest"
+	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/chunk"
 	"github.com/helix-bedrock/world/cube"
@@ -19,36 +23,34 @@ import (
 // that a saved entity there comes into the world when its chunk first ticks, then is there
 // whenever the chunk is loaded until it left every view.
 func TestSimulationEdge(t *testing.T) {
-	reg := vanillaRegistry(t)
-	d, db := openDim(t, reg, t.TempDir())
-	defer func() { _ = db.Close() }()
-	defer func() { _ = d.Close() }()
+	reg := regtest.Vanilla(t)
+	d := regiontest.OpenFlat(t, reg, nil)
 	edge := mcdb.ChunkPos{5, 0}
-	save := func(*Entity) (chunk.Entity, bool) {
+	save := func(*world.Entity) (chunk.Entity, bool) {
 		return chunk.Entity{ID: 7, Data: map[string]any{"identifier": "minecraft:cow"}}, true
 	}
-	d.SetEntityLoader(func(r *Region, pos mcdb.ChunkPos, saved chunk.Entity) bool {
+	d.SetEntityLoader(func(r *world.Region, pos mcdb.ChunkPos, saved chunk.Entity) bool {
 		if saved.ID == 7 {
-			r.AddLoadedEntity(pos, EntityConfig{Pos: mgl32.Vec3{88, 0, 8}, UniqueID: 7, RuntimeID: 7, Save: save})
+			r.AddLoadedEntity(pos, world.EntityConfig{Pos: mgl32.Vec3{88, 0, 8}, UniqueID: 7, RuntimeID: 7, Save: save})
 		}
 		return saved.ID == 7
 	})
-	d.SetEntityLook(func(*Entity, *Seen, bool) {})
-	ticket := d.KeepLoaded(Chunks(edge), false)
-	runAt(t, d, edge, func(r *Region) {
-		r.AddLoadedEntity(edge, EntityConfig{Pos: mgl32.Vec3{88, 0, 8}, UniqueID: 7, RuntimeID: 7, Save: save})
+	d.SetEntityLook(func(*world.Entity, *world.Seen, bool) {})
+	ticket := d.KeepLoaded(world.Chunks(edge), false)
+	regiontest.Run(d, edge, func(r *world.Region) {
+		r.AddLoadedEntity(edge, world.EntityConfig{Pos: mgl32.Vec3{88, 0, 8}, UniqueID: 7, RuntimeID: 7, Save: save})
 	})
 	ticket.Release()
 	// The region's own answer, not its published stats, which may still be from before the load.
-	waitFor(t, "the chunk to unload", func() bool {
+	regiontest.Poll(t, "the chunk to unload", func() bool {
 		done := make(chan bool, 1)
-		if !d.RunIfLoaded(edge, func(r *Region) { done <- r.ChunkLoaded(edge) }) {
+		if !d.RunIfLoaded(edge, func(r *world.Region) { done <- r.ChunkLoaded(edge) }) {
 			return true
 		}
 		return !<-done
 	})
 	// forgotten waits until the released cow is forgotten, as no player sees its chunk.
-	forgotten := func() { waitFor(t, "the entity to be forgotten", func() bool { return d.RestingCount() == 0 }) }
+	forgotten := func() { regiontest.Poll(t, "the entity to be forgotten", func() bool { return d.RestingCount() == 0 }) }
 	forgotten()
 
 	v := d.AddViewer(func(packet.Packet) {}, func() {})
@@ -58,9 +60,9 @@ func TestSimulationEdge(t *testing.T) {
 	// many entities are there.
 	look := func() (loaded, ticking bool, n int) {
 		done := make(chan struct{})
-		if !d.RunIfLoaded(edge, func(r *Region) {
+		if !d.RunIfLoaded(edge, func(r *world.Region) {
 			ticking, loaded = r.ChunkTicked(edge)
-			n = len(r.byChunk[edge])
+			n = len(regiontest.EntitiesIn(r, edge))
 			close(done)
 		}) {
 			return false, false, 0
@@ -71,7 +73,7 @@ func TestSimulationEdge(t *testing.T) {
 	at := func(x int32, wantLoaded, wantTicking bool, wantEntities int) {
 		t.Helper()
 		v.Move(mcdb.ChunkPos{x, 0}, radius)
-		waitFor(t, "the edge chunk", func() bool {
+		regiontest.Poll(t, "the edge chunk", func() bool {
 			loaded, ticking, n := look()
 			return loaded == wantLoaded && ticking == wantTicking && n == wantEntities
 		})
@@ -87,10 +89,10 @@ func TestSimulationEdge(t *testing.T) {
 	at(1, true, true, 1)
 	at(0, true, false, 1)
 	// The ring is every chunk beside the zone, in the view, and nothing more.
-	held := heldChunks(d.conf.SimulationDistance, radius)
-	for deadline := time.Now().Add(time.Minute); loadedChunks(d) != len(held); time.Sleep(10 * time.Millisecond) {
+	held := heldChunks(d.SimulationDistance(), radius)
+	for deadline := time.Now().Add(time.Minute); regiontest.LoadedChunks(d) != len(held); time.Sleep(10 * time.Millisecond) {
 		if time.Now().After(deadline) {
-			t.Fatalf("%d chunks loaded, want the zone and its ring, %d:%s", loadedChunks(d), len(held), chunkReport(d, v, held))
+			t.Fatalf("%d chunks loaded, want the zone and its ring, %d:%s", regiontest.LoadedChunks(d), len(held), d.Inside(inside.Open()).Report(v, held))
 		}
 	}
 }
@@ -98,63 +100,61 @@ func TestSimulationEdge(t *testing.T) {
 // TestUntickedTicketKeepsAsleep checks a chunk loaded only by a ticket that does not tick it
 // keeps its saved entities out of the world until something ticks it.
 func TestUntickedTicketKeepsAsleep(t *testing.T) {
-	reg := vanillaRegistry(t)
-	d, db := openDim(t, reg, t.TempDir())
-	defer func() { _ = db.Close() }()
-	defer func() { _ = d.Close() }()
+	reg := regtest.Vanilla(t)
+	d := regiontest.OpenFlat(t, reg, nil)
 	pos := mcdb.ChunkPos{5, 0}
-	save := func(*Entity) (chunk.Entity, bool) {
+	save := func(*world.Entity) (chunk.Entity, bool) {
 		return chunk.Entity{ID: 7, Data: map[string]any{"identifier": "minecraft:cow"}}, true
 	}
-	d.SetEntityLoader(func(r *Region, at mcdb.ChunkPos, saved chunk.Entity) bool {
+	d.SetEntityLoader(func(r *world.Region, at mcdb.ChunkPos, saved chunk.Entity) bool {
 		if saved.ID == 7 {
-			r.AddLoadedEntity(at, EntityConfig{Pos: mgl32.Vec3{88, 0, 8}, UniqueID: 7, RuntimeID: 7, Save: save})
+			r.AddLoadedEntity(at, world.EntityConfig{Pos: mgl32.Vec3{88, 0, 8}, UniqueID: 7, RuntimeID: 7, Save: save})
 		}
 		return saved.ID == 7
 	})
-	ticket := d.KeepLoaded(Chunks(pos), false)
-	runAt(t, d, pos, func(r *Region) {
-		r.AddLoadedEntity(pos, EntityConfig{Pos: mgl32.Vec3{88, 0, 8}, UniqueID: 7, RuntimeID: 7, Save: save})
+	ticket := d.KeepLoaded(world.Chunks(pos), false)
+	regiontest.Run(d, pos, func(r *world.Region) {
+		r.AddLoadedEntity(pos, world.EntityConfig{Pos: mgl32.Vec3{88, 0, 8}, UniqueID: 7, RuntimeID: 7, Save: save})
 	})
 	ticket.Release()
 	// count is the chunk's entities, or -1 while it is not loaded.
 	count := func() int {
 		done := make(chan int, 1)
-		if !d.RunIfLoaded(pos, func(r *Region) {
+		if !d.RunIfLoaded(pos, func(r *world.Region) {
 			if !r.ChunkLoaded(pos) {
 				done <- -1
 				return
 			}
-			done <- len(r.byChunk[pos])
+			done <- len(regiontest.EntitiesIn(r, pos))
 		}) {
 			return -1
 		}
 		return <-done
 	}
-	waitFor(t, "the chunk to unload", func() bool { return count() < 0 })
-	frozen := d.KeepLoaded(Chunks(pos), false)
+	regiontest.Poll(t, "the chunk to unload", func() bool { return count() < 0 })
+	frozen := d.KeepLoaded(world.Chunks(pos), false)
 	defer frozen.Release()
-	waitFor(t, "the chunk to load", func() bool { return count() >= 0 })
+	regiontest.Poll(t, "the chunk to load", func() bool { return count() >= 0 })
 	for range 3 {
-		runAt(t, d, pos, func(*Region) {})
+		regiontest.Run(d, pos, func(*world.Region) {})
 	}
 	if n := count(); n != 0 {
 		t.Fatalf("an unticked ticket woke %d saved entities of a chunk that never ticked", n)
 	}
-	ticking := d.KeepLoaded(Chunks(pos), true)
+	ticking := d.KeepLoaded(world.Chunks(pos), true)
 	defer ticking.Release()
-	waitFor(t, "a ticking ticket to wake the entity", func() bool { return count() == 1 })
+	regiontest.Poll(t, "a ticking ticket to wake the entity", func() bool { return count() == 1 })
 }
 
 // heldChunks are the chunks a lone viewer at chunk 0, 0 with view radius radius keeps
 // loaded: its simulation zone of radius sim and the ring of chunks beside it in the view.
 func heldChunks(sim, radius int32) []mcdb.ChunkPos {
-	zone := chunksInRadius(nil, mcdb.ChunkPos{}, sim)
+	zone := world.InsideView(inside.Open(), mcdb.ChunkPos{}, sim)
 	held := slices.Clone(zone)
 	for x := -radius; x <= radius; x++ {
 		for z := -radius; z <= radius; z++ {
 			pos := mcdb.ChunkPos{x, z}
-			if slices.Contains(zone, pos) || dist2(pos, mcdb.ChunkPos{}) > int64(radius)*int64(radius) {
+			if slices.Contains(zone, pos) || x*x+z*z > radius*radius {
 				continue
 			}
 			for _, in := range zone {
@@ -168,66 +168,20 @@ func heldChunks(sim, radius int32) []mcdb.ChunkPos {
 	return held
 }
 
-// chunkReport tells of every chunk that is loaded and not in want, or in want and not loaded,
-// what its region and the players waiting for it know of it.
-func chunkReport(d *Dimension, v *Viewer, want []mcdb.ChunkPos) string {
-	var b strings.Builder
-	d.mu.Lock()
-	regions := slices.Clone(d.regions)
-	d.mu.Unlock()
-	for _, r := range regions {
-		d.mu.Lock()
-		fmt.Fprintf(&b, "\nregion %d: state %d, %d sections, published %d chunks", r.id, r.state, len(r.sections), r.info.Chunks)
-		d.mu.Unlock()
-		done := make(chan struct{})
-		r.post(entry{fn: func(r *Region) {
-			defer close(done)
-			fmt.Fprintf(&b, ", has %d", len(r.chunks))
-			tell := func(pos mcdb.ChunkPos, what string) {
-				c, loaded := r.chunks[pos]
-				d.loadMu.Lock()
-				fmt.Fprintf(&b, "\n  %v %s: owned %v, loaded %v, holds %d, loading %v, awaiting %d, waiters %d, pending %v, viewer waits %v, has it %v",
-					pos, what, r.owns(pos), loaded, r.holds[pos], r.loading[pos] != nil, len(r.awaiting[pos]), len(d.waiters[pos]), d.pending[pos],
-					v.waiting[pos], v.held[pos])
-				d.loadMu.Unlock()
-				if c != nil {
-					fmt.Fprintf(&b, ", dirty %v, saving %d, discard %v", c.dirty, c.saving.Load(), c.discard)
-				}
-			}
-			for _, pos := range want {
-				if r.chunks[pos] == nil && r.owns(pos) {
-					tell(pos, "missing")
-				}
-			}
-			for pos := range r.chunks {
-				if !slices.Contains(want, pos) {
-					tell(pos, "too many")
-				}
-			}
-		}})
-		select {
-		case <-done:
-		case <-time.After(5 * time.Second):
-			return b.String() + ", never ticked"
-		}
-	}
-	return b.String()
-}
-
 // mobMaker is a generator of one mob a chunk, which RestoreMobs makes again.
 type mobMaker struct {
-	Generator
+	world.Generator
 	mu       sync.Mutex
 	mobs     map[mcdb.ChunkPos]int
 	restored map[mcdb.ChunkPos]int
 }
 
-func (m *mobMaker) TakeMobs(pos mcdb.ChunkPos) []GeneratedMob {
+func (m *mobMaker) TakeMobs(pos mcdb.ChunkPos) []world.GeneratedMob {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	n := m.mobs[pos]
 	delete(m.mobs, pos)
-	return make([]GeneratedMob, n)
+	return make([]world.GeneratedMob, n)
 }
 
 func (m *mobMaker) RestoreMobs(pos mcdb.ChunkPos) {
@@ -243,10 +197,10 @@ type populated struct {
 	mobs map[mcdb.ChunkPos]int
 }
 
-func (*populated) SpawnTick(*Region, mcdb.ChunkPos) {}
+func (*populated) SpawnTick(*world.Region, mcdb.ChunkPos) {}
 
-func (p *populated) PopulationSpawn(r *Region, pos mcdb.ChunkPos) {
-	n := len(r.d.GeneratedMobs(pos))
+func (p *populated) PopulationSpawn(r *world.Region, pos mcdb.ChunkPos) {
+	n := len(r.Dimension().GeneratedMobs(pos))
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.mobs[pos] += n
@@ -257,20 +211,20 @@ func (p *populated) PopulationSpawn(r *Region, pos mcdb.ChunkPos) {
 func TestGeneratedMobsAtFirstTick(t *testing.T) {
 	gen := &mobMaker{mobs: map[mcdb.ChunkPos]int{}, restored: map[mcdb.ChunkPos]int{}}
 	sp := &populated{mobs: map[mcdb.ChunkPos]int{}}
-	d, db := openDimWith(t, vanillaRegistry(t), t.TempDir(), func(c *Config) {
+	reg := regtest.Vanilla(t)
+	stone, _ := reg.Blocks.Block(blockname.Stone)
+	d := regiontest.OpenFlat(t, reg, func(c *world.Config) {
 		gen.Generator, c.Generator, c.Spawner = c.Generator, gen, sp
 	})
-	defer func() { _ = db.Close() }()
-	defer func() { _ = d.Close() }()
 	pos := mcdb.ChunkPos{3, 3}
-	load := func() *Ticket {
-		ticket := d.KeepLoaded(Chunks(pos), false)
-		runAt(t, d, pos, func(*Region) {})
+	load := func() *world.Ticket {
+		ticket := d.KeepLoaded(world.Chunks(pos), false)
+		regiontest.Run(d, pos, func(*world.Region) {})
 		return ticket
 	}
-	unload := func(ticket *Ticket) {
+	unload := func(ticket *world.Ticket) {
 		ticket.Release()
-		waitFor(t, "the chunk to unload", func() bool { return loadedChunks(d) == 0 })
+		regiontest.Poll(t, "the chunk to unload", func() bool { return regiontest.LoadedChunks(d) == 0 })
 	}
 	count := func(m map[mcdb.ChunkPos]int, mu *sync.Mutex) int {
 		mu.Lock()
@@ -278,7 +232,7 @@ func TestGeneratedMobsAtFirstTick(t *testing.T) {
 		return m[pos]
 	}
 	ticket := load()
-	runAt(t, d, pos, func(r *Region) { r.chunks[pos].dirty = true })
+	regiontest.Run(d, pos, func(r *world.Region) { r.SetBlock(cube.Pos{int(pos[0]) * 16, 100, int(pos[1]) * 16}, 0, stone) }) // changed, so it is saved
 	unload(ticket)
 	ticket = load()
 	if n := count(gen.restored, &gen.mu); n != 0 {
@@ -286,11 +240,11 @@ func TestGeneratedMobsAtFirstTick(t *testing.T) {
 	}
 	unload(ticket)
 	for range 2 {
-		ticket = d.KeepLoaded(Chunks(pos), true)
-		waitFor(t, "the first tick", func() bool { return count(sp.mobs, &sp.mu) == 1 })
-		waitFor(t, "the chunk to tick", func() bool {
+		ticket = d.KeepLoaded(world.Chunks(pos), true)
+		regiontest.Poll(t, "the first tick", func() bool { return count(sp.mobs, &sp.mu) == 1 })
+		regiontest.Poll(t, "the chunk to tick", func() bool {
 			ticking := false
-			runAt(t, d, pos, func(r *Region) { ticking, _ = r.ChunkTicked(pos) })
+			regiontest.Run(d, pos, func(r *world.Region) { ticking, _ = r.ChunkTicked(pos) })
 			return ticking
 		})
 		unload(ticket)
@@ -306,21 +260,19 @@ func TestGeneratedMobsAtFirstTick(t *testing.T) {
 // TestTouchedChunk checks a chunk of the view past the ring is not loaded by a plain read, is
 // loaded, unticked, when something reaches it, and is let go once it leaves the view.
 func TestTouchedChunk(t *testing.T) {
-	reg := vanillaRegistry(t)
-	d, db := openDim(t, reg, t.TempDir())
-	defer func() { _ = db.Close() }()
-	defer func() { _ = d.Close() }()
+	reg := regtest.Vanilla(t)
+	d := regiontest.OpenFlat(t, reg, nil)
 	v := d.AddViewer(func(packet.Packet) {}, func() {})
 	defer v.Close()
 	const radius = 8
 	v.Move(mcdb.ChunkPos{}, radius)
-	held := len(heldChunks(d.conf.SimulationDistance, radius))
-	waitFor(t, "the zone and its ring", func() bool { return loadedChunks(d) == held })
+	held := len(heldChunks(d.SimulationDistance(), radius))
+	regiontest.Poll(t, "the zone and its ring", func() bool { return regiontest.LoadedChunks(d) == held })
 	far := mcdb.ChunkPos{7, 0}
 	// loaded reports whether the far chunk is loaded and, if so, not ticking.
 	loaded := func() (in, unticked bool) {
 		done := make(chan [2]bool, 1)
-		if !d.RunIfLoaded(far, func(r *Region) {
+		if !d.RunIfLoaded(far, func(r *world.Region) {
 			ticking, ok := r.ChunkTicked(far)
 			done <- [2]bool{ok, !ticking}
 		}) {
@@ -330,30 +282,30 @@ func TestTouchedChunk(t *testing.T) {
 		return got[0], got[1]
 	}
 	for range 3 {
-		runAt(t, d, mcdb.ChunkPos{}, func(r *Region) {
+		regiontest.Run(d, mcdb.ChunkPos{}, func(r *world.Region) {
 			if _, ok := r.Block(cube.Pos{7*16 + 3, 64, 5}, 0); ok {
 				t.Error("the chunk past the ring is loaded before anything reached it")
 			}
 		})
 	}
 	// Two more ticks: a chunk the reads had reached would be loading by now.
-	runAt(t, d, mcdb.ChunkPos{}, func(*Region) {})
-	runAt(t, d, mcdb.ChunkPos{}, func(*Region) {})
+	regiontest.Run(d, mcdb.ChunkPos{}, func(*world.Region) {})
+	regiontest.Run(d, mcdb.ChunkPos{}, func(*world.Region) {})
 	if in, _ := loaded(); in {
 		t.Fatal("a plain read past the ring loaded the chunk")
 	}
-	runAt(t, d, mcdb.ChunkPos{}, func(r *Region) {
+	regiontest.Run(d, mcdb.ChunkPos{}, func(r *world.Region) {
 		if r.SetBlock(cube.Pos{7*16 + 3, 64, 5}, 0, reg.Blocks.Air()) {
 			t.Error("a write past the ring found the chunk loaded")
 		}
 	})
-	waitFor(t, "the reached chunk", func() bool {
+	regiontest.Poll(t, "the reached chunk", func() bool {
 		in, unticked := loaded()
 		return in && unticked
 	})
-	waitFor(t, "the zone, its ring and the reached chunk alone", func() bool { return loadedChunks(d) == held+1 })
+	regiontest.Poll(t, "the zone, its ring and the reached chunk alone", func() bool { return regiontest.LoadedChunks(d) == held+1 })
 	v.Move(mcdb.ChunkPos{-2, 0}, radius)
-	waitFor(t, "the reached chunk to unload", func() bool {
+	regiontest.Poll(t, "the reached chunk to unload", func() bool {
 		in, _ := loaded()
 		return !in
 	})
@@ -362,22 +314,20 @@ func TestTouchedChunk(t *testing.T) {
 // TestReachAhead checks an entity that ticks anywhere, flying out of the simulation zone at an
 // arrow's speed, finds every chunk of the view on its way loaded and is never stopped.
 func TestReachAhead(t *testing.T) {
-	reg := vanillaRegistry(t)
-	d, db := openDim(t, reg, t.TempDir())
-	defer func() { _ = db.Close() }()
-	defer func() { _ = d.Close() }()
+	reg := regtest.Vanilla(t)
+	d := regiontest.OpenFlat(t, reg, nil)
 	v := d.AddViewer(func(packet.Packet) {}, func() {})
 	defer v.Close()
 	const radius = 8
 	v.Move(mcdb.ChunkPos{}, radius)
-	waitFor(t, "the zone and its ring", func() bool {
-		return loadedChunks(d) == len(heldChunks(d.conf.SimulationDistance, radius))
+	regiontest.Poll(t, "the zone and its ring", func() bool {
+		return regiontest.LoadedChunks(d) == len(heldChunks(d.SimulationDistance(), radius))
 	})
 	var mu sync.Mutex
 	stopped, end := 0, false
-	d.AddEntity(EntityConfig{
+	d.AddEntity(world.EntityConfig{
 		UniqueID: 9, RuntimeID: 9, Pos: mgl32.Vec3{40, 0, 14}, TickAnywhere: true,
-		Input: func(e *Entity) {
+		Input: func(e *world.Entity) {
 			mu.Lock()
 			defer mu.Unlock()
 			if end {
@@ -388,12 +338,12 @@ func TestReachAhead(t *testing.T) {
 				end = true
 				return
 			}
-			if !e.Apply(Movement{Pos: pos.Add(mgl32.Vec3{3, 0, 0})}) {
+			if !e.Apply(world.Movement{Pos: pos.Add(mgl32.Vec3{3, 0, 0})}) {
 				stopped++
 			}
 		},
 	})
-	waitFor(t, "the entity to fly out", func() bool {
+	regiontest.Poll(t, "the entity to fly out", func() bool {
 		mu.Lock()
 		defer mu.Unlock()
 		return end
@@ -404,9 +354,9 @@ func TestReachAhead(t *testing.T) {
 	// It flew 2 blocks from the next row of chunks: a burst where it lands finds that row too
 	// (chunk 8, 1 is out of the view).
 	beside := mcdb.ChunkPos{7, 1}
-	waitFor(t, "the chunk beside where it landed", func() bool {
+	regiontest.Poll(t, "the chunk beside where it landed", func() bool {
 		done := make(chan bool, 1)
-		if !d.RunIfLoaded(beside, func(r *Region) { done <- r.ChunkLoaded(beside) }) {
+		if !d.RunIfLoaded(beside, func(r *world.Region) { done <- r.ChunkLoaded(beside) }) {
 			return false
 		}
 		return <-done
@@ -417,20 +367,18 @@ func TestReachAhead(t *testing.T) {
 // simulation zone can change (its rays reach about 7 blocks) is in a loaded chunk at once: TNT
 // does not tick past the zone, so the ring is all a blast needs, with nothing to load ahead.
 func TestBlastReachesRing(t *testing.T) {
-	reg := vanillaRegistry(t)
-	d, db := openDim(t, reg, t.TempDir())
-	defer func() { _ = db.Close() }()
-	defer func() { _ = d.Close() }()
+	reg := regtest.Vanilla(t)
+	d := regiontest.OpenFlat(t, reg, nil)
 	v := d.AddViewer(func(packet.Packet) {}, func() {})
 	defer v.Close()
 	const radius = 8
 	v.Move(mcdb.ChunkPos{}, radius)
-	waitFor(t, "the zone and its ring", func() bool {
-		return loadedChunks(d) == len(heldChunks(d.conf.SimulationDistance, radius))
+	regiontest.Poll(t, "the zone and its ring", func() bool {
+		return regiontest.LoadedChunks(d) == len(heldChunks(d.SimulationDistance(), radius))
 	})
-	sim := int(d.conf.SimulationDistance)
+	sim := int(d.SimulationDistance())
 	for _, pos := range []cube.Pos{{sim*16 + 15 + 7, 64, 3}, {3, 64, sim*16 + 15 + 7}, {-sim*16 - 7, 64, 3}} {
-		runAt(t, d, mcdb.ChunkPos{}, func(r *Region) {
+		regiontest.Run(d, mcdb.ChunkPos{}, func(r *world.Region) {
 			if !r.SetBlock(pos, 0, reg.Blocks.Air()) {
 				t.Errorf("a blast from the zone's edge found no chunk at %v", pos)
 			}
@@ -443,28 +391,26 @@ func TestBlastReachesRing(t *testing.T) {
 // it at once, as on BDS (measured on 1.26.70: a TNT in a ticking area broke the blocks of the
 // next chunk in the view at once). One in no view stays unloaded.
 func TestBlastFromTickingAreaEdge(t *testing.T) {
-	reg := vanillaRegistry(t)
-	d, db := openDim(t, reg, t.TempDir())
-	defer func() { _ = db.Close() }()
-	defer func() { _ = d.Close() }()
+	reg := regtest.Vanilla(t)
+	d := regiontest.OpenFlat(t, reg, nil)
 	v := d.AddViewer(func(packet.Packet) {}, func() {})
 	defer v.Close()
 	v.Move(mcdb.ChunkPos{}, 12)
-	near := d.NewAreaHold(HolderTickingArea)
+	near := d.NewAreaHold(world.HolderTickingArea)
 	defer near.Release()
 	near.MoveBox(160, 16, 175, 31)
-	far := d.NewAreaHold(HolderTickingArea)
+	far := d.NewAreaHold(world.HolderTickingArea)
 	defer far.Release()
 	far.MoveBox(480, 16, 495, 31)
 	loaded := func(at mcdb.ChunkPos, pos cube.Pos) bool {
 		ok := false
-		runAt(t, d, at, func(r *Region) { _, ok = r.Block(pos, 0) })
+		regiontest.Run(d, at, func(r *world.Region) { _, ok = r.Block(pos, 0) })
 		return ok
 	}
-	waitFor(t, "the chunk beside the ticking area", func() bool {
+	regiontest.Poll(t, "the chunk beside the ticking area", func() bool {
 		return loaded(mcdb.ChunkPos{10, 1}, cube.Pos{159, 64, 20})
 	})
-	runAt(t, d, mcdb.ChunkPos{10, 1}, func(r *Region) {
+	regiontest.Run(d, mcdb.ChunkPos{10, 1}, func(r *world.Region) {
 		if !r.SetBlock(cube.Pos{159, 64, 20}, 0, reg.Blocks.Air()) {
 			t.Errorf("a blast from the ticking area's edge found no chunk beside it")
 		}
@@ -479,28 +425,26 @@ func TestBlastFromTickingAreaEdge(t *testing.T) {
 // BDS, where those areas are loaded: a blast at the ticking area's edge changes it at once. One
 // in no area stays unloaded.
 func TestBlastIntoDeclaredArea(t *testing.T) {
-	reg := vanillaRegistry(t)
-	d, db := openDim(t, reg, t.TempDir())
-	defer func() { _ = db.Close() }()
-	defer func() { _ = d.Close() }()
-	spawn := d.NewAreaHold(HolderSpawn)
+	reg := regtest.Vanilla(t)
+	d := regiontest.OpenFlat(t, reg, nil)
+	spawn := d.NewAreaHold(world.HolderSpawn)
 	defer spawn.Release()
 	spawn.MoveAround(160, 20, 112)
-	near := d.NewAreaHold(HolderTickingArea)
+	near := d.NewAreaHold(world.HolderTickingArea)
 	defer near.Release()
 	near.MoveBox(160, 16, 175, 31)
-	far := d.NewAreaHold(HolderTickingArea)
+	far := d.NewAreaHold(world.HolderTickingArea)
 	defer far.Release()
 	far.MoveBox(480, 16, 495, 31)
 	loaded := func(at mcdb.ChunkPos, pos cube.Pos) bool {
 		ok := false
-		runAt(t, d, at, func(r *Region) { _, ok = r.Block(pos, 0) })
+		regiontest.Run(d, at, func(r *world.Region) { _, ok = r.Block(pos, 0) })
 		return ok
 	}
-	waitFor(t, "the chunk beside the ticking area", func() bool {
+	regiontest.Poll(t, "the chunk beside the ticking area", func() bool {
 		return loaded(mcdb.ChunkPos{10, 1}, cube.Pos{159, 64, 20})
 	})
-	runAt(t, d, mcdb.ChunkPos{10, 1}, func(r *Region) {
+	regiontest.Run(d, mcdb.ChunkPos{10, 1}, func(r *world.Region) {
 		if !r.SetBlock(cube.Pos{159, 64, 20}, 0, reg.Blocks.Air()) {
 			t.Errorf("a blast from the ticking area's edge found no chunk beside it")
 		}
@@ -512,7 +456,7 @@ func TestBlastIntoDeclaredArea(t *testing.T) {
 
 // slowGenerator holds back the chunks of a section until told to go on.
 type slowGenerator struct {
-	Generator
+	world.Generator
 	in, out chan struct{}
 }
 
@@ -528,36 +472,25 @@ func (g slowGenerator) Generate(pos mcdb.ChunkPos, c *chunk.Chunk) error {
 // after the load ended with nobody there to take it: the chunk is loaded again.
 func TestLeaveWhileLoading(t *testing.T) {
 	g := slowGenerator{in: make(chan struct{}, 8), out: make(chan struct{}, 8)}
-	d, db := openDimWith(t, vanillaRegistry(t), t.TempDir(), func(c *Config) {
+	d := regiontest.OpenFlat(t, regtest.Vanilla(t), func(c *world.Config) {
 		g.Generator = c.Generator
 		c.Generator = g
 		c.DiscardGenerated = true
 	})
-	defer func() { _ = db.Close() }()
-	defer func() { _ = d.Close() }()
 	v := d.AddViewer(func(packet.Packet) {}, func() {})
 	defer v.Close()
 	const radius = 6
 	v.Move(mcdb.ChunkPos{}, radius)
 	<-g.in
 	v.Move(mcdb.ChunkPos{-9, 0}, radius)
-	gone := func() bool {
-		d.mu.Lock()
-		defer d.mu.Unlock()
-		_, ok := d.sections[d.sectionOf(mcdb.ChunkPos{2, 2})]
-		return !ok
-	}
-	waitFor(t, "the section to be left", gone)
+	held := mcdb.ChunkPos{2, 2} // the one the generator holds back
+	gone := func() bool { return d.RegionIDAt(held) == 0 }
+	regiontest.Poll(t, "the section to be left", gone)
 	g.out <- struct{}{}
-	waitFor(t, "the load to end", func() bool {
-		d.pool.mu.Lock()
-		defer d.pool.mu.Unlock()
-		_, ok := d.pool.chains[mcdb.ChunkPos{2, 2}]
-		return !ok
-	})
+	regiontest.Poll(t, "the load to end", func() bool { return !d.Inside(inside.Open()).Loading(held) })
 	for range 4 {
 		g.out <- struct{}{}
 	}
 	v.Move(mcdb.ChunkPos{}, radius)
-	waitFor(t, "every chunk to load again", func() bool { return loadedChunks(d) == len(heldChunks(d.conf.SimulationDistance, radius)) })
+	regiontest.Poll(t, "every chunk to load again", func() bool { return regiontest.LoadedChunks(d) == len(heldChunks(d.SimulationDistance(), radius)) })
 }

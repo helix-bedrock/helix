@@ -1,10 +1,13 @@
-package world
+package world_test
 
 import (
 	"testing"
 	"time"
 
 	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix/internal/regiontest"
+	"github.com/helix-bedrock/helix/internal/regtest"
+	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
@@ -12,10 +15,9 @@ import (
 
 // TestFindBlocksInAndEachTickIn checks the box scans find only what is inside the box.
 func TestFindBlocksInAndEachTickIn(t *testing.T) {
-	reg := vanillaRegistry(t)
-	tt := &testTicker{air: reg.Blocks.Air()}
-	d, db := openDimWith(t, reg, t.TempDir(), func(c *Config) { c.Ticker = tt })
-	defer func() { _ = d.Close(); _ = db.Close() }()
+	reg := regtest.Vanilla(t)
+	tt := &regiontest.TickLog{}
+	d := regiontest.OpenFlat(t, reg, func(c *world.Config) { c.Ticker = tt })
 	v := d.AddViewer(func(packet.Packet) {}, func() {})
 	v.Move(mcdb.ChunkPos{}, 2)
 	select {
@@ -27,7 +29,7 @@ func TestFindBlocksInAndEachTickIn(t *testing.T) {
 	in, out := cube.Pos{3, 10, 3}, cube.Pos{20, 10, 3}
 	var found []cube.Pos
 	var ticks []int64
-	runAt(t, d, mcdb.ChunkPos{}, func(r *Region) {
+	regiontest.Run(d, mcdb.ChunkPos{}, func(r *world.Region) {
 		r.SetBlock(in, 0, gold)
 		r.SetBlock(out, 0, gold)
 		r.ScheduleTick(in, gold, 1000, 0)

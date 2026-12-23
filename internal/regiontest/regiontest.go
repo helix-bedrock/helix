@@ -3,10 +3,14 @@ package regiontest
 
 import (
 	"maps"
+	"math"
 	"runtime"
+	"slices"
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/go-gl/mathgl/mgl32"
 
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
@@ -21,11 +25,26 @@ import (
 // first.
 func OpenFlat(tb testing.TB, reg *registry.Registry, edit func(*world.Config)) *world.Dimension {
 	tb.Helper()
-	db, err := mcdb.Config{Blocks: reg.Blocks, Upgrader: regtest.Upgrader(tb)}.Open(tb.TempDir())
+	d, db := OpenFlatIn(tb, reg, tb.TempDir(), edit)
+	tb.Cleanup(func() {
+		if err := d.Close(); err != nil {
+			tb.Errorf("close the dimension: %v", err)
+		}
+		if err := db.Close(); err != nil {
+			tb.Errorf("close the world: %v", err)
+		}
+	})
+	return d
+}
+
+// OpenFlatIn is OpenFlat for the world in dir, which the caller closes: the dimension, then its
+// store.
+func OpenFlatIn(tb testing.TB, reg *registry.Registry, dir string, edit func(*world.Config)) (*world.Dimension, *mcdb.DB) {
+	tb.Helper()
+	db, err := mcdb.Config{Blocks: reg.Blocks, Upgrader: regtest.Upgrader(tb)}.Open(dir)
 	if err != nil {
 		tb.Fatal(err)
 	}
-	tb.Cleanup(func() { _ = db.Close() })
 	r, _ := mcdb.Overworld.Range()
 	flat, err := world.ParseFlat("", reg.Blocks, reg.Biomes, r)
 	if err != nil {
@@ -40,8 +59,26 @@ func OpenFlat(tb testing.TB, reg *registry.Registry, edit func(*world.Config)) *
 	if err != nil {
 		tb.Fatal(err)
 	}
-	tb.Cleanup(func() { _ = d.Close() })
-	return d
+	return d, db
+}
+
+// LoadedChunks counts the chunks loaded in every region of d. Runs: anywhere.
+func LoadedChunks(d *world.Dimension) int {
+	n := 0
+	for _, r := range d.Regions() {
+		n += r.Chunks
+	}
+	return n
+}
+
+// ChunkOf is the chunk a point is in.
+func ChunkOf(pos mgl32.Vec3) mcdb.ChunkPos {
+	return world.ChunkPos(int32(math.Floor(float64(pos[0]))), int32(math.Floor(float64(pos[2]))))
+}
+
+// EntitiesIn gives the entities r keeps in the chunk at pos. Runs: r's region.
+func EntitiesIn(r *world.Region, pos mcdb.ChunkPos) []*world.Entity {
+	return slices.DeleteFunc(r.AppendEntities(nil), func(e *world.Entity) bool { return e.Chunk() != pos })
 }
 
 // Join puts e into d and waits until it is in a region. The chunk at 0,0 stays loaded and ticks

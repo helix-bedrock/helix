@@ -2,15 +2,17 @@
 package regtest
 
 import (
+	"errors"
 	"fmt"
 	"sync"
+	"sync/atomic"
 	"testing"
 
 	"github.com/helix-bedrock/helix/game/loot"
 	"github.com/helix-bedrock/helix/server/plugin"
-
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/world/chunk"
+	"github.com/helix-bedrock/world/mcdb"
 )
 
 // shared is the registry Vanilla hands out, built by the first test that asks.
@@ -77,4 +79,30 @@ func Own(tb testing.TB) *registry.Registry {
 		tb.Fatal(err)
 	}
 	return reg
+}
+
+// FailingStore is a world store whose disk can be made to refuse chunks.
+type FailingStore struct {
+	*mcdb.DB
+	// Fails is how many chunk stores are still refused, below 0 for all of them.
+	Fails atomic.Int32
+	// Refused counts those refused.
+	Refused atomic.Int32
+	// During, when set, runs once inside the next refused store.
+	During atomic.Pointer[func()]
+}
+
+// StoreColumn refuses the column or passes it on. Runs: anywhere.
+func (s *FailingStore) StoreColumn(pos mcdb.ChunkPos, dim mcdb.Dimension, col *chunk.Column) error {
+	if n := s.Fails.Load(); n != 0 {
+		if n > 0 {
+			s.Fails.Add(-1)
+		}
+		if fn := s.During.Swap(nil); fn != nil {
+			(*fn)()
+		}
+		s.Refused.Add(1)
+		return errors.New("disk full")
+	}
+	return s.DB.StoreColumn(pos, dim, col)
 }

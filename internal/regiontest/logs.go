@@ -7,10 +7,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/helix-bedrock/protocol/packet"
-	"github.com/helix-bedrock/world/mcdb"
-
 	"github.com/helix-bedrock/helix/world"
+	"github.com/helix-bedrock/protocol/packet"
+	"github.com/helix-bedrock/world/cube"
+	"github.com/helix-bedrock/world/mcdb"
 )
 
 // PacketLog keeps what a viewer was sent. Its methods may be called from anywhere.
@@ -32,6 +32,13 @@ func (l *PacketLog) Packets() []packet.Packet {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	return slices.Clone(l.pks)
+}
+
+// Has reports whether a packet matching fn was sent.
+func (l *PacketLog) Has(fn func(packet.Packet) bool) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return slices.ContainsFunc(l.pks, fn)
 }
 
 // Reset forgets what was sent so far.
@@ -107,4 +114,38 @@ func WaitTicks(tb testing.TB, d *world.Dimension, pos mcdb.ChunkPos, n uint64) {
 	var from uint64
 	Run(d, pos, func(r *world.Region) { from = uint64(r.CurrentTick()) })                     //nolint:gosec // ticks are positive
 	Wait(tb, d, pos, func(r *world.Region) bool { return uint64(r.CurrentTick()) >= from+n }) //nolint:gosec // ticks are positive
+}
+
+// TickLog is a world.Ticker that notes the scheduled ticks it is given and does nothing else: no
+// block takes random ticks.
+type TickLog struct {
+	// mu guards queued: every region tells the log.
+	mu     sync.Mutex
+	queued []cube.Pos
+}
+
+// RandomTicks tells that no block takes random ticks.
+func (*TickLog) RandomTicks(uint32, uint8) bool { return false }
+
+// RandomTick does nothing.
+func (*TickLog) RandomTick(*world.Region, cube.Pos, uint32, uint8) {}
+
+// QueuedTick notes the place.
+func (l *TickLog) QueuedTick(_ *world.Region, pos cube.Pos, _ uint32) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.queued = append(l.queued, pos)
+}
+
+// Placed does nothing.
+func (*TickLog) Placed(*world.Region, cube.Pos, uint32, uint8) {}
+
+// NeighbourChanged does nothing.
+func (*TickLog) NeighbourChanged(*world.Region, cube.Pos, cube.Pos, uint32, uint8) {}
+
+// Queued gives the places of the scheduled ticks so far, in order. Runs: anywhere.
+func (l *TickLog) Queued() []cube.Pos {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return slices.Clone(l.queued)
 }

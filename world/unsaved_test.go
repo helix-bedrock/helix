@@ -1,40 +1,13 @@
 package world
 
 import (
-	"errors"
-	"sync/atomic"
 	"testing"
 
+	"github.com/helix-bedrock/helix/internal/regtest"
 	"github.com/helix-bedrock/world/chunk"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
 )
-
-// failingStore is a store whose disk can be made to refuse chunks.
-type failingStore struct {
-	*mcdb.DB
-	// fails is how many chunk stores are still refused, below 0 for all of them.
-	fails atomic.Int32
-	// refused counts those refused.
-	refused atomic.Int32
-	// during, when set, runs once inside the next refused store.
-	during atomic.Pointer[func()]
-}
-
-// StoreColumn refuses the column or passes it on.
-func (s *failingStore) StoreColumn(pos mcdb.ChunkPos, dim mcdb.Dimension, col *chunk.Column) error {
-	if n := s.fails.Load(); n != 0 {
-		if n > 0 {
-			s.fails.Add(-1)
-		}
-		if fn := s.during.Swap(nil); fn != nil {
-			(*fn)()
-		}
-		s.refused.Add(1)
-		return errors.New("disk full")
-	}
-	return s.DB.StoreColumn(pos, dim, col)
-}
 
 // noteBoxes makes noteBox block entities.
 type noteBoxes struct{}
@@ -77,10 +50,10 @@ func TestFailedSaveKeepsBlockEntities(t *testing.T) {
 	at := mcdb.ChunkPos{3, 3}
 	pos := cube.Pos{50, 10, 50}
 	reg, dir := vanillaRegistry(t), t.TempDir()
-	var store *failingStore
+	var store *regtest.FailingStore
 	open := func() (*Dimension, *mcdb.DB) {
 		d, db := openDimWith(t, reg, dir, func(c *Config) {
-			store = &failingStore{DB: c.Store.(*mcdb.DB)}
+			store = &regtest.FailingStore{DB: c.Store.(*mcdb.DB)}
 			c.Store = store
 			c.SaveDelayTicks = -1
 		})
@@ -112,16 +85,16 @@ func TestFailedSaveKeepsBlockEntities(t *testing.T) {
 
 	// Refused once while loaded, changed again while the save ran.
 	during := func() { runAt(t, d, at, func(r *Region) { write(r, "third") }) }
-	store.during.Store(&during)
-	store.fails.Store(1)
+	store.During.Store(&during)
+	store.Fails.Store(1)
 	runAt(t, d, at, func(r *Region) { write(r, "second") })
 	waitFor(t, "the third save", func() bool { return stored(d) == "third" })
 
 	// Refused and left alone: it must not cool, and is tried again.
-	refused := store.refused.Load()
-	store.fails.Store(-1)
+	refused := store.Refused.Load()
+	store.Fails.Store(-1)
 	runAt(t, d, at, func(r *Region) { write(r, "fourth") })
-	waitFor(t, "a refused save", func() bool { return store.refused.Load() > refused })
+	waitFor(t, "a refused save", func() bool { return store.Refused.Load() > refused })
 	runAt(t, d, at, func(r *Region) {
 		ticks := r.ticks
 		for range coolEveryTicks {
@@ -131,11 +104,11 @@ func TestFailedSaveKeepsBlockEntities(t *testing.T) {
 		r.ticks = ticks
 	})
 	read(t, d, "fourth")
-	refused = store.refused.Load()
+	refused = store.Refused.Load()
 	for range 5 {
 		runAt(t, d, at, func(*Region) {})
 	}
-	if n := store.refused.Load() - refused; n > 1 {
+	if n := store.Refused.Load() - refused; n > 1 {
 		t.Errorf("a refused chunk was tried %d times within a few ticks", n)
 	}
 
@@ -150,7 +123,7 @@ func TestFailedSaveKeepsBlockEntities(t *testing.T) {
 	}
 
 	// The disk works again as the dimension closes.
-	store.fails.Store(0)
+	store.Fails.Store(0)
 	if err := d.Close(); err != nil {
 		t.Fatal(err)
 	}
@@ -160,7 +133,7 @@ func TestFailedSaveKeepsBlockEntities(t *testing.T) {
 	d, db = open()
 	defer func() { _ = db.Close() }()
 	read(t, d, "fifth")
-	store.fails.Store(-1)
+	store.Fails.Store(-1)
 	runAt(t, d, at, func(r *Region) { write(r, "sixth") })
 	if d.Close() == nil {
 		t.Error("closing with an unsaved chunk gave no error")
@@ -173,8 +146,8 @@ func TestRefusedBlockEntitiesNotSkipped(t *testing.T) {
 	d, db := openDim(t, vanillaRegistry(t), t.TempDir())
 	defer func() { _ = db.Close() }()
 	defer func() { _ = d.Close() }()
-	store := &failingStore{DB: db}
-	store.fails.Store(1)
+	store := &regtest.FailingStore{DB: db}
+	store.Fails.Store(1)
 	d.conf.Store = store
 	c := &Chunk{d: d, pos: mcdb.ChunkPos{70, 70}}
 	save := func(col *chunk.Column) *chunkSave { return &chunkSave{c: c, col: *col, seq: saveSeq.Add(1)} }

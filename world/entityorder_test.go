@@ -5,13 +5,17 @@ import (
 	"testing"
 
 	"github.com/go-gl/mathgl/mgl32"
+
 	"github.com/helix-bedrock/world/chunk"
 	"github.com/helix-bedrock/world/mcdb"
 )
 
 // orderWorld counts, for entities in one ticking chunk, the order their Input and Flight ran in.
 type orderWorld struct {
-	*strayWorld
+	t *testing.T
+	d *Dimension
+	// ticks is the chunk; the next one east is loaded and does not tick.
+	ticks           mcdb.ChunkPos
 	inputs, flights []uint64
 }
 
@@ -19,13 +23,35 @@ type orderWorld struct {
 // any tick's count of entities, as after many came and went: the projectiles then fly in the
 // order of the entities' ticks (Region.flightOrder).
 func openOrderWorld(t *testing.T) *orderWorld {
-	w := &orderWorld{strayWorld: openStrayWorld(t, t.TempDir(), nil)}
+	t.Helper()
+	d, db := openDim(t, vanillaRegistry(t), t.TempDir())
+	t.Cleanup(func() { _ = db.Close() })
+	t.Cleanup(func() { _ = d.Close() })
+	w := &orderWorld{t: t, d: d, ticks: mcdb.ChunkPos{4, 0}}
+	d.KeepLoaded(Chunks(mcdb.ChunkPos{5, 0}), false)
+	d.KeepLoaded(Chunks(w.ticks), true)
+	waitFor(t, "the ticking chunk", func() bool {
+		ok := false
+		w.run(func(r *Region) { ok, _ = r.ChunkTicked(w.ticks) })
+		return ok
+	})
 	for _, l := range []*slotList{&w.d.sched.owners, &w.d.sched.flyers} {
 		l.mu.Lock()
 		l.size += 100
 		l.mu.Unlock()
 	}
 	return w
+}
+
+// run runs fn in the region of the chunk.
+func (w *orderWorld) run(fn func(r *Region)) { w.t.Helper(); runAt(w.t, w.d, w.ticks, fn) }
+
+// pass waits for a few whole ticks.
+func (w *orderWorld) pass() {
+	w.t.Helper()
+	for range 5 {
+		w.run(func(*Region) {})
+	}
 }
 
 // add adds an entity of the runtime ID at x to the world.
@@ -115,33 +141,4 @@ func TestLoadedOrder(t *testing.T) {
 		t.Errorf("saved %+v, want 2, 3, 4", saved)
 	}
 	w.check("loaded", 1, 4, 3, 2)
-}
-
-// TestCrossingWaits checks that an entity that moves to another chunk in its tick stays in the
-// lists of the one it left until the entities have ticked.
-func TestCrossingWaits(t *testing.T) {
-	w := openStrayWorld(t, t.TempDir(), nil)
-	var before, after int
-	done := make(chan struct{})
-	stage := 0
-	w.d.AddEntity(EntityConfig{
-		UniqueID: 9, RuntimeID: 9, Pos: mgl32.Vec3{70, 0, 8.5},
-		Input: func(e *Entity) {
-			if stage == 0 {
-				e.Apply(Movement{Pos: mgl32.Vec3{85, 0, 8.5}})
-			}
-		},
-		Flight: func(e *Entity) {
-			if stage == 0 {
-				before = len(e.Region().AppendEntitiesIn(nil, 65, 1, 79, 15))
-				after = len(e.Region().AppendEntitiesIn(nil, 81, 1, 95, 15))
-				stage = 1
-				close(done)
-			}
-		},
-	})
-	<-done
-	if before != 1 || after != 0 {
-		t.Fatalf("during the tick: %d in the old chunk and %d in the new, want 1 and 0", before, after)
-	}
 }

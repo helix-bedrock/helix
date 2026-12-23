@@ -4,7 +4,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/world/mcdb"
 )
 
@@ -104,46 +103,4 @@ func TestMergeWaitsForAbsorbedNeighbour(t *testing.T) {
 			t.Errorf("section %v is not in the region of the section beside it", s)
 		}
 	}
-}
-
-// An entity added right after its chunk is kept loaded stays, though nobody owned the section
-// yet: both go to one region, in the order asked for. Two regions may tick in any order, and an
-// entity that comes first leaves with its chunk before the hold is there.
-func TestEntityAfterKeepLoadedStays(t *testing.T) {
-	reg := vanillaRegistry(t)
-	d, db := openDim(t, reg, t.TempDir())
-	defer func() { _ = db.Close() }()
-	defer func() { _ = d.Close() }()
-	still, ok := d.Hold() // nothing ticks between the two
-	if !ok {
-		t.Fatal("no hold")
-	}
-	hold := d.KeepLoaded(Box(0, 0, 15, 15), true)
-	defer hold.Release()
-	e := d.AddEntity(EntityConfig{UniqueID: 1, RuntimeID: 1, Pos: mgl32.Vec3{8, 0, 8}})
-	if n := len(d.Regions()); n != 1 {
-		t.Errorf("%d regions for one chunk, want 1", n)
-	}
-	still.Release()
-	runAt(t, d, mcdb.ChunkPos{}, func(r *Region) {
-		if e.Region() != r {
-			t.Error("the entity is not in the region of its chunk")
-		}
-	})
-}
-
-// A ticket released before its region ever ticked leaves nothing behind: the sections claimed
-// for it have no owner again.
-func TestReleasedTicketLeavesNoRegion(t *testing.T) {
-	reg := vanillaRegistry(t)
-	d, db := openDim(t, reg, t.TempDir())
-	defer func() { _ = db.Close() }()
-	defer func() { _ = d.Close() }()
-	still, ok := d.Hold()
-	if !ok {
-		t.Fatal("no hold")
-	}
-	d.KeepLoaded(Box(0, 0, 1000, 15), true).Release()
-	still.Release()
-	waitFor(t, "every region to end", func() bool { return len(d.Regions()) == 0 })
 }
