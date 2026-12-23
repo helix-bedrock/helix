@@ -723,6 +723,13 @@ func (o *Mob) endTrade() {
 	o.m.SetTradingPlayer(behavior.NoID)
 }
 
+// traderHere reports whether the villager of the player's trade window is in the player's region: one of them
+// may have gone to another since the window was last looked at. Runs: the player's region.
+func (p *Player) traderHere() bool {
+	o := p.window.trader
+	return o != nil && o.entity != nil && p.entity != nil && p.entity.Region() != nil && o.entity.Region() == p.entity.Region()
+}
+
 // closeTrade closes the window of the player trading with the villager.
 func (o *Mob) closeTrade() {
 	if o.trades == nil || o.trades.player == nil {
@@ -730,6 +737,10 @@ func (o *Mob) closeTrade() {
 	}
 	p := o.trades.player
 	o.endTrade()
+	if p.entity == nil || p.entity.Region() != o.entity.Region() {
+		// One who just moved to another region closes its window itself on its next tick.
+		return
+	}
 	if p.window.kind == ContainerTrade && p.window.trader == o {
 		p.CloseWindow()
 	}
@@ -753,7 +764,7 @@ func (p *Player) craftTrade(netID uint32, times uint8, auto bool) uint8 {
 		return protocol.ItemStackResponseStatusRequestAlreadyInProgress
 	}
 	o := p.window.trader
-	if o == nil || o.trades == nil || o.gone || o.m.Dead() {
+	if !p.traderHere() || o.trades == nil || o.gone || o.m.Dead() {
 		return protocol.ItemStackResponseStatusInvalidCraftRequest
 	}
 	times = max(times, 1)

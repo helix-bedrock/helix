@@ -1098,16 +1098,14 @@ func (p *Player) leaveChest(r *world.Region, serverSide bool) {
 	cart, boat := w.cart, w.boat
 	p.closeWindow(r, serverSide)
 	if boat != nil {
-		if cr := boat.entity.Region(); boat.chest != nil && cr != nil && (r == nil || cr == r) {
-			boat.chest.removeViewer(cr, p)
+		if c := boat.chest; c != nil {
+			p.runWith(boat.entity, func(o *world.Region) { c.removeViewer(o, p) })
 		}
 		return
 	}
 	if cart != nil {
-		if cart.chest != nil {
-			if cr := cart.entity.Region(); cr != nil && (r == nil || cr == r) {
-				cart.chest.removeViewer(cr, p)
-			}
+		if c := cart.chest; c != nil {
+			p.runWith(cart.entity, func(o *world.Region) { c.removeViewer(o, p) })
 		}
 		return
 	}

@@ -191,7 +191,11 @@ func (p *Player) openWindowState(r *world.Region, o *windowOpening) {
 func (p *Player) closeWindow(r *world.Region, serverSide bool) {
 	w := &p.window
 	was := *w
-	was.horse.leaveHorse(p)
+	if o := was.horse; o != nil {
+		p.runWith(o.entity, func(*world.Region) { o.leaveHorse(p) })
+	}
+	// Read before the window forgets its villager. One in another region ends the trade itself (tickTrades).
+	tradeHere := p.traderHere()
 	w.open, w.kind, w.inv, w.cart, w.boat, w.trader, w.horse = false, ContainerNone, nil, nil, nil, nil, nil
 	w.menu, w.menuOpenIn, w.station = nil, 0, ""
 	if was.open || !serverSide {
@@ -200,7 +204,7 @@ func (p *Player) closeWindow(r *world.Region, serverSide bool) {
 	if was.menu != nil {
 		p.leaveMenu(r, was.menu)
 	}
-	if was.trader != nil && was.trader.trades != nil && was.trader.trades.player == p {
+	if tradeHere && was.trader.trades != nil && was.trader.trades.player == p {
 		was.trader.endTrade()
 	}
 	p.inventory.open = nil
@@ -210,6 +214,21 @@ func (p *Player) closeWindow(r *world.Region, serverSide bool) {
 	if g := p.s.game; was.open && g.containerCloseEv.Has() {
 		e := ContainerCloseEvent{Player: p, Region: r, Kind: was.kind, Pos: was.pos, Inventory: was.inv, Menu: was.menu}
 		g.containerCloseEv.fire(&e)
+	}
+}
+
+// runWith runs fn on the region of e, whose window the player leaves: at once if the player is in it too, else
+// on e's next tick. Nothing runs if e is in no region. Runs: the player's region.
+func (p *Player) runWith(e *world.Entity, fn func(r *world.Region)) {
+	if e == nil {
+		return
+	}
+	switch r := e.Region(); {
+	case r == nil:
+	case p.entity != nil && p.entity.Region() == r:
+		fn(r)
+	default:
+		e.Do(func(r *world.Region, _ *world.Entity) { fn(r) })
 	}
 }
 
