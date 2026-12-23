@@ -2,7 +2,6 @@ package mob
 
 import (
 	"math"
-	"slices"
 
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/definition"
@@ -74,7 +73,7 @@ func (m *Mob) HasHealth() bool { return true }
 func (m *Mob) Targetable() bool { return !m.flags.Has(behavior.FlagCannotTarget) }
 
 // Monster reports the hostile-kind component that peaceful removes.
-func (m *Mob) Monster() bool { return slices.Contains(m.families, "monster") }
+func (m *Mob) Monster() bool { return m.monster }
 
 // ArmourCoverage is the share of armour slots that are filled, 0 to 1.
 func (m *Mob) ArmourCoverage() float32 { return 0 }

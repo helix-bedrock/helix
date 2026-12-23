@@ -2,6 +2,7 @@ package mob
 
 import (
 	"encoding/json"
+	"slices"
 
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/component"
@@ -184,6 +185,7 @@ func (m *Mob) readAttributes(comps definition.Group) {
 			m.families = append(m.families, f.Family...)
 		}
 	}
+	m.monster = slices.Contains(m.families, "monster")
 	m.flags.Set(behavior.FlagFireImmune, comps["minecraft:fire_immune"] != nil)
 	if raw, ok := comps["minecraft:physics"]; ok {
 		var p struct {

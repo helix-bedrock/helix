@@ -76,6 +76,8 @@ type Mob struct {
 	// blends are the parents' attributes a baby blends into its first roll.
 	blends   [rollCount]attrBlend
 	families []string
+	// monster is whether families has "monster": asked for by every mob, every tick.
+	monster bool
 	// molangVars are the variable. variables Molang expressions set on the mob, by full
 	// lower-case name (variable.x); nil until the first one.
 	molangVars map[string]molangValue
