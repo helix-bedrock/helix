@@ -37,3 +37,30 @@ func TestCoveredGround(t *testing.T) {
 		}
 	})
 }
+// TestBuddingAmethystGrows checks that every side goes through the stages to a cluster that faces away,
+// and that water a bud grows in stays.
+func TestBuddingAmethystGrows(t *testing.T) {
+	inWood(t, func(w wood) {
+		pos := cube.Pos{8, 30, 8}
+		regiontest.SetNamed(t, w.blocks, w.r, pos, blockname.BuddingAmethyst, nil)
+		regiontest.SetNamed(t, w.blocks, w.r, pos.Side(cube.FaceUp), blockname.Water, nil)
+		seen := map[string]bool{}
+		for range 2000 {
+			w.tick(pos)
+			b, _ := w.r.Block(pos.Side(cube.FaceEast), 0)
+			seen[w.blocks.Name(b)] = true
+		}
+		for face := cube.FaceDown; face <= cube.FaceEast; face++ {
+			b, _ := w.r.Block(pos.Side(face), 0)
+			if states := w.blocks.States(b); w.blocks.Name(b) != blockname.AmethystCluster || states[statename.BlockFace] != face.String() {
+				t.Errorf("side %v is %s %v", face, w.blocks.Name(b), states)
+			}
+		}
+		if len(seen) != 5 {
+			t.Errorf("stages seen: %v", seen)
+		}
+		if b, _ := w.r.Block(pos.Side(cube.FaceUp), 1); w.blocks.Name(b) != blockname.Water {
+			t.Errorf("the water went: %s", w.blocks.Name(b))
+		}
+	})
+}

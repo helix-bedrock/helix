@@ -104,3 +104,73 @@ func (t *Ticker) nyliumTick(r *world.Region, pos cube.Pos) {
 		t.change(r, Fade, pos, pos, t.myceliumKit.netherrack)
 	}
 }
+
+// Budding amethyst growing its buds, matching BDS 1.26.70 (read in the code, the rates measured): in
+// 1 of 5 random ticks it takes one of its six sides. Air or water there becomes a small bud, and a
+// bud that grows from this side its next stage, up to the cluster.
+
+// amethystOdds is the 1 in N roll of a random tick that grows a bud.
+const amethystOdds = 5
+
+// amethystStages are a bud's stages, from the first to the last.
+var amethystStages = [...]string{blockname.SmallAmethystBud, blockname.MediumAmethystBud, blockname.LargeAmethystBud, blockname.AmethystCluster}
+
+// amethystKit holds the buds by stage and by the face of the budding amethyst they grow from.
+type amethystKit struct {
+	buds [len(amethystStages)][cube.FaceEast + 1]uint32
+}
+
+// newAmethystKit finds the buds and gives budding amethyst its kind. A bud missing from the game data
+// leaves budding amethyst without one: nothing grows.
+func (t *Ticker) newAmethystKit() *amethystKit {
+	b, k := t.blocks, &amethystKit{}
+	for stage, name := range amethystStages {
+		states, ok := b.Block(name)
+		if !ok {
+			return k
+		}
+		turned := map[string]any{}
+		for key, v := range b.States(states) {
+			turned[key] = v
+		}
+		for face := range k.buds[stage] {
+			if _, named := turned[statename.BlockFace]; named {
+				turned[statename.BlockFace] = cube.Face(face).String()
+			} else {
+				turned[statename.FacingDirection] = int32(face) //nolint:gosec // 0 to 5
+			}
+			if k.buds[stage][face], ok = b.StateID(name, turned); !ok {
+				return k
+			}
+		}
+	}
+	if id, ok := b.Block(blockname.BuddingAmethyst); ok {
+		t.info[id].kind = kindBuddingAmethyst
+	}
+	return k
+}
+
+// amethystTick is budding amethyst's random tick.
+func (t *Ticker) amethystTick(r *world.Region, pos cube.Pos) {
+	rng := t.rng(r)
+	if rng.IntN(amethystOdds) != 0 {
+		return
+	}
+	face := cube.Face(rng.IntN(int(cube.FaceEast) + 1))
+	at := pos.Side(face)
+	there, ok := r.Block(at, 0)
+	if !ok {
+		return
+	}
+	buds := &t.amethystKit.buds
+	if there == t.blocks.Air() || t.blocks.Properties(there).Material == materialWater {
+		t.change(r, Grow, pos, at, buds[0][face])
+		return
+	}
+	for stage := range len(buds) - 1 {
+		if there == buds[stage][face] {
+			t.change(r, Grow, pos, at, buds[stage+1][face])
+			return
+		}
+	}
+}

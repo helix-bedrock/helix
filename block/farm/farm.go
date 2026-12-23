@@ -118,6 +118,8 @@ const (
 	// kindMycelium is mycelium, which dies and spreads; kindNylium nylium, which dies.
 	kindMycelium
 	kindNylium
+	// kindBuddingAmethyst is budding amethyst, which grows buds.
+	kindBuddingAmethyst
 	// kindLeaves is leaves with update_bit that a player did not place: they may decay.
 	kindLeaves
 	// kindCoralBlock is a live block of coral.
@@ -235,6 +237,8 @@ type Ticker struct {
 	chorusKit *chorusKit
 	// myceliumKit holds what mycelium and nylium need.
 	myceliumKit *myceliumKit
+	// amethystKit holds the amethyst buds.
+	amethystKit *amethystKit
 	// leafParts is each state's part in leaves decaying.
 	leafParts []leafPart
 	// support says which block faces hold things; nil for none.
@@ -335,6 +339,7 @@ func NewTicker(reg *registry.Registry, fall FallFunc, next world.BlockTicker) *T
 	t.eyeblossomKit = t.newEyeblossomKit()
 	t.chorusKit = t.newChorusKit()
 	t.leafParts = t.newLeafParts()
+	t.amethystKit = t.newAmethystKit()
 	t.myceliumKit = t.newMyceliumKit()
 	return t
 }
@@ -433,6 +438,8 @@ func (t *Ticker) RandomTick(r *world.Region, pos cube.Pos, block uint32, layer u
 			t.myceliumTick(r, pos)
 		case kindNylium:
 			t.nyliumTick(r, pos)
+		case kindBuddingAmethyst:
+			t.amethystTick(r, pos)
 		case kindLeaves:
 			t.leavesTick(r, pos, block)
 		case kindVine:
