@@ -320,11 +320,9 @@ func TestMobSpawnEvents(t *testing.T) {
 	eventually(t, "the parents shown", func() bool { return added(entityname.Cow) >= 3 })
 	wheat := hold(blockname.Wheat, 2)
 	interact(mum, wheat)
-	time.Sleep(200 * time.Millisecond)
+	eventually(t, "the mother fed", func() bool { return held().Count == 1 })
 	interact(dad, wheat)
-	if it := held(); !it.Empty() {
-		t.Fatalf("%d wheat left after feeding both", it.Count)
-	}
+	eventually(t, "the father fed", func() bool { return held().Empty() })
 	if e := wait(player.SpawnBreeding, 1); e.Cancelled() || !e.baby {
 		t.Errorf("the birth heard as %+v", e)
 	}
