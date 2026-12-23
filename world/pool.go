@@ -41,8 +41,11 @@ const (
 	// prioView is a chunk players are shown but that does not tick, one player's
 	// after another's and nearer first (see viewPriority).
 	prioView
-	// prioNeeded is work something waits on to go on: chunks held loaded
-	// (simulation zones, tickets, RunAt) and block entities being opened.
+	// prioZone is a chunk players' simulation zones hold loaded, nearer to its player first,
+	// and before those what players who join wait for (see Viewer.zonePriority).
+	prioZone
+	// prioNeeded is work something waits on to go on: chunks tickets and RunAt hold loaded and
+	// block entities being opened.
 	prioNeeded
 )
 
@@ -55,8 +58,14 @@ const (
 
 // viewPriority is prioView for a chunk dist2 (squared chunks) from a player whose view has
 // turn turn (see Viewer.nextTurn): earlier turns first, and in a turn the nearer chunk.
-func viewPriority(turn, dist2 int64) priority {
-	return prioView - priority(min(turn, maxTurn)<<distBits+min(max(dist2, 0), 1<<distBits-1))
+func viewPriority(turn, dist2 int64) priority { return prioView - behind(turn, dist2) }
+
+// zonePriority is viewPriority for a chunk a simulation zone holds (see Viewer.zonePriority).
+func zonePriority(turn, dist2 int64) priority { return prioZone - behind(turn, dist2) }
+
+// behind is how far below the most urgent of its kind a chunk of turn turn and distance dist2 is.
+func behind(turn, dist2 int64) priority {
+	return priority(min(turn, maxTurn)<<distBits + min(max(dist2, 0), 1<<distBits-1))
 }
 
 // oldestEvery is how often a worker takes the oldest ready chain instead of
@@ -80,6 +89,16 @@ type chain struct {
 type poolJob struct {
 	fn   func()
 	prio priority
+	// load marks the load of a chunk, whose priority follows the players (reorder).
+	load bool
+}
+
+// loadOrder is how urgent the load of the chunk at pos is now that a player moved. atLeast
+// leaves a load that is more urgent as it is: others wait for it too.
+type loadOrder struct {
+	pos     mcdb.ChunkPos
+	prio    priority
+	atLeast bool
 }
 
 type fifoEntry struct {
@@ -102,13 +121,18 @@ func newPool(n int) *pool {
 
 // do queues job for the chunk at pos.
 func (p *pool) do(pos mcdb.ChunkPos, prio priority, job func()) {
+	p.queue(pos, poolJob{fn: job, prio: prio})
+}
+
+// queue queues j for the chunk at pos.
+func (p *pool) queue(pos mcdb.ChunkPos, j poolJob) {
 	p.mu.Lock()
 	c, ok := p.chains[pos]
 	if !ok {
 		c = p.newChain(pos)
 	}
-	c.jobs = append(c.jobs, poolJob{fn: job, prio: prio})
-	p.raiseLocked(c, prio)
+	c.jobs = append(c.jobs, j)
+	p.raiseLocked(c, j.prio)
 	if !c.busy && c.idx < 0 {
 		p.push(c)
 	}
@@ -136,6 +160,36 @@ func (p *pool) raiseLocked(c *chain, prio priority) {
 	c.prio = prio
 	if c.idx >= 0 {
 		heap.Fix(&p.ready, c.idx)
+	}
+}
+
+// reorder gives the queued loads of the chunks in list their new priorities, lower ones too: a
+// player who flies leaves chunks behind, and those ahead must not wait for them.
+func (p *pool) reorder(list []loadOrder) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	for _, o := range list {
+		c, ok := p.chains[o.pos]
+		if !ok || len(c.jobs) == 0 {
+			continue
+		}
+		if o.atLeast {
+			p.raiseLocked(c, o.prio)
+			continue
+		}
+		top := priority(-1 << 62)
+		for i := range c.jobs {
+			if c.jobs[i].load {
+				c.jobs[i].prio = o.prio
+			}
+			top = max(top, c.jobs[i].prio)
+		}
+		if top != c.prio {
+			c.prio = top
+			if c.idx >= 0 {
+				heap.Fix(&p.ready, c.idx)
+			}
+		}
 	}
 }
 

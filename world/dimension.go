@@ -151,6 +151,10 @@ const (
 	chunksPerTick = 16
 	// maxWaiting is how many chunk loads a player may have outstanding.
 	maxWaiting = 64
+	// longestTurn is how many chunks a player's view may ask for before the others have their
+	// turn (Viewer.nextTurn): some two views of 8 chunks. A view of 32 chunks takes several
+	// turns, or it would hold up everyone who joins for as long as 3,200 new chunks take to make.
+	longestTurn = 512
 	// maxSectionShift keeps sections within a sane size.
 	maxSectionShift = 10
 )
@@ -546,7 +550,7 @@ func (d *Dimension) postViewer(v *Viewer, fn func(*Region)) {
 // want registers v as waiting for the encoded chunk at pos and starts
 // making it if nobody has.
 func (d *Dimension) want(pos mcdb.ChunkPos, v *Viewer) {
-	prio := viewPriority(v.nextTurn(), dist2(pos, v.lastCentre))
+	prio := viewPriority(v.nextTurn(), v.loadDist(pos))
 	d.loadMu.Lock()
 	d.waiters[pos] = append(d.waiters[pos], v)
 	start := !d.pending[pos]
@@ -651,7 +655,7 @@ func (d *Dimension) encodedUnloaded(c *Chunk, nc *NetChunk, version uint64) {
 // poolLoad queues a load of the chunk at pos: whole as load l for a region that holds it, or
 // with a nil l only as far as players are shown it.
 func (d *Dimension) poolLoad(pos mcdb.ChunkPos, prio priority, l *chunkLoad) {
-	d.pool.do(pos, prio, func() {
+	d.pool.queue(pos, poolJob{prio: prio, load: true, fn: func() {
 		defer d.sched.recovered(d.log)
 		switch {
 		case l != nil && l.start():
@@ -661,7 +665,7 @@ func (d *Dimension) poolLoad(pos mcdb.ChunkPos, prio priority, l *chunkLoad) {
 		case d.wanted(pos):
 			d.loadView(pos)
 		}
-	})
+	}})
 }
 
 // load runs on a worker: it reads the chunk, or generates it, encodes it for the network if a

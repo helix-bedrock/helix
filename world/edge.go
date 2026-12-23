@@ -62,7 +62,7 @@ func (r *Region) holdEdge(v *Viewer) {
 	for _, pos := range v.edge {
 		if _, ok := v.held[pos]; !ok {
 			v.held[pos] = false
-			r.hold(pos)
+			r.holdAs(pos, v.zonePriority(pos))
 		}
 	}
 	for pos, sim := range v.held {

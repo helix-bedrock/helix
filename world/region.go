@@ -471,9 +471,15 @@ func (r *Region) owns(pos mcdb.ChunkPos) bool {
 }
 
 // hold keeps the chunk at pos loaded, claiming its section.
-func (r *Region) hold(pos mcdb.ChunkPos) {
+func (r *Region) hold(pos mcdb.ChunkPos) { r.holdAs(pos, prioNeeded) }
+
+// holdAs is hold with its load at least prio urgent.
+func (r *Region) holdAs(pos mcdb.ChunkPos, prio priority) {
 	r.holds[pos]++
 	if r.holds[pos] > 1 {
+		if r.loading[pos] != nil {
+			r.d.pool.raise(pos, prio)
+		}
 		return
 	}
 	s := r.d.sectionOf(pos)
@@ -483,7 +489,7 @@ func (r *Region) hold(pos mcdb.ChunkPos) {
 		r.d.claim(r, s)
 		r.d.mu.Unlock()
 	}
-	r.request(pos)
+	r.request(pos, prio)
 }
 
 // release drops a hold; the last one unloads the chunk, saving it first if
@@ -555,30 +561,31 @@ func (r *Region) release(pos mcdb.ChunkPos) {
 	}
 }
 
-// request loads a held chunk of an owned section if it is not loaded or
+// request loads a held chunk of an owned section, prio urgent, if it is not loaded or
 // loading. A chunk in a section another region owns waits for the merge.
-func (r *Region) request(pos mcdb.ChunkPos) {
+func (r *Region) request(pos mcdb.ChunkPos, prio priority) {
 	if _, ok := r.chunks[pos]; ok || !r.owns(pos) {
 		return
 	}
 	if l := r.loading[pos]; l != nil && l.keep() {
+		r.d.pool.raise(pos, prio)
 		return
 	}
-	r.startLoad(pos)
+	r.startLoad(pos, prio)
 }
 
 // startLoad has a worker load the chunk at pos for the region.
-func (r *Region) startLoad(pos mcdb.ChunkPos) {
+func (r *Region) startLoad(pos mcdb.ChunkPos, prio priority) {
 	l := new(chunkLoad)
 	r.loading[pos] = l
-	r.d.poolLoad(pos, prioNeeded, l)
+	r.d.poolLoad(pos, prio, l)
 }
 
 // requestMissing requests every held chunk not loaded, after the region
 // took over sections.
 func (r *Region) requestMissing() {
 	for pos := range r.holds {
-		r.request(pos)
+		r.request(pos, prioNeeded)
 	}
 }
 
@@ -674,7 +681,7 @@ func (r *Region) produce(pos mcdb.ChunkPos, prio priority) {
 		return
 	}
 	if r.holds[pos] > 0 && r.owns(pos) {
-		r.startLoad(pos)
+		r.startLoad(pos, prioNeeded)
 		return
 	}
 	r.d.poolLoad(pos, prio, nil)

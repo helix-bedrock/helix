@@ -76,6 +76,10 @@ type Viewer struct {
 	readyDone bool
 	unflushed bool
 	scratch   []mcdb.ChunkPos
+	orders    []loadOrder // scratch of reorderLoads
+	// heading is how far its last move to another chunk took it, zero for one as far as its
+	// view.
+	heading mcdb.ChunkPos
 	// edge are the chunks held beside the zone, the ring holdEdge works out.
 	edge []mcdb.ChunkPos
 	// touched are the chunks of the view past the ring held because something read or wrote
@@ -358,6 +362,10 @@ func (r *Region) dropViewer(v *Viewer) {
 // simulation zone of radius sim is held, with what its blocks reach (holdEdge), and the rest
 // released.
 func (r *Region) rezone(v *Viewer, centre mcdb.ChunkPos, radius, sim int32) {
+	v.heading = mcdb.ChunkPos{}
+	if v.lastRadius >= 0 && dist2(centre, v.lastCentre) <= int64(radius)*int64(radius) {
+		v.heading = mcdb.ChunkPos{centre[0] - v.lastCentre[0], centre[1] - v.lastCentre[1]}
+	}
 	v.lastCentre, v.lastRadius = centre, radius
 	v.netMu.Lock()
 	for pos := range v.known {
@@ -386,7 +394,7 @@ func (r *Region) rezone(v *Viewer, centre mcdb.ChunkPos, radius, sim int32) {
 	for _, pos := range v.scratch {
 		inSim[pos] = true
 		if _, ok := v.held[pos]; !ok {
-			r.hold(pos)
+			r.holdAs(pos, v.zonePriority(pos))
 		}
 		v.held[pos] = true
 		r.wakeEntities(pos)
@@ -398,6 +406,54 @@ func (r *Region) rezone(v *Viewer, centre mcdb.ChunkPos, radius, sim int32) {
 	}
 	r.holdEdge(v)
 	r.shuffleZone(v)
+	r.reorderLoads(v)
+}
+
+// loadDist is the squared distance in chunks of pos from v for the order chunks are loaded in:
+// one behind a moving player counts as past its view, so it comes after all those ahead.
+func (v *Viewer) loadDist(pos mcdb.ChunkPos) int64 {
+	d := dist2(pos, v.lastCentre)
+	if (pos[0]-v.lastCentre[0])*v.heading[0]+(pos[1]-v.lastCentre[1])*v.heading[1] < 0 {
+		d += int64(v.lastRadius) * int64(v.lastRadius)
+	}
+	return d
+}
+
+// zonePriority is how urgent v needs the chunk at pos, which it holds loaded. The chunks a player
+// who joins waits for to be spawned come first, one player's after another's so that the first
+// need not wait for the last; then the nearest to any player.
+func (v *Viewer) zonePriority(pos mcdb.ChunkPos) priority {
+	turn := int64(maxTurn)
+	if sim := int64(v.d.conf.SimulationDistance); !v.readyDone && dist2(pos, v.lastCentre) <= sim*sim {
+		turn = int64(min(v.id, maxTurn-1)) //nolint:gosec // below maxTurn
+	}
+	return zonePriority(turn, v.loadDist(pos))
+}
+
+// reorderLoads puts the loads under way for v in the order of their distance (loadDist) to where
+// it is now. They were asked for as it came by, and a player who flies faster than chunks are made
+// would otherwise get those about to leave its view first, and those ahead when it has passed
+// them too.
+func (r *Region) reorderLoads(v *Viewer) {
+	if len(r.loading) == 0 && len(v.waiting) == 0 {
+		return
+	}
+	v.orders = v.orders[:0]
+	if len(r.loading) > 0 {
+		for pos := range v.held {
+			if r.loading[pos] != nil {
+				v.orders = append(v.orders, loadOrder{pos: pos, prio: v.zonePriority(pos), atLeast: r.holds[pos] > 1})
+			}
+		}
+	}
+	r.d.loadMu.Lock()
+	for pos := range v.waiting {
+		if r.loading[pos] == nil {
+			v.orders = append(v.orders, loadOrder{pos: pos, prio: viewPriority(v.turn, v.loadDist(pos)), atLeast: len(r.d.waiters[pos]) > 1})
+		}
+	}
+	r.d.loadMu.Unlock()
+	r.d.pool.reorder(v.orders)
 }
 
 // ViewerChunkZone reports where the chunk at pos stands for the viewer: sent when its
@@ -456,12 +512,13 @@ func (r *Region) encodeAhead(v *Viewer) {
 // before those of the next, so they fill one player's view after another's. Filling them all at
 // once would need the terrain around every one of them at the same time: more than a generator
 // keeps, and with ten players joining far apart each chunk was generated twelve times over. A
-// turn is two views' worth of chunks, so a player who flies on and on lets the others through.
-// The zones that tick come before every view (prioNeeded). Runs: owner of v's region.
+// turn is two views' worth of chunks, longestTurn at most, so a player who flies on and on, or
+// sees very far, lets the others through.
+// The zones that tick come before every view (prioZone). Runs: owner of v's region.
 func (v *Viewer) nextTurn() int64 {
 	if v.turnLeft <= 0 {
 		side := 2*int64(v.lastRadius) + 1
-		v.turn, v.turnLeft = v.d.viewTurns.Add(1), 2*side*side
+		v.turn, v.turnLeft = v.d.viewTurns.Add(1), min(2*side*side, longestTurn)
 	}
 	v.turnLeft--
 	return v.turn
