@@ -86,6 +86,7 @@ func effectOver(by *plugin.Owner, e, below *Effect) {
 	e.Resist = over2r(by, e.Resist, below.Resist)
 	e.Added = over2(by, e.Added, below.Added)
 	e.Removed = over1(by, e.Removed, below.Removed)
+	e.Expired = over1(by, e.Expired, below.Expired)
 	e.Tick = over3(by, e.Tick, below.Tick)
 	e.Apply = over3(by, e.Apply, below.Apply)
 	e.Died = over2(by, e.Died, below.Died)
