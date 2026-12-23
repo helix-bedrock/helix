@@ -42,7 +42,7 @@ func (stopServer) Run(src command.Source, out *command.Output) {
 		return
 	}
 	if !h.StopServer() {
-		out.Fail("commands.generic.exception")
+		out.Fail(command.KeyException)
 		return
 	}
 	out.Succeed()
@@ -195,7 +195,7 @@ func (c changeCheats) Run(src command.Source, out *command.Output) {
 func (c changeDifficulty) Run(src command.Source, out *command.Output) {
 	d, ok := difficultyOf(c.Value)
 	if !ok {
-		out.Fail("commands.generic.syntax", "", string(c.Value), "")
+		out.Fail(command.KeySyntax, "", string(c.Value), "")
 		return
 	}
 	changeDifficultyNumber{Setting: c.Setting, Value: d}.Run(src, out)

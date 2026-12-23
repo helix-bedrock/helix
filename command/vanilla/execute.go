@@ -227,10 +227,10 @@ func (x *ExecuteRun) eachTarget(c *player.ContextSource, t command.Targets, fn f
 	list := c.Targets(t.Selector)
 	if len(list) == 0 {
 		if t.Selector.Kind == "" {
-			x.Out.Fail("commands.generic.player.notFound")
+			x.Out.Fail(command.KeyNoPlayer)
 			return
 		}
-		x.Out.Fail("commands.generic.noTargetMatch")
+		x.Out.Fail(command.KeyNoTarget)
 		return
 	}
 	for _, target := range list {
@@ -303,7 +303,7 @@ func (e executeIn) Step(x *ExecuteRun, c *player.ContextSource) {
 	}
 	to := h.DimensionNamed(string(e.Dimension))
 	if to == nil {
-		x.Out.Fail("commands.generic.exception")
+		x.Out.Fail(command.KeyException)
 		return
 	}
 	pos := c.Position()

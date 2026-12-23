@@ -527,8 +527,8 @@ const (
 	KeyNum = "commands.generic.num.invalid"
 	// KeyNoTarget is a selector nothing matches.
 	KeyNoTarget = "commands.generic.noTargetMatch"
-	// keyNoPlayer is a player's name nobody online has.
-	keyNoPlayer = "commands.generic.player.notFound"
+	// KeyNoPlayer is a player's name nobody online has.
+	KeyNoPlayer = "commands.generic.player.notFound"
 
 	// KeyInvalidMode is a selector's m that is no game mode (param: the word typed).
 	KeyInvalidMode = "commands.gamemode.fail.invalid"

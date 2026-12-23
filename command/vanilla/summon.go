@@ -126,7 +126,7 @@ func (c summonHereFacingEntity) Run(src command.Source, out *command.Output) {
 // all the same.
 func facingTarget(out *command.Output, t command.TargetsOrNone) facingRule {
 	if len(t.List) == 0 {
-		out.Fail("commands.generic.noTargetMatch")
+		out.Fail(command.KeyNoTarget)
 		return keepRotation
 	}
 	if at, ok := lookTarget(out, command.Targets(t)); ok {

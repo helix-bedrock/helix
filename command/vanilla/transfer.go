@@ -33,7 +33,7 @@ func (c transfer) Run(src command.Source, out *command.Output) {
 	}
 	switch {
 	case !ok:
-		out.Fail("commands.generic.player.notFound")
+		out.Fail(command.KeyNoPlayer)
 	case c.Port.Value < 0 || c.Port.Value > math.MaxUint16:
 		out.Fail("commands.transferserver.invalid.port")
 	default:

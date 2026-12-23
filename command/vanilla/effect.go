@@ -162,7 +162,7 @@ type effectHolder interface {
 // commands.effect.failure.notAMob.
 func onEachHolder(src command.Source, out *command.Output, targets []command.Target, fn func(h effectHolder) (key string, params []string, ok bool)) {
 	if len(targets) == 0 {
-		out.Fail("commands.generic.noTargetMatch")
+		out.Fail(command.KeyNoTarget)
 		return
 	}
 	for _, t := range targets {

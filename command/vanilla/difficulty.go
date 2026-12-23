@@ -42,7 +42,7 @@ func difficultyOf(name command.Difficulty) (int32, bool) {
 func (c difficultyByName) Run(src command.Source, out *command.Output) {
 	d, ok := difficultyOf(c.Difficulty)
 	if !ok {
-		out.Fail("commands.generic.syntax", "", string(c.Difficulty), "")
+		out.Fail(command.KeySyntax, "", string(c.Difficulty), "")
 		return
 	}
 	setDifficulty(src, out, d)

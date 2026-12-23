@@ -217,7 +217,7 @@ func lookTarget(out *command.Output, t command.Targets) (mgl32.Vec3, bool) {
 	}
 	feet, _, _, ok := player.TargetPosition(t.List[0])
 	if !ok {
-		out.Fail("commands.generic.noTargetMatch")
+		out.Fail(command.KeyNoTarget)
 		return mgl32.Vec3{}, false
 	}
 	return feet.Add(mgl32.Vec3{0, player.TargetEyeHeight(t.List[0]), 0}), true
@@ -234,7 +234,7 @@ func victimsOf(src command.Source, out *command.Output, list []command.Target) [
 		}
 	}
 	if len(list) == 0 {
-		out.Fail("commands.generic.noTargetMatch")
+		out.Fail(command.KeyNoTarget)
 	}
 	return list
 }
@@ -288,7 +288,7 @@ func tpEntity(src command.Source, out *command.Output, list []command.Target, de
 	to := dest.List[0]
 	feet, _, dim, ok := player.TargetPosition(to)
 	if !ok {
-		out.Fail("commands.generic.noTargetMatch")
+		out.Fail(command.KeyNoTarget)
 		return
 	}
 	victims := victimsOf(src, out, list)

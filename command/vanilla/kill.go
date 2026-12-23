@@ -39,7 +39,7 @@ func (c killOverload) Run(src command.Source, out *command.Output) {
 	}
 	if len(names) == 0 {
 		if !creative {
-			out.Fail("commands.generic.noTargetMatch")
+			out.Fail(command.KeyNoTarget)
 		}
 		return
 	}

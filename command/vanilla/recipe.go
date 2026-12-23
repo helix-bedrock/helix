@@ -110,7 +110,7 @@ func (c recipeTake) Run(src command.Source, out *command.Output) {
 func recipePlayers(out *command.Output, targets []command.Target) ([]*player.Player, bool) {
 	list, ok := onlyPlayers(out, targets)
 	if len(targets) == 0 {
-		out.Fail("commands.generic.player.notFound")
+		out.Fail(command.KeyNoPlayer)
 	}
 	return list, ok
 }

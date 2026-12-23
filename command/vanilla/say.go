@@ -152,7 +152,7 @@ type kick struct {
 // Run disconnects the players, showing them the reason.
 func (c kick) Run(src command.Source, out *command.Output) {
 	if len(c.Name.List) == 0 {
-		out.Fail(keyNoTarget)
+		out.Fail(command.KeyNoTarget)
 		out.Fail("commands.kick.not.found", c.Name.Selector.String())
 		return
 	}

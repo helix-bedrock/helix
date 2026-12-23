@@ -56,7 +56,7 @@ func eachVictim(src command.Source, t command.Targets, out *command.Output, fn f
 		})
 	}
 	if !found {
-		out.Fail("commands.generic.noTargetMatch")
+		out.Fail(command.KeyNoTarget)
 		return
 	}
 	out.Success(done, param)

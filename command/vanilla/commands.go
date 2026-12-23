@@ -139,7 +139,7 @@ func players(targets []command.Target) []*player.Player {
 // when there is none or one is not a player.
 func onlyPlayers(out *command.Output, targets []command.Target) ([]*player.Player, bool) {
 	if len(targets) == 0 {
-		out.Fail(keyNoTarget)
+		out.Fail(command.KeyNoTarget)
 		return nil, false
 	}
 	list := players(targets)
@@ -173,7 +173,7 @@ func twoDecimals(v float32) string { return strconv.FormatFloat(float64(v), 'f',
 // empty key gives no line.
 func onEach(src command.Source, out *command.Output, targets []*player.Player, fn func(p *player.Player) (key string, params []string, ok bool)) {
 	if len(targets) == 0 {
-		out.Fail("commands.generic.noTargetMatch")
+		out.Fail(command.KeyNoTarget)
 		return
 	}
 	runner, isPlayer := player.SourcePlayer(src)

@@ -51,7 +51,7 @@ type tagList struct {
 // Run puts the tag on the targets or takes it off, counting those it changed.
 func (c tagChange) Run(_ command.Source, out *command.Output) {
 	if len(c.Entity.List) == 0 {
-		out.Fail(keyNoTarget)
+		out.Fail(command.KeyNoTarget)
 		return
 	}
 	var changed []string
@@ -79,7 +79,7 @@ func (c tagChange) Run(_ command.Source, out *command.Output) {
 func (c tagList) Run(_ command.Source, out *command.Output) {
 	list := c.Entity.List
 	if len(list) == 0 {
-		out.Fail(keyNoTarget)
+		out.Fail(command.KeyNoTarget)
 		return
 	}
 	var tags []string

@@ -112,7 +112,7 @@ func makeOperator(p *player.Player) {
 func (c opNameOverload) Run(src command.Source, out *command.Output) {
 	name := strings.TrimSpace(c.Player)
 	if strings.HasPrefix(name, "@") || name == "" {
-		out.Fail("commands.generic.noTargetMatch")
+		out.Fail(command.KeyNoTarget)
 		return
 	}
 	list, ok := operators(src, out)
@@ -158,7 +158,7 @@ func makeMember(p *player.Player) {
 func (c deopNameOverload) Run(src command.Source, out *command.Output) {
 	name := strings.TrimSpace(c.Player)
 	if strings.HasPrefix(name, "@") || name == "" {
-		out.Fail("commands.generic.noTargetMatch")
+		out.Fail(command.KeyNoTarget)
 		return
 	}
 	list, ok := operators(src, out)

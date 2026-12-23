@@ -205,7 +205,7 @@ type structureSaveArgs struct {
 func runStructureSave(src command.Source, out *command.Output, name string, from, to command.BlockPosition, a structureSaveArgs) {
 	p, ok := player.SourcePlayer(src)
 	if !ok || p.State().Region == nil {
-		out.Fail("commands.generic.noTargetMatch")
+		out.Fail(command.KeyNoTarget)
 		return
 	}
 	r := p.State().Region
@@ -313,7 +313,7 @@ func (c structureLoadAnimatedWater) Run(src command.Source, out *command.Output)
 func runStructureLoad(src command.Source, out *command.Output, a structureLoadArgs) {
 	p, ok := player.SourcePlayer(src)
 	if !ok || p.State().Region == nil {
-		out.Fail("commands.generic.noTargetMatch")
+		out.Fail(command.KeyNoTarget)
 		return
 	}
 	r := p.State().Region
@@ -386,7 +386,7 @@ func runStructureLoad(src command.Source, out *command.Output, a structureLoadAr
 func (c structureDelete) Run(src command.Source, out *command.Output) {
 	p, ok := player.SourcePlayer(src)
 	if !ok {
-		out.Fail("commands.generic.noTargetMatch")
+		out.Fail(command.KeyNoTarget)
 		return
 	}
 	if !validStructureName(c.Name) {

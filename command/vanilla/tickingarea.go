@@ -82,7 +82,7 @@ type taAddCircle struct {
 // Run adds a circle.
 func (c taAddCircle) Run(src command.Source, out *command.Output) {
 	if c.Radius < 0 {
-		out.Fail("commands.generic.radiusNegative")
+		out.Fail(command.KeyRadiusNegative)
 		return
 	}
 	at := c.Center.Resolve(src)

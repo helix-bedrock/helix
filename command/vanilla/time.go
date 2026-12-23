@@ -82,7 +82,7 @@ func (c timeSetName) Run(src command.Source, out *command.Output) {
 	}
 	at, ok := daytime.MarkerTime(string(c.Time))
 	if !ok {
-		out.Fail("commands.generic.num.invalid", string(c.Time))
+		out.Fail(command.KeyNum, string(c.Time))
 		return
 	}
 	time := daytime.NextOccurrence(clock.Time(), at)

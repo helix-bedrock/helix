@@ -52,7 +52,7 @@ func (c clearOverload) Run(src command.Source, out *command.Output) {
 	}
 	targets := players(targetsOr(src, c.Player))
 	if len(targets) == 0 {
-		out.Fail("commands.generic.noTargetMatch")
+		out.Fail(command.KeyNoTarget)
 		return
 	}
 	if c.ItemName.Set {

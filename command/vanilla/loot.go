@@ -33,7 +33,6 @@ var lootSpec = command.Spec{
 const (
 	keyLootSuccess    = "commands.loot.success"
 	keyLootOutOfWorld = "commands.generic.outOfWorld"
-	keyLootNoTarget   = "commands.generic.noTargetMatch"
 	keyLootNoTable    = "commands.loot.failure.entityNoLootTable"
 )
 
@@ -210,7 +209,7 @@ func (c lootKill) roll(run *lootRun) ([]player.ItemStack, bool) {
 	}
 	switch len(c.Entity.List) {
 	case 0:
-		run.out.Fail(keyLootNoTarget)
+		run.out.Fail(command.KeyNoTarget)
 		return nil, false
 	case 1:
 	default:
@@ -293,7 +292,7 @@ func (lootGive) place(command.Source) (cube.Pos, bool) { return cube.Pos{}, fals
 // put gives every player all the items and drops what does not fit; all of them count.
 func (c lootGive) put(run *lootRun, items []player.ItemStack) {
 	if len(c.Players.List) == 0 {
-		run.out.Fail(keyLootNoTarget)
+		run.out.Fail(command.KeyNoTarget)
 		return
 	}
 	list, ok := onlyPlayers(run.out, c.Players.List)
@@ -473,7 +472,7 @@ func (c lootEntityCount) put(run *lootRun, items []player.ItemStack) {
 // ran the command is told of it then.
 func (c lootEntity) replace(run *lootRun, items []player.ItemStack, count int) {
 	if len(c.Entity.List) == 0 {
-		run.out.Fail(keyLootNoTarget)
+		run.out.Fail(command.KeyNoTarget)
 		return
 	}
 	runner, isPlayer := player.SourcePlayer(run.src)
@@ -554,7 +553,7 @@ func (c lootEntity) fill(h *player.Host, t command.Target, items []player.ItemSt
 func (c lootEntity) storage(t command.Target, count int) (inv *player.Inventory, first, most int, key string, params []string) {
 	word, slot := string(c.SlotType), int(c.SlotID)
 	if c.SlotType == "slot.equippable" {
-		return nil, 0, 0, "commands.generic.exception", nil
+		return nil, 0, 0, command.KeyException, nil
 	}
 	refused := func() (*player.Inventory, int, int, string, []string) {
 		return nil, 0, 0, "commands.loot.failure.invalidSlotTypeForEntity", []string{t.Name(), word}

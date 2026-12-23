@@ -103,7 +103,7 @@ func (e executeIfScoreMatches) Step(x *ExecuteRun, c *player.ContextSource) {
 	text, negated := strings.CutPrefix(string(e.Range), "!")
 	r, ok := scoreboard.ParseRange(text)
 	if !ok {
-		x.Out.Fail("commands.generic.syntax", "", string(e.Range), "")
+		x.Out.Fail(command.KeySyntax, "", string(e.Range), "")
 		return
 	}
 	t, ok := x.scoreOf(c, boardOf(c), e.Target, string(e.TargetObjective), word)

@@ -301,7 +301,7 @@ func (w replacement) on(t command.Target, word entitySlotType, it player.ItemSta
 	}
 	p, ok := t.(*player.Player)
 	if !ok {
-		return "commands.generic.exception", nil
+		return command.KeyException, nil
 	}
 	var inv *player.Inventory
 	first, size := 0, 0
@@ -315,7 +315,7 @@ func (w replacement) on(t command.Target, word entitySlotType, it player.ItemSta
 		inv = p.EnderChest()
 		size = inv.Size()
 	default:
-		return "commands.generic.exception", nil
+		return command.KeyException, nil
 	}
 	at := first + int(w.slot)
 	switch {

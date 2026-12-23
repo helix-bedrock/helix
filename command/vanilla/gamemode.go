@@ -53,7 +53,7 @@ var gameModeNames = map[int32]string{
 func (c gameModeByName) Run(src command.Source, out *command.Output) {
 	mode, ok := gameModes[c.GameMode]
 	if !ok {
-		out.Fail("commands.generic.syntax", "", string(c.GameMode), "")
+		out.Fail(command.KeySyntax, "", string(c.GameMode), "")
 		return
 	}
 	setGameMode(src, out, mode, c.Player)
@@ -65,7 +65,7 @@ func (c gameModeByNumber) Run(src command.Source, out *command.Output) {
 	case player.GameModeSurvival, player.GameModeCreative, player.GameModeAdventure, player.GameModeDefault:
 		setGameMode(src, out, c.GameMode, c.Player)
 	default:
-		out.Fail("commands.gamemode.fail.invalid", strconv.Itoa(int(c.GameMode)))
+		out.Fail(command.KeyInvalidMode, strconv.Itoa(int(c.GameMode)))
 	}
 }
 

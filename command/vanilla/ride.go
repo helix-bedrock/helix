@@ -115,7 +115,7 @@ func (n rideNames) tell(out *command.Output, key string, ok bool) {
 func (c rideStart) Run(src command.Source, out *command.Output) {
 	switch {
 	case len(c.Riders.List) == 0 || len(c.Ride.List) == 0:
-		out.Fail(keyNoTarget)
+		out.Fail(command.KeyNoTarget)
 		return
 	case len(c.Ride.List) > 1:
 		out.Fail("commands.ride.startRiding.tooManyRides")
@@ -242,7 +242,7 @@ func (c rideStop) Run(src command.Source, out *command.Output) {
 func (c rideEvict) Run(src command.Source, out *command.Output) {
 	h, ok := player.SourceHost(src)
 	if !ok {
-		out.Fail(keyNoTarget)
+		out.Fail(command.KeyNoTarget)
 		return
 	}
 	eachDone(src, c.Rides.List, h.EvictRiders).tell(out, "commands.ride.evictRiders.success", true)

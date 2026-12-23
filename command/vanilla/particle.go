@@ -24,7 +24,7 @@ type particleOverload struct {
 func (c particleOverload) Run(src command.Source, out *command.Output) {
 	p, ok := player.SourcePlayer(src)
 	if !ok {
-		out.Fail("commands.generic.noTargetMatch")
+		out.Fail(command.KeyNoTarget)
 		return
 	}
 	pos := src.Position()
@@ -33,7 +33,7 @@ func (c particleOverload) Run(src command.Source, out *command.Output) {
 	}
 	r := p.State().Region
 	if r == nil {
-		out.Fail("commands.generic.noTargetMatch")
+		out.Fail(command.KeyNoTarget)
 		return
 	}
 	at := world.BlockAt(pos)

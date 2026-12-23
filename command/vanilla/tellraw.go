@@ -33,7 +33,7 @@ type tellraw struct {
 func (c tellraw) Run(src command.Source, out *command.Output) {
 	list := players(c.Target.List)
 	if len(list) == 0 {
-		out.Fail(keyNoTarget)
+		out.Fail(command.KeyNoTarget)
 		return
 	}
 	msg, err := parseRawText(string(c.Message))
@@ -68,7 +68,7 @@ type titlerawText struct {
 // Run shows each player the text as it reads for them.
 func (c titlerawText) Run(src command.Source, out *command.Output) {
 	if len(players(c.Player.List)) == 0 {
-		out.Fail(keyNoTarget)
+		out.Fail(command.KeyNoTarget)
 		return
 	}
 	msg, err := parseRawText(string(c.Message))
@@ -136,7 +136,7 @@ const titlerawKey = "commands.titleraw.success"
 func titleEach(out *command.Output, key string, targets []command.Target, pk func(p *player.Player) packet.Packet) {
 	list := players(targets)
 	if len(list) == 0 {
-		out.Fail(keyNoTarget)
+		out.Fail(command.KeyNoTarget)
 		return
 	}
 	names := make([]string, len(list))

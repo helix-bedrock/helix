@@ -54,7 +54,7 @@ func (c spreadPlayers) Run(src command.Source, out *command.Output) {
 		return
 	}
 	if len(c.Victim.List) == 0 {
-		out.Fail(keyNoTarget)
+		out.Fail(command.KeyNoTarget)
 		return
 	}
 	top := player.SpreadTop(player.SourceDimension(src))

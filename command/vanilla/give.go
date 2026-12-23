@@ -66,7 +66,7 @@ func (c giveOverload) Run(_ command.Source, out *command.Output) {
 		p.Run(func(p *player.Player) { giveItems(p, item, amount, shown) })
 	}
 	if len(names) == 0 {
-		out.Fail("commands.generic.noTargetMatch")
+		out.Fail(command.KeyNoTarget)
 		return
 	}
 	out.Success("commands.give.success", shown, strconv.Itoa(int(amount)), strings.Join(names, ", "))

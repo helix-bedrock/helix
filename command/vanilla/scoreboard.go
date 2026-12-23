@@ -235,13 +235,11 @@ const (
 	// keyObjectiveNotFound is an objective name not on the scoreboard (param: the name).
 	keyObjectiveNotFound = "commands.scoreboard.objectiveNotFound"
 	// keyNoBoard is shown when the source reaches no world, as BDS's generic failure.
-	keyNoBoard = "commands.generic.exception"
+	keyNoBoard = command.KeyException
 	// keyScoreNotFound is a holder without a score (params: holder, objective).
 	keyScoreNotFound = "commands.scoreboard.players.score.notFound"
 	// keyListEmpty is a "*" that found no tracked identity.
 	keyListEmpty = "commands.scoreboard.players.list.empty"
-	// keyNoTarget is a target that found no one.
-	keyNoTarget = "commands.generic.noTargetMatch"
 	// keyOverflow is an operation whose result does not fit a score.
 	keyOverflow = "commands.scoreboard.players.operation.integerOverflow"
 )
@@ -285,7 +283,7 @@ func holders(src command.Source, out *command.Output, b *scoreboard.Board, h com
 		}
 	}
 	if len(list) == 0 {
-		out.Fail(keyNoTarget)
+		out.Fail(command.KeyNoTarget)
 		return nil, false
 	}
 	return list, true

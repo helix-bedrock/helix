@@ -42,7 +42,7 @@ func (c msgCommand) Run(src command.Source, out *command.Output) {
 		sent = true
 	}
 	if !sent {
-		out.Error("commands.generic.player.notFound")
+		out.Error(command.KeyNoPlayer)
 	}
 }
 

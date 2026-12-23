@@ -35,7 +35,7 @@ type EventEntity struct {
 // Run runs the event on every target and reports which entity types ran it.
 func (c EventEntity) Run(_ command.Source, out *command.Output) {
 	if len(c.Target.List) == 0 {
-		out.Fail("commands.generic.noTargetMatch")
+		out.Fail(command.KeyNoTarget)
 		return
 	}
 	if c.EventName == "" {
