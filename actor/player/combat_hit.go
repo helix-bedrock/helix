@@ -483,6 +483,13 @@ func vanillaTakeHit(h *Hit) bool {
 		p.flush()
 		return false
 	}
+	if p.sleep.asleep {
+		// Suffocating does nothing to a sleeper; any other hurt gets it out of bed.
+		if src.Cause == DamageSuffocation {
+			return false
+		}
+		p.StopSleeping()
+	}
 	p.sendLastHurtBy(src)
 	g.sys.HitParts(h)
 	if g.hitEv.Has() {

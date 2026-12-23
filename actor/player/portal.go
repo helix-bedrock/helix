@@ -372,6 +372,7 @@ func (p *Player) toSpawn(respawn bool) {
 // changeDimension starts a move to another dimension: the region takes the entity
 // out on its next tick, then arrive puts it in the new dimension. Region tick.
 func (p *Player) changeDimension(mv *dimMove) {
+	p.StopSleeping()
 	if p.moving != nil || p.entity == nil || mv.to == nil || mv.to == p.dim {
 		return
 	}
@@ -444,10 +445,12 @@ func (p *Player) teleportFeet(feet mgl32.Vec3, rot world.Rotation) {
 }
 
 // teleportFeetCause is teleportFeet telling the client the teleport's cause.
-func (p *Player) teleportFeetCause(feet mgl32.Vec3, rot world.Rotation, cause int32) {
+// It gets a sleeper out of bed first and reports whether the player was moved.
+func (p *Player) teleportFeetCause(feet mgl32.Vec3, rot world.Rotation, cause int32) bool {
+	p.StopSleeping()
 	eyes := positionAt(feet)
 	if !p.entity.Apply(world.Movement{Pos: eyes, Rot: rot, Tick: p.entity.Tick()}) {
-		return
+		return false
 	}
 	p.move.fall = 0
 	if w := &p.move.wind; w.step(windFlightEnd{from: w.start, to: w.start, moved: true}) {
@@ -463,6 +466,7 @@ func (p *Player) teleportFeetCause(feet mgl32.Vec3, rot world.Rotation, cause in
 		TeleportData: protocol.Option(protocol.TeleportData{TeleportCause: cause}),
 	})
 	p.flush()
+	return true
 }
 
 // lightPortal is flint and steel's portal lighting (BDS tries it before setting fire):

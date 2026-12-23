@@ -128,9 +128,7 @@ func (p *Player) tell(key string) {
 
 // startSleep matches BDS as far as Helix has its parts:
 // the bed under water, distance, a place to get up, the spawn point, the time of day, monsters
-// near the bed, then getting off what the player rides and lying down. The BedEnterEvent has no
-// result for monsters: it says BedOK, and a bed it allows against vanilla's answer is not kept
-// from the player by them.
+// near the bed, then getting off what the player rides and lying down.
 func (p *Player) startSleep(r *world.Region, head cube.Pos, setSpawn bool) int {
 	if extra, ok := r.Block(head, 1); ok && p.s.reg.Blocks.Properties(extra).Material == registry.MaterialWater && !p.breathesWater() {
 		return sleepOther
@@ -138,16 +136,12 @@ func (p *Player) startSleep(r *world.Region, head cube.Pos, setSpawn bool) int {
 	if p.sleep.asleep || p.dead() {
 		return sleepOther
 	}
-	vanilla := p.sleepCheck(r, head, setSpawn)
-	if res := p.bedEnter(head, vanilla); res != sleepOK {
+	if res := p.bedEnter(head, p.sleepCheck(r, head, setSpawn)); res != sleepOK {
 		return res
 	}
 	if p.sleep.asleep || p.dead() || p.entity.Region() != r {
 		// A listener put the player elsewhere.
 		return sleepOther
-	}
-	if vanilla == sleepOK && p.monstersNearBed(r, head) {
-		return sleepNotSafe
 	}
 	if p.vehicle != nil {
 		if !p.dismountAllowed(p.vehicle) {
@@ -159,8 +153,8 @@ func (p *Player) startSleep(r *world.Region, head cube.Pos, setSpawn bool) int {
 	return sleepOK
 }
 
-// sleepCheck is the rest of BDS's checks: distance, a place to get up, the spawn point, then
-// the time of day.
+// sleepCheck is the rest of BDS's checks: distance, a place to get up, the spawn point, the
+// time of day, then monsters near.
 func (p *Player) sleepCheck(r *world.Region, head cube.Pos, setSpawn bool) int {
 	feet := p.feet()
 	if abs32(feet[0]-float32(head[0])) > bedReachSide || abs32(feet[1]-float32(head[1])) > bedReachUp || abs32(feet[2]-float32(head[2])) > bedReachSide {
@@ -176,6 +170,9 @@ func (p *Player) sleepCheck(r *world.Region, head cube.Pos, setSpawn bool) int {
 		if daytime.SkyDarken(p.s.clock.Time(), p.s.clock.Cycle(), p.s.Rain(nil), p.s.Thunder(nil)) < minSkyDarken {
 			return sleepNotNow
 		}
+	}
+	if p.monstersNearBed(r, head) {
+		return sleepNotSafe
 	}
 	return sleepOK
 }

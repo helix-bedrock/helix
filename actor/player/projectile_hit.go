@@ -7,7 +7,6 @@ import (
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix/world"
-	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
 )
@@ -252,22 +251,12 @@ func (p *Player) pearlTeleport(at mgl32.Vec3) {
 	if r == nil {
 		return
 	}
-	eyes := positionAt(at)
-	rot := p.entity.Rotation()
-	from := p.entity.Position()
-	if !p.entity.Apply(world.Movement{Pos: eyes, Rot: rot, Tick: p.entity.Tick()}) {
+	eyes, from := positionAt(at), p.entity.Position()
+	// BDS's projectile teleport sends cause Projectile with the projectile's actor type as the
+	// source; that number is not looked up yet, so the source is 0.
+	if !p.teleportFeetCause(at, p.entity.Rotation(), packet.TeleportCauseProjectile) {
 		return
 	}
-	p.move.fall = 0
-	p.moveZones(eyes)
-	p.send(&packet.MovePlayer{
-		EntityRuntimeID: p.runtimeID, Position: eyes, Pitch: rot.Pitch, Yaw: rot.Yaw, HeadYaw: rot.HeadYaw,
-		Mode: packet.MoveModeTeleport, Tick: p.entity.Tick(),
-		// The client disconnects on a teleport without its cause (see teleportFeet). BDS's
-		// projectile teleport sends cause Projectile with the projectile's
-		// actor type as the source; that number is not looked up yet, so the source is 0.
-		TeleportData: protocol.Option(protocol.TeleportData{TeleportCause: packet.TeleportCauseProjectile}),
-	})
 	// BDS's projectile teleport plays the pearl's sound, LevelEvent 1032, where
 	// the player left and where they arrived. Both go after the teleport, so the client hears
 	// the arrival where it now is; the player gets the arrival themselves, as the chunk they

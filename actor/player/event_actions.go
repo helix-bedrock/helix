@@ -268,13 +268,15 @@ const (
 	BedObstructed
 	// BedNotNow: it is day and clear ("You can only sleep at night or during thunderstorms").
 	BedNotNow
+	// BedNotSafe: a monster is near ("You may not rest now, there are monsters nearby").
+	BedNotSafe
 )
 
 // bedResults are the answers of startSleep for each BedResult.
-var bedResults = [...]int{BedOK: sleepOK, BedTooFar: sleepTooFar, BedObstructed: sleepObstructed, BedNotNow: sleepNotNow}
+var bedResults = [...]int{BedOK: sleepOK, BedTooFar: sleepTooFar, BedObstructed: sleepObstructed, BedNotNow: sleepNotNow, BedNotSafe: sleepNotSafe}
 
 // BedEnterEvent fires when a player uses a bed to sleep in it, after vanilla's checks, whether
-// they pass or not. A player already asleep, dead, riding or in a bed under water without
+// they pass or not. A player already asleep, dead or in a bed under water without
 // water breathing is refused before it. Cancelled, the player stays up and is told nothing.
 // Runs: the player's region.
 type BedEnterEvent struct {

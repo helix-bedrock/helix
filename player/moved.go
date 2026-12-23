@@ -204,6 +204,9 @@ type BedLeaveEvent = moved.BedLeaveEvent
 // BedNotNow is player.BedNotNow.
 const BedNotNow = moved.BedNotNow
 
+// BedNotSafe is player.BedNotSafe.
+const BedNotSafe = moved.BedNotSafe
+
 // BedOK is player.BedOK.
 const BedOK = moved.BedOK
 

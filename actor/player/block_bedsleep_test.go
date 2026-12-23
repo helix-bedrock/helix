@@ -12,9 +12,14 @@ import (
 )
 
 // bedWorld is a world with a player beside a bed, whose head it returns, on a stone floor.
-func bedWorld(t *testing.T) (*Player, *world.Dimension, cube.Pos) {
+// listen registers listeners.
+func bedWorld(t *testing.T, listen ...func(*Setup)) (*Player, *world.Dimension, cube.Pos) {
 	t.Helper()
-	p, d := apiWorldOf(t, func(*Setup) {}, true)
+	p, d := apiWorldOf(t, func(s *Setup) {
+		for _, l := range listen {
+			l(s)
+		}
+	}, true)
 	p.s.setUpMobs()
 	p.flush = func() {}
 	freeze(d)
@@ -93,6 +98,71 @@ func TestRiderSleeps(t *testing.T) {
 		}
 		if got := p.startSleep(r, head, false); got != sleepOK || !p.sleep.asleep || p.vehicle != nil {
 			t.Errorf("answer %d, asleep %v, still riding %v", got, p.sleep.asleep, p.vehicle != nil)
+		}
+	})
+}
+
+// asleepIn is bedWorld with the player lying in the bed.
+func asleepIn(t *testing.T) (*Player, *world.Dimension, cube.Pos) {
+	t.Helper()
+	p, d, head := bedWorld(t)
+	onRegion(d, func(r *world.Region) {
+		p.entity.Apply(world.Movement{Pos: positionAt(blockVec(head).Add(mgl32.Vec3{1.5, 0, 0.5}))})
+		if got := p.startSleep(r, head, false); got != sleepOK {
+			t.Errorf("answer %d", got)
+		}
+	})
+	return p, d, head
+}
+
+// A hurt gets a sleeper out of bed, but not suffocating, which does not hurt one asleep.
+func TestHurtWakes(t *testing.T) {
+	t.Parallel()
+	p, d, _ := asleepIn(t)
+	onRegion(d, func(*world.Region) {
+		if p.s.game.sys.Hurt(p, 2, DamageSource{Cause: DamageSuffocation}); !p.sleep.asleep || p.Health() != p.MaxHealth() {
+			t.Errorf("after suffocating: asleep %v, health %v", p.sleep.asleep, p.Health())
+		}
+		if p.s.game.sys.Hurt(p, 2, DamageSource{Cause: DamageMagic}); p.sleep.asleep || p.Health() != p.MaxHealth()-2 {
+			t.Errorf("after a hurt: asleep %v, health %v", p.sleep.asleep, p.Health())
+		}
+	})
+}
+
+// A teleported sleeper is out of bed and stays where it was put.
+func TestTeleportWakes(t *testing.T) {
+	t.Parallel()
+	p, d, head := asleepIn(t)
+	onRegion(d, func(*world.Region) {
+		to := blockVec(head).Add(mgl32.Vec3{6.5, 0, 0.5})
+		if p.Teleport(nil, to, p.entity.Rotation()); p.sleep.asleep || p.feet() != to {
+			t.Errorf("asleep %v, at %v, want %v", p.sleep.asleep, p.feet(), to)
+		}
+		p.StopSleeping()
+		if p.feet() != to {
+			t.Errorf("put back to %v", p.feet())
+		}
+	})
+}
+
+// A plugin is told that monsters are near, and may let the player sleep all the same.
+func TestBedEventTellsOfMonsters(t *testing.T) {
+	t.Parallel()
+	told := BedOK
+	p, d, head := bedWorld(t, func(s *Setup) {
+		if err := OnBedEnter(s, func(e *BedEnterEvent) { told, e.Result = e.Result, BedOK }, Normal); err != nil {
+			t.Error(err)
+		}
+	})
+	p.s.difficulty.Store(difficultyHard)
+	at := blockVec(head).Add(mgl32.Vec3{5, 0, 0})
+	var m *Mob
+	onRegion(d, func(*world.Region) { m, _ = p.s.SpawnMobEvent(d, entityname.Zombie, at, 0, "") })
+	waitRegion(t, d, func(*world.Region) bool { return m.entity.Region() != nil })
+	onRegion(d, func(r *world.Region) {
+		p.entity.Apply(world.Movement{Pos: positionAt(blockVec(head).Add(mgl32.Vec3{1.5, 0, 0.5}))})
+		if got := p.startSleep(r, head, false); told != BedNotSafe || got != sleepOK {
+			t.Errorf("the event said %v, the answer is %d", told, got)
 		}
 	})
 }
