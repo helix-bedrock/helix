@@ -636,13 +636,6 @@ func (t *Projectile) remove(e *world.Entity) {
 	e.Remove()
 }
 
-// projectileSlowWeb and projectileSlowPowderSnow are the slowdowns a cobweb and powder snow
-// leave on what is inside them, per axis, as BDS.
-var (
-	projectileSlowWeb        = mgl32.Vec3{0.25, 0.05, 0.25}
-	projectileSlowPowderSnow = mgl32.Vec3{0.9, 1.5, 0.9}
-)
-
 // Homing, as BDS's projectile homing: the bullet flies at homingSpeed along one axis at a time
 // towards its target, easing homingTurn of the way to that each tick; it picks the next way
 // when the steps run out, it reaches the target's row on that axis, or the way is blocked.

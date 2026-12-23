@@ -7,6 +7,7 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix/block/fall"
+	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/game/loot"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
@@ -17,6 +18,19 @@ import (
 	"github.com/helix-bedrock/world/nbtkey"
 )
 
+// How loose things fall, those that are no mob: a dropped item, an experience orb, lit TNT and
+// a falling block.
+const (
+	// looseGravity is taken from the upward speed each tick, in blocks per tick.
+	looseGravity = 0.04
+	// looseDrag is the share of the speed kept each tick.
+	looseDrag = 0.98
+	// blockGroundDrag and blockBounce are what a block sized one (TNT, a falling block) keeps on
+	// the ground of its speed along it, and what turns its fall back up.
+	blockGroundDrag = 0.7
+	blockBounce     = -0.5
+)
+
 // BDS 1.26.60's falling block actor (FallingBlockActor; its tick is
 // FallingBlockNormalTickSystem,; breaking into an item; saving
 // and loading).
@@ -25,10 +39,6 @@ const (
 	// fallingHalf is half of its 0.98 box; its position is the box's middle.
 	fallingHalf = 0.49
 
-	fallingGravity    = 0.04
-	fallingDrag       = 0.98
-	fallingGroundDrag = 0.7
-	fallingBounce     = -0.5
 	// fallingMaxTime is how long it falls before it breaks into its item; after
 	// fallingVoidTime ticks it is removed below the bottom of the world.
 	fallingMaxTime  = 600
@@ -205,7 +215,7 @@ func (f *FallingBlock) tick(e *world.Entity) {
 	f.time++
 	fromY := e.Position()[1]
 	onGround := f.move(r, e)
-	f.vel = f.vel.Mul(fallingDrag)
+	f.vel = f.vel.Mul(looseDrag)
 	pos := e.Position()
 	f.inWeb = f.touchesWeb(r, pos)
 	if dy := pos[1] - fromY; dy < 0 {
@@ -213,7 +223,7 @@ func (f *FallingBlock) tick(e *world.Entity) {
 	}
 	at := world.BlockAt(pos)
 	if f.s.falling != nil && f.s.falling.StopsFalling(r, at, f.block, onGround) {
-		f.vel = mgl32.Vec3{f.vel[0] * fallingGroundDrag, f.vel[1] * fallingBounce, f.vel[2] * fallingGroundDrag}
+		f.vel = mgl32.Vec3{f.vel[0] * blockGroundDrag, f.vel[1] * blockBounce, f.vel[2] * blockGroundDrag}
 		if onGround {
 			f.hurtLanding(r, e)
 			f.fallen = 0
@@ -255,10 +265,10 @@ func (f *FallingBlock) think(e *world.Entity) {
 	if r == nil || f.gone || f.landed {
 		return
 	}
-	f.vel[1] -= fallingGravity
+	f.vel[1] -= looseGravity
 	if f.inWeb {
 		// A cobweb scales the move and stops the block after it, as it does a mob.
-		step := mgl32.Vec3{f.vel[0] * webSlowSide, f.vel[1] * webSlowDown, f.vel[2] * webSlowSide}
+		step := mgl32.Vec3{f.vel[0] * shape.SlowWeb[0], f.vel[1] * shape.SlowWeb[1], f.vel[2] * shape.SlowWeb[2]}
 		pos, hitY := f.s.shapes().Steps(r, e.Position(), fallingHalf, &step)
 		f.next = thought{pos: pos, hitY: hitY, ok: true}
 		f.stopAfter = true
@@ -268,21 +278,13 @@ func (f *FallingBlock) think(e *world.Entity) {
 	f.next = thought{pos: pos, hitY: hitY, ok: true}
 }
 
-// The cobweb's slowdown of what is inside it, per axis, and how far the box is shrunk
-// before the blocks it is in are looked up (actor/mob/body.go has the same for mobs).
-const (
-	webSlowSide  = 0.25
-	webSlowDown  = 0.05
-	webBoxShrink = 0.001
-)
-
 // touchesWeb reports that the falling block's box at pos is in a cobweb.
 func (f *FallingBlock) touchesWeb(r *world.Region, pos mgl32.Vec3) bool {
 	web, ok := f.s.reg.Blocks.Block(blockname.Web)
 	if !ok {
 		return false
 	}
-	h := float32(fallingHalf - webBoxShrink)
+	h := float32(fallingHalf - shape.InsideShrink)
 	lo, hi := world.BlockAt(pos.Sub(mgl32.Vec3{h, h, h})), world.BlockAt(pos.Add(mgl32.Vec3{h, h, h}))
 	var cc world.ChunkCache
 	for x := lo[0]; x <= hi[0]; x++ {

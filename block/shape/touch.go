@@ -61,6 +61,17 @@ const standProbe = 0.2
 // InsideShrink is how far a box is shrunk before looking at the blocks inside it.
 const InsideShrink = 0.001
 
+// The slowdowns of the blocks that hold back whatever is inside them: what is left of a move on
+// each axis (x, y, z), a share. The mover stops after it.
+var (
+	// SlowWeb is a cobweb's.
+	SlowWeb = mgl32.Vec3{0.25, 0.05, 0.25}
+	// SlowBerryBush is a sweet berry bush's.
+	SlowBerryBush = mgl32.Vec3{0.8, 0.75, 0.8}
+	// SlowPowderSnow is powder snow's.
+	SlowPowderSnow = mgl32.Vec3{0.9, 1.5, 0.9}
+)
+
 // Bubble columns on players, items and boats, as BDS 1.26.70's entity inside system: each
 // column cell an entity's box is in pushes its vertical speed (entity physics' BubblePush,
 // the numbers mobs use too) and clears its fall distance. A player's push is its client's

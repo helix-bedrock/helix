@@ -3,14 +3,14 @@ package mob
 import (
 	"slices"
 
+	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/path"
 	"github.com/helix-bedrock/entity/physics"
-
 	"github.com/helix-bedrock/helix-data/blockname"
-
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix-data/statename"
+	"github.com/helix-bedrock/helix/block/shape"
 )
 
 // The mob's body components, around its physics tick, as BDS 1.26.60's movement systems:
@@ -21,19 +21,16 @@ import (
 // effectWeaving is BDS's Weaving effect: a weaving mob is slowed less by cobwebs.
 const effectWeaving = 33
 
-// insideShrink is how far BDS's EntityInside system shrinks the box before it looks for
-// the blocks the mob is in.
-const insideShrink = 0.001
-
-// The block slowdown multipliers, per axis, of BDS 1.26.60's entity-inside systems: cobweb,
-// sweet berry bush and powder snow, and the cobweb's
-// for a mob with Weaving.
+// The slowdowns of the blocks a mob is in, per axis, and a cobweb's for a mob with Weaving.
 var (
-	slowWeb        = physics.Vec3{X: 0.25, Y: 0.05, Z: 0.25}
-	slowBerryBush  = physics.Vec3{X: 0.8, Y: 0.75, Z: 0.8}
-	slowPowderSnow = physics.Vec3{X: 0.9, Y: 1.5, Z: 0.9}
+	slowWeb        = physicsVec(shape.SlowWeb)
+	slowBerryBush  = physicsVec(shape.SlowBerryBush)
+	slowPowderSnow = physicsVec(shape.SlowPowderSnow)
 	slowWeaving    = physics.Vec3{X: 0.5, Y: 0.25, Z: 0.5}
 )
+
+// physicsVec is v as the entity physics take it.
+func physicsVec(v mgl32.Vec3) physics.Vec3 { return physics.Vec3{X: v[0], Y: v[1], Z: v[2]} }
 
 // applyBody copies the physics-style components into the body before its tick. The size
 // stays Helix's own (scaled, and a goal's box), and the auto step falls back to the default
@@ -135,8 +132,8 @@ func (m *Mob) blockSlowdown() {
 		return
 	}
 	box := m.body.Box
-	box.Min = path.Vec3{X: box.Min.X + insideShrink, Y: box.Min.Y + insideShrink, Z: box.Min.Z + insideShrink}
-	box.Max = path.Vec3{X: box.Max.X - insideShrink, Y: box.Max.Y - insideShrink, Z: box.Max.Z - insideShrink}
+	box.Min = path.Vec3{X: box.Min.X + shape.InsideShrink, Y: box.Min.Y + shape.InsideShrink, Z: box.Min.Z + shape.InsideShrink}
+	box.Max = path.Vec3{X: box.Max.X - shape.InsideShrink, Y: box.Max.Y - shape.InsideShrink, Z: box.Max.Z - shape.InsideShrink}
 	var slow physics.Vec3
 	kinds := 0
 	slowed := func(name string, by physics.Vec3) (in, slowed bool) {

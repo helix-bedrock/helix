@@ -4,7 +4,6 @@ import (
 	"math/rand/v2"
 
 	"github.com/go-gl/mathgl/mgl32"
-
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix/block/shape"
@@ -110,9 +109,9 @@ func (t *Projectile) insideSlowing(r *world.Region, e *world.Entity) {
 				var by mgl32.Vec3
 				switch t.s.reg.Blocks.Name(b) {
 				case blockname.Web:
-					by = projectileSlowWeb
+					by = shape.SlowWeb
 				case blockname.PowderSnow:
-					by = projectileSlowPowderSnow
+					by = shape.SlowPowderSnow
 				default:
 					continue
 				}

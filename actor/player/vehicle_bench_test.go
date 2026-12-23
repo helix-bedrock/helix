@@ -58,7 +58,7 @@ func BenchmarkFallingBoxMove(b *testing.B) {
 		setNamed(b, p, r, cube.Pos{3, y, 9}, "minecraft:wooden_door", nil)
 		b.ReportAllocs()
 		for b.Loop() {
-			vel := mgl32.Vec3{0.1, -tntGravity, 0.1}
+			vel := mgl32.Vec3{0.1, -looseGravity, 0.1}
 			p.s.shapes().Steps(r, mgl32.Vec3{3.5, float32(y) + tntHalfSize, 8.5}, tntHalfSize, &vel)
 		}
 	})

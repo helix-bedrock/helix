@@ -6,6 +6,8 @@ import (
 	"math/rand/v2"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
@@ -13,9 +15,6 @@ import (
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
 	"github.com/helix-bedrock/world/nbtkey"
-
-	"github.com/helix-bedrock/helix-data/itemname"
-	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // BDS 1.26.60's primed TNT and its definition in the behaviour pack.
@@ -30,11 +29,6 @@ const (
 	// A new one hops: up, and a little to a random side.
 	tntHop    = 0.2
 	tntSpread = 0.02
-
-	tntGravity    = 0.04
-	tntDrag       = 0.98
-	tntGroundDrag = 0.7
-	tntBounce     = -0.5
 
 	// tntBlockCenter is the middle of a block across; tntDispenseUp is how far above the
 	// block's floor a dispensed one's feet are.
@@ -185,7 +179,7 @@ func (t *PrimedTNT) think(e *world.Entity) {
 	if r == nil || t.gone {
 		return
 	}
-	t.vel[1] -= tntGravity
+	t.vel[1] -= looseGravity
 	pos, hitY := t.s.shapes().Steps(r, e.Position(), tntHalfSize, &t.vel)
 	t.next = thought{pos: pos, hitY: hitY, ok: true}
 }
@@ -204,9 +198,9 @@ func (t *PrimedTNT) move(_ *world.Region, e *world.Entity) {
 		t.vel = mgl32.Vec3{}
 		return
 	}
-	t.vel = t.vel.Mul(tntDrag)
+	t.vel = t.vel.Mul(looseDrag)
 	if t.onGround {
-		t.vel = mgl32.Vec3{t.vel[0] * tntGroundDrag, t.vel[1] * tntBounce, t.vel[2] * tntGroundDrag}
+		t.vel = mgl32.Vec3{t.vel[0] * blockGroundDrag, t.vel[1] * blockBounce, t.vel[2] * blockGroundDrag}
 	}
 }
 

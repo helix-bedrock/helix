@@ -4,15 +4,13 @@ import (
 	"maps"
 	"math"
 
-	"github.com/helix-bedrock/helix/server/plugin"
-
-	"github.com/helix-bedrock/entity/behavior"
-
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/actor/mob"
+	"github.com/helix-bedrock/helix/server/plugin"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
@@ -40,8 +38,6 @@ const (
 	itemRestSpeed = 0.0001
 	itemRestTicks = 4
 
-	itemGravity        = 0.04
-	itemAirDrag        = 0.98
 	itemGroundDrag     = 0.58800006
 	itemWaterDrag      = 0.99
 	itemLavaDrag       = 0.95
@@ -545,7 +541,7 @@ func (i *ItemActor) think(e *world.Entity) {
 	st.rest = i.onGround && i.vel.Dot(i.vel) <= itemRestSpeed && !inWater && i.age%itemRestTicks != 0
 	if !st.rest {
 		if gravity {
-			i.vel[1] -= itemGravity
+			i.vel[1] -= looseGravity
 		}
 		st.pos, st.hitY = i.collide(r, pos)
 	}
@@ -576,15 +572,15 @@ func (i *ItemActor) place(r *world.Region, e *world.Entity, pos mgl32.Vec3, hitY
 		i.vel = mgl32.Vec3{}
 		return
 	}
-	drag := float32(itemAirDrag)
+	drag := float32(looseDrag)
 	if hitY {
 		drag = itemGroundDrag
 		below := cube.Pos{itemFloor(pos[0]), itemFloor(pos[1]-itemHalfSize) - 1, itemFloor(pos[2])}
 		if b, ok := r.Block(below, 0); ok && b != i.s.reg.Blocks.Air() {
-			drag = i.s.reg.Blocks.Properties(b).Friction * itemAirDrag
+			drag = i.s.reg.Blocks.Properties(b).Friction * looseDrag
 		}
 	}
-	i.vel = mgl32.Vec3{i.vel[0] * drag, i.vel[1] * itemAirDrag, i.vel[2] * drag}
+	i.vel = mgl32.Vec3{i.vel[0] * drag, i.vel[1] * looseDrag, i.vel[2] * drag}
 }
 
 // collide returns where the item ends up, clipping y, then x, then z against

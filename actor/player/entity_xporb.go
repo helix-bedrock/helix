@@ -6,6 +6,7 @@ import (
 	"math/rand/v2"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
@@ -14,8 +15,6 @@ import (
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
 	"github.com/helix-bedrock/world/nbtkey"
-
-	"github.com/helix-bedrock/helix-data/entityname"
 )
 
 // Experience orbs and levels as BDS 1.26.60 has them.
@@ -57,8 +56,6 @@ const (
 	xpOrbPull      = 0.1
 	// xpOrbTakeOneIn is the chance per touching tick of a player taking the orb.
 	xpOrbTakeOneIn = 6
-	xpOrbGravity   = 0.04
-	xpOrbDrag      = 0.98
 	// xpOrbBounce turns the speed downward into upward on the ground.
 	xpOrbBounce = -0.5
 	// Lava throws an orb up and to a side.
@@ -274,7 +271,7 @@ func (o *XPOrb) think(e *world.Entity) {
 		return
 	}
 	vel := &o.body.vel
-	vel[1] -= xpOrbGravity
+	vel[1] -= looseGravity
 	st := thought{ok: true}
 	if m, _ := liquidAt(o.s.reg, r, world.BlockAt(e.Position())); m == registry.MaterialLava {
 		vel[1] = xpOrbLavaUp
@@ -329,13 +326,13 @@ func (o *XPOrb) tick(e *world.Entity) {
 	if o.orbPortal(r, e) {
 		return
 	}
-	drag := float32(xpOrbDrag)
+	drag := float32(looseDrag)
 	if onGround {
 		if b, ok := r.Block(world.BlockAt(pos).Side(cube.FaceDown), 0); ok && b != o.s.reg.Blocks.Air() {
-			drag = o.s.reg.Blocks.Properties(b).Friction * xpOrbDrag
+			drag = o.s.reg.Blocks.Properties(b).Friction * looseDrag
 		}
 	}
-	*vel = mgl32.Vec3{vel[0] * drag, vel[1] * xpOrbDrag, vel[2] * drag}
+	*vel = mgl32.Vec3{vel[0] * drag, vel[1] * looseDrag, vel[2] * drag}
 	if onGround {
 		vel[1] *= xpOrbBounce
 	}
