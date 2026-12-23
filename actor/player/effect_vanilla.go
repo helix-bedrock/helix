@@ -193,8 +193,9 @@ const (
 	poisonFloor = 1
 	// absorptionPerLevel is the extra health Absorption gives per level.
 	absorptionPerLevel = 4
-	// hungerExhaustion is Hunger's exhaustion a tick, per level (linear amplifier 0.025).
-	hungerExhaustion = 0.025
+	// hungerExhaustion is Hunger's exhaustion a tick, per level: measured on BDS
+	// 1.26.70, 0.005 at level I and 0.05 at level X.
+	hungerExhaustion = 0.005
 	// instantHealthBase and instantDamageBase are shifted up by the level for what the
 	// instant effects heal and hurt (BDS's instantaneous amplifiers 4 and 6).
 	instantHealthBase = 4
