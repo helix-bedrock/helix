@@ -50,6 +50,9 @@ func TestTridentKiller(t *testing.T) {
 	var cr *player.Mob
 	start := mgl32.Vec3{ox + 2.125, oy + 1, ox + 1.875}
 	moved, hits := false, 0
+	// still is how many looks found the clock's chunk not ticking: a clock that stands still
+	// for that is another fault than one that stopped.
+	still := 0
 	// The first hit can land before the first look at the creeper.
 	last := float32(20)
 	waitFor(t, "the creeper to die", func() bool {
@@ -57,6 +60,9 @@ func TestTridentKiller(t *testing.T) {
 		dead := false
 		run(func(r *world.Region) {
 			now = r.CurrentTick()
+			if ticked, _ := r.ChunkTicked(world.ChunkPos(ox, ox)); !ticked {
+				still++
+			}
 			if cr == nil && now >= tick+20 {
 				cr, _ = s.Host().SpawnMob(d, "minecraft:creeper", mgl32.Vec3{ox + 2, oy + 1, ox + 2}, 0)
 				// BDS builds a mob's components as it is made: its health is its own at once.
@@ -83,7 +89,7 @@ func TestTridentKiller(t *testing.T) {
 			}
 		})
 		if now > tick+400 {
-			t.Fatalf("creeper alive after 400 ticks: health %v, %d hits, trident moved %v", last, hits, moved)
+			t.Fatalf("creeper alive after 400 ticks: health %v, %d hits, trident moved %v, chunk not ticking in %d looks", last, hits, moved, still)
 		}
 		return dead
 	})
