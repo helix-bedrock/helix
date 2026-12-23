@@ -13,6 +13,8 @@ import "github.com/go-gl/mathgl/mgl32"
 type Spec struct {
 	// ID is the entity's identifier.
 	ID string
+	// Group is the component group of the definition it was read from, empty for the definition's own components.
+	Group string
 	// Width and Height are its collision box.
 	Width, Height float32
 	// PushableByBlock is set when it has minecraft:pushable_by_block: pistons push it.

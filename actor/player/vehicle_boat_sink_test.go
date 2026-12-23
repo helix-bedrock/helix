@@ -90,7 +90,7 @@ func TestSunkBoatLoadedSinks(t *testing.T) {
 	p, d, y := poolWorld(t)
 	floor := float32(y) + vehicle.BoatOffset
 	feet := mgl32.Vec3{6.5, float32(y) + 3.2, 6.5}
-	b := loadSavedBoat(t, p, d, feet, map[string]any{boatKeyDefinitions: sunkBoatDefinitions})
+	b := loadSavedBoat(t, p, d, feet, map[string]any{keyDefinitions: sunkBoatDefinitions})
 	for range 20 {
 		onRegion(d, func(*world.Region) {})
 	}
@@ -115,7 +115,7 @@ func TestSunkBoatLoadedSinks(t *testing.T) {
 		if !ok {
 			t.Fatal("not saved")
 		}
-		back := boatGroupsFrom(saved.Data[boatKeyDefinitions])
+		back := boatGroupsFrom(saved.Data[keyDefinitions])
 		if back != b.motion.Columns {
 			t.Errorf("saved groups %+v, live %+v", back, b.motion.Columns)
 		}
@@ -128,7 +128,7 @@ func TestSunkBoatLandsOnGround(t *testing.T) {
 	t.Parallel()
 	p, d, y := poolWorld(t)
 	feet := mgl32.Vec3{12.5, float32(y) + 1, 12.5}
-	b := loadSavedBoat(t, p, d, feet, map[string]any{boatKeyDefinitions: sunkBoatDefinitions})
+	b := loadSavedBoat(t, p, d, feet, map[string]any{keyDefinitions: sunkBoatDefinitions})
 	onRegion(d, func(*world.Region) { b.motion.Vel = mgl32.Vec3{0, -vehicle.BoatDragDown, 0} })
 	waitRegion(t, d, func(*world.Region) bool { return b.motion.Vel[1] == 0 })
 	for range 5 {
@@ -147,7 +147,7 @@ func TestNormalBoatLoadedFloats(t *testing.T) {
 	t.Parallel()
 	p, d, y := poolWorld(t)
 	b := loadSavedBoat(t, p, d, mgl32.Vec3{6.5, float32(y) + 3.2, 6.5}, map[string]any{
-		boatKeyDefinitions: []any{"+" + entityname.Boat, "+" + boatGroupRideDefault},
+		keyDefinitions: []any{"+" + entityname.Boat, "+" + boatGroupRideDefault},
 	})
 	for range 60 {
 		onRegion(d, func(*world.Region) {})
@@ -168,7 +168,7 @@ func TestSunkBoatGlidesInAir(t *testing.T) {
 	t.Parallel()
 	p, d, y := poolWorld(t)
 	feet := mgl32.Vec3{2.5, float32(y) + 20, 12.5}
-	b := loadSavedBoat(t, p, d, feet, map[string]any{boatKeyDefinitions: sunkBoatDefinitions})
+	b := loadSavedBoat(t, p, d, feet, map[string]any{keyDefinitions: sunkBoatDefinitions})
 	onRegion(d, func(*world.Region) { b.motion.Vel = mgl32.Vec3{0.1, 0, 0} })
 	for range 20 {
 		onRegion(d, func(*world.Region) {})
@@ -187,11 +187,11 @@ func TestSunkBoatGlidesInAir(t *testing.T) {
 func TestSunkBoatGroundFriction(t *testing.T) {
 	t.Parallel()
 	p, d, y := poolWorld(t)
-	landed := loadSavedBoat(t, p, d, mgl32.Vec3{12.5, float32(y) + 1, 12.5}, map[string]any{boatKeyDefinitions: sunkBoatDefinitions})
+	landed := loadSavedBoat(t, p, d, mgl32.Vec3{12.5, float32(y) + 1, 12.5}, map[string]any{keyDefinitions: sunkBoatDefinitions})
 	onRegion(d, func(*world.Region) { landed.motion.Vel = mgl32.Vec3{0, -vehicle.BoatDragDown, 0} })
 	waitRegion(t, d, func(*world.Region) bool { return landed.motion.Vel[1] == 0 })
 	loaded := loadSavedBoat(t, p, d, mgl32.Vec3{12.5, float32(y), 6.5}, map[string]any{
-		boatKeyDefinitions: sunkBoatDefinitions, nbtkey.OnGround: uint8(1),
+		keyDefinitions: sunkBoatDefinitions, nbtkey.OnGround: uint8(1),
 	})
 	for range 3 {
 		onRegion(d, func(*world.Region) {})

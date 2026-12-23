@@ -252,7 +252,7 @@ func Parse(id, group string, data []byte) (Spec, error) {
 	}
 	s := Spec{
 		MoveDroppedTicks: band.Default.Dropped, MoveFarDistance: band.Default.Far,
-		ID: id, Width: box.Width, Height: box.Height, Power: c.Power, Gravity: c.Gravity,
+		ID: id, Group: group, Width: box.Width, Height: box.Height, Power: c.Power, Gravity: c.Gravity,
 		Inertia: Inertia, LiquidInertia: liquidInertia,
 		UncertaintyBase: c.UncertaintyBase, UncertaintyPerDifficulty: c.UncertaintyMult,
 		HitSound: c.HitSound, HitGroundSound: c.HitGroundSound, Bounce: c.ShouldBounce == bounceNoDamage, StopOnHurt: c.StopOnHurt, Homing: c.Homing,

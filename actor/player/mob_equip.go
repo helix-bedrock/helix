@@ -517,7 +517,11 @@ func (m *Mob) Shoot(_ *mob.Mob, target behavior.ID, def string, aux int32, power
 	if r == nil || m.gone {
 		return
 	}
-	spec, ok := m.s.projectileSpec(def, "")
+	group := ""
+	if def == nameArrow {
+		group = m.arrowGroup()
+	}
+	spec, ok := m.s.projectileSpec(def, group)
 	if !ok {
 		return
 	}
@@ -556,7 +560,7 @@ func (m *Mob) Shoot(_ *mob.Mob, target behavior.ID, def string, aux int32, power
 		dir = world.LookVector(bearing(float64(dx), float64(dz)), float32(pitch))
 	}
 	pr := m.s.newProjectile(spec, start, dir, speed, nil)
-	pr.shooter = m
+	pr.shooter, pr.fromMob = m, true
 	if def == nameArrow {
 		m.enchantArrow(pr)
 	}
@@ -590,7 +594,7 @@ func (m *Mob) enchantArrow(t *Projectile) {
 	t.power = heldEnchant(held, enchantPower)
 	t.punch = float32(heldEnchant(held, enchantPunch)) * punchPerLevel
 	if heldEnchant(held, enchantFlame) > 0 {
-		t.fireTicks = flameArrowTicks
+		t.setFlame()
 	}
 	t.pierce = heldEnchant(held, enchantPiercing)
 }

@@ -1,0 +1,128 @@
+package player
+
+import (
+	"testing"
+
+	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/entity/behavior"
+	"github.com/helix-bedrock/helix-data/entityname"
+	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/helix/world"
+	"github.com/helix-bedrock/world/chunk"
+	"github.com/helix-bedrock/world/cube"
+	"github.com/helix-bedrock/world/mcdb"
+	"github.com/helix-bedrock/world/nbtkey"
+)
+
+// reloaded is t after a save and a load, as after a restart, stuck in the block at.
+func reloaded(t *testing.T, r *world.Region, shot *Projectile, at cube.Pos) *Projectile {
+	t.Helper()
+	shot.stuck, shot.stuckAt = true, at
+	saved, ok := shot.saveEntity(shot.entity)
+	if !ok {
+		t.Fatal("not saved")
+	}
+	id := shot.s.newUniqueID()
+	if !shot.s.loadEntity(r, mcdb.ChunkPos{}, chunk.Entity{ID: id, Data: saved.Data}) {
+		t.Fatal("not loaded")
+	}
+	shot.remove(shot.entity)
+	back, _ := shot.s.entityByID(r, behavior.ID(id)).(*Projectile)
+	if back == nil {
+		t.Fatal("the loaded projectile is not there")
+	}
+	return back
+}
+
+// ownerWorld is machineWorld, standing still, with the player in it.
+func ownerWorld(t *testing.T) (*Player, *world.Dimension) {
+	t.Helper()
+	p, d := machineWorld(t)
+	freeze(d)
+	p.uniqueID, p.flush = p.s.newUniqueID(), func() {}
+	p.entity = d.NewEntity(world.EntityConfig{UniqueID: p.uniqueID, RuntimeID: p.s.runtimeIDs.Add(1), Pos: mgl32.Vec3{8, 90, 8}, Owner: p})
+	d.Add(p.entity)
+	p.s.global = &global{}
+	p.s.global.list.Store(&[]*Player{p})
+	return p, d
+}
+
+// TestTridentKeepsOwner checks a loyal trident stuck in a block comes back to who threw it after it was saved and
+// loaded, into the slot it left, and that no other player may take it while its owner is online.
+func TestTridentKeepsOwner(t *testing.T) {
+	t.Parallel()
+	p, d := ownerWorld(t)
+	other := &Player{s: p.s, uniqueID: p.s.newUniqueID()}
+	p.s.global.list.Store(&[]*Player{p, other})
+	onRegion(d, func(r *world.Region) {
+		spec, _ := p.s.projectileSpec(entityname.ThrownTrident, "")
+		at := p.entity.Position()
+		shot := p.s.SpawnProjectile(r.Dimension(), spec, at, mgl32.Vec3{0, 0, 1}, spec.Power, p)
+		shot.carryTrident(ItemStack{Name: itemname.Trident, Count: 1, Tag: map[string]any{"ench": []any{map[string]any{"id": enchantLoyalty, "lvl": int16(3)}}}})
+		shot.slot = 7
+		back := reloaded(t, r, shot, world.BlockAt(at))
+		if back.pickedUpBy(r, back.entity, other) {
+			t.Fatal("another player took a loyal trident")
+		}
+		back.stuckTicks = tridentReturnAfter
+		if !back.tridentReturns(r, back.entity) {
+			t.Fatal("the trident does not come back to its owner")
+		}
+		for n := 0; !back.gone && n < 200; n++ {
+			back.tridentReturns(r, back.entity)
+		}
+		if got := p.inventory.main[shot.slot]; got.Name != itemname.Trident {
+			t.Errorf("slot %d holds %v, want the trident", shot.slot, got)
+		}
+	})
+}
+
+// TestMobShotIsNobodys checks nobody picks up what a mob shot, before or after a save, that a mob's trident goes
+// away and that a mob's arrow flies with the power its definition gives a mob's.
+func TestMobShotIsNobodys(t *testing.T) {
+	t.Parallel()
+	p, d := ownerWorld(t)
+	onRegion(d, func(r *world.Region) {
+		for _, id := range []string{nameArrow, entityname.ThrownTrident} {
+			spec, _ := p.s.projectileSpec(id, "")
+			at := p.entity.Position()
+			shot := p.s.SpawnProjectile(r.Dimension(), spec, at, mgl32.Vec3{0, 0, 1}, spec.Power, nil)
+			shot.fromMob = true
+			back := reloaded(t, r, shot, world.BlockAt(at))
+			if back.pickedUpBy(r, back.entity, p) {
+				t.Errorf("%s: picked up", id)
+			}
+			if back.staysStuck() {
+				t.Errorf("%s: stays for ever", id)
+			}
+		}
+	})
+	if mob, _ := p.s.projectileSpec(nameArrow, arrowGroupMob); mob.Power != 1.6 {
+		t.Errorf("a mob's arrow flies at %v, want 1.6", mob.Power)
+	}
+}
+
+// TestArrowSavesBow checks an arrow keeps its shooter, its bow's enchantments and its part of the definition, and
+// that one from a bow with Infinity is cleared by anyone, for nothing.
+func TestArrowSavesBow(t *testing.T) {
+	t.Parallel()
+	p, d := ownerWorld(t)
+	onRegion(d, func(r *world.Region) {
+		spec, _ := p.s.projectileSpec(nameArrow, arrowGroupPlayer)
+		at := p.entity.Position()
+		shot := p.s.SpawnProjectile(r.Dimension(), spec, at, mgl32.Vec3{0, 0, 1}, spec.Power, p)
+		shot.power, shot.punch, shot.pickup = 5, punchPerLevel, arrowPickupInfinity
+		shot.setFlame()
+		back := reloaded(t, r, shot, world.BlockAt(at))
+		back.findOwner(r)
+		if back.owner != p || back.power != 5 || back.punch != punchPerLevel || !back.flame || back.fireTicks == 0 || back.spec.Group != arrowGroupPlayer {
+			t.Errorf("came back owner %v power %d punch %v flame %v group %q", back.owner == p, back.power, back.punch, back.flame, back.spec.Group)
+		}
+		if saved, _ := back.saveEntity(back.entity); saved.Data[ownerIDTag] != p.uniqueID || saved.Data[nbtkey.OnGround] != uint8(1) {
+			t.Errorf("saved owner %v on ground %v", saved.Data[ownerIDTag], saved.Data[nbtkey.OnGround])
+		}
+		if !back.pickedUpBy(r, back.entity, p) || p.inventory.freeSlot() != 1 {
+			t.Error("an Infinity arrow is not cleared for nothing")
+		}
+	})
+}

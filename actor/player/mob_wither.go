@@ -624,7 +624,7 @@ func (m *Mob) witherShoot(head int, at mgl32.Vec3, blue bool) {
 	from[2] += dir[2] / flat
 	m.witherSound(soundWitherShoot, mglVec(m.m.Pos()))
 	skull := m.s.newProjectile(spec, from, dir, spec.Power, nil)
-	skull.shooter = m
+	skull.shooter, skull.fromMob = m, true
 	skull.launch(m.entity.Region())
 }
 

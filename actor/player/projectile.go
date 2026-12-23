@@ -5,6 +5,7 @@ import (
 	"math"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix/actor/projectile"
 	"github.com/helix-bedrock/helix/block/attach"
@@ -106,8 +107,11 @@ type arrowPickup uint8
 const (
 	// The zero value gives an arrow to whoever touches it.
 	_ arrowPickup = iota
-	// arrowPickupCreative only lets players in creative clear it, for nothing.
+	// arrowPickupCreative is one shot in creative, or a crossbow's side arrow: whoever touches it clears it, for
+	// nothing.
 	arrowPickupCreative
+	// arrowPickupInfinity is one shot with Infinity, cleared the same way.
+	arrowPickupInfinity
 )
 
 // Projectile is anything flying as a projectile. Runs: owner of its entity.
@@ -134,6 +138,10 @@ type Projectile struct {
 	// shooter is the mob that shot it (a skeleton's arrow), nil for none. Like an owner,
 	// it is passed through for the first ticks of flight. It is not an attacker yet.
 	shooter *Mob
+	// ownerID is the unique ID of who shot a loaded one, until findOwner finds them.
+	ownerID behavior.ID
+	// fromMob is set for one a mob shot, which nobody may pick up.
+	fromMob bool
 	// global is set for a global actor, as in BDS: one a player shot or threw, or one loaded
 	// with the IsGlobal flag. It ticks every tick wherever it is, not only in a player's
 	// simulation zone.
@@ -171,8 +179,12 @@ type Projectile struct {
 	// flameArrowTicks, one through fire or lava catches fire for burnSeconds, and water or
 	// rain puts it out. What a burning projectile hurts burns for projectileFireSeconds.
 	fireTicks int32
-	pickup    arrowPickup
-	item      ItemStack
+	// flame is set for an arrow from a Flame bow.
+	flame  bool
+	pickup arrowPickup
+	item   ItemStack
+	// slot is the inventory slot a trident was thrown from, which it goes back to, tridentNoSlot for none.
+	slot int32
 	// pierce is how many more entities it may fly through (a crossbow's Piercing), and
 	// pierced those it already went through, which it does not hit again.
 	pierce  int32
@@ -228,7 +240,7 @@ func (s *Host) SpawnProjectile(d *world.Dimension, spec ProjectileSpec, pos, dir
 // reaches its first AddActor (a thrown potion's type, its shooter).
 func (s *Host) newProjectile(spec ProjectileSpec, pos, dir mgl32.Vec3, speed float32, owner *Player) *Projectile {
 	uncertainty := max(spec.UncertaintyBase-spec.UncertaintyPerDifficulty*float32(s.Difficulty()), 0)
-	t := &Projectile{s: s, spec: spec, owner: owner, global: owner != nil, vel: projectile.Aim(dir, speed, uncertainty), start: pos}
+	t := &Projectile{s: s, spec: spec, owner: owner, ownerID: behavior.NoID, slot: tridentNoSlot, global: owner != nil, vel: projectile.Aim(dir, speed, uncertainty), start: pos}
 	t.rot = projectile.Facing(t.vel)
 	return t
 }
@@ -256,10 +268,8 @@ func (t *Projectile) spawnPackets(e *world.Entity) []packet.Packet {
 		protocol.EntityDataKeyFlags: t.flags(), protocol.EntityDataKeyWidth: t.spec.Width,
 		protocol.EntityDataKeyHeight: t.spec.Height, protocol.EntityDataKeyScale: float32(1),
 	}
-	if t.owner != nil && t.owner.entity != nil {
-		meta[protocol.EntityDataKeyOwner] = t.owner.entity.UniqueID()
-	} else if t.shooter != nil && t.shooter.entity != nil {
-		meta[protocol.EntityDataKeyOwner] = t.shooter.entity.UniqueID()
+	if id := t.shotBy(); id != behavior.NoID {
+		meta[protocol.EntityDataKeyOwner] = int64(id)
 	}
 	if t.isPotion() {
 		meta[protocol.EntityDataKeyAuxValueData] = t.potion
@@ -532,6 +542,7 @@ const (
 
 // apply is what a hit does, BDS's on hit subcomponents as far as built.
 func (t *Projectile) apply(r *world.Region, e *world.Entity, hit projectileHit, kind projectileHitKind) bool {
+	t.findOwner(r)
 	if !t.hitAllowed(r, hit, kind) {
 		return false
 	}
@@ -673,12 +684,8 @@ func (t *Projectile) saveEntity(e *world.Entity) (chunk.Entity, bool) {
 	if t.stuck {
 		data[projectileKeyStuckTo] = []int32{int32(t.stuckAt[0]), int32(t.stuckAt[1]), int32(t.stuckAt[2])} //nolint:gosec // block positions fit
 	}
-	if t.owner != nil {
-		data[projectileKeyPlayer] = uint8(1)
-	} else if _, ok := data[projectileKeyPlayer]; !ok {
-		data[projectileKeyPlayer] = uint8(0)
-	}
-	data[projectileKeyCreative] = flagByte(t.pickup == arrowPickupCreative)
+	data[nbtkey.OnGround] = flagByte(t.stuck)
+	t.saveOwner(data)
 	t.saveTrident(data)
 	if t.isPotion() {
 		data[projectileKeyPotion] = t.potion
@@ -730,8 +737,7 @@ func (t *Projectile) isPotion() bool {
 	return t.spec.ID == nameSplashPotion || t.spec.ID == nameLingeringPotion
 }
 
-// loadProjectile brings back a saved one. Who shot it is not kept, so a bow's enchantments
-// and owner are gone, as they are for a pearl that lands after a restart. One that was saved
+// loadProjectile brings back a saved one, still its shooter's (see loadOwner). One that was saved
 // as a mob is dropped: its flight is lost, and it would hang where it is or go off there.
 func (s *Host) loadProjectile(r *world.Region, at mcdb.ChunkPos, saved chunk.Entity, id string) bool {
 	if savedAsMob(saved.Data) {
@@ -743,13 +749,13 @@ func (s *Host) loadProjectile(r *world.Region, at mcdb.ChunkPos, saved chunk.Ent
 	}
 	group := ""
 	if id == nameArrow {
-		group = arrowGroupPlayer
+		group = savedArrowGroup(saved.Data)
 	}
 	spec, ok := s.projectileSpec(id, group)
 	if !ok {
 		return false
 	}
-	t := &Projectile{s: s, spec: spec, saved: saved.Data, global: savedGlobal(saved.Data)}
+	t := &Projectile{s: s, spec: spec, saved: saved.Data, slot: tridentNoSlot, global: savedGlobal(saved.Data)}
 	if v, isList := floats(saved.Data[nbtkey.Motion]); isList && len(v) == 3 {
 		t.vel = mgl32.Vec3{v[0], v[1], v[2]}
 	}
@@ -757,12 +763,10 @@ func (s *Host) loadProjectile(r *world.Region, at mcdb.ChunkPos, saved chunk.Ent
 		t.rot = world.Rotation{Yaw: v[0], HeadYaw: v[0], Pitch: v[1]}
 	}
 	// BDS's keys: the block it is stuck in, and who may take it.
-	if at, ok := savedCubePos(saved.Data[projectileKeyStuckTo]); ok {
+	if at, ok := savedCubePos(saved.Data[projectileKeyStuckTo]); ok && savedStuck(saved.Data) {
 		t.stuck, t.stuckAt = true, at
 	}
-	if v, isByte := saved.Data[projectileKeyCreative].(uint8); isByte && v != 0 {
-		t.pickup = arrowPickupCreative
-	}
+	t.loadOwner(saved.Data)
 	// What Helix saved before.
 	if v, isByte := saved.Data[projectileKeyInGround].(uint8); isByte {
 		t.stuck = v != 0

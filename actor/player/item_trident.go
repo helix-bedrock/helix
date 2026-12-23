@@ -84,6 +84,7 @@ func (p *Player) releaseTrident(held ItemStack, used int32) {
 	eyes, rot := p.EyePosition(), p.entity.Rotation()
 	t := p.s.newProjectile(spec, spec.Start(eyes, rot), rot.Direction(), spec.Power, p)
 	t.carryTrident(held)
+	t.slot = int32(p.inventory.held) //nolint:gosec // an inventory slot
 	if p.creative() {
 		t.pickup = arrowPickupCreative
 	}
@@ -165,7 +166,7 @@ func (t *Projectile) tridentReturns(r *world.Region, e *world.Entity) bool {
 	if !tr.returning && !tr.dealt && (!t.stuck || t.stuckTicks < tridentReturnAfter) {
 		return false
 	}
-	o := t.owner
+	o := t.ownerOnline()
 	if o == nil || o.entity == nil || o.entity.Region() != r {
 		return false
 	}
@@ -211,6 +212,7 @@ func (t *Projectile) returnStep(r *world.Region, e *world.Entity, o *Player, lev
 func (t *Projectile) saveTrident(data map[string]any) {
 	if t.trident != nil && !t.item.Empty() {
 		data[tridentKey] = t.item.nbt(0, false)
+		data[tridentKeySlot] = t.slot
 	}
 }
 
@@ -220,6 +222,9 @@ func (t *Projectile) loadTrident(data map[string]any) {
 	}
 	if m, ok := data[tridentKey].(map[string]any); ok {
 		t.item = t.s.loadedItem(m)
+	}
+	if slot, ok := data[tridentKeySlot].(int32); ok {
+		t.slot = slot
 	}
 	t.trident = &tridentState{
 		loyalty: heldEnchant(t.item, enchantLoyalty), impaling: heldEnchant(t.item, EnchantImpaling), channeling: heldEnchant(t.item, EnchantChanneling),

@@ -107,7 +107,7 @@ func (m *Mob) ShootAlong(_ *mob.Mob, def string, from, dir behavior.Vec3) {
 		return
 	}
 	pr := m.s.newProjectile(spec, mglVec(from), d.Normalize(), spec.Power, nil)
-	pr.shooter = m
+	pr.shooter, pr.fromMob = m, true
 	pr.launch(r)
 }
 

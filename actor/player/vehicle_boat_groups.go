@@ -26,8 +26,14 @@ const (
 	boatGroupRideBamboo = "minecraft:can_ride_bamboo"
 )
 
-// boatKeyDefinitions is the saved key of the group stack.
-const boatKeyDefinitions = "definitions"
+const (
+	// keyDefinitions is the saved key of an actor's group stack.
+	keyDefinitions = "definitions"
+	// groupAdded stands before the actor's own definition and each group added in that stack, groupRemoved before a
+	// group taken off.
+	groupAdded   = "+"
+	groupRemoved = "-"
+)
 
 // boatParts are the boat's components the groups change, as the stack's replay leaves them.
 type boatParts struct {
@@ -96,18 +102,18 @@ func (b *Boat) definitions() []any {
 		ride = boatGroupRideBamboo
 	}
 	g := &b.motion.Columns
-	sign := "+"
+	sign := groupAdded
 	if g.NoRide {
-		sign = "-"
+		sign = groupRemoved
 	}
-	defs := []any{"+" + b.id(), sign + ride}
+	defs := []any{groupAdded + b.id(), sign + ride}
 	switch {
 	case g.Down:
-		defs = append(defs, "-"+boatGroupFloating, "+"+boatGroupColumnDown)
+		defs = append(defs, groupRemoved+boatGroupFloating, groupAdded+boatGroupColumnDown)
 	case g.Up:
-		defs = append(defs, "-"+boatGroupFloating, "+"+boatGroupColumnUp)
+		defs = append(defs, groupRemoved+boatGroupFloating, groupAdded+boatGroupColumnUp)
 	case g.NoFloat:
-		defs = append(defs, "-"+boatGroupFloating)
+		defs = append(defs, groupRemoved+boatGroupFloating)
 	}
 	return defs
 }

@@ -89,8 +89,14 @@ func (t *Projectile) hitAllowed(r *world.Region, hit projectileHit, kind project
 	return false
 }
 
-// Owner is the player that shot it, nil for none. Runs: its region.
-func (t *Projectile) Owner() *Player { return t.owner }
+// Owner is the player that shot it, nil for none, or while they are offline for one loaded from
+// disk. Runs: its region.
+func (t *Projectile) Owner() *Player {
+	if p := t.ownerOnline(); p != nil {
+		return p
+	}
+	return t.owner
+}
 
 // Shooter is the mob that shot it, nil for none. Runs: its region.
 func (t *Projectile) Shooter() *Mob { return t.shooter }

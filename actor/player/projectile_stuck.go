@@ -4,7 +4,6 @@ import (
 	"math/rand/v2"
 
 	"github.com/go-gl/mathgl/mgl32"
-	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
@@ -24,7 +23,7 @@ func (t *Projectile) stickIn(e *world.Entity, hit projectileHit) {
 }
 
 // tickStuck is a stuck one's tick: its block may fall away under it (stuckIn), it falls again
-// when its block no longer holds it, is gone after projectileLife (a trident never is), and a
+// when its block no longer holds it, is gone after projectileLife (see staysStuck), and a
 // player touching it may pick it up.
 func (t *Projectile) tickStuck(r *world.Region, e *world.Entity) {
 	pos := e.Position()
@@ -39,7 +38,7 @@ func (t *Projectile) tickStuck(r *world.Region, e *world.Entity) {
 		e.Apply(world.Movement{Pos: pos, Rot: t.rot, Tick: e.Tick()})
 		return
 	}
-	if t.spec.ID == entityname.ThrownTrident {
+	if t.staysStuck() {
 		// Measured on BDS 1.26.70: a stuck trident was still there after 1430 ticks, where an
 		// arrow goes after projectileLife. The count stops at the limit so it cannot wrap.
 		t.stuckTicks = min(t.stuckTicks+1, projectileLife)
@@ -54,7 +53,7 @@ func (t *Projectile) tickStuck(r *world.Region, e *world.Entity) {
 	t.found = r.AppendEntitiesIn(t.found[:0], pos[0]-projectileScan, pos[2]-projectileScan, pos[0]+projectileScan, pos[2]+projectileScan)
 	for _, o := range t.found {
 		p, ok := o.Owner().(*Player)
-		if !ok || p.dead() {
+		if !ok {
 			continue
 		}
 		lo, hi, has := p.BlastBox()
@@ -150,11 +149,11 @@ func (t *Projectile) heldIn(r *world.Region, at cube.Pos, pos mgl32.Vec3) bool {
 
 // pickedUpBy is a player touching a stuck one; true if it is gone.
 func (t *Projectile) pickedUpBy(r *world.Region, e *world.Entity, p *Player) bool {
+	if !t.mayPickUp(p) {
+		return false
+	}
 	switch t.pickup {
-	case arrowPickupCreative:
-		if !p.creative() {
-			return false
-		}
+	case arrowPickupCreative, arrowPickupInfinity:
 		pitch := int32((((rand.Float32()-rand.Float32())*popPitchSpread + 1) * popPitchScale)) //nolint:gosec // a pitch, not a secret
 		levelEvent(r, world.BlockAt(e.Position()), e.Position(), packet.LevelEventSoundInfinityArrowPickup, pitch)
 	default:
@@ -163,7 +162,7 @@ func (t *Projectile) pickedUpBy(r *world.Region, e *world.Entity, p *Player) boo
 			// BDS's pickup item: an arrow with the arrow's aux, so a tipped one stays tipped.
 			item = ItemStack{Name: nameArrow, Meta: int16(t.aux), Count: 1}
 		}
-		if left := p.Give(t.s.freshStack(item)); !left.Empty() {
+		if left := p.giveTrident(t.s.freshStack(item), t.slot); !left.Empty() {
 			return false
 		}
 		e.Send(&packet.TakeItemActor{ItemEntityRuntimeID: e.RuntimeID(), TakerEntityRuntimeID: p.runtimeID})

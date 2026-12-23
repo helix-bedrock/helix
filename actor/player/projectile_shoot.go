@@ -162,10 +162,13 @@ func (p *Player) releaseBow(held ItemStack, pulled int32) {
 	t.power = heldEnchant(held, enchantPower)
 	t.punch = float32(heldEnchant(held, enchantPunch)) * punchPerLevel
 	if heldEnchant(held, enchantFlame) > 0 {
-		t.fireTicks = flameArrowTicks
+		t.setFlame()
 	}
-	if infinity || creative {
+	switch {
+	case creative:
 		t.pickup = arrowPickupCreative
+	case infinity:
+		t.pickup = arrowPickupInfinity
 	}
 	if !t.launch(r) {
 		p.sendHeld()
