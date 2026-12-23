@@ -24,6 +24,10 @@ Folders:
   `entitychunk.go` (chunk and region changes), `entityindex.go` (lookups), `entitytick.go`,
   `entityview.go` (who sees what), `ticks.go`, `tickqueue.go`, `findblocks.go`. `circuit`:
   `circuit.go`, `kinds.go`, `states.go`, `wire.go`.
+- `player`: every file name starts with its area (list in AGENTS.md). `projectile.go` is the type
+  and its tick; beside it `projectile_spec.go`, `_flight`, `_hit`, `_stuck`, `_homing`, `_shoot`.
+  `vehicle_minecart.go` has `_rail`, `_push`, `_hurt`, `_use`. `mob.go` has `mob_env.go` (what mobs
+  ask the server), `mob_hurt.go`, `mob_show.go` (what clients are sent), `mob_player_actor.go`.
 
 - `helix` (root): `Server`, the main struct, and its `Config`.
 - `server/network`: transports (NetherNet, RakNet) and the login sequence as named,

@@ -38,8 +38,12 @@ file you touch before changing it, and update its entry when behaviour changes.
   (open the world, BDS conversion, `-export-bds`), `properties.go`; the plugin
   system is `plugin.go` and `plugins.go`.
 - `world`: dimensions, regions, scheduler, chunks in memory, loading/saving.
-- `player`: everything a player does, one file per job (containers, block
-  entities, items, mobs, projectiles, explosions, ...).
+- `player`: players and everything they touch, in one package because these types all need
+  each other. Every file name starts with its area: `player_`, `mob_`, `item_`, `container_`
+  (windows, crafting, trades), `block_`, `combat_`, `effect_`, `projectile_`, `vehicle_`
+  (boats, minecarts), `entity_` (everything else that moves or hangs), `portal_`, `end_`,
+  `structure_`, `command_`, `event_`, `host_` (server-wide), `debug_`. Name new files the
+  same way, and put a small addition in the file that has the topic.
 - `block/`: each block family's own behaviour: `liquid`, `fall`, `fire`, `farm`,
   `drip`, `connect`, `attach`, `blockuse`, `copper`, `frostedice`, `egg`
   (turtle egg, sniffer egg, dried ghast).
