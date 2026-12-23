@@ -3,6 +3,7 @@ package player
 import (
 	"math"
 
+	"github.com/helix-bedrock/helix/actor/mob"
 	"github.com/helix-bedrock/protocol"
 
 	"github.com/helix-bedrock/helix-data/blockname"
@@ -20,7 +21,7 @@ import (
 // player's movement is the client's own, so it is not sent.
 
 // DamageFreezing is the damage cause of freezing.
-const DamageFreezing DamageCause = 27
+const DamageFreezing DamageCause = mob.CauseFreezing
 
 const (
 	// freezeRise and freezeFall are how much the strength moves each tick.

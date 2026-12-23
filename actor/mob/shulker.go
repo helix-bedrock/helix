@@ -380,10 +380,10 @@ func (m *Mob) shulkerHurt(cause int, _ float32, _ behavior.Actor) (stop bool) {
 		return false
 	}
 	switch {
-	case cause == causeFire || cause == causeLava:
+	case cause == CauseFire || cause == CauseLava:
 		m.shulkerTeleport()
 		return true
-	case cause == causeProjectile && !m.ShulkerOpen():
+	case cause == CauseProjectile && !m.ShulkerOpen():
 		return true
 	}
 	if !m.shulker.attached {

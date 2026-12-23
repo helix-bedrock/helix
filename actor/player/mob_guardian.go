@@ -12,8 +12,8 @@ import (
 const (
 	// spikeDamage is what a mob that hits a guardian with its spikes out takes, as thorns.
 	spikeDamage = 2
-	causeMagic  = 14
-	causeThorns = 18
+	causeMagic  = mob.CauseMagic
+	causeThorns = mob.CauseThorns
 	// flagMobMoving is the moving flag: a guardian's spikes are in while it swims.
 	flagMobMoving = 34
 

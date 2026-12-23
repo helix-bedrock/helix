@@ -121,7 +121,7 @@ func (m *Mob) StruckByLightning(bolt behavior.Actor) (stopped bool) {
 	if m.sensors == nil || m.sensors.Damage == nil || m.Dead() {
 		return false
 	}
-	return m.sensors.Damage.Damage(&m.sensorEnv, causeEntityAttack, 0, m.hp.Value(), m.tester(bolt), true) != sensor.DealsYes
+	return m.sensors.Damage.Damage(&m.sensorEnv, CauseEntityAttack, 0, m.hp.Value(), m.tester(bolt), true) != sensor.DealsYes
 }
 
 // alertFriend is minecraft:angry alerting a friend (state.Env.Alert): the friend is only a

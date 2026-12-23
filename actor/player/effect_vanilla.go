@@ -5,6 +5,7 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/attribute"
+	"github.com/helix-bedrock/helix/actor/mob"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
@@ -234,8 +235,8 @@ const (
 // Damage causes of the effects (BDS's ActorDamageCause, from its buff type table:
 // Harm, Poison and Fatal Poison are magic, Wither is wither).
 const (
-	DamageMagic  DamageCause = 14
-	DamageWither DamageCause = 15
+	DamageMagic  DamageCause = mob.CauseMagic
+	DamageWither DamageCause = mob.CauseWither
 )
 
 // vanillaEffects are BDS's effects. Haste and Conduit Power do not add up for breaking:

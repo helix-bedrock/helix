@@ -56,6 +56,117 @@ type BlockEventEnv = moved.BlockEventEnv
 // Blocks is mob.Blocks.
 type Blocks = moved.Blocks
 
+// CauseAll is mob.CauseAll.
+const CauseAll = moved.CauseAll
+
+// CauseAnvil is mob.CauseAnvil.
+const CauseAnvil = moved.CauseAnvil
+
+// CauseBlockExplosion is mob.CauseBlockExplosion.
+const CauseBlockExplosion = moved.CauseBlockExplosion
+
+// CauseCampfire is mob.CauseCampfire.
+const CauseCampfire = moved.CauseCampfire
+
+// CauseCharging is mob.CauseCharging.
+const CauseCharging = moved.CauseCharging
+
+// CauseContact is mob.CauseContact.
+const CauseContact = moved.CauseContact
+
+// CauseDrowning is mob.CauseDrowning.
+const CauseDrowning = moved.CauseDrowning
+
+// CauseEntityAttack is mob.CauseEntityAttack.
+const CauseEntityAttack = moved.CauseEntityAttack
+
+// CauseEntityExplosion is mob.CauseEntityExplosion.
+const CauseEntityExplosion = moved.CauseEntityExplosion
+
+// CauseFall is mob.CauseFall.
+const CauseFall = moved.CauseFall
+
+// CauseFallingBlock is mob.CauseFallingBlock.
+const CauseFallingBlock = moved.CauseFallingBlock
+
+// CauseFire is mob.CauseFire.
+const CauseFire = moved.CauseFire
+
+// CauseFireTick is mob.CauseFireTick.
+const CauseFireTick = moved.CauseFireTick
+
+// CauseFireworks is mob.CauseFireworks.
+const CauseFireworks = moved.CauseFireworks
+
+// CauseFlyIntoWall is mob.CauseFlyIntoWall.
+const CauseFlyIntoWall = moved.CauseFlyIntoWall
+
+// CauseFreezing is mob.CauseFreezing.
+const CauseFreezing = moved.CauseFreezing
+
+// CauseLava is mob.CauseLava.
+const CauseLava = moved.CauseLava
+
+// CauseLightning is mob.CauseLightning.
+const CauseLightning = moved.CauseLightning
+
+// CauseMaceSmash is mob.CauseMaceSmash.
+const CauseMaceSmash = moved.CauseMaceSmash
+
+// CauseMagic is mob.CauseMagic.
+const CauseMagic = moved.CauseMagic
+
+// CauseMagma is mob.CauseMagma.
+const CauseMagma = moved.CauseMagma
+
+// CauseNone is mob.CauseNone.
+const CauseNone = moved.CauseNone
+
+// CauseOverride is mob.CauseOverride.
+const CauseOverride = moved.CauseOverride
+
+// CausePiston is mob.CausePiston.
+const CausePiston = moved.CausePiston
+
+// CauseProjectile is mob.CauseProjectile.
+const CauseProjectile = moved.CauseProjectile
+
+// CauseRamAttack is mob.CauseRamAttack.
+const CauseRamAttack = moved.CauseRamAttack
+
+// CauseSelfDestruct is mob.CauseSelfDestruct.
+const CauseSelfDestruct = moved.CauseSelfDestruct
+
+// CauseSonicBoom is mob.CauseSonicBoom.
+const CauseSonicBoom = moved.CauseSonicBoom
+
+// CauseSoulCampfire is mob.CauseSoulCampfire.
+const CauseSoulCampfire = moved.CauseSoulCampfire
+
+// CauseStalactite is mob.CauseStalactite.
+const CauseStalactite = moved.CauseStalactite
+
+// CauseStalagmite is mob.CauseStalagmite.
+const CauseStalagmite = moved.CauseStalagmite
+
+// CauseStarve is mob.CauseStarve.
+const CauseStarve = moved.CauseStarve
+
+// CauseSuffocation is mob.CauseSuffocation.
+const CauseSuffocation = moved.CauseSuffocation
+
+// CauseTemperature is mob.CauseTemperature.
+const CauseTemperature = moved.CauseTemperature
+
+// CauseThorns is mob.CauseThorns.
+const CauseThorns = moved.CauseThorns
+
+// CauseVoid is mob.CauseVoid.
+const CauseVoid = moved.CauseVoid
+
+// CauseWither is mob.CauseWither.
+const CauseWither = moved.CauseWither
+
 // ClockEnv is mob.ClockEnv.
 type ClockEnv = moved.ClockEnv
 

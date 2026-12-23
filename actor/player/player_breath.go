@@ -9,6 +9,7 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/state"
+	"github.com/helix-bedrock/helix/actor/mob"
 	"github.com/helix-bedrock/helix/server/plugin"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
@@ -26,8 +27,8 @@ import (
 
 // The damage causes of running out of air.
 const (
-	DamageSuffocation DamageCause = 4
-	DamageDrowning    DamageCause = 9
+	DamageSuffocation DamageCause = mob.CauseSuffocation
+	DamageDrowning    DamageCause = mob.CauseDrowning
 )
 
 // airTag is where BDS saves an actor's air supply.

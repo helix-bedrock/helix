@@ -96,7 +96,7 @@ func (resolver) DamageCause(name string) (int, bool) { return DamageCauseNamed(n
 // DamageCauseNamed is the number of the damage cause with a name, such as entity_attack.
 func DamageCauseNamed(name string) (int, bool) {
 	if name == commandword.None {
-		return causeNone, true
+		return CauseNone, true
 	}
 	if c := slices.Index(damageCauses[:], name); c >= 0 {
 		return c, true
@@ -104,121 +104,121 @@ func DamageCauseNamed(name string) (int, bool) {
 	return 0, false
 }
 
-// The damage causes, by the number BDS sends and saves; causeNone is no cause.
+// The damage causes, by the number BDS sends and saves; CauseNone is no cause.
 const (
-	causeNone = iota - 1
-	// causeOverride is damage without a cause of its own.
-	causeOverride
-	// causeContact is touching a cactus or a berry bush.
-	causeContact
-	// causeEntityAttack is a hit of an entity.
-	causeEntityAttack
-	// causeProjectile is a projectile.
-	causeProjectile
-	// causeSuffocation is a block around the head.
-	causeSuffocation
-	// causeFall is a fall.
-	causeFall
-	// causeFire is standing in fire.
-	causeFire
-	// causeFireTick is burning.
-	causeFireTick
-	// causeLava is lava.
-	causeLava
-	// causeDrowning is having no air.
-	causeDrowning
-	// causeBlockExplosion is an exploding block.
-	causeBlockExplosion
-	// causeEntityExplosion is an exploding entity.
-	causeEntityExplosion
-	// causeVoid is the void.
-	causeVoid
-	// causeSelfDestruct is /kill.
-	causeSelfDestruct
-	// causeMagic is a potion or a spell.
-	causeMagic
-	// causeWither is the wither effect.
-	causeWither
-	// causeStarve is hunger.
-	causeStarve
-	// causeAnvil is an anvil.
-	causeAnvil
-	// causeThorns is the Thorns enchantment.
-	causeThorns
-	// causeFallingBlock is a falling block.
-	causeFallingBlock
-	// causePiston is a piston.
-	causePiston
-	// causeFlyIntoWall is flying into a wall.
-	causeFlyIntoWall
-	// causeMagma is a magma block.
-	causeMagma
-	// causeFireworks is a firework.
-	causeFireworks
-	// causeLightning is lightning.
-	causeLightning
-	// causeCharging is the charging cause.
-	causeCharging
-	// causeTemperature is the temperature cause.
-	causeTemperature
-	// causeFreezing is powder snow.
-	causeFreezing
-	// causeStalactite is a falling stalactite.
-	causeStalactite
-	// causeStalagmite is landing on a stalagmite.
-	causeStalagmite
-	// causeRamAttack is a goat's ram.
-	causeRamAttack
-	// causeSonicBoom is a warden's boom.
-	causeSonicBoom
-	// causeCampfire is a campfire.
-	causeCampfire
-	// causeSoulCampfire is a soul campfire.
-	causeSoulCampfire
-	// causeMaceSmash is a mace from high up.
-	causeMaceSmash
-	// causeAll is every cause, in filters.
-	causeAll
+	CauseNone = iota - 1
+	// CauseOverride is damage without a cause of its own.
+	CauseOverride
+	// CauseContact is touching a cactus or a berry bush.
+	CauseContact
+	// CauseEntityAttack is a hit of an entity.
+	CauseEntityAttack
+	// CauseProjectile is a projectile.
+	CauseProjectile
+	// CauseSuffocation is a block around the head.
+	CauseSuffocation
+	// CauseFall is a fall.
+	CauseFall
+	// CauseFire is standing in fire.
+	CauseFire
+	// CauseFireTick is burning.
+	CauseFireTick
+	// CauseLava is lava.
+	CauseLava
+	// CauseDrowning is having no air.
+	CauseDrowning
+	// CauseBlockExplosion is an exploding block.
+	CauseBlockExplosion
+	// CauseEntityExplosion is an exploding entity.
+	CauseEntityExplosion
+	// CauseVoid is the void.
+	CauseVoid
+	// CauseSelfDestruct is /kill.
+	CauseSelfDestruct
+	// CauseMagic is a potion or a spell.
+	CauseMagic
+	// CauseWither is the wither effect.
+	CauseWither
+	// CauseStarve is hunger.
+	CauseStarve
+	// CauseAnvil is an anvil.
+	CauseAnvil
+	// CauseThorns is the Thorns enchantment.
+	CauseThorns
+	// CauseFallingBlock is a falling block.
+	CauseFallingBlock
+	// CausePiston is a piston.
+	CausePiston
+	// CauseFlyIntoWall is flying into a wall.
+	CauseFlyIntoWall
+	// CauseMagma is a magma block.
+	CauseMagma
+	// CauseFireworks is a firework.
+	CauseFireworks
+	// CauseLightning is lightning.
+	CauseLightning
+	// CauseCharging is the charging cause.
+	CauseCharging
+	// CauseTemperature is the temperature cause.
+	CauseTemperature
+	// CauseFreezing is powder snow.
+	CauseFreezing
+	// CauseStalactite is a falling stalactite.
+	CauseStalactite
+	// CauseStalagmite is landing on a stalagmite.
+	CauseStalagmite
+	// CauseRamAttack is a goat's ram.
+	CauseRamAttack
+	// CauseSonicBoom is a warden's boom.
+	CauseSonicBoom
+	// CauseCampfire is a campfire.
+	CauseCampfire
+	// CauseSoulCampfire is a soul campfire.
+	CauseSoulCampfire
+	// CauseMaceSmash is a mace from high up.
+	CauseMaceSmash
+	// CauseAll is every cause, in filters.
+	CauseAll
 )
 
 // damageCauses are the names of the damage causes in entity files and commands, by number.
 var damageCauses = [...]string{
-	causeOverride:        commandword.Override,
-	causeContact:         commandword.Contact,
-	causeEntityAttack:    commandword.EntityAttack,
-	causeProjectile:      commandword.Projectile,
-	causeSuffocation:     commandword.Suffocation,
-	causeFall:            commandword.Fall,
-	causeFire:            commandword.Fire,
-	causeFireTick:        commandword.FireTick,
-	causeLava:            commandword.Lava,
-	causeDrowning:        commandword.Drowning,
-	causeBlockExplosion:  commandword.BlockExplosion,
-	causeEntityExplosion: commandword.EntityExplosion,
-	causeVoid:            commandword.Void,
-	causeSelfDestruct:    commandword.SelfDestruct,
-	causeMagic:           commandword.Magic,
-	causeWither:          commandword.Wither,
-	causeStarve:          commandword.Starve,
-	causeAnvil:           commandword.Anvil,
-	causeThorns:          commandword.Thorns,
-	causeFallingBlock:    commandword.FallingBlock,
-	causePiston:          commandword.Piston,
-	causeFlyIntoWall:     commandword.FlyIntoWall,
-	causeMagma:           commandword.Magma,
-	causeFireworks:       commandword.Fireworks,
-	causeLightning:       commandword.Lightning,
-	causeCharging:        commandword.Charging,
-	causeTemperature:     commandword.Temperature,
-	causeFreezing:        commandword.Freezing,
-	causeStalactite:      commandword.Stalactite,
-	causeStalagmite:      commandword.Stalagmite,
-	causeRamAttack:       commandword.RamAttack,
-	causeSonicBoom:       commandword.SonicBoom,
-	causeCampfire:        commandword.Campfire,
-	causeSoulCampfire:    commandword.SoulCampfire,
-	causeMaceSmash:       commandword.MaceSmash,
-	causeAll:             commandword.All,
+	CauseOverride:        commandword.Override,
+	CauseContact:         commandword.Contact,
+	CauseEntityAttack:    commandword.EntityAttack,
+	CauseProjectile:      commandword.Projectile,
+	CauseSuffocation:     commandword.Suffocation,
+	CauseFall:            commandword.Fall,
+	CauseFire:            commandword.Fire,
+	CauseFireTick:        commandword.FireTick,
+	CauseLava:            commandword.Lava,
+	CauseDrowning:        commandword.Drowning,
+	CauseBlockExplosion:  commandword.BlockExplosion,
+	CauseEntityExplosion: commandword.EntityExplosion,
+	CauseVoid:            commandword.Void,
+	CauseSelfDestruct:    commandword.SelfDestruct,
+	CauseMagic:           commandword.Magic,
+	CauseWither:          commandword.Wither,
+	CauseStarve:          commandword.Starve,
+	CauseAnvil:           commandword.Anvil,
+	CauseThorns:          commandword.Thorns,
+	CauseFallingBlock:    commandword.FallingBlock,
+	CausePiston:          commandword.Piston,
+	CauseFlyIntoWall:     commandword.FlyIntoWall,
+	CauseMagma:           commandword.Magma,
+	CauseFireworks:       commandword.Fireworks,
+	CauseLightning:       commandword.Lightning,
+	CauseCharging:        commandword.Charging,
+	CauseTemperature:     commandword.Temperature,
+	CauseFreezing:        commandword.Freezing,
+	CauseStalactite:      commandword.Stalactite,
+	CauseStalagmite:      commandword.Stalagmite,
+	CauseRamAttack:       commandword.RamAttack,
+	CauseSonicBoom:       commandword.SonicBoom,
+	CauseCampfire:        commandword.Campfire,
+	CauseSoulCampfire:    commandword.SoulCampfire,
+	CauseMaceSmash:       commandword.MaceSmash,
+	CauseAll:             commandword.All,
 }
 
 func (r resolver) Tester(self, other behavior.Actor, pos *behavior.Pos) definition.Tester {

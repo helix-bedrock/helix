@@ -7,6 +7,7 @@ import (
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix-data/statename"
+	"github.com/helix-bedrock/helix/actor/mob"
 	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
@@ -23,9 +24,9 @@ import (
 
 // Damage causes of fire, as BDS's ActorDamageCause numbers them.
 const (
-	DamageFire     DamageCause = 6
-	DamageFireTick DamageCause = 7
-	DamageLava     DamageCause = 8
+	DamageFire     DamageCause = mob.CauseFire
+	DamageFireTick DamageCause = mob.CauseFireTick
+	DamageLava     DamageCause = mob.CauseLava
 )
 
 // Numbers of BDS's burning.

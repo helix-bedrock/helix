@@ -221,7 +221,7 @@ func (v *view) sensorStopsContact(p path.Pos) bool {
 	if m == nil || m.sensors == nil || m.sensors.Damage == nil {
 		return false
 	}
-	t := m.sensors.Damage.Match(causeContact, resolver{m}.Tester(m, nil, &p))
+	t := m.sensors.Damage.Match(CauseContact, resolver{m}.Tester(m, nil, &p))
 	return t != nil && t.DealsDamage != sensor.DealsYes
 }
 

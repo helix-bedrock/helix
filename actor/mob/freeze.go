@@ -78,7 +78,7 @@ func (m *Mob) freezeTick() {
 		if m.marker(componentname.FreezingVulnerable) {
 			damage *= freezeVulnerable
 		}
-		m.do(op{kind: opHurt, n: causeFreezing, amount: damage})
+		m.do(op{kind: opHurt, n: CauseFreezing, amount: damage})
 	}
 	m.SetFlag(state.FlagShaking, full || m.shakingComponent())
 	if m.Dead() && !full {

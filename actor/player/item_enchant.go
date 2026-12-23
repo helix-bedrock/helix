@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	"github.com/helix-bedrock/helix-data/data"
+	"github.com/helix-bedrock/helix/actor/mob"
 	"github.com/helix-bedrock/helix/game/effect"
 	"github.com/helix-bedrock/helix/server/plugin"
 	"github.com/helix-bedrock/helix/server/registry"
@@ -39,7 +40,7 @@ const (
 	// familyArthropod is the mob family Bane of Arthropods acts on (Smite's is familyUndead).
 	familyArthropod = "arthropod"
 	densityPerFall  = 0.5
-	damageThorns    = DamageCause(18)
+	damageThorns    = DamageCause(mob.CauseThorns)
 	// The frequencies an enchantment can have, with what each is worth to a table's
 	// draw and on an anvil.
 	freqVeryRare = 1

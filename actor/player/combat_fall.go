@@ -3,6 +3,7 @@ package player
 import (
 	"math"
 
+	"github.com/helix-bedrock/helix/actor/mob"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
@@ -16,13 +17,13 @@ type DamageCause int32
 
 // The damage causes Helix deals so far, and those BDS's damage rules name.
 const (
-	DamageNone         DamageCause = 0
-	DamageEntityAttack DamageCause = 2
-	DamageProjectile   DamageCause = causeProjectile
-	DamageFall         DamageCause = 5
-	DamageVoid         DamageCause = 12
-	DamageSelfDestruct DamageCause = 13
-	DamageStarve       DamageCause = 16
+	DamageNone         DamageCause = mob.CauseOverride
+	DamageEntityAttack DamageCause = mob.CauseEntityAttack
+	DamageProjectile   DamageCause = mob.CauseProjectile
+	DamageFall         DamageCause = mob.CauseFall
+	DamageVoid         DamageCause = mob.CauseVoid
+	DamageSelfDestruct DamageCause = mob.CauseSelfDestruct
+	DamageStarve       DamageCause = mob.CauseStarve
 )
 
 // DamageSource is where a hurt comes from.

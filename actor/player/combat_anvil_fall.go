@@ -5,6 +5,7 @@ import (
 	"math/rand/v2"
 
 	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix/actor/mob"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
@@ -17,7 +18,7 @@ import (
 // damaged one breaks, the falling block vanishing with nothing placed or dropped. A placed
 // anvil sends LevelEvent 1022 (its onLand).
 const (
-	causeAnvil DamageCause = 17
+	causeAnvil DamageCause = mob.CauseAnvil
 
 	// anvilHurtPerBlock is what each block an anvil falls hurts.
 	anvilHurtPerBlock = 2

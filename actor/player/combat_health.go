@@ -1,6 +1,7 @@
 package player
 
 import (
+	"github.com/helix-bedrock/helix/actor/mob"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
 )
@@ -39,15 +40,15 @@ const (
 	causesFire        = 0x4001C0
 	causesNoProtect   = 0x13000
 	causeMagicLimit   = 32
-	causeFalling      = 29
-	causeEnchantsSkip = 31
+	causeFalling      = mob.CauseStalagmite
+	causeEnchantsSkip = mob.CauseSonicBoom
 	causeResistedFrom = 17
 	causeFallingLimit = 29
 	causeFireLimit    = 23
 	causeProtectLimit = 17
-	causeBlockBlast   = 10
-	causeEntityBlast  = 11
-	causeProjectile   = 3
+	causeBlockBlast   = mob.CauseBlockExplosion
+	causeEntityBlast  = mob.CauseEntityExplosion
+	causeProjectile   = mob.CauseProjectile
 )
 
 // The kinds of armour enchantment, with what each multiplies its level by.

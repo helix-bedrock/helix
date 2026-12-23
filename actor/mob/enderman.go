@@ -33,7 +33,7 @@ func (m *Mob) endermanTick() {
 		}
 	}
 	if m.Wet() {
-		m.do(op{kind: opHurt, n: causeDrowning, amount: endermanWaterHurt})
+		m.do(op{kind: opHurt, n: CauseDrowning, amount: endermanWaterHurt})
 	}
 	if m.actor(m.target) == nil {
 		m.aggroedByPlayer = false

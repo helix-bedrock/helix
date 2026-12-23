@@ -5,6 +5,7 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/behavior"
+	"github.com/helix-bedrock/helix/actor/mob"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
@@ -35,7 +36,7 @@ const (
 	// boltFireDifficulty is the difficulty from which a bolt sets fires (normal).
 	boltFireDifficulty = 2
 	// DamageLightning is a lightning strike.
-	DamageLightning DamageCause = 24
+	DamageLightning DamageCause = mob.CauseLightning
 )
 
 // LightningBolt is a lightning strike: BDS's LightningBolt. Runs: owner of its entity.

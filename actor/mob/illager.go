@@ -71,5 +71,5 @@ func (m *Mob) SetSpellColor(argb int32) { m.setData(dataSpellColor, argb) }
 // RoarHurt implements behavior.Roarer: the hit lands at Apply through the engine's hurt,
 // which runs the target's own immunity checks.
 func (m *Mob) RoarHurt(a behavior.Actor, damage float32) {
-	m.do(op{kind: opHurtBy, id: a.ID(), n: causeEntityExplosion, amount: damage})
+	m.do(op{kind: opHurtBy, id: a.ID(), n: CauseEntityExplosion, amount: damage})
 }

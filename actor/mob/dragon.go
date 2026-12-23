@@ -218,7 +218,7 @@ func (m *Mob) DragonDying() bool { return m.drag != nil && m.drag.dying }
 // DragonPodiumDeath reports an ender dragon killed in a fight that reached the podium and
 // dies there, not one that /kill took to 0 health on the spot.
 func (m *Mob) DragonPodiumDeath() bool {
-	return m.DragonDying() && m.Dead() && m.lastCause != causeSelfDestruct
+	return m.DragonDying() && m.Dead() && m.lastCause != CauseSelfDestruct
 }
 
 // DeathTime is how many ticks the mob has been dead: 0 while alive. The dragon's death runs
@@ -692,7 +692,7 @@ func (m *Mob) dragonCrystals() {
 		}
 		if !alive {
 			d.heal = behavior.NoID
-			m.do(op{kind: opHurt, n: causeBlockExplosion, amount: dragonCrystalHit})
+			m.do(op{kind: opHurt, n: CauseBlockExplosion, amount: dragonCrystalHit})
 		} else if m.ticks%dragonHealEvery == 0 && m.hp.Value() < m.hp.Max() {
 			m.hp.SetValue(min(m.hp.Value()+1, m.hp.Max()))
 		}
@@ -732,7 +732,7 @@ func (m *Mob) dragonWingHits(w behavior.Box) {
 		dx, dz := p.X-cx, p.Z-cz
 		sq := max(dx*dx+dz*dz, dragonWingMinSq)
 		m.do(op{kind: opDragonPush, id: a.ID(), at: behavior.Vec3{X: dx / sq * dragonWingPush, Y: dragonWingLift, Z: dz / sq * dragonWingPush}})
-		m.do(op{kind: opHurtOther, id: a.ID(), other: m.id, n: causeEntityAttack, amount: dragonWingDamage})
+		m.do(op{kind: opHurtOther, id: a.ID(), other: m.id, n: CauseEntityAttack, amount: dragonWingDamage})
 	}
 }
 
@@ -748,7 +748,7 @@ func (m *Mob) dragonBites(b behavior.Box) {
 	d.hitBuf = m.rt.Env.Entities(m.v.r, d.hitBuf[:0], m.id, b)
 	for _, a := range d.hitBuf {
 		if a.Alive() && a.HasHealth() && !untouchable(a) {
-			m.do(op{kind: opHurtOther, id: a.ID(), other: m.id, n: causeEntityAttack, amount: dragonHeadDamage})
+			m.do(op{kind: opHurtOther, id: a.ID(), other: m.id, n: CauseEntityAttack, amount: dragonHeadDamage})
 		}
 	}
 }
@@ -896,16 +896,16 @@ var dragonImmune = map[string]bool{
 // It reports the damage left and whether any is.
 func (m *Mob) dragonHurt(amount float32, cause int, attacker behavior.Actor) (float32, bool) {
 	d := m.drag
-	if cause == causeSelfDestruct {
+	if cause == CauseSelfDestruct {
 		return amount, true
 	}
-	if d.dying || amount < dragonMinDamage || cause == causeSuffocation {
+	if d.dying || amount < dragonMinDamage || cause == CauseSuffocation {
 		return 0, false
 	}
-	if (attacker == nil || !attacker.IsPlayer()) && cause != causeBlockExplosion {
+	if (attacker == nil || !attacker.IsPlayer()) && cause != CauseBlockExplosion {
 		return 0, false
 	}
-	if m.Flag(behavior.FlagSitting) && cause == causeProjectile {
+	if m.Flag(behavior.FlagSitting) && cause == CauseProjectile {
 		return 0, false
 	}
 	return amount, true
@@ -930,7 +930,7 @@ func (m *Mob) dragonSatHurt(before float32) {
 // and its death goal flies it to the podium. /kill's self destruct skips this, as in BDS:
 // the dragon dies where it is. It reports that it did.
 func (m *Mob) dragonDies(attacker behavior.Actor, cause int) bool {
-	if !m.isDragon() || m.drag.dying || !m.Dead() || cause == causeSelfDestruct {
+	if !m.isDragon() || m.drag.dying || !m.Dead() || cause == CauseSelfDestruct {
 		return false
 	}
 	m.drag.dying = true

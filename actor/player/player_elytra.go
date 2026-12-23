@@ -4,6 +4,7 @@ import (
 	"math"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix/actor/mob"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
 
@@ -35,8 +36,8 @@ const (
 
 // The damage causes of gliding and fireworks, as BDS's ActorDamageCause numbers them.
 const (
-	DamageFlyIntoWall DamageCause = 21
-	DamageFireworks   DamageCause = 23
+	DamageFlyIntoWall DamageCause = mob.CauseFlyIntoWall
+	DamageFireworks   DamageCause = mob.CauseFireworks
 )
 
 // glideState is the player's gliding on its region.

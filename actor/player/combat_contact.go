@@ -1,6 +1,7 @@
 package player
 
 import (
+	"github.com/helix-bedrock/helix/actor/mob"
 	"github.com/helix-bedrock/helix/world"
 
 	"github.com/helix-bedrock/helix-data/blockname"
@@ -21,7 +22,7 @@ import (
 // Jumping on a berry bush does nothing more in BDS; only farmland is trampled.
 
 // DamageContact is BDS's ActorDamageCause for touching a cactus or berry bush.
-const DamageContact DamageCause = 1
+const DamageContact DamageCause = mob.CauseContact
 
 const (
 	contactDamage  = 1

@@ -15,7 +15,7 @@ import (
 )
 
 // DamageMagma is BDS's ActorDamageCause for standing on a magma block.
-const DamageMagma DamageCause = 22
+const DamageMagma DamageCause = mob.CauseMagma
 
 const (
 	// hotProbe is how far under the box's bottom BDS centres its search for hurting blocks

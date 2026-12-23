@@ -7,6 +7,7 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/statename"
+	"github.com/helix-bedrock/helix/actor/mob"
 	"github.com/helix-bedrock/helix/block/drip"
 	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/world"
@@ -24,8 +25,8 @@ import (
 // jump boost))). A thrown trident faster than 0.6 breaks pointed dripstone it hits when
 // projectilescanbreakblocks is on (its onProjectileHit).
 const (
-	causeStalactite DamageCause = 28
-	causeStalagmite DamageCause = 29
+	causeStalactite DamageCause = mob.CauseStalactite
+	causeStalagmite DamageCause = mob.CauseStalagmite
 
 	// fallingHurtMost is the most a falling block's landing hurts (FallingBlockActor's 40).
 	fallingHurtMost = 40

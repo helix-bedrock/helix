@@ -12,7 +12,7 @@ import (
 // the push and the particle level events.
 
 // DamageSonicBoom is BDS's ActorDamageCause SonicBoom.
-const DamageSonicBoom DamageCause = 31
+const DamageSonicBoom DamageCause = mob.CauseSonicBoom
 
 // knockbackLiftScale matches BDS's scale on the height.
 const knockbackLiftScale = 1.2
