@@ -1,9 +1,10 @@
-package tickingarea
+package tickingarea_test
 
 import (
 	"strings"
 	"testing"
 
+	"github.com/helix-bedrock/helix/game/tickingarea"
 	"github.com/helix-bedrock/world/mcdb"
 )
 
@@ -20,14 +21,14 @@ func TestSaveAndLoad(t *testing.T) {
 		}
 		return nil
 	}
-	s, err := Load(read)
+	s, err := tickingarea.Load(read)
 	if err != nil || s.Len() != 0 || s.Dirty() {
 		t.Fatal("a new world has areas", err)
 	}
-	box := Box(40, -3, -20, 30)
+	box := tickingarea.Box(40, -3, -20, 30)
 	box.Name, box.Dimension = "farm", mcdb.Nether
 	box = s.Add(box)
-	circle := Circle(100, 100, 2)
+	circle := tickingarea.Circle(100, 100, 2)
 	circle.Name, circle.Preload = s.FreeName(mcdb.Overworld), true
 	circle = s.Add(circle)
 	if circle.Name != "Area0" || circle.ChunkCount() != 25 || box.ChunkCount() != 5*3 {
@@ -36,11 +37,11 @@ func TestSaveAndLoad(t *testing.T) {
 	if err := s.Save(store, del); err != nil || len(keys) != 2 || s.Dirty() {
 		t.Fatalf("saved %d keys, dirty %v: %v", len(keys), s.Dirty(), err)
 	}
-	got, err := Load(read)
+	got, err := tickingarea.Load(read)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []Area{box, circle} {
+	for _, want := range []tickingarea.Area{box, circle} {
 		found := false
 		for _, a := range got.All() {
 			found = found || a == want
@@ -49,7 +50,7 @@ func TestSaveAndLoad(t *testing.T) {
 			t.Errorf("%+v did not come back: %+v", want, got.All())
 		}
 	}
-	s.Remove(func(a Area) bool { return a.Name == "farm" })
+	s.Remove(func(a tickingarea.Area) bool { return a.Name == "farm" })
 	if err := s.Save(store, del); err != nil || len(keys) != 1 {
 		t.Fatalf("after a remove %d keys: %v", len(keys), err)
 	}

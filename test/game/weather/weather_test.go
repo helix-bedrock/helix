@@ -1,15 +1,17 @@
-package weather
+package weather_test
 
 import (
 	"slices"
 	"testing"
+
+	"github.com/helix-bedrock/helix/game/weather"
 )
 
 // guarded is a Weather whose guard keeps what it is asked and refuses while refuse is set.
-func guarded(l Levels, refuse *bool) (*Weather, *[]Change) {
-	var asked []Change
-	w := New(l, true, 1, nil)
-	w.SetGuard(func(c Change) bool {
+func guarded(l weather.Levels, refuse *bool) (*weather.Weather, *[]weather.Change) {
+	var asked []weather.Change
+	w := weather.New(l, true, 1, nil)
+	w.SetGuard(func(c weather.Change) bool {
 		asked = append(asked, c)
 		return !*refuse
 	})
@@ -20,14 +22,14 @@ func guarded(l Levels, refuse *bool) (*Weather, *[]Change) {
 // is drawn again; let through, it starts.
 func TestCycleAsksGuard(t *testing.T) {
 	for _, thunder := range []bool{false, true} {
-		l := Levels{RainTime: 1, ThunderTime: 1000}
+		l := weather.Levels{RainTime: 1, ThunderTime: 1000}
 		if thunder {
-			l = Levels{RainTime: 1000, ThunderTime: 1}
+			l = weather.Levels{RainTime: 1000, ThunderTime: 1}
 		}
 		refuse := true
 		w, asked := guarded(l, &refuse)
 		w.Tick()
-		want := []Change{{Thunder: thunder, On: true, Cause: CauseCycle}}
+		want := []weather.Change{{Thunder: thunder, On: true, Cause: weather.CauseCycle}}
 		if !slices.Equal(*asked, want) {
 			t.Fatalf("thunder %v: asked %+v, want %+v", thunder, *asked, want)
 		}
@@ -54,9 +56,9 @@ func TestCycleAsksGuard(t *testing.T) {
 // A command that changes the weather while the cycle's guard runs stands: the cycle's change
 // is dropped.
 func TestCommandBeatsCycle(t *testing.T) {
-	w := New(Levels{RainTime: 1, ThunderTime: 1000}, true, 1, nil)
-	w.SetGuard(func(c Change) bool {
-		if c.Cause == CauseCycle {
+	w := weather.New(weather.Levels{RainTime: 1, ThunderTime: 1000}, true, 1, nil)
+	w.SetGuard(func(c weather.Change) bool {
+		if c.Cause == weather.CauseCycle {
 			w.Set(5000, 5000, 0, 0)
 		}
 		return true
@@ -74,17 +76,17 @@ func TestCommandBeatsCycle(t *testing.T) {
 // Toggle asks before rain starts: refused, nothing changes.
 func TestToggleAsksGuard(t *testing.T) {
 	refuse := true
-	w, asked := guarded(Levels{RainTime: 1000, ThunderTime: 1000}, &refuse)
+	w, asked := guarded(weather.Levels{RainTime: 1000, ThunderTime: 1000}, &refuse)
 	w.Toggle()
-	if !slices.Equal(*asked, []Change{{On: true, Cause: CauseCommand}}) {
+	if !slices.Equal(*asked, []weather.Change{{On: true, Cause: weather.CauseCommand}}) {
 		t.Fatalf("asked %+v", *asked)
 	}
-	if w.Query() != Clear {
+	if w.Query() != weather.Clear {
 		t.Errorf("refused, the weather is %v", w.Query())
 	}
 	refuse = false
 	w.Toggle()
-	if w.Query() != Raining {
+	if w.Query() != weather.Raining {
 		t.Errorf("let through, the weather is %v", w.Query())
 	}
 }
@@ -92,15 +94,15 @@ func TestToggleAsksGuard(t *testing.T) {
 // Toggle in a thunderstorm stops the rain; refused, the thunder goes on.
 func TestToggleKeepsRefusedThunder(t *testing.T) {
 	var refuseThunder bool
-	w := New(Levels{Rain: 1, Thunder: 1, RainTime: 1000, ThunderTime: 1000}, true, 1, nil)
-	w.SetGuard(func(c Change) bool { return !c.Thunder || !refuseThunder })
+	w := weather.New(weather.Levels{Rain: 1, Thunder: 1, RainTime: 1000, ThunderTime: 1000}, true, 1, nil)
+	w.SetGuard(func(c weather.Change) bool { return !c.Thunder || !refuseThunder })
 	refuseThunder = true
 	w.Toggle()
 	if s := w.Saved(); s.Rain != 0 || s.Thunder != 1 || s.ThunderTime != 1000 {
 		t.Errorf("thunder refused: %+v", s)
 	}
 	refuseThunder = false
-	w = New(Levels{Rain: 1, Thunder: 1, RainTime: 1000, ThunderTime: 1000}, true, 1, nil)
+	w = weather.New(weather.Levels{Rain: 1, Thunder: 1, RainTime: 1000, ThunderTime: 1000}, true, 1, nil)
 	w.Toggle()
 	if s := w.Saved(); s.Rain != 0 || s.Thunder != 0 {
 		t.Errorf("let through: %+v", s)
