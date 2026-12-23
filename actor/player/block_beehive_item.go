@@ -47,7 +47,7 @@ func (s *Host) hiveItem(r *world.Region, pos cube.Pos, block uint32) (ItemStack,
 // hiveSilkDrops gives a hive broken with Silk Touch its bees and honey in the dropped item.
 func (p *Player) hiveSilkDrops(r *world.Region, pos cube.Pos, block uint32, items []ItemStack) []ItemStack {
 	name := p.s.reg.Blocks.Name(block)
-	if !isHiveName(name) || !hasEnchant(p.inventory.main[p.inventory.held], enchantSilkTouch) {
+	if !isHiveName(name) || !p.minesSilky() {
 		return items
 	}
 	tag := p.s.hiveItemTag(r, pos, block)

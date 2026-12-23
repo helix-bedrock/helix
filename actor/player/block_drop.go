@@ -29,11 +29,16 @@ const (
 	dropUp        = 0.2
 )
 
-// minesSilky reports whether what the player holds breaks a block with Silk Touch. An enchanted
-// book with it does not count, as in BDS.
+// minesEnchanted reports whether held's enchantments count when it breaks a block. Those of an
+// enchanted book do not, as in BDS.
+func minesEnchanted(held ItemStack) bool {
+	return held.Name != itemname.EnchantedBook
+}
+
+// minesSilky reports whether what the player holds breaks a block with Silk Touch.
 func (p *Player) minesSilky() bool {
 	held := p.inventory.main[p.inventory.held]
-	return held.Name != itemname.EnchantedBook && hasEnchant(held, enchantSilkTouch)
+	return minesEnchanted(held) && hasEnchant(held, enchantSilkTouch)
 }
 
 // harvests reports whether the item in b is the right tool, or none is needed. Only
@@ -241,7 +246,7 @@ func (s *Host) toolContext(r *world.Region, pos cube.Pos, held ItemStack) *loot.
 	c := &loot.Context{Tool: held.Name, CustomName: customNameAt(r, pos)}
 	enchantLevels(held, func(id, level int16) {
 		e, ok := s.game.enchant(id)
-		if !ok {
+		if !ok || !minesEnchanted(held) {
 			return
 		}
 		if e.SilkTouch {
