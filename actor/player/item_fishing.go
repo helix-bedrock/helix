@@ -566,6 +566,9 @@ func (h *FishingHook) hitCheck(r *world.Region, from mgl32.Vec3) bool {
 	grow := mgl32.Vec3{hookTargetGrow, hookTargetGrow, hookTargetGrow}
 	var best Living
 	for _, o := range h.found {
+		if h.ridesWithOwner(r, o) {
+			continue
+		}
 		var l Living
 		switch t := o.Owner().(type) {
 		case *Player:
@@ -612,6 +615,15 @@ func (h *FishingHook) hitCheck(r *world.Region, from mgl32.Vec3) bool {
 		return true
 	}
 	return false
+}
+
+// ridesWithOwner reports that o carries the angler or rides on them: the hook flies past both,
+// as BDS's hit check leaves them out.
+func (h *FishingHook) ridesWithOwner(r *world.Region, o *world.Entity) bool {
+	if h.owner == nil || h.owner.entity == nil || h.owner.entity.Region() != r {
+		return false
+	}
+	return h.s.vehicleOf(h.owner.entity) == o.UniqueID() || h.s.vehicleOf(o) == h.owner.uniqueID
 }
 
 // hitOrigin tells the block at 0 0 0 of the hook's hit on an entity. The hook may be far
