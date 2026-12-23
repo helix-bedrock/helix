@@ -211,7 +211,7 @@ func hitboxOf(e *world.Entity) (lo, hi, eye, look mgl32.Vec3, ok bool) {
 		if lo, hi, ok = o.BlastBox(); !ok {
 			return
 		}
-		return lo, hi, e.Position(), look, true
+		return lo, hi, o.EyePosition(), look, true
 	case *Mob:
 		if lo, hi, ok = o.BlastBox(); !ok {
 			return

@@ -206,7 +206,7 @@ func entityTouches(e *world.Entity, lo, hi mgl32.Vec3) bool {
 		if o.spectating() {
 			return false
 		}
-		blo, bhi = o.boxAt(e.Position())
+		blo, bhi = o.box(e.Position())
 	default:
 		return false
 	}

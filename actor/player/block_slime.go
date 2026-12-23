@@ -87,7 +87,7 @@ func (p *Player) honeySlidePlayer(m *MoveInfo) {
 	if r == nil || m.InWater {
 		return
 	}
-	lo, hi := p.boxAt(m.To)
+	lo, hi := p.box(m.To)
 	at, ok := p.s.honeySlide(r, m.To, lo, hi, playerWidth, m.To[1]-m.From[1])
 	if !ok {
 		return

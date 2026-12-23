@@ -23,8 +23,9 @@ const (
 	playerHalfWidth = playerWidth / 2.0
 	// playerHeight is the height of the player's box standing.
 	playerHeight = 1.8
-	// sneakHeight is the box's height while sneaking.
-	sneakHeight = 1.5
+	// sneakHeight is the box's height while sneaking (BDS 1.26.70 capture: the middle of a
+	// sneaking player is 0.745 above its feet).
+	sneakHeight = 1.49
 	// lowHeight is the box's height while swimming, crawling or gliding: as low as it is wide.
 	lowHeight = playerWidth
 	// sleepSize is the box of a player asleep or dead, wide and high.
@@ -79,15 +80,21 @@ func uprightBox(feet mgl32.Vec3) (lo, hi mgl32.Vec3) {
 // player's region.
 func (p *Player) feet() mgl32.Vec3 { return feetOf(p.entity.Position()) }
 
-// bodyBox is the player's box where it is. Runs: the player's region.
-func (p *Player) bodyBox() (lo, hi mgl32.Vec3) { return p.boxAt(p.entity.Position()) }
+// bodyBox is the player's box where it is, in its current pose: the one box that blocks,
+// explosions, mobs and items see, as in BDS. Runs: the player's region.
+func (p *Player) bodyBox() (lo, hi mgl32.Vec3) { return p.box(p.entity.Position()) }
 
-// boxAt is the player's box, standing upright, with its position (Entity.Position) at pos.
-func (p *Player) boxAt(pos mgl32.Vec3) (lo, hi mgl32.Vec3) { return uprightBox(feetOf(pos)) }
-
-// box is the player's box in its current pose with its position (Entity.Position) at pos.
+// box is bodyBox with the player's position (Entity.Position) at pos.
 func (p *Player) box(pos mgl32.Vec3) (lo, hi mgl32.Vec3) {
-	return standingBox(feetOf(pos), playerWidth, p.poseHeight())
+	width, height := p.bodySize()
+	return standingBox(feetOf(pos), width, height)
+}
+
+// bodyCenter is the middle of the player's box, where its water sounds play and the body and
+// weapon attach points are. Runs: the player's region.
+func (p *Player) bodyCenter() mgl32.Vec3 {
+	lo, hi := p.bodyBox()
+	return lo.Add(hi).Mul(0.5)
 }
 
 // bodySize is how wide and high the player's box is in its current pose, matching BDS:
@@ -187,8 +194,7 @@ func (p *Player) AttachPos(a AttachPoint) mgl32.Vec3 {
 	case AttachFeet, AttachExplosion:
 		return p.feet()
 	case AttachBody, AttachWeapon:
-		lo, hi, _ := p.BlastBox()
-		return lo.Add(hi).Mul(0.5)
+		return p.bodyCenter()
 	}
 	eyes := p.EyePosition()
 	if a == AttachHead {

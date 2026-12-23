@@ -168,23 +168,6 @@ func (s soundEvent) by(entity string) soundEvent {
 	return s
 }
 
-// bodyCenter is the middle of the player's box in its current pose, where its water sounds
-// play, matching BDS.
-func (p *Player) bodyCenter() mgl32.Vec3 {
-	return p.feet().Add(mgl32.Vec3{0, p.poseHeight() / 2, 0})
-}
-
-// poseHeight is the height of the player's box in its current pose.
-func (p *Player) poseHeight() float32 {
-	switch {
-	case p.Moving(MoveSwimming), p.Moving(MoveCrawling), p.Gliding():
-		return lowHeight
-	case p.Moving(MoveSneaking):
-		return sneakHeight
-	}
-	return playerHeight
-}
-
 // waterSounds plays the sounds of the player's body meeting water, matching BDS: the splash
 // when it first gets in the water, and the underwater enter and exit sounds when its head
 // goes under or comes out. Getting the feet out of the water makes no sound, and neither does
