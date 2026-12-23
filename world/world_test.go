@@ -500,3 +500,38 @@ func TestTeleport(t *testing.T) {
 		}
 	}
 }
+
+// TestSaveWaitsForLast checks that a chunk that keeps changing while the workers are busy has one
+// copy waiting to be saved, not another for each save that came due, and that its last change is
+// saved once they get to it.
+func TestSaveWaitsForLast(t *testing.T) {
+	const changes = 20
+	reg := vanillaRegistry(t)
+	d, db := openDimWith(t, reg, t.TempDir(), func(c *Config) { c.Workers, c.SaveDelayTicks = 1, -1 })
+	defer func() { _ = db.Close() }()
+	defer func() { _ = d.Close() }()
+	pos := mcdb.ChunkPos{}
+	ticket := d.KeepLoaded(Chunks(pos), true)
+	defer ticket.Release()
+	stone, _ := reg.Blocks.Block(blockname.Stone)
+	last := cube.Pos{0, changes, 0}
+	free, most := make(chan struct{}), int32(0)
+	runAt(t, d, pos, func(r *Region) {
+		busy := make(chan struct{})
+		d.pool.do(mcdb.ChunkPos{99, 99}, prioNeeded, func() { close(busy); <-free })
+		<-busy
+		for y := 1; y <= changes; y++ {
+			r.SetBlock(cube.Pos{0, y, 0}, 0, stone)
+			r.saveRound()
+			most = max(most, r.chunks[pos].saving.Load())
+		}
+	})
+	close(free)
+	if most != 1 {
+		t.Errorf("%d copies waited after %d changes, want 1", most, changes)
+	}
+	waitFor(t, "the last change to be saved", func() bool {
+		col, err := db.LoadColumn(pos, mcdb.Overworld)
+		return err == nil && col.Chunk.Block(0, int16(last[1]), 0, 0) == stone
+	})
+}

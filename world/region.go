@@ -752,6 +752,12 @@ func (r *Region) save(c *Chunk, ticks, force bool) {
 			return
 		}
 	}
+	if !force && c.tied == nil && c.saving.Load() > 0 {
+		// Its last copy still waits for a worker, as when they are busy making chunks for players
+		// who fly: another would only take memory beside it. The chunk stays to be saved.
+		c.fullPending = ticks
+		return
+	}
 	prio := prioAutoSave
 	if force {
 		prio = prioSave
