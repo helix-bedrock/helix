@@ -16,7 +16,13 @@ import (
 // machineWorld is an apiWorld where blocks make their block entities.
 func machineWorld(t *testing.T) (*Player, *world.Dimension) {
 	t.Helper()
-	p, d := apiWorld(t, func(*Setup) {})
+	return machineWorldOf(t, func(*Setup) {})
+}
+
+// machineWorldOf is machineWorld with the listeners register adds.
+func machineWorldOf(t *testing.T, register func(*Setup)) (*Player, *world.Dimension) {
+	t.Helper()
+	p, d := apiWorld(t, register)
 	var err error
 	if p.s.attach, err = attach.New(p.s.reg.Blocks); err != nil {
 		t.Fatal(err)
