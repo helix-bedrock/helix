@@ -62,7 +62,7 @@ func (titleKind) Type() string { return commandenum.TitleRawSet }
 // titlerawText is /titleraw <player> <title|subtitle|actionbar> <raw json titleText>.
 type titlerawText struct {
 	Player  command.Targets `cmd:"player"`
-	Kind    titleKind       `cmd:"type"`
+	Kind    titleKind       `cmd:"titleLocation"`
 	Message command.JSON    `cmd:"raw json titleText"`
 }
 

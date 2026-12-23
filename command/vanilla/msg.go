@@ -16,40 +16,39 @@ var msgSpec = command.Spec{
 	},
 }
 
-// msgCommand is /msg <targets> <message>: a private message to every player the targets name.
+// msgCommand is /tell <target> <message>: a private message to every player the target names.
 type msgCommand struct {
-	Player  command.Targets
+	Target  command.Targets
 	Message command.Text
 }
 
-// Run sends a private message to each player named.
+// Run sends a private message to each player named, from a player, the console or a command
+// block. Selectors in the message read as the names they find.
 func (c msgCommand) Run(src command.Source, out *command.Output) {
-	p, ok := player.SourcePlayer(src)
-	if !ok {
-		out.Error(keyConsoleAndChat)
-		return
-	}
 	if c.Message == "" {
-		out.Error(messagekey.CommandsGenericInvalidMessage)
+		out.Fail(messagekey.CommandsGenericInvalidMessage)
 		return
 	}
-	sent := false
-	for _, t := range c.Player.List {
-		target, ok := t.(*player.Player)
-		if !ok {
+	list := players(c.Target.List)
+	if len(list) == 0 {
+		out.Error(command.KeyNoPlayer)
+		return
+	}
+	text := messageText(src, string(c.Message))
+	from, isPlayer := player.SourcePlayer(src)
+	for _, target := range list {
+		target.Send(whisper(src.Name(), text))
+		if !isPlayer {
+			out.Success(messagekey.CommandsMessageDisplayOutgoing, target.Name(), text)
 			continue
 		}
-		c.whisper(p, target)
-		sent = true
-	}
-	if !sent {
-		out.Error(command.KeyNoPlayer)
+		// Helix's own: the sender reads its message in chat, and the target can /reply.
+		from.Send(whisper(target.Name(), text))
+		target.SetLastWhisperFrom(from)
 	}
 }
 
-// whisper sends the message from p to target, a copy back to p, and remembers p for /reply.
-func (c msgCommand) whisper(p, target *player.Player) {
-	target.Send(&packet.Text{TextType: packet.TextTypeWhisper, SourceName: p.Name(), Message: string(c.Message)})
-	p.Send(&packet.Text{TextType: packet.TextTypeWhisper, SourceName: target.Name(), Message: string(c.Message)})
-	target.SetLastWhisperFrom(p)
+// whisper is a private message as the chat shows it, with the name beside it.
+func whisper(name, text string) *packet.Text {
+	return &packet.Text{TextType: packet.TextTypeWhisper, SourceName: name, Message: text}
 }

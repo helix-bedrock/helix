@@ -148,7 +148,7 @@ func (list) Run(src command.Source, out *command.Output) {
 // kick is /kick <name> [reason].
 type kick struct {
 	Name   command.TargetsOrNone
-	Reason command.Optional[command.Text]
+	Reason command.Text
 }
 
 // Run disconnects the players, showing them the reason.
@@ -162,7 +162,7 @@ func (c kick) Run(src command.Source, out *command.Output) {
 	if !ok {
 		return
 	}
-	reason := messageText(src, string(c.Reason.Value))
+	reason := messageText(src, string(c.Reason))
 	for _, p := range list {
 		out.Success(messagekey.CommandsKickSuccessReason, p.Name(), reason)
 	}
