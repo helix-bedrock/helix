@@ -2,6 +2,7 @@ package player
 
 import (
 	"math"
+	"time"
 
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/data"
@@ -37,9 +38,10 @@ const (
 	gatewayRise = 10
 	// gatewayIslandY is the height of the island made when nothing is fit to stand on.
 	gatewayIslandY = 75
-	// gatewayLinkTries is how many ticks a link waits for its chunks before it gives up.
-	// BDS waits for ever; a world that never loads them should not keep the job alive.
-	gatewayLinkTries = 1200
+	// gatewayLoadWait is how long gateway work waits for its chunks before it gives up. BDS
+	// waits for ever; a world that never loads them should not keep the job alive. It is real
+	// time and not ticks: chunks load no faster while a tick sprint runs the world ahead.
+	gatewayLoadWait = time.Minute
 )
 
 // gatewayOrigin is where the search for an outer gateway starts, for a gateway at x, z:
@@ -324,16 +326,16 @@ func chunkAt(pos cube.Pos) mcdb.ChunkPos {
 }
 
 // whenLoaded runs fn on the region of chunks[0] once every one of chunks is loaded there,
-// keeping them loaded meanwhile; fn gets false if they were not after gatewayLinkTries
-// ticks. Loading happens off the region ticks. Runs: anywhere.
+// keeping them loaded meanwhile; fn gets false if they were not after
+// gatewayLoadWait. Loading happens off the region ticks. Runs: anywhere.
 func whenLoaded(d *world.Dimension, chunks []mcdb.ChunkPos, fn func(r *world.Region, ok bool)) {
 	t := d.KeepLoaded(world.Chunks(chunks...), false)
-	tries := 0
+	late := time.Now().Add(gatewayLoadWait)
 	var try func(r *world.Region)
 	try = func(r *world.Region) {
 		for _, c := range chunks {
 			if !r.ChunkLoaded(c) {
-				if tries++; tries < gatewayLinkTries {
+				if time.Now().Before(late) {
 					d.RunAt(chunks[0], try)
 					return
 				}

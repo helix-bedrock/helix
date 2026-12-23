@@ -1,6 +1,7 @@
 package player
 
 import (
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -9,9 +10,12 @@ import (
 
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix/internal/regiontest"
+	"github.com/helix-bedrock/helix/internal/regtest"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/nbt"
+	"github.com/helix-bedrock/world/chunk"
 	"github.com/helix-bedrock/world/cube"
+	"github.com/helix-bedrock/world/mcdb"
 )
 
 // TestGatewayOrigin walks the outer gateway search over fake land: in over land, out
@@ -270,5 +274,54 @@ func TestVerifyEndGateway(t *testing.T) {
 	}
 	if g := p.s.loadEndGateway(checked); !g.checked {
 		t.Error("saved gateway not marked checked")
+	}
+}
+
+// heldGenerator makes empty chunks, those away from chunk 0, 0 not before open is closed.
+type heldGenerator struct{ open chan struct{} }
+
+// Generate implements world.Generator.
+func (g heldGenerator) Generate(pos mcdb.ChunkPos, _ *chunk.Chunk) error {
+	if pos != (mcdb.ChunkPos{}) {
+		<-g.open
+	}
+	return nil
+}
+
+// TestWhenLoadedOutlastsFastTicks checks that gateway work still waits for its chunks when the
+// world ticks far faster than they load, as in a tick sprint.
+func TestWhenLoadedOutlastsFastTicks(t *testing.T) {
+	t.Parallel()
+	reg := regtest.Vanilla(t)
+	db, err := mcdb.Config{Blocks: reg.Blocks, Upgrader: regtest.Upgrader(t)}.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	gen := heldGenerator{open: make(chan struct{})}
+	open := sync.OnceFunc(func() { close(gen.open) })
+	conf := world.DefaultConfig()
+	conf.Dim, conf.Store, conf.Blocks, conf.Biomes, conf.Generator = mcdb.End, db, reg.Blocks, reg.Biomes, gen
+	d, err := world.New(conf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { open(); _ = d.Close() })
+	loaded := make(chan bool, 1)
+	whenLoaded(d, []mcdb.ChunkPos{{}, {1, 0}}, func(_ *world.Region, ok bool) { loaded <- ok })
+	const ticks = 5000
+	sprinted := make(chan struct{})
+	if err := d.Scheduler().Sprint(ticks, func(world.SprintResult) { close(sprinted) }); err != nil {
+		t.Fatal(err)
+	}
+	<-sprinted
+	select {
+	case ok := <-loaded:
+		t.Fatalf("answered %v before the chunks were loaded", ok)
+	default:
+	}
+	open()
+	if !<-loaded {
+		t.Fatal("gave up on chunks that were loading")
 	}
 }
