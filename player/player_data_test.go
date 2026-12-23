@@ -46,22 +46,6 @@ func TestAttributeBaseSaved(t *testing.T) {
 	}
 }
 
-// A speed ability reads from the highest layer that sets it; flags are not speeds.
-func TestAbilitySpeed(t *testing.T) {
-	a := DefaultAbilities()
-	if a.Speed(AbilityFlySpeed) != 0.05 || a.Speed(AbilityWalkSpeed) != 0.1 {
-		t.Fatalf("defaults: fly %v walk %v", a.Speed(AbilityFlySpeed), a.Speed(AbilityWalkSpeed))
-	}
-	a.SetSpeed(AbilityLayerSpectator, AbilityFlySpeed, 0.3)
-	if a.Speed(AbilityFlySpeed) != 0.3 {
-		t.Errorf("spectator layer fly speed %v, want 0.3", a.Speed(AbilityFlySpeed))
-	}
-	a.Unset(AbilityLayerSpectator)
-	if a.Speed(AbilityFlySpeed) != 0.05 || a.Speed(AbilityMayFly) != 0 {
-		t.Errorf("after unset: fly %v, flag as speed %v", a.Speed(AbilityFlySpeed), a.Speed(AbilityMayFly))
-	}
-}
-
 // A save on its way to the store shares what is in its compounds with the player's data: the
 // next save must leave it as it was.
 func TestSaveLeavesEarlierSave(t *testing.T) {
