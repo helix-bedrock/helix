@@ -19,6 +19,10 @@ const (
 	// powerBase and powerPerLevel multiply an arrow's damage by its bow's Power.
 	powerBase     = 1.25
 	powerPerLevel = 0.25
+	// damagePerDifficulty is what each level of difficulty adds to a mob's shot, and damageSpread is
+	// what a gaussian counts for in it.
+	damagePerDifficulty = 0.11
+	damageSpread        = 0.25
 	// BowMinPull is the least draw that shoots, and bowPullSpan how many ticks are a second in the
 	// draw's sum.
 	BowMinPull  = 0.1
@@ -62,11 +66,37 @@ func BowPull(ticks int32) float32 {
 	return min((s*s+s+s)/3, 1)
 }
 
+// DifficultyRandomization is how the level's difficulty and a gaussian change a projectile's
+// damage, as its definition names it. Empty is the same as DifficultyNone.
+type DifficultyRandomization string
+
+const (
+	// DifficultyNone leaves the damage alone.
+	DifficultyNone DifficultyRandomization = "none"
+	// DifficultyAdditive adds the change to the damage.
+	DifficultyAdditive DifficultyRandomization = "additive"
+	// DifficultyMultiplicative adds the change to the multiplier of the speed: a mob's bow.
+	DifficultyMultiplicative DifficultyRandomization = "multiplicative"
+)
+
+// speedDamage is the damage a hit at speed blocks a tick does beside the base. difficulty is the
+// level's, 0 for peaceful to 3 for hard.
+func (spec *Spec) speedDamage(speed float32, difficulty int32) float32 {
+	if spec.DifficultyDamage != DifficultyAdditive && spec.DifficultyDamage != DifficultyMultiplicative {
+		return speed * spec.PowerMultiplier
+	}
+	change := float32(rand.NormFloat64())*damageSpread + float32(difficulty)*damagePerDifficulty //nolint:gosec // damage, not a secret
+	if spec.DifficultyDamage == DifficultyAdditive {
+		return speed*spec.PowerMultiplier + change
+	}
+	return speed * (spec.PowerMultiplier + change)
+}
+
 // Damage is BDS's impact damage on what it may damage: the base, its
-// speed times the multiplier, the bow's Power, rounded up if the definition says, then a
-// critical hit's random extra.
-func (spec *Spec) Damage(speed float32, power int32, critical bool) float32 {
-	damage := spec.DamageMin + rand.Float32()*(spec.DamageMax-spec.DamageMin) + speed*spec.PowerMultiplier //nolint:gosec // damage, not a secret
+// speed times the multiplier with the difficulty's change, the bow's Power, rounded up if the
+// definition says, then a critical hit's random extra.
+func (spec *Spec) Damage(speed float32, power int32, critical bool, difficulty int32) float32 {
+	damage := spec.DamageMin + rand.Float32()*(spec.DamageMax-spec.DamageMin) + spec.speedDamage(speed, difficulty) //nolint:gosec // damage, not a secret
 	if power > 0 {
 		damage *= float32(power)*powerPerLevel + powerBase
 	}

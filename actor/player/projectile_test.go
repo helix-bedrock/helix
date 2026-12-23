@@ -38,14 +38,14 @@ func TestProjectileSpecs(t *testing.T) {
 func TestProjectileDamage(t *testing.T) {
 	p := testPlayer(t)
 	arrow, _ := p.s.projectileSpec(nameArrow, arrowGroupPlayer)
-	if got := arrow.Damage(3, 0, false); got != 6 {
+	if got := arrow.Damage(3, 0, false, 0); got != 6 {
 		t.Errorf("full speed arrow %v, want 6", got)
 	}
-	if got := arrow.Damage(3, 1, false); got != 9 {
+	if got := arrow.Damage(3, 1, false, 0); got != 9 {
 		t.Errorf("with Power I %v, want 9", got)
 	}
 	for range 50 {
-		if got := arrow.Damage(3, 0, true); got < 6 || got > 11 {
+		if got := arrow.Damage(3, 0, true, 0); got < 6 || got > 11 {
 			t.Fatalf("critical %v, want 6 to 11", got)
 		}
 	}
@@ -186,10 +186,10 @@ func TestIceBallSpec(t *testing.T) {
 		ice.ParticleCount != 6 || !ice.ParticleOnEntity || !ice.ParticleOnOther || ice.HitSound != "land" || len(ice.HitEffects) != 0 {
 		t.Errorf("ice ball %+v", ice)
 	}
-	if got := ice.Damage(1.5, 0, false); got != 2 {
+	if got := ice.Damage(1.5, 0, false, 0); got != 2 {
 		t.Errorf("thrown at full speed %v, want 2", got)
 	}
-	if got := ice.Damage(0.5, 0, false); got != 1 {
+	if got := ice.Damage(0.5, 0, false, 0); got != 1 {
 		t.Errorf("slow %v, want 1", got)
 	}
 }

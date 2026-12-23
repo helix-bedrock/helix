@@ -161,10 +161,12 @@ type component struct {
 			} `json:"damage"`
 			Filter          string  `json:"filter"`
 			PowerMultiplier float32 `json:"power_multiplier"`
-			Ceil            bool    `json:"ceil_pre_critical_damage"`
-			Knockback       bool    `json:"knockback"`
-			Destroy         bool    `json:"destroy_on_hit"`
-			CatchFire       bool    `json:"catch_fire"`
+			// Difficulty is how the difficulty and chance change the damage.
+			Difficulty DifficultyRandomization `json:"difficulty_randomization"`
+			Ceil       bool                    `json:"ceil_pre_critical_damage"`
+			Knockback  bool                    `json:"knockback"`
+			Destroy    bool                    `json:"destroy_on_hit"`
+			CatchFire  bool                    `json:"catch_fire"`
 		} `json:"impact_damage"`
 		CatchFire *struct {
 			Griefing bool `json:"fire_affected_by_griefing"`
@@ -298,7 +300,7 @@ func Parse(id, group string, data []byte) (Spec, error) {
 	if i := c.OnHit.Impact; i != nil {
 		s.DamageMin, s.DamageMax, s.PowerMultiplier = i.Damage.Min, i.Damage.Max, i.PowerMultiplier
 		s.DamageOnly, s.CeilDamage, s.Knockback, s.DestroyOnHit = i.Filter, i.Ceil, i.Knockback, i.Destroy
-		s.ImpactFire = i.CatchFire
+		s.ImpactFire, s.DifficultyDamage = i.CatchFire, i.Difficulty
 	}
 	if f := c.OnHit.CatchFire; f != nil {
 		s.CatchFire, s.FireGriefing = true, f.Griefing

@@ -79,6 +79,11 @@ func (t *Projectile) source() DamageSource {
 	return src
 }
 
+// impactDamage is what the projectile does to what it hits now, before armour.
+func (t *Projectile) impactDamage() float32 {
+	return t.spec.Damage(t.vel.Len(), t.power, t.critical, t.s.Difficulty())
+}
+
 // hitPlayer hurts and pushes a player. A definition that damages only one family, as a
 // snowball does blazes, does no damage to a player but still pushes. The push is the first
 // push of a melee hit along its flight, with Punch's extra; BDS's knockback for this was
@@ -89,7 +94,7 @@ func (t *Projectile) hitPlayer(target *Player) {
 	}
 	var damage float32
 	if t.spec.DamageOnly == "" {
-		damage = t.spec.Damage(t.vel.Len(), t.power, t.critical)
+		damage = t.impactDamage()
 	}
 	if r := target.entity.Region(); r != nil && damage > 0 {
 		damage += t.tridentHit(r, target, target.entity.Position())
@@ -142,7 +147,7 @@ func (t *Projectile) giveHitEffects(give func(ActiveEffect)) {
 func (t *Projectile) hitMob(target *Mob) {
 	var damage float32
 	if t.spec.DamageOnly == "" || target.hasFamily(t.spec.DamageOnly) {
-		damage = t.spec.Damage(t.vel.Len(), t.power, t.critical)
+		damage = t.impactDamage()
 	}
 	if r := target.entity.Region(); r != nil && damage > 0 {
 		damage += t.tridentHit(r, target, target.entity.Position())

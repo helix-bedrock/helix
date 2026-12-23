@@ -64,7 +64,7 @@ func (t *Projectile) hitVehicle(r *world.Region, v hitVehicle) {
 	if t.spec.DamageOnly != "" {
 		return
 	}
-	if damage := t.spec.Damage(t.vel.Len(), t.power, t.critical); damage > 0 {
+	if damage := t.impactDamage(); damage > 0 {
 		v.Hurt(r, damage, t.owner)
 		if t.spec.StopOnHurt {
 			t.tridentHurt()

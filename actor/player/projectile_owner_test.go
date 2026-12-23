@@ -1,6 +1,7 @@
 package player
 
 import (
+	"math"
 	"testing"
 
 	"github.com/go-gl/mathgl/mgl32"
@@ -125,4 +126,36 @@ func TestArrowSavesBow(t *testing.T) {
 			t.Error("an Infinity arrow is not cleared for nothing")
 		}
 	})
+}
+
+// TestMobArrowDamageByDifficulty checks how often a skeleton's arrow at the speed it has after some ten blocks does
+// 3 damage or less: about 31, 16 and 5 of 100 hits on BDS on easy, normal and hard, where a few of the bows had
+// Power. A mob's crossbow and a player's bow do not ask the difficulty.
+func TestMobArrowDamageByDifficulty(t *testing.T) {
+	t.Parallel()
+	p := testPlayer(t)
+	const shots, speed = 20000, 1.5
+	low := func(group string, difficulty int32) float64 {
+		spec, ok := p.s.projectileSpec(nameArrow, group)
+		if !ok {
+			t.Fatalf("no arrow for %s", group)
+		}
+		n := 0
+		for range shots {
+			if spec.Damage(speed, 0, false, difficulty) <= 3 {
+				n++
+			}
+		}
+		return float64(n) / shots
+	}
+	for difficulty, want := range map[int32]float64{1: 0.33, 2: 0.19, 3: 0.09} {
+		if got := low(arrowGroupMob, difficulty); math.Abs(got-want) > 0.03 {
+			t.Errorf("difficulty %d: %.3f of the arrows do 3 or less, want about %.2f", difficulty, got, want)
+		}
+	}
+	for _, group := range []string{arrowGroupMobCrossbow, arrowGroupPlayer} {
+		if got := low(group, difficultyHard); got != 1 {
+			t.Errorf("%s: %.3f of the arrows do 3 or less, want all", group, got)
+		}
+	}
 }

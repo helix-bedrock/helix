@@ -29,6 +29,8 @@ type Spec struct {
 	// times this. DamageOnly names the only family it damages, empty for all.
 	DamageMin, DamageMax, PowerMultiplier float32
 	DamageOnly                            string
+	// DifficultyDamage is how the difficulty and chance change its damage.
+	DifficultyDamage DifficultyRandomization
 	// CeilDamage rounds its damage up before a critical hit adds to it.
 	CeilDamage bool
 	// Knockback pushes what it hits.
