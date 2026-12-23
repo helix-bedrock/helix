@@ -6,6 +6,7 @@ import (
 
 	"github.com/helix-bedrock/helix/block/attach"
 	"github.com/helix-bedrock/helix/block/liquid"
+	"github.com/helix-bedrock/helix/internal/alloctest"
 	"github.com/helix-bedrock/helix/internal/regiontest"
 	"github.com/helix-bedrock/helix/internal/regtest"
 	"github.com/helix-bedrock/helix/world"
@@ -26,7 +27,7 @@ func TestFarStepAllocs(t *testing.T) {
 		}
 		step()
 		step()
-		if n := testing.AllocsPerRun(100, step); n != 0 {
+		if n := alloctest.PerCall(step); n != 0 {
 			t.Errorf("%v allocations a look, want 0", n)
 		}
 	})

@@ -5,22 +5,9 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 
+	"github.com/helix-bedrock/helix/internal/alloctest"
 	"github.com/helix-bedrock/world/mcdb"
 )
-
-// steadyAllocs is testing.AllocsPerRun of fn at the best of a few goes: it counts what the
-// dimension's ticks and workers allocate at the same time too, now and then enough to show, while
-// what fn allocates itself shows in every go.
-func steadyAllocs(fn func()) float64 {
-	least := testing.AllocsPerRun(100, fn)
-	for range 9 {
-		if least == 0 {
-			break
-		}
-		least = min(least, testing.AllocsPerRun(100, fn))
-	}
-	return least
-}
 
 // TestAreaHoldLoaded checks that a loaded hold loads its box, that moving it to the same chunks
 // keeps them and allocates nothing, that a move lets the old chunks go and keeps the shared
@@ -40,7 +27,7 @@ func TestAreaHoldLoaded(t *testing.T) {
 	}
 	h.MoveAround(8, 8, 16) // chunks -1..1: 3 by 3
 	waitFor(t, "the hold's chunks", func() bool { return loadedChunks(d) == 9 })
-	if allocs := steadyAllocs(func() { h.MoveAround(8, 8, 16) }); allocs != 0 {
+	if allocs := alloctest.PerCall(func() { h.MoveAround(8, 8, 16) }); allocs != 0 {
 		t.Errorf("a move to the same chunks allocates %v times", allocs)
 	}
 	h.MoveAround(24, 8, 16) // chunks 0..2 by -1..1: 6 shared, 3 new, 3 let go
@@ -79,7 +66,7 @@ func TestAreaHoldDeclared(t *testing.T) {
 	if !d.Declared(in) || d.Declared(out) || d.areas.count() != 1 {
 		t.Fatalf("declared %v at %v, %v at %v, %d areas", d.Declared(in), in, d.Declared(out), out, d.areas.count())
 	}
-	if allocs := steadyAllocs(func() {
+	if allocs := alloctest.PerCall(func() {
 		a.MoveAround(1000, 1000, 112)
 		_ = d.Declared(in)
 	}); allocs != 0 {
