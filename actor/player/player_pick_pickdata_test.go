@@ -44,6 +44,7 @@ func TestPickData(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = d.Close() }()
+	teachTrials(t, p.s)
 	d.SetBlockEntities(chestEntities{s: p.s})
 	ticket := d.KeepLoaded(world.Chunks(mcdb.ChunkPos{}), true)
 	defer ticket.Release()

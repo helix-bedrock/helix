@@ -68,6 +68,7 @@ func TestChest(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = d.Close() }()
+	teachTrials(t, p.s)
 	d.SetBlockEntities(chestEntities{s: p.s})
 
 	south, ok := reg.Blocks.StateID("minecraft:chest", map[string]any{cardinalState: "south"})

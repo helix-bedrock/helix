@@ -179,7 +179,7 @@ func (s *Host) loadVault(saved map[string]any) *Vault {
 			v.key = itemFromNBT(m)
 		}
 		if lt, ok := c[vaultKeyLootTable].(string); ok {
-			v.lootTable = trialLootPath(lt)
+			v.lootTable = loot.Path(lt)
 		}
 		if f, ok := c[vaultKeyActivation].(float32); ok {
 			v.activation = f
@@ -188,7 +188,7 @@ func (s *Host) loadVault(saved map[string]any) *Vault {
 			v.deactivation = f
 		}
 		if lt, ok := c[vaultKeyDisplayLoot].(string); ok {
-			v.displayLoot = trialLootPath(lt)
+			v.displayLoot = loot.Path(lt)
 		}
 	}
 	if sd, ok := saved[vaultKeyShared].(map[string]any); ok {

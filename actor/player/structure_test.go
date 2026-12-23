@@ -43,6 +43,7 @@ func TestStructureSaveLoad(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = d.Close() }()
+	teachTrials(t, p.s)
 	d.SetBlockEntities(chestEntities{s: p.s})
 	stone, _ := reg.Blocks.Block("minecraft:stone")
 	glass, _ := reg.Blocks.Block("minecraft:glass")

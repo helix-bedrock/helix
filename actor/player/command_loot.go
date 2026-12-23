@@ -18,7 +18,7 @@ import (
 // TableLoot rolls the loot table of a name as a command types it, such as
 // "chests/simple_dungeon", whatever its case; false when there is none. Runs: anywhere.
 func (h *Host) TableLoot(name string) ([]ItemStack, bool) {
-	table := "loot_tables/" + strings.ToLower(name) + ".json"
+	table := loot.TablePath(strings.ToLower(name))
 	if h.entityLoot == nil || !h.entityLoot.Has(table) {
 		return nil, false
 	}

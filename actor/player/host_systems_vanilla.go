@@ -365,6 +365,8 @@ type gameplay struct {
 	explorers []data.ExplorerMap
 	// signs is which sign item and blocks belong together.
 	signs signTable
+	// trials are what trial spawners do.
+	trials trialConfigs
 	// combat is helix-data's item_combat table of items.json.
 	combat *combatTable
 	// kinetic is each item's minecraft:kinetic_weapon, piercing its minecraft:piercing_weapon,
@@ -687,6 +689,10 @@ func (s *Setup) freezeGameplay() (*gameplay, error) {
 	if err != nil {
 		return nil, err
 	}
+	trials, err := loadTrialConfigs()
+	if err != nil {
+		return nil, err
+	}
 	placement, err := data.PlacementData()
 	if err != nil {
 		return nil, err
@@ -735,6 +741,7 @@ func (s *Setup) freezeGameplay() (*gameplay, error) {
 		placement:      placement,
 		explorers:      explorers,
 		signs:          signs,
+		trials:         trials,
 		banners:        gs.banners,
 		motives:        gs.motives,
 		dropRules:      gs.dropRules,

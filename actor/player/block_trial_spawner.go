@@ -8,6 +8,8 @@ import (
 	"github.com/helix-bedrock/entity/definition"
 	"github.com/helix-bedrock/entity/spawn"
 	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/data"
+	"github.com/helix-bedrock/helix-data/identifier"
 	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/actor/mob"
 	"github.com/helix-bedrock/helix/game/loot"
@@ -134,7 +136,8 @@ type TrialSpawner struct {
 
 // newTrialSpawner is a trial spawner with BDS's defaults and no mobs.
 func (s *Host) newTrialSpawner() *TrialSpawner {
-	return &TrialSpawner{s: s, requiredRange: trialRequiredRange, normal: defaultTrialConfig(), ominous: defaultTrialConfig()}
+	without := s.game.trials.without
+	return &TrialSpawner{s: s, requiredRange: trialRequiredRange, normal: without, ominous: without}
 }
 
 // loadTrialSpawner reads a saved trial spawner as BDS does: the ominous config starts as a
@@ -152,10 +155,10 @@ func (s *Host) loadTrialSpawner(saved map[string]any) *TrialSpawner {
 	t.nextSpawn, _ = saved[trialKeyNextSpawn].(int64)
 	t.cooldownEnd, _ = saved[trialKeyCooldownEnd].(int64)
 	if v, ok := saved[trialKeySelectedLoot].(string); ok {
-		t.selectedLoot = trialLootPath(v)
+		t.selectedLoot = loot.Path(v)
 	}
-	t.normal = readConfigTag(t.normal, saved[trialKeyNormalConfig])
-	t.ominous = readConfigTag(t.normal, saved[trialKeyOminousConfig])
+	t.normal = s.readConfigTag(t.normal, saved[trialKeyNormalConfig])
+	t.ominous = s.readConfigTag(t.normal, saved[trialKeyOminousConfig])
 	if d, ok := saved[trialKeySpawnData].(map[string]any); ok {
 		if mb, ok := readTrialMob(d); ok {
 			t.spawnData = &mb
@@ -176,18 +179,18 @@ func (t *TrialSpawner) mobOfType(id string) *trialMob {
 			}
 		}
 	}
-	mb := newTrialMob(id, false, "", 1)
+	mb := newTrialMob(data.TrialSpawnerMob{Entity: id, Weight: 1})
 	return &mb
 }
 
 // readConfigTag is base with a saved config applied: a compound's fields, or the trial
 // chamber config a string names. Anything else is base.
-func readConfigTag(base trialConfig, v any) trialConfig {
+func (s *Host) readConfigTag(base trialConfig, v any) trialConfig {
 	switch c := v.(type) {
 	case map[string]any:
 		return readTrialConfig(base, c)
 	case string:
-		if named, ok := trialNamedConfig(c); ok {
+		if named, ok := s.game.trials.named[identifier.Full(c)]; ok {
 			return named
 		}
 	}

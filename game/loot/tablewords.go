@@ -1,11 +1,19 @@
 package loot
 
+import (
+	"strings"
+
+	"github.com/helix-bedrock/helix-data/identifier"
+)
+
 // Folders and names of the loot table files, as they lie in helix-data.
 const (
 	// vanillaRoot is the folder of the game's own files. The rest of a path names the table.
 	vanillaRoot = "vanilla/"
+	// tablePaths starts the path of every loot table.
+	tablePaths = "loot_tables/"
 	// tableRoot is the folder of every loot table.
-	tableRoot = vanillaRoot + "loot_tables/"
+	tableRoot = vanillaRoot + tablePaths
 	// tableExt ends the name of a table's file.
 	tableExt = ".json"
 	// blockTables is the folder of the tables blocks drop by, each named as its block.
@@ -23,6 +31,20 @@ const (
 	// equipmentTables is the folder of the tables of what ominous mobs wear.
 	equipmentTables = tableRoot + "equipment"
 )
+
+// TablePath is the path of a table by its short name: "chests/simple_dungeon" is
+// "loot_tables/chests/simple_dungeon.json".
+func TablePath(short string) string { return tablePaths + short + tableExt }
+
+// Path is the path of a table by any name data gives it: its path, or Java's
+// "minecraft:spawners/trial_chamber/key", which is "loot_tables/spawners/trial_chamber/key.json".
+// It is empty for an empty name.
+func Path(name string) string {
+	if name == "" {
+		return ""
+	}
+	return TablePath(strings.TrimSuffix(strings.TrimPrefix(identifier.Short(name), tablePaths), tableExt))
+}
 
 // Kinds of entries of a pool.
 const (

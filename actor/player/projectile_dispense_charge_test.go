@@ -26,6 +26,7 @@ var (
 func shotScene(t *testing.T, item string) (*Player, *world.Dimension) {
 	t.Helper()
 	p, d := chargeScene(t, func(*Setup) {})
+	teachTrials(t, p.s)
 	d.SetBlockEntities(chestEntities{s: p.s})
 	onRegion(d, func(r *world.Region) {
 		setNamed(t, p, r, shotFrom, blockname.Dispenser, map[string]any{statename.FacingDirection: int32(cube.FaceEast)})
@@ -153,6 +154,7 @@ func TestDispensedBurningArrowLightsTNT(t *testing.T) {
 				t.Fatal(err)
 			}
 		})
+		teachTrials(t, p.s)
 		d.SetBlockEntities(chestEntities{s: p.s})
 		// Every aim hits a wall of TNT this near.
 		var wall []cube.Pos

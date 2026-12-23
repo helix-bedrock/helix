@@ -3,51 +3,14 @@ package player
 import (
 	"strings"
 
-	"github.com/helix-bedrock/helix-data/entityname"
+	"github.com/helix-bedrock/helix-data/data"
+	"github.com/helix-bedrock/helix/game/loot"
 )
 
 // Trial spawner configs: what a trial spawner spawns, how many, how fast, and what it gives
 // back, as BDS 1.26.70 keeps them. A spawner holds two, one for normal and one for ominous
 // runs. Saved spawners carry them as compounds; trial chamber templates name them
-// ("minecraft:trial_chamber/melee/zombie/normal") and trialNamedConfig builds the named one
-// from the values the trial chamber structures give.
-
-// The default config values (BDS's constructor data).
-const (
-	// trialDefaultTotal is how many mobs one player's run spawns in all.
-	trialDefaultTotal = 6
-	// trialDefaultSimultaneous is how many of them may be alive at once for one player.
-	trialDefaultSimultaneous = 2
-	// trialDefaultTotalPerPlayer is added to the total for each registered player past the first.
-	trialDefaultTotalPerPlayer = 2
-	// trialDefaultSimultaneousPerPlayer is added to the simultaneous count for each
-	// registered player past the first.
-	trialDefaultSimultaneousPerPlayer = 1
-	// trialDefaultCooldown is the cooldown after a run, in ticks (30 minutes).
-	trialDefaultCooldown = 36000
-	// trialDefaultSpawnRange is how far from the spawner, in blocks, a mob may spawn.
-	trialDefaultSpawnRange = 4
-	// trialDefaultTicksBetween is the ticks between two spawns (BDS's 20, not Java's 40).
-	trialDefaultTicksBetween = 20
-)
-
-// The loot tables trial spawners use, as loot table paths.
-const (
-	// trialTableKey is the normal reward of a trial key.
-	trialTableKey = "loot_tables/spawners/trial_chamber/key.json"
-	// trialTableConsumables is the normal reward of consumables.
-	trialTableConsumables = "loot_tables/spawners/trial_chamber/consumables.json"
-	// trialTableOminousDrops is what an ominous spawner drops on its players.
-	trialTableOminousDrops = "loot_tables/spawners/trial_chamber/items_to_drop_when_ominous.json"
-	// trialTableOminousKey is the ominous reward of an ominous trial key.
-	trialTableOminousKey = "loot_tables/spawners/ominous/trial_chamber/key.json"
-	// trialTableOminousConsumables is the ominous reward of consumables.
-	trialTableOminousConsumables = "loot_tables/spawners/ominous/trial_chamber/consumables.json"
-	// trialTableEquipMelee is the gear an ominous melee mob wears.
-	trialTableEquipMelee = "loot_tables/equipment/trial_chamber_melee.json"
-	// trialTableEquipRanged is the gear an ominous ranged mob wears.
-	trialTableEquipRanged = "loot_tables/equipment/trial_chamber_ranged.json"
-)
+// ("minecraft:trial_chamber/melee/zombie/normal"); trialConfigs has those.
 
 // The keys of a config compound and of its lists, as BDS saves them.
 const (
@@ -138,37 +101,48 @@ type trialConfig struct {
 	ominousDrops string
 }
 
-// defaultTrialConfig is BDS's config when nothing is given: no mobs.
-func defaultTrialConfig() trialConfig {
-	return trialConfig{
-		total: trialDefaultTotal, simultaneous: trialDefaultSimultaneous,
-		totalPerPlayer: trialDefaultTotalPerPlayer, simultaneousPerPlayer: trialDefaultSimultaneousPerPlayer,
-		cooldown: trialDefaultCooldown, spawnRange: trialDefaultSpawnRange, ticksBetween: trialDefaultTicksBetween,
-		eject:        []trialTable{{name: trialTableKey, weight: 1}, {name: trialTableConsumables, weight: 1}},
-		ominousDrops: trialTableOminousDrops,
+// trialConfigs are what trial spawners do, from helix-data. Read-only once made.
+type trialConfigs struct {
+	// without is the config of a trial spawner that is given none: no mobs.
+	without trialConfig
+	// named are the configs trial chamber structures name, by their full names.
+	named map[string]trialConfig
+}
+
+// loadTrialConfigs reads the configs from helix-data.
+func loadTrialConfigs() (trialConfigs, error) {
+	without, named, err := data.ReadTrialSpawnerConfigs()
+	if err != nil {
+		return trialConfigs{}, err
 	}
+	t := trialConfigs{without: newTrialConfig(without), named: make(map[string]trialConfig, len(named))}
+	for name, c := range named {
+		t.named[name] = newTrialConfig(c)
+	}
+	return t, nil
+}
+
+// newTrialConfig is a config of helix-data as a spawner holds it.
+func newTrialConfig(c data.TrialSpawnerConfig) trialConfig {
+	t := trialConfig{
+		total: c.TotalMobs, simultaneous: c.SimultaneousMobs,
+		totalPerPlayer: c.TotalMobsPerPlayer, simultaneousPerPlayer: c.SimultaneousMobsPerPlayer,
+		cooldown: c.Cooldown, spawnRange: c.SpawnRange, ticksBetween: c.TicksBetweenSpawns,
+		ominousDrops: c.OminousDrops,
+	}
+	for _, m := range c.Mobs {
+		t.mobs = append(t.mobs, newTrialMob(m))
+	}
+	for _, r := range c.Rewards {
+		t.eject = append(t.eject, trialTable{name: r.Table, weight: r.Weight})
+	}
+	return t
 }
 
 // limits are the run's total and simultaneous mob counts for players registered players.
 func (c *trialConfig) limits(players int) (total, simultaneous int32) {
 	n := float32(max(players-1, 0))
 	return int32(c.total + c.totalPerPlayer*n), int32(c.simultaneous + c.simultaneousPerPlayer*n)
-}
-
-// trialLootPath is a loot table name as a loot table path: Java's
-// "minecraft:spawners/trial_chamber/key" is "loot_tables/spawners/trial_chamber/key.json".
-func trialLootPath(name string) string {
-	if name == "" || strings.HasPrefix(name, "loot_tables/") && strings.HasSuffix(name, ".json") {
-		return name
-	}
-	name = strings.TrimPrefix(name, "minecraft:")
-	if !strings.HasPrefix(name, "loot_tables/") {
-		name = "loot_tables/" + name
-	}
-	if !strings.HasSuffix(name, ".json") {
-		name += ".json"
-	}
-	return name
 }
 
 // readTrialConfig is base with the fields m gives replaced, as BDS loads a config.
@@ -198,8 +172,8 @@ func readTrialConfig(base trialConfig, m map[string]any) trialConfig {
 			if !ok {
 				continue
 			}
-			data, _ := entry[trialKeyData].(map[string]any)
-			if mb, ok := readTrialMob(data); ok {
+			saved, _ := entry[trialKeyData].(map[string]any)
+			if mb, ok := readTrialMob(saved); ok {
 				mb.weight = trialWeight(entry)
 				c.mobs = append(c.mobs, mb)
 			}
@@ -213,12 +187,12 @@ func readTrialConfig(base trialConfig, m map[string]any) trialConfig {
 				continue
 			}
 			if name, ok := entry[trialKeyData].(string); ok && name != "" {
-				c.eject = append(c.eject, trialTable{name: trialLootPath(name), weight: trialWeight(entry)})
+				c.eject = append(c.eject, trialTable{name: loot.Path(name), weight: trialWeight(entry)})
 			}
 		}
 	}
 	if v, ok := m[trialKeyOminousDrops].(string); ok {
-		c.ominousDrops = trialLootPath(v)
+		c.ominousDrops = loot.Path(v)
 	}
 	return c
 }
@@ -232,13 +206,13 @@ func trialWeight(entry map[string]any) int32 {
 }
 
 // readTrialMob reads a mob data compound; false without an entity type.
-func readTrialMob(data map[string]any) (trialMob, bool) {
-	ent, _ := data[trialKeyEntity].(map[string]any)
+func readTrialMob(saved map[string]any) (trialMob, bool) {
+	ent, _ := saved[trialKeyEntity].(map[string]any)
 	id, _ := ent[trialKeyEntityID].(string)
 	if id == "" {
 		return trialMob{}, false
 	}
-	mb := trialMob{typ: spawnerType(id), data: data, weight: 1}
+	mb := trialMob{typ: spawnerType(id), data: saved, weight: 1}
 	if i := strings.IndexByte(id, '<'); i > 0 && strings.HasSuffix(id, ">") {
 		mb.event = id[i+1 : len(id)-1]
 	}
@@ -248,9 +222,9 @@ func readTrialMob(data map[string]any) (trialMob, bool) {
 	case bool:
 		mb.baby = v
 	}
-	if eq, ok := data[trialKeyEquipment].(map[string]any); ok {
+	if eq, ok := saved[trialKeyEquipment].(map[string]any); ok {
 		if t, ok := eq[trialKeyEquipTable].(string); ok {
-			mb.equipment = trialLootPath(t)
+			mb.equipment = loot.Path(t)
 		}
 		l, _ := eq[trialKeyDropChances].([]any)
 		for _, e := range l {
@@ -286,117 +260,22 @@ func (c *trialConfig) save() map[string]any {
 	}
 }
 
-// newTrialMob builds a mob entry of type id (which may carry a spawn event), a baby or not,
-// wearing gear from equipment ("" for none). As BDS's trial chamber configs, the equipment
-// lists no drop chances, so none are set.
-func newTrialMob(id string, baby bool, equipment string, weight int32) trialMob {
+// newTrialMob is a mob of helix-data as a config holds it. The equipment lists no drop chances, as
+// in BDS's trial chamber configs.
+func newTrialMob(m data.TrialSpawnerMob) trialMob {
+	id := m.Entity
+	if m.Event != "" {
+		id += "<" + m.Event + ">"
+	}
 	ent := map[string]any{trialKeyEntityID: id}
-	if baby {
+	if m.Baby {
 		ent[trialKeyBaby] = uint8(1)
 	}
-	data := map[string]any{trialKeyEntity: ent}
-	if equipment != "" {
-		data[trialKeyEquipment] = map[string]any{trialKeyEquipTable: equipment, trialKeyDropChances: []any{}}
+	saved := map[string]any{trialKeyEntity: ent}
+	if m.Equipment != "" {
+		saved[trialKeyEquipment] = map[string]any{trialKeyEquipTable: m.Equipment, trialKeyDropChances: []any{}}
 	}
-	mb, _ := readTrialMob(data)
-	mb.weight = weight
+	mb, _ := readTrialMob(saved)
+	mb.weight = m.Weight
 	return mb
-}
-
-// trialChamberMob is one trial chamber spawner kind: its mob types and its gear when ominous.
-type trialChamberMob struct {
-	// ids are the entity types with their weights.
-	ids []trialTable
-	// baby spawns them as babies.
-	baby bool
-	// gear is the equipment table of the ominous config; "" makes the ominous config the
-	// stronger count instead (simultaneous 4, total 12).
-	gear string
-}
-
-// trialSlimeSizes are the spawn events a mob entry's slime size runs, by size (0 small,
-// 1 medium, 2 large), as BDS.
-var trialSlimeSizes = [...]string{"minecraft:spawn_small", "minecraft:spawn_medium", "minecraft:spawn_large"}
-
-// trialSlime is the type of a slime of size (0 to 2), with the spawn event of that size.
-func trialSlime(size int) string {
-	return entityname.Slime + "<" + trialSlimeSizes[size] + ">"
-}
-
-// trialChamberMobs is the mob of a trial chamber spawner kind by its name, false for an
-// unknown one. The slime config has sizes 1 (medium, weight 3) and 2 (large, weight 1), as
-// BDS; which weight goes with which size is not checked against BDS (Java's pairing here).
-func trialChamberMobs(name string) (trialChamberMob, bool) {
-	one := func(id string) []trialTable { return []trialTable{{name: id, weight: 1}} }
-	switch name {
-	case "zombie", "baby_zombie":
-		return trialChamberMob{ids: one(entityname.Zombie), baby: name == "baby_zombie", gear: trialTableEquipMelee}, true
-	case "husk":
-		return trialChamberMob{ids: one(entityname.Husk), gear: trialTableEquipMelee}, true
-	case "spider":
-		return trialChamberMob{ids: one(entityname.Spider)}, true
-	case "cave_spider":
-		return trialChamberMob{ids: one(entityname.CaveSpider)}, true
-	case "silverfish":
-		return trialChamberMob{ids: one(entityname.Silverfish)}, true
-	case "slime":
-		return trialChamberMob{ids: []trialTable{
-			{name: trialSlime(1), weight: 3},
-			{name: trialSlime(2), weight: 1},
-		}}, true
-	case "skeleton":
-		return trialChamberMob{ids: one(entityname.Skeleton), gear: trialTableEquipRanged}, true
-	case "stray":
-		return trialChamberMob{ids: one(entityname.Stray), gear: trialTableEquipRanged}, true
-	case "poison_skeleton":
-		return trialChamberMob{ids: one(entityname.Bogged), gear: trialTableEquipRanged}, true
-	case "breeze":
-		return trialChamberMob{ids: one(entityname.Breeze)}, true
-	}
-	return trialChamberMob{}, false
-}
-
-// trialNamedConfig is the config a trial chamber template names
-// ("minecraft:trial_chamber/<kind>/<mob>/<normal|ominous>", the breeze without a mob), built
-// from BDS's config table. False for a name it does not know.
-func trialNamedConfig(name string) (trialConfig, bool) {
-	parts := strings.Split(strings.TrimPrefix(name, "minecraft:"), "/")
-	if len(parts) == 3 && parts[0] == "trial_chamber" && parts[1] == "breeze" {
-		parts = []string{parts[0], parts[1], "breeze", parts[2]}
-	}
-	if len(parts) != 4 || parts[0] != "trial_chamber" || parts[3] != "normal" && parts[3] != "ominous" {
-		return trialConfig{}, false
-	}
-	kind, mobName, ominous := parts[1], parts[2], parts[3] == "ominous"
-	spec, ok := trialChamberMobs(mobName)
-	if !ok {
-		return trialConfig{}, false
-	}
-	c := defaultTrialConfig()
-	c.simultaneous, c.simultaneousPerPlayer = 3, 0.5
-	switch {
-	case kind == "slow_ranged":
-		c.simultaneous, c.simultaneousPerPlayer, c.ticksBetween = 4, 2, 160
-	case kind == "breeze":
-		c.simultaneous, c.simultaneousPerPlayer, c.total, c.totalPerPlayer = 1, 0.5, 2, 1
-	case mobName == "baby_zombie":
-		c.simultaneous = 2
-	case kind != "melee" && kind != "ranged" && kind != "small_melee":
-		return trialConfig{}, false
-	}
-	gear := ""
-	if ominous {
-		c.eject = []trialTable{{name: trialTableOminousKey, weight: 3}, {name: trialTableOminousConsumables, weight: 7}}
-		gear = spec.gear
-		if gear == "" {
-			c.simultaneous, c.total = 4, 12
-			if kind == "breeze" {
-				c.simultaneous, c.total = 2, 4
-			}
-		}
-	}
-	for _, id := range spec.ids {
-		c.mobs = append(c.mobs, newTrialMob(id.name, spec.baby, gear, id.weight))
-	}
-	return c, true
 }

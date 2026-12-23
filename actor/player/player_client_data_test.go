@@ -17,6 +17,7 @@ func TestNoContentsReachClients(t *testing.T) {
 	const secret = "SECRET_table"
 	p := testPlayer(t)
 	var err error
+	teachTrials(t, p.s)
 	if p.s.chests, err = newChestTable(p.s.reg.Blocks); err != nil {
 		t.Fatal(err)
 	}
@@ -78,7 +79,7 @@ func TestNoContentsReachClients(t *testing.T) {
 // TestTrialSpawnerFromBDS checks the current mob of a spawner BDS saved, by type alone, is
 // kept, and is saved in that form.
 func TestTrialSpawnerFromBDS(t *testing.T) {
-	h := &Host{}
+	h := trialHost(t)
 	sp := h.loadTrialSpawner(map[string]any{
 		"normal_config": "minecraft:trial_chamber/melee/spider/normal",
 		"spawn_data":    map[string]any{"TypeId": "minecraft:spider", "Weight": int32(1)},
