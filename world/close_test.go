@@ -208,12 +208,40 @@ func TestCloseWithoutArrival(t *testing.T) {
 	c.check(t, nil, 20)
 }
 
-// TestHandOverWithoutOwner hands an item over to a chunk whose region is gone by then: it is
-// loaded and has the item, which was in no list meanwhile.
+// TestHandOverWithoutOwner hands an item over to a chunk whose region is gone by the time the
+// region it was sent to takes it: the chunk is loaded and has the item, which was in no list
+// meanwhile.
 func TestHandOverWithoutOwner(t *testing.T) {
 	c := newCloseWorld(t)
 	close(c.store.open)
 	at := mgl32.Vec3{closeFar*16 + 8, 64, 8}
-	c.over.handOver(c.over.NewEntity((&tieDrop{w: c.w, n: 4}).config(99, at)))
+	e := c.over.NewEntity((&tieDrop{w: c.w, n: 4}).config(99, at))
+	runAt(t, c.over, mcdb.ChunkPos{}, func(r *Region) { r.arriveEntity(e) })
 	c.check(t, c.close(), 24)
+}
+
+// TestCloseKeepsLateWork closes the world while so many loaded chunks join a region that its last
+// tick leaves some for the next, with an item thrown into one of them.
+func TestCloseKeepsLateWork(t *testing.T) {
+	c := newCloseWorld(t)
+	close(c.store.open)
+	held, ok := c.over.Hold()
+	if !ok {
+		t.Fatal("not held")
+	}
+	origin := mcdb.ChunkPos{}
+	c.over.runAt(origin, entry{arrival: true, pos: origin, fn: func(*Region) { time.Sleep(2 * arriveBudget) }})
+	c.over.runAt(origin, entry{arrival: true, pos: origin, fn: func(*Region) {}})
+	c.over.runAt(origin, entry{fn: func(r *Region) {
+		r.d.Add(r.d.NewEntity((&tieDrop{w: c.w, n: 4}).config(99, mgl32.Vec3{8, 64, 8})))
+	}})
+	done := make(chan error)
+	go func() { done <- c.close() }()
+	for closing := false; !closing; {
+		c.over.mu.Lock()
+		closing = c.over.closing
+		c.over.mu.Unlock()
+	}
+	held.Release()
+	c.check(t, <-done, 24)
 }
