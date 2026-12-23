@@ -160,7 +160,7 @@ type HostConfig struct {
 	Scoreboard *scoreboard.Board
 	// MobEvents are the world's mob event switches; nil has all of them on, unsaved.
 	MobEvents *gamerule.MobEvents
-	// TickingAreas are the world's ticking areas, held from the start; nil starts with none,
+	// TickingAreas are the world's ticking areas, held from HoldTickingAreas on; nil starts with none,
 	// unsaved.
 	TickingAreas *tickingarea.Areas
 }
@@ -430,7 +430,7 @@ func NewHost(conf HostConfig, setup *Setup) (*Host, error) {
 		h.mobEvents, _ = gamerule.LoadMobEvents(nil)
 	}
 	h.setUpScoreboard(conf.Scoreboard, conf.Overworld, conf.Nether, conf.End)
-	h.startTickingAreas(conf.TickingAreas)
+	h.setUpTickingAreas(conf.TickingAreas)
 	h.startStructureQueue()
 	h.setUpCommands()
 	if h.operators != nil {

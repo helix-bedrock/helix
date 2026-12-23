@@ -113,7 +113,6 @@ file-min actor/player/entity_leashto.go 64
 file-min actor/player/host_chunkevents.go 55
 file-min actor/player/host_difficulty.go 18
 file-min actor/player/host_spawnhold.go 55
-file-min actor/player/host_tickingarea.go 75
 file-min actor/player/item_goathorn.go 59
 file-min actor/player/item_sharedraw.go 77
 file-min actor/player/item_strip.go 75

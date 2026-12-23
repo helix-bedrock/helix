@@ -19,15 +19,20 @@ type tickingAreas struct {
 	holds map[uuid.UUID]*world.AreaHold
 }
 
-// startTickingAreas holds the chunks of every area the world has saved. An area of a
-// dimension that is not open waits in the list. An idle server without areas holds nothing
-// and costs nothing per tick.
-func (h *Host) startTickingAreas(areas *tickingarea.Areas) {
+// setUpTickingAreas takes the world's list of areas; their chunks are held from HoldTickingAreas on.
+func (h *Host) setUpTickingAreas(areas *tickingarea.Areas) {
 	if areas == nil {
 		areas, _ = tickingarea.Load(nil)
 	}
 	h.ticking.areas = areas
-	for _, a := range areas.All() {
+}
+
+// HoldTickingAreas holds the chunks of every area the world has saved. Call it once, when all that
+// brings a chunk to life is hooked up (entities, block entities, redstone): a chunk that loads before
+// that keeps its mobs and containers asleep. An area of a dimension that is not open waits in the
+// list. An idle server without areas holds nothing and costs nothing per tick. Runs: anywhere.
+func (h *Host) HoldTickingAreas() {
+	for _, a := range h.ticking.areas.All() {
 		h.holdTickingArea(a)
 	}
 }

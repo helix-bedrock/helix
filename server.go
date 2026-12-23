@@ -318,6 +318,7 @@ func (s *Server) newHost() (*player.Host, error) {
 	}
 	s.players.Store(host)
 	s.world.HookCircuits(host)
+	host.HoldTickingAreas()
 	return host, nil
 }
 
