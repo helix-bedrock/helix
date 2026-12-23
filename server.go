@@ -19,6 +19,8 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/helix-bedrock/helix/server/plugin"
+
 	"github.com/google/uuid"
 	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix/actor/player"
@@ -323,7 +325,7 @@ func (s *Server) newHost() (*player.Host, error) {
 // when Run starts the players. It runs once, in New, before any transport
 // can open.
 func (s *Server) buildRegistry() error {
-	reg := registry.NewSetup(s.log.With("part", "registry"), "minecraft")
+	reg := registry.NewSetup(s.log.With("part", "registry"), plugin.OwnerVanilla)
 	if err := registry.Vanilla(reg); err != nil {
 		return err
 	}
@@ -345,7 +347,7 @@ func (s *Server) buildRegistry() error {
 	}
 	setup := &Setup{Setup: reg, Player: ps}
 	if s.conf.Setup != nil {
-		if err := s.conf.Setup(setup.As("server")); err != nil {
+		if err := s.conf.Setup(setup.As(plugin.OwnerServer)); err != nil {
 			return fmt.Errorf("helix: setup: %w", err)
 		}
 	}

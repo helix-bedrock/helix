@@ -9,6 +9,8 @@ import (
 	"fmt"
 	"strconv"
 
+	"github.com/helix-bedrock/helix/server/plugin"
+
 	"github.com/helix-bedrock/helix-data/data"
 	"github.com/helix-bedrock/helix-data/messagekey"
 	"github.com/helix-bedrock/helix/actor/player"
@@ -16,7 +18,7 @@ import (
 )
 
 // Owner is who the built-in commands are registered for.
-const Owner = "minecraft"
+const Owner = plugin.OwnerVanilla
 
 // all are the built-in commands.
 var all = []command.Spec{

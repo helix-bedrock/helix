@@ -136,13 +136,31 @@ func NewWatcher(conf Config) *Watcher {
 	return w
 }
 
+// Why profiles are written, a part of their file names.
+const (
+	// reasonThreshold is a live heap above DumpAt.
+	reasonThreshold = "threshold"
+	// reasonGrowing is a live heap that keeps growing.
+	reasonGrowing = "growing"
+	// reasonGoroutines are goroutines that keep growing.
+	reasonGoroutines = "goroutines"
+)
+
+// The profiles written, by the names Go's runtime gives them.
+const (
+	// profileHeap is the live heap.
+	profileHeap = "heap"
+	// profileGoroutine is every goroutine's stack.
+	profileGoroutine = "goroutine"
+)
+
 // Observe takes one sample.
 func (w *Watcher) Observe(s Sample, now time.Time) {
 	log := w.conf.Log
 	log.Debug("memory", "live_heap_mib", mib(s.LiveHeap), "heap_objects", s.HeapObjects, "goroutines", s.Goroutines, "gc_cycles", s.GCCycles)
 	if w.DumpAt > 0 && s.LiveHeap >= w.DumpAt {
 		log.Warn("memory watchdog: live heap passed the dump threshold", "live_heap_mib", mib(s.LiveHeap), "threshold_mib", mib(w.DumpAt))
-		w.Write("threshold", now)
+		w.Write(reasonThreshold, now)
 		w.DumpAt *= 2
 	}
 	if w.n == 0 {
@@ -175,7 +193,7 @@ func (w *Watcher) Observe(s Sample, now time.Time) {
 				"from_mib", mib(w.heapRun), "to_mib", mib(floor.LiveHeap),
 				"heap_objects_floor", floor.HeapObjects, "windows", w.heapUp,
 				"over", time.Duration(w.heapUp*w.conf.Window)*w.conf.Interval)
-			w.Write("growing", now)
+			w.Write(reasonGrowing, now)
 		}
 	} else {
 		w.heapUp = 0
@@ -190,7 +208,7 @@ func (w *Watcher) Observe(s Sample, now time.Time) {
 			log.Warn("memory watchdog: goroutines keep growing; possible goroutine leak",
 				"from", w.goRun, "to", floor.Goroutines, "windows", w.goUp,
 				"over", time.Duration(w.goUp*w.conf.Window)*w.conf.Interval)
-			w.Write("goroutines", now)
+			w.Write(reasonGoroutines, now)
 		}
 	} else {
 		w.goUp = 0
@@ -208,7 +226,7 @@ func (w *Watcher) dump(reason string, now time.Time) {
 		return
 	}
 	stamp := now.Format("20060102-150405")
-	for _, kind := range [...]string{"heap", "goroutine"} {
+	for _, kind := range [...]string{profileHeap, profileGoroutine} {
 		path := filepath.Join(w.conf.Dir, fmt.Sprintf("%s-%s-%s.pprof", kind, stamp, reason))
 		if err := writeProfile(kind, path); err != nil {
 			w.conf.Log.Error("memory watchdog: cannot write a profile", "path", path, "err", err)

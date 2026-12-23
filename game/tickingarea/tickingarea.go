@@ -201,10 +201,13 @@ func (s *Areas) Named(dim mcdb.Dimension, name string) bool {
 	return slices.ContainsFunc(s.list, func(a Area) bool { return a.Dimension == dim && strings.EqualFold(a.Name, name) })
 }
 
+// defaultName is what an area without a name of its own is called, before its number.
+const defaultName = "Area"
+
 // FreeName is the first default name no area of the dimension has: Area0, Area1, ...
 func (s *Areas) FreeName(dim mcdb.Dimension) string {
 	for i := 0; ; i++ {
-		if n := "Area" + strconv.Itoa(i); !s.Named(dim, n) {
+		if n := defaultName + strconv.Itoa(i); !s.Named(dim, n) {
 			return n
 		}
 	}

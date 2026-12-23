@@ -12,6 +12,8 @@ import (
 	"math"
 	"slices"
 
+	"github.com/helix-bedrock/entity/family"
+
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/protocol"
@@ -167,7 +169,7 @@ func (v *Vehicle) Add(r Rider) bool {
 }
 
 // isPlayer reports a rider of the player family.
-func isPlayer(r Rider) bool { return slices.Contains(r.RideBody().Families, "player") }
+func isPlayer(r Rider) bool { return slices.Contains(r.RideBody().Families, family.Player) }
 
 // Remove takes a rider off and says whether it was on. Those behind it move up a seat.
 func (v *Vehicle) Remove(r Rider) bool {

@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/helix-bedrock/helix-data/commandword"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/world/mcdb/leveldat"
 )
@@ -134,7 +135,7 @@ var rules = []Rule{
 	{Name: "mobGriefing", Cheat: true, Bool: func(r *Rules) *bool { return &r.MobGriefing }, store: func(d *leveldat.Data) any { return &d.MobGriefing }},
 	{Name: "pvp", Bool: func(r *Rules) *bool { return &r.PVP }, store: func(d *leveldat.Data) any { return &d.PVP }},
 	{Name: "showCoordinates", Bool: func(r *Rules) *bool { return &r.ShowCoordinates }, store: func(d *leveldat.Data) any { return &d.ShowCoordinates }},
-	{Name: "playerWaypoints", Int: func(r *Rules) *int32 { return &r.PlayerWaypoints }, Min: math.MinInt32, Max: math.MaxInt32, store: func(d *leveldat.Data) any { return &d.PlayerWaypoints }},
+	{Name: ruleWaypoints, Int: func(r *Rules) *int32 { return &r.PlayerWaypoints }, Min: math.MinInt32, Max: math.MaxInt32, store: func(d *leveldat.Data) any { return &d.PlayerWaypoints }},
 	{Name: "showDaysPlayed", Bool: func(r *Rules) *bool { return &r.ShowDaysPlayed }, store: func(d *leveldat.Data) any { return &d.ShowDaysPlayed }},
 	{Name: "naturalRegeneration", Bool: func(r *Rules) *bool { return &r.NaturalRegeneration }, store: func(d *leveldat.Data) any { return &d.NaturalRegeneration }},
 	{Name: "tntExplodes", Bool: func(r *Rules) *bool { return &r.TNTExplodes }, store: func(d *leveldat.Data) any { return &d.TNTExplodes }},
@@ -202,15 +203,18 @@ func (r Rules) Save(d *leveldat.Data) {
 	}
 }
 
+// ruleWaypoints is the rule that is a number to clients and a word in commands.
+const ruleWaypoints = "playerWaypoints"
+
 // Text is the rule's value in r as commands write it.
 func (u *Rule) Text(r *Rules) string {
 	switch {
 	case u.Bool != nil:
 		return strconv.FormatBool(*u.Bool(r))
-	case u.Name == "playerWaypoints" && *u.Int(r) == 0:
-		return "off"
-	case u.Name == "playerWaypoints":
-		return "everyone"
+	case u.Name == ruleWaypoints && *u.Int(r) == 0:
+		return commandword.Off
+	case u.Name == ruleWaypoints:
+		return commandword.Everyone
 	}
 	return strconv.Itoa(int(*u.Int(r)))
 }
@@ -228,7 +232,7 @@ func (r Rules) Packet() []protocol.GameRule {
 	out := make([]protocol.GameRule, 0, len(rules)+1)
 	for i := range rules {
 		out = append(out, rules[i].packet(&r))
-		if rules[i].Name == "playerWaypoints" {
+		if rules[i].Name == ruleWaypoints {
 			out = append(out, protocol.GameRule{Name: locatorBar, CanBeModifiedByPlayer: true, Value: r.PlayerWaypoints != 0})
 		}
 	}
@@ -255,7 +259,7 @@ func (r Rules) List(cheats bool) string {
 			continue
 		}
 		parts = append(parts, rules[i].Name+" = "+rules[i].Text(&r))
-		if rules[i].Name == "playerWaypoints" {
+		if rules[i].Name == ruleWaypoints {
 			parts = append(parts, locatorBar+" = "+strconv.FormatBool(r.PlayerWaypoints != 0))
 		}
 	}

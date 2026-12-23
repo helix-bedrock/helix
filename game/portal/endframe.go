@@ -24,8 +24,8 @@ var ringFrames = func() []ringFrame {
 	var out []ringFrame
 	for i := -1; i <= 1; i++ {
 		out = append(out,
-			ringFrame{cube.Pos{i, 0, -endRingReach}, "south"}, ringFrame{cube.Pos{i, 0, endRingReach}, "north"},
-			ringFrame{cube.Pos{-endRingReach, 0, i}, "east"}, ringFrame{cube.Pos{endRingReach, 0, i}, "west"})
+			ringFrame{cube.Pos{i, 0, -endRingReach}, statename.ValueSouth}, ringFrame{cube.Pos{i, 0, endRingReach}, statename.ValueNorth},
+			ringFrame{cube.Pos{-endRingReach, 0, i}, statename.ValueEast}, ringFrame{cube.Pos{endRingReach, 0, i}, statename.ValueWest})
 	}
 	return out
 }()
@@ -114,11 +114,11 @@ func (p *Portals) FrameRemoved(r *world.Region, pos cube.Pos, old uint32) {
 func (p *Portals) cornerFrame(r *world.Region, mid cube.Pos, f ringFrame) bool {
 	var corner cube.Pos
 	switch f.facing {
-	case "south":
+	case statename.ValueSouth:
 		corner = cube.Pos{endRingReach, 0, -endRingReach}
-	case "west":
+	case statename.ValueWest:
 		corner = cube.Pos{endRingReach, 0, endRingReach}
-	case "north":
+	case statename.ValueNorth:
 		corner = cube.Pos{-endRingReach, 0, endRingReach}
 	default:
 		corner = cube.Pos{-endRingReach, 0, -endRingReach}

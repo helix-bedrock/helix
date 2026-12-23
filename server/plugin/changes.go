@@ -150,7 +150,7 @@ func (e *recorded[T]) apply(v *T) {
 			return
 		}
 		if r := recover(); r != nil {
-			e.by.Panicked("change", r)
+			e.by.Panicked(WhatChange, r)
 		}
 	}()
 	e.Apply(v)

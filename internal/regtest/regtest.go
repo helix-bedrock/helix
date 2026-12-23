@@ -6,6 +6,8 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/helix-bedrock/helix/server/plugin"
+
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/world/chunk"
 )
@@ -18,7 +20,7 @@ var upgrader = sync.OnceValues(chunk.NewUpgrader)
 
 // build makes and freezes vanilla's registry.
 func build() (*registry.Registry, error) {
-	s := registry.NewSetup(nil, "minecraft")
+	s := registry.NewSetup(nil, plugin.OwnerVanilla)
 	if err := registry.Vanilla(s); err != nil {
 		return nil, fmt.Errorf("regtest: %w", err)
 	}

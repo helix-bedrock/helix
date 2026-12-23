@@ -69,8 +69,27 @@ func (r Response) value(i int) any {
 // closed is the Response of a form closed without an answer, the null clients send for it.
 var closed = Response{Closed: true}
 
+// jsonNull is JSON's word for no value.
+const jsonNull = "null"
+
+// The types of a form, as clients know them.
+const (
+	// typeAction is an ActionForm.
+	typeAction = "form"
+	// typeModal is a ModalForm.
+	typeModal = "modal"
+)
+
+// Where the picture on a button comes from.
+const (
+	// imagePath is a texture in a resource pack.
+	imagePath = "path"
+	// imageURL is a web address.
+	imageURL = "url"
+)
+
 // isNull reports whether data is JSON's null, which a client sends for a form closed.
-func isNull(data []byte) bool { return string(bytes.TrimSpace(data)) == "null" }
+func isNull(data []byte) bool { return string(bytes.TrimSpace(data)) == jsonNull }
 
 // ActionForm is a list of buttons, under a title and a body text.
 type ActionForm struct {
@@ -100,9 +119,9 @@ func (f ActionForm) MarshalJSON() ([]byte, error) {
 	for _, b := range f.Buttons {
 		out := button{Text: b.Text}
 		if b.Image != "" {
-			kind := "path"
+			kind := imagePath
 			if strings.HasPrefix(b.Image, "http://") || strings.HasPrefix(b.Image, "https://") {
-				kind = "url"
+				kind = imageURL
 			}
 			out.Image = &image{Type: kind, Data: b.Image}
 		}
@@ -113,7 +132,7 @@ func (f ActionForm) MarshalJSON() ([]byte, error) {
 		Title   string   `json:"title"`
 		Content string   `json:"content"`
 		Buttons []button `json:"buttons"`
-	}{"form", f.Title, f.Body, buttons})
+	}{typeAction, f.Title, f.Body, buttons})
 }
 
 // Read reads the button pressed.
@@ -142,7 +161,7 @@ func (f ModalForm) MarshalJSON() ([]byte, error) {
 		Content string `json:"content"`
 		Button1 string `json:"button1"`
 		Button2 string `json:"button2"`
-	}{"modal", f.Title, f.Body, f.Yes, f.No})
+	}{typeModal, f.Title, f.Body, f.Yes, f.No})
 }
 
 // Read reads the button pressed: true for Yes, false for No.

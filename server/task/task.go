@@ -313,7 +313,7 @@ func call[V any](t *Task, v V, fn func(V)) {
 		r := recover()
 		t.tasks.owner.Spent(time.Since(start), 1)
 		if r != nil {
-			t.tasks.owner.Panicked("task", r)
+			t.tasks.owner.Panicked(plugin.WhatTask, r)
 		}
 	}()
 	fn(v)

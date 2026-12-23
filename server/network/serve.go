@@ -194,10 +194,20 @@ type Guests interface {
 func (s Steps) WithGuests(g Guests) Steps {
 	c := guestChecks{g}
 	return s.
-		After(StepLogin, Step{Name: "already_online", Run: c.alreadyOnline}).
-		Before(StepLoginSuccess, Step{Name: "server_full", Run: c.serverFull}).
-		Before(StepLoginSuccess, Step{Name: "plugins", Run: c.plugins})
+		After(StepLogin, Step{Name: StepAlreadyOnline, Run: c.alreadyOnline}).
+		Before(StepLoginSuccess, Step{Name: StepServerFull, Run: c.serverFull}).
+		Before(StepLoginSuccess, Step{Name: StepPlugins, Run: c.plugins})
 }
+
+// The steps WithGuests adds, by Step.Name.
+const (
+	// StepAlreadyOnline refuses a player who is online.
+	StepAlreadyOnline = "already_online"
+	// StepServerFull refuses a login to a full server.
+	StepServerFull = "server_full"
+	// StepPlugins asks the plugins.
+	StepPlugins = "plugins"
+)
 
 // guestChecks are the login steps that ask Guests.
 type guestChecks struct{ guests Guests }

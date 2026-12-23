@@ -137,7 +137,7 @@ func (m *Manager) Setup(setup func(c Code, name string) error) error {
 	for _, e := range m.entries {
 		// Off until its Enable: nothing of it is called before.
 		m.owners.SetEnabled(e.info.Name, false)
-		if err := e.call("Setup", func() error { return setup(e.code, e.info.Name) }); err != nil {
+		if err := e.call(plugin.WhatSetup, func() error { return setup(e.code, e.info.Name) }); err != nil {
 			return fmt.Errorf("helix: plugin %q: setup: %w", e.info.Name, err)
 		}
 	}
@@ -283,7 +283,7 @@ func (m *Manager) enable(e *entry) error {
 	}
 	m.owners.SetEnabled(e.info.Name, true)
 	e.tasks.Start()
-	if err := e.call("Enable", e.code.Enable); err != nil {
+	if err := e.call(plugin.WhatEnable, e.code.Enable); err != nil {
 		m.owners.SetEnabled(e.info.Name, false)
 		e.tasks.Stop()
 		m.end(e, Off)
@@ -307,7 +307,7 @@ func (m *Manager) disable(e *entry) error {
 		return err
 	}
 	// A panic in Disable is logged; the plugin is off either way.
-	_ = e.call("Disable", func() error { e.code.Disable(); return nil })
+	_ = e.call(plugin.WhatDisable, func() error { e.code.Disable(); return nil })
 	m.owners.SetEnabled(e.info.Name, false)
 	stopped := e.tasks.Stop()
 	m.mu.Lock()

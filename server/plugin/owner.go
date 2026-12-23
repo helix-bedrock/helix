@@ -14,6 +14,30 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/helix-bedrock/helix-data/identifier"
+)
+
+// The owners that are no plugins.
+const (
+	// OwnerVanilla owns what the game itself brings.
+	OwnerVanilla = identifier.Namespace
+	// OwnerServer owns what the server's own Setup adds.
+	OwnerServer = "server"
+)
+
+// The kinds of code a plugin's panic is logged with (Owner.Panicked).
+const (
+	// WhatChange is a change to the registry.
+	WhatChange = "change"
+	// WhatTask is a task of the scheduler.
+	WhatTask = "task"
+	// WhatSetup is the plugin's Setup.
+	WhatSetup = "Setup"
+	// WhatEnable is the plugin's Enable.
+	WhatEnable = "Enable"
+	// WhatDisable is the plugin's Disable.
+	WhatDisable = "Disable"
 )
 
 // Owner is one plugin as the engine sees it. Safe from any goroutine.

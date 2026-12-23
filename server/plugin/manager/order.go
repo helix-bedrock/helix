@@ -10,6 +10,8 @@ import (
 	"fmt"
 	"strings"
 	"unicode"
+
+	"github.com/helix-bedrock/helix/server/plugin"
 )
 
 // Info says who a plugin is.
@@ -41,7 +43,7 @@ func (i Info) check() error {
 	switch {
 	case i.Name == "":
 		return errors.New("no Name")
-	case strings.EqualFold(i.Name, "minecraft") || strings.EqualFold(i.Name, "server"):
+	case strings.EqualFold(i.Name, plugin.OwnerVanilla) || strings.EqualFold(i.Name, plugin.OwnerServer):
 		return errors.New("the name is the engine's own")
 	case strings.ContainsFunc(i.Name, notInName):
 		return errors.New("the name has characters other than letters, digits, dots, - and _")

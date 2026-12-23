@@ -158,7 +158,7 @@ func (t Turn) States(name string, states map[string]any) {
 // turnState is one state's value after the turn.
 func (t Turn) turnState(key string, v any, door, trapdoor bool) any {
 	switch key {
-	case "facing_direction":
+	case statename.FacingDirection:
 		if n, ok := v.(int32); ok {
 			return t.turnInt(n, facingCycle, facingMirrorX, facingMirrorZ)
 		}
@@ -172,13 +172,13 @@ func (t Turn) turnState(key string, v any, door, trapdoor bool) any {
 			return t.turnString(s, cardinalCycle, cardinalMirrorZ, cardinalMirrorX)
 		}
 		return t.turnString(s, cardinalCycle, cardinalMirrorX, cardinalMirrorZ)
-	case "door_hinge_bit":
+	case statename.DoorHingeBit:
 		if door && (t.Mirror == protocol.StructureMirrorXAxis || t.Mirror == protocol.StructureMirrorZAxis) {
 			if b, ok := v.(uint8); ok {
 				return 1 - b
 			}
 		}
-	case "direction":
+	case statename.Direction:
 		n, ok := v.(int32)
 		if !ok {
 			break
@@ -187,40 +187,40 @@ func (t Turn) turnState(key string, v any, door, trapdoor bool) any {
 			return t.turnInt(n, eastWestCycle, eastWestMirrorX, eastWestMirrorZ)
 		}
 		return t.turnInt(n, southWestCycle, southWestMirrorX, southWestMirrorZ)
-	case "weirdo_direction", "coral_direction":
+	case statename.WeirdoDirection, statename.CoralDirection:
 		if n, ok := v.(int32); ok {
 			return t.turnInt(n, eastWestCycle, eastWestMirrorX, eastWestMirrorZ)
 		}
-	case "pillar_axis", "portal_axis":
+	case statename.PillarAxis, statename.PortalAxis:
 		if s, ok := v.(string); ok && t.Rotation%2 == 1 {
 			switch s {
-			case "x":
-				return "z"
-			case "z":
-				return "x"
+			case statename.ValueX:
+				return statename.ValueZ
+			case statename.ValueZ:
+				return statename.ValueX
 			}
 		}
-	case "ground_sign_direction":
+	case statename.GroundSignDirection:
 		if n, ok := v.(int32); ok {
 			return t.turnSign(n)
 		}
-	case "rail_direction":
+	case statename.RailDirection:
 		if n, ok := v.(int32); ok {
 			return t.turnInt(n, railCycle, railMirrorX, railMirrorZ)
 		}
-	case "torch_facing_direction":
+	case statename.TorchFacingDirection:
 		if s, ok := v.(string); ok {
 			return t.turnString(s, cardinalCycle, cardinalMirrorX, cardinalMirrorZ)
 		}
-	case "lever_direction":
+	case statename.LeverDirection:
 		if s, ok := v.(string); ok {
 			return t.turnString(s, leverCycle, cardinalMirrorX, cardinalMirrorZ)
 		}
-	case "vine_direction_bits":
+	case statename.VineDirectionBits:
 		if n, ok := v.(int32); ok {
 			return t.turnBits(n, vineBits)
 		}
-	case "multi_face_direction_bits":
+	case statename.MultiFaceDirectionBits:
 		if n, ok := v.(int32); ok {
 			return t.turnBits(n, multiFaceSides)
 		}
@@ -319,15 +319,15 @@ var (
 	facingMirrorX = stateMap[int32]{2: 3, 3: 2}
 	facingMirrorZ = stateMap[int32]{4: 5, 5: 4}
 	// cardinalCycle is the named directions' quarter turn.
-	cardinalCycle   = stateMap[string]{"north": "east", "east": "south", "south": "west", "west": "north"}
-	cardinalMirrorX = stateMap[string]{"north": "south", "south": "north"}
-	cardinalMirrorZ = stateMap[string]{"east": "west", "west": "east"}
+	cardinalCycle   = stateMap[string]{statename.ValueNorth: statename.ValueEast, statename.ValueEast: statename.ValueSouth, statename.ValueSouth: statename.ValueWest, statename.ValueWest: statename.ValueNorth}
+	cardinalMirrorX = stateMap[string]{statename.ValueNorth: statename.ValueSouth, statename.ValueSouth: statename.ValueNorth}
+	cardinalMirrorZ = stateMap[string]{statename.ValueEast: statename.ValueWest, statename.ValueWest: statename.ValueEast}
 	// leverCycle is lever_direction's quarter turn: the wall faces turn, the floor and
 	// ceiling ones swap axis.
 	leverCycle = stateMap[string]{
-		"north": "east", "east": "south", "south": "west", "west": "north",
-		"down_east_west": "down_north_south", "down_north_south": "down_east_west",
-		"up_east_west": "up_north_south", "up_north_south": "up_east_west",
+		statename.ValueNorth: statename.ValueEast, statename.ValueEast: statename.ValueSouth, statename.ValueSouth: statename.ValueWest, statename.ValueWest: statename.ValueNorth,
+		statename.ValueDownEastWest: statename.ValueDownNorthSouth, statename.ValueDownNorthSouth: statename.ValueDownEastWest,
+		statename.ValueUpEastWest: statename.ValueUpNorthSouth, statename.ValueUpNorthSouth: statename.ValueUpEastWest,
 	}
 	// eastWestCycle is the direction table with 0 east, 1 west, 2 south, 3 north
 	// (trapdoors, stairs' weirdo_direction, coral wall fans).
