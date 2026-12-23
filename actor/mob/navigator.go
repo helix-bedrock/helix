@@ -46,10 +46,10 @@ func (p pathfinder) settings() *path.Settings {
 	}
 }
 
-// asPlainWalker drops from s what BDS leaves out when a goal asks for a single node: the mob
+// AsPlainWalker drops from s what BDS leaves out when a goal asks for a single node: the mob
 // counts as a walker that cannot swim, fly, stand lava, open or break anything, jump or step
 // up, and has no preferred path. Its size, the blocks it avoids and what hurts it stay.
-func asPlainWalker(s *path.Settings) {
+func AsPlainWalker(s *path.Settings) {
 	s.Swim, s.Fly, s.Walk = false, false, true
 	s.LavaWalker, s.LavaComponent = false, false
 	s.DoorOpener, s.DoorBreaker, s.MobGriefing = false, false, false
@@ -104,17 +104,17 @@ func (m *Mob) readPathSettings() {
 	}
 }
 
-// minPathStep is the height every mob's path may step up, by a jump if need be.
-const minPathStep float32 = 1.2
+// MinPathStep is the height every mob's path may step up, by a jump if need be.
+const MinPathStep float32 = 1.2
 
 // pathStep is the height the mob's path may step up: its auto step when that is higher than
 // a jump. BDS takes minecraft:variable_max_auto_step's base value, also while the mob may
 // not jump (a camel on honey) or is steered.
 func (m *Mob) pathStep() float32 {
 	if m.states != nil && m.states.VariableMaxAutoStep != nil {
-		return max(minPathStep, m.states.VariableMaxAutoStep.Base)
+		return max(MinPathStep, m.states.VariableMaxAutoStep.Base)
 	}
-	return max(minPathStep, m.body.MaxAutoStep)
+	return max(MinPathStep, m.body.MaxAutoStep)
 }
 
 func (p pathfinder) flags() path.Flags {

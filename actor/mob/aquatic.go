@@ -7,8 +7,8 @@ import (
 
 // The mob's side of aquatic_charge_attack (behavior.AquaticCharger).
 
-// defaultMovementAttribute is the speed of a mob with neither movement attribute.
-const defaultMovementAttribute = 0.1
+// DefaultMovementAttribute is the speed of a mob with neither movement attribute.
+const DefaultMovementAttribute = 0.1
 
 // InBoat implements behavior.AquaticCharger: a rides a boat.
 func (m *Mob) InBoat(a behavior.Actor) bool {
@@ -44,7 +44,7 @@ func (m *Mob) MovementAttribute() float32 {
 	case m.speedAttr.Value() > 0:
 		return m.speedAttr.Value()
 	}
-	return defaultMovementAttribute
+	return DefaultMovementAttribute
 }
 
 // markerMountBreathing is minecraft:underwater_mount_breathing.

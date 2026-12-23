@@ -45,7 +45,8 @@ const (
 	// defaultLiquidSpeed is the underwater and lava movement every BDS mob
 	// registers (Mob attribute setup); definitions may override it.
 	defaultLiquidSpeed = 0.02
-	defaultFollowRange = 16
+	// DefaultFollowRange is follow_range's base in blocks.
+	DefaultFollowRange = 16
 	defaultHealth      = 10
 	// hurtTicks is how long a mob only takes damage above its last hurt.
 	hurtTicks = 10

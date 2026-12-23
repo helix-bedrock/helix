@@ -9,10 +9,13 @@ package mob
 
 import (
 	"github.com/helix-bedrock/entity/attribute"
+	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/definition"
+	"github.com/helix-bedrock/entity/path"
 	"github.com/helix-bedrock/entity/state"
 	moved "github.com/helix-bedrock/helix/actor/mob"
 	"github.com/helix-bedrock/helix/game/ride"
+	"github.com/helix-bedrock/helix/internal/inside"
 	"github.com/helix-bedrock/helix/server/registry"
 	"log/slog"
 )
@@ -26,11 +29,17 @@ type ArmorEnchantHooks = moved.ArmorEnchantHooks
 // ArmorHooks is mob.ArmorHooks.
 type ArmorHooks = moved.ArmorHooks
 
+// AsPlainWalker is mob.AsPlainWalker.
+func AsPlainWalker(a0 *path.Settings) { moved.AsPlainWalker(a0) }
+
 // AttrAttackDamage is mob.AttrAttackDamage.
 const AttrAttackDamage = moved.AttrAttackDamage
 
 // AttributeInfo is mob.AttributeInfo.
 type AttributeInfo = moved.AttributeInfo
+
+// Bare is mob.Bare.
+type Bare = moved.Bare
 
 // BarterHooks is mob.BarterHooks.
 type BarterHooks = moved.BarterHooks
@@ -89,6 +98,15 @@ const DataTradeTier = moved.DataTradeTier
 // DataValue is mob.DataValue.
 type DataValue = moved.DataValue
 
+// DaylightMinBrightness is mob.DaylightMinBrightness.
+const DaylightMinBrightness = moved.DaylightMinBrightness
+
+// DefaultFollowRange is mob.DefaultFollowRange.
+const DefaultFollowRange = moved.DefaultFollowRange
+
+// DefaultMovementAttribute is mob.DefaultMovementAttribute.
+const DefaultMovementAttribute = moved.DefaultMovementAttribute
+
 // DepthStriderHooks is mob.DepthStriderHooks.
 type DepthStriderHooks = moved.DepthStriderHooks
 
@@ -97,6 +115,9 @@ type DoorBreakHooks = moved.DoorBreakHooks
 
 // DragonHooks is mob.DragonHooks.
 type DragonHooks = moved.DragonHooks
+
+// DragonInside is mob.DragonInside.
+type DragonInside = moved.DragonInside
 
 // DragonParts is mob.DragonParts.
 const DragonParts = moved.DragonParts
@@ -191,8 +212,16 @@ type FoodEffect = moved.FoodEffect
 // FoodEnv is mob.FoodEnv.
 type FoodEnv = moved.FoodEnv
 
+// FreezeRises is mob.FreezeRises.
+func FreezeRises(a0 bool, a1 bool, a2 bool, a3 func() bool) bool {
+	return moved.FreezeRises(a0, a1, a2, a3)
+}
+
 // GameEventHooks is mob.GameEventHooks.
 type GameEventHooks = moved.GameEventHooks
+
+// GameEventSplash is mob.GameEventSplash.
+const GameEventSplash = moved.GameEventSplash
 
 // GardenEnv is mob.GardenEnv.
 type GardenEnv = moved.GardenEnv
@@ -217,6 +246,27 @@ type HurtHooks = moved.HurtHooks
 
 // HurtingHooks is mob.HurtingHooks.
 type HurtingHooks = moved.HurtingHooks
+
+// Inside is mob.Inside.
+type Inside = moved.Inside
+
+// InsideDragon is mob.InsideDragon.
+func InsideDragon(a0 inside.Key, a1 *moved.Mob, a2 int32) moved.DragonInside {
+	return moved.InsideDragon(a0, a1, a2)
+}
+
+// InsideMob is mob.InsideMob.
+func InsideMob(a0 inside.Key, a1 moved.Bare) (*moved.Mob, moved.Inside) {
+	return moved.InsideMob(a0, a1)
+}
+
+// InsideSpawnBonus is mob.InsideSpawnBonus.
+func InsideSpawnBonus(a0 inside.Key) attribute.UUID { return moved.InsideSpawnBonus(a0) }
+
+// InsideTester is mob.InsideTester.
+func InsideTester(a0 inside.Key, a1 definition.Tester) (self behavior.Actor, other behavior.Actor, ok bool) {
+	return moved.InsideTester(a0, a1)
+}
 
 // InstanceNames is mob.InstanceNames.
 func InstanceNames() []string { return moved.InstanceNames() }
@@ -263,11 +313,28 @@ const LiquidSame = moved.LiquidSame
 // LootHooks is mob.LootHooks.
 type LootHooks = moved.LootHooks
 
+// MaxLight is mob.MaxLight.
+const MaxLight = moved.MaxLight
+
 // MeetLiquid is mob.MeetLiquid.
 func MeetLiquid(a0 moved.Wet, a1 moved.Wet) moved.LiquidChange { return moved.MeetLiquid(a0, a1) }
 
+// MinPathStep is mob.MinPathStep.
+const MinPathStep = moved.MinPathStep
+
 // Mob is mob.Mob.
 type Mob = moved.Mob
+
+// MolangExpr is mob.MolangExpr.
+type MolangExpr = moved.MolangExpr
+
+// MolangRandom is mob.MolangRandom.
+func MolangRandom(a0 float32, a1 float32, a2 float32) float32 { return moved.MolangRandom(a0, a1, a2) }
+
+// MolangRandomInt is mob.MolangRandomInt.
+func MolangRandomInt(a0 float32, a1 float32, a2 float32) float32 {
+	return moved.MolangRandomInt(a0, a1, a2)
+}
 
 // MonsterType is mob.MonsterType.
 func MonsterType(a0 string) bool { return moved.MonsterType(a0) }
@@ -289,6 +356,9 @@ func NewRuntime(a0 *moved.Blocks, a1 moved.Env, a2 *slog.Logger) *moved.Runtime 
 // NewSpawnBlocks is mob.NewSpawnBlocks.
 func NewSpawnBlocks(a0 *registry.Blocks) (*moved.SpawnBlocks, error) { return moved.NewSpawnBlocks(a0) }
 
+// ParseMolang is mob.ParseMolang.
+func ParseMolang(a0 string) (*moved.MolangExpr, error) { return moved.ParseMolang(a0) }
+
 // ParticleTypeEnv is mob.ParticleTypeEnv.
 type ParticleTypeEnv = moved.ParticleTypeEnv
 
@@ -303,6 +373,24 @@ type PotionHooks = moved.PotionHooks
 
 // ProjectileHooks is mob.ProjectileHooks.
 type ProjectileHooks = moved.ProjectileHooks
+
+// Queued is mob.Queued.
+type Queued = moved.Queued
+
+// QueuedGameEvent is mob.QueuedGameEvent.
+const QueuedGameEvent = moved.QueuedGameEvent
+
+// QueuedKind is mob.QueuedKind.
+type QueuedKind = moved.QueuedKind
+
+// QueuedOther is mob.QueuedOther.
+const QueuedOther = moved.QueuedOther
+
+// QueuedSound is mob.QueuedSound.
+const QueuedSound = moved.QueuedSound
+
+// QueuedSplash is mob.QueuedSplash.
+const QueuedSplash = moved.QueuedSplash
 
 // Random is mob.Random.
 type Random = moved.Random
@@ -334,14 +422,29 @@ type Snapshot = moved.Snapshot
 // SnowEnv is mob.SnowEnv.
 type SnowEnv = moved.SnowEnv
 
+// SoundFlap is mob.SoundFlap.
+const SoundFlap = moved.SoundFlap
+
 // SoundKnown is mob.SoundKnown.
 func SoundKnown(a0 string) bool { return moved.SoundKnown(a0) }
+
+// SoundMad is mob.SoundMad.
+const SoundMad = moved.SoundMad
 
 // SoundName is mob.SoundName.
 func SoundName(a0 int) string { return moved.SoundName(a0) }
 
 // SpawnBlocks is mob.SpawnBlocks.
 type SpawnBlocks = moved.SpawnBlocks
+
+// SpawnBonusKnockback is mob.SpawnBonusKnockback.
+const SpawnBonusKnockback = moved.SpawnBonusKnockback
+
+// SpawnBonusName is mob.SpawnBonusName.
+const SpawnBonusName = moved.SpawnBonusName
+
+// SpawnBonusRange is mob.SpawnBonusRange.
+const SpawnBonusRange = moved.SpawnBonusRange
 
 // SpawnHooks is mob.SpawnHooks.
 type SpawnHooks = moved.SpawnHooks
@@ -356,6 +459,9 @@ func SplashData(a0 float32, a1 float32, a2 float32) int32 { return moved.SplashD
 
 // SplashHooks is mob.SplashHooks.
 type SplashHooks = moved.SplashHooks
+
+// StillNear is mob.StillNear.
+func StillNear(a0 behavior.Box, a1 behavior.Box) bool { return moved.StillNear(a0, a1) }
 
 // SummonHooks is mob.SummonHooks.
 type SummonHooks = moved.SummonHooks

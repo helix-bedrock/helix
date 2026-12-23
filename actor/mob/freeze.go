@@ -58,7 +58,7 @@ func (m *Mob) freezeTick() {
 	}
 	effect := m.HasEffect(effectFreezing)
 	immune := m.hotMarkers&hotFreezeImmune != 0
-	rising := freezeRises(effect, immune, m.OnFire(), m.inPowderSnow)
+	rising := FreezeRises(effect, immune, m.OnFire(), m.inPowderSnow)
 	if m.freeze == 0 && !rising {
 		return
 	}
@@ -91,10 +91,10 @@ func (m *Mob) freezeTick() {
 	}
 }
 
-// freezeRises reports whether a mob's freeze strength climbs this tick, in BDS 1.26.70's
+// FreezeRises reports whether a mob's freeze strength climbs this tick, in BDS 1.26.70's
 // order: immune mobs thaw, then the Freezing effect or powder snow climbs unless the mob is
 // on fire. inSnow is only asked when the effect is missing, as BDS only looks then.
-func freezeRises(effect, immune, onFire bool, inSnow func() bool) bool {
+func FreezeRises(effect, immune, onFire bool, inSnow func() bool) bool {
 	if immune {
 		return false
 	}

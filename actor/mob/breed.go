@@ -155,8 +155,8 @@ func (m *Mob) BredExperience() int32 {
 	}
 	var sum int32
 	for _, src := range m.states.ExperienceReward.OnBred {
-		if e, err := parseMolang(src); err == nil {
-			sum += int32(math.Round(float64(e.eval(m))))
+		if e, err := ParseMolang(src); err == nil {
+			sum += int32(math.Round(float64(e.Eval(m))))
 		}
 	}
 	return max(sum, 0)

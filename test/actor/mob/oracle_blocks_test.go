@@ -1,4 +1,4 @@
-package mob
+package mob_test
 
 import (
 	"os"
@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/helix-bedrock/helix/actor/mob"
 	"github.com/helix-bedrock/helix/server/registry"
 )
 
@@ -33,7 +34,7 @@ func TestOracleBlockFacts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	b := NewBlocks(reg.Blocks)
+	b := mob.NewBlocks(reg.Blocks)
 	const size = 56
 	seen := map[string]bool{}
 	var bad []string

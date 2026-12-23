@@ -80,8 +80,8 @@ const (
 	// its step in flight.
 	dragonFlapSit = 0.1
 	dragonFlapFly = 0.2
-	// soundFlap is the flap level sound.
-	soundFlap = 28
+	// SoundFlap is the flap level sound.
+	SoundFlap = 28
 )
 
 // The dragon's parts it hits with: offsets ahead of the body and sizes.
@@ -591,11 +591,11 @@ func (m *Mob) dragonSounds() {
 	sitting := m.Flag(behavior.FlagSitting)
 	if !m.flags.Has(behavior.FlagSilent) {
 		if cosTurn(d.oldFlap) <= dragonFlapAt && cosTurn(d.flap) >= dragonFlapAt {
-			m.PlaySoundAt(soundFlap, m.AttachPos(attachBody))
+			m.PlaySoundAt(SoundFlap, m.AttachPos(attachBody))
 		}
 		if !sitting {
 			if d.growl--; d.growl < 0 {
-				m.PlaySoundAt(soundMad, m.AttachPos(attachHead))
+				m.PlaySoundAt(SoundMad, m.AttachPos(attachHead))
 				d.growl = dragonGrowlMin
 				if m.v.rnd != nil {
 					d.growl += m.v.rnd.NextInt(dragonGrowlSpread)

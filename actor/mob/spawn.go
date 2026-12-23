@@ -13,17 +13,17 @@ import (
 // spawnBonusID is BDS's UUID of the "RandomSpawnBonus" modifiers, one on each attribute.
 var spawnBonusID = attribute.MustUUID("C30FCD33-1E56-46A0-B46E-D73DDF6972FD")
 
-// spawnBonusName is the spawn bonus modifiers' name, as BDS labels them.
-const spawnBonusName = "RandomSpawnBonus"
+// SpawnBonusName is the spawn bonus modifiers' name, as BDS labels them.
+const SpawnBonusName = "RandomSpawnBonus"
 
 // The spawn bonus numbers.
 const (
-	// spawnBonusKnockback is the most knockback resistance the bonus adds (times a random
+	// SpawnBonusKnockback is the most knockback resistance the bonus adds (times a random
 	// 0 to 1).
-	spawnBonusKnockback = 0.05
-	// spawnBonusRange is the follow range roll's scale: a random 0 to 1 times it, kept only
+	SpawnBonusKnockback = 0.05
+	// SpawnBonusRange is the follow range roll's scale: a random 0 to 1 times it, kept only
 	// above spawnBonusRangeMin, multiplies the range by one plus itself.
-	spawnBonusRange    = 1.5
+	SpawnBonusRange    = 1.5
 	spawnBonusRangeMin = 1.0
 )
 
@@ -40,12 +40,12 @@ func (m *Mob) AddSpawnBonus() {
 		return
 	}
 	m.knockback.PutModifier(attribute.Modifier{
-		ID: spawnBonusID, Name: spawnBonusName, Amount: m.rnd.NextFloat() * spawnBonusKnockback,
+		ID: spawnBonusID, Name: SpawnBonusName, Amount: m.rnd.NextFloat() * SpawnBonusKnockback,
 		Operation: attribute.OperationAdd, Operand: attribute.OperandValue, Saved: true,
 	})
-	if r := m.rnd.NextFloat() * spawnBonusRange; r > spawnBonusRangeMin {
+	if r := m.rnd.NextFloat() * SpawnBonusRange; r > spawnBonusRangeMin {
 		m.followRange.PutModifier(attribute.Modifier{
-			ID: spawnBonusID, Name: spawnBonusName, Amount: r,
+			ID: spawnBonusID, Name: SpawnBonusName, Amount: r,
 			Operation: attribute.OperationMultiplyTotal, Operand: attribute.OperandValue, Saved: true,
 		})
 	}

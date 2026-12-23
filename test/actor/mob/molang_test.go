@@ -1,8 +1,11 @@
-package mob
+package mob_test
 
 import (
 	"math"
 	"testing"
+
+	"github.com/helix-bedrock/helix/actor/mob"
+	"github.com/helix-bedrock/helix/internal/inside"
 )
 
 func TestMolangVanilla(t *testing.T) {
@@ -16,12 +19,12 @@ func TestMolangVanilla(t *testing.T) {
 		"Math.Min(query.player_level * 7, 100)", "query.had_component_group('has_nectar')",
 		"!query.is_baby && query.last_hit_by_player ? Math.Random(1,3) : 0",
 	} {
-		if _, err := parseMolang(src); err != nil {
+		if _, err := mob.ParseMolang(src); err != nil {
 			t.Errorf("%s: %v", src, err)
 		}
 	}
-	e, _ := parseMolang("1 + 2 * 3 >= 7 ? 4 : 5")
-	if v := e.eval(nil); v != 4 {
+	e, _ := mob.ParseMolang("1 + 2 * 3 >= 7 ? 4 : 5")
+	if v := e.Eval(nil); v != 4 {
 		t.Errorf("got %v", v)
 	}
 }
@@ -29,16 +32,17 @@ func TestMolangVanilla(t *testing.T) {
 // TestMolangScoreboard checks query.scoreboard asks the runtime for the mob's score and is
 // 0 without one.
 func TestMolangScoreboard(t *testing.T) {
-	e, err := parseMolang("q.scoreboard('kills') + 1")
+	e, err := mob.ParseMolang("q.scoreboard('kills') + 1")
 	if err != nil {
 		t.Fatal(err)
 	}
-	m := &Mob{id: 7, rt: &Runtime{}}
-	if v := e.eval(m); v != 1 {
+	rt := &mob.Runtime{}
+	m, _ := mob.InsideMob(inside.Open(), mob.Bare{ID: 7, Runtime: rt})
+	if v := e.Eval(m); v != 1 {
 		t.Errorf("no scoreboard: got %v, want 1", v)
 	}
-	m.rt.Scores = func(obj string, id int64) (int32, bool) { return 41, obj == "kills" && id == 7 }
-	if v := e.eval(m); v != 42 {
+	rt.Scores = func(obj string, id int64) (int32, bool) { return 41, obj == "kills" && id == 7 }
+	if v := e.Eval(m); v != 42 {
 		t.Errorf("with score: got %v, want 42", v)
 	}
 }
@@ -80,12 +84,12 @@ func TestMolangMath(t *testing.T) {
 		"math.mod(-7, 4)":               -3,
 		"4 * 6 / 0":                     0,
 	} {
-		e, err := parseMolang(src)
+		e, err := mob.ParseMolang(src)
 		if err != nil {
 			t.Errorf("%s: %v", src, err)
 			continue
 		}
-		if v := e.eval(nil); math.Abs(float64(v-want)) > 1e-5 {
+		if v := e.Eval(nil); math.Abs(float64(v-want)) > 1e-5 {
 			t.Errorf("%s: got %v, want %v", src, v, want)
 		}
 	}
@@ -107,11 +111,11 @@ func TestMolangDivideConstant(t *testing.T) {
 		"t.v = 5; return t.v / 0.0000001;":       0,
 		"t.v = 5; return t.v / -math.floor(49);": -(v * inverse),
 	} {
-		e, err := parseMolang(src)
+		e, err := mob.ParseMolang(src)
 		if err != nil {
 			t.Fatalf("%s: %v", src, err)
 		}
-		if got := e.eval(nil); got != want {
+		if got := e.Eval(nil); got != want {
 			t.Errorf("%s = %v, want %v", src, got, want)
 		}
 	}
@@ -123,10 +127,10 @@ func TestMolangRandom(t *testing.T) {
 		{0, 1, 3, 1, 1}, {0.5, 1, 3, 2, 2}, {0.999, 1, 3, 2.998, 3}, {1, 1, 3, 3, 3},
 		{0.5, 3, 1, 2, 2}, {0, 0.5, 2.5, 0.5, 0.5}, {0.4, 0.5, 2.5, 1.3, 1}, {1, 0.5, 2.5, 2.5, 2.5},
 	} {
-		if v := molangRandom(c.f, c.lo, c.hi); math.Abs(float64(v-c.float)) > 1e-5 {
+		if v := mob.MolangRandom(c.f, c.lo, c.hi); math.Abs(float64(v-c.float)) > 1e-5 {
 			t.Errorf("random(%v, %v) at %v: got %v, want %v", c.lo, c.hi, c.f, v, c.float)
 		}
-		if v := molangRandomInt(c.f, c.lo, c.hi); v != c.whole {
+		if v := mob.MolangRandomInt(c.f, c.lo, c.hi); v != c.whole {
 			t.Errorf("random_integer(%v, %v) at %v: got %v, want %v", c.lo, c.hi, c.f, v, c.whole)
 		}
 	}
@@ -145,34 +149,34 @@ func TestMolangStatements(t *testing.T) {
 		"v.x.a = 1; v.x.b = 2; v.y = v.x; return v.y.a + v.y.b * 2;": 5,
 		"v.x = 'a'; return v.x == 'a';":                              1,
 	} {
-		e, err := parseMolang(src)
+		e, err := mob.ParseMolang(src)
 		if err != nil {
 			t.Errorf("%s: %v", src, err)
 			continue
 		}
-		if v := e.eval(nil); v != want {
+		if v := e.Eval(nil); v != want {
 			t.Errorf("%s: got %v, want %v", src, v, want)
 		}
-		if v := e.eval(&Mob{}); v != want {
+		if v := e.Eval(&mob.Mob{}); v != want {
 			t.Errorf("%s: for a mob got %v, want %v", src, v, want)
 		}
 	}
 	for _, src := range []string{"v.x = 1", "return 3; return 4;", "v.x = 1; return v.x", "1 = 2;", "1 2", "", "{ 1; ", "loop(3, {v.x = 1;});"} {
-		if _, err := parseMolang(src); err == nil {
+		if _, err := mob.ParseMolang(src); err == nil {
 			t.Errorf("%q parsed", src)
 		}
 	}
 	// A variable stays with the mob, a temp does not.
-	m := &Mob{}
+	m := &mob.Mob{}
 	for _, c := range []struct {
 		src  string
 		want float32
 	}{{"v.x = 4; t.x = 5; return 0;", 0}, {"v.x + (t.x ?? 1)", 5}} {
-		e, err := parseMolang(c.src)
+		e, err := mob.ParseMolang(c.src)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if v := e.eval(m); v != c.want {
+		if v := e.Eval(m); v != c.want {
 			t.Errorf("%s: got %v, want %v", c.src, v, c.want)
 		}
 	}

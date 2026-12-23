@@ -147,26 +147,26 @@ var molangCalls = map[string]struct {
 	"query.scoreboard":          {callScoreboard, 1, 1},
 }
 
-// molangExpr is a parsed expression node.
-type molangExpr struct {
+// MolangExpr is a parsed Molang expression (ParseMolang), for any number of mobs (Eval).
+type MolangExpr struct {
 	kind molangKind
 	num  float32
 	str  string
 	op   string
 	call molangCallID
-	args []*molangExpr
+	args []*MolangExpr
 }
 
 // molangFunc evaluates an expression for one mob, as a component's compiled Molang.
 type molangFunc struct {
-	e *molangExpr
+	e *MolangExpr
 	m *Mob
 }
 
-func (f molangFunc) eval(behavior.Mob) float32 { return f.e.eval(f.m) }
+func (f molangFunc) eval(behavior.Mob) float32 { return f.e.Eval(f.m) }
 
-// parseMolang parses an expression.
-func parseMolang(src string) (*molangExpr, error) {
+// ParseMolang parses a Molang expression, or statements ending in a return. Runs: anywhere.
+func ParseMolang(src string) (*MolangExpr, error) {
 	p := molangParser{src: src}
 	e, err := p.statements(false)
 	if err != nil {
@@ -204,8 +204,8 @@ func (p *molangParser) eat(tok string) bool {
 
 // statements parses statements up to the end, or to the } that closes braces. One expression
 // without ; or = gives itself; with either the text is a list, and has to end with a ;.
-func (p *molangParser) statements(braces bool) (*molangExpr, error) {
-	var list []*molangExpr
+func (p *molangParser) statements(braces bool) (*MolangExpr, error) {
+	var list []*MolangExpr
 	closed, complete := true, braces
 	for {
 		p.space()
@@ -237,11 +237,11 @@ func (p *molangParser) statements(braces bool) (*molangExpr, error) {
 	case !closed:
 		return nil, fmt.Errorf("molang: missing ; at %d", p.i)
 	}
-	return &molangExpr{kind: molangBlock, args: list}, nil
+	return &MolangExpr{kind: molangBlock, args: list}, nil
 }
 
 // statement parses one statement: return, an assignment or an expression.
-func (p *molangParser) statement() (*molangExpr, error) {
+func (p *molangParser) statement() (*MolangExpr, error) {
 	p.space()
 	const word = "return"
 	if end := p.i + len(word); end < len(p.src) && strings.EqualFold(p.src[p.i:end], word) &&
@@ -251,7 +251,7 @@ func (p *molangParser) statement() (*molangExpr, error) {
 		if err != nil {
 			return nil, err
 		}
-		return &molangExpr{kind: molangReturn, args: []*molangExpr{v}}, nil
+		return &MolangExpr{kind: molangReturn, args: []*MolangExpr{v}}, nil
 	}
 	l, err := p.expression()
 	if err != nil || !p.eat("=") {
@@ -264,11 +264,11 @@ func (p *molangParser) statement() (*molangExpr, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &molangExpr{kind: molangAssign, args: []*molangExpr{l, v}}, nil
+	return &MolangExpr{kind: molangAssign, args: []*MolangExpr{l, v}}, nil
 }
 
 // expression parses a value: ?: parts joined by ??, the loosest operator.
-func (p *molangParser) expression() (*molangExpr, error) {
+func (p *molangParser) expression() (*MolangExpr, error) {
 	l, err := p.ternary()
 	if err != nil {
 		return nil, err
@@ -278,12 +278,12 @@ func (p *molangParser) expression() (*molangExpr, error) {
 		if err != nil {
 			return nil, err
 		}
-		l = &molangExpr{kind: molangCoalesce, args: []*molangExpr{l, r}}
+		l = &MolangExpr{kind: molangCoalesce, args: []*MolangExpr{l, r}}
 	}
 	return l, nil
 }
 
-func (p *molangParser) ternary() (*molangExpr, error) {
+func (p *molangParser) ternary() (*MolangExpr, error) {
 	c, err := p.binary(0)
 	if err != nil {
 		return nil, err
@@ -297,13 +297,13 @@ func (p *molangParser) ternary() (*molangExpr, error) {
 	if err != nil {
 		return nil, err
 	}
-	b := &molangExpr{kind: molangNumber}
+	b := &MolangExpr{kind: molangNumber}
 	if p.eat(":") {
 		if b, err = p.ternary(); err != nil {
 			return nil, err
 		}
 	}
-	return &molangExpr{kind: molangCond, args: []*molangExpr{c, a, b}}, nil
+	return &MolangExpr{kind: molangCond, args: []*MolangExpr{c, a, b}}, nil
 }
 
 // molangEpsilon is the size of the smallest divisor: dividing by less gives 0, as in BDS.
@@ -316,7 +316,7 @@ var molangLevels = [][]string{
 	{"||"}, {"&&"}, {"==", "!="}, {"<=", ">=", "<", ">"}, {"+", "-"}, {"*"}, {"/"},
 }
 
-func (p *molangParser) binary(level int) (*molangExpr, error) {
+func (p *molangParser) binary(level int) (*MolangExpr, error) {
 	if level == len(molangLevels) {
 		return p.unary()
 	}
@@ -341,14 +341,14 @@ func (p *molangParser) binary(level int) (*molangExpr, error) {
 		}
 		if op == "/" && !l.constant() && r.constant() {
 			// BDS multiplies by the inverse of a fixed divisor, which can round differently.
-			op, r = "*", &molangExpr{kind: molangNumber, num: molangDivide(1, r.number(&molangRun{}))}
+			op, r = "*", &MolangExpr{kind: molangNumber, num: molangDivide(1, r.number(&molangRun{}))}
 		}
-		l = &molangExpr{kind: molangBinary, op: op, args: []*molangExpr{l, r}}
+		l = &MolangExpr{kind: molangBinary, op: op, args: []*MolangExpr{l, r}}
 	}
 }
 
 // constant reports whether e is made of numbers only, so it has the same value every time.
-func (e *molangExpr) constant() bool {
+func (e *MolangExpr) constant() bool {
 	switch e.kind {
 	case molangNumber:
 		return true
@@ -360,28 +360,28 @@ func (e *molangExpr) constant() bool {
 	default:
 		return false
 	}
-	return !slices.ContainsFunc(e.args, func(a *molangExpr) bool { return !a.constant() })
+	return !slices.ContainsFunc(e.args, func(a *MolangExpr) bool { return !a.constant() })
 }
 
-func (p *molangParser) unary() (*molangExpr, error) {
+func (p *molangParser) unary() (*MolangExpr, error) {
 	switch {
 	case p.eat("!"):
 		e, err := p.unary()
 		if err != nil {
 			return nil, err
 		}
-		return &molangExpr{kind: molangNot, args: []*molangExpr{e}}, nil
+		return &MolangExpr{kind: molangNot, args: []*MolangExpr{e}}, nil
 	case p.eat("-"):
 		e, err := p.unary()
 		if err != nil {
 			return nil, err
 		}
-		return &molangExpr{kind: molangNeg, args: []*molangExpr{e}}, nil
+		return &MolangExpr{kind: molangNeg, args: []*MolangExpr{e}}, nil
 	}
 	return p.primary()
 }
 
-func (p *molangParser) primary() (*molangExpr, error) {
+func (p *molangParser) primary() (*MolangExpr, error) {
 	p.space()
 	if p.i >= len(p.src) {
 		return nil, errMolangEnd
@@ -415,7 +415,7 @@ func (p *molangParser) primary() (*molangExpr, error) {
 		}
 		s := p.src[p.i+1 : p.i+1+end]
 		p.i += end + 2
-		return &molangExpr{kind: molangString, str: s}, nil
+		return &MolangExpr{kind: molangString, str: s}, nil
 	case c >= '0' && c <= '9' || c == '.':
 		j := p.i
 		for j < len(p.src) && (p.src[j] >= '0' && p.src[j] <= '9' || p.src[j] == '.') {
@@ -429,7 +429,7 @@ func (p *molangParser) primary() (*molangExpr, error) {
 		if j < len(p.src) && (p.src[j] == 'f' || p.src[j] == 'F') {
 			p.i++
 		}
-		return &molangExpr{kind: molangNumber, num: float32(v)}, nil
+		return &MolangExpr{kind: molangNumber, num: float32(v)}, nil
 	case isMolangName(c):
 		return p.name()
 	}
@@ -443,7 +443,7 @@ func isMolangName(c byte) bool {
 // molangPrefixes are BDS's short forms.
 var molangPrefixes = map[string]string{"q": "query", "v": "variable", "t": "temp", "c": "context"}
 
-func (p *molangParser) name() (*molangExpr, error) {
+func (p *molangParser) name() (*MolangExpr, error) {
 	j := p.i
 	for j < len(p.src) && (isMolangName(p.src[j]) || p.src[j] == '.' || p.src[j] >= '0' && p.src[j] <= '9') {
 		j++
@@ -452,12 +452,12 @@ func (p *molangParser) name() (*molangExpr, error) {
 	p.i = j
 	switch name {
 	case "true":
-		return &molangExpr{kind: molangNumber, num: 1}, nil
+		return &MolangExpr{kind: molangNumber, num: 1}, nil
 	case "false":
-		return &molangExpr{kind: molangNumber, num: 0}, nil
+		return &MolangExpr{kind: molangNumber, num: 0}, nil
 	case "this":
 		// The current value in BDS; in the data it is only query.anger_level(this).
-		return &molangExpr{kind: molangNumber}, nil
+		return &MolangExpr{kind: molangNumber}, nil
 	}
 	if head, rest, ok := strings.Cut(name, "."); ok {
 		if long, ok := molangPrefixes[head]; ok {
@@ -465,13 +465,13 @@ func (p *molangParser) name() (*molangExpr, error) {
 		}
 	}
 	if head, rest, _ := strings.Cut(name, "."); (head == "variable" || head == "temp") && rest != "" {
-		return &molangExpr{kind: molangVar, str: name}, nil
+		return &MolangExpr{kind: molangVar, str: name}, nil
 	}
 	fn, ok := molangCalls[name]
 	if !ok {
 		return nil, fmt.Errorf("molang: %s not supported", name)
 	}
-	e := &molangExpr{kind: molangCall, call: fn.id}
+	e := &MolangExpr{kind: molangCall, call: fn.id}
 	if p.eat("(") && !p.eat(")") {
 		for {
 			a, err := p.expression()
@@ -522,9 +522,9 @@ type molangRun struct {
 	result   molangValue
 }
 
-// eval evaluates the expression for m as a number. A text is 0, and so are statements without
-// a return.
-func (e *molangExpr) eval(m *Mob) float32 {
+// Eval evaluates the expression for m as a number. A text is 0, and so are statements without
+// a return. A nil m is no mob: queries about one must not be asked then. Runs: the mob's region.
+func (e *MolangExpr) Eval(m *Mob) float32 {
 	r := molangRun{m: m}
 	v := e.value(&r)
 	if r.returned {
@@ -557,7 +557,7 @@ func (r *molangRun) set(name string, v molangValue) {
 
 // assign runs a molangAssign. A variable set to another one takes its members too: after
 // v.a.x = 1; v.b = v.a; v.b.x is 1.
-func (e *molangExpr) assign(r *molangRun) {
+func (e *MolangExpr) assign(r *molangRun) {
 	to, from := e.args[0].str, e.args[1]
 	v := from.value(r)
 	if from.kind == molangVar {
@@ -575,7 +575,7 @@ func (e *molangExpr) assign(r *molangRun) {
 }
 
 // value evaluates the expression, which may give a text.
-func (e *molangExpr) value(r *molangRun) molangValue {
+func (e *MolangExpr) value(r *molangRun) molangValue {
 	switch {
 	case e.kind == molangString:
 		return molangValue{str: e.str, text: true}
@@ -617,7 +617,7 @@ func (e *molangExpr) value(r *molangRun) molangValue {
 }
 
 // number evaluates the expression as a number, 0 for a text.
-func (e *molangExpr) number(r *molangRun) float32 {
+func (e *MolangExpr) number(r *molangRun) float32 {
 	switch e.kind {
 	case molangNumber:
 		return e.num
@@ -635,7 +635,7 @@ func (e *molangExpr) number(r *molangRun) float32 {
 	return e.value(r).num
 }
 
-func (e *molangExpr) binary(r *molangRun) float32 {
+func (e *MolangExpr) binary(r *molangRun) float32 {
 	if e.op == "==" || e.op == "!=" {
 		// Two texts are compared as texts; a text never equals a number.
 		return molangBool((e.args[0].value(r) == e.args[1].value(r)) == (e.op == "=="))
@@ -678,7 +678,7 @@ func molangDivide(v, d float32) float32 {
 }
 
 // arg evaluates argument i as a number.
-func (e *molangExpr) arg(r *molangRun, i int) float32 { return e.args[i].number(r) }
+func (e *MolangExpr) arg(r *molangRun, i int) float32 { return e.args[i].number(r) }
 
 // molangUnit is the argument of math.asin and math.acos: a value just outside -1 to 1 counts as
 // the end it is next to, one further out has no angle (the result is not a number).
@@ -713,37 +713,37 @@ func molangClamp(v, lo, hi float32) float32 {
 // molangFloor rounds v down to a whole number.
 func molangFloor(v float32) float32 { return float32(math.Floor(float64(v))) }
 
-// molangRandom is Molang's math.random: a float from lo to hi, the bounds in either order. f
+// MolangRandom is Molang's math.random: a float from lo to hi, the bounds in either order. f
 // is the draw, 0 to 1, blended as BDS does; the conversions keep each product rounded on its own.
-func molangRandom(f, lo, hi float32) float32 {
+func MolangRandom(f, lo, hi float32) float32 {
 	lo, hi = min(lo, hi), max(lo, hi)
 	return float32((1-f)*lo) + float32(hi*f)
 }
 
-// molangRandomInt is math.random_integer: a whole number from lo to hi, both included, the bounds
+// MolangRandomInt is math.random_integer: a whole number from lo to hi, both included, the bounds
 // in either order. Fractional bounds are not rounded: from 0.5 to 2.5 gives 0.5, 1 or 2.
-func molangRandomInt(f, lo, hi float32) float32 {
+func MolangRandomInt(f, lo, hi float32) float32 {
 	lo, hi = min(lo, hi), max(lo, hi)
 	top := 1 - float32(hi*molangEpsilon) + hi
 	v := float32(math.Floor(float64(float32(top*f) + float32((1-f)*lo))))
 	return max(min(v, hi), lo)
 }
 
-func (e *molangExpr) callEval(r *molangRun) float32 {
+func (e *MolangExpr) callEval(r *molangRun) float32 {
 	switch e.call {
 	case callMathRandom:
-		return molangRandom(r.m.NextFloat(), e.arg(r, 0), e.arg(r, 1))
+		return MolangRandom(r.m.NextFloat(), e.arg(r, 0), e.arg(r, 1))
 	case callMathRandomInt:
-		return molangRandomInt(r.m.NextFloat(), e.arg(r, 0), e.arg(r, 1))
+		return MolangRandomInt(r.m.NextFloat(), e.arg(r, 0), e.arg(r, 1))
 	case callMathDieRoll, callMathDieRollInt:
 		// Both kinds roll between whole numbers: the bounds are rounded down first.
 		n, lo, hi := int(e.arg(r, 0)), molangFloor(e.arg(r, 1)), molangFloor(e.arg(r, 2))
 		var sum float32
 		for range max(n, 0) {
 			if e.call == callMathDieRoll {
-				sum += molangRandom(r.m.NextFloat(), lo, hi)
+				sum += MolangRandom(r.m.NextFloat(), lo, hi)
 			} else {
-				sum += molangRandomInt(r.m.NextFloat(), lo, hi)
+				sum += MolangRandomInt(r.m.NextFloat(), lo, hi)
 			}
 		}
 		return sum
@@ -816,7 +816,7 @@ func (e *molangExpr) callEval(r *molangRun) float32 {
 	return e.query(r.m)
 }
 
-func (e *molangExpr) query(m *Mob) float32 {
+func (e *MolangExpr) query(m *Mob) float32 {
 	switch e.call {
 	case callLastHitByPlayer:
 		return molangBool(m.playerHitTime > 0)

@@ -28,7 +28,7 @@ func (m *Mob) pushActors() {
 	m.dropNear()
 	m.pushNear = m.rt.Env.Players(m.v.r, m.pushNear)
 	for _, a := range m.pushNear {
-		if l, ok := a.(VehicleLeaver); ok && l.LeftVehicle() == m.id && !stillNear(a.Box(), box) {
+		if l, ok := a.(VehicleLeaver); ok && l.LeftVehicle() == m.id && !StillNear(a.Box(), box) {
 			l.ForgetVehicle()
 		}
 		// Pickable leaves out dead players and spectators.
@@ -56,9 +56,9 @@ type VehicleLeaver interface {
 	ForgetVehicle()
 }
 
-// stillNear reports that a player with box a has not parted from the vehicle with box b that
+// StillNear reports that a player with box a has not parted from the vehicle with box b that
 // it left: BDS grows the player's box by 0.5 at the sides and 1 up and down.
-func stillNear(a, b behavior.Box) bool {
+func StillNear(a, b behavior.Box) bool {
 	return a.Min.X-0.5 < b.Max.X && a.Max.X+0.5 > b.Min.X &&
 		a.Min.Y-1 < b.Max.Y && a.Max.Y+1 > b.Min.Y &&
 		a.Min.Z-0.5 < b.Max.Z && a.Max.Z+0.5 > b.Min.Z

@@ -16,8 +16,8 @@ const (
 	splashVolumeScale = 0.2
 	// splashDataScale is the volume 1 as the sound's data carries it, 2^24-1.
 	splashDataScale = 16777215
-	// gameEventSplash is the game event posted when a body gets into water or lava.
-	gameEventSplash = "splash"
+	// GameEventSplash is the game event posted when a body gets into water or lava.
+	GameEventSplash = "splash"
 )
 
 // SplashData is the splash sound's data for a body moving at velocity (vx, vy, vz) blocks a
@@ -87,14 +87,14 @@ func (m *Mob) waterSplash(wasIn bool) {
 	if !m.flags.Has(behavior.FlagSilent) {
 		m.do(op{kind: opSplash, at: at, n: SplashData(m.body.Vel.X, m.body.Vel.Y, m.body.Vel.Z)})
 	}
-	m.postGameEvent(gameEventSplash, at)
+	m.postGameEvent(GameEventSplash, at)
 }
 
 // lavaSplash is a mob getting into lava, matching BDS: the splash game event at the middle of
 // its box, and no sound. Not while it rides something. Runs: move.
 func (m *Mob) lavaSplash(was Wet) {
 	if MeetLiquid(was, m.wet()) == LiquidLavaIn && m.Vehicle() == behavior.NoID {
-		m.postGameEvent(gameEventSplash, m.middle())
+		m.postGameEvent(GameEventSplash, m.middle())
 	}
 }
 

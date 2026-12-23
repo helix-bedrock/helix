@@ -66,12 +66,12 @@ func (m *Mob) Trigger(t *definition.Trigger, ctx definition.Tester, g *definitio
 
 // Molang evaluates a property default or set_property value (molang.go) for this mob.
 func (m *Mob) Molang(expr string, _ definition.Tester) (definition.Value, bool) {
-	e, err := parseMolang(expr)
+	e, err := ParseMolang(expr)
 	if err != nil {
 		m.rt.Log.Debug("mob molang", "type", m.typ, "expr", expr, "err", err)
 		return definition.Value{}, false
 	}
-	return definition.Value{Number: e.eval(m)}, true
+	return definition.Value{Number: e.Eval(m)}, true
 }
 
 // resolver is the component.Resolver of one mob.
@@ -134,7 +134,7 @@ func (resolver) HoldsItem(a behavior.Actor, items []string) bool {
 // Molang compiles an expression (molang.go). It is evaluated for the mob the resolver is for:
 // every Molang the components hold is about the mob itself.
 func (r resolver) Molang(expr string) (func(behavior.Mob) float32, bool) {
-	e, err := parseMolang(expr)
+	e, err := ParseMolang(expr)
 	if err != nil {
 		r.m.rt.Log.Debug("mob molang", "type", r.m.typ, "expr", expr, "err", err)
 		return nil, false
@@ -430,7 +430,7 @@ func (m *Mob) NodeType(from, p behavior.Pos) path.NodeType {
 	}
 	pf := pathfinder{m}
 	s := pf.settings()
-	asPlainWalker(s)
+	AsPlainWalker(s)
 	return m.finder.NodeType(pathWorld{&m.v}, s, pf.flags(), from, p, path.Pos{X: 1, Y: 1, Z: 1})
 }
 

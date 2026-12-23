@@ -1,12 +1,16 @@
-package mob
+package mob_test
 
 import (
 	"testing"
 	"time"
 
+	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/path"
 	"github.com/helix-bedrock/entity/physics"
 	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix/actor/mob"
+	"github.com/helix-bedrock/helix/block/shape"
+	"github.com/helix-bedrock/helix/internal/inside"
 	"github.com/helix-bedrock/helix/internal/regiontest"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
@@ -51,23 +55,27 @@ func inRegion(t *testing.T, fn func(reg *registry.Registry, r *world.Region)) {
 	})
 }
 
+// slowdown is a block's slowdown per axis as the physics take it.
+func slowdown(v mgl32.Vec3) physics.Vec3 { return physics.Vec3{X: v[0], Y: v[1], Z: v[2]} }
+
 // TestSlowdownFall checks a slowing block clears the fall distance, and two kinds at once
 // slow by the lower of each axis but leave the fall distance.
 func TestSlowdownFall(t *testing.T) {
 	inRegion(t, func(reg *registry.Registry, r *world.Region) {
-		blocks := NewBlocks(reg.Blocks)
+		blocks := mob.NewBlocks(reg.Blocks)
 		low := func(a, b physics.Vec3) physics.Vec3 {
 			return physics.Vec3{X: min(a.X, b.X), Y: min(a.Y, b.Y), Z: min(a.Z, b.Z)}
 		}
+		web, snow := slowdown(shape.SlowWeb), slowdown(shape.SlowPowderSnow)
 		for _, c := range []struct {
 			feet, head string
 			slow       physics.Vec3
 			fall       float32
 		}{
 			{blockname.Air, blockname.Air, physics.Vec3{}, 3},
-			{blockname.Web, blockname.Air, slowWeb, 0},
-			{blockname.Web, blockname.Web, slowWeb, 0},
-			{blockname.Web, blockname.PowderSnow, low(slowWeb, slowPowderSnow), 3},
+			{blockname.Web, blockname.Air, web, 0},
+			{blockname.Web, blockname.Web, web, 0},
+			{blockname.Web, blockname.PowderSnow, low(web, snow), 3},
 		} {
 			for i, name := range []string{c.feet, c.head} {
 				id, ok := reg.Blocks.Block(name)
@@ -76,20 +84,19 @@ func TestSlowdownFall(t *testing.T) {
 				}
 				r.SetBlock(cube.Pos{8, 100 + i, 8}, 0, id)
 			}
-			m := &Mob{rt: &Runtime{Blocks: blocks}}
-			m.v = view{r: r, blocks: blocks, m: m}
-			m.body.Box = path.Box{Min: path.Vec3{X: 8.2, Y: 100, Z: 8.2}, Max: path.Vec3{X: 8.8, Y: 101.8, Z: 8.8}}
-			m.body.FallDistance = 3
-			m.blockSlowdown()
-			if m.body.Slowdown != c.slow || m.body.FallDistance != c.fall {
-				t.Errorf("%s under %s: slowed %v with fall %v, want %v and %v", c.feet, c.head, m.body.Slowdown, m.body.FallDistance, c.slow, c.fall)
+			_, in := mob.InsideMob(inside.Open(), mob.Bare{Runtime: &mob.Runtime{Blocks: blocks}, Region: r})
+			in.Body.Box = path.Box{Min: path.Vec3{X: 8.2, Y: 100, Z: 8.2}, Max: path.Vec3{X: 8.8, Y: 101.8, Z: 8.8}}
+			in.Body.FallDistance = 3
+			in.SlowInBlocks()
+			if in.Body.Slowdown != c.slow || in.Body.FallDistance != c.fall {
+				t.Errorf("%s under %s: slowed %v with fall %v, want %v and %v", c.feet, c.head, in.Body.Slowdown, in.Body.FallDistance, c.slow, c.fall)
 			}
 		}
 	})
 }
 
 // griefingEnv is an engine where mobs may change blocks.
-type griefingEnv struct{ Env }
+type griefingEnv struct{ mob.Env }
 
 func (griefingEnv) MobGriefing() bool { return true }
 
@@ -97,17 +104,16 @@ func (griefingEnv) MobGriefing() bool { return true }
 // water around the mob, never of lava.
 func TestSettingsInLava(t *testing.T) {
 	inRegion(t, func(reg *registry.Registry, r *world.Region) {
-		blocks := NewBlocks(reg.Blocks)
+		blocks := mob.NewBlocks(reg.Blocks)
 		lava, _ := reg.Blocks.Block(blockname.Lava)
 		r.SetBlock(cube.Pos{8, 100, 8}, 0, lava)
-		m := &Mob{rt: &Runtime{Blocks: blocks, Env: griefingEnv{}}}
-		m.v = view{r: r, blocks: blocks, m: m}
-		m.body.Pos = path.Vec3{X: 8.5, Y: 100, Z: 8.5}
-		m.body.Box = path.Box{Min: path.Vec3{X: 8.2, Y: 100, Z: 8.2}, Max: path.Vec3{X: 8.8, Y: 101.8, Z: 8.8}}
-		if !(physWorld{&m.v}).ContainsMaterial(m.body.Box, path.MaterialLava) {
+		_, in := mob.InsideMob(inside.Open(), mob.Bare{Runtime: &mob.Runtime{Blocks: blocks, Env: griefingEnv{}}, Region: r})
+		in.Body.Pos = path.Vec3{X: 8.5, Y: 100, Z: 8.5}
+		in.Body.Box = path.Box{Min: path.Vec3{X: 8.2, Y: 100, Z: 8.2}, Max: path.Vec3{X: 8.8, Y: 101.8, Z: 8.8}}
+		if !in.TouchesMaterial(in.Body.Box, path.MaterialLava) {
 			t.Error("the mob does not stand in lava")
 		}
-		if (pathfinder{m}).settings().InLava {
+		if in.PathSettings().InLava {
 			t.Error("the pathfinder is told of the lava")
 		}
 	})

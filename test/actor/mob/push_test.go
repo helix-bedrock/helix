@@ -1,9 +1,11 @@
-package mob
+package mob_test
 
 import (
 	"testing"
 
 	"github.com/helix-bedrock/entity/behavior"
+	"github.com/helix-bedrock/helix/actor/mob"
+	"github.com/helix-bedrock/helix/internal/inside"
 )
 
 // movedActor is a player-like actor that moved from prev to pos in its last tick.
@@ -19,19 +21,20 @@ func (a movedActor) PosDelta() behavior.Vec3 { return behavior.Vec3{} }
 // TestPushMoved: a player's kick is measured by how far it moved, though the server knows no
 // velocity for it.
 func TestPushMoved(t *testing.T) {
+	_, in := mob.InsideMob(inside.Open(), mob.Bare{})
 	a := movedActor{pos: behavior.Vec3{X: 1.25, Y: 2, Z: 3}, prev: behavior.Vec3{X: 1, Y: 2, Z: 3.5}}
-	if got := (pushWorld{}).Moved(a); got != (behavior.Vec3{X: 0.25, Z: -0.5}) {
+	if got := in.Pusher.Moved(a); got != (behavior.Vec3{X: 0.25, Z: -0.5}) {
 		t.Fatalf("moved %v", got)
 	}
 }
 
 // TestPushLeftVehicle: a mob and the mob it got off do not push each other until they part.
 func TestPushLeftVehicle(t *testing.T) {
-	w := pushWorld{}
-	horse, rider := &Mob{id: 7}, &Mob{id: 8}
-	horse.ride.vehicle, horse.ride.left = behavior.NoID, behavior.NoID
-	rider.ride.vehicle, rider.ride.left = behavior.NoID, horse.id
-	if w.PrevVehicle(rider) != horse.id || w.PrevVehicle(horse) != behavior.NoID {
+	horse, _ := mob.InsideMob(inside.Open(), mob.Bare{ID: 7})
+	rider, in := mob.InsideMob(inside.Open(), mob.Bare{ID: 8})
+	w := in.Pusher
+	*in.LeftVehicle = horse.ID()
+	if w.PrevVehicle(rider) != horse.ID() || w.PrevVehicle(horse) != behavior.NoID {
 		t.Fatal("the rider does not know the horse it left")
 	}
 	if w.ClearPrevVehicle(rider); w.PrevVehicle(rider) != behavior.NoID {
@@ -43,7 +46,7 @@ func TestPushLeftVehicle(t *testing.T) {
 		near bool
 	}{{behavior.Vec3{X: 1.4}, true}, {behavior.Vec3{X: 1.6}, false}, {behavior.Vec3{Y: -1.9}, true}, {behavior.Vec3{Z: -1.6}, false}} {
 		b := behavior.Box{Min: c.at, Max: behavior.Vec3{X: c.at.X + 1, Y: c.at.Y + 1, Z: c.at.Z + 1}}
-		if stillNear(a, b) != c.near {
+		if mob.StillNear(a, b) != c.near {
 			t.Errorf("vehicle at %v: near %v, want %v", c.at, !c.near, c.near)
 		}
 	}

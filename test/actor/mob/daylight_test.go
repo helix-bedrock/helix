@@ -1,9 +1,10 @@
-package mob
+package mob_test
 
 import (
 	"testing"
 
 	"github.com/helix-bedrock/entity/behavior"
+	"github.com/helix-bedrock/helix/actor/mob"
 )
 
 // TestDaylightBrightness checks the brightness rule of burns_in_daylight against BDS: in
@@ -12,7 +13,7 @@ import (
 // through, and with no sky light (0) neither dimension passes.
 func TestDaylightBrightness(t *testing.T) {
 	passes := func(raw uint8, ambient, rain float32) bool {
-		return behavior.BrightnessRamp(raw, ambient)-rain > daylightMinBrightness
+		return behavior.BrightnessRamp(raw, ambient)-rain > mob.DaylightMinBrightness
 	}
 	cases := []struct {
 		name    string
@@ -24,7 +25,7 @@ func TestDaylightBrightness(t *testing.T) {
 		{"overworld noon", 15, 0, 0, true},
 		{"overworld 12", 12, 0, 0, true},
 		{"overworld 11", 11, 0, 0, false},
-		{"overworld 12 in rain", 12, 0, 3.0 / maxLight, false},
+		{"overworld 12 in rain", 12, 0, 3.0 / mob.MaxLight, false},
 		{"end, no sky light", 0, 0, 0, false},
 		{"nether 11", 11, behavior.NetherAmbient, 0, true},
 		{"nether 10", 10, behavior.NetherAmbient, 0, false},

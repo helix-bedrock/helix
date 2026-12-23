@@ -139,8 +139,8 @@ func (m *Mob) DeathExperience() int32 {
 	}
 	var sum float32
 	for _, src := range m.states.ExperienceReward.OnDeath {
-		if e, err := parseMolang(src); err == nil {
-			sum += e.eval(m)
+		if e, err := ParseMolang(src); err == nil {
+			sum += e.Eval(m)
 		}
 	}
 	return int32(max(sum, 0))

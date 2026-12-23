@@ -246,9 +246,9 @@ func (s stateMob) CanSeeDaylight() bool {
 	at := cube.Pos{floorInt(p.X), floorInt(y), floorInt(p.Z)}
 	bright := goalWorld{&s.v}.Brightness(behavior.Pos{X: int32(at[0]), Y: int32(at[1]), Z: int32(at[2])}) //nolint:gosec // block coordinates fit int32
 	if s.rt.Env.Rain(r) > rainingAbove && s.rt.Env.BiomeRains(r, at) {
-		bright -= float32(darken) / maxLight
+		bright -= float32(darken) / MaxLight
 	}
-	if bright <= daylightMinBrightness {
+	if bright <= DaylightMinBrightness {
 		return false
 	}
 	top := int(math.Round(float64(s.body.Box.Max.Y)))
@@ -265,14 +265,14 @@ const (
 	// daylightProbeHeight is the share of the mob's height, above its box bottom, at
 	// which the daylight test reads the brightness.
 	daylightProbeHeight = 0.66
-	// daylightMinBrightness is the ramped brightness (0 to 1) the daylight test must
+	// DaylightMinBrightness is the ramped brightness (0 to 1) the daylight test must
 	// exceed, strictly: in the overworld raw light 12 passes, 11 does not.
-	daylightMinBrightness = 0.5
+	DaylightMinBrightness = 0.5
 	// rainingAbove is the dimension's rain level (0 to 1) above which it counts as
 	// raining for the daylight test's rain dimming.
 	rainingAbove = 0.2
-	// maxLight is the highest light level; the rain dimming is the sky darkening over it.
-	maxLight = 15
+	// MaxLight is the highest light level; the rain dimming is the sky darkening over it.
+	MaxLight = 15
 )
 
 // InWaterOrRain matches BDS: in water, or rain falling on

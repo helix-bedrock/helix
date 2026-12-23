@@ -35,7 +35,7 @@ const (
 	// read, BDS's default for every mob: a mob whose definition has no such component (an
 	// armor stand) keeps it.
 	defaultMovementBase = 0.7
-	// followRangeMax is follow_range's maximum; its default is defaultFollowRange.
+	// followRangeMax is follow_range's maximum; its default is DefaultFollowRange.
 	followRangeMax = 2048
 	// knockbackMax is knockback_resistance's maximum: 1 cancels every push.
 	knockbackMax = 1
@@ -74,7 +74,7 @@ func newMovement() attribute.Instance {
 
 // newFollowRange is follow_range at BDS's default.
 func newFollowRange() attribute.Instance {
-	return attribute.New(attrFollowRange, 0, defaultFollowRange, followRangeMax, false)
+	return attribute.New(attrFollowRange, 0, DefaultFollowRange, followRangeMax, false)
 }
 
 // newKnockback is knockback_resistance at none.

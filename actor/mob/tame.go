@@ -129,14 +129,15 @@ const (
 	dataHorseFlags = 16
 	horseFlagMad   = 128
 	madTicks       = 30
-	soundMad       = 19
+	// SoundMad is the level sound event of a mob that throws its rider, and a dragon's growl.
+	SoundMad = 19
 )
 
 // MakeMad is the mount throwing its rider (state.Mob).
 func (s stateMob) MakeMad() {
 	if llamaClass[s.typ] {
 		// BDS 1.26.60's llama only plays the mad sound at its head when taming fails.
-		s.do(op{kind: opSound, n: soundMad, at: s.AttachPos(attachHead)})
+		s.do(op{kind: opSound, n: SoundMad, at: s.AttachPos(attachHead)})
 		return
 	}
 	if !horseClass[s.typ] {
@@ -146,7 +147,7 @@ func (s stateMob) MakeMad() {
 	s.standTime = 1
 	s.madTime = 1
 	s.setHorseFlags(horseFlagMad, true)
-	s.do(op{kind: opSound, n: soundMad, at: s.AttachPos(attachHead)})
+	s.do(op{kind: opSound, n: SoundMad, at: s.AttachPos(attachHead)})
 }
 
 // horseDied is the horse class's death before the mob's, as BDS 1.26.60: the mad flag

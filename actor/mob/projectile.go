@@ -44,8 +44,8 @@ func (m *Mob) ReflectProjectile(typ string) (azimuth, elevation, scale float32, 
 			if expr == "" {
 				return def
 			}
-			if e, err := parseMolang(expr); err == nil {
-				return e.eval(m)
+			if e, err := ParseMolang(expr); err == nil {
+				return e.Eval(m)
 			}
 			return def
 		}
