@@ -411,6 +411,9 @@ func (t *Ticker) Placed(r *world.Region, pos cube.Pos, block uint32, layer uint8
 		case kindFoliage:
 			t.doublePlantPlaced(r, pos, block)
 			t.pickleLive(r, pos, block)
+			t.coralPlaced(r, pos, block)
+		case kindCoralBlock:
+			t.coralPlaced(r, pos, block)
 		case kindNetherVine:
 			t.netherVinePlaced(r, pos, t.state(block))
 		case kindCaveVine:

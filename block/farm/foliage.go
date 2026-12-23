@@ -45,7 +45,7 @@ import (
 //     holds things, not magma, soul sand or a fence; tall seagrass needs its other half, and the lower
 //     half a block whose top holds things under it. It goes 2 ticks later, not 1.
 //
-// Not ported: coral blocks' and fans' dying out of water and coral plants (one tick with both).
+// Coral dying out of water is in coral.go.
 // Small dripleaf is in dripleaf.go.
 
 // foliageRule is what a foliage block stands on.
@@ -69,6 +69,7 @@ const (
 	ruleWallFan
 	ruleShelf
 	ruleSeagrass
+	ruleCoral
 )
 
 // foliageRules are the foliage blocks by their rule.
@@ -117,6 +118,8 @@ func foliageRuleOf(name string) (foliageRule, bool) {
 		return ruleCoralFan, true
 	case blockfamily.CoralWallFan.Has(name):
 		return ruleWallFan, true
+	case blockfamily.Coral.Has(name):
+		return ruleCoral, true
 	}
 	rule, ok := foliageRules[name]
 	return rule, ok
@@ -252,6 +255,8 @@ func (t *Ticker) foliageSurvives(r *world.Region, pos cube.Pos, block, below uin
 		return soils[below] || below == k.clay
 	case rulePickle:
 		return below == k.pot || t.topHolds(below)
+	case ruleCoral:
+		return t.state(below).kind != kindFarmland && t.topHolds(below)
 	case ruleCoralFan:
 		return t.topHolds(below)
 	case ruleWallFan:
@@ -303,8 +308,13 @@ func (t *Ticker) isSeagrass(block uint32, half int8) bool {
 
 // foliageDelay is how long after a neighbour changed a plant that cannot stay goes.
 func foliageDelay(s stateInfo) int32 {
-	if s.kind == kindFoliage && foliageRule(s.crop) == ruleSeagrass {
-		return seagrassDelay
+	if s.kind == kindFoliage {
+		switch foliageRule(s.crop) {
+		case ruleSeagrass:
+			return seagrassDelay
+		case ruleCoral:
+			return coralPlantDelay
+		}
 	}
 	return surviveDelay
 }

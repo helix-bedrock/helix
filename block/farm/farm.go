@@ -113,6 +113,8 @@ const (
 	kindComposter
 	// kindGrassBlock is the grass block, which dies and spreads.
 	kindGrassBlock
+	// kindCoralBlock is a live block of coral.
+	kindCoralBlock
 	kindWart
 	kindBerry
 	kindCocoa
@@ -217,6 +219,8 @@ type Ticker struct {
 	leafKit   *leafKit
 	pickleKit *pickleKit
 	seabedKit *seabedKit
+	// deadCoral is the dead state each live coral state turns into out of water.
+	deadCoral map[uint32]uint32
 	// chorusKit holds chorus plants and flowers.
 	chorusKit *chorusKit
 	// support says which block faces hold things; nil for none.
@@ -313,6 +317,7 @@ func NewTicker(reg *registry.Registry, fall FallFunc, next world.BlockTicker) *T
 	t.leafKit = t.newLeafKit()
 	t.pickleKit = t.newPickleKit()
 	t.seabedKit = t.newSeabedKit()
+	t.deadCoral = t.newDeadCorals()
 	t.chorusKit = t.newChorusKit()
 	return t
 }
@@ -390,7 +395,7 @@ func (t *Ticker) skyDarken() uint8 {
 func (t *Ticker) RandomTicks(block uint32, layer uint8) bool {
 	k := t.state(block).kind
 	return layer == 0 && k != kindNone && k != kindKelp && k != kindComposter && k != kindFoliage &&
-		k != kindNetherVine && k != kindBigDripleaf && k != kindSmallDripleaf && k != kindChorusPlant || t.BlockTicker.RandomTicks(block, layer)
+		k != kindNetherVine && k != kindBigDripleaf && k != kindSmallDripleaf && k != kindChorusPlant && k != kindCoralBlock || t.BlockTicker.RandomTicks(block, layer)
 }
 
 // RandomTick runs farmland's, a crop's or a stem's random tick, and the next ticker's for
@@ -458,6 +463,12 @@ func (t *Ticker) QueuedTick(r *world.Region, pos cube.Pos, block uint32) {
 			}
 			return
 		}
+		if _, live := t.deadCoral[block]; live {
+			if now, ok := r.Block(pos, 0); ok && now == block && (t.state(now).kind == kindCoralBlock || t.plantSurvives(r, pos, t.state(now))) {
+				t.coralTick(r, pos, now)
+				return
+			}
+		}
 		if s := t.state(block); s.kind.plant() {
 			if now, ok := r.Block(pos, 0); ok && t.state(now).kind == s.kind && !t.plantSurvives(r, pos, t.state(now)) && t.fall != nil {
 				t.fall(r, pos, now)
@@ -500,6 +511,9 @@ func (t *Ticker) NeighbourChanged(r *world.Region, pos, from cube.Pos, block uin
 		default:
 			if t.isPickle(block) {
 				r.ScheduleTick(pos, block, surviveDelay, 0)
+				break
+			}
+			if t.coralNeighbourChanged(r, pos, block) {
 				break
 			}
 			if s.kind == kindChorusPlant {

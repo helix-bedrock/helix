@@ -232,7 +232,8 @@ func (h *Host) PasteBlock(r *world.Region, pos cube.Pos, c BlockCopy) bool {
 	if old, ok := r.Block(pos, 0); ok {
 		h.replaceBlockEntity(r, pos, old, c.Block)
 	}
-	r.SetBlock(pos, 1, h.reg.Blocks.Air())
+	// The water goes first: a sea pickle or a coral fan set without it is dead.
+	r.SetBlock(pos, 1, c.Extra)
 	if !r.SetBlock(pos, 0, c.Block) {
 		return false
 	}
