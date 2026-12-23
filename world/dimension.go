@@ -545,16 +545,19 @@ func (d *Dimension) encodedUnloaded(c *Chunk, nc *NetChunk, version uint64) {
 // poolLoad queues a load of the chunk at pos: whole as load l for a region that holds it, or
 // with a nil l only as far as players are shown it.
 func (d *Dimension) poolLoad(pos mcdb.ChunkPos, prio priority, l *chunkLoad) {
-	d.pool.queue(pos, poolJob{prio: prio, load: true, fn: func() {
+	d.pool.queue(pos, poolJob{prio: prio, load: true, fn: func() (worked bool) {
 		defer d.sched.recovered(d.log)
 		switch {
 		case l != nil && l.start():
 			d.load(pos, l)
 		case l != nil:
-			d.skipLoad(pos, l)
+			return d.skipLoad(pos, l)
 		case d.wanted(pos):
 			d.loadView(pos)
+		default:
+			return false
 		}
+		return true
 	}})
 }
 

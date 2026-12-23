@@ -154,6 +154,76 @@ func TestZonesOfJoinersInTurn(t *testing.T) {
 	gen.until(t, "the dimension to close", func() bool { return len(closed) > 0 })
 }
 
+// TestStandingBesideFlyer has a player join while another flies, long since, faster than the chunks
+// around it are made: the chunks the flyer left behind before they were made must not take the turns
+// of the oldest load, which are all the standing player gets.
+func TestStandingBesideFlyer(t *testing.T) {
+	const radius, apart, moves, perMove = 8, 1000, 100, 2
+	gen := &stepGenerator{step: make(chan struct{}), done: make(chan struct{}), made: map[mcdb.ChunkPos]int{}}
+	d, db := openDimWith(t, vanillaRegistry(t), t.TempDir(), func(c *Config) { c.Generator, c.Workers = gen, 1 })
+	defer func() { _ = db.Close() }()
+	if err := d.Scheduler().Sprint(MaxTickRun, nil); err != nil { // the moves need not wait for the clock
+		t.Fatal(err)
+	}
+	join := func(at mcdb.ChunkPos) *Viewer {
+		v := d.AddViewer(func(packet.Packet) {}, func() {})
+		v.Move(at, radius)
+		// No chunk more than that takes: the rest of the view is what the test is about.
+		for {
+			select {
+			case <-v.Ready():
+				return v
+			case gen.step <- struct{}{}:
+				<-gen.done
+			}
+		}
+	}
+	at, stand := mcdb.ChunkPos{}, mcdb.ChunkPos{apart, 0}
+	flyer := join(at)
+	fly := func() {
+		for range moves {
+			at[1]++
+			flyer.Move(at, radius)
+			waitFor(t, "the move", func() bool {
+				got := make(chan bool, 1)
+				d.postViewer(flyer, func(*Region) { got <- flyer.lastCentre == at })
+				return <-got
+			})
+			for range perMove {
+				gen.step <- struct{}{}
+				<-gen.done
+			}
+		}
+	}
+	view := chunksInRadius(nil, stand, radius)
+	made := func() (n int) {
+		for _, pos := range view {
+			if gen.has(pos) {
+				n++
+			}
+		}
+		return n
+	}
+	fly()
+	standing := join(stand)
+	before := made()
+	fly()
+	if before == len(view) {
+		t.Fatal("the standing player had the whole view before the flight")
+	}
+	// Some of the oldest loads are the flyer's own.
+	got, least := made()-before, moves*perMove/oldestEvery/2
+	t.Logf("the standing player had %d of %d and got %d of the %d chunks made", before, len(view), got, moves*perMove)
+	if got < least {
+		t.Errorf("the standing player got %d of the %d chunks made, want at least %d", got, moves*perMove, least)
+	}
+	flyer.Close()
+	standing.Close()
+	closed := make(chan error, 1)
+	go func() { closed <- d.Close() }()
+	gen.until(t, "the dimension to close", func() bool { return len(closed) > 0 })
+}
+
 // TestPoolReorder checks that a load moves both ways among the others, while another job of its
 // chunk and a load others wait for too are never put back.
 func TestPoolReorder(t *testing.T) {
@@ -163,7 +233,7 @@ func TestPoolReorder(t *testing.T) {
 	<-running
 	var got []string
 	add := func(x int32, name string, prio priority, load bool) {
-		p.queue(mcdb.ChunkPos{x, 0}, poolJob{fn: func() { got = append(got, name) }, prio: prio, load: load})
+		p.queue(mcdb.ChunkPos{x, 0}, poolJob{fn: func() bool { got = append(got, name); return true }, prio: prio, load: load})
 	}
 	add(1, "behind", zonePriority(maxTurn, 1), true)
 	add(2, "ahead", zonePriority(maxTurn, 60), true)

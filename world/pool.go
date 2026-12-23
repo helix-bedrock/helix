@@ -22,8 +22,10 @@ type pool struct {
 	// fifo is the ready chains in the order they became ready (with stale
 	// entries left behind, recognised by seq): every oldestEvery-th pick
 	// takes the oldest, so saves and far chunks are never starved.
-	fifo   []fifoEntry
-	picks  uint64
+	fifo  []fifoEntry
+	picks uint64
+	// again is that the last pick of the oldest did no work: the next one is the oldest too.
+	again  bool
 	seq    uint64
 	closed bool
 	spare  []*chain
@@ -89,7 +91,8 @@ type chain struct {
 }
 
 type poolJob struct {
-	fn   func()
+	// fn runs the job. It reports false if there was nothing left to do: a load nobody waits for.
+	fn   func() bool
 	prio priority
 	// load marks the load of a chunk, whose priority follows the players (reorder).
 	load bool
@@ -123,7 +126,7 @@ func newPool(n int) *pool {
 
 // do queues job for the chunk at pos.
 func (p *pool) do(pos mcdb.ChunkPos, prio priority, job func()) {
-	p.queue(pos, poolJob{fn: job, prio: prio})
+	p.queue(pos, poolJob{fn: func() bool { job(); return true }, prio: prio})
 }
 
 // queue queues j for the chunk at pos.
@@ -214,29 +217,31 @@ func (p *pool) push(c *chain) {
 	p.fifo = append(p.fifo, fifoEntry{c: c, seq: c.seq})
 }
 
-// next takes the chain to run next. Under p.mu, with p.ready not empty.
-func (p *pool) next() *chain {
+// next takes the chain to run next, and reports whether it was the oldest one's turn. Under p.mu,
+// with p.ready not empty.
+func (p *pool) next() (c *chain, oldest bool) {
 	// A save is no turn: the loads it runs before would lose more of theirs to the oldest one.
 	turn := p.ready[0].prio != prioSave
-	if turn {
+	if turn && !p.again {
 		p.picks++
 	}
-	if turn && p.picks%oldestEvery == 0 {
+	if turn && (p.again || p.picks%oldestEvery == 0) {
+		p.again = false
 		for len(p.fifo) > 0 {
 			f := p.fifo[0]
 			p.fifo[0] = fifoEntry{}
 			p.fifo = p.fifo[1:]
 			if f.c.idx >= 0 && f.c.seq == f.seq {
 				heap.Remove(&p.ready, f.c.idx)
-				return f.c
+				return f.c, true
 			}
 		}
 	}
-	c, _ := heap.Pop(&p.ready).(*chain)
+	c, _ = heap.Pop(&p.ready).(*chain)
 	if len(p.fifo) > 4*p.ready.Len()+64 {
 		p.compactFifo()
 	}
-	return c
+	return c, false
 }
 
 // compactFifo drops the stale entries of fifo.
@@ -272,14 +277,17 @@ func (p *pool) run() {
 			p.cond.Broadcast()
 			return
 		}
-		c := p.next()
+		c, oldest := p.next()
 		c.busy = true
 		job := c.jobs[0]
 		c.jobs[0] = poolJob{}
 		c.jobs = c.jobs[1:]
 		p.mu.Unlock()
-		job.fn()
+		worked := job.fn()
 		p.mu.Lock()
+		// Players who fly leave more loads behind than there are turns of the oldest: those would
+		// go to loads nobody waits for, and none to who stands and waits.
+		p.again = p.again || oldest && !worked
 		c.busy = false
 		p.finished(c)
 	}
@@ -384,9 +392,10 @@ func (l *chunkLoad) start() bool {
 func (l *chunkLoad) again() { l.state.Store(loadQueued) }
 
 // skipLoad ends the skipped load l of the chunk at pos, on its worker. A player who only sees
-// the chunk still gets it.
-func (d *Dimension) skipLoad(pos mcdb.ChunkPos, l *chunkLoad) {
-	if d.wanted(pos) {
+// the chunk still gets it: true if one waited.
+func (d *Dimension) skipLoad(pos mcdb.ChunkPos, l *chunkLoad) bool {
+	seen := d.wanted(pos)
+	if seen {
 		d.loadView(pos)
 	}
 	forgot := d.postArrival(pos, func(o *Region) {
@@ -401,4 +410,5 @@ func (d *Dimension) skipLoad(pos mcdb.ChunkPos, l *chunkLoad) {
 	if !forgot && d.waitedFor(pos) {
 		d.poolLoad(pos, prioView, nil)
 	}
+	return seen
 }
