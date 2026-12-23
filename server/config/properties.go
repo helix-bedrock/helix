@@ -20,63 +20,6 @@ import (
 	"github.com/helix-bedrock/helix/server/ops"
 )
 
-// The server's settings file is BDS's server.properties: key=value lines,
-// # comments. Keys BDS has mean what they mean in BDS; Helix adds level-type
-// and level-type-options. Keys Helix does not use yet are kept in the file
-// and ignored.
-
-// propertiesTemplate is written when the file does not exist yet: the keys
-// Helix reads, with the values the settings have then (helix.DefaultConfig's in cmd/helix).
-const propertiesTemplate = `# Helix server settings, in BDS's server.properties format.
-
-server-name=%s
-# Used as the server name in the server list.
-
-max-players=%d
-# The most players that can be online at once.
-
-online-mode=%t
-# Players must be signed in to Xbox Live.
-
-server-port=%d
-# The port players join on (UDP), and the NetherNet signaling port (TCP). Each server on one
-# machine needs its own.
-
-view-distance=%d
-# The largest view distance in chunks a player gets.
-
-tick-distance=%d
-# Chunks this far from a player, in chunks, are loaded and ticked.
-
-mob-spawning=%t
-# Mobs spawn on their own where the world's domobspawning game rule allows it. false keeps
-# every world's spawning off; monster spawners and spawn eggs still work.
-
-default-player-permission-level=member
-# The permission level of players joining for the first time: visitor, member or operator.
-# permissions.json and what a player was given since win over it.
-
-allow-cheats=%t
-# Players may run cheat commands (/give, /time and most others) at the permission each needs.
-# With false they are left with the likes of /list, /tell and /kick; the console runs everything.
-
-level-name=%s
-# The world's folder in worlds/, and the name of a new world.
-
-level-seed=
-# The seed of a new world: a number, or text that is hashed into one. Empty means a random one. An existing world keeps its own.
-
-level-type=
-# How chunks the world has not saved are made: vanilla (Minecraft's own terrain), flat, void,
-# or a type a plugin adds. Empty means what the world was made as; a new world is vanilla.
-# Setting it on an existing world changes only chunks it has not saved yet.
-
-level-type-options=
-# The type's own setting. vanilla: the path of a worldgen JSON file that changes biomes,
-# features, structures and terrain. flat: the layers, as level.dat's FlatWorldLayers JSON,
-# such as {"biome_id":1,"block_layers":[{"block_name":"minecraft:bedrock","count":1},{"block_name":"minecraft:grass_block","count":3}],"world_version":"version.post_1_18"}
-`
-
 // Properties are the settings the file can change, each a pointer to where the server keeps it.
 // Every field is required.
 type Properties struct {
@@ -106,7 +49,7 @@ type Properties struct {
 func (p Properties) Load(path string) error {
 	data, err := os.ReadFile(path) //nolint:gosec // the path is the operator's own setting
 	if errors.Is(err, os.ErrNotExist) {
-		data = fmt.Appendf(nil, propertiesTemplate, *p.Name, *p.MaxPlayers, *p.OnlineMode, p.ServerPort(), *p.ViewDistance, *p.TickDistance, *p.MobSpawning, *p.AllowCheats, *p.LevelName)
+		data = p.file()
 		if err := os.WriteFile(path, data, 0o644); err != nil { //nolint:gosec // a settings file others may read
 			return fmt.Errorf("helix: write %s: %w", path, err)
 		}
@@ -123,7 +66,7 @@ func (p Properties) Load(path string) error {
 		if !ok {
 			return fmt.Errorf("helix: %s line %d: want key=value", path, n)
 		}
-		if err := p.Set(strings.TrimSpace(key), strings.TrimSpace(value)); err != nil {
+		if err := p.Set(Key(strings.TrimSpace(key)), strings.TrimSpace(value)); err != nil {
 			return fmt.Errorf("helix: %s line %d: %w", path, n, err)
 		}
 	}
@@ -135,43 +78,14 @@ func (p Properties) Load(path string) error {
 
 // Set applies one key of the settings file. A key Helix does not use is ignored; an error says
 // what is wrong with the value.
-func (p Properties) Set(key, value string) error {
-	var err error
-	switch key {
-	case "server-name":
-		*p.Name = value
-	case "max-players":
-		*p.MaxPlayers, err = strconv.Atoi(value)
-	case "online-mode":
-		*p.OnlineMode, err = strconv.ParseBool(value)
-	case "server-port":
-		err = p.setServerPort(value)
-	case "view-distance":
-		*p.ViewDistance, err = parseInt32(value)
-	case "tick-distance":
-		*p.TickDistance, err = parseInt32(value)
-	case "mob-spawning":
-		*p.MobSpawning, err = strconv.ParseBool(value)
-	case "achievements":
-		*p.Achievements, err = strconv.ParseBool(value)
-	case "default-player-permission-level":
-		err = p.setDefaultPermission(value)
-	case "allow-cheats":
-		*p.AllowCheats, err = strconv.ParseBool(value)
-	case "level-name":
-		*p.LevelName = value
-	case "level-seed":
-		*p.Seed = nil
-		if seed, ok := SeedFromText(value); ok {
-			*p.Seed = &seed
+func (p Properties) Set(key Key, value string) error {
+	for _, s := range settings {
+		if s.key != key {
+			continue
 		}
-	case "level-type":
-		*p.WorldType = value
-	case "level-type-options":
-		*p.WorldTypeOptions = value
-	}
-	if err != nil {
-		return fmt.Errorf("%s: %w", key, err)
+		if err := s.set(p, value); err != nil {
+			return fmt.Errorf("%s: %w", key, err)
+		}
 	}
 	return nil
 }
@@ -227,11 +141,6 @@ func withPort(addr, port string) string {
 		host = ""
 	}
 	return net.JoinHostPort(host, port)
-}
-
-func parseInt32(s string) (int32, error) {
-	v, err := strconv.ParseInt(s, 10, 32)
-	return int32(v), err
 }
 
 // seedSpace is the whitespace BDS trims from both ends of level-seed.

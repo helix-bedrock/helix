@@ -51,13 +51,27 @@ func TestDefaultPermissionLevel(t *testing.T) {
 	var level *ops.Level
 	c := config.Properties{DefaultPermission: &level}
 	for value, want := range map[string]ops.Level{"visitor": ops.Visitor, "member": ops.Member, "operator": ops.Operator} {
-		if err := c.Set("default-player-permission-level", value); err != nil || *level != want {
+		if err := c.Set(config.KeyDefaultPermission, value); err != nil || *level != want {
 			t.Errorf("%s: %v, %v", value, level, err)
 		}
 	}
 	for _, value := range []string{"custom", "op", "", "2"} {
-		if c.Set("default-player-permission-level", value) == nil {
+		if c.Set(config.KeyDefaultPermission, value) == nil {
 			t.Errorf("%q was accepted", value)
 		}
+	}
+}
+
+// TestNewFileKeepsSettings checks that a new settings file says what the program set, so reading
+// it back changes nothing.
+func TestNewFileKeepsSettings(t *testing.T) {
+	seed, level := int64(-42), ops.Visitor
+	c := helix.DefaultConfig()
+	c.Seed, c.DefaultPermission, c.WorldType, c.MaxPlayers = &seed, &level, "flat", 33
+	if err := c.LoadProperties(filepath.Join(t.TempDir(), "server.properties")); err != nil {
+		t.Fatal(err)
+	}
+	if c.Seed == nil || *c.Seed != -42 || *c.DefaultPermission != ops.Visitor || c.WorldType != "flat" || c.MaxPlayers != 33 {
+		t.Errorf("read back seed %v, permission %v, type %q, %d players", c.Seed, *c.DefaultPermission, c.WorldType, c.MaxPlayers)
 	}
 }
