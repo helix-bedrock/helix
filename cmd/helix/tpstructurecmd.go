@@ -6,6 +6,10 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/commandword"
+	"github.com/helix-bedrock/helix-data/identifier"
+
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/google/uuid"
 	"github.com/helix-bedrock/helix/actor/player"
@@ -81,7 +85,7 @@ func tpStructure(reg *registry.Registry, visits *tpVisits, p *player.Player, arg
 	if !ok {
 		return "Unknown structure " + args[0] + "."
 	}
-	next := len(args) > 1 && args[1] == "next"
+	next := len(args) > 1 && args[1] == commandword.Next
 	dim := structureDimension(p, name)
 	if dim == nil {
 		return "No dimension of this server generates " + name + "."
@@ -226,7 +230,7 @@ func (t *terrainReader) solid(id uint32) bool { return len(t.reg.Blocks.Properti
 // liquid reports whether the block is water or lava, and lava.
 func (t *terrainReader) liquid(id uint32) (liquid, lava bool) {
 	name := t.reg.Blocks.Name(id)
-	lava = strings.HasSuffix(name, "lava")
+	lava = strings.HasSuffix(name, identifier.Short(blockname.Lava))
 	return lava || strings.HasSuffix(name, "water"), lava
 }
 
@@ -308,7 +312,7 @@ func (t *terrainReader) surface(x, z int32) (cube.Pos, bool) {
 func tpStructureNames() []string {
 	names := make([]string, 0, len(vanilla.LocateStructures()))
 	for _, n := range vanilla.LocateStructures() {
-		names = append(names, strings.TrimPrefix(n, "minecraft:"))
+		names = append(names, identifier.Short(n))
 	}
 	return names
 }

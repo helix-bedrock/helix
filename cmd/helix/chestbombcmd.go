@@ -108,7 +108,7 @@ func chestBombOffset(i int) cube.Pos {
 func chestBombArgs(args []string) (int, bool, error) {
 	count, pistons := chestBombDefault, false
 	for _, a := range args {
-		if a == "pistons" {
+		if a == wordPistons {
 			pistons = true
 			continue
 		}

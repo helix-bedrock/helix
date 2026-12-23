@@ -5,6 +5,10 @@ import (
 	"strings"
 	"sync/atomic"
 
+	"github.com/helix-bedrock/helix-data/commandname"
+
+	"github.com/helix-bedrock/helix-data/commandword"
+
 	"github.com/helix-bedrock/helix/game/daytime"
 
 	"github.com/helix-bedrock/helix"
@@ -84,19 +88,19 @@ func registerTestCommands(setup *player.Setup, srv *atomic.Pointer[helix.Server]
 	}
 	chest := func(_ *player.Player, args []string) string {
 		switch args[0] {
-		case "refuse":
+		case wordRefuse:
 			chestMode.Store(chestTestRefuse)
-		case "rewrite":
+		case wordRewrite:
 			chestMode.Store(chestTestRewrite)
-		case "name":
+		case wordName:
 			chestNames.Store(1)
-		case "price":
+		case wordPrice:
 			flags.price.Store(true)
-		case "noopen":
+		case wordNoopen:
 			flags.noOpen.Store(true)
-		case "nobang":
+		case wordNobang:
 			flags.noBang.Store(true)
-		case "playersonly":
+		case wordPlayersonly:
 			flags.playersOnly.Store(true)
 		default:
 			chestMode.Store(chestTestOff)
@@ -114,9 +118,9 @@ func registerTestCommands(setup *player.Setup, srv *atomic.Pointer[helix.Server]
 		run               testRun
 	}
 	entries := []entry{
-		{"gamemode", "Sets your game mode (test stand-in).", []testForm{form(command.Choice("mode", testModeNames...))}, gameMode},
-		{"gm", "Sets your game mode (test stand-in).", []testForm{form(command.Choice("mode", testModeNames...))}, gameMode},
-		{itemTestCommand, "Tests the item API: private, life, server, timer, off.", []testForm{form(command.Choice("action", "private", "timer", "off")), form(command.Choice("set", "life", "server"), command.Choice("time", "forever", "default")), form(command.Choice("set", "life", "server"), number("seconds"))}, func(p *player.Player, args []string) string {
+		{commandname.Gamemode, "Sets your game mode (test stand-in).", []testForm{form(command.Choice("mode", testModeNames...))}, gameMode},
+		{wordGm, "Sets your game mode (test stand-in).", []testForm{form(command.Choice("mode", testModeNames...))}, gameMode},
+		{itemTestCommand, "Tests the item API: private, life, server, timer, off.", []testForm{form(command.Choice("action", wordPrivate, wordTimer, commandword.Off)), form(command.Choice("set", wordLife, commandword.Server), command.Choice("time", wordForever, commandword.Default)), form(command.Choice("set", wordLife, commandword.Server), number("seconds"))}, func(p *player.Player, args []string) string {
 			return itemTest(settings(p), srv, args)
 		}},
 		{chestTestCommand, "Tests the container and explosion API.", []testForm{form(command.Choice("action", chestTestActions...))}, func(p *player.Player, args []string) string {
@@ -138,16 +142,16 @@ func registerTestCommands(setup *player.Setup, srv *atomic.Pointer[helix.Server]
 				return ""
 			}
 			server := srv.Load()
-			if args[0] == "reset" {
+			if args[0] == commandword.Reset {
 				for _, o := range server.Players() {
 					o.EditRecipes(func(r *player.PlayerRecipes) { r.Reset() })
 				}
 			}
 			return recipeTest(server.Registry(), start(), args[0], recipeTestItem(args[1:]))
 		}},
-		{tuneTestCommand, "Tests the number API: <name> <value>, clear [name], server <name> <value>, serverclear [name].", []testForm{form(command.Choice("clear", "clear", "serverclear"), command.Choice("name", player.TuneNames()...).AsOptional()), form(command.Lit("server"), command.Choice("name", player.TuneNames()...), decimal("value")), form(command.Choice("name", player.TuneNames()...), decimal("value"))}, tuneTest},
-		{enchantTestCommand, "Tests enchanting: levels <n>, max <enchantment id> <level>.", []testForm{form(command.Lit("levels"), number("amount")), form(command.Lit("max"), number("enchantment"), number("level"))}, enchantTest},
-		{targetTestCommand, "Hits nearby target blocks: [edge] [arrow].", []testForm{form(command.Choice("first", "edge", "arrow").AsOptional(), command.Choice("second", "edge", "arrow").AsOptional())}, targetTest},
+		{tuneTestCommand, "Tests the number API: <name> <value>, clear [name], server <name> <value>, serverclear [name].", []testForm{form(command.Choice("clear", commandword.Clear, wordServerclear), command.Choice("name", player.TuneNames()...).AsOptional()), form(command.Lit(commandword.Server), command.Choice("name", player.TuneNames()...), decimal("value")), form(command.Choice("name", player.TuneNames()...), decimal("value"))}, tuneTest},
+		{enchantTestCommand, "Tests enchanting: levels <n>, max <enchantment id> <level>.", []testForm{form(command.Lit(wordLevels), number("amount")), form(command.Lit(wordMax), number("enchantment"), number("level"))}, enchantTest},
+		{targetTestCommand, "Hits nearby target blocks: [edge] [arrow].", []testForm{form(command.Choice("first", wordEdge, wordArrow).AsOptional(), command.Choice("second", wordEdge, wordArrow).AsOptional())}, targetTest},
 		{lightTestCommand, "Shows the server's sky and block light where you stand.", nil, func(p *player.Player, _ []string) string {
 			var darken uint8
 			if server := srv.Load(); server != nil && server.Clock() != nil {
@@ -156,7 +160,7 @@ func registerTestCommands(setup *player.Setup, srv *atomic.Pointer[helix.Server]
 			}
 			return lightTest(p, darken)
 		}},
-		{damageTestCommand, "Damages the item in your hand: <amount>, max, or fix.", []testForm{form(number("amount")), form(command.Choice("action", "max", "fix"))}, func(p *player.Player, args []string) string {
+		{damageTestCommand, "Damages the item in your hand: <amount>, max, or fix.", []testForm{form(number("amount")), form(command.Choice("action", wordMax, wordFix))}, func(p *player.Player, args []string) string {
 			if len(args) != 1 {
 				return "Use: /damageitem <amount>, max, or fix"
 			}
@@ -168,19 +172,19 @@ func registerTestCommands(setup *player.Setup, srv *atomic.Pointer[helix.Server]
 			}
 			return tickSpeed(srv.Load(), args)
 		}},
-		{borderBlocksCommand, "Turns the walls of border blocks on or off until the server stops: on or off.", []testForm{form(command.Choice("state", "on", "off"))}, func(_ *player.Player, args []string) string {
+		{borderBlocksCommand, "Turns the walls of border blocks on or off until the server stops: on or off.", []testForm{form(command.Choice("state", commandword.On, commandword.Off))}, func(_ *player.Player, args []string) string {
 			if !registry() {
 				return ""
 			}
 			return borderBlocks(srv.Load(), args)
 		}},
-		{hiveCommand, "Speeds up bee tests near you: honey <0-5>, or rush (bees inside leave now).", []testForm{form(command.Lit("honey"), number("level")), form(command.Lit("rush"))}, func(p *player.Player, args []string) string {
+		{hiveCommand, "Speeds up bee tests near you: honey <0-5>, or rush (bees inside leave now).", []testForm{form(command.Lit(wordHoney), number("level")), form(command.Lit(wordRush))}, func(p *player.Player, args []string) string {
 			if !registry() {
 				return ""
 			}
 			return hive(p, args)
 		}},
-		{lightningCommand, "Strikes you with lightning, or sets the odds: odds <n> (BDS: 100000), reset.", []testForm{form(), form(command.Lit("odds"), number("ticks")), form(command.Lit("reset"))}, func(p *player.Player, args []string) string {
+		{lightningCommand, "Strikes you with lightning, or sets the odds: odds <n> (BDS: 100000), reset.", []testForm{form(), form(command.Lit(wordOdds), number("ticks")), form(command.Lit(commandword.Reset))}, func(p *player.Player, args []string) string {
 			if !registry() {
 				return ""
 			}
@@ -192,19 +196,19 @@ func registerTestCommands(setup *player.Setup, srv *atomic.Pointer[helix.Server]
 			}
 			return transformFast(p, args)
 		}},
-		{tpsCommand, "Shows the server's, your region's and your client's ticks per second: [live] keeps them on screen.", []testForm{form(command.Choice("mode", "live").AsOptional())}, func(p *player.Player, args []string) string {
+		{tpsCommand, "Shows the server's, your region's and your client's ticks per second: [live] keeps them on screen.", []testForm{form(command.Choice("mode", wordLive).AsOptional())}, func(p *player.Player, args []string) string {
 			if !registry() {
 				return ""
 			}
 			return tpsRun(srv.Load(), p, args)
 		}},
-		{chestBombCommand, "Builds chests full of shulker boxes full of 50-page books: [count] [pistons].", []testForm{form(command.Opt("count", int32(0)), command.Choice("pistons", "pistons").AsOptional())}, func(p *player.Player, args []string) string {
+		{chestBombCommand, "Builds chests full of shulker boxes full of 50-page books: [count] [pistons].", []testForm{form(command.Opt("count", int32(0)), command.Choice("pistons", wordPistons).AsOptional())}, func(p *player.Player, args []string) string {
 			if !registry() {
 				return ""
 			}
 			return chestBomb(srv.Load(), p, args)
 		}},
-		{tpStructureCommand, "Sends you to the nearest structure of a kind, found as /locate finds it: <structure> [next] (next: one not visited yet).", []testForm{form(command.Choice("structure", tpStructureNames()...), command.Choice("next", "next").AsOptional())}, func(p *player.Player, args []string) string {
+		{tpStructureCommand, "Sends you to the nearest structure of a kind, found as /locate finds it: <structure> [next] (next: one not visited yet).", []testForm{form(command.Choice("structure", tpStructureNames()...), command.Choice("next", commandword.Next).AsOptional())}, func(p *player.Player, args []string) string {
 			if !registry() {
 				return ""
 			}
@@ -244,7 +248,7 @@ func registerToolCommands(setup *player.Setup, srv *atomic.Pointer[helix.Server]
 		forms             []testForm
 		run               testRun
 	}{
-		{debugCommand, "Debug views drawn for you: <view> [radius|off], off, list, texttest, tab <tab> (mob info), colour <role> <colour>, pin, unpin [all], pins (redstone), light mode <mode>, spawns stats, group <group> [radius] (adds a component group to mobs near you), trace [action] (watches mobs: near [r], type <id> [r], list, level 1-3, pause, resume, step [n], dump, off), or nothing for the menu.", append([]testForm{form(), form(command.Lit("off")), form(command.Lit("list")), form(command.Lit("texttest")), form(command.Lit(debugLight), command.Lit("mode"), command.Choice("mode", player.LightModes()...)), debugWordsForm(debugSpawns, "stats"), form(command.Lit("tab"), command.Choice("tab", player.MobInfoTabs()...)), debugRedstoneColourForm(), debugWordsForm("pin"), debugWordsForm("unpin"), debugWordsForm("unpin", "all"), debugWordsForm("pins"), form(command.Choice("view", debugViewNames()...), command.Opt("radius", float32(0))), form(command.Choice("view", debugViewNames()...), command.Lit("off"))}, debugMobForms()...), func(p *player.Player, args []string) string {
+		{debugCommand, "Debug views drawn for you: <view> [radius|off], off, list, texttest, tab <tab> (mob info), colour <role> <colour>, pin, unpin [all], pins (redstone), light mode <mode>, spawns stats, group <group> [radius] (adds a component group to mobs near you), trace [action] (watches mobs: near [r], type <id> [r], list, level 1-3, pause, resume, step [n], dump, off), or nothing for the menu.", append([]testForm{form(), form(command.Lit(commandword.Off)), form(command.Lit(commandword.List)), form(command.Lit(wordTexttest)), form(command.Lit(debugLight), command.Lit(wordMode), command.Choice("mode", player.LightModes()...)), debugWordsForm(debugSpawns, wordStats), form(command.Lit(wordTab), command.Choice("tab", player.MobInfoTabs()...)), debugRedstoneColourForm(), debugWordsForm(wordPin), debugWordsForm(wordUnpin), debugWordsForm(wordUnpin, commandword.All), debugWordsForm(wordPins), form(command.Choice("view", debugViewNames()...), command.Opt("radius", float32(0))), form(command.Choice("view", debugViewNames()...), command.Lit(commandword.Off))}, debugMobForms()...), func(p *player.Player, args []string) string {
 			if !registry() {
 				return ""
 			}

@@ -7,6 +7,8 @@ import (
 	"log/slog"
 	"strings"
 
+	"github.com/helix-bedrock/helix-data/commandword"
+
 	"github.com/helix-bedrock/helix"
 )
 
@@ -29,7 +31,7 @@ func readConsole(ctx context.Context, log *slog.Logger, srv *helix.Server, in io
 			continue
 		}
 		out := srv.RunCommandAndWait(line)
-		if out == nil && line == "stop" {
+		if out == nil && line == commandword.Stop {
 			log.Info("Stopping the server")
 			shutdown()
 			return

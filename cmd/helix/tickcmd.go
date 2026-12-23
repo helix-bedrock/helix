@@ -8,6 +8,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/helix-bedrock/helix-data/commandword"
+
 	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/command"
 	"github.com/helix-bedrock/helix/world"
@@ -30,14 +32,14 @@ const tickUsage = "Use: /tick query, /tick rate <1-10000>, /tick freeze, /tick u
 // tickForms are the forms of /tick, each word offered once.
 func tickForms() []testForm {
 	return []testForm{
-		form(command.Lit("query")),
-		form(command.Lit("rate"), decimal("rate")),
-		form(command.Lit("freeze")),
-		form(command.Lit("unfreeze")),
-		form(command.Lit("step"), command.Lit("stop")),
-		form(command.Lit("step"), command.Opt("time", "")),
-		form(command.Lit("sprint"), command.Lit("stop")),
-		form(command.Lit("sprint"), word("time")),
+		form(command.Lit(commandword.Query)),
+		form(command.Lit(wordRate), decimal("rate")),
+		form(command.Lit(wordFreeze)),
+		form(command.Lit(wordUnfreeze)),
+		form(command.Lit(wordStep), command.Lit(commandword.Stop)),
+		form(command.Lit(wordStep), command.Opt("time", "")),
+		form(command.Lit(wordSprint), command.Lit(commandword.Stop)),
+		form(command.Lit(wordSprint), word("time")),
 	}
 }
 
@@ -76,13 +78,13 @@ func tickMillis(d time.Duration) string {
 func tickStateSays(st world.TickState) string {
 	switch st.Mode {
 	case world.TickFrozen:
-		return "frozen"
+		return ticksFrozen
 	case world.TickStepping:
 		return fmt.Sprintf("frozen, stepping (%d ticks left)", st.Left)
 	case world.TickSprinting:
 		return fmt.Sprintf("sprinting (%d ticks left, then %s)", st.Left, st.Resume)
 	}
-	return "running"
+	return ticksRunning
 }
 
 // tickQuery is the answer of /tick query: the target rate and state, then the measured tick
@@ -110,9 +112,9 @@ func tickQuery(h *player.Host) string {
 
 // tickSprintSays is the report of a sprint that ended.
 func tickSprintSays(r world.SprintResult) string {
-	after := "running"
+	after := ticksRunning
 	if r.Frozen {
-		after = "frozen"
+		after = ticksFrozen
 	}
 	how := "Sprint done"
 	if !r.Complete {
@@ -151,9 +153,9 @@ func tickRun(p *player.Player, args []string) string {
 	}
 	h := p.Host()
 	switch args[0] {
-	case "query":
+	case commandword.Query:
 		return tickQuery(h)
-	case "rate":
+	case wordRate:
 		if len(args) < 2 {
 			return tickUsage
 		}
@@ -162,7 +164,7 @@ func tickRun(p *player.Player, args []string) string {
 			return fmt.Sprintf("§cThe rate must be %g to %g ticks a second.", player.MinTickRate, player.MaxTickRate)
 		}
 		return tickTold(p, tickRateSays(h.SetTickRate(v)))
-	case "freeze":
+	case wordFreeze:
 		changed, err := h.FreezeTicks()
 		switch {
 		case err != nil:
@@ -173,7 +175,7 @@ func tickRun(p *player.Player, args []string) string {
 			return "The world is frozen already."
 		}
 		return tickTold(p, "The world is frozen: mobs, items, projectiles, block ticks, redstone, liquids, the time of day and the weather stand still. Players and what they ride are not frozen. Clients are not told of a freeze by the game, so a thing in motion may slide a little before it stops.")
-	case "unfreeze":
+	case wordUnfreeze:
 		changed, err := h.UnfreezeTicks()
 		switch {
 		case err != nil:
@@ -184,9 +186,9 @@ func tickRun(p *player.Player, args []string) string {
 			return "The world is not frozen."
 		}
 		return tickTold(p, "The world runs again.")
-	case "step":
+	case wordStep:
 		return tickStep(p, h, args[1:])
-	case "sprint":
+	case wordSprint:
 		return tickSprint(p, h, args[1:])
 	}
 	return tickUsage
@@ -203,7 +205,7 @@ func tickRateSays(rate float64) string {
 
 // tickStep is /tick step [time|stop] (args from after "step").
 func tickStep(p *player.Player, h *player.Host, args []string) string {
-	if len(args) > 0 && args[0] == "stop" {
+	if len(args) > 0 && args[0] == commandword.Stop {
 		stopped, err := h.StopStepTicks()
 		switch {
 		case err != nil:
@@ -232,7 +234,7 @@ func tickSprint(p *player.Player, h *player.Host, args []string) string {
 	if len(args) == 0 {
 		return tickUsage
 	}
-	if args[0] == "stop" {
+	if args[0] == commandword.Stop {
 		stopped, err := h.StopSprintTicks()
 		switch {
 		case err != nil:

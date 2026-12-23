@@ -9,6 +9,9 @@ import (
 	"sync"
 	"sync/atomic"
 
+	"github.com/helix-bedrock/helix-data/commandword"
+	"github.com/helix-bedrock/helix-data/identifier"
+
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix"
 	"github.com/helix-bedrock/helix/actor/player"
@@ -76,7 +79,7 @@ func targetTest(p *player.Player, args []string) string {
 		return "Not in the world."
 	}
 	r := e.Region()
-	edge, arrow := slices.Contains(args, "edge"), slices.Contains(args, "arrow")
+	edge, arrow := slices.Contains(args, wordEdge), slices.Contains(args, wordArrow)
 	at := e.Position()
 	centre := world.BlockAt(at)
 	hits := 0
@@ -134,9 +137,9 @@ func damageTest(p *player.Player, args []string) string {
 	most := p.MaxDamage(held.Name)
 	var damage int32
 	switch args[0] {
-	case "max":
+	case wordMax:
 		damage = most
-	case "fix":
+	case wordFix:
 		damage = 0
 	default:
 		n, err := strconv.ParseInt(args[0], 10, 32)
@@ -159,7 +162,7 @@ const enchantTestCommand = "enchanttest"
 // enchantTest runs /enchanttest: levels <n> sets the player's level, max <id> <level>
 // changes an enchantment's maximum for the whole server.
 func enchantTest(p *player.Player, args []string) string {
-	if len(args) == 2 && args[0] == "levels" {
+	if len(args) == 2 && args[0] == wordLevels {
 		n, err := strconv.Atoi(args[1])
 		if err != nil {
 			return "Not a number: " + args[1]
@@ -167,7 +170,7 @@ func enchantTest(p *player.Player, args []string) string {
 		p.SetLevel(int32(n), 0) //nolint:gosec // a test command
 		return fmt.Sprintf("Your level is now %d.", p.Level())
 	}
-	if len(args) == 3 && args[0] == "max" {
+	if len(args) == 3 && args[0] == wordMax {
 		id, errID := strconv.Atoi(args[1])
 		level, errLevel := strconv.Atoi(args[2])
 		if errID != nil || errLevel != nil {
@@ -186,27 +189,27 @@ func enchantTest(p *player.Player, args []string) string {
 // [name]. Without a name, clear drops all.
 func tuneTest(p *player.Player, args []string) string {
 	host := p.Host()
-	if len(args) == 1 && args[0] == "clear" {
+	if len(args) == 1 && args[0] == commandword.Clear {
 		p.ClearAllTuning()
 		return "Your numbers cleared."
 	}
-	if len(args) == 1 && args[0] == "serverclear" {
+	if len(args) == 1 && args[0] == wordServerclear {
 		host.ClearAllTuning(nil)
 		return "Server numbers cleared."
 	}
-	if len(args) == 2 && (args[0] == "clear" || args[0] == "serverclear") {
+	if len(args) == 2 && (args[0] == commandword.Clear || args[0] == wordServerclear) {
 		t, ok := player.TuneByName(args[1])
 		if !ok {
 			return "No number called " + args[1]
 		}
-		if args[0] == "clear" {
+		if args[0] == commandword.Clear {
 			p.ClearTuning(t)
 		} else {
 			host.ClearTuning(nil, t)
 		}
 		return fmt.Sprintf("%s is now %v.", t, p.Tuning(t))
 	}
-	server := len(args) == 3 && args[0] == "server"
+	server := len(args) == 3 && args[0] == commandword.Server
 	if server {
 		args = args[1:]
 	}
@@ -238,11 +241,11 @@ const smithTestCommand = "smithtest"
 // smithTestActions are what smithTestCommand takes: clear every recipe, remove the
 // netherite sword's, change it to make a golden sword, reset to what the server
 // started with.
-var smithTestActions = []string{"clear", "remove", "change", "reset"}
+var smithTestActions = []string{commandword.Clear, commandword.Remove, commandword.Change, commandword.Reset}
 
 // smithTest runs the smithing test on the live recipes and says what happened.
 func smithTest(reg *registry.Registry, start *packet.CraftingData, action string) string {
-	if action == "reset" {
+	if action == commandword.Reset {
 		reg.Crafting.Update(func(p *packet.CraftingData) {
 			p.SmithingTransformRecipes, p.SmithingTrimRecipes = start.SmithingTransformRecipes, start.SmithingTrimRecipes
 		})
@@ -251,12 +254,12 @@ func smithTest(reg *registry.Registry, start *packet.CraftingData, action string
 	var msg string
 	err := reg.EditSmithing(func(s *registry.Smithing) error {
 		switch action {
-		case "clear":
+		case commandword.Clear:
 			s.Clear()
 			msg = "Smithing recipes cleared."
-		case "remove":
+		case commandword.Remove:
 			msg = fmt.Sprintf("Removed %d recipes for the netherite sword.", s.RemoveFor(itemname.NetheriteSword))
-		case "change":
+		case commandword.Change:
 			msg = "No netherite sword recipe to change."
 			for _, r := range s.For(itemname.NetheriteSword) {
 				r.Result = itemname.GoldenSword
@@ -286,19 +289,19 @@ const recipeTestCommand = "recipetest"
 //
 // hide, hideall and show act on the player who runs the command only: hide takes away
 // an item's recipes, hideall every recipe, show gives them back.
-var recipeTestActions = []string{"clear", "table", "remove", "change", "add", "reset", "hide", "hideall", "show"}
+var recipeTestActions = []string{commandword.Clear, wordTable, commandword.Remove, commandword.Change, commandword.Add, commandword.Reset, commandword.Hide, wordHideall, wordShow}
 
 // recipeTestPlayer runs the actions on the player's own recipes. It reports false for
 // any other action.
 func recipeTestPlayer(p *player.Player, action, item string) (string, bool) {
 	switch action {
-	case "hide":
+	case commandword.Hide:
 		p.EditRecipes(func(r *player.PlayerRecipes) { r.RemoveFor(item) })
 		return "Took " + item + " recipes from you only.", true
-	case "hideall":
+	case wordHideall:
 		p.EditRecipes(func(r *player.PlayerRecipes) { r.Clear() })
 		return "Took every recipe from you only.", true
-	case "show":
+	case wordShow:
 		p.EditRecipes(func(r *player.PlayerRecipes) { r.Reset() })
 		return "You have the server's recipes again.", true
 	}
@@ -313,7 +316,7 @@ func recipeTestItem(args []string) string {
 	if strings.Contains(args[0], ":") {
 		return args[0]
 	}
-	return "minecraft:" + args[0]
+	return identifier.Prefix + args[0]
 }
 
 // recipeTestRemove removes every recipe that makes an item, smithing ones too.
@@ -338,23 +341,23 @@ func recipeTestRemove(reg *registry.Registry, item string) string {
 // recipeTest runs the recipe test on the live recipes and says what happened. Only
 // remove reads the item.
 func recipeTest(reg *registry.Registry, start *packet.CraftingData, action, item string) string {
-	if action == "reset" {
+	if action == commandword.Reset {
 		reg.Crafting.Update(func(p *packet.CraftingData) { *p = *start })
 		return "Recipes reset."
 	}
-	if action == "remove" {
+	if action == commandword.Remove {
 		return recipeTestRemove(reg, item)
 	}
 	const stick = itemname.Stick
 	var msg string
 	err := reg.EditRecipes(func(s *registry.Recipes) error {
 		switch action {
-		case "clear":
+		case commandword.Clear:
 			s.Clear()
 			msg = "All recipes cleared."
-		case "table":
+		case wordTable:
 			msg = fmt.Sprintf("Removed %d crafting table recipes.", s.ClearBlock("crafting_table"))
-		case "change":
+		case commandword.Change:
 			r, ok := s.Get(stick)
 			if !ok {
 				msg = "No stick recipe to change."
@@ -363,7 +366,7 @@ func recipeTest(reg *registry.Registry, start *packet.CraftingData, action, item
 			r.Output = []registry.RecipeItem{{Name: itemname.Apple, Count: 4}}
 			msg = "Two planks now make 4 apples."
 			return s.Set(r)
-		case "add":
+		case commandword.Add:
 			msg = "A stick and an apple now make a diamond."
 			return s.Set(registry.Recipe{
 				ID: "test:diamond", Input: []crafting.Ingredient{crafting.AnyVariant(stick), crafting.AnyVariant(itemname.Apple)},
@@ -389,7 +392,7 @@ const chestTestCommand = "chesttest"
 // keeps every container but the player's own inventory shut, nobang stops every
 // explosion and TNT lighting, playersonly keeps every block and hurts and pushes only
 // players, telling whoever set it off what exploded.
-var chestTestActions = []string{"refuse", "rewrite", "name", "price", "noopen", "nobang", "playersonly", "off"}
+var chestTestActions = []string{wordRefuse, wordRewrite, wordName, wordPrice, wordNoopen, wordNobang, wordPlayersonly, commandword.Off}
 
 // explosionKindNames are the explosion kinds by name, for tellExplosion.
 var explosionKindNames = map[player.ExplosionKind]string{
@@ -480,18 +483,18 @@ func itemTest(drops *itemTestDrops, srv *atomic.Pointer[helix.Server], args []st
 		return "/itemtest private | life <seconds|forever|default> | server <seconds|forever|default> | timer | off"
 	}
 	switch args[0] {
-	case "private":
+	case wordPrivate:
 		drops.private = !drops.private
 		return fmt.Sprintf("Your new drops are private: %v", drops.private)
-	case "timer":
+	case wordTimer:
 		shown := drops.timerOff.Load()
 		drops.timerOff.Store(!shown)
 		return fmt.Sprintf("You see item timers: %v", shown)
-	case "off":
+	case commandword.Off:
 		drops.private, drops.lifetime = false, 0
 		drops.timerOff.Store(true)
 		return "Your new drops are normal again and you see no item timers"
-	case "life", "server":
+	case wordLife, commandword.Server:
 		if len(args) != 2 {
 			return "Give seconds, forever or default"
 		}
@@ -499,7 +502,7 @@ func itemTest(drops *itemTestDrops, srv *atomic.Pointer[helix.Server], args []st
 		if !ok {
 			return "Give seconds, forever or default"
 		}
-		if args[0] == "life" {
+		if args[0] == wordLife {
 			drops.lifetime = ticks
 			return "Your new drops last: " + args[1]
 		}
@@ -514,9 +517,9 @@ func itemTest(drops *itemTestDrops, srv *atomic.Pointer[helix.Server], args []st
 // parseItemLifetime reads seconds, "forever" or "default" as ticks.
 func parseItemLifetime(s string) (int32, bool) {
 	switch s {
-	case "forever":
+	case wordForever:
 		return player.ItemLifetimeForever, true
-	case "default":
+	case commandword.Default:
 		return 0, true
 	}
 	seconds, err := strconv.Atoi(s)
@@ -532,7 +535,7 @@ func parseItemLifetime(s string) (int32, bool) {
 // list goes to each player with its first input. srv holds the server once it
 // is built.
 func setUpTestCommands(s *helix.Setup, srv *atomic.Pointer[helix.Server]) error {
-	setup := s.As("testcmds").Player
+	setup := s.As(testOwner).Player
 	var dropSettings sync.Map // *player.Player -> *itemTestDrops
 	settings := func(p *player.Player) *itemTestDrops {
 		d, _ := dropSettings.LoadOrStore(p, &itemTestDrops{})

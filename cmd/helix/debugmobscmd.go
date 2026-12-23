@@ -4,6 +4,10 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/helix-bedrock/helix-data/entityname"
+
+	"github.com/helix-bedrock/helix-data/commandword"
+
 	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/command"
 	uiform "github.com/helix-bedrock/helix/server/form"
@@ -68,16 +72,16 @@ func debugMobForms() []testForm {
 	return []testForm{
 		form(command.Lit(debugGroup), word("componentGroup"), command.Opt("radius", float32(0))),
 		debugWordsForm(debugTrace),
-		form(command.Lit(debugTrace), command.Choice("action", "list", "pause", "resume", "dump", "off")),
-		form(command.Lit(debugTrace), command.Choice("count", "near", "step"), command.Opt("amount", float32(0))),
-		form(command.Lit(debugTrace), command.Lit("level"), number("level")),
-		form(command.Lit(debugTrace), command.Lit("type"), command.Param("type", command.EntityType("")), command.Opt("radius", float32(0))),
+		form(command.Lit(debugTrace), command.Choice("action", commandword.List, commandword.Pause, commandword.Resume, wordDump, commandword.Off)),
+		form(command.Lit(debugTrace), command.Choice("count", wordNear, wordStep), command.Opt("amount", float32(0))),
+		form(command.Lit(debugTrace), command.Lit(wordLevel), number("level")),
+		form(command.Lit(debugTrace), command.Lit(wordType), command.Param("type", command.EntityType("")), command.Opt("radius", float32(0))),
 	}
 }
 
 // debugTraceActions are the actions the trace page's dropdown offers, as /debug trace words
 // ("" watches the looked-at mob).
-var debugTraceActions = []string{"", "near", "type", "list", "level", "pause", "resume", "step", "dump", "off"}
+var debugTraceActions = []string{"", wordNear, wordType, commandword.List, wordLevel, commandword.Pause, commandword.Resume, wordStep, wordDump, commandword.Off}
 
 // debugTraceActionTitles are what the trace page's dropdown shows for debugTraceActions.
 var debugTraceActionTitles = []string{
@@ -89,9 +93,9 @@ var debugTraceActionTitles = []string{
 // debugMenuExtras are the buttons the debug menu shows after the views, in order: the mob
 // trace page, the component group page and the ticks page (tickmenu.go).
 var debugMenuExtras = []uiform.Button{
-	{Text: "§lMob trace§r\nEntities · watch mobs tick by tick", Image: "textures/items/clock_item"},
-	{Text: "§lComponent group§r\nEntities · add a group to mobs near you", Image: "textures/items/book_writable"},
-	{Text: "§lTicks§r\nWorld · rate, freeze, step, sprint", Image: "textures/ui/timer"},
+	{Text: "§lMob trace§r\nEntities · watch mobs tick by tick", Image: imageClock},
+	{Text: "§lComponent group§r\nEntities · add a group to mobs near you", Image: imageBook},
+	{Text: "§lTicks§r\nWorld · rate, freeze, step, sprint", Image: imageTimer},
 }
 
 // debugTraceMenu shows the player the mob trace page: an action, a mob type and a number
@@ -100,7 +104,7 @@ func debugTraceMenu(p *player.Player) {
 	f := uiform.CustomForm{Title: "Mob trace", Elements: []uiform.Element{
 		uiform.Label{Text: "Records each watched mob's goals, navigation, movement and events; the live summary shows above the hotbar. Same as /debug trace."},
 		uiform.Dropdown{Text: "Action", Options: debugTraceActionTitles},
-		uiform.Input{Text: "Mob type (for Watch a mob type)", Placeholder: "minecraft:zombie"},
+		uiform.Input{Text: "Mob type (for Watch a mob type)", Placeholder: entityname.Zombie},
 		uiform.Slider{Text: "Number (radius, level or ticks)", Min: 1, Max: 64, Step: 1, Default: 8},
 	}}
 	sent := p.SendForm(f, func(p *player.Player, resp uiform.Response) {
@@ -137,9 +141,9 @@ func debugTraceArgs(action, typ, number string) []string {
 	switch action {
 	case "":
 		return []string{}
-	case "near", "level", "step":
+	case wordNear, wordLevel, wordStep:
 		return []string{action, number}
-	case "type":
+	case wordType:
 		if typ == "" {
 			return nil
 		}

@@ -3,6 +3,8 @@ package main
 import (
 	"strings"
 
+	"github.com/helix-bedrock/helix-data/commandword"
+
 	"github.com/helix-bedrock/helix/actor/player"
 	uiform "github.com/helix-bedrock/helix/server/form"
 )
@@ -11,7 +13,7 @@ import (
 // debugTickActionTitles are their names there. "rate", "step" and "sprint" take the page's
 // value.
 var (
-	debugTickActions      = [][]string{{"query"}, {"freeze"}, {"unfreeze"}, {"step"}, {"step", "stop"}, {"sprint"}, {"sprint", "stop"}, {"rate"}}
+	debugTickActions      = [][]string{{commandword.Query}, {wordFreeze}, {wordUnfreeze}, {wordStep}, {wordStep, commandword.Stop}, {wordSprint}, {wordSprint, commandword.Stop}, {wordRate}}
 	debugTickActionTitles = []string{"Show the state (query)", "Freeze", "Unfreeze", "Step (value: time, default 1 tick)", "Stop the step", "Sprint (value: time)", "Stop the sprint", "Set the rate (value: ticks a second)"}
 )
 
@@ -52,7 +54,7 @@ func debugTickMenu(p *player.Player) {
 // the value where the action takes one and one was typed.
 func debugTickArgs(action []string, value string) []string {
 	args := append([]string(nil), action...)
-	if len(action) == 1 && value != "" && (action[0] == "rate" || action[0] == "step" || action[0] == "sprint") {
+	if len(action) == 1 && value != "" && (action[0] == wordRate || action[0] == wordStep || action[0] == wordSprint) {
 		args = append(args, value)
 	}
 	return args

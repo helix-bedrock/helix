@@ -6,6 +6,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/helix-bedrock/helix-data/commandword"
+
 	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/command"
 	uiform "github.com/helix-bedrock/helix/server/form"
@@ -41,14 +43,14 @@ func debugRun(p *player.Player, args []string) string {
 	switch {
 	case len(args) == 0:
 		run = debugMenu
-	case args[0] == "off":
+	case args[0] == commandword.Off:
 		run = func(p *player.Player) {
 			p.StopDebugViews()
 			p.Message("Every debug view is off.")
 		}
-	case args[0] == "list":
+	case args[0] == commandword.List:
 		run = func(p *player.Player) { p.Message(debugList(p)) }
-	case args[0] == "tab":
+	case args[0] == wordTab:
 		if len(args) < 2 {
 			return "Use: /debug tab <" + strings.Join(player.MobInfoTabs(), "|") + ">"
 		}
@@ -63,7 +65,7 @@ func debugRun(p *player.Player, args []string) string {
 			}
 			p.Message("Mob info shows the " + tab + " tab; look at a mob within range.")
 		}
-	case args[0] == "colour" || args[0] == "color":
+	case args[0] == wordColour || args[0] == wordColor:
 		if len(args) < 3 {
 			return "Use: /debug colour <" + strings.Join(player.RedstoneRoles(), "|") + "> <" + strings.Join(player.RedstoneColours(), "|") + ">"
 		}
@@ -75,20 +77,20 @@ func debugRun(p *player.Player, args []string) string {
 			}
 			p.Message("The redstone links panel shows " + role + "s in " + p.RedstoneColour(role) + ".")
 		}
-	case args[0] == "pin" || args[0] == "unpin" || args[0] == "pins":
+	case args[0] == wordPin || args[0] == wordUnpin || args[0] == wordPins:
 		run = debugRedstonePins(args)
-	case args[0] == debugLight && len(args) > 1 && args[1] == "mode":
+	case args[0] == debugLight && len(args) > 1 && args[1] == wordMode:
 		if len(args) < 3 {
 			return "Use: /debug light mode <" + strings.Join(player.LightModes(), "|") + ">"
 		}
 		run = debugLightMode(args[2])
-	case args[0] == debugSpawns && len(args) > 1 && args[1] == "stats":
+	case args[0] == debugSpawns && len(args) > 1 && args[1] == wordStats:
 		run = func(p *player.Player) { p.Message(p.SpawnStats()) }
 	case args[0] == debugGroup:
 		return debugGroupRun(p, args)
 	case args[0] == debugTrace:
 		return debugTraceRun(p, args)
-	case args[0] == "texttest":
+	case args[0] == wordTexttest:
 		run = func(p *player.Player) {
 			p.DebugTextTest()
 			p.Message("Flat text test: N E S W on the floor 3 blocks away, North to West standing 6 blocks away, for 10 seconds.")
@@ -97,7 +99,7 @@ func debugRun(p *player.Player, args []string) string {
 		name := args[0]
 		radius := float32(-1)
 		switch {
-		case len(args) > 1 && args[1] == "off":
+		case len(args) > 1 && args[1] == commandword.Off:
 			radius = 0
 		case len(args) > 1:
 			r, err := strconv.ParseFloat(args[1], 32)
@@ -176,11 +178,11 @@ func debugLightMode(mode string) func(p *player.Player) {
 // debugLightModeSays is what a light mode's numbers are, for the chat message.
 func debugLightModeSays(mode string) string {
 	switch mode {
-	case "sky":
+	case wordSky:
 		return "sky light as stored, before night and weather darken it"
-	case "max":
+	case wordMax:
 		return "the brighter of block and sky light, before night and weather darken the sky"
-	case "spawn":
+	case commandword.Spawn:
 		return "the brightness the spawner reads now (night and storms included): red where every hostile mob may spawn, yellow where only some may, green where none may"
 	}
 	return "block light"
@@ -198,7 +200,7 @@ func debugWordsForm(words ...string) testForm {
 // debugRedstonePins is /debug pin, unpin, unpin all and pins (args from "pin").
 func debugRedstonePins(args []string) func(p *player.Player) {
 	switch {
-	case args[0] == "pin":
+	case args[0] == wordPin:
 		return func(p *player.Player) {
 			pos, err := p.PinRedstone()
 			if err != nil {
@@ -207,9 +209,9 @@ func debugRedstonePins(args []string) func(p *player.Player) {
 			}
 			p.Message(fmt.Sprintf("Pinned the part at %v; its links stay drawn within the view's range.", pos))
 		}
-	case args[0] == "unpin" && len(args) > 1 && args[1] == "all":
+	case args[0] == wordUnpin && len(args) > 1 && args[1] == commandword.All:
 		return func(p *player.Player) { p.Message(fmt.Sprintf("Unpinned %d parts.", p.UnpinAllRedstone())) }
-	case args[0] == "unpin":
+	case args[0] == wordUnpin:
 		return func(p *player.Player) {
 			pos, err := p.UnpinRedstone()
 			if err != nil {
@@ -250,7 +252,7 @@ func registerRedstonePinClick(setup *player.Setup) error {
 
 // debugRedstoneColourForm is the form of /debug colour <role> <colour>.
 func debugRedstoneColourForm() testForm {
-	return form(command.Lit("colour"), command.Choice("role", player.RedstoneRoles()...), command.Choice("colour", player.RedstoneColours()...))
+	return form(command.Lit(wordColour), command.Choice("role", player.RedstoneRoles()...), command.Choice("colour", player.RedstoneColours()...))
 }
 
 // debugRedstoneColourTitles are the redstone view page's dropdowns, one per role of
@@ -282,7 +284,7 @@ func debugMenu(p *player.Player) {
 		f.Buttons = append(f.Buttons, uiform.Button{Text: "§l" + v.Title + "§r\n" + v.Category + " · " + state, Image: v.Icon})
 	}
 	f.Buttons = append(f.Buttons, debugMenuExtras...)
-	f.Buttons = append(f.Buttons, uiform.Button{Text: "§lTurn all off§r\nclears every view", Image: "textures/ui/cancel"})
+	f.Buttons = append(f.Buttons, uiform.Button{Text: "§lTurn all off§r\nclears every view", Image: imageCancel})
 	sent := p.SendForm(f, func(p *player.Player, r uiform.Response) {
 		switch {
 		case !debugAllowed(p):
@@ -387,10 +389,10 @@ func debugViewMenu(p *player.Player, v player.DebugViewInfo) {
 			}
 			pin, unpinAll := 3+len(roles), 4+len(roles)
 			if resp.Bool(unpinAll) {
-				debugRedstonePins([]string{"unpin", "all"})(p)
+				debugRedstonePins([]string{wordUnpin, commandword.All})(p)
 			}
 			if resp.Bool(pin) {
-				debugRedstonePins([]string{"pin"})(p)
+				debugRedstonePins([]string{wordPin})(p)
 			}
 		}
 		if !resp.Bool(1) {

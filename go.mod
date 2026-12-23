@@ -8,6 +8,7 @@ require (
 	github.com/google/uuid v1.6.0
 	github.com/helix-bedrock/entity v0.0.0-20261223124423-136508e6b8b3
 	github.com/helix-bedrock/helix-data v0.0.0-20261223132705-e816604485bc
+	github.com/helix-bedrock/helix-data/namecheck v0.0.0-20261223132705-e816604485bc
 	github.com/helix-bedrock/nethernet v0.0.0-20261205175001-b6f1fcd9e047
 	github.com/helix-bedrock/protocol v0.0.0-20261222001105-0d3efd6be390
 	github.com/helix-bedrock/raknet v0.0.0-20261203184535-bc6f52a13018
@@ -25,7 +26,6 @@ require (
 	github.com/fogleman/simplify v0.0.0-20170216171241-d32f302d5046 // indirect
 	github.com/go-jose/go-jose/v4 v4.1.9 // indirect
 	github.com/golang/snappy v1.0.0 // indirect
-	github.com/helix-bedrock/helix-data/namecheck v0.0.0-20261223132705-e816604485bc // indirect
 	github.com/klauspost/compress v1.20.3 // indirect
 	github.com/pion/datachannel v1.6.4 // indirect
 	github.com/pion/dtls/v3 v3.1.16 // indirect

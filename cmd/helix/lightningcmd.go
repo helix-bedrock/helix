@@ -3,6 +3,8 @@ package main
 import (
 	"strconv"
 
+	"github.com/helix-bedrock/helix-data/commandword"
+
 	"github.com/helix-bedrock/helix"
 	"github.com/helix-bedrock/helix/actor/player"
 )
@@ -25,10 +27,10 @@ func lightning(srv *helix.Server, p *player.Player, args []string) string {
 		return "There is no weather yet."
 	}
 	switch {
-	case args[0] == "reset" && len(args) == 1:
+	case args[0] == commandword.Reset && len(args) == 1:
 		t.SetLightningOdds(0)
 		return "Lightning is back to BDS's one in 100000 ticks per stormy chunk."
-	case args[0] == "odds" && len(args) == 2:
+	case args[0] == wordOdds && len(args) == 2:
 		n, err := strconv.ParseInt(args[1], 10, 32)
 		if err != nil || n < 1 {
 			return "The odds must be a whole number, 1 or more."

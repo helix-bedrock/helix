@@ -13,7 +13,7 @@ const tpsCommand = "tps"
 // tpsRun shows the server's TPS, the TPS of the player's region and of the player's client.
 // With "live" it turns a readout above the hotbar on or off that keeps them up to date.
 func tpsRun(srv *helix.Server, p *player.Player, args []string) string {
-	if len(args) > 0 && args[0] == "live" {
+	if len(args) > 0 && args[0] == wordLive {
 		if p.ShowingTPS() {
 			p.ShowTPS(nil)
 			return "Live TPS off."
