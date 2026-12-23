@@ -306,6 +306,9 @@ func (s *Host) createMapScales(dim mcdb.Dimension, pos cube.Pos) (all [mapMaxSca
 	return all
 }
 
+// isMap reports whether the item is a map drawn on, not an empty one.
+func (s ItemStack) isMap() bool { return s.Name == itemname.FilledMap }
+
 // mapID is the ID a map item names, -1 without one.
 func mapID(st ItemStack) int64 {
 	if v, ok := st.Tag[mapTagUUID].(int64); ok {
@@ -376,11 +379,11 @@ func (p *Player) tickMaps() {
 	}
 	inv := &p.inventory
 	for i := range inv.main {
-		if inv.main[i].Name == itemname.FilledMap {
+		if inv.main[i].isMap() {
 			p.tickMap(&inv.main[i], i == int(inv.held), func() { p.sendSlot(i) })
 		}
 	}
-	if inv.offhand[0].Name == itemname.FilledMap {
+	if inv.offhand[0].isMap() {
 		p.tickMap(&inv.offhand[0], true, p.sendOffhand)
 	}
 }
@@ -703,7 +706,7 @@ func (p *Player) carriesMap(id int64) bool {
 	inv := &p.inventory
 	for _, l := range [][]ItemStack{inv.main[:], inv.offhand[:], inv.ui[:]} {
 		for _, s := range l {
-			if s.Name == itemname.FilledMap && mapID(s) == id {
+			if s.isMap() && mapID(s) == id {
 				return true
 			}
 		}

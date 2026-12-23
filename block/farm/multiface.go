@@ -1,26 +1,20 @@
 package farm
 
 import (
-	"github.com/helix-bedrock/helix/world"
-	"github.com/helix-bedrock/world/cube"
-
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/statename"
+	"github.com/helix-bedrock/helix/game/direction"
+	"github.com/helix-bedrock/helix/world"
+	"github.com/helix-bedrock/world/cube"
 )
-
-// multiFaceAll is every face bit of a multi-face block.
-const multiFaceAll = 63
 
 // multiFaceNames are the blocks that cling to the faces around them (stateInfo.crop).
 var multiFaceNames = [...]string{blockname.ResinClump, blockname.GlowLichen, blockname.SculkVein}
 
-// multiFaceFaces are the faces a multi-face block clings to, by bit.
-var multiFaceFaces = [6]cube.Face{cube.FaceDown, cube.FaceUp, cube.FaceSouth, cube.FaceWest, cube.FaceNorth, cube.FaceEast}
-
 // newMultiFaces fills the multi-face states into t.info.
 func (t *Ticker) newMultiFaces() {
 	for i, name := range multiFaceNames {
-		for bits := range int32(multiFaceAll + 1) {
+		for bits := range int32(direction.MultiFaceBits + 1) {
 			if id, ok := t.blocks.StateID(name, map[string]any{statename.MultiFaceDirectionBits: bits}); ok {
 				t.multiFace[i][bits] = id
 				t.info[id] = stateInfo{kind: kindMultiFace, age: int8(bits), crop: uint8(i)} //nolint:gosec // small
@@ -32,9 +26,9 @@ func (t *Ticker) newMultiFaces() {
 // multiFaceAttached is the faces of bits that still have a block holding them.
 func (t *Ticker) multiFaceAttached(r *world.Region, pos cube.Pos, bits int) int {
 	kept := bits
-	for i, f := range multiFaceFaces {
-		if bits&(1<<i) != 0 && !t.vineHolds(r, pos.Side(f), f.Opposite()) {
-			kept &^= 1 << i
+	for f := cube.FaceDown; f <= cube.FaceEast; f++ {
+		if bit := int(direction.MultiFaceBit(f)); bits&bit != 0 && !t.vineHolds(r, pos.Side(f), f.Opposite()) {
+			kept &^= bit
 		}
 	}
 	return kept

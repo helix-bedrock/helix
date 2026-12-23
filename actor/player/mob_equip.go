@@ -9,6 +9,7 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/state"
+	"github.com/helix-bedrock/helix-data/blockfamily"
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix-data/itemname"
@@ -143,7 +144,7 @@ func (s *Host) equipSlotFor(it ItemStack) int {
 			return mob.EquipChest
 		}
 		return mob.EquipHead
-	case strings.HasSuffix(it.Name, "banner"):
+	case blockfamily.Banner.Has(it.Name):
 		return mob.EquipHead
 	case ok && t.Offhand:
 		return mob.EquipOffhand

@@ -7,8 +7,8 @@ import (
 	"strings"
 
 	"github.com/go-gl/mathgl/mgl32"
-
 	"github.com/helix-bedrock/entity/definition"
+	"github.com/helix-bedrock/helix-data/blockfamily"
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix-data/itemname"
@@ -269,7 +269,6 @@ func (s *Host) buildCopperGolem(r *world.Region, head, body cube.Pos, bodyName s
 // The events are the entity file's; the save layout, the four poses, the refusal of a
 // second golem and the pose sound are BDS's.
 const (
-	golemStatueFamily   = "copper_golem_statue"
 	golemStatueActorTag = "Actor"
 	golemStatuePoseTag  = "Pose"
 	golemStatueIDTag    = "ActorIdentifier"
@@ -293,9 +292,6 @@ type GolemStatue struct {
 	chunk world.ChunkHandle
 }
 
-// isGolemStatue reports a copper golem statue block of any stage.
-func isGolemStatue(name string) bool { return strings.HasSuffix(name, golemStatueFamily) }
-
 func (s *Host) golemStatueAt(r *world.Region, pos cube.Pos) *GolemStatue {
 	be, ok := r.BlockEntity(pos)
 	if !ok {
@@ -310,7 +306,7 @@ func (g *GolemStatue) BindBlockEntity(h world.ChunkHandle) { g.chunk = h }
 
 // KeepBlockEntity keeps the statue while its copper changes stage or wax.
 func (g *GolemStatue) KeepBlockEntity(block uint32) bool {
-	return isGolemStatue(g.s.reg.Blocks.Name(block))
+	return blockfamily.CopperGolemStatue.Has(g.s.reg.Blocks.Name(block))
 }
 
 func (s *Host) loadGolemStatue(saved map[string]any) *GolemStatue {
@@ -390,7 +386,7 @@ func (s *Host) serializeGolem(r *world.Region, pos cube.Pos, by *mob.Mob) {
 // unwaxed one lets the golem out, anything else turns the pose.
 func (p *Player) useGolemStatue(r *world.Region, u *BlockUse) bool {
 	blocks := p.s.reg.Blocks
-	if !isGolemStatue(blocks.Name(u.Block)) {
+	if !blockfamily.CopperGolemStatue.Has(blocks.Name(u.Block)) {
 		return false
 	}
 	in, ok := p.s.coppers.Of(u.Block)

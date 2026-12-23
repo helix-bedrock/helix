@@ -11,14 +11,13 @@ import (
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/definition"
 	"github.com/helix-bedrock/entity/state"
+	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix/actor/mob"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/world/chunk"
 	"github.com/helix-bedrock/world/mcdb"
 	"github.com/helix-bedrock/world/nbtkey"
-
-	"github.com/helix-bedrock/helix-data/entityname"
 )
 
 // Mobs saved with their chunk, in BDS 1.26.60's actor format, so a BDS world's mobs load
@@ -151,14 +150,6 @@ func (o *Mob) saveActor(e *world.Entity, data map[string]any) {
 	}
 }
 
-// The rider links BDS saves on a vehicle and reads back on load: LinksTag, one compound per rider in seat order, with the
-// rider's unique ID and its seat index (0 is the driver); none when nobody rides.
-const (
-	mobKeyLinks    = "LinksTag"
-	mobKeyLinkID   = "entityID"
-	mobKeyLinkSeat = "linkID"
-)
-
 // saveLinks writes the mob's riders.
 func (o *Mob) saveLinks(data map[string]any) {
 	riders := slices.Clone(o.m.SavedRiders())
@@ -168,26 +159,26 @@ func (o *Mob) saveLinks(data map[string]any) {
 		riders = append(riders, behavior.ID(id))
 	}
 	if len(riders) == 0 {
-		delete(data, mobKeyLinks)
+		delete(data, linksTag)
 		return
 	}
 	links := make([]any, 0, len(riders))
 	for i, id := range riders {
-		links = append(links, map[string]any{mobKeyLinkID: int64(id), mobKeyLinkSeat: int32(i)}) //nolint:gosec // few seats
+		links = append(links, map[string]any{linkEntityTag: int64(id), linkIDTag: int32(i)}) //nolint:gosec // few seats
 	}
-	data[mobKeyLinks] = links
+	data[linksTag] = links
 }
 
 // loadLinks gives the mob back the riders it was saved with.
 func (o *Mob) loadLinks(data map[string]any) {
-	links, _ := data[mobKeyLinks].([]any)
+	links, _ := data[linksTag].([]any)
 	if len(links) == 0 {
 		return
 	}
 	ids := make([]behavior.ID, 0, len(links))
 	for _, l := range links {
 		c, _ := l.(map[string]any)
-		if id, ok := c[mobKeyLinkID].(int64); ok {
+		if id, ok := c[linkEntityTag].(int64); ok {
 			ids = append(ids, behavior.ID(id))
 			// A player among them finds its seat when it joins.
 			o.awayIDs = append(o.awayIDs, id)

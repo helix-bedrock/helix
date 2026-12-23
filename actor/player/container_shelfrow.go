@@ -1,6 +1,7 @@
 package player
 
 import (
+	"github.com/helix-bedrock/helix-data/blockfamily"
 	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
@@ -61,7 +62,7 @@ type rowPlace struct {
 // rowShelf is the shelf at pos when it is powered, faces dir and has the row place typ.
 func (p *Player) rowShelf(r *world.Region, pos cube.Pos, dir int, typ int32) (*rowPlace, bool) {
 	block, ok := r.Block(pos, 0)
-	if !ok || !isShelfBlock(p.s.reg.Blocks.Name(block)) {
+	if !ok || !blockfamily.Shelf.Has(p.s.reg.Blocks.Name(block)) {
 		return nil, false
 	}
 	states := p.s.reg.Blocks.States(block)

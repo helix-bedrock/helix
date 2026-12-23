@@ -1,9 +1,8 @@
 package player
 
 import (
-	"strings"
-
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix-data/blockfamily"
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/block/attach"
@@ -50,7 +49,7 @@ func cameraRuleOf(name string) cameraRule {
 	case blockname.SnowLayer:
 		return cameraVisual
 	}
-	if strings.HasSuffix(name, "_stained_glass") || strings.HasSuffix(name, "_stained_glass_pane") {
+	if blockfamily.StainedGlass.Has(name) || blockfamily.StainedGlassPane.Has(name) {
 		return cameraClear
 	}
 	return cameraCollision

@@ -6,7 +6,6 @@ import (
 	"math/rand/v2"
 
 	"github.com/go-gl/mathgl/mgl32"
-	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/block/attach"
 	"github.com/helix-bedrock/helix/world"
@@ -130,7 +129,7 @@ func (f *ItemFrame) setMapBit(r *world.Region, pos cube.Pos) {
 	}
 	states := maps.Clone(blocks.States(b))
 	var bit uint8
-	if f.item.Name == itemname.FilledMap {
+	if f.item.isMap() {
 		bit = 1
 	}
 	if v, _ := states[statename.ItemFrameMapBit].(uint8); v == bit {

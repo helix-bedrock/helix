@@ -2,9 +2,9 @@ package player
 
 import (
 	"math/rand/v2"
-	"strings"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix-data/blockfamily"
 	"github.com/helix-bedrock/helix/block/circuit"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
@@ -27,18 +27,13 @@ const (
 	// rodWalkSpread is the most steps a walk takes; rodWalkTries the tries for each step.
 	rodWalkSpread = 8
 	rodWalkTries  = 10
-	// rodSuffix ends every lightning rod's name.
-	rodSuffix = "lightning_rod"
 )
-
-// isRodBlock reports whether name is a lightning rod of any oxidation, waxed or not.
-func isRodBlock(name string) bool { return strings.HasSuffix(name, rodSuffix) }
 
 // boltHitBlocks is the bolt's first tick on the blocks at pos.
 func (s *Host) boltHitBlocks(r *world.Region, pos cube.Pos) {
 	s.lightningHitBlock(r, pos)
 	target := pos.Side(cube.FaceDown)
-	if b, ok := r.Block(pos, 0); ok && isRodBlock(s.reg.Blocks.Name(b)) {
+	if b, ok := r.Block(pos, 0); ok && blockfamily.LightningRod.Has(s.reg.Blocks.Name(b)) {
 		target = circuit.RodSupport(s.reg.Blocks.States(b), pos)
 	}
 	if !s.isCleanableCopper(r, target) {
@@ -103,12 +98,12 @@ func (t *Projectile) tridentOnRod(r *world.Region, pos cube.Pos) bool {
 		return false
 	}
 	b, ok := r.Block(pos, 0)
-	if !ok || !isRodBlock(t.s.reg.Blocks.Name(b)) {
+	if !ok || !blockfamily.LightningRod.Has(t.s.reg.Blocks.Name(b)) {
 		return false
 	}
 	for {
 		above, ok := r.Block(pos.Side(cube.FaceUp), 0)
-		if !ok || !isRodBlock(t.s.reg.Blocks.Name(above)) {
+		if !ok || !blockfamily.LightningRod.Has(t.s.reg.Blocks.Name(above)) {
 			break
 		}
 		pos = pos.Side(cube.FaceUp)

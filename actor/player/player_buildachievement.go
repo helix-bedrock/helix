@@ -4,15 +4,13 @@ import (
 	"strings"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
-
-	"github.com/helix-bedrock/helix-data/blockname"
-	"github.com/helix-bedrock/helix-data/itemname"
-	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // The achievements for what stands or happens in the world rather than for what one player did:
@@ -205,7 +203,7 @@ func (t wallMap) beside(o wallMap, dx, dz int32) bool {
 // player's region.
 func (p *Player) awardMapRoom(r *world.Region, pos cube.Pos) {
 	f, ok := FrameAt(r, pos)
-	if !ok || f.item.Name != itemname.FilledMap {
+	if !ok || !f.item.isMap() {
 		return
 	}
 	block, ok := r.Block(pos, 0)
@@ -232,7 +230,7 @@ func (p *Player) awardMapRoom(r *world.Region, pos cube.Pos) {
 		for col := range frames[row] {
 			k := col - mapWallReach
 			frames[row][col] = -1
-			if o, ok := FrameAt(r, pos.Add(cube.Pos{right[0] * k, mapWallReach - row, right[2] * k})); ok && o.item.Name == itemname.FilledMap {
+			if o, ok := FrameAt(r, pos.Add(cube.Pos{right[0] * k, mapWallReach - row, right[2] * k})); ok && o.item.isMap() {
 				frames[row][col] = mapID(o.item)
 				n++
 			}

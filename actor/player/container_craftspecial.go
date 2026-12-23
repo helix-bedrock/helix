@@ -5,11 +5,9 @@ import (
 	"slices"
 
 	"github.com/google/uuid"
+	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix/game/crafting"
 	"github.com/helix-bedrock/protocol"
-
-	"github.com/helix-bedrock/helix-data/blockname"
-	"github.com/helix-bedrock/helix-data/itemname"
 )
 
 // BDS's special recipes that no other file has: fireworks, banner copies, banner patterns and
@@ -183,8 +181,8 @@ func starShapeOf(name string) (starShape, bool) {
 		return starStar, true
 	case itemname.Feather:
 		return starBurst, true
-	case blockname.SkeletonSkull, blockname.WitherSkeletonSkull, blockname.ZombieHead, blockname.PlayerHead,
-		blockname.CreeperHead, blockname.DragonHead, blockname.PiglinHead:
+	}
+	if _, head := skullTypes[name]; head {
 		return starCreeper, true
 	}
 	return starSmallBall, false

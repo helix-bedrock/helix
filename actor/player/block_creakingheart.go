@@ -4,11 +4,15 @@ import (
 	"maps"
 	"math"
 	"math/rand/v2"
-	"strings"
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/behavior"
+	"github.com/helix-bedrock/helix-data/blockfamily"
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/entityname"
+	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/actor/mob"
+	"github.com/helix-bedrock/helix/game/direction"
 	"github.com/helix-bedrock/helix/game/gameevent"
 	"github.com/helix-bedrock/helix/game/particle"
 	"github.com/helix-bedrock/helix/world"
@@ -16,11 +20,6 @@ import (
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
 	"github.com/helix-bedrock/world/nbtkey"
-
-	"github.com/helix-bedrock/helix-data/blockname"
-
-	"github.com/helix-bedrock/helix-data/entityname"
-	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // Creaking hearts as BDS 1.26.60 runs them. The research note is private.
@@ -75,11 +74,6 @@ const (
 var paleOakLogs = map[string]bool{
 	blockname.PaleOakLog: true, blockname.StrippedPaleOakLog: true,
 	blockname.PaleOakWood: true, blockname.StrippedPaleOakWood: true,
-}
-
-// multiFaceBits are a resin clump's bits by the face it clings to.
-var multiFaceBits = [6]int32{
-	cube.FaceDown: 1, cube.FaceUp: 2, cube.FaceSouth: 4, cube.FaceWest: 8, cube.FaceNorth: 16, cube.FaceEast: 32,
 }
 
 // CreakingHeart is a creaking heart's block entity.
@@ -346,7 +340,7 @@ func (h *CreakingHeart) surface(r *world.Region, top cube.Pos) (cube.Pos, bool) 
 		if !ok {
 			return cube.Pos{}, false
 		}
-		if !s.reg.Blocks.Properties(below).SolidMaterial || strings.HasSuffix(s.reg.Blocks.Name(below), "_leaves") {
+		if !s.reg.Blocks.Properties(below).SolidMaterial || blockfamily.Leaves.Has(s.reg.Blocks.Name(below)) {
 			continue
 		}
 		if free(p) && free(p.Side(cube.FaceUp)) && free(p.Add(cube.Pos{0, 2, 0})) {
@@ -426,7 +420,7 @@ func (h *CreakingHeart) growResin(r *world.Region, pos cube.Pos) {
 // placeResin puts a resin clump at pos clinging to the given side, or adds the side to the
 // clump there. It reports whether it did.
 func (s *Host) placeResin(r *world.Region, pos cube.Pos, block uint32, side cube.Face) bool {
-	bit := multiFaceBits[side]
+	bit := direction.MultiFaceBit(side)
 	var next uint32
 	switch {
 	case block == s.reg.Blocks.Air():

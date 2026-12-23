@@ -2,8 +2,8 @@ package player
 
 import (
 	"maps"
-	"strings"
 
+	"github.com/helix-bedrock/helix-data/blockfamily"
 	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
@@ -25,9 +25,6 @@ const (
 	shelfLow, shelfHigh   = 0.25, 0.6875
 	shelfFirst, shelfLast = 0.3125, 0.6875
 )
-
-// isShelfBlock reports whether name is one of the wooden shelves.
-func isShelfBlock(name string) bool { return strings.HasSuffix(name, "_shelf") }
 
 // Shelf is a shelf's block entity: the three items on it, left to right as seen from the
 // front. Get it with [ShelfAt]. Runs: owner of its chunk.
@@ -83,7 +80,7 @@ func (sh *Shelf) BindBlockEntity(h world.ChunkHandle) { sh.chunk = h }
 
 // KeepBlockEntity keeps the items when the shelf only changes state (power, its row).
 func (sh *Shelf) KeepBlockEntity(block uint32) bool {
-	return isShelfBlock(sh.s.reg.Blocks.Name(block))
+	return blockfamily.Shelf.Has(sh.s.reg.Blocks.Name(block))
 }
 
 // loadShelf brings back a saved shelf: Items holds the slots in order.

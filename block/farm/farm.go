@@ -24,14 +24,14 @@ import (
 	"math/rand/v2"
 	"sync/atomic"
 
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/game/daytime"
+	"github.com/helix-bedrock/helix/game/direction"
 	"github.com/helix-bedrock/helix/game/weather"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
-
-	"github.com/helix-bedrock/helix-data/blockname"
-	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // Blocks farming reads and places.
@@ -213,7 +213,7 @@ type Ticker struct {
 	// vineKit holds the vines, leafKit the dripleaves, pickleKit the sea pickles.
 	vineKit *vineKit
 	// multiFace is the multi-face blocks' states by block and face bits.
-	multiFace [len(multiFaceNames)][multiFaceAll + 1]uint32
+	multiFace [len(multiFaceNames)][direction.MultiFaceBits + 1]uint32
 	leafKit   *leafKit
 	pickleKit *pickleKit
 	seabedKit *seabedKit

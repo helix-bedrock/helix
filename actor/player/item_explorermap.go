@@ -6,7 +6,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/world/cube"
@@ -105,7 +104,7 @@ func (s *Host) explorerMapItem(st ItemStack, destination string) ItemStack {
 		name = "buried_treasure"
 	}
 	e, ok := explorerMaps[name]
-	if !ok || st.Name != itemname.FilledMap || s.maps == nil {
+	if !ok || !st.isMap() || s.maps == nil {
 		return st
 	}
 	st.Meta = e.meta

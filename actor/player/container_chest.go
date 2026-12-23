@@ -4,9 +4,10 @@ import (
 	"maps"
 	"math/rand/v2"
 	"slices"
-	"strings"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix-data/blockfamily"
+	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/data"
 	"github.com/helix-bedrock/helix/block/blockuse"
 	"github.com/helix-bedrock/helix/block/circuit"
@@ -18,8 +19,6 @@ import (
 	"github.com/helix-bedrock/world/hx"
 	"github.com/helix-bedrock/world/mcdb"
 	"github.com/helix-bedrock/world/nbtkey"
-
-	"github.com/helix-bedrock/helix-data/blockname"
 )
 
 // Chest rules from BDS 1.26.60.
@@ -106,7 +105,7 @@ func chestKindOf(name string) int8 {
 		return chestPlain
 	case name == blockname.TrappedChest:
 		return chestTrapped
-	case strings.HasSuffix(name, "copper_chest"):
+	case blockfamily.CopperChest.Has(name):
 		return chestCopper
 	case name == blockname.EnderChest:
 		return chestEnder
@@ -336,7 +335,7 @@ type chestEntities struct {
 // New returns a new block entity for the block, nil for a block without one.
 func (e chestEntities) New(block uint32) world.BlockEntity {
 	name := e.s.reg.Blocks.Name(block)
-	if isGolemStatue(name) {
+	if blockfamily.CopperGolemStatue.Has(name) {
 		return &GolemStatue{s: e.s}
 	}
 	switch name {
@@ -392,7 +391,7 @@ func (e chestEntities) New(block uint32) world.BlockEntity {
 		return &Campfire{s: e.s}
 	case isHiveName(name):
 		return &Beehive{s: e.s, spawnBees: true}
-	case isShelfBlock(name):
+	case blockfamily.Shelf.Has(name):
 		return &Shelf{s: e.s}
 	case isBrushable(name):
 		return e.s.newBrushable()
@@ -401,7 +400,7 @@ func (e chestEntities) New(block uint32) world.BlockEntity {
 	case isFrameBlock(name):
 		return e.s.newFrame(name == blockname.GlowFrame)
 	case isSignBlock(name):
-		return newSignEntity(isHangingSignName(name))
+		return newSignEntity(blockfamily.HangingSign.Has(name))
 	}
 	t := e.s.chests
 	if int(block) >= len(t.kind) || t.kind[block] == chestNone {

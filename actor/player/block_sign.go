@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix-data/blockfamily"
 	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/world"
@@ -179,16 +180,12 @@ func flagByte(b bool) uint8 {
 
 // isSignBlock reports whether name is a sign or hanging sign block.
 func isSignBlock(name string) bool {
-	return strings.HasSuffix(name, "standing_sign") || strings.HasSuffix(name, "wall_sign") || isHangingSignName(name)
+	return blockfamily.StandingSign.Has(name) || blockfamily.WallSign.Has(name) || blockfamily.HangingSign.Has(name)
 }
-
-// isHangingSignName reports whether name is a hanging sign, block or item. BDS knows the
-// items by their minecraft:hanging_sign tag, which every one of them has.
-func isHangingSignName(name string) bool { return strings.HasSuffix(name, "_hanging_sign") }
 
 // isSignItem reports whether an item places a sign.
 func isSignItem(name string) bool {
-	return strings.HasSuffix(name, "_sign") && !isHangingSignName(name)
+	return strings.HasSuffix(name, "_sign") && !blockfamily.HangingSign.Has(name)
 }
 
 // signWood is the wood in a sign item's name as its blocks spell it: oak's are the plain
@@ -212,7 +209,7 @@ func signBlocks(item string) (standing, wall string) {
 
 // signItemOf is the item a sign block is picked as.
 func signItemOf(block string) string {
-	if isHangingSignName(block) {
+	if blockfamily.HangingSign.Has(block) {
 		return block
 	}
 	w := strings.TrimPrefix(block, "minecraft:")
@@ -389,17 +386,17 @@ func (s *Host) signYaw(block uint32) float64 {
 	facing, _ := states[statename.FacingDirection].(int32)
 	attached, _ := states[statename.AttachedBit].(uint8)
 	switch {
-	case isHangingSignName(name) && attached == 0:
+	case blockfamily.HangingSign.Has(name) && attached == 0:
 		if facing < 2 || facing > 5 {
 			return 0
 		}
 		return hangingSignYaw[facing-2]
-	case strings.HasSuffix(name, "wall_sign"):
+	case blockfamily.WallSign.Has(name):
 		if facing < 2 || facing > 5 {
 			return 0
 		}
 		return wallSignYaw[facing-2] + plainSignTurn
-	case isHangingSignName(name):
+	case blockfamily.HangingSign.Has(name):
 		return math.Mod(float64(rotation)*360/signRotations+180, 360)
 	}
 	return math.Mod(float64(rotation)*360/signRotations+180+plainSignTurn, 360)
@@ -437,7 +434,7 @@ func (p *Player) useSign(r *world.Region, u *BlockUse) bool {
 	if !ok {
 		return false
 	}
-	if e.hanging && isHangingSignName(u.Item.Name) {
+	if e.hanging && blockfamily.HangingSign.Has(u.Item.Name) {
 		return false
 	}
 	if p.mode() == GameModeAdventure || e.editing() {
