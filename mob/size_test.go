@@ -36,6 +36,9 @@ func TestEyes(t *testing.T) {
 	if e := z.Eyes(); !near(e.Y, 1.71) || e.X != 0 || e.Z != 0 {
 		t.Errorf("zombie eyes %v, want (0, 1.71, 0)", e)
 	}
+	if h := z.EyeHeight(); !near(h, 1.71) {
+		t.Errorf("zombie eye height %v, want 1.71", h)
+	}
 	f := &Mob{typ: entityname.Fox, eye: eyeRatioOf(entityname.Fox)}
 	f.setSize(0.6, 0.7)
 	if e := f.Eyes(); !near(e.Y, 0.63) || !near(e.Z, 0.51) || !near(e.X, 0) {

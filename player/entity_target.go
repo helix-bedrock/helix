@@ -22,6 +22,8 @@ type seenDetail struct {
 	typ  string
 	feet float32
 	mob  bool
+	// eye is how far its eyes are above its feet (EntityTarget.eyeHeight).
+	eye float32
 	// def is a mob's entity file, for its events.
 	def *definition.Definition
 	// items are what it has for hasitem, defs and values its properties for has_property;
@@ -38,6 +40,24 @@ func (t EntityTarget) detail() *seenDetail {
 	}
 	d, _ := t.seen.Detail.(*seenDetail)
 	return d
+}
+
+// eyeHeight is how far the entity's eyes are above its feet: a mob's own eye height, 0 for
+// an entity that is no mob. Runs: the entity's region, or anywhere for one of another region.
+func (t EntityTarget) eyeHeight() float32 {
+	if t.seen != nil {
+		if d := t.detail(); d != nil {
+			return d.eye
+		}
+		return 0
+	}
+	if t.e == nil {
+		return 0
+	}
+	if m, ok := t.e.Owner().(*Mob); ok {
+		return m.m.EyeHeight()
+	}
+	return 0
 }
 
 // position is the entity's position, as Entity.Position.
@@ -79,12 +99,12 @@ func (h *Host) lookAtEntity(e *world.Entity, s *world.Seen, all bool) {
 		// Another entity's, written down before this one.
 		d = nil
 	}
-	name, families := t.Name(), t.families(h)
-	same := d != nil && d.name == name && slices.Equal(d.families, families)
+	name, families, eye := t.Name(), t.families(h), t.eyeHeight()
+	same := d != nil && d.name == name && d.eye == eye && slices.Equal(d.families, families)
 	if same && !all {
 		return
 	}
-	next := seenDetail{name: name, families: families, typ: typ, feet: t.feetOffset(), mob: t.IsMob()}
+	next := seenDetail{name: name, families: families, typ: typ, feet: t.feetOffset(), mob: t.IsMob(), eye: eye}
 	if m, ok := e.Owner().(*Mob); ok {
 		next.def = m.m.Definition()
 	}
