@@ -50,6 +50,21 @@ func runCommandCasesKeeping(t *testing.T, cases []commandCase, setUp func(w *sim
 			t.Error(err)
 		}
 	}()
+	return runCommandCasesWith(ctx, t, w, cases, setUp, id)
+}
+
+// runCommandCasesIn is runCommandCases on a server that runs already, once nobody is on it any more.
+func runCommandCasesIn(t *testing.T, w *sim.World, cases []commandCase) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	defer cancel()
+	runCommandCasesWith(ctx, t, w, cases, func(*sim.World) {}, 0)
+}
+
+// runCommandCasesWith is runCommandCasesKeeping on the server w.
+func runCommandCasesWith(ctx context.Context, t *testing.T, w *sim.World, cases []commandCase, setUp func(w *sim.World), id uint32) []packet.Packet {
+	t.Helper()
+	eventually(t, "everyone who left to be gone", func() bool { return len(w.Server.Players()) == 0 })
 	var lat sim.Latencies
 	b, err := sim.NewBot(ctx, w.Memory, "Probe", 1, &lat, packet.IDCommandOutput, id)
 	if err != nil {
@@ -109,6 +124,40 @@ func runCommandCasesKeeping(t *testing.T, cases []commandCase, setUp func(w *sim
 	return b.Received(id)
 }
 
+// TestCommands runs the tests of commands that leave nothing behind another minds, one after the other on one server, each
+// with a new player, and with the blocks and entities of the one before cleared away. The last ones change the world's rules.
+func TestCommands(t *testing.T) {
+	t.Parallel()
+	w, err := sim.Start(t.Context(), sim.Config{}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := w.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
+	for _, c := range []struct {
+		name string
+		run  func(t *testing.T, w *sim.World)
+	}{
+		{"TagCommand", tagCommand},
+		{"EnchantCommand", enchantCommand},
+		{"ReplaceItemCommand", replaceItemCommand},
+		{"PlayerCommands", playerCommands},
+		{"CommandTorch", commandTorch},
+		{"BlockCommands", blockCommands},
+		{"DamageCommand", damageCommand},
+		{"SpawnPointCommands", spawnPointCommands},
+		{"MobEventCommand", mobEventCommand},
+		{"GameRuleCommands", gameRuleCommands},
+	} {
+		t.Run(c.name, func(t *testing.T) { c.run(t, w) })
+		w.Server.RunCommandAndWait("kill @e[type=!player]")
+		w.Server.RunCommandAndWait("fill -5 88 -5 25 106 25 air")
+	}
+}
+
 // sentAnswer is the answer a player was sent, as commandCase.want writes it.
 func sentAnswer(o *packet.CommandOutput) string {
 	list := make([]command.Message, 0, len(o.OutputMessages))
@@ -118,11 +167,11 @@ func sentAnswer(o *packet.CommandOutput) string {
 	return answerText(list)
 }
 
-// TestBlockCommands runs /setblock, /fill, /clone and the testfor commands against the answers
+// blockCommands runs /setblock, /fill, /clone and the testfor commands against the answers
 // a running BDS gave (block names as Helix writes them).
-func TestBlockCommands(t *testing.T) {
-	t.Parallel()
-	runCommandCases(t, []commandCase{
+func blockCommands(t *testing.T, w *sim.World) {
+	t.Helper()
+	runCommandCasesIn(t, w, []commandCase{
 		{"tp @s 0 100 0", ""},
 		{"setblock 5 100 5 stone", `+setblock.success`},
 		{"setblock 5 100 5 stone", `-setblock.noChange`},
@@ -185,10 +234,10 @@ func TestBlockCommands(t *testing.T) {
 	})
 }
 
-// TestGameRuleCommands runs /gamerule and /daylock against the answers a running BDS gave.
-func TestGameRuleCommands(t *testing.T) {
-	t.Parallel()
-	runCommandCases(t, []commandCase{
+// gameRuleCommands runs /gamerule and /daylock against the answers a running BDS gave.
+func gameRuleCommands(t *testing.T, w *sim.World) {
+	t.Helper()
+	runCommandCasesIn(t, w, []commandCase{
 		{"gamerule keepinventory", `+keepinventory = false`},
 		{"gamerule keepinventory true", `+gamerule.success ["keepinventory" "true"]`},
 		{"gamerule KeepInventory", `+KeepInventory = true`},
@@ -215,11 +264,11 @@ func TestGameRuleCommands(t *testing.T) {
 	})
 }
 
-// TestTagCommand runs /tag and the selector argument tag= against the answers a running BDS
+// tagCommand runs /tag and the selector argument tag= against the answers a running BDS
 // gave (entity names as Helix writes them).
-func TestTagCommand(t *testing.T) {
-	t.Parallel()
-	runCommandCases(t, []commandCase{
+func tagCommand(t *testing.T, w *sim.World) {
+	t.Helper()
+	runCommandCasesIn(t, w, []commandCase{
 		{"tag @s list", `+tag.list.single.empty ["Probe"]`},
 		{"tag @s add alpha", `+tag.add.success.single ["alpha" "Probe"]`},
 		{"tag @s add alpha", `-tag.add.failed`},
@@ -248,11 +297,11 @@ func TestTagCommand(t *testing.T) {
 	})
 }
 
-// TestPlayerCommands runs the commands that show, tell or play something to players, and /xp,
+// playerCommands runs the commands that show, tell or play something to players, and /xp,
 // against the answers a running BDS gave.
-func TestPlayerCommands(t *testing.T) {
-	t.Parallel()
-	runCommandCases(t, []commandCase{
+func playerCommands(t *testing.T, w *sim.World) {
+	t.Helper()
+	runCommandCasesIn(t, w, []commandCase{
 		{"tp @s 0 100 0", ""},
 		{"title @s clear", `+title.success ["Probe"]`},
 		{"title @s title a @s b", `+title.success ["Probe"]`},
@@ -296,10 +345,10 @@ func TestPlayerCommands(t *testing.T) {
 	})
 }
 
-// TestEnchantCommand runs /enchant against the answers a running BDS gave.
-func TestEnchantCommand(t *testing.T) {
-	t.Parallel()
-	runCommandCases(t, []commandCase{
+// enchantCommand runs /enchant against the answers a running BDS gave.
+func enchantCommand(t *testing.T, w *sim.World) {
+	t.Helper()
+	runCommandCasesIn(t, w, []commandCase{
 		{"clear @s", ""},
 		{"enchant @s sharpness 1", `-enchant.noItem ["Probe"]`},
 		{"enchant @s sharpness 9", `-generic.num.tooBig ["9" "5"] | -enchant.invalidLevel ["%enchantment.damage.all" "9"]`},

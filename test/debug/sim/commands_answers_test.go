@@ -65,6 +65,7 @@ func checkAnswer(t *testing.T, p *player.Player, line string, want ...answer) {
 // recorded from BDS 1.26.70, wrong ones among them: every message key, and its words where they say
 // who or what was meant.
 func TestCommandAnswers(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
 	defer cancel()
 	w, alpha := oneOperator(ctx, t)
@@ -122,6 +123,7 @@ func TestCommandAnswers(t *testing.T) {
 // recorded from BDS 1.26.70: every identity the scoreboard tracks for /scoreboard players, a name
 // nobody has for all other commands, so none of them acts on anyone.
 func TestStarTarget(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
 	defer cancel()
 	w, alpha := oneOperator(ctx, t)

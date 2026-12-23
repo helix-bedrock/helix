@@ -20,6 +20,8 @@ const (
 	crashDirEnv = "HELIX_TEST_CRASH_DIR"
 	// crashReady is the line it prints once its machines run.
 	crashReady = "machines run"
+	// crashFound begins the line it prints before that, with the items it found in the world.
+	crashFound = "found"
 )
 
 // crashScene is machines that pass items on over chunk and region borders, a different item in each, and the
@@ -84,11 +86,14 @@ func TestCrashServer(t *testing.T) {
 	if dir == "" {
 		t.Skip("run by TestKilledServer")
 	}
-	_, _, on, off := crashScene()
+	scene, _, on, off := crashScene()
 	w, err := sim.Start(t.Context(), sim.Config{Dir: dir}, 128)
 	if err != nil {
 		t.Fatal(err)
 	}
+	w.Dim.Scheduler().Freeze()
+	fmt.Println(crashFound, itemCounts(midwayState(t.Context(), t, w, scene)))
+	w.Dim.Scheduler().Unfreeze()
 	fmt.Println(crashReady)
 	for {
 		runLines(t, w, on)
@@ -117,26 +122,30 @@ func TestKilledServer(t *testing.T) {
 	w := start()
 	runLines(t, w, scene.start)
 	sprint(t, w.Dim.Scheduler(), 1)
-	if got := itemCounts(midwayState(ctx, t, w, scene)); fmt.Sprint(got) != fmt.Sprint(want) {
-		t.Fatalf("the scene starts with %v, want %v", got, want)
+	check := func(when string, got any) {
+		if fmt.Sprint(got) != fmt.Sprint(want) {
+			t.Errorf("%s: %v, want %v", when, got, want)
+		}
 	}
+	check("before", itemCounts(midwayState(ctx, t, w, scene)))
 	if err := w.Close(); err != nil {
 		t.Fatal(err)
 	}
+	// Each server tells what it found: what the kill before it left.
 	for i := range 4 {
-		runAndKill(ctx, t, "TestCrashServer", dir, time.Duration(700+530*i)*time.Millisecond)
-		w := start()
-		if got := itemCounts(midwayState(ctx, t, w, scene)); fmt.Sprint(got) != fmt.Sprint(want) {
-			t.Errorf("after kill %d: %v, want %v", i, got, want)
-		}
-		if err := w.Close(); err != nil {
-			t.Fatal(err)
-		}
+		found := runAndKill(ctx, t, "TestCrashServer", dir, time.Duration(700+530*i)*time.Millisecond)
+		check(fmt.Sprint("found by server ", i), strings.TrimPrefix(found, crashFound+" "))
+	}
+	w = start()
+	check("after the last kill", itemCounts(midwayState(ctx, t, w, scene)))
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
 	}
 }
 
-// runAndKill runs the server of the test named server in dir and kills it a while after its machines run.
-func runAndKill(ctx context.Context, t *testing.T, server, dir string, after time.Duration) {
+// runAndKill runs the server of the test named server in dir and kills it a while after its machines run. It gives the
+// last line the server printed before that.
+func runAndKill(ctx context.Context, t *testing.T, server, dir string, after time.Duration) (found string) {
 	t.Helper()
 	cmd := exec.CommandContext(ctx, os.Args[0], "-test.run=^"+server+"$") //nolint:gosec // this test binary
 	cmd.Env = append(os.Environ(), crashDirEnv+"="+dir)
@@ -149,7 +158,9 @@ func runAndKill(ctx context.Context, t *testing.T, server, dir string, after tim
 	}
 	ready := false
 	for lines := bufio.NewScanner(out); !ready && lines.Scan(); {
-		ready = lines.Text() == crashReady
+		if ready = lines.Text() == crashReady; !ready {
+			found = lines.Text()
+		}
 	}
 	if ready {
 		time.Sleep(after)
@@ -161,6 +172,7 @@ func runAndKill(ctx context.Context, t *testing.T, server, dir string, after tim
 	if !ready {
 		t.Fatal("the server did not start")
 	}
+	return found
 }
 
 // itemCounts adds up the items of a midwayState, in blocks and lying about.

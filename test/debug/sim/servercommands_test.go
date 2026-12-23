@@ -72,13 +72,13 @@ func TestConsoleBlocks(t *testing.T) {
 	})
 }
 
-// TestCommandTorch checks what a torch set by a command hangs on.
-func TestCommandTorch(t *testing.T) {
-	t.Parallel()
+// commandTorch checks what a torch set by a command hangs on.
+func commandTorch(t *testing.T, w *sim.World) {
+	t.Helper()
 	is := func(z, dir string) commandCase {
 		return commandCase{`testforblock 5 100 ` + z + ` torch ["torch_facing_direction"="` + dir + `"]`, `+testforblock.success ["5" "100" "` + z + `"]`}
 	}
-	runCommandCases(t, []commandCase{
+	runCommandCasesIn(t, w, []commandCase{
 		{"tp @s 0 100 0", ""},
 		{"setblock 6 100 5 stone", ""}, {"setblock 5 100 6 stone", ""},
 		{"setblock 5 100 5 torch", ""}, is("5", "east"),

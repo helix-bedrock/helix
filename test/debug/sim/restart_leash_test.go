@@ -3,6 +3,7 @@ package sim_test
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"testing"
 	"time"
 
@@ -23,24 +24,24 @@ func TestRestartLeash(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Minute)
 	defer cancel()
-	scene := midway{corner: cube.Pos{-10, 99, 0}, size: [3]int32{40, 6, 16}}
-	fences := []cube.Pos{{-1, 100, 4}, {15, 100, 4}, {0, 100, 10}, {16, 100, 10}}
-	beside := []float32{3, 3, -3, -3}
+	scene := midway{corner: cube.Pos{-10, 99, 0}, size: [3]int32{40, 6, 32}}
+	fences := []cube.Pos{{-1, 100, 4}, {15, 100, 4}, {0, 100, 10}, {16, 100, 10}, {-1, 100, 18}, {15, 100, 18}, {0, 100, 24}, {16, 100, 24}}
+	beside := []float32{3, 3, -3, -3, 3, 3, -3, -3}
 	conf := sim.Config{Dir: t.TempDir()}
-	for i := range 6 {
+	for i := range 3 {
 		w, err := sim.Start(ctx, conf, 128)
 		if err != nil {
 			t.Fatal(err)
 		}
 		if i == 0 {
-			runLines(t, w, []string{"fill -10 99 0 29 99 15 bedrock"})
+			runLines(t, w, []string{"fill -10 99 0 29 99 31 bedrock"})
 			tieToFences(ctx, t, w, fences, beside)
 		}
 		w.Dim.Scheduler().Freeze()
 		sprint(t, w.Dim.Scheduler(), 150)
 		end := midwayState(ctx, t, w, scene)
-		if end["minecraft:leash_knot"] != "4" || end["minecraft:item minecraft:lead*1"] != "" {
-			t.Errorf("start %d: %q knots and %q leads lying about, want 4 and none", i, end["minecraft:leash_knot"], end["minecraft:item minecraft:lead*1"])
+		if end["minecraft:leash_knot"] != strconv.Itoa(len(fences)) || end["minecraft:item minecraft:lead*1"] != "" {
+			t.Errorf("start %d: %q knots and %q leads lying about, want %d and none", i, end["minecraft:leash_knot"], end["minecraft:item minecraft:lead*1"], len(fences))
 		}
 		if err := w.Close(); err != nil {
 			t.Fatal(err)

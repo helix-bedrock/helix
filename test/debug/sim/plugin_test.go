@@ -133,6 +133,14 @@ func eventually(t *testing.T, what string, ok func() bool) {
 	}
 }
 
+// passTicks waits until n ticks of the world have gone by.
+func passTicks(t *testing.T, w *sim.World, n int64) {
+	t.Helper()
+	clock := w.Dim.Scheduler()
+	end := clock.CurrentTick() + n
+	eventually(t, "the ticks to go by", func() bool { return clock.CurrentTick() >= end })
+}
+
 // movePlugin refuses moves while told to.
 type movePlugin struct {
 	helix.Plugin

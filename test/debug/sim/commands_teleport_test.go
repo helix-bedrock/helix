@@ -29,5 +29,8 @@ func TestTeleportEntities(t *testing.T) {
 		{"execute in nether run tp @e[type=armor_stand] 0 100 0", `+tp.success.coordinates ["Armor Stand" "0.50" "100.00" "0.50"]`},
 		{"list", ""},
 		{"testfor @e[type=armor_stand]", `-generic.noTargetMatch`},
+		// It arrives once the chunk there is made.
+		{"execute in nether run tp @s 0 100 0", ""},
+		{"testfor @e[type=armor_stand,tag=a]", until + `+testfor.success ["Armor Stand"]`},
 	})
 }

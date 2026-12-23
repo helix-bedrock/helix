@@ -13,11 +13,11 @@ import (
 	"github.com/helix-bedrock/world/cube"
 )
 
-// TestSpawnPointCommands runs /spawnpoint, /clearspawnpoint and /setworldspawn against the
+// spawnPointCommands runs /spawnpoint, /clearspawnpoint and /setworldspawn against the
 // answers a running BDS gave.
-func TestSpawnPointCommands(t *testing.T) {
-	t.Parallel()
-	runCommandCases(t, []commandCase{
+func spawnPointCommands(t *testing.T, w *sim.World) {
+	t.Helper()
+	runCommandCasesIn(t, w, []commandCase{
 		{"tp @s 0 100 0", ""},
 		{"spawnpoint", `+spawnpoint.success.single ["Probe" "0" "100" "0"]`},
 		{"spawnpoint @s ~ ~1 ~", `+spawnpoint.success.single ["Probe" "0" "101" "0"]`},

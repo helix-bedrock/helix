@@ -30,6 +30,7 @@ func TestWitherWalkAwayAndBack(t *testing.T) {
 			t.Error(err)
 		}
 	}()
+	w.Dim.Scheduler().SetTickLength(crashPlayerTick)
 	var lat sim.Latencies
 	b, err := sim.NewBot(ctx, w.Memory, "walker", 1, &lat, packet.IDAddActor, packet.IDSetActorData, packet.IDBossEvent)
 	if err != nil {
@@ -54,7 +55,6 @@ func TestWitherWalkAwayAndBack(t *testing.T) {
 	}
 	eventually(t, "the wither shown", func() bool { n, _, _ := withers(); return n == 1 })
 	_, first, _ := withers()
-	// Its 200 ticks, which take longer than 10 seconds on a busy machine.
 	eventually(t, "the charge-up to end", func() bool {
 		left := int32(-1)
 		for _, pk := range b.Received(packet.IDSetActorData) {
@@ -71,12 +71,12 @@ func TestWitherWalkAwayAndBack(t *testing.T) {
 		onPlayer(ctx, t, w, b, func(p *player.Player) {
 			p.Teleport(p.Dimension(), home.Add(mgl32.Vec3{away, 0, 0}), world.Rotation{})
 		})
-		time.Sleep(8 * time.Second)
+		passTicks(t, w, int64(8*time.Second/world.TickDuration))
 		onPlayer(ctx, t, w, b, func(p *player.Player) { p.Teleport(p.Dimension(), home, world.Rotation{}) })
 		eventually(t, "the wither shown again", func() bool { n, _, _ := withers(); return n >= i+2 })
 		n, rid, meta := withers()
 		t.Logf("%v blocks away, AddActor #%d: key48=%v key105=%v", away, n, meta[protocol.EntityDataKeyInvulnerableTicks], meta[protocol.EntityDataKeySpawningFrames])
-		time.Sleep(3 * time.Second)
+		passTicks(t, w, int64(3*time.Second/world.TickDuration))
 		full := false
 		for _, pk := range b.Received(packet.IDSetActorData)[before:] {
 			d, ok := pk.(*packet.SetActorData)

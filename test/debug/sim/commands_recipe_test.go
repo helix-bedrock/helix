@@ -11,6 +11,7 @@ import (
 
 // TestRecipeCommand checks /recipe's answers and what unlocks recipes, as a running BDS did it.
 func TestRecipeCommand(t *testing.T) {
+	t.Parallel()
 	packets := runCommandCasesKeeping(t, []commandCase{
 		{"gamemode survival", ""},
 		{"clear @s", ""},

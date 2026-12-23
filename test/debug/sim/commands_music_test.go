@@ -48,11 +48,11 @@ func TestMusicCommand(t *testing.T) {
 	}
 }
 
-// TestMobEventCommand checks /mobevent's answers.
-func TestMobEventCommand(t *testing.T) {
-	t.Parallel()
+// mobEventCommand checks /mobevent's answers.
+func mobEventCommand(t *testing.T, w *sim.World) {
+	t.Helper()
 	const dragon = `["%entity.ender_dragon.name" "minecraft:ender_dragon_event"]`
-	runCommandCases(t, []commandCase{
+	runCommandCasesIn(t, w, []commandCase{
 		{"mobevent events_enabled", `+mobevent.eventsEnabledIsTrue`},
 		{"mobevent minecraft:ender_dragon_event", `+mobevent.eventIsTrue ` + dragon},
 		{"mobevent minecraft:ender_dragon_event false", `+mobevent.eventSetToFalse ` + dragon},

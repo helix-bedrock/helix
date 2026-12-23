@@ -9,10 +9,10 @@ import (
 	"github.com/helix-bedrock/protocol/packet"
 )
 
-// TestDamageCommand runs /damage against the answers a running BDS gave.
-func TestDamageCommand(t *testing.T) {
-	t.Parallel()
-	runCommandCases(t, []commandCase{
+// damageCommand runs /damage against the answers a running BDS gave.
+func damageCommand(t *testing.T, w *sim.World) {
+	t.Helper()
+	runCommandCasesIn(t, w, []commandCase{
 		{"tp @s 0 100 0", ""},
 		{"gamemode survival", ""},
 		{"gamerule falldamage false", ""},
@@ -53,10 +53,10 @@ func TestDamageCommand(t *testing.T) {
 	})
 }
 
-// TestReplaceItemCommand runs /replaceitem against the answers a running BDS gave.
-func TestReplaceItemCommand(t *testing.T) {
-	t.Parallel()
-	runCommandCases(t, []commandCase{
+// replaceItemCommand runs /replaceitem against the answers a running BDS gave.
+func replaceItemCommand(t *testing.T, w *sim.World) {
+	t.Helper()
+	runCommandCasesIn(t, w, []commandCase{
 		{"tp @s 0 100 0", ""},
 		{"clear @s", ""},
 		{"replaceitem entity @s slot.hotbar 0 stone 5", `+replaceitem.success.entity ["slot.hotbar" "0" "Probe" "5" "Stone"]`},

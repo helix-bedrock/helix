@@ -17,6 +17,7 @@ import (
 // TestReleasedMobsFreed has cows come and go with their chunks, beside an area that stays loaded
 // with cows of its own: once a chunk is released nothing keeps its cows in memory.
 func TestReleasedMobsFreed(t *testing.T) {
+	t.Parallel()
 	if testing.Short() {
 		t.Skip("loads and releases a crowd of cows")
 	}

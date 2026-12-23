@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"runtime"
+	"sync"
 	"testing"
 	"time"
 
@@ -34,15 +35,26 @@ func TestJoinLeaveChurn(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = stay.Close() }()
+	const together = 10 // how many join at the same time
 	churn := func(from, n int) {
 		t.Helper()
-		for i := from; i < from+n; i++ {
-			b, err := sim.NewBot(ctx, w.Memory, fmt.Sprintf("churn%d", i), 1, &lat)
-			if err != nil {
-				t.Fatal(err)
+		for at := from; at < from+n; at += together {
+			var come sync.WaitGroup
+			for i := at; i < at+together; i++ {
+				come.Go(func() {
+					b, err := sim.NewBot(ctx, w.Memory, fmt.Sprintf("churn%d", i), 1, &lat)
+					if err != nil {
+						t.Error(err)
+						return
+					}
+					if err := b.Close(); err != nil {
+						t.Error(err)
+					}
+				})
 			}
-			if err := b.Close(); err != nil {
-				t.Fatal(err)
+			come.Wait()
+			if t.Failed() {
+				t.FailNow()
 			}
 		}
 		eventually(t, "everyone who left to be gone", func() bool { return w.Server.PlayerCount() == 1 })
