@@ -589,7 +589,7 @@ func (m *matcher) read(sc *Scanner, p param) (reflect.Value, *ParseError) {
 		}
 		return reflect.Value{}, sc.syntaxAt(start)
 	case kindWildcardInt:
-		if w == "*" {
+		if w == wildcard {
 			return reflect.ValueOf(WildcardInt{Any: true}), nil
 		}
 		v, err := strconv.ParseInt(w, 10, 32)
@@ -630,14 +630,10 @@ func (m *matcher) read(sc *Scanner, p param) (reflect.Value, *ParseError) {
 	return reflect.ValueOf(w), nil
 }
 
-// scoreHolders reads "*", a selector or a name as BDS's wildcard target does: a selector
+// scoreHolders reads "*" (in quotes or not), a selector or a name as BDS's wildcard target does: a selector
 // must find someone, a name that is no online player's is a fake player.
 func (m *matcher) scoreHolders(sc *Scanner) (reflect.Value, *ParseError) {
 	sc.skipSpace()
-	if sc.i < len(sc.Line) && sc.Line[sc.i] == '*' && (sc.i+1 == len(sc.Line) || sc.Line[sc.i+1] == ' ') {
-		sc.i++
-		return reflect.ValueOf(ScoreHolders{Wildcard: true}), nil
-	}
 	m.names(sc)
 	if sc.i < len(sc.Line) && sc.Line[sc.i] == '#' {
 		// A name starting with # is a fake player the sidebar hides.
@@ -656,6 +652,9 @@ func (m *matcher) scoreHolders(sc *Scanner) (reflect.Value, *ParseError) {
 	sel, start, err := sc.ReadSelector()
 	if err != nil {
 		return reflect.Value{}, err
+	}
+	if sel.Kind == "" && sel.Name == wildcard {
+		return reflect.ValueOf(ScoreHolders{Wildcard: true}), nil
 	}
 	h := ScoreHolders{Selector: sel}
 	if m.lazy {

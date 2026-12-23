@@ -59,10 +59,11 @@ func (sc *Scanner) ReadText() (string, *ParseError) {
 		}
 		return w, nil
 	}
-	if sc.Line[start] == '*' {
-		sc.i++
+	star := strings.HasPrefix(sc.Line[start:], wildcard)
+	if star {
+		sc.i += len(wildcard)
 	}
-	for sc.i < len(sc.Line) && sc.Line[start] != '*' && (wordByte(sc.Line[sc.i]) || sc.Line[sc.i] == ':' && sc.i > start) {
+	for sc.i < len(sc.Line) && !star && (wordByte(sc.Line[sc.i]) || sc.Line[sc.i] == ':' && sc.i > start) {
 		sc.i++
 	}
 	w := sc.Line[start:sc.i]

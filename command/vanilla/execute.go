@@ -176,10 +176,6 @@ func (x *ExecuteRun) next(ch command.Chain, c *player.ContextSource) {
 func (x *ExecuteRun) eachTarget(c *player.ContextSource, t command.Targets, fn func(t command.Target)) {
 	list := c.Targets(t.Selector)
 	if len(list) == 0 {
-		if t.Selector.Kind == "" {
-			x.Out.Fail(command.KeyNoPlayer)
-			return
-		}
 		x.Out.Fail(command.KeyNoTarget)
 		return
 	}

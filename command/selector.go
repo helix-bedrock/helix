@@ -209,9 +209,8 @@ func (sc *Scanner) name() (string, int, *ParseError) {
 		return name, at, nil
 	}
 	n := wordLen(sc.Line[start:])
-	if sc.Line[start] == '*' {
-		// BDS reads a lone * as a name like any other, which nobody has.
-		n = 1
+	if strings.HasPrefix(sc.Line[start:], wildcard) {
+		n = len(wildcard)
 	} else if !isWord(sc.Line[start : start+n]) {
 		return "", start, sc.tokenError(start)
 	}
@@ -292,6 +291,10 @@ func (sc *Scanner) selectorValue(kind selectorArgKind) (string, bool) {
 		if rest != "" && rest[0] == '"' {
 			w, _, ok := sc.word()
 			return w, ok
+		}
+		if strings.HasPrefix(rest, wildcard) {
+			sc.i += len(wildcard)
+			return wildcard, true
 		}
 		if kind.empty && (rest == "" || rest[0] == ',' || rest[0] == ']') {
 			return "", true

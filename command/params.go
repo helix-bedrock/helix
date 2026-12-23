@@ -146,6 +146,10 @@ type ScoreHolders struct {
 	List []Target
 }
 
+// wildcard is the "*" that stands for all score holders or any number. Everywhere else it is
+// a name like any other, which nobody has.
+const wildcard = "*"
+
 // WildcardInt is a whole number or "*" for any: BDS's wildcard int, as /scoreboard players
 // test takes its bounds.
 type WildcardInt struct {
