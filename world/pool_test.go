@@ -52,7 +52,7 @@ func TestPoolSavesFirst(t *testing.T) {
 	ran, last := 0, 0
 	for x := range int32(moves) {
 		for z := range int32(loads) {
-			p.queue(mcdb.ChunkPos{x, z}, poolJob{fn: func() bool { ran++; return true }, prio: zonePriority(0, 0), load: true})
+			p.queue(mcdb.ChunkPos{x, z}, poolJob{fn: func() { ran++ }, prio: zonePriority(0, 0), load: &chunkLoad{}})
 		}
 		p.do(mcdb.ChunkPos{x, loads}, prioSave, func() { ran++; last = ran })
 	}

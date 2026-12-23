@@ -516,7 +516,7 @@ func (r *Region) release(pos mcdb.ChunkPos) {
 	}
 	delete(r.holds, pos)
 	if l := r.loading[pos]; l != nil {
-		l.drop()
+		r.cancelLoad(pos, l)
 	}
 	if c, ok := r.chunks[pos]; ok {
 		resting := r.restEntities(pos)
@@ -546,13 +546,8 @@ func (r *Region) release(pos mcdb.ChunkPos) {
 	}
 	delete(r.sectionHolds, s)
 	if _, ok := r.sections[s]; ok {
-		maps.DeleteFunc(r.loading, func(pos mcdb.ChunkPos, l *chunkLoad) bool {
-			if r.d.sectionOf(pos) != s {
-				return false
-			}
-			l.drop()
-			return true
-		})
+		// Those still queued were cancelled when their chunks were let go.
+		maps.DeleteFunc(r.loading, func(pos mcdb.ChunkPos, _ *chunkLoad) bool { return r.d.sectionOf(pos) == s })
 		r.d.mu.Lock()
 		delete(r.d.sections, s)
 		delete(r.sections, s)
@@ -567,7 +562,7 @@ func (r *Region) request(pos mcdb.ChunkPos, prio priority) {
 	if _, ok := r.chunks[pos]; ok || !r.owns(pos) {
 		return
 	}
-	if l := r.loading[pos]; l != nil && l.keep() {
+	if r.loading[pos] != nil {
 		r.d.pool.raise(pos, prio)
 		return
 	}
@@ -576,7 +571,7 @@ func (r *Region) request(pos mcdb.ChunkPos, prio priority) {
 
 // startLoad has a worker load the chunk at pos for the region.
 func (r *Region) startLoad(pos mcdb.ChunkPos, prio priority) {
-	l := new(chunkLoad)
+	l := &chunkLoad{whole: true}
 	r.loading[pos] = l
 	r.d.poolLoad(pos, prio, l)
 }

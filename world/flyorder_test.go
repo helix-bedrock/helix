@@ -235,13 +235,13 @@ func TestPoolReorder(t *testing.T) {
 	p.do(mcdb.ChunkPos{9, 9}, prioNeeded, func() { close(running); <-hold })
 	<-running
 	var got []string
-	add := func(x int32, name string, prio priority, load bool) {
-		p.queue(mcdb.ChunkPos{x, 0}, poolJob{fn: func() bool { got = append(got, name); return true }, prio: prio, load: load})
+	add := func(x int32, name string, prio priority, load *chunkLoad) {
+		p.queue(mcdb.ChunkPos{x, 0}, poolJob{fn: func() { got = append(got, name) }, prio: prio, load: load})
 	}
-	add(1, "behind", zonePriority(maxTurn, 1), true)
-	add(2, "ahead", zonePriority(maxTurn, 60), true)
-	add(3, "shared", zonePriority(maxTurn, 4), true)
-	add(4, "entity", prioNeeded, false)
+	add(1, "behind", zonePriority(maxTurn, 1), &chunkLoad{})
+	add(2, "ahead", zonePriority(maxTurn, 60), &chunkLoad{})
+	add(3, "shared", zonePriority(maxTurn, 4), &chunkLoad{})
+	add(4, "entity", prioNeeded, nil)
 	p.reorder([]loadOrder{
 		{pos: mcdb.ChunkPos{1, 0}, prio: zonePriority(maxTurn, 50)},
 		{pos: mcdb.ChunkPos{2, 0}, prio: zonePriority(maxTurn, 2)},

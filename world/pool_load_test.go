@@ -68,3 +68,68 @@ func TestPassedChunksNotLoaded(t *testing.T) {
 		return left == 0
 	})
 }
+
+// TestLeftChunksLeaveQueue flies a player past new land while no chunk is made: what is queued must
+// be only what somebody waits for, the chunks a ticket holds and those another player on the way
+// sees included, however far the flight went. Then all of that must come, and nothing else.
+func TestLeftChunksLeaveQueue(t *testing.T) {
+	const radius, moves = 8, 200
+	gen := &gateGenerator{open: make(chan struct{})}
+	d, db := openDimWith(t, vanillaRegistry(t), t.TempDir(), func(c *Config) {
+		c.Generator, c.Workers, c.DiscardGenerated = gen, 1, true
+	})
+	defer func() { _ = db.Close() }()
+	defer func() { _ = d.Close() }()
+	v, stands := d.AddViewer(func(packet.Packet) {}, func() {}), d.AddViewer(func(packet.Packet) {}, func() {})
+	defer v.Close()
+	defer stands.Close()
+	stood, held := mcdb.ChunkPos{0, moves / 2}, mcdb.ChunkPos{0, moves / 4}
+	stands.Move(stood, radius)
+	defer d.KeepLoaded(Chunks(held), true).Release()
+	var at mcdb.ChunkPos
+	for range moves {
+		at[1]++
+		v.Move(at, radius)
+		waitFor(t, "the move", func() bool {
+			got := make(chan bool, 1)
+			d.postViewer(v, func(*Region) { got <- v.lastCentre == at })
+			return <-got
+		})
+	}
+	queued := func() (n int) {
+		d.pool.mu.Lock()
+		defer d.pool.mu.Unlock()
+		return len(d.pool.chains)
+	}
+	// Both views, with the ring held around a zone, the ticket, and the one the worker has begun.
+	most := 2*len(chunksInRadius(nil, at, radius+2)) + 2
+	t.Logf("%d chunks queued after %d moves", queued(), moves)
+	if n := queued(); n > most {
+		t.Errorf("%d chunks queued after %d moves, want at most %d", n, moves, most)
+	}
+	close(gen.open)
+	<-v.Ready()
+	<-stands.Ready()
+	runAt(t, d, held, func(*Region) {})
+	for _, one := range []struct {
+		v  *Viewer
+		at mcdb.ChunkPos
+	}{{v, at}, {stands, stood}} {
+		waitFor(t, "the view to be sent", func() bool {
+			whole := make(chan bool, 1)
+			d.postViewer(one.v, func(r *Region) {
+				whole <- !slices.ContainsFunc(chunksInRadius(nil, one.at, radius), func(pos mcdb.ChunkPos) bool {
+					sent, _, _ := r.ViewerChunkZone(one.v, pos)
+					return !sent
+				})
+			})
+			return <-whole
+		})
+	}
+	waitFor(t, "the queue to empty", func() bool { return queued() == 0 })
+	gen.mu.Lock()
+	defer gen.mu.Unlock()
+	if len(gen.order) > most {
+		t.Errorf("%d chunks were made, want at most %d", len(gen.order), most)
+	}
+}

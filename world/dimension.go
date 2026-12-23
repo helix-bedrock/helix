@@ -457,7 +457,8 @@ func (d *Dimension) want(pos mcdb.ChunkPos, v *Viewer) {
 
 // unwant takes v off the players waiting for the chunk at pos: it left
 // their view before the chunk came. A view-only load nobody waits for any
-// more is skipped (wanted).
+// more leaves the queue: a player that flies past a view's worth of chunks would otherwise make
+// the workers make every chunk on the way, long after it left them.
 func (d *Dimension) unwant(pos mcdb.ChunkPos, v *Viewer) {
 	d.loadMu.Lock()
 	defer d.loadMu.Unlock()
@@ -465,17 +466,18 @@ func (d *Dimension) unwant(pos mcdb.ChunkPos, v *Viewer) {
 	if i := slices.Index(vs, v); i >= 0 {
 		vs = slices.Delete(vs, i, i+1)
 	}
-	if len(vs) == 0 {
-		delete(d.waiters, pos)
+	if len(vs) > 0 {
+		d.waiters[pos] = vs
 		return
 	}
-	d.waiters[pos] = vs
+	delete(d.waiters, pos)
+	if d.pool.cancel(pos, func(l *chunkLoad) bool { return !l.whole }) {
+		delete(d.pending, pos)
+	}
 }
 
 // wanted reports whether a player still waits for the chunk at pos, and if
-// not, forgets the request, so a player asking later starts a new one. A
-// player that walks fast past a view's worth of chunks would otherwise make
-// the workers read every chunk on the way, long after it left them.
+// not, forgets the request, so a player asking later starts a new one.
 func (d *Dimension) wanted(pos mcdb.ChunkPos) bool {
 	d.loadMu.Lock()
 	defer d.loadMu.Unlock()
@@ -545,19 +547,16 @@ func (d *Dimension) encodedUnloaded(c *Chunk, nc *NetChunk, version uint64) {
 // poolLoad queues a load of the chunk at pos: whole as load l for a region that holds it, or
 // with a nil l only as far as players are shown it.
 func (d *Dimension) poolLoad(pos mcdb.ChunkPos, prio priority, l *chunkLoad) {
-	d.pool.queue(pos, poolJob{prio: prio, load: true, fn: func() (worked bool) {
+	if l == nil {
+		l = &chunkLoad{}
+	}
+	d.pool.queue(pos, poolJob{prio: prio, load: l, fn: func() {
 		defer d.sched.recovered(d.log)
-		switch {
-		case l != nil && l.start():
+		if l.whole {
 			d.load(pos, l)
-		case l != nil:
-			return d.skipLoad(pos, l)
-		case d.wanted(pos):
+		} else if d.wanted(pos) {
 			d.loadView(pos)
-		default:
-			return false
 		}
-		return true
 	}})
 }
 
@@ -574,10 +573,7 @@ func (d *Dimension) load(pos mcdb.ChunkPos, l *chunkLoad) {
 	}
 	if errors.Is(err, mcdb.ErrUnsaved) {
 		// The region keeps waiting for it: loading anything else would show old data.
-		time.AfterFunc(unsavedLoadRetry, func() {
-			l.again()
-			d.poolLoad(pos, prioNeeded, l)
-		})
+		time.AfterFunc(unsavedLoadRetry, func() { d.poolLoad(pos, prioNeeded, l) })
 		return
 	}
 	discard := false
