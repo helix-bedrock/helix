@@ -15,10 +15,13 @@ import (
 // seconds to read holds up only its own jobs. Queues never block the caller:
 // the tick never waits for a worker.
 type pool struct {
-	mu     sync.Mutex
-	cond   *sync.Cond
-	ready  chainHeap
-	chains map[mcdb.ChunkPos]*chain
+	mu   sync.Mutex
+	cond *sync.Cond
+	// ready is the chains to run but for those whose turn is that of a save, which are in saves.
+	ready, saves chainHeap
+	// savesRun is how many saves ran since the last other job (savesPerJob).
+	savesRun int
+	chains   map[mcdb.ChunkPos]*chain
 	// fifo is the ready chains in the order they became ready (with stale
 	// entries left behind, recognised by seq): every oldestEvery-th pick
 	// takes the oldest, so far chunks are never starved.
@@ -43,7 +46,8 @@ const (
 	// prioSave is the save of a chunk: the periodic one, that of one unloading and of Close. It is a
 	// small part of the work of making a chunk, and the copy to be saved takes memory until it is
 	// done: behind the loads, copies would pile up for as long as players fly over new land, and
-	// the turns of the oldest load would go to them (every chunk made is saved soon after).
+	// the turns of the oldest load would go to them (every chunk made is saved soon after). They
+	// run before the loads, but only savesPerJob of them in a row.
 	prioSave
 	// prioNeeded is work something waits on to go on: chunks tickets and RunAt hold loaded and
 	// block entities being opened.
@@ -72,6 +76,12 @@ func behind(turn, dist2 int64) priority {
 // noPriority is below every other: that of a chain without jobs.
 const noPriority priority = -1 << 62
 
+// savesPerJob is how many saves may run for each load or other job that waits behind them. A chunk
+// flown over is saved twice, when it was made and as it unloads: twice that keeps the copies from
+// piling up, while a burst, such as every chunk changed at once or many players leaving, holds
+// each load up for no more than these few.
+const savesPerJob = 4
+
 // oldestEvery is how often a worker takes the oldest ready chain instead of
 // the most urgent.
 const oldestEvery = 8
@@ -84,7 +94,7 @@ type chain struct {
 	// of the same chunk must run first, so it runs as urgently.
 	prio priority
 	busy bool
-	// idx is its place in the ready heap, -1 when not in it; seq when it
+	// idx is its place in its heap (pool.heapOf), -1 when in none; seq when it
 	// entered it.
 	idx int
 	seq uint64
@@ -160,12 +170,32 @@ func (p *pool) raiseLocked(c *chain, prio priority) {
 	for i := range c.jobs {
 		c.jobs[i].prio = max(c.jobs[i].prio, prio)
 	}
-	if prio <= c.prio {
-		return
+	if prio > c.prio {
+		p.moveLocked(c, prio)
 	}
-	c.prio = prio
-	if c.idx >= 0 {
-		heap.Fix(&p.ready, c.idx)
+}
+
+// heapOf is the heap a chain of priority prio waits in.
+func (p *pool) heapOf(prio priority) *chainHeap {
+	if prio == prioSave {
+		return &p.saves
+	}
+	return &p.ready
+}
+
+// moveLocked gives c the priority prio, and the place in the queue that goes with it.
+func (p *pool) moveLocked(c *chain, prio priority) {
+	from, to := p.heapOf(c.prio), p.heapOf(prio)
+	switch {
+	case c.idx < 0:
+		c.prio = prio
+	case from == to:
+		c.prio = prio
+		heap.Fix(from, c.idx)
+	default:
+		heap.Remove(from, c.idx)
+		c.prio = prio
+		p.push(c)
 	}
 }
 
@@ -198,12 +228,8 @@ func (p *pool) settleLocked(c *chain) {
 	for i := range c.jobs {
 		top = max(top, c.jobs[i].prio)
 	}
-	if top == c.prio {
-		return
-	}
-	c.prio = top
-	if c.idx >= 0 {
-		heap.Fix(&p.ready, c.idx)
+	if top != c.prio {
+		p.moveLocked(c, top)
 	}
 }
 
@@ -224,7 +250,7 @@ func (p *pool) cancel(pos mcdb.ChunkPos, over func(*chunkLoad) bool) bool {
 	case len(c.jobs) > 0:
 		p.settleLocked(c)
 	case !c.busy: // or the worker on it forgets it (finished)
-		heap.Remove(&p.ready, c.idx)
+		heap.Remove(p.heapOf(c.prio), c.idx)
 		p.forget(c)
 	}
 	return true
@@ -245,18 +271,26 @@ func (p *pool) newChain(pos mcdb.ChunkPos) *chain {
 func (p *pool) push(c *chain) {
 	p.seq++
 	c.seq = p.seq
-	heap.Push(&p.ready, c)
-	p.fifo = append(p.fifo, fifoEntry{c: c, seq: c.seq})
+	heap.Push(p.heapOf(c.prio), c)
+	if c.prio != prioSave {
+		p.fifo = append(p.fifo, fifoEntry{c: c, seq: c.seq})
+	}
 }
 
-// next takes the chain to run next. Under p.mu, with p.ready not empty.
+// queued is how many chains wait to run.
+func (p *pool) queued() int { return p.ready.Len() + p.saves.Len() }
+
+// next takes the chain to run next. Under p.mu, with one queued.
 func (p *pool) next() *chain {
 	// A save is no turn: the loads it runs before would lose more of theirs to the oldest one.
-	turn := p.ready[0].prio != prioSave
-	if turn {
-		p.picks++
+	if p.saves.Len() > 0 && (p.ready.Len() == 0 || p.ready[0].prio < prioSave && p.savesRun < savesPerJob) {
+		p.savesRun++
+		c, _ := heap.Pop(&p.saves).(*chain)
+		return c
 	}
-	if turn && p.picks%oldestEvery == 0 {
+	p.savesRun = 0
+	p.picks++
+	if p.picks%oldestEvery == 0 {
 		for len(p.fifo) > 0 {
 			f := p.fifo[0]
 			p.fifo[0] = fifoEntry{}
@@ -300,10 +334,10 @@ func (p *pool) run() {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	for {
-		for p.ready.Len() == 0 && (!p.closed || !p.idleLocked()) {
+		for p.queued() == 0 && (!p.closed || !p.idleLocked()) {
 			p.cond.Wait()
 		}
-		if p.ready.Len() == 0 {
+		if p.queued() == 0 {
 			p.cond.Broadcast()
 			return
 		}

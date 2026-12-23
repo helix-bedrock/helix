@@ -58,8 +58,8 @@ func TestPoolSavesFirst(t *testing.T) {
 	}
 	close(hold)
 	p.close()
-	// Every oldestEvery-th job is the oldest load.
-	if most := moves + moves/(oldestEvery-1) + 1; last > most {
+	// One load runs for each savesPerJob of them.
+	if most := moves + moves/savesPerJob + 1; last > most {
 		t.Errorf("the last of %d saves was job %d, want at most %d", moves, last, most)
 	}
 }
@@ -93,5 +93,35 @@ func TestSavesTakeNoTurns(t *testing.T) {
 	p.close()
 	if most := waiting*oldestEvery + 1; last > most {
 		t.Errorf("the last of the %d loads that waited longest was load %d, want at most %d", waiting, last, most)
+	}
+}
+
+// TestSaveBurstLetsLoadsRun has many chunks saved at once, as when all of them changed or many
+// players leave: the loads asked for after that must run in between, savesPerJob saves for each, and
+// what a tick waits for before all of them.
+func TestSaveBurstLetsLoadsRun(t *testing.T) {
+	const saves, loads = 1000, 20
+	p := newPool(1)
+	hold, running := make(chan struct{}), make(chan struct{})
+	p.do(mcdb.ChunkPos{-1, -1}, prioNeeded, func() { close(running); <-hold })
+	<-running
+	ran, last, needed := 0, 0, 0
+	for x := range int32(saves) {
+		p.do(mcdb.ChunkPos{x, 0}, prioSave, func() { ran++ })
+	}
+	for x := range int32(loads) {
+		p.queue(mcdb.ChunkPos{x, 1}, poolJob{fn: func() { ran++; last = ran }, prio: viewPriority(1, 0), load: &chunkLoad{}})
+	}
+	p.do(mcdb.ChunkPos{0, 2}, prioNeeded, func() { ran++; needed = ran })
+	close(hold)
+	p.close()
+	if most := loads*(savesPerJob+1) + 1; last > most {
+		t.Errorf("the last of %d loads was job %d behind %d saves, want at most %d", loads, last, saves, most)
+	}
+	if needed != 1 {
+		t.Errorf("what a tick waits for was job %d, want the first", needed)
+	}
+	if ran != saves+loads+1 {
+		t.Errorf("%d jobs ran, want %d", ran, saves+loads+1)
 	}
 }
