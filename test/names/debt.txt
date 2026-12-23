@@ -2,7 +2,7 @@
 # only go down (test/names). A line with a reason is fine as it is; the others are still to be done.
 . 3
 actor/mob 76
-actor/player 706
+actor/player 610
 actor/projectile 9
 block/circuit 38
 cmd/helix 83 # names of arguments, each written once where the argument is declared; titles of menus; the tags of the chest bomb's books

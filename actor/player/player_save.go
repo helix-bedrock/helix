@@ -17,13 +17,13 @@ func (p *Player) load() (pos mgl32.Vec3, rot world.Rotation, ok bool, err error)
 		return pos, rot, false, err
 	}
 	p.saved = data
-	if id, isInt := data["DimensionId"].(int32); isInt {
+	if id, isInt := data[nbtkey.PlayerDimension].(int32); isInt {
 		if d := p.s.dimension(mcdb.Dimension(id)); d != nil {
 			p.dim = d
 		}
 	}
 	p.reseatTicks = reseatTicks
-	if mode, isInt := data["PlayerGameMode"].(int32); isInt {
+	if mode, isInt := data[nbtkey.PlayerGameMode].(int32); isInt {
 		p.gameMode = mode
 	}
 	p.abilities.load(data)
@@ -151,12 +151,12 @@ func (p *Player) fillSaveData(data map[string]any, pos mgl32.Vec3, rot world.Rot
 	}
 	data[nbtkey.Pos] = []float32{pos[0], pos[1], pos[2]}
 	data[nbtkey.Rotation] = []float32{rot.Yaw, rot.Pitch}
-	data["DimensionId"] = p.s.dimensionID(dim)
+	data[nbtkey.PlayerDimension] = p.s.dimensionID(dim)
 	data[nbtkey.UniqueID] = p.uniqueID
 	if p.entity != nil {
 		p.entity.SaveTags(data)
 	}
-	data["PlayerGameMode"] = p.gameMode
+	data[nbtkey.PlayerGameMode] = p.gameMode
 	p.abilities.save(data)
 	p.attributes.save(data)
 	p.saveEffects(data)

@@ -361,6 +361,8 @@ type gameplay struct {
 	notReplacedBy map[string]map[string]bool
 	// placement is helix-data's blocks.json (placement).
 	placement map[string]data.Placement
+	// explorers are helix-data's kinds of explorer maps.
+	explorers []data.ExplorerMap
 	// combat is helix-data's item_combat table of items.json.
 	combat *combatTable
 	// kinetic is each item's minecraft:kinetic_weapon, piercing its minecraft:piercing_weapon,
@@ -675,6 +677,10 @@ func (s *Setup) freezeGameplay() (*gameplay, error) {
 	if err != nil {
 		return nil, err
 	}
+	explorers, err := data.ReadExplorerMaps()
+	if err != nil {
+		return nil, err
+	}
 	placement, err := data.PlacementData()
 	if err != nil {
 		return nil, err
@@ -721,6 +727,7 @@ func (s *Setup) freezeGameplay() (*gameplay, error) {
 		replaceables:   set(bp.Replaceable),
 		notReplacedBy:  map[string]map[string]bool{},
 		placement:      placement,
+		explorers:      explorers,
 		banners:        gs.banners,
 		motives:        gs.motives,
 		dropRules:      gs.dropRules,

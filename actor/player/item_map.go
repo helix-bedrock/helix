@@ -250,25 +250,25 @@ func decodeMap(id int64, raw []byte) (*mapData, error) {
 		return nil, err
 	}
 	d := &mapData{id: id, parent: -1, tracked: map[int64]*mapTracked{}}
-	if v, ok := m["parentMapId"].(int64); ok {
+	if v, ok := m[nbtkey.MapParentID].(int64); ok {
 		d.parent = v
 	}
-	if v, ok := m["dimension"].(uint8); ok {
+	if v, ok := m[nbtkey.MapDimension].(uint8); ok {
 		d.dim = mcdb.Dimension(v)
 	}
-	d.x, _ = m["xCenter"].(int32)
-	d.z, _ = m["zCenter"].(int32)
-	d.scale, _ = m["scale"].(uint8)
+	d.x, _ = m[nbtkey.MapCentreX].(int32)
+	d.z, _ = m[nbtkey.MapCentreZ].(int32)
+	d.scale, _ = m[nbtkey.MapScale].(uint8)
 	d.scale = min(d.scale, mapMaxScale)
-	b, _ := m["unlimitedTracking"].(uint8)
+	b, _ := m[nbtkey.MapUnlimitedTracking].(uint8)
 	d.unlimited = b != 0
-	b, _ = m["fullyExplored"].(uint8)
+	b, _ = m[nbtkey.MapFullyExplored].(uint8)
 	d.explored = b != 0
-	b, _ = m["mapLocked"].(uint8)
+	b, _ = m[nbtkey.MapLocked].(uint8)
 	d.locked = b != 0
-	d.kept, _ = m["decorations"].([]any)
+	d.kept, _ = m[nbtkey.MapDecorations].([]any)
 	d.marks = readMapMarks(d.kept)
-	if c, ok := m["colors"].([mapPixels * 4]byte); ok {
+	if c, ok := m[nbtkey.MapColors].([mapPixels * 4]byte); ok {
 		for i := range d.pixels {
 			d.pixels[i] = uint32(c[4*i]) | uint32(c[4*i+1])<<8 | uint32(c[4*i+2])<<16 | uint32(c[4*i+3])<<24
 		}

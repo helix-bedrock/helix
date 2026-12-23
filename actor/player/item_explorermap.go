@@ -3,13 +3,16 @@ package player
 import (
 	"errors"
 	"math"
-	"strings"
+	"slices"
 	"time"
 
+	"github.com/helix-bedrock/helix-data/data"
+	"github.com/helix-bedrock/helix-data/identifier"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // Explorer maps: the maps loot tables and cartographers give (exploration_map), which lead to
@@ -19,27 +22,9 @@ import (
 // background, where BDS stops the server for the search. Checked against the maps of a BDS
 // world: target, centre, marker and every pixel.
 
-// explorerMap is one destination of exploration_map.
-type explorerMap struct {
-	// meta is the item's aux value, which gives it its name and icon.
-	meta int16
-	// marker is the target's decoration type.
-	marker byte
-	// structure is the structure searched for, and tag a tag the biome where it starts must
-	// have, empty for any.
-	structure, tag string
-	// newChunks passes over structures starting in chunks the world already has.
-	newChunks bool
-	// radius is how many placement cells out the search goes.
-	radius int32
-}
-
 const (
 	// explorerMapScale is an explorer map's scale: 4 blocks a pixel.
 	explorerMapScale = 2
-	// explorerRadius and explorerCampRadius are the searches' reach.
-	explorerRadius     = 100
-	explorerCampRadius = 50
 	// explorerTargetY is the height BDS gives the target of a structure that is not a
 	// jigsaw one.
 	explorerTargetY = 64
@@ -53,61 +38,29 @@ const (
 	chunkKnownWait = time.Second
 )
 
-// explorerMaps are BDS's destinations by name, without the namespace.
-var explorerMaps = map[string]explorerMap{
-	"monument":            {3, protocol.MapDecorationTypeMonument, "minecraft:monument", "", true, explorerRadius},
-	"mansion":             {4, protocol.MapDecorationTypeMansion, "minecraft:mansion", "", true, explorerRadius},
-	"buried_treasure":     {5, protocol.MapDecorationTypeCrossWhite, "minecraft:buried_treasure", "", true, explorerRadius},
-	"village_snowy":       {7, protocol.MapDecorationTypeVillageSnowy, "minecraft:village", "frozen", false, explorerRadius},
-	"village_taiga":       {8, protocol.MapDecorationTypeVillageTaiga, "minecraft:village", "taiga", false, explorerRadius},
-	"village_plains":      {9, protocol.MapDecorationTypeVillagePlains, "minecraft:village", "plains", false, explorerRadius},
-	"village_savanna":     {10, protocol.MapDecorationTypeVillageSavanna, "minecraft:village", "savanna", false, explorerRadius},
-	"village_desert":      {11, protocol.MapDecorationTypeVillageDesert, "minecraft:village", "desert", false, explorerRadius},
-	"jungle_temple":       {12, protocol.MapDecorationTypeJungleTemple, "minecraft:temple", "jungle", false, explorerRadius},
-	"swamp_hut":           {13, protocol.MapDecorationTypeWitchHut, "minecraft:temple", "swamp", false, explorerRadius},
-	"trial_chambers":      {14, protocol.MapDecorationTypeTrialChambers, "minecraft:trial_chambers", "", true, explorerRadius},
-	"buried_ancient_city": {23, protocol.MapDecorationTypeBuriedAncientCity, "minecraft:ancient_city", "", true, explorerRadius},
-	"buried_mineshaft":    {24, protocol.MapDecorationTypeBuriedMineshaft, "minecraft:mineshaft", "", true, explorerRadius},
-	"desert_pyramid":      {25, protocol.MapDecorationTypeDesertPyramid, "minecraft:temple", "desert", true, explorerRadius},
-	"warm_ocean_ruins":    {26, protocol.MapDecorationTypeWarmOceanRuins, "minecraft:ruins", "temperate_ocean", true, explorerRadius},
-
-	"abandoned_camp_bamboo_jungle":            campMap(15, "bamboo_jungle", "bamboo"),
-	"abandoned_camp_birch_forest":             campMap(16, "birch_forest", "birch"),
-	"abandoned_camp_cherry_grove":             campMap(17, "cherry_grove", "cherry_grove"),
-	"abandoned_camp_dappled_forest":           campMap(18, "dappled_forest", "dappled_forest"),
-	"abandoned_camp_extreme_hills_plus_trees": campMap(19, "extreme_hills_plus_trees", "extreme_hills"),
-	"abandoned_camp_flower_forest":            campMap(20, "flower_forest", "flower_forest"),
-	"abandoned_camp_pale_garden":              campMap(21, "pale_garden", "pale_garden"),
-	"abandoned_camp_swampland":                campMap(22, "swampland", "swamp"),
-}
-
-// campMap is the map to an abandoned camp of a biome.
-func campMap(meta int16, camp, tag string) explorerMap {
-	return explorerMap{meta, protocol.MapDecorationTypeAbandonedCamp, "minecraft:abandoned_camp_" + camp, tag, true, explorerCampRadius}
+// explorerMap finds the first kind of explorer map that fits.
+func (s *Host) explorerMap(fits func(e data.ExplorerMap) bool) (data.ExplorerMap, bool) {
+	i := slices.IndexFunc(s.game.explorers, fits)
+	if i < 0 {
+		return data.ExplorerMap{}, false
+	}
+	return s.game.explorers[i], true
 }
 
 // explorerMapByMeta finds the destination of a map item's aux value.
-func explorerMapByMeta(meta int16) (explorerMap, bool) {
-	for _, e := range explorerMaps {
-		if e.meta == meta {
-			return e, true
-		}
-	}
-	return explorerMap{}, false
+func (s *Host) explorerMapByMeta(meta int16) (data.ExplorerMap, bool) {
+	return s.explorerMap(func(e data.ExplorerMap) bool { return e.Meta == meta })
 }
 
 // explorerMapItem turns a map item into the explorer map to a destination, to be made when a
 // player carries it. An unknown destination leaves the item as it is.
 func (s *Host) explorerMapItem(st ItemStack, destination string) ItemStack {
-	name := strings.TrimPrefix(destination, "minecraft:")
-	if name == "buriedtreasure" {
-		name = "buried_treasure"
-	}
-	e, ok := explorerMaps[name]
+	name := identifier.Short(destination)
+	e, ok := s.explorerMap(func(e data.ExplorerMap) bool { return name == e.Name || name != "" && name == e.OldName })
 	if !ok || !st.isMap() || s.maps == nil {
 		return st
 	}
-	st.Meta = e.meta
+	st.Meta = e.Meta
 	st = withTag(st, mapTagPlayers, uint8(1))
 	// An ID of its own keeps two maps from stacking before they are made.
 	st = withTag(st, mapTagUUID, s.newMapID())
@@ -118,7 +71,7 @@ func (s *Host) explorerMapItem(st ItemStack, destination string) ItemStack {
 // map is empty until the search for its target, in the background, ends.
 func (s *Host) makeExplorerMap(st ItemStack, at cube.Pos) ItemStack {
 	st = withTag(st, mapTagRegenerate, nil)
-	e, ok := explorerMapByMeta(st.Meta)
+	e, ok := s.explorerMapByMeta(st.Meta)
 	if !ok || s.overworld == nil {
 		return st
 	}
@@ -137,20 +90,20 @@ func (s *Host) makeExplorerMap(st ItemStack, at cube.Pos) ItemStack {
 
 // exploreMap finds an explorer map's target from block at, moves the map to it, marks it and
 // draws the biomes. all is the map in every scale. Runs: its own goroutine.
-func (s *Host) exploreMap(g world.ExplorerMapper, all [mapMaxScale + 1]*mapData, e explorerMap, at cube.Pos) {
+func (s *Host) exploreMap(g world.ExplorerMapper, all [mapMaxScale + 1]*mapData, e data.ExplorerMap, at cube.Pos) {
 	defer func() {
 		if r := recover(); r != nil {
-			s.log.Error("explorer map", "structure", e.structure, "panic", r)
+			s.log.Error("explorer map", "structure", e.Structure, "panic", r)
 		}
 	}()
 	var skip func(cx, cz int32) bool
-	if e.newChunks {
+	if e.NewChunks {
 		skip = func(cx, cz int32) bool { return chunkKnown(s.overworld, mcdb.ChunkPos{cx, cz}) }
 	}
-	target, found := g.LocateTagged(e.structure, e.tag, e.radius, int32(at[0]), int32(at[2]), skip) //nolint:gosec // block coordinates fit
+	target, found := g.LocateTagged(e.Structure, e.BiomeTag, e.Radius, int32(at[0]), int32(at[2]), skip) //nolint:gosec // block coordinates fit
 	if found {
 		at = target.Pos
-		if e.marker != protocol.MapDecorationTypeAbandonedCamp && e.marker != protocol.MapDecorationTypeTrialChambers {
+		if e.Marker != protocol.MapDecorationTypeAbandonedCamp && e.Marker != protocol.MapDecorationTypeTrialChambers {
 			at[1] = explorerTargetY
 		}
 	}
@@ -169,7 +122,7 @@ func (s *Host) exploreMap(g world.ExplorerMapper, all [mapMaxScale + 1]*mapData,
 	defer d.mu.Unlock()
 	d.drawPreview(preview)
 	if found {
-		d.addMark(protocol.BlockPos{int32(at[0]), int32(at[1]), int32(at[2])}, e.marker) //nolint:gosec // block coordinates fit
+		d.addMark(protocol.BlockPos{int32(at[0]), int32(at[1]), int32(at[2])}, e.Marker) //nolint:gosec // block coordinates fit
 	}
 	d.dirty = true
 	for _, t := range d.tracked {
@@ -214,11 +167,11 @@ func (d *mapData) addMark(block protocol.BlockPos, kind byte) {
 		Type: kind, Rotation: mapMarkFacing, X: x, Y: y, Colour: mapMarkerWhite,
 	}})
 	d.kept = append(d.kept, map[string]any{
-		"data": map[string]any{
-			"rot": int32(mapMarkFacing), "type": int32(kind), "x": int32(int8(x)), "y": int32(int8(y)), //nolint:gosec // the signed byte it is
+		nbtkey.MapDecorationData: map[string]any{
+			nbtkey.MapMarkRotation: int32(mapMarkFacing), nbtkey.MapMarkType: int32(kind), nbtkey.MapMarkX: int32(int8(x)), nbtkey.MapMarkY: int32(int8(y)), //nolint:gosec // the signed byte it is
 		},
-		"key": map[string]any{
-			"blockX": block[0], "blockY": block[1], "blockZ": block[2], "type": int32(protocol.MapObjectTypeBlock),
+		nbtkey.MapDecorationKey: map[string]any{
+			nbtkey.MapMarkBlockX: block[0], nbtkey.MapMarkBlockY: block[1], nbtkey.MapMarkBlockZ: block[2], nbtkey.MapMarkType: int32(protocol.MapObjectTypeBlock),
 		},
 	})
 }
@@ -228,9 +181,9 @@ func readMapMarks(kept []any) []mapMark {
 	var out []mapMark
 	for _, v := range kept {
 		m, _ := v.(map[string]any)
-		key, _ := m["key"].(map[string]any)
-		data, _ := m["data"].(map[string]any)
-		if t, ok := key["type"].(int32); !ok || t != protocol.MapObjectTypeBlock || data == nil {
+		key, _ := m[nbtkey.MapDecorationKey].(map[string]any)
+		look, _ := m[nbtkey.MapDecorationData].(map[string]any)
+		if t, ok := key[nbtkey.MapMarkType].(int32); !ok || t != protocol.MapObjectTypeBlock || look == nil {
 			continue
 		}
 		num := func(from map[string]any, name string) int32 {
@@ -238,10 +191,10 @@ func readMapMarks(kept []any) []mapMark {
 			return n
 		}
 		out = append(out, mapMark{
-			block: protocol.BlockPos{num(key, "blockX"), num(key, "blockY"), num(key, "blockZ")},
+			block: protocol.BlockPos{num(key, nbtkey.MapMarkBlockX), num(key, nbtkey.MapMarkBlockY), num(key, nbtkey.MapMarkBlockZ)},
 			decoration: protocol.MapDecoration{
-				Type: byte(num(data, "type")), Rotation: byte(num(data, "rot")), //nolint:gosec // bytes, saved wider
-				X: byte(num(data, "x")), Y: byte(num(data, "y")), Colour: mapMarkerWhite, //nolint:gosec // bytes, saved wider
+				Type: byte(num(look, nbtkey.MapMarkType)), Rotation: byte(num(look, nbtkey.MapMarkRotation)), //nolint:gosec // bytes, saved wider
+				X: byte(num(look, nbtkey.MapMarkX)), Y: byte(num(look, nbtkey.MapMarkY)), Colour: mapMarkerWhite, //nolint:gosec // bytes, saved wider
 			},
 		})
 	}

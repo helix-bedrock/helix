@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"testing"
 
+	"github.com/helix-bedrock/helix-data/data"
 	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix/internal/regtest"
 	"github.com/helix-bedrock/helix/world"
@@ -36,7 +37,11 @@ func TestExplorerMapMatchesBDS(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = d.Close() })
-	p.s.maps, p.s.overworld = newMapStore(db), d
+	kinds, err := data.ReadExplorerMaps()
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.s.maps, p.s.overworld, p.s.game = newMapStore(db), d, &gameplay{explorers: kinds}
 	for _, want := range []struct {
 		destination string
 		meta        int16
@@ -69,7 +74,7 @@ func TestExplorerMapMatchesBDS(t *testing.T) {
 		if m.x != want.x || m.z != want.z || m.scale != explorerMapScale || !m.unlimited {
 			t.Errorf("%s: centre %d %d scale %d", want.destination, m.x, m.z, m.scale)
 		}
-		if len(m.marks) != 1 || m.marks[0].block != want.block || m.marks[0].decoration.Type != explorerMapsMarker(want.meta) {
+		if len(m.marks) != 1 || m.marks[0].block != want.block || m.marks[0].decoration.Type != explorerMarker(p.s, want.meta) {
 			t.Errorf("%s: markers %+v, want one on %v", want.destination, m.marks, want.block)
 		}
 		h := sha256.New()
@@ -80,8 +85,8 @@ func TestExplorerMapMatchesBDS(t *testing.T) {
 	}
 }
 
-// explorerMapsMarker is the marker of an aux value's destination.
-func explorerMapsMarker(meta int16) byte {
-	e, _ := explorerMapByMeta(meta)
-	return e.marker
+// explorerMarker is the marker of an aux value's destination.
+func explorerMarker(s *Host, meta int16) byte {
+	e, _ := s.explorerMapByMeta(meta)
+	return e.Marker
 }
