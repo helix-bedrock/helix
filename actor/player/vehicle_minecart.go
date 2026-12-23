@@ -41,14 +41,14 @@ const (
 	// cartDropDelay is the pick-up delay of what a broken cart leaves.
 	cartDropDelay = 10
 
-	// cartTNTPower is its explosion, cartTNTFuse its fuse in ticks. A fall over cartTNTFall
-	// blocks sets it off at once.
+	// cartTNTPower is its explosion. A fall over cartTNTFall blocks sets it off at once.
 	cartTNTPower = 3
-	cartTNTFuse  = 80
-	cartTNTFall  = 3.5
+	// CartTNTFuse is the fuse of a TNT cart lit by a player or a rail, in ticks.
+	CartTNTFuse = 80
+	cartTNTFall = 3.5
 
-	// cartSeatY is rideable's seat, from entities/minecart.json.
-	cartSeatY = -0.2
+	// CartSeatY is how high rideable's seat is above the cart's position, from entities/minecart.json.
+	CartSeatY = -0.2
 	// cartReach is how far a player may be from a cart to use it.
 	cartReach = 12
 	// cartScan is how far to look for what touches a cart.
@@ -562,7 +562,7 @@ func (m *Minecart) railSensor(r *world.Region, pos mgl32.Vec3) {
 	case m.spec.tnt:
 		if on {
 			// A rail lights it without a sound, as measured on BDS 1.26.70.
-			m.light(cartTNTFuse)
+			m.light(CartTNTFuse)
 		}
 	}
 }

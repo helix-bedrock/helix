@@ -20,8 +20,9 @@ import (
 // playerFamily is the player's type_family that family_types test.
 const playerFamily = "player"
 
-// playerRidingOffset is what BDS's player constructor gives its riding offset component.
-const playerRidingOffset = -0.4
+// PlayerRidingOffset is what BDS's player constructor gives its riding offset component: how far
+// above its seat it sits.
+const PlayerRidingOffset = -0.4
 
 // rideExitUp lifts a landing a little, as ride.Exit does.
 const rideExitUp = 0.001
@@ -45,7 +46,7 @@ func (p *Player) RideID() int64 { return p.uniqueID }
 // RideBody is the player's size for riding.
 func (p *Player) RideBody() ride.Body {
 	return ride.Body{
-		HeightOffset: posHeight, RidingOffset: playerRidingOffset, Width: playerWidth, Height: playerHeight,
+		HeightOffset: posHeight, RidingOffset: PlayerRidingOffset, Width: playerWidth, Height: playerHeight,
 		Families: []string{playerFamily},
 	}
 }

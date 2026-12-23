@@ -820,7 +820,7 @@ func (i *ItemActor) BlastBox() (lo, hi mgl32.Vec3, ok bool) {
 		return lo, hi, false
 	}
 	at := i.entity.Position()
-	half := mgl32.Vec3{itemHalfSize, itemHalfSize, itemHalfSize}
+	half := mgl32.Vec3{ItemHalfSize, ItemHalfSize, ItemHalfSize}
 	return at.Sub(half), at.Add(half), true
 }
 
@@ -853,7 +853,7 @@ func (o *XPOrb) BlastBox() (lo, hi mgl32.Vec3, ok bool) {
 		return lo, hi, false
 	}
 	at := o.body.entity.Position()
-	half := mgl32.Vec3{itemHalfSize, itemHalfSize, itemHalfSize}
+	half := mgl32.Vec3{ItemHalfSize, ItemHalfSize, ItemHalfSize}
 	return at.Sub(half), at.Add(half), true
 }
 

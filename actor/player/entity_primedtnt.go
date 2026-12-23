@@ -19,8 +19,7 @@ import (
 
 // BDS 1.26.60's primed TNT and its definition in the behaviour pack.
 const (
-	nameTNT           = "minecraft:tnt"
-	enchantFireAspect = int16(13)
+	nameTNT = "minecraft:tnt"
 
 	// tntHalfSize is half of its 0.98 box, tntBlastOffset how far above its feet it
 	// explodes.

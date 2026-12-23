@@ -38,8 +38,8 @@ func (a itemEntity) Pos() behavior.Vec3 {
 func (a itemEntity) Box() behavior.Box {
 	p := a.Pos()
 	return behavior.Box{
-		Min: behavior.Vec3{X: p.X - itemHalfSize, Y: p.Y - itemHalfSize, Z: p.Z - itemHalfSize},
-		Max: behavior.Vec3{X: p.X + itemHalfSize, Y: p.Y + itemHalfSize, Z: p.Z + itemHalfSize},
+		Min: behavior.Vec3{X: p.X - ItemHalfSize, Y: p.Y - ItemHalfSize, Z: p.Z - ItemHalfSize},
+		Max: behavior.Vec3{X: p.X + ItemHalfSize, Y: p.Y + ItemHalfSize, Z: p.Z + ItemHalfSize},
 	}
 }
 
@@ -137,7 +137,7 @@ func (s *Host) ItemOwner(a behavior.Actor) behavior.ID {
 func (s *Host) Items(r *world.Region, dst []behavior.Actor, b behavior.Box) []behavior.Actor {
 	sc := s.scratch()
 	defer sc.done()
-	sc.list = r.AppendEntitiesIn(sc.list, b.Min.X-itemHalfSize, b.Min.Z-itemHalfSize, b.Max.X+itemHalfSize, b.Max.Z+itemHalfSize)
+	sc.list = r.AppendEntitiesIn(sc.list, b.Min.X-ItemHalfSize, b.Min.Z-ItemHalfSize, b.Max.X+ItemHalfSize, b.Max.Z+ItemHalfSize)
 	for _, e := range sc.list {
 		i, ok := e.Owner().(*ItemActor)
 		if !ok || i.taken {

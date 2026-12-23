@@ -131,7 +131,7 @@ func (m *Minecart) Break(r *world.Region, drops bool) {
 
 // Burn is a TNT cart taken by fire or lava: BDS lights it instead of breaking it.
 func (m *Minecart) Burn() {
-	m.prime(cartTNTFuse)
+	m.prime(CartTNTFuse)
 }
 
 // countFall counts how far the cart falls, as a mob's fall is counted: up to where the tick it

@@ -214,7 +214,7 @@ func (t EntityTarget) body(h *Host) (lo, hi mgl32.Vec3) {
 		b := o.m.Box()
 		return mglVec(b.Min), mglVec(b.Max)
 	case *ItemActor:
-		half = itemHalfSize
+		half = ItemHalfSize
 	case *PrimedTNT:
 		half = tntHalfSize
 	case *FallingBlock:

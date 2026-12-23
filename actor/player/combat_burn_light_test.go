@@ -63,7 +63,7 @@ func burningLights(t *testing.T, id string) {
 func TestFireAspectLights(t *testing.T) {
 	t.Parallel()
 	for name, want := range map[string]bool{itemname.IronSword: true, itemname.EnchantedBook: false} {
-		if got := ignitesCampfire(ItemStack{Name: name, Count: 1}.WithEnchant(enchantFireAspect, 1)); got != want {
+		if got := ignitesCampfire(ItemStack{Name: name, Count: 1}.WithEnchant(EnchantFireAspect, 1)); got != want {
 			t.Errorf("%s lights: %v", name, got)
 		}
 	}

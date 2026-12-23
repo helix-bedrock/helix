@@ -23,7 +23,8 @@ import (
 
 // An item actor's numbers, from BDS 1.26.60.
 const (
-	itemHalfSize = 0.125
+	// ItemHalfSize is half of its box, and how far its position is above its bottom.
+	ItemHalfSize = 0.125
 	// itemLifetime is how many ticks an item stays in the world.
 	itemLifetime = 6000
 	// itemMergeInterval is how often, in ticks, an item looks for items to
@@ -406,7 +407,7 @@ func (i *ItemActor) tick(e *world.Entity) {
 	}
 	if i.onGround {
 		// An item on a big dripleaf tips it, moving or at rest, as any actor standing on one does.
-		i.s.standOnDripleaf(r, e.Position().Sub(mgl32.Vec3{0, itemHalfSize, 0}))
+		i.s.standOnDripleaf(r, e.Position().Sub(mgl32.Vec3{0, ItemHalfSize, 0}))
 	}
 	i.sendViews(e)
 	i.age++
@@ -466,7 +467,7 @@ func cachedLiquidAt(reg *registry.Registry, r *world.Region, cc *world.ChunkCach
 func (i *ItemActor) mergeNearby(r *world.Region, pos mgl32.Vec3) {
 	// Both boxes count: BDS grows this item's box by the reach and takes every item
 	// whose box it touches.
-	reach := float32(2*itemHalfSize + itemMergeReach)
+	reach := float32(2*ItemHalfSize + itemMergeReach)
 	// A pooled buffer: a pile of items holds far more than a stack buffer, and items
 	// think in parallel. A merge removes entities, so the scan works on a copy.
 	sc := i.s.scratch()
@@ -552,7 +553,7 @@ func (i *ItemActor) think(e *world.Entity) {
 	i.applyFlow(r, pos)
 	gravity, inWater := i.liquidForces(r, pos)
 	// BDS looks from the bottom of the box; its position is half the box above that.
-	i.pushOut(r, e, mgl32.Vec3{pos[0], pos[1] - itemHalfSize, pos[2]}, pos)
+	i.pushOut(r, e, mgl32.Vec3{pos[0], pos[1] - ItemHalfSize, pos[2]}, pos)
 	st := thought{ok: true, inWater: inWater}
 	st.rest = i.onGround && i.vel.Dot(i.vel) <= itemRestSpeed && !inWater && i.age%itemRestTicks != 0
 	if !st.rest {
@@ -560,7 +561,7 @@ func (i *ItemActor) think(e *world.Entity) {
 			i.vel[1] -= looseGravity
 		}
 		if !inWater {
-			i.vel, st.stops = i.s.slowedMove(r, pos, itemHalfSize, i.vel)
+			i.vel, st.stops = i.s.slowedMove(r, pos, ItemHalfSize, i.vel)
 		}
 		st.pos, st.hitY = i.collide(r, pos)
 	}
@@ -584,7 +585,7 @@ func (i *ItemActor) sendNoClip(e *world.Entity) {
 func (i *ItemActor) place(r *world.Region, e *world.Entity, pos mgl32.Vec3, hitY bool) {
 	onGround := hitY && i.vel[1] < 0
 	if hitY {
-		i.vel[1] = i.s.shapes().Bounce(r, pos.Sub(mgl32.Vec3{0, itemHalfSize, 0}), i.vel[1])
+		i.vel[1] = i.s.shapes().Bounce(r, pos.Sub(mgl32.Vec3{0, ItemHalfSize, 0}), i.vel[1])
 	}
 	i.onGround = onGround
 	if !e.Apply(world.Movement{Pos: pos, Rot: e.Rotation(), OnGround: onGround, Tick: e.Tick()}) {
@@ -594,7 +595,7 @@ func (i *ItemActor) place(r *world.Region, e *world.Entity, pos mgl32.Vec3, hitY
 	drag := float32(looseDrag)
 	if hitY {
 		drag = itemGroundDrag
-		below := cube.Pos{itemFloor(pos[0]), itemFloor(pos[1]-itemHalfSize) - 1, itemFloor(pos[2])}
+		below := cube.Pos{itemFloor(pos[0]), itemFloor(pos[1]-ItemHalfSize) - 1, itemFloor(pos[2])}
 		if b, ok := r.Block(below, 0); ok && b != i.s.reg.Blocks.Air() {
 			drag = i.s.reg.Blocks.Properties(b).Friction * looseDrag
 		}
@@ -609,7 +610,7 @@ func (i *ItemActor) collide(r *world.Region, pos mgl32.Vec3) (out mgl32.Vec3, hi
 	if i.noClip {
 		return pos.Add(i.vel), false
 	}
-	pos, pushed := i.s.shapes().Depenetrate(r, pos, itemHalfSize)
+	pos, pushed := i.s.shapes().Depenetrate(r, pos, ItemHalfSize)
 	hitY = pushed[1]
 	for _, axis := range [...]int{0, 2} {
 		if pushed[axis] {
@@ -633,7 +634,7 @@ func (i *ItemActor) collide(r *world.Region, pos mgl32.Vec3) (out mgl32.Vec3, hi
 // clip returns how far of d the item's box can move along axis before it
 // hits a block. A block not loaded stops it.
 func (i *ItemActor) clip(r *world.Region, pos mgl32.Vec3, axis int, d float32) float32 {
-	return i.s.shapes().SweepCube(r, pos, itemHalfSize, axis, d)
+	return i.s.shapes().SweepCube(r, pos, ItemHalfSize, axis, d)
 }
 
 func itemFloor(f float32) int { return int(math.Floor(float64(f))) }

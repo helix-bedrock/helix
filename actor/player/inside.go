@@ -9,14 +9,18 @@ import (
 	"github.com/helix-bedrock/entity/path"
 	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix/actor/mob"
+	"github.com/helix-bedrock/helix/actor/vehicle"
 	"github.com/helix-bedrock/helix/block/attach"
 	"github.com/helix-bedrock/helix/block/circuit"
+	"github.com/helix-bedrock/helix/block/fire"
 	"github.com/helix-bedrock/helix/game/gamerule"
 	"github.com/helix-bedrock/helix/game/loot"
+	"github.com/helix-bedrock/helix/game/ride"
 	"github.com/helix-bedrock/helix/game/village"
 	"github.com/helix-bedrock/helix/internal/inside"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
+	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/chunk"
 	"github.com/helix-bedrock/world/cube"
@@ -37,6 +41,8 @@ type Start struct {
 	Owned bool
 	// Machines lets blocks hold on to their neighbours and furnaces burn.
 	Machines bool
+	// Fire lets fire burn, with no rules of its own.
+	Fire bool
 }
 
 // What the player of InsidePlayer holds.
@@ -82,6 +88,13 @@ func InsidePlayer(k inside.Key, st Start) (*Player, error) {
 	}
 	if s.game, err = setup.freezeGameplay(); err != nil {
 		return nil, err
+	}
+	if st.Fire {
+		support, err := attach.New(st.Registry.Blocks)
+		if err != nil {
+			return nil, err
+		}
+		s.fire = fire.NewTicker(st.Registry, support, fire.Rules{}, nil, nil)
 	}
 	if st.Machines {
 		if s.attach, err = attach.New(st.Registry.Blocks); err != nil {
@@ -138,9 +151,38 @@ type Inside struct {
 	Sleep func(r *world.Region, head cube.Pos, setSpawn bool) (res BedResult, ok bool)
 	// PearlLanded is what an ender pearl of the player's does to it where it lands.
 	PearlLanded func(at mgl32.Vec3)
-	// Mount seats the player on a minecart, and Rides reports whether it rides anything.
-	Mount func(m *Minecart)
-	Rides func() bool
+
+	// Vehicle is the boat, minecart or mob the player rides, nil for none; SetVehicle sets the player's half
+	// of that (RideInside.Seats is the vehicle's). Riding reports what the client was last shown.
+	Vehicle    func() any
+	SetVehicle func(v any)
+	Riding     func() bool
+	// Mount seats the player on a vehicle as a click on it does, and LetOff is the vehicle letting it off.
+	Mount, LetOff func(v any)
+	// SeatPosition is where its seat puts the player. Apart reports whether it and its vehicle are in
+	// different regions.
+	SeatPosition func() mgl32.Vec3
+	Apart        func() bool
+	// GetOff is the player asking to get off, and LeaveVehicle something throwing it off.
+	GetOff, LeaveVehicle func()
+	// TakeAlong marks the player as on its way after its vehicle, and Leaving as leaving the server.
+	TakeAlong, Leaving func()
+	// MoveTo moves the player as an input of its client that no check refuses does.
+	MoveTo func(pos mgl32.Vec3)
+	// Drive is one input of the client that has its vehicle at pos.
+	Drive func(vehicle *world.Entity, pos mgl32.Vec3)
+	// Cross makes the player's entity a new one at pos that is in no region yet.
+	Cross func(pos mgl32.Vec3)
+
+	// OpenedAWhile makes the window as old as one a person takes from, with all take credits.
+	OpenedAWhile func()
+	// WindowOpen reports whether a window is open, TickWindow is the part of the player's tick for it.
+	WindowOpen func() bool
+	TickWindow func()
+	// StackRequest is what one request of the client for its items does.
+	StackRequest func(req protocol.ItemStackRequest) protocol.ItemStackResponse
+	// Cursor is the stack on the cursor.
+	Cursor func() ItemStack
 }
 
 // InsideOf returns the private state of p, or nil for a key that opens nothing.
@@ -162,8 +204,42 @@ func InsideOf(k inside.Key, p *Player) *Inside {
 			return BedResult(i), i >= 0
 		},
 		PearlLanded: p.pearlTeleport,
-		Mount:       func(m *Minecart) { mount(m, p) },
-		Rides:       func() bool { return p.vehicle != nil },
+
+		Vehicle: func() any { return p.vehicle },
+		SetVehicle: func(v any) {
+			p.vehicle, _ = v.(seatOwner)
+		},
+		Riding: func() bool { return p.riding },
+		Mount: func(v any) {
+			if o, ok := v.(seatOwner); ok {
+				mount(o, p)
+			}
+		},
+		LetOff: func(v any) {
+			if o, ok := v.(seatOwner); ok {
+				letOff(o, p)
+			}
+		},
+		SeatPosition: func() mgl32.Vec3 { return p.seatPosition() }, Apart: p.apartFromVehicle,
+		GetOff: p.getOff, LeaveVehicle: p.leaveVehicle, TakeAlong: p.takeAlong,
+		Leaving: func() {
+			p.zone.mu.Lock()
+			defer p.zone.mu.Unlock()
+			p.leaving = true
+		},
+		MoveTo: func(pos mgl32.Vec3) { applyMovement(p, moveTo(pos, p.entity.Rotation(), p.entity.Tick())) },
+		Drive: func(v *world.Entity, pos mgl32.Vec3) {
+			handlePlayerAuthInput(p, &packet.PlayerAuthInput{
+				Position: pos, Tick: p.lastInputTick + 1, ClientPredictedVehicle: protocol.Option(v.UniqueID()),
+			})
+		},
+		Cross: func(pos mgl32.Vec3) {
+			p.entity = p.entity.Region().Dimension().NewEntity(p.entityConfig(pos, world.Rotation{}))
+		},
+
+		OpenedAWhile: func() { p.window.openTicks, p.takeCredits = takeOpenTicks, takeCreditMax },
+		WindowOpen:   func() bool { return p.window.inv != nil }, TickWindow: p.tickChest,
+		StackRequest: p.stackRequest, Cursor: func() ItemStack { return p.inventory.ui[cursorSlot] },
 	}
 }
 
@@ -183,6 +259,17 @@ type HostInside struct {
 	SetOnline   func(ps ...*Player)
 	// Adopt makes a player of another host one of this host's.
 	Adopt func(p *Player)
+	// Enter puts an adopted player in d at pos with chunk zones, as one with a client, so it goes to another
+	// region the way players do; its tick there runs input. leave closes the zones.
+	Enter func(p *Player, d *world.Dimension, pos mgl32.Vec3, input func()) (leave func())
+	// FreeMoves takes every movement of a client as it is, unchecked.
+	FreeMoves func()
+	// Rules are the game rules, changed without telling anyone.
+	Rules func() *gamerule.Rules
+	// ProjectileSpec is what a projectile's definition says, and NewProjectile makes one that is not in the
+	// world yet (ProjectileInside.Add puts it there).
+	ProjectileSpec func(id, group string) (ProjectileSpec, bool)
+	NewProjectile  func(spec ProjectileSpec, pos, dir mgl32.Vec3, speed float32, owner *Player) *Projectile
 	// LoadEntity makes an entity a chunk was saved with, for Dimension.SetEntityLoader.
 	LoadEntity func(r *world.Region, at mcdb.ChunkPos, saved chunk.Entity) bool
 
@@ -209,6 +296,8 @@ func InsideHost(k inside.Key, s *Host) *HostInside {
 		},
 		SetOnline: func(ps ...*Player) { s.global.list.Store(&ps) },
 		Adopt:     func(p *Player) { p.s = s }, LoadEntity: s.loadEntity,
+		Enter: s.enterForTest, FreeMoves: func() { s.handlers.movement = applyMovement }, Rules: s.ruleSet.Load,
+		ProjectileSpec: s.projectileSpec, NewProjectile: s.newProjectile,
 		TickVillages: func(r *world.Region, pos mcdb.ChunkPos) { s.villages.chunkTick(r, pos) },
 		Villages:     func(r *world.Region) *village.Manager { return s.villages.Manager(r) },
 		VillageEnv:   func() village.Env { return villageEnv{s.villages} },
@@ -238,5 +327,123 @@ func InsideMob(k inside.Key, m *Mob) *MobInside {
 	return &MobInside{
 		Brain: m.m, Gone: func() bool { return m.gone },
 		Worn: func(slot int) ItemStack { return m.items.stacks[slot] }, LeaveVillage: m.leaveVillage,
+	}
+}
+
+// enterForTest is HostInside.Enter.
+func (s *Host) enterForTest(p *Player, d *world.Dimension, pos mgl32.Vec3, input func()) (leave func()) {
+	const radius = 2 // chunks
+	p.dim, p.flush = d, func() {}
+	p.uniqueID, p.runtimeID = s.newUniqueID(), s.runtimeIDs.Add(1)
+	p.viewer = d.AddViewer(func(packet.Packet) {}, func() {})
+	p.setRadius(radius)
+	p.moveZones(pos)
+	c := p.entityConfig(pos, world.Rotation{})
+	c.Think, c.Spawn, c.Removed, c.SavePlayer = nil, nil, nil, nil
+	c.Input = func(*world.Entity) { input() }
+	p.entity = d.NewEntity(c)
+	d.Add(p.entity)
+	return p.viewer.Close
+}
+
+// InsideStackID returns the network ID a client names st by, 0 for a key that opens nothing.
+func InsideStackID(k inside.Key, st ItemStack) int32 {
+	if !k.Valid() {
+		return 0
+	}
+	return st.netID
+}
+
+// InsideNoClip reports whether an item's collision is off, while it rises out of closed-in blocks; false for a key
+// that opens nothing.
+func InsideNoClip(k inside.Key, i *ItemActor) bool { return k.Valid() && i.noClip }
+
+// RideInside is the private state and steps of a vehicle, for tests in test/. Runs: the vehicle's region.
+type RideInside struct {
+	// Entity is the vehicle's entity, and Seats is who sits on it.
+	Entity *world.Entity
+	Seats  *ride.Vehicle
+	// Away are the unique IDs of the riders out of the game whose seats wait for them.
+	Away func() []int64
+	// Move moves the vehicle and takes the players on it along. LetOffAll takes everyone off, and Settle lets
+	// go of the riders who are gone.
+	Move              func(m world.Movement) bool
+	LetOffAll, Settle func()
+}
+
+// InsideRide returns the private state of the boat, minecart or mob v, or nil for anything else and for a
+// key that opens nothing.
+func InsideRide(k inside.Key, v any) *RideInside {
+	o, ok := v.(seatOwner)
+	if !ok || !k.Valid() {
+		return nil
+	}
+	return &RideInside{
+		Entity: o.rideEntity(), Seats: o.riders(),
+		Away: func() []int64 {
+			if keeper, ok := o.(seatKeeper); ok {
+				return *keeper.away()
+			}
+			return nil
+		},
+		Move:      func(m world.Movement) bool { return moveVehicle(o, m) },
+		LetOffAll: func() { letOffAll(o) }, Settle: func() { settleRiders(o) },
+	}
+}
+
+// MinecartInside is the private state and steps of a minecart, for tests in test/. Runs: its region.
+type MinecartInside struct {
+	// Cart is its movement.
+	Cart *vehicle.Cart
+	// Gone reports whether it broke or was removed.
+	Gone func() bool
+	// Lit reports whether a TNT cart burns, Fuse is the ticks it has left, and Light lights it.
+	Lit   func() bool
+	Fuse  *int32
+	Light func(fuse int32) bool
+	// Use is a click of the player on it, and Remove takes it away with no drops.
+	Use    func(p *Player)
+	Remove func(r *world.Region)
+	// Save is what a chunk saves of it.
+	Save func() (chunk.Entity, bool)
+	// AwaitRiders makes it wait for mobs that rode it when it was saved, by their IDs.
+	AwaitRiders func(ids ...int64)
+	// Think works out its next move, and Forget drops that move.
+	Think, Forget func()
+}
+
+// InsideMinecart returns the private state of m, or nil for a key that opens nothing.
+func InsideMinecart(k inside.Key, m *Minecart) *MinecartInside {
+	if !k.Valid() {
+		return nil
+	}
+	return &MinecartInside{
+		Cart: &m.cart, Gone: func() bool { return m.gone },
+		Lit: func() bool { return m.lit }, Fuse: &m.fuse, Light: m.light,
+		Use: m.use, Remove: m.remove, Save: func() (chunk.Entity, bool) { return m.saveEntity(m.entity) },
+		AwaitRiders: func(ids ...int64) { m.awayIDs, m.awayTicks = ids, reseatTicks },
+		Think:       func() { m.think(m.entity) }, Forget: func() { m.next = thought{} },
+	}
+}
+
+// ProjectileInside is the private state and steps of a projectile, for tests in test/.
+type ProjectileInside struct {
+	// FireTicks is how long it burns.
+	FireTicks *int32
+	// Gone reports whether it left the world.
+	Gone func() bool
+	// Add puts one from HostInside.NewProjectile in d.
+	Add func(d *world.Dimension)
+	// TeleportOwner is what an ender pearl does to its thrower where it lands. Runs: r's region.
+	TeleportOwner func(r *world.Region, at mgl32.Vec3)
+}
+
+// InsideProjectile returns the private state of t, or nil for a key that opens nothing.
+func InsideProjectile(k inside.Key, t *Projectile) *ProjectileInside {
+	if !k.Valid() {
+		return nil
+	}
+	return &ProjectileInside{
+		FireTicks: &t.fireTicks, Gone: func() bool { return t.gone }, Add: t.add, TeleportOwner: t.teleportOwner,
 	}
 }

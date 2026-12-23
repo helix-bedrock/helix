@@ -385,7 +385,7 @@ func TestItemPushedOffStairStep(t *testing.T) {
 	}{{1, 1.625}, {0, 1.375}} {
 		onRegion(d, func(r *world.Region) {
 			setNamed(t, p, r, at, "minecraft:stone_stairs", map[string]any{"weirdo_direction": c.weirdo, "upside_down_bit": uint8(0)})
-			got, pushed := p.s.shapes().Depenetrate(r, mgl32.Vec3{1.5, 69.6, 1.5}, itemHalfSize)
+			got, pushed := p.s.shapes().Depenetrate(r, mgl32.Vec3{1.5, 69.6, 1.5}, ItemHalfSize)
 			if !pushed[0] || !pushed[1] || abs32(got[0]-c.wantX) > 1e-4 || abs32(got[1]-69.625) > 1e-4 || got[2] != 1.5 {
 				t.Errorf("weirdo %d: at %v, pushed %v", c.weirdo, got, pushed)
 			}

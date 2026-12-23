@@ -564,7 +564,7 @@ func (s *Host) EntityBox(e *world.Entity) (lo, hi mgl32.Vec3, mob, ok bool) {
 		return mglVec(bx.Min), mglVec(bx.Max), true, true
 	case *ItemActor:
 		// An item's position is the middle of its box, as its own moves take it.
-		half := mgl32.Vec3{itemHalfSize, itemHalfSize, itemHalfSize}
+		half := mgl32.Vec3{ItemHalfSize, ItemHalfSize, ItemHalfSize}
 		return at.Sub(half), at.Add(half), false, true
 	case *PrimedTNT:
 		half := mgl32.Vec3{tntHalfSize, tntHalfSize, tntHalfSize}
@@ -782,9 +782,9 @@ func (c *Chest) collectItems(r *world.Region, pos cube.Pos, conf *circuit.Hopper
 			continue
 		}
 		at := o.Position()
-		if at[0]+itemHalfSize <= x+inset || at[0]-itemHalfSize >= x+1-inset ||
-			at[2]+itemHalfSize <= z+inset || at[2]-itemHalfSize >= z+1-inset ||
-			at[1]+itemHalfSize <= y+conf.PickupLow+inset || at[1]-itemHalfSize >= y+conf.PickupHigh-inset {
+		if at[0]+ItemHalfSize <= x+inset || at[0]-ItemHalfSize >= x+1-inset ||
+			at[2]+ItemHalfSize <= z+inset || at[2]-ItemHalfSize >= z+1-inset ||
+			at[1]+ItemHalfSize <= y+conf.PickupLow+inset || at[1]-ItemHalfSize >= y+conf.PickupHigh-inset {
 			continue
 		}
 		if !c.mayPickUp(r, i) {

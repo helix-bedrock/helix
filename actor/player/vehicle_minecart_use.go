@@ -23,7 +23,7 @@ func (m *Minecart) use(p *Player) {
 		p.openCart(m)
 	case m.spec.tnt:
 		// BDS 1.26.70 neither wears the flint and steel nor uses the fire charge up.
-		if r := m.entity.Region(); r != nil && lightsCart(p.inventory.Held()) && m.light(cartTNTFuse) {
+		if r := m.entity.Region(); r != nil && lightsCart(p.inventory.Held()) && m.light(CartTNTFuse) {
 			pos := world.BlockAt(m.entity.Position())
 			playSound(r, pos, soundEvent{name: packet.SoundEventIgnite, pos: blockCenter(pos), extra: -1}, nil)
 		}
@@ -34,7 +34,7 @@ func (m *Minecart) use(p *Player) {
 func cartRideRules() *ride.Rules {
 	return &ride.Rules{
 		SeatCount: 1, CrouchingSkipInteract: true, PullIn: true,
-		Seats: []ride.Seat{{Position: mgl32.Vec3{0, cartSeatY, 0}}},
+		Seats: []ride.Seat{{Position: mgl32.Vec3{0, CartSeatY, 0}}},
 	}
 }
 

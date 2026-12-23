@@ -7,15 +7,15 @@ package playertest
 import (
 	"testing"
 
-	"github.com/helix-bedrock/world/cube"
-	"github.com/helix-bedrock/world/mcdb"
-
+	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/internal/inside"
 	"github.com/helix-bedrock/helix/internal/regiontest"
 	"github.com/helix-bedrock/helix/internal/regtest"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
+	"github.com/helix-bedrock/world/cube"
+	"github.com/helix-bedrock/world/mcdb"
 )
 
 // World is a flat world of vanilla's with one player without a client in it.
@@ -56,6 +56,56 @@ func (w *World) Guest(tb testing.TB) (*player.Player, *player.Inside) {
 	}
 	w.HostIn.Adopt(p)
 	return p, player.InsideOf(inside.Open(), p)
+}
+
+// OpenLine opens a world with blocks that hold on, furnaces and TNT that explodes, and a line of the block with
+// these states along z at x 10, out of the player's reach (regiontest.LayLine). It returns the line's height.
+func OpenLine(tb testing.TB, name string, states map[string]any) (w *World, y int) {
+	tb.Helper()
+	w = Open(tb, player.Start{Machines: true})
+	w.HostIn.Rules().TNTExplodes = true
+	return w, regiontest.LayLine(tb, w.Dim, w.Blocks, name, states)
+}
+
+// OpenPool opens a world as OpenLine does, with a pool of still water in place of the line
+// (regiontest.DigPool). It returns the height of the pool's floor.
+func OpenPool(tb testing.TB) (w *World, y int) {
+	tb.Helper()
+	w = Open(tb, player.Start{Machines: true})
+	return w, regiontest.DigPool(tb, w.Dim, w.Blocks)
+}
+
+// Join puts another player in the world at pos, in the region of chunk 0,0, with chunk zones as one with a client. Its
+// tick runs input, nil for nothing.
+func (w *World) Join(tb testing.TB, pos mgl32.Vec3, input func(in *player.Inside)) (*player.Player, *player.Inside) {
+	tb.Helper()
+	p, in := w.Guest(tb)
+	tb.Cleanup(w.HostIn.Enter(p, w.Dim, pos, func() {
+		if input != nil {
+			input(in)
+		}
+	}))
+	w.Wait(tb, func(r *world.Region) bool { return p.Entity().Region() == r })
+	return p, in
+}
+
+// StackID is the network ID a client names st by.
+func StackID(st player.ItemStack) int32 { return player.InsideStackID(inside.Open(), st) }
+
+// NoClip reports whether i's collision is off, while it rises out of closed-in blocks.
+func NoClip(i *player.ItemActor) bool { return player.InsideNoClip(inside.Open(), i) }
+
+// Ride is the private state of the boat, minecart or mob v.
+func Ride(v any) *player.RideInside { return player.InsideRide(inside.Open(), v) }
+
+// Minecart is the private state of m.
+func Minecart(m *player.Minecart) *player.MinecartInside {
+	return player.InsideMinecart(inside.Open(), m)
+}
+
+// Projectile is the private state of t.
+func Projectile(t *player.Projectile) *player.ProjectileInside {
+	return player.InsideProjectile(inside.Open(), t)
 }
 
 // Mob is the private state of m.

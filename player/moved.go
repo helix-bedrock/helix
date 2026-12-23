@@ -412,6 +412,12 @@ func CanRide(a0 command.Target) bool { return moved.CanRide(a0) }
 // Cancellable is player.Cancellable.
 type Cancellable = moved.Cancellable
 
+// CartSeatY is player.CartSeatY.
+const CartSeatY = moved.CartSeatY
+
+// CartTNTFuse is player.CartTNTFuse.
+const CartTNTFuse = moved.CartTNTFuse
+
 // Cauldron is player.Cauldron.
 type Cauldron = moved.Cauldron
 
@@ -943,6 +949,9 @@ type EnchantEvent = moved.EnchantEvent
 // EnchantFeatherFalling is player.EnchantFeatherFalling.
 const EnchantFeatherFalling = moved.EnchantFeatherFalling
 
+// EnchantFireAspect is player.EnchantFireAspect.
+const EnchantFireAspect = moved.EnchantFireAspect
+
 // EnchantFireProtection is player.EnchantFireProtection.
 const EnchantFireProtection = moved.EnchantFireProtection
 
@@ -1429,8 +1438,16 @@ type Inside = moved.Inside
 // InsideHost is player.InsideHost.
 func InsideHost(a0 inside.Key, a1 *moved.Host) *moved.HostInside { return moved.InsideHost(a0, a1) }
 
+// InsideMinecart is player.InsideMinecart.
+func InsideMinecart(a0 inside.Key, a1 *moved.Minecart) *moved.MinecartInside {
+	return moved.InsideMinecart(a0, a1)
+}
+
 // InsideMob is player.InsideMob.
 func InsideMob(a0 inside.Key, a1 *moved.Mob) *moved.MobInside { return moved.InsideMob(a0, a1) }
+
+// InsideNoClip is player.InsideNoClip.
+func InsideNoClip(a0 inside.Key, a1 *moved.ItemActor) bool { return moved.InsideNoClip(a0, a1) }
 
 // InsideOf is player.InsideOf.
 func InsideOf(a0 inside.Key, a1 *moved.Player) *moved.Inside { return moved.InsideOf(a0, a1) }
@@ -1439,6 +1456,17 @@ func InsideOf(a0 inside.Key, a1 *moved.Player) *moved.Inside { return moved.Insi
 func InsidePlayer(a0 inside.Key, a1 moved.Start) (*moved.Player, error) {
 	return moved.InsidePlayer(a0, a1)
 }
+
+// InsideProjectile is player.InsideProjectile.
+func InsideProjectile(a0 inside.Key, a1 *moved.Projectile) *moved.ProjectileInside {
+	return moved.InsideProjectile(a0, a1)
+}
+
+// InsideRide is player.InsideRide.
+func InsideRide(a0 inside.Key, a1 any) *moved.RideInside { return moved.InsideRide(a0, a1) }
+
+// InsideStackID is player.InsideStackID.
+func InsideStackID(a0 inside.Key, a1 moved.ItemStack) int32 { return moved.InsideStackID(a0, a1) }
 
 // Instrument is player.Instrument.
 type Instrument = moved.Instrument
@@ -1562,6 +1590,9 @@ type ItemEatEvent = moved.ItemEatEvent
 
 // ItemFrame is player.ItemFrame.
 type ItemFrame = moved.ItemFrame
+
+// ItemHalfSize is player.ItemHalfSize.
+const ItemHalfSize = moved.ItemHalfSize
 
 // ItemLifetimeForever is player.ItemLifetimeForever.
 const ItemLifetimeForever = moved.ItemLifetimeForever
@@ -1776,6 +1807,9 @@ const MinTickRate = moved.MinTickRate
 
 // Minecart is player.Minecart.
 type Minecart = moved.Minecart
+
+// MinecartInside is player.MinecartInside.
+type MinecartInside = moved.MinecartInside
 
 // Mob is player.Mob.
 type Mob = moved.Mob
@@ -2679,6 +2713,9 @@ type PlayerBlockEvent = moved.PlayerBlockEvent
 // PlayerRecipes is player.PlayerRecipes.
 type PlayerRecipes = moved.PlayerRecipes
 
+// PlayerRidingOffset is player.PlayerRidingOffset.
+const PlayerRidingOffset = moved.PlayerRidingOffset
+
 // PlayerState is player.PlayerState.
 type PlayerState = moved.PlayerState
 
@@ -2712,6 +2749,9 @@ type Projectile = moved.Projectile
 // ProjectileHitEvent is player.ProjectileHitEvent.
 type ProjectileHitEvent = moved.ProjectileHitEvent
 
+// ProjectileInside is player.ProjectileInside.
+type ProjectileInside = moved.ProjectileInside
+
 // ProjectileLaunchEvent is player.ProjectileLaunchEvent.
 type ProjectileLaunchEvent = moved.ProjectileLaunchEvent
 
@@ -2722,6 +2762,32 @@ type ProjectileSpec = moved.ProjectileSpec
 func PullVelocity(a0 mgl32.Vec3, a1 mgl32.Vec3, a2 float32) mgl32.Vec3 {
 	return moved.PullVelocity(a0, a1, a2)
 }
+
+// PushDirection is player.PushDirection.
+func PushDirection(a0 cube.Pos, a1 mgl32.Vec3, a2 *[6]bool) int {
+	return moved.PushDirection(a0, a1, a2)
+}
+
+// PushDown is player.PushDown.
+const PushDown = moved.PushDown
+
+// PushEast is player.PushEast.
+const PushEast = moved.PushEast
+
+// PushNorth is player.PushNorth.
+const PushNorth = moved.PushNorth
+
+// PushNowhere is player.PushNowhere.
+const PushNowhere = moved.PushNowhere
+
+// PushSouth is player.PushSouth.
+const PushSouth = moved.PushSouth
+
+// PushUp is player.PushUp.
+const PushUp = moved.PushUp
+
+// PushWest is player.PushWest.
+const PushWest = moved.PushWest
 
 // QuitEvent is player.QuitEvent.
 type QuitEvent = moved.QuitEvent
@@ -2794,6 +2860,9 @@ type RespawnEvent = moved.RespawnEvent
 
 // RespawnFunc is player.RespawnFunc.
 type RespawnFunc = moved.RespawnFunc
+
+// RideInside is player.RideInside.
+type RideInside = moved.RideInside
 
 // RocketExplosionsTag is player.RocketExplosionsTag.
 const RocketExplosionsTag = moved.RocketExplosionsTag

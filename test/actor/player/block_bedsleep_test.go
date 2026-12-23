@@ -9,6 +9,7 @@ import (
 	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/block/blockuse"
 	"github.com/helix-bedrock/helix/internal/playertest"
+	"github.com/helix-bedrock/helix/internal/regiontest"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 )
@@ -37,11 +38,7 @@ func openBed(t *testing.T, register func(*player.Setup)) *bedWorld {
 	w.Freeze()
 	*w.HostIn.Overworld, *w.In.GameMode = w.Dim, player.GameModeSurvival
 	w.Run(func(r *world.Region) {
-		for x := range 16 {
-			for z := range 16 {
-				w.Set(t, r, cube.Pos{x, foot[1] - 1, z}, blockname.Stone, nil)
-			}
-		}
+		regiontest.StoneFloor(t, r, w.Blocks, foot[1]-1)
 		bed, _ := w.Blocks.Block(blockname.Bed)
 		bed = blockuse.BedWithFacing(w.Blocks, bed, 0)
 		r.SetBlock(foot, 0, bed)
@@ -108,12 +105,12 @@ func TestRiderSleeps(t *testing.T) {
 	w.Wait(t, func(*world.Region) bool { return cart.Entity().Region() != nil })
 	w.Run(func(r *world.Region) {
 		w.In.Place(w.beside)
-		if w.In.Mount(cart); !w.In.Rides() {
+		if w.In.Mount(cart); w.In.Vehicle() == nil {
 			t.Error("not riding")
 			return
 		}
-		if got, ok := w.In.Sleep(r, w.head, false); !ok || got != player.BedOK || !w.Player.Sleeping() || w.In.Rides() {
-			t.Errorf("answer %v (%v), asleep %v, still riding %v", got, ok, w.Player.Sleeping(), w.In.Rides())
+		if got, ok := w.In.Sleep(r, w.head, false); !ok || got != player.BedOK || !w.Player.Sleeping() || w.In.Vehicle() != nil {
+			t.Errorf("answer %v (%v), asleep %v, still riding %v", got, ok, w.Player.Sleeping(), w.In.Vehicle() != nil)
 		}
 	})
 }

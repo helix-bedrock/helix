@@ -34,7 +34,7 @@ func TestItemSlidesPerBlock(t *testing.T) {
 			var it *ItemActor
 			onRegion(d, func(*world.Region) {
 				it = p.s.spawnItem(d, ItemStack{Name: "minecraft:emerald", Count: 1},
-					mgl32.Vec3{10.5, float32(y) + 1 + itemHalfSize, 3.5}, mgl32.Vec3{}, dropPickupDelay, dropThrowTime)
+					mgl32.Vec3{10.5, float32(y) + 1 + ItemHalfSize, 3.5}, mgl32.Vec3{}, dropPickupDelay, dropThrowTime)
 			})
 			waitRegion(t, d, func(*world.Region) bool { return it.onGround })
 			const speed = 0.5

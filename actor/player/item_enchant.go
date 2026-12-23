@@ -424,7 +424,7 @@ func vanillaEnchantHooks(e *Enchantment) {
 	case EnchantBane:
 		e.Melee = familyDamage(familyArthropod)
 		e.AfterAttack = baneAfterAttack
-	case enchantFireAspect:
+	case EnchantFireAspect:
 		e.AfterAttack = fireAspectAfterAttack
 	case EnchantEfficiency:
 		e.ToolSpeed = efficiencySpeed

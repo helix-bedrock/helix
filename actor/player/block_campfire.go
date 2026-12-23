@@ -355,7 +355,7 @@ func ignitesCampfire(s ItemStack) bool {
 		return false
 	}
 	for _, e := range s.Enchants() {
-		if e.ID == enchantFireAspect {
+		if e.ID == EnchantFireAspect {
 			return true
 		}
 	}

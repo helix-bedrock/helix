@@ -155,8 +155,8 @@ func (i *ItemActor) viewFor(seer *world.Entity) ItemView {
 // addPacket shows the item as v says.
 func (i *ItemActor) addPacket(e *world.Entity, v ItemView) packet.Packet {
 	meta := protocol.EntityMetadata{
-		protocol.EntityDataKeyWidth:  float32(2 * itemHalfSize),
-		protocol.EntityDataKeyHeight: float32(2 * itemHalfSize),
+		protocol.EntityDataKeyWidth:  float32(2 * ItemHalfSize),
+		protocol.EntityDataKeyHeight: float32(2 * ItemHalfSize),
 		protocol.EntityDataKeyScale:  float32(1),
 	}
 	if i.thrower != behavior.NoID {

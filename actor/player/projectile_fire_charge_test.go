@@ -4,29 +4,21 @@ import (
 	"testing"
 
 	"github.com/go-gl/mathgl/mgl32"
-
-	"github.com/helix-bedrock/helix/block/attach"
-	"github.com/helix-bedrock/helix/block/fire"
-	"github.com/helix-bedrock/helix/game/portal"
-	"github.com/helix-bedrock/helix/world"
-	"github.com/helix-bedrock/world/cube"
-
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix-data/statename"
+	"github.com/helix-bedrock/helix/game/portal"
+	"github.com/helix-bedrock/helix/internal/regiontest"
+	"github.com/helix-bedrock/helix/world"
+	"github.com/helix-bedrock/world/cube"
 )
 
 // chargeScene is a stone floor with a player over it who holds five fire charges.
 func chargeScene(t *testing.T, register func(*Setup)) (*Player, *world.Dimension) {
 	t.Helper()
-	p, d := apiWorldOf(t, register, true)
+	p, d := startWorld(t, Start{Register: register, Owned: true, Fire: true})
 	p.s.setUpMobs()
 	p.flush, p.reachScale = func() {}, 1
-	support, err := attach.New(p.s.reg.Blocks)
-	if err != nil {
-		t.Fatal(err)
-	}
-	p.s.fire = fire.NewTicker(p.s.reg, support, fire.Rules{}, nil, nil)
 	blocks, err := portal.NewBlocks(p.s.reg.Blocks)
 	if err != nil {
 		t.Fatal(err)
@@ -38,11 +30,7 @@ func chargeScene(t *testing.T, register func(*Setup)) (*Player, *world.Dimension
 	p.s.portals = &portal.Portals{Blocks: blocks, Records: records}
 	p.s.ruleSet.Load().TNTExplodes = true
 	onRegion(d, func(r *world.Region) {
-		for x := range 16 {
-			for z := range 16 {
-				setNamed(t, p, r, cube.Pos{x, chargeFloor, z}, blockname.Stone, nil)
-			}
-		}
+		regiontest.StoneFloor(t, r, p.s.reg.Blocks, chargeFloor)
 	})
 	return p, d
 }

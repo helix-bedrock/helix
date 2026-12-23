@@ -99,7 +99,7 @@ func TestMeleeEnchantments(t *testing.T) {
 		// Slowness for 20 ticks plus under 10 a level; a tick has passed when it is read.
 		{"Bane I spider", "minecraft:spider", sword.WithEnchant(EnchantBane, 1), 9, 0, 19, 29, 0.3},
 		// 4 seconds a level.
-		{"Fire Aspect II cow", "minecraft:cow", sword.WithEnchant(enchantFireAspect, 2), 7, 159, 0, 0, 0.3},
+		{"Fire Aspect II cow", "minecraft:cow", sword.WithEnchant(EnchantFireAspect, 2), 7, 159, 0, 0, 0.3},
 		// The push of 0.4, plus 0.4 a level.
 		{"Knockback II cow", "minecraft:cow", sword.WithEnchant(EnchantKnockback, 2), 7, 0, 0, 0, 0.9},
 		// An iron golem resists every push: measured on BDS 1.26.70 with a plain hit's 0.4 and with this one.
@@ -432,7 +432,7 @@ func TestArrowFire(t *testing.T) {
 			place(cube.Pos{x, -1, z}, "minecraft:water")
 		}
 	}
-	m := meleeHit(t, p, d, "minecraft:cow", ItemStack{Name: "minecraft:iron_sword", Count: 1}.WithEnchant(enchantFireAspect, 2))
+	m := meleeHit(t, p, d, "minecraft:cow", ItemStack{Name: "minecraft:iron_sword", Count: 1}.WithEnchant(EnchantFireAspect, 2))
 	if m.lost <= 0 || m.fire != 0 {
 		t.Errorf("Fire Aspect on a cow in water: lost %v, fire %d", m.lost, m.fire)
 	}

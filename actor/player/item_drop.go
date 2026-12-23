@@ -299,7 +299,7 @@ func (p *Player) tickPickup() {
 		return
 	}
 	lo, hi := p.bodyBox()
-	reach := mgl32.Vec3{pickupSideways + itemHalfSize, pickupVertical + itemHalfSize, pickupSideways + itemHalfSize}
+	reach := mgl32.Vec3{pickupSideways + ItemHalfSize, pickupVertical + ItemHalfSize, pickupSideways + ItemHalfSize}
 	lo, hi = lo.Sub(reach), hi.Add(reach)
 	p.touching = r.AppendEntitiesIn(p.touching[:0], lo[0], lo[2], hi[0], hi[2])
 	for i, e := range p.touching {

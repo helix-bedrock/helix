@@ -246,7 +246,7 @@ func (p *Player) showBurning() {
 // item in fire or lava is gone in five ticks.
 func (i *ItemActor) tickBurning(r *world.Region, e *world.Entity, inWater bool) {
 	at := e.Position()
-	half := mgl32.Vec3{itemHalfSize, itemHalfSize, itemHalfSize}
+	half := mgl32.Vec3{ItemHalfSize, ItemHalfSize, ItemHalfSize}
 	c := i.s.touching(r, at.Sub(half), at.Add(half))
 	if i.tickContact(e, c); i.taken {
 		return
