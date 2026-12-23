@@ -92,7 +92,8 @@ func testConfig(t testing.TB, plugins ...helix.AnyPlugin) helix.Config {
 	return conf
 }
 
-// runServer starts a server and returns it once its plugins were enabled, and what stops it.
+// runServer starts a server and returns it once its plugins were enabled, and what stops it. However long the start
+// takes on a busy machine it is waited for: one that hangs runs into go test's own timeout, which prints where.
 func runServer(t testing.TB, conf helix.Config) (s *helix.Server, stop func()) {
 	t.Helper()
 	s, err := helix.New(conf)
@@ -100,14 +101,18 @@ func runServer(t testing.TB, conf helix.Config) (s *helix.Server, stop func()) {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	done := make(chan error, 1)
-	go func() { done <- s.Run(ctx) }()
+	var ended error // Run's error, once done is closed
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		ended = s.Run(ctx)
+	}()
 	stop = sync.OnceFunc(func() {
 		cancel()
 		select {
-		case err := <-done:
-			if err != nil {
-				t.Error(err)
+		case <-done:
+			if ended != nil {
+				t.Error(ended)
 			}
 		case <-time.After(time.Minute):
 			t.Error("the server did not stop")
@@ -116,8 +121,8 @@ func runServer(t testing.TB, conf helix.Config) (s *helix.Server, stop func()) {
 	t.Cleanup(stop)
 	select {
 	case <-s.Plugins().Started():
-	case <-time.After(time.Minute):
-		t.Fatal("the server did not start")
+	case <-done:
+		t.Fatal("the server ended before its plugins were enabled")
 	}
 	return s, stop
 }
