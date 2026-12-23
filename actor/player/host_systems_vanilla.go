@@ -1,8 +1,6 @@
 package player
 
 import (
-	"slices"
-
 	"github.com/helix-bedrock/entity/state"
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/data"
@@ -422,7 +420,7 @@ type gameState struct {
 }
 
 func newGameState() *gameState {
-	return &gameState{itemLifetime: plugin.Value[int32](itemLifetime), enchantRules: rulesChanges(newEnchanting()), enchants: plugin.Map[int16, *Enchantment](nil), effects: plugin.Map[int32, *Effect](nil), potions: plugin.Map[int32, *Potion](nil), blocks: plugin.Map(map[string]BlockBehaviour{nameTNT: tntBlock{}, blockname.RespawnAnchor: &respawnAnchorBlock{}}), dropRules: plugin.Map[string, loot.Rule](nil), breathable: plugin.Value(state.BreathableConfig{}), tuning: plugin.Value(vanillaTuning(exhaustionValues{})), motives: plugin.Value(motiveList{List: slices.Clone(vanillaMotives[:])}), out: &gameplay{}}
+	return &gameState{itemLifetime: plugin.Value[int32](itemLifetime), enchantRules: rulesChanges(newEnchanting()), enchants: plugin.Map[int16, *Enchantment](nil), effects: plugin.Map[int32, *Effect](nil), potions: plugin.Map[int32, *Potion](nil), blocks: plugin.Map(map[string]BlockBehaviour{nameTNT: tntBlock{}, blockname.RespawnAnchor: &respawnAnchorBlock{}}), dropRules: plugin.Map[string, loot.Rule](nil), breathable: plugin.Value(state.BreathableConfig{}), tuning: plugin.Value(vanillaTuning(exhaustionValues{})), motives: plugin.Value(motiveList{}), out: &gameplay{}}
 }
 
 // RegisterEnchantment adds an enchantment or replaces the one with its ID.
@@ -569,10 +567,21 @@ func vanillaGameplay(s *Setup) error {
 			return err
 		}
 	}
-	for _, p := range vanillaPotions() {
+	potions, err := vanillaPotions(s.h.game.effects.Get())
+	if err != nil {
+		return err
+	}
+	for _, p := range potions {
 		if err := s.RegisterPotion(p); err != nil {
 			return err
 		}
+	}
+	motives, err := vanillaMotives()
+	if err != nil {
+		return err
+	}
+	if err := s.SetMotives(motives); err != nil {
+		return err
 	}
 	sys, g := s.Systems(), s.h.game.out
 	sys.EnchantOptions = vanillaEnchantOptions

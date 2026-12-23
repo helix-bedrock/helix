@@ -1,9 +1,11 @@
 package player
 
 import (
+	"fmt"
 	"math"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix-data/data"
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix/block/attach"
@@ -15,16 +17,14 @@ import (
 	"github.com/helix-bedrock/world/cube"
 )
 
-// Potions, from BDS 1.26.60. The table is the one Potion's static setup builds and
-// registers in ID order: a potion item's meta is its
-// ID. Drinking is PotionItem: 32 ticks of use, then the finish.
+// Potions as BDS has them, from helix-data: a potion item's meta is its ID. Drinking is PotionItem: 32 ticks of use, then the finish.
 // Splash and lingering potions are thrown as snowballs are and do
 // their work in their projectile's on hit subcomponents: thrown_potion_effect,
 // spawn_aoe_cloud and douse_fire.
 
 const (
-	nameSplashPotion    = "minecraft:splash_potion"
-	nameLingeringPotion = "minecraft:lingering_potion"
+	nameSplashPotion    = itemname.SplashPotion
+	nameLingeringPotion = itemname.LingeringPotion
 
 	// potionUseTicks is how long drinking takes, the potion item's use duration.
 	potionUseTicks = 32
@@ -109,73 +109,30 @@ func (s *Host) potionMeta(item, potion string, meta int16) int16 {
 	return meta
 }
 
-// potionEffect is one effect of a potion.
-func potionEffect(id, ticks, amplifier int32) ActiveEffect {
-	return ActiveEffect{ID: id, Duration: ticks, Amplifier: amplifier}
-}
-
-// vanillaPotions are BDS 1.26.60's potions, in ID order, with their effects as its static
-// setup gives them.
-func vanillaPotions() []Potion {
-	one := func(id int32, name string, effect, ticks, amplifier int32) Potion {
-		return Potion{ID: id, Name: name, Effects: []ActiveEffect{potionEffect(effect, ticks, amplifier)}}
+// vanillaPotions are BDS's potions, in ID order. effects are the registered effects, whose names
+// the potions give.
+func vanillaPotions(effects map[int32]*Effect) ([]Potion, error) {
+	table, err := data.ReadPotions()
+	if err != nil {
+		return nil, err
 	}
-	turtle := func(id int32, name string, ticks, slow, resist int32) Potion {
-		return Potion{ID: id, Name: name, Effects: []ActiveEffect{
-			potionEffect(EffectSlowness, ticks, slow), potionEffect(EffectResistance, ticks, resist),
-		}}
+	ids := make(map[string]int32, len(effects))
+	for id, e := range effects {
+		ids[e.Name] = id
 	}
-	return []Potion{
-		{ID: potionWater, Name: "water"},
-		{ID: 1, Name: "mundane"},
-		{ID: 2, Name: "long_mundane"},
-		{ID: 3, Name: "thick"},
-		{ID: 4, Name: "awkward"},
-		one(5, "nightvision", EffectNightVision, 3600, 0),
-		one(6, "long_nightvision", EffectNightVision, 9600, 0),
-		one(7, "invisibility", EffectInvisibility, 3600, 0),
-		one(8, "long_invisibility", EffectInvisibility, 9600, 0),
-		one(9, "leaping", EffectJumpBoost, 3600, 0),
-		one(10, "long_leaping", EffectJumpBoost, 9600, 0),
-		one(11, "strong_leaping", EffectJumpBoost, 1800, 1),
-		one(12, "fire_resistance", EffectFireResistance, 3600, 0),
-		one(13, "long_fire_resistance", EffectFireResistance, 9600, 0),
-		one(14, "swiftness", EffectSpeed, 3600, 0),
-		one(15, "long_swiftness", EffectSpeed, 9600, 0),
-		one(16, "strong_swiftness", EffectSpeed, 1800, 1),
-		one(17, "slowness", EffectSlowness, 1800, 0),
-		one(18, "long_slowness", EffectSlowness, 4800, 0),
-		one(19, "water_breathing", EffectWaterBreathing, 3600, 0),
-		one(20, "long_water_breathing", EffectWaterBreathing, 9600, 0),
-		one(21, "healing", EffectInstantHealth, 1, 0),
-		one(22, "strong_healing", EffectInstantHealth, 1, 1),
-		one(23, "harming", EffectInstantDamage, 1, 0),
-		one(24, "strong_harming", EffectInstantDamage, 1, 1),
-		one(25, "poison", EffectPoison, 900, 0),
-		one(26, "long_poison", EffectPoison, 2400, 0),
-		one(27, "strong_poison", EffectPoison, 450, 1),
-		one(28, "regeneration", EffectRegeneration, 900, 0),
-		one(29, "long_regeneration", EffectRegeneration, 2400, 0),
-		one(30, "strong_regeneration", EffectRegeneration, 450, 1),
-		one(31, "strength", EffectStrength, 3600, 0),
-		one(32, "long_strength", EffectStrength, 9600, 0),
-		one(33, "strong_strength", EffectStrength, 1800, 1),
-		one(34, "weakness", EffectWeakness, 1800, 0),
-		one(35, "long_weakness", EffectWeakness, 4800, 0),
-		one(36, "wither", EffectWither, 800, 1),
-		turtle(37, "turtle_master", 400, 3, 2),
-		turtle(38, "long_turtle_master", 800, 3, 2),
-		turtle(39, "strong_turtle_master", 400, 5, 3),
-		one(40, "slow_falling", EffectSlowFalling, 1800, 0),
-		one(41, "long_slow_falling", EffectSlowFalling, 4800, 0),
-		one(42, "strong_slowness", EffectSlowness, 400, 3),
-		one(43, "wind_charged", EffectWindCharged, 3600, 0),
-		one(44, "weaving", EffectWeaving, 3600, 0),
-		one(45, "oozing", EffectOozing, 3600, 0),
-		one(46, "infested", EffectInfested, 3600, 0),
-		one(47, "freezing", EffectFreezing, 900, 0),
-		one(48, "long_freezing", EffectFreezing, 1800, 0),
+	potions := make([]Potion, 0, len(table))
+	for id, row := range table {
+		p := Potion{ID: int32(id), Name: row.Name} //nolint:gosec // about fifty potions
+		for _, e := range row.Effects {
+			effect, ok := ids[e.Effect]
+			if !ok {
+				return nil, fmt.Errorf("player: potion %s: no effect %q", row.Name, e.Effect)
+			}
+			p.Effects = append(p.Effects, ActiveEffect{ID: effect, Duration: e.Ticks, Amplifier: e.Amplifier})
+		}
+		potions = append(potions, p)
 	}
+	return potions, nil
 }
 
 // waterColour is the colour of a potion with no effects that show, BDS's 0x385DC6.

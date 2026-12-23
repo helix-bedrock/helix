@@ -1,12 +1,14 @@
 package player
 
 import (
+	"errors"
 	"maps"
 	"math"
 	"math/rand/v2"
 	"slices"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix-data/data"
 	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/server/plugin"
 	"github.com/helix-bedrock/helix/server/registry"
@@ -46,10 +48,6 @@ const (
 	levelEventPaintingPlace = 1040
 	levelEventPaintingBreak = 1041
 
-	paintingMotiveTag    = "Motive"
-	paintingOldMotiveTag = "Motif"
-	paintingDirTag       = "Direction"
-	paintingOldDirTag    = "Dir"
 	// paintingDefaultDir is the direction of a saved painting with none.
 	paintingDefaultDir = 2
 )
@@ -62,33 +60,31 @@ type Motive struct {
 	Placeable     bool
 }
 
-// vanillaMotives are BDS 1.26.60's motives in its order (the static table, listed
-// by then); a placed painting draws from them in this order. The first is
-// what a painting with an unknown motive shows.
-var vanillaMotives = [...]Motive{
-	{"Kebab", 16, 16, true}, {"Aztec", 16, 16, true}, {"Aztec2", 16, 16, true}, {"Alban", 16, 16, true},
-	{"Bomb", 16, 16, true}, {"Plant", 16, 16, true}, {"Wasteland", 16, 16, true}, {"Pool", 32, 16, true},
-	{"Courbet", 32, 16, true}, {"Sea", 32, 16, true}, {"Sunset", 32, 16, true}, {"Creebet", 32, 16, true},
-	{"Wanderer", 16, 32, true}, {"Graham", 16, 32, true}, {"Match", 32, 32, true}, {"Bust", 32, 32, true},
-	{"Stage", 32, 32, true}, {"Void", 32, 32, true}, {"SkullAndRoses", 32, 32, true}, {"Wither", 32, 32, true},
-	{"Fighters", 64, 32, true}, {"Pointer", 64, 64, true}, {"Pigscene", 64, 64, true}, {"BurningSkull", 64, 64, true},
-	{"Skeleton", 64, 48, true}, {"DonkeyKong", 64, 48, true}, {"Earth", 32, 32, false}, {"Wind", 32, 32, false},
-	{"Fire", 32, 32, false}, {"Water", 32, 32, false}, {"baroque", 32, 32, true}, {"humble", 32, 32, true},
-	{"meditative", 16, 16, true}, {"prairie_ride", 16, 32, true}, {"unpacked", 64, 64, true}, {"backyard", 48, 64, true},
-	{"bouquet", 48, 48, true}, {"cavebird", 48, 48, true}, {"changing", 64, 32, true}, {"cotan", 48, 48, true},
-	{"endboss", 48, 48, true}, {"fern", 48, 48, true}, {"finding", 64, 32, true}, {"lowmist", 64, 32, true},
-	{"orb", 64, 64, true}, {"owlemons", 48, 48, true}, {"passage", 64, 32, true}, {"pond", 48, 64, true},
-	{"tides", 48, 48, true}, {"sunflowers", 48, 48, true}, {"dennis", 48, 48, true},
+// vanillaMotives are BDS's motives in the order placing draws from. The first is what a painting
+// with an unknown motive shows.
+func vanillaMotives() ([]Motive, error) {
+	table, err := data.ReadPaintingMotives()
+	if err != nil {
+		return nil, err
+	}
+	motives := make([]Motive, len(table))
+	for i, m := range table {
+		motives[i] = Motive(m)
+	}
+	return motives, nil
 }
 
 // motiveList is the motives paintings can show.
 type motiveList struct{ List []Motive }
 
 // SetMotives replaces the motives paintings can show, in the order placing draws from. Saved
-// paintings with a motive no longer listed show the first one.
+// paintings with a motive no longer listed show the first one, so an empty list is refused.
 func (s *Setup) SetMotives(motives []Motive) error {
 	if s.h.frozen {
 		return registry.ErrFrozen
+	}
+	if len(motives) == 0 {
+		return errors.New("player: paintings need a motive")
 	}
 	s.h.game.motives.Change(s.by(), func(cur *motiveList) []plugin.Edit[motiveList] {
 		return plugin.Diff("motives", cur, &motiveList{List: motives})
@@ -109,7 +105,7 @@ func (s *Host) motive(name string) Motive {
 	if list := s.game.motives.Get().List; len(list) > 0 {
 		return list[0]
 	}
-	return vanillaMotives[0]
+	return Motive{} // Never: SetMotives takes no empty list.
 }
 
 // paintingDir is BDS's hanging direction of a painting on the side face of a block: 0 south,
@@ -494,10 +490,10 @@ func (p *Painting) saveEntity(e *world.Entity) (chunk.Entity, bool) {
 	data[nbtkey.Identifier] = itemname.Painting
 	data[nbtkey.Pos] = []float32{pos[0], pos[1], pos[2]}
 	data[nbtkey.Rotation] = []float32{rot.Yaw, rot.Pitch}
-	data[paintingMotiveTag] = p.motive.Name
-	data[paintingDirTag] = uint8(p.dir) //nolint:gosec // 0 to 3
-	data[paintingOldDirTag] = uint8(oldPaintingDir(p.dir))
-	delete(data, paintingOldMotiveTag)
+	data[nbtkey.PaintingMotive] = p.motive.Name
+	data[nbtkey.PaintingDirection] = uint8(p.dir) //nolint:gosec // 0 to 3
+	data[nbtkey.PaintingOldDirection] = uint8(oldPaintingDir(p.dir))
+	delete(data, nbtkey.PaintingOldMotive)
 	return chunk.Entity{ID: e.UniqueID(), Data: data}, true
 }
 
@@ -518,14 +514,14 @@ func (s *Host) loadPainting(r *world.Region, at mcdb.ChunkPos, saved chunk.Entit
 	if !ok || len(pos) != 3 {
 		return false
 	}
-	name, ok := saved.Data[paintingMotiveTag].(string)
+	name, ok := saved.Data[nbtkey.PaintingMotive].(string)
 	if !ok {
-		name, _ = saved.Data[paintingOldMotiveTag].(string)
+		name, _ = saved.Data[nbtkey.PaintingOldMotive].(string)
 	}
 	p := &Painting{s: s, motive: s.motive(name), dir: paintingDefaultDir, saved: saved.Data}
-	if d, ok := saved.Data[paintingDirTag].(uint8); ok {
+	if d, ok := saved.Data[nbtkey.PaintingDirection].(uint8); ok {
 		p.dir = int32(d & 3)
-	} else if d, ok := saved.Data[paintingOldDirTag].(uint8); ok && d < 4 {
+	} else if d, ok := saved.Data[nbtkey.PaintingOldDirection].(uint8); ok && d < 4 {
 		p.dir = oldPaintingDir(int32(d))
 	}
 	yaw := paintingYaw(p.dir)

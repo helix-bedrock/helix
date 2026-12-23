@@ -2,6 +2,7 @@ package player
 
 import (
 	"reflect"
+	"slices"
 	"testing"
 
 	"github.com/helix-bedrock/helix/game/loot"
@@ -44,7 +45,7 @@ func TestTablesGoBack(t *testing.T) {
 		s.EditPotion(1, func(p *Potion) { p.Name = "changed" })
 		_ = s.SetBlockBehaviour(nameTNT, behaviour)
 		_ = s.SetBlockDrops("minecraft:stone", func(*loot.Context) loot.Result { return loot.Result{XP: 1} })
-		_ = s.SetMotives(append(vanillaMotivesCopy(), Motive{Name: "a"}))
+		_ = s.SetMotives(append(slices.Clone(s.h.game.motives.Get().List), Motive{Name: "a"}))
 		_ = s.EditBanners(func(b *BannerTable) { b.Patterns = append(b.Patterns, BannerPattern{ID: "a"}) })
 		c := s.h.game.breathable.Get()
 		c.TotalSupply = 99
@@ -70,7 +71,7 @@ func TestTablesGoBack(t *testing.T) {
 	if _, ok := g.banners.Load().Pattern("b"); !ok {
 		t.Error("a off: b's banner pattern went too")
 	}
-	if l := g.motives.Get().List; len(l) != len(vanillaMotives)+1 || l[len(l)-1].Name != "b" {
+	if l := g.motives.Get().List; len(l) != len(vanilla.motives.Get().List)+1 || l[len(l)-1].Name != "b" {
 		t.Errorf("a off: paintings %v", l)
 	}
 	owners.SetEnabled("b", false)
@@ -90,8 +91,6 @@ func TestTablesGoBack(t *testing.T) {
 		t.Error("something stayed changed")
 	}
 }
-
-func vanillaMotivesCopy() []Motive { return append([]Motive(nil), vanillaMotives[:]...) }
 
 // TestOverCoversEveryFunction checks every function of an enchantment and an effect a plugin
 // replaced is the one below it while the plugin is off.
