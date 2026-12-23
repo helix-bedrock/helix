@@ -33,6 +33,14 @@ var placeOrders = map[string][]string{
 	statename.LeverDirection:           {"down_east_west", "east", "west", "south", "north", "up_north_south", "up_east_west", "down_north_south"},
 }
 
+// Placement rules of the block data for the blocks that hang, stand or lean on a side.
+const (
+	// ruleBell is the bell's: between two blocks it takes hold of both.
+	ruleBell = "bell"
+	// ruleGrindstone is the grindstone's, held by the clicked block alone.
+	ruleGrindstone = "grindstone"
+)
+
 // Attachments of bells and grindstones.
 const (
 	attachStanding = iota
@@ -278,8 +286,8 @@ func (s *placeState) rule(rule string) {
 		if s.name == blockname.Lectern {
 			s.set(direction.CardinalState, int(look.Opposite()))
 		}
-	case "bell", "blockname.Grindstone":
-		s.attached(face, look, rule == "bell")
+	case ruleBell, ruleGrindstone:
+		s.attached(face, look, rule == ruleBell)
 	}
 }
 
