@@ -2,6 +2,7 @@ package village
 
 import (
 	"math"
+	"slices"
 
 	"github.com/google/uuid"
 	"github.com/helix-bedrock/entity/behavior"
@@ -208,6 +209,13 @@ func (m *Manager) At(p behavior.Vec3) (*Village, bool) {
 		}
 	}
 	return best, best != nil
+}
+
+// Near reports whether p is in a village or within border blocks of one's bounds. Safe from
+// any goroutine.
+func (m *Manager) Near(p behavior.Vec3, border float32) bool {
+	l := m.list.Load()
+	return l != nil && slices.ContainsFunc(*l, func(v *Village) bool { return within(grown(v.Bounds(), border), p) })
 }
 
 // StartRaid begins a raid on the village p is in. It reports false when there is no village,

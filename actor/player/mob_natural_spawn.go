@@ -25,10 +25,10 @@ import (
 // gives every dimension, so each ticking chunk gets one spawner tick after its block ticks.
 //
 // Structure spawn areas come from the generator (world.SpawnAreaGenerator): outposts, swamp
-// huts, ocean monuments and nether fortresses.
+// huts, ocean monuments and nether fortresses. What keeps patrols away from villages is in
+// mob_village.go.
 //
-// Not done yet (the spawner skips or refuses these): ancient cities, villages (player_in_village_filter
-// never blocks), /mobevent (every mob event is on, BDS's default), custom spawn rules (only
+// Not done yet (the spawner skips or refuses these): ancient cities, /mobevent (every mob event is on, BDS's default), custom spawn rules (only
 // vanilla's spawn rules, from helix-data's entities.json, are read). Players in other regions are not
 // seen by the distance filter; regions are far enough apart that this rarely matters.
 
@@ -303,9 +303,6 @@ func (w *spawnWorld) SpawnAreas(cx, cz int32) []spawn.Area {
 	return out
 }
 func (w *spawnWorld) MobEvent(string) bool { return true }
-func (w *spawnWorld) PlayerInVillage(path.Pos, int32, int32) bool {
-	return false
-}
 
 func (w *spawnWorld) Mobs(minX, minZ, maxX, maxZ int32, f func(identifier string, surface bool)) {
 	w.list = w.r.AppendEntitiesIn(w.list[:0], float32(minX*16), float32(minZ*16), float32(maxX*16+15), float32(maxZ*16+15))

@@ -7,6 +7,8 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/google/uuid"
 	"github.com/helix-bedrock/entity/behavior"
+	"github.com/helix-bedrock/entity/path"
+	"github.com/helix-bedrock/entity/spawn"
 	"github.com/helix-bedrock/helix/actor/mob"
 	"github.com/helix-bedrock/helix/block/blockuse"
 	"github.com/helix-bedrock/helix/game/village"
@@ -146,6 +148,27 @@ func (v *villages) chunkTick(r *world.Region, pos mcdb.ChunkPos) {
 			mgr.ChunkTick(r, pos)
 		}
 	}
+}
+
+// PlayerInVillage implements spawn.World: a player of this dimension, in any region, within
+// dist blocks of p who is in a village or within border blocks of one keeps the mob away.
+func (w *spawnWorld) PlayerInVillage(p path.Pos, dist, border int32) (found bool) {
+	if w.s.villages == nil {
+		return false
+	}
+	mgr := w.s.villages.Manager(w.r)
+	if mgr == nil {
+		return false
+	}
+	from := mgl32.Vec3{float32(p.X), float32(p.Y), float32(p.Z)}
+	w.Players(func(s spawn.Sleeper) bool {
+		at := mgl32.Vec3{s.Pos.X, s.Pos.Y, s.Pos.Z}
+		if off := at.Sub(from); off.Dot(off) <= float32(dist*dist) {
+			found = mgr.Near(vec(blockVec(world.BlockAt(at))), float32(border))
+		}
+		return !found
+	})
+	return found
 }
 
 // villageEnv is village.Env.
