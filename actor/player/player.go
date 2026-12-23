@@ -318,8 +318,10 @@ type Player struct {
 	// (player_forms.go).
 	forms  map[uint32]pendingForm
 	formID uint32
-	// bossBar and sidebar say the player is shown its own boss bar and sidebar.
-	bossBar, sidebar bool
+	// bossBar is the player's own boss bar (player_hud.go).
+	bossBar ownBossBar
+	// sidebar says the player is shown its own sidebar.
+	sidebar bool
 	// scoreboardSent says the player was sent the scoreboard's state on joining, so it is
 	// sent each change from then on.
 	scoreboardSent atomic.Bool

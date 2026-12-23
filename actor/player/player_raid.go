@@ -154,11 +154,13 @@ func (p *Player) tickRaidBar() {
 		if b.shown {
 			b.shown, b.registered = false, false
 			p.send(&packet.BossEvent{BossEntityUniqueID: p.uniqueID, EventType: packet.BossEventHide})
+			p.reclaimBossBar()
 		}
 		return
 	}
 	if !b.shown {
 		b.shown, b.offer = true, 0
+		p.yieldBossBar()
 	}
 	title := raidBarTitle(v)
 	if !b.registered {

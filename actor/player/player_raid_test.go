@@ -6,6 +6,7 @@ import (
 	"github.com/helix-bedrock/helix/game/raid"
 	"github.com/helix-bedrock/helix/game/village"
 	"github.com/helix-bedrock/helix/world"
+	"github.com/helix-bedrock/protocol/packet"
 )
 
 // TestBadOmenBringsARaid walks a player with Bad Omen through the whole omen: in a village it
@@ -64,6 +65,51 @@ func TestRaidHeroes(t *testing.T) {
 			if e.ID == EffectVillageHero && e.Duration != raid.HeroTicks {
 				t.Errorf("a hero for %d ticks", e.Duration)
 			}
+		}
+	})
+}
+
+// TestRaidBarBesideOwnBar checks a raid's bar and a plugin's both show: the raid's has the
+// player as its boss, as in BDS, and the plugin's moves to a stand-in and back.
+func TestRaidBarBesideOwnBar(t *testing.T) {
+	t.Parallel()
+	p, d, mgr := raidWorld(t, func(*Setup) {})
+	onRegion(d, func(r *world.Region) {
+		bars, actors := map[int64]string{}, map[int64]bool{}
+		p.unsent = func(pk packet.Packet) {
+			switch pk := pk.(type) {
+			case *packet.AddActor:
+				actors[pk.EntityUniqueID] = true
+			case *packet.RemoveActor:
+				delete(actors, pk.EntityUniqueID)
+			case *packet.BossEvent:
+				switch pk.EventType {
+				case packet.BossEventShow:
+					if pk.BossEntityUniqueID != p.uniqueID && !actors[pk.BossEntityUniqueID] {
+						t.Errorf("a bar of the unknown actor %d", pk.BossEntityUniqueID)
+					}
+					bars[pk.BossEntityUniqueID] = pk.BossBarTitle
+				case packet.BossEventHide:
+					delete(bars, pk.BossEntityUniqueID)
+				}
+			}
+		}
+		const own, changed = "own", "changed"
+		p.ShowBossBar(BossBar{Title: own})
+		v, _ := mgr.NearestView(vec(p.feet()), -1)
+		mgr.StartRaid(r, v.Bounds().Min)
+		p.tickRaidBar()
+		p.ShowBossBar(BossBar{Title: changed})
+		if len(bars) != 2 || bars[p.uniqueID] != raidBarName || bars[p.bossBar.standIn] != changed {
+			t.Errorf("during the raid: %v", bars)
+		}
+		p.s.difficulty.Store(difficultyPeaceful)
+	})
+	waitVillage(t, p, d, func(*world.Region) bool { return mgr.Raids() == nil })
+	onRegion(d, func(*world.Region) {
+		p.tickRaidBar()
+		if p.bossBar.standIn != 0 || p.raid.shown || !p.bossBar.shown {
+			t.Errorf("after the raid: %+v", p.bossBar)
 		}
 	})
 }

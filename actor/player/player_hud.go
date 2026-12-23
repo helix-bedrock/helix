@@ -1,6 +1,7 @@
 package player
 
 import (
+	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
 )
@@ -77,22 +78,92 @@ const (
 )
 
 // ShowBossBar shows the player a boss bar of its own, or changes the one shown: a player has
-// one bar from plugins, which bosses' bars show beside. Runs: the player's region.
+// one bar from plugins, which bosses' bars and a raid's show beside. Runs: the player's region.
 func (p *Player) ShowBossBar(b BossBar) {
-	p.send(&packet.BossEvent{
-		BossEntityUniqueID: p.uniqueID, EventType: packet.BossEventShow, BossBarTitle: b.Title,
-		HealthPercentage: min(max(b.Progress, 0), 1), Colour: b.Colour,
-	})
-	p.bossBar = true
+	b.Progress = min(max(b.Progress, 0), 1)
+	p.bossBar.bar, p.bossBar.shown = b, true
+	p.sendBossBar()
 	p.flush()
 }
 
 // HideBossBar takes the player's own boss bar away. Runs: the player's region.
 func (p *Player) HideBossBar() {
-	if !p.bossBar {
+	if !p.bossBar.shown {
 		return
 	}
-	p.bossBar = false
-	p.send(&packet.BossEvent{BossEntityUniqueID: p.uniqueID, EventType: packet.BossEventHide})
+	p.takeBossBar()
+	p.bossBar.shown = false
 	p.flush()
+}
+
+// ownBossBar is the player's own boss bar, from plugins. A client keeps one bar per boss, and
+// takes any title and fill for the bar whose boss is the player itself. That one is the
+// raid's while it shows, as in BDS; until then the own bar has it, and beside a raid it has a
+// stand-in: an unseen actor only this client knows, named and as healthy as the bar says.
+type ownBossBar struct {
+	// bar is what is shown, once shown is set.
+	bar   BossBar
+	shown bool
+	// standIn is the stand-in's unique ID, 0 while the player itself is the boss.
+	standIn int64
+}
+
+// bossBarBoss is the unique ID the own bar goes by.
+func (p *Player) bossBarBoss() int64 {
+	if p.bossBar.standIn != 0 {
+		return p.bossBar.standIn
+	}
+	return p.uniqueID
+}
+
+// sendBossBar sends the own bar as it is.
+func (p *Player) sendBossBar() {
+	b := p.bossBar.bar
+	p.send(&packet.BossEvent{
+		BossEntityUniqueID: p.bossBarBoss(), EventType: packet.BossEventShow, BossBarTitle: b.Title,
+		HealthPercentage: b.Progress, Colour: b.Colour,
+	})
+}
+
+// takeBossBar takes the own bar and its stand-in off the client.
+func (p *Player) takeBossBar() {
+	p.send(&packet.BossEvent{BossEntityUniqueID: p.bossBarBoss(), EventType: packet.BossEventHide})
+	if p.bossBar.standIn != 0 {
+		p.send(&packet.RemoveActor{EntityUniqueID: p.bossBar.standIn})
+		p.bossBar.standIn = 0
+	}
+}
+
+// yieldBossBar moves a shown own bar to a stand-in, since a raid's bar is about to show.
+func (p *Player) yieldBossBar() {
+	if !p.bossBar.shown || p.bossBar.standIn != 0 {
+		return
+	}
+	p.takeBossBar()
+	p.standInBoss()
+	p.sendBossBar()
+}
+
+// reclaimBossBar moves a shown own bar back to the player, since the raid's is gone.
+func (p *Player) reclaimBossBar() {
+	if !p.bossBar.shown {
+		return
+	}
+	p.takeBossBar()
+	p.sendBossBar()
+}
+
+// standInBoss gives the client the actor the own bar goes by beside a raid's.
+func (p *Player) standInBoss() {
+	b := p.bossBar.bar
+	p.bossBar.standIn = p.s.newUniqueID()
+	m := actorDefaults()
+	m[protocol.EntityDataKeyFlags] = int64(1<<protocol.EntityDataFlagInvisible | 1<<protocol.EntityDataFlagNoAI)
+	m[protocol.EntityDataKeyName] = b.Title
+	m[protocol.EntityDataKeyScale], m[protocol.EntityDataKeyWidth], m[protocol.EntityDataKeyHeight] = float32(0), float32(0), float32(0)
+	p.send(&packet.AddActor{
+		EntityUniqueID: p.bossBar.standIn, EntityRuntimeID: p.s.runtimeIDs.Add(1), EntityType: entityname.ArmorStand,
+		Position: p.feet(), EntityMetadata: m,
+		Attributes: []protocol.AttributeValue{{Name: attrHealthName, Value: b.Progress, Max: 1}},
+	})
 }
