@@ -84,7 +84,7 @@ func hurtEntity(r *world.Region, e *world.Entity, amount float32, cause DamageCa
 	case *Minecart:
 		o.Hurt(r, amount, attacker)
 	case *EndCrystal:
-		o.Hurt(max(amount, 1), attacker) // even no damage sets it off
+		o.Hurt(attacker) // even no damage sets it off
 	case *Painting:
 		return o.Hurt(r, attacker)
 	case *Cushion:

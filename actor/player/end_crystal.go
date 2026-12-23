@@ -164,9 +164,9 @@ func (c *EndCrystal) explode(r *world.Region, e *world.Entity) {
 	}
 }
 
-// Hurt is BDS's hurt: any damage above nothing sets it off. attacker may be nil.
-func (c *EndCrystal) Hurt(damage float32, attacker *Player) {
-	if c.gone || c.exploding || c.invulnerable || damage <= 0 {
+// Hurt is BDS's hurt: any hit sets it off, one without damage (an egg's, a fishing hook's) too. attacker may be nil.
+func (c *EndCrystal) Hurt(attacker *Player) {
+	if c.gone || c.exploding || c.invulnerable {
 		return
 	}
 	c.exploding, c.attacker = true, attacker
@@ -182,8 +182,12 @@ func (c *EndCrystal) BlastBox() (lo, hi mgl32.Vec3, ok bool) {
 	return mgl32.Vec3{at[0] - half, at[1], at[2] - half}, mgl32.Vec3{at[0] + half, at[1] + crystalSize, at[2] + half}, true
 }
 
-// BlastHit sets it off, so crystals set each other off.
-func (c *EndCrystal) BlastHit(damage float32, src DamageSource) { c.Hurt(damage, src.Attacker) }
+// BlastHit sets it off, so crystals set each other off. A blast that does it no damage does not.
+func (c *EndCrystal) BlastHit(damage float32, src DamageSource) {
+	if damage > 0 {
+		c.Hurt(src.Attacker)
+	}
+}
 
 // BlastPush does nothing: it does not move.
 func (c *EndCrystal) BlastPush(mgl32.Vec3) {}
@@ -253,7 +257,9 @@ func (p *Player) useOnEndCrystal(d *protocol.UseItemOnEntityTransactionData) boo
 	if held := p.inventory.Held(); !held.Empty() {
 		damage += float32(p.s.game.combat.damage[held.Name])
 	}
-	c.Hurt(damage, p)
+	if damage > 0 {
+		c.Hurt(p)
+	}
 	return true
 }
 

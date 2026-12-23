@@ -54,6 +54,8 @@ type Spec struct {
 	HitGroundSound string
 	// StopOnHurt stops it when it hurts what it hits (stop_on_hurt).
 	StopOnHurt bool
+	// SingleTarget lets it hurt one entity only: it falls past what it hurt (multiple_targets false).
+	SingleTarget bool
 	// Homing makes it steer toward what its shooter hunts (homing).
 	Homing bool
 	// Offset is how far from its shooter's eyes it starts, turned with the shooter.

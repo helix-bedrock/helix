@@ -122,16 +122,18 @@ type definition struct {
 
 // component is the minecraft:projectile component.
 type component struct {
-	Power           float32   `json:"power"`
-	Gravity         float32   `json:"gravity"`
-	Inertia         *float32  `json:"inertia"`
-	LiquidInertia   *float32  `json:"liquid_inertia"`
-	UncertaintyBase float32   `json:"uncertainty_base"`
-	UncertaintyMult float32   `json:"uncertainty_multiplier"`
-	HitSound        string    `json:"hit_sound"`
-	HitGroundSound  string    `json:"hit_ground_sound"`
-	ShouldBounce    string    `json:"should_bounce"`
-	StopOnHurt      bool      `json:"stop_on_hurt"`
+	Power           float32  `json:"power"`
+	Gravity         float32  `json:"gravity"`
+	Inertia         *float32 `json:"inertia"`
+	LiquidInertia   *float32 `json:"liquid_inertia"`
+	UncertaintyBase float32  `json:"uncertainty_base"`
+	UncertaintyMult float32  `json:"uncertainty_multiplier"`
+	HitSound        string   `json:"hit_sound"`
+	HitGroundSound  string   `json:"hit_ground_sound"`
+	ShouldBounce    string   `json:"should_bounce"`
+	StopOnHurt      bool     `json:"stop_on_hurt"`
+	// MultipleTargets is multiple_targets, true when left out.
+	MultipleTargets *bool     `json:"multiple_targets"`
 	Homing          bool      `json:"homing"`
 	ReflectOnHurt   bool      `json:"reflect_on_hurt"`
 	Anchor          string    `json:"anchor"`
@@ -257,7 +259,7 @@ func Parse(id, group string, data []byte) (Spec, error) {
 		ID: id, Group: group, Width: box.Width, Height: box.Height, Power: c.Power, Gravity: c.Gravity,
 		Inertia: Inertia, LiquidInertia: liquidInertia,
 		UncertaintyBase: c.UncertaintyBase, UncertaintyPerDifficulty: c.UncertaintyMult,
-		HitSound: c.HitSound, HitGroundSound: c.HitGroundSound, Bounce: c.ShouldBounce == bounceNoDamage, StopOnHurt: c.StopOnHurt, Homing: c.Homing,
+		HitSound: c.HitSound, HitGroundSound: c.HitGroundSound, Bounce: c.ShouldBounce == bounceNoDamage, StopOnHurt: c.StopOnHurt, SingleTarget: c.MultipleTargets != nil && !*c.MultipleTargets, Homing: c.Homing,
 		RemoveOnHit: c.OnHit.Remove != nil, TeleportOwner: c.OnHit.Teleport != nil,
 		AngleOffset: c.AngleOffset, SplashPotion: c.OnHit.Thrown != nil, SplashRange: splashRange,
 		DouseFire: c.OnHit.Douse != nil,

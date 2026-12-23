@@ -248,12 +248,7 @@ func (f *EvokerFang) hitAlone(at mgl32.Vec3, l Living) {
 		if o.stand != nil || o.hurtBy(fangDamage, behavior.NoID, DamageMagic) <= 0 || o.Dead() {
 			return
 		}
-		away := o.entity.Position().Sub(at)
-		resist := max(1-o.m.KnockbackResistance(), 0)
-		v := knockbackOf(mglVec(o.m.Body().Vel), away[0], away[2], s.Tuning(TuneKnockbackPush)*resist, s.Tuning(TuneKnockbackLift)*resist,
-			s.Tuning(TuneKnockbackRetain), s.Tuning(TuneKnockbackLiftScale), s.Tuning(TuneKnockbackCap))
-		o.m.Knock(vec(v))
-		o.entity.Send(&packet.SetActorMotion{EntityRuntimeID: o.entity.RuntimeID(), Velocity: v, Tick: o.entity.Tick()})
+		o.knockAway(at, tunedPush(s), s.Tuning(TuneKnockbackLiftScale))
 	}
 }
 

@@ -8,18 +8,41 @@ import (
 // Hurt takes damage from the attacker (NoID for none) with a cause. It applies BDS's hurt
 // time: within it only damage above the last hurt counts. It reports the damage dealt.
 func (m *Mob) Hurt(amount float32, by behavior.ID, cause int, tick uint64) float32 {
-	return m.hurt(amount, by, cause, tick, false)
+	return m.hurt(amount, by, cause, tick, hurtPlain)
 }
+
+// HurtHarmless is a hit that does no damage, as a snowball's or a fishing hook's: the mob is hurt
+// all the same, with its hurt time, its triggers and who did it. It reports whether the hit landed.
+func (m *Mob) HurtHarmless(by behavior.ID, cause int, tick uint64) bool {
+	if m.hurtTime > 0 {
+		return false
+	}
+	m.hurt(0, by, cause, tick, hurtHarmless)
+	return m.hurtTime > 0
+}
+
+// hurtMode is what a hurt leaves out of BDS's order.
+type hurtMode uint8
+
+const (
+	// hurtPlain is a hurt with everything.
+	hurtPlain hurtMode = iota
+	// hurtNoCooldown skips the hurt time.
+	hurtNoCooldown
+	// hurtHarmless lands with no damage.
+	hurtHarmless
+)
 
 // HurtIgnoringCooldown is Hurt with the hurt time skipped, as BDS's hurt cooldown bypass
 // does for the guardian's magic hit: the damage counts in full and a new hurt
 // time starts.
 func (m *Mob) HurtIgnoringCooldown(amount float32, by behavior.ID, cause int, tick uint64) float32 {
-	return m.hurt(amount, by, cause, tick, true)
+	return m.hurt(amount, by, cause, tick, hurtNoCooldown)
 }
 
-func (m *Mob) hurt(amount float32, by behavior.ID, cause int, tick uint64, ignoreCooldown bool) float32 {
-	if m.Dead() || amount <= 0 || m.parrotShielded(cause) {
+func (m *Mob) hurt(amount float32, by behavior.ID, cause int, tick uint64, mode hurtMode) float32 {
+	ignoreCooldown, harmless := mode == hurtNoCooldown, mode == hurtHarmless
+	if m.Dead() || amount <= 0 && !harmless || m.parrotShielded(cause) {
 		return 0
 	}
 	attacker := m.actor(by)
@@ -30,12 +53,12 @@ func (m *Mob) hurt(amount float32, by behavior.ID, cause int, tick uint64, ignor
 		}
 	}
 	amount, ok := m.damageSensed(amount, cause, attacker)
-	if !ok || amount <= 0 {
+	if !ok || amount <= 0 && !harmless {
 		m.traceHurt("hurt stopped by damage sensor", amount, cause)
 		return 0
 	}
 	if h, ok := m.hooks.(HurtingHooks); ok && (m.hurtTime <= 0 || ignoreCooldown || amount > m.lastHurtAmount) {
-		if amount, ok = h.Hurting(m, amount, cause, by); !ok || amount <= 0 {
+		if amount, ok = h.Hurting(m, amount, cause, by); !ok || amount <= 0 && !harmless {
 			m.traceHurt("hurt refused by the engine", amount, cause)
 			return 0
 		}
@@ -86,7 +109,7 @@ func (m *Mob) hurt(amount float32, by behavior.ID, cause int, tick uint64, ignor
 		m.fire(onDeath, attacker)
 	}
 	m.dragonSatHurt(before)
-	m.wolfHurt(attacker, dealt)
+	m.wolfHurt(attacker, dealt > 0 || harmless)
 	m.snapshot()
 	return dealt
 }

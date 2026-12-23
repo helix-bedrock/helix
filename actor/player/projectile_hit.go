@@ -4,6 +4,7 @@ import (
 	"math"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix/world"
@@ -142,8 +143,9 @@ func (t *Projectile) giveHitEffects(give func(ActiveEffect)) {
 
 // hitMob hurts a mob as hitPlayer hurts a player: the projectile's damage (a definition that
 // damages only one family damages only mobs of that family), with its shooter as the
-// attacker, which also pushes the mob away from the shooter. BDS's knockback along the flight
-// was not read; the hit's push stands in. Punch adds its extra push along the flight.
+// attacker. The push is away from the shooter, or from the projectile when nobody shot it, as
+// measured on BDS 1.26.70, where a hit without damage hurts and pushes too. Punch adds its extra
+// push along the flight.
 func (t *Projectile) hitMob(target *Mob) {
 	var damage float32
 	if t.spec.DamageOnly == "" || target.hasFamily(t.spec.DamageOnly) {
@@ -155,13 +157,28 @@ func (t *Projectile) hitMob(target *Mob) {
 	var hurt bool
 	target.struckBy = t.spec.ID
 	defer func() { target.struckBy = "" }()
+	shooter, from := behavior.NoID, t.entity.Position()
+	if t.owner == nil && t.shooter != nil && !t.shooter.gone {
+		shooter, from = t.shooter.m.ID(), t.shooter.entity.Position()
+	}
 	switch {
 	case damage <= 0:
+		r := target.entity.Region()
+		landed := r != nil && t.spec.Knockback && target.hurtHarmless(r, t.owner, shooter, causeProjectile)
+		if landed && t.owner != nil && t.owner.entity != nil {
+			feet, _ := t.owner.placeFrom(r)
+			target.knockAway(feet, tunedPush(t.owner), t.owner.Tuning(TuneKnockbackLiftScale))
+		} else if landed {
+			target.knockAway(from, tunedPush(t.s), t.s.Tuning(TuneKnockbackLiftScale))
+		}
 	case t.owner == nil && t.shooter != nil && !t.shooter.gone:
 		// A mob's projectile hurts as that mob, so the kill is its (a creeper's music disc).
-		hurt = target.hurtBy(damage, t.shooter.m.ID(), causeProjectile) > 0
+		hurt = target.hurtBy(damage, shooter, causeProjectile) > 0
 	default:
 		hurt = target.TakeDamage(damage, DamageSource{Cause: causeProjectile, Attacker: t.owner})
+	}
+	if hurt && t.owner == nil && t.spec.Knockback && target.stand == nil && !target.Dead() {
+		target.knockAway(from, tunedPush(t.s), t.s.Tuning(TuneKnockbackLiftScale))
 	}
 	if hurt && t.spec.StopOnHurt {
 		t.tridentHurt()

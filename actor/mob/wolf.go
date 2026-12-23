@@ -76,13 +76,13 @@ func (m *Mob) wolfStartShake(wetNow bool) {
 // wild wolf hurt by an entity restarts its minecraft:angry timer, and a tame wolf hit by an
 // entity with the same owner (another of its owner's pets) forgets who hurt it, so it does
 // not turn on it.
-func (m *Mob) wolfHurt(attacker behavior.Actor, dealt float32) {
+func (m *Mob) wolfHurt(attacker behavior.Actor, landed bool) {
 	if m.typ != entityname.Wolf || attacker == nil {
 		return
 	}
 	tamed := m.Flag(behavior.FlagTamed)
 	switch {
-	case dealt > 0 && !tamed:
+	case landed && !tamed:
 		m.RestartAngry()
 	case tamed && attacker.Owner() == m.owner:
 		m.lastHurtBy, m.lastHurtByTime = behavior.NoID, 0

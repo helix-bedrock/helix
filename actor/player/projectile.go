@@ -576,7 +576,7 @@ func (t *Projectile) apply(r *world.Region, e *world.Entity, hit projectileHit, 
 	if kind == projectileHitEntity {
 		switch {
 		case hit.crystal != nil:
-			hit.crystal.Hurt(t.spec.DamageMax, t.owner)
+			hit.crystal.Hurt(t.owner)
 		case hit.vehicle != nil:
 			t.hitVehicle(r, hit.vehicle)
 		case hit.mob != nil:

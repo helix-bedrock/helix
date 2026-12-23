@@ -57,12 +57,50 @@ func (m *Mob) hurt(amount float32, by *Player, cause DamageCause) float32 {
 	}
 	if by != nil && by.entity != nil {
 		feet, _ := by.placeFrom(r)
-		away := m.entity.Position().Sub(feet)
-		v := by.knockbackStep(mglVec(m.m.Body().Vel), away[0], away[2], by.Tuning(TuneKnockbackPush), by.Tuning(TuneKnockbackLift))
-		m.m.Knock(vec(v))
-		m.entity.Send(&packet.SetActorMotion{EntityRuntimeID: m.entity.RuntimeID(), Velocity: v, Tick: m.entity.Tick()})
+		m.knockAway(feet, tunedPush(by), by.Tuning(TuneKnockbackLiftScale))
 	}
 	return dealt
+}
+
+// hurtHarmless is a hit that does no damage, by a player or by the entity with ID id (behavior.NoID
+// for none): the mob shows it, remembers who did it and may turn on them. It reports whether the
+// hit landed. An armour stand takes none.
+func (m *Mob) hurtHarmless(r *world.Region, by *Player, id behavior.ID, cause DamageCause) bool {
+	if m.gone || m.stand != nil {
+		return false
+	}
+	if by != nil && by.entity != nil {
+		id, m.lastPlayer = behavior.ID(by.entity.UniqueID()), by
+		if !by.inRegion(r) {
+			m.m.SetFarPlayer(id)
+			defer m.m.SetFarPlayer(behavior.NoID)
+		}
+	}
+	if !m.m.HurtHarmless(id, int(cause), uint64(max(r.CurrentTick(), 0))) { //nolint:gosec // clamped
+		return false
+	}
+	m.entity.Send(actorEvent(m.entity.RuntimeID(), packet.ActorEventHurt))
+	return true
+}
+
+// tuned is what holds the knockback's tuning: a player or the server.
+type tuned interface {
+	// Tuning is the value of one tuning.
+	Tuning(t Tune) float32
+}
+
+// tunedPush is the first push of a hit with t's tuning.
+func tunedPush(t tuned) hitPush {
+	return hitPush{push: t.Tuning(TuneKnockbackPush), lift: t.Tuning(TuneKnockbackLift), liftCap: t.Tuning(TuneKnockbackCap), retain: t.Tuning(TuneKnockbackRetain)}
+}
+
+// knockAway pushes the mob away from from by k, less what it resists, and shows it.
+func (m *Mob) knockAway(from mgl32.Vec3, k hitPush, liftScale float32) {
+	away := m.entity.Position().Sub(from)
+	left := max(1-m.m.KnockbackResistance(), 0)
+	v := knockbackOf(mglVec(m.m.Body().Vel), away[0], away[2], k.push*left, k.lift*left, k.retain, liftScale, k.liftCap)
+	m.m.Knock(vec(v))
+	m.entity.Send(&packet.SetActorMotion{EntityRuntimeID: m.entity.RuntimeID(), Velocity: v, Tick: m.entity.Tick()})
 }
 
 // hurtBy hurts the mob by the entity with ID by (behavior.NoID for none) and shows the
@@ -232,13 +270,9 @@ func (m *Mob) hitMobCause(r *world.Region, o *Mob, damage float32, cause DamageC
 	}
 	if knock && !o.Dead() {
 		s := m.s
-		away := o.entity.Position().Sub(m.entity.Position())
 		b := o.m.Box()
-		def := hitPush{push: s.Tuning(TuneKnockbackPush), lift: s.Tuning(TuneKnockbackLift), liftCap: s.Tuning(TuneKnockbackCap), retain: s.Tuning(TuneKnockbackRetain)}
-		k := m.hitKnockback(r, o.m.ID(), mgl32.Vec3{o.entity.Position()[0], b.Min.Y, o.entity.Position()[2]}, b.Max.Y-b.Min.Y, dealt, def)
-		v := knockbackOf(mglVec(o.m.Body().Vel), away[0], away[2], k.push, k.lift, k.retain, s.Tuning(TuneKnockbackLiftScale), k.liftCap)
-		o.m.Knock(vec(v))
-		o.entity.Send(&packet.SetActorMotion{EntityRuntimeID: o.entity.RuntimeID(), Velocity: v, Tick: o.entity.Tick()})
+		k := m.hitKnockback(r, o.m.ID(), mgl32.Vec3{o.entity.Position()[0], b.Min.Y, o.entity.Position()[2]}, b.Max.Y-b.Min.Y, dealt, tunedPush(s))
+		o.knockAway(m.entity.Position(), k, s.Tuning(TuneKnockbackLiftScale))
 	}
 	return true
 }
