@@ -781,7 +781,7 @@ Folders:
   level changed), `Player.Authenticated`, the console's `ConsoleSource` (Owner level,
   `Host.RunConsole`, `Server.RunCommand`; `cmd/helix/console.go` reads stdin) and
   `SourceHost`. `command/vanilla/op.go`: BDS's /op and /deop (Admin level, its messages) plus a name of
-  a player not online, and the console's /permission reload|list. Tests: `server/ops/ops_test.go`.
+  a player not online, and the console's /permission reload|list|set. Tests: `server/ops/ops_test.go`.
 - `actor/player/player_permission_levels.go`: changing a player's permissions: the permission screen's
   `RequestPermissions` (`handleRequestPermissions`: only a sender with the operator commands
   ability may, whatever the packet claims; anything else changes nothing), `SetPermission`,

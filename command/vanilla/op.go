@@ -5,7 +5,9 @@ import (
 	"io/fs"
 	"strings"
 
+	"github.com/helix-bedrock/helix-data/commandenum"
 	"github.com/helix-bedrock/helix-data/commandname"
+	"github.com/helix-bedrock/helix-data/commandword"
 	"github.com/helix-bedrock/helix-data/messagekey"
 	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/command"
@@ -37,11 +39,11 @@ var deopSpec = command.Spec{
 	Overloads: []command.Runnable{deopOverload{}, deopNameOverload{}},
 }
 
-// permissionSpec is /permission, the console's: reload reads permissions.json again, as BDS's
-// /permission reload; list is Helix's own and prints the entries.
+// permissionSpec is /permission, the console's: reload reads permissions.json again, list prints
+// its entries (in Helix's own form, where BDS prints JSON) and set gives players a level.
 var permissionSpec = command.Spec{
-	Name: commandname.Permission, Description: "Reloads the operator list (permissions.json), or lists it.", Permission: command.Owner,
-	Overloads: []command.Runnable{permissionReload{}, permissionList{}},
+	Name: commandname.Permission, Permission: command.Owner,
+	Overloads: []command.Runnable{permissionFile{}, permissionSet{}},
 }
 
 // opOverload is /op <player>, players online.
@@ -64,15 +66,23 @@ type deopNameOverload struct {
 	Player string
 }
 
-// permissionReload is /permission reload.
-type permissionReload struct {
-	Reload command.Literal `cmd:"reload"`
+// permissionFile is /permission <reload|list>.
+type permissionFile struct {
+	Action permissionAction
 }
 
-// permissionList is /permission list.
-type permissionList struct {
-	List command.Literal `cmd:"list"`
+// permissionSet is /permission set <player> [permission]: without a level, operator.
+type permissionSet struct {
+	Action     permissionAction
+	Player     command.Targets
+	Permission command.Optional[command.PermissionLevel]
 }
+
+// permissionAction is what /permission does: set, list or reload.
+type permissionAction string
+
+// Type is BDS's name of the list.
+func (permissionAction) Type() string { return commandenum.PermissionsAction }
 
 // operators is the runner's server's operator list, failing with BDS's unknown error when there
 // is none.
@@ -189,12 +199,42 @@ func report(out *command.Output, doneKey string, done []string, failedKey string
 	}
 }
 
-// Run reads permissions.json again; online players get their new levels.
-func (permissionReload) Run(src command.Source, out *command.Output) {
+// Run reads permissions.json again or prints it. Set needs a player.
+func (c permissionFile) Run(src command.Source, out *command.Output) {
 	list, ok := operators(src, out)
+	switch {
+	case !ok:
+	case c.Action == commandword.Reload:
+		reloadOperators(list, out)
+	case c.Action == commandword.List:
+		printOperators(list, out)
+	default:
+		out.Fail(command.KeyNoTarget)
+	}
+}
+
+// Run gives every player named the level, in the operator list too.
+func (c permissionSet) Run(src command.Source, out *command.Output) {
+	if c.Action != commandword.Set {
+		permissionFile{Action: c.Action}.Run(src, out)
+		return
+	}
+	level := ops.Operator
+	if c.Permission.Set {
+		level, _ = ops.ParseLevel(string(c.Permission.Value))
+	}
+	list, ok := onlyPlayers(out, c.Player.List)
 	if !ok {
 		return
 	}
+	for _, p := range list {
+		p.Run(func(p *player.Player) { p.GivePermission(uint8(level)) })
+		out.Succeed()
+	}
+}
+
+// reloadOperators reads permissions.json again; online players get their new levels.
+func reloadOperators(list *ops.List, out *command.Output) {
 	err := list.Reload()
 	switch {
 	case errors.Is(err, fs.ErrNotExist) || list.Path() == "":
@@ -207,12 +247,8 @@ func (permissionReload) Run(src command.Source, out *command.Output) {
 	}
 }
 
-// Run prints every entry of the list: its level, name and XUID.
-func (permissionList) Run(src command.Source, out *command.Output) {
-	list, ok := operators(src, out)
-	if !ok {
-		return
-	}
+// printOperators prints every entry of the list: its level, name and XUID.
+func printOperators(list *ops.List, out *command.Output) {
 	entries := list.List()
 	out.Printf("%d entries in %s:", len(entries), list.Path())
 	for _, e := range entries {
