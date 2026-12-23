@@ -157,6 +157,16 @@ func (t *Ticker) HitBell(r *world.Region, pos cube.Pos, block uint32) bool {
 	return true
 }
 
+// SwingBell rings a bell the way dir (0 to 3), as a village under attack does. False if the
+// block is not a bell. Runs: owner of the region.
+func (t *Ticker) SwingBell(r *world.Region, pos cube.Pos, block uint32, dir int32) bool {
+	if t.kind(block) != kindBell {
+		return false
+	}
+	t.ensureBell(r, pos).ring(r, pos, block, dir)
+	return true
+}
+
 // lookOf is the way BDS's bell takes a player to look: the larger of the table's sine and
 // cosine of the yaw, the cosine on a tie.
 func lookOf(yaw float32) direction.Cardinal {

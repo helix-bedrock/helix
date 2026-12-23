@@ -201,6 +201,10 @@ type eventLists struct {
 	mobHurtEv  listeners[MobHurtEvent]
 	mobDeathEv listeners[MobDeathEvent]
 	mobSpawnEv listeners[MobSpawnEvent]
+	// Raids.
+	raidStartEv listeners[RaidStartEvent]
+	raidWaveEv  listeners[RaidWaveEvent]
+	raidEndEv   listeners[RaidEndEvent]
 	// Projectiles.
 	projectileLaunchEv listeners[ProjectileLaunchEvent]
 	projectileHitEv    listeners[ProjectileHitEvent]

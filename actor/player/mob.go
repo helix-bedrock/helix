@@ -7,8 +7,10 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/definition"
+	files "github.com/helix-bedrock/helix-data/data/files"
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix/actor/mob"
+	"github.com/helix-bedrock/helix/game/raid"
 	"github.com/helix-bedrock/helix/game/scoreboard"
 	"github.com/helix-bedrock/helix/game/village"
 	"github.com/helix-bedrock/helix/server/registry"
@@ -67,6 +69,11 @@ func (s *Host) setUpMobs() {
 	}
 	s.propertySync = s.propertySyncPackets()
 	s.setUpVillages(village.Vanilla())
+	groups, err := raid.LoadGroups(files.Files())
+	if err != nil {
+		s.log.Error("raid waves not read", "err", err)
+	}
+	s.raidGroups = groups
 	if err := s.loadTradeTables(); err != nil {
 		s.log.Error("trade tables not read", "err", err)
 	}
@@ -466,6 +473,7 @@ func (m *Mob) remove(e *world.Entity) {
 	m.m.Unlink()
 	letOffAll(m)
 	m.gone = true
+	m.leaveVillage(e.Region(), nil)
 	e.Remove()
 }
 

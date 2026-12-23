@@ -11,6 +11,7 @@ import (
 	"sync/atomic"
 
 	"github.com/helix-bedrock/helix/block/sculk"
+	"github.com/helix-bedrock/helix/game/raid"
 
 	"github.com/helix-bedrock/helix/command"
 
@@ -307,6 +308,8 @@ type Host struct {
 	sharedRaw sharedRaw
 	// villages runs the villages of every dimension (mob_village.go).
 	villages *villages
+	// raidGroups are the mobs of each wave of a raid.
+	raidGroups raid.Groups
 	// tradeTables are the trade tables by path; tradeIDs numbers trade offers for the
 	// network (container_trade.go).
 	tradeTables map[string]*tradeTable

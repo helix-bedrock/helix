@@ -483,6 +483,8 @@ type CircuitHooks struct {
 	WindBell func(r *world.Region, pos cube.Pos, block uint32) bool
 	// HitBell is a projectile hitting the bell at pos, false if the block is not a bell.
 	HitBell func(r *world.Region, pos cube.Pos, block uint32) bool
+	// SwingBell rings the bell at pos the way dir (0 to 3), false if the block is not a bell.
+	SwingBell func(r *world.Region, pos cube.Pos, block uint32, dir int32) bool
 	// JukeboxPower gives the jukebox at pos this power.
 	JukeboxPower func(r *world.Region, pos cube.Pos, power int32)
 	// HitTarget is a projectile landing at hit on the target block at pos: the power it

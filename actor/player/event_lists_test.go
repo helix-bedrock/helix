@@ -120,6 +120,9 @@ func TestEveryEventFires(t *testing.T) {
 	must("OnProjectileHit", OnProjectileHit(ps, func(*ProjectileHitEvent) { ran["OnProjectileHit"]++ }, Normal))
 	must("OnProjectileLaunch", OnProjectileLaunch(ps, func(*ProjectileLaunchEvent) { ran["OnProjectileLaunch"]++ }, Normal))
 	must("OnQuit", OnQuit(ps, func(*QuitEvent) { ran["OnQuit"]++ }, Normal))
+	must("OnRaidStart", OnRaidStart(ps, func(*RaidStartEvent) { ran["OnRaidStart"]++ }, Normal))
+	must("OnRaidWave", OnRaidWave(ps, func(*RaidWaveEvent) { ran["OnRaidWave"]++ }, Normal))
+	must("OnRaidEnd", OnRaidEnd(ps, func(*RaidEndEvent) { ran["OnRaidEnd"]++ }, Normal))
 	must("OnRespawn", OnRespawn(ps, func(*RespawnEvent) { ran["OnRespawn"]++ }, Normal))
 	must("OnShieldBanner", OnShieldBanner(ps, func(*ShieldBannerEvent) { ran["OnShieldBanner"]++ }, Normal))
 	must("OnSignEdit", OnSignEdit(ps, func(*SignEditEvent) { ran["OnSignEdit"]++ }, Normal))
@@ -227,6 +230,9 @@ func TestEveryEventFires(t *testing.T) {
 		g.mobHurtEv.fire(&MobHurtEvent{})
 		g.mobDeathEv.fire(&MobDeathEvent{})
 		g.mobSpawnEv.fire(&MobSpawnEvent{})
+		g.raidStartEv.fire(&RaidStartEvent{})
+		g.raidWaveEv.fire(&RaidWaveEvent{})
+		g.raidEndEv.fire(&RaidEndEvent{})
 		g.projectileLaunchEv.fire(&ProjectileLaunchEvent{})
 		g.projectileHitEv.fire(&ProjectileHitEvent{})
 		g.itemSpawnEv.fire(&ItemSpawnEvent{})
@@ -271,16 +277,16 @@ func TestEveryEventFires(t *testing.T) {
 		g.combustEv.fire(&CombustEvent{})
 	}
 	fire()
-	if len(ran) != 123 {
-		t.Errorf("%d events fired, want 123", len(ran))
+	if len(ran) != 126 {
+		t.Errorf("%d events fired, want 126", len(ran))
 	}
 	for name, n := range ran {
 		if n != 1 {
 			t.Errorf("%s: listener ran %d times, want 1", name, n)
 		}
 	}
-	if len(g.events) != 123 {
-		t.Errorf("%d event lists frozen, want 123", len(g.events))
+	if len(g.events) != 126 {
+		t.Errorf("%d event lists frozen, want 126", len(g.events))
 	}
 	s.h.owners.SetEnabled("test", false)
 	fire()

@@ -126,6 +126,7 @@ func (m *Mob) hurtWith(amount float32, by behavior.ID, cause DamageCause, ignore
 		m.dropsOfDeath(r, cause)
 		m.postDeathEvent(r)
 		m.killFact(r, int64(by), cause)
+		m.leaveVillage(r, m.killer())
 		if k := m.killerMob(r); k != nil {
 			k.CelebrateKill(r, m.m)
 		}

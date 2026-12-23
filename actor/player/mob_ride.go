@@ -205,6 +205,9 @@ func (m *Mob) SpawnRider(v *mob.Mob, typ, event string) *mob.Mob {
 	if !o.spawn(r, SpawnJockey) {
 		return nil
 	}
+	if m.s.villages != nil {
+		m.s.villages.Manager(r).JoinRaid(r, v.ID(), o.m)
+	}
 	return o.m
 }
 

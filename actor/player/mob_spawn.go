@@ -46,6 +46,8 @@ const (
 	SpawnCommand
 	// SpawnInfested is a silverfish let out of a broken infested block.
 	SpawnInfested
+	// SpawnRaid is a raider of a wave.
+	SpawnRaid
 )
 
 // MobSpawnEvent fires when a mob is about to enter the world, before anyone sees it, once its

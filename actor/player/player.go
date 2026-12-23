@@ -191,6 +191,8 @@ type Player struct {
 	// steps tracks walking for vibrations, warden the shriekers' warnings (block_sculk.go).
 	steps  vibrationSteps
 	warden wardenTracker
+	// raid is the player's omen and the bar of the raid around it.
+	raid raidSight
 	// death is where the player last died, for the recovery compass (player_deathpos.go).
 	death lastDeath
 	// inputLocks are the inputs locked on the client, a set of InputLock.

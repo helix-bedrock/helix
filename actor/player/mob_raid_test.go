@@ -1,0 +1,174 @@
+package player
+
+import (
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/entity/behavior"
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/entityname"
+	"github.com/helix-bedrock/helix/game/raid"
+	"github.com/helix-bedrock/helix/game/village"
+	"github.com/helix-bedrock/helix/world"
+	"github.com/helix-bedrock/world/cube"
+	"github.com/helix-bedrock/world/mcdb"
+)
+
+// villageStore is a levelStore whose keys can be walked, as villages are read.
+type villageStore struct{ levelStore }
+
+// ForEachLevel calls fn with every key that starts with prefix until it returns false.
+func (s *villageStore) ForEachLevel(prefix string, fn func(key string, value []byte) bool) error {
+	for k, v := range s.keys {
+		if strings.HasPrefix(k, prefix) && !fn(k, v) {
+			break
+		}
+	}
+	return nil
+}
+
+// waitVillage is waitRegion with the villages of chunk 0,0 ticked, as a server's worlds do.
+func waitVillage(t *testing.T, p *Player, d *world.Dimension, cond func(r *world.Region) bool) {
+	t.Helper()
+	waitRegion(t, d, func(r *world.Region) bool {
+		p.s.villages.chunkTick(r, mcdb.ChunkPos{})
+		return cond(r)
+	})
+}
+
+// raidWorld is a frozen world with a bed, a villager and the village they make, and the
+// listeners register adds.
+func raidWorld(t *testing.T, register func(*Setup)) (*Player, *world.Dimension, *village.Manager) {
+	t.Helper()
+	p, d := apiWorldOf(t, register, true)
+	ticket := d.KeepLoaded(world.Radius(0, 0, 4), true)
+	t.Cleanup(ticket.Release)
+	freeze(d)
+	p.s.setUpMobs()
+	p.s.global = newGlobal(func(v any, _ []byte) { t.Errorf("global owner panicked: %v", v) })
+	p.s.global.list.Store(&[]*Player{p})
+	var y int
+	waitRegion(t, d, func(r *world.Region) bool {
+		if _, ok := r.Block(cube.Pos{8, 0, 8}, 0); !ok {
+			return false
+		}
+		y = surface(r, p.s.reg.Blocks.Air(), 8, 8)
+		return true
+	})
+	p.s.difficulty.Store(1)
+	p.uniqueID = p.entity.UniqueID()
+	onRegion(d, func(r *world.Region) {
+		setNamed(t, p, r, cube.Pos{8, y, 8}, blockname.Bed, map[string]any{"direction": int32(0), "head_piece_bit": uint8(1)})
+	})
+	if _, ok := p.s.SpawnMob(d, entityname.VillagerV2, mgl32.Vec3{8.5, float32(y) + 1, 6.5}, 0); !ok {
+		t.Fatal("no villager")
+	}
+	var mgr *village.Manager
+	waitVillage(t, p, d, func(r *world.Region) bool {
+		mgr = p.s.villages.Manager(r)
+		_, ok := mgr.At(behavior.Vec3{X: 8, Y: float32(y), Z: 8})
+		return ok
+	})
+	return p, d, mgr
+}
+
+// raiderTypes are the mobs of an easy raid.
+var raiderTypes = map[string]bool{entityname.Pillager: true, entityname.Vindicator: true, entityname.Ravager: true}
+
+// raiders are the raid's mobs in r.
+func raiders(r *world.Region) (l []*Mob) {
+	for _, e := range r.AppendEntities(nil) {
+		if m, ok := e.Owner().(*Mob); ok && !m.gone && raiderTypes[m.m.Type()] {
+			l = append(l, m)
+		}
+	}
+	return l
+}
+
+// TestRaidRuns calls a raid with Raid Omen, lets its first wave in, saves and loads it there,
+// and has the player kill the wave.
+func TestRaidRuns(t *testing.T) {
+	t.Parallel()
+	var waves int
+	var end *RaidEndEvent
+	p, d, mgr := raidWorld(t, func(s *Setup) {
+		if err := OnRaidWave(s, func(*RaidWaveEvent) { waves++ }, Normal); err != nil {
+			t.Error(err)
+		}
+		if err := OnRaidEnd(s, func(e *RaidEndEvent) { end = &RaidEndEvent{Raid: e.Raid, Heroes: slices.Clone(e.Heroes)} }, Normal); err != nil {
+			t.Error(err)
+		}
+	})
+	onRegion(d, func(r *world.Region) {
+		v, _ := mgr.NearestView(vec(p.feet()), -1)
+		b := v.Bounds()
+		p.raid.omen = &behavior.Pos{X: int32(b.Min.X), Y: int32(b.Min.Y), Z: int32(b.Min.Z)}
+		raidOmenExpired(p)
+		if len(mgr.Raids()) != 1 || mgr.StartRaid(r, b.Min) {
+			t.Error("not one raid")
+		}
+	})
+	fighting := func(*world.Region) bool {
+		l := mgr.Raids()
+		return len(l) == 1 && l[0].State == raid.Fight
+	}
+	waitVillage(t, p, d, fighting)
+	onRegion(d, func(r *world.Region) {
+		if got := mgr.Raids()[0]; got.Raiders != 4 || got.Waves != 3 || got.Bar != 1 {
+			t.Errorf("first wave %+v", got)
+		}
+		st := &villageStore{levelStore{keys: map[string][]byte{}}}
+		dim := mcdb.Dimension(p.s.dimensionID(d))
+		if err := mgr.Save(st, dim); err != nil {
+			t.Fatal(err)
+		}
+		again := village.NewManager(villageEnv{p.s.villages}, p.s.villages.table, func(int32) int32 { return 0 })
+		if err := again.Load(st, dim); err != nil {
+			t.Fatal(err)
+		}
+		if l := again.Raids(); len(l) != 1 || l[0].Raiders != 4 || l[0].State != raid.Fight || l[0].Area != mgr.Raids()[0].Area {
+			t.Errorf("loaded %+v", l)
+		}
+	})
+	waitVillage(t, p, d, func(r *world.Region) bool {
+		for _, m := range raiders(r) {
+			if !m.m.IsDweller() {
+				t.Error("a raider is no dweller of the village")
+			}
+			m.leaveVillage(r, p)
+			m.remove(m.entity)
+		}
+		l := mgr.Raids()
+		return len(l) == 1 && l[0].Status == raid.Won
+	})
+	onRegion(d, func(*world.Region) {
+		if waves != 3 || end == nil || end.Raid.Status != raid.Won || !slices.Equal(end.Heroes, []int64{p.uniqueID}) || len(p.runs.in) == 0 {
+			t.Errorf("%d waves, end %+v, %d things to tell the hero", waves, end, len(p.runs.in))
+		}
+	})
+}
+
+// TestRaidEndsOnPeaceful checks a world turned peaceful has no raid and no raiders.
+func TestRaidEndsOnPeaceful(t *testing.T) {
+	t.Parallel()
+	p, d, mgr := raidWorld(t, func(*Setup) {})
+	onRegion(d, func(r *world.Region) {
+		v, _ := mgr.NearestView(vec(p.feet()), -1)
+		mgr.StartRaid(r, v.Bounds().Min)
+	})
+	waitVillage(t, p, d, func(r *world.Region) bool { return len(raiders(r)) == 4 })
+	p.s.difficulty.Store(difficultyPeaceful)
+	waitVillage(t, p, d, func(r *world.Region) bool { return mgr.Raids() == nil && len(raiders(r)) == 0 })
+}
+
+// TestNoRaidCostsNothing checks a player's bar allocates nothing while there is no raid.
+func TestNoRaidCostsNothing(t *testing.T) {
+	p, d, _ := raidWorld(t, func(*Setup) {})
+	onRegion(d, func(*world.Region) {
+		if n := testing.AllocsPerRun(100, p.tickRaidBar); n != 0 {
+			t.Errorf("%v allocations a tick", n)
+		}
+	})
+}

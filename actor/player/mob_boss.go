@@ -82,6 +82,10 @@ func handleBossEvent(p *Player, pk *packet.BossEvent) {
 	default:
 		return
 	}
+	if pk.BossEntityUniqueID == p.uniqueID {
+		p.handleRaidBar(pk.EventType)
+		return
+	}
 	r := p.entity.Region()
 	if r == nil {
 		return

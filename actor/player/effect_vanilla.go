@@ -57,6 +57,9 @@ type Effect struct {
 	Added   func(p *Player, amplifier int32)
 	Removed func(p *Player)
 	Tick    func(p *Player, amplifier, left int32)
+	// Expired runs after Removed when the effect ran out on a living player, not when it was
+	// taken away.
+	Expired func(p *Player)
 	// Apply is an instant effect's work; scale is how much of it lands (1 drunk, less
 	// for a splash further away).
 	Apply func(p *Player, amplifier int32, scale float32)
@@ -272,7 +275,7 @@ func vanillaEffects() []Effect {
 		{ID: EffectSlowFalling, Name: "slow_falling", Description: "potion.slowFalling", Color: 0xF3CFB9},
 		// Bad Omen and Trial Omen are read by trial spawners (block_trial_spawner.go); the raid omens
 		// and Hero of the Village wait for raids and trading.
-		{ID: EffectBadOmen, Name: "bad_omen", Description: "effect.badOmen", Color: 0x0B6138},
+		{ID: EffectBadOmen, Name: "bad_omen", Description: "effect.badOmen", Color: 0x0B6138, Tick: badOmenTick},
 		{ID: EffectVillageHero, Name: "village_hero", Description: "effect.villageHero", Color: 0x44FF44},
 		{ID: EffectDarkness, Name: "darkness", Description: "effect.darkness", Harmful: true, Color: 0x44FF44, NoParticles: true},
 		{ID: EffectTrialOmen, Name: "trial_omen", Description: "effect.trial_omen", Color: 0x16A6A6},
@@ -280,7 +283,7 @@ func vanillaEffects() []Effect {
 		{ID: EffectWeaving, Name: "weaving", Description: "effect.weaving", Harmful: true, Color: 0x78695A, Died: weavingDied, MobDied: mobDied(effectSite.weave)},
 		{ID: EffectOozing, Name: "oozing", Description: "effect.oozing", Harmful: true, Color: 0x99FFA3, Died: oozingDied, MobDied: mobDied(effectSite.ooze)},
 		{ID: EffectInfested, Name: "infested", Description: "effect.infested", Harmful: true, Color: 0x8C9B8C, Hurt: infestedHurt, MobHurt: mobInfestedHurt},
-		{ID: EffectRaidOmen, Name: "raid_omen", Description: "effect.raid_omen", Color: 0xDE4058},
+		{ID: EffectRaidOmen, Name: "raid_omen", Description: "effect.raid_omen", Color: 0xDE4058, Tick: raidOmenTick, Expired: raidOmenExpired},
 		{ID: EffectBreathOfTheNautilus, Name: "breath_of_the_nautilus", Description: "effect.customNautilus", Color: 0x00FFEE},
 		// Freezing makes freezing hurt more (actor/player/player_freeze.go).
 		{ID: EffectFreezing, Name: "freezing", Description: "effect.freezing", Color: 0x9FFFFF},

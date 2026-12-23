@@ -90,6 +90,7 @@ func (p *Player) handleInput(*world.Entity) {
 	clear(p.touching[:cap(p.touching)])
 	p.tickMaxes()
 	p.tickEffects()
+	p.tickRaidBar()
 	p.tickHurt()
 	p.tickHurtBy()
 	p.tickBurning()

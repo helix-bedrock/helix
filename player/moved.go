@@ -2378,6 +2378,21 @@ func OnQuit(a0 *moved.Setup, a1 func(e *moved.QuitEvent), a2 moved.Priority, a3 
 	return moved.OnQuit(a0, a1, a2, a3...)
 }
 
+// OnRaidEnd is player.OnRaidEnd.
+func OnRaidEnd(a0 *moved.Setup, a1 func(e *moved.RaidEndEvent), a2 moved.Priority, a3 ...moved.ListenOption) error {
+	return moved.OnRaidEnd(a0, a1, a2, a3...)
+}
+
+// OnRaidStart is player.OnRaidStart.
+func OnRaidStart(a0 *moved.Setup, a1 func(e *moved.RaidStartEvent), a2 moved.Priority, a3 ...moved.ListenOption) error {
+	return moved.OnRaidStart(a0, a1, a2, a3...)
+}
+
+// OnRaidWave is player.OnRaidWave.
+func OnRaidWave(a0 *moved.Setup, a1 func(e *moved.RaidWaveEvent), a2 moved.Priority, a3 ...moved.ListenOption) error {
+	return moved.OnRaidWave(a0, a1, a2, a3...)
+}
+
 // OnRespawn is player.OnRespawn.
 func OnRespawn(a0 *moved.Setup, a1 func(e *moved.RespawnEvent), a2 moved.Priority, a3 ...moved.ListenOption) error {
 	return moved.OnRespawn(a0, a1, a2, a3...)
@@ -2666,6 +2681,15 @@ type QuitEvent = moved.QuitEvent
 // QuitMessage is player.QuitMessage.
 const QuitMessage = moved.QuitMessage
 
+// RaidEndEvent is player.RaidEndEvent.
+type RaidEndEvent = moved.RaidEndEvent
+
+// RaidStartEvent is player.RaidStartEvent.
+type RaidStartEvent = moved.RaidStartEvent
+
+// RaidWaveEvent is player.RaidWaveEvent.
+type RaidWaveEvent = moved.RaidWaveEvent
+
 // ReachCreative is player.ReachCreative.
 const ReachCreative = moved.ReachCreative
 
@@ -2861,6 +2885,9 @@ const SpawnNatural = moved.SpawnNatural
 
 // SpawnPoint is player.SpawnPoint.
 type SpawnPoint = moved.SpawnPoint
+
+// SpawnRaid is player.SpawnRaid.
+const SpawnRaid = moved.SpawnRaid
 
 // SpawnReason is player.SpawnReason.
 type SpawnReason = moved.SpawnReason

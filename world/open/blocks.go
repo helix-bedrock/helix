@@ -119,6 +119,7 @@ func (w *World) HookCircuits(host *player.Host) {
 		RingBell:      c.RingBell,
 		WindBell:      c.WindBell,
 		HitBell:       c.HitBell,
+		SwingBell:     c.SwingBell,
 		Destroy:       c.DestroyBlock,
 		ChestViewers:  c.SetChestViewers,
 		ShulkerOpen:   c.SetShulkerOpen,

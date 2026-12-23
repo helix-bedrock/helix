@@ -143,6 +143,9 @@ func (p *Player) tickEffects() {
 		switch p.effects[i].Countdown() {
 		case effect.Gone:
 			p.removeEffect(id, EffectExpired)
+			if def, ok := p.s.game.effects.Get()[id]; ok && def.Expired != nil {
+				def.Expired(p)
+			}
 			continue
 		case effect.Restored:
 			def, ok := p.s.game.effects.Get()[id]

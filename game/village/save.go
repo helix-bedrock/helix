@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/helix-bedrock/entity/behavior"
+	"github.com/helix-bedrock/helix/game/raid"
 	"github.com/helix-bedrock/protocol/nbt"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
@@ -20,7 +21,7 @@ import (
 //
 // Only claimed POIs are saved, as in BDS: free ones are found again by the scans. Not
 // modelled, so saved as BDS's defaults: the village's MTick, PDTick, BDTime and GDTime (0),
-// the raid box (the POI box), player standings (none) and last_worked.
+// the raid box of a village without a raid (the POI box), player standings (none) and last_worked.
 
 // Store is where villages are saved: a world's level keys. mcdb.WorldStore is one.
 type Store interface {
@@ -88,7 +89,11 @@ func (m *Manager) Save(store Store, dim mcdb.Dimension) error {
 			{keyDwellers, dwellersTag(v)},
 			{keyPOI, poiTag(v)},
 			{keyPlayers, map[string]any{"Players": []any{}}},
+			{keyRaid, v.raidTag()},
 		} {
+			if part.tag == nil {
+				continue
+			}
 			raw, err := nbt.MarshalEncoding(part.tag, nbt.LittleEndian)
 			if err != nil {
 				errs = append(errs, fmt.Errorf("village %v %s: %w", v.ID, part.suffix, err))
@@ -101,7 +106,9 @@ func (m *Manager) Save(store Store, dim mcdb.Dimension) error {
 	m.removed = nil
 	ids := make([]uuid.UUID, 0, len(m.villages))
 	for _, v := range m.villages {
-		ids = append(ids, v.ID)
+		if v.raidTag() == nil { // its raid is over, or it never had one
+			ids = append(ids, v.ID)
+		}
 	}
 	m.mu.Unlock()
 	for _, r := range recs {
@@ -140,13 +147,26 @@ func (m *Manager) Save(store Store, dim mcdb.Dimension) error {
 func (m *Manager) infoTag(v *Village) map[string]any {
 	x0, y0, z0 := int32(v.min[0]), int32(v.min[1]), int32(v.min[2])       //nolint:gosec // world positions fit
 	x1, y1, z1 := int32(v.max[0]+1), int32(v.max[1]+1), int32(v.max[2]+1) //nolint:gosec // world positions fit
+	raided := v.raidArea
+	if v.raid == nil {
+		raided = v.Bounds()
+	}
 	return map[string]any{
 		"Tick": m.now, "MTick": int64(0), "PDTick": int64(0), "BDTime": int64(0), "GDTime": int64(0),
 		"Initialized": uint8(1),
 		"X0":          x0, "Y0": y0, "Z0": z0, "X1": x1, "Y1": y1, "Z1": z1,
-		"RX0": x0, "RY0": y0, "RZ0": z0, "RX1": x1, "RY1": y1, "RZ1": z1,
+		"RX0": int32(raided.Min.X), "RY0": int32(raided.Min.Y), "RZ0": int32(raided.Min.Z),
+		"RX1": int32(raided.Max.X), "RY1": int32(raided.Max.Y), "RZ1": int32(raided.Max.Z),
 		"Version": uint8(saveVersion),
 	}
+}
+
+// raidTag is RAID, nil for a village without a raid that goes on.
+func (v *Village) raidTag() map[string]any {
+	if v.raid == nil || v.raid.State() == raid.Finished {
+		return nil
+	}
+	return v.raid.Save()
 }
 
 // dwellersTag is DWELLERS: one {actors} compound per role, each actor its ID, the tick it
@@ -210,7 +230,7 @@ func boolByte(b bool) uint8 {
 
 // saved is one village's keys as read.
 type saved struct {
-	info, dwellers, poi map[string]any
+	info, dwellers, poi, raid map[string]any
 }
 
 // Load reads the dimension's villages from the store (BDS scans the VILLAGE_ prefix when a
@@ -244,6 +264,8 @@ func (m *Manager) Load(store Store, dim mcdb.Dimension) error {
 			s.dwellers = tag
 		case keyPOI:
 			s.poi = tag
+		case keyRaid:
+			s.raid = tag
 		}
 		return true
 	})
@@ -260,6 +282,7 @@ func (m *Manager) Load(store Store, dim mcdb.Dimension) error {
 		m.villages = append(m.villages, m.restore(id, s))
 	}
 	m.reindex()
+	m.publishRaids()
 	return errors.Join(errs...)
 }
 
@@ -320,6 +343,12 @@ func (m *Manager) restore(id uuid.UUID, s *saved) *Village {
 	}
 	v.grow()
 	v.publish()
+	if v.raid = raid.Load(s.raid); v.raid != nil {
+		v.raidArea = behavior.Box{
+			Min: behavior.Vec3{X: float32(tagInt(s.info["RX0"])), Y: float32(tagInt(s.info["RY0"])), Z: float32(tagInt(s.info["RZ0"]))},
+			Max: behavior.Vec3{X: float32(tagInt(s.info["RX1"])), Y: float32(tagInt(s.info["RY1"])), Z: float32(tagInt(s.info["RZ1"]))},
+		}
+	}
 	return v
 }
 

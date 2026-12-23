@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/helix-bedrock/entity/behavior"
+	"github.com/helix-bedrock/helix/game/raid"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
@@ -60,6 +61,7 @@ type Env interface {
 	LevelEvent(r *world.Region, id, data int32, p behavior.Vec3)
 	// Sound plays the named level sound at p, made by no entity.
 	Sound(r *world.Region, name string, p behavior.Vec3)
+	RaidEnv
 }
 
 // Dweller is a mob with minecraft:dweller as the village sees it. The engine's mob
@@ -72,6 +74,8 @@ type Dweller interface {
 	// BodySpot is a random point over the mob where BDS shows its claim particles: x and z
 	// within its width either side of its position, y up to its height above, plus 1.
 	BodySpot() behavior.Vec3
+	// HealthValue is the health it has left.
+	HealthValue() float32
 	// Baby reports a baby.
 	Baby() bool
 	// Role is dweller_role; only "inhabitant" takes job sites.
@@ -126,6 +130,10 @@ type member struct {
 	// role is the dweller role's index; pos is where it last was (last_saved_pos).
 	role uint8
 	pos  cube.Pos
+	// health is a raider's health as last seen, for the raid's bar.
+	health float32
+	// pending is a definition event to run once it is found, "" for none.
+	pending string
 }
 
 // Village is one village: its POIs and dwellers. Its fields are the manager's, under the
@@ -138,6 +146,12 @@ type Village struct {
 	dead     int32
 	min, max cube.Pos
 	snap     atomic.Pointer[snapshot]
+	// raid is the raid on the village, nil for none, and raidArea what it covers, kept as
+	// it was when the raid began.
+	raid     *raid.Raid
+	raidArea behavior.Box
+	// nextBell is the tick from which the bells may ring for the raid again.
+	nextBell int64
 }
 
 // snapshot is what goals read of a village while mobs think.
@@ -282,7 +296,9 @@ type Manager struct {
 	chunks atomic.Pointer[map[mcdb.ChunkPos]struct{}]
 	// list is the villages as published, for goals reading while mobs think.
 	list atomic.Pointer[[]*Village]
-	rnd  func(n int32) int32
+	// raids are the raids as published, nil for none.
+	raids atomic.Pointer[[]RaidView]
+	rnd   func(n int32) int32
 	// now is the latest world tick the manager ran on, saved as the village's Tick.
 	now int64
 	// removed are villages removed since the last save, whose keys the save deletes.
@@ -373,7 +389,6 @@ func (m *Manager) ChunkTick(r *world.Region, pos mcdb.ChunkPos) {
 		return
 	}
 	m.mu.Lock()
-	defer m.mu.Unlock()
 	now := r.CurrentTick()
 	m.now = now
 	if q, ok := m.current(); ok && q.pos[0]>>4 == int(pos[0]) && q.pos[2]>>4 == int(pos[1]) && m.tick != now {
@@ -394,6 +409,11 @@ func (m *Manager) ChunkTick(r *world.Region, pos mcdb.ChunkPos) {
 	}
 	if changed {
 		m.reindex()
+	}
+	raided := m.raidsAt(pos)
+	m.mu.Unlock()
+	for _, v := range raided {
+		m.tickRaid(r, v)
 	}
 }
 
@@ -522,6 +542,11 @@ func (m *Manager) sync(r *world.Region, d Dweller, v *Village, now int64) {
 	c := v.centre()
 	p := d.Pos()
 	mem.pos = blockOf(p)
+	mem.health = d.HealthValue()
+	if mem.pending != "" {
+		d.Fire(mem.pending)
+		mem.pending = ""
+	}
 	if dx, dz := c.X-p.X, c.Z-p.Z; dx*dx+dz*dz <= (v.radius()+nearRange)*(v.radius()+nearRange) {
 		mem.seen = now
 	}
@@ -669,6 +694,9 @@ func (m *Manager) removeVillage(r *world.Region, i int) {
 	}
 	m.villages = slices.Delete(m.villages, i, i+1)
 	m.removed = append(m.removed, v.ID)
+	if v.raid != nil {
+		m.publishRaids()
+	}
 }
 
 // claim hands free POIs to the dwellers loaded in r, one of each kind a

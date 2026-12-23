@@ -44,6 +44,7 @@ func (p *Player) load() (pos mgl32.Vec3, rot world.Rotation, ok bool, err error)
 	p.loadFogs(data)
 	p.loadAir(data)
 	p.warden.load(data)
+	p.loadRaidOmen(data)
 	p.loadDeath(data)
 	p.loadShoulders(data)
 	if seed, isInt := data[enchantSeedTag].(int32); isInt {
@@ -163,6 +164,7 @@ func (p *Player) fillSaveData(data map[string]any, pos mgl32.Vec3, rot world.Rot
 	p.saveFogs(data)
 	p.saveAir(data)
 	p.warden.save(data)
+	p.saveRaidOmen(data)
 	p.saveDeath(data)
 	p.saveShoulders(data)
 	if p.enchant.seeded {
