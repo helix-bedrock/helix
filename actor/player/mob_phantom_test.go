@@ -6,8 +6,11 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/path"
 	"github.com/helix-bedrock/entity/spawn"
+	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/entityname"
+	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/world"
+	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
 )
 
@@ -21,11 +24,25 @@ func (s savedPlayer) LoadPlayer(mcdb.PlayerIDs) (map[string]any, bool, error) {
 	return s.data, true, nil
 }
 
+// nightWorld is a frozen world with mobs and a player in survival in its overworld.
+func nightWorld(t *testing.T) (*Player, *world.Dimension) {
+	t.Helper()
+	p, d := apiWorldOf(t, nil, true)
+	p.s.setUpMobs()
+	p.flush = func() {}
+	freeze(d)
+	p.s.overworld, p.gameMode = d, GameModeSurvival
+	return p, d
+}
+
 // TestTimeSinceRest checks when the time without sleep counts, stands still and starts again, and that it is saved.
 func TestTimeSinceRest(t *testing.T) {
 	t.Parallel()
-	p, d, _ := asleepIn(t)
-	onRegion(d, func(*world.Region) {
+	p, d := nightWorld(t)
+	onRegion(d, func(r *world.Region) {
+		bed := cube.Pos{3, 20, 8}
+		setNamed(t, p, r, bed, blockname.Bed, map[string]any{statename.HeadPieceBit: uint8(1)})
+		p.lieDown(r, bed)
 		since := func(what string, want int32) {
 			t.Helper()
 			if got := p.sleep.sinceRest.Load(); got != want {
@@ -68,7 +85,7 @@ func TestTimeSinceRest(t *testing.T) {
 // TestPhantomsSeePlayers checks what the natural spawner is told of players without sleep and of phantoms near.
 func TestPhantomsSeePlayers(t *testing.T) {
 	t.Parallel()
-	p, d, _ := bedWorld(t)
+	p, d := nightWorld(t)
 	p.s.global = newGlobal(func(v any, _ []byte) { t.Errorf("global owner panicked: %v", v) })
 	t.Cleanup(p.s.global.close)
 	p.s.global.call(func() { p.s.global.add(p) })

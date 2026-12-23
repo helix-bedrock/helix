@@ -84,7 +84,7 @@ func TestRaiderInOtherRegion(t *testing.T) {
 		l := mgr.Raids()
 		return len(l) == 1 && l[0].Wave == 1
 	})
-	onRegion(d, func(*world.Region) { p.s.difficulty.Store(difficultyPeaceful) })
+	onRegion(d, func(*world.Region) { p.s.difficulty.Store(DifficultyPeaceful) })
 	waitVillage(t, p, d, func(*world.Region) bool { return mgr.Raids() == nil })
 	onRegion(d, func(*world.Region) {
 		if end == nil || !slices.Equal(end.Heroes, []int64{p.uniqueID}) {

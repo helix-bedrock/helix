@@ -59,19 +59,20 @@ func vanillaExhaust(p *Player, amount float32) {
 		case p.invulnerable():
 		case f.Saturation > 0:
 			f.Saturation = max(f.Saturation-p.Tuning(TuneBurnSaturation), 0)
-		case p.s.Difficulty() != difficultyPeaceful:
+		case p.s.Difficulty() != DifficultyPeaceful:
 			f.Hunger = p.hungerTo(f.Hunger, max(f.Hunger-p.Tuning(TuneBurnHunger), 0), FoodBurnt)
 		}
 	}
 	p.SetFood(f)
 }
 
-// level.dat's difficulties.
+// The difficulties, as level.dat numbers them.
 const (
-	difficultyPeaceful = 0
-	difficultyEasy     = 1
-	difficultyNormal   = 2
-	difficultyHard     = 3
+	// DifficultyPeaceful has no monsters and no hunger. The others let monsters hurt more and more.
+	DifficultyPeaceful = 0
+	DifficultyEasy     = 1
+	DifficultyNormal   = 2
+	DifficultyHard     = 3
 )
 
 // Numbers of BDS 1.26.60's hunger.
@@ -108,7 +109,7 @@ func vanillaFoodTick(p *Player) {
 	st.count++
 	health, hunger := p.Health(), p.attributes.get(attrHunger)
 	maxHealth := p.attributes.maximum(attrHealth)
-	peaceful := p.s.Difficulty() == difficultyPeaceful
+	peaceful := p.s.Difficulty() == DifficultyPeaceful
 	if peaceful && everyTicks(st.count, p.Tuning(TunePeacefulHungerEvery)) {
 		to := min(hunger+p.Tuning(TunePeacefulHungerAmount), p.attributes.maximum(attrHunger))
 		p.setAttributes(attrHunger, p.hungerTo(hunger, to, FoodPeaceful))
@@ -130,7 +131,7 @@ func vanillaFoodTick(p *Player) {
 		st.timer++
 		if timerDone(st.timer, p.Tuning(TuneStarveEvery)) {
 			st.timer = 0
-			if p.s.Difficulty() == difficultyHard || health > p.Tuning(TuneStarveFloorEasy) || p.s.Difficulty() == difficultyNormal && health >= p.Tuning(TuneStarveFloorNormal) {
+			if p.s.Difficulty() == DifficultyHard || health > p.Tuning(TuneStarveFloorEasy) || p.s.Difficulty() == DifficultyNormal && health >= p.Tuning(TuneStarveFloorNormal) {
 				sys.Hurt(p, p.Tuning(TuneStarveDamage), DamageSource{Cause: DamageStarve})
 			}
 		}

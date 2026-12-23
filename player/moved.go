@@ -12,6 +12,7 @@ import (
 	moved "github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/command"
 	"github.com/helix-bedrock/helix/game/scoreboard"
+	"github.com/helix-bedrock/helix/internal/inside"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
@@ -732,6 +733,18 @@ func DefaultAttributes() moved.Attributes { return moved.DefaultAttributes() }
 // DieFunc is player.DieFunc.
 type DieFunc = moved.DieFunc
 
+// DifficultyEasy is player.DifficultyEasy.
+const DifficultyEasy = moved.DifficultyEasy
+
+// DifficultyHard is player.DifficultyHard.
+const DifficultyHard = moved.DifficultyHard
+
+// DifficultyNormal is player.DifficultyNormal.
+const DifficultyNormal = moved.DifficultyNormal
+
+// DifficultyPeaceful is player.DifficultyPeaceful.
+const DifficultyPeaceful = moved.DifficultyPeaceful
+
 // DimensionChangeEvent is player.DimensionChangeEvent.
 type DimensionChangeEvent = moved.DimensionChangeEvent
 
@@ -1397,6 +1410,17 @@ func InDimension(a0 ...mcdb.Dimension) moved.ListenOption { return moved.InDimen
 
 // InputLock is player.InputLock.
 type InputLock = moved.InputLock
+
+// Inside is player.Inside.
+type Inside = moved.Inside
+
+// InsideOf is player.InsideOf.
+func InsideOf(a0 inside.Key, a1 *moved.Player) *moved.Inside { return moved.InsideOf(a0, a1) }
+
+// InsidePlayer is player.InsidePlayer.
+func InsidePlayer(a0 inside.Key, a1 moved.Start) (*moved.Player, error) {
+	return moved.InsidePlayer(a0, a1)
+}
 
 // Instrument is player.Instrument.
 type Instrument = moved.Instrument
@@ -2921,6 +2945,9 @@ func SpreadTop(a0 *world.Dimension) int { return moved.SpreadTop(a0) }
 
 // StandEyeHeight is player.StandEyeHeight.
 const StandEyeHeight = moved.StandEyeHeight
+
+// Start is player.Start.
+type Start = moved.Start
 
 // StartGlideFunc is player.StartGlideFunc.
 type StartGlideFunc = moved.StartGlideFunc

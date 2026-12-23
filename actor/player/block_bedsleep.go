@@ -187,7 +187,7 @@ func (p *Player) sleepCheck(r *world.Region, head cube.Pos, setSpawn bool) int {
 // any kind BDS counts as one, whatever it is doing, whose box reaches into the box around the
 // bed. Nobody in creative and nobody in a peaceful world is kept up.
 func (p *Player) monstersNearBed(r *world.Region, head cube.Pos) bool {
-	if p.creative() || p.s.Difficulty() == difficultyPeaceful {
+	if p.creative() || p.s.Difficulty() == DifficultyPeaceful {
 		return false
 	}
 	at, reach := blockVec(head), mgl32.Vec3{bedMonsterSide, bedMonsterUp, bedMonsterSide}

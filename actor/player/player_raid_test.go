@@ -106,7 +106,7 @@ func TestRaidBarBesideOwnBar(t *testing.T) {
 		if len(bars) != 2 || bars[p.uniqueID] != raidBarName || bars[p.bossBar.standIn] != changed {
 			t.Errorf("during the raid: %v", bars)
 		}
-		p.s.difficulty.Store(difficultyPeaceful)
+		p.s.difficulty.Store(DifficultyPeaceful)
 	})
 	waitVillage(t, p, d, func(*world.Region) bool { return mgr.Raids() == nil })
 	onRegion(d, func(*world.Region) {

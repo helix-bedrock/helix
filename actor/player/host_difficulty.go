@@ -9,7 +9,7 @@ import (
 // does: every system reads the new one from its next use, every player online is sent it, and
 // level.dat keeps it at the next save. Fire spread follows it too. Safe from any goroutine.
 func (s *Host) SetDifficulty(d int32) {
-	d = min(max(d, difficultyPeaceful), difficultyHard)
+	d = min(max(d, DifficultyPeaceful), DifficultyHard)
 	s.difficulty.Store(d)
 	if s.fire != nil {
 		s.fire.EditRules(func(r *fire.Rules) { r.Difficulty = d })

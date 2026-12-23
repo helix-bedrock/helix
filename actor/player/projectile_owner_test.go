@@ -154,7 +154,7 @@ func TestMobArrowDamageByDifficulty(t *testing.T) {
 		}
 	}
 	for _, group := range []string{arrowGroupMobCrossbow, arrowGroupPlayer} {
-		if got := low(group, difficultyHard); got != 1 {
+		if got := low(group, DifficultyHard); got != 1 {
 			t.Errorf("%s: %.3f of the arrows do 3 or less, want all", group, got)
 		}
 	}

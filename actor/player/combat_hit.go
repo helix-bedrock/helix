@@ -670,13 +670,13 @@ func difficultyScaled(src DamageSource) bool {
 // Normal as it is, Hard half again.
 func difficultyDamage(difficulty int32, v float32) float32 {
 	switch difficulty {
-	case difficultyPeaceful:
+	case DifficultyPeaceful:
 		return 0
-	case difficultyEasy:
+	case DifficultyEasy:
 		if v > easyFrom {
 			return v*0.5 + easyAdd
 		}
-	case difficultyHard:
+	case DifficultyHard:
 		return v * hardScale
 	}
 	return v

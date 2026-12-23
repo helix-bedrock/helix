@@ -192,7 +192,7 @@ func TestRaidEndsOnPeaceful(t *testing.T) {
 		mgr.StartRaid(r, v.Bounds().Min)
 	})
 	waitVillage(t, p, d, func(r *world.Region) bool { return len(raiders(r)) == 4 })
-	p.s.difficulty.Store(difficultyPeaceful)
+	p.s.difficulty.Store(DifficultyPeaceful)
 	waitVillage(t, p, d, func(r *world.Region) bool { return mgr.Raids() == nil && len(raiders(r)) == 0 })
 }
 
@@ -234,7 +234,7 @@ func TestVillagersHide(t *testing.T) {
 		mgr.StartRaid(r, v.Bounds().Min)
 	})
 	waitVillage(t, p, d, func(r *world.Region) bool { raided, _ := hides(r); return raided })
-	p.s.difficulty.Store(difficultyPeaceful)
+	p.s.difficulty.Store(DifficultyPeaceful)
 	waitVillage(t, p, d, func(r *world.Region) bool { raided, _ := hides(r); return !raided && mgr.Raids() == nil })
 }
 
