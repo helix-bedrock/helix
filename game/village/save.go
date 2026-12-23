@@ -8,6 +8,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/helix/game/raid"
+	"github.com/helix-bedrock/helix/internal/nbtnum"
 	"github.com/helix-bedrock/protocol/nbt"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
@@ -312,8 +313,8 @@ func (m *Manager) village(id uuid.UUID) *Village {
 // restore builds a village from its saved keys. Call with the lock held.
 func (m *Manager) restore(id uuid.UUID, s *saved) *Village {
 	v := &Village{ID: id}
-	v.min = cube.Pos{int(tagInt(s.info["X0"])), int(tagInt(s.info["Y0"])), int(tagInt(s.info["Z0"]))}
-	v.max = cube.Pos{int(tagInt(s.info["X1"])) - 1, int(tagInt(s.info["Y1"])) - 1, int(tagInt(s.info["Z1"])) - 1}
+	v.min = cube.Pos{int(nbtnum.Long(s.info["X0"])), int(nbtnum.Long(s.info["Y0"])), int(nbtnum.Long(s.info["Z0"]))}
+	v.max = cube.Pos{int(nbtnum.Long(s.info["X1"])) - 1, int(nbtnum.Long(s.info["Y1"])) - 1, int(nbtnum.Long(s.info["Z1"])) - 1}
 	lists, _ := s.dwellers["Dwellers"].([]any)
 	for r, l := range lists {
 		c, _ := l.(map[string]any)
@@ -323,8 +324,8 @@ func (m *Manager) restore(id uuid.UUID, s *saved) *Village {
 			if !ok {
 				continue
 			}
-			mem := &member{id: behavior.ID(tagInt(t["ID"])), seen: tagInt(t["TS"]), role: uint8(min(r, roles-1))} //nolint:gosec // 0 to 3
-			if p := tagInts(t["last_saved_pos"]); len(p) == 3 {
+			mem := &member{id: behavior.ID(nbtnum.Long(t["ID"])), seen: nbtnum.Long(t["TS"]), role: uint8(min(r, roles-1))} //nolint:gosec // 0 to 3
+			if p := nbtnum.Ints(t["last_saved_pos"]); len(p) == 3 {
 				mem.pos = cube.Pos{int(p[0]), int(p[1]), int(p[2])}
 			}
 			if v.member(mem.id) == nil {
@@ -339,14 +340,14 @@ func (m *Manager) restore(id uuid.UUID, s *saved) *Village {
 		if !ok {
 			continue
 		}
-		m.restoreClaims(v, behavior.ID(tagInt(t["VillagerID"])), t["instances"])
+		m.restoreClaims(v, behavior.ID(nbtnum.Long(t["VillagerID"])), t["instances"])
 	}
 	v.grow()
 	v.publish()
 	if v.raid = raid.Load(s.raid); v.raid != nil {
 		v.raidArea = behavior.Box{
-			Min: behavior.Vec3{X: float32(tagInt(s.info["RX0"])), Y: float32(tagInt(s.info["RY0"])), Z: float32(tagInt(s.info["RZ0"]))},
-			Max: behavior.Vec3{X: float32(tagInt(s.info["RX1"])), Y: float32(tagInt(s.info["RY1"])), Z: float32(tagInt(s.info["RZ1"]))},
+			Min: behavior.Vec3{X: float32(nbtnum.Long(s.info["RX0"])), Y: float32(nbtnum.Long(s.info["RY0"])), Z: float32(nbtnum.Long(s.info["RZ0"]))},
+			Max: behavior.Vec3{X: float32(nbtnum.Long(s.info["RX1"])), Y: float32(nbtnum.Long(s.info["RY1"])), Z: float32(nbtnum.Long(s.info["RZ1"]))},
 		}
 	}
 	return v
@@ -363,10 +364,10 @@ func (m *Manager) restoreClaims(v *Village, id behavior.ID, raw any) {
 	inst, _ := raw.([]any)
 	for k, i := range inst {
 		t, ok := i.(map[string]any)
-		if !ok || k >= kinds || tagInt(t["Skip"]) != 0 {
+		if !ok || k >= kinds || nbtnum.Long(t["Skip"]) != 0 {
 			continue
 		}
-		pos := cube.Pos{int(tagInt(t["X"])), int(tagInt(t["Y"])), int(tagInt(t["Z"]))}
+		pos := cube.Pos{int(nbtnum.Long(t["X"])), int(nbtnum.Long(t["Y"])), int(nbtnum.Long(t["Z"]))}
 		p := m.known[pos]
 		if p == nil {
 			d := m.savedDef(t)
@@ -388,14 +389,14 @@ func (m *Manager) restoreClaims(v *Village, id behavior.ID, raw any) {
 // was saved.
 func (m *Manager) savedDef(t map[string]any) *Def {
 	name, _ := t[nbtkey.Name].(string)
-	kind := Kind(tagInt(t["Type"]))
+	kind := Kind(nbtnum.Long(t["Type"]))
 	if kind < 0 || int(kind) >= kinds {
 		return nil
 	}
 	if d := m.table.find(name, kind); d != nil {
 		return d
 	}
-	d := &Def{Name: name, Kind: kind, Capacity: int32(tagInt(t["Capacity"])), Weight: int32(tagInt(t["Weight"])), UseBox: tagInt(t["UseAABB"]) != 0} //nolint:gosec // small saved numbers
+	d := &Def{Name: name, Kind: kind, Capacity: int32(nbtnum.Long(t["Capacity"])), Weight: int32(nbtnum.Long(t["Weight"])), UseBox: nbtnum.Long(t["UseAABB"]) != 0} //nolint:gosec // small saved numbers
 	d.Radius, _ = t["Radius"].(float32)
 	d.Sound, _ = t["SoundEvent"].(string)
 	d.InitEvent, _ = t["InitEvent"].(string)
@@ -403,38 +404,4 @@ func (m *Manager) savedDef(t map[string]any) *Def {
 		d.EndEvent = unskilled
 	}
 	return d
-}
-
-// tagInt reads any NBT integer.
-func tagInt(v any) int64 {
-	switch n := v.(type) {
-	case uint8:
-		return int64(n)
-	case int16:
-		return int64(n)
-	case int32:
-		return int64(n)
-	case int64:
-		return n
-	}
-	return 0
-}
-
-// tagInts reads a list or array of ints.
-func tagInts(v any) []int64 {
-	switch l := v.(type) {
-	case []int32:
-		out := make([]int64, len(l))
-		for i, n := range l {
-			out[i] = int64(n)
-		}
-		return out
-	case []any:
-		out := make([]int64, len(l))
-		for i, n := range l {
-			out[i] = tagInt(n)
-		}
-		return out
-	}
-	return nil
 }
