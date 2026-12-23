@@ -19,8 +19,6 @@ const (
 	posHeight = 1.62
 	// playerWidth is the width of the player's box in every pose but asleep or dead.
 	playerWidth = 0.6
-	// playerHalfWidth is half of playerWidth: how far the box reaches from its middle.
-	playerHalfWidth = playerWidth / 2.0
 	// playerHeight is the height of the player's box standing.
 	playerHeight = 1.8
 	// sneakHeight is the box's height while sneaking (BDS 1.26.70 capture: the middle of a

@@ -576,8 +576,8 @@ func (s *Host) EntityBox(e *world.Entity) (lo, hi mgl32.Vec3, mob, ok bool) {
 	at := e.Position()
 	switch o := e.Owner().(type) {
 	case *Player:
-		lo = mgl32.Vec3{at[0] - playerHalfWidth, at[1] - posHeight, at[2] - playerHalfWidth}
-		return lo, mgl32.Vec3{at[0] + playerHalfWidth, lo[1] + playerHeight, at[2] + playerHalfWidth}, true, true
+		lo, hi = o.box(at)
+		return lo, hi, true, true
 	case *Mob:
 		if o.gone {
 			return lo, hi, false, false

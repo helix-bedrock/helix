@@ -425,3 +425,23 @@ func TestItemPushedOffStairStep(t *testing.T) {
 		})
 	}
 }
+
+// TestEntityBoxFollowsPose checks that plates and pistons see a player in its pose: a swimming player lies under what
+// passes over it, a sneaking one is lower than one standing, and all touch the floor they are on.
+func TestEntityBoxFollowsPose(t *testing.T) {
+	t.Parallel()
+	p, d, y := poolWorld(t)
+	freeze(d)
+	runIn(t, d, func(*world.Region) {
+		p.entity = d.NewEntity(world.EntityConfig{UniqueID: 1 << 30, RuntimeID: 1 << 30, Pos: positionIn(cube.Pos{10, y, 10}), Owner: p})
+		for flags, height := range map[uint8]float32{0: playerHeight, 1 << MoveSneaking: sneakHeight, 1 << MoveSwimming: lowHeight} {
+			p.move.flags = flags
+			for name, box := range map[string]func(*world.Entity) (lo, hi mgl32.Vec3, mob, ok bool){"plate": p.s.PlateBox, "piston": p.s.PistonBox} {
+				lo, hi, _, ok := box(p.entity)
+				if !ok || mgl32.Abs(lo[1]-float32(y)) > 1e-4 || mgl32.Abs(hi[1]-lo[1]-height) > 1e-4 {
+					t.Errorf("%s, flags %b: %v to %v, want %v high", name, flags, lo, hi, height)
+				}
+			}
+		}
+	})
+}
