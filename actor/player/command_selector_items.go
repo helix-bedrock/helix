@@ -192,6 +192,18 @@ func (t EntityTarget) holds(filters []command.ItemFilter) bool {
 	return true
 }
 
+// VehicleChest is the chest of a minecart or boat that carries one, or the slots of a hopper minecart; nil for
+// anything else.
+func (t EntityTarget) VehicleChest() *Chest {
+	switch o := t.e.Owner().(type) {
+	case *Minecart:
+		return o.chest
+	case *Boat:
+		return o.chest
+	}
+	return nil
+}
+
 // count is how many of the items a filter asks for the entity has, matching BDS: with no
 // location its armour, body, offhand and container count, but not its hand.
 func (t EntityTarget) count(f *command.ItemFilter) int32 {

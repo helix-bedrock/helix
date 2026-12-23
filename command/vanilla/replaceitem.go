@@ -297,19 +297,25 @@ func (w replacement) on(t command.Target, word entitySlotType, it player.ItemSta
 		player.SetTargetEquipment(t, s, it)
 		return "", nil
 	}
-	p, ok := t.(*player.Player)
-	if !ok {
-		return command.KeyException, nil
-	}
 	var inv *player.Inventory
 	first, size := 0, 0
-	switch word {
-	case slotHotbar:
+	p, isPlayer := t.(*player.Player)
+	if e, ok := t.(player.EntityTarget); ok && word == slotInventory {
+		if c := e.VehicleChest(); c != nil {
+			inv = c.Inventory(e.Entity().Region())
+			size = inv.Size()
+		}
+	}
+	switch {
+	case inv != nil:
+	case !isPlayer:
+		return command.KeyException, nil
+	case word == slotHotbar:
 		inv, size = p.Inventory(), hotbarSize
-	case slotInventory:
+	case word == slotInventory:
 		inv, first = p.Inventory(), hotbarSize
 		size = inv.Size() - first
-	case slotEnderChest:
+	case word == slotEnderChest:
 		inv = p.EnderChest()
 		size = inv.Size()
 	default:
