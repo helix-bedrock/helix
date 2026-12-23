@@ -7,6 +7,7 @@ import (
 
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 )
 
@@ -21,6 +22,10 @@ type craftCase struct {
 	// head starts so many crafts; auto that the items may come from anywhere.
 	head func(times byte) protocol.StackRequestAction
 	auto bool
+	// prepare gets the station ready once its slots are filled, nil for nothing to do.
+	prepare func()
+	// cost is how many levels one craft takes.
+	cost int32
 }
 
 // craftCaseSlot is one filled slot of a craftCase.
@@ -52,7 +57,23 @@ func craftCases(t *testing.T, p *Player) []craftCase {
 		}
 	}
 	worn := ItemStack{Name: itemname.DiamondSword, Count: 1, Tag: map[string]any{"Damage": int32(700)}}
+	mapped := ItemStack{Name: itemname.FilledMap, Count: 1, Tag: map[string]any{mapTagUUID: int64(5)}}
+	p.s.maps = newMapStore(nil)
+	p.s.addMap(&mapData{id: 5, parent: -1})
 	return []craftCase{
+		{name: "cartography", kind: ContainerCartography, result: ItemStack{Name: itemname.FilledMap, Count: 2}, head: recipe(specialRecipeID(t, p, mapCloneCartography)), slots: []craftCaseSlot{
+			{protocol.ContainerCartographyInput, cartographyInputSlot, mapped, 1},
+			{protocol.ContainerCartographyAdditional, cartographyAdditionalSlot, ItemStack{Name: itemname.EmptyMap, Count: 9}, 1},
+		}},
+		{name: "enchanting", kind: ContainerEnchantingTable, result: ItemStack{Name: itemname.DiamondSword, Count: 1}, cost: 1, slots: []craftCaseSlot{
+			{protocol.ContainerEnchantingInput, enchantInputSlot, ItemStack{Name: itemname.DiamondSword, Count: 1}, 1},
+			{protocol.ContainerEnchantingMaterial, enchantLapisSlot, ItemStack{Name: itemname.LapisLazuli, Count: 9}, 1},
+		}, prepare: func() {
+			item := p.inventory.ui[enchantInputSlot]
+			p.enchant.options, p.enchant.input = vanillaEnchantOptions(p, item, 15), item.netID
+		}, head: func(n byte) protocol.StackRequestAction {
+			return &protocol.CraftRecipeStackRequestAction{RecipeNetworkID: p.enchant.options[0].NetworkID, NumberOfCrafts: n}
+		}},
 		{name: "grid", kind: ContainerCraftingTable, slots: twoPlanks, result: four, head: recipe(sticks)},
 		{name: "recipe book", kind: ContainerCraftingTable, slots: twoPlanks, result: four, auto: true, head: func(n byte) protocol.StackRequestAction {
 			return &protocol.AutoCraftRecipeStackRequestAction{RecipeNetworkID: sticks, NumberOfCrafts: n}
@@ -155,8 +176,10 @@ func (d *craftDice) request() []protocol.StackRequestAction {
 // TestCraftsConserve asks each station for crafts at random, half of them wrong, with free and with full bags, and
 // checks that a refused one changes nothing and that a craft takes its items exactly as often as it gives its result.
 func TestCraftsConserve(t *testing.T) {
-	p := testPlayer(t)
+	p, d := apiWorld(t, func(*Setup) {})
 	craftGame(t, p, nil)
+	// In no region: only the items count here, and the test need not run on one.
+	p.entity = d.NewEntity(world.EntityConfig{UniqueID: p.uniqueID, RuntimeID: p.runtimeID, Owner: p})
 	p.window.open, p.gameMode = true, GameModeSurvival
 	dropped := map[string]int{}
 	count := func(n map[string]int, s ItemStack) {
@@ -197,6 +220,10 @@ func TestCraftsConserve(t *testing.T) {
 					p.inventory.main[j] = p.s.freshStack(c.slots[d.rng.IntN(len(c.slots))].item)
 				}
 			}
+			p.attributes.set(attrLevel, 30)
+			if c.prepare != nil {
+				c.prepare()
+			}
 			before := total()
 			actions := d.request()
 			ok := p.stackRequest(protocol.ItemStackRequest{RequestID: int32(-2*i - 1), Actions: actions}).Status == protocol.ItemStackResponseStatusOK //nolint:gosec // small
@@ -221,6 +248,9 @@ func TestCraftsConserve(t *testing.T) {
 				if n < 0 {
 					times = max(times, (before[name]-now[name])/-n)
 				}
+			}
+			if paid := 30 - p.Level(); paid != int32(times)*c.cost { //nolint:gosec // small
+				t.Fatalf("%s: crafted %d times for %d levels", c.name, times, paid)
 			}
 			for name, n := range change {
 				if got, most := now[name]-before[name], times*n; got > most || (got != most && name != c.result.Name) {
