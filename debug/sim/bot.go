@@ -20,6 +20,7 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/google/uuid"
+	"github.com/helix-bedrock/helix/player"
 	"github.com/helix-bedrock/helix/server/network"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/conn"
@@ -29,8 +30,9 @@ import (
 )
 
 const (
-	// posHeight is how far above its feet a player's position is on the wire.
-	posHeight = 1.62
+	// posHeight is how far above its feet a player's position is on the wire: the
+	// standing eye height.
+	posHeight = player.StandEyeHeight
 	// joinTimeout is how long a bot may take to get into the world.
 	joinTimeout = 2 * time.Minute
 	// botViewRadius is the chunk radius bots ask for without Config.BotView: a low client
