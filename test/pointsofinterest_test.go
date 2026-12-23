@@ -1,11 +1,9 @@
 package test
 
 import (
-	"context"
 	"slices"
 	"strconv"
 	"testing"
-	"time"
 
 	"github.com/helix-bedrock/helix-data/messagekey"
 	"github.com/helix-bedrock/helix/command"
@@ -33,15 +31,9 @@ func TestPointsOfInterest(t *testing.T) {
 	s, stop := runServer(t, conf)
 	defer func() { stop() }()
 	hold := s.Host().Overworld().KeepLoaded(world.Radius(0, 0, 48), true)
-	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
-	defer cancel()
-	for !s.RunCommandAndWait("setblock 0 100 0 smithing_table").Messages()[0].Success {
-		if ctx.Err() != nil {
-			t.Fatal("the ground never came")
-		}
-		time.Sleep(20 * time.Millisecond)
-	}
+	waitSquare(t, s.Host().Overworld(), 3)
 	for _, line := range []string{
+		"setblock 0 100 0 smithing_table",
 		"setblock 12 100 0 lodestone", "setblock 24 100 0 waxed_oxidized_lightning_rod", "setblock 0 100 24 lit_blast_furnace",
 		"setblock 40 100 0 bee_nest", "fill 6 100 4 8 100 4 loom", "clone 6 100 4 8 100 4 6 100 8", "setblock 6 100 4 air", "fill 7 100 4 7 100 4 stone",
 		"setblock 8 100 4 grindstone", "setblock 7 100 8 air destroy", "setblock 0 100 12 lightning_rod", "setblock 0 100 12 exposed_lightning_rod",

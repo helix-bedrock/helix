@@ -17,6 +17,7 @@ import (
 	"github.com/helix-bedrock/helix"
 	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/command"
+	"github.com/helix-bedrock/helix/internal/regiontest"
 	"github.com/helix-bedrock/helix/server/network"
 	"github.com/helix-bedrock/helix/server/plugin"
 	"github.com/helix-bedrock/helix/world"
@@ -125,6 +126,16 @@ func runServer(t testing.TB, conf helix.Config) (s *helix.Server, stop func()) {
 		t.Fatal("the server ended before its plugins were enabled")
 	}
 	return s, stop
+}
+
+// waitSquare waits until the n by n chunks from chunk 0,0 on are all loaded (squareLoaded): only then
+// does a command find every block in them.
+func waitSquare(t testing.TB, d *world.Dimension, n int32) {
+	t.Helper()
+	waitFor(t, "chunks", func() (ok bool) {
+		regiontest.Run(d, mcdb.ChunkPos{}, func(r *world.Region) { ok = squareLoaded(r, n) })
+		return ok
+	})
 }
 
 // squareLoaded reports whether the n by n chunks from chunk 0,0 on are all loaded: they come in

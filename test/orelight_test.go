@@ -27,35 +27,36 @@ func TestThingsLightOre(t *testing.T) {
 		}
 		return false
 	}
-	if !within(func() bool { return run("fill -2 99 -2 34 99 2 %s", blockname.RedstoneOre) }) {
-		t.Fatal("the ground never came")
+	waitSquare(t, s.Host().Overworld(), 3)
+	if !run("fill 0 99 6 36 99 10 %s", blockname.RedstoneOre) {
+		t.Fatal("the ore was not placed")
 	}
 	run("gamerule randomtickspeed 0")
-	lit := func(x int) bool { return run("testforblock %d 99 0 %s", x, blockname.LitRedstoneOre) }
+	lit := func(x int) bool { return run("testforblock %d 99 8 %s", x, blockname.LitRedstoneOre) }
 	// No egg here: a chicken that hatches from it lights the ore.
 	dark := []string{entityname.Snowball, entityname.XpOrb, entityname.EnderCrystal}
 	for i, name := range dark {
-		if x := i * 3; !run("summon %s %d.5 101 0.5", name, x) {
+		if x := i*3 + 1; !run("summon %s %d.5 101 8.5", name, x) {
 			t.Errorf("%s was not summoned", name)
 		}
 	}
 	bright := []string{entityname.ArmorStand, entityname.Arrow, entityname.Boat, entityname.Minecart, entityname.Tnt, entityname.Pig}
 	for i, name := range bright {
-		x := (len(dark) + i) * 3
-		if !run("summon %s %d.5 101 0.5", name, x) {
+		x := (len(dark)+i)*3 + 1
+		if !run("summon %s %d.5 101 8.5", name, x) {
 			t.Errorf("%s was not summoned", name)
 		}
 		if !within(func() bool { return lit(x) }) {
 			t.Errorf("%s did not light the ore", name)
 		}
 	}
-	x := (len(dark) + len(bright)) * 3
-	run("setblock %d 102 0 %s", x, blockname.Sand)
+	x := (len(dark)+len(bright))*3 + 1
+	run("setblock %d 102 8 %s", x, blockname.Sand)
 	if !within(func() bool { return lit(x) }) {
 		t.Error("falling sand did not light the ore")
 	}
 	for i, name := range dark {
-		if lit(i * 3) {
+		if lit(i*3 + 1) {
 			t.Errorf("%s lit the ore", name)
 		}
 	}
