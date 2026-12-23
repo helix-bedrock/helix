@@ -39,7 +39,9 @@ Folders:
   `vehicle_minecart.go` has `_hurt`, `_use`. `vehicle_riding.go` (`settleRiders`) says when a
   vehicle lets a rider go: one crossing to another region stays seated, one who leaves the game has the seat kept
   (`vehicle_keep_seat.go`). Every vehicle moves through its `moveVehicle`, which takes the players on it along when it
-  leaves for another region (`vehicle_ridefar_test.go`). `command_blockentity.go`: what becomes of a block's items when
+  leaves for another region (`vehicle_ridefar_test.go`). A player gets off through `leaveVehicle` (its own
+  side) or `letOff` (the vehicle's): apart, in two regions, each does only its own half (`vehicle_leave_test.go`).
+  `command_blockentity.go`: what becomes of a block's items when
   a command or a structure replaces the block (`test/holdersgone_test.go`). No item is lost or doubled while blocks that
   keep items are used (`container_conserve_holder_test.go`) or items are used on blocks (`block_use_conserve_test.go`). `mob.go` has `mob_env.go` (what mobs
   ask the server), `mob_hurt.go`, `mob_show.go` (what clients are sent), `mob_player_actor.go`.

@@ -30,9 +30,7 @@ func (p *Player) Teleport(dim *world.Dimension, feet mgl32.Vec3, rot world.Rotat
 		}
 		dim, feet, rot = e.Dimension, e.To, e.Rotation
 	}
-	if p.vehicle != nil {
-		letOff(p.vehicle, p)
-	}
+	p.leaveVehicle()
 	if dim == nil || dim == p.dim {
 		p.teleportFeet(feet, rot)
 		return true

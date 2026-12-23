@@ -110,9 +110,7 @@ func StartRiding(rider, on command.Target, moveRide bool) bool {
 		if moveRide {
 			EntityTarget{e: v.rideEntity()}.Teleport(t.s, nil, t.State().Position, v.rideEntity().Rotation())
 		}
-		if t.vehicle != nil {
-			letOff(t.vehicle, t)
-		}
+		t.leaveVehicle()
 		return t.sit(v)
 	case EntityTarget:
 		m, isMob := ownerOf(t).(*Mob)
@@ -252,7 +250,7 @@ func StopRiding(t command.Target) bool {
 		if t.vehicle == nil {
 			return false
 		}
-		letOff(t.vehicle, t)
+		t.leaveVehicle()
 		return true
 	case EntityTarget:
 		m, ok := ownerOf(t).(*Mob)

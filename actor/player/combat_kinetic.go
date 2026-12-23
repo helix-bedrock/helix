@@ -295,7 +295,7 @@ func (s *Host) dismountTarget(t kineticTarget) bool {
 		if t.p.vehicle == nil {
 			return false
 		}
-		letOff(t.p.vehicle, t.p)
+		t.p.leaveVehicle()
 		return true
 	}
 	if t.m.m.Vehicle() == behavior.NoID {

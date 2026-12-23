@@ -276,7 +276,7 @@ func (t *Projectile) teleportOwner(r *world.Region, at mgl32.Vec3) {
 }
 
 // pearlTeleport moves the player to at, where its pearl landed, as BDS's projectile teleport:
-// the pearl's sound where it left and where it arrived, then fall damage. Runs: the player's
+// off what it rides, landing beside it, then the pearl's sound where it left and where it arrived, then fall damage. Runs: the player's
 // region.
 func (p *Player) pearlTeleport(at mgl32.Vec3) {
 	if p.dead() || p.entity == nil || p.moving != nil {
@@ -286,6 +286,7 @@ func (p *Player) pearlTeleport(at mgl32.Vec3) {
 	if r == nil {
 		return
 	}
+	p.leaveVehicle()
 	eyes, from := positionAt(at), p.entity.Position()
 	// BDS's projectile teleport sends cause Projectile with the projectile's actor type as the
 	// source; that number is not looked up yet, so the source is 0.

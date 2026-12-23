@@ -72,9 +72,17 @@ func mount(v seatOwner, p *Player) {
 }
 
 // getOff is the player asking to get off what it rides, by sneaking or the leave button. A
-// listener may refuse it: the client, which got off by itself, is told it still rides.
+// listener may refuse it: the client, which got off by itself, is told it still rides. Asked apart from the
+// vehicle, it waits until the two are together again. Runs: owner.
 func (p *Player) getOff() {
 	v := p.vehicle
+	if v == nil {
+		return
+	}
+	if apart(v, p) {
+		p.Run((*Player).getOff)
+		return
+	}
 	if p.dismountAllowed(v) {
 		letOff(v, p)
 		return
@@ -84,10 +92,56 @@ func (p *Player) getOff() {
 	p.showSeat(true)
 }
 
-// letOff takes a player off and lands it where ExitVehicleSystem does.
+// leaveVehicle takes the player off what it rides, if anything, as something that moves or throws it off does.
+// Apart from the vehicle it only stops riding, where it is: the vehicle's own region frees the seat (settleRiders).
+// Runs: owner.
+func (p *Player) leaveVehicle() {
+	v := p.vehicle
+	if v == nil {
+		return
+	}
+	if apart(v, p) {
+		p.stopRiding(v)
+		return
+	}
+	letOff(v, p)
+}
+
+// stopRiding is the player's own half of getting off v while the two are apart: it no longer rides and lands
+// nowhere. Nothing happens if it rides something else by now. Runs: owner.
+func (p *Player) stopRiding(v seatOwner) {
+	if p.vehicle != v {
+		return
+	}
+	e := v.rideEntity()
+	p.vehicle, p.leftVehicle, p.move.forward = nil, e, 0
+	if p.entity == nil {
+		p.riding = false
+		return
+	}
+	p.send(&packet.SetActorLink{EntityLink: ride.Link(e.UniqueID(), p.uniqueID, protocol.EntityLinkRemove)})
+	p.showSeat(false)
+}
+
+// freeSeat is the vehicle's own half of a player getting off v: its seat is free and those who see v are told.
+// Runs: the vehicle's region.
+func freeSeat(v seatOwner, p *Player) {
+	removeRider(v, p)
+	e := v.rideEntity()
+	e.Send(&packet.SetActorLink{EntityLink: ride.Link(e.UniqueID(), p.uniqueID, protocol.EntityLinkRemove)})
+}
+
+// letOff takes a player off v and lands it beside, as BDS does. A player in another region, about to
+// follow v or to be followed by it, is not touched from here: it stops riding in its own tick.
+// Runs: the vehicle's region.
 func letOff(v seatOwner, p *Player) {
 	seats := v.riders()
 	if !seats.Has(p) {
+		return
+	}
+	if apart(v, p) {
+		freeSeat(v, p)
+		p.Run(func(p *Player) { p.stopRiding(v) })
 		return
 	}
 	e := v.rideEntity()
@@ -95,11 +149,10 @@ func letOff(v seatOwner, p *Player) {
 	if p.entity != nil {
 		seat = p.seatPosition()
 	}
-	removeRider(v, p)
+	freeSeat(v, p)
 	p.vehicle = nil
 	p.leftVehicle = e
 	p.move.forward = 0
-	e.Send(&packet.SetActorLink{EntityLink: ride.Link(e.UniqueID(), p.uniqueID, protocol.EntityLinkRemove)})
 	if p.entity == nil {
 		p.riding = false
 		return
@@ -166,21 +219,25 @@ func moveVehicle(v seatOwner, m world.Movement) bool {
 	return true
 }
 
-// apartFromVehicle reports whether the player and what it rides are in different regions, one of them still
-// crossing to the other's: the vehicle is not the player's to read or steer then. Runs: owner.
-func (p *Player) apartFromVehicle() bool {
-	if p.vehicle == nil || p.entity == nil {
+// apart reports whether v and its rider p are in different regions, one of them still crossing to the other's:
+// neither is the other's to read or change then. Runs: the region of either.
+func apart(v seatOwner, p *Player) bool {
+	if p.entity == nil {
 		return false
 	}
-	e := p.vehicle.rideEntity()
+	e := v.rideEntity()
 	return e.Region() != p.entity.Region() && !e.Removed()
 }
+
+// apartFromVehicle reports whether the player rides something it is apart from. Runs: owner.
+func (p *Player) apartFromVehicle() bool { return p.vehicle != nil && apart(p.vehicle, p) }
 
 // settleRiders lets go of riders who have left, died or gone away. They do not land: they
 // are not there. A vehicle that keeps seats (seatKeeper) holds the one of a rider who left the
 // game. A rider in no region who is not leaving crosses to another one, often this vehicle's own,
 // which it entered first: it keeps its seat until it is somewhere. So does one the vehicle took along
-// (moveVehicle) whose old region has not let it go yet. Runs: the vehicle's region.
+// (moveVehicle) whose old region has not let it go yet. A rider here who stopped riding while the two were
+// apart (leaveVehicle) loses the seat. Runs: the vehicle's region.
 func settleRiders(v seatOwner) {
 	seats := v.riders()
 	e := v.rideEntity()
@@ -191,7 +248,19 @@ func settleRiders(v seatOwner) {
 			continue
 		}
 		out := p.entity == nil || p.entity.Region() == nil
-		if !p.dead() && (out && !p.isLeaving() || !out && (p.entity.Region() == e.Region() || p.isTakenAlong())) {
+		here := !out && p.entity.Region() == e.Region()
+		if !out && !here {
+			// Another region's tick may be changing the player: whether it died is seen once it is here.
+			if !p.isTakenAlong() {
+				letOff(v, p)
+			}
+			continue
+		}
+		if !p.dead() && (out && !p.isLeaving() || here && p.vehicle == v) {
+			continue
+		}
+		if p.vehicle != v {
+			freeSeat(v, p)
 			continue
 		}
 		removeRider(v, p)

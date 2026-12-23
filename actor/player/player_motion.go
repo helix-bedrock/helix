@@ -59,9 +59,7 @@ func (p *Player) Pull(to mgl32.Vec3, scale float32) {
 	if p.entity == nil || p.dead() {
 		return
 	}
-	if p.vehicle != nil {
-		letOff(p.vehicle, p)
-	}
+	p.leaveVehicle()
 	p.SetVelocity(PullVelocity(p.entity.Position(), to, scale))
 }
 

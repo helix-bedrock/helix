@@ -158,9 +158,7 @@ func (s *Host) boxBlocked(r *world.Region, lo, hi mgl32.Vec3) bool {
 // teleport sound where it left, posts the teleport game event there, and plays the sound
 // where it arrived.
 func (p *Player) chorusArrive(r *world.Region, from, feet mgl32.Vec3) {
-	if p.vehicle != nil {
-		letOff(p.vehicle, p)
-	}
+	p.leaveVehicle()
 	p.teleportFeetCause(feet, p.entity.Rotation(), packet.TeleportCauseChorusFruit)
 	at := world.BlockAt(from)
 	playSound(r, at, soundEvent{name: packet.SoundEventTeleport, pos: from, extra: -1, entity: entityname.Player}, nil)

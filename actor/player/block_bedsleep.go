@@ -153,7 +153,7 @@ func (p *Player) startSleep(r *world.Region, head cube.Pos, setSpawn bool) int {
 		if !p.dismountAllowed(p.vehicle) {
 			return sleepOther
 		}
-		letOff(p.vehicle, p)
+		p.leaveVehicle()
 	}
 	p.lieDown(r, head)
 	return sleepOK
