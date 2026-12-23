@@ -100,3 +100,35 @@ func TestReplaceItemInVehicles(t *testing.T) {
 		})
 	}
 }
+
+// TestTotemLeavesAbsorption hits players who hold a totem and have absorption or none, to death. Measured on BDS 1.26.70:
+// the health left is 1 and the absorption from before, and the totem's regeneration heals 1 at once.
+func TestTotemLeavesAbsorption(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
+	defer cancel()
+	s := startSteps(ctx, t, t.TempDir())
+	defer s.close(t)
+	runLines(t, s.w, []string{"gamerule naturalregeneration false", "gamemode survival @a"})
+	for _, c := range []struct {
+		// levels are Absorption's, 0 for none; health is what the player has before.
+		levels         int32
+		health, damage float32
+		want           float32
+	}{
+		{0, 20, 100, 1}, {0, 10, 100, 1}, {2, 20, 100, 9}, {5, 20, 100, 17}, {5, 10, 100, 17}, {5, 20, 1000, 17},
+	} {
+		runLines(t, s.w, []string{"replaceitem entity @a slot.weapon.offhand 0 totem_of_undying"})
+		onPlayer(ctx, t, s.w, s.bot, func(p *player.Player) {
+			p.ClearEffects()
+			p.SetHealth(c.health)
+			if c.levels > 0 {
+				p.AddEffect(player.EffectAbsorption, c.levels-1, 600)
+			}
+			p.TakeDamage(c.damage, player.DamageSource{Cause: player.DamageNone, IgnoreHurtTime: true})
+			if p.Health() != c.want || p.Absorption() != 8 || len(p.Effects()) != 3 {
+				t.Errorf("%+v: health %v, absorption %v, effects %v", c, p.Health(), p.Absorption(), p.Effects())
+			}
+		})
+	}
+}

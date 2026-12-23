@@ -121,14 +121,16 @@ func vanillaHurt(p *Player, damage float32, src DamageSource) bool {
 // the totem first: BDS's health only changes for those who see the player at the end
 // of its tick, so they never see it at 0 when a totem saves it.
 func (p *Player) takeHealth(damage float32, src DamageSource, absorb bool) {
-	if abs := p.attributes.get(attrAbsorption); abs > 0 && absorb {
-		used := min(abs, damage)
-		damage -= used
-		p.setAttributes(attrAbsorption, abs-used)
+	abs, used := p.attributes.get(attrAbsorption), float32(0)
+	if absorb {
+		used = min(abs, damage)
 	}
-	left := p.Health() - damage
+	left := p.Health() - (damage - used)
 	if left <= 0 && p.s.game.sys.Totem(p, src) {
 		return
+	}
+	if used > 0 {
+		p.setAttributes(attrAbsorption, abs-used)
 	}
 	p.SetHealth(left)
 }

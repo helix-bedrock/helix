@@ -37,8 +37,8 @@ func OnPlayerTotem(s *Setup, fn func(e *PlayerTotemEvent), p Priority, opts ...L
 	return addListener(s, &s.h.game.totemEv, fn, p, opts...)
 }
 
-// TotemFunc saves a player a hit would kill; false if it dies. The player's health is
-// still what it was before the hit.
+// TotemFunc saves a player a hit would kill; false if it dies. The player's health and
+// absorption are still what they were before the hit.
 type TotemFunc func(p *Player, src DamageSource) bool
 
 // inHand is the item called name the player holds in either hand: the offhand first, then the
@@ -58,7 +58,8 @@ func (inv *playerItems) inHand(name string) *ItemStack {
 func (p *Player) heldTotem() *ItemStack { return p.inventory.inHand(itemname.TotemOfUndying) }
 
 // vanillaTotem is BDS's totem: not against the void or self destruction. The player
-// is left with its totem health, loses its effects and gets the totem's, those who
+// is left with its totem health and, on top, the absorption it had before the hit (measured on
+// BDS 1.26.70), loses its effects and gets the totem's, those who
 // see it get the event and the sound, and one totem is gone.
 func vanillaTotem(p *Player, src DamageSource) bool {
 	if src.Cause == DamageVoid || src.Cause == DamageSelfDestruct {
@@ -68,7 +69,7 @@ func vanillaTotem(p *Player, src DamageSource) bool {
 	if totem == nil {
 		return false
 	}
-	health, effects := p.Tuning(TuneTotemHealth), totemEffects()
+	health, effects := p.Tuning(TuneTotemHealth)+p.Absorption(), totemEffects()
 	if g := p.s.game; g.totemEv.Has() {
 		e := PlayerTotemEvent{Player: p, Source: src, Health: health, Effects: effects}
 		g.totemEv.fire(&e)
