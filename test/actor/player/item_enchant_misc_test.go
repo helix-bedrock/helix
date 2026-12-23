@@ -48,8 +48,8 @@ func TestToolAndArmourEnchantments(t *testing.T) {
 		}
 		p.Armour().SetItem(helmet, player.ItemStack{})
 	})
-	p.Inventory().SetItem(p.HeldSlot(), player.ItemStack{Name: itemname.FishingRod, Count: 1}.WithEnchant(w.EnchantID(t, enchantname.Lure), 3))
 	w.Run(func(r *world.Region) {
+		p.Inventory().SetItem(p.HeldSlot(), player.ItemStack{Name: itemname.FishingRod, Count: 1}.WithEnchant(w.EnchantID(t, enchantname.Lure), 3))
 		// 5 to 29 seconds, 5 less a level and at least one.
 		for range 50 {
 			if wait := w.In.LureTime(r, mgl32.Vec3{4, 50, 4}); wait < 20 || wait > 20*(29-3*5) {
@@ -58,15 +58,17 @@ func TestToolAndArmourEnchantments(t *testing.T) {
 		}
 	})
 	p.SetTuning(player.TuneHurtTicks, 0) // each hurt counts by itself
-	p.Armour().SetItem(chest, player.ItemStack{Name: itemname.DiamondChestplate, Count: 1})
+	w.Run(func(*world.Region) {
+		p.Armour().SetItem(chest, player.ItemStack{Name: itemname.DiamondChestplate, Count: 1})
+	})
 	mace := player.ItemStack{Name: itemname.Mace, Count: 1}
 	for _, c := range []struct {
 		item player.ItemStack
 		lost float32
 	}{{mace, 8.4}, {mace.WithEnchant(player.EnchantBreach, 4), 10}} {
-		p.Inventory().SetItem(p.HeldSlot(), c.item)
 		var lost float32
 		w.Run(func(*world.Region) {
+			p.Inventory().SetItem(p.HeldSlot(), c.item)
 			p.SetHealth(20)
 			before := p.Health()
 			w.HostIn.Systems().Hurt(p, 10, player.DamageSource{Cause: player.DamageEntityAttack, Attacker: p})
