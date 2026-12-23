@@ -115,6 +115,9 @@ const (
 	kindGrassBlock
 	// kindPot is a flower pot, which ticks for the eyeblossom in it.
 	kindPot
+	// kindMycelium is mycelium, which dies and spreads; kindNylium nylium, which dies.
+	kindMycelium
+	kindNylium
 	// kindLeaves is leaves with update_bit that a player did not place: they may decay.
 	kindLeaves
 	// kindCoralBlock is a live block of coral.
@@ -230,6 +233,8 @@ type Ticker struct {
 	pots          atomic.Pointer[PotFunc]
 	// chorusKit holds chorus plants and flowers.
 	chorusKit *chorusKit
+	// myceliumKit holds what mycelium and nylium need.
+	myceliumKit *myceliumKit
 	// leafParts is each state's part in leaves decaying.
 	leafParts []leafPart
 	// support says which block faces hold things; nil for none.
@@ -330,6 +335,7 @@ func NewTicker(reg *registry.Registry, fall FallFunc, next world.BlockTicker) *T
 	t.eyeblossomKit = t.newEyeblossomKit()
 	t.chorusKit = t.newChorusKit()
 	t.leafParts = t.newLeafParts()
+	t.myceliumKit = t.newMyceliumKit()
 	return t
 }
 
@@ -423,6 +429,10 @@ func (t *Ticker) RandomTick(r *world.Region, pos cube.Pos, block uint32, layer u
 			t.stemTick(r, pos, block, s)
 		case kindGrassBlock:
 			t.grassTick(r, pos)
+		case kindMycelium:
+			t.myceliumTick(r, pos)
+		case kindNylium:
+			t.nyliumTick(r, pos)
 		case kindLeaves:
 			t.leavesTick(r, pos, block)
 		case kindVine:
