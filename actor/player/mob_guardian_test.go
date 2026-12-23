@@ -21,7 +21,7 @@ func TestGuardianSpikes(t *testing.T) {
 		o, ok = p.s.SpawnMobEvent(d, entityname.Guardian, mgl32.Vec3{8.5, float32(y + 1), 8.5}, 0, "")
 		by, ok2 = p.s.SpawnMobEvent(d, "minecraft:iron_golem", mgl32.Vec3{10.5, float32(y + 1), 8.5}, 0, "")
 		if !ok || !ok2 {
-			t.Skip("no guardian or golem")
+			t.Fatal("no guardian or golem")
 		}
 	})
 	var before, shot, after float32

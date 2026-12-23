@@ -31,7 +31,7 @@ func TestSnifferDigs(t *testing.T) {
 		o, ok = p.s.SpawnMobEvent(d, "minecraft:sniffer", mgl32.Vec3{8.5, float32(y), 8.5}, 0, "minecraft:spawn_adult")
 	})
 	if !ok {
-		t.Skip("no sniffer")
+		t.Fatal("no sniffer")
 	}
 	// The sniffer's own scent timer gives it the dig goal; it then walks to a spot and digs.
 	waitRegion(t, d, func(*world.Region) bool { return o.m.Flag(behavior.FlagDigging) })

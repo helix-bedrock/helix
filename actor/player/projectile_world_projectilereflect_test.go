@@ -17,7 +17,7 @@ func TestBreezeReflectsArrows(t *testing.T) {
 	p.s.setUpMobs()
 	arrow, ok := p.s.projectileSpec(nameArrow, arrowGroupPlayer)
 	if !ok {
-		t.Skip("no arrow")
+		t.Fatal("no arrow")
 	}
 	var fail string
 	var o *Mob
@@ -25,7 +25,7 @@ func TestBreezeReflectsArrows(t *testing.T) {
 		o, _ = p.s.SpawnMobEvent(d, "minecraft:breeze", mgl32.Vec3{8.5, float32(y + 1), 8.5}, 0, "")
 	})
 	if o == nil {
-		t.Skip("no breeze")
+		t.Fatal("no breeze")
 	}
 	// Its components are read on its first tick.
 	ticks := 0

@@ -18,7 +18,7 @@ func TestMobSavesAndLoads(t *testing.T) {
 	// An adult: a spawned cow is sometimes a baby, which grows on wheat instead of falling in love.
 	o, ok := p.s.SpawnMobEvent(d, "minecraft:cow", mgl32.Vec3{10.5, float32(y) + 1, 10.5}, 30, "minecraft:spawn_adult")
 	if !ok {
-		t.Skip("no cow definition")
+		t.Fatal("no cow definition")
 	}
 	waitRegion(t, d, func(*world.Region) bool { return o.entity != nil && o.entity.Region() != nil })
 	onRegion(d, func(r *world.Region) {

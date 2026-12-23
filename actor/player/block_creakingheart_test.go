@@ -22,7 +22,7 @@ func TestCreakingHeart(t *testing.T) {
 	log, ok1 := blocks.StateID("minecraft:pale_oak_log", map[string]any{"pillar_axis": "y"})
 	heart, ok2 := blocks.Block(blockname.CreakingHeart)
 	if !ok1 || !ok2 {
-		t.Skip("no creaking heart blocks")
+		t.Fatal("no creaking heart blocks")
 	}
 	p.s.SetClock(daytime.NewClock(func() int64 { return 0 }, 18000, false))
 	at := cube.Pos{8, y + 2, 8}

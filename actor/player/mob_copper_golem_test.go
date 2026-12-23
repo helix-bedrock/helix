@@ -19,7 +19,7 @@ func TestCopperGolem(t *testing.T) {
 	pumpkin, ok2 := blocks.Block(blockname.CarvedPumpkin)
 	chest, ok3 := blocks.Block("minecraft:chest")
 	if !ok1 || !ok2 || !ok3 {
-		t.Skip("no blocks")
+		t.Fatal("no blocks")
 	}
 	body, head, dest := cube.Pos{8, y + 1, 8}, cube.Pos{8, y + 2, 8}, cube.Pos{12, y + 1, 8}
 	var fail string

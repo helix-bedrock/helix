@@ -20,7 +20,7 @@ func TestNautilusCameraSteer(t *testing.T) {
 	p.s.setUpMobs()
 	water, ok := p.s.reg.Blocks.Block("minecraft:water")
 	if !ok {
-		t.Skip("no water")
+		t.Fatal("no water")
 	}
 	var o *Mob
 	onRegion(d, func(r *world.Region) {
@@ -34,7 +34,7 @@ func TestNautilusCameraSteer(t *testing.T) {
 		o, ok = p.s.SpawnMobEvent(d, "minecraft:zombie_nautilus", mgl32.Vec3{7.5, float32(y + 4), 1.5}, 0, "minecraft:spawn_tame")
 	})
 	if !ok {
-		t.Skip("no zombie nautilus")
+		t.Fatal("no zombie nautilus")
 	}
 	n := 0
 	waitRegion(t, d, func(*world.Region) bool { n++; return n > 5 })
@@ -91,7 +91,7 @@ func TestNautilusFeed(t *testing.T) {
 		o, ok = p.s.SpawnMobEvent(d, "minecraft:zombie_nautilus", mgl32.Vec3{7.5, float32(y + 1), 4.5}, 0, "minecraft:spawn_tame")
 	})
 	if !ok {
-		t.Skip("no zombie nautilus")
+		t.Fatal("no zombie nautilus")
 	}
 	n := 0
 	waitRegion(t, d, func(*world.Region) bool { n++; return n > 5 })

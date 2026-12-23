@@ -20,7 +20,7 @@ func TestBreezeShoots(t *testing.T) {
 		g, _ = p.s.SpawnMobEvent(d, "minecraft:iron_golem", mgl32.Vec3{8.5, float32(y + 1), 14.5}, 0, "")
 	})
 	if o == nil || g == nil {
-		t.Skip("no breeze or golem")
+		t.Fatal("no breeze or golem")
 	}
 	var ticks int
 	var shot bool

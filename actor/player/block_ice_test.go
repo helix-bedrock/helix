@@ -18,7 +18,7 @@ func TestBrittleIceCracks(t *testing.T) {
 	blocks := p.s.reg.Blocks
 	ice, ok := blocks.Block(blockname.BrittleIce)
 	if !ok {
-		t.Skip("no brittle ice block")
+		t.Fatal("no brittle ice block")
 	}
 	p.s.ruleSet.Load().MobGriefing = true
 	at, side := cube.Pos{8, y, 8}, cube.Pos{9, y, 8}

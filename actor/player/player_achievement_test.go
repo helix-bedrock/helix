@@ -71,7 +71,7 @@ func TestMobAchievements(t *testing.T) {
 		near, _ = p.s.SpawnMobEvent(d, entityname.Skeleton, at, 0, "")
 	})
 	if ghast == nil || near == nil {
-		t.Skip("no ghast or skeleton")
+		t.Fatal("no ghast or skeleton")
 	}
 	// Their components are read on their first tick.
 	ticks := 0
@@ -134,11 +134,12 @@ func TestStriderRide(t *testing.T) {
 func TestIceBalled(t *testing.T) {
 	t.Parallel()
 	p, d, _ := cartWorld(t, "minecraft:stone", nil)
+	p.s.setUpMobs()
 	at := mgl32.Vec3{4.5, 65, 4.5}
 	var o *Mob
 	onRegion(d, func(*world.Region) { o, _ = p.s.SpawnMobEvent(d, entityname.Frostbite, at, 0, "") })
 	if o == nil {
-		t.Skip("no frostbite")
+		t.Fatal("no frostbite")
 	}
 	ticks := 0
 	waitRegion(t, d, func(*world.Region) bool { ticks++; return ticks > 5 })
@@ -225,7 +226,7 @@ func TestMobUseAchievements(t *testing.T) {
 		cube, _ = p.s.SpawnMobEvent(d, entityname.SulfurCube, at, 0, "minecraft:spawn_medium")
 	})
 	if dolphin == nil || cube == nil {
-		t.Skip("no dolphin or sulfur cube")
+		t.Fatal("no dolphin or sulfur cube")
 	}
 	ticks := 0
 	waitRegion(t, d, func(*world.Region) bool { ticks++; return ticks > 5 })
@@ -276,7 +277,7 @@ func TestAxolotlHelp(t *testing.T) {
 		prey, _ = p.s.SpawnMobEvent(d, entityname.Cod, at, 0, "")
 	})
 	if axolotl == nil || prey == nil {
-		t.Skip("no axolotl or cod")
+		t.Fatal("no axolotl or cod")
 	}
 	ticks := 0
 	waitRegion(t, d, func(*world.Region) bool { ticks++; return ticks > 5 })

@@ -21,13 +21,13 @@ func TestFallingBlockInCobweb(t *testing.T) {
 	web, ok1 := blocks.Block(blockname.Web)
 	sand, ok2 := blocks.Block(blockname.Sand)
 	if !ok1 || !ok2 {
-		t.Skip("no blocks")
+		t.Fatal("no blocks")
 	}
 	at := cube.Pos{8, y + 4, 8}
 	onRegion(d, func(r *world.Region) { r.SetBlock(at, 0, web) })
 	f := p.s.SpawnFallingBlock(d, mgl32.Vec3{8.5, float32(y) + 6.5, 8.5}, sand)
 	if f == nil {
-		t.Skip("no falling block")
+		t.Fatal("no falling block")
 	}
 	n := 0
 	var height float32

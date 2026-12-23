@@ -23,7 +23,7 @@ func TestWitherLife(t *testing.T) {
 	p.s.setUpMobs()
 	o, ok := p.s.SpawnMob(d, entityname.Wither, mgl32.Vec3{8.5, float32(y + 6), 8.5}, 0)
 	if !ok {
-		t.Skip("no wither")
+		t.Fatal("no wither")
 	}
 	var w *witherBoss
 	charging, health := false, float32(0)
@@ -111,7 +111,7 @@ func TestWitherSinksWithoutTarget(t *testing.T) {
 	p.s.setUpMobs()
 	o, ok := p.s.SpawnMob(d, entityname.Wither, mgl32.Vec3{8.5, float32(y + 30), 8.5}, 0)
 	if !ok {
-		t.Skip("no wither")
+		t.Fatal("no wither")
 	}
 	waitRegion(t, d, func(*world.Region) bool { return o.wither != nil })
 	onRegion(d, func(*world.Region) { o.wither.spawn = 0 })

@@ -28,7 +28,7 @@ func ghastFireball(t *testing.T, deflect bool) {
 		}
 	})
 	if o == nil || g == nil {
-		t.Skip("no ghast or golem")
+		t.Fatal("no ghast or golem")
 	}
 	var ticks int
 	var shot bool

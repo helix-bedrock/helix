@@ -35,7 +35,7 @@ func TestDrowningMobBubbles(t *testing.T) {
 	p.s.setUpMobs()
 	water, ok := p.s.reg.Blocks.Block("minecraft:water")
 	if !ok {
-		t.Skip("no water")
+		t.Fatal("no water")
 	}
 	stone, _ := p.s.reg.Blocks.Block("minecraft:stone")
 	log := &packetLog{}

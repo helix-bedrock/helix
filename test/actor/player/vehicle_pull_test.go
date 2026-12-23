@@ -26,7 +26,7 @@ func TestMinecartPullsMob(t *testing.T) {
 		o, ok = w.Host.SpawnMobEvent(w.Dim, entityname.Pig, mgl32.Vec3{9.2, float32(y + 1), 8.5}, 0, "")
 	})
 	if !ok {
-		t.Skip("no pig")
+		t.Fatal("no pig")
 	}
 	w.Wait(t, func(*world.Region) bool { return playertest.Mob(o).Brain.Vehicle() != behavior.NoID })
 	var fail string

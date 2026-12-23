@@ -9,7 +9,7 @@ func TestSmallFireballSetsFire(t *testing.T) {
 	p, _ := machineWorld(t)
 	s, ok := p.s.projectileSpec("minecraft:small_fireball", "")
 	if !ok {
-		t.Skip("no small fireball")
+		t.Fatal("no small fireball")
 	}
 	if !s.CatchFire || !s.FireGriefing || !s.ImpactFire || !burningProjectiles[s.ID] {
 		t.Fatalf("small fireball fire rules: %+v", s)

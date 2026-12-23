@@ -18,7 +18,7 @@ func TestBlazeFallsSlowly(t *testing.T) {
 	onRegion(d, func(r *world.Region) {
 		var ok bool
 		if o, ok = p.s.SpawnMobEvent(d, "minecraft:blaze", mgl32.Vec3{8.5, float32(y + 30), 8.5}, 0, ""); !ok {
-			t.Skip("no blaze")
+			t.Fatal("no blaze")
 		}
 	})
 	var ticks int

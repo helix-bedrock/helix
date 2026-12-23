@@ -47,7 +47,7 @@ func TestDripstonePlacement(t *testing.T) {
 	blocks := p.s.reg.Blocks
 	item, ok := blocks.Block(blockname.PointedDripstone)
 	if !ok {
-		t.Skip("no pointed dripstone")
+		t.Fatal("no pointed dripstone")
 	}
 	down, up, side := int32(cube.FaceDown), int32(cube.FaceUp), int32(cube.FaceNorth)
 	for _, c := range []struct {

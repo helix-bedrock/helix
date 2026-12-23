@@ -19,7 +19,7 @@ func TestGolemStatue(t *testing.T) {
 	blocks := p.s.reg.Blocks
 	statue, ok := blocks.Block("minecraft:oxidized_copper_golem_statue")
 	if !ok {
-		t.Skip("no statue block")
+		t.Fatal("no statue block")
 	}
 	at := cube.Pos{8, y + 1, 8}
 	var o *Mob
@@ -28,7 +28,7 @@ func TestGolemStatue(t *testing.T) {
 		o, ok = p.s.SpawnMobEvent(d, entityname.CopperGolem, mgl32.Vec3{10.5, float32(y + 1), 8.5}, 0, "minecraft:from_player_default")
 	})
 	if !ok {
-		t.Skip("no copper golem")
+		t.Fatal("no copper golem")
 	}
 	n := 0
 	waitRegion(t, d, func(*world.Region) bool { n++; return n > 5 })
