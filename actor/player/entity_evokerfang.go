@@ -107,51 +107,6 @@ func (s *Host) loadFang(r *world.Region, at mcdb.ChunkPos, saved chunk.Entity) b
 	return f.entity != nil
 }
 
-// CanSummon reports a type Summon makes: every mob, the evoker's fang, boats and minecarts
-// Helix has, and the projectiles
-// whose definition is summonable (an arrow, not a wither skull).
-func (s *Host) CanSummon(typ string) bool {
-	if s.isProjectile(typ) {
-		t, ok := s.reg.EntityTypes.ByName(typ)
-		return ok && t.Summonable
-	}
-	return typ == nameEvokerFang || isVehicle(typ) || s.CanSpawnMob(typ)
-}
-
-// Summon adds what /summon names at pos, with event run in place of minecraft:entity_spawned when
-// it is not empty (a fang and a projectile have no events). A projectile starts at rest. A mob is /summon's: its MobSpawnEvent (SpawnCommand)
-// fires on the region of its chunk once Summon has returned. False for a type it cannot make.
-// Runs: anywhere.
-func (s *Host) Summon(d *world.Dimension, typ string, pos mgl32.Vec3, yaw float32, event, name string) bool {
-	if typ == nameEvokerFang {
-		s.SpawnEvokerFang(d, pos, behavior.NoID, 0)
-		return true
-	}
-	if spec, ok := s.projectileSpec(typ, ""); ok {
-		if !s.CanSummon(typ) {
-			return false
-		}
-		s.SpawnProjectile(d, spec, pos, mgl32.Vec3{}, 0, nil)
-		return true
-	}
-	if conf, placed, ok := s.summonedVehicle(typ, pos, yaw, event, name); ok {
-		e := d.NewEntity(conf)
-		placed(e)
-		d.Add(e)
-		return true
-	}
-	o, ok := s.newMob(typ, pos, yaw, summonMethod(event), event)
-	if !ok {
-		return false
-	}
-	if name != "" {
-		o.m.SetNameTag(name)
-	}
-	at := world.BlockAt(pos)
-	d.RunAt(chunkPosOf(at[0], at[2]), func(r *world.Region) { o.spawn(r, SpawnCommand) })
-	return true
-}
-
 func (f *EvokerFang) spawnPackets(e *world.Entity) []packet.Packet {
 	m := actorDefaults()
 	m[protocol.EntityDataKeyFlags] = int64(1 << protocol.EntityDataFlagHasCollision)

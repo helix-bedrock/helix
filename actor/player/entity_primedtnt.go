@@ -262,8 +262,12 @@ func (s *Host) loadTNT(r *world.Region, at mcdb.ChunkPos, saved chunk.Entity) bo
 		rot = world.Rotation{Yaw: v[0], Pitch: v[1], HeadYaw: v[0]}
 	}
 	fuse, _ := saved.Data[tntKeyFuse].(uint8)
-	lit, _ := saved.Data[tntKeyLit].(uint8)
+	lit, known := saved.Data[tntKeyLit].(uint8)
 	t.fuse, t.lit = int32(fuse), lit != 0
+	if !known {
+		// Saved while it ran as a mob (from a spawner, or by an older Helix's /summon): its fuse starts again.
+		t.fuse, t.lit = s.redstone.Get().TNT.Fuse, true
+	}
 	t.stay.load(saved.Data)
 	t.entity = r.AddLoadedEntity(at, t.config(saved.ID, s.runtimeIDs.Add(1), mgl32.Vec3{pos[0], pos[1], pos[2]}, rot))
 	return true
@@ -325,9 +329,7 @@ func (tntBlock) Exploded(s *Host, r *world.Region, pos cube.Pos, block uint32, e
 	if !s.rules().TNTExplodes || !s.mayPrime(r, pos, e.Attacker, e) {
 		return
 	}
-	conf := &s.redstone.Get().TNT
-	fuse := conf.BlastFuseMin + rand.Int32N(conf.BlastFuseMax-conf.BlastFuseMin+1) //nolint:gosec // gameplay randomness
-	s.SpawnTNT(r.Dimension(), tntFeet(pos), fuse, e.Attacker).litFrom(pos, block)
+	s.SpawnTNT(r.Dimension(), tntFeet(pos), s.blastFuse(), e.Attacker).litFrom(pos, block)
 }
 
 // litFrom records the TNT block t was lit from.
