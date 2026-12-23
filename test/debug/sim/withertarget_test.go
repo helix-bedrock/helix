@@ -52,28 +52,25 @@ func TestWitherTargetsSurvivalPlayer(t *testing.T) {
 		}
 		return false
 	})
-	time.Sleep(20 * time.Second)
-	targeted := false
-	for _, pk := range b.Received(packet.IDSetActorData) {
-		if d, ok := pk.(*packet.SetActorData); ok && d.EntityRuntimeID == rid {
-			if v, ok := d.EntityMetadata[protocol.EntityDataKeyTargetA].(int64); ok && v == b.UniqueID {
-				targeted = true
+	// Its charge-up takes 11 seconds of ticks, more on a busy machine.
+	eventually(t, "the wither to target the survival player", func() bool {
+		for _, pk := range b.Received(packet.IDSetActorData) {
+			if d, ok := pk.(*packet.SetActorData); ok && d.EntityRuntimeID == rid {
+				if v, ok := d.EntityMetadata[protocol.EntityDataKeyTargetA].(int64); ok && v == b.UniqueID {
+					return true
+				}
 			}
 		}
-	}
-	top := float32(-1e9)
-	for _, pk := range b.Received(packet.IDMoveActorDelta) {
-		if d, ok := pk.(*packet.MoveActorDelta); ok && d.EntityRuntimeID == rid {
-			if y, ok := d.PositionY.Value(); ok {
-				top = max(top, y)
+		return false
+	})
+	eventually(t, "the wither to climb above the player", func() bool {
+		for _, pk := range b.Received(packet.IDMoveActorDelta) {
+			if d, ok := pk.(*packet.MoveActorDelta); ok && d.EntityRuntimeID == rid {
+				if y, ok := d.PositionY.Value(); ok && y >= feetY+3 {
+					return true
+				}
 			}
 		}
-	}
-	t.Logf("targeted %v, highest wither y %.2f, player feet %.2f", targeted, top, feetY)
-	if !targeted {
-		t.Error("the wither never targeted the survival player")
-	}
-	if top < feetY+3 {
-		t.Errorf("the wither did not climb above the player: highest %.2f, player %.2f", top, feetY)
-	}
+		return false
+	})
 }

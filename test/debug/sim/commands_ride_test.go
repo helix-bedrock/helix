@@ -72,6 +72,7 @@ func TestRideOtherRegion(t *testing.T) {
 		{"testfor @e[type=boat]", until + `+testfor.success ["Boat"]`},
 		{"kill @e[type=cow]", ""},
 		{"summon cow 3 -60 3", `+summon.success`},
+		{"testfor @e[type=cow]", until + `+testfor.success ["Cow"]`}, // it is there from the next tick on
 		{"ride @e[type=cow] start_riding @e[type=boat]", silent},
 		{"testfor @e[type=cow,x=4000,y=-60,z=4000,r=5]", until + `+testfor.success ["Cow"]`},
 		{"ride @s start_riding @e[type=minecart] teleport_ride", silent},

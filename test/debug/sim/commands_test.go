@@ -2,12 +2,12 @@ package sim_test
 
 import (
 	"context"
-	"fmt"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/helix-bedrock/helix/actor/player"
+	"github.com/helix-bedrock/helix/command"
 	"github.com/helix-bedrock/helix/debug/sim"
 	"github.com/helix-bedrock/protocol/packet"
 )
@@ -73,10 +73,13 @@ func runCommandCasesKeeping(t *testing.T, cases []commandCase, setUp func(w *sim
 		}
 		if c.want == silent {
 			time.Sleep(250 * time.Millisecond)
-			if n := len(b.Received(packet.IDCommandOutput)); n != answers {
-				t.Errorf("/%s was answered", c.line)
-				answers = n
+			got := b.Received(packet.IDCommandOutput)
+			for _, pk := range got[answers:] {
+				if o, ok := pk.(*packet.CommandOutput); ok {
+					t.Errorf("/%s was answered: %s", c.line, sentAnswer(o))
+				}
 			}
+			answers = len(got)
 			continue
 		}
 		var o *packet.CommandOutput
@@ -89,19 +92,7 @@ func runCommandCasesKeeping(t *testing.T, cases []commandCase, setUp func(w *sim
 			return o != nil
 		})
 		answers++
-		lines := make([]string, 0, len(o.OutputMessages))
-		for _, m := range o.OutputMessages {
-			sign := "-"
-			if m.Success {
-				sign = "+"
-			}
-			s := sign + strings.TrimPrefix(m.Message, "commands.")
-			if len(m.Parameters) > 0 {
-				s += fmt.Sprintf(" %q", m.Parameters)
-			}
-			lines = append(lines, s)
-		}
-		got := strings.Join(lines, " | ")
+		got := sentAnswer(o)
 		if again && got != want && time.Now().Before(giveUp) {
 			i--
 			continue
@@ -116,6 +107,15 @@ func runCommandCasesKeeping(t *testing.T, cases []commandCase, setUp func(w *sim
 	}
 	time.Sleep(time.Second)
 	return b.Received(id)
+}
+
+// sentAnswer is the answer a player was sent, as commandCase.want writes it.
+func sentAnswer(o *packet.CommandOutput) string {
+	list := make([]command.Message, 0, len(o.OutputMessages))
+	for _, m := range o.OutputMessages {
+		list = append(list, command.Message{Text: m.Message, Success: m.Success, Params: m.Parameters})
+	}
+	return answerText(list)
 }
 
 // TestBlockCommands runs /setblock, /fill, /clone and the testfor commands against the answers

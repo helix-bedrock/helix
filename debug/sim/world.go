@@ -42,8 +42,6 @@ const (
 	DefaultSize = 128
 	// startTimeout is how long the server may take to open its world.
 	startTimeout = time.Minute
-	// pollEvery is how often Start checks whether the server is up.
-	pollEvery = 10 * time.Millisecond
 	// levelName is the world folder's name inside the temporary folder.
 	levelName = "sim"
 	// worldSeed keeps every run on the same world.
@@ -203,26 +201,21 @@ func serverConfig(conf Config, dir string, memory *network.Memory) helix.Config 
 	return c
 }
 
-// waitUp waits until the server has opened its world and built its player host.
+// waitUp waits until the server has opened its world, built its player host and enabled its
+// plugins. A plugin hears nothing of what happens before that, such as the chunks holdArea loads.
 func (w *World) waitUp(ctx context.Context) error {
-	deadline := time.After(startTimeout)
-	poll := time.NewTicker(pollEvery)
-	defer poll.Stop()
-	for {
-		if h := w.Server.Host(); h != nil && h.Overworld() != nil {
-			w.Host, w.Dim = h, h.Overworld()
-			return nil
-		}
-		select {
-		case err := <-w.Done:
-			w.Done <- err
-			return fmt.Errorf("sim: server stopped while starting: %w", err)
-		case <-deadline:
-			return errors.New("sim: server took too long to start")
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-poll.C:
-		}
+	select {
+	case <-w.Server.Plugins().Started():
+		w.Host = w.Server.Host()
+		w.Dim = w.Host.Overworld()
+		return nil
+	case err := <-w.Done:
+		w.Done <- err
+		return fmt.Errorf("sim: server stopped while starting: %w", err)
+	case <-time.After(startTimeout):
+		return errors.New("sim: server took too long to start")
+	case <-ctx.Done():
+		return ctx.Err()
 	}
 }
 
