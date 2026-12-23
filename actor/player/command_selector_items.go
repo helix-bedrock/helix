@@ -7,6 +7,7 @@ import (
 
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/definition"
+	"github.com/helix-bedrock/helix-data/commandword"
 	"github.com/helix-bedrock/helix/actor/mob"
 	"github.com/helix-bedrock/helix/command"
 	"github.com/helix-bedrock/helix/world"
@@ -139,25 +140,25 @@ func (v *itemsSeen) location(name string) (first, last int) {
 	switch name {
 	case "":
 		return 0, seenEnder
-	case "slot.hotbar":
+	case commandword.SlotHotbar:
 		return 0, hotbarSize
-	case "slot.inventory":
+	case commandword.SlotInventory:
 		return hotbarSize, inventorySize
-	case "slot.enderchest":
+	case commandword.SlotEnderchest:
 		return seenEnder, seenSize
-	case "slot.weapon.mainhand":
+	case commandword.SlotWeaponMainhand:
 		return v.held, v.held + 1
-	case "slot.weapon.offhand":
+	case commandword.SlotWeaponOffhand:
 		return seenOffhand, seenOffhand + 1
-	case "slot.armor.head":
+	case commandword.SlotArmorHead:
 		return seenArmour, seenArmour + 1
-	case "slot.armor.chest":
+	case commandword.SlotArmorChest:
 		return seenArmour + 1, seenArmour + 2
-	case "slot.armor.legs":
+	case commandword.SlotArmorLegs:
 		return seenArmour + 2, seenArmour + 3
-	case "slot.armor.feet":
+	case commandword.SlotArmorFeet:
 		return seenArmour + 3, seenArmour + 4
-	case "slot.armor.body":
+	case commandword.SlotArmorBody:
 		return seenBody, seenBody + 1
 	}
 	return 0, 0
@@ -209,7 +210,7 @@ func (t EntityTarget) count(f *command.ItemFilter) int32 {
 
 // countItems counts what a cart's or boat's chest has for a filter; none has no slots.
 func (c *Chest) countItems(f *command.ItemFilter, n *int32) {
-	if c == nil || f.Location != "" && f.Location != "slot.inventory" {
+	if c == nil || f.Location != "" && f.Location != commandword.SlotInventory {
 		return
 	}
 	inv := c.ownInventory()
@@ -262,15 +263,15 @@ func (m *Mob) countContainer(f *command.ItemFilter, n *int32) {
 // those. ok is false for a kind it has none of.
 func containerPart(location string, size, equip int, horse bool) (first, last int, ok bool) {
 	switch location {
-	case "", "slot.inventory":
+	case "", commandword.SlotInventory:
 		return 0, size, true
-	case "slot.saddle":
+	case commandword.SlotSaddle:
 		return 0, min(saddling+1, equip), true
-	case "slot.armor":
+	case commandword.SlotArmor:
 		return barding, min(barding+1, equip), true
-	case "slot.equippable":
+	case commandword.SlotEquippable:
 		return 0, equip, true
-	case "slot.chest":
+	case commandword.SlotChest:
 		return equip, size, horse
 	}
 	return 0, 0, false
@@ -346,27 +347,27 @@ func matchesValue(typ definition.PropertyType, v definition.Value, f *command.Pr
 // a player kept from moving still has move_left.
 func inputLockOf(name string) (InputLock, bool) {
 	switch name {
-	case "camera":
+	case commandword.Camera:
 		return LockCamera, true
-	case "movement":
+	case commandword.Movement:
 		return LockMovement, true
-	case "lateral_movement":
+	case commandword.LateralMovement:
 		return LockLateralMovement, true
-	case "sneak":
+	case commandword.Sneak:
 		return LockSneak, true
-	case "jump":
+	case commandword.Jump:
 		return LockJump, true
-	case "mount":
+	case commandword.Mount:
 		return LockMount, true
-	case "dismount":
+	case commandword.Dismount:
 		return LockDismount, true
-	case "move_forward":
+	case commandword.MoveForward:
 		return LockMoveForward, true
-	case "move_backward":
+	case commandword.MoveBackward:
 		return LockMoveBackward, true
-	case "move_left":
+	case commandword.MoveLeft:
 		return LockMoveLeft, true
-	case "move_right":
+	case commandword.MoveRight:
 		return LockMoveRight, true
 	}
 	return 0, false

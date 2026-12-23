@@ -52,7 +52,11 @@ func TestCommandItem(t *testing.T) {
 // TestOldItemNames makes an item of every old name in the item list.
 func TestOldItemNames(t *testing.T) {
 	h := craftTestPlayer(t, nil).s
-	for _, name := range slices.Concat(oldItemNames[:], oldItemAliases[:]) {
+	names := commandItemNames()
+	if names == nil {
+		t.Fatal("no old names")
+	}
+	for _, name := range slices.Concat(names.Listed, names.ListedShort) {
 		if it, ok := h.CommandItem(name, 1, 0); !ok {
 			t.Errorf("%s is no item: %+v", name, it)
 		}

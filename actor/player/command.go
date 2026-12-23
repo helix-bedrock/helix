@@ -16,7 +16,9 @@ import (
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
 
-	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/commandword"
+	"github.com/helix-bedrock/helix-data/entityname"
+	"github.com/helix-bedrock/helix-data/identifier"
 )
 
 // Commands is the server's command manager, for registering commands at boot. Vanilla
@@ -86,11 +88,11 @@ func (s *CommandSource) Targets(sel command.Selector) []command.Target {
 
 // commandGameModes are the game mode names and letters a selector's m takes.
 var commandGameModes = map[string]int32{
-	"0": GameModeSurvival, "s": GameModeSurvival, "survival": GameModeSurvival,
-	"1": GameModeCreative, "c": GameModeCreative, "creative": GameModeCreative,
-	"2": GameModeAdventure, "a": GameModeAdventure, "adventure": GameModeAdventure,
-	"5": GameModeDefault, "d": GameModeDefault, "default": GameModeDefault,
-	"6": GameModeSpectator, "spectator": GameModeSpectator,
+	"0": GameModeSurvival, commandword.S: GameModeSurvival, commandword.Survival: GameModeSurvival,
+	"1": GameModeCreative, commandword.C: GameModeCreative, commandword.Creative: GameModeCreative,
+	"2": GameModeAdventure, commandword.A: GameModeAdventure, commandword.Adventure: GameModeAdventure,
+	"5": GameModeDefault, commandword.D: GameModeDefault, commandword.Default: GameModeDefault,
+	"6": GameModeSpectator, commandword.Spectator: GameModeSpectator,
 }
 
 // selectPlayers resolves a selector to players: a name, @s and @initiator (the runner),
@@ -133,7 +135,7 @@ func (h *Host) selectFrom(self *Player, in selectorSight, dim *world.Dimension, 
 		list[i].dist = list[i].p.State().Position.Sub(filter.at).Len()
 		list[i].t = list[i].p
 	}
-	if sel.Kind == "e" {
+	if sel.Kind == command.SelectEntities {
 		for _, r := range in.regions {
 			list = h.appendSelectedEntities(list, r, &filter)
 		}
@@ -179,7 +181,7 @@ func (h *Host) appendSelectedEntities(list []selected, r *world.Region, f *selec
 // value not written that way matches nothing.
 func (h *Host) matchesScores(k scoreboard.Key, sel command.Selector) bool {
 	for _, a := range sel.Args {
-		if a.Key != "scores" {
+		if a.Key != command.SelectorScores {
 			continue
 		}
 		filters, ok := scoreboard.ParseFilters(a.Value, command.SplitArgs)
@@ -205,35 +207,35 @@ func (h *Host) matchesEntity(t EntityTarget, f *selectorFilter) bool {
 	for _, a := range f.sel.Args {
 		var ok bool
 		switch a.Key {
-		case "name":
+		case command.SelectorName:
 			ok = strings.EqualFold(t.Name(), a.Value)
-		case "type":
+		case command.SelectorType:
 			want := a.Value
 			if !strings.Contains(want, ":") {
-				want = "minecraft:" + want
+				want = identifier.Prefix + want
 			}
 			ok = t.entityType() == want
-		case "tag":
+		case command.SelectorTag:
 			ok = matchesTag(t.Tags(), a.Value)
-		case "family":
+		case command.SelectorFamily:
 			ok = inFamily(t.families(h), a.Value)
-		case "m", "l", "lm":
+		case command.SelectorMode, command.SelectorLevelMax, command.SelectorLevelMin:
 			return false
-		case "r", "rm":
+		case command.SelectorRadiusMax, command.SelectorRadiusMin:
 			v, err := strconv.ParseFloat(a.Value, 32)
 			if err != nil {
 				return false
 			}
 			ok = dist <= float32(v)
-			if a.Key == "rm" {
+			if a.Key == command.SelectorRadiusMin {
 				ok = dist >= float32(v)
 			}
-		case "c", "x", "y", "z", "dx", "dy", "dz", "rx", "rxm", "ry", "rym", "scores":
+		case command.SelectorCount, command.SelectorX, command.SelectorY, command.SelectorZ, command.SelectorDX, command.SelectorDY, command.SelectorDZ, command.SelectorPitchMax, command.SelectorPitchMin, command.SelectorYawMax, command.SelectorYawMin, command.SelectorScores:
 			// Read before (newSelectorFilter), after (orderSelected) or by matchesScores.
 			continue
-		case "hasitem":
+		case command.SelectorHasItem:
 			ok = len(f.sel.Items) > 0 && t.holds(f.sel.Items)
-		case "has_property":
+		case command.SelectorHasProperty:
 			ok = len(f.sel.Properties) > 0 && t.hasProperties(f.sel.Properties)
 		default:
 			return false
@@ -258,7 +260,7 @@ func matchesTag(tags []string, tag string) bool {
 var selectorAxes = [...]struct {
 	key string
 	i   int
-}{{"x", 0}, {"y", 1}, {"z", 2}}
+}{{command.SelectorX, 0}, {command.SelectorY, 1}, {command.SelectorZ, 2}}
 
 // selectorOrigin is where the selector measures from: from, with its x, y and z arguments
 // set or, after ~, added.
@@ -285,7 +287,7 @@ func selectorOrigin(from mgl32.Vec3, sel command.Selector) mgl32.Vec3 {
 // selectorCandidates is who the selector chooses from: the runner for @s and
 // @initiator, else everyone online.
 func (h *Host) selectorCandidates(self *Player, sel command.Selector) []selected {
-	if sel.Kind == "s" || sel.Kind == "initiator" {
+	if sel.Kind == command.SelectSelf || sel.Kind == command.SelectInitiator {
 		if self == nil {
 			return nil
 		}
@@ -304,13 +306,13 @@ func (h *Host) selectorCandidates(self *Player, sel command.Selector) []selected
 // and @r without c.
 func orderSelected(list []selected, sel command.Selector) []selected {
 	count := 0
-	if a, ok := sel.Arg("c"); ok {
+	if a, ok := sel.Arg(command.SelectorCount); ok {
 		count, _ = strconv.Atoi(a.Value)
 	}
-	if (sel.Kind == "p" || sel.Kind == "r") && count == 0 {
+	if (sel.Kind == command.SelectNearest || sel.Kind == command.SelectRandom) && count == 0 {
 		count = 1
 	}
-	if sel.Kind == "r" {
+	if sel.Kind == command.SelectRandom {
 		rand.Shuffle(len(list), func(i, j int) { list[i], list[j] = list[j], list[i] }) //nolint:gosec // gameplay randomness
 	} else {
 		slices.SortStableFunc(list, func(a, b selected) int { return cmp.Compare(a.dist, b.dist) })
@@ -340,41 +342,41 @@ func (f *selectorFilter) matchesPlayer(p *Player) bool {
 	for _, a := range f.sel.Args {
 		var ok bool
 		switch a.Key {
-		case "name":
+		case command.SelectorName:
 			ok = strings.EqualFold(p.name, a.Value)
-		case "type":
-			ok = a.Value == "player" || a.Value == "minecraft:player"
-		case "tag":
+		case command.SelectorType:
+			ok = identifier.Full(a.Value) == entityname.Player
+		case command.SelectorTag:
 			ok = p.entity != nil && matchesTag(p.entity.Tags(), a.Value)
-		case "family":
+		case command.SelectorFamily:
 			ok = inFamily(p.s.actorShapes[registry.Player].families, a.Value)
-		case "m":
+		case command.SelectorMode:
 			mode, known := commandGameModes[strings.ToLower(a.Value)]
 			ok = known && mode == st.GameMode
-		case "r", "rm", "l", "lm":
+		case command.SelectorRadiusMax, command.SelectorRadiusMin, command.SelectorLevelMax, command.SelectorLevelMin:
 			v, err := strconv.ParseFloat(a.Value, 32)
 			if err != nil {
 				return false
 			}
 			switch a.Key {
-			case "r":
+			case command.SelectorRadiusMax:
 				ok = dist <= float32(v)
-			case "rm":
+			case command.SelectorRadiusMin:
 				ok = dist >= float32(v)
-			case "l":
+			case command.SelectorLevelMax:
 				ok = float64(st.Level) <= v
-			case "lm":
+			case command.SelectorLevelMin:
 				ok = float64(st.Level) >= v
 			}
-		case "c", "x", "y", "z", "dx", "dy", "dz", "rx", "rxm", "ry", "rym", "scores":
+		case command.SelectorCount, command.SelectorX, command.SelectorY, command.SelectorZ, command.SelectorDX, command.SelectorDY, command.SelectorDZ, command.SelectorPitchMax, command.SelectorPitchMin, command.SelectorYawMax, command.SelectorYawMin, command.SelectorScores:
 			// Read before (newSelectorFilter), after (orderSelected) or by matchesScores.
 			continue
-		case "hasitem":
+		case command.SelectorHasItem:
 			ok = len(f.sel.Items) > 0 && p.seenItems.holds(f.sel.Items)
-		case "has_property":
+		case command.SelectorHasProperty:
 			// Players have no properties.
 			ok = len(f.sel.Properties) > 0 && matchesProperties(nil, nil, f.sel.Properties)
-		case "haspermission":
+		case command.SelectorHasPermission:
 			ok = len(f.sel.Permissions) > 0 && p.InputLocks().allowed(f.sel.Permissions)
 		default:
 			return false
@@ -395,20 +397,7 @@ func (h *Host) setRecipeOptions() {
 // change.
 func (h *Host) setUpCommands() {
 	m := h.commands
-	var items []string
-	// Block-only entries (MaxStack 0: double slabs, wall signs...) are not items, and
-	// BDS's Item list leaves them out.
-	h.reg.Items.Each(func(t registry.ItemType) {
-		if t.MaxStack > 0 {
-			items = appendCommandNames(items, t.Name)
-		}
-	})
-	items = appendCommandNames(items, blockname.Air) // no item, but /replaceitem empties a slot with it
-	for _, name := range oldItemNames {
-		items = appendCommandNames(items, "minecraft:"+name)
-	}
-	items = append(items, oldItemAliases[:]...)
-	m.SetEnumOptions(command.EnumItem, items)
+	m.SetEnumOptions(command.EnumItem, h.commandItemList())
 	var blocks []string
 	seen := map[string]bool{}
 	for id := range uint32(h.reg.Blocks.Count()) { //nolint:gosec // block counts are small
@@ -422,7 +411,7 @@ func (h *Host) setUpCommands() {
 	var summonable, entities []string
 	for _, e := range h.reg.EntityTypes.All() {
 		names := []string{e.Name}
-		if short, ok := strings.CutPrefix(e.Name, "minecraft:"); ok {
+		if short, ok := strings.CutPrefix(e.Name, identifier.Prefix); ok {
 			names = []string{short, e.Name}
 		}
 		entities = append(entities, names...)
@@ -453,21 +442,21 @@ func (h *Host) setUpCommands() {
 
 // unsummonable are the entity types BDS 1.26.70 leaves out of the list /summon and /ride take.
 var unsummonable = map[string]bool{
-	"minecraft:area_effect_cloud": true, "minecraft:breeze_wind_charge_projectile": true,
-	"minecraft:dragon_fireball": true, "minecraft:ender_pearl": true, "minecraft:eye_of_ender_signal": true,
-	"minecraft:falling_block": true, "minecraft:fireball": true, "minecraft:fishing_hook": true,
-	"minecraft:item": true, "minecraft:lingering_potion": true, "minecraft:llama_spit": true,
-	"minecraft:ominous_item_spawner": true, "minecraft:painting": true, "minecraft:player": true,
-	"minecraft:shulker_bullet": true, "minecraft:small_fireball": true, "minecraft:thrown_trident": true,
-	"minecraft:villager_v2": true, "minecraft:wither_skull": true, "minecraft:wither_skull_dangerous": true,
-	"minecraft:zombie_villager_v2": true,
+	entityname.AreaEffectCloud: true, entityname.BreezeWindChargeProjectile: true,
+	entityname.DragonFireball: true, entityname.EnderPearl: true, entityname.EyeOfEnderSignal: true,
+	"minecraft:falling_block": true, entityname.Fireball: true, entityname.FishingHook: true,
+	"minecraft:item": true, entityname.LingeringPotion: true, entityname.LlamaSpit: true,
+	entityname.OminousItemSpawner: true, "minecraft:painting": true, entityname.Player: true,
+	entityname.ShulkerBullet: true, entityname.SmallFireball: true, entityname.ThrownTrident: true,
+	entityname.VillagerV2: true, entityname.WitherSkull: true, entityname.WitherSkullDangerous: true,
+	entityname.ZombieVillagerV2: true,
 }
 
 // appendCommandNames adds a name as BDS's Item and Block lists have it: the
 // full name, then for the minecraft namespace the short one.
 func appendCommandNames(list []string, name string) []string {
 	list = append(list, name)
-	if short, ok := strings.CutPrefix(name, "minecraft:"); ok {
+	if short, ok := strings.CutPrefix(name, identifier.Prefix); ok {
 		list = append(list, short)
 	}
 	return list

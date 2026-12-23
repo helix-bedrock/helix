@@ -53,21 +53,21 @@ func newSelectorFilter(sel command.Selector, dim *world.Dimension, from mgl32.Ve
 		axis := -1
 		var bound *float32
 		switch a.Key {
-		case "r", "rm":
+		case command.SelectorRadiusMax, command.SelectorRadiusMin:
 			f.placed = true
-		case "dx":
+		case command.SelectorDX:
 			axis = 0
-		case "dy":
+		case command.SelectorDY:
 			axis = 1
-		case "dz":
+		case command.SelectorDZ:
 			axis = 2
-		case "rx":
+		case command.SelectorPitchMax:
 			bound = &f.pitchMax
-		case "rxm":
+		case command.SelectorPitchMin:
 			bound = &f.pitchMin
-		case "ry":
+		case command.SelectorYawMax:
 			bound = &f.yawMax
-		case "rym":
+		case command.SelectorYawMin:
 			bound = &f.yawMin
 		}
 		if axis < 0 && bound == nil {
@@ -102,7 +102,7 @@ const reachPad = 16
 func (f *selectorFilter) reach() (lo, hi mgl32.Vec3, ok bool) {
 	lo, hi, ok = f.lo, f.hi, f.boxed
 	for _, a := range f.sel.Args {
-		if a.Key != "r" || a.Negated {
+		if a.Key != command.SelectorRadiusMax || a.Negated {
 			continue
 		}
 		if v, err := strconv.ParseFloat(a.Value, 32); err == nil && v >= 0 {
