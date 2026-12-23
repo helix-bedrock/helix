@@ -132,7 +132,6 @@ file-min actor/player/player_gamerules.go 68
 file-min actor/player/player_index.go 40
 file-min actor/player/player_inputlocks.go 43
 file-min actor/player/player_steal.go 39
-file-min actor/player/player_zones.go 77
 file-min actor/player/structure_mob.go 58
 file-min actor/player/vehicle_hit.go 73
 file-min server/network/status.go 40
