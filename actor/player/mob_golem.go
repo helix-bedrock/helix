@@ -151,7 +151,7 @@ func (s *Host) buildGolem(r *world.Region, head cube.Pos) {
 		for _, p := range [5]cube.Pos{head, a, body, b, feet} {
 			s.breakForGolem(r, p)
 		}
-		o.add(r.Dimension())
+		o.add(r)
 		return
 	}
 }
@@ -166,7 +166,7 @@ func (s *Host) buildSnowGolem(r *world.Region, head, body, feet cube.Pos) {
 	for _, p := range [3]cube.Pos{head, body, feet} {
 		s.breakForGolem(r, p)
 	}
-	o.add(r.Dimension())
+	o.add(r)
 }
 
 // breakForGolem turns a pattern block to air with its break particles.
@@ -256,7 +256,7 @@ func (s *Host) buildCopperGolem(r *world.Region, head, body cube.Pos, bodyName s
 	if r.SetBlock(body, 0, chest) {
 		r.UpdateNeighbours(body)
 	}
-	o.add(r.Dimension())
+	o.add(r)
 	return true
 }
 
@@ -445,7 +445,7 @@ func (s *Host) releaseGolem(r *world.Region, pos cube.Pos, block uint32) bool {
 	}
 	r.UpdateNeighbours(pos)
 	levelEvent(r, pos, blockCenter(pos), packet.LevelEventScrape, 0)
-	o.add(r.Dimension())
+	o.add(r)
 	o.m.RunEvent(eventFromSerialized)
 	return true
 }

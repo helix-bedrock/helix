@@ -64,7 +64,7 @@ func (t *Projectile) launch(r *world.Region) bool {
 	if !t.launchAllowed(r) {
 		return false
 	}
-	t.add(r.Dimension())
+	t.add(r)
 	return true
 }
 

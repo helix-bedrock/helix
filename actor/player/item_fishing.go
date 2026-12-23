@@ -240,8 +240,15 @@ func (s *Host) castHook(r *world.Region, p *Player) *FishingHook {
 	}
 	h := &FishingHook{s: s, owner: p, vel: dir.Mul(hookCastPower), gravity: true, waiting: true, table: s.hookTable(r, start)}
 	h.rot = projectile.Facing(h.vel)
-	h.entity = r.Dimension().AddEntity(h.config(s.newUniqueID(), s.runtimeIDs.Add(1), start, h.rot))
+	s.addHook(r, h, start)
 	return h
+}
+
+// addHook adds the hook h to w at pos.
+func (s *Host) addHook(w world.Place, h *FishingHook, pos mgl32.Vec3) {
+	// Set before the entity goes live: its region may tick it before Add returns.
+	h.entity = w.NewEntity(h.config(s.newUniqueID(), s.runtimeIDs.Add(1), pos, h.rot))
+	w.Add(h.entity)
 }
 
 // hookLoot is the minecraft:loot part of the hook's definition this reads.

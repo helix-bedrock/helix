@@ -187,8 +187,8 @@ func (p *Player) shootCrossbow(held ItemStack) {
 func (p *Player) shootCrossbowRocket(r *world.Region, loaded ItemStack, dir mgl32.Vec3) {
 	one := loaded
 	one.Count = 1
-	f := p.s.LaunchFirework(r.Dimension(), p.entity.Position(), dir, one, nil)
-	f.shot, f.shooter = true, p
+	f := &FireworkRocket{s: p.s, dir: dir, item: one, lifetime: fireworkLifetime(one), shot: true, shooter: p}
+	f.launch(r, p.entity.Position())
 }
 
 // shootCrossbowArrow shoots one critical arrow along dir with the crossbow's arrow

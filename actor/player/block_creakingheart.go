@@ -7,6 +7,7 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/behavior"
+	"github.com/helix-bedrock/entity/definition"
 	"github.com/helix-bedrock/helix-data/blockfamily"
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/entityname"
@@ -287,12 +288,13 @@ func (h *CreakingHeart) spawnCreaking(r *world.Region, pos cube.Pos) {
 			continue
 		}
 		feet := blockVec(at).Add(mgl32.Vec3{0.5, 0, 0.5})
-		o, ok := s.SpawnMobEvent(r.Dimension(), entityname.Creaking, feet, 0, eventHeartSpawned)
+		o, ok := s.newMob(entityname.Creaking, feet, 0, definition.InitEvent, eventHeartSpawned)
 		if !ok {
 			return
 		}
 		home := behavior.Pos{X: int32(pos[0]), Y: int32(pos[1]), Z: int32(pos[2])} //nolint:gosec // block coordinates fit int32
 		o.m.SetHomeAt(home, int(s.dimensionID(r.Dimension())))
+		o.add(r)
 		h.creaking = int64(o.m.ID())
 		// BDS's puff where a block spawned a mob, sized by the mob: its width, and its height
 		// in the next byte, both rounded up.

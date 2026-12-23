@@ -135,7 +135,7 @@ func (s *Host) placeItem(r *world.Region, i *ItemActor, pos mgl32.Vec3) {
 	if !i.spawnAllowed(r, pos) || i.stack.Empty() || i.taken {
 		return
 	}
-	r.Add(i.enter(r.Dimension(), pos, world.Rotation{}))
+	r.Add(i.enter(r, pos, world.Rotation{}))
 }
 
 // newItem builds an item that is not in the world yet.
@@ -146,11 +146,11 @@ func (s *Host) newItem(stack ItemStack, vel mgl32.Vec3, pickupDelay, throwTime i
 	return &ItemActor{s: s, stack: stack, vel: vel, pickupDelay: pickupDelay, throwTime: throwTime, health: itemHealth, thrower: behavior.NoID}
 }
 
-// enter makes the item's entity, to be added to the dimension.
-func (i *ItemActor) enter(d *world.Dimension, pos mgl32.Vec3, rot world.Rotation) *world.Entity {
+// enter makes the item's entity, to be added to w.
+func (i *ItemActor) enter(w world.Place, pos mgl32.Vec3, rot world.Rotation) *world.Entity {
 	// Random, since items saved by an earlier run keep their IDs.
 	// Set before the entity goes live: its region may tick it before Add returns.
-	i.entity = d.NewEntity(i.config(i.s.newUniqueID(), i.s.runtimeIDs.Add(1), pos, rot))
+	i.entity = w.NewEntity(i.config(i.s.newUniqueID(), i.s.runtimeIDs.Add(1), pos, rot))
 	return i.entity
 }
 

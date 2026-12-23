@@ -302,10 +302,16 @@ func (s *Host) pickMotive(r *world.Region, wall cube.Pos, dir int32, near *[]*wo
 // SpawnPainting hangs a painting showing m on the block wall, facing dir (0 south, 1 west, 2
 // north, 3 east), whether or not it fits there. Runs: owner of the region.
 func (s *Host) SpawnPainting(r *world.Region, wall cube.Pos, dir int32, m Motive) *Painting {
-	p := &Painting{s: s, motive: m, dir: dir & 3}
-	pos := paintingPos(wall, p.dir, m)
-	yaw := paintingYaw(p.dir)
-	p.entity = r.Dimension().AddEntity(p.config(s.newUniqueID(), s.runtimeIDs.Add(1), pos, world.Rotation{Yaw: yaw, HeadYaw: yaw}))
+	return s.addPainting(r, paintingPos(wall, dir&3, m), dir&3, m)
+}
+
+// addPainting adds a painting showing m to w with its middle at pos, facing dir.
+func (s *Host) addPainting(w world.Place, pos mgl32.Vec3, dir int32, m Motive) *Painting {
+	p := &Painting{s: s, motive: m, dir: dir}
+	yaw := paintingYaw(dir)
+	// Set before the entity goes live: its region may tick it before Add returns.
+	p.entity = w.NewEntity(p.config(s.newUniqueID(), s.runtimeIDs.Add(1), pos, world.Rotation{Yaw: yaw, HeadYaw: yaw}))
+	w.Add(p.entity)
 	return p
 }
 
@@ -428,10 +434,7 @@ func (p *Player) placePainting(r *world.Region, clicked cube.Pos, face int32) bo
 	if m, ok = p.hangingPlaceAllowed(clicked, dir, m); !ok {
 		return false
 	}
-	if lo, hi := paintingBox(paintingPos(clicked, dir, m), dir, m); p.pendingIn(lo, hi, pendingPaintingBox) {
-		return false
-	}
-	p.spawned(p.s.SpawnPainting(r, clicked, dir, m).entity)
+	p.s.SpawnPainting(r, clicked, dir, m)
 	levelEvent(r, clicked, blockVec(clicked), levelEventPaintingPlace, 0)
 	if !p.creative() {
 		p.useHeld()
@@ -527,13 +530,4 @@ func (s *Host) loadPainting(r *world.Region, at mcdb.ChunkPos, saved chunk.Entit
 	yaw := paintingYaw(p.dir)
 	p.entity = r.AddLoadedEntity(at, p.config(saved.ID, s.runtimeIDs.Add(1), mgl32.Vec3{pos[0], pos[1], pos[2]}, world.Rotation{Yaw: yaw, HeadYaw: yaw}))
 	return true
-}
-
-// pendingPaintingBox is a painting's box for pendingIn; other entities do not count.
-func pendingPaintingBox(e *world.Entity) (lo, hi mgl32.Vec3, ok bool) {
-	o, ok := e.Owner().(*Painting)
-	if ok {
-		lo, hi = paintingBox(e.Position(), o.dir, o.motive)
-	}
-	return lo, hi, ok
 }

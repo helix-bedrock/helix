@@ -110,7 +110,7 @@ func (t *Projectile) spawnCloud(r *world.Region, at mgl32.Vec3) {
 		float32(math.Floor(float64(at[1]))) + 0.5,
 		float32(math.Floor(float64(at[2]))) + 0.5,
 	}
-	c := t.s.SpawnCloud(r.Dimension(), centre, t.potion, *t.spec.Cloud, t.owner)
+	c := t.s.SpawnCloud(r, centre, t.potion, *t.spec.Cloud, t.owner)
 	t.splashShow(r, at, c.colour, false)
 }
 
@@ -129,25 +129,25 @@ func (t *Projectile) effectCloud(r *world.Region, e *world.Entity) {
 		owner = t.shooter.entity.UniqueID()
 	}
 	at := e.Position()
-	c := t.s.spawnCloudOwned(r.Dimension(), at, spec.Potion, *spec, owner)
+	c := t.s.spawnCloudOwned(r, at, spec.Potion, *spec, owner)
 	t.splashShow(r, at, c.colour, false)
 }
 
 // SpawnCloud adds a lingering cloud of potion's effects at pos, shaped by spec (a lingering
 // potion's is its projectile's ProjectileSpec.Cloud), owned by owner or nil. It waits its
 // reapplication delay between touches of a player unless its first effect is instant. Runs:
-// anywhere.
-func (s *Host) SpawnCloud(d *world.Dimension, pos mgl32.Vec3, potion int16, spec CloudSpec, owner *Player) *AreaEffectCloud {
+// as w's Add does.
+func (s *Host) SpawnCloud(w world.Place, pos mgl32.Vec3, potion int16, spec CloudSpec, owner *Player) *AreaEffectCloud {
 	var uid int64
 	if owner != nil && owner.entity != nil {
 		uid = owner.entity.UniqueID()
 	}
-	return s.spawnCloudOwned(d, pos, potion, spec, uid)
+	return s.spawnCloudOwned(w, pos, potion, spec, uid)
 }
 
 // spawnCloudOwned is SpawnCloud for an owner given by unique ID, 0 for none (a mob's
 // projectile's cloud is owned by the mob).
-func (s *Host) spawnCloudOwned(d *world.Dimension, pos mgl32.Vec3, potion int16, spec CloudSpec, owner int64) *AreaEffectCloud {
+func (s *Host) spawnCloudOwned(w world.Place, pos mgl32.Vec3, potion int16, spec CloudSpec, owner int64) *AreaEffectCloud {
 	pot, _ := s.Potion(int32(potion))
 	c := &AreaEffectCloud{
 		s: s, potion: potion, effects: append([]ActiveEffect(nil), pot.Effects...), colour: s.potionColour(pot.Effects),
@@ -167,8 +167,8 @@ func (s *Host) spawnCloudOwned(d *world.Dimension, pos mgl32.Vec3, potion int16,
 		c.perTick = -c.radiusOnUse / float32(c.duration)
 	}
 	// Set before the entity goes live: its region may tick it before Add returns.
-	c.entity = d.NewEntity(c.config(s.newUniqueID(), s.runtimeIDs.Add(1), pos))
-	d.Add(c.entity)
+	c.entity = w.NewEntity(c.config(s.newUniqueID(), s.runtimeIDs.Add(1), pos))
+	w.Add(c.entity)
 	return c
 }
 

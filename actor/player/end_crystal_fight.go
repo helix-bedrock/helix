@@ -130,7 +130,7 @@ func (s *Host) SpawnRespawnCrystal(r *world.Region, feet mgl32.Vec3, target prot
 		crystalShowBottomKey: uint8(1),
 		crystalBeamXKey:      target[0], crystalBeamYKey: target[1], crystalBeamZKey: target[2],
 	}
-	c := s.spawnEndCrystal(r.Dimension(), feet, world.Rotation{Yaw: yaw, HeadYaw: yaw}, saved)
+	c := s.spawnEndCrystal(r, feet, world.Rotation{Yaw: yaw, HeadYaw: yaw}, saved)
 	c.invulnerable = true
 	return FoundCrystal{ID: c.entity.UniqueID(), Pos: feet}
 }

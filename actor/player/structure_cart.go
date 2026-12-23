@@ -39,7 +39,7 @@ func vanillaStructureCart(s *Host, r *world.Region, m world.GeneratedMob) *Minec
 	if !ok || !r.SetBlock(pos, 0, rail) {
 		return nil
 	}
-	cart := s.SpawnMinecart(r.Dimension(), m.Identifier, at)
+	cart := s.SpawnMinecart(r, m.Identifier, at)
 	if cart != nil && m.LootTable != "" {
 		cart.saved = map[string]any{nbtkey.LootTable: m.LootTable, nbtkey.LootTableSeed: rand.Int32()} //nolint:gosec // gameplay randomness
 	}

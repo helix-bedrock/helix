@@ -174,9 +174,6 @@ type Player struct {
 	commandsFull time.Time
 	// placeCredits are the items the player may still use on blocks, one earned per server tick.
 	placeCredits int32
-	// spawnedPending are the entities the player placed that their region has not taken in
-	// yet (pendingIn).
-	spawnedPending []pendingEntity
 	// aim is the player's latest look directions, for the aim check.
 	aim aimState
 	// anchor is the respawn anchor the player last placed or used (player_anchorpace.go).

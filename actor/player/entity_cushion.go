@@ -106,13 +106,18 @@ func (s *Host) newCushion(color uint8) *Cushion {
 	return &Cushion{s: s, color: color, seats: ride.New(cushionRideRules()), check: cushionCheckMin + rand.Int32N(cushionCheckSpread)} //nolint:gosec // a delay, not a secret
 }
 
-// SpawnCushion adds a cushion of the colour given, facing yaw. Runs: any goroutine.
-func (s *Host) SpawnCushion(d *world.Dimension, pos mgl32.Vec3, yaw float32, color uint8) *Cushion {
+// SpawnCushion adds a cushion of the colour given, facing yaw. Runs: as w's Add does.
+func (s *Host) SpawnCushion(w world.Place, pos mgl32.Vec3, yaw float32, color uint8) *Cushion {
 	c := s.newCushion(color & 0xf)
-	// Set before the entity goes live: its region may tick it before Add returns.
-	c.entity = d.NewEntity(c.config(s.newUniqueID(), s.runtimeIDs.Add(1), pos, world.Rotation{Yaw: yaw, HeadYaw: yaw}))
-	d.Add(c.entity)
+	c.add(w, pos, yaw)
 	return c
+}
+
+// add puts the cushion in w at pos, facing yaw.
+func (c *Cushion) add(w world.Place, pos mgl32.Vec3, yaw float32) {
+	// Set before the entity goes live: its region may tick it before Add returns.
+	c.entity = w.NewEntity(c.config(c.s.newUniqueID(), c.s.runtimeIDs.Add(1), pos, world.Rotation{Yaw: yaw, HeadYaw: yaw}))
+	w.Add(c.entity)
 }
 
 func (c *Cushion) config(uniqueID int64, runtimeID uint64, pos mgl32.Vec3, rot world.Rotation) world.EntityConfig {
@@ -312,14 +317,9 @@ func (p *Player) placeCushion(r *world.Region, clicked cube.Pos, face int32, cli
 		}
 	}
 	yaw := cushionYaw(p.entity.Rotation().Yaw)
-	if p.pendingIn(lo, hi, pendingCushionBox) {
-		return false
-	}
-	c := p.s.SpawnCushion(r.Dimension(), pos, yaw, color)
-	p.spawned(c.entity)
-	if name := customName(held); name != "" {
-		c.name = name
-	}
+	c := p.s.newCushion(color)
+	c.name = customName(held)
+	c.add(r, pos, yaw)
 	playSound(r, clicked, soundEvent{name: packet.SoundEventSpawn, pos: pos, extra: -1}, nil)
 	if !p.creative() {
 		p.useHeld()
@@ -413,12 +413,4 @@ func (s *Host) loadCushion(r *world.Region, at mcdb.ChunkPos, saved chunk.Entity
 	}
 	c.entity = r.AddLoadedEntity(at, c.config(saved.ID, s.runtimeIDs.Add(1), mgl32.Vec3{pos[0], pos[1], pos[2]}, rot))
 	return true
-}
-
-// pendingCushionBox is a cushion's box for pendingIn; other entities do not count.
-func pendingCushionBox(e *world.Entity) (lo, hi mgl32.Vec3, ok bool) {
-	if _, ok = e.Owner().(*Cushion); ok {
-		lo, hi = cushionBox(e.Position())
-	}
-	return lo, hi, ok
 }

@@ -130,7 +130,7 @@ func (s *Host) TickPortal(r *world.Region, pos cube.Pos, block uint32) {
 	} else {
 		spot[2]++
 	}
-	s.SpawnMob(r.Dimension(), entityname.ZombiePigman, spot, rand.Float32()*360) //nolint:gosec // a look direction
+	s.SpawnMob(r, entityname.ZombiePigman, spot, rand.Float32()*360) //nolint:gosec // a look direction
 }
 
 const (

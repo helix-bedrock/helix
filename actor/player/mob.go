@@ -210,9 +210,9 @@ func (m *Mob) Type() string { return m.m.Type() }
 func (m *Mob) Health() float32 { return m.m.HealthValue() }
 
 // SpawnMob adds a mob of the type with its feet at pos, as a spawned mob (its definition's
-// minecraft:entity_spawned event runs). False if the type has no definition. Runs:
-// anywhere.
-func (s *Host) SpawnMob(d *world.Dimension, typ string, pos mgl32.Vec3, yaw float32) (*Mob, bool) {
+// minecraft:entity_spawned event runs). False if the type has no definition. Runs: as
+// w's Add does.
+func (s *Host) SpawnMob(w world.Place, typ string, pos mgl32.Vec3, yaw float32) (*Mob, bool) {
 	if s.mobs == nil {
 		return nil, false
 	}
@@ -220,22 +220,22 @@ func (s *Host) SpawnMob(d *world.Dimension, typ string, pos mgl32.Vec3, yaw floa
 	if !ok {
 		return nil, false
 	}
-	o.add(d)
+	o.add(w)
 	return o, true
 }
 
 // SpawnMobEvent is SpawnMob with event run in place of minecraft:entity_spawned, as
 // /summon's spawn event does (minecraft:as_ranged_adult gives a drowned its trident). An
-// empty event is SpawnMob. Runs: anywhere.
-func (s *Host) SpawnMobEvent(d *world.Dimension, typ string, pos mgl32.Vec3, yaw float32, event string) (*Mob, bool) {
+// empty event is SpawnMob. Runs: as w's Add does.
+func (s *Host) SpawnMobEvent(w world.Place, typ string, pos mgl32.Vec3, yaw float32, event string) (*Mob, bool) {
 	if event == "" {
-		return s.SpawnMob(d, typ, pos, yaw)
+		return s.SpawnMob(w, typ, pos, yaw)
 	}
 	o, ok := s.newMob(typ, pos, yaw, definition.InitEvent, event)
 	if !ok {
 		return nil, false
 	}
-	o.add(d)
+	o.add(w)
 	return o, true
 }
 

@@ -480,7 +480,7 @@ func (m *Mob) witherAttack(r *world.Region, target behavior.Actor) {
 		if m.s.Difficulty() != 1 {
 			for range 3 {
 				if o, ok := m.s.newMob(entityname.WitherSkeleton, mglVec(b.Pos), 0, definition.InitSpawned, ""); ok && o.spawnAllowed(r, SpawnSummoned) {
-					o.add(r.Dimension())
+					o.add(r)
 				}
 			}
 		}
@@ -899,7 +899,7 @@ func (s *Host) buildWither(r *world.Region, pos cube.Pos) {
 				for _, p := range [7]cube.Pos{mid, a, b, body, la, lb, feet} {
 					s.breakForGolem(r, p)
 				}
-				o.add(r.Dimension())
+				o.add(r)
 				s.awardNear(r, at, witherAwardReach, protocol.AchievementSpawnTheWither)
 				for range witherBuildPuffs {
 					puff := at.Add(mgl32.Vec3{mobRand{}.Float32(), mobRand{}.Float32()*3.9 - 2, mobRand{}.Float32()})

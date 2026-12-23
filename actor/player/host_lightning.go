@@ -54,15 +54,17 @@ type LightningBolt struct {
 // Entity returns the bolt's entity.
 func (b *LightningBolt) Entity() *world.Entity { return b.entity }
 
-// Strike makes a lightning bolt at pos. Runs: owner of the region.
-func (s *Host) Strike(r *world.Region, pos mgl32.Vec3) *LightningBolt {
+// Strike makes a lightning bolt at pos. Runs: as w's Add does.
+func (s *Host) Strike(w world.Place, pos mgl32.Vec3) *LightningBolt {
 	b := &LightningBolt{s: s, life: boltLife, flashes: int32(rand.IntN(boltFlashes)) + 1} //nolint:gosec // weather, not a secret
-	b.entity = r.Dimension().AddEntity(world.EntityConfig{
+	// Set before the entity goes live: its region may tick it before Add returns.
+	b.entity = w.NewEntity(world.EntityConfig{
 		UniqueID: s.newUniqueID(), RuntimeID: s.runtimeIDs.Add(1), Pos: pos,
 		Owner: b, Spawn: b.spawnPackets, Move: b.movePacket, Input: b.tick,
 		// A global actor, as in BDS: it lives out its flashes wherever it strikes.
 		TickAnywhere: true,
 	})
+	w.Add(b.entity)
 	return b
 }
 

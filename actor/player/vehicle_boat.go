@@ -160,14 +160,19 @@ func (b *Boat) Driver() *Player {
 }
 
 // SpawnBoat adds a boat of wood, with a chest or not, with the bottom of its box at feet,
-// facing yaw. Runs: any goroutine.
-func (s *Host) SpawnBoat(d *world.Dimension, wood int32, chest bool, feet mgl32.Vec3, yaw float32) *Boat {
+// facing yaw. Runs: as w's Add does.
+func (s *Host) SpawnBoat(w world.Place, wood int32, chest bool, feet mgl32.Vec3, yaw float32) *Boat {
 	b := s.newBoat(wood, chest)
+	b.add(w, feet, yaw)
+	return b
+}
+
+// add puts the boat in w with the bottom of its box at feet, facing yaw.
+func (b *Boat) add(w world.Place, feet mgl32.Vec3, yaw float32) {
 	pos := feet.Add(mgl32.Vec3{0, vehicle.BoatOffset, 0})
 	// Set before the entity goes live: its region may tick it before Add returns.
-	b.entity = d.NewEntity(b.config(s.newUniqueID(), s.runtimeIDs.Add(1), pos, world.Rotation{Yaw: yaw, HeadYaw: yaw}))
-	d.Add(b.entity)
-	return b
+	b.entity = w.NewEntity(b.config(b.s.newUniqueID(), b.s.runtimeIDs.Add(1), pos, world.Rotation{Yaw: yaw, HeadYaw: yaw}))
+	w.Add(b.entity)
 }
 
 func (s *Host) newBoat(wood int32, chest bool) *Boat {
@@ -601,14 +606,9 @@ func (p *Player) placeBoat(r *world.Region, clicked cube.Pos, face int32, click 
 			return false
 		}
 	}
-	if p.pendingIn(lo, hi, nil) {
-		return false
-	}
-	b := p.s.SpawnBoat(r.Dimension(), wood, chest, pos, p.entity.Rotation().Yaw+boatTurn)
-	p.spawned(b.entity)
-	if name := customName(held); name != "" {
-		b.name = name
-	}
+	b := p.s.newBoat(wood, chest)
+	b.name = customName(held)
+	b.add(r, pos, p.entity.Rotation().Yaw+boatTurn)
 	if !p.creative() {
 		p.useHeld()
 	}

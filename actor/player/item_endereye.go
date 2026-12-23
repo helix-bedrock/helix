@@ -94,11 +94,18 @@ func (p *Player) throwEnderEye(held ItemStack) bool {
 	y.signalTo(at, mgl32.Vec3{float32(target[0]), float32(target[1]), float32(target[2])})
 	// The throw sound snowballs and pearls make, heard on BDS (not found).
 	playSound(r, p.eyeBlock(), soundEvent{name: packet.SoundEventThrow, pos: p.AttachPos(AttachDrop), extra: -1, entity: entityname.Player}, nil)
-	y.entity = r.Dimension().AddEntity(y.config(p.s.newUniqueID(), p.s.runtimeIDs.Add(1), at))
+	y.add(r, at)
 	if !p.creative() {
 		p.useHeld()
 	}
 	return true
+}
+
+// add puts the eye in w at pos.
+func (y *EnderEye) add(w world.Place, pos mgl32.Vec3) {
+	// Set before the entity goes live: its region may tick it before Add returns.
+	y.entity = w.NewEntity(y.config(y.s.newUniqueID(), y.s.runtimeIDs.Add(1), pos))
+	w.Add(y.entity)
 }
 
 // signalTo is BDS's signalTo: a target within reach is aimed at; a farther one 12 blocks

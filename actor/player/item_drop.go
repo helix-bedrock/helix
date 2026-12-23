@@ -73,7 +73,7 @@ func (p *Player) thrownItem(s ItemStack, randomly bool) *ItemActor {
 func (p *Player) throw(r *world.Region, i *ItemActor) {
 	pos, rot := p.entity.Position(), p.entity.Rotation()
 	pos[1] -= dropHeightBelowEyes
-	r.Add(i.enter(r.Dimension(), pos, rot))
+	r.Add(i.enter(r, pos, rot))
 	p.entity.ItemsMoved()
 }
 

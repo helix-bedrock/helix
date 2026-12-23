@@ -2,7 +2,6 @@ package player
 
 import (
 	"slices"
-	"time"
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix-data/blockfamily"
@@ -11,7 +10,6 @@ import (
 	"github.com/helix-bedrock/helix/block/attach"
 	"github.com/helix-bedrock/helix/block/blockuse"
 	"github.com/helix-bedrock/helix/block/fall"
-	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/game/gameevent"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
@@ -350,54 +348,6 @@ var plantedBlocks = map[string]string{
 	itemname.SweetBerries:     blockname.SweetBerryBush,
 	itemname.GlowBerries:      blockname.CaveVines,
 	itemname.CocoaBeans:       blockname.Cocoa,
-}
-
-// spawned notes an entity the player just placed: the region takes it in only when it runs
-// the add, so until then the placing checks look for it with pendingIn.
-func (p *Player) spawned(e *world.Entity) {
-	if e != nil {
-		p.spawnedPending = append(p.spawnedPending, pendingEntity{e: e, at: time.Now()})
-	}
-}
-
-// pendingEntity is an entity a player placed and when. One left out of every region past
-// pendingFor was added and has gone again, or was never added: it no longer counts.
-type pendingEntity struct {
-	e  *world.Entity
-	at time.Time
-}
-
-// pendingFor is how long a placed entity may wait for its region before pendingIn drops it;
-// the add runs within a tick.
-const pendingFor = time.Second
-
-// pendingIn reports an entity the player placed, not yet in its region, whose box
-// overlaps lo to hi. box gives an entity's box and false for one the check does not
-// count; nil takes EntityBox for every entity. BDS adds a placed entity at once,
-// so its next placing check sees it; without this, the repeats a held click sends before
-// the region runs the add would each place one more boat or cart on the same spot.
-func (p *Player) pendingIn(lo, hi mgl32.Vec3, box func(e *world.Entity) (lo, hi mgl32.Vec3, ok bool)) bool {
-	keep, hit, now := p.spawnedPending[:0], false, time.Now()
-	for _, pe := range p.spawnedPending {
-		e := pe.e
-		if now.Sub(pe.at) > pendingFor || e.Region() != nil {
-			continue
-		}
-		keep = append(keep, pe)
-		var eLo, eHi mgl32.Vec3
-		var ok bool
-		if box != nil {
-			eLo, eHi, ok = box(e)
-		} else {
-			eLo, eHi, _, ok = p.s.EntityBox(e)
-		}
-		if ok && shape.Overlaps(lo, hi, eLo, eHi) {
-			hit = true
-		}
-	}
-	clear(p.spawnedPending[len(keep):])
-	p.spawnedPending = keep
-	return hit
 }
 
 // itemBlock returns the block a block item places: its saved block state, else

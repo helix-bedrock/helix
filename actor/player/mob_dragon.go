@@ -79,5 +79,5 @@ func (m *Mob) SpawnDragonBreath(_ *mob.Mob, p behavior.Vec3, radius float32, dur
 	}
 	spec := CloudSpec{Duration: duration, Radius: radius, ReapplicationDelay: dragonBreathReapply,
 		Particle: projectile.CloudParticle(dragonBreathName)}
-	m.s.SpawnCloud(r.Dimension(), mgl32.Vec3{p.X, p.Y, p.Z}, dragonBreathPotion, spec, nil)
+	m.s.SpawnCloud(r, mgl32.Vec3{p.X, p.Y, p.Z}, dragonBreathPotion, spec, nil)
 }

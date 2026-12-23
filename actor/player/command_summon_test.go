@@ -8,6 +8,7 @@ import (
 	"github.com/helix-bedrock/entity/definition"
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/entityname"
+	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix/command"
 	"github.com/helix-bedrock/helix/server/plugin"
 	"github.com/helix-bedrock/helix/world"
@@ -110,6 +111,80 @@ func TestSummonRefusedSameTick(t *testing.T) {
 		}
 		if found := foundTypes(p, r); asked != 1 || len(found) != 0 {
 			t.Errorf("asked %d times, found %v; want once and nothing", asked, found)
+		}
+	})
+}
+
+// TestPlacedFoundSameTick checks that what a player or a block puts in the world is there within the same
+// tick too, as measured on BDS 1.26.70, and that a boat or cushion has its item's name by then.
+func TestPlacedFoundSameTick(t *testing.T) {
+	t.Parallel()
+	p, d := summonWorld(t)
+	at := mgl32.Vec3{8.5, 100, 8.5}
+	stand := cube.Pos{8, 100, 8}
+	made := map[string]func(r *world.Region){
+		entityname.Boat:             func(r *world.Region) { p.s.SpawnBoat(r, 0, false, at, 0) },
+		entityname.Minecart:         func(r *world.Region) { p.s.SpawnMinecart(r, entityname.Minecart, at) },
+		entityname.ArmorStand:       func(r *world.Region) { p.s.SpawnMob(r, entityname.ArmorStand, at, 0) },
+		entityname.Cushion:          func(r *world.Region) { p.s.SpawnCushion(r, at, 0, 0) },
+		entityname.FireworksRocket:  func(r *world.Region) { p.s.LaunchFirework(r, at, mgl32.Vec3{0, 1, 0}, ItemStack{}, nil) },
+		entityname.LightningBolt:    func(r *world.Region) { p.s.Strike(r, at) },
+		entityname.AreaEffectCloud:  func(r *world.Region) { p.s.SpawnCloud(r, at, 0, CloudSpec{}, nil) },
+		entityname.FishingHook:      func(r *world.Region) { p.s.castHook(r, p) },
+		entityname.EyeOfEnderSignal: func(r *world.Region) { (&EnderEye{s: p.s}).add(r, at) },
+		fallingBlockID:              func(r *world.Region) { p.s.StartFalling(r, stand, p.s.reg.Blocks.Air()) },
+		itemname.Painting:           func(r *world.Region) { p.s.SpawnPainting(r, stand, 0, p.s.game.motives.Get().List[0]) },
+	}
+	for typ, put := range made {
+		onRegion(d, func(r *world.Region) {
+			before := foundTypes(p, r)
+			put(r)
+			if found := foundTypes(p, r); len(found) != len(before)+1 || !slices.Contains(found, typ) {
+				t.Errorf("%s: found %v, before %v", typ, found, before)
+			}
+			for _, e := range r.AppendEntities(nil) {
+				if e.Owner() != p {
+					e.Remove()
+				}
+			}
+		})
+	}
+}
+
+// TestPeacefulKeepsMonstersOut checks who may come to a peaceful world and who leaves one that turns so.
+func TestPeacefulKeepsMonstersOut(t *testing.T) {
+	t.Parallel()
+	p, d := summonWorld(t)
+	freeze(d)
+	kinds := map[string]bool{
+		entityname.Zombie: false, entityname.Slime: false, entityname.Ghast: false, entityname.PiglinBrute: false, entityname.Vex: false,
+		entityname.Shulker: true, entityname.Hoglin: true, entityname.Piglin: true, entityname.Pig: true, entityname.ZombieHorse: true,
+	}
+	at := mgl32.Vec3{8.5, 100, 8.5}
+	p.s.SetDifficulty(DifficultyHard)
+	onRegion(d, func(r *world.Region) {
+		for typ := range kinds {
+			if !p.s.Summon(r, typ, at, 0, "", "") {
+				t.Errorf("%s was not summoned", typ)
+			}
+		}
+	})
+	p.s.SetDifficulty(DifficultyPeaceful)
+	onRegion(d, func(r *world.Region) {
+		for _, e := range r.AppendEntities(nil) {
+			o, ok := e.Owner().(*Mob)
+			if !ok {
+				continue
+			}
+			o.apply(e)
+			if stays := kinds[o.Type()]; e.Removed() == stays {
+				t.Errorf("%s: removed %v, want stays %v", o.Type(), e.Removed(), stays)
+			}
+		}
+		for typ, stays := range kinds {
+			if got := p.s.Summon(r, typ, at, 0, "", ""); got != stays {
+				t.Errorf("%s summoned on peaceful: %v, want %v", typ, got, stays)
+			}
 		}
 	})
 }

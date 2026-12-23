@@ -158,15 +158,15 @@ func (m *Minecart) Chest() *Chest { return m.chest }
 func IsCartItem(name string) bool { _, ok := cartSpecs[name]; return ok }
 
 // SpawnMinecart adds the cart whose entity and item is called id. Nil if there is none
-// by that name. Runs: any goroutine.
-func (s *Host) SpawnMinecart(d *world.Dimension, id string, pos mgl32.Vec3) *Minecart {
+// by that name. Runs: as w's Add does.
+func (s *Host) SpawnMinecart(w world.Place, id string, pos mgl32.Vec3) *Minecart {
 	m := s.newCart(id)
 	if m == nil {
 		return nil
 	}
 	// Set before the entity goes live: its region may tick it before Add returns.
-	m.entity = d.NewEntity(m.config(s.newUniqueID(), s.runtimeIDs.Add(1), pos, world.Rotation{}))
-	d.Add(m.entity)
+	m.entity = w.NewEntity(m.config(s.newUniqueID(), s.runtimeIDs.Add(1), pos, world.Rotation{}))
+	w.Add(m.entity)
 	return m
 }
 

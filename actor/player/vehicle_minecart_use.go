@@ -183,24 +183,11 @@ func (p *Player) placeCart(r *world.Region, clicked cube.Pos, id string) bool {
 			}
 		}
 	}
-	if p.pendingIn(lo, hi, pendingCartBox) {
-		return true
-	}
-	if m := p.s.SpawnMinecart(r.Dimension(), id, lo.Add(mgl32.Vec3{0.5, 0.5, 0.5})); m != nil {
-		p.spawned(m.entity)
-	}
+	p.s.SpawnMinecart(r, id, lo.Add(mgl32.Vec3{0.5, 0.5, 0.5}))
 	if !p.creative() {
 		p.useHeld()
 	}
 	return true
-}
-
-// pendingCartBox is a minecart's box for pendingIn; other entities do not count.
-func pendingCartBox(e *world.Entity) (lo, hi mgl32.Vec3, ok bool) {
-	if _, ok = e.Owner().(*Minecart); ok {
-		lo, hi = vehicle.CartBox(e.Position())
-	}
-	return lo, hi, ok
 }
 
 // dispenseCart matches BDS: a rail in front, or a rail under an empty
@@ -214,7 +201,7 @@ func (s *Host) dispenseCart(r *world.Region, front cube.Pos, dir mgl32.Vec3, id 
 		}
 		y--
 	}
-	s.SpawnMinecart(r.Dimension(), id, mgl32.Vec3{
+	s.SpawnMinecart(r, id, mgl32.Vec3{
 		float32(front[0]) + 0.5 + dir[0]*cartDispenseOut, y + 0.5, float32(front[2]) + 0.5 + dir[2]*cartDispenseOut,
 	})
 	return true

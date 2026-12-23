@@ -101,7 +101,7 @@ func (p *Player) releaseTrident(held ItemStack, used int32) {
 	}
 	t.item = thrown
 	t.item.Count = 1
-	t.add(r.Dimension())
+	t.add(r)
 	if p.creative() {
 		return
 	}

@@ -184,22 +184,26 @@ func fireworkLifetime(item ItemStack) int32 {
 }
 
 // LaunchFirework adds a firework rocket made from item at pos, flying along dir, or riding
-// with attached when it is not nil, as BDS's rocket init starts one. Runs:
-// owner of the chunk at pos.
-func (s *Host) LaunchFirework(d *world.Dimension, pos, dir mgl32.Vec3, item ItemStack, attached *Player) *FireworkRocket {
+// with attached when it is not nil, as BDS's rocket init starts one. Runs: as w's Add does.
+func (s *Host) LaunchFirework(w world.Place, pos, dir mgl32.Vec3, item ItemStack, attached *Player) *FireworkRocket {
 	f := &FireworkRocket{s: s, dir: dir, item: item, attached: attached, lifetime: fireworkLifetime(item)}
+	f.launch(w, pos)
+	return f
+}
+
+// launch adds the rocket to w at pos, flying along its dir.
+func (f *FireworkRocket) launch(w world.Place, pos mgl32.Vec3) {
 	jitter := mgl32.Vec3{float32(rand.NormFloat64()), float32(rand.NormFloat64()), float32(rand.NormFloat64())} //nolint:gosec // a flight, not a secret
-	f.vel = jitter.Mul(fireworkJitter).Add(dir.Mul(fireworkThrust))
+	f.vel = jitter.Mul(fireworkJitter).Add(f.dir.Mul(fireworkThrust))
 	// Set before the entity goes live: its region may tick it before Add returns.
-	f.entity = d.NewEntity(world.EntityConfig{
-		UniqueID: s.newUniqueID(), RuntimeID: s.runtimeIDs.Add(1),
+	f.entity = w.NewEntity(world.EntityConfig{
+		UniqueID: f.s.newUniqueID(), RuntimeID: f.s.runtimeIDs.Add(1),
 		Pos: pos, Rot: projectile.Facing(f.vel),
 		Owner: f, Spawn: f.spawnPackets, Move: f.movePacket, Think: f.think, Input: f.tick,
 		// A global actor, as in BDS: it flies and explodes wherever it is.
 		TickAnywhere: true,
 	})
-	d.Add(f.entity)
-	return f
+	w.Add(f.entity)
 }
 
 // metadata is its synched data.
@@ -391,7 +395,7 @@ func (p *Player) useFirework(held ItemStack) bool {
 	if r == nil {
 		return false
 	}
-	f := p.s.LaunchFirework(r.Dimension(), p.entity.Position(), mgl32.Vec3{}, held, p)
+	f := p.s.LaunchFirework(r, p.entity.Position(), mgl32.Vec3{}, held, p)
 	p.useUpHeld()
 	p.send(&packet.MovementEffect{EntityRuntimeID: p.runtimeID, Type: packet.MovementEffectTypeGlideBoost, Duration: f.lifetime, Tick: p.entity.Tick()})
 	p.flush()
@@ -405,7 +409,7 @@ func (p *Player) useFireworkOn(r *world.Region, clicked cube.Pos, click mgl32.Ve
 		return
 	}
 	at := blockVec(clicked).Add(click)
-	p.s.LaunchFirework(r.Dimension(), at, mgl32.Vec3{0, fireworkUseRise, 0}, held, nil)
+	p.s.LaunchFirework(r, at, mgl32.Vec3{0, fireworkUseRise, 0}, held, nil)
 	p.useUpHeld()
 	p.flush()
 }
@@ -440,8 +444,8 @@ func (s *Host) dispenseFirework(r *world.Region, pos cube.Pos, face cube.Face, a
 	}
 	one := item
 	one.Count = 1
-	f := s.LaunchFirework(r.Dimension(), start, dir, one, nil)
-	f.dispensed = true
+	f := &FireworkRocket{s: s, dir: dir, item: one, lifetime: fireworkLifetime(one), dispensed: true}
+	f.launch(r, start)
 	playSound(r, pos, soundEvent{name: packet.SoundEventBlockClick, pos: at, extra: -1}, nil)
 	return true
 }

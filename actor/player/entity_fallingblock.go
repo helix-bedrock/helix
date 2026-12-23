@@ -131,7 +131,7 @@ func (s *Host) startFallingBlock(r *world.Region, pos cube.Pos, block uint32) (*
 			return nil, false
 		}
 	}
-	f := s.SpawnFallingBlock(r.Dimension(), blockCenter(pos), block)
+	f := s.SpawnFallingBlock(r, blockCenter(pos), block)
 	if s.falling != nil {
 		s.falling.Lift(r, pos)
 	} else {
@@ -150,12 +150,12 @@ func (s *Host) DestroySnow(r *world.Region, pos cube.Pos, block uint32) {
 	levelEvent(r, pos, blockCenter(pos), packet.LevelEventParticlesDestroyBlock, int32(s.reg.Blocks.Hash(block))) //nolint:gosec // hashes are sent as int32
 }
 
-// SpawnFallingBlock adds a falling block carrying block with its middle at pos.
-func (s *Host) SpawnFallingBlock(d *world.Dimension, pos mgl32.Vec3, block uint32) *FallingBlock {
+// SpawnFallingBlock adds a falling block carrying block with its middle at pos. Runs: as w's Add does.
+func (s *Host) SpawnFallingBlock(w world.Place, pos mgl32.Vec3, block uint32) *FallingBlock {
 	f := &FallingBlock{s: s, block: block}
 	// Set before the entity goes live: its region may tick it before Add returns.
-	f.entity = d.NewEntity(f.config(s.newUniqueID(), s.runtimeIDs.Add(1), pos, world.Rotation{}))
-	d.Add(f.entity)
+	f.entity = w.NewEntity(f.config(s.newUniqueID(), s.runtimeIDs.Add(1), pos, world.Rotation{}))
+	w.Add(f.entity)
 	return f
 }
 
@@ -227,7 +227,8 @@ func (f *FallingBlock) tick(e *world.Entity) {
 			f.remove(e)
 			return
 		}
-		if f.s.falling.Land(r, at, f.block) {
+		// One of nothing, as a spawner makes, breaks and puts nothing down.
+		if f.block != f.s.reg.Blocks.Air() && f.s.falling.Land(r, at, f.block) {
 			f.landed, f.wait, f.vel = true, 0, mgl32.Vec3{}
 			if f.shatters {
 				f.shatter(r, at)

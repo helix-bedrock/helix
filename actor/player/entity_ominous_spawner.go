@@ -70,8 +70,8 @@ func (o *OminousItemSpawner) Item() ItemStack { return o.item }
 func (s *Host) spawnOminousItemSpawner(r *world.Region, pos mgl32.Vec3, item ItemStack) {
 	o := &OminousItemSpawner{s: s, item: item, life: ominousSpawnerMinLife + rand.Int32N(ominousSpawnerLifeSpread)} //nolint:gosec // gameplay randomness
 	uid := s.newUniqueID()
-	o.entity = r.Dimension().NewEntity(o.config(uid, pos))
-	r.Dimension().Add(o.entity)
+	o.entity = r.NewEntity(o.config(uid, pos))
+	r.Add(o.entity)
 	playSound(r, world.BlockAt(pos), soundEvent{name: packet.SoundEventOminousItemSpawnerSpawnItemBegin, pos: pos, extra: -1}, nil)
 }
 
