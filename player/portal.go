@@ -45,6 +45,9 @@ type portalState struct {
 	// done; waited counts its ticks.
 	arrival func(r *world.Region) bool
 	waited  int
+	// back is where the player set out, saved as its place until it has arrived; its dim is nil
+	// after a respawn, which does not go back.
+	back tripStart
 	// loadingScreen numbers the ChangeDimension loading screens.
 	loadingScreen uint32
 	// changing is set from ChangeDimension until the client says the change is done:
@@ -54,6 +57,12 @@ type portalState struct {
 	rng           *rand.Rand
 	// from is the dimension the last change left, for its DimensionChangeEvent.
 	from *world.Dimension
+}
+
+// tripStart is where a player was when it left a dimension.
+type tripStart struct {
+	dim *world.Dimension
+	lastPlace
 }
 
 // dimMove is a move to another dimension waiting for the old region to take the
@@ -377,6 +386,12 @@ func (p *Player) arrive(mv *dimMove) bool {
 		return false
 	}
 	old, was := p.viewer, p.entity
+	switch {
+	case mv.respawn:
+		p.portal.back = tripStart{}
+	case p.portal.arrival == nil || p.portal.back.dim == nil:
+		p.portal.back = tripStart{p.dim, lastPlace{was.Position(), was.Rotation()}}
+	}
 	p.portal.from, p.dim = p.dim, mv.to
 	p.viewer = p.addViewer(mv.to)
 	z.pos, z.published = mv.eyes, false

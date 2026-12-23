@@ -92,3 +92,16 @@ func TestLeaveDuringDimensionChange(t *testing.T) {
 		held.Release()
 	}
 }
+
+// TestLeaveOnLoadingScreen has the player leave before it is placed in the new dimension: it is
+// saved where it set out, not at a place nothing made safe yet.
+func TestLeaveOnLoadingScreen(t *testing.T) {
+	p, over, nether := tripWorld(t)
+	defer nether.KeepLoaded(world.Chunks(mcdb.ChunkPos{}), true).Release()
+	runIn(t, over, func(*world.Region) {
+		p.changeDimension(&dimMove{to: nether, eyes: mgl32.Vec3{1.5, 40, 1.5}, arrive: func(*world.Region) bool { return false }})
+	})
+	until(t, "the player is in the other dimension", func() bool { return hasPlayer(t, nether, p) })
+	p.leaveWorld(lastPlace{})
+	savedAt(t, p, mcdb.Overworld, 4.5)
+}

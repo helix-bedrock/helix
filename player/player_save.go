@@ -138,9 +138,16 @@ func (p *Player) saveCopy(pos mgl32.Vec3, rot world.Rotation) map[string]any {
 
 // fillSaveData writes the player's state into data.
 func (p *Player) fillSaveData(data map[string]any, pos mgl32.Vec3, rot world.Rotation) {
+	dim := p.dim
+	if from := p.portal.back; p.portal.arrival != nil && from.dim != nil {
+		// Helix's own rule: on the loading screen it stands where nothing is made ready for it yet,
+		// inside rock or over the End's void before its platform is there. It comes back
+		// where it set out.
+		dim, pos, rot = from.dim, from.pos, from.rot
+	}
 	data[nbtkey.Pos] = []float32{pos[0], pos[1], pos[2]}
 	data[nbtkey.Rotation] = []float32{rot.Yaw, rot.Pitch}
-	data["DimensionId"] = p.s.dimensionID(p.dim)
+	data["DimensionId"] = p.s.dimensionID(dim)
 	data[nbtkey.UniqueID] = p.uniqueID
 	if p.entity != nil {
 		p.entity.SaveTags(data)
