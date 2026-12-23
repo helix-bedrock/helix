@@ -213,6 +213,9 @@ func midwayState(ctx context.Context, t *testing.T, w *sim.World, scene midway) 
 		what := fmt.Sprint(s.Palette[b][nbtkey.BlockName], s.Palette[b][nbtkey.States])
 		if data, ok := s.PositionData[int32(cell)]["block_entity_data"].(map[string]any); ok { //nolint:gosec // a small box
 			what += items(data[nbtkey.Items])
+			if carried, ok := data["movingEntity"].(map[string]any); ok {
+				what += items(carried[nbtkey.Items])
+			}
 		}
 		out[pos] = what
 	}
