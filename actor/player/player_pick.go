@@ -164,7 +164,7 @@ func (s *Host) pickedItem(block uint32) (ItemStack, bool) {
 	case double:
 		item = single
 	case isSignBlock(name):
-		item = signItemOf(name)
+		item = s.game.signs.items[name]
 	default:
 		for planted, placed := range plantedBlocks {
 			if placed == name {

@@ -363,6 +363,8 @@ type gameplay struct {
 	placement map[string]data.Placement
 	// explorers are helix-data's kinds of explorer maps.
 	explorers []data.ExplorerMap
+	// signs is which sign item and blocks belong together.
+	signs signTable
 	// combat is helix-data's item_combat table of items.json.
 	combat *combatTable
 	// kinetic is each item's minecraft:kinetic_weapon, piercing its minecraft:piercing_weapon,
@@ -681,6 +683,10 @@ func (s *Setup) freezeGameplay() (*gameplay, error) {
 	if err != nil {
 		return nil, err
 	}
+	signs, err := newSignTable()
+	if err != nil {
+		return nil, err
+	}
 	placement, err := data.PlacementData()
 	if err != nil {
 		return nil, err
@@ -728,6 +734,7 @@ func (s *Setup) freezeGameplay() (*gameplay, error) {
 		notReplacedBy:  map[string]map[string]bool{},
 		placement:      placement,
 		explorers:      explorers,
+		signs:          signs,
 		banners:        gs.banners,
 		motives:        gs.motives,
 		dropRules:      gs.dropRules,

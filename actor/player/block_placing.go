@@ -282,7 +282,7 @@ func (p *Player) useSpecialOn(r *world.Region, clicked cube.Pos, face int32, cli
 	if blockfamily.HangingSign.Has(held.Name) {
 		return p.placeHangingSign(r, clicked, face, held), true
 	}
-	if isSignItem(held.Name) {
+	if _, ok := p.s.game.signs.placed[held.Name]; ok {
 		return p.placeSign(r, clicked, face, held), true
 	}
 	if IsCartItem(held.Name) {

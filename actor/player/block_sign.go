@@ -3,10 +3,10 @@ package player
 import (
 	"maps"
 	"math"
-	"strings"
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix-data/blockfamily"
+	"github.com/helix-bedrock/helix-data/data"
 	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/world"
@@ -183,44 +183,46 @@ func isSignBlock(name string) bool {
 	return blockfamily.StandingSign.Has(name) || blockfamily.WallSign.Has(name) || blockfamily.HangingSign.Has(name)
 }
 
-// isSignItem reports whether an item places a sign.
-func isSignItem(name string) bool {
-	return strings.HasSuffix(name, "_sign") && !blockfamily.HangingSign.Has(name)
+// signPair is the blocks a sign item places, by name.
+type signPair struct {
+	// standing is the sign on top of a block, wall the one on its side.
+	standing, wall string
 }
 
-// signWood is the wood in a sign item's name as its blocks spell it: oak's are the plain
-// standing_sign and wall_sign, dark oak's are darkoak_.
-func signWood(item string) string {
-	w := strings.TrimSuffix(strings.TrimPrefix(item, "minecraft:"), "_sign")
-	switch w {
-	case "oak":
-		return ""
-	case "dark_oak":
-		return "darkoak_"
-	}
-	return w + "_"
+// signTable says which signs belong together: an item and its two blocks, whose names do not follow
+// from each other's for every wood.
+type signTable struct {
+	// placed are the blocks of each sign item.
+	placed map[string]signPair
+	// items is the item each sign block, a hanging one too, is picked as.
+	items map[string]string
 }
 
-// signBlocks are the standing and wall blocks a sign item places.
-func signBlocks(item string) (standing, wall string) {
-	w := signWood(item)
-	return "minecraft:" + w + "standing_sign", "minecraft:" + w + "wall_sign"
-}
-
-// signItemOf is the item a sign block is picked as.
-func signItemOf(block string) string {
-	if blockfamily.HangingSign.Has(block) {
-		return block
+// newSignTable reads the signs from what each sign block drops: its item.
+func newSignTable() (signTable, error) {
+	drops, err := data.BlockDrops()
+	if err != nil {
+		return signTable{}, err
 	}
-	w := strings.TrimPrefix(block, "minecraft:")
-	w = strings.TrimSuffix(strings.TrimSuffix(w, "standing_sign"), "wall_sign")
-	switch w {
-	case "":
-		w = "oak_"
-	case "darkoak_":
-		w = "dark_oak_"
+	t := signTable{placed: map[string]signPair{}, items: map[string]string{}}
+	for name, d := range drops {
+		if !isSignBlock(name) || d.Drops == nil {
+			continue
+		}
+		item := d.Drops.Name
+		t.items[name] = item
+		pair := t.placed[item]
+		switch {
+		case blockfamily.StandingSign.Has(name):
+			pair.standing = name
+		case blockfamily.WallSign.Has(name):
+			pair.wall = name
+		default:
+			continue
+		}
+		t.placed[item] = pair
 	}
-	return "minecraft:" + w + "sign"
+	return t, nil
 }
 
 // signRotation is the way a standing sign placed by someone looking along yaw faces, SignItem's
@@ -237,18 +239,18 @@ func (p *Player) placeSign(r *world.Region, clicked cube.Pos, face int32, held I
 		return false
 	}
 	blocks := p.s.reg.Blocks
-	standing, wall := signBlocks(held.Name)
+	sign := p.s.game.signs.placed[held.Name]
 	pos := clicked.Side(f)
-	placed, _ := blocks.Block(standing)
+	placed, _ := blocks.Block(sign.standing)
 	if c, ok := r.Block(clicked, 0); ok && p.s.game.replaceable(p, r, clicked, c, placed) {
 		pos, f = clicked, cube.FaceUp
 	}
 	var state uint32
 	var ok bool
 	if f == cube.FaceUp {
-		state, ok = blocks.StateID(standing, map[string]any{statename.GroundSignDirection: signRotation(p.entity.Rotation().Yaw)})
+		state, ok = blocks.StateID(sign.standing, map[string]any{statename.GroundSignDirection: signRotation(p.entity.Rotation().Yaw)})
 	} else {
-		state, ok = blocks.StateID(wall, map[string]any{statename.FacingDirection: int32(f)})
+		state, ok = blocks.StateID(sign.wall, map[string]any{statename.FacingDirection: int32(f)})
 	}
 	if !ok {
 		return false
