@@ -53,17 +53,25 @@ func vanillaExhaust(p *Player, amount float32) {
 	}
 	f := p.Food()
 	f.Exhaustion = min(f.Exhaustion+amount*p.Tuning(TuneExhaustScale), playerAttributes[attrExhaustion].max)
-	if step := p.Tuning(TuneExhaustStep); f.Exhaustion >= step {
-		f.Exhaustion -= step
-		switch {
-		case p.invulnerable():
-		case f.Saturation > 0:
-			f.Saturation = max(f.Saturation-p.Tuning(TuneBurnSaturation), 0)
-		case p.s.Difficulty() != DifficultyPeaceful:
-			f.Hunger = p.hungerTo(f.Hunger, max(f.Hunger-p.Tuning(TuneBurnHunger), 0), FoodBurnt)
-		}
-	}
+	p.burnFood(&f)
 	p.SetFood(f)
+}
+
+// burnFood burns one point for f's exhaustion if that is enough for one, and reports whether it was.
+func (p *Player) burnFood(f *Food) bool {
+	step := p.Tuning(TuneExhaustStep)
+	if f.Exhaustion < step {
+		return false
+	}
+	f.Exhaustion -= step
+	switch {
+	case p.invulnerable():
+	case f.Saturation > 0:
+		f.Saturation = max(f.Saturation-p.Tuning(TuneBurnSaturation), 0)
+	case p.s.Difficulty() != DifficultyPeaceful:
+		f.Hunger = p.hungerTo(f.Hunger, max(f.Hunger-p.Tuning(TuneBurnHunger), 0), FoodBurnt)
+	}
+	return true
 }
 
 // The difficulties, as level.dat numbers them.
@@ -104,6 +112,10 @@ type foodState struct {
 func vanillaFoodTick(p *Player) {
 	if p.invulnerable() {
 		return
+	}
+	// What is left of an exhaustion of more than one step burns a point each tick: measured on BDS 1.26.70.
+	if f := p.Food(); p.burnFood(&f) {
+		p.SetFood(f)
 	}
 	rules, st := p.s.rules(), &p.food
 	st.count++
