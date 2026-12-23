@@ -21,7 +21,7 @@ func TestSnifferEggHatches(t *testing.T) {
 	blocks := w.Blocks
 	egg, ok := blocks.Block(blockname.SnifferEgg)
 	if !ok {
-		t.Skip("no sniffer egg block")
+		t.Fatal("no sniffer egg block")
 	}
 	at := cube.Pos{8, y + 1, 8}
 	var fail string

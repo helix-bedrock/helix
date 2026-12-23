@@ -50,7 +50,7 @@ func TestZombieInPowderSnowStartsFrostbite(t *testing.T) {
 	})
 	bare, ok := w.Host.SpawnMobEvent(w.Dim, entityname.Zombie, mgl32.Vec3{4.5, float32(y) + 1, 10.5}, 0, "minecraft:as_adult")
 	if !ok {
-		t.Skip("no zombie definition")
+		t.Fatal("no zombie definition")
 	}
 	dressed, _ := w.Host.SpawnMobEvent(w.Dim, entityname.Zombie, mgl32.Vec3{12.5, float32(y) + 1, 10.5}, 0, "minecraft:as_adult")
 	w.Wait(t, func(*world.Region) bool { return bare.Entity() != nil && dressed.Entity() != nil })
@@ -84,7 +84,7 @@ func TestRangedFrostbiteHoldsIceBall(t *testing.T) {
 	}
 	o, ok := w.Host.SpawnMobEvent(w.Dim, entityname.Frostbite, mgl32.Vec3{8.5, float32(y) + 1, 8.5}, 0, "minecraft:as_ranged_adult")
 	if !ok {
-		t.Skip("no frostbite definition")
+		t.Fatal("no frostbite definition")
 	}
 	w.Wait(t, func(*world.Region) bool {
 		return o.Entity() != nil && playertest.Mob(o).Brain.Equipment(mob.EquipMainhand).Name == itemname.IceBall
@@ -110,7 +110,7 @@ func TestRangedFrostbiteSpawnOrder(t *testing.T) {
 	}
 	o, ok := w.Host.SpawnMobEvent(w.Dim, entityname.Frostbite, mgl32.Vec3{8.5, float32(y) + 1, 8.5}, 0, "minecraft:as_ranged_adult")
 	if !ok {
-		t.Skip("no frostbite definition")
+		t.Fatal("no frostbite definition")
 	}
 	w.Wait(t, func(*world.Region) bool {
 		return o.Entity() != nil && playertest.Mob(o).Brain.Equipment(mob.EquipMainhand).Name == itemname.IceBall
