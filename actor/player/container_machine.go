@@ -839,8 +839,8 @@ func (s *Host) HitTarget(r *world.Region, pos cube.Pos, hit mgl32.Vec3, arrow bo
 }
 
 // Dispense fires the dispenser or dropper at pos, as BDS does: a random slot holding
-// something; a dropper's goes into a container in front of it if there is one, and
-// otherwise the item flies out, with smoke and a click. Nothing to give clicks and
+// something; a dropper's goes into a container in front of it if there is one, or stays when that
+// has no room, and otherwise the item flies out, with smoke and a click. Nothing to give clicks and
 // fails. Items with a behaviour of their own in a dispenser (arrows, buckets and so
 // on) are not built, so those fly out too. Runs: owner of the chunk.
 func (s *Host) Dispense(r *world.Region, pos cube.Pos, block uint32) {
@@ -864,15 +864,19 @@ func (s *Host) Dispense(r *world.Region, pos cube.Pos, block uint32) {
 		return
 	}
 	c.transferRefused = false
-	if c.machine.dropper && c.pushOne(r, front, slot) {
-		return
-	}
-	if c.transferRefused {
-		playSound(r, pos, soundEvent{name: packet.SoundEventBlockClickFail, pos: center, extra: -1}, nil)
-		return
-	}
-	if c.machine.dropper && face == cube.FaceDown && s.dropIntoComposter(r, c, slot, front) {
-		return
+	if c.machine.dropper {
+		if to, ok := s.machineTargetAt(r, front); ok {
+			if it := c.items[slot]; c.giveOne(r, to, it) {
+				it.Count--
+				c.Inventory(r).SetItem(slot, it)
+			} else if c.transferRefused {
+				playSound(r, pos, soundEvent{name: packet.SoundEventBlockClickFail, pos: center, extra: -1}, nil)
+			}
+			return
+		}
+		if s.dropIntoComposter(r, c, slot, front, face) {
+			return
+		}
 	}
 	dir := faceVec(face)
 	d := dispense{r: r, c: c, slot: slot, pos: pos, front: front, face: face, dir: dir, at: center.Add(dir.Mul(ejectReach))}
@@ -989,19 +993,19 @@ func (c *Chest) randomFullSlot() int {
 	return slot
 }
 
-// dropIntoComposter is BDS's dropper facing down onto a composter: it puts
-// one item in and drops nothing, whether or not the composter took it. False if the
-// block below is no composter, so the item is thrown out as usual.
-func (s *Host) dropIntoComposter(r *world.Region, c *Chest, slot int, below cube.Pos) bool {
+// dropIntoComposter is BDS's dropper facing a composter: it drops nothing, and facing down puts
+// one item in if the composter takes it. False if the block in front is no composter, so the
+// item is thrown out as usual.
+func (s *Host) dropIntoComposter(r *world.Region, c *Chest, slot int, front cube.Pos, face cube.Face) bool {
 	if s.farm == nil {
 		return false
 	}
-	b, ok := r.Block(below, 0)
+	b, ok := r.Block(front, 0)
 	if !ok || !s.farm.IsComposter(b) {
 		return false
 	}
 	it := c.items[slot]
-	if s.farm.Compost(r, below, it.Name, 1) == 1 {
+	if face == cube.FaceDown && s.farm.Compost(r, front, it.Name, 1) == 1 {
 		it.Count--
 		c.Inventory(r).SetItem(slot, it)
 	}
@@ -1119,20 +1123,46 @@ func (s *Host) machinePowderSnow(r *world.Region, pos cube.Pos) bool {
 	return ok && s.game.replaceableIn(s, r, pos, target, snow) && s.placePowderSnow(r, pos, target, snow)
 }
 
-// pushOne moves one item of a slot into the container at at, false if there is none
-// or it has no room.
-func (c *Chest) pushOne(r *world.Region, at cube.Pos, slot int) bool {
-	to := c.s.chestAt(r, at)
-	if to == nil || to.ender {
-		dp, ok := DecoratedPotAt(r, at)
-		return ok && c.putSlotInPot(r, at, dp, slot)
+// machineTarget is the container a dropper or crafter gives its items to instead of throwing
+// them out: the block's in front of it, or that of a cart or boat there. The zero value is none.
+type machineTarget struct {
+	// chest is a chest, furnace, hopper or other container with slots, pot a decorated pot; one
+	// of them is set.
+	chest *Chest
+	pot   *DecoratedPot
+	// at is the block in front.
+	at cube.Pos
+}
+
+// machineTargetAt is the container a machine facing the block at at gives to, matching BDS:
+// the first cart or boat with slots counts when the block itself is no container.
+func (s *Host) machineTargetAt(r *world.Region, at cube.Pos) (t machineTarget, ok bool) {
+	t.at = at
+	if to := s.chestAt(r, at); to != nil && !to.ender {
+		t.chest = to
+		return t, true
 	}
-	s := c.items[slot]
-	if !c.putOne(r, to, s) {
+	if t.pot, ok = DecoratedPotAt(r, at); ok {
+		return t, true
+	}
+	// BDS looks around the block's lowest corner, not its middle.
+	lo := blockVec(at).Sub(mgl32.Vec3{0.5, 0.5, 0.5})
+	ok = s.cartsIn(r, lo, nil, func(to *Chest) bool { t.chest = to; return true })
+	return t, ok
+}
+
+// giveOne puts one of s into the container, false if it has no room. A hopper that is not
+// waiting then waits, as after its first item from another hopper.
+func (c *Chest) giveOne(r *world.Region, to machineTarget, s ItemStack) bool {
+	if to.pot != nil {
+		return to.pot.hopperPut(r, to.at, c.holder(), s)
+	}
+	if !c.putOne(r, to.chest, s) {
 		return false
 	}
-	s.Count--
-	c.Inventory(r).SetItem(slot, s)
+	if m := to.chest.machine; m != nil && m.hopper && to.chest.cooldown <= 0 {
+		to.chest.cooldown = c.s.redstone.Get().Hopper.FirstItemCooldown
+	}
 	return true
 }
 

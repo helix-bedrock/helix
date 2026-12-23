@@ -206,8 +206,7 @@ func (c *Chest) crafterResults() []ItemStack {
 
 // craft is BDS's crafter tick: the grid's recipe goes into the container in front, and
 // what has no room flies out with smoke and a sound. Each filled slot then loses one. A grid
-// with no recipe only makes the fail sound. Composters are
-// not built.
+// with no recipe only makes the fail sound.
 func (c *Chest) craft(r *world.Region, pos cube.Pos, block uint32) {
 	s := c.s
 	made := c.crafterResults()
@@ -216,12 +215,16 @@ func (c *Chest) craft(r *world.Region, pos cube.Pos, block uint32) {
 		return
 	}
 	face := s.crafterFace(block)
-	to := s.chestAt(r, pos.Side(face))
+	front := pos.Side(face)
+	to, hasTarget := s.machineTargetAt(r, front)
 	results := make([]ItemStack, 0, len(made))
 	for _, out := range made {
 		left := s.freshStack(out)
-		for to != nil && !to.ender && !left.Empty() && to.takeOne(r, c.holder(), left) {
+		for hasTarget && !left.Empty() && c.giveOne(r, to, left) {
 			left.Count--
+		}
+		if !hasTarget && face == cube.FaceDown && s.farm != nil {
+			left.Count -= uint8(s.farm.Compost(r, front, left.Name, int(left.Count))) //nolint:gosec // at most the count
 		}
 		if !left.Empty() {
 			results = append(results, left)

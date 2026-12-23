@@ -240,7 +240,11 @@ func (s *Host) CartBox(e *world.Entity) (int32, bool) {
 // cartsAt calls fn for every cart and boat with slots whose box overlaps the block at pos, as
 // BDS's hoppers see containers in the block's space, and stops when fn says so.
 func (s *Host) cartsAt(r *world.Region, pos cube.Pos, skip *Chest, fn func(c *Chest) bool) bool {
-	lo := blockVec(pos)
+	return s.cartsIn(r, blockVec(pos), skip, fn)
+}
+
+// cartsIn is cartsAt for the space one block wide whose lowest corner is lo.
+func (s *Host) cartsIn(r *world.Region, lo mgl32.Vec3, skip *Chest, fn func(c *Chest) bool) bool {
 	hi := lo.Add(mgl32.Vec3{1, 1, 1})
 	var buf [16]*world.Entity
 	for _, e := range r.AppendEntitiesIn(buf[:0], lo[0]-1, lo[2]-1, hi[0]+1, hi[2]+1) {
