@@ -79,7 +79,7 @@ func (m *Manager) sync(d Dweller, v *Village, now int64) {
 	if mem.lostJob {
 		mem.lostJob = false
 		d.SetPOI(Job, behavior.POI{}, false)
-		dropProfession(d, unskilled)
+		dropProfession(d, m.table.jobLost)
 	}
 	for k := range Kind(kinds) {
 		if p := mem.pois[k]; p != nil {

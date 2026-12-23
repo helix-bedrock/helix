@@ -7,11 +7,10 @@ package village
 
 import (
 	"maps"
-	"strings"
 
 	"github.com/helix-bedrock/entity/behavior"
-
-	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/data"
+	"github.com/helix-bedrock/helix-data/identifier"
 )
 
 // Kind is a POI's type: BDS's POIType, in the order the goals number them.
@@ -49,50 +48,43 @@ type Def struct {
 // Table maps block names to their POI. Read-only once the server runs; change it at boot.
 type Table struct {
 	byBlock map[string]*Def
+	// jobLost is the EndEvent of the game's job sites.
+	jobLost string
 }
 
-// unskilled is every job site's end event.
-const unskilled = "minecraft:become_unskilled"
+// kindNames are the kinds by their names in the game data.
+var kindNames = map[string]Kind{data.POIBed: Bed, data.POIMeeting: Meeting, data.POIJob: Job}
 
-// jobSite is a job site row of BDS's registry: capacity 1, radius 2.
-func jobSite(name string, weight int32, sound, event string) *Def {
-	return &Def{Name: name, Kind: Job, Capacity: 1, Weight: weight, Radius: 2, Sound: sound, InitEvent: event, EndEvent: unskilled}
-}
-
-// Vanilla is BDS 1.26.60's POI table.
-func Vanilla() *Table {
-	bed := &Def{Name: "villager", Kind: Bed, Capacity: 1, Weight: 1, Radius: 0.75, UseBox: true}
-	bell := &Def{Name: "villager", Kind: Meeting, Capacity: 20, Weight: 1, Radius: 7}
-	armorer := jobSite("armorer", 5, "block.blastfurnace.fire_crackle", "minecraft:become_armorer")
-	butcher := jobSite("butcher", 5, "block.smoker.smoke", "minecraft:become_butcher")
-	t := &Table{byBlock: map[string]*Def{
-		blockname.Bed:              bed,
-		blockname.Bell:             bell,
-		blockname.Composter:        jobSite("farmer", 1, "block.composter.fill", "minecraft:become_farmer"),
-		blockname.Lectern:          jobSite("librarian", 8, "item.book.put", "minecraft:become_librarian"),
-		blockname.Grindstone:       jobSite("weaponsmith", 5, "block.grindstone.use", "minecraft:become_weaponsmith"),
-		blockname.BlastFurnace:     armorer,
-		blockname.LitBlastFurnace:  armorer,
-		blockname.Smoker:           butcher,
-		blockname.LitSmoker:        butcher,
-		blockname.FletchingTable:   jobSite("fletcher", 5, "block.fletching_table.use", "minecraft:become_fletcher"),
-		blockname.CartographyTable: jobSite("cartographer", 6, "block.cartography_table.use", "minecraft:become_cartographer"),
-		blockname.BrewingStand:     jobSite("cleric", 8, "potion.brewed", "minecraft:become_cleric"),
-		blockname.SmithingTable:    jobSite("toolsmith", 5, "block.smithing_table.use", "minecraft:become_toolsmith"),
-		blockname.Cauldron:         jobSite("leatherworker", 5, "bucket.fill.water", "minecraft:become_leatherworker"),
-		blockname.Barrel:           jobSite("fisherman", 3, "block.barrel.open", "minecraft:become_fisherman"),
-		blockname.Loom:             jobSite("shepherd", 3, "block.loom.use", "minecraft:become_sheperd"),
-		blockname.StonecutterBlock: jobSite("mason", 3, "block.stonecutter.use", "minecraft:become_mason"),
-	}}
-	return t
+// Vanilla is the game's POI table, empty when its data cannot be read.
+func Vanilla() (*Table, error) {
+	t := &Table{byBlock: map[string]*Def{}}
+	types, err := data.ReadPOITypes()
+	if err != nil {
+		return t, err
+	}
+	for _, p := range types {
+		d := &Def{
+			Name: p.Name, Kind: kindNames[p.Kind], Capacity: p.Capacity, Weight: p.Weight, Radius: p.Radius, UseBox: p.UseBox,
+			Sound: p.Sound, InitEvent: p.InitEvent, EndEvent: p.EndEvent,
+		}
+		for _, block := range p.Blocks {
+			t.byBlock[block] = d
+		}
+		if d.Kind == Job {
+			t.jobLost = d.EndEvent
+		}
+	}
+	return t, nil
 }
 
 // Clone returns a copy whose rows can be changed without touching t.
-func (t *Table) Clone() *Table { return &Table{byBlock: maps.Clone(t.byBlock)} }
+func (t *Table) Clone() *Table {
+	return &Table{byBlock: maps.Clone(t.byBlock), jobLost: t.jobLost}
+}
 
 // Set makes a block a POI; nil takes the block out of the table.
 func (t *Table) Set(block string, d *Def) {
-	block = full(block)
+	block = identifier.Full(block)
 	if d == nil {
 		delete(t.byBlock, block)
 		return
@@ -102,7 +94,7 @@ func (t *Table) Set(block string, d *Def) {
 
 // Lookup is the POI of a block name.
 func (t *Table) Lookup(block string) (*Def, bool) {
-	d, ok := t.byBlock[full(block)]
+	d, ok := t.byBlock[identifier.Full(block)]
 	return d, ok
 }
 
@@ -114,11 +106,4 @@ func (t *Table) find(name string, kind Kind) *Def {
 		}
 	}
 	return nil
-}
-
-func full(name string) string {
-	if !strings.Contains(name, ":") {
-		return "minecraft:" + name
-	}
-	return name
 }

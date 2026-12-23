@@ -147,7 +147,11 @@ func TestRaidRuns(t *testing.T) {
 		if err := w.villages.Save(st, dim); err != nil {
 			t.Fatal(err)
 		}
-		again := village.NewManager(w.HostIn.VillageEnv(), village.Vanilla(), func(int32) int32 { return 0 })
+		pois, err := village.Vanilla()
+		if err != nil {
+			t.Fatal(err)
+		}
+		again := village.NewManager(w.HostIn.VillageEnv(), pois, func(int32) int32 { return 0 })
 		if err := again.Load(st, dim); err != nil {
 			t.Fatal(err)
 		}

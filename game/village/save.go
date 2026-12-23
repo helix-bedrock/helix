@@ -3,6 +3,7 @@ package village
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/google/uuid"
@@ -44,8 +45,19 @@ const (
 // saveVersion is INFO's Version byte.
 const saveVersion = 1
 
-// The dweller roles, in BDS's order (DwellerRole; the role names are registered in that
-// order): DWELLERS holds one list per role.
+// The dweller roles: the values of a dweller component's role.
+const (
+	// RoleInhabitant is a villager, the only role that takes job sites.
+	RoleInhabitant = "inhabitant"
+	// RoleDefender is an iron golem.
+	RoleDefender = "defender"
+	// RoleHostile is a raider.
+	RoleHostile = "hostile"
+	// RolePassive is any other mob of a village, such as a cat.
+	RolePassive = "passive"
+)
+
+// The roles by number, in the order villages save them: DWELLERS holds one list per role.
 const (
 	roleInhabitant = iota
 	roleDefender
@@ -54,17 +66,12 @@ const (
 	roles
 )
 
-// roleIndex is a dweller_role name's index, inhabitant for an unknown one.
+// roleNames are the roles by their numbers.
+var roleNames = [roles]string{roleInhabitant: RoleInhabitant, roleDefender: RoleDefender, roleHostile: RoleHostile, rolePassive: RolePassive}
+
+// roleIndex is a role's number, an inhabitant's for an unknown one.
 func roleIndex(name string) uint8 {
-	switch name {
-	case "defender":
-		return roleDefender
-	case "hostile":
-		return roleHostile
-	case "passive":
-		return rolePassive
-	}
-	return roleInhabitant
+	return uint8(max(0, slices.Index(roleNames[:], name))) //nolint:gosec // below 4
 }
 
 func villageKey(dim mcdb.Dimension, id uuid.UUID, suffix string) string {
@@ -89,7 +96,7 @@ func (m *Manager) Save(store Store, dim mcdb.Dimension) error {
 			{keyInfo, m.infoTag(v)},
 			{keyDwellers, dwellersTag(v)},
 			{keyPOI, poiTag(v)},
-			{keyPlayers, map[string]any{"Players": []any{}}},
+			{keyPlayers, map[string]any{nbtkey.VillagePlayers: []any{}}},
 			{keyRaid, v.raidTag()},
 		} {
 			if part.tag == nil {
@@ -153,12 +160,12 @@ func (m *Manager) infoTag(v *Village) map[string]any {
 		raided = v.Bounds()
 	}
 	return map[string]any{
-		"Tick": m.now, "MTick": int64(0), "PDTick": int64(0), "BDTime": int64(0), "GDTime": int64(0),
-		"Initialized": uint8(1),
-		"X0":          x0, "Y0": y0, "Z0": z0, "X1": x1, "Y1": y1, "Z1": z1,
-		"RX0": int32(raided.Min.X), "RY0": int32(raided.Min.Y), "RZ0": int32(raided.Min.Z),
-		"RX1": int32(raided.Max.X), "RY1": int32(raided.Max.Y), "RZ1": int32(raided.Max.Z),
-		"Version": uint8(saveVersion),
+		nbtkey.VillageTick: m.now, nbtkey.VillageMTick: int64(0), nbtkey.VillagePDTick: int64(0), nbtkey.VillageBDTime: int64(0), nbtkey.VillageGDTime: int64(0),
+		nbtkey.VillageInitialized: uint8(1),
+		nbtkey.VillageMinX:        x0, nbtkey.VillageMinY: y0, nbtkey.VillageMinZ: z0, nbtkey.VillageMaxX: x1, nbtkey.VillageMaxY: y1, nbtkey.VillageMaxZ: z1,
+		nbtkey.VillageRaidMinX: int32(raided.Min.X), nbtkey.VillageRaidMinY: int32(raided.Min.Y), nbtkey.VillageRaidMinZ: int32(raided.Min.Z),
+		nbtkey.VillageRaidMaxX: int32(raided.Max.X), nbtkey.VillageRaidMaxY: int32(raided.Max.Y), nbtkey.VillageRaidMaxZ: int32(raided.Max.Z),
+		nbtkey.VillageVersion: uint8(saveVersion),
 	}
 }
 
@@ -181,13 +188,13 @@ func dwellersTag(v *Village) map[string]any {
 				continue
 			}
 			actors = append(actors, map[string]any{
-				"ID": int64(mem.id), "TS": mem.seen,
-				"last_saved_pos": []int32{int32(mem.pos[0]), int32(mem.pos[1]), int32(mem.pos[2])}, //nolint:gosec // world positions fit
+				nbtkey.VillageActorID: int64(mem.id), nbtkey.VillageActorSeen: mem.seen,
+				nbtkey.VillageActorPos: []int32{int32(mem.pos[0]), int32(mem.pos[1]), int32(mem.pos[2])}, //nolint:gosec // world positions fit
 			})
 		}
-		lists[r] = map[string]any{"actors": actors}
+		lists[r] = map[string]any{nbtkey.VillageActors: actors}
 	}
-	return map[string]any{"Dwellers": lists}
+	return map[string]any{nbtkey.VillageDwellers: lists}
 }
 
 // poiTag is POI: for each dweller with a claim, its bed, bell and job site, a {Skip: 1}
@@ -201,24 +208,24 @@ func poiTag(v *Village) map[string]any {
 		inst := make([]any, kinds)
 		for k, p := range mem.pois {
 			if p == nil {
-				inst[k] = map[string]any{"Skip": uint8(1)}
+				inst[k] = map[string]any{nbtkey.VillagePOISkip: uint8(1)}
 				continue
 			}
 			inst[k] = poiInstanceTag(p)
 		}
-		list = append(list, map[string]any{"VillagerID": int64(mem.id), "instances": inst})
+		list = append(list, map[string]any{nbtkey.VillagePOIOwner: int64(mem.id), nbtkey.VillagePOIInstances: inst})
 	}
-	return map[string]any{"POI": list}
+	return map[string]any{nbtkey.VillagePOI: list}
 }
 
 // poiInstanceTag matches BDS.
 func poiInstanceTag(p *POI) map[string]any {
 	return map[string]any{
-		"X": int32(p.Pos[0]), "Y": int32(p.Pos[1]), "Z": int32(p.Pos[2]), //nolint:gosec // world positions fit
-		nbtkey.Name: p.Def.Name, "InitEvent": p.Def.InitEvent, "Type": int32(p.Def.Kind),
-		"UseAABB": boolByte(p.Def.UseBox), "Radius": p.Def.Radius,
-		"OwnerCount": int64(len(p.owners)), "Capacity": int64(p.Def.Capacity), "Weight": int64(p.Def.Weight),
-		"SoundEvent": p.Def.Sound, "Skip": uint8(0),
+		nbtkey.VillagePOIX: int32(p.Pos[0]), nbtkey.VillagePOIY: int32(p.Pos[1]), nbtkey.VillagePOIZ: int32(p.Pos[2]), //nolint:gosec // world positions fit
+		nbtkey.Name: p.Def.Name, nbtkey.VillagePOIInitEvent: p.Def.InitEvent, nbtkey.VillagePOIType: int32(p.Def.Kind),
+		nbtkey.VillagePOIUseBox: boolByte(p.Def.UseBox), nbtkey.VillagePOIRadius: p.Def.Radius,
+		nbtkey.VillagePOIOwners: int64(len(p.owners)), nbtkey.VillagePOICapacity: int64(p.Def.Capacity), nbtkey.VillagePOIWeight: int64(p.Def.Weight),
+		nbtkey.VillagePOISound: p.Def.Sound, nbtkey.VillagePOISkip: uint8(0),
 	}
 }
 
@@ -313,19 +320,19 @@ func (m *Manager) village(id uuid.UUID) *Village {
 // restore builds a village from its saved keys. Call with the lock held.
 func (m *Manager) restore(id uuid.UUID, s *saved) *Village {
 	v := &Village{ID: id}
-	v.min = cube.Pos{int(nbtnum.Long(s.info["X0"])), int(nbtnum.Long(s.info["Y0"])), int(nbtnum.Long(s.info["Z0"]))}
-	v.max = cube.Pos{int(nbtnum.Long(s.info["X1"])) - 1, int(nbtnum.Long(s.info["Y1"])) - 1, int(nbtnum.Long(s.info["Z1"])) - 1}
-	lists, _ := s.dwellers["Dwellers"].([]any)
+	v.min = cube.Pos{int(nbtnum.Long(s.info[nbtkey.VillageMinX])), int(nbtnum.Long(s.info[nbtkey.VillageMinY])), int(nbtnum.Long(s.info[nbtkey.VillageMinZ]))}
+	v.max = cube.Pos{int(nbtnum.Long(s.info[nbtkey.VillageMaxX])) - 1, int(nbtnum.Long(s.info[nbtkey.VillageMaxY])) - 1, int(nbtnum.Long(s.info[nbtkey.VillageMaxZ])) - 1}
+	lists, _ := s.dwellers[nbtkey.VillageDwellers].([]any)
 	for r, l := range lists {
 		c, _ := l.(map[string]any)
-		actors, _ := c["actors"].([]any)
+		actors, _ := c[nbtkey.VillageActors].([]any)
 		for _, a := range actors {
 			t, ok := a.(map[string]any)
 			if !ok {
 				continue
 			}
-			mem := &member{id: behavior.ID(nbtnum.Long(t["ID"])), seen: nbtnum.Long(t["TS"]), role: uint8(min(r, roles-1))} //nolint:gosec // 0 to 3
-			if p := nbtnum.Ints(t["last_saved_pos"]); len(p) == 3 {
+			mem := &member{id: behavior.ID(nbtnum.Long(t[nbtkey.VillageActorID])), seen: nbtnum.Long(t[nbtkey.VillageActorSeen]), role: uint8(min(r, roles-1))} //nolint:gosec // 0 to 3
+			if p := nbtnum.Ints(t[nbtkey.VillageActorPos]); len(p) == 3 {
 				mem.pos = cube.Pos{int(p[0]), int(p[1]), int(p[2])}
 			}
 			if v.member(mem.id) == nil {
@@ -334,20 +341,20 @@ func (m *Manager) restore(id uuid.UUID, s *saved) *Village {
 			}
 		}
 	}
-	claims, _ := s.poi["POI"].([]any)
+	claims, _ := s.poi[nbtkey.VillagePOI].([]any)
 	for _, c := range claims {
 		t, ok := c.(map[string]any)
 		if !ok {
 			continue
 		}
-		m.restoreClaims(v, behavior.ID(nbtnum.Long(t["VillagerID"])), t["instances"])
+		m.restoreClaims(v, behavior.ID(nbtnum.Long(t[nbtkey.VillagePOIOwner])), t[nbtkey.VillagePOIInstances])
 	}
 	v.grow()
 	v.publish()
 	if v.raid = raid.Load(s.raid); v.raid != nil {
 		v.raidArea = behavior.Box{
-			Min: behavior.Vec3{X: float32(nbtnum.Long(s.info["RX0"])), Y: float32(nbtnum.Long(s.info["RY0"])), Z: float32(nbtnum.Long(s.info["RZ0"]))},
-			Max: behavior.Vec3{X: float32(nbtnum.Long(s.info["RX1"])), Y: float32(nbtnum.Long(s.info["RY1"])), Z: float32(nbtnum.Long(s.info["RZ1"]))},
+			Min: behavior.Vec3{X: float32(nbtnum.Long(s.info[nbtkey.VillageRaidMinX])), Y: float32(nbtnum.Long(s.info[nbtkey.VillageRaidMinY])), Z: float32(nbtnum.Long(s.info[nbtkey.VillageRaidMinZ]))},
+			Max: behavior.Vec3{X: float32(nbtnum.Long(s.info[nbtkey.VillageRaidMaxX])), Y: float32(nbtnum.Long(s.info[nbtkey.VillageRaidMaxY])), Z: float32(nbtnum.Long(s.info[nbtkey.VillageRaidMaxZ]))},
 		}
 	}
 	return v
@@ -364,10 +371,10 @@ func (m *Manager) restoreClaims(v *Village, id behavior.ID, raw any) {
 	inst, _ := raw.([]any)
 	for k, i := range inst {
 		t, ok := i.(map[string]any)
-		if !ok || k >= kinds || nbtnum.Long(t["Skip"]) != 0 {
+		if !ok || k >= kinds || nbtnum.Long(t[nbtkey.VillagePOISkip]) != 0 {
 			continue
 		}
-		pos := cube.Pos{int(nbtnum.Long(t["X"])), int(nbtnum.Long(t["Y"])), int(nbtnum.Long(t["Z"]))}
+		pos := cube.Pos{int(nbtnum.Long(t[nbtkey.VillagePOIX])), int(nbtnum.Long(t[nbtkey.VillagePOIY])), int(nbtnum.Long(t[nbtkey.VillagePOIZ]))}
 		p := m.known[pos]
 		if p == nil {
 			d := m.savedDef(t)
@@ -389,19 +396,19 @@ func (m *Manager) restoreClaims(v *Village, id behavior.ID, raw any) {
 // was saved.
 func (m *Manager) savedDef(t map[string]any) *Def {
 	name, _ := t[nbtkey.Name].(string)
-	kind := Kind(nbtnum.Long(t["Type"]))
+	kind := Kind(nbtnum.Long(t[nbtkey.VillagePOIType]))
 	if kind < 0 || int(kind) >= kinds {
 		return nil
 	}
 	if d := m.table.find(name, kind); d != nil {
 		return d
 	}
-	d := &Def{Name: name, Kind: kind, Capacity: int32(nbtnum.Long(t["Capacity"])), Weight: int32(nbtnum.Long(t["Weight"])), UseBox: nbtnum.Long(t["UseAABB"]) != 0} //nolint:gosec // small saved numbers
-	d.Radius, _ = t["Radius"].(float32)
-	d.Sound, _ = t["SoundEvent"].(string)
-	d.InitEvent, _ = t["InitEvent"].(string)
+	d := &Def{Name: name, Kind: kind, Capacity: int32(nbtnum.Long(t[nbtkey.VillagePOICapacity])), Weight: int32(nbtnum.Long(t[nbtkey.VillagePOIWeight])), UseBox: nbtnum.Long(t[nbtkey.VillagePOIUseBox]) != 0} //nolint:gosec // small saved numbers
+	d.Radius, _ = t[nbtkey.VillagePOIRadius].(float32)
+	d.Sound, _ = t[nbtkey.VillagePOISound].(string)
+	d.InitEvent, _ = t[nbtkey.VillagePOIInitEvent].(string)
 	if kind == Job {
-		d.EndEvent = unskilled
+		d.EndEvent = m.table.jobLost
 	}
 	return d
 }

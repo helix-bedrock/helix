@@ -69,7 +69,11 @@ func (s *Host) setUpMobs() {
 		}
 	}
 	s.propertySync = s.propertySyncPackets()
-	s.setUpVillages(village.Vanilla())
+	pois, err := village.Vanilla()
+	if err != nil {
+		s.log.Error("points of interest not read", "err", err)
+	}
+	s.setUpVillages(pois)
 	groups, err := raid.LoadGroups(files.Files())
 	if err != nil {
 		s.log.Error("raid waves not read", "err", err)
