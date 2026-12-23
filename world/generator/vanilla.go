@@ -70,9 +70,9 @@ func appendSpawnAreas(dst []chunk.SpawnArea, areas []structure.SpawnArea) []chun
 	return dst
 }
 
-// RestoreMobs is world.MobRestorer's: it generates the chunk again for its mobs.
+// RestoreMobs is world.MobRestorer's: it generates the chunk again for its mobs, if it has any.
 func (v *Vanilla) RestoreMobs(pos mcdb.ChunkPos) {
-	if v.mobs.has(pos) {
+	if v.mobs.known(pos) {
 		return
 	}
 	wc, ok := v.pool.Get().(*overworld.Chunk)

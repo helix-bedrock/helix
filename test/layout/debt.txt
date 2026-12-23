@@ -141,7 +141,6 @@ file-min world/clock.go 12
 file-min world/crash.go 68
 file-min world/entitypast.go 43
 file-min world/generator/idlecache.go 53
-file-min world/generator/mobs.go 51
 file-min world/location.go 53
 file-min world/particle.go 47
 file-min world/saveall.go 56

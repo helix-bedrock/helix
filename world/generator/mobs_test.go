@@ -1,0 +1,60 @@
+package generator
+
+import (
+	"testing"
+
+	"github.com/helix-bedrock/world/mcdb"
+	"github.com/helix-bedrock/worldgen/structure"
+)
+
+// TestChunkSet checks that a chunkSet has just the chunks added, on both sides of 0, and forgets
+// a square for one that takes its place without taking its chunks for that one's.
+func TestChunkSet(t *testing.T) {
+	var s chunkSet
+	if s.has(mcdb.ChunkPos{}) {
+		t.Error("an empty set has a chunk")
+	}
+	added := func(x, z int32) bool { return (x*7+z*3)%5 == 0 }
+	const reach = 40
+	for x := int32(-reach); x < reach; x++ {
+		for z := int32(-reach); z < reach; z++ {
+			if added(x, z) {
+				s.add(mcdb.ChunkPos{x, z})
+			}
+		}
+	}
+	for x := int32(-reach); x < reach; x++ {
+		for z := int32(-reach); z < reach; z++ {
+			if got := s.has(mcdb.ChunkPos{x, z}); got != added(x, z) {
+				t.Fatalf("chunk %d %d: %v", x, z, got)
+			}
+		}
+	}
+	const wide = 1 << (setSideBits + setSquareBits)
+	if s.has(mcdb.ChunkPos{wide, 0}) {
+		t.Error("a chunk is taken for another one that shares its place")
+	}
+	s.add(mcdb.ChunkPos{wide, 0})
+	if s.has(mcdb.ChunkPos{0, 0}) || !s.has(mcdb.ChunkPos{wide, 0}) {
+		t.Error("the later square did not take the place")
+	}
+}
+
+// TestMobStashKnown checks which chunks need generating again for their mobs: those that had some,
+// once these are taken, and those never generated.
+func TestMobStashKnown(t *testing.T) {
+	var s mobStash
+	empty, full, never := mcdb.ChunkPos{1, 2}, mcdb.ChunkPos{1, 3}, mcdb.ChunkPos{1, 4}
+	s.put(empty, nil)
+	s.put(full, make([]structure.EntitySpawn, 2))
+	if !s.known(empty) || !s.known(full) || s.known(never) {
+		t.Errorf("known: %v, %v, %v, want true, true, false", s.known(empty), s.known(full), s.known(never))
+	}
+	s.take(empty)
+	if n := len(s.take(full)); n != 2 {
+		t.Errorf("%d mobs, want 2", n)
+	}
+	if !s.known(empty) || s.known(full) {
+		t.Errorf("after they are taken: %v, %v, want true, false", s.known(empty), s.known(full))
+	}
+}

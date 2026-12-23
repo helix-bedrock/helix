@@ -41,9 +41,9 @@ func (n *Nether) SpawnAreas(pos mcdb.ChunkPos, dst []chunk.SpawnArea) []chunk.Sp
 	return appendSpawnAreas(dst, n.gen.SpawnAreas(pos[0], pos[1], nil))
 }
 
-// RestoreMobs is world.MobRestorer's: it generates the chunk again for its mobs.
+// RestoreMobs is world.MobRestorer's: it generates the chunk again for its mobs, if it has any.
 func (n *Nether) RestoreMobs(pos mcdb.ChunkPos) {
-	if n.mobs.has(pos) {
+	if n.mobs.known(pos) {
 		return
 	}
 	wc, ok := n.pool.Get().(*nether.Chunk)
@@ -123,9 +123,9 @@ var (
 // TakeMobs is world.MobGenerator's: the mobs the chunk's structures placed.
 func (e *End) TakeMobs(pos mcdb.ChunkPos) []world.GeneratedMob { return e.mobs.take(pos) }
 
-// RestoreMobs is world.MobRestorer's: it generates the chunk again for its mobs.
+// RestoreMobs is world.MobRestorer's: it generates the chunk again for its mobs, if it has any.
 func (e *End) RestoreMobs(pos mcdb.ChunkPos) {
-	if e.mobs.has(pos) {
+	if e.mobs.known(pos) {
 		return
 	}
 	wc, ok := e.pool.Get().(*end.Chunk)
