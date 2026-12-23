@@ -41,7 +41,7 @@ func BenchmarkBoatThink(b *testing.B) {
 	onRegion(d, func(*world.Region) {
 		b.ReportAllocs()
 		for b.Loop() {
-			boat.motion.vel = mgl32.Vec3{0.1, -0.02, 0.1}
+			boat.motion.Vel = mgl32.Vec3{0.1, -0.02, 0.1}
 			boat.think(boat.entity)
 		}
 		boat.next = thought{}

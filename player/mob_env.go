@@ -8,6 +8,7 @@ import (
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/physics"
 	"github.com/helix-bedrock/helix-data/statename"
+	"github.com/helix-bedrock/helix/actor/vehicle"
 	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/game/daytime"
 	"github.com/helix-bedrock/helix/mob"
@@ -116,7 +117,7 @@ func (s *Host) Entities(r *world.Region, dst []behavior.Actor, self behavior.ID,
 func (s *Host) Collidables(r *world.Region, dst []behavior.Actor, self behavior.ID, b behavior.Box) []behavior.Actor {
 	sc := s.scratch()
 	defer sc.done()
-	sc.list = r.AppendEntitiesIn(sc.list, b.Min.X-boatWidth, b.Min.Z-boatWidth, b.Max.X+boatWidth, b.Max.Z+boatWidth)
+	sc.list = r.AppendEntitiesIn(sc.list, b.Min.X-vehicle.BoatWidth, b.Min.Z-vehicle.BoatWidth, b.Max.X+vehicle.BoatWidth, b.Max.Z+vehicle.BoatWidth)
 	for _, e := range sc.list {
 		o, ok := e.Owner().(*Boat)
 		if !ok || o.gone {

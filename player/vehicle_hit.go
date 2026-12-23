@@ -32,7 +32,7 @@ func (s *Host) vehicleFire(r *world.Region, lo, hi mgl32.Vec3) float32 {
 
 // hitVehicle is a boat or minecart as a projectile hits it.
 type hitVehicle interface {
-	vehicle
+	seatOwner
 	Blastable
 	// Hurt damages it, by a player or nil, and reports whether it broke.
 	Hurt(r *world.Region, damage float32, by *Player) bool

@@ -6,6 +6,7 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/definition"
+	"github.com/helix-bedrock/helix/game/direction"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
@@ -364,7 +365,7 @@ func (m *Mob) witherCharging(r *world.Region) {
 	// It spins faster and faster, with its spawn sound each time it comes round.
 	w.spin += 0.2
 	was := m.m.BodyYaw()
-	yaw := wrapDegrees(was - w.spin)
+	yaw := direction.WrapDegrees(was - w.spin)
 	m.m.SetRotation(yaw, 0)
 	if was < 0 && yaw >= 0 {
 		m.witherSound(soundWitherSpawn, mglVec(m.m.Pos()))
@@ -452,15 +453,15 @@ func (m *Mob) witherFly(target behavior.Actor) {
 	// sideways, so nothing else turns it, and a yaw left where the charge-up spin stopped
 	// would hold the head (kept within reach of the body) away from its target.
 	_, yaw, head, _ := m.m.Rotation()
-	head, yaw = wrapDegrees(head), wrapDegrees(yaw)
+	head, yaw = direction.WrapDegrees(head), direction.WrapDegrees(yaw)
 	if target == nil {
-		m.m.SetHeadYaw(wrapDegrees(head + max(-45, min(45, wrapDegrees(yaw-head)))))
+		m.m.SetHeadYaw(direction.WrapDegrees(head + max(-45, min(45, direction.WrapDegrees(yaw-head)))))
 		return
 	}
 	d := witherTargetPos(target).Sub(mglVec(b.Pos))
 	bearing := float32(math.Atan2(float64(d[2]), float64(d[0]))*180/math.Pi) - 90
-	head = wrapDegrees(head + max(-10, min(10, wrapDegrees(bearing-head))))
-	yaw = wrapDegrees(yaw + max(-45, min(45, wrapDegrees(head-yaw))))
+	head = direction.WrapDegrees(head + max(-10, min(10, direction.WrapDegrees(bearing-head))))
+	yaw = direction.WrapDegrees(yaw + max(-45, min(45, direction.WrapDegrees(head-yaw))))
 	m.m.SetHeadYaw(head)
 	m.m.SetYaw(yaw)
 	m.m.SetBodyYaw(yaw)

@@ -196,7 +196,7 @@ type Player struct {
 	// inputLocks are the inputs locked on the client, a set of InputLock.
 	inputLocks atomic.Uint32
 	// vehicle is what the player sits on, riding whether others see it so.
-	vehicle vehicle
+	vehicle seatOwner
 	// rideJump is the jump the player charges on a mob the server moves (mob_ride.go).
 	rideJump rideCharge
 	// ridePredicted is whether the client last said it predicts the camera mount ridden

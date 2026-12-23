@@ -6,7 +6,9 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 
+	"github.com/helix-bedrock/helix/actor/vehicle"
 	"github.com/helix-bedrock/helix/block/shape"
+	"github.com/helix-bedrock/helix/game/direction"
 	"github.com/helix-bedrock/helix/game/portal"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
@@ -92,6 +94,11 @@ func (s *Host) dimension(id mcdb.Dimension) *world.Dimension {
 
 // shapes answers which boxes blocks have for what moves in this world.
 func (s *Host) shapes() shape.Shapes { return shape.Shapes{Blocks: s.reg.Blocks, End: s.end} }
+
+// vehicles is what carts and boats ask about the blocks of this world.
+func (s *Host) vehicles() vehicle.World {
+	return vehicle.World{Shapes: s.shapes(), Attach: s.attach}
+}
 
 // dimensionID is BDS's number of an open dimension.
 func (s *Host) dimensionID(d *world.Dimension) int32 {
@@ -255,7 +262,7 @@ func (p *Player) arriveAtPortal(r *world.Region, dim mcdb.Dimension, target mgl3
 // turned is rot turned to the right by degrees.
 func turned(rot world.Rotation, degrees float32) world.Rotation {
 	if degrees != 0 {
-		rot.Yaw, rot.HeadYaw = wrapDegrees(rot.Yaw+degrees), wrapDegrees(rot.HeadYaw+degrees)
+		rot.Yaw, rot.HeadYaw = direction.WrapDegrees(rot.Yaw+degrees), direction.WrapDegrees(rot.HeadYaw+degrees)
 	}
 	return rot
 }

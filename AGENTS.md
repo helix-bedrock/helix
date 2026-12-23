@@ -44,6 +44,7 @@ file you touch before changing it, and update its entry when behaviour changes.
   (boats, minecarts), `entity_` (everything else that moves or hangs), `portal_`, `end_`,
   `structure_`, `command_`, `event_`, `host_` (server-wide), `debug_`. Name new files the
   same way, and put a small addition in the file that has the topic.
+- `actor/`: what lives in the world, below `player`: `vehicle` (cart and boat movement).
 - `block/`: each block family's own behaviour: `liquid`, `fall`, `fire`, `farm`,
   `drip`, `connect`, `attach`, `blockuse`, `copper`, `frostedice`, `egg`
   (turtle egg, sniffer egg, dried ghast), `sculk` (sculk spread), `shape` (collision boxes,

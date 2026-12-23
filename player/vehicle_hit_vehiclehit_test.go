@@ -5,6 +5,7 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix/actor/vehicle"
 	"github.com/helix-bedrock/helix/world"
 )
 
@@ -25,8 +26,8 @@ func TestTNTCartFalls(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			p, d := chargeScene(t, func(*Setup) {})
-			m := p.s.SpawnMinecart(d, c.id, mgl32.Vec3{4.5, chargeFloor + 1 + cartOffset + c.height, 8.5})
-			waitRegion(t, d, func(*world.Region) bool { return m.gone || m.onGround })
+			m := p.s.SpawnMinecart(d, c.id, mgl32.Vec3{4.5, chargeFloor + 1 + vehicle.CartOffset + c.height, 8.5})
+			waitRegion(t, d, func(*world.Region) bool { return m.gone || m.cart.OnGround })
 			waitTicks(t, d, 2)
 			onRegion(d, func(*world.Region) {
 				if m.gone != c.gone {
@@ -57,8 +58,8 @@ func TestProjectileHitsCart(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			p, d := chargeScene(t, func(*Setup) {})
-			m := p.s.SpawnMinecart(d, c.id, mgl32.Vec3{4.5, chargeFloor + 1 + cartOffset, 8.5})
-			waitRegion(t, d, func(*world.Region) bool { return m.onGround })
+			m := p.s.SpawnMinecart(d, c.id, mgl32.Vec3{4.5, chargeFloor + 1 + vehicle.CartOffset, 8.5})
+			waitRegion(t, d, func(*world.Region) bool { return m.cart.OnGround })
 			spec, ok := p.s.projectileSpec(nameArrow, "")
 			if !ok {
 				t.Fatal("no arrow")

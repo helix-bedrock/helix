@@ -5,6 +5,7 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 
+	"github.com/helix-bedrock/helix/actor/vehicle"
 	"github.com/helix-bedrock/helix/command"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/mcdb"
@@ -101,9 +102,9 @@ func (t EntityTarget) feetOffset() float32 {
 	case *PrimedTNT:
 		return tntHalfSize
 	case *Boat:
-		return boatHeightOffset
+		return vehicle.BoatOffset
 	case *Minecart:
-		lo, _ := cartBox(mgl32.Vec3{})
+		lo, _ := vehicle.CartBox(mgl32.Vec3{})
 		return -lo[1]
 	}
 	return 0

@@ -5,6 +5,7 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 
+	"github.com/helix-bedrock/helix/game/direction"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
@@ -99,7 +100,7 @@ func (p *Player) lookAgrees(pk *packet.PlayerAuthInput) bool {
 		return false
 	}
 	if mode := p.aim.mode; mode == packet.InputModeMouse || mode == packet.InputModeGamePad {
-		if absf(pk.Pitch-pk.InteractPitch) > aimAgree || absf(wrapDegrees(pk.Yaw-pk.InteractYaw)) > aimAgree {
+		if absf(pk.Pitch-pk.InteractPitch) > aimAgree || absf(direction.WrapDegrees(pk.Yaw-pk.InteractYaw)) > aimAgree {
 			return false
 		}
 	}

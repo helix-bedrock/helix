@@ -7,6 +7,7 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 
 	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix/actor/vehicle"
 	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/game/ride"
 	"github.com/helix-bedrock/helix/mob"
@@ -26,64 +27,6 @@ const (
 	nameChestMinecart  = "minecraft:chest_minecart"
 	nameHopperMinecart = "minecraft:hopper_minecart"
 	nameTNTMinecart    = "minecraft:tnt_minecart"
-
-	// cartHalfWidth is half its 0.98 box, cartHeight its height, cartOffset how far above
-	// the bottom of its box its position is.
-	cartHalfWidth = 0.49
-	cartHeight    = 0.7
-	cartOffset    = 0.35
-	// cartAboveRail lifts it clear of what the rail stands on.
-	cartAboveRail = 0.00001
-
-	cartGravity = 0.04
-	// cartMaxSpeed is rail_movement's default, in blocks a tick along one axis.
-	cartMaxSpeed = 0.4
-	// cartRailSpeedCap stops it gaining speed for ever on the rail.
-	cartRailSpeedCap = 2
-	// cartRiddenScale slows the move of a cart with a rider, not its speed.
-	cartRiddenScale = 0.75
-	// cartSlowRidden and cartSlowEmpty are the slowdowns on rails; a cart with slots
-	// slows by cartSlowFull plus cartSlowPerSignal for each signal below full.
-	cartSlowRidden    = 0.997
-	cartSlowEmpty     = 0.96
-	cartSlowFull      = 0.98
-	cartSlowPerSignal = 0.001
-	// cartSlopePush is what a slope adds a tick.
-	cartSlopePush = 0.0078125
-	// cartBrake halves the speed on a powered rail with no power, down to cartBrakeMin,
-	// below which it stops. Those are squared lengths.
-	cartBrake    = 0.5
-	cartBrakeMin = 0.0009
-	// cartBoost is what a powered rail adds, cartBoostFrom the speed it needs to add it,
-	// cartKick what it gives a cart at rest against a block.
-	cartBoost     = 0.06
-	cartBoostFrom = 0.01
-	cartKick      = 0.02
-	// cartHillGain is the speed gained for each block fallen along the rail.
-	cartHillGain = 0.05
-	// cartGroundDrag is off rails on the ground.
-	cartGroundDrag = 0.5
-	// cartBounceKeep is what a cart keeps of a bounce in the tick it lands.
-	cartBounceKeep = 0.95
-	// cartPushInput is a rider's push when it walks forward, up to cartPushInputLimit
-	// (a squared speed).
-	cartPushInput      = 0.1
-	cartPushInputLimit = 0.01
-	// cartPush is pushable_by_entity's legacy_minecart strength times its push_scale_self;
-	// cartPushMin a squared min_distance.
-	cartPush    = 0.05
-	cartPushMin = 0.0001
-	// cartPushReach is how far the box grows for what pushes; cartPushAlong how far along
-	// its rail a cart pushes others; cartPushAligned how straight two carts must meet to
-	// push each other; cartPushKeep what is left of their speed when they do.
-	cartPushReach   = 0.2
-	cartPushAlong   = 0.2
-	cartPushAligned = 0.8
-	cartPushKeep    = 0.2
-	// cartTurnFlip is how many degrees of turn in a tick means it now runs backwards.
-	cartTurnFlip = 170
-	// cartMoved is the squared distance it needs to move to turn.
-	cartMoved = 0.001
 
 	// cartNewIntegrity is what a cart starts with and cartIntegrity what it comes back to, a
 	// point a tick, once hits took it below; damage counts cartHitScale times. All measured on
@@ -148,14 +91,12 @@ type Minecart struct {
 	s      *Host
 	spec   *cartSpec
 	entity *world.Entity
-	vel    mgl32.Vec3
+	// cart is its movement: speed, top speed, on the ground, turned round.
+	cart vehicle.Cart
 	// next is the move its think step worked out.
 	next thought
 
-	maxSpeed float32
-	onGround bool
-	gone     bool
-	flipped  bool
+	gone bool
 
 	seats              *ride.Vehicle
 	moved              mgl32.Vec3
@@ -179,7 +120,7 @@ type Minecart struct {
 	// stacked is moveBy's list of the entities around the cart while it thinks, and
 	// stackedAt the boxes of the other stackable entities (carts and boats) among them.
 	stacked   []*world.Entity
-	stackedAt []stackSolid
+	stackedAt []vehicle.Solid
 	// stay keeps it from going straight back through the nether portal it came out of.
 	stay portalStay
 	// fall is how far it has fallen (countFall).
@@ -190,13 +131,13 @@ type Minecart struct {
 func (m *Minecart) Entity() *world.Entity { return m.entity }
 
 // Velocity returns its speed in blocks a tick.
-func (m *Minecart) Velocity() mgl32.Vec3 { return m.vel }
+func (m *Minecart) Velocity() mgl32.Vec3 { return m.cart.Vel }
 
 // SetVelocity sets its speed in blocks a tick.
-func (m *Minecart) SetVelocity(v mgl32.Vec3) { m.vel = v }
+func (m *Minecart) SetVelocity(v mgl32.Vec3) { m.cart.Vel = v }
 
 // SetMaxSpeed sets how fast it may go along one axis.
-func (m *Minecart) SetMaxSpeed(blocksPerTick float32) { m.maxSpeed = blocksPerTick }
+func (m *Minecart) SetMaxSpeed(blocksPerTick float32) { m.cart.MaxSpeed = blocksPerTick }
 
 // Rider returns who rides it, if anyone.
 func (m *Minecart) Rider() *Player { return m.rider() }
@@ -234,7 +175,7 @@ func (s *Host) newCart(id string) *Minecart {
 	if !ok {
 		return nil
 	}
-	m := &Minecart{s: s, spec: spec, maxSpeed: cartMaxSpeed, integrity: cartNewIntegrity}
+	m := &Minecart{s: s, spec: spec, cart: vehicle.Cart{MaxSpeed: vehicle.CartMaxSpeed}, integrity: cartNewIntegrity}
 	if spec.rides {
 		m.seats = ride.New(cartRideRules())
 	}
@@ -254,8 +195,8 @@ func (m *Minecart) config(uniqueID int64, runtimeID uint64, pos mgl32.Vec3, rot 
 // spawnPackets show it to a player. Not yet compared with what BDS sends.
 func (m *Minecart) spawnPackets(e *world.Entity) []packet.Packet {
 	meta := protocol.EntityMetadata{
-		protocol.EntityDataKeyFlags: int64(m.flags()), protocol.EntityDataKeyWidth: float32(2 * cartHalfWidth),
-		protocol.EntityDataKeyHeight: float32(cartHeight), protocol.EntityDataKeyScale: float32(1),
+		protocol.EntityDataKeyFlags: int64(m.flags()), protocol.EntityDataKeyWidth: float32(2 * vehicle.CartHalfWidth),
+		protocol.EntityDataKeyHeight: float32(vehicle.CartHeight), protocol.EntityDataKeyScale: float32(1),
 		protocol.EntityDataKeyStructuralIntegrity: m.integrity,
 	}
 	if spec := m.spec.machine; spec != nil {
@@ -267,7 +208,7 @@ func (m *Minecart) spawnPackets(e *world.Entity) []packet.Packet {
 	}
 	add := &packet.AddActor{
 		EntityUniqueID: e.UniqueID(), EntityRuntimeID: e.RuntimeID(), EntityType: m.spec.id,
-		Position: e.Position(), Velocity: m.vel, Yaw: e.Rotation().Yaw, EntityMetadata: meta,
+		Position: e.Position(), Velocity: m.cart.Vel, Yaw: e.Rotation().Yaw, EntityMetadata: meta,
 	}
 	if m.seats != nil {
 		add.EntityLinks = m.seats.Links(e.UniqueID())
@@ -306,7 +247,7 @@ func (m *Minecart) tick(e *world.Entity) {
 	}
 	m.settleRiders()
 	checkRidden(m, r)
-	lo, hi := cartBox(e.Position())
+	lo, hi := vehicle.CartBox(e.Position())
 	if len(m.awayIDs) != 0 {
 		// A saved rider that does not show up soon after the cart loads lost its seat.
 		if m.awayTicks--; m.awayTicks <= 0 {
@@ -323,9 +264,9 @@ func (m *Minecart) tick(e *world.Entity) {
 	pos := m.next.pos
 	m.next = thought{}
 	m.moved = pos.Sub(start)
-	rot := m.turn(start, pos, e.Rotation())
-	if !e.Apply(world.Movement{Pos: pos, Rot: rot, OnGround: m.onGround, Tick: e.Tick()}) {
-		m.vel = mgl32.Vec3{}
+	rot := m.cart.Turn(start, pos, e.Rotation())
+	if !e.Apply(world.Movement{Pos: pos, Rot: rot, OnGround: m.cart.OnGround, Tick: e.Tick()}) {
+		m.cart.Vel = mgl32.Vec3{}
 		pos = start
 	}
 	m.pushes(r, e, pos)
@@ -333,7 +274,7 @@ func (m *Minecart) tick(e *world.Entity) {
 		h(r, world.BlockAt(pos))
 	}
 	m.railSensor(r, pos)
-	lo, hi = cartBox(pos)
+	lo, hi = vehicle.CartBox(pos)
 	if (m.seats == nil || len(m.seats.Riders()) == 0) && m.s.vehiclePortal(r, e, lo, hi, &m.stay) {
 		return
 	}
@@ -363,8 +304,39 @@ func (m *Minecart) think(e *world.Entity) {
 		return
 	}
 	start := e.Position()
-	m.prePhysics(r, start)
-	m.next = thought{pos: m.move(r, start), ok: true}
+	w := m.s.vehicles()
+	if m.cart.Fall(w, r, start) {
+		m.cart.Slow(m.slowDown(r))
+	}
+	st := m.cart.Start(w, r, start, m.riderInput())
+	lo, hi := vehicle.CartBox(st.Pos)
+	m.stacked, m.stackedAt = appendStacked(r, e, m.stacked, m.stackedAt, lo, hi)
+	m.next = thought{pos: m.cart.Finish(w, r, st, m.stackedAt), ok: true}
+}
+
+// slowDown is what the cart keeps of its speed on a rail: a rider barely slows it, slots
+// slow it by how full they are.
+func (m *Minecart) slowDown(r *world.Region) float32 {
+	switch {
+	case m.chest != nil:
+		return vehicle.SlowFilled(m.chest.ComparatorSignal(r, cube.Pos{}))
+	case m.rider() != nil:
+		return vehicle.SlowRidden
+	}
+	return vehicle.SlowEmpty
+}
+
+// riderInput is what the player on the cart does to its move.
+func (m *Minecart) riderInput() vehicle.Rider {
+	p := m.rider()
+	if p == nil {
+		return vehicle.Rider{}
+	}
+	in := vehicle.Rider{On: true}
+	if p.entity != nil {
+		in.Forward, in.Yaw = p.move.forward, p.entity.Rotation().Yaw
+	}
+	return in
 }
 
 func (m *Minecart) preTick(e *world.Entity) {
@@ -382,75 +354,9 @@ func (m *Minecart) preTick(e *world.Entity) {
 	}
 }
 
-// prePhysics is the start of the cart's move: gravity and the slow down on rails.
-func (m *Minecart) prePhysics(r *world.Region, pos mgl32.Vec3) {
-	m.vel[1] -= cartGravity
-	at := world.BlockAt(pos)
-	if !m.s.railBlock(r, at) && m.s.railBlock(r, at.Side(cube.FaceDown)) {
-		at = at.Side(cube.FaceDown)
-	}
-	if m.s.railBlock(r, at) {
-		m.slowDown(r)
-	}
-}
-
-// slowDown is applyNaturalSlowdown: a rider barely slows it, slots slow it by how full
-// they are. It also takes away what gravity gave it.
-func (m *Minecart) slowDown(r *world.Region) {
-	scale := float32(cartSlowEmpty)
-	switch {
-	case m.chest != nil:
-		scale = cartSlowFull + float32(fullPower-m.chest.ComparatorSignal(r, cube.Pos{}))*cartSlowPerSignal
-	case m.rider() != nil:
-		scale = cartSlowRidden
-	}
-	m.vel = mgl32.Vec3{m.vel[0] * scale, 0, m.vel[2] * scale}
-}
-
-// fullPower is the strongest signal a comparator reads.
-const fullPower = 15
-
 // solidBlock matches BDS as far as Helix has it.
 func (s *Host) solidBlock(b uint32) bool {
 	return s.attach != nil && s.attach.Solid(b)
-}
-
-// move is the rail systems around one actor move, in BDS's order: on to the rail, the
-// speed along it, the move itself, back on to the rail and what a powered rail does.
-func (m *Minecart) move(r *world.Region, start mgl32.Vec3) mgl32.Vec3 {
-	rail, block, snapped := m.findRail(r, start)
-	if !snapped {
-		m.vel[0] = clampAbs(m.vel[0], m.maxSpeed)
-		m.vel[2] = clampAbs(m.vel[2], m.maxSpeed)
-		if m.onGround {
-			m.vel[0] *= cartGroundDrag
-			m.vel[2] *= cartGroundDrag
-		}
-		return m.moveBy(r, start, m.vel)
-	}
-	// BDS puts a cart on its rail through the world-wide position pass, which checks every
-	// entity's chunk each tick a cart is on a rail (world.Dimension.CheckEntityChunks).
-	r.Dimension().CheckEntityChunks()
-	blocks := m.s.reg.Blocks
-	states := blocks.States(block)
-	dir := railDir(states)
-	pos := railLine(rail, dir, start)
-	golden := blocks.Name(block) == blockname.GoldenRail
-	powered := golden && railBit(states)
-	brake := golden && !powered
-	step := m.railSpeed(dir, &brake)
-	pos = m.moveBy(r, pos, step)
-	pos = m.afterRail(r, rail, start, dir, pos)
-	if powered && !brake {
-		m.boost(r, rail, dir)
-	}
-	return pos
-}
-
-// box is the cart's box at pos.
-func cartBox(pos mgl32.Vec3) (lo, hi mgl32.Vec3) {
-	lo = mgl32.Vec3{pos[0] - cartHalfWidth, pos[1] - cartOffset, pos[2] - cartHalfWidth}
-	return lo, mgl32.Vec3{pos[0] + cartHalfWidth, lo[1] + cartHeight, pos[2] + cartHalfWidth}
 }
 
 func abs32(v float32) float32 {
@@ -471,7 +377,7 @@ func (m *Minecart) tickHopper(r *world.Region, pos mgl32.Vec3) {
 		return
 	}
 	m.hopperWait = m.s.redstone.Get().CartHopper.Every - 1
-	lo, hi := cartBox(pos)
+	lo, hi := vehicle.CartBox(pos)
 	centre := world.BlockAt(mgl32.Vec3{pos[0], (lo[1] + hi[1]) / 2, pos[2]})
 	if !m.chest.fullSlots(m.chest.halfSize()) && m.chest.pullOrCollect(r, centre, &m.s.redstone.Get().Hopper) != hopperIdle {
 		return
@@ -529,7 +435,7 @@ func (m *Minecart) saveEntity(e *world.Entity) (chunk.Entity, bool) {
 	pos, rot := e.Position(), e.Rotation()
 	data[nbtkey.Identifier] = m.spec.id
 	data[nbtkey.Pos] = []float32{pos[0], pos[1], pos[2]}
-	data[nbtkey.Motion] = []float32{m.vel[0], m.vel[1], m.vel[2]}
+	data[nbtkey.Motion] = []float32{m.cart.Vel[0], m.cart.Vel[1], m.cart.Vel[2]}
 	data[nbtkey.Rotation] = []float32{rot.Yaw, rot.Pitch}
 	if m.chest != nil {
 		items := []any{}
@@ -578,7 +484,7 @@ func (s *Host) loadCart(r *world.Region, at mcdb.ChunkPos, saved chunk.Entity, i
 		m.awayIDs, m.awayTicks = loadLinks(saved.Data), reseatTicks
 	}
 	if v, isList := floats(saved.Data[nbtkey.Motion]); isList && len(v) == 3 {
-		m.vel = mgl32.Vec3{v[0], v[1], v[2]}
+		m.cart.Vel = mgl32.Vec3{v[0], v[1], v[2]}
 	}
 	var rot world.Rotation
 	if v, isList := floats(saved.Data[nbtkey.Rotation]); isList && len(v) == 2 {
@@ -600,4 +506,63 @@ func (s *Host) loadCart(r *world.Region, at mcdb.ChunkPos, saved chunk.Entity, i
 	}
 	m.entity = r.AddLoadedEntity(at, m.config(saved.ID, s.runtimeIDs.Add(1), mgl32.Vec3{pos[0], pos[1], pos[2]}, rot))
 	return true
+}
+
+// pushes is what touches the cart: players walking into it push it (as BDS, from the
+// player's side), and it pushes other carts it runs into along its rail.
+func (m *Minecart) pushes(r *world.Region, e *world.Entity, pos mgl32.Vec3) {
+	lo, hi := vehicle.CartBox(pos)
+	along := m.s.vehicles().PushAlong(r, pos)
+	m.near = r.AppendEntitiesIn(m.near[:0], pos[0]-cartScan, pos[2]-cartScan, pos[0]+cartScan, pos[2]+cartScan)
+	for _, o := range m.near {
+		if o == e {
+			continue
+		}
+		switch owner := o.Owner().(type) {
+		case *Player:
+			if owner == m.rider() || owner.dead() || owner.spectating() {
+				continue
+			}
+			pLo, pHi, _, ok := m.s.EntityBox(o)
+			if !ok || !shape.Overlaps(lo.Sub(mgl32.Vec3{vehicle.CartPushReach, 0, vehicle.CartPushReach}), hi.Add(mgl32.Vec3{vehicle.CartPushReach, 0, vehicle.CartPushReach}), pLo, pHi) {
+				continue
+			}
+			m.cart.PushedByWalker(pos, o.Position())
+		case *Minecart:
+			oLo, oHi := vehicle.CartBox(o.Position())
+			if owner.gone || !shape.Overlaps(lo.Sub(along), hi.Add(along), oLo, oHi) {
+				continue
+			}
+			owner.cart.PushedBy(&m.cart, o.Position(), o.Rotation().Yaw, pos)
+		}
+	}
+}
+
+// railSensor is RailActivatorSystem: every tick on an activator rail, with no edge. Power
+// throws out a rider, stops a hopper and lights TNT; a rail with no power starts a hopper
+// again. Other blocks do nothing: no vanilla cart sets check_block_types.
+func (m *Minecart) railSensor(r *world.Region, pos mgl32.Vec3) {
+	at := world.BlockAt(pos)
+	if m.s.vehicles().IsRail(r, at.Side(cube.FaceDown)) {
+		at = at.Side(cube.FaceDown)
+	}
+	b, ok := r.Block(at, 0)
+	if !ok || m.s.reg.Blocks.Name(b) != blockname.ActivatorRail {
+		return
+	}
+	on := vehicle.RailOn(m.s.reg.Blocks.States(b))
+	switch {
+	case m.spec.rides:
+		if on {
+			letOffAll(m)
+			m.activatorShake()
+		}
+	case m.spec.hopper:
+		m.hopperOff = on
+	case m.spec.tnt:
+		if on {
+			// A rail lights it without a sound, as measured on BDS 1.26.70.
+			m.light(cartTNTFuse)
+		}
+	}
 }

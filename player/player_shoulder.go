@@ -139,7 +139,7 @@ func (m *Mob) DismountPlayer(rider *mob.Mob, player behavior.ID) {
 		return
 	}
 	// Not a player: a boat or minecart that pulled the mob in.
-	if v, ok := m.s.entityByID(r, player).(vehicle); ok && v.riders() != nil && v.riders().Remove(rider) {
+	if v, ok := m.s.entityByID(r, player).(seatOwner); ok && v.riders() != nil && v.riders().Remove(rider) {
 		e := v.rideEntity()
 		e.Send(&packet.SetActorLink{EntityLink: ride.Link(e.UniqueID(), rider.RideID(), protocol.EntityLinkRemove)})
 	}

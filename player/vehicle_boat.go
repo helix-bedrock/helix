@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix/actor/vehicle"
 	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/game/ride"
 	"github.com/helix-bedrock/helix/world"
@@ -31,13 +32,6 @@ import (
 // damage, pulling mobs in, dispensers placing boats, and the paddles other players see.
 const (
 
-	// boatWidth and boatHeight are collision_box.
-	boatWidth  = 1.4
-	boatHeight = 0.455
-	// boatHeightOffset matches BDS's height offset: the
-	// boat's position, which BDS sends, saves and runs its physics on, is this far above
-	// the bottom of its box. BDS adds it to where a boat is put.
-	boatHeightOffset = 0.375
 	// boatIntegrity is what the boat starts with and comes back to, a point a tick.
 	boatIntegrity = 40
 	// boatHitScale is how much integrity a point of damage takes (1.26.60; 1.21.3 took one).
@@ -123,16 +117,14 @@ type Boat struct {
 	moved              mgl32.Vec3
 	hurtTime, hurtSide int32
 	integrity          int32
-	// motion is its own movement while no one steers it (vehicle_boat_physics.go).
-	motion boatMotion
-	// groups are its component groups the bubble columns change (vehicle_boat_bubble.go).
-	groups boatGroups
+	// motion is its own movement while no one steers it, and its bubble column groups.
+	motion vehicle.Boat
 	// near is scratch space for the players that push it and the stackable entities
 	// around it.
 	near []*world.Entity
 	// stacked is the boxes of the other stackable entities (boats and minecarts) near it
 	// while it thinks, solids in its own move (is_stackable).
-	stacked []stackSolid
+	stacked []vehicle.Solid
 	// lastEyes is the position the driver's client last sent; traceTicks counts down the
 	// ticks logged at debug level after the driver got out.
 	lastEyes   mgl32.Vec3
@@ -173,7 +165,7 @@ func (b *Boat) Driver() *Player {
 // facing yaw. Runs: any goroutine.
 func (s *Host) SpawnBoat(d *world.Dimension, wood int32, chest bool, feet mgl32.Vec3, yaw float32) *Boat {
 	b := s.newBoat(wood, chest)
-	pos := feet.Add(mgl32.Vec3{0, boatHeightOffset, 0})
+	pos := feet.Add(mgl32.Vec3{0, vehicle.BoatOffset, 0})
 	// Set before the entity goes live: its region may tick it before Add returns.
 	b.entity = d.NewEntity(b.config(s.newUniqueID(), s.runtimeIDs.Add(1), pos, world.Rotation{Yaw: yaw, HeadYaw: yaw}))
 	d.Add(b.entity)
@@ -241,7 +233,7 @@ func (b *Boat) spawnPackets(e *world.Entity) []packet.Packet {
 	meta := protocol.EntityMetadata{
 		protocol.EntityDataKeyFlags:   b.flags(),
 		protocol.EntityDataKeyVariant: b.wood,
-		protocol.EntityDataKeyWidth:   float32(boatWidth), protocol.EntityDataKeyHeight: float32(boatHeight),
+		protocol.EntityDataKeyWidth:   float32(vehicle.BoatWidth), protocol.EntityDataKeyHeight: float32(vehicle.BoatHeight),
 		protocol.EntityDataKeyScale:               float32(1),
 		protocol.EntityDataKeyStructuralIntegrity: b.integrity,
 	}
@@ -292,7 +284,7 @@ func (b *Boat) tick(e *world.Entity) {
 	}
 	keepSeats(b)
 	checkRidden(b, r)
-	lo, hi := boatBox(e.Position())
+	lo, hi := vehicle.BoatBox(e.Position())
 	b.s.carryMobs(b, lo, hi, b.away())
 	b.dropGoneViewers(r)
 	if b.leashTick(r, e); b.gone {
@@ -308,11 +300,11 @@ func (b *Boat) tick(e *world.Entity) {
 		b.moved = e.Position().Sub(from)
 		if b.traceTicks > 0 {
 			b.traceTicks--
-			b.s.log.Debug("boat after", "pos", e.Position(), "vel", b.motion.vel)
+			b.s.log.Debug("boat after", "pos", e.Position(), "vel", b.motion.Vel)
 		}
 	} else {
 		b.driven = true
-		b.motion.vel = mgl32.Vec3{}
+		b.motion.Vel = mgl32.Vec3{}
 		// A move worked out before the driver got in (the think step runs before player
 		// input) starts from where the boat was then: applied once they get out, it would
 		// put the boat back there.
@@ -322,7 +314,7 @@ func (b *Boat) tick(e *world.Entity) {
 	if b.gone {
 		return
 	}
-	lo, hi = boatBox(e.Position())
+	lo, hi = vehicle.BoatBox(e.Position())
 	if len(b.seats.Riders()) == 0 && b.s.vehiclePortal(r, e, lo, hi, &b.stay) {
 		return
 	}
@@ -451,7 +443,7 @@ func (b *Boat) BlastBox() (lo, hi mgl32.Vec3, ok bool) {
 	if b.gone || b.entity == nil {
 		return lo, hi, false
 	}
-	lo, hi = boatBox(b.entity.Position())
+	lo, hi = vehicle.BoatBox(b.entity.Position())
 	return lo, hi, true
 }
 
@@ -463,14 +455,7 @@ func (b *Boat) BlastHit(damage float32, _ DamageSource) {
 }
 
 // BlastPush adds an explosion's push to an empty boat's movement.
-func (b *Boat) BlastPush(push mgl32.Vec3) { b.motion.vel = b.motion.vel.Add(push) }
-
-// boatBox is the boat's box at pos, its position (boatHeightOffset above the bottom).
-func boatBox(pos mgl32.Vec3) (lo, hi mgl32.Vec3) {
-	half := float32(boatWidth / 2)
-	y := pos[1] - boatHeightOffset
-	return mgl32.Vec3{pos[0] - half, y, pos[2] - half}, mgl32.Vec3{pos[0] + half, y + boatHeight, pos[2] + half}
-}
+func (b *Boat) BlastPush(push mgl32.Vec3) { b.motion.Vel = b.motion.Vel.Add(push) }
 
 // riders, rideEntity, rideMoved and rideTop make the boat a vehicle.
 func (b *Boat) riders() *ride.Vehicle { return b.seats }
@@ -484,7 +469,9 @@ func (b *Boat) away() *[]int64 { return &b.awayIDs }
 
 func (b *Boat) keeperGone() bool { return b.gone }
 
-func (b *Boat) rideTop() float32 { return b.entity.Position()[1] - boatHeightOffset + boatHeight }
+func (b *Boat) rideTop() float32 {
+	return b.entity.Position()[1] - vehicle.BoatOffset + vehicle.BoatHeight
+}
 
 // use is a player using the boat: its lead (vehicle_boat_leash.go), then get in, or with a chest boat
 // while crouching (which rideable skips) open its chest.
@@ -497,7 +484,7 @@ func (b *Boat) use(p *Player) {
 		return
 	}
 	// Sunk in a down column, it has no rideable until it leaves the column.
-	if b.groups.noRide || seatsHeld(b) {
+	if b.motion.Columns.NoRide || seatsHeld(b) {
 		return
 	}
 	mount(b, p)
@@ -603,9 +590,9 @@ func (p *Player) placeBoat(r *world.Region, clicked cube.Pos, face int32, click 
 	pos := blockVec(clicked).Add(click)
 	// BDS builds this box from the boat's size as x and z by half its height, y up by its
 	// width (getAABBDim's two values, 1.21.3 alike).
-	half := float32(boatHeight / 2)
+	half := float32(vehicle.BoatHeight / 2)
 	lo := mgl32.Vec3{pos[0] - half, pos[1], pos[2] - half}
-	hi := mgl32.Vec3{pos[0] + half, pos[1] + boatWidth, pos[2] + half}
+	hi := mgl32.Vec3{pos[0] + half, pos[1] + vehicle.BoatWidth, pos[2] + half}
 	p.touching = r.AppendEntitiesIn(p.touching[:0], lo[0]-cartScan, lo[2]-cartScan, hi[0]+cartScan, hi[2]+cartScan)
 	for _, e := range p.touching {
 		if _, item := e.Owner().(*ItemActor); item {
@@ -683,7 +670,7 @@ func (s *Host) loadBoat(r *world.Region, at mcdb.ChunkPos, saved chunk.Entity, i
 	b := s.newBoat(wood, id == entityname.ChestBoat)
 	b.saved = maps.Clone(saved.Data)
 	// The group stack: a boat saved sunk (no buoyancy, no seats) stays sunk.
-	b.groups = boatGroupsFrom(saved.Data[boatKeyDefinitions])
+	b.motion.Columns = boatGroupsFrom(saved.Data[boatKeyDefinitions])
 	b.name, _ = saved.Data[nbtkey.CustomName].(string)
 	onGround, _ := saved.Data[nbtkey.OnGround].(uint8)
 	b.savedGround = onGround != 0

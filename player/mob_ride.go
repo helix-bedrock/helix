@@ -79,7 +79,7 @@ func (p *Player) mountMob(o *Mob) bool {
 }
 
 // removeRider takes a rider out of a vehicle's seats; a mob is told so it keeps its riders.
-func removeRider(v vehicle, r ride.Rider) {
+func removeRider(v seatOwner, r ride.Rider) {
 	if o, ok := v.(*Mob); ok {
 		o.m.RemoveRider(r)
 		return

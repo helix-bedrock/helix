@@ -1,0 +1,123 @@
+// plan is the boat's move from the blocks, the players that push it and the other
+// stackable entities (boats and minecarts) it lands on or runs into.
+func (b *Boat) plan(r *world.Region, e *world.Entity) thought {
+	m := &b.motion
+	pos := e.Position()
+	ground := e.OnGround() || b.savedGround
+	b.savedGround = false
+	b.pushedByPlayers(r, e, pos)
+	m.timer += float64((float32(math.Sqrt(float64(m.vel[0]*m.vel[0]+m.vel[2]*m.vel[2])))*boatTimerSpeed + 1) * b.bigWave() * boatTimerStep)
+	at := world.BlockAt(pos)
+	floats, resurface := b.s.boatFloat(r, at, pos[1])
+	buoyant, waving := b.groups.buoyant()
+	if !buoyant {
+		// Sunk: no buoyant component, so nothing floats it and, as BDS, nothing pulls it
+		// down either: its gravity is the buoyant one's. It keeps whatever up or down speed
+		// it has (the drag down kick of a live sink) until it hits something.
+		floats, resurface = false, false
+	} else {
+		m.vel[1] = (m.vel[1] - boatGravity) * boatGravityDrag
+	}
+	if floats || resurface {
+		sub, waves := float32(1), float32(0)
+		if floats {
+			sub = min(max((boatBuoyancy-(pos[1]-float32(math.Floor(float64(pos[1])))))*boatFloatScale+boatFloatLift, 0), 1)
+			if waving {
+				// movement_type waves; a column group's none floats it flat.
+				waves = float32(math.Sin(m.timer)+1) * boatWaveHeight
+			}
+		}
+		if sub != 0 {
+			m.vel[1] = min((sub-waves-boatFloatLift)*boatFloatRate, m.vel[1]*boatFloatKeep+boatFloatSpeed)
+		}
+	}
+	f := b.s.boatFriction(r, at, floats || resurface, ground)
+	m.vel[0] *= f
+	m.vel[2] *= f
+	if m.vel.LenSqr() < boatStillSpeed2 && ground {
+		m.vel = mgl32.Vec3{}
+		return thought{ok: true, rest: true}
+	}
+	lo, hi := boatBox(pos)
+	hitY := false
+	b.near, b.stacked = appendStacked(r, e, b.near, b.stacked, lo, hi)
+	for _, axis := range [...]int{1, 0, 2} {
+		d := b.s.shapes().Sweep(r, lo, hi, axis, m.vel[axis])
+		for _, o := range b.stacked {
+			d = shape.Clip(lo, hi, o.at, o.box, axis, d)
+		}
+		if d != m.vel[axis] {
+			hitY = hitY || axis == 1
+			if axis != 1 {
+				m.vel[axis] = 0
+			}
+		}
+		lo[axis] += d
+		hi[axis] += d
+		pos[axis] += d
+	}
+	// As BDS: a downward move that hits lands it, and a move with no up or down part keeps
+	// what it was, so a sunk boat (no gravity) resting on the ground stays on it.
+	onGround := hitY && m.vel[1] < 0 || m.vel[1] == 0 && ground
+	if hitY {
+		m.vel[1] = b.s.shapes().Bounce(r, mgl32.Vec3{pos[0], lo[1], pos[2]}, m.vel[1])
+	}
+	// The entity inside system after the move: the bubble column cells under a column's
+	// top push the boat as they push anything else.
+	m.vel[1], _ = b.s.shapes().BubblePushCells(r, lo, hi, m.vel[1], true)
+	return thought{pos: pos, hitY: onGround, ok: true}
+}
+
+// columnEvent is entered_bubble_column_down or _up when entered, else exited_bubble_column.
+func (b *Boat) columnEvent(entered, down bool) {
+	g := &b.groups
+	if !entered {
+		g.down, g.up, g.sinkTicks = false, false, 0
+		g.noFloat, g.noRide = false, false
+		return
+	}
+	g.noFloat = true
+	if !down {
+		g.up = true
+		return
+	}
+	if !g.down {
+		g.down, g.sinkTicks = true, boatSinkTicks
+	}
+}
+
+// boatGroups are the boat's component groups the bubble columns change. The zero value is
+// a new boat's: floating and rideable.
+type boatGroups struct {
+	// inDown and inUp are the two inside_block_notifier entries: whether the box touched a
+	// down or an up column on the last tick.
+	inDown, inUp bool
+	// down and up are whether above_bubble_column_down or _up is on.
+	down, up bool
+	// sinkTicks counts the down group's timer to sink, in ticks; 0 when not running.
+	sinkTicks int32
+	// noFloat is whether the floating group (buoyant with waves) is off.
+	noFloat bool
+	// noRide is whether sink took the rideable away; exiting the column gives it back.
+	noRide bool
+}
+
+// outOfControl reports whether a column group is on: the boat's out_of_control flag.
+func (g *boatGroups) outOfControl() bool { return g.down || g.up }
+
+// buoyant reports whether the boat has a buoyant component, and whether it is the waves one.
+func (g *boatGroups) buoyant() (has, waves bool) {
+	if g.outOfControl() {
+		return true, false
+	}
+	return !g.noFloat, !g.noFloat
+}
+
+// sinkDue counts the down group's timer a tick and reports whether it ran out: time to sink.
+func (g *boatGroups) sinkDue() bool {
+	if g.sinkTicks <= 0 {
+		return false
+	}
+	g.sinkTicks--
+	return g.sinkTicks == 0
+}

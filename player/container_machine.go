@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix/actor/vehicle"
 	"github.com/helix-bedrock/helix/block/liquid"
 	"github.com/helix-bedrock/helix/circuit"
 	"github.com/helix-bedrock/helix/server/registry"
@@ -591,10 +592,10 @@ func (s *Host) EntityBox(e *world.Entity) (lo, hi mgl32.Vec3, mob, ok bool) {
 		half := mgl32.Vec3{tntHalfSize, tntHalfSize, tntHalfSize}
 		return at.Sub(half), at.Add(half), false, true
 	case *Minecart:
-		lo, hi = cartBox(at)
+		lo, hi = vehicle.CartBox(at)
 		return lo, hi, false, true
 	case *Boat:
-		lo, hi = boatBox(at)
+		lo, hi = vehicle.BoatBox(at)
 		return lo, hi, false, true
 	}
 	return lo, hi, false, false

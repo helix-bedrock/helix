@@ -6,6 +6,7 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/entityname"
+	"github.com/helix-bedrock/helix/actor/vehicle"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/chunk"
 	"github.com/helix-bedrock/world/cube"
@@ -53,7 +54,7 @@ func poolWorld(t testing.TB) (*Player, *world.Dimension, int) {
 // structure load brings it back.
 func loadSavedBoat(t testing.TB, p *Player, d *world.Dimension, feet mgl32.Vec3, extra map[string]any) *Boat {
 	t.Helper()
-	pos := feet.Add(mgl32.Vec3{0, boatHeightOffset, 0})
+	pos := feet.Add(mgl32.Vec3{0, vehicle.BoatOffset, 0})
 	data := map[string]any{
 		nbtkey.Identifier: entityname.Boat,
 		nbtkey.Pos:        []any{pos[0], pos[1], pos[2]},
@@ -87,17 +88,17 @@ func loadSavedBoat(t testing.TB, p *Player, d *world.Dimension, feet mgl32.Vec3,
 func TestSunkBoatLoadedSinks(t *testing.T) {
 	t.Parallel()
 	p, d, y := poolWorld(t)
-	floor := float32(y) + boatHeightOffset
+	floor := float32(y) + vehicle.BoatOffset
 	feet := mgl32.Vec3{6.5, float32(y) + 3.2, 6.5}
 	b := loadSavedBoat(t, p, d, feet, map[string]any{boatKeyDefinitions: sunkBoatDefinitions})
 	for range 20 {
 		onRegion(d, func(*world.Region) {})
 	}
 	onRegion(d, func(*world.Region) {
-		if at := b.entity.Position(); at[1] != feet[1]+boatHeightOffset {
+		if at := b.entity.Position(); at[1] != feet[1]+vehicle.BoatOffset {
 			t.Errorf("loaded sunk boat moved to %v from %v with no speed", at, feet)
 		}
-		b.motion.vel[1] -= boatDragDown
+		b.motion.Vel[1] -= vehicle.BoatDragDown
 	})
 	waitRegion(t, d, func(*world.Region) bool { return b.entity.Position()[1] <= floor+0.01 })
 	for range 3 {
@@ -107,16 +108,16 @@ func TestSunkBoatLoadedSinks(t *testing.T) {
 		if at := b.entity.Position(); at[1] < floor-0.01 {
 			t.Errorf("fell through the floor: %v, floor %v", at, floor)
 		}
-		if _, ok := b.buoyancyData(); ok || !b.groups.noRide {
-			t.Errorf("loaded sunk boat floats or can be ridden: %+v", b.groups)
+		if _, ok := b.buoyancyData(); ok || !b.motion.Columns.NoRide {
+			t.Errorf("loaded sunk boat floats or can be ridden: %+v", b.motion.Columns)
 		}
 		saved, ok := b.saveEntity(b.entity)
 		if !ok {
 			t.Fatal("not saved")
 		}
 		back := boatGroupsFrom(saved.Data[boatKeyDefinitions])
-		if back != b.groups {
-			t.Errorf("saved groups %+v, live %+v", back, b.groups)
+		if back != b.motion.Columns {
+			t.Errorf("saved groups %+v, live %+v", back, b.motion.Columns)
 		}
 	})
 }
@@ -128,13 +129,13 @@ func TestSunkBoatLandsOnGround(t *testing.T) {
 	p, d, y := poolWorld(t)
 	feet := mgl32.Vec3{12.5, float32(y) + 1, 12.5}
 	b := loadSavedBoat(t, p, d, feet, map[string]any{boatKeyDefinitions: sunkBoatDefinitions})
-	onRegion(d, func(*world.Region) { b.motion.vel = mgl32.Vec3{0, -boatDragDown, 0} })
-	waitRegion(t, d, func(*world.Region) bool { return b.motion.vel[1] == 0 })
+	onRegion(d, func(*world.Region) { b.motion.Vel = mgl32.Vec3{0, -vehicle.BoatDragDown, 0} })
+	waitRegion(t, d, func(*world.Region) bool { return b.motion.Vel[1] == 0 })
 	for range 5 {
 		onRegion(d, func(*world.Region) {})
 	}
 	onRegion(d, func(*world.Region) {
-		if at := b.entity.Position(); at[1] != float32(y)+boatHeightOffset {
+		if at := b.entity.Position(); at[1] != float32(y)+vehicle.BoatOffset {
 			t.Errorf("landed at %v, ground top %d", at, y)
 		}
 	})
@@ -155,8 +156,8 @@ func TestNormalBoatLoadedFloats(t *testing.T) {
 		if at := b.entity.Position(); at[1] < float32(y)+3 {
 			t.Errorf("normal boat sank to %v, water top %d", at, y+4)
 		}
-		if data, ok := b.buoyancyData(); !ok || data != boatBuoyancyData || b.groups != (boatGroups{}) {
-			t.Errorf("normal boat groups %+v", b.groups)
+		if data, ok := b.buoyancyData(); !ok || data != boatBuoyancyData || b.motion.Columns != (vehicle.Columns{}) {
+			t.Errorf("normal boat groups %+v", b.motion.Columns)
 		}
 	})
 }
@@ -168,14 +169,14 @@ func TestSunkBoatGlidesInAir(t *testing.T) {
 	p, d, y := poolWorld(t)
 	feet := mgl32.Vec3{2.5, float32(y) + 20, 12.5}
 	b := loadSavedBoat(t, p, d, feet, map[string]any{boatKeyDefinitions: sunkBoatDefinitions})
-	onRegion(d, func(*world.Region) { b.motion.vel = mgl32.Vec3{0.1, 0, 0} })
+	onRegion(d, func(*world.Region) { b.motion.Vel = mgl32.Vec3{0.1, 0, 0} })
 	for range 20 {
 		onRegion(d, func(*world.Region) {})
 	}
 	onRegion(d, func(*world.Region) {
 		at := b.entity.Position()
-		if at[1] != feet[1]+boatHeightOffset || at[0] <= feet[0]+1 || b.motion.vel != (mgl32.Vec3{0.1, 0, 0}) {
-			t.Errorf("sunk boat at %v speed %v, want height %v kept and speed 0.1 on x", at, b.motion.vel, feet[1]+boatHeightOffset)
+		if at[1] != feet[1]+vehicle.BoatOffset || at[0] <= feet[0]+1 || b.motion.Vel != (mgl32.Vec3{0.1, 0, 0}) {
+			t.Errorf("sunk boat at %v speed %v, want height %v kept and speed 0.1 on x", at, b.motion.Vel, feet[1]+vehicle.BoatOffset)
 		}
 	})
 }
@@ -187,8 +188,8 @@ func TestSunkBoatGroundFriction(t *testing.T) {
 	t.Parallel()
 	p, d, y := poolWorld(t)
 	landed := loadSavedBoat(t, p, d, mgl32.Vec3{12.5, float32(y) + 1, 12.5}, map[string]any{boatKeyDefinitions: sunkBoatDefinitions})
-	onRegion(d, func(*world.Region) { landed.motion.vel = mgl32.Vec3{0, -boatDragDown, 0} })
-	waitRegion(t, d, func(*world.Region) bool { return landed.motion.vel[1] == 0 })
+	onRegion(d, func(*world.Region) { landed.motion.Vel = mgl32.Vec3{0, -vehicle.BoatDragDown, 0} })
+	waitRegion(t, d, func(*world.Region) bool { return landed.motion.Vel[1] == 0 })
 	loaded := loadSavedBoat(t, p, d, mgl32.Vec3{12.5, float32(y), 6.5}, map[string]any{
 		boatKeyDefinitions: sunkBoatDefinitions, nbtkey.OnGround: uint8(1),
 	})
@@ -196,16 +197,16 @@ func TestSunkBoatGroundFriction(t *testing.T) {
 		onRegion(d, func(*world.Region) {})
 	}
 	onRegion(d, func(*world.Region) {
-		landed.motion.vel = mgl32.Vec3{0.3, 0, 0}
-		loaded.motion.vel = mgl32.Vec3{0.3, 0, 0}
+		landed.motion.Vel = mgl32.Vec3{0.3, 0, 0}
+		loaded.motion.Vel = mgl32.Vec3{0.3, 0, 0}
 	})
 	for range 40 {
 		onRegion(d, func(*world.Region) {})
 	}
 	onRegion(d, func(*world.Region) {
 		for _, b := range []*Boat{landed, loaded} {
-			if b.motion.vel != (mgl32.Vec3{}) || !b.entity.OnGround() {
-				t.Errorf("sunk boat at %v speed %v on ground %v, want stopped on the ground", b.entity.Position(), b.motion.vel, b.entity.OnGround())
+			if b.motion.Vel != (mgl32.Vec3{}) || !b.entity.OnGround() {
+				t.Errorf("sunk boat at %v speed %v on ground %v, want stopped on the ground", b.entity.Position(), b.motion.Vel, b.entity.OnGround())
 			}
 		}
 	})

@@ -8,6 +8,7 @@ import (
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix-data/statename"
+	"github.com/helix-bedrock/helix/actor/vehicle"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/chunk"
 	"github.com/helix-bedrock/world/cube"
@@ -376,11 +377,11 @@ func TestCartLandsOnCart(t *testing.T) {
 	t.Parallel()
 	// Off rails: a rail under them would pull the upper cart down on to it.
 	p, d, y := cartWorld(t, "minecraft:stone", nil)
-	low := p.s.SpawnMinecart(d, nameMinecart, mgl32.Vec3{10.5, float32(y) + 1 + cartOffset, 5.5})
+	low := p.s.SpawnMinecart(d, nameMinecart, mgl32.Vec3{10.5, float32(y) + 1 + vehicle.CartOffset, 5.5})
 	high := p.s.SpawnMinecart(d, nameMinecart, mgl32.Vec3{10.5, float32(y) + 4, 5.5})
-	waitRegion(t, d, func(*world.Region) bool { return high.onGround && low.onGround })
+	waitRegion(t, d, func(*world.Region) bool { return high.cart.OnGround && low.cart.OnGround })
 	onRegion(d, func(*world.Region) {
-		if got, want := high.entity.Position()[1]-low.entity.Position()[1], float32(cartHeight); got < want-0.01 || got > want+0.01 {
+		if got, want := high.entity.Position()[1]-low.entity.Position()[1], float32(vehicle.CartHeight); got < want-0.01 || got > want+0.01 {
 			t.Errorf("upper cart %v above the lower, want %v (%v %v)", got, want, high.entity.Position(), low.entity.Position())
 		}
 	})

@@ -5,6 +5,7 @@ import (
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/helix/actor/vehicle"
 	"github.com/helix-bedrock/helix/mob"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
@@ -186,7 +187,7 @@ func (b *Boat) leashTick(r *world.Region, e *world.Entity) {
 		soft, hard = boatLeashGhastSoft, boatLeashGhastHard
 	}
 	hb := h.Box()
-	lo, hi := boatBox(e.Position())
+	lo, hi := vehicle.BoatBox(e.Position())
 	hc, bc := mglVec(boxCentre(hb)), lo.Add(hi).Mul(0.5)
 	d := hc.Sub(bc)
 	dist := d.Len()
@@ -205,11 +206,11 @@ func (b *Boat) leashTick(r *world.Region, e *world.Entity) {
 	var force mgl32.Vec3
 	if dist >= hard && dist > 0 {
 		force = d.Mul((dist - hard) / dist)
-		if v := b.motion.vel; v.Dot(force) >= 0 {
+		if v := b.motion.Vel; v.Dot(force) >= 0 {
 			force = force.Mul(boatLeashTowards)
 		}
 	}
-	v := &b.motion.vel
+	v := &b.motion.Vel
 	v[0] += (hv[0]-v[0])*boatLeashFollow + force[0]*boatLeashFlat
 	v[1] += (hv[1]-v[1])*boatLeashFollow + force[1]*boatLeashUp
 	v[2] += (hv[2]-v[2])*boatLeashFollow + force[2]*boatLeashFlat
@@ -264,7 +265,7 @@ type boatActor struct{ b *Boat }
 func (a boatActor) ID() behavior.ID    { return behavior.ID(a.b.entity.UniqueID()) }
 func (a boatActor) Pos() behavior.Vec3 { return vec(a.b.entity.Position()) }
 func (a boatActor) Box() behavior.Box {
-	lo, hi := boatBox(a.b.entity.Position())
+	lo, hi := vehicle.BoatBox(a.b.entity.Position())
 	return behavior.Box{Min: vec(lo), Max: vec(hi)}
 }
 func (a boatActor) Eyes() behavior.Vec3                { return a.Pos() }

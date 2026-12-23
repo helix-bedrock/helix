@@ -3,6 +3,7 @@ package player
 import (
 	"github.com/go-gl/mathgl/mgl32"
 
+	"github.com/helix-bedrock/helix/actor/vehicle"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
@@ -62,7 +63,7 @@ func (m *Minecart) tickFuse(r *world.Region, e *world.Entity, start mgl32.Vec3) 
 	}
 	m.gone = true
 	if m.s.rules().TNTExplodes {
-		at := start.Sub(mgl32.Vec3{0, cartOffset, 0})
+		at := start.Sub(mgl32.Vec3{0, vehicle.CartOffset, 0})
 		x := NewExplosion(at, cartTNTPower)
 		x.Source, x.Cause, x.Kind = e, DamageEntityExplosion, ExplosionTNTMinecart
 		if !m.s.rules().TNTExplosionDropDecay {
@@ -136,12 +137,12 @@ func (m *Minecart) Burn() {
 // countFall counts how far the cart falls, as a mob's fall is counted: up to where the tick it
 // lands in began, from nothing again when it stops falling, is on a rail or is in water.
 func (m *Minecart) countFall(r *world.Region, pos mgl32.Vec3) {
-	feet := pos.Sub(mgl32.Vec3{0, cartOffset, 0})
+	feet := pos.Sub(mgl32.Vec3{0, vehicle.CartOffset, 0})
 	switch {
-	case m.onGround && m.fall > 0:
+	case m.cart.OnGround && m.fall > 0:
 		m.FallOn(m.s.fallOnDistance(r, feet, m.fall))
 		m.fall = 0
-	case m.onGround || m.moved[1] >= 0 || m.s.inWater(r, feet):
+	case m.cart.OnGround || m.moved[1] >= 0 || m.s.inWater(r, feet):
 		m.fall = 0
 	default:
 		m.fall -= m.moved[1]
@@ -161,7 +162,7 @@ func (m *Minecart) BlastBox() (lo, hi mgl32.Vec3, ok bool) {
 	if m.gone || m.entity == nil {
 		return lo, hi, false
 	}
-	lo, hi = cartBox(m.entity.Position())
+	lo, hi = vehicle.CartBox(m.entity.Position())
 	return lo, hi, true
 }
 
@@ -178,6 +179,6 @@ func (m *Minecart) BlastHit(damage float32, _ DamageSource) {
 
 // BlastPush adds to its speed.
 func (m *Minecart) BlastPush(push mgl32.Vec3) {
-	m.vel = m.vel.Add(push)
-	pushed(m.entity, m.vel)
+	m.cart.Vel = m.cart.Vel.Add(push)
+	pushed(m.entity, m.cart.Vel)
 }

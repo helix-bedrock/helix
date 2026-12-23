@@ -5,6 +5,7 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 
+	"github.com/helix-bedrock/helix/actor/vehicle"
 	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/game/ride"
 	"github.com/helix-bedrock/helix/world"
@@ -44,7 +45,9 @@ func (m *Minecart) rideEntity() *world.Entity { return m.entity }
 
 func (m *Minecart) rideMoved() mgl32.Vec3 { return m.moved }
 
-func (m *Minecart) rideTop() float32 { return m.entity.Position()[1] - cartOffset + cartHeight }
+func (m *Minecart) rideTop() float32 {
+	return m.entity.Position()[1] - vehicle.CartOffset + vehicle.CartHeight
+}
 
 // settleRiders lets go of riders who have left, died or gone away.
 func (m *Minecart) settleRiders() {
@@ -166,7 +169,7 @@ func (p *Player) useOnCart(d *protocol.UseItemOnEntityTransactionData) bool {
 // placeCart matches BDS: on a rail with nothing else in the way, in the
 // middle of its block. The use counts either way.
 func (p *Player) placeCart(r *world.Region, clicked cube.Pos, id string) bool {
-	if !p.s.railBlock(r, clicked) || !p.inReach(clicked) {
+	if !p.s.vehicles().IsRail(r, clicked) || !p.inReach(clicked) {
 		return false
 	}
 	lo := blockVec(clicked)
@@ -174,7 +177,7 @@ func (p *Player) placeCart(r *world.Region, clicked cube.Pos, id string) bool {
 	p.touching = r.AppendEntitiesIn(p.touching[:0], lo[0]-cartScan, lo[2]-cartScan, hi[0]+cartScan, hi[2]+cartScan)
 	for _, e := range p.touching {
 		if m, ok := e.Owner().(*Minecart); ok && !m.gone {
-			mLo, mHi := cartBox(e.Position())
+			mLo, mHi := vehicle.CartBox(e.Position())
 			if shape.Overlaps(lo, hi, mLo, mHi) {
 				return true
 			}
@@ -195,7 +198,7 @@ func (p *Player) placeCart(r *world.Region, clicked cube.Pos, id string) bool {
 // pendingCartBox is a minecart's box for pendingIn; other entities do not count.
 func pendingCartBox(e *world.Entity) (lo, hi mgl32.Vec3, ok bool) {
 	if _, ok = e.Owner().(*Minecart); ok {
-		lo, hi = cartBox(e.Position())
+		lo, hi = vehicle.CartBox(e.Position())
 	}
 	return lo, hi, ok
 }
@@ -204,9 +207,9 @@ func pendingCartBox(e *world.Entity) (lo, hi mgl32.Vec3, ok bool) {
 // block in front. False throws the item out as any other.
 func (s *Host) dispenseCart(r *world.Region, front cube.Pos, dir mgl32.Vec3, id string) bool {
 	y := float32(front[1])
-	if !s.railBlock(r, front) {
+	if !s.vehicles().IsRail(r, front) {
 		b, ok := r.Block(front, 0)
-		if !ok || b != s.reg.Blocks.Air() || !s.railBlock(r, front.Side(cube.FaceDown)) {
+		if !ok || b != s.reg.Blocks.Air() || !s.vehicles().IsRail(r, front.Side(cube.FaceDown)) {
 			return false
 		}
 		y--
@@ -242,7 +245,7 @@ func (s *Host) cartsAt(r *world.Region, pos cube.Pos, skip *Chest, fn func(c *Ch
 	var buf [16]*world.Entity
 	for _, e := range r.AppendEntitiesIn(buf[:0], lo[0]-1, lo[2]-1, hi[0]+1, hi[2]+1) {
 		if b, ok := e.Owner().(*Boat); ok && b.chest != nil && !b.gone {
-			if bLo, bHi := boatBox(e.Position()); shape.Overlaps(lo, hi, bLo, bHi) && fn(b.chest) {
+			if bLo, bHi := vehicle.BoatBox(e.Position()); shape.Overlaps(lo, hi, bLo, bHi) && fn(b.chest) {
 				return true
 			}
 			continue
@@ -251,7 +254,7 @@ func (s *Host) cartsAt(r *world.Region, pos cube.Pos, skip *Chest, fn func(c *Ch
 		if !ok || m.gone || m.chest == nil || m.chest == skip {
 			continue
 		}
-		mLo, mHi := cartBox(e.Position())
+		mLo, mHi := vehicle.CartBox(e.Position())
 		if !shape.Overlaps(lo, hi, mLo, mHi) {
 			continue
 		}

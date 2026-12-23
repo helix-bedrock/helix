@@ -184,3 +184,15 @@ func Sin(units float32) float32 { return sinetable.At(units) }
 
 // Cos is BDS's table cosine of an angle in sine table units.
 func Cos(units float32) float32 { return Sin(units + sineQuarter) }
+
+// WrapDegrees is the angle v within -180 up to but not 180.
+func WrapDegrees(v float32) float32 {
+	v = float32(math.Mod(float64(v), 360))
+	switch {
+	case v >= 180:
+		v -= 360
+	case v < -180:
+		v += 360
+	}
+	return v
+}

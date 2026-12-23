@@ -32,12 +32,12 @@ func TestBoatLeash(t *testing.T) {
 		}
 		// Past the hard distance the lead pulls it towards the holder.
 		b.entity.Apply(world.Movement{Pos: pp.Add(mgl32.Vec3{6, 0, 0}), Rot: b.entity.Rotation(), Tick: b.entity.Tick()})
-		b.motion.vel = mgl32.Vec3{}
+		b.motion.Vel = mgl32.Vec3{}
 	})
 	onRegion(d, func(r *world.Region) {
 		b.leashTick(r, b.entity)
-		if b.motion.vel[0] >= 0 {
-			t.Errorf("not pulled towards the holder: vel %v", b.motion.vel)
+		if b.motion.Vel[0] >= 0 {
+			t.Errorf("not pulled towards the holder: vel %v", b.motion.Vel)
 		}
 		// The holder's use with an empty hand takes the lead off.
 		p.Inventory().SetItem(int(p.inventory.held), ItemStack{})

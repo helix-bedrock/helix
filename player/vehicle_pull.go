@@ -27,7 +27,7 @@ const pullSearch = 2
 // leave their seats, the rest are put in them, and a mob touching the vehicle's box lo..hi
 // is pulled in while a seat is free. away are the riders of the vehicle's save whose seats
 // are kept: a mob among them gets back on once it is there. Region tick of the vehicle.
-func (s *Host) carryMobs(v vehicle, lo, hi mgl32.Vec3, away *[]int64) {
+func (s *Host) carryMobs(v seatOwner, lo, hi mgl32.Vec3, away *[]int64) {
 	seats := v.riders()
 	e := v.rideEntity()
 	if seats == nil || e == nil {
@@ -79,7 +79,7 @@ func (s *Host) carryMobs(v vehicle, lo, hi mgl32.Vec3, away *[]int64) {
 }
 
 // pullInMob seats the first mob that touches the vehicle's box and may be pulled in.
-func (s *Host) pullInMob(v vehicle, lo, hi mgl32.Vec3) {
+func (s *Host) pullInMob(v seatOwner, lo, hi mgl32.Vec3) {
 	seats := v.riders()
 	e := v.rideEntity()
 	r := e.Region()
@@ -113,7 +113,7 @@ func (s *Host) pullInMob(v vehicle, lo, hi mgl32.Vec3) {
 }
 
 // seatMob gives the mob a seat on the vehicle and tells the clients who rides it.
-func (s *Host) seatMob(v vehicle, rm *mob.Mob) bool {
+func (s *Host) seatMob(v seatOwner, rm *mob.Mob) bool {
 	seats := v.riders()
 	e := v.rideEntity()
 	if !seats.Add(rm) {

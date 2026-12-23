@@ -424,7 +424,7 @@ func (s *Host) rootDelta(r *world.Region, e *world.Entity) mgl32.Vec3 {
 		return v.move.velocity
 	case *Mob:
 		if id := v.m.Vehicle(); id != behavior.NoID {
-			if veh, ok := s.entityByID(r, id).(vehicle); ok {
+			if veh, ok := s.entityByID(r, id).(seatOwner); ok {
 				return veh.rideMoved()
 			}
 		}

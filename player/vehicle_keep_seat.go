@@ -23,7 +23,7 @@ const (
 
 // seatKeeper is a vehicle that holds the seats of riders who left the game.
 type seatKeeper interface {
-	vehicle
+	seatOwner
 	// away are the unique IDs of riders out of the game whose seats wait for them.
 	away() *[]int64
 	// keeperGone reports whether it was broken or removed.

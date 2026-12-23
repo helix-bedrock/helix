@@ -7,7 +7,7 @@ import (
 
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/statename"
-	"github.com/helix-bedrock/helix/block/shape"
+	"github.com/helix-bedrock/helix/actor/vehicle"
 	"github.com/helix-bedrock/helix/game/direction"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
@@ -17,37 +17,22 @@ import (
 // stackable entity's box counts as a solid in its move.
 const stackScan = 2
 
-// boatStackBox is a boat's box from its lower corner, as another stackable entity's move
-// meets it.
-var boatStackBox = registry.Box{0, 0, 0, boatWidth, boatHeight, boatWidth}
-
-// stackSolid is one stackable entity's box in another's move: its lower corner and its
-// box from there.
-type stackSolid struct {
-	// at is the box's lower corner.
-	at mgl32.Vec3
-	// box is the box from at.
-	box registry.Box
-}
-
 // stackBox is the box of an entity with is_stackable, which in vanilla are the boats
 // (chest boats too) and every minecart.
-func stackBox(o *world.Entity) (stackSolid, bool) {
+func stackBox(o *world.Entity) (vehicle.Solid, bool) {
 	switch v := o.Owner().(type) {
 	case *Minecart:
 		if v.gone {
-			return stackSolid{}, false
+			return vehicle.Solid{}, false
 		}
-		lo, _ := cartBox(o.Position())
-		return stackSolid{at: lo, box: cartStackBox}, true
+		return vehicle.CartSolid(o.Position()), true
 	case *Boat:
 		if v.gone {
-			return stackSolid{}, false
+			return vehicle.Solid{}, false
 		}
-		lo, _ := boatBox(o.Position())
-		return stackSolid{at: lo, box: boatStackBox}, true
+		return vehicle.BoatSolid(o.Position()), true
 	}
-	return stackSolid{}, false
+	return vehicle.Solid{}, false
 }
 
 // appendStacked fills solids with the boxes of the stackable entities other than self
@@ -56,9 +41,8 @@ func stackBox(o *world.Entity) (stackSolid, bool) {
 // stackable entity near it, as a block's is: one dropped on another lands on top and
 // stays, one run into another stops against it. Stackable only meets stackable: players,
 // items and mobs pass. It runs while entities think, when nothing moves.
-func appendStacked(r *world.Region, self *world.Entity, near []*world.Entity, solids []stackSolid, lo, hi mgl32.Vec3) ([]*world.Entity, []stackSolid) {
+func appendStacked(r *world.Region, self *world.Entity, near []*world.Entity, solids []vehicle.Solid, lo, hi mgl32.Vec3) ([]*world.Entity, []vehicle.Solid) {
 	solids = solids[:0]
-	grow := mgl32.Vec3{stackScan, stackScan, stackScan}
 	near = r.AppendEntitiesIn(near[:0], lo[0]-stackScan, lo[2]-stackScan, hi[0]+stackScan, hi[2]+stackScan)
 	for _, o := range near {
 		if o == self {
@@ -68,7 +52,7 @@ func appendStacked(r *world.Region, self *world.Entity, near []*world.Entity, so
 		if !ok {
 			continue
 		}
-		if shape.Overlaps(lo.Sub(grow), hi.Add(grow), s.at, s.at.Add(mgl32.Vec3{s.box[3], s.box[4], s.box[5]})) {
+		if s.Near(lo, hi) {
 			solids = append(solids, s)
 		}
 	}

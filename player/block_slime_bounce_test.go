@@ -6,6 +6,7 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix/actor/vehicle"
 	"github.com/helix-bedrock/helix/world"
 )
 
@@ -28,12 +29,12 @@ func TestLandingBounce(t *testing.T) {
 	}
 	boat := func(p *Player, d *world.Dimension, feet mgl32.Vec3) falling {
 		// BDS puts a new boat this much lower.
-		b := p.s.SpawnBoat(d, 0, false, feet.Sub(mgl32.Vec3{0, boatHeightOffset, 0}), 0)
-		return falling{b.entity, b.tick, &b.motion.vel, &b.next}
+		b := p.s.SpawnBoat(d, 0, false, feet.Sub(mgl32.Vec3{0, vehicle.BoatOffset, 0}), 0)
+		return falling{b.entity, b.tick, &b.motion.Vel, &b.next}
 	}
 	cart := func(p *Player, d *world.Dimension, feet mgl32.Vec3) falling {
-		m := p.s.SpawnMinecart(d, nameMinecart, feet.Add(mgl32.Vec3{0, cartOffset, 0}))
-		return falling{m.entity, m.tick, &m.vel, &m.next}
+		m := p.s.SpawnMinecart(d, nameMinecart, feet.Add(mgl32.Vec3{0, vehicle.CartOffset, 0}))
+		return falling{m.entity, m.tick, &m.cart.Vel, &m.next}
 	}
 	for _, c := range []struct {
 		name, block string

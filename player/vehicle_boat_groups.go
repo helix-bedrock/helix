@@ -1,5 +1,7 @@
 package player
 
+import "github.com/helix-bedrock/helix/actor/vehicle"
+
 // A boat's component group stack as BDS saves it under "definitions": the base, written
 // "+minecraft:boat" or "+minecraft:chest_boat", then each group added ("+name") or removed
 // ("-name") in order. BDS replays the list on load: an added group puts its components on
@@ -60,7 +62,7 @@ func (p *boatParts) apply(group string, added bool) {
 // not a list of strings, and entries too short to name a group, are skipped, so bad saves
 // give a normal boat. A column group comes back on with the boat not yet inside a column,
 // as BDS's notifier starts; the down group's timer starts over (its saved time is not read).
-func boatGroupsFrom(saved any) boatGroups {
+func boatGroupsFrom(saved any) vehicle.Columns {
 	defs, _ := saved.([]any)
 	p := boatParts{buoyant: true, waves: true, rideable: true}
 	for i, d := range defs {
@@ -70,18 +72,18 @@ func boatGroupsFrom(saved any) boatGroups {
 		}
 		p.apply(s[1:], s[0] == '+')
 	}
-	var g boatGroups
+	var g vehicle.Columns
 	switch {
 	case p.outOfControl && p.timer:
-		g.down, g.sinkTicks = true, boatSinkTicks
+		g.Down, g.SinkIn = true, vehicle.SinkTicks
 	case p.outOfControl:
-		g.up = true
+		g.Up = true
 	}
 	// A column group's flat buoyancy is what buoyant() gives while out of control; with
 	// none, the boat has no buoyancy (a stack that took it away under out_of_control keeps
 	// the flat one: Helix's groups have no such state).
-	g.noFloat = g.outOfControl() || !p.buoyant || !p.waves
-	g.noRide = !p.rideable
+	g.NoFloat = g.OutOfControl() || !p.buoyant || !p.waves
+	g.NoRide = !p.rideable
 	return g
 }
 
@@ -93,18 +95,18 @@ func (b *Boat) definitions() []any {
 	if b.wood == woodBamboo {
 		ride = boatGroupRideBamboo
 	}
-	g := &b.groups
+	g := &b.motion.Columns
 	sign := "+"
-	if g.noRide {
+	if g.NoRide {
 		sign = "-"
 	}
 	defs := []any{"+" + b.id(), sign + ride}
 	switch {
-	case g.down:
+	case g.Down:
 		defs = append(defs, "-"+boatGroupFloating, "+"+boatGroupColumnDown)
-	case g.up:
+	case g.Up:
 		defs = append(defs, "-"+boatGroupFloating, "+"+boatGroupColumnUp)
-	case g.noFloat:
+	case g.NoFloat:
 		defs = append(defs, "-"+boatGroupFloating)
 	}
 	return defs

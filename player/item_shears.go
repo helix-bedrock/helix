@@ -8,6 +8,7 @@ import (
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix-data/statename"
+	"github.com/helix-bedrock/helix/actor/vehicle"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
@@ -193,7 +194,7 @@ func entityTouches(e *world.Entity, lo, hi mgl32.Vec3) bool {
 		if o.gone {
 			return false
 		}
-		blo, bhi = boatBox(e.Position())
+		blo, bhi = vehicle.BoatBox(e.Position())
 	case *LeashKnot:
 		if o.gone {
 			return false

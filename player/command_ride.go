@@ -7,6 +7,7 @@ import (
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/definition"
 	"github.com/helix-bedrock/helix-data/entityname"
+	"github.com/helix-bedrock/helix/actor/vehicle"
 	"github.com/helix-bedrock/helix/command"
 	"github.com/helix-bedrock/helix/game/ride"
 	"github.com/helix-bedrock/helix/mob"
@@ -24,13 +25,13 @@ const boatSinkEvent = "minecraft:sink"
 
 // rideOf is what a command's target gives its riders: a boat, minecart, cushion or mob with
 // seats; false for one that has none, or had them taken away.
-func rideOf(t command.Target) (vehicle, bool) {
+func rideOf(t command.Target) (seatOwner, bool) {
 	e, _ := t.(EntityTarget)
 	owner := ownerOf(e)
-	if b, isBoat := owner.(*Boat); isBoat && b.groups.noRide {
+	if b, isBoat := owner.(*Boat); isBoat && b.motion.Columns.NoRide {
 		return nil, false
 	}
-	v, ok := owner.(vehicle)
+	v, ok := owner.(seatOwner)
 	if !ok || v.riders() == nil || v.rideEntity() == nil {
 		return nil, false
 	}
@@ -201,7 +202,7 @@ func (s *Host) seatWhenNear(rider command.Target, on behavior.ID, tries int) {
 			r = t.e.Region()
 		}
 		if r != nil {
-			if v, ok := s.entityByID(r, on).(vehicle); ok && v.rideEntity() != nil {
+			if v, ok := s.entityByID(r, on).(seatOwner); ok && v.rideEntity() != nil {
 				StartRiding(t, EntityTarget{e: v.rideEntity()}, false)
 				return
 			}
@@ -214,7 +215,7 @@ func (s *Host) seatWhenNear(rider command.Target, on behavior.ID, tries int) {
 
 // mountMobOn seats the mob on v, off what it rode before; false, and nothing changed, when v
 // does not take it. Runs: the region of both.
-func (s *Host) mountMobOn(rm *mob.Mob, v vehicle) bool {
+func (s *Host) mountMobOn(rm *mob.Mob, v seatOwner) bool {
 	if o, ok := v.(*Mob); ok {
 		return rm.Ride(o.m)
 	}
@@ -227,7 +228,7 @@ func (s *Host) mountMobOn(rm *mob.Mob, v vehicle) bool {
 
 // sit puts the player in a seat of v, whatever the player is doing. False when v has none for
 // it. Runs: the player's region, which is v's.
-func (p *Player) sit(v vehicle) bool {
+func (p *Player) sit(v seatOwner) bool {
 	if o, ok := v.(*Mob); ok {
 		if !o.m.AddRider(p, actorOf(p.entity)) {
 			return false
@@ -267,7 +268,7 @@ func StopRiding(t command.Target) bool {
 // mobOff takes the mob off what it rides and lands it beside. A mob or player that carries it
 // lands it itself; a boat or minecart lands it here. Runs: r, the region of both.
 func (s *Host) mobOff(r *world.Region, rm *mob.Mob) {
-	v, ok := s.entityByID(r, rm.Vehicle()).(vehicle)
+	v, ok := s.entityByID(r, rm.Vehicle()).(seatOwner)
 	seat := mglVec(rm.Body().Pos)
 	rm.GetOff()
 	if !ok {
@@ -385,12 +386,12 @@ func (s *Host) summonedVehicle(typ string, feet mgl32.Vec3, yaw float32, event, 
 		if name != "" {
 			m.saved = map[string]any{nbtkey.CustomName: name}
 		}
-		return m.config(id, rid, feet.Add(mgl32.Vec3{0, cartOffset, 0}), rot), func(e *world.Entity) { m.entity = e }, true
+		return m.config(id, rid, feet.Add(mgl32.Vec3{0, vehicle.CartOffset, 0}), rot), func(e *world.Entity) { m.entity = e }, true
 	}
 	b := s.newBoat(0, typ == entityname.ChestBoat)
 	b.name = name
 	if event == boatSinkEvent {
-		b.groups.noFloat, b.groups.noRide = true, true
+		b.motion.Columns.NoFloat, b.motion.Columns.NoRide = true, true
 	}
-	return b.config(id, rid, feet.Add(mgl32.Vec3{0, boatHeightOffset, 0}), rot), func(e *world.Entity) { b.entity = e }, true
+	return b.config(id, rid, feet.Add(mgl32.Vec3{0, vehicle.BoatOffset, 0}), rot), func(e *world.Entity) { b.entity = e }, true
 }

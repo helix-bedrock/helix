@@ -6,6 +6,7 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/statename"
+	"github.com/helix-bedrock/helix/actor/vehicle"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
@@ -24,7 +25,7 @@ func TestVehiclesBurn(t *testing.T) {
 		setNamed(t, p, r, candle, blockname.Candle, map[string]any{statename.Lit: uint8(0), statename.Candles: int32(0)})
 	})
 	boat := p.s.SpawnBoat(d, 0, false, mgl32.Vec3{4.9, chargeFloor + 1, 8.5}, 0)
-	cart := p.s.SpawnMinecart(d, nameMinecart, mgl32.Vec3{4.3, chargeFloor + 1 + cartOffset, 8.5})
+	cart := p.s.SpawnMinecart(d, nameMinecart, mgl32.Vec3{4.3, chargeFloor + 1 + vehicle.CartOffset, 8.5})
 	waitRegion(t, d, func(*world.Region) bool { return boat.gone && cart.gone })
 	onRegion(d, func(r *world.Region) {
 		if b, _ := r.Block(candle, 0); !p.s.fire.CandleLit(b) {

@@ -9,6 +9,7 @@ import (
 
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/entityname"
+	"github.com/helix-bedrock/helix/game/direction"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
@@ -562,8 +563,8 @@ func projectileEyes(spec ProjectileSpec, eyes mgl32.Vec3, rot world.Rotation) mg
 // turn moves its rotation a part of the way to where it now flies.
 func (t *Projectile) turn() {
 	to := flightRotation(t.vel)
-	t.rot.Pitch += wrapDegrees(to.Pitch-t.rot.Pitch) * projectileTurn
-	t.rot.Yaw += wrapDegrees(to.Yaw-t.rot.Yaw) * projectileTurn
+	t.rot.Pitch += direction.WrapDegrees(to.Pitch-t.rot.Pitch) * projectileTurn
+	t.rot.Yaw += direction.WrapDegrees(to.Yaw-t.rot.Yaw) * projectileTurn
 	t.rot.HeadYaw = t.rot.Yaw
 }
 

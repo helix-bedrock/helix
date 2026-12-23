@@ -10,6 +10,7 @@ import (
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/definition"
 	"github.com/helix-bedrock/helix-data/entityname"
+	"github.com/helix-bedrock/helix/game/direction"
 	"github.com/helix-bedrock/helix/game/effect"
 	"github.com/helix-bedrock/helix/mob"
 	"github.com/helix-bedrock/helix/world"
@@ -512,11 +513,11 @@ func (v *mobInfoView) general(e *world.Entity, o *Mob) {
 		// Yaw and head yaw are wrapped to -180..180 for reading only.
 		if rot := e.Rotation(); t.label("Rot") {
 			t.b = append(t.b, "yaw "...)
-			t.num(wrapDegrees(rot.Yaw), 1)
+			t.num(direction.WrapDegrees(rot.Yaw), 1)
 			t.b = append(t.b, " pitch "...)
 			t.num(rot.Pitch, 1)
 			t.b = append(t.b, " head "...)
-			t.num(wrapDegrees(rot.HeadYaw), 1)
+			t.num(direction.WrapDegrees(rot.HeadYaw), 1)
 		}
 		if t.label("On ground") {
 			t.yesNo(e.OnGround())
@@ -543,11 +544,11 @@ func (v *mobInfoView) general(e *world.Entity, o *Mob) {
 	// Yaw and head yaw are wrapped to -180..180 for reading only; the mob keeps its own.
 	if pitch, yaw, head, _ := m.Rotation(); t.label("Rot") {
 		t.b = append(t.b, "yaw "...)
-		t.num(wrapDegrees(yaw), 1)
+		t.num(direction.WrapDegrees(yaw), 1)
 		t.b = append(t.b, " pitch "...)
 		t.num(pitch, 1)
 		t.b = append(t.b, " head "...)
-		t.num(wrapDegrees(head), 1)
+		t.num(direction.WrapDegrees(head), 1)
 	}
 	if t.label("On ground") {
 		t.yesNo(m.OnGround())

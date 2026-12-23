@@ -27,9 +27,9 @@ const playerRidingOffset = -0.4
 // rideExitUp lifts a landing a little, as ride.Exit does.
 const rideExitUp = 0.001
 
-// vehicle is what a player can sit on: anything that keeps riders in the ride package and
+// seatOwner is what a player can sit on: anything that keeps riders in the ride package and
 // is an entity. Minecarts are the first; mobs will be the same.
-type vehicle interface {
+type seatOwner interface {
 	// riders is who sits on it.
 	riders() *ride.Vehicle
 	// rideEntity is the entity riders are linked to.
@@ -58,7 +58,7 @@ func (p *Player) seatPosition() mgl32.Vec3 {
 }
 
 // mount seats a player, as RideableComponent's interaction does, if it can.
-func mount(v vehicle, p *Player) {
+func mount(v seatOwner, p *Player) {
 	seats := v.riders()
 	if p.entity == nil || p.vehicle != nil {
 		return
@@ -86,7 +86,7 @@ func (p *Player) getOff() {
 }
 
 // letOff takes a player off and lands it where ExitVehicleSystem does.
-func letOff(v vehicle, p *Player) {
+func letOff(v seatOwner, p *Player) {
 	seats := v.riders()
 	if !seats.Has(p) {
 		return
@@ -122,7 +122,7 @@ func letOff(v vehicle, p *Player) {
 }
 
 // letOffAll takes everyone off, last rider first as BDS's ejectAllPassengers does.
-func letOffAll(v vehicle) {
+func letOffAll(v seatOwner) {
 	seats := v.riders()
 	if seats == nil {
 		return
@@ -144,7 +144,7 @@ func letOffAll(v vehicle) {
 
 // settleRiders lets go of riders who have left, died or gone away. They do not land: they
 // are not there. A mob holds the seat of one who left the game.
-func settleRiders(v vehicle) {
+func settleRiders(v seatOwner) {
 	seats := v.riders()
 	e := v.rideEntity()
 	all := seats.Riders()
@@ -168,7 +168,7 @@ func settleRiders(v vehicle) {
 
 // checkRidden asks for the world-wide check of every entity's chunk while v carries a rider,
 // as BDS's placing of passengers on their vehicle does each tick (world.Dimension.CheckEntityChunks).
-func checkRidden(v vehicle, r *world.Region) {
+func checkRidden(v seatOwner, r *world.Region) {
 	if s := v.riders(); s != nil && len(s.Riders()) != 0 {
 		r.Dimension().CheckEntityChunks()
 	}
