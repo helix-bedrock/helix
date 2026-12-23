@@ -468,17 +468,17 @@ func (m *Manager) Execute(src Source, line string) *Output {
 	if !ok || c.permission == Internal && src.Permission() != Internal {
 		// BDS reads an unknown command as a line that is wrong from its start.
 		tail := line[len(name):]
-		out.Fail(keySyntax, "", name, tail[:min(len(tail), syntaxContext)])
+		out.Fail(KeySyntax, "", name, tail[:min(len(tail), syntaxContext)])
 		return out
 	}
 	run, err := c.match(&matcher{m: m, t: t, src: src}, name, rest)
 	if err != nil {
-		err.report(out)
+		err.Report(out)
 		return out
 	}
 	// As BDS, a line that reads wrong says so before the permission is looked at.
 	if src.Permission() < c.permission {
-		out.Fail(keyPermission, name)
+		out.Fail(KeyPermission, name)
 		return out
 	}
 	call := &Call{Command: c, Source: src, Line: line, Output: out}
@@ -500,7 +500,7 @@ func (m *Manager) safeRun(c *Command, owner string, fn func(), out *Output) {
 			} else {
 				m.log.Error("command panicked", "command", c.name, "owner", owner, "panic", r)
 			}
-			out.Fail(keyException)
+			out.Fail(KeyException)
 		}
 	}()
 	fn()
@@ -508,39 +508,57 @@ func (m *Manager) safeRun(c *Command, owner string, fn func(), out *Output) {
 
 // BDS's message keys, from its en_US.lang.
 const (
-	// keyPermission is a command the source may not run (param: its name).
-	keyPermission = "commands.generic.error.permissions"
-	keySyntax     = "commands.generic.syntax"
+	// KeyPermission is a command the source may not run (param: its name).
+	KeyPermission = "commands.generic.error.permissions"
+	// KeySyntax is a line that does not read as the command (params: what stands before the
+	// wrong part, the part, what stands after it).
+	KeySyntax = "commands.generic.syntax"
 	// keyDisabled is a cheat command run while the world's cheats are off.
 	keyDisabled = "commands.generic.disabled"
 	// keyInvalidOperation is a /scoreboard players operation operator that is not one
 	// (param: the word typed).
 	keyInvalidOperation = "commands.scoreboard.players.operation.invalidOperation"
-	// keyDuplicateArg is a selector argument given twice that may be given once (param:
+	// KeyDuplicateArg is a selector argument given twice that may be given once (param:
 	// the argument).
-	keyDuplicateArg = "commands.generic.duplicateSelectorArgument"
-	keyException    = "commands.generic.exception"
-	keyNum          = "commands.generic.num.invalid"
-	keyNoTarget     = "commands.generic.noTargetMatch"
-	keyNoPlayer     = "commands.generic.player.notFound"
+	KeyDuplicateArg = "commands.generic.duplicateSelectorArgument"
+	// KeyException is a command that failed on its own mistake.
+	KeyException = "commands.generic.exception"
+	// KeyNum is a number that is none or does not fit (param: the word typed).
+	KeyNum = "commands.generic.num.invalid"
+	// KeyNoTarget is a selector nothing matches.
+	KeyNoTarget = "commands.generic.noTargetMatch"
+	// keyNoPlayer is a player's name nobody online has.
+	keyNoPlayer = "commands.generic.player.notFound"
 
-	keyInvalidMode       = "commands.gamemode.fail.invalid"
-	keyRadiusNegative    = "commands.generic.radiusNegative"
-	keyRadiusError       = "commands.generic.radiusError"
-	keyRotationError     = "commands.generic.rotationError"
-	keyLevelError        = "commands.generic.levelError"
-	keyTooManyNames      = "commands.generic.tooManyNames"
-	keyDuplicateType     = "commands.generic.duplicateType"
-	keyInvalidPlayerType = "commands.generic.invalidPlayerType"
-	// The errors about what a selector's hasitem says.
-	keyItemMissing    = "commands.hasitem.fail.noItem"
-	keyItemNoLocation = "commands.hasitem.fail.slotNoLocation"
-	keyItemData       = "commands.hasitem.fail.invalidData"
-	keyItemQuantity   = "commands.hasitem.fail.invalidQuantity"
-	keyItemSlot       = "commands.hasitem.fail.invalidSlot"
-	// keyInvalidPermission is a haspermission in another letter case than its own. BDS sends
+	// KeyInvalidMode is a selector's m that is no game mode (param: the word typed).
+	KeyInvalidMode = "commands.gamemode.fail.invalid"
+	// KeyRadiusNegative is a selector's r or rm below 0.
+	KeyRadiusNegative = "commands.generic.radiusNegative"
+	// KeyRadiusError is a selector whose rm is above its r.
+	KeyRadiusError = "commands.generic.radiusError"
+	// KeyRotationError is a selector's rx, rxm, ry or rym outside its range.
+	KeyRotationError = "commands.generic.rotationError"
+	// KeyLevelError is a selector whose lm is above its l.
+	KeyLevelError = "commands.generic.levelError"
+	// KeyTooManyNames is a selector with a second name it must match.
+	KeyTooManyNames = "commands.generic.tooManyNames"
+	// KeyDuplicateType is a selector with a second type it must match.
+	KeyDuplicateType = "commands.generic.duplicateType"
+	// KeyInvalidPlayerType is a type given to a selector that finds players only.
+	KeyInvalidPlayerType = "commands.generic.invalidPlayerType"
+	// KeyItemMissing is a hasitem that names no item.
+	KeyItemMissing = "commands.hasitem.fail.noItem"
+	// KeyItemNoLocation is a hasitem with a slot and no location.
+	KeyItemNoLocation = "commands.hasitem.fail.slotNoLocation"
+	// KeyItemData is a hasitem whose data is not a whole number it takes.
+	KeyItemData = "commands.hasitem.fail.invalidData"
+	// KeyItemQuantity is a hasitem whose quantity is not a range it takes.
+	KeyItemQuantity = "commands.hasitem.fail.invalidQuantity"
+	// keyItemSlot is a hasitem whose slot is not a range it takes.
+	keyItemSlot = "commands.hasitem.fail.invalidSlot"
+	// KeyInvalidPermission is a haspermission in another letter case than its own. BDS sends
 	// it without the word it is about.
-	keyInvalidPermission = "commands.inputpermission.set.invalidfilter"
-	// textCountZero has no key: BDS sends the words.
-	textCountZero = "Entity count cannot be 0"
+	KeyInvalidPermission = "commands.inputpermission.set.invalidfilter"
+	// TextCountZero is a selector with a count of 0. It has no key: BDS sends the words.
+	TextCountZero = "Entity count cannot be 0"
 )

@@ -1,9 +1,10 @@
-package command
+package command_test
 
 import (
 	"slices"
 	"testing"
 
+	"github.com/helix-bedrock/helix/command"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
 )
@@ -30,19 +31,21 @@ func offered(t *testing.T, pk *packet.AvailableCommands, name string, overload i
 
 // Choices reach the client as suggestions, also when lists share a name, and only they run.
 func TestChoice(t *testing.T) {
-	m := NewManager(nil)
+	m := command.NewManager(nil)
 	var got []string
-	run := func(_ Source, a Args, _ *Output) { got = append(got, a.String("mode"), a.String("home")) }
-	c, err := NewBuilder("clock", "").
-		Overload(run, Lit("set"), Choice("mode", "day", "night")).
-		Overload(run, Lit("go"), ChoiceFunc("home", func(src Source) []string { return []string{src.Name()} }).AsOptional()).
-		Overload(run, Lit("all"), Choice("mode", "on", "off")).
+	run := func(_ command.Source, a command.Args, _ *command.Output) {
+		got = append(got, a.String("mode"), a.String("home"))
+	}
+	c, err := command.NewBuilder("clock", "").
+		Overload(run, command.Lit("set"), command.Choice("mode", "day", "night")).
+		Overload(run, command.Lit("go"), command.ChoiceFunc("home", func(src command.Source) []string { return []string{src.Name()} }).AsOptional()).
+		Overload(run, command.Lit("all"), command.Choice("mode", "on", "off")).
 		Build()
 	if err != nil {
 		t.Fatal(err)
 	}
 	m.Register("a", c)
-	other, err := NewBuilder("other", "").Overload(run, Param("word", sameName(""))).Build()
+	other, err := command.NewBuilder("other", "").Overload(run, command.Param("word", sameName(""))).Build()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -80,5 +83,5 @@ func TestChoice(t *testing.T) {
 // sameName is a list with the name of a command's word.
 type sameName string
 
-func (sameName) Type() string            { return "set" }
-func (sameName) Options(Source) []string { return []string{"x", "y"} }
+func (sameName) Type() string                    { return "set" }
+func (sameName) Options(command.Source) []string { return []string{"x", "y"} }

@@ -5,11 +5,11 @@ import "strings"
 // maxJSONDepth is how deep objects and lists of a JSON argument may nest, Helix's own limit.
 const maxJSONDepth = 256
 
-// json reads a JSON argument, the rest of the line: an object, whose syntax is checked here so
+// ReadJSON reads a JSON argument, the rest of the line: an object, whose syntax is checked here so
 // that a mistake is shown at its place before anything else about the line is, as BDS does. An
 // object key that is a bare word or a whole number passes, as it does in BDS; the command reading
 // the value refuses it.
-func (sc *scanner) json() (JSON, *parseError) {
+func (sc *Scanner) ReadJSON() (JSON, *ParseError) {
 	sc.skipSpace()
 	start := sc.i
 	if err := sc.jsonRoot(); err != nil {
@@ -19,11 +19,11 @@ func (sc *scanner) json() (JSON, *parseError) {
 	if !sc.done() {
 		return "", sc.jsonError()
 	}
-	return JSON(sc.s[start:end]), nil
+	return JSON(sc.Line[start:end]), nil
 }
 
 // jsonRoot reads the whole value, an object. A list is wrong at what stands in it, as in BDS.
-func (sc *scanner) jsonRoot() *parseError {
+func (sc *Scanner) jsonRoot() *ParseError {
 	switch sc.jsonNext() {
 	case '{':
 		return sc.jsonValue(0)
@@ -34,12 +34,12 @@ func (sc *scanner) jsonRoot() *parseError {
 }
 
 // jsonValue reads one value, depth objects and lists deep.
-func (sc *scanner) jsonValue(depth int) *parseError {
+func (sc *Scanner) jsonValue(depth int) *ParseError {
 	c := sc.jsonNext()
 	switch {
 	case depth > maxJSONDepth:
 	case c == '{':
-		return sc.jsonItems('}', func() *parseError {
+		return sc.jsonItems('}', func() *ParseError {
 			if err := sc.jsonKey(); err != nil {
 				return err
 			}
@@ -50,21 +50,21 @@ func (sc *scanner) jsonValue(depth int) *parseError {
 			return sc.jsonValue(depth + 1)
 		})
 	case c == '[':
-		return sc.jsonItems(']', func() *parseError { return sc.jsonValue(depth + 1) })
-	case c == '"', c == '-', isDigit(c), isLetter(c) && sc.s[sc.i:sc.i+jsonTokenLen(sc.s[sc.i:])] != "null":
+		return sc.jsonItems(']', func() *ParseError { return sc.jsonValue(depth + 1) })
+	case c == '"', c == '-', isDigit(c), isLetter(c) && sc.Line[sc.i:sc.i+jsonTokenLen(sc.Line[sc.i:])] != "null":
 		return sc.jsonToken()
 	}
 	return sc.jsonError()
 }
 
 // jsonKey reads an object's key: a string, a word, a whole number or a range with only an end.
-func (sc *scanner) jsonKey() *parseError {
+func (sc *Scanner) jsonKey() *ParseError {
 	c := sc.jsonNext()
 	if c == 0 {
 		return sc.jsonError()
 	}
-	tok := sc.s[sc.i : sc.i+jsonTokenLen(sc.s[sc.i:])]
-	rest := sc.s[sc.i+len(tok):]
+	tok := sc.Line[sc.i : sc.i+jsonTokenLen(sc.Line[sc.i:])]
+	rest := sc.Line[sc.i+len(tok):]
 	switch {
 	case c == '"', isLetter(c):
 		return sc.jsonToken()
@@ -79,7 +79,7 @@ func (sc *scanner) jsonKey() *parseError {
 
 // jsonItems reads the opening bracket, what item reads any number of times with commas
 // between, and the closing bracket end.
-func (sc *scanner) jsonItems(end byte, item func() *parseError) *parseError {
+func (sc *Scanner) jsonItems(end byte, item func() *ParseError) *ParseError {
 	sc.i++
 	if sc.jsonNext() == end {
 		sc.i++
@@ -102,9 +102,9 @@ func (sc *scanner) jsonItems(end byte, item func() *parseError) *parseError {
 }
 
 // jsonToken reads a string, number or word; a string has to end.
-func (sc *scanner) jsonToken() *parseError {
-	n := jsonTokenLen(sc.s[sc.i:])
-	if sc.s[sc.i] == '"' && (n < 2 || sc.s[sc.i+n-1] != '"') {
+func (sc *Scanner) jsonToken() *ParseError {
+	n := jsonTokenLen(sc.Line[sc.i:])
+	if sc.Line[sc.i] == '"' && (n < 2 || sc.Line[sc.i+n-1] != '"') {
 		return sc.jsonError()
 	}
 	sc.i += n
@@ -112,23 +112,23 @@ func (sc *scanner) jsonToken() *parseError {
 }
 
 // jsonNext skips spaces and is the next character, 0 at the end of the line.
-func (sc *scanner) jsonNext() byte {
+func (sc *Scanner) jsonNext() byte {
 	if sc.done() {
 		return 0
 	}
-	return sc.s[sc.i]
+	return sc.Line[sc.i]
 }
 
 // jsonError is a syntax error at the token that comes next.
-func (sc *scanner) jsonError() *parseError {
+func (sc *Scanner) jsonError() *ParseError {
 	sc.skipSpace()
 	e := sc.syntaxAt(sc.i)
 	if c := sc.jsonNext(); c != 0 && (strings.IndexByte(`{}[],:"-!.`, c) >= 0 || isDigit(c)) {
-		e.end = e.start + jsonTokenLen(sc.s[sc.i:])
+		e.End = e.Start + jsonTokenLen(sc.Line[sc.i:])
 	} else if isLetter(c) {
 		// A wrong word is shown with what a colon joins to it.
-		if n := strings.IndexAny(sc.s[sc.i:], ` {}[],"`); n > 0 {
-			e.end = e.start + n
+		if n := strings.IndexAny(sc.Line[sc.i:], ` {}[],"`); n > 0 {
+			e.End = e.Start + n
 		}
 	}
 	return e

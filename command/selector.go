@@ -73,8 +73,8 @@ const (
 )
 
 // tokenError is a syntax error at the token starting at i.
-func (sc *scanner) tokenError(i int) *parseError {
-	return &parseError{full: sc.full, start: sc.base + i, end: sc.base + tokenEnd(sc.s, i), syntax: true}
+func (sc *Scanner) tokenError(i int) *ParseError {
+	return &ParseError{Full: sc.Full, Start: sc.Base + i, End: sc.Base + tokenEnd(sc.Line, i), Syntax: true}
 }
 
 // tokenEnd is where the token starting at i in s ends: a word or number, "@" or "~" with
@@ -143,35 +143,35 @@ func isWord(w string) bool {
 }
 
 // name reads a target's name, a word or a quoted string.
-func (sc *scanner) name() (string, int, *parseError) {
+func (sc *Scanner) name() (string, int, *ParseError) {
 	start := sc.i
-	if sc.s[start] == '"' {
+	if sc.Line[start] == '"' {
 		name, at, ok := sc.word()
 		if !ok {
 			return "", at, sc.syntaxAt(at)
 		}
 		return name, at, nil
 	}
-	n := wordLen(sc.s[start:])
-	if !isWord(sc.s[start : start+n]) {
+	n := wordLen(sc.Line[start:])
+	if !isWord(sc.Line[start : start+n]) {
 		return "", start, sc.tokenError(start)
 	}
 	sc.i += n
-	if sc.i < len(sc.s) && sc.s[sc.i] != ' ' {
+	if sc.i < len(sc.Line) && sc.Line[sc.i] != ' ' {
 		return "", start, sc.tokenError(sc.i)
 	}
-	return sc.s[start:sc.i], start, nil
+	return sc.Line[start:sc.i], start, nil
 }
 
 // selectorArgs reads a selector's arguments up to the closing bracket; the opening one has
 // been read. start is where the selector starts, for the errors about its values.
-func (sc *scanner) selectorArgs(sel *Selector, start int) *parseError {
+func (sc *Scanner) selectorArgs(sel *Selector, start int) *ParseError {
 	fault := ""
 	for {
 		sc.skipSpace()
 		at := sc.i
-		sc.i += wordLen(sc.s[at:])
-		key := strings.ToLower(sc.s[at:sc.i])
+		sc.i += wordLen(sc.Line[at:])
+		key := strings.ToLower(sc.Line[at:sc.i])
 		kind, ok := selectorArgKinds[key]
 		if !ok {
 			return sc.tokenError(at)
@@ -191,7 +191,7 @@ func (sc *scanner) selectorArgs(sel *Selector, start int) *parseError {
 			if !sc.nested(key, sel, &fault) {
 				return sc.nestedTokenError(sc.i)
 			}
-			a.Value = sc.s[from:sc.i]
+			a.Value = sc.Line[from:sc.i]
 		} else if a.Value, ok = sc.selectorValue(kind); !ok {
 			return sc.tokenError(sc.i)
 		}
@@ -214,8 +214,8 @@ func (sc *scanner) selectorArgs(sel *Selector, start int) *parseError {
 }
 
 // mark reads one character if it is c.
-func (sc *scanner) mark(c byte) bool {
-	if sc.i >= len(sc.s) || sc.s[sc.i] != c {
+func (sc *Scanner) mark(c byte) bool {
+	if sc.i >= len(sc.Line) || sc.Line[sc.i] != c {
 		return false
 	}
 	sc.i++
@@ -224,8 +224,8 @@ func (sc *scanner) mark(c byte) bool {
 
 // selectorValue reads one argument's value. When it does not fit, the scanner is left at
 // the token that is wrong.
-func (sc *scanner) selectorValue(kind selectorArgKind) (string, bool) {
-	rest := sc.s[sc.i:]
+func (sc *Scanner) selectorValue(kind selectorArgKind) (string, bool) {
+	rest := sc.Line[sc.i:]
 	switch kind.value {
 	case valueScores:
 		return sc.scoresValue()
@@ -252,7 +252,7 @@ func (sc *scanner) selectorValue(kind selectorArgKind) (string, bool) {
 		ok = isWord(w)
 	case valueType:
 		w = strings.ToLower(w)
-		ok = isWord(w) && (sc.isType == nil || sc.isType(w))
+		ok = isWord(w) && (sc.IsType == nil || sc.IsType(w))
 	case valueMode:
 		if n, err := strconv.ParseInt(w, 10, 32); err == nil {
 			w, ok = strconv.FormatInt(n, 10), n >= 0
@@ -277,12 +277,12 @@ func (sc *scanner) selectorValue(kind selectorArgKind) (string, bool) {
 }
 
 // scoresValue reads a score map.
-func (sc *scanner) scoresValue() (string, bool) {
-	rest := sc.s[sc.i:]
+func (sc *Scanner) scoresValue() (string, bool) {
+	rest := sc.Line[sc.i:]
 	if end := closingBracket(rest); end >= 0 {
 		rest = rest[:end+1]
 	}
-	if from, _ := scoresSyntax(rest); from >= 0 {
+	if from, _ := ScoresSyntax(rest); from >= 0 {
 		sc.i += from
 		return "", false
 	}
@@ -300,34 +300,34 @@ func (s Selector) check() (string, []string) {
 	}
 	for i, a := range s.Args {
 		if !selectorArgKinds[a.Key].repeat && slices.ContainsFunc(s.Args[:i], func(b SelectorArg) bool { return b.Key == a.Key }) {
-			return keyDuplicateArg, []string{a.Key}
+			return KeyDuplicateArg, []string{a.Key}
 		}
 	}
 	if m, ok := s.Arg("m"); ok && !slices.Contains(selectorModes, m.Value) {
-		return keyInvalidMode, []string{m.Value}
+		return KeyInvalidMode, []string{m.Value}
 	}
 	if c, ok := number("c"); ok && c == 0 {
-		return textCountZero, nil
+		return TextCountZero, nil
 	}
 	r, hasR := number("r")
 	rm, hasRM := number("rm")
 	if r < 0 || rm < 0 {
-		return keyRadiusNegative, nil
+		return KeyRadiusNegative, nil
 	}
 	for key, limit := range map[string]float64{
 		"rx": maxSelectorPitch, "rxm": maxSelectorPitch, "ry": maxSelectorYaw, "rym": maxSelectorYaw,
 	} {
 		if v, _ := number(key); v < -limit || v > limit {
-			return keyRotationError, nil
+			return KeyRotationError, nil
 		}
 	}
 	l, hasL := number("l")
 	lm, hasLM := number("lm")
 	if hasL && hasLM && lm > l {
-		return keyLevelError, nil
+		return KeyLevelError, nil
 	}
 	if hasR && hasRM && rm > r {
-		return keyRadiusError, nil
+		return KeyRadiusError, nil
 	}
 	// One name and one type may be asked for; any number may be ruled out.
 	names, types := 0, 0
@@ -340,21 +340,21 @@ func (s Selector) check() (string, []string) {
 		}
 	}
 	if names > 1 {
-		return keyTooManyNames, nil
+		return KeyTooManyNames, nil
 	}
 	if types > 1 {
-		return keyDuplicateType, nil
+		return KeyDuplicateType, nil
 	}
 	if _, ok := s.Arg("type"); ok && (s.Kind == "a" || s.Kind == "p") {
-		return keyInvalidPlayerType, nil
+		return KeyInvalidPlayerType, nil
 	}
 	return "", nil
 }
 
 // names gives the scanner the server's names of entity types, items and entity properties.
-func (m *matcher) names(sc *scanner) {
-	sc.isType, sc.isItem = m.isEntityType, m.isItemName
-	sc.isProperty = func(name string) bool { return inFold(m.t.options[EnumEntityProperty])(name) }
+func (m *matcher) names(sc *Scanner) {
+	sc.IsType, sc.IsItem = m.isEntityType, m.isItemName
+	sc.IsProperty = func(name string) bool { return InFold(m.t.options[EnumEntityProperty])(name) }
 }
 
 // isItemName reports whether a word is one of the items the server registered, with or

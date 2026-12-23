@@ -1,6 +1,10 @@
-package command
+package command_test
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/helix-bedrock/helix/command"
+)
 
 // TestSelectorArgs checks which selectors are read, and what is wrong with the others: the
 // token a syntax error points at, or the error's key.
@@ -21,22 +25,22 @@ func TestSelectorArgs(t *testing.T) {
 		"@e[x=hi]": "hi", "@e[x=^3]": "^3", "@e[x=~ 1]": "1", "@e[r=1e3]": "1e3", "@e[l=-1]": "-1", "@e[scores={}]": "}",
 		"@e[scores=1]": "1", "@e[hasitem={}]": "}", "@e[hasitem=1]": "1", "5": "5", "foo[a]": "[", "a,b": ",",
 
-		"@e[c=0,r=-1]": textCountZero, "@e[m=7,c=0]": keyInvalidMode, "@e[m=Survival]": keyInvalidMode,
-		"@e[x=1,x=2]": keyDuplicateArg, "@e[r=-1]": keyRadiusNegative, "@e[r=1,rm=2]": keyRadiusError,
-		"@e[ry=181]": keyRotationError, "@e[rx=-91]": keyRotationError, "@e[l=4,lm=10]": keyLevelError,
-		"@e[name=a,name=b]": keyTooManyNames, "@e[type=cow,type=pig]": keyDuplicateType, "@a[type=!cow]": keyInvalidPlayerType,
+		"@e[c=0,r=-1]": command.TextCountZero, "@e[m=7,c=0]": command.KeyInvalidMode, "@e[m=Survival]": command.KeyInvalidMode,
+		"@e[x=1,x=2]": command.KeyDuplicateArg, "@e[r=-1]": command.KeyRadiusNegative, "@e[r=1,rm=2]": command.KeyRadiusError,
+		"@e[ry=181]": command.KeyRotationError, "@e[rx=-91]": command.KeyRotationError, "@e[l=4,lm=10]": command.KeyLevelError,
+		"@e[name=a,name=b]": command.KeyTooManyNames, "@e[type=cow,type=pig]": command.KeyDuplicateType, "@a[type=!cow]": command.KeyInvalidPlayerType,
 	} {
 		sc := testScanner(line)
-		_, _, err := sc.selector()
+		_, _, err := sc.ReadSelector()
 		got := ""
 		switch {
 		case err == nil:
-		case !err.syntax:
-			got = err.key
-		case err.start == len(line):
+		case !err.Syntax:
+			got = err.Key
+		case err.Start == len(line):
 			got = "end"
 		default:
-			got = line[err.start:err.end]
+			got = line[err.Start:err.End]
 		}
 		if got != want {
 			t.Errorf("%s: %q, want %q", line, got, want)
@@ -45,12 +49,12 @@ func TestSelectorArgs(t *testing.T) {
 }
 
 // testScanner reads a line where only a few types, items and properties exist.
-func testScanner(line string) *scanner {
-	return &scanner{
-		s: line, full: line,
-		isType:     func(s string) bool { return s == "cow" || s == "pig" },
-		isItem:     inFold([]string{"apple", "minecraft:apple", "stick"}),
-		isProperty: inFold([]string{"t:b", "t:i", "t:f", "t:e"}),
+func testScanner(line string) *command.Scanner {
+	return &command.Scanner{
+		Line: line, Full: line,
+		IsType:     func(s string) bool { return s == "cow" || s == "pig" },
+		IsItem:     command.InFold([]string{"apple", "minecraft:apple", "stick"}),
+		IsProperty: command.InFold([]string{"t:b", "t:i", "t:f", "t:e"}),
 	}
 }
 
@@ -68,10 +72,10 @@ func TestSelectorNested(t *testing.T) {
 		"hasitem={item=apple,data=1..30}": "..", "hasitem={item=apple,data=!2}": "!", "hasitem={item=apple},": "]", "hasitem=[]": "]",
 		"hasitem=!{item=apple}": "!", "hasitem=[[{item=apple}]]": "[", "hasitem={item=apple,location}": "}", "hasitem={,}": ",",
 		"hasitem={item=apple,location=slot.weapon}": "slot.weapon", "hasitem=[{item=apple},]": "]",
-		"hasitem={data=1}": keyItemMissing, "hasitem={ITEM=apple}": keyItemMissing, "c=0,hasitem={slot=1}": keyItemMissing,
-		"hasitem={item=apple,slot=1}": keyItemNoLocation, "hasitem={item=apple,quantity=+3}": keyItemQuantity,
-		"hasitem={item=apple,quantity=3000000000}": keyItemQuantity, "hasitem={item=apple,data=+0}": keyItemData,
-		"hasitem={item=apple},hasitem={item=stick}": keyDuplicateArg, "hasitem={data=1},hasitem={data=1}": keyItemMissing,
+		"hasitem={data=1}": command.KeyItemMissing, "hasitem={ITEM=apple}": command.KeyItemMissing, "c=0,hasitem={slot=1}": command.KeyItemMissing,
+		"hasitem={item=apple,slot=1}": command.KeyItemNoLocation, "hasitem={item=apple,quantity=+3}": command.KeyItemQuantity,
+		"hasitem={item=apple,quantity=3000000000}": command.KeyItemQuantity, "hasitem={item=apple,data=+0}": command.KeyItemData,
+		"hasitem={item=apple},hasitem={item=stick}": command.KeyDuplicateArg, "hasitem={data=1},hasitem={data=1}": command.KeyItemMissing,
 
 		"has_property={t:b=true}": "", "has_property={T:b=!false,t:i=3}": "", "has_property={t:b = ! false , t:i = 1..5 }": "",
 		"has_property={t:f=1.5}": "", "has_property={t:f=..1.4}": "", "has_property={t:f=1..1.6}": "", "has_property={t:f=1.0 .. 2.0}": "",
@@ -83,18 +87,18 @@ func TestSelectorNested(t *testing.T) {
 
 		"haspermission={camera=enabled,move_left=disabled}": "", "haspermission={foo=enabled}": "foo", "haspermission={camera=maybe}": "maybe",
 		"haspermission={camera=!enabled}": "!", "haspermission={}": "}", "haspermission={camera=\"enabled\"}": "\"enabled\"",
-		"haspermission=[{camera=enabled}]": "[", "c=0,haspermission={Camera=enabled}": keyInvalidPermission, "haspermission={camera=Enabled}": keyInvalidPermission,
+		"haspermission=[{camera=enabled}]": "[", "c=0,haspermission={Camera=enabled}": command.KeyInvalidPermission, "haspermission={camera=Enabled}": command.KeyInvalidPermission,
 	} {
 		line := "@e[" + args + "]"
 		sc := testScanner(line)
-		_, _, err := sc.selector()
+		_, _, err := sc.ReadSelector()
 		got := ""
 		switch {
 		case err == nil:
-		case !err.syntax:
-			got = err.key
+		case !err.Syntax:
+			got = err.Key
 		default:
-			got = line[err.start:err.end]
+			got = line[err.Start:err.End]
 		}
 		if got != want {
 			t.Errorf("%s: %q, want %q", line, got, want)

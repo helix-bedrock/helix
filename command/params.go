@@ -70,7 +70,7 @@ func (p Position) Resolve(src Source) mgl32.Vec3 {
 	at := src.Position()
 	if p.X.Local {
 		yaw, pitch := src.Rotation()
-		return localOffset(at, yaw, pitch, p.X.Value, p.Y.Value, p.Z.Value)
+		return LocalOffset(at, yaw, pitch, p.X.Value, p.Y.Value, p.Z.Value)
 	}
 	return mgl32.Vec3{coordAt(p.X, at[0]), coordAt(p.Y, at[1]), coordAt(p.Z, at[2])}
 }
@@ -83,8 +83,8 @@ func coordAt(c Coord, from float32) float32 {
 	return float32(c.Value)
 }
 
-// localOffset moves left, up and forward from a point by where it looks, as ^ does.
-func localOffset(at mgl32.Vec3, yaw, pitch float32, left, up, forward float64) mgl32.Vec3 {
+// LocalOffset moves left, up and forward from a point by where it looks, as ^ does.
+func LocalOffset(at mgl32.Vec3, yaw, pitch float32, left, up, forward float64) mgl32.Vec3 {
 	y, p := float64(yaw)*math.Pi/180, float64(pitch)*math.Pi/180
 	fwd := mgl32.Vec3{float32(-math.Sin(y) * math.Cos(p)), float32(-math.Sin(p)), float32(math.Cos(y) * math.Cos(p))}
 	upv := mgl32.Vec3{float32(-math.Sin(y) * math.Sin(p)), float32(math.Cos(p)), float32(math.Cos(y) * math.Sin(p))}

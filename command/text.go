@@ -25,51 +25,51 @@ func numeric(w string) bool {
 }
 
 // syntaxSpan is a syntax error at the characters from start to before end.
-func (sc *scanner) syntaxSpan(start, end int) *parseError {
-	return &parseError{full: sc.full, start: sc.base + start, end: sc.base + end, syntax: true}
+func (sc *Scanner) syntaxSpan(start, end int) *ParseError {
+	return &ParseError{Full: sc.Full, Start: sc.Base + start, End: sc.Base + end, Syntax: true}
 }
 
 // syntaxToken is a syntax error at the token from start: one character that always stands
 // alone, else all up to the next space.
-func (sc *scanner) syntaxToken(start int) *parseError {
-	alone := start < len(sc.s) && strings.IndexByte(standAlone, sc.s[start]) >= 0
-	coordinate := alone && (sc.s[start] == '~' || sc.s[start] == '^') && start+1 < len(sc.s) && numeric(strings.Fields(sc.s[start+1:] + " x")[0])
+func (sc *Scanner) syntaxToken(start int) *ParseError {
+	alone := start < len(sc.Line) && strings.IndexByte(standAlone, sc.Line[start]) >= 0
+	coordinate := alone && (sc.Line[start] == '~' || sc.Line[start] == '^') && start+1 < len(sc.Line) && numeric(strings.Fields(sc.Line[start+1:] + " x")[0])
 	if alone && !coordinate {
 		return sc.syntaxSpan(start, start+1)
 	}
 	return sc.syntaxAt(start)
 }
 
-// text reads a string argument: a word or quoted text.
-func (sc *scanner) text() (string, *parseError) {
+// ReadText reads a string argument: a word or quoted text.
+func (sc *Scanner) ReadText() (string, *ParseError) {
 	sc.skipSpace()
 	start := sc.i
-	if start >= len(sc.s) {
+	if start >= len(sc.Line) {
 		return "", sc.syntaxAt(start)
 	}
-	if sc.s[start] == '"' {
+	if sc.Line[start] == '"' {
 		w, _, ok := sc.word()
 		switch {
 		case !ok:
 			return "", sc.syntaxAt(start)
-		case sc.i < len(sc.s) && sc.s[sc.i] != ' ':
+		case sc.i < len(sc.Line) && sc.Line[sc.i] != ' ':
 			return "", sc.syntaxToken(sc.i)
 		}
 		return w, nil
 	}
-	if sc.s[start] == '*' {
+	if sc.Line[start] == '*' {
 		sc.i++
 	}
-	for sc.i < len(sc.s) && sc.s[start] != '*' && (wordByte(sc.s[sc.i]) || sc.s[sc.i] == ':' && sc.i > start) {
+	for sc.i < len(sc.Line) && sc.Line[start] != '*' && (wordByte(sc.Line[sc.i]) || sc.Line[sc.i] == ':' && sc.i > start) {
 		sc.i++
 	}
-	w := sc.s[start:sc.i]
+	w := sc.Line[start:sc.i]
 	switch {
 	case w == "":
 		return "", sc.syntaxToken(start)
 	case w == "-" || numeric(w):
 		return "", sc.syntaxSpan(start, sc.i)
-	case sc.i < len(sc.s) && sc.s[sc.i] != ' ':
+	case sc.i < len(sc.Line) && sc.Line[sc.i] != ' ':
 		return "", sc.syntaxToken(sc.i)
 	}
 	return w, nil

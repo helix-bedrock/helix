@@ -123,7 +123,7 @@ const propertyKey = "property"
 // nested reads the value of a selector argument in braces into sel. When it does not fit,
 // the scanner is left at the token that is wrong. fault is the first error about the
 // values, reported once the whole selector is read.
-func (sc *scanner) nested(key string, sel *Selector, fault *string) bool {
+func (sc *Scanner) nested(key string, sel *Selector, fault *string) bool {
 	switch key {
 	case "hasitem":
 		if !sc.mark('[') {
@@ -150,7 +150,7 @@ func (sc *scanner) nested(key string, sel *Selector, fault *string) bool {
 }
 
 // entries reads {one,two,...}, calling entry at the start of each.
-func (sc *scanner) entries(entry func() bool) bool {
+func (sc *Scanner) entries(entry func() bool) bool {
 	if !sc.mark('{') {
 		return false
 	}
@@ -170,8 +170,8 @@ func (sc *scanner) entries(entry func() bool) bool {
 }
 
 // listed reads one word if ok takes it.
-func (sc *scanner) listed(ok func(string) bool) (string, bool) {
-	w := sc.s[sc.i : sc.i+wordLen(sc.s[sc.i:])]
+func (sc *Scanner) listed(ok func(string) bool) (string, bool) {
+	w := sc.Line[sc.i : sc.i+wordLen(sc.Line[sc.i:])]
 	if w == "" || !ok(w) {
 		return "", false
 	}
@@ -179,15 +179,15 @@ func (sc *scanner) listed(ok func(string) bool) (string, bool) {
 	return w, true
 }
 
-// inFold is a test for the words of list in any letter case.
-func inFold(list []string) func(string) bool {
+// InFold is a test for the words of list in any letter case.
+func InFold(list []string) func(string) bool {
 	return func(w string) bool {
 		return slices.ContainsFunc(list, func(s string) bool { return strings.EqualFold(s, w) })
 	}
 }
 
 // equals reads the "=" after a key.
-func (sc *scanner) equals() bool {
+func (sc *Scanner) equals() bool {
 	sc.skipSpace()
 	if !sc.mark('=') {
 		return false
@@ -197,7 +197,7 @@ func (sc *scanner) equals() bool {
 }
 
 // not reads a "!".
-func (sc *scanner) not() bool {
+func (sc *Scanner) not() bool {
 	if !sc.mark('!') {
 		return false
 	}
@@ -214,10 +214,10 @@ func blame(fault *string, key string) {
 
 // itemFilter reads one {item=...}. A key in another letter case than its own is read and
 // then not used, as BDS does.
-func (sc *scanner) itemFilter(sel *Selector, fault *string) bool {
+func (sc *Scanner) itemFilter(sel *Selector, fault *string) bool {
 	var f ItemFilter
 	ok := sc.entries(func() bool {
-		key, ok := sc.listed(inFold(itemFilterKeys))
+		key, ok := sc.listed(InFold(itemFilterKeys))
 		if !ok || !sc.equals() {
 			return false
 		}
@@ -228,12 +228,12 @@ func (sc *scanner) itemFilter(sel *Selector, fault *string) bool {
 		problem := ""
 		switch strings.ToLower(key) {
 		case "item":
-			into.Item, ok = sc.listed(func(w string) bool { return isWord(w) && (sc.isItem == nil || sc.isItem(strings.ToLower(w))) })
+			into.Item, ok = sc.listed(func(w string) bool { return isWord(w) && (sc.IsItem == nil || sc.IsItem(strings.ToLower(w))) })
 			if into.Item = strings.ToLower(into.Item); !strings.Contains(into.Item, ":") {
 				into.Item = "minecraft:" + into.Item
 			}
 		case "location":
-			into.Location, ok = sc.listed(inFold(vanillaEnums[EnumEquipmentSlot]))
+			into.Location, ok = sc.listed(InFold(vanillaEnums[EnumEquipmentSlot]))
 			into.Location = strings.ToLower(into.Location)
 		case "data":
 			var text string
@@ -241,10 +241,10 @@ func (sc *scanner) itemFilter(sel *Selector, fault *string) bool {
 			text, ok = sc.wholeNumber()
 			into.HasData = true
 			if into.Data, fits = selectorInt(text); !fits {
-				problem = keyItemData
+				problem = KeyItemData
 			}
 		case "quantity":
-			into.Quantity, problem, ok = sc.span(keyItemQuantity)
+			into.Quantity, problem, ok = sc.span(KeyItemQuantity)
 		case "slot":
 			into.Slot, problem, ok = sc.span(keyItemSlot)
 		}
@@ -260,17 +260,17 @@ func (sc *scanner) itemFilter(sel *Selector, fault *string) bool {
 	case !ok:
 		return false
 	case f.Item == "":
-		blame(fault, keyItemMissing)
+		blame(fault, KeyItemMissing)
 	case f.Slot.Set && f.Location == "":
-		blame(fault, keyItemNoLocation)
+		blame(fault, KeyItemNoLocation)
 	}
 	sel.Items = append(sel.Items, f)
 	return true
 }
 
 // wholeNumber reads a whole number, which ".." may follow.
-func (sc *scanner) wholeNumber() (string, bool) {
-	rest := sc.s[sc.i:]
+func (sc *Scanner) wholeNumber() (string, bool) {
+	rest := sc.Line[sc.i:]
 	n := digitsLen(rest)
 	if n == 0 || wordLen(rest[n:]) > 0 && !strings.HasPrefix(rest[n:], "..") {
 		return "", false
@@ -302,9 +302,9 @@ func selectorInt(s string) (int32, bool) {
 }
 
 // dots reads a "..".
-func (sc *scanner) dots() bool {
+func (sc *Scanner) dots() bool {
 	sc.skipSpace()
-	if !strings.HasPrefix(sc.s[sc.i:], "..") {
+	if !strings.HasPrefix(sc.Line[sc.i:], "..") {
 		return false
 	}
 	sc.i += len("..")
@@ -313,12 +313,12 @@ func (sc *scanner) dots() bool {
 }
 
 // atEntryEnd reports whether the scanner is at the end of an entry in braces.
-func (sc *scanner) atEntryEnd() bool {
-	return sc.i < len(sc.s) && (sc.s[sc.i] == '}' || sc.s[sc.i] == ',')
+func (sc *Scanner) atEntryEnd() bool {
+	return sc.i < len(sc.Line) && (sc.Line[sc.i] == '}' || sc.Line[sc.i] == ',')
 }
 
 // span reads a range of whole numbers. problem is invalid when a number is none BDS takes.
-func (sc *scanner) span(invalid string) (s Span, problem string, ok bool) {
+func (sc *Scanner) span(invalid string) (s Span, problem string, ok bool) {
 	s = Span{Min: math.MinInt32, Max: math.MaxInt32, Not: sc.not(), Set: true}
 	end := func(into *int32) bool {
 		text, ok := sc.wholeNumber()
@@ -348,8 +348,8 @@ func (sc *scanner) span(invalid string) (s Span, problem string, ok bool) {
 }
 
 // propertyFilter reads one entry of has_property.
-func (sc *scanner) propertyFilter(sel *Selector) bool {
-	known := func(w string) bool { return isWord(w) && (sc.isProperty == nil || sc.isProperty(w)) }
+func (sc *Scanner) propertyFilter(sel *Selector) bool {
+	known := func(w string) bool { return isWord(w) && (sc.IsProperty == nil || sc.IsProperty(w)) }
 	name, ok := sc.listed(func(w string) bool { return strings.EqualFold(w, propertyKey) || known(w) })
 	if !ok || !sc.equals() {
 		return false
@@ -371,15 +371,15 @@ func (sc *scanner) propertyFilter(sel *Selector) bool {
 
 // propertyValue reads the value a property must have: a quoted text, true or false, a
 // number or a range.
-func (sc *scanner) propertyValue(f *PropertyFilter) bool {
-	rest := sc.s[sc.i:]
+func (sc *Scanner) propertyValue(f *PropertyFilter) bool {
+	rest := sc.Line[sc.i:]
 	if rest != "" && rest[0] == '"' {
 		f.Test = PropertyText
 		var ok bool
 		f.Text, _, ok = sc.word()
 		return ok
 	}
-	if w, ok := sc.listed(inFold([]string{"true", "false"})); ok {
+	if w, ok := sc.listed(InFold([]string{"true", "false"})); ok {
 		// In another letter case it is read, but no property has it.
 		f.Test, f.On = PropertyBool, w == "true"
 		if w != "true" && w != "false" {
@@ -405,14 +405,14 @@ func (sc *scanner) propertyValue(f *PropertyFilter) bool {
 
 // propertyNumber reads one end of a number range. A whole number too big for 32 bits leaves
 // the end open, as BDS does. Right after a number with a point, ".." is no range.
-func (sc *scanner) propertyNumber(f *PropertyFilter, into *float64) bool {
+func (sc *Scanner) propertyNumber(f *PropertyFilter, into *float64) bool {
 	if text, ok := sc.wholeNumber(); ok {
 		if v, err := strconv.ParseInt(text, 10, 32); err == nil {
 			*into = float64(v)
 		}
 		return true
 	}
-	rest := sc.s[sc.i:]
+	rest := sc.Line[sc.i:]
 	n := digitsLen(rest)
 	if n == 0 || numberLen(rest) != wordLen(rest) {
 		return false
@@ -428,17 +428,17 @@ func (sc *scanner) propertyNumber(f *PropertyFilter, into *float64) bool {
 }
 
 // permissionFilter reads one entry of haspermission.
-func (sc *scanner) permissionFilter(sel *Selector, fault *string) bool {
-	name, ok := sc.listed(inFold(inputPermissions))
+func (sc *Scanner) permissionFilter(sel *Selector, fault *string) bool {
+	name, ok := sc.listed(InFold(inputPermissions))
 	if !ok || !sc.equals() {
 		return false
 	}
-	state, ok := sc.listed(inFold([]string{permissionEnabled, permissionDisabled}))
+	state, ok := sc.listed(InFold([]string{permissionEnabled, permissionDisabled}))
 	if !ok {
 		return false
 	}
 	if !slices.Contains(inputPermissions, name) || state != permissionEnabled && state != permissionDisabled {
-		blame(fault, keyInvalidPermission)
+		blame(fault, KeyInvalidPermission)
 	}
 	sel.Permissions = append(sel.Permissions, PermissionFilter{Name: name, Enabled: state == permissionEnabled})
 	return true
@@ -446,14 +446,14 @@ func (sc *scanner) permissionFilter(sel *Selector, fault *string) bool {
 
 // nestedTokenError is a syntax error at the token in braces starting at i, where a quoted
 // text is one token and so is "..".
-func (sc *scanner) nestedTokenError(i int) *parseError {
+func (sc *Scanner) nestedTokenError(i int) *ParseError {
 	e := sc.tokenError(i)
-	switch rest := sc.s[min(i, len(sc.s)):]; {
+	switch rest := sc.Line[min(i, len(sc.Line)):]; {
 	case strings.HasPrefix(rest, ".."):
-		e.end = sc.base + i + len("..")
+		e.End = sc.Base + i + len("..")
 	case strings.HasPrefix(rest, `"`):
 		if end := strings.IndexByte(rest[1:], '"'); end >= 0 {
-			e.end = sc.base + i + end + 2
+			e.End = sc.Base + i + end + 2
 		}
 	}
 	return e

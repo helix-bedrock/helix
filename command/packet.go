@@ -21,10 +21,10 @@ type listBuilder struct {
 	chainWords map[string]uint32
 }
 
-// argTypeCommandLine is the argument type BDS 1.26.70 sends for a whole command typed as an
+// ArgTypeCommandLine is the argument type BDS 1.26.70 sends for a whole command typed as an
 // argument (/execute run). The protocol library's list of argument types ends three short of
 // 1.26.70's, so its command type is not this one.
-const argTypeCommandLine = 0x5a
+const ArgTypeCommandLine = 0x5a
 
 // levelsSuffix is what follows a Levels number.
 const levelsSuffix = "l"
@@ -104,7 +104,7 @@ var argTypes = map[kind]uint32{
 	kindInt: protocol.CommandArgTypeInt, kindFloat: protocol.CommandArgTypeFloat, kindString: protocol.CommandArgTypeString,
 	kindText: protocol.CommandArgTypeMessage, kindJSON: protocol.CommandArgTypeJSON, kindPosition: protocol.CommandArgTypePosition,
 	kindBlockPosition: protocol.CommandArgTypeBlockPosition, kindTargets: protocol.CommandArgTypeTarget,
-	kindRelativeFloat: protocol.CommandArgTypeRValue, kindCommandLine: argTypeCommandLine,
+	kindRelativeFloat: protocol.CommandArgTypeRValue, kindCommandLine: ArgTypeCommandLine,
 	kindScoreHolders: protocol.CommandArgTypeWildcardTarget, kindOperator: protocol.CommandArgTypeOperator,
 	kindCompare: protocol.CommandArgTypeCompareOperator, kindWildcardInt: protocol.CommandArgTypeWildcardInt,
 	kindBlockStates: protocol.CommandArgTypeBlockStates, kindRange: protocol.CommandArgTypeIntegerRange,
@@ -120,7 +120,7 @@ func (b *listBuilder) param(m *Manager, t *table, src Source, p param, chain uin
 		out.Options = protocol.ParamOptionAsChainedCommand
 	case kindCommandLine:
 		// BDS marks its command argument as one with a semantic constraint.
-		out.Type = protocol.CommandArgValid | argTypeCommandLine
+		out.Type = protocol.CommandArgValid | ArgTypeCommandLine
 		out.Options = protocol.ParamOptionHasSemanticConstraint
 	case kindBool:
 		out.Type = protocol.CommandArgValid | protocol.CommandArgEnum | b.enum(EnumBoolean, []string{"true", "false"})

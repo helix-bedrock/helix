@@ -1,10 +1,11 @@
-package command
+package command_test
 
 import (
 	"slices"
 	"strings"
 	"testing"
 
+	"github.com/helix-bedrock/helix/command"
 	"github.com/helix-bedrock/protocol"
 )
 
@@ -15,20 +16,20 @@ type chainWord string
 func (chainWord) Type() string { return "Option_Test" }
 
 // Options are the words.
-func (chainWord) Options(Source) []string { return []string{"as", "if"} }
+func (chainWord) Options(command.Source) []string { return []string{"as", "if"} }
 
 // chainAs is "/chain as|if <who> <chain>": it notes the selector and runs the rest.
 type chainAs struct {
 	// Sub is the first word.
 	Sub chainWord
 	// Who is the selector, left unresolved.
-	Who Targets
+	Who command.Targets
 	// Chain is the rest.
-	Chain Chain
+	Chain command.Chain
 }
 
 // Run notes the selector and runs the rest.
-func (c chainAs) Run(src Source, out *Output) {
+func (c chainAs) Run(src command.Source, out *command.Output) {
 	out.Print("as " + c.Who.Selector.String())
 	if c.Chain.Next != nil {
 		c.Chain.Next.Run(src, out)
@@ -38,25 +39,25 @@ func (c chainAs) Run(src Source, out *Output) {
 // chainRun is "/chain run <command>": it runs the command.
 type chainRun struct {
 	// Run_ is the word "run".
-	Run_ Literal `cmd:"run"`
+	Run_ command.Literal `cmd:"run"`
 	// Command is the command to run.
-	Command CommandLine
+	Command command.CommandLine
 }
 
 // Run runs the command.
-func (c chainRun) Run(src Source, out *Output) { out.Append(c.Command.Run(src)) }
+func (c chainRun) Run(src command.Source, out *command.Output) { out.Append(c.Command.Run(src)) }
 
 // TestChain reads a chained command: the rest of the line against the same overloads,
 // selectors left unresolved, and a command line checked as it is read and run later.
 func TestChain(t *testing.T) {
-	m := NewManager(nil)
-	if err := m.Add("minecraft", Spec{Name: "time", Overloads: []Runnable{setTime{}}}); err != nil {
+	m := command.NewManager(nil)
+	if err := m.Add("minecraft", command.Spec{Name: "time", Overloads: []command.Runnable{setTime{}}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := m.Add("minecraft", Spec{Name: "chain", Overloads: []Runnable{chainAs{}, chainRun{}}}); err != nil {
+	if err := m.Add("minecraft", command.Spec{Name: "chain", Overloads: []command.Runnable{chainAs{}, chainRun{}}}); err != nil {
 		t.Fatal(err)
 	}
-	src := &testSource{perm: Owner}
+	src := &testSource{perm: command.Owner}
 	out := m.Execute(src, "/chain as @e[type=cow] if nobody run time set 5")
 	lines := make([]string, 0, len(out.Messages()))
 	for _, msg := range out.Messages() {
@@ -71,23 +72,23 @@ func TestChain(t *testing.T) {
 
 	// The command after run is checked with the rest of the line: an error points into it.
 	out = m.Execute(src, "/chain as @a run time set x")
-	if msg := out.Messages(); len(msg) != 1 || msg[0].Text != keySyntax || !slices.Equal(msg[0].Params, []string{" time set ", "x", ""}) {
+	if msg := out.Messages(); len(msg) != 1 || msg[0].Text != command.KeySyntax || !slices.Equal(msg[0].Params, []string{" time set ", "x", ""}) {
 		t.Errorf("bad number after run: %+v", msg)
 	}
 	out = m.Execute(src, "/chain as @a run nothing")
-	if msg := out.Messages(); len(msg) != 1 || msg[0].Text != keySyntax || msg[0].Params[1] != "nothing" {
+	if msg := out.Messages(); len(msg) != 1 || msg[0].Text != command.KeySyntax || msg[0].Params[1] != "nothing" {
 		t.Errorf("unknown command after run: %+v", msg)
 	}
 	out = m.Execute(src, "/chain as @a")
-	if msg := out.Messages(); len(msg) != 1 || msg[0].Text != keySyntax {
+	if msg := out.Messages(); len(msg) != 1 || msg[0].Text != command.KeySyntax {
 		t.Errorf("chain left out: %+v", msg)
 	}
 	// A command the source may not run is unknown after run too.
-	if err := m.Add("minecraft", Spec{Name: "secret", Permission: Admin, Overloads: []Runnable{setTime{}}}); err != nil {
+	if err := m.Add("minecraft", command.Spec{Name: "secret", Permission: command.Admin, Overloads: []command.Runnable{setTime{}}}); err != nil {
 		t.Fatal(err)
 	}
-	out = m.Execute(&testSource{perm: GameDirectors}, "/chain run secret set 1")
-	if msg := out.Messages(); len(msg) != 1 || msg[0].Text != keySyntax {
+	out = m.Execute(&testSource{perm: command.GameDirectors}, "/chain run secret set 1")
+	if msg := out.Messages(); len(msg) != 1 || msg[0].Text != command.KeySyntax {
 		t.Errorf("command above the source's level after run: %+v", msg)
 	}
 }
@@ -95,11 +96,11 @@ func TestChain(t *testing.T) {
 // TestChainPacket sends a chained command as BDS sends /execute: chaining overloads, the
 // chained argument pointing at the command's subcommand set, and each first word in it.
 func TestChainPacket(t *testing.T) {
-	m := NewManager(nil)
-	if err := m.Add("minecraft", Spec{Name: "chain", Overloads: []Runnable{chainAs{}, chainRun{}}}); err != nil {
+	m := command.NewManager(nil)
+	if err := m.Add("minecraft", command.Spec{Name: "chain", Overloads: []command.Runnable{chainAs{}, chainRun{}}}); err != nil {
 		t.Fatal(err)
 	}
-	pk := m.Packet(&testSource{perm: Owner})
+	pk := m.Packet(&testSource{perm: command.Owner})
 	if len(pk.Commands) != 1 || !slices.Equal(pk.Commands[0].ChainedSubcommandOffsets, []uint32{0}) {
 		t.Fatalf("commands: %+v", pk.Commands)
 	}
@@ -122,7 +123,7 @@ func TestChainPacket(t *testing.T) {
 	if p := as.Parameters[2]; p.Type != protocol.CommandArgValid|protocol.CommandArgTypeChainedCommand || p.Options != protocol.ParamOptionAsChainedCommand {
 		t.Errorf("chained argument: %+v", p)
 	}
-	if p := run.Parameters[1]; p.Type != protocol.CommandArgValid|argTypeCommandLine || p.Options != protocol.ParamOptionHasSemanticConstraint {
+	if p := run.Parameters[1]; p.Type != protocol.CommandArgValid|command.ArgTypeCommandLine || p.Options != protocol.ParamOptionHasSemanticConstraint {
 		t.Errorf("command argument: %+v", p)
 	}
 }

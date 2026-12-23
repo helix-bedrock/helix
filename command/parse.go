@@ -68,90 +68,98 @@ func (s Selector) String() string {
 // selectorKinds are the selectors BDS knows.
 var selectorKinds = []string{"a", "p", "r", "e", "s", "initiator"}
 
-// parseError is why an overload did not fit, at a place in the line.
-type parseError struct {
-	full       string
-	start, end int
-	// syntax errors show where the line went wrong; others show key and params.
-	syntax bool
-	key    string
-	params []string
+// ParseError is why an overload did not fit, at a place in the line.
+type ParseError struct {
+	// Full is the whole line.
+	Full string
+	// Start and End are where in Full the part the error is about begins and ends.
+	Start, End int
+	// Syntax is set for an error that shows where the line went wrong; others show Key and
+	// Params.
+	Syntax bool
+	// Key is the message of an error that is no syntax error.
+	Key string
+	// Params are the values Key's message shows.
+	Params []string
 }
 
 // syntaxContext is how many characters of the line a syntax error shows before and after
 // the token that failed, as BDS cuts them.
 const syntaxContext = 10
 
-// report writes the error as BDS words it.
-func (e *parseError) report(out *Output) {
-	if e.syntax {
-		end := min(max(e.end, e.start), len(e.full))
-		start := min(e.start, end)
-		before, after := e.full[max(start-syntaxContext, 0):start], e.full[end:min(end+syntaxContext, len(e.full))]
-		out.Fail(keySyntax, before, e.full[start:end], after)
+// Report writes the error as BDS words it.
+func (e *ParseError) Report(out *Output) {
+	if e.Syntax {
+		end := min(max(e.End, e.Start), len(e.Full))
+		start := min(e.Start, end)
+		before, after := e.Full[max(start-syntaxContext, 0):start], e.Full[end:min(end+syntaxContext, len(e.Full))]
+		out.Fail(KeySyntax, before, e.Full[start:end], after)
 		return
 	}
-	out.Fail(e.key, e.params...)
+	out.Fail(e.Key, e.Params...)
 }
 
-// scanner reads arguments off a line.
-type scanner struct {
-	s string
+// Scanner reads arguments off a line.
+type Scanner struct {
+	// Line is the text that is read.
+	Line string
+	// i is where in Line the next argument is read.
 	i int
-	// base is where s starts in the full line, for errors.
-	base int
-	full string
-	// isType reports whether a word is an entity type, for a selector's type; nil takes any.
-	isType func(string) bool
-	// isItem and isProperty do the same for a selector's hasitem and has_property.
-	isItem, isProperty func(string) bool
+	// Base is where Line starts in Full.
+	Base int
+	// Full is the whole line Line is a part of, which errors show.
+	Full string
+	// IsType reports whether a word is an entity type, for a selector's type; nil takes any.
+	IsType func(string) bool
+	// IsItem and IsProperty do the same for a selector's hasitem and has_property.
+	IsItem, IsProperty func(string) bool
 }
 
-func (sc *scanner) skipSpace() {
-	for sc.i < len(sc.s) && sc.s[sc.i] == ' ' {
+func (sc *Scanner) skipSpace() {
+	for sc.i < len(sc.Line) && sc.Line[sc.i] == ' ' {
 		sc.i++
 	}
 }
 
-func (sc *scanner) done() bool {
+func (sc *Scanner) done() bool {
 	sc.skipSpace()
-	return sc.i >= len(sc.s)
+	return sc.i >= len(sc.Line)
 }
 
 // syntaxAt is a syntax error at the token from start.
-func (sc *scanner) syntaxAt(start int) *parseError {
+func (sc *Scanner) syntaxAt(start int) *ParseError {
 	end := start
-	for end < len(sc.s) && sc.s[end] != ' ' {
+	for end < len(sc.Line) && sc.Line[end] != ' ' {
 		end++
 	}
-	return &parseError{full: sc.full, start: sc.base + start, end: sc.base + end, syntax: true}
+	return &ParseError{Full: sc.Full, Start: sc.Base + start, End: sc.Base + end, Syntax: true}
 }
 
 // failAt is a value error at start.
-func (sc *scanner) failAt(start int, key string, params ...string) *parseError {
-	return &parseError{full: sc.full, start: sc.base + start, end: sc.base + start, key: key, params: params}
+func (sc *Scanner) failAt(start int, key string, params ...string) *ParseError {
+	return &ParseError{Full: sc.Full, Start: sc.Base + start, End: sc.Base + start, Key: key, Params: params}
 }
 
 // word reads one word, or a quoted string with \" and \\ escapes.
-func (sc *scanner) word() (string, int, bool) {
+func (sc *Scanner) word() (string, int, bool) {
 	sc.skipSpace()
 	start := sc.i
-	if sc.i >= len(sc.s) {
+	if sc.i >= len(sc.Line) {
 		return "", start, false
 	}
-	if sc.s[sc.i] != '"' {
-		for sc.i < len(sc.s) && sc.s[sc.i] != ' ' {
+	if sc.Line[sc.i] != '"' {
+		for sc.i < len(sc.Line) && sc.Line[sc.i] != ' ' {
 			sc.i++
 		}
-		return sc.s[start:sc.i], start, true
+		return sc.Line[start:sc.i], start, true
 	}
 	var b strings.Builder
-	for sc.i++; sc.i < len(sc.s); sc.i++ {
-		c := sc.s[sc.i]
+	for sc.i++; sc.i < len(sc.Line); sc.i++ {
+		c := sc.Line[sc.i]
 		switch {
-		case c == '\\' && sc.i+1 < len(sc.s):
+		case c == '\\' && sc.i+1 < len(sc.Line):
 			sc.i++
-			b.WriteByte(sc.s[sc.i])
+			b.WriteByte(sc.Line[sc.i])
 		case c == '"':
 			sc.i++
 			return b.String(), start, true
@@ -165,25 +173,25 @@ func (sc *scanner) word() (string, int, bool) {
 
 // token is the next token of a block states argument: a quoted string (with its quotes), a run
 // of letters, digits, _, - and ., or one other character. It is empty at the end of the line.
-func (sc *scanner) token() (tok string, start int) {
+func (sc *Scanner) token() (tok string, start int) {
 	sc.skipSpace()
 	start = sc.i
-	if start >= len(sc.s) {
+	if start >= len(sc.Line) {
 		return "", start
 	}
-	if sc.s[start] == '"' {
-		if end := strings.IndexByte(sc.s[start+1:], '"'); end >= 0 {
+	if sc.Line[start] == '"' {
+		if end := strings.IndexByte(sc.Line[start+1:], '"'); end >= 0 {
 			sc.i = start + end + 2
-			return sc.s[start:sc.i], start
+			return sc.Line[start:sc.i], start
 		}
 	}
-	for sc.i < len(sc.s) && stateChar(sc.s[sc.i]) {
+	for sc.i < len(sc.Line) && stateChar(sc.Line[sc.i]) {
 		sc.i++
 	}
 	if sc.i == start {
 		sc.i++
 	}
-	return sc.s[start:sc.i], start
+	return sc.Line[start:sc.i], start
 }
 
 // stateChar reports whether c can be in an unquoted word of a block states argument.
@@ -191,12 +199,12 @@ func stateChar(c byte) bool {
 	return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '_' || c == '-' || c == '.'
 }
 
-// blockStates reads a BlockStates argument: [], or ["name"=value,...] with each value a
+// ReadBlockStates reads a BlockStates argument: [], or ["name"=value,...] with each value a
 // quoted string, a whole number, true or false.
-func (sc *scanner) blockStates() (BlockStates, *parseError) {
-	fail := func(tok string, start int) (BlockStates, *parseError) {
+func (sc *Scanner) ReadBlockStates() (BlockStates, *ParseError) {
+	fail := func(tok string, start int) (BlockStates, *ParseError) {
 		e := sc.syntaxAt(start)
-		e.end = e.start + len(tok)
+		e.End = e.Start + len(tok)
 		return nil, e
 	}
 	if tok, at := sc.token(); tok != "[" {
@@ -255,17 +263,17 @@ func stateValue(tok string) (any, bool) {
 	return int32(v), err == nil
 }
 
-// coord reads one coordinate. Coordinates may touch: "~~1~".
-func (sc *scanner) coord() (Coord, int, bool) {
-	if sc.i >= len(sc.s) || sc.s[sc.i] != '~' && sc.s[sc.i] != '^' {
+// ReadCoord reads one coordinate. Coordinates may touch: "~~1~".
+func (sc *Scanner) ReadCoord() (Coord, int, bool) {
+	if sc.i >= len(sc.Line) || sc.Line[sc.i] != '~' && sc.Line[sc.i] != '^' {
 		sc.skipSpace()
 	}
 	start := sc.i
-	if sc.i >= len(sc.s) {
+	if sc.i >= len(sc.Line) {
 		return Coord{}, start, false
 	}
 	var c Coord
-	switch sc.s[sc.i] {
+	switch sc.Line[sc.i] {
 	case '~':
 		c.Relative = true
 		sc.i++
@@ -274,10 +282,10 @@ func (sc *scanner) coord() (Coord, int, bool) {
 		sc.i++
 	}
 	numStart := sc.i
-	for sc.i < len(sc.s) && strings.IndexByte("0123456789.-+", sc.s[sc.i]) >= 0 {
+	for sc.i < len(sc.Line) && strings.IndexByte("0123456789.-+", sc.Line[sc.i]) >= 0 {
 		sc.i++
 	}
-	if num := sc.s[numStart:sc.i]; num != "" {
+	if num := sc.Line[numStart:sc.i]; num != "" {
 		v, err := strconv.ParseFloat(num, 64)
 		// A bare .5 is not a coordinate, though 0.5, -.5 and ~.5 are.
 		if err != nil || !finite32(v) || num[0] == '.' && numStart == start {
@@ -288,7 +296,7 @@ func (sc *scanner) coord() (Coord, int, bool) {
 	} else if !c.Relative && !c.Local {
 		return Coord{}, start, false
 	}
-	if sc.i < len(sc.s) && sc.s[sc.i] != ' ' && sc.s[sc.i] != '~' && sc.s[sc.i] != '^' {
+	if sc.i < len(sc.Line) && sc.Line[sc.i] != ' ' && sc.Line[sc.i] != '~' && sc.Line[sc.i] != '^' {
 		sc.i = start
 		return Coord{}, start, false
 	}
@@ -316,10 +324,10 @@ func centred(c Coord, typed string) Coord {
 
 // position reads three coordinates, x and z centred on their block; ^ may not mix with the
 // others.
-func (sc *scanner) position() (Position, *parseError) {
+func (sc *Scanner) position() (Position, *ParseError) {
 	var p Position
 	for i, at := range []*Coord{&p.X, &p.Y, &p.Z} {
-		c, start, ok := sc.coord()
+		c, start, ok := sc.ReadCoord()
 		if !ok {
 			return p, sc.syntaxAt(start)
 		}
@@ -327,28 +335,28 @@ func (sc *scanner) position() (Position, *parseError) {
 			return p, sc.syntaxAt(start)
 		}
 		if at != &p.Y {
-			c = centred(c, sc.s[start:sc.i])
+			c = centred(c, sc.Line[start:sc.i])
 		}
 		*at = c
 	}
 	return p, nil
 }
 
-// selector reads @x[...] or a name.
-func (sc *scanner) selector() (Selector, int, *parseError) {
+// ReadSelector reads @x[...] or a name.
+func (sc *Scanner) ReadSelector() (Selector, int, *ParseError) {
 	sc.skipSpace()
 	start := sc.i
-	if sc.i >= len(sc.s) {
+	if sc.i >= len(sc.Line) {
 		return Selector{}, start, sc.syntaxAt(start)
 	}
-	if sc.s[sc.i] != '@' {
+	if sc.Line[sc.i] != '@' {
 		name, at, err := sc.name()
 		return Selector{Name: name}, at, err
 	}
 	sc.i++
 	kindStart := sc.i
-	sc.i += wordLen(sc.s[sc.i:])
-	sel := Selector{Kind: sc.s[kindStart:sc.i]}
+	sc.i += wordLen(sc.Line[sc.i:])
+	sel := Selector{Kind: sc.Line[kindStart:sc.i]}
 	if !slices.Contains(selectorKinds, sel.Kind) {
 		return Selector{}, start, sc.tokenError(start)
 	}
@@ -415,13 +423,13 @@ func ParseSelector(s string) (Selector, bool) {
 	if name := strings.TrimSpace(s); !strings.HasPrefix(name, "@") {
 		return Selector{Name: name}, name != ""
 	}
-	sc := &scanner{s: s, full: s}
-	sel, _, err := sc.selector()
+	sc := &Scanner{Line: s, Full: s}
+	sel, _, err := sc.ReadSelector()
 	if err != nil {
 		return Selector{}, false
 	}
 	sc.skipSpace()
-	return sel, sc.i == len(sc.s)
+	return sel, sc.i == len(sc.Line)
 }
 
 // SplitArgs splits the body of a nested selector value, such as scores' {a=1..,b=!2},
@@ -430,26 +438,26 @@ func SplitArgs(body string) []string { return splitTopLevel(body) }
 
 // notNumber is the error for a word that is no number: BDS names a number too big to hold and
 // takes anything else as a syntax error.
-func (sc *scanner) notNumber(start int, w string, err error) *parseError {
+func (sc *Scanner) notNumber(start int, w string, err error) *ParseError {
 	if err == nil || errors.Is(err, strconv.ErrRange) {
-		return sc.failAt(start, keyNum, w)
+		return sc.failAt(start, KeyNum, w)
 	}
 	return sc.syntaxAt(start)
 }
 
 // read reads one argument's value.
-func (m *matcher) read(sc *scanner, p param) (reflect.Value, *parseError) {
+func (m *matcher) read(sc *Scanner, p param) (reflect.Value, *ParseError) {
 	switch p.kind {
 	case kindText:
-		if err := sc.message(); err != nil {
+		if err := sc.ReadMessage(); err != nil {
 			return reflect.Value{}, err
 		}
 		sc.skipSpace()
-		text := sc.s[sc.i:]
-		sc.i = len(sc.s)
+		text := sc.Line[sc.i:]
+		sc.i = len(sc.Line)
 		return reflect.ValueOf(Text(text)), nil
 	case kindJSON:
-		v, err := sc.json()
+		v, err := sc.ReadJSON()
 		return reflect.ValueOf(v), err
 	case kindPosition, kindBlockPosition:
 		pos, err := sc.position()
@@ -461,7 +469,7 @@ func (m *matcher) read(sc *scanner, p param) (reflect.Value, *parseError) {
 		}
 		return reflect.ValueOf(pos), nil
 	case kindRelativeFloat:
-		c, start, ok := sc.coord()
+		c, start, ok := sc.ReadCoord()
 		if !ok || c.Local {
 			return reflect.Value{}, sc.syntaxAt(start)
 		}
@@ -475,15 +483,15 @@ func (m *matcher) read(sc *scanner, p param) (reflect.Value, *parseError) {
 	case kindCommandLine:
 		sc.skipSpace()
 		start := sc.i
-		line := sc.s[sc.i:]
+		line := sc.Line[sc.i:]
 		if err := m.checkLine(sc, start); err != nil {
 			return reflect.Value{}, err
 		}
-		sc.i = len(sc.s)
+		sc.i = len(sc.Line)
 		return reflect.ValueOf(CommandLine{line: line, m: m.m}), nil
 	case kindTargets:
 		m.names(sc)
-		sel, start, err := sc.selector()
+		sel, start, err := sc.ReadSelector()
 		if err != nil {
 			return reflect.Value{}, err
 		}
@@ -492,19 +500,19 @@ func (m *matcher) read(sc *scanner, p param) (reflect.Value, *parseError) {
 		}
 		found := m.src.Targets(sel)
 		if len(found) == 0 && !p.none {
-			return reflect.Value{}, sc.failAt(start, keyNoTarget)
+			return reflect.Value{}, sc.failAt(start, KeyNoTarget)
 		}
 		return reflect.ValueOf(Targets{Selector: sel, List: found}), nil
 	case kindScoreHolders:
 		return m.scoreHolders(sc)
 	case kindBlockStates:
-		states, err := sc.blockStates()
+		states, err := sc.ReadBlockStates()
 		if err != nil {
 			return reflect.Value{}, err
 		}
 		return reflect.ValueOf(states), nil
 	case kindString:
-		w, err := sc.text()
+		w, err := sc.ReadText()
 		if err != nil {
 			return reflect.Value{}, err
 		}
@@ -558,7 +566,7 @@ func (m *matcher) read(sc *scanner, p param) (reflect.Value, *parseError) {
 		}
 		v, err := strconv.ParseInt(w, 10, 32)
 		if err != nil {
-			return reflect.Value{}, sc.failAt(start, keyNum, w)
+			return reflect.Value{}, sc.failAt(start, KeyNum, w)
 		}
 		return reflect.ValueOf(WildcardInt{Value: int32(v)}), nil
 	case kindOperator:
@@ -572,7 +580,7 @@ func (m *matcher) read(sc *scanner, p param) (reflect.Value, *parseError) {
 		}
 		return reflect.ValueOf(CompareOperator(w)), nil
 	case kindEnum:
-		if i := strings.IndexByte(w, '['); i > 0 && p.enum.Type() == EnumBlock && sc.s[start] != '"' {
+		if i := strings.IndexByte(w, '['); i > 0 && p.enum.Type() == EnumBlock && sc.Line[start] != '"' {
 			// Block states may touch the block's name: stone["a"=1].
 			w, sc.i = w[:i], start+i
 		}
@@ -596,28 +604,28 @@ func (m *matcher) read(sc *scanner, p param) (reflect.Value, *parseError) {
 
 // scoreHolders reads "*", a selector or a name as BDS's wildcard target does: a selector
 // must find someone, a name that is no online player's is a fake player.
-func (m *matcher) scoreHolders(sc *scanner) (reflect.Value, *parseError) {
+func (m *matcher) scoreHolders(sc *Scanner) (reflect.Value, *ParseError) {
 	sc.skipSpace()
-	if sc.i < len(sc.s) && sc.s[sc.i] == '*' && (sc.i+1 == len(sc.s) || sc.s[sc.i+1] == ' ') {
+	if sc.i < len(sc.Line) && sc.Line[sc.i] == '*' && (sc.i+1 == len(sc.Line) || sc.Line[sc.i+1] == ' ') {
 		sc.i++
 		return reflect.ValueOf(ScoreHolders{Wildcard: true}), nil
 	}
 	m.names(sc)
-	if sc.i < len(sc.s) && sc.s[sc.i] == '#' {
+	if sc.i < len(sc.Line) && sc.Line[sc.i] == '#' {
 		// A name starting with # is a fake player the sidebar hides.
 		start := sc.i
 		sc.i++
-		sc.i += wordLen(sc.s[sc.i:])
-		if sc.i == start+1 || sc.i < len(sc.s) && sc.s[sc.i] != ' ' {
+		sc.i += wordLen(sc.Line[sc.i:])
+		if sc.i == start+1 || sc.i < len(sc.Line) && sc.Line[sc.i] != ' ' {
 			return reflect.Value{}, sc.tokenError(sc.i)
 		}
-		h := ScoreHolders{Selector: Selector{Name: sc.s[start:sc.i]}}
+		h := ScoreHolders{Selector: Selector{Name: sc.Line[start:sc.i]}}
 		if !m.lazy {
 			h.List = m.src.Targets(h.Selector)
 		}
 		return reflect.ValueOf(h), nil
 	}
-	sel, start, err := sc.selector()
+	sel, start, err := sc.ReadSelector()
 	if err != nil {
 		return reflect.Value{}, err
 	}
@@ -627,7 +635,7 @@ func (m *matcher) scoreHolders(sc *scanner) (reflect.Value, *parseError) {
 	}
 	h.List = m.src.Targets(sel)
 	if sel.Kind != "" && len(h.List) == 0 {
-		return reflect.Value{}, sc.failAt(start, keyNoTarget)
+		return reflect.Value{}, sc.failAt(start, KeyNoTarget)
 	}
 	return reflect.ValueOf(h), nil
 }
@@ -644,7 +652,7 @@ type matcher struct {
 }
 
 // try parses rest against one overload.
-func (m *matcher) try(o overload, sc *scanner) ([]reflect.Value, *parseError) {
+func (m *matcher) try(o overload, sc *Scanner) ([]reflect.Value, *ParseError) {
 	values := make([]reflect.Value, len(o.params))
 	for i, p := range o.params {
 		if p.optional && sc.done() {
@@ -665,8 +673,8 @@ func (m *matcher) try(o overload, sc *scanner) ([]reflect.Value, *parseError) {
 // best fits the rest of a scanner to one of the command's overloads. Without one, the error
 // is the one that got furthest into the line, as BDS reports; of two at one place a wrong
 // value, such as a selector nobody matches, says more than words that do not fit.
-func (m *matcher) best(sc *scanner) (overload, []reflect.Value, *parseError) {
-	var bestErr *parseError
+func (m *matcher) best(sc *Scanner) (overload, []reflect.Value, *ParseError) {
+	var bestErr *ParseError
 	for _, o := range m.cmd.overloads {
 		try := *sc
 		values, err := m.try(o, &try)
@@ -674,7 +682,7 @@ func (m *matcher) best(sc *scanner) (overload, []reflect.Value, *parseError) {
 			*sc = try
 			return o, values, nil
 		}
-		if bestErr == nil || err.start > bestErr.start || err.start == bestErr.start && bestErr.syntax && !err.syntax {
+		if bestErr == nil || err.Start > bestErr.Start || err.Start == bestErr.Start && bestErr.Syntax && !err.Syntax {
 			bestErr = err
 		}
 	}
@@ -682,7 +690,7 @@ func (m *matcher) best(sc *scanner) (overload, []reflect.Value, *parseError) {
 }
 
 // chain reads the rest of the line as the next subcommand of the same command.
-func (m *matcher) chain(sc *scanner) (Runnable, *parseError) {
+func (m *matcher) chain(sc *Scanner) (Runnable, *ParseError) {
 	sc.skipSpace()
 	start := sc.i
 	o, values, err := m.best(sc)
@@ -697,8 +705,8 @@ func (m *matcher) chain(sc *scanner) (Runnable, *parseError) {
 
 // checkLine checks the syntax of a command typed as an argument, from start to the end of
 // the line, as the source would run it: a command it may not run is unknown.
-func (m *matcher) checkLine(sc *scanner, start int) *parseError {
-	line := sc.s[start:]
+func (m *matcher) checkLine(sc *Scanner, start int) *ParseError {
+	line := sc.Line[start:]
 	if strings.HasPrefix(line, "/") {
 		start++
 		line = line[1:]
@@ -710,7 +718,7 @@ func (m *matcher) checkLine(sc *scanner, start int) *parseError {
 	}
 	inner := &matcher{m: m.m, t: m.t, src: m.src, cmd: c, lazy: true}
 	at := start + len(name)
-	rest := &scanner{s: sc.s, i: at, base: sc.base, full: sc.full}
+	rest := &Scanner{Line: sc.Line, i: at, Base: sc.Base, Full: sc.Full}
 	_, _, err := inner.best(rest)
 	return err
 }
@@ -728,9 +736,9 @@ func (c *Command) chained() bool {
 }
 
 // match finds the overload a line fits and returns how to run it.
-func (c *Command) match(mt *matcher, name, rest string) (func(Source, *Output), *parseError) {
+func (c *Command) match(mt *matcher, name, rest string) (func(Source, *Output), *ParseError) {
 	full := name + " " + rest // BDS leaves the slash out of what it quotes
-	sc := &scanner{s: rest, base: len(full) - len(rest), full: full}
+	sc := &Scanner{Line: rest, Base: len(full) - len(rest), Full: full}
 	m := *mt
 	m.cmd, m.lazy = c, c.chained()
 	o, values, err := m.best(sc)

@@ -1,6 +1,10 @@
-package command
+package command_test
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/helix-bedrock/helix/command"
+)
 
 // A JSON argument's mistakes are shown where they are, as BDS shows them.
 func TestJSONArgument(t *testing.T) {
@@ -32,10 +36,10 @@ func TestJSONArgument(t *testing.T) {
 		`{5a:"a"}`:                         "ok",
 		`{a:1}`:                            "ok",
 	} {
-		sc := &scanner{s: in, full: in}
+		sc := &command.Scanner{Line: in, Full: in}
 		got := "ok"
-		if v, err := sc.json(); err != nil {
-			got = in[err.start:err.end]
+		if v, err := sc.ReadJSON(); err != nil {
+			got = in[err.Start:err.End]
 		} else if string(v) != in {
 			t.Errorf("%s: read as %s", in, v)
 		}
@@ -47,7 +51,7 @@ func TestJSONArgument(t *testing.T) {
 	for i := range deep {
 		deep[i] = '['
 	}
-	if _, err := (&scanner{s: `{"a":` + string(deep)}).json(); err == nil {
+	if _, err := (&command.Scanner{Line: `{"a":` + string(deep)}).ReadJSON(); err == nil {
 		t.Error("endless nesting was accepted")
 	}
 }

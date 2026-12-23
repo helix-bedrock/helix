@@ -1,23 +1,25 @@
-package command
+package command_test
 
 import (
 	"slices"
 	"testing"
+
+	"github.com/helix-bedrock/helix/command"
 )
 
 // A command and middleware of an owner that is off are not there; what it replaced is.
 func TestOwnersOff(t *testing.T) {
 	var runs []string
-	m, off := NewManager(nil), map[string]bool{}
+	m, off := command.NewManager(nil), map[string]bool{}
 	m.SetEnabled(func(owner string) bool { return !off[owner] })
 	for _, owner := range []string{"minecraft", "a"} {
-		c, err := NewBuilder("home", owner).Overload(func(Source, Args, *Output) { runs = append(runs, owner) }).Build()
+		c, err := command.NewBuilder("home", owner).Overload(func(command.Source, command.Args, *command.Output) { runs = append(runs, owner) }).Build()
 		if err != nil {
 			t.Fatal(err)
 		}
 		m.Register(owner, c)
 	}
-	m.Wrap("b", func(_ *Call, next func()) { runs = append(runs, "b"); next() })
+	m.Wrap("b", func(_ *command.Call, next func()) { runs = append(runs, "b"); next() })
 	var panicked string
 	m.OnPanic(func(owner string, _ any) { panicked = owner })
 	check := func(what string, want ...string) {
@@ -39,7 +41,7 @@ func TestOwnersOff(t *testing.T) {
 	m.Refresh()
 	check("on again", "b", "a")
 
-	m.Wrap("c", func(*Call, func()) { panic("boom") })
+	m.Wrap("c", func(*command.Call, func()) { panic("boom") })
 	m.Execute(&testSource{}, "home")
 	if panicked != "c" {
 		t.Errorf("panic reported to %q, want c", panicked)
