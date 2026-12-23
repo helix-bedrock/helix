@@ -397,11 +397,10 @@ func signalingToken(conf NetherNetConfig) func(context.Context) (string, error) 
 // setSignedIn says whether the server is signed in, which the server list shows.
 func (t *netherNetTransport) setSignedIn(in bool) {
 	t.statusMu.Lock()
+	defer t.statusMu.Unlock()
 	t.signed = in
-	s, ok := t.status, t.hasStatus
-	t.statusMu.Unlock()
-	if ok {
-		t.SetStatus(s)
+	if t.hasStatus {
+		t.publishStatus()
 	}
 }
 
@@ -481,12 +480,18 @@ func (t *netherNetTransport) pass(a accepted) bool {
 // SetStatus gives the server list all of BDS's fields, which a pong has not.
 func (t *netherNetTransport) SetStatus(s Status) {
 	t.statusMu.Lock()
+	defer t.statusMu.Unlock()
 	t.status, t.hasStatus = s, true
-	connection := connectionNetherNet
+	t.publishStatus()
+}
+
+// publishStatus gives the last status to the server list. The caller holds statusMu until it is done:
+// otherwise a status from before signing in could be told after the one from after it, and stay.
+func (t *netherNetTransport) publishStatus() {
+	s, connection := t.status, connectionNetherNet
 	if t.signed {
 		connection = connectionSignedIn
 	}
-	t.statusMu.Unlock()
 	t.handler.Status(endpoint.Status{
 		Connection: connection,
 		ServerName: s.Name, Protocol: int(protocol.CurrentProtocol), Version: protocol.CurrentVersion, LevelName: s.LevelName,

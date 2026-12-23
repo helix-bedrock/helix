@@ -10,9 +10,11 @@ import (
 	"net/http/httptest"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
+	"github.com/helix-bedrock/nethernet/endpoint"
 	"golang.org/x/net/websocket"
 )
 
@@ -75,5 +77,40 @@ func TestSignInToSignaling(t *testing.T) {
 	if bad, err := NetherNet(conf); err == nil {
 		_ = bad.Close()
 		t.Error("started with a bad nethernet-id")
+	}
+}
+
+// Signing in while the status is set must not leave the server list with the kind of connection from
+// before: the last one told has to be the last one that was true.
+func TestSignedInStatusKeepsUp(t *testing.T) {
+	key, err := ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tr, err := NetherNet(NetherNetConfig{Address: "127.0.0.1:0", IdentityKey: key, Log: slog.New(slog.DiscardHandler)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tr.Close() }()
+	server := tr.(*netherNetTransport)
+	for i := range 5000 {
+		in := i%2 == 0
+		var wg sync.WaitGroup
+		wg.Go(func() { server.SetStatus(Status{Name: "a", Players: i}) })
+		wg.Go(func() { server.setSignedIn(in) })
+		wg.Wait()
+		want := connectionNetherNet
+		if in {
+			want = connectionSignedIn
+		}
+		rec := httptest.NewRecorder()
+		server.handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/v1/join", nil))
+		var got endpoint.Status
+		if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+			t.Fatal(err)
+		}
+		if got.Connection != want || got.PlayerCount != i {
+			t.Fatalf("round %d: connection %d with %d players, want %d with %d", i, got.Connection, got.PlayerCount, want, i)
+		}
 	}
 }
