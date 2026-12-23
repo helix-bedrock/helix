@@ -24,6 +24,8 @@ type conserveScene struct {
 	request int32
 	// named are the IDs of the last request, for naming slots by it.
 	last int32
+	// conts are containers named beside the usual ones, slots their slots.
+	conts, slots []byte
 }
 
 // count adds what s is and holds to n, times how many of it there are.
@@ -78,7 +80,15 @@ func (c *conserveScene) anySlot() (info protocol.StackRequestSlotInfo, there, fu
 		protocol.ContainerCraftingInput, containerCreatedOutput, containerLevelEntity, containerLevelEntity, containerLevelEntity, protocol.ContainerShulkerBox, protocol.ContainerBarrel,
 		protocol.ContainerDynamic, protocol.ContainerDynamic, protocol.ContainerFurnaceFuel, protocol.ContainerFurnaceIngredient, protocol.ContainerFurnaceResult,
 		protocol.ContainerBrewingStandInput, protocol.ContainerBrewingStandResult, protocol.ContainerBrewingStandFuel}
-	info = protocol.StackRequestSlotInfo{Container: protocol.FullContainerName{ContainerID: conts[rng.IntN(len(conts))]}}
+	pick := rng.IntN(len(conts))
+	if len(c.conts) > 0 && rng.IntN(3) == 0 {
+		pick = len(conts) + rng.IntN(len(c.conts))
+	}
+	info = protocol.StackRequestSlotInfo{Container: protocol.FullContainerName{ContainerID: append(conts, c.conts...)[pick]}}
+	if pick >= len(conts) {
+		info.Slot = c.slots[pick-len(conts)]
+		pick = -1
+	}
 	switch info.Container.ContainerID {
 	case containerOffhand:
 		info.Slot = offhandSlot
@@ -106,6 +116,9 @@ func (c *conserveScene) anySlot() (info protocol.StackRequestSlotInfo, there, fu
 	case protocol.ContainerFurnaceFuel, protocol.ContainerFurnaceIngredient, protocol.ContainerFurnaceResult, protocol.ContainerBrewingStandInput, protocol.ContainerBrewingStandResult, protocol.ContainerBrewingStandFuel:
 		info.Slot = byte(rng.IntN(5))
 	default:
+		if pick < 0 {
+			break
+		}
 		info.Slot = byte(rng.IntN(12))
 		if rng.IntN(4) == 0 {
 			info.Slot = byte(rng.IntN(56))
