@@ -263,37 +263,25 @@ func (m *Mob) displayName() string {
 // the client the result.
 func (p *Player) dropAllOnDeath() {
 	inv := &p.inventory
-	p.dropSlots(inv.main[:], true)
-	p.dropSlots(inv.armor[:], false)
-	off := []ItemStack{inv.offhand[0]}
-	p.dropSlots(off, false)
-	inv.offhand[0] = off[0]
-	p.dropSlots(inv.ui[cursorSlot:cursorSlot+1], false)
-	p.dropSlots(inv.main[:], false)
+	p.dropSlots(inv.armor[:])
+	p.dropSlots(inv.offhand[:])
+	p.dropSlots(inv.ui[cursorSlot : cursorSlot+1])
+	p.dropSlots(inv.main[:])
 	p.sendOwnItems()
 	p.sendEquipment()
 }
 
-// dropSlots throws out the stacks in slots, leaving those kept on death.
-// With vanishingOnly it instead removes the stacks with the curse of
-// vanishing.
-func (p *Player) dropSlots(slots []ItemStack, vanishingOnly bool) {
+// dropSlots throws out the stacks in slots. Those kept on death stay, whatever else they are, and
+// those with the curse of vanishing are gone, worn or held in the off hand too: measured on
+// BDS 1.26.70.
+func (p *Player) dropSlots(slots []ItemStack) {
 	for i := range slots {
 		s := slots[i]
-		if s.Empty() {
-			continue
-		}
-		if s.KeptOnDeath() {
-			continue
-		}
-		if vanishingOnly {
-			if p.s.game.itemHas(s, func(e *Enchantment) bool { return e.VanishesOnDeath }) {
-				slots[i] = ItemStack{}
-			}
+		if s.Empty() || s.KeptOnDeath() {
 			continue
 		}
 		// A drop that was refused stays in its slot, so no item is lost.
-		if p.s.game.sys.DropItem(p, s, true) {
+		if p.s.game.itemHas(s, func(e *Enchantment) bool { return e.VanishesOnDeath }) || p.s.game.sys.DropItem(p, s, true) {
 			slots[i] = ItemStack{}
 		}
 	}

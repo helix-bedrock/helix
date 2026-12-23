@@ -129,7 +129,7 @@ type Enchantment struct {
 	Looting bool
 	// StaysWorn keeps armour with it on a player out of creative.
 	StaysWorn bool
-	// VanishesOnDeath destroys an item with it when the player dies keeping its items.
+	// VanishesOnDeath destroys an item with it when the player dies and loses its items.
 	VanishesOnDeath bool
 	// Curse stays on through a blockname.Grindstone and pays nothing back.
 	Curse bool
