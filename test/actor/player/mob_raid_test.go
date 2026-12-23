@@ -12,6 +12,7 @@ import (
 	"github.com/helix-bedrock/helix/block/blockuse"
 	"github.com/helix-bedrock/helix/game/raid"
 	"github.com/helix-bedrock/helix/game/village"
+	"github.com/helix-bedrock/helix/internal/alloctest"
 	"github.com/helix-bedrock/helix/internal/playertest"
 	"github.com/helix-bedrock/helix/internal/regiontest"
 	"github.com/helix-bedrock/helix/world"
@@ -207,7 +208,7 @@ func TestRaidEndsOnPeaceful(t *testing.T) {
 func TestNoRaidCostsNothing(t *testing.T) {
 	w := openRaid(t, nil)
 	w.Run(func(*world.Region) {
-		if n := testing.AllocsPerRun(100, w.In.TickRaidBar); n != 0 {
+		if n := alloctest.PerCall(w.In.TickRaidBar); n != 0 {
 			t.Errorf("%v allocations a tick", n)
 		}
 	})
