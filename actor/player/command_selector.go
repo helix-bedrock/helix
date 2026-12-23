@@ -216,7 +216,7 @@ func (t EntityTarget) body(h *Host) (lo, hi mgl32.Vec3) {
 	case *ItemActor:
 		half = ItemHalfSize
 	case *PrimedTNT:
-		half = tntHalfSize
+		half = TNTHalfSize
 	case *FallingBlock:
 		half = fallingHalf
 	default:

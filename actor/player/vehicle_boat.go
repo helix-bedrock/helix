@@ -633,7 +633,7 @@ func (b *Boat) saveEntity(e *world.Entity) (chunk.Entity, bool) {
 		onGround = 1
 	}
 	data[nbtkey.OnGround] = onGround
-	data[keyDefinitions] = b.definitions()
+	data[KeyDefinitions] = b.definitions()
 	if b.name != "" {
 		data[nbtkey.CustomName] = b.name
 	} else {
@@ -668,7 +668,7 @@ func (s *Host) loadBoat(r *world.Region, at mcdb.ChunkPos, saved chunk.Entity, i
 	b := s.newBoat(wood, id == entityname.ChestBoat)
 	b.saved = maps.Clone(saved.Data)
 	// The group stack: a boat saved sunk (no buoyancy, no seats) stays sunk.
-	b.motion.Columns = boatGroupsFrom(saved.Data[keyDefinitions])
+	b.motion.Columns = BoatGroupsFrom(saved.Data[KeyDefinitions])
 	b.name, _ = saved.Data[nbtkey.CustomName].(string)
 	onGround, _ := saved.Data[nbtkey.OnGround].(uint8)
 	b.savedGround = onGround != 0

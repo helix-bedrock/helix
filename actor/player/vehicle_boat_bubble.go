@@ -36,11 +36,11 @@ const (
 	boatSplashPitchSpread = 0.4
 )
 
-// boatColumnBuoyancyData is the buoyant component of above_bubble_column_down and _up as BDS
+// BoatColumnBuoyancyData is the buoyant component of above_bubble_column_down and _up as BDS
 // hands it to clients in actor data 121: no waves, and drag_down_on_buoyancy_removed 0.7.
 // The two keys the groups leave out keep the component's defaults, the floating group's
 // numbers.
-var boatColumnBuoyancyData = `{"apply_gravity":true,"base_buoyancy":1.0,"big_wave_probability":0.029999999329447746,` +
+const BoatColumnBuoyancyData = `{"apply_gravity":true,"base_buoyancy":1.0,"big_wave_probability":0.029999999329447746,` +
 	`"big_wave_speed":10.0,"can_auto_step_from_liquid":false,"drag_down_on_buoyancy_removed":0.69999998807907104,` +
 	`"liquid_blocks":["minecraft:water","minecraft:flowing_water"],"movement_type":"none"}` + newline
 
@@ -97,13 +97,13 @@ func (b *Boat) sendGroups(e *world.Entity) {
 	e.Send(actorData(e.RuntimeID(), meta))
 }
 
-// boatCollidable is the collidable actor flag (is_collidable) in the second flag word.
-const boatCollidable = int64(1 << (protocol.EntityDataFlagCollidable - 64))
+// BoatCollidable is the collidable actor flag (is_collidable) in the second flag word.
+const BoatCollidable = int64(1 << (protocol.EntityDataFlagCollidable - 64))
 
 // flagsTwo is the boat's second actor flag word: collidable (is_collidable) always, so a
 // player's client stands on it, and out_of_control while a column group is on.
 func (b *Boat) flagsTwo() int64 {
-	f := boatCollidable
+	f := BoatCollidable
 	if b.motion.Columns.OutOfControl() {
 		f |= 1 << (protocol.EntityDataFlagOutOfControl - 64)
 	}
@@ -118,7 +118,7 @@ func (b *Boat) buoyancyData() (string, bool) {
 	case !has:
 		return "", false
 	case waves:
-		return boatBuoyancyData, true
+		return BoatBuoyancyData, true
 	}
-	return boatColumnBuoyancyData, true
+	return BoatColumnBuoyancyData, true
 }

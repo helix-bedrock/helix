@@ -103,6 +103,20 @@ func Minecart(m *player.Minecart) *player.MinecartInside {
 	return player.InsideMinecart(inside.Open(), m)
 }
 
+// Boat is the private state of b.
+func Boat(b *player.Boat) *player.BoatInside { return player.InsideBoat(inside.Open(), b) }
+
+// LoadBoat loads a boat saved at feet, with extra beside its place and type (HostInside.LoadBoat).
+func (w *World) LoadBoat(tb testing.TB, feet mgl32.Vec3, extra map[string]any) *player.Boat {
+	tb.Helper()
+	var b *player.Boat
+	w.Run(func(r *world.Region) { b = w.HostIn.LoadBoat(r, feet, extra) })
+	if b == nil {
+		tb.Fatal("boat not loaded")
+	}
+	return b
+}
+
 // Projectile is the private state of t.
 func Projectile(t *player.Projectile) *player.ProjectileInside {
 	return player.InsideProjectile(inside.Open(), t)

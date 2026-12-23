@@ -10,6 +10,7 @@ package player
 import (
 	"github.com/go-gl/mathgl/mgl32"
 	moved "github.com/helix-bedrock/helix/actor/player"
+	"github.com/helix-bedrock/helix/actor/vehicle"
 	"github.com/helix-bedrock/helix/command"
 	"github.com/helix-bedrock/helix/game/scoreboard"
 	"github.com/helix-bedrock/helix/internal/inside"
@@ -305,6 +306,39 @@ type BlockUseEvent = moved.BlockUseEvent
 
 // Boat is player.Boat.
 type Boat = moved.Boat
+
+// BoatBuoyancyData is player.BoatBuoyancyData.
+const BoatBuoyancyData = moved.BoatBuoyancyData
+
+// BoatCollidable is player.BoatCollidable.
+const BoatCollidable = moved.BoatCollidable
+
+// BoatColumnBuoyancyData is player.BoatColumnBuoyancyData.
+const BoatColumnBuoyancyData = moved.BoatColumnBuoyancyData
+
+// BoatGroupColumnDown is player.BoatGroupColumnDown.
+const BoatGroupColumnDown = moved.BoatGroupColumnDown
+
+// BoatGroupColumnUp is player.BoatGroupColumnUp.
+const BoatGroupColumnUp = moved.BoatGroupColumnUp
+
+// BoatGroupFloating is player.BoatGroupFloating.
+const BoatGroupFloating = moved.BoatGroupFloating
+
+// BoatGroupRideBamboo is player.BoatGroupRideBamboo.
+const BoatGroupRideBamboo = moved.BoatGroupRideBamboo
+
+// BoatGroupRideDefault is player.BoatGroupRideDefault.
+const BoatGroupRideDefault = moved.BoatGroupRideDefault
+
+// BoatGroupsFrom is player.BoatGroupsFrom.
+func BoatGroupsFrom(a0 any) vehicle.Columns { return moved.BoatGroupsFrom(a0) }
+
+// BoatInside is player.BoatInside.
+type BoatInside = moved.BoatInside
+
+// BoatLeashMax is player.BoatLeashMax.
+const BoatLeashMax = moved.BoatLeashMax
 
 // BookEditEvent is player.BookEditEvent.
 type BookEditEvent = moved.BookEditEvent
@@ -1435,6 +1469,9 @@ type InputLock = moved.InputLock
 // Inside is player.Inside.
 type Inside = moved.Inside
 
+// InsideBoat is player.InsideBoat.
+func InsideBoat(a0 inside.Key, a1 *moved.Boat) *moved.BoatInside { return moved.InsideBoat(a0, a1) }
+
 // InsideHost is player.InsideHost.
 func InsideHost(a0 inside.Key, a1 *moved.Host) *moved.HostInside { return moved.InsideHost(a0, a1) }
 
@@ -1654,6 +1691,9 @@ type JumpEvent = moved.JumpEvent
 // JumpFunc is player.JumpFunc.
 type JumpFunc = moved.JumpFunc
 
+// KeyDefinitions is player.KeyDefinitions.
+const KeyDefinitions = moved.KeyDefinitions
+
 // KickEvent is player.KickEvent.
 type KickEvent = moved.KickEvent
 
@@ -1774,6 +1814,9 @@ type LoomFunc = moved.LoomFunc
 
 // LoomInput is player.LoomInput.
 type LoomInput = moved.LoomInput
+
+// LooseGravity is player.LooseGravity.
+const LooseGravity = moved.LooseGravity
 
 // MaceBonus is player.MaceBonus.
 func MaceBonus(a0 float32) float32 { return moved.MaceBonus(a0) }
@@ -3135,6 +3178,9 @@ type SwingEvent = moved.SwingEvent
 
 // Systems is player.Systems.
 type Systems = moved.Systems
+
+// TNTHalfSize is player.TNTHalfSize.
+const TNTHalfSize = moved.TNTHalfSize
 
 // TNTPrimeEvent is player.TNTPrimeEvent.
 type TNTPrimeEvent = moved.TNTPrimeEvent

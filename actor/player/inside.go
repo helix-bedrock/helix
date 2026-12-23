@@ -2,17 +2,20 @@ package player
 
 import (
 	"log/slog"
+	"maps"
 	"slices"
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/path"
+	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix/actor/mob"
 	"github.com/helix-bedrock/helix/actor/vehicle"
 	"github.com/helix-bedrock/helix/block/attach"
 	"github.com/helix-bedrock/helix/block/circuit"
 	"github.com/helix-bedrock/helix/block/fire"
+	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/game/gamerule"
 	"github.com/helix-bedrock/helix/game/loot"
 	"github.com/helix-bedrock/helix/game/ride"
@@ -25,6 +28,7 @@ import (
 	"github.com/helix-bedrock/world/chunk"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
+	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // Start says what InsidePlayer makes a player and its host from.
@@ -266,6 +270,12 @@ type HostInside struct {
 	FreeMoves func()
 	// Rules are the game rules, changed without telling anyone.
 	Rules func() *gamerule.Rules
+	// NewBoat makes a boat that is not in the world, and LoadBoat loads one a chunk saved at feet, with extra
+	// beside its place and type; nil if none came.
+	NewBoat  func(wood int32, chest bool) *Boat
+	LoadBoat func(r *world.Region, feet mgl32.Vec3, extra map[string]any) *Boat
+	// Shapes are the boxes of the host's blocks.
+	Shapes func() shape.Shapes
 	// ProjectileSpec is what a projectile's definition says, and NewProjectile makes one that is not in the
 	// world yet (ProjectileInside.Add puts it there).
 	ProjectileSpec func(id, group string) (ProjectileSpec, bool)
@@ -297,6 +307,7 @@ func InsideHost(k inside.Key, s *Host) *HostInside {
 		SetOnline: func(ps ...*Player) { s.global.list.Store(&ps) },
 		Adopt:     func(p *Player) { p.s = s }, LoadEntity: s.loadEntity,
 		Enter: s.enterForTest, FreeMoves: func() { s.handlers.movement = applyMovement }, Rules: s.ruleSet.Load,
+		NewBoat: s.newBoat, LoadBoat: s.loadBoatForTest, Shapes: s.shapes,
 		ProjectileSpec: s.projectileSpec, NewProjectile: s.newProjectile,
 		TickVillages: func(r *world.Region, pos mcdb.ChunkPos) { s.villages.chunkTick(r, pos) },
 		Villages:     func(r *world.Region) *village.Manager { return s.villages.Manager(r) },
@@ -423,6 +434,67 @@ func InsideMinecart(k inside.Key, m *Minecart) *MinecartInside {
 		Use: m.use, Remove: m.remove, Save: func() (chunk.Entity, bool) { return m.saveEntity(m.entity) },
 		AwaitRiders: func(ids ...int64) { m.awayIDs, m.awayTicks = ids, reseatTicks },
 		Think:       func() { m.think(m.entity) }, Forget: func() { m.next = thought{} },
+	}
+}
+
+// loadBoatForTest is HostInside.LoadBoat.
+func (s *Host) loadBoatForTest(r *world.Region, feet mgl32.Vec3, extra map[string]any) *Boat {
+	pos := feet.Add(mgl32.Vec3{0, vehicle.BoatOffset, 0})
+	data := map[string]any{
+		nbtkey.Identifier: entityname.Boat,
+		nbtkey.Pos:        []any{pos[0], pos[1], pos[2]},
+		nbtkey.Rotation:   []any{float32(0), float32(0)},
+		nbtkey.Variant:    int32(0),
+	}
+	maps.Copy(data, extra)
+	id := s.newUniqueID()
+	if !s.loadBoat(r, mcdb.ChunkPos{}, chunk.Entity{ID: id, Data: data}, entityname.Boat) {
+		return nil
+	}
+	for _, e := range r.AppendEntities(nil) {
+		if b, ok := e.Owner().(*Boat); ok && e.UniqueID() == id {
+			return b
+		}
+	}
+	return nil
+}
+
+// BoatInside is the private state and steps of a boat, for tests in test/. Runs: its region.
+type BoatInside struct {
+	// Motion is its movement and what bubble columns made of it.
+	Motion *vehicle.Boat
+	// Buoyancy is the buoyant component its client is told of, false for none, and FlagsTwo its second
+	// 64 actor flags.
+	Buoyancy func() (data string, ok bool)
+	FlagsTwo func() int64
+	// Sink is the sink event of a down column.
+	Sink func()
+	// Use is a click of the player on it.
+	Use func(p *Player)
+	// LeashHolder is who holds its lead, behavior.NoID for nobody; SetLeashHolder ties it, SavedLeasher is the
+	// holder a chunk saves with it, and LeashTick is the lead's part of its tick.
+	LeashHolder    func() behavior.ID
+	SetLeashHolder func(id behavior.ID)
+	SavedLeasher   func() any
+	LeashTick      func(r *world.Region)
+	// Save is what a chunk saves of it.
+	Save func() (chunk.Entity, bool)
+	// Think works out its next move, and Forget drops that move.
+	Think, Forget func()
+}
+
+// InsideBoat returns the private state of b, or nil for a key that opens nothing.
+func InsideBoat(k inside.Key, b *Boat) *BoatInside {
+	if !k.Valid() {
+		return nil
+	}
+	save := func() (chunk.Entity, bool) { return b.saveEntity(b.entity) }
+	return &BoatInside{
+		Motion: &b.motion, Buoyancy: b.buoyancyData, FlagsTwo: b.flagsTwo, Sink: b.sink, Use: b.use,
+		LeashHolder: func() behavior.ID { return b.leashHolder }, SetLeashHolder: b.setLeashHolder,
+		SavedLeasher: func() any { saved, _ := save(); return saved.Data[mobKeyLeasher] },
+		LeashTick:    func(r *world.Region) { b.leashTick(r, b.entity) },
+		Save:         save, Think: func() { b.think(b.entity) }, Forget: func() { b.next = thought{} },
 	}
 }
 

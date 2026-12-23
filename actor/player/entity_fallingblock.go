@@ -20,8 +20,8 @@ import (
 // How loose things fall, those that are no mob: a dropped item, an experience orb, lit TNT and
 // a falling block.
 const (
-	// looseGravity is taken from the upward speed each tick, in blocks per tick.
-	looseGravity = 0.04
+	// LooseGravity is taken from the upward speed each tick, in blocks per tick.
+	LooseGravity = 0.04
 	// looseDrag is the share of the speed kept each tick.
 	looseDrag = 0.98
 	// blockGroundDrag and blockBounce are what a block sized one (TNT, a falling block) keeps on
@@ -260,7 +260,7 @@ func (f *FallingBlock) think(e *world.Entity) {
 	if r == nil || f.gone || f.landed {
 		return
 	}
-	f.vel[1] -= looseGravity
+	f.vel[1] -= LooseGravity
 	var stops bool
 	f.vel, stops = f.s.slowedMove(r, e.Position(), fallingHalf, f.vel)
 	pos, hitY := f.s.shapes().Steps(r, e.Position(), fallingHalf, &f.vel)

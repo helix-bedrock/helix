@@ -107,7 +107,7 @@ func (t *Projectile) saveOwner(data map[string]any) {
 	if t.spec.Group != "" {
 		groups = append(groups, groupAdded+t.spec.Group)
 	}
-	data[keyDefinitions] = groups
+	data[KeyDefinitions] = groups
 	if t.spec.ID != nameArrow {
 		return
 	}
@@ -150,7 +150,7 @@ func (t *Projectile) setFlame() { t.flame, t.fireTicks = true, flameArrowTicks }
 
 // savedArrowGroup is the part of the arrow's definition a saved arrow has; without a list of them it is a player's.
 func savedArrowGroup(data map[string]any) string {
-	groups, ok := data[keyDefinitions].([]any)
+	groups, ok := data[KeyDefinitions].([]any)
 	if !ok {
 		return arrowGroupPlayer
 	}

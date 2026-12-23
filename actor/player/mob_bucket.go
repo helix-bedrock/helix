@@ -197,7 +197,7 @@ func (o *Mob) bucketData() map[string]any {
 	}
 	return map[string]any{
 		nbtkey.Identifier: o.Type(),
-		keyDefinitions:    defs,
+		KeyDefinitions:    defs,
 		nbtkey.Attributes: []any{map[string]any{
 			nbtkey.Name: attrHealthName, nbtkey.Current: o.m.HealthValue(), nbtkey.Max: o.m.MaxHealth(),
 		}},
@@ -208,7 +208,7 @@ func (o *Mob) bucketData() map[string]any {
 // health, 0 for none.
 func restoreBucketData(tag map[string]any) ([]definition.StackEntry, float32, float32) {
 	var stack []definition.StackEntry
-	if defs, ok := tag[keyDefinitions].([]any); ok {
+	if defs, ok := tag[KeyDefinitions].([]any); ok {
 		for i, d := range defs {
 			s, ok := d.(string)
 			if !ok || i == 0 || len(s) < 2 {
@@ -271,7 +271,7 @@ func (p *Player) landTarget(r *world.Region, clicked cube.Pos, face int32) (cube
 // any, else a new one (with the table's event), at the middle of the block's floor.
 func (s *Host) spawnBucketMob(r *world.Region, b mobBucket, held ItemStack, pos cube.Pos) {
 	at := blockVec(pos).Add(mgl32.Vec3{0.5, 0, 0.5})
-	if _, ok := held.Tag[keyDefinitions]; ok {
+	if _, ok := held.Tag[KeyDefinitions]; ok {
 		o, ok := s.newMob(b.mob, at, 0, definition.InitLoaded, "")
 		if !ok {
 			return

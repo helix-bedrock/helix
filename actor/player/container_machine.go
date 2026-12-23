@@ -567,7 +567,7 @@ func (s *Host) EntityBox(e *world.Entity) (lo, hi mgl32.Vec3, mob, ok bool) {
 		half := mgl32.Vec3{ItemHalfSize, ItemHalfSize, ItemHalfSize}
 		return at.Sub(half), at.Add(half), false, true
 	case *PrimedTNT:
-		half := mgl32.Vec3{tntHalfSize, tntHalfSize, tntHalfSize}
+		half := mgl32.Vec3{TNTHalfSize, TNTHalfSize, TNTHalfSize}
 		return at.Sub(half), at.Add(half), false, true
 	case *Minecart:
 		lo, hi = vehicle.CartBox(at)

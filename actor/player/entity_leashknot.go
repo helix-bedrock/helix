@@ -215,7 +215,7 @@ func (p *Player) tieToFence(r *world.Region, u *BlockUse) bool {
 		tied = true
 	}
 	for _, b := range p.s.boatsLeashedTo(r, me.ID()) {
-		if b.entity.Position().Sub(centre).LenSqr() > boatLeashMax*boatLeashMax {
+		if b.entity.Position().Sub(centre).LenSqr() > BoatLeashMax*BoatLeashMax {
 			continue
 		}
 		if k == nil {

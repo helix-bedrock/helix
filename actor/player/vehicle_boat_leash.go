@@ -31,8 +31,8 @@ const (
 	// happy ghast preset keeps.
 	boatLeashGhastSoft = 4
 	boatLeashGhastHard = 6
-	// boatLeashMax is where the lead breaks and drops, in blocks: the preset default.
-	boatLeashMax = 10
+	// BoatLeashMax is where the lead breaks and drops, in blocks: the preset default.
+	BoatLeashMax = 10
 	// boatLeashChunkMargin is how far around the boat, in blocks, the chunks must be loaded
 	// and ticking before a missing holder breaks the lead.
 	boatLeashChunkMargin = 16
@@ -190,7 +190,7 @@ func (b *Boat) leashTick(r *world.Region, e *world.Entity) {
 	hc, bc := mglVec(boxCentre(hb)), lo.Add(hi).Mul(0.5)
 	d := hc.Sub(bc)
 	dist := d.Len()
-	if dist > boatLeashMax {
+	if dist > BoatLeashMax {
 		b.breakLead(r)
 		return
 	}

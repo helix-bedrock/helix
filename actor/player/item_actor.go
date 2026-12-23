@@ -558,7 +558,7 @@ func (i *ItemActor) think(e *world.Entity) {
 	st.rest = i.onGround && i.vel.Dot(i.vel) <= itemRestSpeed && !inWater && i.age%itemRestTicks != 0
 	if !st.rest {
 		if gravity {
-			i.vel[1] -= looseGravity
+			i.vel[1] -= LooseGravity
 		}
 		if !inWater {
 			i.vel, st.stops = i.s.slowedMove(r, pos, ItemHalfSize, i.vel)

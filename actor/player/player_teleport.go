@@ -93,7 +93,7 @@ func (t EntityTarget) feetOffset() float32 {
 	}
 	switch t.e.Owner().(type) {
 	case *PrimedTNT:
-		return tntHalfSize
+		return TNTHalfSize
 	case *Boat:
 		return vehicle.BoatOffset
 	case *Minecart:

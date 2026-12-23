@@ -13,22 +13,22 @@ import "github.com/helix-bedrock/helix/actor/vehicle"
 
 // The boat's component groups, as entities/boat.json and chest_boat.json name them.
 const (
-	// boatGroupFloating is buoyant with movement_type waves, the base's own buoyancy.
-	boatGroupFloating = "minecraft:floating"
-	// boatGroupColumnDown is buoyant with movement_type none, out_of_control and the
+	// BoatGroupFloating is buoyant with movement_type waves, the base's own buoyancy.
+	BoatGroupFloating = "minecraft:floating"
+	// BoatGroupColumnDown is buoyant with movement_type none, out_of_control and the
 	// 3 second timer to sink.
-	boatGroupColumnDown = "minecraft:above_bubble_column_down"
-	// boatGroupColumnUp is buoyant with movement_type none and out_of_control.
-	boatGroupColumnUp = "minecraft:above_bubble_column_up"
-	// boatGroupRideDefault is the rideable of every boat but the raft.
-	boatGroupRideDefault = "minecraft:can_ride_default"
-	// boatGroupRideBamboo is the raft's rideable.
-	boatGroupRideBamboo = "minecraft:can_ride_bamboo"
+	BoatGroupColumnDown = "minecraft:above_bubble_column_down"
+	// BoatGroupColumnUp is buoyant with movement_type none and out_of_control.
+	BoatGroupColumnUp = "minecraft:above_bubble_column_up"
+	// BoatGroupRideDefault is the rideable of every boat but the raft.
+	BoatGroupRideDefault = "minecraft:can_ride_default"
+	// BoatGroupRideBamboo is the raft's rideable.
+	BoatGroupRideBamboo = "minecraft:can_ride_bamboo"
 )
 
 const (
-	// keyDefinitions is the saved key of an actor's group stack.
-	keyDefinitions = "definitions"
+	// KeyDefinitions is the saved key of an actor's group stack.
+	KeyDefinitions = "definitions"
 	// groupAdded stands before the actor's own definition and each group added in that stack, groupRemoved before a
 	// group taken off.
 	groupAdded   = "+"
@@ -52,23 +52,23 @@ type boatParts struct {
 // have change nothing.
 func (p *boatParts) apply(group string, added bool) {
 	switch group {
-	case boatGroupFloating:
+	case BoatGroupFloating:
 		p.buoyant, p.waves = added, added
-	case boatGroupColumnDown, boatGroupColumnUp:
+	case BoatGroupColumnDown, BoatGroupColumnUp:
 		p.buoyant, p.waves, p.outOfControl = added, false, added
-		if group == boatGroupColumnDown {
+		if group == BoatGroupColumnDown {
 			p.timer = added
 		}
-	case boatGroupRideDefault, boatGroupRideBamboo:
+	case BoatGroupRideDefault, BoatGroupRideBamboo:
 		p.rideable = added
 	}
 }
 
-// boatGroupsFrom replays a saved "definitions" list into the boat's groups. Anything that is
+// BoatGroupsFrom replays a saved "definitions" list into the boat's groups. Anything that is
 // not a list of strings, and entries too short to name a group, are skipped, so bad saves
 // give a normal boat. A column group comes back on with the boat not yet inside a column,
 // as BDS's notifier starts; the down group's timer starts over (its saved time is not read).
-func boatGroupsFrom(saved any) vehicle.Columns {
+func BoatGroupsFrom(saved any) vehicle.Columns {
 	defs, _ := saved.([]any)
 	p := boatParts{buoyant: true, waves: true, rideable: true}
 	for i, d := range defs {
@@ -94,12 +94,12 @@ func boatGroupsFrom(saved any) vehicle.Columns {
 }
 
 // definitions is the boat's group stack as BDS saves it: the base, its rideable group, and
-// whatever took its buoyancy away or put a column group on. Replayed by boatGroupsFrom it
+// whatever took its buoyancy away or put a column group on. Replayed by BoatGroupsFrom it
 // gives the same groups back.
 func (b *Boat) definitions() []any {
-	ride := boatGroupRideDefault
+	ride := BoatGroupRideDefault
 	if b.wood == woodBamboo {
-		ride = boatGroupRideBamboo
+		ride = BoatGroupRideBamboo
 	}
 	g := &b.motion.Columns
 	sign := groupAdded
@@ -109,11 +109,11 @@ func (b *Boat) definitions() []any {
 	defs := []any{groupAdded + b.id(), sign + ride}
 	switch {
 	case g.Down:
-		defs = append(defs, groupRemoved+boatGroupFloating, groupAdded+boatGroupColumnDown)
+		defs = append(defs, groupRemoved+BoatGroupFloating, groupAdded+BoatGroupColumnDown)
 	case g.Up:
-		defs = append(defs, groupRemoved+boatGroupFloating, groupAdded+boatGroupColumnUp)
+		defs = append(defs, groupRemoved+BoatGroupFloating, groupAdded+BoatGroupColumnUp)
 	case g.NoFloat:
-		defs = append(defs, groupRemoved+boatGroupFloating)
+		defs = append(defs, groupRemoved+BoatGroupFloating)
 	}
 	return defs
 }

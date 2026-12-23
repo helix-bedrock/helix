@@ -10,7 +10,7 @@ import (
 )
 
 // floatingBoatDefinitions is a new boat's saved group stack: it floats and can be ridden.
-var floatingBoatDefinitions = []any{"+" + entityname.Boat, "+" + boatGroupRideDefault}
+var floatingBoatDefinitions = []any{"+" + entityname.Boat, "+" + BoatGroupRideDefault}
 
 // TestBoatLandsOnCart drops a boat on a minecart on dry ground: both are stackable, so
 // the boat stops on the cart's top and stays there.
@@ -19,7 +19,7 @@ func TestBoatLandsOnCart(t *testing.T) {
 	p, d, y := cartWorld(t, "minecraft:stone", nil)
 	floor := float32(y) + 1
 	cart := p.s.SpawnMinecart(d, nameMinecart, mgl32.Vec3{10.5, floor + vehicle.CartOffset, 5.5})
-	boat := loadSavedBoat(t, p, d, mgl32.Vec3{10.5, floor + 3, 5.5}, map[string]any{keyDefinitions: floatingBoatDefinitions})
+	boat := loadSavedBoat(t, p, d, mgl32.Vec3{10.5, floor + 3, 5.5}, map[string]any{KeyDefinitions: floatingBoatDefinitions})
 	waitRegion(t, d, func(*world.Region) bool { return cart.cart.OnGround && boat.entity.OnGround() })
 	onRegion(d, func(*world.Region) {
 		bottom := boat.entity.Position()[1] - vehicle.BoatOffset
@@ -35,10 +35,10 @@ func TestCartLandsOnBoat(t *testing.T) {
 	t.Parallel()
 	p, d, y := cartWorld(t, "minecraft:stone", nil)
 	floor := float32(y) + 1
-	low := loadSavedBoat(t, p, d, mgl32.Vec3{10.5, floor, 5.5}, map[string]any{keyDefinitions: floatingBoatDefinitions})
+	low := loadSavedBoat(t, p, d, mgl32.Vec3{10.5, floor, 5.5}, map[string]any{KeyDefinitions: floatingBoatDefinitions})
 	cart := p.s.SpawnMinecart(d, nameMinecart, mgl32.Vec3{10.5, floor + 3, 5.5})
-	other := loadSavedBoat(t, p, d, mgl32.Vec3{12.5, floor, 5.5}, map[string]any{keyDefinitions: floatingBoatDefinitions})
-	high := loadSavedBoat(t, p, d, mgl32.Vec3{12.5, floor + 3, 5.5}, map[string]any{keyDefinitions: floatingBoatDefinitions})
+	other := loadSavedBoat(t, p, d, mgl32.Vec3{12.5, floor, 5.5}, map[string]any{KeyDefinitions: floatingBoatDefinitions})
+	high := loadSavedBoat(t, p, d, mgl32.Vec3{12.5, floor + 3, 5.5}, map[string]any{KeyDefinitions: floatingBoatDefinitions})
 	waitRegion(t, d, func(*world.Region) bool { return cart.cart.OnGround && high.entity.OnGround() })
 	onRegion(d, func(*world.Region) {
 		bottom := cart.entity.Position()[1] - vehicle.CartOffset
@@ -59,7 +59,7 @@ func TestMobLandsOnBoat(t *testing.T) {
 	p, d, y := cartWorld(t, "minecraft:stone", nil)
 	p.s.setUpMobs()
 	floor := float32(y) + 1
-	boat := loadSavedBoat(t, p, d, mgl32.Vec3{10.5, floor, 5.5}, map[string]any{keyDefinitions: floatingBoatDefinitions})
+	boat := loadSavedBoat(t, p, d, mgl32.Vec3{10.5, floor, 5.5}, map[string]any{KeyDefinitions: floatingBoatDefinitions})
 	cow, ok := p.s.SpawnMob(d, entityname.Cow, mgl32.Vec3{10.5, floor + 3, 5.5}, 0)
 	if !ok {
 		t.Fatal("could not spawn cow")

@@ -271,7 +271,7 @@ func (o *XPOrb) think(e *world.Entity) {
 		return
 	}
 	vel := &o.body.vel
-	vel[1] -= looseGravity
+	vel[1] -= LooseGravity
 	st := thought{ok: true}
 	if m, _ := liquidAt(o.s.reg, r, world.BlockAt(e.Position())); m == registry.MaterialLava {
 		vel[1] = xpOrbLavaUp

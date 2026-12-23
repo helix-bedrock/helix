@@ -21,9 +21,9 @@ import (
 const (
 	nameTNT = "minecraft:tnt"
 
-	// tntHalfSize is half of its 0.98 box, tntBlastOffset how far above its feet it
+	// TNTHalfSize is half of its 0.98 box, tntBlastOffset how far above its feet it
 	// explodes.
-	tntHalfSize    = 0.49
+	TNTHalfSize    = 0.49
 	tntBlastOffset = 0.06125
 	// A new one hops: up, and a little to a random side.
 	tntHop    = 0.2
@@ -89,7 +89,7 @@ func (s *Host) SpawnTNT(d *world.Dimension, feet mgl32.Vec3, fuse int32, owner *
 		s: s, fuse: fuse, lit: true, power: s.redstone.Get().TNT.Power, owner: owner,
 		vel: mgl32.Vec3{float32(-math.Sin(angle)) * tntSpread, tntHop, float32(-math.Cos(angle)) * tntSpread},
 	}
-	pos := mgl32.Vec3{feet[0], feet[1] + tntHalfSize, feet[2]}
+	pos := mgl32.Vec3{feet[0], feet[1] + TNTHalfSize, feet[2]}
 	// Set before the entity goes live: its region may tick it before Add returns.
 	t.entity = d.NewEntity(t.config(s.newUniqueID(), s.runtimeIDs.Add(1), pos, world.Rotation{}))
 	d.Add(t.entity)
@@ -107,7 +107,7 @@ func (t *PrimedTNT) config(uniqueID int64, runtimeID uint64, pos mgl32.Vec3, rot
 func (t *PrimedTNT) spawnPackets(e *world.Entity) []packet.Packet {
 	meta := protocol.EntityMetadata{
 		protocol.EntityDataKeyFlags: int64(tntFlags), protocol.EntityDataKeyFuseTime: t.fuse,
-		protocol.EntityDataKeyWidth: float32(2 * tntHalfSize), protocol.EntityDataKeyHeight: float32(2 * tntHalfSize),
+		protocol.EntityDataKeyWidth: float32(2 * TNTHalfSize), protocol.EntityDataKeyHeight: float32(2 * TNTHalfSize),
 		protocol.EntityDataKeyScale: float32(1),
 	}
 	if t.owner != nil && t.owner.entity != nil {
@@ -162,7 +162,7 @@ func (t *PrimedTNT) tick(e *world.Entity) {
 // explosion is what it explodes as.
 func (t *PrimedTNT) explosion(e *world.Entity) *Explosion {
 	at := e.Position()
-	x := NewExplosion(mgl32.Vec3{at[0], at[1] - tntHalfSize + tntBlastOffset, at[2]}, t.power)
+	x := NewExplosion(mgl32.Vec3{at[0], at[1] - TNTHalfSize + tntBlastOffset, at[2]}, t.power)
 	x.Source, x.Attacker, x.Fire, x.Cause = e, t.owner, t.fire, DamageEntityExplosion
 	x.Kind, x.FromBlock, x.Block, x.BlockPos = ExplosionTNT, t.fromBlock, t.block, t.from
 	if !t.s.rules().TNTExplosionDropDecay {
@@ -178,10 +178,10 @@ func (t *PrimedTNT) think(e *world.Entity) {
 	if r == nil || t.gone {
 		return
 	}
-	t.vel[1] -= looseGravity
+	t.vel[1] -= LooseGravity
 	var stops bool
-	t.vel, stops = t.s.slowedMove(r, e.Position(), tntHalfSize, t.vel)
-	pos, hitY := t.s.shapes().Steps(r, e.Position(), tntHalfSize, &t.vel)
+	t.vel, stops = t.s.slowedMove(r, e.Position(), TNTHalfSize, t.vel)
+	pos, hitY := t.s.shapes().Steps(r, e.Position(), TNTHalfSize, &t.vel)
 	t.next = thought{pos: pos, hitY: hitY, ok: true, stops: stops}
 }
 
@@ -210,7 +210,7 @@ func (t *PrimedTNT) BlastBox() (lo, hi mgl32.Vec3, ok bool) {
 	if t.gone || t.entity == nil {
 		return lo, hi, false
 	}
-	lo, hi = cubeBox(t.entity.Position(), tntHalfSize)
+	lo, hi = cubeBox(t.entity.Position(), TNTHalfSize)
 	return lo, hi, true
 }
 

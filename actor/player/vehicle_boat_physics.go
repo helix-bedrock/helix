@@ -22,11 +22,11 @@ const (
 	boatPushScan     = 2
 )
 
-// boatBuoyancyData is the boat's buoyant component as BDS 1.26.60 hands it to clients in
+// BoatBuoyancyData is the boat's buoyant component as BDS 1.26.60 hands it to clients in
 // actor data 121 (BuoyancyComponent setup, written by with JsonCpp's
 // FastWriter: keys in order, no spaces, a closing newline). The client floats a boat it
 // steers, and shows one it does not, by these; without them a boat sinks.
-var boatBuoyancyData = `{"apply_gravity":true,"base_buoyancy":1.0,"big_wave_probability":0.029999999329447746,` +
+const BoatBuoyancyData = `{"apply_gravity":true,"base_buoyancy":1.0,"big_wave_probability":0.029999999329447746,` +
 	`"big_wave_speed":10.0,"can_auto_step_from_liquid":false,"drag_down_on_buoyancy_removed":0.0,` +
 	`"liquid_blocks":["minecraft:water","minecraft:flowing_water"],"movement_type":"waves"}` + newline
 
