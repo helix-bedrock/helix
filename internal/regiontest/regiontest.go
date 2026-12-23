@@ -1,4 +1,4 @@
-// Package regiontest runs parts of tests on a dimension's regions.
+// Package regiontest opens dimensions for tests and runs parts of the tests on their regions.
 package regiontest
 
 import (
@@ -9,8 +9,55 @@ import (
 
 	"github.com/helix-bedrock/world/mcdb"
 
+	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 )
+
+// OpenFlat opens a new world's overworld with vanilla's flat land over reg, in a folder of the
+// test's own, and closes it when the test ends. edit, when not nil, changes the configuration
+// first.
+func OpenFlat(tb testing.TB, reg *registry.Registry, edit func(*world.Config)) *world.Dimension {
+	tb.Helper()
+	db, err := mcdb.Config{Blocks: reg.Blocks}.Open(tb.TempDir())
+	if err != nil {
+		tb.Fatal(err)
+	}
+	tb.Cleanup(func() { _ = db.Close() })
+	r, _ := mcdb.Overworld.Range()
+	flat, err := world.ParseFlat("", reg.Blocks, reg.Biomes, r)
+	if err != nil {
+		tb.Fatal(err)
+	}
+	conf := world.DefaultConfig()
+	conf.Store, conf.Blocks, conf.Biomes, conf.Generator = db, reg.Blocks, reg.Biomes, flat
+	if edit != nil {
+		edit(&conf)
+	}
+	d, err := world.New(conf)
+	if err != nil {
+		tb.Fatal(err)
+	}
+	tb.Cleanup(func() { _ = d.Close() })
+	return d
+}
+
+const (
+	// pollEvery is how often Poll looks.
+	pollEvery = 10 * time.Millisecond
+	// pollFor is how long Poll goes on.
+	pollFor = time.Minute
+)
+
+// Poll waits until cond holds, at the world's own pace, and ends the test when it does not within
+// a minute. For what the world's ticks do, Wait is faster and misses none of them.
+func Poll(tb testing.TB, what string, cond func() bool) {
+	tb.Helper()
+	for deadline := time.Now().Add(pollFor); !cond(); time.Sleep(pollEvery) {
+		if time.Now().After(deadline) {
+			tb.Fatalf("timed out waiting for %s", what)
+		}
+	}
+}
 
 // Run runs fn on the region that owns the chunk at pos and waits for it. fn may end the test
 // with Fatal or FailNow: that ends the goroutine it is called on, the region's, so Run ends the

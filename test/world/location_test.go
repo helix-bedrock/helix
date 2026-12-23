@@ -1,10 +1,11 @@
-package world
+package world_test
 
 import (
 	"math"
 	"testing"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 )
 
@@ -23,7 +24,7 @@ func TestLookVector(t *testing.T) {
 		{0, 90, mgl32.Vec3{0, -1, 0}},  // down
 		{0, -90, mgl32.Vec3{0, 1, 0}},  // up
 	} {
-		if got := LookVector(c.yaw, c.pitch); !near(got, c.want) {
+		if got := world.LookVector(c.yaw, c.pitch); !near(got, c.want) {
 			t.Errorf("LookVector(%v, %v) = %v, want %v", c.yaw, c.pitch, got, c.want)
 		}
 	}
@@ -31,7 +32,7 @@ func TestLookVector(t *testing.T) {
 		for pitch := float32(-90); pitch <= 90; pitch += 7.5 {
 			y, p := float64(yaw)*math.Pi/180, float64(pitch)*math.Pi/180
 			old := mgl32.Vec3{float32(-math.Sin(y) * math.Cos(p)), float32(-math.Sin(p)), float32(math.Cos(y) * math.Cos(p))}
-			got := Rotation{Yaw: yaw, Pitch: pitch, HeadYaw: 45}.Direction()
+			got := world.Rotation{Yaw: yaw, Pitch: pitch, HeadYaw: 45}.Direction()
 			if got != old {
 				t.Fatalf("yaw %v pitch %v: %v, the old formula %v", yaw, pitch, got, old)
 			}
@@ -52,7 +53,7 @@ func TestBlockAt(t *testing.T) {
 		{mgl32.Vec3{1.99, 64.5, 3}, cube.Pos{1, 64, 3}},
 		{mgl32.Vec3{-0.01, -64, -1.5}, cube.Pos{-1, -64, -2}},
 	} {
-		if got := BlockAt(c.v); got != c.want {
+		if got := world.BlockAt(c.v); got != c.want {
 			t.Errorf("BlockAt(%v) = %v, want %v", c.v, got, c.want)
 		}
 	}
@@ -60,8 +61,8 @@ func TestBlockAt(t *testing.T) {
 
 // A Location's block, direction, move and distance; two dimensions are infinitely far apart.
 func TestLocation(t *testing.T) {
-	a, b := &Dimension{}, &Dimension{}
-	l := Location{Dimension: a, Position: mgl32.Vec3{1.5, 64, -0.5}, Rotation: Rotation{Yaw: 90}}
+	a, b := &world.Dimension{}, &world.Dimension{}
+	l := world.Location{Dimension: a, Position: mgl32.Vec3{1.5, 64, -0.5}, Rotation: world.Rotation{Yaw: 90}}
 	if got := l.BlockPos(); got != (cube.Pos{1, 64, -1}) {
 		t.Errorf("BlockPos = %v", got)
 	}

@@ -1,9 +1,12 @@
-package world
+package world_test
 
 import (
 	"testing"
 
 	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix/internal/regiontest"
+	"github.com/helix-bedrock/helix/internal/regtest"
+	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
 )
@@ -11,14 +14,12 @@ import (
 // TestChunkHasBlock finds a block placed in a chunk, and no longer once it is removed,
 // though the sub chunk's palette may still list it.
 func TestChunkHasBlock(t *testing.T) {
-	reg := vanillaRegistry(t)
-	d, db := openDim(t, reg, t.TempDir())
-	defer func() { _ = db.Close() }()
-	defer func() { _ = d.Close() }()
+	reg := regtest.Vanilla(t)
+	d := regiontest.OpenFlat(t, reg, nil)
 	portal, _ := reg.Blocks.Block(blockname.EndPortal)
 	pos := mcdb.ChunkPos{-1, 0}
 	at := cube.Pos{-3, 60, 5}
-	runAt(t, d, pos, func(r *Region) {
+	regiontest.Run(d, pos, func(r *world.Region) {
 		if has, loaded := r.ChunkHasBlock(pos, portal); has || !loaded {
 			t.Errorf("fresh chunk: has %v loaded %v, want false true", has, loaded)
 		}
@@ -40,9 +41,9 @@ func TestChunkHasBlock(t *testing.T) {
 }
 
 // chunkHasBlockOff asks ChunkHasBlock about pos on the region of chunk 0, 0.
-func chunkHasBlockOff(d *Dimension, pos mcdb.ChunkPos, block uint32) (has, loaded bool) {
+func chunkHasBlockOff(d *world.Dimension, pos mcdb.ChunkPos, block uint32) (has, loaded bool) {
 	done := make(chan struct{})
-	d.RunAt(mcdb.ChunkPos{0, 0}, func(r *Region) {
+	d.RunAt(mcdb.ChunkPos{0, 0}, func(r *world.Region) {
 		has, loaded = r.ChunkHasBlock(pos, block)
 		close(done)
 	})

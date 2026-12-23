@@ -1,6 +1,10 @@
-package world
+package world_test
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/helix-bedrock/helix/world"
+)
 
 // localKeyA, localKeyB and localKeyC are system keys as systems use them: empty structs
 // and pointers.
@@ -12,7 +16,7 @@ type (
 
 // TestRegionLocal checks Local makes a value once per key and gives it back after.
 func TestRegionLocal(t *testing.T) {
-	r := &Region{}
+	r := &world.Region{}
 	p := &localKeyC{}
 	made := 0
 	mk := func() any { made++; return made }
@@ -29,7 +33,7 @@ func TestRegionLocal(t *testing.T) {
 // BenchmarkRegionLocal looks up the last of seven system keys, as a region with every
 // system's state does.
 func BenchmarkRegionLocal(b *testing.B) {
-	r := &Region{}
+	r := &world.Region{}
 	keys := []any{localKeyA{}, &localKeyC{}, &localKeyC{}, &localKeyC{}, &localKeyC{}, &localKeyC{}, localKeyB{}}
 	for _, k := range keys {
 		r.Local(k, func() any { return 1 })
