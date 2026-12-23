@@ -113,6 +113,10 @@ type Player struct {
 	dim     *world.Dimension
 	moving  *dimMove
 	removed chan lastPlace
+	// leaving is set once the player leaves the server: a move to another dimension that has
+	// not begun by then is not made, or nothing would take the entity out there. Guarded by
+	// zone.mu, as is changing entity for the one in another dimension.
+	leaving bool
 	// input carries world packets from the network goroutine to the
 	// region's tick.
 	input inputQueue

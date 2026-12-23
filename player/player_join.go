@@ -216,11 +216,19 @@ func (p *Player) enterWorld(spawn mgl32.Vec3, rot world.Rotation) {
 // where its region last had it, or at fallback if the region does not answer in time.
 func (p *Player) leaveWorld(fallback lastPlace) {
 	at := fallback
-	p.entity.Remove()
+	p.zone.mu.Lock()
+	p.leaving = true
+	e := p.entity
+	p.zone.mu.Unlock()
+	e.Remove()
 	select {
 	case at = <-p.removed:
 	case <-time.After(removeWait):
 		p.s.log.Warn("player entity not removed in time; saving the last position read", "name", p.name)
+		// Not where it joined, which may be in another dimension than it is in now.
+		p.zone.mu.Lock()
+		at.pos = p.zone.pos
+		p.zone.mu.Unlock()
 	}
 	// The region no longer ticks the player, so its spawn hold is ours to let go.
 	p.releaseSpawnHold()
@@ -251,8 +259,15 @@ func (p *Player) entityRemoved(e *world.Entity) {
 	p.leaveEntity(e)
 	if mv := p.moving; mv != nil {
 		p.moving = nil
-		p.arrive(mv)
-		return
+		if p.arrive(mv) {
+			return
+		}
+		if mv.respawn {
+			// It is alive again: not where it died, but where it was respawning.
+			p.dim = mv.to
+			p.removed <- lastPlace{mv.eyes, mv.rot}
+			return
+		}
 	}
 	p.removed <- lastPlace{e.Position(), e.Rotation()}
 }

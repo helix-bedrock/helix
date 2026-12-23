@@ -368,14 +368,20 @@ func (p *Player) changeDimension(mv *dimMove) {
 // finishArrival). BDS sends PlayStatus PlayerSpawn only on the first spawn,
 // never on a dimension change. Right after ChangeDimension it removes from the client the
 // entities it was shown in the old dimension, as BDS does. It runs on the old region when it took
-// the entity out.
-func (p *Player) arrive(mv *dimMove) {
+// the entity out. It does nothing and reports false when the player leaves the server.
+func (p *Player) arrive(mv *dimMove) bool {
 	z := &p.zone
 	z.mu.Lock()
-	old := p.viewer
+	if p.leaving {
+		z.mu.Unlock()
+		return false
+	}
+	old, was := p.viewer, p.entity
 	p.portal.from, p.dim = p.dim, mv.to
 	p.viewer = p.addViewer(mv.to)
 	z.pos, z.published = mv.eyes, false
+	p.entity = mv.to.NewEntity(p.entityConfig(mv.eyes, mv.rot))
+	p.entity.SetTags(was.Tags())
 	z.mu.Unlock()
 	old.Close()
 	// BDS names the dimensions before it sends the change.
@@ -385,18 +391,16 @@ func (p *Player) arrive(mv *dimMove) {
 	p.portal.loadingScreen++
 	p.traceSends.Store(dimensionTrace)
 	p.send(&packet.ChangeDimension{Dimension: p.s.dimensionID(mv.to), Position: mv.eyes, Respawn: mv.respawn, LoadingScreenID: protocol.Option(p.portal.loadingScreen)})
-	for _, id := range p.entity.Forgotten() {
+	for _, id := range was.Forgotten() {
 		p.send(&packet.RemoveActor{EntityUniqueID: id})
 	}
 	p.portal.arrival, p.portal.waited = mv.arrive, 0
 	p.portal.changing, p.portal.changingTicks = true, 0
 	p.move = moveState{}
-	tags := p.entity.Tags()
-	p.entity = mv.to.NewEntity(p.entityConfig(mv.eyes, mv.rot))
-	p.entity.SetTags(tags)
 	mv.to.Add(p.entity)
 	p.moveZones(mv.eyes)
 	p.flush()
+	return true
 }
 
 // finishArrival tells the client the dimension change is done, once the player is
