@@ -21,9 +21,15 @@ import (
 	"github.com/helix-bedrock/helix-data/blockname"
 )
 
-// cacheChunks is how many chunks of undecorated terrain and structure
-// placements worldgen keeps for the decoration of their neighbours.
-const cacheChunks = 1024
+const (
+	// cacheChunks is how many chunks of undecorated terrain and structure
+	// placements worldgen keeps for the decoration of their neighbours.
+	cacheChunks = 1024
+	// overworldCacheChunks is cacheChunks in the overworld, where it is only the most the cache
+	// grows to: enough for some ten players who fly over new land in different places (about
+	// 160 MB then, 45 MB for two).
+	overworldCacheChunks = 3 * cacheChunks
+)
 
 // Vanilla is BDS 1.26.60's overworld from the worldgen library: terrain,
 // biomes, caves, ores, plants, trees and structures, the same world BDS makes
@@ -105,7 +111,7 @@ func NewVanilla(reg *registry.Registry, seed int64, conf *overworld.Config) (*Va
 		return nil, fmt.Errorf("generator: vanilla: minecraft:water is not registered")
 	}
 	v := &Vanilla{gen: gen, water: water, air: reg.Blocks.Air()}
-	v.cache.make = func() *overworld.TerrainCache { return overworld.NewTerrainCache(gen, cacheChunks) }
+	v.cache.make = func() *overworld.TerrainCache { return overworld.NewTerrainCache(gen, overworldCacheChunks) }
 	v.pool.New = func() any { return new(overworld.Chunk) }
 	return v, nil
 }
