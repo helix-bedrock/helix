@@ -6,14 +6,12 @@ import (
 	"math/rand/v2"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/helix-data/statename"
+	"github.com/helix-bedrock/helix/block/attach"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/nbtkey"
-
-	"github.com/helix-bedrock/helix-data/blockname"
-
-	"github.com/helix-bedrock/helix-data/itemname"
-	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // Item frames and glow item frames as BDS 1.26.60 runs them: ItemFrameBlock and its block
@@ -35,7 +33,7 @@ const (
 )
 
 // isFrameBlock reports whether name is an item frame or a glow item frame.
-func isFrameBlock(name string) bool { return name == blockname.Frame || name == blockname.GlowFrame }
+func isFrameBlock(name string) bool { return attach.IsFrame(name) }
 
 // ItemFrame is an item frame's block entity: the item shown, how far it is turned and the
 // chance it drops when it comes out. Runs: owner of its chunk.

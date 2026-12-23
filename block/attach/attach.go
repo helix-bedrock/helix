@@ -363,7 +363,7 @@ func (t *Table) MayPlace(r *world.Region, pos cube.Pos, block uint32, clicked cu
 	if isCluster(name) {
 		return t.clusterMayPlace(r, pos, clicked)
 	}
-	if isFrame(name) {
+	if IsFrame(name) {
 		// ItemFrameBlock's mayPlace reads the face clicked, not the state: the state handed
 		// in is still the item's default.
 		return t.solidMaterial(r, pos.Side(clicked.Opposite()))
@@ -589,7 +589,7 @@ func (t *Table) solidMaterial(r *world.Region, pos cube.Pos) bool {
 func (t *Table) hasRule(block uint32) bool {
 	name := t.blocks.Name(block)
 	return SignOrBanner.Of(t.blocks, block) || t.isWoolCarpet(block) || isCake(name) || name == blockname.FlowerPot ||
-		isFrame(name) || isCluster(name) || t.kinds[name] != ""
+		IsFrame(name) || isCluster(name) || t.kinds[name] != ""
 }
 
 // Survives reports whether the block at pos still has its holder after the block
@@ -619,7 +619,7 @@ func (t *Table) Survives(r *world.Region, pos, from cube.Pos, block uint32) bool
 		below := pos.Side(cube.FaceDown)
 		return from != below || !loaded(r, below) || t.onFloor(r, pos)
 	}
-	if isFrame(t.blocks.Name(block)) {
+	if IsFrame(t.blocks.Name(block)) {
 		holder, ok := t.frameHolder(pos, block)
 		return !ok || from != holder || !loaded(r, holder) || t.solidMaterial(r, holder)
 	}
@@ -742,8 +742,8 @@ func isCake(name string) bool {
 	return name == blockname.Cake || strings.HasSuffix(name, "candle_cake")
 }
 
-// isFrame reports whether name is an item frame or a glow item frame.
-func isFrame(name string) bool { return name == blockname.Frame || name == blockname.GlowFrame }
+// IsFrame reports whether name is an item frame or a glow item frame.
+func IsFrame(name string) bool { return name == blockname.Frame || name == blockname.GlowFrame }
 
 // frameHolder is the block an item frame hangs on, as ItemFrameBlock's mayPlace and
 // neighbourChanged find it: the one behind it, away from where it faces. It needs solid
