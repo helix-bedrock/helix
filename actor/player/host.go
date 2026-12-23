@@ -19,6 +19,7 @@ import (
 	"github.com/helix-bedrock/helix-data/data"
 	"github.com/helix-bedrock/helix/actor/mob"
 	"github.com/helix-bedrock/helix/block/attach"
+	"github.com/helix-bedrock/helix/block/blockuse"
 	"github.com/helix-bedrock/helix/block/circuit"
 	"github.com/helix-bedrock/helix/block/connect"
 	"github.com/helix-bedrock/helix/block/copper"
@@ -280,6 +281,8 @@ type Host struct {
 	doubleSlabs map[string]string
 	// coppers knows the copper blocks' oxidation stages and wax.
 	coppers *copper.Table
+	// ores are the redstone ores, which light up when touched.
+	ores blockuse.Ores
 	// furnaces are BDS's fuel, experience and cook times.
 	furnaces *furnaceFacts
 	// discs is the music discs by item name.
@@ -402,6 +405,7 @@ func NewHost(conf HostConfig, setup *Setup) (*Host, error) {
 		chests:             t.chests,
 		doubleSlabs:        newDoubleSlabs(conf.Registry.Blocks),
 		coppers:            copper.NewTable(conf.Registry.Blocks),
+		ores:               blockuse.OresOf(conf.Registry.Blocks),
 		furnaces:           t.furnaces,
 		discs:              t.discs,
 		drops:              t.drops,

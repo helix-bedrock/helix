@@ -8,6 +8,7 @@ import (
 	"github.com/helix-bedrock/helix-data/blockfamily"
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix/block/blockuse"
+	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 )
@@ -85,6 +86,20 @@ func vanillaBlockUses() map[string]blockUse {
 		blockname.FlowerPot:    (*Player).useFlowerPot,
 		blockname.DecoratedPot: (*Player).useDecoratedPot,
 		blockname.Vault:        (*Player).useVault,
+		blockname.RedstoneOre:  (*Player).useRedstoneOre, blockname.DeepslateRedstoneOre: (*Player).useRedstoneOre,
+	}
+}
+
+// useRedstoneOre is a click on a redstone ore: it lights up and leaves the click to the held item.
+func (p *Player) useRedstoneOre(r *world.Region, u *BlockUse) bool {
+	p.s.ores.Light(r, u.Pos)
+	return false
+}
+
+// standOnOre lights the redstone ore an entity with its feet at feet stands on, unless it sneaks.
+func (s *Host) standOnOre(r *world.Region, feet mgl32.Vec3, sneaking bool) {
+	if !sneaking {
+		s.ores.Light(r, shape.StandingOn(feet))
 	}
 }
 

@@ -354,6 +354,8 @@ type Ticker struct {
 	brk BreakFunc
 	// doorHold says which blocks hold a door up; nil means any solid block.
 	doorHold DoorHold
+	// ores are the redstone ores, whose lit ones go out.
+	ores Ores
 }
 
 // SetBreak sets what breaks a door half that lost its support or other half: as BDS, it
@@ -365,7 +367,69 @@ func (t *Ticker) SetDoorHold(fn DoorHold) { t.doorHold = fn }
 
 // NewTicker returns a Ticker that hands everything else to next.
 func NewTicker(blocks *registry.Blocks, next world.BlockTicker) *Ticker {
-	return &Ticker{BlockTicker: next, blocks: blocks}
+	return &Ticker{BlockTicker: next, blocks: blocks, ores: OresOf(blocks)}
+}
+
+// orePair is one redstone ore: its state at rest and its lit one.
+type orePair struct{ dark, lit uint32 }
+
+// Ores are the redstone ores, matching BDS 1.26.70: one that is stood on, clicked or hit lights up,
+// and a lit one goes out in its next random tick, always. The zero value has none.
+type Ores []orePair
+
+// OresOf finds the redstone ores in blocks. Safe from any goroutine.
+func OresOf(blocks *registry.Blocks) Ores {
+	var o Ores
+	for dark, lit := range map[string]string{
+		blockname.RedstoneOre: blockname.LitRedstoneOre, blockname.DeepslateRedstoneOre: blockname.LitDeepslateRedstoneOre,
+	} {
+		d, okDark := blocks.Block(dark)
+		l, okLit := blocks.Block(lit)
+		if okDark && okLit {
+			o = append(o, orePair{dark: d, lit: l})
+		}
+	}
+	return o
+}
+
+// Light lights the redstone ore at pos; any other block, and an ore that is lit, stays as it is. Runs:
+// owner of the region.
+func (o Ores) Light(r *world.Region, pos cube.Pos) {
+	b, ok := r.Block(pos, 0)
+	if !ok {
+		return
+	}
+	for _, p := range o {
+		if b == p.dark {
+			setAndUpdate(r, pos, p.lit)
+			return
+		}
+	}
+}
+
+// goneOut is the ore the lit ore block turns into, false for any other block.
+func (o Ores) goneOut(block uint32) (uint32, bool) {
+	for _, p := range o {
+		if block == p.lit {
+			return p.dark, true
+		}
+	}
+	return 0, false
+}
+
+// RandomTicks takes the lit redstone ores' random ticks and the next ticker's.
+func (t *Ticker) RandomTicks(block uint32, layer uint8) bool {
+	_, lit := t.ores.goneOut(block)
+	return layer == 0 && lit || t.BlockTicker.RandomTicks(block, layer)
+}
+
+// RandomTick puts out a lit redstone ore, and is the next ticker's for every other block.
+func (t *Ticker) RandomTick(r *world.Region, pos cube.Pos, block uint32, layer uint8) {
+	if dark, lit := t.ores.goneOut(block); lit && layer == 0 {
+		setAndUpdate(r, pos, dark)
+		return
+	}
+	t.BlockTicker.RandomTick(r, pos, block, layer)
 }
 
 // QueuedTick pops a pressed button out and breaks a door half that still has no hold.

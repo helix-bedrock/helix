@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix/block/attach"
 	"github.com/helix-bedrock/helix/block/blockuse"
 	"github.com/helix-bedrock/helix/block/liquid"
@@ -207,5 +208,40 @@ func TestDoorHold(t *testing.T) {
 				t.Errorf("door on %s: fits %v, want %v", name, got, want)
 			}
 		})
+	}
+}
+
+// TestRedstoneOreLightsAndGoesOut checks that touching either redstone ore lights it, that another
+// block stays as it is, and that a random tick puts the lit one out while one at rest takes none.
+func TestRedstoneOreLightsAndGoesOut(t *testing.T) {
+	reg, run := open(t)
+	ores, ticker := blockuse.OresOf(reg.Blocks), blockuse.NewTicker(reg.Blocks, liquid.New(reg.Blocks))
+	pos := cube.Pos{4, surfaceY, 4}
+	for _, c := range []struct{ name, lit string }{
+		{blockname.RedstoneOre, blockname.LitRedstoneOre},
+		{blockname.DeepslateRedstoneOre, blockname.LitDeepslateRedstoneOre},
+		{blockname.Stone, blockname.Stone},
+	} {
+		dark, _ := reg.Blocks.Block(c.name)
+		lit, _ := reg.Blocks.Block(c.lit)
+		var touched, after uint32
+		run(func(r *world.Region) {
+			r.SetBlock(pos, 0, dark)
+			ores.Light(r, pos)
+			touched, _ = r.Block(pos, 0)
+			if ticker.RandomTicks(touched, 0) {
+				ticker.RandomTick(r, pos, touched, 0)
+			}
+			after, _ = r.Block(pos, 0)
+		})
+		if touched != lit {
+			t.Errorf("%s touched is %s, want %s", c.name, reg.Blocks.Name(touched), c.lit)
+		}
+		if after != dark {
+			t.Errorf("%s after a random tick is %s", c.name, reg.Blocks.Name(after))
+		}
+		if ticker.RandomTicks(dark, 0) {
+			t.Errorf("%s at rest takes random ticks", c.name)
+		}
 	}
 }

@@ -283,6 +283,7 @@ func (p *Player) startBreak(r *world.Region, pos cube.Pos, face int32) bool {
 		return false
 	}
 	p.brk.active, p.brk.pos, p.brk.face = true, pos, face
+	p.s.ores.Light(r, pos)
 	// BDS's GameMode start destroys the block now in creative and when it
 	// has no break time (a player-input check for touch controls that skips
 	// this is not ported). The next block waits the cooldown.

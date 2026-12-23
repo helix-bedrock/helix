@@ -281,6 +281,7 @@ func (m *Mob) tickHazards(r *world.Region) {
 		m.s.standOnDripleaf(r, mglVec(b.Pos))
 		m.tickEggs(r, mglVec(b.Pos), b.Landed)
 		m.tickBrittleIce(r, mglVec(b.Pos))
+		m.s.standOnOre(r, mglVec(b.Pos), m.m.Sneaking())
 	}
 	if b.Landed && !m.Dead() {
 		if llamaClass[m.m.Type()] {

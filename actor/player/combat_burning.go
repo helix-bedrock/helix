@@ -227,6 +227,7 @@ func (p *Player) tickBurning() {
 	p.tickSoulSpeed(r, p.move.moved != (mgl32.Vec3{}))
 	p.s.armorKnockbackStep(&p.armorKB, &p.attributes[attrKnockbackResistance], p.inventory.armor[:])
 	if p.entity.OnGround() && !p.spectating() {
+		p.s.standOnOre(r, p.feet(), p.Sneaking())
 		p.s.standOnEggs(r, p.feet(), playerVolume, entityname.Player, p.abilities.Flag(AbilityMine))
 		p.s.standOnBrittleIce(r, p.feet(), p.vehicle != nil, false)
 	}
