@@ -55,11 +55,22 @@ func Open(tb testing.TB, st player.Start) *World {
 // OpenHost makes a host in no world, with the listeners register adds.
 func OpenHost(tb testing.TB, register func(s *player.Setup)) (*player.Host, *player.HostInside) {
 	tb.Helper()
-	p, err := player.InsidePlayer(inside.Open(), player.Start{Registry: regtest.Vanilla(tb), Register: register})
+	w := OpenAlone(tb, register)
+	return w.Host, w.HostIn
+}
+
+// OpenAlone makes a player and its host in no world, with the listeners register adds; Dim is nil.
+func OpenAlone(tb testing.TB, register func(s *player.Setup)) *World {
+	tb.Helper()
+	reg := regtest.Vanilla(tb)
+	p, err := player.InsidePlayer(inside.Open(), player.Start{Registry: reg, Register: register})
 	if err != nil {
 		tb.Fatal(err)
 	}
-	return p.Host(), player.InsideHost(inside.Open(), p.Host())
+	return &World{
+		Blocks: reg.Blocks, Player: p, Host: p.Host(),
+		In: player.InsideOf(inside.Open(), p), HostIn: player.InsideHost(inside.Open(), p.Host()),
+	}
 }
 
 // Guest makes another player of the world's host, without a client and not in the world.
@@ -188,6 +199,14 @@ func (w *World) Draw(tb testing.TB, ticks int) {
 	}
 	w.In.Transact(&protocol.ReleaseItemTransactionData{})
 }
+
+// CommandBlock is the private state of cb.
+func CommandBlock(cb *player.CommandBlock) *player.CommandBlockInside {
+	return player.InsideCommandBlock(inside.Open(), cb)
+}
+
+// Handlers ends s and returns the handlers it ended up with.
+func Handlers(s *player.Setup) *player.HandlersInside { return player.InsideHandlers(inside.Open(), s) }
 
 // Loose is the private state of lit TNT, a falling block, a dropped item, an experience orb or a leash knot.
 func Loose(v any) *player.LooseInside { return player.InsideLoose(inside.Open(), v) }

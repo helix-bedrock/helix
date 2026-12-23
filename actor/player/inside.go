@@ -19,12 +19,14 @@ import (
 	"github.com/helix-bedrock/helix/block/farm"
 	"github.com/helix-bedrock/helix/block/fire"
 	"github.com/helix-bedrock/helix/block/shape"
+	"github.com/helix-bedrock/helix/command"
 	"github.com/helix-bedrock/helix/game/gamerule"
 	"github.com/helix-bedrock/helix/game/loot"
 	"github.com/helix-bedrock/helix/game/portal"
 	"github.com/helix-bedrock/helix/game/ride"
 	"github.com/helix-bedrock/helix/game/village"
 	"github.com/helix-bedrock/helix/internal/inside"
+	"github.com/helix-bedrock/helix/server/ops"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
@@ -219,6 +221,13 @@ type Inside struct {
 	// Cursor is the stack on the cursor.
 	Cursor func() ItemStack
 
+	// Abilities are what the player may do.
+	Abilities *Abilities
+	// RequestPermissions and RequestAbility are the client's packets of these names. JoinPermission settles the level the
+	// player joins with; saved is its saved data, nil for a new player.
+	RequestPermissions func(pk *packet.RequestPermissions)
+	RequestAbility     func(pk *packet.RequestAbility)
+	JoinPermission     func(saved map[string]any)
 	// Name is the player's name, "" at first.
 	Name *string
 	// DropAll throws out what the player loses by dying.
@@ -320,7 +329,13 @@ func InsideOf(k inside.Key, p *Player) *Inside {
 		WindowOpen:   func() bool { return p.window.open }, TickWindow: p.tickChest,
 		StackRequest: p.stackRequest, StackPacket: func(pk *packet.ItemStackRequest) { handleItemStackRequest(p, pk) }, Cursor: func() ItemStack { return p.inventory.ui[cursorSlot] },
 
-		Name: &p.name, DropAll: p.dropAllOnDeath, AttackMob: p.attackMob,
+		RequestPermissions: func(pk *packet.RequestPermissions) { handleRequestPermissions(p, pk) },
+		RequestAbility:     func(pk *packet.RequestAbility) { handleRequestAbility(p, pk) },
+		JoinPermission: func(saved map[string]any) {
+			p.saved = saved
+			p.joinPermission()
+		},
+		Abilities: &p.abilities, Name: &p.name, DropAll: p.dropAllOnDeath, AttackMob: p.attackMob,
 		Transact: func(d protocol.InventoryTransactionData) {
 			handleInventoryTransaction(p, &packet.InventoryTransaction{TransactionData: d})
 		},
@@ -398,6 +413,19 @@ type HostInside struct {
 	// PourPowderSnow is a player's bucket of powder snow poured into the block target at pos: false if it may not go
 	// there. Runs: r's region.
 	PourPowderSnow func(p *Player, r *world.Region, pos cube.Pos, target, snow uint32) bool
+	// Level is what the host was told of its world, Operators its operator list and Commands its commands.
+	Level     *Level
+	Operators **ops.List
+	Commands  **command.Manager
+	// CommandSource is the source of a command block at pos, and EntityType the type @e finds t by, empty for a player
+	// that is no entity's owner.
+	CommandSource func(r *world.Region, pos cube.Pos) *CommandBlockSource
+	EntityType    func(t EntityTarget) string
+	// Motives are the paintings there are. ThrowEnderEye puts an eye of ender at at, which flies nowhere, and CastHook
+	// has p throw its fishing hook. Runs: w's or r's region.
+	Motives       func() []Motive
+	ThrowEnderEye func(w world.Place, at mgl32.Vec3)
+	CastHook      func(r *world.Region, p *Player)
 	// LoadDiscs lets jukeboxes play, and Farm is what grows, fertilizes and composts.
 	LoadDiscs func() error
 	Farm      **farm.Ticker
@@ -470,6 +498,14 @@ func InsideHost(k inside.Key, s *Host) *HostInside {
 			it, ok := s.reg.Items.ByName(st.Name)
 			return int32(it.ID), ok
 		},
+		Level: &s.level, Operators: &s.operators, Commands: &s.commands,
+		CommandSource: func(r *world.Region, pos cube.Pos) *CommandBlockSource {
+			return &CommandBlockSource{h: s, r: r, d: r.Dimension(), pos: pos}
+		},
+		EntityType:    EntityTarget.entityType,
+		Motives:       func() []Motive { return s.game.motives.Get().List },
+		ThrowEnderEye: func(w world.Place, at mgl32.Vec3) { (&EnderEye{s: s}).add(w, at) },
+		CastHook:      func(r *world.Region, p *Player) { s.castHook(r, p) },
 		LoadDiscs: func() (err error) {
 			s.discs, err = loadDiscs()
 			return err
@@ -540,6 +576,8 @@ type MobInside struct {
 	Worn func(slot int) ItemStack
 	// SetInventorySlot puts st in a slot of the mob's own inventory.
 	SetInventorySlot func(slot int, st ItemStack)
+	// Apply is the start of its tick, which reads what its components and the world ask of it.
+	Apply func()
 	// SetItem puts st in a slot of what it wears and holds, and shows it.
 	SetItem func(slot int, st ItemStack)
 	// ClientDriven reports whether the player's client moves it, sitting on it.
@@ -568,7 +606,7 @@ func InsideMob(k inside.Key, m *Mob) *MobInside {
 		Brain: m.m, Gone: func() bool { return m.gone },
 		Worn: func(slot int) ItemStack { return m.items.stacks[slot] }, LeaveVillage: m.leaveVillage, EnchantArrow: m.enchantArrow, PushWithWeapon: func(p *Player) { m.weaponKnockback(p) },
 		SetInventorySlot: func(slot int, st ItemStack) { m.m.SetInventorySlot(slot, mobItem(st)) }, ClientDriven: m.clientDriven,
-		SetItem: m.setItem, Metadata: m.metadata, Save: func() (chunk.Entity, bool) { return m.saveEntity(m.entity) }, Wear: m.wearItem,
+		Apply: func() { m.apply(m.entity) }, SetItem: m.setItem, Metadata: m.metadata, Save: func() (chunk.Entity, bool) { return m.saveEntity(m.entity) }, Wear: m.wearItem,
 		Touch: func(r *world.Region, lo, hi mgl32.Vec3) {
 			m.s.tickHazardsFrom(r, m, lo, hi, mgl32.Vec3{}, m.s.touching(r, lo, hi))
 		},
@@ -628,6 +666,39 @@ func InsideItem(k inside.Key, i *ItemActor) *ItemInside {
 			return pk, ok
 		},
 	}
+}
+
+// CommandBlockInside is the private state of a command block, for tests in test/. Runs: its region.
+type CommandBlockInside struct {
+	// Auto lets it run without power, and ConditionMet is what a conditional one last found of the block behind it.
+	Auto, ConditionMet *bool
+}
+
+// InsideCommandBlock returns the private state of cb, or nil for a key that opens nothing.
+func InsideCommandBlock(k inside.Key, cb *CommandBlock) *CommandBlockInside {
+	if !k.Valid() {
+		return nil
+	}
+	return &CommandBlockInside{Auto: &cb.auto, ConditionMet: &cb.conditionMet}
+}
+
+// HandlersInside are the handlers a Setup ended up with, for tests in test/.
+type HandlersInside struct {
+	// Handler is the handler of the packets with this ID, nil for none, and Movement the one of movements.
+	Handler  func(id uint32) func(p *Player, pk packet.Packet)
+	Movement MovementHandler
+	// Think runs the think steps for a player with nothing in it.
+	Think func()
+}
+
+// InsideHandlers ends s and returns its handlers, or nil for a key that opens nothing.
+func InsideHandlers(k inside.Key, s *Setup) *HandlersInside {
+	if !k.Valid() {
+		return nil
+	}
+	h := s.freeze()
+	p := &Player{s: &Host{handlers: h}}
+	return &HandlersInside{Handler: h.handler, Movement: h.movement, Think: func() { p.think(nil) }}
 }
 
 // LooseInside is the private state and steps of a thing that is no mob and falls or hangs: lit TNT, a falling block, a
@@ -776,6 +847,8 @@ func (s *Host) loadBoatForTest(r *world.Region, feet mgl32.Vec3, extra map[strin
 
 // BoatInside is the private state and steps of a boat, for tests in test/. Runs: its region.
 type BoatInside struct {
+	// Name is the name its item had.
+	Name *string
 	// Motion is its movement and what bubble columns made of it.
 	Motion *vehicle.Boat
 	// Buoyancy is the buoyant component its client is told of, false for none, and FlagsTwo its second
@@ -805,7 +878,7 @@ func InsideBoat(k inside.Key, b *Boat) *BoatInside {
 	}
 	save := func() (chunk.Entity, bool) { return b.saveEntity(b.entity) }
 	return &BoatInside{
-		Motion: &b.motion, Buoyancy: b.buoyancyData, FlagsTwo: b.flagsTwo, Sink: b.sink, Use: b.use,
+		Name: &b.name, Motion: &b.motion, Buoyancy: b.buoyancyData, FlagsTwo: b.flagsTwo, Sink: b.sink, Use: b.use,
 		LeashHolder: func() behavior.ID { return b.leashHolder }, SetLeashHolder: b.setLeashHolder,
 		SavedLeasher: func() any { saved, _ := save(); return saved.Data[mobKeyLeasher] },
 		LeashTick:    func(r *world.Region) { b.leashTick(r, b.entity) },

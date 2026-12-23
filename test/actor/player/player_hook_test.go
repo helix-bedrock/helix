@@ -1,20 +1,26 @@
-package player
+package player_test
 
 import (
 	"fmt"
 	"testing"
 
+	"github.com/helix-bedrock/helix/actor/player"
+	"github.com/helix-bedrock/helix/internal/playertest"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 )
 
 // hookSetup is a Setup whose vanilla packet handler and movement count their calls.
-func hookSetup(t testing.TB) (s *Setup, vanilla *int) {
-	s, vanilla = newSetup(nil), new(int)
-	if err := Handle(s, func(*Player, *packet.Text) { *vanilla++ }); err != nil {
+func hookSetup(t testing.TB) (s *player.Setup, vanilla *int) {
+	s, err := player.NewSetup(nil)
+	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Movement(func(*Player, world.Movement) { *vanilla++ }); err != nil {
+	vanilla = new(int)
+	if err := player.Handle(s, func(*player.Player, *packet.Text) { *vanilla++ }); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Movement(func(*player.Player, world.Movement) { *vanilla++ }); err != nil {
 		t.Fatal(err)
 	}
 	return s, vanilla
@@ -25,26 +31,28 @@ func TestHooksOff(t *testing.T) {
 	s, vanilla := hookSetup(t)
 	var replaced, wrapped, moved, thought int
 	a, b := s.As("a"), s.As("b")
-	err := Handle(a, func(*Player, *packet.Text) { replaced++ })
+	err := player.Handle(a, func(*player.Player, *packet.Text) { replaced++ })
 	if err == nil {
-		err = WrapHandle(b, func(p *Player, pk *packet.Text, next PacketHandler[*packet.Text]) { wrapped++; next(p, pk) })
+		err = player.WrapHandle(b, func(p *player.Player, pk *packet.Text, next player.PacketHandler[*packet.Text]) {
+			wrapped++
+			next(p, pk)
+		})
 	}
 	if err == nil {
-		err = b.WrapMovement(func(p *Player, m world.Movement, next MovementHandler) { moved++; next(p, m) })
+		err = b.WrapMovement(func(p *player.Player, m world.Movement, next player.MovementHandler) { moved++; next(p, m) })
 	}
 	if err == nil {
-		err = b.Think(func(*Player, []packet.Packet) { thought++ })
+		err = b.Think(func(*player.Player, []packet.Packet) { thought++ })
 	}
 	if err != nil {
 		t.Fatal(err)
 	}
-	h := s.freeze()
-	p := &Player{s: &Host{handlers: h}}
+	h, p := playertest.Handlers(s), &player.Player{}
 	run := func() {
 		replaced, wrapped, moved, thought, *vanilla = 0, 0, 0, 0, 0
-		h.handler((&packet.Text{}).ID())(p, &packet.Text{})
-		h.movement(p, world.Movement{})
-		p.think(nil)
+		h.Handler((&packet.Text{}).ID())(p, &packet.Text{})
+		h.Movement(p, world.Movement{})
+		h.Think()
 	}
 	check := func(what string, want ...int) {
 		t.Helper()
@@ -67,34 +75,34 @@ func TestHooksOff(t *testing.T) {
 // is not the plugin's and passes through.
 func TestHookPanics(t *testing.T) {
 	s, vanilla := hookSetup(t)
-	if err := WrapHandle(s.As("a"), func(*Player, *packet.Text, PacketHandler[*packet.Text]) { panic("plugin") }); err != nil {
+	if err := player.WrapHandle(s.As("a"), func(*player.Player, *packet.Text, player.PacketHandler[*packet.Text]) { panic("plugin") }); err != nil {
 		t.Fatal(err)
 	}
-	err := s.As("b").WrapMovement(func(p *Player, m world.Movement, next MovementHandler) { next(p, m) })
+	err := s.As("b").WrapMovement(func(p *player.Player, m world.Movement, next player.MovementHandler) { next(p, m) })
 	if err != nil {
 		t.Fatal(err)
 	}
-	h, p := s.freeze(), &Player{}
-	h.handler((&packet.Text{}).ID())(p, &packet.Text{})
+	h, p := playertest.Handlers(s), &player.Player{}
+	h.Handler((&packet.Text{}).ID())(p, &packet.Text{})
 	if n := s.Owners().Get("a").Stats().Panics; n != 1 || *vanilla != 0 {
 		t.Errorf("%d panics and %d vanilla calls, want 1 and 0", n, *vanilla)
 	}
 
 	s, _ = hookSetup(t)
-	if err := s.Movement(func(*Player, world.Movement) { panic("vanilla") }); err != nil {
+	if err := s.Movement(func(*player.Player, world.Movement) { panic("vanilla") }); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.As("b").WrapMovement(func(p *Player, m world.Movement, next MovementHandler) { next(p, m) }); err != nil {
+	if err := s.As("b").WrapMovement(func(p *player.Player, m world.Movement, next player.MovementHandler) { next(p, m) }); err != nil {
 		t.Fatal(err)
 	}
-	h = s.freeze()
+	h = playertest.Handlers(s)
 	func() {
 		defer func() {
 			if recover() == nil {
 				t.Error("vanilla's panic was kept from the engine")
 			}
 		}()
-		h.movement(p, world.Movement{})
+		h.Movement(p, world.Movement{})
 	}()
 	if n := s.Owners().Get("b").Stats().Panics; n != 0 {
 		t.Errorf("vanilla's panic counted for the plugin %d times", n)
@@ -105,15 +113,15 @@ func TestHookPanics(t *testing.T) {
 func BenchmarkMovementWraps(b *testing.B) {
 	s, _ := hookSetup(b)
 	for i := range 50 {
-		err := s.As(fmt.Sprint(i)).WrapMovement(func(p *Player, m world.Movement, next MovementHandler) { next(p, m) })
+		err := s.As(fmt.Sprint(i)).WrapMovement(func(p *player.Player, m world.Movement, next player.MovementHandler) { next(p, m) })
 		if err != nil {
 			b.Fatal(err)
 		}
 	}
-	h, p := s.freeze(), &Player{}
+	h, p := playertest.Handlers(s), &player.Player{}
 	b.ReportAllocs()
 	for b.Loop() {
-		h.movement(p, world.Movement{})
+		h.Movement(p, world.Movement{})
 	}
 }
 
@@ -121,13 +129,13 @@ func BenchmarkMovementWraps(b *testing.B) {
 func BenchmarkPacketWraps(b *testing.B) {
 	s, _ := hookSetup(b)
 	for i := range 50 {
-		err := WrapHandle(s.As(fmt.Sprint(i)), func(p *Player, pk *packet.Text, next PacketHandler[*packet.Text]) { next(p, pk) })
+		err := player.WrapHandle(s.As(fmt.Sprint(i)), func(p *player.Player, pk *packet.Text, next player.PacketHandler[*packet.Text]) { next(p, pk) })
 		if err != nil {
 			b.Fatal(err)
 		}
 	}
-	h, p, pk := s.freeze(), &Player{}, &packet.Text{}
-	fn := h.handler(pk.ID())
+	h, p, pk := playertest.Handlers(s), &player.Player{}, &packet.Text{}
+	fn := h.Handler(pk.ID())
 	b.ReportAllocs()
 	for b.Loop() {
 		fn(p, pk)

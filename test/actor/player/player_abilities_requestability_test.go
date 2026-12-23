@@ -1,8 +1,9 @@
-package player
+package player_test
 
 import (
 	"testing"
 
+	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/protocol/packet"
 )
 
@@ -31,22 +32,23 @@ func TestRequestAbility(t *testing.T) {
 		"operator asks to fly":              {true, survival, packet.AbilityFlying, true, true},
 	} {
 		t.Run(name, func(t *testing.T) {
-			op, p, _, _ := permissionGame(t)
+			g := newPermissionGame(t)
+			p, in := g.member, g.memberIn
 			if c.operator {
-				p = op
+				p, in = g.op, g.opIn
 			}
-			p.gameMode = GameModeSurvival
-			p.abilities.SetFlag(AbilityLayerBase, AbilityMayFly, c.mayFly)
-			want := p.abilities
-			want.SetFlag(AbilityLayerBase, AbilityFlying, c.flies)
-			handleRequestAbility(p, &packet.RequestAbility{Ability: c.ability, Value: c.value})
-			if p.abilities != want {
-				t.Fatalf("abilities %+v, want %+v", p.abilities, want)
+			*in.GameMode = player.GameModeSurvival
+			in.Abilities.SetFlag(player.AbilityLayerBase, player.AbilityMayFly, c.mayFly)
+			want := *in.Abilities
+			want.SetFlag(player.AbilityLayerBase, player.AbilityFlying, c.flies)
+			in.RequestAbility(&packet.RequestAbility{Ability: c.ability, Value: c.value})
+			if *in.Abilities != want {
+				t.Fatalf("abilities %+v, want %+v", *in.Abilities, want)
 			}
 			if !c.flies {
 				return
 			}
-			if handleRequestAbility(p, &packet.RequestAbility{Ability: packet.AbilityFlying, Value: false}); p.Flying() {
+			if in.RequestAbility(&packet.RequestAbility{Ability: packet.AbilityFlying, Value: false}); p.Flying() {
 				t.Error("still flying")
 			}
 		})
