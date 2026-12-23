@@ -141,6 +141,7 @@ func (p *Player) handleInput(*world.Entity) {
 	if !p.dead() {
 		p.s.game.sys.FoodTick(p)
 	}
+	p.tickDeathXP()
 	p.tickRespawn()
 	p.tickPickup()
 	p.tickChest()

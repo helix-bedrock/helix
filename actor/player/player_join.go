@@ -288,6 +288,7 @@ func (p *Player) leaveEntity(e *world.Entity) {
 	p.leaveChest(nil, false)
 	p.dropLeashes(e.Region())
 	p.dropShoulderRiders()
+	p.dropDeathXP(e.Region())
 	p.mobDebugStop(e.Region())
 	// Helix's own rule, beyond BDS: a player leaving or changing dimension leaves no crack.
 	p.stopCrack(e.Region())

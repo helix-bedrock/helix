@@ -37,7 +37,7 @@ func (m *Mob) move() (remove bool) {
 		// A death that skipped Hurt (health set to 0) runs the class's death here.
 		m.horseDied()
 		m.deathTime++
-		ends := max(deathTicks, m.wither.deathTicks)
+		ends := max(DeathTicks, m.wither.deathTicks)
 		if m.isDragon() {
 			// The dragon stays where it is as it dies, for longer than other mobs, and roars
 			// once on the tick BDS's death tick sees dragonDeathSoundAt. The rise players

@@ -32,9 +32,6 @@ const (
 	catalystRange = 10
 	// catalystBloomTicks is how long the bloom state lasts.
 	catalystBloomTicks = 8
-	// playerDeathXPPerLevel and playerDeathXPMax are a player's death experience, from the
-	// player entity's experience_reward on_death: Math.Min(query.player_level * 7, 100).
-	playerDeathXPPerLevel, playerDeathXPMax = 7, 100
 	// catalystCursorsTag is the saved cursor list, written only when there is a cursor.
 	catalystCursorsTag = "cursors"
 	// cursorChargeTag is a saved cursor's charge (short).
@@ -97,14 +94,14 @@ func (e *SculkCatalyst) HearGameEvent(r *world.Region, pos cube.Pos, ev world.Ga
 	}
 }
 
-// sculkCharge is the charge a catalyst takes from the player's death: its death experience, 7
-// per level and at most 100, or none with the keepInventory game rule on (keep), where the
-// death still blooms the catalyst and is used up.
+// sculkCharge is the charge a catalyst takes from the player's death: its death experience, or
+// none with the keepInventory game rule on (keep), where the death still blooms the catalyst and
+// is used up.
 func (p *Player) sculkCharge(keep bool) int32 {
 	if keep {
 		return 0
 	}
-	return min(p.Level()*playerDeathXPPerLevel, playerDeathXPMax)
+	return p.deathExperience()
 }
 
 // postDeathEvent posts the player's entity_die game event at its feet, which sculk catalysts

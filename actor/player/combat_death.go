@@ -45,7 +45,7 @@ func (p *Player) dead() bool { return p.Health() <= 0 }
 // the entity_die game event (for sculk catalysts and sensors), the death event, the death
 // info and the death message follow, and the
 // respawn sequence starts. What the DeathEvent changed of the message and the
-// items kept holds. Experience is not dropped yet.
+// items kept holds. The experience follows later (combat_deathxp.go).
 func vanillaDie(p *Player, src DamageSource) {
 	d := p.deathChoice(src)
 	p.stopOnDeath()
@@ -60,6 +60,7 @@ func vanillaDie(p *Player, src DamageSource) {
 	p.brk = breakState{}
 	p.move.fall = 0
 	p.announceDeath(d)
+	p.oweDeathXP(d.keep)
 	p.respawn = respawnStart
 	p.flush()
 }
@@ -449,6 +450,7 @@ func (p *Player) respawnShown(found mgl32.Vec3) mgl32.Vec3 {
 // the spawn-alive event. Which attributes BDS resets is a first reading:
 // health, hunger, saturation and exhaustion to their defaults, effects gone.
 func vanillaRespawn(p *Player, pos mgl32.Vec3) {
+	p.dropDeathXP(p.entity.Region())
 	p.respawn = respawnNone
 	p.sleep.sinceRest.Store(restedTicks)
 	p.resetBody()
@@ -471,4 +473,55 @@ func (p *Player) resetBody() {
 		attrSaturation, playerAttributes[attrSaturation].def, attrExhaustion, playerAttributes[attrExhaustion].def)
 	p.move = moveState{}
 	p.food = foodState{}
+}
+
+// A player's death experience, from the player entity's experience_reward on_death:
+// Math.Min(query.player_level * 7, 100).
+const (
+	playerDeathXPPerLevel = 7
+	playerDeathXPMax      = 100
+)
+
+// deathXP is the experience a dead player has yet to drop.
+type deathXP struct {
+	// owed is set from the death until the orbs are dropped.
+	owed bool
+	// ticks counts the player's ticks since it died.
+	ticks int32
+}
+
+// deathExperience is the experience the player's death is worth at its level.
+func (p *Player) deathExperience() int32 {
+	return min(p.Level()*playerDeathXPPerLevel, playerDeathXPMax)
+}
+
+// oweDeathXP starts the wait for the dying player's experience to drop. With keep it keeps it.
+func (p *Player) oweDeathXP(keep bool) { p.deathXP = deathXP{owed: !keep} }
+
+// tickDeathXP drops the dead player's experience once it has been dead as long as a mob is
+// before it drops its own. Runs: the player's region, once a tick.
+func (p *Player) tickDeathXP() {
+	if !p.deathXP.owed {
+		return
+	}
+	if p.deathXP.ticks++; p.deathXP.ticks >= mob.DeathTicks {
+		p.dropDeathXP(p.entity.Region())
+	}
+}
+
+// dropDeathXP takes the levels of a dead player and drops what its death is worth as orbs where
+// it died, unless a sculk catalyst took the death. It does nothing without a death that still owes
+// them, so one death never drops twice: not when the player respawns or leaves before its time,
+// nor when it comes back dead. BDS shows the old level until the respawn; Helix takes it with the
+// drop, so it is saved without what lies on the ground. Runs: r's region.
+func (p *Player) dropDeathXP(r *world.Region) {
+	if !p.deathXP.owed || r == nil {
+		return
+	}
+	p.deathXP = deathXP{}
+	if !p.sculkTaken {
+		p.s.SpawnExperience(r, p.entity.Position(), p.deathExperience())
+	}
+	p.SetLevel(0, 0)
+	p.flush()
 }

@@ -51,8 +51,9 @@ const (
 	defaultHealth      = 10
 	// hurtTicks is how long a mob only takes damage above its last hurt.
 	hurtTicks = 10
-	// deathTicks is how long a dead mob stays before it is removed.
-	deathTicks = 20
+	// DeathTicks is how long a dead mob stays before it is removed and drops its experience,
+	// which a dead player drops as late.
+	DeathTicks = 20
 )
 
 // Mob is one mob: its definition state, goals, navigation and body. It is used only from its
@@ -279,8 +280,10 @@ type Mob struct {
 	strengthDef json.RawMessage
 	// saved is the age and breeding state a save holds, put back once the components are
 	// built; births is scratch space for a mating's babies.
-	saved  *SavedState
-	births []state.Birth
+	saved *SavedState
+	// savedTimer is minecraft:timer's part of it, kept until the sensors are built.
+	savedTimer *sensor.TimerProgress
+	births     []state.Birth
 	// pendingHome is a home set before the components were built (a loaded mob, a bee a
 	// hive lets out), put on minecraft:home once they are (hive.go).
 	pendingHome    behavior.Pos
