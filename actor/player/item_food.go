@@ -3,6 +3,7 @@ package player
 import (
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/helix/internal/nbtnum"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
@@ -124,61 +125,31 @@ func foodFromComponents(data map[string]any) (FoodItem, bool) {
 	if !ok {
 		return FoodItem{}, false
 	}
-	f := FoodItem{Nutrition: nbtInt(m["nutrition"]), SaturationModifier: nbtFloat(m["saturation_modifier"]), CanAlwaysEat: nbtInt(m["can_always_eat"]) != 0}
+	f := FoodItem{Nutrition: nbtnum.Int(m["nutrition"]), SaturationModifier: nbtFloat(m["saturation_modifier"]), CanAlwaysEat: nbtnum.Int(m["can_always_eat"]) != 0}
 	f.Becomes, _ = m["using_converts_to"].(string)
 	if v, ok := comps["minecraft:use_duration"]; ok {
-		f.Duration = nbtInt(v)
+		f.Duration = nbtnum.Int(v)
 	} else if props, ok := comps["item_properties"].(map[string]any); ok {
-		f.Duration = nbtInt(props["use_duration"])
+		f.Duration = nbtnum.Int(props["use_duration"])
 	}
-	f.RemoveEffects = nbtInts(m["remove_effects"])
+	f.RemoveEffects = nbtnum.Ints(m["remove_effects"])
 	f.OnUseAction = onUseAction(m["on_use_action"])
 	if reach := nbtFloats(m["on_use_range"]); len(reach) == len(f.OnUseRange) {
 		copy(f.OnUseRange[:], reach)
 	}
 	f.CooldownType, _ = m["cooldown_type"].(string)
-	f.CooldownTime = nbtInt(m["cooldown_time"])
+	f.CooldownTime = nbtnum.Int(m["cooldown_time"])
 	if list, ok := m["effects"].([]any); ok {
 		for _, e := range list {
 			if em, ok := e.(map[string]any); ok {
 				f.Effects = append(f.Effects, FoodEffect{
-					ID: nbtInt(em[nbtkey.ID]), Amplifier: nbtInt(em["amplifier"]),
-					Duration: nbtInt(em["duration"]) * foodEffectTicks, Chance: nbtFloat(em["chance"]),
+					ID: nbtnum.Int(em[nbtkey.ID]), Amplifier: nbtnum.Int(em["amplifier"]),
+					Duration: nbtnum.Int(em["duration"]) * foodEffectTicks, Chance: nbtFloat(em["chance"]),
 				})
 			}
 		}
 	}
 	return f, true
-}
-
-// nbtInt reads any NBT whole number.
-func nbtInt(v any) int32 {
-	switch n := v.(type) {
-	case uint8:
-		return int32(n)
-	case int16:
-		return int32(n)
-	case int32:
-		return n
-	case int64:
-		return int32(n) //nolint:gosec // item data values are small
-	}
-	return 0
-}
-
-// nbtInts reads an NBT list of whole numbers.
-func nbtInts(v any) []int32 {
-	switch l := v.(type) {
-	case []int32:
-		return l
-	case []any:
-		out := make([]int32, 0, len(l))
-		for _, x := range l {
-			out = append(out, nbtInt(x))
-		}
-		return out
-	}
-	return nil
 }
 
 // onUseAction reads a food's on_use_action: the name, or BDS's number in the item's network
@@ -187,7 +158,7 @@ func onUseAction(v any) string {
 	if name, ok := v.(string); ok {
 		return name
 	}
-	switch nbtInt(v) {
+	switch nbtnum.Int(v) {
 	case 0:
 		if v != nil {
 			return onUseChorusTeleport
@@ -227,7 +198,7 @@ func nbtFloat(v any) float32 {
 	case float64:
 		return float32(n)
 	}
-	return float32(nbtInt(v))
+	return float32(nbtnum.Int(v))
 }
 
 // vanillaFoodOf is the item's own food data.

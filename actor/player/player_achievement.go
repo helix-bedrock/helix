@@ -9,6 +9,7 @@ import (
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix/actor/mob"
+	"github.com/helix-bedrock/helix/internal/nbtnum"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
@@ -301,7 +302,7 @@ func awardCrafter(r *world.Region, pos cube.Pos) {
 // a star with a trail and a twinkle.
 func shootingStar(item ItemStack) bool {
 	star := func(m map[string]any) bool {
-		return nbtInt(m["FireworkType"]) == starExplosion && nbtInt(m["FireworkTrail"]) != 0 && nbtInt(m["FireworkFlicker"]) != 0
+		return nbtnum.Int(m["FireworkType"]) == starExplosion && nbtnum.Int(m["FireworkTrail"]) != 0 && nbtnum.Int(m["FireworkFlicker"]) != 0
 	}
 	switch l := fireworksTag(item)[RocketExplosionsTag].(type) {
 	case []any:

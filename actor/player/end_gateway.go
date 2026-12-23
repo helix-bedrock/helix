@@ -4,6 +4,7 @@ import (
 	"maps"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix/internal/nbtnum"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
@@ -96,19 +97,8 @@ const (
 func (s *Host) loadEndGateway(saved map[string]any) *EndGateway {
 	g := &EndGateway{s: s, saved: maps.Clone(saved)}
 	g.age, _ = saved[endGatewayAgeTag].(int32)
-	// A list of ints decodes from NBT as []int32; one built in memory is []any.
-	switch l := saved[endGatewayExitTag].(type) {
-	case []int32:
-		if len(l) == 3 {
-			g.exit = cube.Pos{int(l[0]), int(l[1]), int(l[2])}
-		}
-	case []any:
-		if len(l) == 3 {
-			for i, v := range l {
-				n, _ := v.(int32)
-				g.exit[i] = int(n)
-			}
-		}
+	if l := nbtnum.Ints(saved[endGatewayExitTag]); len(l) == len(g.exit) {
+		g.exit = cube.Pos{int(l[0]), int(l[1]), int(l[2])}
 	}
 	g.findExit = g.exit == cube.Pos{}
 	g.verify = !g.findExit

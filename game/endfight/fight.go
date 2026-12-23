@@ -19,6 +19,7 @@ import (
 
 	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/game/gamerule"
+	"github.com/helix-bedrock/helix/internal/nbtnum"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/nbt"
@@ -325,7 +326,7 @@ func fightFlag(fight map[string]any, key string) bool {
 // save writes the End's level key back. As in BDS an empty gateway list is
 // filled again first.
 func (f *Fight) save(fight, data map[string]any) {
-	if len(gatewayList(fight)) == 0 {
+	if len(nbtnum.Ints(fight[endKeyGateways])) == 0 {
 		fight[endKeyGateways] = GatewayOrder(f.seed)
 	}
 	data[endKeyDragonFight] = fight
@@ -336,23 +337,6 @@ func (f *Fight) save(fight, data map[string]any) {
 	if err != nil {
 		f.log.Error("save the End's dragon fight", "err", err)
 	}
-}
-
-// gatewayList is the saved list of ring gateways not opened yet.
-func gatewayList(fight map[string]any) []int32 {
-	switch l := fight[endKeyGateways].(type) {
-	case []int32:
-		return l
-	case []any:
-		out := make([]int32, 0, len(l))
-		for _, v := range l {
-			if n, ok := v.(int32); ok {
-				out = append(out, n)
-			}
-		}
-		return out
-	}
-	return nil
 }
 
 // GatewayOrder is the ring's 20 places shuffled as BDS shuffles them: a Mersenne
@@ -396,7 +380,7 @@ func (f *Fight) SpawnGateway(done func(outer cube.Pos, ok bool)) (cube.Pos, erro
 	}
 	f.mu.Lock()
 	fight, data := f.load()
-	list := gatewayList(fight)
+	list := nbtnum.Ints(fight[endKeyGateways])
 	if len(list) == 0 {
 		list = GatewayOrder(f.seed)
 	}

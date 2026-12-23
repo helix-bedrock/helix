@@ -8,6 +8,7 @@ import (
 
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/helix/internal/nbtnum"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/nbt"
 	"github.com/helix-bedrock/protocol/packet"
@@ -220,7 +221,7 @@ func (db *trackDB) lookup(s *Host, id int32) *trackRecord {
 	rec := &trackRecord{}
 	rec.dim, _ = m[trackKeyDim].(int32)
 	rec.status, _ = m[trackKeyStatus].(uint8)
-	if p := nbtInts(m[trackKeyPos]); len(p) == 3 {
+	if p := nbtnum.Ints(m[trackKeyPos]); len(p) == 3 {
 		rec.pos = cube.Pos{int(p[0]), int(p[1]), int(p[2])}
 	}
 	db.records[id] = rec

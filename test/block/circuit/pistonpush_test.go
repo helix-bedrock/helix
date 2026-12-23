@@ -132,3 +132,30 @@ func TestPistonMovedPistonKeepsHead(t *testing.T) {
 		t.Fatalf("moving piston sent with %v, want its sticky piston block entity", carried)
 	}
 }
+
+// A moving block saved after its piston was done with it, as worlds stopped in the middle of a push once kept, is set
+// down when it loads.
+func TestStuckMovingBlockIsSetDown(t *testing.T) {
+	t.Parallel()
+	w, _, power := pushWorld(t, "minecraft:stone")
+	moving, stone := w.state(t, "minecraft:moving_block", nil), w.state(t, "minecraft:stone", nil)
+	at, stuck := cube.Pos{6, pushY, 4}, cube.Pos{6, pushY, 8}
+	var saved map[string]any
+	w.waitAfter(t, power, func(r *world.Region) bool {
+		if be, ok := r.BlockEntity(at); ok && saved == nil {
+			saved = be.SaveData(stuck)
+		}
+		b, _ := r.Block(at, 0)
+		return saved != nil && b == stone
+	})
+	w.waitAfter(t, func(r *world.Region) {
+		r.SetBlock(stuck, 0, moving)
+		be, ok := r.Dimension().BlockEntityMaker().Load(stuck, saved)
+		if !ok || !r.SetBlockEntity(stuck, be) {
+			t.Error("the moving block did not load")
+		}
+	}, func(r *world.Region) bool {
+		b, _ := r.Block(stuck, 0)
+		return b == stone
+	})
+}

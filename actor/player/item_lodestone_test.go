@@ -4,6 +4,7 @@ import (
 	"log/slog"
 	"testing"
 
+	"github.com/helix-bedrock/helix/internal/nbtnum"
 	"github.com/helix-bedrock/helix/internal/regiontest"
 	"github.com/helix-bedrock/protocol/nbt"
 	"github.com/helix-bedrock/protocol/packet"
@@ -29,7 +30,7 @@ func TestLodestoneTracking(t *testing.T) {
 	if err := nbt.UnmarshalEncoding(store.Keys["PosTrackDB-0x00000001"], &rec, nbt.LittleEndian); err != nil {
 		t.Fatal(err)
 	}
-	if rec["id"] != "0x00000001" || rec["dim"] != int32(0) || rec["status"] != uint8(0) || len(nbtInts(rec["pos"])) != 3 {
+	if rec["id"] != "0x00000001" || rec["dim"] != int32(0) || rec["status"] != uint8(0) || len(nbtnum.Ints(rec["pos"])) != 3 {
 		t.Fatalf("record %v", rec)
 	}
 	h.trackers = newTrackDB(store)

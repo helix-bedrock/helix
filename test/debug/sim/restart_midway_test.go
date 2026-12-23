@@ -58,6 +58,49 @@ func TestRestartMidway(t *testing.T) {
 	restartMidway(t, midway{start: midwayScene, corner: cube.Pos{0, 99, 0}, size: [3]int32{64, 30, 16}}, 700, 1, 3, 9, 30)
 }
 
+// pistonScene is pistons that push (at x) and sticky ones that pull (32 blocks on), one kind every 8 blocks along z.
+func pistonScene() midway {
+	scene := midway{set: 20, corner: cube.Pos{-24, 99, 0}, size: [3]int32{64, 8, 64}, before: []string{"fill -24 99 0 39 99 63 bedrock"}}
+	// Each row is what stands in front of the piston, which points along x.
+	for i, row := range [][]string{
+		{"gold_block", "chest"},
+		{"slime", "chest", "gold_block", "barrel"},
+		{"honey_block", "observer", "chest"},
+		{"piston", "furnace", "torch"},
+		{"slime", "hopper"},
+	} {
+		z := 8*i + 4
+		for _, side := range []struct {
+			x     int
+			block string
+		}{{-20, "piston"}, {-2, "piston"}, {12, "sticky_piston"}, {30, "sticky_piston"}} {
+			line := fmt.Sprintf("setblock %d 100 %d %s [\"facing_direction\"=4]", side.x, z, side.block)
+			scene.before = append(scene.before, line)
+			for j, b := range row {
+				at := fmt.Sprintf("%d 100 %d", side.x+1+j, z)
+				scene.before = append(scene.before, "setblock "+at+" "+b)
+				if slices.Contains([]string{"chest", "barrel", "furnace", "hopper"}, b) {
+					scene.before = append(scene.before, "replaceitem block "+at+" slot.container 0 diamond 5")
+				}
+			}
+			power := fmt.Sprintf("setblock %d 100 %d ", side.x-1, z)
+			if side.block == "sticky_piston" {
+				scene.before = append(scene.before, power+"redstone_block")
+				scene.start = append(scene.start, power+"air")
+			} else {
+				scene.start = append(scene.start, power+"redstone_block")
+			}
+		}
+	}
+	return scene
+}
+
+// TestRestartPistons stops the server at each tick of a piston's push and pull: every block carried arrives with what it holds.
+func TestRestartPistons(t *testing.T) {
+	t.Parallel()
+	restartMidway(t, pistonScene(), 40, 3, 4, 5, 6)
+}
+
 // restartMidway compares the scene after settled ticks with it stopped after each of stops ticks and started again.
 func restartMidway(t *testing.T, scene midway, settled int64, stops ...int64) {
 	t.Helper()

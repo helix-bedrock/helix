@@ -9,6 +9,7 @@ import (
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/data"
 	"github.com/helix-bedrock/helix-data/statename"
+	"github.com/helix-bedrock/helix/internal/nbtnum"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
@@ -156,13 +157,10 @@ func posList(l []cube.Pos) []any {
 
 // listPos is posList turned around.
 func listPos(v any) []cube.Pos {
-	l, _ := v.([]any)
+	l := nbtnum.Ints(v)
 	out := make([]cube.Pos, 0, len(l)/3)
 	for i := 0; i+2 < len(l); i += 3 {
-		x, _ := l[i].(int32)
-		y, _ := l[i+1].(int32)
-		z, _ := l[i+2].(int32)
-		out = append(out, cube.Pos{int(x), int(y), int(z)})
+		out = append(out, cube.Pos{int(l[i]), int(l[i+1]), int(l[i+2])})
 	}
 	return out
 }
@@ -491,8 +489,7 @@ func (e *pistonEntity) change(r *world.Region, pos cube.Pos, block uint32, dir p
 			e.attached, e.breaks = e.attached[:0], e.breaks[:0]
 		}
 		if !e.ask(r, pos, Retract, dir) {
-			e.state, e.newState = pistonExpanded, pistonExpanded
-			e.attached, e.breaks = e.attached[:0], e.breaks[:0]
+			e.stayOut()
 			return false
 		}
 		r.UpdateNeighbours(pos)
@@ -516,6 +513,12 @@ func (e *pistonEntity) change(r *world.Region, pos cube.Pos, block uint32, dir p
 		r.SendBlockEntity(pos)
 	}
 	return true
+}
+
+// stayOut leaves a piston that was about to pull back as it is, to try again.
+func (e *pistonEntity) stayOut() {
+	e.state, e.newState = pistonExpanded, pistonExpanded
+	e.attached, e.breaks = e.attached[:0], e.breaks[:0]
 }
 
 // ask asks the guard about the move of kind just collected, the piston pointing dir: false
@@ -696,6 +699,8 @@ type movingEntity struct {
 	carried   carriedEntity
 	piston    cube.Pos
 	expanding bool
+	// loaded is if it came from a save and its piston has not been looked at since.
+	loaded bool
 }
 
 // carriedEntity is the block entity a moving block carries: the live one when it is
@@ -762,7 +767,20 @@ func (m *movingEntity) fields(pos cube.Pos) map[string]any {
 	}
 }
 
-// TickBlockEntity sets the block down if its piston is gone.
+// carries reports whether the piston, pointing dir, has a block on its way to to.
+func (e *pistonEntity) carries(to cube.Pos, dir pistonFacing) bool {
+	switch e.state {
+	case pistonExpanding:
+		dir = dir.opposite()
+	case pistonRetracting:
+	default:
+		return false
+	}
+	return slices.Contains(e.attached, to.Side(pistonFaces[dir]))
+}
+
+// TickBlockEntity sets the block down if its piston is gone, or if it was saved after its
+// piston had forgotten it, which worlds stopped in the middle of a push once were.
 func (m *movingEntity) TickBlockEntity(r *world.Region, pos cube.Pos) {
 	b, ok := r.Block(m.piston, 0)
 	if !ok {
@@ -770,6 +788,16 @@ func (m *movingEntity) TickBlockEntity(r *world.Region, pos cube.Pos) {
 	}
 	if m.t.kind(b) != kindPiston {
 		m.place(r, pos)
+		return
+	}
+	if !m.loaded {
+		return
+	}
+	m.loaded = false
+	if be, ok := r.BlockEntity(m.piston); ok {
+		if e, ok := be.(*pistonEntity); ok && !e.carries(pos, m.t.facingOf(b)) {
+			m.place(r, pos)
+		}
 	}
 }
 
@@ -820,7 +848,7 @@ func blockCompound(blocks *registry.Blocks, block uint32) map[string]any {
 
 // loadMoving brings back a saved moving block.
 func (t *Ticker) loadMoving(saved map[string]any) *movingEntity {
-	m := &movingEntity{t: t, block: t.blocks.Air()}
+	m := &movingEntity{t: t, block: t.blocks.Air(), loaded: true}
 	if c, ok := saved[tagMovingBlock].(map[string]any); ok {
 		name, _ := c[nbtkey.BlockName].(string)
 		states, _ := c[nbtkey.States].(map[string]any)

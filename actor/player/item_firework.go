@@ -6,6 +6,7 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/actor/projectile"
+	"github.com/helix-bedrock/helix/internal/nbtnum"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
@@ -177,7 +178,7 @@ func fireworkExplosions(item ItemStack) int {
 func fireworkLifetime(item ItemStack) int32 {
 	life := int32(fireworkLifeBase)
 	if v, ok := fireworksTag(item)["Flight"]; ok {
-		life = fireworkLifePerFlight*nbtInt(v) + fireworkLifeBase
+		life = fireworkLifePerFlight*nbtnum.Int(v) + fireworkLifeBase
 	}
 	return life + rand.Int32N(fireworkLifeRandA) + rand.Int32N(fireworkLifeRandB) //nolint:gosec // a flight, not a secret
 }
