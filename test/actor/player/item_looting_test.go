@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/helix-data/enchantname"
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix-data/itemname"
@@ -83,5 +84,45 @@ func TestLooting(t *testing.T) {
 	near := func(got, want float32) bool { return got > want-0.45 && got < want+0.45 }
 	if !near(l0, 1) || !near(b0, 2) || !near(l3, 2.5) || !near(b3, 3.5) {
 		t.Errorf("average drops: plain leather %.2f beef %.2f, Looting III leather %.2f beef %.2f", l0, b0, l3, b3)
+	}
+}
+
+// TestPetKillLoots checks that blazes killed by a player's wolf leave rods and those killed by a wild wolf none.
+func TestPetKillLoots(t *testing.T) {
+	t.Parallel()
+	w := playertest.OpenFloor(t)
+	var err error
+	if *w.HostIn.EntityLoot, err = loot.NewEntityTables(); err != nil {
+		t.Fatal(err)
+	}
+	const blazes = 40
+	for _, tame := range []bool{false, true} {
+		w.Run(func(r *world.Region) {
+			at := mgl32.Vec3{12, -1, 12}
+			wolf, _ := w.Host.SpawnMob(r, entityname.Wolf, at, 0)
+			killer := playertest.Mob(wolf).Brain
+			if tame {
+				killer.SetOwner(behavior.ID(*w.In.UniqueID))
+			}
+			for range blazes {
+				o, _ := w.Host.SpawnMob(r, entityname.Blaze, at, 0)
+				brain := playertest.Mob(o).Brain
+				brain.SetHealth(1)
+				wolf.Attack(killer, brain.ID())
+			}
+		})
+		w.WaitTicks(t, 22)
+		w.Run(func(r *world.Region) {
+			rods := 0
+			for _, e := range r.AppendEntities(nil) {
+				if i, ok := e.Owner().(*player.ItemActor); ok {
+					rods += int(i.Stack().Count)
+					e.Remove()
+				}
+			}
+			if (rods > 0) != tame {
+				t.Errorf("tame %v: %d rods of %d blazes", tame, rods, blazes)
+			}
+		})
 	}
 }

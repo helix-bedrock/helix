@@ -427,6 +427,8 @@ func (m *Mob) dropOnDeath(r *world.Region) {
 		c.Damager = c.Killer
 	} else if o := m.killerMob(r); o != nil {
 		c.Killer = o.Type()
+		// Whoever owns it need not be near, or even online.
+		c.KillerPet = o.Owner() != behavior.NoID
 		c.Damager = c.Killer
 	}
 	for _, d := range m.s.entityLoot.Roll(table, c, nil) {
