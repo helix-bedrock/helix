@@ -50,10 +50,10 @@ func (l *fakeSculkLevel) CursorEvent(id int32, _ sculk.Cursor) { l.events = appe
 // fakeSculkBlocks are the spreader's states for the fake level.
 func fakeSculkBlocks() *sculk.Blocks {
 	sb := &sculk.Blocks{Sculk: fakeSculk, Catalyst: fakeCatalyst, Sensor: fakeSensor, Shrieker: fakeShrieker,
-		MovingBlock: fakeMoving, AirState: fakeAir, WaterState: fakeWater, VeinBits: map[uint32]uint8{}}
+		MovingBlock: fakeMoving, AirState: fakeAir, WaterState: fakeWater, VeinBits: map[uint32]int32{}}
 	for bits := range uint32(64) {
 		sb.Veins[bits] = fakeVein0 + bits
-		sb.VeinBits[fakeVein0+bits] = uint8(bits)
+		sb.VeinBits[fakeVein0+bits] = int32(bits)
 	}
 	return sb
 }

@@ -4,6 +4,7 @@ import (
 	"math"
 	"math/rand/v2"
 
+	"github.com/helix-bedrock/helix/game/direction"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
@@ -49,10 +50,6 @@ const (
 	cursorFacesSculk int32 = -2
 )
 
-// veinFaceBits is each face's bit in multi_face_direction_bits, by cube.Face (down, up,
-// north, south, west, east).
-var veinFaceBits = [6]uint8{1, 2, 16, 4, 8, 32}
-
 // veinFaceOrder is the face order BDS walks to spread from every face or remove faces.
 var veinFaceOrder = [6]cube.Face{cube.FaceUp, cube.FaceDown, cube.FaceNorth, cube.FaceSouth, cube.FaceWest, cube.FaceEast}
 
@@ -85,9 +82,9 @@ type Blocks struct {
 	Sculk, Catalyst, Sensor, Shrieker, MovingBlock, AirState, WaterState uint32
 	// Veins is the sculk vein state for each set of face bits; VeinBits the bits of each vein
 	// state.
-	Veins [64]uint32
-	// VeinBits are the face bits of each vein state.
-	VeinBits map[uint32]uint8
+	Veins [direction.MultiFaceBits + 1]uint32
+	// VeinBits are the face bits of each vein state, joined from [direction.MultiFaceBit].
+	VeinBits map[uint32]int32
 	// replace is the set of exact block states a vein turns into sculk (sculkReplaceable's
 	// default states).
 	replace map[uint32]struct{}
@@ -102,20 +99,20 @@ func NewBlocks(blocks *registry.Blocks) *Blocks {
 	if !ok {
 		return nil
 	}
-	sb := &Blocks{AirState: blocks.Air(), VeinBits: make(map[uint32]uint8, 64), replace: make(map[uint32]struct{}, len(sculkReplaceable))}
+	sb := &Blocks{AirState: blocks.Air(), VeinBits: make(map[uint32]int32, direction.MultiFaceBits+1), replace: make(map[uint32]struct{}, len(sculkReplaceable))}
 	sb.Sculk, _ = blocks.Block(blockname.Sculk)
 	sb.Catalyst, _ = blocks.Block(blockname.SculkCatalyst)
 	sb.Sensor, _ = blocks.Block(blockname.SculkSensor)
 	sb.MovingBlock, _ = blocks.Block(blockname.MovingBlock)
 	sb.WaterState, _ = blocks.Block(blockname.Water)
 	sb.Shrieker, _ = blocks.StateID(blockname.SculkShrieker, map[string]any{statename.Active: uint8(0), statename.CanSummon: uint8(0)})
-	for bits := range int32(64) {
+	for bits := range int32(direction.MultiFaceBits + 1) {
 		id, ok := blocks.StateID(blockname.SculkVein, map[string]any{statename.MultiFaceDirectionBits: bits})
 		if !ok {
 			id = vein
 		}
 		sb.Veins[bits] = id
-		sb.VeinBits[id] = uint8(bits) //nolint:gosec // 0 to 63
+		sb.VeinBits[id] = bits
 	}
 	for _, n := range sculkReplaceable {
 		if id, ok := blocks.Block(n); ok {
@@ -158,7 +155,7 @@ func (sb *Blocks) IsVein(b uint32) bool {
 // hasFace reports a vein state with a face on f; false for any other block.
 func (sb *Blocks) hasFace(b uint32, f cube.Face) bool {
 	bits, ok := sb.VeinBits[b]
-	return ok && bits&veinFaceBits[f] != 0
+	return ok && bits&direction.MultiFaceBit(f) != 0
 }
 
 // Level is the world as the spreader sees it: the region in play, a fake in tests.
@@ -299,7 +296,7 @@ func (sp *Spreader) step(l Level, sb *Blocks, c *Cursor, b uint32, origin cube.P
 	case KindSculk:
 		c.Faces, kind = cursorFacesSculk, KindSculk
 	case KindVein:
-		c.Faces, kind = int32(sb.VeinBits[b]), KindVein
+		c.Faces, kind = sb.VeinBits[b], KindVein
 	}
 	c.Update = 1
 	if kind == KindOther {
@@ -402,7 +399,7 @@ func (sb *Blocks) spreadVeins(l Level, kind Kind, b uint32, pos cube.Pos, faces 
 	if !l.Regrowable(b) {
 		return false
 	}
-	l.Set(pos, sb.Veins[faces&63], false)
+	l.Set(pos, sb.Veins[faces&direction.MultiFaceBits], false)
 	return true
 }
 
@@ -467,7 +464,7 @@ func (sb *Blocks) canSpreadInto(l Level, pos cube.Pos, face cube.Face) bool {
 // placement is cur with a vein face on face when the block on that side holds it, else cur.
 func (sb *Blocks) placement(l Level, cur uint32, pos cube.Pos, face cube.Face) uint32 {
 	bits, isVein := sb.VeinBits[cur]
-	if isVein && bits&veinFaceBits[face] != 0 {
+	if isVein && bits&direction.MultiFaceBit(face) != 0 {
 		return cur
 	}
 	if !isVein {
@@ -477,7 +474,7 @@ func (sb *Blocks) placement(l Level, cur uint32, pos cube.Pos, face cube.Face) u
 	if !ok || !l.Sturdy(nb, face.Opposite()) {
 		return cur
 	}
-	return sb.Veins[bits|veinFaceBits[face]]
+	return sb.Veins[bits|direction.MultiFaceBit(face)]
 }
 
 // spreadTo places the vein face at pos.
@@ -500,7 +497,7 @@ func (sb *Blocks) veinDischarged(l Level, pos cube.Pos) {
 			continue
 		}
 		if nb, _ := l.Block(pos.Side(f)); nb == sb.Sculk {
-			if bits := sb.VeinBits[cur] &^ veinFaceBits[f]; bits != 0 {
+			if bits := sb.VeinBits[cur] &^ direction.MultiFaceBit(f); bits != 0 {
 				l.Set(pos, sb.Veins[bits], true)
 			} else {
 				l.Set(pos, sb.AirState, true)
