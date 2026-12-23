@@ -190,8 +190,15 @@ func commandsReach(t *testing.T, held bool) {
 		t.Errorf("the armour stand changed:\n%v\n%v", b, a)
 	}
 	// Several commands in a row keep a released chunk loaded for a while: they are found there.
+	cows, helmets := 0, 0
+	defer func() {
+		if t.Failed() {
+			t.Logf("last found %d changed cows and %d helmets; %d of all, %d resting", cows, helmets, c.finds("@e"), c.d.RestingCount())
+		}
+	}()
 	waitFor(t, "the changed entities to be found", func() bool {
-		return c.finds("@e[tag=Moo,tag=red]") == 1 && c.finds("@e[hasitem={item=golden_helmet,location=slot.armor.head}]") == 1
+		cows, helmets = c.finds("@e[tag=Moo,tag=red]"), c.finds("@e[hasitem={item=golden_helmet,location=slot.armor.head}]")
+		return cows == 1 && helmets == 1
 	})
 }
 
