@@ -32,7 +32,8 @@ func (s *Host) CanSummon(typ string) bool {
 // region that holds the chunk of pos as w, the entity is in the world once Summon has returned, as on
 // BDS, unless a listener refused its MobSpawnEvent (SpawnCommand). With another region or a dimension it joins, and
 // the event fires, at the start of the next tick of the region that holds the chunk. False for a type it cannot
-// make. Runs: as w's Add does.
+// make, and for a mob refused on w's own region: by a listener or by the peaceful difficulty (Mob.leavesPeace).
+// Runs: as w's Add does.
 func (s *Host) Summon(w world.Place, typ string, pos mgl32.Vec3, yaw float32, event, name string) bool {
 	if !s.CanSummon(typ) {
 		return false
@@ -48,8 +49,14 @@ func (s *Host) Summon(w world.Place, typ string, pos mgl32.Vec3, yaw float32, ev
 		o.m.SetNameTag(name)
 	}
 	at := world.BlockAt(pos)
-	w.RunAt(chunkPosOf(at[0], at[2]), func(r *world.Region) { o.spawn(r, SpawnCommand) })
-	return true
+	// What another region decides later is not known here: the answer is then that of a mob that joins.
+	made := true
+	w.RunAt(chunkPosOf(at[0], at[2]), func(r *world.Region) {
+		if ok := o.spawn(r, SpawnCommand); r == w {
+			made = ok
+		}
+	})
+	return made
 }
 
 // placeActor adds an actor that is no mob to w at pos, as /summon and a spawner make it: a projectile at

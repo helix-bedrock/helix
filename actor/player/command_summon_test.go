@@ -105,7 +105,9 @@ func TestSummonRefusedSameTick(t *testing.T) {
 	})
 	p.s.game.mobSpawnEv.freeze(new([]refresher))
 	onRegion(d, func(r *world.Region) {
-		p.s.Summon(r, entityname.Cow, mgl32.Vec3{3.5, 100, 8.5}, 0, "", "")
+		if p.s.Summon(r, entityname.Cow, mgl32.Vec3{3.5, 100, 8.5}, 0, "", "") {
+			t.Error("the refused mob was said to be summoned")
+		}
 		if found := foundTypes(p, r); asked != 1 || len(found) != 0 {
 			t.Errorf("asked %d times, found %v; want once and nothing", asked, found)
 		}
