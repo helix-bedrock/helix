@@ -18,7 +18,7 @@ const (
 	// The keys of LinksTag.
 	linksTag      = "LinksTag"
 	linkEntityTag = "entityID"
-	linkIDTag     = "LinkID"
+	linkIDTag     = "linkID"
 )
 
 // seatKeeper is a vehicle that holds the seats of riders who left the game.

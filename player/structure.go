@@ -198,7 +198,7 @@ func (s *Host) captureChunk(r *world.Region, c *structureCapture, lo, hi cube.Po
 		if !ok {
 			continue
 		}
-		c.entities = append(c.entities, capturedEntity{chunk: [2]int32{cx, cz}, seq: seq, data: saved.Data})
+		c.entities = append(c.entities, capturedEntity{chunk: [2]int32{cx, cz}, seq: seq, data: withUniqueID(saved)})
 		seq++
 	}
 }
@@ -546,6 +546,7 @@ func (pl *structurePlacement) placeEntities(r *world.Region) {
 	}
 	origin := mgl32.Vec3{float32(pl.t.Origin[0]), float32(pl.t.Origin[1]), float32(pl.t.Origin[2])}
 	at := blockVec(pl.at)
+	ids := newStructureIDs(pl.s, pl.t.Entities)
 	for _, saved := range pl.t.Entities {
 		pos, ok := floats(saved[nbtkey.Pos])
 		if !ok || len(pos) != 3 {
@@ -557,9 +558,7 @@ func (pl *structurePlacement) placeEntities(r *world.Region) {
 		}
 		e, yaw := pl.turn.Entity(pl.t.Size, mgl32.Vec3{pos[0], pos[1], pos[2]}.Sub(origin), yaw)
 		p := at.Add(e)
-		data := maps.Clone(saved)
-		id := pl.s.newUniqueID()
-		data[nbtkey.UniqueID] = id
+		data, id := ids.entity(saved)
 		data[nbtkey.Pos] = []float32{p[0], p[1], p[2]}
 		data[nbtkey.Rotation] = []float32{yaw, pl.turn.Pitch(pitch)}
 		if v, ok := floats(saved[nbtkey.Motion]); ok && len(v) == 3 {

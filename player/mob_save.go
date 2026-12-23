@@ -53,7 +53,8 @@ const (
 	// as global.
 	actorKeyIsGlobal = "IsGlobal"
 	// mobKeyOwner is the owner's unique ID, -1 for none (BDS's invalid ID, as NoID).
-	mobKeyOwner = "OwnerNew"
+	mobKeyOwner  = "OwnerNew"
+	mobKeyTarget = "TargetID"
 )
 
 // mobFlagKeys are the saved bytes BDS writes from actor flags.
@@ -232,7 +233,7 @@ func (o *Mob) saveMobState(data map[string]any) {
 	data[mobKeyDead] = uint8(0)
 	data[mobKeySurface] = boolByte(o.surface)
 	data[mobKeyNaturalSpawn] = boolByte(o.naturalSpawn)
-	data["TargetID"] = int64(o.m.Target())
+	data[mobKeyTarget] = int64(o.m.Target())
 	data[mobKeyOwner] = int64(o.m.Owner())
 	o.saveEffects(data)
 	o.saveProperties(data)
