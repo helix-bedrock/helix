@@ -1,8 +1,7 @@
 package circuit
 
 import (
-	"strings"
-
+	"github.com/helix-bedrock/helix-data/blockfamily"
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix/block/attach"
 	"github.com/helix-bedrock/helix/server/registry"
@@ -82,9 +81,9 @@ func kindOf(blocks *registry.Blocks, block uint32) kind {
 		return kindShelf
 	case isRodName(name):
 		return kindRod
-	case strings.HasSuffix(name, "copper_bulb"):
+	case blockfamily.CopperBulb.Has(name):
 		return kindBulb
-	case strings.HasSuffix(name, "shulker_box"):
+	case blockfamily.ShulkerBox.Has(name):
 		return kindShulker
 	}
 	return kindNone
