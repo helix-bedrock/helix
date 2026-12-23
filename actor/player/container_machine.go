@@ -6,6 +6,10 @@ import (
 	"strings"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix-data/blockfamily"
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/actor/vehicle"
 	"github.com/helix-bedrock/helix/block/circuit"
 	"github.com/helix-bedrock/helix/block/liquid"
@@ -15,10 +19,6 @@ import (
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/nbtkey"
-
-	"github.com/helix-bedrock/helix-data/blockname"
-	"github.com/helix-bedrock/helix-data/itemname"
-	"github.com/helix-bedrock/helix-data/statename"
 )
 
 // Hopper, dispenser and dropper rules from BDS 1.26.60.
@@ -312,7 +312,7 @@ func containerBlock(name string) bool {
 		blockname.BlastFurnace, blockname.LitBlastFurnace, blockname.Smoker, blockname.LitSmoker:
 		return true
 	}
-	return strings.HasSuffix(name, "_chest") || strings.HasSuffix(name, "_shulker_box")
+	return strings.HasSuffix(name, "_chest") || blockfamily.ShulkerBox.Has(name)
 }
 
 // emptySlots reports whether it holds nothing.
@@ -941,7 +941,7 @@ func (s *Host) dispenseSpecial(d dispense) bool {
 	case s.dispenseArmour(d):
 	case s.dispenseFirework(r, d.pos, d.face, d.at, it):
 		d.takeOne()
-	case dispensedProjectile(it.Name) != "":
+	case shoots(it.Name):
 		if !s.dispenseProjectile(r, d.pos, d.shotStart(), d.dir, it) {
 			// Refused (or no definition): it stays, and nothing more happens.
 			return true

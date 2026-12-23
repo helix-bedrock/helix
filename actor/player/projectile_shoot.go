@@ -201,56 +201,82 @@ func (p *Player) releaseBow(held ItemStack, pulled int32) {
 	p.flush()
 }
 
-// dispensedProjectile is the projectile item a dispenser shoots, "" for an item it does not.
-func dispensedProjectile(item string) string {
-	if id, ok := dispensedAs[item]; ok {
-		return id
-	}
-	id := throwable(item)
-	// Dispensed potions wait: this is not given the item's meta, the potion's ID.
-	if id == nameEnderPearl || id == nameSplashPotion || id == nameLingeringPotion {
-		return ""
-	}
-	return id
+// dispensedShot is how a dispenser shoots an item.
+type dispensedShot struct {
+	// projectile is the entity type shot.
+	projectile string
+	// sound is the level event of the shot.
+	sound int32
+	// lift is how far up it aims above its front.
+	lift float32
+	// spread is how far the aim strays on each axis.
+	spread float64
+	// click is set for a shot with the dispenser's click besides. As measured on BDS 1.26.70:
+	// snowballs, eggs and bottles make none.
+	click bool
 }
 
-// dispensedAs is the projectile of the items a dispenser shoots but a hand does not throw.
-var dispensedAs = map[string]string{
-	nameArrow: nameArrow, itemname.FireCharge: entityname.SmallFireball, itemname.Trident: entityname.ThrownTrident,
+// dispensedShots are the shots that are not a hand's throw with the plain sound.
+var dispensedShots = map[string]dispensedShot{
+	nameArrow:           {projectile: nameArrow, sound: packet.LevelEventSoundLaunch, lift: dispenseLift, click: true},
+	itemname.Trident:    {projectile: entityname.ThrownTrident, sound: packet.LevelEventSoundLaunch, lift: dispenseLift, click: true},
+	itemname.WindCharge: {projectile: entityname.WindChargeProjectile, sound: packet.LevelEventSoundLaunch, lift: dispenseLift, click: true},
+	// A fire charge is a small fireball shot straight ahead, with the ghast's shot as its sound.
+	itemname.FireCharge: {projectile: entityname.SmallFireball, sound: packet.LevelEventSoundGhastFireball, spread: dispenseChargeSpread},
+}
+
+// dispensedShotOf is how a dispenser shoots an item, false for one it does not shoot.
+func dispensedShotOf(item string) (dispensedShot, bool) {
+	if shot, ok := dispensedShots[item]; ok {
+		return shot, true
+	}
+	switch id := throwable(item); id {
+	case "", nameEnderPearl, nameSplashPotion, nameLingeringPotion:
+		// Dispensed potions wait: this is not given the item's meta, the potion's ID.
+		return dispensedShot{}, false
+	default:
+		return dispensedShot{projectile: id, sound: packet.LevelEventSoundLaunch, lift: dispenseLift}, true
+	}
+}
+
+// shoots reports whether a dispenser shoots the item.
+func shoots(item string) bool {
+	_, ok := dispensedShotOf(item)
+	return ok
 }
 
 // dispenseProjectile is a dispenser shooting what a dispenser shoots: from at, along its
-// face and a little up, with what the item's definition says. A fire charge is a small fireball
-// shot straight ahead, but for a small spread, with the ghast's shot as its sound. Who shot it is no one, so an
+// face as the item's shot says, with what its definition says. Who shot it is no one, so an
 // arrow may be picked up. False if the item has no definition or a ProjectileLaunchEvent
 // listener refused it, and then the dispenser keeps it.
 func (s *Host) dispenseProjectile(r *world.Region, pos cube.Pos, at, dir mgl32.Vec3, it ItemStack) bool {
-	id := dispensedProjectile(it.Name)
-	spec, ok := s.projectileSpec(id, "")
+	shot, ok := dispensedShotOf(it.Name)
 	if !ok {
 		return false
 	}
-	aim, sound := dir.Add(mgl32.Vec3{0, dispenseLift, 0}), int32(packet.LevelEventSoundLaunch)
-	if it.Name == itemname.FireCharge {
-		aim, sound = dir, packet.LevelEventSoundGhastFireball
+	spec, ok := s.projectileSpec(shot.projectile, "")
+	if !ok {
+		return false
+	}
+	aim := dir.Add(mgl32.Vec3{0, shot.lift, 0})
+	if shot.spread != 0 {
 		for n := range 3 {
-			aim[n] += float32(rand.NormFloat64()) * dispenseChargeSpread //nolint:gosec // an aim, not a secret
+			aim[n] += float32(rand.NormFloat64() * shot.spread) //nolint:gosec // an aim, not a secret
 		}
 	}
 	t := s.newProjectile(spec, at, aim, spec.Power, nil)
-	if id == nameArrow {
+	if shot.projectile == nameArrow {
 		t.aux = arrowAux(it)
 	}
-	if id == entityname.ThrownTrident {
+	if shot.projectile == entityname.ThrownTrident {
 		t.carryTrident(it)
 	}
 	t.climate = eggClimate(it.Name)
 	if !t.launch(r) {
 		return false
 	}
-	levelEvent(r, pos, at, sound, dispenseProjectilePitch)
-	if id == nameArrow || id == entityname.WindChargeProjectile || id == entityname.ThrownTrident {
-		// As measured on BDS 1.26.70: snowballs, eggs and bottles make no click.
+	levelEvent(r, pos, at, shot.sound, dispenseProjectilePitch)
+	if shot.click {
 		playSound(r, pos, soundEvent{name: packet.SoundEventBlockClick, pos: at, extra: -1}, nil)
 	}
 	return true

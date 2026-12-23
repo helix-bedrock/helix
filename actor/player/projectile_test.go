@@ -196,7 +196,7 @@ func TestIceBallSpec(t *testing.T) {
 
 // The item throws itself, with no cooldown; a dispenser shoots it; a saved one comes back.
 func TestIceBallThrowable(t *testing.T) {
-	if throwable(nameIceBall) != nameIceBall || dispensedProjectile(nameIceBall) != nameIceBall {
+	if throwable(nameIceBall) != nameIceBall || dispensedShots[nameIceBall].projectile != "" || !shoots(nameIceBall) {
 		t.Error("the ice ball item is not thrown")
 	}
 	if _, _, cools := throwableCooldown(nameIceBall); cools {
