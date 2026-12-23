@@ -8,6 +8,8 @@ import (
 	"github.com/helix-bedrock/entity/component"
 	"github.com/helix-bedrock/entity/move"
 	"github.com/helix-bedrock/entity/state"
+
+	"github.com/helix-bedrock/helix/game/direction"
 )
 
 // The squid motion numbers.
@@ -17,12 +19,6 @@ const (
 	squidGravity  = 0.08 // out of water
 	squidAirDrag  = 0.98
 	squidParticle = 3 // random floats the move particle draws after its chance
-)
-
-// The jump components that give a mob BDS's JumpControlComponent.
-const (
-	jumpStatic  = "minecraft:jump.static"
-	jumpDynamic = "minecraft:jump.dynamic"
 )
 
 // SwimDir implements behavior.Squid: the swim direction the squid goals set.
@@ -91,9 +87,9 @@ func (m *Mob) squidStep() {
 		dir = *v
 	}
 	h := float32(math.Sqrt(float64(dir.X*dir.X + dir.Z*dir.Z)))
-	yaw := m.bodyYaw + (float32(-math.Atan2(float64(dir.X), float64(dir.Z)))*radToDeg-m.bodyYaw)*squidTurn
+	yaw := m.bodyYaw + (float32(-math.Atan2(float64(dir.X), float64(dir.Z)))*direction.RadToDeg-m.bodyYaw)*squidTurn
 	m.bodyYaw, m.yaw = yaw, yaw
-	m.squidPitch += (float32(-math.Atan2(float64(h), float64(dir.Y)))*radToDeg - m.squidPitch) * squidTurn
+	m.squidPitch += (float32(-math.Atan2(float64(h), float64(dir.Y)))*direction.RadToDeg - m.squidPitch) * squidTurn
 	m.pitch = m.squidPitch
 	if in {
 		m.squidMoveParticle(h)
@@ -130,9 +126,15 @@ func (m *Mob) swayMove(b *move.Body) {
 	move.Swim(b, &m.ctl, &sw)
 }
 
+// The fields of movement.sway.
+const (
+	swayFrequencyField = "sway_frequency"
+	swayAmplitudeField = "sway_amplitude"
+)
+
 // readSway reads movement.sway's members, BDS's defaults when missing.
 func (m *Mob) readSway(j component.Object) {
-	m.sway = move.Sway{Frequency: jsonFloat(j, "sway_frequency", defaultSwayFrequency), Amplitude: jsonFloat(j, "sway_amplitude", defaultSwayAmplitude)}
+	m.sway = move.Sway{Frequency: jsonFloat(j, swayFrequencyField, defaultSwayFrequency), Amplitude: jsonFloat(j, swayAmplitudeField, defaultSwayAmplitude)}
 }
 
 func jsonFloat(j component.Object, key string, def float32) float32 {

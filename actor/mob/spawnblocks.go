@@ -2,9 +2,9 @@ package mob
 
 import (
 	"fmt"
-	"strings"
 
 	"github.com/helix-bedrock/entity/spawn"
+	"github.com/helix-bedrock/helix-data/blockfamily"
 	"github.com/helix-bedrock/helix-data/data"
 	"github.com/helix-bedrock/helix/server/registry"
 
@@ -45,8 +45,7 @@ func NewSpawnBlocks(reg *registry.Blocks) (*SpawnBlocks, error) {
 
 func spawnBlock(reg *registry.Blocks, id uint32, mats *[256]data.Material) spawn.Block {
 	props := reg.Properties(id)
-	full := reg.Name(id)
-	name := strings.TrimPrefix(full, "minecraft:")
+	name := reg.Name(id)
 	states := reg.States(id)
 	m := mats[props.Material]
 	var f spawn.BlockFlags
@@ -59,12 +58,12 @@ func spawnBlock(reg *registry.Blocks, id uint32, mats *[256]data.Material) spawn
 	if m.Solid && fullBox(props.Collision) {
 		f |= spawn.FlagSolid | spawn.FlagSolidBlocking
 	}
-	if strings.HasSuffix(name, "carpet") {
+	if blockfamily.Carpet.Has(name) {
 		f |= spawn.FlagCarpet
 	}
 	if props.HalfSlab {
 		f |= spawn.FlagSlab
-		if half, _ := states[statename.VerticalHalf].(string); half == "bottom" {
+		if half, _ := states[statename.VerticalHalf].(string); half == statename.ValueBottom {
 			f |= spawn.FlagBottom
 		}
 	}
@@ -74,18 +73,18 @@ func spawnBlock(reg *registry.Blocks, id uint32, mats *[256]data.Material) spawn
 		}
 	}
 	switch name {
-	case "grass_block":
+	case blockname.GrassBlock:
 		f |= spawn.FlagGrass
-	case "mycelium":
+	case blockname.Mycelium:
 		f |= spawn.FlagMycelium
-	case "magma":
+	case blockname.Magma:
 		f |= spawn.FlagMagma
-	case "campfire", "soul_campfire":
+	case blockname.Campfire, blockname.SoulCampfire:
 		f |= spawn.FlagCampfire
-	case "bedrock", "invisible_bedrock", "barrier":
+	case blockname.Bedrock, blockname.InvisibleBedrock, blockname.Barrier:
 		f |= spawn.FlagNoSpawnBelow
 	}
-	return spawn.Block{Name: full, Material: spawn.Material(props.Material), Flags: f}
+	return spawn.Block{Name: name, Material: spawn.Material(props.Material), Flags: f}
 }
 
 // Block returns the spawner's facts for a state.

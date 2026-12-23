@@ -19,6 +19,15 @@ import (
 	"github.com/helix-bedrock/world/cube"
 )
 
+// The factors of an angle, for sums that must stay in float32 as the game's do; elsewhere use
+// [Radians] and [Degrees], which round once less.
+const (
+	// DegToRad is the radians in a degree.
+	DegToRad = math.Pi / 180
+	// RadToDeg is the degrees in a radian.
+	RadToDeg = 180 / math.Pi
+)
+
 // Radians turns an angle in degrees, as the game keeps every yaw and pitch, into radians.
 func Radians(deg float64) float64 { return deg * math.Pi / 180 }
 

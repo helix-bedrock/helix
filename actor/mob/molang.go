@@ -9,6 +9,9 @@ import (
 	"strings"
 
 	"github.com/helix-bedrock/entity/behavior"
+	"github.com/helix-bedrock/entity/componentname"
+
+	"github.com/helix-bedrock/helix/game/direction"
 )
 
 // Molang in the behaviour data: the expressions vanilla entities write in experience_reward,
@@ -440,8 +443,18 @@ func isMolangName(c byte) bool {
 	return c == '_' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z'
 }
 
+// What the names in an expression start with, before the dot.
+const (
+	// molangVariable stays with the mob, molangTemp for one evaluation; molangQuery asks about the
+	// mob; molangContext is not supported.
+	molangVariable = "variable"
+	molangTemp     = "temp"
+	molangQuery    = "query"
+	molangContext  = "context"
+)
+
 // molangPrefixes are BDS's short forms.
-var molangPrefixes = map[string]string{"q": "query", "v": "variable", "t": "temp", "c": "context"}
+var molangPrefixes = map[string]string{"q": molangQuery, "v": molangVariable, "t": molangTemp, "c": molangContext}
 
 func (p *molangParser) name() (*MolangExpr, error) {
 	j := p.i
@@ -464,7 +477,7 @@ func (p *molangParser) name() (*MolangExpr, error) {
 			name = long + "." + rest
 		}
 	}
-	if head, rest, _ := strings.Cut(name, "."); (head == "variable" || head == "temp") && rest != "" {
+	if head, rest, _ := strings.Cut(name, "."); (head == molangVariable || head == molangTemp) && rest != "" {
 		return &MolangExpr{kind: molangVar, str: name}, nil
 	}
 	fn, ok := molangCalls[name]
@@ -535,7 +548,7 @@ func (e *MolangExpr) Eval(m *Mob) float32 {
 
 // vars is where the variable name lives, nil when none was set there yet.
 func (r *molangRun) vars(name string) map[string]molangValue {
-	if r.m != nil && strings.HasPrefix(name, "variable.") {
+	if r.m != nil && strings.HasPrefix(name, molangVariable+".") {
 		return r.m.molangVars
 	}
 	return r.temps
@@ -546,7 +559,7 @@ func (r *molangRun) set(name string, v molangValue) {
 	vars := r.vars(name)
 	if vars == nil {
 		vars = make(map[string]molangValue)
-		if r.m != nil && strings.HasPrefix(name, "variable.") {
+		if r.m != nil && strings.HasPrefix(name, molangVariable+".") {
 			r.m.molangVars = vars
 		} else {
 			r.temps = vars
@@ -779,17 +792,17 @@ func (e *MolangExpr) callEval(r *molangRun) float32 {
 	case callMathPi:
 		return math.Pi
 	case callMathSin:
-		return float32(math.Sin(float64(e.arg(r, 0) * degToRad)))
+		return float32(math.Sin(float64(e.arg(r, 0) * direction.DegToRad)))
 	case callMathCos:
-		return float32(math.Cos(float64(e.arg(r, 0) * degToRad)))
+		return float32(math.Cos(float64(e.arg(r, 0) * direction.DegToRad)))
 	case callMathAsin:
-		return float32(math.Asin(molangUnit(e.arg(r, 0)))) * radToDeg
+		return float32(math.Asin(molangUnit(e.arg(r, 0)))) * direction.RadToDeg
 	case callMathAcos:
-		return float32(math.Acos(molangUnit(e.arg(r, 0)))) * radToDeg
+		return float32(math.Acos(molangUnit(e.arg(r, 0)))) * direction.RadToDeg
 	case callMathAtan:
-		return float32(math.Atan(float64(e.arg(r, 0)))) * radToDeg
+		return float32(math.Atan(float64(e.arg(r, 0)))) * direction.RadToDeg
 	case callMathAtan2:
-		return float32(math.Atan2(float64(e.arg(r, 0)), float64(e.arg(r, 1)))) * radToDeg
+		return float32(math.Atan2(float64(e.arg(r, 0)), float64(e.arg(r, 1)))) * direction.RadToDeg
 	case callMathExp:
 		return float32(math.Exp(float64(e.arg(r, 0))))
 	case callMathLn:
@@ -839,16 +852,12 @@ func (e *MolangExpr) query(m *Mob) float32 {
 		return molangBool(m.OnGround())
 	case callIsOnFire:
 		return molangBool(m.Flag(flagOnFire))
-	case callVariant, callMarkVariant, callSkinID:
-		comp := "minecraft:variant"
-		switch e.call {
-		case callMarkVariant:
-			comp = "minecraft:mark_variant"
-		case callSkinID:
-			comp = "minecraft:skin_id"
-		}
-		v, _ := intComponent(m.inst.Components(), comp)
-		return float32(v)
+	case callVariant:
+		return m.componentValue(componentname.Variant)
+	case callMarkVariant:
+		return m.componentValue(componentname.MarkVariant)
+	case callSkinID:
+		return m.componentValue(componentname.SkinID)
 	case callAngerLevel:
 		// With or without an actor (the data passes this), the anger at the most annoying
 		// nuisance; not checked against BDS's query.
@@ -874,15 +883,4 @@ func (e *MolangExpr) query(m *Mob) float32 {
 	}
 	// is_using_item, player_level: nothing a mob has yet.
 	return 0
-}
-
-// hasGroup reports a component group added and not removed since.
-func (m *Mob) hasGroup(name string) bool {
-	has := false
-	for _, s := range m.inst.Stack() {
-		if s.Group == name {
-			has = s.Added
-		}
-	}
-	return has
 }

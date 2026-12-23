@@ -2,6 +2,7 @@ package mob
 
 import (
 	"github.com/helix-bedrock/entity/behavior"
+	"github.com/helix-bedrock/entity/componentname"
 	"github.com/helix-bedrock/entity/state"
 )
 
@@ -95,17 +96,17 @@ func (m *Mob) hurt(amount float32, by behavior.ID, cause int, tick uint64, mode 
 		m.lastHurtByTime = lastHurtByTicks
 	}
 	m.noActionTime = 0
-	m.fire(onHurt, attacker)
+	m.fire(componentname.OnHurt, attacker)
 	if attacker != nil && attacker.IsPlayer() || by != behavior.NoID && by == m.farPlayer {
 		m.lastHurtByPlayer = by
 		m.playerHitTime = playerHitTicks
-		m.fire(onHurtByPlayer, attacker)
+		m.fire(componentname.OnHurtByPlayer, attacker)
 	}
 	if m.dragonDies(attacker, cause) {
 		// The dragon's death goal takes over: it keeps 1 health until it reaches the podium.
 	} else if m.Dead() {
 		m.horseDied()
-		m.fire(onDeath, attacker)
+		m.fire(componentname.OnDeath, attacker)
 	}
 	m.dragonSatHurt(before)
 	if own := m.class.hurtDone; own != nil {

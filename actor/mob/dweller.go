@@ -5,12 +5,17 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/helix-bedrock/entity/behavior"
+	"github.com/helix-bedrock/entity/componentname"
+	"github.com/helix-bedrock/entity/family"
 	"github.com/helix-bedrock/entity/nav"
 	"github.com/helix-bedrock/entity/path"
+	"github.com/helix-bedrock/helix-data/statename"
+	"github.com/helix-bedrock/protocol/packet"
+	"github.com/helix-bedrock/world/cube"
+
 	"github.com/helix-bedrock/helix/block/blockuse"
 	"github.com/helix-bedrock/helix/game/village"
 	"github.com/helix-bedrock/helix/world"
-	"github.com/helix-bedrock/world/cube"
 )
 
 // A mob with minecraft:dweller belongs to a village (package village): the hooks the
@@ -28,13 +33,9 @@ type Villages interface {
 const (
 	// poiFailEvent is the level event a failed trip to a POI shows, poiFailShows times on
 	// the POI's top while the fail count is poiFailMax or less.
-	poiFailEvent = 2009
+	poiFailEvent = packet.LevelEventParticleGenericSpawn
 	poiFailShows = 3
 	poiFailMax   = 2
-	// markerOpenDoor is the component the door goals need.
-	markerOpenDoor = "minecraft:annotation.open_door"
-	// componentHide is minecraft:hide.
-	componentHide = "minecraft:hide"
 	// nightDarken is the sky darkening from which a dweller wants shelter at night.
 	nightDarken = 4
 )
@@ -180,7 +181,7 @@ func (m *Mob) Role() string {
 }
 
 // Nitwit reports the nitwit family, which never takes a job site.
-func (m *Mob) Nitwit() bool { return slices.Contains(m.families, "nitwit") }
+func (m *Mob) Nitwit() bool { return slices.Contains(m.families, family.Nitwit) }
 
 // Profession is the preferred profession: the one a claim set, else the dweller
 // component's preferred_profession.
@@ -236,7 +237,7 @@ var _ village.Dweller = (*Mob)(nil)
 
 // BedDirection is the direction state of the bed at p.
 func (m *Mob) BedDirection(p behavior.Pos) (int32, bool) {
-	return goalWorld{&m.v}.BlockState(p, "direction")
+	return goalWorld{&m.v}.BlockState(p, statename.Direction)
 }
 
 // Sleeping reports the sleeping flag.
@@ -380,7 +381,7 @@ func (m *Mob) SecondPart(p behavior.Pos) bool {
 // Hide is the HideComponent's flags; ok is false without minecraft:hide.
 func (m *Mob) Hide() (hiding, triggered, ok bool) {
 	comps := m.inst.Components()
-	if comps == nil || comps[componentHide] == nil {
+	if comps == nil || comps[componentname.Hide] == nil {
 		return false, false, false
 	}
 	return m.dw.hiding, m.dw.triggered, true
@@ -433,7 +434,7 @@ func (m *Mob) TradeInterrupted() bool { return false }
 
 // UsesDoors reports minecraft:annotation.open_door.
 func (m *Mob) UsesDoors() bool {
-	return m.states != nil && m.states.Markers[markerOpenDoor]
+	return m.states != nil && m.states.Markers[componentname.AnnotationOpenDoor]
 }
 
 // PathNodes is the navigation's path and the node it walks to.

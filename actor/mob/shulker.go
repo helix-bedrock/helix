@@ -9,6 +9,7 @@ import (
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/protocol"
+	"github.com/helix-bedrock/protocol/packet"
 )
 
 // The shulker: BDS 1.26.60 writes it as its own class. On top of its components:
@@ -39,9 +40,9 @@ const (
 
 	// dataAttachFace, dataAttached and dataAttachPos are the face, the attached flag and the
 	// block, as actor data.
-	dataAttachFace = 65
-	dataAttached   = 66
-	dataAttachPos  = 67
+	dataAttachFace = protocol.EntityDataKeyAttachFace
+	dataAttached   = protocol.EntityDataKeyAttached
+	dataAttachPos  = protocol.EntityDataKeyAttachedPosition
 
 	// shulkerArmor is its armour while closed.
 	shulkerArmor = 20
@@ -56,15 +57,8 @@ const (
 	shulkerCopyBox  = 8
 	shulkerCopyOdds = 5
 
-	// soundTeleport is LevelSoundEvent teleport.
-	soundTeleport = 118
 	// gameEventTeleport is the teleport game event.
 	gameEventTeleport = "teleport"
-
-	// The damage causes the shulker's hurt checks.
-	causeProjectile = 3
-	causeFire       = 6
-	causeLava       = 8
 
 	faceDown, faceTop = 0, 1
 )
@@ -485,3 +479,9 @@ func (m *Mob) RestoreShulker(face uint8, pos behavior.Pos, hasPos bool, peek int
 	m.setData(state.DataPeek, peek)
 	m.shulkerSend()
 }
+
+// The level sound events played here, by number.
+var (
+	// soundTeleport is the teleport sound.
+	soundTeleport = soundNumber(packet.SoundEventTeleport)
+)

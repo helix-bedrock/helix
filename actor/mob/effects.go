@@ -7,6 +7,7 @@ import (
 
 	"github.com/helix-bedrock/entity/attribute"
 	"github.com/helix-bedrock/entity/behavior"
+	"github.com/helix-bedrock/helix-data/commandword"
 	"github.com/helix-bedrock/helix/game/effect"
 )
 
@@ -219,7 +220,7 @@ type attackEffect struct {
 const attackEffectDefault = 1
 
 // parseAttackEffect reads effect_name, effect_duration and effect_amplifier. The duration is
-// seconds, "infinite", or 0 when negative, turned into ticks as BDS's duration reader
+// seconds, commandword.Infinite, or 0 when negative, turned into ticks as BDS's duration reader
 // does (seconds * 20, truncated, at least 0).
 func parseAttackEffect(raw json.RawMessage) attackEffect {
 	var a struct {
@@ -240,7 +241,7 @@ func effectTicks(raw json.RawMessage) int32 {
 	}
 	var s string
 	if json.Unmarshal(raw, &s) == nil {
-		if strings.EqualFold(s, "infinite") {
+		if strings.EqualFold(s, commandword.Infinite) {
 			return effect.Infinite
 		}
 		return 0

@@ -4,7 +4,7 @@ import (
 	"math"
 
 	"github.com/helix-bedrock/entity/attribute"
-
+	"github.com/helix-bedrock/entity/componentname"
 	"github.com/helix-bedrock/entity/path"
 	"github.com/helix-bedrock/entity/state"
 	"github.com/helix-bedrock/helix-data/blockname"
@@ -22,16 +22,12 @@ import (
 // players only.
 
 const (
-	markerFreezeImmune     = "minecraft:freezing_immune"
-	markerFreezeVulnerable = "minecraft:freezing_vulnerable"
 	// freezeModifierName is the movement modifier's name.
 	freezeModifierName = "Freeze effect"
 	// freezeSlow is the modifier per unit of strength.
 	freezeSlow = -0.05
 	// effectFreezing is the Freezing effect's ID.
 	effectFreezing = 38
-	// damageFreezing is the damage cause of freezing.
-	damageFreezing = 27
 	// freezeRise and freezeFall are how much the strength moves each tick.
 	freezeRise = float32(1.0 / 140)
 	freezeFall = float32(2.0 / 140)
@@ -79,10 +75,10 @@ func (m *Mob) freezeTick() {
 		if effect && !immune {
 			damage = freezeEffectDamage
 		}
-		if m.marker(markerFreezeVulnerable) {
+		if m.marker(componentname.FreezingVulnerable) {
 			damage *= freezeVulnerable
 		}
-		m.do(op{kind: opHurt, n: damageFreezing, amount: damage})
+		m.do(op{kind: opHurt, n: causeFreezing, amount: damage})
 	}
 	m.SetFlag(state.FlagShaking, full || m.shakingComponent())
 	if m.Dead() && !full {
@@ -124,10 +120,10 @@ func readHotMarkers(s *state.Set) hotMarkerBits {
 	if s == nil {
 		return b
 	}
-	if s.Markers[markerTrust] {
+	if s.Markers[componentname.Trust] {
 		b |= hotTrust
 	}
-	if s.Markers[markerFreezeImmune] {
+	if s.Markers[componentname.FreezingImmune] {
 		b |= hotFreezeImmune
 	}
 	return b
@@ -135,7 +131,7 @@ func readHotMarkers(s *state.Set) hotMarkerBits {
 
 // shakingComponent reports minecraft:is_shaking, which keeps the flag on by itself.
 func (m *Mob) shakingComponent() bool {
-	_, ok := m.inst.Components()["minecraft:is_shaking"]
+	_, ok := m.inst.Components()[componentname.IsShaking]
 	return ok
 }
 
@@ -155,4 +151,4 @@ func (m *Mob) inPowderSnow() bool {
 }
 
 // DimensionBound reports minecraft:dimension_bound: no portal takes the mob.
-func (m *Mob) DimensionBound() bool { return m.marker("minecraft:dimension_bound") }
+func (m *Mob) DimensionBound() bool { return m.marker(componentname.DimensionBound) }

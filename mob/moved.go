@@ -422,14 +422,14 @@ type Snapshot = moved.Snapshot
 // SnowEnv is mob.SnowEnv.
 type SnowEnv = moved.SnowEnv
 
-// SoundFlap is mob.SoundFlap.
-const SoundFlap = moved.SoundFlap
+// SoundFlap is the value mob.SoundFlap had at start; setting it changes nothing.
+var SoundFlap = moved.SoundFlap
 
 // SoundKnown is mob.SoundKnown.
 func SoundKnown(a0 string) bool { return moved.SoundKnown(a0) }
 
-// SoundMad is mob.SoundMad.
-const SoundMad = moved.SoundMad
+// SoundMad is the value mob.SoundMad had at start; setting it changes nothing.
+var SoundMad = moved.SoundMad
 
 // SoundName is mob.SoundName.
 func SoundName(a0 int) string { return moved.SoundName(a0) }

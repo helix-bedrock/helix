@@ -4,8 +4,8 @@ import (
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/nav"
 	"github.com/helix-bedrock/entity/path"
-
 	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/protocol/packet"
 )
 
 // Door breaking: minecraft:annotation.break_door, run by entity's nav.DoorBreaking as BDS's
@@ -13,8 +13,8 @@ import (
 
 // The door break level events, matching BDS.
 const (
-	eventDoorBreak    = 1012
-	eventDestroyBlock = 2021
+	eventDoorBreak    = packet.LevelEventSoundZombieDoorCrash
+	eventDestroyBlock = packet.LevelEventParticlesDestroyBlockNoSound
 )
 
 // DoorBreakHooks lets the engine or a plugin refuse a mob's door break before it starts (BDS's

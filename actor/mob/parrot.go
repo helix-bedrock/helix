@@ -11,9 +11,6 @@ import (
 // void's while it rides (a player's shoulder). Its dance to a jukebox is the client's own: BDS
 // sends no dance flag or anything else for it, so Helix sends nothing either.
 
-// damageVoid is the void's damage cause, the only one that hurts a riding parrot.
-const damageVoid = 12
-
 // The imitation numbers.
 const (
 	// imitateNearbyOdds is the one in how many ambient sounds a parrot tries to imitate a
@@ -141,7 +138,7 @@ func (m *Mob) imitateNearby() bool {
 // parrotShielded reports that a riding parrot takes no damage of the cause: all but the
 // void's.
 func (m *Mob) parrotShielded(cause int) bool {
-	return m.isParrot() && m.ride.vehicle != behavior.NoID && cause != damageVoid
+	return m.isParrot() && m.ride.vehicle != behavior.NoID && cause != causeVoid
 }
 
 // SetSitting implements state.Sitter: a parrot sits down only on the ground; standing up

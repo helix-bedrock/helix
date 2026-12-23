@@ -16,9 +16,7 @@ import (
 // block's runtime ID at the mob's x and z and its box bottom.
 
 const (
-	// damageRam is the ram's damage cause.
-	damageRam = 30
-	// degrees turns radians into degrees as BDS does here: one float32 step under radToDeg.
+	// degrees turns radians into degrees as BDS does here: one float32 step under direction.RadToDeg.
 	degrees = 57.295776
 )
 
@@ -35,7 +33,7 @@ func (m *Mob) ResetLook() { m.look.Has = false }
 // BDS's own swing and knockback are not run: the goal knocks the mob back
 // itself.
 func (m *Mob) RamHit(a behavior.Actor) {
-	m.do(op{kind: opHurtBy, id: a.ID(), n: damageRam, amount: m.attack.Value()})
+	m.do(op{kind: opHurtBy, id: a.ID(), n: causeRamAttack, amount: m.attack.Value()})
 }
 
 // RamBlockAhead implements behavior.Rammer (checkForHornDropOnCollision).

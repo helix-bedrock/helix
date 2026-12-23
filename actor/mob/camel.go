@@ -4,7 +4,12 @@ import (
 	"math"
 
 	"github.com/helix-bedrock/entity/behavior"
+	"github.com/helix-bedrock/entity/eventname"
 	"github.com/helix-bedrock/entity/state"
+	"github.com/helix-bedrock/protocol"
+	"github.com/helix-bedrock/protocol/packet"
+
+	"github.com/helix-bedrock/helix/game/direction"
 )
 
 // Steering a mob the server moves for its rider (the camel), matching BDS 1.26.60. A mob
@@ -30,25 +35,16 @@ import (
 // Flags of the dash.
 const (
 	flagCanDash      = state.FlagCanDash
-	flagDashCooldown = 108
+	flagDashCooldown = protocol.EntityDataFlagHasDashTimeout
 )
 
 // steerKeep is how many moves one input of the rider steers.
 const steerKeep = 2
 
-// soundDashReady is the dash_ready sound event.
-const soundDashReady = 444
-
 // The rider jump's scale: from strength 90 a full jump.
 const (
 	jumpStrengthFull = 90
 	jumpScaleMin     = 0.4
-)
-
-// The camel's sitting events.
-const (
-	eventStartSitting = "minecraft:start_sitting"
-	eventStopSitting  = "minecraft:stop_sitting"
 )
 
 // gameEventSitChange is the game event the camel posts when it sits or stands. Not
@@ -169,7 +165,7 @@ func (m *Mob) cameraMove() (air float32, steered bool) {
 	if fwd < 0 {
 		fwd *= c.BackwardsMovementModifier
 	}
-	ps, pc := math.Sincos(float64(s.pitch) * math.Pi / 180)
+	ps, pc := math.Sincos(direction.Radians(float64(s.pitch)))
 	m.body.Input = behavior.Vec3{X: s.strafe * c.StrafeSpeedModifier, Y: -float32(ps) * fwd, Z: float32(pc) * fwd}
 	if v := m.states.VerticalMovementAction; v != nil && s.up && m.flags.Has(state.FlagCanUseVerticalMovementAction) {
 		m.body.Input.Y += v.VerticalVelocity
@@ -208,11 +204,11 @@ func (m *Mob) tryDash(d *state.DashActionConfig, speed float32) {
 	h := d.HorizontalMomentum * s.pending * speed
 	if m.cameraSteered() {
 		// A mount steered by its rider's camera dashes the way the rider looks, up and down too.
-		ps, pc := math.Sincos(float64(s.pitch) * math.Pi / 180)
+		ps, pc := math.Sincos(direction.Radians(float64(s.pitch)))
 		m.body.Vel.Y += -float32(ps) * h
 		h *= float32(pc)
 	}
-	sin, cos := math.Sincos(float64(m.yaw) * math.Pi / 180)
+	sin, cos := math.Sincos(direction.Radians(float64(m.yaw)))
 	m.body.Vel.X += -float32(sin) * h
 	m.body.Vel.Z += float32(cos) * h
 	m.body.Vel.Y += d.VerticalMomentum * s.pending * vy
@@ -252,9 +248,15 @@ func (m *Mob) camelSitTick() {
 	}
 	s.sitState = st
 	if st&1 != 0 {
-		m.Event(eventStartSitting, behavior.NoID)
+		m.Event(eventname.StartSitting, behavior.NoID)
 	} else {
-		m.Event(eventStopSitting, behavior.NoID)
+		m.Event(eventname.StopSitting, behavior.NoID)
 	}
 	m.postGameEvent(gameEventSitChange, m.bodyCentre())
 }
+
+// The level sound events played here, by number.
+var (
+	// soundDashReady is the dash ready sound.
+	soundDashReady = soundNumber(packet.SoundEventDashReady)
+)

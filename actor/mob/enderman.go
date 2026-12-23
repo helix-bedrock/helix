@@ -20,7 +20,6 @@ import (
 // The random teleports are minecraft:teleport's (as in BDS),
 // so a riding enderman, which has no teleport component, stays.
 const (
-	damageDrowning     = 9
 	endermanWaterHurt  = 1
 	endermanHurtChance = 10
 )
@@ -34,7 +33,7 @@ func (m *Mob) endermanTick() {
 		}
 	}
 	if m.Wet() {
-		m.do(op{kind: opHurt, n: damageDrowning, amount: endermanWaterHurt})
+		m.do(op{kind: opHurt, n: causeDrowning, amount: endermanWaterHurt})
 	}
 	if m.actor(m.target) == nil {
 		m.aggroedByPlayer = false

@@ -1,5 +1,9 @@
 package mob
 
+import (
+	"github.com/helix-bedrock/protocol/packet"
+)
+
 // Slimes and magma cubes, as BDS 1.26.60's slime code, which their definitions do not carry:
 //
 //   - leaving the ground plays squish.big (size 2 and up) or squish.small at the feet when
@@ -11,9 +15,6 @@ package mob
 // The land particles and the squish shape are drawn by the client, as in BDS.
 
 const (
-	// soundSquishBig and soundSquishSmall are the LevelSoundEvent IDs.
-	soundSquishBig   = 22
-	soundSquishSmall = 23
 	// slimeChildren is how many slimes a split always makes; slimeExtraChildren the most
 	// it adds at random.
 	slimeChildren      = 2
@@ -26,15 +27,22 @@ const (
 // cube's is 0.
 const slimeLandSize = 2
 
+// The component groups of the sizes, in the entity files of the slime and the magma cube.
+const (
+	groupSlimeSmall  = "minecraft:slime_small"
+	groupSlimeMedium = "minecraft:slime_medium"
+	groupSlimeLarge  = "minecraft:slime_large"
+)
+
 // slimeSizeGroups are the size component groups by size, as BDS sets them.
 func slimeSizeGroup(size int32) string {
 	switch {
 	case size <= 1:
-		return "minecraft:slime_small"
+		return groupSlimeSmall
 	case size == 2:
-		return "minecraft:slime_medium"
+		return groupSlimeMedium
 	}
-	return "minecraft:slime_large"
+	return groupSlimeLarge
 }
 
 // slimeSounds plays the jump and land squish. Runs: move, after the body moved.
@@ -80,3 +88,11 @@ func (m *Mob) slimeSplit() {
 		}
 	}
 }
+
+// The level sound events played here, by number.
+var (
+	// soundSquishBig is the squish big sound.
+	soundSquishBig = soundNumber(packet.SoundEventSquishBig)
+	// soundSquishSmall is the squish small sound.
+	soundSquishSmall = soundNumber(packet.SoundEventSquishSmall)
+)

@@ -1,9 +1,8 @@
 package mob
 
 import (
-	"strings"
-
 	"github.com/helix-bedrock/entity/behavior"
+	"github.com/helix-bedrock/helix-data/identifier"
 )
 
 // The flying and shooting goals' hooks: circle_around_anchor (behavior.Circler) and
@@ -35,9 +34,9 @@ func (m *Mob) ReflectProjectile(typ string) (azimuth, elevation, scale float32, 
 		return 0, 0, 0, 0, false
 	}
 	cfg := m.states.ReflectProjectiles
-	short := strings.TrimPrefix(typ, "minecraft:")
+	short := identifier.Short(typ)
 	for _, p := range cfg.Projectiles {
-		if strings.TrimPrefix(p, "minecraft:") != short {
+		if identifier.Short(p) != short {
 			continue
 		}
 		num := func(expr string, def float32) float32 {

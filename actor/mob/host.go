@@ -6,8 +6,13 @@ import (
 
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/definition"
+	"github.com/helix-bedrock/entity/difficulty"
+	"github.com/helix-bedrock/entity/family"
+	"github.com/helix-bedrock/entity/filtername"
 	"github.com/helix-bedrock/entity/path"
 	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/commandword"
+	"github.com/helix-bedrock/helix-data/identifier"
 )
 
 // The Mob is its definition's Host.
@@ -79,7 +84,7 @@ type resolver struct{ m *Mob }
 
 // Sound is a level sound event's number by name, as BDS 1.26.60 numbers them.
 func (r resolver) Sound(name string) int {
-	if n, ok := r.m.rt.sounds[strings.TrimPrefix(name, "minecraft:")]; ok {
+	if n, ok := r.m.rt.sounds[identifier.Short(name)]; ok {
 		return n
 	}
 	return behavior.NoSound
@@ -90,19 +95,130 @@ func (resolver) DamageCause(name string) (int, bool) { return DamageCauseNamed(n
 
 // DamageCauseNamed is the number of the damage cause with a name, such as entity_attack.
 func DamageCauseNamed(name string) (int, bool) {
-	c, ok := damageCauses[name]
-	return c, ok
+	if name == commandword.None {
+		return causeNone, true
+	}
+	if c := slices.Index(damageCauses[:], name); c >= 0 {
+		return c, true
+	}
+	return 0, false
 }
 
-// damageCauses are BDS's ActorDamageCause numbers by JSON name.
-var damageCauses = map[string]int{
-	"none": -1, "override": 0, "contact": 1, "entity_attack": 2, "projectile": 3, "suffocation": 4,
-	"fall": 5, "fire": 6, "fire_tick": 7, "lava": 8, "drowning": 9, "block_explosion": 10,
-	"entity_explosion": 11, "void": 12, "self_destruct": 13, "magic": 14, "wither": 15,
-	"starve": 16, "anvil": 17, "thorns": 18, "falling_block": 19, "piston": 20,
-	"fly_into_wall": 21, "magma": 22, "fireworks": 23, "lightning": 24, "charging": 25,
-	"temperature": 26, "freezing": 27, "stalactite": 28, "stalagmite": 29, "ram_attack": 30,
-	"sonic_boom": 31, "campfire": 32, "soul_campfire": 33, "mace_smash": 34, "all": 35,
+// The damage causes, by the number BDS sends and saves; causeNone is no cause.
+const (
+	causeNone = iota - 1
+	// causeOverride is damage without a cause of its own.
+	causeOverride
+	// causeContact is touching a cactus or a berry bush.
+	causeContact
+	// causeEntityAttack is a hit of an entity.
+	causeEntityAttack
+	// causeProjectile is a projectile.
+	causeProjectile
+	// causeSuffocation is a block around the head.
+	causeSuffocation
+	// causeFall is a fall.
+	causeFall
+	// causeFire is standing in fire.
+	causeFire
+	// causeFireTick is burning.
+	causeFireTick
+	// causeLava is lava.
+	causeLava
+	// causeDrowning is having no air.
+	causeDrowning
+	// causeBlockExplosion is an exploding block.
+	causeBlockExplosion
+	// causeEntityExplosion is an exploding entity.
+	causeEntityExplosion
+	// causeVoid is the void.
+	causeVoid
+	// causeSelfDestruct is /kill.
+	causeSelfDestruct
+	// causeMagic is a potion or a spell.
+	causeMagic
+	// causeWither is the wither effect.
+	causeWither
+	// causeStarve is hunger.
+	causeStarve
+	// causeAnvil is an anvil.
+	causeAnvil
+	// causeThorns is the Thorns enchantment.
+	causeThorns
+	// causeFallingBlock is a falling block.
+	causeFallingBlock
+	// causePiston is a piston.
+	causePiston
+	// causeFlyIntoWall is flying into a wall.
+	causeFlyIntoWall
+	// causeMagma is a magma block.
+	causeMagma
+	// causeFireworks is a firework.
+	causeFireworks
+	// causeLightning is lightning.
+	causeLightning
+	// causeCharging is the charging cause.
+	causeCharging
+	// causeTemperature is the temperature cause.
+	causeTemperature
+	// causeFreezing is powder snow.
+	causeFreezing
+	// causeStalactite is a falling stalactite.
+	causeStalactite
+	// causeStalagmite is landing on a stalagmite.
+	causeStalagmite
+	// causeRamAttack is a goat's ram.
+	causeRamAttack
+	// causeSonicBoom is a warden's boom.
+	causeSonicBoom
+	// causeCampfire is a campfire.
+	causeCampfire
+	// causeSoulCampfire is a soul campfire.
+	causeSoulCampfire
+	// causeMaceSmash is a mace from high up.
+	causeMaceSmash
+	// causeAll is every cause, in filters.
+	causeAll
+)
+
+// damageCauses are the names of the damage causes in entity files and commands, by number.
+var damageCauses = [...]string{
+	causeOverride:        commandword.Override,
+	causeContact:         commandword.Contact,
+	causeEntityAttack:    commandword.EntityAttack,
+	causeProjectile:      commandword.Projectile,
+	causeSuffocation:     commandword.Suffocation,
+	causeFall:            commandword.Fall,
+	causeFire:            commandword.Fire,
+	causeFireTick:        commandword.FireTick,
+	causeLava:            commandword.Lava,
+	causeDrowning:        commandword.Drowning,
+	causeBlockExplosion:  commandword.BlockExplosion,
+	causeEntityExplosion: commandword.EntityExplosion,
+	causeVoid:            commandword.Void,
+	causeSelfDestruct:    commandword.SelfDestruct,
+	causeMagic:           commandword.Magic,
+	causeWither:          commandword.Wither,
+	causeStarve:          commandword.Starve,
+	causeAnvil:           commandword.Anvil,
+	causeThorns:          commandword.Thorns,
+	causeFallingBlock:    commandword.FallingBlock,
+	causePiston:          commandword.Piston,
+	causeFlyIntoWall:     commandword.FlyIntoWall,
+	causeMagma:           commandword.Magma,
+	causeFireworks:       commandword.Fireworks,
+	causeLightning:       commandword.Lightning,
+	causeCharging:        commandword.Charging,
+	causeTemperature:     commandword.Temperature,
+	causeFreezing:        commandword.Freezing,
+	causeStalactite:      commandword.Stalactite,
+	causeStalagmite:      commandword.Stalagmite,
+	causeRamAttack:       commandword.RamAttack,
+	causeSonicBoom:       commandword.SonicBoom,
+	causeCampfire:        commandword.Campfire,
+	causeSoulCampfire:    commandword.SoulCampfire,
+	causeMaceSmash:       commandword.MaceSmash,
+	causeAll:             commandword.All,
 }
 
 func (r resolver) Tester(self, other behavior.Actor, pos *behavior.Pos) definition.Tester {
@@ -121,8 +237,8 @@ func (resolver) HoldsItem(a behavior.Actor, items []string) bool {
 		return false
 	}
 	var buf [2]string
-	held := p.Equipment("main_hand", buf[:0])
-	held = p.Equipment("offhand", held)
+	held := p.Equipment(filtername.DomainMainHand, buf[:0])
+	held = p.Equipment(filtername.DomainOffhand, held)
 	for _, h := range held {
 		if slices.ContainsFunc(items, func(d string) bool { return ns(d) == h }) {
 			return true
@@ -193,10 +309,10 @@ func (t tester) Test(test *definition.Test) (pass, resolved bool) {
 		s = nil
 	}
 	switch test.Name {
-	case "is_family":
+	case filtername.IsFamily:
 		v := test.Text()
 		return definition.CompareBool(test.Operator, slices.Contains(families(a), v), true), true
-	case "has_component":
+	case filtername.HasComponent:
 		if name, ok := strings.CutPrefix(ns(test.Text()), effectComponent); ok && m != nil {
 			return definition.CompareBool(test.Operator, m.hasEffectNamed(name), test.Bool()), true
 		}
@@ -211,31 +327,31 @@ func (t tester) Test(test *definition.Test) (pass, resolved bool) {
 		// map, so "not" passes. Matters for piglins, whose angry filters test the target.
 		_, has := comps[ns(test.Text())]
 		return definition.CompareBool(test.Operator, has, test.Bool()), true
-	case "in_water":
+	case filtername.InWater:
 		v := m != nil && m.InWater() || s != nil && s.inWater || playerInWater(a, m, s)
 		return definition.CompareBool(test.Operator, v, test.Bool()), true
-	case "in_water_or_rain":
+	case filtername.InWaterOrRain:
 		v := m != nil && m.Wet() || s != nil && s.inWater
 		return definition.CompareBool(test.Operator, v, test.Bool()), true
-	case "is_underwater":
+	case filtername.IsUnderwater:
 		v := m != nil && m.UnderWater() || s != nil && s.underWater
 		return definition.CompareBool(test.Operator, v, test.Bool()), true
-	case "in_lava":
+	case filtername.InLava:
 		v := m != nil && m.InLava() || s != nil && s.inLava
 		return definition.CompareBool(test.Operator, v, test.Bool()), true
-	case "on_ground":
+	case filtername.OnGround:
 		v := m != nil && m.OnGround() || s != nil && s.onGround || playerOnGround(a, m, s)
 		return definition.CompareBool(test.Operator, v, test.Bool()), true
-	case "has_target":
+	case filtername.HasTarget:
 		return definition.CompareBool(test.Operator, a.Target() != behavior.NoID, test.Bool()), true
-	case "is_baby":
+	case filtername.IsBaby:
 		return definition.CompareBool(test.Operator, a.Flag(behavior.FlagBaby), test.Bool()), true
-	case "is_daytime":
+	case filtername.IsDaytime:
 		return definition.CompareBool(test.Operator, t.m.v.r != nil && t.m.rt.Env.SkyDarken(t.m.v.r) < 4, test.Bool()), true
-	case "is_difficulty":
-		want, ok := difficulties[test.Text()]
-		return ok && definition.Compare(test.Operator, t.m.rt.Env.Difficulty(), want), true
-	case "actor_health":
+	case filtername.IsDifficulty:
+		want, ok := difficulty.Parse(test.Text())
+		return ok && definition.Compare(test.Operator, t.m.rt.Env.Difficulty(), int32(want)), true
+	case filtername.ActorHealth:
 		switch {
 		case m != nil:
 			return definition.Compare(test.Operator, m.hp.Value(), test.Float()), true
@@ -246,7 +362,7 @@ func (t tester) Test(test *definition.Test) (pass, resolved bool) {
 			return definition.Compare(test.Operator, h.Health(), test.Float()), true
 		}
 		return false, true
-	case "bool_property", "enum_property", "int_property", "float_property":
+	case filtername.BoolProperty, filtername.EnumProperty, filtername.IntProperty, filtername.FloatProperty:
 		// Another mob's properties are not in its snapshot yet: those tests fail.
 		return t.property(test, m)
 	}
@@ -262,16 +378,14 @@ func (t tester) property(test *definition.Test, m *Mob) (bool, bool) {
 		return false, true
 	}
 	switch test.Name {
-	case "bool_property":
+	case filtername.BoolProperty:
 		return definition.CompareBool(test.Operator, v.Number != 0, test.Bool()), true
-	case "enum_property":
+	case filtername.EnumProperty:
 		eq := v.String == test.Text()
 		return definition.CompareBool(test.Operator, eq, true), true
 	}
 	return definition.Compare(test.Operator, v.Number, test.Float()), true
 }
-
-var difficulties = map[string]int32{"peaceful": 0, "easy": 1, "normal": 2, "hard": 3}
 
 // families are an actor's type families: a mob's from its definition, "player" for players.
 func families(a behavior.Actor) []string {
@@ -282,7 +396,7 @@ func families(a behavior.Actor) []string {
 		return s.families
 	}
 	if a.IsPlayer() {
-		return []string{"player", "mob"}
+		return []string{family.Player, family.Mob}
 	}
 	if f, ok := a.(Familied); ok {
 		return f.Families()
@@ -297,10 +411,7 @@ type Familied interface {
 }
 
 func ns(name string) string {
-	if strings.Contains(name, ":") {
-		return name
-	}
-	return "minecraft:" + name
+	return identifier.Full(name)
 }
 
 // MoveControl implements behavior.MoveController: the move control's max turn.
@@ -338,7 +449,7 @@ func (m *Mob) Carried(a behavior.Actor) (string, bool) {
 		return "", false
 	}
 	var buf [1]string
-	held := p.Equipment("main_hand", buf[:0])
+	held := p.Equipment(filtername.DomainMainHand, buf[:0])
 	if len(held) == 0 || held[0] == "" {
 		return "", false
 	}

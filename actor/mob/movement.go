@@ -3,14 +3,17 @@ package mob
 import (
 	"github.com/helix-bedrock/entity/attribute"
 	"github.com/helix-bedrock/entity/behavior"
+	"github.com/helix-bedrock/entity/componentname"
 	"github.com/helix-bedrock/entity/move"
 	"github.com/helix-bedrock/entity/nav"
 	"github.com/helix-bedrock/entity/path"
 	"github.com/helix-bedrock/entity/physics"
 	"github.com/helix-bedrock/entity/state"
 	"github.com/helix-bedrock/helix-data/statename"
-	"github.com/helix-bedrock/helix/block/liquid"
+	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/world/cube"
+
+	"github.com/helix-bedrock/helix/block/liquid"
 )
 
 // move is TickPhysics' work; it leaves tickAI set when the AI half should run.
@@ -126,25 +129,25 @@ func (m *Mob) moveControl() {
 		b.Target = &target
 	}
 	switch m.movement.Name {
-	case "minecraft:movement.generic":
+	case componentname.MovementGeneric:
 		move.Generic(pathWorld{&m.v}, &b, &m.ctl)
-	case "minecraft:movement.fly":
+	case componentname.MovementFly:
 		move.Fly(&b, &m.ctl)
-	case "minecraft:movement.hover":
+	case componentname.MovementHover:
 		move.Hover(&b, &m.ctl)
-	case "minecraft:movement.jump":
+	case componentname.MovementJump:
 		m.slimeMove(&b)
-	case "minecraft:movement.sway":
+	case componentname.MovementSway:
 		m.swayMove(&b)
-	case movementAmphibious:
+	case componentname.MovementAmphibious:
 		move.Amphibious(&b, &m.ctl, m.nv != nil && !m.nv.Done(), m.underwaterSpeed, m.body.Height)
-	case "minecraft:movement.skip":
+	case componentname.MovementSkip:
 		m.hopMove(&b)
-	case "minecraft:movement.glide":
+	case componentname.MovementGlide:
 		if g := m.movement.Glider; g != nil {
 			move.Glide(&b, &m.ctl, g, m.body.HorizontalCollision[0] || m.body.HorizontalCollision[1])
 		}
-	case movementDolphin:
+	case componentname.MovementDolphin:
 		m.dolphinMove(&b)
 	default:
 		move.Basic(&b, &m.ctl)
@@ -324,7 +327,7 @@ const (
 // the movement attribute, which works its value out as BDS does (entity/attribute).
 
 // flagSneaking matches BDS's actor flag.
-const flagSneaking = 1
+const flagSneaking = protocol.EntityDataFlagSneaking
 
 // sprintModifier matches BDS's speed boost: "Sprinting speed boost", 0.3 multiply total on
 // the value, never saved.

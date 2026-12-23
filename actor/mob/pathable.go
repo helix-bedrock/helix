@@ -62,40 +62,43 @@ type pathRule struct {
 // bigDripleafFullTilt is the value index of big_dripleaf_tilt's "full_tilt".
 const bigDripleafFullTilt = 3
 
+// doubleSlab is in the name of every slab that fills its block.
+const doubleSlab = "double"
+
 // readPathRule fills the rule of a state of the block type name, whose rule name is kind.
 func readPathRule(kind, name string, s map[string]any) pathRule {
 	r := pathRule{kind: pathRuleNames[kind]}
 	switch r.kind {
 	case ruleTrapdoor:
-		r.val, _ = s["direction"].(int32)
-		r.flag = stateTrue(s, "open_bit")
+		r.val, _ = s[statename.Direction].(int32)
+		r.flag = stateTrue(s, statename.OpenBit)
 	case ruleSlab:
 		half, _ := s[statename.VerticalHalf].(string)
-		r.flag = half == "top" || strings.Contains(name, "double")
+		r.flag = half == statename.ValueTop || strings.Contains(name, doubleSlab)
 	case ruleTopSnow:
-		r.val, _ = s["height"].(int32)
+		r.val, _ = s[statename.Height].(int32)
 	case ruleLantern, ruleHangingSign:
-		r.flag = stateTrue(s, "hanging")
+		r.flag = stateTrue(s, statename.Hanging)
 	case ruleCampfire:
-		r.flag = stateTrue(s, "extinguished")
+		r.flag = stateTrue(s, statename.Extinguished)
 	case ruleBerryBush:
 		r.val, _ = s[statename.Growth].(int32)
 	case ruleBigDripleaf:
-		r.flag = stateTrue(s, "big_dripleaf_head")
+		r.flag = stateTrue(s, statename.BigDripleafHead)
 		r.val = tiltIndex(s[statename.BigDripleafTilt])
 	case rulePitcherCrop:
-		r.flag = stateTrue(s, "upper_block_bit")
+		r.flag = stateTrue(s, statename.UpperBlockBit)
 	}
 	return r
 }
 
 func tiltIndex(v any) int32 {
 	switch v {
-	case "unstable":
+	case statename.ValueUnstable:
 		return 1
-	case "partial_tilt":
+	case statename.ValuePartialTilt:
 		return 2
-	case "full_tilt":
+	case statename.ValueFullTilt:
 		return bigDripleafFullTilt
 	}
 	return 0
@@ -208,9 +211,6 @@ func (v *view) chasesThroughFire() bool {
 	m := v.m
 	return m != nil && m.class.chasesThroughFire && m.target != behavior.NoID && m.actor(m.target) != nil
 }
-
-// causeContact is BDS's contact damage cause.
-const causeContact = 1
 
 // sensorStopsContact matches BDS's check of a grown sweet berry bush: passable when the mob's
 // damage sensor stops contact damage with the bush at p as the block subject (the fox's
@@ -393,6 +393,12 @@ func (b *Blocks) descriptorMatcher(descs []string) func(path.Block) bool {
 	return func(blk path.Block) bool { return names[b.reg.Name(uint32(blk))] }
 }
 
+// The Molang calls on the tags of a block: all of the arguments, or one of them.
+const (
+	molangAllTags = "all_tags"
+	molangAnyTag  = "any_tag"
+)
+
 // blockTagsMatch runs a q.any_tag('a', ...) or q.all_tags(...) call on a block's tags.
 func blockTagsMatch(expr string, tags []string) bool {
 	open := strings.IndexByte(expr, '(')
@@ -401,8 +407,8 @@ func blockTagsMatch(expr string, tags []string) bool {
 		return false
 	}
 	fn := strings.ToLower(strings.TrimSpace(expr[:open]))
-	all := strings.HasSuffix(fn, "all_tags")
-	if !all && !strings.HasSuffix(fn, "any_tag") {
+	all := strings.HasSuffix(fn, molangAllTags)
+	if !all && !strings.HasSuffix(fn, molangAnyTag) {
 		return false
 	}
 	anyHas := false

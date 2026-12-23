@@ -2,27 +2,13 @@ package mob
 
 import (
 	"github.com/helix-bedrock/entity/attribute"
+	"github.com/helix-bedrock/entity/componentname"
 	"github.com/helix-bedrock/entity/definition"
 	"github.com/helix-bedrock/entity/state"
 )
 
 // Read-only views of the mob's live state for the engine's mob info debug view: the same
 // numbers the mob's own logic uses, gathered without allocating.
-
-// Attribute names the mob info view lists that are not read elsewhere in this package.
-const (
-	// attrUnderwater, attrLava, attrFlying and attrFollow are the attribute components of
-	// the mob's speed under water, in lava, in the air and its follow range.
-	attrUnderwater = "minecraft:underwater_movement"
-	attrLava       = "minecraft:lava_movement"
-	attrFlying     = "minecraft:flying_speed"
-	attrFollow     = "minecraft:follow_range"
-	// attrAttack is the attack component, whose damage range the view lists as the attack
-	// damage.
-	attrAttack = "minecraft:attack"
-	// attrStrength is minecraft:strength, kept in actor data 75 and 76 (horse.go).
-	attrStrength = "minecraft:strength"
-)
 
 // AttributeInfo is one attribute of a mob as its logic uses it now.
 type AttributeInfo struct {
@@ -57,25 +43,25 @@ func (m *Mob) AppendAttributes(dst []AttributeInfo) []AttributeInfo {
 	if m.states != nil {
 		listed = m.states.Attributes
 	}
-	if cfg, ok := listed[attrUnderwater]; ok {
-		dst = append(dst, attributeOf(attrUnderwater, m.underwaterSpeed, cfg))
+	if cfg, ok := listed[attribute.UnderwaterMovement]; ok {
+		dst = append(dst, attributeOf(attribute.UnderwaterMovement, m.underwaterSpeed, cfg))
 	}
-	if cfg, ok := listed[attrLava]; ok {
-		dst = append(dst, attributeOf(attrLava, m.lavaSpeed, cfg))
+	if cfg, ok := listed[attribute.LavaMovement]; ok {
+		dst = append(dst, attributeOf(attribute.LavaMovement, m.lavaSpeed, cfg))
 	}
-	if cfg, ok := listed[attrFlying]; ok {
-		dst = append(dst, attributeOf(attrFlying, m.body.AirSpeed, cfg))
+	if cfg, ok := listed[attribute.FlyingSpeed]; ok {
+		dst = append(dst, attributeOf(attribute.FlyingSpeed, m.body.AirSpeed, cfg))
 	}
 	dst = append(dst, instanceInfo(&m.followRange, true), instanceInfo(&m.knockback, true))
 	if m.hasAttack {
-		dst = append(dst, AttributeInfo{Name: attrAttack, Value: m.attack.Value(), Base: m.attack.Base(), Min: m.attackMin, Max: m.attack.Max(), HasMax: true})
+		dst = append(dst, AttributeInfo{Name: componentname.Attack, Value: m.attack.Value(), Base: m.attack.Base(), Min: m.attackMin, Max: m.attack.Max(), HasMax: true})
 	}
 	if m.hasJumpStrength {
-		dst = append(dst, AttributeInfo{Name: attrJump, Value: m.jumpStrength, Base: m.jumpStrength, Max: m.jumpStrengthMax, HasMax: m.jumpStrengthMax > 0})
+		dst = append(dst, AttributeInfo{Name: attribute.JumpStrength, Value: m.jumpStrength, Base: m.jumpStrength, Max: m.jumpStrengthMax, HasMax: m.jumpStrengthMax > 0})
 	}
 	if v, ok := m.lookupInt(dataStrength); ok {
 		mx, _ := m.lookupInt(dataStrengthMax)
-		dst = append(dst, AttributeInfo{Name: attrStrength, Value: float32(v), Base: float32(v), Max: float32(mx), HasMax: mx > 0})
+		dst = append(dst, AttributeInfo{Name: attribute.Strength, Value: float32(v), Base: float32(v), Max: float32(mx), HasMax: mx > 0})
 	}
 	return append(dst, instanceInfo(&m.luck, true))
 }
@@ -109,4 +95,4 @@ func (m *Mob) Age() (age int32, paused, ok bool) {
 
 // SkinID is the mob's skin ID, found as Variant is: its actor data, else minecraft:skin_id's
 // value, 0 without either.
-func (m *Mob) SkinID() int32 { return m.intValue(state.DataSkinID, "minecraft:skin_id") }
+func (m *Mob) SkinID() int32 { return m.intValue(state.DataSkinID, componentname.SkinID) }

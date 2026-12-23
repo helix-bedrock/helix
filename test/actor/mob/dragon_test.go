@@ -87,9 +87,9 @@ func TestDragonSounds(t *testing.T) {
 	in, d := testDragon(10)
 	count := func() (flaps, growls int) {
 		for _, o := range in.Queued() {
-			if o.Kind == mob.QueuedSound && o.Data == mob.SoundFlap {
+			if o.Kind == mob.QueuedSound && int(o.Data) == mob.SoundFlap {
 				flaps++
-			} else if o.Kind == mob.QueuedSound && o.Data == mob.SoundMad {
+			} else if o.Kind == mob.QueuedSound && int(o.Data) == mob.SoundMad {
 				growls++
 			}
 		}

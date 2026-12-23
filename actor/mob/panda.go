@@ -3,6 +3,8 @@ package mob
 import (
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/nav"
+	"github.com/helix-bedrock/protocol"
+
 	"github.com/helix-bedrock/helix/world"
 )
 
@@ -14,10 +16,10 @@ import (
 // The panda's synched sit and lie amounts: how far into sitting down (or lying down) the
 // client draws it, 0 to 1, and last tick's value.
 const (
-	dataSitAmount     = 89
-	dataSitAmountPrev = 90
-	dataLayAmount     = 93
-	dataLayAmountPrev = 94
+	dataSitAmount     = protocol.EntityDataKeySittingAmount
+	dataSitAmountPrev = protocol.EntityDataKeySittingAmountPrevious
+	dataLayAmount     = protocol.EntityDataKeyLayingAmount
+	dataLayAmountPrev = protocol.EntityDataKeyLayingAmountPrevious
 )
 
 // The panda's sit and lie steps per tick: it goes down by sitStepDown and up by sitStepUp,

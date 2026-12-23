@@ -3,6 +3,8 @@ package mob
 import (
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/state"
+	"github.com/helix-bedrock/protocol"
+	"github.com/helix-bedrock/protocol/packet"
 )
 
 // The hooks of hold_ground (behavior.Holder, the pillager), send_event (behavior.EventSender,
@@ -13,9 +15,7 @@ import (
 
 const (
 	// dataSpellColor is the actor data key of the spell particle colour.
-	dataSpellColor = 77
-	// damageRoar is the roar's damage cause.
-	damageRoar = 11
+	dataSpellColor = protocol.EntityDataKeyDataSpellCastingColor
 )
 
 // HasLookControl implements behavior.Holder: every mob has a look control.
@@ -35,14 +35,14 @@ func (m *Mob) AmbientSound() {
 func (m *Mob) ambientSound() {
 	name, _ := m.stringData(state.DataAmbientEvent)
 	if m.screamer() {
-		name = "ambient.screamer"
+		name = packet.SoundEventAmbientScreamer
 	}
 	n, ok := m.rt.sounds[name]
 	if !ok {
 		return
 	}
-	if name == "ambient" && m.Baby() {
-		if b, ok := m.rt.sounds["ambient.baby"]; ok {
+	if name == packet.SoundEventAmbient && m.Baby() {
+		if b, ok := m.rt.sounds[packet.SoundEventAmbientBaby]; ok {
 			n = b
 		}
 	}
@@ -71,5 +71,5 @@ func (m *Mob) SetSpellColor(argb int32) { m.setData(dataSpellColor, argb) }
 // RoarHurt implements behavior.Roarer: the hit lands at Apply through the engine's hurt,
 // which runs the target's own immunity checks.
 func (m *Mob) RoarHurt(a behavior.Actor, damage float32) {
-	m.do(op{kind: opHurtBy, id: a.ID(), n: damageRoar, amount: damage})
+	m.do(op{kind: opHurtBy, id: a.ID(), n: causeEntityExplosion, amount: damage})
 }

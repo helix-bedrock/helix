@@ -9,6 +9,8 @@ import (
 	"github.com/helix-bedrock/entity/physics"
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/statename"
+	"github.com/helix-bedrock/protocol"
+
 	"github.com/helix-bedrock/helix/block/shape"
 )
 
@@ -105,7 +107,7 @@ func (m *Mob) blockClimb() {
 }
 
 // flagOverDescendingBlock is the actor flag of a mob over a block it can climb down.
-const flagOverDescendingBlock = 100
+const flagOverDescendingBlock = protocol.EntityDataFlagOverDescendingBlock
 
 // layerHas reports a block named name in the cells under the box's x and z at height y.
 func (m *Mob) layerHas(box path.Box, y int32, name string) bool {

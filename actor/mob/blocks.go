@@ -1,11 +1,10 @@
 package mob
 
 import (
-	"strings"
-
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/path"
 	"github.com/helix-bedrock/entity/physics"
+	"github.com/helix-bedrock/helix-data/blockfamily"
 	"github.com/helix-bedrock/helix-data/data"
 	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/server/registry"
@@ -85,7 +84,7 @@ func NewBlocks(reg *registry.Blocks) *Blocks {
 
 func (b *Blocks) fill(id uint32) {
 	props := b.reg.Properties(id)
-	name := strings.TrimPrefix(b.reg.Name(id), "minecraft:")
+	name := b.reg.Name(id)
 	states := b.reg.States(id)
 	full := fullBox(props.Collision)
 	b.full[id] = full
@@ -99,41 +98,41 @@ func (b *Blocks) fill(id uint32) {
 		Kind: kindOf(name), Props: path.Props(props.TypeFlags), Material: mat,
 		Solid: props.BlockSolid, SolidBlocking: solidBlocking(props.MaterialFlags),
 		MaterialSolid: solid,
-		Open:          stateTrue(states, "open_bit"),
-		Extinguished:  stateTrue(states, "extinguished"),
+		Open:          stateTrue(states, statename.OpenBit),
+		Extinguished:  stateTrue(states, statename.Extinguished),
 		Arms:          armsOf(states),
-		Flowing:       name == "flowing_water",
+		Flowing:       name == blockname.FlowingWater,
 		VisualTop:     visualTop(name, states, top),
 	}
 	b.path[id] = info
 
 	b.phys[id] = physics.Block{
 		Air: props.Material == materialAir, Material: mat, Friction: props.Friction,
-		SoulSand: name == "soul_sand", PowderSnow: name == "powder_snow",
-		Climbable: props.Climbable, StopsDescent: name == "scaffolding",
-		LowJump: name == "honey_block", Restitution: Restitution(name),
+		SoulSand: name == blockname.SoulSand, PowderSnow: name == blockname.PowderSnow,
+		Climbable: props.Climbable, StopsDescent: name == blockname.Scaffolding,
+		LowJump: name == blockname.HoneyBlock, Restitution: Restitution(name),
 		// BDS's stand-on slowdown is slime's and honey's; the inside rules are honey's.
-		StandSlow: name == "slime" || name == "honey_block", Honey: name == "honey_block",
-		BubbleColumn: name == "bubble_column", DragDown: name == "bubble_column" && stateTrue(states, statename.DragDown),
+		StandSlow: name == blockname.Slime || name == blockname.HoneyBlock, Honey: name == blockname.HoneyBlock,
+		BubbleColumn: name == blockname.BubbleColumn, DragDown: name == blockname.BubbleColumn && stateTrue(states, statename.DragDown),
 	}
 
 	b.goals[id] = behavior.Block{
-		Name: b.reg.Name(id), Data: id, Material: mat,
+		Name: name, Data: id, Material: mat,
 		Ground: groundOf(props),
 		Solid:  solid, Liquid: liquid,
 		HasCollision: len(props.Collision) > 0, BlocksMotion: blocksMotion,
-		Tree:        props.TypeFlags&data.BlockPropertyLeaves != 0 || b.perch[b.reg.Name(id)],
+		Tree:        props.TypeFlags&data.BlockPropertyLeaves != 0 || b.perch[name],
 		NoJumpStart: props.TypeFlags&data.BlockPropertyPreventsJumping != 0, NoJumpLanding: props.TypeFlags&propCausesDamage != 0,
 		BlockSolid: props.BlockSolid,
 		ShapeTop:   top, ShapeHeight: height,
 		Stairs: info.Props&path.PropStairs != 0, Slab: info.Props&path.PropSlab != 0, Trapdoor: info.Props&path.PropTrapdoor != 0,
-		Fence: info.Props&path.PropFence != 0 && !strings.HasSuffix(name, "_wall"),
+		Fence: info.Props&path.PropFence != 0 && !blockfamily.Wall.Has(name),
 	}
 	if host, ok := infestedHosts[name]; ok {
-		b.goals[id].Host = "minecraft:" + host
+		b.goals[id].Host = host
 	}
 	if inf, ok := hostInfested[name]; ok {
-		b.goals[id].Infested = "minecraft:" + inf
+		b.goals[id].Infested = inf
 	}
 }
 
@@ -229,7 +228,7 @@ var armStates = [...]string{
 // visualTop is how high the block looks inside its cell: water by its depth, otherwise the
 // top of its collision, or a whole block.
 func visualTop(name string, s map[string]any, top float32) float32 {
-	if name == "water" || name == "flowing_water" || name == "lava" || name == "flowing_lava" {
+	if name == blockname.Water || name == blockname.FlowingWater || name == blockname.Lava || name == blockname.FlowingLava {
 		depth, _ := s[statename.LiquidDepth].(int32)
 		if depth >= 8 {
 			depth = 0
@@ -249,26 +248,26 @@ func Restitution(name string) float32 { return shape.Restitution(name) }
 // kindOf is the pathfinder's special blocks.
 func kindOf(name string) path.Kind {
 	switch name {
-	case "air", "cave_air", "void_air":
+	case blockname.Air:
 		return path.KindAir
-	case "magma":
+	case blockname.Magma:
 		return path.KindMagma
-	case "campfire", "soul_campfire":
+	case blockname.Campfire, blockname.SoulCampfire:
 		return path.KindCampfire
-	case "honey_block":
+	case blockname.HoneyBlock:
 		return path.KindHoney
-	case "iron_door":
+	case blockname.IronDoor:
 		return path.KindIronDoor
-	case "powder_snow":
+	case blockname.PowderSnow:
 		return path.KindPowderSnow
-	case "scaffolding":
+	case blockname.Scaffolding:
 		return path.KindScaffolding
-	case "water", "flowing_water":
+	case blockname.Water, blockname.FlowingWater:
 		return path.KindWater
-	case "chest", "trapped_chest":
+	case blockname.Chest, blockname.TrappedChest:
 		return path.KindChest
 	}
-	if strings.HasSuffix(name, "_shelf") {
+	if blockfamily.Shelf.Has(name) {
 		return path.KindShelf
 	}
 	return path.KindOther
@@ -277,9 +276,9 @@ func kindOf(name string) path.Kind {
 // Silverfish blocks: the block an infested block hides and the reverse.
 var (
 	infestedHosts = map[string]string{
-		"infested_stone": "stone", "infested_cobblestone": "cobblestone", "infested_stone_bricks": "stone_bricks",
-		"infested_mossy_stone_bricks": "mossy_stone_bricks", "infested_cracked_stone_bricks": "cracked_stone_bricks",
-		"infested_chiseled_stone_bricks": "chiseled_stone_bricks", "infested_deepslate": "deepslate",
+		blockname.InfestedStone: blockname.Stone, blockname.InfestedCobblestone: blockname.Cobblestone, blockname.InfestedStoneBricks: blockname.StoneBricks,
+		blockname.InfestedMossyStoneBricks: blockname.MossyStoneBricks, blockname.InfestedCrackedStoneBricks: blockname.CrackedStoneBricks,
+		blockname.InfestedChiseledStoneBricks: blockname.ChiseledStoneBricks, blockname.InfestedDeepslate: blockname.Deepslate,
 	}
 	hostInfested = func() map[string]string {
 		m := make(map[string]string, len(infestedHosts))

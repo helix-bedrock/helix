@@ -2,8 +2,9 @@ package mob
 
 import (
 	"github.com/helix-bedrock/entity/behavior"
+	"github.com/helix-bedrock/entity/componentname"
+	"github.com/helix-bedrock/entity/filtername"
 	"github.com/helix-bedrock/entity/state"
-
 	"github.com/helix-bedrock/helix-data/itemname"
 )
 
@@ -89,24 +90,24 @@ func equipmentNames(equip *[EquipSlots]behavior.Item, domain string, dst []strin
 // equipmentSlots are the equipment slots a filter domain names.
 func equipmentSlots(domain string, dst []int) []int {
 	switch domain {
-	case "hand", "main_hand":
+	case filtername.DomainHand, filtername.DomainMainHand:
 		return append(dst, EquipMainhand)
-	case "offhand":
+	case filtername.DomainOffhand:
 		return append(dst, EquipOffhand)
-	case "head":
+	case filtername.DomainHead:
 		return append(dst, EquipHead)
-	case "torso":
+	case filtername.DomainTorso:
 		return append(dst, EquipChest)
-	case "leg":
+	case filtername.DomainLeg:
 		return append(dst, EquipLegs)
-	case "feet":
+	case filtername.DomainFeet:
 		return append(dst, EquipFeet)
-	case "body":
+	case filtername.DomainBody:
 		return append(dst, EquipBody)
-	case "inventory":
+	case filtername.DomainInventory:
 		// The minecraft:inventory slots, which callers read on their own.
 		return dst
-	case "armor":
+	case filtername.DomainArmor:
 		// The body slot counts as armour: wolf.json's interactions test wolf armour with
 		// the armor domain.
 		return append(dst, EquipHead, EquipChest, EquipLegs, EquipFeet, EquipBody)
@@ -230,15 +231,15 @@ var _ behavior.Ranged = (*Mob)(nil)
 
 // Variant is the mob's variant: the actor data, as BDS keeps it (an inherited coat), else
 // the minecraft:variant component's value, 0 without it.
-func (m *Mob) Variant() int32 { return m.intValue(state.DataVariant, "minecraft:variant") }
+func (m *Mob) Variant() int32 { return m.intValue(state.DataVariant, componentname.Variant) }
 
 // MarkVariant is the mob's mark variant, found as Variant is.
 func (m *Mob) MarkVariant() int32 {
-	return m.intValue(state.DataMarkVariant, "minecraft:mark_variant")
+	return m.intValue(state.DataMarkVariant, componentname.MarkVariant)
 }
 
 // Color is the mob's colour, found as Variant is.
-func (m *Mob) Color() int32 { return m.intValue(state.DataColor, "minecraft:color") }
+func (m *Mob) Color() int32 { return m.intValue(state.DataColor, componentname.Color) }
 
 func (m *Mob) intValue(key int, component string) int32 {
 	if v, ok := m.lookupInt(key); ok {

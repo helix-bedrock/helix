@@ -2,6 +2,7 @@ package mob
 
 import (
 	"github.com/helix-bedrock/entity/attribute"
+	"github.com/helix-bedrock/entity/componentname"
 )
 
 // The zombie family's random spawn bonus, BDS 1.26.70 (helix-memory research note
@@ -48,11 +49,7 @@ func (m *Mob) AddSpawnBonus() {
 	}
 }
 
-// markerSpawnEgg is minecraft:spawn_egg_interaction: the mob's own spawn egg used on it
-// makes a baby of it (the engine's work, actor/player/mob_interact.go).
-const markerSpawnEgg = "minecraft:spawn_egg_interaction"
-
 // HasSpawnEggInteraction reports minecraft:spawn_egg_interaction.
 func (m *Mob) HasSpawnEggInteraction() bool {
-	return m.states != nil && m.states.Markers[markerSpawnEgg]
+	return m.states != nil && m.states.Markers[componentname.SpawnEggInteraction]
 }

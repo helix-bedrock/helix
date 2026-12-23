@@ -121,7 +121,7 @@ var classes = map[string]*class{
 	entityname.Cow:        {points: animalPoints},
 	entityname.Creaking:   {points: creakingPoints, monster: true},
 	entityname.Creeper:    {points: basePoints, tick: (*Mob).creeperTick, monster: true},
-	entityname.Dolphin:    {points: basePoints, preStep: (*Mob).fishPreStep, flop: flop{up: flopUp, side: flopSide}, moveControl: movementDolphin},
+	entityname.Dolphin:    {points: basePoints, preStep: (*Mob).fishPreStep, flop: flop{up: flopUp, side: flopSide}, moveControl: componentname.MovementDolphin},
 	entityname.Donkey:     {points: animalPoints, horse: true},
 	entityname.Drowned: {
 		points: basePoints, adultSeat: adultSeatOffset, zombieAux: drownedAux, chasesThroughFire: true, monster: true, spawnBonus: true, zombie: true,

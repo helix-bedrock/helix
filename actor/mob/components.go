@@ -4,9 +4,12 @@ import (
 	"encoding/json"
 	"slices"
 
+	"github.com/helix-bedrock/entity/attribute"
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/component"
+	"github.com/helix-bedrock/entity/componentname"
 	"github.com/helix-bedrock/entity/definition"
+	"github.com/helix-bedrock/entity/family"
 	"github.com/helix-bedrock/entity/nav"
 	"github.com/helix-bedrock/entity/physics"
 )
@@ -100,8 +103,8 @@ func (m *Mob) readMovement(order []string, comps definition.Group) {
 
 // readJump reads whether the mob has a jump control, and gives squids their flag.
 func (m *Mob) readJump(comps definition.Group) {
-	_, static := comps[jumpStatic]
-	_, dynamic := comps[jumpDynamic]
+	_, static := comps[componentname.JumpStatic]
+	_, dynamic := comps[componentname.JumpDynamic]
 	m.jumpCtl = static || dynamic
 	m.body.Squid = m.class.squid
 }
@@ -111,7 +114,7 @@ func (m *Mob) readJump(comps definition.Group) {
 // health is its own from the start (a creeper reads 20, never the default 10). A rolled
 // range is left to that first read, which draws it once.
 func (m *Mob) presetHealth(def *definition.Definition) {
-	l, ok := limits(def.Components[attrHealth])
+	l, ok := limits(def.Components[attribute.Health])
 	if !ok || l.lo != l.hi {
 		return
 	}
@@ -121,7 +124,7 @@ func (m *Mob) presetHealth(def *definition.Definition) {
 
 // readAttributes reads the attribute components the minimal hookup uses.
 func (m *Mob) readAttributes(comps definition.Group) {
-	if v, ok := m.roll(rollHealth, comps[attrHealth]); ok {
+	if v, ok := m.roll(rollHealth, comps[attribute.Health]); ok {
 		m.setHealthRange(v)
 	}
 	if m.savedHealth > 0 {
@@ -129,31 +132,31 @@ func (m *Mob) readAttributes(comps definition.Group) {
 		m.hp.SetValue(m.savedHealth)
 		m.savedHealth = 0
 	}
-	if v, ok := m.roll(rollMovement, comps[attrMovement]); ok {
+	if v, ok := m.roll(rollMovement, comps[attribute.Movement]); ok {
 		m.speedAttr.SetBase(v)
 	}
-	if v, _, ok := attributeValue(comps["minecraft:underwater_movement"]); ok {
+	if v, _, ok := attributeValue(comps[attribute.UnderwaterMovement]); ok {
 		m.underwaterSpeed = v
 	}
-	if v, _, ok := attributeValue(comps["minecraft:lava_movement"]); ok {
+	if v, _, ok := attributeValue(comps[attribute.LavaMovement]); ok {
 		m.lavaSpeed = v
 	}
 	m.body.AirSpeed = defaultAirSpeed
-	if v, _, ok := attributeValue(comps["minecraft:flying_speed"]); ok {
+	if v, _, ok := attributeValue(comps[attribute.FlyingSpeed]); ok {
 		m.body.AirSpeed = v
 	}
-	if v, _, ok := attributeValue(comps["minecraft:follow_range"]); ok {
+	if v, _, ok := attributeValue(comps[attribute.FollowRange]); ok {
 		m.followRange.SetBase(v)
 	}
-	m.readKnockback(comps[attrKnockbackResistance])
-	_, m.jumpStrengthMax, m.hasJumpStrength = attributeValue(comps[attrJump])
-	if v, ok := m.roll(rollJump, comps[attrJump]); ok {
+	m.readKnockback(comps[attribute.KnockbackResistance])
+	_, m.jumpStrengthMax, m.hasJumpStrength = attributeValue(comps[attribute.JumpStrength])
+	if v, ok := m.roll(rollJump, comps[attribute.JumpStrength]); ok {
 		m.jumpStrength = v
 	}
 	m.attackMin = 0
 	m.attack.SetRange(0, 0, 0)
 	m.attackEffect = attackEffect{}
-	raw, hasAttack := comps["minecraft:attack"]
+	raw, hasAttack := comps[componentname.Attack]
 	m.hasAttack = hasAttack
 	if hasAttack {
 		var a struct {
@@ -168,14 +171,14 @@ func (m *Mob) readAttributes(comps definition.Group) {
 		}
 		m.attackEffect = parseAttackEffect(raw)
 	}
-	if raw, ok := comps["minecraft:collision_box"]; ok {
+	if raw, ok := comps[componentname.CollisionBox]; ok {
 		var b struct{ Width, Height float32 }
 		if json.Unmarshal(raw, &b) == nil {
 			m.setSize(b.Width, b.Height)
 		}
 	}
 	m.families = m.families[:0]
-	if raw, ok := comps["minecraft:type_family"]; ok {
+	if raw, ok := comps[componentname.TypeFamily]; ok {
 		var f struct {
 			Family []string `json:"family"`
 		}
@@ -183,9 +186,9 @@ func (m *Mob) readAttributes(comps definition.Group) {
 			m.families = append(m.families, f.Family...)
 		}
 	}
-	m.monster = slices.Contains(m.families, "monster")
-	m.flags.Set(behavior.FlagFireImmune, comps["minecraft:fire_immune"] != nil)
-	if raw, ok := comps["minecraft:physics"]; ok {
+	m.monster = slices.Contains(m.families, family.Monster)
+	m.flags.Set(behavior.FlagFireImmune, comps[componentname.FireImmune] != nil)
+	if raw, ok := comps[componentname.Physics]; ok {
 		var p struct {
 			HasGravity   *bool `json:"has_gravity"`
 			HasCollision *bool `json:"has_collision"`
@@ -195,7 +198,7 @@ func (m *Mob) readAttributes(comps definition.Group) {
 			m.flags.Set(FlagCollision, p.HasCollision == nil || *p.HasCollision)
 		}
 	}
-	m.persistent = m.persistent || comps["minecraft:persistent"] != nil
+	m.persistent = m.persistent || comps[componentname.Persistent] != nil
 }
 
 // attributeValue reads an attribute component: value and max, value as a number or a range.
@@ -232,7 +235,7 @@ func (m *Mob) navMob() nav.Mob {
 		Actor:               flagActor{m}, Difficulty: m.rt.Env.Difficulty(), MobGriefing: m.rt.Env.MobGriefing(), Trace: m.trace,
 		FireImmune: m.flags.Has(behavior.FlagFireImmune), OpensDoors: m.flags.Has(behavior.FlagDoorOpener),
 		BreakDoors: m.breakDoorsOf(),
-		Amphibious: m.hasMove && m.movement.Name == movementAmphibious,
+		Amphibious: m.hasMove && m.movement.Name == componentname.MovementAmphibious,
 		NoNewPath:  m.flags.Has(behavior.FlagCannotTarget),
 		Riding:     m.ride.vehicle != behavior.NoID,
 		Wither:     m.class.wither, PreferredPath: m.prefPath != nil, OnHotBlock: m.onHotBlock,
@@ -243,7 +246,7 @@ func (m *Mob) navMob() nav.Mob {
 	}
 	if m.hasMove {
 		nm.MoveControl = &m.ctl
-		if m.movement.Name == movementDolphin {
+		if m.movement.Name == componentname.MovementDolphin {
 			nm.MoveControl = dolphinControl{m}
 		}
 	}

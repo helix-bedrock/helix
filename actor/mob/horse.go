@@ -3,9 +3,11 @@ package mob
 import (
 	"encoding/json"
 
+	"github.com/helix-bedrock/entity/attribute"
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/definition"
 	"github.com/helix-bedrock/entity/state"
+	"github.com/helix-bedrock/protocol"
 )
 
 // The horse inventory, as BDS 1.26.60 lays it out for a mob with minecraft:inventory of
@@ -20,11 +22,11 @@ import (
 // The container actor data: type, base size and slots per strength (InventoryComponent),
 // and minecraft:strength's value and maximum.
 const (
-	dataContainerType   = 44
-	dataContainerSize   = 45
-	dataContainerStride = 46
-	dataStrength        = 75
-	dataStrengthMax     = 76
+	dataContainerType   = protocol.EntityDataKeyContainerType
+	dataContainerSize   = protocol.EntityDataKeyContainerSize
+	dataContainerStride = protocol.EntityDataKeyContainerStrengthModifier
+	dataStrength        = protocol.EntityDataKeyStrength
+	dataStrengthMax     = protocol.EntityDataKeyStrengthMax
 )
 
 // containerTypeHorse is the horse container (ContainerType 12).
@@ -32,7 +34,7 @@ const (
 	containerTypeHorse     = 12
 	containerTypeHorseName = "horse"
 	// flagChested is the chested actor flag (minecraft:is_chested), which reads.
-	flagChested = 36
+	flagChested = protocol.EntityDataFlagChested
 )
 
 // readStrength reads minecraft:strength: its value and maximum go to actor data 75 and 76
@@ -40,7 +42,7 @@ const (
 // strength from then on: a bred llama has no component, only the strength it inherited,
 // and losing the component keeps it. A saved value wins (SetIntData). Runs: rebuild.
 func (m *Mob) readStrength(comps definition.Group) {
-	raw, ok := comps["minecraft:strength"]
+	raw, ok := comps[attribute.Strength]
 	if !ok {
 		m.strengthDef = nil
 		return

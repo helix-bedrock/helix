@@ -2,6 +2,7 @@ package mob
 
 import (
 	"github.com/helix-bedrock/entity/behavior"
+	"github.com/helix-bedrock/protocol/packet"
 )
 
 // A wolf shaking off water, as BDS 1.26.60's Wolf. Its normal tick marks it wet
@@ -12,8 +13,8 @@ import (
 // tick; its first tick sends the entity_act game event at the wolf's body, and once it was
 // 2 the wolf is dry again.
 const (
-	eventShakeWetness   = 8
-	eventShakeStop      = 79
+	eventShakeWetness   = packet.ActorEventShakeWetness
+	eventShakeStop      = packet.ActorEventWetnessStop
 	gameEventEntityAct  = "entity_act"
 	wolfShakeStep       = 0.05
 	wolfShakeEnd        = 2

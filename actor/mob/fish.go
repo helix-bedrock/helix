@@ -3,12 +3,12 @@ package mob
 import (
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/path"
+	"github.com/helix-bedrock/protocol/packet"
 )
 
 // The numbers of a water animal out of water.
 const (
 	surfacePull  = 0.1 // the fall speed gained a tick with no water a block above the feet
-	flopSound    = 114
 	flopTurn     = 360
 	flopUp       = 0.5
 	flopSide     = 0.2
@@ -50,3 +50,9 @@ func (m *Mob) fishPreStep() {
 	}
 	m.flopAbout()
 }
+
+// The level sound events played here, by number.
+var (
+	// flopSound is the flop sound.
+	flopSound = soundNumber(packet.SoundEventFlop)
+)

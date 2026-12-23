@@ -59,6 +59,14 @@ func SoundName(n int) string {
 	return packet.SoundEventName(n)
 }
 
+// soundNumber is the number of a level sound event the engine plays itself.
+func soundNumber(name string) int {
+	if n, ok := packet.SoundEventNumber(name); ok {
+		return n
+	}
+	return behavior.NoSound
+}
+
 // SoundKnown reports whether name is a level sound event. BDS reads a definition's sound
 // names into these numbers, so a name that is not one plays nothing.
 func SoundKnown(name string) bool {

@@ -8,8 +8,12 @@ import (
 	"strings"
 
 	"github.com/helix-bedrock/entity/behavior"
+	"github.com/helix-bedrock/entity/componentname"
 	"github.com/helix-bedrock/entity/definition"
+	"github.com/helix-bedrock/entity/filtername"
+	"github.com/helix-bedrock/helix-data/identifier"
 	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/world/cube"
 )
 
@@ -41,8 +45,8 @@ type PlayerInfo interface {
 
 // BDS's actor flag numbers only the filter tests read.
 const (
-	flagOnFire   = 0
-	flagSleeping = 76
+	flagOnFire   = protocol.EntityDataFlagOnFire
+	flagSleeping = protocol.EntityDataFlagSleeping
 )
 
 const (
@@ -64,10 +68,10 @@ func (t tester) more(test *definition.Test, a behavior.Actor, m *Mob, s *Snapsho
 	p, _ := a.(PlayerInfo)
 	env, r := t.m.rt.Env, t.m.v.r
 	switch test.Name {
-	case "has_container_open":
+	case filtername.HasContainerOpen:
 		// BDS 1.26.60: only a player can have one open.
 		return definition.CompareBool(op, p != nil && p.ContainerOpen(), test.Bool()), true
-	case "has_equipment":
+	case filtername.HasEquipment:
 		if m != nil && domainOf(test) == domainInventory {
 			return definition.CompareBool(op, m.inventoryHas(test.Text(), false), true), true
 		}
@@ -76,7 +80,7 @@ func (t tester) more(test *definition.Test, a behavior.Actor, m *Mob, s *Snapsho
 			return definition.CompareBool(op, has, true), true
 		}
 		return definition.CompareBool(op, t.equipped(p, test, false), true), true
-	case "has_equipment_tag":
+	case filtername.HasEquipmentTag:
 		if m != nil && domainOf(test) == domainInventory {
 			return definition.CompareBool(op, m.inventoryHas(test.Text(), true), true), true
 		}
@@ -84,7 +88,7 @@ func (t tester) more(test *definition.Test, a behavior.Actor, m *Mob, s *Snapsho
 			return definition.CompareBool(op, t.m.equipmentTagged(eq, domainOf(test), test.Text()), true), true
 		}
 		return definition.CompareBool(op, t.equipped(p, test, true), true), true
-	case "all_slots_empty":
+	case filtername.AllSlotsEmpty:
 		var empty bool
 		if eq := mobEquip(m, s); eq != nil {
 			empty = len(equipmentNames(eq, domainOf(test), nil)) == 0
@@ -92,37 +96,37 @@ func (t tester) more(test *definition.Test, a behavior.Actor, m *Mob, s *Snapsho
 			empty = p == nil || len(p.Equipment(domainOf(test), nil)) == 0
 		}
 		return definition.CompareBool(op, empty, test.Bool()), true
-	case "is_sneak_held", "is_sneaking":
+	case filtername.IsSneakHeld, filtername.IsSneaking:
 		return definition.CompareBool(op, p != nil && p.Sneaking(), test.Bool()), true
-	case "is_sprinting":
+	case filtername.IsSprinting:
 		return definition.CompareBool(op, p != nil && p.Sprinting(), test.Bool()), true
-	case "has_ability":
+	case filtername.HasAbility:
 		return definition.CompareBool(op, p != nil && p.HasAbility(test.Text()), true), true
-	case "rider_count":
+	case filtername.RiderCount:
 		return definition.Compare(op, int32(len(a.Riders())), rawInt(test)), true //nolint:gosec // a rider count
-	case "is_riding":
+	case filtername.IsRiding:
 		return definition.CompareBool(op, a.Vehicle() != behavior.NoID, test.Bool()), true
-	case "has_ranged_weapon":
+	case filtername.HasRangedWeapon:
 		// As BDS: a bow or crossbow in the main hand.
 		var hand []string
 		if eq := mobEquip(m, s); eq != nil {
-			hand = equipmentNames(eq, "hand", nil)
+			hand = equipmentNames(eq, filtername.DomainHand, nil)
 		} else if p != nil {
-			hand = p.Equipment("hand", nil)
+			hand = p.Equipment(filtername.DomainHand, nil)
 		}
 		ranged := slices.ContainsFunc(hand, func(n string) bool { return n == itemname.Bow || n == itemname.Crossbow })
 		return definition.CompareBool(op, ranged, test.Bool()), true
-	case "is_owner":
+	case filtername.IsOwner:
 		// The subject owns the mob running the filter.
 		owns := t.self != nil && a.ID() != behavior.NoID && t.self.Owner() == a.ID()
 		return definition.CompareBool(op, owns, test.Bool()), true
-	case "has_damaged_equipment":
+	case filtername.HasDamagedEquipment:
 		return definition.CompareBool(op, t.damagedEquipment(test, mobEquip(m, s)), true), true
-	case "is_riding_self":
+	case filtername.IsRidingSelf:
 		// The subject rides the mob running the filter.
 		rides := t.self != nil && a.Vehicle() != behavior.NoID && a.Vehicle() == t.self.ID()
 		return definition.CompareBool(op, rides, test.Bool()), true
-	case "is_vehicle_family":
+	case filtername.IsVehicleFamily:
 		// The subject rides an actor of the family (a player on a happy ghast).
 		var fam []string
 		if id := a.Vehicle(); id != behavior.NoID {
@@ -131,7 +135,7 @@ func (t tester) more(test *definition.Test, a behavior.Actor, m *Mob, s *Snapsho
 			}
 		}
 		return definition.CompareBool(op, slices.Contains(fam, test.Text()), true), true
-	case "is_controlling_passenger_family":
+	case filtername.IsControllingPassengerFamily:
 		// The subject's first rider, who steers it, is of the family.
 		var fam []string
 		if riders := a.Riders(); len(riders) > 0 {
@@ -140,65 +144,65 @@ func (t tester) more(test *definition.Test, a behavior.Actor, m *Mob, s *Snapsho
 			}
 		}
 		return definition.CompareBool(op, slices.Contains(fam, test.Text()), true), true
-	case "in_caravan", "is_leashed_to",
-		"has_nametag", "is_avoiding_mobs",
-		"has_same_equipment_in_slot_as", "has_trade_supply":
+	case filtername.InCaravan, filtername.IsLeashedTo,
+		filtername.HasNametag, filtername.IsAvoidingMobs,
+		filtername.HasSameEquipmentInSlotAs, filtername.HasTradeSupply:
 		// Nothing a mob or player can have yet: caravans, leash targets, name tags, avoiding
 		// and trades are not hooked up.
 		return definition.CompareBool(op, false, test.Bool()), true
-	case "has_mob_effect":
+	case filtername.HasMobEffect:
 		return definition.CompareBool(op, t.hasMobEffect(a, m, s, test.Text()), true), true
-	case "trusts":
+	case filtername.Trusts:
 		return definition.CompareBool(op, trusts(t.self, a.ID()), test.Bool()), true
-	case "is_variant", "is_mark_variant", "is_skin_id", "is_color":
+	case filtername.IsVariant, filtername.IsMarkVariant, filtername.IsSkinID, filtername.IsColor:
 		v, ok := intComponent(comps(m, s), variantComponents[test.Name])
 		return ok && definition.Compare(op, v, rawInt(test)), true
-	case "y_rotation":
+	case filtername.YRotation:
 		yaw := float32(math.Remainder(float64(a.BodyYaw()), 360))
 		return definition.Compare(op, yaw, test.Float()), true
-	case "is_moving":
+	case filtername.IsMoving:
 		moving := m != nil && m.moving()
 		return definition.CompareBool(op, moving, test.Bool()), true
-	case "is_navigating":
+	case filtername.IsNavigating:
 		// True while the mob's navigation follows a path.
 		return definition.CompareBool(op, m != nil && m.body.Nav.Following, test.Bool()), true
-	case "on_fire":
+	case filtername.OnFire:
 		return definition.CompareBool(op, a.Flag(flagOnFire), test.Bool()), true
-	case "is_panicking":
+	case filtername.IsPanicking:
 		return definition.CompareBool(op, m != nil && m.panicking, test.Bool()), true
-	case "is_sitting":
+	case filtername.IsSitting:
 		return definition.CompareBool(op, a.Flag(behavior.FlagSitting), test.Bool()), true
-	case "is_sleeping":
+	case filtername.IsSleeping:
 		return definition.CompareBool(op, a.Flag(flagSleeping), test.Bool()), true
-	case "is_leashed":
+	case filtername.IsLeashed:
 		return definition.CompareBool(op, a.Flag(behavior.FlagLeashed), test.Bool()), true
-	case "is_tamed":
+	case filtername.IsTamed:
 		return definition.CompareBool(op, a.Flag(behavior.FlagTamed), test.Bool()), true
-	case "is_persistent":
+	case filtername.IsPersistent:
 		return definition.CompareBool(op, m != nil && m.persistent, test.Bool()), true
-	case "is_missing_health":
+	case filtername.IsMissingHealth:
 		missing := m != nil && m.hp.Value() < m.hp.Max()
 		return definition.CompareBool(op, missing, test.Bool()), true
-	case "in_contact_with_water":
+	case filtername.InContactWithWater:
 		// As BDS: in water or rain, or a water bottle's
 		// splash (not tracked yet). Another mob's snapshot knows only water.
 		wet := m != nil && m.Wet() || s != nil && s.inWater
 		return definition.CompareBool(op, wet, test.Bool()), true
-	case "in_nether":
-		return definition.CompareBool(op, a.Dimension() == 1, test.Bool()), true
-	case "was_last_hurt_by":
+	case filtername.InNether:
+		return definition.CompareBool(op, a.Dimension() == dimensionNether, test.Bool()), true
+	case filtername.WasLastHurtBy:
 		by := t.other != nil && t.other.ID() == a.LastHurtByMob()
 		return definition.CompareBool(op, by, test.Bool()), true
-	case "random_chance":
+	case filtername.RandomChance:
 		n := max(rawInt(test), 1)
 		return definition.CompareBool(op, t.m.rnd.NextInt(n) == 0, true), true
-	case "inactivity_timer":
+	case filtername.InactivityTimer:
 		idle := m != nil && m.noActionTime >= rawInt(test)*ticksPerSecond
 		return definition.CompareBool(op, idle, true), true
-	case "distance_to_nearest_player":
+	case filtername.DistanceToNearestPlayer:
 		d, ok := t.nearestPlayer(a.Pos())
 		return ok && definition.Compare(op, d, test.Float()), true
-	case "target_distance":
+	case filtername.TargetDistance:
 		tg := t.m.actor(a.Target())
 		return tg != nil && definition.Compare(op, dist(a.Pos(), tg.Pos()), test.Float()), true
 	}
@@ -208,13 +212,13 @@ func (t tester) more(test *definition.Test, a behavior.Actor, m *Mob, s *Snapsho
 	pos := a.Pos()
 	at := cube.Pos{int(math.Floor(float64(pos.X))), int(math.Floor(float64(pos.Y))), int(math.Floor(float64(pos.Z)))}
 	switch test.Name {
-	case "has_biome_tag":
+	case filtername.HasBiomeTag:
 		tags, ok := env.BiomeTags(r, at)
 		return ok && definition.CompareBool(op, slices.Contains(tags, test.Text()), true), true
-	case "is_biome":
+	case filtername.IsBiome:
 		name, ok := env.BiomeName(r, at)
-		return ok && definition.CompareBool(op, strings.TrimPrefix(name, "minecraft:") == strings.TrimPrefix(test.Text(), "minecraft:"), true), true
-	case "is_snow_covered":
+		return ok && definition.CompareBool(op, ns(name) == ns(test.Text()), true), true
+	case filtername.IsSnowCovered:
 		// BDS reads the biome at the mob's block.
 		se, ok := env.(SnowEnv)
 		if !ok {
@@ -222,27 +226,27 @@ func (t tester) more(test *definition.Test, a behavior.Actor, m *Mob, s *Snapsho
 		}
 		snowy, ok := se.SnowCovered(r, at)
 		return ok && definition.CompareBool(op, snowy, test.Bool()), true
-	case "is_temperature_value":
+	case filtername.IsTemperatureValue:
 		// BDS reads the biome's temperature at the mob's block; false where none is known.
 		v, ok := env.Temperature(r, at)
 		return ok && definition.Compare(op, v, test.Float()), true
-	case "is_bound_to_creaking_heart":
+	case filtername.IsBoundToCreakingHeart:
 		return definition.CompareBool(op, m != nil && m.boundToHeart(), test.Bool()), true
-	case "hourly_clock_time":
+	case filtername.HourlyClockTime:
 		return definition.Compare(op, env.DayTime()%dayTicks, rawInt(test)), true
-	case "is_game_rule":
+	case filtername.IsGameRule:
 		v, ok := env.GameRule(strings.ToLower(test.DomainText()))
 		return ok && definition.CompareBool(op, v, test.Bool()), true
-	case "is_underground":
+	case filtername.IsUnderground:
 		// Matches BDS: not seeing the sky from the mob's own block, by the same height
 		// map test as burns_in_daylight, in every dimension.
 		return definition.CompareBool(op, !canSeeSky(r, at), test.Bool()), true
-	case "is_brightness":
+	case filtername.IsBrightness:
 		b := float32(r.Brightness(at.Add(cube.Pos{0, 1, 0}), uint8(min(max(env.SkyDarken(r), 0), 15)))) / 15 //nolint:gosec // clamped
 		return definition.Compare(op, b, test.Float()), true
-	case "in_block":
+	case filtername.InBlock:
 		return definition.CompareBool(op, t.boxHasBlock(a.Box(), ns(test.Text())), true), true
-	case "weather", "weather_at_position":
+	case filtername.Weather, filtername.WeatherAtPosition:
 		return definition.CompareBool(op, weatherIs(test.Text(), env.Rain(r), env.Thunder(r)), true), true
 	}
 	return false, true
@@ -276,10 +280,10 @@ func (t tester) blockTest(test *definition.Test) (pass, resolved bool) {
 	}
 	at := cube.Pos{int(t.pos.X), int(t.pos.Y), int(t.pos.Z)}
 	switch test.Name {
-	case "is_block":
+	case filtername.IsBlock:
 		id, _ := r.Block(at, 0)
 		return definition.CompareBool(test.Operator, t.m.rt.Blocks.reg.Name(id) == ns(test.Text()), true), true
-	case "is_waterlogged":
+	case filtername.IsWaterlogged:
 		// Water in the block's second layer, as BDS's.
 		id, ok := r.Block(at, 1)
 		wet := ok && t.m.rt.Blocks.reg.Properties(id).Material == materialWater
@@ -353,8 +357,8 @@ func mobEquip(m *Mob, s *Snapshot) *[EquipSlots]behavior.Item {
 
 // variantComponents are the components the variant tests read their value from.
 var variantComponents = map[string]string{
-	"is_variant": "minecraft:variant", "is_mark_variant": "minecraft:mark_variant",
-	"is_skin_id": "minecraft:skin_id", "is_color": "minecraft:color",
+	filtername.IsVariant: componentname.Variant, filtername.IsMarkVariant: componentname.MarkVariant,
+	filtername.IsSkinID: componentname.SkinID, filtername.IsColor: componentname.Color,
 }
 
 func comps(m *Mob, s *Snapshot) definition.Group {
@@ -386,11 +390,11 @@ func intComponent(c definition.Group, name string) (int32, bool) {
 // and thunderstorm. Rain and snow are not told apart by biome yet.
 func weatherIs(v string, rain, thunder float32) bool {
 	switch v {
-	case "clear":
+	case filtername.WeatherClear:
 		return rain <= 0
-	case "precipitation", "rain", "snow":
+	case filtername.WeatherPrecipitation, filtername.WeatherRain, filtername.WeatherSnow:
 		return rain > 0
-	case "thunderstorm":
+	case filtername.WeatherThunderstorm:
 		return thunder > 0
 	}
 	return false
@@ -401,7 +405,7 @@ func domainOf(test *definition.Test) string {
 	if d := test.DomainText(); d != "" {
 		return d
 	}
-	return "any"
+	return filtername.DomainAny
 }
 
 func dist(a, b behavior.Vec3) float32 {
@@ -523,7 +527,7 @@ func (t tester) hasMobEffect(a behavior.Actor, m *Mob, s *Snapshot, name string)
 	if !ok {
 		return false
 	}
-	id, ok := h.EffectID(strings.TrimPrefix(name, "minecraft:"))
+	id, ok := h.EffectID(identifier.Short(name))
 	if !ok {
 		return false
 	}
@@ -537,4 +541,21 @@ func (t tester) hasMobEffect(a behavior.Actor, m *Mob, s *Snapshot, name string)
 		return e.HasEffect(id)
 	}
 	return false
+}
+
+// componentValue is the whole number in a component such as minecraft:variant, 0 without it.
+func (m *Mob) componentValue(name string) float32 {
+	v, _ := intComponent(m.inst.Components(), name)
+	return float32(v)
+}
+
+// hasGroup reports a component group added and not removed since.
+func (m *Mob) hasGroup(name string) bool {
+	has := false
+	for _, s := range m.inst.Stack() {
+		if s.Group == name {
+			has = s.Added
+		}
+	}
+	return has
 }

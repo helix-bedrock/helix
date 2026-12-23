@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"math"
 
+	"github.com/helix-bedrock/entity/attribute"
 	"github.com/helix-bedrock/entity/behavior"
 )
 
@@ -24,22 +25,15 @@ const (
 	rollCount
 )
 
-// Their names, as the components and saves name them.
-const (
-	attrHealth   = "minecraft:health"
-	attrMovement = "minecraft:movement"
-	attrJump     = "minecraft:horse.jump_strength"
-)
-
 // rollName is the attribute's name by index.
 func rollName(k int) string {
 	switch k {
 	case rollHealth:
-		return attrHealth
+		return attribute.Health
 	case rollMovement:
-		return attrMovement
+		return attribute.Movement
 	default:
-		return attrJump
+		return attribute.JumpStrength
 	}
 }
 

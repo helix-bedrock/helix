@@ -1,7 +1,7 @@
 # String literals that look like names and have none yet, by package: "folder count". The counts may
 # only go down (test/names). A line with a reason is fine as it is; the others are still to be done.
 . 3
-actor/mob 438
+actor/mob 76
 actor/player 1303
 actor/projectile 9
 block/circuit 38

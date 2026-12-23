@@ -2,7 +2,9 @@ package mob
 
 import (
 	"github.com/helix-bedrock/entity/behavior"
+	"github.com/helix-bedrock/entity/componentname"
 	"github.com/helix-bedrock/entity/state"
+
 	"github.com/helix-bedrock/helix/world"
 )
 
@@ -11,9 +13,6 @@ import (
 // suspect_tracking location, and the sonic boom's hit and push, which run at Apply through
 // WardenHooks. The vibration_listener that also raises anger is not hooked yet
 // (HeardVibration answers none).
-
-// attrKnockbackResistance is the attribute BDS scales the sonic boom's push by.
-const attrKnockbackResistance = "minecraft:knockback_resistance"
 
 // WardenHooks is what an engine that runs the sonic boom implements on its Hooks. Both run
 // in the mob's Apply.
@@ -88,11 +87,8 @@ func (m *Mob) AddAnger(a behavior.Actor, by behavior.Anger, sound bool) {
 
 // hasSuspectTracking reports minecraft:suspect_tracking.
 func (m *Mob) hasSuspectTracking() bool {
-	return m.states != nil && m.states.Markers[markerSuspectTracking]
+	return m.states != nil && m.states.Markers[componentname.SuspectTracking]
 }
-
-// markerSuspectTracking is minecraft:suspect_tracking.
-const markerSuspectTracking = "minecraft:suspect_tracking"
 
 // Suspicion is the suspect_tracking location.
 func (m *Mob) Suspicion() (behavior.Pos, bool) {

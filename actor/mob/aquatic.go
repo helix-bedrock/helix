@@ -2,6 +2,7 @@ package mob
 
 import (
 	"github.com/helix-bedrock/entity/behavior"
+	"github.com/helix-bedrock/entity/componentname"
 	"github.com/helix-bedrock/entity/definition"
 	"github.com/helix-bedrock/helix-data/entityname"
 )
@@ -48,12 +49,11 @@ func (m *Mob) MovementAttribute() float32 {
 	return DefaultMovementAttribute
 }
 
-// markerMountBreathing is minecraft:underwater_mount_breathing.
-const markerMountBreathing = "minecraft:underwater_mount_breathing"
-
 // UnderwaterMountBreathing reports minecraft:underwater_mount_breathing: the mob's riders
 // lose no air under water.
-func (m *Mob) UnderwaterMountBreathing() bool { return m.marker(markerMountBreathing) }
+func (m *Mob) UnderwaterMountBreathing() bool {
+	return m.marker(componentname.UnderwaterMountBreathing)
+}
 
 // guardian_attack's hooks (behavior.GuardianAttacker). BDS 1.26.60's elder guardian factory
 // makes a Guardian and turns on actor flag 33 (elder); Guardian's save writes it

@@ -5,6 +5,7 @@ import (
 	"slices"
 	"sort"
 
+	"github.com/helix-bedrock/entity/componentname"
 	"github.com/helix-bedrock/entity/definition"
 	"github.com/helix-bedrock/entity/state"
 )
@@ -23,8 +24,6 @@ import (
 //
 // Then, with minecraft:strength, the baby's strength comes from a parent (inheritStrength),
 // and its rolled attributes blend its parents' (inheritAttributes).
-
-const componentOffspring = "minecraft:offspring"
 
 // offspringRules is the part of minecraft:offspring read here.
 type offspringRules struct {
@@ -143,7 +142,7 @@ func (m *Mob) inheritAttributes(partner, baby *Mob) {
 	var o struct {
 		Blend []string `json:"parent_centric_attribute_blending"`
 	}
-	if raw, ok := m.inst.Components()[componentOffspring]; ok {
+	if raw, ok := m.inst.Components()[componentname.Offspring]; ok {
 		_ = json.Unmarshal(raw, &o) // a bad list blends nothing parent-centric
 	}
 	for k := range rollCount {
@@ -182,7 +181,7 @@ func (m *Mob) inheritStrength(partner, baby *Mob) {
 
 // inheritOffspring is minecraft:offspring's part of inherit.
 func (m *Mob) inheritOffspring(partner, baby *Mob) {
-	raw, ok := m.inst.Components()[componentOffspring]
+	raw, ok := m.inst.Components()[componentname.Offspring]
 	if !ok {
 		return
 	}

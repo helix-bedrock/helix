@@ -4,6 +4,7 @@ import (
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/definition"
 	"github.com/helix-bedrock/entity/path"
+	"github.com/helix-bedrock/protocol/packet"
 )
 
 // The bat's own rules, as BDS 1.26.60's Bat class: it spawns resting, hangs under a solid
@@ -17,7 +18,6 @@ const (
 	batWakeSq     = 16  // a player closer than this, squared, wakes it
 	batRiseKept   = 0.6 // the share of its vertical velocity a flying bat keeps each tick
 	batFullTurn   = 360
-	soundTakeoff  = 32
 	flierInterval = 6 // the ambient sound interval of the small fliers
 )
 
@@ -106,3 +106,9 @@ func (m *Mob) batHurt(int, float32, behavior.Actor) (stop bool) {
 	m.SetFlag(behavior.FlagResting, false)
 	return false
 }
+
+// The level sound events played here, by number.
+var (
+	// soundTakeoff is the takeoff sound.
+	soundTakeoff = soundNumber(packet.SoundEventTakeoff)
+)

@@ -9,6 +9,8 @@ import (
 	"github.com/helix-bedrock/entity/definition"
 	"github.com/helix-bedrock/entity/path"
 	"github.com/helix-bedrock/entity/state"
+	"github.com/helix-bedrock/protocol"
+
 	"github.com/helix-bedrock/helix/game/ride"
 )
 
@@ -19,11 +21,11 @@ import (
 // in Apply. The engine shows links and lands riders that get off (RideHooks).
 
 // flagRiding is the actor flag of an entity in a seat.
-const flagRiding = 2
+const flagRiding = protocol.EntityDataFlagRiding
 
 // flagRotationLockedToVehicle is minecraft:rotation_locked_to_vehicle's flag: the rider
 // faces where its vehicle faces.
-const flagRotationLockedToVehicle = 126
+const flagRotationLockedToVehicle = protocol.EntityDataFlagRotationLockedToVehicle
 
 // The vehicle's riding rules: dismount_mode's names.
 const (
@@ -600,7 +602,7 @@ func (m *Mob) placeRiders() {
 }
 
 // flagMoving is the actor flag of a moving mob.
-const flagMoving = 34
+const flagMoving = protocol.EntityDataFlagMoving
 
 // seatMovingSq is the square of how far a mob must move in a tick (a seat carrying it
 // included) to count as moving. Helix's own threshold: the capture of BDS showed the flag follow the
@@ -609,11 +611,11 @@ const seatMovingSq = 0.01 * 0.01
 
 // The actor data keys of a rider's seat.
 const (
-	dataSeatOffset      = 56
-	dataSeatLock        = 57
-	dataSeatLockDegrees = 58
-	dataSeatRotates     = 59
-	dataSeatRotateBy    = 60
+	dataSeatOffset      = protocol.EntityDataKeySeatOffset
+	dataSeatLock        = protocol.EntityDataKeySeatLockPassengerRotation
+	dataSeatLockDegrees = protocol.EntityDataKeySeatLockPassengerRotationDegrees
+	dataSeatRotates     = protocol.EntityDataKeySeatRotationOffset
+	dataSeatRotateBy    = protocol.EntityDataKeySeatRotationOffsetDegrees
 )
 
 // SetSeat is the rider's seat as actor data, which BDS's server seat system writes for

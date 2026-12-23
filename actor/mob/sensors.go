@@ -5,6 +5,7 @@ import (
 
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/component"
+	"github.com/helix-bedrock/entity/componentname"
 	"github.com/helix-bedrock/entity/definition"
 	"github.com/helix-bedrock/entity/sensor"
 )
@@ -13,16 +14,6 @@ import (
 // run by the entity library's sensor package, and the event components (on_hurt, on_death and
 // the rest) the mob fires at their moments. Their events run on the mob's own definition;
 // triggers aimed at another subject wait for Trigger to reach other mobs (see host.go).
-
-// The event components the mob fires itself.
-const (
-	onHurt           = "minecraft:on_hurt"
-	onHurtByPlayer   = "minecraft:on_hurt_by_player"
-	onDeath          = "minecraft:on_death"
-	onTargetAcquired = "minecraft:on_target_acquired"
-	onTargetEscape   = "minecraft:on_target_escape"
-	onFriendlyAnger  = "minecraft:on_friendly_anger"
-)
 
 // readSensors builds the sensors from the definition's components. A sensor whose JSON did not
 // change keeps its state, so a group change does not restart an unrelated timer.
@@ -92,9 +83,9 @@ func (m *Mob) SetTarget(id behavior.ID) {
 	m.flagsChanged()
 	switch {
 	case id != behavior.NoID:
-		m.fire(onTargetAcquired, m.actor(id))
+		m.fire(componentname.OnTargetAcquired, m.actor(id))
 	case old != behavior.NoID:
-		m.fire(onTargetEscape, m.actor(old))
+		m.fire(componentname.OnTargetEscape, m.actor(old))
 	}
 }
 
@@ -119,9 +110,6 @@ func (m *Mob) actor(id behavior.ID) behavior.Actor {
 	}
 	return m.rt.Env.Actor(m.v.r, id)
 }
-
-// causeEntityAttack is BDS's entity_attack damage cause.
-const causeEntityAttack = 2
 
 // StruckByLightning is a lightning bolt reaching the mob, before it is hurt: BDS 1.26.60
 // runs the mob's damage sensor first with
@@ -156,4 +144,4 @@ func (m *Mob) alerted(target behavior.ID, by behavior.Actor) {
 
 // FriendlyAnger implements state.Alerted: the mob's minecraft:on_friendly_anger, with the
 // angry mob as the other subject.
-func (m *Mob) FriendlyAnger(angry behavior.Actor) { m.fire(onFriendlyAnger, angry) }
+func (m *Mob) FriendlyAnger(angry behavior.Actor) { m.fire(componentname.OnFriendlyAnger, angry) }

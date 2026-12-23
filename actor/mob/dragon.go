@@ -4,8 +4,12 @@ import (
 	"math"
 
 	"github.com/helix-bedrock/entity/behavior"
+	"github.com/helix-bedrock/entity/componentname"
 	"github.com/helix-bedrock/entity/path"
 	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/protocol/packet"
+
+	"github.com/helix-bedrock/helix/game/direction"
 	"github.com/helix-bedrock/helix/world"
 )
 
@@ -62,8 +66,6 @@ const (
 	dragonDeathTicks = 200
 	// dragonDeathSoundAt is the death tick its death sound plays on.
 	dragonDeathSoundAt = 2
-	// soundDeath is the death level sound.
-	soundDeath = 14
 )
 
 // The dragon's own sounds: its growl now and then while it flies, and a flap each wing beat.
@@ -79,8 +81,6 @@ const (
 	// its step in flight.
 	dragonFlapSit = 0.1
 	dragonFlapFly = 0.2
-	// SoundFlap is the flap level sound.
-	SoundFlap = 28
 )
 
 // The dragon's parts it hits with: offsets ahead of the body and sizes.
@@ -117,7 +117,7 @@ const (
 	dragonHeadGrow   = 1
 	dragonHeadDamage = 10
 	// dragonBreakEvent is the level event played where it broke blocks.
-	dragonBreakEvent = 2009
+	dragonBreakEvent = packet.LevelEventParticleGenericSpawn
 )
 
 // The end crystals that heal the dragon.
@@ -144,16 +144,6 @@ const (
 	dragonMinDamage = 0.01
 	// dragonSitShare is the share of its health that, taken while it sits, sends it off.
 	dragonSitShare = 0.25
-)
-
-// The damage causes the dragon tells apart, as BDS numbers them (entity attack and
-// projectile are shared with the other mobs).
-const (
-	causeSuffocation = 4
-	causeBlockBlast  = 10
-	// causeSelfDestruct is /kill's damage: it takes the dragon's health to 0 whatever the
-	// filter says, as BDS's kill does, so its death plays where it is.
-	causeSelfDestruct = 13
 )
 
 // Crystal is an end crystal as the dragon sees it.
@@ -302,7 +292,7 @@ func (d dragonView) HeadLook(float32) behavior.Vec3 {
 	if d.Flag(behavior.FlagSitting) {
 		pitch = dragonSitPitch
 	}
-	yaw, p := float64(d.yaw)*degToRad, float64(pitch)*degToRad
+	yaw, p := float64(d.yaw)*direction.DegToRad, float64(pitch)*direction.DegToRad
 	return behavior.Vec3{
 		X: float32(-math.Sin(yaw) * math.Cos(p)),
 		Y: float32(-math.Sin(p)),
@@ -320,10 +310,10 @@ func (d dragonView) YawSpeed() float32 { return d.drag.yawSpeed }
 func (d dragonView) SetYawSpeed(v float32) { d.drag.yawSpeed = v }
 
 // StartLanding implements behavior.Dragon.
-func (d dragonView) StartLanding() { d.fire(onStartLanding, nil) }
+func (d dragonView) StartLanding() { d.fire(componentname.OnStartLanding, nil) }
 
 // StartTakeoff implements behavior.Dragon.
-func (d dragonView) StartTakeoff() { d.fire(onStartTakeoff, nil) }
+func (d dragonView) StartTakeoff() { d.fire(componentname.OnStartTakeoff, nil) }
 
 // Health implements behavior.Dragon: the exact health.
 func (d dragonView) Health() float32 { return d.hp.Value() }
@@ -353,12 +343,6 @@ func (d dragonView) SpawnBreath(p behavior.Vec3, radius float32, duration int32,
 // Particle implements behavior.Dragon. BDS's server sends nothing for the particles of the
 // flight to the podium, so neither does Helix.
 func (dragonView) Particle(int32, behavior.Vec3) {}
-
-// The trigger components the dragon fires when it lands and takes off.
-const (
-	onStartLanding = "minecraft:on_start_landing"
-	onStartTakeoff = "minecraft:on_start_takeoff"
-)
 
 // dragonNodes builds the node graph, and builds it again once the ground under every node is
 // loaded.
@@ -512,9 +496,9 @@ func (m *Mob) latency(back int) float32 {
 func (m *Mob) dragonPart(ahead, size float32) behavior.Box {
 	y5 := m.latency(dragonPitchFrom)
 	y10 := m.latency(dragonPitchTo)
-	a := float64((y5 - y10) * dragonPitchScale * degToRad)
+	a := float64((y5 - y10) * dragonPitchScale * direction.DegToRad)
 	cosA, sinA := float32(math.Cos(a)), float32(math.Sin(a))
-	yaw := float64(m.yaw*degToRad - m.drag.yawSpeed*0.01)
+	yaw := float64(m.yaw*direction.DegToRad - m.drag.yawSpeed*0.01)
 	sinY, cosY := float32(math.Sin(yaw)), float32(math.Cos(yaw))
 	rise := float32(dragonHeadSitDrop)
 	if !m.Flag(behavior.FlagSitting) {
@@ -535,7 +519,7 @@ func (m *Mob) dragonPart(ahead, size float32) behavior.Box {
 // dragonWing is the box of the wing on side (1 or -1), centred dragonWingRise above the
 // dragon's middle height.
 func (m *Mob) dragonWing(side float32) behavior.Box {
-	yaw := float64(m.yaw * degToRad)
+	yaw := float64(m.yaw * direction.DegToRad)
 	sinY, cosY := float32(math.Sin(yaw)), float32(math.Cos(yaw))
 	p := m.body.Pos
 	cx, cz := p.X+cosY*dragonWingSide*side, p.Z+sinY*dragonWingSide*side
@@ -548,7 +532,7 @@ func (m *Mob) dragonWing(side float32) behavior.Box {
 
 // dragonBody is the body's centre on x and z.
 func (m *Mob) dragonBody() (x, z float32) {
-	yaw := float64(m.yaw * degToRad)
+	yaw := float64(m.yaw * direction.DegToRad)
 	return m.body.Pos.X + float32(math.Sin(yaw))*0.5, m.body.Pos.Z - float32(math.Cos(yaw))*0.5
 }
 
@@ -641,14 +625,14 @@ func (m *Mob) dragonFly() {
 	if dist > 0 {
 		tx, ty, tz = dx/dist, dy/dist, dz/dist
 	}
-	yaw := float64(m.yaw * degToRad)
+	yaw := float64(m.yaw * direction.DegToRad)
 	lx, ly, lz := float32(math.Sin(yaw)), b.Vel.Y, -float32(math.Cos(yaw))
 	if l := float32(math.Sqrt(float64(lx*lx + ly*ly + lz*lz))); l > 0 {
 		lx, ly, lz = lx/l, ly/l, lz/l
 	}
 	align := max((lx*tx+ly*ty+lz*tz)*0.6666667+0.33333334, 0)
 	if abs32(dx) > 1e-5 || abs32(dz) > 1e-5 {
-		turn := 180 - float32(math.Atan2(float64(dx), float64(dz)))*radToDeg - m.yaw
+		turn := 180 - float32(math.Atan2(float64(dx), float64(dz)))*direction.RadToDeg - m.yaw
 		turn = min(max(wrapDegrees(turn), -dragonMaxTurn), dragonMaxTurn)
 		hs := float32(math.Sqrt(float64(b.Vel.X*b.Vel.X+b.Vel.Z*b.Vel.Z))) + 1
 		capped := min(hs, dragonTurnCap)
@@ -661,7 +645,7 @@ func (m *Mob) dragonFly() {
 	}
 	near := 2 / (distSq + 1)
 	speed := dragonThrust * (align*near + (1 - near))
-	yaw = float64(m.yaw * degToRad)
+	yaw = float64(m.yaw * direction.DegToRad)
 	b.Vel.X += speed * float32(math.Sin(yaw))
 	b.Vel.Z -= speed * float32(math.Cos(yaw))
 	move := b.Vel
@@ -708,7 +692,7 @@ func (m *Mob) dragonCrystals() {
 		}
 		if !alive {
 			d.heal = behavior.NoID
-			m.do(op{kind: opHurt, n: causeBlockBlast, amount: dragonCrystalHit})
+			m.do(op{kind: opHurt, n: causeBlockExplosion, amount: dragonCrystalHit})
 		} else if m.ticks%dragonHealEvery == 0 && m.hp.Value() < m.hp.Max() {
 			m.hp.SetValue(min(m.hp.Value()+1, m.hp.Max()))
 		}
@@ -845,11 +829,11 @@ func (m *Mob) dragonTail(i int) behavior.Box {
 	d := m.drag
 	at := d.lat[(d.latAt-dragonPitchFrom)&(dragonLatency-1)]
 	was := d.lat[(d.latAt-dragonTailLatency-dragonTailLatencyStep*i)&(dragonLatency-1)]
-	a := float64((m.latency(dragonPitchFrom) - m.latency(dragonPitchTo)) * dragonPitchScale * degToRad)
+	a := float64((m.latency(dragonPitchFrom) - m.latency(dragonPitchTo)) * dragonPitchScale * direction.DegToRad)
 	cosA, sinA := float32(math.Cos(a)), float32(math.Sin(a))
-	yaw := float64(m.yaw * degToRad)
+	yaw := float64(m.yaw * direction.DegToRad)
 	sinY, cosY := float32(math.Sin(yaw)), float32(math.Cos(yaw))
-	turn := yaw + float64(wrapDegrees(was[0]-at[0])*degToRad)
+	turn := yaw + float64(wrapDegrees(was[0]-at[0])*direction.DegToRad)
 	sinT, cosT := float32(math.Sin(turn)), float32(math.Cos(turn))
 	c := float32(dragonTailSize * (i + 1))
 	p := m.body.Pos
@@ -918,7 +902,7 @@ func (m *Mob) dragonHurt(amount float32, cause int, attacker behavior.Actor) (fl
 	if d.dying || amount < dragonMinDamage || cause == causeSuffocation {
 		return 0, false
 	}
-	if (attacker == nil || !attacker.IsPlayer()) && cause != causeBlockBlast {
+	if (attacker == nil || !attacker.IsPlayer()) && cause != causeBlockExplosion {
 		return 0, false
 	}
 	if m.Flag(behavior.FlagSitting) && cause == causeProjectile {
@@ -938,7 +922,7 @@ func (m *Mob) dragonSatHurt(before float32) {
 	d.sitDamage += before - m.hp.Value()
 	if d.sitDamage > m.hp.Max()*dragonSitShare {
 		d.sitDamage = 0
-		m.fire(onStartTakeoff, nil)
+		m.fire(componentname.OnStartTakeoff, nil)
 	}
 }
 
@@ -951,6 +935,14 @@ func (m *Mob) dragonDies(attacker behavior.Actor, cause int) bool {
 	}
 	m.drag.dying = true
 	m.hp.SetValue(1)
-	m.fire(onDeath, attacker)
+	m.fire(componentname.OnDeath, attacker)
 	return true
 }
+
+// The level sound events played here, by number.
+var (
+	// soundDeath is the death sound.
+	soundDeath = soundNumber(packet.SoundEventDeath)
+	// SoundFlap is the flap sound.
+	SoundFlap = soundNumber(packet.SoundEventFlap)
+)

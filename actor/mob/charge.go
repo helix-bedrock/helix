@@ -3,6 +3,7 @@ package mob
 import (
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/protocol/packet"
 )
 
 // The mob side of behavior.charge_held_item (pillagers and piglins loading crossbows), as BDS
@@ -11,10 +12,7 @@ import (
 // The crossbow loading sounds (level sound events): start, middle and end, each 4 later with
 // Quick Charge.
 const (
-	soundCrossbowLoadingStart  = 245
-	soundCrossbowLoadingMiddle = 246
-	soundCrossbowLoadingEnd    = 247
-	soundCrossbowQuickOffset   = 4
+	soundCrossbowQuickOffset = 4
 	// crossbowFullLoad is a crossbow's load time without Quick Charge.
 	crossbowFullLoad = 25
 	// chargeFull is the charge amount of a full charge.
@@ -67,3 +65,13 @@ func (m *Mob) chargeUseLeft(it behavior.Item, d int32) int32 {
 }
 
 var _ behavior.Charger = (*Mob)(nil)
+
+// The level sound events played here, by number.
+var (
+	// soundCrossbowLoadingStart is the crossbow loading start sound.
+	soundCrossbowLoadingStart = soundNumber(packet.SoundEventCrossbowLoadingStart)
+	// soundCrossbowLoadingMiddle is the crossbow loading middle sound.
+	soundCrossbowLoadingMiddle = soundNumber(packet.SoundEventCrossbowLoadingMiddle)
+	// soundCrossbowLoadingEnd is the crossbow loading end sound.
+	soundCrossbowLoadingEnd = soundNumber(packet.SoundEventCrossbowLoadingEnd)
+)

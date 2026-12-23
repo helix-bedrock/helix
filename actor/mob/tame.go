@@ -1,11 +1,11 @@
 package mob
 
 import (
-	"strings"
-
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/state"
+	"github.com/helix-bedrock/helix-data/identifier"
 	"github.com/helix-bedrock/protocol"
+	"github.com/helix-bedrock/protocol/packet"
 )
 
 // Taming, trusting, healing and sitting: the interactions a player's use on a mob runs, as
@@ -123,19 +123,17 @@ func (m *Mob) ToggleSit(player behavior.Actor) bool {
 // horse flag 128 for 30 ticks (counted down in the horse's tick) and
 // plays the mad sound (LevelSoundEvent 19) at its head.
 const (
-	flagStanding   = 39
-	dataHorseFlags = 16
+	flagStanding   = protocol.EntityDataFlagStanding
+	dataHorseFlags = protocol.EntityDataKeyHorseFlags
 	horseFlagMad   = 128
 	madTicks       = 30
-	// SoundMad is the level sound event of a mob that throws its rider, and a dragon's growl.
-	SoundMad = 19
 )
 
 // MakeMad is the mount throwing its rider (state.Mob).
 func (s stateMob) MakeMad() {
 	if s.class.llama {
 		// BDS 1.26.60's llama only plays the mad sound at its head when taming fails.
-		s.do(op{kind: opSound, n: SoundMad, at: s.AttachPos(attachHead)})
+		s.do(op{kind: opSound, n: int32(SoundMad), at: s.AttachPos(attachHead)})
 		return
 	}
 	if !s.class.horse {
@@ -145,7 +143,7 @@ func (s stateMob) MakeMad() {
 	s.standTime = 1
 	s.madTime = 1
 	s.setHorseFlags(horseFlagMad, true)
-	s.do(op{kind: opSound, n: SoundMad, at: s.AttachPos(attachHead)})
+	s.do(op{kind: opSound, n: int32(SoundMad), at: s.AttachPos(attachHead)})
 }
 
 // horseDied is the horse class's death before the mob's, as BDS 1.26.60: the mad flag
@@ -220,7 +218,7 @@ func (s stateMob) DropItem(item string) bool {
 	if name == "" {
 		return false
 	}
-	if now, old := oldItemNames[strings.TrimPrefix(name, "minecraft:")]; old {
+	if now, old := oldItemNames[identifier.Short(name)]; old {
 		name = now
 	}
 	s.Mob.DropItem(behavior.Item{Name: name, Count: 1})
@@ -260,3 +258,9 @@ func (m *Mob) Give(player behavior.Actor, name string) bool {
 	m.inv.Add(it)
 	return true
 }
+
+// The level sound events played here, by number.
+var (
+	// SoundMad is what a mob that throws its rider and a dragon's growl sound like.
+	SoundMad = soundNumber(packet.SoundEventMad)
+)

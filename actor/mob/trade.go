@@ -2,8 +2,11 @@ package mob
 
 import (
 	"github.com/helix-bedrock/entity/behavior"
+	"github.com/helix-bedrock/entity/componentname"
 	"github.com/helix-bedrock/entity/definition"
+	"github.com/helix-bedrock/entity/filtername"
 	"github.com/helix-bedrock/entity/state"
+	"github.com/helix-bedrock/protocol"
 )
 
 // The mob's side of trading: the synced trade data, the trade components and what
@@ -15,19 +18,17 @@ const (
 	// DataTradeTarget is the player in the trade window (68), DataTradeTier the tier
 	// (101), DataMaxTradeTier the table's last tier (102), DataTradeExperience the
 	// experience (103).
-	DataTradeTarget     = 68
-	DataTradeTier       = 101
-	DataMaxTradeTier    = 102
-	DataTradeExperience = 103
+	DataTradeTarget     = protocol.EntityDataKeyTradeTarget
+	DataTradeTier       = protocol.EntityDataKeyTradeTier
+	DataMaxTradeTier    = protocol.EntityDataKeyMaxTradeTier
+	DataTradeExperience = protocol.EntityDataKeyTradeExperience
 	// DataLowCuredDiscount and DataHighCuredDiscount are the cured discounts on the low and
 	// high tier price (114, 115), DataNearbyCuredDiscount the legacy formula's nearby one
 	// (116) and DataNearbyCuredStamp the tick it runs out (117).
-	DataLowCuredDiscount    = 114
-	DataHighCuredDiscount   = 115
-	DataNearbyCuredDiscount = 116
-	DataNearbyCuredStamp    = 117
-	// markerTradeResupply is minecraft:trade_resupply.
-	markerTradeResupply = "minecraft:trade_resupply"
+	DataLowCuredDiscount    = protocol.EntityDataKeyLowTierCuredTradeDiscount
+	DataHighCuredDiscount   = protocol.EntityDataKeyHighTierCuredTradeDiscount
+	DataNearbyCuredDiscount = protocol.EntityDataKeyNearbyCuredTradeDiscount
+	DataNearbyCuredStamp    = protocol.EntityDataKeyNearbyCuredDiscountTimeStamp
 )
 
 // TradeWant is one offer as trade_interest reads it.
@@ -59,7 +60,7 @@ func (m *Mob) HasTradeTable() bool { return m.TradeTable() != nil }
 // Resupplying reports minecraft:trade_resupply, which the work goals add on arrival and the
 // bed schedule takes away: the engine restocks once each time it appears.
 func (m *Mob) Resupplying() bool {
-	return m.states != nil && m.states.Markers[markerTradeResupply]
+	return m.states != nil && m.states.Markers[componentname.TradeResupply]
 }
 
 // intData is an int actor data value the mob holds, 0 for none.
@@ -133,7 +134,7 @@ func (m *Mob) HeldItem(id behavior.ID) behavior.Item {
 		return behavior.Item{}
 	}
 	var buf [1]string
-	held := p.Equipment("main_hand", buf[:0])
+	held := p.Equipment(filtername.DomainMainHand, buf[:0])
 	if len(held) == 0 || held[0] == "" {
 		return behavior.Item{}
 	}

@@ -1,6 +1,11 @@
 package mob
 
-import "github.com/helix-bedrock/entity/behavior"
+import (
+	"github.com/helix-bedrock/entity/behavior"
+	"github.com/helix-bedrock/helix-data/identifier"
+	"github.com/helix-bedrock/protocol"
+	"github.com/helix-bedrock/protocol/packet"
+)
 
 // A mob eating the food in its hand (eat_carried_item: the fox), as BDS 1.26.60. Every fifth
 // tick of chewing plays the eating effect: actor event 57 with the item's ID and aux for
@@ -9,10 +14,7 @@ import "github.com/helix-bedrock/entity/behavior"
 // was the last one, else in the inventory.
 
 // dataEatCounter is the eating counter actor data.
-const dataEatCounter = 91
-
-// soundBurp is the burp level sound, played at the head when the food is eaten.
-const soundBurp = 89
+const dataEatCounter = protocol.EntityDataKeyEatingCounter
 
 // Food is what eating an item does to a mob: its minecraft:food component.
 type Food struct {
@@ -104,7 +106,7 @@ func (m *Mob) Eat(it behavior.Item) (rest, leftover behavior.Item, ok bool) {
 		rest = behavior.Item{}
 	}
 	if becomes != "" {
-		leftover = behavior.Item{Name: "minecraft:" + becomes, Count: 1}
+		leftover = behavior.Item{Name: identifier.Full(becomes), Count: 1}
 	}
 	return rest, leftover, true
 }
@@ -117,3 +119,9 @@ func (m *Mob) AddToInventory(it behavior.Item) bool {
 	_, fit := m.inv.Add(it)
 	return fit
 }
+
+// The level sound events played here, by number.
+var (
+	// soundBurp is the burp sound.
+	soundBurp = soundNumber(packet.SoundEventBurp)
+)

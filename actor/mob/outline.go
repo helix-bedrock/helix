@@ -1,9 +1,9 @@
 package mob
 
 import (
-	"strings"
-
 	"github.com/helix-bedrock/entity/path"
+	"github.com/helix-bedrock/helix-data/blockfamily"
+	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/world/cube"
@@ -23,51 +23,51 @@ var (
 
 // fixedOutlines are the outlines that do not depend on the state.
 var fixedOutlines = map[string]outline{
-	"bamboo_sapling":               outlineBushy,
-	"short_grass":                  outlineBushy,
-	"fern":                         outlineBushy,
-	"deadbush":                     {0.1, 0, 0.1, 0.9, 1, 0.9},
-	"brown_mushroom":               {0.3, 0, 0.3, 0.7, 0.4, 0.7},
-	"red_mushroom":                 {0.3, 0, 0.3, 0.7, 0.4, 0.7},
-	"crimson_fungus":               outlineFungus,
-	"warped_fungus":                outlineFungus,
-	"reeds":                        {0.125, 0, 0.125, 0.875, 1, 0.875},
-	"turtle_egg":                   {0.2, 0, 0.2, 0.8, 0.45, 0.8},
-	"waterlily":                    {0.0625, 0, 0.0625, 0.9375, 0.09375, 0.9375},
-	"spore_blossom":                {0.15, 0.75, 0.15, 0.85, 1, 0.85},
-	"hanging_roots":                {0.15, 0.7, 0.15, 0.85, 1, 0.85},
-	"cave_vines":                   {0.0625, 0, 0.0625, 0.9375, 1, 0.9375},
-	"cave_vines_body_with_berries": {0.0625, 0, 0.0625, 0.9375, 1, 0.9375},
-	"cave_vines_head_with_berries": {0.0625, 0, 0.0625, 0.9375, 1, 0.9375},
-	"bush":                         {0, 0, 0, 1, 0.8, 1},
-	"azalea":                       outlineFull,
-	"flowering_azalea":             outlineFull,
-	"firefly_bush":                 outlineFlower,
-	"small_dripleaf_block":         outlineFull,
-	"dandelion":                    outlineFlower,
-	"poppy":                        outlineFlower,
-	"blue_orchid":                  outlineFlower,
-	"allium":                       outlineFlower,
-	"azure_bluet":                  outlineFlower,
-	"red_tulip":                    outlineFlower,
-	"orange_tulip":                 outlineFlower,
-	"white_tulip":                  outlineFlower,
-	"pink_tulip":                   outlineFlower,
-	"oxeye_daisy":                  outlineFlower,
-	"cornflower":                   outlineFlower,
-	"lily_of_the_valley":           outlineFlower,
+	blockname.BambooSapling:            outlineBushy,
+	blockname.ShortGrass:               outlineBushy,
+	blockname.Fern:                     outlineBushy,
+	blockname.Deadbush:                 {0.1, 0, 0.1, 0.9, 1, 0.9},
+	blockname.BrownMushroom:            {0.3, 0, 0.3, 0.7, 0.4, 0.7},
+	blockname.RedMushroom:              {0.3, 0, 0.3, 0.7, 0.4, 0.7},
+	blockname.CrimsonFungus:            outlineFungus,
+	blockname.WarpedFungus:             outlineFungus,
+	blockname.Reeds:                    {0.125, 0, 0.125, 0.875, 1, 0.875},
+	blockname.TurtleEgg:                {0.2, 0, 0.2, 0.8, 0.45, 0.8},
+	blockname.Waterlily:                {0.0625, 0, 0.0625, 0.9375, 0.09375, 0.9375},
+	blockname.SporeBlossom:             {0.15, 0.75, 0.15, 0.85, 1, 0.85},
+	blockname.HangingRoots:             {0.15, 0.7, 0.15, 0.85, 1, 0.85},
+	blockname.CaveVines:                {0.0625, 0, 0.0625, 0.9375, 1, 0.9375},
+	blockname.CaveVinesBodyWithBerries: {0.0625, 0, 0.0625, 0.9375, 1, 0.9375},
+	blockname.CaveVinesHeadWithBerries: {0.0625, 0, 0.0625, 0.9375, 1, 0.9375},
+	blockname.Bush:                     {0, 0, 0, 1, 0.8, 1},
+	blockname.Azalea:                   outlineFull,
+	blockname.FloweringAzalea:          outlineFull,
+	blockname.FireflyBush:              outlineFlower,
+	blockname.SmallDripleafBlock:       outlineFull,
+	blockname.Dandelion:                outlineFlower,
+	blockname.Poppy:                    outlineFlower,
+	blockname.BlueOrchid:               outlineFlower,
+	blockname.Allium:                   outlineFlower,
+	blockname.AzureBluet:               outlineFlower,
+	blockname.RedTulip:                 outlineFlower,
+	blockname.OrangeTulip:              outlineFlower,
+	blockname.WhiteTulip:               outlineFlower,
+	blockname.PinkTulip:                outlineFlower,
+	blockname.OxeyeDaisy:               outlineFlower,
+	blockname.Cornflower:               outlineFlower,
+	blockname.LilyOfTheValley:          outlineFlower,
 }
 
 // outlines are the outlines of block id at p: its collision boxes when it has no outline here.
 // What it returns is good until the mob's next call.
 func (v *view) outlines(p path.Pos, id uint32) []outline {
-	name := strings.TrimPrefix(v.blocks.reg.Name(id), "minecraft:")
+	name := v.blocks.reg.Name(id)
 	o, ok := fixedOutlines[name]
 	if !ok {
 		o, ok = stateOutline(name, v.blocks.reg.States(id))
 	}
 	if ok {
-		if r, has := registry.RandomOffsetOf(v.blocks.reg.Name(id)); has {
+		if r, has := registry.RandomOffsetOf(name); has {
 			x, y, z := r.At(int(p.X), int(p.Z))
 			o = outline{o[0] + x, o[1] + y, o[2] + z, o[3] + x, o[4] + y, o[5] + z}
 		}
@@ -87,44 +87,44 @@ func (v *view) outlines(p path.Pos, id uint32) []outline {
 
 // stateOutline are the outlines that depend on the state.
 func stateOutline(name string, s map[string]any) (outline, bool) {
-	growth := stateNum(s, "growth")
+	growth := stateNum(s, statename.Growth)
 	switch name {
-	case "wheat":
+	case blockname.Wheat:
 		return cropOutline(min(growth+1, 8) / 8), true
-	case "carrots":
+	case blockname.Carrots:
 		return cropOutline(min(growth+1, 8) / 7 * 0.7), true
-	case "potatoes", "beetroot":
+	case blockname.Potatoes, blockname.Beetroot:
 		return cropOutline(min(growth+1, 8) / 7 * 0.6), true
-	case "melon_stem", "pumpkin_stem":
-		return stemOutline(growth, int(stateNum(s, "facing_direction"))), true
-	case "snow_layer":
-		return cropOutline((stateNum(s, "height") + 1) * 0.125), true
-	case "sweet_berry_bush":
+	case blockname.MelonStem, blockname.PumpkinStem:
+		return stemOutline(growth, int(stateNum(s, statename.FacingDirection))), true
+	case blockname.SnowLayer:
+		return cropOutline((stateNum(s, statename.Height) + 1) * 0.125), true
+	case blockname.SweetBerryBush:
 		if growth > 0 {
 			return outline{0.1, 0, 0.1, 0.9, 1, 0.9}, true
 		}
 		return outline{0.3, 0, 0.3, 0.7, 0.5, 0.7}, true
-	case "vine":
-		return vineOutline(int(stateNum(s, "vine_direction_bits"))), true
-	case "bamboo":
-		if s[statename.BambooStalkThickness] == "thick" {
+	case blockname.Vine:
+		return vineOutline(int(stateNum(s, statename.VineDirectionBits))), true
+	case blockname.Bamboo:
+		if s[statename.BambooStalkThickness] == statename.ValueThick {
 			return outline{0.5, 0, 0.5, 0.6875, 1, 0.6875}, true
 		}
 		return outline{0.5, 0, 0.5, 0.625, 1, 0.625}, true
-	case "big_dripleaf":
+	case blockname.BigDripleaf:
 		return dripleafOutline(s), true
-	case "pale_hanging_moss":
-		if stateNum(s, "tip") != 0 {
+	case blockname.PaleHangingMoss:
+		if stateNum(s, statename.Tip) != 0 {
 			return outline{0, 0.125, 0, 1, 1, 1}, true
 		}
 		return outlineFull, true
-	case "sunflower", "lilac", "tall_grass", "large_fern", "rose_bush", "peony":
-		if stateNum(s, "upper_block_bit") != 0 {
+	case blockname.Sunflower, blockname.Lilac, blockname.TallGrass, blockname.LargeFern, blockname.RoseBush, blockname.Peony:
+		if stateNum(s, statename.UpperBlockBit) != 0 {
 			return outline{0.3, 0, 0.3, 0.7, 0.6, 0.7}, true
 		}
 		return outlineTall, true
 	}
-	if strings.HasSuffix(name, "_sapling") {
+	if blockfamily.Sapling.Has(name) {
 		return outlineBushy, true
 	}
 	return outline{}, false
@@ -173,15 +173,15 @@ func vineOutline(bits int) outline {
 
 // dripleafOutline is the leaf, or the stem below it by its direction.
 func dripleafOutline(s map[string]any) outline {
-	if stateNum(s, "big_dripleaf_head") != 0 {
+	if stateNum(s, statename.BigDripleafHead) != 0 {
 		return outline{0, 0, 0, 1, 0.9375, 1}
 	}
 	switch s[statename.CardinalDirection] {
-	case "south":
+	case statename.ValueSouth:
 		return outline{0.3125, 0, 0.125, 0.6875, 1, 0.5}
-	case "west":
+	case statename.ValueWest:
 		return outline{0.5, 0, 0.3125, 0.875, 1, 0.6875}
-	case "east":
+	case statename.ValueEast:
 		return outline{0.125, 0, 0.3125, 0.5, 1, 0.6875}
 	}
 	return outline{0.3125, 0, 0.5, 0.6875, 1, 0.875}

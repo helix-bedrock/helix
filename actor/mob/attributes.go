@@ -19,13 +19,9 @@ import (
 
 // Attribute names held as instances.
 const (
-	// attrFollowRange is minecraft:follow_range.
-	attrFollowRange = "minecraft:follow_range"
-	// attrLuckName is minecraft:luck.
-	attrLuckName = "minecraft:luck"
 	// AttrAttackDamage is minecraft:attack_damage, which Strength and Weakness put their
 	// modifiers on.
-	AttrAttackDamage = "minecraft:attack_damage"
+	AttrAttackDamage = attribute.AttackDamage
 )
 
 // BDS's ranges and defaults for the attributes every mob carries (research note, section 3).
@@ -63,23 +59,23 @@ const healthBoostName = "HealthBoost"
 
 // newHealth is the health attribute at full health hp: free (hurts and heals set it).
 func newHealth(hp float32) attribute.Instance {
-	return attribute.New(attrHealth, 0, hp, hp, true)
+	return attribute.New(attribute.Health, 0, hp, hp, true)
 }
 
 // newMovement is the movement attribute before the mob's component is read: BDS's base of
 // 0.7.
 func newMovement() attribute.Instance {
-	return attribute.New(attrMovement, 0, defaultMovementBase, math.MaxFloat32, false)
+	return attribute.New(attribute.Movement, 0, defaultMovementBase, math.MaxFloat32, false)
 }
 
 // newFollowRange is follow_range at BDS's default.
 func newFollowRange() attribute.Instance {
-	return attribute.New(attrFollowRange, 0, DefaultFollowRange, followRangeMax, false)
+	return attribute.New(attribute.FollowRange, 0, DefaultFollowRange, followRangeMax, false)
 }
 
 // newKnockback is knockback_resistance at none.
 func newKnockback() attribute.Instance {
-	return attribute.New(attrKnockbackResistance, 0, 0, knockbackMax, false)
+	return attribute.New(attribute.KnockbackResistance, 0, 0, knockbackMax, false)
 }
 
 // newAttack is attack_damage before the attack component is read: 0, its range that one
@@ -92,7 +88,7 @@ func newAttack() attribute.Instance {
 
 // newLuck is luck at BDS's base of 0.
 func newLuck() attribute.Instance {
-	return attribute.New(attrLuckName, luckMin, 0, luckMax, false)
+	return attribute.New(attribute.Luck, luckMin, 0, luckMax, false)
 }
 
 // setHealthRange sets the health attribute from a component or roll: full health v and the
@@ -141,15 +137,15 @@ func (m *Mob) readKnockback(raw json.RawMessage) {
 // from the mob's region, outside its think.
 func (m *Mob) AttributeInstance(name string) *attribute.Instance {
 	switch name {
-	case attrHealth:
+	case attribute.Health:
 		return &m.hp
-	case attrMovement:
+	case attribute.Movement:
 		return &m.speedAttr
-	case attrFollowRange:
+	case attribute.FollowRange:
 		return &m.followRange
-	case attrKnockbackResistance:
+	case attribute.KnockbackResistance:
 		return &m.knockback
-	case attrLuckName:
+	case attribute.Luck:
 		return &m.luck
 	case AttrAttackDamage:
 		if m.hasAttack {
@@ -163,7 +159,7 @@ func (m *Mob) AttributeInstance(name string) *attribute.Instance {
 // attributes in its save (luck first, as the bastion structure files hold them; where attack
 // damage goes in that order was not seen, it is written last).
 func InstanceNames() []string {
-	return []string{attrLuckName, attrHealth, attrKnockbackResistance, attrMovement, attrFollowRange, AttrAttackDamage}
+	return []string{attribute.Luck, attribute.Health, attribute.KnockbackResistance, attribute.Movement, attribute.FollowRange, AttrAttackDamage}
 }
 
 // Rebuilt reports a movement modifier the mob puts back from its own state each tick and

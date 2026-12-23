@@ -4,10 +4,10 @@ import (
 	"math"
 
 	"github.com/helix-bedrock/entity/attribute"
-
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/state"
 	"github.com/helix-bedrock/helix-data/statename"
+	"github.com/helix-bedrock/protocol/packet"
 )
 
 // Steering a ridden mob with an item, as BDS 1.26.60: controlled_by_player (entity's goal)
@@ -153,9 +153,6 @@ func (m *Mob) Boost(it behavior.Item) (state.BoostItem, bool) {
 	return state.BoostItem{}, false
 }
 
-// soundBoost is LevelSoundEvent 20, "boost".
-const soundBoost = 20
-
 // boostTick matches BDS: once the boost has run its
 // duration it ends and the modifier goes; the mob sprints while it lasts.
 func (m *Mob) boostTick() {
@@ -170,3 +167,9 @@ func (m *Mob) boostTick() {
 	m.boost.time = t + 1
 	m.SetSprinting(t < m.boost.total)
 }
+
+// The level sound events played here, by number.
+var (
+	// soundBoost is the boost sound.
+	soundBoost = soundNumber(packet.SoundEventBoost)
+)

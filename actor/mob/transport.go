@@ -4,7 +4,10 @@ import (
 	"encoding/json"
 
 	"github.com/helix-bedrock/entity/behavior"
+	"github.com/helix-bedrock/entity/componentname"
 	"github.com/helix-bedrock/entity/path"
+	"github.com/helix-bedrock/protocol/packet"
+
 	"github.com/helix-bedrock/helix/world"
 )
 
@@ -150,8 +153,7 @@ func (m *Mob) moveItems(p behavior.Pos, r behavior.TransportRules, place, simula
 
 // The flower offer's goal and the actor event that shows it.
 const (
-	goalOfferFlower    = "minecraft:behavior.offer_flower"
-	actorEventOffer    = 19
+	actorEventOffer    = packet.ActorEventStartOfferFlower
 	offerDefaultSecond = 20
 )
 
@@ -196,7 +198,7 @@ func (m *Mob) OfferDuration(id behavior.ID) (int32, bool) {
 		}
 		comps = s.comps
 	}
-	raw, ok := comps[goalOfferFlower]
+	raw, ok := comps[componentname.BehaviorOfferFlower]
 	if !ok {
 		return 0, false
 	}

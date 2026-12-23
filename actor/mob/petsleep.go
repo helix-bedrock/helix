@@ -1,14 +1,14 @@
 package mob
 
-import "github.com/helix-bedrock/entity/behavior"
+import (
+	"github.com/helix-bedrock/entity/behavior"
+	"github.com/helix-bedrock/entity/componentname"
+)
 
 // A tamed cat sleeping on its owner's bed (pet_sleep_with_owner) and its gift on waking, as
 // BDS 1.26.60: the bed's block entity holds the one pet that claimed it; when the owner
 // sleeps through to morning, that pet's minecraft:on_wake_with_owner runs (a cat's adds
 // cat_gift_for_owner, whose drop_item_for leaves the gift).
-
-// onWakeWithOwner is the event component run on the pet in the bed when its owner wakes.
-const onWakeWithOwner = "minecraft:on_wake_with_owner"
 
 // The mob runs pet_sleep_with_owner.
 var _ behavior.PetSleeper = (*Mob)(nil)
@@ -50,4 +50,4 @@ func (m *Mob) SetHeadYaw(yaw float32) { m.headYaw = yaw }
 
 // WakeWithOwner runs the mob's minecraft:on_wake_with_owner: its owner woke in the bed it
 // claimed. Runs: owner of the mob's region, outside the think phase.
-func (m *Mob) WakeWithOwner() { m.fire(onWakeWithOwner, nil) }
+func (m *Mob) WakeWithOwner() { m.fire(componentname.OnWakeWithOwner, nil) }

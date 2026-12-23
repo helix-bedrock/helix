@@ -6,6 +6,8 @@ import (
 
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/definition"
+
+	"github.com/helix-bedrock/helix/game/direction"
 	"github.com/helix-bedrock/helix/world"
 )
 
@@ -44,7 +46,7 @@ func (m *Mob) respondDropItem(r definition.Response) {
 	}
 	it := m.equip[slot]
 	m.setEquip(slot, behavior.Item{})
-	pitch, yaw := float64(m.pitch)*degToRad, float64(m.yaw)*degToRad
+	pitch, yaw := float64(m.pitch)*direction.DegToRad, float64(m.yaw)*direction.DegToRad
 	turn, off := float64(m.NextFloat())*2*math.Pi, float64(m.NextFloat())*dropScatter
 	p := m.body.Pos
 	m.do(op{kind: opThrowItem, item: it, at: behavior.Vec3{X: p.X, Y: p.Y - dropBelow, Z: p.Z}, dir: behavior.Vec3{

@@ -5,6 +5,8 @@ import (
 
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/state"
+
+	"github.com/helix-bedrock/helix/game/direction"
 )
 
 // Look and body control as BDS 1.26.60's LookControl and BodyControl (server side), run in
@@ -63,8 +65,8 @@ func (m *Mob) lookControl() {
 		dy := m.look.Pos.Y - by
 		dz := m.look.Pos.Z - bz
 		h := float32(math.Sqrt(float64(dx*dx + dz*dz)))
-		yaw := float32(math.Atan2(float64(dz), float64(dx)))*radToDeg - 90
-		pitch := float32(math.Atan2(float64(dy), float64(h))) * -radToDeg
+		yaw := float32(math.Atan2(float64(dz), float64(dx)))*direction.RadToDeg - 90
+		pitch := float32(math.Atan2(float64(dy), float64(h))) * -direction.RadToDeg
 		m.pitch = turnToward(m.pitch, pitch, m.look.PitchSpeed)
 		m.headYaw = turnToward(m.headYaw, yaw, m.look.YawSpeed)
 	case m.look.HasYaw:

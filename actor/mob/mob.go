@@ -23,18 +23,20 @@ import (
 	"github.com/helix-bedrock/entity/sensor"
 	"github.com/helix-bedrock/entity/state"
 	"github.com/helix-bedrock/entity/trace"
+	"github.com/helix-bedrock/protocol"
+
 	"github.com/helix-bedrock/helix/game/effect"
 	"github.com/helix-bedrock/helix/world"
 )
 
 // BDS's actor flag numbers the runtime sets itself.
 const (
-	FlagNoAI       = 16
-	FlagCanClimb   = 19
-	FlagCanWalk    = 22
-	FlagBreathing  = 35
-	FlagHasGravity = 49
-	FlagCollision  = 48
+	FlagNoAI       = protocol.EntityDataFlagNoAI
+	FlagCanClimb   = protocol.EntityDataFlagClimb
+	FlagCanWalk    = protocol.EntityDataFlagWalk
+	FlagBreathing  = protocol.EntityDataFlagBreathing
+	FlagHasGravity = protocol.EntityDataFlagHasGravity
+	FlagCollision  = protocol.EntityDataFlagHasCollision
 )
 
 // BDS's defaults for a mob without the components that set them.

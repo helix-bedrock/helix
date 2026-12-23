@@ -12,6 +12,8 @@ import (
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/mcdb"
 
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/identifier"
 	"github.com/helix-bedrock/helix-data/itemname"
 )
 
@@ -211,7 +213,7 @@ func (m *Mob) Feed(player behavior.Actor, h state.Hand) (result string, ok bool)
 const (
 	soundPauseGrowth = "pause_growth"
 	soundResetGrowth = "reset_growth"
-	levelEventGrowth = 2009
+	levelEventGrowth = packet.LevelEventParticleGenericSpawn
 	growthEventPause = 99
 	growthEventReset = 100
 )
@@ -275,10 +277,10 @@ func (h HeldItem) Matches(desc string) bool {
 		return false
 	}
 	name = strings.ToLower(name)
-	if strings.TrimPrefix(name, "minecraft:") == oldCarpet {
+	if identifier.Short(name) == oldCarpet {
 		return DyedCarpet(h.Name)
 	}
-	if alias, found := oldItemNames[strings.TrimPrefix(name, "minecraft:")]; found {
+	if alias, found := oldItemNames[identifier.Short(name)]; found {
 		name = alias
 	}
 	return ns(name) == h.Name
@@ -291,13 +293,16 @@ const oldCarpet = "carpet"
 
 // DyedCarpet reports one of the sixteen dyed carpets, which a llama wears.
 func DyedCarpet(name string) bool {
-	c, ok := strings.CutSuffix(strings.TrimPrefix(name, "minecraft:"), "_carpet")
-	return ok && slices.Contains(dyeColors[:], c)
+	return slices.Contains(dyedCarpets[:], ns(name))
 }
 
-// dyeColors are the sixteen colours' names, white first.
-var dyeColors = [...]string{"white", "orange", "magenta", "light_blue", "yellow", "lime", "pink", "gray",
-	"light_gray", "cyan", "purple", "blue", "brown", "green", "red", "black"}
+// dyedCarpets are the carpets of the sixteen dyes.
+var dyedCarpets = [...]string{
+	blockname.WhiteCarpet, blockname.OrangeCarpet, blockname.MagentaCarpet, blockname.LightBlueCarpet,
+	blockname.YellowCarpet, blockname.LimeCarpet, blockname.PinkCarpet, blockname.GrayCarpet,
+	blockname.LightGrayCarpet, blockname.CyanCarpet, blockname.PurpleCarpet, blockname.BlueCarpet,
+	blockname.BrownCarpet, blockname.GreenCarpet, blockname.RedCarpet, blockname.BlackCarpet,
+}
 
 // oldItemNames are the old item names vanilla's entity files still use, by their current
 // names (BDS's item aliases).
@@ -305,7 +310,7 @@ var oldItemNames = map[string]string{
 	"muttonraw":      itemname.Mutton,
 	"muttoncooked":   itemname.CookedMutton,
 	"appleenchanted": itemname.EnchantedGoldenApple,
-	"fish":           "minecraft:cod",
+	"fish":           itemname.Cod,
 	"clownfish":      itemname.TropicalFish,
 	"cooked_fish":    itemname.CookedCod,
 	// The horse armour, by BDS 1.26.60's item alias table.

@@ -9,9 +9,11 @@ import (
 	"github.com/helix-bedrock/entity/physics"
 	"github.com/helix-bedrock/entity/state"
 	"github.com/helix-bedrock/helix-data/statename"
+	"github.com/helix-bedrock/world/cube"
+
+	"github.com/helix-bedrock/helix/game/direction"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
-	"github.com/helix-bedrock/world/cube"
 )
 
 // Env is what the mob runtime asks the rest of the engine: the parts of the world that are
@@ -221,32 +223,25 @@ func (w pathWorld) Door(p path.Pos) (facing int32, open, hinge bool) { return w.
 // upper half and open_bit only on the lower one.
 func (v *view) door(p path.Pos) (facing int32, open, hinge bool) {
 	lower, upper := p, p
-	if stateTrue(v.blocks.reg.States(v.block(p, 0)), "upper_block_bit") {
+	if stateTrue(v.blocks.reg.States(v.block(p, 0)), statename.UpperBlockBit) {
 		lower.Y--
 	} else {
 		upper.Y++
 	}
 	s := v.blocks.reg.States(v.block(lower, 0))
-	if d, ok := s["direction"].(int32); ok {
+	if d, ok := s[statename.Direction].(int32); ok {
 		facing = d
 	} else if d, ok := s[statename.CardinalDirection].(string); ok {
 		facing = cardinalIndex(d)
 	}
-	return facing, stateTrue(s, "open_bit"), stateTrue(v.blocks.reg.States(v.block(upper, 0)), "door_hinge_bit")
+	return facing, stateTrue(s, statename.OpenBit), stateTrue(v.blocks.reg.States(v.block(upper, 0)), statename.DoorHingeBit)
 }
 
 // cardinalIndex is the value index of minecraft:cardinal_direction, which BDS's door code
 // reads as the door's facing.
 func cardinalIndex(d string) int32 {
-	switch d {
-	case "west":
-		return 1
-	case "north":
-		return 2
-	case "east":
-		return 3
-	}
-	return 0
+	c, _ := direction.Parse(d)
+	return int32(c)
 }
 
 func (w pathWorld) HeightRange() (lo, hi int32) {

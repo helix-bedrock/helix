@@ -1,6 +1,9 @@
 package mob
 
-import "github.com/helix-bedrock/entity/definition"
+import (
+	"github.com/helix-bedrock/entity/definition"
+	"github.com/helix-bedrock/protocol"
+)
 
 // What a mob keeps when it leaves the world and comes back: with its chunk (the player
 // package's mob_save.go writes BDS's actor format from these) or in a bucket.
@@ -8,11 +11,11 @@ import "github.com/helix-bedrock/entity/definition"
 // BDS's actor flag and data numbers for a name.
 const (
 	// FlagCanShowName is set when a name tag names the mob.
-	FlagCanShowName = 14
+	FlagCanShowName = protocol.EntityDataFlagShowName
 	// FlagAlwaysShowName is minecraft:nameable's always_show.
-	FlagAlwaysShowName = 15
+	FlagAlwaysShowName = protocol.EntityDataFlagAlwaysShowName
 	// dataName is the name actor data key.
-	dataName = 4
+	dataName = protocol.EntityDataKeyName
 )
 
 // Stack is the mob's definition group stack after its base components, as BDS saves it

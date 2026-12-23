@@ -13,9 +13,6 @@ import (
 // (createBornActor); BDS saves them as TrustedPlayersAmount and TrustedPlayer<n>
 // (save, load).
 
-// markerTrust is minecraft:trust.
-const markerTrust = "minecraft:trust"
-
 // hasTrust reports minecraft:trust.
 func (m *Mob) hasTrust() bool { return m.hotMarkers&hotTrust != 0 }
 

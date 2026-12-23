@@ -3,6 +3,7 @@ package mob
 import (
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/state"
+	"github.com/helix-bedrock/protocol/packet"
 )
 
 // The creeper: BDS 1.26.60 writes it as its own class. Its tick
@@ -12,7 +13,6 @@ import (
 // explosion itself is minecraft:explode, the definition's component.
 const (
 	creeperSwell = 30
-	soundFuse    = 51
 )
 
 // ExplodeHooks is what an engine that runs mob explosions implements on its Hooks: an
@@ -38,7 +38,7 @@ func (m *Mob) creeperTick() {
 	}
 	m.swell = min(max(m.swell+m.swellDir, 0), creeperSwell)
 	if m.swellDir > 0 && old == 0 {
-		m.do(op{kind: opSound, n: soundFuse, at: m.Eyes()})
+		m.do(op{kind: opSound, n: int32(soundFuse), at: m.Eyes()})
 	}
 }
 
@@ -90,3 +90,9 @@ func (m *Mob) SetTransformTimer(ticks int32) bool {
 	m.states.Transformation.SetTimer(ticks)
 	return true
 }
+
+// The level sound events played here, by number.
+var (
+	// soundFuse is the fuse sound.
+	soundFuse = soundNumber(packet.SoundEventFuse)
+)
