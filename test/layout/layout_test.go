@@ -295,9 +295,9 @@ func check(t *testing.T, files []file) []violation {
 			add("unprefixed", dir, n)
 		}
 	}
-	// test/<path> mirrors a package <path>
+	// test/<path> mirrors a package <path>, but for the tests of the repo's own rules
 	for dir := range pkgFiles {
-		if mirror, ok := strings.CutPrefix(dir, "test/"); ok && dir != "test/layout" {
+		if mirror, ok := strings.CutPrefix(dir, "test/"); ok && !repoTests[dir] {
 			if _, ok := pkgLines[mirror]; !ok {
 				add("test-mirror", dir, 0)
 			}
@@ -306,6 +306,9 @@ func check(t *testing.T, files []file) []violation {
 	sort.Slice(vs, func(i, j int) bool { return vs[i].key() < vs[j].key() })
 	return vs
 }
+
+// repoTests are the tests that check the whole repo and no package.
+var repoTests = map[string]bool{"test/layout": true, "test/names": true}
 
 // fixes says how to fix each rule.
 var fixes = map[string]string{

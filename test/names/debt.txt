@@ -1,0 +1,24 @@
+# String literals that look like names and have none yet, by package: "folder count". The counts may
+# only go down (test/names). A line with a reason is fine as it is; the others are still to be done.
+. 3
+actor/mob 438
+actor/player 1303
+actor/projectile 9
+block/circuit 38
+cmd/helix 87 # names of arguments, each written once where the argument is declared; titles of menus; the tags of the chest bomb's books
+cmd/sim 1 # the word for every scenario, used once
+debug/sim 40 # the table of scenarios is the one place their names and units stand; environment variables of Go
+game/gamerule 38 # the table of game rules is the one source of their names
+game/particle/internal/gen 5 # paths of the generator, each used once
+game/structure 9
+game/village 97
+internal/forward 39 # a table of old and new package paths
+server/config 2
+server/form 7
+server/network 3
+server/plugin/manager 4
+server/skin 28 # the table of keys a model file must spell as clients do is their one source; what an error text calls an image
+world 5
+world/generator 2
+world/level 2
+world/open 2
