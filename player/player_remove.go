@@ -21,8 +21,7 @@ import (
 func (p *Player) RemoveEntity(t command.Target) bool {
 	et, ok := t.(EntityTarget)
 	if ok && et.seen != nil {
-		et.doom()
-		RunOnTarget(et, func(t command.Target) { p.s.takeOut(t.(EntityTarget).e, RemoveCommand) })
+		et.end(func(t EntityTarget) { p.s.takeOut(t.e, RemoveCommand) })
 		return true
 	}
 	return ok && et.e != nil && p.s.takeOut(et.e, RemoveCommand)

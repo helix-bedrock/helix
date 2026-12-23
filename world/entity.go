@@ -44,6 +44,12 @@ type Entity struct {
 	// nil until its region wrote it down (publishSeen). Guarded by inMu.
 	todo []func(*Region, *Entity)
 	seen *seenState
+	// ending counts the commands of other regions that end it and have not run (End), nil before
+	// the first; shared with what the entity becomes when its chunk is released (Resting.ending).
+	// The pointer is guarded by inMu. ended is how many of them ran since the entity was last
+	// written down, which its region alone uses.
+	ending *atomic.Int32
+	ended  int32
 	// rollAt is its place on the dimension's roll, from 1; 0 while it is not there. Guarded
 	// by the roll's lock.
 	rollAt int

@@ -166,3 +166,58 @@ func TestRestingFoundOnce(t *testing.T) {
 		}
 	}
 }
+
+// TestEndHidesAtOnce ends an entity through what a search gave before its chunk loaded, and one
+// whose chunk is released before the command ran: no search finds it from then on.
+func TestEndHidesAtOnce(t *testing.T) {
+	d, _ := restDim(t)
+	found := func() int { return len(d.AppendSeen(nil, nil, true, SeenWithin{})) }
+	old := theResting(t, d)
+	ticket := d.KeepLoaded(Chunks(restAt), false)
+	waitFor(t, "the live entity", func() bool {
+		list := d.AppendSeen(nil, nil, true, SeenWithin{})
+		return len(list) == 1 && list[0].Entity != nil
+	})
+	// This one leaves it alive, so it is found again afterwards.
+	ran := make(chan struct{})
+	old.End(func(*Region, *Entity) { close(ran) })
+	if n := found(); n != 0 {
+		t.Errorf("found %d times right after its end was asked for", n)
+	}
+	<-ran
+	waitFor(t, "the one left alive", func() bool { return found() == 1 })
+	runAt(t, d, restAt, func(r *Region) {
+		r.byChunk[restAt][0].End(func(_ *Region, e *Entity) { e.Remove() })
+	})
+	ticket.Release()
+	for end := time.Now().Add(time.Second); time.Now().Before(end); time.Sleep(time.Millisecond) {
+		if n := found(); n != 0 {
+			t.Fatalf("found %d times after its end was asked for", n)
+		}
+	}
+	runAt(t, d, restAt, func(r *Region) {
+		if n := len(r.byChunk[restAt]); n != 0 {
+			t.Errorf("%d entities are left", n)
+		}
+	})
+}
+
+// TestEndOutlivesRelease writes down an entity whose end is asked for and did not run yet.
+func TestEndOutlivesRelease(t *testing.T) {
+	d, _ := restDim(t)
+	theResting(t, d)
+	defer d.KeepLoaded(Chunks(restAt), false).Release()
+	runAt(t, d, restAt, func(r *Region) {
+		r.byChunk[restAt][0].End(func(_ *Region, e *Entity) { e.Remove() })
+		if !r.restEntities(restAt) {
+			t.Error("nothing is written down")
+		}
+		r.restDone(restAt)
+		if n := len(d.AppendSeen(nil, r, true, SeenWithin{})); n != 0 {
+			t.Errorf("found %d times once written down", n)
+		}
+		d.roll.mu.Lock()
+		d.rest.drop(restAt)
+		d.roll.mu.Unlock()
+	})
+}

@@ -65,14 +65,15 @@ func (t EntityTarget) RemoveTag(tag string) bool {
 	return t.e.RemoveTag(tag)
 }
 
-// doom hides an entity of another region or a released chunk from selectors until the queued
-// command that ends it has run.
-func (t EntityTarget) doom() {
+// end queues fn, which ends an entity of another region or a released chunk, as RunOnTarget
+// does, and hides it from selectors from now on.
+func (t EntityTarget) end(fn func(t EntityTarget)) {
+	run := func(_ *world.Region, e *world.Entity) { fn(EntityTarget{e: e}) }
 	if t.rest != nil {
-		t.rest.Doom()
+		t.rest.End(run)
 		return
 	}
-	t.e.Doom()
+	t.e.End(run)
 }
 
 // Name is the entity's name tag, else the name clients show for its type; a dropped item goes
@@ -111,8 +112,7 @@ func Kill(t command.Target) {
 		t.Run(func(p *Player) { p.TakeDamage(math.MaxFloat32, DamageSource{Cause: DamageSelfDestruct}) })
 	case EntityTarget:
 		if t.seen != nil {
-			t.doom()
-			RunOnTarget(t, Kill)
+			t.end(func(t EntityTarget) { Kill(t) })
 			return
 		}
 		if l, ok := t.e.Owner().(Living); ok {

@@ -42,8 +42,10 @@ type Resting struct {
 	id    int64
 	chunk mcdb.ChunkPos
 	tags  atomic.Pointer[[]string]
-	// doomed is set once a command ends it (Doom).
-	doomed atomic.Bool
+	// ending counts the commands that end it and have not run (End). It is the same counter as
+	// that of the live entity it was and of the one made of it, so whichever a command has, all
+	// of them are hidden.
+	ending *atomic.Int32
 	seen   Seen
 }
 
@@ -92,6 +94,8 @@ func (r *Region) restEntities(pos mcdb.ChunkPos) bool {
 		return false
 	}
 	var c *restChunk
+	// One allocation for the counters of all.
+	var endings []atomic.Int32
 	for _, e := range r.byChunk[pos] {
 		if e.conf.Viewer != nil || e.conf.Save == nil || e.Removed() {
 			continue
@@ -107,11 +111,13 @@ func (r *Region) restEntities(pos mcdb.ChunkPos) bool {
 		}
 		if c == nil {
 			c = &restChunk{turning: true, list: make([]Resting, 0, len(r.byChunk[pos]))}
+			endings = make([]atomic.Int32, len(r.byChunk[pos]))
 		}
 		c.list = c.list[:len(c.list)+1]
 		n := &c.list[len(c.list)-1]
 		n.d, n.id, n.chunk, n.seen = r.d, e.conf.UniqueID, pos, s
 		n.tags.Store(e.tags.Load())
+		n.ending = e.shareEnding(&endings[len(c.list)-1])
 	}
 	if c == nil {
 		return false
@@ -162,8 +168,12 @@ func (r *Region) restWoke(pos mcdb.ChunkPos, c *restChunk) {
 			if e.conf.Viewer != nil {
 				continue
 			}
-			s := c.find(e.conf.UniqueID)
-			r.publishEntity(e, *look, s != nil && s.doomed.Load())
+			if s := c.find(e.conf.UniqueID); s != nil {
+				e.inMu.Lock()
+				e.ending = s.ending
+				e.inMu.Unlock()
+			}
+			r.publishEntity(e, *look)
 		}
 	}
 	r.d.roll.mu.Lock()
@@ -233,7 +243,7 @@ func (x *restIndex) appendResting(dst []SeenEntity, z *loadedZones, w *SeenWithi
 		}
 		for i := range c.list {
 			s := &c.list[i]
-			if s.doomed.Load() || c.turning && slices.ContainsFunc(dst[:live], func(o SeenEntity) bool { return o.Entity.UniqueID() == s.id }) {
+			if s.ending.Load() > 0 || c.turning && slices.ContainsFunc(dst[:live], func(o SeenEntity) bool { return o.Entity.UniqueID() == s.id }) {
 				continue
 			}
 			dst = append(dst, SeenEntity{Rest: s, Seen: s.seen})
@@ -276,8 +286,12 @@ func (s *Resting) RemoveTag(tag string) bool {
 	return true
 }
 
-// Doom has no selector find the entity any more, as Entity.Doom. Runs: anywhere.
-func (s *Resting) Doom() { s.doomed.Store(true) }
+// End runs fn, which ends the entity, as Do does, and has no selector find it from now on, as
+// Entity.End. Runs: anywhere.
+func (s *Resting) End(fn func(r *Region, e *Entity)) {
+	s.ending.Add(1)
+	s.Do(endWith(fn))
+}
 
 // Do runs fn on the entity once its chunk is loaded again, in the order asked, on the region it
 // is in then. Nothing runs when it is gone by then. Runs: anywhere.

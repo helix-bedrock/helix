@@ -2,6 +2,7 @@ package world
 
 import (
 	"sync"
+	"sync/atomic"
 
 	"github.com/go-gl/mathgl/mgl32"
 )
@@ -44,8 +45,6 @@ type seenState struct {
 	// stale is set when a command changed the entity, so everything is looked at again. Owned by
 	// the entity's region.
 	stale bool
-	// doomed is set while a queued command that ends the entity has not run (Entity.Doom).
-	doomed bool
 }
 
 // entityRoll lists the entities of a dimension that are not players', in whichever region.
@@ -91,13 +90,13 @@ func (r *Region) publishSeen() {
 	}
 	for _, e := range r.entities {
 		if e.conf.Viewer == nil {
-			r.publishEntity(e, *look, false)
+			r.publishEntity(e, *look)
 		}
 	}
 }
 
-// publishEntity writes down one entity, doomed when a command is about to end it. Runs: owner.
-func (r *Region) publishEntity(e *Entity, look EntityLook, doomed bool) {
+// publishEntity writes down one entity. Runs: owner.
+func (r *Region) publishEntity(e *Entity, look EntityLook) {
 	s := e.seen
 	if s == nil {
 		s = &seenState{}
@@ -110,8 +109,8 @@ func (r *Region) publishEntity(e *Entity, look EntityLook, doomed bool) {
 	look(e, next, all)
 	e.inMu.Lock()
 	s.Seen, s.set, s.stale = *next, true, false
-	s.doomed = doomed || s.doomed && len(e.todo) > 0
 	e.seen = s
+	e.settleEnded()
 	e.inMu.Unlock()
 }
 
@@ -159,7 +158,7 @@ func (d *Dimension) appendLive(dst []SeenEntity, r *Region) []SeenEntity {
 			continue
 		}
 		e.inMu.Lock()
-		if s := e.seen; s != nil && s.set && !s.Dead && !s.doomed && !e.removed {
+		if s := e.seen; s != nil && s.set && !s.Dead && !e.removed && (e.ending == nil || e.ending.Load() == 0) {
 			dst = append(dst, SeenEntity{Entity: e, Seen: s.Seen})
 		}
 		e.inMu.Unlock()
@@ -221,14 +220,48 @@ func (e *Entity) runAsked(r *Region, fn func(r *Region, e *Entity)) {
 	}
 }
 
-// Doom has no selector of another region find the entity any more: for a command that ends it,
-// queued with Do. Runs: anywhere.
-func (e *Entity) Doom() {
-	e.inMu.Lock()
-	if e.seen != nil {
-		e.seen.doomed = true
+// End queues fn, which ends the entity, as Do does, and has no selector of another region find the
+// entity from now on. Should fn leave it alive, it is found again once fn ran and that is written
+// down. Runs: anywhere.
+func (e *Entity) End(fn func(r *Region, e *Entity)) {
+	e.shareEnding(nil).Add(1)
+	e.Do(endWith(fn))
+}
+
+// endWith is fn for a command counted in Entity.ending, which it leaves only once what fn did is
+// written down.
+func endWith(fn func(r *Region, e *Entity)) func(r *Region, e *Entity) {
+	return func(r *Region, e *Entity) {
+		fn(r, e)
+		e.ended++
 	}
-	e.inMu.Unlock()
+}
+
+// shareEnding returns the entity's counter of commands that end it (ending). One without gets
+// fresh, or a new one if that is nil. What fn left alive counts no more. Runs: anywhere with nil,
+// else owner, after the entity was looked at and is not dead.
+func (e *Entity) shareEnding(fresh *atomic.Int32) *atomic.Int32 {
+	e.inMu.Lock()
+	defer e.inMu.Unlock()
+	if e.ending == nil {
+		if fresh == nil {
+			fresh = new(atomic.Int32)
+		}
+		e.ending = fresh
+		return fresh
+	}
+	if fresh != nil {
+		e.settleEnded()
+	}
+	return e.ending
+}
+
+// settleEnded takes the commands that ran off ending. Runs: owner, under inMu.
+func (e *Entity) settleEnded() {
+	if e.ended > 0 {
+		e.ending.Add(-e.ended)
+		e.ended = 0
+	}
 }
 
 // Dimension returns the dimension the entity was made in. Runs: anywhere.
