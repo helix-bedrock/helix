@@ -356,13 +356,13 @@ func Keeps(integrity float32, seed uint32, i int32) bool {
 	case integrity >= 100:
 		return true
 	}
-	draw := float32(float64(mtFirst(seed+uint32(i))) / (1 << 32)) //nolint:gosec // the index is the low 32 bits, as BDS
+	draw := float32(float64(FirstRandom(seed+uint32(i))) / (1 << 32)) //nolint:gosec // the index is the low 32 bits, as BDS
 	return integrity > draw*100
 }
 
-// mtFirst is the first output of a 32-bit Mersenne Twister (MT19937) seeded with seed.
+// FirstRandom is the first output of a 32-bit Mersenne Twister (MT19937) seeded with seed.
 // Only the state words the first output reads are made.
-func mtFirst(seed uint32) uint32 {
+func FirstRandom(seed uint32) uint32 {
 	var mt [398]uint32
 	mt[0] = seed
 	for i := 1; i < len(mt); i++ {

@@ -1,4 +1,4 @@
-package task
+package task_test
 
 import (
 	"context"
@@ -8,10 +8,11 @@ import (
 	"time"
 
 	"github.com/helix-bedrock/helix/server/plugin"
+	"github.com/helix-bedrock/helix/server/task"
 )
 
-func newTasks(name string) (*Scheduler, *Tasks, *plugin.Owners) {
-	s, owners := New(), plugin.NewOwners(nil)
+func newTasks(name string) (*task.Scheduler, *task.Tasks, *plugin.Owners) {
+	s, owners := task.New(), plugin.NewOwners(nil)
 	t := s.For(owners.Get(name))
 	t.Start()
 	return s, t, owners
@@ -23,13 +24,13 @@ func TestTiming(t *testing.T) {
 	var got []string
 	tick := 0
 	note := func(name string) func() { return func() { got = append(got, fmt.Sprint(name, tick)) } }
-	tasks.After(3*tickDuration, note("after"))
-	every := tasks.Every(2*tickDuration, note("every"))
+	tasks.After(3*task.TickDuration, note("after"))
+	every := tasks.Every(2*task.TickDuration, note("every"))
 	one := tasks.Run(note("run"))
 	tasks.Run(note("second"))
-	tasks.After(tickDuration+1, note("up"))
+	tasks.After(task.TickDuration+1, note("up"))
 	tasks.Run(nil)
-	tasks.After(tickDuration, note("cancelled")).Cancel()
+	tasks.After(task.TickDuration, note("cancelled")).Cancel()
 	for tick = 1; tick <= 7; tick++ {
 		s.Tick()
 		if tick == 5 {
@@ -53,10 +54,10 @@ func TestStop(t *testing.T) {
 	b.Start()
 	var runs, others int
 	var held func(int)
-	place := To(a, func(call func(int)) Sent { held = call; return Accepted })
-	a.Every(tickDuration, func() { runs++ })
+	place := task.To(a, func(call func(int)) task.Sent { held = call; return task.Accepted })
+	a.Every(task.TickDuration, func() { runs++ })
 	place.Run(func(int) { runs++ })
-	b.Every(tickDuration, func() { others++ })
+	b.Every(task.TickDuration, func() { others++ })
 	s.Tick()
 	if runs != 1 || held == nil {
 		t.Fatalf("%d runs before the stop, want 1", runs)
@@ -82,11 +83,11 @@ func TestStop(t *testing.T) {
 // did not run yet is not sent again.
 func TestPlaces(t *testing.T) {
 	s, tasks, _ := newTasks("a")
-	answer, gone, sent, ran := Full, false, 0, 0
+	answer, gone, sent, ran := task.Full, false, 0, 0
 	var calls []func(int)
-	place := To(tasks, func(call func(int)) Sent {
+	place := task.To(tasks, func(call func(int)) task.Sent {
 		sent++
-		if answer == Accepted {
+		if answer == task.Accepted {
 			calls = append(calls, call)
 		}
 		return answer
@@ -94,14 +95,14 @@ func TestPlaces(t *testing.T) {
 	place.Run(func(v int) { ran += v })
 	s.Tick()
 	s.Tick()
-	answer = Accepted
+	answer = task.Accepted
 	s.Tick()
 	calls[0](1)
 	if sent != 3 || ran != 1 {
 		t.Errorf("sent %d times and ran %d, want 3 and 1", sent, ran)
 	}
 	sent, calls = 0, nil
-	again := place.Every(tickDuration, func(int) { ran++ })
+	again := place.Every(task.TickDuration, func(int) { ran++ })
 	s.Tick()
 	s.Tick()
 	if sent != 1 {
@@ -120,7 +121,7 @@ func TestPlaces(t *testing.T) {
 func TestPanic(t *testing.T) {
 	s, tasks, owners := newTasks("a")
 	ran := 0
-	tasks.Every(tickDuration, func() { ran++; panic("boom") })
+	tasks.Every(task.TickDuration, func() { ran++; panic("boom") })
 	s.Tick()
 	s.Tick()
 	if st := owners.Get("a").Stats(); ran != 2 || st.Panics != 2 || st.Calls != 2 {
@@ -151,12 +152,12 @@ func TestAsync(t *testing.T) {
 
 // BenchmarkTick is a tick that runs 1000 tasks of 50 plugins: 0 allocs/op.
 func BenchmarkTick(b *testing.B) {
-	s, owners, n := New(), plugin.NewOwners(nil), 0
+	s, owners, n := task.New(), plugin.NewOwners(nil), 0
 	for i := range 50 {
 		t := s.For(owners.Get(fmt.Sprint(i)))
 		t.Start()
 		for range 20 {
-			t.Every(tickDuration, func() { n++ })
+			t.Every(task.TickDuration, func() { n++ })
 		}
 	}
 	b.ReportAllocs()

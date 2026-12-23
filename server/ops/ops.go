@@ -92,9 +92,9 @@ type Identity interface {
 	Authenticated() bool
 }
 
-// fileEntry is an entry as the file writes it: BDS's permissions.json fields, and Helix's
+// FileEntry is an entry as the file writes it: BDS's permissions.json fields, and Helix's
 // name beside them.
-type fileEntry struct {
+type FileEntry struct {
 	// Permission is the level: "visitor", "member", "operator" or "custom".
 	Permission string `json:"permission"`
 	// Name is the player's name; BDS's file has none.
@@ -407,7 +407,7 @@ func (l *List) parse(data []byte) ([]Entry, []json.RawMessage, error) {
 	var entries []Entry
 	var kept []json.RawMessage
 	for n, r := range raw {
-		e, err := decodeEntry(r)
+		e, err := DecodeEntry(r)
 		if err == nil {
 			if e.XUID != "" && indexXUIDIn(entries, e.XUID) >= 0 || e.XUID == "" && indexNameIn(entries, e.Name) >= 0 {
 				err = errors.New("the same player is listed earlier")
@@ -423,12 +423,12 @@ func (l *List) parse(data []byte) ([]Entry, []json.RawMessage, error) {
 	return entries, kept, nil
 }
 
-// decodeEntry reads one entry of the file. An entry with no permission is an operator: the file
+// DecodeEntry reads one entry of the file. An entry with no permission is an operator: the file
 // is the operator list, so a bare {"name": ...} or {"xuid": ...} means "make this player an
 // operator" (Helix's own rule; BDS would read it as a visitor). The level is written out in full
 // on the next save.
-func decodeEntry(r json.RawMessage) (Entry, error) {
-	var fe fileEntry
+func DecodeEntry(r json.RawMessage) (Entry, error) {
+	var fe FileEntry
 	dec := json.NewDecoder(bytes.NewReader(r))
 	if err := dec.Decode(&fe); err != nil {
 		return Entry{}, fmt.Errorf("not an entry: %w", err)
@@ -563,7 +563,7 @@ func (l *List) save() error {
 func (l *List) encode() ([]byte, error) {
 	out := make([]json.RawMessage, 0, len(l.entries)+len(l.kept))
 	for _, e := range l.entries {
-		b, err := json.Marshal(fileEntry{Permission: e.Level.String(), Name: e.Name, XUID: e.XUID})
+		b, err := json.Marshal(FileEntry{Permission: e.Level.String(), Name: e.Name, XUID: e.XUID})
 		if err != nil {
 			return nil, err
 		}

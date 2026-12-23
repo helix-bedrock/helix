@@ -31,7 +31,7 @@ func (p *Policy) checkModel(s *protocol.Skin) error {
 			return fmt.Errorf("animation data: %w", err)
 		}
 	}
-	models, err := p.models(s.SkinGeometry)
+	models, err := p.Models(s.SkinGeometry)
 	if err != nil {
 		return fmt.Errorf("geometry: %w", err)
 	}
@@ -78,10 +78,10 @@ func (p *Policy) builtIn(id string) bool {
 	return false
 }
 
-// models reads and checks every model sent. The skin library reads what it can and leaves out the
+// Models reads and checks every model sent. The skin library reads what it can and leaves out the
 // rest, which is right for drawing one; here each must be read whole, or a client could be sent
 // one that was never checked.
-func (p *Policy) models(raw []byte) ([]model, error) {
+func (p *Policy) Models(raw []byte) ([]model, error) {
 	l := &p.Limits
 	if len(raw) > l.GeometryBytes {
 		return nil, fmt.Errorf("%d bytes", len(raw))

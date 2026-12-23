@@ -1,15 +1,17 @@
-package loot
+package loot_test
 
 import (
 	"encoding/json"
 	"testing"
+
+	"github.com/helix-bedrock/helix/game/loot"
 )
 
 // TestMatchTool checks a tool, and an empty hand, against each thing match_tool can ask.
 func TestMatchTool(t *testing.T) {
-	sword := &Tool{
+	sword := &loot.Tool{
 		Name: "minecraft:iron_sword", Count: 1, Durability: 250,
-		Enchants: []Enchant{{ID: "looting", Level: 2}},
+		Enchants: []loot.Enchant{{ID: "looting", Level: 2}},
 		HasTag:   func(tag string) bool { return tag == "minecraft:is_sword" },
 	}
 	for _, c := range []struct {
@@ -28,14 +30,14 @@ func TestMatchTool(t *testing.T) {
 		{`"minecraft:match_tool_filter_any":["minecraft:is_axe","minecraft:is_sword"]`, true},
 		{`"minecraft:match_tool_filter_none":["minecraft:is_sword"]`, false},
 	} {
-		var k condition
+		var k loot.Condition
 		if err := json.Unmarshal([]byte(`{"condition":"match_tool",`+c.ask+`}`), &k); err != nil {
 			t.Fatal(c.ask, err)
 		}
-		if got := k.applies(&EntityContext{Tool: sword}); got != c.want {
+		if got := k.Applies(&loot.EntityContext{Tool: sword}); got != c.want {
 			t.Errorf("%s gives %v", c.ask, got)
 		}
-		if k.applies(&EntityContext{}) {
+		if k.Applies(&loot.EntityContext{}) {
 			t.Errorf("%s holds for an empty hand", c.ask)
 		}
 	}
@@ -44,20 +46,20 @@ func TestMatchTool(t *testing.T) {
 // TestConditionOperators checks that "!=" turns any condition round, and that a condition with
 // an unknown name or operator stops nothing.
 func TestConditionOperators(t *testing.T) {
-	c := &EntityContext{KillerPlayer: true}
+	c := &loot.EntityContext{KillerPlayer: true}
 	for _, k := range []struct {
-		condition
+		loot.Condition
 		want bool
 	}{
-		{condition{Condition: "killed_by_player"}, true},
-		{condition{Condition: "killed_by_player", Operator: "!="}, false},
-		{condition{Condition: "is_baby", Operator: "!="}, true},
-		{condition{Condition: "is_baby", Operator: "<"}, true},
-		{condition{Condition: "no_such_condition"}, true},
-		{condition{Condition: "minecraft:match_tool"}, true},
+		{loot.Condition{Condition: "killed_by_player"}, true},
+		{loot.Condition{Condition: "killed_by_player", Operator: "!="}, false},
+		{loot.Condition{Condition: "is_baby", Operator: "!="}, true},
+		{loot.Condition{Condition: "is_baby", Operator: "<"}, true},
+		{loot.Condition{Condition: "no_such_condition"}, true},
+		{loot.Condition{Condition: "minecraft:match_tool"}, true},
 	} {
-		if got := k.applies(c); got != k.want {
-			t.Errorf("%s %s gives %v", k.Condition, k.Operator, got)
+		if got := k.Applies(c); got != k.want {
+			t.Errorf("%s %s gives %v", k.Condition.Condition, k.Operator, got)
 		}
 	}
 }

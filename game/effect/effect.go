@@ -27,6 +27,10 @@ type Instance struct {
 	stored []Instance
 }
 
+// Stored is a copy of the same effect at other levels that outlast this one, in the order
+// they were kept; the first comes back when this one runs out.
+func (i *Instance) Stored() []Instance { return slices.Clone(i.stored) }
+
 // List is an entity's effects, in ID order as BDS keeps them in a vector by ID. Runs: the
 // owner's region.
 type List []Instance

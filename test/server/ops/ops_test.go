@@ -1,4 +1,4 @@
-package ops
+package ops_test
 
 import (
 	"encoding/json"
@@ -10,6 +10,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+
+	"github.com/helix-bedrock/helix/server/ops"
 )
 
 // player is an Identity for tests.
@@ -31,25 +33,25 @@ func (p player) Authenticated() bool { return p.auth }
 var quiet = slog.New(slog.NewTextHandler(io.Discard, nil))
 
 // open writes content (unless empty) to a permissions.json in a new folder and opens it.
-func open(t *testing.T, content string, trusted bool) (*List, string) {
+func open(t *testing.T, content string, trusted bool) (*ops.List, string) {
 	t.Helper()
-	path := filepath.Join(t.TempDir(), FileName)
+	path := filepath.Join(t.TempDir(), ops.FileName)
 	if content != "" {
 		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
-	return New(Config{Path: path, Log: quiet, Trusted: trusted}), path
+	return ops.New(ops.Config{Path: path, Log: quiet, Trusted: trusted}), path
 }
 
 // readEntries reads the file back as BDS's entries.
-func readEntries(t *testing.T, path string) []fileEntry {
+func readEntries(t *testing.T, path string) []ops.FileEntry {
 	t.Helper()
 	data, err := os.ReadFile(path) //nolint:gosec // a test's own file
 	if err != nil {
 		t.Fatal(err)
 	}
-	var out []fileEntry
+	var out []ops.FileEntry
 	if err := json.Unmarshal(data, &out); err != nil {
 		t.Fatalf("saved file does not read: %v\n%s", err, data)
 	}
@@ -59,17 +61,17 @@ func readEntries(t *testing.T, path string) []fileEntry {
 // A BDS file loads, Add saves it with the name beside the XUID, and it reads back the same.
 func TestLoadAndSave(t *testing.T) {
 	l, path := open(t, `[{"permission":"operator","xuid":"2535400000000001"},{"permission":"Custom","xuid":"2535400000000002"}]`, true)
-	if got := l.List(); len(got) != 2 || got[0].Level != Operator || got[1].Level != Custom {
+	if got := l.List(); len(got) != 2 || got[0].Level != ops.Operator || got[1].Level != ops.Custom {
 		t.Fatalf("loaded %+v", got)
 	}
-	if err := l.Add(Entry{Name: "Steve", Level: Operator}); err != nil {
+	if err := l.Add(ops.Entry{Name: "Steve", Level: ops.Operator}); err != nil {
 		t.Fatal(err)
 	}
 	got := readEntries(t, path)
-	if len(got) != 3 || got[2] != (fileEntry{Permission: "operator", Name: "Steve"}) || got[0].XUID != "2535400000000001" {
+	if len(got) != 3 || got[2] != (ops.FileEntry{Permission: "operator", Name: "Steve"}) || got[0].XUID != "2535400000000001" {
 		t.Fatalf("saved %+v", got)
 	}
-	again := New(Config{Path: path, Log: quiet, Trusted: true})
+	again := ops.New(ops.Config{Path: path, Log: quiet, Trusted: true})
 	if len(again.List()) != 3 {
 		t.Fatalf("read back %+v", again.List())
 	}
@@ -94,7 +96,7 @@ func TestMissingFile(t *testing.T) {
 	if err := l.Reload(); err != nil || len(l.List()) != 0 {
 		t.Fatalf("created file reads back as %v, %v", l.List(), err)
 	}
-	if err := l.Add(Entry{XUID: "123", Level: Operator}); err != nil {
+	if err := l.Add(ops.Entry{XUID: "123", Level: ops.Operator}); err != nil {
 		t.Fatal(err)
 	}
 	files, _ := os.ReadDir(filepath.Dir(path))
@@ -113,10 +115,10 @@ func TestInvalidEntries(t *testing.T) {
 		{"permission":"operator","xuid":"77"},
 		{"permission":"member","xuid":"77"}
 	]`, true)
-	if got := l.List(); len(got) != 1 || got[0].XUID != "77" || got[0].Level != Operator {
+	if got := l.List(); len(got) != 1 || got[0].XUID != "77" || got[0].Level != ops.Operator {
 		t.Fatalf("loaded %+v", got)
 	}
-	if err := l.Add(Entry{Name: "Steve", Level: Operator}); err != nil {
+	if err := l.Add(ops.Entry{Name: "Steve", Level: ops.Operator}); err != nil {
 		t.Fatal(err)
 	}
 	data, _ := os.ReadFile(path) //nolint:gosec // a test's own file
@@ -125,10 +127,10 @@ func TestInvalidEntries(t *testing.T) {
 			t.Errorf("invalid entry %q lost on save:\n%s", kept, data)
 		}
 	}
-	if err := l.Add(Entry{Level: Operator}); err == nil {
+	if err := l.Add(ops.Entry{Level: ops.Operator}); err == nil {
 		t.Error("an entry with no name or XUID was added")
 	}
-	if err := l.Add(Entry{XUID: "12a", Level: Operator}); err == nil {
+	if err := l.Add(ops.Entry{XUID: "12a", Level: ops.Operator}); err == nil {
 		t.Error("a bad XUID was added")
 	}
 }
@@ -147,7 +149,7 @@ func TestBrokenFile(t *testing.T) {
 	if !l.IsOperator(player{"A", "1", true}) {
 		t.Fatal("last good list lost")
 	}
-	if err := l.Add(Entry{XUID: "2", Level: Operator}); err == nil {
+	if err := l.Add(ops.Entry{XUID: "2", Level: ops.Operator}); err == nil {
 		t.Fatal("a broken file was overwritten")
 	}
 	if data, _ := os.ReadFile(path); string(data) != string(bad) { //nolint:gosec // a test's own file
@@ -174,7 +176,7 @@ func TestBrokenFile(t *testing.T) {
 // from then on only that XUID matches; the label follows the player's name.
 func TestNameBinding(t *testing.T) {
 	l, path := open(t, `[{"permission":"operator","name":"Steve"}]`, true)
-	if lv, ok := l.Bind(player{"steve", "100", true}); !ok || lv != Operator {
+	if lv, ok := l.Bind(player{"steve", "100", true}); !ok || lv != ops.Operator {
 		t.Fatal("authenticated player with the name not bound")
 	}
 	if got := readEntries(t, path); len(got) != 1 || got[0].XUID != "100" || got[0].Name != "steve" {
@@ -183,7 +185,7 @@ func TestNameBinding(t *testing.T) {
 	if _, ok := l.Bind(player{"Steve", "200", true}); ok {
 		t.Fatal("another account with the name matched a bound entry")
 	}
-	if lv, ok := l.Bind(player{"Renamed", "100", true}); !ok || lv != Operator {
+	if lv, ok := l.Bind(player{"Renamed", "100", true}); !ok || lv != ops.Operator {
 		t.Fatal("bound XUID not matched under a new name")
 	}
 	if got := readEntries(t, path); got[0].Name != "Renamed" {
@@ -272,7 +274,7 @@ func TestReloadUpdatesLevel(t *testing.T) {
 		t.Fatal(err)
 	}
 	l.ReloadIfChanged()
-	if lv, ok := l.Lookup(p); !ok || lv != Visitor {
+	if lv, ok := l.Lookup(p); !ok || lv != ops.Visitor {
 		t.Fatalf("level after reload %v %v", lv, ok)
 	}
 	if changes.Load() != 1 {
@@ -282,7 +284,7 @@ func TestReloadUpdatesLevel(t *testing.T) {
 	if changes.Load() != 1 {
 		t.Fatal("reloaded an unchanged file")
 	}
-	if err := l.Add(Entry{XUID: "100", Level: Operator}); err != nil {
+	if err := l.Add(ops.Entry{XUID: "100", Level: ops.Operator}); err != nil {
 		t.Fatal(err)
 	}
 	l.ReloadIfChanged()
@@ -293,11 +295,11 @@ func TestReloadUpdatesLevel(t *testing.T) {
 
 // An entry with only a name has no permission written: it is an operator.
 func TestEntryWithoutPermission(t *testing.T) {
-	e, err := decodeEntry([]byte(`{"name": "Steve"}`))
-	if err != nil || e.Level != Operator || e.Name != "Steve" {
+	e, err := ops.DecodeEntry([]byte(`{"name": "Steve"}`))
+	if err != nil || e.Level != ops.Operator || e.Name != "Steve" {
 		t.Fatalf("got %+v, %v", e, err)
 	}
-	if _, err := decodeEntry([]byte(`{"name": "Steve", "permission": "admin"}`)); err == nil {
+	if _, err := ops.DecodeEntry([]byte(`{"name": "Steve", "permission": "admin"}`)); err == nil {
 		t.Fatal("an unknown permission was taken")
 	}
 }

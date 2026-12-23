@@ -287,7 +287,7 @@ type table struct {
 }
 
 type pool struct {
-	Conditions []condition `json:"conditions"`
+	Conditions []Condition `json:"conditions"`
 	Rolls      intRange    `json:"rolls"`
 	Bonus      floatRange  `json:"bonus_rolls"`
 	Tiers      *tiers      `json:"tiers"`
@@ -305,7 +305,7 @@ type entry struct {
 	Name       string      `json:"name"`
 	Weight     *int32      `json:"weight"`
 	Quality    int32       `json:"quality"`
-	Conditions []condition `json:"conditions"`
+	Conditions []Condition `json:"conditions"`
 	Functions  []function  `json:"functions"`
 	Pools      []pool      `json:"pools"`
 }
@@ -371,8 +371,8 @@ func (r intRange) randomInt(rnd Random) int32 {
 	return n
 }
 
-// condition is one LootItem*Condition.
-type condition struct {
+// Condition is one LootItem*Condition.
+type Condition struct {
 	Condition         string          `json:"condition"`
 	Chance            float32         `json:"chance"`
 	LootingMultiplier float32         `json:"looting_multiplier"`
@@ -394,8 +394,8 @@ type condition struct {
 
 // UnmarshalJSON reads the condition; what match_tool asks is read only for it, as its keys
 // mean other things elsewhere.
-func (k *condition) UnmarshalJSON(b []byte) error {
-	type plain condition
+func (k *Condition) UnmarshalJSON(b []byte) error {
+	type plain Condition
 	if err := json.Unmarshal(b, (*plain)(k)); err != nil {
 		return err
 	}
@@ -405,18 +405,18 @@ func (k *condition) UnmarshalJSON(b []byte) error {
 	return json.Unmarshal(b, &k.tool)
 }
 
-func passes(cs []condition, c *EntityContext) bool {
+func passes(cs []Condition, c *EntityContext) bool {
 	for i := range cs {
-		if !cs[i].applies(c) {
+		if !cs[i].Applies(c) {
 			return false
 		}
 	}
 	return true
 }
 
-// applies runs the condition, turned round by a "!=" operator. BDS drops a condition whose
+// Applies runs the condition, turned round by a "!=" operator. BDS drops a condition whose
 // name or operator it does not know, so that one stops nothing.
-func (k *condition) applies(c *EntityContext) bool {
+func (k *Condition) Applies(c *EntityContext) bool {
 	switch k.Operator {
 	case "", "==", "equals":
 		holds, known := k.holds(c)
@@ -430,7 +430,7 @@ func (k *condition) applies(c *EntityContext) bool {
 
 // holds is the condition itself; known is false for a name BDS does not know, or a question
 // nobody can answer. Draws come in BDS's order: a chance condition draws once.
-func (k *condition) holds(c *EntityContext) (holds, known bool) {
+func (k *Condition) holds(c *EntityContext) (holds, known bool) {
 	switch k.Condition {
 	case "random_chance":
 		return k.Chance > c.Random.Float(), true
@@ -492,7 +492,7 @@ func (k *condition) holds(c *EntityContext) (holds, known bool) {
 	return false, false
 }
 
-func (k *condition) difficultyChance(d int32) float32 {
+func (k *Condition) difficultyChance(d int32) float32 {
 	def := float32(0)
 	if k.DefaultChance != nil {
 		def = *k.DefaultChance
@@ -520,7 +520,7 @@ const enchantRandomlyLevels = 30
 // function is one loot function.
 type function struct {
 	Function   string          `json:"function"`
-	Conditions []condition     `json:"conditions"`
+	Conditions []Condition     `json:"conditions"`
 	Count      json.RawMessage `json:"count"`
 	Limit      int32           `json:"limit"`
 	Chance     float32         `json:"chance"`

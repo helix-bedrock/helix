@@ -1,4 +1,4 @@
-package skin
+package skin_test
 
 import (
 	"fmt"
@@ -7,11 +7,12 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/helix-bedrock/helix/server/skin"
 	"github.com/helix-bedrock/protocol"
 )
 
 func with(patch, geometry string) protocol.Skin {
-	s := Plain()
+	s := skin.Plain()
 	s.SkinResourcePatch = []byte(`{"geometry":{"default":"` + patch + `"}}`)
 	s.SkinGeometry = []byte(geometry)
 	return s
@@ -22,9 +23,9 @@ func bones(b string) string {
 }
 
 func TestGood(t *testing.T) {
-	p := DefaultPolicy()
+	p := skin.DefaultPolicy()
 	for name, s := range map[string]protocol.Skin{
-		"plain": Plain(), "built in null": with("geometry.humanoid.customSlim", "null"), "humanoid": with("geometry.humanoid", ""),
+		"plain": skin.Plain(), "built in null": with("geometry.humanoid.customSlim", "null"), "humanoid": with("geometry.humanoid", ""),
 		"own":    with("geometry.a", bones(`{"name":"x","parent":"root","pivot":[0,0,0],"cubes":[{"origin":[0,0,0],"size":[1,1,1],"uv":[0,0]}]}`)),
 		"legacy": with("geometry.a", `{"format_version":"1.8.0","geometry.a:geometry.humanoid":{"bones":[{"name":"x"}]}}`),
 		"mesh":   with("geometry.a", bones(`{"name":"x","poly_mesh":{"positions":[[0,0,0]],"normals":[[0,0,1]],"uvs":[[0,0]],"polys":[[[0,0,0],[0,0,0],[0,0,0]]]}}`)),
@@ -42,13 +43,13 @@ func TestCaptures(t *testing.T) {
 		t.Skip("no captures")
 	}
 	files, _ := filepath.Glob(filepath.Join(dir, "*", "geometry.json"))
-	p := DefaultPolicy()
+	p := skin.DefaultPolicy()
 	for _, f := range files {
 		raw, err := os.ReadFile(f)
 		if err != nil {
 			t.Fatal(err)
 		}
-		m, err := p.models(raw)
+		m, err := p.Models(raw)
 		if err != nil || len(m) == 0 {
 			t.Errorf("%s: %d models, %v", f, len(m), err)
 		}
@@ -77,13 +78,13 @@ func TestBad(t *testing.T) {
 		many[i] = fmt.Sprintf(`{"name":"b%d"}`, i)
 	}
 	cases["many bones"] = with("geometry.a", bones(strings.Join(many, ",")))
-	over := Plain()
+	over := skin.Plain()
 	over.SkinImageWidth, over.SkinImageHeight, over.SkinData = 1<<31, 1<<31, nil
 	cases["overflow"] = over
-	empty := Plain()
+	empty := skin.Plain()
 	empty.SkinImageWidth, empty.SkinImageHeight, empty.SkinData = 0, 0, nil
 	cases["no image"] = empty
-	p := DefaultPolicy()
+	p := skin.DefaultPolicy()
 	for name, s := range cases {
 		if err := p.Check(&s); err == nil {
 			t.Errorf("%s: accepted", name)
@@ -97,7 +98,7 @@ func TestBad(t *testing.T) {
 func FuzzModels(f *testing.F) {
 	f.Add([]byte(bones(`{"name":"x"}`)))
 	f.Fuzz(func(_ *testing.T, raw []byte) {
-		p := DefaultPolicy()
+		p := skin.DefaultPolicy()
 		s := with("geometry.a", string(raw))
 		_ = p.Check(&s)
 	})

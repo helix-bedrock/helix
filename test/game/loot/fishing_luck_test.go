@@ -1,8 +1,10 @@
-package loot
+package loot_test
 
 import (
 	"math/rand/v2"
 	"testing"
+
+	"github.com/helix-bedrock/helix/game/loot"
 )
 
 // TestFishingLuck rolls the fishing table with no luck and with Luck of the Sea III. Each
@@ -10,7 +12,7 @@ import (
 // 5+2L. With luck 0 that is 5% treasure and 10% junk; with luck 3 it is 11/97 treasure and
 // 4/97 junk.
 func TestFishingLuck(t *testing.T) {
-	tables, err := NewEntityTables()
+	tables, err := loot.NewEntityTables()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -26,9 +28,9 @@ func TestFishingLuck(t *testing.T) {
 		treasure, catch float64
 	}{{0, 0.05, 0.85}, {3, 11.0 / 97, 82.0 / 97}} {
 		var tr, fi int
-		var dst []Drop
+		var dst []loot.Drop
 		for range n {
-			dst = tables.Roll("loot_tables/gameplay/fishing.json", &EntityContext{Random: r, Luck: c.luck}, dst[:0])
+			dst = tables.Roll("loot_tables/gameplay/fishing.json", &loot.EntityContext{Random: r, Luck: c.luck}, dst[:0])
 			for _, d := range dst {
 				switch {
 				case treasure[d.Name]:

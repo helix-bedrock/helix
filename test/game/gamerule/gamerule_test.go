@@ -1,14 +1,17 @@
-package gamerule
+package gamerule_test
 
 import (
 	"testing"
 
+	"github.com/helix-bedrock/helix/game/gamerule"
+	"github.com/helix-bedrock/helix/internal/inside"
 	"github.com/helix-bedrock/world/mcdb/leveldat"
 )
 
 // TestStore puts every rule through level.dat and back, each with a value of its own.
 func TestStore(t *testing.T) {
-	var r Rules
+	var r gamerule.Rules
+	rules := gamerule.Inside(inside.Open())
 	for i := range rules {
 		if rules[i].Bool != nil {
 			*rules[i].Bool(&r) = i%2 == 0
@@ -18,14 +21,14 @@ func TestStore(t *testing.T) {
 	}
 	var d leveldat.Data
 	r.Save(&d)
-	if got := Load(&d); got != r {
+	if got := gamerule.Load(&d); got != r {
 		t.Fatalf("got %+v\nwant %+v", got, r)
 	}
 }
 
 // TestChanged tells only of the rules that differ.
 func TestChanged(t *testing.T) {
-	var old Rules
+	var old gamerule.Rules
 	r := old
 	r.PVP, r.RandomTickSpeed = true, 3
 	got := r.Changed(old)

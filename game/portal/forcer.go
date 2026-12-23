@@ -114,7 +114,7 @@ func (p *Portals) Find(r *world.Region, dim mcdb.Dimension, pos cube.Pos, from O
 			p.Records.Remove(dim, func(o Record) bool { return o == rec })
 			continue
 		}
-		return rec.arrival(dim, col, from), true
+		return rec.Arrival(dim, col, from), true
 	}
 }
 
@@ -125,16 +125,16 @@ func (p *Portals) Exit(dim mcdb.Dimension, pos cube.Pos, from Origin) (Arrival, 
 	if !ok {
 		return Arrival{}, false
 	}
-	return rec.arrival(dim, col, from), true
+	return rec.Arrival(dim, col, from), true
 }
 
-// arrival is where a traveller from from comes out of the portal, whose column nearest to it
+// Arrival is where a traveller from from comes out of the portal, whose column nearest to it
 // is col, in dim.
-func (rec Record) arrival(dim mcdb.Dimension, col cube.Pos, from Origin) Arrival {
+func (rec Record) Arrival(dim mcdb.Dimension, col cube.Pos, from Origin) Arrival {
 	if from.Axis == 0 || rec.Span <= 0 {
 		return Arrival{Pos: middle(col)}
 	}
-	a := Arrival{Pos: rec.at(from.Along)}
+	a := Arrival{Pos: rec.At(from.Along)}
 	if rec.axis() != from.Axis {
 		a.Turn = turnBetween
 		if dim == mcdb.Overworld {
@@ -178,9 +178,9 @@ func (rec Record) low() cube.Pos {
 	return rec.Pos
 }
 
-// along is how far along the portal's width feet is, 0 at its low end and 1 at the other.
+// Along is how far along the portal's width feet is, 0 at its low end and 1 at the other.
 // It goes past them for a traveller that only touches the portal with its side.
-func (rec Record) along(feet mgl32.Vec3) float32 {
+func (rec Record) Along(feet mgl32.Vec3) float32 {
 	low := rec.low()
 	if rec.ZA != 0 {
 		return (feet[2] - float32(low[2])) / float32(rec.Span)
@@ -188,9 +188,9 @@ func (rec Record) along(feet mgl32.Vec3) float32 {
 	return (feet[0] - float32(low[0])) / float32(rec.Span)
 }
 
-// at is the feet position as far along the portal's width as along says, in the middle of
+// At is the feet position as far along the portal's width as along says, in the middle of
 // its depth.
-func (rec Record) at(along float32) mgl32.Vec3 {
+func (rec Record) At(along float32) mgl32.Vec3 {
 	low := rec.low()
 	pos := middle(low)
 	if rec.ZA != 0 {
@@ -213,7 +213,7 @@ func (p *Portals) Origin(dim mcdb.Dimension, pos cube.Pos, feet mgl32.Vec3) Orig
 	if !ok || rec.Span <= 0 {
 		return Origin{}
 	}
-	along := rec.along(feet)
+	along := rec.Along(feet)
 	if reach := alongReach / float32(rec.Span); along < -reach || along > 1+reach {
 		return Origin{}
 	}
@@ -242,7 +242,7 @@ func (p *Portals) Make(r *world.Region, dim mcdb.Dimension, from mgl32.Vec3, ori
 	p.buildFrame(r, sp.bx, sp.by, sp.bz, sx, sz)
 	rec := Record{Pos: cube.Pos{sp.bx, sp.by, sp.bz}, Span: 2, XA: int8(sx), ZA: int8(sz)} //nolint:gosec // steps are -1, 0 or 1
 	p.Records.Add(dim, rec)
-	return rec.arrival(dim, rec.Pos, origin)
+	return rec.Arrival(dim, rec.Pos, origin)
 }
 
 // portalSearch is Make's look for the nearest spot a portal fits, and the best found.

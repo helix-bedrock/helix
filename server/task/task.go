@@ -14,9 +14,9 @@ import (
 	"github.com/helix-bedrock/helix/server/plugin"
 )
 
-// tickDuration is a server tick; world.TickDuration says the same, but this package knows
+// TickDuration is a server tick; world.TickDuration says the same, but this package knows
 // nothing of the world.
-const tickDuration = time.Second / 20
+const TickDuration = time.Second / 20
 
 // Scheduler runs every plugin's tasks. Safe from any goroutine, except Tick.
 type Scheduler struct {
@@ -283,7 +283,7 @@ func (o On[V]) Every(d time.Duration, fn func(V)) *Task {
 
 // ticks is d in ticks, at least one.
 func ticks(d time.Duration) int64 {
-	return max(1, int64((d+tickDuration-1)/tickDuration))
+	return max(1, int64((d+TickDuration-1)/TickDuration))
 }
 
 // add queues a task. Of a plugin that is off it is over at once.

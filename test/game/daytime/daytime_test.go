@@ -1,6 +1,10 @@
-package daytime
+package daytime_test
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/helix-bedrock/helix/game/daytime"
+)
 
 func TestDarkenAndSignal(t *testing.T) {
 	for _, c := range []struct {
@@ -12,14 +16,14 @@ func TestDarkenAndSignal(t *testing.T) {
 		{"noon", 6000, 0, 15, 0},
 		{"midnight", 18000, 11, 0, 11},
 	} {
-		a, d := SunAngle(c.time, false), SkyDarken(c.time, false, 0, 0)
+		a, d := daytime.SunAngle(c.time, false), daytime.SkyDarken(c.time, false, 0, 0)
 		if d != c.darken {
 			t.Errorf("%s: darken %d, want %d", c.name, d, c.darken)
 		}
-		if got := SensorSignal(15, a, d, false); got != c.signal {
+		if got := daytime.SensorSignal(15, a, d, false); got != c.signal {
 			t.Errorf("%s: signal %d, want %d", c.name, got, c.signal)
 		}
-		if got := SensorSignal(15, a, d, true); got != c.inverted {
+		if got := daytime.SensorSignal(15, a, d, true); got != c.inverted {
 			t.Errorf("%s: inverted %d, want %d", c.name, got, c.inverted)
 		}
 	}
@@ -27,7 +31,7 @@ func TestDarkenAndSignal(t *testing.T) {
 
 func TestClock(t *testing.T) {
 	tick := int64(100)
-	c := NewClock(func() int64 { return tick }, 50, true)
+	c := daytime.NewClock(func() int64 { return tick }, 50, true)
 	tick += 30
 	if got := c.Time(); got != 80 {
 		t.Errorf("time %d, want 80", got)
@@ -46,11 +50,11 @@ func TestNextOccurrence(t *testing.T) {
 		{6000, 6000, 6000},
 		{30000, 13000, 37000},
 	} {
-		if got := NextOccurrence(c.now, c.at); got != c.want {
+		if got := daytime.NextOccurrence(c.now, c.at); got != c.want {
 			t.Errorf("from %d to %d: %d, want %d", c.now, c.at, got, c.want)
 		}
 	}
-	if at, ok := MarkerTime("midnight"); !ok || at != 18000 {
+	if at, ok := daytime.MarkerTime("midnight"); !ok || at != 18000 {
 		t.Errorf("midnight is %d, %v", at, ok)
 	}
 }

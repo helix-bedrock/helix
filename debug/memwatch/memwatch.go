@@ -72,7 +72,7 @@ func Run(ctx context.Context, conf Config) {
 	if conf.DumpAt == 0 {
 		conf.DumpAt = 1 << 30
 	}
-	w := newWatcher(conf)
+	w := NewWatcher(conf)
 	samples := make([]metrics.Sample, len(metricNames))
 	for i, n := range metricNames {
 		samples[i].Name = n
@@ -93,7 +93,7 @@ func Run(ctx context.Context, conf Config) {
 			Goroutines:  value(samples[2]),
 			GCCycles:    value(samples[3]),
 		}
-		w.observe(s, time.Now())
+		w.Observe(s, time.Now())
 	}
 }
 
@@ -105,11 +105,12 @@ func value(s metrics.Sample) uint64 {
 	return s.Value.Uint64()
 }
 
-// watcher keeps the floors and decides when to warn and dump. It is driven by one
+// Watcher keeps the floors and decides when to warn and dump. It is driven by one
 // goroutine only.
-type watcher struct {
-	conf    Config
-	dumpAt  uint64
+type Watcher struct {
+	conf Config
+	// DumpAt is the memory use, in bytes, from which the profiles are written.
+	DumpAt  uint64
 	n       int    // samples in the current window
 	cur     Sample // floors of the current window
 	prev    Sample // floors of the last window
@@ -118,30 +119,31 @@ type watcher struct {
 	goUp    int    // windows in a row the goroutine floor rose
 	heapRun uint64 // heap floor when the rising run started
 	goRun   uint64 // goroutine floor when the rising run started
-	// write writes the profiles; a field so tests need no files.
-	write func(reason string, now time.Time)
+	// Write writes the profiles; a field so tests need no files.
+	Write func(reason string, now time.Time)
 }
 
-func newWatcher(conf Config) *watcher {
+// NewWatcher returns a Watcher for conf; a zero Window is given its default.
+func NewWatcher(conf Config) *Watcher {
 	if conf.Window <= 0 {
 		conf.Window = 10
 	}
 	if conf.Windows <= 0 {
 		conf.Windows = 3
 	}
-	w := &watcher{conf: conf, dumpAt: conf.DumpAt}
-	w.write = w.dump
+	w := &Watcher{conf: conf, DumpAt: conf.DumpAt}
+	w.Write = w.dump
 	return w
 }
 
-// observe takes one sample.
-func (w *watcher) observe(s Sample, now time.Time) {
+// Observe takes one sample.
+func (w *Watcher) Observe(s Sample, now time.Time) {
 	log := w.conf.Log
 	log.Debug("memory", "live_heap_mib", mib(s.LiveHeap), "heap_objects", s.HeapObjects, "goroutines", s.Goroutines, "gc_cycles", s.GCCycles)
-	if w.dumpAt > 0 && s.LiveHeap >= w.dumpAt {
-		log.Warn("memory watchdog: live heap passed the dump threshold", "live_heap_mib", mib(s.LiveHeap), "threshold_mib", mib(w.dumpAt))
-		w.write("threshold", now)
-		w.dumpAt *= 2
+	if w.DumpAt > 0 && s.LiveHeap >= w.DumpAt {
+		log.Warn("memory watchdog: live heap passed the dump threshold", "live_heap_mib", mib(s.LiveHeap), "threshold_mib", mib(w.DumpAt))
+		w.Write("threshold", now)
+		w.DumpAt *= 2
 	}
 	if w.n == 0 {
 		w.cur = s
@@ -173,7 +175,7 @@ func (w *watcher) observe(s Sample, now time.Time) {
 				"from_mib", mib(w.heapRun), "to_mib", mib(floor.LiveHeap),
 				"heap_objects_floor", floor.HeapObjects, "windows", w.heapUp,
 				"over", time.Duration(w.heapUp*w.conf.Window)*w.conf.Interval)
-			w.write("growing", now)
+			w.Write("growing", now)
 		}
 	} else {
 		w.heapUp = 0
@@ -188,7 +190,7 @@ func (w *watcher) observe(s Sample, now time.Time) {
 			log.Warn("memory watchdog: goroutines keep growing; possible goroutine leak",
 				"from", w.goRun, "to", floor.Goroutines, "windows", w.goUp,
 				"over", time.Duration(w.goUp*w.conf.Window)*w.conf.Interval)
-			w.write("goroutines", now)
+			w.Write("goroutines", now)
 		}
 	} else {
 		w.goUp = 0
@@ -197,7 +199,7 @@ func (w *watcher) observe(s Sample, now time.Time) {
 }
 
 // dump writes a heap and a goroutine profile into the folder, named by reason and time.
-func (w *watcher) dump(reason string, now time.Time) {
+func (w *Watcher) dump(reason string, now time.Time) {
 	if w.conf.Dir == "" {
 		return
 	}

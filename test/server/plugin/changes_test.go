@@ -1,6 +1,11 @@
-package plugin
+package plugin_test
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/helix-bedrock/helix/internal/inside"
+	"github.com/helix-bedrock/helix/server/plugin"
+)
 
 type spell struct {
 	Power, Range int
@@ -11,11 +16,11 @@ type spell struct {
 // TestChangesUndone checks a plugin's changes go when it is off, in the middle of others', and
 // that only those of its Setup come back.
 func TestChangesUndone(t *testing.T) {
-	owners := NewOwners(nil)
+	owners := plugin.NewOwners(nil)
 	a, b := owners.Get("a"), owners.Get("b")
-	c := Map(map[string]int{"x": 1, "y": 1})
+	c := plugin.Map(map[string]int{"x": 1, "y": 1})
 	owners.OnChange(c.Refresh)
-	set := func(by *Owner, k string, v int) { c.Set(by, k, func(m *map[string]int) { (*m)[k] = v }) }
+	set := func(by *plugin.Owner, k string, v int) { c.Set(by, k, func(m *map[string]int) { (*m)[k] = v }) }
 	want := func(x, y int) {
 		t.Helper()
 		if m := c.Get(); m["x"] != x || m["y"] != y {
@@ -46,23 +51,23 @@ func TestChangesUndone(t *testing.T) {
 		set(a, "x", i)
 		set(nil, "y", i)
 	}
-	if len(c.edits) > 5 {
-		t.Fatalf("%d edits kept", len(c.edits))
+	if n := c.Inside(inside.Open()); n < 0 || n > 5 {
+		t.Fatalf("%d edits kept", n)
 	}
 }
 
 // TestDiff checks two plugins' changes of different fields do not undo each other.
 func TestDiff(t *testing.T) {
-	owners := NewOwners(nil)
+	owners := plugin.NewOwners(nil)
 	a, b := owners.Get("a"), owners.Get("b")
-	c := NewChanges(&spell{Power: 1, Range: 1, Words: []string{"a"}, Cast: func() int { return 1 }}, func(s *spell) *spell { v := Copy(*s); return &v })
+	c := plugin.NewChanges(&spell{Power: 1, Range: 1, Words: []string{"a"}, Cast: func() int { return 1 }}, func(s *spell) *spell { v := plugin.Copy(*s); return &v })
 	owners.OnChange(c.Refresh)
 	c.Run()
-	edit := func(by *Owner, fn func(s *spell)) {
-		c.Change(by, func(cur *spell) []Edit[spell] {
-			next := Copy(*cur)
+	edit := func(by *plugin.Owner, fn func(s *spell)) {
+		c.Change(by, func(cur *spell) []plugin.Edit[spell] {
+			next := plugin.Copy(*cur)
 			fn(&next)
-			return Diff("", cur, &next)
+			return plugin.Diff("", cur, &next)
 		})
 	}
 	n := 2

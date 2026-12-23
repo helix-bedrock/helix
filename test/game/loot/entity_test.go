@@ -1,10 +1,11 @@
-package loot
+package loot_test
 
 import (
 	"math/rand/v2"
 	"testing"
 
 	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/helix/game/loot"
 )
 
 type testRandom struct{ r *rand.Rand }
@@ -13,11 +14,11 @@ func (t testRandom) Intn(n int32) int32 { return t.r.Int32N(n) }
 func (t testRandom) Float() float32     { return t.r.Float32() }
 
 func TestEntityTables(t *testing.T) {
-	tb, err := NewEntityTables()
+	tb, err := loot.NewEntityTables()
 	if err != nil {
 		t.Fatal(err)
 	}
-	c := &EntityContext{Random: testRandom{rand.New(rand.NewPCG(1, 2))}, Difficulty: 3, Special: 1, KillerPlayer: true}
+	c := &loot.EntityContext{Random: testRandom{rand.New(rand.NewPCG(1, 2))}, Difficulty: 3, Special: 1, KillerPlayer: true}
 	bows := 0
 	for range 50 {
 		for _, d := range tb.Roll("loot_tables/entities/skeleton_gear.json", c, nil) {
@@ -37,19 +38,19 @@ func TestEntityTables(t *testing.T) {
 // TestExplorationMap checks that a camp's map leads where the opener's biome says, and
 // anywhere without an opener.
 func TestExplorationMap(t *testing.T) {
-	c := &EntityContext{Random: testRandom{rand.New(rand.NewPCG(1, 2))}}
-	k := condition{Condition: "biome_has_tag", Tag: "birch", Operator: "!="}
-	if !k.applies(c) {
+	c := &loot.EntityContext{Random: testRandom{rand.New(rand.NewPCG(1, 2))}}
+	k := loot.Condition{Condition: "biome_has_tag", Tag: "birch", Operator: "!="}
+	if !k.Applies(c) {
 		t.Error("the condition stopped a roll without an opener")
 	}
 	c.BiomeHasTag = func(tag string) bool { return tag == "birch" }
-	if k.applies(c) {
+	if k.Applies(c) {
 		t.Error("!= let its own biome through")
 	}
-	if k.Operator = "=="; !k.applies(c) {
+	if k.Operator = "=="; !k.Applies(c) {
 		t.Error("== stopped its own biome")
 	}
-	tb, err := NewEntityTables()
+	tb, err := loot.NewEntityTables()
 	if err != nil {
 		t.Fatal(err)
 	}
