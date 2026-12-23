@@ -15,6 +15,7 @@ import (
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/redstone"
 	"github.com/helix-bedrock/world/cube"
+	"github.com/helix-bedrock/world/mcdb"
 	"github.com/helix-bedrock/world/nbtkey"
 )
 
@@ -125,6 +126,8 @@ type pistonEntity struct {
 	// pushed is if this sticky piston was last moved by a plain one that faces it, pulled if a
 	// piston this plain one pushed has pulled it back. Neither is saved, as BDS.
 	pushed, pulled bool
+	// cut is if the last look at what moves came to a chunk that is not loaded.
+	cut bool
 }
 
 // SaveData is the piston as BDS saves it.
@@ -485,6 +488,12 @@ func (e *pistonEntity) change(r *world.Region, pos cube.Pos, block uint32, dir p
 		// over, so the guard hears of it before anything changes.
 		back := dir.opposite()
 		pull := e.sticky && e.collect(r, pos, front.Side(pistonFaces[dir]), dir, back)
+		if e.sticky && e.cut {
+			// It waits for the rest to load, as after a start, rather than leave behind what
+			// it holds: a piston of BDS never ticks before the chunks around it are loaded.
+			e.stayOut()
+			return false
+		}
 		if !pull {
 			e.attached, e.breaks = e.attached[:0], e.breaks[:0]
 		}
@@ -532,7 +541,7 @@ func (e *pistonEntity) ask(r *world.Region, pos cube.Pos, kind ChangeKind, dir p
 // the piston points, so one that is pulled was not reached along the move: a block that
 // cannot move, or one that only moves when pushed straight, is then just left behind.
 func (e *pistonEntity) collect(r *world.Region, pos, at cube.Pos, reached, move pistonFacing) bool {
-	e.attached, e.breaks = e.attached[:0], e.breaks[:0]
+	e.attached, e.breaks, e.cut = e.attached[:0], e.breaks[:0], false
 	if !e.walk(r, pos, at, reached, move) {
 		return false
 	}
@@ -551,6 +560,8 @@ func (e *pistonEntity) walk(r *world.Region, pos, at cube.Pos, reached, move pis
 	}
 	block, ok := r.Block(at, 0)
 	if !ok {
+		e.cut = true
+		r.Reach(mcdb.ChunkPos{int32(at[0] >> 4), int32(at[2] >> 4)}) //nolint:gosec // block X and Z fit int32 chunks
 		return false
 	}
 	pulling := e.state == pistonRetracting

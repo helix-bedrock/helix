@@ -98,7 +98,7 @@ func pistonScene() midway {
 // TestRestartPistons stops the server at each tick of a piston's push and pull: every block carried arrives with what it holds.
 func TestRestartPistons(t *testing.T) {
 	t.Parallel()
-	restartMidway(t, pistonScene(), 40, 3, 4, 5, 6)
+	restartMidway(t, pistonScene(), 40, 1, 2, 3, 4, 5, 6)
 }
 
 // restartMidway compares the scene after settled ticks with it stopped after each of stops ticks and started again.
