@@ -262,5 +262,11 @@ func handleLecternUpdate(p *Player, pk *packet.LecternUpdate) {
 	if d.Dot(d) > chestViewRange*chestViewRange {
 		return
 	}
-	l.SetPage(r, pos, int32(pk.Page))
+	page := int32(pk.Page)
+	if page > 0 && page >= l.pages {
+		// Helix's own rule, beyond BDS: no page past the book's end, whose comparator signal would
+		// have no bound.
+		return
+	}
+	l.SetPage(r, pos, page)
 }
