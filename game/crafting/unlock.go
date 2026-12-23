@@ -72,6 +72,10 @@ func newUnlocks(pk *packet.CraftingData) *Unlocks {
 		r := &pk.ShapelessRecipes[i]
 		add(r.RecipeID, r.RecipeNetworkID, r.UnlockRequirement, r.Output)
 	}
+	for i := range pk.UserDataShapelessRecipes {
+		r := &pk.UserDataShapelessRecipes[i]
+		add(r.RecipeID, r.RecipeNetworkID, r.UnlockRequirement, r.Output)
+	}
 	slices.SortStableFunc(list, func(a, b unlockSource) int { return cmp.Compare(a.netID, b.netID) })
 	u := &Unlocks{index: make(map[string]int32, len(list)), byName: map[string][]unlockItem{}, byTag: map[string][]int32{}, byOutput: map[outputItem][]int32{}}
 	for i := range list {

@@ -35,6 +35,9 @@ type craftState struct {
 	// anywhere are the ingredients an auto craft must consume.
 	anywhere []expectedAnywhere
 	consumed bool
+	// used are the items an auto craft has consumed so far, kept only for a recipe whose
+	// result takes over their data.
+	used []ItemStack
 	// results are the items the craft makes.
 	results []craftResult
 	// after is what the craft does once the whole request has passed.
@@ -266,6 +269,9 @@ func (p *Player) startResults(r *crafting.Recipe, auto bool) uint8 {
 	for _, out := range r.Output {
 		results = append(results, itemFromNetwork(p.s.reg, out))
 	}
+	if status := p.keepCraftData(r, results); status != protocol.ItemStackResponseStatusOK {
+		return status
+	}
 	if g := p.s.game; g.craftEv.Has() {
 		before := slices.Clone(results)
 		e := CraftEvent{Player: p, Recipe: r, Times: c.times, Auto: auto, Results: results}
@@ -417,6 +423,9 @@ func (p *Player) consumedAnywhere(src slotRef, used ItemStack) uint8 {
 			if e.left >= int32(used.Count) {
 				e.left -= int32(used.Count)
 				c.consumed = true
+				if c.waiting != nil && c.waiting.KeepsData {
+					c.used = append(c.used, used)
+				}
 				return protocol.ItemStackResponseStatusOK
 			}
 		}
@@ -452,5 +461,69 @@ func (p *Player) finishCraft() uint8 {
 	if c.trade != nil && !c.trade.done() {
 		return protocol.ItemStackResponseStatusExpectedItemSlotNotFullyConsumed
 	}
+	return protocol.ItemStackResponseStatusOK
+}
+
+// them: the result takes over all the data of the shulker box or storage item (a bundle) in
+// the grid, so what it holds and its name stay. Other items such recipes take, a harness or
+// a cushion, hand on nothing.
+
+// handsOnData reports whether a recipe that keeps an item's data takes it from this item.
+func (s *Host) handsOnData(it ItemStack) bool {
+	return !it.Empty() && (isShulkerBox(it.Name) || s.storageItem(it))
+}
+
+// keepData puts the data of the inputs' box or bundle on a recipe's results. False means the
+// inputs do not all hold the same, so that several crafts at once would make one item's
+// contents twice and lose another's: Helix's own rule, beyond BDS, which copies the last.
+func (s *Host) keepData(results, inputs []ItemStack) bool {
+	var from ItemStack
+	for _, it := range inputs {
+		if !s.handsOnData(it) {
+			continue
+		}
+		if !from.Empty() && (!from.stacksWith(it) || len(from.stored) != 0 || len(it.stored) != 0) {
+			return false
+		}
+		from = it
+	}
+	if from.Empty() {
+		return true
+	}
+	for i := range results {
+		out := &results[i]
+		if len(from.Tag) != 0 {
+			out.Tag = cloneTag(from.Tag)
+		}
+		// The new item gets a container ID of its own once it is in a slot.
+		out.stored, out.storedWeight, out.storageID = from.stored, from.storedWeight, 0
+	}
+	return true
+}
+
+// keepCraftData is keepData for a player's craft: from the grid, or from what the recipe
+// book's craft has consumed, which must then be everything it needs.
+func (p *Player) keepCraftData(r *crafting.Recipe, results []ItemStack) uint8 {
+	if !r.KeepsData {
+		return protocol.ItemStackResponseStatusOK
+	}
+	st := &p.requests
+	c := &st.craft
+	inputs := c.used
+	if !c.auto {
+		for _, e := range c.slots {
+			inputs = append(inputs, e.item)
+		}
+	}
+	for _, e := range c.anywhere {
+		if e.left != 0 {
+			return protocol.ItemStackResponseStatusExpectedAnywhereItemNotFullyConsumed
+		}
+	}
+	if !p.s.keepData(results, inputs) {
+		return protocol.ItemStackResponseStatusInvalidCraftRequest
+	}
+	// The client works out the plain result, so it is sent the item the server made.
+	st.refresh = true
 	return protocol.ItemStackResponseStatusOK
 }

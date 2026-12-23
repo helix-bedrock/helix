@@ -93,6 +93,9 @@ type Recipe struct {
 	Mirrored bool
 	Input    []Ingredient
 	Output   []protocol.ItemStack
+	// KeepsData says the result takes over the data of the item it is made from: what a
+	// dyed shulker box or bundle holds, and its name.
+	KeepsData bool
 }
 
 // Large reports whether the recipe does not fit the player's own small grid, by
@@ -201,11 +204,12 @@ type Table struct {
 // smeltBlocks are the blocks whose recipes take one item, looked up by that item.
 var smeltBlocks = map[string]bool{"furnace": true, "blast_furnace": true, "smoker": true, "campfire": true, "soul_campfire": true}
 
-// NewTable reads the shaped and shapeless recipes of a packet. The rest of the packet
+// NewTable reads the shaped and shapeless recipes of a packet, those that keep an item's
+// data included. The rest of the packet
 // is what other screens or special rules use, so it is not in the table.
 func NewTable(pk *packet.CraftingData) *Table {
 	t := &Table{
-		source: pk, recipes: make(map[uint32]*Recipe, len(pk.ShapedRecipes)+len(pk.ShapelessRecipes)),
+		source: pk, recipes: make(map[uint32]*Recipe, len(pk.ShapedRecipes)+len(pk.ShapelessRecipes)+len(pk.UserDataShapelessRecipes)),
 		smithing: make(map[uint32]*SmithingRecipe, len(pk.SmithingTransformRecipes)),
 		special:  make(map[uint32]uuid.UUID, len(pk.MultiRecipes)),
 		made:     make(map[int32][]*Recipe),
@@ -232,6 +236,12 @@ func NewTable(pk *packet.CraftingData) *Table {
 			Input: ingredients(r.Input), Output: r.Output,
 		}
 		t.addMade(t.recipes[r.RecipeNetworkID])
+	}
+	for _, r := range pk.UserDataShapelessRecipes {
+		t.recipes[r.RecipeNetworkID] = &Recipe{
+			ID: r.RecipeID, NetworkID: r.RecipeNetworkID, Block: r.Block,
+			Input: ingredients(r.Input), Output: r.Output, KeepsData: true,
+		}
 	}
 	for _, r := range pk.ShapelessRecipes {
 		rec := &Recipe{

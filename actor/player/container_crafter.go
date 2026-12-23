@@ -194,8 +194,15 @@ func (c *Chest) craft(r *world.Region, pos cube.Pos, block uint32) {
 	face := s.crafterFace(block)
 	to := s.chestAt(r, pos.Side(face))
 	results := make([]ItemStack, 0, len(recipe.Output))
+	made := make([]ItemStack, 0, len(recipe.Output))
 	for _, out := range recipe.Output {
-		left := s.freshStack(itemFromNetwork(s.reg, out))
+		made = append(made, itemFromNetwork(s.reg, out))
+	}
+	if recipe.KeepsData {
+		s.keepData(made, c.items[:crafterSize])
+	}
+	for _, out := range made {
+		left := s.freshStack(out)
 		for to != nil && !to.ender && !left.Empty() && to.takeOne(r, c.holder(), left) {
 			left.Count--
 		}

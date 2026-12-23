@@ -101,6 +101,7 @@ The full notes for each part (API names, what is assumed, what differs from BDS)
 - 🧪 Explorer maps from loot chests and cartographers: search for the structure, marker and biome preview as BDS
 - ✅ Crafting in the inventory and on the crafting table, and from the recipe book
 - 🟡 Special recipes: shields with banners and repairs are built; fireworks, map copies, banner copies and the rest are not
+- 🧪 Recipes that keep an item's data: dyed shulker boxes and bundles keep their contents and name (by hand, recipe book and crafter); dyed harnesses and cushions keep nothing, as in BDS
 - 🧪 Repairing two items in the crafting grid
 - ✅ Smithing tables: upgrades and armour trims
 - ⬜ Stonecutter, cartography table, brewing stand
@@ -731,7 +732,7 @@ commits.
   one, by hand and from the recipe book, with `OnCraft` to change the results or refuse. Recipes come from the
   `CraftingData` packet, so plugins change them through `Registry.Crafting`. A player's unlocked recipes are
   `actor/player/item_recipeunlock.go`; `doLimitedCrafting` refuses locked ones. Not done yet: BDS's 14 special recipes (fireworks,
-  map copies, banner copies...; the shield and banner one and the repair one are built), the 1,456 recipes that keep an item's data (dyeing bundles and such), and the
+  map copies, banner copies...; the shield and banner one and the repair one are built), and the
   other screens (furnace, stonecutter...). **Smithing tables** work for every BDS recipe, upgrades and armour trims, with a
   plugin API: `Registry.EditSmithing` and `Setup.EditSmithing` clear, remove or change recipes (`Clear`, `Remove`,
   `RemoveFor`, `Set`), and `OnSmith` changes or refuses one use; `Setup.EditTrims` and `Registry.Trims` change the
