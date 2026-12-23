@@ -9,8 +9,6 @@ import (
 	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
-
-	"github.com/helix-bedrock/helix-data/blockname"
 )
 
 // Game events (vibrations) as BDS 1.26.60: the GameEvent table (initializer: an ID and
@@ -212,16 +210,8 @@ func (p *Player) trackVibrations(r *world.Region, m *MoveInfo) {
 	p.s.postGameEvent(r, gameEventEntityMove, feet, p, 0, false)
 }
 
-// heldInPlace reports the blocks BDS counts like ground for movement vibrations: scaffolding,
-// powder snow and cobwebs at the feet.
+// heldInPlace reports whether the block at the feet counts like ground for movement vibrations.
 func (p *Player) heldInPlace(r *world.Region, feet mgl32.Vec3) bool {
 	b, ok := r.Block(world.BlockAt(feet), 0)
-	if !ok {
-		return false
-	}
-	switch p.s.reg.Blocks.Name(b) {
-	case blockname.Scaffolding, blockname.PowderSnow, blockname.Web:
-		return true
-	}
-	return false
+	return ok && shape.HoldsFeet(p.s.reg.Blocks.Name(b))
 }

@@ -585,8 +585,7 @@ func (m *Mob) Shoot(_ *mob.Mob, target behavior.ID, def string, aux int32, power
 	if def == entityname.ThrownTrident {
 		// A mob's trident carries no item; BDS's pickup item is then a plain
 		// trident, and it stops when it hurts, as a player's does.
-		pr.item = ItemStack{Name: itemname.Trident, Count: 1}
-		pr.trident = &tridentState{}
+		pr.carryTrident(ItemStack{Name: itemname.Trident})
 	}
 	if !pr.launch(r) {
 		return

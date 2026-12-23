@@ -4,7 +4,6 @@ import (
 	"math"
 
 	"github.com/helix-bedrock/protocol"
-	"github.com/helix-bedrock/world/cube"
 
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/itemname"
@@ -127,24 +126,8 @@ func (p *Player) freezeImmuneWorn() bool {
 	return false
 }
 
-// inPowderSnow reports powder snow in any block the player's box touches, the box shrunk by
-// 0.001 on each side as BDS does.
+// inPowderSnow reports powder snow in any block the player's box is in.
 func (p *Player) inPowderSnow() bool {
-	r := p.entity.Region()
 	lo, hi := p.bodyBox()
-	const in = 0.001
-	minX, maxX := int(floorInt(lo[0]+in)), int(floorInt(hi[0]-in))
-	minY, maxY := int(floorInt(lo[1]+in)), int(floorInt(hi[1]-in))
-	minZ, maxZ := int(floorInt(lo[2]+in)), int(floorInt(hi[2]-in))
-	blocks := p.s.reg.Blocks
-	for x := minX; x <= maxX; x++ {
-		for y := minY; y <= maxY; y++ {
-			for z := minZ; z <= maxZ; z++ {
-				if b, ok := r.Block(cube.Pos{x, y, z}, 0); ok && blocks.Name(b) == blockname.PowderSnow {
-					return true
-				}
-			}
-		}
-	}
-	return false
+	return p.s.shapes().Inside(p.entity.Region(), lo, hi, blockname.PowderSnow)
 }

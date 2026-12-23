@@ -6,7 +6,7 @@ import (
 	"github.com/helix-bedrock/entity/path"
 	"github.com/helix-bedrock/entity/physics"
 
-	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix/block/shape"
 )
 
 // Movement game events (minecraft:game_event_movement_tracking), as BDS 1.21.3 posts them
@@ -54,8 +54,8 @@ func (m *Mob) trackMovement() {
 	feet := m.v.blocks.Physics(m.v.block(blockOf(pos), 0))
 	name := m.rt.Blocks.reg.Name(m.v.block(blockOf(pos), 0))
 	climb := feet.Climbable
-	sticky := name == blockname.PowderSnow || name == blockname.Web || name == blockname.Scaffolding
-	if !m.body.OnGround && !liquid && !climb && !sticky {
+	held := shape.HoldsFeet(name)
+	if !m.body.OnGround && !liquid && !climb && !held {
 		if tick := m.ticks; tick >= t.nextFlap {
 			t.nextFlap = tick + moveTrackFlapTick
 			if cfg.EmitFlap {
@@ -65,7 +65,7 @@ func (m *Mob) trackMovement() {
 		return
 	}
 	var up float32
-	if liquid || climb || sticky {
+	if liquid || climb || held {
 		up = moveTrackScale
 	}
 	dx, dy, dz := pos.X-t.last.X, pos.Y-t.last.Y, pos.Z-t.last.Z

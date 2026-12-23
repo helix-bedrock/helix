@@ -57,6 +57,27 @@ func CellsIn(lo, hi mgl32.Vec3) (from, to cube.Pos) {
 	return world.BlockAt(lo.Add(shrink)), world.BlockAt(hi.Sub(shrink))
 }
 
+// HoldsFeet reports whether BDS counts moving with the feet in the block called name as moving on
+// the ground (its movement vibrations): scaffolding, powder snow and cobwebs.
+func HoldsFeet(name string) bool {
+	return name == blockname.Scaffolding || name == blockname.PowderSnow || name == blockname.Web
+}
+
+// Inside reports whether any block the box lo..hi is in (see [CellsIn]) is called name.
+func (s Shapes) Inside(r *world.Region, lo, hi mgl32.Vec3, name string) bool {
+	from, to := CellsIn(lo, hi)
+	for x := from[0]; x <= to[0]; x++ {
+		for y := from[1]; y <= to[1]; y++ {
+			for z := from[2]; z <= to[2]; z++ {
+				if b, ok := r.Block(cube.Pos{x, y, z}, 0); ok && s.Blocks.Name(b) == name {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+
 // The slowdowns of the blocks that hold back whatever is inside them: what is left of a move on
 // each axis (x, y, z), a share. The mover stops after it.
 var (
