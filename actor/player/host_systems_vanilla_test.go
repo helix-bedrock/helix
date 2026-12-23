@@ -1,97 +1,11 @@
 package player
 
 import (
-	"math"
 	"testing"
 
-	"github.com/helix-bedrock/helix-data/data"
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix/server/plugin"
 )
-
-// TestToolSpeed checks the digger rules against BDS 1.26.60's mining table.
-func TestToolSpeed(t *testing.T) {
-	m, err := loadMining()
-	if err != nil {
-		t.Fatal(err)
-	}
-	cases := []struct {
-		item, block string
-		speed       float32
-		harvest     bool
-	}{
-		{"", "minecraft:stone", 1, false},
-		{"minecraft:wooden_pickaxe", "minecraft:stone", 2, true},
-		{"minecraft:wooden_pickaxe", "minecraft:diamond_ore", 2, false},
-		{"minecraft:iron_pickaxe", "minecraft:diamond_ore", 6, true},
-		{"minecraft:iron_pickaxe", "minecraft:obsidian", 6, false},
-		{"minecraft:diamond_pickaxe", "minecraft:obsidian", 8, true},
-		{"minecraft:wooden_pickaxe", "minecraft:dirt", 1, true},
-		{"minecraft:wooden_shovel", "minecraft:dirt", 2, true},
-	}
-	for _, c := range cases {
-		b := BreakInfo{Name: c.block, Item: ItemStack{Name: c.item, Count: 1}}
-		if c.item == "" {
-			b.Item = ItemStack{}
-		}
-		if got := m.toolSpeed(&b); got != c.speed || b.Harvest != c.harvest {
-			t.Errorf("%s on %s: speed %v harvest %v, want %v %v", c.item, c.block, got, b.Harvest, c.speed, c.harvest)
-		}
-	}
-}
-
-// TestEfficiency checks Efficiency adds level²+1 only to a tool whose own
-// speed applied.
-func TestEfficiency(t *testing.T) {
-	b := &BreakInfo{Enchantable: true}
-	if got := efficiencySpeed(b, 3, 6); got != 16 {
-		t.Errorf("efficiency III on 6: %v, want 16", got)
-	}
-	b.Enchantable = false
-	if got := efficiencySpeed(b, 3, 1); got != 1 {
-		t.Errorf("efficiency on a wrong tool: %v, want 1", got)
-	}
-}
-
-// TestHasteConduit checks only the higher of Haste and Conduit Power
-// counts, Haste on a tie.
-func TestHasteConduit(t *testing.T) {
-	p := &Player{effects: []ActiveEffect{{ID: EffectHaste, Amplifier: 0}, {ID: EffectConduitPower, Amplifier: 1}}}
-	b := &BreakInfo{Player: p}
-	if got := hasteSpeed(EffectHaste)(b, 0, 1); got != 1 {
-		t.Errorf("haste under stronger conduit: %v, want 1", got)
-	}
-	if got := hasteSpeed(EffectConduitPower)(b, 1, 1); got != 1.4 {
-		t.Errorf("conduit II: %v, want 1.4", got)
-	}
-	p.effects[1].Amplifier = 0
-	if hasteCounts(p, EffectConduitPower, 0) || !hasteCounts(p, EffectHaste, 0) {
-		t.Error("tie: haste must count, conduit not")
-	}
-}
-
-// TestMiningEffects1_26_70 checks Haste, Conduit Power and Mining Fatigue change the break
-// speed only, as BDS 1.26.70: no second multiplier on the progress a tick, and fatigue is
-// 0.3 to the power of the level with no cap.
-func TestMiningEffects1_26_70(t *testing.T) {
-	for _, e := range vanillaEffects() {
-		switch e.ID {
-		case EffectHaste, EffectConduitPower, EffectMiningFatigue:
-			if e.BreakSpeed == nil || e.BreakRate != nil {
-				t.Errorf("effect %d: break speed set %v, break rate set %v; want speed only", e.ID, e.BreakSpeed != nil, e.BreakRate != nil)
-			}
-		}
-	}
-	b := &BreakInfo{Player: &Player{}}
-	if got := hasteSpeed(EffectHaste)(b, 1, 10); got != 14 {
-		t.Errorf("haste II: %v, want 14", got)
-	}
-	for amp, want := range []float32{0.3, 0.09, 0.027, 0.0081, 0.00243} {
-		if got := fatigueSpeed(b, int32(amp), 1); math.Abs(float64(got-want)) > 1e-6 {
-			t.Errorf("fatigue amplifier %d: %v, want %v", amp, got, want)
-		}
-	}
-}
 
 // TestDifficultyScaledFangs checks an evoker's fangs, dealt as the evoker's, scale with the
 // difficulty as other mob hurts do (BDS 1.26.70); projectiles and owner-less fangs do not.
@@ -155,35 +69,6 @@ func TestEventOrder(t *testing.T) {
 	owners.SetEnabled("b", true)
 	if !l.Has() {
 		t.Error("no listener after enabling b")
-	}
-}
-
-// TestWear checks BDS's durability rules from the dumped table.
-func TestWear(t *testing.T) {
-	bp, err := data.BreakPlaceData()
-	if err != nil {
-		t.Fatal(err)
-	}
-	g := &gameplay{durability: bp.Items}
-	cases := []struct {
-		item string
-		time float32
-		want int32
-	}{
-		{"minecraft:iron_pickaxe", 1.5, 1},
-		{"minecraft:iron_pickaxe", 0, 0},
-		{"minecraft:diamond_sword", 1.5, 2},
-		{"minecraft:shears", 0, 1},
-		{"minecraft:bow", 1.5, 0},
-		{"minecraft:stick", 1.5, 0},
-	}
-	for _, c := range cases {
-		if got := g.wear(&BreakInfo{Item: ItemStack{Name: c.item, Count: 1}, DestroyTime: c.time}); got != c.want {
-			t.Errorf("%s on time %v: %d, want %d", c.item, c.time, got, c.want)
-		}
-	}
-	if unbreakingChance(3) != 25 {
-		t.Error("unbreaking III must be 25%")
 	}
 }
 

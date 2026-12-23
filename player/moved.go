@@ -3358,6 +3358,9 @@ const TuneBurnSaturation = moved.TuneBurnSaturation
 // TuneByName is player.TuneByName.
 func TuneByName(a0 string) (moved.Tune, bool) { return moved.TuneByName(a0) }
 
+// TuneCount is player.TuneCount.
+const TuneCount = moved.TuneCount
+
 // TuneCritMultiplier is player.TuneCritMultiplier.
 const TuneCritMultiplier = moved.TuneCritMultiplier
 

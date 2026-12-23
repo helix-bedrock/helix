@@ -99,6 +99,7 @@ func InsidePlayer(k inside.Key, st Start) (*Player, error) {
 	s.tuning, s.foods = newTuningOver(s.game.tuning), foodTable(st.Registry.Items)
 	setup.Owners().OnChange(s.game.refreshPlugins)
 	setup.Owners().OnChange(s.tuning.server.Refresh)
+	setup.freeze()
 	if st.Fire {
 		support, err := attach.New(st.Registry.Blocks)
 		if err != nil {
@@ -198,6 +199,10 @@ type Inside struct {
 	Name *string
 	// DropAll throws out what the player loses by dying.
 	DropAll func()
+	// TickSpawnHold is the part of the player's tick for the chunks around its own spawn point, and SpawnHold holds
+	// them, nil for none.
+	TickSpawnHold func()
+	SpawnHold     func() *world.AreaHold
 	// Lunge is the enchantment Lunge of that level after a jab of the player's spear.
 	Lunge func(r *world.Region, level int32)
 }
@@ -259,6 +264,7 @@ func InsideOf(k inside.Key, p *Player) *Inside {
 		StackRequest: p.stackRequest, Cursor: func() ItemStack { return p.inventory.ui[cursorSlot] },
 
 		Name: &p.name, DropAll: p.dropAllOnDeath, Lunge: p.lunge,
+		TickSpawnHold: p.tickSpawnHold, SpawnHold: func() *world.AreaHold { return p.spawnHold },
 	}
 }
 
@@ -276,6 +282,9 @@ type HostInside struct {
 	// stop ends it. SetOnline makes ps the players online, after StartGlobal.
 	StartGlobal func(panicked func(v any, stack []byte)) (stop func())
 	SetOnline   func(ps ...*Player)
+	// QueueGlobal keeps what Global listeners are to hear, in place of StartGlobal: tick runs what was handed over so
+	// far, as one tick of the global owner does.
+	QueueGlobal func() (tick func())
 	// Adopt makes a player of another host one of this host's.
 	Adopt func(p *Player)
 	// Enter puts an adopted player in d at pos with chunk zones, as one with a client, so it goes to another
@@ -287,6 +296,13 @@ type HostInside struct {
 	Rules func() *gamerule.Rules
 	// Systems are the steps of the game as the listeners left them.
 	Systems func() *Systems
+	// GlobalSimulates reports whether the global loop simulates now, counting one of its ticks, and ClockPaused
+	// whether clients are told that the clock stands still.
+	GlobalSimulates, ClockPaused func() bool
+	// RayBlocked reports whether a block is in an explosion's way from one place to another, and Exposure the
+	// share of a box that one at that place reaches.
+	RayBlocked func(r *world.Region, from, to mgl32.Vec3) bool
+	Exposure   func(r *world.Region, at, lo, hi mgl32.Vec3) float32
 	// NewBoat makes a boat that is not in the world, and LoadBoat loads one a chunk saved at feet, with extra
 	// beside its place and type; nil if none came.
 	NewBoat  func(wood int32, chest bool) *Boat
@@ -322,9 +338,10 @@ func InsideHost(k inside.Key, s *Host) *HostInside {
 			return s.global.close
 		},
 		SetOnline: func(ps ...*Player) { s.global.list.Store(&ps) },
-		Adopt:     func(p *Player) { p.s = s }, LoadEntity: s.loadEntity,
+		Adopt:     func(p *Player) { p.s = s }, LoadEntity: s.loadEntity, QueueGlobal: s.queueGlobalForTest,
 		Enter: s.enterForTest, FreeMoves: func() { s.handlers.movement = applyMovement }, Rules: s.ruleSet.Load,
-		Systems: func() *Systems { return &s.game.sys },
+		Systems:         func() *Systems { return &s.game.sys },
+		GlobalSimulates: s.globalSimulates, ClockPaused: s.clockPaused, RayBlocked: s.rayBlocked, Exposure: s.exposure,
 		NewBoat: s.newBoat, LoadBoat: s.loadBoatForTest, Shapes: s.shapes,
 		ProjectileSpec: s.projectileSpec, NewProjectile: s.newProjectile,
 		TickVillages: func(r *world.Region, pos mcdb.ChunkPos) { s.villages.chunkTick(r, pos) },
@@ -333,6 +350,19 @@ func InsideHost(k inside.Key, s *Host) *HostInside {
 		PlayerInVillage: func(r *world.Region, from path.Pos, dist, border int32) bool {
 			return (&spawnWorld{s: s, r: r, d: r.Dimension()}).PlayerInVillage(from, dist, border)
 		},
+	}
+}
+
+// queueGlobalForTest is HostInside.QueueGlobal.
+func (s *Host) queueGlobalForTest() (tick func()) {
+	var waiting []func()
+	s.game.toGlobal.start(func(fn func()) { waiting = append(waiting, fn) })
+	return func() {
+		now := waiting
+		waiting = nil
+		for _, fn := range now {
+			fn()
+		}
 	}
 }
 

@@ -147,7 +147,8 @@ const (
 	TuneGrindstoneBonusShare
 	TuneGrindstoneXPScale
 
-	tuneCount
+	// TuneCount is how many Tunes there are; every number from 0 below it is one.
+	TuneCount
 )
 
 // tuneSpec is one Tune's name and vanilla value (BDS 1.26.60).
@@ -158,7 +159,7 @@ type tuneSpec struct {
 
 // tuneSpecs are the Tunes. The exhaustion costs are the player definition's, read at
 // boot; the ones here are only what a Host without a Setup sees.
-var tuneSpecs = [tuneCount]tuneSpec{
+var tuneSpecs = [TuneCount]tuneSpec{
 	TuneExhaustHeal:          {name: "exhaust_heal"},
 	TuneExhaustJump:          {name: "exhaust_jump"},
 	TuneExhaustSprintJump:    {name: "exhaust_sprint_jump"},
@@ -233,7 +234,7 @@ var tuneSpecs = [tuneCount]tuneSpec{
 }
 
 // tuneTable is one value per Tune.
-type tuneTable [tuneCount]float32
+type tuneTable [TuneCount]float32
 
 // vanillaTuning is every Tune's vanilla value, with the exhaustion costs ex.
 func vanillaTuning(ex exhaustionValues) tuneTable {
@@ -274,7 +275,7 @@ func TuneByName(name string) (Tune, bool) {
 	return 0, false
 }
 
-func (t Tune) valid() bool { return t >= 0 && t < tuneCount }
+func (t Tune) valid() bool { return t >= 0 && t < TuneCount }
 
 // tunable reports whether v may be set as t's value: not a number or infinity would
 // spread into health and packets.
@@ -304,7 +305,7 @@ func (s *Setup) Tuning(t Tune) float32 {
 
 // serverTuning is the values the server has over the defaults.
 type serverTuning struct {
-	set    [tuneCount]bool
+	set    [TuneCount]bool
 	values tuneTable
 }
 
@@ -374,8 +375,8 @@ func (s *Host) ClearTuning(by *plugin.Owner, t Tune) {
 // ClearAllTuning puts every Tune back to its default. by is as for SetTuning. Runs: anywhere.
 func (s *Host) ClearAllTuning(by *plugin.Owner) {
 	s.tuning.server.Change(by, func(*serverTuning) []plugin.Edit[serverTuning] {
-		edits := make([]plugin.Edit[serverTuning], tuneCount)
-		for t := range tuneCount {
+		edits := make([]plugin.Edit[serverTuning], TuneCount)
+		for t := range TuneCount {
 			edits[t] = plugin.Edit[serverTuning]{Key: t, Apply: func(o *serverTuning) { o.set[t] = false }}
 		}
 		return edits
@@ -384,7 +385,7 @@ func (s *Host) ClearAllTuning(by *plugin.Owner) {
 
 // playerTuning is the values a player has of its own.
 type playerTuning struct {
-	set    [tuneCount]bool
+	set    [TuneCount]bool
 	values tuneTable
 }
 
