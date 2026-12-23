@@ -221,7 +221,7 @@ func (r *Region) startEncodes() {
 		// Unloaded since: its save is on the way, and the load comes after it.
 		c.encoding = false
 		if r.d.waitedFor(c.pos) {
-			r.d.poolLoad(c.pos, prioView, 0)
+			r.d.poolLoad(c.pos, prioView, nil)
 		}
 	}
 	clear(r.encodes)

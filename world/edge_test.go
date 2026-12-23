@@ -187,7 +187,7 @@ func chunkReport(d *Dimension, v *Viewer, want []mcdb.ChunkPos) string {
 				c, loaded := r.chunks[pos]
 				d.loadMu.Lock()
 				fmt.Fprintf(&b, "\n  %v %s: owned %v, loaded %v, holds %d, loading %v, awaiting %d, waiters %d, pending %v, viewer waits %v, has it %v",
-					pos, what, r.owns(pos), loaded, r.holds[pos], r.loading[pos], len(r.awaiting[pos]), len(d.waiters[pos]), d.pending[pos],
+					pos, what, r.owns(pos), loaded, r.holds[pos], r.loading[pos] != nil, len(r.awaiting[pos]), len(d.waiters[pos]), d.pending[pos],
 					v.waiting[pos], v.held[pos])
 				d.loadMu.Unlock()
 				if c != nil {
