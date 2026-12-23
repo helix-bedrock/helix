@@ -53,7 +53,8 @@ file you touch before changing it, and update its entry when behaviour changes.
 - `game/`: game-wide systems: `daytime`, `weather`, `village`, `loot`,
   `crafting`, `portal`, `direction`, `effect` (mob effects), `gamerule`,
   `particle`, `ride` (seats and riders), `scoreboard`, `tickingarea`, `structure`
-  (how a placed structure turns, mirrors and keeps cells), `item` (names shown for items).
+  (how a placed structure turns, mirrors and keeps cells), `item` (names shown for items),
+  `endfight` (the dragon fight, exit portal and gateway ring; above `actor/player`).
 - `server/`: plumbing: `network` (NetherNet/RakNet transports, login steps in
   BDS order), `registry` (boot `Setup`, frozen tables, `Vanilla` loads
   helix-data), `plugin` (who registered what), `task` (scheduler), `chat`,
@@ -85,7 +86,7 @@ code broke when they were written are in `test/layout/debt.txt`: an entry may sh
 removed, never grow or be added. Fix what you touch.
 
 - **Imports only go down.** A package imports its own layer or a lower one. Layers, top down:
-  9 `cmd/*`, `debug/sim`, `test`; 8 root; 7 `command/vanilla`, `server/chat`; 6 `actor/player`;
+  9 `cmd/*`, `debug/sim`, `test`; 8 root; 7 `command/vanilla`, `server/chat`, `game/endfight`; 6 `actor/player`;
   5 `actor/mob`; 4 `block/*`, `game/{portal,ride,village,weather,structure,item}`,
   `actor/{vehicle,projectile}`; 3 `world`, `world/generator`; 2 `server/registry`; 1 the rest of `game/*`,
   `command`, `server/*`, `debug/memwatch`, `internal/inside` (these never import `world` or the registry). A new

@@ -28,6 +28,7 @@ import (
 	"github.com/helix-bedrock/helix/command"
 	"github.com/helix-bedrock/helix/command/vanilla"
 	"github.com/helix-bedrock/helix/game/daytime"
+	"github.com/helix-bedrock/helix/game/endfight"
 	"github.com/helix-bedrock/helix/game/gamerule"
 	"github.com/helix-bedrock/helix/game/portal"
 	"github.com/helix-bedrock/helix/game/scoreboard"
@@ -39,6 +40,7 @@ import (
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/auth"
 	"github.com/helix-bedrock/protocol/packet"
+	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/hxdb"
 	"github.com/helix-bedrock/world/mcdb"
 )
@@ -81,22 +83,8 @@ type Server struct {
 	portals     *portal.Portals
 	// board is the world's scoreboard, loaded with the world and saved with level.dat.
 	board *scoreboard.Board
-	// endGen is the End's generator; endPodium is set once its exit portal was
-	// looked at this run.
-	endGen    world.Generator
-	endPodium atomic.Bool
-	// dragonFightMu keeps the End's level key read, changed and written by one at a time.
-	dragonFightMu sync.Mutex
-	// dragonArea keeps the chunks the fight's dragon flies over loaded while it lives
-	// (dragonAreaRadius); nil while there is no live dragon. Guarded by dragonFightMu.
-	dragonArea *world.Ticket
-	// respawnMu guards respawn; taken before dragonFightMu when both are held.
-	respawnMu sync.Mutex
-	// respawn is the dragon's respawn in progress, if any (endrespawn.go).
-	respawn dragonRespawn
-	// exitPortalTick counts the global loop's ticks for the exit portal check
-	// (endportal.go); only that loop touches it.
-	exitPortalTick int32
+	// fight is the End's dragon fight, set when the world opens.
+	fight *endfight.Fight
 
 	// setup is the frozen-at-Run player setup; players runs them once the
 	// world is open.
@@ -113,8 +101,6 @@ type Server struct {
 	mobEvents *gamerule.MobEvents
 	// tickingAreas are the world's ticking areas, saved with it.
 	tickingAreas *tickingarea.Areas
-	// dragonWaits is set while the fight's first dragon waits for its mob event to be on.
-	dragonWaits atomic.Bool
 	// levelMu lets one save of level.dat run at a time.
 	levelMu   sync.Mutex
 	crashOnce sync.Once
@@ -313,12 +299,12 @@ func (s *Server) newHost() (*player.Host, error) {
 		Nether:             s.nether,
 		End:                s.end,
 		Portals:            s.portals,
-		OnEnterEnd:         s.enterEnd,
-		OnDragonDeath:      s.dragonDied,
-		DragonXP:           s.dragonXP,
-		OnEndCrystalPlaced: s.endCrystalPlaced,
-		OnEndCrystalGone:   s.endCrystalGone,
-		EndLand:            s.endLand(),
+		OnEnterEnd:         s.fight.Enter,
+		OnDragonDeath:      s.fight.DragonDied,
+		DragonXP:           s.fight.DragonXP,
+		OnEndCrystalPlaced: s.fight.CrystalPlaced,
+		OnEndCrystalGone:   s.fight.CrystalGone,
+		EndLand:            s.fight.Land(),
 		OnGameRules:        s.applyGameRules,
 		Store:              s.playerSaves,
 		WorldStore:         s.worldStore,
@@ -559,4 +545,26 @@ func (s *Server) recovered() {
 	if v := recover(); v != nil {
 		s.panicked(v, debug.Stack())
 	}
+}
+
+// globalTick is the server's work every tick on the global goroutine: the plugins'
+// scheduled tasks, then the dragon fight.
+func (s *Server) globalTick() {
+	s.plugins.scheduler.Tick()
+	s.fight.Tick()
+}
+
+// ErrNoEnd is returned for the End's gateway ring while the End is closed or the
+// server is not running.
+var ErrNoEnd = endfight.ErrNoEnd
+
+// SpawnEndGateway opens the next gateway of the ring around the End's exit portal, as a
+// dragon's death does: see [endfight.Fight.SpawnGateway]. It returns the ring gateway's
+// position at once; done, if not nil, gets the outer gateway's position once it is built, or
+// false if its chunks never loaded. ErrNoEnd while the server is not running. Runs: anywhere.
+func (s *Server) SpawnEndGateway(done func(outer cube.Pos, ok bool)) (cube.Pos, error) {
+	if s.Host() == nil {
+		return cube.Pos{}, ErrNoEnd
+	}
+	return s.fight.SpawnGateway(done)
 }

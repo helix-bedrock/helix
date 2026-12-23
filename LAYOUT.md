@@ -492,7 +492,7 @@ Folders:
   or building an arrival portal (`Portals.Find`, `Make`), the End's arrival platform and
   the end portal frame ring, opened by its last eye and taken down when a frame goes
   (`Portals.FrameRemoved`, called through `world.Config.BlockRemoved`, SetBlock's hook for a
-  block replaced by another kind). `end.go` (root) builds the End's exit portal on the first
+  block replaced by another kind). `game/endfight` (`Fight`, `fight.go`) builds the End's exit portal on the first
   arrival and keeps the dragon fight's `Gateways` list (BDS's shuffle of the 20 ring
   places from the level seed); `Server.SpawnEndGateway` opens the next ring gateway
   (radius 96, height 75) with its outer partner. The dragon fight: the first arrival spawns the
@@ -502,7 +502,7 @@ Folders:
   flight, head and wing hits, block breaking, crystal healing, its damage rules) with
   `actor/player/mob_dragon.go` as its engine side (crystal lookup, wing push, breath cloud). The dragon
   ticks wherever it is, as BDS's global actor, and while it lives the fight keeps the chunks within
-  96 blocks of the origin loaded (`dragonArea`), so it flies while the players stand on the
+  96 blocks of the origin loaded (`Fight.area`), so it flies while the players stand on the
   platform. `actor/player/mob_boss.go` is the boss bar of the wither and the dragon (purple, 125 blocks, offered every second to each player in range whose client has not registered for it, whether or not the client has the dragon, and kept for a registered player while it is in range; a registered player whose client no longer has the boss (it left their view) counts as unregistered, so the bar is offered again and comes back once the boss is back in view; BossEvent packets a client sends (register, unregister, query) are handled as BDS does, so a client that dropped the bar is offered it again,
   empty while it dies, a sliver on its last flight). Killed in a fight it keeps 1 health and its death goal flies it to within
   10 blocks of the exit portal first; /kill takes it to 0 where it is, as BDS, so it dies there.
@@ -510,13 +510,13 @@ Folders:
   plus a last fifth (`actor/player/mob_boss.go` dragonDeathTick). The server never moves it up, as BDS:
   after a fight the clients rise it themselves (death event at the last hit, dragon death
   animation event at the podium, no health 0 attribute); after /kill they do not (health 0).
-  `endrespawn.go` respawns it as BDS: after a kill, a crystal placed in the End checks for one on
+  `game/endfight/respawn.go` respawns it as BDS: after a kill, a crystal placed in the End checks for one on
   each side of the exit portal's bedrock ring; with four, the portal closes (`IsRespawning`), the
   beams point up, every pillar is cleared, blown up and built again (worldgen `End.Spike`) with an
   invulnerable crystal, then a new dragon appears and the four crystals blow up; breaking one of
-  them stops it and reopens the portal. It runs on the global tick (`globalTick`), each step on the
+  them stops it and reopens the portal. It runs on the global tick (`Fight.Tick`), each step on the
   region of the chunk it touches; crystal calls are `actor/player/end_crystal_fight.go`.
-  `endportal.go`: after a kill, every 100 global ticks with a player within 200 blocks of the
+  `game/endfight/portal.go`: after a kill, every 100 global ticks with a player within 200 blocks of the
   End's origin, the loaded chunks 8 around chunk 0, 0 are searched for an end portal block
   (`Region.ChunkHasBlock`); with none left the exit portal is built again, open, as BDS. Every build of the portal
   (`setExitPortal`) writes all its blocks first and updates neighbours after, so its torches are

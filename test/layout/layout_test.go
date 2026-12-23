@@ -50,8 +50,8 @@ var layers = []struct {
 	{"cmd/*", 9}, {"debug/sim", 9}, {"test", 9}, {"test/*", 9},
 	// 8 the server: boot, config, plugins
 	{".", 8},
-	// 7 features built on the public API
-	{"command/vanilla", 7}, {"server/chat", 7},
+	// 7 features built on the players
+	{"command/vanilla", 7}, {"server/chat", 7}, {"game/endfight", 7},
 	// 6 actors: players and live entities (player, mob and circuit only forward to the new places)
 	{"player", 6}, {"actor/player", 6},
 	// 5 mob brains

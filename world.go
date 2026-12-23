@@ -23,6 +23,7 @@ import (
 	"github.com/helix-bedrock/helix/block/fire"
 	"github.com/helix-bedrock/helix/block/liquid"
 	"github.com/helix-bedrock/helix/game/daytime"
+	"github.com/helix-bedrock/helix/game/endfight"
 	"github.com/helix-bedrock/helix/game/gamerule"
 	"github.com/helix-bedrock/helix/game/portal"
 	"github.com/helix-bedrock/helix/game/scoreboard"
@@ -487,7 +488,11 @@ func (s *Server) openOtherDimensions(conf world.Config, typeName string, seed in
 		if dim == mcdb.Nether {
 			s.nether = d
 		} else {
-			s.end, s.endGen = d, gen
+			s.end = d
+			s.fight = endfight.New(endfight.Config{
+				Log: s.log, Registry: s.reg, Store: s.worldStore, Seed: s.level.Seed, MobEvents: s.mobEvents,
+				Dimension: d, Generator: gen, Host: s.Host,
+			})
 		}
 	}
 	return nil

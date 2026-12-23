@@ -1,4 +1,4 @@
-package helix
+package endfight
 
 import (
 	"math"
@@ -51,7 +51,7 @@ const (
 // endKeyRespawning is the fight's saved byte, set while a respawn runs.
 const endKeyRespawning = "IsRespawning"
 
-// dragonRespawn is the respawn in progress. Guarded by Server.respawnMu.
+// dragonRespawn is the respawn in progress. Guarded by Fight.respawnMu.
 type dragonRespawn struct {
 	// stage is one of the respawn stages; tick counts the ticks in it from 0.
 	stage, tick int32
@@ -75,34 +75,34 @@ var _ spikeSource = (*generator.End)(nil)
 // respawnOrigin is where the beams point first and the new dragon appears.
 var respawnOrigin = protocol.BlockPos{0, dragonSpawnY, 0}
 
-// endCrystalPlaced starts the dragon's respawn when the fight's dragon was killed and the
+// CrystalPlaced starts the dragon's respawn when the fight's dragon was killed and the
 // four crystals stand on the exit portal, matching BDS's check on every crystal placed in
 // the End. It looks on the exit portal's region next tick, once the new crystal is in.
 // Runs: anywhere.
-func (s *Server) endCrystalPlaced() {
-	if s.end == nil {
+func (f *Fight) CrystalPlaced() {
+	if f.dim == nil {
 		return
 	}
-	s.end.RunAt(world.ChunkPos(0, 0), s.tryRespawnDragon)
+	f.dim.RunAt(world.ChunkPos(0, 0), f.tryRespawnDragon)
 }
 
 // tryRespawnDragon looks for a crystal in the block above the bedrock ring on each of the
 // portal's four sides; with all four there it starts the respawn and closes the portal.
 // Runs: the region of the End's origin.
-func (s *Server) tryRespawnDragon(r *world.Region) {
-	host := s.Host()
+func (f *Fight) tryRespawnDragon(r *world.Region) {
+	host := f.host()
 	if host == nil {
 		return
 	}
-	// The respawn's lock is always taken before the fight's.
-	s.respawnMu.Lock()
-	defer s.respawnMu.Unlock()
-	if s.respawn.stage != respawnNone {
+	// The respawn's lock is always taken before the fight'f.
+	f.respawnMu.Lock()
+	defer f.respawnMu.Unlock()
+	if f.respawn.stage != respawnNone {
 		return
 	}
-	s.dragonFightMu.Lock()
-	defer s.dragonFightMu.Unlock()
-	fight, data := s.dragonFight()
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	fight, data := f.load()
 	at, ok := fight[endKeyExitPortal].([]int32)
 	if !fightFlag(fight, endKeyDragonKilled) || !ok || len(at) != 3 {
 		return
@@ -114,28 +114,28 @@ func (s *Server) tryRespawnDragon(r *world.Region) {
 		n := len(found)
 		found = host.EndCrystalsIn(r, found, lo, lo.Add(mgl32.Vec3{1, 1, 1}))
 		if len(found) == n {
-			s.respawnLost(fight, data)
+			f.respawnLost(fight, data)
 			return
 		}
 	}
-	s.respawn = dragonRespawn{stage: respawnStart, crystals: dedupeCrystals(found)}
+	f.respawn = dragonRespawn{stage: respawnStart, crystals: dedupeCrystals(found)}
 	fight[endKeyRespawning] = byte(1)
-	s.saveDragonFight(fight, data)
-	if src, ok := s.endGen.(exitPortalSource); ok {
-		s.placeExitPortal(src.ExitPortal(false), false)
+	f.save(fight, data)
+	if src, ok := f.gen.(exitPortalSource); ok {
+		f.placeExitPortal(src.ExitPortal(false), false)
 	}
 }
 
 // respawnLost reopens the exit portal when a respawn saved as running (the server
-// stopped during it) finds its crystals gone. The caller holds dragonFightMu.
-func (s *Server) respawnLost(fight, data map[string]any) {
+// stopped during it) finds its crystals gone. The caller holds mu.
+func (f *Fight) respawnLost(fight, data map[string]any) {
 	if !fightFlag(fight, endKeyRespawning) {
 		return
 	}
 	delete(fight, endKeyRespawning)
-	s.saveDragonFight(fight, data)
-	if src, ok := s.endGen.(exitPortalSource); ok {
-		s.placeExitPortal(src.ExitPortal(true), false)
+	f.save(fight, data)
+	if src, ok := f.gen.(exitPortalSource); ok {
+		f.placeExitPortal(src.ExitPortal(true), false)
 	}
 }
 
@@ -154,80 +154,80 @@ func dedupeCrystals(list []player.FoundCrystal) []player.FoundCrystal {
 	return out
 }
 
-// endCrystalGone stops the respawn when one of its four crystals is broken, as BDS does:
+// CrystalGone stops the respawn when one of its four crystals is broken, as BDS does:
 // the pillar crystals can be hurt again and the exit portal opens. Runs: anywhere.
-func (s *Server) endCrystalGone(id int64) {
-	s.respawnMu.Lock()
-	if s.respawn.stage == respawnNone {
-		s.respawnMu.Unlock()
+func (f *Fight) CrystalGone(id int64) {
+	f.respawnMu.Lock()
+	if f.respawn.stage == respawnNone {
+		f.respawnMu.Unlock()
 		return
 	}
 	mine := false
-	for _, c := range s.respawn.crystals {
+	for _, c := range f.respawn.crystals {
 		mine = mine || c.ID == id
 	}
 	if !mine {
-		s.respawnMu.Unlock()
+		f.respawnMu.Unlock()
 		return
 	}
-	s.respawn.stage = respawnNone
-	s.setRespawnCrystals(s.respawn.pillars, nil)
-	s.setRespawnCrystals(s.respawn.crystals, nil)
-	s.respawn = dragonRespawn{}
-	s.respawnMu.Unlock()
+	f.respawn.stage = respawnNone
+	f.setRespawnCrystals(f.respawn.pillars, nil)
+	f.setRespawnCrystals(f.respawn.crystals, nil)
+	f.respawn = dragonRespawn{}
+	f.respawnMu.Unlock()
 
-	s.dragonFightMu.Lock()
-	fight, data := s.dragonFight()
+	f.mu.Lock()
+	fight, data := f.load()
 	delete(fight, endKeyRespawning)
-	s.saveDragonFight(fight, data)
-	s.dragonFightMu.Unlock()
-	if src, ok := s.endGen.(exitPortalSource); ok {
-		s.placeExitPortal(src.ExitPortal(true), false)
+	f.save(fight, data)
+	f.mu.Unlock()
+	if src, ok := f.gen.(exitPortalSource); ok {
+		f.placeExitPortal(src.ExitPortal(true), false)
 	}
 }
 
 // tickDragonRespawn runs the respawn one tick, matching BDS's stages. Runs: the server's
 // global loop.
-func (s *Server) tickDragonRespawn() {
-	s.respawnMu.Lock()
-	defer s.respawnMu.Unlock()
-	rs := &s.respawn
-	if rs.stage == respawnNone || s.end == nil {
+func (f *Fight) tickDragonRespawn() {
+	f.respawnMu.Lock()
+	defer f.respawnMu.Unlock()
+	rs := &f.respawn
+	if rs.stage == respawnNone || f.dim == nil {
 		return
 	}
 	t := rs.tick
 	rs.tick++
 	switch rs.stage {
 	case respawnStart:
-		s.setRespawnCrystals(rs.crystals, &respawnOrigin)
+		f.setRespawnCrystals(rs.crystals, &respawnOrigin)
 		rs.stage, rs.tick, t = respawnPreparing, 1, 0
 		fallthrough
 	case respawnPreparing:
 		if t == 0 || t >= 50 && t <= 52 || t >= 95 {
-			s.respawnGrowl()
+			f.respawnGrowl()
 		}
 		if t >= respawnPrepareTicks {
 			rs.stage, rs.tick = respawnPillars, 0
 		}
 	case respawnPillars:
-		s.respawnPillar(rs, t)
+		f.respawnPillar(rs, t)
 	case respawnDragon:
 		if t == 0 {
-			s.setRespawnCrystals(rs.crystals, &respawnOrigin)
+			f.setRespawnCrystals(rs.crystals, &respawnOrigin)
 		}
 		if t >= 1 && t <= 4 || t >= 80 && t < respawnDragonTicks {
-			s.respawnGrowl()
+			f.respawnGrowl()
 		}
 		if t >= respawnDragonTicks {
-			s.respawnDone(rs)
+			f.respawnDone(rs)
 		}
 	}
 }
 
 // respawnPillar is the pillars stage at tick t: every respawnPillarTicks the beams turn to
 // the next pillar, which is blown up and built again with a new crystal.
-func (s *Server) respawnPillar(rs *dragonRespawn, t int32) {
-	src, ok := s.endGen.(spikeSource)
+func (f *Fight) respawnPillar(rs *dragonRespawn, t int32) {
+	src, ok := f.gen.(spikeSource)
 	if !ok {
 		rs.stage, rs.tick = respawnDragon, 0
 		return
@@ -249,39 +249,39 @@ func (s *Server) respawnPillar(rs *dragonRespawn, t int32) {
 	switch step {
 	case 0:
 		beam := protocol.BlockPos{top[0], top[1] + 1, top[2]}
-		s.setRespawnCrystals(rs.crystals, &beam)
+		f.setRespawnCrystals(rs.crystals, &beam)
 	case respawnBlowAt:
-		s.clearAround(top)
-		host := s.Host()
-		s.end.RunAt(world.ChunkPos(top[0], top[2]), func(r *world.Region) {
+		f.clearAround(top)
+		host := f.host()
+		f.dim.RunAt(world.ChunkPos(top[0], top[2]), func(r *world.Region) {
 			if host != nil {
 				host.ExplodeAt(r, mgl32.Vec3{float32(top[0]) + 0.5, float32(top[1]), float32(top[2]) + 0.5}, respawnPillarBlast)
 			}
 		})
 	case respawnBuildAt:
-		s.setEndBlocks(blocks)
-		host := s.Host()
-		s.end.RunAt(world.ChunkPos(top[0], top[2]), func(r *world.Region) {
+		f.setEndBlocks(blocks)
+		host := f.host()
+		f.dim.RunAt(world.ChunkPos(top[0], top[2]), func(r *world.Region) {
 			if host == nil {
 				return
 			}
 			c := host.SpawnRespawnCrystal(r, mgl32.Vec3{feet[0], feet[1], feet[2]}, respawnOrigin)
-			s.respawnMu.Lock()
-			if s.respawn.stage != respawnNone {
-				s.respawn.pillars = append(s.respawn.pillars, c)
+			f.respawnMu.Lock()
+			if f.respawn.stage != respawnNone {
+				f.respawn.pillars = append(f.respawn.pillars, c)
 			}
-			s.respawnMu.Unlock()
+			f.respawnMu.Unlock()
 		})
 	}
 }
 
 // respawnDone ends the respawn: a new dragon above the portal, the pillar crystals can be
 // hurt again and the four crystals blow up. The caller holds respawnMu.
-func (s *Server) respawnDone(rs *dragonRespawn) {
-	s.setRespawnCrystals(rs.pillars, nil)
-	host := s.Host()
+func (f *Fight) respawnDone(rs *dragonRespawn) {
+	f.setRespawnCrystals(rs.pillars, nil)
+	host := f.host()
 	for _, c := range rs.crystals {
-		s.end.RunAt(crystalChunk(c), func(r *world.Region) {
+		f.dim.RunAt(crystalChunk(c), func(r *world.Region) {
 			if host != nil {
 				host.BlowEndCrystal(r, c.ID, c.Pos)
 			}
@@ -289,14 +289,14 @@ func (s *Server) respawnDone(rs *dragonRespawn) {
 	}
 	*rs = dragonRespawn{}
 
-	s.dragonFightMu.Lock()
-	fight, data := s.dragonFight()
+	f.mu.Lock()
+	fight, data := f.load()
 	delete(fight, endKeyRespawning)
 	fight[endKeyDragonKilled], fight[endKeyDragonSpawned] = byte(0), byte(0)
-	s.saveDragonFight(fight, data)
-	s.spawnDragon(fight, data)
-	s.dragonFightMu.Unlock()
-	s.holdDragonArea()
+	f.save(fight, data)
+	f.spawnDragon(fight, data)
+	f.mu.Unlock()
+	f.holdDragonArea()
 	if host != nil {
 		host.AwardDragonRespawn()
 	}
@@ -304,8 +304,8 @@ func (s *Server) respawnDone(rs *dragonRespawn) {
 
 // setRespawnCrystals points the beams of list to target (nil for none) and makes them
 // vulnerable, each on its own region.
-func (s *Server) setRespawnCrystals(list []player.FoundCrystal, target *protocol.BlockPos) {
-	host := s.Host()
+func (f *Fight) setRespawnCrystals(list []player.FoundCrystal, target *protocol.BlockPos) {
+	host := f.host()
 	if host == nil {
 		return
 	}
@@ -315,26 +315,26 @@ func (s *Server) setRespawnCrystals(list []player.FoundCrystal, target *protocol
 		at = &v
 	}
 	for _, c := range list {
-		s.end.RunAt(crystalChunk(c), func(r *world.Region) {
+		f.dim.RunAt(crystalChunk(c), func(r *world.Region) {
 			host.SetEndCrystalState(r, c.ID, c.Pos, at, false)
 		})
 	}
 }
 
 // respawnGrowl plays the dragon's growl at the origin.
-func (s *Server) respawnGrowl() {
-	host := s.Host()
+func (f *Fight) respawnGrowl() {
+	host := f.host()
 	if host == nil {
 		return
 	}
 	at := mgl32.Vec3{float32(respawnOrigin[0]), float32(respawnOrigin[1]), float32(respawnOrigin[2])}
-	s.end.RunIfLoaded(world.ChunkPos(0, 0), func(r *world.Region) { host.DragonGrowl(r, at) })
+	f.dim.RunIfLoaded(world.ChunkPos(0, 0), func(r *world.Region) { host.DragonGrowl(r, at) })
 }
 
 // clearAround removes every block within respawnClearReach of top on each axis, with no
 // drops, before a pillar is built again.
-func (s *Server) clearAround(top [3]int32) {
-	air := s.reg.Blocks.Air()
+func (f *Fight) clearAround(top [3]int32) {
+	air := f.reg.Blocks.Air()
 	var blocks []end.PodiumBlock
 	for x := top[0] - respawnClearReach; x <= top[0]+respawnClearReach; x++ {
 		for y := top[1] - respawnClearReach; y <= top[1]+respawnClearReach; y++ {
@@ -343,11 +343,11 @@ func (s *Server) clearAround(top [3]int32) {
 			}
 		}
 	}
-	s.setEndBlocks(blocks)
+	f.setEndBlocks(blocks)
 }
 
 // setEndBlocks sets blocks in the End, each chunk's on the region that owns it, in order.
-func (s *Server) setEndBlocks(blocks []end.PodiumBlock) {
+func (f *Fight) setEndBlocks(blocks []end.PodiumBlock) {
 	byChunk := map[[2]int32][]end.PodiumBlock{}
 	var order [][2]int32
 	for _, b := range blocks {
@@ -359,7 +359,7 @@ func (s *Server) setEndBlocks(blocks []end.PodiumBlock) {
 	}
 	for _, k := range order {
 		list := byChunk[k]
-		s.end.RunAt(world.ChunkPos(list[0].X, list[0].Z), func(r *world.Region) {
+		f.dim.RunAt(world.ChunkPos(list[0].X, list[0].Z), func(r *world.Region) {
 			for _, b := range list {
 				pos := cube.Pos{int(b.X), int(b.Y), int(b.Z)}
 				if old, _ := r.Block(pos, 0); old == b.ID {
@@ -373,13 +373,12 @@ func (s *Server) setEndBlocks(blocks []end.PodiumBlock) {
 	}
 }
 
-// globalTick is the server's work every tick on the global goroutine: the plugins'
-// scheduled tasks, the dragon's respawn, the exit portal check, then a dragon waiting for its mob event.
-func (s *Server) globalTick() {
-	s.plugins.scheduler.Tick()
-	s.tickDragonRespawn()
-	s.checkExitPortal()
-	s.checkDragonWaits()
+// Tick is the fight's work every tick: the dragon's respawn, the exit portal check, then a
+// dragon waiting for its mob event. Runs: the server's global loop.
+func (f *Fight) Tick() {
+	f.tickDragonRespawn()
+	f.checkExitPortal()
+	f.checkDragonWaits()
 }
 
 // crystalChunk is the chunk a crystal stands in.

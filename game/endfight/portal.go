@@ -1,4 +1,4 @@
-package helix
+package endfight
 
 import (
 	"sync/atomic"
@@ -37,15 +37,15 @@ type exitPortalScan struct {
 
 // checkExitPortal runs the exit portal check every exitPortalCheckTicks ticks. Runs: the
 // server's global loop.
-func (s *Server) checkExitPortal() {
-	s.exitPortalTick++
-	if s.exitPortalTick%exitPortalCheckTicks != 0 || s.end == nil || !s.endPodium.Load() {
+func (f *Fight) checkExitPortal() {
+	f.portalTick++
+	if f.portalTick%exitPortalCheckTicks != 0 || f.dim == nil || !f.podium.Load() {
 		return
 	}
-	if _, ok := s.endGen.(exitPortalSource); !ok || !s.exitPortalWatched() || !s.playerNearEndOrigin() {
+	if _, ok := f.gen.(exitPortalSource); !ok || !f.exitPortalWatched() || !f.playerNearEndOrigin() {
 		return
 	}
-	portal, ok := s.reg.Blocks.Block(blockname.EndPortal)
+	portal, ok := f.reg.Blocks.Block(blockname.EndPortal)
 	if !ok {
 		return
 	}
@@ -56,7 +56,7 @@ func (s *Server) checkExitPortal() {
 			pos := mcdb.ChunkPos{x, z}
 			origin := x >= -1 && x <= 0 && z >= -1 && z <= 0
 			scan.pending.Add(1)
-			posted := s.end.RunIfLoaded(pos, func(r *world.Region) {
+			posted := f.dim.RunIfLoaded(pos, func(r *world.Region) {
 				has, loaded := r.ChunkHasBlock(pos, portal)
 				if has {
 					scan.found.Store(true)
@@ -64,7 +64,7 @@ func (s *Server) checkExitPortal() {
 				if !loaded && origin {
 					scan.unloaded.Store(true)
 				}
-				s.exitPortalScanned(scan)
+				f.exitPortalScanned(scan)
 			})
 			if !posted {
 				if origin {
@@ -74,27 +74,27 @@ func (s *Server) checkExitPortal() {
 			}
 		}
 	}
-	s.exitPortalScanned(scan)
+	f.exitPortalScanned(scan)
 }
 
 // exitPortalScanned counts one answer of scan; the last one builds the exit portal again
 // when no end portal block was found. Runs: anywhere.
-func (s *Server) exitPortalScanned(scan *exitPortalScan) {
+func (f *Fight) exitPortalScanned(scan *exitPortalScan) {
 	if scan.pending.Add(-1) != 0 {
 		return
 	}
-	if scan.found.Load() || scan.unloaded.Load() || !s.exitPortalWatched() {
+	if scan.found.Load() || scan.unloaded.Load() || !f.exitPortalWatched() {
 		return
 	}
-	if src, ok := s.endGen.(exitPortalSource); ok {
-		s.setExitPortal(src.ExitPortal(true))
+	if src, ok := f.gen.(exitPortalSource); ok {
+		f.setExitPortal(src.ExitPortal(true))
 	}
 }
 
 // setExitPortal writes the exit portal's blocks over what is there, each chunk's on the
 // region that owns it, the pillar's chunk first so the torches always have their support.
 // Runs: anywhere.
-func (s *Server) setExitPortal(blocks []end.PodiumBlock) {
+func (f *Fight) setExitPortal(blocks []end.PodiumBlock) {
 	pillar := world.ChunkPos(0, 0)
 	order := []mcdb.ChunkPos{pillar}
 	byChunk := map[mcdb.ChunkPos][]end.PodiumBlock{pillar: nil}
@@ -106,7 +106,7 @@ func (s *Server) setExitPortal(blocks []end.PodiumBlock) {
 		byChunk[cp] = append(byChunk[cp], b)
 	}
 	for _, cp := range order {
-		s.end.RunAt(cp, func(r *world.Region) { overwriteBlocks(r, byChunk[cp]) })
+		f.dim.RunAt(cp, func(r *world.Region) { overwriteBlocks(r, byChunk[cp]) })
 	}
 }
 
@@ -136,29 +136,29 @@ func overwriteBlocks(r *world.Region, blocks []end.PodiumBlock) {
 
 // exitPortalWatched reports whether the fight is in the state where BDS checks the exit
 // portal: its dragon was killed and no respawn runs. Runs: anywhere but under respawnMu
-// or dragonFightMu.
-func (s *Server) exitPortalWatched() bool {
-	s.respawnMu.Lock()
-	defer s.respawnMu.Unlock()
-	if s.respawn.stage != respawnNone {
+// or mu.
+func (f *Fight) exitPortalWatched() bool {
+	f.respawnMu.Lock()
+	defer f.respawnMu.Unlock()
+	if f.respawn.stage != respawnNone {
 		return false
 	}
-	s.dragonFightMu.Lock()
-	defer s.dragonFightMu.Unlock()
-	fight, _ := s.dragonFight()
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	fight, _ := f.load()
 	return fightFlag(fight, endKeyDragonKilled) && !fightFlag(fight, endKeyRespawning)
 }
 
 // playerNearEndOrigin reports whether a player in the End stands within fightPlayerReach
 // of its origin on every axis. Runs: anywhere.
-func (s *Server) playerNearEndOrigin() bool {
-	host := s.Host()
+func (f *Fight) playerNearEndOrigin() bool {
+	host := f.host()
 	if host == nil {
 		return false
 	}
 	for _, p := range host.Online() {
 		st := p.State()
-		if st.Region == nil || st.Region.Dimension() != s.end {
+		if st.Region == nil || st.Region.Dimension() != f.dim {
 			continue
 		}
 		in := true
