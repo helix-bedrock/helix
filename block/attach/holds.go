@@ -6,6 +6,7 @@ import (
 	"github.com/helix-bedrock/helix-data/data"
 	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/game/direction"
+	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 )
 
@@ -158,4 +159,71 @@ func trapdoorHolds(states map[string]any, face cube.Face) bool {
 	}
 	c, ok := direction.FromEastFirst(stateInt(states, statename.Direction))
 	return open && ok && c.Opposite().Face() == face
+}
+
+// leanRule reports whether block at pos has what it hangs from or leans on. One in a chunk that is
+// not loaded counts as there. Runs: owner of the chunk.
+type leanRule func(t *Table, r *world.Region, pos cube.Pos, block uint32) bool
+
+// leans are the blocks that hang under a block or lean on any block at all, which look at it at
+// every change around them. Measured on BDS with 56 kinds of holders.
+var leans = map[string]leanRule{
+	blockname.SporeBlossom:    hangsByCentre,
+	blockname.HangingRoots:    hangsByCentre,
+	blockname.PaleHangingMoss: mossHangs,
+	blockname.Grindstone:      grindstoneHeld,
+}
+
+// hangsByCentre is the rule of what hangs from the middle of the block above: a fence, a chain or
+// a bottom slab holds it, leaves and a hopper do not.
+func hangsByCentre(t *Table, r *world.Region, pos cube.Pos, _ uint32) bool {
+	above, ok := r.Block(pos.Side(cube.FaceUp), 0)
+	return !ok || t.Supports(above, cube.FaceDown)
+}
+
+// mossHangs is pale hanging moss's rule: from more of itself, from leaves, or from a full
+// underside.
+func mossHangs(t *Table, r *world.Region, pos cube.Pos, block uint32) bool {
+	above, ok := r.Block(pos.Side(cube.FaceUp), 0)
+	if !ok {
+		return true
+	}
+	name := t.blocks.Name(above)
+	return name == t.blocks.Name(block) || blockfamily.Leaves.Has(name) || t.HoldsFull(above, cube.FaceDown)
+}
+
+// grindstoneHeld is a grindstone's rule: any block but air, water and lava too, where it is fixed:
+// under one that stands, above one that hangs, behind one on a side. One fixed to several blocks
+// always stays.
+func grindstoneHeld(t *Table, r *world.Region, pos cube.Pos, block uint32) bool {
+	states := t.blocks.States(block)
+	side := cube.FaceDown
+	switch stateString(states, statename.Attachment) {
+	case statename.ValueHanging:
+		side = cube.FaceUp
+	case statename.ValueSide:
+		facing := direction.Cardinal(stateInt(states, statename.Direction) & cardinals) //nolint:gosec // 0 to 3
+		side = facing.Opposite().Face()
+	case statename.ValueMultiple:
+		return true
+	}
+	holder := pos.Side(side)
+	return !loaded(r, holder) || t.notAir(r, holder)
+}
+
+// cardinals masks the direction state to the four cardinal directions.
+const cardinals = 3
+
+// isHangingSign reports whether name is a hanging sign. The other signs are held the way a
+// banner is: by solid material below or behind.
+func isHangingSign(name string) bool { return blockfamily.HangingSign.Has(name) }
+
+// hangingSignHeld is HangingSignBlock's canSurvive: one hanging from a side always stays,
+// one under a block needs something above to hang from. BDS asks the block above for its
+// support type; Helix reads that as a lantern's rule (written from BDS 1.26.60, medium).
+func (t *Table) hangingSignHeld(r *world.Region, pos cube.Pos, block uint32) bool {
+	if stateInt(t.blocks.States(block), statename.Hanging) == 0 {
+		return true
+	}
+	return t.canHang(r, pos)
 }

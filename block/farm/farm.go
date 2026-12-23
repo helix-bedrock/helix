@@ -501,7 +501,7 @@ func (t *Ticker) NeighbourChanged(r *world.Region, pos, from cube.Pos, block uin
 		case kindVine:
 			t.vineNeighbourChanged(r, pos, block, s)
 		case kindMultiFace:
-			t.multiFaceNeighbourChanged(r, pos, block, s)
+			t.multiFaceNeighbourChanged(r, pos, from, block, s)
 		case kindNetherVine:
 			t.netherVineNeighbourChanged(r, pos, from, block, s)
 		case kindBigDripleaf:

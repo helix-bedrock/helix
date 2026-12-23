@@ -431,18 +431,24 @@ func torchFaceOf(state string) cube.Face {
 	return cube.FaceUp
 }
 
-// bannerHolder is the block a banner needs solid, as BannerBlock's canSurvive: below a
-// standing banner, behind a wall banner (the side away from its facing).
+// facingOf is the face facing_direction names.
+func facingOf(states map[string]any) cube.Face {
+	return cube.Face(min(max(stateInt(states, statename.FacingDirection), int(cube.FaceDown)), int(cube.FaceEast)))
+}
+
+// bannerHolder is the block a sign or banner needs solid: below a standing one, behind one on a
+// wall (the side away from its facing). A sign set to face up or down leans on the block below or
+// above it; a banner so set has no holder. Measured on BDS.
 func (t *Table) bannerHolder(pos cube.Pos, block uint32) (cube.Pos, bool) {
 	states := t.blocks.States(block)
 	if _, standing := states[statename.GroundSignDirection]; standing {
 		return pos.Side(cube.FaceDown), true
 	}
-	f := stateInt(states, statename.FacingDirection)
-	if f < int(cube.FaceNorth) || f > int(cube.FaceEast) {
+	f := facingOf(states)
+	if direction.Vertical(f) && !isSign(t.blocks.Name(block)) {
 		return cube.Pos{}, false
 	}
-	return pos.Side(cube.Face(f).Opposite()), true
+	return pos.Side(f.Opposite()), true
 }
 
 // bannerHeld reports whether a banner at pos has its holder.
@@ -461,7 +467,7 @@ func (t *Table) solidMaterial(r *world.Region, pos cube.Pos) bool {
 // neighbour change.
 func (t *Table) hasRule(block uint32) bool {
 	name := t.blocks.Name(block)
-	return SignOrBanner.Of(t.blocks, block) || t.isWoolCarpet(block) || isCake(name) || name == blockname.FlowerPot ||
+	return SignOrBanner.Of(t.blocks, block) || Carpet.Of(t.blocks, block) || leans[name] != nil || isCake(name) || name == blockname.FlowerPot ||
 		IsFrame(name) || isCluster(name) || t.kinds[name] != ""
 }
 
@@ -517,16 +523,19 @@ func (t *Table) onlyHolder(pos cube.Pos, block uint32) (cube.Pos, bool) {
 func (t *Table) Held(r *world.Region, pos cube.Pos, block uint32) bool {
 	name, states := t.blocks.Name(block), t.blocks.States(block)
 	above, below := pos.Side(cube.FaceUp), pos.Side(cube.FaceDown)
+	if rule := leans[name]; rule != nil {
+		return rule(t, r, pos, block)
+	}
 	switch {
 	case isHangingSign(name):
 		return !loaded(r, above) || t.hangingSignHeld(r, pos, block)
 	case SignOrBanner.Of(t.blocks, block):
-		// A wall sign or wall banner that faces up or down has no holder at all.
+		// A wall banner that faces up or down has no holder at all.
 		holder, ok := t.bannerHolder(pos, block)
 		return ok && (!loaded(r, holder) || t.solidMaterial(r, holder))
 	case isCake(name):
 		return !loaded(r, below) || t.solidMaterial(r, below)
-	case t.isWoolCarpet(block):
+	case Carpet.Of(t.blocks, block):
 		return !loaded(r, below) || t.notAir(r, below)
 	case name == blockname.FlowerPot:
 		return !loaded(r, below) || t.onFloor(r, pos)
@@ -549,11 +558,7 @@ func (t *Table) Held(r *world.Region, pos cube.Pos, block uint32) bool {
 		}
 		return !loaded(r, below) || t.onFloor(r, pos)
 	case kindLadder:
-		f := stateInt(states, statename.FacingDirection)
-		if f < int(cube.FaceNorth) || f > int(cube.FaceEast) {
-			f = int(cube.FaceUp)
-		}
-		holder := pos.Side(cube.Face(f).Opposite())
+		holder := pos.Side(facingOf(states).Opposite())
 		return !loaded(r, holder) || t.isSolid(r, holder)
 	}
 	return true
@@ -696,23 +701,9 @@ func (t *Table) frameHolder(pos cube.Pos, block uint32) (cube.Pos, bool) {
 	return pos.Side(cube.Face(f).Opposite()), true
 }
 
-// isHangingSign reports whether name is a hanging sign. The other signs are held the way a
-// banner is: by solid material below or behind.
-func isHangingSign(name string) bool { return blockfamily.HangingSign.Has(name) }
-
 // isSign reports whether name is a sign of any kind, not a banner.
 func isSign(name string) bool {
 	return isHangingSign(name) || blockfamily.StandingSign.Has(name) || blockfamily.WallSign.Has(name)
-}
-
-// hangingSignHeld is HangingSignBlock's canSurvive: one hanging from a side always stays,
-// one under a block needs something above to hang from. BDS asks the block above for its
-// support type; Helix reads that as a lantern's rule (written from BDS 1.26.60, medium).
-func (t *Table) hangingSignHeld(r *world.Region, pos cube.Pos, block uint32) bool {
-	if stateInt(t.blocks.States(block), statename.Hanging) == 0 {
-		return true
-	}
-	return t.canHang(r, pos)
 }
 
 // Next is the ticker this one hands every call it does not take to.

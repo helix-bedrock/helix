@@ -69,6 +69,7 @@ const (
 	ruleWallFan
 	ruleShelf
 	ruleSeagrass
+	ruleSpawn
 	ruleCoral
 )
 
@@ -83,6 +84,8 @@ var foliageRules = map[string]foliageRule{
 	blockname.ShortGrass: ruleSoil, blockname.Fern: ruleSoil, blockname.Bush: ruleSoil,
 	blockname.RedShrub: ruleSoil, blockname.FireflyBush: ruleSoil,
 	blockname.CrimsonRoots: ruleNetherFlower, blockname.WarpedRoots: ruleNetherFlower,
+	blockname.NetherSprouts: ruleNetherFlower, blockname.CrimsonFungus: ruleNetherFlower, blockname.WarpedFungus: ruleNetherFlower,
+	blockname.PoplarSapling: ruleSoil, blockname.FrogSpawn: ruleSpawn,
 	blockname.WitherRose:    ruleWitherRose,
 	blockname.Deadbush:      ruleDeadBush,
 	blockname.ShortDryGrass: ruleDryGrass, blockname.TallDryGrass: ruleDryGrass,
@@ -105,6 +108,7 @@ var foliageRules = map[string]foliageRule{
 var idleRandomPlants = map[string]bool{
 	blockname.BrownMushroom: true, blockname.RedMushroom: true, blockname.MangrovePropagule: true,
 	blockname.OpenEyeblossom: true, blockname.ClosedEyeblossom: true,
+	blockname.PoplarSapling: true,
 }
 
 // IdleRandomTicks reports whether the named block is a plant that takes random ticks on BDS but
@@ -247,6 +251,8 @@ func (t *Ticker) foliageSurvives(r *world.Region, pos cube.Pos, block, below uin
 		return !t.liquidAt(r, pos) && t.topHolds(below)
 	case ruleLily:
 		return t.waterSourceAt(r, pos.Side(cube.FaceDown)) || t.blocks.Properties(below).Material == materialIce
+	case ruleSpawn:
+		return t.waterSourceAt(r, pos.Side(cube.FaceDown))
 	case rulePropagule:
 		if v, _ := t.blocks.States(block)[statename.Hanging].(uint8); v != 0 {
 			above, ok := r.Block(pos.Side(cube.FaceUp), 0)

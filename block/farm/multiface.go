@@ -35,12 +35,17 @@ func (t *Ticker) multiFaceAttached(r *world.Region, pos cube.Pos, bits int) int 
 }
 
 // multiFaceNeighbourChanged drops the faces that lost their block; with none left the
-// block's tick breaks it. A block with no faces set is left alone.
-func (t *Ticker) multiFaceNeighbourChanged(r *world.Region, pos cube.Pos, block uint32, s stateInfo) {
-	if s.age == 0 {
+// block's tick breaks it. A block with no faces set is left alone. One that was copied (from is its
+// own place) looks only at the block above it, and goes when it has no faces. Measured on BDS.
+func (t *Ticker) multiFaceNeighbourChanged(r *world.Region, pos, from cube.Pos, block uint32, s stateInfo) {
+	copied := from == pos
+	if s.age == 0 && !copied {
 		return
 	}
 	kept := t.multiFaceAttached(r, pos, int(s.age))
+	if copied {
+		kept |= int(s.age) &^ int(direction.MultiFaceBit(cube.FaceUp))
+	}
 	switch {
 	case kept == 0:
 		r.ScheduleTick(pos, block, surviveDelay, 0)
