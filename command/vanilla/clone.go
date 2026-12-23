@@ -140,6 +140,7 @@ func (s blockSpace) clone(out *command.Output, from, to box, mode cloneMode, wan
 		}
 		s.h.SettleCommandBlock(s.r, c.to)
 		s.r.UpdateNeighbours(c.to)
+		s.h.TellCopiedBlock(s.r, c.to)
 	}
 	if count == 0 {
 		out.Fail(messagekey.CommandsCloneFailed)

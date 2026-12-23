@@ -125,10 +125,12 @@ type World struct {
 	// Circuits, Fire, Farm, Liquids and Falling are vanilla's redstone, fire, farming, water and
 	// lava (also the world's Settler) and falling block rules, nil with a custom BlockTicker.
 	Circuits *circuit.Ticker
-	Fire     *fire.Ticker
-	Farm     *farm.Ticker
-	Liquids  *liquid.Liquids
-	Falling  *fall.Table
+	// Blocks is the ticker every dimension runs: vanilla's, or the custom one.
+	Blocks  world.BlockTicker
+	Fire    *fire.Ticker
+	Farm    *farm.Ticker
+	Liquids *liquid.Liquids
+	Falling *fall.Table
 
 	// Portals, Scoreboard, MobEvents (the mob event switches) and TickingAreas are loaded and
 	// saved with the world, each in its own level keys.
@@ -332,6 +334,7 @@ func (w *World) openOverworld(typeName string, gt generator.Type, seed int64, fl
 		conf.Settler = w.Liquids
 		conf.BlockRemoved = w.Portals.FrameRemoved
 	}
+	w.Blocks = conf.Ticker
 	r, _ := mcdb.Overworld.Range()
 	conf.Generator = w.conf.Generator
 	if conf.Generator == nil {

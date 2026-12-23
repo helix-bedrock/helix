@@ -125,6 +125,9 @@ type HostConfig struct {
 	Saves WorldSaver
 	// Redstone is the numbers redstone runs by. Nil means BDS's.
 	Redstone *circuit.Settings
+	// Blocks is the ticker of every dimension, which /fill and /clone ask what a block does of its
+	// own. Nil: nothing.
+	Blocks world.BlockTicker
 	// Farm is farming: bone meal, hoes, trampling and where crops may go. Nil turns them off.
 	Farm *farm.Ticker
 	// Fire is fire's ticker, which lightning asks where fire may go. Nil: lightning sets none.
@@ -184,8 +187,10 @@ type Host struct {
 	overworld     *world.Dimension
 	nether, end   *world.Dimension
 	portals       *portal.Portals
-	farm          *farm.Ticker
-	onEnterEnd    func()
+	// blocks is Config.Blocks.
+	blocks     world.BlockTicker
+	farm       *farm.Ticker
+	onEnterEnd func()
 	// onDragonDeath is Config.OnDragonDeath.
 	onDragonDeath func() int32
 	// dragonXP is Config.DragonXP.
@@ -382,6 +387,7 @@ func NewHost(conf HostConfig, setup *Setup) (*Host, error) {
 		stopServer:         conf.Stop,
 		saves:              conf.Saves,
 		redstone:           conf.Redstone,
+		blocks:             conf.Blocks,
 		farm:               conf.Farm,
 		fire:               conf.Fire,
 		liquids:            conf.Liquids,

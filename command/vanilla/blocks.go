@@ -310,6 +310,7 @@ func runFill(src command.Source, out *command.Output, a fillArgs) {
 	for _, pos := range placed {
 		s.h.SettleCommandBlock(s.r, pos)
 		s.r.UpdateNeighbours(pos)
+		s.h.TickFilledBlock(s.r, pos)
 	}
 	if len(placed) == 0 {
 		out.Fail(messagekey.CommandsFillSuccess, "0")

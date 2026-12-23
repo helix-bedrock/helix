@@ -580,15 +580,19 @@ func NewTicker(table *Table, fall FallFunc, next world.BlockTicker) *Ticker {
 	return &Ticker{BlockTicker: next, table: table, fall: fall}
 }
 
-// NeighbourChanged breaks a block whose holder is gone.
+// NeighbourChanged breaks a block whose holder is gone: at once when another block changed, a tick
+// later when from is its own place, as for one that was copied there.
 func (t *Ticker) NeighbourChanged(r *world.Region, pos, from cube.Pos, block uint32, layer uint8) {
-	if layer == 0 && !t.table.Survives(r, pos, from, block) {
-		t.fall(r, pos, block)
-		return
-	}
-	if layer == 0 && from == pos && t.table.isLever(block) && !t.table.LeverHeld(r, pos, block) {
+	if layer == 0 {
+		survives := t.table.Survives(r, pos, from, block)
+		if !survives && from != pos {
+			t.fall(r, pos, block)
+			return
+		}
 		// The circuit has a lever look when its holder changed; one that was copied looks as well.
-		r.ScheduleTick(pos, block, settleDelay, 0)
+		if !survives || from == pos && t.table.isLever(block) && !t.table.LeverHeld(r, pos, block) {
+			r.ScheduleTick(pos, block, settleDelay, 0)
+		}
 	}
 	t.BlockTicker.NeighbourChanged(r, pos, from, block, layer)
 }

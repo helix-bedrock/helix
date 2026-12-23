@@ -290,6 +290,7 @@ func (s *Server) newHost() (*player.Host, error) {
 		Stop:               s.Stop,
 		Saves:              s.world.Saves,
 		Redstone:           s.redstone,
+		Blocks:             s.world.Blocks,
 		Farm:               s.world.Farm,
 		Fire:               s.world.Fire,
 		Liquids:            s.world.Liquids,

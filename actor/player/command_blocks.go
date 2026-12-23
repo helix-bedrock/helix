@@ -9,6 +9,7 @@ import (
 	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/block/attach"
 	"github.com/helix-bedrock/helix/block/blockuse"
+	"github.com/helix-bedrock/helix/block/farm"
 	"github.com/helix-bedrock/helix/command"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
@@ -134,6 +135,39 @@ func (h *Host) SettleCommandBlock(r *world.Region, pos cube.Pos) {
 	}
 	if facing, turns := h.attach.CommandTorch(r, pos, h.reg.Blocks.Name(b)); turns {
 		r.SetBlock(pos, 0, h.withState(b, statename.TorchFacingDirection, facing))
+	}
+}
+
+// filledDelay is how many ticks after /fill set it a block that takes random ticks gets a queued one.
+const filledDelay = 1
+
+// TickFilledBlock gives a block /fill has set the queued tick BDS gives every block that takes
+// random ticks, once its neighbours were told: a sapling, crop, mushroom, flower pot or lantern of
+// copper without a hold breaks. Runs: owner of the chunk.
+func (h *Host) TickFilledBlock(r *world.Region, pos cube.Pos) {
+	if b, ok := r.Block(pos, 0); ok && h.takesRandomTicks(b) {
+		r.ScheduleTick(pos, b, filledDelay, 0)
+	}
+}
+
+// takesRandomTicks reports whether block is of a kind that takes random ticks on BDS. Some do
+// nothing in one, so the world gives them none (world.BlockTicker's RandomTicks): copper that is
+// waxed or fully oxidized, an empty flower pot and the plants farm.IdleRandomTicks names. Measured
+// on BDS: these break in the tick after /fill set them without a hold. Safe from any goroutine.
+func (h *Host) takesRandomTicks(block uint32) bool {
+	if h.blocks != nil && h.blocks.RandomTicks(block, 0) || farm.IdleRandomTicks(h.reg.Blocks.Name(block)) {
+		return true
+	}
+	_, isCopper := h.coppers.Of(block)
+	return isCopper || h.reg.Blocks.Name(block) == blockname.FlowerPot
+}
+
+// TellCopiedBlock has a block /clone has set look at its own place as if it had changed, once its
+// neighbours were told: whatever has no hold breaks, but for a soul torch or a crystal, which look
+// only at their holder. Measured on BDS. Runs: owner of the chunk.
+func (h *Host) TellCopiedBlock(r *world.Region, pos cube.Pos) {
+	if b, ok := r.Block(pos, 0); ok && h.blocks != nil && b != h.reg.Blocks.Air() {
+		h.blocks.NeighbourChanged(r, pos, pos, b, 0)
 	}
 }
 

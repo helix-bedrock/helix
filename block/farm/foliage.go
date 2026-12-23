@@ -99,6 +99,17 @@ var foliageRules = map[string]foliageRule{
 	blockname.Seagrass:          ruleSeagrass,
 }
 
+// idleRandomPlants are the plants that take random ticks on BDS while this package has nothing for
+// them to do in one, so its ticker asks for none.
+var idleRandomPlants = map[string]bool{
+	blockname.BrownMushroom: true, blockname.RedMushroom: true, blockname.MangrovePropagule: true,
+	blockname.OpenEyeblossom: true, blockname.ClosedEyeblossom: true,
+}
+
+// IdleRandomTicks reports whether the named block is a plant that takes random ticks on BDS but
+// none here, because nothing happens in one. /fill asks. Safe from any goroutine.
+func IdleRandomTicks(name string) bool { return idleRandomPlants[name] }
+
 // foliageRuleOf is the rule of the named block, false for a block that is no foliage.
 func foliageRuleOf(name string) (foliageRule, bool) {
 	switch {
