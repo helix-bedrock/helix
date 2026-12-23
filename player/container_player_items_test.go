@@ -8,6 +8,7 @@ import (
 	"github.com/helix-bedrock/helix/game/gamerule"
 	"github.com/helix-bedrock/helix/internal/regtest"
 	"github.com/helix-bedrock/protocol"
+	"github.com/helix-bedrock/protocol/packet"
 )
 
 // testPlayer is a creative player holding 64 emeralds in slot 2 and a
@@ -246,5 +247,40 @@ func TestInventoryAdd(t *testing.T) {
 	rest = inv.add(p.s.reg, ItemStack{Name: "minecraft:emerald", Count: 60}, ids, changed)
 	if rest.Count != 2 || inv.main[1].Count != 64 {
 		t.Fatalf("rest %d, slot 1 %d", rest.Count, inv.main[1].Count)
+	}
+}
+
+// TestStackRequestActionsBounded checks one packet's requests run no more than maxStackActions
+// actions together, and that each request past that is still answered, with a refusal.
+func TestStackRequestActionsBounded(t *testing.T) {
+	p := testPlayer(t)
+	p.flush = func() {}
+	var resp *packet.ItemStackResponse
+	p.unsent = func(pk packet.Packet) {
+		if r, ok := pk.(*packet.ItemStackResponse); ok {
+			resp = r
+		}
+	}
+	// Each request swaps two stacks back and forth, so each would be accepted by itself.
+	swaps := func(id int32) protocol.ItemStackRequest {
+		req := protocol.ItemStackRequest{RequestID: id}
+		for range maxStackActions / 2 {
+			a := &protocol.SwapStackRequestAction{}
+			a.Source, a.Destination = slotInfo(containerCombined, 0, id), slotInfo(containerCombined, 2, id)
+			if len(req.Actions) == 0 {
+				a.Source.StackNetworkID, a.Destination.StackNetworkID = p.inventory.main[0].netID, p.inventory.main[2].netID
+			}
+			req.Actions = append(req.Actions, a)
+		}
+		return req
+	}
+	handleItemStackRequest(p, &packet.ItemStackRequest{Requests: []protocol.ItemStackRequest{swaps(-1), swaps(-3), swaps(-5)}})
+	if resp == nil || len(resp.Responses) != 3 {
+		t.Fatalf("answered %+v, want 3 responses", resp)
+	}
+	for i, ok := range []bool{true, true, false} {
+		if got := resp.Responses[i]; (got.Status == protocol.ItemStackResponseStatusOK) != ok || got.RequestID != int32(-1-2*i) {
+			t.Errorf("request %d answered with status %d", got.RequestID, got.Status)
+		}
 	}
 }

@@ -1,9 +1,7 @@
 package player
 
 import (
-	"fmt"
 	"slices"
-	"strings"
 
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
@@ -97,6 +95,11 @@ type pendingDrop struct {
 	from slotRef
 }
 
+// maxStackActions is how many actions the requests of one packet may have together. Helix's own
+// rule, beyond BDS: the biggest thing a client does at once, crafting a whole stack or filling a
+// bundle, takes a few hundred at most, and a packet has room for a million, all run in one tick.
+const maxStackActions = 1024
+
 // handleItemStackRequest answers the client's inventory requests as BDS's
 // server-authoritative inventory does: each request is checked action by
 // action against the server's items on a copy, and only a request that
@@ -105,10 +108,14 @@ type pendingDrop struct {
 // its items back.
 func handleItemStackRequest(p *Player, pk *packet.ItemStackRequest) {
 	resp := &packet.ItemStackResponse{Responses: make([]protocol.ItemStackResponse, 0, len(pk.Requests))}
+	actions := 0
 	for _, req := range pk.Requests {
-		r := p.stackRequest(req)
+		r := protocol.ItemStackResponse{Status: protocol.ItemStackResponseStatusError, RequestID: req.RequestID}
+		if actions += len(req.Actions); actions <= maxStackActions {
+			r = p.stackRequest(req)
+		}
 		if r.Status != protocol.ItemStackResponseStatusOK {
-			p.s.log.Debug("item stack request refused", "name", p.name, "status", r.Status, "request", describeStackRequest(req), "server", p.describeServerSlots(req))
+			p.logRefusedRequest(req, r.Status)
 			// Helix's own rule, beyond BDS: a refused request resends every slot as the
 			// server has it. A client that missed a change names its stacks by old IDs and
 			// would have every move of them refused until something resent the slot; now
@@ -259,15 +266,6 @@ func addSlotInfo(resp *protocol.ItemStackResponse, r slotRef, s ItemStack) {
 		i = len(resp.ContainerInfo) - 1
 	}
 	resp.ContainerInfo[i].SlotInfo = append(resp.ContainerInfo[i].SlotInfo, info)
-}
-
-// describeStackRequest is a request's actions as text, for the debug log.
-func describeStackRequest(req protocol.ItemStackRequest) string {
-	out := fmt.Sprintf("id=%d", req.RequestID)
-	for _, a := range req.Actions {
-		out += fmt.Sprintf(" %T%+v", a, a)
-	}
-	return out
 }
 
 func containerIndex(l []protocol.StackResponseContainerInfo, name protocol.FullContainerName) int {
@@ -836,48 +834,4 @@ func (p *Player) mineBlockAction(a *protocol.MineBlockStackRequestAction) (uint8
 		return protocol.ItemStackResponseStatusError, nil
 	}
 	return protocol.ItemStackResponseStatusOK, []slotRef{r}
-}
-
-// requestSlots is every slot a request's moving actions name, as the client sent them.
-func requestSlots(req protocol.ItemStackRequest) []protocol.StackRequestSlotInfo {
-	var out []protocol.StackRequestSlotInfo
-	for _, a := range req.Actions {
-		switch a := a.(type) {
-		case *protocol.TakeStackRequestAction:
-			out = append(out, a.Source, a.Destination)
-		case *protocol.PlaceStackRequestAction:
-			out = append(out, a.Source, a.Destination)
-		case *protocol.SwapStackRequestAction:
-			out = append(out, a.Source, a.Destination)
-		case *protocol.DropStackRequestAction:
-			out = append(out, a.Source)
-		case *protocol.DestroyStackRequestAction:
-			out = append(out, a.Source)
-		case *protocol.ConsumeStackRequestAction:
-			out = append(out, a.Source)
-		}
-	}
-	return out
-}
-
-// describeServerSlots is what the server holds in each slot a refused request names,
-// next to the network ID the client gave, for the debug log: a refusal from a client
-// and server that disagree on a slot shows which slot and since when.
-func (p *Player) describeServerSlots(req protocol.ItemStackRequest) string {
-	var b strings.Builder
-	for _, info := range requestSlots(req) {
-		fmt.Fprintf(&b, " [container=%d slot=%d client=%d", info.Container.ContainerID, info.Slot, info.StackNetworkID)
-		if info.Container.ContainerID == protocol.ContainerDynamic {
-			b.WriteString(" server=storage]")
-			continue
-		}
-		ref, ok := p.slot(&p.inventory, info.Container.ContainerID, info.Slot)
-		if !ok {
-			b.WriteString(" server=no such slot]")
-			continue
-		}
-		s := *ref.stack
-		fmt.Fprintf(&b, " server=%s x%d id=%d]", s.Name, s.Count, s.netID)
-	}
-	return b.String()
 }

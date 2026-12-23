@@ -584,7 +584,7 @@ Folders:
   DefaultMin, DefaultMax, Min, Max, Current, Modifiers with Name, Amount,
   Operation, Operand, UUIDMost, UUIDLeast) and its load rules. The killer's
   luck counts in a mob's death loot (`mob_equip.go`) as in fishing. `SetGameMode` sends what BDS sends: UpdatePlayerGameType to all, then the abilities.
-  `item_stack.go`, `container_player_items.go`, `container_request.go`: the server-held items
+  `item_stack.go`, `container_player_items.go`, `container_request.go` (the debug log's text of a refused request: `debug_stack_request.go`): the server-held items
   (BDS's saved format) and BDS's checks on stack
   requests (take, place, swap, destroy, creative items), applied all or
   nothing on a copy. The client's view of its items is never read back. Book pages are sent only
