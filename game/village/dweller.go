@@ -62,7 +62,7 @@ func (m *Manager) sync(d Dweller, v *Village, now int64) {
 		d.Fire(mem.pending)
 		mem.pending = ""
 	}
-	if within(grown(v.Bounds(), nearRange), p) {
+	if Within(grown(v.Bounds(), nearRange), p) {
 		mem.seen = now
 	} else if now-mem.seen > inactiveTicks {
 		if v.raid != nil && v.raid.Fighting(int64(mem.id)) {

@@ -49,6 +49,9 @@ type RaidEnv interface {
 	// RaidEnded tells of a raid that was won, lost or given up (its status is still
 	// Ongoing then), with the players who killed a raider.
 	RaidEnded(r *world.Region, v RaidView, heroes []int64)
+	// RaidAlarm tells each player in area that the bell of its raided village warned the
+	// villagers, unless first (safe from any goroutine) says it was told in this raid before.
+	RaidAlarm(r *world.Region, area behavior.Box, first func(player int64) bool)
 	// RemoveMob takes the mob out of the world.
 	RemoveMob(r *world.Region, id behavior.ID)
 	// RingBell rings the bell at pos.
@@ -183,13 +186,13 @@ func distSq(a, b behavior.Vec3) float64 {
 	return dx*dx + dy*dy + dz*dz
 }
 
-// within reports p inside b, its faces included.
-func within(b behavior.Box, p behavior.Vec3) bool {
+// Within reports p inside b, its faces included.
+func Within(b behavior.Box, p behavior.Vec3) bool {
 	return p.X >= b.Min.X && p.X <= b.Max.X && p.Y >= b.Min.Y && p.Y <= b.Max.Y && p.Z >= b.Min.Z && p.Z <= b.Max.Z
 }
 
 // Holds reports whether p is inside the raided area.
-func (v RaidView) Holds(p behavior.Vec3) bool { return within(v.Area, p) }
+func (v RaidView) Holds(p behavior.Vec3) bool { return Within(v.Area, p) }
 
 // At is the village p is in, the nearest if several hold it. Safe from any goroutine.
 func (m *Manager) At(p behavior.Vec3) (*Village, bool) {
@@ -201,7 +204,7 @@ func (m *Manager) At(p behavior.Vec3) (*Village, bool) {
 	bestD := math.MaxFloat64
 	for _, v := range *l {
 		b := v.Bounds()
-		if !within(b, p) {
+		if !Within(b, p) {
 			continue
 		}
 		if d := distSq(middle(b), p); d < bestD {
@@ -215,7 +218,7 @@ func (m *Manager) At(p behavior.Vec3) (*Village, bool) {
 // any goroutine.
 func (m *Manager) Near(p behavior.Vec3, border float32) bool {
 	l := m.list.Load()
-	return l != nil && slices.ContainsFunc(*l, func(v *Village) bool { return within(grown(v.Bounds(), border), p) })
+	return l != nil && slices.ContainsFunc(*l, func(v *Village) bool { return Within(grown(v.Bounds(), border), p) })
 }
 
 // StartRaid begins a raid on the village p is in. It reports false when there is no village,
@@ -240,7 +243,7 @@ func (m *Manager) StartRaid(r *world.Region, p behavior.Vec3) bool {
 	if v.raid != nil || m.village(v.ID) != v { // meanwhile raided, or gone
 		return false
 	}
-	v.raid, v.raidArea = rd, area
+	v.raid, v.raidArea, v.alarmed = rd, area, nil
 	m.publishRaids()
 	return true
 }
@@ -447,30 +450,40 @@ func (m *Manager) JoinRaid(r *world.Region, vehicle behavior.ID, rider Dweller) 
 	rider.SetVillage(v)
 }
 
-// soundHelp sounds the horn at a loaded raider, any of them. One that walked into another
-// region sounds it there.
-func (m *Manager) soundHelp(r *world.Region, v *Village) {
-	// raider is one that may sound the horn: far is set for another region's, near the chunk it
-	// was last seen in.
-	type raider struct {
-		id    behavior.ID
-		chunk mcdb.ChunkPos
-		far   bool
-	}
+// loadedRaider is a raider in some region: far is set for another region's, in or near the
+// chunk it was last seen in.
+type loadedRaider struct {
+	id    behavior.ID
+	chunk mcdb.ChunkPos
+	far   bool
+}
+
+// loadedRaiders are the raiders of the village's raid that are loaded, wherever they are. Call
+// with the lock held.
+func (m *Manager) loadedRaiders(r *world.Region, v *Village) (l []loadedRaider) {
 	d := r.Dimension()
-	var loaded []raider
-	m.mu.Lock()
 	for _, id := range v.raid.Raiders() {
 		mem := v.member(behavior.ID(id))
 		if mem == nil {
 			continue
 		}
 		if _, here := m.env.Dweller(r, mem.id); here {
-			loaded = append(loaded, raider{id: mem.id})
-		} else if at := world.ChunkPos(int32(mem.pos[0]), int32(mem.pos[2])); d.RegionIDAt(at) != 0 && d.RegionIDAt(at) != r.ID() {
-			loaded = append(loaded, raider{id: mem.id, chunk: at, far: true})
+			l = append(l, loadedRaider{id: mem.id})
+			continue
+		}
+		at := world.ChunkPos(int32(mem.pos[0]), int32(mem.pos[2]))
+		if o := d.RegionIDAt(at); o != 0 && o != r.ID() {
+			l = append(l, loadedRaider{id: mem.id, chunk: at, far: true})
 		}
 	}
+	return l
+}
+
+// soundHelp sounds the horn at a loaded raider, any of them. One that walked into another
+// region sounds it there.
+func (m *Manager) soundHelp(r *world.Region, v *Village) {
+	m.mu.Lock()
+	loaded := m.loadedRaiders(r, v)
 	m.mu.Unlock()
 	if len(loaded) == 0 {
 		return
@@ -482,10 +495,38 @@ func (m *Manager) soundHelp(r *world.Region, v *Village) {
 		}
 	}
 	if one.far {
-		d.RunAt(one.chunk, sound)
+		r.Dimension().RunAt(one.chunk, sound)
 	} else {
 		sound(r)
 	}
+}
+
+// alarmReach is how far, in blocks, past the village's bounds players count as there when its
+// bell sounds the alarm.
+const alarmReach = 16
+
+// SoundAlarm is a bell sending the dweller id in: while its village is raided and a raider is
+// about, the players there are told, each once a raid. Runs: the dweller's region.
+func (m *Manager) SoundAlarm(r *world.Region, id behavior.ID) {
+	if m.raids.Load() == nil {
+		return
+	}
+	m.mu.Lock()
+	v := m.byDweller[id]
+	raided := v != nil && v.raid != nil && len(m.loadedRaiders(r, v)) > 0
+	m.mu.Unlock()
+	if !raided {
+		return
+	}
+	m.env.RaidAlarm(r, grown(v.Bounds(), alarmReach), func(player int64) bool {
+		m.mu.Lock()
+		defer m.mu.Unlock()
+		if slices.Contains(v.alarmed, player) {
+			return false
+		}
+		v.alarmed = append(v.alarmed, player)
+		return true
+	})
 }
 
 // ringBells rings every bell of the village.

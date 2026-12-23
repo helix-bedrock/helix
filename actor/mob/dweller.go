@@ -403,6 +403,14 @@ func (m *Mob) Raid() (exists, running bool) {
 // region, outside its think.
 func (m *Mob) HearBell() { m.dw.triggered = true }
 
+// BellHeard implements behavior.BellListener: the players of its village are told at Apply if
+// it is raided.
+func (m *Mob) BellHeard() {
+	if m.rt.Villages != nil && m.IsDweller() && m.HasVillage() {
+		m.do(op{kind: opRaidAlarm})
+	}
+}
+
 // HasVillage reports that the mob's village is loaded.
 func (m *Mob) HasVillage() bool { return m.dw.village != nil }
 

@@ -152,6 +152,8 @@ type Village struct {
 	// it was when the raid began.
 	raid     *raid.Raid
 	raidArea behavior.Box
+	// alarmed are the unique IDs of the players the bell's alarm was told to in this raid.
+	alarmed []int64
 	// raided is what Raid reports, notRaided to raidDecided.
 	raided atomic.Int32
 	// nextBell is the tick from which the bells may ring for the raid again.

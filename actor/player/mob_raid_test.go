@@ -12,6 +12,8 @@ import (
 	"github.com/helix-bedrock/helix/game/raid"
 	"github.com/helix-bedrock/helix/game/village"
 	"github.com/helix-bedrock/helix/world"
+	"github.com/helix-bedrock/protocol"
+	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
 )
@@ -234,4 +236,49 @@ func TestVillagersHide(t *testing.T) {
 	waitVillage(t, p, d, func(r *world.Region) bool { raided, _ := hides(r); return raided })
 	p.s.difficulty.Store(difficultyPeaceful)
 	waitVillage(t, p, d, func(r *world.Region) bool { raided, _ := hides(r); return !raided && mgr.Raids() == nil })
+}
+
+// TestSoundTheAlarm checks a bell that sends a villager in tells the player so while raiders are
+// about, once a raid, and not without a raid.
+func TestSoundTheAlarm(t *testing.T) {
+	t.Parallel()
+	p, d, mgr := raidWorld(t, func(*Setup) {})
+	told := 0
+	onRegion(d, func(*world.Region) {
+		p.unsent = func(pk packet.Packet) {
+			if a, ok := pk.(*packet.AwardAchievement); ok && a.AchievementID == protocol.AchievementSoundTheAlarm {
+				told++
+			}
+			if e, ok := pk.(*packet.Event); ok {
+				if a, ok := e.Event.(*protocol.AchievementAwardedEvent); ok && int32(a.AchievementID) == protocol.AchievementSoundTheAlarm {
+					told++
+				}
+			}
+		}
+	})
+	// ring rings until the villager looked up from hiding ticks times.
+	ring := func(ticks int, enough func() bool) {
+		waitVillage(t, p, d, func(r *world.Region) bool {
+			for _, e := range r.AppendEntities(nil) {
+				if m, ok := e.Owner().(*Mob); ok && m.m.Type() == entityname.VillagerV2 {
+					m.m.SetHide(false, false) // no raid sent it in before the bell
+				}
+			}
+			p.s.BellHeard(r, world.BlockAt(p.feet()))
+			p.runQueued()
+			ticks--
+			return ticks <= 0 && enough()
+		})
+	}
+	always := func() bool { return true }
+	ring(40, always)
+	if told != 0 {
+		t.Fatalf("told %d times without a raid", told)
+	}
+	fightingRaid(t, p, d, mgr, firstWave)
+	ring(0, func() bool { return told > 0 })
+	ring(40, always)
+	if told != 1 {
+		t.Errorf("told %d times in one raid, want once", told)
+	}
 }

@@ -316,16 +316,30 @@ func (e villageEnv) raidFact(r *world.Region, v village.RaidView) {
 
 // inRaid runs fn on each player in the raided area of d, in the player's own region.
 func (s *Host) inRaid(d *world.Dimension, v village.RaidView, fn func(p *Player)) {
+	s.playersIn(d, v.Area, fn)
+}
+
+// playersIn runs fn on each player with its feet in area of d, in the player's own region.
+func (s *Host) playersIn(d *world.Dimension, area behavior.Box, fn func(p *Player)) {
 	for _, p := range s.Online() {
 		p.Run(func(p *Player) {
 			if p.entity == nil {
 				return
 			}
-			if r := p.entity.Region(); r != nil && r.Dimension() == d && v.Holds(vec(p.feet())) {
+			if r := p.entity.Region(); r != nil && r.Dimension() == d && village.Within(area, vec(p.feet())) {
 				fn(p)
 			}
 		})
 	}
+}
+
+// RaidAlarm gives the players in area Sound the Alarm for a bell that warned a raided village.
+func (e villageEnv) RaidAlarm(r *world.Region, area behavior.Box, first func(player int64) bool) {
+	e.v.s.playersIn(r.Dimension(), area, func(p *Player) {
+		if first(p.uniqueID) {
+			p.awardAchievement(protocol.AchievementSoundTheAlarm)
+		}
+	})
 }
 
 // RemoveMob takes a raider out of the world.

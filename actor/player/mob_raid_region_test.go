@@ -13,6 +13,9 @@ import (
 	"github.com/helix-bedrock/world/mcdb"
 )
 
+// firstWave is how many raiders the first wave has at the tests' difficulty.
+const firstWave = 4
+
 // fightingRaid starts a raid on the village the player is in and waits until its first wave
 // of want raiders fights.
 func fightingRaid(t *testing.T, p *Player, d *world.Dimension, mgr *village.Manager, want int) {
@@ -40,7 +43,7 @@ func TestRaiderInOtherRegion(t *testing.T) {
 	far := mcdb.ChunkPos{200, 0}
 	ticket := d.KeepLoaded(world.Chunks(far), true)
 	t.Cleanup(ticket.Release)
-	fightingRaid(t, p, d, mgr, 4)
+	fightingRaid(t, p, d, mgr, firstWave)
 	var away *Mob
 	onRegion(d, func(r *world.Region) {
 		l := raiders(r)
@@ -96,7 +99,7 @@ func TestRaidOutlivesUnloading(t *testing.T) {
 	t.Parallel()
 	p, d, mgr, ticket := raidWorldHeld(t, func(*Setup) {})
 	d.SetEntityLoader(p.s.loadEntity)
-	fightingRaid(t, p, d, mgr, 4)
+	fightingRaid(t, p, d, mgr, firstWave)
 	// Out of the chunks kept loaded around the village's own.
 	at := mgl32.Vec3{raidWorldReach - 8, 0, 8}
 	chunk := world.ChunkPos(int32(at[0]), int32(at[2]))

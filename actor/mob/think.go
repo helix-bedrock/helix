@@ -65,6 +65,8 @@ const (
 	opGiftDropped
 	// opLaunchFirework sets off a rocket at at, its star of firework.
 	opLaunchFirework
+	// opRaidAlarm is a bell sending the mob in while its village may be raided.
+	opRaidAlarm
 	opSetVelocityOf
 	opRemoveActor
 	opMakeJump
@@ -301,6 +303,10 @@ func (m *Mob) run(o op) {
 		m.traceOp(&o, "explode", true)
 		if h, ok := m.hooks.(ExplodeHooks); ok {
 			h.Explode(m, o.at, m.blast)
+		}
+	case opRaidAlarm:
+		if mgr := m.rt.Villages.Manager(r); mgr != nil {
+			mgr.SoundAlarm(r, m.id)
 		}
 	case opDwellerTick:
 		m.runDwellerTick(r)
