@@ -282,9 +282,7 @@ func (e *Entity) Respawn() {
 	if r == nil {
 		return
 	}
-	e.spawnMu.Lock()
-	e.spawn = nil
-	e.spawnMu.Unlock()
+	e.forgetSpawn()
 	gone := &packet.RemoveActor{EntityUniqueID: e.conf.UniqueID}
 	e.EachSeer(func(p *Entity) {
 		p.conf.Viewer.sendEntity(gone)
@@ -292,6 +290,16 @@ func (e *Entity) Respawn() {
 			p.conf.Viewer.sendEntity(pk)
 		}
 	})
+	// The entity may change again this tick: who comes to see it then is not told of that change,
+	// so the packets made here are not for them.
+	e.forgetSpawn()
+}
+
+// forgetSpawn has the entity's spawn packets made anew when they are next asked for.
+func (e *Entity) forgetSpawn() {
+	e.spawnMu.Lock()
+	e.spawn = nil
+	e.spawnMu.Unlock()
 }
 
 // NewEntity makes an entity of conf in no region yet: Add puts it in. The caller that

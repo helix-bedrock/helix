@@ -144,3 +144,56 @@ func TestSpawnPacketsCache(t *testing.T) {
 		t.Error("packets for an entity with no Spawn")
 	}
 }
+
+// TestRespawnThenChange checks that a player who comes to see an entity in the tick it was shown
+// again to the others is shown it as it is at the end of that tick: what changed after Respawn was
+// told only to those who saw it then.
+func TestRespawnThenChange(t *testing.T) {
+	const mobID = 10
+	d, db := openDim(t, vanillaRegistry(t), t.TempDir())
+	defer func() { _ = db.Close() }()
+	defer func() { _ = d.Close() }()
+	name := "first"
+	spawn := func(e *Entity) []packet.Packet {
+		return []packet.Packet{&packet.AddPlayer{EntityRuntimeID: e.RuntimeID(), Username: name}}
+	}
+	at := mgl32.Vec3{8, 0, 8}
+	player := func(id uint64) (*Entity, *recorder) {
+		rec := &recorder{}
+		v := d.AddViewer(rec.send, func() {})
+		v.Move(chunkOf(at), 2)
+		t.Cleanup(v.Close)
+		return d.AddEntity(EntityConfig{UniqueID: int64(id), RuntimeID: id, Pos: at, Viewer: v}), rec //nolint:gosec // test IDs
+	}
+	a, recA := player(1)
+	b, recB := player(2)
+	shown := func(rec *recorder) (names []string) {
+		rec.mu.Lock()
+		defer rec.mu.Unlock()
+		for _, p := range rec.pks {
+			if pk, ok := p.(*packet.AddPlayer); ok && pk.EntityRuntimeID == mobID {
+				names = append(names, pk.Username)
+			}
+		}
+		return names
+	}
+	runAt(t, d, chunkOf(at), func(*Region) { b.InvertVisibility(mobID, true) })
+	mob := d.AddEntity(EntityConfig{UniqueID: mobID, RuntimeID: mobID, Pos: at, Spawn: spawn})
+	waitFor(t, "a to see the mob", func() bool { return len(shown(recA)) == 1 })
+	runAt(t, d, chunkOf(at), func(*Region) {
+		if !a.Sees(mob) || b.Sees(mob) {
+			t.Error("want the mob seen by a alone")
+		}
+		name = "respawned"
+		mob.Respawn()
+		name = "changed"
+		b.InvertVisibility(mobID, false)
+	})
+	waitFor(t, "b to see the mob", func() bool { return len(shown(recB)) == 1 })
+	if got := shown(recB)[0]; got != "changed" {
+		t.Errorf("b was shown the mob as it was %q", got)
+	}
+	if got := shown(recA); len(got) != 2 || got[1] != "respawned" {
+		t.Errorf("a was shown %q", got)
+	}
+}
