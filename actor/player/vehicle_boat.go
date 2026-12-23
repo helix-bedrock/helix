@@ -6,6 +6,9 @@ import (
 	"slices"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/entity/behavior"
+	"github.com/helix-bedrock/helix-data/entityname"
+	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix/actor/vehicle"
 	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/game/ride"
@@ -16,11 +19,6 @@ import (
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/mcdb"
 	"github.com/helix-bedrock/world/nbtkey"
-
-	"github.com/helix-bedrock/entity/behavior"
-	"github.com/helix-bedrock/helix-data/entityname"
-
-	"github.com/helix-bedrock/helix-data/itemname"
 )
 
 // Boats and chest boats as BDS 1.26.60 runs them: the item places them, hits and
@@ -350,7 +348,7 @@ func (b *Boat) drive(p *Player, pos mgl32.Vec3, yaw float32, predicted bool) {
 	}
 	if !predicted {
 		off := b.seats.SeatOffset(p)
-		sin, cos := math.Sincos(float64(yaw) * -math.Pi / 180)
+		sin, cos := math.Sincos(radians(float64(-yaw)))
 		s, c := float32(sin), float32(cos)
 		pos = mgl32.Vec3{pos[0] - off[0]*c - off[2]*s, pos[1] - off[1], pos[2] - off[2]*c + off[0]*s}
 	}

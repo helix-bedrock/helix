@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	"github.com/go-gl/mathgl/mgl32"
-
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/definition"
 	"github.com/helix-bedrock/helix-data/blockname"
@@ -277,8 +276,8 @@ func (h *Beehive) revive(r *world.Region, pos cube.Pos, b *hiveOccupant, face in
 	at := pos.Add(off)
 	feet := mgl32.Vec3{float32(at[0]) + 0.5, float32(at[1]) + 0.5, float32(at[2]) + 0.5}
 	dx, dy, dz := float64(off[0]), float64(off[1]), float64(off[2])
-	yaw := float32(math.Atan2(dz, dx)*180/math.Pi) - 90
-	pitch := float32(-math.Atan2(dy, math.Sqrt(dx*dx+dz*dz)) * 180 / math.Pi)
+	yaw := bearing(dx, dz)
+	pitch := float32(-degrees(math.Atan2(dy, math.Hypot(dx, dz))))
 	typ := actorType(b.id)
 	var o *Mob
 	if len(b.data) == 0 {

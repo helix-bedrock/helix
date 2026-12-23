@@ -567,10 +567,9 @@ func (m *Mob) Shoot(_ *mob.Mob, target behavior.ID, def string, aux int32, power
 		pitch := -45.0
 		if disc >= 0 {
 			sq := math.Sqrt(disc)
-			pitch = -math.Min(math.Atan2(v2-sq, gh), math.Atan2(v2+sq, gh)) * 180 / math.Pi
+			pitch = -degrees(math.Min(math.Atan2(v2-sq, gh), math.Atan2(v2+sq, gh)))
 		}
-		yawDeg := math.Atan2(float64(dz), float64(dx))*180/math.Pi - 90
-		dir = world.LookVector(float32(yawDeg), float32(pitch))
+		dir = world.LookVector(bearing(float64(dx), float64(dz)), float32(pitch))
 	}
 	pr := m.s.newProjectile(spec, start, dir, speed, nil)
 	pr.shooter = m

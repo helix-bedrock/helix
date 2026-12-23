@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	"github.com/go-gl/mathgl/mgl32"
-
 	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/world"
@@ -298,7 +297,7 @@ func (p *Player) placeHangingSign(r *world.Region, clicked cube.Pos, face int32,
 // player looks along that crosses the clicked face's axis, turned to face the player. Clicked
 // on top, either axis does, whichever the player looks along more.
 func hangingSideFacing(yaw float32, f cube.Face) cube.Face {
-	rad := float64(yaw) * math.Pi / 180
+	rad := radians(float64(yaw))
 	dx, dz := -math.Sin(rad), math.Cos(rad)
 	alongX := f == cube.FaceNorth || f == cube.FaceSouth || f == cube.FaceUp && math.Abs(dx) > math.Abs(dz)
 	if alongX {
@@ -415,7 +414,7 @@ const plainSignTurn = 180
 // side of the line through the sign's middle along its rotation. Helix takes the block's
 // middle where BDS takes the middle of the sign's shape.
 func (p *Player) signBackFaces(pos cube.Pos, block uint32) bool {
-	rad := p.s.signYaw(block) * math.Pi / 180
+	rad := radians(p.s.signYaw(block))
 	at := p.entity.Position()
 	cx, cz := float64(pos[0])+0.5, float64(pos[2])+0.5
 	return (float64(at[0])-cx)*-math.Sin(rad)+(float64(at[2])-cz)*math.Cos(rad) < 0

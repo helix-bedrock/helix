@@ -4,7 +4,6 @@ import (
 	"math"
 
 	"github.com/go-gl/mathgl/mgl32"
-
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix/actor/projectile"
@@ -135,8 +134,8 @@ func (t *Projectile) reflectedBy(target *Mob) bool {
 	}
 	speed := float64(t.vel.Len()) * float64(scale)
 	rot := projectile.Facing(t.vel)
-	yaw := float64(rot.Yaw-azimuth) * math.Pi / 180
-	pitch := float64(rot.Pitch-elevation) * math.Pi / 180
+	yaw := radians(float64(rot.Yaw - azimuth))
+	pitch := radians(float64(rot.Pitch - elevation))
 	flat := math.Cos(pitch) * speed
 	t.vel = mgl32.Vec3{float32(math.Sin(yaw) * flat), float32(math.Sin(pitch) * speed), float32(math.Cos(yaw) * flat)}
 	t.rot = projectile.Facing(t.vel)

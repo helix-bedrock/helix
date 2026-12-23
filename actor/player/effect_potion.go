@@ -254,7 +254,7 @@ const soundBottleEmpty = "bottle.empty"
 // offset, less of it the further up or down the thrower looks.
 func aimRotation(rot world.Rotation, offset float32) world.Rotation {
 	if offset != 0 {
-		rot.Pitch += offset * float32(math.Cos(float64(rot.Pitch)*math.Pi/180))
+		rot.Pitch += offset * float32(math.Cos(radians(float64(rot.Pitch))))
 	}
 	return rot
 }

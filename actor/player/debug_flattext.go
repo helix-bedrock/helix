@@ -55,7 +55,7 @@ func flatYaw(yaw float32) float32 {
 // flatFloorAt is where flat text lies on a surface h blocks above the bottom of the block
 // at pos, for text of yaw (degrees).
 func flatFloorAt(pos cube.Pos, h, yaw float32) mgl32.Vec3 {
-	s, c := math.Sincos(float64(yaw) * math.Pi / 180)
+	s, c := math.Sincos(radians(float64(yaw)))
 	x := flatFloorX*float32(c) - flatFloorZ*float32(s)
 	z := flatFloorX*float32(s) + flatFloorZ*float32(c)
 	return mgl32.Vec3{float32(pos[0]) + 0.5 + x, float32(pos[1]) + h + flatLift, float32(pos[2]) + 0.5 + z}

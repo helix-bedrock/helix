@@ -6,15 +6,13 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/definition"
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix/game/direction"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
-
-	"github.com/helix-bedrock/helix-data/blockname"
-
-	"github.com/helix-bedrock/helix-data/entityname"
 )
 
 // The wither. Its definition only gives it goals and a boss bar; the boss itself is BDS's
@@ -191,7 +189,7 @@ func (m *Mob) witherHead(head int) mgl32.Vec3 {
 	if head <= 0 {
 		return p.Add(mgl32.Vec3{0, 3, 0})
 	}
-	a := float64(m.m.BodyYaw()+float32(180*(head-1))) * math.Pi / 180
+	a := radians(float64(m.m.BodyYaw() + float32(180*(head-1))))
 	return p.Add(mgl32.Vec3{float32(math.Cos(a)) * 1.3, 2.2, float32(math.Sin(a)) * 1.3})
 }
 
@@ -459,8 +457,7 @@ func (m *Mob) witherFly(target behavior.Actor) {
 		return
 	}
 	d := witherTargetPos(target).Sub(mglVec(b.Pos))
-	bearing := float32(math.Atan2(float64(d[2]), float64(d[0]))*180/math.Pi) - 90
-	head = direction.WrapDegrees(head + max(-10, min(10, direction.WrapDegrees(bearing-head))))
+	head = direction.WrapDegrees(head + max(-10, min(10, direction.WrapDegrees(bearing(float64(d[0]), float64(d[2]))-head))))
 	yaw = direction.WrapDegrees(yaw + max(-45, min(45, direction.WrapDegrees(head-yaw))))
 	m.m.SetHeadYaw(head)
 	m.m.SetYaw(yaw)

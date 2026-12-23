@@ -4,7 +4,6 @@ import (
 	"math"
 
 	"github.com/go-gl/mathgl/mgl32"
-
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix/world"
@@ -169,7 +168,7 @@ func (t *Projectile) hitMob(target *Mob) {
 	}
 	if hurt && t.punch > 0 {
 		// Punch, as BDS: the extra push of 1.6 a level, along the arrow's flight.
-		target.pushExtra(float32(math.Atan2(float64(-t.vel[0]), float64(t.vel[2])))*180/math.Pi, t.punch)
+		target.pushExtra(float32(degrees(math.Atan2(float64(-t.vel[0]), float64(t.vel[2])))), t.punch)
 	}
 	if hurt && t.spec.ID == entityname.ShulkerBullet {
 		target.m.ShulkerBulletHit()

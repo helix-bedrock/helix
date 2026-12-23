@@ -4,7 +4,6 @@ import (
 	"math"
 
 	"github.com/go-gl/mathgl/mgl32"
-
 	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/game/direction"
 	"github.com/helix-bedrock/helix/world"
@@ -131,7 +130,7 @@ func (p *Player) aimsAt(lo, hi mgl32.Vec3) bool {
 	}
 	nearest := mgl32.Vec3{clamp32(eyes[0], lo[0], hi[0]), clamp32(eyes[1], lo[1], hi[1]), clamp32(eyes[2], lo[2], hi[2])}
 	to := nearest.Sub(eyes).Normalize()
-	minCos := float32(math.Cos(aimCone * math.Pi / 180))
+	minCos := float32(math.Cos(radians(aimCone)))
 	for i, rot := range p.aim.rots {
 		if !p.aim.agrees[i] {
 			continue

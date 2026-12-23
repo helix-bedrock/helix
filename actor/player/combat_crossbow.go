@@ -4,12 +4,10 @@ import (
 	"math"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix-data/entityname"
+	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
-
-	"github.com/helix-bedrock/helix-data/entityname"
-
-	"github.com/helix-bedrock/helix-data/itemname"
 )
 
 // Crossbows, from BDS 1.26.60's CrossbowItem (constructor):
@@ -162,7 +160,7 @@ func (p *Player) shootCrossbow(held ItemStack) {
 	for i := range n {
 		dir := look
 		if n != 1 {
-			a := float64(i*crossbowMultishotAngle-crossbowMultishotAngle) * math.Pi / 180
+			a := radians(float64(i*crossbowMultishotAngle - crossbowMultishotAngle))
 			c, s := float32(math.Cos(a)), float32(math.Sin(a))
 			dir = mgl32.Vec3{look[0]*c + look[2]*s, look[1], look[2]*c - look[0]*s}
 		}

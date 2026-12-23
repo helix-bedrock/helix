@@ -201,7 +201,7 @@ func (p *Player) AttachPos(a AttachPoint) mgl32.Vec3 {
 	if a != AttachDrop {
 		return eyes
 	}
-	yaw := float64(p.entity.Rotation().Yaw) * math.Pi / 180
+	yaw := radians(float64(p.entity.Rotation().Yaw))
 	return eyes.Add(mgl32.Vec3{
 		-float32(math.Sin(yaw)) * attachDropAhead,
 		-attachDropDown,

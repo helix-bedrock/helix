@@ -10,16 +10,13 @@ import (
 	"github.com/helix-bedrock/entity/definition"
 	"github.com/helix-bedrock/entity/path"
 	"github.com/helix-bedrock/entity/spawn"
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/entityname"
+	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
 	"github.com/helix-bedrock/world/nbtkey"
-
-	"github.com/helix-bedrock/helix-data/blockname"
-
-	"github.com/helix-bedrock/helix-data/entityname"
-
-	"github.com/helix-bedrock/helix-data/itemname"
 )
 
 // Monster spawners and spawn eggs, as BDS 1.26.60.
@@ -336,7 +333,7 @@ func (p *Player) useSpawnEgg(r *world.Region, clicked cube.Pos, face int32, held
 	d := p.entity.Position().Sub(at)
 	var yaw float32
 	if d[0]*d[0]+d[2]*d[2] > 1e-7 {
-		yaw = float32(math.Atan2(float64(d[2]), float64(d[0])))*180/math.Pi - 90
+		yaw = bearing(float64(d[0]), float64(d[2]))
 	}
 	o, ok := p.s.newMob(typ, at, yaw, definition.InitSpawned, "")
 	if !ok {
