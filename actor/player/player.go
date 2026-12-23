@@ -305,6 +305,8 @@ type Player struct {
 	seen seenState
 	// seenItems is what the player holds, for selectors on other regions.
 	seenItems itemsSeen
+	// killGear is what the player brings to the drops of a mob it kills in another region.
+	killGear atomic.Pointer[killGear]
 	// unlocking is the player's unlocked recipes.
 	unlocking recipeUnlocking
 	// lastWhisperFrom is the last player who sent a private message to this player (for

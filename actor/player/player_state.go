@@ -2,6 +2,7 @@ package player
 
 import (
 	"math"
+	"reflect"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -90,6 +91,7 @@ func (p *Player) publishState() {
 		return
 	}
 	p.seenItems.publish(&p.inventory)
+	p.publishKillGear()
 	p.tickRecipeUnlocking(p.seenItems.takeChanged())
 	width, height := p.bodySize()
 	p.seen.store(PlayerState{
@@ -135,6 +137,47 @@ func (p *Player) Run(fn func(p *Player)) bool {
 // the player only through this, runFrom, placeFrom and modeFrom. False for nil. Runs: r's tick.
 func (p *Player) inRegion(r *world.Region) bool {
 	return p != nil && p.entity != nil && r != nil && p.entity.Region() == r
+}
+
+// killGear is what a player brings to the drops of a mob it kills. One that was published is never changed.
+type killGear struct {
+	// held is the item in its hand: its Looting counts, and tables may ask for the item.
+	held ItemStack
+	// luck is its luck attribute.
+	luck float32
+}
+
+// same reports whether o brings the same as g. A stack's tag is never changed in place, so one kept in the same map
+// is the same tag.
+func (g *killGear) same(o *killGear) bool {
+	return g.luck == o.luck && g.held.Name == o.held.Name && g.held.Meta == o.held.Meta && g.held.Count == o.held.Count &&
+		reflect.ValueOf(g.held.Tag).Pointer() == reflect.ValueOf(o.held.Tag).Pointer()
+}
+
+// killGearNow is what the player brings now. Runs: the player's region.
+func (p *Player) killGearNow() killGear { return killGear{held: p.Held(), luck: p.attributes.get(attrLuck)} }
+
+// publishKillGear shows other regions what the player brings, when that changed. Runs: the player's region.
+func (p *Player) publishKillGear() {
+	now := p.killGearNow()
+	if last := p.killGear.Load(); last == nil || !last.same(&now) {
+		p.killGear.Store(new(now))
+	}
+}
+
+// killGearFrom is what the player brings, for the tick of r: in another region, as it was at the end of its last
+// tick. Nothing for nil.
+func (p *Player) killGearFrom(r *world.Region) killGear {
+	if p == nil {
+		return killGear{}
+	}
+	if p.inRegion(r) {
+		return p.killGearNow()
+	}
+	if g := p.killGear.Load(); g != nil {
+		return *g
+	}
+	return killGear{}
 }
 
 // runFrom runs fn with the player on its own region: at once if that is r, whose tick runs, else at the player's

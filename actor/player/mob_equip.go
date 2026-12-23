@@ -325,14 +325,6 @@ func (s *Host) enchantByName(name string) (int16, bool) {
 	return 0, false
 }
 
-// lootingOf is the Looting level of the item a player holds.
-func (s *Host) lootingOf(p *Player) int32 {
-	if p == nil {
-		return 0
-	}
-	return s.lootingOn(p.Held())
-}
-
 // lootTool is an item as match_tool sees it, nil for none.
 func (s *Host) lootTool(it ItemStack) *loot.Tool {
 	if it.Empty() {
@@ -417,7 +409,9 @@ func (m *Mob) dropOnDeath(r *world.Region) {
 	}
 	killer := m.killer()
 	at := m.entity.Position()
-	m.dropEquipment(r, at, killer)
+	gear := killer.killGearFrom(r)
+	looting := m.s.lootingOn(gear.held)
+	m.dropEquipment(r, at, killer != nil, looting)
 	m.dropHead(r, at)
 	table := m.m.LootTable()
 	if table == "" || m.s.entityLoot == nil {
@@ -425,13 +419,8 @@ func (m *Mob) dropOnDeath(r *world.Region) {
 	}
 	c := m.lootContext(r)
 	c.KillerPlayer = killer != nil
-	if killer.inRegion(r) {
-		// One in another region by now, whose shot killed the mob, brings neither tool nor luck.
-		c.Looting = m.s.lootingOf(killer)
-		c.Tool = m.s.lootTool(killer.Held())
-		// BDS's entity death loot counts the killer player's luck attribute.
-		c.Luck = killer.attributes.get(attrLuck)
-	}
+	// BDS counts what the killer holds as the mob dies and its luck attribute, wherever it is by now.
+	c.Looting, c.Tool, c.Luck = looting, m.s.lootTool(gear.held), gear.luck
 	if killer != nil {
 		c.Killer = entityname.Player
 		c.Damager = c.Killer
@@ -446,13 +435,10 @@ func (m *Mob) dropOnDeath(r *world.Region) {
 	}
 }
 
-// dropEquipment matches BDS.
-func (m *Mob) dropEquipment(r *world.Region, at mgl32.Vec3, killer *Player) {
+// dropEquipment matches BDS. byPlayer is whether a player killed the mob, with that much Looting.
+func (m *Mob) dropEquipment(r *world.Region, at mgl32.Vec3, byPlayer bool, looting int32) {
 	rnd := lootRandom{m.m.Rand()}
-	bonus := float32(0)
-	if killer.inRegion(r) {
-		bonus = float32(m.s.lootingOf(killer)) * lootingDropBonus
-	}
+	bonus := float32(looting) * lootingDropBonus
 	for slot := range m.items.stacks {
 		it := m.items.stacks[slot]
 		if it.Empty() {
@@ -462,11 +448,9 @@ func (m *Mob) dropEquipment(r *world.Region, at mgl32.Vec3, killer *Player) {
 		if chance == 0 && !picked {
 			continue
 		}
-		if killer != nil {
-			chance += bonus
-		}
+		chance += bonus
 		always := picked || chance >= 1
-		if !picked && !((killer != nil || always) && rnd.Float() < chance) {
+		if !picked && !((byPlayer || always) && rnd.Float() < chance) {
 			continue
 		}
 		if most := m.s.maxDamage(it.Name); !always && most > 0 {

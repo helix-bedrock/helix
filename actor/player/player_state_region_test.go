@@ -9,7 +9,9 @@ import (
 
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/definition"
+	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/helix/game/loot"
 	"github.com/helix-bedrock/helix/internal/regiontest"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
@@ -113,6 +115,58 @@ func TestShotFromOtherRegion(t *testing.T) {
 			t.Error("the shooter does not know what it hurt")
 		}
 	})
+}
+
+// TestFarKillerLoots has a player kill mobs in another region: the Looting of what it holds counts all the same.
+func TestFarKillerLoots(t *testing.T) {
+	p, d := machineWorld(t)
+	p.s.setUpMobs()
+	var err error
+	if p.s.entityLoot, err = loot.NewEntityTables(); err != nil {
+		t.Fatal(err)
+	}
+	far := mcdb.ChunkPos{200, 0}
+	defer d.KeepLoaded(world.Chunks(far), true).Release()
+	at := mgl32.Vec3{200*16 + 8, posHeight, 8}
+	freeze(d)
+	const level = 1000
+	runIn(t, d, func(*world.Region) {
+		p.inventory.main[p.inventory.held] = ItemStack{Name: itemname.DiamondSword, Count: 1}.WithEnchant(enchantLooting, level)
+		p.publishState()
+	})
+	flesh := 0
+	var zombies []*Mob
+	regiontest.Run(d, far, func(r *world.Region) {
+		if p.inRegion(r) {
+			t.Error("one region has both")
+		}
+		for range 5 {
+			o, ok := p.s.newMob(entityname.Zombie, at, 0, definition.InitSpawned, "")
+			if !ok || !o.spawn(r, SpawnCommand) {
+				t.Fatal("no zombie")
+			}
+			zombies = append(zombies, o)
+		}
+	})
+	regiontest.Run(d, far, func(*world.Region) {
+		for _, o := range zombies {
+			o.hurt(level, p, DamageEntityAttack)
+			if !o.m.Dead() {
+				t.Error("not killed")
+			}
+		}
+	})
+	regiontest.Run(d, far, func(r *world.Region) {
+		for _, e := range r.AppendEntitiesIn(nil, at[0]-2, at[2]-2, at[0]+2, at[2]+2) {
+			if i, ok := e.Owner().(*ItemActor); ok && i.stack.Name == itemname.RottenFlesh {
+				flesh += int(i.stack.Count)
+			}
+		}
+	})
+	// Five zombies without Looting drop 10 at most.
+	if flesh <= 10 {
+		t.Errorf("%d rotten flesh with Looting %d", flesh, level)
+	}
 }
 
 // TestEmoteIDLimit checks an emote ID longer than any real one is not passed on.
