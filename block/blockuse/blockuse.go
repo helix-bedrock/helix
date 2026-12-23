@@ -392,7 +392,7 @@ func (t *Ticker) QueuedTick(r *world.Region, pos cube.Pos, block uint32) {
 // support, one tick on as BDS does, unless one is queued already.
 func (t *Ticker) NeighbourChanged(r *world.Region, pos, from cube.Pos, block uint32, layer uint8) {
 	if layer == 0 && IsBed(t.blocks, block) {
-		if from == BedOther(t.blocks, pos, block) && !bedWhole(t.blocks, r, pos, block) {
+		if from == BedOther(t.blocks, pos, block) && !BedWhole(t.blocks, r, pos, block) {
 			setAndUpdate(r, pos, t.blocks.Air())
 			return
 		}

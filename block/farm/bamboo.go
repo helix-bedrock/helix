@@ -426,6 +426,9 @@ func (t *Ticker) Placed(r *world.Region, pos cube.Pos, block uint32, layer uint8
 				r.ScheduleTick(pos, block, composterDelay, 0)
 			}
 		}
+		if t.KeepsWater(block) {
+			t.waterPlantPlaced(r, pos)
+		}
 	}
 	t.BlockTicker.Placed(r, pos, block, layer)
 }

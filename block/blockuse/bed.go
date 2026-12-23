@@ -80,9 +80,9 @@ func BedHeadPos(blocks *registry.Blocks, r *world.Region, pos cube.Pos, block ui
 	return other, ok && blocks.Name(b) == blocks.Name(block)
 }
 
-// bedWhole reports whether the bed at pos still has its other half. A half whose other
+// BedWhole reports whether the bed at pos still has its other half. A half whose other
 // half went is removed with no drop: the half that was broken dropped the bed.
-func bedWhole(blocks *registry.Blocks, r *world.Region, pos cube.Pos, block uint32) bool {
+func BedWhole(blocks *registry.Blocks, r *world.Region, pos cube.Pos, block uint32) bool {
 	other := BedOther(blocks, pos, block)
 	b, ok := r.Block(other, 0)
 	if !ok {

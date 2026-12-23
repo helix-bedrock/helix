@@ -45,6 +45,9 @@ type Table struct {
 	// most blocks hang on nothing, and a neighbour change next to one skips survives' name
 	// checks. A state past its end goes through them.
 	ruled []bool
+	// settles is, per block state ID known at New, whether the block looks for its holder as soon as
+	// it is set (settlesAlone). A state past its end does not.
+	settles []bool
 	// rule is, per block state ID known at New, its block's support rule (rules by its name)
 	// as an index into ruleNames, whose 0 is none: Supports reads no map. A state past
 	// its end, or every state when the rules do not fit a byte, reads rules.
@@ -81,12 +84,14 @@ func New(blocks *registry.Blocks) (*Table, error) {
 		}
 	}
 	t.ruled = make([]bool, blocks.Count())
+	t.settles = make([]bool, blocks.Count())
 	t.rule = make([]uint8, blocks.Count())
 	t.ruleNames = []data.SupportRule{data.SupportNone}
 	index := map[data.SupportRule]uint8{data.SupportNone: 0}
 	for id := range t.ruled {
-		name := blocks.Name(uint32(id))     //nolint:gosec // a block state ID
-		t.ruled[id] = t.hasRule(uint32(id)) //nolint:gosec // a block state ID
+		name := blocks.Name(uint32(id))            //nolint:gosec // a block state ID
+		t.ruled[id] = t.hasRule(uint32(id))        //nolint:gosec // a block state ID
+		t.settles[id] = t.settlesAlone(uint32(id)) //nolint:gosec // a block state ID
 		rule := t.rules[name]
 		i, ok := index[rule]
 		if !ok {
@@ -302,6 +307,9 @@ func (t *Table) LeverHeld(r *world.Region, pos cube.Pos, block uint32) bool {
 	return !ok || t.Holds(b, face, Full)
 }
 
+// isLever reports whether block is a lever.
+func (t *Table) isLever(block uint32) bool { return t.blocks.Name(block) == blockname.Lever }
+
 // LeverHolder is where the block holding the lever at pos is.
 func (t *Table) LeverHolder(pos cube.Pos, block uint32) cube.Pos {
 	return pos.Side(LeverFace(stateString(t.blocks.States(block), statename.LeverDirection)).Opposite())
@@ -399,10 +407,11 @@ func TorchState(face cube.Face) string {
 var commandTorchSides = [...]cube.Face{cube.FaceEast, cube.FaceWest, cube.FaceSouth, cube.FaceNorth}
 
 // CommandTorch is the torch_facing_direction of a torch a command puts at pos without one: on
-// the first wall that is a full block, else on the floor. Only the plain and the copper torch
-// turn; the others keep the state they were set with. Measured on BDS. Runs: owner of the chunk.
+// the first wall that is a full block, else on the floor. Redstone and soul torches do not turn:
+// they keep the state they were set with. Measured on BDS. Runs: owner of the chunk.
 func (t *Table) CommandTorch(r *world.Region, pos cube.Pos, name string) (state string, turns bool) {
-	if name != blockname.Torch && name != blockname.CopperTorch {
+	switch {
+	case t.kinds[name] != kindTorch, name == blockname.SoulTorch, name == blockname.RedstoneTorch, name == blockname.UnlitRedstoneTorch:
 		return "", false
 	}
 	for _, f := range commandTorchSides {
@@ -455,61 +464,89 @@ func (t *Table) hasRule(block uint32) bool {
 		IsFrame(name) || isCluster(name) || t.kinds[name] != ""
 }
 
+// settlesAlone reports whether block looks for its holder in the tick after it is set, however it
+// was set (a command, a structure, a plugin), and breaks without one: every torch but the soul
+// torch, banners, item frames and buttons. Rails and tripwire hooks do too, which the circuit
+// sees to. Every other block stays until something changes. Measured on BDS.
+func (t *Table) settlesAlone(block uint32) bool {
+	name := t.blocks.Name(block)
+	switch {
+	case Button.Of(t.blocks, block), IsFrame(name):
+		return true
+	case SignOrBanner.Of(t.blocks, block):
+		return !isSign(name)
+	}
+	return t.kinds[name] == kindTorch && name != blockname.SoulTorch
+}
+
 // Survives reports whether the block at pos still has its holder after the block
 // at from changed. A holder in a chunk that is not loaded counts as there. Torches, frames and
 // crystal clusters look only when from is their holder, so one set without a holder stays while
-// other blocks around it change; the rest look at every change. Measured on BDS.
+// other blocks around it change; the rest look at every change, and at one of their own place
+// (from is pos), as a copied block does. Measured on BDS.
 func (t *Table) Survives(r *world.Region, pos, from cube.Pos, block uint32) bool {
 	if int(block) < len(t.ruled) && !t.ruled[block] {
 		return true
 	}
-	states := t.blocks.States(block)
-	if isHangingSign(t.blocks.Name(block)) {
-		above := pos.Side(cube.FaceUp)
+	if holder, only := t.onlyHolder(pos, block); only && from != holder {
+		return true
+	}
+	return t.Held(r, pos, block)
+}
+
+// onlyHolder is where the holder of a torch, a frame or a crystal cluster at pos is, whose
+// change is the only one the block looks at; false for every other block.
+func (t *Table) onlyHolder(pos cube.Pos, block uint32) (cube.Pos, bool) {
+	name := t.blocks.Name(block)
+	switch {
+	case IsFrame(name):
+		return t.frameHolder(pos, block)
+	case isCluster(name):
+		face, ok := blockFace(stateString(t.blocks.States(block), statename.BlockFace))
+		return pos.Side(face.Opposite()), ok
+	case t.kinds[name] == kindTorch:
+		face := torchFaceOf(stateString(t.blocks.States(block), statename.TorchFacingDirection))
+		return pos.Side(face.Opposite()), true
+	}
+	return cube.Pos{}, false
+}
+
+// Held reports whether block at pos has its holder now. A block Survives has no rule for (a
+// button, which the circuit asks ButtonHeld for) needs none, and a holder in a chunk that is not loaded counts as there. Runs: owner of the chunk.
+func (t *Table) Held(r *world.Region, pos cube.Pos, block uint32) bool {
+	name, states := t.blocks.Name(block), t.blocks.States(block)
+	above, below := pos.Side(cube.FaceUp), pos.Side(cube.FaceDown)
+	switch {
+	case isHangingSign(name):
 		return !loaded(r, above) || t.hangingSignHeld(r, pos, block)
-	}
-	if SignOrBanner.Of(t.blocks, block) {
+	case SignOrBanner.Of(t.blocks, block):
+		// A wall sign or wall banner that faces up or down has no holder at all.
 		holder, ok := t.bannerHolder(pos, block)
-		return !ok || !loaded(r, holder) || t.solidMaterial(r, holder)
-	}
-	if isCake(t.blocks.Name(block)) {
-		below := pos.Side(cube.FaceDown)
+		return ok && (!loaded(r, holder) || t.solidMaterial(r, holder))
+	case isCake(name):
 		return !loaded(r, below) || t.solidMaterial(r, below)
-	}
-	if t.isWoolCarpet(block) {
-		below := pos.Side(cube.FaceDown)
+	case t.isWoolCarpet(block):
 		return !loaded(r, below) || t.notAir(r, below)
-	}
-	if t.blocks.Name(block) == blockname.FlowerPot {
-		below := pos.Side(cube.FaceDown)
+	case name == blockname.FlowerPot:
 		return !loaded(r, below) || t.onFloor(r, pos)
-	}
-	if IsFrame(t.blocks.Name(block)) {
+	case IsFrame(name):
 		holder, ok := t.frameHolder(pos, block)
-		return !ok || from != holder || !loaded(r, holder) || t.solidMaterial(r, holder)
-	}
-	if isCluster(t.blocks.Name(block)) {
+		return !ok || !loaded(r, holder) || t.solidMaterial(r, holder)
+	case isCluster(name):
 		face, known := blockFace(stateString(states, statename.BlockFace))
-		holder := pos.Side(face.Opposite())
-		if !known || from != holder || !loaded(r, holder) {
-			return true
-		}
-		b, ok := r.Block(holder, 0)
-		return ok && t.Supports(b, face)
+		b, ok := r.Block(pos.Side(face.Opposite()), 0)
+		return !known || !ok || t.Supports(b, face)
 	}
-	switch t.kinds[t.blocks.Name(block)] {
+	switch t.kinds[name] {
 	case kindTorch:
 		face := torchFaceOf(stateString(states, statename.TorchFacingDirection))
 		holder := pos.Side(face.Opposite())
-		if from != holder || !loaded(r, holder) {
-			return true
-		}
-		return t.holdsTorch(r, holder, face)
+		return !loaded(r, holder) || t.holdsTorch(r, holder, face)
 	case kindLantern:
 		if stateInt(states, statename.Hanging) > 0 {
-			return !loaded(r, pos.Side(cube.FaceUp)) || t.canHang(r, pos)
+			return !loaded(r, above) || t.canHang(r, pos)
 		}
-		return !loaded(r, pos.Side(cube.FaceDown)) || t.onFloor(r, pos)
+		return !loaded(r, below) || t.onFloor(r, pos)
 	case kindLadder:
 		f := stateInt(states, statename.FacingDirection)
 		if f < int(cube.FaceNorth) || f > int(cube.FaceEast) {
@@ -548,7 +585,40 @@ func (t *Ticker) NeighbourChanged(r *world.Region, pos, from cube.Pos, block uin
 		t.fall(r, pos, block)
 		return
 	}
+	if layer == 0 && from == pos && t.table.isLever(block) && !t.table.LeverHeld(r, pos, block) {
+		// The circuit has a lever look when its holder changed; one that was copied looks as well.
+		r.ScheduleTick(pos, block, settleDelay, 0)
+	}
 	t.BlockTicker.NeighbourChanged(r, pos, from, block, layer)
+}
+
+// settleDelay is how many ticks after it was set a block looks for its holder.
+const settleDelay = 1
+
+// Placed has a block that settles alone look for its holder a tick later, when what holds it may
+// have been set as well. One that is held needs no look: its holder tells it when it goes.
+func (t *Ticker) Placed(r *world.Region, pos cube.Pos, block uint32, layer uint8) {
+	if !t.PassesPlaced(block, layer) {
+		var held bool
+		if Button.Of(t.table.blocks, block) {
+			held = t.table.ButtonHeld(r, pos, block)
+		} else {
+			held = t.table.Held(r, pos, block)
+		}
+		if !held {
+			r.ScheduleTick(pos, block, settleDelay, 0)
+		}
+	}
+	t.BlockTicker.Placed(r, pos, block, layer)
+}
+
+// QueuedTick breaks a block that has no holder.
+func (t *Ticker) QueuedTick(r *world.Region, pos cube.Pos, block uint32) {
+	if now, ok := r.Block(pos, 0); ok && now == block && !t.table.Held(r, pos, now) {
+		t.fall(r, pos, now)
+		return
+	}
+	t.BlockTicker.QueuedTick(r, pos, block)
 }
 
 // clusters are the crystals that grow out of the face of a block: amethyst clusters and buds
@@ -625,6 +695,11 @@ func (t *Table) frameHolder(pos cube.Pos, block uint32) (cube.Pos, bool) {
 // banner is: by solid material below or behind.
 func isHangingSign(name string) bool { return blockfamily.HangingSign.Has(name) }
 
+// isSign reports whether name is a sign of any kind, not a banner.
+func isSign(name string) bool {
+	return isHangingSign(name) || blockfamily.StandingSign.Has(name) || blockfamily.WallSign.Has(name)
+}
+
 // hangingSignHeld is HangingSignBlock's canSurvive: one hanging from a side always stays,
 // one under a block needs something above to hang from. BDS asks the block above for its
 // support type; Helix reads that as a lantern's rule (written from BDS 1.26.60, medium).
@@ -638,14 +713,18 @@ func (t *Table) hangingSignHeld(r *world.Region, pos cube.Pos, block uint32) boo
 // Next is the ticker this one hands every call it does not take to.
 func (t *Ticker) Next() world.BlockTicker { return t.BlockTicker }
 
-// PassesNeighbour reports whether block on layer has no survival rule, so NeighbourChanged
-// only hands it on.
+// PassesNeighbour reports whether block on layer has no survival rule and is no lever, so
+// NeighbourChanged only hands it on.
 func (t *Ticker) PassesNeighbour(block uint32, layer uint8) bool {
-	return layer != 0 || int(block) < len(t.table.ruled) && !t.table.ruled[block]
+	return layer != 0 || int(block) < len(t.table.ruled) && !t.table.ruled[block] && !t.table.isLever(block)
 }
 
-// PassesPlaced reports true: this ticker has no Placed of its own.
-func (*Ticker) PassesPlaced(uint32, uint8) bool { return true }
+// PassesPlaced reports whether block on layer does not settle alone, so Placed only hands it on.
+func (t *Ticker) PassesPlaced(block uint32, layer uint8) bool {
+	return layer != 0 || int(block) >= len(t.table.settles) || !t.table.settles[block]
+}
 
-// PassesQueued implements world.ChainLink: attached blocks have no queued tick of their own.
-func (*Ticker) PassesQueued(uint32) bool { return true }
+// PassesQueued implements world.ChainLink: only blocks with a survival rule look at their holder.
+func (t *Ticker) PassesQueued(block uint32) bool {
+	return int(block) < len(t.table.ruled) && !t.table.ruled[block]
+}

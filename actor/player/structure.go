@@ -439,7 +439,7 @@ func (s *Host) turnedBlock(e map[string]any, turn structure.Turn) (uint32, bool)
 // neighbours afterwards, in one pass, so support and connection checks see the whole
 // structure. Runs: owner of r, which holds every chunk of the box.
 func (pl *structurePlacement) placeAll(r *world.Region) {
-	updateAll(r, pl.placeLayer(r, -1))
+	pl.settleAll(r, pl.placeLayer(r, -1))
 	pl.placeEntities(r)
 }
 
@@ -453,9 +453,17 @@ func (pl *structurePlacement) placeLayer(r *world.Region, layer int32) (placed [
 	return placed
 }
 
-// updateAll tells the neighbours of every placed cell. Runs: owner of the cells.
-func updateAll(r *world.Region, placed []cube.Pos) {
+// settleAll settles every placed cell and tells its neighbours, once all of them are there. Half a
+// door, bed or double plant that came without the other half is taken away with no drop, as BDS
+// does. Runs: owner of the cells.
+func (pl *structurePlacement) settleAll(r *world.Region, placed []cube.Pos) {
 	for _, pos := range placed {
+		if b, ok := r.Block(pos, 0); ok && pl.s.halfAlone(r, pos, b) {
+			air := pl.s.reg.Blocks.Air()
+			pl.s.replaceBlockEntity(r, pos, b, air)
+			r.SetBlock(pos, 0, air)
+		}
+		pl.s.SettleCommandBlock(r, pos)
 		r.UpdateNeighbours(pos)
 	}
 }
@@ -513,6 +521,10 @@ func (pl *structurePlacement) placeCell(r *world.Region, i int32, pos cube.Pos) 
 		}
 	} else {
 		r.SetBlock(pos, 1, air)
+		if has1 {
+			// The water goes first: a sea pickle set without it is dead.
+			r.SetBlock(pos, 1, b1)
+		}
 		r.SetBlock(pos, 0, b0)
 		if !has1 {
 			r.SetBlock(pos, 1, air)
@@ -677,13 +689,13 @@ func ceilDiv(a, b int64) int64 { return (a + b - 1) / b }
 // the box.
 func (pl *structurePlacement) placeStep(r *world.Region, st animationStep) {
 	if st.cell < 0 {
-		updateAll(r, pl.placeLayer(r, st.layer))
+		pl.settleAll(r, pl.placeLayer(r, st.layer))
 		return
 	}
 	c := pl.cells[st.cell]
 	pos := pl.at.Add(cube.Pos{int(c[0]), int(c[1]), int(c[2])})
 	if pl.o.IncludeBlocks && pl.placeCell(r, st.cell, pos) {
-		r.UpdateNeighbours(pos)
+		pl.settleAll(r, []cube.Pos{pos})
 	}
 }
 

@@ -298,6 +298,48 @@ func foliageDelay(s stateInfo) int32 {
 	return surviveDelay
 }
 
+// IsDoublePlant reports whether block is a half of a flower, grass or fern two blocks high. Safe
+// from any goroutine.
+func (t *Ticker) IsDoublePlant(block uint32) bool {
+	s := t.state(block)
+	return s.kind == kindFoliage && foliageRule(s.crop) == ruleDouble
+}
+
+// KeepsWater reports whether block is a live plant of the water: kelp, seagrass, a sea pickle or a
+// coral fan that is not dead. Set by a command, it brings its own water source, and set without a
+// hold it breaks by itself, leaving that water. Measured on BDS. Safe from any goroutine.
+func (t *Ticker) KeepsWater(block uint32) bool {
+	s := t.state(block)
+	switch {
+	case s.kind == kindKelp:
+		return true
+	case s.kind != kindFoliage:
+		return false
+	}
+	switch foliageRule(s.crop) {
+	case ruleSeagrass:
+		return true
+	case rulePickle:
+		return t.pickleKit.of[block][1] == 0
+	case ruleCoralFan, ruleWallFan:
+		return t.seabedKit.live[block]
+	}
+	return false
+}
+
+// waterPlantPlaced has a plant of the water that was just set look for its hold, one tick later
+// (seagrass two), when what holds it may have been set as well.
+func (t *Ticker) waterPlantPlaced(r *world.Region, pos cube.Pos) {
+	now, ok := r.Block(pos, 0)
+	if !ok || !t.KeepsWater(now) {
+		return
+	}
+	s := t.state(now)
+	if s.kind == kindKelp && !t.kelpSurvives(r, pos) || s.kind == kindFoliage && !t.plantSurvives(r, pos, s) {
+		r.ScheduleTick(pos, now, foliageDelay(s), 0)
+	}
+}
+
 // liquidAt reports whether water or lava is in the block at pos.
 func (t *Ticker) liquidAt(r *world.Region, pos cube.Pos) bool {
 	for layer := range uint8(2) {

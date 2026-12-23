@@ -35,12 +35,12 @@ func NewTicker(t *Table, start StartFunc, destroy DestroyFunc, next world.BlockT
 // Table returns the rules the Ticker runs by.
 func (k *Ticker) Table() *Table { return k.t }
 
-// Placed is FallingBlock's onPlace listener: a look in 2 ticks. A snow layer does not look
-// when placed (TopSnowBlock's listener only does for a flag the snow layer is not built with).
+// Placed has a falling block and a snow layer look in 2 ticks whether they fall, however they were
+// set. Measured on BDS.
 func (k *Ticker) Placed(r *world.Region, pos cube.Pos, block uint32, layer uint8) {
 	if layer == 0 {
 		switch k.t.Kind(block) {
-		case Block:
+		case Block, Snow:
 			r.ScheduleTick(pos, block, delayPlaced, 0)
 		case Scaffold:
 			k.scaffoldPlaced(r, pos, block)

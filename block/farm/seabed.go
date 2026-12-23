@@ -43,6 +43,8 @@ type seabedKit struct {
 	grass  [seagrassBottom + 1]uint32
 	corals [len(liveCorals)]uint32
 	fans   [len(liveCorals)]uint32
+	// live is every state of the coral fans that are not dead, on the ground and on a wall.
+	live map[uint32]bool
 	// taken are the blocks nothing grows in: corals, dead ones too, and seagrass.
 	taken map[uint32]bool
 	// fences do not hold seagrass.
@@ -50,22 +52,27 @@ type seabedKit struct {
 }
 
 // liveCorals are the corals bone meal grows on the sea floor, plant and fan, in the order the
-// draw counts them.
-var liveCorals = [...]struct{ plant, fan string }{
-	{blockname.TubeCoral, blockname.TubeCoralFan},
-	{blockname.BrainCoral, blockname.BrainCoralFan},
-	{blockname.BubbleCoral, blockname.BubbleCoralFan},
-	{blockname.FireCoral, blockname.FireCoralFan},
-	{blockname.HornCoral, blockname.HornCoralFan},
+// draw counts them, and the fan each grows on a wall, which no bone meal makes.
+var liveCorals = [...]struct{ plant, fan, wallFan string }{
+	{blockname.TubeCoral, blockname.TubeCoralFan, blockname.TubeCoralWallFan},
+	{blockname.BrainCoral, blockname.BrainCoralFan, blockname.BrainCoralWallFan},
+	{blockname.BubbleCoral, blockname.BubbleCoralFan, blockname.BubbleCoralWallFan},
+	{blockname.FireCoral, blockname.FireCoralFan, blockname.FireCoralWallFan},
+	{blockname.HornCoral, blockname.HornCoralFan, blockname.HornCoralWallFan},
 }
 
 // newSeabedKit finds the sea floor's blocks.
 func (t *Ticker) newSeabedKit() *seabedKit {
 	b := t.blocks
-	k := &seabedKit{floors: map[uint32]bool{}, taken: map[uint32]bool{}, fences: map[uint32]bool{}}
+	k := &seabedKit{floors: map[uint32]bool{}, live: map[uint32]bool{}, taken: map[uint32]bool{}, fences: map[uint32]bool{}}
 	for id := range uint32(b.Count()) { //nolint:gosec // block counts fit
 		if walk, ok := seabedFloors[b.Name(id)]; ok {
 			k.floors[id] = walk
+		}
+		for _, c := range liveCorals {
+			if name := b.Name(id); name == c.fan || name == c.wallFan {
+				k.live[id] = true
+			}
 		}
 		switch name := b.Name(id); {
 		case blockfamily.Coral.Has(name):

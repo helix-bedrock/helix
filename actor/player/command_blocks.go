@@ -4,7 +4,10 @@ import (
 	"maps"
 	"reflect"
 
+	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/block/attach"
+	"github.com/helix-bedrock/helix/block/blockuse"
 	"github.com/helix-bedrock/helix/command"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
@@ -104,45 +107,52 @@ func (h *Host) PlaceCommandBlock(r *world.Region, pos cube.Pos, id uint32) bool 
 	if old == id {
 		return false
 	}
+	if h.farm != nil && h.farm.KeepsWater(id) {
+		// The water goes first and moves to the second layer, where the plant finds it.
+		if water, ok := h.reg.Blocks.Block(blockname.Water); ok {
+			r.SetBlock(pos, 0, water)
+		}
+	}
 	if !r.SetBlock(pos, 0, id) {
 		return false
 	}
 	// A door set by a command gets its upper half too.
-	if up, isDoor := h.reg.Blocks.States(id)[upperHalf]; isDoor && up == boolByte(false) && attach.Door.Of(h.reg.Blocks, id) {
-		r.SetBlock(pos.Add(cube.Pos{0, 1, 0}), 0, h.withState(id, upperHalf, boolByte(true)))
+	if up, isDoor := h.reg.Blocks.States(id)[statename.UpperBlockBit]; isDoor && up == boolByte(false) && attach.Door.Of(h.reg.Blocks, id) {
+		r.SetBlock(pos.Add(cube.Pos{0, 1, 0}), 0, h.withState(id, statename.UpperBlockBit, boolByte(true)))
 	}
 	return true
 }
 
-// settling are the blocks, beside rails and buttons, that check their support as soon as they are set; every other block
-// a command leaves without support stays until a neighbour changes. Measured on BDS.
-var settling = map[string]bool{
-	"minecraft:torch": true, "minecraft:copper_torch": true, "minecraft:redstone_torch": true, "minecraft:unlit_redstone_torch": true,
-	"minecraft:snow_layer": true, "minecraft:scaffolding": true, "minecraft:tripwire_hook": true,
-}
-
-// The state for the block a torch hangs on, and its value before anyone turned the torch.
-const (
-	torchFacing  = "torch_facing_direction"
-	torchUnknown = "unknown"
-)
-
-// SettleCommandBlock turns a torch set without a direction to what holds it, and lets a block a command has set pop at once when nothing holds it, for the
-// few blocks that check then. Runs: owner of the chunk.
+// SettleCommandBlock turns a torch that a command or a structure has set without a direction to what
+// holds it. What looks for its holder by itself does so a tick later (attach.Ticker.Placed); every
+// other block set without support stays until a neighbour changes. Runs: owner of the chunk.
 func (h *Host) SettleCommandBlock(r *world.Region, pos cube.Pos) {
 	b, ok := r.Block(pos, 0)
-	if ok && h.reg.Blocks.States(b)[torchFacing] == torchUnknown {
-		if facing, turns := h.attach.CommandTorch(r, pos, h.reg.Blocks.Name(b)); turns {
-			r.SetBlock(pos, 0, h.withState(b, torchFacing, facing))
-		}
+	if !ok || h.reg.Blocks.States(b)[statename.TorchFacingDirection] != statename.ValueUnknown {
+		return
 	}
-	if name := h.reg.Blocks.Name(b); ok && (settling[name] || attach.IsRail(h.reg.Blocks, b) || attach.Button.Of(h.reg.Blocks, b)) {
-		r.UpdateBlock(pos)
+	if facing, turns := h.attach.CommandTorch(r, pos, h.reg.Blocks.Name(b)); turns {
+		r.SetBlock(pos, 0, h.withState(b, statename.TorchFacingDirection, facing))
 	}
 }
 
-// upperHalf is the state telling a door's upper half from its lower one.
-const upperHalf = "upper_block_bit"
+// halfAlone reports whether block at pos is half of a door, a bed or a double plant without its
+// other half. One in a chunk that is not loaded counts as there. Runs: owner of the chunk.
+func (h *Host) halfAlone(r *world.Region, pos cube.Pos, block uint32) bool {
+	blocks := h.reg.Blocks
+	if blockuse.IsBed(blocks, block) {
+		return !blockuse.BedWhole(blocks, r, pos, block)
+	}
+	if !attach.Door.Of(blocks, block) && (h.farm == nil || !h.farm.IsDoublePlant(block)) {
+		return false
+	}
+	upper, other := blocks.States(block)[statename.UpperBlockBit], pos.Side(cube.FaceUp)
+	if upper == boolByte(true) {
+		other = pos.Side(cube.FaceDown)
+	}
+	b, ok := r.Block(other, 0)
+	return ok && (blocks.Name(b) != blocks.Name(block) || blocks.States(b)[statename.UpperBlockBit] == upper)
+}
 
 // DestroyCommandBlock breaks the block at pos with its drops, for a command's destroy mode.
 // Runs: owner of the chunk.
