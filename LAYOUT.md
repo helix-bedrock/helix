@@ -177,7 +177,7 @@ Folders:
   one is enough to keep; in a view the nearest first), then
   unload saves, then auto-saves; every 8th pick is the oldest, so nothing
   starves. A load nobody holds the chunk of any more when its turn comes is
-  skipped (`chunkload.go`). Jobs for one chunk run one at a time in order, on any free
+  skipped (`chunkLoad`). Jobs for one chunk run one at a time in order, on any free
   worker. Each player is a `Viewer`
   with two zones: the simulation zone is held loaded, the view zone is
   sent and released. The ring of chunks around the simulation zone (every
