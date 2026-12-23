@@ -28,7 +28,7 @@ func (s *Host) CanSummon(typ string) bool {
 }
 
 // Summon adds what /summon names at pos, with event run in place of minecraft:entity_spawned when
-// it is not empty (a fang and a projectile have no events). A projectile starts at rest. A mob is /summon's: its MobSpawnEvent (SpawnCommand)
+// it is not empty (a fang and a projectile have no events). Only a mob takes name. A projectile starts at rest. A mob is /summon's: its MobSpawnEvent (SpawnCommand)
 // fires on the region of its chunk once Summon has returned. False for a type it cannot make.
 // Runs: anywhere.
 func (s *Host) Summon(d *world.Dimension, typ string, pos mgl32.Vec3, yaw float32, event, name string) bool {
@@ -43,13 +43,14 @@ func (s *Host) Summon(d *world.Dimension, typ string, pos mgl32.Vec3, yaw float3
 		s.SpawnProjectile(d, spec, pos, mgl32.Vec3{}, 0, nil)
 		return true
 	}
-	if conf, placed, ok := s.summonedVehicle(typ, pos, yaw, event, name); ok {
+	if conf, placed, ok := s.summonedVehicle(typ, pos, yaw, event); ok {
 		e := d.NewEntity(conf)
 		placed(e)
 		d.Add(e)
 		return true
 	}
-	if s.summonActor(d, typ, pos, yaw, event) {
+	if summon := summonActors[typ]; summon != nil {
+		summon(s, d, pos, yaw, event)
 		return true
 	}
 	o, ok := s.newMob(typ, pos, yaw, summonMethod(event), event)
@@ -64,26 +65,24 @@ func (s *Host) Summon(d *world.Dimension, typ string, pos mgl32.Vec3, yaw float3
 	return true
 }
 
-// summonActor adds lit TNT, an experience orb or an End crystal for /summon. They have a definition as
-// mobs have, but are actors of their own: as mobs they did not do what theirs do, and a saved one came
-// back as TNT that never explodes. It reports false for any other type. Runs: anywhere.
-func (s *Host) summonActor(d *world.Dimension, typ string, pos mgl32.Vec3, yaw float32, event string) bool {
-	switch typ {
-	case nameTNT:
+// summonActors makes what has a definition as mobs have, but is an actor of its own: lit TNT, an experience
+// orb and an End crystal. As mobs they did not do what theirs do, and a saved one came back as TNT that
+// never explodes. Run: anywhere.
+var summonActors = map[string]func(s *Host, d *world.Dimension, pos mgl32.Vec3, yaw float32, event string){
+	nameTNT: func(s *Host, d *world.Dimension, pos mgl32.Vec3, _ float32, event string) {
 		fuse := s.redstone.Get().TNT.Fuse
 		if event == eventFromExplosion {
 			fuse = s.blastFuse()
 		}
 		s.SpawnTNT(d, pos, fuse, nil)
-	case entityname.XpOrb:
+	},
+	entityname.XpOrb: func(s *Host, d *world.Dimension, pos mgl32.Vec3, _ float32, _ string) {
 		at := world.BlockAt(pos)
 		d.RunAt(chunkPosOf(at[0], at[2]), func(r *world.Region) { s.SpawnExperience(r, pos, summonedExperience) })
-	case entityname.EnderCrystal:
+	},
+	entityname.EnderCrystal: func(s *Host, d *world.Dimension, pos mgl32.Vec3, yaw float32, _ string) {
 		s.spawnEndCrystal(d, pos, world.Rotation{Yaw: yaw, HeadYaw: yaw}, nil)
-	default:
-		return false
-	}
-	return true
+	},
 }
 
 // blastFuse is the fuse of TNT set off by an explosion, a random one between the configured two.

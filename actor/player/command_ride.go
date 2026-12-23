@@ -14,7 +14,6 @@ import (
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
-	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // What /ride does to its targets, and the entities /summon and /ride make that are no mobs:
@@ -313,7 +312,7 @@ func (s *Host) EvictRiders(t command.Target) bool {
 
 // SummonAt adds what /ride summons where t is, named name when it is not empty, on t's region
 // at once so it can be ridden or ride in the same tick. False when it cannot be made there. A
-// projectile or fang is added too, but its target can neither ride nor be ridden. Runs: t's
+// projectile, a fang or an actor of its own (see summonActors) is added too, but its target can neither ride nor be ridden. Runs: t's
 // region.
 func (s *Host) SummonAt(t command.Target, typ, event, name string) (command.Target, bool) {
 	var r *world.Region
@@ -332,7 +331,7 @@ func (s *Host) SummonAt(t command.Target, typ, event, name string) (command.Targ
 	if r == nil {
 		return nil, false
 	}
-	if conf, placed, ok := s.summonedVehicle(typ, pos, yaw, event, name); ok {
+	if conf, placed, ok := s.summonedVehicle(typ, pos, yaw, event); ok {
 		e, added := r.AddEntityNow(conf)
 		if !added {
 			return nil, false
@@ -340,7 +339,7 @@ func (s *Host) SummonAt(t command.Target, typ, event, name string) (command.Targ
 		placed(e)
 		return EntityTarget{e: e}, true
 	}
-	if !s.CanSpawnMob(typ) {
+	if summonActors[typ] != nil || !s.CanSpawnMob(typ) {
 		return EntityTarget{}, s.Summon(r.Dimension(), typ, pos, yaw, event, name)
 	}
 	o, ok := s.newMob(typ, pos, yaw, summonMethod(event), event)
@@ -374,20 +373,17 @@ func isVehicle(typ string) bool {
 
 // summonedVehicle makes the boat or minecart of a type, not in the world yet: conf adds it there with
 // the bottom of its box at feet, and placed is then told its entity. Of the events of a boat
-// only sink does anything. False for any other type.
-func (s *Host) summonedVehicle(typ string, feet mgl32.Vec3, yaw float32, event, name string) (conf world.EntityConfig, placed func(e *world.Entity), ok bool) {
+// only sink does anything. It has no name: only a mob takes the one /summon gives. False for any other
+// type.
+func (s *Host) summonedVehicle(typ string, feet mgl32.Vec3, yaw float32, event string) (conf world.EntityConfig, placed func(e *world.Entity), ok bool) {
 	if !isVehicle(typ) {
 		return world.EntityConfig{}, nil, false
 	}
 	id, rid, rot := s.newUniqueID(), s.runtimeIDs.Add(1), world.Rotation{Yaw: yaw, HeadYaw: yaw}
 	if m := s.newCart(typ); m != nil {
-		if name != "" {
-			m.saved = map[string]any{nbtkey.CustomName: name}
-		}
 		return m.config(id, rid, feet.Add(mgl32.Vec3{0, vehicle.CartOffset, 0}), rot), func(e *world.Entity) { m.entity = e }, true
 	}
 	b := s.newBoat(0, typ == entityname.ChestBoat)
-	b.name = name
 	if event == boatSinkEvent {
 		b.motion.Columns.NoFloat, b.motion.Columns.NoRide = true, true
 	}
