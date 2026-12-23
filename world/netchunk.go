@@ -1,6 +1,8 @@
 package world
 
 import (
+	"weak"
+
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/nbt"
 	"github.com/helix-bedrock/protocol/packet"
@@ -184,4 +186,88 @@ func (nc *NetChunk) entry(off protocol.SubChunkOffset, y int32) protocol.SubChun
 		e.RenderHeightMapData = protocol.Option(*s.render)
 	}
 	return e
+}
+
+// netChunk returns the encoded chunk at pos if one is ready, starting an
+// encode of a chunk of this region that has none.
+func (r *Region) netChunk(pos mcdb.ChunkPos) *NetChunk {
+	if c, ok := r.chunks[pos]; ok {
+		nc := c.net.Value()
+		if nc == nil {
+			r.encode(c)
+		}
+		return nc
+	}
+	return r.d.cache.get(pos)
+}
+
+// encode has the network form of a chunk made, unless that is under way: at the end of this
+// tick (startEncodes), so a chunk that changes every tick is still the same when the result
+// comes back at the start of the next one.
+func (r *Region) encode(c *Chunk) {
+	if !c.encoding {
+		c.encoding = true
+		r.encodes = append(r.encodes, c)
+	}
+}
+
+// startEncodes hands the chunks encode was called for in this tick to the workers.
+func (r *Region) startEncodes() {
+	for _, c := range r.encodes {
+		if r.chunks[c.pos] == c {
+			r.startEncode(c)
+			continue
+		}
+		// Unloaded since: its save is on the way, and the load comes after it.
+		c.encoding = false
+		if r.d.waitedFor(c.pos) {
+			r.d.poolLoad(c.pos, prioView, 0)
+		}
+	}
+	clear(r.encodes)
+	r.encodes = r.encodes[:0]
+}
+
+// startEncode makes the network form of c on a worker, from a snapshot, so the tick never
+// waits for it.
+func (r *Region) startEncode(c *Chunk) {
+	d, pos := r.d, c.pos
+	snap, version, ready := c.col.Chunk.Snapshot(), c.version, c.loadedNet
+	var live []chunk.BlockEntity
+	if ready == nil {
+		live = c.networkBlockEntities()
+	}
+	border := c.col.Extra[borderTag]
+	d.pool.do(pos, prioView, func() {
+		entities := ready
+		if entities == nil {
+			entities = encodeNetEntities(live)
+		}
+		nc := encodeNetChunk(pos, d.conf.Dim, snap, d.netBorderOf(border), entities, d.light)
+		if !d.postAt(pos, func(o *Region) { o.encoded(c, nc, version) }) {
+			d.encodedUnloaded(c, nc, version)
+		}
+	})
+}
+
+// encoded takes the network form a worker made of c as it was at version.
+func (r *Region) encoded(c *Chunk, nc *NetChunk, version uint64) {
+	switch cur, ok := r.chunks[c.pos]; {
+	case !ok:
+		r.d.encodedUnloaded(c, nc, version)
+	case cur != c:
+		// Reloaded meanwhile, with its own network form.
+	case c.version != version || c.staleNet:
+		c.staleNet, c.encoding = false, false
+		if c.resendNet || r.d.wanted(c.pos) {
+			r.encode(c) // changed again: encode the newer state
+		}
+	default:
+		c.encoding, c.net = false, weak.Make(nc)
+		r.publishNet(c.pos, nc)
+		if c.resendNet {
+			c.resendNet = false
+			r.chunkPackets = append(r.chunkPackets, chunkPacket{chunk: c.pos, pk: nc.level, net: nc})
+		}
+	}
 }
