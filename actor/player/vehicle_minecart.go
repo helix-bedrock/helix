@@ -275,6 +275,9 @@ func (m *Minecart) tick(e *world.Entity) {
 	}
 	m.railSensor(r, pos)
 	lo, hi = vehicle.CartBox(pos)
+	if m.cart.OnGround {
+		m.s.restOnOre(r, pos, lo[1])
+	}
 	if (m.seats == nil || len(m.seats.Riders()) == 0) && m.s.vehiclePortal(r, e, lo, hi, &m.stay) {
 		return
 	}

@@ -201,6 +201,8 @@ func (t *PrimedTNT) move(_ *world.Region, e *world.Entity) {
 	}
 	t.vel = t.vel.Mul(looseDrag)
 	if t.onGround {
+		lo, _ := cubeBox(pos, TNTHalfSize)
+		t.s.restOnOre(e.Region(), pos, lo[1])
 		t.vel = mgl32.Vec3{t.vel[0] * blockGroundDrag, t.vel[1] * blockBounce, t.vel[2] * blockGroundDrag}
 	}
 }

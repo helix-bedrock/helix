@@ -177,8 +177,10 @@ func (t *Projectile) pickedUpBy(r *world.Region, e *world.Entity, p *Player) boo
 }
 
 // stuckIn tells the block at pos that something is stuck in it this tick: a falling block
-// with nothing under it falls.
+// with nothing under it falls, and redstone ore lights, from its side too (measured on BDS
+// 1.26.70 with arrows).
 func (s *Host) stuckIn(r *world.Region, pos cube.Pos) {
+	s.ores.Light(r, pos)
 	if s.falling != nil {
 		s.falling.Stuck(r, pos)
 	}

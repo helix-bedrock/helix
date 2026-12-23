@@ -103,6 +103,13 @@ func (s *Host) standOnOre(r *world.Region, feet mgl32.Vec3, sneaking bool) {
 	}
 }
 
+// restOnOre lights the redstone ore a thing at pos with its underside at bottom lies on. Measured
+// on BDS 1.26.70: boats, minecarts, primed TNT and falling blocks light it as mobs do; dropped
+// items, experience orbs and end crystals do not.
+func (s *Host) restOnOre(r *world.Region, pos mgl32.Vec3, bottom float32) {
+	s.standOnOre(r, mgl32.Vec3{pos[0], bottom, pos[2]}, false)
+}
+
 // vanillaUseBlock is the clicked block's behaviour, else what the blockuse
 // package gives it. Without the doors and switches ability a vanilla block still
 // takes the click but does nothing, as in BDS.

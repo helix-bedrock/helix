@@ -51,6 +51,14 @@ func (b *Boat) physics(r *world.Region, e *world.Entity) {
 	}
 	st := b.next
 	b.next = thought{}
+	if st.rest || st.hitY {
+		pos := e.Position()
+		if !st.rest {
+			pos = st.pos
+		}
+		lo, _ := vehicle.BoatBox(pos)
+		b.s.restOnOre(r, pos, lo[1])
+	}
 	if st.rest {
 		if !e.OnGround() {
 			// At rest on the ground it was loaded on: take the flag over.
