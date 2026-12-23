@@ -29,17 +29,20 @@ func TestLightMelts(t *testing.T) {
 	for _, c := range []struct {
 		block  string
 		height int32
+		top    string
 		light  string
 		want   string
 		left   int32
 	}{
-		{blockname.Ice, 0, blockname.LightBlock11, blockname.Ice, 0},
-		{blockname.Ice, 0, blockname.LightBlock12, blockname.Water, 0},
-		{blockname.PackedIce, 0, blockname.LightBlock15, blockname.PackedIce, 0},
-		{blockname.SnowLayer, 7, blockname.LightBlock12, blockname.SnowLayer, 7},
-		{blockname.SnowLayer, 7, blockname.LightBlock13, blockname.SnowLayer, 6},
-		{blockname.SnowLayer, 7, blockname.LightBlock15, blockname.SnowLayer, 4},
-		{blockname.SnowLayer, 2, blockname.LightBlock15, blockname.Air, 0},
+		{blockname.Ice, 0, blockname.Air, blockname.LightBlock11, blockname.Ice, 0},
+		{blockname.Ice, 0, blockname.Air, blockname.LightBlock12, blockname.Water, 0},
+		{blockname.PackedIce, 0, blockname.Air, blockname.LightBlock15, blockname.PackedIce, 0},
+		{blockname.SnowLayer, 7, blockname.Air, blockname.LightBlock12, blockname.SnowLayer, 7},
+		{blockname.SnowLayer, 7, blockname.Air, blockname.LightBlock13, blockname.SnowLayer, 6},
+		{blockname.SnowLayer, 7, blockname.Air, blockname.LightBlock15, blockname.SnowLayer, 4},
+		{blockname.SnowLayer, 2, blockname.Air, blockname.LightBlock15, blockname.Air, 0},
+		{blockname.SnowLayer, 7, blockname.Snow, blockname.LightBlock15, blockname.SnowLayer, 7},
+		{blockname.SnowLayer, 7, blockname.Stone, blockname.LightBlock15, blockname.SnowLayer, 4},
 	} {
 		regiontest.Run(d, mcdb.ChunkPos{}, func(r *world.Region) {
 			regiontest.SetNamed(t, reg.Blocks, r, pos.Side(cube.FaceEast), blockname.Air, nil)
@@ -48,6 +51,7 @@ func TestLightMelts(t *testing.T) {
 				states = map[string]any{statename.Height: c.height}
 			}
 			regiontest.SetNamed(t, reg.Blocks, r, pos, c.block, states)
+			regiontest.SetNamed(t, reg.Blocks, r, pos.Side(cube.FaceUp), c.top, nil)
 			regiontest.SetNamed(t, reg.Blocks, r, pos.Side(cube.FaceEast), c.light, nil)
 		})
 		regiontest.WaitTicks(t, d, mcdb.ChunkPos{}, 3)

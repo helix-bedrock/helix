@@ -49,6 +49,8 @@ const (
 	heatWater
 	heatIce
 	heatSnow
+	// heatSnowBlock is a full snow block, which does not melt and keeps the layers under it.
+	heatSnowBlock
 	heatIcicle
 )
 
@@ -64,6 +66,8 @@ func heatOf(blocks *registry.Blocks, id uint32) heat {
 		return heatIce
 	case blockname.SnowLayer:
 		return heatSnow
+	case blockname.Snow:
+		return heatSnowBlock
 	case blockname.Icicle:
 		return heatIcicle
 	}
@@ -86,7 +90,7 @@ func (t *Ticker) magmaNeighbour(r *world.Region, pos, from cube.Pos, block uint3
 	if from == pos.Side(cube.FaceUp) && t.blocks.Properties(nb).Material == materialWater {
 		return
 	}
-	if h == heatNone || h == heatMagma {
+	if h == heatNone || h == heatMagma || h == heatSnowBlock {
 		return
 	}
 	t.queueMagma(r, pos, block)
@@ -167,7 +171,7 @@ func (t *Ticker) thinSnow(r *world.Region, pos cube.Pos, block uint32, layers in
 // Ice and snow layers melting beside a light, matching BDS 1.26.70 (measured at every light level):
 // ice in its random tick when the block light in it is over 11 less what the ice takes off, snow by
 // one layer for each level its block light is over 11. Sky light melts neither, nor does any light
-// melt packed ice or snow blocks.
+// melt packed ice or snow blocks. A snow block on top keeps the layers below it, no other block does.
 const lampMelts = 11
 
 // melts reports whether block is ice or a snow layer, which light melts.
@@ -184,7 +188,7 @@ func (t *Ticker) meltTick(r *world.Region, pos cube.Pos, block uint32) {
 		}
 		return
 	}
-	if light > lampMelts {
+	if above, _ := t.heatAt(r, pos.Side(cube.FaceUp)); above != heatSnowBlock && light > lampMelts {
 		t.thinSnow(r, pos, block, light-lampMelts)
 	}
 }
