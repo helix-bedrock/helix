@@ -64,7 +64,7 @@ func startSteps(ctx context.Context, t *testing.T, dir string) *stepper {
 	}
 	w.Dim.Scheduler().Freeze()
 	s := &stepper{w: w}
-	if s.bot, err = sim.JoinAs(ctx, w.Memory, stepsPlayer, stepsPlayer.Identity, 1, &s.lat); err != nil {
+	if s.bot, err = sim.JoinAs(ctx, w.Memory, stepsPlayer, stepsPlayer.Identity, 1, &s.lat, packet.IDRespawn); err != nil {
 		t.Fatal(err)
 	}
 	onPlayer(ctx, t, w, s.bot, func(p *player.Player) { p.SetPermission(player.PermissionOperator) })
@@ -287,6 +287,10 @@ func TestRestartSteps(t *testing.T) {
 	}
 }
 
+// structureAt is the least x of the box TestRestartSteps saves as a structure: away from the blocks and mobs, or an item one
+// of them dropped slides into it in one run and not in the other.
+const structureAt = 58
+
 // restartSteps are the rounds of TestRestartSteps.
 func restartSteps() [][]step {
 	rounds := make([][]step, 3)
@@ -393,7 +397,7 @@ func restartSteps() [][]step {
 		line(r, "scoreboard players set fake obj%d %d", r, r)
 		line(r, "tickingarea add %d 0 0 %d 0 0 area%d", 32*r, 32*r, r)
 		line(r, "mobevent minecraft:pillager_patrols_event %v", r%2 == 0)
-		line(r, "structure save keep%d 0 99 0 3 100 3 disk", r)
+		line(r, "structure save keep%d %d 99 0 %d 100 3 disk", r, structureAt, structureAt+3)
 	}
 	line(1, "recipe take @a minecraft:stick")
 	line(1, "effect @a clear strength")
