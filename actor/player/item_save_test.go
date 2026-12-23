@@ -52,7 +52,7 @@ func TestItemSavedWithChunk(t *testing.T) {
 	at := world.ChunkPos(8, 8)
 	ticket := d.KeepLoaded(world.Chunks(at), true)
 	it := p.s.spawnItem(d, ItemStack{Name: "minecraft:emerald", Count: 3}, mgl32.Vec3{8.5, 40, 8.5}, mgl32.Vec3{}, dropPickupDelay, dropThrowTime)
-	time.Sleep(500 * time.Millisecond)
+	waitRegion(t, d, func(*world.Region) bool { return it.age > 1 })
 	ticket.Release()
 
 	// The new chunk is first saved on the tick it is generated, with the item at age 0;
