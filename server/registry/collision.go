@@ -42,13 +42,13 @@ func stateRule(rule string) func(name string, s map[string]any) []Box {
 	case "slab":
 		return slabShape
 	case "stairs":
-		return stairsShape
+		return StairsShape
 	case "wall":
 		return wallShape
 	case "pane":
 		return paneShape
 	case "fence":
-		return fenceShape
+		return FenceShape
 	case "fence_gate":
 		return fenceGateShape
 	case "carpet":
@@ -101,9 +101,9 @@ func slabShape(name string, s map[string]any) []Box {
 	return []Box{{0, 0, 0, 1, 0.5, 1}}
 }
 
-// stairsShape is BDS's three stair boxes: the half slab, the step and, for
+// StairsShape is BDS's three stair boxes: the half slab, the step and, for
 // inner corners, the extra quarter, in that order.
-func stairsShape(_ string, s map[string]any) []Box {
+func StairsShape(_ string, s map[string]any) []Box {
 	up := num(s, statename.UpsideDownBit) != 0
 	dir := num(s, statename.WeirdoDirection)
 	corner := enum(s, statename.Corner, cornerOrder)
@@ -211,9 +211,9 @@ func paneShape(_ string, s map[string]any) []Box {
 	return []Box{b}
 }
 
-// fenceShape is the north-south arm, then the east-west arm, each when it
+// FenceShape is the north-south arm, then the east-west arm, each when it
 // connects, or the post alone; all 1.5 high.
-func fenceShape(_ string, s map[string]any) []Box {
+func FenceShape(_ string, s map[string]any) []Box {
 	n := num(s, statename.ConnectionNorth) != 0
 	e := num(s, statename.ConnectionEast) != 0
 	so := num(s, statename.ConnectionSouth) != 0

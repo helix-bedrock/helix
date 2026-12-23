@@ -1,4 +1,4 @@
-package registry
+package registry_test
 
 import (
 	"bytes"
@@ -7,6 +7,8 @@ import (
 	"testing"
 
 	"github.com/helix-bedrock/helix/game/crafting"
+	"github.com/helix-bedrock/helix/internal/inside"
+	"github.com/helix-bedrock/helix/server/registry"
 
 	"github.com/helix-bedrock/helix-data/data"
 	"github.com/helix-bedrock/protocol"
@@ -20,10 +22,10 @@ import (
 	"github.com/helix-bedrock/helix-data/statename"
 )
 
-func vanilla(t *testing.T) *Setup {
+func vanilla(t *testing.T) *registry.Setup {
 	t.Helper()
-	s := NewSetup(nil, "minecraft")
-	if err := Vanilla(s); err != nil {
+	s := registry.NewSetup(nil, "minecraft")
+	if err := registry.Vanilla(s); err != nil {
 		t.Fatal(err)
 	}
 	return s
@@ -37,10 +39,14 @@ func TestVanilla(t *testing.T) {
 		t.Fatal(err)
 	}
 	b := r.Blocks
-	if b.Count() != 25047 || len(b.names) != 1507 {
-		t.Fatalf("%d states of %d blocks, want 25047 of 1507", b.Count(), len(b.names))
+	types := map[string]bool{}
+	for id := range uint32(b.Count()) { //nolint:gosec // far below 2^32 states
+		types[b.Name(id)] = true
 	}
-	if b.Name(b.Air()) != Air || b.Name(b.Unknown()) != Unknown {
+	if b.Count() != 25047 || len(types) != 1507 {
+		t.Fatalf("%d states of %d blocks, want 25047 of 1507", b.Count(), len(types))
+	}
+	if b.Name(b.Air()) != registry.Air || b.Name(b.Unknown()) != registry.Unknown {
 		t.Fatal("air or unknown has the wrong ID")
 	}
 	stone, _ := b.Block(blockname.Stone)
@@ -64,7 +70,7 @@ func TestVanilla(t *testing.T) {
 // TestDeleteAndReplace checks deleting, replacing and freezing.
 func TestDeleteAndReplace(t *testing.T) {
 	s := vanilla(t)
-	if err := s.DeleteBlock(Air, ""); err == nil {
+	if err := s.DeleteBlock(registry.Air, ""); err == nil {
 		t.Fatal("air was deleted")
 	}
 	plugin := s.As("plugin")
@@ -74,7 +80,7 @@ func TestDeleteAndReplace(t *testing.T) {
 	if err := plugin.DeleteBlock(blockname.EmeraldOre, ""); err != nil {
 		t.Fatal(err)
 	}
-	if err := plugin.RegisterBlock(BlockType{Name: "plugin:glow", States: []BlockState{{Properties: Properties{LightEmission: 15}}}}); err != nil {
+	if err := plugin.RegisterBlock(registry.BlockType{Name: "plugin:glow", States: []registry.BlockState{{Properties: registry.Properties{LightEmission: 15}}}}); err != nil {
 		t.Fatal(err)
 	}
 	r, err := s.Freeze()
@@ -82,7 +88,7 @@ func TestDeleteAndReplace(t *testing.T) {
 		t.Fatal(err)
 	}
 	b := r.Blocks
-	if !errors.Is(s.RegisterBlock(BlockType{}), ErrFrozen) {
+	if !errors.Is(s.RegisterBlock(registry.BlockType{}), registry.ErrFrozen) {
 		t.Fatal("register after freeze")
 	}
 	stone, _ := b.Block(blockname.Stone)
@@ -108,19 +114,19 @@ func TestUpdateProperties(t *testing.T) {
 	b := r.Blocks
 	stone, _ := b.Block(blockname.Stone)
 	before := b.PropertyTable()
-	b.UpdateProperties(func(table []Properties) { table[stone].Friction = 0.98 })
+	b.UpdateProperties(func(table []registry.Properties) { table[stone].Friction = 0.98 })
 	if b.Properties(stone).Friction != 0.98 || before[stone].Friction == 0.98 {
 		t.Fatal("update not applied or old table changed")
 	}
 }
 
 func BenchmarkFilteringBlock(b *testing.B) {
-	r, err := NewSetup(nil, "minecraft").Freeze()
+	r, err := registry.NewSetup(nil, "minecraft").Freeze()
 	if err == nil || r != nil {
 		b.Fatal("empty setup froze")
 	}
-	s := NewSetup(nil, "minecraft")
-	if err := Vanilla(s); err != nil {
+	s := registry.NewSetup(nil, "minecraft")
+	if err := registry.Vanilla(s); err != nil {
 		b.Fatal(err)
 	}
 	r, err = s.Freeze()
@@ -140,7 +146,7 @@ func BenchmarkFilteringBlock(b *testing.B) {
 // TestItems checks the vanilla item table and custom item IDs.
 func TestItems(t *testing.T) {
 	s := vanilla(t)
-	if err := s.As("plugin").RegisterItem(ItemType{Name: "plugin:wand", MaxStack: 1}); err != nil {
+	if err := s.As("plugin").RegisterItem(registry.ItemType{Name: "plugin:wand", MaxStack: 1}); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.DeleteItem(itemname.Stick); err != nil {
@@ -187,16 +193,18 @@ func TestRebuiltPacketsMatchBDS(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !bytes.Equal(encode(t, s.buildBiomePacket(r.Biomes.biomes)), encode(t, s.s.vanillaBiomes)) {
+	in := s.Inside(inside.Open())
+	if !bytes.Equal(encode(t, in.BuildBiomes(r.Biomes)), encode(t, in.VanillaBiomes)) {
 		t.Fatal("rebuilt BiomeDefinitionList differs from BDS's")
 	}
 	s2 := vanilla(t)
-	s2.s.entitiesChanged = true
+	in = s2.Inside(inside.Open())
+	*in.EntitiesChanged = true
 	r2, err := s2.Freeze()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !bytes.Equal(r2.EntityTypes.IdentifiersPacket().SerialisedEntityIdentifiers, s2.s.vanillaEntities.SerialisedEntityIdentifiers) {
+	if !bytes.Equal(r2.EntityTypes.IdentifiersPacket().SerialisedEntityIdentifiers, in.VanillaEntities.SerialisedEntityIdentifiers) {
 		t.Fatal("rebuilt AvailableActorIdentifiers differs from BDS's")
 	}
 }
@@ -205,23 +213,23 @@ func TestRebuiltPacketsMatchBDS(t *testing.T) {
 func TestBiomesAndEntities(t *testing.T) {
 	s := vanilla(t)
 	p := s.As("plugin")
-	if err := p.RegisterBiome(Biome{Name: "plugin:glow_fields", ID: -1, Temperature: 0.5, Rain: true, Tags: []string{"overworld"}}); err != nil {
+	if err := p.RegisterBiome(registry.Biome{Name: "plugin:glow_fields", ID: -1, Temperature: 0.5, Rain: true, Tags: []string{"overworld"}}); err != nil {
 		t.Fatal(err)
 	}
 	if err := p.DeleteBiome("minecraft:desert", ""); err != nil {
 		t.Fatal(err)
 	}
-	if err := p.RegisterEntityType(EntityType{Name: "plugin:ghost", BaseID: "minecraft:"}); err != nil {
+	if err := p.RegisterEntityType(registry.EntityType{Name: "plugin:ghost", BaseID: "minecraft:"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := p.DeleteEntityType(Player); err == nil {
+	if err := p.DeleteEntityType(registry.Player); err == nil {
 		t.Fatal("player was deleted")
 	}
 	r, err := s.Freeze()
 	if err != nil {
 		t.Fatal(err)
 	}
-	plains, _ := r.Biomes.ByName(Plains)
+	plains, _ := r.Biomes.ByName(registry.Plains)
 	desert := int16(2) // BDS's ID
 	if got := r.Biomes.Resolve(desert); got != plains.ID {
 		t.Fatalf("deleted desert loads as %d, want plains %d", got, plains.ID)
@@ -294,7 +302,7 @@ func TestCollision(t *testing.T) {
 	b := r.Blocks
 	stone, _ := b.Block(blockname.Stone)
 	stairs, _ := b.Block(blockname.OakStairs)
-	if p := b.Properties(stone); len(p.Collision) != 1 || p.Collision[0] != (Box{0, 0, 0, 1, 1, 1}) || p.CollisionComputed {
+	if p := b.Properties(stone); len(p.Collision) != 1 || p.Collision[0] != (registry.Box{0, 0, 0, 1, 1, 1}) || p.CollisionComputed {
 		t.Fatalf("stone: %+v", p)
 	}
 	if p := b.Properties(b.Air()); len(p.Collision) != 0 {
@@ -311,16 +319,16 @@ func TestCollision(t *testing.T) {
 
 // TestShapeRules checks a few rules against BDS.
 func TestShapeRules(t *testing.T) {
-	st := stairsShape("", map[string]any{statename.UpsideDownBit: uint8(0), statename.WeirdoDirection: int32(0), statename.Corner: statename.ValueInnerLeft})
-	want := []Box{{0, 0, 0, 1, 0.5, 1}, {0.5, 0.5, 0, 1, 1, 1}, {0, 0.5, 0, 0.5, 1, 0.5}}
+	st := registry.StairsShape("", map[string]any{statename.UpsideDownBit: uint8(0), statename.WeirdoDirection: int32(0), statename.Corner: statename.ValueInnerLeft})
+	want := []registry.Box{{0, 0, 0, 1, 0.5, 1}, {0.5, 0.5, 0, 1, 1, 1}, {0, 0.5, 0, 0.5, 1, 0.5}}
 	if len(st) != 3 || st[0] != want[0] || st[1] != want[1] || st[2] != want[2] {
 		t.Fatalf("stairs: %v", st)
 	}
 	lower := map[string]any{statename.CardinalDirection: statename.ValueSouth, statename.OpenBit: uint8(0)}
-	if d := Door(lower, map[string]any{statename.DoorHingeBit: uint8(0)}); d != (Box{0, 0, 0, 0.1825, 1, 1}) {
+	if d := registry.Door(lower, map[string]any{statename.DoorHingeBit: uint8(0)}); d != (registry.Box{0, 0, 0, 0.1825, 1, 1}) {
 		t.Fatalf("door: %v", d)
 	}
-	if f := fenceShape("", map[string]any{statename.ConnectionNorth: uint8(1)}); len(f) != 1 || f[0] != (Box{0.375, 0, 0, 0.625, 1.5, 0.625}) {
+	if f := registry.FenceShape("", map[string]any{statename.ConnectionNorth: uint8(1)}); len(f) != 1 || f[0] != (registry.Box{0.375, 0, 0, 0.625, 1.5, 0.625}) {
 		t.Fatalf("fence: %v", f)
 	}
 }
@@ -351,11 +359,11 @@ func TestCollisionComputed(t *testing.T) {
 // TestEditSmithingAtBoot checks a boot edit runs on vanilla's recipes, and that a bad
 // one stops the server starting.
 func TestEditSmithingAtBoot(t *testing.T) {
-	setup := NewSetup(nil, "minecraft")
-	if err := Vanilla(setup); err != nil {
+	setup := registry.NewSetup(nil, "minecraft")
+	if err := registry.Vanilla(setup); err != nil {
 		t.Fatal(err)
 	}
-	if err := setup.EditSmithing(func(s *Smithing) error {
+	if err := setup.EditSmithing(func(s *registry.Smithing) error {
 		if n := len(s.Recipes()); n == 0 {
 			t.Error("vanilla's recipes are not there")
 		}
@@ -372,11 +380,11 @@ func TestEditSmithingAtBoot(t *testing.T) {
 		t.Error("clear at boot left recipes")
 	}
 
-	bad := NewSetup(nil, "minecraft")
-	if err := Vanilla(bad); err != nil {
+	bad := registry.NewSetup(nil, "minecraft")
+	if err := registry.Vanilla(bad); err != nil {
 		t.Fatal(err)
 	}
-	if err := bad.EditSmithing(func(s *Smithing) error { return s.Set(SmithingRecipe{ID: "x"}) }); err != nil {
+	if err := bad.EditSmithing(func(s *registry.Smithing) error { return s.Set(registry.SmithingRecipe{ID: "x"}) }); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := bad.Freeze(); err == nil {
@@ -387,26 +395,26 @@ func TestEditSmithingAtBoot(t *testing.T) {
 // TestEditedRecipesEncode checks recipes a plugin wrote go out and come back as a
 // client would read them.
 func TestEditedRecipesEncode(t *testing.T) {
-	setup := NewSetup(nil, "minecraft")
-	if err := Vanilla(setup); err != nil {
+	setup := registry.NewSetup(nil, "minecraft")
+	if err := registry.Vanilla(setup); err != nil {
 		t.Fatal(err)
 	}
 	r, err := setup.Freeze()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := r.EditRecipes(func(s *Recipes) error {
+	if err := r.EditRecipes(func(s *registry.Recipes) error {
 		s.Clear()
-		return s.Set(Recipe{
+		return s.Set(registry.Recipe{
 			ID: "test:shaped", Shaped: true, Width: 2, Height: 1, Mirrored: true,
 			Input:  []crafting.Ingredient{crafting.Tagged("minecraft:planks"), {}},
-			Output: []RecipeItem{{Name: blockname.OakPlanks, Count: 2}},
+			Output: []registry.RecipeItem{{Name: blockname.OakPlanks, Count: 2}},
 		})
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if err := r.EditSmithing(func(s *Smithing) error {
-		return s.Set(SmithingRecipe{ID: "test:smith", Base: crafting.AnyVariant(itemname.Stick), Addition: crafting.AnyVariant(itemname.Apple), Result: itemname.Diamond})
+	if err := r.EditSmithing(func(s *registry.Smithing) error {
+		return s.Set(registry.SmithingRecipe{ID: "test:smith", Base: crafting.AnyVariant(itemname.Stick), Addition: crafting.AnyVariant(itemname.Apple), Result: itemname.Diamond})
 	}); err != nil {
 		t.Fatal(err)
 	}

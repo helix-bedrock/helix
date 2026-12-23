@@ -23,9 +23,9 @@ import "strings"
 // torchflower, eyeblossoms, bush, firefly_bush, short and tall dry grass, cactus_flower,
 // leaf_litter, resin_clump.
 
-// selectionOf is the selection shape of the named block in the state, nil for a block with
+// SelectionOf is the selection shape of the named block in the state, nil for a block with
 // none known (its collision boxes, if any, are then what a look meets).
-func selectionOf(name string, s map[string]any) []Box {
+func SelectionOf(name string, s map[string]any) []Box {
 	short := strings.TrimPrefix(name, "minecraft:")
 	switch {
 	case short == "frame" || short == "glow_frame":
@@ -97,7 +97,7 @@ func selectionOf(name string, s map[string]any) []Box {
 	case short == "web" || short == "small_dripleaf_block" || short == "kelp" || short == "portal" ||
 		short == "fire" || short == "soul_fire":
 		// Full cubes: the portal's axis does not matter. Fire's is not moved to its block
-		// (selectionRuleOf).
+		// (SelectionRuleOf).
 		return []Box{fullSelection}
 	case short == "sea_pickle":
 		return []Box{{0, 0, 0, 1, 0.5, 1}}
@@ -135,8 +135,8 @@ const (
 	SelectionVine
 )
 
-// selectionRuleOf is the selection rule of the named block in the state.
-func selectionRuleOf(name string, s map[string]any) SelectionRule {
+// SelectionRuleOf is the selection rule of the named block in the state.
+func SelectionRuleOf(name string, s map[string]any) SelectionRule {
 	switch strings.TrimPrefix(name, "minecraft:") {
 	case "fire", "soul_fire":
 		return SelectionUnmoved
