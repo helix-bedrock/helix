@@ -3,6 +3,7 @@ package player
 import (
 	"maps"
 	"reflect"
+	"slices"
 	"sync"
 
 	"github.com/helix-bedrock/helix-data/data"
@@ -46,9 +47,10 @@ type ItemStack struct {
 func (s ItemStack) Empty() bool { return s.Count == 0 || s.Name == "" }
 
 // stacksWith reports whether o can join s in one slot, as BDS matches
-// stacks: same item, aux value, block and data.
+// stacks: same item, aux value, block, data and blocks it may be placed on and break in adventure.
 func (s ItemStack) stacksWith(o ItemStack) bool {
-	return s.Name == o.Name && s.Meta == o.Meta && sameBlock(s.Block, o.Block) && tagsEqual(s.Tag, o.Tag)
+	return s.Name == o.Name && s.Meta == o.Meta && sameBlock(s.Block, o.Block) && tagsEqual(s.Tag, o.Tag) &&
+		slices.Equal(s.CanPlaceOn(), o.CanPlaceOn()) && slices.Equal(s.CanDestroy(), o.CanDestroy())
 }
 
 // sameBlock reports whether two saved blocks are the same block in the same state. The
