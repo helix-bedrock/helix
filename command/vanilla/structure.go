@@ -119,16 +119,11 @@ type structureDelete struct {
 	Name   string          `cmd:"name"`
 }
 
-// structureSaveTo is where a save goes: memory only, or the world too.
+// structureSaveTo is where a save goes: memory only, or the world too. Its words are BDS's list.
 type structureSaveTo string
 
 // Type is the list's name, as BDS's.
 func (structureSaveTo) Type() string { return commandenum.StructureSaveMode }
-
-// Options are memory and disk.
-func (structureSaveTo) Options(command.Source) []string {
-	return []string{commandword.Memory, commandword.Disk}
-}
 
 // structureRotation is a quarter-turn count by name.
 type structureRotation string
