@@ -4,6 +4,8 @@ import (
 	"github.com/helix-bedrock/helix-data/blockfamily"
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/statename"
+	"github.com/helix-bedrock/helix/game/direction"
+	"github.com/helix-bedrock/world/cube"
 )
 
 // Selection (outline) shapes: the box a player's look meets and the client outlines, for the
@@ -16,7 +18,7 @@ import (
 // Not verified even in 1.21.3 (taken from the nearest verified block): pitcher_plant (taken
 // to be a double plant), wildflowers (taken as pink_petals), copper_torch (the torch shape),
 // the flower boxes (the bush default; the flower class's own box was not read), wither_rose
-// (a flower) and the vine bit order (south 1, west 2, north 4, east 8).
+// (a flower) and the order of the vine bits.
 //
 // Random XZ offset: 1.21.3 shifts the outline of double plants, coral plants and standing
 // coral fans by a position hash; 1.26.70 no longer has those constants and moved offsets to
@@ -61,7 +63,7 @@ func SelectionOf(name string, s map[string]any) []Box {
 		}
 		return []Box{{0.0625, 0, 0.0625, 0.9375, top, 0.9375}}
 	case name == blockname.Rail || name == blockname.GoldenRail || name == blockname.DetectorRail || name == blockname.ActivatorRail:
-		if d := num(s, statename.RailDirection); d >= 2 && d <= 5 {
+		if direction.Rail(num(s, statename.RailDirection)).Ascends() { //nolint:gosec // 0 to 9
 			return []Box{{0, 0, 0, 1, 0.5, 1}}
 		}
 		return []Box{{0, 0, 0, 1, 0.0625, 1}}
@@ -115,9 +117,9 @@ func SelectionOf(name string, s map[string]any) []Box {
 	case coralPlant(name):
 		return []Box{{0.1, 0, 0.1, 0.9, 0.8, 0.9}}
 	case name == blockname.Vine:
-		return vineSelection(num(s, statename.VineDirectionBits))
+		return vineSelection(int32(num(s, statename.VineDirectionBits)))
 	case name == blockname.GlowLichen || name == blockname.SculkVein:
-		return multiFaceSelection(num(s, statename.MultiFaceDirectionBits))
+		return multiFaceSelection(int32(num(s, statename.MultiFaceDirectionBits)))
 	}
 	return nil
 }
@@ -210,52 +212,52 @@ func pitcherCropSelection(s map[string]any) []Box {
 	return []Box{{0.1875, -0.0625, 0.1875, 0.8125, 1, 0.8125}}
 }
 
-// coralWallFanSelection is a wall fan by coral_direction (0 to 3): the fan's box moved 0.2
+// coralWallFanSelection is a wall fan by coral_direction: the fan's box moved 0.2
 // toward the wall it hangs on.
 func coralWallFanSelection(s map[string]any) []Box {
-	switch num(s, statename.CoralDirection) {
-	case 0:
+	switch eastFirst(s, statename.CoralDirection) {
+	case direction.East:
 		return []Box{{0.4, 0.3, 0.2, 1, 0.7, 0.8}}
-	case 1:
+	case direction.West:
 		return []Box{{0, 0.3, 0.2, 0.6, 0.7, 0.8}}
-	case 2:
+	case direction.South:
 		return []Box{{0.2, 0.3, 0.4, 0.8, 0.7, 1}}
 	}
 	return []Box{{0.2, 0.3, 0, 0.8, 0.7, 0.6}}
 }
 
-// vineSelection is a vine's outline by vine_direction_bits (south 1, west 2, north 4,
-// east 8): a 1/16 slab against its one side, the full cube for two sides or more. With no
+// vineSelection is a vine's outline by vine_direction_bits: a 1/16 slab against its one side, the full cube for two sides or more. With no
 // side bit it is the full cube here and its neighbours decide (VineSelection).
-func vineSelection(bits int) []Box {
+func vineSelection(bits int32) []Box {
 	const thin = 0.0625
-	switch bits & 15 {
-	case 1:
+	switch bits & direction.VineBits {
+	case direction.South.VineBit():
 		return []Box{{0, 0, 1 - thin, 1, 1, 1}}
-	case 2:
+	case direction.West.VineBit():
 		return []Box{{0, 0, 0, thin, 1, 1}}
-	case 4:
+	case direction.North.VineBit():
 		return []Box{{0, 0, 0, 1, 1, thin}}
-	case 8:
+	case direction.East.VineBit():
 		return []Box{{1 - thin, 0, 0, 1, 1, 1}}
 	}
 	return []Box{fullSelection}
 }
 
-// multiFaceFaceBoxes are the 1/16 slabs of a multi-face block (glow lichen, sculk vein) by
-// multi_face_direction_bits bit: down, up, south, west, north, east.
-var multiFaceFaceBoxes = [6]Box{
-	{0, 0, 0, 1, 0.0625, 1}, {0, 0.9375, 0, 1, 1, 1}, {0, 0, 0.9375, 1, 1, 1},
-	{0, 0, 0, 0.0625, 1, 1}, {0, 0, 0, 1, 1, 0.0625}, {0.9375, 0, 0, 1, 1, 1},
+// multiFaceBoxes are the 1/16 slabs of a multi-face block (glow lichen, sculk vein) by the face
+// it clings to.
+var multiFaceBoxes = [6]Box{
+	cube.FaceDown: {0, 0, 0, 1, 0.0625, 1}, cube.FaceUp: {0, 0.9375, 0, 1, 1, 1},
+	cube.FaceNorth: {0, 0, 0, 1, 1, 0.0625}, cube.FaceSouth: {0, 0, 0.9375, 1, 1, 1},
+	cube.FaceWest: {0, 0, 0, 0.0625, 1, 1}, cube.FaceEast: {0.9375, 0, 0, 1, 1, 1},
 }
 
 // multiFaceSelection is the box around the slabs of every face in bits; the full cube for
 // none.
-func multiFaceSelection(bits int) []Box {
+func multiFaceSelection(bits int32) []Box {
 	var out Box
 	found := false
-	for i, f := range multiFaceFaceBoxes {
-		if bits&(1<<i) == 0 {
+	for face, f := range multiFaceBoxes {
+		if bits&direction.MultiFaceBit(cube.Face(face)) == 0 {
 			continue
 		}
 		if !found {
@@ -307,44 +309,44 @@ func frameSelection(s map[string]any) []Box {
 		a, b = 0, 1
 	}
 	const thin = 0.0625
-	switch num(s, statename.FacingDirection) {
-	case 0:
+	switch facing(s) {
+	case cube.FaceDown:
 		return []Box{{a, 1 - thin, a, b, 1, b}}
-	case 1:
+	case cube.FaceUp:
 		return []Box{{a, 0, a, b, thin, b}}
-	case 2:
+	case cube.FaceNorth:
 		return []Box{{a, a, 1 - thin, b, b, 1}}
-	case 3:
+	case cube.FaceSouth:
 		return []Box{{a, a, 0, b, b, thin}}
-	case 4:
+	case cube.FaceWest:
 		return []Box{{1 - thin, a, a, 1, b, b}}
-	case 5:
+	case cube.FaceEast:
 		return []Box{{0, a, a, thin, b, b}}
 	}
 	return []Box{{a, a, a, b, b, b}}
 }
 
-// wallSignSelection is a wall sign's board against the side facing_direction (2 to 5) faces
+// wallSignSelection is a wall sign's board against the side facing_direction faces
 // away from; any other facing is the whole block.
 func wallSignSelection(s map[string]any) []Box {
 	const lo, hi, d = 0.28125, 0.78125, 0.125
-	switch num(s, statename.FacingDirection) {
-	case 2:
+	switch facing(s) {
+	case cube.FaceNorth:
 		return []Box{{0, lo, 1 - d, 1, hi, 1}}
-	case 3:
+	case cube.FaceSouth:
 		return []Box{{0, lo, 0, 1, hi, d}}
-	case 4:
+	case cube.FaceWest:
 		return []Box{{1 - d, lo, 0, 1, hi, 1}}
-	case 5:
+	case cube.FaceEast:
 		return []Box{{0, lo, 0, d, hi, 1}}
 	}
 	return []Box{{0, 0, 0, 1, 1, 1}}
 }
 
 // hangingSignSelection is a hanging sign's: a full-height board through the middle, across x
-// for facing_direction 4 and 5, across z for the rest; hanging and attachment do not matter.
+// for west and east, across z for the rest; hanging and attachment do not matter.
 func hangingSignSelection(s map[string]any) []Box {
-	if f := num(s, statename.FacingDirection); f == 4 || f == 5 {
+	if f := facing(s); f == cube.FaceWest || f == cube.FaceEast {
 		return []Box{{0.375, 0, 0, 0.625, 1, 1}}
 	}
 	return []Box{{0, 0, 0.375, 1, 1, 0.625}}
@@ -354,14 +356,14 @@ func hangingSignSelection(s map[string]any) []Box {
 // faces away from; any other facing has none.
 func wallBannerSelection(s map[string]any) []Box {
 	const hi, d = 0.78125, 0.125
-	switch num(s, statename.FacingDirection) {
-	case 2:
+	switch facing(s) {
+	case cube.FaceNorth:
 		return []Box{{0, 0, 1 - d, 1, hi, 1}}
-	case 3:
+	case cube.FaceSouth:
 		return []Box{{0, 0, 0, 1, hi, d}}
-	case 4:
+	case cube.FaceWest:
 		return []Box{{1 - d, 0, 0, 1, hi, 1}}
-	case 5:
+	case cube.FaceEast:
 		return []Box{{0, 0, 0, d, hi, 1}}
 	}
 	return nil
@@ -374,57 +376,51 @@ func buttonSelection(s map[string]any) []Box {
 	if num(s, statename.ButtonPressedBit) != 0 {
 		d = 0.0625
 	}
-	switch num(s, statename.FacingDirection) {
-	case 0:
+	switch facing(s) {
+	case cube.FaceDown:
 		return []Box{{0.3125, 1 - d, 0.375, 0.6875, 1, 0.625}}
-	case 1:
+	case cube.FaceUp:
 		return []Box{{0.3125, 0, 0.375, 0.6875, d, 0.625}}
-	case 2:
+	case cube.FaceNorth:
 		return []Box{{0.3125, 0.375, 1 - d, 0.6875, 0.625, 1}}
-	case 3:
+	case cube.FaceSouth:
 		return []Box{{0.3125, 0.375, 0, 0.6875, 0.625, d}}
-	case 4:
+	case cube.FaceWest:
 		return []Box{{1 - d, 0.375, 0.3125, 1, 0.625, 0.6875}}
-	case 5:
+	case cube.FaceEast:
 		return []Box{{0, 0.375, 0.3125, d, 0.625, 0.6875}}
 	}
 	return nil
 }
 
-// leverDirections are lever_direction's values in BDS's order.
-var leverDirections = []string{statename.ValueDownEastWest, statename.ValueEast, statename.ValueWest, statename.ValueSouth, statename.ValueNorth, statename.ValueUpNorthSouth, statename.ValueUpEastWest, statename.ValueDownNorthSouth}
-
 // leverSelection is a lever's base and handle by lever_direction; on or off does not matter.
 func leverSelection(s map[string]any) []Box {
-	switch enum(s, statename.LeverDirection, leverDirections) {
-	case 0, 7:
+	switch text(s, statename.LeverDirection) {
+	case statename.ValueDownEastWest, statename.ValueDownNorthSouth:
 		return []Box{{0.25, 0.4, 0.25, 0.75, 1, 0.75}}
-	case 1:
+	case statename.ValueEast:
 		return []Box{{0, 0.25, 0.3125, 0.375, 0.75, 0.6875}}
-	case 2:
+	case statename.ValueWest:
 		return []Box{{0.625, 0.25, 0.3125, 1, 0.75, 0.6875}}
-	case 3:
+	case statename.ValueSouth:
 		return []Box{{0.3125, 0.25, 0, 0.6875, 0.75, 0.375}}
-	case 4:
+	case statename.ValueNorth:
 		return []Box{{0.3125, 0.25, 0.625, 0.6875, 0.75, 1}}
 	}
 	return []Box{{0.25, 0, 0.25, 0.75, 0.6, 0.75}}
 }
 
-// torchFacings are torch_facing_direction's values in BDS's order.
-var torchFacings = []string{statename.ValueUnknown, statename.ValueWest, statename.ValueEast, statename.ValueNorth, statename.ValueSouth, statename.ValueTop}
-
 // torchSelection is a torch leaning off the wall its torch_facing_direction leans away from,
 // or standing (top, unknown).
 func torchSelection(s map[string]any) []Box {
-	switch enum(s, statename.TorchFacingDirection, torchFacings) {
-	case 1:
+	switch text(s, statename.TorchFacingDirection) {
+	case statename.ValueWest:
 		return []Box{{0, 0.2, 0.35, 0.3, 0.8, 0.65}}
-	case 2:
+	case statename.ValueEast:
 		return []Box{{0.7, 0.2, 0.35, 1, 0.8, 0.65}}
-	case 3:
+	case statename.ValueNorth:
 		return []Box{{0.35, 0.2, 0, 0.65, 0.8, 0.3}}
-	case 4:
+	case statename.ValueSouth:
 		return []Box{{0.35, 0.2, 0.7, 0.65, 0.8, 1}}
 	}
 	return []Box{{0.4, 0, 0.4, 0.6, 0.6, 0.6}}
@@ -442,14 +438,14 @@ func tripwireSelection(s map[string]any) []Box {
 	return []Box{{0, 0.0625, 0, 1, 0.15625, 1}}
 }
 
-// tripwireHookSelection is a tripwire hook on its wall, by direction (0 to 3).
+// tripwireHookSelection is a tripwire hook on its wall, by its direction.
 func tripwireHookSelection(s map[string]any) []Box {
-	switch num(s, statename.Direction) {
-	case 0:
+	switch directionOf(s) {
+	case direction.South:
 		return []Box{{0.375, 0.0625, 0, 0.625, 0.5625, 0.375}}
-	case 1:
+	case direction.West:
 		return []Box{{0.625, 0.0625, 0.375, 1, 0.5625, 0.625}}
-	case 2:
+	case direction.North:
 		return []Box{{0, 0.0625, 0.375, 0.375, 0.5625, 0.625}}
 	}
 	return []Box{{0.375, 0.0625, 0.625, 0.625, 0.5625, 1}}

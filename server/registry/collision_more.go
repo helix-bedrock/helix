@@ -4,6 +4,8 @@ import (
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/data"
 	"github.com/helix-bedrock/helix-data/statename"
+	"github.com/helix-bedrock/helix/game/direction"
+	"github.com/helix-bedrock/world/cube"
 )
 
 // More of BDS 1.26.60's block shape rules (see collision.go). Each box is
@@ -82,12 +84,12 @@ func trapdoorShape(_ string, s map[string]any) []Box {
 		}
 		return []Box{{0, 0, 0, 1, trapdoorThin, 1}}
 	}
-	switch num(s, statename.Direction) {
-	case 1:
+	switch eastFirst(s, statename.Direction) {
+	case direction.West:
 		return []Box{{1 - trapdoorThin, 0, 0, 1, 1, 1}}
-	case 2:
+	case direction.South:
 		return []Box{{0, 0, 0, 1, 1, trapdoorThin}}
-	case 3:
+	case direction.North:
 		return []Box{{0, 0, 1 - trapdoorThin, 1, 1, 1}}
 	}
 	return []Box{{0, 0, 0, trapdoorThin, 1, 1}}
@@ -108,11 +110,11 @@ func candleShape(_ string, s map[string]any) []Box {
 func shelfShape(_ string, s map[string]any) []Box {
 	const depth = 0.3125
 	switch cardinalOf(s) {
-	case 1:
+	case direction.West:
 		return []Box{{1 - depth, 0, 0, 1, 1, 1}}
-	case 2:
+	case direction.North:
 		return []Box{{0, 0, 1 - depth, 1, 1, 1}}
-	case 3:
+	case direction.East:
 		return []Box{{0, 0, 0, depth, 1, 1}}
 	}
 	return []Box{{0, 0, 0, 1, 1, depth}}
@@ -124,7 +126,7 @@ func hangingSignShape(_ string, s map[string]any) []Box {
 	if num(s, statename.Hanging) != 0 {
 		return nil
 	}
-	if f := num(s, statename.FacingDirection); f == 2 || f == 3 {
+	if f := facing(s); f == cube.FaceNorth || f == cube.FaceSouth {
 		return []Box{{0, 0.875, 0.375, 1, 1, 0.625}}
 	}
 	return []Box{{0.375, 0.875, 0, 0.625, 1, 1}}
@@ -141,10 +143,10 @@ func lanternShape(_ string, s map[string]any) []Box {
 // chainShape is a 3/16 thick bar along its axis.
 func chainShape(_ string, s map[string]any) []Box {
 	const lo, hi = 0.40625, 0.59375
-	switch enum(s, statename.PillarAxis, axisOrder) {
-	case 1:
+	switch text(s, statename.PillarAxis) {
+	case statename.ValueX:
 		return []Box{{0, lo, lo, 1, hi, hi}}
-	case 2:
+	case statename.ValueZ:
 		return []Box{{lo, lo, 0, hi, hi, 1}}
 	}
 	return []Box{{lo, 0, lo, hi, 1, hi}}
@@ -153,10 +155,10 @@ func chainShape(_ string, s map[string]any) []Box {
 // rodShape is a quarter-block thick rod along its facing's axis (end rods
 // and lightning rods).
 func rodShape(_ string, s map[string]any) []Box {
-	switch num(s, statename.FacingDirection) {
-	case 2, 3:
+	switch facing(s) {
+	case cube.FaceNorth, cube.FaceSouth:
 		return []Box{{0.375, 0.375, 0, 0.625, 0.625, 1}}
-	case 4, 5:
+	case cube.FaceWest, cube.FaceEast:
 		return []Box{{0, 0.375, 0.375, 1, 0.625, 0.625}}
 	}
 	return []Box{{0.375, 0, 0.375, 0.625, 1, 0.625}}
@@ -164,14 +166,14 @@ func rodShape(_ string, s map[string]any) []Box {
 
 // skullShape: on the floor, or on a wall at the side its facing says.
 func skullShape(_ string, s map[string]any) []Box {
-	switch num(s, statename.FacingDirection) {
-	case 2:
+	switch facing(s) {
+	case cube.FaceNorth:
 		return []Box{{0.25, 0.25, 0.5, 0.75, 0.75, 1}}
-	case 3:
+	case cube.FaceSouth:
 		return []Box{{0.25, 0.25, 0, 0.75, 0.75, 0.5}}
-	case 4:
+	case cube.FaceWest:
 		return []Box{{0.5, 0.25, 0.25, 1, 0.75, 0.75}}
-	case 5:
+	case cube.FaceEast:
 		return []Box{{0, 0.25, 0.25, 0.5, 0.75, 0.75}}
 	}
 	return []Box{{0.25, 0, 0.25, 0.75, 0.5, 0.75}}
@@ -196,16 +198,16 @@ func amethystShape(name string, s map[string]any) []Box {
 	h, w := amethystSize(name)
 	h, w = h/16, w/16
 	lo, hi := w, 1-w
-	switch enum(s, statename.BlockFace, faceOrder) {
-	case 1:
+	switch text(s, statename.BlockFace) {
+	case statename.ValueUp:
 		return []Box{{lo, 0, lo, hi, h, hi}}
-	case 2:
+	case statename.ValueNorth:
 		return []Box{{lo, lo, 1 - h, hi, hi, 1}}
-	case 3:
+	case statename.ValueSouth:
 		return []Box{{lo, lo, 0, hi, hi, h}}
-	case 4:
+	case statename.ValueWest:
 		return []Box{{1 - h, lo, lo, 1, hi, hi}}
-	case 5:
+	case statename.ValueEast:
 		return []Box{{0, lo, lo, h, hi, hi}}
 	}
 	return []Box{{lo, 1 - h, lo, hi, 1, hi}}
@@ -213,7 +215,7 @@ func amethystShape(name string, s map[string]any) []Box {
 
 // anvilShape is the anvil's full-height body along its facing.
 func anvilShape(_ string, s map[string]any) []Box {
-	if d := cardinalOf(s); d == 1 || d == 3 {
+	if !cardinalOf(s).FacesZ() {
 		return []Box{{0, 0, 0.125, 1, 1, 0.875}}
 	}
 	return []Box{{0.125, 0, 0, 0.875, 1, 1}}
@@ -222,17 +224,17 @@ func anvilShape(_ string, s map[string]any) []Box {
 // dripstoneShape is a column, thinner toward the tip; a tip is shorter.
 // The block's random offset moves it (ShiftedBoxes).
 func dripstoneShape(_ string, s map[string]any) []Box {
-	switch enum(s, statename.DripstoneThickness, dripOrder) {
-	case 0:
+	switch text(s, statename.DripstoneThickness) {
+	case statename.ValueTip:
 		if num(s, statename.Hanging) != 0 {
 			return []Box{{0.3125, 0.3125, 0.3125, 0.6875, 1, 0.6875}}
 		}
 		return []Box{{0.3125, 0, 0.3125, 0.6875, 0.6875, 0.6875}}
-	case 1:
+	case statename.ValueFrustum:
 		return []Box{{0.25, 0, 0.25, 0.75, 1, 0.75}}
-	case 2:
+	case statename.ValueMiddle:
 		return []Box{{0.1875, 0, 0.1875, 0.8125, 1, 0.8125}}
-	case 3:
+	case statename.ValueBase:
 		return []Box{{0.125, 0, 0.125, 0.875, 1, 0.875}}
 	}
 	return []Box{{0.3125, 0, 0.3125, 0.6875, 1, 0.6875}}
@@ -353,10 +355,10 @@ func bigDripleafShape(_ string, s map[string]any) []Box {
 	if num(s, statename.BigDripleafHead) == 0 {
 		return nil
 	}
-	switch enum(s, statename.BigDripleafTilt, tiltOrder) {
-	case 2:
+	switch text(s, statename.BigDripleafTilt) {
+	case statename.ValuePartialTilt:
 		return []Box{{0, 0.6875, 0, 1, 0.8125, 1}}
-	case 3:
+	case statename.ValueFullTilt:
 		return nil
 	}
 	return []Box{{0, 0.6875, 0, 1, 0.9375, 1}}
@@ -379,32 +381,35 @@ func cocoaShape(_ string, s map[string]any) []Box {
 	half := size / 2
 	y0 := (12 - height) / 16
 	mid0, mid1 := (8-half)/16, (8+half)/16
-	switch num(s, statename.Direction) {
-	case 1:
+	switch directionOf(s) {
+	case direction.West:
 		return []Box{{0.0625, y0, mid0, (size + 1) / 16, 0.75, mid1}}
-	case 2:
+	case direction.North:
 		return []Box{{mid0, y0, 0.0625, mid1, 0.75, (size + 1) / 16}}
-	case 3:
+	case direction.East:
 		return []Box{{(15 - size) / 16, y0, mid0, 0.9375, 0.75, mid1}}
 	}
 	return []Box{{mid0, y0, (15 - size) / 16, mid1, 0.75, 0.9375}}
 }
 
+// bellOnWall is a bell on the wall behind it, by its direction.
+var bellOnWall = [4]Box{
+	direction.South: {0.25, 0.25, 0, 0.75, 0.9375, 0.8125},
+	direction.West:  {0.1875, 0.25, 0.25, 1, 0.9375, 0.75},
+	direction.North: {0.25, 0.25, 0.1875, 0.75, 0.9375, 1},
+	direction.East:  {0, 0.25, 0.25, 0.8125, 0.9375, 0.75},
+}
+
 // bellShape: on the floor, hanging, on one wall or between two.
 func bellShape(_ string, s map[string]any) []Box {
-	d := num(s, statename.Direction)
-	across := d == 0 || d == 2
-	switch enum(s, statename.Attachment, attachOrder) {
-	case 1:
+	dir := directionOf(s)
+	across := dir.FacesZ()
+	switch text(s, statename.Attachment) {
+	case statename.ValueHanging:
 		return []Box{{0.25, 0.25, 0.25, 0.75, 1, 0.75}}
-	case 2:
-		minX := [4]float32{0.25, 0.1875, 0.25, 0}
-		minZ := [4]float32{0, 0.25, 0.1875, 0.25}
-		maxX := [4]float32{0.75, 1, 0.75, 0.8125}
-		maxZ := [4]float32{0.8125, 0.75, 1, 0.75}
-		i := d & 3
-		return []Box{{minX[i], 0.25, minZ[i], maxX[i], 0.9375, maxZ[i]}}
-	case 3:
+	case statename.ValueSide:
+		return []Box{bellOnWall[dir]}
+	case statename.ValueMultiple:
 		if across {
 			return []Box{{0.25, 0.25, 0, 0.75, 1, 1}}
 		}
@@ -424,10 +429,10 @@ func cakeShape(_ string, s map[string]any) []Box {
 // grindstoneShape: on a wall, along its direction; otherwise standing or
 // hanging, the same upright shape.
 func grindstoneShape(_ string, s map[string]any) []Box {
-	if enum(s, statename.Attachment, attachOrder) != 2 {
+	if text(s, statename.Attachment) != statename.ValueSide {
 		return []Box{{0.125, 0, 0.125, 0.875, 1, 0.875}}
 	}
-	if d := num(s, statename.Direction); d == 0 || d == 2 {
+	if directionOf(s).FacesZ() {
 		return []Box{{0.125, 0.125, 0, 0.875, 0.875, 1}}
 	}
 	return []Box{{0, 0.125, 0.125, 1, 0.875, 0.875}}
@@ -436,14 +441,14 @@ func grindstoneShape(_ string, s map[string]any) []Box {
 // ladderShape is a thin panel against the wall its facing points away
 // from; ladders cannot face up or down, which has no box.
 func ladderShape(_ string, s map[string]any) []Box {
-	switch num(s, statename.FacingDirection) {
-	case 2:
+	switch facing(s) {
+	case cube.FaceNorth:
 		return []Box{{0, 0, 0.8125, 1, 1, 1}}
-	case 3:
+	case cube.FaceSouth:
 		return []Box{{0, 0, 0, 1, 1, 0.1875}}
-	case 4:
+	case cube.FaceWest:
 		return []Box{{0.8125, 0, 0, 1, 1, 1}}
-	case 5:
+	case cube.FaceEast:
 		return []Box{{0, 0, 0, 0.1875, 1, 1}}
 	}
 	return nil
