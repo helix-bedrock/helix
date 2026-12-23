@@ -2,6 +2,7 @@ package registry
 
 import (
 	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/data"
 	"github.com/helix-bedrock/helix-data/statename"
 )
 
@@ -9,61 +10,61 @@ import (
 // min x, y, z, then max x, y, z inside the block.
 
 // moreRule returns the rules of collision_more.go by name.
-func moreRule(rule string) func(name string, s map[string]any) []Box {
+func moreRule(rule data.ShapeRule) func(name string, s map[string]any) []Box {
 	switch rule {
-	case "trapdoor":
+	case data.ShapeTrapdoor:
 		return trapdoorShape
-	case "candle":
+	case data.ShapeCandle:
 		return candleShape
-	case "shelf":
+	case data.ShapeShelf:
 		return shelfShape
-	case "hanging_sign":
+	case data.ShapeHangingSign:
 		return hangingSignShape
-	case "lantern":
+	case data.ShapeLantern:
 		return lanternShape
-	case "chain":
+	case data.ShapeChain:
 		return chainShape
-	case "rod":
+	case data.ShapeRod:
 		return rodShape
-	case "skull":
+	case data.ShapeSkull:
 		return skullShape
-	case "amethyst":
+	case data.ShapeAmethyst:
 		return amethystShape
-	case "anvil":
+	case data.ShapeAnvil:
 		return anvilShape
-	case "dripstone":
+	case data.ShapeDripstone:
 		return dripstoneShape
-	case "snow_layer":
+	case data.ShapeSnowLayer:
 		return snowLayerShape
-	case "pitcher_crop":
+	case data.ShapePitcherCrop:
 		return pitcherCropShape
-	case "bamboo":
+	case data.ShapeBamboo:
 		return bambooShape
-	case "composter":
+	case data.ShapeComposter:
 		return composterShape
-	case "chorus_plant":
+	case data.ShapeChorusPlant:
 		return chorusPlantShape
-	case "big_dripleaf":
+	case data.ShapeBigDripleaf:
 		return bigDripleafShape
-	case "pale_moss_carpet":
+	case data.ShapePaleMossCarpet:
 		return paleMossCarpetShape
-	case "end_portal_frame":
+	case data.ShapeEndPortalFrame:
 		return endPortalFrameShape
-	case "cocoa":
+	case data.ShapeCocoa:
 		return cocoaShape
-	case "hopper":
+	case data.ShapeHopper:
 		return hopperShape
-	case "bell":
+	case data.ShapeBell:
 		return bellShape
-	case "cake":
+	case data.ShapeCake:
 		return cakeShape
-	case "cauldron":
+	case data.ShapeCauldron:
 		return cauldronShape
-	case "brewing_stand":
+	case data.ShapeBrewingStand:
 		return brewingStandShape
-	case "grindstone":
+	case data.ShapeGrindstone:
 		return grindstoneShape
-	case "ladder":
+	case data.ShapeLadder:
 		return ladderShape
 	}
 	return nil

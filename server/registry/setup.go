@@ -145,15 +145,15 @@ const (
 )
 
 // liquidReaction is the reaction helix-data names name.
-func liquidReaction(name string) (LiquidReaction, bool) {
+func liquidReaction(name data.LiquidReaction) (LiquidReaction, bool) {
 	switch name {
-	case "broken":
+	case data.ReactionBroken:
 		return LiquidBroken, true
-	case "popped":
+	case data.ReactionPopped:
 		return LiquidPopped, true
-	case "blocking":
+	case data.ReactionBlocking:
 		return LiquidBlocking, true
-	case "no_reaction":
+	case data.ReactionNone:
 		return LiquidNoReaction, true
 	}
 	return 0, false
@@ -190,6 +190,9 @@ type BlockType struct {
 	// have built in, in StartGame: components, states, geometry. BDS
 	// sends one for each data-driven vanilla block; nil for the others.
 	Definition map[string]any
+	// LangKey is the key of the text clients name the block by in their own language, such as
+	// "tile.log.oak.name". Empty takes the one that follows from Name.
+	LangKey string
 }
 
 // ErrFrozen is returned by Setup calls after Freeze.

@@ -1,6 +1,10 @@
 package registry
 
-import "math/bits"
+import (
+	"math/bits"
+
+	"github.com/helix-bedrock/helix-data/blockname"
+)
 
 // RandomOffset is how far BDS 1.26.60 moves a block's shapes, by an amount picked from the
 // block's x and z: up to Side either way on x and z, and up to Sink down.
@@ -15,22 +19,22 @@ var randomOffsets = offsetBlocks()
 func offsetBlocks() map[string]RandomOffset {
 	m := map[string]RandomOffset{}
 	for _, n := range []string{
-		"dandelion", "golden_dandelion", "poppy", "blue_orchid", "allium", "azure_bluet", "red_tulip", "orange_tulip",
-		"white_tulip", "pink_tulip", "oxeye_daisy", "cornflower", "lily_of_the_valley", "wither_rose", "torchflower",
-		"open_eyeblossom", "closed_eyeblossom", "sunflower", "lilac", "tall_grass", "large_fern", "rose_bush", "peony",
-		"pitcher_plant", "bamboo", "bamboo_sapling", "crimson_roots", "warped_roots", "nether_sprouts", "hanging_roots",
-		"mangrove_propagule", "tube_coral", "brain_coral", "bubble_coral", "fire_coral", "horn_coral", "dead_tube_coral",
-		"dead_brain_coral", "dead_bubble_coral", "dead_fire_coral", "dead_horn_coral", "tube_coral_fan", "brain_coral_fan",
-		"bubble_coral_fan", "fire_coral_fan", "horn_coral_fan", "dead_tube_coral_fan", "dead_brain_coral_fan",
-		"dead_bubble_coral_fan", "dead_fire_coral_fan", "dead_horn_coral_fan",
+		blockname.Dandelion, blockname.GoldenDandelion, blockname.Poppy, blockname.BlueOrchid, blockname.Allium, blockname.AzureBluet, blockname.RedTulip, blockname.OrangeTulip,
+		blockname.WhiteTulip, blockname.PinkTulip, blockname.OxeyeDaisy, blockname.Cornflower, blockname.LilyOfTheValley, blockname.WitherRose, blockname.Torchflower,
+		blockname.OpenEyeblossom, blockname.ClosedEyeblossom, blockname.Sunflower, blockname.Lilac, blockname.TallGrass, blockname.LargeFern, blockname.RoseBush, blockname.Peony,
+		blockname.PitcherPlant, blockname.Bamboo, blockname.BambooSapling, blockname.CrimsonRoots, blockname.WarpedRoots, blockname.NetherSprouts, blockname.HangingRoots,
+		blockname.MangrovePropagule, blockname.TubeCoral, blockname.BrainCoral, blockname.BubbleCoral, blockname.FireCoral, blockname.HornCoral, blockname.DeadTubeCoral,
+		blockname.DeadBrainCoral, blockname.DeadBubbleCoral, blockname.DeadFireCoral, blockname.DeadHornCoral, blockname.TubeCoralFan, blockname.BrainCoralFan,
+		blockname.BubbleCoralFan, blockname.FireCoralFan, blockname.HornCoralFan, blockname.DeadTubeCoralFan, blockname.DeadBrainCoralFan,
+		blockname.DeadBubbleCoralFan, blockname.DeadFireCoralFan, blockname.DeadHornCoralFan,
 	} {
-		m["minecraft:"+n] = RandomOffset{Side: 0.25}
+		m[n] = RandomOffset{Side: 0.25}
 	}
-	for _, n := range []string{"short_grass", "fern", "short_dry_grass", "tall_dry_grass"} {
-		m["minecraft:"+n] = RandomOffset{Side: 0.25, Sink: 0.2}
+	for _, n := range []string{blockname.ShortGrass, blockname.Fern, blockname.ShortDryGrass, blockname.TallDryGrass} {
+		m[n] = RandomOffset{Side: 0.25, Sink: 0.2}
 	}
-	for _, n := range []string{"pointed_dripstone", "sulfur_spike"} {
-		m["minecraft:"+n] = RandomOffset{Side: 0.125}
+	for _, n := range []string{blockname.PointedDripstone, blockname.SulfurSpike} {
+		m[n] = RandomOffset{Side: 0.125}
 	}
 	return m
 }

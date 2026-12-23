@@ -91,9 +91,9 @@ type EntityTypes struct {
 	pk     *packet.AvailableActorIdentifiers
 }
 
-// identifier is one entry of AvailableActorIdentifiers, in the key order
+// actorIdentifier is one entry of AvailableActorIdentifiers, in the key order
 // BDS writes (sorted).
-type identifier struct {
+type actorIdentifier struct {
 	BaseID      string `nbt:"bid"`
 	HasSpawnEgg bool   `nbt:"hasspawnegg"`
 	ID          string `nbt:"id"`
@@ -135,12 +135,12 @@ func (s *Setup) freezeEntityTypes() (*EntityTypes, error) {
 		et.pk = s.s.vanillaEntities
 		return et, nil
 	}
-	list := make([]identifier, len(et.types))
+	list := make([]actorIdentifier, len(et.types))
 	for i, t := range et.types {
-		list[i] = identifier{BaseID: t.BaseID, HasSpawnEgg: t.HasSpawnEgg, ID: t.Name, RuntimeID: t.RuntimeID, Summonable: t.Summonable}
+		list[i] = actorIdentifier{BaseID: t.BaseID, HasSpawnEgg: t.HasSpawnEgg, ID: t.Name, RuntimeID: t.RuntimeID, Summonable: t.Summonable}
 	}
 	b, err := nbt.MarshalEncoding(struct {
-		IDList []identifier `nbt:"idlist"`
+		IDList []actorIdentifier `nbt:"idlist"`
 	}{list}, nbt.NetworkLittleEndian)
 	if err != nil {
 		return nil, fmt.Errorf("registry: freeze: actor identifiers: %w", err)

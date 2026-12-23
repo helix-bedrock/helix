@@ -1,8 +1,8 @@
 package registry
 
 import (
-	"strings"
-
+	"github.com/helix-bedrock/helix-data/blockfamily"
+	"github.com/helix-bedrock/helix-data/data"
 	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/game/direction"
 )
@@ -37,23 +37,23 @@ const (
 )
 
 // stateRules are the rules that read only the state, by rule name.
-func stateRule(rule string) func(name string, s map[string]any) []Box {
+func stateRule(rule data.ShapeRule) func(name string, s map[string]any) []Box {
 	switch rule {
-	case "slab":
+	case data.ShapeSlab:
 		return slabShape
-	case "stairs":
+	case data.ShapeStairs:
 		return StairsShape
-	case "wall":
+	case data.ShapeWall:
 		return wallShape
-	case "pane":
+	case data.ShapePane:
 		return paneShape
-	case "fence":
+	case data.ShapeFence:
 		return FenceShape
-	case "fence_gate":
+	case data.ShapeFenceGate:
 		return fenceGateShape
-	case "carpet":
+	case data.ShapeCarpet:
 		return carpetShape
-	case "shulker_box":
+	case data.ShapeShulkerBox:
 		return shulkerShape
 	}
 	return moreRule(rule)
@@ -92,10 +92,10 @@ func cardinalOf(s map[string]any) int {
 // bottom half by its vertical half. BDS tells double slabs by a flag on
 // their block type; every block type with it is a *_double_slab.
 func slabShape(name string, s map[string]any) []Box {
-	if strings.HasSuffix(name, "double_slab") {
+	if blockfamily.DoubleSlab.Has(name) {
 		return []Box{{0, 0, 0, 1, 1, 1}}
 	}
-	if v, _ := s[statename.VerticalHalf].(string); v == "top" {
+	if v, _ := s[statename.VerticalHalf].(string); v == statename.ValueTop {
 		return []Box{{0, 0.5, 0, 1, 1, 1}}
 	}
 	return []Box{{0, 0, 0, 1, 0.5, 1}}

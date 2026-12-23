@@ -3,10 +3,11 @@ package registry
 import (
 	"encoding/json"
 	"fmt"
-	"strings"
 
+	"github.com/helix-bedrock/helix-data/blockfamily"
 	"github.com/helix-bedrock/helix-data/data"
 	files "github.com/helix-bedrock/helix-data/data/files"
+	"github.com/helix-bedrock/helix-data/identifier"
 	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/protocol/nbt"
 )
@@ -90,7 +91,7 @@ func vanillaEntityTypes(s *Setup) error {
 		return fmt.Errorf("registry: vanilla: %w", err)
 	}
 	var list struct {
-		IDList []identifier `nbt:"idlist"`
+		IDList []actorIdentifier `nbt:"idlist"`
 	}
 	if err := nbt.UnmarshalEncoding(pk.SerialisedEntityIdentifiers, &list, nbt.NetworkLittleEndian); err != nil {
 		return fmt.Errorf("registry: vanilla: actor identifiers: %w", err)
@@ -256,6 +257,10 @@ func vanillaBlocks(s *Setup) error {
 	for _, n := range solidNames {
 		blockSolid[n] = true
 	}
+	langKeys, err := data.LangKeys()
+	if err != nil {
+		return fmt.Errorf("registry: vanilla: %w", err)
+	}
 	liq, err := vanillaLiquids()
 	if err != nil {
 		return err
@@ -302,7 +307,7 @@ func vanillaBlocks(s *Setup) error {
 			if err := flush(); err != nil {
 				return err
 			}
-			t = BlockType{Name: st.Name, Tags: mining.Blocks[st.Name].Tags}
+			t = BlockType{Name: st.Name, Tags: mining.Blocks[st.Name].Tags, LangKey: langKeys.Of(st.Name)}
 		}
 		p, ok := props[st.Name]
 		if !ok {
@@ -464,7 +469,7 @@ const humidDownfall = 0.85
 // vanillaHumid is whether a vanilla biome is humid: its file's minecraft:humidity component,
 // else downfall above humidDownfall.
 func vanillaHumid(name string, downfall float32) bool {
-	raw, err := files.Files().ReadFile("vanilla/biomes/" + strings.TrimPrefix(name, "minecraft:") + ".biome.json")
+	raw, err := files.Files().ReadFile("vanilla/biomes/" + identifier.Short(name) + ".biome.json")
 	if err == nil {
 		var doc biomeFile
 		if json.Unmarshal(raw, &doc) == nil && doc.Biome.Components.Humidity != nil {
@@ -478,7 +483,7 @@ func vanillaHumid(name string, downfall float32) bool {
 // flag to every slab but the double ones, which vanilla names "..._double_slab" or
 // "..._double_cut_copper_slab".
 func halfSlab(name string) bool {
-	return strings.HasSuffix(name, "_slab") && !strings.Contains(name, "double_")
+	return blockfamily.Slab.Has(name) && !blockfamily.DoubleSlab.Has(name) && !blockfamily.DoubleCutCopperSlab.Has(name)
 }
 
 // stairBacks maps a stair's weirdo_direction (0 to 3) to the cube.Face of
@@ -500,7 +505,7 @@ func liquidClosed(name string, s map[string]any, stairs bool) uint8 {
 		}
 		return closed | down
 	case halfSlab(name):
-		if v, _ := s[statename.VerticalHalf].(string); v == "top" {
+		if v, _ := s[statename.VerticalHalf].(string); v == statename.ValueTop {
 			return up
 		}
 		return down

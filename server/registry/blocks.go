@@ -9,6 +9,7 @@ import (
 	"sync/atomic"
 
 	"github.com/helix-bedrock/helix-data/blockstate"
+	"github.com/helix-bedrock/helix-data/data"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/chunk"
@@ -22,6 +23,7 @@ type Blocks struct {
 	firstState []uint32   // per block
 	defaults   []uint32   // per block
 	tags       [][]string // per block
+	langKeys   []string   // per block
 	byName     map[string]uint32
 
 	stateBlock []uint32 // per state: its block
@@ -146,6 +148,10 @@ func (s *Setup) freezeBlocks() (*Blocks, error) {
 		b.firstState = append(b.firstState, first)
 		b.defaults = append(b.defaults, first+uint32(t.Default)) //nolint:gosec // checked by RegisterBlock
 		b.tags = append(b.tags, slices.Clone(t.Tags))
+		if t.LangKey == "" {
+			t.LangKey = data.BlockLangKeys{}.Of(name)
+		}
+		b.langKeys = append(b.langKeys, t.LangKey)
 		b.byName[name] = idx
 		for _, st := range t.States {
 			id := uint32(len(b.states)) //nolint:gosec // far below 2^32 states
@@ -263,6 +269,15 @@ func (b *Blocks) Name(id uint32) string {
 		return ""
 	}
 	return b.names[b.stateBlock[id]]
+}
+
+// LangKey is the key of the text clients name the block of a state by in their own language, or ""
+// for an unknown ID.
+func (b *Blocks) LangKey(id uint32) string {
+	if int(id) >= len(b.stateBlock) {
+		return ""
+	}
+	return b.langKeys[b.stateBlock[id]]
 }
 
 // States returns a state's property values. The map is shared: do not
