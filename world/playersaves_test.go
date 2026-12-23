@@ -87,6 +87,24 @@ func (s *gatedStore) EachBlockEntity(pos mcdb.ChunkPos, dim mcdb.Dimension, fn f
 	return s.DB.EachBlockEntity(pos, dim, fn)
 }
 
+func (s *gatedStore) LoadTerrain(pos mcdb.ChunkPos, dim mcdb.Dimension) (*chunk.Column, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.DB.LoadTerrain(pos, dim)
+}
+
+func (s *gatedStore) EachBlockEntityView(pos mcdb.ChunkPos, dim mcdb.Dimension, skip func(name string) bool, fn func(pos cube.Pos, raw []byte) error) error {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.DB.EachBlockEntityView(pos, dim, skip, fn)
+}
+
+func (s *gatedStore) LoadBlockEntity(chunkPos mcdb.ChunkPos, dim mcdb.Dimension, pos cube.Pos) (map[string]any, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.DB.LoadBlockEntity(chunkPos, dim, pos)
+}
+
 func (s *gatedStore) LoadPlayer(ids mcdb.PlayerIDs) (map[string]any, bool, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
