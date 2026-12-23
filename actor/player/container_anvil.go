@@ -15,6 +15,8 @@ import (
 
 	"github.com/helix-bedrock/helix-data/blockname"
 
+	"github.com/helix-bedrock/helix-data/identifier"
+	"github.com/helix-bedrock/helix-data/itemcomponent"
 	"github.com/helix-bedrock/helix-data/itemname"
 )
 
@@ -25,8 +27,8 @@ const (
 	grindstoneFirstSlot  = 16
 	grindstoneSecondSlot = 17
 
-	// itemGlowStick is never merged with another.
-	itemGlowStick = "minecraft:glow_stick"
+	// itemGlowStick, an item of Education Edition, is never merged with another.
+	itemGlowStick = identifier.Prefix + "glow_stick"
 
 	// anvilTooExpensive is the cost a player out of creative is refused at, and
 	// anvilNameOnly what a rename alone is held to.
@@ -88,25 +90,24 @@ func loadRepairRules() (map[string]*repairRules, error) {
 	}
 	out := map[string]*repairRules{}
 	for _, it := range entries {
-		c, _ := it.Data["components"].(map[string]any)
-		r, ok := c["minecraft:repairable"].(map[string]any)
+		r, ok := itemcomponent.Fields(it.Data, itemcomponent.Repairable)
 		if !ok {
 			continue
 		}
 		rules := &repairRules{}
-		if d, ok := c["minecraft:durability"].(map[string]any); ok {
-			rules.max, _ = d["max_durability"].(int32)
+		if d, ok := itemcomponent.Fields(it.Data, itemcomponent.Durability); ok {
+			rules.max, _ = d[itemcomponent.MaxDurability].(int32)
 		}
-		for _, entry := range anyList(r["repair_items"]) {
+		for _, entry := range anyList(r[itemcomponent.RepairItems]) {
 			m, _ := entry.(map[string]any)
 			rule := repairRule{}
-			rule.amount, _ = m["repair_amount"].(string)
-			for _, x := range anyList(m["items"]) {
+			rule.amount, _ = m[itemcomponent.RepairAmount].(string)
+			for _, x := range anyList(m[itemcomponent.Items]) {
 				d, _ := x.(map[string]any)
-				if name, ok := d[nbtkey.BlockName].(string); ok {
+				if name, ok := d[itemcomponent.ItemName].(string); ok {
 					rule.names = append(rule.names, name)
 				}
-				if tag, ok := d["tags"].(string); ok {
+				if tag, ok := d[itemcomponent.ItemTags].(string); ok {
 					rule.tags = append(rule.tags, strings.TrimSuffix(strings.TrimPrefix(tag, repairTagPrefix), repairTagSuffix))
 				}
 			}

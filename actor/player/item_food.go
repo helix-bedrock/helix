@@ -2,12 +2,13 @@ package player
 
 import (
 	"github.com/helix-bedrock/helix-data/entityname"
+	"github.com/helix-bedrock/helix-data/identifier"
+	"github.com/helix-bedrock/helix-data/itemcomponent"
 	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix/internal/nbtnum"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
-	"github.com/helix-bedrock/world/nbtkey"
 )
 
 // Numbers of BDS 1.26.60's item use.
@@ -119,32 +120,31 @@ func foodTable(items *registry.Items) map[string]FoodItem {
 }
 
 // foodFromComponents reads a food from an item's component data.
-func foodFromComponents(data map[string]any) (FoodItem, bool) {
-	comps, _ := data["components"].(map[string]any)
-	m, ok := comps["minecraft:food"].(map[string]any)
+func foodFromComponents(item map[string]any) (FoodItem, bool) {
+	m, ok := itemcomponent.Fields(item, itemcomponent.Food)
 	if !ok {
 		return FoodItem{}, false
 	}
-	f := FoodItem{Nutrition: nbtnum.Int(m["nutrition"]), SaturationModifier: nbtFloat(m["saturation_modifier"]), CanAlwaysEat: nbtnum.Int(m["can_always_eat"]) != 0}
-	f.Becomes, _ = m["using_converts_to"].(string)
-	if v, ok := comps["minecraft:use_duration"]; ok {
+	f := FoodItem{Nutrition: nbtnum.Int(m[itemcomponent.Nutrition]), SaturationModifier: nbtFloat(m[itemcomponent.SaturationModifier]), CanAlwaysEat: nbtnum.Int(m[itemcomponent.CanAlwaysEat]) != 0}
+	f.Becomes, _ = m[itemcomponent.UsingConvertsTo].(string)
+	if v := itemcomponent.In(item, itemcomponent.UseDurationComponent); v != nil {
 		f.Duration = nbtnum.Int(v)
-	} else if props, ok := comps["item_properties"].(map[string]any); ok {
-		f.Duration = nbtnum.Int(props["use_duration"])
+	} else if props, ok := itemcomponent.Fields(item, itemcomponent.Properties); ok {
+		f.Duration = nbtnum.Int(props[itemcomponent.UseDuration])
 	}
-	f.RemoveEffects = nbtnum.Ints(m["remove_effects"])
-	f.OnUseAction = onUseAction(m["on_use_action"])
-	if reach := nbtFloats(m["on_use_range"]); len(reach) == len(f.OnUseRange) {
+	f.RemoveEffects = nbtnum.Ints(m[itemcomponent.RemoveEffects])
+	f.OnUseAction = onUseAction(m[itemcomponent.OnUseAction])
+	if reach := nbtFloats(m[itemcomponent.OnUseRange]); len(reach) == len(f.OnUseRange) {
 		copy(f.OnUseRange[:], reach)
 	}
-	f.CooldownType, _ = m["cooldown_type"].(string)
-	f.CooldownTime = nbtnum.Int(m["cooldown_time"])
-	if list, ok := m["effects"].([]any); ok {
+	f.CooldownType, _ = m[itemcomponent.CooldownType].(string)
+	f.CooldownTime = nbtnum.Int(m[itemcomponent.CooldownTime])
+	if list, ok := m[itemcomponent.Effects].([]any); ok {
 		for _, e := range list {
 			if em, ok := e.(map[string]any); ok {
 				f.Effects = append(f.Effects, FoodEffect{
-					ID: nbtnum.Int(em[nbtkey.ID]), Amplifier: nbtnum.Int(em["amplifier"]),
-					Duration: nbtnum.Int(em["duration"]) * foodEffectTicks, Chance: nbtFloat(em["chance"]),
+					ID: nbtnum.Int(em[itemcomponent.EffectID]), Amplifier: nbtnum.Int(em[itemcomponent.EffectAmplifier]),
+					Duration: nbtnum.Int(em[itemcomponent.EffectDuration]) * foodEffectTicks, Chance: nbtFloat(em[itemcomponent.EffectChance]),
 				})
 			}
 		}
@@ -436,7 +436,7 @@ func vanillaEat(p *Player, held ItemStack, food FoodItem) {
 	if !p.creative() {
 		p.useHeld()
 		if food.Becomes != "" {
-			left := ItemStack{Name: "minecraft:" + food.Becomes, Count: 1, netID: p.s.stackIDs.Add(1)}
+			left := ItemStack{Name: identifier.Full(food.Becomes), Count: 1, netID: p.s.stackIDs.Add(1)}
 			p.giveOrDrop(left)
 		}
 	}
