@@ -61,6 +61,8 @@ const (
 	ruleDouble
 	ruleBed
 	ruleMushroom
+	// ruleLitter is leaf litter: a mushroom's hold, but it does not spread.
+	ruleLitter
 	ruleLily
 	rulePropagule
 	rulePickle
@@ -76,7 +78,9 @@ const (
 )
 
 // ticks reports whether a foliage block of this rule does something in a random tick.
-func (f foliageRule) ticks() bool { return f == ruleEyeblossom || f == rulePropagule }
+func (f foliageRule) ticks() bool {
+	return f == ruleEyeblossom || f == rulePropagule || f == ruleMushroom
+}
 
 // foliageTick is the random tick of the foliage that has one.
 func (t *Ticker) foliageTick(r *world.Region, pos cube.Pos, block uint32, s stateInfo) {
@@ -85,6 +89,8 @@ func (t *Ticker) foliageTick(r *world.Region, pos cube.Pos, block uint32, s stat
 		t.turnEyeblossom(r, pos, block)
 	case rulePropagule:
 		t.propaguleTick(r, pos, s)
+	case ruleMushroom:
+		t.mushroomTick(r, pos, block)
 	}
 }
 
@@ -108,7 +114,7 @@ var foliageRules = map[string]foliageRule{
 	blockname.Sunflower: ruleDouble, blockname.Lilac: ruleDouble, blockname.RoseBush: ruleDouble,
 	blockname.Peony: ruleDouble, blockname.TallGrass: ruleDouble, blockname.LargeFern: ruleDouble,
 	blockname.PitcherPlant: ruleDouble,
-	blockname.LeafLitter:   ruleMushroom, blockname.PinkPetals: ruleBed, blockname.Wildflowers: ruleBed,
+	blockname.LeafLitter:   ruleLitter, blockname.PinkPetals: ruleBed, blockname.Wildflowers: ruleBed,
 	blockname.BrownMushroom: ruleMushroom, blockname.RedMushroom: ruleMushroom,
 	blockname.Waterlily:         ruleLily,
 	blockname.MangrovePropagule: rulePropagule,
@@ -117,16 +123,6 @@ var foliageRules = map[string]foliageRule{
 	blockname.ShelfMushroom:     ruleShelf,
 	blockname.Seagrass:          ruleSeagrass,
 }
-
-// idleRandomPlants are the plants that take random ticks on BDS while this package has nothing for
-// them to do in one, so its ticker asks for none.
-var idleRandomPlants = map[string]bool{
-	blockname.BrownMushroom: true, blockname.RedMushroom: true,
-}
-
-// IdleRandomTicks reports whether the named block is a plant that takes random ticks on BDS but
-// none here, because nothing happens in one. /fill asks. Safe from any goroutine.
-func IdleRandomTicks(name string) bool { return idleRandomPlants[name] }
 
 // foliageRuleOf is the rule of the named block, false for a block that is no foliage.
 func foliageRuleOf(name string) (foliageRule, bool) {
@@ -263,7 +259,7 @@ func (t *Ticker) foliageSurvives(r *world.Region, pos cube.Pos, block, below uin
 			}
 		}
 		return t.hasTag(below, tagDirt)
-	case ruleMushroom:
+	case ruleMushroom, ruleLitter:
 		return !t.liquidAt(r, pos) && t.topHolds(below)
 	case ruleLily:
 		return t.waterSourceAt(r, pos.Side(cube.FaceDown)) || t.blocks.Properties(below).Material == materialIce
@@ -486,4 +482,59 @@ func (t *Ticker) doublePlantPlaced(r *world.Region, pos cube.Pos, block uint32) 
 func (t *Ticker) DoublePlantUpper(block uint32) bool {
 	s := t.state(block)
 	return s.kind == kindFoliage && foliageRule(s.crop) == ruleDouble && s.facing == 1
+}
+
+// Mushrooms spreading, matching BDS 1.26.70 (read in the code): in 1 of 25 random ticks, unless 5 of
+// the kind (itself among them) stand within 4 blocks on x and z and 1 on y, a spore takes 5 steps of up
+// to 1 block on every axis. It goes on only from a place where it could stand, and grows at the last.
+const (
+	mushroomOdds    = 25
+	mushroomCrowd   = 5
+	mushroomReach   = 4
+	mushroomReachY  = 1
+	mushroomWanders = 4
+)
+
+// mushroomTick is a mushroom's random tick.
+func (t *Ticker) mushroomTick(r *world.Region, pos cube.Pos, block uint32) {
+	rng := t.rng(r)
+	if rng.IntN(mushroomOdds) != 0 {
+		return
+	}
+	near := 0
+	for dx := -mushroomReach; dx <= mushroomReach; dx++ {
+		for dz := -mushroomReach; dz <= mushroomReach; dz++ {
+			for dy := -mushroomReachY; dy <= mushroomReachY; dy++ {
+				if b, ok := r.Block(pos.Add(cube.Pos{dx, dy, dz}), 0); ok && b == block {
+					if near++; near >= mushroomCrowd {
+						return
+					}
+				}
+			}
+		}
+	}
+	from := pos
+	for range mushroomWanders {
+		if at := t.sporeStep(r, from); t.mushroomFits(r, at, block) {
+			from = at
+		}
+	}
+	if at := t.sporeStep(r, from); t.mushroomFits(r, at, block) {
+		t.change(r, Spread, pos, at, block)
+	}
+}
+
+// sporeStep is a place at most one block from from on every axis; its own height is likeliest.
+func (t *Ticker) sporeStep(r *world.Region, from cube.Pos) cube.Pos {
+	rng := t.rng(r)
+	dx := rng.IntN(3) - 1
+	dy := rng.IntN(2) - rng.IntN(2)
+	return from.Add(cube.Pos{dx, dy, rng.IntN(3) - 1})
+}
+
+// mushroomFits reports whether at is air the mushroom block can stand in.
+func (t *Ticker) mushroomFits(r *world.Region, at cube.Pos, block uint32) bool {
+	b, ok := r.Block(at, 0)
+	below, loaded := r.Block(at.Side(cube.FaceDown), 0)
+	return ok && loaded && b == t.blocks.Air() && t.foliageSurvives(r, at, block, below, t.state(block))
 }

@@ -9,7 +9,6 @@ import (
 	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/block/attach"
 	"github.com/helix-bedrock/helix/block/blockuse"
-	"github.com/helix-bedrock/helix/block/farm"
 	"github.com/helix-bedrock/helix/command"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
@@ -152,10 +151,9 @@ func (h *Host) TickFilledBlock(r *world.Region, pos cube.Pos) {
 
 // takesRandomTicks reports whether block is of a kind that takes random ticks on BDS. Some do
 // nothing in one, so the world gives them none (world.BlockTicker's RandomTicks): copper that is
-// waxed or fully oxidized and the plants farm.IdleRandomTicks names. Measured
-// on BDS: these break in the tick after /fill set them without a hold. Safe from any goroutine.
+// waxed or fully oxidized. Measured on BDS: these break in the tick after /fill set them without a hold. Safe from any goroutine.
 func (h *Host) takesRandomTicks(block uint32) bool {
-	if h.blocks != nil && h.blocks.RandomTicks(block, 0) || farm.IdleRandomTicks(h.reg.Blocks.Name(block)) {
+	if h.blocks != nil && h.blocks.RandomTicks(block, 0) {
 		return true
 	}
 	_, isCopper := h.coppers.Of(block)

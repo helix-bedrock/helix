@@ -37,6 +37,7 @@ func TestCoveredGround(t *testing.T) {
 		}
 	})
 }
+
 // TestBuddingAmethystGrows checks that every side goes through the stages to a cluster that faces away,
 // and that water a bud grows in stays.
 func TestBuddingAmethystGrows(t *testing.T) {
@@ -61,6 +62,52 @@ func TestBuddingAmethystGrows(t *testing.T) {
 		}
 		if b, _ := w.r.Block(pos.Side(cube.FaceUp), 1); w.blocks.Name(b) != blockname.Water {
 			t.Errorf("the water went: %s", w.blocks.Name(b))
+		}
+	})
+}
+
+// TestMushroomsSpread checks that a mushroom spreads until 5 of its kind are near.
+func TestMushroomsSpread(t *testing.T) {
+	inWood(t, func(w wood) {
+		mycelium, _ := w.blocks.Block(blockname.Mycelium)
+		w.plants.SetSupport(func(block uint32, _ cube.Face) bool { return block == mycelium })
+		count := func() (n int) {
+			for x := range 16 {
+				for z := range 16 {
+					if b, _ := w.r.Block(cube.Pos{x, 31, z}, 0); w.blocks.Name(b) == blockname.RedMushroom {
+						n++
+					}
+				}
+			}
+			return n
+		}
+		for x := range 16 {
+			for z := range 16 {
+				regiontest.SetNamed(t, w.blocks, w.r, cube.Pos{x, 30, z}, blockname.Mycelium, nil)
+			}
+		}
+		pos := cube.Pos{8, 31, 8}
+		regiontest.SetNamed(t, w.blocks, w.r, pos, blockname.RedMushroom, nil)
+		for range 5000 {
+			w.tick(pos)
+		}
+		if n := count(); n < 5 {
+			t.Errorf("%d mushrooms, want at least 5", n)
+		}
+		before := count()
+		near := 0
+		for x := 4; x <= 12; x++ {
+			for z := 4; z <= 12; z++ {
+				if b, _ := w.r.Block(cube.Pos{x, 31, z}, 0); w.blocks.Name(b) == blockname.RedMushroom {
+					near++
+				}
+			}
+		}
+		for range 5000 {
+			w.tick(pos)
+		}
+		if near >= 5 && count() != before {
+			t.Errorf("a crowded mushroom spread: %d to %d", before, count())
 		}
 	})
 }
