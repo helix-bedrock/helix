@@ -2,7 +2,10 @@ package player
 
 import (
 	"maps"
+	"slices"
 	"time"
+
+	"github.com/helix-bedrock/world/nbtkey"
 
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
@@ -40,6 +43,33 @@ const (
 // isFloat reports whether the ability holds a speed rather than a flag.
 func (a Ability) isFloat() bool {
 	return a == AbilityFlySpeed || a == AbilityWalkSpeed || a == AbilityVerticalFlySpeed
+}
+
+// abilityNames are the abilities' names in saved players and in the has_ability test of entity
+// definitions, "" for one that has none.
+var abilityNames = [abilityCount]string{
+	AbilityBuild: "build", AbilityMine: "mine", AbilityDoorsAndSwitches: "doorsandswitches",
+	AbilityOpenContainers: "opencontainers", AbilityAttackPlayers: "attackplayers",
+	AbilityAttackMobs: "attackmobs", AbilityOperatorCommands: "op", AbilityTeleport: "teleport",
+	AbilityInvulnerable: "invulnerable", AbilityFlying: "flying", AbilityMayFly: "mayfly",
+	AbilityInstantBuild: "instabuild", AbilityLightning: "lightning", AbilityFlySpeed: "flySpeed",
+	AbilityWalkSpeed: "walkSpeed", AbilityMuted: "mute", AbilityWorldBuilder: "worldbuilder",
+	AbilityNoClip: "noclip", AbilityVerticalFlySpeed: "verticalFlySpeed",
+}
+
+// abilityNamed is the ability with that name, false for none.
+func abilityNamed(name string) (Ability, bool) {
+	i := slices.Index(abilityNames[:], name)
+	return Ability(max(i, 0)), i >= 0 && name != "" //nolint:gosec // an index of abilityNames
+}
+
+// saved reports whether BDS keeps the ability in a player's saved data.
+func (a Ability) saved() bool {
+	switch a {
+	case AbilityMuted, AbilityWorldBuilder, AbilityNoClip, AbilityPrivilegedBuilder:
+		return false
+	}
+	return a < abilityCount
 }
 
 // AbilityLayer is one of BDS's ability layers. A layer above the base
@@ -275,39 +305,28 @@ func (a *Abilities) Data(uniqueID int64) protocol.AbilityData {
 	return d
 }
 
-// savedAbilities are the base abilities BDS saves in a player's
-// "abilities" compound, by key.
-var savedAbilities = [...]struct {
-	key string
-	ab  Ability
-}{
-	{"build", AbilityBuild}, {"mine", AbilityMine}, {"doorsandswitches", AbilityDoorsAndSwitches},
-	{"opencontainers", AbilityOpenContainers}, {"attackplayers", AbilityAttackPlayers},
-	{"attackmobs", AbilityAttackMobs}, {"op", AbilityOperatorCommands}, {"teleport", AbilityTeleport},
-	{"invulnerable", AbilityInvulnerable}, {"flying", AbilityFlying}, {"mayfly", AbilityMayFly},
-	{"instabuild", AbilityInstantBuild}, {"lightning", AbilityLightning}, {"flySpeed", AbilityFlySpeed},
-	{"walkSpeed", AbilityWalkSpeed}, {"verticalFlySpeed", AbilityVerticalFlySpeed},
-}
-
 // load reads the abilities and permission levels from a player's saved
 // data; what is missing keeps its default.
 func (a *Abilities) load(data map[string]any) {
-	if lv, ok := data["playerPermissionsLevel"].(int32); ok && lv >= 0 && lv <= PermissionCustom {
+	if lv, ok := data[nbtkey.PlayerPermissionsLevel].(int32); ok && lv >= 0 && lv <= PermissionCustom {
 		a.SetPermission(uint8(lv))
 	}
-	if lv, ok := data["permissionsLevel"].(int32); ok && lv >= 0 && lv <= 0xff {
+	if lv, ok := data[nbtkey.PermissionsLevel].(int32); ok && lv >= 0 && lv <= 0xff {
 		a.CommandPermission = uint8(lv)
 	}
-	saved, ok := data["abilities"].(map[string]any)
+	saved, ok := data[nbtkey.Abilities].(map[string]any)
 	if !ok {
 		return
 	}
-	for _, s := range savedAbilities {
-		switch v := saved[s.key].(type) {
+	for ab := range abilityCount {
+		if !ab.saved() {
+			continue
+		}
+		switch v := saved[abilityNames[ab]].(type) {
 		case uint8:
-			a.SetFlag(AbilityLayerBase, s.ab, v != 0)
+			a.SetFlag(AbilityLayerBase, ab, v != 0)
 		case float32:
-			a.SetSpeed(AbilityLayerBase, s.ab, v)
+			a.SetSpeed(AbilityLayerBase, ab, v)
 		}
 	}
 }
@@ -316,26 +335,29 @@ func (a *Abilities) load(data map[string]any) {
 // saved data, as BDS writes them.
 // The compound is a new one: an earlier save may still be on its way to the store.
 func (a *Abilities) save(data map[string]any) {
-	old, _ := data["abilities"].(map[string]any)
+	old, _ := data[nbtkey.Abilities].(map[string]any)
 	saved := maps.Clone(old)
 	if saved == nil {
 		saved = map[string]any{}
 	}
-	data["abilities"] = saved
-	for _, s := range savedAbilities {
-		v := a.layers[AbilityLayerBase][s.ab]
-		if s.ab.isFloat() {
-			saved[s.key] = v.f
+	data[nbtkey.Abilities] = saved
+	for ab := range abilityCount {
+		if !ab.saved() {
+			continue
+		}
+		v := a.layers[AbilityLayerBase][ab]
+		if ab.isFloat() {
+			saved[abilityNames[ab]] = v.f
 			continue
 		}
 		var b uint8
 		if v.flag {
 			b = 1
 		}
-		saved[s.key] = b
+		saved[abilityNames[ab]] = b
 	}
-	data["playerPermissionsLevel"] = int32(a.Permission)
-	data["permissionsLevel"] = int32(a.CommandPermission)
+	data[nbtkey.PlayerPermissionsLevel] = int32(a.Permission)
+	data[nbtkey.PermissionsLevel] = int32(a.CommandPermission)
 }
 
 // flyInput takes the client's start and stop flying, as BDS does: starting is kept when the

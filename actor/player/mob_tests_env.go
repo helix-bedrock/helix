@@ -92,17 +92,8 @@ func (a playerActor) ContainerOpen() bool {
 
 // HasAbility answers the ability names BDS's has_ability test takes.
 func (a playerActor) HasAbility(name string) bool {
-	ab, ok := filterAbilities[name]
+	ab, ok := abilityNamed(name)
 	return ok && a.p.abilities.Flag(ab)
-}
-
-var filterAbilities = map[string]Ability{
-	"build": AbilityBuild, "mine": AbilityMine, "doorsandswitches": AbilityDoorsAndSwitches,
-	"opencontainers": AbilityOpenContainers, "attackplayers": AbilityAttackPlayers,
-	"attackmobs": AbilityAttackMobs, "op": AbilityOperatorCommands, "teleport": AbilityTeleport,
-	"invulnerable": AbilityInvulnerable, "flying": AbilityFlying, "mayfly": AbilityMayFly,
-	"instabuild": AbilityInstantBuild, "lightning": AbilityLightning, "mute": AbilityMuted,
-	"worldbuilder": AbilityWorldBuilder, "noclip": AbilityNoClip,
 }
 
 // Equipment appends the items in the slots a filter domain names.
