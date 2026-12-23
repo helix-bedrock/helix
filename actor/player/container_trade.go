@@ -38,8 +38,7 @@ const (
 	tradeOpenSound  = 121
 	tradeSound      = 122
 	tradeSoundAlone = 124
-	// heroEffect is Hero of the Village; heroBase and heroPerLevel its discount share.
-	heroEffect   = 29
+	// heroBase and heroPerLevel are the discount share of Hero of the Village.
 	heroBase     = 0.3
 	heroPerLevel = 0.0625
 	// tradeOrbsBase and tradeOrbsRandom are the experience a trade gives (3 + random(4));
@@ -619,7 +618,7 @@ func (o *Mob) resupplyTrades() {
 func (o *Mob) price(p *Player, off *tradeOffer) uint8 {
 	base := float32(off.baseA)
 	hero := int32(0)
-	if amp, ok := p.Effect(heroEffect); ok {
+	if amp, ok := p.Effect(EffectVillageHero); ok {
 		hero = -max(1, int32(math.Floor(float64(base*(heroBase+heroPerLevel*float32(amp))))))
 	}
 	price := max(0, int32(math.Floor(float64(base*float32(off.dem)*off.multA)))) + off.baseA + o.curedPrice(off) + hero
