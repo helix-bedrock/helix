@@ -51,7 +51,6 @@ file-max block/circuit/piston.go 1000
 file-max test/block/circuit/world_test.go 900
 file-max actor/mob/dragon.go 1000
 file-max actor/mob/molang.go 900
-file-max actor/player/block_bed.go 900
 file-max actor/player/block_trial_spawner.go 900
 file-max actor/player/container_chest.go 1400
 file-max actor/player/container_machine.go 1200
