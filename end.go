@@ -196,10 +196,15 @@ func (s *Server) dragonDied() int32 {
 	if _, err := s.SpawnEndGateway(nil); err != nil {
 		s.log.Warn("open the End's next gateway", "err", err)
 	}
-	if first {
-		return dragonFirstXP
+	return dragonReward(!first)
+}
+
+// dragonReward is a dragon's whole experience, by whether one was killed before.
+func dragonReward(killedBefore bool) int32 {
+	if killedBefore {
+		return dragonLaterXP
 	}
-	return dragonLaterXP
+	return dragonFirstXP
 }
 
 // dragonXP is the experience the fight's dragon drops in all: dragonFirstXP until a dragon
@@ -207,12 +212,9 @@ func (s *Server) dragonDied() int32 {
 func (s *Server) dragonXP() int32 {
 	s.dragonFightMu.Lock()
 	fight, _ := s.dragonFight()
-	first := !fightFlag(fight, endKeyPreviouslyKilled)
+	before := fightFlag(fight, endKeyPreviouslyKilled)
 	s.dragonFightMu.Unlock()
-	if first {
-		return dragonFirstXP
-	}
-	return dragonLaterXP
+	return dragonReward(before)
 }
 
 // placeExitPortal sets the exit portal's blocks and, with egg, puts the dragon egg on

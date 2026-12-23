@@ -231,10 +231,19 @@ func (m *Mob) dragonDeathTick(e *world.Entity) {
 		// No move follows, so players far off, who get only some of them, get this one.
 		m.moves.sendNow(e)
 	}
-	if t <= dragonXPFrom || t%dragonXPEvery != 0 || m.s.dragonXP == nil || !m.s.mobLoot() || m.sculkTaken {
+	if !dragonBurstDue(t) || m.s.dragonXP == nil || !m.s.mobLoot() || m.sculkTaken {
 		return
 	}
 	if r := e.Region(); r != nil {
-		m.s.SpawnExperience(r, e.Position(), int32(float32(m.s.dragonXP())*dragonXPShare))
+		m.s.SpawnExperience(r, e.Position(), dragonBurst(m.s.dragonXP()))
 	}
 }
+
+// dragonBurstDue reports whether a dragon dead for t ticks drops experience then.
+func dragonBurstDue(t int32) bool { return t > dragonXPFrom && t%dragonXPEvery == 0 }
+
+// dragonBurst is one burst's part of the dragon's experience.
+func dragonBurst(total int32) int32 { return int32(float32(total) * dragonXPShare) }
+
+// dragonLast is the part that comes as the dragon leaves.
+func dragonLast(total int32) int32 { return int32(float32(total) * dragonLastXPShare) }
