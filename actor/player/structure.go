@@ -491,6 +491,9 @@ func (pl *structurePlacement) placeCell(r *world.Region, i int32, pos cube.Pos) 
 	blocks := s.reg.Blocks
 	air := blocks.Air()
 	b1, has1 := pl.block(t.Layers[1], i)
+	if old, ok := r.Block(pos, 0); ok && !pl.o.Waterlogged {
+		s.takeReplaced(r, pos, old, b0)
+	}
 	if pl.o.Waterlogged {
 		// The water already there stays: air leaves it, blocks that hold water keep it.
 		if cur, _ := r.Block(pos, 0); b0 != air || !isWaterBlock(s, cur) {

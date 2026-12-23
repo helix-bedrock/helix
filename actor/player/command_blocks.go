@@ -93,14 +93,17 @@ func (b CommandBlockType) Matches(h *Host, id uint32) bool {
 }
 
 // PlaceCommandBlock sets the block at pos for a command, without telling its neighbours. What
-// a container there held is lost, not dropped. It reports whether the world changed. Runs:
+// a container there held is lost, not dropped (replaceBlockEntity). It reports whether the world changed. Runs:
 // owner of the chunk.
 func (h *Host) PlaceCommandBlock(r *world.Region, pos cube.Pos, id uint32) bool {
 	old, ok := r.Block(pos, 0)
-	if !ok || old == id {
+	if !ok {
 		return false
 	}
-	r.TakeBlockEntity(pos)
+	h.replaceBlockEntity(r, pos, old, id)
+	if old == id {
+		return false
+	}
 	if !r.SetBlock(pos, 0, id) {
 		return false
 	}
@@ -178,7 +181,9 @@ func (h *Host) CopyBlock(r *world.Region, pos cube.Pos) (BlockCopy, bool) {
 // PasteBlock puts a copied block at pos, block entity and waiting ticks included, without
 // telling its neighbours. It reports whether the block could be set. Runs: owner of the chunk.
 func (h *Host) PasteBlock(r *world.Region, pos cube.Pos, c BlockCopy) bool {
-	r.TakeBlockEntity(pos)
+	if old, ok := r.Block(pos, 0); ok {
+		h.replaceBlockEntity(r, pos, old, c.Block)
+	}
 	r.SetBlock(pos, 1, h.reg.Blocks.Air())
 	if !r.SetBlock(pos, 0, c.Block) {
 		return false
@@ -203,7 +208,9 @@ func (h *Host) PasteBlock(r *world.Region, pos cube.Pos, c BlockCopy) bool {
 	return true
 }
 
-// ClearCopied empties the place a moved block came from, dropping nothing. Runs: owner of
+// ClearCopied empties the place a moved block came from, dropping nothing. BDS also drops what a campfire
+// or a decorated pot held there, which the moved block still holds: Helix's own rule, beyond BDS, is that
+// no command doubles items. Runs: owner of
 // the chunk.
 func (h *Host) ClearCopied(r *world.Region, pos cube.Pos) {
 	r.TakeBlockEntity(pos)
