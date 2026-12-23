@@ -3,7 +3,7 @@ package mob
 import "github.com/helix-bedrock/entity/definition"
 
 // What a mob keeps when it leaves the world and comes back: with its chunk (the player
-// package's mobsave.go writes BDS's actor format from these) or in a bucket.
+// package's mob_save.go writes BDS's actor format from these) or in a bucket.
 
 // BDS's actor flag and data numbers for a name.
 const (

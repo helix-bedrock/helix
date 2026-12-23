@@ -22,7 +22,8 @@ Folders:
   `servertick.go` (tick rate, clock), `servertuning.go`. `mob`: `mob.go`, `runtime.go`, `components.go`
   (reads the definition), `movement.go`, `hurt.go`. `world`: `entity.go`, `entityload.go`,
   `entitychunk.go` (chunk and region changes), `entityindex.go` (lookups), `entitytick.go`,
-  `entityview.go` (who sees what), `ticks.go`, `tickqueue.go`, `findblocks.go`. `circuit`:
+  `entityview.go` (who sees what), `ticks.go`, `tickqueue.go`, `findblocks.go`, `region.go`, `regionblocks.go` (reading and
+  setting blocks), `netchunk.go`. `circuit`:
   `circuit.go`, `kinds.go`, `states.go`, `wire.go`.
 - `player`: every file name starts with its area (list in AGENTS.md). `projectile.go` is the type
   and its tick; beside it `projectile_spec.go`, `_flight`, `_hit`, `_stuck`, `_homing`, `_shoot`.
@@ -1053,7 +1054,7 @@ Folders:
   `world.ChunkHandle` it is bound to, so `Inventory` methods need no region. Items a stack
   request moves between the player and a container saved with a chunk (chests, machines, chest
   boats and carts) are saved with the player in one commit at the end of the tick
-  (`player/linksave.go`, `Region.SaveLinked`, `world/playersaves.go`), so a crash or a
+  (`player/vehicle_keep_seat.go`, `Region.SaveLinked`, `world/playersaves.go`), so a crash or a
   kill never leaves them on both sides or neither: Helix's own rule, beyond BDS. `player/container_shulker.go` is what a
   shulker box does differently, as a `Chest` with `shulker` set (container `ContainerShulkerBox` in stack
   requests). `ContainerOpenEvent`, `ContainerItemEvent` and the methods, which fire no events, are in

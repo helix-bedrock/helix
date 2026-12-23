@@ -181,7 +181,7 @@ type Mob struct {
 	lastHurtByPlayer behavior.ID
 	lastHurtTick     uint64
 	// lastHurtByTime is BDS's mLastHurtByMobTime: the ticks lastHurtBy is still kept
-	// (forget.go).
+	// (hurt.go).
 	lastHurtByTime int32
 	lastHurtStamp  int32
 	lastHurtAmount float32
@@ -241,7 +241,7 @@ type Mob struct {
 	targetLeader, caravanHead, caravanTail behavior.ID
 	// hurtThisTick and wasHurt are BDS 1.26.60's hurt flags (wasHurt is copied from
 	// hurtThisTick each tick); pushedBy is who last pushed the mob; rollCount is the panda's
-	// roll counter (flyer.go, golem.go, panda.go).
+	// roll counter (projectile.go, host.go, panda.go).
 	hurtThisTick, wasHurt bool
 	pushedBy              behavior.ID
 	hasPushedBy           bool
