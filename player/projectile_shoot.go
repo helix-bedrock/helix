@@ -1,0 +1,265 @@
+package player
+
+import (
+	"math"
+	"math/rand/v2"
+
+	"github.com/go-gl/mathgl/mgl32"
+
+	"github.com/helix-bedrock/helix-data/entityname"
+	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/helix/world"
+	"github.com/helix-bedrock/protocol/packet"
+	"github.com/helix-bedrock/world/cube"
+)
+
+// throwable is the projectile a held item throws, empty if it is none.
+func throwable(item string) string {
+	switch item {
+	case nameSnowball, nameEgg, nameEnderPearl, nameIceBall:
+		return item
+	case itemname.BrownEgg, itemname.BlueEgg:
+		return nameEgg
+	case itemname.WindCharge:
+		return entityname.WindChargeProjectile
+	case itemname.ExperienceBottle:
+		return entityname.XpBottle
+	case nameSplashPotion, nameLingeringPotion:
+		return item
+	}
+	return ""
+}
+
+// throwItem is throwing what is held: the projectile from the player's eyes, the sound and
+// one item gone unless in creative. False if the item is not one, or a pearl too soon after
+// the last. A throw a ProjectileLaunchEvent listener refuses keeps the item and starts no
+// cooldown.
+func (p *Player) throwItem(held ItemStack) bool {
+	id := throwable(held.Name)
+	if id == "" || p.entity == nil {
+		return false
+	}
+	r := p.entity.Region()
+	if r == nil {
+		return false
+	}
+	now := r.CurrentTick()
+	// A click on a block and a click on the air may both arrive for one throw.
+	if now == p.thrownAt {
+		return true
+	}
+	if id == nameEnderPearl && now < p.pearlReady {
+		return false
+	}
+	category, ticks, cools := throwableCooldown(held.Name)
+	if cools && p.Cooldown(category) > 0 {
+		return false
+	}
+	spec, ok := p.s.projectileSpec(id, "")
+	if !ok {
+		return false
+	}
+	p.thrownAt = now
+	eyes, rot := p.EyePosition(), p.entity.Rotation()
+	t := p.s.newProjectile(spec, projectileEyes(spec, eyes, rot), aimRotation(rot, spec.AngleOffset).Direction(), spec.Power, p)
+	t.potion = held.Meta
+	t.climate = eggClimate(held.Name)
+	if !t.launch(r) {
+		// The client took the item already.
+		p.sendHeld()
+		return true
+	}
+	if id == nameEnderPearl {
+		p.pearlReady = now + pearlCooldown
+	}
+	if cools {
+		p.StartCooldown(category, ticks)
+	}
+	// BDS's throwable items (the like) play it at the drop attach point.
+	playSound(r, p.eyeBlock(), soundEvent{name: packet.SoundEventThrow, pos: p.AttachPos(AttachDrop), extra: -1, entity: entityname.Player}, nil)
+	if !p.creative() {
+		p.useHeld()
+	}
+	return true
+}
+
+// bowPull is how far a bow is drawn after ticks, as BDS: 0 to 1.
+func bowPull(ticks int32) float32 {
+	s := float32(ticks) / bowPullSpan
+	return min((s*s+s+s)/3, 1)
+}
+
+// arrowSlot is where the arrows a bow would use are: the offhand first, then the inventory
+// in order. -1 for the offhand, and false with none.
+func (inv *playerItems) arrowSlot() (int, bool) {
+	if inv.offhand[0].Name == nameArrow && inv.offhand[0].Count > 0 {
+		return -1, true
+	}
+	for i := range inv.main {
+		if inv.main[i].Name == nameArrow && inv.main[i].Count > 0 {
+			return i, true
+		}
+	}
+	return 0, false
+}
+
+// arrowAt is the stack arrowSlot names.
+func (inv *playerItems) arrowAt(slot int) ItemStack {
+	if slot < 0 {
+		return inv.offhand[0]
+	}
+	return inv.main[slot]
+}
+
+// arrowAux is the aux value an arrow shot from s carries: its meta, which for a tipped
+// arrow is its potion's ID plus one, as BDS's arrow item gives the arrow it makes.
+func arrowAux(s ItemStack) uint8 {
+	if s.Meta < 0 || s.Meta > math.MaxUint8 {
+		return 0
+	}
+	return uint8(s.Meta)
+}
+
+// mayDrawBow is BDS's rule: anyone in creative, with Infinity, or with arrows.
+func (p *Player) mayDrawBow(held ItemStack) bool {
+	if p.creative() || heldEnchant(held, enchantInfinity) > 0 {
+		return true
+	}
+	_, ok := p.inventory.arrowSlot()
+	return ok
+}
+
+// heldEnchant is the level of an enchantment on a stack.
+func heldEnchant(s ItemStack, id int16) int32 {
+	var level int32
+	enchantLevels(s, func(e, l int16) {
+		if e == id {
+			level = int32(l)
+		}
+	})
+	return level
+}
+
+// releaseBow is letting go of a drawn bow, as BDS: too short a draw does nothing;
+// else the arrow takes the draw's speed and the bow's enchantments, the bow wears, and one
+// arrow goes, unless the shooter has Infinity or is in creative. An arrow a
+// ProjectileLaunchEvent listener refuses costs nothing.
+func (p *Player) releaseBow(held ItemStack, pulled int32) {
+	pull := bowPull(pulled)
+	if pull < bowMinPull || p.entity == nil {
+		return
+	}
+	r := p.entity.Region()
+	if r == nil {
+		return
+	}
+	spec, ok := p.s.projectileSpec(nameArrow, arrowGroupPlayer)
+	if !ok {
+		return
+	}
+	infinity := heldEnchant(held, enchantInfinity) > 0
+	creative := p.creative()
+	slot, hasArrow := p.inventory.arrowSlot()
+	if !hasArrow && !creative && !infinity {
+		return
+	}
+	eyes, rot := p.EyePosition(), p.entity.Rotation()
+	t := p.s.newProjectile(spec, projectileEyes(spec, eyes, rot), rot.Direction(), spec.Power*pull, p)
+	t.critical = pull == 1
+	if hasArrow {
+		t.aux = arrowAux(p.inventory.arrowAt(slot))
+	}
+	t.power = heldEnchant(held, enchantPower)
+	t.punch = float32(heldEnchant(held, enchantPunch)) * punchPerLevel
+	if heldEnchant(held, enchantFlame) > 0 {
+		t.fireTicks = flameArrowTicks
+	}
+	if infinity || creative {
+		t.pickup = arrowPickupCreative
+	}
+	if !t.launch(r) {
+		p.sendHeld()
+		return
+	}
+	// BDS's bow plays it at the weapon attach point.
+	playSound(r, p.eyeBlock(), soundEvent{name: packet.SoundEventBow, pos: p.AttachPos(AttachWeapon), extra: -1, entity: entityname.Player}, nil)
+	if creative {
+		return
+	}
+	p.hurtHeld(1)
+	if !hasArrow || infinity {
+		return
+	}
+	if slot < 0 {
+		p.inventory.offhand[0].Count--
+		if p.inventory.offhand[0].Count <= 0 {
+			p.inventory.offhand[0] = ItemStack{}
+		}
+		p.sendOffhand()
+		p.sendEquipment()
+	} else {
+		s := &p.inventory.main[slot]
+		s.Count--
+		if s.Count <= 0 {
+			*s = ItemStack{}
+		}
+		p.sendSlot(slot)
+	}
+	p.flush()
+}
+
+// dispensedProjectile is the projectile item a dispenser shoots, "" for an item it does not.
+func dispensedProjectile(item string) string {
+	id := throwable(item)
+	if item == nameArrow {
+		id = nameArrow
+	}
+	switch item {
+	case itemname.FireCharge:
+		return entityname.SmallFireball
+	case itemname.Trident:
+		return entityname.ThrownTrident
+	}
+	// Dispensed potions wait: this is not given the item's meta, the potion's ID.
+	if id == nameEnderPearl || id == nameSplashPotion || id == nameLingeringPotion {
+		return ""
+	}
+	return id
+}
+
+// dispenseProjectile is a dispenser shooting what a dispenser shoots: from at, along its
+// face and a little up, with what the item's definition says. A fire charge is a small fireball
+// shot straight ahead, but for a small spread, with the ghast's shot as its sound. Who shot it is no one, so an
+// arrow may be picked up. False if the item has no definition or a ProjectileLaunchEvent
+// listener refused it, and then the dispenser keeps it.
+func (s *Host) dispenseProjectile(r *world.Region, pos cube.Pos, at, dir mgl32.Vec3, it ItemStack) bool {
+	id := dispensedProjectile(it.Name)
+	spec, ok := s.projectileSpec(id, "")
+	if !ok {
+		return false
+	}
+	aim, sound := dir.Add(mgl32.Vec3{0, dispenseLift, 0}), int32(packet.LevelEventSoundLaunch)
+	if it.Name == itemname.FireCharge {
+		aim, sound = dir, packet.LevelEventSoundGhastFireball
+		for n := range 3 {
+			aim[n] += float32(rand.NormFloat64()) * dispenseChargeSpread //nolint:gosec // an aim, not a secret
+		}
+	}
+	t := s.newProjectile(spec, at, aim, spec.Power, nil)
+	if id == nameArrow {
+		t.aux = arrowAux(it)
+	}
+	if id == entityname.ThrownTrident {
+		t.carryTrident(it)
+	}
+	t.climate = eggClimate(it.Name)
+	if !t.launch(r) {
+		return false
+	}
+	levelEvent(r, pos, at, sound, dispenseProjectilePitch)
+	if id == nameArrow || id == entityname.WindChargeProjectile || id == entityname.ThrownTrident {
+		// As measured on BDS 1.26.70: snowballs, eggs and bottles make no click.
+		playSound(r, pos, soundEvent{name: packet.SoundEventBlockClick, pos: at, extra: -1}, nil)
+	}
+	return true
+}
