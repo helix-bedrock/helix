@@ -3,6 +3,7 @@ package player
 import (
 	"maps"
 	"math"
+	"strings"
 
 	"github.com/helix-bedrock/helix-data/data"
 	"github.com/helix-bedrock/helix/server/plugin"
@@ -59,6 +60,11 @@ type Banner struct {
 type BannerPattern struct {
 	Name, ID string
 	ItemType int16
+	// Shape is where a crafting table takes the dye to draw it, the 3x3 grid row by row with
+	// # for a dye; empty for a pattern no shape draws.
+	Shape string
+	// Ingredient is the item a crafting grid takes with one dye to draw it, empty for none.
+	Ingredient string
 }
 
 // BannerTable is what banners and looms read: BDS 1.26.60's patterns in its order, how
@@ -80,7 +86,7 @@ func vanillaBanners() (*BannerTable, error) {
 	}
 	t := &BannerTable{MaxPatterns: d.MaxPatterns, Dyes: d.Dyes, PatternItems: d.PatternItems}
 	for _, p := range d.Patterns {
-		t.Patterns = append(t.Patterns, BannerPattern{Name: p.Name, ID: p.ID, ItemType: p.ItemType})
+		t.Patterns = append(t.Patterns, BannerPattern{Name: p.Name, ID: p.ID, ItemType: p.ItemType, Shape: strings.Join(p.Shape, ""), Ingredient: p.Ingredient})
 	}
 	return t, nil
 }

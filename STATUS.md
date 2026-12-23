@@ -100,7 +100,7 @@ The full notes for each part (API names, what is assumed, what differs from BDS)
 - ⬜ Barrels, loot tables in chests
 - 🧪 Explorer maps from loot chests and cartographers: search for the structure, marker and biome preview as BDS
 - ✅ Crafting in the inventory and on the crafting table, and from the recipe book
-- 🟡 Special recipes: shields with banners and repairs are built; fireworks, map copies, banner copies and the rest are not
+- 🧪 Special recipes: fireworks (rockets, stars, fade colours), banner copies and patterns, book copies, maps, decorated pots, shields with banners and repairs. Crafters make fireworks, banners and books, not yet the others
 - 🧪 Recipes that keep an item's data: dyed shulker boxes and bundles keep their contents and name (by hand, recipe book and crafter); dyed harnesses and cushions keep nothing, as in BDS
 - 🧪 Repairing two items in the crafting grid
 - ✅ Smithing tables: upgrades and armour trims
@@ -559,7 +559,7 @@ commits.
   who see it (also on a gliding player) and, with stars, hurts 5 + 2 per star: the rider in full, players within 5
   blocks it sees by distance. Hooks: `Systems.StartGlide`, `GlideTick`, `GlideCrash`, `Firework`; events `OnGlide`,
   `OnFirework`. **Not built (known gaps):** rockets shot from crossbows (BDS's `fireworksRocketServerProjectileHit`);
-  crafting firework rockets and firework stars (BDS makes them by its own special recipes); sculk vibrations (BDS sends
+  sculk vibrations (BDS sends
   game events when a rocket launches and explodes and every 10 ticks of gliding, which sculk sensors, and through them
   redstone, would pick up; Helix has no sculk sensors or game events yet); flying rockets are not saved with the chunk
   (BDS saves them); BDS's telemetry for star rockets with trail and twinkle (the achievement is given); a player-ability
@@ -731,9 +731,7 @@ commits.
 - **Crafting** is a first pass from BDS 1.26.60: the inventory's small grid and the crafting table's large
   one, by hand and from the recipe book, with `OnCraft` to change the results or refuse. Recipes come from the
   `CraftingData` packet, so plugins change them through `Registry.Crafting`. A player's unlocked recipes are
-  `actor/player/item_recipeunlock.go`; `doLimitedCrafting` refuses locked ones. Not done yet: BDS's 14 special recipes (fireworks,
-  map copies, banner copies...; the shield and banner one and the repair one are built), and the
-  other screens (furnace, stonecutter...). **Smithing tables** work for every BDS recipe, upgrades and armour trims, with a
+  `actor/player/item_recipeunlock.go`; `doLimitedCrafting` refuses locked ones. All of BDS's 14 special recipes work by hand (`container_craftspecial.go`); a crafter does not make repairs, pots, shields and maps yet. Not done yet: other screens (furnace, stonecutter...). **Smithing tables** work for every BDS recipe, upgrades and armour trims, with a
   plugin API: `Registry.EditSmithing` and `Setup.EditSmithing` clear, remove or change recipes (`Clear`, `Remove`,
   `RemoveFor`, `Set`), and `OnSmith` changes or refuses one use; `Setup.EditTrims` and `Registry.Trims` change the
   trim patterns and materials. **All recipes** have the same API: `Registry.EditRecipes` and

@@ -353,6 +353,19 @@ func (t *Table) Special(id uint32) (uuid.UUID, bool) {
 	return u, ok
 }
 
+// FindSpecial returns the UUID of the special recipe fits accepts, the lowest network ID if it
+// accepts several.
+func (t *Table) FindSpecial(fits func(uuid.UUID) bool) (uuid.UUID, bool) {
+	var found uuid.UUID
+	at, ok := uint32(0), false
+	for id, u := range t.special {
+		if (!ok || id < at) && fits(u) {
+			found, at, ok = u, id, true
+		}
+	}
+	return found, ok
+}
+
 // Recipe returns the recipe with a network ID.
 func (t *Table) Recipe(id uint32) (*Recipe, bool) {
 	r, ok := t.recipes[id]

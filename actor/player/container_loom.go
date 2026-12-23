@@ -1,8 +1,6 @@
 package player
 
 import (
-	"maps"
-
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 
@@ -86,6 +84,15 @@ func vanillaLoom(p *Player, in LoomInput) ItemStack {
 	} else if kind, isPattern := t.PatternItems[in.Material.Name]; in.Material.Empty() || !isPattern || kind != pat.ItemType {
 		return ItemStack{}
 	}
+	result := withPattern(in.Banner, pat.ID, color)
+	result.Count = in.Times
+	return result
+}
+
+// withPattern is one banner with a pattern on top of those it has. It keeps its data; its
+// patterns are rebuilt from their Pattern and Color.
+func withPattern(banner ItemStack, id string, color uint8) ItemStack {
+	old, _ := banner.Tag[bannerPatternsTag].([]any)
 	layers := make([]any, 0, len(old)+1)
 	for _, x := range old {
 		m, isCompound := x.(map[string]any)
@@ -96,15 +103,9 @@ func vanillaLoom(p *Player, in LoomInput) ItemStack {
 		c, _ := tagInt(m, bannerColorTag)
 		layers = append(layers, map[string]any{bannerPatternTag: id, bannerColorTag: c})
 	}
-	layers = append(layers, map[string]any{bannerPatternTag: pat.ID, bannerColorTag: int32(color)})
-	result := in.Banner
-	result.Count = in.Times
-	result.Tag = maps.Clone(in.Banner.Tag)
-	if result.Tag == nil {
-		result.Tag = map[string]any{}
-	}
-	result.Tag[bannerPatternsTag] = layers
-	return result
+	layers = append(layers, map[string]any{bannerPatternTag: id, bannerColorTag: int32(color)})
+	banner.Count = 1
+	return withTag(banner, bannerPatternsTag, layers)
 }
 
 // craftLoom is BDS's loom action: the result is worked out by the server from the

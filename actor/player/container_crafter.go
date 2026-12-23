@@ -1,11 +1,14 @@
 package player
 
 import (
+	"slices"
+
 	"maps"
 	"math/bits"
 	"strings"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/google/uuid"
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/game/crafting"
@@ -166,41 +169,55 @@ func (c *Chest) tickCrafter(r *world.Region, pos cube.Pos) {
 	}
 }
 
-// findCrafterRecipe is the first recipe of a crafting table that fits the grid.
-func (c *Chest) findCrafterRecipe() *crafting.Recipe {
-	grid := crafting.Grid{Items: make([]crafting.Item, crafterSize), Width: crafterGridWidth}
-	filled := false
-	for i := range crafterSize {
-		grid.Items[i] = c.s.craftItem(c.items[i])
-		filled = filled || !c.items[i].Empty()
-	}
-	if !filled {
+// crafterResults is what the grid makes once: the first recipe of a crafting table that
+// fits it, or else the first special recipe worked out from the grid alone. None for no recipe.
+func (c *Chest) crafterResults() []ItemStack {
+	s, items := c.s, c.items[:crafterSize]
+	if !slices.ContainsFunc(items, func(it ItemStack) bool { return !it.Empty() }) {
 		return nil
 	}
-	return c.s.Recipes().Find(craftingTableRecipes, grid)
+	grid := crafting.Grid{Items: make([]crafting.Item, crafterSize), Width: crafterGridWidth}
+	for i := range items {
+		grid.Items[i] = s.craftItem(items[i])
+	}
+	var made []ItemStack
+	if recipe := s.Recipes().Find(craftingTableRecipes, grid); recipe != nil {
+		for _, out := range recipe.Output {
+			made = append(made, itemFromNetwork(s.reg, out))
+		}
+		if recipe.KeepsData {
+			s.keepData(made, items)
+		}
+		return made
+	}
+	s.Recipes().FindSpecial(func(id uuid.UUID) bool {
+		works := gridRecipeOf(id)
+		if works == nil {
+			return false
+		}
+		results := works(s, items)
+		if len(results) != 0 {
+			made = results
+		}
+		return len(results) != 0
+	})
+	return made
 }
 
 // craft is BDS's crafter tick: the grid's recipe goes into the container in front, and
 // what has no room flies out with smoke and a sound. Each filled slot then loses one. A grid
-// with no recipe only makes the fail sound. Recipes made in code (fireworks, banners and so
-// on) are not in Helix's table, and composters are not built, so neither is reached.
+// with no recipe only makes the fail sound. The special recipes a player's systems work out
+// (repairs, pots, shields, maps) are not made yet, and composters are not built.
 func (c *Chest) craft(r *world.Region, pos cube.Pos, block uint32) {
 	s := c.s
-	recipe := c.findCrafterRecipe()
-	if recipe == nil {
+	made := c.crafterResults()
+	if len(made) == 0 {
 		playSound(r, pos, soundEvent{name: packet.SoundEventCrafterFail, pos: blockVec(pos), extra: -1}, nil)
 		return
 	}
 	face := s.crafterFace(block)
 	to := s.chestAt(r, pos.Side(face))
-	results := make([]ItemStack, 0, len(recipe.Output))
-	made := make([]ItemStack, 0, len(recipe.Output))
-	for _, out := range recipe.Output {
-		made = append(made, itemFromNetwork(s.reg, out))
-	}
-	if recipe.KeepsData {
-		s.keepData(made, c.items[:crafterSize])
-	}
+	results := make([]ItemStack, 0, len(made))
 	for _, out := range made {
 		left := s.freshStack(out)
 		for to != nil && !to.ender && !left.Empty() && to.takeOne(r, c.holder(), left) {
