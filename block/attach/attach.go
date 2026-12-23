@@ -434,10 +434,11 @@ func torchFaceOf(state string) cube.Face {
 // bannerHolder is the block a banner needs solid, as BannerBlock's canSurvive: below a
 // standing banner, behind a wall banner (the side away from its facing).
 func (t *Table) bannerHolder(pos cube.Pos, block uint32) (cube.Pos, bool) {
-	if n := t.blocks.Name(block); n == blockname.StandingBanner || blockfamily.StandingSign.Has(n) {
+	states := t.blocks.States(block)
+	if _, standing := states[statename.GroundSignDirection]; standing {
 		return pos.Side(cube.FaceDown), true
 	}
-	f := stateInt(t.blocks.States(block), statename.FacingDirection)
+	f := stateInt(states, statename.FacingDirection)
 	if f < int(cube.FaceNorth) || f > int(cube.FaceEast) {
 		return cube.Pos{}, false
 	}
