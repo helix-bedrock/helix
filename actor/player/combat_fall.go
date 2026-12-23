@@ -18,6 +18,7 @@ type DamageCause int32
 const (
 	DamageNone         DamageCause = 0
 	DamageEntityAttack DamageCause = 2
+	DamageProjectile   DamageCause = causeProjectile
 	DamageFall         DamageCause = 5
 	DamageVoid         DamageCause = 12
 	DamageSelfDestruct DamageCause = 13

@@ -51,9 +51,9 @@ func armourSounds(list []armourSound) map[string]string {
 	return m
 }
 
-// equipSound is the sound of putting an item on: its material's, or the generic one for
+// EquipSound is the sound of putting an item on: its material's, or the generic one for
 // everything else that is worn, such as heads, a carved pumpkin and items of a plugin.
-func equipSound(item string) string {
+func EquipSound(item string) string {
 	if s, ok := equipSounds[item]; ok {
 		return s
 	}

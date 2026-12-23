@@ -1,11 +1,12 @@
-package player
+package player_test
 
 import (
 	"testing"
 
 	"github.com/go-gl/mathgl/mgl32"
-
 	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/helix/actor/player"
+	"github.com/helix-bedrock/helix/internal/playertest"
 	"github.com/helix-bedrock/helix/world"
 )
 
@@ -14,30 +15,32 @@ import (
 // nothing happens.
 func TestLunge(t *testing.T) {
 	t.Parallel()
-	p, d := meleeScene(t)
-	spear := ItemStack{Name: itemname.DiamondSpear, Count: 1}.WithEnchant(enchantLunge, 2)
+	w := playertest.OpenFloor(t)
+	p := w.Player
+	spear := player.ItemStack{Name: itemname.DiamondSpear, Count: 1}.WithEnchant(player.EnchantLunge, 2)
 	try := func(hunger float32) (mgl32.Vec3, int32) {
-		p.inventory.main[p.inventory.held] = spear
 		var v mgl32.Vec3
-		runIn(t, d, func(r *world.Region) {
-			p.attributes.set(attrHunger, hunger)
-			p.move.velocity = mgl32.Vec3{}
-			p.lunge(r, 2)
-			v = p.move.velocity
+		var wear int32
+		w.Run(func(r *world.Region) {
+			p.Inventory().SetItem(p.HeldSlot(), spear)
+			p.SetFood(player.Food{Hunger: hunger})
+			p.SetVelocity(mgl32.Vec3{})
+			w.In.Lunge(r, 2)
+			v, wear = p.Velocity(), p.Held().Damage()
 		})
-		return v, p.inventory.Held().Damage()
+		return v, wear
 	}
 	v, wear := try(20)
-	if want := float32(2 * lungePush); v[2] < want-0.001 || v[2] > want+0.001 || v[0] != 0 || v[1] != 0 || wear != 1 {
+	if want := float32(2 * player.LungePush); v[2] < want-0.001 || v[2] > want+0.001 || v[0] != 0 || v[1] != 0 || wear != 1 {
 		t.Errorf("Lunge II: velocity %v wear %d, want z %v wear 1", v, wear, want)
 	}
-	if v, wear := try(lungeHunger); v != (mgl32.Vec3{}) || wear != 0 {
+	if v, wear := try(player.LungeHunger); v != (mgl32.Vec3{}) || wear != 0 {
 		t.Errorf("Lunge at hunger 6: velocity %v wear %d, want none", v, wear)
 	}
-	if v, _ := try(lungeHunger + 1); v[2] < 0.9 {
+	if v, _ := try(player.LungeHunger + 1); v[2] < 0.9 {
 		t.Errorf("Lunge at hunger 7: velocity %v, want a push", v)
 	}
-	p.gameMode = GameModeCreative
+	*w.In.GameMode = player.GameModeCreative
 	if v, wear := try(0); v[2] < 0.9 || wear != 0 {
 		t.Errorf("creative Lunge: velocity %v wear %d, want a push and no wear", v, wear)
 	}

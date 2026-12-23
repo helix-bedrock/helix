@@ -93,6 +93,12 @@ func InsidePlayer(k inside.Key, st Start) (*Player, error) {
 	if s.game, err = setup.freezeGameplay(); err != nil {
 		return nil, err
 	}
+	for _, c := range s.game.changes() {
+		c.Run()
+	}
+	s.tuning, s.foods = newTuningOver(s.game.tuning), foodTable(st.Registry.Items)
+	setup.Owners().OnChange(s.game.refreshPlugins)
+	setup.Owners().OnChange(s.tuning.server.Refresh)
 	if st.Fire {
 		support, err := attach.New(st.Registry.Blocks)
 		if err != nil {
@@ -187,6 +193,13 @@ type Inside struct {
 	StackRequest func(req protocol.ItemStackRequest) protocol.ItemStackResponse
 	// Cursor is the stack on the cursor.
 	Cursor func() ItemStack
+
+	// Name is the player's name, "" at first.
+	Name *string
+	// DropAll throws out what the player loses by dying.
+	DropAll func()
+	// Lunge is the enchantment Lunge of that level after a jab of the player's spear.
+	Lunge func(r *world.Region, level int32)
 }
 
 // InsideOf returns the private state of p, or nil for a key that opens nothing.
@@ -244,6 +257,8 @@ func InsideOf(k inside.Key, p *Player) *Inside {
 		OpenedAWhile: func() { p.window.openTicks, p.takeCredits = takeOpenTicks, takeCreditMax },
 		WindowOpen:   func() bool { return p.window.inv != nil }, TickWindow: p.tickChest,
 		StackRequest: p.stackRequest, Cursor: func() ItemStack { return p.inventory.ui[cursorSlot] },
+
+		Name: &p.name, DropAll: p.dropAllOnDeath, Lunge: p.lunge,
 	}
 }
 
@@ -270,6 +285,8 @@ type HostInside struct {
 	FreeMoves func()
 	// Rules are the game rules, changed without telling anyone.
 	Rules func() *gamerule.Rules
+	// Systems are the steps of the game as the listeners left them.
+	Systems func() *Systems
 	// NewBoat makes a boat that is not in the world, and LoadBoat loads one a chunk saved at feet, with extra
 	// beside its place and type; nil if none came.
 	NewBoat  func(wood int32, chest bool) *Boat
@@ -307,6 +324,7 @@ func InsideHost(k inside.Key, s *Host) *HostInside {
 		SetOnline: func(ps ...*Player) { s.global.list.Store(&ps) },
 		Adopt:     func(p *Player) { p.s = s }, LoadEntity: s.loadEntity,
 		Enter: s.enterForTest, FreeMoves: func() { s.handlers.movement = applyMovement }, Rules: s.ruleSet.Load,
+		Systems: func() *Systems { return &s.game.sys },
 		NewBoat: s.newBoat, LoadBoat: s.loadBoatForTest, Shapes: s.shapes,
 		ProjectileSpec: s.projectileSpec, NewProjectile: s.newProjectile,
 		TickVillages: func(r *world.Region, pos mcdb.ChunkPos) { s.villages.chunkTick(r, pos) },
@@ -330,6 +348,13 @@ type MobInside struct {
 	SetInventorySlot func(slot int, st ItemStack)
 	// ClientDriven reports whether the player's client moves it, sitting on it.
 	ClientDriven func(p *Player) bool
+	// Metadata is what clients are told of it, and Save what a chunk saves of it.
+	Metadata func() protocol.EntityMetadata
+	Save     func() (chunk.Entity, bool)
+	// Wear puts st in an equipment slot of the mob in the world, with its sound.
+	Wear func(slot int, st ItemStack)
+	// Touch is what fire and the blocks in a box do to the mob, and it to them, as in its tick.
+	Touch func(r *world.Region, lo, hi mgl32.Vec3)
 	// LeaveVillage tells its village that the player by killed it, nil for none.
 	LeaveVillage func(r *world.Region, by *Player)
 }
@@ -343,6 +368,10 @@ func InsideMob(k inside.Key, m *Mob) *MobInside {
 		Brain: m.m, Gone: func() bool { return m.gone },
 		Worn: func(slot int) ItemStack { return m.items.stacks[slot] }, LeaveVillage: m.leaveVillage,
 		SetInventorySlot: func(slot int, st ItemStack) { m.m.SetInventorySlot(slot, mobItem(st)) }, ClientDriven: m.clientDriven,
+		Metadata: m.metadata, Save: func() (chunk.Entity, bool) { return m.saveEntity(m.entity) }, Wear: m.wearItem,
+		Touch: func(r *world.Region, lo, hi mgl32.Vec3) {
+			m.s.tickHazardsFrom(r, m, lo, hi, mgl32.Vec3{}, m.s.touching(r, lo, hi))
+		},
 	}
 }
 

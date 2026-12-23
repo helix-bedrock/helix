@@ -72,7 +72,7 @@ type deathChoice struct {
 // keepinventory game rule, then what DeathEvent listeners made of them. The Die system reads
 // it (deathChoice).
 func (p *Player) decideDeath(src DamageSource) {
-	key, params := deathText(p, src)
+	key, params := DeathText(p, src)
 	d := deathChoice{set: true, message: key, params: params, keep: p.s.rules().KeepInventory}
 	if ev := &p.s.game.deathEv; ev.Has() {
 		e := DeathEvent{Player: p, Source: src, Message: key, Params: params, KeepInventory: d.keep}
@@ -88,16 +88,16 @@ func (p *Player) deathChoice(src DamageSource) deathChoice {
 	d := p.dying
 	p.dying = deathChoice{}
 	if !d.set {
-		key, params := deathText(p, src)
+		key, params := DeathText(p, src)
 		d = deathChoice{set: true, message: key, params: params, keep: p.s.rules().KeepInventory}
 	}
 	return d
 }
 
-// deathText is BDS's death message for the player killed by src: its translation key and its
+// DeathText is BDS's death message for the player killed by src: its translation key and its
 // parameters. A projectile nobody shot, and one its shooter hit itself with, is itself the
 // killer.
-func deathText(p *Player, src DamageSource) (string, []string) {
+func DeathText(p *Player, src DamageSource) (string, []string) {
 	if src.Projectile != "" && (src.Attacker == p || src.Attacker == nil && src.Name == "") {
 		src = DamageSource{Cause: src.Cause, Name: actorLocName(src.Projectile)}
 	}

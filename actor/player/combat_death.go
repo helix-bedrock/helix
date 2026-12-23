@@ -192,14 +192,14 @@ func deathWeapon(p *Player, src DamageSource) string {
 	} else {
 		held = src.By.items.stacks[mob.EquipMainhand]
 	}
-	return hoverName(held)
+	return held.HoverName()
 }
 
-// hoverName is a named item's name as BDS writes it into a message: slanted, in the colour of
+// HoverName is a named item's name as BDS writes it into a message: slanted, in the colour of
 // its rarity, with the formatting ended behind it. It is empty for an item without a name.
 // An enchantment makes a common item rare; items that are rare by themselves count as common
 // here, for Helix has no list of them.
-func hoverName(s ItemStack) string {
+func (s ItemStack) HoverName() string {
 	name := s.CustomName()
 	if s.Empty() || name == "" {
 		return ""

@@ -1,13 +1,16 @@
-package player
+package player_test
 
 import (
 	"testing"
 
-	"github.com/helix-bedrock/helix/block/fall"
-
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/helix-data/statename"
+	"github.com/helix-bedrock/helix/actor/player"
 	"github.com/helix-bedrock/helix/block/blockuse"
+	"github.com/helix-bedrock/helix/block/fall"
+	"github.com/helix-bedrock/helix/internal/playertest"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
@@ -16,16 +19,16 @@ import (
 // A closed door has its panel for whatever is thrown at it, and an open one moves it.
 func TestDoorStopsWhatMoves(t *testing.T) {
 	t.Parallel()
-	p, d, y := cartWorld(t, "minecraft:air", nil)
-	blocks := p.s.reg.Blocks
-	door, ok := blocks.StateID("minecraft:wooden_door", map[string]any{
-		"minecraft:cardinal_direction": "west", "open_bit": uint8(0), "upper_block_bit": uint8(0), "door_hinge_bit": uint8(0),
+	w, y := playertest.OpenLine(t, blockname.Air, nil)
+	blocks := w.Blocks
+	door, ok := blocks.StateID(blockname.WoodenDoor, map[string]any{
+		statename.CardinalDirection: "west", statename.OpenBit: uint8(0), statename.UpperBlockBit: uint8(0), statename.DoorHingeBit: uint8(0),
 	})
 	if !ok {
 		t.Fatal("no door state")
 	}
 	at := cube.Pos{4, y, 4}
-	onRegion(d, func(r *world.Region) {
+	w.Run(func(r *world.Region) {
 		if !blockuse.PlaceDoor(blocks, r, at, door) {
 			t.Fatal("door not placed")
 		}
@@ -37,22 +40,22 @@ func TestDoorStopsWhatMoves(t *testing.T) {
 			pos cube.Pos
 			b   uint32
 		}{{at, lower}, {at.Side(cube.FaceUp), upper}} {
-			got := p.s.shapes().At(r, half.pos, half.b)
+			got := w.HostIn.Shapes().At(r, half.pos, half.b)
 			if len(got) != 1 || got[0] != want {
 				t.Errorf("closed door at %v: %v", half.pos, got)
 			}
 		}
 		// From the north, moving south, the panel stops the box.
 		lo, hi := mgl32.Vec3{4.4, float32(y) + 0.3, 3.8}, mgl32.Vec3{4.6, float32(y) + 0.5, 3.95}
-		if got := p.s.shapes().Sweep(r, lo, hi, 2, 0.5); got > 0.051 {
+		if got := w.HostIn.Shapes().Sweep(r, lo, hi, 2, 0.5); got > 0.051 {
 			t.Errorf("box went %v through the closed door", got)
 		}
 		// Once open the panel is out of its way.
-		opened, _ := blocks.StateID("minecraft:wooden_door", map[string]any{
-			"minecraft:cardinal_direction": "west", "open_bit": uint8(1), "upper_block_bit": uint8(0), "door_hinge_bit": uint8(0),
+		opened, _ := blocks.StateID(blockname.WoodenDoor, map[string]any{
+			statename.CardinalDirection: "west", statename.OpenBit: uint8(1), statename.UpperBlockBit: uint8(0), statename.DoorHingeBit: uint8(0),
 		})
 		r.SetBlock(at, 0, opened)
-		if got := p.s.shapes().Sweep(r, lo, hi, 2, 0.5); got != 0.5 {
+		if got := w.HostIn.Shapes().Sweep(r, lo, hi, 2, 0.5); got != 0.5 {
 			t.Errorf("open door stopped the box at %v", got)
 		}
 	})
@@ -61,15 +64,15 @@ func TestDoorStopsWhatMoves(t *testing.T) {
 // A door half left alone reads as BDS's door with everything at zero.
 func TestLoneDoorHalf(t *testing.T) {
 	t.Parallel()
-	p, d, y := cartWorld(t, "minecraft:air", nil)
-	blocks := p.s.reg.Blocks
-	lone, _ := blocks.StateID("minecraft:wooden_door", map[string]any{
-		"minecraft:cardinal_direction": "north", "open_bit": uint8(1), "upper_block_bit": uint8(1), "door_hinge_bit": uint8(1),
+	w, y := playertest.OpenLine(t, blockname.Air, nil)
+	blocks := w.Blocks
+	lone, _ := blocks.StateID(blockname.WoodenDoor, map[string]any{
+		statename.CardinalDirection: "north", statename.OpenBit: uint8(1), statename.UpperBlockBit: uint8(1), statename.DoorHingeBit: uint8(1),
 	})
 	at := cube.Pos{4, y + 2, 4}
-	onRegion(d, func(r *world.Region) {
+	w.Run(func(r *world.Region) {
 		r.SetBlock(at, 0, lone)
-		got := p.s.shapes().At(r, at, lone)
+		got := w.HostIn.Shapes().At(r, at, lone)
 		if len(got) != 1 || got[0] != (registry.Box{0, 0, 0, 0.1825, 1, 1}) {
 			t.Errorf("lone half: %v", got)
 		}
@@ -79,21 +82,21 @@ func TestLoneDoorHalf(t *testing.T) {
 // An item really stops at a closed door, and does so without going through.
 func TestItemStopsAtClosedDoor(t *testing.T) {
 	t.Parallel()
-	p, d, y := cartWorld(t, "minecraft:air", nil)
-	blocks := p.s.reg.Blocks
-	door, _ := blocks.StateID("minecraft:wooden_door", map[string]any{
-		"minecraft:cardinal_direction": "west", "open_bit": uint8(0), "upper_block_bit": uint8(0), "door_hinge_bit": uint8(0),
+	w, y := playertest.OpenLine(t, blockname.Air, nil)
+	blocks := w.Blocks
+	door, _ := blocks.StateID(blockname.WoodenDoor, map[string]any{
+		statename.CardinalDirection: "west", statename.OpenBit: uint8(0), statename.UpperBlockBit: uint8(0), statename.DoorHingeBit: uint8(0),
 	})
 	at := cube.Pos{4, y, 4}
-	var i *ItemActor
-	onRegion(d, func(r *world.Region) {
+	var i *player.ItemActor
+	w.Run(func(r *world.Region) {
 		blockuse.PlaceDoor(blocks, r, at, door)
-		i = p.s.spawnItem(r.Dimension(), ItemStack{Name: "minecraft:emerald", Count: 1},
-			mgl32.Vec3{4.5, float32(y) + 0.6, 3.5}, mgl32.Vec3{0, 0.1, 0.6}, 0, 0)
+		i = w.Host.SpawnItem(r.Dimension(), player.ItemStack{Name: itemname.Emerald, Count: 1},
+			mgl32.Vec3{4.5, float32(y) + 0.6, 3.5}, mgl32.Vec3{0, 0.1, 0.6})
 	})
-	waitRegion(t, d, func(*world.Region) bool { return i.entity.Region() != nil && i.onGround })
-	onRegion(d, func(*world.Region) {
-		if z := i.entity.Position()[2]; z > 4 {
+	w.Wait(t, func(*world.Region) bool { return i.Entity().Region() != nil && i.Entity().OnGround() })
+	w.Run(func(*world.Region) {
+		if z := i.Entity().Position()[2]; z > 4 {
 			t.Errorf("item went through the closed door, to z %v", z)
 		}
 	})
@@ -102,28 +105,28 @@ func TestItemStopsAtClosedDoor(t *testing.T) {
 // Scaffolding is solid only to a box wholly above it.
 func TestScaffoldingOnlyHoldsFromAbove(t *testing.T) {
 	t.Parallel()
-	p, d, y := cartWorld(t, "minecraft:air", nil)
-	blocks := p.s.reg.Blocks
-	held, _ := blocks.StateID(blockname.Scaffolding, map[string]any{"stability": int32(0), "stability_check": uint8(0), "bottom": uint8(0)})
+	w, y := playertest.OpenLine(t, blockname.Air, nil)
+	blocks := w.Blocks
+	held, _ := blocks.StateID(blockname.Scaffolding, map[string]any{statename.Stability: int32(0), statename.StabilityCheck: uint8(0), statename.Bottom: uint8(0)})
 	// Stability 7 is loose scaffolding.
-	loose, _ := blocks.StateID(blockname.Scaffolding, map[string]any{"stability": int32(7), "stability_check": uint8(0), "bottom": uint8(0)})
+	loose, _ := blocks.StateID(blockname.Scaffolding, map[string]any{statename.Stability: int32(7), statename.StabilityCheck: uint8(0), statename.Bottom: uint8(0)})
 	at := cube.Pos{4, y, 4}
 	top := float32(y) + 1
-	onRegion(d, func(r *world.Region) {
-		above := p.s.shapes().ForBox(r, at, held, mgl32.Vec3{4.4, top, 4.4}, mgl32.Vec3{4.6, top + 0.25, 4.6})
+	w.Run(func(r *world.Region) {
+		above := w.HostIn.Shapes().ForBox(r, at, held, mgl32.Vec3{4.4, top, 4.4}, mgl32.Vec3{4.6, top + 0.25, 4.6})
 		if len(above) != 1 {
 			t.Errorf("above: %v", above)
 		}
-		if in := p.s.shapes().ForBox(r, at, held, mgl32.Vec3{4.4, top - 0.5, 4.4}, mgl32.Vec3{4.6, top - 0.25, 4.6}); len(in) != 0 {
+		if in := w.HostIn.Shapes().ForBox(r, at, held, mgl32.Vec3{4.4, top - 0.5, 4.4}, mgl32.Vec3{4.6, top - 0.25, 4.6}); len(in) != 0 {
 			t.Errorf("inside: %v", in)
 		}
-		if side := p.s.shapes().ForBox(r, at, held, mgl32.Vec3{6, top, 4.4}, mgl32.Vec3{6.2, top + 0.25, 4.6}); len(side) != 0 {
+		if side := w.HostIn.Shapes().ForBox(r, at, held, mgl32.Vec3{6, top, 4.4}, mgl32.Vec3{6.2, top + 0.25, 4.6}); len(side) != 0 {
 			t.Errorf("to the side: %v", side)
 		}
-		if l := p.s.shapes().ForBox(r, at, loose, mgl32.Vec3{4.4, top, 4.4}, mgl32.Vec3{4.6, top + 0.25, 4.6}); len(l) != 0 {
+		if l := w.HostIn.Shapes().ForBox(r, at, loose, mgl32.Vec3{4.4, top, 4.4}, mgl32.Vec3{4.6, top + 0.25, 4.6}); len(l) != 0 {
 			t.Errorf("loose: %v", l)
 		}
-		if ray := p.s.shapes().At(r, at, held); len(ray) != 0 {
+		if ray := w.HostIn.Shapes().At(r, at, held); len(ray) != 0 {
 			t.Errorf("no entity: %v", ray)
 		}
 	})
@@ -132,9 +135,9 @@ func TestScaffoldingOnlyHoldsFromAbove(t *testing.T) {
 // A shulker box is a whole block now, so an item stops on it.
 func TestShulkerBoxIsSolid(t *testing.T) {
 	t.Parallel()
-	p, _, _ := cartWorld(t, "minecraft:air", nil)
-	box, _ := p.s.reg.Blocks.Block("minecraft:undyed_shulker_box")
-	got := p.s.reg.Blocks.Properties(box)
+	w, _ := playertest.OpenLine(t, blockname.Air, nil)
+	box, _ := w.Blocks.Block(blockname.UndyedShulkerBox)
+	got := w.Blocks.Properties(box)
 	if got.CollisionComputed || len(got.Collision) != 1 || got.Collision[0] != (registry.Box{0, 0, 0, 1, 1, 1}) {
 		t.Errorf("shulker box: %+v", got.Collision)
 	}
@@ -144,15 +147,15 @@ func TestShulkerBoxIsSolid(t *testing.T) {
 // set only when nothing under it holds it up (BDS 1.26.70).
 func TestScaffoldingPlacementState(t *testing.T) {
 	t.Parallel()
-	p, d, y := cartWorld(t, "minecraft:air", nil)
-	blocks := p.s.reg.Blocks
+	w, y := playertest.OpenLine(t, blockname.Air, nil)
+	blocks := w.Blocks
 	// Everything holds scaffolding up in this test, but scaffolding itself.
 	f, err := fall.New(blocks, func(b uint32, _ cube.Face) bool { return blocks.Name(b) != blockname.Scaffolding && b != blocks.Air() })
 	if err != nil {
 		t.Fatal(err)
 	}
 	var on, hang uint32
-	onRegion(d, func(r *world.Region) {
+	w.Run(func(r *world.Region) {
 		ground := cube.Pos{4, y, 4}
 		on = f.ScaffoldState(r, ground)
 		if blocks.Name(on) != blockname.Scaffolding {
@@ -162,10 +165,10 @@ func TestScaffoldingPlacementState(t *testing.T) {
 		r.SetBlock(ground.Side(cube.FaceUp), 0, on)
 		hang = f.ScaffoldState(r, cube.Pos{5, y + 1, 4})
 	})
-	if blocks.Name(on) != blockname.Scaffolding || blocks.States(on)["bottom"] != uint8(0) {
+	if blocks.Name(on) != blockname.Scaffolding || blocks.States(on)[statename.Bottom] != uint8(0) {
 		t.Fatalf("on the ground: %s %v", blocks.Name(on), blocks.States(on))
 	}
-	if blocks.Name(hang) != blockname.Scaffolding || blocks.States(hang)["bottom"] != uint8(1) || blocks.States(hang)["stability"] != int32(1) {
+	if blocks.Name(hang) != blockname.Scaffolding || blocks.States(hang)[statename.Bottom] != uint8(1) || blocks.States(hang)[statename.Stability] != int32(1) {
 		t.Fatalf("hanging: %s %v", blocks.Name(hang), blocks.States(hang))
 	}
 }

@@ -75,6 +75,35 @@ func OpenPool(tb testing.TB) (w *World, y int) {
 	return w, regiontest.DigPool(tb, w.Dim, w.Blocks)
 }
 
+// FloorY is the height of OpenFloor's floor.
+const FloorY = -2
+
+// OpenFloor opens a world with mobs and fire, where the player is found as one by its entity and stands over a floor of stone at
+// FloorY.
+func OpenFloor(tb testing.TB) *World {
+	tb.Helper()
+	w := Open(tb, player.Start{Owned: true, Fire: true})
+	w.HostIn.SetUpMobs()
+	*w.In.Flush = func() {}
+	w.Run(func(r *world.Region) { regiontest.StoneFloor(tb, r, w.Blocks, FloorY) })
+	return w
+}
+
+// Settled spawns a mob beside the player that never despawns, and waits until its components apply.
+func (w *World) Settled(tb testing.TB, typ string) *player.Mob {
+	tb.Helper()
+	var m *player.Mob
+	w.Run(func(*world.Region) {
+		m, _ = w.Host.SpawnMobEvent(w.Dim, typ, w.Player.Entity().Position().Add(mgl32.Vec3{1.5, 0, 0}), 0, "")
+	})
+	if m == nil {
+		tb.Fatalf("no %s", typ)
+	}
+	w.WaitTicks(tb, 3)
+	w.Run(func(*world.Region) { Mob(m).Brain.SetPersistent() })
+	return m
+}
+
 // Join puts another player in the world at pos, in the region of chunk 0,0, with chunk zones as one with a client. Its
 // tick runs input, nil for nothing.
 func (w *World) Join(tb testing.TB, pos mgl32.Vec3, input func(in *player.Inside)) (*player.Player, *player.Inside) {
