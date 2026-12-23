@@ -487,6 +487,9 @@ func CommandBlockAt(a0 *world.Region, a1 cube.Pos) (*moved.CommandBlock, bool) {
 	return moved.CommandBlockAt(a0, a1)
 }
 
+// CommandBlockInside is player.CommandBlockInside.
+type CommandBlockInside = moved.CommandBlockInside
+
 // CommandBlockSource is player.CommandBlockSource.
 type CommandBlockSource = moved.CommandBlockSource
 
@@ -1383,6 +1386,9 @@ func Handle[T packet.Packet](a0 *moved.Setup, a1 moved.PacketHandler[T]) error {
 	return moved.Handle[T](a0, a1)
 }
 
+// HandlersInside is player.HandlersInside.
+type HandlersInside = moved.HandlersInside
+
 // HangingBreakEvent is player.HangingBreakEvent.
 type HangingBreakEvent = moved.HangingBreakEvent
 
@@ -1493,6 +1499,16 @@ type Inside = moved.Inside
 // InsideBoat is player.InsideBoat.
 func InsideBoat(a0 inside.Key, a1 *moved.Boat) *moved.BoatInside { return moved.InsideBoat(a0, a1) }
 
+// InsideCommandBlock is player.InsideCommandBlock.
+func InsideCommandBlock(a0 inside.Key, a1 *moved.CommandBlock) *moved.CommandBlockInside {
+	return moved.InsideCommandBlock(a0, a1)
+}
+
+// InsideHandlers is player.InsideHandlers.
+func InsideHandlers(a0 inside.Key, a1 *moved.Setup) *moved.HandlersInside {
+	return moved.InsideHandlers(a0, a1)
+}
+
 // InsideHost is player.InsideHost.
 func InsideHost(a0 inside.Key, a1 *moved.Host) *moved.HostInside { return moved.InsideHost(a0, a1) }
 
@@ -1500,6 +1516,14 @@ func InsideHost(a0 inside.Key, a1 *moved.Host) *moved.HostInside { return moved.
 func InsideItem(a0 inside.Key, a1 *moved.ItemActor) *moved.ItemInside {
 	return moved.InsideItem(a0, a1)
 }
+
+// InsideJukebox is player.InsideJukebox.
+func InsideJukebox(a0 inside.Key, a1 *world.Region, a2 cube.Pos) *moved.JukeboxInside {
+	return moved.InsideJukebox(a0, a1, a2)
+}
+
+// InsideLoose is player.InsideLoose.
+func InsideLoose(a0 inside.Key, a1 any) *moved.LooseInside { return moved.InsideLoose(a0, a1) }
 
 // InsideMinecart is player.InsideMinecart.
 func InsideMinecart(a0 inside.Key, a1 *moved.Minecart) *moved.MinecartInside {
@@ -1711,6 +1735,9 @@ type JoinEvent = moved.JoinEvent
 // JoinMessage is player.JoinMessage.
 const JoinMessage = moved.JoinMessage
 
+// JukeboxInside is player.JukeboxInside.
+type JukeboxInside = moved.JukeboxInside
+
 // JumpEvent is player.JumpEvent.
 type JumpEvent = moved.JumpEvent
 
@@ -1843,6 +1870,9 @@ type LoomInput = moved.LoomInput
 
 // LooseGravity is player.LooseGravity.
 const LooseGravity = moved.LooseGravity
+
+// LooseInside is player.LooseInside.
+type LooseInside = moved.LooseInside
 
 // MaceBonus is player.MaceBonus.
 func MaceBonus(a0 float32) float32 { return moved.MaceBonus(a0) }
