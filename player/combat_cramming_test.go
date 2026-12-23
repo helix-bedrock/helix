@@ -37,14 +37,14 @@ func TestDoorStopsWhatMoves(t *testing.T) {
 			pos cube.Pos
 			b   uint32
 		}{{at, lower}, {at.Side(cube.FaceUp), upper}} {
-			got := p.s.boxesAt(r, half.pos, half.b)
+			got := p.s.shapes().At(r, half.pos, half.b)
 			if len(got) != 1 || got[0] != want {
 				t.Errorf("closed door at %v: %v", half.pos, got)
 			}
 		}
 		// From the north, moving south, the panel stops the box.
 		lo, hi := mgl32.Vec3{4.4, float32(y) + 0.3, 3.8}, mgl32.Vec3{4.6, float32(y) + 0.5, 3.95}
-		if got := p.s.clipSweep(r, lo, hi, 2, 0.5); got > 0.051 {
+		if got := p.s.shapes().Sweep(r, lo, hi, 2, 0.5); got > 0.051 {
 			t.Errorf("box went %v through the closed door", got)
 		}
 		// Once open the panel is out of its way.
@@ -52,7 +52,7 @@ func TestDoorStopsWhatMoves(t *testing.T) {
 			"minecraft:cardinal_direction": "west", "open_bit": uint8(1), "upper_block_bit": uint8(0), "door_hinge_bit": uint8(0),
 		})
 		r.SetBlock(at, 0, opened)
-		if got := p.s.clipSweep(r, lo, hi, 2, 0.5); got != 0.5 {
+		if got := p.s.shapes().Sweep(r, lo, hi, 2, 0.5); got != 0.5 {
 			t.Errorf("open door stopped the box at %v", got)
 		}
 	})
@@ -69,7 +69,7 @@ func TestLoneDoorHalf(t *testing.T) {
 	at := cube.Pos{4, y + 2, 4}
 	onRegion(d, func(r *world.Region) {
 		r.SetBlock(at, 0, lone)
-		got := p.s.boxesAt(r, at, lone)
+		got := p.s.shapes().At(r, at, lone)
 		if len(got) != 1 || got[0] != (registry.Box{0, 0, 0, 0.1825, 1, 1}) {
 			t.Errorf("lone half: %v", got)
 		}
@@ -105,24 +105,25 @@ func TestScaffoldingOnlyHoldsFromAbove(t *testing.T) {
 	p, d, y := cartWorld(t, "minecraft:air", nil)
 	blocks := p.s.reg.Blocks
 	held, _ := blocks.StateID(blockname.Scaffolding, map[string]any{"stability": int32(0), "stability_check": uint8(0), "bottom": uint8(0)})
-	loose, _ := blocks.StateID(blockname.Scaffolding, map[string]any{"stability": int32(scaffoldingLoose), "stability_check": uint8(0), "bottom": uint8(0)})
+	// Stability 7 is loose scaffolding.
+	loose, _ := blocks.StateID(blockname.Scaffolding, map[string]any{"stability": int32(7), "stability_check": uint8(0), "bottom": uint8(0)})
 	at := cube.Pos{4, y, 4}
 	top := float32(y) + 1
 	onRegion(d, func(r *world.Region) {
-		above := p.s.boxesFor(r, at, held, mgl32.Vec3{4.4, top, 4.4}, mgl32.Vec3{4.6, top + 0.25, 4.6})
+		above := p.s.shapes().ForBox(r, at, held, mgl32.Vec3{4.4, top, 4.4}, mgl32.Vec3{4.6, top + 0.25, 4.6})
 		if len(above) != 1 {
 			t.Errorf("above: %v", above)
 		}
-		if in := p.s.boxesFor(r, at, held, mgl32.Vec3{4.4, top - 0.5, 4.4}, mgl32.Vec3{4.6, top - 0.25, 4.6}); len(in) != 0 {
+		if in := p.s.shapes().ForBox(r, at, held, mgl32.Vec3{4.4, top - 0.5, 4.4}, mgl32.Vec3{4.6, top - 0.25, 4.6}); len(in) != 0 {
 			t.Errorf("inside: %v", in)
 		}
-		if side := p.s.boxesFor(r, at, held, mgl32.Vec3{6, top, 4.4}, mgl32.Vec3{6.2, top + 0.25, 4.6}); len(side) != 0 {
+		if side := p.s.shapes().ForBox(r, at, held, mgl32.Vec3{6, top, 4.4}, mgl32.Vec3{6.2, top + 0.25, 4.6}); len(side) != 0 {
 			t.Errorf("to the side: %v", side)
 		}
-		if l := p.s.boxesFor(r, at, loose, mgl32.Vec3{4.4, top, 4.4}, mgl32.Vec3{4.6, top + 0.25, 4.6}); len(l) != 0 {
+		if l := p.s.shapes().ForBox(r, at, loose, mgl32.Vec3{4.4, top, 4.4}, mgl32.Vec3{4.6, top + 0.25, 4.6}); len(l) != 0 {
 			t.Errorf("loose: %v", l)
 		}
-		if ray := p.s.boxesAt(r, at, held); len(ray) != 0 {
+		if ray := p.s.shapes().At(r, at, held); len(ray) != 0 {
 			t.Errorf("no entity: %v", ray)
 		}
 	})

@@ -16,7 +16,7 @@ import (
 
 // cartWorld is a world with a straight run of rails along z at x=10, on a stone floor,
 // out of reach of the test's player.
-func cartWorld(t *testing.T, name string, states map[string]any) (*Player, *world.Dimension, int) {
+func cartWorld(t testing.TB, name string, states map[string]any) (*Player, *world.Dimension, int) {
 	t.Helper()
 	p, d := machineWorld(t)
 	p.s.ruleSet.Load().TNTExplodes = true

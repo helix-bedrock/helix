@@ -6,6 +6,7 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix-data/statename"
+	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
@@ -75,7 +76,7 @@ type boatMotion struct {
 }
 
 // physics is one tick of an empty boat's movement. Region tick.
-// think works out a boat's move with nobody steering it (see host_clip_steps.go): players pushing it,
+// think works out a boat's move with nobody steering it (see thought): players pushing it,
 // floating, friction and the collision.
 func (b *Boat) think(e *world.Entity) {
 	r := e.Region()
@@ -149,9 +150,9 @@ func (b *Boat) plan(r *world.Region, e *world.Entity) thought {
 	hitY := false
 	b.near, b.stacked = appendStacked(r, e, b.near, b.stacked, lo, hi)
 	for _, axis := range [...]int{1, 0, 2} {
-		d := b.s.clipSweep(r, lo, hi, axis, m.vel[axis])
+		d := b.s.shapes().Sweep(r, lo, hi, axis, m.vel[axis])
 		for _, o := range b.stacked {
-			d = clipBox(lo, hi, o.at, o.box, axis, d)
+			d = shape.Clip(lo, hi, o.at, o.box, axis, d)
 		}
 		if d != m.vel[axis] {
 			hitY = hitY || axis == 1
@@ -167,11 +168,11 @@ func (b *Boat) plan(r *world.Region, e *world.Entity) thought {
 	// what it was, so a sunk boat (no gravity) resting on the ground stays on it.
 	onGround := hitY && m.vel[1] < 0 || m.vel[1] == 0 && ground
 	if hitY {
-		m.vel[1] = b.s.landingBounce(r, mgl32.Vec3{pos[0], lo[1], pos[2]}, m.vel[1])
+		m.vel[1] = b.s.shapes().Bounce(r, mgl32.Vec3{pos[0], lo[1], pos[2]}, m.vel[1])
 	}
 	// The entity inside system after the move: the bubble column cells under a column's
 	// top push the boat as they push anything else.
-	m.vel[1], _ = b.s.bubblePushCells(r, lo, hi, m.vel[1], true)
+	m.vel[1], _ = b.s.shapes().BubblePushCells(r, lo, hi, m.vel[1], true)
 	return thought{pos: pos, hitY: onGround, ok: true}
 }
 
@@ -195,7 +196,7 @@ func (b *Boat) pushedByPlayers(r *world.Region, e *world.Entity, pos mgl32.Vec3)
 		if !ok {
 			continue
 		}
-		if !overlaps(lo, hi, pLo.Sub(grow), pHi.Add(grow)) {
+		if !shape.Overlaps(lo, hi, pLo.Sub(grow), pHi.Add(grow)) {
 			if p.leftVehicle == e {
 				p.leftVehicle = nil
 			}

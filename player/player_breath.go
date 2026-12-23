@@ -205,7 +205,7 @@ func (b breather) Breath(breathe, nonBreathe []string) state.Medium {
 	case descriptorsHave(nonBreathe, name):
 		return state.MediumNotBreathable
 	}
-	if _, column := s.bubbleColumn(block); column {
+	if _, column := s.shapes().BubbleColumn(block); column {
 		// BDS counts a bubble column as air before it looks at the water it holds:
 		// a column refills air.
 		return state.MediumAir
@@ -222,7 +222,7 @@ func (b breather) Breath(breathe, nonBreathe []string) state.Medium {
 		return state.MediumAir
 	}
 	in := at.Sub(mgl32.Vec3{float32(pos[0]), float32(pos[1]), float32(pos[2])})
-	if lo, hi, ok := boxBounds(s.boxesAt(b.r, pos, block)); ok &&
+	if lo, hi, ok := boxBounds(s.shapes().At(b.r, pos, block)); ok &&
 		in[0] >= lo[0] && in[0] <= hi[0] && in[1] >= lo[1] && in[1] <= hi[1] && in[2] >= lo[2] && in[2] <= hi[2] {
 		return state.MediumSolid
 	}

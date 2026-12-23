@@ -627,7 +627,7 @@ func (s *Host) rayBlocked(r *world.Region, from, to mgl32.Vec3) bool {
 		if !ok {
 			return false
 		}
-		for _, box := range s.boxesAt(r, cube.Pos{pos[0], pos[1], pos[2]}, b) {
+		for _, box := range s.shapes().At(r, cube.Pos{pos[0], pos[1], pos[2]}, b) {
 			if segmentHits(a, d, pos, box) {
 				return true
 			}

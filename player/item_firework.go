@@ -259,7 +259,7 @@ func (f *FireworkRocket) tick(e *world.Entity) {
 // move is BDS's rocket movement: attached, it is where the player is; free,
 // its speed grows by 1.05 and 0.03 along its direction, and it moves through the blocks'
 // collision boxes, turned along its flight.
-// think works out a free rocket's flight through the blocks (see host_clip_steps.go); one on a gliding
+// think works out a free rocket's flight through the blocks (see thought); one on a gliding
 // player follows the player in Input.
 func (f *FireworkRocket) think(e *world.Entity) {
 	r := e.Region()
@@ -269,7 +269,7 @@ func (f *FireworkRocket) think(e *world.Entity) {
 	f.vel = f.vel.Mul(fireworkSpeedUp).Add(f.dir.Mul(fireworkThrust))
 	pos := e.Position()
 	for _, axis := range [...]int{1, 0, 2} {
-		d := f.s.clipMove(r, pos, fireworkHalf, axis, f.vel[axis])
+		d := f.s.shapes().SweepCube(r, pos, fireworkHalf, axis, f.vel[axis])
 		if d != f.vel[axis] {
 			f.vel[axis] = 0
 			f.struck = f.shot

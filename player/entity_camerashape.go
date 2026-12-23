@@ -81,7 +81,7 @@ func (s *Host) cameraShape(r *world.Region, pos cube.Pos, b uint32) (registry.Bo
 		h, _ := s.reg.Blocks.States(b)[statename.Height].(int32)
 		return registry.Box{0, 0, 0, 1, float32(h+1) / 8, 1}, true
 	}
-	boxes := s.boxesAt(r, pos, b)
+	boxes := s.shapes().At(r, pos, b)
 	if len(boxes) == 0 {
 		return registry.Box{}, false
 	}

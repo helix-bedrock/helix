@@ -179,14 +179,14 @@ func (t *PrimedTNT) explosion(e *world.Entity) *Explosion {
 }
 
 // move applies gravity, moves through the blocks' collision boxes and slows down.
-// think works out the fall through the blocks (see host_clip_steps.go).
+// think works out the fall through the blocks (see thought).
 func (t *PrimedTNT) think(e *world.Entity) {
 	r := e.Region()
 	if r == nil || t.gone {
 		return
 	}
 	t.vel[1] -= tntGravity
-	pos, hitY := t.s.clipSteps(r, e.Position(), tntHalfSize, &t.vel)
+	pos, hitY := t.s.shapes().Steps(r, e.Position(), tntHalfSize, &t.vel)
 	t.next = thought{pos: pos, hitY: hitY, ok: true}
 }
 

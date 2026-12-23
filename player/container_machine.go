@@ -646,7 +646,7 @@ func (s *Host) PistonBox(e *world.Entity) (lo, hi mgl32.Vec3, mob, ok bool) {
 // block's own space; false for a block with no shape, which pushes nothing. Runs: owner of
 // the block's region.
 func (s *Host) MovedShape(r *world.Region, pos cube.Pos, block uint32) (lo, hi mgl32.Vec3, ok bool) {
-	for i, b := range s.boxesAt(r, pos, block) {
+	for i, b := range s.shapes().At(r, pos, block) {
 		bLo, bHi := mgl32.Vec3{b[0], b[1], b[2]}, mgl32.Vec3{b[3], b[4], b[5]}
 		if i == 0 {
 			lo, hi = bLo, bHi
@@ -748,12 +748,12 @@ func (s *Host) clipBoxMove(r *world.Region, e *world.Entity, by mgl32.Vec3) (mgl
 	if n := by.Len(); n*n >= reach*reach {
 		jump := by.Mul((n - pistonPushTail) / n)
 		jLo, jHi := lo.Add(jump), hi.Add(jump)
-		if !s.blockBoxIn(r, jLo, jHi) {
+		if !s.shapes().Blocked(r, jLo, jHi) {
 			moved, lo, hi, by = jump, jLo, jHi, by.Sub(jump)
 		}
 	}
 	for axis := range 3 {
-		d := s.clipSweep(r, lo, hi, axis, by[axis])
+		d := s.shapes().Sweep(r, lo, hi, axis, by[axis])
 		moved[axis] += d
 		lo[axis] += d
 		hi[axis] += d
@@ -763,31 +763,6 @@ func (s *Host) clipBoxMove(r *world.Region, e *world.Entity, by mgl32.Vec3) (mgl
 
 // pistonPushTail is how much of a long piston push still runs into blocks, as BDS.
 const pistonPushTail = 0.4
-
-// blockBoxIn reports whether a block's collision box overlaps the box lo..hi. As BDS's
-// check before a long piston push jumps, moving blocks do not count.
-func (s *Host) blockBoxIn(r *world.Region, lo, hi mgl32.Vec3) bool {
-	for x := itemFloor(lo[0]); x <= itemFloor(hi[0]); x++ {
-		for y := itemFloor(lo[1]); y <= itemFloor(hi[1]); y++ {
-			for z := itemFloor(lo[2]); z <= itemFloor(hi[2]); z++ {
-				pos := cube.Pos{x, y, z}
-				b, ok := r.Block(pos, 0)
-				if !ok {
-					return true
-				}
-				if s.isMovingBlock(b) {
-					continue
-				}
-				for _, box := range s.boxesFor(r, pos, b, lo, hi) {
-					if boxesOverlap(lo, hi, pos, box) {
-						return true
-					}
-				}
-			}
-		}
-	}
-	return false
-}
 
 // pistonPush moves the player and tells its client where it now is, and how fast it goes
 // when slime threw it.

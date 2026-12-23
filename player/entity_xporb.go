@@ -266,7 +266,7 @@ func (o *XPOrb) remove(e *world.Entity) {
 
 // tick is BDS's orb tick: age, joining orbs, gravity, lava, moving, drag, and the
 // nearest player's pull.
-// think works out the orb's move from the blocks alone (see host_clip_steps.go): gravity, lava's throw,
+// think works out the orb's move from the blocks alone (see thought): gravity, lava's throw,
 // the push out of blocks and the collision.
 func (o *XPOrb) think(e *world.Entity) {
 	r := e.Region()

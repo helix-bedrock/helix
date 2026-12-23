@@ -5,6 +5,7 @@ import (
 	"math/rand/v2"
 
 	"github.com/helix-bedrock/helix/block/sculk"
+	"github.com/helix-bedrock/helix/block/shape"
 
 	"github.com/go-gl/mathgl/mgl32"
 
@@ -120,7 +121,7 @@ func (p *Player) postDeathEvent(r *world.Region) {
 // block above the one it stands on and the block at the middle of its body.
 func (p *Player) sculkDeathPos() cube.Pos {
 	feet := p.feet()
-	on := standingOn(feet).Side(cube.FaceUp)
+	on := shape.StandingOn(feet).Side(cube.FaceUp)
 	body := world.BlockAt(feet.Add(mgl32.Vec3{0, playerHeight / 2, 0}))
 	if body[1] < on[1] {
 		return body
@@ -147,7 +148,7 @@ func (m *Mob) postDeathEvent(r *world.Region) {
 // sculkDeathPos is the block a dead mob's cursors start on: the lower of the block above the
 // one it stands on and the block at its body.
 func (m *Mob) sculkDeathPos() cube.Pos {
-	on := standingOn(mglVec(m.m.Pos())).Side(cube.FaceUp)
+	on := shape.StandingOn(mglVec(m.m.Pos())).Side(cube.FaceUp)
 	body := world.BlockAt(mglVec(m.m.AttachPos(int(AttachBody))))
 	if body[1] < on[1] {
 		return body

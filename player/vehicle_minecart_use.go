@@ -5,6 +5,7 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 
+	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/game/ride"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
@@ -174,7 +175,7 @@ func (p *Player) placeCart(r *world.Region, clicked cube.Pos, id string) bool {
 	for _, e := range p.touching {
 		if m, ok := e.Owner().(*Minecart); ok && !m.gone {
 			mLo, mHi := cartBox(e.Position())
-			if overlaps(lo, hi, mLo, mHi) {
+			if shape.Overlaps(lo, hi, mLo, mHi) {
 				return true
 			}
 		}
@@ -241,7 +242,7 @@ func (s *Host) cartsAt(r *world.Region, pos cube.Pos, skip *Chest, fn func(c *Ch
 	var buf [16]*world.Entity
 	for _, e := range r.AppendEntitiesIn(buf[:0], lo[0]-1, lo[2]-1, hi[0]+1, hi[2]+1) {
 		if b, ok := e.Owner().(*Boat); ok && b.chest != nil && !b.gone {
-			if bLo, bHi := boatBox(e.Position()); overlaps(lo, hi, bLo, bHi) && fn(b.chest) {
+			if bLo, bHi := boatBox(e.Position()); shape.Overlaps(lo, hi, bLo, bHi) && fn(b.chest) {
 				return true
 			}
 			continue
@@ -251,7 +252,7 @@ func (s *Host) cartsAt(r *world.Region, pos cube.Pos, skip *Chest, fn func(c *Ch
 			continue
 		}
 		mLo, mHi := cartBox(e.Position())
-		if !overlaps(lo, hi, mLo, mHi) {
+		if !shape.Overlaps(lo, hi, mLo, mHi) {
 			continue
 		}
 		m.unpackLoot(nil)

@@ -3,6 +3,7 @@ package player
 import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/behavior"
+	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
@@ -54,7 +55,7 @@ func (s *Host) iceAge(block uint32, name string) (int32, bool) {
 // is a mob or player (BDS's mob actor types), riding whether it rides something, immune
 // whether it has can_stand_on_brittle_ice. Runs: the region's owner, once a tick for each.
 func (s *Host) standOnBrittleIce(r *world.Region, feet mgl32.Vec3, riding, immune bool) {
-	pos := standingOn(feet)
+	pos := shape.StandingOn(feet)
 	b, ok := r.Block(pos, 0)
 	if !ok {
 		return

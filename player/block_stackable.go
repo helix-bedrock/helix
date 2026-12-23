@@ -7,6 +7,7 @@ import (
 
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/statename"
+	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/game/direction"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
@@ -67,7 +68,7 @@ func appendStacked(r *world.Region, self *world.Entity, near []*world.Entity, so
 		if !ok {
 			continue
 		}
-		if overlaps(lo.Sub(grow), hi.Add(grow), s.at, s.at.Add(mgl32.Vec3{s.box[3], s.box[4], s.box[5]})) {
+		if shape.Overlaps(lo.Sub(grow), hi.Add(grow), s.at, s.at.Add(mgl32.Vec3{s.box[3], s.box[4], s.box[5]})) {
 			solids = append(solids, s)
 		}
 	}

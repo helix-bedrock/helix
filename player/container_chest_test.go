@@ -255,14 +255,14 @@ func TestChestObstruction(t *testing.T) {
 var blockLoot = sync.OnceValues(loot.New)
 
 // apiWorld gives a test player a real region and the listeners register adds.
-func apiWorld(t *testing.T, register func(*Setup)) (*Player, *world.Dimension) {
+func apiWorld(t testing.TB, register func(*Setup)) (*Player, *world.Dimension) {
 	t.Helper()
 	return apiWorldOf(t, register, false)
 }
 
 // apiWorldOf is apiWorld; owned makes the player's entity found as the player, as the engine
 // finds a real player's.
-func apiWorldOf(t *testing.T, register func(*Setup), owned bool) (*Player, *world.Dimension) {
+func apiWorldOf(t testing.TB, register func(*Setup), owned bool) (*Player, *world.Dimension) {
 	t.Helper()
 	p := testPlayer(t)
 	reg := p.s.reg

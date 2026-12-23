@@ -4,6 +4,7 @@ import (
 	"math"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
@@ -201,7 +202,7 @@ func (t *Projectile) returnStep(r *world.Region, e *world.Entity, o *Player, lev
 	pos = pos.Add(t.vel)
 	t.turn()
 	e.Apply(world.Movement{Pos: pos, Rot: t.rot, Tick: e.Tick()})
-	if lo, hi, ok := o.BlastBox(); ok && overlaps(pos, pos, lo.Sub(arrowTouchReach), hi.Add(arrowTouchReach)) {
+	if lo, hi, ok := o.BlastBox(); ok && shape.Overlaps(pos, pos, lo.Sub(arrowTouchReach), hi.Add(arrowTouchReach)) {
 		t.pickedUpBy(r, e, o)
 	}
 }

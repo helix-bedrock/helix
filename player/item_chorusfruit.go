@@ -4,6 +4,7 @@ import (
 	"math"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
@@ -123,7 +124,7 @@ func (s *Host) chorusGround(b uint32) bool {
 // block, 0.5 for a bottom slab, 0 for none.
 func (s *Host) boxTop(r *world.Region, pos cube.Pos, b uint32) float32 {
 	var top float32
-	for _, box := range s.boxesAt(r, pos, b) {
+	for _, box := range s.shapes().At(r, pos, b) {
 		top = max(top, box[4])
 	}
 	return top
@@ -144,8 +145,8 @@ func (s *Host) boxBlocked(r *world.Region, lo, hi mgl32.Vec3) bool {
 				if _, wet := s.liquidIn(r, pos); wet {
 					return true
 				}
-				for _, box := range s.boxesFor(r, pos, b, lo, hi) {
-					if boxesOverlap(lo, hi, pos, box) {
+				for _, box := range s.shapes().ForBox(r, pos, b, lo, hi) {
+					if shape.TouchesBlock(lo, hi, pos, box) {
 						return true
 					}
 				}
@@ -153,14 +154,6 @@ func (s *Host) boxBlocked(r *world.Region, lo, hi mgl32.Vec3) bool {
 		}
 	}
 	return false
-}
-
-// boxesOverlap reports whether lo..hi overlaps box, a block box at pos.
-func boxesOverlap(lo, hi mgl32.Vec3, pos cube.Pos, box registry.Box) bool {
-	x, y, z := float32(pos[0]), float32(pos[1]), float32(pos[2])
-	return lo[0] < x+box[3] && hi[0] > x+box[0] &&
-		lo[1] < y+box[4] && hi[1] > y+box[1] &&
-		lo[2] < z+box[5] && hi[2] > z+box[2]
 }
 
 // chorusArrive teleports the player to feet with the chorus fruit cause, then plays the

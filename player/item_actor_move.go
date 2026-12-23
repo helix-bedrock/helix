@@ -7,6 +7,7 @@ import (
 
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix/block/liquid"
+	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/chunk"
@@ -99,7 +100,7 @@ func (s *Host) leaveForDimension(e *world.Entity, saved *chunk.Entity, trip port
 }
 
 // Slime and honey on items, by the same rules BDS runs for every actor (and entity physics
-// runs for mobs): an item landing on slime or a bed bounces (see landingBounce),
+// runs for mobs): an item landing on slime or a bed bounces (see shape.Bounce),
 // one resting on slime or honey keeps only 0.4 plus a fifth of its vertical speed of its
 // horizontal speed, and each honey block its box is in keeps 0.4 of its horizontal speed and
 // holds its fall at 0.12 a tick. Items never sneak, so nothing turns these off.
@@ -123,7 +124,7 @@ func (i *ItemActor) itemStickyBlocks(r *world.Region, pos mgl32.Vec3, inWater bo
 		i.insideHoney(r, pos)
 	}
 	half := mgl32.Vec3{itemHalfSize, itemHalfSize, itemHalfSize}
-	i.vel[1], _ = i.s.bubblePush(r, pos.Sub(half), pos.Add(half), i.vel[1])
+	i.vel[1], _ = i.s.shapes().BubblePush(r, pos.Sub(half), pos.Add(half), i.vel[1])
 }
 
 // standOnSlow is slime's and honey's stand-on slowdown for an item resting on one.
@@ -131,7 +132,7 @@ func (i *ItemActor) standOnSlow(r *world.Region, pos mgl32.Vec3) {
 	if i.vel[1] >= standOnMaxVY {
 		return
 	}
-	b, ok := r.Block(standingOn(pos.Sub(mgl32.Vec3{0, itemHalfSize, 0})), 0)
+	b, ok := r.Block(shape.StandingOn(pos.Sub(mgl32.Vec3{0, itemHalfSize, 0})), 0)
 	if !ok {
 		return
 	}
@@ -145,7 +146,7 @@ func (i *ItemActor) standOnSlow(r *world.Region, pos mgl32.Vec3) {
 
 // insideHoney slows an item once for each honey block its box is in.
 func (i *ItemActor) insideHoney(r *world.Region, pos mgl32.Vec3) {
-	half := mgl32.Vec3{itemHalfSize - insideShrink, itemHalfSize - insideShrink, itemHalfSize - insideShrink}
+	half := mgl32.Vec3{itemHalfSize - shape.InsideShrink, itemHalfSize - shape.InsideShrink, itemHalfSize - shape.InsideShrink}
 	from, to := world.BlockAt(pos.Sub(half)), world.BlockAt(pos.Add(half))
 	for x := from[0]; x <= to[0]; x++ {
 		for y := from[1]; y <= to[1]; y++ {

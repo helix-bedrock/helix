@@ -147,12 +147,12 @@ func (v *redstoneView) tickAt(pos cube.Pos, _ uint32, left int64) {
 
 // wanted reports whether the view shows the block: a redstone block or a moving block.
 func (v *redstoneView) wanted(block uint32) bool {
-	return v.s.circuits.IsComponent(block) || v.s.isMovingBlock(block)
+	return v.s.circuits.IsComponent(block) || v.s.shapes().IsMovingBlock(block)
 }
 
 // found adds the shapes of one block the scan found.
 func (v *redstoneView) found(pos cube.Pos, block uint32) {
-	if v.s.isMovingBlock(block) {
+	if v.s.shapes().IsMovingBlock(block) {
 		if lo, hi, ok := circuit.MovingBlockBox(v.r, pos); ok {
 			v.things = v.add(debugKey{tag: redstoneTagMoving, x: int32(pos[0]), y: int32(pos[1]), z: int32(pos[2])}, debugShape{kind: protocol.PrimitiveShapeBox, at: lo.Add(hi).Mul(0.5), size: hi.Sub(lo), colour: redstoneMovingColour}, v.at, v.things) //nolint:gosec // block coordinates fit int32
 		}

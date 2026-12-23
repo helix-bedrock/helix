@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/server/plugin"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
@@ -241,8 +242,8 @@ func (s *Host) paintingFits(r *world.Region, wall cube.Pos, pos mgl32.Vec3, dir 
 					return false
 				}
 				base := blockVec(at)
-				for _, box := range s.boxesAt(r, at, b) {
-					if overlaps(lo, hi, base.Add(mgl32.Vec3{box[0], box[1], box[2]}), base.Add(mgl32.Vec3{box[3], box[4], box[5]})) {
+				for _, box := range s.shapes().At(r, at, b) {
+					if shape.Overlaps(lo, hi, base.Add(mgl32.Vec3{box[0], box[1], box[2]}), base.Add(mgl32.Vec3{box[3], box[4], box[5]})) {
 						return false
 					}
 				}
@@ -275,7 +276,7 @@ func (s *Host) paintingFits(r *world.Region, wall cube.Pos, pos mgl32.Vec3, dir 
 			continue
 		}
 		oLo, oHi := paintingBox(e.Position(), o.dir, o.motive)
-		if overlaps(lo, hi, oLo, oHi) {
+		if shape.Overlaps(lo, hi, oLo, oHi) {
 			return false
 		}
 	}

@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 
@@ -143,23 +144,13 @@ func (s *Host) vibrationIgnored(r *world.Region, id int32, src *Player, block ui
 		return false
 	}
 	feet := src.feet()
-	for _, at := range [...]cube.Pos{standingOn(feet), world.BlockAt(feet)} {
+	for _, at := range [...]cube.Pos{shape.StandingOn(feet), world.BlockAt(feet)} {
 		if b, ok := r.Block(at, 0); ok && s.dampsVibrations(b) {
 			return true
 		}
 	}
 	return false
 }
-
-// standingOn is the block under feet, as BDS's getBlockPosCurrentlyStandingOn finds it for a
-// player standing on top of a block or on a lower one (a sensor, a slab): the block 0.2 under
-// the feet.
-func standingOn(feet mgl32.Vec3) cube.Pos {
-	return world.BlockAt(feet.Sub(mgl32.Vec3{0, standProbe, 0}))
-}
-
-// standProbe is how far under the feet the block stood on is looked for.
-const standProbe = 0.2
 
 // vibrationSteps is a player's minecraft:game_event_movement_tracking, which BDS gives every mob
 // in code (vertical tracking on): moving on the ground, climbing or
@@ -188,7 +179,7 @@ func (p *Player) trackVibrations(r *world.Region, m *MoveInfo) {
 		p.s.postGameEvent(r, gameEventHitGround, feet, p, 0, false)
 	}
 	if m.OnGround {
-		p.standOnSculk(r, standingOn(feet))
+		p.standOnSculk(r, shape.StandingOn(feet))
 	}
 	held := p.heldInPlace(r, feet)
 	if !m.OnGround && !m.Climbing && !held && !m.InWater {

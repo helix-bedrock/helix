@@ -4,6 +4,7 @@ import (
 	"math/rand/v2"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/server/particle"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
@@ -82,7 +83,7 @@ func (g *boatGroups) buoyant() (has, waves bool) {
 func (b *Boat) bubbleColumns(r *world.Region, e *world.Entity) {
 	pos := e.Position()
 	lo, hi := boatBox(pos)
-	shrink := mgl32.Vec3{insideShrink, insideShrink, insideShrink}
+	shrink := mgl32.Vec3{shape.InsideShrink, shape.InsideShrink, shape.InsideShrink}
 	from, to := world.BlockAt(lo.Add(shrink)), world.BlockAt(hi.Sub(shrink))
 	air := b.s.reg.Blocks.Air()
 	inDown, inUp, tops := false, false, 0
@@ -93,7 +94,7 @@ func (b *Boat) bubbleColumns(r *world.Region, e *world.Entity) {
 				if !ok {
 					continue
 				}
-				down, ok := b.s.bubbleColumn(block)
+				down, ok := b.s.shapes().BubbleColumn(block)
 				if !ok {
 					continue
 				}

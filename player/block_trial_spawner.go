@@ -860,7 +860,7 @@ func (s *Host) ominousSpot(r *world.Region, head mgl32.Vec3) (mgl32.Vec3, bool) 
 	if below == world.BlockAt(head) {
 		return mgl32.Vec3{}, false
 	}
-	if b, ok := r.Block(below, 0); !ok || len(s.boxesAt(r, below, b)) > 0 {
+	if b, ok := r.Block(below, 0); !ok || len(s.shapes().At(r, below, b)) > 0 {
 		return mgl32.Vec3{}, false
 	}
 	return blockCenter(below), true

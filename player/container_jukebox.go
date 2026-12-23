@@ -229,7 +229,7 @@ func (e *jukeboxEntity) eject(r *world.Region, pos cube.Pos) {
 func (e *jukeboxEntity) freeSpot(r *world.Region, pos cube.Pos) cube.Pos {
 	for _, off := range [...]cube.Pos{{0, 1, 0}, {0, 0, -1}, {0, 0, 1}, {1, 0, 0}, {-1, 0, 0}, {0, -1, 0}} {
 		at := pos.Add(off)
-		if b, ok := r.Block(at, 0); ok && len(e.s.boxesAt(r, at, b)) == 0 {
+		if b, ok := r.Block(at, 0); ok && len(e.s.shapes().At(r, at, b)) == 0 {
 			return at
 		}
 	}

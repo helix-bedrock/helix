@@ -87,9 +87,9 @@ func faceNormal(pos, lo, hi, vel mgl32.Vec3) mgl32.Vec3 {
 // same while entities tick, never where they are.
 func (t *Projectile) planFlight(r *world.Region, from, to mgl32.Vec3) {
 	t.plan = flightPlan{from: from, to: to, writes: r.BlockWrites(), at: 2}
-	shapes := t.s.boxesAt
+	shapes := t.s.shapes().At
 	if t.spec.ID == nameEnderPearl {
-		shapes = t.s.pearlBoxesAt
+		shapes = t.s.shapes().ForPearl
 	}
 	if at, block, lo, hi, ok := clipShapes(r, from, to, projectileClipLimit, shapes); ok {
 		pos := clampToBox(from.Add(to.Sub(from).Mul(float32(at))), lo, hi)
@@ -263,7 +263,7 @@ func insideBox(p, lo, hi mgl32.Vec3) bool {
 // clipBlocks walks the blocks from from to to, and says how far along it first enters a
 // block's collision box, which block and which box. A block not loaded stops it.
 func (s *Host) clipBlocks(r *world.Region, from, to mgl32.Vec3) (float64, cube.Pos, mgl32.Vec3, mgl32.Vec3, bool) {
-	return clipShapes(r, from, to, projectileClipLimit, s.boxesAt)
+	return clipShapes(r, from, to, projectileClipLimit, s.shapes().At)
 }
 
 // clipShapes walks at most limit blocks from from to to, and says how far along it first

@@ -6,6 +6,7 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/block/drip"
+	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
@@ -73,11 +74,11 @@ func (f *FallingBlock) hurtLanding(r *world.Region, e *world.Entity) {
 	for _, o := range f.found {
 		switch target := o.Owner().(type) {
 		case *Player:
-			if boxLo, boxHi, ok := target.BlastBox(); ok && !target.dead() && overlaps(lo, hi, boxLo, boxHi) {
+			if boxLo, boxHi, ok := target.BlastBox(); ok && !target.dead() && shape.Overlaps(lo, hi, boxLo, boxHi) {
 				f.s.game.sys.Hurt(target, damage, src)
 			}
 		case *Mob:
-			if boxLo, boxHi, ok := target.BlastBox(); ok && !target.Dead() && overlaps(lo, hi, boxLo, boxHi) {
+			if boxLo, boxHi, ok := target.BlastBox(); ok && !target.Dead() && shape.Overlaps(lo, hi, boxLo, boxHi) {
 				target.TakeDamage(damage, src)
 			}
 		}

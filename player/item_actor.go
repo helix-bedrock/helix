@@ -526,7 +526,7 @@ func (i *ItemActor) mergeable(o *ItemActor) (keep, gone *ItemActor, ok bool) {
 	return keep, gone, true
 }
 
-// think works out the item's move from the blocks alone (see host_clip_steps.go): the liquid's pull,
+// think works out the item's move from the blocks alone (see thought): the liquid's pull,
 // the push out of blocks, gravity and the collision. BDS does these after the item burns
 // and merges; neither changes the speed.
 func (i *ItemActor) think(e *world.Entity) {
@@ -568,7 +568,7 @@ func (i *ItemActor) sendNoClip(e *world.Entity) {
 func (i *ItemActor) place(r *world.Region, e *world.Entity, pos mgl32.Vec3, hitY bool) {
 	onGround := hitY && i.vel[1] < 0
 	if hitY {
-		i.vel[1] = i.s.landingBounce(r, pos.Sub(mgl32.Vec3{0, itemHalfSize, 0}), i.vel[1])
+		i.vel[1] = i.s.shapes().Bounce(r, pos.Sub(mgl32.Vec3{0, itemHalfSize, 0}), i.vel[1])
 	}
 	i.onGround = onGround
 	if !e.Apply(world.Movement{Pos: pos, Rot: e.Rotation(), OnGround: onGround, Tick: e.Tick()}) {
@@ -593,7 +593,7 @@ func (i *ItemActor) collide(r *world.Region, pos mgl32.Vec3) (out mgl32.Vec3, hi
 	if i.noClip {
 		return pos.Add(i.vel), false
 	}
-	pos, pushed := i.s.depenetrate(r, pos, itemHalfSize)
+	pos, pushed := i.s.shapes().Depenetrate(r, pos, itemHalfSize)
 	hitY = pushed[1]
 	for _, axis := range [...]int{0, 2} {
 		if pushed[axis] {
@@ -614,140 +614,10 @@ func (i *ItemActor) collide(r *world.Region, pos mgl32.Vec3) (out mgl32.Vec3, hi
 	return pos, hitY
 }
 
-// depenetrateLimit is the deepest overlap with a block's box, in blocks on each axis,
-// that the move pushes an item out of at once, as BDS's move does.
-const depenetrateLimit = 1.0
-
-// depenetrate moves a box half across around pos out of the block boxes it is inside,
-// as BDS's move does before it sweeps: each box it overlaps on all three axes pushes it
-// the shortest way out (x before y before z on a tie), boxes taken from the last to the
-// first, each seeing where the earlier ones moved it. So an item dropped into the lower
-// half of a stair is pushed off the step onto the slab instead of falling through.
-// pushed reports the axes it was moved along.
-func (s *Host) depenetrate(r *world.Region, pos mgl32.Vec3, half float32) (out mgl32.Vec3, pushed [3]bool) {
-	lo := mgl32.Vec3{pos[0] - half, pos[1] - half, pos[2] - half}
-	hi := mgl32.Vec3{pos[0] + half, pos[1] + half, pos[2] + half}
-	// One block lower too, for the 1.5 high boxes of fences and walls.
-	for x := itemFloor(hi[0]); x >= itemFloor(lo[0]); x-- {
-		for y := itemFloor(hi[1]); y >= itemFloor(lo[1])-1; y-- {
-			for z := itemFloor(hi[2]); z >= itemFloor(lo[2]); z-- {
-				b, ok := r.Block(cube.Pos{x, y, z}, 0)
-				if !ok {
-					continue
-				}
-				origin := mgl32.Vec3{float32(x), float32(y), float32(z)}
-				boxes := s.boxesFor(r, cube.Pos{x, y, z}, b, lo, hi)
-				for n := len(boxes) - 1; n >= 0; n-- {
-					axis, by := exitBox(lo, hi, origin, boxes[n])
-					if by == 0 {
-						continue
-					}
-					lo[axis] += by
-					hi[axis] += by
-					pos[axis] += by
-					pushed[axis] = true
-				}
-			}
-		}
-	}
-	return pos, pushed
-}
-
-// exitBox returns the shortest way out of a block's box at origin for the box lo..hi:
-// the axis and the signed distance, or 0 when lo..hi is not inside it on all three axes
-// or the way out is deeper than depenetrateLimit.
-func exitBox(lo, hi, origin mgl32.Vec3, box registry.Box) (int, float32) {
-	best, by := 0, float32(0)
-	for n := range 3 {
-		up := origin[n] + box[n+3] - lo[n]
-		down := hi[n] - (origin[n] + box[n])
-		if up <= clipSkin || down <= clipSkin {
-			return 0, 0
-		}
-		d := up
-		if down < up {
-			d = -down
-		}
-		if n == 0 || abs32(d) < abs32(by) {
-			best, by = n, d
-		}
-	}
-	if abs32(by) > depenetrateLimit {
-		return 0, 0
-	}
-	return best, by
-}
-
 // clip returns how far of d the item's box can move along axis before it
 // hits a block. A block not loaded stops it.
 func (i *ItemActor) clip(r *world.Region, pos mgl32.Vec3, axis int, d float32) float32 {
-	return i.s.clipMove(r, pos, itemHalfSize, axis, d)
-}
-
-// clipMove returns how far of d a box half across around pos can move along axis before
-// it hits a block. A block not loaded stops it.
-func (s *Host) clipMove(r *world.Region, pos mgl32.Vec3, half float32, axis int, d float32) float32 {
-	if d == 0 {
-		return 0
-	}
-	lo := mgl32.Vec3{pos[0] - half, pos[1] - half, pos[2] - half}
-	hi := mgl32.Vec3{pos[0] + half, pos[1] + half, pos[2] + half}
-	return s.clipSweep(r, lo, hi, axis, d)
-}
-
-// clipSweep returns how far of d the box from lo to hi can move along axis before it hits
-// a block. A block not loaded stops it. It looks one block lower than the box too: a
-// fence's, wall's or fence gate's box is 1.5 high and reaches into the block above it.
-func (s *Host) clipSweep(r *world.Region, lo, hi mgl32.Vec3, axis int, d float32) float32 {
-	sweepLo, sweepHi := lo, hi
-	if d < 0 {
-		sweepLo[axis] += d
-	} else {
-		sweepHi[axis] += d
-	}
-	var cc world.ChunkCache
-	for x := itemFloor(sweepLo[0]); x <= itemFloor(sweepHi[0]); x++ {
-		for y := itemFloor(sweepLo[1]) - 1; y <= itemFloor(sweepHi[1]); y++ {
-			for z := itemFloor(sweepLo[2]); z <= itemFloor(sweepHi[2]); z++ {
-				b, ok := r.CachedBlock(&cc, cube.Pos{x, y, z}, 0)
-				if !ok {
-					return 0
-				}
-				origin := mgl32.Vec3{float32(x), float32(y), float32(z)}
-				for _, box := range s.boxesFor(r, cube.Pos{x, y, z}, b, lo, hi) {
-					d = clipBox(lo, hi, origin, box, axis, d)
-				}
-			}
-		}
-	}
-	return d
-}
-
-// clipSkin is how far a box may overlap a block's box and still count as touching it.
-// Entities keep their centre, so the box worked out from it is off by float32 rounding:
-// TNT lit on a block with its top at y=64 has feet at 63.999996, inside the block,
-// which would then not stop it and it fell through.
-const clipSkin = 1e-3
-
-// clipBox shortens d if the box lo..hi moving along axis hits box, a block's
-// collision box at origin. A box it is already inside, by more than clipSkin, does
-// not stop it.
-func clipBox(lo, hi, origin mgl32.Vec3, box registry.Box, axis int, d float32) float32 {
-	for n := range 3 {
-		if n != axis && (hi[n] <= origin[n]+box[n]+clipSkin || lo[n] >= origin[n]+box[n+3]-clipSkin) {
-			return d
-		}
-	}
-	if d > 0 {
-		if gap := origin[axis] + box[axis] - hi[axis]; gap >= -clipSkin && gap < d {
-			return max(gap, 0)
-		}
-		return d
-	}
-	if gap := origin[axis] + box[axis+3] - lo[axis]; gap <= clipSkin && gap > d {
-		return min(gap, 0)
-	}
-	return d
+	return i.s.shapes().SweepCube(r, pos, itemHalfSize, axis, d)
 }
 
 func itemFloor(f float32) int { return int(math.Floor(float64(f))) }

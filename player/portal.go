@@ -6,6 +6,7 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 
+	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/game/portal"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
@@ -88,6 +89,9 @@ func (s *Host) dimension(id mcdb.Dimension) *world.Dimension {
 	}
 	return nil
 }
+
+// shapes answers which boxes blocks have for what moves in this world.
+func (s *Host) shapes() shape.Shapes { return shape.Shapes{Blocks: s.reg.Blocks, End: s.end} }
 
 // dimensionID is BDS's number of an open dimension.
 func (s *Host) dimensionID(d *world.Dimension) int32 {

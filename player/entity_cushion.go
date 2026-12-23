@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/game/ride"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
@@ -197,7 +198,7 @@ func (c *Cushion) resting(r *world.Region) bool {
 	for _, box := range props.CollisionAt(at[0], at[2]) {
 		bLo := base.Add(mgl32.Vec3{box[0], box[1], box[2]})
 		bHi := base.Add(mgl32.Vec3{box[3], box[4], box[5]})
-		if overlaps(lo, hi, bLo, bHi) {
+		if shape.Overlaps(lo, hi, bLo, bHi) {
 			held = true
 			break
 		}
@@ -305,7 +306,7 @@ func (p *Player) placeCushion(r *world.Region, clicked cube.Pos, face int32, cli
 		oLo, oHi := cushionBox(e.Position())
 		under := point[0] >= oLo[0] && point[0] <= oHi[0] && point[2] >= oLo[2] && point[2] <= oHi[2] &&
 			point[1]+cushionClick >= oLo[1] && point[1]-cushionClick <= oHi[1]
-		if under || overlaps(lo, hi, oLo, oHi) {
+		if under || shape.Overlaps(lo, hi, oLo, oHi) {
 			return false
 		}
 	}

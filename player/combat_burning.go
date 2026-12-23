@@ -4,6 +4,7 @@ import (
 	"math"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
@@ -47,8 +48,6 @@ const (
 	burnDamage = 1
 	// immuneBurnOut is how fast fire goes out on something fire does not hurt.
 	immuneBurnOut = 4
-	// insideShrink is how far BDS shrinks a box before looking at the blocks inside it.
-	insideShrink = 0.001
 	// liquidLevels is how many heights a liquid has; a source stands one short of a full
 	// block.
 	liquidLevels = 9
@@ -76,7 +75,7 @@ func (c burnContact) burning() bool { return c.fire > 0 || c.lavaBurn }
 // blocks inside the box.
 func (s *Host) touching(r *world.Region, lo, hi mgl32.Vec3) burnContact {
 	var c burnContact
-	shrink := mgl32.Vec3{insideShrink, insideShrink, insideShrink}
+	shrink := mgl32.Vec3{shape.InsideShrink, shape.InsideShrink, shape.InsideShrink}
 	lo, hi = lo.Add(shrink), hi.Sub(shrink)
 	from, to := world.BlockAt(lo), world.BlockAt(hi)
 	blocks := s.reg.Blocks

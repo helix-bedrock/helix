@@ -249,7 +249,7 @@ func (f *FallingBlock) tick(e *world.Entity) {
 
 // move applies gravity and moves through the blocks' collision boxes. It reports whether
 // it stands on something.
-// think works out the fall through the blocks (see host_clip_steps.go).
+// think works out the fall through the blocks (see thought).
 func (f *FallingBlock) think(e *world.Entity) {
 	r := e.Region()
 	if r == nil || f.gone || f.landed {
@@ -259,12 +259,12 @@ func (f *FallingBlock) think(e *world.Entity) {
 	if f.inWeb {
 		// A cobweb scales the move and stops the block after it, as it does a mob.
 		step := mgl32.Vec3{f.vel[0] * webSlowSide, f.vel[1] * webSlowDown, f.vel[2] * webSlowSide}
-		pos, hitY := f.s.clipSteps(r, e.Position(), fallingHalf, &step)
+		pos, hitY := f.s.shapes().Steps(r, e.Position(), fallingHalf, &step)
 		f.next = thought{pos: pos, hitY: hitY, ok: true}
 		f.stopAfter = true
 		return
 	}
-	pos, hitY := f.s.clipSteps(r, e.Position(), fallingHalf, &f.vel)
+	pos, hitY := f.s.shapes().Steps(r, e.Position(), fallingHalf, &f.vel)
 	f.next = thought{pos: pos, hitY: hitY, ok: true}
 }
 
@@ -415,4 +415,23 @@ func (s *Host) loadFallingBlock(r *world.Region, at mcdb.ChunkPos, saved chunk.E
 	f.time = int32(t)
 	f.entity = r.AddLoadedEntity(at, f.config(saved.ID, s.runtimeIDs.Add(1), mgl32.Vec3{pos[0], pos[1], pos[2]}, rot))
 	return true
+}
+
+// Entities that move by physics work their move out in their think step (EntityConfig.Think),
+// which in a crowded region runs on idle cores while other entities think: only block reads
+// and their own fields. Input then applies the move and does everything that touches the
+// world or other entities, one entity at a time in the region's order (EntityConfig.Input). An entity
+// added during this tick's Input phase had no think step and works its move out in Input.
+
+// thought is a move worked out in an entity's think step, applied in its Input.
+type thought struct {
+	pos  mgl32.Vec3
+	hitY bool
+	ok   bool
+	// lava is an XP orb thrown up by lava, whose fizz is played in Input.
+	lava bool
+	// rest is an item resting on the ground, which does not move this tick.
+	rest bool
+	// inWater is an item in water, which puts out its fire.
+	inWater bool
 }

@@ -5,6 +5,7 @@ import (
 	"math/rand/v2"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/mob"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
@@ -425,7 +426,7 @@ func (s *Host) buildOver(b uint32) bool {
 func (s *Host) entityIn(r *world.Region, lo, hi mgl32.Vec3) bool {
 	for _, e := range r.AppendEntitiesIn(nil, lo[0]-1, lo[2]-1, hi[0]+1, hi[2]+1) {
 		elo, ehi, _, ok := s.EntityBox(e)
-		if ok && overlaps(lo, hi, elo, ehi) {
+		if ok && shape.Overlaps(lo, hi, elo, ehi) {
 			return true
 		}
 	}

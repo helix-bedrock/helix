@@ -4,6 +4,7 @@ import (
 	"math"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 
@@ -31,7 +32,7 @@ func (s *Host) llamaLanded(r *world.Region, l Living, feet mgl32.Vec3, distance 
 	if damage <= 0 {
 		return
 	}
-	if below, ok := r.Block(standingOn(feet), 0); ok && s.reg.Blocks.Name(below) != blockname.Air {
+	if below, ok := r.Block(shape.StandingOn(feet), 0); ok && s.reg.Blocks.Name(below) != blockname.Air {
 		playSound(r, world.BlockAt(feet), s.blockSound(packet.SoundEventStep, feet, below).by(typ), nil)
 	}
 	if distance >= llamaFallHurt && s.fallHurts() {

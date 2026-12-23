@@ -7,6 +7,7 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 
 	"github.com/helix-bedrock/helix-data/blockname"
+	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/game/ride"
 	"github.com/helix-bedrock/helix/mob"
 	"github.com/helix-bedrock/helix/world"
@@ -353,7 +354,7 @@ func (m *Minecart) tick(e *world.Entity) {
 }
 
 // preTick is BDS's preNormalTick: the hurt counters, gravity, and slowing down on a rail.
-// think works out the cart's move along the rails or through the blocks (see host_clip_steps.go):
+// think works out the cart's move along the rails or through the blocks (see thought):
 // gravity, the rail's slow down, speed and boost, and the collision. It reads its riders,
 // who do not change while entities think.
 func (m *Minecart) think(e *world.Entity) {
@@ -490,7 +491,7 @@ func (m *Minecart) pickUpAround(r *world.Region, lo, hi mgl32.Vec3) {
 			continue
 		}
 		iLo, iHi, _, _ := m.s.EntityBox(o)
-		if !overlaps(lo, hi, iLo, iHi) {
+		if !shape.Overlaps(lo, hi, iLo, iHi) {
 			continue
 		}
 		left := m.chest.Inventory(r).AddItem(i.stack)

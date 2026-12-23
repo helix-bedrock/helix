@@ -2,6 +2,7 @@ package player
 
 import (
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
@@ -68,7 +69,7 @@ func (p *Player) breathCloudAt(r *world.Region, at mgl32.Vec3) *AreaEffectCloud 
 		}
 		radius := c.currentRadius(max(r.CurrentTick()-c.spawnTick, 0))
 		pos := e.Position()
-		if !overlaps(lo, hi, mgl32.Vec3{pos[0] - radius, pos[1], pos[2] - radius}, mgl32.Vec3{pos[0] + radius, pos[1] + cloudHeight, pos[2] + radius}) {
+		if !shape.Overlaps(lo, hi, mgl32.Vec3{pos[0] - radius, pos[1], pos[2] - radius}, mgl32.Vec3{pos[0] + radius, pos[1] + cloudHeight, pos[2] + radius}) {
 			continue
 		}
 		dx, dz := at[0]-pos[0], at[2]-pos[2]

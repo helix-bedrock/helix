@@ -8,6 +8,7 @@ import (
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/entity/physics"
 	"github.com/helix-bedrock/helix-data/statename"
+	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/game/daytime"
 	"github.com/helix-bedrock/helix/mob"
 	"github.com/helix-bedrock/helix/server/registry"
@@ -43,7 +44,7 @@ func (s *Host) Mob(r *world.Region, id behavior.ID) *mob.Mob {
 
 // Boxes are the block's collision boxes at pos.
 func (s *Host) Boxes(r *world.Region, pos cube.Pos, b uint32) []registry.Box {
-	return s.boxesAt(r, pos, b)
+	return s.shapes().At(r, pos, b)
 }
 
 // BoxesFor are the collision boxes the block has for the mob m: a mob stands on scaffolding,
@@ -53,11 +54,11 @@ func (s *Host) BoxesFor(r *world.Region, pos cube.Pos, b uint32, m *mob.Mob) []r
 		return props.CollisionAt(pos[0], pos[2])
 	}
 	box := m.Box()
-	return s.boxesAsked(r, pos, b, &shapeAsker{
-		lo: mgl32.Vec3{box.Min.X, box.Min.Y, box.Min.Z}, hi: mgl32.Vec3{box.Max.X, box.Max.Y, box.Max.Z},
-		fallDistance: m.FallDistance(), descending: m.Flag(physics.FlagDescendThroughBlk),
-		standsOnPowderSnow: m.WalksOnPowderSnow(),
-		riding:             m.Vehicle() != behavior.NoID, carrying: len(m.Riders()) > 0,
+	return s.shapes().ForMover(r, pos, b, &shape.Mover{
+		Lo: mgl32.Vec3{box.Min.X, box.Min.Y, box.Min.Z}, Hi: mgl32.Vec3{box.Max.X, box.Max.Y, box.Max.Z},
+		FallDistance: m.FallDistance(), Descending: m.Flag(physics.FlagDescendThroughBlk),
+		StandsOnPowderSnow: m.WalksOnPowderSnow(),
+		Riding:             m.Vehicle() != behavior.NoID, Carrying: len(m.Riders()) > 0,
 	})
 }
 

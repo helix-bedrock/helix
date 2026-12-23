@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/circuit"
 
 	"github.com/helix-bedrock/helix/server/registry"
@@ -59,7 +60,7 @@ func (c *Chest) shulkerCanOpen(r *world.Region, pos cube.Pos) bool {
 				if !ok {
 					continue
 				}
-				for _, box := range c.s.boxesAt(r, b, block) {
+				for _, box := range c.s.shapes().At(r, b, block) {
 					if shulkerLidHits(box, float32(x-at[0]), float32(y-at[1]), float32(z-at[2])) {
 						return false
 					}
@@ -95,7 +96,7 @@ func (c *Chest) shulkerPush(r *world.Region, pos cube.Pos, lid float32) {
 	c.pushed = r.AppendEntitiesIn(c.pushed[:0], qLo[0]-1, qLo[2]-1, qHi[0]+1, qHi[2]+1)
 	for _, e := range c.pushed {
 		eLo, eHi, _, ok := c.s.PistonBox(e)
-		if !ok || !overlaps(qLo, qHi, eLo, eHi) {
+		if !ok || !shape.Overlaps(qLo, qHi, eLo, eHi) {
 			continue
 		}
 		var by mgl32.Vec3

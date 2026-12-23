@@ -7,6 +7,7 @@ import (
 	"github.com/helix-bedrock/entity/path"
 	"github.com/helix-bedrock/entity/physics"
 	"github.com/helix-bedrock/helix-data/data"
+	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/server/registry"
 
 	"github.com/helix-bedrock/helix-data/blockname"
@@ -241,24 +242,9 @@ func visualTop(name string, s map[string]any, top float32) float32 {
 	return 1
 }
 
-// Restitution is how bouncy the block called name (without its namespace) is: the share of its
-// falling speed what lands on it gets back upward, 0 for none, -1 for one that stops any bounce.
-func Restitution(name string) float32 {
-	if name == "slime" {
-		return 1
-	}
-	if name == "honey_block" {
-		// BDS's honey bounciness: -1, no bounce at all.
-		return -1
-	}
-	if strings.HasSuffix(name, "_bed") || name == "bed" {
-		return bedRestitution
-	}
-	return 0
-}
-
-// bedRestitution is a bed's bounciness, measured on BDS 1.26.70.
-const bedRestitution = 0.75
+// Restitution is how bouncy the block called name (without its namespace) is: see
+// shape.Restitution.
+func Restitution(name string) float32 { return shape.Restitution(name) }
 
 // kindOf is the pathfinder's special blocks.
 func kindOf(name string) path.Kind {

@@ -203,7 +203,7 @@ func (b rideBlocks) Boxes(pos cube.Pos) []registry.Box {
 	if !ok {
 		return []registry.Box{{0, 0, 0, 1, 1, 1}}
 	}
-	return b.s.boxesAt(b.r, pos, s)
+	return b.s.shapes().At(b.r, pos, s)
 }
 
 // PassThrough is ignoredExitCollisionBlock: open doors, trapdoors and gates, scaffolding

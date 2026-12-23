@@ -71,6 +71,10 @@ type EndGateway struct {
 	holdLeft int32
 }
 
+// IsEndGateway marks the gateway for the collision boxes (block/shape): one without its block
+// entity has none.
+func (*EndGateway) IsEndGateway() {}
+
 // gatewayTrip is an entity waiting for its exit chunk to load.
 type gatewayTrip struct {
 	// e is the entity; feet where its feet go.

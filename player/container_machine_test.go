@@ -14,7 +14,7 @@ import (
 )
 
 // machineWorld is an apiWorld where blocks make their block entities.
-func machineWorld(t *testing.T) (*Player, *world.Dimension) {
+func machineWorld(t testing.TB) (*Player, *world.Dimension) {
 	t.Helper()
 	return machineWorldOf(t, func(*Setup) {})
 }
@@ -46,7 +46,7 @@ func freeze(d *world.Dimension) { d.Scheduler().Freeze() }
 
 // waitRegion runs cond on the region owning chunk 0,0 in every one of its ticks until it holds,
 // with the world sprinting (regiontest.Wait). cond may end the test (Fatal).
-func waitRegion(t *testing.T, d *world.Dimension, cond func(r *world.Region) bool) {
+func waitRegion(t testing.TB, d *world.Dimension, cond func(r *world.Region) bool) {
 	t.Helper()
 	regiontest.Wait(t, d, mcdb.ChunkPos{}, cond)
 }
@@ -63,7 +63,7 @@ func waitZone(t *testing.T, v *world.Viewer) {
 }
 
 // setNamed places the block with these states.
-func setNamed(t *testing.T, p *Player, r *world.Region, pos cube.Pos, name string, states map[string]any) {
+func setNamed(t testing.TB, p *Player, r *world.Region, pos cube.Pos, name string, states map[string]any) {
 	t.Helper()
 	blocks := p.s.reg.Blocks
 	id, ok := blocks.Block(name)
@@ -418,7 +418,7 @@ func TestItemPushedOffStairStep(t *testing.T) {
 	}{{1, 1.625}, {0, 1.375}} {
 		onRegion(d, func(r *world.Region) {
 			setNamed(t, p, r, at, "minecraft:stone_stairs", map[string]any{"weirdo_direction": c.weirdo, "upside_down_bit": uint8(0)})
-			got, pushed := p.s.depenetrate(r, mgl32.Vec3{1.5, 69.6, 1.5}, itemHalfSize)
+			got, pushed := p.s.shapes().Depenetrate(r, mgl32.Vec3{1.5, 69.6, 1.5}, itemHalfSize)
 			if !pushed[0] || !pushed[1] || abs32(got[0]-c.wantX) > 1e-4 || abs32(got[1]-69.625) > 1e-4 || got[2] != 1.5 {
 				t.Errorf("weirdo %d: at %v, pushed %v", c.weirdo, got, pushed)
 			}

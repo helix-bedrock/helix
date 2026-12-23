@@ -409,7 +409,7 @@ func (t *Projectile) hatch(r *world.Region, pos mgl32.Vec3) {
 	}
 	at := world.BlockAt(pos)
 	if b, ok := r.Block(at, 0); ok {
-		if lo, hi, has := boxBounds(t.s.boxesAt(r, at, b)); has && lo[1] < hi[1] {
+		if lo, hi, has := boxBounds(t.s.shapes().At(r, at, b)); has && lo[1] < hi[1] {
 			pos[1] = float32(at[1]) + hi[1]
 		}
 	}

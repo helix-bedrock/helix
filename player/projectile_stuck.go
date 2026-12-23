@@ -7,6 +7,7 @@ import (
 
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/entityname"
+	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
@@ -59,7 +60,7 @@ func (t *Projectile) tickStuck(r *world.Region, e *world.Entity) {
 			continue
 		}
 		lo, hi, has := p.BlastBox()
-		if has && overlaps(pos, pos, lo.Sub(arrowTouchReach), hi.Add(arrowTouchReach)) && t.pickedUpBy(r, e, p) {
+		if has && shape.Overlaps(pos, pos, lo.Sub(arrowTouchReach), hi.Add(arrowTouchReach)) && t.pickedUpBy(r, e, p) {
 			return
 		}
 	}
@@ -67,7 +68,7 @@ func (t *Projectile) tickStuck(r *world.Region, e *world.Entity) {
 
 // insideHoney slows it once for each honey block its box is in, as BDS does for every actor
 // out of water: each keeps honeyKeep of the sideways speed and holds the fall at
-// honeyMaxFall. The cells are found from the box shrunk by insideShrink, so a box that only
+// honeyMaxFall. The cells are found from the box shrunk by shape.InsideShrink, so a box that only
 // touches a honey block is not in it; honey's own narrower shape is not looked at, so a
 // pearl flying through the rim its shape leaves free is slowed too.
 func (t *Projectile) insideHoney(r *world.Region, e *world.Entity) {
@@ -75,7 +76,7 @@ func (t *Projectile) insideHoney(r *world.Region, e *world.Entity) {
 		return
 	}
 	lo, hi := t.box(e)
-	shrink := mgl32.Vec3{insideShrink, insideShrink, insideShrink}
+	shrink := mgl32.Vec3{shape.InsideShrink, shape.InsideShrink, shape.InsideShrink}
 	from, to := world.BlockAt(lo.Add(shrink)), world.BlockAt(hi.Sub(shrink))
 	for x := from[0]; x <= to[0]; x++ {
 		for y := from[1]; y <= to[1]; y++ {
@@ -93,11 +94,11 @@ func (t *Projectile) insideHoney(r *world.Region, e *world.Entity) {
 }
 
 // insideSlowing sets slow for each cobweb and powder snow block its box, shrunk by
-// insideShrink, is in, as BDS's entity inside step does for every actor: the first sets
+// shape.InsideShrink, is in, as BDS's entity inside step does for every actor: the first sets
 // its slowdown, the next lowers it to the smaller of the two on each axis.
 func (t *Projectile) insideSlowing(r *world.Region, e *world.Entity) {
 	lo, hi := t.box(e)
-	shrink := mgl32.Vec3{insideShrink, insideShrink, insideShrink}
+	shrink := mgl32.Vec3{shape.InsideShrink, shape.InsideShrink, shape.InsideShrink}
 	from, to := world.BlockAt(lo.Add(shrink)), world.BlockAt(hi.Sub(shrink))
 	for x := from[0]; x <= to[0]; x++ {
 		for y := from[1]; y <= to[1]; y++ {
@@ -190,7 +191,7 @@ func (t *Projectile) heldIn(r *world.Region, at cube.Pos, pos mgl32.Vec3) bool {
 	if !ok {
 		return false
 	}
-	for _, box := range t.s.boxesAt(r, at, b) {
+	for _, box := range t.s.shapes().At(r, at, b) {
 		lo := mgl32.Vec3{float32(at[0]) + box[0], float32(at[1]) + box[1], float32(at[2]) + box[2]}
 		hi := mgl32.Vec3{float32(at[0]) + box[3], float32(at[1]) + box[4], float32(at[2]) + box[5]}
 		if insideBox(pos, lo, hi) {

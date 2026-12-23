@@ -103,7 +103,7 @@ func (s *Host) lookBlock(r *world.Region, from, dir mgl32.Vec3, reach float32) (
 			continue
 		}
 		base := mgl32.Vec3{float32(pos[0]), float32(pos[1]), float32(pos[2])}
-		boxes := s.boxesAt(r, pos, b)
+		boxes := s.shapes().At(r, pos, b)
 		if d, ok := nearestBox(from, dir, base, boxes, reach); ok {
 			return pos, b, d, true
 		}

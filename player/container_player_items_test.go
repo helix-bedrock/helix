@@ -13,7 +13,7 @@ import (
 
 // testPlayer is a creative player holding 64 emeralds in slot 2 and a
 // sword in slot 0, with vanilla's registry.
-func testPlayer(t *testing.T) *Player {
+func testPlayer(t testing.TB) *Player {
 	t.Helper()
 	reg := regtest.Vanilla(t)
 	s := &Host{redstone: circuit.NewSettings(circuit.DefaultConfig()), reg: reg, log: slog.New(slog.DiscardHandler), level: Level{GameMode: GameModeCreative}}

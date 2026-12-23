@@ -22,7 +22,7 @@ var sunkBoatDefinitions = []any{
 
 // poolWorld is a world with a 3 by 3 pool of still water 4 deep on the ground, walled with
 // stone, its floor at y.
-func poolWorld(t *testing.T) (*Player, *world.Dimension, int) {
+func poolWorld(t testing.TB) (*Player, *world.Dimension, int) {
 	t.Helper()
 	p, d := machineWorld(t)
 	ticket := d.KeepLoaded(world.Radius(0, 0, 2), true)
@@ -51,7 +51,7 @@ func poolWorld(t *testing.T) (*Player, *world.Dimension, int) {
 
 // loadSavedBoat loads a boat from saved data on the region, at feet, as a world or
 // structure load brings it back.
-func loadSavedBoat(t *testing.T, p *Player, d *world.Dimension, feet mgl32.Vec3, extra map[string]any) *Boat {
+func loadSavedBoat(t testing.TB, p *Player, d *world.Dimension, feet mgl32.Vec3, extra map[string]any) *Boat {
 	t.Helper()
 	pos := feet.Add(mgl32.Vec3{0, boatHeightOffset, 0})
 	data := map[string]any{

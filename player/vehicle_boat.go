@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/game/ride"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
@@ -611,7 +612,7 @@ func (p *Player) placeBoat(r *world.Region, clicked cube.Pos, face int32, click 
 			continue
 		}
 		eLo, eHi, _, known := p.s.EntityBox(e)
-		if known && overlaps(lo, hi, eLo, eHi) {
+		if known && shape.Overlaps(lo, hi, eLo, eHi) {
 			return false
 		}
 	}

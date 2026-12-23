@@ -8,6 +8,7 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix/block/blockuse"
 	"github.com/helix-bedrock/helix/block/fall"
+	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
@@ -446,7 +447,7 @@ func (p *Player) pendingIn(lo, hi mgl32.Vec3, box func(e *world.Entity) (lo, hi 
 		} else {
 			eLo, eHi, _, ok = p.s.EntityBox(e)
 		}
-		if ok && overlaps(lo, hi, eLo, eHi) {
+		if ok && shape.Overlaps(lo, hi, eLo, eHi) {
 			hit = true
 		}
 	}

@@ -450,7 +450,7 @@ func (h *FishingHook) flyOrFish(r *world.Region, pos mgl32.Vec3) mgl32.Vec3 {
 // (stuckIn), and once that block has no box the hook flies again. As on BDS 1.26.70.
 func (h *FishingHook) tickGround(r *world.Region) {
 	h.s.stuckIn(r, h.groundAt)
-	if b, ok := r.Block(h.groundAt, 0); ok && len(h.s.boxesAt(r, h.groundAt, b)) == 0 {
+	if b, ok := r.Block(h.groundAt, 0); ok && len(h.s.shapes().At(r, h.groundAt, b)) == 0 {
 		h.inGround = false
 	}
 }
@@ -620,7 +620,7 @@ func (h *FishingHook) move(r *world.Region, pos mgl32.Vec3) mgl32.Vec3 {
 	h.onGround, h.against = false, false
 	for _, axis := range [...]int{1, 0, 2} {
 		lo, hi := hookBox(pos)
-		d := h.s.clipSweep(r, lo, hi, axis, h.vel[axis])
+		d := h.s.shapes().Sweep(r, lo, hi, axis, h.vel[axis])
 		if d != h.vel[axis] {
 			if axis == 1 {
 				h.onGround = h.vel[1] < 0

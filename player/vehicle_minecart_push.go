@@ -5,6 +5,7 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 
+	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
 )
@@ -25,7 +26,7 @@ func (m *Minecart) pushes(r *world.Region, e *world.Entity, pos mgl32.Vec3) {
 				continue
 			}
 			pLo, pHi, _, ok := m.s.EntityBox(o)
-			if !ok || !overlaps(lo.Sub(mgl32.Vec3{cartPushReach, 0, cartPushReach}), hi.Add(mgl32.Vec3{cartPushReach, 0, cartPushReach}), pLo, pHi) {
+			if !ok || !shape.Overlaps(lo.Sub(mgl32.Vec3{cartPushReach, 0, cartPushReach}), hi.Add(mgl32.Vec3{cartPushReach, 0, cartPushReach}), pLo, pHi) {
 				continue
 			}
 			at := o.Position()
@@ -34,7 +35,7 @@ func (m *Minecart) pushes(r *world.Region, e *world.Entity, pos mgl32.Vec3) {
 			}
 		case *Minecart:
 			oLo, oHi := cartBox(o.Position())
-			if owner.gone || !overlaps(lo.Sub(along), hi.Add(along), oLo, oHi) {
+			if owner.gone || !shape.Overlaps(lo.Sub(along), hi.Add(along), oLo, oHi) {
 				continue
 			}
 			owner.pushedBy(m, pos)
@@ -60,10 +61,6 @@ func (m *Minecart) pushAlong(r *world.Region, pos mgl32.Vec3) mgl32.Vec3 {
 		return mgl32.Vec3{0, 0, cartPushAlong}
 	}
 	return mgl32.Vec3{}
-}
-
-func overlaps(aLo, aHi, bLo, bHi mgl32.Vec3) bool {
-	return aHi[0] > bLo[0] && aLo[0] < bHi[0] && aHi[1] > bLo[1] && aLo[1] < bHi[1] && aHi[2] > bLo[2] && aLo[2] < bHi[2]
 }
 
 // cartPushVec is the legacy_minecart push between two positions: BDS's direction, scaled

@@ -533,7 +533,7 @@ func (t *Projectile) fly(r *world.Region, e *world.Entity) {
 	t.vel = t.vel.Mul(inertia)
 	t.vel[1] -= t.spec.Gravity
 	lo, hi := t.box(e)
-	t.vel[1], _ = t.s.bubblePush(r, lo, hi, t.vel[1])
+	t.vel[1], _ = t.s.shapes().BubblePush(r, lo, hi, t.vel[1])
 	t.insideHoney(r, e)
 	if t.loose {
 		t.loose = false
@@ -580,7 +580,7 @@ func (s *Host) inWater(r *world.Region, pos mgl32.Vec3) bool {
 	if !ok {
 		return false
 	}
-	if _, column := s.bubbleColumn(b); column {
+	if _, column := s.shapes().BubbleColumn(b); column {
 		return true
 	}
 	return s.reg.Blocks.Name(b) == blockname.Water || s.reg.Blocks.Name(b) == blockname.FlowingWater
@@ -589,7 +589,7 @@ func (s *Host) inWater(r *world.Region, pos mgl32.Vec3) bool {
 // checkSeparated is BDS's look for its owner: once its path grown by a block holds no part
 // of its owner, it may hit its owner.
 // think does the costly part of finding what this tick's flight hits: the search through
-// blocks, and which entities near its path it may hit at all (see host_clip_steps.go). Which of those
+// blocks, and which entities near its path it may hit at all (see thought). Which of those
 // it hits is decided in its Flight, where the others are by then.
 func (t *Projectile) think(e *world.Entity) {
 	r := e.Region()

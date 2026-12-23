@@ -136,7 +136,6 @@ file-min player/mob_limitedlife.go 38
 file-min player/mob_llamafall.go 40
 file-min player/player_anchorpace.go 68
 file-min player/player_badinput.go 77
-file-min player/player_bubblecolumn.go 63
 file-min player/player_deathpos.go 76
 file-min player/player_definition.go 27
 file-min player/player_gamerules.go 68

@@ -8,6 +8,7 @@ import (
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix-data/itemname"
+	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
@@ -306,7 +307,7 @@ func (t *Projectile) splash(r *world.Region, e *world.Entity, hit projectileHit)
 			continue
 		}
 		boxLo, boxHi, has := target.BlastBox()
-		if !has || !overlaps(lo, hi, boxLo, boxHi) {
+		if !has || !shape.Overlaps(lo, hi, boxLo, boxHi) {
 			continue
 		}
 		near := clampToBox(hit.pos, boxLo.Sub(grow), boxHi.Add(grow))

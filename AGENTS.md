@@ -46,7 +46,8 @@ file you touch before changing it, and update its entry when behaviour changes.
   same way, and put a small addition in the file that has the topic.
 - `block/`: each block family's own behaviour: `liquid`, `fall`, `fire`, `farm`,
   `drip`, `connect`, `attach`, `blockuse`, `copper`, `frostedice`, `egg`
-  (turtle egg, sniffer egg, dried ghast).
+  (turtle egg, sniffer egg, dried ghast), `sculk` (sculk spread), `shape` (collision boxes,
+  moving a box through blocks, bounce, bubble columns).
 - `game/`: game-wide systems: `daytime`, `weather`, `village`, `loot`,
   `crafting`, `portal`, `direction`, `effect` (mob effects), `gamerule`,
   `mobevent`, `ride` (seats and riders), `scoreboard`, `tickingarea`, `structure`

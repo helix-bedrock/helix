@@ -7,6 +7,7 @@ import (
 
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/statename"
+	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
@@ -165,9 +166,9 @@ func (m *Minecart) moveBy(r *world.Region, pos, step mgl32.Vec3) mgl32.Vec3 {
 	hitY := false
 	m.stacked, m.stackedAt = appendStacked(r, m.entity, m.stacked, m.stackedAt, lo, hi)
 	for _, axis := range [...]int{1, 0, 2} {
-		d := m.s.clipSweep(r, lo, hi, axis, step[axis])
+		d := m.s.shapes().Sweep(r, lo, hi, axis, step[axis])
 		for _, o := range m.stackedAt {
-			d = clipBox(lo, hi, o.at, o.box, axis, d)
+			d = shape.Clip(lo, hi, o.at, o.box, axis, d)
 		}
 		if d != step[axis] {
 			m.vel[axis] = 0
@@ -181,7 +182,7 @@ func (m *Minecart) moveBy(r *world.Region, pos, step mgl32.Vec3) mgl32.Vec3 {
 	}
 	m.onGround = hitY && step[1] < 0
 	if m.onGround {
-		m.vel[1] = m.s.landingBounce(r, mgl32.Vec3{pos[0], lo[1], pos[2]}, step[1]) * cartBounceKeep
+		m.vel[1] = m.s.shapes().Bounce(r, mgl32.Vec3{pos[0], lo[1], pos[2]}, step[1]) * cartBounceKeep
 	}
 	return pos
 }

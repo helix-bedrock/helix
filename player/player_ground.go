@@ -44,7 +44,7 @@ func (p *Player) groundUnder(r *world.Region, eyes mgl32.Vec3) bool {
 					// An unloaded block under the player is not the client's fault.
 					return true
 				}
-				for _, box := range p.s.boxesFor(r, pos, b, lo, hi) {
+				for _, box := range p.s.shapes().ForBox(r, pos, b, lo, hi) {
 					top := float32(y) + box[4]
 					if top < feet[1]-groundBelow || top > feet[1]+groundAbove {
 						continue

@@ -6,6 +6,7 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/behavior"
+	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/game/effect"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
@@ -295,7 +296,7 @@ func (c *AreaEffectCloud) touchFound(e *world.Entity, lo, hi, pos mgl32.Vec3, ra
 			continue
 		}
 		boxLo, boxHi, has := target.BlastBox()
-		if !has || !overlaps(lo, hi, boxLo, boxHi) {
+		if !has || !shape.Overlaps(lo, hi, boxLo, boxHi) {
 			continue
 		}
 		uid := o.UniqueID()

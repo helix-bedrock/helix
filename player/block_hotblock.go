@@ -152,7 +152,7 @@ func (p *Player) standingOn(r *world.Region) cube.Pos {
 				if !ok {
 					continue
 				}
-				for _, bx := range p.s.boxesFor(r, pos, b, lo, hi) {
+				for _, bx := range p.s.shapes().ForBox(r, pos, b, lo, hi) {
 					minX, maxX := float32(x)+bx[0], float32(x)+bx[3]
 					minY, maxY := float32(yb)+bx[1], float32(yb)+bx[4]
 					minZ, maxZ := float32(z)+bx[2], float32(z)+bx[5]
