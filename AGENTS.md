@@ -49,7 +49,8 @@ file you touch before changing it, and update its entry when behaviour changes.
   (turtle egg, sniffer egg, dried ghast).
 - `game/`: game-wide systems: `daytime`, `weather`, `village`, `loot`,
   `crafting`, `portal`, `direction`, `effect` (mob effects), `gamerule`,
-  `mobevent`, `ride` (seats and riders), `scoreboard`, `tickingarea`.
+  `mobevent`, `ride` (seats and riders), `scoreboard`, `tickingarea`, `structure`
+  (how a placed structure turns, mirrors and keeps cells).
 - `server/`: plumbing: `network` (NetherNet/RakNet transports, login steps in
   BDS order), `registry` (boot `Setup`, frozen tables, `Vanilla` loads
   helix-data), `plugin` (who registered what), `task` (scheduler), `chat`,

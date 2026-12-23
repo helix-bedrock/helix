@@ -10,6 +10,7 @@ import (
 	"sync/atomic"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix/game/structure"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/chunk"
@@ -321,7 +322,7 @@ type structurePlacement struct {
 	// at is the placed box's lowest corner; size the placed box's size.
 	at   cube.Pos
 	size [3]int32
-	turn structureTurn
+	turn structure.Turn
 	o    StructureLoad
 	// ids are the turned block of each palette entry; ok false for one the registry lacks.
 	ids []uint32
@@ -345,8 +346,8 @@ func (s *Host) LoadStructureAt(r *world.Region, t *mcdb.StructureTemplate, at cu
 
 // newPlacement resolves the palette, turned, for a load.
 func (s *Host) newPlacement(t *mcdb.StructureTemplate, at cube.Pos, o StructureLoad) *structurePlacement {
-	turn := structureTurn{rotation: o.Rotation % 4, mirror: o.Mirror % 4}
-	pl := &structurePlacement{s: s, t: t, at: at, size: turn.placedSize(t.Size), turn: turn, o: o}
+	turn := structure.Turn{Rotation: o.Rotation % 4, Mirror: o.Mirror % 4}
+	pl := &structurePlacement{s: s, t: t, at: at, size: turn.PlacedSize(t.Size), turn: turn, o: o}
 	pl.ids, pl.ok = make([]uint32, len(t.Palette)), make([]bool, len(t.Palette))
 	for i, e := range t.Palette {
 		pl.ids[i], pl.ok[i] = s.turnedBlock(e, turn)
@@ -355,7 +356,7 @@ func (s *Host) newPlacement(t *mcdb.StructureTemplate, at cube.Pos, o StructureL
 	for x := range t.Size[0] {
 		for y := range t.Size[1] {
 			for z := range t.Size[2] {
-				px, py, pz := turn.cell(t.Size, x, y, z)
+				px, py, pz := turn.Cell(t.Size, x, y, z)
 				pl.cells[t.Index(x, y, z)] = [3]int32{px, py, pz}
 			}
 		}
@@ -365,18 +366,18 @@ func (s *Host) newPlacement(t *mcdb.StructureTemplate, at cube.Pos, o StructureL
 
 // turnedBlock is a palette entry's block after the turn; false for one the registry does not
 // know, even after upgrading an older save.
-func (s *Host) turnedBlock(e map[string]any, turn structureTurn) (uint32, bool) {
+func (s *Host) turnedBlock(e map[string]any, turn structure.Turn) (uint32, bool) {
 	blocks := s.reg.Blocks
 	id, err := chunk.BlockPaletteEncoding{Blocks: blocks, Upgrader: s.structures.upgrader()}.DecodeBlockState(e)
 	if err != nil {
 		return 0, false
 	}
-	if turn == (structureTurn{}) {
+	if turn == (structure.Turn{}) {
 		return id, true
 	}
 	name := blocks.Name(id)
 	states := maps.Clone(blocks.States(id))
-	turn.turnStates(name, states)
+	turn.States(name, states)
 	if next, ok := blocks.StateID(name, states); ok {
 		return next, true
 	}
@@ -442,7 +443,7 @@ func (pl *structurePlacement) cellIn(i, cx, cz, layer int32) (cube.Pos, bool) {
 	if int32(pos[0]>>4) != cx || int32(pos[2]>>4) != cz || (layer >= 0 && c[1] != layer) { //nolint:gosec // inside the world's edge
 		return pos, false
 	}
-	return pos, structureKeeps(pl.o.Integrity, pl.o.Seed, i)
+	return pos, structure.Keeps(pl.o.Integrity, pl.o.Seed, i)
 }
 
 // placeCell sets one cell as BDS places it, false when it left the world as it was: a void
@@ -479,7 +480,7 @@ func (pl *structurePlacement) placeCell(r *world.Region, i int32, pos cube.Pos) 
 		if be, ok := s.blockEntityMaker(r).Load(pos, saved); ok {
 			sb, isStructure := be.(*StructureBlock)
 			if isStructure {
-				pl.turn.structureBlock(sb)
+				turnStructureBlock(pl.turn, sb)
 			}
 			r.SetBlockEntity(pos, be)
 			if isStructure {
@@ -507,7 +508,7 @@ func (pl *structurePlacement) turnPair(saved map[string]any) {
 	if !okX || !okZ {
 		return
 	}
-	x, _, z = pl.turn.cell(pl.t.Size, x-pl.t.Origin[0], 0, z-pl.t.Origin[2])
+	x, _, z = pl.turn.Cell(pl.t.Size, x-pl.t.Origin[0], 0, z-pl.t.Origin[2])
 	saved[nbtkey.PairX], saved[nbtkey.PairZ] = int32(pl.at[0])+x, int32(pl.at[2])+z //nolint:gosec // block coordinates fit int32
 }
 
@@ -554,15 +555,15 @@ func (pl *structurePlacement) placeEntities(r *world.Region) {
 		if rot, ok := floats(saved[nbtkey.Rotation]); ok && len(rot) == 2 {
 			yaw, pitch = rot[0], rot[1]
 		}
-		e, yaw := pl.turn.entity(pl.t.Size, mgl32.Vec3{pos[0], pos[1], pos[2]}.Sub(origin), yaw)
+		e, yaw := pl.turn.Entity(pl.t.Size, mgl32.Vec3{pos[0], pos[1], pos[2]}.Sub(origin), yaw)
 		p := at.Add(e)
 		data := maps.Clone(saved)
 		id := pl.s.newUniqueID()
 		data[nbtkey.UniqueID] = id
 		data[nbtkey.Pos] = []float32{p[0], p[1], p[2]}
-		data[nbtkey.Rotation] = []float32{yaw, pl.turn.pitch(pitch)}
+		data[nbtkey.Rotation] = []float32{yaw, pl.turn.Pitch(pitch)}
 		if v, ok := floats(saved[nbtkey.Motion]); ok && len(v) == 3 {
-			v := pl.turn.motion(mgl32.Vec3{v[0], v[1], v[2]})
+			v := pl.turn.Motion(mgl32.Vec3{v[0], v[1], v[2]})
 			data[nbtkey.Motion] = []float32{v[0], v[1], v[2]}
 		}
 		cp := world.ChunkPos(int32(world.BlockAt(p)[0]), int32(world.BlockAt(p)[2])) //nolint:gosec // inside the world's edge
@@ -632,7 +633,7 @@ func (pl *structurePlacement) animationSteps() []animationStep {
 		return nil
 	}
 	for i := range pl.cells {
-		if !structureKeeps(pl.o.Integrity, pl.o.Seed, int32(i)) || pl.t.Layers[0][i] == mcdb.StructureVoid { //nolint:gosec // cells fit int32
+		if !structure.Keeps(pl.o.Integrity, pl.o.Seed, int32(i)) || pl.t.Layers[0][i] == mcdb.StructureVoid { //nolint:gosec // cells fit int32
 			continue
 		}
 		steps = append(steps, animationStep{tick: ceilDiv(int64(i+1)*total, n), layer: -1, cell: int32(i)}) //nolint:gosec // cells fit int32
@@ -707,3 +708,8 @@ func (s *Host) structureBlockLoad(r *world.Region, pos cube.Pos, sb *StructureBl
 		AnimationMode: sb.AnimationMode, AnimationTicks: int32(sb.AnimationSeconds * 20),
 	})
 }
+
+// StructureSeed is the seed a /structure seed argument names; see structure.Seed.
+//
+// Deprecated: use structure.Seed. Kept so plugins keep compiling until the old names go.
+func StructureSeed(s string) uint32 { return structure.Seed(s) }

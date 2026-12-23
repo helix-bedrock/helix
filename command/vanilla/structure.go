@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/helix-bedrock/helix/command"
+	"github.com/helix-bedrock/helix/game/structure"
 	"github.com/helix-bedrock/helix/player"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/world/cube"
@@ -353,7 +354,7 @@ func runStructureLoad(src command.Source, out *command.Output, a structureLoadAr
 	}
 	o.Seed = rand.Uint32() //nolint:gosec // integrity's pick, not a secret
 	if a.seed.Set && a.seed.Value != "" {
-		o.Seed = player.StructureSeed(a.seed.Value)
+		o.Seed = structure.Seed(a.seed.Value)
 	}
 	host := p.Host()
 	t, err := host.Structure(a.name)

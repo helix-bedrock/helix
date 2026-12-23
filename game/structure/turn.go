@@ -1,4 +1,4 @@
-package player
+package structure
 
 import (
 	"math"
@@ -15,45 +15,45 @@ import (
 // the mirror goes first, then the rotation, then the box's corner goes to the load position.
 // Cells and block states turn on whole cells, entities on their exact position.
 
-// structureTurn is a placement's rotation and mirror.
-type structureTurn struct {
-	// rotation is quarter turns clockwise seen from above, 0 to 3.
-	rotation uint8
-	// mirror is protocol.StructureMirrorNone, XAxis (flips north and south), ZAxis (flips
+// Turn is a placement's rotation and mirror.
+type Turn struct {
+	// Rotation is quarter turns clockwise seen from above, 0 to 3.
+	Rotation uint8
+	// Mirror is protocol.StructureMirrorNone, XAxis (flips north and south), ZAxis (flips
 	// east and west) or BothAxes.
-	mirror uint8
+	Mirror uint8
 }
 
-// mirrorsX reports whether the turn flips north and south (the z axis), BDS's mirror "x".
-func (t structureTurn) mirrorsX() bool {
-	return t.mirror == protocol.StructureMirrorXAxis || t.mirror == protocol.StructureMirrorBothAxes
+// MirrorsX reports whether the turn flips north and south (the z axis), BDS's mirror "x".
+func (t Turn) MirrorsX() bool {
+	return t.Mirror == protocol.StructureMirrorXAxis || t.Mirror == protocol.StructureMirrorBothAxes
 }
 
-// mirrorsZ reports whether the turn flips east and west (the x axis), BDS's mirror "z".
-func (t structureTurn) mirrorsZ() bool {
-	return t.mirror == protocol.StructureMirrorZAxis || t.mirror == protocol.StructureMirrorBothAxes
+// MirrorsZ reports whether the turn flips east and west (the x axis), BDS's mirror "z".
+func (t Turn) MirrorsZ() bool {
+	return t.Mirror == protocol.StructureMirrorZAxis || t.Mirror == protocol.StructureMirrorBothAxes
 }
 
-// placedSize is the size of the box a structure of size fills once turned: a quarter turn
+// PlacedSize is the size of the box a structure of size fills once turned: a quarter turn
 // swaps x and z.
-func (t structureTurn) placedSize(size [3]int32) [3]int32 {
-	if t.rotation%2 == 1 {
+func (t Turn) PlacedSize(size [3]int32) [3]int32 {
+	if t.Rotation%2 == 1 {
 		return [3]int32{size[2], size[1], size[0]}
 	}
 	return size
 }
 
-// cell is where the template cell x, y, z of a structure of size lands, from the placed
+// Cell is where the template cell x, y, z of a structure of size lands, from the placed
 // box's corner.
-func (t structureTurn) cell(size [3]int32, x, y, z int32) (int32, int32, int32) {
+func (t Turn) Cell(size [3]int32, x, y, z int32) (int32, int32, int32) {
 	px, pz := size[0]-1, size[2]-1
-	if t.mirrorsX() {
+	if t.MirrorsX() {
 		z = pz - z
 	}
-	if t.mirrorsZ() {
+	if t.MirrorsZ() {
 		x = px - x
 	}
-	switch t.rotation % 4 {
+	switch t.Rotation % 4 {
 	case 1:
 		x, z = pz-z, x
 	case 2:
@@ -64,12 +64,12 @@ func (t structureTurn) cell(size [3]int32, x, y, z int32) (int32, int32, int32) 
 	return x, y, z
 }
 
-// entity is where an entity at e from the template's corner lands, from the placed box's
+// Entity is where an entity at e from the template's corner lands, from the placed box's
 // corner, and its new yaw. Positions turn in whole sizes (not size-1), and the yaw takes
 // BDS's own mirror pairing (x: -yaw, z: 180-yaw, both: yaw+180), then 90 degrees a turn.
-func (t structureTurn) entity(size [3]int32, e mgl32.Vec3, yaw float32) (mgl32.Vec3, float32) {
+func (t Turn) Entity(size [3]int32, e mgl32.Vec3, yaw float32) (mgl32.Vec3, float32) {
 	sx, sz := float32(size[0]), float32(size[2])
-	switch t.mirror {
+	switch t.Mirror {
 	case protocol.StructureMirrorXAxis:
 		e[2] = sz - e[2]
 		yaw = -yaw
@@ -80,7 +80,7 @@ func (t structureTurn) entity(size [3]int32, e mgl32.Vec3, yaw float32) (mgl32.V
 		e[0], e[2] = sx-e[0], sz-e[2]
 		yaw += 180
 	}
-	switch t.rotation % 4 {
+	switch t.Rotation % 4 {
 	case 1:
 		e[0], e[2] = sz-e[2], e[0]
 	case 2:
@@ -88,28 +88,28 @@ func (t structureTurn) entity(size [3]int32, e mgl32.Vec3, yaw float32) (mgl32.V
 	case 3:
 		e[0], e[2] = e[2], sx-e[0]
 	}
-	yaw += 90 * float32(t.rotation%4)
+	yaw += 90 * float32(t.Rotation%4)
 	return e, wrapYaw(yaw)
 }
 
-// pitch is an entity's pitch after the turn: mirroring on one axis flips it, on both axes
+// Pitch is an entity's pitch after the turn: mirroring on one axis flips it, on both axes
 // it stays, as in BDS.
-func (t structureTurn) pitch(pitch float32) float32 {
-	if t.mirrorsX() != t.mirrorsZ() {
+func (t Turn) Pitch(pitch float32) float32 {
+	if t.MirrorsX() != t.MirrorsZ() {
 		return -pitch
 	}
 	return pitch
 }
 
-// motion is an entity's speed v after the turn.
-func (t structureTurn) motion(v mgl32.Vec3) mgl32.Vec3 {
-	if t.mirrorsX() {
+// Motion is an entity's speed v after the turn.
+func (t Turn) Motion(v mgl32.Vec3) mgl32.Vec3 {
+	if t.MirrorsX() {
 		v[2] = -v[2]
 	}
-	if t.mirrorsZ() {
+	if t.MirrorsZ() {
 		v[0] = -v[0]
 	}
-	switch t.rotation % 4 {
+	switch t.Rotation % 4 {
 	case 1:
 		v[0], v[2] = -v[2], v[0]
 	case 2:
@@ -120,37 +120,19 @@ func (t structureTurn) motion(v mgl32.Vec3) mgl32.Vec3 {
 	return v
 }
 
-// turned is a structure block's own rotation after the turn.
-func (t structureTurn) turned(rotation uint8) uint8 { return (rotation + t.rotation) % 4 }
+// Turned is a structure block's own rotation after the turn.
+func (t Turn) Turned(rotation uint8) uint8 { return (rotation + t.Rotation) % 4 }
 
-// mirrored is a structure block's own mirror after the turn: the two mirrors of an axis
+// Mirrored is a structure block's own mirror after the turn: the two mirrors of an axis
 // cancel out.
-func (t structureTurn) mirrored(mirror uint8) uint8 {
-	return mirror ^ t.mirror // the two axes are a bit each
+func (t Turn) Mirrored(mirror uint8) uint8 {
+	return mirror ^ t.Mirror // the two axes are a bit each
 }
 
-// corner is a box corner after the turn, x, y, z from the corner of the block it is
+// Corner is a box corner after the turn, x, y, z from the corner of the block it is
 // measured from. The block itself keeps its place.
-func (t structureTurn) corner(x, y, z int32) (int32, int32, int32) {
-	return t.cell([3]int32{2, 1, 2}, x, y, z)
-}
-
-// structureBlock turns a structure block placed by a structure: its own rotation and
-// mirror, and the box it saves or loads. Like BDS, only a saving block swaps its size; a
-// loading one swaps it by its rotation.
-func (t structureTurn) structureBlock(sb *StructureBlock) {
-	size := sb.Size
-	if sb.Mode == StructureModeLoad {
-		size = structureTurn{rotation: sb.Rotation}.placedSize(size)
-	}
-	o := sb.Offset
-	x0, y0, z0 := t.corner(o[0], o[1], o[2])
-	x1, y1, z1 := t.corner(o[0]+size[0], o[1]+size[1], o[2]+size[2])
-	sb.Offset = [3]int32{min(x0, x1), min(y0, y1), min(z0, z1)}
-	if sb.Mode == StructureModeSave {
-		sb.Size[0], sb.Size[2] = max(x0, x1)-sb.Offset[0], max(z0, z1)-sb.Offset[2]
-	}
-	sb.Rotation, sb.Mirror = t.turned(sb.Rotation), t.mirrored(sb.Mirror)
+func (t Turn) Corner(x, y, z int32) (int32, int32, int32) {
+	return t.Cell([3]int32{2, 1, 2}, x, y, z)
 }
 
 // wrapYaw holds a yaw to -180 up to (not including) 180 degrees.
@@ -162,10 +144,10 @@ func wrapYaw(yaw float32) float32 {
 	return float32(y - 180)
 }
 
-// turnStates turns a block's states as BDS does, in place: mirror first, then the
+// States turns a block's states as BDS does, in place: mirror first, then the
 // rotation. name is the block's name, for the few blocks whose states turn their own way.
 // States BDS does not turn stay as they are.
-func (t structureTurn) turnStates(name string, states map[string]any) {
+func (t Turn) States(name string, states map[string]any) {
 	door := strings.HasSuffix(name, "_door") || name == blockname.IronDoor
 	trapdoor := strings.HasSuffix(name, "trapdoor")
 	for key, v := range states {
@@ -174,7 +156,7 @@ func (t structureTurn) turnStates(name string, states map[string]any) {
 }
 
 // turnState is one state's value after the turn.
-func (t structureTurn) turnState(key string, v any, door, trapdoor bool) any {
+func (t Turn) turnState(key string, v any, door, trapdoor bool) any {
 	switch key {
 	case "facing_direction":
 		if n, ok := v.(int32); ok {
@@ -191,7 +173,7 @@ func (t structureTurn) turnState(key string, v any, door, trapdoor bool) any {
 		}
 		return t.turnString(s, cardinalCycle, cardinalMirrorX, cardinalMirrorZ)
 	case "door_hinge_bit":
-		if door && (t.mirror == protocol.StructureMirrorXAxis || t.mirror == protocol.StructureMirrorZAxis) {
+		if door && (t.Mirror == protocol.StructureMirrorXAxis || t.Mirror == protocol.StructureMirrorZAxis) {
 			if b, ok := v.(uint8); ok {
 				return 1 - b
 			}
@@ -210,7 +192,7 @@ func (t structureTurn) turnState(key string, v any, door, trapdoor bool) any {
 			return t.turnInt(n, eastWestCycle, eastWestMirrorX, eastWestMirrorZ)
 		}
 	case "pillar_axis", "portal_axis":
-		if s, ok := v.(string); ok && t.rotation%2 == 1 {
+		if s, ok := v.(string); ok && t.Rotation%2 == 1 {
 			switch s {
 			case "x":
 				return "z"
@@ -258,28 +240,28 @@ func step[V comparable](m stateMap[V], v V) V {
 }
 
 // turnInt turns an int state: cycle is a quarter turn, mirrorX and mirrorZ the mirrors.
-func (t structureTurn) turnInt(v int32, cycle, mirrorX, mirrorZ stateMap[int32]) int32 {
-	if t.mirrorsX() {
+func (t Turn) turnInt(v int32, cycle, mirrorX, mirrorZ stateMap[int32]) int32 {
+	if t.MirrorsX() {
 		v = step(mirrorX, v)
 	}
-	if t.mirrorsZ() {
+	if t.MirrorsZ() {
 		v = step(mirrorZ, v)
 	}
-	for range t.rotation % 4 {
+	for range t.Rotation % 4 {
 		v = step(cycle, v)
 	}
 	return v
 }
 
 // turnString turns a string state as turnInt does.
-func (t structureTurn) turnString(v string, cycle, mirrorX, mirrorZ stateMap[string]) string {
-	if t.mirrorsX() {
+func (t Turn) turnString(v string, cycle, mirrorX, mirrorZ stateMap[string]) string {
+	if t.MirrorsX() {
 		v = step(mirrorX, v)
 	}
-	if t.mirrorsZ() {
+	if t.MirrorsZ() {
 		v = step(mirrorZ, v)
 	}
-	for range t.rotation % 4 {
+	for range t.Rotation % 4 {
 		v = step(cycle, v)
 	}
 	return v
@@ -287,14 +269,14 @@ func (t structureTurn) turnString(v string, cycle, mirrorX, mirrorZ stateMap[str
 
 // turnSign turns a standing sign or banner's 16 directions: mirror x is (8-v), mirror z
 // (16-v), a quarter turn +4.
-func (t structureTurn) turnSign(v int32) int32 {
-	if t.mirrorsX() {
+func (t Turn) turnSign(v int32) int32 {
+	if t.MirrorsX() {
 		v = (8 - v + 16) % 16
 	}
-	if t.mirrorsZ() {
+	if t.MirrorsZ() {
 		v = (16 - v) % 16
 	}
-	return (v + 4*int32(t.rotation%4)) % 16
+	return (v + 4*int32(t.Rotation%4)) % 16
 }
 
 // faceBits are the bits of a face mask state, in clockwise order north, east, south, west.
@@ -307,7 +289,7 @@ var vineBits = faceBits{4, 8, 1, 2}
 var multiFaceSides = faceBits{4, 8, 16, 32}
 
 // turnBits turns a face mask: each face bit moves to its turned face.
-func (t structureTurn) turnBits(v int32, faces faceBits) int32 {
+func (t Turn) turnBits(v int32, faces faceBits) int32 {
 	var all int32
 	for _, b := range faces {
 		all |= b
@@ -318,13 +300,13 @@ func (t structureTurn) turnBits(v int32, faces faceBits) int32 {
 			continue
 		}
 		// i: 0 north, 1 east, 2 south, 3 west.
-		if t.mirrorsX() && i%2 == 0 {
+		if t.MirrorsX() && i%2 == 0 {
 			i = 2 - i
 		}
-		if t.mirrorsZ() && i%2 == 1 {
+		if t.MirrorsZ() && i%2 == 1 {
 			i = 4 - i
 		}
-		i = (i + int(t.rotation%4)) % 4
+		i = (i + int(t.Rotation%4)) % 4
 		out |= faces[i]
 	}
 	return out
@@ -364,10 +346,10 @@ var (
 	railMirrorZ = stateMap[int32]{2: 3, 3: 2, 6: 7, 7: 6, 8: 9, 9: 8}
 )
 
-// structureKeeps reports whether a load keeps the cell with index i, as BDS picks: none at
+// Keeps reports whether a load keeps the cell with index i, as BDS picks: none at
 // integrity 0 or less, all at 100 or more, else one draw per cell from a Mersenne Twister
 // seeded with seed + i, the cell kept when integrity is above the draw times 100.
-func structureKeeps(integrity float32, seed uint32, i int32) bool {
+func Keeps(integrity float32, seed uint32, i int32) bool {
 	switch {
 	case integrity <= 0:
 		return false
@@ -398,9 +380,9 @@ func mtFirst(seed uint32) uint32 {
 	return v
 }
 
-// StructureSeed is the seed a /structure seed argument names, as BDS reads it: a decimal
+// Seed is the seed a /structure seed argument names, as BDS reads it: a decimal
 // integer is that number, any other text its Java-style string hash (31*h + c).
-func StructureSeed(s string) uint32 {
+func Seed(s string) uint32 {
 	if n, ok := parseInt32(s); ok {
 		return uint32(n) //nolint:gosec // the seed is the number's 32 bits, as BDS
 	}

@@ -3,6 +3,7 @@ package player
 import (
 	"maps"
 
+	"github.com/helix-bedrock/helix/game/structure"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
 	"github.com/helix-bedrock/protocol/packet"
@@ -365,4 +366,22 @@ func (sb *StructureBlock) run(r *world.Region, pos cube.Pos, disk bool) {
 	case StructureModeLoad:
 		sb.s.structureBlockLoad(r, pos, sb)
 	}
+}
+
+// turnStructureBlock turns a structure block placed by a structure: its own rotation and
+// mirror, and the box it saves or loads. Like BDS, only a saving block swaps its size; a
+// loading one swaps it by its rotation.
+func turnStructureBlock(t structure.Turn, sb *StructureBlock) {
+	size := sb.Size
+	if sb.Mode == StructureModeLoad {
+		size = structure.Turn{Rotation: sb.Rotation}.PlacedSize(size)
+	}
+	o := sb.Offset
+	x0, y0, z0 := t.Corner(o[0], o[1], o[2])
+	x1, y1, z1 := t.Corner(o[0]+size[0], o[1]+size[1], o[2]+size[2])
+	sb.Offset = [3]int32{min(x0, x1), min(y0, y1), min(z0, z1)}
+	if sb.Mode == StructureModeSave {
+		sb.Size[0], sb.Size[2] = max(x0, x1)-sb.Offset[0], max(z0, z1)-sb.Offset[2]
+	}
+	sb.Rotation, sb.Mirror = t.Turned(sb.Rotation), t.Mirrored(sb.Mirror)
 }
