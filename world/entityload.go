@@ -95,7 +95,7 @@ func (r *Region) entitiesToSave(c *Chunk) ([]chunk.Entity, bool) {
 	here := slices.Clone(r.byChunk[c.pos])
 	if c != r.unloading {
 		// Those that join at the next turn are in the world for whoever added them: what they
-		// hold is gone from there.
+		// hold is gone from there. One from another region is still in what it left (eachAdd).
 		r.eachAdd(c.pos, func(e *Entity) { here = append(here, e) })
 	}
 	slices.SortFunc(here, byRuntimeID)

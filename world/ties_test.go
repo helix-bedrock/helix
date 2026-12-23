@@ -40,6 +40,8 @@ type tieWorld struct {
 	// leaving has every dropped item set off to a far chunk.
 	leaving atomic.Bool
 	players [tiePlayers]*tiePlayer
+	// found is where count last found diamonds, for a failure to show.
+	found []string
 }
 
 // tiePlayer is a player with n diamonds. Its fields belong to its region.
@@ -251,6 +253,7 @@ func (w *tieWorld) count(dir string) (boxes, drops, players int) {
 		w.t.Fatal(err)
 	}
 	defer func() { _ = db.Close() }()
+	w.found = w.found[:0]
 	for _, from := range []int32{0, tieFar / 16} {
 		for x := from - 12; x < from+20; x++ {
 			for z := range int32(3) {
@@ -262,11 +265,14 @@ func (w *tieWorld) count(dir string) (boxes, drops, players int) {
 					w.t.Fatal(err)
 				}
 				for _, be := range col.BlockEntities {
-					boxes += gemsIn(be.Data)
+					n := gemsIn(be.Data)
+					boxes += n
+					w.found = append(w.found, fmt.Sprintf("box at %v: %d", be.Pos, n))
 				}
 				for _, e := range col.Entities {
 					n, _ := e.Data["n"].(int32)
 					drops += int(n)
+					w.found = append(w.found, fmt.Sprintf("item %d in chunk %v at %v: %d", e.ID, mcdb.ChunkPos{x, z - 1}, e.Data["Pos"], n))
 				}
 			}
 		}
@@ -278,6 +284,7 @@ func (w *tieWorld) count(dir string) (boxes, drops, players int) {
 		}
 		n, _ := data["diamonds"].(int32)
 		players += int(n)
+		w.found = append(w.found, fmt.Sprintf("player %d: %d", i, n))
 	}
 	return boxes, drops, players
 }
@@ -342,9 +349,10 @@ func TestItemsNeverSplit(t *testing.T) {
 			p.leave()
 			p.join(mgl32.Vec3{rand.Float32() * 60, 64, 5}) //nolint:gosec // a test
 		}
+		before := slices.Clone(w.found)
 		b, dr, p := w.count(dir)
 		if b+dr+p != want {
-			t.Fatalf("round %d: a crash leaves %d diamonds of %d: %d in boxes, %d dropped, %d on players", round, b+dr+p, want, b, dr, p)
+			t.Fatalf("round %d: a crash leaves %d diamonds of %d: %d in boxes, %d dropped, %d on players\nnow  %q\nlast %q", round, b+dr+p, want, b, dr, p, w.found, before)
 		}
 		moved = moved || b > 0 && dr > 0
 	}
@@ -365,13 +373,93 @@ func TestItemsNeverSplit(t *testing.T) {
 	}
 	w.running.Store(false)
 	if b, dr, p := w.count(dir); b+dr+p != want {
-		t.Errorf("closed: %d diamonds of %d: %d in boxes, %d dropped, %d on players", b+dr+p, want, b, dr, p)
+		t.Errorf("closed: %d diamonds of %d: %d in boxes, %d dropped, %d on players\n%q", b+dr+p, want, b, dr, p, w.found)
 	}
 	if n := len(w.saves.players) + len(w.saves.chunks); n > 0 {
 		t.Errorf("%d players and chunks are still kept", n)
 	}
 	if err := w.store.Close(); err != nil {
 		t.Error(err)
+	}
+}
+
+// TestThrownItemWaitsForItsSource has a box give its diamonds to an item in another region's
+// loaded chunk, and that chunk saved after the item was sent there and before it joined. A crash
+// then must find the diamonds once: the box, which waits for the item to arrive, still has them.
+func TestThrownItemWaitsForItsSource(t *testing.T) {
+	const gems = 5
+	w := &tieWorld{t: t}
+	w.runtime.Store(1)
+	d, db := openDim(t, vanillaRegistry(t), t.TempDir())
+	defer func() { _ = db.Close() }()
+	w.d = d
+	d.SetBlockEntities(tieMaker{w})
+	d.SetEntityLoader(w.load)
+	near, far, box := mcdb.ChunkPos{}, mcdb.ChunkPos{tieFar / 16, 0}, cube.Pos{3, 64, 3}
+	defer d.KeepLoaded(Radius(8, 1, 8), true).Release()
+	defer d.KeepLoaded(Radius(tieFar+8, 1, 8), true).Release()
+	runAt(t, d, far, func(*Region) {})
+	saved := func(pos mcdb.ChunkPos) (boxes, drops int) {
+		col, err := db.LoadColumn(pos, mcdb.Overworld)
+		if errors.Is(err, mcdb.ErrNotFound) {
+			return 0, 0
+		}
+		if err != nil {
+			t.Error(err)
+			return 0, 0
+		}
+		for _, be := range col.BlockEntities {
+			boxes += gemsIn(be.Data)
+		}
+		for _, e := range col.Entities {
+			n, _ := e.Data["n"].(int32)
+			drops += int(n)
+		}
+		return boxes, drops
+	}
+	settle := func(c *Chunk) {
+		for c.saving.Load() > 0 {
+			time.Sleep(time.Millisecond)
+		}
+	}
+	runAt(t, d, near, func(r *Region) {
+		r.SetBlockEntity(box, &tieBox{gemBox: gemBox{n: gems}, w: w})
+		r.save(r.chunks[near], true, true)
+		settle(r.chunks[near])
+	})
+	thrown, checked := make(chan struct{}), make(chan struct{})
+	runAt(t, d, near, func(r *Region) {
+		if r.owns(far) {
+			t.Error("the two chunks are in one region")
+		}
+		// Queued before the item, so it runs while the item still waits to join.
+		d.RunAt(far, func(o *Region) {
+			defer close(checked)
+			<-thrown
+			c := o.chunks[far]
+			c.dirty = true
+			o.save(c, true, true)
+			settle(c)
+			inBox, _ := saved(near)
+			if _, dropped := saved(far); inBox+dropped != gems {
+				t.Errorf("a crash before the item joined leaves %d diamonds of %d: %d in the box, %d dropped", inBox+dropped, gems, inBox, dropped)
+			}
+		})
+		be, _ := r.BlockEntity(box)
+		be.(*tieBox).n = 0
+		r.source = tieSource{c: r.chunks[near]}
+		r.SaveBlockEntity(box)
+		w.drop(r, gems, mgl32.Vec3{tieFar + 8, 64, 8})
+		r.source = tieSource{}
+		close(thrown)
+	})
+	<-checked
+	if err := d.Close(); err != nil {
+		t.Error(err)
+	}
+	inBox, _ := saved(near)
+	if _, dropped := saved(far); inBox != 0 || dropped != gems {
+		t.Errorf("closed: %d diamonds in the box and %d dropped, want 0 and %d", inBox, dropped, gems)
 	}
 }
 

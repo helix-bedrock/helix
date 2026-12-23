@@ -249,22 +249,24 @@ func (r *Region) Add(e *Entity) {
 	r.d.runAt(e.chunk, q)
 }
 
-// eachAdd calls fn for the entities that wait to join the region in the chunk at pos.
+// eachAdd calls fn for the entities that wait to join the region in the chunk at pos, but for those
+// with a passage: what they left still has what they hold in its last save, and is not stored before
+// a save of this chunk from after they joined.
 func (r *Region) eachAdd(pos mcdb.ChunkPos, fn func(e *Entity)) {
 	if !r.addsWait.Load() && len(r.run) == 0 {
 		return
 	}
 	// What a drain has not come to yet, then what waits for the next.
 	for i := range r.run {
-		if e := r.run[i].add; e != nil && r.run[i].pos == pos {
-			fn(e)
+		if q := &r.run[i]; q.add != nil && q.pass == nil && q.pos == pos {
+			fn(q.add)
 		}
 	}
 	r.inMu.Lock()
 	defer r.inMu.Unlock()
 	for i := range r.in {
-		if e := r.in[i].add; e != nil && r.in[i].pos == pos {
-			fn(e)
+		if q := &r.in[i]; q.add != nil && q.pass == nil && q.pos == pos {
+			fn(q.add)
 		}
 	}
 }
