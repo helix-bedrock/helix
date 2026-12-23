@@ -28,6 +28,14 @@ func doubleSlabName(name string) (string, bool) {
 	return strings.TrimSuffix(name, "_slab") + "_double_slab", true
 }
 
+// singleSlabName is the block one half of the double slab called name is, false for any other block.
+func singleSlabName(name string) (string, bool) {
+	if !strings.Contains(name, "double_") || !strings.HasSuffix(name, "_slab") {
+		return "", false
+	}
+	return strings.Replace(name, "double_", "", 1), true
+}
+
 // mergeSlab is the slab item's own use on a block, as BDS has it, run before the normal
 // placing: a slab put onto a single slab of its own kind makes the double slab. It merges
 // into the clicked slab when the top of a bottom slab or the bottom of a top slab is

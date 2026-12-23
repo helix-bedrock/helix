@@ -2,7 +2,6 @@ package player
 
 import (
 	"maps"
-	"strings"
 
 	"github.com/helix-bedrock/entity/behavior"
 	"github.com/helix-bedrock/helix-data/blockname"
@@ -158,13 +157,14 @@ func (s *Host) pickedItem(block uint32) (ItemStack, bool) {
 	}
 	item := name
 	as, picked := pickedAs[name]
+	single, double := singleSlabName(name)
 	switch {
 	case picked:
 		item = as
+	case double:
+		item = single
 	case isSignBlock(name):
 		item = signItemOf(name)
-	case strings.Contains(name, "double_") && strings.HasSuffix(name, "_slab"):
-		item = strings.Replace(name, "double_", "", 1)
 	default:
 		for planted, placed := range plantedBlocks {
 			if placed == name {

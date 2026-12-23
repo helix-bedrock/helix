@@ -8,6 +8,7 @@ import (
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/definition"
 	"github.com/helix-bedrock/helix/block/circuit"
+	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/nbt"
@@ -371,62 +372,28 @@ func (s *Host) SculkSensorQuiet(r *world.Region, pos cube.Pos) {
 	}
 }
 
+// vibrationSight is the most blocks a vibration's line to its listener is followed through.
+const vibrationSight = 64
+
 // vibrationOccluded is BDS's _isVibrationOccluded: six lines from the vibration's block centre,
 // each nudged 0.001 toward a face, to the listener's centre; it is blocked only when every one
-// passes through wool.
+// meets the shape of an occluding block. One of them passes over or under a slab that lies level with
+// both, so that hides nothing, while the same slab between a listener and what is above it does (measured on BDS 1.26.70).
 func (s *Host) vibrationOccluded(r *world.Region, from, to cube.Pos) bool {
 	end := blockCenter(to)
+	occluders := func(r *world.Region, pos cube.Pos, b uint32) []registry.Box {
+		if b == s.reg.Blocks.Air() || !s.occludesVibrations(b) {
+			return nil
+		}
+		return s.shapes().ForMover(r, pos, b, nil)
+	}
 	for _, f := range sculkFaces {
 		start := blockCenter(from).Add(blockVec(cube.Pos{}.Side(f)).Mul(0.001))
-		if !s.lineHitsWool(r, start, end) {
+		if _, _, _, _, hit := shape.Ray(r, start, end, vibrationSight, occluders); !hit {
 			return false
 		}
 	}
 	return true
-}
-
-// lineHitsWool walks the blocks a line passes through, as a clip does, and reports wool on it.
-func (s *Host) lineHitsWool(r *world.Region, a, b mgl32.Vec3) bool {
-	cell := world.BlockAt(a)
-	last := world.BlockAt(b)
-	d := b.Sub(a)
-	var step [3]int
-	var next, delta [3]float64
-	for i := range 3 {
-		switch {
-		case d[i] > 0:
-			step[i] = 1
-			next[i] = (math.Floor(float64(a[i])) + 1 - float64(a[i])) / float64(d[i])
-			delta[i] = 1 / float64(d[i])
-		case d[i] < 0:
-			step[i] = -1
-			next[i] = (float64(a[i]) - math.Floor(float64(a[i]))) / -float64(d[i])
-			delta[i] = -1 / float64(d[i])
-		default:
-			next[i], delta[i] = math.Inf(1), math.Inf(1)
-		}
-	}
-	for range 64 {
-		if blk, ok := r.Block(cell, 0); ok && s.occludesVibrations(blk) {
-			return true
-		}
-		if cell == last {
-			return false
-		}
-		axis := 0
-		if next[1] < next[axis] {
-			axis = 1
-		}
-		if next[2] < next[axis] {
-			axis = 2
-		}
-		if next[axis] > 1 {
-			return false
-		}
-		cell[axis] += step[axis]
-		next[axis] += delta[axis]
-	}
-	return false
 }
 
 // SculkShrieker is a sculk shrieker's block entity. Runs: owner of its chunk.

@@ -2,9 +2,10 @@ package player
 
 import (
 	"math"
-	"strings"
+	"slices"
 
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/helix-bedrock/helix/block/attach"
 	"github.com/helix-bedrock/helix/block/shape"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
@@ -97,16 +98,24 @@ func gameEventFrequency(id int32) int32 {
 	return gameEventFrequencies[id-1]
 }
 
-// dampsVibrations reports a vibration damper: the wool blocks and the wool carpets.
+// tagVibrationDamper is the item tag of what swallows vibrations: wool as blocks, slabs, stairs
+// and carpets.
+const tagVibrationDamper = "minecraft:vibration_damper"
+
+// dampsVibrations reports a vibration damper: a block whose item has the tag for it.
 func (s *Host) dampsVibrations(block uint32) bool {
 	name := s.reg.Blocks.Name(block)
-	return strings.HasSuffix(name, "_wool") ||
-		strings.HasSuffix(name, "_carpet") && !strings.HasSuffix(name, "moss_carpet")
+	if single, ok := singleSlabName(name); ok {
+		name = single
+	}
+	it, ok := s.reg.Items.ByName(name)
+	return ok && slices.Contains(it.Tags, tagVibrationDamper)
 }
 
-// occludesVibrations reports a block a vibration cannot pass: wool.
+// occludesVibrations reports a block whose shape a vibration cannot pass: every damper but the
+// carpets.
 func (s *Host) occludesVibrations(block uint32) bool {
-	return strings.HasSuffix(s.reg.Blocks.Name(block), "_wool")
+	return !attach.Carpet.Of(s.reg.Blocks, block) && s.dampsVibrations(block)
 }
 
 // postGameEvent tells the listeners near at about the event, caused by src (a *Player, or nil
