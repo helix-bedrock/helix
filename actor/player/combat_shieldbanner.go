@@ -21,7 +21,7 @@ const (
 
 // ShieldBannerFunc is what a shield and a banner crafted together make; no item refuses
 // the craft. The grid's items are read from the server's slots.
-type ShieldBannerFunc func(p *Player, grid []ItemStack) ItemStack
+type ShieldBannerFunc func(s *Host, grid []ItemStack) ItemStack
 
 // ShieldBannerEvent fires when a shield and banner craft has passed the ShieldBanner
 // system. Cancel refuses it; changing Result changes what the player gets. Runs: owner of
@@ -69,7 +69,7 @@ const shieldBannerPatterns = 6
 // vanillaShieldBanner is BDS's assemble: one shield keeping its data, with the banner's
 // data added and its colour as Base; an ominous banner gives only the illager pattern in
 // white.
-func vanillaShieldBanner(_ *Player, grid []ItemStack) ItemStack {
+func vanillaShieldBanner(_ *Host, grid []ItemStack) ItemStack {
 	shield, banner, ok := shieldAndBanner(grid)
 	if !ok {
 		return ItemStack{}
@@ -93,7 +93,7 @@ func vanillaShieldBanner(_ *Player, grid []ItemStack) ItemStack {
 // stack request status.
 func (p *Player) shieldBannerResult(grid []ItemStack) (ItemStack, uint8) {
 	g := p.s.game
-	result := g.sys.ShieldBanner(p, grid)
+	result := g.sys.ShieldBanner(p.s, grid)
 	if result.Empty() {
 		return result, protocol.ItemStackResponseStatusMismatchedRecipeForInputGridItems
 	}

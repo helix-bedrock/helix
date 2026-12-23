@@ -12,8 +12,8 @@ import (
 	"github.com/helix-bedrock/helix-data/itemname"
 )
 
-// BDS's special recipes that need nothing but the grid: fireworks, banner copies, banner
-// patterns and book copies. The UUIDs are what BDS sends them under in CraftingData. The
+// BDS's special recipes that no other file has: fireworks, banner copies, banner patterns and
+// book copies. The UUIDs are what BDS sends them under in CraftingData. The
 // research note is private.
 var (
 	fireworksRecipe     = uuid.UUID{15: 0x02}
@@ -26,8 +26,7 @@ var (
 // the grid does not fit. Each filled slot is worth one item a craft.
 type gridRecipe func(s *Host, grid []ItemStack) []ItemStack
 
-// gridRecipeOf is the special recipe with a UUID, nil for one not worked out from the grid
-// alone.
+// gridRecipeOf is the special recipe with a UUID, nil for one no crafting grid makes.
 func gridRecipeOf(id uuid.UUID) gridRecipe {
 	switch id {
 	case fireworksRecipe:
@@ -38,8 +37,27 @@ func gridRecipeOf(id uuid.UUID) gridRecipe {
 		return craftBannerPattern
 	case bookCopyRecipe:
 		return copyBook
+	case shieldBannerRecipe:
+		return func(s *Host, grid []ItemStack) []ItemStack { return oneResult(s.game.sys.ShieldBanner(s, grid)) }
+	case sherdPotRecipe:
+		return func(s *Host, grid []ItemStack) []ItemStack { return oneResult(s.game.sys.CraftPot(s, grid)) }
+	case repairItemRecipe:
+		return func(s *Host, grid []ItemStack) []ItemStack { return oneResult(s.game.sys.CraftRepair(s, grid)) }
+	case mapExtendRecipe, mapCloneRecipe, mapUpgradeRecipe:
+		return func(s *Host, grid []ItemStack) []ItemStack {
+			made, _ := s.mapRecipeResult(id)(grid)
+			return oneResult(made)
+		}
 	}
 	return nil
+}
+
+// oneResult is what a recipe with one result makes: nothing when the result is empty.
+func oneResult(made ItemStack) []ItemStack {
+	if made.Empty() {
+		return nil
+	}
+	return []ItemStack{made}
 }
 
 // craftSpecial is a craft of one of BDS's special recipes, worked out in code.
@@ -87,7 +105,7 @@ func (p *Player) specialResults(a *protocol.CraftRecipeStackRequestAction, recip
 	case repairItemRecipe:
 		one = p.craftRepairResult
 	case mapExtendRecipe, mapCloneRecipe, mapUpgradeRecipe:
-		one = p.mapRecipeResult(recipe)
+		one = p.s.mapRecipeResult(recipe)
 	}
 	if one != nil {
 		made, status := one(grid)

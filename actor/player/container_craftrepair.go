@@ -20,7 +20,7 @@ const craftRepairShare = 20
 
 // CraftRepairFunc is what two worn items crafted together make; no item refuses the
 // craft. The grid's items are read from the server's slots.
-type CraftRepairFunc func(p *Player, grid []ItemStack) ItemStack
+type CraftRepairFunc func(s *Host, grid []ItemStack) ItemStack
 
 // CraftRepairEvent fires when a repair in a crafting grid has passed the CraftRepair
 // system. Cancel refuses it; changing Result changes what the player gets. Runs: owner of
@@ -39,18 +39,18 @@ func OnCraftRepair(s *Setup, fn func(e *CraftRepairEvent), p Priority, opts ...L
 
 // repairPair finds the two items of a grid as BDS's matches does: exactly two, of one
 // kind, one of each, and the kind has durability.
-func (p *Player) repairPair(grid []ItemStack) (first, second ItemStack, ok bool) {
+func (s *Host) repairPair(grid []ItemStack) (first, second ItemStack, ok bool) {
 	var items []ItemStack
-	for _, s := range grid {
-		if !s.Empty() {
-			items = append(items, s)
+	for _, it := range grid {
+		if !it.Empty() {
+			items = append(items, it)
 		}
 	}
 	if len(items) != 2 {
 		return ItemStack{}, ItemStack{}, false
 	}
 	first, second = items[0], items[1]
-	if first.Name != second.Name || first.Count != 1 || second.Count != 1 || p.maxDamage(first.Name) <= 0 {
+	if first.Name != second.Name || first.Count != 1 || second.Count != 1 || s.maxDamage(first.Name) <= 0 {
 		return ItemStack{}, ItemStack{}, false
 	}
 	return first, second, true
@@ -61,25 +61,25 @@ func (p *Player) repairPair(grid []ItemStack) (first, second ItemStack, ok bool)
 // kept with all its data. Any other comes out as a new item of the kind with the two
 // durabilities and a twentieth, and nothing else. Either way the curses of both items
 // are put on it.
-func vanillaCraftRepair(p *Player, grid []ItemStack) ItemStack {
-	first, second, ok := p.repairPair(grid)
+func vanillaCraftRepair(s *Host, grid []ItemStack) ItemStack {
+	first, second, ok := s.repairPair(grid)
 	if !ok {
 		return ItemStack{}
 	}
 	var result ItemStack
-	if rule := p.repairRuleFor(first.Name, second); rule != nil {
-		a, _ := p.componentRepair(first, rule, second)
-		b, _ := p.componentRepair(second, rule, first)
+	if rule := s.repairRuleFor(first.Name, second); rule != nil {
+		a, _ := s.componentRepair(first, rule, second)
+		b, _ := s.componentRepair(second, rule, first)
 		result = a
 		if itemDamage(a) > itemDamage(b) {
 			result = b
 		}
 	} else {
-		limit := p.maxDamage(first.Name)
+		limit := s.maxDamage(first.Name)
 		damage := max(itemDamage(first)+itemDamage(second)-limit-limit/craftRepairShare, 0)
 		result = withDamage(ItemStack{Name: first.Name, Count: 1}, damage)
 	}
-	return p.s.game.addCurses(result, first, second)
+	return s.game.addCurses(result, first, second)
 }
 
 // addCurses puts the curses of inputs on result, each enchantment and level once, through
@@ -112,14 +112,14 @@ func (g *gameplay) addCurses(result ItemStack, inputs ...ItemStack) ItemStack {
 // request status.
 func (p *Player) craftRepairResult(grid []ItemStack) (ItemStack, uint8) {
 	g := p.s.game
-	result := g.sys.CraftRepair(p, grid)
+	result := g.sys.CraftRepair(p.s, grid)
 	if result.Empty() {
 		return result, protocol.ItemStackResponseStatusMismatchedRecipeForInputGridItems
 	}
 	if !g.craftRepairEv.Has() {
 		return result, protocol.ItemStackResponseStatusOK
 	}
-	first, second, _ := p.repairPair(grid)
+	first, second, _ := p.s.repairPair(grid)
 	e := CraftRepairEvent{Player: p, First: first, Second: second, Result: result}
 	g.craftRepairEv.fire(&e)
 	return specialEventResult(e.Cancelled(), e.Result)

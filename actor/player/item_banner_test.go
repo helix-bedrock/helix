@@ -160,11 +160,11 @@ func TestShieldBanner(t *testing.T) {
 		t.Fatal("inputs not used")
 	}
 	// A decorated shield takes no second banner; an ominous banner gives the illager pattern.
-	if got := vanillaShieldBanner(p, []ItemStack{s, banner}); !got.Empty() {
+	if got := vanillaShieldBanner(p.s, []ItemStack{s, banner}); !got.Empty() {
 		t.Error("decorated shield took a banner")
 	}
 	ominous := withTag(ItemStack{Name: itemname.Banner, Meta: 15, Count: 1}, bannerTypeTag, BannerOminous)
-	got := vanillaShieldBanner(p, []ItemStack{{Name: itemname.Shield, Count: 1}, ominous})
+	got := vanillaShieldBanner(p.s, []ItemStack{{Name: itemname.Shield, Count: 1}, ominous})
 	if l, _ := got.Tag[bannerPatternsTag].([]any); len(l) != 1 || l[0].(map[string]any)[bannerPatternTag] != ominousPattern {
 		t.Errorf("ominous %+v", got.Tag)
 	}

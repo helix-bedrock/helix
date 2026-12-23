@@ -53,13 +53,13 @@ func TestCraftRepairRules(t *testing.T) {
 	}
 	cases["a stack"][1].Count = 2
 	for name, grid := range cases {
-		if got := vanillaCraftRepair(p, grid); !got.Empty() {
+		if got := vanillaCraftRepair(p.s, grid); !got.Empty() {
 			t.Errorf("%s: made %+v", name, got)
 		}
 	}
 	spear := ItemStack{Name: "minecraft:iron_spear", Count: 1}
 	named := withTag(withDamage(spear, 200), "display", map[string]any{"Name": "old"})
-	got := vanillaCraftRepair(p, []ItemStack{{}, named, withDamage(spear, 100)})
+	got := vanillaCraftRepair(p.s, []ItemStack{{}, named, withDamage(spear, 100)})
 	// Each way round leaves 50; the first is kept, name and all.
 	if itemDamage(got) != 50 || got.Tag["display"] == nil {
 		t.Fatalf("spear %+v", got)

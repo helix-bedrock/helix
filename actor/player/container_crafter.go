@@ -170,7 +170,7 @@ func (c *Chest) tickCrafter(r *world.Region, pos cube.Pos) {
 }
 
 // crafterResults is what the grid makes once: the first recipe of a crafting table that
-// fits it, or else the first special recipe worked out from the grid alone. None for no recipe.
+// fits it, or else the first special recipe that does. None for no recipe.
 func (c *Chest) crafterResults() []ItemStack {
 	s, items := c.s, c.items[:crafterSize]
 	if !slices.ContainsFunc(items, func(it ItemStack) bool { return !it.Empty() }) {
@@ -206,8 +206,8 @@ func (c *Chest) crafterResults() []ItemStack {
 
 // craft is BDS's crafter tick: the grid's recipe goes into the container in front, and
 // what has no room flies out with smoke and a sound. Each filled slot then loses one. A grid
-// with no recipe only makes the fail sound. The special recipes a player's systems work out
-// (repairs, pots, shields, maps) are not made yet, and composters are not built.
+// with no recipe only makes the fail sound. Composters are
+// not built.
 func (c *Chest) craft(r *world.Region, pos cube.Pos, block uint32) {
 	s := c.s
 	made := c.crafterResults()

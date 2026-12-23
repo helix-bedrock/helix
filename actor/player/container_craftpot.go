@@ -18,7 +18,7 @@ const tagPotSherds = "minecraft:decorated_pot_sherds"
 
 // CraftPotFunc is the decorated pot four sherds or bricks crafted together make; no item
 // refuses the craft. The grid's items are read from the server's slots.
-type CraftPotFunc func(p *Player, grid []ItemStack) ItemStack
+type CraftPotFunc func(s *Host, grid []ItemStack) ItemStack
 
 // CraftPotEvent fires when a decorated pot craft has passed the CraftPot system. Cancel
 // refuses it; changing Result changes what the player gets. Runs: owner of the player's
@@ -40,7 +40,7 @@ func OnCraftPot(s *Setup, fn func(e *CraftPotEvent), p Priority, opts ...ListenO
 
 // potSides reads a pot's sides from a grid as BDS's recipe does: only a 3x3 grid, a sherd or
 // brick in the middle of each edge and nothing in the corners and the centre.
-func (p *Player) potSides(grid []ItemStack) (sides [decoratedPotSherds]string, ok bool) {
+func (s *Host) potSides(grid []ItemStack) (sides [decoratedPotSherds]string, ok bool) {
 	if len(grid) != largeGridSize {
 		return sides, false
 	}
@@ -51,7 +51,7 @@ func (p *Player) potSides(grid []ItemStack) (sides [decoratedPotSherds]string, o
 			}
 			continue
 		}
-		if it.Empty() || !slices.Contains(p.s.craftItem(it).Tags, tagPotSherds) {
+		if it.Empty() || !slices.Contains(s.craftItem(it).Tags, tagPotSherds) {
 			return sides, false
 		}
 		sides[i/2] = it.Name
@@ -61,8 +61,8 @@ func (p *Player) potSides(grid []ItemStack) (sides [decoratedPotSherds]string, o
 
 // vanillaCraftPot is BDS's assemble: one pot carrying the names of its sides, or a plain one
 // if all four are bricks.
-func vanillaCraftPot(p *Player, grid []ItemStack) ItemStack {
-	sides, ok := p.potSides(grid)
+func vanillaCraftPot(s *Host, grid []ItemStack) ItemStack {
+	sides, ok := s.potSides(grid)
 	if !ok {
 		return ItemStack{}
 	}
@@ -81,14 +81,14 @@ func vanillaCraftPot(p *Player, grid []ItemStack) ItemStack {
 // status.
 func (p *Player) craftPotResult(grid []ItemStack) (ItemStack, uint8) {
 	g := p.s.game
-	result := g.sys.CraftPot(p, grid)
+	result := g.sys.CraftPot(p.s, grid)
 	if result.Empty() {
 		return result, protocol.ItemStackResponseStatusMismatchedRecipeForInputGridItems
 	}
 	if !g.craftPotEv.Has() {
 		return result, protocol.ItemStackResponseStatusOK
 	}
-	sides, _ := p.potSides(grid)
+	sides, _ := p.s.potSides(grid)
 	e := CraftPotEvent{Player: p, Sherds: sides, Result: result}
 	g.craftPotEv.fire(&e)
 	return specialEventResult(e.Cancelled(), e.Result)

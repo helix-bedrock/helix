@@ -46,13 +46,13 @@ func TestCraftPotRules(t *testing.T) {
 	brick, stone := ItemStack{Name: itemname.Brick, Count: 1}, ItemStack{Name: blockname.Stone, Count: 1}
 	none := ItemStack{}
 	plain := []ItemStack{none, brick, none, brick, none, brick, none, brick, none}
-	if got := vanillaCraftPot(p, plain); got.Name != blockname.DecoratedPot || got.Tag != nil {
+	if got := vanillaCraftPot(p.s, plain); got.Name != blockname.DecoratedPot || got.Tag != nil {
 		t.Errorf("four bricks made %+v", got)
 	}
 	middle, wrong, missing := slices.Clone(plain), slices.Clone(plain), slices.Clone(plain)
 	middle[4], wrong[3], missing[7] = brick, stone, none
 	for name, grid := range map[string][]ItemStack{"middle": middle, "wrong item": wrong, "missing": missing, "small grid": {none, brick, brick, none}} {
-		if got := vanillaCraftPot(p, grid); !got.Empty() {
+		if got := vanillaCraftPot(p.s, grid); !got.Empty() {
 			t.Errorf("%s: made %+v", name, got)
 		}
 	}

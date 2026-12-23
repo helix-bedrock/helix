@@ -248,13 +248,13 @@ func (s *Host) maxDamage(name string) int32 {
 }
 
 // repairRuleFor is the component rule that takes other as a repair of item.
-func (p *Player) repairRuleFor(item string, other ItemStack) *repairRule {
-	r, ok := p.s.game.rules().repairable[item]
+func (s *Host) repairRuleFor(item string, other ItemStack) *repairRule {
+	r, ok := s.game.rules().repairable[item]
 	if !ok {
 		return nil
 	}
 	var tags []string
-	if t, ok := p.s.reg.Items.ByName(other.Name); ok {
+	if t, ok := s.reg.Items.ByName(other.Name); ok {
 		tags = t.Tags
 	}
 	for i := range r.rules {
@@ -267,26 +267,26 @@ func (p *Player) repairRuleFor(item string, other ItemStack) *repairRule {
 }
 
 // repairAmount is the amount a rule restores, by BDS's two expressions.
-func (p *Player) repairAmount(rule *repairRule, item string, other ItemStack) int32 {
+func (s *Host) repairAmount(rule *repairRule, item string, other ItemStack) int32 {
 	switch rule.amount {
 	case repairAmountOther:
-		return p.maxDamage(other.Name) - itemDamage(other)
+		return s.maxDamage(other.Name) - itemDamage(other)
 	case repairAmountQuarter:
-		return p.maxDamage(item) / anvilMaterialShare
+		return s.maxDamage(item) / anvilMaterialShare
 	}
 	return 0
 }
 
 // componentRepair is BDS's repair through the component: damage falls by the amount, up
 // to the damage left, once per item of other. It reports how many of other went.
-func (p *Player) componentRepair(s ItemStack, rule *repairRule, other ItemStack) (ItemStack, int32) {
-	amount, damage := p.repairAmount(rule, s.Name, other), itemDamage(s)
+func (s *Host) componentRepair(item ItemStack, rule *repairRule, other ItemStack) (ItemStack, int32) {
+	amount, damage := s.repairAmount(rule, item.Name, other), itemDamage(item)
 	var used int32
 	for step := min(amount, damage); step > 0 && used < int32(other.Count); step = min(amount, damage) {
 		damage -= step
 		used++
 	}
-	return withDamage(s, damage), used
+	return withDamage(item, damage), used
 }
 
 // anvilMerge is BDS's merging of second's enchantments onto result: it returns the merged
@@ -369,8 +369,8 @@ func vanillaAnvil(p *Player, first, second ItemStack, name string) AnvilResult {
 // pair.
 func (p *Player) anvilCombine(first, second ItemStack, book bool) (result ItemStack, cost, used int32, ok bool) {
 	result = first
-	if rule := p.repairRuleFor(first.Name, second); rule != nil {
-		result, used = p.componentRepair(result, rule, second)
+	if rule := p.s.repairRuleFor(first.Name, second); rule != nil {
+		result, used = p.s.componentRepair(result, rule, second)
 		same := first.Name == second.Name
 		cost = used
 		if same {
@@ -613,9 +613,9 @@ func vanillaGrindstone(p *Player, first, second ItemStack) GrindstoneResult {
 // it out through their rule and keep the less damaged way; others add their durability
 // and a twentieth, keeping the data of the first that has any.
 func (p *Player) grindstoneMerged(first, second ItemStack) ItemStack {
-	if rule := p.repairRuleFor(first.Name, second); rule != nil {
-		a, _ := p.componentRepair(first, rule, second)
-		b, _ := p.componentRepair(second, rule, first)
+	if rule := p.s.repairRuleFor(first.Name, second); rule != nil {
+		a, _ := p.s.componentRepair(first, rule, second)
+		b, _ := p.s.componentRepair(second, rule, first)
 		if itemDamage(a) > itemDamage(b) {
 			return b
 		}

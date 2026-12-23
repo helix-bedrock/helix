@@ -9,6 +9,7 @@ import (
 	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
+	"github.com/helix-bedrock/world/mcdb"
 	"github.com/helix-bedrock/world/nbtkey"
 )
 
@@ -203,6 +204,50 @@ func TestCrafterMakesRockets(t *testing.T) {
 		p.s.Dispense(r, at, block)
 		if got := chest.Inventory(r).Item(0); got.Name != itemname.FireworkRocket || got.Count != rocketsMade {
 			t.Errorf("chest holds %+v", got)
+		}
+	})
+}
+
+// TestCrafterMakesSpecials checks a crafter makes what takes code to work out, as a player's grid does: a repair, a
+// decorated pot, a shield with a banner and copies of a map.
+func TestCrafterMakesSpecials(t *testing.T) {
+	t.Parallel()
+	p, d := machineWorld(t)
+	p.s.maps = newMapStore(nil)
+	c, chest, at := crafterAt(t, p, d)
+	worn := func(damage int32) ItemStack { return withDamage(ItemStack{Name: itemname.IronPickaxe, Count: 1}, damage) }
+	brick := ItemStack{Name: itemname.Brick, Count: 1}
+	onRegion(d, func(r *world.Region) {
+		charted := withTag(ItemStack{Name: itemname.FilledMap, Count: 1}, mapTagUUID, p.s.createMaps(mcdb.Overworld, at, 0).id)
+		for name, c2 := range map[string]struct {
+			grid  map[int]ItemStack
+			count uint8
+			check func(ItemStack) bool
+		}{
+			itemname.IronPickaxe:   {map[int]ItemStack{2: worn(200), 7: worn(200)}, 1, func(s ItemStack) bool { return itemDamage(s) > 0 && itemDamage(s) < 200 }},
+			blockname.DecoratedPot: {map[int]ItemStack{1: brick, 3: brick, 5: brick, 7: brick}, 1, func(s ItemStack) bool { return s.Tag == nil }},
+			itemname.Shield: {map[int]ItemStack{0: {Name: itemname.Shield, Count: 1}, 1: {Name: itemname.Banner, Meta: 4, Count: 1}}, 1, func(s ItemStack) bool {
+				return s.Tag[nbtkey.Base] == int32(4)
+			}},
+			itemname.FilledMap: {map[int]ItemStack{0: charted, 1: {Name: itemname.EmptyMap, Count: 1}, 2: {Name: itemname.EmptyMap, Count: 1}}, 3, func(s ItemStack) bool {
+				return mapID(s) == mapID(charted)
+			}},
+		} {
+			inv := c.Inventory(r)
+			for i := range crafterSize {
+				inv.SetItem(i, c2.grid[i])
+			}
+			chest.Inventory(r).SetItem(0, ItemStack{})
+			block, _ := r.Block(at, 0)
+			p.s.Dispense(r, at, block)
+			if got := chest.Inventory(r).Item(0); got.Name != name || got.Count != c2.count || !c2.check(got) {
+				t.Errorf("%s: chest holds %+v", name, got)
+			}
+			for i := range crafterSize {
+				if left := inv.Item(i); !left.Empty() {
+					t.Errorf("%s: %+v stays in the crafter", name, left)
+				}
+			}
 		}
 	})
 }

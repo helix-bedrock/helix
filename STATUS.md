@@ -731,7 +731,7 @@ commits.
 - **Crafting** is a first pass from BDS 1.26.60: the inventory's small grid and the crafting table's large
   one, by hand and from the recipe book, with `OnCraft` to change the results or refuse. Recipes come from the
   `CraftingData` packet, so plugins change them through `Registry.Crafting`. A player's unlocked recipes are
-  `actor/player/item_recipeunlock.go`; `doLimitedCrafting` refuses locked ones. All of BDS's 14 special recipes work by hand (`container_craftspecial.go`); a crafter does not make repairs, pots, shields and maps yet. Not done yet: other screens (furnace, stonecutter...). **Smithing tables** work for every BDS recipe, upgrades and armour trims, with a
+  `actor/player/item_recipeunlock.go`; `doLimitedCrafting` refuses locked ones. All of BDS's 14 special recipes work by hand and in a crafter (`container_craftspecial.go`). Not done yet: other screens (furnace, stonecutter...). **Smithing tables** work for every BDS recipe, upgrades and armour trims, with a
   plugin API: `Registry.EditSmithing` and `Setup.EditSmithing` clear, remove or change recipes (`Clear`, `Remove`,
   `RemoveFor`, `Set`), and `OnSmith` changes or refuses one use; `Setup.EditTrims` and `Registry.Trims` change the
   trim patterns and materials. **All recipes** have the same API: `Registry.EditRecipes` and

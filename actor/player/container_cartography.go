@@ -61,18 +61,18 @@ func (p *Player) useCartography(r *world.Region, u *BlockUse) bool {
 
 // mapRecipeResult is the result of one of the map recipes from the items it is given, nil
 // for a UUID that is none of them.
-func (p *Player) mapRecipeResult(recipe uuid.UUID) func([]ItemStack) (ItemStack, uint8) {
+func (s *Host) mapRecipeResult(recipe uuid.UUID) func([]ItemStack) (ItemStack, uint8) {
 	switch recipe {
 	case mapExtendRecipe:
-		return func(g []ItemStack) (ItemStack, uint8) { return p.mapExtend(g, false) }
+		return func(g []ItemStack) (ItemStack, uint8) { return s.mapExtend(g, false) }
 	case mapExtendCartography:
-		return func(g []ItemStack) (ItemStack, uint8) { return p.mapExtend(g, true) }
+		return func(g []ItemStack) (ItemStack, uint8) { return s.mapExtend(g, true) }
 	case mapCloneRecipe, mapCloneCartography:
-		return p.mapClone
+		return s.mapClone
 	case mapUpgradeRecipe, mapUpgradeCartography:
-		return p.mapUpgrade
+		return s.mapUpgrade
 	case mapLockCartography:
-		return p.mapLock
+		return s.mapLock
 	}
 	return nil
 }
@@ -116,7 +116,7 @@ func mapResult(m ItemStack) ItemStack {
 // mapExtend is BDS's map extending: one map that is not locked nor an explorer map, under
 // the largest scale, with paper (one at the cartography table, eight around it at the crafting
 // table) becomes its parent map, centred on it the first time.
-func (p *Player) mapExtend(items []ItemStack, cartography bool) (ItemStack, uint8) {
+func (s *Host) mapExtend(items []ItemStack, cartography bool) (ItemStack, uint8) {
 	m, at, rest, ok := mapInputs(items)
 	n, paper := onlyOf(rest, itemname.Paper)
 	want := mapExtendPaper
@@ -126,14 +126,14 @@ func (p *Player) mapExtend(items []ItemStack, cartography bool) (ItemStack, uint
 	if !ok || !paper || n < want || (!cartography && at != mapExtendMiddle) || m.Meta > mapMetaLocator {
 		return ItemStack{}, protocol.ItemStackResponseStatusMismatchedRecipeForInputGridItems
 	}
-	d := p.s.mapByID(mapID(m))
+	d := s.mapByID(mapID(m))
 	if d == nil {
 		return ItemStack{}, protocol.ItemStackResponseStatusInvalidCraftRequest
 	}
 	d.mu.Lock()
 	locked, scale, parentID, x, z := d.locked, d.scale, d.parent, d.x, d.z
 	d.mu.Unlock()
-	parent := p.s.mapByID(parentID)
+	parent := s.mapByID(parentID)
 	if locked || scale >= mapMaxScale || parent == nil {
 		return ItemStack{}, protocol.ItemStackResponseStatusInvalidCraftRequest
 	}
@@ -147,10 +147,10 @@ func (p *Player) mapExtend(items []ItemStack, cartography bool) (ItemStack, uint
 }
 
 // mapClone is map cloning: a map and empty maps make that many more of the map.
-func (p *Player) mapClone(items []ItemStack) (ItemStack, uint8) {
+func (s *Host) mapClone(items []ItemStack) (ItemStack, uint8) {
 	m, _, rest, ok := mapInputs(items)
 	n, empty := onlyOf(rest, itemname.EmptyMap)
-	if !ok || !empty || n == 0 || p.s.mapByID(mapID(m)) == nil {
+	if !ok || !empty || n == 0 || s.mapByID(mapID(m)) == nil {
 		return ItemStack{}, protocol.ItemStackResponseStatusMismatchedRecipeForInputGridItems
 	}
 	out := mapResult(m)
@@ -159,13 +159,13 @@ func (p *Player) mapClone(items []ItemStack) (ItemStack, uint8) {
 }
 
 // mapUpgrade is map upgrading: a map that is not locked, with a compass, shows players.
-func (p *Player) mapUpgrade(items []ItemStack) (ItemStack, uint8) {
+func (s *Host) mapUpgrade(items []ItemStack) (ItemStack, uint8) {
 	m, _, rest, ok := mapInputs(items)
 	n, compass := onlyOf(rest, itemname.Compass)
 	if !ok || !compass || n != 1 || mapFlag(m, mapTagPlayers) {
 		return ItemStack{}, protocol.ItemStackResponseStatusMismatchedRecipeForInputGridItems
 	}
-	d := p.s.mapByID(mapID(m))
+	d := s.mapByID(mapID(m))
 	if d == nil {
 		return ItemStack{}, protocol.ItemStackResponseStatusInvalidCraftRequest
 	}
@@ -180,13 +180,13 @@ func (p *Player) mapUpgrade(items []ItemStack) (ItemStack, uint8) {
 
 // mapLock is map locking: a map that is not locked, with a glass pane, becomes a locked copy
 // under a new random ID, as BDS's assemble draws one.
-func (p *Player) mapLock(items []ItemStack) (ItemStack, uint8) {
+func (s *Host) mapLock(items []ItemStack) (ItemStack, uint8) {
 	m, _, rest, ok := mapInputs(items)
 	n, pane := onlyOf(rest, blockname.GlassPane)
 	if !ok || !pane || n != 1 {
 		return ItemStack{}, protocol.ItemStackResponseStatusMismatchedRecipeForInputGridItems
 	}
-	d := p.s.mapByID(mapID(m))
+	d := s.mapByID(mapID(m))
 	if d == nil {
 		return ItemStack{}, protocol.ItemStackResponseStatusInvalidCraftRequest
 	}
@@ -198,7 +198,7 @@ func (p *Player) mapLock(items []ItemStack) (ItemStack, uint8) {
 	}
 	var copied *mapData
 	for copied == nil {
-		copied = p.s.lockedCopy(d.id, rand.Int64N(mapLockedIDRange)) //nolint:gosec // an ID, not a secret
+		copied = s.lockedCopy(d.id, rand.Int64N(mapLockedIDRange)) //nolint:gosec // an ID, not a secret
 	}
 	out := withTag(mapResult(m), mapTagUUID, copied.id)
 	out = withTag(out, mapTagInit, uint8(1))
@@ -294,7 +294,7 @@ func (p *Player) cartographyCraft(id uint32, times byte, name string) uint8 {
 // into an empty map, with a compass a locator map), returned to be crafted.
 func (p *Player) cartographyRecipe(id uint32, in, add ItemStack) (*crafting.Recipe, ItemStack, uint8) {
 	if u, special := p.s.Recipes().Special(id); special && p.hasRecipe(id) {
-		result := p.mapRecipeResult(u)
+		result := p.s.mapRecipeResult(u)
 		if result == nil || u == mapExtendRecipe || u == mapCloneRecipe || u == mapUpgradeRecipe {
 			return nil, ItemStack{}, protocol.ItemStackResponseStatusFailedToFindRecipeByNetId
 		}
