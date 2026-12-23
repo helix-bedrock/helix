@@ -72,7 +72,7 @@ removed, never grow or be added. Fix what you touch.
 
 - **Imports only go down.** A package imports its own layer or a lower one. Layers, top down:
   9 `cmd/*`, `debug/sim`, `test`; 8 root; 7 `command/vanilla`, `server/chat`; 6 `player`;
-  5 `mob`; 4 `block/*`, `circuit`, `game/{portal,ride,village,weather,structure}`, `item`,
+  5 `mob`; 4 `block/*`, `circuit`, `game/{portal,ride,village,weather,structure,item}`,
   `actor/vehicle`; 3 `world`, `world/generator`; 2 `server/registry`; 1 the rest of `game/*`,
   `command`, `server/*`, `debug/memwatch` (these never import `world` or the registry). A new
   package goes into the table in `test/layout/layout_test.go` on purpose.

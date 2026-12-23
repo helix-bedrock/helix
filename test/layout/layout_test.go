@@ -51,18 +51,18 @@ var layers = []struct {
 	// 8 the server: boot, config, plugins
 	{".", 8},
 	// 7 features built on the public API
-	{"command/vanilla", 7}, {"server/chat", 7}, {"builtin/*", 7},
+	{"command/vanilla", 7}, {"server/chat", 7},
 	// 6 actors: players and live entities
 	{"player", 6}, {"actor/player", 6},
 	// 5 mob brains
 	{"mob", 5}, {"actor/mob", 5},
 	// 4 subjects: block families, game systems with world state, rules that left player
 	{"block/*", 4}, {"circuit", 4}, {"game/portal", 4}, {"game/ride", 4}, {"game/village", 4},
-	{"game/weather", 4}, {"game/structure", 4}, {"actor/vehicle", 4}, {"actor/mob/*", 4}, {"item", 4},
+	{"game/weather", 4}, {"game/structure", 4}, {"actor/vehicle", 4}, {"actor/mob/*", 4}, {"game/item", 4},
 	// 3 the world in memory
 	{"world", 3}, {"world/generator", 3}, {"internal/regiontest", 3},
 	// 2 tables frozen at boot
-	{"server/registry", 2}, {"registry", 2}, {"internal/regtest", 2},
+	{"server/registry", 2}, {"internal/regtest", 2},
 	// 1 values: never import world or the registry
 	{"game/*", 1}, {"command", 1}, {"server/*", 1}, {"debug/memwatch", 1},
 }

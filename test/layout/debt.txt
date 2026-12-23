@@ -171,11 +171,6 @@ pkg-max player 104000
 pkg-min block/frostedice 142
 pkg-min game/mobevent 129
 pkg-min server/chat 103
-test-outside block/blockuse/blockuse_test.go 0
-test-outside block/connect/connect_test.go 0
-test-outside block/liquid/flow_bench_test.go 0
-test-outside block/liquid/liquid_test.go 0
-test-outside block/liquid/settle_test.go 0
 test-outside circuit/achievement_test.go 0
 test-outside circuit/armupdate_test.go 0
 test-outside circuit/bulb_test.go 0
