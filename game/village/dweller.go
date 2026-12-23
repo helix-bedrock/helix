@@ -65,6 +65,10 @@ func (m *Manager) sync(d Dweller, v *Village, now int64) {
 	if within(grown(v.Bounds(), nearRange), p) {
 		mem.seen = now
 	} else if now-mem.seen > inactiveTicks {
+		if v.raid != nil && v.raid.Fighting(int64(mem.id)) {
+			// Here and not in the raid's tick: the raider may be in another region than the village.
+			d.Fire(expiredEvent)
+		}
 		m.forget(v, mem)
 		v.drop(mem)
 		v.publish()

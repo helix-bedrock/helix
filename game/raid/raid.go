@@ -183,8 +183,8 @@ const (
 
 // Tick runs the raid for one tick. here reports whether a raider still belongs to the
 // village, and lost whether the village has no bed or no villager left; both are asked for
-// only during a fight. gone is called for each raider that no longer belongs.
-func (r *Raid) Tick(now int64, here func(id int64) bool, lost func() bool, gone func(id int64)) Action {
+// only during a fight.
+func (r *Raid) Tick(now int64, here func(id int64) bool, lost func() bool) Action {
 	if r.state == Finished {
 		return Drop
 	}
@@ -203,7 +203,7 @@ func (r *Raid) Tick(now int64, here func(id int64) bool, lost func() bool, gone 
 	case Spawn:
 		return SpawnWave
 	case Fight:
-		return r.fight(here, lost, gone)
+		return r.fight(here, lost)
 	case Reward:
 		r.status = Won
 		r.enter(Over)
@@ -224,12 +224,11 @@ func (r *Raid) enter(s State) {
 
 // fight is a tick of a wave: who left, the horn while none does, the next wave once all
 // have, and last whether the village is lost.
-func (r *Raid) fight(here func(id int64) bool, lost func() bool, gone func(id int64)) Action {
+func (r *Raid) fight(here func(id int64) bool, lost func() bool) Action {
 	r.raiders = slices.DeleteFunc(r.raiders, func(id int64) bool {
 		if here(id) {
 			return false
 		}
-		gone(id)
 		r.help = helpDelay
 		return true
 	})

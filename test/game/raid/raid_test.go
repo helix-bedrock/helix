@@ -17,14 +17,12 @@ type scene struct {
 	// alive are the raiders that still belong, and lost whether the village is.
 	alive map[int64]bool
 	lost  bool
-	// gone counts the raiders told to have left.
-	gone int
 }
 
 // tick is one tick of the raid.
 func (s *scene) tick() raid.Action {
 	s.now++
-	return s.r.Tick(s.now, func(id int64) bool { return s.alive[id] }, func() bool { return s.lost }, func(int64) { s.gone++ })
+	return s.r.Tick(s.now, func(id int64) bool { return s.alive[id] }, func() bool { return s.lost })
 }
 
 // until ticks until the raid asks for want, and returns how many ticks that took.
@@ -73,8 +71,8 @@ func TestRaidIsWon(t *testing.T) {
 	if got := s.until(t, raid.Win); got != 42 {
 		t.Errorf("won after %d ticks, want 42", got)
 	}
-	if s.gone != 5 || s.r.Status() != raid.Won {
-		t.Errorf("%d raiders gone, status %d", s.gone, s.r.Status())
+	if len(s.r.Raiders()) != 0 || s.r.Status() != raid.Won {
+		t.Errorf("%d raiders left, status %d", len(s.r.Raiders()), s.r.Status())
 	}
 	if got := s.until(t, raid.Drop); got != 601 {
 		t.Errorf("dropped after %d ticks, want 601", got)

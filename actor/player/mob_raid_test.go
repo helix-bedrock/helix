@@ -42,8 +42,16 @@ func waitVillage(t *testing.T, p *Player, d *world.Dimension, cond func(r *world
 // listeners register adds.
 func raidWorld(t *testing.T, register func(*Setup)) (*Player, *world.Dimension, *village.Manager) {
 	t.Helper()
+	p, d, mgr, _ := raidWorldHeld(t, register)
+	return p, d, mgr
+}
+
+// raidWorldHeld is raidWorld with the ticket that holds the chunks around the village's own,
+// which stays loaded without it.
+func raidWorldHeld(t *testing.T, register func(*Setup)) (*Player, *world.Dimension, *village.Manager, *world.Ticket) {
+	t.Helper()
 	p, d := apiWorldOf(t, register, true)
-	ticket := d.KeepLoaded(world.Radius(0, 0, 4), true)
+	ticket := d.KeepLoaded(world.Radius(8, 8, raidWorldReach), true)
 	t.Cleanup(ticket.Release)
 	freeze(d)
 	p.s.setUpMobs()
@@ -51,8 +59,10 @@ func raidWorld(t *testing.T, register func(*Setup)) (*Player, *world.Dimension, 
 	p.s.global.list.Store(&[]*Player{p})
 	var y int
 	waitRegion(t, d, func(r *world.Region) bool {
-		if _, ok := r.Block(cube.Pos{8, 0, 8}, 0); !ok {
-			return false
+		for c := range world.Radius(8, 8, raidWorldReach) { // a wave may come in on any of them
+			if _, ok := r.Block(cube.Pos{int(c[0]) * 16, 0, int(c[1]) * 16}, 0); !ok {
+				return false
+			}
 		}
 		y = surface(r, p.s.reg.Blocks.Air(), 8, 8)
 		return true
@@ -73,8 +83,11 @@ func raidWorld(t *testing.T, register func(*Setup)) (*Player, *world.Dimension, 
 		_, ok := mgr.At(vec(in))
 		return ok && p.entity.Apply(world.Movement{Pos: positionAt(in)})
 	})
-	return p, d, mgr
+	return p, d, mgr, ticket
 }
+
+// raidWorldReach is how far, in blocks, a raidWorld holds the chunks around its village.
+const raidWorldReach = 64
 
 // raiderTypes are the mobs of a raid.
 var raiderTypes = map[string]bool{

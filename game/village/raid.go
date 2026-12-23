@@ -327,12 +327,7 @@ func (m *Manager) tickRaid(r *world.Region, v *Village) {
 	}
 	act := rd.Tick(r.CurrentTick(),
 		func(id int64) bool { return v.member(behavior.ID(id)) != nil },
-		func() bool { return !v.inhabited() },
-		func(id int64) {
-			if d, ok := m.env.Dweller(r, behavior.ID(id)); ok {
-				d.Fire(expiredEvent)
-			}
-		})
+		func() bool { return !v.inhabited() })
 	raider := func(mem *member) bool { return rd.Fighting(int64(mem.id)) }
 	ended := false
 	switch act {
@@ -444,18 +439,44 @@ func (m *Manager) JoinRaid(r *world.Region, vehicle behavior.ID, rider Dweller) 
 	rider.SetVillage(v)
 }
 
-// soundHelp sounds the horn at a raider in r, any of them.
+// soundHelp sounds the horn at a loaded raider, any of them. One that walked into another
+// region sounds it there.
 func (m *Manager) soundHelp(r *world.Region, v *Village) {
+	// raider is one that may sound the horn: far is set for another region's, near the chunk it
+	// was last seen in.
+	type raider struct {
+		id    behavior.ID
+		chunk mcdb.ChunkPos
+		far   bool
+	}
+	d := r.Dimension()
+	var loaded []raider
 	m.mu.Lock()
-	var at []behavior.Vec3
 	for _, id := range v.raid.Raiders() {
-		if d, ok := m.env.Dweller(r, behavior.ID(id)); ok {
-			at = append(at, d.Pos())
+		mem := v.member(behavior.ID(id))
+		if mem == nil {
+			continue
+		}
+		if _, here := m.env.Dweller(r, mem.id); here {
+			loaded = append(loaded, raider{id: mem.id})
+		} else if at := world.ChunkPos(int32(mem.pos[0]), int32(mem.pos[2])); d.RegionIDAt(at) != 0 && d.RegionIDAt(at) != r.ID() {
+			loaded = append(loaded, raider{id: mem.id, chunk: at, far: true})
 		}
 	}
 	m.mu.Unlock()
-	if len(at) > 0 {
-		m.env.Sound(r, hornSound, at[m.rnd(int32(len(at)))]) //nolint:gosec // a wave's size
+	if len(loaded) == 0 {
+		return
+	}
+	one := loaded[m.rnd(int32(len(loaded)))] //nolint:gosec // a wave's size
+	sound := func(o *world.Region) {
+		if mob, ok := m.env.Dweller(o, one.id); ok {
+			m.env.Sound(o, hornSound, mob.Pos())
+		}
+	}
+	if one.far {
+		d.RunAt(one.chunk, sound)
+	} else {
+		sound(r)
 	}
 }
 
