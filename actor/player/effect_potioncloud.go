@@ -39,14 +39,16 @@ const (
 	// cloudChangeOnPickup is the constructor's radius change when a bottle takes from it.
 	cloudChangeOnPickup = -0.5
 
-	cloudTagDuration       = "Duration"
-	cloudTagReapplication  = "ReapplicationDelay"
-	cloudTagDurationOnUse  = "DurationOnUse"
-	cloudTagInitialRadius  = "InitialRadius"
-	cloudTagRadiusOnUse    = "RadiusOnUse"
-	cloudTagRadiusPerTick  = "RadiusPerTick"
-	cloudTagRadius         = "Radius"
-	cloudTagOwner          = "OwnerId"
+	cloudTagDuration      = "Duration"
+	cloudTagReapplication = "ReapplicationDelay"
+	cloudTagDurationOnUse = "DurationOnUse"
+	cloudTagInitialRadius = "InitialRadius"
+	cloudTagRadiusOnUse   = "RadiusOnUse"
+	cloudTagRadiusPerTick = "RadiusPerTick"
+	cloudTagRadius        = "Radius"
+	cloudTagOwner         = "OwnerID"
+	// cloudTagOldOwner is what Helix called cloudTagOwner until 2026-12-23. It is only read.
+	cloudTagOldOwner       = "OwnerId"
 	cloudTagPotion         = "PotionId"
 	cloudTagParticle       = "ParticleId"
 	cloudTagEffects        = "mobEffects"
@@ -376,6 +378,7 @@ func (c *AreaEffectCloud) saveEntity(e *world.Entity) (chunk.Entity, bool) {
 	}
 	data[cloudTagRadius] = radius
 	data[cloudTagOwner] = c.owner
+	delete(data, cloudTagOldOwner)
 	data[cloudTagPotion] = c.potion
 	data[cloudTagParticle] = c.particle
 	list := make([]any, 0, len(c.effects))
@@ -405,7 +408,9 @@ func (s *Host) loadCloud(r *world.Region, at mcdb.ChunkPos, saved chunk.Entity) 
 	c.radius, _ = d[cloudTagInitialRadius].(float32)
 	c.radiusOnUse, _ = d[cloudTagRadiusOnUse].(float32)
 	c.perTick, _ = d[cloudTagRadiusPerTick].(float32)
-	c.owner, _ = d[cloudTagOwner].(int64)
+	if c.owner, ok = d[cloudTagOwner].(int64); !ok {
+		c.owner, _ = d[cloudTagOldOwner].(int64)
+	}
 	c.potion, _ = d[cloudTagPotion].(int16)
 	c.particle, _ = d[cloudTagParticle].(int32)
 	colour, _ := d[cloudTagColour].(int32)
