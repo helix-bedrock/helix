@@ -195,12 +195,15 @@ type structureSaveArgs struct {
 
 // runStructureSave checks and runs a save, with BDS's messages.
 func runStructureSave(src command.Source, out *command.Output, name string, from, to command.BlockPosition, a structureSaveArgs) {
-	p, ok := player.SourcePlayer(src)
-	if !ok || p.State().Region == nil {
-		out.Fail(command.KeyNoTarget)
+	if player.RunAtBlock(src, out, cube.Pos(from.Resolve(src)), func(src command.Source, out *command.Output) {
+		runStructureSave(src, out, name, from, to, a)
+	}) {
 		return
 	}
-	r := p.State().Region
+	host, ok := hostOf(src, out)
+	if !ok {
+		return
+	}
 	if !validStructureName(name) {
 		out.Fail(messagekey.CommandsStructureInvalidName)
 		return
@@ -213,7 +216,7 @@ func runStructureSave(src command.Source, out *command.Output, name string, from
 	lo := cube.Pos{min(f[0], t[0]), min(f[1], t[1]), min(f[2], t[2])}
 	hi := cube.Pos{max(f[0], t[0]), max(f[1], t[1]), max(f[2], t[2])}
 	size := [3]int32{int32(hi[0] - lo[0] + 1), int32(hi[1] - lo[1] + 1), int32(hi[2] - lo[2] + 1)} //nolint:gosec // checked below
-	rg := r.Dimension().Range()
+	rg := player.SourceDimension(src).Range()
 	switch {
 	case lo[1] < rg[0]:
 		out.Fail(messagekey.CommandsStructureYTooLow, strconv.Itoa(rg[0]-1))
@@ -223,23 +226,22 @@ func runStructureSave(src command.Source, out *command.Output, name string, from
 		return
 	}
 	full := mcdb.StructureName(name)
-	host := p.Host()
 	// The area is asked for once the size is known to fit; a box too big answers that instead.
-	if limit := host.StructureLimits().MaxSize; limit <= 0 || size[0] <= limit && size[2] <= limit {
-		if s, ok := spaceOf(src); !ok || !s.loaded(box{lo, hi}) {
-			out.Fail(messagekey.CommandsGenericOutOfWorld)
-			return
-		}
+	if limit := host.StructureLimits().MaxSize; limit > 0 && (size[0] > limit || size[2] > limit) {
+		out.Fail(messagekey.CommandsStructureSizeTooBig, itoa32(limit), strconv.Itoa(rg.Height()+1), itoa32(limit),
+			itoa32(size[0]), itoa32(size[1]), itoa32(size[2]))
+		return
+	}
+	s, ok := spaceOf(src)
+	if !ok || !s.loaded(box{lo, hi}) {
+		out.Fail(messagekey.CommandsGenericOutOfWorld)
+		return
 	}
 	var result error
-	host.SaveStructureFrom(r, full, lo, size, player.StructureSave{IncludeEntities: a.entities, IncludeBlocks: a.blocks, Disk: a.disk}, func(err error) {
+	host.SaveStructureFrom(s.r, full, lo, size, player.StructureSave{IncludeEntities: a.entities, IncludeBlocks: a.blocks, Disk: a.disk}, func(err error) {
 		result = err
 	})
 	switch {
-	case errors.Is(result, player.ErrStructureTooBig):
-		limit := host.StructureLimits().MaxSize
-		out.Fail(messagekey.CommandsStructureSizeTooBig, itoa32(limit), strconv.Itoa(rg.Height()+1), itoa32(limit),
-			itoa32(size[0]), itoa32(size[1]), itoa32(size[2]))
 	case errors.Is(result, player.ErrStructureSize):
 		out.Fail(messagekey.CommandsStructureSizeTooSmall, "1", "1", "1", itoa32(size[0]), itoa32(size[1]), itoa32(size[2]))
 	case result != nil:
@@ -303,12 +305,15 @@ func (c structureLoadAnimatedWater) Run(src command.Source, out *command.Output)
 
 // runStructureLoad checks and runs a load, with BDS's messages.
 func runStructureLoad(src command.Source, out *command.Output, a structureLoadArgs) {
-	p, ok := player.SourcePlayer(src)
-	if !ok || p.State().Region == nil {
-		out.Fail(command.KeyNoTarget)
+	if player.RunAtBlock(src, out, cube.Pos(a.to.Resolve(src)), func(src command.Source, out *command.Output) {
+		runStructureLoad(src, out, a)
+	}) {
 		return
 	}
-	r := p.State().Region
+	host, ok := hostOf(src, out)
+	if !ok {
+		return
+	}
 	if !validStructureName(a.name) {
 		out.Fail(messagekey.CommandsStructureInvalidName)
 		return
@@ -320,7 +325,9 @@ func runStructureLoad(src command.Source, out *command.Output, a structureLoadAr
 		Waterlogged:     a.waterlogged.Set && a.waterlogged.Value,
 		Integrity:       100,
 	}
-	o.PlacedBy(p)
+	if p, ok := player.SourcePlayer(src); ok {
+		o.PlacedBy(p)
+	}
 	if a.seconds.Set && a.seconds.Value < 0 {
 		out.Fail(messagekey.CommandsStructureInvalidAnimationTime)
 		return
@@ -350,15 +357,13 @@ func runStructureLoad(src command.Source, out *command.Output, a structureLoadAr
 	if a.seed.Set && a.seed.Value != "" {
 		o.Seed = structure.Seed(a.seed.Value)
 	}
-	host := p.Host()
 	t, err := host.Structure(a.name)
 	if err != nil {
 		out.Fail(messagekey.CommandsStructureNotFound, a.name)
 		return
 	}
-	at := a.to.Resolve(src)
-	to := cube.Pos{at[0], at[1], at[2]}
-	rg := r.Dimension().Range()
+	to, d := cube.Pos(a.to.Resolve(src)), player.SourceDimension(src)
+	rg := d.Range()
 	switch {
 	case to[1] < rg[0]:
 		out.Fail(messagekey.CommandsStructureYTooLow, strconv.Itoa(rg[0]-1))
@@ -367,7 +372,12 @@ func runStructureLoad(src command.Source, out *command.Output, a structureLoadAr
 		out.Fail(messagekey.CommandsStructureYTooHigh, strconv.Itoa(rg[1]-int(t.Size[1])+1))
 		return
 	}
-	if host.LoadStructureAt(r, t, to, o) {
+	s, ok := spaceOf(src)
+	if !ok {
+		// Nothing runs there now, or it is another dimension than the runner's: the load waits.
+		host.QueueStructureAt(d, t, to, o)
+	}
+	if !ok || host.LoadStructureAt(s.r, t, to, o) {
 		out.Success(messagekey.CommandsStructureLoadQueued)
 		return
 	}
@@ -376,9 +386,8 @@ func runStructureLoad(src command.Source, out *command.Output, a structureLoadAr
 
 // Run deletes a structure from memory and the world.
 func (c structureDelete) Run(src command.Source, out *command.Output) {
-	p, ok := player.SourcePlayer(src)
+	host, ok := hostOf(src, out)
 	if !ok {
-		out.Fail(command.KeyNoTarget)
 		return
 	}
 	if !validStructureName(c.Name) {
@@ -386,7 +395,7 @@ func (c structureDelete) Run(src command.Source, out *command.Output) {
 		return
 	}
 	full := mcdb.StructureName(c.Name)
-	had, err := p.Host().DeleteStructure(full)
+	had, err := host.DeleteStructure(full)
 	switch {
 	case err != nil:
 		out.Fail(messagekey.CommandsStructureError)

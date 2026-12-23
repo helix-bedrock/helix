@@ -367,13 +367,10 @@ func (s *Host) LoadStructureAt(r *world.Region, t *mcdb.StructureTemplate, at cu
 	pl := s.newPlacement(t, at, o)
 	lo, hi := pl.box()
 	ready := AreaTicking(r, lo, hi)
-	l := &queuedStructure{req: o.request(mcdb.Dimension(s.dimensionID(r.Dimension())), t, at), owner: o.Owner}
+	l := s.waitingStructure(r.Dimension(), t, at, o)
 	if ready && !l.req.Animated() {
 		pl.placeAll(r)
 		return false
-	}
-	if l.req.Name == "" {
-		l.t = t
 	}
 	if ready {
 		l.req.Running, l.req.QueuedAt = true, r.CurrentTick()
@@ -381,6 +378,21 @@ func (s *Host) LoadStructureAt(r *world.Region, t *mcdb.StructureTemplate, at cu
 	}
 	s.queueStructure(l)
 	return !ready
+}
+
+// QueueStructureAt makes a load wait as [Host.LoadStructureAt] does, for a caller with no region in
+// the dimension: it is placed once its whole area in d ticks. Runs: anywhere.
+func (s *Host) QueueStructureAt(d *world.Dimension, t *mcdb.StructureTemplate, at cube.Pos, o StructureLoad) {
+	s.queueStructure(s.waitingStructure(d, t, at, o))
+}
+
+// waitingStructure is a load of t at at in d, not started. Runs: anywhere.
+func (s *Host) waitingStructure(d *world.Dimension, t *mcdb.StructureTemplate, at cube.Pos, o StructureLoad) *queuedStructure {
+	l := &queuedStructure{req: o.request(mcdb.Dimension(s.dimensionID(d)), t, at), owner: o.Owner}
+	if l.req.Name == "" {
+		l.t = t
+	}
+	return l
 }
 
 // newPlacement resolves the palette, turned, for a load.
