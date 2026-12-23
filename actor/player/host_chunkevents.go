@@ -35,10 +35,12 @@ func OnChunkUnload(s *Setup, fn func(e *ChunkUnloadEvent), p Priority, opts ...L
 	return addListener(s, &s.h.game.chunkUnloadEv, fn, p, opts...)
 }
 
-// chunkHooks hears the dimensions' chunks load and unload for the events.
+// chunkHooks hears the dimensions' chunks load and unload for the points of interest and the
+// events.
 func (h *Host) chunkHooks() *world.ChunkHooks {
 	return &world.ChunkHooks{
 		Loaded: func(r *world.Region, pos mcdb.ChunkPos, generated bool) {
+			h.poiChunkLoaded(r, pos)
 			if g := h.game; g != nil && g.chunkLoadEv.Has() {
 				g.chunkLoadEv.fire(&ChunkLoadEvent{Region: r, Pos: pos, New: generated})
 			}

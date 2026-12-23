@@ -339,6 +339,15 @@ func (w *World) openOverworld(typeName string, gt generator.Type, seed int64, fl
 		}
 	}
 	w.Blocks = conf.Ticker
+	vanilla := conf.BlockRemoved
+	conf.BlockRemoved = func(r *world.Region, pos cube.Pos, old uint32) {
+		if vanilla != nil {
+			vanilla(r, pos, old)
+		}
+		if h := w.conf.Host(); h != nil {
+			h.POIBlockRemoved(r, pos, old)
+		}
+	}
 	r, _ := mcdb.Overworld.Range()
 	conf.Generator = w.conf.Generator
 	if conf.Generator == nil {

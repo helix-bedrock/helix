@@ -58,6 +58,7 @@ func (s *Host) globalTick() {
 	if s.globalTicks%mapSaveTicks == 0 {
 		s.saveMaps()
 		s.saveVillages()
+		s.savePOIs()
 	}
 	sim := s.globalSimulates()
 	if sim {

@@ -108,4 +108,5 @@ func (h *Host) SaveAll(quit <-chan struct{}) {
 	wg.Wait()
 	h.saveMaps()
 	h.saveVillages()
+	h.savePOIs()
 }

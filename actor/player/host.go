@@ -31,6 +31,7 @@ import (
 	"github.com/helix-bedrock/helix/game/daytime"
 	"github.com/helix-bedrock/helix/game/gamerule"
 	"github.com/helix-bedrock/helix/game/loot"
+	"github.com/helix-bedrock/helix/game/poi"
 	"github.com/helix-bedrock/helix/game/portal"
 	"github.com/helix-bedrock/helix/game/scoreboard"
 	"github.com/helix-bedrock/helix/game/tickingarea"
@@ -318,6 +319,10 @@ type Host struct {
 	propertySync []packet.Packet
 	// sharedRaw caches the encoding of the packets every joiner gets alike.
 	sharedRaw sharedRaw
+	// poiTypes are the types of points of interest, pois the points of every open dimension
+	// (host_poi.go). Set at boot.
+	poiTypes *poi.Types
+	pois     []poiDim
 	// villages runs the villages of every dimension (mob_village.go).
 	villages *villages
 	// raidGroups are the mobs of each wave of a raid.
@@ -456,6 +461,7 @@ func NewHost(conf HostConfig, setup *Setup) (*Host, error) {
 	h.tuning = newTuningOver(g.tuning)
 	setup.h.owners.OnChange(h.tuning.server.Refresh)
 	setup.h.owners.OnChange(h.refreshVisibility)
+	h.setUpPOI()
 	h.hookDimensions()
 	h.hookBlockChanges()
 	h.global.run(func() {
@@ -675,6 +681,7 @@ func (h *Host) Close(reason int32) {
 	h.global.close()
 	h.saveMaps()
 	h.saveVillages()
+	h.savePOIs()
 	h.stopHeldWriter()
 }
 
