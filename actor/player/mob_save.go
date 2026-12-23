@@ -657,7 +657,7 @@ func (o *Mob) saveCaptainAndElder(data map[string]any) {
 		// a loaded one keeps the value it came with.
 		data[mobKeySpawnedByNight] = uint8(0)
 	}
-	if t := o.m.Type(); t == entityname.Guardian || t == entityname.ElderGuardian {
+	if o.isGuardian() {
 		var elder uint8
 		if o.m.Flag(behavior.FlagElder) {
 			elder = 1

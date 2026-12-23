@@ -62,7 +62,7 @@ func (l *sculkRegion) Regrowable(b uint32) bool {
 		return false
 	}
 	name := blocks.Name(b)
-	if name == blockname.Fire || name == blockname.SoulFire {
+	if isFireName(name) {
 		return false
 	}
 	return l.s.game != nil && l.s.game.replaceables[name]

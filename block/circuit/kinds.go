@@ -13,6 +13,36 @@ const fullPower = 15
 // kind is the vanilla block class a block belongs to.
 type kind uint8
 
+// IsRepeater reports whether the block called name is a repeater, on or off.
+func IsRepeater(name string) bool {
+	return name == blockname.PoweredRepeater || name == blockname.UnpoweredRepeater
+}
+
+// IsComparator reports whether the block called name is a comparator, on or off.
+func IsComparator(name string) bool {
+	return name == blockname.PoweredComparator || name == blockname.UnpoweredComparator
+}
+
+// IsPiston reports whether the block called name is a piston or sticky piston's base.
+func IsPiston(name string) bool {
+	return name == blockname.Piston || name == blockname.StickyPiston
+}
+
+// IsDaylightDetector reports whether the block called name is a daylight detector, inverted or not.
+func IsDaylightDetector(name string) bool {
+	return name == blockname.DaylightDetector || name == blockname.DaylightDetectorInverted
+}
+
+// IsCommandBlock reports whether the block called name is one of the three command blocks.
+func IsCommandBlock(name string) bool {
+	return name == blockname.CommandBlock || name == blockname.RepeatingCommandBlock || name == blockname.ChainCommandBlock
+}
+
+// IsSculkSensor reports whether the block called name is a sculk sensor, calibrated or not.
+func IsSculkSensor(name string) bool {
+	return name == blockname.SculkSensor || name == blockname.CalibratedSculkSensor
+}
+
 // kindOf returns the class of the block called name.
 func kindOf(name string) kind {
 	switch name {

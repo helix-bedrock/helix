@@ -14,7 +14,6 @@ import (
 	"github.com/helix-bedrock/protocol/packet"
 	"github.com/helix-bedrock/world/cube"
 
-	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/statename"
 )
 
@@ -214,8 +213,7 @@ func (b rideBlocks) PassThrough(pos cube.Pos) bool {
 		return false
 	}
 	name := b.blocks.Name(s)
-	switch name {
-	case blockname.Scaffolding, blockname.PowderSnow:
+	if isWadedName(name) {
 		return true
 	}
 	if !strings.Contains(name, "door") && !strings.Contains(name, "fence_gate") {

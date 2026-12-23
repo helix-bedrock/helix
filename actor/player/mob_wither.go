@@ -869,7 +869,7 @@ func (s *Host) buildWither(r *world.Region, pos cube.Pos) {
 	if !skullBuildsWither(name(pos), pos[1], r.Dimension().Range()[0]) || s.Difficulty() == 0 {
 		return
 	}
-	soul := func(p cube.Pos) bool { n := name(p); return n == blockname.SoulSand || n == blockname.SoulSoil }
+	soul := func(p cube.Pos) bool { return isSoulGround(name(p)) }
 	air := s.reg.Blocks.Name(s.reg.Blocks.Air())
 	faces := [6]cube.Face{cube.FaceUp, cube.FaceDown, cube.FaceNorth, cube.FaceSouth, cube.FaceWest, cube.FaceEast}
 	for _, up := range faces {

@@ -510,7 +510,7 @@ func (s *Host) inWater(r *world.Region, pos mgl32.Vec3) bool {
 	if _, column := s.shapes().BubbleColumn(b); column {
 		return true
 	}
-	return s.reg.Blocks.Name(b) == blockname.Water || s.reg.Blocks.Name(b) == blockname.FlowingWater
+	return isWaterName(s.reg.Blocks.Name(b))
 }
 
 // checkSeparated is BDS's look for its owner: once its path grown by a block holds no part

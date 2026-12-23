@@ -7,7 +7,6 @@ import (
 	"github.com/helix-bedrock/entity/physics"
 
 	"github.com/helix-bedrock/helix-data/blockname"
-	"github.com/helix-bedrock/helix-data/entityname"
 )
 
 // Movement game events (minecraft:game_event_movement_tracking), as BDS 1.21.3 posts them
@@ -37,7 +36,7 @@ type moveTrack struct {
 // CanSeeInvisible reports a mob invisibility does not hide players from: BDS gives only
 // guardians and elder guardians this.
 func (m *Mob) CanSeeInvisible() bool {
-	return m.typ == entityname.Guardian || m.typ == entityname.ElderGuardian
+	return m.isGuardian()
 }
 
 // trackMovement posts the mob's movement game events. Runs: move, after the body moved.

@@ -8,7 +8,6 @@ import (
 	"github.com/helix-bedrock/entity/path"
 	"github.com/helix-bedrock/entity/physics"
 	"github.com/helix-bedrock/entity/state"
-	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix-data/statename"
 	"github.com/helix-bedrock/helix/block/liquid"
 	"github.com/helix-bedrock/world/cube"
@@ -282,8 +281,7 @@ func (m *Mob) ridingBoat() bool {
 	if a == nil {
 		return false
 	}
-	t := a.Type()
-	return t == entityname.Boat || t == entityname.ChestBoat
+	return IsBoat(a.Type())
 }
 
 // headInWater matches BDS 1.26.60 with water: the block at

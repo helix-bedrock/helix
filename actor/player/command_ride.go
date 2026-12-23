@@ -371,7 +371,7 @@ func summonMethod(event string) definition.InitMethod {
 
 // isVehicle reports an entity type that summonedVehicle makes.
 func isVehicle(typ string) bool {
-	return typ == entityname.Boat || typ == entityname.ChestBoat || cartSpecs[typ] != nil
+	return mob.IsBoat(typ) || cartSpecs[typ] != nil
 }
 
 // summonedVehicle makes the boat or minecart of a type, not in the world yet: conf adds it there with

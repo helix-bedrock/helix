@@ -12,6 +12,7 @@ import (
 
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/statename"
+	"github.com/helix-bedrock/helix/block/circuit"
 )
 
 // The placement rules of BDS 1.26.60's getPlacementBlock: which rule and
@@ -127,11 +128,6 @@ func (s *placeState) commandFacing(side cube.Face) cube.Face {
 	return side
 }
 
-// isCommandBlockName reports one of the three command block names.
-func isCommandBlockName(name string) bool {
-	return name == blockname.CommandBlock || name == blockname.RepeatingCommandBlock || name == blockname.ChainCommandBlock
-}
-
 // abs is v without its sign.
 func abs(v int) int {
 	if v < 0 {
@@ -173,7 +169,7 @@ func vanillaPlaceState(pl *Placement) (uint32, bool) {
 	if isCandleBlock(name) {
 		return candleState(pl)
 	}
-	if name == blockname.PointedDripstone || name == blockname.Icicle {
+	if isDripstone(name) {
 		return dripstoneState(pl, name)
 	}
 	how, ok := p.s.game.placement[name]
@@ -232,7 +228,7 @@ func (s *placeState) rule(rule string) {
 	case "leaves":
 		s.set(statename.PersistentBit, 1)
 	case "look_facing":
-		if isCommandBlockName(s.name) {
+		if circuit.IsCommandBlock(s.name) {
 			s.set(statename.FacingDirection, int(s.commandFacing(look.Opposite().Face())))
 			break
 		}

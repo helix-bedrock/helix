@@ -243,12 +243,18 @@ func (p *Player) bedFits(r *world.Region, foot, head cube.Pos, block uint32) boo
 	return true
 }
 
+// isEndPortalName reports whether name is an end portal or its frame, which a sleeper is kept
+// away from.
+func isEndPortalName(name string) bool {
+	return name == blockname.EndPortal || name == blockname.EndPortalFrame
+}
+
 // endPortalNear reports an end portal or frame in the column within bedPortalReach of foot.
 func (p *Player) endPortalNear(r *world.Region, foot cube.Pos) bool {
 	blocks := p.s.reg.Blocks
 	for y := foot[1] - bedPortalReach; y <= foot[1]+bedPortalReach; y++ {
 		if b, ok := r.Block(cube.Pos{foot[0], y, foot[2]}, 0); ok {
-			if n := blocks.Name(b); n == blockname.EndPortal || n == blockname.EndPortalFrame {
+			if isEndPortalName(blocks.Name(b)) {
 				return true
 			}
 		}
@@ -582,7 +588,7 @@ func (s *Host) standUpSpot(r *world.Region, head cube.Pos, from *mgl32.Vec3) (cu
 		}
 		in, _ := r.Block(at, 0)
 		inBed := blockuse.IsBed(blocks, in)
-		if n := blocks.Name(in); !inBed && (s.solidBlock(in) || n == blockname.EndPortal || n == blockname.EndPortalFrame) {
+		if !inBed && (s.solidBlock(in) || isEndPortalName(blocks.Name(in))) {
 			continue
 		}
 		if above, _ := r.Block(at.Side(cube.FaceUp), 0); above != air {

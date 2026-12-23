@@ -56,10 +56,13 @@ const (
 	guardianFlopSide = 0.4
 )
 
-// isGuardian reports a guardian or an elder guardian.
-func (m *Mob) isGuardian() bool {
-	return m.typ == entityname.Guardian || m.typ == entityname.ElderGuardian
+// IsGuardian reports whether the entity type is a guardian or an elder guardian.
+func IsGuardian(typ string) bool {
+	return typ == entityname.Guardian || typ == entityname.ElderGuardian
 }
+
+// isGuardian reports a guardian or an elder guardian.
+func (m *Mob) isGuardian() bool { return IsGuardian(m.typ) }
 
 // guardianPreStep is a guardian's step before its AI: with a target its body turns to where
 // its head looks; with none, on the ground and out of water, it flops up and to a random

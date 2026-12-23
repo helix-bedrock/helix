@@ -55,6 +55,14 @@ func isCampfireName(name string) bool {
 	return name == blockname.Campfire || name == blockname.SoulCampfire
 }
 
+// isFireName reports whether name is fire or soul fire.
+func isFireName(name string) bool { return name == blockname.Fire || name == blockname.SoulFire }
+
+// isWaterName reports whether name is water, still or flowing.
+func isWaterName(name string) bool {
+	return name == blockname.Water || name == blockname.FlowingWater
+}
+
 // Campfire is a campfire's or soul campfire's block entity: the four items cooking on it and
 // how long each has cooked. Get it with [CampfireAt]. Runs: owner of its chunk.
 type Campfire struct {

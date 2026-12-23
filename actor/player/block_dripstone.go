@@ -102,10 +102,16 @@ func (f *FallingBlock) shatter(r *world.Region, pos cube.Pos) {
 	levelEvent(r, pos, blockVec(pos), packet.LevelEventSoundPointedDripstoneLand, hash)
 }
 
+// isDripstone reports whether name is pointed dripstone or an icicle, which grows, falls and
+// hurts the same way.
+func isDripstone(name string) bool {
+	return name == blockname.PointedDripstone || name == blockname.Icicle
+}
+
 // isStalagmiteTip reports whether block is the tip of a standing pointed dripstone or
 // icicle: landing on either hurts the same way, matching BDS 1.26.70.
 func (s *Host) isStalagmiteTip(block uint32) bool {
-	if n := s.reg.Blocks.Name(block); n != blockname.PointedDripstone && n != blockname.Icicle {
+	if !isDripstone(s.reg.Blocks.Name(block)) {
 		return false
 	}
 	states := s.reg.Blocks.States(block)
@@ -195,7 +201,7 @@ func (t *Projectile) tridentBreaksDripstone(r *world.Region, pos cube.Pos) {
 	if !ok {
 		return
 	}
-	if n := t.s.reg.Blocks.Name(b); n != blockname.PointedDripstone && n != blockname.Icicle {
+	if !isDripstone(t.s.reg.Blocks.Name(b)) {
 		return
 	}
 	t.s.FallBlock(r, pos, b)

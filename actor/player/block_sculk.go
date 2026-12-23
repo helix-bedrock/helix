@@ -7,6 +7,7 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/entity/definition"
+	"github.com/helix-bedrock/helix/block/circuit"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol/nbt"
@@ -753,10 +754,10 @@ func (p *Player) standOnSculk(r *world.Region, at cube.Pos) {
 	if !ok {
 		return
 	}
-	switch p.s.reg.Blocks.Name(b) {
-	case blockname.SculkSensor, blockname.CalibratedSculkSensor:
+	switch name := p.s.reg.Blocks.Name(b); {
+	case circuit.IsSculkSensor(name):
 		p.s.postBlockGameEvent(r, gameEventSculkTouch, at, p, 0, false)
-	case blockname.SculkShrieker:
+	case name == blockname.SculkShrieker:
 		if be, ok := r.BlockEntity(at); ok {
 			if e, ok := be.(*SculkShrieker); ok {
 				e.tryShriek(r, at, p)

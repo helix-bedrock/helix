@@ -88,7 +88,7 @@ func (p *Player) fireChargeLights(r *world.Region, clicked cube.Pos, target uint
 		return false
 	}
 	switch name := p.s.reg.Blocks.Name(target); {
-	case name == blockname.Campfire || name == blockname.SoulCampfire:
+	case isCampfireName(name):
 		return f.LightCampfire(r, clicked)
 	case f.IsCandle(target):
 		return f.LightCandle(r, clicked)
@@ -123,7 +123,7 @@ func (p *Player) putOutFire(r *world.Region, clicked cube.Pos, face int32) bool 
 	if !ok {
 		return false
 	}
-	if name := p.s.reg.Blocks.Name(b); name != blockname.Fire && name != blockname.SoulFire {
+	if !isFireName(p.s.reg.Blocks.Name(b)) {
 		return false
 	}
 	playSound(r, pos, soundEvent{name: packet.SoundEventExtinguishFire, pos: blockCenter(pos), extra: -1}, nil)

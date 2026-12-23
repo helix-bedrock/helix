@@ -4,6 +4,7 @@ import (
 	"github.com/helix-bedrock/entity/behavior"
 
 	"github.com/helix-bedrock/helix-data/entityname"
+	"github.com/helix-bedrock/helix/actor/mob"
 	"github.com/helix-bedrock/helix/world"
 )
 
@@ -30,8 +31,7 @@ const (
 
 // isGuardian reports a guardian or an elder guardian.
 func (m *Mob) isGuardian() bool {
-	t := m.m.Type()
-	return t == entityname.Guardian || t == entityname.ElderGuardian
+	return mob.IsGuardian(m.m.Type())
 }
 
 // spikes hurts the mob or player that hit a guardian while its spikes are out: not while

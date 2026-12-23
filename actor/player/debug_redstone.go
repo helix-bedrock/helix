@@ -203,10 +203,9 @@ func redstoneSurface(name string) float32 {
 	switch {
 	case name == blockname.RedstoneWire || circuit.IsRail(name):
 		return 0
-	case name == blockname.PoweredRepeater || name == blockname.UnpoweredRepeater ||
-		name == blockname.PoweredComparator || name == blockname.UnpoweredComparator:
+	case circuit.IsRepeater(name) || circuit.IsComparator(name):
 		return redstoneSlab
-	case name == blockname.DaylightDetector || name == blockname.DaylightDetectorInverted:
+	case circuit.IsDaylightDetector(name):
 		return redstoneDaylight
 	case strings.HasSuffix(name, "_pressure_plate"):
 		return redstonePlate
@@ -218,19 +217,19 @@ func redstoneSurface(name string) float32 {
 // ("2t"), a comparator's mode ("cmp" or "sub"), a piston's arm ("ret", "mov" or "ext").
 func (v *redstoneView) detail(b []byte, pos cube.Pos, block uint32) []byte {
 	blocks := v.s.reg.Blocks
-	switch blocks.Name(block) {
-	case blockname.PoweredRepeater, blockname.UnpoweredRepeater:
+	switch name := blocks.Name(block); {
+	case circuit.IsRepeater(name):
 		delay, _ := blocks.States(block)[statename.RepeaterDelay].(int32)
 		b = append(b, " §b"...)
 		b = strconv.AppendInt(b, int64(delay+1)*redstoneRepeaterTicks, 10)
 		b = append(b, 't')
-	case blockname.PoweredComparator, blockname.UnpoweredComparator:
+	case circuit.IsComparator(name):
 		if sub, _ := blocks.States(block)[statename.OutputSubtractBit].(uint8); sub != 0 {
 			b = append(b, " §bsub"...)
 		} else {
 			b = append(b, " §bcmp"...)
 		}
-	case blockname.Piston, blockname.StickyPiston:
+	case circuit.IsPiston(name):
 		be, ok := v.r.BlockEntity(pos)
 		if !ok {
 			break

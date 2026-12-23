@@ -5,7 +5,6 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 
-	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix/block/shape"
@@ -372,7 +371,7 @@ func (t *Projectile) douseFire(r *world.Region, hit projectileHit) {
 			continue
 		}
 		switch name := t.s.reg.Blocks.Name(b); {
-		case name == blockname.Fire || name == blockname.SoulFire:
+		case isFireName(name):
 			if r.SetBlock(at, 0, t.s.reg.Blocks.Air()) {
 				r.UpdateNeighbours(at)
 			}

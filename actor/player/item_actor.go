@@ -12,6 +12,7 @@ import (
 	"github.com/helix-bedrock/helix-data/entityname"
 	"github.com/helix-bedrock/helix-data/itemname"
 	"github.com/helix-bedrock/helix-data/statename"
+	"github.com/helix-bedrock/helix/actor/mob"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/protocol"
@@ -222,7 +223,7 @@ func (s *Host) loadKind(r *world.Region, at mcdb.ChunkPos, saved chunk.Entity) b
 		return s.loadFallingBlock(r, at, saved)
 	case IsCartItem(id):
 		return s.loadCart(r, at, saved, id)
-	case id == entityname.Boat || id == entityname.ChestBoat:
+	case mob.IsBoat(id):
 		return s.loadBoat(r, at, saved, id)
 	case id == entityname.Cushion:
 		return s.loadCushion(r, at, saved)

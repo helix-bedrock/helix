@@ -138,7 +138,7 @@ func (s *Host) anchorWater(r *world.Region, pos cube.Pos) int {
 	n := 0
 	for _, f := range [...]cube.Face{cube.FaceDown, cube.FaceUp, cube.FaceNorth, cube.FaceSouth, cube.FaceWest, cube.FaceEast} {
 		if b, ok := r.Block(pos.Side(f), 0); ok {
-			if name := s.reg.Blocks.Name(b); name == blockname.Water || name == blockname.FlowingWater {
+			if isWaterName(s.reg.Blocks.Name(b)) {
 				n++
 			}
 		}

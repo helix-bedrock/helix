@@ -42,6 +42,12 @@ const (
 	soulSpeedProbe = 0.2
 )
 
+// isSoulGround reports whether name is soul sand or soul soil: Soul Speed works and a wither is
+// built on both.
+func isSoulGround(name string) bool {
+	return name == blockname.SoulSand || name == blockname.SoulSoil
+}
+
 // soulSpeedLevel is the Soul Speed level of boots for an entity with its feet at feet: the
 // enchantment's level while it stands on soul sand or soul soil, 0 elsewhere.
 func (s *Host) soulSpeedLevel(r *world.Region, feet mgl32.Vec3, boots ItemStack) int16 {
@@ -52,7 +58,7 @@ func (s *Host) soulSpeedLevel(r *world.Region, feet mgl32.Vec3, boots ItemStack)
 	if !ok {
 		return 0
 	}
-	if n := s.reg.Blocks.Name(b); n != blockname.SoulSand && n != blockname.SoulSoil {
+	if !isSoulGround(s.reg.Blocks.Name(b)) {
 		return 0
 	}
 	lvl, _ := firstEnchantLevel(boots, EnchantSoulSpeed)

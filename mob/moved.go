@@ -215,6 +215,12 @@ type HurtingHooks = moved.HurtingHooks
 // InstanceNames is mob.InstanceNames.
 func InstanceNames() []string { return moved.InstanceNames() }
 
+// IsBoat is mob.IsBoat.
+func IsBoat(a0 string) bool { return moved.IsBoat(a0) }
+
+// IsGuardian is mob.IsGuardian.
+func IsGuardian(a0 string) bool { return moved.IsGuardian(a0) }
+
 // ItemEnv is mob.ItemEnv.
 type ItemEnv = moved.ItemEnv
 

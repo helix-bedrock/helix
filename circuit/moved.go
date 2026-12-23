@@ -73,8 +73,26 @@ type GuardFunc = moved.GuardFunc
 // HopperConfig is circuit.HopperConfig.
 type HopperConfig = moved.HopperConfig
 
+// IsCommandBlock is circuit.IsCommandBlock.
+func IsCommandBlock(a0 string) bool { return moved.IsCommandBlock(a0) }
+
+// IsComparator is circuit.IsComparator.
+func IsComparator(a0 string) bool { return moved.IsComparator(a0) }
+
+// IsDaylightDetector is circuit.IsDaylightDetector.
+func IsDaylightDetector(a0 string) bool { return moved.IsDaylightDetector(a0) }
+
+// IsPiston is circuit.IsPiston.
+func IsPiston(a0 string) bool { return moved.IsPiston(a0) }
+
 // IsRail is circuit.IsRail.
 func IsRail(a0 string) bool { return moved.IsRail(a0) }
+
+// IsRepeater is circuit.IsRepeater.
+func IsRepeater(a0 string) bool { return moved.IsRepeater(a0) }
+
+// IsSculkSensor is circuit.IsSculkSensor.
+func IsSculkSensor(a0 string) bool { return moved.IsSculkSensor(a0) }
 
 // LampConfig is circuit.LampConfig.
 type LampConfig = moved.LampConfig

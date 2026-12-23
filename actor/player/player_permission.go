@@ -83,7 +83,7 @@ func (p *Player) adventureMay(name string, destroy bool) bool {
 // ignoresDestroyPermission is BDS's getIgnoresDestroyPermissions: only an item frame holding
 // an item (ItemFrameBlock), so hitting the item out of it is not stopped.
 func (s *Host) ignoresDestroyPermission(r *world.Region, pos cube.Pos, name string) bool {
-	if name != blockname.Frame && name != blockname.GlowFrame {
+	if !isFrameBlock(name) {
 		return false
 	}
 	f, ok := FrameAt(r, pos)

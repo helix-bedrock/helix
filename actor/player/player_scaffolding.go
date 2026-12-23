@@ -84,6 +84,11 @@ func (s *Host) climbableBlock(b uint32) bool {
 	if blocks.Properties(b).Climbable {
 		return true
 	}
-	name := blocks.Name(b)
+	return isWadedName(blocks.Name(b))
+}
+
+// isWadedName reports whether name is scaffolding or powder snow, which bodies move through
+// and climb although they have a collision box.
+func isWadedName(name string) bool {
 	return name == blockname.Scaffolding || name == blockname.PowderSnow
 }

@@ -23,9 +23,11 @@ func (m *Mob) InBoat(a behavior.Actor) bool {
 	if b == nil {
 		return false
 	}
-	t := b.Type()
-	return t == entityname.Boat || t == entityname.ChestBoat
+	return IsBoat(b.Type())
 }
+
+// IsBoat reports whether the entity type is a boat, with a chest or without.
+func IsBoat(typ string) bool { return typ == entityname.Boat || typ == entityname.ChestBoat }
 
 // WasInWater implements behavior.AquaticCharger: a is in water.
 func (m *Mob) WasInWater(a behavior.Actor) bool {
