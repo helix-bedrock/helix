@@ -101,7 +101,7 @@ func TestIcicleGrows(t *testing.T) {
 		}
 		grow := func(top cube.Pos, n int) {
 			for range n {
-				tk.GrowIcicle(r, top, tk.KindOfID(at(top)))
+				tk.Grow(r, top, tk.KindOfID(at(top)))
 			}
 		}
 

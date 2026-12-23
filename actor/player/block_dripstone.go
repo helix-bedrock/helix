@@ -101,22 +101,23 @@ func (f *FallingBlock) shatter(r *world.Region, pos cube.Pos) {
 	levelEvent(r, pos, blockVec(pos), packet.LevelEventSoundPointedDripstoneLand, hash)
 }
 
-// isDripstone reports whether name is pointed dripstone or an icicle, which grows, falls and
-// hurts the same way.
+// isDripstone reports whether name is pointed dripstone, an icicle or a sulfur spike, which are
+// placed, hang and fall the same way.
 func isDripstone(name string) bool {
 	return drip.Is(name)
 }
 
 // isStalagmiteTip reports whether block is the tip of a standing pointed dripstone or
-// icicle: landing on either hurts the same way, matching BDS 1.26.70.
+// icicle: landing on either hurts the same way, matching BDS 1.26.70. A sulfur spike's tip was
+// measured there to hurt no more than flat ground.
 func (s *Host) isStalagmiteTip(block uint32) bool {
-	if !isDripstone(s.reg.Blocks.Name(block)) {
+	if name := s.reg.Blocks.Name(block); !isDripstone(name) || name == blockname.SulfurSpike {
 		return false
 	}
 	states := s.reg.Blocks.States(block)
 	hanging, _ := states[statename.Hanging].(uint8)
 	thickness, _ := states[statename.DripstoneThickness].(string)
-	return hanging == 0 && thickness == "tip"
+	return hanging == 0 && thickness == statename.ValueTip
 }
 
 // dripstoneState is the state a placed pointed dripstone or icicle (name) takes, matching

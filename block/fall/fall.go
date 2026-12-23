@@ -17,6 +17,7 @@ import (
 	"github.com/helix-bedrock/helix-data/blockname"
 	"github.com/helix-bedrock/helix-data/data"
 	"github.com/helix-bedrock/helix-data/statename"
+	"github.com/helix-bedrock/helix/block/drip"
 	"github.com/helix-bedrock/helix/server/registry"
 	"github.com/helix-bedrock/helix/world"
 	"github.com/helix-bedrock/world/cube"
@@ -175,7 +176,7 @@ func New(blocks *registry.Blocks, support SupportFunc) (*Table, error) {
 			in.kind = Scaffold
 			in.stability, in.checked, in.bottom = scaffoldStates(blocks.States(b))
 		}
-		in.falls = in.kind != None || name == blockname.PointedDripstone || name == blockname.Icicle
+		in.falls = in.kind != None || drip.Is(name)
 		t.info[id] = in
 	}
 	t.findScaffolds()

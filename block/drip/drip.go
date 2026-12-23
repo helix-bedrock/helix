@@ -63,6 +63,15 @@ const (
 	KindIcicleStanding
 	// KindIcicleStandingTip is the tip of a standing icicle.
 	KindIcicleStandingTip
+	// KindSulfurHanging is a hanging sulfur spike that is not its tip. Sulfur spikes too share
+	// dripstone's support and falling and never drip.
+	KindSulfurHanging
+	// KindSulfurTip is the tip of a hanging sulfur spike.
+	KindSulfurTip
+	// KindSulfurStanding is a standing sulfur spike that is not its tip.
+	KindSulfurStanding
+	// KindSulfurStandingTip is the tip of a standing sulfur spike.
+	KindSulfurStandingTip
 )
 
 // Cauldrons is the cauldron side. Runs: owner of the region.
@@ -96,7 +105,7 @@ func NewTicker(blocks *registry.Blocks, cauldrons Cauldrons, falls Falls, next w
 	for id := range uint32(blocks.Count()) { //nolint:gosec // block counts fit
 		t.kinds[id] = kindOf(blocks, id)
 		t.heat[id] = heatOf(blocks, id)
-		if t.kinds[id] >= KindIcicleHanging {
+		if IsIcicle(t.kinds[id]) {
 			a, _ := blocks.States(id)[statename.AttachedBit].(uint8)
 			t.attached[id] = a != 0
 		}
@@ -104,22 +113,22 @@ func NewTicker(blocks *registry.Blocks, cauldrons Cauldrons, falls Falls, next w
 	return t
 }
 
-// icicleKind maps a dripstone kind to the icicle's.
-func icicleKind(k Kind) Kind {
-	switch k {
-	case KindHanging:
-		return KindIcicleHanging
-	case KindTip:
-		return KindIcicleTip
-	case KindStanding:
-		return KindIcicleStanding
-	}
-	return KindIcicleStandingTip
+// pieceKinds are the kinds of a dripstone-like block that is not pointed dripstone, by the kind
+// a pointed dripstone in the same states has.
+var pieceKinds = map[string]map[Kind]Kind{
+	blockname.Icicle: {
+		KindHanging: KindIcicleHanging, KindTip: KindIcicleTip,
+		KindStanding: KindIcicleStanding, KindStandingTip: KindIcicleStandingTip,
+	},
+	blockname.SulfurSpike: {
+		KindHanging: KindSulfurHanging, KindTip: KindSulfurTip,
+		KindStanding: KindSulfurStanding, KindStandingTip: KindSulfurStandingTip,
+	},
 }
 
-// Is reports whether the block called name is of this package's family: pointed dripstone or an
-// icicle, which grow, hang and fall alike.
-func Is(name string) bool { return name == blockname.PointedDripstone || name == blockname.Icicle }
+// Is reports whether the block called name is of this package's family: pointed dripstone, an
+// icicle or a sulfur spike, which grow, hang and fall alike.
+func Is(name string) bool { return name == blockname.PointedDripstone || pieceKinds[name] != nil }
 
 // kindOf reads one state.
 func kindOf(blocks *registry.Blocks, id uint32) Kind {
@@ -139,8 +148,8 @@ func kindOf(blocks *registry.Blocks, id uint32) Kind {
 		default:
 			k = KindHanging
 		}
-		if name == blockname.Icicle {
-			return icicleKind(k)
+		if as := pieceKinds[name]; as != nil {
+			return as[k]
 		}
 		return k
 	case name == blockname.Cauldron:
@@ -165,10 +174,10 @@ func (t *Ticker) kind(r *world.Region, pos cube.Pos) Kind {
 	return t.kinds[b]
 }
 
-// RandomTicks adds hanging pointed dripstone and every icicle.
+// RandomTicks adds hanging pointed dripstone, hanging sulfur spikes and every icicle.
 func (t *Ticker) RandomTicks(block uint32, layer uint8) bool {
 	if layer == 0 && int(block) < len(t.kinds) {
-		if k := t.kinds[block]; k == KindHanging || k == KindTip || IsIcicle(k) {
+		if k := t.kinds[block]; k == KindHanging || k == KindTip || IsIcicle(k) || isSulfur(k) && isHanging(k) {
 			return true
 		}
 	}
@@ -180,6 +189,12 @@ func (t *Ticker) RandomTicks(block uint32, layer uint8) bool {
 func (t *Ticker) RandomTick(r *world.Region, pos cube.Pos, block uint32, layer uint8) {
 	if layer == 0 && int(block) < len(t.kinds) && IsIcicle(t.kinds[block]) {
 		t.tickIcicle(r, pos, block)
+		return
+	}
+	if layer == 0 && int(block) < len(t.kinds) && isSulfur(t.kinds[block]) {
+		if rand.Float32() < growOdds { //nolint:gosec // gameplay chance, not a secret
+			t.Grow(r, pos, t.kinds[block])
+		}
 		return
 	}
 	if layer != 0 || int(block) >= len(t.kinds) || (t.kinds[block] != KindHanging && t.kinds[block] != KindTip) {

@@ -19,16 +19,15 @@ import (
 //
 // In the dark (block light below meltLight, outside the Nether) a random tick grows the
 // icicle instead, by chance growOdds, and only from a stalactite's top piece (no icicle
-// right above it): the first block above that is not a hanging piece, within growReach,
+// right above it): the first block above that is not a hanging piece, within four blocks,
 // must be packed ice; the stalactite's tip (the first icicle tip) is searched among the
-// growReach hanging icicle pieces from the top, so a grown stalactite is at most five
+// four hanging icicle pieces from the top, so a grown stalactite is at most five
 // long; the block under the tip must be in block light below meltLight with no liquid in
 // it. Air there takes a new hanging icicle tip; a standing tip (of either block) there
 // merges: the tip and it become icicle merges. Every block set tells its neighbours, so
 // the pieces above work out their thickness.
 const (
 	meltLight = 5
-	growReach = 4
 	growOdds  = 0.0113778
 )
 
@@ -69,35 +68,56 @@ func (t *Ticker) tickIcicle(r *world.Region, pos cube.Pos, block uint32) {
 	light := r.BlockLight(pos)
 	if light < meltLight && !ultraWarm {
 		if rand.Float32() < growOdds { //nolint:gosec // gameplay chance, not a secret
-			t.GrowIcicle(r, pos, k)
+			t.Grow(r, pos, k)
 		}
 		return
 	}
 	t.meltIcicle(r, pos, block, IcicleMeltOf(light, ultraWarm, t.attached[block], isHanging(k)))
 }
 
-// GrowIcicle grows the stalactite whose top piece is at pos (kind k), when it may.
-func (t *Ticker) GrowIcicle(r *world.Region, pos cube.Pos, k Kind) {
-	if !isHanging(k) || IsIcicle(t.kind(r, pos.Side(cube.FaceUp))) || !t.underPackedIce(r, pos) {
+// growth is how the stalactites of a block grow longer by themselves.
+type growth struct {
+	// block is what they are made of, root what they must hang from.
+	block, root string
+	// reach is how many pieces from the top the tip may be: the longest it grows to is one more.
+	reach int
+	// dark is set where the block under the tip must be in block light below meltLight.
+	dark bool
+}
+
+// growths are the icicle's and the sulfur spike's. A sulfur spike hangs from sulfur and grows to three pieces,
+// in any light and with nothing above the sulfur, as measured on BDS 1.26.70.
+var (
+	icicleGrowth = growth{block: blockname.Icicle, root: blockname.PackedIce, reach: 4, dark: true}
+	sulfurGrowth = growth{block: blockname.SulfurSpike, root: blockname.Sulfur, reach: 2}
+)
+
+// Grow grows the icicle or sulfur stalactite whose top piece is at pos (kind k) by a piece, when it may.
+func (t *Ticker) Grow(r *world.Region, pos cube.Pos, k Kind) {
+	g := icicleGrowth
+	if isSulfur(k) {
+		g = sulfurGrowth
+	}
+	if !isHanging(k) || SameBlock(k, t.kind(r, pos.Side(cube.FaceUp))) || !t.under(r, pos, g) {
 		return
 	}
-	tip, ok := t.growTip(r, pos)
+	tip, ok := t.growTip(r, pos, k, g)
 	if !ok {
 		return
 	}
 	at := tip.Side(cube.FaceDown)
-	if r.BlockLight(at) >= meltLight {
+	if g.dark && r.BlockLight(at) >= meltLight {
 		return
 	}
 	if extra, ok := r.Block(at, 1); !ok || extra != t.air {
 		return
 	}
 	switch below := t.kind(r, at); {
-	case below == KindStandingTip || below == KindIcicleStandingTip:
-		t.setIcicle(r, tip, true, statename.ValueMerge)
-		t.setIcicle(r, at, false, statename.ValueMerge)
+	case below == KindStandingTip || below == KindIcicleStandingTip || below == KindSulfurStandingTip:
+		t.setPiece(r, tip, g, true, statename.ValueMerge)
+		t.setPiece(r, at, g, false, statename.ValueMerge)
 	case t.isAir(r, at):
-		t.setIcicle(r, at, true, statename.ValueTip)
+		t.setPiece(r, at, g, true, statename.ValueTip)
 	}
 }
 
@@ -107,49 +127,53 @@ func (t *Ticker) isAir(r *world.Region, pos cube.Pos) bool {
 	return ok && b == t.air
 }
 
-// underPackedIce reports whether the first block above pos that is not a hanging piece,
-// within growReach, is packed ice.
-func (t *Ticker) underPackedIce(r *world.Region, pos cube.Pos) bool {
-	for range growReach {
+// under reports whether the first block above pos that is not a hanging piece, within g's
+// reach, is what g hangs from.
+func (t *Ticker) under(r *world.Region, pos cube.Pos, g growth) bool {
+	for range g.reach {
 		pos = pos.Side(cube.FaceUp)
 		b, ok := r.Block(pos, 0)
 		if !ok {
 			return false
 		}
 		if !isHanging(t.KindOfID(b)) {
-			return t.blocks.Name(b) == blockname.PackedIce
+			return t.blocks.Name(b) == g.root
 		}
 	}
 	return false
 }
 
-// growTip finds the tip of the icicle stalactite from pos down: the first hanging icicle
-// piece whose thickness is tip, among the growReach pieces from pos.
-func (t *Ticker) growTip(r *world.Region, pos cube.Pos) (cube.Pos, bool) {
-	for range growReach {
-		switch t.kind(r, pos) {
-		case KindIcicleTip:
-			return pos, true
-		case KindIcicleHanging:
-			pos = pos.Side(cube.FaceDown)
-		default:
+// growTip finds the tip of the stalactite of kind k from pos down: the first hanging piece of its block
+// whose thickness is tip, among the pieces within g's reach from pos.
+func (t *Ticker) growTip(r *world.Region, pos cube.Pos, k Kind, g growth) (cube.Pos, bool) {
+	for range g.reach {
+		at := t.kind(r, pos)
+		if !HangingLike(k, at) {
 			return pos, false
 		}
+		if at == KindIcicleTip || at == KindSulfurTip {
+			return pos, true
+		}
+		pos = pos.Side(cube.FaceDown)
 	}
 	return pos, false
 }
 
-// setIcicle puts an icicle piece at pos, with attached_bit when the block holding it is not
-// an icicle, and tells its neighbours.
-func (t *Ticker) setIcicle(r *world.Region, pos cube.Pos, hanging bool, thickness string) {
-	holder, h, attached := pos.Side(cube.FaceDown), uint8(0), uint8(1)
+// setPiece puts a piece of g's block at pos and tells its neighbours. An icicle has attached_bit set
+// when the block holding it is not an icicle.
+func (t *Ticker) setPiece(r *world.Region, pos cube.Pos, g growth, hanging bool, thickness string) {
+	holder, h := pos.Side(cube.FaceDown), uint8(0)
 	if hanging {
 		holder, h = pos.Side(cube.FaceUp), 1
 	}
-	if IsIcicle(t.kind(r, holder)) {
-		attached = 0
+	states := map[string]any{statename.Hanging: h, statename.DripstoneThickness: thickness}
+	if g.block == blockname.Icicle {
+		states[statename.AttachedBit] = uint8(1)
+		if IsIcicle(t.kind(r, holder)) {
+			states[statename.AttachedBit] = uint8(0)
+		}
 	}
-	id, ok := t.blocks.StateID(blockname.Icicle, map[string]any{statename.Hanging: h, statename.DripstoneThickness: thickness, statename.AttachedBit: attached})
+	id, ok := t.blocks.StateID(g.block, states)
 	if ok && r.SetBlock(pos, 0, id) {
 		r.UpdateNeighbours(pos)
 	}

@@ -10,9 +10,13 @@ import (
 )
 
 // recordFalls notes what the icicle melting asks of the player side.
-type recordFalls struct{ fell, broke []cube.Pos }
+type recordFalls struct {
+	fell, broke []cube.Pos
+	// unheld is set where no block holds a piece.
+	unheld bool
+}
 
-func (*recordFalls) Supports(uint32, cube.Face) bool { return true }
+func (f *recordFalls) Supports(uint32, cube.Face) bool { return !f.unheld }
 func (f *recordFalls) FallStalactite(_ *world.Region, pos cube.Pos, _ uint32, _ float32) bool {
 	f.fell = append(f.fell, pos)
 	return true

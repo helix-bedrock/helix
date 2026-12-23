@@ -36,23 +36,30 @@ type Falls interface {
 	Break(r *world.Region, pos cube.Pos, block uint32)
 }
 
-// IsSpeleothem reports whether k is a pointed dripstone or an icicle.
+// IsSpeleothem reports whether k is a pointed dripstone, an icicle or a sulfur spike.
 func IsSpeleothem(k Kind) bool {
-	return k == KindHanging || k == KindTip || k == KindStanding || k == KindStandingTip || IsIcicle(k)
+	return k == KindHanging || k == KindTip || k == KindStanding || k == KindStandingTip || IsIcicle(k) || isSulfur(k)
 }
 
 // IsIcicle reports whether k is an icicle.
 func IsIcicle(k Kind) bool { return k >= KindIcicleHanging && k <= KindIcicleStandingTip }
 
-// isHanging reports whether k is a stalactite piece, of either block.
+// isSulfur reports whether k is a sulfur spike.
+func isSulfur(k Kind) bool { return k >= KindSulfurHanging && k <= KindSulfurStandingTip }
+
+// isHanging reports whether k is a stalactite piece, of any of the blocks.
 func isHanging(k Kind) bool {
-	return k == KindHanging || k == KindTip || k == KindIcicleHanging || k == KindIcicleTip
+	switch k {
+	case KindHanging, KindTip, KindIcicleHanging, KindIcicleTip, KindSulfurHanging, KindSulfurTip:
+		return true
+	}
+	return false
 }
 
 // SameBlock reports whether a and b are pieces of the same block: dripstone only
-// joins dripstone and icicles only icicles.
+// joins dripstone, icicles only icicles and sulfur spikes only sulfur spikes.
 func SameBlock(a, b Kind) bool {
-	return IsSpeleothem(a) && IsSpeleothem(b) && IsIcicle(a) == IsIcicle(b)
+	return IsSpeleothem(a) && IsSpeleothem(b) && IsIcicle(a) == IsIcicle(b) && isSulfur(a) == isSulfur(b)
 }
 
 // HangingLike reports whether b is a stalactite piece of the same block as a.
