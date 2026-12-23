@@ -1,16 +1,17 @@
 package player
 
 import (
-	"strings"
-
 	"github.com/helix-bedrock/helix-data/data"
+	"github.com/helix-bedrock/helix-data/identifier"
+	"github.com/helix-bedrock/helix/actor/mob"
 	"github.com/helix-bedrock/helix/game/loot"
 )
 
 // Trial spawner configs: what a trial spawner spawns, how many, how fast, and what it gives
 // back, as BDS 1.26.70 keeps them. A spawner holds two, one for normal and one for ominous
-// runs. Saved spawners carry them as compounds; trial chamber templates name them
-// ("minecraft:trial_chamber/melee/zombie/normal"); trialConfigs has those.
+// runs, each given as a compound or by its name ("minecraft:trial_chamber/melee/zombie/normal"),
+// and saved the way it was given. trialConfigs has the named ones; measured on BDS, a name that is
+// none of them, spelled in full, gives the config of a spawner without one.
 
 // The keys of a config compound and of its lists, as BDS saves them.
 const (
@@ -30,45 +31,69 @@ const (
 	trialKeyWeight = "weight"
 	// trialKeyEntity is a mob data's entity compound, with its id and IsBaby.
 	trialKeyEntity = "entity"
-	// trialKeyEntityID is the entity's type, which may end in a spawn event in angle
-	// brackets ("minecraft:slime<minecraft:spawn_small>").
+	// trialKeyEntityID is the entity's type.
 	trialKeyEntityID = "id"
 	// trialKeyBaby says the mob spawns as a baby.
 	trialKeyBaby = "IsBaby"
+	// trialKeySize is the size of a slime.
+	trialKeySize = "Size"
 	// trialKeyEquipment is a mob data's equipment compound.
 	trialKeyEquipment = "equipment"
 	// trialKeyEquipTable is the equipment's loot table.
 	trialKeyEquipTable = "loot_table"
-	// trialKeyDropChances is the equipment's drop chance per slot. The shape of its entries
-	// ({slot, drop_chance}) is not checked against BDS.
+	// trialKeyDropChances is the equipment's drop chances: a compound with a chance for a slot's key,
+	// or one chance for every slot.
 	trialKeyDropChances = "slot_drop_chances"
-	// trialKeySlot and trialKeyDropChance are one drop chance entry's fields.
-	trialKeySlot       = "slot"
-	trialKeyDropChance = "drop_chance"
+	// The keys of the slots in the drop chances.
+	trialKeyMainhand = "mainhand"
+	trialKeyOffhand  = "offhand"
+	trialKeyHead     = "head"
+	trialKeyChest    = "chest"
+	trialKeyLegs     = "legs"
+	trialKeyFeet     = "feet"
 )
+
+// trialSlot is an equipment slot a trial spawner may give a drop chance.
+type trialSlot struct {
+	// key is the slot's key in the drop chances.
+	key string
+	// slot is the slot, one of package mob's.
+	slot int
+}
+
+// trialSlots are the slots with a drop chance. The body slot has none.
+var trialSlots = [...]trialSlot{
+	{key: trialKeyMainhand, slot: mob.EquipMainhand}, {key: trialKeyOffhand, slot: mob.EquipOffhand},
+	{key: trialKeyHead, slot: mob.EquipHead}, {key: trialKeyChest, slot: mob.EquipChest},
+	{key: trialKeyLegs, slot: mob.EquipLegs}, {key: trialKeyFeet, slot: mob.EquipFeet},
+}
 
 // trialMob is one mob a config may spawn (a spawn potential), or the spawner's current mob.
 type trialMob struct {
-	// typ is the entity type, without a spawn event.
+	// typ is the entity type.
 	typ string
-	// event is the spawn event the type named in angle brackets, "" for none.
-	event string
 	// baby makes the mob spawn as a baby (BDS runs minecraft:as_baby).
 	baby bool
-	// equipment is the loot table of its gear, "" for its definition's own.
-	equipment string
-	// drops are the drop chances of its gear's slots, by slot name.
-	drops []trialDrop
+	// size is the size of a slime, nil for none. It is only kept and sent: measured on BDS, slimes
+	// of every size given here are as big as any other.
+	size *int32
+	// gear is what it wears and holds, nil for its definition's own.
+	gear *trialGear
 	// weight is its chance among the config's mobs.
 	weight int32
-	// data is its data compound as saved and sent, kept whole.
-	data map[string]any
+}
+
+// trialGear is the equipment of a trial spawner's mob.
+type trialGear struct {
+	// table is its loot table. When there is no such table the mob has its definition's gear.
+	table string
+	// drops are the chances given to some of its slots.
+	drops []trialDrop
 }
 
 // trialDrop is the drop chance of one equipment slot.
 type trialDrop struct {
-	// slot is the slot's name ("slot.armor.head").
-	slot string
+	trialSlot
 	// chance is the chance, 0 to 1, that the slot's item drops on death.
 	chance float32
 }
@@ -84,6 +109,8 @@ type trialTable struct {
 // trialConfig is one of a trial spawner's two configs. Read-only once made: a copy shares
 // its lists.
 type trialConfig struct {
+	// name is the name it was given by, "" for a config of the spawner's own.
+	name string
 	// total, simultaneous and their per-player additions are the mob counts (floats, as BDS
 	// keeps them; the limits are truncated after the per-player sums).
 	total, simultaneous, totalPerPlayer, simultaneousPerPlayer float32
@@ -117,7 +144,9 @@ func loadTrialConfigs() (trialConfigs, error) {
 	}
 	t := trialConfigs{without: newTrialConfig(without), named: make(map[string]trialConfig, len(named))}
 	for name, c := range named {
-		t.named[name] = newTrialConfig(c)
+		n := newTrialConfig(c)
+		n.name = name
+		t.named[name] = n
 	}
 	return t, nil
 }
@@ -145,9 +174,23 @@ func (c *trialConfig) limits(players int) (total, simultaneous int32) {
 	return int32(c.total + c.totalPerPlayer*n), int32(c.simultaneous + c.simultaneousPerPlayer*n)
 }
 
-// readTrialConfig is base with the fields m gives replaced, as BDS loads a config.
-func readTrialConfig(base trialConfig, m map[string]any) trialConfig {
-	c := base
+// read is the config a spawner's saved data gives: that of its name, or a compound's fields over those
+// of a spawner without a config.
+func (t *trialConfigs) read(v any) trialConfig {
+	switch saved := v.(type) {
+	case string:
+		if c, ok := t.named[saved]; ok {
+			return c
+		}
+	case map[string]any:
+		return readTrialConfig(t.without, saved)
+	}
+	return t.without
+}
+
+// readTrialConfig is c with the fields m gives replaced, as BDS loads a config: a field of another
+// kind of number is as good as missing.
+func readTrialConfig(c trialConfig, m map[string]any) trialConfig {
 	f := func(key string, dst *float32) {
 		if v, ok := m[key].(float32); ok {
 			*dst = v
@@ -173,8 +216,10 @@ func readTrialConfig(base trialConfig, m map[string]any) trialConfig {
 				continue
 			}
 			saved, _ := entry[trialKeyData].(map[string]any)
-			if mb, ok := readTrialMob(saved); ok {
-				mb.weight = trialWeight(entry)
+			ent, _ := saved[trialKeyEntity].(map[string]any)
+			if id, ok := ent[trialKeyEntityID].(string); ok {
+				mb := readTrialMob(id, ent, saved)
+				mb.weight = trialWeight(entry, 1)
 				c.mobs = append(c.mobs, mb)
 			}
 		}
@@ -187,7 +232,7 @@ func readTrialConfig(base trialConfig, m map[string]any) trialConfig {
 				continue
 			}
 			if name, ok := entry[trialKeyData].(string); ok && name != "" {
-				c.eject = append(c.eject, trialTable{name: loot.Path(name), weight: trialWeight(entry)})
+				c.eject = append(c.eject, trialTable{name: loot.Path(name), weight: trialWeight(entry, 0)})
 			}
 		}
 	}
@@ -197,85 +242,126 @@ func readTrialConfig(base trialConfig, m map[string]any) trialConfig {
 	return c
 }
 
-// trialWeight is a weighted entry's weight: 1 when missing, never below 0.
-func trialWeight(entry map[string]any) int32 {
+// trialWeight is a weighted entry's weight, or missing without one: BDS counts a mob then as 1 and a
+// loot table as 0.
+func trialWeight(entry map[string]any, missing int32) int32 {
 	if w, ok := tagInt(entry, trialKeyWeight); ok {
-		return max(w, 0)
+		return w
 	}
-	return 1
+	return missing
 }
 
-// readTrialMob reads a mob data compound; false without an entity type.
-func readTrialMob(saved map[string]any) (trialMob, bool) {
-	ent, _ := saved[trialKeyEntity].(map[string]any)
-	id, _ := ent[trialKeyEntityID].(string)
-	if id == "" {
-		return trialMob{}, false
+// readTrialMob is a mob of type id, which may name a spawn event that BDS ignores here, with what ent
+// says about it and the equipment of saved.
+func readTrialMob(id string, ent, saved map[string]any) trialMob {
+	mb := trialMob{typ: identifier.Full(spawnerType(id))}
+	if baby, ok := ent[trialKeyBaby].(uint8); ok {
+		mb.baby = baby != 0
 	}
-	mb := trialMob{typ: spawnerType(id), data: saved, weight: 1}
-	if i := strings.IndexByte(id, '<'); i > 0 && strings.HasSuffix(id, ">") {
-		mb.event = id[i+1 : len(id)-1]
-	}
-	switch v := ent[trialKeyBaby].(type) {
-	case uint8:
-		mb.baby = v != 0
-	case bool:
-		mb.baby = v
+	if size, ok := tagInt(ent, trialKeySize); ok {
+		mb.size = &size
 	}
 	if eq, ok := saved[trialKeyEquipment].(map[string]any); ok {
-		if t, ok := eq[trialKeyEquipTable].(string); ok {
-			mb.equipment = loot.Path(t)
-		}
-		l, _ := eq[trialKeyDropChances].([]any)
-		for _, e := range l {
-			d, ok := e.(map[string]any)
-			if !ok {
-				continue
-			}
-			slot, _ := d[trialKeySlot].(string)
-			chance, _ := d[trialKeyDropChance].(float32)
-			if slot != "" {
-				mb.drops = append(mb.drops, trialDrop{slot: slot, chance: chance})
-			}
-		}
+		table, _ := eq[trialKeyEquipTable].(string)
+		mb.gear = &trialGear{table: loot.Path(table), drops: readTrialDrops(eq[trialKeyDropChances])}
 	}
-	return mb, true
+	return mb
 }
 
-// save is the config as BDS saves it.
-func (c *trialConfig) save() map[string]any {
-	mobs := make([]any, 0, len(c.mobs))
-	for _, mb := range c.mobs {
-		mobs = append(mobs, map[string]any{trialKeyData: mb.data, trialKeyWeight: mb.weight})
+// readTrialDrops reads the drop chances of an equipment: one for all slots, or those of some.
+func readTrialDrops(v any) []trialDrop {
+	all, one := v.(float32)
+	some, _ := v.(map[string]any)
+	var drops []trialDrop
+	for _, slot := range trialSlots {
+		chance, ok := some[slot.key].(float32)
+		if one {
+			chance, ok = all, true
+		}
+		if ok {
+			drops = append(drops, trialDrop{trialSlot: slot, chance: chance})
+		}
+	}
+	return drops
+}
+
+// readSpawnData reads the mob a spawner spawns next. BDS saves it with its type and weight beside its
+// other fields, and also takes one written as a config's mob.
+func readSpawnData(saved map[string]any) *trialMob {
+	ent, id := saved, saved[trialNetTypeID]
+	if e, ok := saved[trialKeyEntity].(map[string]any); ok {
+		ent, id = e, e[trialKeyEntityID]
+	}
+	typ, _ := id.(string)
+	mb := readTrialMob(typ, ent, saved)
+	mb.weight, _ = tagInt(saved, trialNetWeight)
+	return &mb
+}
+
+// saveFields writes what is said about the mob but its type and equipment to ent, and its equipment to m.
+func (mb *trialMob) saveFields(ent, m map[string]any) {
+	if mb.baby {
+		ent[trialKeyBaby] = uint8(1)
+	}
+	if mb.size != nil {
+		ent[trialKeySize] = *mb.size
+	}
+	if mb.gear == nil {
+		return
+	}
+	chances := make(map[string]any, len(mb.gear.drops))
+	for _, d := range mb.gear.drops {
+		chances[d.key] = d.chance
+	}
+	m[trialKeyEquipment] = map[string]any{trialKeyEquipTable: mb.gear.table, trialKeyDropChances: chances}
+}
+
+// spawnData is the mob as the spawner's next one, as BDS saves and sends it.
+func (mb *trialMob) spawnData() map[string]any {
+	m := map[string]any{trialNetTypeID: mb.typ, trialNetWeight: mb.weight}
+	mb.saveFields(m, m)
+	return m
+}
+
+// potential is the mob as one of a config's, as BDS saves it.
+func (mb *trialMob) potential() map[string]any {
+	ent := map[string]any{trialKeyEntityID: mb.typ}
+	m := map[string]any{trialKeyEntity: ent}
+	mb.saveFields(ent, m)
+	return map[string]any{trialKeyData: m, trialKeyWeight: mb.weight}
+}
+
+// save is the config as BDS saves it: its name, or a compound of all its fields.
+func (c *trialConfig) save() any {
+	if c.name != "" {
+		return c.name
 	}
 	eject := make([]any, 0, len(c.eject))
 	for _, t := range c.eject {
 		eject = append(eject, map[string]any{trialKeyData: t.name, trialKeyWeight: t.weight})
 	}
-	return map[string]any{
+	m := map[string]any{
 		trialKeyTotal: c.total, trialKeySimultaneous: c.simultaneous,
 		trialKeyTotalPerPlayer: c.totalPerPlayer, trialKeySimultaneousPerPlayer: c.simultaneousPerPlayer,
 		trialKeyCooldown: c.cooldown, trialKeySpawnRange: c.spawnRange, trialKeyTicksBetween: c.ticksBetween,
-		trialKeyPotentials: mobs, trialKeyEject: eject, trialKeyOminousDrops: c.ominousDrops,
+		trialKeyEject: eject, trialKeyOminousDrops: c.ominousDrops,
 	}
+	if len(c.mobs) > 0 {
+		mobs := make([]any, 0, len(c.mobs))
+		for i := range c.mobs {
+			mobs = append(mobs, c.mobs[i].potential())
+		}
+		m[trialKeyPotentials] = mobs
+	}
+	return m
 }
 
 // newTrialMob is a mob of helix-data as a config holds it. The equipment lists no drop chances, as
 // in BDS's trial chamber configs.
 func newTrialMob(m data.TrialSpawnerMob) trialMob {
-	id := m.Entity
-	if m.Event != "" {
-		id += "<" + m.Event + ">"
-	}
-	ent := map[string]any{trialKeyEntityID: id}
-	if m.Baby {
-		ent[trialKeyBaby] = uint8(1)
-	}
-	saved := map[string]any{trialKeyEntity: ent}
+	mb := trialMob{typ: m.Entity, baby: m.Baby, size: m.Size, weight: m.Weight}
 	if m.Equipment != "" {
-		saved[trialKeyEquipment] = map[string]any{trialKeyEquipTable: m.Equipment, trialKeyDropChances: []any{}}
+		mb.gear = &trialGear{table: m.Equipment}
 	}
-	mb, _ := readTrialMob(saved)
-	mb.weight = m.Weight
 	return mb
 }

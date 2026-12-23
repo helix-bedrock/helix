@@ -1,10 +1,13 @@
 package player
 
 import (
+	"maps"
+	"reflect"
 	"testing"
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/helix-bedrock/helix-data/entityname"
+	"github.com/helix-bedrock/helix-data/identifier"
 	"github.com/helix-bedrock/helix/game/loot"
 	"github.com/helix-bedrock/world/cube"
 )
@@ -67,12 +70,12 @@ func TestTrialNamedConfigs(t *testing.T) {
 		t.Fatalf("ominous breeze %+v", breeze)
 	}
 	zombie, ok := named["minecraft:trial_chamber/small_melee/baby_zombie/ominous"]
-	if !ok || !zombie.mobs[0].baby || zombie.mobs[0].equipment != "loot_tables/equipment/trial_chamber_melee.json" || zombie.simultaneous != 2 || zombie.total != 6 {
+	if !ok || !zombie.mobs[0].baby || zombie.mobs[0].gear.table != "loot_tables/equipment/trial_chamber_melee.json" || zombie.simultaneous != 2 || zombie.total != 6 {
 		t.Fatalf("ominous baby zombie %+v", zombie)
 	}
 	slime, ok := named["minecraft:trial_chamber/small_melee/slime/normal"]
-	if !ok || len(slime.mobs) != 2 || slime.mobs[0].event != "minecraft:spawn_medium" || slime.mobs[0].weight != 3 ||
-		slime.mobs[1].event != "minecraft:spawn_large" || slime.mobs[1].weight != 1 {
+	if !ok || len(slime.mobs) != 2 || slime.mobs[0].size == nil || *slime.mobs[0].size != 2 || slime.mobs[0].weight != 3 ||
+		slime.mobs[1].size != nil || slime.mobs[1].weight != 1 {
 		t.Fatalf("slime %+v", slime)
 	}
 	if _, ok := named["minecraft:trial_chamber/melee/creeper/normal"]; ok {
@@ -81,7 +84,7 @@ func TestTrialNamedConfigs(t *testing.T) {
 }
 
 // TestTrialSpawnerSaveLoad checks a spawner survives a save and load, and that a template's
-// config names become their configs with the ominous one starting from the normal one.
+// config names become their configs while the ominous one starts from a spawner without any.
 func TestTrialSpawnerSaveLoad(t *testing.T) {
 	h := trialHost(t)
 	reward := h.game.trials.without.eject[0].name
@@ -89,7 +92,7 @@ func TestTrialSpawnerSaveLoad(t *testing.T) {
 		"normal_config":  "minecraft:trial_chamber/melee/spider/normal",
 		"ominous_config": map[string]any{"total_mobs": float32(9)},
 	})
-	if len(sp.normal.mobs) != 1 || sp.ominous.total != 9 || sp.ominous.simultaneous != 3 || len(sp.ominous.mobs) != 1 {
+	if len(sp.normal.mobs) != 1 || sp.ominous.total != 9 || sp.ominous.simultaneous != 2 || len(sp.ominous.mobs) != 0 {
 		t.Fatalf("loaded configs %+v / %+v", sp.normal, sp.ominous)
 	}
 	sp.registered = []int64{5, 7}
@@ -175,8 +178,8 @@ func TestTrialLootTables(t *testing.T) {
 			names = append(names, e.name)
 		}
 		for _, m := range c.mobs {
-			if m.equipment != "" {
-				names = append(names, m.equipment)
+			if m.gear != nil {
+				names = append(names, m.gear.table)
 			}
 		}
 		for _, name := range names {
@@ -202,6 +205,91 @@ func TestTrialDropInRange(t *testing.T) {
 	} {
 		if got := trialDropInRange(c.feet, pos, 14); got != c.want {
 			t.Errorf("feet %v: in range %v, want %v", c.feet, got, c.want)
+		}
+	}
+}
+
+// TestTrialConfigsAsBDS gives a spawner configs as map makers may write them, and checks what is saved
+// against what BDS 1.26.70 saved for the same, and that it loads and saves the same again.
+func TestTrialConfigsAsBDS(t *testing.T) {
+	const zombie, unknown = "minecraft:trial_chamber/melee/zombie/normal", "my:own"
+	h := trialHost(t)
+	without := h.game.trials.without.save().(map[string]any)
+	with := func(changes map[string]any) map[string]any {
+		m := maps.Clone(without)
+		maps.Copy(m, changes)
+		return m
+	}
+	mobs := func(entity, equipment map[string]any, weight ...any) map[string]any {
+		m := map[string]any{trialKeyEntity: entity}
+		if equipment != nil {
+			m[trialKeyEquipment] = equipment
+		}
+		entry := map[string]any{trialKeyData: m}
+		if len(weight) > 0 {
+			entry[trialKeyWeight] = weight[0]
+		}
+		return map[string]any{trialKeyPotentials: []any{entry}}
+	}
+	gear := func(table string, chances any) map[string]any {
+		return map[string]any{trialKeyEquipTable: table, trialKeyDropChances: chances}
+	}
+	eject := func(entries ...any) map[string]any { return map[string]any{trialKeyEject: entries} }
+	const id, quarter = trialKeyEntityID, float32(0.25)
+	for _, c := range []struct {
+		name        string
+		given, want any
+	}{
+		{"known name", zombie, zombie},
+		{"unknown name", unknown, without},
+		{"known name without its namespace", identifier.Short(zombie), without},
+		{"nothing", nil, without},
+		{"part of a config", map[string]any{trialKeySpawnRange: int32(2)}, with(map[string]any{trialKeySpawnRange: int32(2)})},
+		{"numbers of another kind", map[string]any{trialKeyTotal: int32(9), trialKeySpawnRange: float32(7), trialKeyCooldown: int64(5)}, without},
+		{"below zero", map[string]any{trialKeyTotal: float32(-1), trialKeySpawnRange: int32(-3)}, with(map[string]any{trialKeyTotal: float32(-1), trialKeySpawnRange: int32(-3)})},
+		{"mob with an event", mobs(map[string]any{id: entityname.Slime + "<spawn_large>"}, nil), with(mobs(map[string]any{id: entityname.Slime}, nil, int32(1)))},
+		{"mob without a namespace", mobs(map[string]any{id: identifier.Short(entityname.Creeper)}, nil, int32(-3)), with(mobs(map[string]any{id: entityname.Creeper}, nil, int32(-3)))},
+		{"mob with a size and more", mobs(map[string]any{id: entityname.Slime, trialKeySize: int32(0), trialKeyBaby: uint8(5), "powered": uint8(1)}, nil), with(mobs(map[string]any{id: entityname.Slime, trialKeySize: int32(0), trialKeyBaby: uint8(1)}, nil, int32(1)))},
+		{"mob of no type", mobs(map[string]any{}, nil), without},
+		{"one chance", mobs(map[string]any{id: entityname.Zombie}, gear("minecraft:my/own", quarter)), with(mobs(map[string]any{id: entityname.Zombie}, gear("loot_tables/my/own.json", map[string]any{
+			"mainhand": quarter, "offhand": quarter, "head": quarter, "chest": quarter, "legs": quarter, "feet": quarter,
+		}), int32(1)))},
+		{"some chances", mobs(map[string]any{id: entityname.Zombie}, gear("my/own", map[string]any{"head": quarter, "body": quarter, "feet": int32(1)})), with(mobs(map[string]any{id: entityname.Zombie}, gear("my/own", map[string]any{"head": quarter}), int32(1)))},
+		{"tables", eject(map[string]any{trialKeyData: "minecraft:a"}, map[string]any{trialKeyData: "b", trialKeyWeight: int32(2)}, map[string]any{trialKeyData: ""}, map[string]any{trialKeyWeight: int32(1)}),
+			with(eject(map[string]any{trialKeyData: "loot_tables/a.json", trialKeyWeight: int32(0)}, map[string]any{trialKeyData: "b", trialKeyWeight: int32(2)}))},
+	} {
+		// The other config stays that of a spawner without one, whichever is given.
+		for given, other := range map[string]string{trialKeyNormalConfig: trialKeyOminousConfig, trialKeyOminousConfig: trialKeyNormalConfig} {
+			saved := h.loadTrialSpawner(map[string]any{given: c.given}).SaveData(cube.Pos{})
+			again := h.loadTrialSpawner(saved).SaveData(cube.Pos{})
+			if !reflect.DeepEqual(saved[given], c.want) || !reflect.DeepEqual(saved[other], any(without)) {
+				t.Errorf("%s, %s: saved %v and %v, want %v", given, c.name, saved[given], saved[other], c.want)
+			}
+			if !reflect.DeepEqual(again, saved) {
+				t.Errorf("%s, %s: a second save gives %v, not %v", given, c.name, again, saved)
+			}
+		}
+	}
+	for _, c := range []struct{ given, want map[string]any }{
+		{map[string]any{trialNetTypeID: entityname.Husk, trialNetWeight: int32(5), trialKeyEquipment: gear("a", []any{})}, map[string]any{trialNetTypeID: entityname.Husk, trialNetWeight: int32(5), trialKeyEquipment: gear("a", map[string]any{})}},
+		{map[string]any{trialKeyEntity: map[string]any{id: entityname.Creeper}}, map[string]any{trialNetTypeID: entityname.Creeper, trialNetWeight: int32(0)}},
+	} {
+		if got := h.loadTrialSpawner(map[string]any{trialKeySpawnData: c.given}).SaveData(cube.Pos{})[trialKeySpawnData]; !reflect.DeepEqual(got, any(c.want)) {
+			t.Errorf("next mob %v is saved as %v, want %v", c.given, got, c.want)
+		}
+	}
+}
+
+// TestTrialWeights checks what is picked from weights a map maker may write.
+func TestTrialWeights(t *testing.T) {
+	for _, c := range []struct {
+		weights []int32
+		want    int
+	}{{nil, -1}, {[]int32{0, 0, 0}, -1}, {[]int32{-1, -2, 1}, 0}, {[]int32{0, -1, 3}, 2}, {[]int32{0, 4}, 1}} {
+		for range 20 {
+			if got := pickTrialWeight(len(c.weights), func(i int) int32 { return c.weights[i] }); got != c.want {
+				t.Fatalf("weights %v give %d, want %d", c.weights, got, c.want)
+			}
 		}
 	}
 }

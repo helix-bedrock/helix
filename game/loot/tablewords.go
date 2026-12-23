@@ -1,8 +1,6 @@
 package loot
 
 import (
-	"strings"
-
 	"github.com/helix-bedrock/helix-data/identifier"
 )
 
@@ -36,14 +34,14 @@ const (
 // "loot_tables/chests/simple_dungeon.json".
 func TablePath(short string) string { return tablePaths + short + tableExt }
 
-// Path is the path of a table by any name data gives it: its path, or Java's
-// "minecraft:spawners/trial_chamber/key", which is "loot_tables/spawners/trial_chamber/key.json".
-// It is empty for an empty name.
+// Path is the path of a table by a name trial spawners and vaults are given: Java's
+// "minecraft:spawners/trial_chamber/key" is "loot_tables/spawners/trial_chamber/key.json", and any name
+// without that namespace is the path itself.
 func Path(name string) string {
-	if name == "" {
-		return ""
+	if !identifier.Vanilla(name) {
+		return name
 	}
-	return TablePath(strings.TrimSuffix(strings.TrimPrefix(identifier.Short(name), tablePaths), tableExt))
+	return TablePath(identifier.Short(name))
 }
 
 // Kinds of entries of a pool.
