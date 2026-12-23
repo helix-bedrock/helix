@@ -26,9 +26,7 @@ import (
 var structureSpec = command.Spec{
 	Name: commandname.Structure, Permission: command.GameDirectors,
 	Overloads: []command.Runnable{
-		structureSaveFull{}, structureSaveMode{},
-		structureLoad{}, structureLoadWater{}, structureLoadAnimated{}, structureLoadAnimatedWater{},
-		structureDelete{},
+		structureSaveMode{}, structureSaveFull{}, structureDelete{}, structureLoad{}, structureLoadAnimated{},
 	},
 }
 
@@ -54,21 +52,8 @@ type structureSaveMode struct {
 }
 
 // structureLoad is /structure load <name> <to> [rotation] [mirror] [includeEntities]
-// [includeBlocks] [integrity] [seed].
+// [includeBlocks] [waterlogged] [integrity] [seed].
 type structureLoad struct {
-	Load            command.Literal                     `cmd:"load"`
-	Name            string                              `cmd:"name"`
-	To              command.BlockPosition               `cmd:"to"`
-	Rotation        command.Optional[structureRotation] `cmd:"rotation"`
-	Mirror          command.Optional[structureMirror]   `cmd:"mirror"`
-	IncludeEntities command.Optional[bool]              `cmd:"includeEntities"`
-	IncludeBlocks   command.Optional[bool]              `cmd:"includeBlocks"`
-	Integrity       command.Optional[float32]           `cmd:"integrity"`
-	Seed            command.Optional[string]            `cmd:"seed"`
-}
-
-// structureLoadWater is structureLoad with [waterlogged] before integrity.
-type structureLoadWater struct {
 	Load            command.Literal                     `cmd:"load"`
 	Name            string                              `cmd:"name"`
 	To              command.BlockPosition               `cmd:"to"`
@@ -82,23 +67,8 @@ type structureLoadWater struct {
 }
 
 // structureLoadAnimated is /structure load <name> <to> [rotation] [mirror] [animationMode]
-// [animationSeconds] [includeEntities] [includeBlocks] [integrity] [seed].
+// [animationSeconds] [includeEntities] [includeBlocks] [waterlogged] [integrity] [seed].
 type structureLoadAnimated struct {
-	Load             command.Literal                      `cmd:"load"`
-	Name             string                               `cmd:"name"`
-	To               command.BlockPosition                `cmd:"to"`
-	Rotation         command.Optional[structureRotation]  `cmd:"rotation"`
-	Mirror           command.Optional[structureMirror]    `cmd:"mirror"`
-	AnimationMode    command.Optional[structureAnimation] `cmd:"animationMode"`
-	AnimationSeconds command.Optional[float32]            `cmd:"animationSeconds"`
-	IncludeEntities  command.Optional[bool]               `cmd:"includeEntities"`
-	IncludeBlocks    command.Optional[bool]               `cmd:"includeBlocks"`
-	Integrity        command.Optional[float32]            `cmd:"integrity"`
-	Seed             command.Optional[string]             `cmd:"seed"`
-}
-
-// structureLoadAnimatedWater is structureLoadAnimated with [waterlogged] before integrity.
-type structureLoadAnimatedWater struct {
 	Load             command.Literal                      `cmd:"load"`
 	Name             string                               `cmd:"name"`
 	To               command.BlockPosition                `cmd:"to"`
@@ -272,14 +242,6 @@ type structureLoadArgs struct {
 func (c structureLoad) Run(src command.Source, out *command.Output) {
 	runStructureLoad(src, out, structureLoadArgs{
 		name: c.Name, to: c.To, rotation: c.Rotation, mirror: c.Mirror,
-		entities: c.IncludeEntities, blocks: c.IncludeBlocks, integrity: c.Integrity, seed: c.Seed,
-	})
-}
-
-// Run loads without animation, with the waterlogged choice.
-func (c structureLoadWater) Run(src command.Source, out *command.Output) {
-	runStructureLoad(src, out, structureLoadArgs{
-		name: c.Name, to: c.To, rotation: c.Rotation, mirror: c.Mirror,
 		entities: c.IncludeEntities, blocks: c.IncludeBlocks, waterlogged: c.Waterlogged,
 		integrity: c.Integrity, seed: c.Seed,
 	})
@@ -287,15 +249,6 @@ func (c structureLoadWater) Run(src command.Source, out *command.Output) {
 
 // Run loads with an animation.
 func (c structureLoadAnimated) Run(src command.Source, out *command.Output) {
-	runStructureLoad(src, out, structureLoadArgs{
-		name: c.Name, to: c.To, rotation: c.Rotation, mirror: c.Mirror, animation: c.AnimationMode,
-		seconds: c.AnimationSeconds, entities: c.IncludeEntities, blocks: c.IncludeBlocks,
-		integrity: c.Integrity, seed: c.Seed,
-	})
-}
-
-// Run loads with an animation and the waterlogged choice.
-func (c structureLoadAnimatedWater) Run(src command.Source, out *command.Output) {
 	runStructureLoad(src, out, structureLoadArgs{
 		name: c.Name, to: c.To, rotation: c.Rotation, mirror: c.Mirror, animation: c.AnimationMode,
 		seconds: c.AnimationSeconds, entities: c.IncludeEntities, blocks: c.IncludeBlocks,

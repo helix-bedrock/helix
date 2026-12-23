@@ -63,7 +63,7 @@ func TestScoreboardCommands(t *testing.T) {
 		run(p, "scoreboard players operation @s kills /= #none kills", false)
 		run(p, "execute if score @s kills matches 5..15", true)
 		run(p, "execute unless score @s kills matches 10", false)
-		run(p, "execute if score @s kills > #bonus kills", true)
+		run(p, "execute if score @s kills > \"#bonus\" kills", true)
 		run(p, "execute unless score @s deaths matches 1", true)
 		run(p, "execute if entity @a[scores={kills=10}]", true)
 		run(p, "execute if entity @a[scores={kills=!10}]", false)
@@ -295,7 +295,7 @@ func TestScoreboardBelowNameAndHidden(t *testing.T) {
 		if out := p.ExecuteCommand("execute if entity @a[scores={k=x}]"); len(out.Messages()) != 1 || out.Messages()[0].Params[1] != "x" {
 			t.Errorf("bad scores %+v", out.Messages())
 		}
-		if out := p.ExecuteCommand("execute unless score @s k matches 1"); out.Failed() || out.Messages()[0].Text != "commands.execute.ifUnlessScore.score.notFound" {
+		if out := p.ExecuteCommand("execute unless score @s k matches 1"); out.Failed() || out.Messages()[0].Text != "commands.execute.ifUnlessScore.targets.empty" {
 			t.Errorf("unless without a score %+v", out.Messages())
 		}
 		run(p, `tellraw @s {"rawtext":[{"text":"scores sent"}]}`)

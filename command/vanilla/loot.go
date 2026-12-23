@@ -116,12 +116,7 @@ const (
 // Type is the list's name in BDS.
 func (lootTool) Type() string { return commandenum.Tool }
 
-// Options are the words BDS lists, the first standing for any item.
-func (lootTool) Options(command.Source) []string {
-	return []string{"<tool>", string(lootMainhand), string(lootOffhand)}
-}
-
-// Dynamic lets any word through.
+// Dynamic lets any word through. BDS lists none: the argument's name says what to type.
 func (lootTool) Dynamic() {}
 
 // item is the tool, false after answering that nobody has a hand to look in.
@@ -147,9 +142,9 @@ func (t lootTool) item(run *lootRun) (player.ItemStack, bool) {
 
 // lootTable is the source "loot <loot_table> [tool]".
 type lootTable struct {
-	Source    command.Literal `cmd:"loot"`
-	LootTable string          `cmd:"loot_table"`
-	Tool      command.Optional[lootTool]
+	Source    command.Literal            `cmd:"loot"`
+	LootTable string                     `cmd:"loot_table"`
+	Tool      command.Optional[lootTool] `cmd:"<tool>|mainhand|offhand"`
 }
 
 // place is none: a table is nowhere.
@@ -171,7 +166,7 @@ func (c lootTable) roll(run *lootRun) ([]player.ItemStack, bool) {
 type lootKill struct {
 	Source command.Literal `cmd:"kill"`
 	Entity command.TargetsOrNone
-	Tool   command.Optional[lootTool]
+	Tool   command.Optional[lootTool] `cmd:"<tool>|mainhand|offhand"`
 }
 
 // place is none: the entity is on the region the command runs on.
@@ -230,9 +225,9 @@ func (c lootKill) roll(run *lootRun) ([]player.ItemStack, bool) {
 
 // lootMine is the source "mine <TargetBlockPosition> [tool]".
 type lootMine struct {
-	Source   command.Literal  `cmd:"mine"`
-	Position command.Position `cmd:"TargetBlockPosition"`
-	Tool     command.Optional[lootTool]
+	Source   command.Literal            `cmd:"mine"`
+	Position command.Position           `cmd:"TargetBlockPosition"`
+	Tool     command.Optional[lootTool] `cmd:"<tool>|mainhand|offhand"`
 }
 
 // place is the block.

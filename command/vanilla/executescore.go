@@ -1,6 +1,7 @@
 package vanilla
 
 import (
+	"strconv"
 	"strings"
 
 	"github.com/helix-bedrock/helix-data/commandenum"
@@ -13,7 +14,7 @@ import (
 
 // /execute if|unless score, matching BDS 1.26.70: compare one holder's score with
 // another's (<, <=, =, >=, >), or test it against a range with matches. A missing
-// objective is an error and counts as no score; no score fails if and passes unless.
+// holder, objective or score is told and counts as no score, which fails if and passes unless.
 
 // optScore is Option_Condition_Score: "score".
 type optScore struct{}
@@ -32,10 +33,10 @@ func (scoreMatches) Type() string { return commandenum.ScoreRangeMode }
 type executeIfScore struct {
 	Subcommand          execWord[optIfUnless]
 	SecondarySubcommand execWord[optScore] `cmd:"secondary subcommand"`
-	Target              command.ScoreHolders
+	Target              command.TargetsOrNone
 	TargetObjective     objectiveName `cmd:"objective"`
 	Operation           command.CompareOperator
-	Source              command.ScoreHolders
+	Source              command.TargetsOrNone
 	SourceObjective     objectiveName `cmd:"objective"`
 	ChainedCommand      command.Optional[command.Chain]
 }
@@ -80,7 +81,7 @@ func (e executeIfScore) Step(x *ExecuteRun, c *player.ContextSource) {
 type executeIfScoreMatches struct {
 	Subcommand          execWord[optIfUnless]
 	SecondarySubcommand execWord[optScore] `cmd:"secondary subcommand"`
-	Target              command.ScoreHolders
+	Target              command.TargetsOrNone
 	TargetObjective     objectiveName `cmd:"objective"`
 	Matches             scoreMatches  `cmd:"matches"`
 	Range               command.Range `cmd:"range"`
@@ -117,44 +118,43 @@ type heldScore struct {
 	has bool
 }
 
-// scoreOf is the score of the one holder h names, as seen from the context. A missing
-// objective or score tells BDS's error and is no score. It is false, with BDS's errors told and the
-// test failed, when h names no one or more than one.
-func (x *ExecuteRun) scoreOf(c *player.ContextSource, b *scoreboard.Board, h command.ScoreHolders, obj, word string) (heldScore, bool) {
-	if b == nil || !b.HasObjective(obj) {
+// scoreOf is the score of the one holder h names, as seen from the context: a player, an entity or
+// the name of a fake player. A holder the scoreboard does not know, a missing objective or score
+// tells BDS's error and is no score. It is false, with BDS's errors told and the test failed for if
+// and unless alike, when a selector finds no one or more than one.
+func (x *ExecuteRun) scoreOf(c *player.ContextSource, b *scoreboard.Board, h command.TargetsOrNone, obj, word string) (heldScore, bool) {
+	key, name, unknown := scoreboard.FakeKey(h.Selector.Name), h.Selector.Name, h.Selector.Name
+	switch found := c.Targets(h.Selector); {
+	case len(found) == 1:
+		key, _ = player.ScoreKey(found[0])
+		name, unknown = found[0].Name(), ""
+		if _, ok := found[0].(*player.Player); ok {
+			unknown = name
+		}
+	case len(found) > 1:
+		x.Out.Fail(messagekey.CommandsExecuteIfUnlessScoreTargetsTooMany, strconv.Itoa(len(found)))
+		x.conditionError(word, commandword.Score, messagekey.CommandsSelectorErrorMoreThanOne)
+		return heldScore{}, false
+	case h.Selector.Kind != "":
+		x.Out.Fail(command.KeyNoTarget)
+		x.conditionError(word, commandword.Score, messagekey.CommandsSelectorErrorMoreThanOne)
+		return heldScore{}, false
+	}
+	known := b != nil
+	if known {
+		_, known = b.Identity(key)
+	}
+	if !known {
+		x.Out.Fail(messagekey.CommandsExecuteIfUnlessScoreTargetsEmpty, unknown)
+		return heldScore{}, true
+	}
+	if !b.HasObjective(obj) {
 		x.Out.Fail(messagekey.CommandsExecuteIfUnlessScoreObjectiveNotFound, obj)
 		return heldScore{}, true
 	}
-	var keys []scoreboard.Key
-	var names []string
-	switch {
-	case h.Wildcard:
-		for _, id := range b.Identities() {
-			keys, names = append(keys, id.Key), append(names, identityName(c, id.Key))
-		}
-	default:
-		found := c.Targets(h.Selector)
-		if len(found) == 0 && h.Selector.Kind == "" {
-			keys, names = append(keys, scoreboard.FakeKey(h.Selector.Name)), append(names, h.Selector.Name)
-		}
-		for _, t := range found {
-			if k, ok := player.ScoreKey(t); ok {
-				keys, names = append(keys, k), append(names, t.Name())
-			}
-		}
-	}
-	switch {
-	case len(keys) == 0:
-		x.conditionError(word, commandword.Score, messagekey.CommandsExecuteIfUnlessScoreTargetsEmpty)
-		return heldScore{}, false
-	case len(keys) > 1:
-		x.conditionError(word, commandword.Score, messagekey.CommandsExecuteIfUnlessScoreTargetsTooMany)
-		return heldScore{}, false
-	}
-	v, has := b.Score(obj, keys[0])
+	v, has := b.Score(obj, key)
 	if !has {
-		// BDS tells it, then the test fails (unless passes).
-		x.Out.Fail(messagekey.CommandsExecuteIfUnlessScoreScoreNotFound, obj, names[0])
+		x.Out.Fail(messagekey.CommandsExecuteIfUnlessScoreScoreNotFound, obj, name)
 	}
 	return heldScore{v: v, has: has}, true
 }

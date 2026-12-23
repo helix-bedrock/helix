@@ -209,7 +209,10 @@ func (sc *Scanner) name() (string, int, *ParseError) {
 		return name, at, nil
 	}
 	n := wordLen(sc.Line[start:])
-	if !isWord(sc.Line[start : start+n]) {
+	if sc.Line[start] == '*' {
+		// BDS reads a lone * as a name like any other, which nobody has.
+		n = 1
+	} else if !isWord(sc.Line[start : start+n]) {
 		return "", start, sc.tokenError(start)
 	}
 	sc.i += n
