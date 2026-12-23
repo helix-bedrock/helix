@@ -31,10 +31,6 @@ const (
 	eyeblossomReachY = 2
 	// eyeblossomDelay is the least delay per block of distance, and what chance may add to it.
 	eyeblossomDelay = 5
-	// particleEyeblossomOpens and particleEyeblossomCloses are the particle types a 1.26.70 server
-	// names in the event; packet's list of them is 1.26.60's, where they had other numbers.
-	particleEyeblossomOpens  = 96
-	particleEyeblossomCloses = 97
 )
 
 // eyeblossomKit holds the two eyeblossoms.
@@ -113,9 +109,9 @@ func (t *Ticker) turnEyeblossom(r *world.Region, pos cube.Pos, block uint32) {
 func (t *Ticker) ShowEyeblossom(r *world.Region, pos cube.Pos, now uint32) {
 	at := mgl32.Vec3{float32(pos[0]) + 0.5, float32(pos[1]) + 0.5, float32(pos[2]) + 0.5}
 	r.PostGameEvent(world.GameEvent{ID: int32(gameevent.BlockChange), Pos: at})
-	sound, particle := packet.SoundEventClose, int32(particleEyeblossomCloses)
+	sound, particle := packet.SoundEventClose, int32(packet.ParticleTypeEyeblossomClose)
 	if t.IsOpenEyeblossom(now) {
-		sound, particle = packet.SoundEventOpen, particleEyeblossomOpens
+		sound, particle = packet.SoundEventOpen, packet.ParticleTypeEyeblossomOpen
 	}
 	r.Broadcast(pos, &packet.LevelSoundEvent{SoundType: sound, Position: at, ExtraData: int32(t.blocks.Hash(now))}, nil) //nolint:gosec // hashes are sent as int32
 	r.Broadcast(pos, &packet.LevelEvent{EventType: packet.LevelEventParticleGenericSpawn, Position: at, EventData: particle}, nil)
