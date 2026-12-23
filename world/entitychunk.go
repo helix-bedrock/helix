@@ -142,14 +142,21 @@ func (r *Region) canEnter(pos mcdb.ChunkPos) bool {
 }
 
 // handOff gives the entities that moved into another region's section this
-// tick to that region, for its next tick. The players here who saw them
+// tick to that region, for its next tick. One whose chunk is this region's by now but still loads
+// waits for it the same way. The players here who saw them
 // lose them in the next visibility pass. Runs at the end of the tick.
 func (r *Region) handOff() {
 	r.settleCrossings()
 	r.settleStrays()
 	for i, e := range r.leaving {
 		r.leaving[i] = nil
-		if e.gone || e.region != r || r.owns(e.chunk) {
+		if e.gone || e.region != r {
+			continue
+		}
+		if r.owns(e.chunk) && r.chunks[e.chunk] != nil {
+			// It came back the same tick, or the section is this region's by now.
+			r.arrived(e.chunk, e.pass)
+			e.pass = nil
 			continue
 		}
 		r.unindex(e)

@@ -589,6 +589,11 @@ func (r *Region) sweepRemoved() {
 			if fn := r.d.entityRemoved.Load(); fn != nil {
 				(*fn)(e)
 			}
+			if e.pass != nil {
+				// Removed the tick it set off: it comes nowhere.
+				r.d.saves.abandon(e.pass)
+				e.pass = nil
+			}
 			// Whoever still holds the entity sees it in no region from here on: a check that
 			// it is in the region asking cannot let anything reach an entity whose owner has
 			// already let go of it (a player that left saves while this tick goes on).

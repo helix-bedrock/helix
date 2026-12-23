@@ -84,6 +84,8 @@ type passage struct {
 	saved int
 	// began is when it left.
 	began time.Time
+	// from is the chunk an entity left, nil for what came from elsewhere. Read by its region only.
+	from *Chunk
 }
 
 // passageOver is how old a passage that never ended is given up when the server stops: what it left
@@ -100,12 +102,24 @@ func (r *Region) sourceGroup() *tieGroup {
 			}
 			return e.tieGroup()
 		}
-		c = r.chunks[e.chunk]
+		c = r.savedIn(e)
 	}
 	if c == nil {
 		return nil
 	}
 	return c.tieGroup()
+}
+
+// savedIn returns the chunk whose last save has what e holds: its own, or, for one that is on its way to
+// another region this tick, the one it left. Nil if that is not loaded here.
+func (r *Region) savedIn(e *Entity) *Chunk {
+	if c := r.chunks[e.chunk]; c != nil {
+		return c
+	}
+	if e.pass != nil && e.pass.from != nil && r.chunks[e.pass.from.pos] == e.pass.from {
+		return e.pass.from
+	}
+	return nil
 }
 
 // TravelTo runs fn once the chunk at pos of to is loaded, as [Dimension.RunAt], to bring back there
@@ -124,11 +138,11 @@ func (e *Entity) TravelTo(to *Dimension, pos mcdb.ChunkPos, fn func(*Region)) {
 
 // leaveChunk begins a passage of e out of its chunk; nil if e is not saved with one.
 func (r *Region) leaveChunk(e *Entity) *passage {
-	c := r.chunks[e.chunk]
+	c := r.savedIn(e)
 	if c == nil || e.conf.Save == nil {
 		return nil
 	}
-	p, g := &passage{began: time.Now()}, c.tieGroup()
+	p, g := &passage{began: time.Now(), from: c}, c.tieGroup()
 	g.passages = append(g.passages, p)
 	return p
 }
@@ -160,7 +174,7 @@ func (r *Region) touch(c *Chunk) {
 			e.tieGroup().join(c.tieGroup())
 		}
 	default:
-		if from := r.chunks[e.chunk]; from != nil {
+		if from := r.savedIn(e); from != nil {
 			tieChunks(from, c)
 		}
 	}
@@ -181,7 +195,7 @@ func (e *Entity) ItemsMoved() {
 		}
 		return
 	}
-	if c := r.chunks[e.chunk]; c != nil {
+	if c := r.savedIn(e); c != nil {
 		r.touch(c)
 	}
 }
