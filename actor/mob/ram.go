@@ -19,7 +19,7 @@ import (
 const (
 	// damageRam is the ram's damage cause.
 	damageRam = 30
-	// degrees turns radians into degrees as BDS does.
+	// degrees turns radians into degrees as BDS does here: one float32 step under radToDeg.
 	degrees = 57.295776
 )
 

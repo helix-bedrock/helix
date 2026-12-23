@@ -361,9 +361,6 @@ const (
 	onStartTakeoff = "minecraft:on_start_takeoff"
 )
 
-// degToRad turns degrees into radians.
-const degToRad = math.Pi / 180
-
 // dragonNodes builds the node graph, and builds it again once the ground under every node is
 // loaded.
 func (m *Mob) dragonNodes() {

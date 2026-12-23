@@ -680,12 +680,6 @@ func molangDivide(v, d float32) float32 {
 // arg evaluates argument i as a number.
 func (e *molangExpr) arg(r *molangRun, i int) float32 { return e.args[i].number(r) }
 
-// molangRadian and molangDegree turn degrees into radians and back; Molang's angles are degrees.
-const (
-	molangRadian float32 = math.Pi / 180
-	molangDegree float32 = 180 / math.Pi
-)
-
 // molangUnit is the argument of math.asin and math.acos: a value just outside -1 to 1 counts as
 // the end it is next to, one further out has no angle (the result is not a number).
 func molangUnit(v float32) float64 {
@@ -785,17 +779,17 @@ func (e *molangExpr) callEval(r *molangRun) float32 {
 	case callMathPi:
 		return math.Pi
 	case callMathSin:
-		return float32(math.Sin(float64(e.arg(r, 0) * molangRadian)))
+		return float32(math.Sin(float64(e.arg(r, 0) * degToRad)))
 	case callMathCos:
-		return float32(math.Cos(float64(e.arg(r, 0) * molangRadian)))
+		return float32(math.Cos(float64(e.arg(r, 0) * degToRad)))
 	case callMathAsin:
-		return float32(math.Asin(molangUnit(e.arg(r, 0)))) * molangDegree
+		return float32(math.Asin(molangUnit(e.arg(r, 0)))) * radToDeg
 	case callMathAcos:
-		return float32(math.Acos(molangUnit(e.arg(r, 0)))) * molangDegree
+		return float32(math.Acos(molangUnit(e.arg(r, 0)))) * radToDeg
 	case callMathAtan:
-		return float32(math.Atan(float64(e.arg(r, 0)))) * molangDegree
+		return float32(math.Atan(float64(e.arg(r, 0)))) * radToDeg
 	case callMathAtan2:
-		return float32(math.Atan2(float64(e.arg(r, 0)), float64(e.arg(r, 1)))) * molangDegree
+		return float32(math.Atan2(float64(e.arg(r, 0)), float64(e.arg(r, 1)))) * radToDeg
 	case callMathExp:
 		return float32(math.Exp(float64(e.arg(r, 0))))
 	case callMathLn:

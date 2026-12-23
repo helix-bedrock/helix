@@ -44,8 +44,7 @@ func (m *Mob) respondDropItem(r definition.Response) {
 	}
 	it := m.equip[slot]
 	m.setEquip(slot, behavior.Item{})
-	const rad = math.Pi / 180
-	pitch, yaw := float64(m.pitch)*rad, float64(m.yaw)*rad
+	pitch, yaw := float64(m.pitch)*degToRad, float64(m.yaw)*degToRad
 	turn, off := float64(m.NextFloat())*2*math.Pi, float64(m.NextFloat())*dropScatter
 	p := m.body.Pos
 	m.do(op{kind: opThrowItem, item: it, at: behavior.Vec3{X: p.X, Y: p.Y - dropBelow, Z: p.Z}, dir: behavior.Vec3{

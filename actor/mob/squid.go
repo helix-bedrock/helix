@@ -18,7 +18,6 @@ const (
 	squidTurn     = 0.1  // the body turns this share of the way to the movement a tick
 	squidGravity  = 0.08 // out of water
 	squidAirDrag  = 0.98
-	radToDeg      = 180 / math.Pi
 	squidParticle = 3 // random floats the move particle draws after its chance
 )
 

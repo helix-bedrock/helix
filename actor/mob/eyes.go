@@ -90,6 +90,14 @@ const (
 	shulkerSideEyeUp = 0.5
 )
 
+// degToRad and radToDeg turn degrees into radians and back.
+const (
+	// degToRad is the radians in a degree.
+	degToRad = math.Pi / 180
+	// radToDeg is the degrees in a radian.
+	radToDeg = 180 / math.Pi
+)
+
 // ahead is the point up blocks above from and forward blocks ahead of it at a yaw in degrees.
 func ahead(from behavior.Vec3, up, forward, yaw float32) behavior.Vec3 {
 	from.Y += up

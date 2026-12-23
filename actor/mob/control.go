@@ -27,7 +27,6 @@ const (
 	// movingSpeed2 is the horizontal speed squared above which the body follows the
 	// movement: BDS's 0.00000025000003.
 	movingSpeed2 = 0.00000025000003
-	radToDeg32   = float32(180 / math.Pi)
 )
 
 // wrapDegrees is BDS's angle wrap into [-180, 180): fmodf(d+180, 360), plus 360 below 0,
@@ -64,8 +63,8 @@ func (m *Mob) lookControl() {
 		dy := m.look.Pos.Y - by
 		dz := m.look.Pos.Z - bz
 		h := float32(math.Sqrt(float64(dx*dx + dz*dz)))
-		yaw := float32(math.Atan2(float64(dz), float64(dx)))*radToDeg32 - 90
-		pitch := float32(math.Atan2(float64(dy), float64(h))) * -radToDeg32
+		yaw := float32(math.Atan2(float64(dz), float64(dx)))*radToDeg - 90
+		pitch := float32(math.Atan2(float64(dy), float64(h))) * -radToDeg
 		m.pitch = turnToward(m.pitch, pitch, m.look.PitchSpeed)
 		m.headYaw = turnToward(m.headYaw, yaw, m.look.YawSpeed)
 	case m.look.HasYaw:
