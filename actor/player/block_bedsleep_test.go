@@ -145,6 +145,22 @@ func TestTeleportWakes(t *testing.T) {
 	})
 }
 
+// A sleeper whose pearl lands stays in bed, unhurt; awake, the same pearl moves it.
+func TestPearlLeavesSleeper(t *testing.T) {
+	t.Parallel()
+	p, d, head := asleepIn(t)
+	onRegion(d, func(*world.Region) {
+		inBed, at := p.feet(), blockVec(head).Add(mgl32.Vec3{6.5, 0, 0.5})
+		if p.pearlTeleport(at); !p.Sleeping() || p.feet() != inBed || p.Health() != p.MaxHealth() {
+			t.Errorf("asleep %v, at %v, want %v, health %v", p.Sleeping(), p.feet(), inBed, p.Health())
+		}
+		p.StopSleeping()
+		if p.pearlTeleport(at); p.feet() != at {
+			t.Errorf("awake at %v, want %v", p.feet(), at)
+		}
+	})
+}
+
 // A plugin is told that monsters are near, and may let the player sleep all the same.
 func TestBedEventTellsOfMonsters(t *testing.T) {
 	t.Parallel()
